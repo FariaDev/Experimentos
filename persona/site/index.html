@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Persona</title>
+<meta name="description" content="Sete máscaras, sete metais, uma subida. Textos antigos com tradução e fonte.">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Persona">
+<meta property="og:description" content="Sete máscaras, sete metais, uma subida. Larvatus prodeo.">
+<meta property="og:image" content="og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:creator" content="@FractalAlbatroz">
+<link rel="preload" href="masks/hero.jpg" as="image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23000'/%3E%3Cellipse cx='16' cy='16' rx='11' ry='6' fill='none' stroke='%23ddd' stroke-width='1.6'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23ddd'/%3E%3C/svg%3E">
+</head>
+<body class="gated">
+<noscript><p class="nojs">Persona é uma peça em WebGL e precisa de JavaScript.</p></noscript>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div id="veil" aria-hidden="true"></div>
+
+<div id="gate" role="dialog" aria-modal="true" aria-labelledby="gate-t">
+  <div class="gate-in">
+    <svg id="mark" aria-hidden="true"></svg>
+    <h1 id="gate-t">Persona</h1>
+    <figure class="gq" lang="la">
+      <blockquote><p>Ut comoedi, moniti ne in fronte appareat pudor, personam induunt: sic ego, hoc mundi theatrum conscensurus, in quo hactenus spectator exstiti, larvatus prodeo.</p></blockquote>
+      <figcaption lang="pt-BR"><span class="pt">Como os atores, avisados para que não lhes apareça o rubor na testa, vestem a máscara, assim eu, prestes a subir a este teatro do mundo, em que até agora fui espectador, avanço mascarado.</span><span class="src">Descartes, Cogitationes privatae, 1619 — Adam &amp; Tannery, X, 213</span></figcaption>
+    </figure>
+    <div class="gate-slot">
+      <p id="gate-st" role="status"><span class="l"></span><span class="p" aria-hidden="true"></span></p>
+      <div class="gate-act">
+        <button id="in-sound" type="button" class="primary">Entrar com som</button>
+        <span class="sep" aria-hidden="true">·</span>
+        <button id="in-quiet" type="button">em silêncio</button>
+      </div>
+    </div>
+    <p class="gate-note">Fones de ouvido. Mova o cursor sobre as máscaras. Role, ou use as setas.</p>
+    <p class="gate-fs"><button id="in-fs" type="button" aria-pressed="false"><i aria-hidden="true"></i>tela cheia</button></p>
+    <p id="err" role="alert"></p>
+  </div>
+  <p class="credit">criado por <a href="https://x.com/FractalAlbatroz" target="_blank" rel="noopener">Fractal Albatroz</a></p>
+</div>
+
+<div id="caps">
+  <figure class="cap hero" data-k="0"><h2>Persona</h2><figcaption><span class="pt">Sete máscaras, sete metais, uma subida.</span></figcaption></figure>
+</div>
+<p id="metal" aria-live="off"></p>
+<p id="hint">role para atravessar o olho</p>
+<p id="sr" class="vh" aria-live="polite"></p>
+<div id="lost" role="alert"><p>A placa de vídeo largou a cena.</p><button id="reload" type="button">Recarregar</button></div>
+
+<nav id="nav" aria-label="Capítulos"></nav>
+<div id="progw" aria-hidden="true"><i id="prog"></i></div>
+<div id="ctl">
+  <button id="fs" type="button" aria-pressed="false">Tela cheia</button>
+  <button id="about-b" type="button" aria-haspopup="dialog" aria-controls="about">Sobre</button>
+  <button id="snd" type="button" aria-pressed="false">Som</button>
+</div>
+
+<section id="about" role="dialog" aria-modal="true" aria-labelledby="about-t" tabindex="-1">
+  <div class="ab-in">
+    <h2 id="about-t">Persona</h2>
+    <p class="by">criado por <a href="https://x.com/FractalAlbatroz" target="_blank" rel="noopener">Fractal Albatroz</a></p>
+    <p class="lede"></p>
+    <ol class="chs"></ol>
+    <div class="cols"></div>
+    <p class="keys">Role ou use as setas · <kbd>F</kbd> tela cheia · <kbd>M</kbd> som · <kbd>Esc</kbd> fecha</p>
+    <button id="about-x" type="button">Fechar</button>
+  </div>
+</section>
+
+<!-- o fim mostra o Sobre inteiro (que já traz os créditos); o diálogo Sobre copia daqui -->
+<section id="colophon" aria-labelledby="col-t">
+  <div class="col-in">
+    <h2 id="col-t">Persona</h2>
+    <p class="by">criado por <a href="https://x.com/FractalAlbatroz" target="_blank" rel="noopener">Fractal Albatroz</a></p>
+    <p class="lede">Uma subida em seis capítulos. A máscara se desfaz em pó; o pó atravessa as sete zonas do <i>Poimandres</i> e deixa em cada uma um vício; o anel se fecha na serpente que morde a cauda; o olho se abre, e atrás dele o corredor do <i>Splendor Solis</i> termina numa luz. Quem volta, volta mascarado.</p>
+    <ol class="chs"></ol>
+    <div class="cols">
+      <div>
+        <h3>Textos</h3>
+        <ul>
+          <li>Descartes, <i>Cogitationes privatae</i>, 1619. Adam &amp; Tannery, vol. X, p. 213.</li>
+          <li>Boécio, <i>Contra Eutychen et Nestorium</i>, III.</li>
+          <li>Sêneca, <i>De clementia</i>, I, 1, 6.</li>
+          <li><i>Corpus Hermeticum</i> I (<i>Poimandres</i>), 25–26. Texto grego da edição de G. Parthey, Berlim, 1854.</li>
+          <li><i>Crisopeia de Cleópatra</i>, Biblioteca Marciana, gr. Z. 299, séc. X: ἓν τὸ πᾶν.</li>
+          <li>Plotino, <i>Enéadas</i>, I, 6, 9.</li>
+          <li><i>Tabula Smaragdina</i>, na versão latina de <i>De alchemia</i>, Nuremberg, Petreius, 1541.</li>
+          <li>Heráclito, fr. B 101 Diels-Kranz, citado por Plutarco, <i>Contra Colotes</i>, 1118c.</li>
+        </ul>
+        <p class="note">As traduções para o português foram feitas para este site e seguem o texto de perto.</p>
+      </div>
+      <div>
+        <h3>Imagens</h3>
+        <ul>
+          <li><i>Splendor Solis</i>, 1582. British Library, Harley MS 3469, fólios 23–33v. Domínio público, via Wikimedia Commons. A prancha de Mercúrio vem da cópia da Bibliothèque nationale de France.</li>
+          <li>O círculo no chão é o anel de chamas de Robert Fludd, <i>Utriusque cosmi historia</i>, 1617.</li>
+          <li>As máscaras (cavalaria romana, bauta, volto, máscaras de metal) partem de fotografias reunidas em moodboard, usadas aqui só como estudo.</li>
+          <li>O relevo de cada imagem foi estimado com Depth Anything V2.</li>
+        </ul>
+        <h3>Som</h3>
+        <ul>
+          <li>Hélène Vogelsinger, <i>Contemplation 007</i>, desacelerada. Uso local de estudo; publicar exige licença.</li>
+          <li>Sinos, piano, o baque dos cortes da montagem e o vento são sintetizados no navegador.</li>
+        </ul>
+      </div>
+    </div>
+    <button id="again" type="button">Recomeçar</button>
+  </div>
+</section>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

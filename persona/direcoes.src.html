@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Persona, três direções</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Cormorant+Garamond:wght@300;500&family=IM+Fell+English&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion, hushed: um gabinete de curiosidades, não uma vitrine
+   IDEA o mesmo rosto (a máscara que chora) impresso por três ofícios: buril, retícula, poeira de estrelas
+   PICTURE cada direção é um quadro vivo que reage ao cursor
+   COLOUR papel e tinta de gravura; azul Klein com retícula clara; preto cósmico com pó azulado
+   TYPE IM Fell English (gravura), Anton (cartaz), Cormorant Garamond (éter); texto na fonte do tema
+   LAYOUT três quadros empilhados a toda largura, legenda curta abaixo de cada um */
+*{box-sizing:border-box;min-width:0}
+.wrap{display:grid;gap:36px;padding-block:8px 24px}
+.intro h1{font:500 44px/1.05 'Cormorant Garamond',Georgia,serif;letter-spacing:-.02em;margin:0 0 10px}
+.intro p{margin:0;max-width:62ch;color:var(--muted-foreground,#999);font-size:16px;line-height:1.55}
+.dir{display:grid;gap:14px}
+.stage{position:relative;height:480px;border-radius:var(--radius,14px);overflow:hidden;display:grid;grid-template-rows:minmax(0,1fr) auto;touch-action:pan-y}
+.cv{position:relative;cursor:crosshair}
+.cv canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.meta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:6px 28px}
+.meta h2{margin:0;font-size:20px;font-weight:600;line-height:1.3}
+.meta h2 small{display:block;font-weight:400;font-size:14px;color:var(--muted-foreground,#999)}
+.meta p{margin:0;font-size:15px;line-height:1.55}
+.meta p+p{color:var(--muted-foreground,#999);margin-top:6px}
+
+/* I. Gravura */
+#g{background:#ebe6da;color:#16130e}
+#g .plate{display:flex;justify-content:space-between;gap:12px;padding:10px 18px 12px;border-top:1px solid #16130e;font:20px/1.2 'IM Fell English',Georgia,serif}
+
+/* II. Retícula */
+#r{--rb:#1230d6;--rd:#e9edff;background:var(--rb);color:var(--rd);transition:background .4s}
+#r .txt{position:absolute;left:24px;top:22px;max-width:40%;pointer-events:none}
+#r .txt b{display:block;font:400 clamp(52px,9vw,92px)/.95 Anton,Impact,'Arial Narrow',sans-serif;letter-spacing:.01em}
+#r .txt span{display:block;margin-top:10px;font-size:15px;line-height:1.45;max-width:26ch}
+#r .band{display:flex;align-items:center;gap:6px;padding:0 0 0 14px;height:52px}
+#r .band svg{flex:1;height:26px}
+#r button{width:44px;height:44px;border:0;background:none;padding:0;cursor:pointer;display:grid;place-items:center;border-radius:50%}
+#r button i{display:block;width:24px;height:24px;border-radius:50%;border:2px solid var(--rd);background:var(--c)}
+#r button[aria-pressed=true] i{outline:2px solid var(--rd);outline-offset:3px}
+#r button:focus-visible{outline:2px solid var(--rd)}
+
+/* III. Éter */
+#e{background:#04050b;color:#d9ddf2}
+#e .txt{position:absolute;left:26px;bottom:24px;max-width:36%;pointer-events:none;font:300 32px/1.12 'Cormorant Garamond',Georgia,serif;letter-spacing:-.01em}
+
+@media(max-width:600px){
+ .meta{grid-template-columns:minmax(0,1fr)}
+ #r .txt{max-width:none;right:20px}
+ #e .txt{max-width:none;right:20px;font-size:26px}
+ .intro h1{font-size:36px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header class="intro">
+  <h1>Persona, três ofícios para um mesmo rosto</h1>
+  <p>Persona é a palavra latina para máscara: aquilo através do qual a voz soa. Abaixo, a sua máscara que chora passada por três técnicas de impressão. Mexa o cursor dentro de cada quadro.</p>
+ </header>
+
+ <section class="dir">
+  <div class="stage" id="g">
+   <div class="cv"><canvas id="cg" aria-label="Olho gravado em buril, cercado de nuvens e raios"></canvas></div>
+   <div class="plate"><span>Oculus providentiae</span><span>Tab. I</span></div>
+  </div>
+  <div class="meta">
+   <h2>Gravura lúcida<small>esotérico, sereno, tinta sobre papel</small></h2>
+   <div><p>Tudo é linha: raios em cunha, nuvens hachuradas, céu de traços finos. O olho segue você e pisca de vez em quando. Funciona como fio condutor de um site em capítulos, cada um uma "prancha".</p><p>Canvas 2D, fundo desenhado uma vez em camada fora da tela, só o olho redesenhado por quadro.</p></div>
+  </div>
+ </section>
+
+ <section class="dir">
+  <div class="stage" id="r">
+   <div class="cv"><canvas id="cr" aria-label="A máscara em retícula de pontos a 45 graus, com uma lupa"></canvas>
+    <div class="txt"><b>PERSONA</b><span>A máscara pela qual a voz soa.</span></div></div>
+   <div class="band">
+    <button aria-label="Azul" aria-pressed="true" data-t="azul" style="--c:#1230d6"><i></i></button>
+    <button aria-label="Rubro" aria-pressed="false" data-t="rubro" style="--c:#b3241a"><i></i></button>
+    <button aria-label="Negro" aria-pressed="false" data-t="negro" style="--c:#0b0b0c"><i></i></button>
+    <svg aria-hidden="true"><defs><pattern id="mq" width="26" height="26" patternUnits="userSpaceOnUse"><path d="M0 24H26M0 2H26M3 24V6H21V19H9V11H15V15" fill="none" stroke="currentColor" stroke-width="2"/></pattern></defs><rect width="100%" height="26" fill="url(#mq)"/></svg>
+   </div>
+  </div>
+  <div class="meta">
+   <h2>Retícula imperial<small>sóbrio, gráfico, cartaz</small></h2>
+   <div><p>A foto vira pontos de meio-tom a 45°, como cartaz impresso. A lupa revela a imagem em resolução mais alta. Troque a cor: azul Klein, rubro e negro, as três dos seus pins.</p><p>Canvas 2D, cada quadro gera cerca de 9 mil pontos a partir da luminância; meandro grego em padrão SVG.</p></div>
+  </div>
+ </section>
+
+ <section class="dir">
+  <div class="stage" id="e">
+   <div class="cv"><canvas id="ce" aria-label="A máscara feita de partículas, dispersando-se como poeira de estrelas"></canvas>
+    <div class="txt">Todo rosto é poeira que ainda lembra a forma.</div></div>
+  </div>
+  <div class="meta">
+   <h2>Éter<small>cósmico, imersivo, tridimensional</small></h2>
+   <div><p>A máscara em milhares de partículas com profundidade tirada do brilho, girando com o cursor. O cursor sopra a poeira, e um fio de pó escapa pelo lado como nos bustos estrelados.</p><p>Projeção 3D feita à mão em Canvas 2D. É o caminho que mais pede three.js: shader de pontos, malha real, pós-processamento.</p></div>
+  </div>
+ </section>
+</div>
+
+<script>
+{
+const TAU=Math.PI*2, S=240;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let seed=7;
+const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+let lum=null;
+const L=(u,v)=>(u<0||v<0||u>=1||v>=1)?0:lum[((v*S)|0)*S+((u*S)|0)];
+
+function fit(cv){
+ const r=cv.getBoundingClientRect(), d=Math.min(devicePixelRatio||1,2);
+ cv.width=Math.max(1,Math.round(r.width*d)); cv.height=Math.max(1,Math.round(r.height*d));
+ const c=cv.getContext('2d'); c.setTransform(d,0,0,d,0,0);
+ return {c,W:r.width,H:r.height,d};
+}
+function pointer(el){
+ const p={x:0,y:0,in:false};
+ el.addEventListener('pointermove',e=>{const r=el.getBoundingClientRect();p.x=e.clientX-r.left;p.y=e.clientY-r.top;p.in=true;if(reduce)requestAnimationFrame(()=>tick(0))});
+ el.addEventListener('pointerleave',()=>{p.in=false});
+ return p;
+}
+
+/* I. Gravura */
+function gravura(){
+ const cv=document.getElementById('cg'), P=pointer(cv.parentElement);
+ const INK='#16130e', PAPER='#ebe6da', bg=document.createElement('canvas');
+ let g=null, ix=0, iy=0;
+ function hatch(c,d){
+  const n=Math.round(4*d), p=document.createElement('canvas'); p.width=p.height=n;
+  const x=p.getContext('2d'); x.strokeStyle=INK; x.lineWidth=.8*d; x.beginPath();
+  for(const o of [-n,0,n]){x.moveTo(o,n);x.lineTo(o+n,0)} x.stroke();
+  const pat=c.createPattern(p,'repeat'); pat.setTransform(new DOMMatrix().scale(1/d)); return pat;
+ }
+ function lump(c,x,y,r,pat){
+  c.save(); c.beginPath(); c.arc(x,y,r,0,TAU); c.fillStyle=PAPER; c.fill(); c.clip();
+  c.beginPath(); c.arc(x,y,r,0,TAU); c.arc(x-r*.3,y-r*.34,r*.9,0,TAU); c.fillStyle=pat; c.fill('evenodd');
+  c.strokeStyle=INK; c.lineWidth=.6;
+  for(let k=1;k<4;k++){c.beginPath();c.arc(x+r*.04*k,y+r*.05*k,r*(1-.17*k),Math.PI*1.05,Math.PI*1.75);c.stroke()}
+  c.restore(); c.beginPath(); c.arc(x,y,r,0,TAU); c.lineWidth=1.2; c.strokeStyle=INK; c.stroke();
+ }
+ function build(){
+  g=fit(cv); const {W,H,d}=g;
+  bg.width=cv.width; bg.height=cv.height; const c=bg.getContext('2d'); c.setTransform(d,0,0,d,0,0);
+  const cx=W/2, cy=H*.47, R=Math.min(W*.2,H*.21); Object.assign(g,{cx,cy,R});
+  c.fillStyle=PAPER; c.fillRect(0,0,W,H);
+  c.strokeStyle=INK; c.globalAlpha=.35; c.lineWidth=.5; c.beginPath();
+  for(let y=2;y<H;y+=3){c.moveTo(0,y);c.lineTo(W,y)} c.stroke(); c.globalAlpha=1;
+  seed=11; const far=Math.hypot(W,H), N=180;
+  c.fillStyle=INK;
+  for(let i=0;i<N;i++){
+   const a=i/N*TAU, big=i%3===0, w=big?.009:.0035, r0=R*1.3, r1=big?far:R*(2+rnd()*2.4);
+   c.beginPath(); c.moveTo(cx+Math.cos(a)*r0,cy+Math.sin(a)*r0);
+   c.lineTo(cx+Math.cos(a-w)*r1,cy+Math.sin(a-w)*r1); c.lineTo(cx+Math.cos(a+w)*r1,cy+Math.sin(a+w)*r1); c.fill();
+  }
+  c.fillStyle=PAPER; c.beginPath(); c.arc(cx,cy,R*1.3,0,TAU); c.fill();
+  c.lineWidth=.5; for(let r=R*1.02;r<R*1.3;r+=2.6){c.beginPath();c.arc(cx,cy,r,0,TAU);c.stroke()}
+  const pat=hatch(c,d), L1=[];
+  for(let k=0;k<20;k++){const a=k/20*TAU+rnd()*.2, rr=R*(1.42+rnd()*.2); L1.push([cx+Math.cos(a)*rr*1.12,cy+Math.sin(a)*rr*.95,R*(.24+rnd()*.16)])}
+  for(let x=-30;x<W+40;x+=Math.max(30,W/20)){L1.push([x,H-rnd()*26,26+rnd()*36]);if(rnd()<.5)L1.push([x+15,H-40-rnd()*20,18+rnd()*20])}
+  L1.sort((a,b)=>a[1]-b[1]).forEach(l=>lump(c,l[0],l[1],l[2],pat));
+  c.lineWidth=1; c.strokeRect(10.5,10.5,W-21,H-11); c.lineWidth=.5; c.strokeRect(14.5,14.5,W-29,H-19);
+ }
+ const bez=(t,a,b,c2,e)=>{const u=1-t;return u*u*u*a+3*u*u*t*b+3*u*t*t*c2+t*t*t*e};
+ function frame(t){
+  const {c,W,H,cx,cy,R}=g; c.drawImage(bg,0,0,W,H);
+  const ew=R*1.08, eh=R*.6, ph=t%5.3, o=ph<.18?Math.max(.04,Math.abs(ph-.09)/.09):1;
+  const tx=P.in?clamp((P.x-cx)/(W*.35),-1,1):Math.sin(t*.6)*.6, ty=P.in?clamp((P.y-cy)/(H*.35),-1,1):Math.sin(t*.43)*.3;
+  ix+=(tx-ix)*.12; iy+=(ty-iy)*.12;
+  const up=[cx-ew,cy,cx-ew*.45,cy-eh*1.35*o,cx+ew*.45,cy-eh*1.35*o,cx+ew,cy];
+  const almond=()=>{c.beginPath();c.moveTo(cx-ew,cy);c.bezierCurveTo(up[2],up[3],up[4],up[5],cx+ew,cy);c.bezierCurveTo(cx+ew*.45,cy+eh*1.05*o,cx-ew*.45,cy+eh*1.05*o,cx-ew,cy);c.closePath()};
+  c.save(); almond(); c.fillStyle=PAPER; c.fill(); c.clip();
+  const x=cx+ix*ew*.38, y=cy+iy*eh*.3, ir=eh*.8;
+  c.strokeStyle=INK; c.lineWidth=.6;
+  for(let i=0;i<14;i++){c.beginPath();c.arc(x,y,ir+5+i*3.2,0,TAU);c.globalAlpha=.5-i*.03;c.stroke()} c.globalAlpha=1;
+  c.beginPath(); c.arc(x,y,ir,0,TAU); c.fillStyle=PAPER; c.fill();
+  c.beginPath(); for(let i=0;i<96;i++){const a=i/96*TAU+Math.sin(i*7.1)*.03;c.moveTo(x+Math.cos(a)*ir*.44,y+Math.sin(a)*ir*.44);c.lineTo(x+Math.cos(a)*ir*(i%2?.82:.97),y+Math.sin(a)*ir*(i%2?.82:.97))} c.stroke();
+  c.lineWidth=3; c.beginPath(); c.arc(x,y,ir-1.5,0,TAU); c.stroke();
+  c.fillStyle=INK; c.beginPath(); c.arc(x,y,ir*.42,0,TAU); c.fill();
+  c.fillStyle=PAPER; c.beginPath(); c.arc(x-ir*.28,y-ir*.3,ir*.13,0,TAU); c.fill();
+  c.lineWidth=1; for(let k=1;k<6;k++){c.globalAlpha=.9-k*.15;c.beginPath();c.moveTo(cx-ew,cy+k*2.6);c.bezierCurveTo(up[2],up[3]+k*3,up[4],up[5]+k*3,cx+ew,cy+k*2.6);c.stroke()}
+  c.globalAlpha=1; c.restore();
+  c.strokeStyle=INK; c.lineWidth=1.5; almond(); c.stroke();
+  c.lineWidth=3.2; c.beginPath(); c.moveTo(cx-ew,cy); c.bezierCurveTo(up[2],up[3],up[4],up[5],cx+ew,cy); c.stroke();
+  c.lineWidth=1.2; c.beginPath(); c.moveTo(cx-ew*.9,cy-eh*.25); c.bezierCurveTo(cx-ew*.4,cy-eh*1.75,cx+ew*.4,cy-eh*1.75,cx+ew*.9,cy-eh*.25); c.stroke();
+  c.lineWidth=1.4; c.beginPath();
+  for(let i=1;i<28;i++){const s=i/28, px=bez(s,up[0],up[2],up[4],up[6]), py=bez(s,up[1],up[3],up[5],up[7]), len=(4+Math.sin(s*Math.PI)*eh*.32)*(.4+.6*o), a=-Math.PI/2+(s-.5)*1.8;
+   c.moveTo(px,py); c.lineTo(px+Math.cos(a)*len,py+Math.sin(a)*len)} c.stroke();
+ }
+ return {cv,build,frame};
+}
+
+/* II. Retícula */
+function reticula(){
+ const cv=document.getElementById('cr'), st=document.getElementById('r'), P=pointer(cv.parentElement);
+ const T={azul:['#1230d6','#e9edff'],rubro:['#b3241a','#f6e6da'],negro:['#0b0b0c','#dedbd2']};
+ let th=T.azul, g=null, lx=null, ly=null;
+ st.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
+  th=T[b.dataset.t]; st.style.setProperty('--rb',th[0]); st.style.setProperty('--rd',th[1]);
+  st.querySelectorAll('button').forEach(o=>o.setAttribute('aria-pressed',o===b)); if(reduce)tick(0);
+ }));
+ const tone=l=>Math.pow(clamp((l-.1)/.78,0,1),.85);
+ function dots(c,x0,y0,s,step,lens,inside,mag){
+  const k=step*Math.SQRT1_2, cx=x0+s/2, cy=y0+s/2, n=Math.ceil(s/step*.71)+1, max=step*.6;
+  c.beginPath();
+  for(let a=-n;a<=n;a++)for(let b=-n;b<=n;b++){
+   const x=cx+(a-b)*k, y=cy+(a+b)*k;
+   if(x<x0||y<y0||x>x0+s||y>y0+s) continue;
+   const dl=Math.hypot(x-lens.x,y-lens.y);
+   if((dl<lens.r)!==inside) continue;
+   const sx=lens.x+(x-lens.x)/mag, sy=lens.y+(y-lens.y)/mag;
+   const r=max*Math.sqrt(tone(L((sx-x0)/s,(sy-y0)/s)));
+   if(r<.35) continue;
+   c.moveTo(x+r,y); c.arc(x,y,r,0,TAU);
+  }
+  c.fill();
+ }
+ function build(){g=fit(cv)}
+ function frame(t){
+  const {c,W,H}=g, nar=W<600;
+  const s=nar?Math.min(W*1.02,H*.78):Math.min(H*1.04,W*.64), x0=nar?(W-s)/2:W-s-W*.03, y0=nar?H-s+6:(H-s)/2+6;
+  const tx=P.in?P.x:x0+s*(.5+.2*Math.sin(t*.5)), ty=P.in?P.y:y0+s*(.47+.16*Math.sin(t*.71));
+  if(lx===null){lx=tx;ly=ty}
+  lx+=(tx-lx)*.15; ly+=(ty-ly)*.15;
+  const lens={x:lx,y:ly,r:Math.min(78,s*.17)}, step=nar?5.5:7;
+  c.fillStyle=th[0]; c.fillRect(0,0,W,H); c.fillStyle=th[1];
+  dots(c,x0,y0,s,step,lens,false,1);
+  dots(c,x0,y0,s,step/2.3,lens,true,1.5);
+  c.strokeStyle=th[1]; c.lineWidth=1.5; c.beginPath(); c.arc(lens.x,lens.y,lens.r,0,TAU); c.stroke();
+  c.lineWidth=.75; c.beginPath(); c.arc(lens.x,lens.y,lens.r+5,0,TAU); c.stroke();
+ }
+ return {cv,build,frame};
+}
+
+/* III. Éter */
+function eter(){
+ const cv=document.getElementById('ce'), P=pointer(cv.parentElement), sky=document.createElement('canvas');
+ let g=null, rx=0, ry=0;
+ seed=29; const pts=[];
+ for(let y=0;y<S;y++)for(let x=0;x<S;x++){
+  const l=lum[y*S+x], p=Math.pow(clamp((l-.1)/.7,0,1),1.05)*.95;
+  if(rnd()<p) pts.push([x/S*2-1,y/S*2-1,(l-.5)*.42+(rnd()-.5)*.05,Math.min(3,(l*4)|0),rnd()<.09?rnd():-1]);
+ }
+ const n=pts.length, ox=new Float32Array(n), oy=new Float32Array(n), vx=new Float32Array(n), vy=new Float32Array(n);
+ const sx=new Float32Array(n), sy=new Float32Array(n);
+ const ink=['rgba(150,165,255,.3)','rgba(180,192,255,.5)','rgba(210,218,255,.72)','rgba(240,243,255,.95)'];
+ function build(){
+  g=fit(cv); const {W,H,d}=g; sky.width=cv.width; sky.height=cv.height;
+  const c=sky.getContext('2d'); c.setTransform(d,0,0,d,0,0); c.fillStyle='#04050b'; c.fillRect(0,0,W,H);
+  seed=5; for(let i=0;i<320;i++){const x=rnd()*W,y=rnd()*H,r=rnd()<.06?1.3:.6;
+   if(x<W*.42&&y>H-130) continue; c.fillStyle=`rgba(200,210,255,${.2+rnd()*.6})`; c.beginPath(); c.arc(x,y,r,0,TAU); c.fill()}
+ }
+ function frame(t){
+  const {c,W,H}=g, nar=W<600, cx=nar?W*.5:W*.62, cy=nar?H*.42:H*.5, sc=nar?Math.min(W*.48,H*.36):H*.47;
+  const tY=(P.in?(P.x/W-.5)*1.1:0)+Math.sin(t*.35)*.22, tX=P.in?(P.y/H-.5)*.5:Math.sin(t*.27)*.08;
+  ry+=(tY-ry)*.06; rx+=(tX-rx)*.06;
+  const cY=Math.cos(ry), sY=Math.sin(ry), cX=Math.cos(rx), sX=Math.sin(rx), f=2.4, br=1+Math.sin(t*.9)*.012;
+  c.globalCompositeOperation='source-over'; c.drawImage(sky,0,0,W,H);
+  c.globalCompositeOperation='lighter';
+  for(let b=0;b<4;b++){
+   c.fillStyle=ink[b]; c.beginPath();
+   for(let i=0;i<n;i++){
+    const q=pts[i]; if(q[3]!==b) continue;
+    let x=q[0]*br, y=q[1]*br, z=q[2], a=1;
+    if(q[4]>=0){const k=(t*.04+q[4])%1; x+=k*k*1.1; y-=k*.55; z+=k*.3; if(k>.85) continue}
+    const x1=x*cY+z*sY, z1=-x*sY+z*cY, y1=y*cX-z1*sX, z2=y*sX+z1*cX, pr=f/(f+z2);
+    let px=cx+x1*pr*sc, py=cy+y1*pr*sc;
+    if(P.in){const dx=px+ox[i]-P.x, dy=py+oy[i]-P.y, dd=dx*dx+dy*dy;
+     if(dd<8100){const dl=Math.sqrt(dd)||1, push=(1-dl/90)*2.2; vx[i]+=dx/dl*push; vy[i]+=dy/dl*push}}
+    vx[i]=vx[i]*.86-ox[i]*.035; vy[i]=vy[i]*.86-oy[i]*.035; ox[i]+=vx[i]; oy[i]+=vy[i];
+    px+=ox[i]; py+=oy[i]; const s=pr>1.02?1.6:1.15; c.rect(px,py,s,s);
+   }
+   c.fill();
+  }
+  c.globalCompositeOperation='source-over';
+ }
+ return {cv,build,frame};
+}
+
+let views=[];
+function tick(ts){
+ const t=reduce?2:ts/1000;
+ for(const v of views) if(v.vis) v.frame(t);
+ if(!reduce) requestAnimationFrame(tick);
+}
+const img=new Image();
+img.onload=()=>{
+ const k=document.createElement('canvas'); k.width=k.height=S; const x=k.getContext('2d',{willReadFrequently:true});
+ x.drawImage(img,0,0,S,S); const D=x.getImageData(0,0,S,S).data; lum=new Float32Array(S*S);
+ for(let i=0;i<S*S;i++) lum[i]=(D[i*4]*.3+D[i*4+1]*.59+D[i*4+2]*.11)/255;
+ views=[gravura(),reticula(),eter()];
+ const io=new IntersectionObserver(es=>es.forEach(e=>{const v=views.find(v=>v.cv===e.target); if(v){v.vis=e.isIntersecting; if(reduce&&v.vis) v.frame(2)}}));
+ const ro=new ResizeObserver(es=>es.forEach(e=>{const v=views.find(v=>v.cv===e.target); if(v){v.build(); v.frame(reduce?2:performance.now()/1000)}}));
+ views.forEach(v=>{v.vis=true; v.build(); io.observe(v.cv); ro.observe(v.cv)});
+ requestAnimationFrame(tick);
+};
+img.src='data:image/jpeg;base64,__MASK__';
+}
+</script>
+</body>
+</html>
