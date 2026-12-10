@@ -58,6 +58,9 @@ Diga no README do protótipo onde cada evento é emitido e por que esse ponto é
 
 - O Mac é compartilhado com outra thread. Antes de qualquer build, confira `uptime`. Com carga de 1 min acima de 7, espere.
 - Use o `CARGO_TARGET_DIR` compartilhado do seu framework: `export CARGO_TARGET_DIR=$HOME/Library/Caches/summa-nativo/target-gpui` ou `.../target-tauri`. Nunca deixe o `target/` dentro da worktree.
+- Para poupar disco, compile a depuração sem símbolos completos: `export CARGO_PROFILE_DEV_DEBUG=line-tables-only`.
+- GPUI: todas as crates da fase 0 usam a mesma versão, para o `target` compartilhado reaproveitar as dependências. `gpui-component` (e as crates irmãs dele, como `gpui-component-webview`, se existir) via git `https://github.com/longbridge/gpui-component`, `rev = "38686fcff7d9c1224bfe327c2cf4c4c9d9bd337f"`, e o `gpui` que esse rev pede. Se esse rev não compilar, diga por quê na entrega antes de trocar.
+- Cada crate GPUI fica numa pasta própria (`summa-nativo/gpui/<nome>/`, com `Cargo.toml` próprio, sem workspace por enquanto), para dois agentes não editarem o mesmo arquivo.
 - Todo build pesado (`cargo build --release`, `tauri build`, medição) passa pela trava: `summa-nativo/comum/pesado.sh <comando>`. Ela espera a vez, espera a carga baixar e roda com `nice`. `cargo build` de depuração e `cargo check` também passam por ela quando é a primeira compilação das dependências.
 - Disco: confira `df -h /` antes de cada build. Com menos de 25 GB livres, pare, não apague nada fora da sua pasta e avise na entrega.
 
