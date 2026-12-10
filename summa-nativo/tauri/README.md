@@ -298,10 +298,15 @@ Só leitura de documentação, salvo onde está marcado **[verificado]**:
   (chave pública no config, artefato assinado no release) — existe, mas o
   fluxo da Summa (zip de `git archive`, chave própria, rehearsal) teria de
   ser reescrito; nada foi exercitado aqui.
-- **Instalador nos três sistemas**: `tauri build` gera `.app`/`.dmg` no macOS
-  (verificado aqui) e tem alvos Windows (NSIS/MSI) e Linux (AppImage/deb/rpm)
-  por documentação. Codesign/notarização no macOS e SmartScreen no Windows
-  ficam como trabalho de release, não testados.
+- **Instalador nos três sistemas**: etapa A.3 em
+  [RESULTADO-INSTALADORES.md](RESULTADO-INSTALADORES.md) — macOS agora tem
+  `.app`/`.dmg` **assinados e verificados** (`codesign --verify` ok) com a
+  identidade local, boot provado a partir da cópia saída do `.dmg`;
+  notarização continua sem credencial (o que falta está provado lá).
+  Windows (NSIS/MSI) e Linux (AppImage/deb/rpm) foram tentados em cross
+  daqui e bloquearam na toolchain (saídas exatas lá); o caminho é o
+  workflow `.github/workflows/summa-nativo-tauri-builds.yml`. SmartScreen
+  no Windows segue não testado.
 - **Acessibilidade**: o HTML copiado já traz `aria-*` das molduras do Bend,
   e o WKWebView expõe a árvore ao VoiceOver — mas sem medição de teclado,
   foco e leitor de tela tela a tela (o equivalente ao `accessibility` que a
@@ -321,6 +326,8 @@ Só leitura de documentação, salvo onde está marcado **[verificado]**:
   README do harness.
 - **Linux (WebKitGTK)**: o Tauri no Linux usa WebKitGTK — outro motor, com
   suas diferenças de CSS/API e de worker; não verificado (só macOS aqui).
+  A declaração completa do que foi/não foi verificado está em
+  [RESULTADO-INSTALADORES.md](RESULTADO-INSTALADORES.md) §5.
 - **Fora da fatia, sem porte**: o resto do renderer (`pdf.mjs` completo com
   notas/zoom/rotação/divisor, chat real com IPC do tutor, MCP, agentes),
   upload/download, impressão, notificações, always-on-top, menus nativos,

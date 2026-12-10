@@ -1,0 +1,9 @@
+{
+  "bundle": {
+    "macOS": {
+      "signingIdentity": "Learning Canvas Code Signing",
+      "minimumSystemVersion": "11.0",
+      "entitlements": "Entitlements.plist"
+    }
+  }
+}
