@@ -23,6 +23,14 @@ import {toNat} from './bend-nat.mjs';
 const BANDA_ACIMA = 1;
 const BANDA_ABAIXO = 2;
 const MAX_CANVASES_RETIDOS = 12;
+/* Orçamento de pixels dos canvases retidos (banda incluída), na forma do
+   `PDF_MAX_RETAINED_PIXELS` da Summa. Medido na Etapa A.1 (ver
+   RESULTADO-MEMORIA.md): no WKWebView cada pixel retido custa ~5 bytes de
+   footprint sujo de superfícies gráficas do WebContent, e o teto de
+   contagem sozinho (12 canvases × ~3,4 Mpx a DPR 2 ≈ 47 Mpx retidos) não
+   limitava bytes em janela/DPR maiores. 20 Mpx ≈ 80 MB crus de superfície
+   no máximo, contra ~190 MB dos 47,5 Mpx da fase 0. */
+const ORCAMENTO_PIXELS_RETIDOS = 20 * 1024 * 1024;
 const GAP_PAGINAS = 12;
 
 /** @typedef {{page: number, count: number}} PaginaComOcorrencias */
@@ -172,13 +180,26 @@ export function criarLeitor({viewportEl, documentoEl, callbacks = {}}) {
     const el = host.pageEls[n - 1];
     if (!el || el._pintada || el._pintando || !doc) return;
     el._pintando = true;
+    /* Geração por elemento (como no `releasePageCanvas`/`_renderGen` da
+       Summa): o descarte sobe a geração e um render em voo atrasado não
+       instala canvas/camada numa página já liberada — sem isto, o descarte
+       em voo "ressuscitava" a página como pintada, sem canvas. */
+    const gen = (el._renderGen || 0) + 1;
+    el._renderGen = gen;
+    const vencida = () => host.pageEls[n - 1] !== el || el._renderGen !== gen;
+    /** @type {HTMLCanvasElement | null} */
+    let canvasLocal = null;
+    /** @type {any} */
+    let tarefaLocal = null;
+    let instalou = false;
     try {
       const viewport = el._viewport ?? await measuredViewport(host, n);
-      if (!viewport || host.pageEls[n - 1] !== el) return;
+      if (!viewport || vencida()) return;
       const pagina = await doc.getPage(n);
-      if (host.pageEls[n - 1] !== el) return;
+      if (vencida()) return;
       const escala = window.devicePixelRatio || 1;
       const {canvas, transform} = pageCanvas(viewport, escala);
+      canvasLocal = canvas;
       canvas.className = 'pdf-canvas';
       const tarefa = pagina.render({
         canvasContext: canvas.getContext('2d', {alpha: false}),
@@ -186,16 +207,22 @@ export function criarLeitor({viewportEl, documentoEl, callbacks = {}}) {
         transform: transform ?? undefined,
         intent: 'display',
       });
+      tarefaLocal = tarefa;
       tarefas.set(n, tarefa);
       el.append(canvas);
       const camada = await makeTextLayer(pagina, viewport).catch(() => null);
       await tarefa.promise.catch(() => {});
-      if (host.pageEls[n - 1] !== el) return;
+      if (vencida()) {
+        canvas.width = 0;
+        canvas.height = 0;
+        return;
+      }
       if (camada) {
         el.append(camada.layer);
         el._camadaTexto = {textLayer: camada.textLayer, textContent: camada.textContent};
         if (findEstado.termo) highlightLayer(el._camadaTexto, findEstado.termo);
       }
+      instalou = true;
       el._pintada = true;
       if (findEstado.ocorrencia?.page === n) {
         markActiveHit(documentoEl, el, findEstado.ocorrencia.nth);
@@ -209,25 +236,65 @@ export function criarLeitor({viewportEl, documentoEl, callbacks = {}}) {
       }
     } catch {
       /* Página que falha fica com a caixa; a rolagem tenta de novo. */
-      el._pintada = false;
+      if (!vencida()) el._pintada = false;
     } finally {
-      el._pintando = false;
-      tarefas.delete(n);
+      if (canvasLocal && !instalou) {
+        canvasLocal.width = 0;
+        canvasLocal.height = 0;
+      }
+      if (el._renderGen === gen) el._pintando = false;
+      if (tarefaLocal && tarefas.get(n) === tarefaLocal) tarefas.delete(n);
     }
   }
 
+  /** Libera o miolo de uma página descartada (como o `releasePageCanvas`
+   * da Summa): sobe a geração para o render em voo não instalar nada,
+   * cancela a tarefa e zera o backing do canvas antes de soltar o nó — a
+   * superfície sai já, não quando o GC soltar o elemento (medido na Etapa
+   * A.1: o pico transitório de superfícies no meio da rolagem cai ~25%). */
+  function liberarPagina(n, el) {
+    el._renderGen = (el._renderGen || 0) + 1;
+    tarefas.get(n)?.cancel?.();
+    for (const canvas of el.querySelectorAll('canvas')) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+    el.replaceChildren();
+    el._pintada = false;
+    el._pintando = false;
+    el._camadaTexto = null;
+  }
+
   function descartarForaDaBanda(inicio, fim) {
-    const pintadas = host.pageEls.map((el, i) => [i + 1, el]).filter(([, el]) => el._pintada);
-    const excedentes = pintadas.length - (MAX_CANVASES_RETIDOS + (fim - inicio + 1));
-    if (excedentes <= 0) return;
-    const fora = pintadas
-      .filter(([n]) => n < inicio - 1 || n > fim + 1)
-      .sort((a, b) => Math.max(Math.abs(a[0] - inicio), Math.abs(a[0] - fim)) - Math.max(Math.abs(b[0] - inicio), Math.abs(b[0] - fim)));
-    for (const [n, el] of fora.slice(-excedentes)) {
-      tarefas.get(n)?.cancel?.();
-      el.replaceChildren();
-      el._pintada = false;
-      el._camadaTexto = null;
+    const pintadas = host.pageEls
+      .map((el, i) => [i + 1, el])
+      .filter(([, el]) => el._pintada);
+    const pxDe = (/** @type {HTMLElement} */ el) => [...el.querySelectorAll('canvas')]
+      .reduce((s, c) => s + c.width * c.height, 0);
+    const protegida = (/** @type {number} */ n) => n >= inicio - 1 && n <= fim + 1;
+    /* A banda (e a vizinha de cada lado) é intocável e conta primeiro no
+       orçamento; fora dela, retém da mais perto para a mais longe enquanto
+       couber no teto de contagem E no orçamento de pixels — os dois tetos
+       da Summa, com o orçamento apertado (ver ORCAMENTO_PIXELS_RETIDOS). */
+    let retidos = 0;
+    let pixelsRetidos = 0;
+    /** @type {Array<[number, HTMLElement]>} */
+    const fora = [];
+    for (const [n, el] of pintadas) {
+      if (protegida(n)) { retidos += 1; pixelsRetidos += pxDe(el); } else fora.push([n, el]);
+    }
+    fora.sort((a, b) =>
+      Math.max(Math.abs(a[0] - inicio), Math.abs(a[0] - fim))
+      - Math.max(Math.abs(b[0] - inicio), Math.abs(b[0] - fim)));
+    for (const [n, el] of fora) {
+      const px = pxDe(el);
+      if (retidos < MAX_CANVASES_RETIDOS + (fim - inicio + 1)
+        && pixelsRetidos + px <= ORCAMENTO_PIXELS_RETIDOS) {
+        retidos += 1;
+        pixelsRetidos += px;
+      } else {
+        liberarPagina(n, el);
+      }
     }
   }
 
