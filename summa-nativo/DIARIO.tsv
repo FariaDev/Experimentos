@@ -14,3 +14,4 @@ quando	o que	por que	evidência
 2026-12-10 18:57	Duet/Lucas: 4 lançamentos Ember max em paralelo	integração GPUI chat+Bend+GeoGebra (sem esperar PDF), corte Rune (GeoGebra→fórmula→PDF, pin no REGRAS-RUNE), medição Tauri comum, esqueleto HTML sem build	delegate_task x4; carga 3,1 e disco 35 GB nos lançamentos
 2026-12-10 18:57	Limite de agentes: 6 no total com o Rune	PDF em curso + 4 novos + orquestrador	status das tarefas
 2026-12-10 19:01	Esqueleto do relatório entregue (dabb425) e mesclado	recomendação em aberto aguardando Duet; GPUI PDF, integração, Rune e medição Tauri pendentes	index.html 351 linhas, 13 imgs
+2026-12-10 19:10	Medição comum do Tauri entregue (c6d518d) e mesclada em 911abcf	Tauri spawn→1ª página 543 ms vs Summa 1171 ms; parado idle real 249 MB (checkpoint da sessão principal é artefato da rolagem automática, sinalizado)	RESULTADO-MEDICAO.md, tauri.json
