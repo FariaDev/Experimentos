@@ -9,3 +9,5 @@ quando	o que	por que	evidência
 2026-12-10 17:27	Retomei o agente GPUI PDF, que encerrou o turno com o build pela trava	binário leitor-demo já existia; faltavam medições, capturas e commit	ls target-gpui/release, README com NUMEROS_A_PREENCHER
 2026-12-10 17:27	Regra do Duet: subagente novo só muse-ember-1.1	preserva o limite do Duet; os 4 atuais já são Ember max	/marco ao Duet
 2026-12-10 17:25	Pico de carga 60,5 e disco 26 GB livres	build release em paralelo; thinlocalsnapshots sem efeito desta vez	uptime, df, ps rustc
+2026-12-10 18:02	Tauri entregue (c1831b8+4a4d4f9), mesclado em 3f096ef	capturas refeitas após a leva com duplicatas; conferi as 10 pessoalmente	leitor-700 física 710, busca 1 de 3, GeoGebra carrega nos dois temas
+2026-12-10 18:02	GPUI PDF: 1ª captura só mostra páginas rasterizando	slots colapsados, não prova pintura; agente segue trabalhando	capturas/leitor-claro.png 17:52
