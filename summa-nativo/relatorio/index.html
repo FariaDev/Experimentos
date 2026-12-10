@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Summa fora do Electron — Fase 0 (esqueleto)</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --paper: #fffdf8; --ink: #211d16; --muted: #6b6455;
+    --line: #ddd6c8; --accent: #0f766e; --accent-soft: #e6f2ef;
+    --warn-bg: #fdf3e0; --warn-line: #d9a441; --warn-ink: #7a5410;
+    --bad-bg: #fbeae6; --code-bg: #efeadf; --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.55 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  a { color: var(--accent); }
+  code { background: var(--code-bg); padding: .08em .35em; border-radius: 4px;
+    font: .88em ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px 64px; }
+  header.hero { background: var(--paper); border-bottom: 3px solid var(--accent);
+    padding: 36px 0 24px; margin-bottom: 8px; }
+  header.hero .wrap { padding-bottom: 0; }
+  .kicker { text-transform: uppercase; letter-spacing: .12em; font-size: 12px;
+    color: var(--accent); font-weight: 700; margin: 0 0 8px; }
+  h1 { font-size: clamp(26px, 4vw, 40px); line-height: 1.15; margin: 0 0 10px; }
+  .subtitle { color: var(--muted); font-size: 18px; margin: 0 0 16px; max-width: 46em; }
+  nav.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
+  nav.toc a { background: var(--accent-soft); color: var(--ink); text-decoration: none;
+    padding: 5px 12px; border-radius: 999px; font-size: 14px; border: 1px solid var(--line); }
+  nav.toc a:hover { border-color: var(--accent); }
+  section { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 24px 26px; margin: 18px 0; }
+  section > h2 { font-size: 24px; margin: 0 0 6px; }
+  section > h3 { font-size: 18px; margin: 22px 0 8px; }
+  .lede { color: var(--muted); margin-top: 0; max-width: 48em; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .02em;
+    padding: 2px 10px; border-radius: 999px; vertical-align: middle; }
+  .badge-pendente { background: var(--warn-bg); color: var(--warn-ink); border: 1px solid var(--warn-line); }
+  .badge-ok { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); }
+  .callout { border-left: 4px solid var(--warn-line); background: var(--warn-bg);
+    padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 14px 0; }
+  .callout strong { color: var(--warn-ink); }
+  .callout-aberta { border: 2px dashed var(--warn-line); background: var(--warn-bg);
+    border-radius: var(--radius); padding: 18px 20px; text-align: center; margin: 16px 0; }
+  .callout-aberta .marcador { font-size: 20px; font-weight: 700; color: var(--warn-ink); margin: 0; }
+  .table-scroll { overflow-x: auto; margin: 12px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; min-width: 640px; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--accent-soft); }
+  td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  tbody tr:nth-child(even) td { background: #faf7ef; }
+  .limites { font-size: 14px; color: var(--muted); }
+  .limites li { margin: 3px 0; }
+  ul.tight li, ol.tight li { margin: 4px 0; }
+  .galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; margin-top: 14px; }
+  figure { margin: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+  figure img { display: block; width: 100%; height: auto; background: #eee; }
+  figcaption { padding: 8px 12px; font-size: 13.5px; color: var(--muted); }
+  figcaption strong { color: var(--ink); display: block; font-size: 14px; }
+  footer { color: var(--muted); font-size: 14px; padding: 0 2px; }
+  @media (max-width: 640px) { section { padding: 18px 14px; } }
+  @media print { body { background: #fff; } section { break-inside: avoid; border-color: #bbb; } }
+</style>
+</head>
+<body>
+<header class="hero" id="cabecalho">
+  <div class="wrap">
+    <p class="kicker">Experimento · Summa fora do Electron · Fase 0</p>
+    <h1>GPUI × Tauri × ficar no Electron</h1>
+    <p class="subtitle">Esqueleto do relatório da fase 0: os dados já entregues montados lado a lado.
+      A recomendação final fica <strong>em aberto</strong> até o Duet decidir.</p>
+    <nav class="toc" aria-label="Índice do relatório">
+      <a href="#metodo">Método</a><a href="#numeros">Números</a><a href="#capturas">Capturas</a>
+      <a href="#bloqueios">O que bloqueou cada framework</a><a href="#faltas">Faltas para a Summa de hoje</a>
+      <a href="#recomendacao">Recomendação</a>
+    </nav>
+    <p><span class="badge badge-pendente">esqueleto — itens pendentes marcados</span></p>
+  </div>
+</header>
+<div class="wrap">
+<main>
+<section id="resumo">
+  <h2>O que é a fase 0</h2>
+  <p class="lede">Protótipo de medição (não é migração): juntar dados para decidir se a Summa
+    (app Electron de estudo) deve sair do Electron, comparando <strong>GPUI + gpui-component</strong>,
+    <strong>Tauri 2</strong> e a opção de <strong>ficar no Electron</strong>. Nada disto vai para o repo da Summa.
+    Regras comuns em <a href="../REGRAS.md"><code>REGRAS.md</code></a>.</p>
+  <h3>A fatia testada (a mesma nos três alvos)</h3>
+  <ul class="tight">
+    <li><strong>PDF de 1000 páginas</strong> sintético, com salto para a página <strong>impressa 700</strong>
+      (= física 710) e busca de <code>quaterniao</code> (só nas impressas 3, 350 e 700);</li>
+    <li><strong>Chat com fórmula em streaming</strong> — as mesmas 5 fórmulas nos protótipos
+      (inline <code>$e^{i\pi} + 1 = 0$</code>, <code>$\frac{a}{b}$</code>; bloco: integral, <code>pmatrix</code> e soma);</li>
+    <li><strong>Regra do Bend</strong> <code>find.bend</code> — contador e alvo do “próximo” da busca saem do
+      <code>find.core.js</code> gerado;</li>
+    <li><strong>GeoGebra no macOS</strong> — applet embutido (no Tauri, em iframe WKWebView; na Summa, view nativa).</li>
+  </ul>
+  <div class="callout"><strong>Estado deste documento:</strong> esqueleto montado só com o que já foi entregue.
+    O que ainda não foi medido ou decidido aparece marcado como <span class="badge badge-pendente">pendente</span>,
+    nunca preenchido por estimativa.</div>
+</section>
+<section id="metodo">
+  <h2>Método de medição</h2>
+  <p class="lede">Resumo; o método completo está em
+    <a href="../medidas/METODO.md"><code>../medidas/METODO.md</code></a> e os números da linha de base em
+    <a href="../medidas/RESULTADOS.md"><code>../medidas/RESULTADOS.md</code></a>.</p>
+  <ul class="tight">
+    <li><strong>Mesmo Mac, mesma ferramenta comum</strong> (<code>medir.mjs</code>) para Summa 1.5.3, Tauri e GPUI,
+      com o mesmo contrato de eventos (<code>primeira_pintura</code>, <code>primeira_pagina_pdf</code>, <code>rolagem_fim</code>).</li>
+    <li><strong>Trava de build pesado</strong> (<code>comum/pesado.sh</code>): um pesado por vez, partida só com carga
+      de 1 min &lt; 7, <code>nice 10</code> — o Mac é compartilhado com outra thread.</li>
+    <li><strong>PDF sintético único</strong> (<code>comum/gerar_pdf.py</code>, 1000 pp. A4): impressas i–x nas 10 primeiras,
+      depois 1, 2, 3…; impressa 700 = física 710; <code>quaterniao</code> só nas impressas 3, 350 e 700.</li>
+    <li><strong>7 rodadas + 1 aquecimento</strong> descartado; manchete = mediana morna (sem <code>purge</code>),
+      sempre com mín–máx, <em>n</em> e limitador. Diferença menor que a dispersão = empate, não vencedor por ruído.</li>
+    <li><strong>Memória:</strong> manchete = <em>footprint</em> somado de todos os processos nos checkpoints
+      (parado 10 s após a 1ª página; pós-rolagem 2 s após o fim). RSS é série auxiliar — superconta páginas compartilhadas.</li>
+    <li>Todo número carrega método, repetições, dispersão e o que o limita (ver limitadores em cada tabela abaixo).</li>
+  </ul>
+</section>
+<section id="numeros">
+  <h2>Números lado a lado</h2>
+  <p class="lede">Três blocos com pesos diferentes: a linha de base da Summa é a medição completa e controlada;
+    o Tauri é preliminar (3 execuções, sob carga); o GPUI tem, por ora, só a fórmula medida —
+    <span class="badge badge-pendente">medição comum do app integrado: pendente</span>.</p>
+  <h3 id="numeros-baseline">a) Linha de base — Summa 1.5.3 oficial e comum</h3>
+  <p class="limites">Fonte: <a href="../medidas/RESULTADOS.md"><code>medidas/RESULTADOS.md</code></a>.
+    Mac arm64, 8 núcleos, AC. Medição oficial: <code>desk/tests/tempo-medicao.mjs</code> da tag v1.5.3,
+    7 rodadas, janela escondida. Comum: <code>.app</code> publicado com a ferramenta comum, 7 rodadas + 1 aquecimento, janela visível.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Medida oficial</th><th class="num">Mediana</th><th class="num">Mín–máx</th><th class="num">n</th><th>O que limita</th></tr></thead>
+    <tbody>
+      <tr><td><code>partida-externa</code> (harness → interativa)</td><td class="num">1002 ms</td><td class="num">956–4492</td><td class="num">7</td>
+        <td>Sobe o Electron pelo driver do Playwright; a rodada 1 (4492) é dyld/cache frios</td></tr>
+      <tr><td><code>partida</code> (<code>main-boot → interactive</code>)</td><td class="num">798 ms</td><td class="num">773–1199</td><td class="num">7</td>
+        <td>Subida sequencial do main (breakdown abaixo)</td></tr>
+      <tr><td><code>pdf-pequeno-boot</code> (pedido no boot → 1ª página)</td><td class="num">133 ms</td><td class="num">123–329</td><td class="num">7</td>
+        <td>pdf.js carregar + parse</td></tr>
+      <tr><td><code>pdf-grande</code> (80 pp., abrir pós-boot → 1ª página)</td><td class="num">39 ms</td><td class="num">26–437</td><td class="num">7</td>
+        <td>Quente: doc já decodificado em cache; rodada 1 = 437 (frio)</td></tr>
+      <tr><td><code>curso-troca</code></td><td class="num">66 ms</td><td class="num">59–70</td><td class="num">7</td>
+        <td><code>loadCourse</code> + restauração de estado</td></tr>
+      <tr><td><code>aba-troca</code></td><td class="num">58 ms</td><td class="num">52–67</td><td class="num">7</td>
+        <td>Mesmo caminho, volta à matéria anterior</td></tr>
+    </tbody></table></div>
+  <p class="limites">Breakdown mediano da partida (ms): <code>main-boot→app-ready 216</code>,
+    <code>app-ready→window-created 83</code>, <code>window-created→renderer-loaded 331</code>,
+    <code>renderer-boot→init-data 70</code>, <code>init-data→interactive 125</code>. O gargalo é subir o processo
+    main e carregar o renderer (~547 dos 798 ms), trabalho sequencial num núcleo.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Medida (ferramenta comum, <code>.app</code> v1.5.3)</th><th class="num">Mediana</th><th class="num">Mín–máx</th><th class="num">n</th><th>O que limita</th></tr></thead>
+    <tbody>
+      <tr><td><code>t_spawn</code> → 1ª pintura (<code>summa:first-paint</code>)</td><td class="num">1133 ms</td><td class="num">1112–1247</td><td class="num">7</td>
+        <td>Subir Electron + boot main/renderer</td></tr>
+      <tr><td><code>t_spawn</code> → 1ª página do PDF de 1000 pp.</td><td class="num">1171 ms</td><td class="num">1148–1285</td><td class="num">7</td>
+        <td>Idem + parse/layout inicial do doc</td></tr>
+      <tr><td><code>main-boot → interactive</code> (par interno, teto oficial)</td><td class="num">855 ms</td><td class="num">848–921</td><td class="num">7</td>
+        <td>Sequência main→renderer; difere da oficial (ver nota)</td></tr>
+      <tr><td><code>main-boot</code> → 1ª página (interna)</td><td class="num">1020 ms</td><td class="num">1014–1070</td><td class="num">7</td>
+        <td>Idem</td></tr>
+      <tr><td>Rolagem 1000 pp. (1 tela/16 ms dentro do renderer)</td><td class="num">69,8 s</td><td class="num">68,8–70,5</td><td class="num">7</td>
+        <td>Ritmo do driver + render do pdf.js (piso — ver nota)</td></tr>
+      <tr><td>CPU somada na rolagem</td><td class="num">74,1 s (106%)</td><td class="num">72,9–75,4 s</td><td class="num">7</td>
+        <td>Render essencialmente single-thread do pdf.js no renderer</td></tr>
+      <tr><td>Memória parado — <em>footprint</em> (manchete)</td><td class="num">455,9 MB</td><td class="num">448,7–459,9</td><td class="num">7</td>
+        <td>Baseline Chromium/Electron (3 processos grandes)</td></tr>
+      <tr><td>Memória parado — RSS (série, não manchete)</td><td class="num">768.352 KB</td><td class="num">763.456–772.048</td><td class="num">7</td>
+        <td>Superconta páginas compartilhadas</td></tr>
+      <tr><td>Memória pós-rolagem — <em>footprint</em></td><td class="num">804,9 MB</td><td class="num">789,5–821,3</td><td class="num">7</td>
+        <td>Retenção de canvases/texto do pdf.js (+349 MB retidos)</td></tr>
+    </tbody></table></div>
+  <ul class="limites">
+    <li>Sessão comum: carga de 1 min entre 2,8 e 4,8 (<code>cargaVariou: false</code>), AC, janela visível, 0 inválidas.</li>
+    <li>Oficial × comum não se comparam direto: janela escondida × visível; relógios diferentes
+      (<code>partida-externa</code> não é comparável — o par honesto é 855 × 798 ms interno); na comum a rolagem
+      não espera cada página pintar, então CPU de rolagem é <strong>piso</strong>. Detalhe em RESULTADOS.md.</li>
+    <li>Tamanhos: instalador <code>Summa-1.5.3.dmg</code> 169.017.470 B; <code>.app</code> 333.328.384 B.</li>
+    <li>Piso de ruído desta régua ≈ 5%: diferença menor que isso entre protótipo e Summa é empate.</li>
+  </ul>
+  <h3 id="numeros-tauri">b) Tauri — preliminar (3 execuções do release)</h3>
+  <p class="limites">Fonte: <a href="../tauri/README.md"><code>tauri/README.md</code></a> (§“Medição preliminar”),
+    <code>scripts/medir-preliminar.sh</code> sobre o <code>.app</code> da release, PDF sintético de 1000 páginas.
+    Tempos: spawn (relógio do shell) contra <code>epoch_ms</code> dos eventos. Memória: soma do RSS de todos os
+    processos do app (incl. <code>com.apple.WebKit.*</code> nascidos após o spawn); “parado” = 2 s após a 1ª página.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Partida</th><th class="num">spawn→<code>primeira_pintura</code></th><th class="num">spawn→<code>primeira_pagina_pdf</code></th><th class="num">Memória parado (RSS)</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class="num">430 ms</td><td class="num">530 ms</td><td class="num">347 MB</td></tr>
+      <tr><td>2</td><td class="num">423 ms</td><td class="num">523 ms</td><td class="num">424 MB</td></tr>
+      <tr><td>3</td><td class="num">417 ms</td><td class="num">535 ms</td><td class="num">372 MB</td></tr>
+      <tr><td><strong>Mediana (faixa)</strong></td><td class="num"><strong>423 ms (417–430)</strong></td><td class="num"><strong>530 ms (523–535)</strong></td><td class="num"><strong>372 MB (347–424)</strong></td></tr>
+    </tbody></table></div>
+  <ul class="limites">
+    <li>Rolagem automática (1 partida, <code>SUMMA_NATIVO_ROLAR=1</code>): 1ª página → <code>rolagem_fim</code> em
+      <strong>34,4 s</strong> (o piso dos passos de 16 ms já é ~22 s); memória de 321 MB parado → <strong>523 MB</strong> pós-rolagem.</li>
+    <li>Tamanhos da release: <code>.app</code> <strong>14,50 MiB</strong> (14.844 KiB), <code>.dmg</code> <strong>6,30 MiB</strong> (6.606.111 B).</li>
+    <li><strong>Limitadores (do README do Tauri, ler antes de comparar):</strong> a máquina estava sob carga durante
+      toda a série (load de 1 min entre 8,8 e 12,5), então os tempos são <strong>teto, não piso</strong>; o RSS somado
+      infla o uso real (sonda: 119 MB de RSS contra 37 MB de footprint do app; WebContent 275 MB de RSS) — é a conta
+      pedida pelas REGRAS, mas a oficial pode preferir footprint; a série mediu o binário antes do fix de ancoragem do
+      “ir para a página”, que não toca a partida (mesma largura de 802 px), então os números valem para o binário final;
+      a medição oficial com repetições e controle de carga é de outro agente, contra os mesmos eventos.</li>
+  </ul>
+  <h3 id="numeros-gpui">c) GPUI — só fórmula, por ora</h3>
+  <p class="limites">Veredito da fórmula no GPUI: <strong>viável com ressalvas</strong> (RaTeX rasterizado).
+    <span class="badge badge-pendente">medição comum do app integrado: pendente</span></p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Item (fórmula)</th><th class="num">Valor</th><th>O que limita / nota</th></tr></thead>
+    <tbody>
+      <tr><td>Fidelidade</td><td class="num">5/5 fórmulas</td><td>RaTeX <strong>rasterizado</strong> (PNG), não vetor — ver ressalva 1 em “O que bloqueou”</td></tr>
+      <tr><td>Tempo por fórmula</td><td class="num">0,022–0,146 ms/fórmula</td><td>Faixa observada nas 5 fórmulas do chat em streaming</td></tr>
+      <tr><td>Binário</td><td class="num">26.601.392 B</td><td>Binário do protótipo de fórmula</td></tr>
+      <tr><td>Testes</td><td class="num">8/8</td><td>Suíte do protótipo de fórmula</td></tr>
+      <tr><td colspan="3"><span class="badge badge-pendente">medição comum do app integrado: pendente</span>
+        — partida, 1ª página, rolagem e memória do GPUI integrado ainda não medidos com a ferramenta comum.</td></tr>
+    </tbody></table></div>
+</section>
+<section id="capturas">
+  <h2>Capturas</h2>
+  <p class="lede">Uma foto por tela e tema (claro/escuro), olhadas uma a uma na entrega de cada protótipo.
+    Cada legenda diz o que a imagem prova.</p>
+  <!-- As 3 capturas do chat GPUI moram em outra worktree (branch t3/gpui-chat-formula-latex);
+       os src abaixo passam a resolver quando os branches forem mesclados na montagem final. -->
+  <h3>Tauri — 10 capturas (<code>../tauri/capturas/</code>)</h3>
+  <div class="galeria">
+    <figure><img src="../tauri/capturas/leitor-claro.png" alt="Leitor Tauri, tema claro, primeira página">
+      <figcaption><strong>Leitor — claro</strong>Prova: página 1 do PDF de 1000 pp. pintada (canvas + camada de texto), no WKWebView.</figcaption></figure>
+    <figure><img src="../tauri/capturas/leitor-escuro.png" alt="Leitor Tauri, tema escuro, primeira página">
+      <figcaption><strong>Leitor — escuro</strong>Prova: mesma página 1 no tema escuro (variáveis CSS por tema).</figcaption></figure>
+    <figure><img src="../tauri/capturas/leitor-700-claro.png" alt="Leitor Tauri após salto para a impressa 700, tema claro">
+      <figcaption><strong>Leitor após salto — claro</strong>Prova: <strong>impressa 700 = física 710</strong> exata após o fix da scrollbar.</figcaption></figure>
+    <figure><img src="../tauri/capturas/leitor-700-escuro.png" alt="Leitor Tauri após salto para a impressa 700, tema escuro">
+      <figcaption><strong>Leitor após salto — escuro</strong>Prova: impressa 700 = física 710 também no tema escuro.</figcaption></figure>
+    <figure><img src="../tauri/capturas/busca-claro.png" alt="Busca de quaterniao no Tauri, tema claro">
+      <figcaption><strong>Busca <code>quaterniao</code> — claro</strong>Prova: contador “1 de 3” (impressas 3, 350, 700) com destaque legível sobre a página.</figcaption></figure>
+    <figure><img src="../tauri/capturas/busca-escuro.png" alt="Busca de quaterniao no Tauri, tema escuro">
+      <figcaption><strong>Busca <code>quaterniao</code> — escuro</strong>Prova: mesmo contador e destaque no tema escuro.</figcaption></figure>
+    <figure><img src="../tauri/capturas/chat-claro.png" alt="Chat em streaming com fórmulas no Tauri, tema claro">
+      <figcaption><strong>Chat em streaming — claro</strong>Prova: 5/5 fórmulas (inline e bloco, incl. <code>pmatrix</code>) pelo pipeline KaTeX no WKWebView.</figcaption></figure>
+    <figure><img src="../tauri/capturas/chat-escuro.png" alt="Chat em streaming com fórmulas no Tauri, tema escuro">
+      <figcaption><strong>Chat em streaming — escuro</strong>Prova: mesmas 5 fórmulas no tema escuro.</figcaption></figure>
+    <figure><img src="../tauri/capturas/geogebra-claro.png" alt="GeoGebra embutido no Tauri, tema claro">
+      <figcaption><strong>GeoGebra — claro</strong>Prova: applet carrega <strong>inteiro em iframe</strong> de 430 px (Suíte completa; UI do applet sempre clara).</figcaption></figure>
+    <figure><img src="../tauri/capturas/geogebra-escuro.png" alt="GeoGebra embutido no Tauri, tema escuro">
+      <figcaption><strong>GeoGebra — escuro</strong>Prova: applet inteiro também com o app no tema escuro (a UI dele continua clara).</figcaption></figure>
+  </div>
+  <h3>GPUI — chat com fórmula <span class="badge badge-pendente">arquivos chegam na mesclagem final</span></h3>
+  <div class="galeria">
+    <figure><img src="../gpui/capturas/chat-claro.png" alt="Chat GPUI com fórmula, tema claro">
+      <figcaption><strong>Chat GPUI — claro</strong>Prova: fórmula LaTeX renderizada (RaTeX rasterizado, 5/5) no layout GPUI, tema claro.</figcaption></figure>
+    <figure><img src="../gpui/capturas/chat-escuro.png" alt="Chat GPUI com fórmula, tema escuro">
+      <figcaption><strong>Chat GPUI — escuro</strong>Prova: mesma fórmula no tema escuro.</figcaption></figure>
+    <figure><img src="../gpui/capturas/chat-meio-streaming.png" alt="Chat GPUI no meio do streaming, fórmula aberta">
+      <figcaption><strong>Chat GPUI — meio do streaming</strong>Prova: <code>$$</code> aberto some até fechar (ressalva 2 visível na foto).</figcaption></figure>
+  </div>
+</section>
+<section id="bloqueios">
+  <h2>O que bloqueou cada framework</h2>
+  <h3>Tauri (WKWebView) — resolvidos; nada bloqueante residual conhecido</h3>
+  <ul class="tight">
+    <li><code>node_modules/</code> dentro do <code>frontendDist</code>: o Tauri <strong>recusa</strong> a pasta no
+      <code>tauri build</code>. Resolvido nas adaptações do <code>pdfjs-loader.mjs</code>: worker e módulo do pdf.js
+      pela dependência do Vite e <code>pdfjsDataUrls</code> montando <code>pdfjs-dist/&lt;pasta&gt;/</code> na raiz,
+      com as pastas copiadas para <code>public/pdfjs-dist/</code> — sem tocar o resto do renderer copiado.</li>
+    <li>Scrollbar clássica do WKWebView deslocando o goto: a scrollbar ocupou 17 px
+      (<code>clientWidth</code> 802 → 785); medir por <code>clientWidth</code> remontava as cascas e o “ir para a
+      impressa 700” parava <strong>16 páginas adiante</strong> (física 726). Resolvido no código novo: largura pela
+      largura externa (<code>offsetWidth</code>, imune à scrollbar) e remontagem reancorando na página atual —
+      verificado: impressa 700 cai exatamente na física 710 (<code>leitor-700-*</code>).</li>
+    <li><strong>Nada bloqueante residual conhecido</strong> na fatia: worker de módulo do pdf.js, Canvas 2D,
+      <code>Intl.Segmenter</code>, CSS flex/grid/variáveis, KaTeX/marked/DOMPurify e o applet GeoGebra inteiro
+      funcionaram no WKWebView (prova nas capturas acima).</li>
+  </ul>
+  <h3>GPUI — fórmula: “viável com ressalvas” (cinco ressalvas)</h3>
+  <p class="limites">RaTeX rasterizado, 5/5 fórmulas, 0,022–0,146 ms/fórmula, binário 26.601.392 B, testes 8/8.</p>
+  <ol class="tight">
+    <li>É <strong>raster/PNG</strong>, não vetor — escala e nitidez diferentes do KaTeX/MathJax vetorial da Summa.</li>
+    <li><code>$$</code> <strong>aberto some até fechar</strong> no streaming — durante a digitação a fórmula em bloco não aparece.</li>
+    <li><strong>Margem lateral de ~6 px</strong> no inline — respiro extra em volta da fórmula no texto corrido.</li>
+    <li>Janela inativa no macOS <strong>pausa o streaming por App Nap</strong> — fora de foco, o relógio do app congela.</li>
+    <li><code>gpui-pre 0.3.0</code> exige <strong>rustc ≥ 1.100.1</strong> — toolchain mais nova que a estável comum.</li>
+  </ol>
+  <h3>GPUI — PDF <span class="badge badge-pendente">desfecho pendente</span></h3>
+  <div class="callout"><strong>Desfecho pendente — agente ainda depura o raster após o salto para 700.</strong>
+    A parte de PDF do GPUI (renderizar a página certa depois de pular para a impressa 700) não tem veredito
+    nesta fase 0 ainda; esta seção é atualizada quando o desfecho fechar.</div>
+  <h3>Rune — terceiro candidato <span class="badge badge-pendente">em andamento</span></h3>
+  <div class="callout"><strong>Terceiro candidato: teste de corte GeoGebra→fórmula→PDF em andamento.</strong>
+    O Rune entra como candidato extra, em ordem de corte crescente de risco: primeiro o GeoGebra embutido,
+    depois a fórmula no chat, por último o PDF. Sem números nesta fase 0 enquanto o corte não fecha.</div>
+</section>
+<section id="faltas">
+  <h2>Faltas para chegar à Summa de hoje</h2>
+  <p class="lede">Só o que os READMEs entregues afirmam; o resto está marcado como não levantado na fase 0.
+    Fonte principal: <a href="../tauri/README.md"><code>tauri/README.md</code></a> (§“O que falta para o Tauri chegar na Summa de hoje”).</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Falta</th><th>Electron (referência atual)</th><th>Tauri</th><th>GPUI</th><th>Rune</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Atualizador assinado</strong></td>
+        <td>Fluxo atual da Summa (zip de <code>git archive</code>, chave própria, rehearsal)</td>
+        <td>Plugin de updater com assinatura existe; fluxo teria de ser reescrito; <em>nada exercitado</em></td>
+        <td>não levantado na fase 0</td><td>não levantado na fase 0</td></tr>
+      <tr><td><strong>Instalador nos três sistemas</strong><br>(macOS/Windows/Linux)</td>
+        <td>macOS: <code>.dmg</code> v1.5.3 medido na linha de base; Windows/Linux não levantados aqui</td>
+        <td>macOS <code>.app</code>/<code>.dmg</code> <strong>verificado</strong>; Windows (NSIS/MSI) e Linux (AppImage/deb/rpm) só por documentação; codesign/notarização e SmartScreen não testados</td>
+        <td>não levantado na fase 0</td><td>não levantado na fase 0</td></tr>
+      <tr><td><strong>Acessibilidade</strong></td>
+        <td>Summa exercita a suíte <code>accessibility</code> (referência)</td>
+        <td><code>aria-*</code> copiado exposto ao VoiceOver pelo WKWebView, <em>sem</em> medição de teclado/foco/leitor de tela tela a tela</td>
+        <td>não levantado na fase 0</td><td>não levantado na fase 0</td></tr>
+      <tr><td><strong>i18n PT/EN</strong></td>
+        <td>Resolução de idioma pelo SO/preload da Summa (referência)</td>
+        <td>Catálogos idênticos aos da Summa e troca em runtime copiada; idioma inicial pt-BR fixo pelo calço; exercitado só em pt-BR</td>
+        <td>não levantado na fase 0</td><td>não levantado na fase 0</td></tr>
+      <tr><td><strong>Testes de janela</strong></td>
+        <td>Playwright dirigindo o Electron (<code>desk/tests/*-ui.mjs</code>)</td>
+        <td>Sem equivalente maduro documentado para o WKWebView empacotado; WebDriver existe por documentação, não testado; aqui, prova manual por env + fotos (mais fraca)</td>
+        <td>não levantado na fase 0</td><td>não levantado na fase 0</td></tr>
+      <tr><td><strong>Linux</strong> (build/rodar)</td>
+        <td>não levantado na fase 0</td>
+        <td>WebKitGTK é outro motor (CSS/API/worker); <em>não verificado</em> — só macOS aqui</td>
+        <td>não levantado na fase 0</td><td>não levantado na fase 0</td></tr>
+    </tbody></table></div>
+  <p class="limites">Fora desta tabela, o README do Tauri lista sem porte (fora da fatia): resto do renderer
+    (<code>pdf.mjs</code> completo, chat real, MCP, agentes), upload/download, impressão, notificações,
+    <code>mesa-ggb://</code> offline e snapshot do GeoGebra — a conta de reaproveitamento (~99% do renderer da
+    fatia) não vale para a Mesa inteira.</p>
+</section>
+<section id="recomendacao">
+  <h2>Recomendação</h2>
+  <div class="callout-aberta"><p class="marcador">Recomendação: aguardando decisão do Duet</p>
+    <p>Este esqueleto não recomenda GPUI, Tauri nem ficar no Electron — só monta o que foi entregue.</p></div>
+  <h3>O que falta para decidir</h3>
+  <ol class="tight">
+    <li><strong>Desfecho do PDF no GPUI</strong> — fechar a depuração do raster após o salto para a impressa 700 (§“O que bloqueou”).</li>
+    <li><strong>Integração + GeoGebra no GPUI</strong> — o protótipo de fórmula isolado virar app integrado com o applet embutido, e a medição comum dele (partida, 1ª página, rolagem, memória).</li>
+    <li><strong>Corte do Rune</strong> — teste GeoGebra→fórmula→PDF do terceiro candidato até fechar ou cair.</li>
+    <li><strong>Medição comum do Tauri</strong> — repetir partida/rolagem/memória com a ferramenta comum (7 rodadas, carga controlada, footprint) contra os mesmos eventos, substituindo a preliminar sob carga.</li>
+  </ol>
+</section>
+</main>
+<footer>
+  <p>Fontes do esqueleto: <a href="../REGRAS.md"><code>REGRAS.md</code></a> ·
+    <a href="../medidas/METODO.md"><code>medidas/METODO.md</code></a> ·
+    <a href="../medidas/RESULTADOS.md"><code>medidas/RESULTADOS.md</code></a> ·
+    <a href="../tauri/README.md"><code>tauri/README.md</code></a>. Nenhum número além dos entregues entra aqui.</p>
+</footer>
+</div>
+</body>
+</html>
