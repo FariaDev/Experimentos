@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Summa fora do Electron — Fase 0 (esqueleto)</title>
+<title>Summa fora do Electron — Fase 0</title>
 <style>
   :root {
     --bg: #f6f5f1; --paper: #fffdf8; --ink: #211d16; --muted: #6b6455;
@@ -67,15 +67,15 @@
 <header class="hero" id="cabecalho">
   <div class="wrap">
     <p class="kicker">Experimento · Summa fora do Electron · Fase 0</p>
-    <h1>GPUI × Tauri × ficar no Electron</h1>
-    <p class="subtitle">Esqueleto do relatório da fase 0: os dados já entregues montados lado a lado.
-      A recomendação final fica <strong>em aberto</strong> até o Duet decidir.</p>
+    <h1>GPUI × Tauri × Rune × ficar no Electron</h1>
+    <p class="subtitle">Relatório da fase 0: os quatro alvos medidos na mesma fatia, lado a lado.
+      A recomendação final fica <strong>em aberto</strong> até o Duet decidir (§Recomendação).</p>
     <nav class="toc" aria-label="Índice do relatório">
       <a href="#metodo">Método</a><a href="#numeros">Números</a><a href="#capturas">Capturas</a>
       <a href="#bloqueios">O que bloqueou cada framework</a><a href="#faltas">Faltas para a Summa de hoje</a>
       <a href="#recomendacao">Recomendação</a>
     </nav>
-    <p><span class="badge badge-pendente">esqueleto — itens pendentes marcados</span></p>
+    <p><span class="badge badge-ok">dados completos — só a recomendação aguarda o Duet</span></p>
   </div>
 </header>
 <div class="wrap">
@@ -84,22 +84,24 @@
   <h2>O que é a fase 0</h2>
   <p class="lede">Protótipo de medição (não é migração): juntar dados para decidir se a Summa
     (app Electron de estudo) deve sair do Electron, comparando <strong>GPUI + gpui-component</strong>,
-    <strong>Tauri 2</strong> e a opção de <strong>ficar no Electron</strong>. Nada disto vai para o repo da Summa.
+    <strong>Tauri 2</strong>, <strong>Rune</strong> (terceiro candidato, UI Rust na GPU, pré-lançamento) e a opção de
+    <strong>ficar no Electron</strong>. Nada disto vai para o repo da Summa.
     Regras comuns em <a href="../REGRAS.md"><code>REGRAS.md</code></a>.</p>
-  <h3>A fatia testada (a mesma nos três alvos)</h3>
+  <h3>A fatia testada (a mesma nos quatro alvos)</h3>
   <ul class="tight">
     <li><strong>PDF de 1000 páginas</strong> sintético, com salto para a página <strong>impressa 700</strong>
       (= física 710) e busca de <code>quaterniao</code> (só nas impressas 3, 350 e 700);</li>
     <li><strong>Chat com fórmula em streaming</strong> — as mesmas 5 fórmulas nos protótipos
       (inline <code>$e^{i\pi} + 1 = 0$</code>, <code>$\frac{a}{b}$</code>; bloco: integral, <code>pmatrix</code> e soma);</li>
-    <li><strong>Regra do Bend</strong> <code>find.bend</code> — contador e alvo do “próximo” da busca saem do
-      <code>find.core.js</code> gerado;</li>
+    <li><strong>Regra do Bend</strong> <code>find.bend</code> rodando de verdade em cada alvo — no Tauri pelo
+      <code>find.core.js</code> gerado; no GPUI e no Rune por reimplementação Rust validada (leis como testes +
+      conferência diferencial no GPUI);</li>
     <li><strong>GeoGebra no macOS</strong> — applet embutido (no Tauri, em iframe WKWebView; no GPUI, webview nativo
       do gpui-component; no Rune, view nativa via FFI; na Summa, view nativa).</li>
   </ul>
-  <div class="callout"><strong>Estado deste documento:</strong> esqueleto montado só com o que já foi entregue.
-    O que ainda não foi medido ou decidido aparece marcado como <span class="badge badge-pendente">pendente</span>,
-    nunca preenchido por estimativa.</div>
+  <div class="callout"><strong>Estado deste documento:</strong> todos os protótipos entregues, conferidos em captura
+    e medidos com a ferramenta comum. O único item em aberto é a recomendação final, que é decisão do Duet
+    (com aval do Lucas) — ver §Recomendação. Nenhum número é estimativa.</div>
 </section>
 <section id="metodo">
   <h2>Método de medição</h2>
@@ -107,7 +109,8 @@
     <a href="../medidas/METODO.md"><code>../medidas/METODO.md</code></a> e os números da linha de base em
     <a href="../medidas/RESULTADOS.md"><code>../medidas/RESULTADOS.md</code></a>.</p>
   <ul class="tight">
-    <li><strong>Mesmo Mac, mesma ferramenta comum</strong> (<code>medir.mjs</code>) para Summa 1.5.3, Tauri e GPUI,
+    <li><strong>Mesmo Mac, mesma ferramenta comum</strong> (<code>medir.mjs</code>) para Summa 1.5.3, Tauri, GPUI e Rune
+      (Rune pela API exportada, alvo <code>rune</code> — a CLI só aceita gpui/tauri/summa),
       com o mesmo contrato de eventos (<code>primeira_pintura</code>, <code>primeira_pagina_pdf</code>, <code>rolagem_fim</code>).</li>
     <li><strong>Trava de build pesado</strong> (<code>comum/pesado.sh</code>): um pesado por vez, partida só com carga
       de 1 min &lt; 7, <code>nice 10</code> — o Mac é compartilhado com outra thread.</li>
@@ -122,10 +125,11 @@
 </section>
 <section id="numeros">
   <h2>Números lado a lado</h2>
-  <p class="lede">Três blocos com pesos diferentes: a linha de base da Summa e o Tauri já foram medidos
-    com a ferramenta comum (7 rodadas cada); o GPUI tem, por ora, só a fórmula medida —
-    <span class="badge badge-pendente">medição comum do app integrado GPUI: pendente</span>.
-    Fonte do Tauri comum: <a href="../tauri/RESULTADO-MEDICAO.md"><code>tauri/RESULTADO-MEDICAO.md</code></a>.</p>
+  <p class="lede">Quatro blocos com a mesma ferramenta comum (7 rodadas + 1 aquecimento cada):
+    Summa 1.5.3 (linha de base), Tauri 2, GPUI (binário do leitor) e Rune (pela API da mesma ferramenta).
+    Fontes: <a href="../tauri/RESULTADO-MEDICAO.md"><code>tauri/RESULTADO-MEDICAO.md</code></a>,
+    <a href="../gpui/leitor/RESULTADO-MEDICAO.md"><code>gpui/leitor/RESULTADO-MEDICAO.md</code></a>,
+    <a href="../rune/README.md"><code>rune/README.md</code></a>.</p>
   <h3 id="numeros-baseline">a) Linha de base — Summa 1.5.3 oficial e comum</h3>
   <p class="limites">Fonte: <a href="../medidas/RESULTADOS.md"><code>medidas/RESULTADOS.md</code></a>.
     Mac arm64, 8 núcleos, AC. Medição oficial: <code>desk/tests/tempo-medicao.mjs</code> da tag v1.5.3,
@@ -286,6 +290,29 @@
     RSS com o applet parado ~<strong>357 MiB × ~95 MiB</strong> sem webview (<strong>+262 MiB</strong> do WebKit).
     Bend: reimplementação Rust de <code>find.bend</code> com 10 testes das leis + conferência diferencial de
     1.424 casos contra o <code>find.core.js</code>; clique sintético avançou “1 de 3” → “2 de 3” → “3 de 3”.</p>
+  <h3 id="numeros-rune">d) Rune — corte aprovado e medição comum</h3>
+  <p class="limites">Pin: <code>anomalyco/rune</code>, branch <code>dev</code> @
+    <code>358872b72cc6ca70f1db09f2eb87984421728a24</code>, sem tags (<a href="../rune/REGRAS-RUNE.md"><code>rune/REGRAS-RUNE.md</code></a>).
+    Sessão pela API de <code>medir.mjs</code> com alvo <code>rune</code> (a CLI só aceita gpui/tauri/summa; núcleo e
+    contrato iguais): 1 aquecimento + 7 medidas, 0 inválidas, <code>cargaVariou: true</code> — faixas apertadas mesmo assim.
+    Fonte: <a href="../rune/README.md"><code>rune/README.md</code></a> e <code>rune/resultados/rune.json</code>.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Medida (ferramenta comum)</th><th class="num">Rune</th><th class="num">GPUI</th><th class="num">Tauri 2</th><th class="num">Summa 1.5.3</th><th>O que limita</th></tr></thead>
+    <tbody>
+      <tr><td><code>spawn</code> → 1ª pintura</td><td class="num">141 ms [126–154]</td><td class="num">160 ms</td><td class="num">443 ms</td><td class="num">1133 ms</td>
+        <td>Rune tem a pintura mais rápida; faixas disjuntas das dos outros</td></tr>
+      <tr><td><code>spawn</code> → 1ª página (1000 pp.)</td><td class="num">196 ms [183–208]</td><td class="num">2180 ms (bimodal)</td><td class="num">543 ms</td><td class="num">1171 ms</td>
+        <td>CoreGraphics (<code>PdfPreview</code>) + extrator próprio (108 ms nas 1000 pp.); sem a corrida do GPUI</td></tr>
+      <tr><td>Memória medida — footprint</td><td class="num">100,4 MB†</td><td class="num">331,8 MB*</td><td class="num">249,0 MB*</td><td class="num">455,9 MB</td>
+        <td>†Rune: checkpoint cai <em>depois</em> da rolagem de 1,5 s (parado = pós-rolagem; leitor uma-página-por-vez, sem cache). *Sonda <code>--sem-rolar</code></td></tr>
+      <tr><td>Rolagem</td><td class="num">1,499 s, CPU 1,33 s (89%)</td><td class="num">31,8 s, CPU 13,1 s (41%)</td><td class="num">36,1 s, CPU 28,7 s (80%)</td><td class="num">69,8 s, CPU 74,1 s (piso)</td>
+        <td><strong>Não comparável no Rune:</strong> virada sequencial de página sem compasso de quadros, sem rolagem contínua</td></tr>
+      <tr><td>Tamanho</td><td class="num">45.524.384 B (solto, sem .app)</td><td class="num">26.290.288 B (solto)</td><td class="num">.app 15.200.256 B</td><td class="num">.app 333.328.384 B</td>
+        <td>Rune não tem bundler ainda (<code>rune bundle</code> não existe); executável solto, sem assinatura</td></tr>
+    </tbody></table></div>
+  <p class="limites">Bend no Rune: <code>find.bend</code> reimplementado em Rust, 17/17 testes (leis concretas +
+    ciclo da fatia 13/360/710 e caso TASK-179). GeoGebra: o Rune <strong>não</strong> embute webview —
+    <code>El::native_view</code> hospeda uma <code>NSView</code> e o app criou a <code>WKWebView</code> por FFI mínimo.</p>
 </section>
 <section id="capturas">
   <h2>Capturas</h2>
@@ -336,6 +363,25 @@
       <figcaption><strong>GPUI integrado — claro</strong>Prova: chat+fórmulas, painel do Bend “1 de 3” (impressas 3, 350, 700) e Suíte GeoGebra carregada no webview nativo.</figcaption></figure>
     <figure><img src="../gpui/capturas/integracao-escuro.png" alt="Integração GPUI em tema escuro com GeoGebra carregado">
       <figcaption><strong>GPUI integrado — escuro</strong>Prova: mesma janela no tema escuro; o applet do GeoGebra continua com UI clara (é a UI dele).</figcaption></figure>
+  </div>
+  <h3>Rune — GeoGebra, chat, leitor e busca (<code>../rune/capturas/</code>)</h3>
+  <div class="galeria">
+    <figure><img src="../rune/capturas/geogebra-claro.png" alt="GeoGebra no Rune, tema claro">
+      <figcaption><strong>Rune GeoGebra — claro</strong>Prova: Suíte inteira numa <code>WKWebView</code> criada por FFI dentro de <code>El::native_view</code> (o Rune não embute webview).</figcaption></figure>
+    <figure><img src="../rune/capturas/geogebra-escuro.png" alt="GeoGebra no Rune, tema escuro">
+      <figcaption><strong>Rune GeoGebra — escuro</strong>Prova: janela real em tema escuro com a Suíte carregada (janela capturada, não headless).</figcaption></figure>
+    <figure><img src="../rune/capturas/chat-claro.png" alt="Chat do Rune com fórmulas, tema claro">
+      <figcaption><strong>Rune chat — claro</strong>Prova: 5/5 fórmulas pelo <code>Markdown</code> do rune-kit com RaTeX em wasmi, em streaming.</figcaption></figure>
+    <figure><img src="../rune/capturas/chat-escuro.png" alt="Chat do Rune com fórmulas, tema escuro">
+      <figcaption><strong>Rune chat — escuro</strong>Prova: mesmas fórmulas no tema escuro.</figcaption></figure>
+    <figure><img src="../rune/capturas/chat-meio-escuro.png" alt="Chat do Rune no meio do streaming com bloco aberto">
+      <figcaption><strong>Rune chat — meio do streaming</strong>Prova: com <code>$$</code> aberto o kit mostra a fonte TeX até renderizar (difere da Summa, que fica quieta, e do GPUI, que some).</figcaption></figure>
+    <figure><img src="../rune/capturas/leitor-claro.png" alt="Leitor do Rune, tema claro, primeira página">
+      <figcaption><strong>Rune leitor — claro</strong>Prova: página impressa i rasterizada por CoreGraphics (<code>PdfPreview</code>), uma página por vez.</figcaption></figure>
+    <figure><img src="../rune/capturas/leitor-700-claro.png" alt="Leitor do Rune após salto para a impressa 700">
+      <figcaption><strong>Rune leitor após salto</strong>Prova: <strong>impressa 700 = física 710</strong> pelo <code>/PageLabels</code>.</figcaption></figure>
+    <figure><img src="../rune/capturas/busca-claro.png" alt="Busca de quaterniao no Rune, tema claro">
+      <figcaption><strong>Rune busca — claro</strong>Prova: contador “1 de 3” do Bend na impressa 3 (física 13) após dois bugs do extrator corrigidos com testes.</figcaption></figure>
   </div>
 </section>
 <section id="bloqueios">
@@ -391,10 +437,27 @@
       exercitados — igual ao Tauri da fatia. Bend na integração: reimplementação Rust validada por 10 testes
       das leis + 1.424 casos diferenciais contra o JS gerado.</li>
   </ul>
-  <h3>Rune — terceiro candidato <span class="badge badge-pendente">em andamento</span></h3>
-  <div class="callout"><strong>Terceiro candidato: teste de corte GeoGebra→fórmula→PDF em andamento.</strong>
-    O Rune entra como candidato extra, em ordem de corte crescente de risco: primeiro o GeoGebra embutido,
-    depois a fórmula no chat, por último o PDF. Sem números nesta fase 0 enquanto o corte não fecha.</div>
+  <h3>Rune — terceiro candidato: passou nos três cortes, com ressalvas de maturidade</h3>
+  <ul class="tight">
+    <li><strong>GeoGebra passa por FFI, não por webview embutido:</strong> o Rune não tem webview;
+      <code>El::native_view</code> hospeda uma <code>NSView</code> (parcial, issue #412 dele, sem backend Linux)
+      e o protótipo criou a <code>WKWebView</code> por FFI mínimo. A tentativa com <code>objc2-web-kit</code>
+      falhou por conflito de gerações do objc2 no grafo (0.5 × 0.6) — registrado com o erro.</li>
+    <li><strong>Fórmula passa</strong> pelo <code>Markdown</code> do rune-kit com RaTeX em wasmi; diferença visível:
+      com <code>$$</code> aberto, mostra a fonte TeX até renderizar (Summa fica quieta; GPUI some).</li>
+    <li><strong>PDF passa com motor mínimo:</strong> raster por CoreGraphics (<code>PdfPreview</code> do rune-image),
+      texto/rótulos por extrator próprio dos content streams (~430 linhas, <code>miniz_oxide</code>):
+      108 ms para extrair as 1000 páginas, mas <strong>fontes codificadas/<code>ToUnicode</code> de PDFs reais
+      não são cobertos</strong> — dois bugs reais do extrator apareceram e foram corrigidos com testes
+      (número de objeto lido como <code>"3 0"</code>, offsets String × bytes).</li>
+    <li><strong>Leitor de uma página por vez:</strong> sem rolagem contínua virtualizada, zoom ou notas.
+      A memória medida baixa é consequência desse desenho (sem cache de documento), não eficiência de rolagem.</li>
+    <li><strong>Pré-lançamento:</strong> pin <code>dev@358872b7</code> sem tags; o HEAD mudou entre o
+      <code>ls-remote</code> e o clone; bump exige realinhar cinco patches. Sem bundler/instalador ainda;
+      sem backend Linux para o slot nativo (no Linux o GeoGebra desenharia só o fundo).</li>
+    <li><strong>Bend:</strong> reimplementação Rust com as leis como testes, 17/17 — o contador “1 de 3” da
+      busca sai dela de verdade.</li>
+  </ul>
 </section>
 <section id="faltas">
   <h2>Faltas para chegar à Summa de hoje</h2>
@@ -410,7 +473,8 @@
       <tr><td><strong>Instalador nos três sistemas</strong><br>(macOS/Windows/Linux)</td>
         <td>macOS: <code>.dmg</code> v1.5.3 medido na linha de base; Windows/Linux não levantados aqui</td>
         <td>macOS <code>.app</code>/<code>.dmg</code> <strong>verificado</strong>; Windows (NSIS/MSI) e Linux (AppImage/deb/rpm) só por documentação; codesign/notarização e SmartScreen não testados</td>
-        <td>Só binário solto no macOS foi medido; nenhum instalador construído na fase 0</td><td>não levantado na fase 0</td></tr>
+        <td>Só binário solto no macOS foi medido; nenhum instalador construído na fase 0</td>
+        <td>Sem instalador: não há <code>rune bundle</code> ainda; só binário solto no macOS</td></tr>
       <tr><td><strong>Acessibilidade</strong></td>
         <td>Summa exercita a suíte <code>accessibility</code> (referência)</td>
         <td><code>aria-*</code> copiado exposto ao VoiceOver pelo WKWebView, <em>sem</em> medição de teclado/foco/leitor de tela tela a tela</td>
@@ -418,15 +482,17 @@
       <tr><td><strong>i18n PT/EN</strong></td>
         <td>Resolução de idioma pelo SO/preload da Summa (referência)</td>
         <td>Catálogos idênticos aos da Summa e troca em runtime copiada; idioma inicial pt-BR fixo pelo calço; exercitado só em pt-BR</td>
-        <td>não levantado na fase 0; protótipos só em pt-BR</td><td>não levantado na fase 0</td></tr>
+        <td>não levantado na fase 0; protótipos só em pt-BR</td><td>não levantado na fase 0; protótipo só em pt-BR</td></tr>
       <tr><td><strong>Testes de janela</strong></td>
         <td>Playwright dirigindo o Electron (<code>desk/tests/*-ui.mjs</code>)</td>
         <td>Sem equivalente maduro documentado para o WKWebView empacotado; WebDriver existe por documentação, não testado; aqui, prova manual por env + fotos (mais fraca)</td>
-        <td>Testes <code>cargo</code> + scripts próprios de captura/medição; sem suíte de janela exercitada</td><td>não levantado na fase 0</td></tr>
+        <td>Testes <code>cargo</code> + scripts próprios de captura/medição; sem suíte de janela exercitada</td>
+        <td>17 testes <code>cargo</code> + cenas headless próprias; sem suíte de janela exercitada</td></tr>
       <tr><td><strong>Linux</strong> (build/rodar)</td>
         <td>não levantado na fase 0</td>
         <td>WebKitGTK é outro motor (CSS/API/worker); <em>não verificado</em> — só macOS aqui</td>
-        <td><em>não verificado</em> — só macOS aqui; backend Linux do webview não exercitado</td><td>não levantado na fase 0</td></tr>
+        <td><em>não verificado</em> — só macOS aqui; backend Linux do webview não exercitado</td>
+        <td><strong>Sem backend para <code>native_view</code></strong> (issue #412 do Rune): no Linux o slot do GeoGebra desenharia só o fundo; UI não verificada</td></tr>
     </tbody></table></div>
   <p class="limites">Fora desta tabela, o README do Tauri lista sem porte (fora da fatia): resto do renderer
     (<code>pdf.mjs</code> completo, chat real, MCP, agentes), upload/download, impressão, notificações,
@@ -436,21 +502,38 @@
 <section id="recomendacao">
   <h2>Recomendação</h2>
   <div class="callout-aberta"><p class="marcador">Recomendação: aguardando decisão do Duet</p>
-    <p>Este esqueleto não recomenda GPUI, Tauri nem ficar no Electron — só monta o que foi entregue.</p></div>
-  <h3>O que falta para decidir</h3>
-  <ol class="tight">
-    <li><strong>Corte do Rune</strong> — teste GeoGebra→fórmula→PDF do terceiro candidato até fechar ou cair
-      (GeoGebra, chat e salto para a impressa 700 já capturados; busca recapturada com “1 de 3”; falta o veredito).</li>
-  </ol>
-  <p class="limites">Já fechado: PDF no GPUI (salto 700 pinta, custo de serialização na 1ª página),
-    integração GPUI com GeoGebra funcionando no webview, medições comuns do Tauri e do GPUI — ver §“Números” e §“O que bloqueou”.</p>
+    <p>Os dados estão completos. A escolha entre GPUI, Tauri, Rune ou ficar no Electron é decisão do Duet
+    (regra da fase 0 aprovada pelo Lucas: a recomendação final nunca é “seguida sem resposta”).</p></div>
+  <h3>Síntese para a decisão (só o que foi medido)</h3>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Opção</th><th>A favor (medido)</th><th>Contra / risco (medido ou estrutural)</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Tauri 2</strong></td>
+        <td>Reaproveita ~99% do renderer da fatia (16.665 linhas, só o loader do pdf.js muda); PDF/busca/chat/GeoGebra/Bend completos nos dois temas; partida 443/543 ms; idle 249 MB; .app 15,2 MB e .dmg 25,6× menor; nada bloqueante residual.</td>
+        <td>Retenção pós-rolagem maior (+389 MB, WebContent); scrollbar do WKWebView exigiu fix no salto; testes de janela fracos; Linux = WebKitGTK não verificado; instaladores Win/Linux e updater só por documentação.</td></tr>
+      <tr><td><strong>GPUI + gpui-component</strong></td>
+        <td>Nativo de verdade: pintura 160 ms (7× a Summa); CPU de rolagem a menor (13,1 s); pós-rolagem 517 MB; fórmula viável com ressalvas; GeoGebra funciona no webview do rev fixado (+0,54 MiB, +262 MiB RSS); Bend reimplementado e validado diferencialmente.</td>
+        <td>Três crates separadas, não um app — reescrever leitor/chat/Bend é o trabalho; 1ª página mediana 2180 ms pela corrida raster×extração (caminho rápido existe, mas a mediana não baixou); fórmula raster, <code>$$</code> aberto some, App Nap pausa streaming; exige rustc ≥1.100.1; sem .app/instalador; janela oculta pode travar quadros.</td></tr>
+      <tr><td><strong>Rune</strong></td>
+        <td>Passou nos três cortes: pintura 141 ms e 1ª página 196 ms (mais rápidos); memória medida a menor (100 MB, leitor sem cache); GeoGebra via FFI na janela; fórmula pelo kit com RaTeX wasmi; Bend 17/17.</td>
+        <td><strong>Pré-lançamento:</strong> pin <code>dev</code> sem tags, HEAD andando rápido, cinco patches para realinhar a cada bump; sem bundler/instalador; leitor mínimo de uma página (extrator não cobre <code>ToUnicode</code> de PDFs reais); sem backend Linux do slot nativo — GeoGebra só no macOS por FFI manual.</td></tr>
+      <tr><td><strong>Ficar no Electron</strong></td>
+        <td>Zero custo de porte: Summa inteira (não só a fatia), atualizador assinado, instaladores, suíte de acessibilidade e testes de janela já existem.</td>
+        <td>Partida ~0,8–1,1 s, idle 456 MB e CPU de rolagem ~1 núcleo contínuo permanecem; o custo Chromium fica.</td></tr>
+    </tbody></table></div>
+  <p class="limites">Já fechado e conferido: fatia completa nos três candidatos (capturas claro/escuro olhadas uma a uma),
+    Bend <code>find.bend</code> rodando nos três caminhos, medições comuns de 7 rodadas nos quatro alvos
+    (Rune pela API da mesma ferramenta). Fase 1 só com aval do Lucas.</p>
 </section>
 </main>
 <footer>
-  <p>Fontes do esqueleto: <a href="../REGRAS.md"><code>REGRAS.md</code></a> ·
+  <p>Fontes: <a href="../REGRAS.md"><code>REGRAS.md</code></a> ·
     <a href="../medidas/METODO.md"><code>medidas/METODO.md</code></a> ·
     <a href="../medidas/RESULTADOS.md"><code>medidas/RESULTADOS.md</code></a> ·
-    <a href="../tauri/README.md"><code>tauri/README.md</code></a>. Nenhum número além dos entregues entra aqui.</p>
+    <a href="../tauri/README.md"><code>tauri/README.md</code></a> ·
+    <a href="../tauri/RESULTADO-MEDICAO.md"><code>tauri/RESULTADO-MEDICAO.md</code></a> ·
+    <a href="../gpui/leitor/RESULTADO-MEDICAO.md"><code>gpui/leitor/RESULTADO-MEDICAO.md</code></a> ·
+    <a href="../rune/README.md"><code>rune/README.md</code></a>. Nenhum número além dos entregues entra aqui.</p>
 </footer>
 </div>
 </body>
