@@ -16,7 +16,8 @@ Juntar dados para decidir se a Summa (app Electron de estudo, repo FariaDev/summ
 
 ## Consulta à Summa
 
-- Há um clone de consulta em `/tmp/summa-nativo-ref` (tag `v1.5.3`). Só leitura: não edite, não rode `npm install` nem build dentro dele. Se precisar instalar dependências, copie a parte necessária para a sua pasta.
+- Há uma cópia de consulta da tag `v1.5.3` em `/tmp/summa-nativo-ref` (árvore do tarball, sem `.git`). Só leitura: não edite, não rode `npm install` nem build dentro dela. Se precisar instalar dependências, copie a parte necessária para uma pasta sua (`/tmp/summa-nativo-<seu-nome>/`) e apague ao terminar.
+- A regra do Bend da fatia está em `summa-nativo/BEND.md`.
 - Nunca toque em `~/Developer/summa`, no vault real do usuário nem no `config.json` real da Summa (`~/Library/Application Support/Summa*`). Ao rodar a Summa 1.5.3 para medir, use um diretório de dados temporário.
 - Nada novo pode depender do Claude ou do SDK do Claude.
 
