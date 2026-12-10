@@ -1,0 +1,29 @@
+[package]
+name = "summa-gpui-integracao"
+version = "0.1.0"
+publish = false
+edition = "2024"
+license = "Apache-2.0"
+
+[lib]
+name = "summa_gpui_integracao"
+path = "src/lib.rs"
+
+[[bin]]
+name = "integracao-demo"
+path = "src/main.rs"
+
+[features]
+default = ["geogebra"]
+# GeoGebra embutido via crate webview do gpui-component (mesmo rev fixado em
+# REGRAS.md). Sem esta feature o binario nao liga o wry — serve para medir
+# o peso do webview no binario (com/sem) com o mesmo codigo de vista.
+geogebra = ["dep:gpui-webview", "dep:wry"]
+
+[dependencies]
+gpui-kit = { git = "https://github.com/longbridge/gpui-component", rev = "38686fcff7d9c1224bfe327c2cf4c4c9d9bd337f" }
+# O chat com formula ja entregue (branch mesclada): reutilizado como lib,
+# sem tocar em summa-nativo/gpui/chat/.
+summa-gpui-chat = { path = "../chat" }
+gpui-webview = { git = "https://github.com/longbridge/gpui-component", rev = "38686fcff7d9c1224bfe327c2cf4c4c9d9bd337f", optional = true }
+wry = { version = "0.57.3", optional = true }
