@@ -121,9 +121,10 @@
 </section>
 <section id="numeros">
   <h2>Números lado a lado</h2>
-  <p class="lede">Três blocos com pesos diferentes: a linha de base da Summa é a medição completa e controlada;
-    o Tauri é preliminar (3 execuções, sob carga); o GPUI tem, por ora, só a fórmula medida —
-    <span class="badge badge-pendente">medição comum do app integrado: pendente</span>.</p>
+  <p class="lede">Três blocos com pesos diferentes: a linha de base da Summa e o Tauri já foram medidos
+    com a ferramenta comum (7 rodadas cada); o GPUI tem, por ora, só a fórmula medida —
+    <span class="badge badge-pendente">medição comum do app integrado GPUI: pendente</span>.
+    Fonte do Tauri comum: <a href="../tauri/RESULTADO-MEDICAO.md"><code>tauri/RESULTADO-MEDICAO.md</code></a>.</p>
   <h3 id="numeros-baseline">a) Linha de base — Summa 1.5.3 oficial e comum</h3>
   <p class="limites">Fonte: <a href="../medidas/RESULTADOS.md"><code>medidas/RESULTADOS.md</code></a>.
     Mac arm64, 8 núcleos, AC. Medição oficial: <code>desk/tests/tempo-medicao.mjs</code> da tag v1.5.3,
@@ -178,8 +179,38 @@
     <li>Tamanhos: instalador <code>Summa-1.5.3.dmg</code> 169.017.470 B; <code>.app</code> 333.328.384 B.</li>
     <li>Piso de ruído desta régua ≈ 5%: diferença menor que isso entre protótipo e Summa é empate.</li>
   </ul>
-  <h3 id="numeros-tauri">b) Tauri — preliminar (3 execuções do release)</h3>
-  <p class="limites">Fonte: <a href="../tauri/README.md"><code>tauri/README.md</code></a> (§“Medição preliminar”),
+  <h3 id="numeros-tauri">b) Tauri — medição comum (7 rodadas) e preliminar</h3>
+  <p class="limites">Ferramenta comum <code>medir.mjs</code>, 1 aquecimento + 7 medidas, 0 inválidas, janela visível,
+    carga de 1 min entre 3,35 e 5,11 por rodada, AC. Manchete = footprint; RSS só como série.
+    O “parado” idle veio de sonda complementar com a mesma ferramenta (<code>--sem-rolar</code>, n=3 válidas):
+    na sessão principal o checkpoint parado cai no meio da rolagem de 36 s e registra um transitório de
+    renderização (1727,7 MB) — artefato do contrato, não memória parado. Detalhe e concordância com a
+    preliminar (3 execuções sob carga) em <code>tauri/RESULTADO-MEDICAO.md</code>.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Medida (ferramenta comum)</th><th class="num">Tauri 2</th><th class="num">Summa 1.5.3</th><th>O que limita</th></tr></thead>
+    <tbody>
+      <tr><td><code>spawn</code> → 1ª pintura</td><td class="num">443 ms [435–458]</td><td class="num">1133 ms [1112–1247]</td>
+        <td>Faixas disjuntas, n=7 dos dois lados; Tauri = binário Rust + 1ª carga WKWebView</td></tr>
+      <tr><td><code>spawn</code> → 1ª página (1000 pp.)</td><td class="num">543 ms [536–559]</td><td class="num">1171 ms [1148–1285]</td>
+        <td>Idem + parse/render da página 1 (pdf.js nos dois)</td></tr>
+      <tr><td>Parado idle — footprint</td><td class="num">249,0 MB [246,8–250,1], n=3*</td><td class="num">455,9 MB [448,7–459,9]</td>
+        <td>*Sonda <code>--sem-rolar</code>; WebContent ~186 MB + Rust ~41 MB no Tauri</td></tr>
+      <tr><td>Pós-rolagem — footprint</td><td class="num">638,1 MB [616,5–653,5]</td><td class="num">804,9 MB [789,5–821,3]</td>
+        <td>Tauri termina menor porque partiu de baseline menor</td></tr>
+      <tr><td>Retenção (pós − parado)</td><td class="num">+389,2 MB</td><td class="num">+351,1 MB</td>
+        <td>Tauri retém <strong>mais</strong>: cache do pdf.js/WebKit, teto de 12 canvases não segurou</td></tr>
+      <tr><td>CPU de rolagem</td><td class="num">28,7 s (79,7%)</td><td class="num">74,1 s (106,1%)</td>
+        <td>Drivers diferentes (ver nota); direção robusta, magnitude aproximada</td></tr>
+      <tr><td>Rolagem total (duração)</td><td class="num">36,1 s</td><td class="num">69,8 s</td>
+        <td><strong>Não comparável como velocidade:</strong> ritmo do driver em cada app</td></tr>
+      <tr><td>Tamanho</td><td class="num">.app 15.200.256 B; .dmg 6.606.111 B</td><td class="num">.app 333.328.384 B; .dmg 169.017.470 B</td>
+        <td>.app 21,9× menor; .dmg 25,6× menor (WebKit do sistema, sem Chromium embutido)</td></tr>
+    </tbody></table></div>
+  <p class="limites">Preliminar × comum concordam na partida (423 × 443 ms pintura; 530 × 543 ms página, ±5%),
+    na rolagem (34,4 × 36,1 s) e no RSS pós-rolagem (523 × 529 MB). Divergem no “parado” RSS pelo instante
+    do checkpoint (2 s × 13 s). Sessões não intercaladas (base mais cedo no dia), mas cargas semelhantes
+    e diferenças de 2× ou mais. Sem partida fria (sem <code>purge</code>): tudo é partida morna.</p>
+  <p class="limites">Fonte preliminar: <a href="../tauri/README.md"><code>tauri/README.md</code></a> (§“Medição preliminar”),
     <code>scripts/medir-preliminar.sh</code> sobre o <code>.app</code> da release, PDF sintético de 1000 páginas.
     Tempos: spawn (relógio do shell) contra <code>epoch_ms</code> dos eventos. Memória: soma do RSS de todos os
     processos do app (incl. <code>com.apple.WebKit.*</code> nascidos após o spawn); “parado” = 2 s após a 1ª página.</p>
@@ -336,8 +367,8 @@
     <li><strong>Desfecho do PDF no GPUI</strong> — fechar a depuração do raster após o salto para a impressa 700 (§“O que bloqueou”).</li>
     <li><strong>Integração + GeoGebra no GPUI</strong> — o protótipo de fórmula isolado virar app integrado com o applet embutido, e a medição comum dele (partida, 1ª página, rolagem, memória).</li>
     <li><strong>Corte do Rune</strong> — teste GeoGebra→fórmula→PDF do terceiro candidato até fechar ou cair.</li>
-    <li><strong>Medição comum do Tauri</strong> — repetir partida/rolagem/memória com a ferramenta comum (7 rodadas, carga controlada, footprint) contra os mesmos eventos, substituindo a preliminar sob carga.</li>
   </ol>
+  <p class="limites">Já fechado: medição comum do Tauri (7 rodadas, ferramenta comum) — ver §“Números” b).</p>
 </section>
 </main>
 <footer>
