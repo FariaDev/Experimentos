@@ -176,6 +176,30 @@ carga, é de outro agente contra os mesmos eventos.
 Tamanhos da release: `.app` **14,50 MiB** (14.844 KiB em disco), `.dmg`
 **6,30 MiB** (6.606.111 bytes).
 
+## Medição com a ferramenta comum (fase 0)
+
+`../medidas/medir.mjs` sobre o mesmo `.app` release, 1 aquecimento + 7 medidas
+(0 inválidas, carga de 1 min 3,3–5,1 registrada por rodada, janela visível).
+Amostras em `../medidas/resultados/tauri.json`; tabela completa, divergências
+contra a sonda preliminar acima e ressalvas em
+[RESULTADO-MEDICAO.md](RESULTADO-MEDICAO.md). Manchetes (mediana morna):
+
+| Medida | Tauri (comum) | Summa 1.5.3 (comum) |
+|---|---|---|
+| spawn → primeira pintura | 443 ms [435–458] | 1133 ms [1112–1247] |
+| spawn → 1ª página do PDF de 1000 pp. | 543 ms [536–559] | 1171 ms [1148–1285] |
+| Memória parado (idle) — footprint | 249,0 MB (sonda sem rolar, n=3) | 455,9 MB |
+| Memória pós-rolagem — footprint | 638,1 MB [616,5–653,5] | 804,9 MB [789,5–821,3] |
+| CPU na rolagem | 28,7 s (79,7%) | 74,1 s (106,1%) |
+
+Atenção ao "parado" da sessão principal: no contrato genérico o app rola
+sozinho e o checkpoint de 10 s cai no meio da rolagem (footprint transitório
+do WebContent de 1,7 GB, liberado ao fim da passada) — o idle que vale é o da
+sonda `--sem-rolar`. Detalhe, causa e por-PID em RESULTADO-MEDICAO.md. A
+preliminar acima concorda com a comum na partida (±5%), na rolagem e no RSS
+pós-rolagem (523 × 529 MB); diverge no parado porque media a 2 s da página,
+com RSS, sem aquecimento descartado.
+
 ## O que quebrou no WKWebView (contra o Chromium do Electron)
 
 Verificado rodando (com foto em `capturas/` onde coube):
