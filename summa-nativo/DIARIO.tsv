@@ -6,3 +6,6 @@ quando	o que	por que	evidência
 2026-12-10 17:02	4 agentes Ember max: GPUI fórmula, GPUI PDF, Tauri, medição	carga 2,5; disco 39 GB livres	uptime, df
 2026-12-10 17:16	Retomei o agente Tauri, que parou esperando o build	encerrou o turno com "quando concluir"; não havia build rodando	ps sem build Tauri
 2026-12-10 17:16	thinlocalsnapshots: 26 → 29 GB livres	disco a 1 GB do limite; target-gpui 5,3 GB, target-tauri 1,2 GB, base 1,0 GB	df, du
+2026-12-10 17:27	Retomei o agente GPUI PDF, que encerrou o turno com o build pela trava	binário leitor-demo já existia; faltavam medições, capturas e commit	ls target-gpui/release, README com NUMEROS_A_PREENCHER
+2026-12-10 17:27	Regra do Duet: subagente novo só muse-ember-1.1	preserva o limite do Duet; os 4 atuais já são Ember max	/marco ao Duet
+2026-12-10 17:25	Pico de carga 60,5 e disco 26 GB livres	build release em paralelo; thinlocalsnapshots sem efeito desta vez	uptime, df, ps rustc
