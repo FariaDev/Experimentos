@@ -69,13 +69,13 @@
     <p class="kicker">Experimento · Summa fora do Electron · Fase 0</p>
     <h1>GPUI × Tauri × Rune × ficar no Electron</h1>
     <p class="subtitle">Relatório da fase 0: os quatro alvos medidos na mesma fatia, lado a lado.
-      A recomendação final fica <strong>em aberto</strong> até o Duet decidir (§Recomendação).</p>
+      Recomendação fechada pelo Duet: <strong>Tauri 2</strong> (§Recomendação).</p>
     <nav class="toc" aria-label="Índice do relatório">
       <a href="#metodo">Método</a><a href="#numeros">Números</a><a href="#capturas">Capturas</a>
       <a href="#bloqueios">O que bloqueou cada framework</a><a href="#faltas">Faltas para a Summa de hoje</a>
       <a href="#recomendacao">Recomendação</a>
     </nav>
-    <p><span class="badge badge-ok">dados completos — só a recomendação aguarda o Duet</span></p>
+    <p><span class="badge badge-ok">recomendação fechada — Tauri 2 (decisão do Duet)</span></p>
   </div>
 </header>
 <div class="wrap">
@@ -100,8 +100,8 @@
       do gpui-component; no Rune, view nativa via FFI; na Summa, view nativa).</li>
   </ul>
   <div class="callout"><strong>Estado deste documento:</strong> todos os protótipos entregues, conferidos em captura
-    e medidos com a ferramenta comum. O único item em aberto é a recomendação final, que é decisão do Duet
-    (com aval do Lucas) — ver §Recomendação. Nenhum número é estimativa.</div>
+    e medidos com a ferramenta comum. A recomendação final foi fechada pelo Duet: <strong>Tauri 2</strong>
+    (ver §Recomendação). Nenhum número é estimativa.</div>
 </section>
 <section id="metodo">
   <h2>Método de medição</h2>
@@ -501,9 +501,37 @@
 </section>
 <section id="recomendacao">
   <h2>Recomendação</h2>
-  <div class="callout-aberta"><p class="marcador">Recomendação: aguardando decisão do Duet</p>
-    <p>Os dados estão completos. A escolha entre GPUI, Tauri, Rune ou ficar no Electron é decisão do Duet
-    (regra da fase 0 aprovada pelo Lucas: a recomendação final nunca é “seguida sem resposta”).</p></div>
+  <div class="callout"><p><strong>Recomendação final da fase 0: Tauri 2</strong> — decisão do Duet sobre os dados
+    deste relatório (regra aprovada pelo Lucas: a recomendação final é sempre do Duet, nunca
+    “seguida sem resposta”).</p>
+    <p>Por quê: é o único candidato que passou na fatia inteira <strong>sem bloqueio residual</strong> e já gera
+    <code>.app</code>/<code>.dmg</code>. Reaproveita o renderer da Summa, então o custo de uma fase 1 é o menor.
+    E corta a partida pela metade (<strong>543 vs 1171 ms</strong> até a 1ª página) e a CPU de rolagem
+    (<strong>28,7 vs 74,1 s</strong>) contra a Summa 1.5.3.</p>
+    <p>O <strong>GPUI</strong> fica registrado como caminho nativo de longo prazo, mas hoje são três crates sem app,
+    a 1ª página é bimodal pela corrida raster × extração, e leitor, chat e Bend teriam de ser reescritos.
+    O <strong>Rune</strong> não deve ser adotado agora (pré-lançamento, sem bundler, GeoGebra por FFI manual,
+    extrator sem <code>ToUnicode</code>); reavaliar quando sair release — e os números dele não são comparáveis
+    aos outros (leitor de uma página, virada sem compasso). <strong>Ficar no Electron</strong> continua sendo
+    alternativa legítima se o Lucas não quiser migrar.</p></div>
+  <h3>Riscos do Tauri a validar no início de uma eventual fase 1</h3>
+  <ol class="tight">
+    <li><strong>Retenção de memória pós-rolagem: +389 MB</strong> de footprint (WebContent de ~186 MB parado
+      para ~558 MB após rolar as 1000 páginas), maior que a retenção da Summa (+351 MB) apesar do teto de
+      12 canvases do leitor. O pós-rolagem termina menor (638 × 805 MB) só porque o baseline é menor.
+      Validar onde mora a retenção (caches internos do pdf.js/WebKit) e se ela estabiliza em sessões longas
+      com PDFs reais.</li>
+    <li><strong>Testes de janela fracos:</strong> sem equivalente maduro exercitado para o WKWebView empacotado
+      (WebDriver só por documentação); a prova da fase 0 foi manual, por ambiente + capturas. Validar a
+      estratégia de teste de janela antes de portar telas além da fatia.</li>
+    <li><strong>Linux/WebKitGTK não verificado:</strong> tudo foi medido no WKWebView do macOS. O Linux usa
+      outro motor (WebKitGTK: CSS, workers, APIs) e pode repetir o padrão do bug da scrollbar de 17 px
+      que deslocou o salto para a impressa 700. Validar build e fatia no Linux antes de assumir suporte.</li>
+    <li>Além destes três, ficam da tabela de faltas: instaladores Windows (NSIS/MSI) e Linux
+      (AppImage/deb/rpm) só por documentação, codesign/notarização e SmartScreen não testados, e o
+      atualizador assinado existe como plugin mas nada foi exercitado.</li>
+  </ol>
+  <p class="limites"><strong>Fase 1 não começa com este relatório:</strong> depende do aval do Lucas.</p>
   <h3>Síntese para a decisão (só o que foi medido)</h3>
   <div class="table-scroll"><table>
     <thead><tr><th>Opção</th><th>A favor (medido)</th><th>Contra / risco (medido ou estrutural)</th></tr></thead>
