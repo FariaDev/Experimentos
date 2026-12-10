@@ -1,0 +1,23 @@
+[package]
+name = "leitor"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Protótipo da fase 0: leitor de PDF virtualizado em GPUI + gpui-component, motor_pdf sobre hayro"
+
+[lib]
+name = "leitor"
+path = "src/lib.rs"
+
+[[bin]]
+name = "leitor-demo"
+path = "src/main.rs"
+
+[dependencies]
+gpui = "=0.3.0"
+gpui-kit = { git = "https://github.com/longbridge/gpui-component?path=crates/kit", rev = "38686fcff7d9c1224bfe327c2cf4c4c9d9bd337f", default-features = false, features = ["gpui-pre", "component", "assets"] }
+hayro = "0.10"
+image = "0.25"
+
+[profile.release]
+strip = "symbols"
