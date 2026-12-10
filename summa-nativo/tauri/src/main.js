@@ -99,6 +99,45 @@ async function main() {
   const streamChat = iniciarStreamingChat(elemento('#chat-bolha'), elemento('#chat-mensagens'));
   void streamChat.catch((erro) => { estadoEl.textContent = `chat: ${erro?.message ?? erro}`; });
 
+  /* Espelho de teste (só com SUMMA_NATIVO_DEBUG=1): publica, como linhas
+     JSON no stderr via registrar_log, o texto dos nós de estado que um
+     driver WebDriver leria (#pagina-atual, #busca-contador, #barra-estado,
+     tema, fórmulas já renderizadas do chat, prontidão do GeoGebra).
+     No macOS o tauri-driver não tem servidor (ver testes-janela/
+     TENTATIVA-DRIVER.md) e a árvore AX do WKWebView não expõe a web area;
+     este é o substituto observável para o harness de janela. Sem debug,
+     nada disto corre nem publica. */
+  if (config.debug) {
+    const bolhaChat = elemento('#chat-bolha');
+    let ultimoRetrato = '';
+    const publicarRetrato = () => {
+      let ggbBruto = null;
+      try {
+        const janelaGgb = /** @type {{__ggbReady?: unknown}|null} */ (quadroGgb.contentWindow);
+        if (janelaGgb?.__ggbReady === true || janelaGgb?.__ggbReady === false) ggbBruto = janelaGgb.__ggbReady;
+      } catch { ggbBruto = null; }
+      const retrato = {
+        estado: estadoEl.textContent ?? '',
+        pagina: paginaAtualEl.textContent ?? '',
+        contador: contadorEl.textContent ?? '',
+        tema: temaFinal,
+        chatFormulas: bolhaChat.querySelectorAll('.katex').length,
+        chatTrechoFinal: (bolhaChat.textContent ?? '').includes('cada bloco fecha sozinho'),
+        ggbPronto: ggbBruto,
+      };
+      const linha = JSON.stringify(retrato);
+      if (linha === ultimoRetrato) return;
+      ultimoRetrato = linha;
+      void invoke('registrar_log', {mensagem: `SUMMA_TESTE_ESTADO ${linha}`}).catch(() => {});
+    };
+    const observador = new MutationObserver(publicarRetrato);
+    for (const el of [estadoEl, paginaAtualEl, contadorEl, bolhaChat]) {
+      observador.observe(el, {childList: true, characterData: true, subtree: true});
+    }
+    setInterval(publicarRetrato, 500);
+    publicarRetrato();
+  }
+
   if (config.pdf) {
     estadoEl.textContent = 'abrindo PDF…';
     try {
