@@ -11,3 +11,5 @@ quando	o que	por que	evidência
 2026-12-10 17:25	Pico de carga 60,5 e disco 26 GB livres	build release em paralelo; thinlocalsnapshots sem efeito desta vez	uptime, df, ps rustc
 2026-12-10 18:02	Tauri entregue (c1831b8+4a4d4f9), mesclado em 3f096ef	capturas refeitas após a leva com duplicatas; conferi as 10 pessoalmente	leitor-700 física 710, busca 1 de 3, GeoGebra carrega nos dois temas
 2026-12-10 18:02	GPUI PDF: 1ª captura só mostra páginas rasterizando	slots colapsados, não prova pintura; agente segue trabalhando	capturas/leitor-claro.png 17:52
+2026-12-10 18:57	Duet/Lucas: 4 lançamentos Ember max em paralelo	integração GPUI chat+Bend+GeoGebra (sem esperar PDF), corte Rune (GeoGebra→fórmula→PDF, pin no REGRAS-RUNE), medição Tauri comum, esqueleto HTML sem build	delegate_task x4; carga 3,1 e disco 35 GB nos lançamentos
+2026-12-10 18:57	Limite de agentes: 6 no total com o Rune	PDF em curso + 4 novos + orquestrador	status das tarefas
