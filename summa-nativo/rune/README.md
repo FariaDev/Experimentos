@@ -113,23 +113,33 @@ CLI da ferramenta só aceita `gpui|tauri|summa` — o núcleo e o contrato
 são os mesmos, sem tocar a ferramenta compartilhada. Números contra a
 linha de base de `../medidas/RESULTADOS.md` (medianas):
 
-| Medida | Summa 1.5.3 | GPUI | Tauri | **Rune** |
+| Medida (ferramenta comum, medianas) | Summa 1.5.3 | GPUI (leitor) | Tauri 2 | **Rune** |
 |---|---|---|---|---|
-| Até a pintura (ms) | 260 | 98,9 | 196 | **141** |
-| Até a 1ª página (ms) | 360 | 146,5 | 293 | **196** |
-| Rolagem do PDF (ms) | 1 072 | 1 029 | 1 182 | **1 499** |
-| Footprint parado | 286 MB | 141 MB | 162 MB | **98 MB** |
-| RSS parado | ≈551 MB | ≈171 MB | ≈198 MB | **≈120 MB** |
-| Executável | 149,6 MB (.app) | 36,8 MB | 16,7 MB (+WebKit) | **43,4 MiB (solto)** |
+| `spawn` → 1ª pintura (ms) | 1133 [1112–1247] | 160 [156–173] | 443 [435–458] | **141 [126–154]** |
+| `spawn` → 1ª página (ms) | 1171 [1148–1285] | 2180 [645–2223] (bimodal) | 543 [536–559] | **196 [183–208]** |
+| Rolagem — parede | 69,8 s (driver CDP, não comparável) | 31,8 s (piso do contrato) | 36,1 s (piso do contrato) | **1,499 s (vinda página a página sem compasso — não comparável)** |
+| Footprint parado | 455,9 MB | 331,8 MB* | 249,0 MB* | **100,4 MB†** |
+| RSS parado | 768,4 MB | 374,3 MB* | 437,2 MB* | **123,2 MB†** |
+| CPU na rolagem | 74,1 s (106%, piso) | 13,1 s (41%) | 28,7 s (80%) | **1,33 s (89% durante o passeio)** |
+| Executável | .app 333.328.384 B | 26.290.288 B (solto, sem .app) | .app 15.200.256 B | **45.524.384 B (43,4 MiB, solto)** |
 
-Leitura honesta: arranque e página rápida, memória parada a menor das
-quatro (uma página rasterizada por vez, sem cache de documento), e a
-rolagem em parede comparável — mas o passeio aqui rasteriza as 1000
-páginas em sequência sem o compasso de quadros dos outros (CPU de
-rolagem ≈89% de um núcleo durante ~1,5 s, contra 6,8–19,1% nos
-outros): o tempo de parede é bom porque o trabalho é despejado sem
-respiro, não porque a rolagem contínua seja mais eficiente. Não há
-`.app`/DMG (o `rune bundle` não existe ainda); os 43,4 MiB são o
+\* GPUI/Tauri: idle da sonda `--sem-rolar` (o checkpoint da sessão principal cai no meio da rolagem).
+† Rune: a rolagem leva ~1,5 s, então o checkpoint "parado" (+13 s) cai **depois** do fim da rolagem —
+parado e pós-rolagem são idênticos nos JSONs (100.352 KB de footprint nas 7 rodadas). O número vale como
+memória do app com uma página retida (o leitor é uma-página-por-vez, sem cache), não como idle pré-rolagem
+comparável. Sessão com `cargaVariou: true` (7 válidas, 0 inválidas); as faixas são apertadas mesmo assim.
+Correção do orquestrador (19:41): as colunas Summa/GPUI/Tauri desta tabela traziam valores de outra base
+que não batia com RESULTADOS.md; substituídos pelas medianas das sessões comuns verificadas.
+
+Leitura honesta: arranque e 1ª página são os mais rápidos dos quatro
+(pintura 141 ms, página 196 ms), e a memória medida é a menor (uma
+página rasterizada por vez, sem cache de documento — ver †). Mas a
+"rolagem" aqui **não é comparável**: o passeio rasteriza as 1000
+páginas em sequência, sem o compasso de quadros dos outros (CPU ≈89%
+de um núcleo durante ~1,5 s, contra 41% do GPUI e 80% do Tauri em
+parede de ~32–36 s): a parede curta é trabalho despejado sem respiro
+numa vista de uma página por vez, não rolagem contínua eficiente.
+Não há `.app`/DMG (o `rune bundle` não existe ainda); os 43,4 MiB são o
 binário de release solto, sem assinatura nem runtime separado.
 
 ## Limites honestos deste protótipo
