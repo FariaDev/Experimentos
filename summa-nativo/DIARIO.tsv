@@ -1,0 +1,6 @@
+quando	o que	por que	evidência
+2026-12-10 16:55	PDF sintético por script só com stdlib (gerar_pdf.py)	sem reportlab/fitz no Mac; determinístico	qpdf --check ok; sha igual em 2 execuções; 3 ocorrências do termo
+2026-12-10 16:58	Cópia de consulta da Summa por tarball da tag v1.5.3	clone pela rede travou (>2 min, desconexão)	/tmp/summa-nativo-ref, 89 MB
+2026-12-10 17:00	Regra do Bend: find.bend	pura, com lei e prova, dentro da fatia (busca)	core/laws/find.bend, core/proofs/find.bend
+2026-12-10 17:01	GPUI dividido em crates chat/ e leitor/ com rev fixo do gpui-component	dois agentes em paralelo sem editar o mesmo arquivo; target compartilhado	REGRAS.md
+2026-12-10 17:02	4 agentes Ember max: GPUI fórmula, GPUI PDF, Tauri, medição	carga 2,5; disco 39 GB livres	uptime, df
