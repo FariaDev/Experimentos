@@ -274,6 +274,12 @@ primeira abertura; sem rede o iframe mostraria esse estado, não o applet.
 
 ## Testes
 
+- `npm run test:janela` (Etapa A.2): 8 casos contra o `.app` release
+  empacotado — eventos do contrato, salto para a impressa 700 (física
+  710), contador de busca `1 de 3`, streaming do chat com as fórmulas,
+  GeoGebra carregado e temas; fotos em `testes-janela/saida/`. Ver
+  `testes-janela/README.md` (e `TENTATIVA-DRIVER.md` para o driver que
+  o macOS não tem).
 - `npm test` (Node, sem Tauri): 13 testes de comportamento do calço
   (`readPDF`, labels, erros com recebido/esperado) e da ponte com o
   `find.core.js` (contador "1 de 3", ciclo/nextHit do Bend nas páginas
@@ -305,10 +311,14 @@ Só leitura de documentação, salvo onde está marcado **[verificado]**:
   calço (`initialLanguage`), sem a resolução pelo SO/preload da Summa. A
   troca em si é o código copiado, exercitado só em pt-BR.
 - **Testes de janela**: a Summa usa Playwright dirigindo o Electron
-  (`desk/tests/*-ui.mjs`). No Tauri não há equivalente maduro documentado
-  para dirigir o WKWebView empacotado; o caminho aqui foi dirigir por env
-  (estados de captura) e conferir fotos — prova manual, mais fraca. WebDriver
-  (`tauri-plugin`/`WebdriverIO`) existe por documentação; não testado.
+  (`desk/tests/*-ui.mjs`). No Tauri/macOS **não há driver**: o
+  `tauri-driver` 2.2.0 responde "not supported on this platform" (só
+  serve Linux/Windows) — tentativa real com saídas em
+  `testes-janela/TENTATIVA-DRIVER.md`. A cobertura mínima do janela
+  empacotado é o harness de `testes-janela/` (`npm run test:janela`):
+  processo/env/eventos/screenshots com espelho de estado em debug.
+  Gestos, teclado e acessibilidade continuam fora — ver limites no
+  README do harness.
 - **Linux (WebKitGTK)**: o Tauri no Linux usa WebKitGTK — outro motor, com
   suas diferenças de CSS/API e de worker; não verificado (só macOS aqui).
 - **Fora da fatia, sem porte**: o resto do renderer (`pdf.mjs` completo com
