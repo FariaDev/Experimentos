@@ -1,0 +1,43 @@
+#!/bin/sh
+# Verifica .app e .dmg do build assinado. Uso:
+#   scripts/verificar-macos.sh [dir-do-bundle]
+# codesign --verify é o portão (exit != 0 se falhar); spctl e stapler são
+# impressos como diagnóstico — sem notarização, spctl rejeita e o stapler
+# não encontra ticket, e é exatamente isso que deve aparecer.
+set -u
+
+DIR_TAURI=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+ALVO_DIR="${CARGO_TARGET_DIR:-$HOME/Library/Caches/summa-nativo/target-tauri}"
+BUNDLE_DIR="${1:-$ALVO_DIR/release/bundle}"
+
+APP=$(find "$BUNDLE_DIR/macos" -maxdepth 1 -name '*.app' -type d 2>/dev/null | head -1)
+DMG=$(find "$BUNDLE_DIR/dmg" -maxdepth 1 -name '*.dmg' -type f 2>/dev/null | head -1)
+if [ -z "$APP" ] || [ -z "$DMG" ]; then
+  echo "erro: bundle recebido '${BUNDLE_DIR}', esperados um .app em macos/ e um .dmg em dmg/" >&2
+  exit 1
+fi
+echo "app: $APP"
+echo "dmg: $DMG"
+ls -lh "$DMG"
+
+falhas=0
+rodar() {
+  rotulo=$1; shift
+  echo "--- $rotulo: $*"
+  "$@" 2>&1
+  codigo=$?
+  echo "--- $rotulo: exit=$codigo"
+  return $codigo
+}
+
+rodar "codesign-verify-app" codesign --verify --deep --strict --verbose=2 "$APP" || falhas=$((falhas + 1))
+rodar "codesign-verify-dmg" codesign --verify --verbose=2 "$DMG" || falhas=$((falhas + 1))
+rodar "codesign-dv-app" codesign -dvvv "$APP" || true
+rodar "codesign-dv-dmg" codesign -dvvv "$DMG" || true
+rodar "spctl-app" spctl -a -t exec --context context:primary-signature -vv "$APP" || true
+rodar "spctl-dmg" spctl -a -t open --context context:primary-signature -vv "$DMG" || true
+rodar "stapler-app" xcrun stapler validate "$APP" || true
+rodar "stapler-dmg" xcrun stapler validate "$DMG" || true
+
+echo "verificacoes codesign com falha: $falhas (spctl/stapler sao diagnostico)"
+exit "$falhas"
