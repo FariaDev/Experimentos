@@ -1,0 +1,18 @@
+[package]
+name = "summa-nativo-tauri"
+version = "0.1.0"
+description = "Protótipo Tauri 2 da fatia da Summa (fase 0 de summa-nativo)"
+authors = ["Experimentos"]
+edition = "2021"
+
+[lib]
+name = "summa_nativo_tauri_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
