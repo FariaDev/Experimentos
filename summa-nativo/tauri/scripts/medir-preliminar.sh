@@ -43,6 +43,7 @@ esperar_evento() { # $1 arquivo, $2 evento, $3 segundos
 rodar_partida() {
   rotulo=$1 rolar=$2
   webkit_pids > "$TMP/antes-$rotulo.txt"
+  spawn_ms=$(python3 -c 'import time; print(int(time.time() * 1000))')
   log="$TMP/eventos-$rotulo.jsonl"; : > "$log"
   if [ "$rolar" = 1 ]; then
     SUMMA_NATIVO_MEDIR=1 SUMMA_NATIVO_ROLAR=1 "$BIN" --pdf "$PDF" >"$log" 2>"$TMP/erro-$rotulo.log" &
@@ -63,11 +64,11 @@ rodar_partida() {
     fi
     fim=$(epoch_de "$log" rolagem_fim)
     mem_rolado=$(memoria_total "$pid" "$TMP/antes-$rotulo.txt")
-    echo "$rotulo ate_primeira_pagina_ms=$((pagina - pintura)) rolagem_ms=$((fim - pagina)) mem_parado_kb=$mem_parado mem_depois_rolagem_kb=$mem_rolado"
+    echo "$rotulo spawn_ate_pintura_ms=$((pintura - spawn_ms)) spawn_ate_primeira_pagina_ms=$((pagina - spawn_ms)) rolagem_ms=$((fim - pagina)) mem_parado_kb=$mem_parado mem_depois_rolagem_kb=$mem_rolado"
   else
     sleep 2
     mem_parado=$(memoria_total "$pid" "$TMP/antes-$rotulo.txt")
-    echo "$rotulo ate_primeira_pagina_ms=$((pagina - pintura)) mem_parado_kb=$mem_parado"
+    echo "$rotulo spawn_ate_pintura_ms=$((pintura - spawn_ms)) spawn_ate_primeira_pagina_ms=$((pagina - spawn_ms)) pintura_ate_pagina_ms=$((pagina - pintura)) mem_parado_kb=$mem_parado"
   fi
   kill "$pid" 2>/dev/null || true
   wait "$pid" 2>/dev/null || true

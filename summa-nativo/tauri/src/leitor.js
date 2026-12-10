@@ -111,7 +111,15 @@ export function criarLeitor({viewportEl, documentoEl, callbacks = {}}) {
 
   async function montarCasca() {
     const seq = ++host._renderSeq;
-    const disponivel = Math.max(320, viewportEl.clientWidth - 28);
+    /* Largura externa (offsetWidth), não clientWidth: a presença da
+       scrollbar muda o clientWidth entre montagens, e cada montagem com
+       outra largura disponível redesenha as alturas do modelo — a mesma
+       posição de rolagem passa a cair noutra página (deriva medida na
+       sonda da impressa 700: +16 páginas). */
+    const disponivel = Math.max(320, viewportEl.offsetWidth - 28);
+    if (window.__SUMMA_DEBUG__) {
+      window.desk?.logError?.(`montarCasca seq=${seq} disponivel=${disponivel} clientWidth=${viewportEl.clientWidth} offsetWidth=${viewportEl.offsetWidth} scrollTop=${Math.round(viewportEl.scrollTop)} pagina=${paginaFisicaAtual()}`);
+    }
     const measurer = createPdfMeasurer({
       doc,
       available: disponivel,
@@ -249,6 +257,14 @@ export function criarLeitor({viewportEl, documentoEl, callbacks = {}}) {
     if (!viewport) return false;
     const deslocados = pageOffsets(host._pageH, GAP_PAGINAS).map((topo) => topo + deltaPrimeiraPagina);
     viewportEl.scrollTop = deslocados[alvo - 1] ?? 0;
+    if (window.__SUMMA_DEBUG__) {
+      const elAlvo = host.pageEls[alvo - 1];
+      const el0 = host.pageEls[0];
+      window.desk?.logError?.(`goto alvo=${alvo} clientWidth=${viewportEl.clientWidth} delta=${Math.round(deltaPrimeiraPagina)} modeloTopo=${Math.round(deslocados[alvo - 1])} modeloH0=${host._pageH[0]?.toFixed(1)} modeloHAlvo=${host._pageH[alvo - 1]?.toFixed(1)} cascaH0=${el0?.clientHeight} cascaHAlvo=${elAlvo?.clientHeight} cascaTopoDelta=${elAlvo && el0 ? elAlvo.offsetTop - el0.offsetTop : -1} scrollTopLido=${Math.round(viewportEl.scrollTop)}`);
+      setTimeout(() => {
+        window.desk?.logError?.(`goto+800ms alvo=${alvo} pagina=${paginaFisicaAtual()} scrollTop=${Math.round(viewportEl.scrollTop)} modeloH0=${host._pageH[0]?.toFixed(1)}`);
+      }, 800);
+    }
     renderizarVisiveis();
     await esperarPaginaPintada(alvo);
     apresentarPaginaAtual();
@@ -328,7 +344,15 @@ export function criarLeitor({viewportEl, documentoEl, callbacks = {}}) {
     new ResizeObserver(() => {
       if (!doc) return;
       clearTimeout(temporizadorRedimensionar);
-      temporizadorRedimensionar = setTimeout(() => { void montarCasca().then(() => renderizarVisiveis()); }, 180);
+      temporizadorRedimensionar = setTimeout(() => {
+        /* Remontar troca as alturas do modelo: sem reancorar, o mesmo
+           scrollTop numérico cai noutra página. Volta à página de antes. */
+        const paginaAntes = paginaFisicaAtual();
+        void montarCasca().then(async () => {
+          renderizarVisiveis();
+          await irParaFisica(paginaAntes);
+        });
+      }, 180);
     }).observe(viewportEl);
   }
 

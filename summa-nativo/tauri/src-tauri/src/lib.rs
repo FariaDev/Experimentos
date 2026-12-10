@@ -15,6 +15,7 @@ use tauri::State;
 /// `SUMMA_NATIVO_MEDIR=1`, `SUMMA_NATIVO_ROLAR=1`,
 /// `SUMMA_NATIVO_TEMA=claro|escuro`.
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ConfigInicial {
     pub pdf: Option<String>,
     pub tema: Option<String>,
@@ -24,6 +25,7 @@ pub struct ConfigInicial {
     pub captura_aba: Option<String>,
     pub ir_impressa: Option<String>,
     pub buscar: Option<String>,
+    pub debug: bool,
 }
 
 struct EstadoConfig(Mutex<ConfigInicial>);
@@ -47,6 +49,7 @@ fn ler_config_inicial() -> ConfigInicial {
         captura_aba: std::env::var("SUMMA_NATIVO_CAPTURA_ABA").ok().filter(|v| !v.is_empty()),
         ir_impressa: std::env::var("SUMMA_NATIVO_IR_IMPRESSA").ok().filter(|v| !v.is_empty()),
         buscar: std::env::var("SUMMA_NATIVO_BUSCAR").ok().filter(|v| !v.is_empty()),
+        debug: std::env::var("SUMMA_NATIVO_DEBUG").as_deref() == Ok("1"),
     }
 }
 

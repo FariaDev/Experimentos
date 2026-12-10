@@ -75,20 +75,20 @@ os caminhos de import dos módulos copiados não mudaram:
 
 | grupo | linhas na Summa | linhas aqui | estado |
 |---|---|---|---|
-| `src/pdf/` (7 arquivos) | 1.169 | 1.190 | 6 idênticos; `pdfjs-loader.mjs` mudado (+25/−4) |
+| `src/pdf/` (7 arquivos) | 1.169 | 1.190 | 6 idênticos; `pdfjs-loader.mjs` mudado (+26/−5) |
 | `src/generated/` (find, pdfpageview, pdfview, readersheet, talkview) | 4.205 | 4.205 | idênticos |
 | resto do JS (`markdown`, `figures/`, `view-host`, i18n, `highlight`, `icons`…) | 4.468 | 4.468 | idênticos |
 | catálogos `locales/*.json` | 6.802 | 6.802 | idênticos |
 | **copiado** | **16.644** | **16.665** | |
 | calço `src/calco-electron.js` | — | 89 | novo |
 | ponte `src/ponte-find.js` | — | 61 | novo |
-| leitor/chat/main/tema (novo) | — | ~940 | novo |
-| Rust (`src-tauri/src/lib.rs` + `main.rs`) | — | ~180 | novo |
+| leitor/chat/main/tema/index (novo) | — | 883 | novo |
+| Rust (`src-tauri/src/lib.rs` + `main.rs`) | — | 181 | novo |
 
 Ou seja: **~99% das linhas do renderer da fatia entraram sem mudança** —
-16.665 linhas copiadas, das quais só 29 linhas diferem num arquivo
+16.665 linhas copiadas, das quais só 31 linhas diferem num arquivo
 (`pdfjs-loader.mjs`). O preço foi o calço (89 linhas) e o leitor mínimo
-(374 linhas com o chat) que substitui o `pdf.mjs` inteiro.
+(leitor 433 + chat 52 + main 138) que substitui o `pdf.mjs` inteiro.
 
 O único arquivo mudado, `pdfjs-loader.mjs`, precisou de três adaptações:
 
@@ -141,13 +141,40 @@ valida o nome e imprime a linha JSON. Só imprime com `SUMMA_NATIVO_MEDIR=1`.
 
 ## Medição preliminar (3 execuções do release)
 
-PENDENTE — preencher com `scripts/medir-preliminar.sh` sobre o `.app` da
-release: tempo até `primeira_pagina_pdf` (mediana e dispersão das 3
-partidas), memória parado (app + descendentes + `com.apple.WebKit.*` novos,
-RSS) e depois da rolagem completa, com o método e o limitador declarados.
-A oficial é de outro agente, contra os mesmos eventos.
+`scripts/medir-preliminar.sh` sobre o `.app` da release, PDF sintético de
+1000 páginas. Tempos: instante do spawn (relógio do shell) contra o
+`epoch_ms` dos eventos. Memória: soma do RSS (`ps`) do processo do app, dos
+filhos e dos processos `com.apple.WebKit.*` com pid ausente no retrato de
+antes da partida — os WebKit pré-existentes são de outros apps e ficam fora;
+"parado" é 2 s depois de `primeira_pagina_pdf`.
 
-Tamanhos: `.app` PENDENTE, `.dmg` PENDENTE.
+| partida | spawn→`primeira_pintura` | spawn→`primeira_pagina_pdf` | memória parado |
+|---|---|---|---|
+| 1 | 430 ms | 530 ms | 347 MB |
+| 2 | 423 ms | 523 ms | 424 MB |
+| 3 | 417 ms | 535 ms | 372 MB |
+| **mediana (faixa)** | **423 ms (417–430)** | **530 ms (523–535)** | **372 MB (347–424)** |
+
+Rolagem automática (1 partida com `SUMMA_NATIVO_ROLAR=1`):
+`primeira_pagina_pdf`→`rolagem_fim` em **34,4 s** (o piso dos passos de
+16 ms já é ~22 s; o resto é renderização esperada de cada tela), memória de
+321 MB parado → **523 MB** depois da rolagem completa.
+
+O que limita estes números (ler antes de comparar): a máquina estava sob
+carga durante toda a série (load de 1 min entre 8,8 e 12,5 — outra thread
+buildando e medindo GPUI/Summa), então os tempos são teto, não piso. O RSS
+somado conta as páginas compartilhadas em cada processo: numa sonda,
+o app marcou 119 MB de RSS contra 37 MB de footprint (dirty) do `footprint`,
+e o WebContent 275 MB de RSS — a soma infla o uso real, mas é a conta que
+REGRAS.md pede (todos os processos do app); a oficial pode preferir
+footprint. A série mediu o binário antes do fix de ancoragem do "ir para a
+página" (abaixo); o fix não toca a partida — a primeira montagem usa a mesma
+largura disponível (802 px, ainda sem scrollbar) — então estes números
+valem para o binário final. A medição oficial, com repetições e controle de
+carga, é de outro agente contra os mesmos eventos.
+
+Tamanhos da release: `.app` **14,50 MiB** (14.844 KiB em disco), `.dmg`
+**6,30 MiB** (6.606.111 bytes).
 
 ## O que quebrou no WKWebView (contra o Chromium do Electron)
 
@@ -168,6 +195,22 @@ Verificado rodando (com foto em `capturas/` onde coube):
 - **KaTeX/marked/DOMPurify**: o pipeline copiado pintou as cinco fórmulas
   (inline e bloco, incluindo `pmatrix`) no WKWebView; o marcador de
   fórmula aberta no stream aparece durante a digitação.
+- **Scrollbar clássica reserva largura**: no WKWebView a scrollbar do
+  viewport ocupou 17 px (`clientWidth` 802 → 785 quando ela apareceu). A
+  primeira versão media a largura disponível pelo `clientWidth`, remontava
+  as casca quando a scrollbar surgia e o "ir para a impressa 700" parava
+  **16 páginas adiante** (física 726), com o modelo certo no instante do
+  salto — a deriva vinha da remontagem posterior. Correção no código novo:
+  largura disponível pela largura externa (`offsetWidth`, imune à
+  scrollbar) e remontagem reancora na página atual. Verificado por sonda
+  com log: impressa 700 cai exatamente na física 710 (foto
+  `leitor-700-*`), e a impressa 3 na física 13 já caía certo antes.
+- **Destaque da busca**: o fundo do `.pdf-hl` precisa ser translúcido
+  neste tema mínimo — sólido, ele cobria o termo, que vem do canvas sob a
+  camada de texto transparente. Nas fotos o destaque cobre o termo
+  legível, com a última letra (`o` de `quaterniao`) fora da marca — é a
+  saída do fatiamento por spans do `pdf-find.mjs` copiado, observada e não
+  investigada além.
 - **GeoGebra**: ver abaixo.
 
 Não verificado (só leitura de documentação ou fora da fatia): impressão,
@@ -198,9 +241,12 @@ modo online. O que mudou:
 - **Snapshot/tutor não portados.** Nada de `setBase64` de restauração, ponte
   HTTP do tutor nem quadro por matéria: o applet abre limpo.
 
-Se o applet carrega e desenha no WKWebView, as fotos `geogebra-claro/escuro`
-em `capturas/` são a prova; o estado "Carregando…" do `ggb.html` (20 s de
-prazo) é a falha conhecida quando não há rede na primeira abertura.
+O applet **carrega e desenha inteiro no WKWebView**: as fotos
+`geogebra-claro/escuro` em `capturas/` mostram a Suíte (grade com eixos,
+campo de entrada, Álgebra/Ferramentas/Tabela/Planilha) na aba de 430 px —
+UI do applet sempre clara, nos dois temas do app. O estado "Carregando…"
+do `ggb.html` (20 s de prazo) é a falha conhecida quando não há rede na
+primeira abertura; sem rede o iframe mostraria esse estado, não o applet.
 
 ## Testes
 

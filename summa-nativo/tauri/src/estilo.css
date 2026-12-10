@@ -32,6 +32,8 @@
 
 * { box-sizing: border-box; }
 
+[hidden] { display: none !important; }
+
 html, body { height: 100%; }
 
 body {
@@ -138,8 +140,10 @@ input:focus-visible, button:focus-visible { outline: 2px solid var(--acento); ou
 
 .textLayer ::selection { background: rgb(0 100 255 / 0.35); }
 
-.pdf-hl { background: var(--destaque); color: inherit; }
-.pdf-hl.current { background: var(--destaque-atual); }
+/* Translúcido sobre a página branca: o texto vem do canvas por baixo da
+   camada de texto transparente, então o fundo sólido esconderia o termo. */
+.pdf-hl { background: rgb(255 213 79 / 0.55); color: inherit; }
+.pdf-hl.current { background: rgb(255 157 69 / 0.7); }
 
 #lateral {
   width: 430px;

@@ -20,6 +20,7 @@ function elemento(seletor) {
 async function main() {
   instalarCalcoElectron((comando, args) => invoke(comando, args));
   const config = await invoke('config_inicial');
+  if (config.debug) window.__SUMMA_DEBUG__ = true;
   const parametros = new URLSearchParams(location.search);
   const tema = parametros.get('tema') ?? config.tema ?? 'claro';
   const temaFinal = tema === 'escuro' ? 'escuro' : 'claro';
