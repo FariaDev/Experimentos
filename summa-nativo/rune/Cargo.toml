@@ -1,0 +1,43 @@
+# Protótipo Rune da fatia da Summa (fase 0). Pin fixado em REGRAS-RUNE.md:
+# toda entrada de Rune abaixo usa o MESMO rev, como o README do Rune exige
+# (URL/rev diferentes duplicam o framework ou desligam os patches).
+[package]
+name = "summa-nativo-rune"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Protótipo de medição da fase 0: fatia da Summa em Rune (leitor, chat LaTeX, GeoGebra)."
+
+[workspace]
+
+[dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "358872b72cc6ca70f1db09f2eb87984421728a24" }
+rune-kit = { package = "rune-kit-core", git = "https://github.com/anomalyco/rune", rev = "358872b72cc6ca70f1db09f2eb87984421728a24", features = ["markdown", "math"] }
+# WKWebView para o GeoGebra: o Rune hospeda a view (El::native_view), mas a
+# webview é do app. Sem crate de webview: o grafo do Rune já traz duas
+# gerações do objc2 (0.6 no núcleo, 0.5 no AccessKit/winit) e a de bindings
+# de WebKit disponível (objc2-web-kit 0.3.2) é da geração 0.5 — tipos
+# incompatíveis com o NSView do núcleo. A criação vai por FFI mínimo
+# (AnyClass + msg_send!) na geração 0.6, sobre o framework WebKit.
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSView"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSString", "NSURL"] }
+# Inflar os content streams do PDF sintético na extração de texto (o mesmo
+# miniz_oxide que o kit já compila para o wasm de matemática).
+miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
+
+# Cópia dos cinco patches do Cargo.toml da raiz do Rune no rev pinado,
+# trocando os paths vendor/ do checkout por git+rev (forma documentada em
+# crates/rune/README.md, "Depending on Rune").
+[patch.crates-io]
+winit = { git = "https://github.com/anomalyco/rune", rev = "358872b72cc6ca70f1db09f2eb87984421728a24" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "358872b72cc6ca70f1db09f2eb87984421728a24" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "358872b72cc6ca70f1db09f2eb87984421728a24" }
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "358872b72cc6ca70f1db09f2eb87984421728a24" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "358872b72cc6ca70f1db09f2eb87984421728a24" }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.release]
+debug = false

@@ -1,0 +1,7410 @@
+{
+  "ferramenta": "medir.mjs",
+  "metodo": "METODO.md",
+  "alvo": "rune",
+  "exe": "/Users/would/Library/Caches/summa-nativo/target-rune/release/summa-nativo-rune",
+  "pdf": "/tmp/summa-nativo-rune-1000.pdf",
+  "rolar": true,
+  "runsPedidas": 7,
+  "aquecimentos": 1,
+  "inicioISO": "2026-12-10T22:37:00.378Z",
+  "fimISO": "2026-12-10T22:39:28.893Z",
+  "sessao": {
+    "energia": "Now drawing from 'AC Power'",
+    "discoLivreGB": 27.725170135498047,
+    "nucleos": 8,
+    "plataforma": "darwin",
+    "arch": "arm64"
+  },
+  "tamanhos": {
+    "exe": "/Users/would/Library/Caches/summa-nativo/target-rune/release/summa-nativo-rune",
+    "appBytes": null,
+    "executavelBytes": 45524384,
+    "dmgBytes": null,
+    "dmg": null
+  },
+  "cargaVariou": true,
+  "rodadasValidas": 7,
+  "rodadasInvalidas": 0,
+  "resumo": {
+    "ate_primeira_pintura_ms": {
+      "n": 7,
+      "mediana": 141,
+      "media": 140.42857142857142,
+      "min": 126,
+      "max": 154,
+      "p25": 136.5,
+      "p75": 144.5
+    },
+    "ate_primeira_pagina_ms": {
+      "n": 7,
+      "mediana": 196,
+      "media": 194.71428571428572,
+      "min": 183,
+      "max": 208,
+      "p25": 188,
+      "p75": 200
+    },
+    "rolagem_ms": {
+      "n": 7,
+      "mediana": 1499,
+      "media": 1504.142857142857,
+      "min": 1483,
+      "max": 1549,
+      "p25": 1484,
+      "p75": 1515
+    },
+    "memoria_parado_rss_kb": {
+      "n": 7,
+      "mediana": 123152,
+      "media": 123104,
+      "min": 122912,
+      "max": 123232,
+      "p25": 123024,
+      "p75": 123192
+    },
+    "memoria_parado_footprint_kb": {
+      "n": 7,
+      "mediana": 100352,
+      "media": 100352,
+      "min": 100352,
+      "max": 100352,
+      "p25": 100352,
+      "p75": 100352
+    },
+    "memoria_pos_rolagem_rss_kb": {
+      "n": 7,
+      "mediana": 123152,
+      "media": 123104,
+      "min": 122912,
+      "max": 123232,
+      "p25": 123024,
+      "p75": 123192
+    },
+    "memoria_pos_rolagem_footprint_kb": {
+      "n": 7,
+      "mediana": 100352,
+      "media": 100352,
+      "min": 100352,
+      "max": 100352,
+      "p25": 100352,
+      "p75": 100352
+    },
+    "cpu_rolagem_s": {
+      "n": 7,
+      "mediana": 1.33,
+      "media": 1.33,
+      "min": 1.32,
+      "max": 1.34,
+      "p25": 1.33,
+      "p75": 1.33
+    },
+    "cpu_rolagem_pct_media": {
+      "n": 7,
+      "mediana": 89.39292861907938,
+      "media": 88.44303112517812,
+      "min": 85.86184635248549,
+      "max": 89.68307484828051,
+      "p25": 87.45900182291577,
+      "p75": 89.62268220528503
+    }
+  },
+  "aquecimento": [
+    {
+      "indice": 0,
+      "papel": "aquecimento",
+      "valida": true,
+      "erro": null,
+      "cargaAlta": false,
+      "tSpawn": 1796942220452,
+      "eventos": {
+        "primeira_pintura": {
+          "epoch_ms": 1796942220575,
+          "atrasoDeteccaoMs": 0
+        },
+        "primeira_pagina_pdf": {
+          "epoch_ms": 1796942220623,
+          "atrasoDeteccaoMs": 1
+        },
+        "rolagem_fim": {
+          "epoch_ms": 1796942222119,
+          "atrasoDeteccaoMs": 0
+        }
+      },
+      "duracaoAtePrimeiraPinturaMs": 123,
+      "duracaoAtePrimeiraPaginaMs": 171,
+      "duracaoInternaAtePrimeiraPaginaMs": null,
+      "duracaoRolagemMs": 1496,
+      "memoriaParado": {
+        "rssKB": 130288,
+        "footprintKB": 107520,
+        "footprintPorPid": {
+          "58347": 107520
+        },
+        "pids": [
+          58347
+        ]
+      },
+      "memoriaPosRolagem": {
+        "rssKB": 130288,
+        "footprintKB": 107520,
+        "footprintPorPid": {
+          "58347": 107520
+        },
+        "pids": [
+          58347
+        ]
+      },
+      "cpuRolagem": {
+        "cpuS": 1.34,
+        "janelaS": 1.496,
+        "pctMedia": 89.57219251336899
+      },
+      "cargaInicio": [
+        3.86767578125,
+        5.37158203125,
+        5.93701171875
+      ],
+      "cargaFim": [
+        3.24462890625,
+        5.1357421875,
+        5.8388671875
+      ],
+      "topCpuForaDoAlvo": [
+        "35.4   429 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer",
+        "32.5 48321 /Applications/Google Drive.app/Contents/MacOS/Google Drive",
+        "29.1 58305 node"
+      ],
+      "amostras": [
+        {
+          "t": 1796942220740,
+          "rssKB": 121664,
+          "cpuS": 0.21,
+          "rssPorPid": {
+            "58347": 121664
+          },
+          "cpuPorPid": {
+            "58347": 0.21
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942220997,
+          "rssKB": 125040,
+          "cpuS": 0.47,
+          "rssPorPid": {
+            "58347": 125040
+          },
+          "cpuPorPid": {
+            "58347": 0.47
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942221248,
+          "rssKB": 126160,
+          "cpuS": 0.73,
+          "rssPorPid": {
+            "58347": 126160
+          },
+          "cpuPorPid": {
+            "58347": 0.73
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942221495,
+          "rssKB": 127360,
+          "cpuS": 1,
+          "rssPorPid": {
+            "58347": 127360
+          },
+          "cpuPorPid": {
+            "58347": 1
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942221744,
+          "rssKB": 128576,
+          "cpuS": 1.27,
+          "rssPorPid": {
+            "58347": 128576
+          },
+          "cpuPorPid": {
+            "58347": 1.27
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942221997,
+          "rssKB": 129808,
+          "cpuS": 1.55,
+          "rssPorPid": {
+            "58347": 129808
+          },
+          "cpuPorPid": {
+            "58347": 1.55
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942222252,
+          "rssKB": 130432,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130432
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942222518,
+          "rssKB": 130432,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130432
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942222767,
+          "rssKB": 130432,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130432
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942223025,
+          "rssKB": 130432,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130432
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942223278,
+          "rssKB": 130432,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130432
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942223502,
+          "rssKB": 130432,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130432
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942223781,
+          "rssKB": 130432,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130432
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942224032,
+          "rssKB": 130432,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130432
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942224286,
+          "rssKB": 130432,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130432
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942224525,
+          "rssKB": 130432,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130432
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942224786,
+          "rssKB": 130432,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130432
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942225039,
+          "rssKB": 130432,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130432
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942225292,
+          "rssKB": 130432,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130432
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942225516,
+          "rssKB": 130432,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130432
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942225789,
+          "rssKB": 130320,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130320
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942226042,
+          "rssKB": 130320,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130320
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942226295,
+          "rssKB": 130320,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130320
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942226537,
+          "rssKB": 130320,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130320
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942226797,
+          "rssKB": 130320,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130320
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942227050,
+          "rssKB": 130320,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130320
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942227299,
+          "rssKB": 130272,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130272
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942227550,
+          "rssKB": 130272,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130272
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942227798,
+          "rssKB": 130272,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130272
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942228055,
+          "rssKB": 130272,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130272
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942228308,
+          "rssKB": 130272,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130272
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942228550,
+          "rssKB": 130272,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130272
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942228812,
+          "rssKB": 130272,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130272
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942229063,
+          "rssKB": 130272,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130272
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942229316,
+          "rssKB": 130272,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130272
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942229566,
+          "rssKB": 130272,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130272
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942229798,
+          "rssKB": 130272,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130272
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942230062,
+          "rssKB": 130272,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130272
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942230323,
+          "rssKB": 130272,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130272
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942230562,
+          "rssKB": 130272,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130272
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942230823,
+          "rssKB": 130272,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130272
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942231068,
+          "rssKB": 130272,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130272
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942231328,
+          "rssKB": 130272,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130272
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942231579,
+          "rssKB": 130272,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130272
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942231804,
+          "rssKB": 130272,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130272
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942232083,
+          "rssKB": 130272,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130272
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942232335,
+          "rssKB": 130272,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130272
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942232576,
+          "rssKB": 130272,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130272
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942232835,
+          "rssKB": 130336,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130336
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942233088,
+          "rssKB": 130336,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130336
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942233341,
+          "rssKB": 130288,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130288
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942233590,
+          "rssKB": 130288,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130288
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942234013,
+          "rssKB": 130288,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130288
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942234270,
+          "rssKB": 130288,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130288
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942234518,
+          "rssKB": 130288,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130288
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942234774,
+          "rssKB": 130288,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130288
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942235026,
+          "rssKB": 130288,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130288
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942235276,
+          "rssKB": 130288,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130288
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942235529,
+          "rssKB": 130288,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130288
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        },
+        {
+          "t": 1796942235767,
+          "rssKB": 130288,
+          "cpuS": 1.7,
+          "rssPorPid": {
+            "58347": 130288
+          },
+          "cpuPorPid": {
+            "58347": 1.7
+          },
+          "presentes": [
+            58347
+          ]
+        }
+      ],
+      "processosRestantes": [],
+      "stderrTrecho": ""
+    }
+  ],
+  "rodadas": [
+    {
+      "indice": 1,
+      "papel": "medida",
+      "valida": true,
+      "erro": null,
+      "cargaAlta": false,
+      "tSpawn": 1796942238965,
+      "eventos": {
+        "primeira_pintura": {
+          "epoch_ms": 1796942239101,
+          "atrasoDeteccaoMs": 0
+        },
+        "primeira_pagina_pdf": {
+          "epoch_ms": 1796942239153,
+          "atrasoDeteccaoMs": 0
+        },
+        "rolagem_fim": {
+          "epoch_ms": 1796942240702,
+          "atrasoDeteccaoMs": 1
+        }
+      },
+      "duracaoAtePrimeiraPinturaMs": 136,
+      "duracaoAtePrimeiraPaginaMs": 188,
+      "duracaoInternaAtePrimeiraPaginaMs": null,
+      "duracaoRolagemMs": 1549,
+      "memoriaParado": {
+        "rssKB": 123072,
+        "footprintKB": 100352,
+        "footprintPorPid": {
+          "59302": 100352
+        },
+        "pids": [
+          59302
+        ]
+      },
+      "memoriaPosRolagem": {
+        "rssKB": 123072,
+        "footprintKB": 100352,
+        "footprintPorPid": {
+          "59302": 100352
+        },
+        "pids": [
+          59302
+        ]
+      },
+      "cpuRolagem": {
+        "cpuS": 1.33,
+        "janelaS": 1.549,
+        "pctMedia": 85.86184635248549
+      },
+      "cargaInicio": [
+        3.24462890625,
+        5.1357421875,
+        5.8388671875
+      ],
+      "cargaFim": [
+        2.6865234375,
+        4.8837890625,
+        5.73095703125
+      ],
+      "topCpuForaDoAlvo": [
+        "46.9   429 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer",
+        "41.5 48321 /Applications/Google Drive.app/Contents/MacOS/Google Drive",
+        "4.1   662 /System/Library/CoreServices/MenuBarAgent.app/Contents/MacOS/MenuBarAgent"
+      ],
+      "amostras": [
+        {
+          "t": 1796942239252,
+          "rssKB": 114624,
+          "cpuS": 0.19,
+          "rssPorPid": {
+            "59302": 114624
+          },
+          "cpuPorPid": {
+            "59302": 0.19
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942239519,
+          "rssKB": 117648,
+          "cpuS": 0.44,
+          "rssPorPid": {
+            "59302": 117648
+          },
+          "cpuPorPid": {
+            "59302": 0.44
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942239780,
+          "rssKB": 118880,
+          "cpuS": 0.71,
+          "rssPorPid": {
+            "59302": 118880
+          },
+          "cpuPorPid": {
+            "59302": 0.71
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942240014,
+          "rssKB": 119936,
+          "cpuS": 0.98,
+          "rssPorPid": {
+            "59302": 119936
+          },
+          "cpuPorPid": {
+            "59302": 0.98
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942240269,
+          "rssKB": 121136,
+          "cpuS": 1.25,
+          "rssPorPid": {
+            "59302": 121136
+          },
+          "cpuPorPid": {
+            "59302": 1.25
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942240515,
+          "rssKB": 122240,
+          "cpuS": 1.52,
+          "rssPorPid": {
+            "59302": 122240
+          },
+          "cpuPorPid": {
+            "59302": 1.52
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942240761,
+          "rssKB": 123200,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123200
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942241031,
+          "rssKB": 123200,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123200
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942241285,
+          "rssKB": 123200,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123200
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942241547,
+          "rssKB": 123200,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123200
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942241798,
+          "rssKB": 123200,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123200
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942242050,
+          "rssKB": 123200,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123200
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942242297,
+          "rssKB": 123216,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123216
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942242554,
+          "rssKB": 123216,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123216
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942242809,
+          "rssKB": 123216,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123216
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942243059,
+          "rssKB": 123216,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123216
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942243311,
+          "rssKB": 123216,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123216
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942243564,
+          "rssKB": 123216,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123216
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942243815,
+          "rssKB": 123216,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123216
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942244063,
+          "rssKB": 123216,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123216
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942244295,
+          "rssKB": 123216,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123216
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942244567,
+          "rssKB": 123104,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123104
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942244820,
+          "rssKB": 123104,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123104
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942245068,
+          "rssKB": 123056,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123056
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942245323,
+          "rssKB": 123056,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123056
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942245573,
+          "rssKB": 123056,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123056
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942245825,
+          "rssKB": 123056,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123056
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942246069,
+          "rssKB": 123056,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123056
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942246299,
+          "rssKB": 123056,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123056
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942246577,
+          "rssKB": 123056,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123056
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942246832,
+          "rssKB": 123056,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123056
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942247084,
+          "rssKB": 123056,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123056
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942247337,
+          "rssKB": 123056,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123056
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942247581,
+          "rssKB": 123056,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123056
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942247840,
+          "rssKB": 123056,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123056
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942248090,
+          "rssKB": 123056,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123056
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942248317,
+          "rssKB": 123056,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123056
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942248592,
+          "rssKB": 123056,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123056
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942248848,
+          "rssKB": 123056,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123056
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942249102,
+          "rssKB": 123056,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123056
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942249350,
+          "rssKB": 123056,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123056
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942249600,
+          "rssKB": 123056,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123056
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942249853,
+          "rssKB": 123056,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123056
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942250105,
+          "rssKB": 123056,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123056
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942250357,
+          "rssKB": 123056,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123056
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942250596,
+          "rssKB": 123056,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123056
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942250862,
+          "rssKB": 123056,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123056
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942251109,
+          "rssKB": 123056,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123056
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942251363,
+          "rssKB": 123120,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123120
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942251613,
+          "rssKB": 123120,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123120
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942251866,
+          "rssKB": 123072,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123072
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942252117,
+          "rssKB": 123072,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123072
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942252564,
+          "rssKB": 123072,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123072
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942252835,
+          "rssKB": 123072,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123072
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942253094,
+          "rssKB": 123072,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123072
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942253344,
+          "rssKB": 123072,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123072
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942253600,
+          "rssKB": 123072,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123072
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942253850,
+          "rssKB": 123072,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123072
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942254103,
+          "rssKB": 123072,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123072
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        },
+        {
+          "t": 1796942254342,
+          "rssKB": 123072,
+          "cpuS": 1.75,
+          "rssPorPid": {
+            "59302": 123072
+          },
+          "cpuPorPid": {
+            "59302": 1.75
+          },
+          "presentes": [
+            59302
+          ]
+        }
+      ],
+      "processosRestantes": [],
+      "stderrTrecho": ""
+    },
+    {
+      "indice": 2,
+      "papel": "medida",
+      "valida": true,
+      "erro": null,
+      "cargaAlta": false,
+      "tSpawn": 1796942257520,
+      "eventos": {
+        "primeira_pintura": {
+          "epoch_ms": 1796942257646,
+          "atrasoDeteccaoMs": 0
+        },
+        "primeira_pagina_pdf": {
+          "epoch_ms": 1796942257703,
+          "atrasoDeteccaoMs": 1
+        },
+        "rolagem_fim": {
+          "epoch_ms": 1796942259186,
+          "atrasoDeteccaoMs": 0
+        }
+      },
+      "duracaoAtePrimeiraPinturaMs": 126,
+      "duracaoAtePrimeiraPaginaMs": 183,
+      "duracaoInternaAtePrimeiraPaginaMs": null,
+      "duracaoRolagemMs": 1483,
+      "memoriaParado": {
+        "rssKB": 122976,
+        "footprintKB": 100352,
+        "footprintPorPid": {
+          "60760": 100352
+        },
+        "pids": [
+          60760
+        ]
+      },
+      "memoriaPosRolagem": {
+        "rssKB": 122976,
+        "footprintKB": 100352,
+        "footprintPorPid": {
+          "60760": 100352
+        },
+        "pids": [
+          60760
+        ]
+      },
+      "cpuRolagem": {
+        "cpuS": 1.33,
+        "janelaS": 1.483,
+        "pctMedia": 89.68307484828051
+      },
+      "cargaInicio": [
+        2.6865234375,
+        4.8837890625,
+        5.73095703125
+      ],
+      "cargaFim": [
+        2.95263671875,
+        4.83837890625,
+        5.7001953125
+      ],
+      "topCpuForaDoAlvo": [
+        "40.4   429 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer",
+        "38.2 48321 /Applications/Google Drive.app/Contents/MacOS/Google Drive",
+        "23.9 86728 /Users/would/.local/bin/muse-bin-1.4.28-R10562.1"
+      ],
+      "amostras": [
+        {
+          "t": 1796942257808,
+          "rssKB": 114272,
+          "cpuS": 0.2,
+          "rssPorPid": {
+            "60760": 114272
+          },
+          "cpuPorPid": {
+            "60760": 0.2
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942258070,
+          "rssKB": 117520,
+          "cpuS": 0.45,
+          "rssPorPid": {
+            "60760": 117520
+          },
+          "cpuPorPid": {
+            "60760": 0.45
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942258311,
+          "rssKB": 118768,
+          "cpuS": 0.72,
+          "rssPorPid": {
+            "60760": 118768
+          },
+          "cpuPorPid": {
+            "60760": 0.72
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942258564,
+          "rssKB": 120032,
+          "cpuS": 0.99,
+          "rssPorPid": {
+            "60760": 120032
+          },
+          "cpuPorPid": {
+            "60760": 0.99
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942258815,
+          "rssKB": 121248,
+          "cpuS": 1.25,
+          "rssPorPid": {
+            "60760": 121248
+          },
+          "cpuPorPid": {
+            "60760": 1.25
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942259068,
+          "rssKB": 122448,
+          "cpuS": 1.53,
+          "rssPorPid": {
+            "60760": 122448
+          },
+          "cpuPorPid": {
+            "60760": 1.53
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942259321,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 123072
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942259567,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 123072
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942259850,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 123072
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942260092,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 123072
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942260350,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 123072
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942260599,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 123072
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942260825,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 123072
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942261105,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 123072
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942261358,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 123072
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942261578,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 123072
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942261832,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 123072
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942262108,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 123072
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942262362,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 123072
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942262615,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 123072
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942262840,
+          "rssKB": 123088,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 123088
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942263116,
+          "rssKB": 123008,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 123008
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942263369,
+          "rssKB": 123008,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 123008
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942263622,
+          "rssKB": 122960,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 122960
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942263874,
+          "rssKB": 122960,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 122960
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942264124,
+          "rssKB": 122960,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 122960
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942264375,
+          "rssKB": 122960,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 122960
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942264627,
+          "rssKB": 122960,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 122960
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942264880,
+          "rssKB": 122960,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 122960
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942265119,
+          "rssKB": 122960,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 122960
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942265384,
+          "rssKB": 122960,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 122960
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942265634,
+          "rssKB": 122960,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 122960
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942265887,
+          "rssKB": 122960,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 122960
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942266140,
+          "rssKB": 122960,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 122960
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942266387,
+          "rssKB": 122912,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 122912
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942266642,
+          "rssKB": 122912,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 122912
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942266894,
+          "rssKB": 122912,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 122912
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942267124,
+          "rssKB": 122912,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 122912
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942267395,
+          "rssKB": 122912,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 122912
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942267650,
+          "rssKB": 122912,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 122912
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942267899,
+          "rssKB": 122912,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "60760": 122912
+          },
+          "cpuPorPid": {
+            "60760": 1.68
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942268153,
+          "rssKB": 122912,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "60760": 122912
+          },
+          "cpuPorPid": {
+            "60760": 1.69
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942268405,
+          "rssKB": 122912,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "60760": 122912
+          },
+          "cpuPorPid": {
+            "60760": 1.69
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942268655,
+          "rssKB": 122912,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "60760": 122912
+          },
+          "cpuPorPid": {
+            "60760": 1.69
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942268906,
+          "rssKB": 122912,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "60760": 122912
+          },
+          "cpuPorPid": {
+            "60760": 1.69
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942269130,
+          "rssKB": 122912,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "60760": 122912
+          },
+          "cpuPorPid": {
+            "60760": 1.69
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942269412,
+          "rssKB": 122912,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "60760": 122912
+          },
+          "cpuPorPid": {
+            "60760": 1.69
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942269663,
+          "rssKB": 122912,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "60760": 122912
+          },
+          "cpuPorPid": {
+            "60760": 1.69
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942269914,
+          "rssKB": 122976,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "60760": 122976
+          },
+          "cpuPorPid": {
+            "60760": 1.69
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942270168,
+          "rssKB": 122976,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "60760": 122976
+          },
+          "cpuPorPid": {
+            "60760": 1.69
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942270388,
+          "rssKB": 122976,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "60760": 122976
+          },
+          "cpuPorPid": {
+            "60760": 1.69
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942270667,
+          "rssKB": 122976,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "60760": 122976
+          },
+          "cpuPorPid": {
+            "60760": 1.69
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942271137,
+          "rssKB": 122976,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "60760": 122976
+          },
+          "cpuPorPid": {
+            "60760": 1.69
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942271368,
+          "rssKB": 122976,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "60760": 122976
+          },
+          "cpuPorPid": {
+            "60760": 1.69
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942271613,
+          "rssKB": 122976,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "60760": 122976
+          },
+          "cpuPorPid": {
+            "60760": 1.69
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942271867,
+          "rssKB": 122976,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "60760": 122976
+          },
+          "cpuPorPid": {
+            "60760": 1.69
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942272132,
+          "rssKB": 122976,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "60760": 122976
+          },
+          "cpuPorPid": {
+            "60760": 1.69
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942272392,
+          "rssKB": 122976,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "60760": 122976
+          },
+          "cpuPorPid": {
+            "60760": 1.69
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942272647,
+          "rssKB": 122976,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "60760": 122976
+          },
+          "cpuPorPid": {
+            "60760": 1.69
+          },
+          "presentes": [
+            60760
+          ]
+        },
+        {
+          "t": 1796942272886,
+          "rssKB": 122976,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "60760": 122976
+          },
+          "cpuPorPid": {
+            "60760": 1.69
+          },
+          "presentes": [
+            60760
+          ]
+        }
+      ],
+      "processosRestantes": [],
+      "stderrTrecho": ""
+    },
+    {
+      "indice": 3,
+      "papel": "medida",
+      "valida": true,
+      "erro": null,
+      "cargaAlta": false,
+      "tSpawn": 1796942276082,
+      "eventos": {
+        "primeira_pintura": {
+          "epoch_ms": 1796942276219,
+          "atrasoDeteccaoMs": 0
+        },
+        "primeira_pagina_pdf": {
+          "epoch_ms": 1796942276270,
+          "atrasoDeteccaoMs": 0
+        },
+        "rolagem_fim": {
+          "epoch_ms": 1796942277769,
+          "atrasoDeteccaoMs": 0
+        }
+      },
+      "duracaoAtePrimeiraPinturaMs": 137,
+      "duracaoAtePrimeiraPaginaMs": 188,
+      "duracaoInternaAtePrimeiraPaginaMs": null,
+      "duracaoRolagemMs": 1499,
+      "memoriaParado": {
+        "rssKB": 123232,
+        "footprintKB": 100352,
+        "footprintPorPid": {
+          "62160": 100352
+        },
+        "pids": [
+          62160
+        ]
+      },
+      "memoriaPosRolagem": {
+        "rssKB": 123232,
+        "footprintKB": 100352,
+        "footprintPorPid": {
+          "62160": 100352
+        },
+        "pids": [
+          62160
+        ]
+      },
+      "cpuRolagem": {
+        "cpuS": 1.34,
+        "janelaS": 1.499,
+        "pctMedia": 89.39292861907938
+      },
+      "cargaInicio": [
+        2.95263671875,
+        4.83837890625,
+        5.7001953125
+      ],
+      "cargaFim": [
+        2.8603515625,
+        4.68798828125,
+        5.625
+      ],
+      "topCpuForaDoAlvo": [
+        "44.7   429 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer",
+        "36.5 48321 /Applications/Google Drive.app/Contents/MacOS/Google Drive",
+        "3.8   662 /System/Library/CoreServices/MenuBarAgent.app/Contents/MacOS/MenuBarAgent"
+      ],
+      "amostras": [
+        {
+          "t": 1796942276371,
+          "rssKB": 114672,
+          "cpuS": 0.19,
+          "rssPorPid": {
+            "62160": 114672
+          },
+          "cpuPorPid": {
+            "62160": 0.19
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942276627,
+          "rssKB": 117856,
+          "cpuS": 0.45,
+          "rssPorPid": {
+            "62160": 117856
+          },
+          "cpuPorPid": {
+            "62160": 0.45
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942276878,
+          "rssKB": 118992,
+          "cpuS": 0.72,
+          "rssPorPid": {
+            "62160": 118992
+          },
+          "cpuPorPid": {
+            "62160": 0.72
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942277125,
+          "rssKB": 120256,
+          "cpuS": 0.99,
+          "rssPorPid": {
+            "62160": 120256
+          },
+          "cpuPorPid": {
+            "62160": 0.99
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942277377,
+          "rssKB": 121488,
+          "cpuS": 1.26,
+          "rssPorPid": {
+            "62160": 121488
+          },
+          "cpuPorPid": {
+            "62160": 1.26
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942277626,
+          "rssKB": 122672,
+          "cpuS": 1.53,
+          "rssPorPid": {
+            "62160": 122672
+          },
+          "cpuPorPid": {
+            "62160": 1.53
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942277879,
+          "rssKB": 123376,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123376
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942278154,
+          "rssKB": 123376,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123376
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942278405,
+          "rssKB": 123376,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123376
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942278658,
+          "rssKB": 123376,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123376
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942278909,
+          "rssKB": 123376,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123376
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942279159,
+          "rssKB": 123376,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123376
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942279411,
+          "rssKB": 123376,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123376
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942279651,
+          "rssKB": 123376,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123376
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942279915,
+          "rssKB": 123376,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123376
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942280160,
+          "rssKB": 123376,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123376
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942280420,
+          "rssKB": 123376,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123376
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942280671,
+          "rssKB": 123376,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123376
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942280922,
+          "rssKB": 123376,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123376
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942281172,
+          "rssKB": 123376,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123376
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942281424,
+          "rssKB": 123312,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123312
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942281651,
+          "rssKB": 123312,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123312
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942281929,
+          "rssKB": 123264,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123264
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942282176,
+          "rssKB": 123264,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123264
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942282433,
+          "rssKB": 123264,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123264
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942282675,
+          "rssKB": 123264,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123264
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942282934,
+          "rssKB": 123264,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123264
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942283184,
+          "rssKB": 123264,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123264
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942283435,
+          "rssKB": 123264,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123264
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942283657,
+          "rssKB": 123264,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123264
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942283939,
+          "rssKB": 123264,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123264
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942284187,
+          "rssKB": 123264,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123264
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942284443,
+          "rssKB": 123264,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123264
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942284693,
+          "rssKB": 123168,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123168
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942284947,
+          "rssKB": 123168,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123168
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942285200,
+          "rssKB": 123168,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123168
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942285447,
+          "rssKB": 123168,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123168
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942285681,
+          "rssKB": 123168,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123168
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942285953,
+          "rssKB": 123168,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123168
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942286199,
+          "rssKB": 123168,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123168
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942286456,
+          "rssKB": 123168,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123168
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942286706,
+          "rssKB": 123168,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123168
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942286960,
+          "rssKB": 123168,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123168
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942287209,
+          "rssKB": 123168,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123168
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942287463,
+          "rssKB": 123168,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123168
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942287715,
+          "rssKB": 123168,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123168
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942287951,
+          "rssKB": 123168,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123168
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942288215,
+          "rssKB": 123168,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123168
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942288473,
+          "rssKB": 123232,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123232
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942288726,
+          "rssKB": 123232,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123232
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942288965,
+          "rssKB": 123232,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123232
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942289227,
+          "rssKB": 123232,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123232
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942289703,
+          "rssKB": 123232,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123232
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942289927,
+          "rssKB": 123232,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123232
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942290193,
+          "rssKB": 123232,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123232
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942290454,
+          "rssKB": 123232,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123232
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942290710,
+          "rssKB": 123232,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123232
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942290963,
+          "rssKB": 123232,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123232
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942291215,
+          "rssKB": 123232,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123232
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        },
+        {
+          "t": 1796942291451,
+          "rssKB": 123232,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "62160": 123232
+          },
+          "cpuPorPid": {
+            "62160": 1.71
+          },
+          "presentes": [
+            62160
+          ]
+        }
+      ],
+      "processosRestantes": [],
+      "stderrTrecho": ""
+    },
+    {
+      "indice": 4,
+      "papel": "medida",
+      "valida": true,
+      "erro": null,
+      "cargaAlta": false,
+      "tSpawn": 1796942294647,
+      "eventos": {
+        "primeira_pintura": {
+          "epoch_ms": 1796942294792,
+          "atrasoDeteccaoMs": 0
+        },
+        "primeira_pagina_pdf": {
+          "epoch_ms": 1796942294851,
+          "atrasoDeteccaoMs": 0
+        },
+        "rolagem_fim": {
+          "epoch_ms": 1796942296336,
+          "atrasoDeteccaoMs": 0
+        }
+      },
+      "duracaoAtePrimeiraPinturaMs": 145,
+      "duracaoAtePrimeiraPaginaMs": 204,
+      "duracaoInternaAtePrimeiraPaginaMs": null,
+      "duracaoRolagemMs": 1485,
+      "memoriaParado": {
+        "rssKB": 123152,
+        "footprintKB": 100352,
+        "footprintPorPid": {
+          "63127": 100352
+        },
+        "pids": [
+          63127
+        ]
+      },
+      "memoriaPosRolagem": {
+        "rssKB": 123152,
+        "footprintKB": 100352,
+        "footprintPorPid": {
+          "63127": 100352
+        },
+        "pids": [
+          63127
+        ]
+      },
+      "cpuRolagem": {
+        "cpuS": 1.33,
+        "janelaS": 1.485,
+        "pctMedia": 89.56228956228956
+      },
+      "cargaInicio": [
+        2.8603515625,
+        4.68798828125,
+        5.625
+      ],
+      "cargaFim": [
+        2.89453125,
+        4.57763671875,
+        5.56298828125
+      ],
+      "topCpuForaDoAlvo": [
+        "45.7   429 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer",
+        "42.0 48321 /Applications/Google Drive.app/Contents/MacOS/Google Drive",
+        "4.3   662 /System/Library/CoreServices/MenuBarAgent.app/Contents/MacOS/MenuBarAgent"
+      ],
+      "amostras": [
+        {
+          "t": 1796942294935,
+          "rssKB": 114480,
+          "cpuS": 0.17,
+          "rssPorPid": {
+            "63127": 114480
+          },
+          "cpuPorPid": {
+            "63127": 0.17
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942295193,
+          "rssKB": 117792,
+          "cpuS": 0.43,
+          "rssPorPid": {
+            "63127": 117792
+          },
+          "cpuPorPid": {
+            "63127": 0.43
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942295438,
+          "rssKB": 118928,
+          "cpuS": 0.7,
+          "rssPorPid": {
+            "63127": 118928
+          },
+          "cpuPorPid": {
+            "63127": 0.7
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942295689,
+          "rssKB": 120160,
+          "cpuS": 0.96,
+          "rssPorPid": {
+            "63127": 120160
+          },
+          "cpuPorPid": {
+            "63127": 0.96
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942295941,
+          "rssKB": 121408,
+          "cpuS": 1.24,
+          "rssPorPid": {
+            "63127": 121408
+          },
+          "cpuPorPid": {
+            "63127": 1.24
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942296194,
+          "rssKB": 122544,
+          "cpuS": 1.5,
+          "rssPorPid": {
+            "63127": 122544
+          },
+          "cpuPorPid": {
+            "63127": 1.5
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942296446,
+          "rssKB": 123312,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123312
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942296719,
+          "rssKB": 123312,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123312
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942296974,
+          "rssKB": 123312,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123312
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942297226,
+          "rssKB": 123312,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123312
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942297478,
+          "rssKB": 123312,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123312
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942297728,
+          "rssKB": 123312,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123312
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942297983,
+          "rssKB": 123312,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123312
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942298201,
+          "rssKB": 123312,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123312
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942298482,
+          "rssKB": 123312,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123312
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942298736,
+          "rssKB": 123312,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123312
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942298987,
+          "rssKB": 123312,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123312
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942299235,
+          "rssKB": 123312,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123312
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942299486,
+          "rssKB": 123312,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123312
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942299738,
+          "rssKB": 123312,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123312
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942299991,
+          "rssKB": 123168,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123168
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942300228,
+          "rssKB": 123168,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123168
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942300494,
+          "rssKB": 123168,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123168
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942300744,
+          "rssKB": 123168,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123168
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942301000,
+          "rssKB": 123168,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123168
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942301248,
+          "rssKB": 123168,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123168
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942301500,
+          "rssKB": 123168,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123168
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942301753,
+          "rssKB": 123168,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123168
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942302005,
+          "rssKB": 123168,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123168
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942302245,
+          "rssKB": 123168,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123168
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942302505,
+          "rssKB": 123168,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123168
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942302760,
+          "rssKB": 123168,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123168
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942303013,
+          "rssKB": 123168,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123168
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942303264,
+          "rssKB": 123168,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123168
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942303487,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123072
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942303756,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123072
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942303987,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123072
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942304251,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123072
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942304506,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123072
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942304738,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123072
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942305022,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123072
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942305250,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123072
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942305514,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123072
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942305778,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123072
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942306026,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123072
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942306270,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123072
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942306498,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123072
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942306762,
+          "rssKB": 123072,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123072
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942307031,
+          "rssKB": 123152,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123152
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942307285,
+          "rssKB": 123152,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123152
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942307537,
+          "rssKB": 123152,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123152
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942307786,
+          "rssKB": 123152,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123152
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942308251,
+          "rssKB": 123152,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123152
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942308518,
+          "rssKB": 123152,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123152
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942308767,
+          "rssKB": 123152,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123152
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942308999,
+          "rssKB": 123152,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123152
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942309250,
+          "rssKB": 123152,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123152
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942309530,
+          "rssKB": 123152,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123152
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942309785,
+          "rssKB": 123152,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123152
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        },
+        {
+          "t": 1796942310027,
+          "rssKB": 123152,
+          "cpuS": 1.68,
+          "rssPorPid": {
+            "63127": 123152
+          },
+          "cpuPorPid": {
+            "63127": 1.68
+          },
+          "presentes": [
+            63127
+          ]
+        }
+      ],
+      "processosRestantes": [],
+      "stderrTrecho": ""
+    },
+    {
+      "indice": 5,
+      "papel": "medida",
+      "valida": true,
+      "erro": null,
+      "cargaAlta": false,
+      "tSpawn": 1796942313228,
+      "eventos": {
+        "primeira_pintura": {
+          "epoch_ms": 1796942313382,
+          "atrasoDeteccaoMs": 0
+        },
+        "primeira_pagina_pdf": {
+          "epoch_ms": 1796942313436,
+          "atrasoDeteccaoMs": 1
+        },
+        "rolagem_fim": {
+          "epoch_ms": 1796942314919,
+          "atrasoDeteccaoMs": 0
+        }
+      },
+      "duracaoAtePrimeiraPinturaMs": 154,
+      "duracaoAtePrimeiraPaginaMs": 208,
+      "duracaoInternaAtePrimeiraPaginaMs": null,
+      "duracaoRolagemMs": 1483,
+      "memoriaParado": {
+        "rssKB": 122912,
+        "footprintKB": 100352,
+        "footprintPorPid": {
+          "64590": 100352
+        },
+        "pids": [
+          64590
+        ]
+      },
+      "memoriaPosRolagem": {
+        "rssKB": 122912,
+        "footprintKB": 100352,
+        "footprintPorPid": {
+          "64590": 100352
+        },
+        "pids": [
+          64590
+        ]
+      },
+      "cpuRolagem": {
+        "cpuS": 1.33,
+        "janelaS": 1.483,
+        "pctMedia": 89.68307484828051
+      },
+      "cargaInicio": [
+        2.89453125,
+        4.57763671875,
+        5.56298828125
+      ],
+      "cargaFim": [
+        2.634765625,
+        4.43505859375,
+        5.494140625
+      ],
+      "topCpuForaDoAlvo": [
+        "45.1   429 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer",
+        "42.9 48321 /Applications/Google Drive.app/Contents/MacOS/Google Drive",
+        "4.1   662 /System/Library/CoreServices/MenuBarAgent.app/Contents/MacOS/MenuBarAgent"
+      ],
+      "amostras": [
+        {
+          "t": 1796942313516,
+          "rssKB": 114208,
+          "cpuS": 0.17,
+          "rssPorPid": {
+            "64590": 114208
+          },
+          "cpuPorPid": {
+            "64590": 0.17
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942313775,
+          "rssKB": 117520,
+          "cpuS": 0.43,
+          "rssPorPid": {
+            "64590": 117520
+          },
+          "cpuPorPid": {
+            "64590": 0.43
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942314024,
+          "rssKB": 118640,
+          "cpuS": 0.69,
+          "rssPorPid": {
+            "64590": 118640
+          },
+          "cpuPorPid": {
+            "64590": 0.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942314271,
+          "rssKB": 119808,
+          "cpuS": 0.96,
+          "rssPorPid": {
+            "64590": 119808
+          },
+          "cpuPorPid": {
+            "64590": 0.96
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942314525,
+          "rssKB": 121024,
+          "cpuS": 1.23,
+          "rssPorPid": {
+            "64590": 121024
+          },
+          "cpuPorPid": {
+            "64590": 1.23
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942314775,
+          "rssKB": 122224,
+          "cpuS": 1.5,
+          "rssPorPid": {
+            "64590": 122224
+          },
+          "cpuPorPid": {
+            "64590": 1.5
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942315030,
+          "rssKB": 123024,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 123024
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942315306,
+          "rssKB": 123024,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 123024
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942315552,
+          "rssKB": 123024,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 123024
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942315810,
+          "rssKB": 123024,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 123024
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942316062,
+          "rssKB": 123024,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 123024
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942316312,
+          "rssKB": 123024,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 123024
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942316562,
+          "rssKB": 123024,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 123024
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942316803,
+          "rssKB": 123024,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 123024
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942317064,
+          "rssKB": 123024,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 123024
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942317320,
+          "rssKB": 123024,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 123024
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942317562,
+          "rssKB": 123024,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 123024
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942317823,
+          "rssKB": 123024,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 123024
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942318073,
+          "rssKB": 123024,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 123024
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942318329,
+          "rssKB": 123024,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 123024
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942318580,
+          "rssKB": 122992,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122992
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942318811,
+          "rssKB": 122992,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122992
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942319074,
+          "rssKB": 122896,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122896
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942319335,
+          "rssKB": 122896,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122896
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942319579,
+          "rssKB": 122896,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122896
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942319835,
+          "rssKB": 122896,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122896
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942320088,
+          "rssKB": 122896,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122896
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942320342,
+          "rssKB": 122896,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122896
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942320595,
+          "rssKB": 122896,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122896
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942320815,
+          "rssKB": 122896,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122896
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942321096,
+          "rssKB": 122896,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122896
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942321352,
+          "rssKB": 122896,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122896
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942321591,
+          "rssKB": 122896,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122896
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942321835,
+          "rssKB": 122896,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122896
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942322104,
+          "rssKB": 122848,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122848
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942322350,
+          "rssKB": 122848,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122848
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942322609,
+          "rssKB": 122848,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122848
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942322835,
+          "rssKB": 122848,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122848
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942323108,
+          "rssKB": 122848,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122848
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942323361,
+          "rssKB": 122848,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122848
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942323603,
+          "rssKB": 122848,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122848
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942323865,
+          "rssKB": 122848,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122848
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942324111,
+          "rssKB": 122848,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122848
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942324369,
+          "rssKB": 122848,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122848
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942324620,
+          "rssKB": 122848,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122848
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942324870,
+          "rssKB": 122848,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122848
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942325093,
+          "rssKB": 122848,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122848
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942325383,
+          "rssKB": 122848,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122848
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942325617,
+          "rssKB": 122912,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122912
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942325878,
+          "rssKB": 122912,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122912
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942326110,
+          "rssKB": 122912,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122912
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942326360,
+          "rssKB": 122912,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122912
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942326602,
+          "rssKB": 122912,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122912
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942326879,
+          "rssKB": 122912,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122912
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942327117,
+          "rssKB": 122912,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122912
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942327395,
+          "rssKB": 122912,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122912
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942327635,
+          "rssKB": 122912,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122912
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942327898,
+          "rssKB": 122912,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122912
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942328151,
+          "rssKB": 122912,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122912
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942328402,
+          "rssKB": 122912,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122912
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        },
+        {
+          "t": 1796942328642,
+          "rssKB": 122912,
+          "cpuS": 1.69,
+          "rssPorPid": {
+            "64590": 122912
+          },
+          "cpuPorPid": {
+            "64590": 1.69
+          },
+          "presentes": [
+            64590
+          ]
+        }
+      ],
+      "processosRestantes": [],
+      "stderrTrecho": ""
+    },
+    {
+      "indice": 6,
+      "papel": "medida",
+      "valida": true,
+      "erro": null,
+      "cargaAlta": false,
+      "tSpawn": 1796942331841,
+      "eventos": {
+        "primeira_pintura": {
+          "epoch_ms": 1796942331985,
+          "atrasoDeteccaoMs": 0
+        },
+        "primeira_pagina_pdf": {
+          "epoch_ms": 1796942332037,
+          "atrasoDeteccaoMs": 0
+        },
+        "rolagem_fim": {
+          "epoch_ms": 1796942333553,
+          "atrasoDeteccaoMs": 0
+        }
+      },
+      "duracaoAtePrimeiraPinturaMs": 144,
+      "duracaoAtePrimeiraPaginaMs": 196,
+      "duracaoInternaAtePrimeiraPaginaMs": null,
+      "duracaoRolagemMs": 1516,
+      "memoriaParado": {
+        "rssKB": 123200,
+        "footprintKB": 100352,
+        "footprintPorPid": {
+          "65625": 100352
+        },
+        "pids": [
+          65625
+        ]
+      },
+      "memoriaPosRolagem": {
+        "rssKB": 123200,
+        "footprintKB": 100352,
+        "footprintPorPid": {
+          "65625": 100352
+        },
+        "pids": [
+          65625
+        ]
+      },
+      "cpuRolagem": {
+        "cpuS": 1.32,
+        "janelaS": 1.516,
+        "pctMedia": 87.07124010554091
+      },
+      "cargaInicio": [
+        2.634765625,
+        4.43505859375,
+        5.494140625
+      ],
+      "cargaFim": [
+        5.89013671875,
+        4.98974609375,
+        5.6640625
+      ],
+      "topCpuForaDoAlvo": [
+        "45.8   429 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer",
+        "40.2 48321 /Applications/Google Drive.app/Contents/MacOS/Google Drive",
+        "8.2 86728 /Users/would/.local/bin/muse-bin-1.4.28-R10562.1"
+      ],
+      "amostras": [
+        {
+          "t": 1796942332131,
+          "rssKB": 114560,
+          "cpuS": 0.19,
+          "rssPorPid": {
+            "65625": 114560
+          },
+          "cpuPorPid": {
+            "65625": 0.19
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942332403,
+          "rssKB": 117744,
+          "cpuS": 0.45,
+          "rssPorPid": {
+            "65625": 117744
+          },
+          "cpuPorPid": {
+            "65625": 0.45
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942332635,
+          "rssKB": 119008,
+          "cpuS": 0.71,
+          "rssPorPid": {
+            "65625": 119008
+          },
+          "cpuPorPid": {
+            "65625": 0.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942332885,
+          "rssKB": 120160,
+          "cpuS": 0.98,
+          "rssPorPid": {
+            "65625": 120160
+          },
+          "cpuPorPid": {
+            "65625": 0.98
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942333137,
+          "rssKB": 121424,
+          "cpuS": 1.25,
+          "rssPorPid": {
+            "65625": 121424
+          },
+          "cpuPorPid": {
+            "65625": 1.25
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942333398,
+          "rssKB": 122512,
+          "cpuS": 1.51,
+          "rssPorPid": {
+            "65625": 122512
+          },
+          "cpuPorPid": {
+            "65625": 1.51
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942333641,
+          "rssKB": 123328,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123328
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942333922,
+          "rssKB": 123328,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123328
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942334170,
+          "rssKB": 123328,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123328
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942334424,
+          "rssKB": 123328,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123328
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942334675,
+          "rssKB": 123328,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123328
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942334924,
+          "rssKB": 123328,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123328
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942335177,
+          "rssKB": 123328,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123328
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942335407,
+          "rssKB": 123328,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123328
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942335666,
+          "rssKB": 123328,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123328
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942335910,
+          "rssKB": 123328,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123328
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942336170,
+          "rssKB": 123328,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123328
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942336429,
+          "rssKB": 123328,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123328
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942336689,
+          "rssKB": 123328,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123328
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942336937,
+          "rssKB": 123328,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123328
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942337194,
+          "rssKB": 123328,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123328
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942337413,
+          "rssKB": 123232,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123232
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942337687,
+          "rssKB": 123232,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123232
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942337945,
+          "rssKB": 123216,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123216
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942338197,
+          "rssKB": 123216,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123216
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942338449,
+          "rssKB": 123216,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123216
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942338700,
+          "rssKB": 123216,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123216
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942338948,
+          "rssKB": 123216,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123216
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942339203,
+          "rssKB": 123216,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123216
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942339430,
+          "rssKB": 123216,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123216
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942339703,
+          "rssKB": 123216,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123216
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942339958,
+          "rssKB": 123216,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123216
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942340211,
+          "rssKB": 123216,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123216
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942340461,
+          "rssKB": 123216,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123216
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942340714,
+          "rssKB": 123136,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123136
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942340962,
+          "rssKB": 123136,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123136
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942341214,
+          "rssKB": 123136,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123136
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942341465,
+          "rssKB": 123136,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123136
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942341703,
+          "rssKB": 123136,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123136
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942341969,
+          "rssKB": 123136,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123136
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942342222,
+          "rssKB": 123136,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123136
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942342472,
+          "rssKB": 123136,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123136
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942342703,
+          "rssKB": 123136,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123136
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942342974,
+          "rssKB": 123136,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123136
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942343230,
+          "rssKB": 123136,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123136
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942343480,
+          "rssKB": 123136,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123136
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942343709,
+          "rssKB": 123136,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123136
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942343986,
+          "rssKB": 123136,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123136
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942344236,
+          "rssKB": 123200,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123200
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942344487,
+          "rssKB": 123200,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123200
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942344737,
+          "rssKB": 123200,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123200
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942344990,
+          "rssKB": 123200,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123200
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942345445,
+          "rssKB": 123200,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123200
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942345676,
+          "rssKB": 123200,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123200
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942345964,
+          "rssKB": 123200,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123200
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942346202,
+          "rssKB": 123200,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123200
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942346454,
+          "rssKB": 123200,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123200
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942346703,
+          "rssKB": 123200,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123200
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942346957,
+          "rssKB": 123200,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123200
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        },
+        {
+          "t": 1796942347196,
+          "rssKB": 123200,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "65625": 123200
+          },
+          "cpuPorPid": {
+            "65625": 1.71
+          },
+          "presentes": [
+            65625
+          ]
+        }
+      ],
+      "processosRestantes": [],
+      "stderrTrecho": ""
+    },
+    {
+      "indice": 7,
+      "papel": "medida",
+      "valida": true,
+      "erro": null,
+      "cargaAlta": false,
+      "tSpawn": 1796942350393,
+      "eventos": {
+        "primeira_pintura": {
+          "epoch_ms": 1796942350534,
+          "atrasoDeteccaoMs": 0
+        },
+        "primeira_pagina_pdf": {
+          "epoch_ms": 1796942350589,
+          "atrasoDeteccaoMs": 0
+        },
+        "rolagem_fim": {
+          "epoch_ms": 1796942352103,
+          "atrasoDeteccaoMs": 0
+        }
+      },
+      "duracaoAtePrimeiraPinturaMs": 141,
+      "duracaoAtePrimeiraPaginaMs": 196,
+      "duracaoInternaAtePrimeiraPaginaMs": null,
+      "duracaoRolagemMs": 1514,
+      "memoriaParado": {
+        "rssKB": 123184,
+        "footprintKB": 100352,
+        "footprintPorPid": {
+          "67017": 100352
+        },
+        "pids": [
+          67017
+        ]
+      },
+      "memoriaPosRolagem": {
+        "rssKB": 123184,
+        "footprintKB": 100352,
+        "footprintPorPid": {
+          "67017": 100352
+        },
+        "pids": [
+          67017
+        ]
+      },
+      "cpuRolagem": {
+        "cpuS": 1.33,
+        "janelaS": 1.514,
+        "pctMedia": 87.84676354029062
+      },
+      "cargaInicio": [
+        5.89013671875,
+        4.98974609375,
+        5.6640625
+      ],
+      "cargaFim": [
+        10.64892578125,
+        6.0078125,
+        6.005859375
+      ],
+      "topCpuForaDoAlvo": [
+        "46.2   429 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer",
+        "42.5 48321 /Applications/Google Drive.app/Contents/MacOS/Google Drive",
+        "4.1   662 /System/Library/CoreServices/MenuBarAgent.app/Contents/MacOS/MenuBarAgent"
+      ],
+      "amostras": [
+        {
+          "t": 1796942350680,
+          "rssKB": 114496,
+          "cpuS": 0.18,
+          "rssPorPid": {
+            "67017": 114496
+          },
+          "cpuPorPid": {
+            "67017": 0.18
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942350938,
+          "rssKB": 117776,
+          "cpuS": 0.44,
+          "rssPorPid": {
+            "67017": 117776
+          },
+          "cpuPorPid": {
+            "67017": 0.44
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942351182,
+          "rssKB": 118784,
+          "cpuS": 0.7,
+          "rssPorPid": {
+            "67017": 118784
+          },
+          "cpuPorPid": {
+            "67017": 0.7
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942351434,
+          "rssKB": 120032,
+          "cpuS": 0.97,
+          "rssPorPid": {
+            "67017": 120032
+          },
+          "cpuPorPid": {
+            "67017": 0.97
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942351686,
+          "rssKB": 121248,
+          "cpuS": 1.24,
+          "rssPorPid": {
+            "67017": 121248
+          },
+          "cpuPorPid": {
+            "67017": 1.24
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942351938,
+          "rssKB": 122512,
+          "cpuS": 1.51,
+          "rssPorPid": {
+            "67017": 122512
+          },
+          "cpuPorPid": {
+            "67017": 1.51
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942352190,
+          "rssKB": 123296,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123296
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942352468,
+          "rssKB": 123296,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123296
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942352717,
+          "rssKB": 123296,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123296
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942352968,
+          "rssKB": 123296,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123296
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942353216,
+          "rssKB": 123296,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123296
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942353445,
+          "rssKB": 123296,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123296
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942353726,
+          "rssKB": 123296,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123296
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942353945,
+          "rssKB": 123296,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123296
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942354200,
+          "rssKB": 123296,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123296
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942354471,
+          "rssKB": 123296,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123296
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942354727,
+          "rssKB": 123296,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123296
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942354984,
+          "rssKB": 123296,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123296
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942355235,
+          "rssKB": 123296,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123296
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942355489,
+          "rssKB": 123296,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123296
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942355737,
+          "rssKB": 123248,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123248
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942355973,
+          "rssKB": 123248,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123248
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942356245,
+          "rssKB": 123200,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123200
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942356496,
+          "rssKB": 123200,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123200
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942356728,
+          "rssKB": 123200,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123200
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942356967,
+          "rssKB": 123200,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123200
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942357247,
+          "rssKB": 123200,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123200
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942357500,
+          "rssKB": 123200,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123200
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942357751,
+          "rssKB": 123200,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123200
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942357980,
+          "rssKB": 123200,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123200
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942358257,
+          "rssKB": 123200,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123200
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942358475,
+          "rssKB": 123200,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123200
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942358731,
+          "rssKB": 123200,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123200
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942358999,
+          "rssKB": 123104,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123104
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942359262,
+          "rssKB": 123104,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123104
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942359514,
+          "rssKB": 123104,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123104
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942359765,
+          "rssKB": 123104,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123104
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942359988,
+          "rssKB": 123104,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123104
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942360270,
+          "rssKB": 123104,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123104
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942360521,
+          "rssKB": 123104,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123104
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942360773,
+          "rssKB": 123104,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123104
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942361012,
+          "rssKB": 123104,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123104
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942361276,
+          "rssKB": 123104,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123104
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942361521,
+          "rssKB": 123104,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123104
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942361777,
+          "rssKB": 123104,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123104
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942362010,
+          "rssKB": 123104,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123104
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942362287,
+          "rssKB": 123104,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123104
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942362541,
+          "rssKB": 123104,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123104
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942362792,
+          "rssKB": 123184,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123184
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942363027,
+          "rssKB": 123184,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123184
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942363264,
+          "rssKB": 123184,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123184
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942363526,
+          "rssKB": 123184,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123184
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942363992,
+          "rssKB": 123184,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123184
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942364226,
+          "rssKB": 123184,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123184
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942364499,
+          "rssKB": 123184,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123184
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942364750,
+          "rssKB": 123184,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123184
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942365003,
+          "rssKB": 123184,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123184
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942365255,
+          "rssKB": 123184,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123184
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942365508,
+          "rssKB": 123184,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123184
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        },
+        {
+          "t": 1796942365748,
+          "rssKB": 123184,
+          "cpuS": 1.71,
+          "rssPorPid": {
+            "67017": 123184
+          },
+          "cpuPorPid": {
+            "67017": 1.71
+          },
+          "presentes": [
+            67017
+          ]
+        }
+      ],
+      "processosRestantes": [],
+      "stderrTrecho": ""
+    }
+  ]
+}
