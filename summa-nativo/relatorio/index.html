@@ -392,7 +392,7 @@
       <tr><td><strong>Instalador nos três sistemas</strong><br>(macOS/Windows/Linux)</td>
         <td>macOS: <code>.dmg</code> v1.5.3 medido na linha de base; Windows/Linux não levantados aqui</td>
         <td>macOS <code>.app</code>/<code>.dmg</code> <strong>verificado</strong>; Windows (NSIS/MSI) e Linux (AppImage/deb/rpm) só por documentação; codesign/notarização e SmartScreen não testados</td>
-        <td>não levantado na fase 0</td><td>não levantado na fase 0</td></tr>
+        <td>Só binário solto no macOS foi medido; nenhum instalador construído na fase 0</td><td>não levantado na fase 0</td></tr>
       <tr><td><strong>Acessibilidade</strong></td>
         <td>Summa exercita a suíte <code>accessibility</code> (referência)</td>
         <td><code>aria-*</code> copiado exposto ao VoiceOver pelo WKWebView, <em>sem</em> medição de teclado/foco/leitor de tela tela a tela</td>
@@ -400,15 +400,15 @@
       <tr><td><strong>i18n PT/EN</strong></td>
         <td>Resolução de idioma pelo SO/preload da Summa (referência)</td>
         <td>Catálogos idênticos aos da Summa e troca em runtime copiada; idioma inicial pt-BR fixo pelo calço; exercitado só em pt-BR</td>
-        <td>não levantado na fase 0</td><td>não levantado na fase 0</td></tr>
+        <td>não levantado na fase 0; protótipos só em pt-BR</td><td>não levantado na fase 0</td></tr>
       <tr><td><strong>Testes de janela</strong></td>
         <td>Playwright dirigindo o Electron (<code>desk/tests/*-ui.mjs</code>)</td>
         <td>Sem equivalente maduro documentado para o WKWebView empacotado; WebDriver existe por documentação, não testado; aqui, prova manual por env + fotos (mais fraca)</td>
-        <td>não levantado na fase 0</td><td>não levantado na fase 0</td></tr>
+        <td>Testes <code>cargo</code> + scripts próprios de captura/medição; sem suíte de janela exercitada</td><td>não levantado na fase 0</td></tr>
       <tr><td><strong>Linux</strong> (build/rodar)</td>
         <td>não levantado na fase 0</td>
         <td>WebKitGTK é outro motor (CSS/API/worker); <em>não verificado</em> — só macOS aqui</td>
-        <td>não levantado na fase 0</td><td>não levantado na fase 0</td></tr>
+        <td><em>não verificado</em> — só macOS aqui; backend Linux do webview não exercitado</td><td>não levantado na fase 0</td></tr>
     </tbody></table></div>
   <p class="limites">Fora desta tabela, o README do Tauri lista sem porte (fora da fatia): resto do renderer
     (<code>pdf.mjs</code> completo, chat real, MCP, agentes), upload/download, impressão, notificações,
