@@ -13,3 +13,4 @@ quando	o que	por que	evidência
 2026-12-10 18:02	GPUI PDF: 1ª captura só mostra páginas rasterizando	slots colapsados, não prova pintura; agente segue trabalhando	capturas/leitor-claro.png 17:52
 2026-12-10 18:57	Duet/Lucas: 4 lançamentos Ember max em paralelo	integração GPUI chat+Bend+GeoGebra (sem esperar PDF), corte Rune (GeoGebra→fórmula→PDF, pin no REGRAS-RUNE), medição Tauri comum, esqueleto HTML sem build	delegate_task x4; carga 3,1 e disco 35 GB nos lançamentos
 2026-12-10 18:57	Limite de agentes: 6 no total com o Rune	PDF em curso + 4 novos + orquestrador	status das tarefas
+2026-12-10 19:01	Esqueleto do relatório entregue (dabb425) e mesclado	recomendação em aberto aguardando Duet; GPUI PDF, integração, Rune e medição Tauri pendentes	index.html 351 linhas, 13 imgs
