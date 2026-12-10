@@ -238,7 +238,8 @@
   <p class="limites">O GPUI foi entregue em <strong>três crates separadas</strong> (não é um app único como o Tauri):
     <code>chat/</code> (fórmula), <code>leitor/</code> (PDF) e <code>integracao/</code> (chat + Bend + GeoGebra, sem leitor).
     Veredito da fórmula: <strong>viável com ressalvas</strong> (RaTeX rasterizado).
-    <span class="badge badge-pendente">medição comum do leitor: em curso</span></p>
+    Medição comum do leitor: concluída (7 rodadas) — ver abaixo e
+    <a href="../gpui/leitor/RESULTADO-MEDICAO.md"><code>gpui/leitor/RESULTADO-MEDICAO.md</code></a>.</p>
   <div class="table-scroll"><table>
     <thead><tr><th>Item (fórmula)</th><th class="num">Valor</th><th>O que limita / nota</th></tr></thead>
     <tbody>
@@ -246,9 +247,26 @@
       <tr><td>Tempo por fórmula</td><td class="num">0,022–0,146 ms/fórmula</td><td>Faixa observada nas 5 fórmulas do chat em streaming</td></tr>
       <tr><td>Binário</td><td class="num">26.601.392 B</td><td>Binário do protótipo de fórmula</td></tr>
       <tr><td>Testes</td><td class="num">8/8</td><td>Suíte do protótipo de fórmula</td></tr>
-      <tr><td colspan="3"><span class="badge badge-pendente">medição comum do leitor: em curso</span>
-        — partida, 1ª página, rolagem e memória com a ferramenta comum (7 rodadas) substituirão a preliminar abaixo.</td></tr>
+      <tr><td colspan="3">Medição comum do leitor concluída — tabela logo abaixo (substitui a preliminar como número que vale).</td></tr>
     </tbody></table></div>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Medida (ferramenta comum)</th><th class="num">GPUI (leitor)</th><th class="num">Tauri 2</th><th class="num">Summa 1.5.3</th><th>O que limita</th></tr></thead>
+    <tbody>
+      <tr><td><code>spawn</code> → 1ª pintura</td><td class="num">160 ms [156–173]</td><td class="num">443 ms</td><td class="num">1133 ms</td>
+        <td>GPUI vence folgado: binário único de 26 MB, um processo só</td></tr>
+      <tr><td><code>spawn</code> → 1ª página (1000 pp.)</td><td class="num">2180 ms [645–2223], bimodal</td><td class="num">543 ms</td><td class="num">1171 ms</td>
+        <td>GPUI perde na mediana: corrida raster × extração sob um <code>Mutex</code>; quando o raster vence (2/10), sai em 354–645 ms</td></tr>
+      <tr><td>Parado idle — footprint</td><td class="num">331,8 MB, n=3*</td><td class="num">249,0 MB, n=3*</td><td class="num">455,9 MB</td>
+        <td>*Sonda <code>--sem-rolar</code> nos dois (checkpoint da sessão principal é artefato da rolagem automática)</td></tr>
+      <tr><td>Pós-rolagem — footprint</td><td class="num">517,1 MB [516,1–520,2]</td><td class="num">638,1 MB</td><td class="num">804,9 MB</td>
+        <td>GPUI termina menor e reteve menos (+185 × +389/+351 MB)</td></tr>
+      <tr><td>CPU de rolagem</td><td class="num">13,1 s (41,3%)</td><td class="num">28,7 s (79,7%)</td><td class="num">74,1 s (106,1%, piso)</td>
+        <td>Parede GPUI 31,8 s é piso do contrato (16 ms/passo), não do app; CPU é a medida comparável</td></tr>
+      <tr><td>Tamanho</td><td class="num">executável 26.290.288 B (sem .app)</td><td class="num">.app 15.200.256 B</td><td class="num">.app 333.328.384 B</td>
+        <td>GPUI embute o runtime; Tauri usa o WebKit do sistema. Comparação de instalado exige empacotar o GPUI (não feito)</td></tr>
+    </tbody></table></div>
+  <p class="limites">Sessão GPUI: 1 aquecimento + 7 medidas, 0 inválidas, cargas 2,52–3,36. A preliminar do agente
+    (abaixo) concorda em tudo, menos na duração da rolagem (76,5 s sob builds concorrentes × 31,8 s aqui).</p>
   <p class="limites">Leitor GPUI — preliminar do agente (release, 3 execuções por modo, janela ativada ~5 s após lançar;
     fonte: <a href="../gpui/leitor/README.md"><code>gpui/leitor/README.md</code></a>):
     <code>primeira_pintura</code> mediana <strong>164 ms</strong>; <code>primeira_pagina_pdf</code> mediana
@@ -422,11 +440,10 @@
   <h3>O que falta para decidir</h3>
   <ol class="tight">
     <li><strong>Corte do Rune</strong> — teste GeoGebra→fórmula→PDF do terceiro candidato até fechar ou cair
-      (GeoGebra e chat já capturados; falta o veredito do PDF).</li>
-    <li><strong>Medição comum do GPUI</strong> — ferramenta comum no binário do leitor (7 rodadas), substituindo a preliminar.</li>
+      (GeoGebra, chat e salto para a impressa 700 já capturados; busca recapturada com “1 de 3”; falta o veredito).</li>
   </ol>
   <p class="limites">Já fechado: PDF no GPUI (salto 700 pinta, custo de serialização na 1ª página),
-    integração GPUI com GeoGebra funcionando no webview, e medição comum do Tauri — ver §“Números” e §“O que bloqueou”.</p>
+    integração GPUI com GeoGebra funcionando no webview, medições comuns do Tauri e do GPUI — ver §“Números” e §“O que bloqueou”.</p>
 </section>
 </main>
 <footer>
