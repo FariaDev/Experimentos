@@ -94,7 +94,8 @@
       (inline <code>$e^{i\pi} + 1 = 0$</code>, <code>$\frac{a}{b}$</code>; bloco: integral, <code>pmatrix</code> e soma);</li>
     <li><strong>Regra do Bend</strong> <code>find.bend</code> — contador e alvo do “próximo” da busca saem do
       <code>find.core.js</code> gerado;</li>
-    <li><strong>GeoGebra no macOS</strong> — applet embutido (no Tauri, em iframe WKWebView; na Summa, view nativa).</li>
+    <li><strong>GeoGebra no macOS</strong> — applet embutido (no Tauri, em iframe WKWebView; no GPUI, webview nativo
+      do gpui-component; no Rune, view nativa via FFI; na Summa, view nativa).</li>
   </ul>
   <div class="callout"><strong>Estado deste documento:</strong> esqueleto montado só com o que já foi entregue.
     O que ainda não foi medido ou decidido aparece marcado como <span class="badge badge-pendente">pendente</span>,
@@ -233,9 +234,11 @@
       “ir para a página”, que não toca a partida (mesma largura de 802 px), então os números valem para o binário final;
       a medição oficial com repetições e controle de carga é de outro agente, contra os mesmos eventos.</li>
   </ul>
-  <h3 id="numeros-gpui">c) GPUI — só fórmula, por ora</h3>
-  <p class="limites">Veredito da fórmula no GPUI: <strong>viável com ressalvas</strong> (RaTeX rasterizado).
-    <span class="badge badge-pendente">medição comum do app integrado: pendente</span></p>
+  <h3 id="numeros-gpui">c) GPUI — fórmula, leitor preliminar e custo do GeoGebra</h3>
+  <p class="limites">O GPUI foi entregue em <strong>três crates separadas</strong> (não é um app único como o Tauri):
+    <code>chat/</code> (fórmula), <code>leitor/</code> (PDF) e <code>integracao/</code> (chat + Bend + GeoGebra, sem leitor).
+    Veredito da fórmula: <strong>viável com ressalvas</strong> (RaTeX rasterizado).
+    <span class="badge badge-pendente">medição comum do leitor: em curso</span></p>
   <div class="table-scroll"><table>
     <thead><tr><th>Item (fórmula)</th><th class="num">Valor</th><th>O que limita / nota</th></tr></thead>
     <tbody>
@@ -243,9 +246,28 @@
       <tr><td>Tempo por fórmula</td><td class="num">0,022–0,146 ms/fórmula</td><td>Faixa observada nas 5 fórmulas do chat em streaming</td></tr>
       <tr><td>Binário</td><td class="num">26.601.392 B</td><td>Binário do protótipo de fórmula</td></tr>
       <tr><td>Testes</td><td class="num">8/8</td><td>Suíte do protótipo de fórmula</td></tr>
-      <tr><td colspan="3"><span class="badge badge-pendente">medição comum do app integrado: pendente</span>
-        — partida, 1ª página, rolagem e memória do GPUI integrado ainda não medidos com a ferramenta comum.</td></tr>
+      <tr><td colspan="3"><span class="badge badge-pendente">medição comum do leitor: em curso</span>
+        — partida, 1ª página, rolagem e memória com a ferramenta comum (7 rodadas) substituirão a preliminar abaixo.</td></tr>
     </tbody></table></div>
+  <p class="limites">Leitor GPUI — preliminar do agente (release, 3 execuções por modo, janela ativada ~5 s após lançar;
+    fonte: <a href="../gpui/leitor/README.md"><code>gpui/leitor/README.md</code></a>):
+    <code>primeira_pintura</code> mediana <strong>164 ms</strong>; <code>primeira_pagina_pdf</code> mediana
+    <strong>2202 ms</strong> (faixa larga 973–3062 ms); RSS parado <strong>365 MB</strong>; rolagem completa
+    (<code>rolagem_fim</code>) mediana <strong>76,5 s</strong>; RSS pós-rolagem <strong>549 MB</strong>.
+    O custo dominante até a 1ª página é a <strong>serialização</strong>: raster e extração de texto dividem um
+    <code>Mutex</code> (hayro não é <code>Sync</code>) e a extração varre ~2,3 milhões de glifos — o raster por
+    página empatou com o pdfium (2,09 × 2,26 ms), o que pesou foi a espera da extração.
+    Binário do leitor: 26.290.288 B (Rust puro; o pdfium exigiria <code>libpdfium.dylib</code> de 7,7 MB ao lado).
+    Ressalva de método: janela oculta atrás de outras pode travar o loop de quadros do GPUI
+    (<code>on_next_frame</code> não dispara) — a medição comum precisa da janela ativada.</p>
+  <p class="limites">Integração GPUI — custo do GeoGebra medido com/sem webview, 5 partidas alternadas por lado
+    (fonte: <a href="../gpui/integracao/README.md"><code>gpui/integracao/README.md</code></a>):
+    binário <strong>+568.848 B</strong> (27.375.216 × 26.806.368 B); <code>primeira_pintura</code> mediana
+    244 × 158 ms (faixas se sobrepõem); <code>geogebra_pronto</code> (IPC no <code>appletOnLoad</code>) mediana
+    <strong>919 ms</strong> do spawn com cache quente (frio: 1,8–4,6 s — limitador é rede/cache do WebKit);
+    RSS com o applet parado ~<strong>357 MiB × ~95 MiB</strong> sem webview (<strong>+262 MiB</strong> do WebKit).
+    Bend: reimplementação Rust de <code>find.bend</code> com 10 testes das leis + conferência diferencial de
+    1.424 casos contra o <code>find.core.js</code>; clique sintético avançou “1 de 3” → “2 de 3” → “3 de 3”.</p>
 </section>
 <section id="capturas">
   <h2>Capturas</h2>
@@ -276,7 +298,7 @@
     <figure><img src="../tauri/capturas/geogebra-escuro.png" alt="GeoGebra embutido no Tauri, tema escuro">
       <figcaption><strong>GeoGebra — escuro</strong>Prova: applet inteiro também com o app no tema escuro (a UI dele continua clara).</figcaption></figure>
   </div>
-  <h3>GPUI — chat com fórmula <span class="badge badge-pendente">arquivos chegam na mesclagem final</span></h3>
+  <h3>GPUI — chat com fórmula, leitor de PDF e integração (<code>../gpui/</code>)</h3>
   <div class="galeria">
     <figure><img src="../gpui/capturas/chat-claro.png" alt="Chat GPUI com fórmula, tema claro">
       <figcaption><strong>Chat GPUI — claro</strong>Prova: fórmula LaTeX renderizada (RaTeX rasterizado, 5/5) no layout GPUI, tema claro.</figcaption></figure>
@@ -284,6 +306,18 @@
       <figcaption><strong>Chat GPUI — escuro</strong>Prova: mesma fórmula no tema escuro.</figcaption></figure>
     <figure><img src="../gpui/capturas/chat-meio-streaming.png" alt="Chat GPUI no meio do streaming, fórmula aberta">
       <figcaption><strong>Chat GPUI — meio do streaming</strong>Prova: <code>$$</code> aberto some até fechar (ressalva 2 visível na foto).</figcaption></figure>
+    <figure><img src="../gpui/leitor/capturas/leitor-claro.png" alt="Leitor GPUI, tema claro, primeira página">
+      <figcaption><strong>Leitor GPUI — claro</strong>Prova: página impressa i (física 1 de 1000) rasterizada pelo hayro, barra com rótulo impresso.</figcaption></figure>
+    <figure><img src="../gpui/leitor/capturas/leitor-escuro.png" alt="Leitor GPUI, tema escuro, primeira página">
+      <figcaption><strong>Leitor GPUI — escuro</strong>Prova: chrome escuro, página sempre branca.</figcaption></figure>
+    <figure><img src="../gpui/leitor/capturas/leitor-pagina-700.png" alt="Leitor GPUI após salto para a impressa 700">
+      <figcaption><strong>Leitor GPUI após salto</strong>Prova: <strong>impressa 700 = física 710</strong> pintada após o salto (o congelamento inicial foi corrigido).</figcaption></figure>
+    <figure><img src="../gpui/leitor/capturas/leitor-busca.png" alt="Busca de quaterniao no leitor GPUI">
+      <figcaption><strong>Leitor GPUI — busca</strong>Prova: “1/3 · impressa 3” com <code>quaterniao</code> destacado em amarelo na página.</figcaption></figure>
+    <figure><img src="../gpui/capturas/integracao-claro.png" alt="Integração GPUI em tema claro com GeoGebra carregado">
+      <figcaption><strong>GPUI integrado — claro</strong>Prova: chat+fórmulas, painel do Bend “1 de 3” (impressas 3, 350, 700) e Suíte GeoGebra carregada no webview nativo.</figcaption></figure>
+    <figure><img src="../gpui/capturas/integracao-escuro.png" alt="Integração GPUI em tema escuro com GeoGebra carregado">
+      <figcaption><strong>GPUI integrado — escuro</strong>Prova: mesma janela no tema escuro; o applet do GeoGebra continua com UI clara (é a UI dele).</figcaption></figure>
   </div>
 </section>
 <section id="bloqueios">
@@ -312,10 +346,33 @@
     <li>Janela inativa no macOS <strong>pausa o streaming por App Nap</strong> — fora de foco, o relógio do app congela.</li>
     <li><code>gpui-pre 0.3.0</code> exige <strong>rustc ≥ 1.100.1</strong> — toolchain mais nova que a estável comum.</li>
   </ol>
-  <h3>GPUI — PDF <span class="badge badge-pendente">desfecho pendente</span></h3>
-  <div class="callout"><strong>Desfecho pendente — agente ainda depura o raster após o salto para 700.</strong>
-    A parte de PDF do GPUI (renderizar a página certa depois de pular para a impressa 700) não tem veredito
-    nesta fase 0 ainda; esta seção é atualizada quando o desfecho fechar.</div>
+  <h3>GPUI — PDF: funciona, com custo de serialização na 1ª página</h3>
+  <ul class="tight">
+    <li><strong>Motor:</strong> hayro 0.10 (Rust puro, binário único de 26 MB) atrás da trait <code>MotorPdf</code>.
+      O pdfium empatou no raster por página (2,09 × 2,26 ms em 20 páginas) mas exige <code>libpdfium.dylib</code>
+      de 7,7 MB ao lado do binário; MuPDF foi excluído pela licença AGPL.</li>
+    <li><strong>Salto para a impressa 700 pinta a física 710</strong> (captura acima). O congelamento inicial
+      após o salto foi depurado e corrigido no caminho (janela ativada no lançamento, slots sem encolher,
+      trava de rolagem só depois da 1ª página rasterizar).</li>
+    <li><strong>Custo dominante:</strong> até a 1ª página, raster e extração de texto se serializam num
+      <code>Mutex</code> (hayro não é <code>Sync</code>) e a extração varre ~2,3 milhões de glifos —
+      <code>primeira_pagina_pdf</code> mediana preliminar de 2202 ms com faixa larga (973–3062 ms).</li>
+    <li><strong>Janela oculta atrás de outras</strong> pode travar o loop de quadros do GPUI
+      (<code>on_next_frame</code> não dispara) — visível ou ativada logo, funciona; é ressalva para medir e operar.</li>
+    <li>Não há ainda: zoom, seleção de texto, links, sumário, formulários, PDFs criptografados.</li>
+  </ul>
+  <h3>GPUI — GeoGebra: funciona no webview do rev fixado</h3>
+  <ul class="tight">
+    <li>A crate <code>gpui-webview</code> do rev <code>38686fcf</code> (wry/WKWebView) carrega a Suíte inteira
+      sobre o backend <code>gpui-pre</code> do chat, sem trocar de backend: <strong>+568.848 B</strong> no binário,
+      <strong>+262 MiB</strong> de RSS com o applet parado (357 × 95 MiB), <code>geogebra_pronto</code> mediano
+      919 ms com cache quente (frio 1,8–4,6 s, limitador rede/cache).</li>
+    <li>Limite de desenho do <code>gpui-pre</code>: a view nativa cobre o GPUI nos seus limites e não é clipada —
+      contornado com o webview num painel lateral próprio, sem overlays/scroll por cima.</li>
+    <li>Offline (<code>mesa-ggb://</code>), snapshot e a interação interna do applet (digitar/arrastar) não foram
+      exercitados — igual ao Tauri da fatia. Bend na integração: reimplementação Rust validada por 10 testes
+      das leis + 1.424 casos diferenciais contra o JS gerado.</li>
+  </ul>
   <h3>Rune — terceiro candidato <span class="badge badge-pendente">em andamento</span></h3>
   <div class="callout"><strong>Terceiro candidato: teste de corte GeoGebra→fórmula→PDF em andamento.</strong>
     O Rune entra como candidato extra, em ordem de corte crescente de risco: primeiro o GeoGebra embutido,
@@ -364,11 +421,12 @@
     <p>Este esqueleto não recomenda GPUI, Tauri nem ficar no Electron — só monta o que foi entregue.</p></div>
   <h3>O que falta para decidir</h3>
   <ol class="tight">
-    <li><strong>Desfecho do PDF no GPUI</strong> — fechar a depuração do raster após o salto para a impressa 700 (§“O que bloqueou”).</li>
-    <li><strong>Integração + GeoGebra no GPUI</strong> — o protótipo de fórmula isolado virar app integrado com o applet embutido, e a medição comum dele (partida, 1ª página, rolagem, memória).</li>
-    <li><strong>Corte do Rune</strong> — teste GeoGebra→fórmula→PDF do terceiro candidato até fechar ou cair.</li>
+    <li><strong>Corte do Rune</strong> — teste GeoGebra→fórmula→PDF do terceiro candidato até fechar ou cair
+      (GeoGebra e chat já capturados; falta o veredito do PDF).</li>
+    <li><strong>Medição comum do GPUI</strong> — ferramenta comum no binário do leitor (7 rodadas), substituindo a preliminar.</li>
   </ol>
-  <p class="limites">Já fechado: medição comum do Tauri (7 rodadas, ferramenta comum) — ver §“Números” b).</p>
+  <p class="limites">Já fechado: PDF no GPUI (salto 700 pinta, custo de serialização na 1ª página),
+    integração GPUI com GeoGebra funcionando no webview, e medição comum do Tauri — ver §“Números” e §“O que bloqueou”.</p>
 </section>
 </main>
 <footer>
