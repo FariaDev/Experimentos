@@ -510,3 +510,30 @@ até a resposta dele.
   assinado (.dmg 10.635.923 B), test:janela 8/8 em 38,4 s, test:atualizador
   3/3. Artefatos limpos; worktree e branch da janela removidas (a fatia de
   evidências tem worktree e branch próprias). Próximo merge: fatia 13.
+- 19:55 BRT: CI da janela terminal: run 48893109483 (head 9cfc269)
+  **success** (conferido no terminal).
+- 20:10 BRT: fatia 13 mesclada (merge 6de7e02; conflitos só em
+  PARIDADE.md — contagens unidas: a fatia 15 já tinha levado o total a
+  47/17/0 e o flip do ESTADO-CRU soma um, logo **48 `[x]` / 16 `[~]` /
+  0 `[ ]`** conferido por delta de checkboxes e sub-itens nomeados — e
+  casca.html regenerado, hash
+  `sha256-WuT/iPdb2UFXRIxtqFHKiOVIXavY2x7uZtUV/sPkhXY=`. shim-boot,
+  janela.rs, geometria.rs e lib.rs auto-mesclaram; conferidos no
+  resultado: pdfSplit 0.5, normalização do estado
+  (`estado-shim.mjs`), frame da solta pelo delta da barra de título,
+  lista de 12 modos intacta. Suíte do orquestrador no merge, verde:
+  npm 306/306, verify:fidelidade 673 ok, check 173 ok, test:parity 3 ok,
+  test:proof ok, test:tear 200/200, cargo 98/0/1, bundle assinado (.dmg
+  10.646.658 B), test:janela 8/8 em 38,0 s, test:atualizador 3/3.
+  Artefatos limpos; worktree e branch da fatia 13 removidas.
+- 20:15 BRT: fatia nova B14/B15/B16/B8 entregue (branch
+  t3/summa-b11-fechar-parciais-fatia11, base acaa628): B16 loja de turnos
+  portada do `student-turn.mts` fiel com teste dos dois lados; B14 a
+  1.5.3 é multi-curso (`boot-host.mts:260`) e o porte passou a usar o
+  curso aberto; B15 sonda GUI `revisao11`/`figura11` de volta no diff do
+  shim com script de prova saindo 1 sem o marco; B8 achou defeito real —
+  o fetch de `blob:` morre no WKWebView pela CSP `connect-src 'self'` —
+  e o porte lê por img+canvas, com par nos dois temas e xadrez magenta
+  dos dois lados. PARIDADE só ganhou nota, sem virar item a [x]: o
+  julgamento é do Duet. Suítes do agente: npm 278, cargo 88/0/1 na base
+  dela. Merge a seguir, depois a suíte do orquestrador.
