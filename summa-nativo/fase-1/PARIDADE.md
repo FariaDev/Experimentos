@@ -147,16 +147,24 @@ resto 58).
   inexistente; B4: conjunto autorizado incompleto e nunca limpo.
   Correção provada na fatia 13 (com testes do portão e do caminho
   do cartão); o item só volta a `[x]` com os achados fechados.
-- [~] `test:proof` no CI sem bend: os três runners do workflow
-  (`48840389949`, confirmado no log) não têm o binário `bend` e o
-  passo imprime `bend não encontrado; provas ignoradas` com saída 0
-  — o CI prova só as pernas JS do verificador (escape `@unsafe` e
-  artefato sem fonte), nunca as provas em si. Localmente as provas
-  rodam verdes (`ALL PROOFS CHECK`). Proposta: instalar bun pinado
-  (1.4.2, `oven-sh/setup-bun`) + checkout de `bendlang/bend` no
-  commit pinado da toolchain da 1.5.3 (`9e8d7b79…`) com invólucro
-  `bend` no PATH via `BEND_BIN`, nos três SOs — custo só de minutos
-  de runner. Dono: próximo toque no workflow.
+- [~] `test:proof` no CI com bend instalado (fatia 17, DECISÃO nº 1;
+  instalação aprovada pelo Duet em 18:30 UTC): o workflow instala bun
+  1.4.2 pinado (`oven-sh/setup-bun`) + checkout de `bendlang/bend` no
+  commit pinado da toolchain da 1.5.3 (`9e8d7b79…`) e roda com
+  `REQUIRE_BEND=1` (ausência do bend reprova; local segue tolerante
+  como o `core/proof.mjs` fiel). Run `48849292315`: **ALL PROOFS CHECK
+  no macOS e no Linux**; no **Windows o passo falha** — o bend 2.0.39
+  extrai o diretório do arquivo cortando o `realpathSync` na última
+  `/` (`bend2/bend.ts`, `book_load`) e no Windows o realpath volta com
+  `\`, então todo import resolve contra o cwd (`no such file:
+  .../tauri/LAWS.bend`): defeito do bend no Windows, não lei caída.
+  Contorno no workflow: `PROVAS_TOLERAR_FALHA=1` só no passo do
+  Windows (aviso na saída, exit 0); macOS/Linux seguem estritos com
+  `REQUIRE_BEND=1`. Segue `[~]` até o Duet julgar a DECISÃO nº 1-b
+  (tolerância só-Windows × outra via) — pela condição do Duet, só
+  vira `[x]` com `ALL PROOFS CHECK` nos três SOs. Dono: verificação
+  final / bend upstream. Localmente as provas rodam verdes
+  (`ALL PROOFS CHECK`).
 
 ## GeoGebra (parte GeoGebra)
 
@@ -481,7 +489,11 @@ merge. Contagem item a item (**45 `[x]`, 15 `[~]`, 0 `[ ]`**;
 B8#10 fechou na fatia 6; B8#9 voltou a `[~]` pela revisão do Duet de
 14:25 UTC; o sidechat fechou `[x]` na fatia 10 e voltou a `[~]` pela
 revisão somente-leitura do diff (achados B1–B4 em
-`tauri/REVISAO-B11-FATIA10.md`); correção na fatia 13):
+`tauri/REVISAO-B11-FATIA10.md`); correção na fatia 13). Atualização
+da fatia 18 (2026-12-11): **47 `[x]`, 17 `[~]`, 0 `[ ]`** — os dois
+itens GeoGebra fecharam na fatia 14, o item do bend no CI virou `[~]`,
+e entraram três `[~]` novos das respostas do Duet às DECISÃOs nº 2, 3
+e 4 da fatia 17 (no fim desta seção):
 checkboxes das seções de área mais os sub-itens nomeados desta
 seção, cada item uma vez, atribuído à parte de origem (o sidechat
 conta uma só vez, na B.11). B8#9 e o sidechat voltaram a `[~]`
@@ -624,6 +636,33 @@ são trabalho da B.11:
   núcleos Bend espelhados em JS puro, detach em segunda janela
   Tauri dedicada e pares de capturas 1.5.3 × porte nos dois
   temas (DECISÃOs nº 21–29 do `RESULTADO-B11-FATIA5.md`).
+- Nº 2 da fatia 17 — normalização do estado do app — **[~]** (resposta
+  do Duet 18:30 UTC, aceita com condição): o diferencial tear da fatia
+  18 provou divergência do save/load do porte contra `oldSave`/`oldLoad`
+  fiéis (10/10 propriedades): sem clamp, coerção ou default nos dois
+  lados — `undefined` apaga campo, fora de faixa grava cru, string
+  numérica grava como string, NaN/Infinity viram `null`, draft acima
+  do teto grava inteiro, tema fora da whitelist persiste (bug
+  `ESTADO-CRU` em `tauri/RESULTADO-B11-FATIA18-TEAR.md`; o
+  `casca_gravar_estado` do Rust só valida JSON ≤ 1 MB). Correção na
+  fatia 13: normalização no save/load dos shims com a semântica de
+  `state.core`; o diferencial do tear é a regressão. Dono: fatia 13.
+- Nº 3 da fatia 17 — espaços livres/material PDF — **[~]** (resposta
+  do Duet 18:30 UTC, aceita com condição): o porte não tem host de
+  espaços livres — `wireBootHosts` nunca é chamado e nenhum shim
+  importa `freeworkspaces.core` (prova de ausência na fatia 18); a aba
+  Livre existe só no renderer byte-fiel (caminho morto no porte) e o
+  campo `free: {}` do estado sintético não tem implementação atrás.
+  Implementação dos espaços livres é fatia própria. Dono: fatia 19.
+- Nº 4 da fatia 17 — `verify:flow` × `test:janela` — **[~]** (resposta
+  do Duet 18:30 UTC, aceita se equivalente): o `test:janela` cobre os
+  temas claro/escuro e cobre parcial chat (`chat-formulas`; o fluxo
+  fiel afirma o texto exato da resposta) e livros (leitor por PDF
+  semeado via env, sem o gesto de importação). Sem caso no harness:
+  primeira-abertura, configuracoes, modelo-recusado, conta-recusada,
+  erro-generico e compactacao-falha — hoje cobertos por testes npm e
+  capturas das fatias 1/6/8/B.6, não pelo `test:janela`. Casos novos
+  no harness na fatia 19. Dono: fatia 19.
 
 Respostas do Duet às 28 (B.7/B.8/B.9): não-visíveis aceitas (B7#1,
 #3, #6, #7, #8; B8#1, #2, #5, #7, #8; B9#1, #4, #6, #7, #9). B7#5
