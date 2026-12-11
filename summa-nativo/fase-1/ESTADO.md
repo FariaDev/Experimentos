@@ -20,17 +20,16 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
   - B.1 casca/boot MESCLADA (`1fd767b`+`2f71616`, merge `57066eb`):
     renderer real 1.5.3 boota no Tauri com `SUMMA_NATIVO_CASCA=1`,
     shim `window.desk` mínimo (resto stub nomeado logado).
-  - B.2 leitor PDF real SOBRE A CASCA: RODANDO agora (ver abaixo).
+  - B.2 leitor PDF real SOBRE A CASCA: MESCLADA (3c8f9f5+ff149dc+ab24f25,
+    merge b8779f1): abrir/salto 700→710/busca/rolagem/zoom/seleção iguais
+    à 1.5.3 lado a lado; 10 DECISÃOs nomeadas no RESULTADO-B2.md.
+  - B.3 chat/tutor sobre a casca: a lançar (connect + providers/status
+    reais + um turno em streaming; resolve a DECISÃO B.2 nº 5).
 
 ## Subagente ativo
 
-- B.2: task `88f73be5-d5ff-42b8-9907-82247c11c14c`, thread
-  `thread:delegated-task:...:88f73be5...`, Ember 1.1 max, worktree
-  `/Users/would/.t3/worktrees/Experimentos/t3-e35a99a0-6ce40dd764c7d667`,
-  branch `t3/summa-nativo-b2-leitor-pdf`. Escopo: abrir o sintético
-  1000 pp. no leitor real da casca, salto impressa 700, busca
-  `quaterniao`, capturas claro/escuro, regressão zero, RESULTADO-B2.md.
-  Ao concluir: conferir capturas pessoalmente → mesclar → MARCO.
+- (nenhum neste instante; B.3 é lançado logo após o MARCO da B.2 e este
+  arquivo é atualizado com task/worktree dele.)
 
 ## Próximos passos (Etapa B, na ordem do inventário)
 
@@ -77,6 +76,14 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 - Summa só leitura: cópia da tag v1.5.3 em `/tmp/summa-nativo-ref`
   (nunca editar/buildar lá). Nunca tocar `~/Developer/summa`,
   FariaDev/summa, vault/config reais; PDFs só sintéticos.
+- Armadilhas medidas: (1) `ELECTRON_RUN_AS_NODE=1` vazado do ambiente
+  das sessões faz o binário Electron rodar como Node puro — desliga
+  para lançar a 1.5.3 (`env -u ELECTRON_RUN_AS_NODE`). (2) O binário
+  do target compartilhado é sobrescrito por build de outra worktree:
+  quem prova deve copiar o binário ou reconstruir pela trava logo
+  antes (DECISÃO B.2 nº 10). (3) A Summa.app instalada é a 1.5.2; a
+  fonte 1.5.3 executável é a cópia de `desk` isolada ou a de
+  `/tmp/summa-nativo-base`.
 - Medição comum: `medidas/medir.mjs` (SUMMA_NATIVO_MEDIR=1 emite
   primeira_pintura/primeira_pagina_pdf/rolagem_fim; SUMMA_NATIVO_TEMA;
   SUMMA_NATIVO_CASCA=1 boota a casca real B.1+).

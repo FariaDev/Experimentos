@@ -43,11 +43,21 @@ resto 58).
 - [x] Fatia fase 0/A.1: PDF sintético 1000 pp., numeração impressa,
   salto impressa 700 → física 710, busca com contador Bend, orçamento
   de memória 20 Mpx (leitor próprio da fatia, não o da casca real).
-- [ ] Leitor real da casca: abrir material, primeira página, rolagem.
-- [ ] Salto para página impressa e busca `quaterniao` no leitor real.
-- [ ] Zoom, seleção de texto, anotações/marcas, links, sumário.
-- [ ] Drop de PDF na janela e na conversa ("Solte um PDF aqui" real).
-- [ ] Dois painéis de leitura simultâneos como na 1.5.3.
+- [x] Leitor real da casca (B.2): abrir material, primeira página
+  (`pdf-page-rendered`), rolagem/virtualização idênticas.
+- [x] Salto para a impressa 700 → física 710 e busca `quaterniao` no
+  leitor real, nos dois temas, lado a lado com a 1.5.3
+  (`par-pdf700-*`, `par-busca-*`). Teto de varredura de 400 pp. herdado
+  sem mudança = paridade (busca "1/2" nos dois lados; DECISÃO B.2 nº 9).
+- [~] Zoom (menu provado a 120%; Ctrl+roda/atalhos não gestuados),
+  seleção de texto provada ("Citar" existe; enviar ao tutor é a parte
+  de chat), página escura/girar/sumário presentes no menu sem exercício
+  completo. Anotações em tinta: stub nomeado (DECISÃO B.2 nº 4).
+- [~] Abrir pelo diálogo: `openPDF` devolve o material configurado,
+  sem diálogo nativo de arquivo (DECISÃO B.2 nº 1).
+- [ ] Drop de PDF na janela ("Solte um PDF aqui" real): stub nomeado,
+  WKWebView não expõe caminho de `File` (DECISÃO B.2 nº 3).
+- [x] Dois painéis de leitura simultâneos como na 1.5.3 (B.2).
 
 ## Chat do tutor e OpenCode (parte chat)
 
