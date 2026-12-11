@@ -1,0 +1,173 @@
+// @ts-check
+/* Fatia JANELA (B.11): o `ggbShot` pede a vista inteira do applet
+   (painel Álgebra incluído, como o `capturePage` fiel) e cai no canvas
+   quando a captura da vista falha; e os contratos dos dois lados —
+   bounds no estado (`geometria.rs`), recorte pela janela própria
+   (`conferir/mundo.rs`) e o comando registrado. A prova visual com as
+   duas janelas nos dois temas roda nos roteiros
+   `provar-tauri-fatia-janela.mjs`/`capturar-153-fatia-janela.mjs`. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+import {criarMetodosGgbQuadro} from '../casca-real/ggb-quadro.mjs';
+
+const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const LER = (/** @type {string} */ relativo) => readFileSync(path.join(RAIZ, relativo), 'utf8');
+
+const RETANGULO = {x: 600, y: 120, width: 1192, height: 763};
+const CANVAS = 'data:image/png;base64,Q0FOVkFT';
+const VISTA = 'data:image/png;base64,VklTVEF';
+
+/** A página fake do applet: responde estado/resumo/comando/captura e conta os comandos. */
+class PaginaFake {
+  constructor() {
+    /** @type {string[]} */
+    this.comandos = [];
+  }
+  /** @param {Record<string, any>} mensagem @returns {Record<string, any> | null} */
+  atender(mensagem) {
+    if (mensagem.origem !== 'summa-ggb-pai') return null;
+    this.comandos.push(mensagem.comando);
+    const responder = (/** @type {any} */ resultado) => ({
+      origem: 'summa-ggb', tipo: 'summa-ggb-resposta', id: mensagem.id, ok: true, resultado,
+    });
+    switch (mensagem.comando) {
+      case 'estado': return responder({pronto: true});
+      case 'resumo': return responder({objects: [], count: 0});
+      case 'comando': return responder(true);
+      case 'captura': return responder({dataUrl: CANVAS});
+      default: return responder(null);
+    }
+  }
+}
+
+/**
+ * Monta os métodos com DOM fake mínimo (iframe + janela de mensagens),
+ * dispara o load e o pronto da página, e devolve os métodos com os
+ * logs e a página fake para inspeção.
+ * @param {any} capturarVista
+ */
+async function montar(capturarVista) {
+  const pagina = new PaginaFake();
+  /** @type {Array<[string, unknown]>} */
+  const logs = [];
+  /** @type {((evento: any) => void) | null} */
+  let handlerMensagem = null;
+  const janelaFake = {
+    innerHeight: 763,
+    location: {href: 'http://tauri.localhost/casca.html'},
+    addEventListener: (/** @type {string} */ _tipo, /** @type {(evento: any) => void} */ fn) => {
+      handlerMensagem = fn;
+    },
+  };
+  const conteudoFake = {
+    postMessage: (/** @type {Record<string, any>} */ mensagem) => {
+      const resposta = pagina.atender(mensagem);
+      if (resposta && handlerMensagem) handlerMensagem({data: resposta, source: conteudoFake});
+    },
+  };
+  /** @type {((evento: any) => void) | null} */
+  let handlerLoad = null;
+  const iframeFake = {
+    id: '', title: '', src: '', style: {}, contentWindow: conteudoFake,
+    addEventListener: (/** @type {string} */ _tipo, /** @type {(evento: any) => void} */ fn) => {
+      handlerLoad = fn;
+    },
+    getBoundingClientRect: () => ({...RETANGULO, top: RETANGULO.y, left: RETANGULO.x}),
+  };
+  const documentoFake = {
+    createElement: () => iframeFake,
+    body: {appendChild: () => {}},
+    documentElement: {appendChild: () => {}},
+  };
+  const docAnterior = globalThis.document;
+  const winAnterior = globalThis.window;
+  globalThis.document = documentoFake;
+  globalThis.window = janelaFake;
+  try {
+    const metodos = criarMetodosGgbQuadro({
+      registrarReal: (/** @type {string} */ metodo, /** @type {unknown} */ detalhe) => {
+        logs.push([metodo, detalhe]);
+      },
+      disparar: () => {},
+      configGgb: () => ({offline: true, comando: null}),
+      snapshotPersistido: () => '',
+      gravarSnapshotPersistido: async () => false,
+      lerGuardadas: async () => [],
+      gravarGuardadas: async () => {},
+      capturarVista,
+    });
+    // ggbRetry cria o quadro (como o boot faria no primeiro uso).
+    await metodos.ggbRetry();
+    handlerLoad?.({});
+    handlerMensagem?.({data: {origem: 'summa-ggb', tipo: 'summa-ggb-pronto'}, source: conteudoFake});
+    return {
+      metodos, logs, pagina,
+      restaurar: () => {
+        globalThis.document = docAnterior;
+        globalThis.window = winAnterior;
+      },
+    };
+  } finally {
+    // A restauração roda quando o chamador pede (o ggbShot lê
+    // window.innerHeight na chamada, já depois deste montar).
+  }
+}
+
+test('ggbShot usa a vista inteira quando a captura da vista responde', async () => {
+  const rects = [];
+  const {metodos, logs, pagina, restaurar} = await montar(async (/** @type {any} */ rect) => {
+    rects.push(rect);
+    return VISTA;
+  });
+  const foto = await metodos.ggbShot();
+  assert.equal(foto.dataUrl, VISTA, 'a bolha recebe a vista inteira');
+  assert.deepEqual(rects, [{...RETANGULO, viewportHeight: 763}], 'o recorte é o retângulo do iframe com a altura do viewport');
+  assert.equal(pagina.comandos.filter((c) => c === 'captura').length, 0, 'o canvas nem é chamado');
+  assert.ok(logs.some(([m]) => m === 'ggbShot-vista'), 'o caminho da vista fica no log nomeado');
+  restaurar();
+});
+
+test('ggbShot cai no canvas quando a captura da vista rejeita', async () => {
+  const {metodos, logs, restaurar} = await montar(async () => {
+    throw new Error('sem permissão de gravação de tela');
+  });
+  const foto = await metodos.ggbShot();
+  assert.equal(foto.dataUrl, CANVAS, 'a reserva é o maior canvas, como antes');
+  assert.ok(logs.some(([m, d]) => m === 'ggbShot-vista-falhou' && String(d).includes('sem permissão')),
+    'a falha da vista fica nomeada no log');
+  restaurar();
+});
+
+test('ggbShot sem a dependência da vista usa o canvas direto', async () => {
+  const {metodos, pagina, restaurar} = await montar(undefined);
+  const foto = await metodos.ggbShot();
+  assert.equal(foto.dataUrl, CANVAS);
+  assert.equal(pagina.comandos.filter((c) => c === 'captura').length, 1);
+  restaurar();
+});
+
+test('contratos da fatia: estado, comando registrado e recorte da própria janela', () => {
+  const geometria = LER('src-tauri/src/geometria.rs');
+  assert.ok(geometria.includes('pub fn ler_guardados_do_estado'), 'bounds lidos do estado.json');
+  assert.ok(geometria.includes('pub fn mesclar_bounds_no_estado'), 'bounds fundidos a cada save');
+  assert.ok(geometria.includes('fn bounds_do_estado_exige_xy_e_tamanho_positivo'), 'teste da regra asBounds');
+
+  const lib = LER('src-tauri/src/lib.rs');
+  assert.ok(lib.includes('geometria::ler_guardados_do_estado(dir_casca)'), 'startup lê os bounds do estado');
+  assert.ok(lib.includes('janela::casca_ggb_capturar_vista'), 'comando da vista registrado');
+  assert.ok(lib.includes('mesclar_bounds_no_estado(&estado_json, limites)'), 'save injeta os bounds atuais');
+
+  const mundo = LER('src-tauri/src/conferir/mundo.rs');
+  assert.ok(mundo.includes('CGImageCreateWithImageInRect'), 'o recorte recorta a imagem da janela');
+  assert.ok(mundo.includes('pub fn capturar_recorte_proprio'), 'captura da própria janela exposta');
+
+  const boot = LER('casca-real/shim-boot.mjs');
+  assert.ok(boot.includes("invoke('casca_ggb_capturar_vista', retangulo)"), 'shim-boot liga a dependência');
+
+  const cascaHtml = LER('casca.html');
+  assert.ok(cascaHtml.includes('casca_ggb_capturar_vista'), 'casca.html regerado com o shim novo');
+});

@@ -21,6 +21,13 @@ extern "C" {
     static kCGWindowName: CFTypeRef;
     static kCGWindowBounds: CFTypeRef;
     static kCGWindowLayer: CFTypeRef;
+    static kCGWindowOwnerPID: CFTypeRef;
+    fn CGImageCreateWithImageInRect(
+        image: CFTypeRef,
+        rect: objc2_core_foundation::CGRect,
+    ) -> CFTypeRef;
+    fn CGImageGetWidth(image: CFTypeRef) -> usize;
+    fn CGImageGetHeight(image: CFTypeRef) -> usize;
 }
 
 #[link(name = "CoreFoundation", kind = "framework")]
@@ -257,11 +264,40 @@ fn png_da_imagem(imagem: CFTypeRef) -> Option<Vec<u8>> {
 /// pelo ScreenCaptureKit. Janela sumida no meio vira o texto fiel
 /// `err.conferir.windowGone` no idioma da interface (adendo B5#7).
 pub fn capturar(id: u32, escala: f64, textos: TextosConferir) -> Result<Vec<u8>, String> {
+    use objc2::msg_send;
+    let imagem = imagem_da_janela(
+        id,
+        escala,
+        textos.lista,
+        textos.nao_png,
+        textos.janela_sumiu,
+        "A captura de {rotulo} falhou (tempo esgotado).",
+    )?;
+    let bytes = png_da_imagem(imagem as CFTypeRef).ok_or_else(|| textos.nao_png.to_string());
+    unsafe {
+        let _: () = msg_send![&*imagem, release];
+    }
+    bytes
+}
+
+/// A imagem da janela `id` pelo ScreenCaptureKit, retida para quem
+/// chamou (liberar com `release`): o miolo comum do `capturar` do
+/// Conferir e do recorte da própria janela do GeoGebra. Os textos de
+/// erro são os do chamador; `{rotulo}` no modelo de tempo esgotado é
+/// o nome do app dono da janela.
+fn imagem_da_janela(
+    id: u32,
+    escala: f64,
+    lista: &'static str,
+    erro_imagem: &'static str,
+    erro_sumiu: &'static str,
+    modelo_tempo: &'static str,
+) -> Result<*mut objc2::runtime::AnyObject, String> {
     use block2::RcBlock;
     use objc2::msg_send;
     use objc2::runtime::AnyObject;
     trilha("capturar-inicio");
-    let conteudo = conteudo_compartilhavel(textos.lista)?;
+    let conteudo = conteudo_compartilhavel(lista)?;
     trilha("capturar-conteudo");
     let (janela_alvo, rotulo) = unsafe {
         let dono = &*conteudo;
@@ -298,15 +334,18 @@ pub fn capturar(id: u32, escala: f64, textos: TextosConferir) -> Result<Vec<u8>,
         unsafe {
             let _: () = msg_send![&*conteudo, release];
         }
-        return Err(textos.janela_sumiu.to_string());
+        return Err(erro_sumiu.to_string());
     }
     let (remetente, receptor) = mpsc::channel();
     let bloco = RcBlock::new(move |imagem: *mut AnyObject, erro: *mut AnyObject| {
         trilha("capturar-retorno");
-        let resultado = if erro.is_null() {
-            png_da_imagem(imagem as CFTypeRef).ok_or_else(|| textos.nao_png.to_string())
+        // Retida como no conteúdo compartilhável: o pool pode liberar a
+        // imagem antes de o chamador recortar/codificar.
+        let resultado = if erro.is_null() && !imagem.is_null() {
+            let retida: *mut AnyObject = unsafe { msg_send![&*imagem, retain] };
+            Ok(retida)
         } else {
-            Err(textos.nao_png.to_string())
+            Err(erro_imagem.to_string())
         };
         let _ = remetente.send(resultado);
     });
@@ -332,7 +371,7 @@ pub fn capturar(id: u32, escala: f64, textos: TextosConferir) -> Result<Vec<u8>,
         let _: () = msg_send![classe("SCScreenshotManager"), captureImageWithFilter: filtro, configuration: config, completionHandler: &*bloco];
         (filtro, config)
     };
-    let tempo_esgotado = format!("A captura de {rotulo} falhou (tempo esgotado).");
+    let tempo_esgotado = modelo_tempo.replace("{rotulo}", &rotulo);
     trilha("capturar-esperando");
     let resultado = receptor
         .recv_timeout(Duration::from_secs(20))
@@ -344,6 +383,106 @@ pub fn capturar(id: u32, escala: f64, textos: TextosConferir) -> Result<Vec<u8>,
         let _: () = msg_send![&*conteudo, release];
     }
     resultado
+}
+
+/// A janela do próprio processo parecida com o tamanho lógico dado
+/// (a principal; uma solta do sidechat difere no tamanho): id e limites
+/// do WindowServer, como o `janela.swift` das provas.
+fn janela_propria(largura_logica: f64, altura_logica: f64) -> Option<(u32, LimitesJanela)> {
+    let pid = std::process::id() as f64;
+    let lista = unsafe { CGWindowListCopyWindowInfo(0b11, 0) };
+    if lista.is_null() {
+        return None;
+    }
+    let total = unsafe { CFArrayGetCount(lista) };
+    let mut melhor: Option<(u32, LimitesJanela, f64)> = None;
+    for indice in 0..total {
+        let janela = unsafe { CFArrayGetValueAtIndex(lista, indice) };
+        if janela.is_null() || numero_de(unsafe { CFDictionaryGetValue(janela, kCGWindowLayer) }) != 0.0 {
+            continue;
+        }
+        if numero_de(unsafe { CFDictionaryGetValue(janela, kCGWindowOwnerPID) }) != pid {
+            continue;
+        }
+        let id = numero_de(unsafe { CFDictionaryGetValue(janela, kCGWindowNumber) }) as u32;
+        let limites = limites_de(janela);
+        let distancia = (limites.width - largura_logica).abs() + (limites.height - altura_logica).abs();
+        let vence = match &melhor {
+            None => true,
+            Some((_, _, dist)) => distancia < *dist,
+        };
+        if vence && limites.width > 0.0 && limites.height > 0.0 {
+            melhor = Some((id, limites, distancia));
+        }
+    }
+    unsafe { CFRelease(lista) };
+    melhor.map(|(id, limites, _)| (id, limites))
+}
+
+/// Um recorte (em pontos CSS da área de conteúdo) da própria janela
+/// principal, como PNG: o `capturePage` da vista do applet no host
+/// fiel, que rasteriza a página inteira do quadro GeoGebra (painel
+/// Álgebra incluído) em vez de só o canvas dos gráficos.
+pub fn capturar_recorte_proprio(
+    escala: f64,
+    largura_logica: f64,
+    altura_logica: f64,
+    altura_viewport_logica: f64,
+    recorte: (f64, f64, f64, f64),
+) -> Result<Vec<u8>, String> {
+    use objc2::msg_send;
+    let (x, mut y, largura, altura) = recorte;
+    if !permissao_de_tela() {
+        return Err(format!(
+            "capturar_recorte_proprio: sem permissão de gravação de tela; esperado acesso liberado para capturar {largura_logica:.0}×{altura_logica:.0}."
+        ));
+    }
+    let (id, _) = janela_propria(largura_logica, altura_logica).ok_or_else(|| {
+        format!(
+            "capturar_recorte_proprio: janela própria de {largura_logica:.0}×{altura_logica:.0} não encontrada na lista do WindowServer."
+        )
+    })?;
+    let imagem = imagem_da_janela(
+        id,
+        escala,
+        "capturar_recorte_proprio: a lista de janelas compartilháveis falhou.",
+        "capturar_recorte_proprio: a captura da janela própria falhou.",
+        "capturar_recorte_proprio: a janela própria sumiu no meio da captura.",
+        "capturar_recorte_proprio: a captura da janela própria falhou (tempo esgotado).",
+    )?;
+    // A superfície capturada é a do frame (com a barra de título do
+    // sistema no topo); o retângulo CSS nasce no topo do viewport.
+    // Topo = altura lógica da imagem menos a do viewport (medido na
+    // prova: 32 pt de barra; sem somá-lo, o cabeçalho da casca entra
+    // no topo do applet no lugar do rodapé dele).
+    let altura_imagem_px = unsafe { CGImageGetHeight(imagem as CFTypeRef) } as f64;
+    let largura_imagem_px = unsafe { CGImageGetWidth(imagem as CFTypeRef) };
+    let topo = (altura_imagem_px / escala - altura_viewport_logica).max(0.0);
+    y += topo;
+    eprintln!("[ggb-vista] imagem={largura_imagem_px}x{altura_imagem_px:.0}px viewport={altura_viewport_logica:.1} topo={topo:.1}");
+    let multiplicador = escala;
+    let quadro = objc2_core_foundation::CGRect {
+        origin: objc2_core_foundation::CGPoint { x: x * multiplicador, y: y * multiplicador },
+        size: objc2_core_foundation::CGSize {
+            width: largura * multiplicador,
+            height: altura * multiplicador,
+        },
+    };
+    let recortada = unsafe { CGImageCreateWithImageInRect(imagem as CFTypeRef, quadro) };
+    let bytes = if recortada.is_null() {
+        Err(format!(
+            "capturar_recorte_proprio: recorte {x:.0},{y:.0} {largura:.0}×{altura:.0} fora da imagem da janela própria."
+        ))
+    } else {
+        let bytes = png_da_imagem(recortada)
+            .ok_or_else(|| "capturar_recorte_proprio: a imagem recortada não virou PNG.".to_string());
+        unsafe { CFRelease(recortada) };
+        bytes
+    };
+    unsafe {
+        let _: () = msg_send![&*imagem, release];
+    }
+    bytes
 }
 
 // ---- Atalho global ⌘⇧C pelo Carbon (o `globalShortcut` do Electron) ----

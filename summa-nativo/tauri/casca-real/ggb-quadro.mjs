@@ -56,10 +56,11 @@ function retanguloNormalizado(rect) {
  *   snapshotPersistido: () => string,
  *   gravarSnapshotPersistido: (b64: string) => Promise<boolean>,
  *   lerGuardadas: (chave: string) => Promise<any[]>,
- *   gravarGuardadas: (chave: string, itens: any[]) => Promise<void>}} deps
+ *   gravarGuardadas: (chave: string, itens: any[]) => Promise<void>,
+ *   capturarVista?: ((rect: RectDoRenderer) => Promise<string>) | null}} deps
  */
 export function criarMetodosGgbQuadro(deps) {
-  const {registrarReal, disparar, configGgb} = deps;
+  const {registrarReal, disparar, configGgb, capturarVista = null} = deps;
   /** @type {HTMLIFrameElement | null} */
   let quadroEl = null;
   /** @type {ReturnType<typeof criarPonteQuadro> | null} */
@@ -405,10 +406,34 @@ export function criarMetodosGgbQuadro(deps) {
       return {dataUrl: ''};
     },
 
-    /** Captura do quadro para o tutor (`ggbShot`): o maior canvas do applet. */
+    /**
+     * Captura do quadro para o tutor (`ggbShot`): a vista inteira do
+     * applet, como o `capturePage` do host fiel — recorte da própria
+     * janela no retângulo do iframe (painel Álgebra incluído, mesmo
+     * enquadramento e eixo x da 1.5.3). Sem a captura da vista (outra
+     * plataforma, permissão negada), cai no maior canvas do applet,
+     * o caminho anterior.
+     */
     ggbShot: async () => {
       if (!quadroEl || !ponte) throw new Error(notaDoQuadro('ggb.err.openFirst'));
       if (!pronto) throw new Error(notaDoQuadro('ggb.err.loading'));
+      if (capturarVista) {
+        const ret = quadroEl.getBoundingClientRect();
+        if (ret.width > 0 && ret.height > 0) {
+          try {
+            const dataUrl = await capturarVista({x: ret.x, y: ret.y, width: ret.width, height: ret.height, viewportHeight: window.innerHeight});
+            if (typeof dataUrl === 'string' && dataUrl) {
+              registrarReal('ggbShot-vista',
+                `vista inteira de ${Math.round(dataUrl.length / 1024)} KB rect=${Math.round(ret.width)}x${Math.round(ret.height)}`);
+              return {dataUrl};
+            }
+            registrarReal('ggbShot-vista-falhou', 'resposta vazia da captura da vista; usando o canvas');
+          } catch (erro) {
+            registrarReal('ggbShot-vista-falhou',
+              `${String(erro).slice(0, 160)}; usando o canvas`);
+          }
+        }
+      }
       const resposta = await ponte.chamar('captura', {}, 10000);
       const dataUrl = resposta?.dataUrl;
       if (typeof dataUrl !== 'string' || !dataUrl) throw new Error(notaDoQuadro('ggb.err.shotEmpty'));

@@ -1210,6 +1210,7 @@ pub fn run() {
             config::casca_primeira_defaults,
             config::casca_opencode_detectado,
             janela::casca_titulo,
+            janela::casca_ggb_capturar_vista,
             janela::casca_xopp_mtime,
             janela::casca_lado_prova,
             janela::casca_sidechat_sempre_topo,

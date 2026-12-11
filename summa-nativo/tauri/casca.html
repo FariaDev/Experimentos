@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+MKr2w5E25xVkqr0JmbGcHmH0CkaySd3L5EDPxetkJM=' 'wasm-unsafe-eval' 'sha256-+MKr2w5E25xVkqr0JmbGcHmH0CkaySd3L5EDPxetkJM=' 'sha256-+MKr2w5E25xVkqr0JmbGcHmH0CkaySd3L5EDPxetkJM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-aVH1hdqRt3cMvf+FhiwVNoUKah1UNGL1vVRC8CKnsmc=' 'wasm-unsafe-eval' 'sha256-aVH1hdqRt3cMvf+FhiwVNoUKah1UNGL1vVRC8CKnsmc=' 'sha256-aVH1hdqRt3cMvf+FhiwVNoUKah1UNGL1vVRC8CKnsmc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -2294,10 +2294,11 @@ function retanguloNormalizado(rect) {
  *   snapshotPersistido: () => string,
  *   gravarSnapshotPersistido: (b64: string) => Promise<boolean>,
  *   lerGuardadas: (chave: string) => Promise<any[]>,
- *   gravarGuardadas: (chave: string, itens: any[]) => Promise<void>}} deps
+ *   gravarGuardadas: (chave: string, itens: any[]) => Promise<void>,
+ *   capturarVista?: ((rect: RectDoRenderer) => Promise<string>) | null}} deps
  */
 function criarMetodosGgbQuadro(deps) {
-  const {registrarReal, disparar, configGgb} = deps;
+  const {registrarReal, disparar, configGgb, capturarVista = null} = deps;
   /** @type {HTMLIFrameElement | null} */
   let quadroEl = null;
   /** @type {ReturnType<typeof criarPonteQuadro> | null} */
@@ -2643,10 +2644,34 @@ function criarMetodosGgbQuadro(deps) {
       return {dataUrl: ''};
     },
 
-    /** Captura do quadro para o tutor (`ggbShot`): o maior canvas do applet. */
+    /**
+     * Captura do quadro para o tutor (`ggbShot`): a vista inteira do
+     * applet, como o `capturePage` do host fiel — recorte da própria
+     * janela no retângulo do iframe (painel Álgebra incluído, mesmo
+     * enquadramento e eixo x da 1.5.3). Sem a captura da vista (outra
+     * plataforma, permissão negada), cai no maior canvas do applet,
+     * o caminho anterior.
+     */
     ggbShot: async () => {
       if (!quadroEl || !ponte) throw new Error(notaDoQuadro('ggb.err.openFirst'));
       if (!pronto) throw new Error(notaDoQuadro('ggb.err.loading'));
+      if (capturarVista) {
+        const ret = quadroEl.getBoundingClientRect();
+        if (ret.width > 0 && ret.height > 0) {
+          try {
+            const dataUrl = await capturarVista({x: ret.x, y: ret.y, width: ret.width, height: ret.height, viewportHeight: window.innerHeight});
+            if (typeof dataUrl === 'string' && dataUrl) {
+              registrarReal('ggbShot-vista',
+                `vista inteira de ${Math.round(dataUrl.length / 1024)} KB rect=${Math.round(ret.width)}x${Math.round(ret.height)}`);
+              return {dataUrl};
+            }
+            registrarReal('ggbShot-vista-falhou', 'resposta vazia da captura da vista; usando o canvas');
+          } catch (erro) {
+            registrarReal('ggbShot-vista-falhou',
+              `${String(erro).slice(0, 160)}; usando o canvas`);
+          }
+        }
+      }
       const resposta = await ponte.chamar('captura', {}, 10000);
       const dataUrl = resposta?.dataUrl;
       if (typeof dataUrl !== 'string' || !dataUrl) throw new Error(notaDoQuadro('ggb.err.shotEmpty'));
@@ -13583,6 +13608,9 @@ const {quadroGuardado: _quadroGuardadoB4, ...metodosGgbQuadro} = criarMetodosGgb
   },
   lerGuardadas: (chave) => invoke('casca_ggb_guardados_ler', {chave}),
   gravarGuardadas: (chave, itens) => invoke('casca_ggb_guardados_gravar', {chave, itens}),
+  // A vista inteira do applet (o `capturePage` fiel): recorte da
+  // própria janela no retângulo do iframe, pelo Rust.
+  capturarVista: (retangulo) => invoke('casca_ggb_capturar_vista', retangulo),
 });
 
 /* Conferir real (B.5): o host da captura mora em conferir-shim.mjs; a
