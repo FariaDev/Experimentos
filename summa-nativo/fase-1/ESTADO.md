@@ -376,3 +376,4 @@ até a resposta dele.
   próxima partida do Muse (sessões/subagentes novos inclusos).
   Esta thread já auto-compactou uma vez antes da configuração.
 
+- 14:52 BRT: fatia 17 mesclada (088da5e): verificadores 1:1 (fidelidade 673, sintaxe 137, paridade 3, provas Bend ALL PROOFS CHECK) + correção das 4 causas Windows do CI (run 48835393844). Suíte do orquestrador verde: npm 197/197, cargo 83/0/1, bundle assinado, test:janela 8/8, test:atualizador 3/3. Push e CI 3 SOs em acompanhamento; agentes fatias 11 (corrigindo B1–B17), 12 e 14 em curso.
