@@ -250,7 +250,7 @@ export function mesaTools(env) {
       {name: 'ler_livro', description: LIVRO_DESCRIPTION, inputSchema: jsonSchemaOf(LIVRO_FIELDS), async call(/** @type {any} */ args) {
         try {
           const {resposta, dados} = await chamarPonte(substituirFim(grant.url, '/book-page'), grant.token, {pagina: args?.pagina});
-          return dados && resposta.ok ? text(livroText(dados)) : text(String(dados?.error || resposta.status), {isError: true});
+          return dados && resposta.ok && !dados.error ? text(livroText(dados)) : text(String(dados?.error || resposta.status), {isError: true});
         } catch (error) { return erroTexto(error); }
       }},
       {name: 'ver_figura', description: FIGURE_DESCRIPTION, inputSchema: jsonSchemaOf(FIGURE_FIELDS), async call(/** @type {any} */ args) {
