@@ -540,7 +540,9 @@ são trabalho da B.11:
   `tauri/capturas/*b11f6*.png`; sonda `prova` no porte e gestos por
   coordenada CDP na fiel) — fecha a DECISÃO B.11 nº 11; limites (folha
   fixture no fiel, respostas fixas do fake) na DECISÃO B.11 nº 30 de
-  `tauri/RESULTADO-B11-FATIA6.md`.
+  `tauri/RESULTADO-B11-FATIA6.md`. Os fakes moram no repo desde a
+  fatia 9 (`tauri/testes-fakes/`, com `SUMMA_NATIVO_FAKE_OPENCODE`
+  por cima do default; ver `tauri/RESULTADO-B11-FATIA9.md`).
 - B9#2 multimonitor interno/externo fino — **[~]** (fatia 4):
   decisão fiel implementada com a sonda `CGDisplayIsBuiltin` no
   macOS (`interno=None` + fallback fiel fora dele), matriz em

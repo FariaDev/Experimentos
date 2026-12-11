@@ -2,7 +2,7 @@
 /* B.11 fatia 6 (B8#10), lado fiel: cópia isolada da 1.5.3 em
    ~/Library/Caches/summa-nativo/casca-b11f6-prova/ref153 (ditto de
    /tmp/summa-nativo-ref/desk + npm ci + install.js do electron, uma vez),
-   tutor pelo fake em estágios do cache compartilhado e captura pela
+   tutor pelo fake em estágios do repo (`testes-fakes/`) e captura pela
    costura de teste do próprio produto (DESK_TEST=1 +
    LEARNING_DESK_CAPTURE_FIXTURE — sem ela `captureAvailable()` é falso
    nesta máquina e a rodada nem abre). Os gestos são cliques reais por
@@ -29,7 +29,7 @@ const RUNTIME = path.join(BASE, `runtime153-${tema}`);
 const HOME_ISO = path.join(BASE, `home153-${tema}`);
 const PASTA_CURSO = path.join(RUNTIME, 'curso-b1');
 const LOG = path.join(BASE, `log153-${tema}.txt`);
-const FAKE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/fakes/fake-opencode.mjs');
+const FAKE = process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ_PORT, 'testes-fakes', 'fake-opencode.mjs');
 /* PNG 160x48 válido (a mesma folha sintética das provas da B.11 no fiel). */
 const PNG_1PX_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAKAAAAAwCAYAAAD8dkAAAAAAAElEQVQ4y2P4z8BQpwAAAGwAAUboS6zQAAAABJRU5ErkJggg==';
 const PNG_DATA_URL = `data:image/png;base64,${PNG_1PX_B64}`;

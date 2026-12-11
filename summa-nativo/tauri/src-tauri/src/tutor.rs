@@ -30,14 +30,14 @@ pub fn tutor_fake_ligado() -> bool {
 }
 
 /// Caminho do executável falso: `SUMMA_NATIVO_FAKE_OPENCODE` ou o fake
-/// compartilhado da medição em `~/Library/Caches/summa-nativo/fakes/`.
+/// do repo em `testes-fakes/` (resolvido no build pelo
+/// `CARGO_MANIFEST_DIR`, que aponta para `src-tauri/`).
 pub fn caminho_fake() -> String {
     std::env::var("SUMMA_NATIVO_FAKE_OPENCODE")
         .ok()
         .filter(|v| !v.trim().is_empty())
         .unwrap_or_else(|| {
-            let casa = std::env::var("HOME").unwrap_or_else(|_| "/tmp".to_string());
-            format!("{casa}/Library/Caches/summa-nativo/fakes/fake-opencode.mjs")
+            format!("{}/../testes-fakes/fake-opencode.mjs", env!("CARGO_MANIFEST_DIR"))
         })
 }
 

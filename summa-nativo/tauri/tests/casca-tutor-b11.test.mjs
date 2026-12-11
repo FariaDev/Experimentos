@@ -188,9 +188,9 @@ test('instruções B.11: montar pede o perfil ao comando casca_tutor_perfil', as
 /* ---------- Integração contra o fake servindo ---------- */
 
 async function subirFake(opcoes) {
-  const caminhoFake = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/fakes/fake-opencode.mjs');
+  const caminhoFake = process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ, 'testes-fakes', 'fake-opencode.mjs');
   const fake = await import(caminhoFake).catch(() => {
-    throw new Error(`fake-opencode.mjs não achado em ${caminhoFake}; esperado o cache compartilhado da medição.`);
+    throw new Error(`fake-opencode.mjs não achado em ${caminhoFake}; esperado o fake do repo em testes-fakes/ (SUMMA_NATIVO_FAKE_OPENCODE sobrepõe).`);
   });
   return fake.createFakeOpencodeServe({password: 'segr3do-b11', ...opcoes});
 }

@@ -32,7 +32,7 @@ const BASE = path.join(CASA, 'Library/Caches/summa-nativo/casca-b11f8-prova');
 const FONTE = path.join(BASE, 'ref153');
 const BINARIO = path.join(FONTE, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
 const RUNTIME = path.join(BASE, `runtime153-b11f8-${tema}`);
-const FAKE = path.join(CASA, 'Library/Caches/summa-nativo/fakes/fake-opencode.mjs');
+const FAKE = process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ_PORT, 'testes-fakes', 'fake-opencode.mjs');
 const CURSO_ID = 'curso-b1';
 const CURSO_NOME = 'Cálculo ILucas';
 

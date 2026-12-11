@@ -11,6 +11,7 @@ import {spawn} from 'node:child_process';
 import {copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
 const destinoMeio = process.argv[3];
@@ -20,7 +21,8 @@ if (!destinoMeio || !destinoCompleto) throw new Error('uso: capturar-153-b3.mjs 
 const BASE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/ref153-b3');
 const COPIA = path.join(BASE, 'desk');
 const BINARIO = path.join(COPIA, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
-const FAKE = path.join(BASE, 'fake-opencode');
+const RAIZ_PORT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const FAKE = process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ_PORT, 'testes-fakes', 'fake-opencode.mjs');
 const RUNTIME = path.join(BASE, `runtime-${tema}`);
 const PDF_ORIGEM = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b2-prova/sintetico-1000.pdf');
 const PROMPT = 'stream longo: explique Pitagoras com formulas';

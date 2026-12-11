@@ -17,11 +17,12 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
+const RAIZ_PORT = path.dirname(RAIZ);
 const CASA = process.env.HOME || '';
 const BASE = path.join(CASA, 'Library/Caches/summa-nativo/casca-b9-prova');
 const APP = path.join(CASA, 'Library/Caches/summa-nativo/casca-b9-prova/Summa153.app');
 const BINARIO = path.join(APP, 'Contents/MacOS/Electron');
-const FAKE = path.join(CASA, 'Library/Caches/summa-nativo/fakes/fake-opencode.mjs');
+const FAKE = process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ_PORT, 'testes-fakes', 'fake-opencode.mjs');
 
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
 const cenario = process.argv[3] || 'novidades';

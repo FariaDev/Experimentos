@@ -1,5 +1,5 @@
 // @ts-check
-/* B.11 fatia 6 (B8#10): o fake OpenCode do cache compartilhado responde
+/* B.11 fatia 6 (B8#10): o fake OpenCode do repo (`testes-fakes/`) responde
    aos três estágios do tutor isolado da rodada da prova
    (`no-hints-tutor.cjs`) no JSON estrito que os dois hosts validam —
    nos dois formatos de mensagem (o do porte, com as instruções no texto,
@@ -8,10 +8,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 
-const caminhoFake = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/fakes/fake-opencode.mjs');
+const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const caminhoFake = process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ, 'testes-fakes', 'fake-opencode.mjs');
 const fake = await import(caminhoFake).catch(() => {
-  throw new Error(`fake-opencode.mjs não achado em ${caminhoFake}; esperado o cache compartilhado da medição.`);
+  throw new Error(`fake-opencode.mjs não achado em ${caminhoFake}; esperado o fake do repo em testes-fakes/ (SUMMA_NATIVO_FAKE_OPENCODE sobrepõe).`);
 });
 const {fakeReply} = fake;
 const {textosDoAssistente} = await import('../casca-real/tutor-fake.mjs');

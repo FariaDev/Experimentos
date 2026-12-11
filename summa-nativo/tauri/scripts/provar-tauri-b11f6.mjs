@@ -27,7 +27,7 @@ const BUNDLE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/ta
 const APP_PRONTA = process.env.SUMMA_B11F6_APP || '';
 const APP = path.join(BASE, 'SummaTauriB11F6.app');
 const BINARIO = process.env.SUMMA_B11F6_BINARIO || path.join(APP, 'Contents/MacOS/summa-nativo-tauri');
-const FAKE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/fakes/fake-opencode.mjs');
+const FAKE = process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ_PORT, 'testes-fakes', 'fake-opencode.mjs');
 const PDF_SINTETICO = path.join(BASE, 'pdf-sintetico.pdf');
 const PASTA_CURSO = path.join(C, 'curso-b1');
 
