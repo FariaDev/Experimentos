@@ -211,6 +211,107 @@ pub fn casca_titulo(app: AppHandle, janela: tauri::Window, titulo: String) -> Re
         .map_err(|e| format!("casca_titulo: recebido título {limpo:?}; esperado janela aceitando: {e}"))
 }
 
+/// Rasteriza o recorte CSS da janela principal como PNG (data URL):
+/// o `capturePage` da vista do applet no host fiel, que entregava a
+/// página inteira do quadro GeoGebra (painel Álgebra incluído). No
+/// macOS usa o ScreenCaptureKit do Conferir (a própria janela, sem
+/// moldura nem cursor); fora dele, erro nomeado — o chamador cai no
+/// canvas do applet. Retângulo inválido é recusado com o recebido e
+/// o esperado.
+#[tauri::command]
+pub async fn casca_ggb_capturar_vista(
+    app: AppHandle,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    viewport_height: f64,
+) -> Result<String, String> {
+    let (x, y, width, height) = retangulo_da_vista_valido(x, y, width, height)?;
+    if !viewport_height.is_finite() || viewport_height <= 0.0 {
+        return Err(format!(
+            "casca_ggb_capturar_vista: recebido viewportHeight={viewport_height}; esperado número finito maior que zero (window.innerHeight do renderer)."
+        ));
+    }
+    let janela = janela_principal(&app)?;
+    let escala = janela.scale_factor().unwrap_or(1.0);
+    if !escala.is_finite() || escala <= 0.0 {
+        return Err(format!(
+            "casca_ggb_capturar_vista: recebido fator de escala {escala}; esperado número finito maior que zero."
+        ));
+    }
+    let tamanho = janela
+        .outer_size()
+        .map_err(|erro| format!("casca_ggb_capturar_vista: tamanho da janela falhou: {erro}"))?;
+    let conteudo = janela
+        .inner_size()
+        .map_err(|erro| format!("casca_ggb_capturar_vista: tamanho do conteúdo falhou: {erro}"))?;
+    let largura_logica = tamanho.width as f64 / escala;
+    let altura_logica = tamanho.height as f64 / escala;
+    // O retângulo CSS nasce no topo do viewport; a imagem capturada é
+    // a superfície do frame (com a barra de título do sistema no
+    // topo). O deslocamento entre os dois espaços é a altura da barra
+    // — e quem a mede, na captura, é a diferença entre a altura lógica
+    // da imagem e a do viewport que o renderer mandou (`innerHeight`):
+    // medida na prova, são 32 pt; as geometrias do Tauri e do AppKit
+    // não enxergam o inset (moldura, conteúdo e webview iguais).
+    let recorte = (x, y, width, height);
+    eprintln!("[ggb-vista] rect-css={x:.0},{y:.0} {width:.0}x{height:.0} viewport={viewport_height:.0} outer={} inner={} escala={escala:.2}", tamanho.height, conteudo.height);
+    let bytes = tauri::async_runtime::spawn_blocking(move || {
+        capturar_recorte_da_vista(escala, largura_logica, altura_logica, viewport_height, recorte)
+    })
+    .await
+    .map_err(|erro| format!("casca_ggb_capturar_vista: a tarefa de captura falhou: {erro}"))??;
+    crate::conferir::validar_png(&bytes, "casca_ggb_capturar_vista: a captura não virou PNG válido")?;
+    Ok(format!("data:image/png;base64,{}", crate::base64_codificar(&bytes)))
+}
+
+/// O retângulo CSS da vista (x/y/width/height) como o chamador mandou,
+/// ou o erro com o recebido e o esperado (NaN, infinito e tamanho
+/// zerado/negativo não rasterizam nada).
+pub fn retangulo_da_vista_valido(
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+) -> Result<(f64, f64, f64, f64), String> {
+    if x.is_finite() && y.is_finite() && width.is_finite() && height.is_finite() && width > 0.0 && height > 0.0 {
+        Ok((x, y, width, height))
+    } else {
+        Err(format!(
+            "casca_ggb_capturar_vista: recebido x={x} y={y} width={width} height={height}; esperado retângulo CSS finito com width/height > 0 (o retângulo do quadro do applet)."
+        ))
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn capturar_recorte_da_vista(
+    escala: f64,
+    largura_logica: f64,
+    altura_logica: f64,
+    altura_viewport_logica: f64,
+    recorte: (f64, f64, f64, f64),
+) -> Result<Vec<u8>, String> {
+    crate::conferir::mundo::capturar_recorte_proprio(
+        escala,
+        largura_logica,
+        altura_logica,
+        altura_viewport_logica,
+        recorte,
+    )
+}
+
+#[cfg(not(target_os = "macos"))]
+fn capturar_recorte_da_vista(
+    _escala: f64,
+    _largura_logica: f64,
+    _altura_logica: f64,
+    _altura_viewport_logica: f64,
+    _recorte: (f64, f64, f64, f64),
+) -> Result<Vec<u8>, String> {
+    Err("casca_ggb_capturar_vista: captura da vista inteira só implementada no macOS; esperado o canvas do applet como reserva.".to_string())
+}
+
 /// Valida a escala pedida (uma das cinco da acessibilidade).
 pub fn escala_valida(escala: f64) -> Result<f64, String> {
     if ESCALAS.iter().any(|e| (e - escala).abs() < f64::EPSILON) {
@@ -434,6 +535,24 @@ mod testes_janela {
         assert_eq!(rotulo_para_comando(ROTULO_PRINCIPAL), ROTULO_PRINCIPAL);
         assert_eq!(rotulo_para_comando("outra-janela"), ROTULO_PRINCIPAL);
         assert_eq!(rotulo_para_comando(""), ROTULO_PRINCIPAL);
+    }
+
+    #[test]
+    fn retangulo_da_vista_exige_finito_e_tamanho_positivo() {
+        assert_eq!(
+            retangulo_da_vista_valido(600.0, 120.0, 1192.0, 763.0),
+            Ok((600.0, 120.0, 1192.0, 763.0))
+        );
+        for (x, y, w, h) in [
+            (0.0, 0.0, 0.0, 763.0),
+            (0.0, 0.0, 1192.0, -1.0),
+            (f64::NAN, 0.0, 1192.0, 763.0),
+            (0.0, f64::INFINITY, 1192.0, 763.0),
+        ] {
+            let erro = retangulo_da_vista_valido(x, y, w, h).unwrap_err();
+            assert!(erro.contains("esperado retângulo CSS finito"), "erro nomeia o esperado: {erro}");
+            assert!(erro.contains("width="), "erro nomeia o recebido: {erro}");
+        }
     }
 
     #[test]

@@ -647,6 +647,9 @@ const {quadroGuardado: _quadroGuardadoB4, ...metodosGgbQuadro} = criarMetodosGgb
   },
   lerGuardadas: (chave) => invoke('casca_ggb_guardados_ler', {chave}),
   gravarGuardadas: (chave, itens) => invoke('casca_ggb_guardados_gravar', {chave, itens}),
+  // A vista inteira do applet (o `capturePage` fiel): recorte da
+  // própria janela no retângulo do iframe, pelo Rust.
+  capturarVista: (retangulo) => invoke('casca_ggb_capturar_vista', retangulo),
 });
 
 /* Conferir real (B.5): o host da captura mora em conferir-shim.mjs; a

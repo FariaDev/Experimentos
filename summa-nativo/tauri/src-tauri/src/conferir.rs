@@ -282,7 +282,7 @@ fn disparar_atalho_global() {
 }
 
 #[cfg(target_os = "macos")]
-mod mundo;
+pub(crate) mod mundo;
 #[cfg(test)]
 mod test_conferir {
     use super::{

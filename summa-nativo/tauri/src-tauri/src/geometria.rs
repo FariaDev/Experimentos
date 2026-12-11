@@ -149,6 +149,67 @@ impl LimitesGuardados {
     pub fn para_limites(self) -> Limites {
         Limites { x: self.x, y: self.y, width: self.width, height: self.height }
     }
+    /// O objeto JSON `bounds` do estado (x/y/width/height), como o
+    /// `getBounds` do Electron gravava no `desk.json` fiel.
+    pub fn into_json(self) -> serde_json::Value {
+        serde_json::json!({
+            "x": self.x,
+            "y": self.y,
+            "width": self.width,
+            "height": self.height,
+        })
+    }
+}
+
+/// Os `bounds` de um valor JSON, com a regra do `asBounds` fiel
+/// (`desk-state-sanitize.cjs` da 1.5.3): objeto com x/y/width/height
+/// finitos e tamanho positivo; qualquer outra forma vale "nenhum"
+/// (a semente antiga só com width/height, por exemplo, cai fora).
+pub fn limites_do_valor(valor: &serde_json::Value) -> Option<Limites> {
+    let objeto = valor.as_object()?;
+    let numero = |chave: &str| objeto.get(chave).and_then(|v| v.as_f64()).filter(|n| n.is_finite());
+    let limites = Limites {
+        x: numero("x")?,
+        y: numero("y")?,
+        width: numero("width")?,
+        height: numero("height")?,
+    };
+    (limites.width > 0.0 && limites.height > 0.0).then_some(limites)
+}
+
+/// Os bounds do `estado.json` da casca (o `state.bounds` do `desk.json`
+/// fiel): a mesma chave e o mesmo formato que a 1.5.3 lê/grava, para a
+/// mesma semente valer dos dois lados. Estado ausente ou torto vale
+/// "nenhum".
+pub fn ler_guardados_do_estado(dir: &str) -> Option<Limites> {
+    let texto = std::fs::read_to_string(format!("{dir}/estado.json")).ok()?;
+    let valor: serde_json::Value = serde_json::from_str(&texto).ok()?;
+    limites_do_valor(valor.get("bounds")?)
+}
+
+/// Funde os bounds no JSON do estado sem tocar o resto (o `bounds` que
+/// o `deskPayload` fiel calculava do `win.getBounds()` a cada save): o
+/// save cru do renderer continua intacto, só a chave `bounds` nasce do
+/// tamanho/posição reais da janela. Inteiros, como os do Electron.
+pub fn mesclar_bounds_no_estado(texto: &str, limites: Limites) -> Result<String, String> {
+    let mut valor: serde_json::Value = serde_json::from_str(texto).map_err(|erro| {
+        format!("mesclar_bounds_no_estado: recebido JSON inválido ({erro}); esperado objeto de estado.")
+    })?;
+    let Limites { x, y, width, height } = limites;
+    let objeto = valor.as_object_mut().ok_or_else(|| {
+        "mesclar_bounds_no_estado: recebido JSON que não é objeto; esperado objeto de estado.".to_string()
+    })?;
+    objeto.insert(
+        "bounds".to_string(),
+        LimitesGuardados {
+            x: x.round(),
+            y: y.round(),
+            width: width.round(),
+            height: height.round(),
+        }
+        .into_json(),
+    );
+    Ok(valor.to_string())
 }
 
 /// Lê os limites guardados; arquivo ausente ou torto vale "nenhum".
@@ -222,6 +283,57 @@ mod testes_geometria {
         assert_eq!((posto.width, posto.height), (1200.0, 800.0));
         let posto2 = colocar(&[], Some(lim(0.0, 0.0, 5000.0, 5000.0)));
         assert_eq!((posto2.width, posto2.height), (1600.0, 1020.0));
+    }
+
+    #[test]
+    fn bounds_do_estado_exige_xy_e_tamanho_positivo() {
+        // Forma fiel (`desk.json` da 1.5.3): vale como está.
+        let bom: serde_json::Value =
+            serde_json::from_str(r#"{"x":40,"y":50,"width":1100,"height":700}"#).unwrap();
+        assert_eq!(limites_do_valor(&bom), Some(lim(40.0, 50.0, 1100.0, 700.0)));
+        // A semente antiga das provas (só width/height, sem x/y): o
+        // `asBounds` fiel descarta, e aqui também — sem semente válida,
+        // a colocação cai no clamp com offset.
+        let sem_xy: serde_json::Value =
+            serde_json::from_str(r#"{"width":1600,"height":1020}"#).unwrap();
+        assert_eq!(limites_do_valor(&sem_xy), None);
+        let zero: serde_json::Value =
+            serde_json::from_str(r#"{"x":0,"y":0,"width":0,"height":700}"#).unwrap();
+        assert_eq!(limites_do_valor(&zero), None);
+        assert_eq!(limites_do_valor(&serde_json::json!([40, 50, 1100, 700])), None);
+        assert_eq!(limites_do_valor(&serde_json::Value::Null), None);
+    }
+
+    #[test]
+    fn estado_sem_bounds_validos_cai_no_clamp_com_offset() {
+        // Ausente/torto no estado: nenhum guardado, e o `colocar` nasce
+        // 20 px dentro da área útil com o teto 1600×1020 adaptado.
+        assert_eq!(ler_guardados_do_estado("/inexistente-summa"), None);
+        let posto = colocar(&[area()], ler_guardados_do_estado("/inexistente-summa"));
+        assert_eq!((posto.x, posto.y), (20.0, 45.0));
+        assert_eq!((posto.width, posto.height), (1600.0, 1015.0));
+    }
+
+    #[test]
+    fn mesclar_bounds_preserva_o_estado_e_sobrescreve_os_bounds() {
+        // O save cru do renderer chega com bounds velhos ou nenhum: o
+        // resto do estado sai intacto e os bounds novos são os reais.
+        let texto = r#"{"theme":"light","chatWidth":390,"bounds":{"x":1,"y":2,"width":3,"height":4}}"#;
+        let mesclado = mesclar_bounds_no_estado(texto, lim(40.4, 50.6, 1100.0, 700.0)).unwrap();
+        let valor: serde_json::Value = serde_json::from_str(&mesclado).unwrap();
+        assert_eq!(valor["theme"], "light");
+        assert_eq!(valor["chatWidth"], 390);
+        assert_eq!(
+            limites_do_valor(&valor["bounds"]),
+            Some(lim(40.0, 51.0, 1100.0, 700.0))
+        );
+        // Sem bounds no texto recebido, a chave nasce; JSON que não é
+        // objeto é recusado com o recebido e o esperado.
+        let nascido = mesclar_bounds_no_estado(r#"{"theme":"dark"}"#, lim(0.0, 0.0, 900.0, 650.0)).unwrap();
+        assert!(nascido.contains("\"bounds\""));
+        let erro = mesclar_bounds_no_estado("[1,2,3]", lim(0.0, 0.0, 900.0, 650.0)).unwrap_err();
+        assert!(erro.contains("não é objeto"), "erro nomeia o recebido: {erro}");
+        assert!(mesclar_bounds_no_estado("nao-json", lim(0.0, 0.0, 900.0, 650.0)).is_err());
     }
 
     #[test]

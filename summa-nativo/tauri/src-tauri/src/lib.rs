@@ -346,10 +346,38 @@ fn casca_rotulos_save(caminho: String, offset: Option<i64>) -> Result<RotulosReg
     Ok(RotulosRegistro { offset: aplicado })
 }
 
+/// Os bounds lógicos atuais da janela principal (o `win.getBounds()`
+/// fiel), quando a casca real está ligada e a janela existe.
+fn limites_atuais_da_janela(app: &tauri::AppHandle) -> Option<geometria::Limites> {
+    use tauri::Manager;
+    if !casca_real_ligada() {
+        return None;
+    }
+    let janela = app.get_webview_window("principal")?;
+    let posicao = janela.outer_position().ok()?;
+    let tamanho = janela.outer_size().ok()?;
+    let escala = janela.scale_factor().unwrap_or(1.0);
+    if !escala.is_finite() || escala <= 0.0 {
+        return None;
+    }
+    Some(geometria::Limites {
+        x: posicao.x as f64 / escala,
+        y: posicao.y as f64 / escala,
+        width: tamanho.width as f64 / escala,
+        height: tamanho.height as f64 / escala,
+    })
+}
+
 /// Grava o estado da casca na pasta isolada (B.1). Recusa JSON inválido ou
-/// grande demais dizendo o tamanho recebido e o limite esperado.
+/// grande demais dizendo o tamanho recebido e o limite esperado. Com a
+/// casca real ligada, o save funde os bounds atuais da janela no estado
+/// (o `bounds` do `deskPayload` fiel, calculado a cada `persist`): é um
+/// dos gatilhos de gravação da 1.5.3 — os outros são o fechar a janela
+/// (o flush do fechamento salva estado antes de destruir) e mover/
+/// redimensionar (o espelho `janela-limites.json` da B.9). O resto do
+/// save cru do renderer vai intacto.
 #[tauri::command]
-fn casca_gravar_estado(estado_json: String) -> Result<(), String> {
+fn casca_gravar_estado(app: tauri::AppHandle, estado_json: String) -> Result<(), String> {
     const LIMITE: usize = 1_000_000;
     if estado_json.len() > LIMITE || serde_json::from_str::<serde_json::Value>(&estado_json).is_err() {
         return Err(format!(
@@ -357,8 +385,13 @@ fn casca_gravar_estado(estado_json: String) -> Result<(), String> {
             estado_json.len()
         ));
     }
+    let texto = match limites_atuais_da_janela(&app) {
+        Some(limites) => geometria::mesclar_bounds_no_estado(&estado_json, limites)
+            .unwrap_or_else(|_| estado_json.clone()),
+        None => estado_json,
+    };
     let dir = dir_casca();
-    std::fs::write(format!("{dir}/estado.json"), estado_json)
+    std::fs::write(format!("{dir}/estado.json"), texto)
         .map_err(|e| format!("casca_gravar_estado: escrita falhou: {e}"))
 }
 
@@ -733,7 +766,16 @@ fn colocar_janela(app: &tauri::AppHandle, dir_casca: &str) {
             .collect::<Vec<_>>(),
         geometria::indice_alvo(&fichas)
     );
-    let guardados = geometria::ler_guardados(dir_casca);
+    // Os bounds do estado mandam (a chave `bounds` do `estado.json`, o
+    // `state.bounds` do `desk.json` fiel); o arquivo da B.9 fica como
+    // reserva para estados nascidos antes da fusão no save.
+    let (guardados, fonte) = match geometria::ler_guardados_do_estado(dir_casca) {
+        Some(limites) => (Some(limites), "estado"),
+        None => match geometria::ler_guardados(dir_casca) {
+            Some(limites) => (Some(limites), "arquivo"),
+            None => (None, "nenhum"),
+        },
+    };
     let posto = geometria::colocar_com_fichas(&fichas, guardados);
     let escala = janela.scale_factor().unwrap_or(1.0);
     let _ = janela.set_position(tauri::PhysicalPosition::new(
@@ -745,7 +787,7 @@ fn colocar_janela(app: &tauri::AppHandle, dir_casca: &str) {
         (posto.height * escala) as u32,
     ));
     eprintln!(
-        "[casca-janela] colocada x={} y={} w={} h={} guardados={}",
+        "[casca-janela] colocada x={} y={} w={} h={} guardados={} fonte={fonte}",
         posto.x as i32,
         posto.y as i32,
         posto.width as i32,
@@ -1178,6 +1220,7 @@ pub fn run() {
             config::casca_primeira_defaults,
             config::casca_opencode_detectado,
             janela::casca_titulo,
+            janela::casca_ggb_capturar_vista,
             janela::casca_xopp_mtime,
             janela::casca_lado_prova,
             janela::casca_sidechat_sempre_topo,
