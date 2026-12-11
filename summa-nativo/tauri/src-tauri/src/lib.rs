@@ -8,6 +8,7 @@
 mod cofre;
 mod conferir;
 mod config;
+mod estudo;
 mod ggb;
 mod janela;
 mod tutor;
@@ -493,10 +494,14 @@ pub fn run() {
     #[cfg(feature = "atualizador-teste")]
     let construtor = construtor.plugin(tauri_plugin_updater::Builder::new().build());
     let raiz_pack = ggb::diretorio_do_pack();
+    let raiz_estudo = std::path::PathBuf::from(dir_casca());
     construtor
         .plugin(tauri_plugin_dialog::init())
         .register_uri_scheme_protocol("mesa-ggb", move |_ctx, pedido| {
             ggb::responder(&raiz_pack, pedido)
+        })
+        .register_uri_scheme_protocol("mesa-activity", move |_ctx, pedido| {
+            estudo::responder_atividade(&raiz_estudo, pedido)
         })
         .manage(EstadoConfig(Mutex::new(ler_config_inicial())))
         .manage(tutor::EstadoTutorFake::novo())
@@ -544,7 +549,21 @@ pub fn run() {
             cofre::casca_cofre_testar,
             cofre::casca_auth_info,
             cofre::casca_auth_usar,
-            janela::casca_confirmar
+            janela::casca_confirmar,
+            estudo::casca_estudo_ler,
+            estudo::casca_estudo_gravar,
+            estudo::casca_livro_ler,
+            estudo::casca_livro_gravar,
+            estudo::casca_livros_listar,
+            estudo::casca_livro_pdf_sintetico,
+            estudo::casca_curso_notas_listar,
+            estudo::casca_curso_notas_ler,
+            estudo::casca_curso_notas_gravar,
+            estudo::casca_curso_notas_criar,
+            estudo::casca_curso_revelar,
+            estudo::casca_curso_obsidian,
+            estudo::casca_curso_abrir_obsidian,
+            estudo::casca_atividade_doc_gravar
         ])
         .run(tauri::generate_context!())
         .expect("erro ao rodar o app Tauri");

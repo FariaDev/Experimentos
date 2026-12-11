@@ -26,6 +26,11 @@ const MODULOS_EMBUTIDOS = [
   'config-shim.mjs',
   'config-metodos.mjs',
   'provedores-shim.mjs',
+  'activity-page-script.mjs',
+  'activity-lockdown-script.mjs',
+  'livros-shim.mjs',
+  'estudo-shim.mjs',
+  'cartao-atividades-shim.mjs',
   'apoio-shim.mjs',
 ];
 
@@ -51,7 +56,7 @@ const prefixos = MODULOS_EMBUTIDOS.map((relativo) => corpoEmbutivel(relativo));
 
 const corpo = lerNormalizado(fonte)
   .replace(/^\/\/ @ts-check\n/, '')
-  .replace(/^import \{[^}]*\} from '\.\/(apoio-shim|tutor-fake|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|provedores-shim)\.mjs';\n/gm, '')
+  .replace(/^import \{[^}]*\} from '\.\/(apoio-shim|tutor-fake|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|provedores-shim|livros-shim|estudo-shim|cartao-atividades-shim)\.mjs';\n/gm, '')
   .replace(/^import \{[^}]*\} from '\.\/src\/opencode-providers-state\.mjs';\n/gm, '')
   .replace(
     "import {invoke} from '@tauri-apps/api/core';",
@@ -71,13 +76,16 @@ const hashNovo = crypto.createHash('sha256').update(bloco.slice(bloco.indexOf('>
 
 let html = lerNormalizado(destino);
 const inicio = html.indexOf('<script>\n/* Shim');
-const fim = html.indexOf('</script>', inicio);
+/* O fim do bloco é o `</script>` em início de linha: literais internos ao
+   JS embutido (strings) nunca começam a linha neste arquivo. */
+const fim = html.indexOf('\n</script>', inicio);
 if (inicio < 0 || fim < 0) {
   throw new Error(`gerar-shim-casca: bloco do shim não encontrado em ${destino}; esperado <script> com "Shim ... embutido".`);
 }
-const antigo = html.slice(inicio, fim + '</script>'.length);
+const fimTag = fim + 1;
+const antigo = html.slice(inicio, fimTag + '</script>'.length);
 const hashAntigo = crypto.createHash('sha256').update(antigo.slice(antigo.indexOf('>') + 1, antigo.indexOf('</script>'))).digest('base64');
-html = html.slice(0, inicio) + bloco + html.slice(fim + '</script>'.length);
+html = html.slice(0, inicio) + bloco + html.slice(fimTag + '</script>'.length);
 if (hashAntigo !== hashNovo) {
   const ocorrencias = html.split(`'sha256-${hashAntigo}'`).length - 1;
   html = html.split(`'sha256-${hashAntigo}'`).join(`'sha256-${hashNovo}'`);

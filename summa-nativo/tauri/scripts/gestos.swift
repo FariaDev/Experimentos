@@ -38,6 +38,42 @@ func postar(_ evento: CGEvent, _ x: Double, _ y: Double) {
     evento.location = ponto(x, y)
     evento.post(tap: .cghidEventTap)
 }
+// Teclas virtuais ANSI (kVK_ANSI_*): o WKWebView não recebe o texto por
+// unicodeString como o Chromium recebia; tecla virtual com flags é o caminho
+// que chega (o ⌘⇧N e o Escape funcionam). Só o alfabeto da prova + espaço,
+// ponto, vírgula, dois-pontos (Shift+;) e hífen.
+var CODIGOS_TECLA: [Character: (UInt16, Bool)] = [
+    "a": (0, false), "b": (11, false), "c": (8, false), "d": (2, false),
+    "e": (14, false), "f": (3, false), "g": (5, false), "h": (4, false),
+    "i": (34, false), "j": (38, false), "k": (40, false), "l": (37, false),
+    "m": (46, false), "n": (45, false), "o": (31, false), "p": (35, false),
+    "q": (12, false), "r": (15, false), "s": (1, false), "t": (17, false),
+    "u": (32, false), "v": (9, false), "w": (13, false), "x": (7, false),
+    "y": (16, false), "z": (6, false),
+    "0": (29, false), "1": (18, false), "2": (19, false), "3": (20, false),
+    "4": (21, false), "5": (23, false), "6": (22, false), "7": (26, false),
+    "8": (28, false), "9": (25, false),
+    " ": (49, false), ".": (47, false), ",": (43, false), ":": (41, true), "-": (27, false),
+]
+for letra in "abcdefghijklmnopqrstuvwxyz" {
+    if let (codigo, _) = CODIGOS_TECLA[letra] {
+        CODIGOS_TECLA[Character(letra.uppercased())] = (codigo, true)
+    }
+}
+func digitarTeclas(_ texto: String) {
+    for caractere in texto {
+        guard let (codigo, shift) = CODIGOS_TECLA[caractere] else { continue }
+        let flags: CGEventFlags = shift ? [.maskShift] : []
+        let baixo = CGEvent(keyboardEventSource: nil, virtualKey: codigo, keyDown: true)
+        baixo?.flags = flags
+        baixo?.post(tap: .cghidEventTap)
+        let cima = CGEvent(keyboardEventSource: nil, virtualKey: codigo, keyDown: false)
+        cima?.flags = flags
+        cima?.post(tap: .cghidEventTap)
+        Thread.sleep(forTimeInterval: 0.04)
+    }
+}
+
 func digitar(_ texto: String) {
     for caractere in texto {
         let baixo = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true)
@@ -82,6 +118,9 @@ while i < args.count {
     case "type":
         digitar(args[i + 1])
         i += 2
+    case "typekey":
+        digitarTeclas(args[i + 1])
+        i += 2
     case "key":
         let codigo: CGKeyCode = args[i + 1] == "return" ? 36 : args[i + 1] == "tab" ? 48 : 53
         CGEvent(keyboardEventSource: nil, virtualKey: codigo, keyDown: true)?.post(tap: .cghidEventTap)
@@ -98,6 +137,17 @@ while i < args.count {
         let cimaCmd = CGEvent(keyboardEventSource: nil, virtualKey: codigoCmd, keyDown: false)
         cimaCmd?.flags = .maskCommand
         cimaCmd?.post(tap: .cghidEventTap)
+        i += 2
+    case "cmdshift":
+        // Cmd+Shift+<virtualKeyCode> (ex.: 45 = N, o ⌘⇧N das anotações do leitor).
+        let codigoCmdShift = CGKeyCode(UInt16(args[i + 1])!)
+        let baixoCmdShift = CGEvent(keyboardEventSource: nil, virtualKey: codigoCmdShift, keyDown: true)
+        baixoCmdShift?.flags = [.maskCommand, .maskShift]
+        baixoCmdShift?.post(tap: .cghidEventTap)
+        Thread.sleep(forTimeInterval: 0.06)
+        let cimaCmdShift = CGEvent(keyboardEventSource: nil, virtualKey: codigoCmdShift, keyDown: false)
+        cimaCmdShift?.flags = [.maskCommand, .maskShift]
+        cimaCmdShift?.post(tap: .cghidEventTap)
         i += 2
     case "scroll":
         let rx = Double(args[i + 1])!, ry = Double(args[i + 2])!, delta = Int32(args[i + 3])!

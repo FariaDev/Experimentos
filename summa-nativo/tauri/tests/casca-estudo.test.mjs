@@ -1,0 +1,474 @@
+// @ts-check
+/* B.7: Livros (estante/leitura/exercício), tinta do leitor, Caderno/agenda,
+   busca, estatísticas, notas do curso, cartões e atividades — sobre invoke
+   fake em memória (a loja isolada inteira num Map), com os núcleos Bend e os
+   ajudantes reais do renderer via nucleos-casca. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
+import {criarMetodosLivros} from '../casca-real/livros-shim.mjs';
+import {criarMetodosEstudo} from '../casca-real/estudo-shim.mjs';
+import {criarMetodosCartaoAtividades, sha256HexTexto} from '../casca-real/cartao-atividades-shim.mjs';
+
+const AGORA = Date.parse('2026-12-11T12:00:00-03:00');
+const b64 = (texto) => Buffer.from(texto, 'utf8').toString('base64');
+const tituloDeRel = (rel) => rel.split('/').pop().replace(/\.md$/i, '');
+
+function criarMundo() {
+  const estudo = new Map();
+  const livros = new Map();
+  const notas = new Map();
+  const documentos = new Map();
+  const reveladas = [];
+  const invoke = async (comando, args = {}) => {
+    switch (comando) {
+      case 'casca_estudo_ler': return estudo.get(args.nome) ?? null;
+      case 'casca_estudo_gravar': estudo.set(args.nome, args.texto); return null;
+      case 'casca_livros_listar': return [...new Set([...livros.keys()].map((k) => k.split('/')[0]))];
+      case 'casca_livro_ler': return livros.get(`${args.id}/${args.nome}`) ?? null;
+      case 'casca_livro_gravar': livros.set(`${args.id}/${args.nome}`, args.base64); return null;
+      case 'casca_livro_pdf_sintetico': return b64('%PDF-fake-sintetico-b7');
+      case 'casca_curso_notas_listar':
+        return [...notas.entries()].map(([rel, nota]) => ({rel, title: tituloDeRel(rel), mtime: nota.mtime}));
+      case 'casca_curso_notas_ler': {
+        const nota = notas.get(args.rel);
+        if (!nota) throw new Error(`NOTA_CAMINHO ${args.rel}`);
+        return {
+          title: tituloDeRel(args.rel), rel: args.rel, path: `/isolado/${args.rel}`,
+          displayPath: args.rel, content: nota.conteudo, mtime: nota.mtime, revision: nota.rev,
+        };
+      }
+      case 'casca_curso_notas_criar': {
+        if (notas.has(args.rel)) throw new Error(`NOTA_EXISTE ${args.rel}`);
+        notas.set(args.rel, {conteudo: args.conteudo, mtime: AGORA, rev: 1});
+        return {
+          title: tituloDeRel(args.rel), rel: args.rel, path: `/isolado/${args.rel}`,
+          mtime: AGORA, revision: 1,
+        };
+      }
+      case 'casca_curso_notas_gravar': {
+        const nota = notas.get(args.rel);
+        if (!nota) throw new Error(`NOTA_CAMINHO ${args.rel}`);
+        if (args.revisao != null && nota.rev !== args.revisao) throw new Error('NOTA_MUDOU');
+        nota.conteudo = args.conteudo;
+        nota.rev++;
+        return {
+          title: tituloDeRel(args.rel), rel: args.rel, path: `/isolado/${args.rel}`,
+          mtime: AGORA, revision: nota.rev,
+        };
+      }
+      case 'casca_curso_revelar': reveladas.push(args.rel); return null;
+      case 'casca_curso_obsidian': return false;
+      case 'casca_curso_abrir_obsidian': return null;
+      case 'casca_atividade_doc_gravar':
+        documentos.set(`${args.id}-v${args.versao}`, args.html);
+        return null;
+      default:
+        throw new Error(`invoke fake sem dono: ${comando} ${JSON.stringify(args)}`);
+    }
+  };
+  return {estudo, livros, notas, documentos, reveladas, invoke};
+}
+
+const CURSO = {id: 'curso-b1', name: 'Estudo (B.1)', pastaCurso: ''};
+const PLANO = {
+  tasks: [{id: 't1', text: 'Ler capítulo 1', done: false, pdf: '/iso/livro.pdf', page: 1}],
+  notes: '',
+  exams: [{id: 'prova-1', date: '2026-12-20', name: 'Simulado B.7'}],
+  examDismissedOn: '',
+};
+
+function depsEstudo(mundo) {
+  return {
+    invoke: mundo.invoke, nucleos, ajudantes,
+    agora: () => AGORA,
+    cursoAtual: () => CURSO,
+    sessaoAtual: () => ({sessionId: 'sessao-teste', conversationId: 'sessao-teste'}),
+    planoAtual: () => PLANO,
+    pdfPartida: () => '/iso/livro.pdf',
+    coletarTutor: async () => '[{"question":"Q?","answer":"A"}]',
+    caminhosAutorizados: () => ['/iso/livro.pdf', 'livro:livro-teste'],
+    livrosIds: async () => ['livro-teste'],
+    lerIndiceLivroTexto: async () => [{
+      titulo: 'Capítulo 1 — Funções',
+      texto: 'funções contínuas e limites no livro sintético',
+      pagina: 1,
+      ref: {livroId: 'livro-teste', pagina: 1, passo: 1, name: 'Livro sintético'},
+    }],
+    dadosIniciais: () => null,
+    abrirPdf: async () => null,
+    capturarTela: async () => { throw new Error('exam.round.captureUnavailable'); },
+  };
+}
+
+function depsLivros(mundo, extras = {}) {
+  return {
+    invoke: mundo.invoke, nucleos, ajudantes,
+    coletarTutor: async (pedido) => {
+      if (String(pedido?.text || '').length > 80) {
+        return JSON.stringify({
+          question: 'Quanto é 2+2?',
+          options: [{label: '3'}, {label: '4'}],
+          correctAnswer: '4',
+        });
+      }
+      return JSON.stringify({correct: true, text: 'Correto.', hint: ''});
+    },
+    enviarTextoTutor: async () => 'Resposta do tutor fake.',
+    pararTutor: async () => null,
+    emitirTutorLivro: () => null,
+    escolherPdf: async () => null,
+    ...extras,
+  };
+}
+
+/* ---- SHA-256 do shim (vetor conhecido) ---- */
+
+test('sha256HexTexto confere o vetor "abc"', () => {
+  assert.equal(
+    sha256HexTexto('abc'),
+    'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+  );
+});
+
+/* ---- Livros ---- */
+
+test('livros: semente sintética entra na estante com capa e progresso', async () => {
+  const mundo = criarMundo();
+  const livros = criarMetodosLivros(depsLivros(mundo));
+  const {livros: lista} = await livros.metodos.livrosListar();
+  assert.equal(lista.length, 1);
+  assert.equal(lista[0].paginas, 12);
+  assert.match(lista[0].titulo, /Cálculo sintético/);
+  assert.match(lista[0].capa, /^data:image\/png;base64,/);
+  const livro = await livros.metodos.livrosAbrir(lista[0].id);
+  assert.equal(livro.indice.titulo, lista[0].titulo);
+  assert.ok(livro.indice.blocos.length >= 12);
+});
+
+test('livros: leitura salva persiste entre fábricas (reabertura)', async () => {
+  const mundo = criarMundo();
+  const antes = criarMetodosLivros(depsLivros(mundo));
+  const {livros: [resumo]} = await antes.metodos.livrosListar();
+  await antes.metodos.livrosSalvarLeitura(resumo.id, {pagina: 3, passo: 1});
+  const depois = criarMetodosLivros(depsLivros(mundo));
+  const livro = await depois.metodos.livrosAbrir(resumo.id);
+  assert.equal(livro.leitura?.pagina, 3);
+});
+
+test('livros: marcas do leitor {paginas, trechos} — pagina, trecho lido, remover; trecho futuro recusa', async () => {
+  const mundo = criarMundo();
+  const livros = criarMetodosLivros(depsLivros(mundo));
+  const {livros: [resumo]} = await livros.metodos.livrosListar();
+  const {id} = resumo;
+  await livros.metodos.livrosSalvarLeitura(id, {pagina: 2, leuAte: {pagina: 2, passo: 2}});
+  const vazias = await livros.metodos.livrosMarcas(id);
+  assert.deepEqual(vazias, {paginas: [], trechos: []});
+  const comPagina = await livros.metodos.livrosMarcar(id, {tipo: 'pagina', pagina: 2, marcar: true});
+  assert.deepEqual(comPagina.paginas, [{pagina: 2}]);
+  // Trecho além do que já foi lido (leuAte) é recusado pelo nome (porta do host #346).
+  await assert.rejects(
+    livros.metodos.livrosMarcar(id, {tipo: 'trecho', pagina: 6, passo: 1}),
+    /trecho além do que já foi lido/,
+  );
+  // Trecho já lido: o texto vem do índice, nunca do cliente.
+  const comTrecho = await livros.metodos.livrosMarcar(id, {tipo: 'trecho', pagina: 1, passo: 1, nota: 'confira'});
+  assert.equal(comTrecho.trechos.length, 1);
+  assert.match(comTrecho.trechos[0].id, /^[a-f0-9-]{36}$/);
+  assert.ok(comTrecho.trechos[0].texto.length > 0);
+  assert.equal(comTrecho.trechos[0].nota, 'confira');
+  const semPagina = await livros.metodos.livrosMarcar(id, {tipo: 'pagina', pagina: 2, marcar: false});
+  assert.deepEqual(semPagina.paginas, []);
+  const semTrecho = await livros.metodos.livrosMarcar(id, {tipo: 'remover', id: comTrecho.trechos[0].id});
+  assert.deepEqual(semTrecho.trechos, []);
+  await assert.rejects(livros.metodos.livrosMarcar(id, {tipo: 'outro'}), /marca inválida/);
+});
+
+test('livros: exercício abre cartão; quiz da seção usa o tutor fake', async () => {
+  const mundo = criarMundo();
+  const livros = criarMetodosLivros(depsLivros(mundo));
+  const {livros: [resumo]} = await livros.metodos.livrosListar();
+  const aberto = await livros.metodos.livrosExercicio(resumo.id, '3:3', 'abrir');
+  assert.ok(aberto.card);
+  const quiz = await livros.metodos.livrosQuizAbrir(resumo.id, 1);
+  assert.equal(quiz.question, 'Quanto é 2+2?');
+});
+
+/* ---- Tinta do leitor (anotações) ---- */
+
+test('tinta: anotar, persistir isolado e reabrir com a anotação; desfazer volta', async () => {
+  const mundo = criarMundo();
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
+  const item = {
+    ref: {name: 'livro.pdf', page: 2, path: '/iso/livro.pdf'},
+    quote: 'f contínua em [a, b]',
+    note: 'rever o teorema',
+    kind: 'note',
+  };
+  const salvo = await estudo.metodos.studyNotesSave({mode: 'add', item});
+  assert.equal(salvo.items.length, 1);
+  assert.equal(salvo.items[0].quote, 'f contínua em [a, b]');
+  /* Fábrica nova sobre o mesmo mundo: a tinta sobrevive à reabertura. */
+  const reaberto = criarMetodosEstudo(depsEstudo(mundo));
+  const lido = await reaberto.metodos.studyNotesRead();
+  assert.ok(lido.items.some((n) => n.quote === 'f contínua em [a, b]'));
+  const removido = await reaberto.metodos.studyNotesSave({
+    mode: 'remove', key: {id: salvo.items[0].id},
+  });
+  assert.ok(removido.undoToken);
+  const desfeito = await reaberto.metodos.studyNotesUndo(removido.undoToken);
+  assert.equal(desfeito.ok, true);
+  assert.ok(desfeito.items.some((n) => n.quote === 'f contínua em [a, b]'));
+});
+
+test('tinta: caminho fora da lista autorizada é recusado com o valor recebido', async () => {
+  const mundo = criarMundo();
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
+  await assert.rejects(
+    estudo.metodos.studyNotesSave({
+      mode: 'add',
+      item: {ref: {name: 'x.pdf', page: 1, path: '/fora/do/cofre.pdf'}, quote: 'q', note: 'n', kind: 'note'},
+    }),
+    /não está na biblioteca autorizada/,
+  );
+});
+
+/* ---- Caderno de revisão e agenda ---- */
+
+test('tinta: salvar sem painel (ref.path vazio) injeta o material autorizado do host e persiste', async () => {
+  const mundo = criarMundo();
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
+  const salvo = await estudo.metodos.studyNotesSave({
+    mode: 'add',
+    item: {ref: {name: '', page: 1, path: ''}, quote: '', note: 'Nota sem painel aberto.', kind: 'note'},
+  });
+  assert.equal(salvo.items.length, 1);
+  assert.equal(salvo.items[0].ref.path, '/iso/livro.pdf');
+  assert.equal(salvo.items[0].ref.name, 'livro.pdf');
+  const relido = await estudo.metodos.studyNotesRead({});
+  assert.deepEqual(relido.items.map((i) => i.note), ['Nota sem painel aberto.']);
+});
+
+test('tinta: sem material autorizado, salvar sem caminho é recusado pelo nome da 1.5.3', async () => {
+  const mundo = criarMundo();
+  const deps = {...depsEstudo(mundo), caminhosAutorizados: () => []};
+  const estudo = criarMetodosEstudo(deps);
+  await assert.rejects(
+    estudo.metodos.studyNotesSave({
+      mode: 'add',
+      item: {ref: {name: '', page: 1, path: ''}, quote: '', note: 'Sem material.', kind: 'note'},
+    }),
+    /não está na biblioteca autorizada desta matéria/,
+  );
+});
+
+test('revisão: item semeado entra na fila, graduar agenda a próxima data', async () => {
+  const mundo = criarMundo();
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
+  const hoje = await estudo.metodos.studyReviewToday();
+  assert.ok(hoje.items.length >= 1);
+  const primeiro = hoje.items[0];
+  assert.equal(typeof primeiro.nextLabel, 'string');
+  const graduado = await estudo.metodos.studyReviewGrade({id: primeiro.id, result: 'bom'});
+  assert.equal(graduado.item.lastResult, 'bom');
+  assert.equal(typeof graduado.explain, 'string');
+  assert.ok(graduado.item.reps >= 1);
+  assert.ok(graduado.nextDue > primeiro.due);
+});
+
+test('revisão: salvar item novo e remover com desfazer', async () => {
+  const mundo = criarMundo();
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
+  const itens = await estudo.metodos.reviewSave({
+    courseId: 'curso-b1', mode: 'add',
+    item: {
+      question: 'Derivada de x^2?', attempt: '2x', solution: '2x', difficulty: '',
+      ref: {name: 'livro.pdf', page: 3, path: '/iso/livro.pdf'},
+    },
+  });
+  assert.ok(Array.isArray(itens) || itens.items);
+  const lista = Array.isArray(itens) ? itens : itens.items;
+  assert.ok(lista.some((n) => n.question === 'Derivada de x^2?'));
+  const removido = await estudo.metodos.reviewRemove({key: lista[lista.length - 1]});
+  assert.ok(removido.undoToken || removido.ok !== false);
+  if (removido.undoToken) {
+    const desfeito = await estudo.metodos.reviewUndoRemoved(removido.undoToken);
+    assert.ok(desfeito.items?.length >= 1 || desfeito.ok === true);
+  }
+});
+
+/* ---- Estatísticas ---- */
+
+test('estatísticas: resumo semeado tem série de 7 dias, totais e cursos', async () => {
+  const mundo = criarMundo();
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
+  const resumo = await estudo.metodos.studyStatsSummary({period: '7'});
+  assert.equal(resumo.series.length, 7);
+  assert.ok(resumo.totals.seconds > 0);
+  assert.ok(resumo.courses.some((c) => c.courseId === 'curso-b1'));
+  assert.equal(typeof resumo.labels.active, 'string');
+  /* Segunda leitura já não semeia de novo: os totais são estáveis. */
+  const deNovo = await estudo.metodos.studyStatsSummary({period: '7'});
+  assert.equal(deNovo.totals.seconds, resumo.totals.seconds);
+});
+
+/* ---- Busca ---- */
+
+test('busca: acha o texto do livro e resolve o destino', async () => {
+  const mundo = criarMundo();
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
+  await estudo.metodos.studyStatsSummary({period: '7'}); // semeia notas de curso via corpus? não: força revisão
+  await estudo.metodos.studyReviewToday();
+  const resultado = await estudo.metodos.studySearch({query: 'funções contínuas', limit: 10});
+  assert.ok(resultado.hits.length >= 1, JSON.stringify(resultado.hits));
+  const resolvido = await estudo.metodos.studySearchResolve({id: resultado.hits[0].id});
+  assert.equal(resolvido.ok, true);
+});
+
+/* ---- Notas do curso ---- */
+
+test('notas do curso: listar semeado, ler, gravar com revisão e conflito nomeado', async () => {
+  const mundo = criarMundo();
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
+  const lista = await estudo.metodos.courseNotesList();
+  assert.ok(lista.length >= 1);
+  const primeira = await estudo.metodos.courseNotesRead(lista[0].rel);
+  assert.match(primeira.content, /./);
+  const gravada = await estudo.metodos.courseNotesWrite(
+    primeira.rel, `${primeira.content}\nNota nova B.7.\n`, primeira.mtime, primeira.revision,
+  );
+  assert.ok(gravada.revision > primeira.revision);
+  await assert.rejects(
+    estudo.metodos.courseNotesWrite(primeira.rel, 'velha', primeira.mtime, primeira.revision),
+    /note\.error\.changed/,
+  );
+  const revelado = await estudo.metodos.courseNotesReveal(primeira.rel);
+  assert.equal(revelado, undefined);
+  assert.deepEqual(mundo.reveladas, [primeira.rel]);
+});
+
+/* ---- Prova sem dicas ---- */
+
+test('prova: gerar sem registro cria a rodada da primeira prova do plano', async () => {
+  const mundo = criarMundo();
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
+  const visao = await estudo.metodos.examRound('generate');
+  assert.equal(visao.phase, 'Tentando');
+  assert.equal(visao.exam.id, 'prova-1');
+  assert.ok(Array.isArray(visao.questions) && visao.questions.length >= 1);
+});
+
+/* ---- Cartões do tutor ---- */
+
+function depsCartao(mundo, extras = {}) {
+  return {
+    invoke: mundo.invoke, nucleos, ajudantes,
+    agora: () => AGORA,
+    sessaoAtual: () => ({sessionId: 'sessao-teste', conversationId: 'sessao-teste'}),
+    cursoAtual: () => CURSO,
+    enviarTextoTutor: async () => ({sent: true, streaming: false}),
+    gravarNotaCurso: async (titulo, conteudo) => mundo.invoke('casca_curso_notas_criar', {
+      rel: `Notas/${titulo}.md`, conteudo,
+    }),
+    temaAtual: () => 'light',
+    ...extras,
+  };
+}
+
+test('cartão quiz: mostrar, responder certo, concluir envia uma vez e persiste', async () => {
+  const mundo = criarMundo();
+  const cartao = criarMetodosCartaoAtividades(depsCartao(mundo));
+  const eventos = [];
+  cartao.assinarCartao((carga) => eventos.push(carga.type));
+  const {id, card} = await cartao.mostrarCartao({
+    kind: 'quiz',
+    args: {
+      question: 'Quanto é 2+2?',
+      options: [{label: '3'}, {label: '4'}],
+      correctAnswer: '4',
+    },
+  });
+  assert.equal(card.answered, false);
+  assert.equal(card.correctIndices, undefined);
+  const respondido = await cartao.metodos.cardAnswer({id, answer: {selected: [2]}});
+  assert.equal(respondido.answered, true);
+  assert.equal(respondido.correct, true);
+  assert.deepEqual(respondido.correctIndices, [2]);
+  const concluido = await cartao.metodos.cardConclude({id});
+  assert.equal(concluido.ok, true);
+  /* Segunda conclusão não reenvia (o núcleo barra). */
+  const deNovo = await cartao.metodos.cardConclude({id});
+  assert.equal(deNovo.ok, false);
+  const reaberto = criarMetodosCartaoAtividades(depsCartao(mundo));
+  const lista = await reaberto.metodos.cardList();
+  assert.equal(lista.length, 1);
+  assert.equal(lista[0].sendState, 'sent');
+  assert.ok(eventos.includes('shown'));
+});
+
+test('cartão de nota: guardar grava no Caderno isolado uma vez só', async () => {
+  const mundo = criarMundo();
+  const cartao = criarMetodosCartaoAtividades(depsCartao(mundo));
+  const {id} = await cartao.mostrarCartaoNota({
+    titulo: 'Limites revistos',
+    conteudo: '# Limites\n\nRever o teorema do valor intermediário.',
+  });
+  const salvo = await cartao.metodos.cardSaveNote({id});
+  assert.equal(salvo.status, 'saved');
+  assert.equal(salvo.saved.rel, 'Notas/Limites revistos.md');
+  assert.ok(mundo.notas.has('Notas/Limites revistos.md'));
+  const deNovo = await cartao.metodos.cardSaveNote({id});
+  assert.equal(deNovo.status, 'saved');
+  assert.equal(mundo.notas.size, 1);
+});
+
+/* ---- Atividades ---- */
+
+test('atividade: publicar a prévia semeada, ler, salvar e reler o estado', async () => {
+  const mundo = criarMundo();
+  const cartao = criarMetodosCartaoAtividades(depsCartao(mundo));
+  const publicados = [];
+  cartao.assinarAtividade((carga) => publicados.push(carga));
+  const escopo = await cartao.metodos.activityScope();
+  const item = await cartao.metodos.activityPublishPreview({
+    scopeRef: escopo.scopeRef, previaId: 'previa-b7-1',
+  });
+  assert.match(item.id, /^act-[0-9a-f]+$/);
+  assert.equal(item.version, 1);
+  assert.equal(publicados.length, 1);
+  assert.equal(publicados[0].status, 'published');
+  /* Documento gravado no protocolo mesa-activity (lockdown + runtime + meta). */
+  const documento = mundo.documentos.get(`${item.id}-v1`);
+  assert.match(documento, /__MESA_ACTIVITY__/);
+  assert.match(documento, /Contador sintético B\.7/);
+  assert.match(documento, /Content-Security-Policy/);
+  const lista = await cartao.metodos.activityList();
+  assert.equal(lista.items.length, 1);
+  const lida = await cartao.metodos.activityRead({
+    id: item.id, version: item.version, scopeRef: item.scopeRef,
+  });
+  assert.equal(lida.spec.title, 'Contador sintético B.7');
+  await cartao.metodos.activityStateSave({
+    id: item.id, version: item.version, hash: item.hash, scopeRef: item.scopeRef,
+    state: {values: {value: 3}, attempt: null},
+  });
+  const estado = await cartao.metodos.activityStateGet({
+    id: item.id, version: item.version, hash: item.hash, scopeRef: item.scopeRef,
+  });
+  assert.deepEqual(estado.state, {values: {value: 3}, attempt: null});
+});
+
+test('atividade: prévia desconhecida e escopo velho são recusados pelo nome', async () => {
+  const mundo = criarMundo();
+  const cartao = criarMetodosCartaoAtividades(depsCartao(mundo));
+  const escopo = await cartao.metodos.activityScope();
+  await assert.rejects(
+    cartao.metodos.activityPublishPreview({scopeRef: escopo.scopeRef, previaId: 'previa-que-nao-existe'}),
+    /não existe mais/,
+  );
+  await assert.rejects(
+    cartao.metodos.activityPublishPreview({scopeRef: 'escopo-velho', previaId: 'previa-b7-1'}),
+    /sessão mudou/,
+  );
+});

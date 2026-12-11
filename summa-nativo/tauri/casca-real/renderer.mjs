@@ -1,6 +1,11 @@
 // @ts-check
 /* Primeiro de propósito (#teto-tempo): a marca de nascimento do renderer sai antes dos módulos pesados. */
 import './src/startup-marks.mjs';
+/* Etapa B.7: publica os núcleos Bend e ajudantes puros para o shim embutido
+   reusar o mesmo código do host (sem reescrever agenda/anotações/estatísticas).
+   Fica antes do main de propósito: qualquer chamada desk.* da inicialização já
+   encontra `globalThis.__summaB7`. */
+import './nucleos-casca.mjs';
 import './src/chat/chat.mjs';
 import './src/pdf/pdf.mjs';
 import './src/ggb.mjs';
