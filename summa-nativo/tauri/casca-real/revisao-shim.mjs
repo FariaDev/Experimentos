@@ -16,6 +16,66 @@ const PRAZO_PADRAO_MS = 120000;
 const STATUS_DO_RENDERER = new Set(['approved', 'edited', 'discarded', 'busy']);
 const MAX_TURNO_CHARS = 4000;
 const MAX_UNIAO_CHARS = 12000;
+const MAX_TURNOS_POR_CONVERSA = 5;
+const MAX_CONVERSAS_NA_LOJA = 5;
+
+/**
+ * Loja em memória das falas do aluno (B16): espelho de
+ * `desk/src/student-turn.mts` da 1.5.3 — últimos 5 turnos por conversa,
+ * LRU de 5 conversas, leitura conta como uso. Sem rede e sem modo de
+ * falha: é a fonte dos turnos do host fiel
+ * (`review-proposal-host.cjs:128`, `turnsOf` padrão). Texto vazio e
+ * conversa sem Caderno (`revisaoPossivel: false`, a aba Livre) não entram.
+ * @returns {{lembrar: (conversaId: unknown, texto: unknown, opcoes?: {revisaoPossivel?: boolean}) => void,
+ *   turnos: (conversaId: unknown) => string[], texto: (conversaId: unknown) => string,
+ *   esquecer: (conversaId?: unknown) => void}}
+ */
+export function criarLojaTurnosAluno() {
+  /** @type {Map<string, string[]>} */
+  const sessoes = new Map();
+  /** @param {unknown} sessao @returns {string} */
+  const chaveSessao = (sessao) => (typeof sessao === 'string' ? sessao : '');
+  /** @param {string} chave @returns {string[] | undefined} */
+  function tocar(chave) {
+    const turnos = sessoes.get(chave);
+    if (!turnos) return undefined;
+    sessoes.delete(chave);
+    sessoes.set(chave, turnos);
+    return turnos;
+  }
+  return {
+    lembrar(conversaId, texto, {revisaoPossivel = true} = {}) {
+      const chave = chaveSessao(conversaId);
+      const valor = typeof texto === 'string' ? texto : '';
+      if (!revisaoPossivel || !chave || !valor.trim()) return;
+      const turnos = sessoes.get(chave) || [];
+      turnos.push(valor);
+      if (turnos.length > MAX_TURNOS_POR_CONVERSA) turnos.splice(0, turnos.length - MAX_TURNOS_POR_CONVERSA);
+      if (!sessoes.has(chave) && sessoes.size >= MAX_CONVERSAS_NA_LOJA) {
+        for (const maisAntiga of sessoes.keys()) {
+          sessoes.delete(maisAntiga);
+          break;
+        }
+      }
+      sessoes.delete(chave);
+      sessoes.set(chave, turnos);
+    },
+    /** @param {unknown} conversaId @returns {string[]} */
+    turnos(conversaId) {
+      const turnos = tocar(chaveSessao(conversaId));
+      return turnos ? [...turnos] : [];
+    },
+    /** @param {unknown} conversaId @returns {string} */
+    texto(conversaId) {
+      return this.turnos(conversaId).join('\n');
+    },
+    /** @param {unknown} [conversaId] */
+    esquecer(conversaId) {
+      if (conversaId === undefined) sessoes.clear();
+      else sessoes.delete(chaveSessao(conversaId));
+    },
+  };
+}
 
 /* Os textos são os dos catálogos fiéis (`review.error.*` e
    `err.bridge.badPayload` em `desk/src/locales/{pt-BR,en}.json`): o host
@@ -98,6 +158,7 @@ function itemPublico(item) {
  * @param {{
  *   escopoAtual: () => EscopoRevisao,
  *   livre?: (escopo: EscopoRevisao) => boolean,
+ *   lojaTurnos?: {turnos: (conversaId: string) => string[]},
  *   turnosDoAluno?: (escopo: EscopoRevisao) => Promise<unknown> | unknown,
  *   normalizarItem: (bruto: any) => any,
  *   salvarItem: (escopo: EscopoRevisao, item: any) => Promise<unknown>,
@@ -217,9 +278,11 @@ export function criarHostRevisao(deps) {
 
   /**
    * Abre o diálogo para o aluno e espera a decisão (o `propose` fiel).
-   * Os turnos do aluno vêm de fora e podem demorar (B16): a falha entra no
-   * log nomeada e a proposta segue com a lista vazia, como na dúvida do
-   * fiel. O prazo e o `watchAbort` só começam DEPOIS da entrega (B12): sem
+   * Os turnos vêm da loja em memória (`lojaTurnos`, B16 fechado): leitura
+   * síncrona sem modo de falha, como o `studentTurns(scope.conversationId)`
+   * padrão do host fiel. Sem loja, o `turnosDoAluno` injetado pode demorar
+   * e a falha entra no log nomeada (caminho dos testes). O prazo e o
+   * `watchAbort` só começam DEPOIS da entrega (B12): sem
    * isso, um prazo vencido durante a busca de turnos respondia `pending`
    * e o diálogo abria fantasma. Sessão trocada durante a busca devolve
    * `pending`/`session` sem entregar nada; sem ouvinte que receba a
@@ -234,11 +297,17 @@ export function criarHostRevisao(deps) {
     if (deps.livre?.(escopo)) throw new Error(texto('review.error.free'));
     if (pendentes.size) return resultadoDoAgente({status: 'busy', reason: 'open'});
     let turnos = [];
-    try {
-      turnos = deps.turnosDoAluno ? await deps.turnosDoAluno(escopo) : [];
-    } catch (erro) {
-      deps.registrarReal('mesa.proporRevisao', `turnos do aluno indisponíveis: ${erro instanceof Error ? erro.message : String(erro)}`);
-      turnos = [];
+    if (deps.lojaTurnos) {
+      /* B16: a loja em memória é a fonte fiel — esta leitura não tem
+         rede nem falha; o `turnosDoAluno` injetado nem é chamado. */
+      turnos = deps.lojaTurnos.turnos(escopo.conversaId);
+    } else {
+      try {
+        turnos = deps.turnosDoAluno ? await deps.turnosDoAluno(escopo) : [];
+      } catch (erro) {
+        deps.registrarReal('mesa.proporRevisao', `turnos do aluno indisponíveis: ${erro instanceof Error ? erro.message : String(erro)}`);
+        turnos = [];
+      }
     }
     /** @type {CamposProposta} */
     let campos;

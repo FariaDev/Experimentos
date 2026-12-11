@@ -255,6 +255,8 @@ function partesDeImagem(payload) {
  *   instrucoesFatos?: () => Record<string, unknown>,
  *   sessaoAtualTutor: () => Promise<any>, trocarSessaoAtual: (descritor: any) => void,
  *   capasDeSessao: (descritor: any) => any,
+ *   turnoRevisavel?: () => boolean,
+ *   lembrarTurnoAluno?: (conversaId: string, texto: string, revisavel: boolean) => void,
  *   recusaRodada?: () => string | Promise<string>}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
  */
@@ -423,6 +425,12 @@ export function criarMetodosTutor(deps) {
         ? await deps.fatosPassividade(payload?.passivityRedo === true) : null;
       const {loja, descricao} = await sessaoCorrenteCompleta();
       const serverId = descricao.id;
+      /* B16: a conversa e o revisável do turno são capturados na entrega,
+         como `studentSession`/`studentCourse` do `tutor-prompt-host.cjs:124`
+         fiel — o aceite guarda a fala crua nesta conversa, não na que
+         estiver aberta quando a resposta voltar. */
+      const conversaDoTurno = String(descricao.path || '');
+      const turnoRevisavel = typeof deps.turnoRevisavel === 'function' ? deps.turnoRevisavel() !== false : true;
       /* MCP `mesa` registrado no envio (antes do primeiro turno da pasta) e
          prompt base no canal de instruções da sessão — os dois canais que a
          1.5.3 abre antes de entregar. Falha de instrução cai no prefixo: o
@@ -475,6 +483,10 @@ export function criarMetodosTutor(deps) {
         return {sent: false, retryable: true, error: `O tutor recusou a mensagem (HTTP ${resposta.status}).`, ...(fatosPassividade ? {passivity: fatosPassividade} : {})};
       }
       contextosEnviados.set(serverId, contexto.chave);
+      /* B16: aceite guardado na loja de turnos do aluno (o `onAccepted` fiel
+         guarda `payload.text` cru, antes do contexto da Mesa; steer incluso,
+         resultado de cartão fora — ele não passa por este prompt). */
+      deps.lembrarTurnoAluno?.(conversaDoTurno, typeof payload?.text === 'string' ? payload.text : '', turnoRevisavel);
       ultimoTurno = {serverId, text: texto, files: imagens, modelo: String(corpo.model || '')};
       /* O contexto só conta como enviado no aceite; a etiqueta da sessão
          ganha o começo da conversa para a biblioteca (o preview do host). */

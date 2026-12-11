@@ -29,7 +29,7 @@ import {criarMedidorDePrevia} from './previsao-shim.mjs';
    diálogo de revisão (nº 9) — três shims irmãos embutidos no bloco clássico. */
 import {criarImpressora} from './impressao-shim.mjs';
 import {contagensDoCorpo, montarAvisosFigura, montarCorpoFigura, montarDocumentoFigura, validarPedidoFigura} from './figura-shim.mjs';
-import {criarHostRevisao} from './revisao-shim.mjs';
+import {criarHostRevisao, criarLojaTurnosAluno} from './revisao-shim.mjs';
 
 const parametros = new URLSearchParams(location.search);
 let idioma = parametros.get('lang') === 'en' ? 'en' : 'pt-BR';
@@ -328,6 +328,11 @@ let sessaoAtualVar = {
 
 /** Geração do escopo de revisão (B14): avança a cada troca de sessão. */
 let geracaoRevisao = 0;
+
+/* Loja em memória das falas do aluno (B16): o prompt principal guarda cada
+   turno aceito (apoio-shim) e o host de revisão lê daqui, sem rede — o
+   espelho do `student-turn.mts` fiel, cuja leitura não tem modo de falha. */
+const lojaTurnosAluno = criarLojaTurnosAluno();
 
 /** @param {any} descritor o descritor público vindo da loja de sessões */
 function trocarSessaoAtual(descritor) {
@@ -823,12 +828,17 @@ function sessaoB7() {
   return tutorLigado() ? sessaoAtualVar.path : (typeof estadoEmMemoria.session === 'string' && estadoEmMemoria.session ? estadoEmMemoria.session : 'sessao-b7');
 }
 
-/* O curso único do porte sintético (B14): a fonte única do `cursoId` do
-   escopo de revisão e do estudo — quando o porte tiver mais de um curso,
-   é aqui que o valor passa a vir do estado. */
+/* O curso aberto (B14): a fonte única do `cursoId` do escopo de revisão
+   e do estudo. A 1.5.3 é multi-curso — o escopo sai de `live.courseId`
+   (`desk/src/boot-host.mts:260`), que `applyCourse` troca ao abrir outra
+   matéria (`desk/course-state-host.cjs:148-151`) — então aqui o valor vem
+   do estado em memória (`courseId` que o renderer salva), com o curso
+   sintético do boot só como reserva quando o estado ainda não nomeou um. */
 /** @returns {{id: string, name: string, pastaCurso: string}} */
 function cursoAtualB7() {
-  return {id: 'curso-b1', name: 'Estudo (B.1)', pastaCurso: ''};
+  const id = typeof estadoEmMemoria?.courseId === 'string' && estadoEmMemoria.courseId ? estadoEmMemoria.courseId : 'curso-b1';
+  const name = typeof estadoEmMemoria?.courseName === 'string' && estadoEmMemoria.courseName ? estadoEmMemoria.courseName : 'Estudo (B.1)';
+  return {id, name, pastaCurso: ''};
 }
 
 /** O escopo vivo da proposta de revisão (`captureActivityScope` fiel). */
@@ -1017,25 +1027,11 @@ function obterHostRevisao() {
     livre: () => ehSessaoLivre(),
     /* B17: os textos do host no idioma da UI, como o `message()` fiel. */
     idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
-    /* As falas do aluno da conversa atual (`studentTurns` fiel): o
-       histórico do serve convertido, só os turnos `user`. O porte não tem
-       loja em memória dessas falas — a busca é a do serve, escopada pela
-       sessão corrente; a falha é nomeada pelo host (B16). */
-    turnosDoAluno: async () => {
-      const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(sessaoAtualVar.id)}/message?limit=100`);
-      const mensagens = converterHistoricoTutor(resposta.payload);
-      /** @type {string[]} */
-      const falas = [];
-      for (const mensagem of /** @type {any[]} */ (mensagens)) {
-        if (mensagem?.role !== 'user') continue;
-        const texto = (Array.isArray(mensagem.content) ? mensagem.content : [])
-          .filter((/** @type {any} */ parte) => parte?.type === 'text')
-          .map((/** @type {any} */ parte) => String(parte.text))
-          .join('');
-        if (texto.trim()) falas.push(texto);
-      }
-      return falas;
-    },
+    /* B16 fechado: as falas vêm da loja em memória (`studentTurns` fiel,
+       leitura síncrona escopada pela conversa do escopo), alimentada no
+       aceite do prompt principal. Nada de busca no serve: falha de rede
+       não apaga tentativa/dificuldade que o aluno realmente escreveu. */
+    lojaTurnos: lojaTurnosAluno,
     normalizarItem: (/** @type {any} */ bruto) => estudo.normalizarItemReview(bruto),
     /* B11: grava e devolve a lista do caderno (o `items` do fiel). */
     salvarItem: (/** @type {any} */ escopo, /** @type {any} */ item) => estudo.salvarItemReview(escopo.cursoId, item),
@@ -2060,6 +2056,12 @@ const deskReal = {
     lerCatalogoTutor, selecaoCorrenteTutor, definirSelecaoTutor, niveisTutor, estadoTutor, usoTutor, metaTutor,
     tradutorTutor, emitirParaRenderer: emitirParaOuvintes, invoke,
     sessaoAtualTutor, trocarSessaoAtual,
+    /* B16: o aceite do prompt guarda a fala crua na loja de turnos; a aba
+       Livre não entra (o `reviewable: studentCourse !== FREE_ID` fiel). */
+    turnoRevisavel: () => !ehSessaoLivre(),
+    lembrarTurnoAluno: (/** @type {string} */ conversaId, /** @type {string} */ texto, /** @type {boolean} */ revisavel) => {
+      lojaTurnosAluno.lembrar(conversaId, texto, {revisaoPossivel: revisavel});
+    },
     abrirRodadaProva: async (examId) => { await obterEstudoB7().abrirRodada(examId); },
     capasDeSessao: (descritor) => {
       const cartao = obterCartaoB7();
