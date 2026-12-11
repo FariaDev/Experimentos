@@ -147,6 +147,16 @@ resto 58).
   inexistente; B4: conjunto autorizado incompleto e nunca limpo.
   Correção provada na fatia 13 (com testes do portão e do caminho
   do cartão); o item só volta a `[x]` com os achados fechados.
+- [~] `test:proof` no CI sem bend: os três runners do workflow
+  (`48840389949`, confirmado no log) não têm o binário `bend` e o
+  passo imprime `bend não encontrado; provas ignoradas` com saída 0
+  — o CI prova só as pernas JS do verificador (escape `@unsafe` e
+  artefato sem fonte), nunca as provas em si. Localmente as provas
+  rodam verdes (`ALL PROOFS CHECK`). Proposta: instalar bun pinado
+  (1.4.2, `oven-sh/setup-bun`) + checkout de `bendlang/bend` no
+  commit pinado da toolchain da 1.5.3 (`9e8d7b79…`) com invólucro
+  `bend` no PATH via `BEND_BIN`, nos três SOs — custo só de minutos
+  de runner. Dono: próximo toque no workflow.
 
 ## GeoGebra (parte GeoGebra)
 
