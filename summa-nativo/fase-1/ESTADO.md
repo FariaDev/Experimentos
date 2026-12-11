@@ -423,3 +423,21 @@ até a resposta dele.
   (leitor) e janela/enquadramento GeoGebra; fatia 16 aguarda merge.
   Próxima: lançar a fatia 13 (ESTADO-CRU + pendings do sidechat; B2 fora,
   já feito pela fatia 18) e depois a fatia 19.
+- 19:05 BRT: ciclo de CI do merge da fatia 11: run 48883298021 (16bf8db)
+  terminou **failure nos três SOs** no passo Testes npm — primeira falha
+  idêntica nos três: teste 170 de `casca-impressao-b11.test.mjs` com
+  `cancelledByParent` ("event loop has already resolved") em cascata.
+  Causa: o timer do prazo do host de revisão é `unref` como no fiel
+  (`review-proposal-host.cjs:203`, paridade de produção mantida); no
+  arquivo de teste, aguardar só esse timer drena o loop sob o timing do
+  CI. Correção só no harness (`3c13ce5`: intervalo referenciado +
+  `after` limpando), sem tocar código de produção. Run seguinte
+  48883944110 (3c13ce5): **success nos três SOs (terminal)**; passo
+  Provas Bend com `ALL PROOFS CHECK` nos três, Windows com o patch e
+  `REQUIRE_BEND=1`, sem tolerância. Suíte local pós-fix: npm 272/272.
+- 19:05 BRT: fatia 15 (gestos do leitor) entregue (`0039e81`, `1d4a0c6`):
+  zoom ⌘=/Ctrl+roda, página escura, girar e sumário provados dos dois
+  lados nos dois temas (28 capturas em capturas-prova-b11f15); modo de
+  prova `leitor` na allowlist de `janela.rs`. Seleção de texto e tinta
+  seguem `[~]`, fora do escopo. Aguardando merge com suíte completa
+  (ordem: 15, depois 16; fatia 13 em curso; janela em curso).
