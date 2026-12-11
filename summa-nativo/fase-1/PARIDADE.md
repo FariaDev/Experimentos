@@ -284,8 +284,15 @@ resto 58).
   a seção da tela é funcional sobre preferências reais (B.6);
   exercitada na B.9 (⌘K/menu por teclado provados) e na B.10 (Tab
   real moveu o foco visível ao campo Buscar — RESULTADO-B10-FINAL
-  §4; DECISÃO B.9 nº 10); auditoria de foco/leitores completa segue
-  para a parte final.
+  §4; DECISÃO B.9 nº 10); auditoria completa na B.11 fatia 16
+  (RESULTADO-B11-FATIA16): DOM/CSS byte-iguais à 1.5.3, ordem de
+  Tab e anel iguais nos dois lados e temas (contraste mínimo do
+  anel 4,94:1), armadilha de modal fecha nos dois motores, árvore
+  AX da principal e da lateral solta com os mesmos nomes;
+  corrigidos título/zoom por janela chamadora (Rust) e título da
+  lateral + rótulos da barra própria no idioma da UI (shim).
+  Leitor de tela real (VoiceOver) e barra própria Win/Linux seguem
+  para a verificação final (Lucas/máquina); o item continua [~].
 
 ## Atualizador e instaladores (parte final)
 

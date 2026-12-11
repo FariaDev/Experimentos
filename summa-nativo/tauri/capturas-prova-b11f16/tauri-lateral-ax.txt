@@ -1,0 +1,206 @@
+JANELAS=3
+JANELA 0 papel=AXWindow titulo=Chat lateral
+AXWindow titulo=Chat lateral desc= ajuda=
+  AXGroup titulo= desc= ajuda=
+    AXGroup titulo= desc= ajuda=
+      AXScrollArea titulo= desc= ajuda=
+        AXWebArea titulo= desc=Chat lateral ajuda=
+          AXMenu titulo= desc= ajuda=
+          AXMenu titulo= desc= ajuda=
+          AXMenu titulo= desc= ajuda=
+          AXMenu titulo= desc= ajuda=
+          AXGroup titulo=Chat lateral desc=Chat lateral ajuda=
+            AXHeading titulo=Chat lateral OpenCode Sempre por cima ligado desc= ajuda=
+              AXStaticText titulo= desc= ajuda=
+              AXStaticText titulo= desc= ajuda=
+              AXImage titulo=Sempre por cima ligado desc=Sempre por cima ligado ajuda=Sempre por cima ligado
+            AXButton titulo=Chat lateral novo desc=Chat lateral novo ajuda=Chat lateral novo (o atual fica guardado)
+            AXPopUpButton titulo=Mais opções do chat lateral desc=Mais opções do chat lateral ajuda=Mais opções
+            AXButton titulo=Trazer de volta à Mesa desc=Trazer de volta à Mesa ajuda=Trazer de volta à Mesa
+            AXButton titulo=Fechar o chat lateral desc=Fechar o chat lateral ajuda=Fechar o chat lateral
+            AXMenu titulo=Mais opções do chat lateral desc=Mais opções do chat lateral ajuda=
+              AXMenuItem titulo=Ver o contexto copiado desc= ajuda=Ver o contexto que foi copiado da sessão principal
+              AXMenuItem titulo=Soltar em outra janela desc= ajuda=
+              AXMenuItem titulo=Sempre por cima Ligada desc= ajuda=
+            AXGroup titulo= desc= ajuda=
+              AXGroup titulo=Você desc=Você ajuda=
+                AXGroup titulo= desc= ajuda=
+                  AXStaticText titulo= desc= ajuda=
+                AXGroup titulo= desc= ajuda=
+                  AXStaticText titulo= desc= ajuda=
+                AXButton titulo=Copiar sua pergunta desc=Copiar sua pergunta ajuda=Copiar sua pergunta
+              AXGroup titulo=OpenCode desc=OpenCode ajuda=
+                AXGroup titulo= desc= ajuda=
+                  AXStaticText titulo= desc= ajuda=
+                AXGroup titulo= desc= ajuda=
+                  AXStaticText titulo= desc= ajuda=
+                AXGroup titulo= desc= ajuda=
+                  AXStaticText titulo= desc= ajuda=
+                AXButton titulo=Copiar resposta desc=Copiar resposta ajuda=Copiar resposta
+                AXButton titulo=Levar ao tutor desc=Levar ao tutor ajuda=Põe esta resposta no rascunho do tutor, como citação, sem enviar
+            AXGroup titulo= desc= ajuda=
+            AXGroup titulo= desc= ajuda=
+            AXImage titulo=Fora da sessão principal desc=Fora da sessão principal ajuda=Fora da sessão principal
+            AXStaticText titulo= desc= ajuda=
+            AXButton titulo=Atualizar contexto desc=Atualizar contexto ajuda=Recopiar os trechos recentes da sessão principal, os PDFs abertos e a questão ativa para o
+            AXTextArea titulo=Mensagem no chat lateral desc=Mensagem no chat lateral ajuda=
+              AXGroup titulo= desc= ajuda=
+                AXStaticText titulo= desc= ajuda=
+            AXPopUpButton titulo=Anexar desc=Anexar ajuda=Anexar (⌘V)
+            AXButton titulo=Enviar mensagem desc=Enviar mensagem ajuda=
+  AXButton titulo= desc= ajuda=
+  AXButton titulo= desc= ajuda=
+    AXGroup titulo= desc= ajuda=
+  AXButton titulo= desc= ajuda=
+  AXStaticText titulo= desc= ajuda=
+JANELA 1 papel=AXWindow titulo=Summa — Cálculo ILucas
+AXWindow titulo=Summa — Cálculo ILucas desc= ajuda=
+  AXGroup titulo= desc= ajuda=
+  AXButton titulo= desc= ajuda=
+  AXButton titulo= desc= ajuda=this button also has an action to zoom the window
+    AXGroup titulo= desc= ajuda=
+  AXButton titulo= desc= ajuda=
+  AXStaticText titulo= desc= ajuda=
+JANELA 2 papel=AXMenuBar titulo=
+AXMenuBar titulo= desc= ajuda=
+  AXMenuBarItem titulo=Apple desc= ajuda=
+    AXMenu titulo= desc= ajuda=
+      AXMenuItem titulo=About This Mac desc= ajuda=
+      AXMenuItem titulo=System Information desc= ajuda=
+      AXMenuItem titulo= desc= ajuda=
+      AXMenuItem titulo=System Settings… desc= ajuda=
+      AXMenuItem titulo=App Store desc= ajuda=
+      AXMenuItem titulo= desc= ajuda=
+      AXMenuItem titulo=Recent Items desc= ajuda=
+        AXMenu titulo= desc= ajuda=
+          AXMenuItem titulo=Applications desc= ajuda=
+          AXMenuItem titulo=Claude Duet.app desc= ajuda=
+          AXMenuItem titulo=Show “Claude Duet.app” in Finder desc= ajuda=
+          AXMenuItem titulo=Finder.app desc= ajuda=
+          AXMenuItem titulo=Show “Finder.app” in Finder desc= ajuda=
+          AXMenuItem titulo=Safari.app desc= ajuda=
+          AXMenuItem titulo=Show “Safari.app” in Finder desc= ajuda=
+          AXMenuItem titulo=Summa Nativo Tauri.app desc= ajuda=
+          AXMenuItem titulo=Show “Summa Nativo Tauri.app” in Finder desc= ajuda=
+          AXMenuItem titulo=Summa Nativo Tauri.app desc= ajuda=
+          AXMenuItem titulo=Show “Summa Nativo Tauri.app” in Finder desc= ajuda=
+          AXMenuItem titulo=Summa Nativo Tauri.app desc= ajuda=
+          AXMenuItem titulo=Show “Summa Nativo Tauri.app” in Finder desc= ajuda=
+          AXMenuItem titulo=Summa.app desc= ajuda=
+          AXMenuItem titulo=Show “Summa.app” in Finder desc= ajuda=
+          AXMenuItem titulo=System Settings.app desc= ajuda=
+          AXMenuItem titulo=Show “System Settings.app” in Finder desc= ajuda=
+          AXMenuItem titulo=WhatsApp.app desc= ajuda=
+          AXMenuItem titulo=Show “WhatsApp.app” in Finder desc= ajuda=
+          AXMenuItem titulo=Xournal++.app desc= ajuda=
+          AXMenuItem titulo=Show “Xournal++.app” in Finder desc= ajuda=
+          AXMenuItem titulo= desc= ajuda=
+          AXMenuItem titulo=Documents desc= ajuda=
+          AXMenuItem titulo=C03 desc= ajuda=
+          AXMenuItem titulo=Show “C03” in Finder desc= ajuda=
+          AXMenuItem titulo=Chat — TwoStrangers.html desc= ajuda=
+          AXMenuItem titulo=Show “Chat — TwoStrangers.html” in Finder desc= ajuda=
+          AXMenuItem titulo=Creed - Adonis ＂Hollywood＂ Creed Entrance HD Scene [VnJ0DwXAjls].mp4 desc= ajuda=
+          AXMenuItem titulo=Show “Creed - Adonis ＂Hollywood＂ Creed Entrance HD Scene [VnJ0DwXAjls].mp4” in Finder desc= ajuda=
+          AXMenuItem titulo=csv desc= ajuda=
+          AXMenuItem titulo=Show “csv” in Finder desc= ajuda=
+          AXMenuItem titulo=howtoread-keshav.pdf desc= ajuda=
+          AXMenuItem titulo=Show “howtoread-keshav.pdf” in Finder desc= ajuda=
+          AXMenuItem titulo=Proposta de IC - Agente proativo para estudantes.pdf desc= ajuda=
+          AXMenuItem titulo=Show “Proposta de IC - Agente proativo para estudantes.pdf” in Finder desc= ajuda=
+          AXMenuItem titulo=Proposta de IC análise ponto a ponto e preparação para o Jonas.pdf desc= ajuda=
+          AXMenuItem titulo=Show “Proposta de IC análise ponto a ponto e preparação para o Jonas.pdf” in Finder desc= ajuda=
+          AXMenuItem titulo=ssstwitter.com_1796515550807.mp4 desc= ajuda=
+          AXMenuItem titulo=Show “ssstwitter.com_1796515550807.mp4” in Finder desc= ajuda=
+          AXMenuItem titulo=ssstwitter.com_1796663275743.mp4 desc= ajuda=
+          AXMenuItem titulo=Show “ssstwitter.com_1796663275743.mp4” in Finder desc= ajuda=
+          AXMenuItem titulo=ssstwitter.com_1796663438977.mp4 desc= ajuda=
+          AXMenuItem titulo=Show “ssstwitter.com_1796663438977.mp4” in Finder desc= ajuda=
+          AXMenuItem titulo= desc= ajuda=
+          AXMenuItem titulo=Servers desc= ajuda=
+          AXMenuItem titulo=Macintosh HD desc= ajuda=
+          AXMenuItem titulo= desc= ajuda=
+          AXMenuItem titulo=Clear Menu desc= ajuda=
+      AXMenuItem titulo= desc= ajuda=
+      AXMenuItem titulo=Force Quit… desc= ajuda=
+      AXMenuItem titulo=Force Quit Summa Nativo Tauri desc= ajuda=
+      AXMenuItem titulo= desc= ajuda=
+      AXMenuItem titulo=Sleep desc= ajuda=
+      AXMenuItem titulo=Restart… desc= ajuda=
+      AXMenuItem titulo=Restart desc= ajuda=
+      AXMenuItem titulo=Shut Down… desc= ajuda=
+      AXMenuItem titulo=Shut Down desc= ajuda=
+      AXMenuItem titulo= desc= ajuda=
+      AXMenuItem titulo=Lock Screen desc= ajuda=
+      AXMenuItem titulo=Log Out Lucas Faria Aguiar… desc= ajuda=
+      AXMenuItem titulo=Log Out Lucas Faria Aguiar desc= ajuda=
+      AXMenuItem titulo= desc= ajuda=
+  AXMenuBarItem titulo=Summa Nativo Tauri desc= ajuda=
+    AXMenu titulo= desc= ajuda=
+      AXMenuItem titulo=Sobre a Summa desc= ajuda=
+      AXMenuItem titulo=Configurações… desc= ajuda=
+      AXMenuItem titulo= desc= ajuda=
+      AXMenuItem titulo=Hide Summa Nativo Tauri desc= ajuda=
+      AXMenuItem titulo=Hide Others desc= ajuda=
+      AXMenuItem titulo=Show All desc= ajuda=
+      AXMenuItem titulo= desc= ajuda=
+      AXMenuItem titulo=Sair da Summa desc= ajuda=
+      AXMenuItem titulo=Quit and Keep Windows desc= ajuda=
+  AXMenuBarItem titulo=Editar desc= ajuda=
+    AXMenu titulo= desc= ajuda=
+      AXMenuItem titulo=Desfazer desc= ajuda=
+      AXMenuItem titulo=Refazer desc= ajuda=
+      AXMenuItem titulo= desc= ajuda=
+      AXMenuItem titulo=Copiar desc= ajuda=
+      AXMenuItem titulo=Recortar desc= ajuda=
+      AXMenuItem titulo=Colar desc= ajuda=
+      AXMenuItem titulo=Selecionar tudo desc= ajuda=
+      AXMenuItem titulo= desc= ajuda=
+      AXMenuItem titulo=Writing Tools desc= ajuda=
+        AXMenu titulo= desc= ajuda=
+          AXMenuItem titulo=Show Writing Tools desc= ajuda=
+          AXMenuItem titulo= desc= ajuda=
+          AXMenuItem titulo=Proofread desc= ajuda=
+          AXMenuItem titulo=Rewrite desc= ajuda=
+          AXMenuItem titulo= desc= ajuda=
+          AXMenuItem titulo=Make Friendly desc= ajuda=
+          AXMenuItem titulo=Make Professional desc= ajuda=
+          AXMenuItem titulo=Make Concise desc= ajuda=
+          AXMenuItem titulo= desc= ajuda=
+          AXMenuItem titulo=Summarize desc= ajuda=
+          AXMenuItem titulo=Create Key Points desc= ajuda=
+          AXMenuItem titulo=Make List desc= ajuda=
+          AXMenuItem titulo=Make Table desc= ajuda=
+          AXMenuItem titulo= desc= ajuda=
+          AXMenuItem titulo=Compose… desc= ajuda=
+      AXMenuItem titulo= desc= ajuda=
+      AXMenuItem titulo=AutoFill desc= ajuda=
+        AXMenu titulo= desc= ajuda=
+          AXMenuItem titulo=Contact… desc= ajuda=
+          AXMenuItem titulo=Passwords… desc= ajuda=
+          AXMenuItem titulo=Credit Card… desc= ajuda=
+      AXMenuItem titulo=Start Dictation… desc= ajuda=
+      AXMenuItem titulo=Emoji & Symbols desc= ajuda=
+  AXMenuBarItem titulo=Estudar desc= ajuda=
+    AXMenu titulo= desc= ajuda=
+      AXMenuItem titulo=Conferir Xournal++ desc= ajuda=
+      AXMenuItem titulo=Conferir GeoGebra desc= ajuda=
+      AXMenuItem titulo=Alternar tutor desc= ajuda=
+      AXMenuItem titulo=Parar desc= ajuda=
+  AXMenuBarItem titulo=Visualizar desc= ajuda=
+    AXMenu titulo= desc= ajuda=
+      AXMenuItem titulo=Buscar ações… desc= ajuda=
+      AXMenuItem titulo= desc= ajuda=
+      AXMenuItem titulo=Recarregar desc= ajuda=
+      AXMenuItem titulo=Tela cheia desc= ajuda=
+  AXMenuBarItem titulo=Janela desc= ajuda=
+    AXMenu titulo= desc= ajuda=
+      AXMenuItem titulo=Minimize desc= ajuda=
+      AXMenuItem titulo=Zoom desc= ajuda=
+      AXMenuItem titulo= desc= ajuda=
+      AXMenuItem titulo=Close Window desc= ajuda=
+      AXMenuItem titulo=Close All desc= ajuda=
+      AXMenuItem titulo= desc= ajuda=
+      AXMenuItem titulo=Bring All to Front desc= ajuda=
+NOS=200
+

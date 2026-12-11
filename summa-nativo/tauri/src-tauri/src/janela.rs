@@ -16,11 +16,12 @@ pub const ESCALAS: [f64; 5] = [0.9, 1.0, 1.1, 1.25, 1.5];
 /// prova (B.11 fatia 6), da passividade com mtime (B.11 fatia 10), da
 /// recusa de rodada (B.11 fatia 10), do atalho/menu do GeoGebra
 /// (B.11 fatia 14), da peça publicada (B.11 fatia 12), do executor
-/// (B.11 fatia 11) e dos gestos do leitor (B.11 fatia 15): o valor de
+/// (B.11 fatia 11), dos gestos do leitor (B.11 fatia 15) e da auditoria
+/// de acessibilidade (B.11 fatia 16): o valor de
 /// `SUMMA_NATIVO_LADO_PROVA` (`lado`, `detach`, `passividade`, `prova`,
-/// `passividade2`, `rodada`, `ggb`, `peca12`, `figura11`, `revisao11` ou
-/// `leitor`), ou vazio fora de prova. O shim clica os botões reais da
-/// casca nesse modo.
+/// `passividade2`, `rodada`, `ggb`, `peca12`, `figura11`, `revisao11`,
+/// `leitor` ou `acess16`), ou vazio fora de prova. O shim clica os
+/// botões reais da casca nesse modo.
 #[tauri::command]
 pub fn casca_lado_prova() -> String {
     lado_prova_de(std::env::var("SUMMA_NATIVO_LADO_PROVA").ok())
@@ -33,7 +34,7 @@ pub fn casca_lado_prova() -> String {
 /// de costura inerte.
 pub fn lado_prova_de(valor: Option<String>) -> String {
     match valor.unwrap_or_default().trim() {
-        valor @ ("lado" | "detach" | "passividade" | "prova" | "passividade2" | "rodada" | "ggb" | "peca12" | "figura11" | "revisao11" | "leitor") => {
+        valor @ ("lado" | "detach" | "passividade" | "prova" | "passividade2" | "rodada" | "ggb" | "peca12" | "figura11" | "revisao11" | "leitor" | "acess16") => {
             valor.to_string()
         }
         _ => String::new(),
@@ -153,6 +154,35 @@ pub fn casca_sidechat_fechar(app: AppHandle) -> Result<bool, String> {
     }
 }
 
+/// Rótulo da janela principal da casca.
+pub const ROTULO_PRINCIPAL: &str = "principal";
+
+/// A janela que um comando de casca deve afetar, dado o rótulo de quem
+/// chamou (B.11 fatia 16): o título e o zoom são por janela, como o
+/// `webFrame.setZoomFactor` e o título da página são por webContents
+/// na 1.5.3 — a lateral solta é a única outra janela viva, e comando
+/// dela não pode pintar na principal. Qualquer outro chamador vale a
+/// principal (o comportamento anterior a esta fatia).
+pub fn rotulo_para_comando(rotulo_chamador: &str) -> &'static str {
+    if rotulo_chamador == ROTULO_LATERAL {
+        ROTULO_LATERAL
+    } else {
+        ROTULO_PRINCIPAL
+    }
+}
+
+/// A janela afetada pelo comando: a do chamador quando ela é a lateral
+/// solta; senão a principal (com o fallback de `janela_principal`).
+fn janela_do_comando(
+    app: &AppHandle,
+    rotulo_chamador: &str,
+) -> Result<tauri::WebviewWindow, String> {
+    if let Some(janela) = app.get_webview_window(rotulo_para_comando(rotulo_chamador)) {
+        return Ok(janela);
+    }
+    janela_principal(app)
+}
+
 /// A janela da casca: a rotulada `principal` ou a primeira que existir.
 fn janela_principal(app: &AppHandle) -> Result<tauri::WebviewWindow, String> {
     if let Some(janela) = app.get_webview_window("principal") {
@@ -165,8 +195,10 @@ fn janela_principal(app: &AppHandle) -> Result<tauri::WebviewWindow, String> {
 }
 
 /// Título nativo da janela (o texto que o Dock e `Cmd+Tab` mostram).
+/// Vale para a janela que chamou (B.11 fatia 16): a lateral solta
+/// recebe o título do painel dela, a principal o "Summa — matéria".
 #[tauri::command]
-pub fn casca_titulo(app: AppHandle, titulo: String) -> Result<(), String> {
+pub fn casca_titulo(app: AppHandle, janela: tauri::Window, titulo: String) -> Result<(), String> {
     let limpo = titulo.trim();
     if limpo.is_empty() || limpo.len() > 200 {
         return Err(format!(
@@ -174,7 +206,7 @@ pub fn casca_titulo(app: AppHandle, titulo: String) -> Result<(), String> {
             limpo.len()
         ));
     }
-    janela_principal(&app)?
+    janela_do_comando(&app, janela.label())?
         .set_title(limpo)
         .map_err(|e| format!("casca_titulo: recebido título {limpo:?}; esperado janela aceitando: {e}"))
 }
@@ -191,9 +223,9 @@ pub fn escala_valida(escala: f64) -> Result<f64, String> {
 }
 
 #[tauri::command]
-pub fn casca_zoom(app: AppHandle, escala: f64) -> Result<f64, String> {
+pub fn casca_zoom(app: AppHandle, janela: tauri::Window, escala: f64) -> Result<f64, String> {
     let escala = escala_valida(escala)?;
-    janela_principal(&app)?
+    janela_do_comando(&app, janela.label())?
         .set_zoom(escala)
         .map_err(|e| format!("casca_zoom: recebido escala {escala}; esperado webview aceitando: {e}"))?;
     Ok(escala)
@@ -393,6 +425,16 @@ pub fn casca_pdf_soltado_validar(caminho: String) -> Result<SoltoValidado, Strin
 #[cfg(test)]
 mod testes_janela {
     use super::*;
+
+    #[test]
+    fn comando_de_titulo_e_zoom_respeita_a_janela_chamadora() {
+        /* B.11 fatia 16: título/zoom são por janela (como na 1.5.3);
+           só a lateral solta desvia da principal. */
+        assert_eq!(rotulo_para_comando(ROTULO_LATERAL), ROTULO_LATERAL);
+        assert_eq!(rotulo_para_comando(ROTULO_PRINCIPAL), ROTULO_PRINCIPAL);
+        assert_eq!(rotulo_para_comando("outra-janela"), ROTULO_PRINCIPAL);
+        assert_eq!(rotulo_para_comando(""), ROTULO_PRINCIPAL);
+    }
 
     #[test]
     fn escala_so_aceita_as_cinco_da_acessibilidade() {
