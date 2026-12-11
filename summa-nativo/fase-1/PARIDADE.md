@@ -96,7 +96,7 @@ resto 58).
   exportar já real na B.3).
 - [x] Modo livre e modelos gratuitos (free-*): marca completa com
   política/cauda (B.8).
-- [x] Sidechat e passividade (detecção de inatividade). Dono:
+- [~] Sidechat e passividade (detecção de inatividade). Dono:
   **B.11** (porte normal, revisão do Duet 08:25 UTC) — fatia 5 da
   B.11: janela lateral no Tauri com conversa própria no fake
   determinístico, contexto anexado uma vez e escopo conferido a
@@ -110,7 +110,12 @@ resto 58).
   porte nos dois temas: lateral anexado, lateral solto (foto de
   tela) e aviso de passividade no dock de contexto
   (`tauri/capturas/*b11f5*.png`, conferidas uma a uma;
-  `RESULTADO-B11-FATIA5.md` DECISÃOs nº 21–29).
+  `RESULTADO-B11-FATIA5.md` DECISÃOs nº 21–29). Volta a `[~]` pela
+  revisão do Duet de 14:25 UTC: falta o chip "OpenCode" no
+  cabeçalho do lateral do porte (par a refazer nos dois temas),
+  o botão do pino some na janela solta (DECISÃO nº 25; correção
+  na fatia seguinte, com par), e faltam o comando de stat do
+  `mtime` do `.xopp` (nº 27) e a recusa `roundsLocked` (nº 28).
 
 ## GeoGebra (parte GeoGebra)
 
@@ -385,6 +390,12 @@ Para o Lucas levar à Summa; no porte o comportamento fiel vale já.
   recapturado igual; registrado por ordem do Duet (revisão de
   12:30 UTC) para a Summa corrigir a fixture na origem.
 
+- **Store do lateral em arquivo novo**: o porte persiste o
+  sidechat em `sidechats.json` (DECISÃO B.11 nº 23, aceita pelo
+  Duet como implementação em 14:25 UTC). Na transferência, a
+  Summa decide se o nome entra no produto ou se converge para
+  o store atual.
+
 ## Lacunas de verificação (não são diferenças; precisam de prova)
 
 Regra (b) do Duet: item só sai de `[~]` para `[x]` quando provado.
@@ -420,11 +431,14 @@ Regra (b) do Duet: item só sai de `[~]` para `[x]` quando provado.
 O MARCO "Etapa B FECHADA" foi rejeitado: o critério é paridade 1:1
 e restam `[~]`/`[ ]` e visíveis pendentes. A Etapa B segue aberta
 como B.11, uma fatia por vez, com suíte do orquestrador em cada
-merge. Contagem item a item (**46 `[x]`, 14 `[~]`, 0 `[ ]`**;
-B8#10 fechou na fatia 6 da B.11):
+merge. Contagem item a item (**44 `[x]`, 16 `[~]`, 0 `[ ]`**;
+B8#10 fechou na fatia 6; B8#9 e o sidechat voltaram a `[~]` pela
+revisão do Duet de 14:25 UTC):
 checkboxes das seções de área mais os sub-itens nomeados desta
 seção, cada item uma vez, atribuído à parte de origem (o sidechat
-conta uma só vez, na B.11). B7#2 voltou a `[~]` pelo bookkeeping
+conta uma só vez, na B.11). B8#9 e o sidechat voltaram a `[~]`
+pela revisão do Duet de 14:25 UTC (dependem das DECISÃOs nº 6–10,
+27 e 28 e do chip/pino visíveis). B7#2 voltou a `[~]` pelo bookkeeping
 da revisão do Duet de 12:30 UTC, até o julgamento da DECISÃO
 nº 12; B9#2, B9#3 e B9#5 são sub-itens dos `[~]` de geometria
 (seção Casca) e de notify (seção Configuração), com dono
@@ -486,14 +500,19 @@ são trabalho da B.11:
   resumo e NENHUM dos dois lados mostra bolha (o histórico fiel pula o
   registro); par nos dois temas dos dois lados
   (`153-b11-compactacao-*` × `casca-b11-compactacao-*`) + integração.
-  B8#9 catálogo MCP `mesa` completo — **[x]** (fatia 2): as 17 ferramentas
+  B8#9 catálogo MCP `mesa` completo — **[~]** (fatia 2): as 17 ferramentas
   da sessão principal da 1.5.3 (`mesaTools` de `summa-mcp/tools.mjs:362-391`)
   registradas na mesma ordem com descrições byte-iguais às dos guias fiéis
   (conferidas contra `/tmp/summa-nativo-ref` na fatia); gating `BOOK_ONLY`/
   `PDF_ONLY`/concessões espelhado. Prova: `casca-mesa-b11.test.mjs` (lista +
   uma chamada por ferramenta contra o fake da ponte). Executor da janela
   por ferramenta fica nas DECISÃOs B.11 nº 6–10 de
-  `tauri/RESULTADO-B11-FATIA2.md`.
+  `tauri/RESULTADO-B11-FATIA2.md`. Volta a `[~]` pela revisão do
+  Duet de 14:25 UTC: o executor por ferramenta está incompleto
+  (nº 6 screenshots do medidor, nº 7 runtime de peças, nº 8 figura
+  do plot, nº 9 diálogo de revisão, nº 10 ler_pdf completo,
+  ler_caderno e ler_livro) — trabalho de porte nas fatias
+  seguintes da B.11, não diferença aceita.
   B8#10 captura da prova — **[x]** (fatias 2 e 6): sessão nova com
   `roundExamId` abre a rodada escopada (`eligible + start` fiel),
   `generate` pergunta ao tutor isolado em estágios, `capture` registra

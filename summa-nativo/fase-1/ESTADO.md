@@ -1,6 +1,6 @@
 # ESTADO — summa-nativo fase 1 (retomada rápida)
 
-Atualizado em 2026-12-11 ~11:20 BRT pelo orquestrador. Um contexto novo
+Atualizado em 2026-12-11 ~11:40 BRT pelo orquestrador. Um contexto novo
 retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
 ## Onde estamos
@@ -161,6 +161,30 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
   Próximo passo: tentativa do par da confirmação do lado fiel
   (DECISÃO nº 12) por outro caminho; o restante dos [~] é
   verificação final em máquina do Lucas/outra máquina.
+- Revisão do Duet de 14:25 UTC (fatia 7 em andamento, sem parar):
+  fatias 5 e 6 aceitas; CI só vale no resultado terminal do run.
+  Ordem depois da fatia 7: fatia 8 = chip "OpenCode" no lateral +
+  pino visível na janela solta, com par nos dois temas (sidechat
+  voltou a [~] por isso, e também por nº 27/28); fatia 9 = nº 30
+  (fakes do OpenCode e em estágios saem de
+  `~/Library/Caches/summa-nativo/fakes/` para dentro de
+  `summa-nativo/`; o CI NÃO roda `npm test` hoje, só `npm ci` +
+  build — MARCOs devem dizer isso); fatia 10 = nº 27+28 (comando
+  de stat de leitura para o `mtime` do `.xopp`; recusa
+  `roundsLocked`); depois nº 6–10 (PNG no medidor, runtime de
+  peças, figura do plot, diálogo de `propor_revisao`,
+  ler_pdf/ler_caderno/ler_livro completos). B8#9 voltou a [~]
+  (depende de nº 6–10). Costuras de prova inertes sem a variável
+  (`SUMMA_NATIVO_CASCA_PDF`, `SUMMA_NATIVO_LADO_PROVA`,
+  `SUMMA_NATIVO_ARXIV_BASE`; nº 13/14/15 aceitas como lacuna de
+  método, dono verificação final) e a prova de que o caminho de
+  produção da indexação não exibe o anfitrião (nº 16, aceita só
+  na prova) entram como testes na fatia 8. Aceitas como
+  implementação: nº 21, 22, 23 (`sidechats.json` registrado em
+  "Correções para depois"), 26; nº 24 aceita a janela dedicada
+  com o par da solta da fatia 5; nº 25 vira correção de visível
+  na fatia 8; nº 11 fechada pela fatia 6; nº 30 rejeitada (vai
+  para o repo); nº 12 aguarda a fatia 7, B7#2 segue [~].
 - B.8 resto do chat/hosts: MESCLADA (4bafc95+d90361f+9e8a649+
   bb4a280, merge 4349bde): SSE completo com reconexão, MCP mesa,
   anexos reais, sessões/biblioteca, retry com revert, compactação
