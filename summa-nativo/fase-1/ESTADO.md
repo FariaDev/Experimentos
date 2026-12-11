@@ -28,8 +28,12 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
 ## Subagente ativo
 
-- (nenhum neste instante; B.3 é lançado logo após o MARCO da B.2 e este
-  arquivo é atualizado com task/worktree dele.)
+- B.3 (tutor/chat): task `2fe84d44-d56a-4d41-83ea-61af6eb1b3a9`,
+  worktree `/Users/would/.t3/worktrees/Experimentos/t3-06c264cc-a24a7b662a4d3835`,
+  branch `t3/06c264cc`, a partir de `deefde6`. Escopo: connect +
+  providers/status reais no formato, um turno em streaming
+  determinístico isolado (sem provider real), capturas lado a lado,
+  regressão zero, RESULTADO-B3.md.
 
 ## Próximos passos (Etapa B, na ordem do inventário)
 
