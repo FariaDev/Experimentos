@@ -1431,6 +1431,9 @@ mod test_costuras_inertes {
             "passividade2",
             "rodada",
             "ggb",
+            "peca12",
+            "figura11",
+            "revisao11",
             "leitor",
         ] {
             assert_eq!(lado_prova_de(Some(modo.to_string())), modo);
