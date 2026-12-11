@@ -15,6 +15,7 @@
 
 import {HOST_CSS, RUNTIME_SCRIPT} from './activity-page-script.mjs';
 import {LOCKDOWN_SCRIPT} from './activity-lockdown-script.mjs';
+import {normalizarPeca} from './peca-shim.mjs';
 
 /** SHA-256 hex (a chave da sessão do cartão e o hash do documento). */
 const sha256HexTexto = (texto) => {
@@ -91,8 +92,8 @@ function textoSpec(valor, campo, max, {allowEmpty = false} = {}) {
   return allowEmpty ? valor : valor.trim();
 }
 
-/** Porta de `normalizeSpec` (activity-store.cjs), sem o campo `peca` do quadro:
-    peça/roteiro do tutor é a DECISÃO B.7 nº 3. */
+/** Porta de `normalizeSpec` (activity-store.cjs), com o campo `peca` do
+    quadro (`normalizarPeca` de peca-shim.mjs, B.11 fatia 12 nº 7). */
 function normalizarSpecAtividade(bruto) {
   if (!ehObjetoCartao(bruto)) throw invalido('spec', bruto, 'objeto');
   const spec = {
@@ -103,14 +104,16 @@ function normalizarSpecAtividade(bruto) {
     css: textoSpec(bruto.css === undefined ? '' : bruto.css, 'css', MAX_CSS_SPEC, {allowEmpty: true}),
     js: textoSpec(bruto.js === undefined ? '' : bruto.js, 'js', MAX_JS_SPEC, {allowEmpty: true}),
     katex: bruto.katex === true,
+    ...(bruto.peca === undefined ? {} : {peca: normalizarPeca(bruto.peca)}),
     ...(bruto.kind === 'visualizacao' ? {kind: 'visualizacao'} : {}),
     ...(bruto.charts === true ? {charts: true} : {}),
   };
-  if (spec.html.trim() === '' && spec.js.trim() === '') {
+  if (!spec.peca && spec.html.trim() === '' && spec.js.trim() === '') {
     throw new Error('A atividade precisa de html ou js: os dois vieram vazios.');
   }
   const bytes = bytesUtf8(spec.title) + bytesUtf8(spec.objective) + bytesUtf8(spec.alternativeMarkdown)
-    + bytesUtf8(spec.html) + bytesUtf8(spec.css) + bytesUtf8(spec.js);
+    + bytesUtf8(spec.html) + bytesUtf8(spec.css) + bytesUtf8(spec.js)
+    + (spec.peca ? bytesUtf8(JSON.stringify(spec.peca)) : 0);
   if (bytes > MAX_SPEC_BYTES) {
     throw new Error(`A atividade tem ${bytes} bytes e passa do teto de ${MAX_SPEC_BYTES}.`);
   }
@@ -142,28 +145,40 @@ const CSP_ATIVIDADE = [
 /* As tags de estilo e de script são montadas por concatenação: o literal
    no fonte casaria com o scanner de CSS inline do vite e fecharia o bloco
    do shim no casca.html gerado. */
-/** Porta do ramo sem peça de `buildActivityDocument` (activity-document.cjs). */
-function montarDocumentoAtividade(spec, {id, version, hash, theme = 'system', accent = 'graphite'}, cssTema) {
+/** Porta dos dois ramos de `buildActivityDocument` (activity-document.cjs):
+    com `spec.peca` o corpo é o roteiro do kit (`opcoes.corpoPeca`) e a folha é
+    a do roteiro; sem peça, o html do modelo entra como string. */
+function montarDocumentoAtividade(spec, {id, version, hash, theme = 'system', accent = 'graphite'}, cssTema, opcoes = {}) {
   const themeName = theme === 'dark' || theme === 'light' ? theme : 'system';
-  return `<!doctype html>
-<html lang="pt-BR" data-theme="${themeName}">
+  const abreScript = '<scr' + 'ipt>'; const fechaScript = '</scr' + 'ipt>';
+  const abreEstilo = '<sty' + 'le>'; const fechaEstilo = '</sty' + 'le>';
+  const comPeca = !!spec.peca;
+  if (comPeca && (typeof opcoes.corpoPeca !== 'function' || typeof opcoes.cssPeca !== 'function')) {
+    throw new Error('A peça não foi montada: o runtime de peças (peca-shim) não está ligado ao documento.');
+  }
+  const cabeca = `<!doctype html>
+<html lang="${comPeca && opcoes.idioma === 'en' ? 'en' : 'pt-BR'}" data-theme="${themeName}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="${escaparHtml(CSP_ATIVIDADE)}">
-${'<scr' + 'ipt>'}${LOCKDOWN_SCRIPT}${'</scr' + 'ipt>'}
-${'<scr' + 'ipt>'}window.__MESA_ACTIVITY__=${JSON.stringify({v: 1, id, version, hash})};${'</scr' + 'ipt>'}
-${'<scr' + 'ipt>'}${RUNTIME_SCRIPT}${'</scr' + 'ipt>'}
+${abreScript}${LOCKDOWN_SCRIPT}${fechaScript}
+${abreScript}window.__MESA_ACTIVITY__=${JSON.stringify({v: 1, id, version, hash})};${fechaScript}
+${abreScript}${RUNTIME_SCRIPT}${fechaScript}
 <title>${escaparHtml(spec.title)}</title>
 ${'<sty' + 'le id="mesa-theme">'}${escaparEstiloInline(cssTema)}${'</sty' + 'le>'}
-${'<sty' + 'le>'}${HOST_CSS}${'</sty' + 'le>'}
-${'<sty' + 'le>'}${escaparEstiloInline(spec.css)}${'</sty' + 'le>'}
+${abreEstilo}${HOST_CSS}${fechaEstilo}
+${abreEstilo}${escaparEstiloInline(comPeca ? opcoes.cssPeca() : spec.css)}${fechaEstilo}
 </head>
 <body>
-<div id="mesa-activity-root"></div>
-${'<scr' + 'ipt>'}window.__MESA_ACTIVITY_HTML__=${escaparScriptInline(JSON.stringify(spec.html))};${'</scr' + 'ipt>'}
-${'<scr' + 'ipt>'}(function(){var root=document.getElementById('mesa-activity-root');var html=window.__MESA_ACTIVITY_HTML__;try{delete window.__MESA_ACTIVITY_HTML__;}catch(error){window.__MESA_ACTIVITY_HTML__=undefined;}if(root&&typeof html==='string')root.innerHTML=html;})();${'</scr' + 'ipt>'}
-${'<scr' + 'ipt>'}${escaparScriptInline(spec.js)}${'</scr' + 'ipt>'}
+`;
+  if (comPeca) {
+    return `${cabeca}${opcoes.corpoPeca(spec.peca)}\n</body>\n</html>`;
+  }
+  return `${cabeca}<div id="mesa-activity-root"></div>
+${abreScript}window.__MESA_ACTIVITY_HTML__=${escaparScriptInline(JSON.stringify(spec.html))};${fechaScript}
+${abreScript}(function(){var root=document.getElementById('mesa-activity-root');var html=window.__MESA_ACTIVITY_HTML__;try{delete window.__MESA_ACTIVITY_HTML__;}catch(error){window.__MESA_ACTIVITY_HTML__=undefined;}if(root&&typeof html==='string')root.innerHTML=html;})();${fechaScript}
+${abreScript}${escaparScriptInline(spec.js)}${fechaScript}
 </body>
 </html>`;
 }
@@ -419,7 +434,9 @@ function criarMetodosCartaoAtividades(deps) {
     const id = `act-${sha256HexTexto(`${escopo.conversationId}\u0000${toolCallId || entrada.previaId || ''}\u0000${hash}`).slice(0, 16)}`;
     const versao = Math.max(0, ...store.items.filter((n) => n.id === id).map((n) => n.version)) + 1;
     const tema = deps.temaAtual?.() || 'system';
-    const documento = montarDocumentoAtividade(spec, {id, version: versao, hash, theme: tema}, ajudantes.documentThemeCss(tema, 'graphite'));
+    const documento = montarDocumentoAtividade(spec, {id, version: versao, hash, theme: tema}, ajudantes.documentThemeCss(tema, 'graphite'), {
+      corpoPeca: deps.montarCorpoPeca, cssPeca: deps.cssRoteiroPeca, idioma: deps.idiomaAtividade?.(),
+    });
     await deps.invoke('casca_atividade_doc_gravar', {id, versao, html: documento});
     const item = {
       id, version: versao, hash,

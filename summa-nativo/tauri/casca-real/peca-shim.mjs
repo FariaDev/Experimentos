@@ -1,0 +1,307 @@
+// @ts-check
+/* Runtime de peças do tutor (B.11 fatia 12, DECISÃO nº 7): porta de
+   `desk/activity-store.cjs` (normalizePeca), `desk/activity-piece.cjs`
+   (pickPiecePayload/pickPieceViewPayload/hashOf), do miolo de
+   `desk/activity-preview.cjs` (checkPiece/inspectPiece) e de
+   `desk/activity-document.cjs` (roteiroBody) sobre o kit vendorizado
+   (`src/quadro/kit-roteiro/`, byte-fiel). As fábricas do kit são puras
+   (estruturas/gravar/inspecionar/medidas), então criar/ver peça executam o
+   roteiro de verdade no executor, sem janela oculta: mesma gravação dupla,
+   mesmos avisos e bloqueios da 1.5.3. A lib clássica do documento é a
+   montagem fiel de `libRoteiro()` (fábricas por toString + núcleo Bend),
+   embutida inline no documento em vez de servida por `mesa-activity://`
+   (transporte do porte; o resultado visível é o mesmo). */
+
+import {estruturas} from './src/quadro/kit-roteiro/estruturas.mjs';
+import {gravador} from './src/quadro/kit-roteiro/gravar.mjs';
+import {inspecionar} from './src/quadro/kit-roteiro/inspecionar.mjs';
+import {palco} from './src/quadro/kit-roteiro/palco.mjs';
+import {pergunta} from './src/quadro/kit-roteiro/pergunta.mjs';
+import {transporte} from './src/quadro/kit-roteiro/transporte.mjs';
+import {QUADRO_CORE_TEXTO, CSS_ROTEIRO, TEXTOS_ROTEIRO_PT, TEXTOS_ROTEIRO_EN} from './peca-lib-gerada.mjs';
+import {sha256HexTexto} from './cartao-atividades-shim.mjs';
+
+const MAX_TITULO_PECA = 160;
+const MAX_ROTEIRO_PECA = 32768;
+
+/** `describeReceived` fiel (`src/error-detail.mjs`), recorte de strings longas. */
+function valorRecebido(valor) {
+  if (valor === null || valor === undefined) return String(valor);
+  if (typeof valor === 'string') return /^[\x20-\x7E]*$/.test(valor) ? JSON.stringify(valor) : `string(${valor.length})`;
+  if (['number', 'boolean', 'bigint'].includes(typeof valor)) return String(valor);
+  if (typeof valor === 'function') return 'function';
+  if (Array.isArray(valor)) return `array(${valor.length})`;
+  if (typeof valor !== 'object') return typeof valor;
+  const chaves = Object.keys(valor);
+  return chaves.length ? `{${chaves.join(', ')}}` : '{}';
+}
+
+/** Mensagem fiel de campo inválido (`err.activity.field`). */
+function erroCampoPeca(campo, valor, esperado) {
+  return new Error(`Atividade: ${campo} recebeu ${valorRecebido(valor)}; esperado ${esperado}.`);
+}
+
+const ehObjetoPeca = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && [Object.prototype, null].includes(Object.getPrototypeOf(v));
+
+/** Texto obrigatório com o teto e o formato do host (`requireString`). */
+function textoPeca(valor, campo, max, {allowEmpty = false} = {}) {
+  const esperado = `string(${allowEmpty ? 0 : 1}..${max})`;
+  if (typeof valor !== 'string' || valor.length > max || (!allowEmpty && valor.trim() === '')) {
+    throw erroCampoPeca(campo, valor, esperado);
+  }
+  return valor;
+}
+
+/** Porta 1:1 de `normalizePeca` (activity-store.cjs). */
+export function normalizarPeca(bruto) {
+  if (!ehObjetoPeca(bruto)) throw erroCampoPeca('peca', bruto, 'object');
+  if (bruto.kit !== 'roteiro') throw erroCampoPeca('peca.kit', bruto.kit, `'roteiro'`);
+  if (!Array.isArray(bruto.codigo) || bruto.codigo.length < 1 || bruto.codigo.length > 400) {
+    throw erroCampoPeca('peca.codigo', bruto.codigo, 'string[1..400]');
+  }
+  if (!ehObjetoPeca(bruto.entradas) || Object.keys(bruto.entradas).length > 16) {
+    throw erroCampoPeca('peca.entradas', bruto.entradas, '{[name]: {valor: string, rotulo: string}} (0..16)');
+  }
+  const entradas = Object.fromEntries(Object.entries(bruto.entradas).map(([nome, entrada]) => {
+    if (!nome.trim() || nome.length > 80) throw erroCampoPeca('peca.entradas', nome, 'key(1..80)');
+    if (!ehObjetoPeca(entrada)) throw erroCampoPeca(`peca.entradas.${nome}`, entrada, '{valor: string, rotulo: string}');
+    return [nome, {
+      valor: textoPeca(entrada.valor, `peca.entradas.${nome}.valor`, 512, {allowEmpty: true}),
+      rotulo: textoPeca(entrada.rotulo, `peca.entradas.${nome}.rotulo`, 80),
+    }];
+  }));
+  return {
+    kit: 'roteiro',
+    titulo: textoPeca(bruto.titulo, 'peca.titulo', MAX_TITULO_PECA),
+    arquivo: textoPeca(bruto.arquivo, 'peca.arquivo', MAX_TITULO_PECA),
+    linguagem: textoPeca(bruto.linguagem, 'peca.linguagem', 80),
+    codigo: Array.from(bruto.codigo, (linha, indice) => textoPeca(linha, `peca.codigo[${indice}]`, 512, {allowEmpty: true})),
+    entradas,
+    roteiro: textoPeca(bruto.roteiro, 'peca.roteiro', MAX_ROTEIRO_PECA),
+  };
+}
+
+/** Id seguro de atividade (`isSafeId` fiel). */
+export const idAtividadeSeguro = (v) => typeof v === 'string' && /^act-[a-z0-9][a-z0-9-]{2,63}$/.test(v);
+
+/** Spec canônica mínima do pick fiel para o paramsHash (`canonicalSpec`). */
+function specCanonicoPeca(titulo, alternativa, peca) {
+  return JSON.stringify({
+    title: titulo, objective: titulo, alternativeMarkdown: alternativa,
+    html: '', css: '', js: '', katex: false, peca,
+  });
+}
+
+/**
+ * Porta de `pickPiecePayload` (activity-piece.cjs).
+ * @param {any} bruto @returns {{spec: any, toolCallId: string, callRef: string, paramsHash: string, activityId: string}}
+ */
+export function montarPayloadPeca(bruto) {
+  const activityId = typeof bruto?.pecaId === 'string' ? bruto.pecaId : (bruto?.pecaId ?? '');
+  if (activityId !== '' && !idAtividadeSeguro(activityId)) {
+    throw erroCampoPeca('pecaId', activityId, 'act-[a-z0-9-]{3,64}');
+  }
+  const peca = normalizarPeca(bruto);
+  const spec = {
+    title: peca.titulo, objective: peca.titulo,
+    alternativeMarkdown: textoPeca(bruto?.alternativeMarkdown, 'alternativeMarkdown', 8000),
+    html: '', css: '', js: '', katex: false, peca,
+  };
+  const toolCallId = typeof bruto?.toolCallId === 'string' ? bruto.toolCallId.slice(0, 160) : '';
+  const callRef = typeof bruto?.callRef === 'string' ? bruto.callRef.slice(0, 80) : '';
+  const paramsHash = 'sha256:' + sha256HexTexto(`peca\n${specCanonicoPeca(spec.title, spec.alternativeMarkdown, peca)}\n${activityId}`);
+  return {spec, toolCallId, callRef, paramsHash, activityId: String(activityId)};
+}
+
+/**
+ * Porta de `pickPieceViewPayload` (activity-piece.cjs), com a mesma leitura
+ * das entradas embutidas da definição inline.
+ * @param {any} bruto
+ */
+export function montarPayloadVerPeca(bruto) {
+  if (!ehObjetoPeca(bruto) && !(bruto && typeof bruto === 'object')) {
+    throw erroCampoPeca('ver_peca', bruto, 'objeto com pecaId ou peca');
+  }
+  const inlineSource = bruto.peca && typeof bruto.peca === 'object' && !Array.isArray(bruto.peca)
+    ? bruto.peca
+    : (bruto.roteiro !== undefined || bruto.codigo !== undefined || bruto.titulo !== undefined ? bruto : null);
+  const entradasBrutas = bruto.entradas;
+  /** @type {Record<string, string>} */
+  const entradas = {};
+  const embutidasComoDefinicao = inlineSource === bruto && entradasBrutas && typeof entradasBrutas === 'object'
+    && Object.values(entradasBrutas).some((v) => v && typeof v === 'object');
+  if (entradasBrutas !== undefined && !embutidasComoDefinicao) {
+    if (!entradasBrutas || typeof entradasBrutas !== 'object' || Array.isArray(entradasBrutas)) {
+      throw erroCampoPeca('entradas', entradasBrutas, 'objeto de strings');
+    }
+    for (const [chave, valor] of Object.entries(entradasBrutas)) {
+      if (typeof valor !== 'string' || valor.length > 512) {
+        throw erroCampoPeca(`entradas.${chave}`, valor, 'string de até 512 caracteres');
+      }
+      entradas[chave] = valor;
+    }
+  }
+  if (inlineSource) {
+    const peca = normalizarPeca(inlineSource);
+    const alternativa = textoPeca(inlineSource.alternativeMarkdown || inlineSource.titulo || 'Peça', 'alternativeMarkdown', 8000);
+    return {
+      pecaId: '', entradas,
+      spec: {title: peca.titulo, objective: peca.titulo, alternativeMarkdown: alternativa, html: '', css: '', js: '', katex: false, peca},
+      theme: bruto.tema ?? bruto.theme, width: bruto.largura ?? bruto.width,
+    };
+  }
+  const pecaId = typeof bruto.pecaId === 'string' ? bruto.pecaId.trim() : '';
+  if (!idAtividadeSeguro(pecaId)) {
+    throw erroCampoPeca('pecaId', bruto.pecaId, 'act-[a-z0-9-]{3,64}');
+  }
+  return {pecaId, spec: null, entradas, theme: bruto.tema ?? bruto.theme, width: bruto.largura ?? bruto.width};
+}
+
+/** Rótulos do kit no idioma (`textosRoteiro` fiel). */
+export function textosRoteiroShim(idioma) {
+  return {...(idioma === 'en' ? TEXTOS_ROTEIRO_EN : TEXTOS_ROTEIRO_PT)};
+}
+
+const escaparHtmlPeca = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const escaparScriptPeca = (v) => String(v).replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\u0021--');
+
+/** `jsonSize` fiel (activity-messages.mjs). */
+function tamanhoJsonPeca(value) {
+  try {
+    const text = JSON.stringify(value);
+    if (typeof text !== 'string') return Infinity;
+    if (typeof TextEncoder === 'function') return new TextEncoder().encode(text).byteLength;
+    return unescape(encodeURIComponent(text)).length;
+  } catch {
+    return Infinity;
+  }
+}
+
+let libRoteiroCache = null;
+/** A lib clássica do documento: fábricas do kit por toString + núcleo Bend. */
+export function montarLibRoteiro() {
+  if (libRoteiroCache) return libRoteiroCache;
+  const exportDefault = /\bexport\s*\{\s*(\w+)\s+as default\s*\};\s*$/;
+  if (!exportDefault.test(QUADRO_CORE_TEXTO)) throw new Error('quadroview.core.js: expected a default export');
+  const nucleoClassico = QUADRO_CORE_TEXTO.replace(exportDefault, 'return $1;');
+  const fabricas = [estruturas, gravador, inspecionar, palco, pergunta, transporte, tamanhoJsonPeca]
+    .map((fabrica) => fabrica.toString()).join('\n');
+  libRoteiroCache = `(() => {
+  'use strict';
+  ${fabricas}
+  const core = (() => { ${nucleoClassico} })();
+  window.summaQuadroRoteiro = (def, roteiro, textos) => {
+    const elementos = estruturas(textos);
+    const stage = palco();
+    const gravar = gravador(elementos, stage.medidas, textos);
+    transporte(document.getElementById('mesa-activity-root'), {...def, roteiro}, {
+      gravar, palco: stage, inspecionar: inspecionar(gravar, stage.medirArvore, textos, elementos.mensagem),
+      clampStep: core.clampStep, pergunta: pergunta(elementos.mensagem, core.askStep), textos, mensagem: elementos.mensagem, mesa: window.mesa,
+      jsonSize: tamanhoJsonPeca, maxStateBytes: 16384
+    });
+  };
+})();`;
+  return libRoteiroCache;
+}
+
+/** Porta de `markupRoteiro` (documento.cjs). */
+function marcarRoteiro(textos) {
+  const t = textos; const esc = escaparHtmlPeca;
+  return `<section class="qr" aria-labelledby="qr-titulo">
+  <header class="qr-head"><h1 id="qr-titulo" data-r="titulo"></h1><small data-r="arquivo"></small></header>
+  <div class="qr-transporte">
+    <button type="button" data-r="play">${esc(t.rodar)}</button>
+    <button type="button" data-r="prev" aria-label="${esc(t.anterior)}" title="${esc(t.anterior)}">←</button>
+    <button type="button" data-r="next" aria-label="${esc(t.proximo)}" title="${esc(t.proximo)}">→</button>
+    <div class="qr-scrub" data-r="scrub" role="slider" aria-valuemin="1" tabindex="0" aria-label="${esc(t.scrub)}"></div>
+    <span class="qr-read" data-r="read"></span>
+    <button type="button" class="qr-ask" data-r="ask">${esc(t.perguntar)}</button>
+  </div>
+  <div class="qr-grid">
+    <div class="qr-code" data-r="code" aria-label="${esc(t.codigo)}"></div>
+    <div class="qr-col">
+      <svg class="qr-stage" data-r="stage" role="img"><g data-camada="0"></g><g data-camada="1"></g><g data-camada="2"></g></svg>
+      <div class="qr-row">
+        <div class="qr-pilha" data-r="pilha" hidden></div>
+        <div class="qr-vars" data-r="vars"></div>
+      </div>
+      <p class="qr-nota" data-r="nota" aria-live="polite"></p>
+      <div class="qr-entradas" data-r="entradas"><button type="button" data-primary data-r="fork">${esc(t.aplicar)}</button></div>
+    </div>
+  </div>
+</section>`;
+}
+
+/** Porta de `roteiroBody`: marcação + lib + montagem com a definição do modelo. */
+export function montarCorpoPeca(peca, idioma) {
+  const textos = textosRoteiroShim(idioma);
+  const {roteiro, ...definicao} = peca;
+  const args = JSON.stringify(JSON.stringify(definicao));
+  const mount = `window.summaQuadroRoteiro(JSON.parse(${args}), (\n${roteiro}\n), ${JSON.stringify(textos)});`;
+  const abre = '<scr' + 'ipt>'; const fecha = '</scr' + 'ipt>';
+  return `<div id="mesa-activity-root">${marcarRoteiro(textos)}</div>\n${abre}${escaparScriptPeca(montarLibRoteiro())}${fecha}\n${abre}${escaparScriptPeca(mount)}${fecha}`;
+}
+
+/** A função do roteiro a partir do texto da peça (expressão, como no documento). */
+function funcaoRoteiro(texto) {
+  // eslint-disable-next-line no-new-func
+  return new Function(`return (${texto});`)();
+}
+
+/**
+ * Executa o roteiro duas vezes no kit puro e devolve o resultado de
+ * `inspectPiece` sem a captura (passos, avisos, quadros, entradas).
+ * @param {any} peca @param {Record<string, string>} entradasBrutas @param {string} idioma
+ */
+export function inspecionarRoteiro(peca, entradasBrutas, idioma) {
+  const textos = textosRoteiroShim(idioma);
+  const valores = Object.fromEntries(Object.entries(peca.entradas || {}).map(([nome, entrada]) => [nome, entrada.valor]));
+  for (const [nome, valor] of Object.entries(entradasBrutas || {})) valores[nome] = valor;
+  const elemento = estruturas(textos);
+  const estagio = palco();
+  const gravar = gravador(elemento, estagio.medidas, textos);
+  const inspetor = inspecionar(gravar, estagio.medirArvore, textos, elemento.mensagem);
+  const definicao = {titulo: peca.titulo, codigo: peca.codigo, roteiro: funcaoRoteiro(peca.roteiro)};
+  let resultado;
+  try {
+    resultado = inspetor.analisar(definicao, valores);
+  } catch (erro) {
+    const recebido = erro instanceof Error ? erro.message : String(erro);
+    throw new Error(`A peça retornou ${recebido}; esperadas duas gravações idênticas de 1 a 400 passos.`);
+  }
+  const avisos = resultado.avisos;
+  return {
+    passos: resultado.passos, avisos, quadros: resultado.quadros, entradas: valores,
+    bloqueante: avisos.some((aviso) => aviso?.bloqueante === true),
+  };
+}
+
+/**
+ * `checkPiece` fiel: inspeciona e recusa com os avisos bloqueantes juntos.
+ * @param {any} peca @param {Record<string, string>} entradas @param {string} idioma
+ */
+export function verificarRoteiro(peca, entradas, idioma) {
+  const resultado = inspecionarRoteiro(peca, entradas, idioma);
+  if (resultado.bloqueante) {
+    const motivos = resultado.avisos.filter((aviso) => aviso.bloqueante).map((aviso) => aviso.texto).join('; ');
+    throw new Error(`A peça não foi publicada por aviso bloqueante: ${motivos}`);
+  }
+  return resultado.passos;
+}
+
+/** Métodos do runtime de peças com idioma injetado. */
+export function criarMetodosPeca(deps = {}) {
+  const idioma = () => (deps.idioma?.() === 'en' ? 'en' : 'pt-BR');
+  return {
+    normalizarPeca,
+    montarPayloadPeca,
+    montarPayloadVerPeca,
+    textosRoteiro: () => textosRoteiroShim(idioma()),
+    montarLibRoteiro,
+    cssRoteiro: () => CSS_ROTEIRO,
+    montarCorpoPeca: (peca) => montarCorpoPeca(normalizarPeca(peca), idioma()),
+    inspecionarRoteiro: (bruta, entradas = {}) => inspecionarRoteiro(normalizarPeca(bruta), entradas, idioma()),
+    verificarRoteiro: (bruta, entradas = {}) => verificarRoteiro(normalizarPeca(bruta), entradas, idioma()),
+  };
+}
+
