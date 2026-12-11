@@ -1,0 +1,136 @@
+// @ts-check
+/* Prova GUI do porte na B.11 fatia 3 (bundle .app, HOME/casca isolados):
+   caderno (B7a: fila do dia/badge "vencendo hoje" com a semente idêntica à
+   da 1.5.3) e importar (B7#2: estante → Adicionar pelo seam do diálogo →
+   montagem por títulos → Confirmar → livro na estante).
+   Uso: node scripts/provar-tauri-b11f3.mjs <caderno|importar> <claro|escuro> */
+import {spawn, execFile} from 'node:child_process';
+import {cpSync, existsSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
+import {promisify} from 'node:util';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+import {gerarPdfSintetico} from './gerar-pdf-sintetico.mjs';
+import {escreverSementeRevisao, sementeRevisao} from './semente-b11f3.mjs';
+
+const execFileP = promisify(execFile);
+const cenario = process.argv[2];
+const tema = process.argv[3] === 'escuro' ? 'escuro' : 'claro';
+if (cenario !== 'caderno' && cenario !== 'importar') {
+  throw new Error(`uso: provar-tauri-b11f3.mjs <caderno|importar> <claro|escuro>; recebido ${cenario}`);
+}
+const RAIZ = path.dirname(fileURLToPath(import.meta.url));
+const BASE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b11f3-prova');
+const SAIDA = path.join(BASE, `casca-b11f3-${tema}`);
+const APP_NOVO = path.join(BASE, 'SummaTauriB11F3.app');
+const BUNDLE = path.join(
+  process.env.HOME || '', 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos',
+  'Summa Nativo Tauri.app',
+);
+const BIN = path.join(APP_NOVO, 'Contents/MacOS/summa-nativo-tauri');
+const VIRGEM = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b7-prova/virgem');
+const PDF_IMPORTAR = path.join(BASE, 'importado-teste.pdf');
+
+/* Frações de clique calibradas nas fotos (ajustadas vendo estante-antes). */
+const FRAC_ADICIONAR = ['0.618', '0.332'];
+const FRAC_CONFIRMAR = ['0.334', '0.412'];
+
+/** @param {number} ms @returns {Promise<void>} */
+const esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** @param {number} pid @returns {Promise<string>} */
+function geometriaJanela(pid) {
+  return new Promise((resolve, reject) => {
+    execFile('swift', [path.join(RAIZ, 'janela.swift'), String(pid)], (erro, saida) => {
+      if (erro) return reject(erro);
+      const texto = String(saida).trim();
+      if (!texto) return reject(new Error(`janela.swift: nenhuma janela do pid ${pid}`));
+      resolve(texto);
+    });
+  });
+}
+
+/** @param {number} pid @param {string} destino @returns {Promise<void>} */
+async function fotografar(pid, destino) {
+  mkdirSync(path.dirname(destino), {recursive: true});
+  const [wid] = (await geometriaJanela(pid)).split(/\s+/);
+  await execFileP('screencapture', ['-x', '-o', '-l', wid, destino]);
+  console.log(`foto: ${destino}`);
+}
+
+/** @param {number} pid @param {...string} operacoes @returns {Promise<void>} */
+function gestos(pid, ...operacoes) {
+  return new Promise((resolve, reject) => {
+    execFile('swift', [path.join(RAIZ, 'gestos.swift'), String(pid), ...operacoes], (erro, _saida, stderr) => {
+      if (erro) reject(new Error(`gestos falhou: ${stderr}`));
+      else resolve();
+    });
+  });
+}
+
+if (!existsSync(BUNDLE)) throw new Error(`bundle ausente: ${BUNDLE} (tauri build --bundles app antes)`);
+rmSync(APP_NOVO, {recursive: true, force: true});
+cpSync(BUNDLE, APP_NOVO, {recursive: true});
+writeFileSync(PDF_IMPORTAR, gerarPdfSintetico());
+
+const semente = sementeRevisao();
+const runtime = path.join(BASE, `casca-${tema}`);
+rmSync(runtime, {recursive: true, force: true});
+cpSync(VIRGEM, runtime, {recursive: true});
+escreverSementeRevisao(path.join(runtime, 'estudo'), semente);
+console.log(`semente B7a: hoje=${semente.hoje} vencendoHoje=${semente.vencendoHoje}`);
+
+const homeIso = path.join(BASE, `home-${tema}`);
+const ambiente = {
+  ...process.env,
+  HOME: homeIso,
+  TMPDIR: path.join(BASE, `tmp-${tema}`),
+  SUMMA_NATIVO_CASCA: '1',
+  SUMMA_NATIVO_CASCA_DIR: runtime,
+  SUMMA_NATIVO_TEMA: tema,
+  SUMMA_NATIVO_CASCA_PDF: PDF_IMPORTAR,
+};
+mkdirSync(homeIso, {recursive: true});
+mkdirSync(ambiente.TMPDIR, {recursive: true});
+const filho = spawn(BIN, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+const log = [];
+filho.stderr.on('data', (pedaco) => log.push(String(pedaco)));
+filho.stdout.on('data', (pedaco) => log.push(String(pedaco)));
+
+/** @param {...string} operacoes @returns {Promise<void>} */
+async function tocar(...operacoes) {
+  await gestos(filho.pid, ...operacoes);
+}
+
+async function derrubar() {
+  try { filho.kill('SIGKILL'); } catch { /* já saiu */ }
+  await esperar(400);
+}
+
+try {
+  const limiteJanela = Date.now() + 45000;
+  for (;;) {
+    try {
+      const geo = await geometriaJanela(filho.pid).catch(() => '');
+      if (geo) break;
+    } catch { /* janela ainda não abriu */ }
+    if (Date.now() > limiteJanela) throw new Error(`janela não apareceu; log: ${log.join('').slice(-600)}`);
+    await esperar(500);
+  }
+  await esperar(3500);
+
+  if (cenario === 'caderno') {
+    await tocar('click', '0.227', '0.070', 'wait', '3000');
+    await fotografar(filho.pid, path.join(SAIDA, `casca-b11f3-caderno-${tema}.png`));
+  } else {
+    await tocar('click', '0.410', '0.070', 'wait', '2500');
+    await fotografar(filho.pid, path.join(SAIDA, `casca-b11f3-estante-antes-${tema}.png`));
+    await tocar('click', ...FRAC_ADICIONAR, 'wait', '8000');
+    await fotografar(filho.pid, path.join(SAIDA, `casca-b11f3-confirmacao-${tema}.png`));
+    await tocar('click', ...FRAC_CONFIRMAR, 'wait', '3000');
+    await fotografar(filho.pid, path.join(SAIDA, `casca-b11f3-estante-depois-${tema}.png`));
+  }
+} finally {
+  await derrubar();
+}
+console.log(`id do livro importado (sha256 do PDF): conferir em ${runtime}/livros`);

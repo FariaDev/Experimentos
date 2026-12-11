@@ -139,6 +139,30 @@ async function sha256Hex(bytes) {
   return [...new Uint8Array(resumo)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/* Identificador do arXiv (porta de `idDoArxiv`, desk/src/livros/arxiv.cjs):
+   só o arXiv vira endereço — o texto colado nunca baixa outra coisa. */
+const ARXIV_NOVO = /^\d{4}\.\d{4,5}(?:v\d+)?$/;
+const ARXIV_VELHO = /^[a-z]+(?:-[a-z]+)*(?:\.[A-Z]{2})?\/\d{7}(?:v\d+)?$/;
+
+/** @param {unknown} texto @returns {string|null} */
+function idDoArxiv(texto) {
+  let s = String(texto ?? '').trim().replace(/^arxiv:\s*/i, '');
+  if (/^(?:https?:\/\/)?(?:www\.|export\.)?arxiv\.org\//i.test(s)) {
+    let url;
+    try { url = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`); } catch { return null; }
+    const m = /^\/(?:abs|pdf|html)\/(.+?)(?:\.pdf)?\/?$/.exec(url.pathname);
+    if (!m) return null;
+    try { s = decodeURIComponent(m[1]); } catch { return null; }
+  }
+  return ARXIV_NOVO.test(s) || ARXIV_VELHO.test(s) ? s : null;
+}
+
+/** Nome do arquivo sem a última extensão (o `basename` sem `extname` do host fiel). */
+function semExtensao(nome) {
+  const i = nome.lastIndexOf('.');
+  return i > 0 ? nome.slice(0, i) : nome;
+}
+
 const ehIdLivro = (id) => typeof id === 'string' && /^[a-f0-9]{64}$/.test(id);
 const semNumero = (texto) => String(texto || '').replace(/^\s*\d+\.\d+(?:[.):])?\s*/, '').trim();
 const normalizarFrase = (texto) => texto.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -323,6 +347,11 @@ function criarMetodosLivros(deps) {
   }
 
   let semeando = null;
+  /* Importação em curso e montagem aguardando confirmação (porta do
+     `ocupando`/`pendente` de livros-host.cjs, em memória do processo). */
+  let importando = false;
+  /** @type {{id:string,bytes:Uint8Array,indice:any,capa:string|null}|null} */
+  let pendente = null;
   async function garantirLivroSemeado() {
     const ids = await invoke('casca_livros_listar');
     if (ids.length) return ids;
@@ -356,7 +385,7 @@ function criarMetodosLivros(deps) {
       }
     }
     livros.sort((a, b) => a.titulo.localeCompare(b.titulo));
-    return {livros, pendente: null};
+    return {livros, pendente: confirmacaoPendente()};
   }
 
   async function livrosAbrir(id) {
@@ -923,26 +952,107 @@ function criarMetodosLivros(deps) {
     return estadoTutorLivro(novo);
   }
 
-  /* ---- importar (diálogo real; indexador fora do recorte) ---- */
+  /* ---- importar (porta de livros-host.cjs `importarDe`/`confirmar`):
+     sha256 vira o id; livro já montado conclui sem reindexar; montagem por
+     títulos espera o Confirmar/Cancelar da estante; o índice restaurado de
+     uma montagem anterior (sem PDF/capa) é reaproveitado como lá. ---- */
 
-  async function livrosImportar() {
-    const escolhido = deps.escolherPdf ? await deps.escolherPdf() : null;
-    if (!escolhido) return {estado: 'cancelado'};
-    /* DECISÃO B.7 nº 2: o indexador (extração de blocos/caixas do PDF) é a
-       fatia dos Livros; aqui o arquivo escolhido não vira livro inventado. */
+  function confirmacaoPendente() {
+    if (!pendente) return null;
     return {
-      estado: 'erro',
-      erro: 'indexador: extração do índice fora do recorte da B.7 (livro sintético semeado na estante).',
+      id: pendente.id,
+      titulo: pendente.indice.titulo,
+      secoes: pendente.indice.secoes,
+      marcadoresRecusados: pendente.indice.marcadoresRecusados === true,
     };
   }
 
-  async function livrosImportarArxiv(_texto) {
-    /* DECISÃO B.7 nº 2: download do arXiv (rede) fora do recorte. */
-    return {estado: 'invalido'};
+  async function existeLivroCompleto(id) {
+    try {
+      await lerIndiceBruto(id);
+      const capa = await invoke('casca_livro_ler', {id, nome: 'capa.png'});
+      const pdf = await invoke('casca_livro_ler', {id, nome: 'livro.pdf'});
+      return Boolean(capa && pdf);
+    } catch {
+      return false;
+    }
   }
 
-  async function livrosConfirmar(_id, _aceito) {
-    return {estado: 'cancelado'};
+  async function publicarLivroImportado(candidato) {
+    await invoke('casca_livro_gravar', {id: candidato.id, nome: 'livro.pdf', base64: b64DeBytes(candidato.bytes)});
+    await gravarJsonLivro(candidato.id, 'indice.json', candidato.indice);
+    if (candidato.capa) {
+      await invoke('casca_livro_gravar', {id: candidato.id, nome: 'capa.png', base64: candidato.capa});
+    }
+  }
+
+  async function importarDe(obter) {
+    if (importando || pendente) return {estado: 'ocupado'};
+    importando = true;
+    const avisa = (progresso) => {
+      if (typeof deps.emitirProgressoLivros === 'function') deps.emitirProgressoLivros(progresso);
+    };
+    try {
+      const obtido = await obter(avisa);
+      if (!obtido) return {estado: 'cancelado'};
+      const {bytes, titulo} = obtido;
+      const id = await sha256Hex(bytes);
+      if (await existeLivroCompleto(id)) return {estado: 'concluido', livro: await resumoLivro(id)};
+      const restaurado = await lerIndiceBruto(id).catch(() => null);
+      if (typeof deps.indexar !== 'function') throw new Error('livros: indexador indisponível nesta casca');
+      const {indice, capa} = await deps.indexar(bytes, (pagina, total) => avisa({titulo, pagina, total}));
+      if (restaurado) {
+        await invoke('casca_livro_gravar', {id, nome: 'livro.pdf', base64: b64DeBytes(bytes)});
+        if (capa) await invoke('casca_livro_gravar', {id, nome: 'capa.png', base64: capa});
+        return {estado: 'concluido', livro: await resumoLivro(id)};
+      }
+      const candidato = {id, bytes, indice: {...indice, titulo}, capa: capa || null};
+      if (indice.origemSumario !== 'titulos') {
+        await publicarLivroImportado(candidato);
+        return {estado: 'concluido', livro: await resumoLivro(id)};
+      }
+      pendente = candidato;
+      return {estado: 'confirmar', ...confirmacaoPendente()};
+    } finally {
+      importando = false;
+    }
+  }
+
+  async function livrosImportar() {
+    return importarDe(async (avisa) => {
+      const escolhido = deps.escolherPdf ? await deps.escolherPdf() : null;
+      if (!escolhido) return null;
+      const caminho = String(escolhido.path || '');
+      const nome = String(escolhido.name || caminho.split('/').pop() || '');
+      const titulo = semExtensao(nome);
+      avisa({titulo, pagina: 0, total: 0});
+      const bytes = bytesDeB64(await invoke('ler_pdf', {caminho}));
+      return {bytes, titulo};
+    });
+  }
+
+  async function livrosImportarArxiv(texto) {
+    const id = idDoArxiv(texto);
+    if (!id) return {estado: 'invalido'};
+    return importarDe(async (avisa) => {
+      avisa({titulo: `arXiv:${id}`, pagina: 0, total: 0});
+      const baixado = await invoke('casca_arxiv_baixar', {id});
+      return {bytes: bytesDeB64(baixado.pdfBase64), titulo: baixado.titulo || `arXiv:${id}`};
+    });
+  }
+
+  async function livrosConfirmar(id, aceito) {
+    if (!pendente || id !== pendente.id || typeof aceito !== 'boolean') return {estado: 'cancelado'};
+    const candidato = pendente;
+    pendente = null;
+    if (!aceito) return {estado: 'cancelado'};
+    importando = true;
+    try {
+      await publicarLivroImportado(candidato);
+      return {estado: 'concluido', livro: await resumoLivro(candidato.id)};
+    } finally {
+      importando = false;
+    }
   }
 
   const metodos = {
@@ -994,4 +1104,4 @@ function criarMetodosLivros(deps) {
   return {metodos, registrar, garantirLivroSemeado, indiceSementeLivro, lerIndiceBruto};
 }
 
-export {criarMetodosLivros, indiceSementeLivro, FRASES};
+export {criarMetodosLivros, indiceSementeLivro, FRASES, idDoArxiv};

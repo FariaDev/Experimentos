@@ -24,6 +24,9 @@ import {eSecaoSemProva, abreCapitulo, derivarSecoes} from './src/livros/secao-ca
 import {localDoLivro, turnoDoLivro, falaDoLivro} from './src/livros/tutor-contexto.mjs';
 import {normalizarRespostaDoQuiz, extrairObjeto, QuizDoModeloError} from './src/livros/quiz-resposta.mts';
 import {pontoExibido, blocosPorPagina, trilha, paginaDoQuiz, ateFimDaTela} from './src/livros/leitura-dados.mjs';
+import {montarIndice} from './src/livros/indice-livro.mjs';
+import {rasterizarPagina} from './src/livros/indice-canvas.mjs';
+import {loadPdfjs, pdfjsDataUrls, sharedPdfWorker} from './src/pdf/pdfjs-loader.mjs';
 import {normalizeQuiz, normalizeAsk, normalizeQuizAnswer, normalizeAskAnswer, dobrarTextoDaAlternativa, chaveDoRotuloDaAlternativa} from './src/cards/input.mjs';
 import {publicCard, resultText, correctIndicesOf} from './src/cards/result.mjs';
 import {documentThemeCss} from './src/activity-view.mjs';
@@ -45,6 +48,23 @@ const nucleos = {
   undoview: undoviewCore,
   activityview: activityviewCore,
 };
+
+/* Indexador de importação (B.11 fatia 3): o mesmo `montarIndice` que a
+   1.5.3 roda na janela oculta (`indice-render.mjs`), aqui no documento da
+   casca — pdf.js e canvas da própria página, sem janela extra. */
+async function indexarLivro(bytes, progresso) {
+  const pdfjs = await loadPdfjs();
+  const loading = pdfjs.getDocument({
+    data: new Uint8Array(bytes), ...pdfjsDataUrls(document.baseURI), cMapPacked: true,
+    isEvalSupported: false, disableFontFace: true, verbosity: 0, worker: sharedPdfWorker(pdfjs),
+  });
+  try {
+    const doc = await loading.promise;
+    return await montarIndice(doc, {rasterizar: rasterizarPagina, progresso});
+  } finally {
+    await loading.destroy();
+  }
+}
 
 /** @type {any} */
 const ajudantes = {
@@ -76,6 +96,7 @@ const ajudantes = {
   correctIndicesOf,
   documentThemeCss,
   textoBend,
+  indexarLivro,
 };
 
 globalThis.__summaB7 = {nucleos, ajudantes};
