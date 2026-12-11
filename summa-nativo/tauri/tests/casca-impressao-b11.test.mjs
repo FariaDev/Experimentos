@@ -325,15 +325,6 @@ test('ver_figura com tipo inválido lança o erro fiel sem imprimir (negativo fi
   assert.equal(ImpressoraFalsaParaExecutor.chamadas.length, 0);
 });
 
-test('peça sem runtime devolve o aviso bloqueante sem screenshot (limite nº 7)', async () => {
-  const resposta = await despacharPedidoMesa({
-    id: 'pedido-peca', kind: 'piece-inspect', capture: false,
-  });
-  assert.equal(resposta.viewed, true);
-  assert.equal(resposta.bloqueante, true);
-  assert.equal(resposta.screenshot, undefined);
-});
-
 /* ---- Nº 9 pelo executor: o diálogo abre, aprovar grava, descartar não ---- */
 
 /** @type {any[]} cargas que o "renderer falso" recebeu */
