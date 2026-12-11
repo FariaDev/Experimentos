@@ -5,6 +5,7 @@
 //! guardar a configuração de partida (`--pdf`, `SUMMA_NATIVO_*`) e imprimir
 //! os eventos do contrato de medição no stdout. Todo o renderer é webview.
 
+mod ggb;
 mod tutor;
 
 use serde::Serialize;
@@ -114,12 +115,20 @@ pub struct ConfigCasca {
     /// (vazio desligado, boot B.1/B.2 intacto).
     pub tutor_fake: bool,
     pub tutor_binario: String,
+    /// B.4: pacote offline do GeoGebra presente no cache isolado (versão e
+    /// hash conferidos); sem ele, o applet é o da web, como na 1.5.3.
+    pub ggb_pack: bool,
+    pub ggb_pack_dir: String,
+    /// Apoio de prova da B.4: comando de construção executado uma vez por
+    /// documento do applet quando ele fica pronto (`SUMMA_NATIVO_GGB_COMANDO`).
+    pub ggb_comando: Option<String>,
 }
 
 #[tauri::command]
 fn casca_config() -> ConfigCasca {
     let dir = dir_casca();
     let estado_json = std::fs::read_to_string(format!("{dir}/estado.json")).ok();
+    let pack_dir = ggb::diretorio_do_pack();
     ConfigCasca {
         dir,
         estado_json,
@@ -127,6 +136,11 @@ fn casca_config() -> ConfigCasca {
         medir: std::env::var("SUMMA_NATIVO_MEDIR").as_deref() == Ok("1"),
         tutor_fake: tutor::tutor_fake_ligado(),
         tutor_binario: tutor::binario_detectado(),
+        ggb_pack: ggb::pack_instalado(&pack_dir),
+        ggb_pack_dir: pack_dir.to_string_lossy().into_owned(),
+        ggb_comando: std::env::var("SUMMA_NATIVO_GGB_COMANDO")
+            .ok()
+            .filter(|v| !v.trim().is_empty()),
     }
 }
 
@@ -431,7 +445,11 @@ pub fn run() {
     // o plugin — ver updater-teste/ e RESULTADO-ATUALIZADOR.md.
     #[cfg(feature = "atualizador-teste")]
     let construtor = construtor.plugin(tauri_plugin_updater::Builder::new().build());
+    let raiz_pack = ggb::diretorio_do_pack();
     construtor
+        .register_uri_scheme_protocol("mesa-ggb", move |_ctx, pedido| {
+            ggb::responder(&raiz_pack, pedido)
+        })
         .manage(EstadoConfig(Mutex::new(ler_config_inicial())))
         .manage(tutor::EstadoTutorFake::novo())
         .invoke_handler(tauri::generate_handler![
@@ -446,6 +464,8 @@ pub fn run() {
             casca_abrir_pdf,
             casca_rotulos_get,
             casca_rotulos_save,
+            ggb::casca_ggb_guardados_ler,
+            ggb::casca_ggb_guardados_gravar,
             tutor::casca_tutor_subir,
             tutor::casca_tutor_parar,
             tutor::casca_tutor_http,

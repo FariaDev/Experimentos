@@ -11,6 +11,7 @@
 import {invoke} from '@tauri-apps/api/core';
 import {criarMetodosTutor, criarPonteDeMedicao, criarTransporteTutor, instalarReescritaPdfjs} from './apoio-shim.mjs';
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, criarTradutorTutor, usoDeContexto} from './tutor-fake.mjs';
+import {criarMetodosGgbQuadro} from './ggb-quadro.mjs';
 
 const parametros = new URLSearchParams(location.search);
 const idioma = parametros.get('lang') === 'en' ? 'en' : 'pt-BR';
@@ -46,7 +47,7 @@ function nomeDoPdf(caminho) {
 /* Config da casca lida uma vez (B.2/B.3): pasta isolada, estado salvo, PDF
    de partida, o `medir` do contrato e o tutor fake. `init`/`getConfig` e as
    chamadas reais leem deste cache; sem config (teste Node), trate como vazia. */
-/** @type {{dir: string, estadoJson: string | null, pdf: string | null, medir: boolean, tutorFake?: boolean, tutorBinario?: string} | null} */
+/** @type {{dir: string, estadoJson: string | null, pdf: string | null, medir: boolean, tutorFake?: boolean, tutorBinario?: string, ggbPack?: boolean, ggbComando?: string | null} | null} */
 let configCasca = null;
 /** @type {Promise<any> | null} */
 let promessaConfigCasca = null;
@@ -79,6 +80,28 @@ function registrarOuvinte(canal) {
     if (typeof fn === 'function') (ouvintes[canal] ??= []).push(fn);
     return () => {};
   };
+}
+
+/* Ouvinte real (B.4): guarda, devolve cancelamento que tira da lista e
+   loga REAL — o GeoGebra dispara estes canais (pronto, carregando, quadro). */
+/** @param {string} canal */
+function registrarOuvinteReal(canal) {
+  return (/** @type {(dado: any) => void} */ fn) => {
+    registrarReal(canal, 'ouvindo (dispara no B.4)');
+    if (typeof fn === 'function') (ouvintes[canal] ??= []).push(fn);
+    return () => {
+      const lista = ouvintes[canal] || [];
+      const indice = lista.indexOf(fn);
+      if (indice >= 0) lista.splice(indice, 1);
+    };
+  };
+}
+
+/** Dispara um canal aos ouvintes registrados (ninguém registrado = nada; erro de ouvinte não mata o shim). @param {string} canal @param {unknown} dado */
+function dispararOuvintes(canal, dado) {
+  for (const fn of [...(ouvintes[canal] || [])]) {
+    try { fn(dado); } catch (erro) { console.error(`[casca-b4] ouvinte ${canal} lançou:`, erro); }
+  }
 }
 
 /** @param {string} nome @returns {any} */
@@ -297,6 +320,33 @@ function metaTutor(modelos) {
   };
 }
 
+/* GeoGebra real (B.4): o iframe, a ponte e o quadro guardado moram em
+   ggb-quadro.mjs/ggb-shim.mjs; aqui só entram o log nomeado, os ouvintes, a
+   configuração do Rust e o snapshot no estado isolado (o campo `ggbBase64`
+   que o `save` do renderer não conhece — ver a guarda no merge do save). */
+const {quadroGuardado: _quadroGuardadoB4, ...metodosGgbQuadro} = criarMetodosGgbQuadro({
+  registrarReal,
+  disparar: dispararOuvintes,
+  configGgb: () => ({
+    offline: configCasca?.ggbPack === true,
+    comando: typeof configCasca?.ggbComando === 'string' && configCasca.ggbComando ? configCasca.ggbComando : null,
+  }),
+  snapshotPersistido: () => String(estadoEmMemoria.ggbBase64 || ''),
+  gravarSnapshotPersistido: async (b64) => {
+    const anterior = estadoEmMemoria.ggbBase64;
+    estadoEmMemoria.ggbBase64 = b64;
+    try {
+      await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
+      return true;
+    } catch {
+      estadoEmMemoria.ggbBase64 = anterior;
+      return false;
+    }
+  },
+  lerGuardadas: (chave) => invoke('casca_ggb_guardados_ler', {chave}),
+  gravarGuardadas: (chave, itens) => invoke('casca_ggb_guardados_gravar', {chave, itens}),
+});
+
 /** @type {any} */
 const deskReal = {
   initialLanguage: idioma,
@@ -416,7 +466,11 @@ const deskReal = {
     };
   },
   save: async (/** @type {any} */ estado) => {
+    const ggbGuardado = estadoEmMemoria.ggbBase64;
     estadoEmMemoria = {...estadoEmMemoria, ...estado};
+    /* O save do renderer não conhece o snapshot do GeoGebra (no host quem
+       guarda é o main): um `ggbBase64` vazio não apaga o guardado. */
+    if (!estadoEmMemoria.ggbBase64 && ggbGuardado) estadoEmMemoria.ggbBase64 = ggbGuardado;
     void invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)}).catch(() => {});
     return undefined;
   },
@@ -444,6 +498,8 @@ const deskReal = {
     tutorBinario: () => String(configCasca?.tutorBinario || ''),
     dirCasca: () => configCasca?.dir || '',
   }),
+  /* GeoGebra real (B.4): métodos em ggb-quadro.mjs. */
+  ...metodosGgbQuadro,
   components: async () => ({}),
   updateStatus: async () => stubNomeado('updateStatus')(),
 };
@@ -455,18 +511,22 @@ function stubPrimeiraAbertura() {
 }
 
 /* Ouvintes on*: registrar e nunca disparar (o host Tauri do B.1 não tem
-   produtor de eventos de menu/tutor/GeoGebra). Cada um fica logado.
-   `onEvent` é a exceção B.3: guarda o ouvinte do turno (o log de registro
-   segue o mesmo texto do B.1; com o fake ligado, o connect loga o REAL). */
+   produtor de eventos de menu/tutor). Cada um fica logado. `onEvent` é a
+   exceção B.3 (ouvinte do turno); os quatro do GeoGebra são reais na B.4
+   (pronto/carregando/quadro disparam do iframe; `onGgbOpen` fica registrado
+   sem produtor — abrir o GeoGebra de fora é caminho do tutor, etapa chat). */
 for (const canal of [
-  'onAmbitusPage', 'onAmbitusPageThumb', 'onCaptureAvailability', 'onGgbOpen',
-  'onGgbBoard', 'onGgbReady', 'onGgbLoading', 'onMenuCheck', 'onMenuGeogebra',
+  'onAmbitusPage', 'onAmbitusPageThumb', 'onCaptureAvailability',
+  'onMenuCheck', 'onMenuGeogebra',
   'onMenuStop', 'onMenuChatToggle', 'onMenuHelp', 'onMenuPalette', 'onMenuSettings',
   'onMenuAbout', 'onUpdateAvailable', 'onUpdateProgress', 'onOpenCodeInstallProgress',
   'onPhoneEvent', 'onTutorMaterial', 'onCard', 'onActivity', 'onSidechatEvent',
   'onLinkConfirm', 'onLivrosProgresso', 'onLivrosTutor',
 ]) {
   deskReal[canal] = registrarOuvinte(canal);
+}
+for (const canal of ['onGgbOpen', 'onGgbBoard', 'onGgbReady', 'onGgbLoading']) {
+  deskReal[canal] = registrarOuvinteReal(canal);
 }
 deskReal.onEvent = (/** @type {(dado: any) => void} */ fn) => {
   registrarChamada('onEvent', 'ouvindo (nunca dispara no B.1)');
