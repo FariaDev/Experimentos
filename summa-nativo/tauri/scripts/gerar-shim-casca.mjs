@@ -25,9 +25,19 @@ const MODULOS_EMBUTIDOS = [
   'apoio-shim.mjs',
 ];
 
+/**
+ * Lê um texto normalizando os finais de linha para LF: checkout no
+ * Windows vem CRLF e as remoções abaixo procuram `\n` — sem isto o
+ * `import` sobra no bloco embutido (falha medida no CI, job windows).
+ * @param {string} caminho @returns {string}
+ */
+function lerNormalizado(caminho) {
+  return fs.readFileSync(caminho, 'utf8').replace(/\r\n/g, '\n');
+}
+
 /** @param {string} relativo caminho sob casca-real/ @returns {string} o corpo embutível */
 function corpoEmbutivel(relativo) {
-  return fs.readFileSync(path.join(RAIZ, 'casca-real', relativo), 'utf8')
+  return lerNormalizado(path.join(RAIZ, 'casca-real', relativo))
     .replace(/^\/\/ @ts-check\n/, '')
     .replace(/^import \{[^}]*\} from '[^']+';\n/gm, '')
     .replace(/^export /gm, '');
@@ -35,7 +45,7 @@ function corpoEmbutivel(relativo) {
 
 const prefixos = MODULOS_EMBUTIDOS.map((relativo) => corpoEmbutivel(relativo));
 
-const corpo = fs.readFileSync(fonte, 'utf8')
+const corpo = lerNormalizado(fonte)
   .replace(/^\/\/ @ts-check\n/, '')
   .replace(/^import \{[^}]*\} from '\.\/(apoio-shim|tutor-fake|ggb-quadro|conferir-shim)\.mjs';\n/gm, '')
   .replace(/^import \{[^}]*\} from '\.\/src\/opencode-providers-state\.mjs';\n/gm, '')
@@ -55,7 +65,7 @@ const cabeca = '<script>\n/* Shim da casca embutido (gerado de casca-real/shim-b
 const bloco = cabeca + junta.replace(/\n?$/, '\n') + '})();\n</script>';
 const hashNovo = crypto.createHash('sha256').update(bloco.slice(bloco.indexOf('>') + 1, bloco.indexOf('</script>'))).digest('base64');
 
-let html = fs.readFileSync(destino, 'utf8');
+let html = lerNormalizado(destino);
 const inicio = html.indexOf('<script>\n/* Shim');
 const fim = html.indexOf('</script>', inicio);
 if (inicio < 0 || fim < 0) {
