@@ -52,3 +52,6 @@ quando	o que	por que	evidência
 2026-12-11 00:48	B.6 mesclada (merge 12626e3) + CI run 6 verde nos 3 SOs com artefatos	config real, setup virgem, en, dialogo nativo, titulo, cofre FFI	npm 79/79 cargo 18+1ign janela 8/8 atualizador 3/3 (orquestrador no merge)
 2026-12-11 00:30	CI macOS fechado: env exportada no script assinado + verificacao do dmg diagnostica no ad-hoc	bundler le APPLE_SIGNING_IDENTITY vazia do CI com prioridade; dmg ad-hoc nao assina	 runs 48702111766/48703050556/48704320474 logs; local ad-hoc e env-vazia verdes
 2026-12-11 00:55	B.7 lancada (Ember max, worktree): Livros/estudo/revisao/anotacoes	parte resto/estudo da Etapa B; fecha destino B.2#4 tinta	 task fa4b148f; disco 35 GB
+2026-12-11 01:05	B.7 mesclada (merge db33a5b): Livros/plano/revisao/atividades/cards/tinta reais no isolado	parte resto/estudo; fecha destino B.2#4 tinta	npm 99/99 cargo 25+1 janela 8/8 atualizador 3/3 (orquestrador)
+2026-12-11 01:02	Teste real do cofre rodado pelo orquestrador: 1 passed	item ignorado da B.6 (SUMMA_TESTE_COFRE_REAL=1)	cargo test cofre_real_grava_le_apaga -- --ignored
+2026-12-11 01:03	Separador GeoGebra de volta ao fiel split por quebra (0d80402) + secao Correcoes para depois no PARIDADE	regra (a) do Duet: defeito visivel repete por paridade	geogebra-host.cjs:277,292; casca-ggb 16/16

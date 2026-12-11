@@ -51,11 +51,19 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
 ## Subagente ativo
 
-- B.7 (Livros/estudo/revisão/anotações): task
-  `fa4b148f-74d8-454f-8260-c2dfa974c96b`, a partir de `54fc841`
-  (worktree própria). Escopo: aba Livros, Plano/revisões/
-  estatísticas, atividades e cards, Caderno e tinta do leitor
-  (destino B.2 nº 4), lado a lado, RESULTADO-B7.md.
+- (nenhum neste instante no lançamento da B.8; ver abaixo.)
+- B.7 Livros/estudo/revisão: MESCLADA (263fb9b, merge db33a5b):
+  Livros funcional (estante/leitura/índice), Plano/revisões/
+  estatísticas, atividades e cards até a persistência, tinta real
+  (fecha B.2 nº 4); 8 DECISÃOs no RESULTADO-B7.md. Agente e
+  orquestrador no merge: 99/99, 25+1ignored, 8/8, 3/3.
+- Revisão Duet 04:25 UTC cumprida: teste real do cofre rodado pelo
+  orquestrador (1 passed, saída no MARCO da B.7); separador do
+  GeoGebra de volta ao fiel split('\n') (0d80402) com correção em
+  "Correções para depois"; lacunas de verificação com dono no
+  PARIDADE (TCC→final, provedor real→chat/produção, traySave→boot
+  final, chave pela tela→chat); DECISÃO das 20 diferenças enviada
+  ao Duet (não-visíveis seguidas sem resposta).
 - B.6 config/i18n/setup: MESCLADA (a8d53a4, merge 12626e3):
   Configurações inteira real sobre config.json isolado, setup virgem
   funcional dos dois lados, en completo pt→en→pt, diálogo nativo no
