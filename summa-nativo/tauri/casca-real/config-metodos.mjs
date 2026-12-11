@@ -299,6 +299,8 @@ export function criarMetodosConfig(deps) {
       configGuardada = normalizada;
       await atualizarVaultExiste();
       deps.registrarReal('saveConfig', 'config.json isolado gravado');
+      // B.9: o menu nativo guarda a flag do Conferir e o nome do app.
+      if (typeof deps.aoSalvarConfig === 'function') deps.aoSalvarConfig(normalizada);
       return construirDadosIniciais();
     },
     switchCourse: async (/** @type {any} */ id) => {
@@ -471,13 +473,20 @@ export function criarMetodosConfig(deps) {
       }
       await deps.invoke('casca_abrir_externo', {url});
     },
-    // Stub nomeado (DECISÃO B.6): notificação nativa é do boot/casca final.
+    // Notificação real do SO (B.9): o Rust valida o corpo e entrega pelo
+    // UNUserNotificationCenter só com a janela fora de foco (a regra fiel).
     notify: async (/** @type {any} */ payload) => {
-      deps.registrarChamada('notify', String(payload?.title || ''));
+      const corpo = typeof payload === 'string' ? payload : String(payload?.body ?? '');
+      deps.registrarReal('notify', corpo.slice(0, 80));
+      const mostrou = await deps.invoke('casca_notificar', {body: corpo});
+      return mostrou === true;
     },
-    // Stub nomeado (DECISÃO B.6): abrir o log no editor é do boot/casca final.
+    // "Ver o log" real (B.9): o Rust escreve a versão legível do desk.log e
+    // abre no editor padrão, como o open-log fiel.
     openLog: async () => {
-      deps.registrarChamada('openLog', 'DECISÃO B.6');
+      const resultado = await deps.invoke('casca_abrir_log', {dirCasca: deps.dirCasca()});
+      deps.registrarReal('openLog', String(resultado?.caminho || ''));
+      return resultado;
     },
   };
 

@@ -743,34 +743,30 @@ export function criarMetodosTutor(deps) {
 
 /**
  * Transporte SSE do tutor fake (B.3): sobe o servidor falso pelo Rust,
- * escuta os quadros via eventos do Tauri (internals) e abre o fluxo. Sem
- * internals de eventos (teste Node), segue sem escutar — o tradutor é
- * exercitado direto nos testes.
+ * escuta os quadros via eventos do Tauri (API oficial injetada pelo boot,
+ * B.9) e abre o fluxo. Sem escuta (teste Node), segue sem escutar — o
+ * tradutor é exercitado direto nos testes.
  * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
  *   tradutorTutor: any, registrarChamada: (n: string, d: unknown) => void,
  *   registrarReal?: (n: string, d: unknown) => void,
- *   aoPedidoMesa?: (pedido: any) => void}} deps a fiação
+ *   aoPedidoMesa?: (pedido: any) => void,
+ *   escutaEvento?: (canal: string, tratar: (carga: any) => void) => boolean}} deps a fiação
  * @returns {{garantirTutor: () => Promise<void>}} o transporte já montado
  */
-export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, registrarReal = () => {}, aoPedidoMesa = () => {}}) {
+export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, registrarReal = () => {}, aoPedidoMesa = () => {}, escutaEvento}) {
   let escutando = false;
 
-  /** Escuta os dois canais de evento uma única vez. */
+  /** Escuta os canais de evento uma única vez. */
   function escutarEventosSse() {
     if (escutando) return;
     escutando = true;
-    const internos = /** @type {any} */ (globalThis).__TAURI_INTERNALS__;
-    if (typeof internos?.transformCallback !== 'function') {
-      registrarChamada('eventosSse', 'stub: sem transformCallback dos internals nesta sessão');
+    if (typeof escutaEvento !== 'function') {
+      registrarChamada('eventosSse', 'stub: sem a API oficial de eventos nesta sessão');
       return;
     }
     /** @param {string} canal @param {(quadro: any) => void} tratar */
     const escutar = (canal, tratar) => {
-      const handler = internos.transformCallback((/** @type {any} */ resposta) => {
-        tratar(resposta?.payload ?? resposta);
-      });
-      void invoke('plugin:event|listen', {event: canal, target: {kind: 'Any'}, handler})
-        .catch((erro) => registrarChamada('eventosSse', `falha ao escutar ${canal}: ${erro}`));
+      escutaEvento(canal, (carga) => tratar(carga));
     };
     escutar('casca-tutor-sse', (quadro) => {
       if (quadro && typeof quadro.type === 'string') {

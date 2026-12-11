@@ -347,33 +347,25 @@ export function criarMetodosConferir(deps) {
 /**
  * Assina o evento Tauri do atalho global (`casca-menu-check`, emitido
  * pelo Rust quando o ⌘⇧C dispara): mostra/foca já é do Rust; aqui só o
- * `menu-check` do renderer roda o Conferir — o `onTrigger` fiel.
+ * `menu-check` do renderer roda o Conferir — o `onTrigger` fiel. A escuta
+ * usa a API oficial de eventos injetada pelo boot (B.9: sem internals);
+ * sem ela (teste Node), fica o stub nomeado.
  * @param {{
- *   glob: unknown,
+ *   escutaEvento?: (canal: string, tratar: () => void) => boolean,
  *   registrarChamada: (metodo: string, detalhe?: unknown) => void,
  *   disparar: (nome: string, arg: unknown) => void,
  * }} deps
  * @returns {boolean} true quando a assinatura foi feita no Tauri real
  */
 export function assinarMenuCheckConferir(deps) {
-  const internos = /** @type {{transformCallback?: unknown, invoke?: unknown}} */ (
-    deps.glob && typeof deps.glob === 'object'
-      ? (/** @type {Record<string, unknown>} */ (deps.glob).__TAURI_INTERNALS__ ?? {})
-      : {}
-  );
-  if (typeof internos.transformCallback !== 'function' || typeof internos.invoke !== 'function') {
+  if (typeof deps.escutaEvento !== 'function') {
     deps.registrarChamada(
       'menuCheckEvent',
-      'STUB sem __TAURI_INTERNALS__: o atalho global ⌘⇧C fica nomeado até o boot no Tauri',
+      'STUB sem a API oficial de eventos: o atalho global ⌘⇧C fica nomeado até o boot no Tauri',
     );
     return false;
   }
-  const invoke = /** @type {(comando: string, args?: Record<string, unknown>) => Promise<unknown>} */ (internos.invoke);
-  const handler = /** @type {(callback: () => void) => unknown} */ (internos.transformCallback)(() => {
+  return deps.escutaEvento('casca-menu-check', () => {
     deps.disparar('onMenuCheck', undefined);
   });
-  void invoke('plugin:event|listen', {event: 'casca-menu-check', target: {kind: 'Any'}, handler}).catch(
-    (erro) => deps.registrarChamada('menuCheckEvent', `falha ao escutar casca-menu-check: ${erro}`),
-  );
-  return true;
 }
