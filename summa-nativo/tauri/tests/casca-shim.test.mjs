@@ -46,6 +46,16 @@ test('ouvinte on* registra e devolve cancelamento sem disparar', async () => {
   assert.equal(disparou, false);
 });
 
+test('onSidechatEvent é o ouvinte real da fatia 5, não o stub on* que nunca dispara', async () => {
+  const antes = globalThis.window.__deskChamadasBoot.length;
+  const cancelar = desk.onSidechatEvent(() => {});
+  assert.equal(typeof cancelar, 'function');
+  const novas = globalThis.window.__deskChamadasBoot.slice(antes).join('\n');
+  assert.ok(novas.includes('REAL desk.onSidechatEvent'), novas);
+  assert.ok(!novas.includes('nunca dispara'), novas);
+  cancelar();
+});
+
 test('save grava o estado na pasta isolada via comando casca', async () => {
   await desk.save({theme: 'light'});
   assert.ok(comandos.some(([c]) => c === 'casca_gravar_estado'));
