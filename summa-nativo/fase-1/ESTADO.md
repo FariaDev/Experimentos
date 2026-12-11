@@ -87,8 +87,21 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
   revisão, ler_pdf binário/ler_caderno). Suíte do orquestrador no
   merge: npm test 143/143, cargo test 59/0/1, bundle assinado
   (.app 17,55 MiB, dmg 8,16 MiB), test:janela 8/8 em 38,0 s,
-  test:atualizador 3/3. RESULTADO-B11-FATIA2.md. Próximo passo:
-  fatia 3 da B.11 (Livros B7#2 + B7a par visual).
+  test:atualizador 3/3. RESULTADO-B11-FATIA2.md.
+- B.11 fatia 3 (B7#2/B7a): MESCLADA (fdfe526, merge 90f4360).
+  B7#2 [x]: importação/indexação fiel de PDF arbitrário e arXiv
+  (diálogo real → cópia → montarIndice; dedupe sha256; arXiv em
+  Rust com teto 100 MB, provado com fixture loopback). B7a [x]:
+  mesmo número dos dois lados com a mesma semente (due=2 fiel;
+  badge "Caderno 2", "Para hoje 1 de 2" nos dois temas dos dois
+  lados); a divergência da B.7 era do porte (vencimento/identidade),
+  corrigida com a migração legada fiel. Par da tela de confirmação
+  do lado fiel não produzido (diálogo nativo Electron não dirigível
+  por CDP) — DECISÃO B.11 nº 12, dono orquestrador/test:janela.
+  Suíte do orquestrador no merge: npm test 155/155, cargo test
+  65/0/1, bundle assinado (dmg 10,27 MB), test:janela 8/8 em
+  38,0 s, test:atualizador 3/3. RESULTADO-B11-FATIA3.md. Próximo
+  passo: fatia 4 da B.11 (casca B9#2/#3/#5/#8).
 - B.8 resto do chat/hosts: MESCLADA (4bafc95+d90361f+9e8a649+
   bb4a280, merge 4349bde): SSE completo com reconexão, MCP mesa,
   anexos reais, sessões/biblioteca, retry com revert, compactação
