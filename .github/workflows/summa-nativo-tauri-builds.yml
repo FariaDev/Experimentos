@@ -133,15 +133,27 @@ jobs:
           path: .bend-ci
           fetch-depth: 1
 
-      # No CI o test:proof tem de provar Bend de verdade: REQUIRE_BEND=1
-      # faz a ausência do binário reprovar (localmente segue tolerante,
-      # como o core/proof.mjs fiel). BEND_BIN aponta para o main.ts
-      # pinado, que o verificador roda via bun.
+      # Patch pinado do bend 2.0.39: em book_load, o bend extrai o
+      # diretório do arquivo cortando o fs.realpathSync na última '/',
+      # mas no Windows o realpath volta com '\' — o diretório sai vazio
+      # e os imports resolvem contra o cwd ("no such file:
+      # .../tauri/LAWS.bend", run 48849292315). O patch usa a API
+      # node:path já importada no bend.ts (path.dirname + path.sep;
+      # resolve/relative da plataforma), idêntico nos três SOs: em
+      # POSIX o comportamento é o mesmo de antes.
+      - name: Patch do bend pinado (caminho Windows)
+        run: git -C "${{ github.workspace }}/.bend-ci" apply "${{ github.workspace }}/summa-nativo/tauri/scripts/provas-bend/bend-windows-path.patch"
+
+      # No CI o test:proof tem de provar Bend de verdade nos três SOs:
+      # REQUIRE_BEND=1 faz a ausência do binário reprovar (localmente
+      # segue tolerante, como o core/proof.mjs fiel) e não há mais
+      # tolerância a falha — o patch acima corrige o caminho do bend
+      # no Windows. BEND_BIN aponta para o main.ts pinado patcheado,
+      # que o verificador roda via bun.
       - name: Provas Bend (CI exige bend presente)
         working-directory: summa-nativo/tauri
         env:
           REQUIRE_BEND: "1"
-          PROVAS_TOLERAR_FALHA: ${{ contains(matrix.os, 'windows') && '1' || '0' }}
           BEND_BIN: ${{ github.workspace }}/.bend-ci/bend2/main.ts
         run: npm run test:proof
 

@@ -102,8 +102,10 @@ const ehFonteTs = bendBin.endsWith('.ts');
    real da falha no Windows é outra: o bend fatia o `realpathSync` por
    '/' (bend2/bend.ts, book_load) e no Windows o realpath volta com
    '\', então o diretório sai vazio e `./LAWS.bend` vira relativo ao
-   cwd — tolerado só no passo do CI Windows via PROVAS_TOLERAR_FALHA
-   (run 48849292315). */
+   cwd. O CI não tolera mais essa falha: o workflow aplica
+   `scripts/provas-bend/bend-windows-path.patch` ao bend pinado (API
+   node:path) e exige REQUIRE_BEND=1 nos três SOs — a tolerância
+   abaixo fica só para uso local/manual (run 48849292315). */
 const entradaBend = PROOF_BEND.split(path.sep).join('/');
 const r = spawnSync(ehFonteTs ? process.env.BUN_BIN || 'bun' : bendBin, ehFonteTs ? [bendBin, entradaBend] : [entradaBend], {
   // BEND_NO_TELEMETRY=1 desliga a checagem diária do CLI do bend — o portão não fala com a rede (como em core/proof.mjs).
@@ -120,16 +122,16 @@ if (r.error?.code === 'ENOENT') {
 process.stdout.write(r.stdout || '');
 process.stderr.write(r.stderr || '');
 if (r.status !== 0) {
-  /* CI Windows apenas (PROVAS_TOLERAR_FALHA=1 no workflow): o bend
-     2.0.39 extrai o diretório do arquivo por `realpath.slice(... '/')`
-     (bend2/bend.ts, book_load); no Windows o realpath volta com '\',
-     o diretório sai vazio e todo import vira relativo ao cwd —
-     `no such file: .../tauri/LAWS.bend` (run 48849292315). Não é lei
-     caída: é o bend que não resolve imports no Windows. macOS/Linux
-     provam de verdade; aqui só o CI do Windows tolera, com o aviso
-     na saída. */
+  /* Uso local/manual apenas (PROVAS_TOLERAR_FALHA=1 à mão): o bend
+     2.0.39 sem patch extrai o diretório do arquivo por
+     `realpath.slice(... '/')` (bend2/bend.ts, book_load); no Windows o
+     realpath volta com '\', o diretório sai vazio e todo import vira
+     relativo ao cwd — `no such file: .../tauri/LAWS.bend` (run
+     48849292315). Não é lei caída: é o bend que não resolve imports
+     no Windows sem o patch. O workflow de CI não define esta
+     variável: aplica o patch e prova com REQUIRE_BEND=1 nos três SOs. */
   if (process.env.PROVAS_TOLERAR_FALHA === '1') {
-    console.error('test:proof: PROVAS FALHARAM sob PROVAS_TOLERAR_FALHA=1 — tolerado só neste passo (CI Windows, ver comentário no verificador); macOS/Linux provam com REQUIRE_BEND=1.');
+    console.error('test:proof: PROVAS FALHARAM sob PROVAS_TOLERAR_FALHA=1 — tolerado só com a variável (uso local/manual; o workflow de CI não a define mais: aplica o patch bend-windows-path e exige REQUIRE_BEND=1 nos três SOs).');
     process.exit(0);
   }
   console.error('PROOF.bend falhou: alguma lei caiu.');
