@@ -453,7 +453,7 @@ Regra (b) do Duet: item só sai de `[~]` para `[x]` quando provado.
 O MARCO "Etapa B FECHADA" foi rejeitado: o critério é paridade 1:1
 e restam `[~]`/`[ ]` e visíveis pendentes. A Etapa B segue aberta
 como B.11, uma fatia por vez, com suíte do orquestrador em cada
-merge. Contagem item a item (**45 `[x]`, 15 `[~]`, 0 `[ ]`**;
+merge. Contagem item a item (**46 `[x]`, 14 `[~]`, 0 `[ ]`**;
 B8#10 fechou na fatia 6; B8#9 voltou a `[~]` pela revisão do Duet de
 14:25 UTC; o sidechat fechou `[x]` na fatia 10, com nº 27 e nº 28
 provados nos dois lados e nos dois temas — o orquestrador confere as
@@ -463,14 +463,17 @@ seção, cada item uma vez, atribuído à parte de origem (o sidechat
 conta uma só vez, na B.11). B8#9 e o sidechat voltaram a `[~]`
 pela revisão do Duet de 14:25 UTC (dependem das DECISÃOs nº 6–10,
 27 e 28 e do chip/pino visíveis). B7#2 voltou a `[~]` pelo bookkeeping
-da revisão do Duet de 12:30 UTC, até o julgamento da DECISÃO
-nº 12; B9#2, B9#3 e B9#5 são sub-itens dos `[~]` de geometria
+da revisão do Duet de 12:30 UTC até a fatia 7 produzir o par fiel;
+o Duet aceitou a DECISÃO nº 12 na revisão de 16:25 UTC e o B7#2
+voltou a `[x]` — a recaptura limpa do diálogo nativo de arquivo
+fica `[~]` dono "verificação final" (só pasta sintética, sem
+pastas reais). B9#2, B9#3 e B9#5 são sub-itens dos `[~]` de geometria
 (seção Casca) e de notify (seção Configuração), com dono
 verificação final (Lucas/máquina) — nenhum fecha só com teste
 ou CI. Visíveis NÃO aceitas como diferença —
 são trabalho da B.11:
 
-- B7#2 indexação de PDF arbitrário/arXiv — **[~]** (fatia 3 da
+- B7#2 indexação de PDF arbitrário/arXiv — **[x]** (fatia 3 da
   B.11): o caminho fiel inteiro no porte — diálogo real → cópia →
   índice (`montarIndice` + pdf.js/canvas no próprio documento) →
   confirmação/publicação, com dedupe por sha256 e os estados
@@ -498,8 +501,10 @@ são trabalho da B.11:
   confirma com caminho de pasta), com os caminhos que falharam
   registrados em `tauri/RESULTADO-B11-FATIA7.md` (AX bloqueado
   por TCC −1743; Enter/Seta/clique único não confirmam a folha). O
-  B7#2 **segue `[~]`**: a evidência está pronta, a saída é o julgamento
-  da nº 12 pelo Duet no MARCO do orquestrador.
+  Duet aceitou a DECISÃO nº 12 na revisão de 16:25 UTC: B7#2 volta a
+  `[x]` pelo par fiel da confirmação nos dois temas. A recaptura limpa
+  do diálogo nativo de arquivo (painel do sistema, na pasta sintética)
+  fica `[~]` dono "verificação final", sem mostrar pastas reais.
 - B7a "vencendo hoje" — **[x]** (fatia 3 da B.11): mesma semente
   sintética dos dois lados (vencimentos −1/0/+1/+3 dias contra
   hoje, `scripts/semente-b11f3.mjs`); 1.5.3 isolada e porte mostram
