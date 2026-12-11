@@ -151,14 +151,19 @@ resto 58).
 ## GeoGebra (parte GeoGebra)
 
 - [x] Fatia: Suíte web no WKWebView (iframe) nos dois temas.
-- [~] Quadro real da casca com os mesmos comandos e atalhos. Comandos
+- [x] Quadro real da casca com os mesmos comandos e atalhos. Comandos
   provados na B.4 (aba, construir A/B/reta pela API, snapshot, restore);
   B.8 pôs o produtor do `onGgbOpen` (tutor abre o GeoGebra pela ponte,
   `ggbTutorRun`); atalhos de menu (`CmdOrCtrl+Shift+G`,
-  `onMenuGeogebra`) sem produtor.
-- [~] PB offline `mesa-ggb://` e snapshot/figuras (mesmo regime da 1.5.3).
+  `onMenuGeogebra`) provados em WKWebView real dos dois lados nos dois
+  temas na B.11 fatia 14 (`tauri/RESULTADO-B11-FATIA14.md`,
+  `tauri/capturas-prova-b11f14/`): ⌘⇧G real e clique no item de menu
+  produzem a bolha com a figura e o prompt ao tutor, como na 1.5.3.
+- [x] PB offline `mesa-ggb://` e snapshot/figuras (mesmo regime da 1.5.3).
   Offline e snapshot provados na B.4 nos dois modos; figuras via
-  `ggbShot` fiadas pela ponte de canvas, não provadas em WKWebView real.
+  `ggbShot` provadas em WKWebView real dos dois lados na B.11 fatia 14
+  (imagem da figura A/B/reta medida dentro do WKWebView no porte e
+  auditada no PNG da bolha na 1.5.3, nos dois temas).
 
 ## Conferir (parte Conferir)
 
