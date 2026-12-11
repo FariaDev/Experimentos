@@ -22,6 +22,20 @@ function semAtributoJson() {
   };
 }
 
+/* B.1: o renderer real importa dependências por caminho relativo
+   (`../../node_modules/...` a partir de casca-real/src/). Na árvore
+   original isso caía no node_modules do desk; aqui cai no do tauri/. */
+/** @returns {import('vite').Plugin} */
+function cascaNodeModules() {
+  return {
+    name: 'summa-nativo-casca-node-modules',
+    resolveId(id, importer) {
+      if (!importer?.includes('casca-real') || !id.includes('node_modules/')) return null;
+      return path.join(TAURI_DIR, id.slice(id.indexOf('node_modules/')));
+    },
+  };
+}
+
 /* As pastas de dados do pdf.js (cmaps/fontes/wasm) são copiadas para
    public/pdfjs-dist/ por scripts/copiar-pdfjs.mjs (predev/prebuild): o
    publicDir as serve no dev e as leva ao build, e o Tauri recusa a pasta
@@ -42,6 +56,13 @@ export default defineConfig({
     outDir: path.join(TAURI_DIR, 'dist'),
     emptyOutDir: true,
     modulePreload: {polyfill: false},
+    /* B.1: duas entradas — a fatia (index.html) e a casca real (casca.html). */
+    rollupOptions: {
+      input: {
+        principal: path.join(TAURI_DIR, 'index.html'),
+        casca: path.join(TAURI_DIR, 'casca.html'),
+      },
+    },
   },
-  plugins: [semAtributoJson()],
+  plugins: [semAtributoJson(), cascaNodeModules()],
 });

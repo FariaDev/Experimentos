@@ -20,6 +20,18 @@ function elemento(seletor) {
 async function main() {
   instalarCalcoElectron((comando, args) => invoke(comando, args));
   const config = await invoke('config_inicial');
+  /* Etapa B.1: com SUMMA_NATIVO_CASCA=1 a janela abre a casca real
+     (casca.html); sem a variável, a fatia segue intacta. */
+  if (config.cascaReal) {
+    const destino = new URL('casca.html', location.href);
+    for (const chave of ['tema', 'lang']) {
+      const valor = new URLSearchParams(location.search).get(chave);
+      if (valor) destino.searchParams.set(chave, valor);
+    }
+    if (config.tema && !destino.searchParams.has('tema')) destino.searchParams.set('tema', config.tema);
+    location.replace(destino.href);
+    return;
+  }
   if (config.debug) window.__SUMMA_DEBUG__ = true;
   const parametros = new URLSearchParams(location.search);
   const tema = parametros.get('tema') ?? config.tema ?? 'claro';
