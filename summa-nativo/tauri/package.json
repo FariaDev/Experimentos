@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "copiar-pdfjs": "node scripts/copiar-pdfjs.mjs",
-    "predev": "npm run copiar-pdfjs",
+    "predev": "npm run copiar-pdfjs && node scripts/gerar-shim-casca.mjs",
     "dev": "vite",
-    "prebuild": "npm run copiar-pdfjs",
+    "prebuild": "npm run copiar-pdfjs && node scripts/gerar-shim-casca.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "tauri": "tauri",

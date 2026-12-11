@@ -1,0 +1,45 @@
+// @ts-check
+/* Gera o shim embutido da casca.html a partir de casca-real/shim-boot.mjs:
+   tira o `// @ts-check`, troca o import do Tauri pelo invoke dos internals
+   (o script clássico roda antes dos módulos) e atualiza o hash SHA-256 do
+   bloco no CSP. Idempotente: roda de novo só quando o shim muda. */
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const fonte = path.join(RAIZ, 'casca-real', 'shim-boot.mjs');
+const destino = path.join(RAIZ, 'casca.html');
+
+const corpo = fs.readFileSync(fonte, 'utf8')
+  .replace(/^\/\/ @ts-check\n/, '')
+  .replace(
+    "import {invoke} from '@tauri-apps/api/core';",
+    'const invoke = (comando, args) => window.__TAURI_INTERNALS__.invoke(comando, args || {});',
+  );
+if (!corpo.includes('window.__TAURI_INTERNALS__.invoke')) {
+  throw new Error(`gerar-shim-casca: import do Tauri não encontrado em ${fonte}; esperado a linha de import de '@tauri-apps/api/core'.`);
+}
+
+const cabeca = '<script>\n/* Shim da casca embutido (gerado de casca-real/shim-boot.mjs por scripts/gerar-shim-casca.mjs): clássico para garantir window.desk ANTES do módulo do renderer; Tauri via internals. */\n(() => {\n';
+const bloco = cabeca + corpo.replace(/\n?$/, '\n') + '})();\n</script>';
+const hashNovo = crypto.createHash('sha256').update(bloco.slice(bloco.indexOf('>') + 1, bloco.indexOf('</script>'))).digest('base64');
+
+let html = fs.readFileSync(destino, 'utf8');
+const inicio = html.indexOf('<script>\n/* Shim');
+const fim = html.indexOf('</script>', inicio);
+if (inicio < 0 || fim < 0) {
+  throw new Error(`gerar-shim-casca: bloco do shim não encontrado em ${destino}; esperado <script> com "Shim ... embutido".`);
+}
+const antigo = html.slice(inicio, fim + '</script>'.length);
+const hashAntigo = crypto.createHash('sha256').update(antigo.slice(antigo.indexOf('>') + 1, antigo.indexOf('</script>'))).digest('base64');
+html = html.slice(0, inicio) + bloco + html.slice(fim + '</script>'.length);
+if (hashAntigo !== hashNovo) {
+  const ocorrencias = html.split(`'sha256-${hashAntigo}'`).length - 1;
+  html = html.split(`'sha256-${hashAntigo}'`).join(`'sha256-${hashNovo}'`);
+  console.log(`gerar-shim-casca: CSP sha256-${hashAntigo} -> sha256-${hashNovo} (${ocorrencias} ocorrências)`);
+} else {
+  console.log(`gerar-shim-casca: shim inalterado (sha256-${hashNovo})`);
+}
+fs.writeFileSync(destino, html);
