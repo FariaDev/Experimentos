@@ -51,8 +51,11 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
 ## Subagente ativo
 
-- (nenhum neste instante; próximo lançamento é a B.6 config/i18n
-  assim que o push do lote B.5+CRLF disparar o CI.)
+- B.6 (config/i18n/setup): task `6a38502e-13a9-4d6b-a2c4-f0f02a243cb0`,
+  a partir de `8df9e15` (worktree própria). Escopo: tela de
+  Configurações inteira real, setup de primeira abertura funcional,
+  en completo com troca em tela, diálogo nativo no Abrir PDF, título
+  da janela com a matéria; lado a lado, RESULTADO-B6.md.
 
 ## Próximos passos (Etapa B, na ordem do inventário)
 

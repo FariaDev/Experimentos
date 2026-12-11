@@ -48,3 +48,4 @@ quando	o que	por que	evidência
 2026-12-10 23:52	B.5 mesclada (merge b1fc0d8) + correcao CRLF do gerador (5dcb4ea); suite do orquestrador verde nos dois merges	Conferir real provado lado a lado; CI windows falhou por CRLF	RESULTADO-B5.md; npm 58/58 cargo 13/13 janela 8/8 atualizador 3/3 (orquestrador)
 2026-12-10 23:30	Repo publicado (opcao A do Lucas) e branch fase-1 enviada; CI run 48697844917: linux ok, windows falhou (CRLF), macos cancelado sem runner	decisao de publicacao apos auditoria limpa + delta gitleaks 0	gh repo view PUBLIC; artifacts linux 102768861 B
 2026-12-10 23:35	Disco limpo so com o nosso: target-gpui 13G + target-rune 5,3G + provas b2/b3/b4 apagados (23->41 GiB)	nova regra do Duet: sem tmutil thinlocalsnapshots	du/df
+2026-12-11 00:02	B.6 lancada (Ember max, worktree): config/i18n/setup sobre a casca	parte config da Etapa B; fecha destinos B.2#1 dialogo, B.2#6 titulo	 task 6a38502e; disco 40 GB
