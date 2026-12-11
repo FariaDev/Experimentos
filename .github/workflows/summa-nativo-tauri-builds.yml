@@ -104,7 +104,8 @@ jobs:
       # test` precisa dele no PATH mesmo em projeto Node); as propriedades
       # PBT já correram dentro do `npm test` acima, sem Bun. O binário do
       # CLI tear vem do pacote npm da plataforma (optionalDependencies do
-      # @anomaly/tear), instalada pelo `npm ci`.
+      # @anomaly/tear), instalada pelo `npm ci`. O mesmo bun pinado serve
+      # à toolchain do Bend no passo Provas Bend abaixo.
       - name: Bun (runtime dos testes de modelo tear)
         uses: oven-sh/setup-bun@v2
         with:
@@ -122,13 +123,8 @@ jobs:
           npm run test:parity
 
       # Toolchain do Bend pinada pela 1.5.3 (core/toolchain.json):
-      # bun 1.4.2 + bendlang/bend no commit 9e8d7b79…; o CLI é o
-      # próprio bend2/main.ts rodando com bun (sem dependências npm).
-      - name: Bun pinado (toolchain do Bend)
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.4.2"
-
+      # bendlang/bend no commit 9e8d7b79…; o CLI é o próprio
+      # bend2/main.ts rodando com o bun pinado acima (sem dependências npm).
       - name: Checkout do bend pinado
         uses: actions/checkout@v4
         with:
