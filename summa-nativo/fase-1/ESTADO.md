@@ -302,6 +302,7 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
   antes da transferência para FariaDev/summa.
 
 ## Próximos passos — B.11 (fechamento de paridade)
+- 2026-12-11 12:15 UTC: fatia 10 lançada no Ember max (nº 27 stat do mtime + nº 28 roundsLocked, par GUI dos dois temas dos dois lados); pode propor sidechat `[x]` (45/15/0) só com par provado. CI da fatia 9 terminal verde, run 48810315153, três sistemas.
 
 Revisão do Duet 08:25 UTC: aceitas a suíte da B.10, o CI
 48736696803, o flaky nomeado/corrigido, o `.bak`, o texto fiel de
