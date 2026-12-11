@@ -456,3 +456,40 @@ até a resposta dele.
   dono fatia própria após a 13. Ordem do Duet: 15 (CI terminal) → 16 →
   janela → 13 (ESTADO-CRU + regressão do tear) → fatia nova B14/B15/B16/B8
   → 19 → seleção/tinta. Nenhuma diferença visível aceita.
+- 19:40 BRT: CI da fatia 15 terminal: run 48888142108 (head f18a29c)
+  **success nos três SOs** (instaladores macos/linux/windows, conferido
+  por job). Item bend e fatia 15 com CI verde.
+- 19:45 BRT: fatia 16 (auditoria de acessibilidade) mesclada (merge
+  f6938b2; conflitos em shim-boot.mjs — sondas `leitor` (15) e
+  `acess16` (16) mantidas como irmãs —, janela.rs — modos unidos com
+  `acess16` na allowlist e na doc — e casca.html regenerado, hash
+  `sha256-qYx6Twle9WL4AlezpnMnHk3H20+1UEZLN49Sdn8FupU=`). Fixup pós-merge:
+  o teste da fatia 15 (`casca-b11-fatia15.test.mjs:17`) aceita a união
+  (`| "leitor" | "acess16")`) e o teste Rust lista `acess16`; sem essas
+  duas correções o npm deu 285/1. Item acessibilidade segue `[~]`
+  (VoiceOver real e barra própria Win/Linux = verificação final, dono
+  Lucas/máquina); contagem mantida **47 `[x]` / 17 `[~]` / 0 `[ ]`**.
+  Suíte do orquestrador no merge, verde: npm 286/286, verify:fidelidade
+  673 ok, check 166 ok, test:parity 3 ok, test:proof ok, test:tear
+  200/200, cargo 89/0/1, bundle assinado (.dmg 10.632.479 B),
+  test:janela 8/8 em 37,8 s, test:atualizador 3/3 (artefatos 0.1.0/0.1.1
+  reconstruídos pela §6 do RESULTADO-ATUALIZADOR). Artefatos limpos;
+  push f18a29c..761cdf7 (inclui o bookkeeping local acaa628); worktree e
+  branch da fatia 16 removidas. CI do push 761cdf7 a conferir no terminal.
+- 19:50 BRT: fatia 13 entregue (branch t3/summa-nativo-b11-fatia13):
+  B1 authorize-on-restore, B3 JS admite/Rust canonicaliza, B4 cinco sítios
+  fiéis de clear (resume/Ambitus declarados fora de escopo — hosts
+  ausentes no porte), B2 já feito pela fatia 18 (só confirmado), ESTADO-CRU
+  normalizado com regressão diferencial do tear em zero divergências
+  (item fechado no PARIDADE pelo agente — conferir contagens no merge),
+  pdfSplit 0,5 provado no boot virgem, solta 400×803 nos dois temas com
+  detach real rodando `provar-tauri-b11f8.mjs detach` (fake da fatia 9 no
+  repo) e foto livre fiel rolada até a resposta. Suítes do agente na base
+  dela: npm 288, check 162, fidelidade 673, parity/proof/tear verdes,
+  cargo 93/0/1. NÃO mesclada: ordem é janela (código) → 13.
+- 19:52 BRT: duas fatias em curso: (1) fatia nova de produto B14/B15/B16/B8
+  da fatia 11 (dono registrado na revisão do Duet 22:22 UTC); (2) evidências
+  da fatia janela (mescla a branch da janela nela mesma, localiza os 3,97%
+  de pixels, par de abertura padrão sem bounds salvos, inventário dos testes
+  placeWindow; NÃO vira item GeoGebra a [x] — os itens seguem [~] até o Duet
+  julgar). Disco: 32.367.304 KiB livres após a limpeza da suíte da 16.
