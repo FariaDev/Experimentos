@@ -96,7 +96,7 @@ resto 58).
   exportar já real na B.3).
 - [x] Modo livre e modelos gratuitos (free-*): marca completa com
   política/cauda (B.8).
-- [x] Sidechat e passividade (detecção de inatividade). Dono:
+- [~] Sidechat e passividade (detecção de inatividade). Dono:
   **B.11** (porte normal, revisão do Duet 08:25 UTC) — fatia 5 da
   B.11: janela lateral no Tauri com conversa própria no fake
   determinístico, contexto anexado uma vez e escopo conferido a
@@ -135,9 +135,18 @@ resto 58).
   você entregar", texto recusado intacto) e caminho destravado após sair
   da rodada. Pares nos dois temas dos dois lados em
   `tauri/capturas-prova-b11f10/*` (16 fotos só da janela, conferidas uma a
-  uma) — `RESULTADO-B11-FATIA10.md`. O item vira `[x]`; contagem do
-  cabeçalho: 45 `[x]` / 15 `[~]` / 0 `[ ]`. O orquestrador confere as
-  fotos antes do merge e pode reverter a marca.
+  uma) — `RESULTADO-B11-FATIA10.md`. O item virou `[x]` no merge da
+  fatia 10 (45 `[x]` / 15 `[~]` / 0 `[ ]` à época) e voltou a `[~]`:
+  a revisão somente-leitura do diff (`tauri/REVISAO-B11-FATIA10.md`,
+  mesclada em `ccca532`) achou 4 divergências de comportamento —
+  B1: a semente de autorização do estudo restaurado é código morto
+  na ordem de carga e quem autoriza é a igualdade com o DOM;
+  B2: o resultado de cartão (`enviarTextoCartao`) envia ao lateral
+  com a rodada travada, onde a fiel recusa; B3: admissão sem
+  realpath/exists/extensão, com `xoppPermitido` liberando caminho
+  inexistente; B4: conjunto autorizado incompleto e nunca limpo.
+  Correção provada na fatia 13 (com testes do portão e do caminho
+  do cartão); o item só volta a `[x]` com os achados fechados.
 
 ## GeoGebra (parte GeoGebra)
 
@@ -453,11 +462,11 @@ Regra (b) do Duet: item só sai de `[~]` para `[x]` quando provado.
 O MARCO "Etapa B FECHADA" foi rejeitado: o critério é paridade 1:1
 e restam `[~]`/`[ ]` e visíveis pendentes. A Etapa B segue aberta
 como B.11, uma fatia por vez, com suíte do orquestrador em cada
-merge. Contagem item a item (**46 `[x]`, 14 `[~]`, 0 `[ ]`**;
+merge. Contagem item a item (**45 `[x]`, 15 `[~]`, 0 `[ ]`**;
 B8#10 fechou na fatia 6; B8#9 voltou a `[~]` pela revisão do Duet de
-14:25 UTC; o sidechat fechou `[x]` na fatia 10, com nº 27 e nº 28
-provados nos dois lados e nos dois temas — o orquestrador confere as
-fotos antes do merge e pode reverter a marca):
+14:25 UTC; o sidechat fechou `[x]` na fatia 10 e voltou a `[~]` pela
+revisão somente-leitura do diff (achados B1–B4 em
+`tauri/REVISAO-B11-FATIA10.md`); correção na fatia 13):
 checkboxes das seções de área mais os sub-itens nomeados desta
 seção, cada item uma vez, atribuído à parte de origem (o sidechat
 conta uma só vez, na B.11). B8#9 e o sidechat voltaram a `[~]`
