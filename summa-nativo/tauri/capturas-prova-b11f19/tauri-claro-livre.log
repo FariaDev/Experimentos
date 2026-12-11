@@ -1,0 +1,4 @@
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.livre.criarSessao \"104c7a56-4d87-40da-8251-48a98c7fdf1d engine=opencode\"","ts":1797032264312}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.livre.boot \"104c7a56-4d87-40da-8251-48a98c7fdf1d tutor/ses_local_1\"","ts":1797032264312}
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.livre.criarSessao "104c7a56-4d87-40da-8251-48a98c7fdf1d engine=opencode"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.livre.boot "104c7a56-4d87-40da-8251-48a98c7fdf1d tutor/ses_local_1"

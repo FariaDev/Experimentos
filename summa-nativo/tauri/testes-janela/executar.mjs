@@ -8,7 +8,7 @@
    summa-nativo/tauri/). Sai 0 só se todos os casos passarem. */
 
 import {spawn, execFile} from 'node:child_process';
-import {existsSync, mkdirSync} from 'node:fs';
+import {existsSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -31,7 +31,30 @@ const REGIOES = {
   pagina: 'pagina:0.05,0.18,0.50,0.65',
   chat: 'chat:0.70,0.16,0.27,0.65',
   geogebra: 'geogebra:0.69,0.14,0.28,0.70',
+  /* B.11 fatia 19: centro da mesa da casca (leitores vazios/área do
+     material); calibrada na primeira rodada verde (desvio observado
+     registrado no retorno do caso). */
+  livre: 'livre:0.35,0.20,0.30,0.55',
 };
+
+/** Semeia o runtime isolado de um caso casca (padrão das provas das
+    fatias B.11: config.json + estado.json do tema + limites fixos).
+    @param {string} dir @param {string} temaEnv */
+function semearCascaJanela(dir, temaEnv) {
+  rmSync(dir, {recursive: true, force: true});
+  mkdirSync(join(dir, 'curso-b1', 'material'), {recursive: true});
+  mkdirSync(join(dir, 'estudo'), {recursive: true});
+  writeFileSync(join(dir, 'config.json'), `${JSON.stringify({
+    vaultPath: '', runtimePath: dir, piPath: '', claudePath: '', xournalPath: '',
+    opencodePath: '', courses: [{id: 'curso-b1', name: 'Cálculo ILucas', path: join(dir, 'curso-b1'), color: '#graphite'}],
+    hiddenCourses: [],
+  })}\n`);
+  writeFileSync(join(dir, 'estado.json'), `${JSON.stringify({
+    theme: temaEnv === 'escuro' ? 'dark' : 'light',
+    chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3',
+  })}\n`);
+  writeFileSync(join(dir, 'janela-limites.json'), `${JSON.stringify({x: 120, y: 40, width: 1600, height: 1020})}\n`);
+}
 
 class FalhaCaso extends Error {}
 
@@ -69,10 +92,14 @@ function rodarComando(cmd, args, timeoutMs) {
  * kill), stdout de eventos do contrato, stderr com o espelho de estado.
  */
 class SessaoApp {
-  /** @param {Record<string, string>} envExtra */
-  constructor(envExtra) {
+  /** @param {Record<string, string>} envExtra @param {string[]} [args] */
+  constructor(envExtra, args = ['--pdf', PDF]) {
     this.inicioMs = Date.now();
     this.eventos = [];
+    /* B.11 fatia 19: linhas SUMMA_CASCA do stderr (o registrar_log do
+       shim da casca) — o espelho SUMMA_TESTE_ESTADO só existe na fatia,
+       então o boot da casca se prova por esta linha + pixel. */
+    this.casacaLinhas = [];
     /** @type {{estado?: string, pagina?: string, contador?: string, tema?: string, chatFormulas?: number, chatTrechoFinal?: boolean, ggbPronto?: boolean|null}|null} */
     this.retrato = null;
     this.nRetratos = 0;
@@ -80,8 +107,11 @@ class SessaoApp {
     this.bufferStderr = '';
     this.morto = false;
 
+    if (envExtra.SUMMA_NATIVO_CASCA_DIR) {
+      semearCascaJanela(envExtra.SUMMA_NATIVO_CASCA_DIR, envExtra.SUMMA_NATIVO_TEMA ?? '');
+    }
     const env = {...process.env, SUMMA_NATIVO_MEDIR: '1', SUMMA_NATIVO_DEBUG: '1', ...envExtra};
-    this.filho = spawn(BIN, ['--pdf', PDF], {env, detached: true, stdio: ['ignore', 'pipe', 'pipe']});
+    this.filho = spawn(BIN, args, {env, detached: true, stdio: ['ignore', 'pipe', 'pipe']});
     this.pid = this.filho.pid;
     this.filho.stdout.setEncoding('utf8');
     this.filho.stderr.setEncoding('utf8');
@@ -104,6 +134,7 @@ class SessaoApp {
       while ((i = this.bufferStderr.indexOf('\n')) >= 0) {
         const linha = this.bufferStderr.slice(0, i);
         this.bufferStderr = this.bufferStderr.slice(i + 1);
+        if (linha.includes('SUMMA_CASCA ')) this.casacaLinhas.push(linha.trim());
         const marca = 'SUMMA_TESTE_ESTADO ';
         const pos = linha.indexOf(marca);
         if (pos < 0) continue;
@@ -118,6 +149,9 @@ class SessaoApp {
 
   /** @param {string} nome @returns {boolean} */
   temEvento(nome) { return this.eventos.some((e) => e.evento === nome); }
+
+  /** @param {string} trecho @returns {boolean} */
+  temLinhaCasca(trecho) { return this.casacaLinhas.some((l) => l.includes(trecho)); }
 
   /** @param {string} nome @returns {number|undefined} */
   epochEvento(nome) {
@@ -193,7 +227,7 @@ class SessaoApp {
   }
 }
 
-/** @typedef {{nome: string, env: Record<string, string>, correr: (s: SessaoApp) => Promise<string>}} Caso */
+/** @typedef {{nome: string, env: Record<string, string>, args?: string[], correr: (s: SessaoApp) => Promise<string>}} Caso */
 
 /** @type {Caso[]} */
 const CASOS = [
@@ -288,6 +322,52 @@ const CASOS = [
     },
   },
   {
+    /* B.11 fatia 19: boot da casca direto na aba Livre
+       (SUMMA_NATIVO_CASCA_LIVRE=1, DECISÃO D1 da fatia). Sem --pdf:
+       a casca parte da loja livre, não de um material de partida.
+       Prova: linha REAL do boot livre no stderr + mesa pintada. */
+    nome: 'casca-livre',
+    env: {
+      SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_LIVRE: '1',
+      SUMMA_NATIVO_CASCA_DIR: join(SAIDA, 'casca-livre-run'),
+      SUMMA_NATIVO_TEMA: 'claro', SUMMA_NATIVO_TUTOR_FAKE: '1',
+    },
+    args: [],
+    correr: async (s) => {
+      await s.aguardar((x) => x.temLinhaCasca('REAL desk.livre.boot') ? x.casacaLinhas : null, 60000, 'linha SUMMA_CASCA REAL desk.livre.boot no stderr (boot da aba Livre)');
+      const linha = s.casacaLinhas.find((l) => l.includes('REAL desk.livre.boot')) ?? '';
+      const foto = await s.fotografar('casca-livre');
+      const px = await s.pixels(foto, ['livre', 'barra']);
+      const m = px.get('livre');
+      const b = px.get('barra');
+      afirmar(m !== undefined && m.desvio > 3, m, 'mesa da aba Livre pintada (desvio > 3; casca vazia é uniforme)');
+      afirmar(b !== undefined && b.media > 150, b, 'barra do app clara (media > 150)');
+      return `${linha.trim()} livre_px media=${m.media} desvio=${m.desvio} barra media=${b.media}`;
+    },
+  },
+  {
+    /* Contraste do boot em curso (mesma semente, sem a env livre):
+       nenhuma linha livre.boot pode aparecer. */
+    nome: 'casca-curso',
+    env: {
+      SUMMA_NATIVO_CASCA: '1',
+      SUMMA_NATIVO_CASCA_DIR: join(SAIDA, 'casca-curso-run'),
+      SUMMA_NATIVO_TEMA: 'claro', SUMMA_NATIVO_TUTOR_FAKE: '1',
+    },
+    args: [],
+    correr: async (s) => {
+      await s.aguardar((x) => x.casacaLinhas.some((l) => /REAL desk\./.test(l)) ? x.casacaLinhas : null, 60000, 'alguma linha SUMMA_CASCA REAL desk.* no stderr (boot da casca em curso)');
+      afirmar(!s.temLinhaCasca('livre.boot'), s.casacaLinhas.filter((l) => l.includes('livre')).length, 'sem boot livre no modo curso (0 linhas livre.boot)');
+      const foto = await s.fotografar('casca-curso');
+      const px = await s.pixels(foto, ['livre', 'barra']);
+      const m = px.get('livre');
+      const b = px.get('barra');
+      afirmar(m !== undefined && m.desvio > 3, m, 'mesa do curso pintada (desvio > 3)');
+      afirmar(b !== undefined && b.media > 150, b, 'barra do app clara (media > 150)');
+      return `linhas casca=${s.casacaLinhas.length} livre_px media=${m.media} desvio=${m.desvio} barra media=${b.media}`;
+    },
+  },
+  {
     nome: 'tema-escuro',
     env: {SUMMA_NATIVO_TEMA: 'escuro'},
     correr: async (s) => {
@@ -337,7 +417,7 @@ async function principal() {
   for (const caso of CASOS) {
     if (!casos.includes(caso)) continue;
     const inicio = Date.now();
-    const sessao = new SessaoApp(caso.env);
+    const sessao = new SessaoApp(caso.env, caso.args);
     let detalhe = '';
     try {
       afirmar(sessao.pid !== undefined, sessao.pid, 'pid do app empacotado');

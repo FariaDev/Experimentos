@@ -28,7 +28,9 @@ npm run test:janela
 ```
 
 Saída esperada (rodadas reais de 2026-12-10, carga ~4–6): 8/8 em ~38 s,
-exit 0, duas rodadas seguidas sem flake. Sem o binário, o harness falha no
+exit 0, duas rodadas seguidas sem flake (os 2 casos da casca, da fatia
+19, rodam verdes com `SUMMA_TESTE_SO=casca-livre,casca-curso` em ~10 s;
+a suíte cheia com 10 casos é do merge). Sem o binário, o harness falha no
 preflight com o comando de build e sai 1 (provado). As fotos de cada caso
 ficam em `testes-janela/saida/<caso>.png` (regeneráveis, ignoradas no git).
 
@@ -89,6 +91,8 @@ exemplo `após 60 s sem contador "1 de 3" … retrato={…}`.
 | `chat-formulas` | boot | stream completo (trecho final presente) com fórmulas renderizadas — observado: 10 nós `.katex` no DOM; assert ≥ 5 (ver nota abaixo); painel pintado |
 | `geogebra-carregado` | `CAPTURA_ABA=geogebra` | `ggbPronto=true` (o `appletOnLoad` do `ggb.html`) e applet desenhado na aba (pixel); **precisa de rede** na 1ª abertura |
 | `tema-claro` / `tema-escuro` | `TEMA=claro\|escuro` | `data-tema` no retrato **e** luminância da barra (claro > 150; escuro < 110) |
+| `casca-livre` (fatia 19) | `CASCA=1 CASCA_LIVRE=1`, sem `--pdf` | linha `SUMMA_CASCA REAL desk.livre.boot` no stderr + mesa pintada (desvio > 3; observado 17) e barra clara |
+| `casca-curso` (fatia 19) | `CASCA=1`, sem `--pdf` | boot real da casca sem nenhuma linha `livre.boot` + mesa pintada (desvio observado 14) |
 
 Nota sobre "as 5 fórmulas": o README da fatia nomeia 5 (inline
 `e^{iπ}`, `\frac{a}{b}`; integral, `pmatrix` e soma em bloco), mas o
@@ -115,6 +119,11 @@ cada captura.
 - **Sem acessibilidade.** A árvore AX da web area não existe neste
   WKWebView (sonda em TENTATIVA-DRIVER.md); VoiceOver, papéis ARIA e `aria-live` não
   são exercitados. O espelho lê `textContent`, não a árvore exposta.
+- **Casca sem espelho.** Os casos `casca-*` rodam a casca real
+  (`SUMMA_NATIVO_CASCA=1`), que não instala o espelho
+  `SUMMA_TESTE_ESTADO` (ele mora na fatia `src/main.js`); o boot se
+  prova pela linha `SUMMA_CASCA REAL …` do stderr, coletada pelo
+  harness, mais o pixel. Gestos dentro da aba seguem sem driver.
 - **O espelho é código do app.** Ele só liga com `SUMMA_NATIVO_DEBUG=1`
   e lê os nós crus; ainda assim, um bug futuro no espelho pode mascarar
   uma regressão de UI. Mitigação declarada: eventos do Rust e pixel da

@@ -1,0 +1,420 @@
+// @ts-check
+/* Sessões da aba Livre (B.11 fatia 19): a loja em memória sobre o `free` do
+   estado isolado — registros, layouts por sessão, guardas fiéis de
+   mutação/escopo e o ciclo criar/garantir/hidratar/persistir do
+   `free-session-host.cjs` da 1.5.3. Espelhos puros em `livre-shim.mjs`;
+   materiais e promoções em `livre-materiais.mjs`. */
+import {
+  ErroLivre, ID_LIVRE, PREFIXO_TOKEN_LIVRE, VERSAO_REGISTRO_LIVRE,
+  ajustarTituloLivre, caminhoNativoLivre, inteiroLivre, normalizarRegistroLivre,
+  ordenarRegistrosLivres, payloadWorkspaceLivre, recortarRascunhoLivre,
+  tetoTituloLivre, tituloPadraoLivre,
+} from './livre-shim.mjs';
+
+/**
+ * Loja das sessões livres sobre o `free` do estado isolado. Deps injetados:
+ * `gravarEstado(bruto)` (a escrita única do shim), `agoraIso`, `novoId`,
+ * `novoCaminhoNativo(engine, sessionId)`, `enginePadrao`, `enginesVisiveis`,
+ * `registrarReal`, `registrarChamada`, `limparEstudo?`, `aoEntrarSessao?`.
+ * @param {any} deps
+ */
+function criarSessoesLivres(deps) {
+  /** @type {Map<string, Record<string, any>>} */
+  const registros = new Map();
+  /** @type {Record<string, Record<string, any>>} o `free.sessions` fiel (layout por sessão) */
+  let layouts = {};
+  let ativoId = '';
+  let rotuloMutacao = '';
+  /** @type {Array<() => void>} */
+  let esperasMutacao = [];
+
+  /** @returns {Record<string, any>} o `free` inteiro, pronto para gravar */
+  function brutoEstado() {
+    /** @type {Record<string, Record<string, any>>} */
+    const workspaces = {};
+    for (const [id, registro] of registros) workspaces[id] = registro;
+    return {activeId: ativoId, sessions: layouts, workspaces};
+  }
+
+  /** Persiste o `free` inteiro no estado isolado. */
+  async function persistir() {
+    await deps.gravarEstado(brutoEstado());
+  }
+
+  /**
+   * Hidrata a loja do bruto salvo. Registro corrupto é pulado e logado (o
+   * `findWorkspace` fiel devolve null e a lista o pula).
+   * @param {unknown} bruto
+   */
+  function restaurar(bruto) {
+    registros.clear();
+    layouts = {};
+    ativoId = '';
+    if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return;
+    const cru = /** @type {Record<string, any>} */ (bruto);
+    const workspaces = cru.workspaces && typeof cru.workspaces === 'object' && !Array.isArray(cru.workspaces) ? cru.workspaces : {};
+    for (const [id, registroBruto] of Object.entries(workspaces)) {
+      try {
+        registros.set(id, normalizarRegistroLivre(registroBruto, id, deps.agoraIso));
+      } catch (erro) {
+        deps.registrarChamada('livre.restaurar', `sessão ${id} ignorada: ${erro instanceof Error ? erro.message : String(erro)}`);
+      }
+    }
+    if (cru.sessions && typeof cru.sessions === 'object' && !Array.isArray(cru.sessions)) {
+      layouts = /** @type {Record<string, Record<string, any>>} */ (cru.sessions);
+    }
+    if (typeof cru.activeId === 'string' && registros.has(cru.activeId)) ativoId = cru.activeId;
+  }
+
+  /** @returns {Record<string, any>[]} registros válidos, recentes primeiro */
+  function listar() {
+    return ordenarRegistrosLivres([...registros.values()]);
+  }
+
+  /**
+   * Busca pelo id; null quando não existe ou o id é inválido (o
+   * `findWorkspace` fiel).
+   * @param {unknown} id @returns {Record<string, any> | null}
+   */
+  function buscar(id) {
+    if (typeof id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(id.trim()) || id.trim().includes('..')) return null;
+    return registros.get(id.trim()) || null;
+  }
+
+  /** @returns {Record<string, any> | null} o registro ativo, se houver */
+  function ativo() {
+    return ativoId ? buscar(ativoId) : null;
+  }
+
+  /**
+   * O `bump`+`updateWorkspace` fiel (store.cjs:84): rev+1 e `updatedAt`
+   * novo; `expectRev` divergente é STALE. Interna mas exportada: os
+   * materiais registram sobre ela.
+   * @param {Record<string, any>} registro @param {Record<string, any>} patch
+   * @param {number} [expectRev] @returns {Record<string, any>}
+   */
+  function gravarRegistro(registro, patch, expectRev) {
+    if (expectRev !== undefined && expectRev !== null && registro.rev !== inteiroLivre(expectRev)) {
+      throw new ErroLivre('STALE', 'a sessão mudou desde a captura; nada foi gravado');
+    }
+    /** @type {Record<string, any>} */
+    const proximo = {...registro, ...patch, updatedAt: deps.agoraIso(), rev: inteiroLivre(registro.rev) + 1};
+    if (Object.prototype.hasOwnProperty.call(patch, 'title')) proximo.title = ajustarTituloLivre(patch.title);
+    if (Object.prototype.hasOwnProperty.call(patch, 'draft')) proximo.draft = recortarRascunhoLivre(patch.draft);
+    if (Object.prototype.hasOwnProperty.call(patch, 'nativePath')) {
+      proximo.nativePath = caminhoNativoLivre(patch.nativePath, 'BAD_PATH');
+    }
+    registros.set(proximo.id, proximo);
+    return proximo;
+  }
+
+  /**
+   * O `assertOpen` fiel (record.cjs:54): promovida ou com promoção em
+   * andamento não aceita mutação.
+   * @param {Record<string, any>} registro
+   */
+  function assertAberto(registro) {
+    const plano = registro.promotion;
+    if (!plano) return;
+    if (plano.status === 'promoted') throw new ErroLivre('ALREADY_PROMOTED', 'sessão já promovida');
+    if (plano.status === 'committing') throw new ErroLivre('PENDING', 'promoção em andamento; conclua ou desfaça antes');
+  }
+
+  /**
+   * O `captureScope` fiel (store.cjs:143): fatia congelada para rechecar
+   * depois de cada await. @param {string} sessionId
+   * @returns {Readonly<Record<string, any>>}
+   */
+  function capturarEscopo(sessionId) {
+    const registro = buscar(sessionId);
+    if (!registro) throw new ErroLivre('NOT_FOUND', 'workspace livre não encontrado');
+    return Object.freeze({
+      kind: 'free',
+      sessionId: registro.id,
+      courseId: ID_LIVRE,
+      rev: registro.rev,
+      promotedCourseId: registro.promotion && registro.promotion.status === 'promoted' ? registro.promotion.courseId : '',
+    });
+  }
+
+  /** O `scopeIsCurrent` fiel (store.cjs:154). @param {unknown} escopo @returns {boolean} */
+  function escopoAtual(escopo) {
+    if (!escopo || typeof escopo !== 'object' || Array.isArray(escopo)) return false;
+    const registro = buscar(/** @type {any} */ (escopo).sessionId);
+    if (!registro) return false;
+    const revEsperada = /** @type {any} */ (escopo).rev;
+    if (revEsperada !== undefined && revEsperada !== null && registro.rev !== inteiroLivre(revEsperada)) return false;
+    if (registro.promotion && registro.promotion.status === 'promoted') return false;
+    return true;
+  }
+
+  /** O `assertScope` fiel (store.cjs:167). @param {unknown} escopo */
+  function assertEscopo(escopo) {
+    if (!escopoAtual(escopo)) throw new ErroLivre('STALE', 'a sessão mudou desde a captura; operação cancelada');
+  }
+
+  /** Há mutação livre em andamento (o `freeMutate` fiel)? @returns {boolean} */
+  function mutacaoAtiva() {
+    return rotuloMutacao !== '';
+  }
+
+  /**
+   * Espera a mutação corrente terminar — o `activityMutate` fiel espera;
+   * troca/nova/abrir por aqui nunca atropelam uma importação em curso.
+   * @returns {Promise<void>}
+   */
+  function esperarMutacao() {
+    if (!rotuloMutacao) return Promise.resolve();
+    return new Promise((resolver) => esperasMutacao.push(resolver));
+  }
+
+  /**
+   * Serializa uma mutação livre (o `freeMutate` fiel): a segunda
+   * concorrente recusa com `err.busy.operation`.
+   * @template T @param {string} rotulo @param {() => Promise<T>} operacao
+   * @returns {Promise<T>}
+   */
+  async function comMutacao(rotulo, operacao) {
+    if (rotuloMutacao) throw new ErroLivre('BUSY', 'Aguarde a operação em andamento terminar.');
+    rotuloMutacao = rotulo;
+    try {
+      return await operacao();
+    } finally {
+      rotuloMutacao = '';
+      const esperas = esperasMutacao;
+      esperasMutacao = [];
+      for (const acordar of esperas) acordar();
+    }
+  }
+
+  /** O motor da conversa nova (o `freeEngine` fiel). @param {any} pedido @returns {string} */
+  function motorEscolhidoLivre(pedido) {
+    const visiveis = typeof deps.enginesVisiveis === 'function' ? deps.enginesVisiveis() : ['opencode'];
+    return visiveis.includes(pedido) ? pedido : deps.enginePadrao();
+  }
+
+  /**
+   * O `ensureFreeNativePath` fiel (free-session-host.cjs:59): aloca o
+   * caminho uma vez; promovida não ganha caminho novo.
+   * @param {Record<string, any>} registro @returns {Promise<Record<string, any>>}
+   */
+  async function garantirCaminho(registro) {
+    if (registro.nativePath) return registro;
+    if (registro.promotion && registro.promotion.status === 'promoted') {
+      throw new ErroLivre('ALREADY_PROMOTED', 'sessão já promovida');
+    }
+    const nativo = await deps.novoCaminhoNativo(deps.enginePadrao(), registro.id);
+    return gravarRegistro(registro, {nativePath: nativo});
+  }
+
+  /**
+   * O `createFreeRecord` fiel (free-session-host.cjs:74): registro novo
+   * com o título padrão, caminho alocado e layout vazio; vira a ativa.
+   * @param {any} [enginePedido] @returns {Promise<Record<string, any>>}
+   */
+  async function criarRegistro(enginePedido) {
+    const engine = motorEscolhidoLivre(enginePedido);
+    const id = deps.novoId();
+    const agora = deps.agoraIso();
+    /** @type {Record<string, any>} */
+    const novo = {
+      version: VERSAO_REGISTRO_LIVRE, id, title: tituloPadraoLivre(), draft: '', nativePath: '',
+      materials: [], promotion: null, rev: 0, createdAt: agora, updatedAt: agora,
+    };
+    registros.set(id, novo);
+    const nativo = await deps.novoCaminhoNativo(engine, id);
+    const criado = gravarRegistro(novo, {nativePath: nativo});
+    layouts = {...layouts, [id]: {nativePath: nativo, engine, draft: '', study: {title: '', xopp: ''}}};
+    ativoId = id;
+    await persistir();
+    deps.registrarReal('livre.criarSessao', `${id} engine=${engine}`);
+    return criado;
+  }
+
+  /**
+   * O `ensureFreeRecord` fiel (free-session-host.cjs:86): a ativa, senão a
+   * mais recente, senão uma nova. Sem o `:68 usableNativePath` fiel (todo
+   * caminho do porte é usável; DECISÃO f19-D4).
+   * @returns {Promise<Record<string, any>>}
+   */
+  async function garantirAtivo() {
+    const candidatos = listar().filter((registro) => !(registro.promotion && registro.promotion.status === 'promoted'));
+    let escolhido = candidatos.find((registro) => registro.id === ativoId) || candidatos[0] || null;
+    if (escolhido && !escolhido.nativePath) escolhido = await garantirCaminho(escolhido);
+    if (escolhido) {
+      ativoId = escolhido.id;
+      return escolhido;
+    }
+    return criarRegistro(deps.enginePadrao());
+  }
+
+  /**
+   * O `freeRecordForToken` fiel (free-session-host.cjs:48): o caminho
+   * nativo aberto ou o token `free-session:<id>`.
+   * @param {unknown} arquivo @returns {Record<string, any> | null}
+   */
+  function registrarPorToken(arquivo) {
+    if (typeof arquivo !== 'string' || !arquivo) return null;
+    for (const registro of listar()) {
+      if (registro.nativePath && registro.nativePath === arquivo) return registro;
+    }
+    if (arquivo.startsWith(PREFIXO_TOKEN_LIVRE)) return buscar(arquivo.slice(PREFIXO_TOKEN_LIVRE.length));
+    return null;
+  }
+
+  /**
+   * A hidratação do `hydrateFreeRecord` fiel (free-session-host.cjs:104)
+   * sem o quadro de atividades: devolve o patch de estado da sessão e
+   * marca a sessão como ativa nos layouts. O shim aplica o patch.
+   * @param {Record<string, any>} registro @returns {Record<string, any>}
+   */
+  function hidratar(registro) {
+    const entrada = layouts[registro.id] && typeof layouts[registro.id] === 'object' ? layouts[registro.id] : {};
+    const patch = {
+      pdfs: Array.isArray(entrada.pdfs) ? entrada.pdfs.slice() : [],
+      pdfRotations: entrada.pdfRotations && typeof entrada.pdfRotations === 'object' ? entrada.pdfRotations : {},
+      referenceVisible: entrada.referenceVisible !== false,
+      chatWidth: inteiroLivre(entrada.chatWidth) || 390,
+      calcHeight: inteiroLivre(entrada.calcHeight) || 220,
+      pdfSplit: typeof entrada.pdfSplit === 'number' && entrada.pdfSplit > 0 ? entrada.pdfSplit : 0.5,
+      draft: typeof entrada.draft === 'string' ? entrada.draft : (registro.draft || ''),
+      study: entrada.study && typeof entrada.study === 'object' ? entrada.study : {},
+      ggbBase64: typeof entrada.ggbBase64 === 'string' ? entrada.ggbBase64 : '',
+    };
+    layouts = {
+      ...layouts,
+      [registro.id]: {
+        ...entrada,
+        nativePath: registro.nativePath || entrada.nativePath || '',
+        engine: entrada.engine || (typeof deps.enginePadrao === 'function' ? deps.enginePadrao() : 'opencode'),
+      },
+    };
+    ativoId = registro.id;
+    if (typeof deps.aoEntrarSessao === 'function') deps.aoEntrarSessao(registro);
+    return patch;
+  }
+
+  /**
+   * O `persistFreeSession` fiel (free-session-host.cjs:135): rascunho e
+   * caminho vão ao registro (STALE relê e segue), o resto fica no layout.
+   * @param {Record<string, any>} entradaCorrente
+   * @returns {Promise<Record<string, any> | null>}
+   */
+  async function persistirSessao(entradaCorrente) {
+    const atual = ativo();
+    if (!atual) return null;
+    let registro = atual;
+    const rascunho = recortarRascunhoLivre(typeof entradaCorrente.draft === 'string' ? entradaCorrente.draft : '');
+    const nativo = entradaCorrente.nativePath || registro.nativePath;
+    if (registro.draft !== rascunho || (nativo && registro.nativePath !== nativo)) {
+      try {
+        registro = gravarRegistro(registro, {draft: rascunho, nativePath: nativo}, registro.rev);
+      } catch (erro) {
+        if (erro instanceof ErroLivre && erro.code === 'STALE') registro = buscar(registro.id) || registro;
+        else throw erro;
+      }
+    }
+    const entradaAnterior = layouts[registro.id] && typeof layouts[registro.id] === 'object' ? layouts[registro.id] : {};
+    const estudoLimpo = typeof deps.limparEstudo === 'function'
+      ? deps.limparEstudo(entradaCorrente.study && typeof entradaCorrente.study === 'object' ? entradaCorrente.study : {})
+      : (entradaCorrente.study && typeof entradaCorrente.study === 'object' ? entradaCorrente.study : {});
+    layouts = {
+      ...layouts,
+      [registro.id]: {
+        ...entradaAnterior,
+        nativePath: registro.nativePath || nativo || '',
+        engine: entradaCorrente.engine || entradaAnterior.engine || 'opencode',
+        draft: rascunho,
+        pdfs: Array.isArray(entradaCorrente.pdfs) ? entradaCorrente.pdfs : [],
+        pdfRotations: entradaCorrente.pdfRotations && typeof entradaCorrente.pdfRotations === 'object' ? entradaCorrente.pdfRotations : {},
+        study: estudoLimpo,
+        referenceVisible: entradaCorrente.referenceVisible !== false,
+        chatWidth: inteiroLivre(entradaCorrente.chatWidth) || 390,
+        calcHeight: inteiroLivre(entradaCorrente.calcHeight) || 220,
+        pdfSplit: typeof entradaCorrente.pdfSplit === 'number' && entradaCorrente.pdfSplit > 0 ? entradaCorrente.pdfSplit : 0.5,
+        ggbBase64: typeof entradaCorrente.ggbBase64 === 'string' ? entradaCorrente.ggbBase64 : '',
+      },
+    };
+    ativoId = registro.id;
+    await persistir();
+    return registro;
+  }
+
+  /**
+   * O `freeSessionList` fiel (free-session-host.cjs:157) sem prévia de
+   * arquivo: o índice das abas de conversa, recentes primeiro.
+   * @returns {Record<string, any>[]}
+   */
+  function indice() {
+    const padrao = tituloPadraoLivre();
+    const rotuloPadrao = typeof deps.rotuloPadrao === 'string' && deps.rotuloPadrao ? deps.rotuloPadrao : padrao;
+    const linhas = [];
+    for (const registro of listar()) {
+      if (!registro.nativePath) continue;
+      const promovido = !!(registro.promotion && registro.promotion.status === 'promoted');
+      linhas.push({
+        path: registro.nativePath,
+        started: Date.parse(registro.createdAt) || Date.parse(registro.updatedAt) || 0,
+        preview: '',
+        engine: (layouts[registro.id] && layouts[registro.id].engine) || 'opencode',
+        label: (registro.title === padrao ? rotuloPadrao : registro.title) || rotuloPadrao,
+        promoted: promovido,
+        promotedCourseId: promovido ? registro.promotion.courseId : '',
+        sessionId: registro.id,
+        rev: registro.rev,
+      });
+    }
+    return linhas.sort((a, b) => (b.started || 0) - (a.started || 0));
+  }
+
+  /**
+   * O payload do workspace ativo para o `initialData` (o
+   * `freeWorkspacePayload` fiel, com o quadro aberto vazio no porte).
+   * @returns {Record<string, any>}
+   */
+  function payloadAtivo() {
+    const registro = ativo();
+    if (!registro) {
+      return {kind: 'free', id: ID_LIVRE, sessionId: '', title: tituloPadraoLivre(), materials: [], promotedCourseId: '', quadroOpen: ''};
+    }
+    return {...payloadWorkspaceLivre(registro), quadroOpen: ''};
+  }
+
+  /**
+   * O registro ativo ou o erro do host (`err.free.inactive`).
+   * @returns {Record<string, any>}
+   */
+  function registroAtivoOuErro() {
+    const registro = ativo();
+    if (!registro) throw new ErroLivre('INACTIVE', 'A sessão Livre não está ativa.');
+    if (!buscar(registro.id)) throw new ErroLivre('UNAVAILABLE', 'A sessão Livre não está disponível.');
+    return registro;
+  }
+
+  /**
+   * O `free-rename` fiel (free-host.cjs:102): título cortado no teto do
+   * núcleo, `rev` novo; quem chama devolve o `initialData` inteiro.
+   * @param {unknown} tituloBruto @returns {Promise<Record<string, any>>}
+   */
+  async function renomear(tituloBruto) {
+    const titulo = typeof tituloBruto === 'string' ? tituloBruto.slice(0, tetoTituloLivre()) : '';
+    return comMutacao('rename', async () => {
+      const registro = registroAtivoOuErro();
+      assertAberto(registro);
+      const renomeado = gravarRegistro(registro, {title: titulo});
+      await persistir();
+      deps.registrarReal('livre.renomear', `${renomeado.id} rev=${renomeado.rev}`);
+      return renomeado;
+    });
+  }
+
+  return {
+    restaurar, brutoEstado, persistir, listar, buscar, ativo, gravarRegistro,
+    capturarEscopo, escopoAtual, assertEscopo, assertAberto, mutacaoAtiva,
+    esperarMutacao, comMutacao, garantirCaminho, criarRegistro, garantirAtivo,
+    registrarPorToken, hidratar, persistirSessao, indice, payloadAtivo,
+    registroAtivoOuErro, renomear,
+  };
+}
+
+export {criarSessoesLivres};

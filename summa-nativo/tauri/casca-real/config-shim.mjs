@@ -35,7 +35,7 @@
 
 /** O `defaultDesk` do núcleo fiel (`config.cjs`), valor por valor. */
 export const DESK_PADRAO_CONFIG = Object.freeze({
-  title: 'Summa', calculator: true, xournal: true, conferir: true, refsToggle: false,
+  title: 'Summa', calculator: true, xournal: true, conferir: true, refsToggle: true,
   endDay: true, studyContext: true, notebookTab: true, geogebraTab: true,
   booksTab: true, freeTab: true, planTab: true,
   panels: Object.freeze([
