@@ -92,7 +92,11 @@ resto 58).
 
 ## Conferir (parte Conferir)
 
-- [ ] Capturar a janela do Xournal++ e conferir (hosts conferir-*).
+- [~] Capturar a janela do Xournal++ e conferir (hosts conferir-*).
+  Captura ScreenCaptureKit em Rust e anexação à bandeja provadas ao
+  vivo na B.5 nos dois temas e apps (botão fixo, popover, ⌘⇧C na
+  janela e global, escolha em Configurações); envio a provedor real
+  não exercitado (transporte com imagem provado contra o fake na B.3).
 
 ## Livros, estudo e revisão (parte resto/estudo)
 
