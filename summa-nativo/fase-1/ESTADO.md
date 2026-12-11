@@ -1,6 +1,6 @@
 # ESTADO — summa-nativo fase 1 (retomada rápida)
 
-Atualizado em 2026-12-11 ~11:42 BRT pelo orquestrador. Um contexto novo
+Atualizado em 2026-12-11 ~12:05 BRT pelo orquestrador. Um contexto novo
 retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
 ## Onde estamos
@@ -178,6 +178,27 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
   44 [x], 16 [~], 0 [ ] (sem mudança de marca nesta fatia).
   Próximo passo: fatia 8 (chip OpenCode + pino; costuras inertes;
   caminho de produção nº 16).
+- B.11 fatia 8 (chip OpenCode + pino + costuras): MESCLADA
+  (66ba398+f36e301, merge 8d7b0e5): causa do chip era geometria da
+  semente (<300 px escondia pela regra fiel de container), não o
+  shim; sementes alinhadas (split 0,5) mostram o chip dos dois
+  lados nos dois temas. Pino: o renderer fiel nunca marca detached
+  no modelo Tauri; o shim da filha publica o selo pela flag
+  persistida `sidechatAlwaysOnTop`, mostra o item no menu e fecha
+  pelo Rust no voltar — ciclo liga/desliga/religa clicado dos dois
+  lados. Pares novos só-janela conferidos pelo orquestrador
+  (`*b11f8*`, lateral e solta, 2 temas, 2 lados). Costuras
+  `SUMMA_NATIVO_CASCA_PDF`/`SUMMA_NATIVO_ARXIV_BASE`/
+  `SUMMA_NATIVO_LADO_PROVA` viraram funções puras com 6 testes
+  provando default de produção sem a variável (item 4 da revisão
+  de 14:25). Nº 16: teste JS prova que a indexação de produção só
+  toca um canvas destacado, nunca anexado, e não há anfitrião em
+  nenhum caminho. Sidechat segue `[~]` (nº 27/28 são da fatia 10);
+  contagens 44 [x], 16 [~], 0 [ ]. Suíte do orquestrador no merge:
+  npm 180/180, cargo 81/0/1, bundle assinado (.dmg 10.322.841 B),
+  test:janela 8/8 em 37,9 s, test:atualizador 3/3 (artefatos
+  reconstruídos e apagados). Próximo passo: fatia 9 (nº 30, fakes
+  para dentro do repo).
 - Revisão do Duet de 14:25 UTC (fatia 7 em andamento, sem parar):
   fatias 5 e 6 aceitas; CI só vale no resultado terminal do run.
   Ordem depois da fatia 7: fatia 8 = chip "OpenCode" no lateral +
