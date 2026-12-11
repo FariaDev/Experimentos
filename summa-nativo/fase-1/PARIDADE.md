@@ -128,6 +128,95 @@ resto 58).
 Nenhuma aceita ainda. Diferença inevitável entra aqui como
 `DECISÃO PARA O DUET:` com a pergunta, antes de o item ser marcado.
 
+## Destino das 36 diferenças nomeadas (revisão do Duet, 02:30 UTC)
+
+Cada diferença da B.2 (10), B.3 (17) e B.4 (9) tem parte dona ou vira
+`DECISÃO PARA O DUET:`; nada fica como stub sem dono. Detalhe em
+`tauri/RESULTADO-B2.md`, `RESULTADO-B3.md` e `RESULTADO-B4.md`.
+
+B.2 — leitor:
+1. `openPDF` sem diálogo nativo → parte **config** (plugin de diálogo
+   do Tauri); formato `{name, path}` já preservado.
+2. Caminhos do pdf.js reescritos no shim → parte **final/de
+   empacotamento** (resources do bundle × rewrite mantido).
+3. Drop de PDF sem caminho de `File` → parte **boot/casca final**
+   (evento de arrastar-e-soltar da janela do Tauri entrega caminhos).
+4. Anotações em tinta (stub) → parte **Livros/estudo/revisão**
+   (host studyNotesRead/Save).
+5. Coluna do tutor quebrada por stubs → **fechado pela B.3**
+   (`connect` real nos formatos do host).
+6. Título da janela do SO → parte **config** (nome/geometria).
+7. `rolagem_fim` não emitido na casca → parte **final/testes**
+   (harness dirigir o scroll real); não é diferença do app.
+8. Gestos por CGEvent × cua-driver → parte **final/testes**;
+   CGEvent é gesto real de sistema, reinstalar é opcional.
+9. Busca com total 2 (teto de 400 pp.) → **paridade** (herdado igual
+   nos dois lados; já marcado `[x]`).
+10. Binário do target compartilhado sobrescrito → procedimento da
+    etapa (copiar o binário provado); dono: orquestrador/testes.
+
+B.3 — tutor/chat:
+1. Fake determinístico dos dois lados → parte **chat** em produção
+   (binário OpenCode real pelo caminho do serve); no experimento o
+   fake é regra, não corte.
+2. Tradução SSE→Pi morando no shim → parte **resto (hosts de
+   agente)**, junto do porte do host completo.
+3. Eventos pelos internals do Tauri → parte **boot/casca final**
+   (API oficial de eventos/capability no fechamento da casca).
+4. Subconjunto SSE (ferramentas, permissões, compactação ignorados)
+   → parte **chat/hosts de agente** (SSE completo).
+5. Sem MCP `mesa` nem instruções no envio → parte **resto (hosts de
+   agente)** (caminho do `server.mjs` do MCP).
+6. Anexos (refs/imagens/PDFs) não encaminhados → parte **chat**
+   (anexos e citações).
+7. Sessão única sem histórico → parte **chat** (biblioteca de
+   conversas, retomar).
+8. `retryLastTurn: false` → parte **chat/hosts de agente**
+   (máquina de revert do host).
+9. Marca de grátis sem frases (policy/cauda) → parte **chat**
+   (modelos gratuitos/provedores).
+10. Compactação manual pela metade → parte **chat** (compactação
+    com resumo de verdade).
+11. Diálogos/cancelamentos nomeados → parte **chat** (diálogos de
+    permissão; cancelamento exercitado em GUI).
+12. Sem reconexão automática do SSE → parte **resto (hosts de
+    agente)** (porte do adaptador real).
+13. Steer mínimo (sem fila local steer-then-followUp) → parte
+    **chat/hosts de agente**.
+14. Sem cofre de chave → parte **config** (provedores; no
+    experimento, cofre isolado sem credencial real).
+15. Captura 1.5.3 por screencast CDP → método de prova adotado;
+    não é diferença de produto.
+16. Fake sobe via `node` do PATH → parte **final/produção** (spawn
+    do binário real, junto do item 1).
+17. Chip do modelo preenchido no `connect` → parte **chat/hosts**
+    (alinhar o estado inicial ao da subida da 1.5.3).
+
+B.4 — GeoGebra:
+1. Pin do pack acompanha o upstream (URL da 1.5.3 hoje 404) →
+   `DECISÃO PARA O DUET:` (aceitar o pin corrente; paridade de
+   comportamento mantida, endereço literal impossível de repetir).
+2. `postMessage` com `'*'` → **corrigido nesta rodada pelo
+   orquestrador** (commit `f255a42`): os dois lados conferem a
+   fonte (`event.source`) e postam com origem-alvo explícita onde
+   legível. A 1.5.3 não usa postMessage aqui (executeJavaScript na
+   WebContentsView), então não há item equivalente a registrar nela.
+3. Separador de nomes aceita vírgula (corrige defeito herdado) →
+   `DECISÃO PARA O DUET:` manter a correção × repetir o erro.
+4. Retângulo aceita objeto ou lista → superset invisível (o formato
+   fiel é objeto); **encerrado como correção mínima**, sem dono de
+   paridade pendente.
+5. Pack fora do bundle, em cache conferido → parte **final/
+   instaladores** (empacotar × cache na distribuição final).
+6. Snapshot acima do teto só em memória → parte **GeoGebra**
+   (fechamento: snapshot grande com o mesmo destino dos dois lados).
+7. Comando de prova por variável de ambiente → harness de prova,
+   mesma linha dos envs da fatia/B.2/B.3; não é diferença de produto.
+8. `onGgbOpen` sem produtor → parte **chat/hosts de agente**
+   (tutor abre o GeoGebra pela ponte HTTP).
+9. Loja de guardadas que não lança ao gravar → mesmo regime do main
+   fiel (logado); **paridade de regime**, encerrado.
+
 ## Prova visual da B.1 (2026-12-10, pelo orquestrador)
 
 - `tauri/capturas/paridade-b1-claro.png` e `paridade-b1-escuro.png`:
