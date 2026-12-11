@@ -21,6 +21,9 @@ import {criarMetodosProvedores} from './provedores-shim.mjs';
 import {criarMetodosLivros} from './livros-shim.mjs';
 import {criarMetodosEstudo} from './estudo-shim.mjs';
 import {criarMetodosCartaoAtividades, montarDocumentoAtividade, normalizarSpecAtividade} from './cartao-atividades-shim.mjs';
+import {criarMetodosPeca} from './peca-shim.mjs';
+import {criarLeitorPaginasPdf, renderizarPaginaPdf} from './pdfpagina-shim.mjs';
+import {lerPaginaCaderno, descomprimirGzipCaderno} from './caderno-shim.mjs';
 import {criarMedidorDePrevia} from './previsao-shim.mjs';
 
 const parametros = new URLSearchParams(location.search);
@@ -898,6 +901,7 @@ function obterLivrosB7() {
     enviarTextoTutor: async (turno) => coletarTextoTutor(String(turno?.text || turno?.texto || '')),
     pararTutor: async () => { registrarChamada('livrosTutorParar', 'fake B.3 sem cancelamento de turno'); },
     emitirTutorLivro: (id, estado) => dispararOuvintes('onLivrosTutor', {id, estado}),
+    registrarSessaoLivroBookOnly: (id) => { sessaoLivroBookOnly12 = String(id || ''); },
     indexar: async (bytes, progresso) => ajudantes.indexarLivro(bytes, progresso),
     emitirProgressoLivros: (progresso) => dispararOuvintes('onLivrosProgresso', progresso),
     escolherPdf: async () => {
@@ -1024,14 +1028,45 @@ async function executarPedidoMesa(pedido) {
     };
   }
   if (pedido.kind === 'piece-publish') {
-    throw new Error('criar_peca indisponível na casca: o runtime de peças (roteiro) não foi portado (DECISÃO B.11 nº 7).');
+    /* DECISÃO B.11 nº 7 (fatia 12): pick fiel, gravação dupla do roteiro com
+       recusa nos avisos bloqueantes (o mesmo texto da 1.5.3) e publicação na
+       loja com o documento do kit. */
+    const peca = obterPeca12();
+    const payload = peca.montarPayloadPeca(plano);
+    peca.verificarRoteiro(payload.spec.peca, {});
+    const escopo = await cartao.metodos.activityScope();
+    const publicado = await cartao.activityPublishPreview({
+      scopeRef: escopo.scopeRef, spec: payload.spec, toolCallId: payload.toolCallId,
+    });
+    return {
+      published: true, id: publicado.id, version: publicado.version,
+      title: publicado.title || payload.spec.title || '', view: 'atividade',
+      activity: {id: publicado.id, version: publicado.version, title: publicado.title || payload.spec.title || ''},
+    };
   }
   if (pedido.kind === 'piece-inspect') {
-    return {
-      viewed: true, passos: 0,
-      avisos: [{texto: 'A inspeção de peça não roda na casca: o runtime de peças não foi portado (DECISÃO B.11 nº 7).', bloqueante: true, passos: []}],
-      quadros: [], bloqueante: true,
-    };
+    /* `ver_peca` fiel: por id publicado (a peça da loja) ou inline; o roteiro
+       roda duas vezes e devolve passos/avisos/quadros do kit. Sem captura:
+       o executor não tem janela oculta para a folha (limite no RESULTADO). */
+    const peca = obterPeca12();
+    const montado = peca.montarPayloadVerPeca(plano);
+    let definicao = montado.spec?.peca;
+    if (!definicao) {
+      /* `ver_peca` por id lê a última versão publicada da loja. */
+      const {items} = await cartao.metodos.activityList();
+      const versoes = (items || []).filter((item) => item.id === montado.pecaId);
+      const ultima = versoes.reduce((maior, item) => (Number(item.version) > Number(maior?.version || 0) ? item : maior), null);
+      if (!ultima) {
+        throw new Error(`Atividade: pecaId recebeu ${JSON.stringify(montado.pecaId)}; esperado id de peça publicada.`);
+      }
+      const lido = await cartao.metodos.activityRead({id: ultima.id, version: ultima.version});
+      definicao = lido?.spec?.peca;
+      if (!definicao) {
+        throw new Error(`Atividade: pecaId recebeu ${JSON.stringify(montado.pecaId)}; esperado id de peça publicada.`);
+      }
+    }
+    const inspecao = peca.inspecionarRoteiro(definicao, montado.entradas);
+    return {viewed: true, ...inspecao};
   }
   if (pedido.kind === 'figure-inspect') {
     const avisos = [];
@@ -1051,31 +1086,21 @@ async function executarPedidoMesa(pedido) {
     return {proposed: true, status: 'pending', saved: false, item: null, reason: 'timeout'};
   }
   if (pedido.kind === 'pdf-page') {
-    const livros = obterLivrosB7();
-    const ids = await livros.garantirLivroSemeado();
-    caminhosLivroB7 = ids.map((/** @type {any} */ id) => `livro:${id}`);
-    const pedidoPath = String(plano.path || '');
-    for (const id of ids) {
-      const bruto = await livros.lerIndiceBruto(id);
-      const titulo = bruto.titulo || '';
-      if (pedidoPath && !titulo.includes(pedidoPath) && !pedidoPath.includes(titulo) && !pedidoPath.includes(`livro:${id}`)) continue;
-      const paginasTexto = new Map();
-      for (const bloco of bruto.blocos || []) {
-        if (!bloco.texto) continue;
-        const lista = paginasTexto.get(bloco.pagina) || [];
-        lista.push(bloco.texto);
-        paginasTexto.set(bloco.pagina, lista);
-      }
-      const total = paginasTexto.size ? Math.max(...paginasTexto.keys()) : 0;
-      const primeira = Number(plano.first) || 1;
-      const ultima = Math.min(total, Number(plano.last) || primeira);
-      const pages = [];
-      for (let pagina = primeira; pagina <= ultima; pagina++) {
-        pages.push({page: pagina, text: (paginasTexto.get(pagina) || []).join('\n')});
-      }
-      return {read: true, file: pedidoPath || titulo, total, requested: {first: primeira, last: ultima}, pages};
-    }
-    throw new Error(`O PDF ${pedidoPath || '(sem caminho)'} não está no corpus isolado da casca; ler_pdf lê o índice do livro sintético (DECISÃO B.11 nº 10).`);
+    /* DECISÃO B.11 nº 10 (fatia 12): autoriza no resolver Rust (espelho de
+       `resolveTutorPdf`), lê os bytes pelo `ler_pdf` existente e extrai o
+       texto/páginas pelo pdf.js da janela (pdfpagina-shim). */
+    const resolvido = await invoke('casca_pdf_resolver', {
+      caminho: String(plano.path || ''),
+      biblioteca: bibliotecasPdf12(),
+      exatos: [],
+    });
+    statPdf12.set(resolvido.caminho, {mtimeMs: resolvido.mtimeMs, size: resolvido.tamanho});
+    const lido = await obterLeitorPdf12().ler({
+      file: resolvido.caminho,
+      first: plano.first, last: plano.last, imagem: plano.imagem,
+      girar: plano.girar, recorte: plano.recorte, ampliar: plano.ampliar, marcas: plano.marcas,
+    });
+    return {read: true, ...lido};
   }
   if (pedido.kind === 'material-search') {
     const estudo = obterEstudoB7();
@@ -1113,10 +1138,52 @@ async function executarPedidoMesa(pedido) {
     };
   }
   if (pedido.kind === 'notebook-page') {
-    throw new Error('ler_caderno indisponível na casca: a renderização Xournal++ não foi portada (DECISÃO B.11 nº 10).');
+    /* DECISÃO B.11 nº 10 (fatia 12): parser do `.xopp` + lista branca do
+       fundo em caderno-shim; gzip/stat/exportação nos comandos Rust. A
+       lista conhecida é a mesma do `mtimeXopp` (autorizados na UI). */
+    const idioma12 = String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR';
+    const conhecidosCanonicos = new Set();
+    for (const conhecido of xoppAutorizados) {
+      conhecidosCanonicos.add((await caminhoRealExecutor(conhecido)) || conhecido);
+    }
+    const lido = await lerPaginaCaderno(
+      {caminho: plano.path, pagina: plano.page},
+      {
+        conhecidos: () => [...conhecidosCanonicos],
+        realpath: caminhoRealExecutor,
+        lerBytes: async (file) => bytesB64Executor(await invoke('ler_xopp', {caminho: file})),
+        gunzip: descomprimirGzipCaderno,
+        statArquivo: statExecutor12,
+        arquivoExiste: async (p) => (await statExecutor12(p)) !== null,
+        pdfAuthorize: pdfAutorizarExecutor12,
+        exportarPagina: async ({xml, file, pagina, anexos}) => {
+          const png = await invoke('casca_caderno_exportar', {
+            xml, pagina,
+            xournalPath: await xournalPathExecutor12(),
+            anexos: anexos.map((a) => ({de: a.source, para: a.filename})),
+            nomeBase: String(file).split('/').pop() || 'caderno.xopp',
+            idioma: idioma12,
+          });
+          return String(png || '');
+        },
+        idioma: () => idioma12,
+      },
+    );
+    return {read: true, ...lido};
   }
   if (pedido.kind === 'book-page') {
-    return {pagina: Number(plano.pagina) || 1, leuAte: {pagina: 0, passo: 0}, sumario: [], motivo: 'pagina'};
+    /* DECISÃO B.11 nº 10 (fatia 12): a sessão BOOK_ONLY registrada pelo
+       `livrosTutorAbrir` é o escopo; sem ela, a recusa fiel da ponte. Com
+       ela, o portão de leitura completo do módulo de livros. */
+    if (!sessaoLivroBookOnly12) {
+      return {
+        error: String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en'
+          ? 'This session is not allowed to publish activities.'
+          : 'Esta sessão não está autorizada a publicar atividades.',
+      };
+    }
+    const lido = await obterLivrosB7().livroLeituraTutor(sessaoLivroBookOnly12, plano.pagina);
+    return {read: true, ...lido};
   }
   if (pedido.kind === 'pdf-create') {
     if (!String(pedido.title || '').trim() || !String(pedido.markdown || '').trim()) {
@@ -1139,6 +1206,146 @@ async function aoPedidoMesa(pedido) {
   }
   registrarReal('mesaPedido', `${pedido.kind} -> ${resultado?.error ? `erro: ${String(resultado.error).slice(0, 120)}` : 'ok'}`);
   await invoke('casca_mesa_responder', {id: pedido.id, resultado}).catch(() => {});
+}
+
+/** Bytes base64 → Uint8Array (o `ler_pdf`/`ler_xopp` do Rust falam base64). */
+function bytesB64Executor(b64) {
+  const binario = atob(String(b64 || ''));
+  const bytes = new Uint8Array(binario.length);
+  for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
+  return bytes;
+}
+
+/** PDFs conhecidos da janela: os abertos e o de partida (a biblioteca do resolver). */
+function bibliotecasPdf12() {
+  const lista = [];
+  const pdfs = estadoEmMemoria.pdfs;
+  if (Array.isArray(pdfs)) {
+    for (const entrada of pdfs) {
+      const caminho = typeof entrada === 'string' ? entrada : entrada?.path;
+      if (typeof caminho === 'string' && caminho) lista.push(caminho);
+    }
+  }
+  if (typeof configCasca?.pdf === 'string' && configCasca.pdf) lista.push(configCasca.pdf);
+  const dir = typeof configCasca?.dir === 'string' ? configCasca.dir : '';
+  if (dir) {
+    for (const entrada of caminhosLivroB7) {
+      const id = entrada.startsWith('livro:') ? entrada.slice(6) : '';
+      if (/^[0-9a-f]{64}$/.test(id)) lista.push(`${dir}/livros/${id}/livro.pdf`);
+    }
+  }
+  return lista;
+}
+
+let pdfjsExecutorCache = null;
+async function carregarPdfjsExecutor() {
+  if (!pdfjsExecutorCache) {
+    pdfjsExecutorCache = (async () => {
+      const base = document.baseURI;
+      const modulo = await import(/* @vite-ignore */ new URL('pdfjs-dist/build/pdf.mjs', base).href);
+      modulo.GlobalWorkerOptions.workerSrc = new URL('pdfjs-worker/pdf.worker.mjs', base).href;
+      return modulo;
+    })();
+  }
+  return pdfjsExecutorCache;
+}
+
+function urlsPdfjsExecutor() {
+  const base = document.baseURI;
+  return {
+    standardFontDataUrl: new URL('pdfjs-dist/standard_fonts/', base).href,
+    cMapUrl: new URL('pdfjs-dist/cmaps/', base).href,
+    wasmUrl: new URL('pdfjs-dist/wasm/', base).href,
+  };
+}
+
+/** Render da página para a imagem do `ler_pdf`: abre, renderiza, fecha. */
+async function renderizarPaginaExecutor({file, page, girar, recorte, ampliar, marcas}) {
+  const pdfjs = await carregarPdfjsExecutor();
+  const bytes = bytesB64Executor(await invoke('ler_pdf', {caminho: file}));
+  const loading = pdfjs.getDocument({data: bytes, isEvalSupported: false, useSystemFonts: false, verbosity: 0, fontExtraProperties: true, ...urlsPdfjsExecutor()});
+  try {
+    const doc = await loading.promise;
+    try {
+      return await renderizarPaginaPdf({doc}, page, {girar, recorte, ampliar, marcas});
+    } finally {
+      await doc.destroy?.().catch(() => {});
+    }
+  } catch (erro) {
+    await loading.destroy?.().catch(() => {});
+    throw erro;
+  }
+}
+
+let leitorPdf12 = null;
+/** @type {Map<string, {mtimeMs: number, size: number}>} */
+const statPdf12 = new Map();
+function obterLeitorPdf12() {
+  if (!leitorPdf12) {
+    leitorPdf12 = criarLeitorPaginasPdf({
+      carregarPdfjs: carregarPdfjsExecutor,
+      lerBytes: async (file) => bytesB64Executor(await invoke('ler_pdf', {caminho: file})),
+      statArquivo: (file) => statPdf12.get(file) || null,
+      renderPage: renderizarPaginaExecutor,
+      urlsPdfjs: urlsPdfjsExecutor(),
+    });
+  }
+  return leitorPdf12;
+}
+
+/** Sessão BOOK_ONLY registrada (`livrosTutorAbrir`): o livro do escopo do executor. */
+let sessaoLivroBookOnly12 = '';
+
+/** Caminho canônico pelo Rust (a lista conhecida do caderno compara assim). */
+async function caminhoRealExecutor(caminho) {
+  try {
+    return (await invoke('casca_caminho_real', {caminho})) || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Stat simples pelo Rust para o executor do caderno. */
+async function statExecutor12(caminho) {
+  try {
+    const stat = await invoke('casca_stat_simples', {caminho});
+    return stat ? {tamanho: stat.tamanho, mtimeMs: stat.mtimeMs, ehArquivo: stat.ehArquivo} : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Autorização de fundo PDF do caderno: a mesma do `ler_pdf` (resolver Rust). */
+async function pdfAutorizarExecutor12(resolvido) {
+  try {
+    const resposta = await invoke('casca_pdf_resolver', {
+      caminho: String(resolvido || ''), biblioteca: bibliotecasPdf12(), exatos: [],
+    });
+    return resposta?.caminho || null;
+  } catch {
+    return null;
+  }
+}
+
+/** O caminho do Xournal++ da config do vault (vazio = `xournalpp` do PATH). */
+async function xournalPathExecutor12() {
+  try {
+    const cfg = await invoke('casca_config_ler');
+    return String(cfg?.xournalPath || '');
+  } catch {
+    return '';
+  }
+}
+
+/** Runtime de peças (peca-shim) preguiçoso, no idioma da UI. */
+let peca12 = null;
+function obterPeca12() {
+  if (!peca12) {
+    peca12 = criarMetodosPeca({
+      idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
+    });
+  }
+  return peca12;
 }
 
 function obterCartaoB7() {
@@ -1165,6 +1372,11 @@ function obterCartaoB7() {
       throw ultimoErro;
     },
     temaAtual: () => (typeof document !== 'undefined' ? document.documentElement?.dataset?.theme : '') || estadoEmMemoria.theme || 'system',
+    /* DECISÃO B.11 nº 7 (fatia 12): o documento de peça sai do runtime de
+       peças (peca-shim) — corpo do roteiro + folha do kit. */
+    montarCorpoPeca: (peca) => obterPeca12().montarCorpoPeca(peca),
+    cssRoteiroPeca: () => obterPeca12().cssRoteiro(),
+    idiomaAtividade: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
   });
   cartaoB7.registrar(registrarReal, () => {});
   return cartaoB7;
