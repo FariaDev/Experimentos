@@ -392,16 +392,20 @@ são trabalho da B.11:
   B7a "vencendo hoje" sem par visual com os mesmos dados (fonte e
   identidade provadas por teste na B.10; falta o par 1.5.3 × porte
   nos dois temas) — dono: testes/B.11.
-- B8#3 injeção de imagens do `tool_end` pelo serviço — **[x] por
-  teste** (RESULTADO-B11-CHAT): o tradutor marca o `tool_end` com o
+- B8#3 injeção de imagens do `tool_end` pelo serviço — **[x]**
+  (RESULTADO-B11-CHAT, adendo): o tradutor marca o `tool_end` com o
   `source` sintetizado (espelho do `markedImagesOf` fiel) e o histórico
   reinsere a bolha do assistente; testes em
   `tests/casca-tutor-b11.test.mjs` (unidade, histórico e integração com
-  o fake produzindo a imagem) + par 1.5.3 nos dois temas
-  (`153-b11-imagem-*`, alt visível). O par do porte no alt aguarda
-  recaptura: as atuais `casca-b11-imagem-*` são do binário anterior à
-  correção do alt — dono: **testes/B.11** (bloqueio de disco no
-  RESULTADO-B11-CHAT). B8#4 texto de instruções completo ao provedor
+  o fake produzindo a imagem). Par recapturado nos dois temas dos dois
+  lados (`casca-b11-imagem-*` × `153-b11-imagem-*`): a bolha da página
+  marcada é a mesma. A causa do alt vazio na recaptura anterior era a
+  fixture: o PNG do cenário tinha o CRC do IDAT inválido (quebrava nos
+  dois motores; o Chromium pinta o alt da imagem quebrada, o WKWebView
+  não). Corrigida a fixture para um PNG válido, a imagem carrega dos
+  dois lados; o atributo alt no DOM é igual (sonda temporária provou
+  `sources=["mesa-pdf-mark:2:sintetico-b11.pdf"]` →
+  `alt="Página 2 de sintetico-b11.pdf com marcas do tutor"` no porte). B8#4 texto de instruções completo ao provedor
   (contrato, perfil e cerca `plot` palavra por palavra) — **[x]**:
   `openCodePrompt` integral no canal real de instruções, byte-igual ao
   da 1.5.3 nos cenários conferidos; testes B.11 com trechos integrais

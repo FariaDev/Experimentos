@@ -273,3 +273,49 @@ Lock liberada, nenhum processo da fatia vivo, cópia isolada apagada,
 checksums e provas em `~/Library/Caches/summa-nativo/casca-b11-prova/`
 (logs do fake e da GUI; as capturas commitadas estão em `capturas/`).
 
+## Adendo do orquestrador (10:25 UTC do Duet): suíte completa e recaptura do par de imagem
+
+O Lucas autorizou apagar os snapshots locais; com o disco de volta a
+53.494.524 KiB livres, a suíte que faltava rodou no merge `b52cc48`
+(sem tocar a trava do build, conforme a decisão do Duet):
+
+- bundle assinado: `.app` 17,47 MiB, dmg 8,13 MiB (sha do binário
+  conferido entre o bundle e a cópia de prova);
+- `npm run test:janela`: **8/8 em 38,0 s**;
+- `npm run test:atualizador`: **3/3 PASS** (artefatos 0.1.0/0.1.1
+  reconstruídos conforme o §6 do RESULTADO-ATUALIZADOR, como na B.10).
+
+A recaptura do par de imagem primeiro repetiu o sintoma (foto do porte
+byte-idêntica à anterior, alt vazio), então o orquestrador sondou o
+runtime com duas sondas temporárias (já revertidas; nenhum código de
+produto mudou):
+
+1. Log no `tool_execution_end` do tradutor (shim):
+   `tool_end images=[{source:"mesa-pdf-mark:2:sintetico-b11.pdf",
+   mimeType:"image/png",dataLen:709}]` — a marca sintetizada chega ao
+   renderer.
+2. Texto visível no `paintImageAlts` do renderer transplantado:
+   `PROBE-ALTS sources=["mesa-pdf-mark:2:sintetico-b11.pdf"] shots=1
+   alts=["Página 2 de sintetico-b11.pdf com marcas do tutor"]` — o
+   atributo `alt` é atribuído com o mesmo texto da 1.5.3.
+
+A causa era a fixture do cenário (`PNG_1PX_B64` nos dois scripts de
+captura): decodificando o base64, o chunk IDAT tem CRC inválido e os
+chunks seguintes são lixo — um PNG corrompido de 531 bytes. Ele quebra
+nos dois motores; o Chromium pinta o texto do `alt` da imagem quebrada
+sobre o ícone, o WKWebView não pinta (o atributo está no DOM, provado
+pela sonda 2). Os testes Node não viam o problema porque não decodificam
+o PNG.
+
+Correção só na fixture: os dois scripts passaram a usar um PNG válido
+de 160×48 (511 bytes, CRCs conferidos por decodificação no script de
+geração). Par recapturado dos dois lados nos dois temas
+(`casca-b11-imagem-*` × `153-b11-imagem-*`, esta última de uma cópia
+isolada por `ditto` do dmg oficial 1.5.3, já apagada): a bolha da
+página marcada é a mesma nos quatro, com a imagem carregada. No uso
+real as imagens marcadas são PNGs válidos de renderização do PDF, então
+o comportamento visível é o da imagem carregada, igual dos dois lados;
+a igualdade do `alt` no DOM está provada pela sonda.
+
+Com o par, o B8#3 sai de `[x] por teste` para `[x]` no PARIDADE.
+

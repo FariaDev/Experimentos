@@ -59,20 +59,19 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
   fatia por vez, com suíte completa do orquestrador em cada merge e
   MARCO por fatia; a transferência para `FariaDev/summa` continua
   fora do escopo e parada.
-- B.11 fatia 1 (chat B8#3/#4/#6): MESCLADA (087b680, merge b52cc48).
-  B8#4 [x] (instruções byte-iguais no canal real); B8#6 [x] (sem bolha
-  nos dois lados, par nos dois temas); B8#3 [x] por teste, com
-  recaptura do par do porte pendente (captura atual é do binário
-  anterior à correção do alt; dono testes/B.11). Suíte do
-  orquestrador no merge: npm test 138/138 e cargo test 59 passed/
-  0 failed/1 ignored OK; bundle assinado, test:janela e
-  test:atualizador NÃO rodados — disco em 26.086.468 KiB livres,
-  abaixo do piso de 26.214.400 KiB, com blocos presos em snapshots
-  locais (limpeza só nossa feita: debug do target, caches, cópias
-  /tmp antigas do projeto; sem tmutil). RESULTADO-B11-CHAT.md.
-  Próximo passo: quando o disco voltar acima do piso, rebuild pela
-  trava, recapturar casca-b11-imagem-* e completar a suíte; fatias
-  seguintes da B.11 uma por vez.
+- B.11 fatia 1 (chat B8#3/#4/#6): MESCLADA (087b680, merge b52cc48)
+  e COMPLETA. B8#4 [x] (instruções byte-iguais no canal real); B8#6
+  [x] (sem bolha nos dois lados, par nos dois temas); B8#3 [x] com o
+  par recapturado nos dois temas dos dois lados (a causa do alt vazio
+  era a fixture PNG corrompida do cenário, não o código — sonda
+  provou o atributo alt igual no DOM; ver adendo no
+  RESULTADO-B11-CHAT). Suíte do orquestrador no merge completa:
+  npm test 138/138, cargo test 59/0/1, bundle assinado (.app 17,47
+  MiB, dmg 8,13 MiB), test:janela 8/8 em 38,0 s, test:atualizador
+  3/3. O disco voltou acima do piso depois que o Lucas autorizou
+  apagar os snapshots locais (53.494.524 KiB livres); a trava do
+  script de build segue intocada (decisão do Duet 10:25 UTC).
+  Próximo passo: fatia 2 da B.11 (B8#9, B8#10), uma por vez.
 - B.8 resto do chat/hosts: MESCLADA (4bafc95+d90361f+9e8a649+
   bb4a280, merge 4349bde): SSE completo com reconexão, MCP mesa,
   anexos reais, sessões/biblioteca, retry com revert, compactação
