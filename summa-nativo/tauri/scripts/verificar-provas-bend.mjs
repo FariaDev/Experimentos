@@ -98,7 +98,11 @@ if (semFonte.length) {
 
 const bendBin = process.env.BEND_BIN || 'bend';
 const ehFonteTs = bendBin.endsWith('.ts');
-const r = spawnSync(ehFonteTs ? process.env.BUN_BIN || 'bun' : bendBin, ehFonteTs ? [bendBin, PROOF_BEND] : [PROOF_BEND], {
+/* A entrada vai com barras normais: a resolução de imports do bend
+   (bend2) fatia o caminho por '/', e com barras invertidas do Windows
+   o diretório some e `./LAWS.bend` é procurado no cwd (run 48848033722). */
+const entradaBend = PROOF_BEND.split(path.sep).join('/');
+const r = spawnSync(ehFonteTs ? process.env.BUN_BIN || 'bun' : bendBin, ehFonteTs ? [bendBin, entradaBend] : [entradaBend], {
   // BEND_NO_TELEMETRY=1 desliga a checagem diária do CLI do bend — o portão não fala com a rede (como em core/proof.mjs).
   env: {...process.env, BEND_NO_TELEMETRY: '1'},
   encoding: 'utf8',

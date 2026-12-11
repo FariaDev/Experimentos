@@ -39,7 +39,7 @@ function rodar(c, env = {}) {
 function bendFake(codigo) {
   const dir = mkdtempSync(path.join(tmpdir(), 'bend-fake-'));
   const caminho = path.join(dir, 'bend-fake-fatia17.sh');
-  writeFileSync(caminho, codigo === 0 ? '#!/bin/sh\necho "ALL PROOFS CHECK"\n' : `#!/bin/sh\nexit ${codigo}\n`);
+  writeFileSync(caminho, codigo === 0 ? '#!/bin/sh\necho "ALL PROOFS CHECK"\necho "ARGS:$@"\n' : `#!/bin/sh\nexit ${codigo}\n`);
   chmodSync(caminho, 0o755);
   return caminho;
 }
@@ -82,6 +82,10 @@ test('provas: bend verde sai 0 e bend vermelho atravessa o status', soNaoWindows
   assert.equal(verde.status, 0, verde.stderr);
   assert.match(verde.stdout, /ALL PROOFS CHECK/);
   assert.match(verde.stdout, /test:proof: ok/);
+  // A entrada do bend vai com barras normais (a resolução de imports
+  // dele fatia por '/', senão o Windows perde o diretório).
+  const args = /ARGS:(.*)/.exec(verde.stdout)?.[1] ?? '';
+  assert.ok(args.includes('PROOF.bend') && !args.includes('\\'), `args sem barra invertida: ${args}`);
 
   const vermelho = rodar(cenario(), {BEND_BIN: bendFake(3)});
   assert.equal(vermelho.status, 3);
