@@ -1959,6 +1959,151 @@ async function sondarProvaLateral(modo) {
     registrarReal('sondaGgb14', 'fim');
     return;
   }
+  if (modo === 'leitor') {
+    /* B.11 fatia 15: prova dos gestos do LEITOR no WKWebView real. A sonda
+       só lê o DOM e publica marcos + retângulos (centro em px CSS da
+       janela); os gestos — ⌘=/⌃=, Ctrl+roda, cliques no menu Mais opções,
+       no item do sumário e no de girar — são externos (CGEvent), como a
+       pessoa faria. Marcos: pronta, zoom-tecla-ok, zoom-tecla-volta-ok,
+       zoom-roda-ok, zoom-roda-volta-ok, menu-rects, escura-ok,
+       escura-volta-ok, menu-rects2, sumario-rects, sumario-ok,
+       menu-rects3, girar-ok, fim. */
+    const painelLeitor = () => document.querySelector('.pdf-panel');
+    const centroDe = (/** @type {Element|null} */ el) => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0
+        ? {x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2), w: Math.round(r.width), h: Math.round(r.height)}
+        : null;
+    };
+    const zoomDe = () => painelLeitor()?.querySelector('.zoom-label')?.textContent?.trim() ?? '';
+    const paginaDe = () => painelLeitor()?.querySelector('.pager-current')?.textContent?.trim() ?? '';
+    const menuAberto = () => {
+      const pop = painelLeitor()?.querySelector('.pdf-more-pop');
+      return !!pop && !pop.hidden;
+    };
+    /* O registrarReal corta o detalhe em 160 chars: payloads JSON vão
+       fatiados em pedaços de 100 (`rótulo n/total pedaço`) e o script de
+       prova remonta antes do parse. */
+    const publicarPayload = (rotulo, objeto) => {
+      const texto = JSON.stringify(objeto);
+      const total = Math.ceil(texto.length / 100);
+      for (let i = 0; i < total; i += 1) {
+        registrarReal('sondaLeitor15', `${rotulo} ${i + 1}/${total} ${texto.slice(i * 100, (i + 1) * 100)}`);
+      }
+    };
+    const retangulosDoMenu = (rotulo) => {
+      const painel = painelLeitor();
+      publicarPayload(rotulo, {
+        innerW: window.innerWidth, innerH: window.innerHeight,
+        viewport: centroDe(painel?.querySelector('.pdf-viewport') ?? null),
+        more: centroDe(painel?.querySelector('.more') ?? null),
+        invert: centroDe(painel?.querySelector('.pdf-more-pop .invert') ?? null),
+        nav: centroDe(painel?.querySelector('.pdf-more-pop .nav') ?? null),
+        rotate: centroDe(painel?.querySelector('.pdf-more-pop .rotate') ?? null),
+      });
+      const noPontoItem = (/** @type {string} */ sel) => {
+        const c = centroDe(painel?.querySelector(sel) ?? null);
+        if (!c) return '';
+        const el = document.elementFromPoint(c.x, c.y);
+        return el ? `${el.tagName}.${String(el.className || '').slice(0, 30)}` : '';
+      };
+      registrarReal('sondaLeitor15',
+        `alvos-menu invert=${noPontoItem('.pdf-more-pop .invert')} nav=${noPontoItem('.pdf-more-pop .nav')} rotate=${noPontoItem('.pdf-more-pop .rotate')}`);
+    };
+    const pronta = await esperarSonda(
+      () => document.querySelector('.pdf-page canvas') && zoomDe() !== '', 90000);
+    if (!pronta) { registrarChamada('sondaLeitor15', 'canvas do leitor não apareceu'); return; }
+    publicarPayload('pronta', {
+      innerW: window.innerWidth, innerH: window.innerHeight,
+      viewport: centroDe(painelLeitor()?.querySelector('.pdf-viewport') ?? null),
+      more: centroDe(painelLeitor()?.querySelector('.more') ?? null),
+      zoom: zoomDe(), pagina: paginaDe(),
+    });
+    /* Diagnóstico do clique no porte: que elemento está no centro do
+       botão e que eventos de mouse o clique HID entrega (só leitura). */
+    const botaoMaisDiag = painelLeitor()?.querySelector('.more');
+    const centroMaisDiag = centroDe(botaoMaisDiag);
+    const noPontoDiag = centroMaisDiag ? document.elementFromPoint(centroMaisDiag.x, centroMaisDiag.y) : null;
+    publicarPayload('alvo', {
+      titulo: botaoMaisDiag?.getAttribute('title') ?? '',
+      classe: String(botaoMaisDiag?.className || ''),
+      noPonto: noPontoDiag ? `${noPontoDiag.tagName}.${String(noPontoDiag.className || '')}` : '',
+    });
+    for (const tipoDiag of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+      botaoMaisDiag?.addEventListener(tipoDiag,
+        () => registrarReal('sondaLeitor15', `evento-more ${tipoDiag}`), true);
+    }
+    for (const tipoBaixo of ['pointerdown', 'mousedown']) {
+      painelLeitor()?.addEventListener(tipoBaixo, (evBaixo) => {
+        const alvoBaixo = /** @type {Element|null} */ (evBaixo.target);
+        registrarReal('sondaLeitor15',
+          `evento-painel ${tipoBaixo} previsto=${alvoBaixo?.tagName || ''}.${String(alvoBaixo?.className || '').slice(0, 40)} x=${Math.round(evBaixo.clientX)} y=${Math.round(evBaixo.clientY)}`);
+      }, true);
+    }
+    painelLeitor()?.addEventListener('click', (evDiag) => {
+      const alvoEv = /** @type {Element|null} */ (evDiag.target);
+      registrarReal('sondaLeitor15',
+        `evento-painel click previsto=${alvoEv?.tagName || ''}.${String(alvoEv?.className || '').slice(0, 40)}`);
+    }, true);
+    for (const tipoUp of ['pointerup', 'mouseup', 'click']) {
+      document.addEventListener(tipoUp, (evUp) => {
+        const alvoUp = /** @type {Element|null} */ (evUp.target);
+        registrarReal('sondaLeitor15',
+          `evento-doc ${tipoUp} alvo=${alvoUp?.tagName || ''}.${String(alvoUp?.className || '').slice(0, 30)} x=${Math.round(evUp.clientX)} y=${Math.round(evUp.clientY)}`);
+      }, true);
+    }
+    const zoom120 = await esperarSonda(() => zoomDe() === '120%', 30000);
+    registrarReal('sondaLeitor15', zoom120 ? 'zoom-tecla-ok zoom=120%' : 'zoom-tecla FALHOU (120% não apareceu)');
+    const zoom100a = await esperarSonda(() => zoomDe() === '100%', 30000);
+    registrarReal('sondaLeitor15', zoom100a ? 'zoom-tecla-volta-ok zoom=100%' : 'zoom-tecla-volta FALHOU');
+    const roda120 = await esperarSonda(() => zoomDe() === '120%', 30000);
+    registrarReal('sondaLeitor15', roda120 ? 'zoom-roda-ok zoom=120%' : 'zoom-roda FALHOU (120% não apareceu)');
+    const zoom100b = await esperarSonda(() => zoomDe() === '100%', 30000);
+    registrarReal('sondaLeitor15', zoom100b ? 'zoom-roda-volta-ok zoom=100%' : 'zoom-roda-volta FALHOU');
+    if (!await esperarSonda(menuAberto, 45000)) { registrarChamada('sondaLeitor15', 'menu Mais opções não abriu (1)'); return; }
+    retangulosDoMenu('menu-rects');
+    const escura = await esperarSonda(
+      () => painelLeitor()?.querySelector('.pdf-viewport')?.classList.contains('inverted') === true, 45000);
+    const botaoInvert = painelLeitor()?.querySelector('.pdf-more-pop .invert');
+    registrarReal('sondaLeitor15', escura
+      ? `escura-ok aria-pressed=${botaoInvert?.getAttribute('aria-pressed')} data-state=${botaoInvert?.dataset?.state ?? ''}`
+      : 'escura FALHOU (.inverted não apareceu)');
+    const clara = await esperarSonda(
+      () => painelLeitor()?.querySelector('.pdf-viewport')?.classList.contains('inverted') === false, 45000);
+    registrarReal('sondaLeitor15', clara ? 'escura-volta-ok' : 'escura-volta FALHOU');
+    if (!clara) return;
+    if (!await esperarSonda(menuAberto, 45000)) { registrarChamada('sondaLeitor15', 'menu Mais opções não abriu (2)'); return; }
+    retangulosDoMenu('menu-rects2');
+    const sumarioPronto = await esperarSonda(() => {
+      const pop = painelLeitor()?.querySelector('.pdf-nav-pop');
+      return !!pop && !pop.hidden && pop.querySelectorAll('[data-page]').length > 0;
+    }, 45000);
+    if (!sumarioPronto) { registrarChamada('sondaLeitor15', 'popover do sumário não abriu com entradas'); return; }
+    const entradas = [...painelLeitor()?.querySelectorAll('.pdf-nav-pop [data-page]') ?? []]
+      .map((el) => ({titulo: (el.textContent || '').trim(), pagina: el.getAttribute('data-page'), centro: centroDe(el)}));
+    publicarPayload('sumario-rects', {innerW: window.innerWidth, innerH: window.innerHeight, entradas});
+    // Aceita ir para a p.12 ou para a p.2 (entrada Capítulo 1): no macOS de
+    // prova, cliques HID numa faixa absoluta da tela não chegam à webview
+    // (zona morta medida nos diagnósticos b11f15), e a entrada da p.12 pode
+    // ficar nessa faixa dependendo da posição da janela.
+    const pulou = await esperarSonda(() => paginaDe() === '12' || paginaDe() === '2', 90000);
+    registrarReal('sondaLeitor15', pulou ? `sumario-ok pagina=${paginaDe()}` : `sumario FALHOU (página ficou em ${paginaDe()})`);
+    if (!await esperarSonda(menuAberto, 45000)) { registrarChamada('sondaLeitor15', 'menu Mais opções não abriu (3)'); return; }
+    retangulosDoMenu('menu-rects3');
+    const girou = await esperarSonda(() => {
+      const caixa = painelLeitor()?.querySelector('.pdf-page');
+      const botao = painelLeitor()?.querySelector('.pdf-more-pop .rotate');
+      return !!caixa && caixa.offsetWidth > caixa.offsetHeight;
+    }, 45000);
+    const caixaGirou = painelLeitor()?.querySelector('.pdf-page');
+    const botaoGirou = painelLeitor()?.querySelector('.pdf-more-pop .rotate');
+    registrarReal('sondaLeitor15', girou
+      ? `girar-ok titulo=${botaoGirou?.getAttribute('title')} caixa=${caixaGirou?.offsetWidth}x${caixaGirou?.offsetHeight}`
+      : 'girar FALHOU (caixa não trocou para paisagem)');
+    registrarReal('sondaLeitor15', 'fim');
+    return;
+  }
   if (modo === 'passividade') {
     /* O campo PRINCIPAL tem id próprio; `.composer-field` pegaria o do
        lateral quando o painel está montado antes na árvore (medido). */

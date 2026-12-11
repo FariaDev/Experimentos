@@ -104,7 +104,7 @@ test('produtor do gesto: item de menu, evento oficial e assinatura no shim apont
 
 test('sonda de prova ggb: o Rust aceita o modo e o shim despacha com os marcos do gesto', () => {
   const janelaRs = ler('src-tauri/src/janela.rs');
-  assert.match(janelaRs, /\| "ggb"\)/, 'lado_prova_de aceita o modo ggb');
+  assert.match(janelaRs, /\| "ggb" \| "leitor"\)/, 'lado_prova_de aceita os modos ggb e leitor');
   const shim = ler('casca-real/shim-boot.mjs');
   assert.match(shim, /if \(modo === 'ggb'\)/, 'a sonda despacha o modo ggb');
   for (const marco of ['pronta-atalho', 'atalho-ok', 'pronta-menu', 'menu-ok']) {

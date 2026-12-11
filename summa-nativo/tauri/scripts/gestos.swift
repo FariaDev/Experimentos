@@ -122,6 +122,31 @@ while i < args.count {
         Thread.sleep(forTimeInterval: 0.08)
         postarAbsoluto(CGEvent(mouseEventSource: fonteAbs, mouseType: .leftMouseUp, mouseCursorPosition: .zero, mouseButton: .left)!, ax, ay)
         i += 3
+    // B.11 fatia 15: o drag no mesmo ponto é o clique que sintetiza click
+    // completo no WKWebView (pointerup/mouseup/click medidos pela sonda);
+    // o `click` direto entrega só pointerdown/mousedown.
+    // B.11 fatia 15: drag com reativação imediata antes da sequência. O
+    // drag comum espera 0,4 s após ativar no início do gestos; com outras
+    // fatias disputando o foco, quem ativou por último fica com os eventos
+    // HID e os drags no popover sumiam (diag15: 0/18). O dragativado ativa
+    // e já posta a sequência (diag16).
+    case "dragativado":
+        _ = NSRunningApplication(processIdentifier: pid)?.activate(options: [.activateAllWindows])
+        Thread.sleep(forTimeInterval: 0.06)
+        let ax1 = Double(args[i + 1])!, ay1 = Double(args[i + 2])!
+        let ax2 = Double(args[i + 3])!, ay2 = Double(args[i + 4])!
+        let fonteA = CGEventSource(stateID: .hidSystemState)
+        postar(CGEvent(mouseEventSource: fonteA, mouseType: .mouseMoved, mouseCursorPosition: .zero, mouseButton: .left)!, ax1, ay1)
+        Thread.sleep(forTimeInterval: 0.03)
+        postar(CGEvent(mouseEventSource: fonteA, mouseType: .leftMouseDown, mouseCursorPosition: .zero, mouseButton: .left)!, ax1, ay1)
+        for passo in 1...12 {
+            let fracao = Double(passo) / 12.0
+            postar(CGEvent(mouseEventSource: fonteA, mouseType: .leftMouseDragged, mouseCursorPosition: .zero, mouseButton: .left)!,
+                   ax1 + (ax2 - ax1) * fracao, ay1 + (ay2 - ay1) * fracao)
+            Thread.sleep(forTimeInterval: 0.02)
+        }
+        postar(CGEvent(mouseEventSource: fonteA, mouseType: .leftMouseUp, mouseCursorPosition: .zero, mouseButton: .left)!, ax2, ay2)
+        i += 5
     case "drag":
         let rx1 = Double(args[i + 1])!, ry1 = Double(args[i + 2])!
         let rx2 = Double(args[i + 3])!, ry2 = Double(args[i + 4])!
@@ -189,6 +214,26 @@ while i < args.count {
         let evento = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: delta, wheel2: 0, wheel3: 0)!
         postar(evento, rx, ry)
         i += 4
+    case "ctrlscroll":
+        // B.11 fatia 15: roda com Ctrl segurando — o gesto de zoom do leitor
+        // fiel (wheel com ctrlKey no pdf.mjs). delta<0 = roda para cima.
+        let rxC = Double(args[i + 1])!, ryC = Double(args[i + 2])!, deltaC = Int32(args[i + 3])!
+        let eventoC = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: deltaC, wheel2: 0, wheel3: 0)!
+        eventoC.flags = .maskControl
+        postar(eventoC, rxC, ryC)
+        i += 4
+    case "ctrlkey":
+        // B.11 fatia 15: Ctrl+<virtualKeyCode> (ex.: 24 = =, o Ctrl+= do zoom
+        // fiel, que aceita meta OU ctrl em pdf-zoom.mjs).
+        let codigoCtrl = CGKeyCode(UInt16(args[i + 1])!)
+        let baixoCtrl = CGEvent(keyboardEventSource: nil, virtualKey: codigoCtrl, keyDown: true)
+        baixoCtrl?.flags = .maskControl
+        baixoCtrl?.post(tap: .cghidEventTap)
+        Thread.sleep(forTimeInterval: 0.06)
+        let cimaCtrl = CGEvent(keyboardEventSource: nil, virtualKey: codigoCtrl, keyDown: false)
+        cimaCtrl?.flags = .maskControl
+        cimaCtrl?.post(tap: .cghidEventTap)
+        i += 2
     case "wait":
         Thread.sleep(forTimeInterval: Double(args[i + 1])! / 1000.0)
         i += 2

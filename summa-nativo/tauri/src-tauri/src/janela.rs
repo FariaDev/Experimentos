@@ -14,22 +14,22 @@ pub const ESCALAS: [f64; 5] = [0.9, 1.0, 1.1, 1.25, 1.5];
 
 /// A sonda de prova do chat lateral (B.11 fatia 5), da rodada da
 /// prova (B.11 fatia 6), da passividade com mtime (B.11 fatia 10), da
-/// recusa de rodada (B.11 fatia 10) e do atalho/menu do GeoGebra
-/// (B.11 fatia 14): o valor de `SUMMA_NATIVO_LADO_PROVA` (`lado`,
-/// `detach`, `passividade`, `prova`, `passividade2`, `rodada` ou
-/// `ggb`), ou vazio fora de prova. O shim clica os botões reais da
-/// casca nesse modo.
+/// recusa de rodada (B.11 fatia 10), do atalho/menu do GeoGebra
+/// (B.11 fatia 14) e dos gestos do leitor (B.11 fatia 15): o valor de
+/// `SUMMA_NATIVO_LADO_PROVA` (`lado`, `detach`, `passividade`,
+/// `prova`, `passividade2`, `rodada`, `ggb` ou `leitor`), ou vazio
+/// fora de prova. O shim lê o DOM real da casca nesse modo.
 #[tauri::command]
 pub fn casca_lado_prova() -> String {
     lado_prova_de(std::env::var("SUMMA_NATIVO_LADO_PROVA").ok())
 }
 
-/// O modo de prova de um valor já lido da env: só os seis modos
+/// O modo de prova de um valor já lido da env: só os oito modos
 /// conhecidos passam; ausente ou qualquer outro valor vale vazio (fora
 /// de prova, produção). Pura para o teste de costura inerte.
 pub fn lado_prova_de(valor: Option<String>) -> String {
     match valor.unwrap_or_default().trim() {
-        valor @ ("lado" | "detach" | "passividade" | "prova" | "passividade2" | "rodada" | "ggb") => {
+        valor @ ("lado" | "detach" | "passividade" | "prova" | "passividade2" | "rodada" | "ggb" | "leitor") => {
             valor.to_string()
         }
         _ => String::new(),
