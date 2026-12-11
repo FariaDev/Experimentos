@@ -158,32 +158,26 @@ resto 58).
   inexistente; B4: conjunto autorizado incompleto e nunca limpo.
   Correção provada na fatia 13 (com testes do portão e do caminho
   do cartão); o item só volta a `[x]` com os achados fechados.
-- [~] `test:proof` no CI com bend instalado (fatia 17, DECISÃO nº 1;
+- [x] `test:proof` no CI com bend instalado (fatia 17, DECISÃO nº 1;
   instalação aprovada pelo Duet em 18:30 UTC): o workflow instala bun
   1.4.2 pinado (`oven-sh/setup-bun`) + checkout de `bendlang/bend` no
   commit pinado da toolchain da 1.5.3 (`9e8d7b79…`) e roda com
-  `REQUIRE_BEND=1` (ausência do bend reprova; local segue tolerante
-  como o `core/proof.mjs` fiel). Run `48849292315`: **ALL PROOFS CHECK
-  no macOS e no Linux**; no **Windows o passo falha** — o bend 2.0.39
-  extrai o diretório do arquivo cortando o `realpathSync` na última
-  `/` (`bend2/bend.ts`, `book_load`) e no Windows o realpath volta com
-  `\`, então todo import resolve contra o cwd (`no such file:
-  .../tauri/LAWS.bend`): defeito do bend no Windows, não lei caída.
-  Contorno no workflow: `PROVAS_TOLERAR_FALHA=1` só no passo do
-  Windows (aviso na saída, exit 0); macOS/Linux seguem estritos com
-  `REQUIRE_BEND=1`. DECISÃO nº 1-b aceita de forma provisória pelo
-  Duet (20:25 UTC): a tolerância vale só no passo do Windows, com
-  aviso, e o item segue `[~]` — correção de texto ao registro
-  anterior: o run `48852286515` só tem sucesso no Windows por causa
-  da tolerância (macOS/Linux imprimem `ALL PROOFS CHECK` de
-  verdade). Próximo passo de baixo custo, dono fatia bend-CI:
-  patch local pinado no checkout do bend no CI (normalizar o
-  realpath/dirname para aceitar `\` em `bend2/bend.ts`, sem tocar
-  no upstream); se o Windows imprimir `ALL PROOFS CHECK` com o
-  patch, remover a tolerância, ligar `REQUIRE_BEND` nos três SOs e
-  o item vira `[x]` com os três logs; se não der, dono "bend
-  upstream". Localmente as provas rodam verdes
-  (`ALL PROOFS CHECK`).
+  `REQUIRE_BEND=1` nos três SOs (ausência do bend reprova; local segue
+  tolerante como o `core/proof.mjs` fiel). No Windows o bend 2.0.39
+  quebrava sozinho: `book_load` (`bend2/bend.ts`) extrai o diretório
+  cortando o `realpathSync` na última `/`, e no Windows o realpath
+  volta com `\` (defeito do bend, não lei caída). Correção na fatia
+  bend-CI: patch local pinado de 3 linhas no checkout do bend no CI
+  (`summa-nativo/tauri/scripts/provas-bend/bend-windows-path.patch`:
+  `path.dirname`+`path.sep`, `path.resolve`, `path.relative` com troca
+  de separador), aplicado sem `if` nos três SOs; a tolerância
+  `PROVAS_TOLERAR_FALHA` saiu do workflow (fica só no verificador, para
+  uso local/manual). Prova: run `48874488718` verde nos três SOs com
+  `ALL PROOFS CHECK` também no Windows, com o patch e `REQUIRE_BEND=1`,
+  sem tolerância (logs dos três jobs conferidos pelo orquestrador).
+  Localmente as provas rodam verdes (`ALL PROOFS CHECK`). Limite
+  honesto: os imports do hub do bend seguem quebrados no Windows mesmo
+  com o patch (problema upstream), mas as provas não os exercitam.
 
 ## GeoGebra (parte GeoGebra)
 
@@ -537,7 +531,10 @@ pares da fatia 14b com tamanhos lógicos diferentes dos dois lados);
 o item do bend segue `[~]` (tolerância Windows aceita de forma
 provisória, patch do bend no CI como próximo passo); o tamanho
 inicial da janela entrou como ponto dono fatia janela no item de
-geometria. Contagem por checkboxes das seções de área mais os
+geometria. Atualização bend-CI: o item do bend virou `[x]` (patch
+pinado no checkout do bend no CI; run `48874488718` com
+`ALL PROOFS CHECK` nos três SOs, Windows sem tolerância) —
+**46 `[x]`, 18 `[~]`, 0 `[ ]`**. Contagem por checkboxes das seções de área mais os
 sub-itens nomeados desta seção, cada item uma vez, atribuído à parte
 de origem (o sidechat conta uma só vez, na B.11). B8#9 e o sidechat voltaram a `[~]`
 pela revisão do Duet de 14:25 UTC (dependem das DECISÃOs nº 6–10,
