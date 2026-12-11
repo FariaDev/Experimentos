@@ -25,6 +25,14 @@ pub struct ConfigInicial {
     pub captura_aba: Option<String>,
     pub ir_impressa: Option<String>,
     pub buscar: Option<String>,
+    /// Harness do updater de teste (Etapa A.4): liga check/update no boot.
+    /// Só tem efeito no build com a feature `atualizador-teste`.
+    pub atualizador_teste: bool,
+    pub atualizar_instalar: bool,
+    /// Versão do bundle em execução, preenchida por `config_inicial` via
+    /// AppHandle (o `getVersion` JS exigiria permissão `core:app`, que este
+    /// app sem capabilities não concede — ver updater-teste/).
+    pub versao_app: String,
     pub debug: bool,
 }
 
@@ -49,17 +57,25 @@ fn ler_config_inicial() -> ConfigInicial {
         captura_aba: std::env::var("SUMMA_NATIVO_CAPTURA_ABA").ok().filter(|v| !v.is_empty()),
         ir_impressa: std::env::var("SUMMA_NATIVO_IR_IMPRESSA").ok().filter(|v| !v.is_empty()),
         buscar: std::env::var("SUMMA_NATIVO_BUSCAR").ok().filter(|v| !v.is_empty()),
+        atualizador_teste: std::env::var("SUMMA_NATIVO_ATUALIZADOR").as_deref() == Ok("1"),
+        atualizar_instalar: std::env::var("SUMMA_NATIVO_ATUALIZAR_INSTALAR").as_deref() == Ok("1"),
+        versao_app: String::new(),
         debug: std::env::var("SUMMA_NATIVO_DEBUG").as_deref() == Ok("1"),
     }
 }
 
 #[tauri::command]
-fn config_inicial(estado: State<'_, EstadoConfig>) -> Result<ConfigInicial, String> {
-    estado
+fn config_inicial(
+    app: tauri::AppHandle,
+    estado: State<'_, EstadoConfig>,
+) -> Result<ConfigInicial, String> {
+    let mut config = estado
         .0
         .lock()
         .map(|c| c.clone())
-        .map_err(|_| "config_inicial: trava envenenada; esperado estado íntegro.".to_string())
+        .map_err(|_| "config_inicial: trava envenenada; esperado estado íntegro.".to_string())?;
+    config.versao_app = app.package_info().version.to_string();
+    Ok(config)
 }
 
 const ALFABETO_BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -137,14 +153,116 @@ fn registrar_log(mensagem: String) {
     eprintln!("[summa-nativo-tauri] {}", mensagem.chars().take(500).collect::<String>());
 }
 
+/// Resposta de `verificar_atualizacao` para o renderer (harness A.4).
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResultadoVerificacao {
+    pub disponivel: bool,
+    pub versao: Option<String>,
+    pub notas: Option<String>,
+    pub versao_atual: String,
+}
+
+#[cfg_attr(feature = "atualizador-teste", allow(dead_code))]
+const ERRO_SEM_UPDATER: &str = "build sem a feature `atualizador-teste`; \
+    esperado build com `--features atualizador-teste` e o overlay de teste.";
+
+/// Check do plugin updater (só no build de teste). Sem a feature, recusa
+/// dizendo o que veio e o que se esperava — o build normal não muda.
+#[tauri::command]
+async fn verificar_atualizacao(
+    app: tauri::AppHandle,
+) -> Result<ResultadoVerificacao, String> {
+    #[cfg(not(feature = "atualizador-teste"))]
+    {
+        let _ = app;
+        Err(format!("verificar_atualizacao: recebido pedido; esperado {ERRO_SEM_UPDATER}"))
+    }
+    #[cfg(feature = "atualizador-teste")]
+    {
+        use tauri_plugin_updater::UpdaterExt;
+        let versao_atual = app.package_info().version.to_string();
+        let updater = app
+            .updater()
+            .map_err(|e| format!("verificar_atualizacao: updater indisponível: {e}"))?;
+        let update = updater
+            .check()
+            .await
+            .map_err(|e| format!("verificar_atualizacao: check falhou: {e}"))?;
+        Ok(match update {
+            Some(u) => ResultadoVerificacao {
+                disponivel: true,
+                versao: Some(u.version.clone()),
+                notas: u.body.clone(),
+                versao_atual,
+            },
+            None => ResultadoVerificacao {
+                disponivel: false,
+                versao: None,
+                notas: None,
+                versao_atual,
+            },
+        })
+    }
+}
+
+/// Download + install + relaunch (só no build de teste). A assinatura é
+/// verificada pelo plugin antes de instalar; em falha, devolve o erro e
+/// o app segue na versão atual, sem reiniciar.
+#[tauri::command]
+async fn instalar_atualizacao(app: tauri::AppHandle) -> Result<String, String> {
+    #[cfg(not(feature = "atualizador-teste"))]
+    {
+        let _ = app;
+        Err(format!("instalar_atualizacao: recebido pedido; esperado {ERRO_SEM_UPDATER}"))
+    }
+    #[cfg(feature = "atualizador-teste")]
+    {
+        use tauri_plugin_updater::UpdaterExt;
+        let updater = app
+            .updater()
+            .map_err(|e| format!("instalar_atualizacao: updater indisponível: {e}"))?;
+        let update = updater
+            .check()
+            .await
+            .map_err(|e| format!("instalar_atualizacao: check falhou: {e}"))?
+            .ok_or_else(|| {
+                "instalar_atualizacao: nenhuma atualização disponível; \
+                 esperado latest.json com versão maior que a atual."
+                    .to_string()
+            })?;
+        let versao = update.version.clone();
+        eprintln!("[atualizador] baixando {} …", update.download_url);
+        update
+            .download_and_install(
+                |tamanho_chunk, total| {
+                    eprintln!("[atualizador] chunk de {tamanho_chunk} bytes (total {total:?})");
+                },
+                || eprintln!("[atualizador] download concluído; verificando e instalando…"),
+            )
+            .await
+            .map_err(|e| format!("instalar_atualizacao: download/instalação recusados: {e}"))?;
+        eprintln!("[atualizador] instalado {versao}; reiniciando…");
+        app.restart();
+    }
+}
+
 pub fn run() {
-    tauri::Builder::default()
+    let construtor = tauri::Builder::default();
+    // Plugin updater só no build de teste (feature `atualizador-teste` +
+    // overlay `tauri.updater-teste.conf.json`); o build normal nem compila
+    // o plugin — ver updater-teste/ e RESULTADO-ATUALIZADOR.md.
+    #[cfg(feature = "atualizador-teste")]
+    let construtor = construtor.plugin(tauri_plugin_updater::Builder::new().build());
+    construtor
         .manage(EstadoConfig(Mutex::new(ler_config_inicial())))
         .invoke_handler(tauri::generate_handler![
             config_inicial,
             ler_pdf,
             emitir_evento,
-            registrar_log
+            registrar_log,
+            verificar_atualizacao,
+            instalar_atualizacao
         ])
         .run(tauri::generate_context!())
         .expect("erro ao rodar o app Tauri");
