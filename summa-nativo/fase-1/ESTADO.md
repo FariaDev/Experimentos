@@ -1,6 +1,6 @@
 # ESTADO — summa-nativo fase 1 (retomada rápida)
 
-Atualizado em 2026-12-11 ~12:12 BRT pelo orquestrador. Um contexto novo
+Atualizado em 2026-12-11 ~18:50 BRT pelo orquestrador. Um contexto novo
 retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
 ## Onde estamos
@@ -388,3 +388,38 @@ até a resposta dele.
 - 17:26 BRT: respostas do Duet (20:25 UTC) registradas: DECISÃO nº 1-b aceita provisória (tolerância só no Windows, item bend segue `[~]`; correção de texto — o run 48852286515 só passa no Windows por causa da tolerância; próximo passo de baixo custo: patch local pinado no checkout do bend no CI para aceitar `\` no realpath, remover a tolerância e ligar REQUIRE_BEND no Windows; sem isso, dono "bend upstream"). DECISÃO nº 6 não aceita: o porte tem de exportar a vista inteira do applet igual à 1.5.3 — fatia de produto com comparação byte a byte; item segue `[~]`. Ponto novo: fotos de janela 3200×1606 (porte, proporção 1,99) × 2384×1526 (fiel, 1,56) — explicar a origem; se o tamanho da janela do porte difere, igualar; se for escala de captura, provar com par de mesma janela lógica; nenhum item visual fecha `[x]` com par de tamanhos diferentes.
 - 17:31 BRT: fatia bend-CI mesclada (cff3840 sobre 77bd759, sem conflitos): patch pinado de 3 linhas no `bend.ts` do checkout do bend no CI (`path.dirname`+`path.sep`, `path.resolve`, `path.relative` com troca de separador), passo sem `if` nos três SOs, `REQUIRE_BEND: "1"` nos três, tolerância fora do workflow (fica só no verificador, para uso local/manual). Suíte do orquestrador no merge, parcial até aqui: npm 238/238, verify:fidelidade 673 ok, check 151 ok, test:parity 3 ok, test:proof ALL PROOFS CHECK (local), test:tear 200/200. Pendente: cargo test (fila na trava), bundle assinado, test:janela, test:atualizador, push e CI — o Windows com o patch, sem tolerância, é a prova decisiva do item bend. Fatia 16 (acessibilidade) lançada na vaga liberada pelo bend-CI. Agentes em curso (4): fatias 11, 15, 16 e janela/enquadramento GeoGebra.
 - 17:52 BRT: CI do push bend-CI terminou verde nos três SOs (run 48874488718 sobre 4ff2151; jobs windows/linux/macos success). Logs conferidos pelo orquestrador: o passo "Provas Bend" imprimiu `ALL PROOFS CHECK` + `test:proof: ok` no Windows com o patch aplicado e `REQUIRE_BEND=1`, sem tolerância; macOS/Linux idem. Item bend do PARIDADE vira `[x]` (46 `[x]` / 18 `[~]` / 0 `[ ]`, delta conferido por grep). Worktree/branch do bend-CI removidas. Push de bookkeeping (PARIDADE/ESTADO) não dispara CI pelo filtro de paths do workflow — por desenho.
+- 18:50 BRT: fatia 11 mesclada (abf3926 + doc do revisor 8d65a24; nº 6 PNG
+  por impressão nativa escondida, nº 8 figura do plot, nº 9 diálogo de
+  revisão com gravar real). Revisor final read-only (REVISAO-B11-FATIA11-FINAL.md):
+  apto a mesclar com ressalvas — 13/17 de B1–B17 corrigidos com prova, 4
+  parciais nomeados e mantidos no PARIDADE (B8 `blob:` sem prova visual
+  distinguível; B14 `cursoId` constante `curso-b1` por curso único; B15
+  clique provado nas capturas, sonda GUI removida do diff; B16 sem a loja
+  em memória de turnos do fiel, degrada com log nomeado) — por isso B8#9
+  segue `[~]`; contagem inalterada (**46 `[x]` / 18 `[~]` / 0 `[ ]`**).
+  Achado novo R1 do revisor (socket mesa não-bloqueante nunca restaurado,
+  `write_all` truncaria payload grande em silêncio): fix commitado pelo
+  orquestrador como `8ba2725` na branch da fatia antes do merge; o teste
+  de regressão falhou na suíte do merge por desenho (lia só depois de
+  escrever 4 MiB; a escrita batia no teto de 30 s e lia 2.402.583 de
+  4.194.315 bytes) e foi corrigido no main (`34229bf`: escrita em thread
+  própria, leitura concorrente; verde em 0,12 s). Conflitos do merge:
+  `cartao-atividades-shim.mjs` (união semântica comPeca/estatico),
+  `gerar-shim-casca.mjs` (regex com os 6 módulos novos), `janela.rs`
+  (união dos modos de prova), `shim-boot.mjs` (ficou o `ver_peca` real da
+  fatia 12), PARIDADE (nota B8#9 unida com os parciais), `casca.html`
+  regenerado (hash sha256-yTmbsZZH…). Teste obsoleto do stub de peça
+  removido no merge (`5c388d7`). Suíte do orquestrador no merge, verde:
+  npm 272/272, verify:fidelidade 673 ok, check 158 ok, test:parity 3 ok,
+  test:proof ok, test:tear 200/200, cargo 88/0/1, bundle assinado
+  (.dmg 10.639.736 B), test:janela 8/8 em 38,8 s, test:atualizador 3/3
+  (artefatos 0.1.0/0.1.1 reconstruídos). Artefatos limpos; schemas
+  revertidos. Fatia 16 (acessibilidade) entregue e commitada (`0ef8c76`):
+  auditoria dos dois lados nos dois temas (315 ids, 0 divergências; anel
+  2px com contraste ≥4,94:1; armadilha do modal fecha; árvore AX igual),
+  correções só nas costuras (título/zoom por janela chamadora, idioma da
+  lateral e da barra Win/Linux); item acessibilidade segue `[~]` (VoiceOver
+  real e barra Win/Linux: verificação final). Agentes em curso: fatia 15
+  (leitor) e janela/enquadramento GeoGebra; fatia 16 aguarda merge.
+  Próxima: lançar a fatia 13 (ESTADO-CRU + pendings do sidechat; B2 fora,
+  já feito pela fatia 18) e depois a fatia 19.
