@@ -7,8 +7,12 @@
 #      (conferido com `security find-identity -v -p codesigning`);
 #   3. "-" (assinatura ad-hoc), quando nenhuma identidade real existe
 #      (ex.: runner de CI público sem certificado importado).
-# A identidade resolvida vai por `--config` (mescla por cima do
-# tauri.macos.conf.json), então este script é o mesmo no Mac local e no CI.
+# A identidade resolvida vai por `--config`, então este script é o
+# mesmo no Mac local e no CI. O tauri.macos.conf.json NÃO carrega
+# signingIdentity de propósito: a configuração de plataforma tem
+# precedência sobre o `--config`, e com identidade fixa lá o runner
+# de CI (sem o certificado) morre no codesign ("item could not be
+# found in the keychain", medido no run 48702111766).
 #
 # Notarização: o bundler do Tauri notariza quando APPLE_ID, APPLE_PASSWORD
 # (app-specific password) e APPLE_TEAM_ID estão presentes no ambiente.
