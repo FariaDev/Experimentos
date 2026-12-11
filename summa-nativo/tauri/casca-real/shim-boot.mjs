@@ -10,7 +10,9 @@
    de partida vem de SUMMA_NATIVO_CASCA_PDF ou --pdf na config do Rust. */
 import {invoke} from '@tauri-apps/api/core';
 import {criarMetodosTutor, criarPonteDeMedicao, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, proximoPassoRolagem} from './apoio-shim.mjs';
-import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, criarTradutorTutor, usoDeContexto} from './tutor-fake.mjs';
+import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, converterHistoricoTutor, criarTradutorTutor, usoDeContexto} from './tutor-fake.mjs';
+import {criarLateral} from './sidechat-shim.mjs';
+import {criarPassividade} from './passividade-shim.mjs';
 import {criarMetodosGgbQuadro} from './ggb-quadro.mjs';
 import {assinarMenuCheckConferir, criarMetodosConferir} from './conferir-shim.mjs';
 import {criarMetodosAtalhos} from './atalhos-shim.mjs';
@@ -373,11 +375,18 @@ const tradutorTutor = criarTradutorTutor({
   },
 });
 
+/* B.11 fatia 5: o lateral e a passividade são montados depois do transporte
+   (o roteador do SSE lê a referência tardia). */
+let lateral = null;
+let sessaoCartaoForcada = null;
+
 /* Transporte SSE (B.3) em apoio-shim.mjs: sobe o fake e escuta os quadros. */
 const {garantirTutor} = criarTransporteTutor({
   invoke, tradutorTutor, registrarChamada, registrarReal,
   aoPedidoMesa: (pedido) => { void aoPedidoMesa(pedido); },
   escutaEvento: escutarEventoTauri,
+  rotaSse: (quadro) => (lateral ? lateral.rotaSseQuadro(quadro) : false),
+  aoSseFim: () => { lateral?.fecharSse(); },
 });
 
 /**
@@ -390,6 +399,72 @@ async function tutorHttp(metodo, rota, corpo) {
     metodo, rota, corpo: corpo === undefined ? null : JSON.stringify(corpo),
   });
 }
+
+/* ----- B.11 fatia 5: chat lateral + passividade ----- */
+
+/** O estudo que o digest copia: o título sai do campo do exercício, como no host fiel. */
+function estudoDoDom() {
+  const titulo = typeof document !== 'undefined'
+    ? (document.querySelector('#exercise-title')?.value || '')
+    : '';
+  const xoppDom = typeof document !== 'undefined'
+    ? (document.querySelector('#pick-xopp')?.dataset?.path || '')
+    : '';
+  return {
+    title: titulo || String(estadoEmMemoria.study?.title || ''),
+    xopp: xoppDom || String(estadoEmMemoria.study?.xopp || ''),
+  };
+}
+
+const passividadeLateral = criarPassividade({
+  tutorLigado,
+  estado: () => {
+    const estudo = estudoDoDom();
+    return {
+      avisoDesligado: estadoEmMemoria.passivityNotice === false || estadoEmMemoria.desk?.passivityNotice === false,
+      contextoDesligado: configCasca?.desk?.studyContext === false,
+      titulo: estudo.title, xopp: estudo.xopp,
+      cursoId: 'curso-b1', sessao: String(sessaoAtualVar.path || DESCRITOR_TUTOR),
+      dispensacoes: estadoEmMemoria.passivityDismissals,
+    };
+  },
+  gravarDispensacoes: async (dispensacoes) => {
+    estadoEmMemoria = {...estadoEmMemoria, passivityDismissals: dispensacoes};
+    await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
+  },
+  registrarReal, registrarChamada,
+});
+
+lateral = criarLateral({
+  invoke, tutorHttp, garantirTutor, tutorLigado, registrarReal, registrarChamada, stubNomeado,
+  dirCasca: () => String(configCasca?.dir || ''),
+  sessaoPrincipal: () => ({
+    id: sessaoAtualVar.id, path: String(sessaoAtualVar.path || DESCRITOR_TUTOR), courseId: 'curso-b1',
+  }),
+  historicoPrincipal: async (serverId) => {
+    const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?limit=100`);
+    return converterHistoricoTutor(resposta.payload);
+  },
+  estudoAtual: estudoDoDom,
+  estudoDesligado: () => configCasca?.desk?.studyContext === false,
+  nomeCurso: () => String(estadoEmMemoria.courseName || 'Estudo (B.1)'),
+  /* A fiel valida as refs contra a biblioteca aberta (os PDFs que a mesa
+     tem abertos); no porte essa lista é o `pdfs` do estado que o renderer
+     mantém, mais os livros e o PDF de configuração da prova. */
+  caminhosAutorizados: () => [
+    ...((Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [])
+      .map((/** @type {{path?: string}} */ p) => p?.path).filter(Boolean)),
+    ...caminhosAutorizadosB7(),
+  ],
+  /* O porte não conhece cadernos .xopp (sem picking): todo xopp é desconhecido
+     e o mtime da passividade fica null (DECISÃO B.11 nº 27). */
+  xoppPermitido: () => false,
+  idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
+  modeloPrincipal: () => (selecaoTutor ? `${selecaoTutor.provider}/${selecaoTutor.id}` : null),
+  tradutorPrincipalOcupado: () => tradutorTutor.ocupado(),
+  cartao: () => obterCartaoB7(),
+  definirSessaoCartaoForcada: (sessao) => { sessaoCartaoForcada = sessao; },
+});
 
 /** @returns {Promise<Array<Record<string, any>>>} catálogo anotado do servidor */
 async function lerCatalogoTutor() {
@@ -866,7 +941,11 @@ async function executarPedidoMesa(pedido) {
       return {shown: true, id: nota?.id || '', titulo: pedido.titulo || ''};
     }
     const args = pedido.args && typeof pedido.args === 'object' ? pedido.args : plano;
-    const criado = await cartao.mostrarCartao({kind: pedido.cardKind || 'quiz', args});
+    /* B.11 fatia 5: cartão de um turno vivo do lateral nasce na sessão dele. */
+    const deLateral = lateral?.turnoLateralVivo();
+    const criado = deLateral
+      ? await lateral.mostrarCartaoNoTurno({kind: pedido.cardKind || 'quiz', args})
+      : await cartao.mostrarCartao({kind: pedido.cardKind || 'quiz', args});
     return {shown: true, id: criado?.id || ''};
   }
   if (pedido.kind === 'note-suggest') {
@@ -1037,7 +1116,12 @@ function obterCartaoB7() {
     agora: () => Date.now(),
     sessaoAtual: () => ({sessionId: sessaoB7(), conversationId: sessaoB7()}),
     cursoAtual: () => ({id: 'curso-b1', name: 'Estudo (B.1)'}),
-    enviarTextoTutor: async (texto) => { await coletarTextoTutor(texto); return {sent: true, streaming: false}; },
+    sessaoCartaoForcada: () => sessaoCartaoForcada,
+    enviarTextoTutor: async (texto, sessao) => {
+      if (sessao && lateral?.temSessao(sessao)) return lateral.enviarTextoCartao(sessao, texto);
+      await coletarTextoTutor(texto);
+      return {sent: true, streaming: false};
+    },
     gravarNotaCurso: async (titulo, conteudo) => {
       let ultimoErro = null;
       for (const sufixo of ['', ' 2', ' 3']) {
@@ -1449,6 +1533,8 @@ const deskReal = {
     },
     tutorBinario: () => String(configCasca?.tutorBinario || ''),
     dirCasca: () => configCasca?.dir || '',
+    /* B.11 fatia 5: os fatos de passividade que fecham o prompt principal. */
+    fatosPassividade: (redo) => passividadeLateral.fatosPassividade(redo),
     /* B.11 (B8#4): fatos para o texto integral das instruções — idioma do
        tutor, programa do Conferir e busca do estado em memória; o perfil é
        resolvido no Rust (`casca_tutor_perfil`). */
@@ -1532,7 +1618,38 @@ const deskReal = {
     registrarReal('onSaveFlush', 'ouvindo para o fechamento da janela (B.10)');
     if (typeof fn === 'function') ouvintesSaveFlush.push(fn);
   },
+  /* Chat lateral + passividade (B.11 fatia 5): métodos em sidechat-shim.mjs e
+     passividade-shim.mjs, sobre o tutor fake e a conversa principal atual. */
+  ...lateral.metodos,
+  passivityDismiss: async (/** @type {any} */ payload) => passividadeLateral.dispensarPassividade(payload),
+  onSidechatEvent: (/** @type {any} */ fn) => {
+    registrarReal('onSidechatEvent', 'ouvindo os eventos do chat lateral');
+    return typeof fn === 'function' ? lateral.assinar(fn) : () => {};
+  },
+  /* B.11 fatia 5: o flag fiel do sempre-no-topo mora no estado e vale para a
+     janela lateral do Tauri quando ela existe (aplicado também pela varredura
+     abaixo, para valer já na abertura). */
+  sidechatAlwaysOnTop: async (/** @type {any} */ ligado) => {
+    const valor = ligado === true;
+    estadoEmMemoria = {...estadoEmMemoria, sidechatAlwaysOnTop: valor};
+    await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)}).catch(() => {});
+    const aplicada = await invoke('casca_sidechat_sempre_topo', {ligado: valor}).catch(() => false);
+    registrarReal('sidechatAlwaysOnTop', `ligado=${valor} aplicada=${aplicada === true}`);
+    return valor;
+  },
 };
+
+/* B.11 fatia 5: trocar/abrir conversa suspende o canal lateral antes, como o
+   `suspendSidechat` do host fiel no `newSession`/`openSession`. */
+for (const nomeSessao of ['newSession', 'openSession']) {
+  const original = deskReal[/** @type {keyof typeof deskReal} */ (nomeSessao)];
+  if (typeof original === 'function') {
+    deskReal[/** @type {any} */ (nomeSessao)] = async (/** @type {any[]} */ ...argumentos) => {
+      lateral.suspender();
+      return original(...argumentos);
+    };
+  }
+}
 
 /** @returns {any} */
 function stubPrimeiraAbertura() {
@@ -1548,10 +1665,12 @@ function stubPrimeiraAbertura() {
 /* B.10: `onCaptureAvailability`, `onUpdateAvailable` e `onUpdateProgress`
    viraram ouvintes reais acima (produção do Rust/shim); os demais seguem
    stubs nomeados, cada um com dono na DECISÃO B.10-D7 do RESULTADO. */
+/* `onSidechatEvent` NÃO entra aqui: o real está no literal acima (fatia 5);
+   esta lista o sobrescreveria com o ouvinte que nunca dispara. */
 for (const canal of [
   'onAmbitusPage', 'onAmbitusPageThumb',
   'onOpenCodeInstallProgress',
-  'onPhoneEvent', 'onTutorMaterial', 'onSidechatEvent',
+  'onPhoneEvent', 'onTutorMaterial',
   'onLinkConfirm', 'onLivrosProgresso',
 ]) {
   deskReal[canal] = registrarOuvinte(canal);
@@ -1671,6 +1790,252 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
 window.__deskChamadasBoot = chamadas;
 window.__deskOuvintesBoot = ouvintes;
 console.info('[casca-b1] shim window.desk instalado (mínimo de boot)');
+
+/* ----- B.11 fatia 5: sonda de prova do lateral/passividade -----
+   Só roda com SUMMA_NATIVO_LADO_PROVA no ambiente (o Rust responde em
+   `casca_lado_prova`): clica os botões reais da casca como a pessoa, para a
+   prova de GUI e as capturas. A espera da liquidação lê o tradutor, mas
+   nenhum envio pula a interface. */
+async function esperarSonda(condicao, limiteMs = 30000) {
+  const fim = Date.now() + limiteMs;
+  while (Date.now() < fim) {
+    try { if (condicao()) return true; } catch { /* DOM ainda montando */ }
+    await new Promise((resolver) => setTimeout(resolver, 200));
+  }
+  return false;
+}
+
+/** Preenche o campo como a digitação preencheria (textarea ou contenteditable). */
+function preencherCampoSonda(campo, texto) {
+  campo.focus();
+  if ('value' in campo) {
+    campo.value = texto;
+    campo.dispatchEvent(new Event('input', {bubbles: true}));
+    return;
+  }
+  document.execCommand?.('selectAll', false, undefined);
+  document.execCommand?.('insertText', false, texto);
+  campo.dispatchEvent(new InputEvent('input', {bubbles: true, data: texto}));
+}
+
+/** O botão enviar visível ao redor do campo (a ação é sempre o clique real). */
+function botaoEnviarSonda(campo, seletores) {
+  for (const seletor of seletores) {
+    const botao = document.querySelector(seletor);
+    if (botao instanceof HTMLButtonElement && !botao.disabled) return botao;
+  }
+  const rotulados = [...document.querySelectorAll('button')];
+  return rotulados.find((botao) => /^(enviar|send)/i.test(botao.getAttribute('aria-label') || '')) || null;
+}
+
+/** Espera o turno começar (poll curto: o fake liquida rápido) e liquidar;
+ *  sem isso, `!ocupado()` logo após o clique passa antes de o envio sair. */
+async function esperarTurnoSonda(ocupado) {
+  const fimBusy = Date.now() + 4000;
+  while (Date.now() < fimBusy && !ocupado()) {
+    await new Promise((resolver) => setTimeout(resolver, 50));
+  }
+  await esperarSonda(() => !ocupado(), 30000);
+}
+
+async function sondarProvaLateral(modo) {
+  registrarReal('sondaLado', `modo=${modo}`);
+  /* A sonda clica na largada do boot, quando a sessão principal ainda é o
+     descritor inicial da B.3; abrir o lateral nesse instante o escopa na
+     sessão errada (o connect a troca em seguida). Esperar a sessão estável,
+     como um usuário que abre o painel depois que a mesa carregou. */
+  await esperarSonda(() => sessaoAtualVar.path !== DESCRITOR_TUTOR, 20000);
+  if (modo === 'passividade') {
+    /* O campo PRINCIPAL tem id próprio; `.composer-field` pegaria o do
+       lateral quando o painel está montado antes na árvore (medido). */
+    const campo = await esperarSonda(() => document.querySelector('#composer-field'))
+      ? document.querySelector('#composer-field') : null;
+    if (!campo) { registrarChamada('sondaLado', 'composer principal não apareceu'); return; }
+    /* Cinco envios para o limite de 4: o primeiro pode sair antes de o
+       tutor acordar, e sem fatos a sequência nem conta (medido). */
+    for (let vez = 0; vez < 5; vez += 1) {
+      preencherCampoSonda(campo, 'e agora?');
+      await new Promise((resolver) => setTimeout(resolver, 300));
+      const enviar = botaoEnviarSonda(campo, ['#send', '.composer-send', 'button.primary']);
+      if (enviar) enviar.click();
+      else campo.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+      await esperarTurnoSonda(() => tradutorTutor.ocupado());
+      await new Promise((resolver) => setTimeout(resolver, 400));
+    }
+    registrarReal('sondaLado', 'cinco envios curtos feitos (sequência da passividade)');
+    /* O aviso mora no nó do contexto, com o painel fechado: abrir a linha
+       "Vai junto" (clique real) para ele aparecer pintado e fotografável.
+       E o texto procurado é o renderizado (innerText no fim), não o
+       textContent: o template do i18n mora num bloco script e casava sem
+       nada pintado (medido). */
+    document.querySelector('#context-line')?.click();
+    await new Promise((resolver) => setTimeout(resolver, 600));
+    /* O aviso de prova tem prioridade sobre o de passividade ('exam' antes
+       de 'passivity' no nó fiel): dispensá-lo pelo botão real revela o
+       seguinte da fila, como aconteceria para a pessoa. */
+    const frase = 'As 4 últimas respostas vieram sem tentativa sua.';
+    for (let vez = 0; vez < 3 && !document.body?.innerText?.includes(frase); vez += 1) {
+      const dispensar = [...document.querySelectorAll('#context-notice button')]
+        .find((botao) => botao.textContent.trim() === 'Dispensar');
+      if (!dispensar) break;
+      dispensar.click();
+      await new Promise((resolver) => setTimeout(resolver, 700));
+    }
+    const aviso = await esperarSonda(
+      () => document.body?.innerText?.includes(frase), 20000);
+    registrarReal('sondaLado', aviso ? 'aviso de passividade visível' : 'aviso de passividade NÃO apareceu');
+    return;
+  }
+  const alternador = await esperarSonda(() => document.querySelector('#sidechat-toggle'))
+    ? document.querySelector('#sidechat-toggle') : null;
+  if (!alternador) { registrarChamada('sondaLado', 'alternador do lateral não apareceu'); return; }
+  /* O clique antes de a área de apoio ficar pronta é ignorado em silêncio
+     (`supportState.ready`); repetir até o painel montar. E se o estado
+     restaurado já abriu o painel, não clicar: o alternador FECHA o que
+     está aberto e a sonda derrubaria a própria prova. */
+  await esperarSonda(() => document.querySelector('#sidechat-prompt'), 3000);
+  let caixa = document.querySelector('#sidechat-prompt');
+  for (let tentativa = 0; tentativa < 14 && !caixa; tentativa += 1) {
+    alternador.click();
+    caixa = await esperarSonda(() => document.querySelector('#sidechat-prompt'), 2000)
+      ? document.querySelector('#sidechat-prompt') : null;
+  }
+  if (!caixa) { registrarChamada('sondaLado', 'caixa do lateral não montou'); return; }
+  preencherCampoSonda(caixa, 'o que é limite?');
+  await new Promise((resolver) => setTimeout(resolver, 300));
+  document.querySelector('#sidechat-send')?.click();
+  await esperarTurnoSonda(() => lateral.tradutorOcupado());
+  registrarReal('sondaLado', 'turno do lateral liquidado');
+  if (modo === 'detach') {
+    await new Promise((resolver) => setTimeout(resolver, 500));
+    document.querySelector('#sidechat-detach')?.click();
+    await new Promise((resolver) => setTimeout(resolver, 2500));
+    registrarReal('sondaLado', 'clique de soltar feito');
+  }
+}
+
+void (async () => {
+  try {
+    /* A env da sonda vale para o processo inteiro: na janela solta
+       (mesa-sidechat) ela não pode clicar de novo — fecharia a si mesma. */
+    if ((/** @type {any} */ (globalThis).__TAURI_INTERNALS__?.metadata?.currentWindow?.label) === 'mesa-sidechat') return;
+    const modo = await invoke('casca_lado_prova');
+    if (typeof modo === 'string' && modo) await sondarProvaLateral(modo);
+  } catch { /* sem a costura: nada */ }
+})();
+
+/* B.11 fatia 5, desanexar: o detach fiel move o nó do painel para um
+   `window.open` filho — no WKWebView do Tauri isso não cria janela alguma
+   (medido na prova da fatia). O porte intercepta o clique real do botão
+   "Soltar" (captura, antes do handler do renderer) e abre a janela Tauri
+   `mesa-sidechat` com a própria casca; nela, este mesmo shim esconde tudo
+   menos o painel lateral. Fechar a janela solta volta o painel à principal
+   (o Rust avisa pelo evento `casca-sidechat-fechou`). */
+const ehLateralSoltado = (() => {
+  try {
+    return (/** @type {any} */ (globalThis).__TAURI_INTERNALS__?.metadata?.currentWindow?.label) === 'mesa-sidechat';
+  } catch { return false; }
+})();
+
+async function soltarLateralPorte() {
+  const limites = (estadoEmMemoria.sidechatDetachedBounds && typeof estadoEmMemoria.sidechatDetachedBounds === 'object')
+    ? estadoEmMemoria.sidechatDetachedBounds : {};
+  await invoke('casca_sidechat_soltar', {
+    largura: limites.width ?? null, altura: limites.height ?? null,
+    x: limites.x ?? null, y: limites.y ?? null,
+  }).catch(() => {});
+  estadoEmMemoria = {...estadoEmMemoria, sidechatDetached: true};
+  await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)}).catch(() => {});
+  registrarReal('sidechatSoltar', 'janela lateral mesa-sidechat aberta pelo Tauri');
+  /* O painel da principal fecha (a conversa segue na janela solta); o
+     clique de fechar salva o rascunho como na fiel ao recolher. */
+  document.querySelector('#sidechat-close')?.click();
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', (evento) => {
+    const alvo = /** @type {any} */ (evento.target);
+    if (!(alvo instanceof Element)) return;
+    const botao = alvo.closest('#sidechat-detach');
+    if (!botao) return;
+    evento.preventDefault();
+    evento.stopPropagation();
+    const pop = botao.closest('#sidechat-more-pop');
+    if (pop instanceof HTMLElement) pop.hidden = true;
+    document.querySelector('#sidechat-more')?.setAttribute('aria-expanded', 'false');
+    /* Na janela solta, o mesmo item é o "Trazer de volta": fechar a janela
+       Tauri dispara o retorno no principal. */
+    if (ehLateralSoltado) void invoke('casca_sidechat_fechar', {}).catch(() => {});
+    else void soltarLateralPorte();
+  }, true);
+}
+
+if (!ehLateralSoltado) {
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let gravarLimitesTimer = null;
+  escutarEventoTauri('casca-sidechat-limites', (/** @type {any} */ limites) => {
+    if (!limites || typeof limites !== 'object') return;
+    if (gravarLimitesTimer) clearTimeout(gravarLimitesTimer);
+    gravarLimitesTimer = setTimeout(() => {
+      estadoEmMemoria = {...estadoEmMemoria, sidechatDetachedBounds: limites};
+      void invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)}).catch(() => {});
+    }, 600);
+    gravarLimitesTimer.unref?.();
+  });
+  escutarEventoTauri('casca-sidechat-fechou', () => {
+    estadoEmMemoria = {...estadoEmMemoria, sidechatDetached: false};
+    void invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)}).catch(() => {});
+    registrarReal('sidechatSoltar', 'janela lateral fechou; painel devolvido à principal');
+    const painel = document.querySelector('#sidechat');
+    if (painel && painel.hidden) document.querySelector('#sidechat-toggle')?.click();
+  });
+}
+
+/* Na janela solta, o renderer sobe inteiro; o trabalho aqui é deixar só o
+   painel lateral visível (o nó volta para a raiz do corpo, como na fiel). */
+if (ehLateralSoltado && typeof document !== 'undefined') {
+  const pintarSozinho = () => {
+    const painel = document.querySelector('#sidechat');
+    if (!painel) return;
+    if (painel.parentElement !== document.body) document.body.appendChild(painel);
+    painel.hidden = false;
+    for (const irmao of [...document.body.children]) {
+      if (irmao !== painel && irmao instanceof HTMLElement) irmao.style.display = 'none';
+    }
+  };
+  void (async () => {
+    const estilo = document.createElement('style');
+    estilo.textContent = 'html,body{height:100%}body{margin:0}#sidechat{height:100%}';
+    document.head.appendChild(estilo);
+    /* Abre o painel como a fiel o entrega solto: montado e focável. */
+    await esperarSonda(() => document.querySelector('#sidechat-toggle'), 20000);
+    await esperarSonda(() => sessaoAtualVar.path !== DESCRITOR_TUTOR, 20000);
+    await esperarSonda(() => document.querySelector('#sidechat-prompt'), 3000);
+    for (let tentativa = 0; tentativa < 14 && !document.querySelector('#sidechat-prompt'); tentativa += 1) {
+      document.querySelector('#sidechat-toggle')?.click();
+      await esperarSonda(() => document.querySelector('#sidechat-prompt'), 2000);
+    }
+    pintarSozinho();
+    new MutationObserver(pintarSozinho).observe(document.body, {childList: true});
+    const ciclo = setInterval(pintarSozinho, 1000);
+    ciclo.unref?.();
+    registrarReal('sidechatSoltar', 'janela lateral solta pintada só com o painel');
+  })();
+}
+
+/* B.11 fatia 5: a janela lateral nascida do `window.open` fiel não recebe o
+   flag na criação; a varredura aplica o estado enquanto o painel está montado. */
+let ultimoTopoAplicado = '';
+if (typeof setInterval !== 'undefined') {
+  const varreduraTopo = setInterval(() => {
+    if (typeof document === 'undefined' || !document.querySelector('#sidechat')) return;
+    const chave = String(estadoEmMemoria.sidechatAlwaysOnTop === true);
+    if (chave === ultimoTopoAplicado) return;
+    ultimoTopoAplicado = chave;
+    void invoke('casca_sidechat_sempre_topo', {ligado: chave === 'true'}).catch(() => {});
+  }, 1000);
+  varreduraTopo.unref?.();
+}
 
 /* Caminhos do pdf.js na casca (B.2), em apoio-shim.mjs. */
 instalarReescritaPdfjs(registrarReal);

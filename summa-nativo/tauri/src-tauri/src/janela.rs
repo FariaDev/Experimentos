@@ -12,6 +12,100 @@ use tauri::{AppHandle, Manager};
 /// 90/100/110/125/150%).
 pub const ESCALAS: [f64; 5] = [0.9, 1.0, 1.1, 1.25, 1.5];
 
+/// A sonda de prova do chat lateral (B.11 fatia 5): o valor de
+/// `SUMMA_NATIVO_LADO_PROVA` (`lado`, `detach` ou `passividade`), ou vazio
+/// fora de prova. O shim clica os botões reais da casca nesse modo.
+#[tauri::command]
+pub fn casca_lado_prova() -> String {
+    match std::env::var("SUMMA_NATIVO_LADO_PROVA")
+        .unwrap_or_default()
+        .trim()
+    {
+        valor @ ("lado" | "detach" | "passividade") => valor.to_string(),
+        _ => String::new(),
+    }
+}
+
+/// O sempre-no-topo do chat lateral desanexado (B.11 fatia 5): vale para a
+/// janela `mesa-sidechat` quando ela existe; devolve se achou alguma janela
+/// lateral para aplicar (ainda não aberta = false, sem erro).
+#[tauri::command]
+pub fn casca_sidechat_sempre_topo(app: AppHandle, ligado: bool) -> Result<bool, String> {
+    let lateral = app
+        .get_webview_window("mesa-sidechat")
+        .or_else(|| {
+            app.webview_windows()
+                .into_iter()
+                .find(|(rotulo, _)| rotulo != "principal")
+                .map(|(_, janela)| janela)
+        });
+    match lateral {
+        Some(janela) => {
+            janela.set_always_on_top(ligado).map_err(|e| {
+                format!("casca_sidechat_sempre_topo: recebido ligado={ligado}; esperado janela aceitando: {e}")
+            })?;
+            Ok(true)
+        }
+        None => Ok(false),
+    }
+}
+
+/// Rótulo da janela desanexada do chat lateral (o nome fixo fiel).
+pub const ROTULO_LATERAL: &str = "mesa-sidechat";
+
+/// Solta o chat lateral numa janela Tauri própria (B.11 fatia 5): o
+/// `window.open` fiel não cria janela no WKWebView do Tauri (medido na
+/// prova da fatia: o clique de soltar não abria nada), então o shim abre
+/// esta janela com a própria casca e, nela, esconde tudo menos o painel
+/// lateral. Idempotente: janela viva é mostrada e focada.
+#[tauri::command]
+pub fn casca_sidechat_soltar(
+    app: AppHandle,
+    largura: Option<f64>,
+    altura: Option<f64>,
+    x: Option<f64>,
+    y: Option<f64>,
+) -> Result<bool, String> {
+    if let Some(janela) = app.get_webview_window(ROTULO_LATERAL) {
+        let _ = janela.show();
+        let _ = janela.set_focus();
+        return Ok(true);
+    }
+    let largura = largura.filter(|v| *v >= 320.0).unwrap_or(420.0);
+    let altura = altura.filter(|v| *v >= 420.0).unwrap_or(640.0);
+    let mut construtor = tauri::webview::WebviewWindowBuilder::new(
+        &app,
+        ROTULO_LATERAL,
+        tauri::WebviewUrl::App("casca.html".into()),
+    )
+    .title("Chat lateral")
+    .inner_size(largura, altura)
+    .min_inner_size(320.0, 420.0);
+    if let (Some(x), Some(y)) = (x, y) {
+        construtor = construtor.position(x, y);
+    }
+    construtor.build().map_err(|e| {
+        format!(
+            "casca_sidechat_soltar: recebido largura={largura} altura={altura}; esperado janela lateral nova: {e}"
+        )
+    })?;
+    Ok(true)
+}
+
+/// Fecha a janela lateral desanexada, se houver (o "Trazer de volta").
+#[tauri::command]
+pub fn casca_sidechat_fechar(app: AppHandle) -> Result<bool, String> {
+    match app.get_webview_window(ROTULO_LATERAL) {
+        Some(janela) => {
+            janela.close().map_err(|e| {
+                format!("casca_sidechat_fechar: recebido pedido de fechar; esperado janela fechando: {e}")
+            })?;
+            Ok(true)
+        }
+        None => Ok(false),
+    }
+}
+
 /// A janela da casca: a rotulada `principal` ou a primeira que existir.
 fn janela_principal(app: &AppHandle) -> Result<tauri::WebviewWindow, String> {
     if let Some(janela) = app.get_webview_window("principal") {

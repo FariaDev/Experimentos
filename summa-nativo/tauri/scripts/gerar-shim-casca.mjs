@@ -31,6 +31,8 @@ const MODULOS_EMBUTIDOS = [
   'livros-shim.mjs',
   'estudo-shim.mjs',
   'cartao-atividades-shim.mjs',
+  'passividade-shim.mjs',
+  'sidechat-shim.mjs',
   'previsao-shim.mjs',
   'instrucoes-tutor.mjs',
   'apoio-shim.mjs',
@@ -58,7 +60,7 @@ const prefixos = MODULOS_EMBUTIDOS.map((relativo) => corpoEmbutivel(relativo));
 
 const corpo = lerNormalizado(fonte)
   .replace(/^\/\/ @ts-check\n/, '')
-  .replace(/^import \{[^}]*\} from '\.\/(apoio-shim|tutor-fake|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|provedores-shim|livros-shim|estudo-shim|cartao-atividades-shim|previsao-shim)\.mjs';\n/gm, '')
+  .replace(/^import \{[^}]*\} from '\.\/(apoio-shim|tutor-fake|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|provedores-shim|livros-shim|estudo-shim|cartao-atividades-shim|passividade-shim|sidechat-shim|previsao-shim)\.mjs';\n/gm, '')
   .replace(/^import \{[^}]*\} from '\.\/src\/opencode-providers-state\.mjs';\n/gm, '')
   .replace(
     "import {invoke} from '@tauri-apps/api/core';",

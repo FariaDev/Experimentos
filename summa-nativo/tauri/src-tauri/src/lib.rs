@@ -1024,6 +1024,35 @@ pub fn run() {
         })
         .on_window_event(|janela, evento| {
             use tauri::{Emitter, WindowEvent};
+            // B.11 fatia 5: a janela lateral desanexada avisa a principal
+            // quando fecha (o shim limpa a preferência e reabre o painel) e
+            // quando muda de lugar/tamanho (para lembrar os limites).
+            if janela.label() == janela::ROTULO_LATERAL {
+                match evento {
+                    WindowEvent::Destroyed => {
+                        let _ = janela.emit_to("principal", "casca-sidechat-fechou", ());
+                    }
+                    WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
+                        if let (Ok(posicao), Ok(tamanho)) =
+                            (janela.outer_position(), janela.outer_size())
+                        {
+                            let escala = janela.scale_factor().unwrap_or(1.0);
+                            let _ = janela.emit_to(
+                                "principal",
+                                "casca-sidechat-limites",
+                                serde_json::json!({
+                                    "x": posicao.x as f64 / escala,
+                                    "y": posicao.y as f64 / escala,
+                                    "width": tamanho.width as f64 / escala,
+                                    "height": tamanho.height as f64 / escala,
+                                }),
+                            );
+                        }
+                    }
+                    _ => {}
+                }
+                return;
+            }
             match evento {
                 WindowEvent::DragDrop(tauri::DragDropEvent::Drop {paths, position}) => {
                     eprintln!(
@@ -1117,6 +1146,10 @@ pub fn run() {
             config::casca_primeira_defaults,
             config::casca_opencode_detectado,
             janela::casca_titulo,
+            janela::casca_lado_prova,
+            janela::casca_sidechat_sempre_topo,
+            janela::casca_sidechat_soltar,
+            janela::casca_sidechat_fechar,
             janela::casca_zoom,
             janela::casca_badge,
             janela::casca_abrir_externo,
