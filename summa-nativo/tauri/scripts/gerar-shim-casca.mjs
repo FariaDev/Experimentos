@@ -1,8 +1,11 @@
 // @ts-check
-/* Gera o shim embutido da casca.html a partir de casca-real/shim-boot.mjs:
-   tira o `// @ts-check`, troca o import do Tauri pelo invoke dos internals
-   (o script clássico roda antes dos módulos) e atualiza o hash SHA-256 do
-   bloco no CSP. Idempotente: roda de novo só quando o shim muda. */
+/* Gera o shim embutido da casca.html a partir de casca-real/shim-boot.mjs
+   mais os módulos que ele importa dos irmãos (apoio-shim, tutor-fake e o
+   reducer de provedores do renderer, nessa ordem): tira o `// @ts-check`,
+   os `export` e os imports removidos, troca o import do Tauri pelo invoke
+   dos internals (o script clássico roda antes dos módulos) e atualiza o
+   hash SHA-256 do bloco no CSP. Idempotente: roda de novo só quando o shim
+   ou um módulo embutido muda. */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,8 +15,27 @@ const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const fonte = path.join(RAIZ, 'casca-real', 'shim-boot.mjs');
 const destino = path.join(RAIZ, 'casca.html');
 
+/** Módulos irmãos embutidos antes do shim, na ordem das dependências. */
+const MODULOS_EMBUTIDOS = [
+  'src/opencode-providers-state.mjs',
+  'tutor-fake.mjs',
+  'apoio-shim.mjs',
+];
+
+/** @param {string} relativo caminho sob casca-real/ @returns {string} o corpo embutível */
+function corpoEmbutivel(relativo) {
+  return fs.readFileSync(path.join(RAIZ, 'casca-real', relativo), 'utf8')
+    .replace(/^\/\/ @ts-check\n/, '')
+    .replace(/^import \{[^}]*\} from '[^']+';\n/gm, '')
+    .replace(/^export /gm, '');
+}
+
+const prefixos = MODULOS_EMBUTIDOS.map((relativo) => corpoEmbutivel(relativo));
+
 const corpo = fs.readFileSync(fonte, 'utf8')
   .replace(/^\/\/ @ts-check\n/, '')
+  .replace(/^import \{[^}]*\} from '\.\/(apoio-shim|tutor-fake)\.mjs';\n/gm, '')
+  .replace(/^import \{[^}]*\} from '\.\/src\/opencode-providers-state\.mjs';\n/gm, '')
   .replace(
     "import {invoke} from '@tauri-apps/api/core';",
     'const invoke = (comando, args) => window.__TAURI_INTERNALS__.invoke(comando, args || {});',
@@ -21,9 +43,13 @@ const corpo = fs.readFileSync(fonte, 'utf8')
 if (!corpo.includes('window.__TAURI_INTERNALS__.invoke')) {
   throw new Error(`gerar-shim-casca: import do Tauri não encontrado em ${fonte}; esperado a linha de import de '@tauri-apps/api/core'.`);
 }
+const junta = [...prefixos, corpo].join('\n');
+if (/^import /m.test(junta)) {
+  throw new Error('gerar-shim-casca: sobrou `import` no bloco embutido; esperado só os imports removidos acima.');
+}
 
 const cabeca = '<script>\n/* Shim da casca embutido (gerado de casca-real/shim-boot.mjs por scripts/gerar-shim-casca.mjs): clássico para garantir window.desk ANTES do módulo do renderer; Tauri via internals. */\n(() => {\n';
-const bloco = cabeca + corpo.replace(/\n?$/, '\n') + '})();\n</script>';
+const bloco = cabeca + junta.replace(/\n?$/, '\n') + '})();\n</script>';
 const hashNovo = crypto.createHash('sha256').update(bloco.slice(bloco.indexOf('>') + 1, bloco.indexOf('</script>'))).digest('base64');
 
 let html = fs.readFileSync(destino, 'utf8');

@@ -5,6 +5,8 @@
 //! guardar a configuração de partida (`--pdf`, `SUMMA_NATIVO_*`) e imprimir
 //! os eventos do contrato de medição no stdout. Todo o renderer é webview.
 
+mod tutor;
+
 use serde::Serialize;
 use std::io::Write;
 use std::sync::Mutex;
@@ -108,6 +110,10 @@ pub struct ConfigCasca {
     pub estado_json: Option<String>,
     pub pdf: Option<String>,
     pub medir: bool,
+    /// B.3: tutor fake só com `SUMMA_NATIVO_TUTOR_FAKE=1`; binário anunciado
+    /// (vazio desligado, boot B.1/B.2 intacto).
+    pub tutor_fake: bool,
+    pub tutor_binario: String,
 }
 
 #[tauri::command]
@@ -119,6 +125,8 @@ fn casca_config() -> ConfigCasca {
         estado_json,
         pdf: pdf_da_casca(),
         medir: std::env::var("SUMMA_NATIVO_MEDIR").as_deref() == Ok("1"),
+        tutor_fake: tutor::tutor_fake_ligado(),
+        tutor_binario: tutor::binario_detectado(),
     }
 }
 
@@ -425,6 +433,7 @@ pub fn run() {
     let construtor = construtor.plugin(tauri_plugin_updater::Builder::new().build());
     construtor
         .manage(EstadoConfig(Mutex::new(ler_config_inicial())))
+        .manage(tutor::EstadoTutorFake::novo())
         .invoke_handler(tauri::generate_handler![
             config_inicial,
             ler_pdf,
@@ -436,7 +445,12 @@ pub fn run() {
             casca_gravar_estado,
             casca_abrir_pdf,
             casca_rotulos_get,
-            casca_rotulos_save
+            casca_rotulos_save,
+            tutor::casca_tutor_subir,
+            tutor::casca_tutor_parar,
+            tutor::casca_tutor_http,
+            tutor::casca_tutor_sse_abrir,
+            tutor::casca_tutor_sse_fechar
         ])
         .run(tauri::generate_context!())
         .expect("erro ao rodar o app Tauri");

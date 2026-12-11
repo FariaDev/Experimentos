@@ -1,13 +1,16 @@
 // @ts-check
-/* Shim mínimo de boot (Etapa B.1) + leitor real (Etapa B.2): cobre o boot
-   da casca e o subconjunto desk.* que o leitor de PDF exercita no caminho
-   feliz (readPDF, openPDF, pdfPageLabelsGet/Save, courseLibrary) sobre o
-   renderer real 1.5.3 copiado. O resto vira stub nomeado e logado (nunca
+/* Shim de boot (B.1) + leitor real (B.2) + tutor fake (B.3): cobre o boot
+   da casca, o subconjunto desk.* do leitor de PDF (readPDF, openPDF,
+   pdfPageLabelsGet/Save, courseLibrary) e, só com SUMMA_NATIVO_TUTOR_FAKE=1,
+   o caminho connect/prompt do tutor sobre o fake local (transporte no Rust,
+   tradução em tutor-fake.mjs). O resto vira stub nomeado e logado (nunca
    silêncio): toda chamada entra em window.__deskChamadasBoot e no stderr
    via registrar_log (prefixo REAL ou STUB). Config isolada em
    ~/Library/Caches/summa-nativo/casca-b1 (comandos casca_* no Rust); o PDF
    de partida vem de SUMMA_NATIVO_CASCA_PDF ou --pdf na config do Rust. */
 import {invoke} from '@tauri-apps/api/core';
+import {criarMetodosTutor, criarPonteDeMedicao, criarTransporteTutor, instalarReescritaPdfjs} from './apoio-shim.mjs';
+import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, criarTradutorTutor, usoDeContexto} from './tutor-fake.mjs';
 
 const parametros = new URLSearchParams(location.search);
 const idioma = parametros.get('lang') === 'en' ? 'en' : 'pt-BR';
@@ -40,13 +43,16 @@ function nomeDoPdf(caminho) {
   return caminho.split(/[/\\]/).at(-1) || caminho;
 }
 
-/* Config da casca lida uma vez (B.2): pasta isolada, estado salvo, PDF de
-   partida e o `medir` do contrato. `init`/`getConfig` e as chamadas do
-   leitor leem deste cache; sem config (teste Node), trate como vazia. */
-/** @type {{dir: string, estadoJson: string | null, pdf: string | null, medir: boolean} | null} */
+/* Config da casca lida uma vez (B.2/B.3): pasta isolada, estado salvo, PDF
+   de partida, o `medir` do contrato e o tutor fake. `init`/`getConfig` e as
+   chamadas reais leem deste cache; sem config (teste Node), trate como vazia. */
+/** @type {{dir: string, estadoJson: string | null, pdf: string | null, medir: boolean, tutorFake?: boolean, tutorBinario?: string} | null} */
 let configCasca = null;
 /** @type {Promise<any> | null} */
 let promessaConfigCasca = null;
+
+/* Ponte do contrato de medição (B.2), em apoio-shim.mjs. */
+const ponteMedicao = criarPonteDeMedicao(invoke);
 
 /** @returns {Promise<any>} config da casca (uma leitura só por sessão) */
 function lerConfigCasca() {
@@ -55,7 +61,7 @@ function lerConfigCasca() {
       configCasca = lido;
       if (lido?.medir) {
         deskReal.tempoEnabled = true;
-        despacharMedicao();
+        ponteMedicao.ligar();
       }
       return lido;
     })
@@ -64,44 +70,6 @@ function lerConfigCasca() {
       return configCasca;
     });
   return promessaConfigCasca;
-}
-
-/* Ponte do contrato de medição (B.2): as marcas `summa:*` do renderer real
-   (startup-marks.mjs) viram eventos `primeira_pintura` /
-   `primeira_pagina_pdf` via emitir_evento quando SUMMA_NATIVO_MEDIR=1.
-   O observador roda sempre e acumula; só emite com o contrato ligado. */
-/** @type {{nome: string, epochMs: number}[]} */
-const marcasObservadas = [];
-/** @type {Set<string>} */
-const eventosMedicaoEmitidos = new Set();
-/** @type {Record<string, string>} marca do renderer -> evento do contrato */
-const MARCA_PARA_EVENTO = {
-  'summa:first-paint': 'primeira_pintura',
-  'summa:pdf-page-rendered': 'primeira_pagina_pdf',
-};
-
-function despacharMedicao() {
-  if (!configCasca?.medir) return;
-  for (const marca of marcasObservadas) {
-    const evento = MARCA_PARA_EVENTO[marca.nome];
-    if (!evento || eventosMedicaoEmitidos.has(evento)) continue;
-    eventosMedicaoEmitidos.add(evento);
-    void invoke('emitir_evento', {evento, epochMs: marca.epochMs}).catch(() => {});
-  }
-}
-
-try {
-  if (typeof PerformanceObserver !== 'undefined' && typeof performance !== 'undefined') {
-    const observador = new PerformanceObserver((lista) => {
-      for (const entrada of lista.getEntries()) {
-        marcasObservadas.push({nome: entrada.name, epochMs: Math.round(performance.timeOrigin + entrada.startTime)});
-      }
-      despacharMedicao();
-    });
-    observador.observe({type: 'mark', buffered: true});
-  }
-} catch {
-  /* sem timeline (Node antigo): a medição fica sem eventos, o leitor segue */
 }
 
 /** @param {string} canal */
@@ -144,11 +112,14 @@ function estadoSintetico() {
  * sintético. B.2: com PDF de partida, `library`/`preferred` apontam para ele
  * (o `loadCourse` do renderer abre o painel 0 por `preferred[0]`), e o
  * `state.pdfs[0]` é semeado quando o salvo não tem material — página 1,
- * como uma matéria recém-aberta na 1.5.3.
+ * como uma matéria recém-aberta na 1.5.3. B.3: com o tutor fake ligado, o
+ * binário anunciado é o do fake (o `engineReady` do boot liga sozinho) e a
+ * sessão é o descritor local; desligado, nada muda em relação à B.1/B.2.
  * @param {Record<string, unknown> | null} estadoSalvo
  * @param {string | null} pdfPartida
+ * @param {{ligado: boolean, binario: string}} [fatosTutor] tutor fake da config do Rust
  */
-function dadosIniciais(estadoSalvo, pdfPartida = null) {
+function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: false, binario: ''}) {
   const curso = {kind: 'course', id: 'curso-b1', name: 'Estudo (B.1)', path: '', color: '#graphite'};
   const config = {
     vaultPath: '', courses: [curso],
@@ -167,14 +138,20 @@ function dadosIniciais(estadoSalvo, pdfPartida = null) {
       ...pdfsSalvos.slice(1),
     ];
   }
+  const tutor = fatosTutor.ligado;
   return {
     library: pdfPartida ? [{name: nomeDoPdf(pdfPartida), path: pdfPartida, folder: ''}] : [],
     state: estado,
     course: curso.name, courseId: curso.id, courses: [curso],
     workspace: {kind: 'course', id: curso.id},
-    pdfDraft: null, pdfModel: null, session: '', sessions: [],
-    engine: 'opencode', capabilities: null, conversationStatus: null,
-    detectedOpenCode: '', detectedOpenCodeOldVersion: '', visibleEngines: null,
+    pdfDraft: null, pdfModel: null,
+    session: tutor ? DESCRITOR_TUTOR : '',
+    sessions: tutor ? [sessaoDoTutor()] : [],
+    engine: 'opencode',
+    capabilities: tutor ? capacidadesTutor(true) : null,
+    conversationStatus: tutor ? {uncertain: false, invalid: false} : null,
+    detectedOpenCode: tutor ? fatosTutor.binario : '',
+    detectedOpenCodeOldVersion: '', visibleEngines: tutor ? ['opencode'] : null,
     messages: [], cards: [], pending: null, resume: null, bookmarks: [], review: [],
     config, preferred: pdfPartida ? [pdfPartida, null] : [null, null], needsSetup: false,
     captureAvailable: false, windowCaptureAvailable: false, ambitusLinked: false,
@@ -185,6 +162,140 @@ function dadosIniciais(estadoSalvo, pdfPartida = null) {
 
 /** @type {Record<string, unknown>} */
 let estadoEmMemoria = estadoSintetico();
+
+/* ---- Tutor fake (B.3): fiação desk.* sobre o transporte do Rust ---- */
+
+/** @returns {boolean} o tutor fake está ligado nesta sessão (config do Rust) */
+function tutorLigado() {
+  return configCasca?.tutorFake === true;
+}
+
+/** @returns {{ligado: boolean, binario: string}} fatos do tutor para o init */
+function fatosDoTutor() {
+  return {ligado: tutorLigado(), binario: String(configCasca?.tutorBinario || '')};
+}
+
+/** A sessão local que o connect anuncia (papel da linha da lista de sessões). */
+function sessaoDoTutor() {
+  return {
+    path: DESCRITOR_TUTOR, label: 'Sessão do tutor (fake B.3)',
+    engine: 'opencode', preview: '', started: inicioDaSessaoTutor,
+  };
+}
+
+const inicioDaSessaoTutor = Date.now();
+/** @type {{provider: string, id: string, name: string, effort: string | null} | null} */
+let selecaoTutor = null;
+/** Catálogo cru da última leitura (o medidor compara nele, como o host real). @type {unknown} */
+let catalogoCruTutor = null;
+/** @type {Set<string>} tipos SSE ignorados pelo tradutor (log nomeado uma vez) */
+const tiposSseIgnorados = new Set();
+
+/** @param {Record<string, unknown>} evento o evento Pi já traduzido */
+function emitirParaOuvintes(evento) {
+  for (const fn of ouvintes.onEvent || []) {
+    try { fn(evento); } catch { /* ouvinte do renderer não derruba o turno */ }
+  }
+  if (evento.type === 'agent_start' || evento.type === 'agent_settled') {
+    registrarReal('eventoTutor', `${evento.type} runId=${String(evento.runId || '')}`);
+  }
+}
+
+const tradutorTutor = criarTradutorTutor({
+  emitir: emitirParaOuvintes,
+  conversationId: DESCRITOR_TUTOR,
+  aoIgnorar: (tipo) => {
+    if (tiposSseIgnorados.has(tipo)) return;
+    tiposSseIgnorados.add(tipo);
+    registrarChamada('sseIgnorado', `quadro ${tipo} fora do subconjunto B.3`);
+  },
+});
+
+/* Transporte SSE (B.3) em apoio-shim.mjs: sobe o fake e escuta os quadros. */
+const {garantirTutor} = criarTransporteTutor({invoke, tradutorTutor, registrarChamada});
+
+/**
+ * Um pedido ao servidor falso pelo transporte do Rust.
+ * @param {string} metodo @param {string} rota @param {unknown} [corpo]
+ * @returns {Promise<{status: number, payload: any}>}
+ */
+async function tutorHttp(metodo, rota, corpo) {
+  return await invoke('casca_tutor_http', {
+    metodo, rota, corpo: corpo === undefined ? null : JSON.stringify(corpo),
+  });
+}
+
+/** @returns {Promise<Array<Record<string, any>>>} catálogo anotado do servidor */
+async function lerCatalogoTutor() {
+  const resposta = await tutorHttp('GET', '/api/model');
+  catalogoCruTutor = resposta.payload;
+  return anotarModelos(catalogoDoServe(resposta.payload));
+}
+
+/**
+ * A seleção corrente: a do servidor (`GET /api/model/default`) na primeira
+ * leitura, depois a última escolhida; esforço é a variante corrente ou null.
+ * @param {Array<Record<string, any>>} modelos catálogo anotado
+ * @returns {Promise<{provider: string, id: string, name: string, effort: string | null}>}
+ */
+async function selecaoCorrenteTutor(modelos) {
+  if (selecaoTutor) {
+    const achado = modelos.find((m) => m.provider === selecaoTutor.provider && m.id === selecaoTutor.id);
+    return {...selecaoTutor, name: achado?.name || selecaoTutor.name};
+  }
+  let padrao = null;
+  try {
+    const resposta = await tutorHttp('GET', '/api/model/default');
+    const dados = resposta.payload?.data ?? resposta.payload;
+    if (dados && typeof dados.id === 'string') padrao = dados;
+  } catch { /* sem padrão legível: vale o primeiro do catálogo */ }
+  const achado = padrao
+    ? modelos.find((m) => m.provider === padrao.providerID && m.id === padrao.id)
+    : modelos[0];
+  selecaoTutor = achado
+    ? {provider: achado.provider, id: achado.id, name: achado.name, effort: null}
+    : {provider: '', id: '', name: '', effort: null};
+  return selecaoTutor;
+}
+
+/** @param {Array<Record<string, any>>} modelos @returns {string[]} níveis do connect/settings */
+function niveisTutor(modelos) {
+  if (!selecaoTutor?.provider) return [];
+  const achado = modelos.find((m) => m.provider === selecaoTutor.provider && m.id === selecaoTutor.id);
+  const variantes = Array.isArray(achado?.variants) ? achado.variants : [];
+  return variantes.length ? ['default', ...variantes] : [];
+}
+
+/** @returns {Record<string, unknown>} o `state` do connect/settings */
+function estadoTutor() {
+  return {
+    model: selecaoTutor?.provider
+      ? {provider: selecaoTutor.provider, id: selecaoTutor.id, name: selecaoTutor.name}
+      : null,
+    thinkingLevel: selecaoTutor?.effort || 'default',
+  };
+}
+
+/** @returns {Promise<any>} o medidor de contexto, ou null sem número real */
+async function usoTutor() {
+  try {
+    const mensagens = await tutorHttp('GET', `/api/session/${SESSAO_TUTOR}/message?limit=50&order=desc`);
+    if (catalogoCruTutor == null) await lerCatalogoTutor();
+    return usoDeContexto(mensagens.payload, catalogoCruTutor);
+  } catch {
+    return null;
+  }
+}
+
+/** @param {Array<Record<string, any>>} modelos metadados engine/caps do payload */
+function metaTutor(modelos) {
+  return {
+    engine: 'opencode',
+    capabilities: capacidadesTutor(niveisTutor(modelos).length > 0),
+    detectedOpenCode: String(configCasca?.tutorBinario || ''),
+    conversationStatus: {uncertain: false, invalid: false},
+  };
+}
 
 /** @type {any} */
 const deskReal = {
@@ -200,7 +311,7 @@ const deskReal = {
         /* O tema da URL (captura claro/escuro) vence o estado salvo. */
         if (temaParam === 'claro' || temaParam === 'escuro') estadoEmMemoria.theme = temaEstado;
       }
-      const dados = dadosIniciais(estadoEmMemoria, lido.pdf ?? null);
+      const dados = dadosIniciais(estadoEmMemoria, lido.pdf ?? null, fatosDoTutor());
       dados.config.vaultPath = lido.dir;
       (/** @type {any} */ (dados.courses[0])).path = lido.dir;
       dados.course = 'Estudo (B.1)';
@@ -254,21 +365,63 @@ const deskReal = {
   },
   getConfig: async () => {
     const dados = await deskReal.init();
-    return {
+    const base = {
       config: dados.config, visibleCourses: dados.courses, captureAvailable: false,
       windowCaptureAvailable: false, ambitusLinked: false, platform: 'darwin',
       needsSetup: false, deskVersion: dados.deskVersion, usesSystemNode: true,
       engine: 'opencode', detectedOpenCode: '', session: '', sessions: [],
     };
+    if (!tutorLigado()) return base;
+    /* B.3: os fatos do motor no mesmo payload do `conversationData` real. */
+    const modelos = await lerCatalogoTutor().catch(() => []);
+    await selecaoCorrenteTutor(modelos).catch(() => null);
+    return {
+      ...base, ...metaTutor(modelos),
+      detectedOpenCode: String(configCasca?.tutorBinario || ''),
+      session: DESCRITOR_TUTOR, sessions: [sessaoDoTutor()],
+      visibleEngines: ['opencode'],
+    };
   },
-  settings: async () => ({}),
+  settings: async (/** @type {any} */ change) => {
+    if (!tutorLigado()) return {};
+    registrarReal('settings', change && Object.keys(change).length ? Object.keys(change) : '(refresh)');
+    await garantirTutor();
+    await tutorHttp('POST', '/api/session', {id: SESSAO_TUTOR}).catch(() => null);
+    const modelos0 = await lerCatalogoTutor();
+    const atual = await selecaoCorrenteTutor(modelos0);
+    const mudanca = change && typeof change === 'object' ? change : {};
+    const temModelo = Object.prototype.hasOwnProperty.call(mudanca, 'model');
+    const temNivel = Object.prototype.hasOwnProperty.call(mudanca, 'level');
+    if (temModelo || temNivel) {
+      let provider = atual.provider, id = atual.id, nivel = atual.effort;
+      if (temModelo) {
+        const pedido = typeof mudanca.model === 'string'
+          ? {provider: mudanca.model.split('/')[0], id: mudanca.model.slice(mudanca.model.indexOf('/') + 1)}
+          : mudanca.model;
+        if (pedido?.provider && pedido?.id) { provider = pedido.provider; id = pedido.id; }
+      }
+      if (temNivel) nivel = mudanca.level === 'default' ? null : String(mudanca.level);
+      const variante = nivel && nivel !== 'default' ? nivel : undefined;
+      await tutorHttp('POST', `/api/session/${SESSAO_TUTOR}/model`, {
+        model: {id, providerID: provider, ...(variante ? {variant: variante} : {})},
+      });
+      const achado = modelos0.find((m) => m.provider === provider && m.id === id);
+      selecaoTutor = {provider, id, name: achado?.name || id, effort: nivel || null};
+    }
+    const modelos = temModelo || temNivel ? await lerCatalogoTutor() : modelos0;
+    return {
+      state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
+      session: DESCRITOR_TUTOR, sessions: [sessaoDoTutor()],
+      contextUsage: await usoTutor(), ...metaTutor(modelos),
+    };
+  },
   save: async (/** @type {any} */ estado) => {
     estadoEmMemoria = {...estadoEmMemoria, ...estado};
     void invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)}).catch(() => {});
     return undefined;
   },
-  saveConfig: async () => dadosIniciais(estadoEmMemoria),
-  switchCourse: async () => dadosIniciais(estadoEmMemoria),
+  saveConfig: async () => dadosIniciais(estadoEmMemoria, null, fatosDoTutor()),
+  switchCourse: async () => dadosIniciais(estadoEmMemoria, null, fatosDoTutor()),
   languageGet: async () => ({ui: idioma, tutor: idioma, chosen: false}),
   languageSet: async (/** @type {any} */ pedido) => ({ui: pedido?.ui ?? idioma, tutor: idioma}),
   languageRelink: async () => ({relinked: false}),
@@ -283,6 +436,14 @@ const deskReal = {
   ambitusInkStatus: async () => ({enabled: false}),
   ambitusInkSet: async () => ({enabled: false}),
   tutorContract: async () => [],
+  /* Tutor real sobre o fake (B.3): métodos em apoio-shim.mjs. */
+  ...criarMetodosTutor({
+    tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
+    lerCatalogoTutor, selecaoCorrenteTutor, niveisTutor, estadoTutor, usoTutor, metaTutor,
+    sessaoDoTutor, tradutorTutor,
+    tutorBinario: () => String(configCasca?.tutorBinario || ''),
+    dirCasca: () => configCasca?.dir || '',
+  }),
   components: async () => ({}),
   updateStatus: async () => stubNomeado('updateStatus')(),
 };
@@ -294,17 +455,24 @@ function stubPrimeiraAbertura() {
 }
 
 /* Ouvintes on*: registrar e nunca disparar (o host Tauri do B.1 não tem
-   produtor de eventos de menu/tutor/GeoGebra). Cada um fica logado. */
+   produtor de eventos de menu/tutor/GeoGebra). Cada um fica logado.
+   `onEvent` é a exceção B.3: guarda o ouvinte do turno (o log de registro
+   segue o mesmo texto do B.1; com o fake ligado, o connect loga o REAL). */
 for (const canal of [
   'onAmbitusPage', 'onAmbitusPageThumb', 'onCaptureAvailability', 'onGgbOpen',
   'onGgbBoard', 'onGgbReady', 'onGgbLoading', 'onMenuCheck', 'onMenuGeogebra',
   'onMenuStop', 'onMenuChatToggle', 'onMenuHelp', 'onMenuPalette', 'onMenuSettings',
   'onMenuAbout', 'onUpdateAvailable', 'onUpdateProgress', 'onOpenCodeInstallProgress',
   'onPhoneEvent', 'onTutorMaterial', 'onCard', 'onActivity', 'onSidechatEvent',
-  'onLinkConfirm', 'onLivrosProgresso', 'onLivrosTutor', 'onEvent',
+  'onLinkConfirm', 'onLivrosProgresso', 'onLivrosTutor',
 ]) {
   deskReal[canal] = registrarOuvinte(canal);
 }
+deskReal.onEvent = (/** @type {(dado: any) => void} */ fn) => {
+  registrarChamada('onEvent', 'ouvindo (nunca dispara no B.1)');
+  if (typeof fn === 'function') (ouvintes.onEvent ??= []).push(fn);
+  return () => {};
+};
 
 /* Qualquer outra propriedade vira stub nomeado — inclusive chamadas feitas
    durante a avaliação dos módulos importados, antes do primeiro await. */
@@ -322,42 +490,5 @@ window.__deskChamadasBoot = chamadas;
 window.__deskOuvintesBoot = ouvintes;
 console.info('[casca-b1] shim window.desk instalado (mínimo de boot)');
 
-/* Caminhos do pdf.js na casca (B.2): o loader real aponta worker e pastas
-   de dados para node_modules/pdfjs-dist/... (pdfjs-loader.mjs), mas o
-   Tauri recusa a pasta node_modules/ no frontendDist (erro de build
-   medido). O build entrega o worker em pdfjs-worker/ e os dados em
-   pdfjs-dist/ (scripts/copiar-pdfjs.mjs); o shim reescreve só essas URLs,
-   com log, sem tocar o renderer copiado. */
-const SEGMENTO_NODE_MODULES = '/node_modules/pdfjs-dist/';
-/** @param {string} url @returns {string} */
-function reescreverCaminhoPdfjs(url) {
-  return url.includes(SEGMENTO_NODE_MODULES) ? url.replace(SEGMENTO_NODE_MODULES, '/pdfjs-dist/') : url;
-}
-if (typeof Worker !== 'undefined') {
-  const WorkerOriginal = Worker;
-  window.Worker = class WorkerDaCasca extends WorkerOriginal {
-    /** @param {string | URL} url @param {WorkerOptions} [opcoes] */
-    constructor(url, opcoes) {
-      const alvo = String(url);
-      const ehWorkerPdfjs = alvo.includes('node_modules/pdfjs-dist/build/pdf.worker.mjs');
-      if (ehWorkerPdfjs) registrarReal('pdfjsWorker', 'worker para pdfjs-worker/pdf.worker.mjs (Tauri recusa node_modules no frontendDist)');
-      super(ehWorkerPdfjs ? 'pdfjs-worker/pdf.worker.mjs' : url, opcoes);
-    }
-  };
-}
-if (typeof fetch === 'function') {
-  const fetchOriginal = fetch;
-  window.fetch = (/** @type {RequestInfo | URL} */ entrada, /** @type {RequestInit} [opcoes] */ opcoes) => {
-    if (typeof entrada === 'string') {
-      const reescrita = reescreverCaminhoPdfjs(entrada);
-      if (reescrita !== entrada) registrarReal('pdfjsDados', entrada);
-      return fetchOriginal(reescrita, opcoes);
-    }
-    if (typeof Request !== 'undefined' && entrada instanceof Request) {
-      const reescrita = reescreverCaminhoPdfjs(entrada.url);
-      if (reescrita !== entrada.url) registrarReal('pdfjsDados', entrada.url);
-      return fetchOriginal(new Request(reescrita, entrada), opcoes);
-    }
-    return fetchOriginal(entrada, opcoes);
-  };
-}
+/* Caminhos do pdf.js na casca (B.2), em apoio-shim.mjs. */
+instalarReescritaPdfjs(registrarReal);

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-baYGMZ7WXp1KWpEZmJIfQ8dRtrqxFzPheaAm7iq39ns=' 'wasm-unsafe-eval' 'sha256-baYGMZ7WXp1KWpEZmJIfQ8dRtrqxFzPheaAm7iq39ns=' 'sha256-baYGMZ7WXp1KWpEZmJIfQ8dRtrqxFzPheaAm7iq39ns='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Q9MiIdGX+6EyEw2MqSIgD5IZRFkWoD1Q794moVn0xl0=' 'wasm-unsafe-eval' 'sha256-Q9MiIdGX+6EyEw2MqSIgD5IZRFkWoD1Q794moVn0xl0=' 'sha256-Q9MiIdGX+6EyEw2MqSIgD5IZRFkWoD1Q794moVn0xl0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -856,10 +856,995 @@
 <script>
 /* Shim da casca embutido (gerado de casca-real/shim-boot.mjs por scripts/gerar-shim-casca.mjs): clássico para garantir window.desk ANTES do módulo do renderer; Tauri via internals. */
 (() => {
-/* Shim mínimo de boot (Etapa B.1) + leitor real (Etapa B.2): cobre o boot
-   da casca e o subconjunto desk.* que o leitor de PDF exercita no caminho
-   feliz (readPDF, openPDF, pdfPageLabelsGet/Save, courseLibrary) sobre o
-   renderer real 1.5.3 copiado. O resto vira stub nomeado e logado (nunca
+/* Estados e planos de entrada por provedor do OpenCode 2.x (sem DOM, sem
+   rede). A fonte é a rota `GET /api/integration` do `opencode serve` — o
+   OpenAPI do binário fixado a descreve em `/openapi.json`; o `auth list` da CLI
+   é a mesma lista em texto. Nada aqui lê `auth.json` nem devolve credencial:
+   `connections` vira só `connected`/`expired`, e o valor do token nunca é
+   pedido.
+
+   Os métodos vêm do servidor. `oauth` e `key` sem formulário podem ser feitos
+   dentro da Mesa; `command`, `external` e métodos com formulário não podem, e
+   a tela mostra o comando `opencode auth login <id>` em vez de fingir. */
+
+/** @typedef {'connected'|'expired'|'off'} ProviderStatus */
+/** @typedef {{id: string, type: string, label: string, hasForm: boolean, usable: boolean}} ProviderMethod */
+/** @typedef {{kind: 'oauth'|'key'|'unsupported', methodID: string, label: string, reason: string}} LoginPlan */
+/** @typedef {{id: string, name: string, status: ProviderStatus, environment: boolean, methods: ProviderMethod[], plan: LoginPlan, command: string}} ProviderRow */
+
+/** Os dois provedores que a primeira abertura e as Configurações mostram por nome. */
+const CURATED = Object.freeze([
+  {id: 'openai', nameKey: 'opencodeProviders.chatgpt', subKey: 'opencodeProviders.chatgptSub', icon: 'openai', preferred: ['chatgpt-token-sharing', 'chatgpt-headless', 'chatgpt-browser']},
+  {id: 'xai', nameKey: 'opencodeProviders.grok', subKey: 'opencodeProviders.grokSub', icon: 'xai', preferred: ['device']},
+]);
+
+const MAX_METHODS = 12;
+const MAX_OTHERS = 300;
+const MAX_ID = 80;
+const MAX_NAME = 120;
+const MAX_LABEL = 120;
+const MAX_URL = 2000;
+const MAX_INSTRUCTIONS = 500;
+
+/** @param {unknown} value @returns {value is Record<string, unknown>} */
+const isObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
+
+/** @param {unknown} value @param {number} max @returns {string} */
+function shortText(value, max) {
+  return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '';
+}
+
+/* Segredo que aparece por acidente numa frase de terceiro vira marcador. A
+   ordem importa: `Bearer` antes das chaves soltas, query de OAuth por último. */
+/** @type {Array<[RegExp, string]>} */
+const SECRET_PATTERNS = [
+  [/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [oculto]'],
+  [/\b(?:sk|pk|rk|xai|gsk|ghp|github_pat|glpat)[-_][A-Za-z0-9_-]{6,}/gi, '[chave]'],
+  [/((?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|secret|authorization)["']?\s*[:=]\s*["']?)[^\s"',;}]+/gi, '$1[oculto]'],
+  [/([?&](?:code|token|access_token|refresh_token|key|api_key)=)[^&\s]+/gi, '$1[oculto]'],
+];
+
+/**
+ * Uma frase de erro de terceiro sem token, segredo, URL de código ou quebra de linha.
+ * @param {unknown} raw @param {number} [max]
+ * @returns {string}
+ * @example safeReason('invalid key sk-abc123456') // 'invalid key [chave]'
+ */
+function safeReason(raw, max = 200) {
+  let text = String(raw ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+  for (const [pattern, replacement] of SECRET_PATTERNS) text = text.replace(pattern, replacement);
+  return text.slice(0, max);
+}
+
+/** @param {unknown} raw @returns {string} */
+function urlText(raw) {
+  const value = typeof raw === 'string' ? raw.trim() : '';
+  if (!value || value.length > MAX_URL) return '';
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? value : '';
+  } catch { return ''; }
+}
+
+/** @param {unknown} raw @returns {ProviderMethod|null} */
+function methodOf(raw) {
+  if (!isObject(raw)) return null;
+  const type = ['oauth', 'key', 'command', 'external', 'env'].includes(String(raw.type)) ? String(raw.type) : '';
+  if (!type) return null;
+  const id = shortText(raw.id, MAX_ID);
+  const label = shortText(raw.label, MAX_LABEL) || type;
+  const hasForm = Array.isArray(raw.form) && raw.form.length > 0;
+  const usable = !hasForm && ((type === 'oauth' && !!id) || type === 'key');
+  return {id, type, label, hasForm, usable};
+}
+
+/** @param {unknown} raw @returns {ProviderRow['status']} */
+function statusOf(raw) {
+  if (!Array.isArray(raw)) return 'off';
+  let connected = false;
+  let expired = false;
+  for (const item of raw.slice(0, 20)) {
+    if (!isObject(item)) continue;
+    if (item.type !== 'credential' && item.type !== 'env') continue;
+    connected = true;
+    const status = isObject(item.status) ? item.status : {};
+    if (item.type === 'credential' && status.status === 'needs_auth') expired = true;
+  }
+  return expired ? 'expired' : connected ? 'connected' : 'off';
+}
+
+/** @param {unknown} raw @returns {boolean} */
+function usesEnvironment(raw) {
+  return Array.isArray(raw) && raw.some((item) => isObject(item) && item.type === 'env');
+}
+
+/** @param {unknown} raw @returns {{id: string, name: string, methods: ProviderMethod[], connections: unknown[]}} */
+function integrationOf(raw) {
+  const source = isObject(raw) ? raw : {};
+  const id = shortText(source.id, MAX_ID);
+  const name = shortText(source.name, MAX_NAME) || id;
+  const methods = (Array.isArray(source.methods) ? source.methods : []).map(methodOf).filter(Boolean).slice(0, MAX_METHODS);
+  return {id, name, methods: /** @type {ProviderMethod[]} */ (methods), connections: Array.isArray(source.connections) ? source.connections : []};
+}
+
+/**
+ * As integrações de `GET /api/integration` (envelope `{data}` ou lista crua).
+ * @param {unknown} payload
+ * @returns {Array<{id: string, name: string, methods: ProviderMethod[], connections: unknown[]}>}
+ * @example integrationList({data: [{id: 'openai', name: 'OpenAI', methods: [], connections: []}]})[0].id // 'openai'
+ */
+function integrationList(payload) {
+  const list = isObject(payload) && Array.isArray(payload.data) ? payload.data : Array.isArray(payload) ? payload : [];
+  const out = [];
+  const seen = new Set();
+  for (const raw of list) {
+    const item = integrationOf(raw);
+    if (!item.id || seen.has(item.id)) continue;
+    seen.add(item.id);
+    out.push(item);
+  }
+  return out;
+}
+
+/** @param {ProviderMethod} method @returns {LoginPlan} */
+function planOf(method) {
+  return {kind: method.type === 'oauth' ? 'oauth' : 'key', methodID: method.id, label: method.label, reason: ''};
+}
+
+/**
+ * O caminho preferido de entrada: OAuth preferido, depois OAuth, depois chave.
+ * Sem método utilizável, o plano diz por que e qual comando mostrar.
+ * @param {{methods: ProviderMethod[]}} integration @param {string[]} [preferred]
+ * @returns {LoginPlan}
+ * @example loginPlan({methods: [{id: 'chatgpt-token-sharing', type: 'oauth', label: 'ChatGPT', hasForm: false, usable: true}]}).kind // 'oauth'
+ */
+function loginPlan(integration, preferred = []) {
+  const methods = Array.isArray(integration?.methods) ? integration.methods : [];
+  for (const id of preferred) {
+    const found = methods.find((method) => method.id === id && method.usable && method.type === 'oauth');
+    if (found) return planOf(found);
+  }
+  const oauth = methods.find((method) => method.type === 'oauth' && method.usable);
+  if (oauth) return planOf(oauth);
+  const key = methods.find((method) => method.type === 'key' && method.usable);
+  if (key) return planOf(key);
+  const blocked = methods.find((method) => method.hasForm) || methods.find((method) => method.type === 'command' || method.type === 'external');
+  return {kind: 'unsupported', methodID: blocked?.id || '', label: blocked?.label || '', reason: blocked?.hasForm ? 'form' : blocked ? 'command' : 'none'};
+}
+
+/**
+ * Qual ação o botão principal do provedor dispara: plano só de chave abre o
+ * campo da chave, porque `/connect/oauth` recusaria um método de chave.
+ * @param {LoginPlan} plan
+ * @returns {'login'|'key'|''} '' quando o provedor não entra por aqui
+ * @example providerLoginAction({kind: 'key', methodID: 'manual'}) // 'key'
+ */
+function providerLoginAction(plan) {
+  if (plan?.kind === 'oauth') return 'login';
+  return plan?.kind === 'key' ? 'key' : '';
+}
+
+/** @param {string} id @param {LoginPlan} plan @returns {string} */
+function commandOf(id, plan) {
+  if (plan.kind === 'unsupported' && plan.methodID) return `auth login ${id} --method ${plan.methodID}`;
+  return `auth login ${id}`;
+}
+
+/** @param {{id: string, name: string, methods: ProviderMethod[], connections: unknown[]}} integration @param {{preferred?: string[]}} [spec] @returns {ProviderRow} */
+function rowOf(integration, spec = {}) {
+  const plan = loginPlan(integration, spec.preferred || []);
+  return {
+    id: integration.id,
+    name: integration.name,
+    status: statusOf(integration.connections),
+    environment: usesEnvironment(integration.connections),
+    methods: integration.methods.map((method) => ({...method})),
+    plan,
+    command: commandOf(integration.id, plan),
+  };
+}
+
+/** @param {unknown} raw @param {ProviderRow} fallback @returns {ProviderRow} */
+function safeRow(raw, fallback) {
+  if (!isObject(raw)) return fallback;
+  const status = ['connected', 'expired', 'off'].includes(String(raw.status)) ? /** @type {ProviderStatus} */ (raw.status) : 'off';
+  const methods = (Array.isArray(raw.methods) ? raw.methods : []).map(methodOf).filter(Boolean).slice(0, MAX_METHODS);
+  const plan = isObject(raw.plan) && ['oauth', 'key', 'unsupported'].includes(String(raw.plan.kind))
+    ? {kind: /** @type {'oauth'|'key'|'unsupported'} */ (raw.plan.kind), methodID: shortText(raw.plan.methodID, MAX_ID), label: shortText(raw.plan.label, MAX_LABEL), reason: shortText(raw.plan.reason, 16)}
+    : fallback.plan;
+  return {
+    id: shortText(raw.id, MAX_ID) || fallback.id,
+    name: shortText(raw.name, MAX_NAME) || fallback.name,
+    status,
+    environment: raw.environment === true,
+    methods: /** @type {ProviderMethod[]} */ (methods),
+    plan,
+    command: shortText(raw.command, 200) || fallback.command,
+  };
+}
+
+/**
+ * A vista da Mesa a partir da lista do servidor: os dois provedores por nome e
+ * os outros (conectados primeiro; só os que têm algum método).
+ * @param {unknown} payload
+ * @param {{curated?: typeof CURATED}} [options]
+ * @returns {{providers: ProviderRow[], others: ProviderRow[]}}
+ */
+function providerView(payload, {curated = CURATED} = {}) {
+  const list = integrationList(payload);
+  const byId = new Map(list.map((item) => [item.id, item]));
+  const providers = curated.map((spec) => {
+    const found = byId.get(spec.id);
+    const row = found ? rowOf(found, spec) : rowOf({id: spec.id, name: spec.id, methods: [], connections: []}, spec);
+    return safeRow(row, row);
+  });
+  const named = new Set(curated.map((spec) => spec.id));
+  const others = list
+    .filter((item) => !named.has(item.id))
+    .map((item) => rowOf(item))
+    .filter((row) => row.status !== 'off' || row.methods.some((method) => ['oauth', 'key', 'command', 'external'].includes(method.type)))
+    .sort((left, right) => rank(left.status) - rank(right.status) || left.name.localeCompare(right.name, 'en'))
+    .slice(0, MAX_OTHERS);
+  return {providers, others};
+}
+
+/** @param {ProviderStatus} status @returns {number} */
+function rank(status) {
+  return status === 'connected' ? 0 : status === 'expired' ? 1 : 2;
+}
+
+/**
+ * Normaliza o retorno do host para a vista sem confiar no payload.
+ * @param {unknown} raw
+ * @returns {{state: string, providers: ProviderRow[], others: ProviderRow[], binary: string, platform: string, version: string}}
+ * @example providersResult({state: 'ready', providers: []}).state // 'ready'
+ */
+function providersResult(raw) {
+  const source = isObject(raw) ? raw : {};
+  const known = ['ready', 'missing', 'old', 'unreachable', 'port', 'server', 'timeout'];
+  return {
+    state: known.includes(String(source.state)) ? String(source.state) : 'unreachable',
+    providers: Array.isArray(source.providers) ? /** @type {ProviderRow[]} */ (source.providers) : [],
+    others: Array.isArray(source.others) ? /** @type {ProviderRow[]} */ (source.others) : [],
+    binary: typeof source.binary === 'string' ? source.binary : '',
+    platform: typeof source.platform === 'string' ? source.platform : '',
+    version: typeof source.version === 'string' ? source.version : '',
+  };
+}
+
+/**
+ * O resultado pode travar como “carregado” no painel: pronto e com catálogo
+ * de verdade (algum provedor em destaque com métodos, ou outros serviços na
+ * lista). Um serve recém-subido devolve a lista vazia enquanto o catálogo
+ * assenta; aí só as linhas-reserva aparecem e o painel não pode travar nelas,
+ * senão o Entrar nunca chega na primeira abertura.
+ * @param {{state?: string, providers?: Array<{methods?: unknown}>, others?: unknown[]} | null} result
+ * @returns {boolean}
+ * @example providersSettled(providersResult({state:'ready', list:{data:[]}})) // false
+ */
+function providersSettled(result) {
+  if (!result || result.state !== 'ready') return false;
+  if (Array.isArray(result.others) && result.others.length > 0) return true;
+  const rows = Array.isArray(result.providers) ? result.providers : [];
+  return rows.some((row) => Array.isArray(row?.methods) && row.methods.length > 0);
+}
+
+/**
+ * O começo de um login OAuth do servidor, sem o URL no log.
+ * @param {unknown} payload
+ * @param {number} [now]
+ * @returns {{attemptID: string, url: string, instructions: string, mode: 'auto'|'code', expiresInMs: number}|null}
+ * @example normalizeAttempt({data: {attemptID: 'con_1', url: 'https://x.test', instructions: '…', mode: 'auto', time: {expires: Date.now() + 600000}}})?.mode // 'auto'
+ */
+function normalizeAttempt(payload, now = Date.now()) {
+  const data = isObject(payload) && isObject(payload.data) ? payload.data : payload;
+  if (!isObject(data)) return null;
+  const attemptID = shortText(data.attemptID, 120);
+  if (!attemptID) return null;
+  const created = Number(isObject(data.time) ? data.time.created : NaN);
+  const expires = Number(isObject(data.time) ? data.time.expires : NaN);
+  const duration = Number.isFinite(expires) && Number.isFinite(created) ? Math.max(0, expires - created) : 10 * 60 * 1000;
+  const left = Number.isFinite(expires) ? Math.max(0, expires - now) : duration;
+  return {
+    attemptID,
+    url: urlText(data.url),
+    instructions: shortText(data.instructions, MAX_INSTRUCTIONS),
+    mode: data.mode === 'code' ? 'code' : 'auto',
+    expiresInMs: Math.max(1000, Math.min(15 * 60 * 1000, left || duration)),
+  };
+}
+
+/**
+ * O estado de uma tentativa OAuth.
+ * @param {unknown} payload
+ * @returns {{status: 'pending'|'complete'|'failed'|'expired', message: string}}
+ * @example normalizeAttemptStatus({data: {status: 'pending'}}).status // 'pending'
+ */
+function normalizeAttemptStatus(payload) {
+  const data = isObject(payload) && isObject(payload.data) ? payload.data : payload;
+  const status = isObject(data) && ['pending', 'complete', 'failed', 'expired'].includes(String(data.status)) ? /** @type {'pending'|'complete'|'failed'|'expired'} */ (data.status) : 'failed';
+  return {status, message: status === 'failed' ? safeReason(isObject(data) ? data.message : '') : ''};
+}
+
+/* Tutor da casca (Etapa B.3): tradução pura dos quadros SSE do
+   `opencode serve` para o vocabulário Pi que o renderer real consome —
+   o subconjunto de `opencode-events.cjs` (leitor) + `agent-service-events`
+   (tradução) + `opencode-delivery.cjs` (abertura do turno) que um turno de
+   texto exercita, contra o fake local do mesmo protocolo. Sem I/O e sem
+   Tauri: o transporte é do Rust (`src-tauri/src/tutor.rs`) e a fiação
+   `desk.*` mora no `shim-boot.mjs`; este módulo é testável em Node contra
+   o fake servindo de verdade.
+
+   Fora do subconjunto (DECISÃO no RESULTADO-B3): ferramentas e o diário
+   delas, permissões/diálogos, compactação por SSE, `message.part.*` de
+   versões antigas e a recusa de modelo por `session.error` detalhada —
+   tipo fora daqui é ignorado e contado para o shim logar nomeado. */
+
+/** Descritor local da conversa B.3 (o papel do arquivo da conversa). */
+const DESCRITOR_TUTOR = 'summa-nativo-b3';
+/** Id da sessão no servidor falso (fixo: o fake é idempotente pelo id). */
+const SESSAO_TUTOR = 'ses_sumnativo-b3';
+
+/**
+ * Capacidades do OpenCode com catálogo lido (`agentcaps.core`:
+ * `opencodeControlCaps(true, esforço)`), menos o `retryLastTurn` do
+ * transporte — o revert dele é maquinaria do host, fora da B.3.
+ * @param {boolean} esforco se o modelo escolhido tem variantes de esforço
+ * @returns {Record<string, boolean>} capacidades para `connect`/`getConfig`
+ */
+function capacidadesTutor(esforco) {
+  return {
+    images: true, permissions: true, steer: true, compact: true,
+    autoCompaction: false, modelSelection: true, effort: esforco === true,
+    reviewDraft: true, commands: true, geogebra: true, quiz: true,
+    contextUsage: true, retryLastTurn: false,
+  };
+}
+
+/** @type {(v: unknown) => v is Record<string, unknown>} */
+const ehObjeto = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** @param {unknown} v @returns {boolean} preço provado zero (entrada e saída) */
+function custoZeroProvado(v) {
+  return ehObjeto(v) && v.input === 0 && v.output === 0;
+}
+
+/**
+ * O `catalogModels` do host real sobre o payload de `GET /api/model`:
+ * `{id, providerID, name, variants, cost, limit, capabilities}` do fio para
+ * `{provider, id, name, variants, cost?, contextWindow?, input?, reasoning?}`
+ * que o seletor consome — mesmos tetos (200 modelos, variante ≤ 24).
+ * @param {unknown} payload resposta do servidor (envelope `{data}` ou lista)
+ * @returns {Array<Record<string, unknown>>} catálogo limpo, sem duplicar chave
+ */
+function catalogoDoServe(payload) {
+  const lista = Array.isArray(payload)
+    ? payload
+    : ehObjeto(payload) && Array.isArray(payload.data) ? payload.data : [];
+  const vistos = new Set();
+  const saida = [];
+  for (const bruto of lista.slice(0, 200)) {
+    if (!ehObjeto(bruto)) continue;
+    const provider = typeof bruto.providerID === 'string' ? bruto.providerID.trim() : '';
+    const id = typeof bruto.id === 'string' && bruto.id.trim()
+      ? bruto.id.trim()
+      : typeof bruto.modelID === 'string' ? bruto.modelID.trim() : '';
+    if (!provider || provider.length > 100 || !id || id.length > 200) continue;
+    const chave = `${provider}/${id}`;
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
+    const name = typeof bruto.name === 'string' && bruto.name.trim()
+      ? bruto.name.trim().slice(0, 200) : id;
+    const variantes = [];
+    for (const item of Array.isArray(bruto.variants) ? bruto.variants : []) {
+      const vid = ehObjeto(item) && typeof item.id === 'string' ? item.id.trim()
+        : typeof item === 'string' ? item.trim() : '';
+      if (!vid || vid.length > 24 || variantes.includes(vid)) continue;
+      variantes.push(vid);
+      if (variantes.length >= 32) break;
+    }
+    /** @type {Record<string, unknown>} */
+    const modelo = {provider, id, name, variants: variantes};
+    const faixa = Array.isArray(bruto.cost) ? bruto.cost[0] : bruto.cost;
+    if (ehObjeto(faixa) && typeof faixa.input === 'number' && typeof faixa.output === 'number') {
+      modelo.cost = {input: faixa.input, output: faixa.output};
+    }
+    const limite = ehObjeto(bruto.limit) ? bruto.limit.context : null;
+    if (typeof limite === 'number' && Number.isFinite(limite) && limite > 0) {
+      modelo.contextWindow = limite;
+    }
+    const caps = ehObjeto(bruto.capabilities) ? bruto.capabilities.input : null;
+    if (Array.isArray(caps)) {
+      const kinds = caps.filter((k) => typeof k === 'string' && k).slice(0, 8);
+      if (kinds.length) modelo.input = kinds;
+    }
+    if (variantes.length) modelo.reasoning = true;
+    saida.push(modelo);
+  }
+  return saida;
+}
+
+/**
+ * A marca de grátis do `annotate` do host real, no subconjunto do fake: o
+ * Zen (`opencode`) com custo zero provado é grátis; o OpenRouter vale pelo
+ * custo zero e o sufixo `:free`. A política e a cauda de frases vêm da
+ * tabela do Zen no host completo — aqui ficam vazias (DECISÃO B.3).
+ * @param {Array<Record<string, unknown>>} modelos catálogo limpo
+ * @returns {Array<Record<string, unknown>>} catálogo com `free` onde cabe
+ */
+function anotarModelos(modelos) {
+  return modelos.map((modelo) => {
+    const zerado = custoZeroProvado(modelo.cost);
+    if (modelo.provider === 'opencode') {
+      return {...modelo, free: {is: zerado, policy: '', tail: []}};
+    }
+    if (modelo.provider === 'openrouter' && zerado && String(modelo.id).endsWith(':free')) {
+      return {...modelo, free: {is: true, policy: '', tail: []}};
+    }
+    return modelo;
+  });
+}
+
+/**
+ * O modelo do fio (`{providerID, id}` ou `"provider/id"`) nos campos que o
+ * `message_end` carrega — o `modelFields` do histórico do host real.
+ * @param {unknown} bruto modelo como o servidor o manda
+ * @returns {{model: string, modelName: string} | null}
+ */
+function camposModelo(bruto) {
+  let completo = '';
+  if (typeof bruto === 'string') completo = bruto.trim();
+  else if (ehObjeto(bruto)) {
+    const provedor = String(bruto.providerID || bruto.provider || '').trim();
+    const id = String(bruto.id || bruto.modelID || '').trim();
+    completo = provedor && id ? `${provedor}/${id}` : id;
+  }
+  if (!completo) return null;
+  completo = completo.slice(0, 400);
+  const corte = completo.indexOf('/');
+  const modelName = corte > 0 && corte < completo.length - 1 ? completo.slice(corte + 1) : completo;
+  return {model: completo, modelName};
+}
+
+/**
+ * O medidor de contexto (`opencode-usage.cjs`): tokens da última mensagem
+ * do assistente com `tokens` na página nova-primeiro (input + output +
+ * reasoning + cache), contra o `limit.context` do modelo dela no catálogo.
+ * Compactação concluída antes dela desqualifica o trecho. Sem número real,
+ * `null` — o medidor some em vez de inventar.
+ * @param {unknown} mensagensPayload `GET /api/session/:id/message?order=desc`
+ * @param {unknown} catalogoPayload `GET /api/model` cru do fio
+ * @returns {{tokens: number, contextWindow: number, percent: number} | null}
+ */
+function usoDeContexto(mensagensPayload, catalogoPayload) {
+  const lista = Array.isArray(mensagensPayload)
+    ? mensagensPayload
+    : ehObjeto(mensagensPayload) && Array.isArray(mensagensPayload.data)
+      ? mensagensPayload.data : [];
+  /** @type {Record<string, unknown> | null} */
+  let alvo = null;
+  for (const msg of lista) {
+    if (!ehObjeto(msg)) continue;
+    if (msg.type === 'compaction' && msg.status === 'completed') return null;
+    if (msg.type === 'assistant' && msg.tokens !== undefined) { alvo = msg; break; }
+  }
+  if (!alvo || !ehObjeto(alvo.model) || !ehObjeto(alvo.tokens) || !ehObjeto(alvo.tokens.cache)) return null;
+  const partes = [alvo.tokens.input, alvo.tokens.output, alvo.tokens.reasoning, alvo.tokens.cache.read, alvo.tokens.cache.write];
+  if (!partes.every((p) => typeof p === 'number' && Number.isFinite(p))) return null;
+  const tokens = partes.reduce((soma, p) => soma + /** @type {number} */ (p), 0);
+  if (tokens <= 0) return null;
+  const catalogo = Array.isArray(catalogoPayload)
+    ? catalogoPayload
+    : ehObjeto(catalogoPayload) && Array.isArray(catalogoPayload.data) ? catalogoPayload.data : [];
+  const modelo = catalogo.find((m) => ehObjeto(m)
+    && m.providerID === alvo.model.providerID && m.id === alvo.model.id);
+  const teto = ehObjeto(modelo) && ehObjeto(modelo.limit) ? modelo.limit.context : null;
+  if (typeof teto !== 'number' || !Number.isFinite(teto) || teto <= 0) return null;
+  return {tokens, contextWindow: teto, percent: Math.round(tokens / teto * 100)};
+}
+
+/**
+ * Cria o tradutor de UM turno de texto: recebe os quadros SSE crus do
+ * servidor e emite os eventos Pi da janela, na ordem do host real —
+ * `agent_start` na abertura (aceite do prompt), deltas de texto como
+ * `message_update`, `message_end` no fecho do passo e `agent_settled` no
+ * desfecho da execução. Quadro que chegar antes do aceite fica na fila e
+ * sai depois do `agent_start`, como a entrega sincroniza no host real.
+ * @param {{emitir: (evento: Record<string, unknown>) => void, conversationId: string,
+ *   agora?: () => number, aoIgnorar?: (tipo: string) => void}} deps a saída de eventos
+ * @returns {{aguardarAceite: () => void, abrirTurno: (runId: string) => void,
+ *   recusar: () => void, receberSse: (tipo: string, dados: Record<string, unknown>) => void,
+ *   fecharSse: () => void, ocupado: () => boolean}}
+ */
+function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), aoIgnorar = () => {}}) {
+  /** @type {Map<string, {text: string, thinking: string, startedAt: number}>} */
+  const partes = new Map();
+  /** @type {Set<string>} */
+  const iniciadas = new Set();
+  /** @type {Map<string, {model: string, modelName: string}>} */
+  const modelos = new Map();
+  /** @type {Array<[string, Record<string, unknown>]>} */
+  const fila = [];
+  let bloqueado = false;
+  let aberto = false;
+  let runId = '';
+  let mensagemCorrente = '';
+
+  /** @param {string} id @returns {{text: string, thinking: string, startedAt: number}} */
+  function entradaDe(id) {
+    let entrada = partes.get(id);
+    if (!entrada) {
+      entrada = {text: '', thinking: '', startedAt: agora()};
+      partes.set(id, entrada);
+    }
+    return entrada;
+  }
+
+  /** @param {Record<string, unknown>} payload o evento Pi já montado */
+  function emitirPi(payload) {
+    emitir({conversationId, runId, ...payload});
+  }
+
+  function fecharPartes() {
+    for (const [id, entrada] of partes) {
+      partes.delete(id);
+      iniciadas.delete(id);
+      const modelo = modelos.get(id);
+      modelos.delete(id);
+      if (!entrada.text.trim() && !entrada.thinking.trim()) continue;
+      /** @type {Array<Record<string, unknown>>} */
+      const conteudo = [];
+      if (entrada.thinking) conteudo.push({type: 'thinking', thinking: entrada.thinking});
+      if (entrada.text) conteudo.push({type: 'text', text: entrada.text});
+      const indexes = conteudo.map((parte, at) => parte.type === 'text' ? 0 : at);
+      emitirPi({
+        type: 'message_end',
+        message: {
+          role: 'assistant', id, uuid: id, content: conteudo, contentIndexes: indexes,
+          timestamp: entrada.startedAt, ...(modelo || {}),
+        },
+      });
+    }
+  }
+
+  /** @param {{cancelled?: boolean, isError?: boolean, uncertain?: boolean}} fim */
+  function liquidar(fim) {
+    if (!aberto) return;
+    fecharPartes();
+    aberto = false;
+    emitirPi({type: 'agent_settled', cancelled: fim.cancelled === true, isError: fim.isError === true, uncertain: fim.uncertain === true});
+  }
+
+  /** @param {Record<string, unknown>} dados o miolo do quadro SSE */
+  function lembrarModelo(dados) {
+    const id = String(dados.assistantMessageID || mensagemCorrente || '');
+    const campos = camposModelo(dados.model);
+    if (!id || !campos) return;
+    if (modelos.size >= 64) modelos.delete(/** @type {string} */ (modelos.keys().next().value));
+    modelos.set(id, campos);
+  }
+
+  /**
+   * Um delta de texto/pensamento: abre a mensagem na primeira linha (fechando
+   * a anterior, como o leitor real) e repassa como `message_update`.
+   * @param {Record<string, unknown>} dados @param {'text' | 'thinking'} tipo
+   */
+  function deltaDe(dados, tipo) {
+    const delta = typeof dados.delta === 'string' ? dados.delta : '';
+    if (!delta) return;
+    const id = String(dados.assistantMessageID || '');
+    if (id) mensagemCorrente = id;
+    if (id && !iniciadas.has(id)) {
+      fecharPartes();
+      iniciadas.add(id);
+      emitirPi({type: 'message_start', message: {role: 'assistant', id}});
+    }
+    const entrada = entradaDe(id);
+    if (tipo === 'text') entrada.text += delta;
+    else entrada.thinking += delta;
+    emitirPi({
+      type: 'message_update',
+      assistantMessageEvent: {
+        type: tipo === 'text' ? 'text_delta' : 'thinking_delta', delta,
+        ...(id ? {messageId: id} : {}), ...(tipo === 'text' ? {contentIndex: 0} : {}),
+      },
+    });
+  }
+
+  /**
+   * O `ended` traz o texto inteiro: se os deltas já formam o prefixo, só o
+   * sufixo segue; texto divergente substitui em silêncio (o fecho entrega).
+   * @param {Record<string, unknown>} dados @param {'text' | 'thinking'} tipo
+   */
+  function fimDeTexto(dados, tipo) {
+    const completo = typeof dados.text === 'string' ? dados.text : '';
+    if (!completo) return;
+    const id = String(dados.assistantMessageID || '');
+    if (id) mensagemCorrente = id;
+    const entrada = entradaDe(id);
+    const atual = tipo === 'text' ? entrada.text : entrada.thinking;
+    if (completo === atual) return;
+    if (!atual || completo.startsWith(atual)) {
+      deltaDe({...dados, delta: completo.slice(atual.length)}, tipo);
+      return;
+    }
+    if (tipo === 'text') entrada.text = completo;
+    else entrada.thinking = completo;
+  }
+
+  /** @param {string} tipo @param {Record<string, unknown>} dados */
+  function tratar(tipo, dados) {
+    if (tipo === 'session.step.started') { lembrarModelo(dados); return; }
+    if (tipo === 'session.text.delta') return deltaDe(dados, 'text');
+    if (tipo === 'session.reasoning.delta') return deltaDe(dados, 'thinking');
+    if (tipo === 'session.text.ended') return fimDeTexto(dados, 'text');
+    if (tipo === 'session.reasoning.ended') return fimDeTexto(dados, 'thinking');
+    if (tipo === 'session.step.ended') return fecharPartes();
+    if (tipo === 'session.execution.succeeded') return liquidar({});
+    if (tipo === 'session.execution.interrupted') return liquidar({cancelled: true});
+    if (tipo === 'session.execution.failed' || tipo === 'session.error') {
+      if (aberto) {
+        emitirPi({type: 'desk_error', message: 'O tutor não conseguiu concluir a resposta.', fatal: false});
+      }
+      return liquidar({isError: true});
+    }
+    if (tipo === 'session.idle') return liquidar({});
+    if (tipo === 'message.updated') {
+      const info = ehObjeto(dados.info) ? dados.info : dados;
+      const campos = camposModelo(info.model);
+      const id = String(info.id || '');
+      if (id && campos) modelos.set(id, campos);
+      return;
+    }
+    aoIgnorar(tipo);
+  }
+
+  return {
+    aguardarAceite() { bloqueado = true; },
+    /** @param {string} novoRunId o id da fala do aluno no servidor (o runId) */
+    abrirTurno(novoRunId) {
+      runId = String(novoRunId || '');
+      aberto = true;
+      bloqueado = false;
+      emitirPi({type: 'agent_start'});
+      while (fila.length) {
+        const [tipo, dados] = /** @type {[string, Record<string, unknown>]} */ (fila.shift());
+        tratar(tipo, dados);
+      }
+    },
+    /** O POST foi recusado: solta a fila sem abrir turno nenhum. */
+    recusar() {
+      bloqueado = false;
+      fila.length = 0;
+    },
+    /** @param {string} tipo @param {Record<string, unknown>} dados */
+    receberSse(tipo, dados) {
+      if (bloqueado) { fila.push([tipo, dados]); return; }
+      tratar(tipo, dados);
+    },
+    fecharSse() {
+      fila.length = 0;
+      bloqueado = false;
+      liquidar({uncertain: true});
+    },
+    ocupado() { return aberto; },
+  };
+}
+
+
+/* Apoio do shim da casca, embutido por `scripts/gerar-shim-casca.mjs`:
+   a ponte do contrato de medição (B.2), a reescrita dos caminhos do pdf.js
+   (B.2) e os métodos `desk.*` do tutor fake (B.3), fora do `shim-boot.mjs`
+   para ele caber no teto de linhas. Funções de fiação: quem chama entra
+   por parâmetro. */
+
+/**
+ * Ponte do contrato de medição: as marcas `summa:*` do renderer real
+ * (`startup-marks.mjs`) viram `primeira_pintura` / `primeira_pagina_pdf`
+ * via `emitir_evento` quando `SUMMA_NATIVO_MEDIR=1`. O observador acumula
+ * sempre; só emite depois de `ligar()`.
+ * @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke o IPC do Tauri
+ * @returns {{ligar: () => void, despachar: () => void}} a ponte já observando
+ */
+function criarPonteDeMedicao(invoke) {
+  /** @type {{nome: string, epochMs: number}[]} */
+  const marcasObservadas = [];
+  /** @type {Set<string>} */
+  const eventosEmitidos = new Set();
+  /** @type {Record<string, string>} marca do renderer -> evento do contrato */
+  const MARCA_PARA_EVENTO = {
+    'summa:first-paint': 'primeira_pintura',
+    'summa:pdf-page-rendered': 'primeira_pagina_pdf',
+  };
+  let ligado = false;
+
+  function despachar() {
+    if (!ligado) return;
+    for (const marca of marcasObservadas) {
+      const evento = MARCA_PARA_EVENTO[marca.nome];
+      if (!evento || eventosEmitidos.has(evento)) continue;
+      eventosEmitidos.add(evento);
+      void invoke('emitir_evento', {evento, epochMs: marca.epochMs}).catch(() => {});
+    }
+  }
+
+  try {
+    if (typeof PerformanceObserver !== 'undefined' && typeof performance !== 'undefined') {
+      const observador = new PerformanceObserver((lista) => {
+        for (const entrada of lista.getEntries()) {
+          marcasObservadas.push({nome: entrada.name, epochMs: Math.round(performance.timeOrigin + entrada.startTime)});
+        }
+        despachar();
+      });
+      observador.observe({type: 'mark', buffered: true});
+    }
+  } catch {
+    /* sem timeline (Node antigo): a medição fica sem eventos, o leitor segue */
+  }
+
+  return {
+    ligar() { ligado = true; despachar(); },
+    despachar,
+  };
+}
+
+/**
+ * Caminhos do pdf.js na casca (B.2): o loader real aponta worker e pastas de
+ * dados para `node_modules/pdfjs-dist/...` (`pdfjs-loader.mjs`), mas o Tauri
+ * recusa a pasta `node_modules/` no `frontendDist` (erro de build medido).
+ * O build entrega o worker em `pdfjs-worker/` e os dados em `pdfjs-dist/`
+ * (`scripts/copiar-pdfjs.mjs`); aqui só se reescrevem essas URLs, com log,
+ * sem tocar o renderer copiado.
+ * @param {(nome: string, detalhe: unknown) => void} registrarReal o log REAL do shim
+ */
+function instalarReescritaPdfjs(registrarReal) {
+  const SEGMENTO_NODE_MODULES = '/node_modules/pdfjs-dist/';
+  /** @param {string} url @returns {string} */
+  function reescreverCaminhoPdfjs(url) {
+    return url.includes(SEGMENTO_NODE_MODULES) ? url.replace(SEGMENTO_NODE_MODULES, '/pdfjs-dist/') : url;
+  }
+  if (typeof Worker !== 'undefined') {
+    const WorkerOriginal = Worker;
+    window.Worker = class WorkerDaCasca extends WorkerOriginal {
+      /** @param {string | URL} url @param {WorkerOptions} [opcoes] */
+      constructor(url, opcoes) {
+        const alvo = String(url);
+        const ehWorkerPdfjs = alvo.includes('node_modules/pdfjs-dist/build/pdf.worker.mjs');
+        if (ehWorkerPdfjs) registrarReal('pdfjsWorker', 'worker para pdfjs-worker/pdf.worker.mjs (Tauri recusa node_modules no frontendDist)');
+        super(ehWorkerPdfjs ? 'pdfjs-worker/pdf.worker.mjs' : url, opcoes);
+      }
+    };
+  }
+  if (typeof fetch === 'function') {
+    const fetchOriginal = fetch;
+    window.fetch = (/** @type {RequestInfo | URL} */ entrada, /** @type {RequestInit} [opcoes] */ opcoes) => {
+      if (typeof entrada === 'string') {
+        const reescrita = reescreverCaminhoPdfjs(entrada);
+        if (reescrita !== entrada) registrarReal('pdfjsDados', entrada);
+        return fetchOriginal(reescrita, opcoes);
+      }
+      if (typeof Request !== 'undefined' && entrada instanceof Request) {
+        const reescrita = reescreverCaminhoPdfjs(entrada.url);
+        if (reescrita !== entrada.url) registrarReal('pdfjsDados', entrada.url);
+        return fetchOriginal(new Request(reescrita, entrada), opcoes);
+      }
+      return fetchOriginal(entrada, opcoes);
+    };
+  }
+}
+
+/**
+ * Métodos `desk.*` do tutor fake (B.3) para espalhar no objeto do shim:
+ * cada um só é real com o fake ligado; desligado, devolve o stub nomeado
+ * do caminho B.1/B.2. O estado e o transporte moram no shim (dependências
+ * por parâmetro); aqui ficam só os contratos com o renderer.
+ * @param {{tutorLigado: () => boolean, registrarReal: (n: string, d: unknown) => void,
+ *   registrarChamada: (n: string, d: unknown) => void, stubNomeado: (n: string) => any,
+ *   garantirTutor: () => Promise<void>, tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>,
+ *   lerCatalogoTutor: () => Promise<Array<Record<string, any>>>,
+ *   selecaoCorrenteTutor: (m: Array<Record<string, any>>) => Promise<any>,
+ *   niveisTutor: (m: Array<Record<string, any>>) => string[],
+ *   estadoTutor: (m: Array<Record<string, any>>) => Record<string, unknown>,
+ *   usoTutor: () => Promise<any>, metaTutor: (m: Array<Record<string, any>>) => Record<string, unknown>,
+ *   sessaoDoTutor: () => Record<string, unknown>, tradutorTutor: any,
+ *   tutorBinario: () => string, dirCasca: () => string}} deps a fiação do shim
+ * @returns {Record<string, any>} métodos para o `deskReal`
+ */
+function criarMetodosTutor(deps) {
+  const {tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
+    lerCatalogoTutor, selecaoCorrenteTutor, niveisTutor, estadoTutor, usoTutor, metaTutor,
+    sessaoDoTutor, tradutorTutor} = deps;
+  return {
+    connect: async () => {
+      if (!tutorLigado()) return stubNomeado('connect')();
+      registrarReal('connect', 'fake local B.3 (sessão/modelos/medidor pelo HTTP do fake)');
+      await garantirTutor();
+      registrarReal('onEvent', 'ouvintes do turno sobre o SSE do fake');
+      const sessao = await tutorHttp('POST', '/api/session', {
+        id: SESSAO_TUTOR, location: {directory: deps.dirCasca()},
+      });
+      if (sessao.status !== 200) throw Error(`A sessão do tutor foi recusada (HTTP ${sessao.status}).`);
+      const modelos = await lerCatalogoTutor();
+      await selecaoCorrenteTutor(modelos);
+      return {
+        state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
+        session: DESCRITOR_TUTOR, sessions: [sessaoDoTutor()],
+        messages: [], cards: [], captureAvailable: false,
+        contextUsage: await usoTutor(), ...metaTutor(modelos),
+      };
+    },
+    connectCancel: async () => {
+      if (!tutorLigado()) return stubNomeado('connectCancel')();
+      registrarReal('connectCancel', 'sem subida em voo para cancelar no fake B.3');
+      return true;
+    },
+    prompt: async (/** @type {any} */ payload) => {
+      if (!tutorLigado()) return stubNomeado('prompt')(payload);
+      const texto = typeof payload?.text === 'string' ? payload.text : '';
+      registrarReal('prompt', texto.slice(0, 80));
+      if (Array.isArray(payload?.images) && payload.images.length) {
+        registrarChamada('prompt.imagens', 'stub B.3: imagens não encaminhadas ao fake');
+      }
+      if (Array.isArray(payload?.refs) && payload.refs.length) {
+        registrarChamada('prompt.refs', 'stub B.3: contexto de PDF não montado no envio');
+      }
+      if (Array.isArray(payload?.pdfs) && payload.pdfs.length) {
+        registrarChamada('prompt.pdfs', 'stub B.3: PDFs anexados não encaminhados');
+      }
+      await garantirTutor();
+      tradutorTutor.aguardarAceite();
+      /** @type {Record<string, unknown>} */
+      const corpo = {
+        id: typeof payload?.attemptId === 'string' && payload.attemptId
+          ? payload.attemptId
+          : (globalThis.crypto?.randomUUID?.() || `msg-${Date.now()}`),
+        text: texto, resume: true,
+        ...(payload?.steer === true ? {delivery: 'steer'} : {}),
+      };
+      const resposta = await tutorHttp('POST', `/api/session/${SESSAO_TUTOR}/prompt`, corpo);
+      const item = resposta.payload?.data ?? resposta.payload;
+      const aceito = resposta.status === 200 && item && (item.type === 'user' || item.role === 'user');
+      if (!aceito) {
+        tradutorTutor.recusar();
+        return {sent: false, retryable: true, error: `O tutor recusou a mensagem (HTTP ${resposta.status}).`};
+      }
+      tradutorTutor.abrirTurno(String(item.id || corpo.id));
+      return {streaming: true};
+    },
+    health: async () => {
+      if (!tutorLigado()) return stubNomeado('health')();
+      const ocupado = tradutorTutor.ocupado();
+      registrarReal('health', `isStreaming=${ocupado}`);
+      return {
+        ok: true, isRunning: ocupado, isStreaming: ocupado, isCompacting: false,
+        pendingMessageCount: 0, contextUsage: ocupado ? null : await usoTutor(),
+        ...metaTutor(await lerCatalogoTutor().catch(() => [])),
+      };
+    },
+    opencodeStatus: async () => {
+      if (!tutorLigado()) return stubNomeado('opencodeStatus')();
+      registrarReal('opencodeStatus', 'sem chave guardada no isolamento B.3');
+      const modelos = await lerCatalogoTutor().catch(() => []);
+      const atual = await selecaoCorrenteTutor(modelos).catch(() => null);
+      return {
+        saved: false, masked: '',
+        authFile: {exists: false, display: '~/.local/share/opencode/auth.json'},
+        model: atual?.id || '', paidConfirmed: false, consoleUrl: 'https://opencode.ai/auth',
+      };
+    },
+    opencodeProviders: async () => {
+      if (!tutorLigado()) return stubNomeado('opencodeProviders')();
+      registrarReal('opencodeProviders', 'GET /api/integration do fake');
+      const binario = deps.tutorBinario();
+      try {
+        const resposta = await tutorHttp('GET', '/api/integration');
+        if (resposta.status !== 200) throw Error(`HTTP ${resposta.status}`);
+        return {state: 'ready', ...providerView(resposta.payload), binary: binario, platform: 'darwin'};
+      } catch {
+        return {state: 'unreachable', providers: [], others: [], binary: binario, platform: 'darwin'};
+      }
+    },
+    tutorWarm: async () => {
+      if (!tutorLigado()) return stubNomeado('tutorWarm')();
+      registrarReal('tutorWarm', 'aquecimento de PDF fora do recorte B.3');
+      return {warmed: true};
+    },
+    abort: async (/** @type {any} */ _attemptId) => {
+      if (!tutorLigado()) return stubNomeado('abort')();
+      registrarReal('abort', 'POST interrupt do fake');
+      await garantirTutor().catch(() => {});
+      await tutorHttp('POST', `/api/session/${SESSAO_TUTOR}/interrupt`, {}).catch(() => null);
+      return undefined;
+    },
+    commands: async () => {
+      if (!tutorLigado()) return stubNomeado('commands')();
+      registrarReal('commands', 'GET /api/command do fake');
+      try {
+        const resposta = await tutorHttp('GET', '/api/command');
+        const lista = Array.isArray(resposta.payload?.data) ? resposta.payload.data : [];
+        return lista.slice(0, 100).map((c) => ({
+          name: String(c?.name || '').slice(0, 60),
+          description: String(c?.description || '').slice(0, 200),
+          argumentHint: String(c?.argumentHint || c?.argument_hint || '').slice(0, 60),
+        })).filter((c) => c.name);
+      } catch {
+        return [];
+      }
+    },
+    compact: async (/** @type {any} */ _instrucoes) => {
+      if (!tutorLigado()) return stubNomeado('compact')();
+      registrarReal('compact', 'POST compact do fake (resumo SSE fora do subconjunto)');
+      await garantirTutor();
+      await tutorHttp('POST', `/api/session/${SESSAO_TUTOR}/compact`, {
+        id: globalThis.crypto?.randomUUID?.() || `msg-c-${Date.now()}`,
+      });
+      return {summary: '', tokensBefore: 0};
+    },
+    respond: async (/** @type {any} */ pedido) => {
+      if (!tutorLigado()) return stubNomeado('respond')(pedido);
+      registrarChamada('respond', 'stub B.3: diálogos do tutor não abertos');
+      return undefined;
+    },
+    retryLastTurn: async () => {
+      if (!tutorLigado()) return stubNomeado('retryLastTurn')();
+      registrarChamada('retryLastTurn', 'stub B.3: revert fora do recorte');
+      return {refused: true, code: 'B3_SEM_REVERT'};
+    },
+  };
+}
+
+/**
+ * Transporte SSE do tutor fake (B.3): sobe o servidor falso pelo Rust,
+ * escuta os quadros via eventos do Tauri (internals) e abre o fluxo. Sem
+ * internals de eventos (teste Node), segue sem escutar — o tradutor é
+ * exercitado direto nos testes.
+ * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
+ *   tradutorTutor: any, registrarChamada: (n: string, d: unknown) => void}} deps a fiação
+ * @returns {{garantirTutor: () => Promise<void>}} o transporte já montado
+ */
+function criarTransporteTutor({invoke, tradutorTutor, registrarChamada}) {
+  let escutando = false;
+
+  /** Escuta os dois canais de evento uma única vez. */
+  function escutarEventosSse() {
+    if (escutando) return;
+    escutando = true;
+    const internos = /** @type {any} */ (globalThis).__TAURI_INTERNALS__;
+    if (typeof internos?.transformCallback !== 'function') {
+      registrarChamada('eventosSse', 'stub: sem transformCallback dos internals nesta sessão');
+      return;
+    }
+    /** @param {string} canal @param {(quadro: any) => void} tratar */
+    const escutar = (canal, tratar) => {
+      const handler = internos.transformCallback((/** @type {any} */ resposta) => {
+        tratar(resposta?.payload ?? resposta);
+      });
+      void invoke('plugin:event|listen', {event: canal, target: {kind: 'Any'}, handler})
+        .catch((erro) => registrarChamada('eventosSse', `falha ao escutar ${canal}: ${erro}`));
+    };
+    escutar('casca-tutor-sse', (quadro) => {
+      if (quadro && typeof quadro.type === 'string') {
+        tradutorTutor.receberSse(quadro.type, quadro.data && typeof quadro.data === 'object' ? quadro.data : {});
+      }
+    });
+    escutar('casca-tutor-sse-fim', () => tradutorTutor.fecharSse());
+  }
+
+  return {
+    /** Sobe o fake (idempotente no Rust), escuta o SSE e abre o fluxo. */
+    async garantirTutor() {
+      await invoke('casca_tutor_subir');
+      escutarEventosSse();
+      await invoke('casca_tutor_sse_abrir');
+    },
+  };
+}
+
+/* Shim de boot (B.1) + leitor real (B.2) + tutor fake (B.3): cobre o boot
+   da casca, o subconjunto desk.* do leitor de PDF (readPDF, openPDF,
+   pdfPageLabelsGet/Save, courseLibrary) e, só com SUMMA_NATIVO_TUTOR_FAKE=1,
+   o caminho connect/prompt do tutor sobre o fake local (transporte no Rust,
+   tradução em tutor-fake.mjs). O resto vira stub nomeado e logado (nunca
    silêncio): toda chamada entra em window.__deskChamadasBoot e no stderr
    via registrar_log (prefixo REAL ou STUB). Config isolada em
    ~/Library/Caches/summa-nativo/casca-b1 (comandos casca_* no Rust); o PDF
@@ -897,13 +1882,16 @@ function nomeDoPdf(caminho) {
   return caminho.split(/[/\\]/).at(-1) || caminho;
 }
 
-/* Config da casca lida uma vez (B.2): pasta isolada, estado salvo, PDF de
-   partida e o `medir` do contrato. `init`/`getConfig` e as chamadas do
-   leitor leem deste cache; sem config (teste Node), trate como vazia. */
-/** @type {{dir: string, estadoJson: string | null, pdf: string | null, medir: boolean} | null} */
+/* Config da casca lida uma vez (B.2/B.3): pasta isolada, estado salvo, PDF
+   de partida, o `medir` do contrato e o tutor fake. `init`/`getConfig` e as
+   chamadas reais leem deste cache; sem config (teste Node), trate como vazia. */
+/** @type {{dir: string, estadoJson: string | null, pdf: string | null, medir: boolean, tutorFake?: boolean, tutorBinario?: string} | null} */
 let configCasca = null;
 /** @type {Promise<any> | null} */
 let promessaConfigCasca = null;
+
+/* Ponte do contrato de medição (B.2), em apoio-shim.mjs. */
+const ponteMedicao = criarPonteDeMedicao(invoke);
 
 /** @returns {Promise<any>} config da casca (uma leitura só por sessão) */
 function lerConfigCasca() {
@@ -912,7 +1900,7 @@ function lerConfigCasca() {
       configCasca = lido;
       if (lido?.medir) {
         deskReal.tempoEnabled = true;
-        despacharMedicao();
+        ponteMedicao.ligar();
       }
       return lido;
     })
@@ -921,44 +1909,6 @@ function lerConfigCasca() {
       return configCasca;
     });
   return promessaConfigCasca;
-}
-
-/* Ponte do contrato de medição (B.2): as marcas `summa:*` do renderer real
-   (startup-marks.mjs) viram eventos `primeira_pintura` /
-   `primeira_pagina_pdf` via emitir_evento quando SUMMA_NATIVO_MEDIR=1.
-   O observador roda sempre e acumula; só emite com o contrato ligado. */
-/** @type {{nome: string, epochMs: number}[]} */
-const marcasObservadas = [];
-/** @type {Set<string>} */
-const eventosMedicaoEmitidos = new Set();
-/** @type {Record<string, string>} marca do renderer -> evento do contrato */
-const MARCA_PARA_EVENTO = {
-  'summa:first-paint': 'primeira_pintura',
-  'summa:pdf-page-rendered': 'primeira_pagina_pdf',
-};
-
-function despacharMedicao() {
-  if (!configCasca?.medir) return;
-  for (const marca of marcasObservadas) {
-    const evento = MARCA_PARA_EVENTO[marca.nome];
-    if (!evento || eventosMedicaoEmitidos.has(evento)) continue;
-    eventosMedicaoEmitidos.add(evento);
-    void invoke('emitir_evento', {evento, epochMs: marca.epochMs}).catch(() => {});
-  }
-}
-
-try {
-  if (typeof PerformanceObserver !== 'undefined' && typeof performance !== 'undefined') {
-    const observador = new PerformanceObserver((lista) => {
-      for (const entrada of lista.getEntries()) {
-        marcasObservadas.push({nome: entrada.name, epochMs: Math.round(performance.timeOrigin + entrada.startTime)});
-      }
-      despacharMedicao();
-    });
-    observador.observe({type: 'mark', buffered: true});
-  }
-} catch {
-  /* sem timeline (Node antigo): a medição fica sem eventos, o leitor segue */
 }
 
 /** @param {string} canal */
@@ -1001,11 +1951,14 @@ function estadoSintetico() {
  * sintético. B.2: com PDF de partida, `library`/`preferred` apontam para ele
  * (o `loadCourse` do renderer abre o painel 0 por `preferred[0]`), e o
  * `state.pdfs[0]` é semeado quando o salvo não tem material — página 1,
- * como uma matéria recém-aberta na 1.5.3.
+ * como uma matéria recém-aberta na 1.5.3. B.3: com o tutor fake ligado, o
+ * binário anunciado é o do fake (o `engineReady` do boot liga sozinho) e a
+ * sessão é o descritor local; desligado, nada muda em relação à B.1/B.2.
  * @param {Record<string, unknown> | null} estadoSalvo
  * @param {string | null} pdfPartida
+ * @param {{ligado: boolean, binario: string}} [fatosTutor] tutor fake da config do Rust
  */
-function dadosIniciais(estadoSalvo, pdfPartida = null) {
+function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: false, binario: ''}) {
   const curso = {kind: 'course', id: 'curso-b1', name: 'Estudo (B.1)', path: '', color: '#graphite'};
   const config = {
     vaultPath: '', courses: [curso],
@@ -1024,14 +1977,20 @@ function dadosIniciais(estadoSalvo, pdfPartida = null) {
       ...pdfsSalvos.slice(1),
     ];
   }
+  const tutor = fatosTutor.ligado;
   return {
     library: pdfPartida ? [{name: nomeDoPdf(pdfPartida), path: pdfPartida, folder: ''}] : [],
     state: estado,
     course: curso.name, courseId: curso.id, courses: [curso],
     workspace: {kind: 'course', id: curso.id},
-    pdfDraft: null, pdfModel: null, session: '', sessions: [],
-    engine: 'opencode', capabilities: null, conversationStatus: null,
-    detectedOpenCode: '', detectedOpenCodeOldVersion: '', visibleEngines: null,
+    pdfDraft: null, pdfModel: null,
+    session: tutor ? DESCRITOR_TUTOR : '',
+    sessions: tutor ? [sessaoDoTutor()] : [],
+    engine: 'opencode',
+    capabilities: tutor ? capacidadesTutor(true) : null,
+    conversationStatus: tutor ? {uncertain: false, invalid: false} : null,
+    detectedOpenCode: tutor ? fatosTutor.binario : '',
+    detectedOpenCodeOldVersion: '', visibleEngines: tutor ? ['opencode'] : null,
     messages: [], cards: [], pending: null, resume: null, bookmarks: [], review: [],
     config, preferred: pdfPartida ? [pdfPartida, null] : [null, null], needsSetup: false,
     captureAvailable: false, windowCaptureAvailable: false, ambitusLinked: false,
@@ -1042,6 +2001,140 @@ function dadosIniciais(estadoSalvo, pdfPartida = null) {
 
 /** @type {Record<string, unknown>} */
 let estadoEmMemoria = estadoSintetico();
+
+/* ---- Tutor fake (B.3): fiação desk.* sobre o transporte do Rust ---- */
+
+/** @returns {boolean} o tutor fake está ligado nesta sessão (config do Rust) */
+function tutorLigado() {
+  return configCasca?.tutorFake === true;
+}
+
+/** @returns {{ligado: boolean, binario: string}} fatos do tutor para o init */
+function fatosDoTutor() {
+  return {ligado: tutorLigado(), binario: String(configCasca?.tutorBinario || '')};
+}
+
+/** A sessão local que o connect anuncia (papel da linha da lista de sessões). */
+function sessaoDoTutor() {
+  return {
+    path: DESCRITOR_TUTOR, label: 'Sessão do tutor (fake B.3)',
+    engine: 'opencode', preview: '', started: inicioDaSessaoTutor,
+  };
+}
+
+const inicioDaSessaoTutor = Date.now();
+/** @type {{provider: string, id: string, name: string, effort: string | null} | null} */
+let selecaoTutor = null;
+/** Catálogo cru da última leitura (o medidor compara nele, como o host real). @type {unknown} */
+let catalogoCruTutor = null;
+/** @type {Set<string>} tipos SSE ignorados pelo tradutor (log nomeado uma vez) */
+const tiposSseIgnorados = new Set();
+
+/** @param {Record<string, unknown>} evento o evento Pi já traduzido */
+function emitirParaOuvintes(evento) {
+  for (const fn of ouvintes.onEvent || []) {
+    try { fn(evento); } catch { /* ouvinte do renderer não derruba o turno */ }
+  }
+  if (evento.type === 'agent_start' || evento.type === 'agent_settled') {
+    registrarReal('eventoTutor', `${evento.type} runId=${String(evento.runId || '')}`);
+  }
+}
+
+const tradutorTutor = criarTradutorTutor({
+  emitir: emitirParaOuvintes,
+  conversationId: DESCRITOR_TUTOR,
+  aoIgnorar: (tipo) => {
+    if (tiposSseIgnorados.has(tipo)) return;
+    tiposSseIgnorados.add(tipo);
+    registrarChamada('sseIgnorado', `quadro ${tipo} fora do subconjunto B.3`);
+  },
+});
+
+/* Transporte SSE (B.3) em apoio-shim.mjs: sobe o fake e escuta os quadros. */
+const {garantirTutor} = criarTransporteTutor({invoke, tradutorTutor, registrarChamada});
+
+/**
+ * Um pedido ao servidor falso pelo transporte do Rust.
+ * @param {string} metodo @param {string} rota @param {unknown} [corpo]
+ * @returns {Promise<{status: number, payload: any}>}
+ */
+async function tutorHttp(metodo, rota, corpo) {
+  return await invoke('casca_tutor_http', {
+    metodo, rota, corpo: corpo === undefined ? null : JSON.stringify(corpo),
+  });
+}
+
+/** @returns {Promise<Array<Record<string, any>>>} catálogo anotado do servidor */
+async function lerCatalogoTutor() {
+  const resposta = await tutorHttp('GET', '/api/model');
+  catalogoCruTutor = resposta.payload;
+  return anotarModelos(catalogoDoServe(resposta.payload));
+}
+
+/**
+ * A seleção corrente: a do servidor (`GET /api/model/default`) na primeira
+ * leitura, depois a última escolhida; esforço é a variante corrente ou null.
+ * @param {Array<Record<string, any>>} modelos catálogo anotado
+ * @returns {Promise<{provider: string, id: string, name: string, effort: string | null}>}
+ */
+async function selecaoCorrenteTutor(modelos) {
+  if (selecaoTutor) {
+    const achado = modelos.find((m) => m.provider === selecaoTutor.provider && m.id === selecaoTutor.id);
+    return {...selecaoTutor, name: achado?.name || selecaoTutor.name};
+  }
+  let padrao = null;
+  try {
+    const resposta = await tutorHttp('GET', '/api/model/default');
+    const dados = resposta.payload?.data ?? resposta.payload;
+    if (dados && typeof dados.id === 'string') padrao = dados;
+  } catch { /* sem padrão legível: vale o primeiro do catálogo */ }
+  const achado = padrao
+    ? modelos.find((m) => m.provider === padrao.providerID && m.id === padrao.id)
+    : modelos[0];
+  selecaoTutor = achado
+    ? {provider: achado.provider, id: achado.id, name: achado.name, effort: null}
+    : {provider: '', id: '', name: '', effort: null};
+  return selecaoTutor;
+}
+
+/** @param {Array<Record<string, any>>} modelos @returns {string[]} níveis do connect/settings */
+function niveisTutor(modelos) {
+  if (!selecaoTutor?.provider) return [];
+  const achado = modelos.find((m) => m.provider === selecaoTutor.provider && m.id === selecaoTutor.id);
+  const variantes = Array.isArray(achado?.variants) ? achado.variants : [];
+  return variantes.length ? ['default', ...variantes] : [];
+}
+
+/** @returns {Record<string, unknown>} o `state` do connect/settings */
+function estadoTutor() {
+  return {
+    model: selecaoTutor?.provider
+      ? {provider: selecaoTutor.provider, id: selecaoTutor.id, name: selecaoTutor.name}
+      : null,
+    thinkingLevel: selecaoTutor?.effort || 'default',
+  };
+}
+
+/** @returns {Promise<any>} o medidor de contexto, ou null sem número real */
+async function usoTutor() {
+  try {
+    const mensagens = await tutorHttp('GET', `/api/session/${SESSAO_TUTOR}/message?limit=50&order=desc`);
+    if (catalogoCruTutor == null) await lerCatalogoTutor();
+    return usoDeContexto(mensagens.payload, catalogoCruTutor);
+  } catch {
+    return null;
+  }
+}
+
+/** @param {Array<Record<string, any>>} modelos metadados engine/caps do payload */
+function metaTutor(modelos) {
+  return {
+    engine: 'opencode',
+    capabilities: capacidadesTutor(niveisTutor(modelos).length > 0),
+    detectedOpenCode: String(configCasca?.tutorBinario || ''),
+    conversationStatus: {uncertain: false, invalid: false},
+  };
+}
 
 /** @type {any} */
 const deskReal = {
@@ -1057,7 +2150,7 @@ const deskReal = {
         /* O tema da URL (captura claro/escuro) vence o estado salvo. */
         if (temaParam === 'claro' || temaParam === 'escuro') estadoEmMemoria.theme = temaEstado;
       }
-      const dados = dadosIniciais(estadoEmMemoria, lido.pdf ?? null);
+      const dados = dadosIniciais(estadoEmMemoria, lido.pdf ?? null, fatosDoTutor());
       dados.config.vaultPath = lido.dir;
       (/** @type {any} */ (dados.courses[0])).path = lido.dir;
       dados.course = 'Estudo (B.1)';
@@ -1111,21 +2204,63 @@ const deskReal = {
   },
   getConfig: async () => {
     const dados = await deskReal.init();
-    return {
+    const base = {
       config: dados.config, visibleCourses: dados.courses, captureAvailable: false,
       windowCaptureAvailable: false, ambitusLinked: false, platform: 'darwin',
       needsSetup: false, deskVersion: dados.deskVersion, usesSystemNode: true,
       engine: 'opencode', detectedOpenCode: '', session: '', sessions: [],
     };
+    if (!tutorLigado()) return base;
+    /* B.3: os fatos do motor no mesmo payload do `conversationData` real. */
+    const modelos = await lerCatalogoTutor().catch(() => []);
+    await selecaoCorrenteTutor(modelos).catch(() => null);
+    return {
+      ...base, ...metaTutor(modelos),
+      detectedOpenCode: String(configCasca?.tutorBinario || ''),
+      session: DESCRITOR_TUTOR, sessions: [sessaoDoTutor()],
+      visibleEngines: ['opencode'],
+    };
   },
-  settings: async () => ({}),
+  settings: async (/** @type {any} */ change) => {
+    if (!tutorLigado()) return {};
+    registrarReal('settings', change && Object.keys(change).length ? Object.keys(change) : '(refresh)');
+    await garantirTutor();
+    await tutorHttp('POST', '/api/session', {id: SESSAO_TUTOR}).catch(() => null);
+    const modelos0 = await lerCatalogoTutor();
+    const atual = await selecaoCorrenteTutor(modelos0);
+    const mudanca = change && typeof change === 'object' ? change : {};
+    const temModelo = Object.prototype.hasOwnProperty.call(mudanca, 'model');
+    const temNivel = Object.prototype.hasOwnProperty.call(mudanca, 'level');
+    if (temModelo || temNivel) {
+      let provider = atual.provider, id = atual.id, nivel = atual.effort;
+      if (temModelo) {
+        const pedido = typeof mudanca.model === 'string'
+          ? {provider: mudanca.model.split('/')[0], id: mudanca.model.slice(mudanca.model.indexOf('/') + 1)}
+          : mudanca.model;
+        if (pedido?.provider && pedido?.id) { provider = pedido.provider; id = pedido.id; }
+      }
+      if (temNivel) nivel = mudanca.level === 'default' ? null : String(mudanca.level);
+      const variante = nivel && nivel !== 'default' ? nivel : undefined;
+      await tutorHttp('POST', `/api/session/${SESSAO_TUTOR}/model`, {
+        model: {id, providerID: provider, ...(variante ? {variant: variante} : {})},
+      });
+      const achado = modelos0.find((m) => m.provider === provider && m.id === id);
+      selecaoTutor = {provider, id, name: achado?.name || id, effort: nivel || null};
+    }
+    const modelos = temModelo || temNivel ? await lerCatalogoTutor() : modelos0;
+    return {
+      state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
+      session: DESCRITOR_TUTOR, sessions: [sessaoDoTutor()],
+      contextUsage: await usoTutor(), ...metaTutor(modelos),
+    };
+  },
   save: async (/** @type {any} */ estado) => {
     estadoEmMemoria = {...estadoEmMemoria, ...estado};
     void invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)}).catch(() => {});
     return undefined;
   },
-  saveConfig: async () => dadosIniciais(estadoEmMemoria),
-  switchCourse: async () => dadosIniciais(estadoEmMemoria),
+  saveConfig: async () => dadosIniciais(estadoEmMemoria, null, fatosDoTutor()),
+  switchCourse: async () => dadosIniciais(estadoEmMemoria, null, fatosDoTutor()),
   languageGet: async () => ({ui: idioma, tutor: idioma, chosen: false}),
   languageSet: async (/** @type {any} */ pedido) => ({ui: pedido?.ui ?? idioma, tutor: idioma}),
   languageRelink: async () => ({relinked: false}),
@@ -1140,6 +2275,14 @@ const deskReal = {
   ambitusInkStatus: async () => ({enabled: false}),
   ambitusInkSet: async () => ({enabled: false}),
   tutorContract: async () => [],
+  /* Tutor real sobre o fake (B.3): métodos em apoio-shim.mjs. */
+  ...criarMetodosTutor({
+    tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
+    lerCatalogoTutor, selecaoCorrenteTutor, niveisTutor, estadoTutor, usoTutor, metaTutor,
+    sessaoDoTutor, tradutorTutor,
+    tutorBinario: () => String(configCasca?.tutorBinario || ''),
+    dirCasca: () => configCasca?.dir || '',
+  }),
   components: async () => ({}),
   updateStatus: async () => stubNomeado('updateStatus')(),
 };
@@ -1151,17 +2294,24 @@ function stubPrimeiraAbertura() {
 }
 
 /* Ouvintes on*: registrar e nunca disparar (o host Tauri do B.1 não tem
-   produtor de eventos de menu/tutor/GeoGebra). Cada um fica logado. */
+   produtor de eventos de menu/tutor/GeoGebra). Cada um fica logado.
+   `onEvent` é a exceção B.3: guarda o ouvinte do turno (o log de registro
+   segue o mesmo texto do B.1; com o fake ligado, o connect loga o REAL). */
 for (const canal of [
   'onAmbitusPage', 'onAmbitusPageThumb', 'onCaptureAvailability', 'onGgbOpen',
   'onGgbBoard', 'onGgbReady', 'onGgbLoading', 'onMenuCheck', 'onMenuGeogebra',
   'onMenuStop', 'onMenuChatToggle', 'onMenuHelp', 'onMenuPalette', 'onMenuSettings',
   'onMenuAbout', 'onUpdateAvailable', 'onUpdateProgress', 'onOpenCodeInstallProgress',
   'onPhoneEvent', 'onTutorMaterial', 'onCard', 'onActivity', 'onSidechatEvent',
-  'onLinkConfirm', 'onLivrosProgresso', 'onLivrosTutor', 'onEvent',
+  'onLinkConfirm', 'onLivrosProgresso', 'onLivrosTutor',
 ]) {
   deskReal[canal] = registrarOuvinte(canal);
 }
+deskReal.onEvent = (/** @type {(dado: any) => void} */ fn) => {
+  registrarChamada('onEvent', 'ouvindo (nunca dispara no B.1)');
+  if (typeof fn === 'function') (ouvintes.onEvent ??= []).push(fn);
+  return () => {};
+};
 
 /* Qualquer outra propriedade vira stub nomeado — inclusive chamadas feitas
    durante a avaliação dos módulos importados, antes do primeiro await. */
@@ -1179,45 +2329,8 @@ window.__deskChamadasBoot = chamadas;
 window.__deskOuvintesBoot = ouvintes;
 console.info('[casca-b1] shim window.desk instalado (mínimo de boot)');
 
-/* Caminhos do pdf.js na casca (B.2): o loader real aponta worker e pastas
-   de dados para node_modules/pdfjs-dist/... (pdfjs-loader.mjs), mas o
-   Tauri recusa a pasta node_modules/ no frontendDist (erro de build
-   medido). O build entrega o worker em pdfjs-worker/ e os dados em
-   pdfjs-dist/ (scripts/copiar-pdfjs.mjs); o shim reescreve só essas URLs,
-   com log, sem tocar o renderer copiado. */
-const SEGMENTO_NODE_MODULES = '/node_modules/pdfjs-dist/';
-/** @param {string} url @returns {string} */
-function reescreverCaminhoPdfjs(url) {
-  return url.includes(SEGMENTO_NODE_MODULES) ? url.replace(SEGMENTO_NODE_MODULES, '/pdfjs-dist/') : url;
-}
-if (typeof Worker !== 'undefined') {
-  const WorkerOriginal = Worker;
-  window.Worker = class WorkerDaCasca extends WorkerOriginal {
-    /** @param {string | URL} url @param {WorkerOptions} [opcoes] */
-    constructor(url, opcoes) {
-      const alvo = String(url);
-      const ehWorkerPdfjs = alvo.includes('node_modules/pdfjs-dist/build/pdf.worker.mjs');
-      if (ehWorkerPdfjs) registrarReal('pdfjsWorker', 'worker para pdfjs-worker/pdf.worker.mjs (Tauri recusa node_modules no frontendDist)');
-      super(ehWorkerPdfjs ? 'pdfjs-worker/pdf.worker.mjs' : url, opcoes);
-    }
-  };
-}
-if (typeof fetch === 'function') {
-  const fetchOriginal = fetch;
-  window.fetch = (/** @type {RequestInfo | URL} */ entrada, /** @type {RequestInit} [opcoes] */ opcoes) => {
-    if (typeof entrada === 'string') {
-      const reescrita = reescreverCaminhoPdfjs(entrada);
-      if (reescrita !== entrada) registrarReal('pdfjsDados', entrada);
-      return fetchOriginal(reescrita, opcoes);
-    }
-    if (typeof Request !== 'undefined' && entrada instanceof Request) {
-      const reescrita = reescreverCaminhoPdfjs(entrada.url);
-      if (reescrita !== entrada.url) registrarReal('pdfjsDados', entrada.url);
-      return fetchOriginal(new Request(reescrita, entrada), opcoes);
-    }
-    return fetchOriginal(entrada, opcoes);
-  };
-}
+/* Caminhos do pdf.js na casca (B.2), em apoio-shim.mjs. */
+instalarReescritaPdfjs(registrarReal);
 })();
 </script>
 <script type="module" src="./casca-real/renderer.mjs"></script>
