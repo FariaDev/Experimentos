@@ -136,10 +136,13 @@ resto 58).
 
 - [x] Boot pt-BR e tema claro/escuro (recorte B.1).
 - [x] `getConfig`/`saveConfig`/`settings` reais no shim sobre o
-  `config.json` isolado (B.6); `notify`/`openLog` reais na B.9
-  (`casca_notificar` pelo UNUserNotificationCenter só fora de foco,
-  `casca_abrir_log` com legível provado em disco; banner não
-  fotografado — limite de automação no RESULTADO-B9).
+  `config.json` isolado (B.6); `openLog` real e provado em disco na
+  B.9 (legível gravado + testes de `desklog.rs`).
+- [~] `notify`: entrega real pelo UNUserNotificationCenter só fora
+  de foco (B.9), mas o banner não foi fotografado nem exercitado de
+  ponta a ponta em tela — limite de automação no RESULTADO-B9;
+  dono = **B.10** (tentar por outro caminho, ex.: screencapture do
+  `.app` pelo harness). Só vira `[x]` com captura ou teste citado.
 - [x] Tela de configurações inteira (aparência, leitura, layout,
   acessibilidade, atalhos, provedores) funcional sobre dados reais
   isolados (B.6; `tauri/capturas/config-par-*`).
@@ -248,9 +251,11 @@ B.3 — tutor/chat:
     (estado inicial fiel: sem seleção salva, `model = null`).
 
 B.4 — GeoGebra:
-1. Pin do pack acompanha o upstream (URL da 1.5.3 hoje 404) →
-   `DECISÃO PARA O DUET:` (aceitar o pin corrente; paridade de
-   comportamento mantida, endereço literal impossível de repetir).
+1. Pin do pack acompanha o upstream → **aceito pelo Duet**: o pack
+   fixado da 1.5.3 (5-4-932-1) está 404 hoje nos três hosts provados
+   e o pin corrente 5.4.938.0 (conferido por sha256) é a única via;
+   paridade de comportamento mantida. Também em "Correções para
+   depois" (a Summa deve religar a própria URL quando trocar o pin).
 2. `postMessage` com `'*'` → **corrigido nesta rodada pelo
    orquestrador** (commit `f255a42`): os dois lados conferem a
    fonte (`event.source`) e postam com origem-alvo explícita onde
@@ -277,11 +282,15 @@ B.4 — GeoGebra:
 B.6 — config/i18n (diferenças nomeadas no `RESULTADO-B6.md`):
 
 1. Menu nativo do SO fora de Configurações/Guia + accelerators
-   remapeados → **fechado pela B.9** (menu completo re-sincronizado
-   a cada `setKeymap`/`saveConfig`).
-2. `notify` e `openLog` stub → **fechado pela B.9** (`casca_notificar`
-   e `casca_abrir_log` reais; clique-para-focar e não-macOS na parte
-   final, DECISÃO B.9 nº 5).
+   remapeados → **fechado pela B.9** (com captura
+   `b9-tauri-menu-estudar.png` × 1.5.3 e teste em
+   `tests/casca-b9.test.mjs`; re-sincroniza a cada
+   `setKeymap`/`saveConfig`).
+2. `notify`/`openLog` stub → **aberto**: `openLog` fechado pela B.9
+   (legível provado em disco + testes de `desklog.rs`); `notify`
+   real no Rust mas **banner não fotografado** — segue `[~]` com
+   dono B.10 (clique-para-focar e não-macOS também na parte final,
+   DECISÃO B.9 nº 5).
 3. Geometria de janela e barra própria da 1.5.3 → **parcial na
    B.9**: geometria/restauração fiéis no macOS provadas (semeado =
    aberto); overlay de barra fora do Mac e multimonitor fino → parte
@@ -296,6 +305,12 @@ B.6 — config/i18n (diferenças nomeadas no `RESULTADO-B6.md`):
 ## Correções para depois (defeitos da 1.5.3 repetidos por paridade)
 
 Para o Lucas levar à Summa; no porte o comportamento fiel vale já.
+
+- **URL do pack offline do GeoGebra da 1.5.3 (404)**: o endereço
+  fixado `5-4-932-1.zip` não responde mais nos três hosts provados;
+  a Summa deve religar o download para um pin corrente conferido
+  por sha256 (o porte usa o 5.4.938.0). Aceito pelo Duet como única
+  via; registrado aqui para a transferência.
 
 - **Separador de nomes do GeoGebra** (`geogebra-host.cjs:277,292` da
   1.5.3): o resumo e o limpar dividem `getAllObjectNames()` só por
@@ -318,7 +333,11 @@ Regra (b) do Duet: item só sai de `[~]` para `[x]` quando provado.
 - **`traySave` sem persistência** (B.1/B.5): dono = **boot/casca
   final** (persistência do estado da bandeja entre reinícios).
 - **Gravar chave pela tela de provedores** (B.6 nº 5): dono = parte
-  **chat/hosts de agente** (login do serve do adapter).
+  **chat/produção** (login do serve real do adapter; a B.8 manteve
+  o fake determinístico sem login, por isso não fechou lá — o cofre
+  em si fechou na B.6 no nível de comando).
+- **Erros do Conferir em en** (B.5 nº 7): dono = **B.10** (textos do
+  Rust do Conferir no catálogo en, com prova em en dos dois lados).
 
 ## Prova visual da B.1 (2026-12-10, pelo orquestrador)
 
