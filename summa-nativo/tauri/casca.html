@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YfxAZSLO0+uhTFKtBngT7iumZ8t5ZXH0KFDfDpvHQJ8=' 'wasm-unsafe-eval' 'sha256-YfxAZSLO0+uhTFKtBngT7iumZ8t5ZXH0KFDfDpvHQJ8=' 'sha256-YfxAZSLO0+uhTFKtBngT7iumZ8t5ZXH0KFDfDpvHQJ8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ia9m4Wbkw4zRXzuqDk8Ck2EUlCQGT0Hb2PXLtxLV0b0=' 'wasm-unsafe-eval' 'sha256-ia9m4Wbkw4zRXzuqDk8Ck2EUlCQGT0Hb2PXLtxLV0b0=' 'sha256-ia9m4Wbkw4zRXzuqDk8Ck2EUlCQGT0Hb2PXLtxLV0b0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -5945,6 +5945,9 @@ const MSG = {
   examCaptureMissing: 'Capture o simulado preenchido com Conferir antes de entregar.',
   examCapturesFull: 'Este simulado já tem as 4 páginas capturadas.',
   examBusy: 'Aguarde a ação da rodada terminar.',
+  /* `exam.round.noHints` dos locales; o texto em inglês entra por
+     `deps.textoSemDicas` quando a UI está em en. */
+  examNoHints: 'Sem dicas até você entregar',
 };
 
 /** @param {any} deps */
@@ -7361,6 +7364,21 @@ function criarMetodosEstudo(deps) {
     await gravarStore('exam-rounds.json', mapa);
   }
 
+  /* Espelho do `locked()` fiel (`desk/no-hints-host.cjs`): a rodada da
+     sessão corrente trava o tutor enquanto a fase é `Tentando` —
+     `recusaMensagem` do mesmo núcleo Bend gerado (`rodadasemdicas`)
+     decide. DECISÃO B.11 nº 28. */
+  async function rodadaTravada() {
+    const registro = await lerRodada();
+    return !!registro && !!noHintsCore.recusaMensagem({$: `Rodada.${registro.phase}`});
+  }
+
+  /** O texto visível da recusa (`exam.round.noHints`), ou '' destravado. */
+  async function recusaRodada() {
+    if (!await rodadaTravada()) return '';
+    return typeof deps.textoSemDicas === 'function' ? deps.textoSemDicas() : MSG.examNoHints;
+  }
+
   /* Tutor isolado da rodada (porta de `no-hints-tutor.cjs`): estágios
      questions/key/grade, JSON estrito, sem ferramentas nem transcrição. */
   const RODADA_INSTRUCOES = {
@@ -7619,6 +7637,8 @@ function criarMetodosEstudo(deps) {
     planoSemeado,
     salvarItemReview: (courseId, item) => reviewSaveOp({courseId, mode: 'add', item}),
     abrirRodada,
+    rodadaTravada,
+    recusaRodada,
     lerItensReview,
     sincronizarAgenda,
     corpusBusca,
@@ -8511,11 +8531,11 @@ function registrarDispensacao(value, hoje, redo) {
  * @param {{tutorLigado: () => boolean,
  *   estado: () => {avisoDesligado: boolean, contextoDesligado: boolean, titulo: string,
  *     xopp: string, cursoId: string, sessao: string, dispensacoes: unknown},
- *   mtimeXopp?: (xopp: string) => number | null, agora?: () => number,
+ *   mtimeXopp?: (xopp: string) => number | null | Promise<number | null>, agora?: () => number,
  *   gravarDispensacoes: (dispensacoes: Record<string, {day: number, raised: boolean}>) => Promise<void>,
  *   registrarReal?: (nome: string, detalhe?: unknown) => void,
  *   registrarChamada?: (nome: string, detalhe?: unknown) => void}} deps a fiação do shim
- * @returns {{fatosPassividade: (redo: boolean) => ({mtime: number | null, limit: number} | null),
+ * @returns {{fatosPassividade: (redo: boolean) => Promise<({mtime: number | null, limit: number} | null)>,
  *   dispensarPassividade: (payload: any) => Promise<{ok: boolean, dispensacoes?: any}>}}
  */
 function criarPassividade(deps) {
@@ -8523,14 +8543,18 @@ function criarPassividade(deps) {
   return {
     /* Espelho do `createPassivityFacts` fiel: sem matéria, sem título do
        estudo, com o aviso desligado ou com o contexto de estudo desligado,
-       não há fatos (null) — o prompt segue sem o campo. O `mtime` do caderno
-       pede um `stat` que o porte não expõe: fica null (DECISÃO B.11 nº 27). */
-    fatosPassividade(redo) {
+       não há fatos (null) — o prompt segue sem o campo. O `mtime` vem do
+       stat somente leitura do comando `casca_xopp_mtime` (DECISÃO B.11
+       nº 27): o porte lê o caminho do estado como o host fiel; sem a
+       dependência ou com o arquivo ausente, fica null. Assíncrono porque
+       o stat atravessa o invoke do Tauri (o host fiel lê com fs síncrono). */
+    async fatosPassividade(redo) {
       if (!deps.tutorLigado()) return null;
       const estado = deps.estado();
       if (!estado.cursoId || estado.avisoDesligado || estado.contextoDesligado || !estado.titulo) return null;
+      const mtimeBruto = typeof deps.mtimeXopp === 'function' ? await deps.mtimeXopp(estado.xopp) : null;
       return {
-        mtime: typeof deps.mtimeXopp === 'function' ? deps.mtimeXopp(estado.xopp) : null,
+        mtime: typeof mtimeBruto === 'number' && Number.isFinite(mtimeBruto) ? mtimeBruto : null,
         limit: limitePassividade(estado.dispensacoes, diaCivilLocal(agora()), redo === true),
       };
     },
@@ -8769,7 +8793,7 @@ function refsLimpasLateral(raw, t) {
  *   xoppPermitido: (xopp: string) => boolean, idioma: () => string,
  *   modeloPrincipal: () => string | null, tradutorPrincipalOcupado: () => boolean,
  *   cartao: () => any, definirSessaoCartaoForcada: (sessao: string | null) => void,
- *   recusaRodada?: () => string | null, agora?: () => number, uuid?: () => string}} deps a fiação do shim
+ *   recusaRodada?: () => string | null | Promise<string | null>, agora?: () => number, uuid?: () => string}} deps a fiação do shim
  * @returns {Record<string, any>} o host do lateral para o shim montar
  */
 function criarLateral(deps) {
@@ -9352,7 +9376,7 @@ function criarLateral(deps) {
     sidechatPrompt: async (input = {}) => {
       if (!deps.tutorLigado()) return deps.stubNomeado('sidechatPrompt')(input);
       const entrada = await resolverEntrada(input);
-      const recusa = typeof deps.recusaRodada === 'function' ? deps.recusaRodada() : null;
+      const recusa = typeof deps.recusaRodada === 'function' ? await deps.recusaRodada() : null;
       if (recusa) return {sent: false, retryable: false, error: recusa};
       return enviarInterno(entrada, input);
     },
@@ -10020,7 +10044,8 @@ function partesDeImagem(payload) {
  *   tutorBinario: () => string, dirCasca: () => string,
  *   instrucoesFatos?: () => Record<string, unknown>,
  *   sessaoAtualTutor: () => Promise<any>, trocarSessaoAtual: (descritor: any) => void,
- *   capasDeSessao: (descritor: any) => any}} deps a fiação do shim
+ *   capasDeSessao: (descritor: any) => any,
+ *   recusaRodada?: () => string | Promise<string>}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
  */
 function criarMetodosTutor(deps) {
@@ -10176,11 +10201,16 @@ function criarMetodosTutor(deps) {
     },
     prompt: async (/** @type {any} */ payload) => {
       if (!tutorLigado()) return stubNomeado('prompt')(payload);
+      /* DECISÃO B.11 nº 28: espelho do `pi-prompt` fiel
+         (`tutor-prompt-host.cjs`) — rodada travada recusa com o texto
+         `exam.round.noHints` antes de qualquer contato com o tutor. */
+      const recusaRodada = typeof deps.recusaRodada === 'function' ? await deps.recusaRodada() : '';
+      if (recusaRodada) throw new Error(recusaRodada);
       await garantirTutor();
       /* Os fatos de passividade vão em todo resultado (aceito ou recusado),
          como o `attach` do `promptWithPassivity` fiel; sem fatos, sem campo. */
       const fatosPassividade = typeof deps.fatosPassividade === 'function'
-        ? deps.fatosPassividade(payload?.passivityRedo === true) : null;
+        ? await deps.fatosPassividade(payload?.passivityRedo === true) : null;
       const {loja, descricao} = await sessaoCorrenteCompleta();
       const serverId = descricao.id;
       /* MCP `mesa` registrado no envio (antes do primeiro turno da pasta) e
@@ -10980,6 +11010,25 @@ async function tutorHttp(metodo, rota, corpo) {
 
 /* ----- B.11 fatia 5: chat lateral + passividade ----- */
 
+/* Cadernos autorizados do porte, no papel do `allowedXopp` fiel
+   (`desk/xopp-authorization.cjs`): o host fiel autoriza o `.xopp` do
+   estudo restaurado (`authorizeRestoredStudy`) e o escolhido no diálogo
+   (`pick-xopp`). Aqui o conjunto nasce do estado restaurado e o caminho
+   do campo `#pick-xopp` (preenchido pelo renderer após o diálogo) conta
+   como escolhido na UI; o stat em Rust ainda exige `.xopp` regular. */
+const xoppAutorizados = new Set();
+if (typeof estadoEmMemoria.study?.xopp === 'string' && estadoEmMemoria.study.xopp) {
+  xoppAutorizados.add(estadoEmMemoria.study.xopp);
+}
+
+/** Autoriza um caderno recém-escolhido na UI (papel do `authorizeXopp` fiel). */
+function autorizarXoppEscolhido(caminho) {
+  const doDom = typeof document !== 'undefined'
+    ? (document.querySelector('#pick-xopp')?.dataset?.path || '')
+    : '';
+  if (typeof caminho === 'string' && caminho && caminho === doDom) xoppAutorizados.add(caminho);
+}
+
 /** O estudo que o digest copia: o título sai do campo do exercício, como no host fiel. */
 function estudoDoDom() {
   const titulo = typeof document !== 'undefined'
@@ -11010,6 +11059,18 @@ const passividadeLateral = criarPassividade({
     estadoEmMemoria = {...estadoEmMemoria, passivityDismissals: dispensacoes};
     await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
   },
+  /* DECISÃO B.11 nº 27: o mtime real do caderno do estado, pelo stat
+     somente leitura `casca_xopp_mtime`; só caminhos autorizados passam. */
+  mtimeXopp: async (xopp) => {
+    autorizarXoppEscolhido(xopp);
+    if (!xopp || !xoppAutorizados.has(xopp)) return null;
+    try {
+      const mtime = await invoke('casca_xopp_mtime', {caminho: xopp});
+      return typeof mtime === 'number' && Number.isFinite(mtime) ? mtime : null;
+    } catch {
+      return null;
+    }
+  },
   registrarReal, registrarChamada,
 });
 
@@ -11034,14 +11095,20 @@ lateral = criarLateral({
       .map((/** @type {{path?: string}} */ p) => p?.path).filter(Boolean)),
     ...caminhosAutorizadosB7(),
   ],
-  /* O porte não conhece cadernos .xopp (sem picking): todo xopp é desconhecido
-     e o mtime da passividade fica null (DECISÃO B.11 nº 27). */
-  xoppPermitido: () => false,
+  /* DECISÃO B.11 nº 27: o mesmo conjunto `allowedXopp` do host fiel —
+     estado restaurado ou escolha na UI. */
+  xoppPermitido: (xopp) => {
+    autorizarXoppEscolhido(xopp);
+    return typeof xopp === 'string' && xoppAutorizados.has(xopp);
+  },
   idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
   modeloPrincipal: () => (selecaoTutor ? `${selecaoTutor.provider}/${selecaoTutor.id}` : null),
   tradutorPrincipalOcupado: () => tradutorTutor.ocupado(),
   cartao: () => obterCartaoB7(),
   definirSessaoCartaoForcada: (sessao) => { sessaoCartaoForcada = sessao; },
+  /* DECISÃO B.11 nº 28: a mesma recusa do host fiel ao lateral
+     (`roundRefusal` de `boot-host.mts`, lido de `roundsLocked`). */
+  recusaRodada: async () => obterEstudoB7().recusaRodada(),
 });
 
 /** @returns {Promise<Array<Record<string, any>>>} catálogo anotado do servidor */
@@ -11375,6 +11442,10 @@ function obterEstudoB7() {
   estudoB7 = criarMetodosEstudo({
     invoke, nucleos, ajudantes,
     agora: () => Date.now(),
+    /* DECISÃO B.11 nº 28: o texto da recusa sai no idioma da UI
+       (`exam.round.noHints` dos locales fiéis). */
+    textoSemDicas: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en'
+      ? 'No hints until you submit' : 'Sem dicas até você entregar'),
     cursoAtual: () => ({id: 'curso-b1', name: 'Estudo (B.1)', pastaCurso: ''}),
     sessaoAtual: () => ({sessionId: sessaoB7(), conversationId: sessaoB7()}),
     planoAtual: () => estadoEmMemoria.studyPlan || {tasks: [], notes: '', exams: [], examDismissedOn: ''},
@@ -12105,6 +12176,9 @@ const deskReal = {
     dirCasca: () => configCasca?.dir || '',
     /* B.11 fatia 5: os fatos de passividade que fecham o prompt principal. */
     fatosPassividade: (redo) => passividadeLateral.fatosPassividade(redo),
+    /* DECISÃO B.11 nº 28: a recusa `exam.round.noHints` do `pi-prompt`
+       fiel quando a rodada está travada (`roundsLocked`). */
+    recusaRodada: async () => obterEstudoB7().recusaRodada(),
     /* B.11 (B8#4): fatos para o texto integral das instruções — idioma do
        tutor, programa do Conferir e busca do estado em memória; o perfil é
        resolvido no Rust (`casca_tutor_perfil`). */
@@ -12454,6 +12528,107 @@ async function sondarProvaLateral(modo) {
     const aviso = await esperarSonda(
       () => document.body?.innerText?.includes(frase), 20000);
     registrarReal('sondaLado', aviso ? 'aviso de passividade visível' : 'aviso de passividade NÃO apareceu');
+    return;
+  }
+  if (modo === 'passividade2') {
+    /* DECISÃO B.11 nº 27: igual à sonda da fatia 5 até o aviso aparecer;
+       depois espera o toque externo no `.xopp` da semente (o script de
+       prova avança o mtime do arquivo sintético e registra o marco),
+       envia mais uma e confirma que o aviso some — a mudança do caderno
+       conta como tentativa e zera a sequência. */
+    const campo = await esperarSonda(() => document.querySelector('#composer-field'))
+      ? document.querySelector('#composer-field') : null;
+    if (!campo) { registrarChamada('sondaLado', 'composer principal não apareceu (passividade2)'); return; }
+    const enviarUma = async () => {
+      preencherCampoSonda(campo, 'e agora?');
+      await new Promise((resolver) => setTimeout(resolver, 300));
+      const enviar = botaoEnviarSonda(campo, ['#send', '.composer-send', 'button.primary']);
+      if (enviar) enviar.click();
+      else campo.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+      await esperarTurnoSonda(() => tradutorTutor.ocupado());
+      await new Promise((resolver) => setTimeout(resolver, 400));
+    };
+    for (let vez = 0; vez < 5; vez += 1) await enviarUma();
+    document.querySelector('#context-line')?.click();
+    await new Promise((resolver) => setTimeout(resolver, 600));
+    const frase = 'As 4 últimas respostas vieram sem tentativa sua.';
+    for (let vez = 0; vez < 3 && !document.body?.innerText?.includes(frase); vez += 1) {
+      const dispensar = [...document.querySelectorAll('#context-notice button')]
+        .find((botao) => botao.textContent.trim() === 'Dispensar');
+      if (!dispensar) break;
+      dispensar.click();
+      await new Promise((resolver) => setTimeout(resolver, 700));
+    }
+    const aviso = await esperarSonda(() => document.body?.innerText?.includes(frase), 20000);
+    registrarReal('sondaF10', aviso ? 'passividade2 aviso-sim' : 'passividade2 aviso-sim FALHOU');
+    if (!aviso) return;
+    const caminhoXopp = estudoDoDom().xopp;
+    const mtimeBase = caminhoXopp ? await invoke('casca_xopp_mtime', {caminho: caminhoXopp}).catch(() => null) : null;
+    registrarReal('sondaF10', `passividade2 mtime-base ${String(mtimeBase)} xopp=${caminhoXopp || '(vazio)'}`);
+    let tocou = false;
+    for (let fim = Date.now() + 180000; Date.now() < fim && !tocou;) {
+      const mtime = caminhoXopp ? await invoke('casca_xopp_mtime', {caminho: caminhoXopp}).catch(() => null) : null;
+      tocou = typeof mtime === 'number' && mtime !== mtimeBase;
+      if (!tocou) await new Promise((resolver) => setTimeout(resolver, 1000));
+    }
+    registrarReal('sondaF10', tocou ? 'passividade2 toque-detectado' : 'passividade2 toque FALHOU');
+    if (!tocou) return;
+    await enviarUma();
+    await new Promise((resolver) => setTimeout(resolver, 800));
+    const sumiu = !document.body?.innerText?.includes(frase);
+    registrarReal('sondaF10', sumiu ? 'passividade2 aviso-nao' : 'passividade2 aviso-nao FALHOU');
+    return;
+  }
+  if (modo === 'rodada') {
+    /* DECISÃO B.11 nº 28: abre a rodada pela UI (aba Plano → "Rodada sem
+       dicas"), confirma o painel em Tentando, tenta enviar uma pergunta
+       com resposta e registra a recusa visível; depois abandona pela UI
+       e confirma o envio livre. As fotos intermediárias são do script
+       externo, ritmadas pelos marcos `sondaF10`. */
+    const acharAbaPlano = () => [...document.querySelectorAll('button, .aba')]
+      .find((el) => (el.innerText || el.textContent || '').trim().startsWith('Plano'));
+    if (await esperarSonda(() => !!acharAbaPlano(), 20000)) acharAbaPlano()?.click();
+    await new Promise((resolver) => setTimeout(resolver, 600));
+    const botaoRodada = () => document.querySelector('[data-action="exam-round"]');
+    if (await esperarSonda(() => !!botaoRodada(), 20000)) botaoRodada()?.click();
+    /* O painel gerado expõe o Conferir (mesmo marco da sonda da fatia 6);
+       clicar em "Gerar simulado" antes, se ele ainda estiver oferecido. */
+    const botaoDoPainel = (/** @type {string} */ rotulo) => [...document.querySelectorAll('#exam-round button')]
+      .find((botao) => (botao.textContent || '').trim() === rotulo);
+    if (await esperarSonda(() => !!botaoDoPainel('Gerar simulado'), 8000)) botaoDoPainel('Gerar simulado')?.click();
+    const painelChegou = await esperarSonda(() => {
+      const painel = document.querySelector('#exam-round');
+      return !!painel && !painel.hidden && !!botaoDoPainel('Conferir Xournal++');
+    }, 60000);
+    registrarReal('sondaF10', painelChegou ? 'rodada painel-aberto' : 'rodada painel FALHOU');
+    if (!painelChegou) return;
+    await new Promise((resolver) => setTimeout(resolver, 800));
+    const campo = document.querySelector('#composer-field');
+    if (!campo) { registrarChamada('sondaF10', 'composer principal não apareceu (rodada)'); return; }
+    preencherCampoSonda(campo, 'me dá a resposta da questão 1');
+    await new Promise((resolver) => setTimeout(resolver, 300));
+    const enviar = botaoEnviarSonda(campo, ['#send', '.composer-send', 'button.primary']);
+    if (enviar) enviar.click();
+    else campo.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+    await new Promise((resolver) => setTimeout(resolver, 1200));
+    document.querySelector('#context-line')?.click();
+    await new Promise((resolver) => setTimeout(resolver, 600));
+    const recusou = document.body?.innerText?.includes('Sem dicas até você entregar');
+    registrarReal('sondaF10', recusou ? 'rodada travada-recusada' : 'rodada travada-recusada FALHOU');
+    /* Respiro para a foto externa da recusa antes de destravar. */
+    await new Promise((resolver) => setTimeout(resolver, 6000));
+    /* Destravado: abandona pela UI e envia de novo — a resposta tem de vir. */
+    const abandonar = [...document.querySelectorAll('#exam-round button')]
+      .find((botao) => (botao.innerText || '').trim() === 'Sair da rodada');
+    if (abandonar) abandonar.click();
+    await new Promise((resolver) => setTimeout(resolver, 900));
+    preencherCampoSonda(campo, 'o que é limite?');
+    await new Promise((resolver) => setTimeout(resolver, 300));
+    const enviarLivre = botaoEnviarSonda(campo, ['#send', '.composer-send', 'button.primary']);
+    if (enviarLivre) enviarLivre.click();
+    await esperarTurnoSonda(() => tradutorTutor.ocupado());
+    await new Promise((resolver) => setTimeout(resolver, 600));
+    registrarReal('sondaF10', 'rodada destravada-enviada');
     return;
   }
   if (modo === 'prova') {

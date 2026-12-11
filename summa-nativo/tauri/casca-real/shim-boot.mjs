@@ -1922,6 +1922,107 @@ async function sondarProvaLateral(modo) {
     registrarReal('sondaLado', aviso ? 'aviso de passividade visível' : 'aviso de passividade NÃO apareceu');
     return;
   }
+  if (modo === 'passividade2') {
+    /* DECISÃO B.11 nº 27: igual à sonda da fatia 5 até o aviso aparecer;
+       depois espera o toque externo no `.xopp` da semente (o script de
+       prova avança o mtime do arquivo sintético e registra o marco),
+       envia mais uma e confirma que o aviso some — a mudança do caderno
+       conta como tentativa e zera a sequência. */
+    const campo = await esperarSonda(() => document.querySelector('#composer-field'))
+      ? document.querySelector('#composer-field') : null;
+    if (!campo) { registrarChamada('sondaLado', 'composer principal não apareceu (passividade2)'); return; }
+    const enviarUma = async () => {
+      preencherCampoSonda(campo, 'e agora?');
+      await new Promise((resolver) => setTimeout(resolver, 300));
+      const enviar = botaoEnviarSonda(campo, ['#send', '.composer-send', 'button.primary']);
+      if (enviar) enviar.click();
+      else campo.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+      await esperarTurnoSonda(() => tradutorTutor.ocupado());
+      await new Promise((resolver) => setTimeout(resolver, 400));
+    };
+    for (let vez = 0; vez < 5; vez += 1) await enviarUma();
+    document.querySelector('#context-line')?.click();
+    await new Promise((resolver) => setTimeout(resolver, 600));
+    const frase = 'As 4 últimas respostas vieram sem tentativa sua.';
+    for (let vez = 0; vez < 3 && !document.body?.innerText?.includes(frase); vez += 1) {
+      const dispensar = [...document.querySelectorAll('#context-notice button')]
+        .find((botao) => botao.textContent.trim() === 'Dispensar');
+      if (!dispensar) break;
+      dispensar.click();
+      await new Promise((resolver) => setTimeout(resolver, 700));
+    }
+    const aviso = await esperarSonda(() => document.body?.innerText?.includes(frase), 20000);
+    registrarReal('sondaF10', aviso ? 'passividade2 aviso-sim' : 'passividade2 aviso-sim FALHOU');
+    if (!aviso) return;
+    const caminhoXopp = estudoDoDom().xopp;
+    const mtimeBase = caminhoXopp ? await invoke('casca_xopp_mtime', {caminho: caminhoXopp}).catch(() => null) : null;
+    registrarReal('sondaF10', `passividade2 mtime-base ${String(mtimeBase)} xopp=${caminhoXopp || '(vazio)'}`);
+    let tocou = false;
+    for (let fim = Date.now() + 180000; Date.now() < fim && !tocou;) {
+      const mtime = caminhoXopp ? await invoke('casca_xopp_mtime', {caminho: caminhoXopp}).catch(() => null) : null;
+      tocou = typeof mtime === 'number' && mtime !== mtimeBase;
+      if (!tocou) await new Promise((resolver) => setTimeout(resolver, 1000));
+    }
+    registrarReal('sondaF10', tocou ? 'passividade2 toque-detectado' : 'passividade2 toque FALHOU');
+    if (!tocou) return;
+    await enviarUma();
+    await new Promise((resolver) => setTimeout(resolver, 800));
+    const sumiu = !document.body?.innerText?.includes(frase);
+    registrarReal('sondaF10', sumiu ? 'passividade2 aviso-nao' : 'passividade2 aviso-nao FALHOU');
+    return;
+  }
+  if (modo === 'rodada') {
+    /* DECISÃO B.11 nº 28: abre a rodada pela UI (aba Plano → "Rodada sem
+       dicas"), confirma o painel em Tentando, tenta enviar uma pergunta
+       com resposta e registra a recusa visível; depois abandona pela UI
+       e confirma o envio livre. As fotos intermediárias são do script
+       externo, ritmadas pelos marcos `sondaF10`. */
+    const acharAbaPlano = () => [...document.querySelectorAll('button, .aba')]
+      .find((el) => (el.innerText || el.textContent || '').trim().startsWith('Plano'));
+    if (await esperarSonda(() => !!acharAbaPlano(), 20000)) acharAbaPlano()?.click();
+    await new Promise((resolver) => setTimeout(resolver, 600));
+    const botaoRodada = () => document.querySelector('[data-action="exam-round"]');
+    if (await esperarSonda(() => !!botaoRodada(), 20000)) botaoRodada()?.click();
+    /* O painel gerado expõe o Conferir (mesmo marco da sonda da fatia 6);
+       clicar em "Gerar simulado" antes, se ele ainda estiver oferecido. */
+    const botaoDoPainel = (/** @type {string} */ rotulo) => [...document.querySelectorAll('#exam-round button')]
+      .find((botao) => (botao.textContent || '').trim() === rotulo);
+    if (await esperarSonda(() => !!botaoDoPainel('Gerar simulado'), 8000)) botaoDoPainel('Gerar simulado')?.click();
+    const painelChegou = await esperarSonda(() => {
+      const painel = document.querySelector('#exam-round');
+      return !!painel && !painel.hidden && !!botaoDoPainel('Conferir Xournal++');
+    }, 60000);
+    registrarReal('sondaF10', painelChegou ? 'rodada painel-aberto' : 'rodada painel FALHOU');
+    if (!painelChegou) return;
+    await new Promise((resolver) => setTimeout(resolver, 800));
+    const campo = document.querySelector('#composer-field');
+    if (!campo) { registrarChamada('sondaF10', 'composer principal não apareceu (rodada)'); return; }
+    preencherCampoSonda(campo, 'me dá a resposta da questão 1');
+    await new Promise((resolver) => setTimeout(resolver, 300));
+    const enviar = botaoEnviarSonda(campo, ['#send', '.composer-send', 'button.primary']);
+    if (enviar) enviar.click();
+    else campo.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+    await new Promise((resolver) => setTimeout(resolver, 1200));
+    document.querySelector('#context-line')?.click();
+    await new Promise((resolver) => setTimeout(resolver, 600));
+    const recusou = document.body?.innerText?.includes('Sem dicas até você entregar');
+    registrarReal('sondaF10', recusou ? 'rodada travada-recusada' : 'rodada travada-recusada FALHOU');
+    /* Respiro para a foto externa da recusa antes de destravar. */
+    await new Promise((resolver) => setTimeout(resolver, 6000));
+    /* Destravado: abandona pela UI e envia de novo — a resposta tem de vir. */
+    const abandonar = [...document.querySelectorAll('#exam-round button')]
+      .find((botao) => (botao.innerText || '').trim() === 'Sair da rodada');
+    if (abandonar) abandonar.click();
+    await new Promise((resolver) => setTimeout(resolver, 900));
+    preencherCampoSonda(campo, 'o que é limite?');
+    await new Promise((resolver) => setTimeout(resolver, 300));
+    const enviarLivre = botaoEnviarSonda(campo, ['#send', '.composer-send', 'button.primary']);
+    if (enviarLivre) enviarLivre.click();
+    await esperarTurnoSonda(() => tradutorTutor.ocupado());
+    await new Promise((resolver) => setTimeout(resolver, 600));
+    registrarReal('sondaF10', 'rodada destravada-enviada');
+    return;
+  }
   if (modo === 'prova') {
     /* Rodada da prova (B.11 fatia 6): aba Plano → botão "Rodada sem
        dicas" → painel #exam-round → Conferir (captura) → Entregar
