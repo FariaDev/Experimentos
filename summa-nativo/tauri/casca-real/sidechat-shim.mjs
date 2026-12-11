@@ -979,6 +979,8 @@ export function criarLateral(deps) {
     /* O envio do resultado do cartão volta pela sessão do lateral. */
     enviarTextoCartao: async (/** @type {string} */ id, /** @type {string} */ texto) => {
       const entrada = await resolverEntrada({id});
+      const recusa = typeof deps.recusaRodada === 'function' ? await deps.recusaRodada() : null;
+      if (recusa) return {sent: false, retryable: false, error: recusa};
       return enviarInterno(entrada, {text: texto}, {cartao: true});
     },
     temSessao: (/** @type {unknown} */ id) => typeof id === 'string' && entradas.has(id),
