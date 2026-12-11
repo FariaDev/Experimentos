@@ -7,12 +7,13 @@
 #      (conferido com `security find-identity -v -p codesigning`);
 #   3. "-" (assinatura ad-hoc), quando nenhuma identidade real existe
 #      (ex.: runner de CI público sem certificado importado).
-# A identidade resolvida vai por `--config`, então este script é o
-# mesmo no Mac local e no CI. O tauri.macos.conf.json NÃO carrega
-# signingIdentity de propósito: a configuração de plataforma tem
-# precedência sobre o `--config`, e com identidade fixa lá o runner
-# de CI (sem o certificado) morre no codesign ("item could not be
-# found in the keychain", medido no run 48702111766).
+# A identidade resolvida vai por `--config` E exportada na
+# APPLE_SIGNING_IDENTITY, então este script é o mesmo no Mac local
+# e no CI. O export importa: o CI injeta secret ausente como string
+# vazia, o bundler lê essa env com prioridade sobre o `--config` e
+# o codesign morre ("item could not be found in the keychain",
+# medido nos runs 48702111766/48703050556 e reproduzido local). O
+# tauri.macos.conf.json não carrega signingIdentity: fonte única aqui.
 #
 # Notarização: o bundler do Tauri notariza quando APPLE_ID, APPLE_PASSWORD
 # (app-specific password) e APPLE_TEAM_ID estão presentes no ambiente.
@@ -52,6 +53,7 @@ if [ "$identidade" != "-" ] && ! printf '%s' "$identidades" | grep -qF "$identid
   exit 1
 fi
 echo "assinatura: APPLE_SIGNING_IDENTITY=${identidade}"
+export APPLE_SIGNING_IDENTITY="$identidade"
 
 faltando=""
 for var in APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
