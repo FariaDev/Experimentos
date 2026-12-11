@@ -3,7 +3,10 @@
 #   scripts/verificar-macos.sh [dir-do-bundle]
 # codesign --verify é o portão (exit != 0 se falhar); spctl e stapler são
 # impressos como diagnóstico — sem notarização, spctl rejeita e o stapler
-# não encontra ticket, e é exatamente isso que deve aparecer.
+# não encontra ticket, e é exatamente isso que deve aparecer. Com
+# assinatura ad-hoc ("-", runner de CI sem certificado) o bundler não
+# assina o .dmg: nesse regime a verificação do .dmg é diagnóstico
+# ("code object is not signed at all" é o esperado, medido no CI).
 set -u
 
 DIR_TAURI=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
@@ -31,7 +34,12 @@ rodar() {
 }
 
 rodar "codesign-verify-app" codesign --verify --deep --strict --verbose=2 "$APP" || falhas=$((falhas + 1))
-rodar "codesign-verify-dmg" codesign --verify --verbose=2 "$DMG" || falhas=$((falhas + 1))
+if codesign -dvvv "$APP" 2>&1 | grep -q 'Signature=adhoc'; then
+  echo "assinatura ad-hoc: .dmg sem assinatura e o comportamento esperado (diagnostico, nao falha)"
+  rodar "codesign-verify-dmg" codesign --verify --verbose=2 "$DMG" || true
+else
+  rodar "codesign-verify-dmg" codesign --verify --verbose=2 "$DMG" || falhas=$((falhas + 1))
+fi
 rodar "codesign-dv-app" codesign -dvvv "$APP" || true
 rodar "codesign-dv-dmg" codesign -dvvv "$DMG" || true
 rodar "spctl-app" spctl -a -t exec --context context:primary-signature -vv "$APP" || true
