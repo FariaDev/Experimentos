@@ -56,7 +56,14 @@ resto 58).
   e persistir os bounds. Dono: fatia janela (implementar o
   equivalente ao `placeWindow` e recapturar pares com a mesma
   janela lógica); nenhum item visual fecha `[x]` com par de
-  tamanhos lógicos diferentes.
+  tamanhos lógicos diferentes. Resolvido na fatia janela
+  (`tauri/RESULTADO-B11-FATIA-JANELA.md`): o porte lê os bounds do
+  `bounds` do `estado.json` (mesma chave do `desk.json` fiel),
+  restaura visíveis como estão, senão clamp com offset 20,20 na
+  arquitetura de `placeWindow`, e persiste os bounds atuais a cada
+  gravação do estado (o `deskPayload` fiel); pares recapturados com
+  1100×700 lógicos dos dois lados (fonte `estado`). Restam a prova
+  com 2 monitores e o GUI Win/Linux, por isso o item segue `[~]`.
 
 ## Leitor de PDF (B.2 em diante)
 
@@ -188,7 +195,7 @@ resto 58).
 ## GeoGebra (parte GeoGebra)
 
 - [x] Fatia: Suíte web no WKWebView (iframe) nos dois temas.
-- [~] Quadro real da casca com os mesmos comandos e atalhos. Comandos
+- [x] Quadro real da casca com os mesmos comandos e atalhos. Comandos
   provados na B.4 (aba, construir A/B/reta pela API, snapshot, restore);
   B.8 pôs o produtor do `onGgbOpen` (tutor abre o GeoGebra pela ponte,
   `ggbTutorRun`); atalhos de menu (`CmdOrCtrl+Shift+G`,
@@ -200,8 +207,11 @@ resto 58).
   da fatia 14b têm tamanhos lógicos diferentes dos dois lados (porte
   1600×803 × fiel 1192×763) e nenhum item visual fecha `[x]` com par
   de tamanhos diferentes. Dono: fatia janela (mesma janela lógica dos
-  dois lados na recaptura).
-- [~] PB offline `mesa-ggb://` e snapshot/figuras (mesmo regime da 1.5.3).
+  dois lados na recaptura). Recaptura da fatia janela
+  (`tauri/RESULTADO-B11-FATIA-JANELA.md`, `tauri/capturas-prova-janela/`):
+  1100×700 lógicos dos dois lados, ⌘⇧G real e clique de menu nos dois
+  temas, bolha e foto de janela por gesto; o item volta a `[x]`.
+- [x] PB offline `mesa-ggb://` e snapshot/figuras (mesmo regime da 1.5.3).
   Offline e snapshot provados na B.4 nos dois modos; figuras via
   `ggbShot` provadas em WKWebView real dos dois lados na B.11 fatia 14
   (imagem da figura A/B/reta medida dentro do WKWebView no porte e
@@ -216,7 +226,17 @@ resto 58).
   como a 1.5.3 (painel Álgebra, mesmo enquadramento e eixo x) — dono
   fatia de produto do enquadramento, com comparação byte a byte ou
   par nos dois temas. O item volta a `[~]` também pelo par de
-  tamanhos lógicos diferentes da fatia 14b.
+  tamanhos lógicos diferentes da fatia 14b. Feito na fatia janela
+  (`tauri/RESULTADO-B11-FATIA-JANELA.md`): o porte exporta a vista
+  inteira do applet (captura da própria janela em Rust recortada no
+  retângulo CSS do iframe, com compensação de 32pt da faixa superior
+  medida na captura); a 1100×700 lógicos dos dois lados, as bolhas
+  têm as mesmas dimensões 1418×1168 e o mesmo enquadramento nos dois
+  temas e gestos (MD5 iguais dentro de cada lado; entre lados os
+  bytes diferem — RGBA/ImageIO no porte × RGB/Chromium na fiel —
+  com 96,03% dos pixels idênticos e deslocamento zero). Fora do
+  macOS a captura da vista cai para o canvas como antes. O item
+  volta a `[x]` pelo par nos dois temas com janela lógica igual.
 
 ## Conferir (parte Conferir)
 
