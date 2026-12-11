@@ -35,7 +35,11 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
 ## Subagente ativo
 
-- (nenhum neste instante; B.5 é lançado logo após o MARCO da B.4.)
+- B.5 (Conferir): task `393fbc82-cf2f-4f03-ada7-c8bb90d25f62`,
+  worktree `/Users/would/.t3/worktrees/Experimentos/t3-b95bcb9f-879cb8ee4f1b0599`,
+  branch `t3/summa-nativo-b5-conferir`, a partir de `073035e`. Escopo:
+  fluxo Conferir fiel (captura da janela do Xournal++ via Rust;
+  substituta nomeada se o app não existir), lado a lado, RESULTADO-B5.md.
 
 ## Próximos passos (Etapa B, na ordem do inventário)
 
