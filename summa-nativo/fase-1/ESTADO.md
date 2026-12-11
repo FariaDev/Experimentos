@@ -578,3 +578,23 @@ até a resposta dele.
   macos conferidos por job). Commits `a3baf9e` (B-slice, run
   48896611751) e `6de7e02` (fatia 13, run 48895308358) também
   completed success ×3.
+- 20:50 BRT: fatia 19 mesclada (merge 894b46b; único conflito em
+  casca.html, regenerado, hash
+  `sha256-yTDOzNw9LfUzwLsKfYs+Mf76zv6KBswmZMm8j4p6njo=`; shim-boot e
+  PARIDADE auto-mesclaram — conferidos: `cursoAtualB7`, sondas
+  `revisao11`/`figura11`/`leitor`/`acess16`, normalização da fatia 13
+  e a fiação da Livre presentes). Aba Livre funcional no porte
+  (loja de sessões em estado.json, importação de PDF gerenciada,
+  comandos Rust `casca_free_material_*`, boot por
+  `SUMMA_NATIVO_CASCA_LIVRE=1`); renderer byte-fiel intacto. O agente
+  marcou o nº3 (espaços livres) `[x]`, mas o orquestrador reverteu
+  no merge para `[~]`: par de tamanhos diferentes (2382×1526 ×
+  3200×1606) e cabeçalho do tutor divergente (`Sessão` ×
+  `Conversa 1`, selo `Caderno 1`); sub-item D2/D3 (material gerado,
+  promoção) `[~]` novo. Contagens por delta: **48 `[x]` / 17 `[~]` /
+  0 `[ ]`**. Suíte do orquestrador verde: npm 336/336, fidelidade
+  673, check 180, parity 3, proof ok, tear 200/200, cargo 102/0/1,
+  bundle .dmg 10.679.526 B, test:janela 10/10 em 47,5 s (casos novos
+  `casca-livre` e `casca-curso`), atualizador 3/3. Artefatos limpos;
+  worktree e branch removidas. Fatia seleção/tinta segue em curso
+  sobre a base `fe1d9fc`.
