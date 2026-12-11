@@ -537,3 +537,18 @@ até a resposta dele.
   dos dois lados. PARIDADE só ganhou nota, sem virar item a [x]: o
   julgamento é do Duet. Suítes do agente: npm 278, cargo 88/0/1 na base
   dela. Merge a seguir, depois a suíte do orquestrador.
+- 20:20 BRT: fatia nova B14/B15/B16/B8 mesclada (merge a3baf9e; único
+  conflito em casca.html, regenerado, hash
+  `sha256-9E/euzLpgvl6uU/W4id2BmVXgLBI47ewSXDeHpfUqhw=`; shim-boot e
+  PARIDADE auto-mesclaram — conferidos no resultado: loja de turnos e
+  `cursoAtualB7` presentes, sondas `leitor`/`acess16` intactas,
+  normalização da fatia 13 intacta, contagem 48/16/0 intacta). Os 4
+  parciais da fatia 11 estão corrigidos no código, mas o PARIDADE só
+  ganhou nota: B8#9 e os itens da fatia 11 seguem nos estados atuais
+  até o julgamento do Duet (ele não aceitou os parciais como diferença;
+  agora há prova para julgar). Suíte do orquestrador no merge, verde:
+  npm 310/310, verify:fidelidade 673 ok, check 174 ok, test:parity 3 ok,
+  test:proof ok, test:tear 200/200, cargo 98/0/1, bundle assinado (.dmg
+  10.660.391 B), test:janela 8/8 em 39,1 s, test:atualizador 3/3.
+  Artefatos limpos; worktree e branch removidas. Fatia 19 lançada em
+  paralelo (aba Livre + equivalência verify:flow).
