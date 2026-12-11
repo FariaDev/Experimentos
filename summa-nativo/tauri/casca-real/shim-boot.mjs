@@ -760,8 +760,19 @@ function obterEstudoB7() {
     },
     dadosIniciais: () => null,
     abrirPdf: async () => { registrarReal('examRound.abrirPdf', 'pdf de partida sintético'); },
+    /* B8#10: captura a janela da Summa (página do simulado aberta nela);
+       permissão negada ou janela ausente vira o erro nomeado do host. */
     capturarTela: async () => {
-      throw new Error('exam.round.captureUnavailable: captura de tela indisponível na prova B.7 (DECISÃO B.7 nº 4).');
+      const listagem = await invoke('casca_capturar_listar').catch(() => null);
+      const janelas = Array.isArray(listagem?.windows) ? listagem.windows : [];
+      const éPrópria = (/** @type {any} */ j) => /summa/i.test(`${j?.app || ''} ${j?.title || ''}`);
+      const alvo = janelas.find(éPrópria) || janelas.find((/** @type {any} */ j) => !/xournal/i.test(`${j?.app || ''} ${j?.title || ''}`));
+      if (!alvo) throw new Error('exam.round.captureUnavailable: nenhuma janela capturável encontrada para a prova.');
+      const dataUrl = await invoke('casca_capturar_janela', {id: Number(alvo.id)});
+      if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/png;base64,')) {
+        throw new Error('exam.round.captureUnavailable: a captura da janela da prova não devolveu PNG.');
+      }
+      return dataUrl;
     },
   });
   estudoB7.registrar(registrarReal, registrarChamada, stubNomeado);
@@ -838,37 +849,166 @@ async function executarPedidoMesa(pedido) {
     return {png: typeof dataUrl === 'string' ? dataUrl : ''};
   }
   const cartao = obterCartaoB7();
+  const {id: _idPedido, kind: _kindPedido, cardKind: _cardKindPedido, ...plano} = pedido;
+  const specPlano = () => {
+    const medidor = obterMedidorPrevia();
+    const idPrevia = typeof pedido.previaId === 'string' && pedido.previaId ? pedido.previaId : null;
+    const daPrevia = idPrevia ? medidor.specDaPrevia(idPrevia) : null;
+    return daPrevia || pedido.spec || plano;
+  };
   if (pedido.kind === 'card') {
     if (pedido.cardKind === 'note') {
-      const nota = await cartao.mostrarCartaoNota({titulo: pedido.args?.titulo, conteudo: pedido.args?.conteudo});
-      return {id: nota?.id || '', titulo: pedido.args?.titulo || ''};
+      const nota = await cartao.mostrarCartaoNota({titulo: pedido.titulo || pedido.args?.titulo, conteudo: pedido.conteudo || pedido.args?.conteudo});
+      return {shown: true, id: nota?.id || '', titulo: pedido.titulo || ''};
     }
-    const criado = await cartao.mostrarCartao({kind: pedido.cardKind || 'quiz', args: pedido.args || {}});
-    return {id: criado?.id || ''};
+    const args = pedido.args && typeof pedido.args === 'object' ? pedido.args : plano;
+    const criado = await cartao.mostrarCartao({kind: pedido.cardKind || 'quiz', args});
+    return {shown: true, id: criado?.id || ''};
+  }
+  if (pedido.kind === 'note-suggest') {
+    const nota = await cartao.mostrarCartaoNota({titulo: pedido.titulo, conteudo: pedido.conteudo});
+    return {suggested: true, id: nota?.id || '', title: pedido.titulo || ''};
   }
   if (pedido.kind === 'activity-preview') {
-    return obterMedidorPrevia().medir(pedido.spec || {});
+    const medido = await obterMedidorPrevia().medir(specPlano());
+    const mensagens = (medido.errors || []).map((/** @type {any} */ erro) => ({
+      level: 'error', text: typeof erro === 'string' ? erro : String(erro?.message || erro),
+    }));
+    const resultado = {
+      previewed: true, previaId: medido.previaId, width: Number(pedido.width) || 760,
+      theme: pedido.theme === 'escuro' ? 'escuro' : 'claro',
+      contentHeight: Number(medido.height) || 0, consoleMessages: mensagens,
+    };
+    if (!mensagens.length) {
+      try {
+        const escopo = await cartao.metodos.activityScope();
+        const publicado = await cartao.activityPublishPreview({
+          scopeRef: escopo.scopeRef, spec: specPlano(),
+          toolCallId: typeof specPlano()?.toolCallId === 'string' ? specPlano().toolCallId : '',
+        });
+        resultado.activity = {id: publicado.id, version: publicado.version};
+      } catch (erro) {
+        resultado.publishError = erro instanceof Error ? erro.message : String(erro);
+      }
+    }
+    return resultado;
   }
   if (pedido.kind === 'activity-publish') {
-    const medidor = obterMedidorPrevia();
-    const spec = (typeof pedido.previaId === 'string' && pedido.previaId ? medidor.specDaPrevia(pedido.previaId) : null)
-      || pedido.spec || null;
-    if (!spec) throw new Error(`A prévia ${pedido.previaId || ''} não existe mais; rode a prévia de novo.`);
+    const spec = specPlano();
+    if (!spec || (!spec.html && !spec.js && !pedido.previaId)) throw new Error('A atividade precisa de html ou js: os dois vieram vazios.');
     const escopo = await cartao.metodos.activityScope();
     const publicado = await cartao.activityPublishPreview({
       scopeRef: escopo.scopeRef, spec,
       toolCallId: typeof spec?.toolCallId === 'string' ? spec.toolCallId : '',
     });
-    return publicado;
+    return {
+      published: true, id: publicado.id, version: publicado.version,
+      title: publicado.title || spec.title || '', view: spec.kind || 'atividade',
+      previaId: typeof pedido.previaId === 'string' && pedido.previaId ? pedido.previaId : undefined,
+    };
+  }
+  if (pedido.kind === 'piece-publish') {
+    throw new Error('criar_peca indisponível na casca: o runtime de peças (roteiro) não foi portado (DECISÃO B.11 nº 7).');
   }
   if (pedido.kind === 'piece-inspect') {
-    const lista = await cartao.metodos.activityList();
-    const leve = (lista?.items || []).find((/** @type {any} */ item) => item.id === pedido.pecaId);
-    if (!leve) throw new Error(`A peça ${pedido.pecaId || ''} não está nesta conversa.`);
-    const lido = await cartao.metodos.activityRead({id: leve.id, version: leve.version});
-    return {content: lido?.spec ?? null};
+    return {
+      viewed: true, passos: 0,
+      avisos: [{texto: 'A inspeção de peça não roda na casca: o runtime de peças não foi portado (DECISÃO B.11 nº 7).', bloqueante: true, passos: []}],
+      quadros: [], bloqueante: true,
+    };
   }
-  throw new Error(`pedido ${pedido.kind} fora do recorte B.8 da ponte mesa`);
+  if (pedido.kind === 'figure-inspect') {
+    const avisos = [];
+    let svgs = 0;
+    if (plano.kind === 'plot') {
+      avisos.push('O gráfico plot não foi renderizado: o desenho exigiria o runtime de figuras da 1.5.3, fora do medidor da casca (DECISÃO B.11 nº 8).');
+    } else if (typeof plano.source === 'string' && plano.source.trim()) {
+      const medido = await obterMedidorPrevia().medir({title: 'figura', objective: '', alternativeMarkdown: 'figura', html: plano.source, css: '', js: ''});
+      svgs = (medido.errors || []).length ? 0 : 1;
+      for (const erro of medido.errors || []) avisos.push(typeof erro === 'string' ? erro : String(erro?.message || erro));
+      return {viewed: true, width: Number(plano.width) || 560, theme: plano.theme === 'escuro' ? 'escuro' : 'claro', contentHeight: Number(medido.height) || 0, plots: 0, svgs, warnings: avisos, removed: []};
+    }
+    return {viewed: true, width: Number(plano.width) || 560, theme: plano.theme === 'escuro' ? 'escuro' : 'claro', contentHeight: 0, plots: 0, svgs, warnings: avisos, removed: []};
+  }
+  if (pedido.kind === 'review-proposal') {
+    registrarReal('mesa.proporRevisao', 'diálogo de revisão não abre na casca; proposta fica pendente (DECISÃO B.11 nº 9)');
+    return {proposed: true, status: 'pending', saved: false, item: null, reason: 'timeout'};
+  }
+  if (pedido.kind === 'pdf-page') {
+    const livros = obterLivrosB7();
+    const ids = await livros.garantirLivroSemeado();
+    caminhosLivroB7 = ids.map((/** @type {any} */ id) => `livro:${id}`);
+    const pedidoPath = String(plano.path || '');
+    for (const id of ids) {
+      const bruto = await livros.lerIndiceBruto(id);
+      const titulo = bruto.titulo || '';
+      if (pedidoPath && !titulo.includes(pedidoPath) && !pedidoPath.includes(titulo) && !pedidoPath.includes(`livro:${id}`)) continue;
+      const paginasTexto = new Map();
+      for (const bloco of bruto.blocos || []) {
+        if (!bloco.texto) continue;
+        const lista = paginasTexto.get(bloco.pagina) || [];
+        lista.push(bloco.texto);
+        paginasTexto.set(bloco.pagina, lista);
+      }
+      const total = paginasTexto.size ? Math.max(...paginasTexto.keys()) : 0;
+      const primeira = Number(plano.first) || 1;
+      const ultima = Math.min(total, Number(plano.last) || primeira);
+      const pages = [];
+      for (let pagina = primeira; pagina <= ultima; pagina++) {
+        pages.push({page: pagina, text: (paginasTexto.get(pagina) || []).join('\n')});
+      }
+      return {read: true, file: pedidoPath || titulo, total, requested: {first: primeira, last: ultima}, pages};
+    }
+    throw new Error(`O PDF ${pedidoPath || '(sem caminho)'} não está no corpus isolado da casca; ler_pdf lê o índice do livro sintético (DECISÃO B.11 nº 10).`);
+  }
+  if (pedido.kind === 'material-search') {
+    const estudo = obterEstudoB7();
+    const achado = await estudo.metodos.studySearch({query: pedido.consulta || '', limit: Number(pedido.limite) || 5});
+    const hits = (achado?.hits || []).map((/** @type {any} */ hit) => ({
+      path: hit.path || hit.rel || hit.titulo || '', name: hit.title || hit.titulo || '',
+      page: Number(hit.page) || 1, snippet: hit.snippet || hit.texto || '',
+    }));
+    return {searched: true, query: pedido.consulta || '', hits, truncated: hits.length >= (Number(pedido.limite) || 5), indexing: false};
+  }
+  if (pedido.kind === 'materials-list') {
+    const livros = obterLivrosB7();
+    const ids = await livros.garantirLivroSemeado();
+    const materials = [];
+    for (const id of ids) {
+      const bruto = await livros.lerIndiceBruto(id);
+      materials.push({name: bruto.titulo || `livro:${id}`, path: `livro:${id}`});
+    }
+    return {listed: true, materials, truncated: false};
+  }
+  if (pedido.kind === 'progress-view') {
+    const estudo = obterEstudoB7();
+    const itens = await estudo.lerItensReview('curso-b1');
+    let vencidos = itens.length;
+    try {
+      const hoje = await estudo.metodos.studyReviewToday();
+      if (Array.isArray(hoje?.items)) vencidos = hoje.items.length;
+      else if (Array.isArray(hoje)) vencidos = hoje.length;
+    } catch { /* mantém a contagem simples */ }
+    return {
+      progress: true, due: vencidos, active: itens.length, inactive: 0,
+      items: itens.slice(0, 5).map((/** @type {any} */ item) => ({
+        question: item.question || '', name: item.ref?.name || '', page: Number(item.ref?.page) || 1,
+      })),
+    };
+  }
+  if (pedido.kind === 'notebook-page') {
+    throw new Error('ler_caderno indisponível na casca: a renderização Xournal++ não foi portada (DECISÃO B.11 nº 10).');
+  }
+  if (pedido.kind === 'book-page') {
+    return {pagina: Number(plano.pagina) || 1, leuAte: {pagina: 0, passo: 0}, sumario: [], motivo: 'pagina'};
+  }
+  if (pedido.kind === 'pdf-create') {
+    if (!String(pedido.title || '').trim() || !String(pedido.markdown || '').trim()) {
+      throw new Error('criar_pdf precisa de title e markdown não vazios.');
+    }
+    return {prepared: true, title: pedido.title, model: typeof pedido.modelo === 'string' ? pedido.modelo : 'livre', diagnostics: []};
+  }
+  throw new Error(`pedido ${pedido.kind} fora do recorte B.11 da ponte mesa`);
 }
 
 /** Responde um pedido MCP ao Rust, tenha ele dado certo ou errado. */
@@ -1295,6 +1435,7 @@ const deskReal = {
     lerCatalogoTutor, selecaoCorrenteTutor, definirSelecaoTutor, niveisTutor, estadoTutor, usoTutor, metaTutor,
     tradutorTutor, emitirParaRenderer: emitirParaOuvintes, invoke,
     sessaoAtualTutor, trocarSessaoAtual,
+    abrirRodadaProva: async (examId) => { await obterEstudoB7().abrirRodada(examId); },
     capasDeSessao: (descritor) => {
       const cartao = obterCartaoB7();
       return typeof cartao?.cardList === 'function' ? cartao.cardList(descritor) : [];

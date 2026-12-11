@@ -414,10 +414,21 @@ são trabalho da B.11:
   resumo e NENHUM dos dois lados mostra bolha (o histórico fiel pula o
   registro); par nos dois temas dos dois lados
   (`153-b11-compactacao-*` × `casca-b11-compactacao-*`) + integração.
-  B8#9 catálogo MCP `mesa` completo
-  (faltam as ferramentas do `server.mjs` além das 7 atuais).
-  B8#10 captura da prova (`roundExamId` hoje tratado como sessão
-  comum).
+  B8#9 catálogo MCP `mesa` completo — **[x]** (fatia 2): as 17 ferramentas
+  da sessão principal da 1.5.3 (`mesaTools` de `summa-mcp/tools.mjs:362-391`)
+  registradas na mesma ordem com descrições byte-iguais às dos guias fiéis
+  (conferidas contra `/tmp/summa-nativo-ref` na fatia); gating `BOOK_ONLY`/
+  `PDF_ONLY`/concessões espelhado. Prova: `casca-mesa-b11.test.mjs` (lista +
+  uma chamada por ferramenta contra o fake da ponte). Executor da janela
+  por ferramenta fica nas DECISÃOs B.11 nº 6–10 de
+  `tauri/RESULTADO-B11-FATIA2.md`.
+  B8#10 captura da prova — **[~]** (fatia 2): sessão nova com `roundExamId`
+  abre a rodada escopada (`eligible + start` fiel), `generate` pergunta ao
+  tutor isolado em estágios, `capture` registra a página (teto de 4) e
+  `submit`/`grade` corrigem; prova: `casca-prova-b11.test.mjs` (integração
+  sessão→captura→itens→correção contra o fake). Par GUI nos dois temas
+  pendente — DECISÃO B.11 nº 11 (dono: orquestrador, `test:janela` no
+  merge); sem ele o item não fecha.
 - B9#2 multimonitor interno/externo fino; B9#3 overlay de barra
   Win/Linux como na 1.5.3 (provar ao menos por build no CI e teste
   do código); B9#5 `notify` fora do macOS e clique-para-focar com

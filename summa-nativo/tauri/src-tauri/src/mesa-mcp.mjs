@@ -1,150 +1,425 @@
 // @ts-check
-/* Servidor MCP `mesa` da casca Tauri (B.8): o mesmo desenho do cliente real
-   (`desk/src/extensions/mesa-geogebra/client.mjs` + `mesa-activity/client.mjs`
-   da 1.5.3) — um arquivo de ponte {port, token} e HTTP loopback ao dono do
-   app, que responde executando na janela. Aqui o dono é o Rust, que repassa
-   cada pedido à casca (`casca-mesa-pedido`) e espera a resposta da ponte.
-   JSON-RPC por linha no stdio, como o servidor real (`server.mjs`).
+/* Servidor MCP `mesa` da casca Tauri (B.11 fatia 2, fecha B8#9): porta de
+   `summa-mcp/tools.mjs` + `protocol.mjs` da 1.5.3 sobre a ponte loopback do
+   `mesa.rs` (rotas fiéis /activity, /preview, /peca, /ver-peca, /figure,
+   /review-proposal, /pdf-page, /search, /materials, /progress,
+   /notebook-page, /book-page, /pdf, /notes, /card e o arquivo do GeoGebra).
+   Descrições, campos e textos moram em mesa-guias.mjs (cópia fiel). Aqui só
+   o gating por concessão (mesaTools) e o transporte. Log vai ao stderr em
+   JSON por linha; stdout é só do protocolo. */
+import {readFileSync} from 'node:fs';
+import {randomUUID} from 'node:crypto';
+import {
+  jsonSchemaOf, calcularExpressao, calcText, CALC_DESCRIPTION, CALC_FIELDS,
+  guiaGeogebra, QUIZ_DESCRIPTION, QUIZ_FIELDS, ASK_DESCRIPTION, ASK_FIELDS, CARTAO_MOSTRADO,
+  NOTES_DESCRIPTION, NOTES_FIELDS, noteText, SEARCH_DESCRIPTION, SEARCH_FIELDS, searchText,
+  MATERIALS_DESCRIPTION, MATERIALS_FIELDS, materialsText, PROGRESS_DESCRIPTION, PROGRESS_FIELDS, progressText,
+  REVIEW_DESCRIPTION, REVIEW_FIELDS, proposalText, FIGURE_DESCRIPTION, FIGURE_FIELDS, figureText, figureLimitError,
+  CREATE_DESCRIPTION, CREATE_FIELDS, PREVIEW_DESCRIPTION, PREVIEW_FIELDS, previewText, publishedText,
+  PIECE_DESCRIPTION, PIECE_FIELDS, VIEW_PIECE_DESCRIPTION, VIEW_PIECE_FIELDS, piecePublishedText, pieceViewText,
+  PDF_DESCRIPTION, PDF_FIELDS, pdfPagesText, PDF_CREATE_DESCRIPTION, PDF_CREATE_FIELDS, pdfCreateText,
+  NOTEBOOK_DESCRIPTION, NOTEBOOK_FIELDS, notebookPageText, LIVRO_DESCRIPTION, LIVRO_FIELDS, livroText,
+} from './mesa-guias.mjs';
 
-   Recorte B.8: geogebra, quiz, perguntar, salvar_nota,
-   previsualizar_atividade, criar_atividade, ver_peca. As demais ferramentas
-   do catálogo 1.5.3 (calcular, buscar_material, ver_progresso, criar_pdf,
-   listar_materiais, propor_revisao, ver_figura, criar_peca) ficam fora —
-   DECISÃO B.8 nº 9 no RESULTADO-B8.md. */
-
-import http from 'node:http';
-import fs from 'node:fs';
-
-/** Lê o arquivo da ponte (`{port, token}`); sem ele, o servidor não tem dono. */
-function lerPonte() {
-  const caminho = process.env.SUMMA_MESA_BRIDGE || process.env.LEARNING_DESK_GGB_BRIDGE || '';
-  const bruto = JSON.parse(fs.readFileSync(caminho, 'utf8'));
-  return {port: Number(bruto.port), token: String(bruto.token || '')};
-}
-
-/** POST loopback ao dono do app; o corpo é o resultado que a casca montou. */
-function chamarDono(caminho, corpo) {
-  return new Promise((resolve, reject) => {
-    const ponte = lerPonte();
-    const dados = JSON.stringify(corpo || {});
-    const pedido = http.request(
-      {hostname: '127.0.0.1', port: ponte.port, path: caminho, method: 'POST', timeout: 30000,
-       headers: {'content-type': 'application/json', 'content-length': Buffer.byteLength(dados), 'x-summa-token': ponte.token}},
-      (resposta) => {
-        const partes = [];
-        resposta.on('data', (parte) => partes.push(parte));
-        resposta.on('end', () => {
-          const texto = Buffer.concat(partes).toString('utf8');
-          let valor = null;
-          try { valor = JSON.parse(texto); } catch { /* corpo vazio */ }
-          if (resposta.statusCode >= 200 && resposta.statusCode < 300) resolve(valor);
-          else reject(new Error(`ponte ${caminho} respondeu HTTP ${resposta.statusCode}: ${String(valor?.error || texto).slice(0, 200)}`));
-        });
-      },
-    );
-    pedido.on('timeout', () => pedido.destroy(new Error(`ponte ${caminho} sem resposta em 30 s`)));
-    pedido.on('error', reject);
-    pedido.end(dados);
-  });
-}
-
-/**
- * Uma chamada de ferramenta → conteúdo MCP. Os textos de sucesso espelham os
- * do guia real (`mesa-geogebra/guide.mjs`, `summa-mcp/tools.mjs`): o modelo lê
- * a mesma frase nos dois lados.
- * @param {string} nome
- * @param {Record<string, any>} args
- * @returns {Promise<{content: any[], isError?: boolean}>}
- */
-async function chamarFerramenta(nome, args) {
-  const texto = (/** @type {string} */ valor, /** @type {boolean} */ erro = false) => ({
-    content: [{type: 'text', text: valor}], ...(erro ? {isError: true} : {}),
-  });
-  try {
-    if (nome === 'geogebra') {
-      const acao = String(args.action || 'run');
-      const caminho = acao === 'state' ? '/state' : acao === 'screenshot' ? '/screenshot' : '/run';
-      const dados = await chamarDono(caminho, {command: String(args.command || ''), continuar: args.continuar === true});
-      if (acao === 'screenshot') {
-        const png = String(dados?.png || '').replace(/^data:image\/png;base64,/, '');
-        return {content: [{type: 'image', data: png, mimeType: 'image/png'}, {type: 'text', text: 'Captura do GeoGebra anexada.'}]};
-      }
-      if (acao === 'state') return texto(`Estado do GeoGebra: ${JSON.stringify(dados?.state ?? dados ?? null)}`);
-      return texto(dados?.error ? `O GeoGebra recusou o comando: ${dados.error}` : `Comando executado. ${typeof dados?.state === 'string' ? dados.state : ''}`.trim());
-    }
-    if (nome === 'quiz' || nome === 'perguntar') {
-      const dados = await chamarDono('/card', {kind: nome, args});
-      return texto(`Cartão criado: ${dados?.id || ''}`.trim());
-    }
-    if (nome === 'salvar_nota') {
-      const dados = await chamarDono('/card', {kind: 'note', args});
-      return texto(`Nota salva: ${dados?.titulo || args.titulo || ''}`.trim());
-    }
-    if (nome === 'previsualizar_atividade') {
-      const dados = await chamarDono('/activity/preview', {spec: args});
-      const erros = Array.isArray(dados?.errors) ? dados.errors : [];
-      return texto(
-        `Prévia medida (previaId "${dados?.previaId || ''}"): altura ${dados?.height ?? 0}px` +
-        (erros.length ? `; erros: ${erros.join(' | ')}` : '; sem erros.'),
-      );
-    }
-    if (nome === 'criar_atividade' || nome === 'criar_peca') {
-      const dados = await chamarDono('/activity/publish', {previaId: args.previaId || '', spec: args, piece: nome === 'criar_peca'});
-      return texto(`Quadro publicado: ${dados?.id || ''} v${dados?.version ?? 1}`.trim());
-    }
-    if (nome === 'ver_peca') {
-      const dados = await chamarDono('/piece', {pecaId: String(args.pecaId || '')});
-      return texto(JSON.stringify(dados ?? null));
-    }
-    return texto(`Ferramenta ${nome} fora do recorte B.8 do MCP mesa na casca Tauri.`, true);
-  } catch (erro) {
-    return texto(`Ferramenta ${nome} indisponível: ${erro instanceof Error ? erro.message : String(erro)}`, true);
-  }
-}
-
-const FERRAMENTAS = [
-  {name: 'geogebra', description: 'Executa comandos de construção no GeoGebra da Mesa (ação run), lê o estado (state) ou captura a tela (screenshot).', inputSchema: {type: 'object', properties: {action: {type: 'string', enum: ['run', 'state', 'screenshot']}, command: {type: 'string'}, continuar: {type: 'boolean'}}}},
-  {name: 'quiz', description: 'Mostra um cartão de múltipla escolha na Mesa.', inputSchema: {type: 'object', properties: {question: {type: 'string'}, options: {type: 'array'}, correct: {}, explanation: {type: 'string'}}}},
-  {name: 'perguntar', description: 'Mostra um cartão de perguntas abertas na Mesa.', inputSchema: {type: 'object', properties: {questions: {type: 'array'}}}},
-  {name: 'salvar_nota', description: 'Salva uma nota no curso do aluno.', inputSchema: {type: 'object', properties: {titulo: {type: 'string'}, conteudo: {type: 'string'}}}},
-  {name: 'previsualizar_atividade', description: 'Mede uma atividade HTML antes de publicar (prévia com altura e erros de console).', inputSchema: {type: 'object', properties: {kind: {type: 'string'}, title: {type: 'string'}, html: {type: 'string'}, css: {type: 'string'}, js: {type: 'string'}}}},
-  {name: 'criar_atividade', description: 'Publica a atividade medida como quadro da conversa.', inputSchema: {type: 'object', properties: {previaId: {type: 'string'}, kind: {type: 'string'}, title: {type: 'string'}, html: {type: 'string'}, css: {type: 'string'}, js: {type: 'string'}}}},
-  {name: 'ver_peca', description: 'Lê o conteúdo de uma peça publicada.', inputSchema: {type: 'object', properties: {pecaId: {type: 'string'}}}},
-];
-
-/** Uma linha JSON-RPC → resposta (ou null para notificação). */
-async function tratarLinha(linha) {
-  let rpc;
-  try { rpc = JSON.parse(linha); } catch { return null; }
-  if (rpc.method === 'initialize' && rpc.id !== undefined) {
-    return {jsonrpc: '2.0', id: rpc.id, result: {protocolVersion: '2025-06-18', capabilities: {tools: {}}, serverInfo: {name: 'mesa', version: 'b8'}}};
-  }
-  if (rpc.method === 'tools/list' && rpc.id !== undefined) {
-    return {jsonrpc: '2.0', id: rpc.id, result: {tools: FERRAMENTAS}};
-  }
-  if (rpc.method === 'tools/call' && rpc.id !== undefined) {
-    const params = rpc.params || {};
-    const resultado = await chamarFerramenta(String(params.name || ''), params.arguments || {});
-    return {jsonrpc: '2.0', id: rpc.id, result: resultado};
-  }
-  return null;
-}
-
-let resto = '';
-let fila = Promise.resolve();
-process.stdin.setEncoding('utf8');
-process.stdin.on('data', (chunk) => {
-  resto += chunk;
-  let fim = resto.indexOf('\n');
-  while (fim >= 0) {
-    const linha = resto.slice(0, fim);
-    resto = resto.slice(fim + 1);
-    if (linha.trim()) {
-      fila = fila.then(async () => {
-        const resposta = await tratarLinha(linha);
-        if (resposta) process.stdout.write(JSON.stringify(resposta) + '\n');
-      }).catch(() => { /* linha ruim não derruba o servidor */ });
-    }
-    fim = resto.indexOf('\n');
-  }
+const text = (/** @type {string} */ value, /** @type {{isError?: boolean, details?: any}} */ opcoes = {}) => ({
+  content: [{type: 'text', text: value}],
+  ...(opcoes.isError ? {isError: true} : {}),
+  ...(opcoes.details ? {details: opcoes.details} : {}),
 });
+const erroTexto = (/** @type {any} */ error) => { try { return text(String(error?.message || error), {isError: true}); } catch { return text('erro', {isError: true}); } };
+/** `toolErrorText` resumido: erro cru passa; chave de catálogo vira o texto pt-BR do fallback. */
+const toolErrorText = (/** @type {any} */ error, /** @type {string} */ fallbackPt) => {
+  const mensagem = String(error?.message || error || '');
+  return mensagem && !mensagem.startsWith('err.') ? mensagem : fallbackPt;
+};
+const ERROS_PT = {
+  pdfReadUnavailable: 'Ler PDF está disponível na sessão principal da Summa; abra o chat da matéria e tente de novo.',
+  notebookReadUnavailable: 'Ler caderno está disponível na sessão principal da Summa; abra o chat da matéria e tente de novo.',
+  pdfBridgeFailed: 'Não foi possível gerar o PDF.',
+  notebookReadFailed: 'Não foi possível ler o caderno. Confira o caminho e tente de novo.',
+};
+const urlAtividade = (/** @type {any} */ grant) => typeof grant?.token === 'string' && /^http:\/\/127\.0\.0\.1:\d+\/activity$/.test(grant?.url || '');
+const urlMaterial = (/** @type {any} */ grant) => typeof grant?.token === 'string' && /^http:\/\/127\.0\.0\.1:\d+\/pdf$/.test(grant?.url || '');
+/**
+ * POST JSON à ponte do porte com o token da concessão.
+ * @param {string} url @param {string} token @param {any} corpo @param {number} prazoMs
+ */
+async function chamarPonte(url, token, corpo, prazoMs = 30000) {
+  const resposta = await fetch(url, {
+    method: 'POST',
+    headers: {'content-type': 'application/json', 'x-summa-token': token},
+    body: JSON.stringify(corpo),
+    signal: AbortSignal.timeout(prazoMs),
+  });
+  return {resposta, dados: await resposta.json().catch(() => null)};
+}
+const substituirFim = (/** @type {string} */ url, /** @type {string} */ destino) => url.replace(/\/(activity|pdf)$/, destino);
+
+/* ---- clientes (espelho dos client.mjs fiéis sobre as rotas do porte) ---- */
+
+async function publicarAtividade(/** @type {any} */ grant, /** @type {any} */ spec, /** @type {{piece?: boolean}} */ opcoes = {}) {
+  if (!urlAtividade(grant)) throw Error('Publicar atividade pelo tutor está disponível na sessão principal da Mesa.');
+  const corpo = opcoes.piece
+    ? {...spec, toolCallId: '', callRef: `opencode-${randomUUID()}`}
+    : {
+      title: spec?.title, objective: spec?.objective, alternativeMarkdown: spec?.alternativeMarkdown,
+      html: spec?.html || '', css: spec?.css || '', js: spec?.js || '',
+      katex: spec?.katex === true, charts: spec?.charts === true,
+      kind: spec?.kind === 'visualizacao' ? 'visualizacao' : undefined,
+      activityId: typeof spec?.activityId === 'string' ? spec.activityId : undefined,
+      previaId: typeof spec?.previaId === 'string' ? spec.previaId : undefined,
+      toolCallId: '', callRef: `opencode-${randomUUID()}`,
+    };
+  const {resposta, dados} = await chamarPonte(substituirFim(grant.url, opcoes.piece ? '/peca' : '/activity'), grant.token, corpo);
+  if (!resposta.ok || !dados || dados.published !== true) throw Error(dados?.error || 'A Mesa não confirmou a publicação da atividade.');
+  return dados;
+}
+async function previsualizarAtividade(/** @type {any} */ grant, /** @type {any} */ spec) {
+  if (!urlAtividade(grant)) throw Error('A prévia do quadro está disponível na sessão principal da Mesa.');
+  const corpo = {
+    title: spec?.title, objective: spec?.objective, alternativeMarkdown: spec?.alternativeMarkdown,
+    html: spec?.html || '', css: spec?.css || '', js: spec?.js || '',
+    katex: spec?.katex === true, charts: spec?.charts === true,
+    kind: spec?.kind === 'visualizacao' ? 'visualizacao' : undefined,
+    theme: spec?.theme === 'escuro' ? 'escuro' : 'claro',
+    width: Number.isFinite(Number(spec?.width)) ? Number(spec.width) : undefined,
+  };
+  const {resposta, dados} = await chamarPonte(substituirFim(grant.url, '/preview'), grant.token, corpo);
+  if (!resposta.ok || !dados || dados.previewed !== true) throw Error(dados?.error || 'A Mesa não conseguiu montar a prévia.');
+  return dados;
+}
+async function verPeca(/** @type {any} */ grant, /** @type {any} */ payload) {
+  const {resposta, dados} = await chamarPonte(substituirFim(grant.url, '/ver-peca'), grant.token, payload || {});
+  if (!resposta.ok || !dados || dados.viewed !== true) throw Error(dados?.error || 'A Mesa não conseguiu inspecionar a peça.');
+  return dados;
+}
+async function verFigura(/** @type {any} */ grant, /** @type {any} */ args) {
+  if (!urlAtividade(grant)) throw Error('Ver a figura está disponível na sessão principal da Mesa.');
+  const limite = figureLimitError(args?.kind, args?.source);
+  if (limite) throw Error(limite);
+  const {resposta, dados} = await chamarPonte(substituirFim(grant.url, '/figure'), grant.token, {
+    kind: args?.kind, source: args?.source, theme: args?.theme, width: args?.width,
+  });
+  if (!resposta.ok || !dados || dados.viewed !== true) throw Error(dados?.error || 'A Mesa não conseguiu desenhar a figura.');
+  return dados;
+}
+async function proporRevisao(/** @type {any} */ grant, /** @type {any} */ args) {
+  if (!urlAtividade(grant)) throw Error('Propor revisão está disponível na sessão principal da Mesa.');
+  try {
+    const {resposta, dados} = await chamarPonte(substituirFim(grant.url, '/review-proposal'), grant.token, {
+      question: args?.question, attempt: args?.attempt, difficulty: args?.difficulty, errorKind: args?.errorKind,
+    }, 135000);
+    if (!resposta.ok || !dados || dados.proposed !== true) throw Error(dados?.error || 'A Mesa não abriu a proposta de revisão.');
+    const {items: _items, ...resto} = dados;
+    return resto;
+  } catch (error) {
+    if (/** @type {any} */ (error)?.name === 'TimeoutError' || /** @type {any} */ (error)?.name === 'AbortError') {
+      return {proposed: true, status: 'pending', saved: false, item: null, reason: 'timeout'};
+    }
+    throw error;
+  }
+}
+async function buscarMaterial(/** @type {any} */ grant, /** @type {any} */ args) {
+  if (!urlAtividade(grant)) throw Error('A busca no material está disponível nesta sessão da Mesa.');
+  const {resposta, dados} = await chamarPonte(substituirFim(grant.url, '/search'), grant.token, {consulta: args?.consulta, limite: args?.limite});
+  if (!resposta.ok || !dados || dados.searched !== true) throw Error(dados?.error || 'A Mesa não conseguiu buscar no material.');
+  return dados;
+}
+async function listarMateriais(/** @type {any} */ grant) {
+  if (!urlAtividade(grant)) throw Error('Listar materiais está disponível nesta sessão da Mesa.');
+  const {resposta, dados} = await chamarPonte(substituirFim(grant.url, '/materials'), grant.token, {});
+  if (!resposta.ok || !dados || dados.listed !== true) throw Error(dados?.error || 'A Mesa não conseguiu listar os materiais.');
+  return dados;
+}
+async function verProgresso(/** @type {any} */ grant) {
+  if (!urlAtividade(grant)) throw Error('Ver o progresso está disponível nesta sessão da Mesa.');
+  const {resposta, dados} = await chamarPonte(substituirFim(grant.url, '/progress'), grant.token, {});
+  if (!resposta.ok || !dados || dados.progress !== true) throw Error(dados?.error || 'A Mesa não conseguiu ler o progresso.');
+  return dados;
+}
+async function mostrarCartao(/** @type {any} */ grant, /** @type {string} */ tipo, /** @type {any} */ args) {
+  if (!urlAtividade(grant)) throw Error('Mostrar cartão pelo tutor está disponível na sessão principal da Mesa.');
+  const {resposta, dados} = await chamarPonte(substituirFim(grant.url, '/card'), grant.token, {kind: tipo === 'quiz' ? 'quiz' : 'ask', ...args});
+  if (!resposta.ok || !dados || dados.shown !== true) throw Error(dados?.error || 'A Mesa não confirmou o cartão.');
+  return dados;
+}
+async function salvarNota(/** @type {any} */ grant, /** @type {any} */ args) {
+  if (!urlMaterial(grant)) throw Error('Salvar nota está disponível na sessão principal da Mesa.');
+  const {resposta, dados} = await chamarPonte(substituirFim(grant.url, '/notes'), grant.token, {titulo: args?.titulo, conteudo: args?.conteudo});
+  if (!resposta.ok || !dados || dados.suggested !== true) throw Error(dados?.error || 'A Mesa não confirmou a sugestão de nota.');
+  return dados;
+}
+async function criarPdf(/** @type {any} */ grant, /** @type {any} */ args) {
+  if (!urlMaterial(grant)) throw Error('Preparar PDF pelo tutor está disponível na sessão principal da Mesa.');
+  const {resposta, dados} = await chamarPonte(grant.url, grant.token, {
+    title: args?.title, markdown: args?.markdown,
+    ...(args?.modelo !== undefined ? {modelo: args.modelo} : {}),
+    ...(args?.opcoes !== undefined ? {opcoes: args.opcoes} : {}),
+  }, 65000);
+  if (!resposta.ok || !dados || dados.prepared !== true) throw Error(dados?.error || 'A Mesa não confirmou a preparação do PDF.');
+  return dados;
+}
+
+/* Sessão de leitura do PDF: lembra as páginas já entregues (pdf-tool.mjs). */
+const pdfEntregues = new Map();
+function lerPdfConteudo(/** @type {any} */ result) {
+  const chave = String(result?.file || '');
+  if (!pdfEntregues.has(chave)) pdfEntregues.set(chave, new Set());
+  const vistas = pdfEntregues.get(chave);
+  const antes = [...vistas];
+  for (const pagina of Array.isArray(result?.pages) ? result.pages : []) {
+    const numero = Number(pagina?.page);
+    if (Number.isInteger(numero) && numero > 0) vistas.add(numero);
+  }
+  const conteudo = [{type: 'text', text: pdfPagesText({...result, deliveredBefore: antes})}];
+  for (const pagina of result?.pages || []) {
+    if (pagina?.image) conteudo.push({type: 'image', data: pagina.image, mimeType: 'image/png'});
+  }
+  return {content: conteudo};
+}
+async function lerPdfPaginas(/** @type {any} */ grant, /** @type {any} */ args) {
+  if (!urlAtividade(grant)) throw Error(ERROS_PT.pdfReadUnavailable);
+  let resposta, dados;
+  try {
+    ({resposta, dados} = await chamarPonte(substituirFim(grant.url, '/pdf-page'), grant.token, {
+      path: args?.caminho, first: args?.pagina, last: args?.ate,
+      imagem: args?.imagem, girar: args?.girar, recorte: args?.recorte, ampliar: args?.ampliar, marcas: args?.marcas,
+    }));
+  } catch (error) {
+    const causa = /** @type {any} */ (error)?.cause?.code || /** @type {any} */ (error)?.cause?.message || '';
+    const motivo = causa ? `${/** @type {any} */ (error)?.message || error} (${causa})` : String(/** @type {any} */ (error)?.message || error);
+    throw Error(`A Summa não respondeu à leitura do PDF (${motivo}). Tente de novo; se persistir, peça ao aluno para reabrir a matéria.`);
+  }
+  if (!dados) throw Error(`A resposta da Summa para a leitura do PDF não é JSON válido (HTTP ${resposta.status}). Tente de novo; se persistir, peça ao aluno para reabrir a matéria.`);
+  if (!resposta.ok || dados.read !== true) {
+    const motivo = typeof dados.error === 'string' && dados.error ? `: ${dados.error}` : '';
+    throw Error(`A Summa não devolveu a leitura do PDF (HTTP ${resposta.status}${motivo}). Tente de novo; se persistir, leia outra faixa ou peça ao aluno para reabrir a matéria.`);
+  }
+  return dados;
+}
+async function lerCadernoPagina(/** @type {any} */ grant, /** @type {any} */ args) {
+  if (!urlAtividade(grant)) throw Error(ERROS_PT.notebookReadUnavailable);
+  let resposta, dados;
+  try {
+    ({resposta, dados} = await chamarPonte(substituirFim(grant.url, '/notebook-page'), grant.token, {caminho: args?.caminho, pagina: args?.pagina}));
+  } catch (error) {
+    const causa = /** @type {any} */ (error)?.cause?.code || /** @type {any} */ (error)?.cause?.message || '';
+    const motivo = causa ? `${/** @type {any} */ (error)?.message || error} (${causa})` : String(/** @type {any} */ (error)?.message || error);
+    throw Error(`A Summa não respondeu à leitura do caderno (${motivo}). Tente de novo; se persistir, peça ao aluno para reabrir a matéria.`);
+  }
+  if (!dados) throw Error(`A resposta da Summa para a leitura do caderno não é JSON válido (HTTP ${resposta.status}). Tente de novo; se persistir, peça ao aluno para reabrir a matéria.`);
+  if (!resposta.ok || dados.read !== true) {
+    const motivo = typeof dados.error === 'string' && dados.error ? `: ${dados.error}` : '';
+    throw Error(`A Summa não devolveu a leitura do caderno (HTTP ${resposta.status}${motivo}). Tente de novo; se persistir, leia outra página ou peça ao aluno para reabrir a matéria.`);
+  }
+  return dados;
+}
+/** Ponte do GeoGebra: arquivo {port, token} escrito pelo mesa.rs (como na B.8). */
+async function chamarGeogebra(/** @type {string} */ arquivo, /** @type {string} */ action, /** @type {any} */ opcoes) {
+  let ponte;
+  try { ponte = JSON.parse(readFileSync(arquivo, 'utf8')); }
+  catch { const erro = /** @type {any} */ (Error('ponte do GeoGebra ilegível')); erro.code = 'BRIDGE_CLOSED'; throw erro; }
+  const caminho = action === 'run' ? '/run' : action === 'state' ? '/state' : '/screenshot';
+  const {dados} = await chamarPonte(`http://127.0.0.1:${ponte.port}${caminho}`, ponte.token, {
+    command: opcoes.command || '', continuar: opcoes.continuar === true,
+  }, 45000);
+  if (!dados || dados.error) throw Error(dados?.error || 'sem resposta do GeoGebra');
+  return dados;
+}
+
+/* ---- ferramentas + gating (mesaTools fiel, tools.mjs:362-391) ---- */
+
+/** @param {Record<string, string|undefined>} env */
+export function mesaTools(env) {
+  const guiaGG = guiaGeogebra(env.LEARNING_DESK_TUTOR_LANGUAGE === 'en' ? 'en' : 'pt-BR');
+  const tools = [{
+    name: 'calcular', description: CALC_DESCRIPTION, inputSchema: jsonSchemaOf(CALC_FIELDS),
+    async call(/** @type {any} */ args) {
+      try { return text(calcText(calcularExpressao(args?.expressao || '', args?.graus === true))); }
+      catch (error) { return erroTexto(error); }
+    },
+  }];
+  const lerConcessao = (/** @type {string|undefined} */ valor) => {
+    try { const g = JSON.parse(valor || ''); return g && typeof g.url === 'string' && typeof g.token === 'string' ? g : null; }
+    catch { return null; }
+  };
+  const concessaoAtividade = lerConcessao(env.LEARNING_DESK_ACTIVITY_BRIDGE);
+  const grant = urlAtividade(concessaoAtividade) ? concessaoAtividade : null;
+  if (env.SUMMA_BOOK_ONLY === '1') {
+    if (grant) tools.push(
+      {name: 'ler_livro', description: LIVRO_DESCRIPTION, inputSchema: jsonSchemaOf(LIVRO_FIELDS), async call(/** @type {any} */ args) {
+        try {
+          const {resposta, dados} = await chamarPonte(substituirFim(grant.url, '/book-page'), grant.token, {pagina: args?.pagina});
+          return dados && resposta.ok ? text(livroText(dados)) : text(String(dados?.error || resposta.status), {isError: true});
+        } catch (error) { return erroTexto(error); }
+      }},
+      {name: 'ver_figura', description: FIGURE_DESCRIPTION, inputSchema: jsonSchemaOf(FIGURE_FIELDS), async call(/** @type {any} */ args) {
+        try { const r = await verFigura(grant, args); return {content: [{type: 'image', data: r.screenshot?.data || '', mimeType: r.screenshot?.mimeType || 'image/png'}, {type: 'text', text: figureText(r)}]}; }
+        catch (error) { return erroTexto(error); }
+      }},
+    );
+    return tools;
+  }
+  const materialBruto = lerConcessao(env.LEARNING_DESK_MATERIAL_BRIDGE);
+  const concessaoMaterial = urlMaterial(materialBruto) ? materialBruto : null;
+  const cartaoBruto = lerConcessao(env.LEARNING_DESK_CARD_BRIDGE);
+  const concessaoCartao = urlAtividade(cartaoBruto) ? cartaoBruto : null;
+  const ferramentasPdf = () => [
+    {name: 'ler_pdf', description: PDF_DESCRIPTION, inputSchema: jsonSchemaOf(PDF_FIELDS), async call(/** @type {any} */ args) {
+      try { return lerPdfConteudo(await lerPdfPaginas(grant, args)); }
+      catch (error) { return text(toolErrorText(error, ERROS_PT.pdfReadUnavailable), {isError: true}); }
+    }},
+    {name: 'buscar_material', description: SEARCH_DESCRIPTION, inputSchema: jsonSchemaOf(SEARCH_FIELDS), async call(/** @type {any} */ args) {
+      try { return text(searchText(await buscarMaterial(grant, args))); } catch (error) { return erroTexto(error); }
+    }},
+    {name: 'listar_materiais', description: MATERIALS_DESCRIPTION, inputSchema: jsonSchemaOf(MATERIALS_FIELDS), async call() {
+      try { return text(materialsText(await listarMateriais(grant))); } catch (error) { return erroTexto(error); }
+    }},
+    {name: 'ler_caderno', description: NOTEBOOK_DESCRIPTION, inputSchema: jsonSchemaOf(NOTEBOOK_FIELDS), async call(/** @type {any} */ args) {
+      try {
+        const r = await lerCadernoPagina(grant, args);
+        return {content: [{type: 'text', text: notebookPageText(r)}, {type: 'image', data: r.image, mimeType: 'image/png'}]};
+      } catch (error) { return text(toolErrorText(error, ERROS_PT.notebookReadFailed), {isError: true}); }
+    }},
+  ];
+  const ferramentasCartao = () => [
+    {name: 'quiz', description: QUIZ_DESCRIPTION, inputSchema: jsonSchemaOf(QUIZ_FIELDS), async call(/** @type {any} */ args) {
+      try { const r = await mostrarCartao(concessaoCartao, 'quiz', args); return text(CARTAO_MOSTRADO, {details: {cardId: r.id}}); }
+      catch (error) { return erroTexto(error); }
+    }},
+    {name: 'perguntar', description: ASK_DESCRIPTION, inputSchema: jsonSchemaOf(ASK_FIELDS), async call(/** @type {any} */ args) {
+      try { const r = await mostrarCartao(concessaoCartao, 'ask', args); return text(CARTAO_MOSTRADO, {details: {cardId: r.id}}); }
+      catch (error) { return erroTexto(error); }
+    }},
+  ];
+  if (env.LEARNING_DESK_PDF_ONLY === '1') {
+    if (grant) tools.push(...ferramentasPdf());
+    if (concessaoCartao) tools.push(...ferramentasCartao());
+    return tools;
+  }
+  if (concessaoCartao) tools.push(...ferramentasCartao());
+  const arquivoGG = String(env.LEARNING_DESK_GGB_BRIDGE || '').trim();
+  if (arquivoGG) tools.push({
+    name: 'geogebra', description: guiaGG.description, inputSchema: jsonSchemaOf(guiaGG.fields),
+    async call(/** @type {any} */ args) {
+      const action = String(args?.action || '');
+      const command = typeof args?.command === 'string' ? args.command : '';
+      if (action === 'run' && !command.trim()) return text(guiaGG.missingCommandText);
+      try {
+        const data = await chamarGeogebra(arquivoGG, action, {command, continuar: args?.continuar === true});
+        if (action === 'screenshot') return {content: [{type: 'image', data: String(data.png || ''), mimeType: 'image/png'}, {type: 'text', text: guiaGG.shotText}]};
+        return text(action === 'run' ? guiaGG.runText(data) : guiaGG.stateText(data));
+      } catch (error) {
+        const fechada = /** @type {any} */ (error)?.code === 'BRIDGE_CLOSED';
+        return text(guiaGG.unavailableText(fechada ? guiaGG.bridgeClosed : String(/** @type {any} */ (error)?.message || error)), {isError: true});
+      }
+    },
+  });
+  if (grant) tools.push(
+    {name: 'previsualizar_atividade', description: PREVIEW_DESCRIPTION, inputSchema: jsonSchemaOf(PREVIEW_FIELDS), async call(/** @type {any} */ args) {
+      try {
+        const r = await previsualizarAtividade(grant, args);
+        if (!r.screenshot?.data) return text(previewText(r));
+        return {content: [{type: 'image', data: r.screenshot.data, mimeType: r.screenshot.mimeType}, {type: 'text', text: previewText(r)}]};
+      } catch (error) { return erroTexto(error); }
+    }},
+    {name: 'criar_atividade', description: CREATE_DESCRIPTION, inputSchema: jsonSchemaOf(CREATE_FIELDS), async call(/** @type {any} */ args) {
+      try { return text(publishedText(await publicarAtividade(grant, args), args?.kind)); }
+      catch (error) { return erroTexto(error); }
+    }},
+    {name: 'criar_peca', description: PIECE_DESCRIPTION, inputSchema: jsonSchemaOf(PIECE_FIELDS), async call(/** @type {any} */ args) {
+      try { return text(piecePublishedText(await publicarAtividade(grant, args, {piece: true}))); }
+      catch (error) { return erroTexto(error); }
+    }},
+    {name: 'ver_peca', description: VIEW_PIECE_DESCRIPTION, inputSchema: jsonSchemaOf(VIEW_PIECE_FIELDS), async call(/** @type {any} */ args) {
+      try {
+        const r = await verPeca(grant, args);
+        const conteudo = [];
+        if (r.screenshot) conteudo.push({type: 'image', data: r.screenshot.data, mimeType: r.screenshot.mimeType});
+        conteudo.push({type: 'text', text: pieceViewText(r)});
+        return {content: conteudo};
+      } catch (error) { return erroTexto(error); }
+    }},
+    {name: 'ver_figura', description: FIGURE_DESCRIPTION, inputSchema: jsonSchemaOf(FIGURE_FIELDS), async call(/** @type {any} */ args) {
+      try {
+        const r = await verFigura(grant, args);
+        if (!r.screenshot?.data) return text(figureText(r));
+        return {content: [{type: 'image', data: r.screenshot.data, mimeType: r.screenshot.mimeType}, {type: 'text', text: figureText(r)}]};
+      } catch (error) { return erroTexto(error); }
+    }},
+    {name: 'propor_revisao', description: REVIEW_DESCRIPTION, inputSchema: jsonSchemaOf(REVIEW_FIELDS), async call(/** @type {any} */ args) {
+      try { return text(proposalText(await proporRevisao(grant, args))); } catch (error) { return erroTexto(error); }
+    }},
+    ...ferramentasPdf().slice(0, 3),
+    {name: 'ver_progresso', description: PROGRESS_DESCRIPTION, inputSchema: jsonSchemaOf(PROGRESS_FIELDS), async call() {
+      try { return text(progressText(await verProgresso(grant))); } catch (error) { return erroTexto(error); }
+    }},
+    ferramentasPdf()[3],
+  );
+  if (concessaoMaterial) tools.push(
+    {name: 'criar_pdf', description: PDF_CREATE_DESCRIPTION, inputSchema: jsonSchemaOf(PDF_CREATE_FIELDS), async call(/** @type {any} */ args) {
+      try { return text(pdfCreateText(await criarPdf(concessaoMaterial, args))); }
+      catch (error) { return text(toolErrorText(error, ERROS_PT.pdfBridgeFailed), {isError: true}); }
+    }},
+    {name: 'salvar_nota', description: NOTES_DESCRIPTION, inputSchema: jsonSchemaOf(NOTES_FIELDS), async call(/** @type {any} */ args) {
+      try { return text(noteText(await salvarNota(concessaoMaterial, args))); } catch (error) { return erroTexto(error); }
+    }},
+  );
+  return tools;
+}
+
+/* ---- protocolo JSON-RPC por linha (protocol.mjs fiel) ---- */
+
+/** @param {any[]} tools @param {Record<string, string|undefined>} env */
+export function criarServidorMcp(tools, env) {
+  const logger = (/** @type {any} */ linha) => process.stderr.write(`${JSON.stringify({ts: new Date().toISOString(), level: 'info', msg: 'mesa-mcp', linha})}\n`);
+  const porNome = new Map(tools.map((/** @type {any} */ t) => [t.name, t]));
+  /** @param {any} pedido */
+  async function tratarLinha(pedido) {
+    if (!pedido || typeof pedido !== 'object') return null;
+    const id = pedido.id ?? null;
+    const reply = (/** @type {any} */ resultado) => ({jsonrpc: '2.0', id, result: resultado});
+    const replyError = (/** @type {number} */ code, /** @type {string} */ message) => ({jsonrpc: '2.0', id, error: {code, message}});
+    try {
+      const method = String(pedido.method || '');
+      if (method === 'initialize') {
+        return reply({
+          protocolVersion: pedido.params?.protocolVersion || '2024-11-05',
+          capabilities: {tools: {}},
+          serverInfo: {name: 'mesa', version: '1'},
+        });
+      }
+      if (method === 'ping') return reply({});
+      if (method === 'tools/list') {
+        return reply({tools: tools.map((/** @type {any} */ t) => ({name: t.name, description: t.description, inputSchema: t.inputSchema}))});
+      }
+      if (method === 'tools/call') {
+        const nome = String(pedido.params?.name || '');
+        const ferramenta = porNome.get(nome);
+        if (!ferramenta) return replyError(-32602, `unknown tool: ${nome}`);
+        return reply(await ferramenta.call(pedido.params?.arguments || {}));
+      }
+      if (method.startsWith('notifications/')) return null;
+      return replyError(-32601, `method not found: ${method}`);
+    } catch (error) {
+      logger({method: pedido.method, erro: String(/** @type {any} */ (error)?.message || error)});
+      return replyError(-32603, `internal error: ${String(/** @type {any} */ (error)?.message || error)}`);
+    }
+  }
+  void env;
+  return tratarLinha;
+}
+
+const env = process.env;
+const tratarLinha = criarServidorMcp(mesaTools(env), env);
+if (String(process.argv[1] || '').endsWith('mesa-mcp.mjs')) {
+  const rl = await import('node:readline');
+  const linhas = rl.createInterface({input: process.stdin, crlfDelay: Infinity});
+  for await (const linha of linhas) {
+    if (!linha.trim()) continue;
+    let pedido;
+    try { pedido = JSON.parse(linha); } catch { continue; }
+    const resposta = await tratarLinha(pedido);
+    if (resposta) process.stdout.write(`${JSON.stringify(resposta)}\n`);
+  }
+}

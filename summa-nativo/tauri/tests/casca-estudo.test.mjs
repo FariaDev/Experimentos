@@ -94,7 +94,13 @@ function depsEstudo(mundo) {
     sessaoAtual: () => ({sessionId: 'sessao-teste', conversationId: 'sessao-teste'}),
     planoAtual: () => PLANO,
     pdfPartida: () => '/iso/livro.pdf',
-    coletarTutor: async () => '[{"question":"Q?","answer":"A"}]',
+    coletarTutor: async (pedido = '') => {
+      const texto = String(pedido);
+      if (texto.includes('Generate 3 distinct exam questions')) return '{"questions":["Calcule a derivada de x^2.","Enuncie o teorema do valor intermediário."]}';
+      if (texto.includes('Solve the frozen questions')) return '{"key":["2x","ver enunciado"]}';
+      if (texto.includes('Compare the image of the student submission')) return '{"grade":[{"correct":true,"feedback":"certo","errorKind":"none"},{"correct":false,"feedback":"rever","errorKind":"concept"}]}';
+      return '[{"question":"Q?","answer":"A"}]';
+    },
     caminhosAutorizados: () => ['/iso/livro.pdf', 'livro:livro-teste'],
     livrosIds: async () => ['livro-teste'],
     lerIndiceLivroTexto: async () => [{

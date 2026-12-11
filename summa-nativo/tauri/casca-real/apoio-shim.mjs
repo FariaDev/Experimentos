@@ -529,6 +529,11 @@ export function criarMetodosTutor(deps) {
       }
       await gravarLojaSessoes(loja);
       deps.trocarSessaoAtual(descritorPublico(descricao));
+      /* B8#10: sessão nova com `roundExamId` abre a rodada da prova na
+         sessão recém-criada (o `rounds.start` do host fiel); inelegível,
+         o erro sobe e o renderer mantém a sessão anterior na tela. */
+      const rodadaId = opcoes && typeof opcoes === 'object' && typeof opcoes.roundExamId === 'string' ? opcoes.roundExamId : '';
+      if (rodadaId && typeof deps.abrirRodadaProva === 'function') await deps.abrirRodadaProva(rodadaId);
       await tutorHttp('POST', '/api/session', {id: descricao.id, location: {directory: deps.dirCasca()}});
       if (descricao.digest) {
         await tutorHttp('PUT', `/api/experimental/session/${encodeURIComponent(descricao.id)}/instructions/entries/a-carry`, {value: descricao.digest}).catch(() => null);
