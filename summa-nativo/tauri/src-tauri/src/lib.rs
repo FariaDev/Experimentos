@@ -5,6 +5,7 @@
 //! guardar a configuração de partida (`--pdf`, `SUMMA_NATIVO_*`) e imprimir
 //! os eventos do contrato de medição no stdout. Todo o renderer é webview.
 
+mod conferir;
 mod ggb;
 mod tutor;
 
@@ -122,6 +123,9 @@ pub struct ConfigCasca {
     /// Apoio de prova da B.4: comando de construção executado uma vez por
     /// documento do applet quando ele fica pronto (`SUMMA_NATIVO_GGB_COMANDO`).
     pub ggb_comando: Option<String>,
+    /// B.5: a captura de janela existe nesta plataforma (o mundo Rust do
+    /// Conferir substitui o helper `visual-check/windows` da 1.5.3).
+    pub capturar_disponivel: bool,
 }
 
 #[tauri::command]
@@ -141,6 +145,7 @@ fn casca_config() -> ConfigCasca {
         ggb_comando: std::env::var("SUMMA_NATIVO_GGB_COMANDO")
             .ok()
             .filter(|v| !v.trim().is_empty()),
+        capturar_disponivel: conferir::capturar_disponivel(),
     }
 }
 
@@ -452,6 +457,7 @@ pub fn run() {
         })
         .manage(EstadoConfig(Mutex::new(ler_config_inicial())))
         .manage(tutor::EstadoTutorFake::novo())
+        .manage(conferir::EstadoConferirGlobal::novo())
         .invoke_handler(tauri::generate_handler![
             config_inicial,
             ler_pdf,
@@ -470,7 +476,11 @@ pub fn run() {
             tutor::casca_tutor_parar,
             tutor::casca_tutor_http,
             tutor::casca_tutor_sse_abrir,
-            tutor::casca_tutor_sse_fechar
+            tutor::casca_tutor_sse_fechar,
+            conferir::casca_capturar_listar,
+            conferir::casca_capturar_janela,
+            conferir::casca_conferir_global_obter,
+            conferir::casca_conferir_global_definir
         ])
         .run(tauri::generate_context!())
         .expect("erro ao rodar o app Tauri");
