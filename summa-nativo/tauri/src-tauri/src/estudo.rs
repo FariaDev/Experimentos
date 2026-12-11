@@ -780,6 +780,162 @@ pub fn casca_atividade_doc_gravar(id: String, versao: u64, html: String) -> Resu
     gravar_doc_atividade(&dir_casca(), &id, versao, &html)
 }
 
+/* ---- Autorização do `ler_pdf` do tutor (fatia 12, nº 10) ---- */
+
+/// PDF resolvido para o executor: caminho canônico e o stat da identidade
+/// do cache do leitor (caminho + mtime + tamanho, como na fiel).
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PdfResolvido {
+    pub caminho: String,
+    pub mtime_ms: u64,
+    pub tamanho: u64,
+}
+
+const PDF_MAX_BYTES_RESOLVER: u64 = 80 * 1024 * 1024;
+
+fn pdf_recusa(recebido: &str) -> String {
+    format!(
+        "PDF recusado: recebi {recebido:?}. Esperado: um PDF da biblioteca da Mesa, ou um .pdf na mesma pasta de um PDF que a biblioteca já autorizou (caminho absoluto, sem (p. N) nem #page=). Para autorizar outro arquivo, abra-o na Mesa."
+    )
+}
+
+/// Tira `file://`, `(p. N)` e `#page=N` do caminho que o modelo colou (fiel).
+fn pdf_sem_decoracao(bruto: &str) -> String {
+    let mut texto = bruto.trim().to_string();
+    if texto.to_ascii_lowercase().starts_with("file:") {
+        if let Some(depois) = texto.get(5..) {
+            let depois = depois.trim_start_matches('/');
+            texto = if depois.is_empty() {
+                depois.to_string()
+            } else {
+                format!("/{depois}")
+            };
+        }
+        // Query/fragmento só existem no `file:`; o `#` de `Aula #3.pdf` fica.
+        if let Some(pos) = texto.find(['?', '#']) {
+            // Fragmento `#page=` é decoração; outro `#` pode ser nome: corta só ? e #page=.
+            let resto = &texto[pos..];
+            if texto[..pos].ends_with(".pdf") || resto.starts_with("#page=") || texto.as_bytes().get(pos) == Some(&b'?') {
+                texto.truncate(pos);
+            }
+        }
+    }
+    // `(p. N)` no fim (regex fiel, sem o regex crate).
+    let baixo = texto.to_ascii_lowercase();
+    if baixo.ends_with(')') {
+        if let Some(inicio) = baixo.rfind("(p.") {
+            let miolo = texto[inicio + 3..texto.len() - 1].trim();
+            if !miolo.is_empty() && miolo.bytes().all(|b| b.is_ascii_digit()) {
+                texto.truncate(inicio);
+                texto = texto.trim_end().to_string();
+            }
+        }
+    }
+    if let Some(inicio) = baixo.rfind("#page=") {
+        let miolo = &texto[inicio + 6..];
+        if !miolo.is_empty() && miolo.bytes().all(|b| b.is_ascii_digit()) {
+            texto.truncate(inicio);
+            texto = texto.trim_end().to_string();
+        }
+    }
+    texto.trim().to_string()
+}
+
+fn pdf_eh_caminho(bruto: &str) -> bool {
+    let limpo = pdf_sem_decoracao(bruto);
+    limpo.to_ascii_lowercase().ends_with(".pdf")
+}
+
+/// A razão de rejeição do arquivo, com os textos fiéis; vazio quando pode ler.
+fn pdf_razao_rejeicao(caminho: &Path) -> String {
+    let info = match std::fs::metadata(caminho) {
+        Ok(info) => info,
+        Err(erro) => return format!("Não abri o arquivo ({erro}). Esperado: um .pdf existente de até 80 MB que comece com %PDF."),
+    };
+    if !info.is_file() {
+        return "Esperado: um arquivo, não uma pasta.".to_string();
+    }
+    if info.len() < 5 || info.len() > PDF_MAX_BYTES_RESOLVER {
+        return format!("O arquivo tem {} bytes. Esperado: entre 5 bytes e 80 MB.", info.len());
+    }
+    let mut cabeca = [0u8; 4];
+    match std::fs::File::open(caminho).and_then(|mut f| {
+        use std::io::Read;
+        f.read_exact(&mut cabeca)
+    }) {
+        Ok(()) if &cabeca == b"%PDF" => String::new(),
+        _ => "Esperado: o arquivo começar com %PDF.".to_string(),
+    }
+}
+
+/// Espelho de `resolveTutorPdf` (pdf-read-path.cjs): exatos só por inteiro;
+/// permitidos liberam a pasta irmã. A comparação NFC/NFD da fiel vira a
+/// canonicalização dos dois lados (o APFS resolve a forma gravada).
+#[tauri::command]
+pub fn casca_pdf_resolver(
+    caminho: String,
+    biblioteca: Vec<String>,
+    exatos: Vec<String>,
+) -> Result<PdfResolvido, String> {
+    if caminho.trim().is_empty() {
+        return Err(pdf_recusa(&caminho));
+    }
+    let limpo = pdf_sem_decoracao(&caminho);
+    let canonico = |p: &str| std::fs::canonicalize(p).ok();
+    let mut chaves: Vec<PathBuf> = Vec::new();
+    let mut pastas: Vec<PathBuf> = Vec::new();
+    for entrada in exatos.iter().chain(biblioteca.iter()) {
+        if entrada.is_empty() {
+            continue;
+        }
+        if let Some(real) = canonico(entrada) {
+            chaves.push(real);
+        }
+    }
+    for entrada in &biblioteca {
+        if let Some(real) = canonico(entrada) {
+            if let Some(pai) = real.parent() {
+                pastas.push(pai.to_path_buf());
+            }
+        }
+    }
+    let devolver = |real: PathBuf| -> Result<PdfResolvido, String> {
+        let info = std::fs::metadata(&real)
+            .map_err(|erro| format!("Não abri o arquivo ({erro}). Esperado: um .pdf existente de até 80 MB que comece com %PDF."))?;
+        let mtime_ms = info
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        Ok(PdfResolvido {
+            caminho: real.to_string_lossy().into_owned(),
+            mtime_ms,
+            tamanho: info.len(),
+        })
+    };
+    if let Some(real) = canonico(&limpo) {
+        if chaves.contains(&real) {
+            let porque = pdf_razao_rejeicao(&real);
+            if porque.is_empty() {
+                return devolver(real);
+            }
+            return Err(format!("PDF recusado: recebi {caminho:?}. {porque}"));
+        }
+        if pdf_eh_caminho(&real.to_string_lossy())
+            && real.parent().is_some_and(|pai| pastas.iter().any(|p| p == pai))
+        {
+            let porque = pdf_razao_rejeicao(&real);
+            if porque.is_empty() {
+                return devolver(real);
+            }
+            return Err(format!("PDF recusado: recebi {caminho:?}. {porque}"));
+        }
+    }
+    Err(pdf_recusa(&caminho))
+}
+
 /// O manipulador do esquema `mesa-activity`: serve o documento gravado pelo
 /// shim para `<id>--v<versão>/index.html` (um site por revisão, como na 1.5.3).
 pub fn responder_atividade(
@@ -839,6 +995,226 @@ fn url_codar(texto: &str) -> String {
         }
     }
     saida
+}
+
+/* ---- Caderno do tutor (`ler_caderno`, fatia 12 nº 10) ----
+   O Rust faz só o I/O que a janela não faz: caminho real, stat, leitura do
+   `.xopp` e a exportação pelo Xournal++ sobre a cópia higienizada (o parser
+   do XML e a lista branca vivem em caderno-shim.mjs, fiéis ao host). */
+
+/// Caminho canônico ou `None` (a comparação da lista conhecida no executor).
+#[tauri::command]
+pub fn casca_caminho_real(caminho: String) -> Option<String> {
+    std::fs::canonicalize(&caminho)
+        .ok()
+        .map(|p| p.to_string_lossy().into_owned())
+}
+
+/// Stat simples para o executor: tamanho, mtime e se é arquivo regular.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StatSimples {
+    pub tamanho: u64,
+    pub mtime_ms: u64,
+    pub eh_arquivo: bool,
+}
+
+#[tauri::command]
+pub fn casca_stat_simples(caminho: String) -> Option<StatSimples> {
+    let info = std::fs::metadata(&caminho).ok()?;
+    let mtime_ms = info
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    Some(StatSimples {
+        tamanho: info.len(),
+        mtime_ms,
+        eh_arquivo: info.is_file(),
+    })
+}
+
+/// Lê o `.xopp` (base64), como o `ler_pdf`: canonicaliza e confere o regular.
+#[tauri::command]
+pub fn ler_xopp(caminho: String) -> Result<String, String> {
+    let real = std::fs::canonicalize(&caminho).map_err(|erro| {
+        format!("ler_xopp: recebido caminho {caminho:?}; esperado um .xopp existente ({erro}).")
+    })?;
+    let info = std::fs::metadata(&real).map_err(|erro| format!("ler_xopp: {erro}"))?;
+    if !info.is_file() {
+        return Err(format!(
+            "ler_xopp: recebido caminho {caminho:?}; esperado um arquivo, não uma pasta."
+        ));
+    }
+    if info.len() > 64 * 1024 * 1024 {
+        return Err(format!(
+            "ler_xopp: recebido {} bytes; esperado um .xopp de até 64 MB comprimidos.",
+            info.len()
+        ));
+    }
+    let bytes = std::fs::read(&real).map_err(|erro| format!("ler_xopp: leitura falhou: {erro}"))?;
+    Ok(crate::base64_codificar(&bytes))
+}
+
+/// Anexo da cópia temporária do caderno (o fundo `attach` já higienizado).
+#[derive(Deserialize)]
+pub struct AnexoCaderno {
+    pub de: String,
+    pub para: String,
+}
+
+fn erro_exportar_caderno(idioma: &str, pt: &str, en: &str) -> String {
+    format!("mesa-ler-caderno-erro:{}", if idioma == "en" { en } else { pt })
+}
+
+fn codigo_erro_spawn(erro: &std::io::Error) -> &'static str {
+    match erro.kind() {
+        std::io::ErrorKind::NotFound => "ENOENT",
+        std::io::ErrorKind::PermissionDenied => "EACCES",
+        _ => "unknown",
+    }
+}
+
+/// Exporta a página pelo CLI do Xournal++ sobre a cópia temporária do XML
+/// higienizado, nos mesmos moldes do host: 120 DPI, prazo de 15 s com kill,
+/// stderr descartado. Devolve o PNG em base64.
+#[tauri::command]
+pub fn casca_caderno_exportar(
+    xml: String,
+    pagina: u32,
+    xournal_path: String,
+    anexos: Vec<AnexoCaderno>,
+    nome_base: String,
+    idioma: String,
+) -> Result<String, String> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let nome_base = {
+        let limpo: String = nome_base
+            .chars()
+            .filter(|c| *c != '/' && *c != '\\')
+            .collect();
+        if limpo.is_empty() {
+            "caderno.xopp".to_string()
+        } else {
+            limpo
+        }
+    };
+    let unico = format!(
+        "mesa-ler-caderno-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    );
+    let dir = std::env::temp_dir().join(&unico);
+    let resultado = (|| -> Result<String, String> {
+        std::fs::create_dir_all(&dir)
+            .map_err(|e| erro_exportar_caderno(&idioma, "Não foi possível ler o caderno. Confira o caminho e tente de novo.", "Could not read the notebook. Check the path and try again."))?;
+        let copia = dir.join(&nome_base);
+        let gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        let mut gz = gz;
+        gz.write_all(xml.as_bytes())
+            .and_then(|_| gz.finish())
+            .map_err(|_| erro_exportar_caderno(&idioma, "Não foi possível ler o caderno. Confira o caminho e tente de novo.", "Could not read the notebook. Check the path and try again."))
+            .and_then(|bytes| {
+                std::fs::write(&copia, &bytes).map_err(|_| {
+                    erro_exportar_caderno(&idioma, "Não foi possível ler o caderno. Confira o caminho e tente de novo.", "Could not read the notebook. Check the path and try again.")
+                })
+            })?;
+        for anexo in &anexos {
+            let destino_nome = format!("{}.{}", nome_base, anexo.para);
+            let _ = std::fs::copy(&anexo.de, dir.join(&destino_nome));
+        }
+        let binario = if xournal_path.trim().is_empty() {
+            "xournalpp".to_string()
+        } else {
+            xournal_path
+        };
+        let binario_nome = Path::new(&binario)
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| binario.clone());
+        let saida = dir.join("page.png");
+        let mut filho = Command::new(&binario)
+            .args([
+                copia.to_string_lossy().into_owned(),
+                "-n".to_string(),
+                pagina.to_string(),
+                format!("--export-range={pagina}"),
+                "--create-img".to_string(),
+                saida.to_string_lossy().into_owned(),
+                "--export-png-dpi".to_string(),
+                "120".to_string(),
+            ])
+            .env_remove("DISPLAY")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|erro| {
+                erro_exportar_caderno(
+                    &idioma,
+                    &format!("o Xournal++ não iniciou: recebido {binario_nome}; esperado o binário do Xournal++ ({})", codigo_erro_spawn(&erro)),
+                    &format!("Xournal++ did not start: received {binario_nome}; expected the Xournal++ binary ({})", codigo_erro_spawn(&erro)),
+                )
+            })?;
+        let prazo = std::time::Instant::now() + std::time::Duration::from_millis(15000);
+        let status = loop {
+            match filho.try_wait() {
+                Ok(Some(status)) => break Ok(status),
+                Ok(None) => {
+                    if std::time::Instant::now() >= prazo {
+                        let _ = filho.kill();
+                        let _ = filho.wait();
+                        break Err(erro_exportar_caderno(
+                            &idioma,
+                            &format!("prazo de 15000 ms esgotado para a página {pagina}; esperado concluir dentro do prazo"),
+                            &format!("deadline of 15000 ms exceeded for page {pagina}; expected to finish in time"),
+                        ));
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                }
+                Err(erro) => {
+                    break Err(erro_exportar_caderno(
+                        &idioma,
+                        &format!("o Xournal++ não iniciou: recebido {binario_nome}; esperado o binário do Xournal++ ({})", codigo_erro_spawn(&erro)),
+                        &format!("Xournal++ did not start: received {binario_nome}; expected the Xournal++ binary ({})", codigo_erro_spawn(&erro)),
+                    ));
+                }
+            }
+        };
+        let status = status?;
+        if !status.success() {
+            let codigo = status.code().map(|c| c.to_string()).unwrap_or_else(|| "unknown".to_string());
+            return Err(erro_exportar_caderno(
+                &idioma,
+                &format!("o Xournal++ falhou (código {codigo}); esperado a exportação concluir"),
+                &format!("Xournal++ failed (code {codigo}); expected the export to finish"),
+            ));
+        }
+        let png = if saida.exists() {
+            saida
+        } else {
+            dir.join(format!("page-{pagina}.png"))
+        };
+        if !png.exists() {
+            return Err(erro_exportar_caderno(
+                &idioma,
+                &format!("o Xournal++ não gerou a imagem da página {pagina}; esperado um PNG após a exportação"),
+                &format!("Xournal++ produced no image for page {pagina}; expected a PNG after the export"),
+            ));
+        }
+        let bytes = std::fs::read(&png).map_err(|_| {
+            erro_exportar_caderno(&idioma, "Não foi possível ler o caderno. Confira o caminho e tente de novo.", "Could not read the notebook. Check the path and try again.")
+        })?;
+        Ok(crate::base64_codificar(&bytes))
+    })();
+    let _ = std::fs::remove_dir_all(&dir);
+    resultado
 }
 
 #[cfg(test)]
@@ -973,6 +1349,16 @@ mod testes {
         );
         assert!(renomear_livro_bak(&dir, "id-invalido", "quiz-secoes.json").is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn pdf_sem_decoracao_casos() {
+        assert_eq!(pdf_sem_decoracao("/c/Aula.pdf (p. 3)"), "/c/Aula.pdf");
+        assert_eq!(pdf_sem_decoracao("/c/Aula.pdf#page=3"), "/c/Aula.pdf");
+        assert_eq!(pdf_sem_decoracao("  /c/Aula #3.pdf  "), "/c/Aula #3.pdf");
+        assert_eq!(pdf_sem_decoracao("file:///c/Aula.pdf#page=2"), "/c/Aula.pdf");
+        assert!(pdf_eh_caminho("/c/Aula.PDF (p. 10)"));
+        assert!(!pdf_eh_caminho("/c/Aula.txt"));
     }
 
     #[test]
