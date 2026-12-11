@@ -617,7 +617,7 @@ fn casca_real_ligada() -> bool {
 }
 
 /// A área útil de um monitor em unidades lógicas (o `workArea` fiel).
-fn area_util(monitor: &tauri::Monitor) -> geometria::AreaUtil {
+pub(crate) fn area_util(monitor: &tauri::Monitor) -> geometria::AreaUtil {
     let escala = monitor.scale_factor();
     let wa = monitor.work_area();
     geometria::AreaUtil {
@@ -1179,6 +1179,7 @@ pub fn run() {
             config::casca_opencode_detectado,
             janela::casca_titulo,
             janela::casca_xopp_mtime,
+            janela::casca_xopp_canonico,
             janela::casca_lado_prova,
             janela::casca_sidechat_sempre_topo,
             janela::casca_sidechat_soltar,

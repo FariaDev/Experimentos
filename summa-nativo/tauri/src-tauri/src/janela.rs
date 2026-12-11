@@ -4,6 +4,7 @@
 //! link externo validado e o diálogo nativo de arquivo do "Abrir PDF…"
 //! (plugin de diálogo do Tauri, fechando a DECISÃO B.2 nº 1).
 
+use crate::geometria;
 use serde::Serialize;
 use std::path::Path;
 use tauri::{AppHandle, Manager};
@@ -70,6 +71,35 @@ pub fn casca_xopp_mtime(caminho: String) -> Option<f64> {
     mtime_de_arquivo(&caminho)
 }
 
+/// O caminho canônico (`realpath`) de um arquivo `.xopp` existente:
+/// espelho do `fs.realpathSync.native` do `authorizeXopp` fiel
+/// (`desk/xopp-authorization.cjs`). Aparar, extensão `.xopp` sem
+/// distinguir caixa, arquivo regular; qualquer falha vale `None` e o
+/// shim não autoriza nada. A admissão completa (cru + canônico no
+/// conjunto) mora no JS, que decide quando chamar.
+pub fn canonico_de_xopp(caminho: &str) -> Option<String> {
+    let caminho = caminho.trim();
+    if caminho.is_empty()
+        || !Path::new(caminho)
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("xopp"))
+    {
+        return None;
+    }
+    let canonico = std::fs::canonicalize(caminho).ok()?;
+    if !canonico.is_file() {
+        return None;
+    }
+    Some(canonico.to_string_lossy().into_owned())
+}
+
+/// Canonicalização do caderno para a autorização no shim (B.11 fatia 13,
+/// plano §B3): devolve o caminho canônico ou `null`.
+#[tauri::command]
+pub fn casca_xopp_canonico(caminho: String) -> Option<String> {
+    canonico_de_xopp(&caminho)
+}
+
 /// O sempre-no-topo do chat lateral desanexado (B.11 fatia 5): vale para a
 /// janela `mesa-sidechat` quando ela existe; devolve se achou alguma janela
 /// lateral para aplicar (ainda não aberta = false, sem erro).
@@ -115,8 +145,45 @@ pub fn casca_sidechat_soltar(
         let _ = janela.set_focus();
         return Ok(true);
     }
-    let largura = largura.filter(|v| *v >= 320.0).unwrap_or(420.0);
-    let altura = altura.filter(|v| *v >= 420.0).unwrap_or(640.0);
+    /* Tamanho e posição fiéis (B.11 fatia 13, plano §7): espelho do
+       `resolveSidechatPlacement` da 1.5.3 — salvo visível limitado,
+       fora da tela encosta à direita do primário, sem salvo encosta à
+       direita da tela da janela principal. Os bounds do JS só valem
+       completos e finitos (o `asBounds` fiel). */
+    let areas: Vec<geometria::AreaUtil> = app
+        .available_monitors()
+        .map(|monitores| monitores.iter().map(crate::area_util).collect())
+        .unwrap_or_default();
+    let indice_de = |alvo: Option<geometria::AreaUtil>| {
+        alvo.and_then(|area| areas.iter().position(|util| *util == area))
+    };
+    let primario = indice_de(
+        app.primary_monitor()
+            .ok()
+            .flatten()
+            .map(|monitor| crate::area_util(&monitor)),
+    );
+    let preferida = indice_de(
+        app.get_webview_window("principal")
+            .and_then(|janela| janela.current_monitor().ok().flatten())
+            .map(|monitor| crate::area_util(&monitor)),
+    );
+    let guardados = match (largura, altura, x, y) {
+        (Some(largura), Some(altura), Some(pos_x), Some(pos_y))
+            if largura.is_finite()
+                && altura.is_finite()
+                && pos_x.is_finite()
+                && pos_y.is_finite()
+                && largura > 0.0
+                && altura > 0.0 =>
+        {
+            Some(geometria::Limites { x: pos_x, y: pos_y, width: largura, height: altura })
+        }
+        _ => None,
+    };
+    let colocada = geometria::resolver_lateral(&areas, primario, preferida, guardados);
+    let largura = colocada.width;
+    let altura = colocada.height;
     let mut construtor = tauri::webview::WebviewWindowBuilder::new(
         &app,
         ROTULO_LATERAL,
@@ -124,9 +191,9 @@ pub fn casca_sidechat_soltar(
     )
     .title("Chat lateral")
     .inner_size(largura, altura)
-    .min_inner_size(320.0, 420.0);
-    if let (Some(x), Some(y)) = (x, y) {
-        construtor = construtor.position(x, y);
+    .min_inner_size(240.0, 240.0);
+    if let (Some(pos_x), Some(pos_y)) = (colocada.x, colocada.y) {
+        construtor = construtor.position(pos_x, pos_y);
     }
     construtor.build().map_err(|e| {
         format!(
@@ -451,6 +518,37 @@ mod testes_janela {
         assert_eq!(mtime_de_arquivo(&dir.to_string_lossy()), None);
         assert_eq!(mtime_de_arquivo(""), None);
         assert_eq!(mtime_de_arquivo("  "), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn canonico_de_xopp_exige_arquivo_xopp_existente() {
+        let dir = std::env::temp_dir().join(format!("summa-canonico-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let arq = dir.join("caderno-teste.xopp");
+        std::fs::write(&arq, b"conteudo-sintetico").unwrap();
+        /* Presente: o canônico é o `canonicalize` do SO, como o
+           `realpath` fiel; espaços ao redor são aparados. */
+        let esperado = std::fs::canonicalize(&arq).unwrap().to_string_lossy().into_owned();
+        assert_eq!(canonico_de_xopp(&format!("  {}  ", arq.to_string_lossy())), Some(esperado.clone()));
+        /* Ausente, extensão errada e diretório `.xopp` (o ramo
+           `!is_file` do irmão `mtime_de_arquivo` também): `None`. */
+        assert_eq!(canonico_de_xopp(&dir.join("nao-existe.xopp").to_string_lossy()), None);
+        let pdf = dir.join("material.pdf");
+        std::fs::write(&pdf, b"%PDF-1.7").unwrap();
+        assert_eq!(canonico_de_xopp(&pdf.to_string_lossy()), None);
+        let pasta_xopp = dir.join("pasta.xopp");
+        std::fs::create_dir_all(&pasta_xopp).unwrap();
+        assert_eq!(canonico_de_xopp(&pasta_xopp.to_string_lossy()), None);
+        assert_eq!(mtime_de_arquivo(&pasta_xopp.to_string_lossy()), None);
+        assert_eq!(canonico_de_xopp(""), None);
+        #[cfg(unix)]
+        {
+            /* Link para o arquivo: o canônico é o do alvo. */
+            let link = dir.join("atalho.xopp");
+            std::os::unix::fs::symlink(&arq, &link).unwrap();
+            assert_eq!(canonico_de_xopp(&link.to_string_lossy()), Some(esperado));
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 
