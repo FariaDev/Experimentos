@@ -862,6 +862,7 @@ pub fn run() {
             tutor::casca_tutor_http,
             tutor::casca_tutor_sse_abrir,
             tutor::casca_tutor_sse_fechar,
+            tutor::casca_tutor_perfil,
             mesa::casca_mesa_registro,
             mesa::casca_mesa_responder,
             conferir::casca_capturar_listar,
@@ -957,3 +958,4 @@ mod test_base64 {
         assert!(codificado.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'/' || b == b'='));
     }
 }
+

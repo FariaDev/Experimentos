@@ -250,8 +250,12 @@ B.3 — tutor/chat:
    fases no host + reenvio).
 9. Marca de grátis sem frases (policy/cauda) → **fechado pela B.8**
    (marca completa).
-10. Compactação manual pela metade → **fechado pela B.8**
-    (compactação por SSE com resumo entrando na conversa).
+10. Compactação manual pela metade → **fechado pela B.8, com a
+    palavra corrigida pela B.11**: a 1.5.3 compacta por SSE e NÃO
+    mostra bolha de resumo (o histórico do servidor pula o registro);
+    o porte agora faz o mesmo — par de capturas
+    `153-b11-compactacao-*` × `casca-b11-compactacao-*` nos dois temas
+    e teste de integração (RESULTADO-B11-CHAT, DECISÃO nº 1).
 11. Diálogos/cancelamentos nomeados → **fechado pela B.8 com a
     DECISÃO B.8 nº 2**: a permissão fiel é auto-recusada pelo host
     (sem diálogo, como na 1.5.3) e a interrupção foi exercitada em
@@ -388,12 +392,25 @@ são trabalho da B.11:
   B7a "vencendo hoje" sem par visual com os mesmos dados (fonte e
   identidade provadas por teste na B.10; falta o par 1.5.3 × porte
   nos dois temas) — dono: testes/B.11.
-- B8#3 injeção de imagens do `tool_end` pelo serviço; B8#4 texto de
-  instruções completo ao provedor (contrato, perfil e cerca `plot`
-  palavra por palavra) — implementar e testar com fake que produz
-  imagem e verificação das instruções enviadas. B8#6 bolha do resumo
-  de compactação: alinhar os dois fakes e mostrar o mesmo
-  comportamento dos dois lados. B8#9 catálogo MCP `mesa` completo
+- B8#3 injeção de imagens do `tool_end` pelo serviço — **[x] por
+  teste** (RESULTADO-B11-CHAT): o tradutor marca o `tool_end` com o
+  `source` sintetizado (espelho do `markedImagesOf` fiel) e o histórico
+  reinsere a bolha do assistente; testes em
+  `tests/casca-tutor-b11.test.mjs` (unidade, histórico e integração com
+  o fake produzindo a imagem) + par 1.5.3 nos dois temas
+  (`153-b11-imagem-*`, alt visível). O par do porte no alt aguarda
+  recaptura: as atuais `casca-b11-imagem-*` são do binário anterior à
+  correção do alt — dono: **testes/B.11** (bloqueio de disco no
+  RESULTADO-B11-CHAT). B8#4 texto de instruções completo ao provedor
+  (contrato, perfil e cerca `plot` palavra por palavra) — **[x]**:
+  `openCodePrompt` integral no canal real de instruções, byte-igual ao
+  da 1.5.3 nos cenários conferidos; testes B.11 com trechos integrais
+  citados por arquivo:linha + integração PUT/GET no fake. B8#6 bolha
+  do resumo de compactação — **[x]**: os dois fakes guardam o texto do
+  resumo e NENHUM dos dois lados mostra bolha (o histórico fiel pula o
+  registro); par nos dois temas dos dois lados
+  (`153-b11-compactacao-*` × `casca-b11-compactacao-*`) + integração.
+  B8#9 catálogo MCP `mesa` completo
   (faltam as ferramentas do `server.mjs` além das 7 atuais).
   B8#10 captura da prova (`roundExamId` hoje tratado como sessão
   comum).

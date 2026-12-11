@@ -520,6 +520,66 @@ fn rodar_sse(app: AppHandle, base: String, senha: String, parar: Arc<AtomicBool>
     let _ = app.emit(EVENTO_SSE_FIM, serde_json::json!({}));
 }
 
+/* Perfil de estudo das instruções (B.11, B8#4): espelho de
+   `resolveTutorContract` (tutor-contract.cjs da 1.5.3) — para cada arquivo
+   (TUTOR.md, LEARNER.md), vale o primeiro que existe entre a pasta da
+   matéria, o vault e os templates embutidos (cópias byte a byte em
+   `templates/`); acima de 64 KiB o arquivo é pulado sem cair para o
+   próximo candidato. Na aba Livre (`mesa-free`) não há contrato. */
+const ARQUIVOS_DO_CONTRATO: [&str; 2] = ["TUTOR.md", "LEARNER.md"];
+const MAX_BYTES_CONTRATO: u64 = 65536;
+const TEMPLATE_TUTOR: &str = include_str!("../templates/TUTOR.md");
+const TEMPLATE_LEARNER: &str = include_str!("../templates/LEARNER.md");
+
+/// Um arquivo do perfil resolvido, no formato que o shim compõe.
+#[derive(serde::Serialize)]
+pub struct ArquivoPerfil {
+    pub name: String,
+    pub text: String,
+}
+
+/// Resolve o perfil: `curso_dir` e `vault` vazios são ignorados, como no fiel.
+pub fn resolver_perfil_tutor(course_id: &str, curso_dir: &str, vault: &str) -> Vec<ArquivoPerfil> {
+    if course_id == "mesa-free" {
+        return Vec::new();
+    }
+    let mut perfil = Vec::new();
+    for nome in ARQUIVOS_DO_CONTRATO {
+        let template = if nome == "TUTOR.md" { TEMPLATE_TUTOR } else { TEMPLATE_LEARNER };
+        let mut escolhido: Option<Option<String>> = None;
+        for dir in [curso_dir, vault] {
+            if dir.is_empty() {
+                continue;
+            }
+            let caminho = std::path::Path::new(dir).join(nome);
+            if caminho.is_file() {
+                let tamanho = std::fs::metadata(&caminho).map(|m| m.len()).unwrap_or(u64::MAX);
+                escolhido = Some(if tamanho > MAX_BYTES_CONTRATO {
+                    None
+                } else {
+                    std::fs::read_to_string(&caminho).ok()
+                });
+                break;
+            }
+        }
+        let texto = match escolhido {
+            Some(texto) => texto,
+            None => Some(template.to_string()),
+        };
+        if let Some(texto) = texto {
+            perfil.push(ArquivoPerfil { name: nome.to_string(), text: texto });
+        }
+    }
+    perfil
+}
+
+/// Perfil de estudo (TUTOR.md/LEARNER.md) para as instruções da sessão:
+/// o shim recebe só `{name, text}`, como o `studyProfile()` fiel.
+#[tauri::command]
+pub fn casca_tutor_perfil(course_id: String, course_dir: String, vault_path: String) -> Vec<ArquivoPerfil> {
+    resolver_perfil_tutor(&course_id, &course_dir, &vault_path)
+}
+
 #[cfg(test)]
 mod test_tutor {
     use super::*;
@@ -553,6 +613,16 @@ mod test_tutor {
     #[test]
     fn autorizacao_eh_basica_do_usuario_fixo() {
         assert_eq!(autorizacao_basica("segredo"), format!("Basic {}", crate::base64_codificar(b"opencode:segredo")));
+    }
+
+    #[test]
+    fn perfil_sem_pasta_cai_para_os_templates_e_livre_nao_tem_contrato() {
+        let perfil = resolver_perfil_tutor("curso-b1", "", "");
+        assert_eq!(perfil.len(), 2);
+        assert_eq!(perfil[0].name, "TUTOR.md");
+        assert!(perfil[0].text.starts_with("# Contrato"));
+        assert_eq!(perfil[1].name, "LEARNER.md");
+        assert!(resolver_perfil_tutor("mesa-free", "", "").is_empty());
     }
 
     #[test]
