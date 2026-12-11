@@ -34,6 +34,24 @@ pub struct ConfigInicial {
     /// app sem capabilities não concede — ver updater-teste/).
     pub versao_app: String,
     pub debug: bool,
+    /// Etapa B.1: `SUMMA_NATIVO_CASCA=1` abre a casca real (casca.html).
+    pub casca_real: bool,
+    /// Pasta isolada da config da casca (nunca a real da Summa).
+    pub casca_dir: String,
+}
+
+/// Pasta isolada da casca B.1: `SUMMA_NATIVO_CASCA_DIR` ou o padrão em
+/// `~/Library/Caches/summa-nativo/casca-b1`. Criada se não existir.
+fn dir_casca() -> String {
+    let dir = std::env::var("SUMMA_NATIVO_CASCA_DIR")
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+        .unwrap_or_else(|| {
+            let casa = std::env::var("HOME").unwrap_or_else(|_| "/tmp".to_string());
+            format!("{casa}/Library/Caches/summa-nativo/casca-b1")
+        });
+    let _ = std::fs::create_dir_all(&dir);
+    dir
 }
 
 struct EstadoConfig(Mutex<ConfigInicial>);
@@ -61,7 +79,40 @@ fn ler_config_inicial() -> ConfigInicial {
         atualizar_instalar: std::env::var("SUMMA_NATIVO_ATUALIZAR_INSTALAR").as_deref() == Ok("1"),
         versao_app: String::new(),
         debug: std::env::var("SUMMA_NATIVO_DEBUG").as_deref() == Ok("1"),
+        casca_real: std::env::var("SUMMA_NATIVO_CASCA").as_deref() == Ok("1"),
+        casca_dir: dir_casca(),
     }
+}
+
+/// Lê a config isolada da casca (B.1): pasta + `estado.json` se existir.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConfigCasca {
+    pub dir: String,
+    pub estado_json: Option<String>,
+}
+
+#[tauri::command]
+fn casca_config() -> ConfigCasca {
+    let dir = dir_casca();
+    let estado_json = std::fs::read_to_string(format!("{dir}/estado.json")).ok();
+    ConfigCasca { dir, estado_json }
+}
+
+/// Grava o estado da casca na pasta isolada (B.1). Recusa JSON inválido ou
+/// grande demais dizendo o tamanho recebido e o limite esperado.
+#[tauri::command]
+fn casca_gravar_estado(estado_json: String) -> Result<(), String> {
+    const LIMITE: usize = 1_000_000;
+    if estado_json.len() > LIMITE || serde_json::from_str::<serde_json::Value>(&estado_json).is_err() {
+        return Err(format!(
+            "casca_gravar_estado: recebido {} bytes; esperado JSON válido de até {LIMITE} bytes.",
+            estado_json.len()
+        ));
+    }
+    let dir = dir_casca();
+    std::fs::write(format!("{dir}/estado.json"), estado_json)
+        .map_err(|e| format!("casca_gravar_estado: escrita falhou: {e}"))
 }
 
 #[tauri::command]
@@ -262,7 +313,9 @@ pub fn run() {
             emitir_evento,
             registrar_log,
             verificar_atualizacao,
-            instalar_atualizacao
+            instalar_atualizacao,
+            casca_config,
+            casca_gravar_estado
         ])
         .run(tauri::generate_context!())
         .expect("erro ao rodar o app Tauri");

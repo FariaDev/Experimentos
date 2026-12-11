@@ -16,7 +16,11 @@
     "test:atualizador": "node updater-teste/executar.mjs"
   },
   "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
     "@tauri-apps/api": "^2.0.0",
+    "chart.js": "^4.6.2",
     "dompurify": "^3.5.1",
     "katex": "^0.19.1",
     "marked": "^18.4.0",
