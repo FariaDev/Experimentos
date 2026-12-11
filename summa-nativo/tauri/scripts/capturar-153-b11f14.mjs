@@ -255,6 +255,18 @@ async function pidDoElectron(/** @type {number} */ pidPai) {
   return pid;
 }
 
+/** Foto da maior janela do pid do Electron no destino dado (fatia 14B:
+    uma foto por gesto, logo após o gesto liquidar). */
+async function fotografarJanelaPorGesto(/** @type {number} */ pidElectron, /** @type {string} */ destinoFoto) {
+  const janelas = await execFileP('swift', [path.join(RAIZ_SCRIPTS, 'janelas.swift'), String(pidElectron)]);
+  const maior = String(janelas.stdout).trim().split('\n').filter(Boolean)
+    .map((linha) => { const p = linha.trim().split(/\s+/); const g = (p[1] || '').split(','); return {wid: p[0], area: Number(g[2]) * Number(g[3])}; })
+    .sort((a, b) => b.area - a.area)[0];
+  if (!maior) throw new Error('nenhuma janela do pid na lista');
+  await execFileP('screencapture', ['-x', '-o', '-l', maior.wid, destinoFoto]);
+  console.log(`foto-janela: ${destinoFoto}`);
+}
+
 /** Clica Estudar > Conferir GeoGebra na barra de menus do SO (coords reais). */
 async function clicarItemDeMenu(/** @type {number} */ pidPai) {
   const pid = await pidDoElectron(pidPai);
@@ -350,6 +362,11 @@ try {
 
   const liquidou1 = await esperarLiquidar(principal.ws);
   console.log(`turno do atalho liquidou: ${liquidou1 ? 'sim' : 'NÃO'}`);
+  // Fatia 14B: foto própria do gesto do atalho (1 bolha), logo após liquidar.
+  if (bolhas >= 1) {
+    await esperar(800);
+    await fotografarJanelaPorGesto(pidElectron, path.join(CAPTURAS, `153-${tema}-janela-atalho.png`));
+  }
 
   // Gesto 2: o clique real no item de menu Estudar > Conferir GeoGebra.
   let cliqueMenu = '';
@@ -374,15 +391,10 @@ try {
   await esperarLiquidar(principal.ws);
   await esperar(1200);
 
-  // Foto da janela: applet com a construção e as bolhas das conferências.
-  const janelas = await execFileP('swift', [path.join(RAIZ_SCRIPTS, 'janelas.swift'), String(pidElectron)]);
-  const maior = String(janelas.stdout).trim().split('\n').filter(Boolean)
-    .map((linha) => { const p = linha.trim().split(/\s+/); const g = (p[1] || '').split(','); return {wid: p[0], area: Number(g[2]) * Number(g[3])}; })
-    .sort((a, b) => b.area - a.area)[0];
-  if (!maior) throw new Error('nenhuma janela do pid na lista');
-  const destinoFoto = path.join(CAPTURAS, `153-${tema}-janela.png`);
-  await execFileP('screencapture', ['-x', '-o', '-l', maior.wid, destinoFoto]);
-  console.log(`foto-janela: ${destinoFoto}`);
+  // Fatia 14B: foto própria do gesto do menu (estado pós-clique, com as
+  // bolhas acumuladas da sessão). A -janela.png da fatia 14 fica intacta
+  // no repositório; esta é o arquivo por gesto pedido na revisão.
+  await fotografarJanelaPorGesto(pidElectron, path.join(CAPTURAS, `153-${tema}-janela-menu.png`));
 } finally {
   await derrubar();
   const linhas = log.join('').split('\n').filter((l) => /ggb|Geogebra|45:/i.test(l));

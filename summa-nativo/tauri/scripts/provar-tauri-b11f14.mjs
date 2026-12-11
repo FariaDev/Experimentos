@@ -23,7 +23,10 @@ const BASE_PROVA = '/tmp/summa-b11f14-prova';
 const BASE = path.join(BASE_PROVA, `tauri-${tema}`);
 const CAPTURAS = path.join(RAIZ_PORT, 'capturas-prova-b11f14');
 const APP_NOVO = path.join(BASE, 'SummaTauriB11F14.app');
-const BUNDLE = path.join(
+// Fatia 14B: SUMMA_B11F14_BUNDLE aponta para a cópia salva do bundle
+// recém-construído — o target é compartilhado e outros agentes
+// reconstruem por cima entre o build e a prova (medido nesta sessão).
+const BUNDLE = process.env.SUMMA_B11F14_BUNDLE || path.join(
   process.env.HOME || '', 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos',
   'Summa Nativo Tauri.app',
 );
@@ -177,6 +180,11 @@ try {
   console.log(`gesto cmdshift 5: ${String(gesto.stdout || gesto.stderr || '').trim().split('\n')[0]}`);
   const atalhoOk = await esperarMarco(/atalho-ok/, 60000);
   console.log(`atalho ⌘⇧G gerou a captura: ${atalhoOk ? 'sim' : 'NÃO'}`);
+  // Fatia 14B: foto própria do gesto do atalho (1 bolha), logo após o marco.
+  if (atalhoOk) {
+    await esperar(1200);
+    await fotografarJanela(filho.pid, path.join(CAPTURAS, `tauri-${tema}-janela-atalho.png`));
+  }
 
   // Gesto 2: o clique real no item de menu Estudar > Conferir GeoGebra.
   const prontaMenu = await esperarMarco(/pronta-menu/, 60000);
@@ -194,7 +202,24 @@ try {
   }
   await esperarMarco(/sondaGgb14.+fim/, 30000);
   await esperar(1500);
-  await fotografarJanela(filho.pid, path.join(CAPTURAS, `tauri-${tema}-janela.png`));
+  // Fatia 14B: foto própria do gesto do menu (estado pós-clique). A
+  // -janela.png da fatia 14 fica intacta no repositório.
+  await fotografarJanela(filho.pid, path.join(CAPTURAS, `tauri-${tema}-janela-menu.png`));
+  // Fatia 14B: salva os PNGs das bolhas gravados pela sonda no runtime
+  // isolado (sonda-b11f14b-<gesto>.kept.json) como arquivos por gesto.
+  for (const rotulo of ['atalho', 'menu']) {
+    const origem = path.join(runtime, 'ggb-kept', `sonda-b11f14b-${rotulo}.kept.json`);
+    try {
+      const itens = JSON.parse(readFileSync(origem, 'utf8'));
+      const b64 = itens[0]?.b64;
+      if (typeof b64 !== 'string' || !b64) throw new Error('sem b64 no primeiro item');
+      const destino = path.join(CAPTURAS, `tauri-${tema}-${rotulo}.png`);
+      writeFileSync(destino, Buffer.from(b64, 'base64'));
+      console.log(`png-sonda ${rotulo}: ${destino} bytes=${Buffer.byteLength(b64, 'base64')}`);
+    } catch (erro) {
+      console.log(`png-sonda ${rotulo} FALHOU: ${erro instanceof Error ? erro.message : String(erro)} (origem ${origem})`);
+    }
+  }
 } finally {
   await derrubar();
   const linhas = `${lerDeskLog()}\n${log.join('')}`.split('\n')
