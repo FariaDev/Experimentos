@@ -31,15 +31,28 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
     aba real web+offline mesa-ggb:// (pack 5.4.938.0, URL 1.5.3 da 404),
     comandos A/B/reta e snapshot/restore provados lado a lado; 9
     DECISÃOs no RESULTADO-B4.md. Regressão do agente 48/48+11/11+8/8+3/3.
-  - B.5 Conferir: a lançar (captura da janela do Xournal++).
+  - B.5 Conferir: MESCLADA (0b5b627+8f593d6+0b576b9+884b708, merge
+    b1fc0d8): botão/atalhos listam e capturam a janela real do
+    Xournal++ via ScreenCaptureKit em Rust, anexam à bandeja com o
+    mesmo toast, lado a lado claro/escuro; 9 DECISÃOs no
+    RESULTADO-B5.md. Regressão do agente 58/58+13/13+8/8+3/3.
+  - Correções do orquestrador pós-B.4: ponte do GeoGebra valida a
+    fonte e usa origem-alvo explícita (f255a42); destinos das 36
+    diferenças no PARIDADE.md (7d1f0d2); gerador do shim normaliza
+    CRLF→LF (5dcb4ea, falha windows do CI run 48697844917).
+  - Publicação (decisão do Lucas, opção A): repo FariaDev/Experimentos
+    PÚBLICO, branch summa-nativo/fase-1 enviada (18ce93f). Gitleaks
+    no delta pós-auditoria: 0 findings; chave do atualizador fora do
+    git (0600 em ~/Library/Caches). CI run 48697844917: linux OK com
+    artefato, windows FALHOU (CRLF do gerador), macos CANCELADO sem
+    runner (2 s). Suíte do orquestrador no merge pré-B.5 e no merge
+    b1fc0d8: npm 48/48→58/58, cargo 11/11→13/13, janela 8/8,
+    atualizador 3/3.
 
 ## Subagente ativo
 
-- B.5 (Conferir): task `393fbc82-cf2f-4f03-ada7-c8bb90d25f62`,
-  worktree `/Users/would/.t3/worktrees/Experimentos/t3-b95bcb9f-879cb8ee4f1b0599`,
-  branch `t3/summa-nativo-b5-conferir`, a partir de `073035e`. Escopo:
-  fluxo Conferir fiel (captura da janela do Xournal++ via Rust;
-  substituta nomeada se o app não existir), lado a lado, RESULTADO-B5.md.
+- (nenhum neste instante; próximo lançamento é a B.6 config/i18n
+  assim que o push do lote B.5+CRLF disparar o CI.)
 
 ## Próximos passos (Etapa B, na ordem do inventário)
 
