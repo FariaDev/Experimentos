@@ -45,7 +45,18 @@ resto 58).
   (`tauri/RESULTADO-B11-FATIA4.md`, DECISÃOs B.11 nº 17 e nº 19) —
   falta a prova com 2 monitores e o GUI Win/Linux (dono:
   verificação final (Lucas/máquina); o build do CI prova a
-  compilação, não o GUI).
+  compilação, não o GUI). Ponto novo do Duet (20:25 UTC): o tamanho
+  inicial da janela difere — porte abre no tamanho estático da
+  config (1600×1020, cortado pelo SO para 1600×803 nesta tela) e a
+  1.5.3 restaura os bounds salvos pelo `placeWindow`
+  (`desk/lib.cjs:64`: bounds visíveis voltam como estão; sem eles,
+  offset 20,20 e clamp na área útil menos 40), que nas capturas da
+  fatia 14b eram 1192×763. As constantes coincidem (máx. 1600×1020,
+  mín. 900×650), mas falta ao porte a semântica de colocar/restaurar
+  e persistir os bounds. Dono: fatia janela (implementar o
+  equivalente ao `placeWindow` e recapturar pares com a mesma
+  janela lógica); nenhum item visual fecha `[x]` com par de
+  tamanhos lógicos diferentes.
 
 ## Leitor de PDF (B.2 em diante)
 
@@ -160,16 +171,24 @@ resto 58).
   .../tauri/LAWS.bend`): defeito do bend no Windows, não lei caída.
   Contorno no workflow: `PROVAS_TOLERAR_FALHA=1` só no passo do
   Windows (aviso na saída, exit 0); macOS/Linux seguem estritos com
-  `REQUIRE_BEND=1`. Segue `[~]` até o Duet julgar a DECISÃO nº 1-b
-  (tolerância só-Windows × outra via) — pela condição do Duet, só
-  vira `[x]` com `ALL PROOFS CHECK` nos três SOs. Dono: verificação
-  final / bend upstream. Localmente as provas rodam verdes
+  `REQUIRE_BEND=1`. DECISÃO nº 1-b aceita de forma provisória pelo
+  Duet (20:25 UTC): a tolerância vale só no passo do Windows, com
+  aviso, e o item segue `[~]` — correção de texto ao registro
+  anterior: o run `48852286515` só tem sucesso no Windows por causa
+  da tolerância (macOS/Linux imprimem `ALL PROOFS CHECK` de
+  verdade). Próximo passo de baixo custo, dono fatia bend-CI:
+  patch local pinado no checkout do bend no CI (normalizar o
+  realpath/dirname para aceitar `\` em `bend2/bend.ts`, sem tocar
+  no upstream); se o Windows imprimir `ALL PROOFS CHECK` com o
+  patch, remover a tolerância, ligar `REQUIRE_BEND` nos três SOs e
+  o item vira `[x]` com os três logs; se não der, dono "bend
+  upstream". Localmente as provas rodam verdes
   (`ALL PROOFS CHECK`).
 
 ## GeoGebra (parte GeoGebra)
 
 - [x] Fatia: Suíte web no WKWebView (iframe) nos dois temas.
-- [x] Quadro real da casca com os mesmos comandos e atalhos. Comandos
+- [~] Quadro real da casca com os mesmos comandos e atalhos. Comandos
   provados na B.4 (aba, construir A/B/reta pela API, snapshot, restore);
   B.8 pôs o produtor do `onGgbOpen` (tutor abre o GeoGebra pela ponte,
   `ggbTutorRun`); atalhos de menu (`CmdOrCtrl+Shift+G`,
@@ -177,7 +196,12 @@ resto 58).
   temas na B.11 fatia 14 (`tauri/RESULTADO-B11-FATIA14.md`,
   `tauri/capturas-prova-b11f14/`): ⌘⇧G real e clique no item de menu
   produzem a bolha com a figura e o prompt ao tutor, como na 1.5.3.
-- [x] PB offline `mesa-ggb://` e snapshot/figuras (mesmo regime da 1.5.3).
+  Voltou a `[~]` pela revisão do Duet (20:25 UTC): as fotos de janela
+  da fatia 14b têm tamanhos lógicos diferentes dos dois lados (porte
+  1600×803 × fiel 1192×763) e nenhum item visual fecha `[x]` com par
+  de tamanhos diferentes. Dono: fatia janela (mesma janela lógica dos
+  dois lados na recaptura).
+- [~] PB offline `mesa-ggb://` e snapshot/figuras (mesmo regime da 1.5.3).
   Offline e snapshot provados na B.4 nos dois modos; figuras via
   `ggbShot` provadas em WKWebView real dos dois lados na B.11 fatia 14
   (imagem da figura A/B/reta medida dentro do WKWebView no porte e
@@ -187,8 +211,12 @@ resto 58).
   bolha do porte salvo e comparado byte a byte com o da fiel — os
   exports **diferem por enquadramento** (porte 1692×1370 só o gráfico,
   `e008fda9…`; fiel 1602×1294 vista inteira com painel Álgebra,
-  `a95cdb1a…`), a decisão B.4 nº 2; diferença visível registrada para
-  julgamento, sem fechar item novo por conta própria.
+  `a95cdb1a…`), a decisão B.4 nº 2. DECISÃO nº 6 **não aceita** pelo
+  Duet (20:25 UTC): o porte tem de exportar a vista inteira do applet
+  como a 1.5.3 (painel Álgebra, mesmo enquadramento e eixo x) — dono
+  fatia de produto do enquadramento, com comparação byte a byte ou
+  par nos dois temas. O item volta a `[~]` também pelo par de
+  tamanhos lógicos diferentes da fatia 14b.
 
 ## Conferir (parte Conferir)
 
@@ -502,10 +530,16 @@ revisão somente-leitura do diff (achados B1–B4 em
 da fatia 18 (2026-12-11): **47 `[x]`, 17 `[~]`, 0 `[ ]`** — os dois
 itens GeoGebra fecharam na fatia 14, o item do bend no CI virou `[~]`,
 e entraram três `[~]` novos das respostas do Duet às DECISÃOs nº 2, 3
-e 4 da fatia 17 (no fim desta seção):
-checkboxes das seções de área mais os sub-itens nomeados desta
-seção, cada item uma vez, atribuído à parte de origem (o sidechat
-conta uma só vez, na B.11). B8#9 e o sidechat voltaram a `[~]`
+e 4 da fatia 17 (no fim desta seção). Atualização das respostas do
+Duet de 20:25 UTC: **45 `[x]`, 19 `[~]`, 0 `[ ]`** — os dois itens
+GeoGebra voltaram a `[~]` (DECISÃO nº 6 do enquadramento não aceita;
+pares da fatia 14b com tamanhos lógicos diferentes dos dois lados);
+o item do bend segue `[~]` (tolerância Windows aceita de forma
+provisória, patch do bend no CI como próximo passo); o tamanho
+inicial da janela entrou como ponto dono fatia janela no item de
+geometria. Contagem por checkboxes das seções de área mais os
+sub-itens nomeados desta seção, cada item uma vez, atribuído à parte
+de origem (o sidechat conta uma só vez, na B.11). B8#9 e o sidechat voltaram a `[~]`
 pela revisão do Duet de 14:25 UTC (dependem das DECISÃOs nº 6–10,
 27 e 28 e do chip/pino visíveis). B7#2 voltou a `[~]` pelo bookkeeping
 da revisão do Duet de 12:30 UTC até a fatia 7 produzir o par fiel;
