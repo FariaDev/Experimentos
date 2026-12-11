@@ -166,6 +166,10 @@ ida-e-volta do serve (`/prompt` de correção e `POST /message`).
   onde o fake de integração morar; testes npm em
   `casca-prova-fake-b11f6.test.mjs` cobrem o contrato).
   Visível: sim (painel/captura/resultado nos dois lados).
+  Resolvido na fatia 9 da B.11: os fakes moram no repo em
+  `summa-nativo/tauri/testes-fakes/` (byte-idênticos aos do cache;
+  hashes e prova sem cache no `RESULTADO-B11-FATIA9.md`), com
+  `SUMMA_NATIVO_FAKE_OPENCODE` por cima do default do repo.
 
 ## 6. Limites honestos
 
