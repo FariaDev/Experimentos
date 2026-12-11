@@ -669,7 +669,17 @@ são trabalho da B.11:
   único lá, e porta multi-curso se não for; B15 sonda GUI volta ao
   diff ou teste automático equivalente (captura sozinha não basta);
   B8 ganha par nos dois temas com um caso em que o `blob:` aparece
-  de fato.
+  de fato. Fatia dos parciais pós-11 entregue
+  (`tauri/RESULTADO-B11-FATIA-B14B15B16B8.md`): B16 porta a loja em
+  memória de turnos com o mesmo fluxo provado dos dois lados em teste;
+  B14 provou multi-curso na 1.5.3 (`boot-host.mts:260`,
+  `course-state-host.cjs:148`) e o escopo passou a usar o curso aberto
+  do estado; B15 restaurou a sonda GUI do clique (`revisao11` no boot +
+  script que reprova sem o marco `true`); B8 ganhou o par com
+  `<img src="blob:…">` de verdade nos dois temas — e a prova achou e
+  corrigiu um defeito real do ramo (fetch de `blob:` barrado pela CSP
+  no WKWebView; leitura por img+canvas). Julgamento dos Duet na revisão
+  do merge; B8#9 segue `[~]` até lá.
   B8#10 captura da prova — **[x]** (fatias 2 e 6): sessão nova com
   `roundExamId` abre a rodada escopada (`eligible + start` fiel),
   `generate` pergunta ao tutor isolado em estágios, `capture` registra
