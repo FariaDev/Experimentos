@@ -208,15 +208,15 @@ test('init com tutor ligado anuncia o binário do fake e a sessão local', async
 
 test('connect devolve estado, modelos, níveis e sessão nos formatos do host real', async () => {
   const resultado = await desk.connect('identidade-x');
-  assert.equal(resultado.state.model.provider, 'opencode');
-  assert.equal(resultado.state.model.id, 'deepseek-v4.1-flash-free');
+  assert.equal(resultado.state.model, null); // B.8: sem seleção salva, chip nasce desligado
+  assert.equal(resultado.models[0].id, 'deepseek-v4.1-flash-free');
   assert.equal(resultado.models.length, 2);
-  assert.deepEqual(resultado.levels, ['default', 'low', 'high']);
-  assert.equal(resultado.session, 'summa-nativo-b3');
-  assert.equal(resultado.sessions[0].path, 'summa-nativo-b3');
+  assert.deepEqual(resultado.levels, []); // B.8: sem seleção, sem níveis (chip desligado)
+  assert.equal(resultado.session, 'tutor/ses_local_1'); // B.8: path da sessão, como o host real
+  assert.equal(resultado.sessions[0].path, 'tutor/ses_local_1');
   assert.deepEqual(resultado.messages, []);
   assert.equal(resultado.capabilities.contextUsage, true);
-  assert.equal(resultado.capabilities.retryLastTurn, false);
+  assert.equal(resultado.capabilities.retryLastTurn, true); // B.8 nº 8
   assert.ok(comandosTutor.some(([c]) => c === 'casca_tutor_subir'));
 });
 
@@ -228,17 +228,17 @@ test('prompt aceito abre o turno no ouvinte onEvent e devolve streaming', async 
   assert.deepEqual(retorno, {streaming: true});
   assert.equal(vistos[0]?.type, 'agent_start');
   assert.equal(vistos[0]?.runId, 'tentativa-1');
-  assert.equal(vistos[0]?.conversationId, 'summa-nativo-b3');
+  assert.equal(vistos[0]?.conversationId, 'tutor/ses_local_1'); // B.8: id dinâmico da sessão corrente
   const http = comandosTutor.find(([c, a]) => c === 'casca_tutor_http' && a.rota.endsWith('/prompt'));
-  assert.equal(JSON.parse(http[1].corpo).text, 'Explique.');
-  assert.ok(globalThis.window.__deskChamadasBoot.some((l) => l.includes('STUB desk.prompt.refs')));
+  assert.ok(JSON.parse(http[1].corpo).text.includes('Explique.')); // B.8: texto vai dentro do prompt montado
+  assert.ok(JSON.parse(http[1].corpo).text.includes('/tmp/x.pdf')); // B.8: refs do PDF entram de verdade no prompt
 });
 
 test('status e provedores têm formato completo (nunca undefined para o renderer)', async () => {
   const status = await desk.opencodeStatus();
   assert.equal(status.saved, false);
   assert.equal(typeof status.authFile.display, 'string');
-  assert.equal(status.model, 'deepseek-v4.1-flash-free');
+  assert.equal(status.model, ''); // B.8: config sem modelo salvo (B.3 nº 17)
   const provedores = await desk.opencodeProviders();
   assert.equal(provedores.state, 'ready');
   assert.deepEqual(provedores.providers.map((p) => p.id), ['openai', 'xai']);

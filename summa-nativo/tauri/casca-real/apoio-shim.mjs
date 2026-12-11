@@ -5,7 +5,7 @@
    para ele caber no teto de linhas. Funções de fiação: quem chama entra
    por parâmetro. */
 import {providerView} from './src/opencode-providers-state.mjs';
-import {DESCRITOR_TUTOR, SESSAO_TUTOR} from './tutor-fake.mjs';
+import {converterHistoricoTutor, MSG_COMPACTACAO_FALHOU} from './tutor-fake.mjs';
 
 /**
  * Ponte do contrato de medição: as marcas `summa:*` do renderer real
@@ -102,6 +102,145 @@ export function instalarReescritaPdfjs(registrarReal) {
   }
 }
 
+/** O prompt base publicado no canal de instruções (DECISÃO B.8 nº 4: o texto
+ *  integral do `deskBasePrompt` do host real fica para a etapa do host de
+ *  prompt; aqui vão o papel e as ferramentas `mesa` do recorte). */
+const TEXTO_INSTRUCOES_MESA =
+  'Você é o tutor da Summa, na Mesa de estudo. Responda no idioma do aluno, ' +
+  'com calma e clareza, ajudando-o a raciocinar em vez de apenas dar a resposta.\n\n' +
+  'Ferramentas da Mesa à sua disposição nesta conversa:\n' +
+  '- geogebra: constrói e mostra figuras no GeoGebra (comando, estado ou captura);\n' +
+  '- quiz e perguntar: mostram cartões ao aluno;\n' +
+  '- salvar_nota: salva uma nota no curso;\n' +
+  '- previsualizar_atividade e criar_atividade: quadros interativos medidos antes de publicar;\n' +
+  '- ver_peca: lê uma peça publicada.\n' +
+  'Quando o aluno pedir uma ferramenta, use-a na mesma resposta.\n';
+
+/** @param {unknown} valor @returns {string} */
+function umaLinha(valor) {
+  return typeof valor === 'string' ? valor.replace(/[\r\n\u2028\u2029]+/g, ' ').trim() : '';
+}
+
+/** @param {unknown} valor @returns {number} bytes UTF-8 sem Buffer (navegador) */
+function tamanhoUtf8(valor) {
+  const texto = String(valor || '');
+  let total = 0;
+  for (const caractere of texto) {
+    const codigo = caractere.codePointAt(0) || 0;
+    total += codigo < 0x80 ? 1 : codigo < 0x800 ? 2 : codigo < 0x10000 ? 3 : 4;
+  }
+  return total;
+}
+
+/** Padrão de referência aberta no formato do OpenCode (`studycontext.cjs`). */
+function formatarRef(caminho, pagina) {
+  const at = Math.max(1, Math.trunc(Number(pagina)) || 1);
+  return `${umaLinha(caminho)} (p. ${at})`;
+}
+
+/**
+ * O bloco de contexto da Mesa do turno (`buildStudyContext` da 1.5.3, no
+ * recorte com acesso aqui: referências abertas e captura de imagem; curso,
+ * exercício ativo e rascunho ficam de fora — DECISÃO B.8 nº 5). Sem captura
+ * nova e com o contexto igual ao do turno anterior da sessão, o bloco não
+ * volta (a regra nº 1 do núcleo).
+ * @param {any} payload o envio do renderer
+ * @param {string} chaveAnterior a chave do último envio da sessão
+ * @returns {{bloco: string, chave: string}}
+ */
+function blocoDeContexto(payload, chaveAnterior) {
+  const refs = (Array.isArray(payload?.refs) ? payload.refs : [])
+    .slice(0, 2)
+    .filter((/** @type {any} */ ref) => ref && typeof ref.path === 'string' && ref.path)
+    .map((/** @type {any} */ ref) => formatarRef(ref.path, ref.page));
+  const imagens = Array.isArray(payload?.images) ? payload.images : [];
+  const captura = imagens.find((/** @type {any} */ imagem) => imagem && typeof imagem.capturedAt === 'number');
+  /** @type {{time: string, exercise: string, matches: boolean, app: string} | null} */
+  let fatoCaptura = null;
+  if (captura) {
+    let hora = '';
+    try { hora = new Date(captura.capturedAt).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'}); } catch { hora = ''; }
+    if (hora) {
+      const exercicio = umaLinha(captura.exercise);
+      const app = umaLinha(captura.app).slice(0, 120);
+      fatoCaptura = {time: hora, exercise: exercicio, matches: exercicio === '', app};
+    }
+  }
+  const chave = JSON.stringify([refs, fatoCaptura ? 'captura' : '']);
+  if (!refs.length && !fatoCaptura) return {bloco: '', chave};
+  if (!fatoCaptura && chave === chaveAnterior) return {bloco: '', chave};
+  const linhas = ['[Contexto da Mesa]'];
+  if (refs.length) {
+    linhas.push('- referências abertas na mesa (abertas, não lidas por você):');
+    for (const ref of refs) linhas.push(`  · ${ref}`);
+  }
+  if (fatoCaptura) {
+    const janela = fatoCaptura.app && fatoCaptura.app !== 'Xournal++' ? `janela de ${fatoCaptura.app}` : 'janela do Xournal++';
+    linhas.push(`captura desta mensagem: ${janela} às ${fatoCaptura.time}, do exercício ${fatoCaptura.exercise}`);
+  }
+  return {bloco: linhas.join('\n'), chave};
+}
+
+/**
+ * O bloco dos PDFs anexados (`buildPdfAttachments` da 1.5.3): caminho e
+ * total de páginas; o conteúdo não viaja na mensagem.
+ * @param {any} payload @returns {string}
+ */
+function blocoDePdfs(payload) {
+  const pdfs = (Array.isArray(payload?.pdfs) ? payload.pdfs : [])
+    .filter((/** @type {any} */ pdf) => pdf && typeof pdf.path === 'string' && pdf.path)
+    .slice(0, 4);
+  if (!pdfs.length) return '';
+  const linhas = ['[PDFs anexados a esta mensagem]'];
+  for (const pdf of pdfs) {
+    const total = Math.max(1, Math.trunc(Number(pdf.pages)) || 1);
+    linhas.push(`  · ${umaLinha(pdf.name) || umaLinha(pdf.path)} (${total} ${total === 1 ? 'página' : 'páginas'}) — ${umaLinha(pdf.path)}`);
+  }
+  linhas.push('Leia com mesa_ler_pdf, página a página. O arquivo não está nesta mensagem.');
+  return linhas.join('\n');
+}
+
+/** As instruções `@` aceitas e o bloco delas (`mentionBlock` da 1.5.3). */
+const INSTRUCOES_MENCAO = {
+  geogebra: 'O aluno pediu a ferramenta geogebra: use-a nesta resposta, em vez de só descrever a construção.',
+  atividade: 'O aluno pediu uma atividade: use a ferramenta criar_atividade com kind "atividade" nesta resposta, para ele prever e conferir.',
+  visualizar: 'O aluno pediu uma visualização: use a ferramenta criar_atividade com kind "visualizacao" nesta resposta.',
+  pdf: 'O aluno pediu um PDF: use a ferramenta criar_pdf nesta resposta.',
+};
+
+/**
+ * O bloco da pergunta sobre uma peça (`pieceAskBlock` da 1.5.3): a peça já
+ * publicada entra como contexto nomeado, sem reenviar o conteúdo.
+ * @param {any} payload @returns {string}
+ */
+function blocoDePeca(payload) {
+  const pedido = payload?.pieceAsk;
+  if (!pedido || typeof pedido !== 'object') return '';
+  const titulo = umaLinha(pedido.title);
+  const id = umaLinha(pedido.id);
+  const tipo = umaLinha(pedido.kind) || 'atividade';
+  if (!titulo && !id) return '';
+  return `\n\n[Peça publicada na Mesa: ${titulo || id} (${tipo})]\nO aluno pergunta sobre a peça acima, já mostrada na conversa. Responda sobre ela; só crie outra se ele pedir.`;
+}
+
+/**
+ * As partes de arquivo do envio (`encodePromptImages` da 1.5.3): cada imagem
+ * do renderer vira `{type:'file', mime, url}` com o data URL de verdade.
+ * @param {any} payload @returns {Array<{type: string, mime: string, url: string}>}
+ */
+function partesDeImagem(payload) {
+  const imagens = Array.isArray(payload?.images) ? payload.images : [];
+  /** @type {Array<{type: string, mime: string, url: string}>} */
+  const partes = [];
+  for (const imagem of imagens) {
+    const url = typeof imagem?.dataUrl === 'string' ? imagem.dataUrl : '';
+    const casamento = /^data:([^;,]+);base64,/.exec(url);
+    if (!casamento) continue;
+    partes.push({type: 'file', mime: casamento[1], url});
+  }
+  return partes;
+}
+
 /**
  * Métodos `desk.*` do tutor fake (B.3) para espalhar no objeto do shim:
  * cada um só é real com o fake ligado; desligado, devolve o stub nomeado
@@ -112,35 +251,164 @@ export function instalarReescritaPdfjs(registrarReal) {
  *   garantirTutor: () => Promise<void>, tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>,
  *   lerCatalogoTutor: () => Promise<Array<Record<string, any>>>,
  *   selecaoCorrenteTutor: (m: Array<Record<string, any>>) => Promise<any>,
+ *   definirSelecaoTutor: (selecao: string) => Promise<void>,
  *   niveisTutor: (m: Array<Record<string, any>>) => string[],
  *   estadoTutor: (m: Array<Record<string, any>>) => Record<string, unknown>,
  *   usoTutor: () => Promise<any>, metaTutor: (m: Array<Record<string, any>>) => Record<string, unknown>,
- *   sessaoDoTutor: () => Record<string, unknown>, tradutorTutor: any,
- *   tutorBinario: () => string, dirCasca: () => string}} deps a fiação do shim
+ *   tradutorTutor: any, emitirParaRenderer: (evento: Record<string, unknown>) => void,
+ *   invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
+ *   tutorBinario: () => string, dirCasca: () => string,
+ *   sessaoAtualTutor: () => Promise<any>, trocarSessaoAtual: (descritor: any) => void,
+ *   capasDeSessao: (descritor: any) => any}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
  */
 export function criarMetodosTutor(deps) {
   const {tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
-    lerCatalogoTutor, selecaoCorrenteTutor, niveisTutor, estadoTutor, usoTutor, metaTutor,
-    sessaoDoTutor, tradutorTutor} = deps;
+    lerCatalogoTutor, selecaoCorrenteTutor, definirSelecaoTutor, niveisTutor, estadoTutor, usoTutor, metaTutor,
+    tradutorTutor, emitirParaRenderer, invoke} = deps;
+  /** @type {{serverId: string, text: string, files: any[], modelo: string, messageId?: string} | null} */
+  let ultimoTurno = null;
+  /** @type {Map<string, string>} chave do contexto já enviado, por sessão */
+  const contextosEnviados = new Map();
+  let mcpRegistrado = false;
+
+  /** A loja das sessões do tutor na pasta da casca (`tutor-sessoes.json`). */
+  async function lerLojaSessoes() {
+    try {
+      const texto = await invoke('casca_estudo_ler', {nome: 'tutor-sessoes.json'});
+      if (typeof texto === 'string' && texto) {
+        const valor = JSON.parse(texto);
+        if (valor && typeof valor === 'object' && Array.isArray(valor.sessions)) return valor;
+      }
+    } catch { /* loja ausente: sessão nasce no primeiro uso */ }
+    return {counter: 0, current: '', sessions: [], selecao: null, resumos: {}};
+  }
+
+  /** @param {any} loja */
+  async function gravarLojaSessoes(loja) {
+    await invoke('casca_estudo_gravar', {nome: 'tutor-sessoes.json', texto: JSON.stringify(loja)}).catch(() => {});
+  }
+
+  /** O descritor público da sessão (os dois formatos que o renderer lê). */
+  function descritorPublico(descricao) {
+    return {
+      id: descricao.id, file: descricao.path, path: descricao.path,
+      label: descricao.label, title: descricao.label,
+      preview: descricao.preview || '', at: descricao.started || 0, started: descricao.started || 0,
+      engine: descricao.engine || 'opencode', origin: descricao.origin || 'mesa',
+      model: descricao.model || '',
+    };
+  }
+
+  function descricaoPecaPublica(p) {
+    return String(p?.description ?? p?.title ?? '').trim();
+  }
+
+  /** Garante a sessão corrente no servidor e a devolve com as mensagens. */
+  async function sessaoCorrenteCompleta() {
+    const loja = await lerLojaSessoes();
+    let descricao = loja.sessions.find((/** @type {any} */ s) => s.id === loja.current);
+    if (!descricao) {
+      loja.counter += 1;
+      descricao = {
+        id: `ses_local_${loja.counter}`, path: `tutor/ses_local_${loja.counter}`,
+        label: `Conversa ${loja.counter}`, preview: '', started: Date.now(),
+        engine: 'opencode', origin: 'mesa', model: '', instruida: false,
+      };
+      loja.sessions.push(descricao);
+      loja.current = descricao.id;
+      await gravarLojaSessoes(loja);
+    }
+    const criada = await tutorHttp('POST', '/api/session', {
+      id: descricao.id, location: {directory: deps.dirCasca()},
+    });
+    if (criada.status !== 200) throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
+    deps.trocarSessaoAtual(descritorPublico(descricao));
+    return {loja, descricao};
+  }
+
+  /** As mensagens da conversa vindas do servidor (com o resumo guardado). */
+  async function historicoConvertido(loja, serverId) {
+    const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?limit=100`).catch(() => null);
+    const mensagens = resposta?.status === 200 ? converterHistoricoTutor(resposta.payload) : [];
+    const resumo = loja?.resumos?.[serverId];
+    if (resumo?.texto && !mensagens.some((/** @type {any} */ m) => JSON.stringify(m.content || '').includes(resumo.texto.slice(0, 40)))) {
+      mensagens.push({role: 'user', id: resumo.id || `resumo-${serverId}`, uuid: resumo.id || `resumo-${serverId}`, content: [{type: 'text', text: resumo.texto}], timestamp: resumo.at || 0});
+    }
+    return mensagens;
+  }
+
+  /** Publica o prompt base no canal de instruções da sessão (`mesa`, `mesa.1`…). */
+  async function publicarInstrucoes(serverId) {
+    const base = `/api/experimental/session/${encodeURIComponent(serverId)}/instructions/entries`;
+    const texto = TEXTO_INSTRUCOES_MESA;
+    /** @type {string[]} */
+    const partes = [];
+    let resto = texto;
+    while (resto) {
+      let fim = resto.length;
+      while (fim > 0 && tamanhoUtf8(resto.slice(0, fim)) > 7000) fim -= 1;
+      if (!fim) return false;
+      partes.push(resto.slice(0, fim));
+      resto = resto.slice(fim);
+    }
+    for (let indice = 0; indice < partes.length; indice += 1) {
+      const chave = indice === 0 ? 'mesa' : `mesa.${indice}`;
+      let resposta = await tutorHttp('PUT', `${base}/${chave}`, {value: partes[indice]}).catch(() => null);
+      if (resposta?.status === 400) {
+        resposta = await tutorHttp('PUT', `${base}/${chave}`, {value: {text: partes[indice]}}).catch(() => null);
+      }
+      if (!resposta || (resposta.status !== 200 && resposta.status !== 204)) return false;
+    }
+    registrarReal('instrucoes', `prompt base publicado no canal de instruções (${partes.length} entrada(s))`);
+    return true;
+  }
+
+  /** Registra o MCP `mesa` na pasta da conversa e espera `connected`. */
+  async function registrarMcpMesa() {
+    if (mcpRegistrado) return;
+    try {
+      const registro = await invoke('casca_mesa_registro', {});
+      const local = `?location[directory]=${encodeURIComponent(registro.cwd)}`;
+      await tutorHttp('PUT', `/api/experimental/mcp/mesa${local}`, {
+        config: {type: 'local', command: registro.command, cwd: registro.cwd, environment: registro.environment, enabled: true},
+      });
+      for (let tentativa = 0; tentativa < 40; tentativa += 1) {
+        const estado = await tutorHttp('GET', `/api/mcp${local}`).catch(() => null);
+        const mesa = Array.isArray(estado?.payload?.data) ? estado.payload.data.find((/** @type {any} */ item) => item?.name === 'mesa') : null;
+        if (mesa?.status === 'connected' || mesa?.status === 'ready') break;
+        if (mesa?.status === 'failed' || mesa?.status === 'error') break;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      mcpRegistrado = true;
+      registrarReal('mcpMesa', 'MCP mesa registrado no envio e conectado');
+    } catch (erro) {
+      registrarChamada('mcpMesa', `registro do MCP mesa falhou: ${erro}`);
+    }
+  }
+
+  /** A carga completa de connect/openSession da sessão corrente. */
+  async function cargaDaSessao() {
+    const {loja, descricao} = await sessaoCorrenteCompleta();
+    const modelos = await lerCatalogoTutor();
+    await selecaoCorrenteTutor(modelos);
+    const mensagens = await historicoConvertido(loja, descricao.id);
+    return {
+      state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
+      session: descricao.path,
+      sessions: loja.sessions.map(descritorPublico),
+      messages: mensagens, cards: deps.capasDeSessao(descritorPublico(descricao)), captureAvailable: false,
+      contextUsage: await usoTutor(), resume: null, pending: null, ...metaTutor(modelos),
+    };
+  }
+
   return {
     connect: async () => {
       if (!tutorLigado()) return stubNomeado('connect')();
-      registrarReal('connect', 'fake local B.3 (sessão/modelos/medidor pelo HTTP do fake)');
+      registrarReal('connect', 'fake local B.8 (sessão/modelos/medidor pelo HTTP do fake)');
       await garantirTutor();
       registrarReal('onEvent', 'ouvintes do turno sobre o SSE do fake');
-      const sessao = await tutorHttp('POST', '/api/session', {
-        id: SESSAO_TUTOR, location: {directory: deps.dirCasca()},
-      });
-      if (sessao.status !== 200) throw Error(`A sessão do tutor foi recusada (HTTP ${sessao.status}).`);
-      const modelos = await lerCatalogoTutor();
-      await selecaoCorrenteTutor(modelos);
-      return {
-        state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
-        session: DESCRITOR_TUTOR, sessions: [sessaoDoTutor()],
-        messages: [], cards: [], captureAvailable: false,
-        contextUsage: await usoTutor(), ...metaTutor(modelos),
-      };
+      return cargaDaSessao();
     },
     connectCancel: async () => {
       if (!tutorLigado()) return stubNomeado('connectCancel')();
@@ -149,18 +417,42 @@ export function criarMetodosTutor(deps) {
     },
     prompt: async (/** @type {any} */ payload) => {
       if (!tutorLigado()) return stubNomeado('prompt')(payload);
-      const texto = typeof payload?.text === 'string' ? payload.text : '';
-      registrarReal('prompt', texto.slice(0, 80));
-      if (Array.isArray(payload?.images) && payload.images.length) {
-        registrarChamada('prompt.imagens', 'stub B.3: imagens não encaminhadas ao fake');
-      }
-      if (Array.isArray(payload?.refs) && payload.refs.length) {
-        registrarChamada('prompt.refs', 'stub B.3: contexto de PDF não montado no envio');
-      }
-      if (Array.isArray(payload?.pdfs) && payload.pdfs.length) {
-        registrarChamada('prompt.pdfs', 'stub B.3: PDFs anexados não encaminhados');
-      }
       await garantirTutor();
+      const {loja, descricao} = await sessaoCorrenteCompleta();
+      const serverId = descricao.id;
+      /* MCP `mesa` registrado no envio (antes do primeiro turno da pasta) e
+         prompt base no canal de instruções da sessão — os dois canais que a
+         1.5.3 abre antes de entregar. Falha de instrução cai no prefixo: o
+         texto base vai na própria mensagem (a reserva do adaptador). */
+      await registrarMcpMesa();
+      let prefixoInstrucoes = '';
+      if (!descricao.instruida) {
+        const publicou = await publicarInstrucoes(serverId).catch(() => false);
+        if (publicou) {
+          descricao.instruida = true;
+          await gravarLojaSessoes(loja);
+        } else {
+          prefixoInstrucoes = `${TEXTO_INSTRUCOES_MESA}\n\n`;
+        }
+      }
+      const contexto = blocoDeContexto(payload, contextosEnviados.get(serverId) || '');
+      const pdfs = blocoDePdfs(payload);
+      const peca = blocoDePeca(payload);
+      /** @type {string[]} */
+      const mencoes = (Array.isArray(payload?.mentions) ? payload.mentions : [])
+        .map((/** @type {any} */ m) => INSTRUCOES_MENCAO[umaLinha(m?.id)])
+        .filter(Boolean);
+      const blocoMencoes = mencoes.length ? `\n\n[Ferramentas pedidas nesta mensagem]\n${mencoes.join('\n')}` : '';
+      const imagens = partesDeImagem(payload);
+      const textoBase = typeof payload?.text === 'string' ? payload.text : '';
+      const textoImagem = !textoBase.trim() && imagens.length ? 'Responda de acordo com a imagem que mandei.' : textoBase;
+      const texto = [prefixoInstrucoes + textoImagem,
+        contexto.bloco ? `\n\n${contexto.bloco}` : '',
+        pdfs ? `\n\n${pdfs}` : '', peca, blocoMencoes].join('');
+      registrarReal('prompt', `${texto.slice(0, 60)} [imagens=${imagens.length} refs=${contexto.bloco ? 1 : 0} pdfs=${pdfs ? 1 : 0}]`);
+      const modelos = await lerCatalogoTutor().catch(() => []);
+      const selecao = await selecaoCorrenteTutor(modelos).catch(() => null);
+      const modelo = payload?.model && typeof payload.model === 'string' ? payload.model : selecao && typeof selecao.id === 'string' ? selecao.id : '';
       tradutorTutor.aguardarAceite();
       /** @type {Record<string, unknown>} */
       const corpo = {
@@ -168,27 +460,131 @@ export function criarMetodosTutor(deps) {
           ? payload.attemptId
           : (globalThis.crypto?.randomUUID?.() || `msg-${Date.now()}`),
         text: texto, resume: true,
+        ...(imagens.length ? {files: imagens} : {}),
+        ...(modelo ? {model: modelo.includes('/') ? modelo : `opencode/${modelo}`} : {}),
         ...(payload?.steer === true ? {delivery: 'steer'} : {}),
       };
-      const resposta = await tutorHttp('POST', `/api/session/${SESSAO_TUTOR}/prompt`, corpo);
+      const resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/prompt`, corpo);
       const item = resposta.payload?.data ?? resposta.payload;
       const aceito = resposta.status === 200 && item && (item.type === 'user' || item.role === 'user');
       if (!aceito) {
         tradutorTutor.recusar();
         return {sent: false, retryable: true, error: `O tutor recusou a mensagem (HTTP ${resposta.status}).`};
       }
+      contextosEnviados.set(serverId, contexto.chave);
+      ultimoTurno = {serverId, text: texto, files: imagens, modelo: String(corpo.model || '')};
+      /* O contexto só conta como enviado no aceite; a etiqueta da sessão
+         ganha o começo da conversa para a biblioteca (o preview do host). */
+      if (!descricao.preview && textoBase.trim()) {
+        descricao.preview = umaLinha(textoBase).slice(0, 120);
+        descricao.label = descricao.label || 'Conversa';
+        await gravarLojaSessoes(loja);
+      }
       tradutorTutor.abrirTurno(String(item.id || corpo.id));
+      if (payload?.steer === true) {
+        /* `steerNow` do adaptador: o envio com `delivery:'steer'` já entrou
+           como mensagem do turno; o interrupt com resume é o "enviar agora". */
+        await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt?resume=true`, {}).catch(() => null);
+      }
       return {streaming: true};
     },
     health: async () => {
       if (!tutorLigado()) return stubNomeado('health')();
       const ocupado = tradutorTutor.ocupado();
-      registrarReal('health', `isStreaming=${ocupado}`);
+      const compactando = typeof tradutorTutor.compactando === 'function' ? tradutorTutor.compactando() : false;
+      registrarReal('health', `isStreaming=${ocupado} isCompacting=${compactando}`);
       return {
-        ok: true, isRunning: ocupado, isStreaming: ocupado, isCompacting: false,
+        ok: true, isRunning: ocupado, isStreaming: ocupado, isCompacting: compactando,
         pendingMessageCount: 0, contextUsage: ocupado ? null : await usoTutor(),
         ...metaTutor(await lerCatalogoTutor().catch(() => [])),
       };
+    },
+    /** Sessões da conversa: biblioteca, nova conversa e retomada (B.3 nº 7). */
+    conversations: async () => {
+      if (!tutorLigado()) return stubNomeado('conversations')();
+      registrarReal('conversations', 'biblioteca da loja de sessões da casca');
+      const loja = await lerLojaSessoes();
+      return loja.sessions.map(descritorPublico);
+    },
+    newSession: async (/** @type {any} */ opcoes) => {
+      if (!tutorLigado()) return stubNomeado('newSession')(opcoes);
+      registrarReal('newSession', 'sessão nova na loja + POST /api/session do fake');
+      await garantirTutor();
+      const loja = await lerLojaSessoes();
+      const anterior = loja.sessions.find((/** @type {any} */ s) => s.id === loja.current);
+      loja.counter += 1;
+      const descricao = {
+        id: `ses_local_${loja.counter}`, path: `tutor/ses_local_${loja.counter}`,
+        label: `Conversa ${loja.counter}`, preview: '', started: Date.now(),
+        engine: 'opencode', origin: 'mesa', model: '', instruida: false,
+      };
+      loja.sessions.push(descricao);
+      loja.current = descricao.id;
+      /* `carryFrom`: o resumo da conversa anterior entra como instrução da
+         sessão nova (o digest do host, no recorte do histórico convertido). */
+      const carregarDe = opcoes && typeof opcoes === 'object' ? opcoes.carryFrom : undefined;
+      if (carregarDe && anterior && anterior.id !== descricao.id) {
+        const mensagens = await historicoConvertido(loja, anterior.id).catch(() => []);
+        const transcricao = mensagens
+          .map((/** @type {any} */ m) => `[${m.role === 'user' ? 'aluno' : 'tutor'}] ${(m.content || []).filter((/** @type {any} */ p) => p.type === 'text').map((/** @type {any} */ p) => p.text).join(' ')}`)
+          .filter((/** @type {any} */ linha) => !linha.endsWith('] '))
+          .join('\n')
+          .slice(-8000);
+        if (transcricao) {
+          descricao.digest = `[Transcrição da conversa anterior]\n${transcricao}`;
+        }
+      }
+      await gravarLojaSessoes(loja);
+      deps.trocarSessaoAtual(descritorPublico(descricao));
+      await tutorHttp('POST', '/api/session', {id: descricao.id, location: {directory: deps.dirCasca()}});
+      if (descricao.digest) {
+        await tutorHttp('PUT', `/api/experimental/session/${encodeURIComponent(descricao.id)}/instructions/entries/a-carry`, {value: descricao.digest}).catch(() => null);
+        descricao.instruida = true;
+        await gravarLojaSessoes(loja);
+      }
+      const modelos = await lerCatalogoTutor().catch(() => []);
+      return {
+        state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
+        session: descricao.path, sessions: loja.sessions.map(descritorPublico),
+        messages: [], cards: deps.capasDeSessao(descritorPublico(descricao)), captureAvailable: false,
+        contextUsage: await usoTutor(), resume: null, pending: null, ...metaTutor(modelos),
+      };
+    },
+    openSession: async (/** @type {any} */ arquivo) => {
+      if (!tutorLigado()) return stubNomeado('openSession')(arquivo);
+      registrarReal('openSession', 'retomada: troca a sessão corrente e relê o histórico do servidor');
+      await garantirTutor();
+      const loja = await lerLojaSessoes();
+      const alvo = typeof arquivo === 'string' ? arquivo : '';
+      const descricao = loja.sessions.find((/** @type {any} */ s) => s.path === alvo || s.id === alvo);
+      if (!descricao) throw Error(`Conversa não encontrada: ${alvo}`);
+      loja.current = descricao.id;
+      await gravarLojaSessoes(loja);
+      deps.trocarSessaoAtual(descritorPublico(descricao));
+      await tutorHttp('POST', '/api/session', {id: descricao.id, location: {directory: deps.dirCasca()}});
+      const modelos = await lerCatalogoTutor().catch(() => []);
+      await selecaoCorrenteTutor(modelos).catch(() => null);
+      const mensagens = await historicoConvertido(loja, descricao.id);
+      return {
+        state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
+        session: descricao.path, sessions: loja.sessions.map(descritorPublico),
+        messages: mensagens, cards: deps.capasDeSessao(descritorPublico(descricao)), captureAvailable: false,
+        contextUsage: await usoTutor(), resume: null, pending: null, ...metaTutor(modelos),
+      };
+    },
+    exportChat: async () => {
+      if (!tutorLigado()) return stubNomeado('exportChat')();
+      registrarReal('exportChat', 'histórico da sessão gravado na pasta da casca');
+      const {loja, descricao} = await sessaoCorrenteCompleta();
+      const mensagens = await historicoConvertido(loja, descricao.id);
+      const linhas = [`# ${descricao.label || 'Conversa'}`, ''];
+      for (const mensagem of mensagens) {
+        const texto = (mensagem.content || []).filter((/** @type {any} */ p) => p.type === 'text').map((/** @type {any} */ p) => p.text).join('\n');
+        if (texto) linhas.push(mensagem.role === 'user' ? `**Aluno:** ${texto}` : texto, '');
+      }
+      const nome = 'exportacao-chat.md';
+      await invoke('casca_estudo_gravar', {nome, texto: linhas.join('\n')});
+      return {saved: true, file: nome};
     },
     opencodeStatus: async () => {
       if (!tutorLigado()) return stubNomeado('opencodeStatus')();
@@ -220,9 +616,13 @@ export function criarMetodosTutor(deps) {
     },
     abort: async (/** @type {any} */ _attemptId) => {
       if (!tutorLigado()) return stubNomeado('abort')();
-      registrarReal('abort', 'POST interrupt do fake');
+      registrarReal('abort', 'POST interrupt do fake (o cancelamento do renderer limpa pedidos pendentes)');
       await garantirTutor().catch(() => {});
-      await tutorHttp('POST', `/api/session/${SESSAO_TUTOR}/interrupt`, {}).catch(() => null);
+      const atual = await deps.sessaoAtualTutor().catch(() => null);
+      const serverId = atual?.id || ultimoTurno?.serverId || '';
+      if (serverId) {
+        await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt`, {}).catch(() => null);
+      }
       return undefined;
     },
     commands: async () => {
@@ -242,22 +642,101 @@ export function criarMetodosTutor(deps) {
     },
     compact: async (/** @type {any} */ _instrucoes) => {
       if (!tutorLigado()) return stubNomeado('compact')();
-      registrarReal('compact', 'POST compact do fake (resumo SSE fora do subconjunto)');
+      registrarReal('compact', 'POST compact do fake; o resumo resolve pela espera do SSE (compaction.ended)');
       await garantirTutor();
-      await tutorHttp('POST', `/api/session/${SESSAO_TUTOR}/compact`, {
+      const {loja, descricao} = await sessaoCorrenteCompleta();
+      const antes = await usoTutor().catch(() => null);
+      const espera = tradutorTutor.aguardarCompactacao();
+      const disparo = tutorHttp('POST', `/api/session/${encodeURIComponent(descricao.id)}/compact`, {
         id: globalThis.crypto?.randomUUID?.() || `msg-c-${Date.now()}`,
       });
-      return {summary: '', tokensBefore: 0};
+      const resumo = await Promise.race([
+        espera,
+        disparo.then(async (resposta) => {
+          if (resposta.status === 202 || resposta.status === 200) return espera;
+          throw Error(MSG_COMPACTACAO_FALHOU);
+        }),
+        new Promise((_, rejeitar) => setTimeout(() => rejeitar(Error(MSG_COMPACTACAO_FALHOU)), 120000)),
+      ]);
+      /* O resumo de verdade entra na conversa (DECISÃO B.8 nº 6: o fake não
+         grava o texto no registro da compactação, então a bolha sai ao vivo
+         por `message_end` e fica guardada para a retomada reler). */
+      loja.resumos = loja.resumos || {};
+      loja.resumos[descricao.id] = {texto: resumo, id: `resumo-${descricao.id}-${Date.now()}`, at: Date.now()};
+      await gravarLojaSessoes(loja);
+      emitirParaRenderer({type: 'message_end', message: {
+        role: 'user', id: loja.resumos[descricao.id].id, uuid: loja.resumos[descricao.id].id,
+        content: [{type: 'text', text: resumo}], timestamp: Date.now(),
+      }});
+      return {summary: resumo.slice(0, 300), tokensBefore: typeof antes?.tokens === 'number' ? antes.tokens : 0};
     },
     respond: async (/** @type {any} */ pedido) => {
       if (!tutorLigado()) return stubNomeado('respond')(pedido);
-      registrarChamada('respond', 'stub B.3: diálogos do tutor não abertos');
-      return undefined;
+      /* O canal de resposta é real (`POST .../permission/:id/reply`): o
+         `confirmed` aprova uma vez, o cancelamento recusa — o mesmo corpo
+         que a recusa automática da permissão usa. Diálogo de permissão não
+         abre na 1.5.3 (DECISÃO B.8 nº 2); este caminho serve aos diálogos
+         `select/confirm/input/editor` que o renderer mostre. */
+      registrarReal('respond', `resposta ${pedido?.id || '?'} ao servidor`);
+      const id = typeof pedido?.id === 'string' ? pedido.id : '';
+      if (!id) return undefined;
+      const atual = await deps.sessaoAtualTutor().catch(() => null);
+      const serverId = atual?.id || ultimoTurno?.serverId || '';
+      if (!serverId) return undefined;
+      const decisao = pedido.cancelled === true ? 'reject' : 'once';
+      let resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {decision: decisao}).catch(() => null);
+      if (resposta && resposta.status >= 400) {
+        resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {reply: decisao === 'reject' ? 'deny' : 'allow'}).catch(() => null);
+      }
+      return {ok: Boolean(resposta && resposta.status < 400)};
     },
     retryLastTurn: async () => {
       if (!tutorLigado()) return stubNomeado('retryLastTurn')();
-      registrarChamada('retryLastTurn', 'stub B.3: revert fora do recorte');
-      return {refused: true, code: 'B3_SEM_REVERT'};
+      registrarReal('retryLastTurn', 'revert do host: stage no servidor e reenvio da mesma mensagem');
+      await garantirTutor();
+      if (tradutorTutor.ocupado()) return {refused: true, code: 'RETRY_BUSY'};
+      const {loja, descricao} = await sessaoCorrenteCompleta();
+      void loja;
+      let anterior = ultimoTurno && ultimoTurno.serverId === descricao.id ? ultimoTurno : null;
+      /* Sem o turno na memória (app reaberto): a última fala do aluno no
+         histórico é a candidata, como o `latestUser` do host. */
+      if (!anterior) {
+        const mensagens = await historicoConvertido(loja, descricao.id).catch(() => []);
+        const ultima = [...mensagens].reverse().find((/** @type {any} */ m) => m.role === 'user');
+        if (ultima) {
+          const texto = (ultima.content || []).filter((/** @type {any} */ p) => p.type === 'text').map((/** @type {any} */ p) => p.text).join('\n');
+          anterior = {serverId: descricao.id, text: texto, files: [], modelo: ''};
+          (/** @type {any} */ anterior).messageId = ultima.id;
+        }
+      }
+      if (!anterior) return {refused: true, code: 'RETRY_NO_TURN'};
+      const messageID = (/** @type {any} */ anterior).messageId
+        || (await historicoConvertido(loja, descricao.id).catch(() => []))
+          .filter((/** @type {any} */ m) => m.role === 'user').pop()?.id;
+      if (!messageID) return {refused: true, code: 'RETRY_NO_TURN'};
+      /* A máquina de revert do host (`opencode-revert.cjs`): o stage apaga a
+         fala e a resposta dela; o reenvio com o MESMO texto comita. */
+      const staged = await tutorHttp('POST', `/api/session/${encodeURIComponent(descricao.id)}/revert/stage`, {messageID});
+      if (staged.status !== 200) {
+        return {refused: true, code: staged.status >= 500 ? 'RETRY_STAGE_FAILED' : 'RETRY_NOTHING_TO_RETRY'};
+      }
+      tradutorTutor.aguardarAceite();
+      const corpo = {
+        id: globalThis.crypto?.randomUUID?.() || `msg-r-${Date.now()}`,
+        text: anterior.text, resume: true,
+        ...(anterior.files?.length ? {files: anterior.files} : {}),
+        ...(anterior.modelo ? {model: anterior.modelo} : {}),
+      };
+      const resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(descricao.id)}/prompt`, corpo);
+      const item = resposta.payload?.data ?? resposta.payload;
+      if (resposta.status !== 200 || !item || (item.type !== 'user' && item.role !== 'user')) {
+        tradutorTutor.recusar();
+        throw Error(`reenvio recusado pelo tutor (HTTP ${resposta.status})`);
+      }
+      ultimoTurno = {...anterior, messageId: String(item.id || corpo.id)};
+      (/** @type {any} */ ultimoTurno).messageId = String(item.id || corpo.id);
+      tradutorTutor.abrirTurno(String(item.id || corpo.id));
+      return {streaming: true, retried: true, messageId: String(item.id || corpo.id)};
     },
   };
 }
@@ -268,10 +747,12 @@ export function criarMetodosTutor(deps) {
  * internals de eventos (teste Node), segue sem escutar — o tradutor é
  * exercitado direto nos testes.
  * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
- *   tradutorTutor: any, registrarChamada: (n: string, d: unknown) => void}} deps a fiação
+ *   tradutorTutor: any, registrarChamada: (n: string, d: unknown) => void,
+ *   registrarReal?: (n: string, d: unknown) => void,
+ *   aoPedidoMesa?: (pedido: any) => void}} deps a fiação
  * @returns {{garantirTutor: () => Promise<void>}} o transporte já montado
  */
-export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada}) {
+export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, registrarReal = () => {}, aoPedidoMesa = () => {}}) {
   let escutando = false;
 
   /** Escuta os dois canais de evento uma única vez. */
@@ -296,7 +777,13 @@ export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada}) 
         tradutorTutor.receberSse(quadro.type, quadro.data && typeof quadro.data === 'object' ? quadro.data : {});
       }
     });
+    /* A queda não liquida o turno: o Rust reconecta e os quadros seguintes
+       chegam pela conexão nova (a reconexão do leitor real). */
+    escutar('casca-tutor-sse-queda', (quadro) => {
+      registrarReal('sseReconexao', `conexão caiu (tentativa ${quadro?.tentativa ?? '?'}); reconectando sem liquidar o turno`);
+    });
     escutar('casca-tutor-sse-fim', () => tradutorTutor.fecharSse());
+    escutar('casca-mesa-pedido', (pedido) => aoPedidoMesa(pedido));
   }
 
   return {
