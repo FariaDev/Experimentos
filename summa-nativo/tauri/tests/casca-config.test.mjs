@@ -1,0 +1,325 @@
+// @ts-check
+/* B.6: normalização fiel da config (keepSaved, teto de cursos, limites),
+   `needsSetup`, favoritos, presets de layout e a fábrica sobre um invoke
+   fake — o modo legado (sem config.json) e o modo config (disco isolado). */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  cursosVisiveisConfig, modificarFavoritosConfig, modificarLojaPresetsConfig,
+  normalizarConfig, normalizarFavoritoConfig, nomePresetConfig,
+  normalizarLayoutPresetConfig, normalizarPresetConfig, precisaDeSetupConfig,
+  sanitizarLojaPresetsConfig,
+} from '../casca-real/config-shim.mjs';
+import {criarMetodosConfig, escolherPdfPreferidoMetodos} from '../casca-real/config-metodos.mjs';
+import {decidirTecla, normalizarInitTecla} from '../casca-real/atalhos-shim.mjs';
+
+test('normalizarConfig: vazio limpa o executavel (volta ao automatico)', () => {
+  const guardada = {opencodePath: '/opt/opencode', xournalPath: '', piPath: '', claudePath: ''};
+  const normalizada = normalizarConfig({opencodePath: ''}, {guardada});
+  assert.equal(normalizada.opencodePath, '');
+});
+
+test('normalizarConfig: caminho nao entregue e diferente do salvo volta ao salvo', () => {
+  const guardada = {opencodePath: '/opt/opencode', xournalPath: '', piPath: '', claudePath: ''};
+  const normalizada = normalizarConfig({opencodePath: '/digitado/opencode'}, {guardada});
+  assert.equal(normalizada.opencodePath, '/opt/opencode');
+});
+
+test('normalizarConfig aceita executavel recem-pickado mesmo sem estar salvo', () => {
+  const entregues = new Set(['/novo/opencode']);
+  const normalizada = normalizarConfig({opencodePath: '/novo/opencode'}, {guardada: {}, entregues});
+  assert.equal(normalizada.opencodePath, '/novo/opencode');
+});
+
+test('normalizarConfig descarta executavel velho nao entregue e nao salvo', () => {
+  const normalizada = normalizarConfig({opencodePath: '/velho/opencode'}, {guardada: {}, entregues: new Set()});
+  assert.equal(normalizada.opencodePath, '');
+});
+
+test('normalizarConfig nao injeta curso nenhum e nao corta a lista', () => {
+  const vazia = normalizarConfig({courses: []}, {});
+  assert.deepEqual(vazia.courses, []);
+  const muitas = Array.from({length: 60}, (_, i) => ({id: `c-${i}`, name: `Curso ${i}`, path: `/tmp/c${i}`}));
+  assert.equal(normalizarConfig({courses: muitas}, {}).courses.length, 60);
+  const semId = normalizarConfig({courses: [{name: 'Cálculo', path: '/tmp/mats/calculo-1'}]}, {});
+  assert.equal(semId.courses[0].id, 'calculo-1');
+});
+
+test('normalizarConfig limita paineis a dois e mescla com os padroes fieis', () => {
+  const normalizada = normalizarConfig({
+    desk: {panels: [{label: 'A', prefer: ['Lim']}, {label: 'B', toggle: 'X'}, {label: 'C'}]},
+  }, {});
+  assert.equal(normalizada.desk.panels.length, 2);
+  assert.deepEqual(normalizada.desk.panels[0], {label: 'A', prefer: ['Lim'], toggle: ''});
+  assert.deepEqual(normalizada.desk.panels[1], {label: 'B', prefer: ['Formul'], toggle: 'X'});
+  const padrao = normalizarConfig({}, {});
+  assert.deepEqual(padrao.desk.panels, [
+    {label: 'Enunciado', prefer: ['Limites'], toggle: ''},
+    {label: 'Formulário & apoio', prefer: ['Formul'], toggle: 'Formulário'},
+  ]);
+});
+
+test('needsSetup fiel: sem cofre utilizavel E sem materia nenhuma', () => {
+  assert.equal(precisaDeSetupConfig({vaultPath: '', courses: []}, false), true);
+  assert.equal(precisaDeSetupConfig({vaultPath: '/tmp/v', courses: []}, true), false);
+  assert.equal(precisaDeSetupConfig({
+    vaultPath: '', courses: [{id: 'latin', name: 'Latin', path: '/tmp/l'}],
+  }, false), false);
+  assert.equal(precisaDeSetupConfig({
+    vaultPath: '', courses: [{id: 'c', name: 'Mat', path: '/tmp/m'}],
+  }, false), false);
+});
+
+test('cursos visiveis respeitam a lista oculta', () => {
+  const config = {
+    courses: [{id: 'a', name: 'A', path: '/a'}, {id: 'b', name: 'B', path: '/b'}],
+    hiddenCourses: ['b'],
+  };
+  assert.deepEqual(cursosVisiveisConfig(config).map((c) => c.id), ['a']);
+});
+
+test('favoritos: add deduplica por nome+caminho, remove por item, teto 200', () => {
+  const fav = {name: 'Limites', path: '/x.pdf', page: 3};
+  const uma = modificarFavoritosConfig([], {mode: 'add', item: fav});
+  assert.equal(uma.length, 1);
+  const deNovo = modificarFavoritosConfig(uma, {mode: 'add', item: fav});
+  assert.equal(deNovo.length, 1);
+  const removido = modificarFavoritosConfig(uma, {mode: 'remove', item: fav});
+  assert.equal(removido.length, 0);
+  const cheio = Array.from({length: 200}, (_, i) => ({name: `F${i}`, path: `/x${i}.pdf`, page: 1}));
+  const estoura = modificarFavoritosConfig(cheio, {mode: 'add', item: fav});
+  assert.equal(estoura.length, 200);
+  assert.equal(normalizarFavoritoConfig({path: '', page: 1}), null);
+  assert.equal(normalizarFavoritoConfig({name: 'A', path: '/a.pdf', page: 0}), null);
+});
+
+function depsPresets() {
+  return {
+    invoke: async () => undefined, registrarReal: () => {}, registrarChamada: () => {},
+    dirCasca: () => '/tmp/casca', lerConfigCasca: async () => ({}),
+    lerEstado: () => ({}), aplicarEstado: async () => {}, idiomaAtual: () => 'pt-BR',
+    definirIdioma: () => {}, tutorLigado: () => false,
+    relinkTutor: async () => ({relinked: false}),
+    dadosLegados: async (estado) => ({state: estado}), comMetaTutor: async (d) => d,
+    fatosTutor: () => ({ligado: false, binario: ''}), capturarAtiva: () => false,
+  };
+}
+
+const LAYOUT_VALIDO = {
+  chatWidth: 420, calcHeight: 240, pdfSplit: 0.5,
+  chatCollapsed: false, calculatorCollapsed: false, referenceVisible: true, minimized: [true],
+};
+
+test('presets: upsert novo gera id, rename e delete por id', () => {
+  const deps = depsPresets();
+  const criado = modificarLojaPresetsConfig(deps, {version: 1, presets: []}, {
+    action: 'upsert', preset: {name: '  Minha view  ', layout: LAYOUT_VALIDO},
+  });
+  assert.equal(criado.ok, true);
+  assert.match(criado.preset.id, /^p-/);
+  assert.equal(criado.preset.name, 'Minha view');
+  assert.equal(criado.preset.builtin, false);
+  const renomeado = modificarLojaPresetsConfig(deps, criado.store, {
+    action: 'rename', id: criado.preset.id, name: 'Outra',
+  });
+  assert.equal(renomeado.ok, true);
+  assert.equal(renomeado.preset.name, 'Outra');
+  const apagado = modificarLojaPresetsConfig(deps, renomeado.store, {action: 'delete', id: criado.preset.id});
+  assert.equal(apagado.ok, true);
+  assert.equal(apagado.store.presets.length, 0);
+});
+
+test('presets: layout invalido e teto de 24 rejeitam com erro do catalogo', () => {
+  const deps = depsPresets();
+  const invalido = modificarLojaPresetsConfig(deps, [], {action: 'upsert', preset: {name: 'X', layout: {foo: 1}}});
+  assert.equal(invalido.ok, false);
+  assert.match(invalido.error, /inválido/i);
+  const cheio = {
+    version: 1,
+    presets: Array.from({length: 24}, (_, i) => ({id: `p-x${i}`, name: `V${i}`, layout: LAYOUT_VALIDO, builtin: false})),
+  };
+  const estoura = modificarLojaPresetsConfig(deps, cheio, {action: 'upsert', preset: {name: 'Nova', layout: LAYOUT_VALIDO}});
+  assert.equal(estoura.ok, false);
+  assert.match(estoura.error, /24/);
+  assert.equal(normalizarLayoutPresetConfig({...LAYOUT_VALIDO, minimized: [true, false, true]}), null);
+  assert.equal(normalizarLayoutPresetConfig({...LAYOUT_VALIDO, chatWidth: 9999}).chatWidth, 700);
+  assert.equal(normalizarPresetConfig({id: 'mesa-leitura', name: 'X', layout: LAYOUT_VALIDO}), null);
+  assert.equal(nomePresetConfig('  abc  ').length, 3);
+});
+
+test('presets: erro sai em ingles quando o idioma corrente e en', () => {
+  const deps = {...depsPresets(), idiomaAtual: () => 'en'};
+  const resultado = modificarLojaPresetsConfig(deps, [], {action: 'frobnicate'});
+  assert.equal(resultado.ok, false);
+  assert.match(resultado.error, /Unknown layout action/);
+});
+
+/**
+ * Dependências falsas da fábrica de métodos, com disco em memória.
+ * @param {Record<string, unknown>} [sobrescrever]
+ */
+export function depsFalsosMetodos(sobrescrever = {}) {
+  /** @type {Record<string, unknown>} */
+  const disco = {config: null, bookmarks: {}};
+  /** @type {Record<string, any>} */
+  let estado = {theme: 'dark'};
+  const chamadasInvoke = [];
+  const deps = {
+    invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
+      chamadasInvoke.push([comando, args]);
+      if (comando === 'casca_config_ler') {
+        return {existe: disco.config != null, config: disco.config, vault_existe: disco.config != null};
+      }
+      if (comando === 'casca_config_gravar') {
+        disco.config = JSON.parse(args.configJson);
+        return {ok: true};
+      }
+      if (comando === 'casca_bookmarks_ler') return disco.bookmarks;
+      if (comando === 'casca_bookmarks_gravar') {
+        disco.bookmarks = JSON.parse(args.storeJson);
+        return {ok: true};
+      }
+      if (comando === 'casca_primeira_resolver') return {folder: args.paths[0], pdfs: []};
+      if (comando === 'casca_primeira_preparar') return args.folder;
+      if (comando === 'casca_listar_pdfs') return [];
+      return undefined;
+    },
+    registrarReal: () => {}, registrarChamada: () => {},
+    dirCasca: () => '/tmp/casca-teste',
+    lerConfigCasca: async () => ({virgem: true, dir: '/tmp/casca-teste'}),
+    lerEstado: () => estado,
+    aplicarEstado: async (/** @type {Record<string, any>} */ patch) => { estado = {...estado, ...patch}; },
+    idiomaAtual: () => /** @type {any} */ (estado.uiLanguage) === 'en' ? 'en' : 'pt-BR',
+    definirIdioma: (/** @type {string} */ novo) => { estado.uiLanguage = novo; },
+    tutorLigado: () => false,
+    relinkTutor: async () => ({relinked: false}),
+    dadosLegados: async (/** @type {any} */ salvo) => ({
+      needsSetup: false, courseId: 'curso-b1', courses: [{id: 'curso-b1'}], state: salvo, config: {},
+    }),
+    comMetaTutor: async (/** @type {any} */ dados) => dados,
+    fatosTutor: () => ({ligado: false, binario: ''}),
+    capturarAtiva: () => false,
+    ...sobrescrever,
+  };
+  return {deps, disco, chamadasInvoke, estadoDe: () => estado};
+}
+
+test('fabrica legado: sem config.json isolado, o getConfig e o de B.1', async () => {
+  const {deps} = depsFalsosMetodos({
+    invoke: async () => undefined,
+  });
+  const fabrica = criarMetodosConfig(deps);
+  const dados = await fabrica.metodos.getConfig();
+  assert.equal(dados.needsSetup, false);
+  assert.equal(dados.courseId, 'curso-b1');
+});
+
+test('fabrica virgem: needsSetup ate salvar cofre, e o save persiste no disco fake', async () => {
+  const {deps, disco} = depsFalsosMetodos();
+  const fabrica = criarMetodosConfig(deps);
+  const inicial = await fabrica.metodos.getConfig();
+  assert.equal(inicial.needsSetup, true);
+  assert.deepEqual(inicial.courses, []);
+  assert.deepEqual(inicial.visibleCourses, []);
+  const salvado = await fabrica.metodos.saveConfig({
+    ...inicial.config,
+    vaultPath: '/tmp/cofre',
+    courses: [{id: 'calculo', name: 'Cálculo I', path: '/tmp/mat/calc'}],
+  });
+  assert.equal(salvado.needsSetup, false);
+  assert.equal(disco.config.vaultPath, '/tmp/cofre');
+  assert.equal(disco.config.courses[0].id, 'calculo');
+  const relido = await fabrica.metodos.getConfig();
+  assert.equal(relido.courseId, 'calculo');
+  assert.equal(relido.needsSetup, false);
+});
+
+test('fabrica: executavel so muda pelo seletor (keepSaved fiel)', async () => {
+  const {deps, disco} = depsFalsosMetodos();
+  const fabrica = criarMetodosConfig(deps);
+  const inicial = await fabrica.metodos.getConfig();
+  // caminho digitado sem passar pelo seletor: volta ao salvo (vazio aqui)
+  await fabrica.metodos.saveConfig({...inicial.config, vaultPath: '/v', opencodePath: '/digitado/opencode'});
+  assert.equal(disco.config.opencodePath, '');
+  // pelo seletor (invoke fake do diálogo): fica
+  const invokeOriginal = deps.invoke;
+  deps.invoke = async (comando, args) => (comando === 'casca_escolher'
+    ? {caminho: '/novo/opencode', nativo: false}
+    : invokeOriginal(comando, args));
+  const escolhido = await fabrica.metodos.pickExecutable('opencode');
+  assert.equal(escolhido, '/novo/opencode');
+  const relido = await fabrica.metodos.getConfig();
+  await fabrica.metodos.saveConfig({...relido.config, opencodePath: escolhido});
+  assert.equal(disco.config.opencodePath, '/novo/opencode');
+  // e o valor salvo volta quando a view o manda de volta
+  const deNovo = await fabrica.metodos.getConfig();
+  await fabrica.metodos.saveConfig({...deNovo.config, opencodePath: '/outro/opencode'});
+  assert.equal(disco.config.opencodePath, '/novo/opencode');
+});
+
+test('fabrica: idioma get/set persiste e resolve o tutor follow', async () => {
+  const {deps, estadoDe} = depsFalsosMetodos();
+  const fabrica = criarMetodosConfig(deps);
+  assert.deepEqual(await fabrica.metodos.languageGet(), {ui: 'pt-BR', tutor: 'pt-BR', chosen: false});
+  assert.deepEqual(await fabrica.metodos.languageSet({ui: 'en'}), {ui: 'en', tutor: 'en'});
+  assert.equal(estadoDe().uiLanguage, 'en');
+  assert.deepEqual(await fabrica.metodos.languageGet(), {ui: 'en', tutor: 'en', chosen: true});
+  await assert.rejects(() => fabrica.metodos.languageSet({ui: 'fr'}), /pt-BR ou en/);
+});
+
+test('fabrica: firstRunPrepare rejeita pasta nao entregue pelo seletor', async () => {
+  const {deps} = depsFalsosMetodos();
+  const fabrica = criarMetodosConfig(deps);
+  const sugestao = await fabrica.metodos.firstRunDefaults();
+  assert.match(sugestao.dataFolder, /Documents\/Summa/);
+  await fabrica.metodos.firstRunPrepare(sugestao.dataFolder);
+  await assert.rejects(() => fabrica.metodos.firstRunPrepare('/etc/qualquer'), /pelo seletor/);
+});
+
+test('fabrica: favoritos salvam na loja do curso e voltam no getConfig', async () => {
+  const {deps} = depsFalsosMetodos();
+  const fabrica = criarMetodosConfig(deps);
+  const inicial = await fabrica.metodos.getConfig();
+  await fabrica.metodos.saveConfig({
+    ...inicial.config, vaultPath: '/v',
+    courses: [{id: 'calc', name: 'Cálculo', path: '/tmp/calc'}],
+  });
+  const lista = await fabrica.metodos.bookmarksSave({
+    mode: 'add', courseId: 'calc', item: {name: 'Limites', path: '/x.pdf', page: 2},
+  });
+  assert.equal(lista.length, 1);
+  const relido = await fabrica.metodos.getConfig();
+  assert.equal(relido.bookmarks.length, 1);
+  assert.equal(relido.bookmarks[0].page, 2);
+});
+
+test('pdf preferido: o token do painel vence; sem token, o primeiro livre', () => {
+  const biblioteca = [
+    {name: 'a.pdf', path: '/m/a.pdf', folder: ''},
+    {name: 'formulario.pdf', path: '/m/formulario.pdf', folder: ''},
+  ];
+  const usados = new Set();
+  assert.equal(escolherPdfPreferidoMetodos(biblioteca, {prefer: ['formulario']}, usados), '/m/formulario.pdf');
+  assert.equal(escolherPdfPreferidoMetodos(biblioteca, {}, usados), '/m/a.pdf');
+  assert.equal(escolherPdfPreferidoMetodos(biblioteca, {}, usados), null);
+});
+
+test('atalhos: normalizarInitTecla exige tecla e modificador de sistema', () => {
+  assert.equal(normalizarInitTecla({key: 'k', metaKey: true})?.key, 'k');
+  assert.equal(normalizarInitTecla({key: 'k'}), null);
+  assert.equal(normalizarInitTecla({code: 'KeyK', ctrlKey: true})?.code, 'KeyK');
+  assert.equal(normalizarInitTecla('nada'), null);
+});
+
+test('atalhos: decidirTecla remapeia o combo novo para o padrao e engole o padrao sozinho', () => {
+  const padrao = {key: 'k', code: '', metaKey: true, ctrlKey: false, altKey: false, shiftKey: true};
+  const entrada = {id: 'chat', current: {key: 'j', code: '', metaKey: true, ctrlKey: false, altKey: false, shiftKey: true}, defaults: [padrao], loose: false};
+  const novo = decidirTecla(entrada.current, [entrada], false);
+  assert.deepEqual(novo?.replay, padrao);
+  const engolido = decidirTecla(padrao, [entrada], false);
+  assert.deepEqual(engolido, {replay: null});
+  const outro = decidirTecla({key: 'x', code: '', metaKey: true, ctrlKey: false, altKey: false, shiftKey: false}, [entrada], false);
+  assert.equal(outro, null);
+  assert.equal(decidirTecla(entrada.current, [entrada], true), null);
+});

@@ -27,6 +27,7 @@ guard let janela = limites else {
     fputs("gestos: janela do pid \(pid) não achada\n", stderr)
     exit(1)
 }
+fputs("gestos: janela x=\(janela.minX) y=\(janela.minY) w=\(janela.width) h=\(janela.height)\n", stderr)
 _ = NSRunningApplication(processIdentifier: pid)?.activate(options: [.activateAllWindows])
 Thread.sleep(forTimeInterval: 0.4)
 
@@ -86,6 +87,17 @@ while i < args.count {
         CGEvent(keyboardEventSource: nil, virtualKey: codigo, keyDown: true)?.post(tap: .cghidEventTap)
         Thread.sleep(forTimeInterval: 0.05)
         CGEvent(keyboardEventSource: nil, virtualKey: codigo, keyDown: false)?.post(tap: .cghidEventTap)
+        i += 2
+    case "cmd":
+        // Cmd+<virtualKeyCode> (ex.: 43 = vírgula, o ⌘, das Configurações).
+        let codigoCmd = CGKeyCode(UInt16(args[i + 1])!)
+        let baixoCmd = CGEvent(keyboardEventSource: nil, virtualKey: codigoCmd, keyDown: true)
+        baixoCmd?.flags = .maskCommand
+        baixoCmd?.post(tap: .cghidEventTap)
+        Thread.sleep(forTimeInterval: 0.06)
+        let cimaCmd = CGEvent(keyboardEventSource: nil, virtualKey: codigoCmd, keyDown: false)
+        cimaCmd?.flags = .maskCommand
+        cimaCmd?.post(tap: .cghidEventTap)
         i += 2
     case "scroll":
         let rx = Double(args[i + 1])!, ry = Double(args[i + 2])!, delta = Int32(args[i + 3])!

@@ -29,6 +29,9 @@ async function main() {
       if (valor) destino.searchParams.set(chave, valor);
     }
     if (config.tema && !destino.searchParams.has('tema')) destino.searchParams.set('tema', config.tema);
+    /* B.6: sem `?lang=`, o idioma guardado no estado isolado vale (o
+       `--mesa-language` do preload fiel), para a casca nascer nele. */
+    if (config.idiomaSalvo && (config.idiomaSalvo === 'en' || config.idiomaSalvo === 'pt-BR') && !destino.searchParams.has('lang')) destino.searchParams.set('lang', config.idiomaSalvo);
     location.replace(destino.href);
     return;
   }

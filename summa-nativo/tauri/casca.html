@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-1CI+vM2l2j9g+hqxMeMgSxTAUT9wfK7mVP+0Mzn3kro=' 'wasm-unsafe-eval' 'sha256-1CI+vM2l2j9g+hqxMeMgSxTAUT9wfK7mVP+0Mzn3kro=' 'sha256-1CI+vM2l2j9g+hqxMeMgSxTAUT9wfK7mVP+0Mzn3kro='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-PxJhkrFI2HdVdn/b1brl9Eq4x2nlEQ0H2Fbwq//m/pk=' 'wasm-unsafe-eval' 'sha256-PxJhkrFI2HdVdn/b1brl9Eq4x2nlEQ0H2Fbwq//m/pk=' 'sha256-PxJhkrFI2HdVdn/b1brl9Eq4x2nlEQ0H2Fbwq//m/pk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -2556,6 +2556,1602 @@ function assinarMenuCheckConferir(deps) {
   return true;
 }
 
+/* Atalhos de teclado (B.6): o transdutor de remap e o gravador de combos do
+   preload fiel (`desk/preload.cjs`, a parte de teclas) morando no shim da
+   casca Tauri. O renderer copiado escuta os combos PADRÃO (os handlers de
+   `main.mjs`/`keys.mjs`); quando a pessoa remapeia em Configurações ›
+   Atalhos, o combo novo re-dispara o padrão e o padrão, sozinho, é
+   engolido — exatamente como o preload fazia. O menu nativo (barras e
+   aceleradores do macOS) continua dono do boot/casca final: aqui entram só
+   o remap e a captura do editor, prováveis por teclado de verdade.
+   O registro nomeado continua em `registrarReal`/`registrarChamada`. */
+
+/**
+ * @typedef {{key: string, code: string, metaKey: boolean, ctrlKey: boolean, altKey: boolean, shiftKey: boolean}} InitTecla
+ * @typedef {{id: string, current: InitTecla, defaults: InitTecla[], loose: boolean}} EntradaTecla
+ * @typedef {{
+ *   registrarReal: (metodo: string, detalhe?: unknown) => void,
+ *   registrarChamada: (metodo: string, detalhe?: unknown) => void,
+ * }} DepsAtalhos
+ */
+
+/**
+ * Normaliza um `init` vindo do renderer (espelho do `normalizeInit` fiel):
+ * texto cortado, modificadores só booleanos e, sem tecla ou sem modificador
+ * de sistema, não vale.
+ * @param {unknown} bruto
+ * @returns {InitTecla | null}
+ */
+function normalizarInitTecla(bruto) {
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return null;
+  const registro = /** @type {Record<string, unknown>} */ (bruto);
+  const init = {
+    key: typeof registro.key === 'string' ? registro.key.slice(0, 24) : '',
+    code: typeof registro.code === 'string' ? registro.code.slice(0, 24) : '',
+    metaKey: registro.metaKey === true,
+    ctrlKey: registro.ctrlKey === true,
+    altKey: registro.altKey === true,
+    shiftKey: registro.shiftKey === true,
+  };
+  if (!init.key && !init.code) return null;
+  if (!init.metaKey && !init.ctrlKey && !init.altKey) return null;
+  return init;
+}
+
+/**
+ * Normaliza uma entrada do mapa (`normalizeEntry` fiel): id no formato do
+ * catálogo, `current` válido e ao menos um padrão válido.
+ * @param {unknown} bruto
+ * @returns {EntradaTecla | null}
+ */
+function normalizarEntradaTecla(bruto) {
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return null;
+  const registro = /** @type {Record<string, unknown>} */ (bruto);
+  const id = typeof registro.id === 'string' ? registro.id : '';
+  if (!/^[a-z][a-z0-9-]{0,23}$/.test(id)) return null;
+  const current = normalizarInitTecla(registro.current);
+  if (!current) return null;
+  const defaults = (Array.isArray(registro.defaults) ? registro.defaults : [])
+    .slice(0, 4)
+    .map(normalizarInitTecla)
+    .filter(Boolean);
+  if (!defaults.length) return null;
+  return {id, current, defaults, loose: registro.loose === true};
+}
+
+/**
+ * O `init` de um evento de teclado (o `comboOf` fiel).
+ * @param {KeyboardEvent} evento
+ * @returns {InitTecla}
+ */
+function initDoEvento(evento) {
+  return {
+    key: String(evento.key || ''),
+    code: String(evento.code || ''),
+    metaKey: !!evento.metaKey,
+    ctrlKey: !!evento.ctrlKey,
+    altKey: !!evento.altKey,
+    shiftKey: !!evento.shiftKey,
+  };
+}
+
+/**
+ * Dois `init` são o mesmo combo (o `sameInit` fiel): modificadores iguais
+ * (Shift ignorado nas ações loose) e tecla física ou nome iguais.
+ * @param {InitTecla} esquerdo
+ * @param {InitTecla} direito
+ * @param {boolean} loose
+ * @returns {boolean}
+ */
+function mesmoInitTecla(esquerdo, direito, loose) {
+  if (!esquerdo || !direito) return false;
+  if (!loose && esquerdo.shiftKey !== direito.shiftKey) return false;
+  if (esquerdo.metaKey !== direito.metaKey || esquerdo.ctrlKey !== direito.ctrlKey || esquerdo.altKey !== direito.altKey) return false;
+  const porCodigo = !!esquerdo.code && !!direito.code && esquerdo.code === direito.code;
+  const porNome = !!esquerdo.key && !!direito.key && esquerdo.key.toLowerCase() === direito.key.toLowerCase();
+  return porCodigo || porNome;
+}
+
+/**
+ * Decide o que um combo faz (o `matchKey` fiel): remapeado dispara o
+ * padrão; padrão de ação remapeada é engolido; o resto passa.
+ * @param {InitTecla} combo
+ * @param {EntradaTecla[]} entradas
+ * @param {boolean} capturando
+ * @returns {{replay: InitTecla | null} | null}
+ */
+function decidirTecla(combo, entradas, capturando) {
+  if (capturando) return null;
+  for (const entrada of entradas) {
+    if (!mesmoInitTecla(combo, entrada.current, entrada.loose)) continue;
+    if (entrada.defaults.some((padrao) => mesmoInitTecla(padrao, entrada.current, true))) return null;
+    return {replay: entrada.defaults[0]};
+  }
+  for (const entrada of entradas) {
+    if (entrada.defaults.some((padrao) => mesmoInitTecla(padrao, entrada.current, true))) continue;
+    if (entrada.defaults.some((padrao) => mesmoInitTecla(combo, padrao, entrada.loose))) return {replay: null};
+  }
+  return null;
+}
+
+/**
+ * Cria os três métodos do mapa de atalhos mais a instalação do ouvinte da
+ * janela (uma vez por boot; sem `window`, vira só o estado, para os testes
+ * Node puros).
+ * @param {DepsAtalhos} deps
+ */
+function criarMetodosAtalhos(deps) {
+  /** @type {EntradaTecla[]} */
+  let entradas = [];
+  /** @type {Record<string, string | null>} */
+  let menu = {};
+  let capturando = false;
+  let repetindo = false;
+  /** @type {Set<(init: InitTecla) => void>} */
+  const ouvintesCaptura = new Set();
+
+  /**
+   * Re-dispara um `init` ao elemento focado (o `dispatchKey` fiel): os
+   * handlers que ignoram atalhos dentro de diálogos continuam valendo.
+   * @param {InitTecla} init
+   * @param {unknown} alvo
+   */
+  function redisparar(init, alvo) {
+    if (!init || repetindo) return;
+    repetindo = true;
+    try {
+      const evento = new KeyboardEvent('keydown', {
+        key: init.key,
+        code: init.code,
+        metaKey: init.metaKey,
+        ctrlKey: init.ctrlKey,
+        altKey: init.altKey,
+        shiftKey: init.shiftKey,
+        bubbles: true,
+        cancelable: true,
+      });
+      const ativo = typeof document !== 'undefined' ? document.activeElement : null;
+      const no = alvo && typeof (/** @type {any} */ (alvo).dispatchEvent) === 'function'
+        ? /** @type {EventTarget} */ (alvo)
+        : ativo && ativo !== document.body && typeof ativo.dispatchEvent === 'function'
+          ? ativo
+          : window;
+      no.dispatchEvent(evento);
+    } catch { /* o re-disparo nunca derruba a página */ }
+    repetindo = false;
+  }
+
+  /** O ouvinte da janela (capture): gravador, depois o transdutor. @param {KeyboardEvent} evento */
+  function aoTecla(evento) {
+    if (repetindo) return;
+    if (capturando) {
+      if (evento.key !== 'Tab') evento.preventDefault();
+      evento.stopImmediatePropagation();
+      const init = initDoEvento(evento);
+      for (const fn of [...ouvintesCaptura]) {
+        try { fn(init); } catch { /* ouvinte do editor não derruba a página */ }
+      }
+      return;
+    }
+    if (evento.isComposing) return;
+    const hit = decidirTecla(initDoEvento(evento), entradas, false);
+    if (!hit) return;
+    evento.preventDefault();
+    evento.stopImmediatePropagation();
+    if (hit.replay && !evento.repeat) {
+      deps.registrarReal('atalhoRemap', `${hit.replay.key}/${hit.replay.code}`);
+      redisparar(hit.replay, evento.target);
+    } else {
+      deps.registrarReal('atalhoEngolido', `${evento.key}/${evento.code}`);
+    }
+  }
+
+  const temJanela = typeof window !== 'undefined' && typeof window.addEventListener === 'function';
+  if (temJanela) window.addEventListener('keydown', aoTecla, true);
+
+  return {
+    /** O mapa do renderer (`apply()` de `keys.mjs`): menu guardado para o
+     *  boot final e entradas do transdutor já normalizadas. */
+    setKeymap: async (/** @type {any} */ mapa) => {
+      const brutoMenu = mapa && typeof mapa === 'object' && mapa.menu && typeof mapa.menu === 'object' ? mapa.menu : {};
+      const brutoKeys = mapa && typeof mapa === 'object' && Array.isArray(mapa.keys) ? mapa.keys : [];
+      menu = {...brutoMenu};
+      entradas = brutoKeys.map(normalizarEntradaTecla).filter(Boolean);
+      deps.registrarReal('setKeymap', `${entradas.length} entradas, ${Object.keys(menu).length} de menu`);
+      return undefined;
+    },
+    /** Liga/desliga o gravador do editor de atalhos (a página fica surda). */
+    setKeyCapture: async (/** @type {any} */ ativo) => {
+      capturando = ativo === true;
+      deps.registrarReal('setKeyCapture', capturando ? 'ligado' : 'desligado');
+      return undefined;
+    },
+    /** Regista quem recebe cada tecla durante a gravação (o editor). */
+    onCaptureKey: (/** @type {(init: InitTecla) => void} */ fn) => {
+      deps.registrarReal('onCaptureKey', 'ouvindo (dispara na gravação)');
+      if (typeof fn === 'function') ouvintesCaptura.add(fn);
+      return () => { ouvintesCaptura.delete(fn); };
+    },
+    /* Só para os testes: o mapa já normalizado e o estado de captura. */
+    __atalhosParaTeste: () => ({entradas: entradas.map((e) => e.id), menu: {...menu}, capturando}),
+  };
+}
+
+/* Configurações, idioma, matéria e primeira abertura (B.6): o lugar dos
+   hosts fiéis `desk/config.cjs` (get/save config), `desk/language-host.cjs`
+   (idiomas), `desk/desk-state-host.cjs` (preferências finas),
+   `desk/layout-presets.cjs` (presets pessoais), `desk/bookmarks.cjs`
+   (favoritos), `desk/first-run.cjs` (primeira abertura) e
+   `desk/executable-host.cjs` (escolher executável) na casca Tauri. O disco
+   é o Rust isolado (`config.rs`/`janela.rs`): `config.json`,
+   `bookmarks.json` e o `estado.json` da pasta `SUMMA_NATIVO_CASCA_DIR` —
+   a config real do usuário nunca é tocada. Sem config gravada e sem a
+   costura virgem, o comportamento das provas B.1–B.5 (curso sintético)
+   segue intacto pelo caminho legado injetado. */
+
+/**
+ * @typedef {{
+ *   invoke: (comando: string, args?: Record<string, unknown>) => Promise<unknown>,
+ *   registrarReal: (metodo: string, detalhe?: unknown) => void,
+ *   registrarChamada: (metodo: string, detalhe?: unknown) => void,
+ *   lerConfigCasca: () => Promise<any>,
+ *   lerEstado: () => Record<string, any>,
+ *   aplicarEstado: (patch: Record<string, unknown>) => Promise<Record<string, any>>,
+ *   idiomaAtual: () => string,
+ *   definirIdioma: (novo: string) => void,
+ *   tutorLigado: () => boolean,
+ *   relinkTutor: () => Promise<{relinked: boolean, busy?: boolean}>,
+ *   dadosLegados: (estado: Record<string, any>) => Promise<any>,
+ *   comMetaTutor: (dados: any) => Promise<any>,
+ *   fatosTutor: () => {ligado: boolean, binario: string},
+ *   capturarAtiva: () => boolean,
+ *   dirCasca: () => string,
+ * }} DepsConfig
+ */
+
+/** O `defaultDesk` do núcleo fiel (`config.cjs`), valor por valor. */
+const DESK_PADRAO_CONFIG = Object.freeze({
+  title: 'Summa', calculator: true, xournal: true, conferir: true, refsToggle: false,
+  endDay: true, studyContext: true, notebookTab: true, geogebraTab: true,
+  booksTab: true, freeTab: true, planTab: true,
+  panels: Object.freeze([
+    Object.freeze({label: 'Enunciado', prefer: Object.freeze(['Limites']), toggle: ''}),
+    Object.freeze({label: 'Formulário & apoio', prefer: Object.freeze(['Formul']), toggle: 'Formulário'}),
+  ]),
+});
+const CAMPOS_EXECUTAVEIS_CONFIG = ['xournalPath', 'opencodePath', 'claudePath'];
+const ID_LIVRE_CONFIG = 'mesa-free';
+const MAX_PRESETS_CONFIG = 24;
+const MAX_NOME_PRESET_CONFIG = 60;
+const MAX_FAVORITOS_CONFIG = 200;
+const TEXTOS_PRESET_CONFIG = {
+  'pt-BR': {
+    invalid: 'Layout inválido: confira o nome e os campos da view.',
+    limit: 'Limite de {max} layouts pessoais atingido.',
+    invalidPersonal: 'Layout pessoal inválido.',
+    notFound: 'Layout não encontrado.',
+    noName: 'Dê um nome ao layout.',
+    badAction: 'Ação de layout desconhecida.',
+  },
+  en: {
+    invalid: 'Invalid layout: check the name and the view fields.',
+    limit: 'Limit of {max} personal layouts reached.',
+    invalidPersonal: 'Invalid personal layout.',
+    notFound: 'Layout not found.',
+    noName: 'Give the layout a name.',
+    badAction: 'Unknown layout action.',
+  },
+};
+
+/**
+ * Texto cortado (o `trimmed`/`slice` do host fiel).
+ * @param {unknown} valor
+ * @param {number} maximo
+ * @returns {string}
+ */
+function cortarTextoConfig(valor, maximo) {
+  return typeof valor === 'string' ? valor.trim().slice(0, maximo) : '';
+}
+
+/**
+ * O miolo `desk` normalizado (espelho enxuto do `normalize` fiel): textos
+ * cortados, interruptores booleanos e painéis com rótulo/preferência/toggle.
+ * @param {unknown} bruto
+ * @returns {Record<string, any>}
+ */
+function normalizarDeskConfig(bruto) {
+  const fonte = bruto && typeof bruto === 'object' ? /** @type {Record<string, unknown>} */ (bruto) : {};
+  const padrao = DESK_PADRAO_CONFIG;
+  const interruptor = (/** @type {string} */ campo, /** @type {boolean} */ padraoCampo) =>
+    (typeof fonte[campo] === 'boolean' ? fonte[campo] : padraoCampo);
+  const paineisBrutos = Array.isArray(fonte.panels) ? fonte.panels.slice(0, 2) : [];
+  const paineis = [0, 1].map((indice) => {
+    const padraoPainel = padrao.panels[indice];
+    const brutoPainel = paineisBrutos[indice];
+    const registro = brutoPainel && typeof brutoPainel === 'object' && !Array.isArray(brutoPainel)
+      ? /** @type {Record<string, unknown>} */ (brutoPainel)
+      : {};
+    const preferBruta = Array.isArray(registro.prefer) ? registro.prefer : [];
+    const prefer = preferBruta
+      .map((token) => (typeof token === 'string' ? token.trim().slice(0, 80) : ''))
+      .filter(Boolean)
+      .slice(0, 4);
+    return {
+      label: cortarTextoConfig(registro.label, 40) || padraoPainel.label,
+      prefer: prefer.length ? prefer : [...padraoPainel.prefer],
+      toggle: typeof registro.toggle === 'string' ? registro.toggle.slice(0, 40) : padraoPainel.toggle,
+    };
+  });
+  return {
+    title: cortarTextoConfig(fonte.title, 60) || padrao.title,
+    calculator: interruptor('calculator', padrao.calculator),
+    xournal: interruptor('xournal', padrao.xournal),
+    conferir: interruptor('conferir', padrao.conferir),
+    refsToggle: interruptor('refsToggle', padrao.refsToggle),
+    endDay: interruptor('endDay', padrao.endDay),
+    studyContext: interruptor('studyContext', padrao.studyContext),
+    notebookTab: interruptor('notebookTab', padrao.notebookTab),
+    geogebraTab: interruptor('geogebraTab', padrao.geogebraTab),
+    booksTab: interruptor('booksTab', padrao.booksTab),
+    freeTab: interruptor('freeTab', padrao.freeTab),
+    planTab: interruptor('planTab', padrao.planTab),
+    panels: paineis,
+  };
+}
+
+/**
+ * Uma matéria normalizada (o núcleo fiel filtra id/caminho vazios).
+ * @param {unknown} bruto
+ * @returns {{id: string, name: string, path: string, color?: string} | null}
+ */
+function normalizarMateriaConfig(bruto) {
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return null;
+  const registro = /** @type {Record<string, unknown>} */ (bruto);
+  const path = typeof registro.path === 'string' ? registro.path.trim().slice(0, 4096) : '';
+  if (!path) return null;
+  const nome = typeof registro.name === 'string' && registro.name.trim() ? registro.name.trim().slice(0, 200) : '';
+  const idInformado = typeof registro.id === 'string' ? registro.id.trim().slice(0, 200) : '';
+  const baseDoCaminho = path.split('/').pop() || '';
+  const slug = baseDoCaminho.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const id = idInformado || slug || 'curso';
+  const cor = typeof registro.color === 'string' && registro.color.trim() ? registro.color.trim().slice(0, 40) : '';
+  const materia = {id, name: nome || id, path};
+  return cor ? {...materia, color: cor} : materia;
+}
+
+/**
+ * O `config.json` inteiro normalizado, com a regra `keepSaved` dos
+ * executáveis fiéis: vazio, o guardado, ou o que a sessão entregou num
+ * diálogo/pick; o resto volta ao guardado (nunca um caminho digitado solto
+ * vira executável sem passar pelo seletor).
+ * @param {unknown} bruto
+ * @param {{guardada?: Record<string, any> | null, entregues?: Map<string, Set<string>> | Set<string>}} [opcoes]
+ * @returns {Record<string, any>}
+ */
+function normalizarConfig(bruto, opcoes = {}) {
+  const fonte = bruto && typeof bruto === 'object' && !Array.isArray(bruto)
+    ? /** @type {Record<string, any>} */ (bruto)
+    : {};
+  const guardada = opcoes.guardada || null;
+  const entregues = opcoes.entregues || new Map();
+  const cursos = (Array.isArray(fonte.courses) ? fonte.courses : [])
+    .map(normalizarMateriaConfig)
+    .filter(Boolean)
+    .filter((curso, indice, lista) => lista.findIndex((outro) => outro.id === curso.id) === indice);
+  const ocultas = (Array.isArray(fonte.hiddenCourses) ? fonte.hiddenCourses : [])
+    .filter((id) => typeof id === 'string' && id)
+    .slice(0, 500);
+  /** @type {Record<string, any>} */
+  const config = {
+    vaultPath: typeof fonte.vaultPath === 'string' ? fonte.vaultPath.trim().slice(0, 4096) : '',
+    runtimePath: typeof fonte.runtimePath === 'string' ? fonte.runtimePath.trim().slice(0, 4096) : '',
+    piPath: typeof fonte.piPath === 'string' ? fonte.piPath.trim().slice(0, 4096) : '',
+    claudePath: typeof fonte.claudePath === 'string' ? fonte.claudePath.trim().slice(0, 4096) : '',
+    xournalPath: typeof fonte.xournalPath === 'string' ? fonte.xournalPath.trim().slice(0, 4096) : '',
+    opencodePath: typeof fonte.opencodePath === 'string' ? fonte.opencodePath.trim().slice(0, 4096) : '',
+    courses: cursos,
+    hiddenCourses: ocultas,
+    desk: normalizarDeskConfig(fonte.desk),
+  };
+  for (const campo of CAMPOS_EXECUTAVEIS_CONFIG) {
+    const guardado = guardada && typeof guardada[campo] === 'string' ? guardada[campo] : '';
+    const pedido = config[campo];
+    const entreguesDoCampo = entregues instanceof Map
+      ? (entregues.get(campo) || new Set())
+      : entregues;
+    config[campo] = pedido === '' || pedido === guardado || entreguesDoCampo.has(pedido) ? pedido : guardado;
+  }
+  return config;
+}
+
+/**
+ * A semente `(config.json)` de uma pasta nova: sem matérias, o `needsSetup`
+ * nasce verdadeiro como na 1.5.3 virgem.
+ * @param {string} runtimePath
+ * @returns {Record<string, any>}
+ */
+function sementeConfig(runtimePath) {
+  return {
+    vaultPath: '', runtimePath, piPath: '', claudePath: '', xournalPath: '', opencodePath: '',
+    courses: [], hiddenCourses: [], desk: normalizarDeskConfig(null),
+  };
+}
+
+/**
+ * As matérias visíveis (as não ocultadas), já com o `kind` do payload.
+ * @param {Record<string, any>} config
+ * @returns {any[]}
+ */
+function cursosVisiveisConfig(config) {
+  const ocultas = new Set(Array.isArray(config.hiddenCourses) ? config.hiddenCourses : []);
+  return (Array.isArray(config.courses) ? config.courses : [])
+    .filter((curso) => curso && !ocultas.has(curso.id))
+    .map((curso) => ({kind: 'course', id: curso.id, name: curso.name || curso.id, path: curso.path || '', color: curso.color || '#graphite'}));
+}
+
+/**
+ * O `needsSetup` fiel (`$needsSetup`: NOT usable AND courses empty): sem
+ * pasta de dados utilizável E sem nenhuma matéria, a primeira abertura tem vez.
+ * @param {Record<string, any>} config
+ * @param {boolean} vaultExiste
+ * @returns {boolean}
+ */
+function precisaDeSetupConfig(config, vaultExiste) {
+  return vaultExiste !== true && (Array.isArray(config.courses) ? config.courses : []).length === 0;
+}
+
+/**
+ * O inteiro natural do favorito (o `wholeNat` fiel, com piso 1 na validação).
+ * @param {unknown} valor
+ * @returns {number}
+ */
+function inteiroFavoritoConfig(valor) {
+  const numero = typeof valor === 'number' ? valor : Number(valor);
+  return Number.isFinite(numero) ? Math.floor(numero) : 0;
+}
+
+/**
+ * Um favorito normalizado, ou `null` quando falta nome, caminho ou página.
+ * @param {unknown} bruto
+ * @returns {{name: string, path: string, page: number} | null}
+ */
+function normalizarFavoritoConfig(bruto) {
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return null;
+  const registro = /** @type {Record<string, unknown>} */ (bruto);
+  const favorito = {
+    name: typeof registro.name === 'string' ? registro.name.trim().slice(0, 60) : '',
+    path: typeof registro.path === 'string' ? registro.path.trim().slice(0, 1024) : '',
+    page: inteiroFavoritoConfig(registro.page),
+  };
+  return favorito.name && favorito.path && favorito.page >= 1 ? favorito : null;
+}
+
+/**
+ * Aplica `add`/`remove` (o `modify` fiel dos favoritos, teto 200).
+ * @param {unknown} listaBruta
+ * @param {{mode?: unknown, item?: unknown}} pedido
+ * @returns {any[]}
+ */
+function modificarFavoritosConfig(listaBruta, pedido) {
+  const lista = (Array.isArray(listaBruta) ? listaBruta : [])
+    .map(normalizarFavoritoConfig)
+    .filter(Boolean)
+    .slice(0, MAX_FAVORITOS_CONFIG);
+  const alvo = normalizarFavoritoConfig(pedido?.item);
+  if (!alvo) return lista;
+  const semAlvo = lista.filter((item) => !(item.name === alvo.name && item.path === alvo.path));
+  if (pedido?.mode === 'remove') return semAlvo;
+  return [alvo, ...semAlvo].slice(0, MAX_FAVORITOS_CONFIG);
+}
+
+/**
+ * O número do layout (o `numberOrNull` fiel: número ou texto numérico).
+ * @param {unknown} valor
+ * @returns {number | null}
+ */
+function numeroLayoutConfig(valor) {
+  if (typeof valor !== 'number' && (typeof valor !== 'string' || !valor.trim())) return null;
+  const numero = Number(valor);
+  return Number.isFinite(numero) ? numero : null;
+}
+
+/** @param {number} valor @returns {number} */
+function arredondarNatConfig(valor) {
+  return Math.max(0, Math.round(valor));
+}
+
+/**
+ * O nome do preset (o `name` do núcleo): aparado e cortado em 60.
+ * @param {unknown} bruto
+ * @returns {string}
+ */
+function nomePresetConfig(bruto) {
+  return typeof bruto === 'string' ? bruto.trim().slice(0, MAX_NOME_PRESET_CONFIG) : '';
+}
+
+/**
+ * Um `layout` completo do preset (a forma fiel, sem segmentos): números
+ * aparados nos limites do núcleo (chat 300–700, calculadora 72–900,
+ * divisão 200–800 em milésimos), booleanos de verdade e no máximo 2
+ * recolhidos; qualquer campo torto devolve `null`.
+ * @param {unknown} bruto
+ * @returns {Record<string, any> | null}
+ */
+function normalizarLayoutPresetConfig(bruto) {
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return null;
+  const registro = /** @type {Record<string, unknown>} */ (bruto);
+  const chat = numeroLayoutConfig(registro.chatWidth);
+  const calc = numeroLayoutConfig(registro.calcHeight);
+  const divisao = numeroLayoutConfig(registro.pdfSplit);
+  if (chat == null || calc == null || divisao == null) return null;
+  if (typeof registro.chatCollapsed !== 'boolean'
+    || typeof registro.calculatorCollapsed !== 'boolean'
+    || typeof registro.referenceVisible !== 'boolean') return null;
+  if (!Array.isArray(registro.minimized) || registro.minimized.length > 2) return null;
+  if (!registro.minimized.every((flag) => typeof flag === 'boolean')) return null;
+  const limitada = Math.min(0.8, Math.max(0.2, divisao));
+  return {
+    chatWidth: Math.min(700, Math.max(300, arredondarNatConfig(chat))),
+    calcHeight: Math.min(900, Math.max(72, arredondarNatConfig(calc))),
+    pdfSplit: arredondarNatConfig(limitada * 1000) / 1000,
+    chatCollapsed: registro.chatCollapsed,
+    calculatorCollapsed: registro.calculatorCollapsed,
+    referenceVisible: registro.referenceVisible,
+    minimized: [...registro.minimized],
+  };
+}
+
+const ID_PRESET_CONFIG = /^[a-z][a-z0-9-]{2,39}$/;
+const IDS_EMBUTIDOS_PRESET_CONFIG = ['mesa-leitura', 'mesa-exercicios', 'mesa-comparar'];
+
+/**
+ * Um preset pessoal (o `normalizePreset` fiel): id opcional com forma
+ * pessoal, nome não vazio e layout completo; `builtin` nunca vem do usuário.
+ * @param {unknown} bruto
+ * @returns {{id: string, name: string, layout: Record<string, any>, builtin: false} | null}
+ */
+function normalizarPresetConfig(bruto) {
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return null;
+  const registro = /** @type {Record<string, unknown>} */ (bruto);
+  const id = registro.id === undefined || registro.id === null || registro.id === ''
+    ? ''
+    : String(registro.id);
+  if (id && (!ID_PRESET_CONFIG.test(id) || IDS_EMBUTIDOS_PRESET_CONFIG.includes(id))) return null;
+  const name = nomePresetConfig(registro.name);
+  if (!name) return null;
+  const layout = normalizarLayoutPresetConfig(registro.layout);
+  if (!layout) return null;
+  return {id, name, layout, builtin: false};
+}
+
+/**
+ * A loja sanitizada (a leitura fiel): descarta lixo, exige id, deduplica e
+ * para no teto de 24.
+ * @param {unknown} bruto
+ * @returns {{version: number, presets: any[]}}
+ */
+function sanitizarLojaPresetsConfig(bruto) {
+  const fonte = Array.isArray(bruto)
+    ? {presets: bruto}
+    : bruto && typeof bruto === 'object' ? /** @type {Record<string, unknown>} */ (bruto) : {};
+  const lista = Array.isArray(fonte.presets) ? fonte.presets : [];
+  /** @type {any[]} */
+  const presets = [];
+  const vistos = new Set();
+  for (const item of lista) {
+    const preset = normalizarPresetConfig(item);
+    if (!preset?.id || vistos.has(preset.id)) continue;
+    vistos.add(preset.id);
+    presets.push(preset);
+    if (presets.length >= MAX_PRESETS_CONFIG) break;
+  }
+  return {version: 1, presets};
+}
+
+/** @param {DepsConfig} deps @returns {'pt-BR' | 'en'} */
+function idiomaTextosPresetConfig(deps) {
+  return deps.idiomaAtual() === 'en' ? 'en' : 'pt-BR';
+}
+
+/**
+ * Gera um id pessoal novo (o `newId` fiel).
+ * @returns {string}
+ */
+function novoIdPresetConfig() {
+  const carimbo = Date.now().toString(36);
+  const aleatorio = Math.floor(Math.random() * 0x10000).toString(36).padStart(3, '0');
+  return `p-${carimbo}-${aleatorio}`;
+}
+
+/**
+ * Aplica um comando à loja (o `modify` fiel): devolve `{ok, store, preset?}`
+ * ou `{ok: false, error}` com o texto do catálogo (`err.layout.*`) já no
+ * idioma corrente — o handler fiel rejeitava o invoke com esse texto.
+ * @param {DepsConfig} deps
+ * @param {unknown} lojaBruta
+ * @param {unknown} pedido
+ * @returns {{ok: boolean, store: any, preset?: any, error?: string}}
+ */
+function modificarLojaPresetsConfig(deps, lojaBruta, pedido) {
+  const textos = TEXTOS_PRESET_CONFIG[idiomaTextosPresetConfig(deps)];
+  const falha = (/** @type {string} */ mensagem) => ({ok: false, store: sanitizarLojaPresetsConfig(lojaBruta), error: mensagem});
+  const loja = sanitizarLojaPresetsConfig(lojaBruta);
+  const comando = pedido && typeof pedido === 'object' && !Array.isArray(pedido)
+    ? /** @type {Record<string, any>} */ (pedido)
+    : {};
+  if (comando.action === 'upsert') {
+    const preset = normalizarPresetConfig(comando.preset);
+    if (!preset) return {...falha(textos.invalid), ok: false, error: textos.invalid};
+    const id = preset.id || novoIdPresetConfig();
+    const indice = loja.presets.findIndex((item) => item.id === id);
+    if (indice >= 0) {
+      const presets = loja.presets.slice();
+      presets[indice] = {...preset, id};
+      return {ok: true, store: {version: 1, presets}, preset: presets[indice]};
+    }
+    if (loja.presets.length >= MAX_PRESETS_CONFIG) {
+      return {...falha(textos.limit), ok: false, error: textos.limit.replace('{max}', String(MAX_PRESETS_CONFIG))};
+    }
+    const salvo = {...preset, id};
+    return {ok: true, store: {version: 1, presets: [...loja.presets, salvo]}, preset: salvo};
+  }
+  if (comando.action === 'rename') {
+    const id = comando.id;
+    if (typeof id !== 'string' || !ID_PRESET_CONFIG.test(id) || IDS_EMBUTIDOS_PRESET_CONFIG.includes(id)) {
+      return {...falha(textos.invalidPersonal), ok: false, error: textos.invalidPersonal};
+    }
+    const indice = loja.presets.findIndex((item) => item.id === id);
+    if (indice < 0) return {...falha(textos.notFound), ok: false, error: textos.notFound};
+    const name = nomePresetConfig(comando.name);
+    if (!name) return {...falha(textos.noName), ok: false, error: textos.noName};
+    const presets = loja.presets.slice();
+    presets[indice] = {...presets[indice], name};
+    return {ok: true, store: {version: 1, presets}, preset: presets[indice]};
+  }
+  if (comando.action === 'delete') {
+    const id = comando.id;
+    if (typeof id !== 'string' || !ID_PRESET_CONFIG.test(id) || IDS_EMBUTIDOS_PRESET_CONFIG.includes(id)) {
+      return {...falha(textos.invalidPersonal), ok: false, error: textos.invalidPersonal};
+    }
+    const indice = loja.presets.findIndex((item) => item.id === id);
+    if (indice < 0) return {...falha(textos.notFound), ok: false, error: textos.notFound};
+    const presets = loja.presets.slice();
+    presets.splice(indice, 1);
+    return {ok: true, store: {version: 1, presets}};
+  }
+  return {...falha(textos.badAction), ok: false, error: textos.badAction};
+}
+
+/* Fábrica dos métodos desk.* de config (B.6): liga o disco isolado do Rust
+   (`config.rs`/`janela.rs`) ao renderer copiado — config completa e
+   `saveConfig` persistente, `needsSetup` da primeira abertura, idiomas com
+   troca em tela, preferências finas, favoritos, presets de layout,
+   preparação da primeira abertura e os seletores de arquivo/pasta/
+/* executável pelo diálogo nativo. Os puros (normalização) moram em
+   `config-shim.mjs`; aqui só o estado da caixa e a fiação. */
+
+/**
+ * @typedef {import('./config-shim.mjs').DepsConfig} DepsMetodosConfig
+ */
+const ID_LIVRE_METODOS = 'mesa-free';
+const IDIOMAS_METODOS = ['pt-BR', 'en'];
+
+/**
+ * O PDF preferido de um painel (o `pickPdfs` fiel, simplificado ao usado):
+ * o primeiro cujo caminho contém a preferência, senão o primeiro livre.
+ * @param {any[]} biblioteca
+ * @param {any} painel
+ * @param {Set<string>} usados
+ * @returns {string | null}
+ */
+function escolherPdfPreferidoMetodos(biblioteca, painel, usados) {
+  const tokens = (Array.isArray(painel?.prefer) ? painel.prefer : [painel?.prefer])
+    .filter((token) => typeof token === 'string' && token.trim())
+    .map((token) => token.trim().toLowerCase());
+  const livres = biblioteca.filter((item) => !usados.has(item.path));
+  if (tokens.length) {
+    const achado = livres.find((item) => tokens.some((token) => item.path.toLowerCase().includes(token) || item.name.toLowerCase().includes(token)));
+    if (achado) {
+      usados.add(achado.path);
+      return achado.path;
+    }
+  }
+  const primeiro = livres[0];
+  if (primeiro) usados.add(primeiro.path);
+  return primeiro?.path || null;
+}
+
+/**
+ * Cria os métodos de config e o construtor dos dados iniciais sobre as
+ * dependências injetadas (o estado e o idioma moram no shim-boot).
+ * @param {DepsMetodosConfig} deps
+ */
+function criarMetodosConfig(deps) {
+  /** @type {'legado' | 'config' | null} */
+  let modo = null;
+  let carregada = false;
+  /** @type {Record<string, any> | null} */
+  let configGuardada = null;
+  let vaultExiste = false;
+  /** @type {Set<string>} */
+  const pastasEntregues = new Set();
+  /** @type {Map<string, Set<string>>} */
+  const executaveisEntregues = new Map();
+  /** @type {Map<string, string>} */
+  const caminhosSoltos = new Map();
+  let solturaRegistada = false;
+
+  /** Captura os caminhos de um arrastar-e-soltar quando a webview os expõe
+   *  (`File.path`); sem caminho, regista uma vez o que o evento trouxe. */
+  function aoSoltarCaptura(/** @type {any} */ evento) {
+    const arquivos = evento?.dataTransfer?.files;
+    if (!arquivos) return;
+    for (const arquivo of Array.from(arquivos)) {
+      const caminho = typeof arquivo?.path === 'string' && arquivo.path ? arquivo.path : '';
+      if (caminho && typeof arquivo.name === 'string') {
+        caminhosSoltos.set(`${arquivo.name}:${arquivo.size}`, caminho);
+        caminhosSoltos.set(arquivo.name, caminho);
+      }
+    }
+    if (!solturaRegistada && arquivos.length && ![...arquivos].some((a) => typeof a?.path === 'string' && a.path)) {
+      solturaRegistada = true;
+      const chaves = arquivos.length ? Object.keys(arquivos[0]) : [];
+      deps.registrarChamada('soltarSemCaminho', `arquivos sem path (${chaves.join(',') || 'sem chaves'}) — DECISÃO B.6`);
+    }
+  }
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('drop', aoSoltarCaptura, true);
+  }
+
+  /** Carrega o `config.json` isolado uma vez (o fake dos testes Node devolve
+   *  `undefined` e cai no legado, como as provas B.1–B.5). */
+  async function carregarConfig() {
+    if (carregada) return modo;
+    carregada = true;
+    /** @type {any} */
+    let lida = null;
+    try {
+      lida = await deps.invoke('casca_config_ler');
+    } catch (erroConfig) {
+      deps.registrarChamada('configLerFalha', String(erroConfig));
+      lida = null;
+    }
+    const formaValida = !!lida && typeof lida === 'object' && ('config' in lida || 'existe' in lida);
+    if (!formaValida) {
+      deps.registrarChamada('configModo', `legado (lida=${JSON.stringify(lida)?.slice(0, 120)})`);
+      modo = 'legado';
+      return modo;
+    }
+    deps.registrarReal('configModo', 'config');
+    modo = 'config';
+    vaultExiste = lida.vault_existe === true;
+    const casca = await deps.lerConfigCasca().catch(() => null);
+    const virgem = casca?.virgem === true && !lida.existe;
+    if (virgem || !lida.config || typeof lida.config !== 'object') {
+      configGuardada = sementeConfig(deps.dirCasca());
+      if (virgem) vaultExiste = false;
+    } else {
+      configGuardada = normalizarConfig(lida.config, {});
+    }
+    return modo;
+  }
+
+  /** Re-lê só o fato `vaultExiste` após gravar (sem renormalizar o guardado). */
+  async function atualizarVaultExiste() {
+    try {
+      const lida = /** @type {any} */ (await deps.invoke('casca_config_ler'));
+      if (lida && typeof lida === 'object' && 'vault_existe' in lida) vaultExiste = lida.vault_existe === true;
+    } catch { /* o fato fica o anterior */ }
+  }
+
+  /**
+   * Os favoritos da matéria ativa a partir da loja isolada.
+   * @param {string} cursoId
+   * @returns {Promise<any[]>}
+   */
+  async function lerFavoritos(cursoId) {
+    if (!cursoId) return [];
+    try {
+      const loja = /** @type {any} */ (await deps.invoke('casca_bookmarks_ler'));
+      const lista = loja && typeof loja === 'object' && Array.isArray(loja[cursoId]) ? loja[cursoId] : [];
+      return lista.map(normalizarFavoritoConfig).filter(Boolean);
+    } catch {
+      return [];
+    }
+  }
+
+  /** O payload `language` resolvido (o `languageResolve` fiel). @param {Record<string, any>} estado */
+  function idiomaResolvido(estado) {
+    const salvo = typeof estado.uiLanguage === 'string' && estado.uiLanguage ? estado.uiLanguage : '';
+    const ui = salvo || deps.idiomaAtual();
+    const tutorSalvo = typeof estado.tutorLanguage === 'string' && estado.tutorLanguage ? estado.tutorLanguage : 'follow';
+    return {ui, tutor: tutorSalvo === 'follow' ? ui : tutorSalvo, chosen: !!salvo};
+  }
+
+  /** Monta os dados iniciais da config real (B.6) ou cai no legado injetado. */
+  async function construirDadosIniciais() {
+    const estadoBase = deps.lerEstado();
+    await carregarConfig();
+    if (modo === 'legado') return deps.dadosLegados(estadoBase);
+    const cfg = /** @type {Record<string, any>} */ (configGuardada);
+    const visiveis = cursosVisiveisConfig(cfg);
+    const estado = {...estadoBase};
+    const ativoSalvo = typeof estado.activeCourseId === 'string' ? estado.activeCourseId : '';
+    const ehLivre = ativoSalvo === ID_LIVRE_METODOS;
+    const cursoAtivo = ehLivre
+      ? null
+      : (cfg.courses.find((/** @type {any} */ curso) => curso.id === ativoSalvo) || visiveis[0] || cfg.courses[0] || null);
+    /** @type {any[]} */
+    let biblioteca = [];
+    if (cursoAtivo?.path) {
+      try {
+        const achados = await deps.invoke('casca_listar_pdfs', {dir: cursoAtivo.path});
+        if (Array.isArray(achados)) {
+          biblioteca = achados
+            .filter((item) => item && typeof item.path === 'string')
+            .map((item) => ({name: String(item.name || ''), path: item.path, folder: String(item.folder || '')}));
+        }
+      } catch {
+        biblioteca = [];
+      }
+    }
+    const usados = new Set();
+    const preferred = [
+      escolherPdfPreferidoMetodos(biblioteca, cfg.desk.panels?.[0], usados),
+      escolherPdfPreferidoMetodos(biblioteca, cfg.desk.panels?.[1], usados),
+    ];
+    const pdfsSalvos = Array.isArray(estado.pdfs) ? estado.pdfs : [];
+    if (biblioteca[0] && !pdfsSalvos[0]?.path) {
+      estado.pdfs = [
+        {path: preferred[0] || biblioteca[0].path, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, minimized: false},
+        ...pdfsSalvos.slice(1),
+      ];
+    }
+    const fatos = deps.fatosTutor();
+    const dados = {
+      needsSetup: precisaDeSetupConfig(cfg, vaultExiste),
+      courseId: ehLivre ? ID_LIVRE_METODOS : (cursoAtivo?.id || ''),
+      course: cursoAtivo?.name || '',
+      courses: cfg.courses.map((/** @type {any} */ curso) => ({
+        kind: 'course', id: curso.id, name: curso.name, path: curso.path, color: curso.color || '#graphite',
+      })),
+      visibleCourses: visiveis,
+      workspace: ehLivre ? {kind: 'free', id: ID_LIVRE_METODOS} : {kind: 'course', id: cursoAtivo?.id || ''},
+      library: biblioteca,
+      preferred,
+      bookmarks: await lerFavoritos(cursoAtivo?.id || ''),
+      state: estado,
+      config: {
+        vaultPath: cfg.vaultPath,
+        runtimePath: cfg.runtimePath || deps.dirCasca(),
+        piPath: cfg.piPath, claudePath: cfg.claudePath,
+        xournalPath: cfg.xournalPath, opencodePath: cfg.opencodePath,
+        courses: cfg.courses, hiddenCourses: cfg.hiddenCourses,
+        desk: cfg.desk, platform: 'darwin',
+      },
+      engine: 'opencode',
+      detectedOpenCode: fatos.ligado ? fatos.binario : (cfg.opencodePath || ''),
+      detectedOpenCodeOldVersion: '', visibleEngines: null,
+      session: '', sessions: [], capabilities: null, conversationStatus: null,
+      pdfDraft: null, pdfModel: null, messages: [], cards: [], pending: null, resume: null, review: [],
+      captureAvailable: deps.capturarAtiva(), windowCaptureAvailable: deps.capturarAtiva(), ambitusLinked: false,
+      platform: 'darwin',
+      language: idiomaResolvido(estado),
+      deskVersion: '1.5.3 (casca B.1)', releaseVersion: '1.5.3', usesSystemNode: true,
+    };
+    return deps.comMetaTutor(dados);
+  }
+
+  /**
+   * Um diálogo de arquivo/pasta pela costura única do Rust.
+   * @param {'pdf' | 'pasta' | 'xopp' | 'executavel'} tipo
+   * @param {string} titulo
+   * @returns {Promise<string | null>}
+   */
+  async function invocarEscolha(tipo, titulo) {
+    const resposta = /** @type {any} */ (await deps.invoke('casca_escolher', {tipo, titulo}));
+    const caminho = resposta && typeof resposta.caminho === 'string' ? resposta.caminho : null;
+    deps.registrarReal(`escolher:${tipo}`, resposta?.nativo === true ? 'painel nativo' : (caminho ? 'costura de prova' : 'cancelado'));
+    return caminho;
+  }
+
+  /**
+   * Os caminhos absolutos de um soltar-e-soltar do renderer (o `File.path`
+   * quando a webview expõe; senão o mapa capturado no ouvinte acima).
+   * @param {unknown} arquivos
+   * @returns {string[]}
+   */
+  function caminhosDoSolto(arquivos) {
+    if (!Array.isArray(arquivos)) return [];
+    /** @type {string[]} */
+    const caminhos = [];
+    for (const arquivo of arquivos) {
+      const direto = typeof (/** @type {any} */ (arquivo)?.path) === 'string' && (/** @type {any} */ (arquivo)).path
+        ? (/** @type {any} */ (arquivo)).path
+        : '';
+      const pelaCaptura = arquivo && typeof (/** @type {any} */ (arquivo).name) === 'string'
+        ? (caminhosSoltos.get(`${(/** @type {any} */ (arquivo)).name}:${(/** @type {any} */ (arquivo)).size}`) || caminhosSoltos.get((/** @type {any} */ (arquivo)).name)) || ''
+        : '';
+      const caminho = direto || pelaCaptura;
+      if (caminho) caminhos.push(caminho);
+    }
+    return caminhos;
+  }
+
+  /**
+   * Valida um payload de idioma com o valor recebido e o formato esperado.
+   * @param {unknown} payload
+   */
+  function validarIdiomaPayload(payload) {
+    const registro = payload && typeof payload === 'object' && !Array.isArray(payload)
+      ? /** @type {Record<string, any>} */ (payload)
+      : {};
+    if (registro.ui !== undefined && !IDIOMAS_METODOS.includes(registro.ui)) {
+      throw new Error(`Idioma da interface desconhecido: ${String(registro.ui)}. Use pt-BR ou en.`);
+    }
+    if (registro.tutor !== undefined && registro.tutor !== 'follow' && !IDIOMAS_METODOS.includes(registro.tutor)) {
+      throw new Error(`Idioma do tutor desconhecido: ${String(registro.tutor)}. Use pt-BR, en ou follow.`);
+    }
+  }
+
+  /** @type {Record<string, any>} */
+  const metodos = {
+    getConfig: async () => {
+      const dados = await construirDadosIniciais();
+      deps.registrarReal('getConfig', dados.needsSetup ? 'com setup' : 'com config');
+      return dados;
+    },
+    saveConfig: async (/** @type {any} */ recebida) => {
+      await carregarConfig();
+      if (modo === 'legado') {
+        deps.registrarReal('saveConfig', 'legado B.1 (descarta, como antes)');
+        return deps.dadosLegados(deps.lerEstado());
+      }
+      const normalizada = normalizarConfig(recebida, {guardada: configGuardada, entregues: executaveisEntregues});
+      try {
+        await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(normalizada)});
+      } catch (erro) {
+        deps.registrarChamada('saveConfigFalha', String(erro));
+        throw erro;
+      }
+      configGuardada = normalizada;
+      await atualizarVaultExiste();
+      deps.registrarReal('saveConfig', 'config.json isolado gravado');
+      return construirDadosIniciais();
+    },
+    switchCourse: async (/** @type {any} */ id) => {
+      deps.registrarReal('switchCourse', String(id || ''));
+      await carregarConfig();
+      if (modo === 'legado') return deps.dadosLegados(deps.lerEstado());
+      await deps.aplicarEstado({activeCourseId: String(id || '')});
+      return construirDadosIniciais();
+    },
+    languageGet: async () => idiomaResolvido(deps.lerEstado()),
+    languageSet: async (/** @type {any} */ payload) => {
+      validarIdiomaPayload(payload);
+      const registro = /** @type {Record<string, any>} */ (payload);
+      /** @type {Record<string, any>} */
+      const patch = {};
+      if (registro.ui) {
+        patch.uiLanguage = registro.ui;
+        deps.definirIdioma(registro.ui);
+      }
+      if (registro.tutor) patch.tutorLanguage = registro.tutor;
+      await deps.aplicarEstado(patch);
+      const resolvido = idiomaResolvido(deps.lerEstado());
+      deps.registrarReal('languageSet', `${resolvido.ui}/${resolvido.tutor}`);
+      return {ui: resolvido.ui, tutor: resolvido.tutor};
+    },
+    languageRelink: async () => {
+      deps.registrarReal('languageRelink', deps.tutorLigado() ? 'tutor ligado' : 'tutor desligado');
+      if (!deps.tutorLigado()) return {relinked: false};
+      const resposta = /** @type {any} */ (await deps.relinkTutor());
+      return {relinked: resposta?.relinked === true, ...(resposta?.busy ? {reason: 'busy'} : {})};
+    },
+    layoutPresetsGet: async () => {
+      deps.registrarReal('layoutPresetsGet', '');
+      return sanitizarLojaPresetsConfig(deps.lerEstado().layoutPresets);
+    },
+    layoutPresetsSave: async (/** @type {any} */ payload) => {
+      deps.registrarReal('layoutPresetsSave', String(payload?.action || ''));
+      const resultado = modificarLojaPresetsConfig(deps, deps.lerEstado().layoutPresets, payload);
+      if (!resultado.ok) throw new Error(resultado.error || 'Layout inválido.');
+      await deps.aplicarEstado({layoutPresets: resultado.store});
+      return resultado.store;
+    },
+    passivityPreference: async (/** @type {any} */ payload) => {
+      deps.registrarReal('passivityPreference', payload?.notice === true ? 'avisa' : 'silencioso');
+      await deps.aplicarEstado({passivityNotice: payload?.notice === true});
+    },
+    webSearchPreference: async (/** @type {any} */ payload) => {
+      deps.registrarReal('webSearchPreference', payload?.enabled === true ? 'ligado' : 'desligado');
+      await deps.aplicarEstado({webSearch: payload?.enabled === true});
+    },
+    bookmarksSave: async (/** @type {any} */ payload) => {
+      deps.registrarReal('bookmarksSave', String(payload?.mode || ''));
+      /** @type {Record<string, any>} */
+      let loja = {};
+      try {
+        const lida = /** @type {any} */ (await deps.invoke('casca_bookmarks_ler'));
+        if (lida && typeof lida === 'object' && !Array.isArray(lida)) loja = lida;
+      } catch (erro) {
+        deps.registrarChamada('bookmarksLerFalha', String(erro));
+      }
+      const cursoId = String(payload?.courseId || '');
+      const lista = modificarFavoritosConfig(Array.isArray(loja[cursoId]) ? loja[courseId] : [], payload || {});
+      if (cursoId) loja[cursoId] = lista;
+      try {
+        await deps.invoke('casca_bookmarks_gravar', {storeJson: JSON.stringify(loja)});
+      } catch (erro) {
+        deps.registrarChamada('bookmarksSaveFalha', String(erro));
+      }
+      return lista;
+    },
+    firstRunDefaults: async () => {
+      deps.registrarReal('firstRunDefaults', 'pasta de dados');
+      try {
+        const sugestao = /** @type {any} */ (await deps.invoke('casca_primeira_defaults'));
+        if (sugestao && typeof sugestao.dataFolder === 'string') {
+          pastasEntregues.add(sugestao.dataFolder);
+          return {dataFolder: sugestao.dataFolder, obsidianVault: String(sugestao.obsidianVault || '')};
+        }
+      } catch { /* o fallback de baixo cobre o fake dos testes */ }
+      const fallback = {dataFolder: `${deps.dirCasca()}/Documents/Summa`, obsidianVault: ''};
+      pastasEntregues.add(fallback.dataFolder);
+      return fallback;
+    },
+    firstRunPrepare: async (/** @type {any} */ pasta) => {
+      const alvo = String(pasta || '');
+      deps.registrarReal('firstRunPrepare', alvo);
+      if (!pastasEntregues.has(alvo)) {
+        throw new Error(`Pasta de dados inesperada: ${alvo}. Escolha a pasta pelo seletor.`);
+      }
+      await deps.invoke('casca_primeira_preparar', {folder: alvo});
+      return alvo;
+    },
+    firstRunPickDataFolder: async () => {
+      const caminho = await invocarEscolha('pasta', 'Escolher pasta de dados');
+      if (caminho) pastasEntregues.add(caminho);
+      deps.registrarReal('firstRunPickDataFolder', caminho || 'cancelado');
+      return caminho;
+    },
+    firstRunResolvePickedFolder: async () => {
+      const caminho = await invocarEscolha('pasta', 'Escolher pasta da matéria');
+      if (!caminho) return null;
+      deps.registrarReal('firstRunResolvePickedFolder', caminho);
+      return deps.invoke('casca_primeira_resolver', {paths: [caminho]});
+    },
+    firstRunResolveDrop: async (/** @type {any} */ arquivos) => {
+      const caminhos = caminhosDoSolto(arquivos);
+      deps.registrarReal('firstRunResolveDrop', `${caminhos.length} caminhos`);
+      if (!caminhos.length) throw new Error('Solte PDFs ou uma pasta de PDFs.');
+      return deps.invoke('casca_primeira_resolver', {paths: caminhos});
+    },
+    pickFolder: async () => {
+      const caminho = await invocarEscolha('pasta', 'Escolher pasta');
+      deps.registrarReal('pickFolder', caminho || 'cancelado');
+      return caminho;
+    },
+    pickXopp: async () => {
+      const caminho = await invocarEscolha('xopp', 'Escolher arquivo do Xournal++');
+      deps.registrarReal('pickXopp', caminho || 'cancelado');
+      return caminho;
+    },
+    pickExecutable: async (/** @type {any} */ tipo) => {
+      if (tipo !== 'xournal' && tipo !== 'opencode') {
+        throw new Error(`Tipo de executável desconhecido: ${String(tipo)}. Use xournal ou opencode.`);
+      }
+      const caminho = await invocarEscolha('executavel', tipo === 'xournal' ? 'Escolher o Xournal++' : 'Escolher o executável do OpenCode');
+      if (caminho) {
+        const campo = tipo === 'xournal' ? 'xournalPath' : 'opencodePath';
+        if (!executaveisEntregues.has(campo)) executaveisEntregues.set(campo, new Set());
+        executaveisEntregues.get(campo)?.add(caminho);
+      }
+      deps.registrarReal('pickExecutable', `${tipo}: ${caminho || 'cancelado'}`);
+      return caminho;
+    },
+    setUiScale: async (/** @type {any} */ escala) => {
+      deps.registrarReal('setUiScale', String(escala));
+      try {
+        await deps.invoke('casca_zoom', {escala});
+      } catch (erro) {
+        deps.registrarChamada('setUiScaleFalha', String(escala));
+      }
+    },
+    setCalculatorVisible: async (/** @type {any} */ visivel) => {
+      deps.registrarReal('setCalculatorVisible', visivel === true ? 'visível' : 'oculta');
+      await carregarConfig();
+      if (modo === 'legado') return;
+      const base = /** @type {Record<string, any>} */ (configGuardada);
+      const normalizada = normalizarConfig(
+        {...base, desk: {...base.desk, calculator: visivel === true}},
+        {guardada: base, entregues: executaveisEntregues},
+      );
+      try {
+        await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(normalizada)});
+      } catch (erro) {
+        deps.registrarChamada('setCalculatorVisibleFalha', String(erro));
+        return;
+      }
+      configGuardada = normalizada;
+    },
+    badge: async (/** @type {any} */ total) => {
+      deps.registrarReal('badge', String(total));
+      try {
+        await deps.invoke('casca_badge', {n: typeof total === 'number' && Number.isFinite(total) ? total : 0});
+      } catch { /* o selo é decorativo */ }
+    },
+    openExternal: async (/** @type {any} */ alvo) => {
+      const url = typeof alvo === 'string' ? alvo : String(alvo?.url || '');
+      deps.registrarReal('openExternal', url);
+      if (!/^https?:\/\//i.test(url) && !/^mailto:/i.test(url)) {
+        throw new Error(`URL inválida: ${url}. Use http, https ou mailto.`);
+      }
+      await deps.invoke('casca_abrir_externo', {url});
+    },
+    // Stub nomeado (DECISÃO B.6): notificação nativa é do boot/casca final.
+    notify: async (/** @type {any} */ payload) => {
+      deps.registrarChamada('notify', String(payload?.title || ''));
+    },
+    // Stub nomeado (DECISÃO B.6): abrir o log no editor é do boot/casca final.
+    openLog: async () => {
+      deps.registrarChamada('openLog', 'DECISÃO B.6');
+    },
+  };
+
+  return {metodos, construirDadosIniciais, carregarConfig};
+}
+
+/* Provedores e chave do Zen (B.6): o lugar de `desk/opencode-host.cjs`
+   (chave: testar/guardar/remover, área de transferência, auth.json) e de
+   `desk/opencode-providers-host.cjs` (lista de integrações e login
+   OAuth/chave) na casca Tauri. O transporte continua o do tutor fake
+   (B.3): com o tutor ligado, a lista e o login falam com o serve falso
+   pelos mesmos caminhos `/api/integration…`; desligado, o estado é o do
+   host fiel sem binário (missing) ou com binário sem servidor
+   (unreachable — subir o OpenCode real é dono da etapa do tutor/servidor,
+   ver RESULTADO-B6). A chave mora no Keychain pelo Rust (`cofre.rs`) e
+   nunca volta ao renderer: só a máscara do núcleo sai daqui. */
+
+/**
+ * @typedef {{
+ *   invoke: (comando: string, args?: Record<string, unknown>) => Promise<unknown>,
+ *   registrarReal: (metodo: string, detalhe?: unknown) => void,
+ *   registrarChamada: (metodo: string, detalhe?: unknown) => void,
+ *   tutorLigado: () => boolean,
+ *   tutorHttp: (metodo: string, rota: string, corpo?: unknown) => Promise<{status: number, payload: any}>,
+ *   tutorBinario: () => string,
+ *   lerEstado: () => Record<string, any>,
+ *   aplicarEstado: (patch: Record<string, unknown>) => Promise<void>,
+ *   relinkTutor: () => Promise<{relinked: boolean, busy?: boolean}>,
+ *   confirmar: (pedido: {titulo: string, mensagem: string, confirmar: string}) => Promise<boolean>,
+ *   binarioConfigurado: () => string,
+ *   modeloCorrenteTutor?: () => Promise<string>,
+ * }} DepsProvedores
+ */
+
+const URL_CONSOLE_PROVEDORES = 'https://opencode.ai/auth';
+const URL_MODELOS_ZEN = 'https://opencode.ai/inference/v1/models';
+const MENSAGENS_DESFECHO = {
+  ok: 'freeModels.test.ok',
+  invalid: 'freeModels.test.invalid',
+  billing: 'freeModels.test.billing',
+  network: 'freeModels.test.network',
+  shape: 'freeModels.test.shape',
+  unexpected: 'freeModels.test.unexpected',
+  unreadable: 'err.opencode.keyUnreadable',
+  vault: 'freeModels.save.noVault',
+  cancelled: 'freeModels.cancelled',
+};
+
+/**
+ * A forma que o núcleo aceita como chave digitada (`typedKey` do
+ * `freemodels.core.js`): 20 a 200 caracteres de `[0-9A-Za-z_-]`.
+ * @param {unknown} chave
+ * @returns {boolean}
+ */
+function chaveValidaProvedores(chave) {
+  return typeof chave === 'string'
+    && chave.length >= 20 && chave.length <= 200
+    && /^[0-9A-Za-z_-]+$/.test(chave);
+}
+
+/**
+ * A máscara do núcleo (`mask` fiel): válida mostra o começo e os 4 últimos.
+ * @param {string} chave
+ * @returns {string}
+ */
+function mascaraProvedores(chave) {
+  if (!chaveValidaProvedores(chave)) return '••••';
+  return `${chave.slice(0, 3)}••••${chave.slice(-4)}`;
+}
+
+/**
+ * A chave da área de transferência vale quando é `sk-…` no formato do núcleo
+ * (`clipboardKey` fiel).
+ * @param {unknown} texto
+ * @returns {boolean}
+ */
+function chaveDaAreaProvedores(texto) {
+  return typeof texto === 'string' && texto.startsWith('sk-') && chaveValidaProvedores(texto);
+}
+
+/**
+ * O desfecho pela resposta HTTP (o `statusFailure` fiel dos provedores).
+ * @param {number} status
+ * @returns {string}
+ */
+function falhaPorStatusProvedores(status) {
+  if (status === 401 || status === 403) return 'server';
+  if (status === 404) return 'notFound';
+  if (status === 400 || status === 409) return 'rejected';
+  return status >= 500 ? 'server' : 'unreachable';
+}
+
+/**
+ * Cria os métodos `opencode*` da casca sobre as dependências injetadas.
+ * @param {DepsProvedores} deps
+ */
+function criarMetodosProvedores(deps) {
+  /** @type {Map<string, {integrationID: string, url: string, relinked: boolean, at: number}>} */
+  const tentativas = new Map();
+  /** @type {string} */
+  let candidata = '';
+  /** @type {string | null} */
+  let binarioDetectadoCache = null;
+
+  const {invoke, registrarReal, tutorLigado, tutorHttp} = deps;
+
+  /**
+   * O binário anunciado: a configuração guardada, o do tutor fake ou o
+   * achado no caminho (uma leitura só por sessão).
+   * @returns {Promise<string>}
+   */
+  async function binarioAnunciado() {
+    const configurado = deps.binarioConfigurado();
+    if (configurado) return configurado;
+    if (tutorLigado()) return deps.tutorBinario();
+    if (binarioDetectadoCache == null) {
+      try {
+        binarioDetectadoCache = String((await invoke('casca_opencode_detectado')) || '');
+      } catch {
+        binarioDetectadoCache = '';
+      }
+    }
+    return binarioDetectadoCache;
+  }
+
+  /**
+   * Sonda a chave digitada-só-nela na rede real (o transporte fiel do
+   * `testKey` do host): quando o Rust devolve `SEM_TRANSPORTE`, a chave já
+   * está no renderer (foi digitada ou colada nele), e é daqui que ela sai —
+   * a guardada nunca passa por este caminho.
+   * @param {string} chave
+   * @returns {Promise<string>} desfecho do núcleo
+   */
+  async function sondarChaveDigitada(chave) {
+    const controle = new AbortController();
+    const temporizador = setTimeout(() => controle.abort(), 8000);
+    try {
+      const resposta = await fetch(URL_MODELOS_ZEN, {
+        headers: {Accept: 'application/json', Authorization: `Bearer ${chave}`},
+        signal: controle.signal,
+      });
+      if (resposta.status === 200) return 'ok';
+      if (resposta.status === 401) return 'invalid';
+      if (resposta.status === 402 || resposta.status === 403) return 'billing';
+      return 'unexpected';
+    } catch {
+      return 'network';
+    } finally {
+      clearTimeout(temporizador);
+    }
+  }
+
+  /**
+   * Testa uma chave (a digitada, quando vem; a guardada, sem chave): o Rust
+   * sonda no Zen de prova ou devolve `SEM_TRANSPORTE` para a rede real.
+   * @param {string} [digitada]
+   * @returns {Promise<{ok: boolean, outcome: string, message: string, masked: string}>}
+   */
+  async function testarChave(digitada = '') {
+    const chave = String(digitada || '').trim();
+    if (chave && !chaveValidaProvedores(chave)) {
+      return {ok: false, outcome: 'shape', message: MENSAGENS_DESFECHO.shape, masked: mascaraProvedores(chave)};
+    }
+    try {
+      const teste = /** @type {any} */ (await invoke('casca_cofre_testar', {chave: chave || null}));
+      const desfecho = String(teste?.outcome || 'unexpected');
+      return {
+        ok: desfecho === 'ok',
+        outcome: desfecho,
+        message: MENSAGENS_DESFECHO[desfecho] || MENSAGENS_DESFECHO.unexpected,
+        masked: String(teste?.masked || (chave ? mascaraProvedores(chave) : '••••')),
+      };
+    } catch (erro) {
+      if (!String(erro).includes('SEM_TRANSPORTE')) throw erro;
+      if (!chave) {
+        return {ok: false, outcome: 'network', message: MENSAGENS_DESFECHO.network, masked: '••••'};
+      }
+      const desfecho = await sondarChaveDigitada(chave);
+      return {
+        ok: desfecho === 'ok',
+        outcome: desfecho,
+        message: MENSAGENS_DESFECHO[desfecho] || MENSAGENS_DESFECHO.unexpected,
+        masked: mascaraProvedores(chave),
+      };
+    }
+  }
+
+  /**
+   * Aceita uma chave provada: guarda no cofre, limpa o modelo pago à mão e
+   religa o tutor (o `accept` fiel).
+   * @param {string} chave
+   * @param {string} origem
+   */
+  async function aceitarChave(chave, origem) {
+    const teste = await testarChave(chave);
+    if (!teste.ok) return {...teste, relinked: false};
+    let mascaraGuardada;
+    try {
+      mascaraGuardada = String((await invoke('casca_cofre_gravar', {chave})) || teste.masked);
+    } catch {
+      return {ok: false, outcome: 'vault', message: MENSAGENS_DESFECHO.vault, masked: teste.masked, relinked: false};
+    }
+    await deps.aplicarEstado({opencodeModel: ''});
+    registrarReal('opencodeKeySave', `guardada (${origem}) religa o tutor`);
+    const relink = await deps.relinkTutor().catch(() => ({relinked: false}));
+    return {ok: true, outcome: 'ok', message: MENSAGENS_DESFECHO.ok, masked: mascaraGuardada, relinked: relink.relinked === true};
+  }
+
+  /** Religa o tutor depois de um login completo (o `relinkTutor` fiel). */
+  async function religarAposLogin() {
+    const relink = await deps.relinkTutor().catch(() => ({relinked: false}));
+    return {relinked: relink.relinked === true};
+  }
+
+  return {
+    /* ---- chave do Zen (o `createOpenCodeHost` fiel) ---- */
+    opencodeStatus: async () => {
+      registrarReal('opencodeStatus', 'cofre + autenticação da máquina');
+      const estado = deps.lerEstado();
+      /** @type {any} */
+      let cofre = {saved: false, readable: false, masked: ''};
+      try {
+        const lido = /** @type {any} */ (await invoke('casca_cofre_status'));
+        if (lido && typeof lido === 'object') cofre = lido;
+      } catch { /* cofre indisponível: o estado vazio é o honesto */ }
+      /** @type {any} */
+      let arquivo = {exists: false, display: '~/.local/share/opencode/auth.json'};
+      try {
+        const lido = /** @type {any} */ (await invoke('casca_auth_info'));
+        if (lido && typeof lido === 'object') arquivo = lido;
+      } catch { /* idem */ }
+      const modeloSalvo = String(estado.opencodeModel || '');
+      const modeloTutor = !modeloSalvo && deps.modeloCorrenteTutor
+        ? await deps.modeloCorrenteTutor().catch(() => '')
+        : '';
+      return {
+        saved: cofre.saved === true,
+        readable: cofre.readable === true,
+        masked: cofre.saved ? String(cofre.masked || '••••') : '',
+        authFile: {exists: arquivo.exists === true, display: String(arquivo.display || '~/.local/share/opencode/auth.json')},
+        model: modeloSalvo || modeloTutor,
+        paidConfirmed: estado.opencodePaidOk === true,
+        consoleUrl: URL_CONSOLE_PROVEDORES,
+      };
+    },
+    opencodeKeyTest: async (/** @type {any} */ chave) => {
+      registrarReal('opencodeKeyTest', chave ? 'chave digitada/colada' : 'chave guardada');
+      return await testarChave(typeof chave === 'string' ? chave : '');
+    },
+    opencodeKeySave: async (/** @type {any} */ chave) => {
+      const texto = typeof chave === 'string' ? chave.trim() : '';
+      if (!texto || !chaveValidaProvedores(texto)) {
+        return {ok: false, outcome: 'shape', message: MENSAGENS_DESFECHO.shape, masked: mascaraProvedores(texto), relinked: false};
+      }
+      return await aceitarChave(texto, 'digitação');
+    },
+    opencodeKeyRemove: async () => {
+      registrarReal('opencodeKeyRemove', 'confirmação nativa antes de apagar');
+      const confirmado = await deps.confirmar({
+        titulo: 'Remover a chave do Zen',
+        mensagem: 'A chave guardada (••••••••) será apagada deste computador. Remover?',
+        confirmar: 'Remover',
+      });
+      if (!confirmado) return {ok: false, outcome: 'cancelled', message: MENSAGENS_DESFECHO.cancelled};
+      const apagou = await invoke('casca_cofre_apagar').catch(() => false);
+      candidata = '';
+      await deps.aplicarEstado({opencodeModel: ''});
+      const relink = await deps.relinkTutor().catch(() => ({relinked: false}));
+      registrarReal('opencodeKeyRemove', `apagada=${apagou === true}`);
+      return {ok: true, relinked: relink.relinked === true};
+    },
+    opencodeClipboardPeek: async () => {
+      registrarReal('opencodeClipboardPeek', 'área de transferência do sistema');
+      candidata = '';
+      let texto = '';
+      try {
+        texto = String((await navigator.clipboard.readText()) || '').trim();
+      } catch {
+        return {found: false};
+      }
+      if (!texto || texto.length > 400 || !chaveDaAreaProvedores(texto)) return {found: false};
+      candidata = texto;
+      return {found: true, masked: mascaraProvedores(texto)};
+    },
+    opencodeClipboardForget: async () => {
+      candidata = '';
+      return undefined;
+    },
+    opencodeClipboardAccept: async () => {
+      registrarReal('opencodeClipboardAccept', 'candidata da área de transferência');
+      const chave = candidata;
+      candidata = '';
+      if (!chave) {
+        return {ok: false, outcome: 'shape', message: MENSAGENS_DESFECHO.shape, relinked: false};
+      }
+      return await aceitarChave(chave, 'área de transferência');
+    },
+    opencodeAuthFileUse: async () => {
+      registrarReal('opencodeAuthFileUse', 'auth.json do OpenCode (confirmação nativa)');
+      const info = /** @type {any} */ (await invoke('casca_auth_info').catch(() => ({display: '~/.local/share/opencode/auth.json'})));
+      const confirmado = await deps.confirmar({
+        titulo: 'Usar a chave do auth.json',
+        mensagem: `A chave será lida de ${String(info.display || '')} e guardada no cofre. Continuar?`,
+        confirmar: 'Usar a chave',
+      });
+      if (!confirmado) return {ok: false, outcome: 'cancelled', message: MENSAGENS_DESFECHO.cancelled};
+      /** @type {any} */
+      const uso = await invoke('casca_auth_usar').catch(() => null);
+      if (!uso || typeof uso !== 'object') {
+        return {ok: false, outcome: 'authFile', message: 'freeModels.authFile.unreadable', relinked: false};
+      }
+      if (uso.ok !== true) {
+        return {ok: false, outcome: String(uso.outcome || 'authFile'), message: String(uso.message || 'freeModels.authFile.unreadable'), relinked: false};
+      }
+      await deps.aplicarEstado({opencodeModel: ''});
+      const relink = await religarAposLogin();
+      return {ok: true, outcome: 'ok', message: MENSAGENS_DESFECHO.ok, masked: String(uso.masked || '••••'), relinked: relink.relinked};
+    },
+    opencodeOpenConsole: async () => {
+      registrarReal('opencodeOpenConsole', URL_CONSOLE_PROVEDORES);
+      await invoke('casca_abrir_externo', {url: URL_CONSOLE_PROVEDORES}).catch(() => {});
+      return undefined;
+    },
+    opencodePaidAck: async () => {
+      registrarReal('opencodePaidAck', 'confirmação do modelo pago registrada');
+      await deps.aplicarEstado({opencodePaidOk: true});
+      return undefined;
+    },
+    /* ---- provedores e login (o `createOpenCodeProvidersHost` fiel) ---- */
+    opencodeProviders: async () => {
+      const binario = await binarioAnunciado();
+      if (!binario) {
+        registrarReal('opencodeProviders', 'missing: nenhum opencode achado');
+        return {state: 'missing', binary: '', platform: 'darwin'};
+      }
+      if (!tutorLigado()) {
+        /* DECISÃO operacional B.6: com binário real e sem serve subido pela
+           casca, a lista honesta é unreachable (o host fiel subiria o
+           servidor; quem sobe é a etapa do tutor/servidor). */
+        registrarChamada('opencodeProviders', `unreachable: binário ${binario} sem serve da casca`);
+        return {state: 'unreachable', binary: binario, platform: 'darwin'};
+      }
+      registrarReal('opencodeProviders', 'GET /api/integration do serve');
+      try {
+        const resposta = await tutorHttp('GET', '/api/integration');
+        if (resposta.status !== 200) {
+          return {state: falhaPorStatusProvedores(resposta.status) === 'notFound' ? 'old' : falhaPorStatusProvedores(resposta.status), binary: binario, platform: 'darwin'};
+        }
+        return {state: 'ready', ...providerView(resposta.payload), binary: binario, platform: 'darwin'};
+      } catch {
+        return {state: 'unreachable', binary: binario, platform: 'darwin'};
+      }
+    },
+    opencodeProviderLoginStart: async (/** @type {any} */ pedido) => {
+      const corpo = pedido && typeof pedido === 'object' ? pedido : {};
+      const id = String(corpo.integrationID || '');
+      registrarReal('opencodeProviderLoginStart', id);
+      if (!tutorLigado()) return {ok: false, outcome: 'missing'};
+      try {
+        if (corpo.key !== undefined) {
+          const chave = String(corpo.key || '');
+          if (!chave || chave.length > 400) return {ok: false, outcome: 'rejected'};
+          const resposta = await tutorHttp('POST', `/api/integration/${id}/connect/key`, {key: chave});
+          if (resposta.status < 200 || resposta.status >= 300) {
+            return {ok: false, outcome: [400, 401, 403].includes(resposta.status) ? 'rejected' : falhaPorStatusProvedores(resposta.status)};
+          }
+          return {ok: true, kind: 'complete', ...(await religarAposLogin())};
+        }
+        const metodo = String(corpo.methodID || '');
+        if (!metodo) return {ok: false, outcome: 'invalid'};
+        const resposta = await tutorHttp('POST', `/api/integration/${id}/connect/oauth`, {methodID: metodo});
+        if (resposta.status < 200 || resposta.status >= 300) return {ok: false, outcome: falhaPorStatusProvedores(resposta.status)};
+        const tentativa = normalizeAttempt(resposta.payload);
+        if (!tentativa) return {ok: false, outcome: 'server'};
+        tentativas.set(tentativa.attemptID, {integrationID: id, url: tentativa.url, relinked: false, at: Date.now()});
+        /** @type {boolean} */
+        let navegador = false;
+        if (tentativa.url) {
+          try {
+            await invoke('casca_abrir_externo', {url: tentativa.url});
+            navegador = true;
+          } catch { navegador = false; }
+        }
+        return {ok: true, kind: 'oauth', ...tentativa, browser: navegador};
+      } catch {
+        return {ok: false, outcome: 'unreachable'};
+      }
+    },
+    opencodeProviderLoginStatus: async (/** @type {any} */ pedido) => {
+      const id = String(pedido?.attemptID || '');
+      const tentativa = tentativas.get(id);
+      if (!tentativa) return {status: 'expired'};
+      if (Date.now() - tentativa.at > 15 * 60 * 1000) {
+        tentativas.delete(id);
+        return {status: 'expired'};
+      }
+      registrarReal('opencodeProviderLoginStatus', id);
+      try {
+        const resposta = await tutorHttp('GET', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}`);
+        if (resposta.status === 404) {
+          tentativas.delete(id);
+          return {status: 'expired'};
+        }
+        if (resposta.status < 200 || resposta.status >= 300) return {status: 'failed', outcome: falhaPorStatusProvedores(resposta.status)};
+        const proximo = normalizeAttemptStatus(resposta.payload);
+        if (proximo.status !== 'complete') return proximo;
+        const relink = tentativa.relinked ? {relinked: false} : await religarAposLogin();
+        tentativas.delete(id);
+        return {status: 'complete', ...relink};
+      } catch {
+        return {status: 'failed', outcome: 'unreachable'};
+      }
+    },
+    opencodeProviderLoginComplete: async (/** @type {any} */ pedido) => {
+      const id = String(pedido?.attemptID || '');
+      const codigo = String(pedido?.code || '').trim();
+      const tentativa = tentativas.get(id);
+      registrarReal('opencodeProviderLoginComplete', id);
+      if (!tentativa) return {ok: false, outcome: 'expired'};
+      if (!codigo || codigo.length > 4000) return {ok: false, outcome: 'invalid'};
+      try {
+        const resposta = await tutorHttp('POST', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}/complete`, {code: codigo});
+        if (resposta.status < 200 || resposta.status >= 300) return {ok: false, outcome: falhaPorStatusProvedores(resposta.status)};
+        tentativas.delete(id);
+        return {ok: true, status: 'complete', ...(await religarAposLogin())};
+      } catch {
+        return {ok: false, outcome: 'unreachable'};
+      }
+    },
+    opencodeProviderLoginOpen: async (/** @type {any} */ pedido) => {
+      const id = String(pedido?.attemptID || '');
+      const tentativa = tentativas.get(id);
+      registrarReal('opencodeProviderLoginOpen', id);
+      if (!tentativa?.url) return {ok: false, outcome: 'expired'};
+      try {
+        await invoke('casca_abrir_externo', {url: tentativa.url});
+        return {ok: true};
+      } catch {
+        return {ok: false, outcome: 'unreachable'};
+      }
+    },
+    opencodeProviderLoginCancel: async (/** @type {any} */ pedido) => {
+      const id = String(pedido?.attemptID || '');
+      const tentativa = tentativas.get(id);
+      registrarReal('opencodeProviderLoginCancel', id);
+      if (!tentativa) return {ok: true};
+      tentativas.delete(id);
+      try {
+        await tutorHttp('DELETE', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}`);
+      } catch { /* o cancelamento local já valeu */ }
+      return {ok: true};
+    },
+  };
+}
+
 /* Apoio do shim da casca, embutido por `scripts/gerar-shim-casca.mjs`:
    a ponte do contrato de medição (B.2), a reescrita dos caminhos do pdf.js
    (B.2) e os métodos `desk.*` do tutor fake (B.3), fora do `shim-boot.mjs`
@@ -2876,7 +4472,7 @@ function criarTransporteTutor({invoke, tradutorTutor, registrarChamada}) {
 const invoke = (comando, args) => window.__TAURI_INTERNALS__.invoke(comando, args || {});
 
 const parametros = new URLSearchParams(location.search);
-const idioma = parametros.get('lang') === 'en' ? 'en' : 'pt-BR';
+let idioma = parametros.get('lang') === 'en' ? 'en' : 'pt-BR';
 const temaParam = parametros.get('tema');
 const temaEstado = temaParam === 'escuro' ? 'dark' : temaParam === 'claro' ? 'light' : 'auto';
 
@@ -3258,6 +4854,91 @@ function aplicarGlobalConferirSalvo() {
     registrarChamada('conferirGlobalStart', `falha ao aplicar o atalho salvo: ${erro}`));
 }
 
+/* ---- Config/i18n, atalhos e provedores (B.6): fábricas em
+   config-metodos.mjs, atalhos-shim.mjs e provedores-shim.mjs. O estado e o
+   idioma moram aqui; `dadosIniciais` segue como o caminho legado B.1–B.5
+   quando o Rust não devolve um config.json isolado. ---- */
+
+/** Aplica um patch ao estado em memória e persiste no disco isolado. */
+async function aplicarPatchEstado(/** @type {Record<string, unknown>} */ patch) {
+  estadoEmMemoria = {...estadoEmMemoria, ...patch};
+  void invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)}).catch(() => {});
+}
+
+/** Os dados iniciais no modo legado (B.1), com as gentilezas do init antigo. */
+async function dadosLegadosB1(/** @type {Record<string, any>} */ estadoSalvo) {
+  const dados = dadosIniciais(estadoSalvo, typeof configCasca?.pdf === 'string' ? configCasca.pdf : null, fatosDoTutor());
+  dados.config.vaultPath = configCasca?.dir || '';
+  if (dados.courses[0]) dados.courses[0].path = configCasca?.dir || '';
+  return dados;
+}
+
+/** A meta do tutor fake sobre os dados montados (o que o `init` antigo fazia). */
+async function comMetaTutorB6(/** @type {any} */ dados) {
+  if (!tutorLigado()) return dados;
+  return {
+    ...dados,
+    session: DESCRITOR_TUTOR,
+    sessions: [sessaoDoTutor()],
+    capabilities: capacidadesTutor(true),
+    conversationStatus: {uncertain: false, invalid: false},
+    detectedOpenCode: fatosDoTutor().binario,
+    visibleEngines: ['opencode'],
+  };
+}
+
+/** Confirmação nativa do macOS pela costura do Rust (fallback: confirm). */
+async function confirmarNativoB6(/** @type {{titulo: string, mensagem: string, confirmar: string}} */ pedido) {
+  try {
+    const resposta = /** @type {any} */ (await invoke('casca_confirmar', {
+      titulo: pedido.titulo, mensagem: pedido.mensagem, confirmar: pedido.confirmar,
+    }));
+    return resposta?.confirmado === true;
+  } catch {
+    return typeof window.confirm === 'function'
+      ? window.confirm(`${pedido.titulo}\n\n${pedido.mensagem}`)
+      : false;
+  }
+}
+
+const metodosConfig = criarMetodosConfig({
+  invoke, registrarReal, registrarChamada,
+  dirCasca: () => configCasca?.dir || '',
+  lerConfigCasca: () => lerConfigCasca(),
+  lerEstado: () => estadoEmMemoria,
+  aplicarEstado: aplicarPatchEstado,
+  idiomaAtual: () => idioma,
+  definirIdioma: (/** @type {string} */ novo) => { idioma = novo === 'en' ? 'en' : 'pt-BR'; },
+  tutorLigado,
+  relinkTutor: async () => ({relinked: false}),
+  dadosLegados: dadosLegadosB1,
+  comMetaTutor: comMetaTutorB6,
+  fatosTutor: () => fatosDoTutor(),
+  capturarAtiva: () => configCasca?.capturarDisponivel === true,
+});
+
+const metodosAtalhosB6 = criarMetodosAtalhos({registrarReal, registrarChamada});
+
+const metodosProvedoresB6 = criarMetodosProvedores({
+  invoke, registrarReal, registrarChamada,
+  tutorLigado, tutorHttp,
+  tutorBinario: () => String(configCasca?.tutorBinario || ''),
+  lerEstado: () => estadoEmMemoria,
+  aplicarEstado: aplicarPatchEstado,
+  relinkTutor: async () => ({relinked: false}),
+  confirmar: confirmarNativoB6,
+  binarioConfigurado: () => {
+    const configurado = estadoEmMemoria.configOpencodePath;
+    return typeof configurado === 'string' ? configurado : '';
+  },
+  modeloCorrenteTutor: async () => {
+    if (!tutorLigado()) return '';
+    const modelos = await lerCatalogoTutor().catch(() => []);
+    const selecao = await selecaoCorrenteTutor(modelos).catch(() => null);
+    return selecao?.id || '';
+  },
+});
+
 /** @type {any} */
 const deskReal = {
   initialLanguage: idioma,
@@ -3273,11 +4954,7 @@ const deskReal = {
         if (temaParam === 'claro' || temaParam === 'escuro') estadoEmMemoria.theme = temaEstado;
       }
       aplicarGlobalConferirSalvo();
-      const dados = dadosIniciais(estadoEmMemoria, lido.pdf ?? null, fatosDoTutor());
-      dados.config.vaultPath = lido.dir;
-      (/** @type {any} */ (dados.courses[0])).path = lido.dir;
-      dados.course = 'Estudo (B.1)';
-      return dados;
+      return metodosConfig.construirDadosIniciais();
     } catch (erro) {
       registrarChamada('init', `falha casca_config: ${erro}`);
       return dadosIniciais(estadoEmMemoria);
@@ -3416,6 +5093,12 @@ const deskReal = {
   ...metodosGgbQuadro,
   /* Conferir real (B.5): métodos em conferir-shim.mjs. */
   ...metodosConferir,
+  /* Config real (B.6): config/idioma/presets/preferências/setup/picks. */
+  ...metodosConfig.metodos,
+  /* Atalhos (B.6): remap de combos e captura do editor. */
+  ...metodosAtalhosB6,
+  /* Provedores/cofre (B.6): chave Zen, login OAuth, sonda. */
+  ...metodosProvedoresB6,
   components: async () => ({}),
   updateStatus: async () => stubNomeado('updateStatus')(),
 };
@@ -3469,6 +5152,21 @@ const deskComStub = new Proxy(deskReal, {
 
 registrarChamada('endereco', `${location.href} tema=${temaParam} temaEstado=${temaEstado}`);
 window.desk = deskComStub;
+
+/* Título da janela (B.6, fecha a DECISÃO B.2 nº 6): o renderer já monta
+   `document.title` como "Summa — <matéria>"; o WKWebView não sincroniza
+   com a moldura como o Electron, então observamos e empurramos ao Rust. */
+let ultimoTituloCasca = '';
+if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.head) {
+  const observadorTitulo = new MutationObserver(() => {
+    const titulo = document.title;
+    if (titulo && titulo !== ultimoTituloCasca) {
+      ultimoTituloCasca = titulo;
+      void invoke('casca_titulo', {titulo}).catch(() => {});
+    }
+  });
+  observadorTitulo.observe(document.head, {subtree: true, childList: true, characterData: true});
+}
 window.__deskChamadasBoot = chamadas;
 window.__deskOuvintesBoot = ouvintes;
 console.info('[casca-b1] shim window.desk instalado (mínimo de boot)');

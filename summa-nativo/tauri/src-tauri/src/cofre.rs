@@ -1,0 +1,546 @@
+//! O cofre da chave do Zen (B.6): a chave do OpenCode guardada no Keychain
+//! do macOS (nunca em claro no disco, nunca devolvida ao renderer — só a
+//! máscara do núcleo `freemodels` sai daqui), fechando a DECISÃO B.3 nº 14
+//! no que ela pediu: guardar, ler para testar, apagar; o `save`/`test`/
+//! `remove` do host fiel têm o mesmo contrato.
+//!
+//! O item é um generic password com serviço derivado da pasta isolada da
+//! casca (o dispatch é por ambiente, como os demais destinos B.6): cada
+//! runtime de prova tem o seu item, e o remover apaga o dele.
+
+use serde::Serialize;
+use std::io::{Read, Write};
+use std::net::TcpStream;
+use std::time::Duration;
+
+/// Estado que a tela lê (`opencode-status` fiel, sem a chave):
+/// guardada?, legível agora?, máscara (`sk-` + 4 últimos, ou só pontos).
+#[derive(Debug, Serialize)]
+pub struct CofreStatus {
+    pub saved: bool,
+    pub readable: bool,
+    pub masked: String,
+}
+
+/// A forma que o núcleo aceita como chave digitada: 20 a 200 caracteres de
+/// `[0-9A-Za-z_-]` (`typedKey` do `freemodels.core.js`, espelhado).
+pub fn chave_valida(chave: &str) -> bool {
+    let total = chave.chars().count();
+    (20..=200).contains(&total)
+        && chave.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+/// A máscara do núcleo: inválida vira só pontos; válida mostra o começo.
+/// @example mascara("sk-abcdef0123456789abcd") == "sk-••••abcd"
+pub fn mascara(chave: &str) -> String {
+    if !chave_valida(chave) {
+        return "••••".to_string();
+    }
+    let comeco: String = chave.chars().take(3).collect();
+    let fim: String = chave.chars().rev().take(4).collect::<String>().chars().rev().collect();
+    format!("{comeco}••••{fim}")
+}
+
+/// O desfecho do teste pelo código HTTP (o `outcomeStatus` do núcleo).
+pub fn desfecho(status: i64) -> &'static str {
+    match status {
+        200 => "ok",
+        401 => "invalid",
+        402 | 403 => "billing",
+        _ => "unexpected",
+    }
+}
+
+/// Serviço do item no Keychain: derivado da pasta isolada (fnv1a), para
+/// cada prova guardar a sua chave sem tocar a de outra.
+fn servico(dir: &str) -> String {
+    let mut hash: u32 = 0x811c_9dc5;
+    for byte in dir.bytes() {
+        hash ^= u32::from(byte);
+        hash = hash.wrapping_mul(0x0100_0193);
+    }
+    format!("dev.fariaexperiments.summa-nativo-tauri-{hash:08x}")
+}
+
+const CONTA: &str = "opencode-zen-key";
+
+#[cfg(target_os = "macos")]
+mod chaveiro {
+    use std::ffi::CString;
+
+    pub type Cf = *const std::ffi::c_void;
+    const COD_UTF8: u32 = 0x0800_0100;
+    const SUCESSO: i32 = 0;
+    const NAO_ACHOU: i32 = -25300;
+    const DUPLICADO: i32 = -25299;
+
+    #[link(name = "Security", kind = "framework")]
+    #[link(name = "CoreFoundation", kind = "framework")]
+    extern "C" {
+        fn CFStringCreateWithCString(alloc: Cf, texto: *const i8, cod: u32) -> Cf;
+        fn CFDataCreate(alloc: Cf, bytes: *const u8, tamanho: usize) -> Cf;
+        fn CFDataGetLength(dados: Cf) -> isize;
+        fn CFDataGetBytePtr(dados: Cf) -> *const u8;
+        fn CFDictionaryCreateMutable(alloc: Cf, cap: isize, chaves: Cf, valores: Cf) -> Cf;
+        fn CFDictionarySetValue(dicionario: Cf, chave: Cf, valor: Cf);
+        fn CFRelease(referencia: Cf);
+        static kCFBooleanTrue: Cf;
+        fn SecItemAdd(consulta: Cf, resultado: *mut Cf) -> i32;
+        fn SecItemCopyMatching(consulta: Cf, resultado: *mut Cf) -> i32;
+        fn SecItemDelete(consulta: Cf) -> i32;
+        static kSecClass: Cf;
+        static kSecClassGenericPassword: Cf;
+        static kSecAttrService: Cf;
+        static kSecAttrAccount: Cf;
+        static kSecValueData: Cf;
+        static kSecReturnData: Cf;
+        static kSecReturnAttributes: Cf;
+        static kSecMatchLimit: Cf;
+        static kSecMatchLimitOne: Cf;
+        static kCFTypeDictionaryKeyCallBacks: std::ffi::c_void;
+        static kCFTypeDictionaryValueCallBacks: std::ffi::c_void;
+    }
+
+    /// Texto como `CFString` novo (+1, quem chamou libera).
+    unsafe fn texto_cf(texto: &str) -> Result<Cf, String> {
+        let c = CString::new(texto).map_err(|_| "texto com byte nulo".to_string())?;
+        let ponteiro = unsafe { CFStringCreateWithCString(std::ptr::null(), c.as_ptr(), COD_UTF8) };
+        if ponteiro.is_null() {
+            return Err("CFStringCreateWithCString devolveu nulo".into());
+        }
+        Ok(ponteiro)
+    }
+
+    /// Consulta base (classe + serviço + conta), já montada e retida.
+    unsafe fn consulta(servico: &str) -> Result<Cf, String> {
+        unsafe {
+            let dicionario = CFDictionaryCreateMutable(
+                std::ptr::null(),
+                0,
+                &raw const kCFTypeDictionaryKeyCallBacks as Cf,
+                &raw const kCFTypeDictionaryValueCallBacks as Cf,
+            );
+            if dicionario.is_null() {
+                return Err("CFDictionaryCreateMutable devolveu nulo".into());
+            }
+            let resultado = (|| {
+                let classe = kSecClassGenericPassword;
+                let valor_classe = kSecClass;
+                CFDictionarySetValue(dicionario, valor_classe, classe);
+                let servico_cf = texto_cf(servico)?;
+                CFDictionarySetValue(dicionario, kSecAttrService, servico_cf);
+                CFRelease(servico_cf);
+                let conta_cf = texto_cf(super::CONTA)?;
+                CFDictionarySetValue(dicionario, kSecAttrAccount, conta_cf);
+                CFRelease(conta_cf);
+                Ok(())
+            })();
+            if resultado.is_err() {
+                CFRelease(dicionario);
+            }
+            resultado.map(|()| dicionario)
+        }
+    }
+
+    /// Guarda (substituindo se já houver) a chave como generic password.
+    pub fn gravar(servico: &str, chave: &str) -> Result<(), String> {
+        unsafe {
+            let consulta = consulta(servico)?;
+            let dados = CFDataCreate(std::ptr::null(), chave.as_ptr(), chave.len());
+            if dados.is_null() {
+                CFRelease(consulta);
+                return Err("CFDataCreate devolveu nulo".into());
+            }
+            let dono = (|| {
+                CFDictionarySetValue(consulta, kSecValueData, dados);
+                match SecItemAdd(consulta, std::ptr::null_mut()) {
+                    SUCESSO => Ok(()),
+                    DUPLICADO => {
+                        SecItemDelete(consulta);
+                        match SecItemAdd(consulta, std::ptr::null_mut()) {
+                            SUCESSO => Ok(()),
+                            codigo => Err(format!("SecItemAdd devolveu {codigo}")),
+                        }
+                    }
+                    codigo => Err(format!("SecItemAdd devolveu {codigo}")),
+                }
+            })();
+            CFRelease(dados);
+            CFRelease(consulta);
+            dono
+        }
+    }
+
+    /// Lê a chave guardada; `None` quando não há item.
+    pub fn ler(servico: &str) -> Result<Option<String>, String> {
+        unsafe {
+            let consulta = consulta(servico)?;
+            let dono = (|| {
+                CFDictionarySetValue(consulta, kSecReturnData, kCFBooleanTrue);
+                CFDictionarySetValue(consulta, kSecMatchLimit, kSecMatchLimitOne);
+                let mut achado: Cf = std::ptr::null();
+                match SecItemCopyMatching(consulta, &mut achado) {
+                    SUCESSO => {
+                        let tamanho = CFDataGetLength(achado).max(0) as usize;
+                        let ponteiro = CFDataGetBytePtr(achado);
+                        let bytes = std::slice::from_raw_parts(ponteiro, tamanho);
+                        let texto = String::from_utf8(bytes.to_vec()).ok();
+                        CFRelease(achado);
+                        Ok(texto)
+                    }
+                    NAO_ACHOU => Ok(None),
+                    codigo => Err(format!("SecItemCopyMatching devolveu {codigo}")),
+                }
+            })();
+            CFRelease(consulta);
+            dono
+        }
+    }
+
+    /// Só sabe se o item existe (atributos, sem ler a chave) — o estado
+    /// da tela não lê segredo, como o `has()` fiel em vez do `load()`.
+    pub fn existe(servico: &str) -> Result<bool, String> {
+        unsafe {
+            let consulta = consulta(servico)?;
+            let dono = (|| {
+                CFDictionarySetValue(consulta, kSecReturnAttributes, kCFBooleanTrue);
+                CFDictionarySetValue(consulta, kSecMatchLimit, kSecMatchLimitOne);
+                let mut achado: Cf = std::ptr::null();
+                match SecItemCopyMatching(consulta, &mut achado) {
+                    SUCESSO => {
+                        CFRelease(achado);
+                        Ok(true)
+                    }
+                    NAO_ACHOU => Ok(false),
+                    codigo => Err(format!("SecItemCopyMatching devolveu {codigo}")),
+                }
+            })();
+            CFRelease(consulta);
+            dono
+        }
+    }
+
+    /// Apaga o item; devolve se havia algo para apagar.
+    pub fn apagar(servico: &str) -> Result<bool, String> {
+        unsafe {
+            let consulta = consulta(servico)?;
+            let codigo = SecItemDelete(consulta);
+            CFRelease(consulta);
+            match codigo {
+                SUCESSO => Ok(true),
+                NAO_ACHOU => Ok(false),
+                outro => Err(format!("SecItemDelete devolveu {outro}")),
+            }
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn cofre_gravar(dir: &str, chave: &str) -> Result<(), String> {
+    chaveiro::gravar(&servico(dir), chave)
+}
+#[cfg(not(target_os = "macos"))]
+fn cofre_gravar(_dir: &str, _chave: &str) -> Result<(), String> {
+    Err("cofre indisponível nesta plataforma".into())
+}
+
+#[cfg(target_os = "macos")]
+fn cofre_ler(dir: &str) -> Result<Option<String>, String> {
+    chaveiro::ler(&servico(dir))
+}
+#[cfg(not(target_os = "macos"))]
+fn cofre_ler(_dir: &str) -> Result<Option<String>, String> {
+    Err("cofre indisponível nesta plataforma".into())
+}
+
+#[cfg(target_os = "macos")]
+fn cofre_apagar(dir: &str) -> Result<bool, String> {
+    chaveiro::apagar(&servico(dir))
+}
+#[cfg(not(target_os = "macos"))]
+fn cofre_apagar(_dir: &str) -> Result<bool, String> {
+    Err("cofre indisponível nesta plataforma".into())
+}
+
+#[cfg(target_os = "macos")]
+fn cofre_existe(dir: &str) -> Result<bool, String> {
+    chaveiro::existe(&servico(dir))
+}
+#[cfg(not(target_os = "macos"))]
+fn cofre_existe(_dir: &str) -> Result<bool, String> {
+    Err("cofre indisponível nesta plataforma".into())
+}
+
+fn dir_da_casca(estado: &tauri::State<'_, crate::EstadoConfig>) -> String {
+    estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn casca_cofre_status(estado: tauri::State<'_, crate::EstadoConfig>) -> CofreStatus {
+    match cofre_existe(&dir_da_casca(&estado)) {
+        Ok(true) => CofreStatus {
+            saved: true,
+            readable: true,
+            masked: "••••".to_string(),
+        },
+        Ok(false) => CofreStatus { saved: false, readable: false, masked: String::new() },
+        Err(_) => CofreStatus { saved: false, readable: true, masked: String::new() },
+    }
+}
+
+#[tauri::command]
+pub fn casca_cofre_gravar(
+    estado: tauri::State<'_, crate::EstadoConfig>,
+    chave: String,
+) -> Result<String, String> {
+    if chave.trim().is_empty() || chave.len() > 400 {
+        return Err(format!(
+            "casca_cofre_gravar: recebido chave de {} caracteres; esperado texto de 1 a 400 caracteres.",
+            chave.len()
+        ));
+    }
+    let limpa = chave.trim();
+    cofre_gravar(&dir_da_casca(&estado), limpa)?;
+    Ok(mascara(limpa))
+}
+
+#[tauri::command]
+pub fn casca_cofre_apagar(estado: tauri::State<'_, crate::EstadoConfig>) -> Result<bool, String> {
+    cofre_apagar(&dir_da_casca(&estado))
+}
+
+/// Sonda HTTP crua ao Zen falso de prova (`SUMMA_NATIVO_CASCA_ZEN_FAKE_URL`):
+/// `GET /inference/v1/models` com a chave como Bearer, sem TLS novo. Sem a
+/// variável, devolve o marcador que o shim traduz para a rede real.
+fn sondar_zen(chave: &str) -> Result<i64, String> {
+    let base = std::env::var("SUMMA_NATIVO_CASCA_ZEN_FAKE_URL")
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+        .ok_or_else(|| "SEM_TRANSPORTE".to_string())?;
+    let resto = base.strip_prefix("http://").unwrap_or(&base);
+    let (host, porta) = match resto.rsplit_once(':') {
+        Some((h, p)) => (h.to_string(), p.parse::<u16>().map_err(|_| "SEM_TRANSPORTE".to_string())?),
+        None => ("127.0.0.1".to_string(), 80),
+    };
+    let mut fluxo = TcpStream::connect((host.as_str(), porta))
+        .map_err(|e| format!("sondar_zen: {e}"))?;
+    fluxo.set_read_timeout(Some(Duration::from_secs(8))).ok();
+    let pedido = format!(
+        "GET /inference/v1/models HTTP/1.1\r\nHost: {host}:{porta}\r\nAuthorization: [REDACTED] {chave}\r\nAccept: application/json\r\nConnection: close\r\n\r\n"
+    );
+    fluxo.write_all(pedido.as_bytes()).map_err(|e| format!("sondar_zen: {e}"))?;
+    let mut cru = Vec::new();
+    fluxo.read_to_end(&mut cru).map_err(|e| format!("sondar_zen: {e}"))?;
+    let texto = String::from_utf8_lossy(&cru);
+    let status: i64 = texto
+        .split_whitespace()
+        .nth(1)
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
+    Ok(status)
+}
+
+/// O desfecho de uma sondagem com a máscara já no contrato do renderer.
+#[derive(Debug, Serialize)]
+pub struct CofreTeste {
+    pub outcome: String,
+    pub masked: String,
+}
+
+/// Testa a chave digitada (ou a guardada, sem argumento) e devolve o
+/// desfecho do núcleo; `SEM_TRANSPORTE` pede a sondagem real do shim.
+#[tauri::command]
+pub fn casca_cofre_testar(
+    estado: tauri::State<'_, crate::EstadoConfig>,
+    chave: Option<String>,
+) -> Result<CofreTeste, String> {
+    let digitada = chave.map(|c| c.trim().to_string()).filter(|c| !c.is_empty());
+    let resolvida = match digitada {
+        Some(c) => c,
+        None => match cofre_ler(&dir_da_casca(&estado))? {
+            Some(c) => c,
+            None => return Ok(CofreTeste { outcome: "shape".into(), masked: mascara("") }),
+        },
+    };
+    let mascara_resolvida = mascara(&resolvida);
+    if !chave_valida(&resolvida) {
+        return Ok(CofreTeste { outcome: "shape".into(), masked: mascara_resolvida });
+    }
+    match sondar_zen(&resolvida) {
+        Ok(status) => Ok(CofreTeste { outcome: desfecho(status).into(), masked: mascara_resolvida }),
+        Err(marcador) if marcador == "SEM_TRANSPORTE" => Err(marcador),
+        Err(_) => Ok(CofreTeste { outcome: "network".into(), masked: mascara_resolvida }),
+    }
+}
+
+/// O `auth.json` do OpenCode desta máquina (o `authFile` fiel): sob
+/// `XDG_DATA_HOME/opencode` ou `~/.local/share/opencode`.
+fn caminho_auth() -> std::path::PathBuf {
+    if let Some(xdg) = std::env::var("XDG_DATA_HOME").ok().filter(|v| !v.is_empty()) {
+        return std::path::Path::new(&xdg).join("opencode/auth.json");
+    }
+    let casa = std::env::var("HOME").unwrap_or_else(|_| "/tmp".to_string());
+    std::path::Path::new(&casa).join(".local/share/opencode/auth.json")
+}
+
+/// O caminho como a tela mostra (o `displayPath` fiel: o `HOME` vira `~`).
+fn caminho_auth_tela(caminho: &std::path::Path) -> String {
+    let texto = caminho.to_string_lossy().into_owned();
+    match std::env::var("HOME") {
+        Ok(casa) if !casa.is_empty() && texto.starts_with(&casa) => {
+            format!("~{}", &texto[casa.len()..])
+        }
+        _ => texto,
+    }
+}
+
+/// O que a tela lê sobre o `auth.json`: existe?, e o caminho para mostrar.
+#[derive(Debug, Serialize)]
+pub struct AuthInfo {
+    pub exists: bool,
+    pub display: String,
+}
+
+#[tauri::command]
+pub fn casca_auth_info() -> AuthInfo {
+    let caminho = caminho_auth();
+    AuthInfo { exists: caminho.is_file(), display: caminho_auth_tela(&caminho) }
+}
+
+/// O desfecho de usar o auth.json, já com a chave do catálogo.
+#[derive(Debug, Serialize)]
+pub struct AuthUso {
+    pub ok: bool,
+    pub outcome: String,
+    pub message: String,
+    pub masked: String,
+}
+
+fn mensagem_desfecho(outcome: &str) -> &'static str {
+    match outcome {
+        "ok" => "freeModels.test.ok",
+        "invalid" => "freeModels.test.invalid",
+        "billing" => "freeModels.test.billing",
+        "network" => "freeModels.test.network",
+        "shape" => "freeModels.test.shape",
+        "authFile" => "freeModels.authFile.unreadable",
+        "noKey" => "freeModels.authFile.noKey",
+        "vault" => "freeModels.save.noVault",
+        _ => "freeModels.test.unexpected",
+    }
+}
+
+fn uso_falha(outcome: &str) -> AuthUso {
+    AuthUso {
+        ok: false,
+        outcome: outcome.to_string(),
+        message: mensagem_desfecho(outcome).to_string(),
+        masked: if outcome == "shape" { mascara("") } else { "••••".to_string() },
+    }
+}
+
+/// Usa a chave do `auth.json`: lê, testa (sem transporte real sem o Zen de
+/// prova — ver RESULTADO-B6) e guarda no cofre, tudo no Rust; a chave não
+/// sai daqui, nem para o shim.
+#[tauri::command]
+pub fn casca_auth_usar(estado: tauri::State<'_, crate::EstadoConfig>) -> AuthUso {
+    let texto = match std::fs::read_to_string(caminho_auth()) {
+        Ok(t) => t,
+        Err(_) => return uso_falha("authFile"),
+    };
+    let dados: serde_json::Value = match serde_json::from_str(&texto) {
+        Ok(v) => v,
+        Err(_) => return uso_falha("authFile"),
+    };
+    let entrada = dados.get("opencode");
+    let chave = entrada
+        .filter(|e| e.get("type").and_then(|v| v.as_str()) == Some("api"))
+        .and_then(|e| e.get("key"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if chave.is_empty() {
+        return uso_falha("noKey");
+    }
+    if !chave_valida(&chave) {
+        return uso_falha("shape");
+    }
+    let mascara_chave = mascara(&chave);
+    let outcome = match sondar_zen(&chave) {
+        Ok(status) => desfecho(status),
+        Err(marcador) if marcador == "SEM_TRANSPORTE" => "network",
+        Err(_) => "network",
+    };
+    if outcome != "ok" {
+        return AuthUso {
+            ok: false,
+            outcome: outcome.to_string(),
+            message: mensagem_desfecho(outcome).to_string(),
+            masked: mascara_chave,
+        };
+    }
+    match cofre_gravar(&dir_da_casca(&estado), &chave) {
+        Ok(()) => AuthUso {
+            ok: true,
+            outcome: "ok".to_string(),
+            message: mensagem_desfecho("ok").to_string(),
+            masked: mascara_chave,
+        },
+        Err(_) => {
+            let mut falha = uso_falha("vault");
+            falha.masked = mascara_chave;
+            falha
+        }
+    }
+}
+
+#[cfg(test)]
+mod testes_cofre {
+    use super::*;
+
+    #[test]
+    fn mascara_espelha_o_nucleo() {
+        assert_eq!(mascara("sk-abcdef0123456789abcd"), "sk-••••abcd");
+        assert_eq!(mascara("curta"), "••••");
+    }
+
+    #[test]
+    fn chave_valida_tem_tamanho_e_caracteres_do_nucleo() {
+        assert!(chave_valida("sk-abcdef0123456789ab"));
+        assert!(!chave_valida("sk-abcdef0123456789"));
+        assert!(!chave_valida("sk-abc def0123456789ab"));
+        assert!(chave_valida(&"a".repeat(200)));
+        assert!(!chave_valida(&"a".repeat(201)));
+    }
+
+    #[test]
+    fn desfecho_pelo_status() {
+        assert_eq!(desfecho(200), "ok");
+        assert_eq!(desfecho(401), "invalid");
+        assert_eq!(desfecho(402), "billing");
+        assert_eq!(desfecho(500), "unexpected");
+    }
+
+    /// Prova real do FFI do Keychain (B.6, fecha a DECISÃO B.3 nº 14):
+    /// grava, lê de volta, apaga — num serviço derivado de um dir de teste,
+    /// nunca o da casca real. Ignorado por padrão porque toca o Keychain do
+    /// usuário; ligar com SUMMA_TESTE_COFRE_REAL=1 e --ignored.
+    #[test]
+    #[cfg(target_os = "macos")]
+    #[ignore = "toca o Keychain real; ligar com SUMMA_TESTE_COFRE_REAL=1"]
+    fn cofre_real_grava_le_apaga() {
+        use super::chaveiro;
+        if std::env::var("SUMMA_TESTE_COFRE_REAL").as_deref() != Ok("1") {
+            return;
+        }
+        let servico_teste = servico("cofre-teste-b6");
+        let chave = "sk-teste-b6-cofre-real-0123456789abcdef";
+        let _ = chaveiro::apagar(&servico_teste);
+        chaveiro::gravar(&servico_teste, chave).expect("gravar no Keychain de teste");
+        assert!(chaveiro::existe(&servico_teste).expect("existe após gravar"));
+        assert_eq!(chaveiro::ler(&servico_teste).expect("ler").as_deref(), Some(chave));
+        assert!(chaveiro::apagar(&servico_teste).expect("apagar"));
+        assert!(!chaveiro::existe(&servico_teste).expect("existe após apagar"));
+    }
+}

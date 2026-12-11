@@ -1,0 +1,221 @@
+// @ts-check
+/* Atalhos de teclado (B.6): o transdutor de remap e o gravador de combos do
+   preload fiel (`desk/preload.cjs`, a parte de teclas) morando no shim da
+   casca Tauri. O renderer copiado escuta os combos PADRÃO (os handlers de
+   `main.mjs`/`keys.mjs`); quando a pessoa remapeia em Configurações ›
+   Atalhos, o combo novo re-dispara o padrão e o padrão, sozinho, é
+   engolido — exatamente como o preload fazia. O menu nativo (barras e
+   aceleradores do macOS) continua dono do boot/casca final: aqui entram só
+   o remap e a captura do editor, prováveis por teclado de verdade.
+   O registro nomeado continua em `registrarReal`/`registrarChamada`. */
+
+/**
+ * @typedef {{key: string, code: string, metaKey: boolean, ctrlKey: boolean, altKey: boolean, shiftKey: boolean}} InitTecla
+ * @typedef {{id: string, current: InitTecla, defaults: InitTecla[], loose: boolean}} EntradaTecla
+ * @typedef {{
+ *   registrarReal: (metodo: string, detalhe?: unknown) => void,
+ *   registrarChamada: (metodo: string, detalhe?: unknown) => void,
+ * }} DepsAtalhos
+ */
+
+/**
+ * Normaliza um `init` vindo do renderer (espelho do `normalizeInit` fiel):
+ * texto cortado, modificadores só booleanos e, sem tecla ou sem modificador
+ * de sistema, não vale.
+ * @param {unknown} bruto
+ * @returns {InitTecla | null}
+ */
+export function normalizarInitTecla(bruto) {
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return null;
+  const registro = /** @type {Record<string, unknown>} */ (bruto);
+  const init = {
+    key: typeof registro.key === 'string' ? registro.key.slice(0, 24) : '',
+    code: typeof registro.code === 'string' ? registro.code.slice(0, 24) : '',
+    metaKey: registro.metaKey === true,
+    ctrlKey: registro.ctrlKey === true,
+    altKey: registro.altKey === true,
+    shiftKey: registro.shiftKey === true,
+  };
+  if (!init.key && !init.code) return null;
+  if (!init.metaKey && !init.ctrlKey && !init.altKey) return null;
+  return init;
+}
+
+/**
+ * Normaliza uma entrada do mapa (`normalizeEntry` fiel): id no formato do
+ * catálogo, `current` válido e ao menos um padrão válido.
+ * @param {unknown} bruto
+ * @returns {EntradaTecla | null}
+ */
+export function normalizarEntradaTecla(bruto) {
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return null;
+  const registro = /** @type {Record<string, unknown>} */ (bruto);
+  const id = typeof registro.id === 'string' ? registro.id : '';
+  if (!/^[a-z][a-z0-9-]{0,23}$/.test(id)) return null;
+  const current = normalizarInitTecla(registro.current);
+  if (!current) return null;
+  const defaults = (Array.isArray(registro.defaults) ? registro.defaults : [])
+    .slice(0, 4)
+    .map(normalizarInitTecla)
+    .filter(Boolean);
+  if (!defaults.length) return null;
+  return {id, current, defaults, loose: registro.loose === true};
+}
+
+/**
+ * O `init` de um evento de teclado (o `comboOf` fiel).
+ * @param {KeyboardEvent} evento
+ * @returns {InitTecla}
+ */
+export function initDoEvento(evento) {
+  return {
+    key: String(evento.key || ''),
+    code: String(evento.code || ''),
+    metaKey: !!evento.metaKey,
+    ctrlKey: !!evento.ctrlKey,
+    altKey: !!evento.altKey,
+    shiftKey: !!evento.shiftKey,
+  };
+}
+
+/**
+ * Dois `init` são o mesmo combo (o `sameInit` fiel): modificadores iguais
+ * (Shift ignorado nas ações loose) e tecla física ou nome iguais.
+ * @param {InitTecla} esquerdo
+ * @param {InitTecla} direito
+ * @param {boolean} loose
+ * @returns {boolean}
+ */
+export function mesmoInitTecla(esquerdo, direito, loose) {
+  if (!esquerdo || !direito) return false;
+  if (!loose && esquerdo.shiftKey !== direito.shiftKey) return false;
+  if (esquerdo.metaKey !== direito.metaKey || esquerdo.ctrlKey !== direito.ctrlKey || esquerdo.altKey !== direito.altKey) return false;
+  const porCodigo = !!esquerdo.code && !!direito.code && esquerdo.code === direito.code;
+  const porNome = !!esquerdo.key && !!direito.key && esquerdo.key.toLowerCase() === direito.key.toLowerCase();
+  return porCodigo || porNome;
+}
+
+/**
+ * Decide o que um combo faz (o `matchKey` fiel): remapeado dispara o
+ * padrão; padrão de ação remapeada é engolido; o resto passa.
+ * @param {InitTecla} combo
+ * @param {EntradaTecla[]} entradas
+ * @param {boolean} capturando
+ * @returns {{replay: InitTecla | null} | null}
+ */
+export function decidirTecla(combo, entradas, capturando) {
+  if (capturando) return null;
+  for (const entrada of entradas) {
+    if (!mesmoInitTecla(combo, entrada.current, entrada.loose)) continue;
+    if (entrada.defaults.some((padrao) => mesmoInitTecla(padrao, entrada.current, true))) return null;
+    return {replay: entrada.defaults[0]};
+  }
+  for (const entrada of entradas) {
+    if (entrada.defaults.some((padrao) => mesmoInitTecla(padrao, entrada.current, true))) continue;
+    if (entrada.defaults.some((padrao) => mesmoInitTecla(combo, padrao, entrada.loose))) return {replay: null};
+  }
+  return null;
+}
+
+/**
+ * Cria os três métodos do mapa de atalhos mais a instalação do ouvinte da
+ * janela (uma vez por boot; sem `window`, vira só o estado, para os testes
+ * Node puros).
+ * @param {DepsAtalhos} deps
+ */
+export function criarMetodosAtalhos(deps) {
+  /** @type {EntradaTecla[]} */
+  let entradas = [];
+  /** @type {Record<string, string | null>} */
+  let menu = {};
+  let capturando = false;
+  let repetindo = false;
+  /** @type {Set<(init: InitTecla) => void>} */
+  const ouvintesCaptura = new Set();
+
+  /**
+   * Re-dispara um `init` ao elemento focado (o `dispatchKey` fiel): os
+   * handlers que ignoram atalhos dentro de diálogos continuam valendo.
+   * @param {InitTecla} init
+   * @param {unknown} alvo
+   */
+  function redisparar(init, alvo) {
+    if (!init || repetindo) return;
+    repetindo = true;
+    try {
+      const evento = new KeyboardEvent('keydown', {
+        key: init.key,
+        code: init.code,
+        metaKey: init.metaKey,
+        ctrlKey: init.ctrlKey,
+        altKey: init.altKey,
+        shiftKey: init.shiftKey,
+        bubbles: true,
+        cancelable: true,
+      });
+      const ativo = typeof document !== 'undefined' ? document.activeElement : null;
+      const no = alvo && typeof (/** @type {any} */ (alvo).dispatchEvent) === 'function'
+        ? /** @type {EventTarget} */ (alvo)
+        : ativo && ativo !== document.body && typeof ativo.dispatchEvent === 'function'
+          ? ativo
+          : window;
+      no.dispatchEvent(evento);
+    } catch { /* o re-disparo nunca derruba a página */ }
+    repetindo = false;
+  }
+
+  /** O ouvinte da janela (capture): gravador, depois o transdutor. @param {KeyboardEvent} evento */
+  function aoTecla(evento) {
+    if (repetindo) return;
+    if (capturando) {
+      if (evento.key !== 'Tab') evento.preventDefault();
+      evento.stopImmediatePropagation();
+      const init = initDoEvento(evento);
+      for (const fn of [...ouvintesCaptura]) {
+        try { fn(init); } catch { /* ouvinte do editor não derruba a página */ }
+      }
+      return;
+    }
+    if (evento.isComposing) return;
+    const hit = decidirTecla(initDoEvento(evento), entradas, false);
+    if (!hit) return;
+    evento.preventDefault();
+    evento.stopImmediatePropagation();
+    if (hit.replay && !evento.repeat) {
+      deps.registrarReal('atalhoRemap', `${hit.replay.key}/${hit.replay.code}`);
+      redisparar(hit.replay, evento.target);
+    } else {
+      deps.registrarReal('atalhoEngolido', `${evento.key}/${evento.code}`);
+    }
+  }
+
+  const temJanela = typeof window !== 'undefined' && typeof window.addEventListener === 'function';
+  if (temJanela) window.addEventListener('keydown', aoTecla, true);
+
+  return {
+    /** O mapa do renderer (`apply()` de `keys.mjs`): menu guardado para o
+     *  boot final e entradas do transdutor já normalizadas. */
+    setKeymap: async (/** @type {any} */ mapa) => {
+      const brutoMenu = mapa && typeof mapa === 'object' && mapa.menu && typeof mapa.menu === 'object' ? mapa.menu : {};
+      const brutoKeys = mapa && typeof mapa === 'object' && Array.isArray(mapa.keys) ? mapa.keys : [];
+      menu = {...brutoMenu};
+      entradas = brutoKeys.map(normalizarEntradaTecla).filter(Boolean);
+      deps.registrarReal('setKeymap', `${entradas.length} entradas, ${Object.keys(menu).length} de menu`);
+      return undefined;
+    },
+    /** Liga/desliga o gravador do editor de atalhos (a página fica surda). */
+    setKeyCapture: async (/** @type {any} */ ativo) => {
+      capturando = ativo === true;
+      deps.registrarReal('setKeyCapture', capturando ? 'ligado' : 'desligado');
+      return undefined;
+    },
+    /** Regista quem recebe cada tecla durante a gravação (o editor). */
+    onCaptureKey: (/** @type {(init: InitTecla) => void} */ fn) => {
+      deps.registrarReal('onCaptureKey', 'ouvindo (dispara na gravação)');
+      if (typeof fn === 'function') ouvintesCaptura.add(fn);
+      return () => { ouvintesCaptura.delete(fn); };
+    },
+    /* Só para os testes: o mapa já normalizado e o estado de captura. */
+    __atalhosParaTeste: () => ({entradas: entradas.map((e) => e.id), menu: {...menu}, capturando}),
+  };
+}

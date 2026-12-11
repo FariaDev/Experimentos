@@ -5,8 +5,11 @@
 //! guardar a configuração de partida (`--pdf`, `SUMMA_NATIVO_*`) e imprimir
 //! os eventos do contrato de medição no stdout. Todo o renderer é webview.
 
+mod cofre;
 mod conferir;
+mod config;
 mod ggb;
+mod janela;
 mod tutor;
 
 use serde::Serialize;
@@ -42,6 +45,10 @@ pub struct ConfigInicial {
     pub casca_real: bool,
     /// Pasta isolada da config da casca (nunca a real da Summa).
     pub casca_dir: String,
+    /// B.6: idioma de interface guardado no estado isolado, para o redirect
+    /// à casca nascer já no idioma certo (o `--mesa-language` do preload
+    /// fiel); `None` sem estado guardado.
+    pub idioma_salvo: Option<String>,
 }
 
 /// Pasta isolada da casca B.1: `SUMMA_NATIVO_CASCA_DIR` ou o padrão em
@@ -100,7 +107,17 @@ fn ler_config_inicial() -> ConfigInicial {
         debug: std::env::var("SUMMA_NATIVO_DEBUG").as_deref() == Ok("1"),
         casca_real: std::env::var("SUMMA_NATIVO_CASCA").as_deref() == Ok("1"),
         casca_dir: dir_casca(),
+        idioma_salvo: idioma_salvo_do_estado(),
     }
+}
+
+/// O `uiLanguage` do `estado.json` isolado, quando é um idioma conhecido
+/// (`pt-BR`/`en`); qualquer outra coisa vale como não guardado.
+fn idioma_salvo_do_estado() -> Option<String> {
+    let texto = std::fs::read_to_string(format!("{}/estado.json", dir_casca())).ok()?;
+    let valor: serde_json::Value = serde_json::from_str(&texto).ok()?;
+    let idioma = valor.get("uiLanguage").and_then(|v| v.as_str())?;
+    matches!(idioma, "pt-BR" | "en").then(|| idioma.to_string())
 }
 
 /// Lê a config isolada da casca (B.1): pasta + `estado.json` se existir.
@@ -126,6 +143,9 @@ pub struct ConfigCasca {
     /// B.5: a captura de janela existe nesta plataforma (o mundo Rust do
     /// Conferir substitui o helper `visual-check/windows` da 1.5.3).
     pub capturar_disponivel: bool,
+    /// B.6: runtime virgem de prova (`SUMMA_NATIVO_CASCA_VIRGEM=1`): sem
+    /// curso semeado, para a primeira abertura nascer do zero como na 1.5.3.
+    pub virgem: bool,
 }
 
 #[tauri::command]
@@ -146,29 +166,51 @@ fn casca_config() -> ConfigCasca {
             .ok()
             .filter(|v| !v.trim().is_empty()),
         capturar_disponivel: conferir::capturar_disponivel(),
+        virgem: std::env::var("SUMMA_NATIVO_CASCA_VIRGEM").as_deref() == Ok("1"),
     }
 }
 
-/// Material do `openPDF` do leitor (B.2): o sintético configurado, sem
-/// diálogo nativo de arquivo no porte — `{name, path}` como o `open-pdf`
-/// da Summa, ou `null` (renderer lê como cancelado) sem configuração.
+/// Material do `openPDF` do leitor (B.2/B.6): `{name, path}` como o
+/// `open-pdf` da Summa, ou `null` (renderer lê como cancelado). A ordem é
+/// a do ambiente de prova: a costura do diálogo, o sintético configurado
+/// das provas B.2–B.5 e, sem nenhuma das duas, o diálogo nativo de arquivo
+/// (plugin do Tauri) — cada via loga a sua no stdout.
 #[derive(Debug, Serialize)]
 pub struct InfoPdf {
     pub name: String,
     pub path: String,
 }
 
-#[tauri::command]
-fn casca_abrir_pdf() -> Option<InfoPdf> {
-    let caminho = pdf_da_casca()?;
-    if !std::path::Path::new(&caminho).is_file() {
-        return None;
-    }
+fn info_pdf(caminho: String) -> InfoPdf {
     let nome = std::path::Path::new(&caminho)
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| caminho.clone());
-    Some(InfoPdf { name: nome, path: caminho })
+    InfoPdf { name: nome, path: caminho }
+}
+
+#[tauri::command]
+async fn casca_abrir_pdf(app: tauri::AppHandle) -> Option<InfoPdf> {
+    let costura = std::env::var("SUMMA_NATIVO_CASCA_ESCOLHA")
+        .is_ok_and(|v| !v.trim().is_empty());
+    if costura {
+        eprintln!("[casca] abrir_pdf via=costura");
+        return match janela::casca_escolher(app, "pdf".into(), None).await {
+            Ok(escolha) => escolha.caminho.filter(|c| std::path::Path::new(c).is_file()).map(info_pdf),
+            Err(_) => None,
+        };
+    }
+    if let Some(caminho) = pdf_da_casca() {
+        if std::path::Path::new(&caminho).is_file() {
+            eprintln!("[casca] abrir_pdf via=sintetico-configurado");
+            return Some(info_pdf(caminho));
+        }
+    }
+    eprintln!("[casca] abrir_pdf via=dialogo-nativo");
+    match janela::casca_escolher(app, "pdf".into(), None).await {
+        Ok(escolha) => escolha.caminho.filter(|c| std::path::Path::new(c).is_file()).map(info_pdf),
+        Err(_) => None,
+    }
 }
 
 /// Ajuste pessoal de numeração impressa por caminho (B.2), o
@@ -452,6 +494,7 @@ pub fn run() {
     let construtor = construtor.plugin(tauri_plugin_updater::Builder::new().build());
     let raiz_pack = ggb::diretorio_do_pack();
     construtor
+        .plugin(tauri_plugin_dialog::init())
         .register_uri_scheme_protocol("mesa-ggb", move |_ctx, pedido| {
             ggb::responder(&raiz_pack, pedido)
         })
@@ -480,7 +523,28 @@ pub fn run() {
             conferir::casca_capturar_listar,
             conferir::casca_capturar_janela,
             conferir::casca_conferir_global_obter,
-            conferir::casca_conferir_global_definir
+            conferir::casca_conferir_global_definir,
+            config::casca_config_ler,
+            config::casca_config_gravar,
+            config::casca_bookmarks_ler,
+            config::casca_bookmarks_gravar,
+            config::casca_listar_pdfs,
+            config::casca_primeira_resolver,
+            config::casca_primeira_preparar,
+            config::casca_primeira_defaults,
+            config::casca_opencode_detectado,
+            janela::casca_titulo,
+            janela::casca_zoom,
+            janela::casca_badge,
+            janela::casca_abrir_externo,
+            janela::casca_escolher,
+            cofre::casca_cofre_status,
+            cofre::casca_cofre_gravar,
+            cofre::casca_cofre_apagar,
+            cofre::casca_cofre_testar,
+            cofre::casca_auth_info,
+            cofre::casca_auth_usar,
+            janela::casca_confirmar
         ])
         .run(tauri::generate_context!())
         .expect("erro ao rodar o app Tauri");
