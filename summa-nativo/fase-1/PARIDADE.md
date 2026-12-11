@@ -95,8 +95,21 @@ resto 58).
   exportar já real na B.3).
 - [x] Modo livre e modelos gratuitos (free-*): marca completa com
   política/cauda (B.8).
-- [ ] Sidechat e passividade (detecção de inatividade). Dono: **B.11**
-  (porte normal, revisão do Duet 08:25 UTC).
+- [x] Sidechat e passividade (detecção de inatividade). Dono:
+  **B.11** (porte normal, revisão do Duet 08:25 UTC) — fatia 5 da
+  B.11: janela lateral no Tauri com conversa própria no fake
+  determinístico, contexto anexado uma vez e escopo conferido a
+  cada envio, rascunhos com teto do núcleo (100000), cartões da
+  B.7 escopados na sessão lateral, soltar numa segunda janela
+  Tauri dedicada (`mesa-sidechat`, DECISÃO nº 24) com limites
+  persistidos e sempre-no-topo pela flag fiel; passividade com
+  limite/dispensações espelhados do núcleo Bend e relógio
+  injetado nos testes (o aviso sai na 5ª resposta sem tentativa
+  com limite 4, medido nos dois lados). Pares 1.5.3 isolada ×
+  porte nos dois temas: lateral anexado, lateral solto (foto de
+  tela) e aviso de passividade no dock de contexto
+  (`tauri/capturas/*b11f5*.png`, conferidas uma a uma;
+  `RESULTADO-B11-FATIA5.md` DECISÃOs nº 21–29).
 
 ## GeoGebra (parte GeoGebra)
 
@@ -396,9 +409,9 @@ Regra (b) do Duet: item só sai de `[~]` para `[x]` quando provado.
 O MARCO "Etapa B FECHADA" foi rejeitado: o critério é paridade 1:1
 e restam `[~]`/`[ ]` e visíveis pendentes. A Etapa B segue aberta
 como B.11, uma fatia por vez, com suíte do orquestrador em cada
-merge. Contagens após os ajustes desta revisão: **38 `[x]`, 10
-`[~]`, 1 `[ ]`** (sidechat; produção ligada e instaladores Win/Linux
-viraram `[~]` dono Lucas). Visíveis NÃO aceitas como diferença —
+merge. Contagens após os ajustes desta revisão: **39 `[x]`, 10
+`[~]`, 0 `[ ]`** (sidechat fechado pela fatia 5 da B.11; produção
+ligada e instaladores Win/Linux viraram `[~]` dono Lucas). Visíveis NÃO aceitas como diferença —
 são trabalho da B.11:
 
 - B7#2 indexação de PDF arbitrário/arXiv — **[x]** (fatia 3 da
@@ -498,7 +511,11 @@ são trabalho da B.11:
   temas conferidas (`tauri/capturas/casca-b11f4-fullscreen-{claro,escuro}.png`,
   DECISÃO B.11 nº 20). Par do lado fiel não produzido nesta
   fatia.
-- Sidechat/passividade: porte normal da B.11 (segue `[ ]`).
+- Sidechat/passividade — **[x]** (fatia 5 da B.11): hosts
+  `sidechat-*`/`passivity-*` refeitos nos shims do porte com os
+  núcleos Bend espelhados em JS puro, detach em segunda janela
+  Tauri dedicada e pares de capturas 1.5.3 × porte nos dois
+  temas (DECISÃOs nº 21–29 do `RESULTADO-B11-FATIA5.md`).
 
 Respostas do Duet às 28 (B.7/B.8/B.9): não-visíveis aceitas (B7#1,
 #3, #6, #7, #8; B8#1, #2, #5, #7, #8; B9#1, #4, #6, #7, #9). B7#5
