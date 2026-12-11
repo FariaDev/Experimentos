@@ -2940,6 +2940,8 @@ async function sondarProvaLateral(modo) {
         id: 'sonda-figura11', kind: 'activity-preview', theme: temaSonda,
         spec: {
           title: 'Sonda blob B8',
+          objective: 'Observar a imagem xadrez produzida pela atividade.',
+          alternativeMarkdown: 'Imagem xadrez magenta e limao (sonda blob B8).',
           html: `<h1>Imagem da atividade</h1><img id="b8img" width="200" height="120" src="${urlBlob}"><p>xadrez magenta e limao</p>`,
           js: '',
         },

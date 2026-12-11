@@ -79,6 +79,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {app, BrowserWindow, nativeImage} = require('electron');
 app.setPath('userData', ${JSON.stringify(path.join(BASE, 'user-data'))});
+app.on('window-all-closed', () => {});
 /** @param {Buffer} bitmap @returns {boolean} */
 function temMagenta(bitmap) {
   for (let i = 0; i + 2 < bitmap.length; i += 4 * 37) {
@@ -91,7 +92,15 @@ app.whenReady().then(async () => {
   for (const tema of ['claro', 'escuro']) {
     const janela = new BrowserWindow({width: 900, height: 700, show: false,
       webPreferences: {nodeIntegration: false, contextIsolation: true, sandbox: false}});
-    await janela.loadFile(${JSON.stringify(paginaPath)});
+    /* A segunda janela pode perder a corrida com a destruição da primeira
+       (ERR_FAILED no loadFile medido na 1ª corrida): pausa + uma repetição. */
+    if (tema !== 'claro') await new Promise((r) => setTimeout(r, 800));
+    try {
+      await janela.loadFile(${JSON.stringify(paginaPath)});
+    } catch {
+      await new Promise((r) => setTimeout(r, 800));
+      await janela.loadFile(${JSON.stringify(paginaPath)});
+    }
     await janela.webContents.executeJavaScript(
       'document.documentElement.dataset.theme = ' + JSON.stringify(tema === 'escuro' ? 'dark' : 'light'));
     const fim = Date.now() + 15000;

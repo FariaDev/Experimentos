@@ -90,18 +90,58 @@ function embutirBitmapsDeCanvas(documento, clone) {
 /**
  * Troca `src="blob:…"` do clone por URL `data:` (B8): URL de objeto não
  * sobrevive à serialização — a imagem rasterizada nascia quebrada. O blob
- * é lido no documento original (onde ainda vive) e o `data:` vai ao clone.
+ * é lido na view externa (a casca) e o `data:` vai ao clone. A leitura é
+ * por `<img>`+canvas primeiro: a CSP da casca é `connect-src 'self'` (a
+ * mesma da 1.5.3) e barra o fetch de `blob:` no WKWebView (`Load failed`
+ * medido na sonda B8), mas `img-src` cobre `blob:`; o fetch fica de
+ * reserva onde ele passa. Falha dos dois é log nomeado, nunca calada.
+ * @param {Window} view janela da casca que lê o blob e pinta o canvas
+ * @param {string} url a URL `blob:` do clone
+ * @returns {Promise<string>} a URL `data:` da imagem
+ */
+async function lerBlobComoDados(view, url) {
+  try {
+    return await new Promise((resolve, reject) => {
+      const imagem = new view.Image();
+      imagem.onload = () => {
+        try {
+          if (!imagem.naturalWidth || !imagem.naturalHeight) throw new Error('imagem blob sem tamanho');
+          const tela = view.document.createElement('canvas');
+          tela.width = imagem.naturalWidth;
+          tela.height = imagem.naturalHeight;
+          const contexto = tela.getContext('2d');
+          if (!contexto) throw new Error('canvas 2d indisponível para o blob');
+          contexto.drawImage(imagem, 0, 0);
+          resolve(tela.toDataURL('image/png'));
+        } catch (erro) {
+          reject(erro instanceof Error ? erro : new Error(String(erro)));
+        }
+      };
+      imagem.onerror = () => reject(new Error('a imagem blob não carregou'));
+      imagem.src = url;
+    });
+  } catch {
+    const resposta = await view.fetch(url);
+    if (resposta && resposta.ok === false) throw new Error(`HTTP ${resposta.status}`);
+    const blob = await resposta.blob();
+    return new Promise((resolve, reject) => {
+      const leitor = new view.FileReader();
+      leitor.onload = () => resolve(String(leitor.result || ''));
+      leitor.onerror = () => reject(new Error('leitura do blob da imagem falhou'));
+      leitor.readAsDataURL(blob);
+    });
+  }
+}
+
+/**
  * @param {Document} documento @param {Element} clone
  * @param {(nome: string, detalhe: unknown) => void} registrarReal
- * @param {Window} [viewExterna] janela da casca: o fetch roda nela porque
- *   a CSP da atividade (`connect-src 'none'`) bloqueia o fetch no filho;
- *   a URL `blob:` nasce no filho, mas a origem é a mesma (srcdoc sem
- *   sandbox), então a leitura externa a alcança (medido na sonda).
+ * @param {Window} [viewExterna] janela da casca que lê os blobs
  * @returns {Promise<number>} quantos blobs foram embutidos
  */
 async function embutirBlobsComoDados(documento, clone, registrarReal, viewExterna) {
   const view = viewExterna || documento.defaultView;
-  if (!view || typeof view.fetch !== 'function') return 0;
+  if (!view) return 0;
   const copias = [...clone.querySelectorAll('img')];
   let embutidos = 0;
   for (let indice = 0; indice < copias.length; indice += 1) {
@@ -109,14 +149,7 @@ async function embutirBlobsComoDados(documento, clone, registrarReal, viewExtern
     const src = copia.getAttribute('src') || '';
     if (!/^blob:/.test(src)) continue;
     try {
-      const resposta = await view.fetch(src);
-      const blob = await resposta.blob();
-      const dataUrl = await new Promise((resolve, reject) => {
-        const leitor = new view.FileReader();
-        leitor.onload = () => resolve(String(leitor.result || ''));
-        leitor.onerror = () => reject(new Error('leitura do blob da imagem falhou'));
-        leitor.readAsDataURL(blob);
-      });
+      const dataUrl = await lerBlobComoDados(view, src);
       if (dataUrl.startsWith('data:')) { copia.setAttribute('src', dataUrl); embutidos += 1; }
     } catch (erro) {
       registrarReal('mesaImpressao', `blob não embutido (${erro instanceof Error ? erro.message : String(erro)})`);
