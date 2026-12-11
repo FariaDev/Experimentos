@@ -29,6 +29,10 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri-plugin-updater = { version = "2", optional = true }
 tauri-plugin-dialog = "2.9.0"
+# Notificação fora do macOS (B.11 fatia 4, B9#5): no Mac a entrega segue pelo
+# UNUserNotificationCenter de `notificacao.rs`; nas outras plataformas o
+# plugin entrega (toast/notify-send) e o clique volta pela ação da notificação.
+tauri-plugin-notification = "2"
 # arXiv (B.11 fatia 3): download do PDF e título do paper em Rust, como o
 # host Electron fazia em Node. Mesmo grafo do updater (rustls sem provedor
 # embutido; o provedor ring é instalado pelo comando, igual ao updater.rs).

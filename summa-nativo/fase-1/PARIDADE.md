@@ -39,9 +39,12 @@ resto 58).
   remapeados, eventos oficiais do Tauri, clique real provado no log;
   par do menu Estudar em `tauri/capturas/b9-*-menu-estudar.png`.
 - [~] Geometria de janela do SO (B.9): posição/tamanho/restauração
-  fiéis provados no macOS (semeado = aberto); multimonitor fino e
-  overlay de barra fora do Mac seguem para a parte final (DECISÃOs
-  B.9 nº 2 e nº 3).
+  fiéis provados no macOS (semeado = aberto); decisão fina de
+  monitor (interno/externo, sonda `CGDisplayIsBuiltin`) e overlay
+  de barra fora do Mac implementados na B.11 fatia 4
+  (`tauri/RESULTADO-B11-FATIA4.md`, DECISÃOs B.11 nº 17 e nº 19) —
+  falta a prova com 2 monitores e o GUI Win/Linux (build do CI no
+  push do orquestrador).
 
 ## Leitor de PDF (B.2 em diante)
 
@@ -140,12 +143,16 @@ resto 58).
   `config.json` isolado (B.6); `openLog` real e provado em disco na
   B.9 (legível gravado + testes de `desklog.rs`).
 - [~] `notify`: entrega real pelo UNUserNotificationCenter só fora
-  de foco (B.9) e clique-para-focar compilado (B.10, DECISÃO D5),
-  mas o banner não foi fotografado nem exercitado de ponta a ponta
-  em tela — a B.10 tentou por screencapture do `.app` e a captura
-  aos ~16 s não mostra banner (RESULTADO-B10-FINAL §4); dono =
-  **verificação final/testes** (conceder a permissão e fotografar
-  com espera curta). Só vira `[x]` com captura ou teste citado.
+  de foco (B.9) e clique-para-focar compilado (B.10, DECISÃO D5);
+  banner macOS fotografado nos dois temas na B.11 fatia 4 por
+  sondagem curta (`tauri/capturas/casca-b11f4-banner-{claro,escuro}.png`),
+  mas da cópia com identidade nova (`...-tauri-banner`
+  concedida) — o identificador do bundle real segue negado neste
+  Mac (`tccutil reset` código 70; DECISÃO B.11 nº 18). Entrega
+  fora do macOS pelo plugin de notificação + clique-para-focar
+  implementada e testada por código; o build Win/Linux é a prova
+  pendente (CI no push). Dono = **verificação final/testes** e
+  **orquestrador (CI)**.
 - [x] Tela de configurações inteira (aparência, leitura, layout,
   acessibilidade, atalhos, provedores) funcional sobre dados reais
   isolados (B.6; `tauri/capturas/config-par-*`).
@@ -315,15 +322,20 @@ B.6 — config/i18n (diferenças nomeadas no `RESULTADO-B6.md`):
    `setKeymap`/`saveConfig`).
 2. `notify`/`openLog` stub → **aberto**: `openLog` fechado pela B.9
    (legível provado em disco + testes de `desklog.rs`); `notify`
-   real no Rust, clique-para-focar compilado na B.10 (DECISÃO D5),
-   mas **banner não fotografado** — a B.10 tentou por screencapture
-   do `.app` e a captura não o mostra (RESULTADO-B10-FINAL §4);
-   dono = verificação final/testes (banner) e parte final Win/Linux
-   (notificação fora do macOS, DECISÃO B.10-D4).
+   real no Rust, clique-para-focar compilado na B.10 (DECISÃO D5);
+   na B.11 fatia 4 o **banner macOS foi fotografado nos dois temas**
+   (sondagem curta; cópia com identidade nova concedida — o bundle
+   real segue negado neste Mac, DECISÃO B.11 nº 18) e a entrega
+   fora do macOS + clique-para-focar entraram pelo plugin de
+   notificação (DECISÃO B.10-D4): prova pendente = build Win/Linux
+   do CI no push e a concessão ao bundle real (verificação final).
 3. Geometria de janela e barra própria da 1.5.3 → **parcial na
    B.9**: geometria/restauração fiéis no macOS provadas (semeado =
-   aberto); overlay de barra fora do Mac e multimonitor fino → parte
-   **final** (DECISÃOs B.9 nº 2 e nº 3; o título já fechou na B.6).
+   aberto); na B.11 fatia 4 entraram a decisão fina de monitor
+   (sonda `CGDisplayIsBuiltin`, DECISÃO B.11 nº 17) e o overlay de
+   barra fora do Mac (sem decorações + legenda do shim, DECISÃO
+   B.11 nº 19) — falta a prova com 2 monitores e o GUI/build
+   Win/Linux do CI (o título já fechou na B.6).
 4. Gravar chave pela tela de provedores → parte **chat/produção**
    (login do serve real do adapter; cofre em si fechou na B.6).
 5. Arrasto de PDF sem caminho de `File` → mesmo item da B.2 nº 3,
@@ -456,10 +468,36 @@ são trabalho da B.11:
   sessão→captura→itens→correção contra o fake). Par GUI nos dois temas
   pendente — DECISÃO B.11 nº 11 (dono: orquestrador, `test:janela` no
   merge); sem ele o item não fecha.
-- B9#2 multimonitor interno/externo fino; B9#3 overlay de barra
-  Win/Linux como na 1.5.3 (provar ao menos por build no CI e teste
-  do código); B9#5 `notify` fora do macOS e clique-para-focar com
-  banner fotografado; B9#8 fullscreen fotografado.
+- B9#2 multimonitor interno/externo fino — **[~]** (fatia 4):
+  decisão fiel implementada com a sonda `CGDisplayIsBuiltin` no
+  macOS (`interno=None` + fallback fiel fora dele), matriz em
+  teste Rust e sonda lida ao vivo num monitor
+  (`fichas=[(Some(true), true, 48, 29)]`); sem segundo monitor
+  neste Mac — dono: **verificação final com 2 monitores**
+  (DECISÃO B.11 nº 17).
+- B9#3 overlay de barra Win/Linux como na 1.5.3 — **[~]** (fatia
+  4): sem decorações + legenda do shim (`barra_titulo.rs` +
+  comandos `casca_barra_*`), decisão/validação em teste (Rust +
+  npm); nenhum GUI Win/Linux aqui e os caminhos
+  `#[cfg(not(macos))]` não compilam neste Mac — a prova é o build
+  do CI no push do orquestrador (DECISÃO B.11 nº 19). Dono:
+  **orquestrador (CI)**.
+- B9#5 `notify` fora do macOS e clique-para-focar com banner
+  fotografado — **[~]** (fatia 4): banner macOS fotografado nos
+  dois temas por sondagem curta
+  (`tauri/capturas/casca-b11f4-banner-{claro,escuro}.png`), da
+  cópia com identidade nova concedida; entrega Win/Linux pelo
+  plugin + clique-para-focar por código/teste, build do CI
+  pendente; o bundle real segue com permissão negada neste Mac
+  (DECISÃO B.11 nº 18). Dono: **verificação final/testes** +
+  **orquestrador (CI)**.
+- B9#8 fullscreen fotografado — **[x]** (fatia 4): entrou pelo
+  item de menu nativo "Tela cheia" clicado por coordenada (o
+  caminho que substitui ⌃⌘F e o clique no verde da B.10);
+  geometria `68,49,1192,763` → `0,29,1280,803` e fotos nos dois
+  temas conferidas (`tauri/capturas/casca-b11f4-fullscreen-{claro,escuro}.png`,
+  DECISÃO B.11 nº 20). Par do lado fiel não produzido nesta
+  fatia.
 - Sidechat/passividade: porte normal da B.11 (segue `[ ]`).
 
 Respostas do Duet às 28 (B.7/B.8/B.9): não-visíveis aceitas (B7#1,

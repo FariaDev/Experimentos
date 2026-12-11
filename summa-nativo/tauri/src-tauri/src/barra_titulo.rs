@@ -1,0 +1,276 @@
+//! Barra de título própria no Windows/Linux (B.11, B9#3), porte do
+//! `desk/title-bar-host.cjs` fiel: a moldura do sistema some
+//! (`decorations` desligadas) e os botões minimizar/maximizar/fechar
+//! ficam sobre a faixa das abas, com a cor e a altura que o renderer
+//! manda (o `titleBarOverlay` fiel); o botão ≡ abre o menu do app na
+//! posição (`titleBarMenu` fiel). No macOS e com
+//! `SUMMA_SYSTEM_TITLEBAR=1` vale a barra do sistema, como no fiel.
+//!
+//! Diferença de mecanismo, nomeada na DECISÃO B.11 nº 19: o Electron
+//! desenha os botões do sistema sobre o conteúdo (`titleBarOverlay`);
+//! o Tauri não tem essa API, então os três botões são DOM do shim
+//! (desenhados com a cor/altura do overlay) e a janela perde as
+//! decorações do SO — o arrasto é o `data-tauri-drag-region` na faixa.
+
+use serde::Serialize;
+use std::sync::Mutex;
+use tauri::Manager;
+
+/// As cores e a altura dos botões, como o `TITLE_BAR_DEFAULTS` fiel
+/// (`title-bar-host.cjs:11`): a faixa do tema claro até o renderer
+/// mandar a do tema em uso.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OverlayTitulo {
+    pub color: String,
+    pub symbol_color: String,
+    pub height: i64,
+}
+
+pub fn overlay_padrao() -> OverlayTitulo {
+    OverlayTitulo {
+        color: "#f7f7f7".to_string(),
+        symbol_color: "#1f1f1f".to_string(),
+        height: 44,
+    }
+}
+
+/// O overlay corrente mandado pelo renderer (o estado que o
+/// `setTitleBarOverlay` fiel guardava no SO). Começa no padrão fiel.
+static OVERLAY_ATUAL: Mutex<Option<OverlayTitulo>> = Mutex::new(None);
+
+/// O último overlay aceito (ou o padrão fiel, antes do primeiro).
+pub fn overlay_atual() -> OverlayTitulo {
+    OVERLAY_ATUAL
+        .lock()
+        .ok()
+        .and_then(|guardado| guardado.clone())
+        .unwrap_or_else(overlay_padrao)
+}
+
+/// Diz se a janela principal usa a barra própria (o
+/// `usesOverlayTitleBar` fiel, `title-bar-host.cjs:21`): nunca no
+/// macOS; `sistema` é o `SUMMA_SYSTEM_TITLEBAR=1` do ambiente.
+pub fn usa_overlay(plataforma: &str, sistema: bool) -> bool {
+    if matches!(plataforma, "macos" | "darwin") {
+        return false;
+    }
+    !sistema
+}
+
+/// A decisão pela plataforma e pelo ambiente correntes.
+pub fn usa_overlay_agora() -> bool {
+    let sistema = std::env::var("SUMMA_SYSTEM_TITLEBAR").as_deref() == Ok("1");
+    usa_overlay(std::env::consts::OS, sistema)
+}
+
+/// O modo como o renderer o lê (`titleBarMode` do preload fiel):
+/// `"overlay"` ou `"system"`.
+pub fn modo_agora() -> &'static str {
+    if usa_overlay_agora() {
+        "overlay"
+    } else {
+        "system"
+    }
+}
+
+fn cor_valida(cor: &str) -> bool {
+    cor.len() == 7
+        && cor.starts_with('#')
+        && cor[1..].chars().all(|c| c.is_ascii_hexdigit())
+}
+
+/// Confere cor, cor dos botões e altura que o renderer manda (o
+/// `titleBarOverlayFrom` fiel, `title-bar-host.cjs:44`): `#rrggbb` e
+/// inteiro de 24 a 80. Erro diz o recebido e o esperado, como o fiel.
+pub fn overlay_de(color: &str, symbol_color: &str, height: i64) -> Result<OverlayTitulo, String> {
+    if !cor_valida(color) {
+        return Err(format!(
+            "Barra de título: cor inválida (recebido {color:?}; esperado #rrggbb)"
+        ));
+    }
+    if !cor_valida(symbol_color) {
+        return Err(format!(
+            "Barra de título: cor dos botões inválida (recebido {symbol_color:?}; esperado #rrggbb)"
+        ));
+    }
+    if !(24..=80).contains(&height) {
+        return Err(format!(
+            "Barra de título: altura inválida (recebido {height}; esperado inteiro de 24 a 80)"
+        ));
+    }
+    Ok(OverlayTitulo {
+        color: color.to_string(),
+        symbol_color: symbol_color.to_string(),
+        height,
+    })
+}
+
+/// A resposta `{ok}` dos handlers fiéis da barra (`registerTitleBar`).
+#[derive(Debug, Serialize)]
+pub struct ValorBarra {
+    pub ok: bool,
+}
+
+fn janela_principal(app: &tauri::AppHandle) -> Option<tauri::WebviewWindow> {
+    app.get_webview_window("principal")
+}
+
+/// Desliga as decorações do SO quando a barra própria vale (o
+/// `titleBarStyle: 'hidden'` fiel); no macOS e com a do sistema, nada
+/// muda. Chamado no `setup` da casca real, antes da primeira pintura.
+pub fn aplicar_decoracoes(app: &tauri::AppHandle) {
+    if !usa_overlay_agora() {
+        eprintln!("[casca-barra] modo=system (barra do SO mantida)");
+        return;
+    }
+    match janela_principal(app) {
+        Some(janela) => match janela.set_decorations(false) {
+            Ok(()) => eprintln!("[casca-barra] modo=overlay decoracoes=off"),
+            Err(erro) => eprintln!("[casca-barra] decoracoes=off recusado: {erro}"),
+        },
+        None => eprintln!("[casca-barra] modo=overlay sem janela principal"),
+    }
+}
+
+/// O modo da barra para o shim (`--mesa-titlebar=` do preload fiel):
+/// o shim o lê antes de o renderer ligar a faixa própria.
+#[tauri::command]
+pub fn casca_barra_modo() -> &'static str {
+    modo_agora()
+}
+
+/// `title-bar-overlay` fiel: confere e guarda a cor/altura dos botões.
+/// Com a barra do sistema ou sem janela, devolve `{ok:false}` sem
+/// conferir (o `enabled` do handler fiel); inválido, o erro fiel.
+#[tauri::command]
+pub fn casca_barra_overlay(
+    app: tauri::AppHandle,
+    color: String,
+    symbol_color: String,
+    height: i64,
+) -> Result<ValorBarra, String> {
+    if !usa_overlay_agora() || janela_principal(&app).is_none() {
+        return Ok(ValorBarra { ok: false });
+    }
+    let overlay = overlay_de(&color, &symbol_color, height)?;
+    eprintln!(
+        "[casca-barra] overlay cor={} simbolos={} altura={}",
+        overlay.color, overlay.symbol_color, overlay.height
+    );
+    if let Ok(mut guardado) = OVERLAY_ATUAL.lock() {
+        *guardado = Some(overlay);
+    }
+    Ok(ValorBarra { ok: true })
+}
+
+/// `title-bar-menu` fiel: abre o menu do app na posição do ≡ (CSS px
+/// da viewport, relativos ao canto da janela). Sem menu ou sem
+/// janela, `{ok:false}`; as coordenadas são arredondadas e presas em
+/// zero, como o `popup` fiel (`title-bar-host.cjs:71`).
+#[tauri::command]
+pub fn casca_barra_menu(app: tauri::AppHandle, x: f64, y: f64) -> Result<ValorBarra, String> {
+    let Some(janela) = janela_principal(&app) else {
+        return Ok(ValorBarra { ok: false });
+    };
+    let Some(menu) = app.menu() else {
+        return Ok(ValorBarra { ok: false });
+    };
+    let posicao = tauri::Position::Logical(tauri::LogicalPosition::new(
+        x.round().max(0.0),
+        y.round().max(0.0),
+    ));
+    janela
+        .popup_menu_at(&menu, posicao)
+        .map_err(|erro| format!("casca_barra_menu: o menu recusou abrir em ({x}, {y}): {erro}"))?;
+    eprintln!("[casca-barra] menu aberto em x={} y={}", x.round(), y.round());
+    Ok(ValorBarra { ok: true })
+}
+
+/// Os três botões da barra própria (o SO os desenhava no overlay
+/// fiel). `fechar` pede o fechamento normal — o `CloseRequested`
+/// dispara o flush da UI antes, como o botão do SO.
+#[tauri::command]
+pub fn casca_janela_controle(app: tauri::AppHandle, acao: String) -> Result<(), String> {
+    let janela = janela_principal(&app)
+        .ok_or_else(|| "casca_janela_controle: nenhuma janela principal; esperado a janela aberta.".to_string())?;
+    match acao.as_str() {
+        "minimizar" => janela
+            .minimize()
+            .map_err(|erro| format!("casca_janela_controle: minimizar recusado: {erro}")),
+        "maximizar" => {
+            let maximizada = janela
+                .is_maximized()
+                .map_err(|erro| format!("casca_janela_controle: ler maximizada recusado: {erro}"))?;
+            let resultado = if maximizada {
+                janela.unmaximize()
+            } else {
+                janela.maximize()
+            };
+            resultado.map_err(|erro| format!("casca_janela_controle: maximizar recusado: {erro}"))
+        }
+        "fechar" => janela
+            .close()
+            .map_err(|erro| format!("casca_janela_controle: fechar recusado: {erro}")),
+        outra => Err(format!(
+            "casca_janela_controle: recebido ação {outra:?}; esperado \"minimizar\", \"maximizar\" ou \"fechar\"."
+        )),
+    }
+}
+
+#[cfg(test)]
+mod testes_barra_titulo {
+    use super::*;
+
+    #[test]
+    fn overlay_no_windows_e_linux_sistema_no_mac_e_no_escape() {
+        // Espelho de `title-bar-host.test.mjs` da 1.5.3.
+        assert!(usa_overlay("win32", false));
+        assert!(usa_overlay("windows", false));
+        assert!(usa_overlay("linux", false));
+        assert!(!usa_overlay("darwin", false));
+        assert!(!usa_overlay("macos", false));
+        assert!(!usa_overlay("linux", true));
+        assert!(!usa_overlay("windows", true));
+    }
+
+    #[test]
+    fn modo_agora_reflete_a_plataforma() {
+        let esperado = if cfg!(target_os = "macos") { "system" } else { "overlay" };
+        assert_eq!(modo_agora(), esperado);
+    }
+
+    #[test]
+    fn overlay_valido_passa_e_borda_tambem() {
+        assert_eq!(
+            overlay_de("#191919", "#EEEEEE", 43).unwrap(),
+            OverlayTitulo {
+                color: "#191919".to_string(),
+                symbol_color: "#EEEEEE".to_string(),
+                height: 43,
+            }
+        );
+        assert!(overlay_de("#abcdef", "#ABCDEF", 24).is_ok());
+        assert!(overlay_de("#abcdef", "#ABCDEF", 80).is_ok());
+    }
+
+    #[test]
+    fn overlay_invalido_recusa_com_o_recebido_e_o_esperado() {
+        let erro = overlay_de("red", "#000000", 43).unwrap_err();
+        assert!(erro.contains("cor inválida") && erro.contains("\"red\""), "erro: {erro}");
+        let erro = overlay_de("#000000", "#000", 43).unwrap_err();
+        assert!(erro.contains("cor dos botões inválida"), "erro: {erro}");
+        let erro = overlay_de("#000000", "#000000", 400).unwrap_err();
+        assert!(erro.contains("altura inválida") && erro.contains("400"), "erro: {erro}");
+        assert!(overlay_de("#000000", "#000000", 23).is_err());
+        assert!(overlay_de("#000000", "#000000", 81).is_err());
+        assert!(overlay_de("", "#000000", 43).is_err());
+        assert!(overlay_de("#00000g", "#000000", 43).is_err());
+    }
+
+    #[test]
+    fn padrao_fiel_ate_o_renderer_mandar() {
+        let padrao = overlay_padrao();
+        assert_eq!((padrao.color.as_str(), padrao.symbol_color.as_str(), padrao.height), ("#f7f7f7", "#1f1f1f", 44));
+        assert_eq!(overlay_atual(), padrao);
+    }
+}
