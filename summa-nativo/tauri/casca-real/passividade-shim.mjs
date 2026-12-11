@@ -88,11 +88,11 @@ export function registrarDispensacao(value, hoje, redo) {
  * @param {{tutorLigado: () => boolean,
  *   estado: () => {avisoDesligado: boolean, contextoDesligado: boolean, titulo: string,
  *     xopp: string, cursoId: string, sessao: string, dispensacoes: unknown},
- *   mtimeXopp?: (xopp: string) => number | null, agora?: () => number,
+ *   mtimeXopp?: (xopp: string) => number | null | Promise<number | null>, agora?: () => number,
  *   gravarDispensacoes: (dispensacoes: Record<string, {day: number, raised: boolean}>) => Promise<void>,
  *   registrarReal?: (nome: string, detalhe?: unknown) => void,
  *   registrarChamada?: (nome: string, detalhe?: unknown) => void}} deps a fiação do shim
- * @returns {{fatosPassividade: (redo: boolean) => ({mtime: number | null, limit: number} | null),
+ * @returns {{fatosPassividade: (redo: boolean) => Promise<({mtime: number | null, limit: number} | null)>,
  *   dispensarPassividade: (payload: any) => Promise<{ok: boolean, dispensacoes?: any}>}}
  */
 export function criarPassividade(deps) {
@@ -100,14 +100,18 @@ export function criarPassividade(deps) {
   return {
     /* Espelho do `createPassivityFacts` fiel: sem matéria, sem título do
        estudo, com o aviso desligado ou com o contexto de estudo desligado,
-       não há fatos (null) — o prompt segue sem o campo. O `mtime` do caderno
-       pede um `stat` que o porte não expõe: fica null (DECISÃO B.11 nº 27). */
-    fatosPassividade(redo) {
+       não há fatos (null) — o prompt segue sem o campo. O `mtime` vem do
+       stat somente leitura do comando `casca_xopp_mtime` (DECISÃO B.11
+       nº 27): o porte lê o caminho do estado como o host fiel; sem a
+       dependência ou com o arquivo ausente, fica null. Assíncrono porque
+       o stat atravessa o invoke do Tauri (o host fiel lê com fs síncrono). */
+    async fatosPassividade(redo) {
       if (!deps.tutorLigado()) return null;
       const estado = deps.estado();
       if (!estado.cursoId || estado.avisoDesligado || estado.contextoDesligado || !estado.titulo) return null;
+      const mtimeBruto = typeof deps.mtimeXopp === 'function' ? await deps.mtimeXopp(estado.xopp) : null;
       return {
-        mtime: typeof deps.mtimeXopp === 'function' ? deps.mtimeXopp(estado.xopp) : null,
+        mtime: typeof mtimeBruto === 'number' && Number.isFinite(mtimeBruto) ? mtimeBruto : null,
         limit: limitePassividade(estado.dispensacoes, diaCivilLocal(agora()), redo === true),
       };
     },

@@ -62,7 +62,7 @@ test('fatias 5: fatos e dispensa da passividade com o escopo conferido', async (
     agora: () => relogio,
     gravarDispensacoes: async (d) => { dispensacoes = d; gravacoes.push(d); },
   });
-  assert.deepEqual(passividade.fatosPassividade(false), {mtime: null, limit: 4});
+  assert.deepEqual(await passividade.fatosPassividade(false), {mtime: null, limit: 4});
   /* dispensa de outra sessão não vale nem grava */
   const errada = await passividade.dispensarPassividade({courseId: 'curso-b1', session: 'outra', redo: false});
   assert.equal(errada.ok, false);
@@ -71,7 +71,7 @@ test('fatias 5: fatos e dispensa da passividade com o escopo conferido', async (
   relogio = Date.UTC(2026, 0, 13, 12);
   await passividade.dispensarPassividade({courseId: 'curso-b1', session: 'tutor/ses_local_1', redo: false});
   assert.equal(gravacoes.length, 2);
-  assert.equal(passividade.fatosPassividade(false)?.limit, 6);
+  assert.equal((await passividade.fatosPassividade(false))?.limit, 6);
   /* sem título do estudo não há fatos */
   const semTitulo = criarPassividade({
     tutorLigado: () => true,
@@ -81,7 +81,7 @@ test('fatias 5: fatos e dispensa da passividade com o escopo conferido', async (
     }),
     gravarDispensacoes: async () => {},
   });
-  assert.equal(semTitulo.fatosPassividade(false), null);
+  assert.equal(await semTitulo.fatosPassividade(false), null);
 });
 
 test('fatias 5: espelhos do núcleo sidechat e a projeção de exibição', () => {

@@ -12,23 +12,60 @@ use tauri::{AppHandle, Manager};
 /// 90/100/110/125/150%).
 pub const ESCALAS: [f64; 5] = [0.9, 1.0, 1.1, 1.25, 1.5];
 
-/// A sonda de prova do chat lateral (B.11 fatia 5) e da rodada da
-/// prova (B.11 fatia 6): o valor de `SUMMA_NATIVO_LADO_PROVA` (`lado`,
-/// `detach`, `passividade` ou `prova`), ou vazio fora de prova. O shim
-/// clica os botões reais da casca nesse modo.
+/// A sonda de prova do chat lateral (B.11 fatia 5), da rodada da
+/// prova (B.11 fatia 6), da passividade com mtime (B.11 fatia 10) e da
+/// recusa de rodada (B.11 fatia 10): o valor de
+/// `SUMMA_NATIVO_LADO_PROVA` (`lado`, `detach`, `passividade`, `prova`,
+/// `passividade2` ou `rodada`), ou vazio fora de prova. O shim clica
+/// os botões reais da casca nesse modo.
 #[tauri::command]
 pub fn casca_lado_prova() -> String {
     lado_prova_de(std::env::var("SUMMA_NATIVO_LADO_PROVA").ok())
 }
 
-/// O modo de prova de um valor já lido da env: só os quatro modos
+/// O modo de prova de um valor já lido da env: só os seis modos
 /// conhecidos passam; ausente ou qualquer outro valor vale vazio (fora
 /// de prova, produção). Pura para o teste de costura inerte.
 pub fn lado_prova_de(valor: Option<String>) -> String {
     match valor.unwrap_or_default().trim() {
-        valor @ ("lado" | "detach" | "passividade" | "prova") => valor.to_string(),
+        valor @ ("lado" | "detach" | "passividade" | "prova" | "passividade2" | "rodada") => {
+            valor.to_string()
+        }
         _ => String::new(),
     }
+}
+
+/// O `mtime` (ms desde a época, como o `mtimeMs` do host fiel) de um
+/// arquivo `.xopp`: espelho do `notebookMtime` de `passivity-host.cjs`
+/// (extensão `.xopp` e arquivo regular; qualquer falha vale `null`).
+/// Só lê metadados: nunca escreve, nunca cria e nunca erra para o
+/// renderer — ausente ou ilegível devolve `None`. A autorização do
+/// caminho mora no shim (o estado restaurado, como no host fiel).
+pub fn mtime_de_arquivo(caminho: &str) -> Option<f64> {
+    let caminho = caminho.trim();
+    if caminho.is_empty()
+        || !Path::new(caminho)
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("xopp"))
+    {
+        return None;
+    }
+    let meta = std::fs::metadata(caminho).ok()?;
+    if !meta.is_file() {
+        return None;
+    }
+    let modificado = meta.modified().ok()?;
+    match modificado.duration_since(std::time::UNIX_EPOCH) {
+        Ok(duracao) => Some(duracao.as_secs_f64() * 1000.0),
+        Err(antes) => Some(-(antes.duration().as_secs_f64() * 1000.0)),
+    }
+}
+
+/// Stat de leitura do caderno para os fatos de passividade (DECISÃO
+/// B.11 nº 27): devolve o `mtime` em ms ou `null`.
+#[tauri::command]
+pub fn casca_xopp_mtime(caminho: String) -> Option<f64> {
+    mtime_de_arquivo(&caminho)
 }
 
 /// O sempre-no-topo do chat lateral desanexado (B.11 fatia 5): vale para a
@@ -378,6 +415,41 @@ mod testes_janela {
             .unwrap_err()
             .contains("Solte um arquivo PDF local"));
         assert!(validar_pdf_solto("relativo.pdf").is_err());
+    }
+
+    #[test]
+    fn mtime_de_xopp_presente_e_somente_leitura() {
+        let dir = std::env::temp_dir().join(format!("summa-mtime-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let arq = dir.join("caderno-teste.xopp");
+        std::fs::write(&arq, b"conteudo-sintetico").unwrap();
+        let caminho = arq.to_string_lossy().into_owned();
+        let antes = mtime_de_arquivo(&caminho).expect("arquivo presente devolve mtime");
+        assert!(antes > 0.0, "mtime positivo esperado, recebido {antes}");
+        /* O stat é somente leitura: conteúdo e mtime ficam intactos. */
+        assert_eq!(std::fs::read(&arq).unwrap(), b"conteudo-sintetico");
+        let depois = mtime_de_arquivo(&caminho).unwrap();
+        assert_eq!(depois, antes);
+        /* Extensão maiúscula também vale, como no host fiel. */
+        let maiusculo = dir.join("outro.XOPP");
+        std::fs::write(&maiusculo, b"x").unwrap();
+        assert!(mtime_de_arquivo(&maiusculo.to_string_lossy()).is_some());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn mtime_ausente_ou_errado_devolve_none() {
+        let dir = std::env::temp_dir().join(format!("summa-mtime2-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let ausente = dir.join("nao-existe.xopp");
+        assert_eq!(mtime_de_arquivo(&ausente.to_string_lossy()), None);
+        let pdf = dir.join("material.pdf");
+        std::fs::write(&pdf, b"%PDF-1.7").unwrap();
+        assert_eq!(mtime_de_arquivo(&pdf.to_string_lossy()), None);
+        assert_eq!(mtime_de_arquivo(&dir.to_string_lossy()), None);
+        assert_eq!(mtime_de_arquivo(""), None);
+        assert_eq!(mtime_de_arquivo("  "), None);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

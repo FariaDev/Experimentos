@@ -96,7 +96,7 @@ resto 58).
   exportar já real na B.3).
 - [x] Modo livre e modelos gratuitos (free-*): marca completa com
   política/cauda (B.8).
-- [~] Sidechat e passividade (detecção de inatividade). Dono:
+- [x] Sidechat e passividade (detecção de inatividade). Dono:
   **B.11** (porte normal, revisão do Duet 08:25 UTC) — fatia 5 da
   B.11: janela lateral no Tauri com conversa própria no fake
   determinístico, contexto anexado uma vez e escopo conferido a
@@ -121,8 +121,23 @@ resto 58).
   `pdfSplit` 0.5 dos dois lados, cabeçalho do lateral com 400 px;
   o pino segue a flag persistida na janela solta do porte pelo
   shim, com clique real no item "sempre por cima" dos dois lados;
-  `tauri/capturas/*b11f8*.png`, `RESULTADO-B11-FATIA8.md`). O item
-  SEGUE `[~]`: nº 27 e nº 28 são da fatia 10.
+  `tauri/capturas/*b11f8*.png`, `RESULTADO-B11-FATIA8.md`).
+  Fatia 10 da B.11: nº 27 fechado — comando Rust de stat somente leitura
+  do mtime do `.xopp` (`casca_xopp_mtime`), conjunto `xoppAutorizados` no
+  shim-boot nas duas fontes fiéis (estudo restaurado e `#pick-xopp`) e
+  `fatosPassividade` async com o valor real; prova nos dois lados (aviso
+  na 5ª resposta sem tentativa; com o mtime do `.xopp` sintético avançado
+  por manipulação de fixture nomeada, a resposta seguinte não dispara).
+  Nº 28 fechado — superfície `roundsLocked`/`recusaRodada` no porte
+  (`estudo-shim`, espelho do prompt do tutor e do manager do sidechat
+  fiéis, texto `exam.round.noHints` pt/en), sem editar o renderer fiel;
+  prova nos dois lados com o mesmo estado travado (toast "Sem dicas até
+  você entregar", texto recusado intacto) e caminho destravado após sair
+  da rodada. Pares nos dois temas dos dois lados em
+  `tauri/capturas-prova-b11f10/*` (16 fotos só da janela, conferidas uma a
+  uma) — `RESULTADO-B11-FATIA10.md`. O item vira `[x]`; contagem do
+  cabeçalho: 45 `[x]` / 15 `[~]` / 0 `[ ]`. O orquestrador confere as
+  fotos antes do merge e pode reverter a marca.
 
 ## GeoGebra (parte GeoGebra)
 
@@ -438,9 +453,11 @@ Regra (b) do Duet: item só sai de `[~]` para `[x]` quando provado.
 O MARCO "Etapa B FECHADA" foi rejeitado: o critério é paridade 1:1
 e restam `[~]`/`[ ]` e visíveis pendentes. A Etapa B segue aberta
 como B.11, uma fatia por vez, com suíte do orquestrador em cada
-merge. Contagem item a item (**44 `[x]`, 16 `[~]`, 0 `[ ]`**;
-B8#10 fechou na fatia 6; B8#9 e o sidechat voltaram a `[~]` pela
-revisão do Duet de 14:25 UTC):
+merge. Contagem item a item (**45 `[x]`, 15 `[~]`, 0 `[ ]`**;
+B8#10 fechou na fatia 6; B8#9 voltou a `[~]` pela revisão do Duet de
+14:25 UTC; o sidechat fechou `[x]` na fatia 10, com nº 27 e nº 28
+provados nos dois lados e nos dois temas — o orquestrador confere as
+fotos antes do merge e pode reverter a marca):
 checkboxes das seções de área mais os sub-itens nomeados desta
 seção, cada item uma vez, atribuído à parte de origem (o sidechat
 conta uma só vez, na B.11). B8#9 e o sidechat voltaram a `[~]`

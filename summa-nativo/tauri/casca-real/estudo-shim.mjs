@@ -134,6 +134,9 @@ const MSG = {
   examCaptureMissing: 'Capture o simulado preenchido com Conferir antes de entregar.',
   examCapturesFull: 'Este simulado já tem as 4 páginas capturadas.',
   examBusy: 'Aguarde a ação da rodada terminar.',
+  /* `exam.round.noHints` dos locales; o texto em inglês entra por
+     `deps.textoSemDicas` quando a UI está em en. */
+  examNoHints: 'Sem dicas até você entregar',
 };
 
 /** @param {any} deps */
@@ -1550,6 +1553,21 @@ function criarMetodosEstudo(deps) {
     await gravarStore('exam-rounds.json', mapa);
   }
 
+  /* Espelho do `locked()` fiel (`desk/no-hints-host.cjs`): a rodada da
+     sessão corrente trava o tutor enquanto a fase é `Tentando` —
+     `recusaMensagem` do mesmo núcleo Bend gerado (`rodadasemdicas`)
+     decide. DECISÃO B.11 nº 28. */
+  async function rodadaTravada() {
+    const registro = await lerRodada();
+    return !!registro && !!noHintsCore.recusaMensagem({$: `Rodada.${registro.phase}`});
+  }
+
+  /** O texto visível da recusa (`exam.round.noHints`), ou '' destravado. */
+  async function recusaRodada() {
+    if (!await rodadaTravada()) return '';
+    return typeof deps.textoSemDicas === 'function' ? deps.textoSemDicas() : MSG.examNoHints;
+  }
+
   /* Tutor isolado da rodada (porta de `no-hints-tutor.cjs`): estágios
      questions/key/grade, JSON estrito, sem ferramentas nem transcrição. */
   const RODADA_INSTRUCOES = {
@@ -1808,6 +1826,8 @@ function criarMetodosEstudo(deps) {
     planoSemeado,
     salvarItemReview: (courseId, item) => reviewSaveOp({courseId, mode: 'add', item}),
     abrirRodada,
+    rodadaTravada,
+    recusaRodada,
     lerItensReview,
     sincronizarAgenda,
     corpusBusca,
