@@ -1,1 +1,1 @@
-{}
+{"default":{"identifier":"default","description":"Permissões da casca B.3: escutar os quadros SSE do tutor fake via eventos do Tauri (subir/listar continua nos comandos próprios do app).","local":true,"windows":["principal"],"permissions":["core:event:allow-listen","core:event:allow-unlisten"]}}

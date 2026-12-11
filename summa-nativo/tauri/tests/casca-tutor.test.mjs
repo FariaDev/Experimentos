@@ -1,0 +1,258 @@
+// @ts-check
+/* Shim B.3: o tutor sobre o fake — tradução SSE→Pi pura, formatos do
+   catálogo/medidor e o caminho connect/prompt/settings/providers/status
+   do shim contra invoke fakeado; mais um turno de verdade contra o
+   `fake-opencode.mjs` da medição servindo em processo (o mesmo protocolo
+   que o Rust exercita no app). Sem o fake no cache, o teste de integração
+   falha dizendo o caminho esperado. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+
+import {
+  anotarModelos, capacidadesTutor, catalogoDoServe, criarTradutorTutor, usoDeContexto,
+} from '../casca-real/tutor-fake.mjs';
+
+const RESPOSTA_KATEX = 'A identidade de Pitágoras: $a^2 + b^2 = c^2$ vale em triângulos retângulos.\n\n$$E = mc^2$$';
+
+test('tradutor: delta curto + ended inteiro entrega sufixo e fecha no índice 0', () => {
+  /** @type {Array<Record<string, any>>} */
+  const eventos = [];
+  const tradutor = criarTradutorTutor({emitir: (e) => eventos.push(e), conversationId: 'conv-teste', agora: () => 1000});
+  tradutor.aguardarAceite();
+  tradutor.receberSse('session.text.delta', {sessionID: 'ses_1', assistantMessageID: 'msg_a1', delta: 'A identi'});
+  assert.equal(eventos.length, 0, 'quadro antes do aceite fica na fila');
+  tradutor.abrirTurno('msg_u1');
+  tradutor.receberSse('session.text.ended', {sessionID: 'ses_1', assistantMessageID: 'msg_a1', text: RESPOSTA_KATEX});
+  tradutor.receberSse('session.execution.succeeded', {sessionID: 'ses_1'});
+  assert.deepEqual(eventos.map((e) => e.type), ['agent_start', 'message_start', 'message_update', 'message_update', 'message_end', 'agent_settled']);
+  for (const evento of eventos) assert.equal(evento.conversationId, 'conv-teste');
+  assert.equal(eventos[0].runId, 'msg_u1');
+  const deltas = eventos.filter((e) => e.type === 'message_update').map((e) => e.assistantMessageEvent.delta).join('');
+  assert.equal(deltas, RESPOSTA_KATEX);
+  const fim = eventos.find((e) => e.type === 'message_end');
+  assert.deepEqual(fim.message.content, [{type: 'text', text: RESPOSTA_KATEX}]);
+  assert.deepEqual(fim.message.contentIndexes, [0]);
+  assert.equal(eventos.at(-1).isError, false);
+  assert.equal(tradutor.ocupado(), false);
+});
+
+test('tradutor: execução falhada vira desk_error não fatal + agent_settled isError', () => {
+  /** @type {Array<Record<string, any>>} */
+  const eventos = [];
+  const tradutor = criarTradutorTutor({emitir: (e) => eventos.push(e), conversationId: 'c'});
+  tradutor.abrirTurno('msg_u2');
+  tradutor.receberSse('session.text.delta', {assistantMessageID: 'msg_a2', delta: 'Começou…'});
+  tradutor.receberSse('session.execution.failed', {sessionID: 'ses_1', error: {message: 'boom'}});
+  assert.deepEqual(eventos.map((e) => e.type), ['agent_start', 'message_start', 'message_update', 'desk_error', 'message_end', 'agent_settled']);
+  assert.equal(eventos.find((e) => e.type === 'desk_error').fatal, false);
+  assert.equal(eventos.at(-1).isError, true);
+});
+
+test('catálogo do serve: sanitiza como o host real e anota o grátis do Zen', () => {
+  const modelos = anotarModelos(catalogoDoServe({data: [
+    {id: 'deepseek-v4.1-flash-free', providerID: 'opencode', name: 'DeepSeek V4.1 Flash Free', capabilities: {input: ['text', 'image']}, variants: [{id: 'low'}, {id: 'high'}], cost: [{input: 0, output: 0}], limit: {context: 200000}},
+    {id: 'gpt-5.5', providerID: 'opencode', name: 'GPT 5.5', capabilities: {input: ['text']}, variants: [{id: 'high'}], cost: [{input: 1.25, output: 10}], limit: {context: 400000}},
+    {id: 'deepseek-v4.1-flash-free', providerID: 'opencode', name: 'Duplicado'},
+    {providerID: 'sem-id'},
+  ]}));
+  assert.equal(modelos.length, 2);
+  assert.deepEqual(modelos[0].variants, ['low', 'high']);
+  assert.equal(modelos[0].reasoning, true);
+  assert.equal(modelos[0].contextWindow, 200000);
+  assert.deepEqual(modelos[0].input, ['text', 'image']);
+  assert.equal(modelos[0].free.is, true);
+  assert.equal(modelos[1].free.is, false);
+  assert.deepEqual(modelos[1].input, ['text']);
+});
+
+test('uso de contexto: soma os cinco tokens contra o teto do modelo; compactação corta', () => {
+  const catalogo = {data: [{id: 'm1', providerID: 'opencode', limit: {context: 200000}}]};
+  const uso = usoDeContexto({data: [{type: 'assistant', model: {id: 'm1', providerID: 'opencode'}, tokens: {input: 900, output: 100, reasoning: 50, cache: {read: 25, write: 25}}}]}, catalogo);
+  assert.deepEqual(uso, {tokens: 1100, contextWindow: 200000, percent: 1});
+  assert.equal(usoDeContexto({data: [
+    {type: 'compaction', status: 'completed'},
+    {type: 'assistant', model: {id: 'm1', providerID: 'opencode'}, tokens: {input: 1, output: 1, reasoning: 0, cache: {read: 0, write: 0}}},
+  ]}, catalogo), null);
+  assert.equal(capacidadesTutor(true).contextUsage, true);
+  assert.equal(capacidadesTutor(false).effort, false);
+});
+
+test('turno de verdade contra o fake servindo: prompt aceito, deltas KaTeX e settled', async () => {
+  const caminhoFake = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/fakes/fake-opencode.mjs');
+  const fake = await import(caminhoFake).catch(() => {
+    throw new Error(`fake-opencode.mjs não achado em ${caminhoFake}; esperado o cache compartilhado da medição.`);
+  });
+  const serve = await fake.createFakeOpencodeServe({
+    password: 'segr3do-teste', reply: () => RESPOSTA_KATEX,
+  });
+  const autenticacao = `Basic ${Buffer.from('opencode:segr3do-teste').toString('base64')}`;
+  /** @type {Array<Record<string, any>>} */
+  const eventos = [];
+  let liquidar = () => {};
+  const liquidado = new Promise((resolve) => { liquidar = resolve; });
+  const tradutor = criarTradutorTutor({
+    emitir: (e) => { eventos.push(e); if (e.type === 'agent_settled') liquidar(); },
+    conversationId: 'conv-fake',
+  });
+  const controlador = new AbortController();
+  try {
+    const fluxo = await fetch(`${serve.url}/api/event`, {
+      headers: {authorization: autenticacao, accept: 'text/event-stream'},
+      signal: controlador.signal,
+    });
+    assert.equal(fluxo.ok, true);
+    const leitura = (async () => {
+      const leitor = fluxo.body.getReader();
+      const decodificador = new TextDecoder();
+      let resto = '';
+      for (;;) {
+        const {done, value} = await leitor.read();
+        if (done) break;
+        resto += decodificador.decode(value, {stream: true}).replace(/\r\n/g, '\n');
+        let at;
+        while ((at = resto.indexOf('\n\n')) >= 0) {
+          const bloco = resto.slice(0, at);
+          resto = resto.slice(at + 2);
+          const bruto = bloco.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).join('\n');
+          if (!bruto) continue;
+          const quadro = JSON.parse(bruto);
+          tradutor.receberSse(quadro.type, quadro.data || {});
+        }
+      }
+    })();
+    const sessao = await fetch(`${serve.url}/api/session`, {
+      method: 'POST', headers: {authorization: autenticacao, 'content-type': 'application/json'},
+      body: JSON.stringify({id: 'ses_teste-b3'}),
+    });
+    assert.equal(sessao.status, 200);
+    tradutor.aguardarAceite();
+    const prompt = await fetch(`${serve.url}/api/session/ses_teste-b3/prompt`, {
+      method: 'POST', headers: {authorization: autenticacao, 'content-type': 'application/json'},
+      body: JSON.stringify({id: 'msg_u9', text: 'Explique Pitágoras.', resume: true}),
+    });
+    const corpoPrompt = await prompt.json();
+    assert.equal(prompt.status, 200);
+    assert.equal(corpoPrompt.data.type, 'user');
+    tradutor.abrirTurno(corpoPrompt.data.id);
+    await Promise.race([
+      liquidado,
+      new Promise((_, reject) => setTimeout(() => reject(new Error('turno do fake não liquidou em 10 s')), 10000)),
+    ]);
+    const texto = eventos.filter((e) => e.type === 'message_update')
+      .map((e) => e.assistantMessageEvent.delta).join('');
+    assert.equal(texto, RESPOSTA_KATEX);
+    const fim = eventos.find((e) => e.type === 'message_end');
+    assert.deepEqual(fim.message.content, [{type: 'text', text: RESPOSTA_KATEX}]);
+    assert.equal(eventos.at(-1).type, 'agent_settled');
+    assert.equal(eventos.at(-1).isError, false);
+    assert.ok(serve.requests.every((r) => r.authorized), 'todos os pedidos com a senha do fake');
+    controlador.abort();
+    await leitura.catch(() => {});
+  } finally {
+    controlador.abort();
+    await serve.close();
+  }
+});
+
+/* ---- O caminho desk.* do shim com o fake ligado (invoke fakeado) ---- */
+
+const comandosTutor = [];
+const MODELOS_HTTP = {data: [
+  {id: 'deepseek-v4.1-flash-free', providerID: 'opencode', name: 'DeepSeek V4.1 Flash Free', capabilities: {input: ['text', 'image']}, variants: [{id: 'low'}, {id: 'high'}], cost: [{input: 0, output: 0}], limit: {context: 200000}},
+  {id: 'gpt-5.5', providerID: 'opencode', name: 'GPT 5.5', capabilities: {input: ['text', 'image']}, variants: [{id: 'high'}], cost: [{input: 1.25, output: 10}], limit: {context: 400000}},
+]};
+globalThis.window = globalThis;
+globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
+globalThis.__TAURI_INTERNALS__ = {
+  invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
+    comandosTutor.push([comando, args]);
+    if (comando === 'casca_config') {
+      return {dir: '/tmp/casca-teste-b3', estadoJson: null, pdf: null, medir: false, tutorFake: true, tutorBinario: '/fake/opencode'};
+    }
+    if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
+    if (comando === 'casca_tutor_http') {
+      const {metodo, rota} = args;
+      if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: 'ses_sumnativo-b3'}}};
+      if (metodo === 'GET' && rota === '/api/model') return {status: 200, payload: MODELOS_HTTP};
+      if (metodo === 'GET' && rota === '/api/model/default') return {status: 200, payload: {data: {id: 'deepseek-v4.1-flash-free', providerID: 'opencode'}}};
+      if (metodo === 'GET' && rota === '/api/integration') {
+        return {status: 200, payload: {data: [
+          {id: 'openai', name: 'OpenAI', methods: [{type: 'key'}, {id: 'chatgpt-token-sharing', type: 'oauth', label: 'Entrar'}], connections: []},
+          {id: 'xai', name: 'xAI', methods: [{id: 'device', type: 'oauth', label: 'SuperGrok'}], connections: [{type: 'credential', status: {status: 'needs_auth'}}]},
+          {id: 'anthropic', name: 'Anthropic', methods: [{type: 'key'}], connections: []},
+        ]}};
+      }
+      if (metodo === 'GET' && rota === '/api/command') return {status: 200, payload: {data: [{name: 'init', description: 'guia'}]}};
+      if (metodo === 'GET' && rota.includes('/message?')) return {status: 200, payload: {data: []}};
+      if (metodo === 'POST' && rota.endsWith('/prompt')) {
+        return {status: 200, payload: {data: {type: 'user', id: args.corpo ? JSON.parse(args.corpo).id : 'msg_x'}}};
+      }
+      if (metodo === 'POST' && rota.endsWith('/model')) return {status: 204, payload: null};
+      return {status: 404, payload: null};
+    }
+    return undefined;
+  },
+};
+
+await import('../casca-real/shim-boot.mjs');
+const desk = globalThis.window.desk;
+
+test('init com tutor ligado anuncia o binário do fake e a sessão local', async () => {
+  const dados = await desk.init();
+  assert.equal(dados.detectedOpenCode, '/fake/opencode');
+  assert.equal(dados.session, 'summa-nativo-b3');
+  assert.equal(dados.capabilities.modelSelection, true);
+  assert.equal(dados.visibleEngines[0], 'opencode');
+});
+
+test('connect devolve estado, modelos, níveis e sessão nos formatos do host real', async () => {
+  const resultado = await desk.connect('identidade-x');
+  assert.equal(resultado.state.model.provider, 'opencode');
+  assert.equal(resultado.state.model.id, 'deepseek-v4.1-flash-free');
+  assert.equal(resultado.models.length, 2);
+  assert.deepEqual(resultado.levels, ['default', 'low', 'high']);
+  assert.equal(resultado.session, 'summa-nativo-b3');
+  assert.equal(resultado.sessions[0].path, 'summa-nativo-b3');
+  assert.deepEqual(resultado.messages, []);
+  assert.equal(resultado.capabilities.contextUsage, true);
+  assert.equal(resultado.capabilities.retryLastTurn, false);
+  assert.ok(comandosTutor.some(([c]) => c === 'casca_tutor_subir'));
+});
+
+test('prompt aceito abre o turno no ouvinte onEvent e devolve streaming', async () => {
+  /** @type {Array<Record<string, any>>} */
+  const vistos = [];
+  desk.onEvent((/** @type {any} */ e) => vistos.push(e));
+  const retorno = await desk.prompt({text: 'Explique.', refs: [{path: '/tmp/x.pdf', page: 3}], attemptId: 'tentativa-1'});
+  assert.deepEqual(retorno, {streaming: true});
+  assert.equal(vistos[0]?.type, 'agent_start');
+  assert.equal(vistos[0]?.runId, 'tentativa-1');
+  assert.equal(vistos[0]?.conversationId, 'summa-nativo-b3');
+  const http = comandosTutor.find(([c, a]) => c === 'casca_tutor_http' && a.rota.endsWith('/prompt'));
+  assert.equal(JSON.parse(http[1].corpo).text, 'Explique.');
+  assert.ok(globalThis.window.__deskChamadasBoot.some((l) => l.includes('STUB desk.prompt.refs')));
+});
+
+test('status e provedores têm formato completo (nunca undefined para o renderer)', async () => {
+  const status = await desk.opencodeStatus();
+  assert.equal(status.saved, false);
+  assert.equal(typeof status.authFile.display, 'string');
+  assert.equal(status.model, 'deepseek-v4.1-flash-free');
+  const provedores = await desk.opencodeProviders();
+  assert.equal(provedores.state, 'ready');
+  assert.deepEqual(provedores.providers.map((p) => p.id), ['openai', 'xai']);
+  assert.equal(provedores.providers[1].status, 'expired');
+  assert.equal(provedores.others[0].id, 'anthropic');
+  assert.equal(provedores.binary, '/fake/opencode');
+});
+
+test('settings troca o modelo no servidor e relê catálogo e níveis', async () => {
+  const antes = comandosTutor.length;
+  const resultado = await desk.settings({model: {provider: 'opencode', id: 'gpt-5.5'}});
+  assert.equal(resultado.state.model.id, 'gpt-5.5');
+  assert.deepEqual(resultado.levels, ['default', 'high']);
+  assert.ok(resultado.models.length === 2);
+  const post = comandosTutor.slice(antes).find(([c, a]) => c === 'casca_tutor_http' && a.metodo === 'POST' && a.rota.endsWith('/model'));
+  assert.equal(JSON.parse(post[1].corpo).model.id, 'gpt-5.5');
+});
