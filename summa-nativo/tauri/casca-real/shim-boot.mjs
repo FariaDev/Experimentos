@@ -22,6 +22,11 @@ import {criarMetodosLivros} from './livros-shim.mjs';
 import {criarMetodosEstudo} from './estudo-shim.mjs';
 import {criarMetodosCartaoAtividades, montarDocumentoAtividade, normalizarSpecAtividade} from './cartao-atividades-shim.mjs';
 import {criarMedidorDePrevia} from './previsao-shim.mjs';
+/* B.11 fatia 11: impressão PNG do executor (nº 6), figura do plot (nº 8) e
+   diálogo de revisão (nº 9) — três shims irmãos embutidos no bloco clássico. */
+import {criarImpressora} from './impressao-shim.mjs';
+import {contagensDoCorpo, montarAvisosFigura, montarCorpoFigura, montarDocumentoFigura, validarPedidoFigura} from './figura-shim.mjs';
+import {criarHostRevisao} from './revisao-shim.mjs';
 
 const parametros = new URLSearchParams(location.search);
 let idioma = parametros.get('lang') === 'en' ? 'en' : 'pt-BR';
@@ -318,10 +323,14 @@ let sessaoAtualVar = {
   origin: 'mesa', model: '',
 };
 
+/** Geração do escopo de revisão (B14): avança a cada troca de sessão. */
+let geracaoRevisao = 0;
+
 /** @param {any} descritor o descritor público vindo da loja de sessões */
 function trocarSessaoAtual(descritor) {
   if (descritor && typeof descritor.id === 'string' && descritor.id) {
     sessaoAtualVar = {...sessaoAtualVar, ...descritor};
+    geracaoRevisao += 1;
   }
 }
 
@@ -811,6 +820,19 @@ function sessaoB7() {
   return tutorLigado() ? sessaoAtualVar.path : (typeof estadoEmMemoria.session === 'string' && estadoEmMemoria.session ? estadoEmMemoria.session : 'sessao-b7');
 }
 
+/* O curso único do porte sintético (B14): a fonte única do `cursoId` do
+   escopo de revisão e do estudo — quando o porte tiver mais de um curso,
+   é aqui que o valor passa a vir do estado. */
+/** @returns {{id: string, name: string, pastaCurso: string}} */
+function cursoAtualB7() {
+  return {id: 'curso-b1', name: 'Estudo (B.1)', pastaCurso: ''};
+}
+
+/** O escopo vivo da proposta de revisão (`captureActivityScope` fiel). */
+function escopoRevisaoAtual() {
+  return {cursoId: cursoAtualB7().id, conversaId: sessaoB7(), geracao: geracaoRevisao};
+}
+
 function nucleosB7() {
   return globalThis.__summaB7 || {nucleos: {}, ajudantes: {}};
 }
@@ -838,7 +860,7 @@ function obterEstudoB7() {
        (`exam.round.noHints` dos locales fiéis). */
     textoSemDicas: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en'
       ? 'No hints until you submit' : 'Sem dicas até você entregar'),
-    cursoAtual: () => ({id: 'curso-b1', name: 'Estudo (B.1)', pastaCurso: ''}),
+    cursoAtual: cursoAtualB7,
     sessaoAtual: () => ({sessionId: sessaoB7(), conversationId: sessaoB7()}),
     planoAtual: () => estadoEmMemoria.studyPlan || {tasks: [], notes: '', exams: [], examDismissedOn: ''},
     pdfPartida: () => configCasca?.pdf || '',
@@ -928,17 +950,111 @@ function obterLivrosB7() {
 let medidorPrevia = null;
 
 function obterMedidorPrevia() {
+  /* Costura de teste (B.11 fatia 11): o teste Node injeta um medidor falso
+     com este nome antes de importar o shim — em produção nunca existe. */
+  if (/** @type {any} */ (globalThis).__summaMedidorPrevia) return /** @type {any} */ (globalThis).__summaMedidorPrevia;
   if (medidorPrevia) return medidorPrevia;
   const {ajudantes} = nucleosB7();
   medidorPrevia = criarMedidorDePrevia({
-    montarDocumento: (spec) => montarDocumentoAtividade(
+    /* B.11 fatia 11: o tema do pedido (`dark`/`light`) monta medição e
+       impressão com os mesmos bytes; sem tema, o `system` de antes. */
+    montarDocumento: (spec, tema) => montarDocumentoAtividade(
       normalizarSpecAtividade(spec),
-      {id: 'previa-medicao', version: 1, hash: 'medicao'},
-      ajudantes.documentThemeCss('system', 'graphite'),
+      {id: 'previa-medicao', version: 1, hash: 'medicao', theme: tema || 'system'},
+      ajudantes.documentThemeCss(tema || 'system', 'graphite'),
     ),
+    /* Variante estática para a impressão da prévia (iframe srcdoc da
+       impressora, onde script inline não roda no WebKit). */
+    montarDocumentoEstatico: (spec, tema) => montarDocumentoAtividade(
+      normalizarSpecAtividade(spec),
+      {id: 'previa-impressao', version: 1, hash: 'impressao', theme: tema || 'system'},
+      ajudantes.documentThemeCss(tema || 'system', 'graphite'),
+      {estatico: true},
+    ),
+    /* Prévia viva pelo protocolo mesa-activity: (o srcdoc herda o CSP da
+       casca e o filho não executa script nenhum no WebKit — medido). */
+    gravarDocumento: (id, versao, html) => invoke('casca_atividade_doc_gravar', {id, versao, html}),
     registrarReal,
   });
   return medidorPrevia;
+}
+
+/* Impressora PNG do executor (DECISÃO nº 6): iframe próprio, fora do
+   medidor. A costura `__summaImpressora` é o falso nomeado dos testes. */
+/** @type {any} */
+let impressoraMesa = null;
+/** @returns {{imprimir: (documentoHtml: string, alvo: any) => Promise<any>}} */
+function obterImpressora() {
+  if (/** @type {any} */ (globalThis).__summaImpressora) return /** @type {any} */ (globalThis).__summaImpressora;
+  if (!impressoraMesa) {
+    impressoraMesa = criarImpressora({
+      documentoRef: typeof document !== 'undefined' ? document : null,
+      registrarReal,
+      capturar: (svgTextoPrint, larguraPrint, alturaPrint) => invoke('casca_mesa_imprimir', {svg: svgTextoPrint, largura: larguraPrint, altura: alturaPrint}),
+    });
+  }
+  return impressoraMesa;
+}
+
+/* Host do diálogo de revisão (DECISÃO nº 9): uma proposta por vez, prazo
+   de 120 s que responde `pending` sem fechar o diálogo — o espelho fiel
+   de `review-proposal-host.cjs`, com a loja do estudo B.7 por baixo. */
+/** @type {any} */
+let hostRevisao = null;
+/** @returns {any} */
+function obterHostRevisao() {
+  if (hostRevisao) return hostRevisao;
+  const estudo = obterEstudoB7();
+  const {ajudantes} = nucleosB7();
+  hostRevisao = criarHostRevisao({
+    /* B14: o escopo vivo (curso × conversa × geração) — o 'curso-b1' solto
+       de antes nunca mudava, então a troca de sessão não era detectada. */
+    escopoAtual: escopoRevisaoAtual,
+    livre: () => ehSessaoLivre(),
+    /* B17: os textos do host no idioma da UI, como o `message()` fiel. */
+    idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
+    /* As falas do aluno da conversa atual (`studentTurns` fiel): o
+       histórico do serve convertido, só os turnos `user`. O porte não tem
+       loja em memória dessas falas — a busca é a do serve, escopada pela
+       sessão corrente; a falha é nomeada pelo host (B16). */
+    turnosDoAluno: async () => {
+      const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(sessaoAtualVar.id)}/message?limit=100`);
+      const mensagens = converterHistoricoTutor(resposta.payload);
+      /** @type {string[]} */
+      const falas = [];
+      for (const mensagem of /** @type {any[]} */ (mensagens)) {
+        if (mensagem?.role !== 'user') continue;
+        const texto = (Array.isArray(mensagem.content) ? mensagem.content : [])
+          .filter((/** @type {any} */ parte) => parte?.type === 'text')
+          .map((/** @type {any} */ parte) => String(parte.text))
+          .join('');
+        if (texto.trim()) falas.push(texto);
+      }
+      return falas;
+    },
+    normalizarItem: (/** @type {any} */ bruto) => estudo.normalizarItemReview(bruto),
+    /* B11: grava e devolve a lista do caderno (o `items` do fiel). */
+    salvarItem: (/** @type {any} */ escopo, /** @type {any} */ item) => estudo.salvarItemReview(escopo.cursoId, item),
+    nucleoRevisao: nucleosB7().nucleos.review,
+    registrarReal,
+  });
+  hostRevisao.aoPropor((/** @type {any} */ carga) => dispararOuvintes('onReviewProposal', carga));
+  hostRevisao.aoCancelar((/** @type {any} */ carga) => dispararOuvintes('onReviewProposalCancel', carga));
+  return hostRevisao;
+}
+
+/* B10: AbortControllers dos pedidos de revisão em voo, por id do pedido
+   da ponte. O Rust emite `casca-mesa-cancelar` quando o socket do cliente
+   MCP cai; abortar aqui desanexa a proposta no host (o diálogo fica). */
+/** @type {Map<string, AbortController>} */
+const controladoresRevisao = new Map();
+
+/** Aba Livre / perfil convidado: sem Caderno, o host fiel recusa (nº 9). @returns {boolean} */
+function ehSessaoLivre() {
+  const estado = /** @type {any} */ (estadoEmMemoria || {});
+  return estado.freeChat === true || estado.guestProfile === true
+    || String(sessaoB7()).includes('::free')
+    || configCasca?.desk?.studyContext === false;
 }
 
 /**
@@ -986,16 +1102,39 @@ async function executarPedidoMesa(pedido) {
     return {suggested: true, id: nota?.id || '', title: pedido.titulo || ''};
   }
   if (pedido.kind === 'activity-preview') {
-    const medido = await obterMedidorPrevia().medir(specPlano());
-    const mensagens = (medido.errors || []).map((/** @type {any} */ erro) => ({
-      level: 'error', text: typeof erro === 'string' ? erro : String(erro?.message || erro),
-    }));
+    /* B.11 fatia 11 (#6): o medidor mede altura e erros; a impressão do PNG
+       é da impressora escondida, fora do medidor — como a `capturePage` da
+       janela oculta fiel. Sem impressão, o erro sobe (nunca o texto calado
+       sem imagem que a 1.5.3 só devolve quando não tem print). */
+    const temaPrevia = pedido.theme === 'escuro' || pedido.theme === 'dark' ? 'dark' : pedido.theme === 'claro' || pedido.theme === 'light' ? 'light' : undefined;
+    /* B5: a largura útil do pedido (`cleanWidth` fiel: 240–1.600, senão a
+       coluna de 360) vale para medir E imprimir — antes media a 760 px
+       fixos e imprimia noutra largura. */
+    const larguraNumero = Math.round(Number(pedido.width));
+    const larguraPrevia = Number.isFinite(larguraNumero) && larguraNumero > 0
+      ? Math.min(1600, Math.max(240, larguraNumero)) : 360;
+    const temaTexto = temaPrevia === 'dark' ? 'escuro' : 'claro';
+    const medidor = obterMedidorPrevia();
+    const medido = await medidor.medir(specPlano(), temaPrevia, larguraPrevia);
+    /* B7: o console completo do runtime (o `consoleOf` fiel); o fallback
+       mantém a costura dos falsos antigos, que só devolviam `errors`. */
+    const mensagens = Array.isArray(medido.consoleMessages)
+      ? medido.consoleMessages
+      : (medido.errors || []).map((/** @type {any} */ erro) => ({
+        level: 'error', text: typeof erro === 'string' ? erro : String(erro?.message || erro),
+      }));
+    const alturaPrevia = Math.min(4000, Math.max(48, Number(medido.height) || 48));
+    const impresso = await obterImpressora().imprimir(medidor.montarDocumentoEstatico(specPlano(), temaPrevia), {
+      largura: larguraPrevia, altura: alturaPrevia, tema: temaTexto,
+    });
     const resultado = {
-      previewed: true, previaId: medido.previaId, width: Number(pedido.width) || 760,
-      theme: pedido.theme === 'escuro' ? 'escuro' : 'claro',
+      previewed: true, previaId: medido.previaId, width: larguraPrevia,
+      theme: temaTexto, capturedHeight: alturaPrevia,
       contentHeight: Number(medido.height) || 0, consoleMessages: mensagens,
+      /* C3: o screenshot carrega o tamanho, como o do host fiel. */
+      screenshot: {data: impresso.data, mimeType: impresso.mimeType, width: impresso.width, height: impresso.height},
     };
-    if (!mensagens.length) {
+    if (!mensagens.some((/** @type {any} */ m) => m.level === 'error') && !(medido.errors || []).length) {
       try {
         const escopo = await cartao.metodos.activityScope();
         const publicado = await cartao.activityPublishPreview({
@@ -1027,6 +1166,9 @@ async function executarPedidoMesa(pedido) {
     throw new Error('criar_peca indisponível na casca: o runtime de peças (roteiro) não foi portado (DECISÃO B.11 nº 7).');
   }
   if (pedido.kind === 'piece-inspect') {
+    /* Limite nº 7 (fatias 12): sem o runtime de peças não há quadros para
+       imprimir — o aviso bloqueante segue fiel e sem screenshot, como no
+       `capture: false` do host. A impressão da peça entra com o runtime. */
     return {
       viewed: true, passos: 0,
       avisos: [{texto: 'A inspeção de peça não roda na casca: o runtime de peças não foi portado (DECISÃO B.11 nº 7).', bloqueante: true, passos: []}],
@@ -1034,21 +1176,97 @@ async function executarPedidoMesa(pedido) {
     };
   }
   if (pedido.kind === 'figure-inspect') {
-    const avisos = [];
-    let svgs = 0;
-    if (plano.kind === 'plot') {
-      avisos.push('O gráfico plot não foi renderizado: o desenho exigiria o runtime de figuras da 1.5.3, fora do medidor da casca (DECISÃO B.11 nº 8).');
-    } else if (typeof plano.source === 'string' && plano.source.trim()) {
-      const medido = await obterMedidorPrevia().medir({title: 'figura', objective: '', alternativeMarkdown: 'figura', html: plano.source, css: '', js: ''});
-      svgs = (medido.errors || []).length ? 0 : 1;
-      for (const erro of medido.errors || []) avisos.push(typeof erro === 'string' ? erro : String(erro?.message || erro));
-      return {viewed: true, width: Number(plano.width) || 560, theme: plano.theme === 'escuro' ? 'escuro' : 'claro', contentHeight: Number(medido.height) || 0, plots: 0, svgs, warnings: avisos, removed: []};
+    /* B.11 fatia 11 (#8): a figura sai pelo markup do chat fiel — a cerca
+       `plot` é desenhada pelo renderer (`--fg`/`plot-figure`), medida no
+       documento montado e impressa em PNG (#6). O tipo vem em `cardKind`:
+       o Rust grava a rota em `kind` e o `plot`/`svg` do modelo em
+       `cardKind` (o `plano` perde os dois). */
+    const {ajudantes} = nucleosB7();
+    const pedidoFigura = validarPedidoFigura({...plano, kind: pedido.cardKind || plano.kind});
+    const markupFigura = /** @type {any} */ (globalThis).__summaFigura?.markup;
+    if (typeof markupFigura !== 'function') {
+      throw new Error('ver_figura indisponível: o markup do chat ainda não montou (renderer da casca não terminou o boot).');
     }
-    return {viewed: true, width: Number(plano.width) || 560, theme: plano.theme === 'escuro' ? 'escuro' : 'claro', contentHeight: 0, plots: 0, svgs, warnings: avisos, removed: []};
+    const corpoFigura = montarCorpoFigura(pedidoFigura.kind, pedidoFigura.source, {
+      markup: markupFigura, figureMarkdown: ajudantes.figureMarkdown,
+    });
+    const temaFigura = pedidoFigura.theme === 'escuro' ? 'dark' : 'light';
+    /* B4: o documento da figura não passa pelos tetos de cartão — um corpo
+       só de `.plot-warning` (plot inválido) monta e imprime o aviso. */
+    /* Documento ESTÁTICO: a medição lê o DOM sob srcdoc, onde o WebKit não
+       executa script inline (a inserção por script deixaria a raiz vazia). */
+    const documentoFigura = montarDocumentoFigura(
+      corpoFigura, temaFigura,
+      (specF, metaF, cssF) => montarDocumentoAtividade(specF, metaF, cssF, {estatico: true}),
+      ajudantes.documentThemeCss(temaFigura, 'graphite'),
+    );
+    /* A medição é a leitura preferida; falhou (ou voltou com erros), as
+       contagens e os avisos saem do corpo impresso — nunca do nada. */
+    const doCorpo = contagensDoCorpo(corpoFigura);
+    /** @type {any} */
+    let medidoFigura = null;
+    try {
+      medidoFigura = await obterMedidorPrevia().medirDocumento(documentoFigura, {
+        largura: pedidoFigura.width,
+        sobreposicoes: (/** @type {any} */ svg) => {
+          try { return ajudantes.overlapReport?.(svg) || []; } catch { return []; }
+        },
+      });
+      if ((medidoFigura.errors || []).length) medidoFigura = null;
+    } catch (erro) {
+      registrarReal('mesaFigura', `medição da figura falhou, contagens do corpo: ${erro instanceof Error ? erro.message : String(erro)}`);
+      medidoFigura = null;
+    }
+    const {warnings, removed} = montarAvisosFigura({
+      kind: pedidoFigura.kind, source: pedidoFigura.source, corpoHtml: corpoFigura,
+      infoDocumento: {
+        plotWarnings: medidoFigura ? medidoFigura.plotWarnings : doCorpo.plotWarnings,
+        overlaps: medidoFigura ? medidoFigura.overlaps : [],
+      },
+      ajudantes,
+      documento: typeof document !== 'undefined' ? document : null,
+    });
+    const alturaFigura = Math.min(4000, Math.max(48, Number(medidoFigura?.height) || 48));
+    /* B1/B4: a impressão é do documento inteiro (aviso incluso); se ela
+       falhar, avisos e removidos voltam com o erro nomeado — o texto
+       nunca sai calado no lugar da imagem que a 1.5.3 tentou imprimir. */
+    /** @type {any} */
+    let impressoFigura = null;
+    let erroImpressao = '';
+    try {
+      impressoFigura = await obterImpressora().imprimir(documentoFigura, {
+        largura: pedidoFigura.width, altura: alturaFigura, tema: pedidoFigura.theme, figura: true,
+      });
+    } catch (erro) {
+      erroImpressao = erro instanceof Error ? erro.message : String(erro);
+      registrarReal('mesaFigura', `impressão da figura falhou: ${erroImpressao}`);
+    }
+    return {
+      viewed: true, width: pedidoFigura.width, theme: pedidoFigura.theme,
+      contentHeight: Number(medidoFigura?.height) || 0,
+      plots: medidoFigura ? medidoFigura.plots : doCorpo.plots,
+      svgs: medidoFigura ? medidoFigura.svgs : doCorpo.svgs,
+      warnings, removed,
+      ...(impressoFigura
+        ? {screenshot: {data: impressoFigura.data, mimeType: impressoFigura.mimeType, width: impressoFigura.width, height: impressoFigura.height}}
+        : {printError: erroImpressao}),
+    };
   }
   if (pedido.kind === 'review-proposal') {
-    registrarReal('mesa.proporRevisao', 'diálogo de revisão não abre na casca; proposta fica pendente (DECISÃO B.11 nº 9)');
-    return {proposed: true, status: 'pending', saved: false, item: null, reason: 'timeout'};
+    /* B.11 fatia 11 (#9): o diálogo fiel abre e espera a decisão do aluno —
+       aprovar grava o pendente de verdade, cancelar/prazo não grava.
+       B10: o cliente MCP que cai no meio aborta o `signal` — o host
+       desanexa (`pending`/`cancelled`) e o diálogo segue aberto. */
+    const controlador = new AbortController();
+    controladoresRevisao.set(String(pedido.id), controlador);
+    try {
+      return await obterHostRevisao().propor({
+        question: plano.question, attempt: plano.attempt,
+        difficulty: plano.difficulty, errorKind: plano.errorKind,
+      }, {signal: controlador.signal});
+    } finally {
+      controladoresRevisao.delete(String(pedido.id));
+    }
   }
   if (pedido.kind === 'pdf-page') {
     const livros = obterLivrosB7();
@@ -1682,10 +1900,28 @@ for (const nomeSessao of ['newSession', 'openSession']) {
   if (typeof original === 'function') {
     deskReal[/** @type {any} */ (nomeSessao)] = async (/** @type {any[]} */ ...argumentos) => {
       lateral.suspender();
+      /* B.11 fatia 11 (#9): trocar de conversa cancela a proposta de
+         revisão aberta (o `closeAll` fiel por `session`): o tutor recebe
+         `pending`/`session` e o diálogo fecha sem gravar. B14: a geração
+         avança junto — proposta da sessão velha não grava na nova. */
+      geracaoRevisao += 1;
+      if (hostRevisao) hostRevisao.cancelarTudo('session');
       return original(...argumentos);
     };
   }
 }
+
+/* B.11 fatia 11 (#9): os canais do diálogo no `desk` do renderer fiel
+   (`mountReviewBoot` escuta `onReviewProposal`/`onReviewProposalCancel`;
+   `finishProposal` responde por `reviewProposalRespond`). A resposta vai
+   ao host de revisão acima — substitui o delegado do estudo B.7, que
+   esperava `accepted`/`rejected` do preload antigo. */
+deskReal.onReviewProposal = registrarOuvinteReal('onReviewProposal');
+deskReal.onReviewProposalCancel = registrarOuvinteReal('onReviewProposalCancel');
+deskReal.reviewProposalRespond = async (/** @type {any} */ carga) => {
+  registrarReal('desk.reviewProposalRespond', String(carga?.status || 'sem status'));
+  return await obterHostRevisao().responder(carga);
+};
 
 /** @returns {any} */
 function stubPrimeiraAbertura() {
@@ -1734,6 +1970,16 @@ for (const [eventoTauri, canalDesk] of [
    chegam do Rust pelos mesmos canais de evento do menu. */
 escutarEventoTauri('casca-update-progress', (carga) => dispararOuvintes('onUpdateProgress', carga));
 escutarEventoTauri('casca-save-flush', () => void descarregarEFechar());
+/* B10: o cliente MCP caiu com a proposta aberta — aborta o pedido (o host
+   responde `pending`/`cancelled` ao tutor e o diálogo segue aberto). */
+escutarEventoTauri('casca-mesa-cancelar', (/** @type {any} */ carga) => {
+  const id = typeof carga?.id === 'string' ? carga.id : '';
+  const controlador = controladoresRevisao.get(id);
+  if (controlador) {
+    registrarReal('mesaCancelar', `pedido ${id} abortado (cliente caiu)`);
+    controlador.abort();
+  }
+});
 for (const canal of ['onGgbOpen', 'onGgbBoard', 'onGgbReady', 'onGgbLoading', 'onMenuCheck', 'onLivrosTutor']) {
   deskReal[canal] = registrarOuvinteReal(canal);
 }
