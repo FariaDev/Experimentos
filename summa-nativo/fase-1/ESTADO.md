@@ -1,6 +1,6 @@
 # ESTADO — summa-nativo fase 1 (retomada rápida)
 
-Atualizado em 2026-12-11 ~12:05 BRT pelo orquestrador. Um contexto novo
+Atualizado em 2026-12-11 ~12:12 BRT pelo orquestrador. Um contexto novo
 retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
 ## Onde estamos
@@ -197,8 +197,28 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
   contagens 44 [x], 16 [~], 0 [ ]. Suíte do orquestrador no merge:
   npm 180/180, cargo 81/0/1, bundle assinado (.dmg 10.322.841 B),
   test:janela 8/8 em 37,9 s, test:atualizador 3/3 (artefatos
-  reconstruídos e apagados). Próximo passo: fatia 9 (nº 30, fakes
-  para dentro do repo).
+  reconstruídos e apagados). CI da fatia 8: run 48808682030 verde
+  nos três sistemas (terminal conferido). Próximo passo: fatia 9
+  (nº 30, fakes para dentro do repo).
+- B.11 fatia 9 (DECISÃO nº 30, fakes no repo): MESCLADA
+  (b7aa461+84c1a0c, merge 28bbf55): `fake-opencode.mjs` e
+  `fake-opencode-catalog.mjs` copiados byte-idênticos para
+  `tauri/testes-fakes/` (hashes conferidos pelo orquestrador com
+  cmp); 16 sítios em 15 arquivos atualizados com precedência
+  `SUMMA_NATIVO_FAKE_OPENCODE` > repo (inclui o default do Rust em
+  `tutor.rs` via `CARGO_MANIFEST_DIR`); grep final zero para o
+  caminho do cache em `*.mjs`/`*.rs`. Prova do orquestrador:
+  renomeado o cache de fakes, os 32 testes dependentes passam e a
+  suíte completa segue 180/180; cache restaurado com hashes
+  intactos. Notas de resolução em RESULTADO-B11-FATIA6.md, no
+  B8#10 do PARIDADE e em RESULTADO-B11-FATIA9.md; nenhuma caixa
+  mudou (44 [x], 16 [~], 0 [ ]). Suíte do orquestrador no merge:
+  npm 180/180, cargo 81/0/1, bundle assinado (.app 21,57 MiB,
+  .dmg 9,84 MiB = 10.322.434 B), test:janela 8/8 em 38,1 s,
+  test:atualizador 3/3 (artefatos reconstruídos e apagados).
+  Fora de escopo intacto: chaves/artefatos do atualizador de
+  teste no cache. Próximo passo: fatia 10 (nº 27 stat + nº 28
+  roundsLocked).
 - Revisão do Duet de 14:25 UTC (fatia 7 em andamento, sem parar):
   fatias 5 e 6 aceitas; CI só vale no resultado terminal do run.
   Ordem depois da fatia 7: fatia 8 = chip "OpenCode" no lateral +
