@@ -1,0 +1,83 @@
+// @ts-check
+/* Núcleos Bend gerados + ajudantes puros do renderer, publicados para o shim
+   embutido (Etapa B.7). O renderer real importa estes mesmos arquivos; aqui
+   eles só ganham um endereço global (`globalThis.__summaB7`) para o script
+   clássico embutido em casca.html reusar o MESMO código que o host Electron
+   reusava (`desk/src/generated/*.core.js`), em vez de reescrever a agenda, as
+   anotações ou as estatísticas. Publicar não muda o renderer: são módulos
+   puros, sem efeito colateral além desta atribuição. */
+import reviewscheduleCore from './src/generated/reviewschedule.core.js';
+import errorkindCore from './src/generated/errorkind.core.js';
+import studystatsCore from './src/generated/studystats.core.js';
+import studyannotationsCore from './src/generated/studyannotations.core.js';
+import reviewCore from './src/generated/review.core.js';
+import livrosCore from './src/generated/livros.core.js';
+import studysearchCore from './src/generated/studysearch.core.js';
+import rodadasemdicasCore from './src/generated/rodadasemdicas.core.js';
+import quizcardCore from './src/generated/quizcard.core.js';
+import notesuggestionCore from './src/generated/notesuggestion.core.js';
+import tutornotesCore from './src/generated/tutornotes.core.js';
+import undoviewCore from './src/generated/undoview.core.js';
+import activityviewCore from './src/generated/activityview.core.js';
+import {ajustarBlocos, indiceCorrigido, remapearPonto} from './src/livros/blocos-ajustes.mjs';
+import {eSecaoSemProva, abreCapitulo, derivarSecoes} from './src/livros/secao-capitulo.mjs';
+import {localDoLivro, turnoDoLivro, falaDoLivro} from './src/livros/tutor-contexto.mjs';
+import {normalizarRespostaDoQuiz, extrairObjeto, QuizDoModeloError} from './src/livros/quiz-resposta.mts';
+import {pontoExibido, blocosPorPagina, trilha, paginaDoQuiz, ateFimDaTela} from './src/livros/leitura-dados.mjs';
+import {normalizeQuiz, normalizeAsk, normalizeQuizAnswer, normalizeAskAnswer, dobrarTextoDaAlternativa, chaveDoRotuloDaAlternativa} from './src/cards/input.mjs';
+import {publicCard, resultText, correctIndicesOf} from './src/cards/result.mjs';
+import {documentThemeCss} from './src/activity-view.mjs';
+import {text as textoBend} from './src/ui-text.mjs';
+
+/** @type {any} */
+const nucleos = {
+  reviewschedule: reviewscheduleCore,
+  errorkind: errorkindCore,
+  studystats: studystatsCore,
+  studyannotations: studyannotationsCore,
+  review: reviewCore,
+  livros: livrosCore,
+  studysearch: studysearchCore,
+  rodadasemdicas: rodadasemdicasCore,
+  quizcard: quizcardCore,
+  notesuggestion: notesuggestionCore,
+  tutornotes: tutornotesCore,
+  undoview: undoviewCore,
+  activityview: activityviewCore,
+};
+
+/** @type {any} */
+const ajudantes = {
+  ajustarBlocos,
+  indiceCorrigido,
+  remapearPonto,
+  eSecaoSemProva,
+  abreCapitulo,
+  derivarSecoes,
+  localDoLivro,
+  turnoDoLivro,
+  falaDoLivro,
+  normalizarRespostaDoQuiz,
+  extrairObjeto,
+  QuizDoModeloError,
+  pontoExibido,
+  blocosPorPagina,
+  trilha,
+  paginaDoQuiz,
+  ateFimDaTela,
+  normalizeQuiz,
+  normalizeAsk,
+  normalizeQuizAnswer,
+  normalizeAskAnswer,
+  dobrarTextoDaAlternativa,
+  chaveDoRotuloDaAlternativa,
+  publicCard,
+  resultText,
+  correctIndicesOf,
+  documentThemeCss,
+  textoBend,
+};
+
+globalThis.__summaB7 = {nucleos, ajudantes};
+
+export {nucleos, ajudantes};

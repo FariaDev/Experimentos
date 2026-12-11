@@ -1,0 +1,1688 @@
+// @ts-check
+/* Estudo da casca (Etapa B.7): anotações do leitor (a tinta), Caderno de
+   revisão + agenda, busca, estatísticas, rodada sem dicas e notas do curso —
+   hosts reais sobre dados isolados, fiéis aos arquivos da 1.5.3
+   (`desk/src/study-data/annotations.cjs`, `review.cjs`, `review-draft.cjs`,
+   `review-schedule.cjs` (+ identidade), `search.cjs`, `statistics.cjs`,
+   `course-notes.cjs`, `no-hints-host.cjs`, `deletion-undo.cjs`).
+ *
+ * A decisão mora nos núcleos Bend gerados (via `nucleos`, os mesmos que o
+   renderer usa); aqui ficam arquivo isolado, leitura tolerante, autorização
+   de caminho e a semente sintética. A geração do tutor (rascunho, gabarito)
+   passa por `coletarTutor` — o transporte fake da B.3 (DECISÃO B.7 nº 1):
+   formato e erros são os do host; o texto é o do fake. */
+
+/** @type {any} */
+const sha1Hex = (texto) => {
+  const bytes = new TextEncoder().encode(texto);
+  let h0 = 0x67452301; let h1 = 0xefcdab89; let h2 = 0x98badcfe; let h3 = 0x10325476; let h4 = 0xc3d2e1f0;
+  const bitlen = bytes.length * 8;
+  const comBitlen = bytes.length + 1 + ((56 - ((bytes.length + 1) % 64) + 64) % 64) + 8;
+  const msg = new Uint8Array(comBitlen);
+  msg.set(bytes);
+  msg[bytes.length] = 0x80;
+  const vista = new DataView(msg.buffer);
+  vista.setUint32(comBitlen - 4, bitlen >>> 0);
+  vista.setUint32(comBitlen - 8, Math.floor(bitlen / 0x100000000));
+  const rotl = (x, n) => (x << n) | (x >>> (32 - n));
+  const w = new Int32Array(80);
+  for (let bloco = 0; bloco < comBitlen; bloco += 64) {
+    for (let i = 0; i < 16; i++) w[i] = vista.getInt32(bloco + i * 4);
+    for (let i = 16; i < 80; i++) w[i] = rotl(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+    let a = h0; let b = h1; let c = h2; let d = h3; let e = h4;
+    for (let i = 0; i < 80; i++) {
+      let f; let k;
+      if (i < 20) { f = (b & c) | (~b & d); k = 0x5a827999; }
+      else if (i < 40) { f = b ^ c ^ d; k = 0x6ed9eba1; }
+      else if (i < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8f1bbcdc; }
+      else { f = b ^ c ^ d; k = 0xca62c1d6; }
+      const temp = (rotl(a, 5) + f + e + k + w[i]) | 0;
+      e = d; d = c; c = rotl(b, 30); b = a; a = temp;
+    }
+    h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0; h4 = (h4 + e) | 0;
+  }
+  const hex = (n) => (n >>> 0).toString(16).padStart(8, '0');
+  return hex(h0) + hex(h1) + hex(h2) + hex(h3) + hex(h4);
+};
+
+const NIL = {$: 'Nil'};
+const ehObjetoB7 = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const wholeNat = (v) => {
+  const n = typeof v === 'bigint' ? v : Number(v);
+  return Number.isSafeInteger(n) && n >= 0 ? n : 0;
+};
+const coreList = (items) => items.reduceRight((tail, head) => ({$: 'Con', head, tail}), NIL);
+const coreArray = (node) => {
+  const out = [];
+  for (let cur = node; cur && cur.$ === 'Con'; cur = cur.tail) out.push(cur.head);
+  return out;
+};
+const resolverCaminho = (p) => {
+  const texto = String(p || '');
+  const absoluto = texto.startsWith('/');
+  const partes = [];
+  for (const seg of texto.split('/')) {
+    if (!seg || seg === '.') continue;
+    if (seg === '..') partes.pop();
+    else partes.push(seg);
+  }
+  return (absoluto ? '/' : '') + partes.join('/');
+};
+
+/* Desfazer de remoção (porta de `deletion-undo.cjs`, em memória do processo).
+   O TTL/limite vêm do núcleo quando presente; a fábrica roda também antes
+   dos núcleos ESM publicarem __summaB7 (semente do plano no boot), então os
+   valores-padrão espelham o núcleo (60000 ms, 64 entradas). */
+function criarUndoStore(undoview) {
+  const entradas = new Map();
+  const ttl = () => Number(undoview?.ttlMs?.() ?? 60000);
+  const limite = () => Number(undoview?.maxEntries?.() ?? 64);
+  function poda() {
+    const agora = Date.now();
+    const ttlMs = ttl();
+    for (const [token, entrada] of entradas) {
+      if (agora - entrada.at > ttlMs) entradas.delete(token);
+    }
+    while (entradas.size > limite()) {
+      entradas.delete(entradas.keys().next().value);
+    }
+  }
+  return {
+    issue(scopeKey, payload) {
+      poda();
+      const bytes = new Uint8Array(9);
+      crypto.getRandomValues(bytes);
+      const token = btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+      entradas.set(token, {scopeKey, payload, at: Date.now()});
+      poda();
+      return token;
+    },
+    take(scopeKey, token) {
+      poda();
+      const tx = typeof token === 'string' ? token.trim() : '';
+      if (!tx) return {ok: false, reason: 'unknown'};
+      const entrada = entradas.get(tx);
+      if (!entrada) return {ok: false, reason: 'unknown'};
+      entradas.delete(tx);
+      if (entrada.scopeKey !== scopeKey) return {ok: false, reason: 'scope'};
+      return {ok: true, payload: entrada.payload};
+    },
+    apagarChave(scopeKey) {
+      for (const [token, entrada] of entradas) {
+        if (entrada.scopeKey === scopeKey) entradas.delete(token);
+      }
+    },
+  };
+}
+
+const MSG = {
+  annotEmpty: 'Escreva um trecho ou uma observação para salvar.',
+  annotUnauthorized: 'O material desta anotação não está na biblioteca autorizada desta matéria.',
+  questionRequired: 'Escreva a questão do item para guardar.',
+  solutionRequired: 'Escreva a resposta certa do item para guardar.',
+  storeTooBig: 'O Caderno ficou grande demais para salvar esta alteração. Os itens existentes foram mantidos.',
+  pickAnswer: 'Escolha uma resposta do tutor para preparar a revisão.',
+  draftTooBig: 'A sugestão do tutor veio grande demais.',
+  draftInvalid: 'O tutor não retornou uma sugestão de revisão válida.',
+  draftFields: 'A sugestão do tutor precisa conter questão, tentativa e dificuldade.',
+  draftNoQuestion: 'A sugestão do tutor veio sem questão.',
+  searchUnknown: 'Resultado não reconhecido.',
+  searchUnauthorized: 'O resultado saiu da biblioteca autorizada.',
+  searchNoteMissing: 'Anotação não encontrada.',
+  examUnavailable: 'Esta rodada não está disponível.',
+  examCaptureUnavailable: 'A rodada precisa de uma captura. Conecte o Ambitus.',
+  examCaptureMissing: 'Capture o simulado preenchido com Conferir antes de entregar.',
+  examBusy: 'Aguarde a ação da rodada terminar.',
+};
+
+/** @param {any} deps */
+function criarMetodosEstudo(deps) {
+  const {invoke, nucleos} = deps;
+  const annotCore = nucleos.studyannotations;
+  const scheduleCore = nucleos.reviewschedule;
+  const kindCore = nucleos.errorkind;
+  const statsCore = nucleos.studystats;
+  const reviewCore = nucleos.review;
+  const searchCore = nucleos.studysearch;
+  const noHintsCore = nucleos.rodadasemdicas;
+  const undoStore = criarUndoStore(nucleos.undoview);
+  const textoBend = (v) => (typeof deps.ajudantes?.textoBend === 'function' ? deps.ajudantes.textoBend(v) : String(v));
+  const agora = () => (typeof deps.agora === 'function' ? deps.agora() : Date.now());
+  const uuid = () => (typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `id-${Date.now().toString(16)}-${Math.floor(Math.random() * 1e9).toString(16)}`);
+
+  async function lerStore(nome, padrao = null) {
+    const texto = await invoke('casca_estudo_ler', {nome});
+    if (texto == null) return padrao;
+    try {
+      const valor = JSON.parse(texto);
+      return ehObjetoB7(valor) ? valor : padrao;
+    } catch {
+      return padrao;
+    }
+  }
+
+  async function gravarStore(nome, valor) {
+    await invoke('casca_estudo_gravar', {nome, texto: `${JSON.stringify(valor, null, 1)}\n`});
+  }
+
+  /* ---- anotações do leitor (a tinta): porta de annotations.cjs ---- */
+
+  /* Getters preguiçosos: a fábrica também roda antes de os núcleos ESM
+     publicarem __summaB7 (semente do plano no boot); os padrões espelham o
+     núcleo studyannotations (maxId 80, maxItems 500). */
+  const anot = {
+    maxScopes: 500,
+  };
+  Object.defineProperties(anot, {
+    idCap: {enumerable: true, get: () => Number(annotCore?.maxId?.() ?? 80)},
+    maxItems: {enumerable: true, get: () => Number(annotCore?.maxItems?.() ?? 500)},
+  });
+
+  const FREE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+
+  function scopeOf(scope) {
+    const courseId = typeof scope?.courseId === 'string' ? scope.courseId.slice(0, 400) : '';
+    const freeId = !courseId && typeof scope?.conversationId === 'string' && FREE_ID_RE.test(scope.conversationId)
+      ? scope.conversationId : '';
+    return annotCore.scopeOf(!!freeId, courseId, freeId);
+  }
+
+  function itemCore(host) {
+    return {
+      $: 'NoteItem',
+      id: typeof host.id === 'string' ? host.id : '',
+      kind: host.kind === 'duvida' ? {$: 'NoteDoubt'} : {$: 'NoteNote'},
+      quote: typeof host.quote === 'string' ? host.quote : '',
+      note: typeof host.note === 'string' ? host.note : '',
+      ref: {
+        $: 'NoteRef',
+        name: typeof host.ref?.name === 'string' ? host.ref.name : '',
+        rel: typeof host.ref?.rel === 'string' ? host.ref.rel : '',
+        path: typeof host.ref?.path === 'string' ? host.ref.path : '',
+        page: wholeNat(host.ref?.page),
+      },
+    };
+  }
+
+  function hostItem(node, tempos = {}) {
+    return {
+      id: node.id,
+      kind: node.kind?.$ === 'NoteDoubt' ? 'duvida' : 'nota',
+      quote: node.quote, note: node.note,
+      ref: {name: node.ref.name, rel: node.ref.rel, path: node.ref.path, page: Number(node.ref.page)},
+      createdAt: tempos.createdAt || tempos.updatedAt || 0,
+      updatedAt: tempos.updatedAt || tempos.createdAt || 0,
+    };
+  }
+
+  function normalizarNota(raw, {keep = true} = {}) {
+    if (!ehObjetoB7(raw)) return null;
+    const id = typeof raw.id === 'string' ? raw.id : '';
+    if (id.length > anot.idCap) return null;
+    const ref = ehObjetoB7(raw.ref) ? raw.ref : {};
+    const item = annotCore.newItem(
+      id,
+      raw.kind === 'duvida',
+      typeof raw.quote === 'string' ? raw.quote : '',
+      typeof raw.note === 'string' ? raw.note : '',
+      typeof ref.name === 'string' ? ref.name : '',
+      typeof ref.rel === 'string' ? ref.rel : '',
+      typeof ref.path === 'string' ? ref.path : '',
+      wholeNat(ref.page),
+    );
+    if (keep && !annotCore.keep(item)) return null;
+    const createdAt = (Number.isSafeInteger(raw.createdAt) && raw.createdAt > 0 ? raw.createdAt : 0)
+      || (Number.isSafeInteger(raw.updatedAt) && raw.updatedAt > 0 ? raw.updatedAt : 0) || agora();
+    const updatedAt = (Number.isSafeInteger(raw.updatedAt) && raw.updatedAt > 0 ? raw.updatedAt : 0) || createdAt;
+    return hostItem(item, {createdAt, updatedAt});
+  }
+
+  function normalizarChaveNota(raw) {
+    if (!ehObjetoB7(raw)) return null;
+    const id = typeof raw.id === 'string' ? raw.id : '';
+    if (!id || id.length > anot.idCap) return null;
+    return normalizarNota({...raw, id}, {keep: false});
+  }
+
+  function normalizarListaNotas(raw) {
+    const out = [];
+    for (const one of Array.isArray(raw) ? raw : []) {
+      if (out.length >= anot.maxItems) break;
+      const item = normalizarNota(one);
+      if (item) out.push(item);
+    }
+    return out;
+  }
+
+  function assertAutorizado(item, autorizados) {
+    const alvo = resolverCaminho(item.ref.path || '');
+    if (!alvo || !autorizados.some((p) => resolverCaminho(p) === alvo)) {
+      const erro = new Error(MSG.annotUnauthorized);
+      erro.code = 'UNAUTHORIZED';
+      throw erro;
+    }
+  }
+
+  async function lerNotasStore() {
+    const bruto = await lerStore('pdf-notes.json', null);
+    return {store: bruto && ehObjetoB7(bruto) ? bruto : {}, corrupt: bruto !== null && !ehObjetoB7(bruto)};
+  }
+
+  async function persistirNotas(key, shaped, raw) {
+    const store = {...raw};
+    if (shaped.length) store[key] = shaped;
+    else delete store[key];
+    const keys = Object.keys(store);
+    if (keys.length > anot.maxScopes) {
+      let excess = keys.length - anot.maxScopes;
+      for (const stale of keys) {
+        if (excess <= 0) break;
+        if (stale === key) continue;
+        delete store[stale];
+        excess--;
+      }
+    }
+    await gravarStore('pdf-notes.json', store);
+    return shaped;
+  }
+
+  function shapedNotas(resultado, atual, fresh) {
+    const tempos = new Map(atual.map((one) => [one.id, one]));
+    return resultado.map((node) => {
+      const item = hostItem(node, {
+        createdAt: tempos.get(node.id)?.createdAt || fresh?.createdAt,
+        updatedAt: tempos.get(node.id)?.updatedAt || fresh?.updatedAt,
+      });
+      if (item.id === fresh?.id) {
+        item.createdAt = fresh.createdAt;
+        item.updatedAt = fresh.updatedAt;
+      }
+      return item;
+    });
+  }
+
+  const mesmoConteudoNota = (a, b) => (
+    a.ref.path === b.ref.path && a.ref.page === b.ref.page
+    && a.quote === b.quote && a.note === b.note && a.kind === b.kind
+  );
+
+  async function escopoAtual() {
+    const curso = deps.cursoAtual?.() || {};
+    const sessao = deps.sessaoAtual?.() || {};
+    return scopeOf({courseId: curso.id, conversationId: sessao.conversationId});
+  }
+
+  async function semearNotas(store, key) {
+    if (store[key]) return;
+    const pdf = deps.pdfPartida?.() || '';
+    const item = normalizarNota({
+      id: 'nota-semeada-b7', quote: 'Seja f uma funcao continua no intervalo fechado [a, b].',
+      note: 'Anotação sintética da prova B.7: rever o enunciado do teorema.',
+      kind: 'note', createdAt: agora(), updatedAt: agora(),
+      ref: {name: pdf.split('/').pop() || 'sintetico.pdf', page: 2, path: pdf, rel: ''},
+    });
+    if (item) {
+      store[key] = [item];
+      await gravarStore('pdf-notes.json', store);
+    }
+  }
+
+  async function studyNotesRead(_payload) {
+    const key = await escopoAtual();
+    const {store} = await lerNotasStore();
+    if (!store[key]) await semearNotas(store, key);
+    return {items: normalizarListaNotas(store[key]), scope: key};
+  }
+
+  async function studyNotesSave(payload = {}) {
+    const key = await escopoAtual();
+    const {store} = await lerNotasStore();
+    const atual = normalizarListaNotas(store[key]);
+    const mode = payload.mode === 'edit' ? 'edit' : payload.mode === 'remove' ? 'remove' : 'add';
+    const source = normalizarNota(payload.item);
+    const keyRaw = payload.key ?? (payload.id ? {id: String(payload.id)} : null);
+    const target = keyRaw ? normalizarChaveNota(keyRaw) : source;
+    if (mode !== 'remove' && !source) throw new Error(MSG.annotEmpty);
+    if (mode !== 'remove' && source) {
+      // O host injeta o escopo corrente (pdf-notes.mjs): sem painel de PDF
+      // aberto, o diálogo manda ref.path vazio e o material corrente é o
+      // primeiro caminho real autorizado — ou o livro sintético semeado.
+      const autorizados = deps.caminhosAutorizados?.() || [];
+      if (!source.ref.path) {
+        const material = autorizados.find((p) => typeof p === 'string' && p.includes('/')) || autorizados[0] || '';
+        if (material) {
+          source.ref = {
+            ...source.ref, path: material,
+            name: source.ref.name || (material.startsWith('livro:') ? 'sintetico.pdf' : material.split('/').pop() || ''),
+          };
+        }
+      }
+      const anterior = mode === 'edit' && target ? atual.find((one) => one.id === target.id) : null;
+      const mudou = !anterior || resolverCaminho(anterior.ref.path || '') !== resolverCaminho(source.ref.path || '');
+      if (mudou) assertAutorizado(source, autorizados);
+    }
+    const lista = coreList(atual.map(itemCore));
+    let shaped;
+    let removida = null;
+    if (mode === 'remove') {
+      if (!target) return {items: atual, scope: key};
+      removida = atual.find((one) => one.id === target.id) || null;
+      shaped = shapedNotas(coreArray(annotCore.removeSame(lista, itemCore(target))), atual, null);
+    } else if (mode === 'edit') {
+      if (!target || !source) return {items: atual, scope: key};
+      const fresh = {...source, id: target.id, createdAt: target.createdAt, updatedAt: agora()};
+      shaped = shapedNotas(coreArray(annotCore.replaceSame(lista, itemCore(target), itemCore(fresh))), atual, fresh);
+    } else {
+      if (atual.some((one) => mesmoConteudoNota(one, source))) return {items: atual, scope: key};
+      const fresh = {...source, id: uuid(), createdAt: agora(), updatedAt: agora()};
+      shaped = shapedNotas(coreArray(annotCore.addItem(lista, itemCore(fresh))), atual, fresh);
+    }
+    if (JSON.stringify(shaped) === JSON.stringify(atual)) return {items: atual, scope: key};
+    await persistirNotas(key, shaped, store);
+    const retorno = {items: shaped, scope: key};
+    if (mode === 'remove' && removida) {
+      const token = undoStore.issue(key, {item: removida, index: atual.findIndex((one) => one.id === removida.id)});
+      retorno.undoToken = token;
+    } else {
+      undoStore.apagarChave(key);
+    }
+    return retorno;
+  }
+
+  async function studyNotesUndo(token) {
+    const key = await escopoAtual();
+    const decisao = undoStore.take(key, token);
+    if (!decisao.ok) return {ok: false, reason: decisao.reason, items: [], scope: key};
+    const {item, index} = decisao.payload;
+    const {store} = await lerNotasStore();
+    const atual = normalizarListaNotas(store[key]);
+    if (atual.some((one) => one.id === item.id)) return {ok: false, reason: 'duplicate', items: atual, scope: key};
+    const pos = Math.max(0, Math.min(Number(index) || 0, atual.length));
+    const proxima = [...atual.slice(0, pos), item, ...atual.slice(pos)].slice(0, anot.maxItems);
+    await persistirNotas(key, proxima, store);
+    return {ok: true, items: proxima, scope: key};
+  }
+
+  /* ---- Caderno de revisão: porta de review.cjs ---- */
+
+  const ehLivroKey = (k) => typeof k === 'string' && /^livro:[a-f0-9]{64}$/.test(k);
+  const chaveCurso = (id) => (typeof id === 'string' ? id : '').slice(0, 120);
+
+  function itemCoreReview(one) {
+    return {
+      question: one.question, attempt: one.attempt, solution: one.solution, difficulty: one.difficulty,
+      ref: {name: one.ref.name, page: wholeNat(one.ref.page), path: one.ref.path, exercise: one.ref.exercise || ''},
+      errorKind: kindCore.kindFromTag(one.errorKind),
+    };
+  }
+
+  function normalizarItemReview(raw) {
+    if (!ehObjetoB7(raw)) return null;
+    const ref = ehObjetoB7(raw.ref) ? raw.ref : {};
+    const texto = (v) => (typeof v === 'string' ? v.normalize('NFC').trim() : '');
+    const item = reviewCore.newItem(
+      texto(raw.question), texto(raw.attempt), texto(raw.difficulty), texto(ref.name),
+      wholeNat(ref.page), texto(ref.path),
+      kindCore.kindFromTag(typeof raw.errorKind === 'string' ? raw.errorKind : ''),
+    );
+    if (!reviewCore.keepItem(item)) return null;
+    const solution = item.ref.path.startsWith('livro:') && typeof raw.solution === 'string'
+      ? reviewCore.fitAttempt(String(raw.solution).normalize('NFC').trim()) : '';
+    const exercise = ehLivroKey(item.ref.path) && typeof ref.exercise === 'string' && /^\d{1,10}:\d{1,10}$/.test(ref.exercise)
+      ? ref.exercise : '';
+    return {
+      question: item.question, attempt: item.attempt,
+      ...(solution ? {solution} : {}),
+      difficulty: item.difficulty,
+      ref: {name: item.ref.name, page: Number(item.ref.page), path: item.ref.path, ...(exercise ? {exercise} : {})},
+      errorKind: kindCore.kindTag(item.errorKind),
+    };
+  }
+
+  function normalizarListaReview(raw) {
+    const limite = Number(reviewCore.maxItems());
+    const out = [];
+    for (const item of Array.isArray(raw) ? raw : []) {
+      if (out.length >= limite) break;
+      const one = normalizarItemReview(item);
+      if (one) out.push(one);
+    }
+    return out;
+  }
+
+  async function lerReviewStore() {
+    const bruto = await lerStore('review.json', {});
+    return ehObjetoB7(bruto) ? bruto : {};
+  }
+
+  async function gravarReviewStore(store) {
+    const texto = `${JSON.stringify(store, null, 1)}\n`;
+    if (new TextEncoder().encode(texto).length > 1024 * 1024) throw new Error(MSG.storeTooBig);
+    await gravarStore('review.json', store);
+  }
+
+  async function lerItensReview(courseId) {
+    return normalizarListaReview((await lerReviewStore())[chaveCurso(courseId)]);
+  }
+
+  async function escreverItensReview(courseId, items) {
+    const store = await lerReviewStore();
+    const key = chaveCurso(courseId);
+    const list = normalizarListaReview(items);
+    if (list.length) store[key] = list;
+    else delete store[key];
+    await gravarReviewStore(store);
+    return list;
+  }
+
+  const mesmoItemReview = (a, b) => reviewCore.sameItem(itemCoreReview(a), itemCoreReview(b));
+
+  async function reviewSaveOp({courseId, mode, item, key} = {}) {
+    const atual = await lerItensReview(courseId);
+    const source = normalizarItemReview(item);
+    const target = normalizarItemReview(key) || source;
+    if (mode !== 'remove' && !source) throw new Error(MSG.questionRequired);
+    let next = atual;
+    const lista = coreList(atual.map(itemCoreReview));
+    if (mode === 'remove') {
+      if (target) next = coreArray(reviewCore.removeSame(lista, itemCoreReview(target)));
+    } else if (mode === 'edit') {
+      if (ehLivroKey(courseId) && ehObjetoB7(item) && Object.hasOwn(item, 'solution') && !source?.solution) {
+        throw new Error(MSG.solutionRequired);
+      }
+      const solution = source?.solution || atual.find((one) => mesmoItemReview(one, target))?.solution;
+      next = coreArray(reviewCore.replaceSame(lista, itemCoreReview(target), itemCoreReview({...source, solution})));
+    } else if (source) {
+      next = coreArray(reviewCore.addItem(lista, itemCoreReview(source)));
+    }
+    const shaped = normalizarListaReview(next.map((one) => ({
+      ...one,
+      errorKind: typeof one.errorKind === 'string' ? one.errorKind : kindCore.kindTag(one.errorKind),
+    })));
+    if (JSON.stringify(shaped) === JSON.stringify(atual)) return atual;
+    return escreverItensReview(courseId, shaped);
+  }
+
+  /* Remoção com Desfazer do Caderno (o token guarda o instantâneo da agenda). */
+  async function reviewRemoveCourseNote(courseId, payload) {
+    const atual = await lerItensReview(courseId);
+    const removida = normalizarItemReview(payload?.key) || normalizarItemReview(payload?.item);
+    const antes = JSON.stringify(atual);
+    const items = await reviewSaveOp({courseId, mode: 'remove', item: payload?.item, key: payload?.key});
+    if (JSON.stringify(items) === antes || !removida) return {items};
+    const alvo = items.length < atual.length ? atual.find((one) => mesmoItemReview(one, removida)) : null;
+    const token = undoStore.issue(`review:${scopeOf({courseId})}`, {item: alvo || removida})
+      ;
+    return {items, undoToken: token};
+  }
+
+  async function reviewUndoRemoved(token) {
+    const curso = deps.cursoAtual?.() || {};
+    const key = `review:${scopeOf({courseId: curso.id})}`;
+    const decisao = undoStore.take(key, token);
+    if (!decisao.ok) return {ok: false, reason: decisao.reason};
+    const item = decisao.payload.item;
+    if (!item) return {ok: false, reason: 'unknown'};
+    const scopeKey = String(token);
+    void scopeKey;
+    const items = await reviewSaveOp({courseId: curso.id, mode: 'add', item});
+    return {ok: true, items};
+  }
+
+  /* ---- agenda de revisão: porta de review-schedule.cjs ---- */
+
+  const diaDe = (segundos, fuso) => Number(statsCore.dayNumber(wholeNat(segundos), wholeNat(fuso.offsetMinutes), Boolean(fuso.west)));
+  const diaLocalDe = (at) => {
+    const desloc = deps.fusoHorario ? deps.fusoHorario() : new Date().getTimezoneOffset();
+    return diaDe(Math.floor(Math.max(0, at) / 1000), {offsetMinutes: Math.abs(desloc), west: desloc > 0});
+  };
+  const estavelId = (item) => sha1Hex([
+    item.question, item.attempt, item.difficulty, item.errorKind,
+    item.ref.name, item.ref.page, item.ref.path, item.ref.exercise || '',
+  ].join('\u0000')).slice(0, 16);
+
+  function normalizarRefAgenda(raw, nomePadrao) {
+    const ref = ehObjetoB7(raw) ? raw : {};
+    const refState = ref.refState === 'ok' || ref.refState === 'outside' || ref.refState === 'missing' ? ref.refState : null;
+    const nome = typeof ref.name === 'string' ? ref.name.trim().slice(0, Number(reviewCore.maxName())) : '';
+    return {
+      name: nome || (typeof nomePadrao === 'string' ? nomePadrao.trim().slice(0, Number(reviewCore.maxName())) : ''),
+      page: Number.isSafeInteger(ref.page) && ref.page > 0 ? Math.floor(ref.page) : 0,
+      path: typeof ref.path === 'string' ? ref.path.trim().slice(0, Number(reviewCore.maxPath())) : '',
+      ...(typeof ref.exercise === 'string' && ref.exercise.trim() ? {exercise: ref.exercise.trim().slice(0, 80)} : {}),
+      ...(refState ? {refState} : {}),
+    };
+  }
+
+  const TAGS_RESULTADO = ['errei', 'dificil', 'bom', 'facil'];
+  const TAGS_KIND = ['concept', 'method', 'execution', 'reading', 'recall', 'none'];
+  const tagKindValida = (v) => (TAGS_KIND.includes(v) ? v : 'none');
+  const registroResultado = (tag) => coreArray(scheduleCore.resultsOrder()).find((r) => scheduleCore.tagMatches(r, tag)) || null;
+  const registroKind = (tag) => coreArray(kindCore.kindsOrder()).find((k) => kindCore.kindTag(k) === tag)
+    || coreArray(kindCore.kindsOrder()).pop();
+  const paraCoreState = (item) => ({
+    $: 'ScheduleState',
+    interval: wholeNat(item.interval), reps: wholeNat(item.reps),
+    lapses: wholeNat(item.lapses), due: wholeNat(item.due),
+  });
+
+  function normalizarItemAgenda(raw, nomePadrao = '') {
+    if (!ehObjetoB7(raw)) return null;
+    const texto = (v, cap) => (typeof v === 'string' ? v.trim().slice(0, cap) : '');
+    const item = {
+      id: typeof raw.id === 'string' && /^[a-f0-9]{16}$/.test(raw.id) ? raw.id : '',
+      question: texto(raw.question, Number(reviewCore.maxQuestion())),
+      attempt: texto(raw.attempt, Number(reviewCore.maxAttempt())),
+      difficulty: texto(raw.difficulty, Number(reviewCore.maxDifficulty())),
+      errorKind: tagKindValida(typeof raw.errorKind === 'string' ? raw.errorKind : ''),
+      active: raw.active !== false,
+      ref: normalizarRefAgenda(raw.ref, nomePadrao),
+      createdAt: Number.isSafeInteger(raw.createdAt) && raw.createdAt > 0 ? Math.floor(raw.createdAt) : 0,
+      due: Number.isSafeInteger(raw.due) && raw.due > 0 ? Math.floor(raw.due) : 0,
+      interval: Number.isSafeInteger(raw.interval) && raw.interval >= 0 ? Math.floor(raw.interval) : 0,
+      reps: Number.isSafeInteger(raw.reps) && raw.reps >= 0 ? Math.floor(raw.reps) : 0,
+      lapses: Number.isSafeInteger(raw.lapses) && raw.lapses >= 0 ? Math.floor(raw.lapses) : 0,
+      lastResult: TAGS_RESULTADO.includes(raw.lastResult) ? raw.lastResult : null,
+      history: [],
+    };
+    if (!item.question) return null;
+    const hist = Array.isArray(raw.history) ? raw.history.slice(-Number(scheduleCore.historyCap())) : [];
+    for (const entry of hist) {
+      if (!ehObjetoB7(entry)) continue;
+      const at = Number.isSafeInteger(entry.at) && entry.at > 0 ? Math.floor(entry.at) : 0;
+      const day = Number.isSafeInteger(entry.day) && entry.day > 0 ? Math.floor(entry.day) : 0;
+      if (!at || !day) continue;
+      item.history.push({
+        day,
+        result: TAGS_RESULTADO.includes(entry.result) ? entry.result : 'bom',
+        kind: tagKindValida(typeof entry.kind === 'string' ? entry.kind : ''),
+        at,
+      });
+    }
+    if (!item.id) item.id = estavelId(item);
+    return item;
+  }
+
+  function migrarItensAgenda(items) {
+    const vistos = new Set();
+    const out = [];
+    for (const item of items) {
+      if (!item || vistos.has(item.id)) continue;
+      vistos.add(item.id);
+      out.push(item);
+    }
+    return out;
+  }
+
+  async function lerAgendaStore() {
+    const bruto = await lerStore('review-schedule.json', {});
+    const courses = {};
+    if (ehObjetoB7(bruto?.courses)) {
+      for (const [curso, balde] of Object.entries(bruto.courses)) {
+        const itens = Array.isArray(balde?.items) ? balde.items : [];
+        courses[chaveCurso(curso)] = {
+          items: migrarItensAgenda(itens.map((one) => normalizarItemAgenda(one)).filter(Boolean)),
+        };
+      }
+    }
+    return {version: 1, courses};
+  }
+
+  async function gravarAgendaStore(store) {
+    await gravarStore('review-schedule.json', store);
+  }
+
+  function existeArquivo(p) {
+    if (!p) return true;
+    if (typeof deps.existeArquivo === 'function') return deps.existeArquivo(p);
+    return (deps.caminhosAutorizados?.() || []).includes(p);
+  }
+
+  function estadoRef(item, autorizados) {
+    const ref = item.ref;
+    if (!ref.path) return 'ok';
+    if (ehLivroKey(ref.path)) return 'ok';
+    if (!existeArquivo(ref.path)) return 'missing';
+    if (autorizados && !autorizados.has(ref.path)) return 'outside';
+    return 'ok';
+  }
+
+  function visaoItem(item, at, autorizados) {
+    const hoje = diaLocalDe(at);
+    const refState = estadoRef(item, autorizados);
+    return {
+      ...item,
+      ref: {...item.ref, refState},
+      dueNow: Boolean(scheduleCore.isDue(wholeNat(item.due), wholeNat(hoje))),
+      refState,
+      refNote: textoBend(refState === 'missing' ? reviewCore.refMissingWarn : refState === 'outside' ? reviewCore.refOutsideWarn : ''),
+      nextLabel: textoBend(scheduleCore.nextLabel(wholeNat(item.due), wholeNat(hoje))),
+    };
+  }
+
+  async function sincronizarAgenda(courseId, nomePadrao = '') {
+    const store = await lerAgendaStore();
+    const key = chaveCurso(courseId);
+    const atuais = store.courses[key]?.items || [];
+    const guardados = await lerItensReview(courseId);
+    const porId = new Map(atuais.map((one) => [one.id, one]));
+    const proximos = [];
+    for (const guardado of guardados) {
+      const base = normalizarItemAgenda(guardado, nomePadrao);
+      if (!base) continue;
+      const existente = porId.get(base.id);
+      const refState = base.ref.refState || existente?.ref.refState || 'ok';
+      proximos.push({...base, ref: {...base.ref, refState}, ...(existente ? {
+        active: existente.active, createdAt: existente.createdAt, due: existente.due,
+        interval: existente.interval, reps: existente.reps, lapses: existente.lapses,
+        lastResult: existente.lastResult, history: existente.history,
+      } : {})});
+    }
+    const vivos = new Set(proximos.map((one) => one.id));
+    for (const antiga of atuais) {
+      if (!vivos.has(antiga.id)) proximos.push({...antiga, active: false});
+    }
+    const mudou = JSON.stringify(proximos) !== JSON.stringify(atuais);
+    if (mudou) {
+      store.courses[key] = {items: proximos};
+      await gravarAgendaStore(store);
+    }
+    return proximos;
+  }
+
+  async function semearRevisao() {
+    const curso = deps.cursoAtual?.() || {};
+    if (!curso.id) return;
+    const existentes = await lerItensReview(curso.id);
+    if (existentes.length) return;
+    const pdf = deps.pdfPartida?.() || '';
+    const nome = pdf.split('/').pop() || 'sintetico.pdf';
+    const hoje = agora();
+    const itens = [
+      {question: 'O que o teorema garante para uma função contínua em [a, b]?', attempt: 'f(c) = 0 para algum c', difficulty: 'esquecer a condição', ref: {name: nome, page: 2, path: pdf}},
+      {question: 'Quando uma matriz é diagonalizável?', attempt: 'quando tem autovalores distintos', difficulty: 'caminho errado', ref: {name: nome, page: 4, path: pdf}},
+      {question: 'Qual é a derivada de x^2?', attempt: '2x', difficulty: '', ref: {name: nome, page: 3, path: pdf}},
+    ];
+    for (const item of itens) {
+      await reviewSaveOp({courseId: curso.id, mode: 'add', item});
+    }
+    await sincronizarAgenda(curso.id, curso.name || '');
+    /* Semeia graus: o primeiro vence hoje, o segundo amanhã, o terceiro em 3 dias. */
+    const store = await lerAgendaStore();
+    const balde = store.courses[chaveCurso(curso.id)];
+    if (balde) {
+      const diaHoje = diaLocalDe(hoje);
+      balde.items.forEach((item, i) => {
+        if (i === 0) { item.due = diaHoje; item.interval = 1; item.reps = 1; }
+        if (i === 1) { item.due = diaHoje + 1; item.interval = 2; item.reps = 1; }
+        if (i === 2) { item.due = diaHoje + 3; item.interval = 4; item.reps = 2; }
+      });
+      await gravarAgendaStore(store);
+    }
+  }
+
+  async function resumoAgenda(courseId, at, autorizados) {
+    const items = await sincronizarAgenda(courseId);
+    const hoje = diaLocalDe(at);
+    let due = 0; let history = 0; let active = 0; let inactive = 0;
+    for (const item of items) {
+      history += item.history.length;
+      if (!item.active) { inactive++; continue; }
+      active++;
+      if (scheduleCore.isDue(wholeNat(item.due), wholeNat(hoje))) due++;
+    }
+    void autorizados;
+    return {due, total: items.length, active, inactive, history};
+  }
+
+  async function studyReviewToday() {
+    await semearRevisao();
+    const curso = deps.cursoAtual?.() || {};
+    const at = agora();
+    const autorizados = new Set(deps.caminhosAutorizados?.() || []);
+    const items = curso.id ? await sincronizarAgenda(curso.id, curso.name || '') : [];
+    const livroIds = deps.livrosIds ? await deps.livrosIds() : [];
+    const livros = [];
+    for (const livroId of livroIds) {
+      const key = `livro:${livroId}`;
+      const itens = await sincronizarAgenda(key);
+      livros.push({key, items: itens});
+    }
+    const todos = [
+      ...items.map((item) => ({item, key: chaveCurso(curso.id)})),
+      ...livros.flatMap(({key, items: lista}) => lista.map((item) => ({item, key}))),
+    ].filter(({item}) => item.active)
+      .sort((a, b) => (a.item.due - b.item.due) || a.item.question.localeCompare(b.item.question));
+    const vistosGrupo = new Map();
+    for (const {item, key} of todos) {
+      const grupo = vistosGrupo.get(key) || {due: 0, total: 0, active: 0, inactive: 0, history: 0};
+      grupo.total++;
+      const bucket = (await lerAgendaStore()).courses[key]?.items || [];
+      void bucket;
+      vistosGrupo.set(key, grupo);
+    }
+    const resumo = {due: 0, total: 0, active: 0, inactive: 0, history: 0};
+    const escopos = [chaveCurso(curso.id), ...livros.map((l) => l.key)];
+    for (const escopo of escopos) {
+      const bucketResumo = await resumoAgenda(escopo, at, autorizados);
+      for (const k of Object.keys(resumo)) resumo[k] += bucketResumo[k];
+    }
+    return {
+      items: todos.filter(({item}) => scheduleCore.isDue(wholeNat(item.due), wholeNat(diaLocalDe(at))))
+        .map(({item}) => visaoItem(item, at, autorizados)),
+      all: todos.map(({item}) => visaoItem(item, at, autorizados)),
+      summary: {...resumo, dueLabel: String(resumo.due)},
+      courseName: curso.name || '',
+    };
+  }
+
+  async function escopoDoId(id) {
+    const curso = deps.cursoAtual?.() || {};
+    const candidatos = [chaveCurso(curso.id)];
+    if (deps.livrosIds) {
+      for (const livroId of await deps.livrosIds()) candidatos.push(`livro:${livroId}`);
+    }
+    for (const key of candidatos) {
+      const store = await lerAgendaStore();
+      if ((store.courses[key]?.items || []).some((one) => one.id === id)) return key;
+    }
+    return candidatos[0] || '';
+  }
+
+  async function studyReviewGrade(payload = {}) {
+    const id = typeof payload.id === 'string' ? payload.id : '';
+    const tag = typeof payload.result === 'string' ? payload.result : '';
+    const result = registroResultado(tag);
+    if (!result) {
+      throw new Error(`review.error.unknownResult: recebido result ${JSON.stringify(tag)}; esperado errei|dificil|bom|facil.`);
+    }
+    const key = await escopoDoId(id);
+    const store = await lerAgendaStore();
+    const balde = store.courses[key];
+    const item = balde?.items.find((one) => one.id === id);
+    if (!item || !balde) throw new Error(MSG.searchUnknown);
+    const at = Math.max(agora(), (item.history[0]?.at || 0) + 1);
+    const hoje = diaLocalDe(at);
+    const anterior = paraCoreState(item);
+    const historicoCore = coreList(item.history.map((h) => ({
+      $: 'ReviewLog', day: wholeNat(h.day), result: registroResultado(h.result), kind: registroKind(h.kind),
+    })));
+    const empurrado = coreArray(scheduleCore.pushHistory(historicoCore, wholeNat(hoje), result, registroKind(item.errorKind)));
+    const antigas = item.history;
+    item.history = empurrado.map((linha, indice) => ({
+      day: Number(linha.day),
+      result: String(scheduleCore.resultTag(linha.result)),
+      kind: String(kindCore.kindTag(linha.kind)),
+      at: indice === 0 ? at : (antigas[indice - 1]?.at || at),
+    })).slice(0, Number(scheduleCore.historyCap()));
+    const proximo = scheduleCore.stateAfter(wholeNat(hoje), anterior, result);
+    item.interval = Number(proximo.interval);
+    item.reps = Number(proximo.reps);
+    item.lapses = Number(proximo.lapses);
+    item.due = Number(proximo.due);
+    item.lastResult = String(scheduleCore.resultTag(result));
+    await gravarAgendaStore(store);
+    const autorizados = new Set(deps.caminhosAutorizados?.() || []);
+    return {
+      item: visaoItem(item, at, autorizados),
+      explain: textoBend(scheduleCore.explain(wholeNat(anterior.interval), result)),
+      nextDue: item.due,
+      nextLabel: textoBend(scheduleCore.nextLabel(wholeNat(item.due), wholeNat(hoje))),
+    };
+  }
+
+  async function studyReviewKind(payload = {}) {
+    const id = typeof payload.id === 'string' ? payload.id : '';
+    const tag = typeof payload.kind === 'string' ? payload.kind : '';
+    if (!TAGS_KIND.includes(tag)) {
+      throw new Error(`studyReviewKind: recebido kind ${JSON.stringify(tag)}; esperado conceito|método|execução|leitura|memória|nenhum (tags do errorkind).`);
+    }
+    const key = await escopoDoId(id);
+    const store = await lerAgendaStore();
+    const balde = store.courses[key];
+    const item = balde?.items.find((one) => one.id === id);
+    if (!item || !balde) throw new Error(MSG.searchUnknown);
+    item.errorKind = tag;
+    if (item.history[0]) item.history = [{...item.history[0], kind: tag}, ...item.history.slice(1)];
+    await gravarAgendaStore(store);
+    const autorizados = new Set(deps.caminhosAutorizados?.() || []);
+    return visaoItem(item, agora(), autorizados);
+  }
+
+  /* ---- rascunho e proposta (review-draft.cjs, sobre o fake) ---- */
+
+  async function reviewDraft(payload = {}) {
+    const take = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+    const context = {
+      question: take(payload.question, 240),
+      attempt: take(payload.attempt, 8000),
+      answer: take(payload.answer, 16000),
+      selection: take(payload.selection, 2000),
+    };
+    if (!context.answer.trim()) throw new Error(MSG.pickAnswer);
+    const bruto = String(await deps.coletarTutor(context) || '');
+    const body = bruto.trim().replace(/^```(?:json)?\s*\n?/i, '').replace(/\n?```$/, '');
+    if (body.length > 12000) throw new Error(MSG.draftTooBig);
+    let value;
+    try { value = JSON.parse(body); } catch { throw new Error(MSG.draftInvalid); }
+    if (!ehObjetoB7(value) || !['question', 'attempt', 'difficulty'].every((k) => typeof value[k] === 'string')) {
+      throw new Error(MSG.draftFields);
+    }
+    const item = normalizarItemReview({...value, ref: payload.ref});
+    if (!item) throw new Error(MSG.draftNoQuestion);
+    return item;
+  }
+
+  async function reviewProposalRespond(payload = {}) {
+    const id = typeof payload.id === 'string' ? payload.id : '';
+    const status = payload.status;
+    if (status !== 'accepted' && status !== 'rejected') return {ok: false};
+    void id;
+    if (status === 'accepted' && payload.item) {
+      const curso = deps.cursoAtual?.() || {};
+      const items = await reviewSaveOp({courseId: curso.id, mode: 'add', item: payload.item});
+      await sincronizarAgenda(curso.id, curso.name || '');
+      return {ok: true, items};
+    }
+    return {ok: true, items: await lerItensReview((deps.cursoAtual?.() || {}).id)};
+  }
+
+  /* ---- busca: corpus isolado semeado (DECISÃO B.7 nº 5) ---- */
+
+  const FONTES_BUSCA = ['conversa', 'lateral', 'livre', 'material', 'pdf', 'caderno', 'nota'];
+  const foldBusca = (s) => String(s || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+  const snippetDe = (texto, at, fim) => {
+    const inicio = Math.max(0, at - 60);
+    const alvo = Math.min(texto.length, fim + 60);
+    return `${inicio > 0 ? '…' : ''}${texto.slice(inicio, alvo).replace(/\s+/g, ' ').trim()}${alvo < texto.length ? '…' : ''}`;
+  };
+
+  async function corpusBusca() {
+    const curso = deps.cursoAtual?.() || {};
+    const docs = [];
+    /* Livro sintético: blocos de texto do índice isolado. */
+    if (deps.lerIndiceLivroTexto) {
+      for (const bloco of await deps.lerIndiceLivroTexto()) {
+        docs.push({
+          prefixo: 'md', source: 'material', kind: 'material', courseId: curso.id || '', courseName: curso.name || '',
+          title: bloco.titulo, text: bloco.texto, page: bloco.pagina, when: 0, fileName: bloco.titulo,
+          openable: true, ref: bloco.ref,
+        });
+      }
+    }
+    /* Notas do Caderno (Markdown isolado). */
+    const notas = await invoke('casca_curso_notas_listar').catch(() => []);
+    for (const nota of notas || []) {
+      const lida = await invoke('casca_curso_notas_ler', {rel: nota.rel}).catch(() => null);
+      if (lida?.content) {
+        docs.push({
+          prefixo: 'nc', source: 'nota', kind: 'note', courseId: curso.id || '', courseName: curso.name || '',
+          title: lida.title, text: lida.content, page: 0, when: Math.floor(lida.mtime || 0), fileName: `${lida.title}.md`,
+          openable: true, ref: {rel: lida.rel},
+        });
+      }
+    }
+    /* Anotações do leitor. */
+    const key = await escopoAtual();
+    const {store} = await lerNotasStore();
+    for (const item of normalizarListaNotas(store[key])) {
+      docs.push({
+        prefixo: 'nt', source: 'nota', kind: 'note', courseId: curso.id || '', courseName: curso.name || '',
+        title: item.quote || item.note, text: `${item.quote}\n${item.note}`, page: item.ref.page,
+        when: item.updatedAt || item.createdAt || 0, fileName: item.ref.name, openable: true,
+        ref: {name: item.ref.name, page: item.ref.page, path: item.ref.path, quote: item.quote, note: item.note, noteKind: item.kind, id: item.id},
+      });
+    }
+    /* Itens do Caderno de revisão. */
+    for (const item of await lerItensReview(curso.id)) {
+      docs.push({
+        prefixo: 'rv', source: 'caderno', kind: 'review', courseId: curso.id || '', courseName: curso.name || '',
+        title: item.question, text: `${item.question}\n${item.attempt}\n${item.difficulty}`, page: item.ref.page,
+        when: 0, fileName: item.ref.name, openable: true,
+        ref: {name: item.ref.name, page: item.ref.page, path: item.ref.path, question: item.question, courseId: curso.id},
+      });
+    }
+    return docs;
+  }
+
+  const refsBusca = new Map();
+
+  async function studySearch(payload = {}) {
+    const inicio = agora();
+    const query = typeof payload.query === 'string' ? payload.query.trim().slice(0, Number(searchCore.maxQueryChars())) : '';
+    const curso = deps.cursoAtual?.() || {};
+    const fontesPedidas = Array.isArray(payload.scope?.sources) ? payload.scope.sources : FONTES_BUSCA;
+    const fontes = FONTES_BUSCA.filter((f) => fontesPedidas.includes(f));
+    const limite = Math.min(Math.max(1, Number(payload.limit) || 40), 100);
+    const resultado = {
+      query, limit: limite, sources: fontes,
+      courses: curso.id ? [{id: curso.id, name: curso.name || ''}] : [],
+      hits: [], truncated: false,
+      skipped: {large: 0, errors: 0, files: 0},
+      index: {reused: 0, added: 0, removed: 0, total: 0, incomplete: false},
+      ms: 0,
+    };
+    if (query.length < Number(searchCore.minQueryChars())) {
+      resultado.short = true;
+      resultado.ms = agora() - inicio;
+      return resultado;
+    }
+    const needle = foldBusca(query);
+    const docs = (await corpusBusca()).filter((doc) => fontes.includes(doc.source));
+    const hits = [];
+    for (const doc of docs) {
+      const alvoTitulo = foldBusca(doc.title);
+      const alvoTexto = foldBusca(doc.text);
+      const atTitulo = alvoTitulo.indexOf(needle);
+      const atTexto = alvoTexto.indexOf(needle);
+      if (atTitulo < 0 && atTexto < 0) continue;
+      const at = atTexto >= 0 ? atTexto : atTitulo;
+      const count = atTexto >= 0 ? alvoTexto.split(needle).length - 1 : 1;
+      const wordHit = atTexto > 0 && /\s/.test(String(doc.text[atTexto - 1] || ' '));
+      const rank = searchCore.best(atTitulo >= 0, atTexto === 0, wordHit);
+      hits.push({
+        id: `${doc.prefixo}:${sha1Hex(`${doc.ref?.id || doc.title}\u0000${doc.page}\u0000${doc.text.slice(0, 120)}`).slice(0, 32)}`,
+        source: doc.source, sourceLabel: doc.source === 'nota' ? 'Anotação' : doc.source === 'caderno' ? 'Caderno de revisão' : 'Material',
+        kind: doc.kind, title: doc.title, topic: '', favorite: false, chatId: '',
+        openable: doc.openable, courseId: doc.courseId, courseName: doc.courseName,
+        role: '', page: doc.page || 0, fileName: doc.fileName || '', path: '',
+        when: doc.when || 0, snippet: snippetDe(atTexto >= 0 ? doc.text : doc.title, at, at + query.length),
+        rank: {RankTitle: 'titulo', RankStart: 'inicio', RankWord: 'palavra', RankAny: 'qualquer'}[rank?.$] || 'qualquer', count,
+        _peso: Number(searchCore.rankWeight(rank)),
+      });
+      doc._refBusca = doc.ref;
+      hits[hits.length - 1]._ref = doc.ref;
+    }
+    hits.sort((a, b) => (b._peso - a._peso) || (b.count - a.count) || (b.when - a.when) || a.id.localeCompare(b.id));
+    const cortados = hits.slice(0, limite);
+    resultado.truncated = hits.length > limite;
+    resultado.hits = cortados.map(({_peso, _ref, ...resto}) => resto);
+    for (const hit of cortados) refsBusca.set(hit.id, hit._ref);
+    resultado.ms = agora() - inicio;
+    resultado.index.total = docs.length;
+    resultado.index.added = docs.length;
+    return resultado;
+  }
+
+  async function studySearchCatalog() {
+    const curso = deps.cursoAtual?.() || {};
+    return {
+      sources: FONTES_BUSCA.map((key) => ({key, label: key === 'nota' ? 'Anotação' : key === 'caderno' ? 'Caderno de revisão' : key === 'material' ? 'Material' : key === 'pdf' ? 'PDF' : key})),
+      courses: curso.id ? [{id: curso.id, name: curso.name || ''}] : [],
+    };
+  }
+
+  async function studySearchOpen(id) {
+    /* O preload da 1.5.3 expõe `studySearchOpen({id, destino?})`: resolve o
+       destino e devolve os dados da conversa de destino (conversa/caderno). */
+    const destino = id?.destino || id;
+    const resolvido = await studySearchResolve({id: destino?.id || String(id?.id || '')});
+    if (resolvido.ok === false) return resolvido;
+    const dados = deps.dadosIniciais ? deps.dadosIniciais(resolvido) : null;
+    return {destination: resolvido, data: dados};
+  }
+
+  async function studySearchResolve(payload = {}) {
+    const id = typeof payload.id === 'string' ? payload.id : '';
+    if (refsBusca.has(id)) {
+      const ref = refsBusca.get(id);
+      if (ref.rel) {
+        const lida = await invoke('casca_curso_notas_ler', {rel: ref.rel}).catch(() => null);
+        if (!lida) return {ok: false, error: MSG.searchNoteMissing};
+        return {ok: true, kind: 'curso', rel: lida.rel, title: lida.title, page: 0, name: lida.title};
+      }
+      if (ref.id && ref.quote !== undefined && ref.question === undefined) {
+        return {ok: true, kind: 'note', id: ref.id, page: ref.page, name: ref.name, path: ref.path, quote: ref.quote, note: ref.note, noteKind: ref.noteKind};
+      }
+      if (ref.question !== undefined) {
+        return {ok: true, kind: 'review', courseId: ref.courseId, page: ref.page, name: ref.name, path: ref.path, question: ref.question};
+      }
+      return {ok: true, kind: 'livro', livroId: ref.livroId, pagina: ref.pagina, passo: ref.passo, name: ref.name || ''};
+    }
+    const [prefixo, chave] = id.split(':', 2);
+    if (!prefixo || !chave) return {ok: false, error: MSG.searchUnknown};
+    /* Rebusca no corpus vivo: o id sobrevive à tela envelhecida. */
+    const docs = await corpusBusca();
+    for (const doc of docs) {
+      const candidato = `${doc.prefixo}:${sha1Hex(`${doc.ref?.id || doc.title}\u0000${doc.page}\u0000${doc.text.slice(0, 120)}`).slice(0, 32)}`;
+      if (candidato === id) {
+        refsBusca.set(id, doc.ref);
+        return studySearchResolve({id});
+      }
+    }
+    return {ok: false, error: MSG.searchUnknown};
+  }
+
+  /* ---- estatísticas: porta de statistics.cjs (núcleo studystats) ---- */
+
+  const BOOT_ESTUDO = {id: uuid(), at: agora()};
+  const textoStats = (v, cap = 200) => (typeof v === 'string' ? v.trim().slice(0, cap) : '');
+  const inteiroStats = (v) => {
+    const n = Number(v);
+    return Number.isSafeInteger(n) && n > 0 ? n : 0;
+  };
+  const chaveStats = (v) => textoStats(v, 200);
+
+  function bucketVazio() { return {seconds: 0, sessions: 0}; }
+  function bucketUsoVazio() {
+    return {input: 0, output: 0, cache: 0, engine: '', model: '', engines: [], models: []};
+  }
+  function normalizarBucket(raw) {
+    if (!ehObjetoB7(raw)) return bucketVazio();
+    return {seconds: inteiroStats(raw.seconds), sessions: inteiroStats(raw.sessions)};
+  }
+  function normalizarBucketUso(raw) {
+    if (!ehObjetoB7(raw)) return bucketUsoVazio();
+    return {
+      input: inteiroStats(raw.input), output: inteiroStats(raw.output), cache: inteiroStats(raw.cache),
+      engine: textoStats(raw.engine), model: textoStats(raw.model),
+      engines: Array.isArray(raw.engines) ? raw.engines.map((v) => textoStats(v)).filter(Boolean).slice(0, 20) : [],
+      models: Array.isArray(raw.models) ? raw.models.map((v) => textoStats(v)).filter(Boolean).slice(0, 20) : [],
+    };
+  }
+  function tentativaLimpa(raw) {
+    return {
+      question: textoStats(raw?.question, 4000),
+      attempt: textoStats(raw?.attempt, 4000),
+      correct: raw?.correct === true,
+      errorKind: typeof raw?.errorKind === 'string' ? raw.errorKind.slice(0, 120) : '',
+    };
+  }
+  function resumirTentativas(prompts) {
+    const porCurso = {};
+    for (const prompt of prompts) {
+      const curso = prompt.courseId || '';
+      porCurso[curso] = porCurso[curso] || {total: 0, attempts: 0, correct: 0, wrong: 0, byErrorKind: {}};
+      const balde = porCurso[curso];
+      balde.total++;
+      if (prompt.attempt) {
+        balde.attempts++;
+        if (prompt.correct) balde.correct++;
+        else {
+          balde.wrong++;
+          const kind = prompt.errorKind || 'semTipo';
+          balde.byErrorKind[kind] = (balde.byErrorKind[kind] || 0) + 1;
+        }
+      }
+    }
+    return {total: prompts.length, byCourse: porCurso};
+  }
+
+  function storeStatsVazio() {
+    return {
+      activity: {}, prompts: [], usage: {},
+      meta: {
+        createdAt: 0, activeAt: 0, resetAt: 0, frozen: false, beats: {}, boot: null,
+        timer: {running: false, idle: false, held: false, courseId: '', startedAt: 0, seconds: 0, lastSession: null},
+        seen: [], seenStable: [],
+      },
+    };
+  }
+
+  function normalizarStoreStats(bruto) {
+    const store = storeStatsVazio();
+    if (!ehObjetoB7(bruto)) return store;
+    if (ehObjetoB7(bruto.activity)) {
+      for (const [dia, cursos] of Object.entries(bruto.activity)) {
+        if (!/^\d+$/.test(dia) || !ehObjetoB7(cursos)) continue;
+        const balde = {};
+        for (const [curso, valor] of Object.entries(cursos)) balde[chaveStats(curso)] = normalizarBucket(valor);
+        store.activity[dia] = balde;
+      }
+    }
+    if (ehObjetoB7(bruto.usage)) {
+      for (const [dia, cursos] of Object.entries(bruto.usage)) {
+        if (!/^\d+$/.test(dia) || !ehObjetoB7(cursos)) continue;
+        const balde = {};
+        for (const [curso, valor] of Object.entries(cursos)) balde[chaveStats(curso)] = normalizarBucketUso(valor);
+        store.usage[dia] = balde;
+      }
+    }
+    if (Array.isArray(bruto.prompts)) {
+      for (const raw of bruto.prompts) {
+        if (!ehObjetoB7(raw)) continue;
+        store.prompts.push({
+          id: textoStats(raw.id, 200), day: inteiroStats(raw.day),
+          courseId: chaveStats(raw.courseId), engine: textoStats(raw.engine), model: textoStats(raw.model),
+          ...tentativaLimpa(raw),
+        });
+        if (store.prompts.length >= 5000) break;
+      }
+    }
+    if (ehObjetoB7(bruto.meta)) {
+      store.meta.createdAt = inteiroStats(bruto.meta.createdAt);
+      store.meta.activeAt = inteiroStats(bruto.meta.activeAt);
+      store.meta.resetAt = inteiroStats(bruto.meta.resetAt);
+      store.meta.frozen = bruto.meta.frozen === true;
+      if (ehObjetoB7(bruto.meta.beats)) {
+        for (const [curso, valor] of Object.entries(bruto.meta.beats)) {
+          store.meta.beats[chaveStats(curso)] = inteiroStats(valor);
+        }
+      }
+      if (ehObjetoB7(bruto.meta.boot)) {
+        store.meta.boot = {id: textoStats(bruto.meta.boot.id, 80), at: inteiroStats(bruto.meta.boot.at)};
+      }
+      if (ehObjetoB7(bruto.meta.timer)) {
+        const timer = bruto.meta.timer;
+        store.meta.timer = {
+          running: timer.running === true, idle: timer.idle === true, held: timer.held === true,
+          courseId: chaveStats(timer.courseId), startedAt: inteiroStats(timer.startedAt),
+          seconds: inteiroStats(timer.seconds),
+          lastSession: ehObjetoB7(timer.lastSession) ? {
+            seconds: inteiroStats(timer.lastSession.seconds), at: inteiroStats(timer.lastSession.at),
+            courseId: chaveStats(timer.lastSession.courseId), day: inteiroStats(timer.lastSession.day),
+          } : null,
+        };
+      }
+      if (Array.isArray(bruto.meta.seen)) store.meta.seen = bruto.meta.seen.map((v) => textoStats(v, 200)).filter(Boolean).slice(-2000);
+      if (Array.isArray(bruto.meta.seenStable)) {
+        store.meta.seenStable = bruto.meta.seenStable.filter((v) => typeof v === 'string' && /^[a-f0-9]{16}$/.test(v)).slice(-2000);
+      }
+    }
+    return store;
+  }
+
+  async function lerStoreStats() {
+    const bruto = await lerStore('study-stats.json', null);
+    return normalizarStoreStats(bruto);
+  }
+
+  async function gravarStoreStats(store) {
+    await gravarStore('study-stats.json', store);
+  }
+
+  async function semearStats(store) {
+    if (Object.keys(store.activity).length || store.prompts.length) return store;
+    const curso = deps.cursoAtual?.() || {};
+    const cid = curso.id || 'curso-b1';
+    const hojeMs = agora();
+    const diaMs = 24 * 60 * 60 * 1000;
+    for (let i = 0; i < 6; i++) {
+      const dia = diaLocalDe(hojeMs - i * diaMs);
+      store.activity[String(dia)] = {[cid]: {seconds: [1800, 2700, 1200, 3600, 900, 2400][i], sessions: 1 + (i % 3)}};
+      store.usage[String(dia)] = {[cid]: {
+        input: 12000 + i * 3000, output: 3000 + i * 700, cache: 800,
+        engine: 'opencode', model: 'fake-opencode', engines: ['opencode'], models: ['fake-opencode'],
+      }};
+    }
+    const tentativas = [
+      {question: 'Derivada de x^2?', attempt: '2x', correct: true, errorKind: ''},
+      {question: 'Teorema em [a, b]?', attempt: 'f(c) = 0', correct: true, errorKind: ''},
+      {question: 'Matriz diagonalizável?', attempt: 'autovalores distintos', correct: false, errorKind: 'misconception'},
+      {question: 'Valor de f(3) para f(x)=x^2?', attempt: '9', correct: true, errorKind: ''},
+    ];
+    tentativas.forEach((t, i) => {
+      store.prompts.push({
+        id: `semente-b7-${i}`, day: diaLocalDe(hojeMs - i * diaMs), courseId: cid,
+        engine: 'opencode', model: 'fake-opencode', ...t,
+      });
+    });
+    store.meta.createdAt = Math.floor((hojeMs - 6 * diaMs) / 1000);
+    store.meta.activeAt = Math.floor(hojeMs / 1000);
+    await gravarStoreStats(store);
+    return store;
+  }
+
+  async function studyStatsSummary(payload = {}) {
+    let store = await lerStoreStats();
+    store = await semearStats(store);
+    const at = agora();
+    const hoje = diaLocalDe(at);
+    const brutoPeriodo = payload.period;
+    const nomePeriodo = brutoPeriodo === 'all' || brutoPeriodo === 'tudo' || brutoPeriodo === 'todo' || brutoPeriodo === 0
+      ? 'all' : (brutoPeriodo === '30' || brutoPeriodo === 30 ? '30' : '7');
+    const periodoCore = nomePeriodo === 'all' ? {$: 'PeriodAll'} : (nomePeriodo === '30' ? {$: 'PeriodMonth'} : {$: 'PeriodWeek'});
+    const inicioJanela = Number(statsCore.windowStart(wholeNat(hoje), periodoCore));
+    const fimJanela = Number(statsCore.windowEnd(wholeNat(hoje), periodoCore));
+    const curso = deps.cursoAtual?.() || {};
+    const filtro = typeof payload.courseId === 'string' && payload.courseId ? payload.courseId : (curso.id || '');
+    const naJanela = (dia) => Boolean(statsCore.inPeriod(wholeNat(dia), wholeNat(hoje), periodoCore));
+    const baldes = new Map();
+    const tocar = (dia) => { if (!baldes.has(dia)) baldes.set(dia, {seconds: 0, sessions: 0}); };
+    for (const [diaBruto, cursos] of Object.entries(store.activity)) {
+      const dia = Number(diaBruto);
+      if (!naJanela(dia)) continue;
+      for (const [cid, balde] of Object.entries(cursos)) {
+        if (filtro && filtro !== cid) continue;
+        tocar(dia);
+        const entrada = baldes.get(dia);
+        entrada.seconds += balde.seconds;
+        entrada.sessions += balde.sessions;
+      }
+    }
+    const promptsPorDia = new Map();
+    const promptsPorCurso = new Map();
+    let promptsTotal = 0;
+    const tentativas = [];
+    const porCursoTent = new Map();
+    for (const prompt of store.prompts) {
+      if (!naJanela(prompt.day)) continue;
+      if (filtro && prompt.courseId !== filtro) continue;
+      promptsTotal++;
+      tocar(prompt.day);
+      promptsPorDia.set(prompt.day, (promptsPorDia.get(prompt.day) || 0) + 1);
+      promptsPorCurso.set(prompt.courseId, (promptsPorCurso.get(prompt.courseId) || 0) + 1);
+      if (prompt.attempt) {
+        tentativas.push(prompt);
+        porCursoTent.set(prompt.courseId, (porCursoTent.get(prompt.courseId) || 0) + 1);
+      }
+    }
+    let usoCore = statsCore.usageEmpty();
+    const tokenDe = (n) => ({$: 'TokenCount', available: Number.isFinite(n), count: wholeNat(n || 0)});
+    const motores = new Set();
+    const modelos = new Set();
+    for (const [diaBruto, cursos] of Object.entries(store.usage)) {
+      const dia = Number(diaBruto);
+      if (!naJanela(dia)) continue;
+      tocar(dia);
+      for (const [cid, balde] of Object.entries(cursos)) {
+        if (filtro && filtro !== cid) continue;
+        for (const rotulo of balde.engines.length ? balde.engines : (balde.engine ? [balde.engine] : [])) motores.add(rotulo);
+        for (const rotulo of balde.models.length ? balde.models : (balde.model ? [balde.model] : [])) modelos.add(rotulo);
+        usoCore = statsCore.usageAdd(usoCore, {
+          $: 'StatsUsage', input: tokenDe(balde.input), output: tokenDe(balde.output), cache: tokenDe(balde.cache),
+        });
+      }
+    }
+    const rotuloDiaSemana = (dia) => textoBend(statsCore.weekdayLabel(new Date(dia * 86400000).getUTCDay()));
+    const series = [];
+    if (nomePeriodo === 'all') {
+      const dias = [...baldes.keys()].sort((a, b) => a - b).slice(-Number(statsCore.maxHistoryDays()));
+      for (const dia of dias) {
+        const entrada = baldes.get(dia);
+        series.push({day: dia, weekday: rotuloDiaSemana(dia), seconds: entrada.seconds, sessions: entrada.sessions, prompts: promptsPorDia.get(dia) || 0});
+      }
+    } else {
+      for (let dia = inicioJanela; dia <= fimJanela; dia++) {
+        const entrada = baldes.get(dia);
+        series.push({
+          day: dia, weekday: rotuloDiaSemana(dia),
+          seconds: entrada ? entrada.seconds : 0, sessions: entrada ? entrada.sessions : 0,
+          prompts: promptsPorDia.get(dia) || 0,
+        });
+      }
+    }
+    for (const dia of series) {
+      dia.secondsLabel = textoBend(statsCore.durationLabel(wholeNat(dia.seconds)));
+      dia.minutes = Math.round(dia.seconds / 60);
+    }
+    const totais = series.reduce((acc, dia) => ({
+      seconds: acc.seconds + dia.seconds, sessions: acc.sessions + dia.sessions, prompts: acc.prompts + dia.prompts,
+    }), {seconds: 0, sessions: 0, prompts: 0});
+    totais.prompts = promptsTotal;
+    totais.attempts = tentativas.length;
+    const porExercicio = new Map();
+    for (const prompt of tentativas) {
+      const chave = prompt.question || '';
+      if (!chave) continue;
+      porExercicio.set(chave, (porExercicio.get(chave) || 0) + 1);
+    }
+    const exercicios = [...porExercicio.entries()].map(([exercise, attempts]) => ({exercise, attempts}));
+    const segundosPorCurso = new Map();
+    for (const [diaBruto, cursos] of Object.entries(store.activity)) {
+      if (!naJanela(Number(diaBruto))) continue;
+      for (const [cid, balde] of Object.entries(cursos)) {
+        if (filtro && filtro !== cid) continue;
+        const entrada = segundosPorCurso.get(cid) || {seconds: 0, sessions: 0};
+        entrada.seconds += balde.seconds;
+        entrada.sessions += balde.sessions;
+        segundosPorCurso.set(cid, entrada);
+      }
+    }
+    const cursos = [];
+    for (const [cid, entrada] of segundosPorCurso) {
+      cursos.push({
+        courseId: cid, seconds: entrada.seconds,
+        secondsLabel: textoBend(statsCore.durationLabel(wholeNat(entrada.seconds))),
+        sessions: entrada.sessions, prompts: promptsPorCurso.get(cid) || 0,
+        attempts: porCursoTent.get(cid) || 0,
+      });
+    }
+    for (const [cid, prompts] of promptsPorCurso) {
+      if (!segundosPorCurso.has(cid)) {
+        cursos.push({courseId: cid, seconds: 0, secondsLabel: textoBend(statsCore.durationLabel(0)), sessions: 0, prompts, attempts: porCursoTent.get(cid) || 0});
+      }
+    }
+    cursos.sort((a, b) => (b.seconds - a.seconds) || a.courseId.localeCompare(b.courseId));
+    let revisaoResumo = {errei: 0, dificil: 0, bom: 0, facil: 0, total: 0};
+    try {
+      const agenda = await lerAgendaStore();
+      const chaves = filtro ? [filtro] : Object.keys(agenda.courses);
+      for (const chave of chaves) {
+        for (const item of agenda.courses[chave]?.items || []) {
+          if (item.lastResult === 'errei') revisaoResumo.errei++;
+          else if (item.lastResult === 'dificil') revisaoResumo.dificil++;
+          else if (item.lastResult === 'bom') revisaoResumo.bom++;
+          else if (item.lastResult === 'facil') revisaoResumo.facil++;
+          if (item.lastResult) revisaoResumo.total++;
+        }
+      }
+    } catch { /* agenda ausente: bloco zerado, como no host sem Caderno */ }
+    const timer = {...store.meta.timer};
+    if (timer.running && timer.startedAt) {
+      timer.elapsedSeconds = Math.max(0, Math.floor((at - timer.startedAt) / 1000)) + (timer.seconds || 0);
+    }
+    return {
+      period: nomePeriodo,
+      periodLabel: textoBend(statsCore.periodTitle(periodoCore)),
+      today: hoje,
+      windowStart: inicioJanela,
+      windowEnd: fimJanela,
+      range: null,
+      series,
+      totals: totais,
+      labels: {
+        active: textoBend(statsCore.durationLabel(wholeNat(totais.seconds))),
+        sessions: textoBend(statsCore.countLabel(wholeNat(totais.sessions))),
+        prompts: textoBend(statsCore.countLabel(wholeNat(totais.prompts))),
+        input: textoBend(statsCore.tokenLabel(usoCore.input)),
+        output: textoBend(statsCore.tokenLabel(usoCore.output)),
+        cache: textoBend(statsCore.tokenLabel(usoCore.cache)),
+      },
+      courses: cursos,
+      attempts: exercicios,
+      review: revisaoResumo,
+      usage: {
+        input: usoCore.input?.available ? Number(usoCore.input.count) : 0,
+        output: usoCore.output?.available ? Number(usoCore.output.count) : 0,
+        cache: usoCore.cache?.available ? Number(usoCore.cache.count) : 0,
+      },
+      engines: [...motores].sort(),
+      models: [...modelos].sort(),
+      timer,
+      recordedSince: store.meta.createdAt || 0,
+      resetAt: store.meta.resetAt || 0,
+      generatedAt: at,
+    };
+  }
+
+  async function studyStatsControl(payload = {}) {
+    const store = await lerStoreStats();
+    const acao = payload.action || payload.kind;
+    const curso = deps.cursoAtual?.() || {};
+    const timer = store.meta.timer;
+    if (acao === 'start') {
+      timer.running = true;
+      timer.courseId = chaveStats(payload.courseId || curso.id);
+      timer.startedAt = agora();
+    } else if (acao === 'stop') {
+      if (timer.running && timer.startedAt) {
+        const segundos = Math.max(0, Math.floor((agora() - timer.startedAt) / 1000));
+        timer.seconds += segundos;
+        timer.lastSession = {
+          seconds: segundos, at: agora(), courseId: timer.courseId, day: diaLocalDe(agora()),
+        };
+      }
+      timer.running = false;
+      timer.startedAt = 0;
+    }
+    await gravarStoreStats(store);
+    return {...timer};
+  }
+
+  async function studyStatsReset() {
+    const store = storeStatsVazio();
+    store.meta.resetAt = Math.floor(agora() / 1000);
+    await gravarStoreStats(store);
+    return studyStatsSummary({});
+  }
+
+  async function studyStatsEvent(payload = {}) {
+    const kind = payload.kind;
+    if (kind !== 'activity') return {ok: true};
+    const store = await lerStoreStats();
+    const curso = deps.cursoAtual?.() || {};
+    const cid = chaveStats(payload.courseId || curso.id);
+    if (!cid) return {ok: true};
+    const at = agora();
+    const dia = diaLocalDe(at);
+    const ultimo = store.meta.beats[cid] || 0;
+    const delta = ultimo ? Math.min(Math.max(0, Math.floor((at - ultimo) / 1000)), 300) : 0;
+    store.meta.beats[cid] = at;
+    if (store.meta.boot?.id !== BOOT_ESTUDO.id) store.meta.boot = {...BOOT_ESTUDO};
+    if (delta > 0) {
+      const chaveDia = String(dia);
+      if (!ehObjetoB7(store.activity[chaveDia])) store.activity[chaveDia] = {};
+      const balde = store.activity[chaveDia][cid] || bucketVazio();
+      store.activity[chaveDia][cid] = {seconds: balde.seconds + delta, sessions: balde.sessions};
+    }
+    await gravarStoreStats(store);
+    return {ok: true};
+  }
+
+  /* ---- rodada sem dicas (porta de no-hints-host.cjs) ---- */
+
+  const QUESTOES_SINTESE = [
+    'Questão 1 (simulado sintético B.7): seja f contínua em [a, b]. O que o teorema garante?',
+    'Questão 2 (simulado sintético B.7): calcule a derivada de x^2.',
+    'Questão 3 (simulado sintético B.7): quando uma matriz é diagonalizável?',
+  ];
+
+  async function lerRodada() {
+    const bruto = await lerStore('exam-rounds.json', null);
+    return ehObjetoB7(bruto) ? bruto : null;
+  }
+
+  async function gravarRodada(registro) {
+    await gravarStore('exam-rounds.json', registro);
+  }
+
+  function visaoRodada(registro) {
+    if (!registro) return null;
+    const tentativa = {$: `Rodada.${registro.phase}`};
+    return {
+      phase: registro.phase, exam: registro.exam, pdf: registro.pdf,
+      captures: registro.captures, questions: registro.questions,
+      grade: noHintsCore.gabaritoPermitido(tentativa) ? registro.grade : undefined,
+    };
+  }
+
+  async function examRound(action) {
+    const curso = deps.cursoAtual?.() || {};
+    const sessao = deps.sessaoAtual?.() || {};
+    const chave = sha1Hex(JSON.stringify([curso.id, sessao.sessionId || ''])).slice(0, 16);
+    void chave;
+    let registro = await lerRodada();
+    if (!registro && action === 'generate') {
+      const plano0 = deps.planoAtual?.() || {exams: []};
+      const primeira = (plano0.exams || [])[0];
+      if (primeira) {
+        registro = {phase: 'Tentando', exam: primeira};
+        await gravarRodada(registro);
+      }
+    }
+    if (!registro || action === 'view') return visaoRodada(registro);
+    const plano = deps.planoAtual?.() || {exams: []};
+    const disponivel = () => {
+      const prova = (plano.exams || []).find((e) => e.id === registro?.exam?.id);
+      if (!curso.id || !prova) throw new Error(MSG.examUnavailable);
+      return prova;
+    };
+    if (action === 'generate' && registro.phase === 'Tentando' && !registro.pdf) {
+      disponivel();
+      const pdf = deps.pdfPartida?.() || '';
+      registro = {
+        ...registro, questions: [...QUESTOES_SINTESE],
+        pdf: {path: pdf, name: pdf.split('/').pop() || 'simulado.pdf'},
+      };
+      await gravarRodada(registro);
+    } else if (action === 'open' && registro.pdf) {
+      if (deps.abrirPdf) await deps.abrirPdf(registro.pdf.path);
+    } else if (action === 'capture' && registro.phase === 'Tentando' && registro.pdf) {
+      if (!deps.capturarTela) throw new Error(MSG.examCaptureUnavailable);
+      const shot = await deps.capturarTela();
+      if (!shot?.dataUrl) throw new Error(MSG.examCaptureMissing);
+      const captures = [...(registro.captures || []), shot.dataUrl];
+      registro = {...registro, captures};
+      await gravarRodada(registro);
+    } else if (action === 'abandon' && registro.phase === 'Tentando') {
+      registro = {phase: 'Abandonada', exam: registro.exam};
+      await gravarRodada(registro);
+    } else if (action === 'submit' && registro.phase === 'Tentando') {
+      const tentativa = {$: `Rodada.${registro.phase}`};
+      void tentativa;
+      const next = noHintsCore.entregar({$: 'Rodada.Tentando'}, !!(registro.pdf && (registro.captures || []).length));
+      if (!noHintsCore.gabaritoPermitido(next)) throw new Error(MSG.examCaptureMissing);
+      registro = {...registro, phase: 'Entregue'};
+      await gravarRodada(registro);
+    } else if (action === 'grade' && noHintsCore.gabaritoPermitido({$: `Rodada.${registro.phase}`}) && !registro.grade) {
+      const bruto = deps.coletarTutor ? await deps.coletarTutor({questions: registro.questions, key: registro.key || []}) : '';
+      let grade = null;
+      try {
+        const texto = String(bruto || '').trim().replace(/^```(?:json)?\s*\n?/i, '').replace(/\n?```$/, '');
+        const valor = JSON.parse(texto);
+        if (Array.isArray(valor)) grade = valor;
+      } catch { /* o fake não devolve gabarito em JSON: o erro abaixo é o do host */ }
+      if (!grade) throw new Error('exam.round.gradeUnavailable: gabarito do tutor fake indisponível (DECISÃO B.7 nº 4).');
+      registro = {...registro, grade};
+      await gravarRodada(registro);
+    }
+    return visaoRodada(registro);
+  }
+
+  async function abrirRodada(examId) {
+    const plano = deps.planoAtual?.() || {exams: []};
+    const prova = (plano.exams || []).find((e) => e.id === examId);
+    if (!prova) throw new Error(MSG.examUnavailable);
+    const registro = {phase: 'Tentando', exam: prova};
+    await gravarRodada(registro);
+    return visaoRodada(registro);
+  }
+
+  /* ---- notas do curso: porta de course-notes.cjs ---- */
+
+  async function semearNotasCurso() {
+    const lista = await invoke('casca_curso_notas_listar').catch(() => []);
+    if (lista?.length) return lista;
+    const base = deps.cursoAtual?.() || {};
+    const pasta = base.pastaCurso || '';
+    const tituloPasta = pasta.split('/').filter(Boolean).pop() || 'Curso';
+    const criar = async (titulo, conteudo) => {
+      await invoke('casca_curso_notas_criar', {rel: `Notas/${titulo}.md`, conteudo}).catch(() => null);
+    };
+    await criar('Aula 1 — funções', `# ${tituloPasta}\n\nFunções contínuas, limites e o teorema do valor intermediário.\n\n- Rever o enunciado.\n- Fazer os exercícios 1.2 e 2.1 do livro sintético.\n`);
+    await criar('Aula 2 — derivadas', `# Derivadas\n\nRegra da cadeia e derivada de x^2.\n\nDificuldade: identificar a composta.\n`);
+    return invoke('casca_curso_notas_listar').catch(() => []);
+  }
+
+  async function courseNotesList() {
+    const lista = await semearNotasCurso();
+    return (lista || []).map((n) => ({rel: n.rel, title: n.title, mtime: n.mtime}));
+  }
+
+  async function courseNotesRead(rel) {
+    const nota = await invoke('casca_curso_notas_ler', {rel});
+    return {
+      title: nota.title, rel: nota.rel, path: nota.path, displayPath: nota.displayPath,
+      content: nota.content, mtime: nota.mtime, revision: nota.revision,
+    };
+  }
+
+  async function courseNotesWrite(rel, conteudo, mtime, revision) {
+    try {
+      const nota = await invoke('casca_curso_notas_gravar', {rel, conteudo, mtime: mtime ?? null, revisao: revision ?? null});
+      return {title: nota.title, rel: nota.rel, mtime: nota.mtime, revision: nota.revision};
+    } catch (e) {
+      const msg = String(e?.message || e);
+      if (msg.startsWith('NOTA_MUDOU')) throw new Error('note.error.changed');
+      if (msg.startsWith('NOTA_CONTEUDO')) throw new Error('note.error.badContent');
+      if (msg.startsWith('NOTA_CAMINHO') || msg.startsWith('NOTA_EXISTE')) throw new Error('note.error.badPath');
+      throw e;
+    }
+  }
+
+  async function courseNotesReveal(rel) {
+    await invoke('casca_curso_revelar', {rel});
+    return undefined;
+  }
+
+  async function courseNotesObsidian() {
+    return invoke('casca_curso_obsidian').catch(() => false);
+  }
+
+  async function courseNotesOpenObsidian(rel) {
+    await invoke('casca_curso_abrir_obsidian', {rel});
+    return undefined;
+  }
+
+  function planoSemeado(pdfPartida = '') {
+    const hoje = new Date(agora());
+    const iso = (dias) => {
+      const d = new Date(hoje.getTime() + dias * 24 * 60 * 60 * 1000);
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${d.getFullYear()}-${mm}-${dd}`;
+    };
+    return {
+      tasks: [
+        {id: 'tarefa-b7-1', text: 'Ler o capítulo 1 do livro sintético', done: true, pdf: pdfPartida || '', page: 1},
+        {id: 'tarefa-b7-2', text: 'Fazer o exercício 1.2 (f(3))', done: false, pdf: pdfPartida || '', page: 3},
+        {id: 'tarefa-b7-3', text: 'Revisar limites e continuidade', done: false, pdf: pdfPartida || '', page: 2},
+      ],
+      notes: 'Plano sintético da prova B.7.',
+      exams: [{id: 'prova-b7-1', date: iso(3), name: 'Simulado sintético B.7'}],
+      examDismissedOn: '',
+    };
+  }
+
+  const metodos = {
+    studyNotesRead,
+    studyNotesSave,
+    studyNotesUndo,
+    studyReviewToday,
+    studyReviewGrade,
+    studyReviewKind,
+    reviewSave: (payload) => reviewSaveOp(payload || {}),
+    reviewDraft,
+    reviewDraftCancel: async () => undefined,
+    reviewProposalRespond,
+    reviewRemove: async (payload) => reviewRemoveCourseNote((deps.cursoAtual?.() || {}).id, payload || {}),
+    reviewUndoRemoved,
+    studySearch,
+    studySearchCatalog,
+    studySearchResolve,
+    studySearchOpen,
+    studyStatsSummary,
+    studyStatsControl,
+    studyStatsReset,
+    studyStatsEvent,
+    examRound,
+    courseNotesList,
+    courseNotesRead,
+    courseNotesWrite,
+    courseNotesReveal,
+    courseNotesObsidian,
+    courseNotesOpenObsidian,
+  };
+
+  return {
+    metodos,
+    registrar(registrarReal, registrarChamada, stubNomeado) {
+      void registrarChamada;
+      for (const nome of [
+        'studyNotesRead', 'studyNotesSave', 'studyNotesUndo',
+        'studyReviewToday', 'studyReviewGrade', 'studyReviewKind',
+        'reviewSave', 'reviewDraft', 'reviewDraftCancel', 'reviewProposalRespond',
+        'reviewRemove', 'reviewUndoRemoved',
+        'studySearch', 'studySearchCatalog', 'studySearchResolve', 'studySearchOpen',
+        'studyStatsSummary', 'studyStatsControl', 'studyStatsReset', 'studyStatsEvent',
+        'examRound',
+        'courseNotesList', 'courseNotesRead', 'courseNotesWrite',
+        'courseNotesReveal', 'courseNotesObsidian', 'courseNotesOpenObsidian',
+      ]) registrarReal(nome, 'B.7');
+      void stubNomeado;
+    },
+    planoSemeado,
+    salvarItemReview: (courseId, item) => reviewSaveOp({courseId, mode: 'add', item}),
+    abrirRodada,
+    lerItensReview,
+    sincronizarAgenda,
+    corpusBusca,
+    studySearch,
+    _refsBusca: refsBusca,
+  };
+}
+
+export {criarMetodosEstudo, sha1Hex};

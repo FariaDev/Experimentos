@@ -16,6 +16,9 @@ import {assinarMenuCheckConferir, criarMetodosConferir} from './conferir-shim.mj
 import {criarMetodosAtalhos} from './atalhos-shim.mjs';
 import {criarMetodosConfig} from './config-metodos.mjs';
 import {criarMetodosProvedores} from './provedores-shim.mjs';
+import {criarMetodosLivros} from './livros-shim.mjs';
+import {criarMetodosEstudo} from './estudo-shim.mjs';
+import {criarMetodosCartaoAtividades} from './cartao-atividades-shim.mjs';
 
 const parametros = new URLSearchParams(location.search);
 let idioma = parametros.get('lang') === 'en' ? 'en' : 'pt-BR';
@@ -148,6 +151,21 @@ function estadoSintetico() {
  * @param {string | null} pdfPartida
  * @param {{ligado: boolean, binario: string}} [fatosTutor] tutor fake da config do Rust
  */
+/* B.7 (DECISÃO B.7 nº 8): plano sintético semeado quando o estado não tem
+   plano ou tem o plano vazio que o renderer persiste no primeiro boot;
+   plano com conteúdo nunca é substituído. Vale para o legado (dadosIniciais)
+   e para a config real (enriquecerB7), que não passa por dadosIniciais. */
+function semearPlanoSeVazio(estado, pdfPartida = '') {
+  const planoSalvo = estado.studyPlan;
+  const planoVazio = !planoSalvo
+    || (!Array.isArray(planoSalvo.tasks) || planoSalvo.tasks.length === 0)
+      && !String(planoSalvo.notes || '').trim()
+      && (!Array.isArray(planoSalvo.exams) || planoSalvo.exams.length === 0);
+  if (planoVazio) {
+    estado.studyPlan = obterEstudoB7().planoSemeado(pdfPartida);
+  }
+}
+
 function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: false, binario: ''}) {
   const curso = {kind: 'course', id: 'curso-b1', name: 'Estudo (B.1)', path: '', color: '#graphite'};
   const config = {
@@ -160,6 +178,7 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
     platform: 'darwin',
   };
   const estado = estadoSalvo ?? estadoSintetico();
+  semearPlanoSeVazio(estado, pdfPartida || '');
   const pdfsSalvos = /** @type {any[]} */ (Array.isArray(estado.pdfs) ? estado.pdfs : []);
   if (pdfPartida && !pdfsSalvos[0]?.path) {
     estado.pdfs = [
@@ -485,6 +504,222 @@ const metodosProvedoresB6 = criarMetodosProvedores({
   },
 });
 
+
+/* ---- Livros/estudo/cartões/atividades (B.7): fiação ---- */
+
+/** Texto novo do tutor fake: posta a pergunta e lê a última resposta. */
+async function coletarTextoTutor(pergunta) {
+  if (!tutorLigado()) {
+    throw new Error(`coletarTutor: recebido pedido sem tutor ligado; esperado tutor fake ligado (SUMMA_NATIVO_TUTOR_FAKE=1).`);
+  }
+  await garantirTutor();
+  await tutorHttp('POST', '/api/session', {id: SESSAO_TUTOR}).catch(() => null);
+  const textoDe = (carga) => {
+    const achados = [];
+    const visitar = (valor, papel) => {
+      if (Array.isArray(valor)) { valor.forEach((item) => visitar(item, papel)); return; }
+      if (!valor || typeof valor !== 'object') return;
+      const papelAqui = valor.info?.role || valor.role || papel;
+      if (Array.isArray(valor.parts)) {
+        for (const parte of valor.parts) {
+          if (parte?.type === 'text' && typeof parte.text === 'string' && papelAqui === 'assistant') achados.push(parte.text);
+        }
+      }
+      if (typeof valor.text === 'string' && papelAqui === 'assistant') achados.push(valor.text);
+      for (const sub of Object.values(valor)) visitar(sub, papelAqui);
+    };
+    visitar(carga, '');
+    return achados.length ? achados[achados.length - 1] : '';
+  };
+  const antes = textoDe((await tutorHttp('GET', `/api/session/${SESSAO_TUTOR}/message?limit=50&order=desc`).catch(() => null))?.payload);
+  await tutorHttp('POST', `/api/session/${SESSAO_TUTOR}/message`, {
+    parts: [{type: 'text', text: String(pergunta || '')}],
+  });
+  for (let tentativa = 0; tentativa < 40; tentativa++) {
+    const resposta = await tutorHttp('GET', `/api/session/${SESSAO_TUTOR}/message?limit=50&order=desc`).catch(() => null);
+    const texto = textoDe(resposta?.payload);
+    if (texto && texto !== antes) return texto;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  throw new Error('coletarTutor: o tutor fake não respondeu em 8 s; esperado texto da resposta.');
+}
+
+function sessaoB7() {
+  return tutorLigado() ? DESCRITOR_TUTOR : (typeof estadoEmMemoria.session === 'string' && estadoEmMemoria.session ? estadoEmMemoria.session : 'sessao-b7');
+}
+
+function nucleosB7() {
+  return globalThis.__summaB7 || {nucleos: {}, ajudantes: {}};
+}
+
+/** @type {string[]} */
+let caminhosLivroB7 = [];
+
+function caminhosAutorizadosB7() {
+  const lista = [...caminhosLivroB7];
+  if (configCasca?.pdf) lista.push(configCasca.pdf);
+  return lista;
+}
+
+let estudoB7 = null;
+let livrosB7 = null;
+let cartaoB7 = null;
+
+function obterEstudoB7() {
+  if (estudoB7) return estudoB7;
+  const {nucleos, ajudantes} = nucleosB7();
+  estudoB7 = criarMetodosEstudo({
+    invoke, nucleos, ajudantes,
+    agora: () => Date.now(),
+    cursoAtual: () => ({id: 'curso-b1', name: 'Estudo (B.1)', pastaCurso: ''}),
+    sessaoAtual: () => ({sessionId: sessaoB7(), conversationId: sessaoB7()}),
+    planoAtual: () => estadoEmMemoria.studyPlan || {tasks: [], notes: '', exams: [], examDismissedOn: ''},
+    pdfPartida: () => configCasca?.pdf || '',
+    coletarTutor: async (pedido) => coletarTextoTutor(typeof pedido === 'string' ? pedido : JSON.stringify(pedido)),
+    caminhosAutorizados: caminhosAutorizadosB7,
+    livrosIds: async () => {
+      const ids = await obterLivrosB7().garantirLivroSemeado();
+      caminhosLivroB7 = ids.map((id) => `livro:${id}`);
+      return ids;
+    },
+    lerIndiceLivroTexto: async () => {
+      const ids = await obterLivrosB7().garantirLivroSemeado();
+      caminhosLivroB7 = ids.map((id) => `livro:${id}`);
+      const blocos = [];
+      for (const id of ids) {
+        const bruto = await obterLivrosB7().lerIndiceBruto(id);
+        const secoes = Array.isArray(bruto.secoes) ? bruto.secoes : [];
+        for (const bloco of bruto.blocos || []) {
+          if (!bloco.texto) continue;
+          const secao = [...secoes].reverse().find((s) => s.pagina <= bloco.pagina);
+          blocos.push({
+            titulo: secao?.titulo || bruto.titulo || 'Livro sintético B.7',
+            texto: bloco.texto, pagina: bloco.pagina,
+            ref: {livroId: id, pagina: bloco.pagina, passo: bloco.passo, name: bruto.titulo || ''},
+          });
+        }
+      }
+      return blocos;
+    },
+    dadosIniciais: () => null,
+    abrirPdf: async () => { registrarReal('examRound.abrirPdf', 'pdf de partida sintético'); },
+    capturarTela: async () => {
+      throw new Error('exam.round.captureUnavailable: captura de tela indisponível na prova B.7 (DECISÃO B.7 nº 4).');
+    },
+  });
+  estudoB7.registrar(registrarReal, registrarChamada, stubNomeado);
+  return estudoB7;
+}
+
+function obterLivrosB7() {
+  if (livrosB7) return livrosB7;
+  const {nucleos, ajudantes} = nucleosB7();
+  livrosB7 = criarMetodosLivros({
+    invoke, nucleos, ajudantes,
+    coletarTutor: async (pedido) => coletarTextoTutor(String(pedido?.text || pedido?.texto || '')),
+    enviarTextoTutor: async (turno) => coletarTextoTutor(String(turno?.text || turno?.texto || '')),
+    pararTutor: async () => { registrarChamada('livrosTutorParar', 'fake B.3 sem cancelamento de turno'); },
+    emitirTutorLivro: (id, estado) => dispararOuvintes('onLivrosTutor', {id, estado}),
+    escolherPdf: async () => {
+      try { return await invoke('casca_abrir_pdf'); } catch { return null; }
+    },
+    lerItensLivro: async (id) => (await obterEstudoB7().lerItensReview('curso-b1')).filter((item) => item.ref?.path === `livro:${id}`),
+    registrarNoCadernoLivro: async (id, exercicio, _estado, errada) => {
+      await obterEstudoB7().salvarItemReview('curso-b1', {
+        question: exercicio?.enunciado || exercicio?.question || '',
+        attempt: errada?.text || '',
+        solution: exercicio?.resposta || exercicio?.respostaCorreta || '',
+        difficulty: '',
+        ref: {name: 'Livro sintético B.7', page: exercicio?.pagina || 1, path: `livro:${id}`},
+      });
+      return true;
+    },
+    reviewSaveLivro: async (_id, item) => obterEstudoB7().salvarItemReview('curso-b1', item),
+    revisaoAtual: async () => {
+      const itens = await obterEstudoB7().lerItensReview('curso-b1');
+      return {count: itens.length, total: itens.length};
+    },
+  });
+  livrosB7.registrar(registrarReal, registrarChamada, stubNomeado);
+  return livrosB7;
+}
+
+function obterCartaoB7() {
+  if (cartaoB7) return cartaoB7;
+  const {nucleos, ajudantes} = nucleosB7();
+  cartaoB7 = criarMetodosCartaoAtividades({
+    invoke, nucleos, ajudantes,
+    agora: () => Date.now(),
+    sessaoAtual: () => ({sessionId: sessaoB7(), conversationId: sessaoB7()}),
+    cursoAtual: () => ({id: 'curso-b1', name: 'Estudo (B.1)'}),
+    enviarTextoTutor: async (texto) => { await coletarTextoTutor(texto); return {sent: true, streaming: false}; },
+    gravarNotaCurso: async (titulo, conteudo) => {
+      let ultimoErro = null;
+      for (const sufixo of ['', ' 2', ' 3']) {
+        try {
+          return await invoke('casca_curso_notas_criar', {rel: `Notas/${titulo}${sufixo}.md`, conteudo});
+        } catch (erro) { ultimoErro = erro; }
+      }
+      throw ultimoErro;
+    },
+    temaAtual: () => (typeof document !== 'undefined' ? document.documentElement?.dataset?.theme : '') || estadoEmMemoria.theme || 'system',
+  });
+  cartaoB7.registrar(registrarReal, () => {});
+  return cartaoB7;
+}
+
+/** Delegados preguiçosos: a fábrica (e os núcleos) só nascem na 1ª chamada. */
+function delegarB7(obter, nomes) {
+  const grupo = {};
+  for (const nome of nomes) {
+    grupo[nome] = async (...args) => {
+      registrarReal(nome, args[0] === undefined ? 'B.7' : args[0]);
+      return obter().metodos[nome](...args);
+    };
+  }
+  return grupo;
+}
+
+const NOMES_LIVROS_B7 = [
+  'livrosListar', 'livrosImportar', 'livrosImportarArxiv', 'livrosConfirmar', 'livrosAbrir',
+  'livrosSalvarLeitura', 'livrosCorrigirBlocos', 'livrosMarcas', 'livrosMarcar', 'livrosExercicio',
+  'livrosQuizAbrir', 'livrosQuizConcluir', 'livrosQuizDispensar', 'livrosProvaAbrir', 'livrosProvaConcluir',
+  'livrosTutorAbrir', 'livrosTutorEnviar', 'livrosTutorParar', 'livrosTutorSelecao',
+];
+const NOMES_ESTUDO_B7 = [
+  'studyNotesRead', 'studyNotesSave', 'studyNotesUndo',
+  'studyReviewToday', 'studyReviewGrade', 'studyReviewKind',
+  'reviewSave', 'reviewDraft', 'reviewDraftCancel', 'reviewProposalRespond', 'reviewRemove', 'reviewUndoRemoved',
+  'studySearch', 'studySearchCatalog', 'studySearchResolve', 'studySearchOpen',
+  'studyStatsSummary', 'studyStatsControl', 'studyStatsReset', 'studyStatsEvent',
+  'examRound',
+  'courseNotesList', 'courseNotesRead', 'courseNotesWrite',
+  'courseNotesReveal', 'courseNotesObsidian', 'courseNotesOpenObsidian',
+];
+const NOMES_CARTAO_B7 = [
+  'activityList', 'activityRead', 'activityStateGet', 'activityStateSave', 'activityScope', 'activityColumn', 'activityPublishPreview',
+  'cardAnswer', 'cardDraft', 'cardDismiss', 'cardConclude', 'cardSaveNote', 'cardList',
+];
+
+const delegadosLivrosB7 = delegarB7(obterLivrosB7, NOMES_LIVROS_B7);
+const delegadosEstudoB7 = delegarB7(obterEstudoB7, NOMES_ESTUDO_B7);
+const delegadosCartaoB7 = delegarB7(obterCartaoB7, NOMES_CARTAO_B7);
+
+/** Enriquece os dados iniciais com Caderno/cartões isolados (B.7); falha por
+    item não derruba o boot (o log nomeia). */
+async function enriquecerB7(dados) {
+  if (dados.state) semearPlanoSeVazio(dados.state, dados.state.pdfs?.[0]?.path || '');
+  try {
+    dados.review = await obterEstudoB7().lerItensReview(dados.courseId || 'curso-b1');
+  } catch (erro) {
+    registrarChamada('init.review', `Caderno isolado indisponível: ${erro}`);
+  }
+  try {
+    dados.cards = await obterCartaoB7().metodos.cardList();
+  } catch { /* sem sessão de cartões: lista vazia, como no boot sem conversa */ }
+  return dados;
+}
+
 /** @type {any} */
 const deskReal = {
   initialLanguage: idioma,
@@ -500,7 +735,7 @@ const deskReal = {
         if (temaParam === 'claro' || temaParam === 'escuro') estadoEmMemoria.theme = temaEstado;
       }
       aplicarGlobalConferirSalvo();
-      return metodosConfig.construirDadosIniciais();
+      return enriquecerB7(await metodosConfig.construirDadosIniciais());
     } catch (erro) {
       registrarChamada('init', `falha casca_config: ${erro}`);
       return dadosIniciais(estadoEmMemoria);
@@ -645,6 +880,18 @@ const deskReal = {
   ...metodosAtalhosB6,
   /* Provedores/cofre (B.6): chave Zen, login OAuth, sonda. */
   ...metodosProvedoresB6,
+  /* Livros/estudo/cartões/atividades (B.7): delegados preguiçosos. */
+  ...delegadosLivrosB7,
+  ...delegadosEstudoB7,
+  ...delegadosCartaoB7,
+  onActivity: (/** @type {any} */ fn) => {
+    registrarReal('onActivity', 'ouvindo (B.7)');
+    return typeof fn === 'function' ? obterCartaoB7().assinarAtividade(fn) : () => {};
+  },
+  onCard: (/** @type {any} */ fn) => {
+    registrarReal('onCard', 'ouvindo (B.7)');
+    return typeof fn === 'function' ? obterCartaoB7().assinarCartao(fn) : () => {};
+  },
   components: async () => ({}),
   updateStatus: async () => stubNomeado('updateStatus')(),
 };
@@ -665,12 +912,12 @@ for (const canal of [
   'onMenuGeogebra',
   'onMenuStop', 'onMenuChatToggle', 'onMenuHelp', 'onMenuPalette', 'onMenuSettings',
   'onMenuAbout', 'onUpdateAvailable', 'onUpdateProgress', 'onOpenCodeInstallProgress',
-  'onPhoneEvent', 'onTutorMaterial', 'onCard', 'onActivity', 'onSidechatEvent',
-  'onLinkConfirm', 'onLivrosProgresso', 'onLivrosTutor',
+  'onPhoneEvent', 'onTutorMaterial', 'onSidechatEvent',
+  'onLinkConfirm', 'onLivrosProgresso',
 ]) {
   deskReal[canal] = registrarOuvinte(canal);
 }
-for (const canal of ['onGgbOpen', 'onGgbBoard', 'onGgbReady', 'onGgbLoading', 'onMenuCheck']) {
+for (const canal of ['onGgbOpen', 'onGgbBoard', 'onGgbReady', 'onGgbLoading', 'onMenuCheck', 'onLivrosTutor']) {
   deskReal[canal] = registrarOuvinteReal(canal);
 }
 /* B.5: o atalho global ⌘⇧C do Rust (evento `casca-menu-check`) dispara

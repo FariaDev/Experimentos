@@ -1,0 +1,195 @@
+// @ts-check
+/* Provas da casca Tauri na Etapa B.7 (Livros, Plano/revisão, Caderno com
+   tinta): sobe o bundle copiado com envs de prova isoladas, fotografa a
+   janela (janela.swift + screencapture) e dirige por gestos reais
+   (gestos.swift, frações da janela).
+   Uso: node scripts/provar-tauri-b7.mjs <cenario> [args...]
+   Cenários: virgem <tema> | preparar | livros <tema> | plano <tema> | tinta <tema> */
+import {spawn, execFile} from 'node:child_process';
+import {mkdirSync} from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const cenario = process.argv[2] || 'virgem';
+const RAIZ = path.dirname(fileURLToPath(import.meta.url));
+const BASE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b7-prova');
+const BINARIO = path.join(BASE, 'SummaTauriB7.app/Contents/MacOS/summa-nativo-tauri');
+const SAIDA = BASE;
+const DIR_VIRGEM = path.join(BASE, 'virgem');
+const PASTA_DADOS = path.join(DIR_VIRGEM, 'dados');
+
+mkdirSync(PASTA_DADOS, {recursive: true});
+
+/**
+ * @param {number} pid @returns {Promise<string>} "id x,y,w,h"
+ */
+function geometriaJanela(pid) {
+  return new Promise((resolve, reject) => {
+    execFile('swift', [path.join(RAIZ, 'janela.swift'), String(pid)], (erro, saida) => {
+      if (erro) return reject(erro);
+      const texto = String(saida).trim();
+      if (!texto) return reject(new Error(`janela.swift: nenhuma janela do pid ${pid}`));
+      resolve(texto);
+    });
+  });
+}
+
+/**
+ * @param {number} pid @param {string} destino @returns {Promise<void>}
+ */
+async function fotografar(pid, destino) {
+  const [wid] = (await geometriaJanela(pid)).split(/\s+/);
+  await new Promise((resolve, reject) => {
+    execFile('screencapture', ['-x', '-o', '-l', wid, destino], (erro) => (erro ? reject(erro) : resolve()));
+  });
+  console.log(`foto: ${destino}`);
+}
+
+/**
+ * @param {number} pid @param {...string} operacoes @returns {Promise<void>}
+ */
+function gestos(pid, ...operacoes) {
+  return new Promise((resolve, reject) => {
+    execFile('swift', [path.join(RAIZ, 'gestos.swift'), String(pid), ...operacoes], (erro, _saida, stderr) => {
+      if (erro) reject(new Error(`gestos falhou: ${stderr}`));
+      else resolve();
+    });
+  });
+}
+
+/** @param {number} ms @returns {Promise<void>} */
+function esperar(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Sobe a casca com as envs do cenário e espera a janela aparecer.
+ * @param {Record<string, string>} extras
+ * @returns {Promise<{filho: import('node:child_process').ChildProcess, dir: string}>}
+ */
+async function subir(extras) {
+  const dir = extras.SUMMA_NATIVO_CASCA_DIR || DIR_VIRGEM;
+  mkdirSync(dir, {recursive: true});
+  const filho = spawn(BINARIO, [], {
+    env: {...process.env, SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: dir, ...extras},
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  filho.stderr.on('data', (pedaco) => process.stderr.write(`[casca] ${pedaco}`));
+  if (!filho.pid) throw new Error('binário da casca sem pid');
+  const limite = Date.now() + 45000;
+  for (;;) {
+    try {
+      const geo = await geometriaJanela(filho.pid).catch(() => '');
+      if (geo) break;
+    } catch { /* janela ainda não abriu */ }
+    if (Date.now() > limite) throw new Error('janela da casca não apareceu em 45 s');
+    await esperar(500);
+  }
+  await esperar(3500);
+  return {filho, dir};
+}
+
+/**
+ * @param {import('node:child_process').ChildProcess} filho
+ * @returns {Promise<void>}
+ */
+async function derrubar(filho) {
+  try { filho.kill('SIGKILL'); } catch { /* já saiu */ }
+  await esperar(400);
+}
+
+/**
+ * @param {string | undefined} bruto @returns {'claro' | 'escuro'}
+ */
+function temaDe(bruto) {
+  return bruto === 'escuro' ? 'escuro' : 'claro';
+}
+
+if (cenario === 'virgem') {
+  const tema = temaDe(process.argv[3]);
+  const {filho} = await subir({SUMMA_NATIVO_CASCA_VIRGEM: '1', SUMMA_NATIVO_TEMA: tema});
+  try {
+    await fotografar(filho.pid, path.join(SAIDA, `tauri-b7-virgem-inicio-${tema}.png`));
+  } finally { await derrubar(filho); }
+} else if (cenario === 'preparar') {
+  const {filho} = await subir({
+    SUMMA_NATIVO_CASCA_VIRGEM: '1', SUMMA_NATIVO_TEMA: 'claro',
+    SUMMA_NATIVO_CASCA_ESCOLHA: PASTA_DADOS,
+  });
+  try {
+    await fotografar(filho.pid, path.join(SAIDA, 'tauri-b7-setup-01-boas-vindas.png'));
+    await gestos(filho.pid, 'click', '0.883', '0.870', 'wait', '1800');
+    await fotografar(filho.pid, path.join(SAIDA, 'tauri-b7-setup-02-como-funciona.png'));
+    await gestos(filho.pid, 'click', '0.883', '0.870', 'wait', '1800');
+    await fotografar(filho.pid, path.join(SAIDA, 'tauri-b7-setup-03-nome.png'));
+    await gestos(filho.pid, 'click', '0.883', '0.872', 'wait', '1800');
+    await fotografar(filho.pid, path.join(SAIDA, 'tauri-b7-setup-04-nome.png'));
+    await gestos(filho.pid, 'click', '0.883', '0.872', 'wait', '1800');
+    await fotografar(filho.pid, path.join(SAIDA, 'tauri-b7-setup-05-passo-nome.png'));
+    await gestos(filho.pid, 'click', '0.494', '0.472', 'wait', '900');
+    await gestos(filho.pid, 'type', 'Lucas', 'wait', '600');
+    await fotografar(filho.pid, path.join(SAIDA, 'tauri-b7-setup-06-nome-preenchido.png'));
+    await gestos(filho.pid, 'click', '0.883', '0.872', 'wait', '1800');
+    await fotografar(filho.pid, path.join(SAIDA, 'tauri-b7-setup-07-pdfs.png'));
+    await gestos(filho.pid, 'click', '0.667', '0.435', 'wait', '2200');
+    await fotografar(filho.pid, path.join(SAIDA, 'tauri-b7-setup-08-pdfs-escolhidos.png'));
+    await gestos(filho.pid, 'click', '0.883', '0.872', 'wait', '1800');
+    await fotografar(filho.pid, path.join(SAIDA, 'tauri-b7-setup-09-tutor.png'));
+    await gestos(filho.pid, 'click', '0.883', '0.872', 'wait', '1800');
+    await fotografar(filho.pid, path.join(SAIDA, 'tauri-b7-setup-10-abas.png'));
+    await gestos(filho.pid, 'click', '0.883', '0.872', 'wait', '1800');
+    await fotografar(filho.pid, path.join(SAIDA, 'tauri-b7-setup-11-pronto.png'));
+    await gestos(filho.pid, 'click', '0.883', '0.872', 'wait', '3000');
+    await fotografar(filho.pid, path.join(SAIDA, 'tauri-b7-setup-12-criado.png'));
+  } finally { await derrubar(filho); }
+} else if (cenario === 'livros' || cenario === 'plano') {
+  const tema = temaDe(process.argv[3]);
+  const cliqueAba = cenario === 'livros' ? ['0.367', '0.069'] : ['0.442', '0.069'];
+  const {filho} = await subir({SUMMA_NATIVO_TEMA: tema});
+  try {
+    await fotografar(filho.pid, path.join(SAIDA, `tauri-b7-main-${tema}.png`));
+    await gestos(filho.pid, 'click', cliqueAba[0], cliqueAba[1], 'wait', '3000');
+    await fotografar(filho.pid, path.join(SAIDA, `tauri-b7-${cenario}-${tema}.png`));
+  } finally { await derrubar(filho); }
+} else if (cenario === 'tinta') {
+  const tema = temaDe(process.argv[3]);
+  // Boot 1: abre o livro sintético, anota pelo diálogo (⌘⇧N → Nova anotação →
+  // digitar → Salvar anotação) e fotografa a lista já com a nota nova.
+  const boot1 = await subir({SUMMA_NATIVO_TEMA: tema});
+  try {
+    await gestos(boot1.filho.pid, 'click', '0.367', '0.069', 'wait', '2500');
+    await gestos(boot1.filho.pid, 'click', '0.322', '0.793', 'wait', '4500');
+    await fotografar(boot1.filho.pid, path.join(SAIDA, `tauri-b7-leitor-${tema}.png`));
+    await gestos(boot1.filho.pid, 'drag', '0.140', '0.304', '0.330', '0.304', 'wait', '900');
+    await fotografar(boot1.filho.pid, path.join(SAIDA, `tauri-b7-tinta-selecao-${tema}.png`));
+    await gestos(boot1.filho.pid, 'cmdshift', '45', 'wait', '1800');
+    await fotografar(boot1.filho.pid, path.join(SAIDA, `tauri-b7-tinta-dialogo-${tema}.png`));
+    await gestos(boot1.filho.pid, 'click', '0.641', '0.477', 'wait', '1200');
+    await fotografar(boot1.filho.pid, path.join(SAIDA, `tauri-b7-tinta-form-${tema}.png`));
+    await gestos(boot1.filho.pid, 'click', '0.498', '0.650', 'wait', '300',
+      'typekey', 'Nota da prova B.7: rever a integral definida e o teorema.', 'wait', '700');
+    await fotografar(boot1.filho.pid, path.join(SAIDA, `tauri-b7-tinta-digitada-${tema}.png`));
+    await gestos(boot1.filho.pid, 'click', '0.637', '0.747', 'wait', '2200');
+    await fotografar(boot1.filho.pid, path.join(SAIDA, `tauri-b7-tinta-guardada-${tema}.png`));
+    await gestos(boot1.filho.pid, 'key', 'escape', 'wait', '800');
+  } finally { await derrubar(boot1.filho); }
+  // Boot 2 (mesmo diretório de prova): reabre o livro e o diálogo; a lista tem
+  // de mostrar a nota guardada no boot 1 (persistência isolada + reabertura).
+  const boot2 = await subir({SUMMA_NATIVO_TEMA: tema});
+  try {
+    await gestos(boot2.filho.pid, 'click', '0.367', '0.069', 'wait', '2500');
+    await gestos(boot2.filho.pid, 'click', '0.322', '0.793', 'wait', '4500');
+    await fotografar(boot2.filho.pid, path.join(SAIDA, `tauri-b7-leitor-reaberto-${tema}.png`));
+    await gestos(boot2.filho.pid, 'cmdshift', '45', 'wait', '1800');
+    await fotografar(boot2.filho.pid, path.join(SAIDA, `tauri-b7-tinta-reaberta-${tema}.png`));
+  } finally { await derrubar(boot2.filho); }
+} else if (cenario === 'caderno') {
+  const tema = temaDe(process.argv[3]);
+  const {filho} = await subir({SUMMA_NATIVO_TEMA: tema});
+  try {
+    await gestos(filho.pid, 'click', '0.193', '0.069', 'wait', '3000');
+    await fotografar(filho.pid, path.join(SAIDA, `tauri-b7-caderno-${tema}.png`));
+  } finally { await derrubar(filho); }
+} else {
+  throw new Error(`cenário desconhecido: ${cenario} (implementados: virgem, preparar, livros, plano, tinta)`);
+}

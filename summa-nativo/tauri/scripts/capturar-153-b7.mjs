@@ -1,0 +1,322 @@
+// @ts-check
+/* Capturas da Summa 1.5.3 isolada para a Etapa B.7 (pares 1:1 com a casca
+   Tauri): cópia do `Summa.app` 1.5.3 em cache isolado, HOME/`TMPDIR`/
+   `LEARNING_DESK_RUNTIME` próprios, runtime semeado com os MESMOS dados
+   sintéticos da prova Tauri (livros/<id>/, review.json, review-schedule.json,
+   pdf-notes.json, Notas do curso) e o tema pela semente `theme` do desk.json.
+   CDP clica nas abas reais (Livros → leitor → Caderno → Plano) e fotografa.
+   Uso: node scripts/capturar-153-b7.mjs <claro|escuro> */
+import {spawn, execFile} from 'node:child_process';
+import {mkdirSync, writeFileSync, existsSync, cpSync, rmSync, readdirSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {promisify} from 'node:util';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const execFileP = promisify(execFile);
+const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
+const BASE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b7-prova');
+const APP = path.join(BASE, 'Summa153.app');
+const BINARIO = path.join(APP, 'Contents/MacOS/Electron');
+const ORIGEM_APP = '/tmp/summa-nativo-base/Summa.app';
+const RUNTIME = path.join(BASE, `runtime153-b7-${tema}`);
+const PROVA_TAURI = path.join(BASE, 'virgem');
+const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
+const CURSO_ID = 'curso-b1';
+
+if (!existsSync(BINARIO)) {
+  if (!existsSync(ORIGEM_APP)) throw new Error(`origem 1.5.3 não achada em ${ORIGEM_APP}`);
+  console.log('ditto da cópia isolada 1.5.3…');
+  await execFileP('ditto', [ORIGEM_APP, APP]);
+}
+if (!existsSync(BINARIO)) throw new Error(`cópia isolada da 1.5.3 não achada em ${BINARIO} após ditto.`);
+
+/** Plano sintético idêntico ao semeado na casca Tauri (estudo-shim planoSemeado). */
+function planoSemeado() {
+  const d = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return {
+    tasks: [
+      {id: 'tarefa-b7-1', text: 'Ler o capítulo 1 do livro sintético', done: true, pdf: '', page: 1},
+      {id: 'tarefa-b7-2', text: 'Fazer o exercício 1.2 (f(3))', done: false, pdf: '', page: 3},
+      {id: 'tarefa-b7-3', text: 'Revisar limites e continuidade', done: false, pdf: '', page: 2},
+    ],
+    notes: 'Plano sintético da prova B.7.',
+    exams: [{id: 'prova-b7-1', date: `${d.getFullYear()}-${mm}-${dd}`, name: 'Simulado sintético B.7'}],
+    examDismissedOn: '',
+  };
+}
+
+function semearRuntime() {
+  rmSync(RUNTIME, {recursive: true, force: true});
+  const pastaCurso = path.join(RUNTIME, 'Estudo (B.1)');
+  mkdirSync(path.join(RUNTIME, 'config'), {recursive: true});
+  mkdirSync(pastaCurso, {recursive: true});
+  mkdirSync(path.join(RUNTIME, 'home'), {recursive: true});
+  mkdirSync(path.join(RUNTIME, 'tmp'), {recursive: true});
+  // Mesmas lojas sintéticas da prova Tauri, nos caminhos que o host 1.5.3 lê:
+  // livros/ na raiz do runtime; review/schedule/annotations idem (nomes do host).
+  cpSync(path.join(PROVA_TAURI, 'livros'), path.join(RUNTIME, 'livros'), {recursive: true});
+  for (const nome of ['review.json', 'review-schedule.json', 'pdf-notes.json']) {
+    const origem = path.join(PROVA_TAURI, 'estudo', nome);
+    if (existsSync(origem)) cpSync(origem, path.join(RUNTIME, nome));
+  }
+  const pastaNotas = path.join(PROVA_TAURI, 'Notas');
+  if (existsSync(pastaNotas)) {
+    for (const nome of readdirSync(pastaNotas)) {
+      if (nome.endsWith('.md')) cpSync(path.join(pastaNotas, nome), path.join(pastaCurso, nome));
+    }
+  }
+  const config = {
+    vaultPath: RUNTIME,
+    courses: [{
+      id: CURSO_ID, name: 'Estudo (B.1)', path: pastaCurso, folder: pastaCurso, workspaceId: CURSO_ID,
+      live: {structure: [{id: 'leitura-1', label: 'Enunciado', type: 'pdf'}]},
+    }],
+    desk: {panels: {[CURSO_ID]: [
+      {label: 'Enunciado', toggle: 'Formulário'},
+    ]}},
+  };
+  writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify(config, null, 2)}\n`);
+  const conversations = createRequire(path.join(APP, 'Contents/Resources/app/package.json'))('./src/agents/conversations.cjs');
+  const sessao = conversations.createNativeConversation({runtime: RUNTIME, courseId: CURSO_ID, engine: 'opencode'});
+  const desk = {
+    courseId: CURSO_ID, session: sessao,
+    // O plano mora na raiz do desk.json (`live.state.studyPlan`), no topo do
+    // estado do curso (`courseStates[cid].studyPlan`) e o renderer o lê de
+    // `data.state.studyPlan` ao abrir a matéria — semeio nos três lugares.
+    studyPlan: planoSemeado(),
+    courseStates: {[CURSO_ID]: {session: sessao, sessions: [{path: sessao}], studyPlan: planoSemeado(), state: {studyPlan: planoSemeado()}}},
+    theme: tema === 'escuro' ? 'dark' : 'light',
+    uiLanguage: 'pt-BR',
+    pdfs: [],
+  };
+  writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify(desk, null, 2)}\n`);
+}
+
+class ClienteCdp {
+  /** @param {string} url ws do alvo */
+  constructor(url) {
+    this.ws = new WebSocket(url);
+    this.sequencia = 0;
+    /** @type {Map<number, {resolve: (v: any) => void, reject: (e: Error) => void}>} */
+    this.pendentes = new Map();
+    this.ws.addEventListener('message', (ev) => {
+      const msg = JSON.parse(String(ev.data));
+      if (msg.id && this.pendentes.has(msg.id)) {
+        const pendente = this.pendentes.get(msg.id);
+        this.pendentes.delete(msg.id);
+        if (msg.error) pendente.reject(new Error(`CDP ${msg.error.message}`));
+        else pendente.resolve(msg.result);
+      }
+    });
+  }
+
+  /** @returns {Promise<void>} */
+  conectar() {
+    return new Promise((resolve, reject) => {
+      this.ws.addEventListener('open', () => resolve(), {once: true});
+      this.ws.addEventListener('error', () => reject(new Error('CDP: websocket falhou ao abrir')), {once: true});
+    });
+  }
+
+  /**
+   * @param {string} metodo @param {Record<string, unknown>} [params]
+   * @returns {Promise<any>}
+   */
+  enviar(metodo, params = {}) {
+    const id = ++this.sequencia;
+    const promessa = new Promise((resolve, reject) => {
+      this.pendentes.set(id, {resolve, reject});
+      setTimeout(() => {
+        if (this.pendentes.delete(id)) reject(new Error(`CDP ${metodo} sem resposta em 15 s`));
+      }, 15000).unref?.();
+    });
+    this.ws.send(JSON.stringify({id, method: metodo, params}));
+    return promessa;
+  }
+
+  /** @param {string} expressao @returns {Promise<any>} */
+  async avaliar(expressao) {
+    const resultado = await this.enviar('Runtime.evaluate', {expression: expressao, returnByValue: true, awaitPromise: true});
+    if (resultado?.exceptionDetails) {
+      throw new Error(`CDP avaliar falhou: ${resultado.exceptionDetails.text || JSON.stringify(resultado.exceptionDetails)}`);
+    }
+    return resultado?.result?.value;
+  }
+
+  /**
+   * @param {string} nome @param {string} expressao @param {number} timeoutMs
+   * @returns {Promise<any>}
+   */
+  async esperar(nome, expressao, timeoutMs = 45000) {
+    const limite = Date.now() + timeoutMs;
+    for (;;) {
+      try {
+        const valor = await this.avaliar(expressao);
+        if (valor) return valor;
+      } catch { /* alvo ainda subindo */ }
+      if (Date.now() > limite) throw new Error(`CDP: tempo esgotado esperando ${nome}`);
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+}
+
+/** @param {number} pid @returns {Promise<string>} */
+function idDaJanela(pid) {
+  return new Promise((resolve, reject) => {
+    execFile('swift', [path.join(RAIZ_SCRIPTS, 'janela.swift'), String(pid)], (erro, saida) => {
+      if (erro) return reject(erro);
+      const wid = String(saida).trim().split(/\s+/)[0];
+      if (!wid) return reject(new Error(`janela.swift não achou janela do pid ${pid}`));
+      resolve(wid);
+    });
+  });
+}
+
+/**
+ * @param {number} pid @param {string} destinoPng @returns {Promise<void>}
+ */
+function capturarJanela(pid, destinoPng) {
+  return idDaJanela(pid).then((wid) => new Promise((resolve, reject) => {
+    execFile('screencapture', ['-x', '-o', '-l', wid, destinoPng], (erro) => (erro ? reject(erro) : resolve()));
+  }));
+}
+
+semearRuntime();
+const ambiente = {...process.env};
+delete ambiente.ELECTRON_RUN_AS_NODE;
+Object.assign(ambiente, {
+  HOME: path.join(RUNTIME, 'home'),
+  TMPDIR: path.join(RUNTIME, 'tmp'),
+  LEARNING_DESK_RUNTIME: RUNTIME,
+});
+const filho = spawn(BINARIO, ['--remote-debugging-port=0'], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+let saidaDevtools = '';
+filho.stderr.on('data', (pedaco) => { saidaDevtools += String(pedaco); });
+
+async function derrubar() {
+  try { filho.kill('SIGKILL'); } catch { /* já saiu */ }
+  await new Promise((resolve) => {
+    execFile('pkill', ['-f', 'Summa153.app'], () => resolve());
+  });
+}
+
+/** Espera 1.2 s e fotografa a tela pedida. */
+async function fotografa(cdp, pid, tela) {
+  await new Promise((r) => setTimeout(r, 1600));
+  const destino = path.join(BASE, `153-b7-${tela}-${tema}.png`);
+  if (!pid) throw new Error('processo do Electron sem pid');
+  await capturarJanela(pid, destino);
+  console.log(`captura salva: ${destino} (tema ${tema})`);
+  const corpo = await cdp.avaliar(`document.body.innerText.slice(0, 400)`).catch(() => '');
+  console.log(`  texto: ${String(corpo).replace(/\n/g, ' | ')}`);
+}
+
+/** Espera a condição; se estourar, despeja o texto da tela e segue (diagnóstico). */
+async function esperarTela(cdp, nome, expressao, timeoutMs = 30000) {
+  try {
+    await cdp.esperar(nome, expressao, timeoutMs);
+    return true;
+  } catch {
+    const corpo = await cdp.avaliar(`document.body.innerText.slice(0, 600)`).catch(() => '(sem corpo)');
+    console.log(`  [espera falhou: ${nome}] texto na tela: ${String(corpo).replace(/\n/g, ' | ')}`);
+    console.log(`  stderr (últimos 600): ${saidaDevtools.slice(-600).replace(/\n/g, ' | ')}`);
+    return false;
+  }
+}
+
+/** Clica no primeiro botão/aba cujo texto contém `texto`. */
+async function clicarTexto(cdp, texto) {
+  const clicou = await cdp.avaliar(`(() => {
+    const alvos = [...document.querySelectorAll('button, [role="tab"], a')]
+      .filter((el) => (el.textContent || '').trim().includes(${JSON.stringify(texto)}));
+    // Há duplicatas invisíveis na casca (menus fechados): casa exata visível primeiro.
+    const visivel = (el) => !!(el.offsetWidth || el.offsetHeight);
+    const alvo = alvos.find((el) => visivel(el) && (el.textContent || '').trim() === ${JSON.stringify(texto)})
+      || alvos.find(visivel)
+      || alvos[0];
+    if (!alvo) return false;
+    alvo.click();
+    return true;
+  })()`);
+  console.log(`clique "${texto}": ${clicou}`);
+  return clicou;
+}
+
+try {
+  const wsDevtools = await new Promise((resolve, reject) => {
+    const limite = Date.now() + 45000;
+    const sondar = setInterval(() => {
+      const achado = /DevTools listening on (ws:\/\/\S+)/.exec(saidaDevtools);
+      if (achado) { clearInterval(sondar); resolve(achado[1]); return; }
+      if (Date.now() > limite) { clearInterval(sondar); reject(new Error(`CDP: DevTools não anunciou a porta; stderr: ${saidaDevtools.slice(-400)}`)); }
+    }, 300);
+  });
+  const baseHttp = wsDevtools.replace(/^ws/, 'http').replace(/\/devtools\/.*$/, '');
+
+  /** @returns {Promise<any[]>} */
+  async function listarAlvos() {
+    const resposta = await fetch(`${baseHttp}/json/list`);
+    return resposta.json();
+  }
+
+  const alvoPrincipal = await (async () => {
+    const limite = Date.now() + 45000;
+    for (;;) {
+      const lista = await listarAlvos().catch(() => []);
+      const achado = lista.find((t) => t.type === 'page' && /Summa/.test(t.title || ''));
+      if (achado) return achado;
+      if (Date.now() > limite) throw new Error('CDP: página principal não apareceu');
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  })();
+  console.log(`alvo principal: ${alvoPrincipal.title}`);
+  const cdp = new ClienteCdp(alvoPrincipal.webSocketDebuggerUrl);
+  await cdp.conectar();
+  await cdp.esperar('casca pronta', `(() => document.body && document.body.innerText.length > 40)()`, 45000);
+  console.log(`título: ${await cdp.avaliar(`document.title`)}`);
+
+  // Fecha o modal de Novidades (release-notes) pelo × real dele, se aparecer.
+  await cdp.esperar('botão de fechar das Novidades', `(() => !!document.querySelector('#release-close'))()`, 15000).catch(() => null);
+  const fechouNovidades = await cdp.avaliar(`(() => {
+    const fechar = document.querySelector('#release-close');
+    if (fechar) { fechar.click(); return true; }
+    const botoes = [...document.querySelectorAll('button')];
+    const entendi = botoes.find((el) => (el.textContent || '').trim() === 'Entendi');
+    if (entendi) entendi.click();
+    return !!entendi;
+  })()`).catch(() => false);
+  console.log(`modal de novidades fechado pelo botão real: ${fechouNovidades}`);
+  await new Promise((r) => setTimeout(r, 1500));
+
+  // 1) Livros: estante com o livro sintético semeado.
+  await clicarTexto(cdp, 'Livros');
+  await esperarTela(cdp, 'estante de livros', `document.body.innerText.includes('Adicionar livro')`, 20000);
+  await fotografa(cdp, filho.pid, 'livros');
+
+  // 2) Leitor do livro sintético + diálogo de anotações (⌘⇧N do renderer).
+  const abriu = await clicarTexto(cdp, 'Começar').catch(() => false)
+    || await clicarTexto(cdp, 'Continuar').catch(() => false);
+  if (!abriu) throw new Error('CDP: botão do livro (Começar/Continuar) não achado na estante');
+  await esperarTela(cdp, 'leitor aberto', `document.body.innerText.includes('Leitura ativa')`, 30000);
+  await cdp.avaliar(`document.dispatchEvent(new KeyboardEvent('keydown', {key: 'N', code: 'KeyN', metaKey: true, shiftKey: true, bubbles: true, cancelable: true}))`);
+  await esperarTela(cdp, 'diálogo de anotações aberto',
+    `(() => { const d = document.querySelector('dialog.study-notes-dialog'); return d && d.open; })()`, 20000);
+  await fotografa(cdp, filho.pid, 'tinta');
+  await cdp.avaliar(`document.querySelector('#study-notes-close')?.click()`).catch(() => {});
+  await new Promise((r) => setTimeout(r, 900));
+
+  // 3) Caderno de revisão (fila semeada real do host).
+  await clicarTexto(cdp, 'Caderno');
+  await esperarTela(cdp, 'caderno de revisão', `document.body.innerText.includes('Caderno de revisão')`, 30000);
+  await fotografa(cdp, filho.pid, 'caderno');
+
+  // 4) Plano de estudo (popover do botão Plano, plano semeado no estado do curso).
+  await clicarTexto(cdp, 'Plano');
+  await esperarTela(cdp, 'plano de estudo aberto', `document.body.innerText.includes('Plano de estudo')`, 20000);
+  await fotografa(cdp, filho.pid, 'plano');
+} finally {
+  await derrubar();
+}

@@ -1,0 +1,792 @@
+// @ts-check
+/* Cartões e atividades do tutor (Etapa B.7): porta de `desk/card-store.cjs`,
+   `card-session.cjs`, `activity-store.cjs` (índice/estado), `activity-document.cjs`
+   (montagem do documento) sobre a loja isolada. Os scripts da página e o
+   lockdown são o texto 1:1 da 1.5.3 (`activity-page-script.mjs` /
+   `activity-lockdown-script.mjs`, gerados da fonte). A escrita do documento
+   vai ao comando Rust `casca_atividade_doc_gravar` e é servida pelo protocolo
+   `mesa-activity://` (um site por revisão, como na 1.5.3).
+ *
+ * Limite nomeado (DECISÃO B.7 nº 3): a medição de prévia (`publishPreview` com
+ * quadro real, console, altura) é do motor do agente, fora do recorte; aqui a
+ * prévia semeada é publicada direto na loja isolada e a prévia desconhecida
+ * devolve o mesmo erro do host. Os cartões nascem da ponte do tutor no chat
+ * (DECISÃO B.7 nº 6); responder/descartar/concluir/guardar são reais. */
+
+import {HOST_CSS, RUNTIME_SCRIPT} from './activity-page-script.mjs';
+import {LOCKDOWN_SCRIPT} from './activity-lockdown-script.mjs';
+
+/** SHA-256 hex (a chave da sessão do cartão e o hash do documento). */
+const sha256HexTexto = (texto) => {
+  const K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+  ];
+  const bytes = new TextEncoder().encode(texto);
+  const comBitlen = bytes.length + 1 + ((56 - ((bytes.length + 1) % 64) + 64) % 64) + 8;
+  const msg = new Uint8Array(comBitlen);
+  msg.set(bytes);
+  msg[bytes.length] = 0x80;
+  const vista = new DataView(msg.buffer);
+  vista.setUint32(comBitlen - 8, Math.floor(bytes.length / 0x20000000));
+  vista.setUint32(comBitlen - 4, bitlenDe(bytes.length));
+  const w = new Int32Array(64);
+  let h0 = 0x6a09e667; let h1 = 0xbb67ae85; let h2 = 0x3c6ef372; let h3 = 0xa54ff53a;
+  let h4 = 0x510e527f; let h5 = 0x9b05688c; let h6 = 0x1f83d9ab; let h7 = 0x5be0cd19;
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let bloco = 0; bloco < comBitlen; bloco += 64) {
+    for (let i = 0; i < 16; i++) w[i] = vista.getInt32(bloco + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+    }
+    let a = h0; let b = h1; let c = h2; let d = h3; let e = h4; let f = h5; let g = h6; let h = h7;
+    for (let i = 0; i < 64; i++) {
+      const s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const ch = (e & f) ^ (~e & g);
+      const t1 = (h + s1 + ch + (K[i] | 0) + w[i]) | 0;
+      const s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (s0 + maj) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0;
+    h4 = (h4 + e) | 0; h5 = (h5 + f) | 0; h6 = (h6 + g) | 0; h7 = (h7 + h) | 0;
+  }
+  const hex = (n) => (n >>> 0).toString(16).padStart(8, '0');
+  return [h0, h1, h2, h3, h4, h5, h6, h7].map(hex).join('');
+};
+const bitlenDe = (n) => (n * 8) >>> 0;
+
+const ehObjetoCartao = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const bytesUtf8 = (v) => new TextEncoder().encode(String(v)).length;
+const invalido = (campo, recebido, esperado) => new Error(
+  `Atividade: ${campo} recebeu ${JSON.stringify(recebido)}; esperado ${esperado}.`,
+);
+
+const MAX_TITULO_SPEC = 160;
+const MAX_OBJETIVO_SPEC = 300;
+const MAX_ALTERNATIVA_SPEC = 8000;
+const MAX_HTML_SPEC = 51200;
+const MAX_CSS_SPEC = 32768;
+const MAX_JS_SPEC = 32768;
+const MAX_SPEC_BYTES = 65536;
+const MAX_ITENS_ATIVIDADE = 200;
+const MAX_VALORES_ESTADO = 16384;
+const MAX_TENTATIVA_ESTADO = 4096;
+const MAX_ENVELOPE_ESTADO = 21504;
+const MAX_CARTOES = 200;
+
+function textoSpec(valor, campo, max, {allowEmpty = false} = {}) {
+  if (typeof valor !== 'string' || (!allowEmpty && valor.trim() === '') || valor.length > max) {
+    throw invalido(campo, typeof valor === 'string' ? `${valor.length} caracteres` : valor, `texto de 1 a ${max} caracteres`);
+  }
+  return allowEmpty ? valor : valor.trim();
+}
+
+/** Porta de `normalizeSpec` (activity-store.cjs), sem o campo `peca` do quadro:
+    peça/roteiro do tutor é a DECISÃO B.7 nº 3. */
+function normalizarSpecAtividade(bruto) {
+  if (!ehObjetoCartao(bruto)) throw invalido('spec', bruto, 'objeto');
+  const spec = {
+    title: textoSpec(bruto.title, 'title', MAX_TITULO_SPEC),
+    objective: textoSpec(bruto.objective, 'objective', MAX_OBJETIVO_SPEC),
+    alternativeMarkdown: textoSpec(bruto.alternativeMarkdown, 'alternativeMarkdown', MAX_ALTERNATIVA_SPEC),
+    html: textoSpec(bruto.html === undefined ? '' : bruto.html, 'html', MAX_HTML_SPEC, {allowEmpty: true}),
+    css: textoSpec(bruto.css === undefined ? '' : bruto.css, 'css', MAX_CSS_SPEC, {allowEmpty: true}),
+    js: textoSpec(bruto.js === undefined ? '' : bruto.js, 'js', MAX_JS_SPEC, {allowEmpty: true}),
+    katex: bruto.katex === true,
+    ...(bruto.kind === 'visualizacao' ? {kind: 'visualizacao'} : {}),
+    ...(bruto.charts === true ? {charts: true} : {}),
+  };
+  if (spec.html.trim() === '' && spec.js.trim() === '') {
+    throw new Error('A atividade precisa de html ou js: os dois vieram vazios.');
+  }
+  const bytes = bytesUtf8(spec.title) + bytesUtf8(spec.objective) + bytesUtf8(spec.alternativeMarkdown)
+    + bytesUtf8(spec.html) + bytesUtf8(spec.css) + bytesUtf8(spec.js);
+  if (bytes > MAX_SPEC_BYTES) {
+    throw new Error(`A atividade tem ${bytes} bytes e passa do teto de ${MAX_SPEC_BYTES}.`);
+  }
+  return spec;
+}
+
+const escaparHtml = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const escaparScriptInline = (v) => String(v).replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\u0021--');
+const escaparEstiloInline = (v) => String(v).replace(/<\/style/gi, '<\\/style');
+
+/** CSP do documento sem KaTeX/gráficos (o documento semeado não os usa). */
+const CSP_ATIVIDADE = [
+  "default-src 'none'",
+  "script-src 'unsafe-inline'",
+  "style-src 'unsafe-inline'",
+  'img-src data:',
+  'font-src data:',
+  "connect-src 'none'",
+  "media-src 'none'",
+  "object-src 'none'",
+  "frame-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "worker-src 'none'",
+  'trusted-types default mesa-activity-policy',
+  "require-trusted-types-for 'script'",
+].join('; ');
+
+/* As tags de estilo e de script são montadas por concatenação: o literal
+   no fonte casaria com o scanner de CSS inline do vite e fecharia o bloco
+   do shim no casca.html gerado. */
+/** Porta do ramo sem peça de `buildActivityDocument` (activity-document.cjs). */
+function montarDocumentoAtividade(spec, {id, version, hash, theme = 'system', accent = 'graphite'}, cssTema) {
+  const themeName = theme === 'dark' || theme === 'light' ? theme : 'system';
+  return `<!doctype html>
+<html lang="pt-BR" data-theme="${themeName}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="${escaparHtml(CSP_ATIVIDADE)}">
+${'<scr' + 'ipt>'}${LOCKDOWN_SCRIPT}${'</scr' + 'ipt>'}
+${'<scr' + 'ipt>'}window.__MESA_ACTIVITY__=${JSON.stringify({v: 1, id, version, hash})};${'</scr' + 'ipt>'}
+${'<scr' + 'ipt>'}${RUNTIME_SCRIPT}${'</scr' + 'ipt>'}
+<title>${escaparHtml(spec.title)}</title>
+${'<sty' + 'le id="mesa-theme">'}${escaparEstiloInline(cssTema)}${'</sty' + 'le>'}
+${'<sty' + 'le>'}${HOST_CSS}${'</sty' + 'le>'}
+${'<sty' + 'le>'}${escaparEstiloInline(spec.css)}${'</sty' + 'le>'}
+</head>
+<body>
+<div id="mesa-activity-root"></div>
+${'<scr' + 'ipt>'}window.__MESA_ACTIVITY_HTML__=${escaparScriptInline(JSON.stringify(spec.html))};${'</scr' + 'ipt>'}
+${'<scr' + 'ipt>'}(function(){var root=document.getElementById('mesa-activity-root');var html=window.__MESA_ACTIVITY_HTML__;try{delete window.__MESA_ACTIVITY_HTML__;}catch(error){window.__MESA_ACTIVITY_HTML__=undefined;}if(root&&typeof html==='string')root.innerHTML=html;})();${'</scr' + 'ipt>'}
+${'<scr' + 'ipt>'}${escaparScriptInline(spec.js)}${'</scr' + 'ipt>'}
+</body>
+</html>`;
+}
+
+const SPEC_CONTADOR_B7 = {
+  title: 'Contador sintético B.7',
+  objective: 'Contar cliques e guardar o total no estado da atividade.',
+  alternativeMarkdown: 'Botão "Contar" que soma 1 a cada clique. O total aparece no texto "Total: N" e fica guardado no estado da atividade.',
+  html: '<p><button id="contar" type="button">Contar</button></p><p>Total: <strong id="total">0</strong></p>',
+  css: 'button { font: inherit; padding: 6px 14px; }',
+  js: '(function(){var total=0;function pintar(){var el=document.getElementById("total");if(el)el.textContent=String(total);try{window.mesa.state({value:total});}catch(e){}}var botao=document.getElementById("contar");if(botao)botao.addEventListener("click",function(){total++;pintar();});pintar();try{window.mesa.ready();}catch(e){}})();',
+};
+
+/**
+ * @param {{invoke: (comando: string, args?: Record<string, any>) => Promise<any>,
+ *   nucleos?: any, ajudantes?: any, agora?: () => number,
+ *   sessaoAtual?: () => ({sessionId?: string} | undefined),
+ *   cursoAtual?: () => ({id?: string} | undefined),
+ *   enviarTextoTutor?: (texto: string) => Promise<any>,
+ *   gravarNotaCurso?: (titulo: string, conteudo: string) => Promise<{title: string, rel: string, path: string}>,
+ *   temaAtual?: () => string}} deps
+ */
+function criarMetodosCartaoAtividades(deps) {
+  const nucleos = deps.nucleos || globalThis.__summaB7?.nucleos;
+  const ajudantes = deps.ajudantes || globalThis.__summaB7?.ajudantes;
+  const quizCore = nucleos.quizcard;
+  const noteCore = nucleos.notesuggestion;
+  const timeoutsLimpeza = new Set();
+  const agora = () => (typeof deps.agora === 'function' ? deps.agora() : Date.now());
+  const uuid = () => (typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `id-${Date.now().toString(16)}-${Math.floor(Math.random() * 1e9).toString(16)}`);
+  const ouvinteAtividade = new Set();
+  const ouvinteCartao = new Set();
+  let larguraColuna = 0;
+
+  async function lerStoreCartao(nome, padrao) {
+    const texto = await deps.invoke('casca_estudo_ler', {nome});
+    if (texto == null) return padrao;
+    try {
+      const valor = JSON.parse(texto);
+      return ehObjetoCartao(valor) ? valor : padrao;
+    } catch {
+      return padrao;
+    }
+  }
+
+  async function gravarStoreCartao(nome, valor) {
+    await deps.invoke('casca_estudo_gravar', {nome, texto: `${JSON.stringify(valor, null, 1)}\n`});
+  }
+
+  /* ---- atividades: escopo, índice e estado ---- */
+
+  function storeAtividadesVazio() {
+    return {items: [], states: {}, previews: [], generations: {}};
+  }
+
+  function normalizarStoreAtividades(bruto) {
+    const store = storeAtividadesVazio();
+    if (!ehObjetoCartao(bruto)) return store;
+    if (Array.isArray(bruto.items)) {
+      for (const item of bruto.items) {
+        if (!ehObjetoCartao(item) || typeof item.id !== 'string' || !item.id) continue;
+        store.items.push({
+          id: item.id,
+          version: Number.isInteger(item.version) && item.version >= 1 ? item.version : 1,
+          hash: typeof item.hash === 'string' ? item.hash : '',
+          conversationId: typeof item.conversationId === 'string' ? item.conversationId : '',
+          generation: Number.isInteger(item.generation) ? item.generation : 1,
+          courseId: typeof item.courseId === 'string' ? item.courseId : '',
+          toolCallId: typeof item.toolCallId === 'string' ? item.toolCallId : '',
+          scopeRef: typeof item.scopeRef === 'string' ? item.scopeRef : '',
+          createdAt: Number.isFinite(item.createdAt) ? item.createdAt : 0,
+          spec: ehObjetoCartao(item.spec) ? item.spec : null,
+        });
+        if (store.items.length >= MAX_ITENS_ATIVIDADE) break;
+      }
+    }
+    if (ehObjetoCartao(bruto.states)) {
+      for (const [chave, valor] of Object.entries(bruto.states)) {
+        if (ehObjetoCartao(valor)) store.states[chave] = valor;
+      }
+    }
+    if (Array.isArray(bruto.previews)) {
+      for (const previa of bruto.previews) {
+        if (ehObjetoCartao(previa) && typeof previa.previaId === 'string' && ehObjetoCartao(previa.spec)) {
+          store.previews.push({previaId: previa.previaId, spec: previa.spec});
+        }
+      }
+    }
+    if (ehObjetoCartao(bruto.generations)) {
+      for (const [conv, gen] of Object.entries(bruto.generations)) {
+        if (Number.isInteger(gen) && gen >= 1) store.generations[conv] = gen;
+      }
+    }
+    return store;
+  }
+
+  async function lerAtividades() {
+    return normalizarStoreAtividades(await lerStoreCartao('activities.json', null));
+  }
+
+  async function gravarAtividades(store) {
+    await gravarStoreCartao('activities.json', store);
+  }
+
+  async function semearPrevia(store) {
+    if (store.previews.some((p) => p.previaId === 'previa-b7-1')) return store;
+    store.previews.push({previaId: 'previa-b7-1', spec: normalizarSpecAtividade(SPEC_CONTADOR_B7)});
+    await gravarAtividades(store);
+    return store;
+  }
+
+  function conversaAtual() {
+    const sessao = deps.sessaoAtual?.() || {};
+    return typeof sessao.sessionId === 'string' && sessao.sessionId ? sessao.sessionId : 'conversa-b7';
+  }
+
+  async function escopoAtividade() {
+    const store = await lerAtividades();
+    const conversationId = conversaAtual();
+    const generation = store.generations[conversationId] || 1;
+    const scopeRef = sha256HexTexto(`${conversationId}\u0000${generation}`).slice(0, 40);
+    const curso = deps.cursoAtual?.() || {};
+    return {conversationId, generation, courseId: curso.id || '', scopeRef};
+  }
+
+  async function activityScope() {
+    return escopoAtividade();
+  }
+
+  function itemLeve(item) {
+    const {spec, ...resto} = item;
+    void spec;
+    return {
+      ...resto,
+      title: item.spec?.title || 'Atividade interativa',
+      objective: item.spec?.objective || '',
+    };
+  }
+
+  async function activityList() {
+    const escopo = await escopoAtividade();
+    const store = await semearPrevia(await lerAtividades());
+    const items = store.items
+      .filter((item) => item.conversationId === escopo.conversationId)
+      .map(itemLeve);
+    return {items};
+  }
+
+  function exigirItem(store, consulta) {
+    const id = consulta.id;
+    const version = Number(consulta.version);
+    if (typeof id !== 'string' || !id || !Number.isInteger(version) || version < 1) {
+      throw invalido('id/version', {id, version: consulta.version}, 'atividade publicada (id, versão inteira ≥ 1)');
+    }
+    const item = store.items.find((n) => n.id === id && n.version === version) || null;
+    if (!item) throw new Error('atividade ou versão não encontrada.');
+    const escopo = consulta._escopo;
+    if (escopo && consulta.scopeRef !== escopo.scopeRef && item.conversationId !== escopo.conversationId) {
+      throw new Error('A sessão mudou; reabra a atividade.');
+    }
+    if (consulta.hash !== undefined && consulta.hash !== item.hash) {
+      throw new Error('versão da atividade mudou; reabra antes de salvar.');
+    }
+    return item;
+  }
+
+  async function activityRead(consulta = {}) {
+    const escopo = await escopoAtividade();
+    const store = await lerAtividades();
+    const item = exigirItem(store, {...consulta, _escopo: escopo});
+    if (!item.spec) throw new Error(`O documento da atividade ${item.id} (versão ${item.version}) não foi encontrado.`);
+    return {item: itemLeve(item), spec: structuredClone(item.spec)};
+  }
+
+  const chaveEstado = (item) => `${item.id}@${item.version}@${item.hash}`;
+
+  async function activityStateGet(consulta = {}) {
+    const escopo = await escopoAtividade();
+    const store = await lerAtividades();
+    const item = exigirItem(store, {...consulta, _escopo: escopo});
+    return {state: store.states[chaveEstado(item)] ?? null};
+  }
+
+  async function activityStateSave(consulta = {}) {
+    const escopo = await escopoAtividade();
+    const store = await lerAtividades();
+    const item = exigirItem(store, {...consulta, _escopo: escopo});
+    const estado = ehObjetoCartao(consulta.state) ? consulta.state : null;
+    if (!estado) throw invalido('state', consulta.state, 'objeto {values, attempt}');
+    const valores = estado.values === undefined ? {} : estado.values;
+    const tentativa = estado.attempt === undefined ? null : estado.attempt;
+    const bytesValores = bytesUtf8(JSON.stringify(valores));
+    const bytesTentativa = tentativa === null ? 0 : bytesUtf8(JSON.stringify(tentativa));
+    if (bytesValores > MAX_VALORES_ESTADO) {
+      throw new Error(`values do estado tem ${bytesValores} bytes e passa do teto de ${MAX_VALORES_ESTADO}.`);
+    }
+    if (bytesTentativa > MAX_TENTATIVA_ESTADO) {
+      throw new Error(`attempt do estado tem ${bytesTentativa} bytes e passa do teto de ${MAX_TENTATIVA_ESTADO}.`);
+    }
+    if (bytesValores + bytesTentativa > MAX_ENVELOPE_ESTADO) {
+      throw new Error(`O estado da atividade tem ${bytesValores + bytesTentativa} bytes e passa do teto de ${MAX_ENVELOPE_ESTADO}.`);
+    }
+    store.states[chaveEstado(item)] = {values: valores, attempt: tentativa};
+    await gravarAtividades(store);
+    return {ok: true};
+  }
+
+  function emitirAtividade(carga) {
+    for (const ouvinte of ouvinteAtividade) {
+      try { ouvinte(carga); } catch { /* ouvinte do renderer não derruba o host */ }
+    }
+  }
+
+  /**
+   * Publica um spec (prévia medida no host Electron; aqui, a prévia semeada ou
+   * o spec completo) na loja isolada: grava o documento no protocolo e indexa.
+   * @param {Record<string, any>} entrada {scopeRef, previaId?, spec?, toolCallId?}
+   */
+  async function activityPublishPreview(entrada = {}) {
+    const escopo = await escopoAtividade();
+    if (entrada.scopeRef !== escopo.scopeRef) {
+      throw new Error('A sessão mudou; a atividade não foi publicada.');
+    }
+    let store = await semearPrevia(await lerAtividades());
+    let brutoSpec = entrada.spec;
+    if (brutoSpec === undefined && entrada.previaId !== undefined) {
+      const previa = store.previews.find((p) => p.previaId === entrada.previaId);
+      if (!previa) {
+        throw new Error(`A prévia ${entrada.previaId} não existe mais ou é de outra conversa; envie html/css/js completos ou rode a prévia de novo.`);
+      }
+      brutoSpec = previa.spec;
+    }
+    if (brutoSpec === undefined) {
+      throw invalido('previaId/spec', entrada.previaId ?? null, 'prévia desta conversa ou spec completo');
+    }
+    const spec = normalizarSpecAtividade(brutoSpec);
+    const hash = sha256HexTexto(JSON.stringify(spec)).slice(0, 32);
+    const toolCallId = typeof entrada.toolCallId === 'string' ? entrada.toolCallId : '';
+    const repetido = toolCallId
+      ? store.items.find((n) => n.toolCallId === toolCallId && n.hash === hash && n.conversationId === escopo.conversationId)
+      : null;
+    if (repetido) return itemLeve(repetido);
+    const daConversa = store.items.filter((n) => n.conversationId === escopo.conversationId);
+    if (daConversa.length >= MAX_ITENS_ATIVIDADE) {
+      throw new Error(`a sessão já tem ${MAX_ITENS_ATIVIDADE} atividades; não é possível publicar mais nesta sessão.`);
+    }
+    const id = `act-${sha256HexTexto(`${escopo.conversationId}\u0000${toolCallId || entrada.previaId || ''}\u0000${hash}`).slice(0, 16)}`;
+    const versao = Math.max(0, ...store.items.filter((n) => n.id === id).map((n) => n.version)) + 1;
+    const tema = deps.temaAtual?.() || 'system';
+    const documento = montarDocumentoAtividade(spec, {id, version: versao, hash, theme: tema}, ajudantes.documentThemeCss(tema, 'graphite'));
+    await deps.invoke('casca_atividade_doc_gravar', {id, versao, html: documento});
+    const item = {
+      id, version: versao, hash,
+      conversationId: escopo.conversationId, generation: escopo.generation, courseId: escopo.courseId,
+      toolCallId, scopeRef: escopo.scopeRef, createdAt: agora(), spec,
+    };
+    store.items.push(item);
+    await gravarAtividades(store);
+    const leve = itemLeve(item);
+    emitirAtividade({status: 'published', activity: leve, scope: escopo});
+    return leve;
+  }
+
+  async function activityColumn(largura) {
+    const n = Number(largura);
+    larguraColuna = Number.isFinite(n) && n > 0 ? n : 0;
+    return undefined;
+  }
+
+  /* ---- cartões: loja por sessão (porta de card-store/card-session) ---- */
+
+  const SESSAO_CARTAO_RE = /^card-[0-9a-f-]{36}$/;
+
+  function chaveSessaoCartao(sessao) {
+    return sha256HexTexto(String(sessao || '')).slice(0, 40);
+  }
+
+  function storeCartoesVazio() {
+    return {sessions: {}};
+  }
+
+  function normalizarEstadoQuiz(bruto) {
+    if (!ehObjetoCartao(bruto)) return quizCore.newCard();
+    const envio = ehObjetoCartao(bruto.send) ? String(bruto.send.$ || '') : '';
+    if (!['SendState.NotSent', 'SendState.Sending', 'SendState.Sent'].includes(envio)) return quizCore.newCard();
+    if (typeof bruto.answered !== 'boolean' || typeof bruto.correct !== 'boolean' || typeof bruto.dismissed !== 'boolean') {
+      return quizCore.newCard();
+    }
+    return {
+      $: 'Card', answered: bruto.answered, correct: bruto.correct, dismissed: bruto.dismissed,
+      send: {$: envio}, choice: typeof bruto.choice === 'string' ? bruto.choice : '',
+    };
+  }
+
+  function normalizarEstadoNota(bruto) {
+    const estados = ['NoteStatus.Pending', 'NoteStatus.Saved', 'NoteStatus.Dismissed'];
+    if (!ehObjetoCartao(bruto) || !estados.includes(String(bruto.$ || ''))) return noteCore.newSuggestion();
+    return {$: String(bruto.$)};
+  }
+
+  function cartaoValido(bruto, sessao) {
+    if (!ehObjetoCartao(bruto) || bruto.schemaVersion !== 1) return false;
+    if (typeof bruto.id !== 'string' || !SESSAO_CARTAO_RE.test(bruto.id)) return false;
+    if (!['quiz', 'ask', 'note'].includes(bruto.kind)) return false;
+    if (bruto.session !== sessao) return false;
+    if (!Number.isFinite(bruto.createdAt) || bruto.createdAt <= 0) return false;
+    if (bruto.kind === 'note') {
+      return typeof bruto.title === 'string' && bruto.title.length > 0
+        && typeof bruto.content === 'string' && bruto.content.length > 0
+        && bruto.content.length <= Number(nucleos.tutornotes.maxContent());
+    }
+    if (bruto.kind === 'quiz') {
+      return typeof bruto.question === 'string' && bruto.question.length > 0
+        && Array.isArray(bruto.options) && bruto.options.length > 0
+        && Array.isArray(bruto.correctValues);
+    }
+    return Array.isArray(bruto.questions) && bruto.questions.length > 0;
+  }
+
+  async function lerSessaoCartoes(sessao) {
+    const bruto = await lerStoreCartao('cards.json', null);
+    const store = ehObjetoCartao(bruto) && ehObjetoCartao(bruto.sessions) ? bruto : storeCartoesVazio();
+    void store;
+    const todos = ehObjetoCartao(bruto) && ehObjetoCartao(bruto.sessions) ? bruto.sessions : {};
+    const chave = chaveSessaoCartao(sessao);
+    const balde = ehObjetoCartao(todos[chave]) ? todos[chave] : {session: sessao, cards: []};
+    const cards = [];
+    if (Array.isArray(balde.cards)) {
+      for (const brutoCartao of balde.cards) {
+        if (!cartaoValido(brutoCartao, sessao)) continue;
+        cards.push({
+          ...brutoCartao,
+          state: brutoCartao.kind === 'note' ? normalizarEstadoNota(brutoCartao.state) : normalizarEstadoQuiz(brutoCartao.state),
+          answer: ehObjetoCartao(brutoCartao.answer) ? brutoCartao.answer : {},
+        });
+      }
+    }
+    return {todos, chave, cards};
+  }
+
+  async function gravarSessaoCartoes(sessao, todos, cards) {
+    const chave = chaveSessaoCartao(sessao);
+    const cortados = cards.length > MAX_CARTOES ? cards.slice(-MAX_CARTOES) : cards;
+    todos[chave] = {session: sessao, cards: cortados};
+    if (!cortados.length) delete todos[chave];
+    await gravarStoreCartao('cards.json', {sessions: todos});
+  }
+
+  function sessaoCartaoOuErro() {
+    const sessao = conversaAtual();
+    if (!sessao || sessao === 'conversa-b7' && typeof deps.sessaoAtual !== 'function') {
+      /* Sem sessão real do chat, a conversa sintética B.7 é o dono isolado —
+         o erro do host vale para a sessão vazia de verdade. */
+      if (typeof deps.sessaoAtual === 'function' && !deps.sessaoAtual()?.sessionId) {
+        throw new Error('A conversa atual não tem sessão para guardar o cartão.');
+      }
+    }
+    return sessao;
+  }
+
+  function emitirCartao(carga) {
+    for (const ouvinte of ouvinteCartao) {
+      try { ouvinte(carga); } catch { /* ouvinte do renderer não derruba o host */ }
+    }
+  }
+
+  function cartaoPublico(card) {
+    return ajudantes.publicCard(card);
+  }
+
+  async function substituirCartao(sessao, todos, cards, atualizado) {
+    const lista = cards.map((item) => (item.id === atualizado.id ? atualizado : item));
+    await gravarSessaoCartoes(sessao, todos, lista);
+    return atualizado;
+  }
+
+  function exigirCartaoProprio(sessao, cards, id) {
+    if (typeof id !== 'string' || !SESSAO_CARTAO_RE.test(id)) {
+      throw invalido('id', id, 'card-<uuid>');
+    }
+    const card = cards.find((item) => item.id === id) || null;
+    if (!card) throw new Error(`cartão ${id} não existe nesta conversa; esperado um cartão aberto`);
+    void sessao;
+    return card;
+  }
+
+  /** Cria o cartão pela mesma normalização das ferramentas (uso interno da
+      ponte do tutor; DECISÃO B.7 nº 6 para a criação vinda do modelo). */
+  async function mostrarCartao(bruto, sessaoAlvo) {
+    if (!ehObjetoCartao(bruto)) throw invalido('cartão', bruto, 'object {kind, args}');
+    const sessao = sessaoAlvo || sessaoCartaoOuErro();
+    let normalizado;
+    if (bruto.kind === 'quiz') normalizado = ajudantes.normalizeQuiz(bruto.args);
+    else if (bruto.kind === 'ask') normalizado = ajudantes.normalizeAsk(bruto.args);
+    else throw invalido('kind', bruto.kind, 'quiz|ask');
+    const {todos, cards} = await lerSessaoCartoes(sessao);
+    const card = {
+      schemaVersion: 1,
+      id: `card-${uuid()}`,
+      kind: normalizado.kind,
+      session: sessao,
+      createdAt: agora(),
+      state: quizCore.newCard(),
+      answer: {},
+      ...(normalizado.kind === 'quiz' ? {
+        question: normalizado.question,
+        details: normalizado.details,
+        note: normalizado.note,
+        explanation: normalizado.explanation,
+        options: normalizado.options,
+        multiSelect: normalizado.multiSelect,
+        correctValues: normalizado.correctValues,
+      } : {questions: normalizado.questions}),
+    };
+    await gravarSessaoCartoes(sessao, todos, [...cards, card]);
+    const publico = cartaoPublico(card);
+    if (sessao === conversaAtual()) emitirCartao({type: 'shown', conversationId: sessao, card: publico});
+    return {id: card.id, card: publico};
+  }
+
+  async function mostrarCartaoNota(bruto, sessaoAlvo) {
+    if (!ehObjetoCartao(bruto)) throw invalido('nota', bruto, 'object {titulo, conteudo}');
+    const titulo = typeof bruto.titulo === 'string' ? bruto.titulo.trim() : '';
+    const conteudo = typeof bruto.conteudo === 'string' ? bruto.conteudo : '';
+    const maxTitulo = Number(nucleos.tutornotes.maxTitle());
+    const maxConteudo = Number(nucleos.tutornotes.maxContent());
+    if (!titulo || titulo.includes('/') || titulo.includes('..') || titulo.length > maxTitulo) {
+      throw new Error(`Título de nota inválido: use um título sem \`..\`, sem barra e de até ${maxTitulo} caracteres.`);
+    }
+    if (!conteudo || conteudo.length > maxConteudo) {
+      throw new Error(`Conteúdo de nota inválido: use texto de 1 a ${maxConteudo} caracteres.`);
+    }
+    const sessao = sessaoAlvo || sessaoCartaoOuErro();
+    const {todos, cards} = await lerSessaoCartoes(sessao);
+    const card = {
+      schemaVersion: 1, id: `card-${uuid()}`, kind: 'note', session: sessao, createdAt: agora(),
+      state: noteCore.newSuggestion(), title: titulo, content: conteudo,
+    };
+    await gravarSessaoCartoes(sessao, todos, [...cards, card]);
+    const publico = cartaoPublico(card);
+    if (sessao === conversaAtual()) emitirCartao({type: 'shown', conversationId: sessao, card: publico});
+    return {id: card.id, card: publico};
+  }
+
+  function respostaDoCartao(card, bruto) {
+    if (card.kind === 'quiz') {
+      const answer = ajudantes.normalizeQuizAnswer(card, bruto);
+      const certas = new Set((card.options || []).map((option, index) => (
+        (card.correctValues || []).includes(option.value) ? index + 1 : null
+      )).filter(Boolean));
+      const escolhidas = new Set(answer.selected);
+      const hit = !answer.dontKnow && escolhidas.size === certas.size
+        && [...escolhidas].every((index) => certas.has(index));
+      return {answer: {...answer, text: ''}, correct: hit, choice: JSON.stringify(answer)};
+    }
+    const answers = ajudantes.normalizeAskAnswer(card, bruto);
+    return {answer: {answers}, correct: false, choice: JSON.stringify(answers)};
+  }
+
+  async function cardAnswer(payload = {}) {
+    if (!ehObjetoCartao(payload)) throw invalido('resposta', payload, 'object {id, answer}');
+    const sessao = sessaoCartaoOuErro();
+    const {todos, cards} = await lerSessaoCartoes(sessao);
+    const card = exigirCartaoProprio(sessao, cards, payload.id);
+    if (card.kind === 'note') return cartaoPublico(card);
+    if (card.state.answered || card.state.send?.$ === 'SendState.Sending') return cartaoPublico(card);
+    const {answer, correct, choice} = respostaDoCartao(card, ehObjetoCartao(payload.answer) ? payload.answer : {});
+    card.answer = answer;
+    card.state = quizCore.answerCard(card.state, choice, correct);
+    card.draft = {};
+    await substituirCartao(sessao, todos, cards, card);
+    const publico = cartaoPublico(card);
+    emitirCartao({type: 'update', conversationId: sessao, card: publico});
+    return publico;
+  }
+
+  async function cardDraft(payload = {}) {
+    if (!ehObjetoCartao(payload)) throw invalido('rascunho', payload, 'object {id, draft}');
+    const sessao = sessaoCartaoOuErro();
+    const {todos, cards} = await lerSessaoCartoes(sessao);
+    const card = cards.find((item) => item.id === payload.id) || null;
+    if (!card) return null;
+    if (card.kind === 'note' || card.state.answered || card.state.dismissed) return cartaoPublico(card);
+    card.draft = ehObjetoCartao(payload.draft) ? payload.draft : {};
+    await substituirCartao(sessao, todos, cards, card);
+    return cartaoPublico(card);
+  }
+
+  async function cardDismiss(payload = {}) {
+    if (!ehObjetoCartao(payload)) throw invalido('cartão', payload, 'object {id}');
+    const sessao = sessaoCartaoOuErro();
+    const {todos, cards} = await lerSessaoCartoes(sessao);
+    const card = exigirCartaoProprio(sessao, cards, payload.id);
+    card.state = card.kind === 'note' ? noteCore.dismiss(card.state) : quizCore.dismissCard(card.state);
+    await substituirCartao(sessao, todos, cards, card);
+    const publico = cartaoPublico(card);
+    emitirCartao({type: 'update', conversationId: sessao, card: publico});
+    return publico;
+  }
+
+  const guardandoNotas = new Set();
+
+  async function cardSaveNote(payload = {}) {
+    if (!ehObjetoCartao(payload)) throw invalido('nota', payload, 'object {id}');
+    const sessao = sessaoCartaoOuErro();
+    const {todos, cards} = await lerSessaoCartoes(sessao);
+    const card = exigirCartaoProprio(sessao, cards, payload.id);
+    if (card.kind !== 'note') throw invalido('id', payload.id, 'card de nota');
+    const inicio = noteCore.startSave(card.state);
+    if (inicio.$ !== 'SaveStart.Write') {
+      if (inicio.$ === 'SaveStart.Already') return cartaoPublico(card);
+      throw new Error('Esta nota foi descartada; ela não pode mais ser guardada.');
+    }
+    if (guardandoNotas.has(card.id)) throw new Error('Esta nota já está sendo guardada; aguarde.');
+    if (typeof deps.gravarNotaCurso !== 'function') throw new Error('Não foi possível guardar a nota.');
+    guardandoNotas.add(card.id);
+    try {
+      if (sessaoCartaoOuErro() !== sessao) throw new Error('A sessão mudou; salve a nota na sessão atual.');
+      const salvo = await deps.gravarNotaCurso(card.title, card.content);
+      if (sessaoCartaoOuErro() !== sessao) throw new Error('A sessão mudou; salve a nota na sessão atual.');
+      card.state = noteCore.confirmSave(card.state);
+      card.saved = {title: String(salvo.title || card.title), rel: String(salvo.rel || ''), path: String(salvo.path || '')};
+      delete card.saveError;
+      await substituirCartao(sessao, todos, cards, card);
+      const publico = cartaoPublico(card);
+      emitirCartao({type: 'update', conversationId: sessao, card: publico, saved: true});
+      return publico;
+    } finally {
+      guardandoNotas.delete(card.id);
+    }
+  }
+
+  async function cardConclude(payload = {}) {
+    const id = typeof payload === 'string' ? payload : payload?.id;
+    const sessao = sessaoCartaoOuErro();
+    const {todos, cards} = await lerSessaoCartoes(sessao);
+    const card = cards.find((item) => item.id === id) || null;
+    if (!card) return {ok: false, code: 'missing', card: null};
+    const inicio = quizCore.concludeCard(card.state);
+    if (inicio.$ !== 'Conclude.Start') {
+      return {ok: false, code: String(inicio.$ || '').replace('Conclude.', '').toLowerCase(), card: cartaoPublico(card)};
+    }
+    card.state = inicio.card;
+    delete card.sendError;
+    await substituirCartao(sessao, todos, cards, card);
+    emitirCartao({type: 'sending', conversationId: sessao, card: cartaoPublico(card)});
+    let resultado;
+    try {
+      if (typeof deps.enviarTextoTutor !== 'function') throw new Error('Não foi possível enviar o resultado ao tutor.');
+      resultado = await deps.enviarTextoTutor(inicio.text);
+    } catch (error) {
+      const incerto = error?.uncertain === true;
+      resultado = {sent: false, retryable: !incerto, uncertain: incerto, error: String(error?.message || error)};
+    }
+    if (resultado?.sent === true) {
+      card.state = quizCore.confirmSend(card.state);
+      delete card.sendError;
+      await substituirCartao(sessao, todos, cards, card);
+      const publico = cartaoPublico(card);
+      emitirCartao({type: 'update', conversationId: sessao, card: publico, sent: true, streaming: resultado.streaming === true});
+      return {ok: true, card: publico, streaming: resultado.streaming === true};
+    }
+    const comprovada = resultado?.retryable === true && resultado?.uncertain !== true;
+    const erro = resultado?.error || 'Não foi possível enviar o resultado ao tutor.';
+    card.state = quizCore.abortSend(card.state, comprovada);
+    card.sendError = String(erro);
+    await substituirCartao(sessao, todos, cards, card);
+    const publico = cartaoPublico(card);
+    emitirCartao({type: 'failed', conversationId: sessao, card: publico, retryable: comprovada, error: erro});
+    return {ok: false, card: publico, retryable: comprovada, error: erro};
+  }
+
+  async function cardList() {
+    const sessao = sessaoCartaoOuErro();
+    const {cards} = await lerSessaoCartoes(sessao);
+    return cards.map(cartaoPublico);
+  }
+
+  const metodos = {
+    activityList,
+    activityRead,
+    activityStateGet,
+    activityStateSave,
+    activityScope,
+    activityColumn,
+    activityPublishPreview,
+    cardAnswer,
+    cardDraft,
+    cardDismiss,
+    cardConclude,
+    cardSaveNote,
+    cardList,
+  };
+
+  return {
+    metodos,
+    registrar(registrarReal, registrarEvento) {
+      for (const nome of Object.keys(metodos)) registrarReal(nome, 'B.7');
+      registrarEvento('onActivity', (ouvinte) => {
+        ouvinteAtividade.add(ouvinte);
+        return () => { ouvinteAtividade.delete(ouvinte); };
+      });
+      registrarEvento('onCard', (ouvinte) => {
+        ouvinteCartao.add(ouvinte);
+        return () => { ouvinteCartao.delete(ouvinte); };
+      });
+    },
+    mostrarCartao,
+    mostrarCartaoNota,
+    assinarAtividade: (ouvinte) => {
+      ouvinteAtividade.add(ouvinte);
+      return () => { ouvinteAtividade.delete(ouvinte); };
+    },
+    assinarCartao: (ouvinte) => {
+      ouvinteCartao.add(ouvinte);
+      return () => { ouvinteCartao.delete(ouvinte); };
+    },
+    activityPublishPreview,
+    listaEventos: () => ({atividades: ouvinteAtividade.size, cartoes: ouvinteCartao.size}),
+  };
+}
+
+export {criarMetodosCartaoAtividades, normalizarSpecAtividade, montarDocumentoAtividade, sha256HexTexto};
+

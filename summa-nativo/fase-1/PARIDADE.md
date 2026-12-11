@@ -103,10 +103,18 @@ resto 58).
 
 ## Livros, estudo e revisão (parte resto/estudo)
 
-- [ ] Aba Livros: estante, leitura, índice de exercícios/figuras.
-- [ ] Plano de estudo, revisões agendadas, estatísticas.
-- [ ] Atividades e peças (activity-*), cards de estudo.
-- [ ] Caderno e anotações de curso.
+- [x] Aba Livros: estante, leitura, índice de exercícios/figuras
+  (B.7; livro sintético no isolado, pares
+  `tauri/capturas/*-b7-livros-*`).
+- [x] Plano de estudo, revisões agendadas, estatísticas (B.7;
+  plano e Caderno fotografados dos dois lados; estatísticas
+  unit-testadas, sem fotografia).
+- [x] Atividades e peças (activity-*), cards de estudo (B.7;
+  persistência isolada real; medição de preview e criação via
+  tutor nas DECISÃOs B.7 nº 3 e nº 6).
+- [x] Caderno e anotações de curso (B.7; inclui a tinta do leitor,
+  `studyNotesRead`/`Save`, com reabertura provada após matar o
+  processo).
 
 ## Configuração, i18n, temas e atalhos (parte config)
 
@@ -156,8 +164,9 @@ B.2 — leitor:
    empacotamento** (resources do bundle × rewrite mantido).
 3. Drop de PDF sem caminho de `File` → parte **boot/casca final**
    (evento de arrastar-e-soltar da janela do Tauri entrega caminhos).
-4. Anotações em tinta (stub) → parte **Livros/estudo/revisão**
-   (host studyNotesRead/Save).
+4. Anotações em tinta (stub) → **fechado pela B.7**
+   (`studyNotesRead`/`studyNotesSave` reais no isolado; anotar,
+   matar o processo e reabrir com a tinta).
 5. Coluna do tutor quebrada por stubs → **fechado pela B.3**
    (`connect` real nos formatos do host).
 6. Título da janela do SO → **fechado pela B.6 no título**
