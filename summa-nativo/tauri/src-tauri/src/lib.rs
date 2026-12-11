@@ -15,6 +15,7 @@ mod geometria;
 mod ggb;
 mod impressao;
 mod janela;
+mod livre;
 mod menu;
 mod mesa;
 mod notificacao;
@@ -184,6 +185,9 @@ pub struct ConfigCasca {
     /// B.10 (destino B.2 nº 7): `SUMMA_NATIVO_CASCA_ROLAR=1` faz o harness
     /// dirigir o scroll real do leitor da casca e emitir `rolagem_fim`.
     pub rolar_casca: bool,
+    /// B.11 fatia 19: `SUMMA_NATIVO_CASCA_LIVRE=1` abre a casca direto na
+    /// aba Livre (mesma costura de boot das provas), sem tocar o estado salvo.
+    pub livre: bool,
 }
 
 #[tauri::command]
@@ -208,6 +212,7 @@ fn casca_config() -> ConfigCasca {
         atualizador_disponivel: cfg!(feature = "atualizador"),
         atualizador_check: std::env::var("SUMMA_NATIVO_ATUALIZADOR").as_deref() == Ok("1"),
         rolar_casca: std::env::var("SUMMA_NATIVO_CASCA_ROLAR").as_deref() == Ok("1"),
+        livre: std::env::var("SUMMA_NATIVO_CASCA_LIVRE").as_deref() == Ok("1"),
     }
 }
 
@@ -1240,6 +1245,8 @@ pub fn run() {
             janela::casca_confirmar,
             estudo::casca_estudo_ler,
             estudo::casca_estudo_gravar,
+            livre::casca_free_material_gravar,
+            livre::casca_free_material_apagar,
             estudo::casca_livro_ler,
             estudo::casca_livro_gravar,
             estudo::casca_livro_bak,

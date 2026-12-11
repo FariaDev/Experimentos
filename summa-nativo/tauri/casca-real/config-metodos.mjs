@@ -232,6 +232,24 @@ export function criarMetodosConfig(deps) {
       language: idiomaResolvido(estado),
       deskVersion: '1.5.3 (casca B.1)', releaseVersion: '1.5.3', usesSystemNode: true,
     };
+    /* B.11 fatia 19: a aba Livre (B.6) tinha o workspace vazio aqui; a
+       fábrica do shim injeta o payload da sessão, a Livre encabeçando as
+       matérias e o índice de conversas livres, como no host fiel. */
+    if (ehLivre && typeof deps.livrePayload === 'function') {
+      const livre = deps.livrePayload();
+      if (livre) {
+        dados.workspace = livre.workspace;
+        dados.courses = livre.courses(dados.courses);
+        dados.library = livre.library;
+        dados.preferred = [null, null];
+        dados.resume = null;
+        dados.bookmarks = [];
+        dados.pdfDraft = null;
+        dados.session = livre.session;
+        dados.sessions = livre.sessions;
+        dados.course = livre.courseName;
+      }
+    }
     return deps.comMetaTutor(dados);
   }
 

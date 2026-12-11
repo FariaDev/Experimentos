@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-9E/euzLpgvl6uU/W4id2BmVXgLBI47ewSXDeHpfUqhw=' 'wasm-unsafe-eval' 'sha256-9E/euzLpgvl6uU/W4id2BmVXgLBI47ewSXDeHpfUqhw=' 'sha256-9E/euzLpgvl6uU/W4id2BmVXgLBI47ewSXDeHpfUqhw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-yTDOzNw9LfUzwLsKfYs+Mf76zv6KBswmZMm8j4p6njo=' 'wasm-unsafe-eval' 'sha256-yTDOzNw9LfUzwLsKfYs+Mf76zv6KBswmZMm8j4p6njo=' 'sha256-yTDOzNw9LfUzwLsKfYs+Mf76zv6KBswmZMm8j4p6njo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -3346,7 +3346,7 @@ function criarMetodosAtalhos(deps) {
 
 /** O `defaultDesk` do núcleo fiel (`config.cjs`), valor por valor. */
 const DESK_PADRAO_CONFIG = Object.freeze({
-  title: 'Summa', calculator: true, xournal: true, conferir: true, refsToggle: false,
+  title: 'Summa', calculator: true, xournal: true, conferir: true, refsToggle: true,
   endDay: true, studyContext: true, notebookTab: true, geogebraTab: true,
   booksTab: true, freeTab: true, planTab: true,
   panels: Object.freeze([
@@ -3985,6 +3985,24 @@ function criarMetodosConfig(deps) {
       language: idiomaResolvido(estado),
       deskVersion: '1.5.3 (casca B.1)', releaseVersion: '1.5.3', usesSystemNode: true,
     };
+    /* B.11 fatia 19: a aba Livre (B.6) tinha o workspace vazio aqui; a
+       fábrica do shim injeta o payload da sessão, a Livre encabeçando as
+       matérias e o índice de conversas livres, como no host fiel. */
+    if (ehLivre && typeof deps.livrePayload === 'function') {
+      const livre = deps.livrePayload();
+      if (livre) {
+        dados.workspace = livre.workspace;
+        dados.courses = livre.courses(dados.courses);
+        dados.library = livre.library;
+        dados.preferred = [null, null];
+        dados.resume = null;
+        dados.bookmarks = [];
+        dados.pdfDraft = null;
+        dados.session = livre.session;
+        dados.sessions = livre.sessions;
+        dados.course = livre.courseName;
+      }
+    }
     return deps.comMetaTutor(dados);
   }
 
@@ -10976,6 +10994,1014 @@ function criarPassividade(deps) {
   };
 }
 
+/* Aba Livre do porte Tauri (B.11 fatia 19): espelho em JS dos hosts fiéis
+   `free-workspaces.cjs` + `free-workspace-record.cjs` + `free-workspace-store.cjs`
+   + `free-workspace-materials.cjs` + `free-session-host.cjs` + parte de
+   `free-host.cjs` da 1.5.3, no padrão dos outros shims irmãos (passividade,
+   livros): funções puras exportadas para os testes de Node e a fábrica
+   `criarLivre(deps)` com I/O injetado. Embutido no bloco clássico da casca
+   por `scripts/gerar-shim-casca.mjs`; nunca toca `casca-real/src/`.
+   Transplante fiel ≠ transplante de disco: na 1.5.3 cada sessão livre tem
+   `<runtime>/free/<id>/workspace.json` + `materials/*.pdf`; no porte os
+   registros moram no `free` do `estado.json` isolado (mesma escrita única
+   do shim) e os bytes dos materiais vão para o MESMO desenho
+   `<casca>/free/<id>/materials/` pelos comandos Rust `casca_free_material_*`
+   (DECISÃO B.11-f19-D1 no RESULTADO da fatia). Os tetos e a sequência de
+   nomes vêm do núcleo Bend `freeworkspaces` publicado em
+   `globalThis.__summaB7.nucleos` (o mesmo artefato do host fiel), com
+   espelho literal como fallback pré-publicação — o padrão de passividade. */
+
+const ID_LIVRE = 'mesa-free';
+const PREFIXO_TOKEN_LIVRE = 'free-session:';
+const MAX_BYTES_MATERIAL_LIVRE = 64 * 1024 * 1024;
+const MAX_TENTATIVAS_NOME_LIVRE = 500;
+const VERSAO_REGISTRO_LIVRE = 2;
+const RE_SHA256_LIVRE = /^[a-f0-9]{64}$/i;
+const RE_NOME_RESERVADO_LIVRE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+
+/* Espelho literal dos tetos do núcleo (prova: tests/casca-b11-fatia19.test.mjs
+   compara contra o artefato gerado de verdade). */
+const ESPELHO_LIVRE = {
+  maxTitle: 120, maxName: 240, maxDraftChars: 262144, maxMaterials: 200, maxSlug: 60,
+  freeCourseId: ID_LIVRE, freeCourseName: 'Livre', defaultTitle: 'Sessão livre',
+};
+
+/** Erro com o código estável do host fiel (`FreeWorkspaceError.code`). */
+class ErroLivre extends Error {
+  /**
+   * @param {string} codigo @param {string} mensagem
+   */
+  constructor(codigo, mensagem) {
+    super(mensagem);
+    this.name = 'ErroLivre';
+    this.code = codigo;
+  }
+}
+
+/**
+ * O núcleo Bend publicado pelo renderer, ou o espelho literal antes dele
+ * (o shim clássico roda antes dos módulos; o padrão é o de passividade).
+ * @returns {any}
+ */
+function nucleoLivre() {
+  const publicado = globalThis.__summaB7?.nucleos?.freeworkspaces;
+  return publicado && typeof publicado.candidateName === 'function' ? publicado : ESPELHO_LIVRE;
+}
+
+/** @param {(n: any) => number} fn @returns {number} */
+function tetoDoNucleo(fn) {
+  return Number(fn());
+}
+
+/** Teto corrente do núcleo (ou do espelho): título do workspace. @returns {number} */
+function tetoTituloLivre() {
+  const nucleo = nucleoLivre();
+  return typeof nucleo.maxTitle === 'function' ? tetoDoNucleo(nucleo.maxTitle) : ESPELHO_LIVRE.maxTitle;
+}
+
+/** Teto corrente do núcleo (ou do espelho): nome de material/pasta. @returns {number} */
+function tetoNomeLivre() {
+  const nucleo = nucleoLivre();
+  return typeof nucleo.maxName === 'function' ? tetoDoNucleo(nucleo.maxName) : ESPELHO_LIVRE.maxName;
+}
+
+/** Teto corrente do núcleo (ou do espelho): rascunho. @returns {number} */
+function tetoRascunhoLivre() {
+  const nucleo = nucleoLivre();
+  return typeof nucleo.maxDraftChars === 'function' ? tetoDoNucleo(nucleo.maxDraftChars) : ESPELHO_LIVRE.maxDraftChars;
+}
+
+/** Teto corrente do núcleo (ou do espelho): materiais por sessão. @returns {number} */
+function tetoMateriaisLivre() {
+  const nucleo = nucleoLivre();
+  return typeof nucleo.maxMaterials === 'function' ? tetoDoNucleo(nucleo.maxMaterials) : ESPELHO_LIVRE.maxMaterials;
+}
+
+/** Teto corrente do núcleo (ou do espelho): slug de pasta. @returns {number} */
+function tetoSlugLivre() {
+  const nucleo = nucleoLivre();
+  return typeof nucleo.maxSlug === 'function' ? tetoDoNucleo(nucleo.maxSlug) : ESPELHO_LIVRE.maxSlug;
+}
+
+/** O título padrão da sessão livre nova (`defaultTitle` do núcleo). @returns {string} */
+function tituloPadraoLivre() {
+  const nucleo = nucleoLivre();
+  return typeof nucleo.defaultTitle === 'function' ? String(nucleo.defaultTitle()) : ESPELHO_LIVRE.defaultTitle;
+}
+
+/**
+ * Espelho do `cutDraft` fiel (record.cjs:70): o teto é do núcleo, o corte é
+ * do host (`String.take` da Base estoura a pilha em ~10k chars).
+ * @param {unknown} texto @returns {string}
+ */
+function recortarRascunhoLivre(texto) {
+  const valor = typeof texto === 'string' ? texto : '';
+  const limite = tetoRascunhoLivre();
+  return valor.length <= limite ? valor : valor.slice(0, limite);
+}
+
+/**
+ * Espelho do `fitTitleOr` do núcleo: apara, corta no teto e, vazio, cai no
+ * título padrão. O fallback literal repete a mesma regra dos tetos espelho.
+ * @param {unknown} bruto @returns {string}
+ */
+function ajustarTituloLivre(bruto) {
+  const nucleo = nucleoLivre();
+  if (typeof nucleo.fitTitleOr === 'function') return String(nucleo.fitTitleOr(typeof bruto === 'string' ? bruto : ''));
+  const texto = (typeof bruto === 'string' ? bruto : '').trim();
+  if (!texto) return tituloPadraoLivre();
+  const limite = tetoTituloLivre();
+  return texto.length <= limite ? texto : texto.slice(0, limite);
+}
+
+/**
+ * Nome candidato da sequência fiel (`candidateName(stem, ext, tentativa)` do
+ * núcleo: tentativa 0 é `stem+ext`, as demais ganham `-2`, `-3`, …).
+ * @param {string} stem @param {string} ext @param {number} tentativa @returns {string}
+ */
+function nomeCandidatoLivre(stem, ext, tentativa) {
+  const nucleo = nucleoLivre();
+  if (typeof nucleo.candidateName === 'function') return String(nucleo.candidateName(stem, ext, tentativa));
+  const n = Number.isFinite(Number(tentativa)) && Number(tentativa) > 0 ? Math.trunc(Number(tentativa)) : 0;
+  return n === 0 ? `${stem}${ext}` : `${stem}-${n + 1}${ext}`;
+}
+
+/**
+ * Espelho do `sanitizeStem` fiel (record.cjs:241): NFC, sem controles nem
+ * separadores, sem bordas de `.`/espaço, prefixo `_` nos nomes reservados
+ * do Windows e corte em `maxName - 4`.
+ * @param {unknown} bruto @param {string} [fallback] @returns {string}
+ */
+function stemSeguroLivre(bruto, fallback = 'Material') {
+  let texto = String(bruto ?? '')
+    .normalize('NFC')
+    // eslint-disable-next-line no-control-regex -- tirar caracteres de controle é o propósito
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/[/\\:*?"<>|]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^[.\-\s]+/, '')
+    .replace(/[.\-\s]+$/, '');
+  if (RE_NOME_RESERVADO_LIVRE.test(texto)) texto = `_${texto}`;
+  const limite = Math.max(1, tetoNomeLivre() - 4);
+  if (texto.length > limite) texto = texto.slice(0, limite).replace(/[.\-\s]+$/, '');
+  return texto || fallback;
+}
+
+/**
+ * Espelho do `folderSlug` fiel (record.cjs:255): como o stem, mas com `-`
+ * no lugar de espaços e corte em `maxSlug - 4`; vazio cai em `Nova matéria`.
+ * @param {unknown} bruto @returns {string}
+ */
+function slugPastaLivre(bruto) {
+  let texto = String(bruto ?? '')
+    .normalize('NFC')
+    // eslint-disable-next-line no-control-regex -- tirar caracteres de controle é o propósito
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/[/\\:*?"<>|]/g, '-')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^[.\-\s]+/, '')
+    .replace(/[.\-\s]+$/, '');
+  if (RE_NOME_RESERVADO_LIVRE.test(texto)) texto = `_${texto}`;
+  const limite = Math.max(1, tetoSlugLivre() - 4);
+  if (texto.length > limite) texto = texto.slice(0, limite).replace(/[.\-\s]+$/, '');
+  return texto || 'Nova matéria';
+}
+
+/** @param {unknown} valor @returns {boolean} texto presente dentro do teto de caminho */
+function textoCurtoLivre(valor) {
+  return typeof valor === 'string' && valor.length > 0 && valor.length <= 4096;
+}
+
+/** @param {unknown} valor @returns {number} inteiro >= 0 truncado, ou 0 */
+function inteiroLivre(valor) {
+  const numero = Number(valor);
+  return Number.isFinite(numero) && numero > 0 ? Math.trunc(numero) : 0;
+}
+
+/**
+ * Caminho nativo aceito pelo porte: absoluto (o caso fiel), o token
+ * `free-session:<id>` (o formato que o próprio host fiel aceita para abrir
+ * a sessão) ou o caminho da loja do tutor fake (`tutor/ses_local_N`). Sem
+ * controles e dentro do teto; `''`/null/undefined é ausência.
+ * @param {unknown} bruto @param {string} codigo @returns {string}
+ */
+function caminhoNativoLivre(bruto, codigo) {
+  if (bruto === null || bruto === undefined || bruto === '') return '';
+  if (typeof bruto !== 'string' || !textoCurtoLivre(bruto) || /[\u0000\r\n]/.test(bruto)) {
+    throw new ErroLivre(codigo, 'caminho nativo da sessão inválido');
+  }
+  const absoluto = bruto.startsWith('/');
+  const token = bruto.startsWith(PREFIXO_TOKEN_LIVRE) && bruto.length > PREFIXO_TOKEN_LIVRE.length;
+  const lojaTutor = bruto.startsWith('tutor/');
+  if (!absoluto && !token && !lojaTutor) throw new ErroLivre(codigo, 'caminho nativo da sessão inválido');
+  return bruto;
+}
+
+/**
+ * Espelho do `normalizeMaterial` fiel (record.cjs:106): material sem id,
+ * nome, caminho ou tipo é corrupção; o caminho aqui é gerenciado pelo Rust
+ * (absoluto dentro da casca) ou herdado de um estado editado à mão — texto
+ * não vazio sem controles vale, como no caminho nativo.
+ * @param {unknown} bruto @param {() => string} agora @returns {Record<string, any>}
+ */
+function normalizarMaterialLivre(bruto, agora) {
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) {
+    throw new ErroLivre('CORRUPT', 'material inválido no workspace.json');
+  }
+  const cru = /** @type {Record<string, any>} */ (bruto);
+  const entrada = {
+    id: textoCurtoLivre(cru.id) && String(cru.id).length <= 128 ? cru.id : '',
+    name: typeof cru.name === 'string' && cru.name.length > 0 && cru.name.length <= tetoNomeLivre() ? cru.name : '',
+    path: typeof cru.path === 'string' && cru.path.length > 0 && !/[\u0000\r\n]/.test(cru.path) ? cru.path : '',
+    kind: cru.kind === 'generated' ? 'generated' : cru.kind === 'imported' ? 'imported' : '',
+    bytes: inteiroLivre(cru.bytes),
+    sha256: typeof cru.sha256 === 'string' && RE_SHA256_LIVRE.test(cru.sha256) ? cru.sha256.toLowerCase() : '',
+    addedAt: textoCurtoLivre(cru.addedAt) && String(cru.addedAt).length <= 64 ? cru.addedAt : agora(),
+  };
+  if (!entrada.id || !entrada.name || !entrada.path || !entrada.kind) {
+    throw new ErroLivre('CORRUPT', 'material inválido no workspace.json');
+  }
+  return entrada;
+}
+
+/**
+ * Espelho do `normalizeStaged` fiel (record.cjs:141): o plano de promoção
+ * guardado num estado editado à mão sobrevive à leitura; sem nome, some.
+ * @param {unknown} bruto @returns {{name: string, bytes: number, sha256: string} | null}
+ */
+function normalizarPlanoMaterialLivre(bruto) {
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return null;
+  const cru = /** @type {Record<string, any>} */ (bruto);
+  const nome = typeof cru.name === 'string' && cru.name.length > 0 && cru.name.length <= tetoNomeLivre() ? cru.name : '';
+  if (!nome) return null;
+  return {
+    name: nome,
+    bytes: inteiroLivre(cru.bytes),
+    sha256: typeof cru.sha256 === 'string' ? cru.sha256.toLowerCase() : '',
+  };
+}
+
+/**
+ * Espelho do `normalizePromotion` fiel (record.cjs:120): status fora da
+ * lista, plano sem token/pasta ou preparo sem staging é corrupção.
+ * @param {unknown} bruto @param {() => string} agora @returns {Record<string, any> | null}
+ */
+function normalizarPromocaoLivre(bruto, agora) {
+  if (bruto === null || bruto === undefined) return null;
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) {
+    throw new ErroLivre('CORRUPT', 'promoção inválida no workspace.json');
+  }
+  const cru = /** @type {Record<string, any>} */ (bruto);
+  const status = cru.status === 'promoted' ? 'promoted' : cru.status === 'prepared' ? 'prepared' : cru.status === 'committing' ? 'committing' : '';
+  if (!status) throw new ErroLivre('CORRUPT', 'promoção inválida no workspace.json');
+  const plano = {
+    status,
+    token: textoCurtoLivre(cru.token) && String(cru.token).length <= 128 ? cru.token : '',
+    folderName: typeof cru.folderName === 'string' && cru.folderName.length > 0 && cru.folderName.length <= tetoNomeLivre() ? cru.folderName : '',
+    folderPath: textoCurtoLivre(cru.folderPath) ? cru.folderPath : '',
+    parentDir: textoCurtoLivre(cru.parentDir) ? cru.parentDir : '',
+    stagingPath: textoCurtoLivre(cru.stagingPath) ? cru.stagingPath : '',
+    materials: Array.isArray(cru.materials) ? cru.materials.map(normalizarPlanoMaterialLivre).filter(Boolean) : [],
+    at: textoCurtoLivre(cru.at) && String(cru.at).length <= 64 ? cru.at : agora(),
+    courseId: textoCurtoLivre(cru.courseId) && String(cru.courseId).length <= 128 ? cru.courseId : '',
+    courseName: typeof cru.courseName === 'string' && cru.courseName.length > 0 && cru.courseName.length <= tetoNomeLivre() ? cru.courseName : '',
+  };
+  if (!plano.token || !plano.folderName || !plano.folderPath || !plano.parentDir) {
+    throw new ErroLivre('CORRUPT', 'promoção inválida no workspace.json');
+  }
+  if (status !== 'promoted' && !plano.stagingPath) throw new ErroLivre('CORRUPT', 'promoção preparada sem staging');
+  return plano;
+}
+
+/**
+ * Espelho do `normalizePdfDraft` fiel (record.cjs:147) sem o
+ * `materialModel.draftModel`: o porte nunca cria prévia de PDF (o material
+ * gerado é da DECISÃO f19-D2); um rascunho herdado de estado editado à mão
+ * conserva id/título/markdown e o modelo/escolha quando vierem planos.
+ * @param {unknown} bruto @returns {Record<string, any> | null}
+ */
+function normalizarRascunhoPdfLivre(bruto) {
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return null;
+  const cru = /** @type {Record<string, any>} */ (bruto);
+  const idOk = typeof cru.id === 'string' && cru.id.length > 0 && cru.id.length <= 64;
+  if (!idOk || typeof cru.title !== 'string' || !cru.title.trim() || cru.title.length > tetoTituloLivre()) return null;
+  if (typeof cru.markdown !== 'string' || !cru.markdown.trim() || cru.markdown.length > tetoRascunhoLivre()) return null;
+  /** @type {Record<string, any>} */
+  const rascunho = {id: cru.id, title: cru.title, markdown: cru.markdown};
+  if (typeof cru.model === 'string' && cru.model) rascunho.model = cru.model;
+  if (cru.options && typeof cru.options === 'object' && !Array.isArray(cru.options)) rascunho.options = cru.options;
+  return rascunho;
+}
+
+/**
+ * Espelho do `normalizeRecord` fiel (record.cjs:151): título ajustado pelo
+ * núcleo, rascunho cortado, materiais até o teto sem caminho repetido,
+ * promoção conferida e `rev`/datas inteiros. Lança `CORRUPT` como o fiel.
+ * @param {unknown} bruto @param {string} sessionId @param {() => string} agora
+ * @returns {Record<string, any>}
+ */
+function normalizarRegistroLivre(bruto, sessionId, agora) {
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) {
+    throw new ErroLivre('CORRUPT', 'workspace.json ilegível');
+  }
+  const cru = /** @type {Record<string, any>} */ (bruto);
+  if (cru.id !== sessionId) throw new ErroLivre('CORRUPT', 'workspace.json de outra sessão');
+  if (typeof cru.title !== 'string') throw new ErroLivre('CORRUPT', 'título inválido no workspace.json');
+  /** @type {Record<string, any>[]} */
+  const materiais = [];
+  const vistos = new Set();
+  for (const item of Array.isArray(cru.materials) ? cru.materials : []) {
+    if (materiais.length >= tetoMateriaisLivre()) break;
+    const entrada = normalizarMaterialLivre(item, agora);
+    if (vistos.has(entrada.path)) continue;
+    vistos.add(entrada.path);
+    materiais.push(entrada);
+  }
+  const rascunhoPdf = normalizarRascunhoPdfLivre(cru.pdfDraft);
+  return {
+    version: VERSAO_REGISTRO_LIVRE,
+    id: sessionId,
+    title: ajustarTituloLivre(cru.title),
+    draft: recortarRascunhoLivre(cru.draft),
+    nativePath: caminhoNativoLivre(cru.nativePath, 'CORRUPT'),
+    materials: materiais,
+    ...(rascunhoPdf ? {pdfDraft: rascunhoPdf} : {}),
+    promotion: normalizarPromocaoLivre(cru.promotion, agora),
+    rev: inteiroLivre(cru.rev),
+    createdAt: textoCurtoLivre(cru.createdAt) && String(cru.createdAt).length <= 64 ? cru.createdAt : agora(),
+    updatedAt: textoCurtoLivre(cru.updatedAt) && String(cru.updatedAt).length <= 64 ? cru.updatedAt : agora(),
+  };
+}
+
+/**
+ * Espelho do `workspacePayload` fiel (free-workspaces.cjs): a forma que o
+ * renderer lê do `initialData` — id fixo da aba, título, materiais e o
+ * destino quando promovida.
+ * @param {Record<string, any>} registro @returns {Record<string, any>}
+ */
+function payloadWorkspaceLivre(registro) {
+  return {
+    kind: 'free',
+    id: ID_LIVRE,
+    sessionId: registro.id,
+    title: registro.title,
+    ...(registro.pdfDraft ? {pdfDraft: registro.pdfDraft} : {}),
+    materials: (Array.isArray(registro.materials) ? registro.materials : []).map((/** @type {any} */ material) => ({
+      id: material.id,
+      name: material.name,
+      path: material.path,
+      kind: material.kind,
+    })),
+    promotedCourseId: registro.promotion && registro.promotion.status === 'promoted' ? registro.promotion.courseId : '',
+  };
+}
+
+/**
+ * Espelho da ordenação do `listWorkspaces` fiel (store.cjs:68): mais
+ * recente primeiro (`updatedAt` desc), desempatando pelo id.
+ * @param {Record<string, any>[]} registros @returns {Record<string, any>[]}
+ */
+function ordenarRegistrosLivres(registros) {
+  return [...registros].sort((a, b) =>
+    String(b.updatedAt).localeCompare(String(a.updatedAt)) || String(a.id).localeCompare(String(b.id)));
+}
+
+{ErroLivre, ID_LIVRE, MAX_BYTES_MATERIAL_LIVRE, MAX_TENTATIVAS_NOME_LIVRE, PREFIXO_TOKEN_LIVRE, RE_SHA256_LIVRE, VERSAO_REGISTRO_LIVRE, ajustarTituloLivre, caminhoNativoLivre, inteiroLivre, nomeCandidatoLivre, normalizarRegistroLivre, ordenarRegistrosLivres, payloadWorkspaceLivre, recortarRascunhoLivre, slugPastaLivre, stemSeguroLivre, tetoMateriaisLivre, tetoNomeLivre, tetoRascunhoLivre, tetoSlugLivre, tetoTituloLivre, tituloPadraoLivre};
+
+/* Sessões da aba Livre (B.11 fatia 19): a loja em memória sobre o `free` do
+   estado isolado — registros, layouts por sessão, guardas fiéis de
+   mutação/escopo e o ciclo criar/garantir/hidratar/persistir do
+   `free-session-host.cjs` da 1.5.3. Espelhos puros em `livre-shim.mjs`;
+   materiais e promoções em `livre-materiais.mjs`. */
+
+/**
+ * Loja das sessões livres sobre o `free` do estado isolado. Deps injetados:
+ * `gravarEstado(bruto)` (a escrita única do shim), `agoraIso`, `novoId`,
+ * `novoCaminhoNativo(engine, sessionId)`, `enginePadrao`, `enginesVisiveis`,
+ * `registrarReal`, `registrarChamada`, `limparEstudo?`, `aoEntrarSessao?`.
+ * @param {any} deps
+ */
+function criarSessoesLivres(deps) {
+  /** @type {Map<string, Record<string, any>>} */
+  const registros = new Map();
+  /** @type {Record<string, Record<string, any>>} o `free.sessions` fiel (layout por sessão) */
+  let layouts = {};
+  let ativoId = '';
+  let rotuloMutacao = '';
+  /** @type {Array<() => void>} */
+  let esperasMutacao = [];
+
+  /** @returns {Record<string, any>} o `free` inteiro, pronto para gravar */
+  function brutoEstado() {
+    /** @type {Record<string, Record<string, any>>} */
+    const workspaces = {};
+    for (const [id, registro] of registros) workspaces[id] = registro;
+    return {activeId: ativoId, sessions: layouts, workspaces};
+  }
+
+  /** Persiste o `free` inteiro no estado isolado. */
+  async function persistir() {
+    await deps.gravarEstado(brutoEstado());
+  }
+
+  /**
+   * Hidrata a loja do bruto salvo. Registro corrupto é pulado e logado (o
+   * `findWorkspace` fiel devolve null e a lista o pula).
+   * @param {unknown} bruto
+   */
+  function restaurar(bruto) {
+    registros.clear();
+    layouts = {};
+    ativoId = '';
+    if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return;
+    const cru = /** @type {Record<string, any>} */ (bruto);
+    const workspaces = cru.workspaces && typeof cru.workspaces === 'object' && !Array.isArray(cru.workspaces) ? cru.workspaces : {};
+    for (const [id, registroBruto] of Object.entries(workspaces)) {
+      try {
+        registros.set(id, normalizarRegistroLivre(registroBruto, id, deps.agoraIso));
+      } catch (erro) {
+        deps.registrarChamada('livre.restaurar', `sessão ${id} ignorada: ${erro instanceof Error ? erro.message : String(erro)}`);
+      }
+    }
+    if (cru.sessions && typeof cru.sessions === 'object' && !Array.isArray(cru.sessions)) {
+      layouts = /** @type {Record<string, Record<string, any>>} */ (cru.sessions);
+    }
+    if (typeof cru.activeId === 'string' && registros.has(cru.activeId)) ativoId = cru.activeId;
+  }
+
+  /** @returns {Record<string, any>[]} registros válidos, recentes primeiro */
+  function listar() {
+    return ordenarRegistrosLivres([...registros.values()]);
+  }
+
+  /**
+   * Busca pelo id; null quando não existe ou o id é inválido (o
+   * `findWorkspace` fiel).
+   * @param {unknown} id @returns {Record<string, any> | null}
+   */
+  function buscar(id) {
+    if (typeof id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(id.trim()) || id.trim().includes('..')) return null;
+    return registros.get(id.trim()) || null;
+  }
+
+  /** @returns {Record<string, any> | null} o registro ativo, se houver */
+  function ativo() {
+    return ativoId ? buscar(ativoId) : null;
+  }
+
+  /**
+   * O `bump`+`updateWorkspace` fiel (store.cjs:84): rev+1 e `updatedAt`
+   * novo; `expectRev` divergente é STALE. Interna mas exportada: os
+   * materiais registram sobre ela.
+   * @param {Record<string, any>} registro @param {Record<string, any>} patch
+   * @param {number} [expectRev] @returns {Record<string, any>}
+   */
+  function gravarRegistro(registro, patch, expectRev) {
+    if (expectRev !== undefined && expectRev !== null && registro.rev !== inteiroLivre(expectRev)) {
+      throw new ErroLivre('STALE', 'a sessão mudou desde a captura; nada foi gravado');
+    }
+    /** @type {Record<string, any>} */
+    const proximo = {...registro, ...patch, updatedAt: deps.agoraIso(), rev: inteiroLivre(registro.rev) + 1};
+    if (Object.prototype.hasOwnProperty.call(patch, 'title')) proximo.title = ajustarTituloLivre(patch.title);
+    if (Object.prototype.hasOwnProperty.call(patch, 'draft')) proximo.draft = recortarRascunhoLivre(patch.draft);
+    if (Object.prototype.hasOwnProperty.call(patch, 'nativePath')) {
+      proximo.nativePath = caminhoNativoLivre(patch.nativePath, 'BAD_PATH');
+    }
+    registros.set(proximo.id, proximo);
+    return proximo;
+  }
+
+  /**
+   * O `assertOpen` fiel (record.cjs:54): promovida ou com promoção em
+   * andamento não aceita mutação.
+   * @param {Record<string, any>} registro
+   */
+  function assertAberto(registro) {
+    const plano = registro.promotion;
+    if (!plano) return;
+    if (plano.status === 'promoted') throw new ErroLivre('ALREADY_PROMOTED', 'sessão já promovida');
+    if (plano.status === 'committing') throw new ErroLivre('PENDING', 'promoção em andamento; conclua ou desfaça antes');
+  }
+
+  /**
+   * O `captureScope` fiel (store.cjs:143): fatia congelada para rechecar
+   * depois de cada await. @param {string} sessionId
+   * @returns {Readonly<Record<string, any>>}
+   */
+  function capturarEscopo(sessionId) {
+    const registro = buscar(sessionId);
+    if (!registro) throw new ErroLivre('NOT_FOUND', 'workspace livre não encontrado');
+    return Object.freeze({
+      kind: 'free',
+      sessionId: registro.id,
+      courseId: ID_LIVRE,
+      rev: registro.rev,
+      promotedCourseId: registro.promotion && registro.promotion.status === 'promoted' ? registro.promotion.courseId : '',
+    });
+  }
+
+  /** O `scopeIsCurrent` fiel (store.cjs:154). @param {unknown} escopo @returns {boolean} */
+  function escopoAtual(escopo) {
+    if (!escopo || typeof escopo !== 'object' || Array.isArray(escopo)) return false;
+    const registro = buscar(/** @type {any} */ (escopo).sessionId);
+    if (!registro) return false;
+    const revEsperada = /** @type {any} */ (escopo).rev;
+    if (revEsperada !== undefined && revEsperada !== null && registro.rev !== inteiroLivre(revEsperada)) return false;
+    if (registro.promotion && registro.promotion.status === 'promoted') return false;
+    return true;
+  }
+
+  /** O `assertScope` fiel (store.cjs:167). @param {unknown} escopo */
+  function assertEscopo(escopo) {
+    if (!escopoAtual(escopo)) throw new ErroLivre('STALE', 'a sessão mudou desde a captura; operação cancelada');
+  }
+
+  /** Há mutação livre em andamento (o `freeMutate` fiel)? @returns {boolean} */
+  function mutacaoAtiva() {
+    return rotuloMutacao !== '';
+  }
+
+  /**
+   * Espera a mutação corrente terminar — o `activityMutate` fiel espera;
+   * troca/nova/abrir por aqui nunca atropelam uma importação em curso.
+   * @returns {Promise<void>}
+   */
+  function esperarMutacao() {
+    if (!rotuloMutacao) return Promise.resolve();
+    return new Promise((resolver) => esperasMutacao.push(resolver));
+  }
+
+  /**
+   * Serializa uma mutação livre (o `freeMutate` fiel): a segunda
+   * concorrente recusa com `err.busy.operation`.
+   * @template T @param {string} rotulo @param {() => Promise<T>} operacao
+   * @returns {Promise<T>}
+   */
+  async function comMutacao(rotulo, operacao) {
+    if (rotuloMutacao) throw new ErroLivre('BUSY', 'Aguarde a operação em andamento terminar.');
+    rotuloMutacao = rotulo;
+    try {
+      return await operacao();
+    } finally {
+      rotuloMutacao = '';
+      const esperas = esperasMutacao;
+      esperasMutacao = [];
+      for (const acordar of esperas) acordar();
+    }
+  }
+
+  /** O motor da conversa nova (o `freeEngine` fiel). @param {any} pedido @returns {string} */
+  function motorEscolhidoLivre(pedido) {
+    const visiveis = typeof deps.enginesVisiveis === 'function' ? deps.enginesVisiveis() : ['opencode'];
+    return visiveis.includes(pedido) ? pedido : deps.enginePadrao();
+  }
+
+  /**
+   * O `ensureFreeNativePath` fiel (free-session-host.cjs:59): aloca o
+   * caminho uma vez; promovida não ganha caminho novo.
+   * @param {Record<string, any>} registro @returns {Promise<Record<string, any>>}
+   */
+  async function garantirCaminho(registro) {
+    if (registro.nativePath) return registro;
+    if (registro.promotion && registro.promotion.status === 'promoted') {
+      throw new ErroLivre('ALREADY_PROMOTED', 'sessão já promovida');
+    }
+    const nativo = await deps.novoCaminhoNativo(deps.enginePadrao(), registro.id);
+    return gravarRegistro(registro, {nativePath: nativo});
+  }
+
+  /**
+   * O `createFreeRecord` fiel (free-session-host.cjs:74): registro novo
+   * com o título padrão, caminho alocado e layout vazio; vira a ativa.
+   * @param {any} [enginePedido] @returns {Promise<Record<string, any>>}
+   */
+  async function criarRegistro(enginePedido) {
+    const engine = motorEscolhidoLivre(enginePedido);
+    const id = deps.novoId();
+    const agora = deps.agoraIso();
+    /** @type {Record<string, any>} */
+    const novo = {
+      version: VERSAO_REGISTRO_LIVRE, id, title: tituloPadraoLivre(), draft: '', nativePath: '',
+      materials: [], promotion: null, rev: 0, createdAt: agora, updatedAt: agora,
+    };
+    registros.set(id, novo);
+    const nativo = await deps.novoCaminhoNativo(engine, id);
+    const criado = gravarRegistro(novo, {nativePath: nativo});
+    layouts = {...layouts, [id]: {nativePath: nativo, engine, draft: '', study: {title: '', xopp: ''}}};
+    ativoId = id;
+    await persistir();
+    deps.registrarReal('livre.criarSessao', `${id} engine=${engine}`);
+    return criado;
+  }
+
+  /**
+   * O `ensureFreeRecord` fiel (free-session-host.cjs:86): a ativa, senão a
+   * mais recente, senão uma nova. Sem o `:68 usableNativePath` fiel (todo
+   * caminho do porte é usável; DECISÃO f19-D4).
+   * @returns {Promise<Record<string, any>>}
+   */
+  async function garantirAtivo() {
+    const candidatos = listar().filter((registro) => !(registro.promotion && registro.promotion.status === 'promoted'));
+    let escolhido = candidatos.find((registro) => registro.id === ativoId) || candidatos[0] || null;
+    if (escolhido && !escolhido.nativePath) escolhido = await garantirCaminho(escolhido);
+    if (escolhido) {
+      ativoId = escolhido.id;
+      return escolhido;
+    }
+    return criarRegistro(deps.enginePadrao());
+  }
+
+  /**
+   * O `freeRecordForToken` fiel (free-session-host.cjs:48): o caminho
+   * nativo aberto ou o token `free-session:<id>`.
+   * @param {unknown} arquivo @returns {Record<string, any> | null}
+   */
+  function registrarPorToken(arquivo) {
+    if (typeof arquivo !== 'string' || !arquivo) return null;
+    for (const registro of listar()) {
+      if (registro.nativePath && registro.nativePath === arquivo) return registro;
+    }
+    if (arquivo.startsWith(PREFIXO_TOKEN_LIVRE)) return buscar(arquivo.slice(PREFIXO_TOKEN_LIVRE.length));
+    return null;
+  }
+
+  /**
+   * A hidratação do `hydrateFreeRecord` fiel (free-session-host.cjs:104)
+   * sem o quadro de atividades: devolve o patch de estado da sessão e
+   * marca a sessão como ativa nos layouts. O shim aplica o patch.
+   * @param {Record<string, any>} registro @returns {Record<string, any>}
+   */
+  function hidratar(registro) {
+    const entrada = layouts[registro.id] && typeof layouts[registro.id] === 'object' ? layouts[registro.id] : {};
+    const patch = {
+      pdfs: Array.isArray(entrada.pdfs) ? entrada.pdfs.slice() : [],
+      pdfRotations: entrada.pdfRotations && typeof entrada.pdfRotations === 'object' ? entrada.pdfRotations : {},
+      referenceVisible: entrada.referenceVisible !== false,
+      chatWidth: inteiroLivre(entrada.chatWidth) || 390,
+      calcHeight: inteiroLivre(entrada.calcHeight) || 220,
+      pdfSplit: typeof entrada.pdfSplit === 'number' && entrada.pdfSplit > 0 ? entrada.pdfSplit : 0.5,
+      draft: typeof entrada.draft === 'string' ? entrada.draft : (registro.draft || ''),
+      study: entrada.study && typeof entrada.study === 'object' ? entrada.study : {},
+      ggbBase64: typeof entrada.ggbBase64 === 'string' ? entrada.ggbBase64 : '',
+    };
+    layouts = {
+      ...layouts,
+      [registro.id]: {
+        ...entrada,
+        nativePath: registro.nativePath || entrada.nativePath || '',
+        engine: entrada.engine || (typeof deps.enginePadrao === 'function' ? deps.enginePadrao() : 'opencode'),
+      },
+    };
+    ativoId = registro.id;
+    if (typeof deps.aoEntrarSessao === 'function') deps.aoEntrarSessao(registro);
+    return patch;
+  }
+
+  /**
+   * O `persistFreeSession` fiel (free-session-host.cjs:135): rascunho e
+   * caminho vão ao registro (STALE relê e segue), o resto fica no layout.
+   * @param {Record<string, any>} entradaCorrente
+   * @returns {Promise<Record<string, any> | null>}
+   */
+  async function persistirSessao(entradaCorrente) {
+    const atual = ativo();
+    if (!atual) return null;
+    let registro = atual;
+    const rascunho = recortarRascunhoLivre(typeof entradaCorrente.draft === 'string' ? entradaCorrente.draft : '');
+    const nativo = entradaCorrente.nativePath || registro.nativePath;
+    if (registro.draft !== rascunho || (nativo && registro.nativePath !== nativo)) {
+      try {
+        registro = gravarRegistro(registro, {draft: rascunho, nativePath: nativo}, registro.rev);
+      } catch (erro) {
+        if (erro instanceof ErroLivre && erro.code === 'STALE') registro = buscar(registro.id) || registro;
+        else throw erro;
+      }
+    }
+    const entradaAnterior = layouts[registro.id] && typeof layouts[registro.id] === 'object' ? layouts[registro.id] : {};
+    const estudoLimpo = typeof deps.limparEstudo === 'function'
+      ? deps.limparEstudo(entradaCorrente.study && typeof entradaCorrente.study === 'object' ? entradaCorrente.study : {})
+      : (entradaCorrente.study && typeof entradaCorrente.study === 'object' ? entradaCorrente.study : {});
+    layouts = {
+      ...layouts,
+      [registro.id]: {
+        ...entradaAnterior,
+        nativePath: registro.nativePath || nativo || '',
+        engine: entradaCorrente.engine || entradaAnterior.engine || 'opencode',
+        draft: rascunho,
+        pdfs: Array.isArray(entradaCorrente.pdfs) ? entradaCorrente.pdfs : [],
+        pdfRotations: entradaCorrente.pdfRotations && typeof entradaCorrente.pdfRotations === 'object' ? entradaCorrente.pdfRotations : {},
+        study: estudoLimpo,
+        referenceVisible: entradaCorrente.referenceVisible !== false,
+        chatWidth: inteiroLivre(entradaCorrente.chatWidth) || 390,
+        calcHeight: inteiroLivre(entradaCorrente.calcHeight) || 220,
+        pdfSplit: typeof entradaCorrente.pdfSplit === 'number' && entradaCorrente.pdfSplit > 0 ? entradaCorrente.pdfSplit : 0.5,
+        ggbBase64: typeof entradaCorrente.ggbBase64 === 'string' ? entradaCorrente.ggbBase64 : '',
+      },
+    };
+    ativoId = registro.id;
+    await persistir();
+    return registro;
+  }
+
+  /**
+   * O `freeSessionList` fiel (free-session-host.cjs:157) sem prévia de
+   * arquivo: o índice das abas de conversa, recentes primeiro.
+   * @returns {Record<string, any>[]}
+   */
+  function indice() {
+    const padrao = tituloPadraoLivre();
+    const rotuloPadrao = typeof deps.rotuloPadrao === 'string' && deps.rotuloPadrao ? deps.rotuloPadrao : padrao;
+    const linhas = [];
+    for (const registro of listar()) {
+      if (!registro.nativePath) continue;
+      const promovido = !!(registro.promotion && registro.promotion.status === 'promoted');
+      linhas.push({
+        path: registro.nativePath,
+        started: Date.parse(registro.createdAt) || Date.parse(registro.updatedAt) || 0,
+        preview: '',
+        engine: (layouts[registro.id] && layouts[registro.id].engine) || 'opencode',
+        label: (registro.title === padrao ? rotuloPadrao : registro.title) || rotuloPadrao,
+        promoted: promovido,
+        promotedCourseId: promovido ? registro.promotion.courseId : '',
+        sessionId: registro.id,
+        rev: registro.rev,
+      });
+    }
+    return linhas.sort((a, b) => (b.started || 0) - (a.started || 0));
+  }
+
+  /**
+   * O payload do workspace ativo para o `initialData` (o
+   * `freeWorkspacePayload` fiel, com o quadro aberto vazio no porte).
+   * @returns {Record<string, any>}
+   */
+  function payloadAtivo() {
+    const registro = ativo();
+    if (!registro) {
+      return {kind: 'free', id: ID_LIVRE, sessionId: '', title: tituloPadraoLivre(), materials: [], promotedCourseId: '', quadroOpen: ''};
+    }
+    return {...payloadWorkspaceLivre(registro), quadroOpen: ''};
+  }
+
+  /**
+   * O registro ativo ou o erro do host (`err.free.inactive`).
+   * @returns {Record<string, any>}
+   */
+  function registroAtivoOuErro() {
+    const registro = ativo();
+    if (!registro) throw new ErroLivre('INACTIVE', 'A sessão Livre não está ativa.');
+    if (!buscar(registro.id)) throw new ErroLivre('UNAVAILABLE', 'A sessão Livre não está disponível.');
+    return registro;
+  }
+
+  /**
+   * O `free-rename` fiel (free-host.cjs:102): título cortado no teto do
+   * núcleo, `rev` novo; quem chama devolve o `initialData` inteiro.
+   * @param {unknown} tituloBruto @returns {Promise<Record<string, any>>}
+   */
+  async function renomear(tituloBruto) {
+    const titulo = typeof tituloBruto === 'string' ? tituloBruto.slice(0, tetoTituloLivre()) : '';
+    return comMutacao('rename', async () => {
+      const registro = registroAtivoOuErro();
+      assertAberto(registro);
+      const renomeado = gravarRegistro(registro, {title: titulo});
+      await persistir();
+      deps.registrarReal('livre.renomear', `${renomeado.id} rev=${renomeado.rev}`);
+      return renomeado;
+    });
+  }
+
+  return {
+    restaurar, brutoEstado, persistir, listar, buscar, ativo, gravarRegistro,
+    capturarEscopo, escopoAtual, assertEscopo, assertAberto, mutacaoAtiva,
+    esperarMutacao, comMutacao, garantirCaminho, criarRegistro, garantirAtivo,
+    registrarPorToken, hidratar, persistirSessao, indice, payloadAtivo,
+    registroAtivoOuErro, renomear,
+  };
+}
+
+{criarSessoesLivres};
+
+/* Materiais da aba Livre (B.11 fatia 19): importar PDF com a cópia
+   gerenciada e o rollback do `importPdf` fiel (free-workspace-materials.cjs)
+   e as duas superfícies sem equivalente no porte — gerar o PDF do material
+   e promover/copiar para matéria — com as validações fiéis antes das
+   recusas nomeadas das DECISÕES B.11-f19-D2/D3 (RESULTADO da fatia).
+   A loja de sessões vem de `livre-metodos.mjs`; I/O injetado em deps. */
+
+/**
+ * Os métodos de material sobre a loja de sessões. Deps de I/O:
+ * `escolherPdf`, `lerBytesPdf`, `codificarB64`, `gravarMaterial`,
+ * `apagarMaterial`, `sha256Hex`, `novoId`, `agoraIso`, `registrarReal`,
+ * `registrarChamada` (os de sessão, como `comMutacao`, vêm da loja).
+ * @param {any} sessoes @param {any} deps
+ */
+function criarMateriaisLivres(sessoes, deps) {
+  /** A assinatura `%PDF-` nos primeiros KB, como o `importPdf` fiel confere. @param {Uint8Array} bytes @returns {boolean} */
+  function temAssinaturaPdf(bytes) {
+    const janela = bytes.subarray(0, Math.min(1024, bytes.length));
+    for (let i = 0; i + 5 <= janela.length; i++) {
+      if (janela[i] === 0x25 && janela[i + 1] === 0x50 && janela[i + 2] === 0x44 && janela[i + 3] === 0x46 && janela[i + 4] === 0x2d) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Grava no primeiro nome candidato livre (o laço `linkSync`/EEXIST fiel,
+   * aqui a gravação exclusiva do Rust).
+   * @param {string} sessionId @param {string} stem @param {Uint8Array} bytes
+   * @returns {Promise<{path: string, bytes: number, name: string}>}
+   */
+  async function gravarComNomeCandidato(sessionId, stem, bytes) {
+    const base64 = deps.codificarB64(bytes);
+    for (let tentativa = 0; tentativa < MAX_TENTATIVAS_NOME_LIVRE; tentativa++) {
+      const nome = nomeCandidatoLivre(stem, '.pdf', tentativa);
+      try {
+        const gravado = await deps.gravarMaterial({sessaoId: sessionId, nome, base64});
+        const nomeGravado = String(gravado.path || '').split(/[/\\]/).at(-1) || nome;
+        const total = Number(gravado.bytes);
+        return {path: String(gravado.path), bytes: Number.isFinite(total) && total > 0 ? Math.trunc(total) : bytes.length, name: nomeGravado};
+      } catch (erro) {
+        const mensagem = erro instanceof Error ? erro.message : String(erro);
+        if (!mensagem.includes('já existe')) throw erro;
+      }
+    }
+    throw new ErroLivre('COLLISION', 'não foi possível achar um nome livre para o PDF');
+  }
+
+  /**
+   * Registra o material já gravado (o `registerMaterial` fiel): teto e
+   * caminho repetido recusam; falha desfaz o arquivo criado aqui.
+   * @param {Record<string, any>} registro @param {Record<string, any>} entrada
+   * @param {Readonly<Record<string, any>>} escopo @returns {Promise<Record<string, any>>}
+   */
+  async function registrarMaterialImportado(registro, entrada, escopo) {
+    const atual = sessoes.buscar(registro.id) || registro;
+    if (atual.materials.length >= tetoMateriaisLivre()) {
+      await deps.apagarMaterial(entrada.path).catch(() => false);
+      throw new ErroLivre('TOO_MANY', 'limite de materiais da sessão atingido');
+    }
+    if (atual.materials.some((/** @type {any} */ material) => material.path === entrada.path)) {
+      await deps.apagarMaterial(entrada.path).catch(() => false);
+      throw new ErroLivre('EXISTS', 'material já registrado');
+    }
+    sessoes.assertEscopo(escopo);
+    try {
+      const gravado = sessoes.gravarRegistro(atual, {materials: [...atual.materials, entrada]}, escopo.rev);
+      await sessoes.persistir();
+      return gravado;
+    } catch (erro) {
+      await deps.apagarMaterial(entrada.path).catch(() => false);
+      throw erro;
+    }
+  }
+
+  /**
+   * O `free-open-pdf` + `importPdf` fiéis (free-host.cjs:106,
+   * free-workspace-materials.cjs:74): diálogo, leitura verificada
+   * (assinatura, teto de 64 MiB, sha256), cópia gerenciada e registro com
+   * rollback. Cancelar o diálogo devolve `{cancelled: true}`.
+   * @returns {Promise<Record<string, any>>}
+   */
+  async function importarPdf() {
+    return sessoes.comMutacao('open-pdf', async () => {
+      const registro = sessoes.registroAtivoOuErro();
+      sessoes.assertAberto(registro);
+      if (registro.materials.length >= tetoMateriaisLivre()) {
+        throw new ErroLivre('TOO_MANY', 'limite de materiais da sessão atingido');
+      }
+      const escopo = sessoes.capturarEscopo(registro.id);
+      const escolhido = await deps.escolherPdf();
+      if (!escolhido) return {cancelled: true};
+      sessoes.assertEscopo(escopo);
+      const corrente = sessoes.buscar(registro.id);
+      if (!corrente || corrente.id !== registro.id) throw new ErroLivre('STALE', 'A sessão Livre mudou; o PDF não foi importado.');
+      sessoes.assertAberto(corrente);
+      /** @type {Uint8Array} */
+      let bytes;
+      try {
+        bytes = await deps.lerBytesPdf(escolhido);
+      } catch {
+        throw new ErroLivre('BAD_SOURCE', 'PDF não pôde ser lido');
+      }
+      if (!bytes || bytes.length === 0) throw new ErroLivre('BAD_PDF', 'PDF vazio');
+      if (bytes.length > MAX_BYTES_MATERIAL_LIVRE) throw new ErroLivre('TOO_BIG', 'PDF acima do teto');
+      if (!temAssinaturaPdf(bytes)) throw new ErroLivre('BAD_PDF', 'arquivo não parece um PDF');
+      const digest = await deps.sha256Hex(bytes);
+      sessoes.assertEscopo(escopo);
+      if (!RE_SHA256_LIVRE.test(digest)) throw new ErroLivre('VERIFY', 'cópia do PDF não confere com o original');
+      const baseNome = String(escolhido).split(/[/\\]/).at(-1) || '';
+      const stem = stemSeguroLivre(baseNome.replace(/\.pdf$/i, ''));
+      const gravado = await gravarComNomeCandidato(registro.id, stem, bytes);
+      try {
+        sessoes.assertEscopo(escopo);
+      } catch (erro) {
+        await deps.apagarMaterial(gravado.path).catch(() => false);
+        throw erro;
+      }
+      const entrada = {
+        id: `m_${String(deps.novoId()).replace(/[^a-zA-Z0-9]/g, '').slice(0, 16)}`,
+        name: gravado.name,
+        path: gravado.path,
+        kind: 'imported',
+        bytes: gravado.bytes,
+        sha256: digest.toLowerCase(),
+        addedAt: deps.agoraIso(),
+      };
+      const atualizado = await registrarMaterialImportado(corrente, entrada, escopo);
+      deps.registrarReal('livre.importarPdf', `${entrada.name} bytes=${entrada.bytes}`);
+      return {material: entrada, path: entrada.path, name: entrada.name, workspace: atualizado};
+    });
+  }
+
+  /**
+   * As validações fiéis do `saveMaterial` (materials.cjs:147) antes da
+   * renderização que o porte não tem (DECISÃO f19-D2).
+   * @param {any} payload @returns {{title: string, markdown: string}}
+   */
+  function validarPedidoMaterial(payload) {
+    const markdown = typeof payload?.markdown === 'string' ? payload.markdown : '';
+    if (markdown.trim() === '') throw new ErroLivre('EMPTY', 'escreva o conteúdo do PDF antes de salvar');
+    if (markdown.length > tetoRascunhoLivre()) {
+      throw new ErroLivre('TOO_BIG', `conteúdo do PDF acima do teto: recebido ${markdown.length}; o teto é ${tetoRascunhoLivre()}.`);
+    }
+    const titulo = typeof payload?.title === 'string' ? payload.title.slice(0, tetoTituloLivre()) : '';
+    return {title: titulo, markdown};
+  }
+
+  /**
+   * DECISÃO f19-D2: gerar o PDF (`materialPdf.savePdf` fiel imprime com
+   * `printToPDF` do Electron em janela oculta) não tem equivalente no
+   * porte — a webview Tauri não expõe impressão para PDF ao JS. Validações
+   * fiéis primeiro; a recusa é nomeada e nenhum material é registrado.
+   * @param {any} payload @returns {Promise<never>}
+   */
+  async function salvarMaterial(payload) {
+    return sessoes.comMutacao('save-pdf', async () => {
+      const registro = sessoes.registroAtivoOuErro();
+      sessoes.assertAberto(registro);
+      if (registro.materials.length >= tetoMateriaisLivre()) {
+        throw new ErroLivre('TOO_MANY', 'limite de materiais da sessão atingido');
+      }
+      validarPedidoMaterial(payload);
+      deps.registrarChamada('livre.salvarMaterial', 'recusado nesta etapa: gerar PDF exige o printToPDF do Electron (DECISÃO B.11-f19-D2)');
+      throw new ErroLivre('DECISAO_F19_D2', 'Gerar o PDF do material ainda não existe no porte Tauri.');
+    });
+  }
+
+  /**
+   * DECISÃO f19-D2 (mesmo bloqueio): o `course-save-material` fiel imprime
+   * na pasta de materiais da matéria — sem o renderizador, recusa igual.
+   * @param {any} payload @returns {Promise<never>}
+   */
+  async function salvarMaterialCurso(payload) {
+    return sessoes.comMutacao('course-pdf', async () => {
+      validarPedidoMaterial(payload);
+      deps.registrarChamada('livre.salvarMaterialCurso', 'recusado nesta etapa: gerar PDF exige o printToPDF do Electron (DECISÃO B.11-f19-D2)');
+      throw new ErroLivre('DECISAO_F19_D2', 'Gerar o PDF do material ainda não existe no porte Tauri.');
+    });
+  }
+
+  /**
+   * DECISÃO f19-D3: promover a livre a matéria nova exige a transação
+   * fiel (staging verificado, journal, rename, config, descriptor) sobre
+   * um porte de matéria única sintética. Validações do host primeiro
+   * (nome, ativa, já promovida); o seletor de pasta nem abre.
+   * @param {any} nomeBruto @returns {Promise<never>}
+   */
+  async function promover(nomeBruto) {
+    const nome = typeof nomeBruto === 'string' ? nomeBruto.trim() : '';
+    if (!nome) throw new ErroLivre('BAD_NAME', 'Dê um nome à nova matéria.');
+    return sessoes.comMutacao('promote', async () => {
+      const registro = sessoes.registroAtivoOuErro();
+      if (registro.promotion && registro.promotion.status === 'promoted') {
+        throw new ErroLivre('ALREADY_PROMOTED', 'Esta sessão já foi promovida para uma matéria.');
+      }
+      deps.registrarChamada('livre.promover', 'recusado nesta etapa: a transação de promoção não tem equivalente no porte de matéria única (DECISÃO B.11-f19-D3)');
+      throw new ErroLivre('DECISAO_F19_D3', 'Transformar a sessão livre em matéria ainda não existe no porte Tauri.');
+    });
+  }
+
+  /**
+   * DECISÃO f19-D3 (mesma superfície): copiar material para uma matéria
+   * (`free-add-material` fiel) depende do host de materiais de curso.
+   * @param {any} _payload @returns {Promise<never>}
+   */
+  async function adicionarMaterialCurso(_payload) {
+    return sessoes.comMutacao('add-material', async () => {
+      sessoes.registroAtivoOuErro();
+      deps.registrarChamada('livre.adicionarMaterialCurso', 'recusado nesta etapa: sem o host de materiais de curso no porte (DECISÃO B.11-f19-D3)');
+      throw new ErroLivre('DECISAO_F19_D3', 'Copiar o material para uma matéria ainda não existe no porte Tauri.');
+    });
+  }
+
+  return {importarPdf, salvarMaterial, salvarMaterialCurso, promover, adicionarMaterialCurso};
+}
+
+{criarMateriaisLivres};
+
 /* Conjunto de cadernos autorizados do porte (B.11 fatia 13): espelho em JS
    puro do `authorizeXopp` de `desk/xopp-authorization.cjs` e do
    `cleanStudy`/`authorizeRestoredStudy` de `desk/study.cjs` sobre o núcleo
@@ -14387,6 +15413,8 @@ function palpiteModoBarra(plataforma) {
    ~/Library/Caches/summa-nativo/casca-b1 (comandos casca_* no Rust); o PDF
    de partida vem de SUMMA_NATIVO_CASCA_PDF ou --pdf na config do Rust. */
 const invoke = (comando, args) => window.__TAURI_INTERNALS__.invoke(comando, args || {});
+/* B.11 fatia 19: sessões e materiais da aba Livre (espelho dos hosts
+   free-* fiéis sobre o `free` do estado isolado). */
 /* B.11 fatia 11: impressão PNG do executor (nº 6), figura do plot (nº 8) e
    diálogo de revisão (nº 9) — três shims irmãos embutidos no bloco clássico. */
 
@@ -14430,7 +15458,7 @@ function nomeDoPdf(caminho) {
 /* Config da casca lida uma vez (B.2/B.3): pasta isolada, estado salvo, PDF
    de partida, o `medir` do contrato e o tutor fake. `init`/`getConfig` e as
    chamadas reais leem deste cache; sem config (teste Node), trate como vazia. */
-/** @type {{dir: string, estadoJson: string | null, pdf: string | null, medir: boolean, tutorFake?: boolean, tutorBinario?: string, ggbPack?: boolean, ggbComando?: string | null, capturarDisponivel?: boolean} | null} */
+/** @type {{dir: string, estadoJson: string | null, pdf: string | null, medir: boolean, tutorFake?: boolean, tutorBinario?: string, ggbPack?: boolean, ggbComando?: string | null, capturarDisponivel?: boolean, livre?: boolean} | null} */
 let configCasca = null;
 /** @type {Promise<any> | null} */
 let promessaConfigCasca = null;
@@ -14585,6 +15613,9 @@ function estadoSintetico() {
     pdfModels: {}, quadro: null, free: {}, viewLayout: null, layoutPresets: null,
     ggbBase64: '', a11y: null, readingSize: 'normal', readingWidth: 'normal', codeSize: 'normal',
     pdfDark: 'invert', studyPlan: null, releaseNotesSeen: '', bookmarksVisible: true,
+    /* B.11 fatia 19: a matéria corrente (o `courseId` do desk.json fiel e o
+       `activeCourseId` que o ramo de config lê); `mesa-free` é a Livre. */
+    courseId: 'curso-b1', activeCourseId: 'curso-b1',
   };
 }
 
@@ -14631,15 +15662,18 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
      `deskLayout` fiel, mesmo com o salvo fora de faixa/tipo. */
   Object.assign(estado, normalizarLayoutCarregado(estado));
   semearPlanoSeVazio(estado, pdfPartida || '');
+  /* B.11 fatia 19: na Livre o estado já vem hidratado da sessão livre —
+     o PDF de partida da matéria não semeia leitor nenhum aqui. */
+  const emLivre19 = estado.courseId === ID_LIVRE;
   const pdfsSalvos = /** @type {any[]} */ (Array.isArray(estado.pdfs) ? estado.pdfs : []);
-  if (pdfPartida && !pdfsSalvos[0]?.path) {
+  if (pdfPartida && !emLivre19 && !pdfsSalvos[0]?.path) {
     estado.pdfs = [
       {path: pdfPartida, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, minimized: false},
       ...pdfsSalvos.slice(1),
     ];
   }
   const tutor = fatosTutor.ligado;
-  return {
+  const dadosIniciais19 = {
     library: pdfPartida ? [{name: nomeDoPdf(pdfPartida), path: pdfPartida, folder: ''}] : [],
     state: estado,
     course: curso.name, courseId: curso.id, courses: [curso],
@@ -14662,6 +15696,29 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
     platform: 'darwin', language: {ui: idioma, tutor: idioma, chosen: false},
     deskVersion: '1.5.3 (casca B.1)', releaseVersion: '1.5.3', usesSystemNode: true,
   };
+  /* B.11 fatia 19: com a aba Livre ativa, o initialData vira o do host
+     fiel — a Livre encabeça as matérias (`allCourses`), o workspace é o
+     payload da sessão, a biblioteca é a dos materiais e as conversas são
+     o índice livre. Preferido/resume/bookmarks/pfdDraft vazios, como lá. */
+  if (emLivre19) {
+    const nomeAbaLivre = idioma === 'en' ? 'Free' : 'Livre';
+    const payloadLivre = livreSessoes.payloadAtivo();
+    const registroLivre = livreSessoes.ativo();
+    dadosIniciais19.courses = [{kind: 'free', id: ID_LIVRE, name: nomeAbaLivre, path: ''}, curso];
+    dadosIniciais19.course = nomeAbaLivre;
+    dadosIniciais19.courseId = ID_LIVRE;
+    dadosIniciais19.workspace = payloadLivre;
+    dadosIniciais19.library = (payloadLivre.materials || []).map((/** @type {any} */ material) => ({
+      name: material.name, path: material.path, folder: '',
+    }));
+    dadosIniciais19.preferred = [null, null];
+    dadosIniciais19.resume = null;
+    dadosIniciais19.bookmarks = [];
+    dadosIniciais19.pdfDraft = null;
+    dadosIniciais19.sessions = livreSessoes.indice();
+    dadosIniciais19.session = registroLivre?.nativePath || '';
+  }
+  return dadosIniciais19;
 }
 
 /** @type {Record<string, unknown>} */
@@ -15110,6 +16167,168 @@ async function confirmarNativoB6(/** @type {{titulo: string, mensagem: string, c
   }
 }
 
+/* ---- Aba Livre (B.11 fatia 19): sessões e materiais sobre o `free` do
+   estado isolado; os bytes dos materiais vão para
+   `<casca>/free/<sessao>/materials/` pelos comandos Rust da fatia. ---- */
+
+/** O `newSession` do apoio já embrulhado (sem a interceptação livre), para
+ *  alocar a sessão nativa de uma conversa livre na loja do tutor fake. @type {any} */
+let novoCaminhoTutorApoio = null;
+
+/** Uint8Array → base64 (o `casca_free_material_gravar` fala base64). @param {Uint8Array} bytes @returns {string} */
+function bytesParaBase64(bytes) {
+  let binario = '';
+  const pedaco = 0x8000;
+  for (let i = 0; i < bytes.length; i += pedaco) {
+    binario += String.fromCharCode(...bytes.subarray(i, i + pedaco));
+  }
+  return btoa(binario);
+}
+
+/** Persiste o estado corrente no disco isolado, logando a falha sem lançar. */
+async function gravarEstadoImediato19() {
+  try {
+    await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
+  } catch (erro) {
+    registrarChamada('livre.gravarEstado', `falha ao gravar o estado: ${erro}`);
+  }
+}
+
+const livreSessoes = criarSessoesLivres({
+  gravarEstado: async (/** @type {any} */ bruto) => {
+    estadoEmMemoria = {...estadoEmMemoria, free: bruto};
+    await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
+  },
+  agoraIso: () => new Date().toISOString(),
+  novoId: () => crypto.randomUUID(),
+  novoCaminhoNativo: async (/** @type {string} */ engine, /** @type {string} */ sessionId) => {
+    if (tutorLigado() && novoCaminhoTutorApoio) {
+      const dados = await novoCaminhoTutorApoio({engine});
+      if (dados && typeof dados.session === 'string' && dados.session) return dados.session;
+    }
+    return `free-session:${sessionId}`;
+  },
+  enginePadrao: () => 'opencode',
+  enginesVisiveis: () => ['opencode'],
+  registrarReal, registrarChamada,
+  rotuloPadrao: idioma === 'en' ? 'Explore session' : 'Sessão livre',
+  aoEntrarSessao: (/** @type {any} */ registro) => {
+    if (!tutorLigado() || typeof registro.nativePath !== 'string' || !registro.nativePath.startsWith('tutor/')) return;
+    trocarSessaoAtual({
+      id: registro.nativePath.slice('tutor/'.length), path: registro.nativePath, file: registro.nativePath,
+      label: registro.title || registro.id, title: registro.title || registro.id, engine: 'opencode',
+      origin: 'mesa', started: Date.parse(registro.createdAt) || 0, at: Date.parse(registro.updatedAt) || 0,
+      preview: '', model: '',
+    });
+  },
+});
+
+const livreMateriais = criarMateriaisLivres(livreSessoes, {
+  escolherPdf: async () => {
+    const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'pdf', titulo: 'Escolher um PDF'}));
+    return resposta && typeof resposta.caminho === 'string' && resposta.caminho ? resposta.caminho : null;
+  },
+  lerBytesPdf: async (/** @type {string} */ caminho) => bytesB64Executor(await invoke('ler_pdf', {caminho})),
+  codificarB64: bytesParaBase64,
+  gravarMaterial: (/** @type {any} */ pedido) => invoke('casca_free_material_gravar', {
+    dirCasca: configCasca?.dir || '', sessaoId: pedido.sessaoId, nome: pedido.nome, base64: pedido.base64,
+  }),
+  apagarMaterial: (/** @type {string} */ caminho) => invoke('casca_free_material_apagar', {
+    dirCasca: configCasca?.dir || '', caminho,
+  }),
+  sha256Hex: async (/** @type {Uint8Array} */ bytes) => {
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  },
+  novoId: () => crypto.randomUUID(),
+  agoraIso: () => new Date().toISOString(),
+  registrarReal, registrarChamada,
+});
+
+/** Os campos de layout da sessão/mesa corrente, para persistir a livre. */
+function snapshotEstadoLivre() {
+  return {
+    draft: typeof estadoEmMemoria.draft === 'string' ? estadoEmMemoria.draft : '',
+    nativePath: livreSessoes.ativo()?.nativePath || '',
+    pdfs: estadoEmMemoria.pdfs, pdfRotations: estadoEmMemoria.pdfRotations,
+    study: estadoEmMemoria.study, referenceVisible: estadoEmMemoria.referenceVisible,
+    chatWidth: estadoEmMemoria.chatWidth, calcHeight: estadoEmMemoria.calcHeight,
+    pdfSplit: estadoEmMemoria.pdfSplit,
+    ggbBase64: typeof estadoEmMemoria.ggbBase64 === 'string' ? estadoEmMemoria.ggbBase64 : '',
+  };
+}
+
+/** Aplica a hidratação da sessão livre ao estado em memória (e limpa o estudo). @param {any} registro */
+async function aplicarHidratacaoLivre(registro) {
+  const patch = livreSessoes.hidratar(registro);
+  estadoEmMemoria = {...estadoEmMemoria, ...patch, courseId: ID_LIVRE, activeCourseId: ID_LIVRE};
+  estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
+}
+
+/** Os dados iniciais da mesa corrente, enriquecidos como no init. */
+async function dadosMesaCorrente() {
+  return enriquecerB7(await metodosConfig.construirDadosIniciais());
+}
+
+/** O retrato da matéria guardado ao entrar na Livre (o porte tem uma). @type {any} */
+let cursoAntesDoLivre = null;
+const CAMPOS_SNAPSHOT_CURSO19 = ['pdfs', 'pdfRotations', 'study', 'draft', 'referenceVisible', 'chatWidth', 'calcHeight', 'pdfSplit', 'ggbBase64', 'session'];
+
+/** @returns {Record<string, any>} os campos da matéria corrente */
+function snapshotCursoAtual19() {
+  /** @type {Record<string, any>} */
+  const retrato = {};
+  for (const campo of CAMPOS_SNAPSHOT_CURSO19) retrato[campo] = estadoEmMemoria[campo];
+  retrato.courseId = String(estadoEmMemoria.activeCourseId || estadoEmMemoria.courseId || 'curso-b1');
+  return retrato;
+}
+
+/**
+ * O `switch-course` com a Livre: persiste a sessão livre ao sair, guarda o
+ * retrato da matéria ao entrar, hidrata a sessão garantida e devolve o
+ * initialData da mesa nova. Destino que não é a Livre nem matéria conhecida
+ * recusa com o texto fiel; já em matéria, delega ao switch do config.
+ * @param {any} idBruto
+ */
+async function trocarCursoLivre(idBruto) {
+  const id = typeof idBruto === 'string' ? idBruto : '';
+  await livreSessoes.esperarMutacao();
+  const estaLivre = estadoEmMemoria.courseId === ID_LIVRE;
+  if (id === ID_LIVRE) {
+    if (!estaLivre) cursoAntesDoLivre = snapshotCursoAtual19();
+    const registro = await livreSessoes.garantirAtivo();
+    await aplicarHidratacaoLivre(registro);
+    await gravarEstadoImediato19();
+    registrarReal('switchCourse', ID_LIVRE);
+    return dadosMesaCorrente();
+  }
+  const dadosPre = await metodosConfig.construirDadosIniciais().catch(() => null);
+  const idsConhecidos = new Set(((dadosPre?.courses || [])).map((/** @type {any} */ curso) => curso?.id));
+  idsConhecidos.add('curso-b1');
+  if (!id || !idsConhecidos.has(id)) throw new Error('Matéria não encontrada.');
+  if (!estaLivre) return metodosConfig.metodos.switchCourse(id);
+  await livreSessoes.persistirSessao(snapshotEstadoLivre());
+  const salvo = cursoAntesDoLivre;
+  if (salvo && salvo.courseId === id) {
+    /** @type {Record<string, any>} */
+    const campos = {};
+    for (const campo of CAMPOS_SNAPSHOT_CURSO19) campos[campo] = salvo[campo];
+    estadoEmMemoria = {...estadoEmMemoria, ...campos, courseId: id, activeCourseId: id};
+  } else {
+    const base = estadoSintetico();
+    estadoEmMemoria = {
+      ...estadoEmMemoria, pdfs: base.pdfs, pdfRotations: base.pdfRotations, study: base.study,
+      draft: base.draft, referenceVisible: base.referenceVisible, chatWidth: base.chatWidth,
+      calcHeight: base.calcHeight, pdfSplit: base.pdfSplit, ggbBase64: base.ggbBase64,
+      session: '', courseId: id, activeCourseId: id,
+    };
+    cursoAntesDoLivre = null;
+  }
+  await gravarEstadoImediato19();
+  registrarReal('switchCourse', id);
+  return dadosMesaCorrente();
+}
+
 const metodosConfig = criarMetodosConfig({
   invoke, registrarReal, registrarChamada,
   dirCasca: () => configCasca?.dir || '',
@@ -15131,6 +16350,21 @@ const metodosConfig = criarMetodosConfig({
   // a escolha no diálogo autoriza no ato, como nos hosts fiéis.
   restaurarEstudoXopp: (/** @type {any} */ estudo) => conjuntoXopp.limparEAutorizarRestaurado(estudo),
   aoEscolherXopp: (/** @type {string} */ caminho) => conjuntoXopp.autorizar(caminho),
+  // B.11 fatia 19: o payload da aba Livre para o ramo de config.
+  livrePayload: () => {
+    if (estadoEmMemoria.courseId !== ID_LIVRE) return null;
+    const registro = livreSessoes.ativo();
+    const payload = livreSessoes.payloadAtivo();
+    const nomeAba = idioma === 'en' ? 'Free' : 'Livre';
+    return {
+      workspace: payload,
+      courses: (/** @type {any[]} */ base) => [{kind: 'free', id: ID_LIVRE, name: nomeAba, path: ''}, ...base],
+      library: (payload.materials || []).map((/** @type {any} */ material) => ({name: material.name, path: material.path, folder: ''})),
+      session: registro?.nativePath || '',
+      sessions: livreSessoes.indice(),
+      courseName: nomeAba,
+    };
+  },
 });
 
 const metodosAtalhosB6 = criarMetodosAtalhos({
@@ -16229,6 +17463,15 @@ const deskReal = {
          sonda `bootPdfSplit` prova a semente de produção (plano §6). */
       Object.assign(estadoEmMemoria, normalizarLayoutCarregado(estadoEmMemoria));
       estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
+      /* B.11 fatia 19: a loja livre restaura do `free` salvo e, se a mesa
+         salva (ou a costura `SUMMA_NATIVO_CASCA_LIVRE=1` de prova) é a
+         Livre, a sessão garantida hidrata o estado antes dos dados. */
+      livreSessoes.restaurar(estadoEmMemoria.free || {});
+      if (configCasca?.livre === true || estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE) {
+        const registroBootLivre = await livreSessoes.garantirAtivo();
+        await aplicarHidratacaoLivre(registroBootLivre);
+        registrarReal('livre.boot', `${registroBootLivre.id} ${registroBootLivre.nativePath}`);
+      }
       registrarReal('bootPdfSplit', String(estadoEmMemoria.pdfSplit));
       aplicarGlobalConferirSalvo();
       const dados = await enriquecerB7(await metodosConfig.construirDadosIniciais());
@@ -16359,11 +17602,17 @@ const deskReal = {
   },
   save: async (/** @type {any} */ estado) => {
     const ggbGuardado = estadoEmMemoria.ggbBase64;
+    const freeGuardado19 = estadoEmMemoria.free;
     const antesDoSave = estadoEmMemoria;
     estadoEmMemoria = {...estadoEmMemoria, ...estado};
     /* O save do renderer não conhece o snapshot do GeoGebra (no host quem
        guarda é o main): um `ggbBase64` vazio não apaga o guardado. */
     if (!estadoEmMemoria.ggbBase64 && ggbGuardado) estadoEmMemoria.ggbBase64 = ggbGuardado;
+    /* B.11 fatia 19: o `free` é da loja livre (o snapshot do renderer é o
+       do boot e apagaria sessões criadas depois); o guardado manda. */
+    if (freeGuardado19 && typeof freeGuardado19 === 'object' && Object.keys(freeGuardado19.workspaces || {}).length > 0) {
+      estadoEmMemoria.free = freeGuardado19;
+    }
     /* B.11 fatia 13 (ESTADO-CRU + B4): o `saveState` fiel normaliza o
        layout no núcleo e o host cerca o estudo ao conjunto autorizado
        antes de persistir. */
@@ -16389,7 +17638,7 @@ const deskReal = {
     return undefined;
   },
   saveConfig: async () => dadosIniciais(estadoEmMemoria, null, fatosDoTutor()),
-  switchCourse: async () => dadosIniciais(estadoEmMemoria, null, fatosDoTutor()),
+  switchCourse: async (/** @type {any} */ id) => trocarCursoLivre(id),
   languageGet: async () => ({ui: idioma, tutor: idioma, chosen: false}),
   languageSet: async (/** @type {any} */ pedido) => ({ui: pedido?.ui ?? idioma, tutor: idioma}),
   languageRelink: async () => ({relinked: false}),
@@ -16546,6 +17795,26 @@ const deskReal = {
      passividade-shim.mjs, sobre o tutor fake e a conversa principal atual. */
   ...lateral.metodos,
   passivityDismiss: async (/** @type {any} */ payload) => passividadeLateral.dispensarPassividade(payload),
+  /* Aba Livre (B.11 fatia 19): os métodos desk.* da mesa livre sobre a loja
+     de sessões/materiais; salvar e promover recusam nomeados (D2/D3). */
+  freeOpenPdf: async () => {
+    const resultado = await livreMateriais.importarPdf();
+    if (resultado?.cancelled) return {cancelled: true};
+    const abertos = Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [];
+    estadoEmMemoria.pdfs = [
+      {path: resultado.path, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, minimized: false},
+      ...abertos.slice(1),
+    ];
+    return {path: resultado.path, name: resultado.name};
+  },
+  freeRename: async (/** @type {any} */ titulo) => {
+    await livreSessoes.renomear(titulo);
+    return dadosMesaCorrente();
+  },
+  freeSaveMaterial: async (/** @type {any} */ payload) => livreMateriais.salvarMaterial(payload),
+  courseSaveMaterial: async (/** @type {any} */ payload) => livreMateriais.salvarMaterialCurso(payload),
+  freePromote: async (/** @type {any} */ payload) => livreMateriais.promover(payload?.name),
+  freeAddMaterial: async (/** @type {any} */ payload) => livreMateriais.adicionarMaterialCurso(payload),
   onSidechatEvent: (/** @type {any} */ fn) => {
     registrarReal('onSidechatEvent', 'ouvindo os eventos do chat lateral');
     return typeof fn === 'function' ? lateral.assinar(fn) : () => {};
@@ -16583,6 +17852,57 @@ for (const nomeSessao of ['newSession', 'openSession']) {
       return original(...argumentos);
     };
   }
+}
+
+/* B.11 fatia 19: na mesa livre, nova/abrir conversa são da loja livre
+   (o `new-session`/`open-session` do host fiel); fora dela, valem os
+   embrulhos acima. O `newSession` do apoio fica guardado para alocar o
+   caminho nativo das conversas livres na loja do tutor fake. */
+novoCaminhoTutorApoio = deskReal.newSession;
+{
+  const newSessionAntes19 = deskReal.newSession;
+  const openSessionAntes19 = deskReal.openSession;
+  deskReal.newSession = async (/** @type {any} */ opcoes) => {
+    if (estadoEmMemoria.courseId !== ID_LIVRE) return newSessionAntes19(opcoes);
+    const pedido = opcoes && typeof opcoes === 'object' ? opcoes : {};
+    if (pedido.engine != null && pedido.engine !== 'opencode') {
+      throw new Error(`new-session: recebido engine ${JSON.stringify(pedido.engine)}; esperado "opencode" ou null.`);
+    }
+    await livreSessoes.esperarMutacao();
+    lateral.suspender();
+    hostRevisao?.cancelarTudo('session');
+    geracaoRevisao += 1;
+    await livreSessoes.persistirSessao(snapshotEstadoLivre());
+    const registro = await livreSessoes.criarRegistro(pedido.engine ?? undefined);
+    await aplicarHidratacaoLivre(registro);
+    estadoEmMemoria.draft = '';
+    estadoEmMemoria.study = {title: '', xopp: ''};
+    await gravarEstadoImediato19();
+    registrarReal('newSession', `livre ${registro.id}`);
+    return dadosMesaCorrente();
+  };
+  deskReal.openSession = async (/** @type {any} */ arquivo) => {
+    if (estadoEmMemoria.courseId !== ID_LIVRE) return openSessionAntes19(arquivo);
+    await livreSessoes.esperarMutacao();
+    const registroToken = livreSessoes.registrarPorToken(arquivo);
+    if (!registroToken) throw new Error('Conversa não encontrada.');
+    if (registroToken.promotion?.status === 'promoted') {
+      throw new Error('Esta sessão livre virou uma matéria que não está neste porte.');
+    }
+    const atual19 = livreSessoes.ativo();
+    if (atual19 && registroToken.id === atual19.id && registroToken.nativePath) return dadosMesaCorrente();
+    lateral.suspender();
+    hostRevisao?.cancelarTudo('session');
+    geracaoRevisao += 1;
+    await livreSessoes.persistirSessao(snapshotEstadoLivre());
+    const pronto19 = registroToken.nativePath ? registroToken : await livreSessoes.garantirCaminho(registroToken);
+    await aplicarHidratacaoLivre(pronto19);
+    await gravarEstadoImediato19();
+    registrarReal('openSession', `livre ${pronto19.id}`);
+    return dadosMesaCorrente();
+  };
+  /* O switch do config foi espalhado por cima do literal; o da Livre manda. */
+  deskReal.switchCourse = trocarCursoLivre;
 }
 
 /* B.11 fatia 11 (#9): os canais do diálogo no `desk` do renderer fiel

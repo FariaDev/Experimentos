@@ -15,6 +15,8 @@ import livrosCore from './src/generated/livros.core.js';
 import studysearchCore from './src/generated/studysearch.core.js';
 import rodadasemdicasCore from './src/generated/rodadasemdicas.core.js';
 import quizcardCore from './src/generated/quizcard.core.js';
+/* B.11 fatia 19: o núcleo dos workspaces da aba Livre (mesma publicação). */
+import freeworkspacesCore from './src/generated/freeworkspaces.core.js';
 import notesuggestionCore from './src/generated/notesuggestion.core.js';
 import tutornotesCore from './src/generated/tutornotes.core.js';
 import undoviewCore from './src/generated/undoview.core.js';
@@ -55,6 +57,7 @@ const nucleos = {
   tutornotes: tutornotesCore,
   undoview: undoviewCore,
   activityview: activityviewCore,
+  freeworkspaces: freeworkspacesCore,
 };
 
 /* Indexador de importação (B.11 fatia 3): o mesmo `montarIndice` que a
