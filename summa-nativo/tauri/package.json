@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "test": "node --test tests/*.test.mjs",
-    "test:janela": "node testes-janela/executar.mjs"
+    "test:janela": "node testes-janela/executar.mjs",
+    "test:atualizador": "node updater-teste/executar.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.0.0",

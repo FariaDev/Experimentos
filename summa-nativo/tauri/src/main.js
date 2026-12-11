@@ -107,6 +107,13 @@ async function main() {
      TENTATIVA-DRIVER.md) e a árvore AX do WKWebView não expõe a web area;
      este é o substituto observável para o harness de janela. Sem debug,
      nada disto corre nem publica. */
+  /* Estado do updater de teste (A.4), lido pelo espelho abaixo; o fluxo
+     que o atualiza roda no fim de main(), depois da abertura do PDF. */
+  let estadoAtualizador = '';
+  /* Versão do bundle via config_inicial (Rust/AppHandle): o getVersion do
+     JS pede a permissão core:app, que este app sem capabilities nega. */
+  const versaoApp = config.versaoApp ?? '';
+
   if (config.debug) {
     const bolhaChat = elemento('#chat-bolha');
     let ultimoRetrato = '';
@@ -121,6 +128,8 @@ async function main() {
         pagina: paginaAtualEl.textContent ?? '',
         contador: contadorEl.textContent ?? '',
         tema: temaFinal,
+        versaoApp,
+        atualizador: estadoAtualizador,
         chatFormulas: bolhaChat.querySelectorAll('.katex').length,
         chatTrechoFinal: (bolhaChat.textContent ?? '').includes('cada bloco fecha sozinho'),
         ggbPronto: ggbBruto,
@@ -168,6 +177,37 @@ async function main() {
     estadoEl.textContent = 'rolando o PDF inteiro…';
     await leitor.rolarAutomaticamente();
     estadoEl.textContent = 'rolagem automática completa';
+  }
+
+  /* Updater de teste (Etapa A.4; só com SUMMA_NATIVO_ATUALIZADOR=1 e no
+     build com a feature `atualizador-teste`): check pelo endpoint local
+     do overlay; com SUMMA_NATIVO_ATUALIZAR_INSTALAR=1, baixa, verifica a
+     assinatura, instala e o Rust relança o app. Cada passo vira linha
+     SUMMA_ATUALIZADOR no stderr + campo `atualizador` do espelho, para o
+     harness de updater-teste/ dirigir e provar sem clicar em nada. */
+  if (config.atualizadorTeste) {
+    /** @param {string} texto */
+    const publicarAtualizador = (texto) => {
+      estadoAtualizador = texto;
+      void invoke('registrar_log', {mensagem: `SUMMA_ATUALIZADOR ${texto}`}).catch(() => {});
+    };
+    publicarAtualizador('verificando');
+    try {
+      const resultado = /** @type {{disponivel: boolean, versao: string|null, versaoAtual: string}} */ (
+        await invoke('verificar_atualizacao')
+      );
+      if (!resultado.disponivel) {
+        publicarAtualizador(`sem-update versao_atual=${resultado.versaoAtual}`);
+      } else if (!config.atualizarInstalar) {
+        publicarAtualizador(`disponivel ${resultado.versao}`);
+      } else {
+        publicarAtualizador(`disponivel ${resultado.versao}; instalando`);
+        await invoke('instalar_atualizacao');
+        publicarAtualizador('instalado; reiniciando');
+      }
+    } catch (erro) {
+      publicarAtualizador(`erro ${erro?.message ?? erro}`);
+    }
   }
 }
 

@@ -2,3 +2,6 @@ node_modules/
 dist/
 src-tauri/target/
 public/pdfjs-dist/
+updater-teste/saida/
+atualizador-teste.key
+atualizador-teste.key.pub
