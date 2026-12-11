@@ -1,14 +1,16 @@
 # ESTADO — summa-nativo fase 1 (retomada rápida)
 
-Atualizado em 2026-12-10 ~21:25 BRT pelo orquestrador. Um contexto novo
+Atualizado em 2026-12-11 ~04:35 BRT pelo orquestrador. Um contexto novo
 retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
 ## Onde estamos
 
 - Branch `summa-nativo/fase-1` em worktree
   `/Users/would/.t3/worktrees/Experimentos/summa-nativo-fase-0-f2f4770ccba88315`.
-  Repo FariaDev/Experimentos (privado), tudo sob `summa-nativo/`.
-  Commits com trailer `Co-Authored-By: Claude Opus 5.5`. Sem push.
+  Repo FariaDev/Experimentos (PÚBLICO desde a opção A do Lucas),
+  tudo sob `summa-nativo/`. Commits até a B.9 com trailer
+  `Co-Authored-By: Claude Opus 5.5`; da B.10 em diante SEM trailer
+  (decisão do Duet, revisão 06:25 UTC; histórico não reescrito).
 - Fase 0 fechada: recomendação do Duet = Tauri 2 (GPUI vira caminho
   nativo de longo prazo; Rune não adotar agora).
 - Etapa A fechada e mesclada: A.1 memória (638,1 → 537,8 MB pós-rolagem),
@@ -51,6 +53,8 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
 ## Subagente ativo
 
+- Nenhum. Etapa B fechada (B.10 recolhida e mesclada); próximo passo
+  é do Lucas/orquestrador da Summa (transferência do porte).
 - B.8 resto do chat/hosts: MESCLADA (4bafc95+d90361f+9e8a649+
   bb4a280, merge 4349bde): SSE completo com reconexão, MCP mesa,
   anexos reais, sessões/biblioteca, retry com revert, compactação
@@ -83,17 +87,41 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
   Correções que fecharam o macOS: CRLF do gerador (5dcb4ea), rótulo
   macos-15 (de5d77c), export da identidade resolvida (5ba6c0f) e
   .dmg diagnóstico no regime ad-hoc (0a66015).
+- **ETAPA B FECHADA (2026-12-11)**: B.9 MESCLADA (merge 74c873d):
+  menu nativo completo, geometria, notify/openLog reais, traySave
+  persistente, drop real, novidades. B.10 MESCLADA (2cf05c3+d10f0a8+
+  b80a1bc, merge 11861b2, conflito único no PARIDADE resolvido pelo
+  orquestrador): atualizador de produção pronto para ligar
+  (overlay placeholders `.invalid`+chave zerada, chave privada fora
+  do git), GeoGebra/pdf.js sem resources (DECISÃOs D2/D3 com custo
+  medido), TCC medida no `.app` (prompt de 1ª execução segue `[~]`
+  em máquina limpa), rolagem da casca `[x]` (sonda dirige o scroll
+  real até o teto de 80 passos e emite `rolagem_fim`), fullscreen e
+  banner `[~]` com tentativas nomeadas, foco/Tab parcial fotografado,
+  flaky do cargo nomeado e corrigido (dedupe do pending por pasta,
+  loop 5×58/0/1), adendo B7a/B7b/B8c/B5#7 implementado. Suíte do
+  orquestrador no merge 11861b2 (saídas reais no MARCO final):
+  npm 129/129, cargo 58 passed+1 ignored, bundle macOS assinado
+  reconstruído (dmg 8,14 MiB), test:janela 8/8 em 38,0 s,
+  test:atualizador 3/3 (artefatos da A.4 reconstruídos pelo
+  orquestrador: a B.10 os apagara no fechamento pelo piso de
+  disco). PARIDADE final: 38 [x], 8 [~], 3 [ ] (contagens por
+  seção no MARCO). Worktree e branch da B.10 removidas. PARADO
+  antes da transferência para FariaDev/summa.
 
-## Próximos passos (Etapa B, na ordem do inventário)
+## Próximos passos (pós-Etapa-B — com o Lucas / orquestrador da Summa)
 
-1. Recolher B.2, verificar, mesclar, MARCO com saídas reais.
-2. Partes seguintes pelo inventário de RESULTADO-B1.md: chat/OpenCode
-   (53 hosts), GeoGebra real + offline, Conferir, config/i18n/telas de
-   config + setup, Livros/estudo/revisão, resto (atividades etc.),
-   fechando com atualizador/instaladores de produção. Cada parte:
-   MARCO + capturas 1.5.3 × Tauri claro/escuro + itens do PARIDADE.md.
-3. Parar antes de levar o porte para FariaDev/summa (isso é Lucas /
-   orquestrador da Summa, depois).
+1. Levar o porte para FariaDev/summa (fora do escopo desta thread;
+   nada foi tocado lá — consulta 1.5.3 só leitura em
+   `/tmp/summa-nativo-ref`).
+2. Ligar o atualizador de produção: endpoint HTTPS + chave pública
+   reais no overlay e chave privada fora do git; notarização macOS
+   (Apple Developer ID).
+3. Verificação em máquina limpa (com o Lucas): prompt TCC de 1ª
+   execução, banner de notificação fotografado, fullscreen, e os
+   `[~]` com dono no PARIDADE (DECISÃOs B.10 D2–D9).
+4. Aguardar o Duet sobre as 28 DECISÃOs (B.7/B.8/B.9) e as D2–D9 da
+   B.10; visíveis não aceitas até a resposta dele.
 
 ## Decisões do Duet/Lucas vigentes
 

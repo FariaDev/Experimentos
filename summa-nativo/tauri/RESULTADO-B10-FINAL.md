@@ -144,7 +144,9 @@ mede como disponível.
 
 Todas as tentativas abaixo no `.app` copiado com identidade própria
 (`SummaTauriB10.app`), por `screencapture` da janela ou da tela
-inteira (fotos em `~/Library/Caches/summa-nativo/casca-b10-prova/`).
+inteira (fotos em `~/Library/Caches/summa-nativo/casca-b10-prova/`;
+cópias commitadas pelo orquestrador em
+[capturas/](capturas/) como `b10-*.png`).
 
 - **`rolagem_fim` dirigindo o scroll real — FECHADO `[x]`.** A sonda
   mora dentro da casca (`dirigirRolagemCasca` em

@@ -308,15 +308,17 @@ B.6 — config/i18n (diferenças nomeadas no `RESULTADO-B6.md`):
    `setKeymap`/`saveConfig`).
 2. `notify`/`openLog` stub → **aberto**: `openLog` fechado pela B.9
    (legível provado em disco + testes de `desklog.rs`); `notify`
-   real no Rust mas **banner não fotografado** — segue `[~]` com
-   dono B.10 (clique-para-focar e não-macOS também na parte final,
-   DECISÃO B.9 nº 5).
+   real no Rust, clique-para-focar compilado na B.10 (DECISÃO D5),
+   mas **banner não fotografado** — a B.10 tentou por screencapture
+   do `.app` e a captura não o mostra (RESULTADO-B10-FINAL §4);
+   dono = verificação final/testes (banner) e parte final Win/Linux
+   (notificação fora do macOS, DECISÃO B.10-D4).
 3. Geometria de janela e barra própria da 1.5.3 → **parcial na
    B.9**: geometria/restauração fiéis no macOS provadas (semeado =
    aberto); overlay de barra fora do Mac e multimonitor fino → parte
    **final** (DECISÃOs B.9 nº 2 e nº 3; o título já fechou na B.6).
-4. Gravar chave pela tela de provedores → parte **chat/hosts de
-   agente** (login do serve do adapter; cofre em si fechou na B.6).
+4. Gravar chave pela tela de provedores → parte **chat/produção**
+   (login do serve real do adapter; cofre em si fechou na B.6).
 5. Arrasto de PDF sem caminho de `File` → mesmo item da B.2 nº 3,
    **fechado pela B.9**.
 6. Logs de prova (`registrarReal`/`configModo`) na casca → saem no
@@ -356,8 +358,10 @@ Regra (b) do Duet: item só sai de `[~]` para `[x]` quando provado.
   **chat/produção** (login do serve real do adapter; a B.8 manteve
   o fake determinístico sem login, por isso não fechou lá — o cofre
   em si fechou na B.6 no nível de comando).
-- **Erros do Conferir em en** (B.5 nº 7): dono = **B.10** (textos do
-  Rust do Conferir no catálogo en, com prova em en dos dois lados).
+- **Erros do Conferir em en** (B.5 nº 7): **fechado pela B.10** — os
+  quatro textos do catálogo (`err.capture.*`, `err.conferir.*`) com
+  par EN fiel selecionado pelo `uiLanguage`, testes Rust e JS nos
+  dois idiomas (RESULTADO-B10-FINAL, adendo B5#7).
 
 ## Prova visual da B.1 (2026-12-10, pelo orquestrador)
 
