@@ -32,7 +32,11 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
 ## Subagente ativo
 
-- (nenhum neste instante; B.4 é lançado logo após o MARCO da B.3.)
+- B.4 (GeoGebra): task `3c0130ff-b316-4c10-9937-5eda28d402db`,
+  worktree `/Users/would/.t3/worktrees/Experimentos/t3-967ab271-48ca15fc980cccc0`,
+  branch `t3/967ab271`, a partir de `47ce62b`. Escopo: aba GeoGebra da
+  casca com a Suíte real, um comando de construção exercitado, offline
+  `mesa-ggb://` se viável, capturas lado a lado, RESULTADO-B4.md.
 
 ## Próximos passos (Etapa B, na ordem do inventário)
 
