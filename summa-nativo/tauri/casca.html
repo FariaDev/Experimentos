@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-kYuvlonoQhEh+bW2FSnAPg8cfe4XjBNRFlh0NeJvh/s=' 'wasm-unsafe-eval' 'sha256-kYuvlonoQhEh+bW2FSnAPg8cfe4XjBNRFlh0NeJvh/s=' 'sha256-kYuvlonoQhEh+bW2FSnAPg8cfe4XjBNRFlh0NeJvh/s='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-dw4xy/nuJjjGhGYXMhE/t51SJ97OM3rL1h5gAS+tSFs=' 'wasm-unsafe-eval' 'sha256-dw4xy/nuJjjGhGYXMhE/t51SJ97OM3rL1h5gAS+tSFs=' 'sha256-dw4xy/nuJjjGhGYXMhE/t51SJ97OM3rL1h5gAS+tSFs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -16888,6 +16888,106 @@ async function sondarProvaLateral(modo) {
       registrarReal('sondaF12', 'documento da peça em tela cheia');
     } catch (erroPeca) {
       registrarReal('sondaF12', `erro: ${erroPeca instanceof Error ? erroPeca.message : String(erroPeca)}`);
+    }
+    return;
+  }
+  if (modo === 'revisao11') {
+    /* B.11 fatia 11 (B15): prova GUI do diálogo de revisão no WKWebView
+       real. Propõe pelo host real (o executor chama o mesmo `propor`),
+       espera o diálogo do renderer abrir e clica o botão Aprovar REAL
+       (`#review-form button[value="ok"]`, o botão fiel) — marcos
+       `sondaF11 revisao-aberta`/`revisao-ok` para o script
+       `provar-tauri-b11f11.mjs`, que reprova (exit 1) sem eles. */
+    registrarReal('sondaF11', 'inicio da sonda de revisão');
+    try {
+      const promessa = obterHostRevisao().propor({
+        question: 'Quanto é 7 × 8?', attempt: '', difficulty: '',
+      });
+      const dialogoAberto = await esperarSonda(() => document.querySelector('#review-dialog')?.open === true, 30000);
+      registrarReal('sondaF11', `revisao-aberta: ${dialogoAberto}`);
+      if (!dialogoAberto) return;
+      /* Tempo de a captura do script pegar o diálogo aberto. */
+      await new Promise((resolver) => setTimeout(resolver, 6000));
+      const botaoOk = document.querySelector('#review-form button[value="ok"]');
+      if (!botaoOk) {
+        registrarReal('sondaF11', 'revisao-ok: false botao-ok ausente');
+        return;
+      }
+      botaoOk.click();
+      const resultado = await promessa;
+      registrarReal('sondaF11', `revisao-ok: ${resultado?.status === 'approved' && resultado?.saved === true} status=${resultado?.status} saved=${resultado?.saved === true}`);
+    } catch (erroRevisao) {
+      registrarReal('sondaF11', `revisao-ok: false erro=${erroRevisao instanceof Error ? erroRevisao.message : String(erroRevisao)}`);
+    }
+    return;
+  }
+  if (modo === 'figura11') {
+    /* B.11 fatia 11 (B8): a prévia impressa de uma atividade cuja imagem
+       nasceu de um `blob:` de verdade — canvas sintético (xadrez magenta
+       e limão) virado Blob+objectURL na casca e embutido no spec. O
+       executor imprime pelo caminho real (medição + impressora +
+       snapshot foreignObject), que resolve o blob: para data: ao
+       serializar; a sonda confere o magenta no PNG impresso e anexa a
+       prévia à tela para a captura. Marco `sondaF11 figura-ok`. */
+    registrarReal('sondaF11', 'inicio da sonda da figura blob');
+    try {
+      const urlBlob = await new Promise((resolver, rejeitar) => {
+        const tela = document.createElement('canvas');
+        tela.width = 200;
+        tela.height = 120;
+        const ctx = tela.getContext('2d');
+        for (let linha = 0; linha < 6; linha += 1) {
+          for (let coluna = 0; coluna < 10; coluna += 1) {
+            ctx.fillStyle = (linha + coluna) % 2 ? '#c0ff00' : '#ff00ff';
+            ctx.fillRect(coluna * 20, linha * 20, 20, 20);
+          }
+        }
+        tela.toBlob((blob) => {
+          if (blob) resolver(URL.createObjectURL(blob));
+          else rejeitar(new Error('canvas sintético sem blob'));
+        }, 'image/png');
+      });
+      const temaSonda = document.documentElement.getAttribute('data-theme') === 'dark' ? 'escuro' : 'claro';
+      const publicado = await executarPedidoMesa({
+        id: 'sonda-figura11', kind: 'activity-preview', theme: temaSonda,
+        spec: {
+          title: 'Sonda blob B8',
+          html: `<h1>Imagem da atividade</h1><img id="b8img" width="200" height="120" src="${urlBlob}"><p>xadrez magenta e limao</p>`,
+          js: '',
+        },
+      });
+      const pngBase64 = typeof publicado?.screenshot?.data === 'string' ? publicado.screenshot.data : '';
+      let pixelMagenta = false;
+      if (pngBase64) {
+        const urlPng = `data:image/png;base64,${pngBase64}`;
+        pixelMagenta = await new Promise((resolver) => {
+          const imagem = new Image();
+          imagem.onload = () => {
+            try {
+              const leitura = document.createElement('canvas');
+              leitura.width = imagem.naturalWidth;
+              leitura.height = imagem.naturalHeight;
+              const ctxLeitura = leitura.getContext('2d');
+              ctxLeitura.drawImage(imagem, 0, 0);
+              const pixels = ctxLeitura.getImageData(0, 0, leitura.width, leitura.height).data;
+              for (let i = 0; i < pixels.length; i += 4) {
+                if (pixels[i] > 200 && pixels[i + 1] < 80 && pixels[i + 2] > 200) { resolver(true); return; }
+              }
+            } catch { /* PNG ilegível nesta página: pixel fica false */ }
+            resolver(false);
+          };
+          imagem.onerror = () => resolver(false);
+          imagem.src = urlPng;
+        });
+        const previa = document.createElement('img');
+        previa.src = urlPng;
+        previa.alt = 'previa impressa da atividade com imagem blob';
+        previa.style.cssText = 'position:fixed;top:12px;left:12px;width:560px;z-index:2147483647;border:1px solid #888;background:#fff';
+        document.body.appendChild(previa);
+      }
+      registrarReal('sondaF11', `figura-ok: ${Boolean(pngBase64) && pixelMagenta} png=${Boolean(pngBase64)} pixelMagenta=${pixelMagenta} previewed=${publicado?.previewed}`);
+    } catch (erroFigura) {
+      registrarReal('sondaF11', `figura-ok: false erro=${erroFigura instanceof Error ? erroFigura.message : String(erroFigura)}`);
     }
     return;
   }
