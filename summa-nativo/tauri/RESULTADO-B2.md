@@ -154,7 +154,35 @@ provada por gesto de sistema com captura e estado salvo (acima). DECISÃO nº 7.
 - `capturas/casca-rolagem-claro.png`, `casca-zoom-escuro.png`,
   `casca-selecao-escuro.png` — rolagem, zoom 120% e seleção com "Citar".
 
-Lado a lado 1.5.3 × Tauri: **não produzido** — DECISÃO nº 6.
+Lado a lado 1.5.3 × Tauri (esquerda = Tauri, direita = Summa 1.5.3 real em
+cópia isolada, mesma semente de matéria/painéis/tema/idioma dos dois lados):
+
+- `capturas/par-pdf700-claro.png` — impressa 700 (física 710), tema claro.
+- `capturas/par-pdf700-escuro.png` — idem, tema escuro.
+- `capturas/par-busca-claro.png` — busca `quaterniao` 1/2 com destaque, claro.
+- `capturas/par-busca-escuro.png` — idem, escuro.
+
+Crus da 1.5.3 em `capturas/summa153-pdf700-claro.png`,
+`summa153-pdf700-escuro.png`, `summa153-busca-claro.png`,
+`summa153-busca-escuro.png` (conferidas antes da montagem; os pares foram
+abertos e conferidos depois). Como a 1.5.3 foi obtida: cópia de
+`/tmp/summa-nativo-ref/desk` para `~/Library/Caches/summa-nativo/ref153-b2/`
+(só leitura na origem; `npm ci` + binário do Electron baixado na cópia),
+rodada com `HOME`/`LEARNING_DESK_RUNTIME`/`XDG_*` isolados sob essa pasta e
+semente no formato da Etapa A (`config.json` com a matéria `Estudo (B.1)` e
+os dois painéis `Enunciado`/`Formulário & apoio` da casca; `desk.json` com
+`theme` claro/escuro e `uiLanguage=pt-BR`). O lançamento direto pelo binário
+falhou duas vezes com `protocol` indefinido porque a sessão vazava
+`ELECTRON_RUN_AS_NODE=1`; removida a variável, subiu. Não se usou a
+`/Applications/Summa.app` instalada (é a 1.5.2). A cópia isolada fica fora do
+commit e pode ser apagada (regenerável a partir da cópia de consulta).
+
+Diferenças visíveis nos pares que **não** são do leitor: o título da janela
+(`Summa Nativo (Tauri) — protótipo` × `Summa — Estudo (B.1) — p. 710/13`), o
+nome do arquivo (semente `sintetico-1000.pdf` × `Sintetico1000.pdf`) e a
+coluna do tutor (real conectada na 1.5.3 × stub desligado/erro no Tauri —
+DECISÃO nº 5, agora fotografada dos dois lados). Dentro do leitor — pager,
+status impresso, página, busca e contador — os estados são os mesmos.
 
 ## DECISÃO PARA O DUET (diferenças nomeadas, nunca corte aceito)
 
@@ -193,14 +221,18 @@ Lado a lado 1.5.3 × Tauri: **não produzido** — DECISÃO nº 6.
    (nas escuras, sem o gesto da paleta, ficou "Tutor desligado") — diferença
    visível fora do recorte do leitor, causada por stub, não pelo leitor.
    Evidência: log `STUB desk.opencodeProviders/Status`, `connect`, `tutorWarm`.
-6. **Capturas lado a lado 1.5.3 × Tauri não foram produzidas.** Pergunta: o
-   duet fornece um build/GUI 1.5.3 executável para as capturas, ou aceita o
-   registro por código+log? Motivo: `/Applications/Summa.app` é a **1.5.2**;
-   a cópia de consulta em `/tmp/summa-nativo-ref` não tem `node_modules`
-   (proibido instalar lá) e a cópia da Etapa A (`/tmp/summa-nativo-base`)
-   não existe mais nesta máquina. Rotular captura 1.5.2 como 1.5.3 seria falso.
-   Evidência: `CFBundleShortVersionString=1.5.2`; Etapa A mediu a 1.5.3 em
-   janela escondida (`DESK_TEST=1`), sem capturas de GUI.
+6. **Capturas lado a lado 1.5.3 × Tauri: produzidas na revisão desta etapa**
+   (ver "Capturas" acima). Fica o registro do caminho para o duet conferir:
+   cópia isolada do `desk` 1.5.3 com `npm ci` próprio (nunca na cópia de
+   consulta), Electron 45.6.1 baixado na cópia, dados isolados por
+   `HOME`/`LEARNING_DESK_RUNTIME` e semente da Etapa A com os dois painéis da
+   casca. Armadilhas medidas: a Summa.app instalada é a **1.5.2** (não serve
+   de fonte) e `ELECTRON_RUN_AS_NODE=1` vazado da sessão faz o binário rodar
+   como Node puro (`protocol` indefinido em `main.cjs:69`). Pergunta que
+   resta ao duet: o título da janela do porte (`Summa Nativo (Tauri) —
+   protótipo` × `Summa — <matéria> — p. <n>`) entra na paridade de telas para
+   ser alinhado na etapa dona da janela? Evidência: pares
+   `capturas/par-*.png` conferidos nos dois temas.
 7. **`rolagem_fim` do contrato não é emitido no caminho da casca.** Pergunta:
    o driver de rolagem do harness passa a dirigir o leitor real (scrollTop em
    passos, como na fatia), ou a medição de rolagem segue só na fatia?
