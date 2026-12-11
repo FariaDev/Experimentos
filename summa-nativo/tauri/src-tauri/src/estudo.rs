@@ -26,6 +26,7 @@ pub const NOMES_ESTUDO: &[&str] = &[
     "study-stats.json",
     "cards.json",
     "activities.json",
+    "tutor-sessoes.json",
     "activity-state.json",
     "exam-rounds.json",
 ];

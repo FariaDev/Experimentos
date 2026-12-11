@@ -2,7 +2,9 @@
 //! (o mesmo `fake-opencode.mjs` dos testes da Summa) e fala o protocolo do
 //! host real — HTTP Basic + SSE `/api/event` — por TCP loopback, sem rede
 //! externa nem dependência nova. A tradução SSE→renderer mora no shim
-//! (`tutor-fake.mjs`). Senha só a do fake isolado, nunca lida de config.
+//! (`tutor-fake.mjs`, DECISÃO B.8 nº 1: o transporte e a reconexão ficaram
+//! aqui; a tradução de quadros segue em JS isolado e testável em Node).
+//! Senha só a do fake isolado, nunca lida de config.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
@@ -14,8 +16,10 @@ use tauri::{AppHandle, Emitter, State};
 
 /// Evento Tauri com cada quadro SSE já decodificado (`{type, data}`).
 pub const EVENTO_SSE: &str = "casca-tutor-sse";
-/// Evento Tauri único quando o fluxo SSE termina (queda ou fechamento).
+/// Evento Tauri único quando o fluxo SSE termina de vez (fechamento pedido).
 pub const EVENTO_SSE_FIM: &str = "casca-tutor-sse-fim";
+/// Evento Tauri quando UMA conexão SSE cai e o laço vai reconectar (B.8).
+pub const EVENTO_SSE_QUEDA: &str = "casca-tutor-sse-queda";
 /// Senha do fake isolado (nunca a do usuário; o fake só existe local).
 const SENHA_FAKE: &str = "summa-nativo-b3";
 
@@ -113,10 +117,21 @@ pub fn casca_tutor_subir(estado: State<'_, EstadoTutorFake>) -> Result<String, S
         }
     }
     let caminho = caminho_fake();
-    let mut filho = Command::new("node")
+    let mut comando = Command::new("node");
+    comando
         .arg(&caminho)
         .args(["serve", "--hostname", "127.0.0.1", "--port", "0"])
-        .env("OPENCODE_PASSWORD", SENHA_FAKE)
+        .env("OPENCODE_PASSWORD", SENHA_FAKE);
+    /* B.8: os modos determinísticos do fake (`FAKE_OPENCODE_*`: roteiro de
+       ferramentas, chamada MCP, chaos, compactação manual) são os MESMOS
+       dos dois lados da comparação; o processo herda o ambiente do dono da
+       prova e os repassa ao filho. Nada além do prefixo do fake vaza. */
+    for (chave, valor) in std::env::vars() {
+        if chave.starts_with("FAKE_OPENCODE_") {
+            comando.env(&chave, &valor);
+        }
+    }
+    let mut filho = comando
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
         .spawn()
@@ -365,8 +380,10 @@ pub fn casca_tutor_http(
 }
 
 /// Abre o fluxo SSE (`GET /api/event`) numa thread e emite cada quadro como
-/// evento Tauri. Sem reconexão automática na B.3: caiu, o shim liquida o
-/// turno como incerto (o encerramento avisa pelo evento de fim).
+/// evento Tauri. Na B.8 o fluxo RECONECTA sozinho quando cai no meio do
+/// turno (o `ensureEvents` do leitor real): avisa a queda pelo evento de
+/// queda, espera com recuo crescente e reabre; o evento de fim só sai no
+/// fechamento pedido.
 #[tauri::command]
 pub fn casca_tutor_sse_abrir(app: AppHandle, estado: State<'_, EstadoTutorFake>) -> Result<(), String> {
     {
@@ -400,27 +417,33 @@ pub fn casca_tutor_sse_fechar(estado: State<'_, EstadoTutorFake>) -> Result<(), 
     Ok(())
 }
 
-fn rodar_sse(app: AppHandle, base: String, senha: String, parar: Arc<AtomicBool>) {
-    let fim = |app: &AppHandle| { let _ = app.emit(EVENTO_SSE_FIM, serde_json::json!({})); };
-    let (host, porta) = match analisar_base_loopback(&base) {
+/// Uma conexão SSE até cair ou ser parada. Devolve `true` quando a conexão
+/// chegou a ler a cabeça da resposta (o recuo da reconexão zera então).
+fn rodar_uma_conexao_sse(
+    base: &str,
+    senha: &str,
+    parar: &AtomicBool,
+    emitir: &mut dyn FnMut(serde_json::Value),
+) -> bool {
+    let (host, porta) = match analisar_base_loopback(base) {
         Ok(v) => v,
-        Err(_) => return fim(&app),
+        Err(_) => return false,
     };
     let endereco = match (host.as_str(), porta).to_socket_addrs().ok().and_then(|mut i| i.next()) {
         Some(e) => e,
-        None => return fim(&app),
+        None => return false,
     };
     let mut fluxo = match TcpStream::connect_timeout(&endereco, Duration::from_secs(10)) {
         Ok(f) => f,
-        Err(_) => return fim(&app),
+        Err(_) => return false,
     };
     fluxo.set_read_timeout(Some(Duration::from_millis(250))).ok();
     let pedido = format!(
         "GET /api/event HTTP/1.1\r\nHost: {host}:{porta}\r\nAuthorization: {}\r\nAccept: text/event-stream\r\n\r\n",
-        autorizacao_basica(&senha)
+        autorizacao_basica(senha)
     );
     if fluxo.write_all(pedido.as_bytes()).is_err() {
-        return fim(&app);
+        return false;
     }
     let mut cru: Vec<u8> = Vec::new();
     let mut texto: String = String::new();
@@ -455,11 +478,46 @@ fn rodar_sse(app: AppHandle, base: String, senha: String, parar: Arc<AtomicBool>
             let bloco = texto[..at].to_string();
             texto.drain(..at + 2);
             if let Some(quadro) = parsear_bloque_sse(&bloco) {
-                let _ = app.emit(EVENTO_SSE, quadro);
+                emitir(quadro);
             }
         }
     }
-    fim(&app);
+    cabeca_lida
+}
+
+/// Recuo da reconexão: 250 ms dobrando até 2 s (o `reconnectDelay` do leitor).
+fn recuo_reconexao(tentativa: u32) -> Duration {
+    let ms = 250u64.saturating_mul(1u64 << tentativa.min(3));
+    Duration::from_millis(ms.min(2_000))
+}
+
+fn rodar_sse(app: AppHandle, base: String, senha: String, parar: Arc<AtomicBool>) {
+    let mut tentativa: u32 = 0;
+    while !parar.load(Ordering::SeqCst) {
+        let app_quadro = app.clone();
+        let conectou = {
+            let mut emitir = move |quadro: serde_json::Value| {
+                let _ = app_quadro.emit(EVENTO_SSE, quadro);
+            };
+            rodar_uma_conexao_sse(&base, &senha, &parar, &mut emitir)
+        };
+        if parar.load(Ordering::SeqCst) {
+            break;
+        }
+        if conectou {
+            tentativa = 0;
+        }
+        let _ = app.emit(EVENTO_SSE_QUEDA, serde_json::json!({"tentativa": tentativa + 1}));
+        /* Espera interrompível pelo fechamento, em fatias curtas. */
+        let espera = recuo_reconexao(tentativa);
+        tentativa = tentativa.saturating_add(1);
+        let mut decorrido = Duration::ZERO;
+        while decorrido < espera && !parar.load(Ordering::SeqCst) {
+            std::thread::sleep(Duration::from_millis(50));
+            decorrido += Duration::from_millis(50);
+        }
+    }
+    let _ = app.emit(EVENTO_SSE_FIM, serde_json::json!({}));
 }
 
 #[cfg(test)]
@@ -495,5 +553,44 @@ mod test_tutor {
     #[test]
     fn autorizacao_eh_basica_do_usuario_fixo() {
         assert_eq!(autorizacao_basica("segredo"), format!("Basic {}", crate::base64_codificar(b"opencode:segredo")));
+    }
+
+    #[test]
+    fn recuo_dobra_e_teta() {
+        assert_eq!(recuo_reconexao(0), Duration::from_millis(250));
+        assert_eq!(recuo_reconexao(1), Duration::from_millis(500));
+        assert_eq!(recuo_reconexao(2), Duration::from_millis(1_000));
+        assert_eq!(recuo_reconexao(9), Duration::from_millis(2_000));
+    }
+
+    #[test]
+    fn reconexao_reatravessa_a_queda_e_entrega_o_quadro_seguinte() {
+        use std::io::Write as _;
+        use std::net::TcpListener;
+        let ouvinte = TcpListener::bind("127.0.0.1:0").unwrap();
+        let porta = ouvinte.local_addr().unwrap().port();
+        let quadro = |delta: &str| {
+            let corpo = format!("data: {{\"type\":\"session.text.delta\",\"data\":{{\"delta\":\"{delta}\"}}}}\n\n");
+            format!("{:x}\r\n{}\r\n0\r\n\r\n", corpo.len(), corpo)
+        };
+        let servidor = std::thread::spawn(move || {
+            for delta in ["um", "dois"] {
+                let (mut fluxo, _) = ouvinte.accept().unwrap();
+                let mut pedido = [0u8; 1024];
+                let _ = fluxo.read(&mut pedido);
+                let _ = fluxo.write_all(format!("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n{}", quadro(delta)).as_bytes());
+            }
+        });
+        let base = format!("http://127.0.0.1:{porta}");
+        let parar = AtomicBool::new(false);
+        let mut recebidos: Vec<serde_json::Value> = Vec::new();
+        for _ in 0..2 {
+            let mut emitir = |q: serde_json::Value| recebidos.push(q);
+            assert!(rodar_uma_conexao_sse(&base, "x", &parar, &mut emitir));
+        }
+        servidor.join().unwrap();
+        assert_eq!(recebidos.len(), 2, "quadros: {recebidos:?}");
+        assert_eq!(recebidos[0]["data"]["delta"], "um");
+        assert_eq!(recebidos[1]["data"]["delta"], "dois");
     }
 }
