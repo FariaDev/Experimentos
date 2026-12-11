@@ -278,6 +278,10 @@ function criarMetodosCartaoAtividades(deps) {
   }
 
   function conversaAtual() {
+    /* B.11 fatia 5: o chat lateral força a sessão dele aqui (o escopo dos
+       cartões dele), sem tocar a conversa principal. */
+    const forcada = typeof deps.sessaoCartaoForcada === 'function' ? deps.sessaoCartaoForcada() : null;
+    if (typeof forcada === 'string' && forcada) return forcada;
     const sessao = deps.sessaoAtual?.() || {};
     return typeof sessao.sessionId === 'string' && sessao.sessionId ? sessao.sessionId : 'conversa-b7';
   }
@@ -715,7 +719,7 @@ function criarMetodosCartaoAtividades(deps) {
     let resultado;
     try {
       if (typeof deps.enviarTextoTutor !== 'function') throw new Error('Não foi possível enviar o resultado ao tutor.');
-      resultado = await deps.enviarTextoTutor(inicio.text);
+      resultado = await deps.enviarTextoTutor(inicio.text, sessao);
     } catch (error) {
       const incerto = error?.uncertain === true;
       resultado = {sent: false, retryable: !incerto, uncertain: incerto, error: String(error?.message || error)};

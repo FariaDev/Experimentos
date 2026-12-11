@@ -411,6 +411,10 @@ export function criarMetodosTutor(deps) {
     prompt: async (/** @type {any} */ payload) => {
       if (!tutorLigado()) return stubNomeado('prompt')(payload);
       await garantirTutor();
+      /* Os fatos de passividade vão em todo resultado (aceito ou recusado),
+         como o `attach` do `promptWithPassivity` fiel; sem fatos, sem campo. */
+      const fatosPassividade = typeof deps.fatosPassividade === 'function'
+        ? deps.fatosPassividade(payload?.passivityRedo === true) : null;
       const {loja, descricao} = await sessaoCorrenteCompleta();
       const serverId = descricao.id;
       /* MCP `mesa` registrado no envio (antes do primeiro turno da pasta) e
@@ -462,7 +466,7 @@ export function criarMetodosTutor(deps) {
       const aceito = resposta.status === 200 && item && (item.type === 'user' || item.role === 'user');
       if (!aceito) {
         tradutorTutor.recusar();
-        return {sent: false, retryable: true, error: `O tutor recusou a mensagem (HTTP ${resposta.status}).`};
+        return {sent: false, retryable: true, error: `O tutor recusou a mensagem (HTTP ${resposta.status}).`, ...(fatosPassividade ? {passivity: fatosPassividade} : {})};
       }
       contextosEnviados.set(serverId, contexto.chave);
       ultimoTurno = {serverId, text: texto, files: imagens, modelo: String(corpo.model || '')};
@@ -479,7 +483,7 @@ export function criarMetodosTutor(deps) {
            como mensagem do turno; o interrupt com resume é o "enviar agora". */
         await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt?resume=true`, {}).catch(() => null);
       }
-      return {streaming: true};
+      return {streaming: true, ...(fatosPassividade ? {passivity: fatosPassividade} : {})};
     },
     health: async () => {
       if (!tutorLigado()) return stubNomeado('health')();
@@ -744,7 +748,7 @@ export function criarMetodosTutor(deps) {
  *   escutaEvento?: (canal: string, tratar: (carga: any) => void) => boolean}} deps a fiação
  * @returns {{garantirTutor: () => Promise<void>}} o transporte já montado
  */
-export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, registrarReal = () => {}, aoPedidoMesa = () => {}, escutaEvento}) {
+export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, registrarReal = () => {}, aoPedidoMesa = () => {}, escutaEvento, rotaSse, aoSseFim}) {
   let escutando = false;
 
   /** Escuta os canais de evento uma única vez. */
@@ -761,6 +765,9 @@ export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, r
     };
     escutar('casca-tutor-sse', (quadro) => {
       if (quadro && typeof quadro.type === 'string') {
+        /* B.11 fatia 5: quadro da sessão do chat lateral vai ao tradutor dele,
+           nunca ao principal (a conversa principal não vê o turno lateral). */
+        if (typeof rotaSse === 'function' && rotaSse(quadro)) return;
         tradutorTutor.receberSse(quadro.type, quadro.data && typeof quadro.data === 'object' ? quadro.data : {});
       }
     });
@@ -769,7 +776,10 @@ export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, r
     escutar('casca-tutor-sse-queda', (quadro) => {
       registrarReal('sseReconexao', `conexão caiu (tentativa ${quadro?.tentativa ?? '?'}); reconectando sem liquidar o turno`);
     });
-    escutar('casca-tutor-sse-fim', () => tradutorTutor.fecharSse());
+    escutar('casca-tutor-sse-fim', () => {
+      tradutorTutor.fecharSse();
+      if (typeof aoSseFim === 'function') aoSseFim();
+    });
     escutar('casca-mesa-pedido', (pedido) => aoPedidoMesa(pedido));
   }
 
