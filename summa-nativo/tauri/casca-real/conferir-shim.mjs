@@ -22,6 +22,7 @@
  *   lerGlobalSalvo: () => boolean,
  *   gravarGlobal: (ligado: boolean) => Promise<void>,
  *   capturaDisponivel: () => boolean,
+ *   idioma?: () => (string | null),
  * }} DepsConferir
  */
 
@@ -29,6 +30,36 @@
 export const ERRO_PERMISSAO_CONFERIR = 'Autorize Gravação de Tela para a Summa em Ajustes > Privacidade e Segurança > Gravação de Tela. Depois reabra o aplicativo.';
 export const ERRO_NAO_PNG_CONFERIR = 'A captura não produziu uma imagem PNG válida.';
 export const ERRO_LISTA_CONFERIR = 'Não foi possível listar as janelas abertas.';
+export const ERRO_JANELA_SUMIU_CONFERIR = 'Essa janela não está mais aberta. Atualize a lista e escolha de novo.';
+/* Adendo B5#7: os mesmos textos no catálogo EN fiel (`err.capture.*` /
+   `err.conferir.*` do `en.json` da 1.5.3); o Rust do Conferir tem o
+   espelho (`TextosConferir`), escolhido pelo mesmo `uiLanguage`. */
+export const ERRO_PERMISSAO_CONFERIR_EN = 'Allow Screen Recording for Summa in System Settings > Privacy & Security > Screen Recording. Then reopen the app.';
+export const ERRO_NAO_PNG_CONFERIR_EN = 'The capture did not produce a valid PNG image.';
+export const ERRO_LISTA_CONFERIR_EN = 'Could not list the open windows.';
+export const ERRO_JANELA_SUMIU_CONFERIR_EN = 'That window is no longer open. Refresh the list and pick again.';
+
+/**
+ * Os textos de erro no idioma da sessão (`en` → catálogo EN; o resto,
+ * o PT fiel).
+ * @param {() => (string | null)} [idioma]
+ */
+export function textosConferir(idioma) {
+  if (idioma?.() === 'en') {
+    return {
+      permissao: ERRO_PERMISSAO_CONFERIR_EN,
+      naoPng: ERRO_NAO_PNG_CONFERIR_EN,
+      lista: ERRO_LISTA_CONFERIR_EN,
+      janelaSumiu: ERRO_JANELA_SUMIU_CONFERIR_EN,
+    };
+  }
+  return {
+    permissao: ERRO_PERMISSAO_CONFERIR,
+    naoPng: ERRO_NAO_PNG_CONFERIR,
+    lista: ERRO_LISTA_CONFERIR,
+    janelaSumiu: ERRO_JANELA_SUMIU_CONFERIR,
+  };
+}
 /** O atalho do host fiel (`conferir-global-shortcut.cjs`). */
 export const ACELERADOR_CONFERIR_GLOBAL = 'CommandOrControl+Shift+C';
 /** Comprimento máximo do nome do programa escolhido (`MAX_APP` do host). */
@@ -205,8 +236,8 @@ export function criarMetodosConferir(deps) {
     const listagem = /** @type {{permission?: unknown, windows?: unknown[]} | null} */ (
       await invoke('casca_capturar_listar')
     );
-    if (!listagem || typeof listagem !== 'object') throw Error(ERRO_LISTA_CONFERIR);
-    if (!listagem.permission) throw Error(ERRO_PERMISSAO_CONFERIR);
+    if (!listagem || typeof listagem !== 'object') throw Error(textosConferir(deps.idioma).lista);
+    if (!listagem.permission) throw Error(textosConferir(deps.idioma).permissao);
     const cruas = (Array.isArray(listagem.windows) ? listagem.windows : []).map((janela) => {
       const registro = /** @type {Record<string, unknown>} */ (janela && typeof janela === 'object' ? janela : {});
       return {
@@ -229,7 +260,7 @@ export function criarMetodosConferir(deps) {
   const capturarJanela = async (id) => {
     const dataUrl = await invoke('casca_capturar_janela', {id: Number(id)});
     if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/png;base64,')) {
-      throw Error(ERRO_NAO_PNG_CONFERIR);
+      throw Error(textosConferir(deps.idioma).naoPng);
     }
     return dataUrl;
   };
@@ -283,7 +314,7 @@ export function criarMetodosConferir(deps) {
       const {cruas, fatos} = await listarMundo();
       const alvo = janelasElegiveisConferir(fatos).find((fato) => fato.id === String(pedido.id ?? ''));
       if (!alvo) {
-        throw Error('Aquela janela não está mais aberta. Atualize a lista e escolha de novo.');
+        throw Error(textosConferir(deps.idioma).janelaSumiu);
       }
       const dataUrl = await capturarJanela(alvo.id);
       const escolha = {app: nomeExibicaoConferir(alvo.app, alvo.key), key: alvo.key};

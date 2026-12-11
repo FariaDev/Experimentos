@@ -538,10 +538,20 @@ function criarMetodosEstudo(deps) {
     const desloc = deps.fusoHorario ? deps.fusoHorario() : new Date().getTimezoneOffset();
     return diaDe(Math.floor(Math.max(0, at) / 1000), {offsetMinutes: Math.abs(desloc), west: desloc > 0});
   };
-  const estavelId = (item) => sha1Hex([
-    item.question, item.attempt, item.difficulty, item.errorKind,
-    item.ref.name, item.ref.page, item.ref.path, item.ref.exercise || '',
-  ].join('\u0000')).slice(0, 16);
+  /* B.10 (adendo B7a): a identidade fiel é `sha1(keySource(pergunta, nome,
+     página, caminho, exercício))` do núcleo gerado. A junção anterior
+     (com tentativa/dificuldade na chave) gerava ids que a 1.5.3 não
+     reconhecia — o sync dela recriava os itens como vencendo hoje, e os
+     dois lados mostravam contagens diferentes do mesmo runtime. */
+  const estavelId = (/** @type {any} */ item) => {
+    const fonte = typeof scheduleCore.keySource === 'function'
+      ? String(scheduleCore.keySource(
+        item.question, item.ref.name, Number(item.ref.page) || 0,
+        item.ref.path, item.ref.exercise || '',
+      ))
+      : [item.question, item.ref.name, item.ref.page, item.ref.path, item.ref.exercise || ''].join('\u0000');
+    return sha1Hex(fonte).slice(0, 16);
+  };
 
   function normalizarRefAgenda(raw, nomePadrao) {
     const ref = ehObjetoB7(raw) ? raw : {};

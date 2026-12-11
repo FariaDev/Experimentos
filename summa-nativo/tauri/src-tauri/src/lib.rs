@@ -39,10 +39,14 @@ pub struct ConfigInicial {
     pub captura_aba: Option<String>,
     pub ir_impressa: Option<String>,
     pub buscar: Option<String>,
-    /// Harness do updater de teste (Etapa A.4): liga check/update no boot.
-    /// Só tem efeito no build com a feature `atualizador-teste`.
+    /// Harness do updater (A.4 teste / B.10 produção): liga check/update no
+    /// boot. Só tem efeito no build com a feature `atualizador` (o
+    /// `atualizador-teste` a liga por dependência, com overlay de teste).
     pub atualizador_teste: bool,
     pub atualizar_instalar: bool,
+    /// Qual build do updater este binário é ("producao", "teste" ou
+    /// "nenhum"), para o espelho do harness distinguir os dois caminhos.
+    pub atualizador_build: String,
     /// Versão do bundle em execução, preenchida por `config_inicial` via
     /// AppHandle (o `getVersion` JS exigiria permissão `core:app`, que este
     /// app sem capabilities não concede — ver updater-teste/).
@@ -110,6 +114,7 @@ fn ler_config_inicial() -> ConfigInicial {
         buscar: std::env::var("SUMMA_NATIVO_BUSCAR").ok().filter(|v| !v.is_empty()),
         atualizador_teste: std::env::var("SUMMA_NATIVO_ATUALIZADOR").as_deref() == Ok("1"),
         atualizar_instalar: std::env::var("SUMMA_NATIVO_ATUALIZAR_INSTALAR").as_deref() == Ok("1"),
+        atualizador_build: ATUALIZADOR_BUILD.to_string(),
         versao_app: String::new(),
         debug: std::env::var("SUMMA_NATIVO_DEBUG").as_deref() == Ok("1"),
         casca_real: std::env::var("SUMMA_NATIVO_CASCA").as_deref() == Ok("1"),
@@ -120,7 +125,7 @@ fn ler_config_inicial() -> ConfigInicial {
 
 /// O `uiLanguage` do `estado.json` isolado, quando é um idioma conhecido
 /// (`pt-BR`/`en`); qualquer outra coisa vale como não guardado.
-fn idioma_salvo_do_estado() -> Option<String> {
+pub(crate) fn idioma_salvo_do_estado() -> Option<String> {
     let texto = std::fs::read_to_string(format!("{}/estado.json", dir_casca())).ok()?;
     let valor: serde_json::Value = serde_json::from_str(&texto).ok()?;
     let idioma = valor.get("uiLanguage").and_then(|v| v.as_str())?;
@@ -153,6 +158,15 @@ pub struct ConfigCasca {
     /// B.6: runtime virgem de prova (`SUMMA_NATIVO_CASCA_VIRGEM=1`): sem
     /// curso semeado, para a primeira abertura nascer do zero como na 1.5.3.
     pub virgem: bool,
+    /// B.10: o plugin do updater está compilado neste binário (feature
+    /// `atualizador`); sem ela, os comandos de update recusam nomeados.
+    pub atualizador_disponivel: bool,
+    /// B.10: `SUMMA_NATIVO_ATUALIZADOR=1` liga o check do boot da casca
+    /// (o `scheduleUpdateCheck` fiel), que dispara `onUpdateAvailable`.
+    pub atualizador_check: bool,
+    /// B.10 (destino B.2 nº 7): `SUMMA_NATIVO_CASCA_ROLAR=1` faz o harness
+    /// dirigir o scroll real do leitor da casca e emitir `rolagem_fim`.
+    pub rolar_casca: bool,
 }
 
 #[tauri::command]
@@ -174,6 +188,9 @@ fn casca_config() -> ConfigCasca {
             .filter(|v| !v.trim().is_empty()),
         capturar_disponivel: conferir::capturar_disponivel(),
         virgem: std::env::var("SUMMA_NATIVO_CASCA_VIRGEM").as_deref() == Ok("1"),
+        atualizador_disponivel: cfg!(feature = "atualizador"),
+        atualizador_check: std::env::var("SUMMA_NATIVO_ATUALIZADOR").as_deref() == Ok("1"),
+        rolar_casca: std::env::var("SUMMA_NATIVO_CASCA_ROLAR").as_deref() == Ok("1"),
     }
 }
 
@@ -186,6 +203,25 @@ fn casca_config() -> ConfigCasca {
 pub struct InfoPdf {
     pub name: String,
     pub path: String,
+}
+
+/// B.10: o fechamento da casca real espera o flush da UI uma vez; depois
+/// desta marca o `CloseRequested` passa (ver o braço no `on_window_event`).
+static FECHANDO_APOS_FLUSH: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Resposta ao `casca-save-flush`: os saves da UI terminaram, pode fechar.
+#[tauri::command]
+fn casca_fechar_janela(app: tauri::AppHandle) -> Result<(), String> {
+    use tauri::Manager;
+    FECHANDO_APOS_FLUSH.store(true, std::sync::atomic::Ordering::SeqCst);
+    eprintln!("[casca-janela] flush concluído; fechando");
+    let janela = app
+        .get_webview_window("principal")
+        .ok_or_else(|| "casca_fechar_janela: janela `principal` sumiu; esperado a janela aberta.".to_string())?;
+    janela
+        .destroy()
+        .map_err(|e| format!("casca_fechar_janela: destruir falhou: {e}"))
 }
 
 fn info_pdf(caminho: String) -> InfoPdf {
@@ -432,15 +468,20 @@ fn colocar_janela(app: &tauri::AppHandle, dir_casca: &str) {
     let mesma_posicao = |a: &tauri::Monitor, b: &tauri::Monitor| {
         a.position() == b.position() && a.size() == b.size()
     };
-    let mut ordenados: Vec<geometria::AreaUtil> = Vec::new();
-    if let Some(p) = &primario {
-        for m in monitores.iter().filter(|m| !mesma_posicao(m, p)) {
-            ordenados.push(area_util(m));
-        }
-        ordenados.push(area_util(p));
-    } else {
-        ordenados.extend(monitores.iter().map(area_util));
-    }
+    let ficha: Vec<(bool, geometria::AreaUtil)> = monitores
+        .iter()
+        .map(|m| {
+            let e_primario = primario.as_ref().is_some_and(|p| mesma_posicao(m, p));
+            (e_primario, area_util(m))
+        })
+        .collect();
+    let ordenados = geometria::areas_ordenadas(&ficha);
+    eprintln!(
+        "[casca-janela] monitores={} primario={} areas={:?}",
+        monitores.len(),
+        primario.is_some(),
+        ordenados
+    );
     let guardados = geometria::ler_guardados(dir_casca);
     let posto = geometria::colocar(&ordenados, guardados);
     let escala = janela.scale_factor().unwrap_or(1.0);
@@ -498,22 +539,81 @@ pub struct ResultadoVerificacao {
     pub versao_atual: String,
 }
 
-#[cfg_attr(feature = "atualizador-teste", allow(dead_code))]
-const ERRO_SEM_UPDATER: &str = "build sem a feature `atualizador-teste`; \
-    esperado build com `--features atualizador-teste` e o overlay de teste.";
+#[cfg_attr(not(feature = "atualizador"), allow(dead_code))]
+const ERRO_SEM_UPDATER: &str = "build sem a feature `atualizador`; \
+    esperado build de produção (`--features atualizador` + overlay \
+    `tauri.updater.conf.json`) ou de teste (`--features atualizador-teste` \
+    + overlay `tauri.updater-teste.conf.json`).";
 
-/// Check do plugin updater (só no build de teste). Sem a feature, recusa
-/// dizendo o que veio e o que se esperava — o build normal não muda.
+/// Qual build do updater este binário é (o do espelho `SUMMA_TESTE_ESTADO`).
+const ATUALIZADOR_BUILD: &str = if cfg!(feature = "atualizador-teste") {
+    "teste"
+} else if cfg!(feature = "atualizador") {
+    "producao"
+} else {
+    "nenhum"
+};
+
+/// Último resultado/progresso do updater no formato que o painel fiel do
+/// Sobre consome (`updateResult`/`updateProgressState` do `update-host.cjs`
+/// da 1.5.3): o check guarda `{status, version, current, notes, checkedAt}`,
+/// a aplicação guarda `{status: "applied"|"failed", version, reason}` e o
+/// progresso guarda `{status, version, received, declared, reason}`.
+pub struct EstadoAtualizador(pub std::sync::Arc<Mutex<InternoAtualizador>>);
+
+#[derive(Default)]
+pub struct InternoAtualizador {
+    pub resultado: Option<serde_json::Value>,
+    pub progresso: Option<serde_json::Value>,
+}
+
+/// Epoch em milissegundos (o `checkedAt` que o painel fiel formata).
+fn agora_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// O `update-result` fiel: o último resultado conhecido, ou null no boot.
+#[tauri::command]
+fn atualizador_resultado(
+    estado: State<'_, EstadoAtualizador>,
+) -> Result<Option<serde_json::Value>, String> {
+    let interno = estado
+        .0
+        .lock()
+        .map_err(|_| "atualizador_resultado: trava envenenada; esperado estado íntegro.")?;
+    Ok(interno.resultado.clone())
+}
+
+/// O `update-progress-state` fiel: o progresso corrente, ou null parado.
+#[tauri::command]
+fn atualizador_progresso(
+    estado: State<'_, EstadoAtualizador>,
+) -> Result<Option<serde_json::Value>, String> {
+    let interno = estado
+        .0
+        .lock()
+        .map_err(|_| "atualizador_progresso: trava envenenada; esperado estado íntegro.")?;
+    Ok(interno.progresso.clone())
+}
+
+/// Check do plugin updater (produção B.10; teste A.4 pela mesma feature).
+/// Sem a feature, recusa dizendo o que veio e o que se esperava — o build
+/// normal não muda. O resultado também fica guardado no formato fiel para o
+/// painel do Sobre (`atualizador_resultado`).
 #[tauri::command]
 async fn verificar_atualizacao(
     app: tauri::AppHandle,
+    estado: State<'_, EstadoAtualizador>,
 ) -> Result<ResultadoVerificacao, String> {
-    #[cfg(not(feature = "atualizador-teste"))]
+    #[cfg(not(feature = "atualizador"))]
     {
-        let _ = app;
+        let _ = (app, estado);
         Err(format!("verificar_atualizacao: recebido pedido; esperado {ERRO_SEM_UPDATER}"))
     }
-    #[cfg(feature = "atualizador-teste")]
+    #[cfg(feature = "atualizador")]
     {
         use tauri_plugin_updater::UpdaterExt;
         let versao_atual = app.package_info().version.to_string();
@@ -524,35 +624,58 @@ async fn verificar_atualizacao(
             .check()
             .await
             .map_err(|e| format!("verificar_atualizacao: check falhou: {e}"))?;
-        Ok(match update {
-            Some(u) => ResultadoVerificacao {
-                disponivel: true,
-                versao: Some(u.version.clone()),
-                notas: u.body.clone(),
-                versao_atual,
-            },
-            None => ResultadoVerificacao {
-                disponivel: false,
-                versao: None,
-                notas: None,
-                versao_atual,
-            },
-        })
+        let (resultado, fiel) = match &update {
+            Some(u) => (
+                ResultadoVerificacao {
+                    disponivel: true,
+                    versao: Some(u.version.clone()),
+                    notas: u.body.clone(),
+                    versao_atual: versao_atual.clone(),
+                },
+                serde_json::json!({
+                    "status": "update", "version": u.version, "notes": u.body,
+                    "current": versao_atual, "checkedAt": agora_ms(),
+                }),
+            ),
+            None => (
+                ResultadoVerificacao {
+                    disponivel: false,
+                    versao: None,
+                    notas: None,
+                    versao_atual: versao_atual.clone(),
+                },
+                serde_json::json!({
+                    "status": "current", "version": "", "current": versao_atual,
+                    "checkedAt": agora_ms(),
+                }),
+            ),
+        };
+        if let Ok(mut interno) = estado.0.lock() {
+            interno.resultado = Some(fiel);
+        }
+        Ok(resultado)
     }
 }
 
-/// Download + install + relaunch (só no build de teste). A assinatura é
-/// verificada pelo plugin antes de instalar; em falha, devolve o erro e
-/// o app segue na versão atual, sem reiniciar.
+/// Download + install + relaunch (produção B.10; teste A.4 idem). A
+/// assinatura é verificada pelo plugin antes de instalar; em falha, devolve
+/// o erro e o app segue na versão atual, sem reiniciar. Cada chunk publica
+/// o progresso fiel (`casca-update-progress` → `onUpdateProgress` no shim)
+/// e guarda o último resultado para o painel do Sobre.
 #[tauri::command]
-async fn instalar_atualizacao(app: tauri::AppHandle) -> Result<String, String> {
-    #[cfg(not(feature = "atualizador-teste"))]
+async fn instalar_atualizacao(
+    app: tauri::AppHandle,
+    estado: State<'_, EstadoAtualizador>,
+) -> Result<String, String> {
+    #[cfg(not(feature = "atualizador"))]
     {
-        let _ = app;
+        let _ = (app, estado);
         Err(format!("instalar_atualizacao: recebido pedido; esperado {ERRO_SEM_UPDATER}"))
     }
-    #[cfg(feature = "atualizador-teste")]
+    #[cfg(feature = "atualizador")]
     {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        use tauri::Emitter;
         use tauri_plugin_updater::UpdaterExt;
         let updater = app
             .updater()
@@ -568,26 +691,83 @@ async fn instalar_atualizacao(app: tauri::AppHandle) -> Result<String, String> {
             })?;
         let versao = update.version.clone();
         eprintln!("[atualizador] baixando {} …", update.download_url);
-        update
+        let recebidos = std::sync::Arc::new(AtomicU64::new(0));
+        let app_progresso = app.clone();
+        let estado_progresso = estado.0.clone();
+        let versao_progresso = versao.clone();
+        let instalou = update
             .download_and_install(
-                |tamanho_chunk, total| {
+                move |tamanho_chunk, total| {
+                    let soma = recebidos.fetch_add(tamanho_chunk as u64, Ordering::SeqCst)
+                        + tamanho_chunk as u64;
                     eprintln!("[atualizador] chunk de {tamanho_chunk} bytes (total {total:?})");
+                    let progresso = serde_json::json!({
+                        "status": "downloading", "version": versao_progresso,
+                        "received": soma, "declared": total,
+                    });
+                    if let Ok(mut interno) = estado_progresso.lock() {
+                        interno.progresso = Some(progresso.clone());
+                    }
+                    let _ = app_progresso.emit_to(
+                        "principal",
+                        "casca-update-progress",
+                        progresso,
+                    );
                 },
                 || eprintln!("[atualizador] download concluído; verificando e instalando…"),
             )
-            .await
-            .map_err(|e| format!("instalar_atualizacao: download/instalação recusados: {e}"))?;
-        eprintln!("[atualizador] instalado {versao}; reiniciando…");
-        app.restart();
+            .await;
+        match instalou {
+            Ok(()) => {
+                let fiel = serde_json::json!({
+                    "status": "applied", "version": versao, "at": agora_ms(),
+                });
+                if let Ok(mut interno) = estado.0.lock() {
+                    interno.resultado = Some(fiel.clone());
+                    interno.progresso = Some(serde_json::json!({
+                        "status": "done", "version": versao,
+                    }));
+                }
+                let _ = app.emit_to(
+                    "principal",
+                    "casca-update-progress",
+                    serde_json::json!({"status": "done", "version": versao}),
+                );
+                eprintln!("[atualizador] instalado {versao}; reiniciando…");
+                app.restart();
+            }
+            Err(erro) => {
+                let motivo = erro.to_string();
+                if let Ok(mut interno) = estado.0.lock() {
+                    interno.resultado = Some(serde_json::json!({
+                        "status": "failed", "version": versao, "reason": motivo,
+                        "at": agora_ms(),
+                    }));
+                    interno.progresso = Some(serde_json::json!({
+                        "status": "failed", "version": versao, "reason": motivo,
+                    }));
+                }
+                let _ = app.emit_to(
+                    "principal",
+                    "casca-update-progress",
+                    serde_json::json!({
+                        "status": "failed", "version": versao, "reason": motivo,
+                    }),
+                );
+                Err(format!(
+                    "instalar_atualizacao: download/instalação recusados: {erro}"
+                ))
+            }
+        }
     }
 }
 
 pub fn run() {
     let construtor = tauri::Builder::default();
-    // Plugin updater só no build de teste (feature `atualizador-teste` +
-    // overlay `tauri.updater-teste.conf.json`); o build normal nem compila
-    // o plugin — ver updater-teste/ e RESULTADO-ATUALIZADOR.md.
-    #[cfg(feature = "atualizador-teste")]
+    // Plugin updater: produção (B.10, overlay `tauri.updater.conf.json`)
+    // e teste (A.4, overlay de teste) pela feature `atualizador`; o build
+    // normal nem compila o plugin — ver updater-teste/ e RESULTADO-B10.
+    #[cfg(feature = "atualizador")]
     let construtor = construtor.plugin(tauri_plugin_updater::Builder::new().build());
     let raiz_pack = ggb::diretorio_do_pack();
     let raiz_estudo = std::path::PathBuf::from(dir_casca());
@@ -603,6 +783,9 @@ pub fn run() {
         .manage(tutor::EstadoTutorFake::novo())
         .manage(mesa::EstadoMesa::novo())
         .manage(conferir::EstadoConferirGlobal::novo())
+        .manage(EstadoAtualizador(std::sync::Arc::new(Mutex::new(
+            InternoAtualizador::default(),
+        ))))
         .on_menu_event(|app, evento| {
             menu::tratar_clique(app, evento.id().as_ref());
         })
@@ -624,6 +807,17 @@ pub fn run() {
                 WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
                     guardar_limites_atualizados(janela);
                 }
+                // B.10 (`onSaveFlush` fiel): fechar a casca real primeiro
+                // pede o flush da UI ao renderer; o shim responde com
+                // `casca_fechar_janela` quando os saves terminam.
+                WindowEvent::CloseRequested { api, .. }
+                    if casca_real_ligada()
+                        && !FECHANDO_APOS_FLUSH.load(std::sync::atomic::Ordering::SeqCst) =>
+                {
+                    api.prevent_close();
+                    eprintln!("[casca-janela] fechamento pedido; aguardando flush da UI");
+                    let _ = janela.emit("casca-save-flush", ());
+                }
                 _ => {}
             }
         })
@@ -631,6 +825,7 @@ pub fn run() {
             // B.9: geometria fiel do placeWindow + menu nativo inicial
             // (placeholders pt-BR; o shim sincroniza mapa/rótulos no boot).
             if casca_real_ligada() {
+                notificacao::instalar_foco(app.handle());
                 colocar_janela(app.handle(), &dir_casca());
                     let inicial = menu::PedidoMenu {
                         mapa: Default::default(),
@@ -652,6 +847,9 @@ pub fn run() {
             registrar_log,
             verificar_atualizacao,
             instalar_atualizacao,
+            atualizador_resultado,
+            atualizador_progresso,
+            casca_fechar_janela,
             casca_config,
             casca_gravar_estado,
             casca_abrir_pdf,
@@ -695,6 +893,7 @@ pub fn run() {
             estudo::casca_estudo_gravar,
             estudo::casca_livro_ler,
             estudo::casca_livro_gravar,
+            estudo::casca_livro_bak,
             estudo::casca_livros_listar,
             estudo::casca_livro_pdf_sintetico,
             estudo::casca_curso_notas_listar,

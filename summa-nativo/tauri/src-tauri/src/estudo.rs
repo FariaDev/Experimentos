@@ -186,6 +186,40 @@ pub fn gravar_livro(dir: &Path, id: &str, nome: &str, base64: &str) -> Result<()
         .map_err(|e| format!("casca_livro_gravar: escrita de {nome} falhou: {e}"))
 }
 
+/// Adendo B7b (#519 fiel): o arquivo corrompido do livro sai do caminho e
+/// vira `<nome>.bak` (um `.bak` anterior é substituído), preservando o
+/// conteúdo para inspeção; a leitura seguinte recomeça do vazio. Sem
+/// arquivo, nada acontece. Mesma fronteira de id/nome do `ler_livro`.
+pub fn renomear_livro_bak(dir: &Path, id: &str, nome: &str) -> Result<bool, String> {
+    let caminho = caminho_livro(dir, id, nome)?;
+    if !caminho.is_file() {
+        return Ok(false);
+    }
+    let bak = caminho.with_file_name(format!("{nome}.bak"));
+    match std::fs::remove_file(&bak) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => {
+            return Err(format!(
+                "casca_livro_bak: remover {} falhou: {e}; esperado poder substituí-lo.",
+                bak.display()
+            ))
+        }
+    }
+    std::fs::rename(&caminho, &bak).map_err(|e| {
+        format!(
+            "casca_livro_bak: renomear {} para {} falhou: {e}; esperado preservar o conteúdo no .bak.",
+            caminho.display(),
+            bak.display()
+        )
+    })?;
+    eprintln!(
+        "[casca-b7b] {} renomeado para .bak (conteúdo preservado)",
+        caminho.display()
+    );
+    Ok(true)
+}
+
 /// Ids dos livros com `indice.json` na pasta isolada (a estante).
 pub fn listar_livros(dir: &Path) -> Vec<String> {
     let raiz = dir.join("livros");
@@ -215,6 +249,11 @@ pub fn casca_livro_ler(id: String, nome: String) -> Result<Option<String>, Strin
 #[tauri::command]
 pub fn casca_livro_gravar(id: String, nome: String, base64: String) -> Result<(), String> {
     gravar_livro(&dir_casca(), &id, &nome, &base64)
+}
+
+#[tauri::command]
+pub fn casca_livro_bak(id: String, nome: String) -> Result<bool, String> {
+    renomear_livro_bak(&dir_casca(), &id, &nome)
 }
 
 #[tauri::command]
@@ -899,6 +938,40 @@ mod testes {
             assert_eq!(base64_decodificar(&cod).unwrap(), bytes.to_vec(), "{bytes:?}");
         }
         assert!(base64_decodificar("@@@").is_err());
+    }
+
+    #[test]
+    fn bak_quiz_preserva_conteudo_e_recomeca_vazio() {
+        // Adendo B7b (#519 fiel): arquivo corrompido vira .bak com o
+        // conteúdo inteiro; um .bak anterior é substituído; sem arquivo,
+        // nada acontece; a leitura seguinte não vê mais o arquivo.
+        let dir = dir_teste("bak");
+        let id = "a".repeat(64);
+        let caminho = dir.join("livros").join(&id).join("quiz-secoes.json");
+        let bak = dir.join("livros").join(&id).join("quiz-secoes.json.bak");
+        std::fs::create_dir_all(caminho.parent().unwrap()).unwrap();
+        std::fs::write(&bak, b"bak anterior").unwrap();
+        std::fs::write(&caminho, b"{corrompido").unwrap();
+
+        assert_eq!(
+            renomear_livro_bak(&dir, &id, "quiz-secoes.json").unwrap(),
+            true
+        );
+        assert!(!caminho.exists(), "o corrompido saiu do caminho");
+        assert_eq!(
+            std::fs::read(&bak).unwrap(),
+            b"{corrompido".to_vec(),
+            ".bak preserva o conteúdo e substitui o anterior"
+        );
+        assert_eq!(ler_livro(&dir, &id, "quiz-secoes.json").unwrap(), None);
+
+        assert_eq!(
+            renomear_livro_bak(&dir, &id, "quiz-secoes.json").unwrap(),
+            false,
+            "sem arquivo, nada a renomear"
+        );
+        assert!(renomear_livro_bak(&dir, "id-invalido", "quiz-secoes.json").is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

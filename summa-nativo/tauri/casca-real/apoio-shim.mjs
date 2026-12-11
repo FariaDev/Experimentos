@@ -791,3 +791,16 @@ export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, r
     },
   };
 }
+
+/**
+ * O próximo passo do harness de rolagem (B.10, destino B.2 nº 7): anda
+ * `fracao` da altura visível por vez até o fim do contêiner do leitor.
+ * @param {{scrollTop: number, scrollHeight: number, clientHeight: number}} medicao
+ * @param {number} [fracao]
+ * @returns {number | null} o próximo `scrollTop`, ou null no fim
+ */
+export function proximoPassoRolagem(medicao, fracao = 0.9) {
+  const maximo = Math.max(0, medicao.scrollHeight - medicao.clientHeight);
+  if (medicao.scrollTop >= maximo) return null;
+  return Math.min(maximo, medicao.scrollTop + medicao.clientHeight * fracao);
+}

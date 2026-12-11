@@ -175,3 +175,22 @@ test('integração B.8: turno com ferramenta + compactação manual contra o fak
     await serve.close();
   }
 });
+
+test('tradutor (adendo B8c): sessão morta após recusa mostra o texto do catálogo, não o genérico', () => {
+  const eventos = [];
+  const tradutor = criarTradutorTutor({emitir: (e) => eventos.push(e), conversationId: 'conv-b10'});
+  tradutor.abrirTurno('msg_u_b8c10');
+  tradutor.receberSse('permission.asked', {sessionID: 'ses_1', id: 'perm_10', action: 'read', resources: ['/fora/y.pdf']});
+  tradutor.receberSse('session.error', {sessionID: 'ses_1', error: {message: 'algo interno'}});
+  const erro = eventos.find((e) => e.type === 'desk_error');
+  assert.ok(erro, 'desk_error emitido no fim da sessão');
+  assert.equal(erro.message, 'O OpenCode pediu uma permissão inesperada; a chamada foi recusada.');
+
+  /* Sem recusa no turno, o erro genérico continua o mesmo de antes. */
+  const eventos2 = [];
+  const tradutor2 = criarTradutorTutor({emitir: (e) => eventos2.push(e), conversationId: 'conv-b10'});
+  tradutor2.abrirTurno('msg_u_b8c11');
+  tradutor2.receberSse('session.error', {sessionID: 'ses_1', error: {message: 'algo interno'}});
+  const erro2 = eventos2.find((e) => e.type === 'desk_error');
+  assert.equal(erro2.message, 'O tutor não conseguiu concluir a resposta.');
+});

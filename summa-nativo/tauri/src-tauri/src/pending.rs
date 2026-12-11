@@ -401,7 +401,10 @@ fn ler_loja(dir: &str) -> HashMap<String, Entrada> {
     out
 }
 
-static ULTIMA_CARGA: Mutex<Option<String>> = Mutex::new(None);
+/* Última carga gravada POR pasta: sem o escopo, a dedupe global suprimia
+   a escrita de uma pasta porque outra já tinha gravado a mesma carga
+   (o flaky `esvaziar_a_bandeja_apaga_a_entrada` da suíte paralela). */
+static ULTIMA_CARGA: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
 static TOCADAS: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 
 fn gravar_loja(dir: &str, loja: &HashMap<String, Entrada>) {
@@ -412,10 +415,11 @@ fn gravar_loja(dir: &str, loja: &HashMap<String, Entrada>) {
     let carga = Value::Object(mapa).to_string();
     {
         let mut ultima = ULTIMA_CARGA.lock().unwrap_or_else(|e| e.into_inner());
-        if ultima.as_deref() == Some(carga.as_str()) {
+        let mapa = ultima.get_or_insert_with(HashMap::new);
+        if mapa.get(dir).map(|s| s.as_str()) == Some(carga.as_str()) {
             return;
         }
-        *ultima = Some(carga.clone());
+        mapa.insert(dir.to_string(), carga.clone());
     }
     let caminho = caminho_de(dir);
     let temporario = format!("{caminho}.tmp");
@@ -732,5 +736,20 @@ mod testes_pending {
         let vazio = super::casca_tray_gravar(dir.clone(), "s".into(), json!([]), None, None).unwrap();
         assert!(vazio.attachments.is_empty());
         assert!(ler(&dir, "s").attachments.is_empty());
+    }
+
+    #[test]
+    fn dedupe_da_loja_eh_por_pasta_nao_global() {
+        // Regressão do flaky da B.9: gravar a mesma carga vazia em outra
+        // pasta NAO pode suprimir a escrita desta pasta.
+        let dir1 = dir_teste("dedupe1");
+        let dir2 = dir_teste("dedupe2");
+        super::casca_tray_gravar(dir1.clone(), "s".into(), json!([{"dataUrl": "data:image/png;base64,aGVsbG8="}]), None, None).unwrap();
+        super::casca_tray_gravar(dir2.clone(), "s".into(), json!([]), None, None).unwrap();
+        super::casca_tray_gravar(dir1.clone(), "s".into(), json!([]), None, None).unwrap();
+        assert!(
+            ler(&dir1, "s").attachments.is_empty(),
+            "a escrita da pasta 1 aconteceu apesar da carga igual na pasta 2"
+        );
     }
 }

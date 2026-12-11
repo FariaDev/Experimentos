@@ -38,6 +38,12 @@ func postar(_ evento: CGEvent, _ x: Double, _ y: Double) {
     evento.location = ponto(x, y)
     evento.post(tap: .cghidEventTap)
 }
+// B.10: clique em ponto absoluto da tela (px desde o canto superior
+// esquerdo) — alcança a barra de menu do SO, que fica fora da janela.
+func postarAbsoluto(_ evento: CGEvent, _ x: Double, _ y: Double) {
+    evento.location = CGPoint(x: x, y: y)
+    evento.post(tap: .cghidEventTap)
+}
 // Teclas virtuais ANSI (kVK_ANSI_*): o WKWebView não recebe o texto por
 // unicodeString como o Chromium recebia; tecla virtual com flags é o caminho
 // que chega (o ⌘⇧N e o Escape funcionam). Só o alfabeto da prova + espaço,
@@ -100,6 +106,15 @@ while i < args.count {
         Thread.sleep(forTimeInterval: 0.08)
         postar(CGEvent(mouseEventSource: fonte, mouseType: .leftMouseUp, mouseCursorPosition: .zero, mouseButton: .left)!, rx, ry)
         i += 3
+    case "clickabs":
+        let ax = Double(args[i + 1])!, ay = Double(args[i + 2])!
+        let fonteAbs = CGEventSource(stateID: .hidSystemState)
+        postarAbsoluto(CGEvent(mouseEventSource: fonteAbs, mouseType: .mouseMoved, mouseCursorPosition: .zero, mouseButton: .left)!, ax, ay)
+        Thread.sleep(forTimeInterval: 0.05)
+        postarAbsoluto(CGEvent(mouseEventSource: fonteAbs, mouseType: .leftMouseDown, mouseCursorPosition: .zero, mouseButton: .left)!, ax, ay)
+        Thread.sleep(forTimeInterval: 0.08)
+        postarAbsoluto(CGEvent(mouseEventSource: fonteAbs, mouseType: .leftMouseUp, mouseCursorPosition: .zero, mouseButton: .left)!, ax, ay)
+        i += 3
     case "drag":
         let rx1 = Double(args[i + 1])!, ry1 = Double(args[i + 2])!
         let rx2 = Double(args[i + 3])!, ry2 = Double(args[i + 4])!
@@ -137,6 +152,17 @@ while i < args.count {
         let cimaCmd = CGEvent(keyboardEventSource: nil, virtualKey: codigoCmd, keyDown: false)
         cimaCmd?.flags = .maskCommand
         cimaCmd?.post(tap: .cghidEventTap)
+        i += 2
+    case "ctrlcmd":
+        // Ctrl+Cmd+<virtualKeyCode> (ex.: 3 = F, o ⌃⌘F de tela cheia do SO).
+        let codigoCtrlCmd = CGKeyCode(UInt16(args[i + 1])!)
+        let baixoCtrlCmd = CGEvent(keyboardEventSource: nil, virtualKey: codigoCtrlCmd, keyDown: true)
+        baixoCtrlCmd?.flags = [.maskControl, .maskCommand]
+        baixoCtrlCmd?.post(tap: .cghidEventTap)
+        Thread.sleep(forTimeInterval: 0.06)
+        let cimaCtrlCmd = CGEvent(keyboardEventSource: nil, virtualKey: codigoCtrlCmd, keyDown: false)
+        cimaCtrlCmd?.flags = [.maskControl, .maskCommand]
+        cimaCtrlCmd?.post(tap: .cghidEventTap)
         i += 2
     case "cmdshift":
         // Cmd+Shift+<virtualKeyCode> (ex.: 45 = N, o ⌘⇧N das anotações do leitor).

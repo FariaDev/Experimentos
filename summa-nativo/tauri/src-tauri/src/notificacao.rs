@@ -1,8 +1,10 @@
 //! Notificação do SO (B.9), porte do `desk-notify-host.cjs` fiel: título
 //! "Summa", corpo de até 200 caracteres numa linha, silenciosa, e só com a
 //! janela fora de foco. No macOS sai pelo `UNUserNotificationCenter` (a
-//! crate `objc2-user-notifications`, já no grafo via wry); fora do macOS o
-//! pedido é recusado com o motivo (DECISÃO B.9: dono parte final).
+//! crate `objc2-user-notifications`, já no grafo via wry) e o clique nela
+//! foca a janela (delegate `didReceive`, B.10 — o `on('click')` fiel);
+//! fora do macOS o pedido é recusado com o motivo (DECISÃO B.10-D4: dono
+//! parte final Win/Linux).
 
 use tauri::Manager;
 
@@ -79,6 +81,75 @@ fn entregar(corpo: &str) -> Result<bool, String> {
 #[cfg(not(target_os = "macos"))]
 fn entregar(_corpo: &str) -> Result<bool, String> {
     Err("notify: plataforma sem entrega nesta etapa; esperado macOS (UNUserNotificationCenter).".to_string())
+}
+
+/// O clique na notificação foca a janela (o foco que o `Notification`
+/// fiel fazia no `click`). Fica no `OnceLock` porque o delegate do centro
+/// de notificações chama de volta sem acesso ao `AppHandle`.
+static APP_NOTIFICACAO: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
+
+fn focar_janela_principal() {
+    use tauri::Manager;
+    let Some(app) = APP_NOTIFICACAO.get() else { return };
+    eprintln!("[casca-notify] clique na notificação; focando a janela");
+    if let Some(janela) = app.get_webview_window("principal") {
+        let _ = janela.unminimize();
+        let _ = janela.show();
+        let _ = janela.set_focus();
+    }
+}
+
+#[cfg(target_os = "macos")]
+mod foco {
+    use objc2::runtime::NSObject;
+    use objc2::define_class;
+    use objc2_user_notifications::{
+        UNNotificationResponse, UNUserNotificationCenter, UNUserNotificationCenterDelegate,
+    };
+
+    define_class!(
+        #[unsafe(super(NSObject))]
+        pub(super) struct DelegateFoco;
+
+        impl DelegateFoco {
+            #[unsafe(method(userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:))]
+            fn did_receive(
+                &self,
+                _centro: &UNUserNotificationCenter,
+                _resposta: &UNNotificationResponse,
+                conclusao: &block2::DynBlock<dyn Fn()>,
+            ) {
+                super::focar_janela_principal();
+                conclusao.call(());
+            }
+        }
+    );
+
+    // O método do protocolo mora na classe (dispatch ObjC por seletor); o
+    // trait gerado só pede a marca de conformidade (e o `NSObjectProtocol`).
+    unsafe impl objc2::runtime::NSObjectProtocol for DelegateFoco {}
+    unsafe impl UNUserNotificationCenterDelegate for DelegateFoco {}
+}
+
+/// Instala o delegate de clique no boot da casca (o centro guarda o delegate
+/// fraco, então o `Retained` vaza de propósito: vive o processo todo).
+/// Fora do macOS não há o que instalar (a entrega já recusa nomeada).
+pub fn instalar_foco(app: &tauri::AppHandle) {
+    let _ = APP_NOTIFICACAO.set(app.clone());
+    #[cfg(target_os = "macos")]
+    {
+        use objc2::AnyThread;
+        use objc2::runtime::ProtocolObject;
+        use objc2_user_notifications::UNUserNotificationCenter;
+        let centro = UNUserNotificationCenter::currentNotificationCenter();
+        let desenhado: objc2::rc::Retained<foco::DelegateFoco> =
+            unsafe { objc2::msg_send![foco::DelegateFoco::alloc(), init] };
+        centro.setDelegate(Some(ProtocolObject::from_ref(&*desenhado)));
+        std::mem::forget(desenhado);
+        eprintln!("[casca-notify] delegate de clique instalado");
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
 }
 
 /// O `notify` do shim: devolve se mostrou (a regra fiel devolve boolean).

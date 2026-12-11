@@ -20,7 +20,56 @@ pub const ERRO_PERMISSAO: &str = "Autorize Gravação de Tela para a Summa em Aj
 pub const ERRO_NAO_PNG: &str = "A captura não produziu uma imagem PNG válida.";
 pub const ERRO_LISTA: &str = "Não foi possível listar as janelas abertas.";
 pub const ERRO_PLATAFORMA: &str = "Conferir está disponível no macOS e no Windows.";
+pub const ERRO_JANELA_SUMIU: &str = "Essa janela não está mais aberta. Atualize a lista e escolha de novo.";
+/// Adendo B5#7: os mesmos textos no catálogo EN fiel (`en.json`,
+/// `err.capture.*`/`err.conferir.*`) — com a interface em inglês, o erro
+/// do Conferir sai em inglês, como na 1.5.3.
+pub const ERRO_PERMISSAO_EN: &str = "Allow Screen Recording for Summa in System Settings > Privacy & Security > Screen Recording. Then reopen the app.";
+pub const ERRO_NAO_PNG_EN: &str = "The capture did not produce a valid PNG image.";
+pub const ERRO_LISTA_EN: &str = "Could not list the open windows.";
+pub const ERRO_PLATAFORMA_EN: &str = "Check is available on macOS and Windows.";
+pub const ERRO_JANELA_SUMIU_EN: &str = "That window is no longer open. Refresh the list and pick again.";
 pub const ACELERADOR_GLOBAL: &str = "CommandOrControl+Shift+C";
+
+/// Os textos de erro do Conferir no idioma da interface guardada
+/// (`uiLanguage` do estado isolado; `en` escolhe o catálogo EN, o resto
+/// fica no PT da 1.5.3 — a mesma regra do `idioma_salvo_do_estado`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TextosConferir {
+    pub permissao: &'static str,
+    pub nao_png: &'static str,
+    pub lista: &'static str,
+    pub plataforma: &'static str,
+    pub janela_sumiu: &'static str,
+}
+
+impl TextosConferir {
+    pub fn do_idioma(idioma: Option<&str>) -> Self {
+        if idioma == Some("en") {
+            TextosConferir {
+                permissao: ERRO_PERMISSAO_EN,
+                nao_png: ERRO_NAO_PNG_EN,
+                lista: ERRO_LISTA_EN,
+                plataforma: ERRO_PLATAFORMA_EN,
+                janela_sumiu: ERRO_JANELA_SUMIU_EN,
+            }
+        } else {
+            TextosConferir {
+                permissao: ERRO_PERMISSAO,
+                nao_png: ERRO_NAO_PNG,
+                lista: ERRO_LISTA,
+                plataforma: ERRO_PLATAFORMA,
+                janela_sumiu: ERRO_JANELA_SUMIU,
+            }
+        }
+    }
+}
+
+/// Os textos no idioma guardado no estado isolado (lido na hora: a
+/// troca de idioma na casca vale já para a próxima captura).
+pub fn textos_salvos() -> TextosConferir {
+    TextosConferir::do_idioma(crate::idioma_salvo_do_estado().as_deref())
+}
 
 /// A captura de janela existe nesta plataforma (macOS: mundo abaixo;
 /// o helper `visual-check/windows` da 1.5.3 vira este comando Rust).
@@ -62,12 +111,12 @@ pub struct ListaMundo {
 
 /// PNG de verdade: ao menos 100 bytes e a assinatura `\x89PNG` — a mesma
 /// guarda que o host fiel aplicava ao arquivo do `screencapture`.
-pub fn validar_png(bytes: &[u8]) -> Result<(), String> {
+pub fn validar_png(bytes: &[u8], nao_png: &str) -> Result<(), String> {
     const ASSINATURA: [u8; 4] = [0x89, b'P', b'N', b'G'];
     if bytes.len() < 100 || bytes[..4] != ASSINATURA {
         return Err(format!(
             "casca_capturar_janela: recebido PNG de {} bytes sem a assinatura PNG; \
-             esperado PNG válido com 100+ bytes ({ERRO_NAO_PNG})",
+             esperado PNG válido com 100+ bytes ({nao_png})",
             bytes.len()
         ));
     }
@@ -78,13 +127,14 @@ pub fn validar_png(bytes: &[u8]) -> Result<(), String> {
 /// o `listWindowsMac` fiel, com o pedido feito pelo processo do app.
 #[tauri::command]
 pub fn casca_capturar_listar() -> Result<ListaMundo, String> {
+    let textos = textos_salvos();
     #[cfg(target_os = "macos")]
     {
-        mundo::listar()
+        mundo::listar(&textos)
     }
     #[cfg(not(target_os = "macos"))]
     {
-        Err(ERRO_PLATAFORMA.to_string())
+        Err(textos.plataforma.to_string())
     }
 }
 
@@ -98,11 +148,12 @@ pub async fn casca_capturar_janela(
 ) -> Result<String, String> {
     #[cfg(target_os = "macos")]
     {
+        let textos = textos_salvos();
         let escala = escala_da_janela(&app);
-        let bytes = tauri::async_runtime::spawn_blocking(move || mundo::capturar(id, escala))
-            .await
-            .map_err(|erro| format!("casca_capturar_janela: a captura foi cancelada: {erro}"))??;
-        validar_png(&bytes)?;
+        let bytes = tauri::async_runtime::spawn_blocking(move || mundo::capturar(id, escala, textos))
+        .await
+        .map_err(|erro| format!("casca_capturar_janela: a captura foi cancelada: {erro}"))??;
+        validar_png(&bytes, textos.nao_png)?;
         Ok(format!(
             "data:image/png;base64,{}",
             crate::base64_codificar(&bytes)
@@ -111,7 +162,7 @@ pub async fn casca_capturar_janela(
     #[cfg(not(target_os = "macos"))]
     {
         let _ = (app, id);
-        Err(ERRO_PLATAFORMA.to_string())
+        Err(textos_salvos().plataforma.to_string())
     }
 }
 
@@ -234,19 +285,38 @@ fn disparar_atalho_global() {
 mod mundo;
 #[cfg(test)]
 mod test_conferir {
-    use super::{validar_png, StatusGlobal, ACELERADOR_GLOBAL};
+    use super::{
+        validar_png, StatusGlobal, TextosConferir, ACELERADOR_GLOBAL, ERRO_NAO_PNG,
+        ERRO_NAO_PNG_EN, ERRO_PERMISSAO_EN,
+    };
 
     #[test]
     fn validar_png_exige_assinatura_e_tamanho_minimo() {
         let mut bom = vec![0u8; 120];
         bom[..4].copy_from_slice(&[0x89, b'P', b'N', b'G']);
-        assert!(validar_png(&bom).is_ok());
+        assert!(validar_png(&bom, ERRO_NAO_PNG).is_ok());
         let curto = bom[..40].to_vec();
-        assert!(validar_png(&curto).is_err());
+        assert!(validar_png(&curto, ERRO_NAO_PNG).is_err());
         let mut sem_assinatura = vec![0u8; 120];
         sem_assinatura[0] = 0x89;
-        assert!(validar_png(&sem_assinatura).is_err());
-        assert!(validar_png(&[]).is_err());
+        assert!(validar_png(&sem_assinatura, ERRO_NAO_PNG).is_err());
+        assert!(validar_png(&[], ERRO_NAO_PNG).is_err());
+        /* B5#7: o erro carrega o texto do idioma pedido. */
+        let erro_en = validar_png(&[], ERRO_NAO_PNG_EN).unwrap_err();
+        assert!(erro_en.contains(ERRO_NAO_PNG_EN), "{erro_en}");
+    }
+
+    #[test]
+    fn textos_do_conferir_seguem_o_idioma_guardado() {
+        let en = TextosConferir::do_idioma(Some("en"));
+        assert_eq!(en.permissao, ERRO_PERMISSAO_EN);
+        assert_eq!(en.nao_png, ERRO_NAO_PNG_EN);
+        assert!(en.janela_sumiu.contains("no longer open"), "{}", en.janela_sumiu);
+        assert!(en.plataforma.contains("macOS and Windows"), "{}", en.plataforma);
+        let pt = TextosConferir::do_idioma(Some("pt-BR"));
+        assert!(pt.permissao.contains("Gravação de Tela"), "{}", pt.permissao);
+        assert_eq!(TextosConferir::do_idioma(None), pt);
+        assert_eq!(TextosConferir::do_idioma(Some("es")), pt);
     }
 
     #[test]
