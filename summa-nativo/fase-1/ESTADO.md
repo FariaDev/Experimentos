@@ -567,3 +567,9 @@ até a resposta dele.
   bundle .dmg 10.660.395 B, janela 8/8 em 38,1 s, atualizador 3/3 PASS.
   Artefatos limpos; worktree e branch das evidências removidas.
   `a3baf9e` e `e8c9f68` enviados.
+- 20:32 BRT: fatia de seleção de texto/tinta do leitor lançada em
+  paralelo à 19 (área aditiva no shim-boot/sonda do leitor; merge
+  serializado com a suíte quando entregar). CI do head das evidências
+  (`e8c9f68`, run 48898140784) criado às 20:28 BRT, ainda
+  `in_progress` na última conferência — registrar só no terminal,
+  por job.
