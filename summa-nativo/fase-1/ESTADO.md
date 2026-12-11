@@ -71,7 +71,24 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
   3/3. O disco voltou acima do piso depois que o Lucas autorizou
   apagar os snapshots locais (53.494.524 KiB livres); a trava do
   script de build segue intocada (decisão do Duet 10:25 UTC).
-  Próximo passo: fatia 2 da B.11 (B8#9, B8#10), uma por vez.
+  fatia 1 completa e enviada no commit 60380f9.
+- B.11 fatia 2 (B8#9/B8#10): MESCLADA (2a88c5e, merge 0f30383).
+  B8#9 [x]: catálogo MCP mesa completo (17 ferramentas na ordem
+  fiel, descrições byte-iguais, gating por concessões; teste sobe o
+  servidor copiado e chama cada ferramenta uma vez). B8#10 [~]: a
+  cadeia da rodada da prova está provada por integração (3/3:
+  roundExamId escopado, generate/capture/submit/grade nos três
+  estágios), mas o par GUI nos dois temas segue pendente (DECISÃO
+  B.11 nº 11; o painel é o renderer transplantado, idêntico dos dois
+  lados — o par exige fake com estágios em GUI e gestos por
+  coordenada nos dois motores; dono: verificação GUI da B.11).
+  Cinco buracos nomeados com dono nas DECISÃOs B.11 nº 6–10
+  (screenshots do medidor, runtime de peças, figura plot, diálogo de
+  revisão, ler_pdf binário/ler_caderno). Suíte do orquestrador no
+  merge: npm test 143/143, cargo test 59/0/1, bundle assinado
+  (.app 17,55 MiB, dmg 8,16 MiB), test:janela 8/8 em 38,0 s,
+  test:atualizador 3/3. RESULTADO-B11-FATIA2.md. Próximo passo:
+  fatia 3 da B.11 (Livros B7#2 + B7a par visual).
 - B.8 resto do chat/hosts: MESCLADA (4bafc95+d90361f+9e8a649+
   bb4a280, merge 4349bde): SSE completo com reconexão, MCP mesa,
   anexos reais, sessões/biblioteca, retry com revert, compactação
