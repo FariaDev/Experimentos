@@ -438,8 +438,13 @@ mod test_mesa {
         let (mut servidor, _) = ouvinte.accept().unwrap();
         servidor.set_nonblocking(true).unwrap();
         let corpo = serde_json::json!({"data": "x".repeat(4 * 1024 * 1024)});
-        responder_http(&mut servidor, 200, &corpo);
-        servidor.shutdown(std::net::Shutdown::Write).unwrap();
+        /* Escrita em thread própria: o payload excede o buffer do socket,
+           então o leitor precisa drenar em paralelo (como o cliente MCP
+           real), senão a escrita bloqueia até o teto e trunca. */
+        let escritor = std::thread::spawn(move || {
+            responder_http(&mut servidor, 200, &corpo);
+            servidor.shutdown(std::net::Shutdown::Write).unwrap();
+        });
         cliente.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
         let mut lido: Vec<u8> = Vec::new();
         let mut buf = [0u8; 65536];
@@ -450,6 +455,7 @@ mod test_mesa {
                 Err(_) => break,
             }
         }
+        escritor.join().unwrap();
         let texto = String::from_utf8(lido).unwrap();
         let (cabeca, corpo_txt) = texto.split_once("\r\n\r\n").unwrap();
         let tamanho: usize = cabeca
