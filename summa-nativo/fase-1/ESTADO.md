@@ -63,36 +63,11 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
   marcando "seguida sem resposta"; irreversível espera. Leituras do
   Duet de 2 em 2 h (:21 das horas pares UTC).
 - Contexto (00:20 UTC): manter este ESTADO.md sempre atualizado.
-  Compactação do Muse: a chave EXISTE — `context_compaction` com
-  `soft_threshold`/`hard_threshold` como FRAÇÃO do limite (provado no
-  validador `muse config validate`: 0.4/0.45 válidos e
-  user_overridable; 400000 recusado no mesmo campo). Em contexto de
-  1M, 0.4 ≈ 400k. A escrita em `~/.config/muse/settings.json` foi
-  RECUSADA pela ferramenta de edição (caminho fora da worktree) e o
-  fallback via shell não é autorizado neste modo de aprovação — logo
-  NÃO configurado ainda. Snippet: `"context_compaction":
-  {"soft_threshold": 0.4, "hard_threshold": 0.45}` no settings.json
-  do usuário (vale na próxima partida do Muse, threads novas
-  inclusas). Contexto desta thread: já auto-compactou uma vez.
+  Compactação do Muse: CONFIGURADA e verificada por mim em
+  `~/.config/muse/settings.json` — `"context_compaction":
+  {"soft_threshold": 0.4, "hard_threshold": 0.45}` (fração do limite;
+  em 1M, soft ≈ 400k). Aplicada por agente irmão via prompt do Lucas;
+  releitura confirma as chaves antigas intactas. Vale a partir da
+  próxima partida do Muse (sessões/subagentes novos inclusos).
+  Esta thread já auto-compactou uma vez antes da configuração.
 
-## Fatos operacionais
-
-- Summa só leitura: cópia da tag v1.5.3 em `/tmp/summa-nativo-ref`
-  (nunca editar/buildar lá). Nunca tocar `~/Developer/summa`,
-  FariaDev/summa, vault/config reais; PDFs só sintéticos.
-- Armadilhas medidas: (1) `ELECTRON_RUN_AS_NODE=1` vazado do ambiente
-  das sessões faz o binário Electron rodar como Node puro — desliga
-  para lançar a 1.5.3 (`env -u ELECTRON_RUN_AS_NODE`). (2) O binário
-  do target compartilhado é sobrescrito por build de outra worktree:
-  quem prova deve copiar o binário ou reconstruir pela trava logo
-  antes (DECISÃO B.2 nº 10). (3) A Summa.app instalada é a 1.5.2; a
-  fonte 1.5.3 executável é a cópia de `desk` isolada ou a de
-  `/tmp/summa-nativo-base`.
-- Medição comum: `medidas/medir.mjs` (SUMMA_NATIVO_MEDIR=1 emite
-  primeira_pintura/primeira_pagina_pdf/rolagem_fim; SUMMA_NATIVO_TEMA;
-  SUMMA_NATIVO_CASCA=1 boota a casca real B.1+).
-- Testes do app: `npm test`, `cargo test`, `npm run test:janela` (8/8),
-  `npm run test:atualizador` (3/3, chave em
-  ~/Library/Caches/summa-nativo/atualizador-teste-chaves/, modo 600).
-- Disco anda em 27–29 GB livres; snapshots locais saem com
-  `tmutil thinlocalsnapshots / 999999999999 4` (só o orquestrador).
