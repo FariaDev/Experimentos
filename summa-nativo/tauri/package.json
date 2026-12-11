@@ -17,6 +17,7 @@
     "verify:fidelidade": "node scripts/verificar-fidelidade-renderer.mjs",
     "test:proof": "node scripts/verificar-provas-bend.mjs",
     "test:parity": "node tests/parity.mjs",
+    "test:tear": "tear test tests/tear-lateral.tear.ts --runs 200",
     "check": "node scripts/verificar-sintaxe.mjs"
   },
   "dependencies": {
