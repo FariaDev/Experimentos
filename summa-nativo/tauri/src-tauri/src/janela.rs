@@ -190,7 +190,9 @@ pub fn casca_sidechat_soltar(
         tauri::WebviewUrl::App("casca.html".into()),
     )
     .title("Chat lateral")
-    .inner_size(largura, altura)
+    /* Tamanho externo: é o que a foto e o `dockRight` fiel medem
+       (conteúdo 803 viraria janela 831 com a barra de título). */
+    .outer_size(largura, altura)
     .min_inner_size(240.0, 240.0);
     if let (Some(pos_x), Some(pos_y)) = (colocada.x, colocada.y) {
         construtor = construtor.position(pos_x, pos_y);
