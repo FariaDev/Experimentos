@@ -126,16 +126,28 @@ pub fn casca_mesa_responder(
     entregar_resposta(&estado, &id, resultado)
 }
 
-/// O caminho HTTP → o tipo de pedido à janela.
+/// O caminho HTTP → o tipo de pedido à janela (rotas fiéis da 1.5.3; os
+/// aliases da B.8 ficam para os clientes antigos da casca).
 fn kind_do_caminho(caminho: &str) -> Option<&'static str> {
     match caminho {
         "/run" => Some("geogebra-run"),
         "/state" => Some("geogebra-state"),
         "/screenshot" => Some("geogebra-shot"),
         "/card" => Some("card"),
-        "/activity/preview" => Some("activity-preview"),
-        "/activity/publish" => Some("activity-publish"),
-        "/piece" => Some("piece-inspect"),
+        "/activity" | "/activity/publish" => Some("activity-publish"),
+        "/preview" | "/activity/preview" => Some("activity-preview"),
+        "/peca" => Some("piece-publish"),
+        "/ver-peca" | "/piece" => Some("piece-inspect"),
+        "/figure" => Some("figure-inspect"),
+        "/review-proposal" => Some("review-proposal"),
+        "/pdf-page" => Some("pdf-page"),
+        "/search" => Some("material-search"),
+        "/materials" => Some("materials-list"),
+        "/progress" => Some("progress-view"),
+        "/notebook-page" => Some("notebook-page"),
+        "/book-page" => Some("book-page"),
+        "/pdf" => Some("pdf-create"),
+        "/notes" => Some("note-suggest"),
         _ => None,
     }
 }
@@ -278,9 +290,24 @@ pub fn casca_mesa_registro(
     }
     std::fs::write(&script, include_str!("mesa-mcp.mjs"))
         .map_err(|e| format!("casca_mesa_registro: recebido script do MCP {script:?} ({e}); esperado escrita na pasta da casca."))?;
+    let guias = format!("{dir}/mesa-guias.mjs");
+    std::fs::write(&guias, include_str!("mesa-guias.mjs"))
+        .map_err(|e| format!("casca_mesa_registro: recebido guias do MCP {guias:?} ({e}); esperado escrita na pasta da casca."))?;
+    let token_ponte = estado.travar()?.token.clone();
+    let porta_ponte = std::fs::read_to_string(&ponte)
+        .ok()
+        .and_then(|texto| serde_json::from_str::<serde_json::Value>(&texto).ok())
+        .and_then(|valor| valor.get("port").and_then(|p| p.as_u64()))
+        .ok_or_else(|| "casca_mesa_registro: recebido arquivo da ponte sem porta; esperado {port, token} na pasta da casca.".to_string())?;
+    let concessao = |sufixo: &str| {
+        serde_json::json!({"url": format!("http://127.0.0.1:{porta_ponte}{sufixo}"), "token": token_ponte}).to_string()
+    };
     let mut environment = std::collections::BTreeMap::new();
     environment.insert("SUMMA_MESA_BRIDGE".to_string(), ponte.clone());
     environment.insert("LEARNING_DESK_GGB_BRIDGE".to_string(), ponte);
+    environment.insert("LEARNING_DESK_ACTIVITY_BRIDGE".to_string(), concessao("/activity"));
+    environment.insert("LEARNING_DESK_MATERIAL_BRIDGE".to_string(), concessao("/pdf"));
+    environment.insert("LEARNING_DESK_CARD_BRIDGE".to_string(), concessao("/activity"));
     environment.insert("LEARNING_DESK_TUTOR_LANGUAGE".to_string(), "pt-BR".to_string());
     Ok(RegistroMesa {command: vec![node, script], cwd: dir, environment})
 }
@@ -293,6 +320,20 @@ mod test_mesa {
     fn caminhos_mapeiam_para_os_tipos_da_janela() {
         assert_eq!(kind_do_caminho("/run"), Some("geogebra-run"));
         assert_eq!(kind_do_caminho("/activity/preview"), Some("activity-preview"));
+        assert_eq!(kind_do_caminho("/preview"), Some("activity-preview"));
+        assert_eq!(kind_do_caminho("/activity"), Some("activity-publish"));
+        assert_eq!(kind_do_caminho("/peca"), Some("piece-publish"));
+        assert_eq!(kind_do_caminho("/ver-peca"), Some("piece-inspect"));
+        assert_eq!(kind_do_caminho("/figure"), Some("figure-inspect"));
+        assert_eq!(kind_do_caminho("/review-proposal"), Some("review-proposal"));
+        assert_eq!(kind_do_caminho("/pdf-page"), Some("pdf-page"));
+        assert_eq!(kind_do_caminho("/search"), Some("material-search"));
+        assert_eq!(kind_do_caminho("/materials"), Some("materials-list"));
+        assert_eq!(kind_do_caminho("/progress"), Some("progress-view"));
+        assert_eq!(kind_do_caminho("/notebook-page"), Some("notebook-page"));
+        assert_eq!(kind_do_caminho("/book-page"), Some("book-page"));
+        assert_eq!(kind_do_caminho("/pdf"), Some("pdf-create"));
+        assert_eq!(kind_do_caminho("/notes"), Some("note-suggest"));
         assert_eq!(kind_do_caminho("/outra"), None);
     }
 
