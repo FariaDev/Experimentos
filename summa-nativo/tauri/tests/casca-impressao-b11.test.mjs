@@ -9,11 +9,18 @@
    é a captura nos dois temas (RESULTADO-B11-FATIA11.md). */
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {test} from 'node:test';
+import {after, test} from 'node:test';
 import vm from 'node:vm';
 import {plotFigure} from '../casca-real/src/figures/plot-figure.mjs';
 import {contagensDoCorpo, descreverRecebido, nomesDeHtml, validarPedidoFigura, CSS_FIGURA} from '../casca-real/figura-shim.mjs';
 import {criarHostRevisao} from '../casca-real/revisao-shim.mjs';
+
+/* O timer do prazo do host de revisão é `unref` como no fiel
+   (review-proposal-host.cjs:203): aguardar só ele drena o loop e o
+   runner cancela os subtestes pendentes (visto no CI nos 3 SOs).
+   Um intervalo referenciado mantém este arquivo vivo até o fim. */
+const manterVivo = setInterval(() => {}, 1000);
+after(() => clearInterval(manterVivo));
 
 const nucleosModulo = await import('../casca-real/nucleos-casca.mjs');
 const nucleoRevisao = nucleosModulo.nucleos.review;
