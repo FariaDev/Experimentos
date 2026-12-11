@@ -552,3 +552,18 @@ até a resposta dele.
   10.660.391 B), test:janela 8/8 em 39,1 s, test:atualizador 3/3.
   Artefatos limpos; worktree e branch removidas. Fatia 19 lançada em
   paralelo (aba Livre + equivalência verify:flow).
+- 20:35 BRT: evidências da fatia janela pousadas por cherry-pick dos
+  commits novos (`0c5781a` teste de bounds visíveis, `faee904` exports
+  regenerados + abertura virgem + overlay) sobre a main — sem repetir o
+  merge da janela; o commit CSP é desnecessário na main (casca.html já
+  regenerada). Os 3,901% de pixels diferentes estão localizados: só
+  antialias no gráfico (97,5% com delta ≤32) + deriva de altura de
+  fileira no painel Álgebra (mesmos objetos e textos), overlay em
+  `capturas-prova-janela/diff-153-tauri-claro.png`. Abertura padrão sem
+  bounds: 1191×763 lógicos dos dois lados, fotos 2382×1526. GeoGebra
+  segue `[~]` aguardando julgamento do Duet (nenhum `[x]` visual novo,
+  como mandado). Suíte do orquestrador verde: npm 310/310, fidelidade
+  673, check 174, parity 3, proof ok, tear 200/200, cargo 99/0/1,
+  bundle .dmg 10.660.395 B, janela 8/8 em 38,1 s, atualizador 3/3 PASS.
+  Artefatos limpos; worktree e branch das evidências removidas.
+  `a3baf9e` e `e8c9f68` enviados.
