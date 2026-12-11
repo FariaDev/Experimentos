@@ -547,7 +547,13 @@ são trabalho da B.11:
   (nº 6 screenshots do medidor, nº 7 runtime de peças, nº 8 figura
   do plot, nº 9 diálogo de revisão, nº 10 ler_pdf completo,
   ler_caderno e ler_livro) — trabalho de porte nas fatias
-  seguintes da B.11, não diferença aceita.
+  seguintes da B.11, não diferença aceita. Fatia 11 executou nº 6
+  (PNG de verdade por impressão nativa escondida, fora do medidor),
+  nº 8 (plot desenhado e impresso pelo executor) e nº 9 (diálogo do
+  host com gravar real ao confirmar), com B1–B17 da revisão parcial
+  incorporados, par de capturas dos dois lados nos dois temas e
+  testes verdes (`tauri/RESULTADO-B11-FATIA11.md` §3–§5) — o item
+  segue `[~]` até nº 7 e nº 10 (fatia 12).
   B8#10 captura da prova — **[x]** (fatias 2 e 6): sessão nova com
   `roundExamId` abre a rodada escopada (`eligible + start` fiel),
   `generate` pergunta ao tutor isolado em estágios, `capture` registra
