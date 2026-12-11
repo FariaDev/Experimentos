@@ -51,3 +51,4 @@ quando	o que	por que	evidência
 2026-12-11 00:02	B.6 lancada (Ember max, worktree): config/i18n/setup sobre a casca	parte config da Etapa B; fecha destinos B.2#1 dialogo, B.2#6 titulo	 task 6a38502e; disco 40 GB
 2026-12-11 00:48	B.6 mesclada (merge 12626e3) + CI run 6 verde nos 3 SOs com artefatos	config real, setup virgem, en, dialogo nativo, titulo, cofre FFI	npm 79/79 cargo 18+1ign janela 8/8 atualizador 3/3 (orquestrador no merge)
 2026-12-11 00:30	CI macOS fechado: env exportada no script assinado + verificacao do dmg diagnostica no ad-hoc	bundler le APPLE_SIGNING_IDENTITY vazia do CI com prioridade; dmg ad-hoc nao assina	 runs 48702111766/48703050556/48704320474 logs; local ad-hoc e env-vazia verdes
+2026-12-11 00:55	B.7 lancada (Ember max, worktree): Livros/estudo/revisao/anotacoes	parte resto/estudo da Etapa B; fecha destino B.2#4 tinta	 task fa4b148f; disco 35 GB

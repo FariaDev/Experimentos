@@ -51,7 +51,11 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
 ## Subagente ativo
 
-- (nenhum neste instante; B.7 é lançado logo após o MARCO da B.6.)
+- B.7 (Livros/estudo/revisão/anotações): task
+  `fa4b148f-74d8-454f-8260-c2dfa974c96b`, a partir de `54fc841`
+  (worktree própria). Escopo: aba Livros, Plano/revisões/
+  estatísticas, atividades e cards, Caderno e tinta do leitor
+  (destino B.2 nº 4), lado a lado, RESULTADO-B7.md.
 - B.6 config/i18n/setup: MESCLADA (a8d53a4, merge 12626e3):
   Configurações inteira real sobre config.json isolado, setup virgem
   funcional dos dois lados, en completo pt→en→pt, diálogo nativo no
