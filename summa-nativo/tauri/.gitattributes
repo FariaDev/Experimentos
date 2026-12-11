@@ -1,0 +1,13 @@
+# Checkout Windows preserva LF, como no repo fiel: sem isto, o checkout
+# com autocrlf converte a cópia fiel, o casca.html e as fontes Bend para
+# CRLF (o verificador de fidelidade hasheia os bytes crus).
+casca-real/src/** text=auto eol=lf
+casca-real/*.mjs text=auto eol=lf
+casca.html text=auto eol=lf
+scripts/provas-bend/** text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.icns binary
+*.woff2 binary
+*.pdf binary

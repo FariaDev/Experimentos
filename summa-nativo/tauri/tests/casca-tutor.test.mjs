@@ -8,7 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 
 import {
   anotarModelos, capacidadesTutor, catalogoDoServe, criarTradutorTutor, usoDeContexto,
@@ -83,7 +83,7 @@ test('uso de contexto: soma os cinco tokens contra o teto do modelo; compactaç�
 
 test('turno de verdade contra o fake servindo: prompt aceito, deltas KaTeX e settled', async () => {
   const caminhoFake = process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ, 'testes-fakes', 'fake-opencode.mjs');
-  const fake = await import(caminhoFake).catch(() => {
+  const fake = await import(pathToFileURL(caminhoFake).href).catch(() => {
     throw new Error(`fake-opencode.mjs não achado em ${caminhoFake}; esperado o fake do repo em testes-fakes/ (SUMMA_NATIVO_FAKE_OPENCODE sobrepõe).`);
   });
   const serve = await fake.createFakeOpencodeServe({

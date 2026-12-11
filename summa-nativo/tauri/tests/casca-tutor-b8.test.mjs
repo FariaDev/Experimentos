@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 
 import {criarTradutorTutor} from '../casca-real/tutor-fake.mjs';
 
@@ -97,7 +97,7 @@ test('tradutor B.8: settle cancela permissões pendentes sem resposta', () => {
 
 test('integração B.8: turno com ferramenta + compactação manual contra o fake servindo', async () => {
   const caminhoFake = process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ, 'testes-fakes', 'fake-opencode.mjs');
-  const fake = await import(caminhoFake).catch(() => {
+  const fake = await import(pathToFileURL(caminhoFake).href).catch(() => {
     throw new Error(`fake-opencode.mjs não achado em ${caminhoFake}; esperado o fake do repo em testes-fakes/ (SUMMA_NATIVO_FAKE_OPENCODE sobrepõe).`);
   });
   const serve = await fake.createFakeOpencodeServe({

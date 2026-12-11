@@ -100,6 +100,19 @@ jobs:
         working-directory: summa-nativo/tauri
         run: npm test
 
+      - name: Verificadores de paridade (fidelidade, sintaxe, paridade)
+        working-directory: summa-nativo/tauri
+        run: |
+          npm run verify:fidelidade
+          npm run check
+          npm run test:parity
+
+      # Sem bend no runner, o verificador avisa e sai 0 — mesmo
+      # comportamento tolerante do test:proof fiel (core/proof.mjs).
+      - name: Provas Bend (pula sem bend, como no fiel)
+        working-directory: summa-nativo/tauri
+        run: npm run test:proof
+
       - name: Segredos de assinatura presentes?
         shell: bash
         run: |
