@@ -69,10 +69,14 @@ resto 58).
   leitor real, nos dois temas, lado a lado com a 1.5.3
   (`par-pdf700-*`, `par-busca-*`). Teto de varredura de 400 pp. herdado
   sem mudança = paridade (busca "1/2" nos dois lados; DECISÃO B.2 nº 9).
-- [~] Zoom (menu provado a 120%; Ctrl+roda/atalhos não gestuados),
-  seleção de texto provada ("Citar" existe; enviar ao tutor é a parte
-  de chat), página escura/girar/sumário presentes no menu sem exercício
-  completo. Anotações em tinta: stub nomeado (DECISÃO B.2 nº 4).
+- [x] Zoom por Ctrl+roda e por atalhos (⌘=/⌃−) 100%→120%→100%,
+  página escura (ida e volta), girar 90° e salto pelo
+  sumário/outline (p.1→p.12), exercitados de verdade nos dois lados
+  (1.5.3 isolada × porte Tauri) nos dois temas com capturas
+  antes/depois (B.11 fatia 15; `tauri/capturas-prova-b11f15/`,
+  `tauri/RESULTADO-B11-FATIA15.md`).
+- [~] Seleção de texto provada ("Citar" existe; enviar ao tutor é a
+  parte de chat). Anotações em tinta: stub nomeado (DECISÃO B.2 nº 4).
 - [x] Abrir pelo diálogo nativo do SO (B.6, plugin de diálogo do
   Tauri; painel aberto e fechado com Esc na prova). Fecha a DECISÃO
   B.2 nº 1.
@@ -534,7 +538,10 @@ inicial da janela entrou como ponto dono fatia janela no item de
 geometria. Atualização bend-CI: o item do bend virou `[x]` (patch
 pinado no checkout do bend no CI; run `48874488718` com
 `ALL PROOFS CHECK` nos três SOs, Windows sem tolerância) —
-**46 `[x]`, 18 `[~]`, 0 `[ ]`**. Contagem por checkboxes das seções de área mais os
+**46 `[x]`, 18 `[~]`, 0 `[ ]`**. Atualização fatia 15: zoom por
+Ctrl+roda/atalhos, página escura, girar e sumário viram `[x]` com os
+gestos exercitados dos dois lados nos dois temas — **47 `[x]`,
+17 `[~]`, 0 `[ ]`**. Contagem por checkboxes das seções de área mais os
 sub-itens nomeados desta seção, cada item uma vez, atribuído à parte
 de origem (o sidechat conta uma só vez, na B.11). B8#9 e o sidechat voltaram a `[~]`
 pela revisão do Duet de 14:25 UTC (dependem das DECISÃOs nº 6–10,

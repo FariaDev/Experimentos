@@ -1419,11 +1419,20 @@ mod test_costuras_inertes {
     }
 
     #[test]
-    fn lado_prova_sem_env_e_vazio_e_so_os_quatro_modos_passam() {
+    fn lado_prova_sem_env_e_vazio_e_so_os_modos_conhecidos_passam() {
         assert_eq!(lado_prova_de(None), "");
         assert_eq!(lado_prova_de(Some(String::new())), "");
         assert_eq!(lado_prova_de(Some("desconhecido".to_string())), "");
-        for modo in ["lado", "detach", "passividade", "prova"] {
+        for modo in [
+            "lado",
+            "detach",
+            "passividade",
+            "prova",
+            "passividade2",
+            "rodada",
+            "ggb",
+            "leitor",
+        ] {
             assert_eq!(lado_prova_de(Some(modo.to_string())), modo);
         }
         assert_eq!(lado_prova_de(Some(" prova ".to_string())), "prova");
