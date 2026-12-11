@@ -1,0 +1,213 @@
+// @ts-check
+/* Prova GUI da B.11 fatia 8 (bundle .app, HOME/casca isolados, tutor fake):
+   - lado <tema>: sonda SUMMA_NATIVO_LADO_PROVA=lado clica o alternador,
+     envia "o que é limite?" e loga a sonda do chip (texto/hidden/display/
+     largura do cabeçalho); foto da janela principal com o chip visível.
+   - detach <tema>: o mesmo com =detach; na janela solta mesa-sidechat o
+     shim sonda o pino e clica o item "sempre por cima" do menu ···
+     (desliga/religa pelo botão real); foto SÓ da janela solta.
+   Semente alinhada com a fiel: chatWidth 390, pdfSplit 0.5 (o chip some
+   por container ≤300px quando a coluna nasce estreita), sempre-no-topo
+   ligado. Uso: node scripts/provar-tauri-b11f8.mjs <lado|detach> <claro|escuro> */
+import {spawn, execFile} from 'node:child_process';
+import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {promisify} from 'node:util';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+import {gerarPdfSintetico} from './gerar-pdf-sintetico.mjs';
+
+const execFileP = promisify(execFile);
+const cenario = process.argv[2];
+const tema = process.argv[3] === 'escuro' ? 'escuro' : 'claro';
+if (cenario !== 'lado' && cenario !== 'detach') {
+  throw new Error(`uso: provar-tauri-b11f8.mjs <lado|detach> <claro|escuro>; recebido ${cenario}`);
+}
+const RAIZ = path.dirname(fileURLToPath(import.meta.url));
+const RAIZ_PORT = path.dirname(RAIZ);
+const BASE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b11f8-prova');
+const CAPTURAS = path.join(RAIZ_PORT, 'capturas');
+const APP_NOVO = path.join(BASE, 'SummaTauriB11F8.app');
+const BUNDLE = path.join(
+  process.env.HOME || '', 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos',
+  'Summa Nativo Tauri.app',
+);
+const BIN = path.join(process.env.SUMMA_B11F8_APP || APP_NOVO, 'Contents/MacOS/summa-nativo-tauri');
+const PDF_SINTETICO = path.join(BASE, 'leitura-teste.pdf');
+
+/** @param {number} ms @returns {Promise<void>} */
+const esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** @param {number} pid @returns {Promise<string>} */
+function geometriaJanela(pid) {
+  return new Promise((resolve, reject) => {
+    execFile('swift', [path.join(RAIZ, 'janela.swift'), String(pid)], (erro, saida) => {
+      if (erro) return reject(erro);
+      const texto = String(saida).trim();
+      if (!texto) return reject(new Error(`janela.swift: nenhuma janela do pid ${pid}`));
+      resolve(texto);
+    });
+  });
+}
+
+/** @param {number} pid @returns {Promise<Array<{wid: string, w: number, h: number}>>} */
+async function listarJanelas(pid) {
+  const saida = await execFileP('swift', [path.join(RAIZ, 'janelas.swift'), String(pid)]);
+  return String(saida.stdout).trim().split('\n').filter(Boolean).map((linha) => {
+    const partes = linha.trim().split(/\s+/);
+    const geom = (partes[1] || '').split(',');
+    return {wid: partes[0], w: Number(geom[2]), h: Number(geom[3])};
+  });
+}
+
+/** @param {number} pid @param {string} destino @returns {Promise<void>} */
+async function fotografarJanela(pid, destino) {
+  mkdirSync(path.dirname(destino), {recursive: true});
+  const [wid] = (await geometriaJanela(pid)).split(/\s+/);
+  await execFileP('screencapture', ['-x', '-o', '-l', wid, destino]);
+  console.log(`foto-janela: ${destino}`);
+}
+
+/** Foto só da janela solta: a menor janela do pid fora a principal. */
+async function fotografarSolta(pid, destino) {
+  mkdirSync(path.dirname(destino), {recursive: true});
+  const janelas = await listarJanelas(pid);
+  console.log(`janelas do pid: ${JSON.stringify(janelas)}`);
+  const candidatas = janelas.slice(1).filter((j) => j.w >= 320 && j.h >= 400)
+    .sort((a, b) => a.w * a.h - b.w * b.h);
+  const solta = candidatas[0] || janelas[1];
+  if (!solta) throw new Error(`janela solta não apareceu na lista do pid ${pid}`);
+  await execFileP('screencapture', ['-x', '-o', '-l', solta.wid, destino]);
+  console.log(`foto-solta: ${destino} (wid ${solta.wid}, ${solta.w}x${solta.h})`);
+}
+
+if (!existsSync(BUNDLE)) throw new Error(`bundle ausente: ${BUNDLE} (tauri build --bundles app antes)`);
+const APP_PRONTA = process.env.SUMMA_B11F8_APP || '';
+if (APP_PRONTA) {
+  if (!existsSync(path.join(APP_PRONTA, 'Contents/MacOS/summa-nativo-tauri'))) {
+    throw new Error(`SUMMA_B11F8_APP sem o binário esperado: ${APP_PRONTA}`);
+  }
+} else {
+  rmSync(APP_NOVO, {recursive: true, force: true});
+  cpSync(BUNDLE, APP_NOVO, {recursive: true});
+}
+mkdirSync(BASE, {recursive: true});
+mkdirSync(CAPTURAS, {recursive: true});
+writeFileSync(PDF_SINTETICO, gerarPdfSintetico());
+
+const runtime = path.join(BASE, `casca-${cenario}-${tema}`);
+rmSync(runtime, {recursive: true, force: true});
+mkdirSync(path.join(runtime, 'estudo'), {recursive: true});
+/* Sem config.json com matéria o boot cai no setup virgem (fatia 6):
+   declarar a matéria sintética curso-b1, como instalação configurada. */
+const PASTA_CURSO = path.join(runtime, 'curso-b1');
+mkdirSync(path.join(PASTA_CURSO, 'material'), {recursive: true});
+writeFileSync(path.join(runtime, 'config.json'), `${JSON.stringify({
+  vaultPath: '', runtimePath: runtime, piPath: '', claudePath: '', xournalPath: '',
+  opencodePath: ambiente_fake_path(),
+  courses: [{id: 'curso-b1', name: 'Cálculo ILucas', path: PASTA_CURSO, color: '#graphite'}],
+  hiddenCourses: [],
+})}\n`);
+function ambiente_fake_path() {
+  return path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/fakes/fake-opencode.mjs');
+}
+/* Semente alinhada com a fiel (fatia 8): coluna do tutor 390, split 0.5
+   (a coluna do lateral passa de 300px e o chip aparece), sempre-no-topo
+   ligado. O shim mescla o salvo sobre o estado sintético. */
+const estadoSemente = {
+  study: {title: 'Lista de teste — limites', xopp: ''},
+  theme: tema === 'escuro' ? 'dark' : 'light',
+  chatWidth: 390, pdfSplit: 0.5,
+  passivityNotice: true,
+  sidechatDetached: false, sidechatAlwaysOnTop: true,
+  releaseNotesSeen: '1.5.3',
+};
+writeFileSync(path.join(runtime, 'estado.json'), `${JSON.stringify(estadoSemente)}\n`);
+
+const homeIso = path.join(BASE, `home-${cenario}-${tema}`);
+const ambiente = {
+  ...process.env,
+  HOME: homeIso,
+  TMPDIR: path.join(BASE, `tmp-${cenario}-${tema}`),
+  SUMMA_NATIVO_CASCA: '1',
+  SUMMA_NATIVO_CASCA_DIR: runtime,
+  SUMMA_NATIVO_TEMA: tema,
+  SUMMA_NATIVO_CASCA_PDF: PDF_SINTETICO,
+  SUMMA_NATIVO_TUTOR_FAKE: '1',
+  SUMMA_NATIVO_LADO_PROVA: cenario,
+  SUMMA_NATIVO_FAKE_OPENCODE: path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/fakes/fake-opencode.mjs'),
+  FAKE_OPENCODE_LOG: path.join(runtime, 'fake-serve.jsonl'),
+};
+mkdirSync(homeIso, {recursive: true});
+mkdirSync(ambiente.TMPDIR, {recursive: true});
+const filho = spawn(BIN, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+const log = [];
+filho.stderr.on('data', (pedaco) => log.push(String(pedaco)));
+filho.stdout.on('data', (pedaco) => log.push(String(pedaco)));
+
+/** @returns {Promise<void>} */
+async function derrubar() {
+  try { filho.kill('SIGTERM'); } catch { /* já saiu */ }
+  await esperar(900);
+  if (filho.exitCode === null && filho.signalCode === null) {
+    try { filho.kill('SIGKILL'); } catch { /* já saiu */ }
+    await esperar(400);
+  }
+}
+
+/** O desk.log do runtime isolado (linhas SUMMA_CASCA do shim). */
+function lerDeskLog() {
+  try {
+    return readFileSync(path.join(runtime, 'desk.log'), 'utf8');
+  } catch {
+    return '';
+  }
+}
+
+/** Espera a sonda liquidar e, no detach, os cliques do item sempre-no-topo
+ *  dentro da janela solta terminarem (log do shim da filha). */
+async function esperarLiquidaçao() {
+  const limite = Date.now() + 150000;
+  while (Date.now() < limite) {
+    try {
+      const loja = JSON.parse(readFileSync(path.join(runtime, 'estudo', 'sidechats.json'), 'utf8'));
+      const descritores = Object.values(loja.descriptors || {});
+      const pronto = descritores.some((/** @type {any} */ d) => Array.isArray(d.messages) && d.messages.length >= 2);
+      const soltado = cenario !== 'detach' || /clique sempre-no-topo \(religar\) feito/.test(`${lerDeskLog()}\n${log.join('')}`);
+      if (pronto && soltado) return true;
+    } catch { /* loja ainda não gravada */ }
+    await esperar(500);
+  }
+  return false;
+}
+
+try {
+  const limiteJanela = Date.now() + 45000;
+  let geo = '';
+  for (;;) {
+    geo = await geometriaJanela(filho.pid).catch(() => '');
+    if (geo) break;
+    if (Date.now() > limiteJanela) throw new Error(`janela não apareceu; log: ${log.join('').slice(-600)}`);
+    await esperar(500);
+  }
+  console.log(`janela: ${geo}`);
+  await esperar(3000);
+  const liquidou = await esperarLiquidaçao();
+  console.log(`sonda liquidou: ${liquidou ? 'sim' : 'NÃO (timeout)'}`);
+  await esperar(1500);
+  if (cenario === 'detach') {
+    await execFileP('osascript', ['-e',
+      `tell application "System Events" to set frontmost of first process whose unix id is ${filho.pid} to true`,
+    ]).catch(() => {});
+    await esperar(800);
+    await fotografarSolta(filho.pid, path.join(CAPTURAS, `casca-b11f8-detach-${tema}.png`));
+  } else {
+    await fotografarJanela(filho.pid, path.join(CAPTURAS, `casca-b11f8-lado-${tema}.png`));
+  }
+} finally {
+  await derrubar();
+  const linhas = `${lerDeskLog()}\n${log.join('')}`.split('\n')
+    .filter((l) => /sondaLado|sidechat|chip/i.test(l));
+  console.log(`--- log filtrado (${linhas.length} linhas) ---`);
+  for (const linha of linhas.slice(-40)) console.log(linha);
+}

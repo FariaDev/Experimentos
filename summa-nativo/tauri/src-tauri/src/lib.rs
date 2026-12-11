@@ -81,8 +81,14 @@ struct EstadoConfig(Mutex<ConfigInicial>);
 
 /// `--pdf <caminho>` / `--pdf=<caminho>` dos argumentos (contrato da fase 0).
 fn pdf_dos_argumentos() -> Option<String> {
+    pdf_dos_argumentos_de(std::env::args().skip(1))
+}
+
+/// O `--pdf` de uma lista de argumentos já lida (costura testável sem
+/// tocar no ambiente do processo; ver `test_costuras_inertes`).
+fn pdf_dos_argumentos_de(args: impl Iterator<Item = String>) -> Option<String> {
     let mut pdf = None;
-    let mut args = std::env::args().skip(1).peekable();
+    let mut args = args.peekable();
     while let Some(arg) = args.next() {
         if arg == "--pdf" {
             pdf = args.next();
@@ -93,13 +99,22 @@ fn pdf_dos_argumentos() -> Option<String> {
     pdf
 }
 
+/// A ordem do PDF de partida: a env `SUMMA_NATIVO_CASCA_PDF` (não vazia)
+/// manda; senão o `--pdf` dos argumentos; senão nenhum material — a casca
+/// segue vazia como na B.1. Pura para provar a inércia sem a variável.
+fn resolver_pdf_casca(env_valor: Option<String>, arg_valor: Option<String>) -> Option<String> {
+    env_valor
+        .filter(|v| !v.trim().is_empty())
+        .or(arg_valor)
+}
+
 /// PDF que a casca B.2 abre ao partir: `SUMMA_NATIVO_CASCA_PDF` ou `--pdf`.
 /// Fora dessas duas vias, nenhum material — a casca segue vazia como na B.1.
 fn pdf_da_casca() -> Option<String> {
-    std::env::var("SUMMA_NATIVO_CASCA_PDF")
-        .ok()
-        .filter(|v| !v.trim().is_empty())
-        .or_else(pdf_dos_argumentos)
+    resolver_pdf_casca(
+        std::env::var("SUMMA_NATIVO_CASCA_PDF").ok(),
+        pdf_dos_argumentos(),
+    )
 }
 
 fn ler_config_inicial() -> ConfigInicial {
@@ -477,8 +492,15 @@ fn extrair_titulo_arxiv(xml: &str) -> Option<String> {
 /// Bases do arXiv: `SUMMA_NATIVO_ARXIV_BASE` (costura de prova local, como o
 /// `DESK_ARXIV_BASE` fiel) vale para os dois endpoints; sem ela, produção.
 fn bases_arxiv() -> (String, String) {
-    match std::env::var("SUMMA_NATIVO_ARXIV_BASE") {
-        Ok(base) if !base.trim().is_empty() => {
+    bases_arxiv_de(std::env::var("SUMMA_NATIVO_ARXIV_BASE").ok())
+}
+
+/// As bases de um valor já lido da env: ausente ou vazia vale as públicas
+/// de produção (inércia sem a variável); presente, vale para os dois
+/// endpoints, sem barra final. Pura para o teste de costura inerte.
+fn bases_arxiv_de(base: Option<String>) -> (String, String) {
+    match base {
+        Some(base) if !base.trim().is_empty() => {
             let base = base.trim().trim_end_matches('/').to_string();
             (base.clone(), base)
         }
@@ -1305,6 +1327,90 @@ mod test_arxiv {
         let baixado = resultado.expect("download da fixture");
         assert_eq!(baixado.titulo.as_deref(), Some("Titulo Da Fixture"));
         assert!(baixado.pdf_base64.starts_with("JVBERi0"), "base64 do PDF: {}", &baixado.pdf_base64[..12.min(baixado.pdf_base64.len())]);
+    }
+}
+
+#[cfg(test)]
+mod test_costuras_inertes {
+    use super::{
+        bases_arxiv_de, pdf_dos_argumentos_de, resolver_pdf_casca,
+    };
+    use crate::janela::lado_prova_de;
+
+    /// Ordem do Duet (14:25 UTC, item 4): sem as variáveis de prova, o
+    /// comportamento é o default de produção; com elas, o override vale.
+    /// Os resolvedores puros recebem o valor já lido — nenhum teste aqui
+    /// muta o ambiente do processo.
+    #[test]
+    fn pdf_sem_env_nem_argumento_nao_abre_material() {
+        assert_eq!(resolver_pdf_casca(None, None), None);
+        assert_eq!(resolver_pdf_casca(Some(String::new()), None), None);
+        assert_eq!(resolver_pdf_casca(Some("   ".to_string()), None), None);
+    }
+
+    #[test]
+    fn pdf_com_env_ou_argumento_abre_o_dito() {
+        assert_eq!(
+            resolver_pdf_casca(Some("/prova/env.pdf".to_string()), None),
+            Some("/prova/env.pdf".to_string())
+        );
+        assert_eq!(
+            resolver_pdf_casca(None, Some("/prova/arg.pdf".to_string())),
+            Some("/prova/arg.pdf".to_string())
+        );
+        // A env presente manda sobre o argumento; env vazia cai nele.
+        assert_eq!(
+            resolver_pdf_casca(
+                Some("/prova/env.pdf".to_string()),
+                Some("/prova/arg.pdf".to_string())
+            ),
+            Some("/prova/env.pdf".to_string())
+        );
+        assert_eq!(
+            resolver_pdf_casca(Some("  ".to_string()), Some("/prova/arg.pdf".to_string())),
+            Some("/prova/arg.pdf".to_string())
+        );
+    }
+
+    #[test]
+    fn pdf_dos_argumentos_le_as_duas_formas() {
+        assert_eq!(pdf_dos_argumentos_de(["--pdf".to_string(), "/a.pdf".to_string()].into_iter()), Some("/a.pdf".to_string()));
+        assert_eq!(pdf_dos_argumentos_de(["--pdf=/b.pdf".to_string()].into_iter()), Some("/b.pdf".to_string()));
+        assert_eq!(pdf_dos_argumentos_de(["--outra".to_string()].into_iter()), None);
+        assert_eq!(pdf_dos_argumentos_de(Vec::<String>::new().into_iter()), None);
+    }
+
+    #[test]
+    fn arxiv_sem_env_usa_as_bases_publicas() {
+        let publica = (
+            "https://arxiv.org".to_string(),
+            "https://export.arxiv.org".to_string(),
+        );
+        assert_eq!(bases_arxiv_de(None), publica);
+        assert_eq!(bases_arxiv_de(Some(String::new())), publica);
+        assert_eq!(bases_arxiv_de(Some("   ".to_string())), publica);
+    }
+
+    #[test]
+    fn arxiv_com_env_usa_a_base_dita_nos_dois_endpoints() {
+        assert_eq!(
+            bases_arxiv_de(Some("http://127.0.0.1:9999/".to_string())),
+            (
+                "http://127.0.0.1:9999".to_string(),
+                "http://127.0.0.1:9999".to_string()
+            )
+        );
+    }
+
+    #[test]
+    fn lado_prova_sem_env_e_vazio_e_so_os_quatro_modos_passam() {
+        assert_eq!(lado_prova_de(None), "");
+        assert_eq!(lado_prova_de(Some(String::new())), "");
+        assert_eq!(lado_prova_de(Some("desconhecido".to_string())), "");
+        for modo in ["lado", "detach", "passividade", "prova"] {
+            assert_eq!(lado_prova_de(Some(modo.to_string())), modo);
+        }
+        assert_eq!(lado_prova_de(Some(" prova ".to_string())), "prova");
     }
 }
 

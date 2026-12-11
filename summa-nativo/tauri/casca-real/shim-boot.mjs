@@ -1943,6 +1943,13 @@ async function sondarProvaLateral(modo) {
   preencherCampoSonda(caixa, 'o que é limite?');
   await new Promise((resolver) => setTimeout(resolver, 300));
   document.querySelector('#sidechat-send')?.click();
+  /* Sonda de DOM da B.11 fatia 8 ANTES da espera do turno: o chip nasce
+     no renderEngine da abertura e não muda com a resposta; medir aqui
+     garante a linha mesmo se a espera estourar. */
+  await new Promise((resolver) => setTimeout(resolver, 1200));
+  const chipSonda = document.querySelector('#sidechat-engine');
+  const cabecaSonda = document.querySelector('.sidechat-head');
+  registrarReal('sondaLado', `chip texto=${chipSonda?.textContent ?? '<ausente>'} hidden=${chipSonda?.hidden} display=${chipSonda ? getComputedStyle(chipSonda).display : '<ausente>'} cabecaLargura=${cabecaSonda?.clientWidth}`);
   await esperarTurnoSonda(() => lateral.tradutorOcupado());
   registrarReal('sondaLado', 'turno do lateral liquidado');
   if (modo === 'detach') {
@@ -2037,11 +2044,34 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
     const painel = document.querySelector('#sidechat');
     if (!painel) return;
     if (painel.parentElement !== document.body) document.body.appendChild(painel);
-    painel.hidden = false;
+    if (painel.hidden) painel.hidden = false;
     for (const irmao of [...document.body.children]) {
-      if (irmao !== painel && irmao instanceof HTMLElement) irmao.style.display = 'none';
+      if (irmao !== painel && irmao instanceof HTMLElement && irmao.style.display !== 'none') irmao.style.display = 'none';
     }
+    /* B.11 fatia 8 (DECISÃO nº 25): nesta janela dedicada o renderer nunca
+       marca detached — isDetachedSidechat lê a janela window.open fiel,
+       que o WKWebView não cria — então paintDetachButton esconde o pino,
+       o item "sempre por cima" e o botão de trazer de volta mesmo com a
+       flag ligada. Quem sabe que a janela está solta é este shim: o selo
+       segue a flag persistida sidechatAlwaysOnTop (a mesma que o item do
+       menu alterna via desk.sidechatAlwaysOnTop), o item fica visível no
+       menu e o botão voltar fecha esta janela pelo comando Rust. */
+    const ligado = estadoEmMemoria.sidechatAlwaysOnTop === true;
+    const pino = painel.querySelector('#sidechat-pin');
+    if (pino instanceof HTMLElement && pino.hidden === ligado) pino.hidden = !ligado;
+    const itemTopo = painel.querySelector('#sidechat-always-on-top');
+    if (itemTopo instanceof HTMLElement && itemTopo.hidden) itemTopo.hidden = false;
+    const voltar = painel.querySelector('#sidechat-return');
+    if (voltar instanceof HTMLElement && voltar.hidden) voltar.hidden = false;
   };
+  document.addEventListener('click', (evento) => {
+    const alvo = /** @type {any} */ (evento.target);
+    if (!(alvo instanceof Element)) return;
+    if (!alvo.closest('#sidechat-return')) return;
+    evento.preventDefault();
+    evento.stopPropagation();
+    void invoke('casca_sidechat_fechar', {}).catch(() => {});
+  }, true);
   void (async () => {
     const estilo = document.createElement('style');
     estilo.textContent = 'html,body{height:100%}body{margin:0}#sidechat{height:100%}';
@@ -2055,10 +2085,39 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
       await esperarSonda(() => document.querySelector('#sidechat-prompt'), 2000);
     }
     pintarSozinho();
-    new MutationObserver(pintarSozinho).observe(document.body, {childList: true});
+    new MutationObserver(pintarSozinho).observe(document.body, {childList: true, attributes: true, subtree: true});
     const ciclo = setInterval(pintarSozinho, 1000);
     ciclo.unref?.();
     registrarReal('sidechatSoltar', 'janela lateral solta pintada só com o painel');
+    /* Sonda da fatia 8 na janela solta: chip/pino no DOM e, só sob a
+       costura detach, clique real no item "sempre por cima" do menu ···
+       (desliga e religa; o estado final volta ao ligado). */
+    await new Promise((resolver) => setTimeout(resolver, 1500));
+    const sondarSoltado = () => {
+      const pino = document.querySelector('#sidechat-pin');
+      const chip = document.querySelector('#sidechat-engine');
+      const cabeca = document.querySelector('.sidechat-head');
+      const item = document.querySelector('#sidechat-always-on-top');
+      registrarReal('sidechatSoltar', `sonda solta: pinoHidden=${pino?.hidden} sempreTopo=${estadoEmMemoria.sidechatAlwaysOnTop === true} itemChecked=${item?.getAttribute('aria-checked')} itemHidden=${item?.hidden} chipTexto=${chip?.textContent ?? '<ausente>'} chipHidden=${chip?.hidden} chipDisplay=${chip ? getComputedStyle(chip).display : '<ausente>'} cabecaLargura=${cabeca?.clientWidth}`);
+    };
+    sondarSoltado();
+    const modoSoltado = await invoke('casca_lado_prova').catch(() => '');
+    if (modoSoltado === 'detach') {
+      document.querySelector('#sidechat-more')?.click();
+      await new Promise((resolver) => setTimeout(resolver, 900));
+      document.querySelector('#sidechat-always-on-top')?.click();
+      await new Promise((resolver) => setTimeout(resolver, 1600));
+      registrarReal('sidechatSoltar', 'clique sempre-no-topo (desligar) feito');
+      sondarSoltado();
+      document.querySelector('#sidechat-always-on-top')?.click();
+      await new Promise((resolver) => setTimeout(resolver, 1600));
+      registrarReal('sidechatSoltar', 'clique sempre-no-topo (religar) feito');
+      sondarSoltado();
+      const pop = document.querySelector('#sidechat-more-pop');
+      if (pop instanceof HTMLElement && !pop.hidden) document.querySelector('#sidechat-more')?.click();
+      await new Promise((resolver) => setTimeout(resolver, 600));
+      sondarSoltado();
+    }
   })();
 }
 
