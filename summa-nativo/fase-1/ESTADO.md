@@ -1,6 +1,6 @@
 # ESTADO — summa-nativo fase 1 (retomada rápida)
 
-Atualizado em 2026-12-11 ~04:35 BRT pelo orquestrador. Um contexto novo
+Atualizado em 2026-12-11 ~05:23 BRT pelo orquestrador. Um contexto novo
 retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
 ## Onde estamos
@@ -53,8 +53,14 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
 ## Subagente ativo
 
-- Nenhum. Etapa B fechada (B.10 recolhida e mesclada); próximo passo
-  é do Lucas/orquestrador da Summa (transferência do porte).
+- Nenhum neste instante. A Etapa B foi REABERTA como B.11
+  (fechamento de paridade) pela revisão do Duet de 08:25 UTC: o
+  "Etapa B FECHADA" do MARCO anterior foi rejeitado. B.11 roda uma
+  fatia por vez, com suíte completa do orquestrador em cada merge e
+  MARCO por fatia; a transferência para `FariaDev/summa` continua
+  fora do escopo e parada. Primeira fatia prevista: chat
+  (B8#3 injeção de imagem do `tool_end`, B8#4 instruções completas
+  ao provedor, B8#6 bolha de compactação igual dos dois lados).
 - B.8 resto do chat/hosts: MESCLADA (4bafc95+d90361f+9e8a649+
   bb4a280, merge 4349bde): SSE completo com reconexão, MCP mesa,
   anexos reais, sessões/biblioteca, retry com revert, compactação
@@ -87,7 +93,11 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
   Correções que fecharam o macOS: CRLF do gerador (5dcb4ea), rótulo
   macos-15 (de5d77c), export da identidade resolvida (5ba6c0f) e
   .dmg diagnóstico no regime ad-hoc (0a66015).
-- **ETAPA B FECHADA (2026-12-11)**: B.9 MESCLADA (merge 74c873d):
+- **B.10 MESCLADA; fechamento da Etapa B rejeitado pelo Duet
+  (2026-12-11, revisão 08:25 UTC)**: o MARCO "Etapa B FECHADA" foi
+  rejeitado — paridade 1:1 é o critério e restam 8 `[~]`, 3 `[ ]` e
+  10 visíveis pendentes. A etapa B segue aberta como **B.11**
+  (fechamento de paridade, uma fatia por vez). B.9 MESCLADA (merge 74c873d):
   menu nativo completo, geometria, notify/openLog reais, traySave
   persistente, drop real, novidades. B.10 MESCLADA (2cf05c3+d10f0a8+
   b80a1bc, merge 11861b2, conflito único no PARIDADE resolvido pelo
@@ -109,19 +119,45 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
   seção no MARCO). Worktree e branch da B.10 removidas. PARADO
   antes da transferência para FariaDev/summa.
 
-## Próximos passos (pós-Etapa-B — com o Lucas / orquestrador da Summa)
+## Próximos passos — B.11 (fechamento de paridade)
 
-1. Levar o porte para FariaDev/summa (fora do escopo desta thread;
-   nada foi tocado lá — consulta 1.5.3 só leitura em
-   `/tmp/summa-nativo-ref`).
-2. Ligar o atualizador de produção: endpoint HTTPS + chave pública
-   reais no overlay e chave privada fora do git; notarização macOS
-   (Apple Developer ID).
-3. Verificação em máquina limpa (com o Lucas): prompt TCC de 1ª
-   execução, banner de notificação fotografado, fullscreen, e os
-   `[~]` com dono no PARIDADE (DECISÃOs B.10 D2–D9).
-4. Aguardar o Duet sobre as 28 DECISÃOs (B.7/B.8/B.9) e as D2–D9 da
-   B.10; visíveis não aceitas até a resposta dele.
+Revisão do Duet 08:25 UTC: aceitas a suíte da B.10, o CI
+48736696803, o flaky nomeado/corrigido, o `.bak`, o texto fiel de
+permissão, o foco por Tab e os registros honestos de rolagem e
+fullscreen. Respostas às 28 (B.7/B.8/B.9): não-visíveis aceitas
+(B7#1,#3,#6,#7,#8; B8#1,#2,#5,#7,#8; B9#1,#4,#6,#7,#9); B7#5 aceita
+só no experimento e fica `[~]` dono transferência (produção busca
+no vault real); B8#3/B8#4 **não** aceitas como diferença —
+implementar injeção de imagem do `tool_end` e instruções completas
+ao provedor, com fake que produz imagem e verificação das
+instruções enviadas; nenhuma visível aceita (B7#2, B7#4, B8#6,
+B8#9, B8#10, B9#2, B9#3, B9#5, B9#8 são trabalho da B.11); B9#10
+fechado pela captura `b10-foco-tab`. B7a "vencendo hoje" precisa de
+par lado a lado com os mesmos dados nos dois temas. As D2–D9 da
+B.10 vão ao Duet em lista própria; visíveis não valem como aceitas
+até a resposta dele.
+
+1. Fatia chat B.11: B8#3 + B8#4 + B8#6 (injeção `tool_end`,
+   instruções fiéis palavra por palavra, fakes alinhados com o
+   mesmo comportamento de compactação dos dois lados).
+2. Fatias seguintes, uma por vez: B8#9+B8#10/B7#4 (hosts MCP/prova),
+   Livros B7#2+B7a (par visual "vencendo hoje"), casca B9#2/#3/#5/#8
+   (multimonitor, overlay Win/Linux, notify fora do Mac e
+   clique-para-focar fotografado, fullscreen), sidechat/passividade
+   (porte normal da B.11). Cada fatia: MARCO, capturas/testes,
+   PARIDADE só com prova, suíte completa do orquestrador no merge.
+3. Transferência para `FariaDev/summa` segue parada (com o Lucas /
+   orquestrador da Summa; nada tocado lá — consulta 1.5.3 só
+   leitura em `/tmp/summa-nativo-ref`).
+4. Atualizador de produção ligado e instaladores Win/Linux além do
+   CI: `[~]` dono Lucas (endpoint/chave/release reais; VM local
+   gratuita para `.deb`/AppImage se houver disco).
+5. Disco: 26.799.440 KiB livres no início da B.11 (piso 25 GiB =
+   26.214.400 KiB). `target-tauri/release/build` (3,3 GB) apagado
+   como cache rebuildable nosso; o espaço não voltou ao `df`
+   porque os arquivos ficaram presos nos snapshots locais do Time
+   Machine (intocáveis por regra do Duet). Abaixo de 25 GiB livres:
+   parar de lançar e mandar `DECISÃO PARA O DUET:`.
 
 ## Decisões do Duet/Lucas vigentes
 

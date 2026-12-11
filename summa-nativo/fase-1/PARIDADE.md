@@ -92,7 +92,8 @@ resto 58).
   exportar já real na B.3).
 - [x] Modo livre e modelos gratuitos (free-*): marca completa com
   política/cauda (B.8).
-- [ ] Sidechat e passividade (detecção de inatividade).
+- [ ] Sidechat e passividade (detecção de inatividade). Dono: **B.11**
+  (porte normal, revisão do Duet 08:25 UTC).
 
 ## GeoGebra (parte GeoGebra)
 
@@ -176,12 +177,14 @@ resto 58).
   endpoint nem chave de teste provado por busca no binário
   (RESULTADO-B10-FINAL §1).
 - [x] Instalador macOS assinado e verificado (A.3; sem notarização).
-- [ ] Substituir o atualizador próprio assinado da Summa pelo fluxo do
-  Tauri em produção (decisão de arquitetura na parte final; pronto
-  para ligar na B.10 — faltam o endpoint HTTPS e a chave de produção
-  do Lucas, fora do repo).
-- [ ] Instaladores Windows/Linux verificados (hoje só workflow de CI
-  pronto na A.3; cross bloqueado com prova).
+- [~] Substituir o atualizador próprio assinado da Summa pelo fluxo do
+  Tauri em produção: pronto para ligar na B.10; o ligar de verdade
+  depende do endpoint HTTPS, da chave de produção e da release do
+  Lucas — dono: **Lucas** (revisão do Duet 08:25 UTC).
+- [~] Instaladores Windows/Linux verificados além do CI: verificável
+  daqui é instalar e abrir o `.deb`/AppImage numa VM local gratuita
+  se houver disco, mais o build no CI; sem máquina Win/Linux local,
+  o resto fica com o dono: **Lucas** (revisão do Duet 08:25 UTC).
 
 ## Decisões de diferença (preencher ao usar)
 
@@ -358,10 +361,56 @@ Regra (b) do Duet: item só sai de `[~]` para `[x]` quando provado.
   **chat/produção** (login do serve real do adapter; a B.8 manteve
   o fake determinístico sem login, por isso não fechou lá — o cofre
   em si fechou na B.6 no nível de comando).
+- **Busca no vault real** (B7#5): aceita só no experimento (regra de
+  isolamento); a produção busca no vault real do usuário — dono =
+  **transferência** (revisão do Duet 08:25 UTC).
+- **"Vencendo hoje" visual** (B7a): fonte e identidade fiéis provadas
+  por teste na B.10; falta o par lado a lado 1.5.3 × porte com os
+  mesmos dados mostrando o mesmo número, nos dois temas — dono =
+  **testes/B.11**.
 - **Erros do Conferir em en** (B.5 nº 7): **fechado pela B.10** — os
   quatro textos do catálogo (`err.capture.*`, `err.conferir.*`) com
   par EN fiel selecionado pelo `uiLanguage`, testes Rust e JS nos
   dois idiomas (RESULTADO-B10-FINAL, adendo B5#7).
+
+## B.11 — fechamento de paridade (revisão do Duet, 08:25 UTC)
+
+O MARCO "Etapa B FECHADA" foi rejeitado: o critério é paridade 1:1
+e restam `[~]`/`[ ]` e visíveis pendentes. A Etapa B segue aberta
+como B.11, uma fatia por vez, com suíte do orquestrador em cada
+merge. Contagens após os ajustes desta revisão: **38 `[x]`, 10
+`[~]`, 1 `[ ]`** (sidechat; produção ligada e instaladores Win/Linux
+viraram `[~]` dono Lucas). Visíveis NÃO aceitas como diferença —
+são trabalho da B.11:
+
+- B7#2 indexação de PDF arbitrário/arXiv (hoje erro nomeado do
+  diálogo real); B7#4 captura da página da prova e itens sintéticos;
+  B7a "vencendo hoje" sem par visual com os mesmos dados (fonte e
+  identidade provadas por teste na B.10; falta o par 1.5.3 × porte
+  nos dois temas) — dono: testes/B.11.
+- B8#3 injeção de imagens do `tool_end` pelo serviço; B8#4 texto de
+  instruções completo ao provedor (contrato, perfil e cerca `plot`
+  palavra por palavra) — implementar e testar com fake que produz
+  imagem e verificação das instruções enviadas. B8#6 bolha do resumo
+  de compactação: alinhar os dois fakes e mostrar o mesmo
+  comportamento dos dois lados. B8#9 catálogo MCP `mesa` completo
+  (faltam as ferramentas do `server.mjs` além das 7 atuais).
+  B8#10 captura da prova (`roundExamId` hoje tratado como sessão
+  comum).
+- B9#2 multimonitor interno/externo fino; B9#3 overlay de barra
+  Win/Linux como na 1.5.3 (provar ao menos por build no CI e teste
+  do código); B9#5 `notify` fora do macOS e clique-para-focar com
+  banner fotografado; B9#8 fullscreen fotografado.
+- Sidechat/passividade: porte normal da B.11 (segue `[ ]`).
+
+Respostas do Duet às 28 (B.7/B.8/B.9): não-visíveis aceitas (B7#1,
+#3, #6, #7, #8; B8#1, #2, #5, #7, #8; B9#1, #4, #6, #7, #9). B7#5
+(busca só no corpus isolado) aceita só no experimento; na produção
+a busca é no vault real — fica `[~]` com dono **transferência**,
+registrado em "Lacunas de verificação". B9#10 fechado pela captura
+`b10-foco-tab.png`. As DECISÃOs D2–D9 da B.10 foram reenviadas ao
+Duet em lista própria; nenhuma visível vale como aceita até a
+resposta dele.
 
 ## Prova visual da B.1 (2026-12-10, pelo orquestrador)
 
