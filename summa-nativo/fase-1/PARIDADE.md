@@ -138,8 +138,8 @@ resto 58).
 - [x] `getConfig`/`saveConfig`/`settings` reais no shim sobre o
   `config.json` isolado (B.6); `notify`/`openLog` reais na B.9
   (`casca_notificar` pelo UNUserNotificationCenter só fora de foco,
-  `casca_abrir_log` com legível provado em disco; banner não
-  fotografado — limite de automação no RESULTADO-B9).
+  `casca_abrir_log` com legível provado em disco; banner tentado
+  de novo na B.10 sem captura — RESULTADO-B10-FINAL §4).
 - [x] Tela de configurações inteira (aparência, leitura, layout,
   acessibilidade, atalhos, provedores) funcional sobre dados reais
   isolados (B.6; `tauri/capturas/config-par-*`).
@@ -152,17 +152,29 @@ resto 58).
   (B.6, runtime virgem dos dois lados).
 - [~] Acessibilidade: foco, leitores, contraste (o que a 1.5.3 tem) —
   a seção da tela é funcional sobre preferências reais (B.6);
-  exercitada na B.9 (⌘K/menu por teclado provados; Tab sintético não
-  moveu foco visível — limite de automação, DECISÃO B.9 nº 10);
-  auditoria de foco/leitores completa segue para a parte final.
+  exercitada na B.9 (⌘K/menu por teclado provados) e na B.10 (Tab
+  real moveu o foco visível ao campo Buscar — RESULTADO-B10-FINAL
+  §4; DECISÃO B.9 nº 10); auditoria de foco/leitores completa segue
+  para a parte final.
 
 ## Atualizador e instaladores (parte final)
 
 - [x] Atualizador Tauri em teste local 3/3 (A.4, atrás de feature;
-  chave privada de teste fora do git).
+  chave privada de teste fora do git; repetido na B.10 com o código
+  final, 3/3).
+- [x] Produção pronta para ligar (B.10): overlay
+  `tauri.updater.conf.json` com placeholders nomeados (endpoint
+  `.invalid`, chave pública zerada, `createUpdaterArtifacts: true`),
+  feature `atualizador` própria (a de teste é alias), fluxo
+  check→download→install→relaunch provado a partir do build assim
+  configurado contra o servidor de teste, e build normal sem
+  endpoint nem chave de teste provado por busca no binário
+  (RESULTADO-B10-FINAL §1).
 - [x] Instalador macOS assinado e verificado (A.3; sem notarização).
 - [ ] Substituir o atualizador próprio assinado da Summa pelo fluxo do
-  Tauri em produção (decisão de arquitetura na parte final).
+  Tauri em produção (decisão de arquitetura na parte final; pronto
+  para ligar na B.10 — faltam o endpoint HTTPS e a chave de produção
+  do Lucas, fora do repo).
 - [ ] Instaladores Windows/Linux verificados (hoje só workflow de CI
   pronto na A.3; cross bloqueado com prova).
 
@@ -180,8 +192,11 @@ Cada diferença da B.2 (10), B.3 (17) e B.4 (9) tem parte dona ou vira
 B.2 — leitor:
 1. `openPDF` sem diálogo nativo → **fechado pela B.6** (plugin de
    diálogo do Tauri; formato `{name, path}` preservado).
-2. Caminhos do pdf.js reescritos no shim → parte **final/de
-   empacotamento** (resources do bundle × rewrite mantido).
+2. Caminhos do pdf.js reescritos no shim → **DECISÃO B.10-D3**:
+   rewrite mantido (pdf.js já está no `frontendDist`, ~5,9 MiB
+   servidos por `tauri://localhost`; resources duplicaria e exigiria
+   protocolo próprio) — dono: empacotamento do repo da Summa
+   (RESULTADO-B10-FINAL §2).
 3. Drop de PDF sem caminho de `File` → **fechado pela B.9** (evento
    de arrastar da janela entrega o caminho; DOM-only recusado com o
    texto fiel).
@@ -193,8 +208,9 @@ B.2 — leitor:
 6. Título da janela do SO → **fechado pela B.6 no título**
    ("Summa — \<matéria\>" sincronizado); geometria/barra própria →
    parte **final**.
-7. `rolagem_fim` não emitido na casca → parte **final/testes**
-   (harness dirigir o scroll real); não é diferença do app.
+7. `rolagem_fim` não emitido na casca → **fechado pela B.10**
+   (a sonda dentro da casca dirige o scroll real do leitor e emite
+   o fim; prova com números no RESULTADO-B10-FINAL §4).
 8. Gestos por CGEvent × cua-driver → parte **final/testes**;
    CGEvent é gesto real de sistema, reinstalar é opcional.
 9. Busca com total 2 (teto de 400 pp.) → **paridade** (herdado igual
@@ -263,8 +279,10 @@ B.4 — GeoGebra:
 4. Retângulo aceita objeto ou lista → superset invisível (o formato
    fiel é objeto); **encerrado como correção mínima**, sem dono de
    paridade pendente.
-5. Pack fora do bundle, em cache conferido → parte **final/
-   instaladores** (empacotar × cache na distribuição final).
+5. Pack fora do bundle, em cache conferido → **DECISÃO B.10-D2**:
+   cache conferido mantido (pack 32 MiB zip/116 MiB extraído;
+   licença não-comercial; comportamento fiel é pacote externo
+   pinado) — dono: repo da Summa (RESULTADO-B10-FINAL §2).
 6. Snapshot acima do teto só em memória → parte **GeoGebra**
    (fechamento: snapshot grande com o mesmo destino dos dois lados).
 7. Comando de prova por variável de ambiente → harness de prova,
@@ -309,14 +327,14 @@ Para o Lucas levar à Summa; no porte o comportamento fiel vale já.
 
 Regra (b) do Duet: item só sai de `[~]` para `[x]` quando provado.
 
-- **Permissão de tela (TCC) no `.app` empacotado** (B.5): dono =
-  parte **final (instaladores)** — primeiro Conferir do binário
-  empacotado com identidade própria, pedindo a permissão.
+- **Permissão de tela (TCC) no `.app` empacotado** (B.5/B.10):
+  comportamento medido na identidade própria (RESULTADO-B10-FINAL
+  §3: `captureAvailable=true`, primeiro Conferir sem prompt
+  espúrio); o prompt de primeira execução segue `[~]` — dono =
+  **verificação final em máquina limpa (com o Lucas)**.
 - **Provedor real** (envio da captura do Conferir e turno do tutor):
   dono = parte **chat/produção** (destino B.3 nº 1 — OpenCode real
   pelo caminho do serve); no experimento segue o fake determinístico.
-- **`traySave` sem persistência** (B.1/B.5): dono = **boot/casca
-  final** (persistência do estado da bandeja entre reinícios).
 - **Gravar chave pela tela de provedores** (B.6 nº 5): dono = parte
   **chat/hosts de agente** (login do serve do adapter).
 
