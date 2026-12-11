@@ -83,8 +83,12 @@ resto 58).
 ## GeoGebra (parte GeoGebra)
 
 - [x] Fatia: Suíte web no WKWebView (iframe) nos dois temas.
-- [ ] Quadro real da casca com os mesmos comandos e atalhos.
-- [ ] PB offline `mesa-ggb://` e snapshot/figuras (mesmo regime da 1.5.3).
+- [~] Quadro real da casca com os mesmos comandos e atalhos. Comandos
+  provados na B.4 (aba, construir A/B/reta pela API, snapshot, restore);
+  atalhos de menu (`CmdOrCtrl+Shift+G`, `onMenuGeogebra`) sem produtor.
+- [~] PB offline `mesa-ggb://` e snapshot/figuras (mesmo regime da 1.5.3).
+  Offline e snapshot provados na B.4 nos dois modos; figuras via
+  `ggbShot` fiadas pela ponte de canvas, não provadas em WKWebView real.
 
 ## Conferir (parte Conferir)
 

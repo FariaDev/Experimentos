@@ -19,6 +19,8 @@ const destino = path.join(RAIZ, 'casca.html');
 const MODULOS_EMBUTIDOS = [
   'src/opencode-providers-state.mjs',
   'tutor-fake.mjs',
+  'ggb-shim.mjs',
+  'ggb-quadro.mjs',
   'apoio-shim.mjs',
 ];
 
@@ -34,7 +36,7 @@ const prefixos = MODULOS_EMBUTIDOS.map((relativo) => corpoEmbutivel(relativo));
 
 const corpo = fs.readFileSync(fonte, 'utf8')
   .replace(/^\/\/ @ts-check\n/, '')
-  .replace(/^import \{[^}]*\} from '\.\/(apoio-shim|tutor-fake)\.mjs';\n/gm, '')
+  .replace(/^import \{[^}]*\} from '\.\/(apoio-shim|tutor-fake|ggb-quadro)\.mjs';\n/gm, '')
   .replace(/^import \{[^}]*\} from '\.\/src\/opencode-providers-state\.mjs';\n/gm, '')
   .replace(
     "import {invoke} from '@tauri-apps/api/core';",

@@ -70,5 +70,113 @@
     loader.onload=startApplet;
     document.head.append(loader);
   </script>
+<script>
+/* Ponte B.4 do porte Tauri: a Summa Electron fala com o applet por
+   executeJavaScript na WebContentsView; aqui o pai é a casca em outro
+   documento (iframe), então os comandos vão por postMessage e as respostas
+   voltam com o mesmo id. Sem isto, o pai não alcançaria o applet no modo
+   offline (origem mesa-ggb: distinta da casca). O bloco principal acima é o
+   ggb.html da Summa sem alteração; esta ponte só acrescenta o canal. */
+(function () {
+  var ORIGEM_PAGINA = 'summa-ggb';
+  function postar(mensagem) {
+    window.parent.postMessage(Object.assign({origem: ORIGEM_PAGINA}, mensagem), '*');
+  }
+  function apiPronta() {
+    return window.__ggbReady === true && !!window.ggbApplet;
+  }
+  function api() {
+    if (!apiPronta()) throw new Error('applet do GeoGebra ainda não está pronto');
+    return window.ggbApplet;
+  }
+  /* Resumo do quadro como o ggbSummary do host Electron: nomes com comando,
+     definição e valor, até 80 objetos. */
+  function nomesDosObjetos(applet) {
+    /* A API devolve os nomes separados por vírgula, espaço ou quebra de
+       linha conforme a versão da Suíte (a web atual usa vírgula:
+       "A,B,f"); os três servem como separador. */
+    return String(applet.getAllObjectNames() || '').split(/[\s,]+/).filter(Boolean);
+  }
+  function resumo() {
+    var applet = api();
+    var nomes = nomesDosObjetos(applet).slice(0, 80);
+    var objetos = nomes.map(function (nome) {
+      return {
+        name: nome,
+        command: String(applet.getCommandString(nome) || ''),
+        definition: String(applet.getDefinitionString(nome) || ''),
+        value: String(applet.getValueString(nome) || ''),
+      };
+    });
+    return {objects: objetos, count: objetos.length};
+  }
+  /* Maior canvas visível do quadro: a captura do botão da barra. */
+  function captura() {
+    var raiz = document.getElementById('ggb') || document;
+    var melhor = null;
+    Array.prototype.forEach.call(raiz.querySelectorAll('canvas'), function (canvas) {
+      var retangulo = canvas.getBoundingClientRect();
+      var area = retangulo.width * retangulo.height;
+      if (area > 0 && (!melhor || area > melhor.area)) melhor = {canvas: canvas, area: area};
+    });
+    if (!melhor) return null;
+    try { return melhor.canvas.toDataURL('image/png'); } catch (erro) { return null; }
+  }
+  var sonda = setInterval(function () {
+    if (apiPronta()) {
+      clearInterval(sonda);
+      postar({tipo: 'summa-ggb-pronto'});
+    }
+  }, 250);
+  /* Recarga por resize (acima) perde o documento: antes de sair, o applet
+     entrega o desenho atual para o pai guardar em memória e restaurar. */
+  window.addEventListener('beforeunload', function () {
+    var b64 = null;
+    try { b64 = window.ggbApplet && typeof window.ggbApplet.getBase64 === 'function' ? window.ggbApplet.getBase64() : null; } catch (erro) { b64 = null; }
+    if (typeof b64 === 'string' && b64) postar({tipo: 'summa-ggb-quase-saindo', b64: b64});
+  });
+  window.addEventListener('message', function (evento) {
+    var dados = evento.data;
+    if (!dados || dados.origem !== 'summa-ggb-pai' || typeof dados.id !== 'string') return;
+    try {
+      var resultado;
+      switch (dados.comando) {
+        case 'estado':
+          resultado = {pronto: apiPronta()};
+          break;
+        case 'base64': {
+          var b64 = api().getBase64();
+          resultado = {data: typeof b64 === 'string' && b64 ? b64 : null};
+          break;
+        }
+        case 'restaurar':
+          api().setBase64(dados.argumentos.b64);
+          resultado = {ok: true};
+          break;
+        case 'comando':
+          resultado = {ok: !!api().evalCommand(dados.argumentos.comando)};
+          break;
+        case 'resumo':
+          resultado = resumo();
+          break;
+        case 'limpar': {
+          var applet = api();
+          nomesDosObjetos(applet).forEach(function (nome) { applet.deleteObject(nome); });
+          resultado = {ok: true};
+          break;
+        }
+        case 'captura':
+          resultado = {dataUrl: captura()};
+          break;
+        default:
+          throw new Error('comando da ponte desconhecido: ' + JSON.stringify(dados.comando));
+      }
+      postar({tipo: 'summa-ggb-resposta', id: dados.id, ok: true, resultado: resultado});
+    } catch (erro) {
+      postar({tipo: 'summa-ggb-resposta', id: dados.id, ok: false, erro: String(erro && erro.message || erro)});
+    }
+  });
+})();
+</script>
 </body>
 </html>
