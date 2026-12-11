@@ -1,5 +1,5 @@
 // @ts-check
-/* Shim de boot (B.1) + leitor real (B.2) + tutor fake (B.3): cobre o boot
+/* Shim de boot (B.1) + leitor real (B.2) + tutor fake (B.3) + Conferir (B.5): cobre o boot
    da casca, o subconjunto desk.* do leitor de PDF (readPDF, openPDF,
    pdfPageLabelsGet/Save, courseLibrary) e, só com SUMMA_NATIVO_TUTOR_FAKE=1,
    o caminho connect/prompt do tutor sobre o fake local (transporte no Rust,
@@ -12,6 +12,7 @@ import {invoke} from '@tauri-apps/api/core';
 import {criarMetodosTutor, criarPonteDeMedicao, criarTransporteTutor, instalarReescritaPdfjs} from './apoio-shim.mjs';
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, criarTradutorTutor, usoDeContexto} from './tutor-fake.mjs';
 import {criarMetodosGgbQuadro} from './ggb-quadro.mjs';
+import {assinarMenuCheckConferir, criarMetodosConferir} from './conferir-shim.mjs';
 
 const parametros = new URLSearchParams(location.search);
 const idioma = parametros.get('lang') === 'en' ? 'en' : 'pt-BR';
@@ -47,7 +48,7 @@ function nomeDoPdf(caminho) {
 /* Config da casca lida uma vez (B.2/B.3): pasta isolada, estado salvo, PDF
    de partida, o `medir` do contrato e o tutor fake. `init`/`getConfig` e as
    chamadas reais leem deste cache; sem config (teste Node), trate como vazia. */
-/** @type {{dir: string, estadoJson: string | null, pdf: string | null, medir: boolean, tutorFake?: boolean, tutorBinario?: string, ggbPack?: boolean, ggbComando?: string | null} | null} */
+/** @type {{dir: string, estadoJson: string | null, pdf: string | null, medir: boolean, tutorFake?: boolean, tutorBinario?: string, ggbPack?: boolean, ggbComando?: string | null, capturarDisponivel?: boolean} | null} */
 let configCasca = null;
 /** @type {Promise<any> | null} */
 let promessaConfigCasca = null;
@@ -116,10 +117,12 @@ function stubNomeado(nome) {
 
 /** @returns {Record<string, unknown>} estado inicial da matéria sintética */
 function estadoSintetico() {
+  /* composerPins ['check'] espelha `loadedComposerPins(undefined)` do fiel
+     (desk-state-sanitize.cjs): quem nunca escolheu tem o Conferir fixado. */
   return {
     pdfs: [], session: '', study: {}, draft: '', theme: temaEstado, accent: 'graphite',
     chatWidth: 390, calcHeight: 220, referenceVisible: true, pdfSplit: 50,
-    passivityNotice: true, webSearch: false, composerPins: [], composerAlong: true,
+    passivityNotice: true, webSearch: false, composerPins: ['check'], composerAlong: true,
     pdfRotations: {}, materialFolders: {}, conferirApp: null, conferirGlobal: false,
     uiLanguage: '', tutorLanguage: 'follow', modelRecents: {}, modelFavorites: {},
     modelDefault: {}, modelLast: {}, sidechatDetached: false, sidechatAlwaysOnTop: true,
@@ -177,7 +180,11 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
     detectedOpenCodeOldVersion: '', visibleEngines: tutor ? ['opencode'] : null,
     messages: [], cards: [], pending: null, resume: null, bookmarks: [], review: [],
     config, preferred: pdfPartida ? [pdfPartida, null] : [null, null], needsSetup: false,
-    captureAvailable: false, windowCaptureAvailable: false, ambitusLinked: false,
+    // B.5: a captura de janela existe no macOS pelo mundo Rust (o helper
+    // visual-check da 1.5.3); a ponte Ambitus segue desligada, como antes.
+    captureAvailable: configCasca?.capturarDisponivel === true,
+    windowCaptureAvailable: configCasca?.capturarDisponivel === true,
+    ambitusLinked: false,
     platform: 'darwin', language: {ui: idioma, tutor: idioma, chosen: false},
     deskVersion: '1.5.3 (casca B.1)', releaseVersion: '1.5.3', usesSystemNode: true,
   };
@@ -347,6 +354,49 @@ const {quadroGuardado: _quadroGuardadoB4, ...metodosGgbQuadro} = criarMetodosGgb
   gravarGuardadas: (chave, itens) => invoke('casca_ggb_guardados_gravar', {chave, itens}),
 });
 
+/* Conferir real (B.5): o host da captura mora em conferir-shim.mjs; a
+   escolha salva e o atalho global ⌘⇧C vivem no estado isolado (os
+   campos `conferirApp`/`conferirGlobal` que o save do renderer não
+   conhece como host — o merge do save os preserva por ausência). */
+const metodosConferir = criarMetodosConferir({
+  invoke,
+  registrarReal,
+  lerEscolha: () => estadoEmMemoria.conferirApp ?? null,
+  gravarEscolha: async (escolha) => {
+    const anterior = estadoEmMemoria.conferirApp;
+    estadoEmMemoria.conferirApp = escolha;
+    try {
+      await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
+    } catch (erro) {
+      estadoEmMemoria.conferirApp = anterior;
+      throw erro;
+    }
+  },
+  lerGlobalSalvo: () => estadoEmMemoria.conferirGlobal === true,
+  gravarGlobal: async (ligado) => {
+    const anterior = estadoEmMemoria.conferirGlobal;
+    estadoEmMemoria.conferirGlobal = ligado;
+    try {
+      await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
+    } catch (erro) {
+      estadoEmMemoria.conferirGlobal = anterior;
+      throw erro;
+    }
+  },
+  capturaDisponivel: () => configCasca?.capturarDisponivel === true,
+});
+
+/** O `start()` fiel do atalho global, uma vez por boot: com o salvo
+ *  ligado e o mundo presente, registra o ⌘⇧C já na abertura. */
+let globalConferirAplicado = false;
+function aplicarGlobalConferirSalvo() {
+  if (globalConferirAplicado) return;
+  globalConferirAplicado = true;
+  if (configCasca?.capturarDisponivel !== true || estadoEmMemoria.conferirGlobal !== true) return;
+  void metodosConferir.conferirGlobalSet(true).catch((erro) =>
+    registrarChamada('conferirGlobalStart', `falha ao aplicar o atalho salvo: ${erro}`));
+}
+
 /** @type {any} */
 const deskReal = {
   initialLanguage: idioma,
@@ -361,6 +411,7 @@ const deskReal = {
         /* O tema da URL (captura claro/escuro) vence o estado salvo. */
         if (temaParam === 'claro' || temaParam === 'escuro') estadoEmMemoria.theme = temaEstado;
       }
+      aplicarGlobalConferirSalvo();
       const dados = dadosIniciais(estadoEmMemoria, lido.pdf ?? null, fatosDoTutor());
       dados.config.vaultPath = lido.dir;
       (/** @type {any} */ (dados.courses[0])).path = lido.dir;
@@ -416,8 +467,10 @@ const deskReal = {
   getConfig: async () => {
     const dados = await deskReal.init();
     const base = {
-      config: dados.config, visibleCourses: dados.courses, captureAvailable: false,
-      windowCaptureAvailable: false, ambitusLinked: false, platform: 'darwin',
+      config: dados.config, visibleCourses: dados.courses,
+      captureAvailable: configCasca?.capturarDisponivel === true,
+      windowCaptureAvailable: configCasca?.capturarDisponivel === true,
+      ambitusLinked: false, platform: 'darwin',
       needsSetup: false, deskVersion: dados.deskVersion, usesSystemNode: true,
       engine: 'opencode', detectedOpenCode: '', session: '', sessions: [],
     };
@@ -500,6 +553,8 @@ const deskReal = {
   }),
   /* GeoGebra real (B.4): métodos em ggb-quadro.mjs. */
   ...metodosGgbQuadro,
+  /* Conferir real (B.5): métodos em conferir-shim.mjs. */
+  ...metodosConferir,
   components: async () => ({}),
   updateStatus: async () => stubNomeado('updateStatus')(),
 };
@@ -517,7 +572,7 @@ function stubPrimeiraAbertura() {
    sem produtor — abrir o GeoGebra de fora é caminho do tutor, etapa chat). */
 for (const canal of [
   'onAmbitusPage', 'onAmbitusPageThumb', 'onCaptureAvailability',
-  'onMenuCheck', 'onMenuGeogebra',
+  'onMenuGeogebra',
   'onMenuStop', 'onMenuChatToggle', 'onMenuHelp', 'onMenuPalette', 'onMenuSettings',
   'onMenuAbout', 'onUpdateAvailable', 'onUpdateProgress', 'onOpenCodeInstallProgress',
   'onPhoneEvent', 'onTutorMaterial', 'onCard', 'onActivity', 'onSidechatEvent',
@@ -525,9 +580,16 @@ for (const canal of [
 ]) {
   deskReal[canal] = registrarOuvinte(canal);
 }
-for (const canal of ['onGgbOpen', 'onGgbBoard', 'onGgbReady', 'onGgbLoading']) {
+for (const canal of ['onGgbOpen', 'onGgbBoard', 'onGgbReady', 'onGgbLoading', 'onMenuCheck']) {
   deskReal[canal] = registrarOuvinteReal(canal);
 }
+/* B.5: o atalho global ⌘⇧C do Rust (evento `casca-menu-check`) dispara
+   o `onMenuCheck` que o renderer copiado escuta para rodar o Conferir. */
+assinarMenuCheckConferir({
+  glob: window,
+  registrarChamada,
+  disparar: dispararOuvintes,
+});
 deskReal.onEvent = (/** @type {(dado: any) => void} */ fn) => {
   registrarChamada('onEvent', 'ouvindo (nunca dispara no B.1)');
   if (typeof fn === 'function') (ouvintes.onEvent ??= []).push(fn);

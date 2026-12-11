@@ -1,0 +1,379 @@
+// @ts-check
+/* Conferir (B.5): o host da captura de janela no shim — o lugar de
+   `desk/conferir-host.cjs` + `desk/capture-mac.cjs` + `desk/conferir-create.cjs`
+   do Electron. A decisão de qual janela capturar é a regra do Bend
+   (`core/conferir.bend`, provada contra o núcleo gerado no teste), o
+   mundo (listar/capturar de verdade) é os comandos Rust `casca_capturar_*`
+   do ScreenCaptureKit/WindowServer, e a escolha salva + o atalho global
+   ⌘⇧C moram no estado isolado da casca e no Rust (Carbon). O renderer
+   copiado (`conferir.mjs`/`conferir-global.mjs`) é o mesmo da 1.5.3. */
+
+/**
+ * @typedef {{id: string, app: string, title: string, bounds: Record<string, unknown>}} JanelaCrua
+ * @typedef {{ $: 'ConfWin', id: string, app: string, key: string, title: string, usable: boolean, self: boolean }} FatoJanela
+ * @typedef {{app: string, key: string}} EscolhaConferir
+ * @typedef {{type: 'captura', id: string, app: string, title: string} | {type: 'ausente', app: string, saved: boolean}} DecisaoConferir
+ * @typedef {{enabled: boolean, registered: boolean, captureAvailable: boolean, accelerator: string}} StatusGlobalConferir
+ * @typedef {{
+ *   invoke: (comando: string, args?: Record<string, unknown>) => Promise<unknown>,
+ *   registrarReal: (metodo: string, detalhe?: unknown) => void,
+ *   lerEscolha: () => EscolhaConferir | null,
+ *   gravarEscolha: (escolha: EscolhaConferir | null) => Promise<void>,
+ *   lerGlobalSalvo: () => boolean,
+ *   gravarGlobal: (ligado: boolean) => Promise<void>,
+ *   capturaDisponivel: () => boolean,
+ * }} DepsConferir
+ */
+
+/** Textos do catálogo pt-BR da 1.5.3, os mesmos que o host fiel lançava. */
+export const ERRO_PERMISSAO_CONFERIR = 'Autorize Gravação de Tela para a Summa em Ajustes > Privacidade e Segurança > Gravação de Tela. Depois reabra o aplicativo.';
+export const ERRO_NAO_PNG_CONFERIR = 'A captura não produziu uma imagem PNG válida.';
+export const ERRO_LISTA_CONFERIR = 'Não foi possível listar as janelas abertas.';
+/** O atalho do host fiel (`conferir-global-shortcut.cjs`). */
+export const ACELERADOR_CONFERIR_GLOBAL = 'CommandOrControl+Shift+C';
+/** Comprimento máximo do nome do programa escolhido (`MAX_APP` do host). */
+const MAX_APP_CONFERIR = 120;
+
+/**
+ * Normaliza um nome para comparar (`normKey` do host fiel): só apara e
+ * baixa a caixa — o `py` sem espaços do Bend entra só no `systemKey`.
+ * @param {string} nome
+ * @returns {string}
+ */
+export function chaveConferir(nome) {
+  return nome.trim().toLowerCase();
+}
+
+/** Janelas do sistema que nunca são alvo (`systemKey` do Bend, exato). */
+const CHAVES_SISTEMA_CONFERIR = new Set([
+  'window server', 'dock', 'control center', 'systemuiserver',
+  'notification center', 'spotlight', 'loginwindow', 'windowmanager',
+  'textinputhost', 'shellexperiencehost', 'searchhost', 'applicationframehost',
+]);
+
+/**
+ * O `systemKey` do Bend: o sistema de janelas ou um serviço sem conteúdo
+ * do aluno nunca entram na lista (comparação sobre a chave do host).
+ * @param {string} chave
+ * @returns {boolean}
+ */
+export function ehJanelaSistemaConferir(chave) {
+  return CHAVES_SISTEMA_CONFERIR.has(chave);
+}
+
+/** Os cadernos de anotação que são alvo padrão (`defaultApp` do Bend). */
+const CHAVES_PADRAO_CONFERIR = new Set(['xournal++', 'xournalpp', 'xournal']);
+
+/**
+ * O `defaultApp` do Bend sobre a chave normalizada: o Xournal++ e os
+ * nomes antigos dele são o alvo quando nada foi escolhido.
+ * @param {string} chave
+ * @returns {boolean}
+ */
+export function ehAppPadraoConferir(chave) {
+  return CHAVES_PADRAO_CONFERIR.has(chave);
+}
+
+/**
+ * Nome de exibição (`displayName` do Bend): o rótulo do Xournal++ é
+ * sempre "Xournal++"; um programa sem nome legível cai no padrão.
+ * @param {string} app
+ * @param {string} chave
+ * @returns {string}
+ */
+export function nomeExibicaoConferir(app, chave) {
+  return ehAppPadraoConferir(chave) ? 'Xournal++' : app;
+}
+
+/**
+ * Este programa (nunca alvo de si mesmo): no porte, o app Tauri e os
+ * nomes da janela do WebView. O `Electron` do host fiel não entra —
+ * não há Electron no porte (DECISÃO B.5 nº 4).
+ */
+const CHAVES_PROPRIAS_CONFERIR = new Set(['summa nativo tauri', 'summa-nativo-tauri', 'summa']);
+
+/**
+ * Fato de uma janela crua do mundo (`windowFact` do host fiel):
+ * utilizável quando mede mais de 100×100 (sem medida, entra);
+ * própria quando é janela deste app.
+ * @param {JanelaCrua} crua
+ * @returns {FatoJanela}
+ */
+export function fatoDeJanelaConferir(crua) {
+  const limites = crua.bounds && typeof crua.bounds === 'object' ? crua.bounds : null;
+  const app = crua.app.trim();
+  const chave = chaveConferir(app);
+  return {
+    $: 'ConfWin',
+    id: crua.id,
+    app,
+    key: chave,
+    title: crua.title,
+    usable: limites ? Number(limites.Width ?? limites.width ?? 0) > 100 && Number(limites.Height ?? limites.height ?? 0) > 100 : true,
+    self: CHAVES_PROPRIAS_CONFERIR.has(chave),
+  };
+}
+
+/**
+ * As janelas que podem ser alvo (`eligibleWins` do Bend): utilizáveis,
+ * de outro programa, com dono nomeado e fora do sistema.
+ * @param {FatoJanela[]} fatos
+ * @returns {FatoJanela[]}
+ */
+export function janelasElegiveisConferir(fatos) {
+  return fatos.filter((fato) => fato.usable && !fato.self && !!fato.key && !ehJanelaSistemaConferir(fato.key));
+}
+
+/**
+ * A decisão do Bend (`decide`), sobre fatos crus já montados: a escolha
+ * salva manda (e a ausência dela é `saved`); sem escolha, a primeira
+ * janela do programa padrão da frente; sem nenhuma, o padrão ausente.
+ * @param {FatoJanela[]} fatos
+ * @param {EscolhaConferir | null} escolha
+ * @returns {DecisaoConferir}
+ */
+export function decidirConferir(fatos, escolha) {
+  const elegiveis = janelasElegiveisConferir(fatos);
+  if (escolha) {
+    const daEscolha = elegiveis.find((fato) => fato.key === escolha.key);
+    if (daEscolha) {
+      return {type: 'captura', id: daEscolha.id, app: nomeExibicaoConferir(daEscolha.app, daEscolha.key), title: daEscolha.title};
+    }
+    return {type: 'ausente', app: escolha.app, saved: true};
+  }
+  const padrao = elegiveis.find((fato) => ehAppPadraoConferir(fato.key));
+  if (padrao) {
+    return {type: 'captura', id: padrao.id, app: nomeExibicaoConferir(padrao.app, padrao.key), title: padrao.title};
+  }
+  return {type: 'ausente', app: 'Xournal++', saved: false};
+}
+
+/**
+ * A escolha do usuário normalizada (`normalizeChoice` do host fiel):
+ * programa sem nome legível ou chave vazia viram "sem escolha".
+ * @param {unknown} valor
+ * @returns {EscolhaConferir | null}
+ */
+function escolhaNormalizadaConferir(valor) {
+  if (!valor || typeof valor !== 'object') return null;
+  const registro = /** @type {Record<string, unknown>} */ (valor);
+  const app = typeof registro.app === 'string' ? registro.app.trim() : '';
+  if (!app || app.length > MAX_APP_CONFERIR || app === 'Electron') return null;
+  const key = chaveConferir(app);
+  return key ? {app, key} : null;
+}
+
+/**
+ * O texto da ausência (`absentLead` do Bend nos textos do catálogo): com
+ * escolha salva, nomeia o programa; sem ela, pede para abrir o Xournal++.
+ * @param {DecisaoConferir} decisao
+ * @returns {string}
+ */
+function textoAusenciaConferir(decisao) {
+  if (decisao.type === 'captura') return '';
+  return decisao.saved
+    ? `O ${decisao.app} não está aberto.`
+    : 'Abra o Xournal++ primeiro: se ele não estiver aberto, a captura não tem o que mostrar.';
+}
+
+/**
+ * Os métodos `desk.capture*`/`desk.conferirGlobal*` do shim, com o mundo
+ * pelo invoke injetado (listar/capturar/atalho) e a escolha salva pelo
+ * estado injetado — o host fiel trocava o mundo do mesmo jeito.
+ * @param {DepsConferir} deps
+ * @returns {Record<string, unknown>}
+ */
+export function criarMetodosConferir(deps) {
+  const {invoke, registrarReal, lerEscolha, gravarEscolha, lerGlobalSalvo, gravarGlobal, capturaDisponivel} = deps;
+  /** @type {StatusGlobalConferir | null} */
+  let statusGlobal = null;
+
+  const statusDeReserva = () => ({
+    enabled: lerGlobalSalvo(),
+    registered: false,
+    captureAvailable: capturaDisponivel(),
+    accelerator: ACELERADOR_CONFERIR_GLOBAL,
+  });
+
+  /**
+   * O mundo de listagem (`listWindowsMac` fiel): permissão relida,
+   * janelas cruas validadas e fatos montados. Sem permissão, o erro do
+   * catálogo — o Rust já pediu a permissão ao listar.
+   * @returns {Promise<{cruas: JanelaCrua[], fatos: FatoJanela[]}>}
+   */
+  const listarMundo = async () => {
+    const listagem = /** @type {{permission?: unknown, windows?: unknown[]} | null} */ (
+      await invoke('casca_capturar_listar')
+    );
+    if (!listagem || typeof listagem !== 'object') throw Error(ERRO_LISTA_CONFERIR);
+    if (!listagem.permission) throw Error(ERRO_PERMISSAO_CONFERIR);
+    const cruas = (Array.isArray(listagem.windows) ? listagem.windows : []).map((janela) => {
+      const registro = /** @type {Record<string, unknown>} */ (janela && typeof janela === 'object' ? janela : {});
+      return {
+        id: String(registro.id ?? ''),
+        app: typeof registro.app === 'string' ? registro.app : '',
+        title: typeof registro.title === 'string' ? registro.title : '',
+        bounds: registro.bounds && typeof registro.bounds === 'object'
+          ? /** @type {Record<string, unknown>} */ (registro.bounds) : {},
+      };
+    });
+    return {cruas, fatos: cruas.map(fatoDeJanelaConferir)};
+  };
+
+  /**
+   * Captura uma janela pelo id e valida a data URL PNG
+   * (`captureWindow` fiel: o Rust já validou os bytes).
+   * @param {string} id
+   * @returns {Promise<string>}
+   */
+  const capturarJanela = async (id) => {
+    const dataUrl = await invoke('casca_capturar_janela', {id: Number(id)});
+    if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/png;base64,')) {
+      throw Error(ERRO_NAO_PNG_CONFERIR);
+    }
+    return dataUrl;
+  };
+
+  /**
+   * @param {JanelaCrua[]} cruas
+   * @param {string} id
+   * @returns {JanelaCrua | undefined}
+   */
+  const cruaPorId = (cruas, id) => cruas.find((crua) => crua.id === String(id));
+
+  return {
+    /**
+     * A janela do Conferir agora (o `captureReady` do host fiel): com a
+     * imagem pronta, ou ausente nomeando o programa que falta.
+     * @type {() => Promise<unknown>}
+     */
+    captureReady: async () => {
+      registrarReal('captureReady', 'real: listar e capturar a janela do Conferir');
+      const escolha = escolhaNormalizadaConferir(lerEscolha());
+      const {cruas, fatos} = await listarMundo();
+      const decisao = decidirConferir(fatos, escolha);
+      if (decisao.type === 'ausente') {
+        return {absent: true, app: decisao.app, saved: decisao.saved, message: textoAusenciaConferir(decisao)};
+      }
+      const dataUrl = await capturarJanela(decisao.id);
+      const titulo = cruaPorId(cruas, decisao.id)?.title || decisao.title || decisao.app;
+      return {title: titulo, dataUrl, app: decisao.app};
+    },
+
+    /**
+     * Os fatos para a tela de configurações (`captureWindows` fiel):
+     * janelas, a escolha atual e se dá para voltar ao padrão.
+     * @type {() => Promise<unknown>}
+     */
+    captureWindows: async () => {
+      registrarReal('captureWindows', 'real: listar as janelas para a tela de configurações');
+      const {fatos} = await listarMundo();
+      const escolha = escolhaNormalizadaConferir(lerEscolha());
+      return {windows: fatos, choice: escolha, canGoBack: !!escolha};
+    },
+
+    /**
+     * Escolhe uma janela-alvo (`captureChoose` fiel): captura primeiro
+     * (prova de que dá), só então grava a escolha no estado isolado.
+     * @type {(argumento: unknown) => Promise<unknown>}
+     */
+    captureChoose: async (argumento) => {
+      const pedido = /** @type {{id?: unknown}} */ (argumento && typeof argumento === 'object' ? argumento : {});
+      registrarReal('captureChoose', `real: capturar e gravar a escolha id=${String(pedido.id ?? '')}`);
+      const {cruas, fatos} = await listarMundo();
+      const alvo = janelasElegiveisConferir(fatos).find((fato) => fato.id === String(pedido.id ?? ''));
+      if (!alvo) {
+        throw Error('Aquela janela não está mais aberta. Atualize a lista e escolha de novo.');
+      }
+      const dataUrl = await capturarJanela(alvo.id);
+      const escolha = {app: nomeExibicaoConferir(alvo.app, alvo.key), key: alvo.key};
+      await gravarEscolha(escolha);
+      const titulo = cruaPorId(cruas, alvo.id)?.title || alvo.title || alvo.app;
+      return {title: titulo, dataUrl, app: escolha.app, choice: escolha};
+    },
+
+    /**
+     * Volta ao programa padrão (`captureDefault` fiel): limpa a escolha.
+     * @type {() => Promise<unknown>}
+     */
+    captureDefault: async () => {
+      registrarReal('captureDefault', 'real: limpar a escolha do Conferir');
+      await gravarEscolha(null);
+      return {choice: null};
+    },
+
+    /**
+     * O estado do atalho global (`conferirGlobalGet` fiel): o Rust é a
+     * fonte; sem invoke (teste em Node), o espelho local com o salvo.
+     * @type {() => Promise<unknown>}
+     */
+    conferirGlobalGet: async () => {
+      registrarReal('conferirGlobalGet', 'real: estado do atalho global ⌘⇧C');
+      try {
+        const status = /** @type {StatusGlobalConferir} */ (await invoke('casca_conferir_global_obter'));
+        if (status && typeof status === 'object') statusGlobal = status;
+      } catch {
+        /* sem mundo: o espelho abaixo responde */
+      }
+      return statusGlobal ?? statusDeReserva();
+    },
+
+    /**
+     * Liga/desliga o atalho global (`conferirGlobalSet` fiel): valida o
+     * booleano, grava o salvo no estado isolado e aplica no Rust.
+     * @type {(valor: unknown) => Promise<unknown>}
+     */
+    conferirGlobalSet: async (valor) => {
+      if (typeof valor !== 'boolean') {
+        throw Error(
+          `conferir-global-set: esperava true ou false, recebi ${valor === undefined ? 'undefined' : JSON.stringify(valor)}`,
+        );
+      }
+      registrarReal('conferirGlobalSet', `real: atalho global ⌘⇧C ${valor}`);
+      await gravarGlobal(valor);
+      try {
+        const status = /** @type {StatusGlobalConferir} */ (
+          await invoke('casca_conferir_global_definir', {enabled: valor})
+        );
+        if (status && typeof status === 'object') statusGlobal = status;
+      } catch {
+        statusGlobal = {...statusDeReserva(), enabled: valor};
+      }
+      return statusGlobal;
+    },
+  };
+}
+
+/**
+ * Assina o evento Tauri do atalho global (`casca-menu-check`, emitido
+ * pelo Rust quando o ⌘⇧C dispara): mostra/foca já é do Rust; aqui só o
+ * `menu-check` do renderer roda o Conferir — o `onTrigger` fiel.
+ * @param {{
+ *   glob: unknown,
+ *   registrarChamada: (metodo: string, detalhe?: unknown) => void,
+ *   disparar: (nome: string, arg: unknown) => void,
+ * }} deps
+ * @returns {boolean} true quando a assinatura foi feita no Tauri real
+ */
+export function assinarMenuCheckConferir(deps) {
+  const internos = /** @type {{transformCallback?: unknown, invoke?: unknown}} */ (
+    deps.glob && typeof deps.glob === 'object'
+      ? (/** @type {Record<string, unknown>} */ (deps.glob).__TAURI_INTERNALS__ ?? {})
+      : {}
+  );
+  if (typeof internos.transformCallback !== 'function' || typeof internos.invoke !== 'function') {
+    deps.registrarChamada(
+      'menuCheckEvent',
+      'STUB sem __TAURI_INTERNALS__: o atalho global ⌘⇧C fica nomeado até o boot no Tauri',
+    );
+    return false;
+  }
+  const invoke = /** @type {(comando: string, args?: Record<string, unknown>) => Promise<unknown>} */ (internos.invoke);
+  const handler = /** @type {(callback: () => void) => unknown} */ (internos.transformCallback)(() => {
+    deps.disparar('onMenuCheck', undefined);
+  });
+  void invoke('plugin:event|listen', {event: 'casca-menu-check', target: {kind: 'Any'}, handler}).catch(
+    (erro) => deps.registrarChamada('menuCheckEvent', `falha ao escutar casca-menu-check: ${erro}`),
+  );
+  return true;
+}
