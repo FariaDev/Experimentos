@@ -1,6 +1,6 @@
 # ESTADO — summa-nativo fase 1 (retomada rápida)
 
-Atualizado em 2026-12-11 ~05:23 BRT pelo orquestrador. Um contexto novo
+Atualizado em 2026-12-11 ~06:25 BRT pelo orquestrador. Um contexto novo
 retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
 ## Onde estamos
@@ -58,9 +58,21 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
   "Etapa B FECHADA" do MARCO anterior foi rejeitado. B.11 roda uma
   fatia por vez, com suíte completa do orquestrador em cada merge e
   MARCO por fatia; a transferência para `FariaDev/summa` continua
-  fora do escopo e parada. Primeira fatia prevista: chat
-  (B8#3 injeção de imagem do `tool_end`, B8#4 instruções completas
-  ao provedor, B8#6 bolha de compactação igual dos dois lados).
+  fora do escopo e parada.
+- B.11 fatia 1 (chat B8#3/#4/#6): MESCLADA (087b680, merge b52cc48).
+  B8#4 [x] (instruções byte-iguais no canal real); B8#6 [x] (sem bolha
+  nos dois lados, par nos dois temas); B8#3 [x] por teste, com
+  recaptura do par do porte pendente (captura atual é do binário
+  anterior à correção do alt; dono testes/B.11). Suíte do
+  orquestrador no merge: npm test 138/138 e cargo test 59 passed/
+  0 failed/1 ignored OK; bundle assinado, test:janela e
+  test:atualizador NÃO rodados — disco em 26.086.468 KiB livres,
+  abaixo do piso de 26.214.400 KiB, com blocos presos em snapshots
+  locais (limpeza só nossa feita: debug do target, caches, cópias
+  /tmp antigas do projeto; sem tmutil). RESULTADO-B11-CHAT.md.
+  Próximo passo: quando o disco voltar acima do piso, rebuild pela
+  trava, recapturar casca-b11-imagem-* e completar a suíte; fatias
+  seguintes da B.11 uma por vez.
 - B.8 resto do chat/hosts: MESCLADA (4bafc95+d90361f+9e8a649+
   bb4a280, merge 4349bde): SSE completo com reconexão, MCP mesa,
   anexos reais, sessões/biblioteca, retry com revert, compactação
