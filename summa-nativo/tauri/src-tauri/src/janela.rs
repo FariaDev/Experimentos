@@ -190,18 +190,29 @@ pub fn casca_sidechat_soltar(
         tauri::WebviewUrl::App("casca.html".into()),
     )
     .title("Chat lateral")
-    /* Tamanho externo: é o que a foto e o `dockRight` fiel medem
-       (conteúdo 803 viraria janela 831 com a barra de título). */
-    .outer_size(largura, altura)
+    .inner_size(largura, altura)
     .min_inner_size(240.0, 240.0);
     if let (Some(pos_x), Some(pos_y)) = (colocada.x, colocada.y) {
         construtor = construtor.position(pos_x, pos_y);
     }
-    construtor.build().map_err(|e| {
+    let janela_solta = construtor.build().map_err(|e| {
         format!(
             "casca_sidechat_soltar: recebido largura={largura} altura={altura}; esperado janela lateral nova: {e}"
         )
     })?;
+    /* O frame é o que a foto mede (e o `dockRight` fiel entrega): o
+       conteúdo pedido vira janela maior pela barra de título — mede a
+       diferença já criada e encolhe o conteúdo para o frame bater. */
+    if let Ok(escala) = janela_solta.scale_factor() {
+        if escala > 0.0 {
+            if let Ok(externa) = janela_solta.outer_size() {
+                let delta = externa.height as f64 / escala - altura;
+                if delta > 0.0 && altura > delta {
+                    let _ = janela_solta.set_size(tauri::LogicalSize::new(largura, altura - delta));
+                }
+            }
+        }
+    }
     Ok(true)
 }
 
