@@ -500,6 +500,7 @@ lateral = criarLateral({
   definirSessaoCartaoForcada: (sessao) => { sessaoCartaoForcada = sessao; },
   /* DECISÃO B.11 nº 28: a mesma recusa do host fiel ao lateral
      (`roundRefusal` de `boot-host.mts`, lido de `roundsLocked`). */
+  recusaRodada: async () => obterEstudoB7().recusaRodada(),
 });
 
 /** @returns {Promise<Array<Record<string, any>>>} catálogo anotado do servidor */
@@ -833,6 +834,10 @@ function obterEstudoB7() {
   estudoB7 = criarMetodosEstudo({
     invoke, nucleos, ajudantes,
     agora: () => Date.now(),
+    /* DECISÃO B.11 nº 28: o texto da recusa sai no idioma da UI
+       (`exam.round.noHints` dos locales fiéis). */
+    textoSemDicas: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en'
+      ? 'No hints until you submit' : 'Sem dicas até você entregar'),
     cursoAtual: () => ({id: 'curso-b1', name: 'Estudo (B.1)', pastaCurso: ''}),
     sessaoAtual: () => ({sessionId: sessaoB7(), conversationId: sessaoB7()}),
     planoAtual: () => estadoEmMemoria.studyPlan || {tasks: [], notes: '', exams: [], examDismissedOn: ''},
@@ -1563,6 +1568,9 @@ const deskReal = {
     dirCasca: () => configCasca?.dir || '',
     /* B.11 fatia 5: os fatos de passividade que fecham o prompt principal. */
     fatosPassividade: (redo) => passividadeLateral.fatosPassividade(redo),
+    /* DECISÃO B.11 nº 28: a recusa `exam.round.noHints` do `pi-prompt`
+       fiel quando a rodada está travada (`roundsLocked`). */
+    recusaRodada: async () => obterEstudoB7().recusaRodada(),
     /* B.11 (B8#4): fatos para o texto integral das instruções — idioma do
        tutor, programa do Conferir e busca do estado em memória; o perfil é
        resolvido no Rust (`casca_tutor_perfil`). */

@@ -254,7 +254,8 @@ function partesDeImagem(payload) {
  *   tutorBinario: () => string, dirCasca: () => string,
  *   instrucoesFatos?: () => Record<string, unknown>,
  *   sessaoAtualTutor: () => Promise<any>, trocarSessaoAtual: (descritor: any) => void,
- *   capasDeSessao: (descritor: any) => any}} deps a fiação do shim
+ *   capasDeSessao: (descritor: any) => any,
+ *   recusaRodada?: () => string | Promise<string>}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
  */
 export function criarMetodosTutor(deps) {
@@ -410,6 +411,11 @@ export function criarMetodosTutor(deps) {
     },
     prompt: async (/** @type {any} */ payload) => {
       if (!tutorLigado()) return stubNomeado('prompt')(payload);
+      /* DECISÃO B.11 nº 28: espelho do `pi-prompt` fiel
+         (`tutor-prompt-host.cjs`) — rodada travada recusa com o texto
+         `exam.round.noHints` antes de qualquer contato com o tutor. */
+      const recusaRodada = typeof deps.recusaRodada === 'function' ? await deps.recusaRodada() : '';
+      if (recusaRodada) throw new Error(recusaRodada);
       await garantirTutor();
       /* Os fatos de passividade vão em todo resultado (aceito ou recusado),
          como o `attach` do `promptWithPassivity` fiel; sem fatos, sem campo. */

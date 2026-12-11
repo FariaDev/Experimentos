@@ -213,7 +213,7 @@ export function refsLimpasLateral(raw, t) {
  *   xoppPermitido: (xopp: string) => boolean, idioma: () => string,
  *   modeloPrincipal: () => string | null, tradutorPrincipalOcupado: () => boolean,
  *   cartao: () => any, definirSessaoCartaoForcada: (sessao: string | null) => void,
- *   recusaRodada?: () => string | null, agora?: () => number, uuid?: () => string}} deps a fiação do shim
+ *   recusaRodada?: () => string | null | Promise<string | null>, agora?: () => number, uuid?: () => string}} deps a fiação do shim
  * @returns {Record<string, any>} o host do lateral para o shim montar
  */
 export function criarLateral(deps) {
@@ -796,7 +796,7 @@ export function criarLateral(deps) {
     sidechatPrompt: async (input = {}) => {
       if (!deps.tutorLigado()) return deps.stubNomeado('sidechatPrompt')(input);
       const entrada = await resolverEntrada(input);
-      const recusa = typeof deps.recusaRodada === 'function' ? deps.recusaRodada() : null;
+      const recusa = typeof deps.recusaRodada === 'function' ? await deps.recusaRodada() : null;
       if (recusa) return {sent: false, retryable: false, error: recusa};
       return enviarInterno(entrada, input);
     },
