@@ -143,8 +143,18 @@ const CSP_ATIVIDADE = [
    no fonte casaria com o scanner de CSS inline do vite e fecharia o bloco
    do shim no casca.html gerado. */
 /** Porta do ramo sem peça de `buildActivityDocument` (activity-document.cjs). */
-function montarDocumentoAtividade(spec, {id, version, hash, theme = 'system', accent = 'graphite'}, cssTema) {
+function montarDocumentoAtividade(spec, {id, version, hash, theme = 'system', accent = 'graphite'}, cssTema, opcoes = {}) {
   const themeName = theme === 'dark' || theme === 'light' ? theme : 'system';
+  /* Variante estática (medição/impressão da fatia 11): o HTML do modelo vai
+     inline na raiz, sem o script de inserção — sob `srcdoc` o WebKit não
+     executa script inline nenhum (herda o CSP da casca), então a inserção
+     por script deixaria a raiz vazia; estático, o DOM medido/impresso é o
+     mesmo documento. O documento vivo (protocolo) segue com a inserção. */
+  const estatico = opcoes?.estatico === true;
+  const raizInterna = estatico ? spec.html : '';
+  const insercao = estatico ? '' : `${'<scr' + 'ipt>'}window.__MESA_ACTIVITY_HTML__=${escaparScriptInline(JSON.stringify(spec.html))};${'</scr' + 'ipt>'}
+${'<scr' + 'ipt>'}(function(){var root=document.getElementById('mesa-activity-root');var html=window.__MESA_ACTIVITY_HTML__;try{delete window.__MESA_ACTIVITY_HTML__;}catch(error){window.__MESA_ACTIVITY_HTML__=undefined;}if(root&&typeof html==='string')root.innerHTML=html;})();${'</scr' + 'ipt>'}
+`;
   return `<!doctype html>
 <html lang="pt-BR" data-theme="${themeName}">
 <head>
@@ -160,10 +170,8 @@ ${'<sty' + 'le>'}${HOST_CSS}${'</sty' + 'le>'}
 ${'<sty' + 'le>'}${escaparEstiloInline(spec.css)}${'</sty' + 'le>'}
 </head>
 <body>
-<div id="mesa-activity-root"></div>
-${'<scr' + 'ipt>'}window.__MESA_ACTIVITY_HTML__=${escaparScriptInline(JSON.stringify(spec.html))};${'</scr' + 'ipt>'}
-${'<scr' + 'ipt>'}(function(){var root=document.getElementById('mesa-activity-root');var html=window.__MESA_ACTIVITY_HTML__;try{delete window.__MESA_ACTIVITY_HTML__;}catch(error){window.__MESA_ACTIVITY_HTML__=undefined;}if(root&&typeof html==='string')root.innerHTML=html;})();${'</scr' + 'ipt>'}
-${'<scr' + 'ipt>'}${escaparScriptInline(spec.js)}${'</scr' + 'ipt>'}
+<div id="mesa-activity-root">${raizInterna}</div>
+${insercao}${'<scr' + 'ipt>'}${escaparScriptInline(spec.js)}${'</scr' + 'ipt>'}
 </body>
 </html>`;
 }

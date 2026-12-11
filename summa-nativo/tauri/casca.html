@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ia9m4Wbkw4zRXzuqDk8Ck2EUlCQGT0Hb2PXLtxLV0b0=' 'wasm-unsafe-eval' 'sha256-ia9m4Wbkw4zRXzuqDk8Ck2EUlCQGT0Hb2PXLtxLV0b0=' 'sha256-ia9m4Wbkw4zRXzuqDk8Ck2EUlCQGT0Hb2PXLtxLV0b0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-jNONZ+2GlXHuIAJKJLU4ohKT1uU9LrAiseYN90R+8Zo=' 'wasm-unsafe-eval' 'sha256-jNONZ+2GlXHuIAJKJLU4ohKT1uU9LrAiseYN90R+8Zo=' 'sha256-jNONZ+2GlXHuIAJKJLU4ohKT1uU9LrAiseYN90R+8Zo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -7636,6 +7636,10 @@ function criarMetodosEstudo(deps) {
     },
     planoSemeado,
     salvarItemReview: (courseId, item) => reviewSaveOp({courseId, mode: 'add', item}),
+    /* B.11 fatia 11: o host de revisão (`revisao-shim.mjs`) normaliza a
+       resposta do diálogo com a mesma regra do `normalizeOne` fiel antes
+       de gravar — a mesma função que `reviewSaveOp` usa por dentro. */
+    normalizarItemReview,
     abrirRodada,
     rodadaTravada,
     recusaRodada,
@@ -7790,8 +7794,18 @@ const CSP_ATIVIDADE = [
    no fonte casaria com o scanner de CSS inline do vite e fecharia o bloco
    do shim no casca.html gerado. */
 /** Porta do ramo sem peça de `buildActivityDocument` (activity-document.cjs). */
-function montarDocumentoAtividade(spec, {id, version, hash, theme = 'system', accent = 'graphite'}, cssTema) {
+function montarDocumentoAtividade(spec, {id, version, hash, theme = 'system', accent = 'graphite'}, cssTema, opcoes = {}) {
   const themeName = theme === 'dark' || theme === 'light' ? theme : 'system';
+  /* Variante estática (medição/impressão da fatia 11): o HTML do modelo vai
+     inline na raiz, sem o script de inserção — sob `srcdoc` o WebKit não
+     executa script inline nenhum (herda o CSP da casca), então a inserção
+     por script deixaria a raiz vazia; estático, o DOM medido/impresso é o
+     mesmo documento. O documento vivo (protocolo) segue com a inserção. */
+  const estatico = opcoes?.estatico === true;
+  const raizInterna = estatico ? spec.html : '';
+  const insercao = estatico ? '' : `${'<scr' + 'ipt>'}window.__MESA_ACTIVITY_HTML__=${escaparScriptInline(JSON.stringify(spec.html))};${'</scr' + 'ipt>'}
+${'<scr' + 'ipt>'}(function(){var root=document.getElementById('mesa-activity-root');var html=window.__MESA_ACTIVITY_HTML__;try{delete window.__MESA_ACTIVITY_HTML__;}catch(error){window.__MESA_ACTIVITY_HTML__=undefined;}if(root&&typeof html==='string')root.innerHTML=html;})();${'</scr' + 'ipt>'}
+`;
   return `<!doctype html>
 <html lang="pt-BR" data-theme="${themeName}">
 <head>
@@ -7807,10 +7821,8 @@ ${'<sty' + 'le>'}${HOST_CSS}${'</sty' + 'le>'}
 ${'<sty' + 'le>'}${escaparEstiloInline(spec.css)}${'</sty' + 'le>'}
 </head>
 <body>
-<div id="mesa-activity-root"></div>
-${'<scr' + 'ipt>'}window.__MESA_ACTIVITY_HTML__=${escaparScriptInline(JSON.stringify(spec.html))};${'</scr' + 'ipt>'}
-${'<scr' + 'ipt>'}(function(){var root=document.getElementById('mesa-activity-root');var html=window.__MESA_ACTIVITY_HTML__;try{delete window.__MESA_ACTIVITY_HTML__;}catch(error){window.__MESA_ACTIVITY_HTML__=undefined;}if(root&&typeof html==='string')root.innerHTML=html;})();${'</scr' + 'ipt>'}
-${'<scr' + 'ipt>'}${escaparScriptInline(spec.js)}${'</scr' + 'ipt>'}
+<div id="mesa-activity-root">${raizInterna}</div>
+${insercao}${'<scr' + 'ipt>'}${escaparScriptInline(spec.js)}${'</scr' + 'ipt>'}
 </body>
 </html>`;
 }
@@ -9571,44 +9583,90 @@ function criarLateral(deps) {
 
 
 /* Medição de prévia de atividade na janela (B.8, o `publishPreview` do host
-   real): o documento montado roda num iframe oculto por `srcdoc`, os
+   real): o documento montado roda num iframe oculto pelo protocolo
+   `mesa-activity:` (a figura medida roda estática por `srcdoc`, ver
+   `medirDocumento`), os
    `notifications/message` de erro/exceção e o aviso de pronto do runtime
    (`activity-page-script.mjs`) viram `{height, errors}` para a ferramenta
    `previsualizar_atividade` do MCP mesa. Sem janela (teste Node), a medição
    devolve o erro nomeado em vez de fingir altura. */
 
+/* O mapa de níveis do `consoleOf` fiel (`activity-preview.cjs`): o log do
+   runtime chega como `notifications/message` com `logger: 'console.…'` e o
+   nível sai como o host expõe à ferramenta. */
+const NIVEIS_CONSOLE = {'console.log': 'log', 'console.debug': 'log', 'console.info': 'info', 'console.warn': 'warning', 'console.error': 'error', exception: 'error'};
+const QUIET_MS = 300;
+const SETTLE_MAX_MS = 3000;
+const MAX_CONSOLE = 200;
+const MAX_TEXTO_CONSOLE = 2000;
+
+/** @param {number} ms @returns {Promise<void>} */
+const esperarAssentar = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 /**
- * @param {{montarDocumento: (spec: any) => string,
+ * @param {{montarDocumento: (spec: any, tema?: string) => string,
+ *   montarDocumentoEstatico?: (spec: any, tema?: string) => string,
+ *   gravarDocumento?: (id: string, versao: number, html: string) => Promise<void>,
  *   registrarReal: (nome: string, detalhe: unknown) => void,
  *   prazoMs?: number}} deps a fiação do shim
- * @returns {{medir: (spec: any) => Promise<{previaId: string, height: number, errors: string[]}>,
+ * @returns {{medir: (spec: any, tema?: string, largura?: number) => Promise<{previaId: string, height: number, errors: string[], consoleMessages: {level: string, text: string}[]}>,
+ *   medirDocumento: (documentoHtml: string, opcoes?: {largura?: number, sobreposicoes?: (svg: any) => string[]}) => Promise<{height: number, rootHeight: number, plots: number, svgs: number, plotWarnings: string[], overlaps: string[], errors: string[]}>,
+ *   montarDocumento: (spec: any, tema?: string) => string,
+ *   montarDocumentoEstatico: (spec: any, tema?: string) => string,
  *   specDaPrevia: (previaId: string) => any}} o medidor já montado
  */
-function criarMedidorDePrevia({montarDocumento, registrarReal, prazoMs = 6000}) {
+function criarMedidorDePrevia({montarDocumento, montarDocumentoEstatico, gravarDocumento, registrarReal, prazoMs = 6000}) {
+  /**
+   * A prévia viva monta pelo protocolo `mesa-activity:` (grava o documento
+   * e aponta o iframe para ele), como os cartões e a 1.5.3: sob `srcdoc` o
+   * WebKit herda o CSP da casca e não executa script inline nenhum do
+   * filho — sem runtime, sem ready, sem console (medido na sonda da fatia
+   * 11). A medição da prévia só escuta mensagens do runtime, nunca o DOM.
+   * @param {string} idDoc @param {number} versao @param {string} documentoHtml
+   * @returns {Promise<string>} a URL do protocolo para o iframe
+   */
+  async function urlDoProtocolo(idDoc, versao, documentoHtml) {
+    if (typeof gravarDocumento !== 'function') {
+      throw new Error(`gravarDocumento indisponível para ${idDoc}; esperado a fiação de casca_atividade_doc_gravar.`);
+    }
+    await gravarDocumento(idDoc, versao, documentoHtml);
+    return `mesa-activity://${idDoc}--v${versao}/index.html`;
+  }
+
   /** @type {Map<string, any>} spec medido por previaId (a publicação relê daqui) */
   const previas = new Map();
   let contador = 0;
 
   /**
-   * Monta o documento de medição, escuta o runtime até o pronto + uma folga
-   * de registro e devolve altura e erros de console/exceção.
+   * Monta o documento de medição NA LARGURA do pedido (B5: medir a 760 px
+   * fixos e imprimir noutra disfarçava quebra de linha e altura), escuta o
+   * runtime até o pronto, espera a altura assentar em silêncio (B6, o
+   * `settle` fiel: sem `size-changed` novo por 300 ms, teto 3.000 ms) e
+   * devolve altura, erros e o console completo (B7, `consoleOf` fiel —
+   * todos os níveis, 200 entradas de 2.000 caracteres).
    * @param {any} spec o spec cru da ferramenta
+   * @param {string} [tema] `dark`/`light` do pedido (o padrão segue `system`)
+   * @param {number} [largura] largura útil do pedido já limpa pelo executor
    */
-  async function medir(spec) {
+  async function medir(spec, tema, largura) {
     contador += 1;
     const previaId = `prv-${Date.now().toString(36)}-${contador}`;
     previas.set(previaId, spec);
     if (typeof document === 'undefined' || typeof window === 'undefined') {
-      return {previaId, height: 0, errors: ['medição de prévia indisponível sem janela (ambiente de teste)']};
+      return {previaId, height: 0, errors: ['medição de prévia indisponível sem janela (ambiente de teste)'], consoleMessages: []};
     }
-    const documento = montarDocumento(spec);
+    const larguraLimpa = Math.max(240, Math.min(1600, Math.round(Number(largura) || 360)));
+    const documento = montarDocumento(spec, tema);
     const quadro = document.createElement('iframe');
-    quadro.style.cssText = 'position:fixed;left:-10000px;top:0;width:760px;height:900px;visibility:hidden;border:0';
+    quadro.style.cssText = `position:fixed;left:-10000px;top:0;width:${larguraLimpa}px;height:900px;visibility:hidden;border:0`;
     quadro.title = 'Prévia de atividade';
     /** @type {string[]} */
     const erros = [];
+    /** @type {{level: string, text: string}[]} */
+    const consoleMessages = [];
     let altura = 0;
     let pronto = false;
+    let tamanhos = 0;
     /** @param {MessageEvent} evento */
     const aoReceber = (evento) => {
       if (evento.source !== quadro.contentWindow) return;
@@ -9620,37 +9678,963 @@ function criarMedidorDePrevia({montarDocumento, registrarReal, prazoMs = 6000}) 
       } else if (dados.v === 1 && dados.type === 'error') {
         const mensagem = String(dados.payload?.message || 'erro no artefato').slice(0, 400);
         if (!erros.includes(mensagem)) erros.push(mensagem);
-      } else if (dados.jsonrpc === '2.0' && dados.method === 'notifications/message') {
-        const nivel = String(dados.params?.level || '');
-        if ((nivel === 'error' || nivel === 'warning') && !pronto) {
-          const mensagem = String(dados.params?.data || '').slice(0, 400);
-          if (mensagem && !erros.includes(mensagem)) erros.push(mensagem);
+      } else if (dados.jsonrpc === '2.0' && dados.method === 'notifications/message' && dados.params) {
+        const nivel = NIVEIS_CONSOLE[String(dados.params.logger || '')]
+          || (dados.params.level === 'error' ? 'error' : dados.params.level === 'warning' ? 'warning' : 'info');
+        if (consoleMessages.length < MAX_CONSOLE) {
+          consoleMessages.push({level: nivel, text: String(dados.params.data || '').slice(0, MAX_TEXTO_CONSOLE)});
         }
       } else if (dados.jsonrpc === '2.0' && dados.method === 'ui/notifications/size-changed' && typeof dados.params?.height === 'number') {
         altura = dados.params.height;
+        tamanhos += 1;
       }
     };
     window.addEventListener('message', aoReceber);
     (document.body || document.documentElement).appendChild(quadro);
-    quadro.srcdoc = documento;
-    const inicio = Date.now();
-    /* Espera o pronto e mais uma folga curta para os erros tardios do load
-       entrarem na lista, como o settle do host Electron. */
-    while (!pronto && Date.now() - inicio < prazoMs) {
-      await new Promise((resolve) => setTimeout(resolve, 100));
+    /* Prévia viva pelo protocolo (ver urlDoProtocolo): sem gravar, não há
+       runtime do outro lado para responder ready/console. */
+    try {
+      quadro.src = await urlDoProtocolo(`act-med-${previaId}`, 1, documento);
+    } catch (erroGravar) {
+      erros.push(`gravar o documento da prévia falhou: ${erroGravar instanceof Error ? erroGravar.message : String(erroGravar)}`);
+      window.removeEventListener('message', aoReceber);
+      quadro.remove();
+      registrarReal('atividadePrevia', `previaId=${previaId} altura=0 erros=${erros.length}`);
+      return {previaId, height: 0, errors: [...erros].slice(0, 12), consoleMessages};
     }
-    if (pronto) await new Promise((resolve) => setTimeout(resolve, 350));
-    else erros.push(`a prévia não ficou pronta em ${prazoMs} ms`);
+    const inicio = Date.now();
+    while (!pronto && Date.now() - inicio < prazoMs) {
+      await esperarAssentar(100);
+    }
+    if (!pronto) {
+      erros.push(`a prévia não ficou pronta em ${prazoMs} ms`);
+    } else {
+      /* B6: o settle fiel — espera o quadro parar de mudar de tamanho. */
+      const inicioSettle = Date.now();
+      let ultimoConhecido = tamanhos;
+      let ultimaMudanca = Date.now();
+      while (Date.now() - inicioSettle < SETTLE_MAX_MS) {
+        await esperarAssentar(40);
+        if (tamanhos !== ultimoConhecido) {
+          ultimoConhecido = tamanhos;
+          ultimaMudanca = Date.now();
+        } else if (Date.now() - ultimaMudanca >= QUIET_MS) {
+          break;
+        }
+      }
+    }
     window.removeEventListener('message', aoReceber);
     quadro.remove();
-    registrarReal('atividadePrevia', `previaId=${previaId} altura=${altura} erros=${erros.length}`);
-    return {previaId, height: Math.round(altura), errors: erros.slice(0, 12)};
+    const errosConsole = consoleMessages.filter((m) => m.level === 'error').map((m) => m.text);
+    registrarReal('atividadePrevia', `previaId=${previaId} altura=${altura} erros=${erros.length + errosConsole.length}`);
+    return {previaId, height: Math.round(altura), errors: [...erros, ...errosConsole].slice(0, 12), consoleMessages};
+  }
+
+  /**
+   * Mede um documento já montado (a figura do executor): monta no iframe,
+   * espera o pronto e lê do DOM o que a página fiel lia — quantos plots e
+   * SVGs saíram, os avisos da cerca e as sobreposições por SVG. A altura
+   * devolvida é a do conteúdo (`rootHeight` + o respiro de 12 px de cada
+   * lado da página fiel), não a da janela.
+   * @param {string} documentoHtml
+   * @param {{largura?: number, sobreposicoes?: (svg: any) => string[]}} [opcoes]
+   */
+  async function medirDocumento(documentoHtml, opcoes = {}) {
+    const vazio = {height: 0, rootHeight: 0, plots: 0, svgs: 0, plotWarnings: [], overlaps: [], errors: []};
+    if (typeof document === 'undefined' || typeof window === 'undefined') {
+      return {...vazio, errors: ['medição de documento indisponível sem janela (ambiente de teste)']};
+    }
+    const largura = Math.max(240, Math.round(Number(opcoes.largura) || 560));
+    const quadro = document.createElement('iframe');
+    quadro.style.cssText = `position:fixed;left:-10000px;top:0;width:${largura}px;height:720px;visibility:hidden;border:0`;
+    quadro.title = 'Figura do tutor';
+    (document.body || document.documentElement).appendChild(quadro);
+    try {
+      /* O documento da figura é a variante ESTÁTICA (HTML inline na raiz,
+         montada pelo executor): sob `srcdoc` o WebKit não executa script
+         inline nenhum, mas a medição só lê o DOM — mesma origem, sem
+         depender de script. O `readyState 'complete'` sozinho lê o
+         documento em branco inicial do iframe antes do srcdoc montar
+         (medido: altura 0, plots 0) — espera o evento `load` (registrado
+         antes do srcdoc) e a raiz ganhar altura estável, como o settle
+         da prévia (B6). */
+      const carregou = new Promise((resolve) => {
+        quadro.addEventListener('load', () => resolve(true), {once: true});
+      });
+      quadro.srcdoc = documentoHtml;
+      const carregouPeloEvento = await Promise.race([
+        carregou.then(() => true),
+        new Promise((resolve) => setTimeout(() => resolve(false), prazoMs)),
+      ]);
+      if (!carregouPeloEvento) {
+        return {...vazio, errors: [`a figura não ficou pronta em ${prazoMs} ms`]};
+      }
+      /** @type {Element | null} */
+      let raiz = null;
+      let alturaLeitura = 0;
+      const inicioSettle = Date.now();
+      let ultimaAltura = -1;
+      let ultimaMudanca = Date.now();
+      while (Date.now() - inicioSettle < prazoMs) {
+        const filhoAtual = quadro.contentDocument;
+        raiz = filhoAtual?.getElementById('mesa-activity-root') || filhoAtual?.body || null;
+        if (raiz) {
+          alturaLeitura = Math.ceil(raiz.getBoundingClientRect().height);
+          if (alturaLeitura !== ultimaAltura) {
+            ultimaAltura = alturaLeitura;
+            ultimaMudanca = Date.now();
+          } else if (alturaLeitura > 0 && Date.now() - ultimaMudanca >= 120) {
+            break;
+          }
+        }
+        await new Promise((resolve) => setTimeout(resolve, 60));
+      }
+      if (!raiz) return {...vazio, errors: ['figura sem raiz no documento montado']};
+      if (alturaLeitura === 0) {
+        return {...vazio, errors: ['a figura não ganhou altura no documento montado']};
+      }
+      const plots = raiz.querySelectorAll('.plot-figure svg').length;
+      const svgs = raiz.querySelectorAll('svg').length - plots;
+      /** @param {Element} no @returns {string} */
+      const textoAviso = (no) => [...no.children].map((filhoAviso) => (filhoAviso.textContent || '').trim()).filter(Boolean).join(' · ');
+      const plotWarnings = [...raiz.querySelectorAll('.plot-warning')].map(textoAviso);
+      /** @type {string[]} */
+      const overlaps = [];
+      if (typeof opcoes.sobreposicoes === 'function') {
+        for (const svg of raiz.querySelectorAll('svg')) {
+          try { overlaps.push(...(opcoes.sobreposicoes(svg) || [])); } catch { /* SVG sem caixa não avisa */ }
+        }
+      }
+      const rootHeight = Math.ceil(raiz.getBoundingClientRect().height);
+      registrarReal('atividadeFigura', `largura=${largura} plots=${plots} svgs=${svgs} altura=${rootHeight}`);
+      return {height: rootHeight + 24, rootHeight, plots, svgs, plotWarnings, overlaps, errors: []};
+    } finally {
+      quadro.remove();
+    }
   }
 
   return {
     medir,
+    medirDocumento,
+    /** O documento que `medir` montaria (a impressão relê os mesmos bytes). @param {any} spec @param {string} [tema] @returns {string} */
+    montarDocumento: (spec, tema) => montarDocumento(spec, tema),
+    /** A variante estática para impressão sob srcdoc (sem script de inserção). @param {any} spec @param {string} [tema] @returns {string} */
+    montarDocumentoEstatico: (spec, tema) => (montarDocumentoEstatico || montarDocumento)(spec, tema),
     /** @param {string} previaId @returns {any} o spec medido (ou null) */
     specDaPrevia: (previaId) => previas.get(previaId) || null,
+  };
+}
+
+/* Impressão PNG do executor (B.11 fatia 11, DECISÃO nº 6): o host fiel
+   captura a janela escondida (`capturePage` do Electron) para a prévia e
+   para a figura; o porte monta o documento num iframe próprio, separado
+   do medidor, serializa a página inteira (estilos computados embutidos no
+   clone, bitmaps dos `<canvas>` trocados por imagens, `blob:` virando
+   `data:`) e rasteriza no comando nativo `casca_mesa_imprimir` — o canvas
+   JS contamina com qualquer SVG que tenha `foreignObject` no WebKit
+   (medido na sonda), então quem fotografa é a WKWebView escondida do
+   Rust e o JS só normaliza a escala Retina. Falha de impressão é erro
+   nomeado (nunca o texto sem imagem calado): quem chama decide, como o
+   host fazia quando a captura lançava. */
+
+/** Propriedades computadas embutidas no clone (as de layout, tinta e texto). */
+const PROPRIEDADES_ESTILO = [
+  'display', 'width', 'height', 'min-width', 'min-height', 'max-width', 'max-height',
+  'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
+  'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+  'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width',
+  'border-top-style', 'border-right-style', 'border-bottom-style', 'border-left-style',
+  'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color',
+  'border-top-left-radius', 'border-top-right-radius', 'border-bottom-left-radius', 'border-bottom-right-radius',
+  'background-color', 'background-image', 'color', 'opacity', 'visibility',
+  'font-family', 'font-size', 'font-weight', 'font-style', 'font-variant', 'line-height', 'letter-spacing',
+  'text-align', 'text-decoration', 'text-transform', 'text-indent', 'vertical-align',
+  'white-space', 'word-break', 'overflow-wrap', 'overflow', 'overflow-x', 'overflow-y',
+  'position', 'top', 'right', 'bottom', 'left', 'float', 'clear', 'box-sizing',
+  'flex-direction', 'flex-wrap', 'justify-content', 'align-items', 'align-content', 'align-self',
+  'flex-grow', 'flex-shrink', 'flex-basis', 'order', 'gap', 'row-gap', 'column-gap',
+  'grid-template-columns', 'grid-template-rows', 'grid-column', 'grid-row', 'grid-area',
+  'transform', 'transform-origin', 'object-fit', 'object-position', 'cursor', 'pointer-events',
+  'fill', 'stroke', 'stroke-width', 'stroke-opacity', 'fill-opacity', 'stroke-dasharray',
+  'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'text-anchor', 'dominant-baseline',
+  'list-style-type', 'list-style-position', 'border-collapse', 'border-spacing', 'table-layout',
+  'white-space', 'clip-path', 'filter', 'box-shadow', 'text-shadow', 'resize', 'user-select',
+];
+
+/** @param {number} ms @returns {Promise<void>} */
+const esperarMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Embute os estilos computados do documento no clone, elemento a elemento
+ * (as duas árvores têm a mesma forma: o clone nasce do documento).
+ * @param {Document} documento @param {Element} clone
+ */
+function embutirEstilosComputados(documento, clone) {
+  const view = documento.defaultView;
+  if (!view) return;
+  const origem = documento.documentElement;
+  const walkerOrigem = documento.createTreeWalker(origem, /** @type {any} */ (1));
+  const walkerClone = documento.createTreeWalker(clone, /** @type {any} */ (1));
+  let noOrigem = walkerOrigem.currentNode;
+  let noClone = walkerClone.currentNode;
+  while (noOrigem && noClone) {
+    const computado = view.getComputedStyle(/** @type {Element} */ (noOrigem));
+    const estiloClone = /** @type {HTMLElement} */ (noClone).style;
+    if (estiloClone) {
+      for (const nome of PROPRIEDADES_ESTILO) {
+        const valor = computado.getPropertyValue(nome);
+        if (valor) estiloClone.setProperty(nome, valor);
+      }
+    }
+    noOrigem = walkerOrigem.nextNode();
+    noClone = walkerClone.nextNode();
+  }
+}
+
+/**
+ * Troca cada `<canvas>` do clone pela imagem do bitmap atual (o Chart.js e
+ * o canvas puro desenham no bitmap; a serialização levaria a tag vazia).
+ * @param {Document} documento @param {Element} clone
+ */
+function embutirBitmapsDeCanvas(documento, clone) {
+  const originais = [...documento.querySelectorAll('canvas')];
+  const copias = [...clone.querySelectorAll('canvas')];
+  for (let indice = 0; indice < Math.min(originais.length, copias.length); indice += 1) {
+    const original = /** @type {HTMLCanvasElement} */ (originais[indice]);
+    const copia = /** @type {HTMLElement} */ (copias[indice]);
+    try {
+      const img = documento.createElementNS('http://www.w3.org/1999/xhtml', 'img');
+      img.setAttribute('src', original.toDataURL('image/png'));
+      img.setAttribute('style', copia.getAttribute('style') || '');
+      img.setAttribute('width', String(original.width));
+      img.setAttribute('height', String(original.height));
+      copia.replaceWith(img);
+    } catch { /* canvas sujo de origem cruzada fica como está */ }
+  }
+}
+
+/**
+ * Troca `src="blob:…"` do clone por URL `data:` (B8): URL de objeto não
+ * sobrevive à serialização — a imagem rasterizada nascia quebrada. O blob
+ * é lido no documento original (onde ainda vive) e o `data:` vai ao clone.
+ * @param {Document} documento @param {Element} clone
+ * @param {(nome: string, detalhe: unknown) => void} registrarReal
+ * @param {Window} [viewExterna] janela da casca: o fetch roda nela porque
+ *   a CSP da atividade (`connect-src 'none'`) bloqueia o fetch no filho;
+ *   a URL `blob:` nasce no filho, mas a origem é a mesma (srcdoc sem
+ *   sandbox), então a leitura externa a alcança (medido na sonda).
+ * @returns {Promise<number>} quantos blobs foram embutidos
+ */
+async function embutirBlobsComoDados(documento, clone, registrarReal, viewExterna) {
+  const view = viewExterna || documento.defaultView;
+  if (!view || typeof view.fetch !== 'function') return 0;
+  const copias = [...clone.querySelectorAll('img')];
+  let embutidos = 0;
+  for (let indice = 0; indice < copias.length; indice += 1) {
+    const copia = copias[indice];
+    const src = copia.getAttribute('src') || '';
+    if (!/^blob:/.test(src)) continue;
+    try {
+      const resposta = await view.fetch(src);
+      const blob = await resposta.blob();
+      const dataUrl = await new Promise((resolve, reject) => {
+        const leitor = new view.FileReader();
+        leitor.onload = () => resolve(String(leitor.result || ''));
+        leitor.onerror = () => reject(new Error('leitura do blob da imagem falhou'));
+        leitor.readAsDataURL(blob);
+      });
+      if (dataUrl.startsWith('data:')) { copia.setAttribute('src', dataUrl); embutidos += 1; }
+    } catch (erro) {
+      registrarReal('mesaImpressao', `blob não embutido (${erro instanceof Error ? erro.message : String(erro)})`);
+    }
+  }
+  return embutidos;
+}
+
+/**
+ * Serializa o documento INTEIRO como imagem SVG pronta para rasterizar
+ * (prévia e figura, B1/B2): o host fiel captura a janela — a figura
+ * impressa é a página toda (margens, aviso de cerca quando não há SVG),
+ * não só o primeiro `<svg>`. Estilos computados e bitmaps de canvas são
+ * embutidos no clone para o `foreignObject` pintar igual ao documento.
+ * @param {Document} documento @param {{largura: number, altura: number}} alvo
+ * @param {(nome: string, detalhe: unknown) => void} registrarReal
+ * @param {Window} [viewExterna] janela da casca para o fetch dos blobs
+ * @returns {Promise<string>}
+ */
+async function serializarParaImagem(documento, {largura, altura}, registrarReal, viewExterna) {
+  const view = documento.defaultView;
+  if (!view) throw new Error('impressão sem janela: documento sem view.');
+  const serializador = new view.XMLSerializer();
+  const clone = documento.documentElement.cloneNode(true);
+  embutirEstilosComputados(documento, clone);
+  embutirBitmapsDeCanvas(documento, clone);
+  await embutirBlobsComoDados(documento, clone, registrarReal, viewExterna);
+  for (const script of [...clone.querySelectorAll('script')]) script.remove();
+  clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+  clone.setAttribute('width', String(largura));
+  clone.setAttribute('height', String(altura));
+  const interno = serializador.serializeToString(clone);
+  return `<?xml version="1.0" encoding="utf-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${largura}" height="${altura}" viewBox="0 0 ${largura} ${altura}"><foreignObject x="0" y="0" width="${largura}" height="${altura}">${interno}</foreignObject></svg>`;
+}
+
+/**
+ * Rasteriza o SVG serializado pelo comando nativo `casca_mesa_imprimir`
+ * (WKWebView escondida + `takeSnapshot`) e devolve o PNG em base64 (sem o
+ * prefixo `data:`, como o `screenshot.data` do host fiel) — o canvas JS
+ * contamina com qualquer SVG que tenha `foreignObject` no WebKit (medido
+ * na sonda), e o documento impresso é sempre um foreignObject de página
+ * inteira. O PNG nativo pode sair em 2x (tela Retina); o contrato fiel é
+ * em CSS px, então redesenho no tamanho alvo quando a escala difere.
+ * @param {Document} documento @param {string} svgTexto @param {number} largura @param {number} altura
+ * @param {((svgTexto: string, largura: number, altura: number) => Promise<string>) | null} capturar
+ * @returns {Promise<string>}
+ */
+async function capturarPngNativo(documento, svgTexto, largura, altura, capturar) {
+  const view = documento.defaultView;
+  if (!view) throw new Error('impressão sem janela: documento sem view.');
+  if (typeof capturar !== 'function') {
+    throw new Error('impressão: captura nativa indisponível (falta o comando casca_mesa_imprimir no host).');
+  }
+  const bruto = await capturar(svgTexto, largura, altura);
+  if (typeof bruto !== 'string' || bruto.length === 0) {
+    throw new Error(`impressão: a captura nativa devolveu ${typeof bruto === 'string' ? 'string vazia' : typeof bruto}; esperado PNG em base64.`);
+  }
+  const imagem = new view.Image();
+  await new Promise((resolve, reject) => {
+    imagem.onload = () => resolve(undefined);
+    imagem.onerror = () => reject(new Error('impressão: o PNG nativo não decodificou para normalizar a escala.'));
+    imagem.src = `data:image/png;base64,${bruto}`;
+  });
+  if (imagem.naturalWidth === largura && imagem.naturalHeight === altura) return bruto;
+  const canvas = documento.createElement('canvas');
+  canvas.width = largura;
+  canvas.height = altura;
+  const contexto = canvas.getContext('2d');
+  if (!contexto) throw new Error('impressão: canvas 2d indisponível.');
+  contexto.drawImage(imagem, 0, 0, largura, altura);
+  return canvas.toDataURL('image/png').replace(/^data:image\/png;base64,/, '');
+}
+
+/**
+ * @param {{documentRef?: Document | null, registrarReal?: (nome: string, detalhe: unknown) => void, prazoMs?: number, capturar?: ((svgTexto: string, largura: number, altura: number) => Promise<string>) | null}} [deps]
+ * @returns {{imprimir: (documentoHtml: string, alvo: {largura: number, altura: number, tema?: string, figura?: boolean}) => Promise<{data: string, mimeType: string, width: number, height: number}>}}
+ */
+function criarImpressora(deps = {}) {
+  const documentoRef = deps.documentoRef === undefined
+    ? (typeof document !== 'undefined' ? document : null) : deps.documentoRef;
+  const registrarReal = deps.registrarReal || (() => {});
+  const prazoMs = deps.prazoMs || 10000;
+  const capturar = typeof deps.capturar === 'function' ? deps.capturar : null;
+
+  /**
+   * Monta o documento num iframe próprio (fora do medidor), espera a
+   * pintura assentar e rasteriza `largura` × `altura` em PNG.
+   * @param {string} documentoHtml
+   * @param {{largura: number, altura: number, tema?: string, figura?: boolean}} alvo
+   */
+  async function imprimir(documentoHtml, alvo) {
+    if (!documentoRef || typeof documentoRef.createElement !== 'function') {
+      throw new Error('impressão indisponível sem janela (ambiente de teste).');
+    }
+    const largura = Math.max(1, Math.round(Number(alvo.largura) || 560));
+    const altura = Math.max(1, Math.round(Number(alvo.altura) || 48));
+    const quadro = documentoRef.createElement('iframe');
+    quadro.style.cssText = `position:fixed;left:-10000px;top:0;width:${largura}px;height:${altura}px;visibility:hidden;border:0`;
+    quadro.title = alvo.figura ? 'Figura do tutor' : 'Prévia de atividade';
+    /* Sem `sandbox`: com origem opaca o pai não lê `contentDocument` e a
+       impressão nunca fica pronta (medido na sonda). O documento já nasce
+       com o lockdown da atividade; é o mesmo regime do medidor. */
+    quadro.setAttribute('referrerpolicy', 'no-referrer');
+    (documentoRef.body || documentoRef.documentElement).appendChild(quadro);
+    try {
+      const carregou = new Promise((resolve) => {
+        quadro.addEventListener('load', () => resolve(true), {once: true});
+      });
+      quadro.srcdoc = documentoHtml;
+      const inicio = Date.now();
+      while (Date.now() - inicio < prazoMs) {
+        const pronto = await Promise.race([carregou, esperarMs(200).then(() => false)]);
+        /* Sem atalho por readyState: o documento inicial em branco do
+           iframe já nasce `complete` antes do srcdoc montar. */
+        if (pronto) break;
+      }
+      const filho = quadro.contentDocument;
+      if (!filho || filho.readyState !== 'complete') {
+        throw new Error(`impressão: o documento não ficou pronto em ${prazoMs} ms.`);
+      }
+      const viewFilho = filho.defaultView;
+      if (viewFilho?.document?.fonts?.ready) {
+        await Promise.race([viewFilho.document.fonts.ready, esperarMs(1500)]);
+      }
+      await new Promise((resolve) => { viewFilho?.requestAnimationFrame?.(() => viewFilho.requestAnimationFrame(() => resolve(undefined))); });
+      await esperarMs(80);
+      const svgTexto = await serializarParaImagem(filho, {largura, altura}, registrarReal, documentoRef.defaultView || undefined);
+      const data = await capturarPngNativo(documentoRef, svgTexto, largura, altura, capturar);
+      registrarReal('mesaImpressao', `${alvo.figura ? 'figura' : 'previa'} ${largura}x${altura} tema=${alvo.tema || ''}`);
+      return {data, mimeType: 'image/png', width: largura, height: altura};
+    } finally {
+      quadro.remove();
+    }
+  }
+
+  return {imprimir};
+}
+
+/* Figura do tutor no executor (B.11 fatias 8/11, DECISÃOs nº 6 e nº 8):
+   valida o pedido como o `cleanRequest` fiel de `figure-preview.cjs`, monta
+   o corpo pelo markup do chat (o renderer fiel desenha a cerca `plot`) e
+   compõe os avisos como a página `figure-page.mjs` da 1.5.3. A medição no
+   documento montado fica no medidor (`previsao-shim.mjs`) e a impressão,
+   no `impressao-shim.mjs`. */
+
+/** Larguras do `cleanRequest` fiel (`figure-preview.cjs`). */
+const LARGURA_PADRAO = 560;
+const LARGURA_MINIMA = 240;
+const LARGURA_MAXIMA = 1600;
+const MAX_SOURCE_CHARS = 8000;
+const TIPOS_FIGURA = ['plot', 'svg'];
+
+/* O valor recebido em notação curta, sem conteúdo: a porta exata do
+   `describeReceived` fiel de `error-detail.mjs` (SAFE_TEXT, MAX_KEYS=6 com
+   `, +N` e chave insegura virando `?`). */
+/** @param {unknown} valor @returns {string} */
+function descreverRecebido(valor) {
+  if (valor === null || valor === undefined) return String(valor);
+  if (typeof valor === 'string') {
+    return /^(?![/~])[\p{L}\p{N} _.,:@+#=/-]{0,40}$/u.test(valor) ? JSON.stringify(valor) : `string(${valor.length})`;
+  }
+  if (typeof valor === 'number' || typeof valor === 'boolean' || typeof valor === 'bigint') return String(valor);
+  if (typeof valor === 'function') return 'function';
+  if (Array.isArray(valor)) return `array(${valor.length})`;
+  if (typeof valor !== 'object') return typeof valor;
+  const chaves = Object.keys(valor);
+  const mostradas = chaves.slice(0, 6).map((chave) => (/^(?![/~])[\p{L}\p{N} _.,:@+#=/-]{0,40}$/u.test(chave) ? chave : '?'));
+  const mais = chaves.length > 6 ? `, +${chaves.length - 6}` : '';
+  return `{${mostradas.join(', ')}${mais}}`;
+}
+
+/** @param {string} campo @param {unknown} valor @param {string} esperado @returns {Error} */
+function valorInvalido(campo, valor, esperado) {
+  return new Error(`${campo} inválido: recebido ${descreverRecebido(valor)}; esperado ${esperado}`);
+}
+
+/**
+ * Valida e limpa o pedido de figura (o `cleanRequest` fiel).
+ * @param {any} bruto
+ * @returns {{kind: 'plot' | 'svg', source: string, theme: string, width: number}}
+ */
+function validarPedidoFigura(bruto) {
+  const pedido = bruto && typeof bruto === 'object' ? bruto : {};
+  if (!TIPOS_FIGURA.includes(String(pedido.kind))) {
+    throw valorInvalido('kind', pedido.kind, '"plot" ou "svg"');
+  }
+  if (typeof pedido.source !== 'string' || !pedido.source.trim() || pedido.source.length > MAX_SOURCE_CHARS) {
+    throw valorInvalido(
+      'source',
+      typeof pedido.source === 'string' ? `${pedido.source.length} caracteres` : pedido.source,
+      `texto de 1 a ${MAX_SOURCE_CHARS} caracteres`,
+    );
+  }
+  const larguraNumero = Math.round(Number(pedido.width));
+  const width = Number.isFinite(larguraNumero) && larguraNumero > 0
+    ? Math.min(LARGURA_MAXIMA, Math.max(LARGURA_MINIMA, larguraNumero)) : LARGURA_PADRAO;
+  return {
+    kind: /** @type {'plot' | 'svg'} */ (String(pedido.kind)),
+    source: pedido.source,
+    theme: pedido.theme === 'escuro' || pedido.theme === 'dark' ? 'escuro' : 'claro',
+    width,
+  };
+}
+
+/* O CSS da figura no documento montado: as regras da cerca `plot` fiéis do
+   chat (`tutor-chat.css:300-309`), com os valores do tema (`style.css`:
+   `--plot-*` por `light-dark()`, resolvido pelo `color-scheme` que o
+   `documentThemeCss` grava no `:root`). O documento de atividade expõe os
+   `--mesa-*`; os apelidos abaixo ligam os nomes do chat aos do documento
+   sem mudar nenhum valor. O SVG do plot usa `currentColor` (eixos/títulos)
+   e `var(--plot-N)` (séries) — sem `--plot-*` a série caía no hex do
+   fallback, claro nos dois temas. */
+const CSS_FIGURA = [
+  ':root{--fg:var(--mesa-fg);--muted:var(--mesa-muted);--warn:var(--mesa-warn);--code:var(--mesa-code-bg);--font-mono:var(--mesa-font-mono);--r-sm:4px;--fs-xs:11px;--space-2:6px;--space-3:8px;--plot-1:light-dark(#2548c7,#8fa8ff);--plot-2:light-dark(#c2410c,#fb923c);--plot-3:light-dark(#0f7b55,#34d399);--plot-4:light-dark(#a21caf,#e879f9);--plot-5:light-dark(#6d28d9,#a78bfa);--plot-6:light-dark(#a16207,#facc15);--plot-bg:var(--surface)}',
+  '#mesa-activity-root .plot-figure{margin:var(--space-3) 0;color:var(--fg)}',
+  '#mesa-activity-root .plot-figure svg{display:block;max-width:min(100%,720px);height:auto}',
+  '#mesa-activity-root :is(p,div,li,td,th,blockquote)>svg[viewBox]:not([class]){display:block;width:100%;max-width:min(100%,480px);height:auto;max-height:min(78vh,600px)}',
+  '#mesa-activity-root :is(p,div,li,td,th,blockquote) svg:not([class]){max-width:100%;max-height:min(78vh,600px)}',
+  '#mesa-activity-root .plot-warning{margin:var(--space-3) 0;padding:var(--space-2) var(--space-3);border-left:3px solid var(--warn);background:var(--code);border-radius:var(--r-sm);font-size:var(--fs-xs);color:var(--muted)}',
+  '#mesa-activity-root .plot-warning>span{display:block}',
+  '#mesa-activity-root .plot-warning-got,#mesa-activity-root .plot-warning-want{font-family:var(--font-mono);white-space:pre-wrap;overflow-wrap:anywhere}',
+].join('\n');
+
+/**
+ * O corpo HTML da figura pelo markup do chat (o `render` de
+ * `figure-page.mjs`): cerca `plot` vira a figura ou o aviso; SVG solto
+ * passa pelo sanitizador do renderer.
+ * @param {'plot' | 'svg'} kind
+ * @param {string} source
+ * @param {{markup: (texto: string, permitirAssets?: boolean) => string, figureMarkdown: (kind: 'plot' | 'svg', source: string) => string}} deps
+ * @returns {string}
+ */
+function montarCorpoFigura(kind, source, deps) {
+  return deps.markup(deps.figureMarkdown(kind, source), false);
+}
+
+/**
+ * O documento da figura (B4): monta pelo construtor de documento de
+ * atividade SEM passar pelo `normalizarSpecAtividade` — os tetos de cartão
+ * (51.200/65.536 e o "html ou js vazio") valem para atividade do aluno, não
+ * para a figura; um corpo só com `.plot-warning` (plot inválido) é figura
+ * válida que imprime o aviso. O `source` já foi limitado a 8.000 caracteres
+ * na validação do pedido.
+ * @param {string} corpoHtml o corpo do markup (`montarCorpoFigura`)
+ * @param {string} tema `dark`/`light`
+ * @param {(spec: any, meta: any, cssTema: string) => string} montarDocumento o `montarDocumentoAtividade` do cartão
+ * @param {string} cssTema as variáveis do tema (`documentThemeCss(...)`)
+ * @returns {string}
+ */
+function montarDocumentoFigura(corpoHtml, tema, montarDocumento, cssTema) {
+  return montarDocumento(
+    {
+      title: 'Figura', objective: 'Figura do tutor', alternativeMarkdown: 'figura',
+      html: corpoHtml, css: CSS_FIGURA, js: '', katex: false,
+    },
+    {id: 'figura-medicao', version: 1, hash: 'figura', theme: tema},
+    cssTema,
+  );
+}
+
+/**
+ * Contagens e avisos lidos do corpo HTML (a reserva quando a medição no
+ * documento não sai): plots são as cercas desenhadas, SVGs somam os soltos
+ * e os avisos são o texto de cada `.plot-warning` — o mesmo que a medição
+ * lê do DOM, sem DOM.
+ * @param {string} corpoHtml
+ * @returns {{plots: number, svgs: number, plotWarnings: string[]}}
+ */
+function contagensDoCorpo(corpoHtml) {
+  const texto = String(corpoHtml || '');
+  const plots = (texto.match(/class="plot-figure"/g) || []).length;
+  const totalSvg = (texto.match(/<svg[\s>]/gi) || []).length;
+  /** @type {string[]} */
+  const plotWarnings = [];
+  for (const bloco of texto.matchAll(/<div class="plot-warning"[^>]*>([\s\S]*?)<\/div>/g)) {
+    const limpo = String(bloco[1] || '')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+      .replace(/\s+/g, ' ').trim();
+    if (limpo) plotWarnings.push(limpo);
+  }
+  return {plots, svgs: Math.max(0, totalSvg - plots), plotWarnings};
+}
+
+/**
+ * Nomes de elementos e atributos de segurança de um HTML (`namesOf` fiel de
+ * `figure-page.mjs`): elementos como `<nome>`, atributos de evento ou de
+ * endereço como `@nome`, um por ocorrência. Com DOM, lê a árvore parseada;
+ * sem DOM (teste Node), varre o texto com a mesma regra de nomes.
+ * @param {string} html
+ * @param {Document | null} [documento]
+ * @returns {string[]}
+ */
+function nomesDeHtml(html, documento = null) {
+  const doc = documento || (typeof document !== 'undefined' ? document : null);
+  if (doc && typeof doc.implementation?.createHTMLDocument === 'function') {
+    const parsed = doc.implementation.createHTMLDocument('').createElement('body');
+    parsed.innerHTML = html;
+    /** @type {string[]} */
+    const nomes = [];
+    // @ts-ignore querySelectorAll devolve NodeList no DOM real.
+    for (const node of parsed.querySelectorAll('*')) {
+      nomes.push(`<${node.localName}>`);
+      for (const atributo of node.attributes || []) {
+        if (/^on/i.test(atributo.name) || /href$/i.test(atributo.name)) nomes.push(`@${atributo.name.toLowerCase()}`);
+      }
+    }
+    return nomes;
+  }
+  /** @type {string[]} */
+  const nomes = [];
+  for (const match of String(html).matchAll(/<([a-zA-Z][\w:.-]*)((?:\s[^>]*)?)>/g)) {
+    nomes.push(`<${match[1].toLowerCase()}>`);
+    for (const atributo of String(match[2] || '').matchAll(/([\w:.-]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'`=<>]+))?/g)) {
+      const nome = atributo[1].toLowerCase();
+      if (/^on/.test(nome) || /href$/.test(nome)) nomes.push(`@${nome}`);
+    }
+  }
+  return nomes;
+}
+
+/**
+ * Avisos da figura como a página fiel os compõe (`figure-page.mjs:37-43`):
+ * avisos da cerca, linha em branco e rótulo empilhado (só no SVG), nomes
+ * de sobreposição. O texto do que o sanitizador tirou vai à parte (`removed`),
+ * como no host.
+ * @param {{kind: 'plot' | 'svg', source: string, corpoHtml: string,
+ *   infoDocumento: {plotWarnings: string[], overlaps: string[]},
+ *   ajudantes: {blankLineWarning: (fonte: string) => string, stackedTextWarning: (fonte: string) => string, removedNames: (antes: string[], depois: string[]) => string[]},
+ *   documento?: Document | null}} entrada
+ * @returns {{warnings: string[], removed: string[]}}
+ */
+function montarAvisosFigura({kind, source, corpoHtml, infoDocumento, ajudantes, documento = null}) {
+  const warnings = [...(infoDocumento.plotWarnings || [])];
+  if (kind === 'svg') {
+    const linhaEmBranco = ajudantes.blankLineWarning(source);
+    if (linhaEmBranco) warnings.push(linhaEmBranco);
+    const empilhado = ajudantes.stackedTextWarning(source);
+    if (empilhado) warnings.push(empilhado);
+  }
+  for (const nota of infoDocumento.overlaps || []) warnings.push(nota);
+  const removed = kind === 'svg'
+    ? ajudantes.removedNames(nomesDeHtml(source, documento), nomesDeHtml(corpoHtml, documento))
+    : [];
+  return {warnings, removed};
+}
+
+/* Diálogo de revisão do tutor (B.11 fatia 11, DECISÃO nº 9): porta do host
+   fiel `desk/review-proposal-host.cjs` para o shim. O renderer fiel já tem
+   o diálogo (`#review-dialog`, `openReviewProposal`/`finishProposal` em
+   `src/review.mjs`): aqui mora só a parte do host — uma proposta por vez,
+   prazo que responde `pending` sem fechar o diálogo, gravação só quando
+   `proposalEnters` deixa, e cancelamento por troca de sessão. O executor
+   da mesa chama `propor`; o renderer responde por `responder` (a ponte
+   `desk.reviewProposalRespond` do shim-boot). */
+
+/** @typedef {{cursoId: string, conversaId: string, geracao: number}} EscopoRevisao */
+/** @typedef {{question: string, attempt: string, difficulty: string, errorKind?: string}} CamposProposta */
+
+const PRAZO_PADRAO_MS = 120000;
+const STATUS_DO_RENDERER = new Set(['approved', 'edited', 'discarded', 'busy']);
+const MAX_TURNO_CHARS = 4000;
+const MAX_UNIAO_CHARS = 12000;
+
+/* Os textos são os dos catálogos fiéis (`review.error.*` e
+   `err.bridge.badPayload` em `desk/src/locales/{pt-BR,en}.json`): o host
+   fiel fala pelo `message()` no idioma da UI, e o erro volta ao tutor pelo
+   MCP no mesmo formato. */
+const TEXTOS_REVISAO = {
+  'pt-BR': {
+    'review.error.sessionChanged': 'A sessão mudou; a proposta de revisão não foi gravada.',
+    'review.error.free': 'A aba Livre não tem Caderno.',
+    'review.error.questionRequired': 'Escreva a questão do item para guardar.',
+    'review.error.itemInvalid': 'O cartão ficou sem questão; nada foi gravado.',
+    'review.error.proposalStatus': 'Resposta da proposta inválida: recebido {received}; esperado approved, edited, discarded ou busy.',
+    'err.bridge.badPayload': 'Pedido de {what} inválido: recebido {received}; esperado um objeto JSON.',
+  },
+  en: {
+    'review.error.sessionChanged': 'The session changed; the review proposal was not saved.',
+    'review.error.free': 'The Explore tab has no Notebook.',
+    'review.error.questionRequired': 'Write the question for the item to save it.',
+    'review.error.itemInvalid': 'The card was left without a question; nothing was saved.',
+    'review.error.proposalStatus': 'Invalid proposal answer: received {received}; expected approved, edited, discarded, or busy.',
+    'err.bridge.badPayload': 'Invalid {what} request: received {received}; expected a JSON object.',
+  },
+};
+
+/** @param {string} texto @param {number} limite @returns {string} */
+function primeirosCodePoints(texto, limite) {
+  return [...texto].slice(0, limite).join('');
+}
+
+/** @param {string} texto @param {number} limite @returns {string} */
+function ultimosCodePoints(texto, limite) {
+  const pontos = [...texto];
+  return limite >= pontos.length ? texto : pontos.slice(pontos.length - limite).join('');
+}
+
+/**
+ * Turnos do aluno limitados à comparação do núcleo (o `reviewTurns` fiel):
+ * até cinco, 4.000 caracteres cada, 12.000 na união.
+ * @param {unknown} turnos
+ * @returns {string[]}
+ */
+function turnosLimitados(turnos) {
+  const cortados = (Array.isArray(turnos) ? turnos : [])
+    .filter((turno) => typeof turno === 'string' && turno.trim())
+    .slice(-5)
+    .map((turno) => primeirosCodePoints(turno, MAX_TURNO_CHARS));
+  let orcamento = MAX_UNIAO_CHARS;
+  const mantidos = [];
+  for (let indice = cortados.length - 1; indice >= 0 && orcamento > 0; indice -= 1) {
+    const turno = cortados[indice];
+    const parte = [...turno].length > orcamento ? ultimosCodePoints(turno, orcamento) : turno;
+    mantidos.unshift(parte);
+    orcamento -= [...parte].length;
+  }
+  return mantidos;
+}
+
+/**
+ * @param {{status: string, saved?: boolean, item?: any, reason?: string}} entrada
+ * @returns {{proposed: true, status: string, saved: boolean, item: any, reason?: string}}
+ */
+function resultadoDoAgente({status, saved = false, item = null, reason = ''}) {
+  /** @type {{proposed: true, status: string, saved: boolean, item: any, reason?: string}} */
+  const saida = {proposed: true, status, saved, item};
+  if (reason) saida.reason = reason;
+  return saida;
+}
+
+/** O agente vê nome e página; o caminho fica no arquivo (o `publicItem` fiel). @param {any} item @returns {any} */
+function itemPublico(item) {
+  if (!item) return null;
+  const ref = item.ref || {};
+  return {
+    question: item.question, attempt: item.attempt, difficulty: item.difficulty,
+    errorKind: item.errorKind, ref: {name: ref.name, page: ref.page},
+  };
+}
+
+/**
+ * @param {{
+ *   escopoAtual: () => EscopoRevisao,
+ *   livre?: (escopo: EscopoRevisao) => boolean,
+ *   turnosDoAluno?: (escopo: EscopoRevisao) => Promise<unknown> | unknown,
+ *   normalizarItem: (bruto: any) => any,
+ *   salvarItem: (escopo: EscopoRevisao, item: any) => Promise<unknown>,
+ *   idioma?: () => string,
+ *   nucleoRevisao: {proposalNote: (nota: string, turno: string) => string, proposalEnters: (status: string) => boolean, fitQuestion: (texto: string) => string, fitAttempt: (texto: string) => string, fitDifficulty: (texto: string) => string},
+ *   registrarReal: (nome: string, detalhe: unknown) => void,
+ *   timeoutMs?: number,
+ *   gerarId?: () => string,
+ * }} deps
+ */
+function criarHostRevisao(deps) {
+  /** @type {Map<string, any>} */
+  const pendentes = new Map();
+  /** @type {Set<(carga: any) => void>} */
+  const ouvintesProposta = new Set();
+  /** @type {Set<(carga: any) => void>} */
+  const ouvintesCancelamento = new Set();
+  const prazoMs = Number.isFinite(deps.timeoutMs) && /** @type {number} */ (deps.timeoutMs) > 0
+    ? /** @type {number} */ (deps.timeoutMs) : PRAZO_PADRAO_MS;
+  const gerarId = deps.gerarId || (() => (
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID() : `revisao-${Date.now().toString(36)}-${pendentes.size}`
+  ));
+
+  /** @param {string} chave @param {Record<string, string>} [variaveis] @returns {string} */
+  function texto(chave, variaveis = {}) {
+    const idioma = deps.idioma?.() === 'en' ? 'en' : 'pt-BR';
+    const modelo = TEXTOS_REVISAO[idioma][chave] || TEXTOS_REVISAO['pt-BR'][chave] || chave;
+    return modelo.replace(/\{(\w+)\}/g, (_match, nome) => String(variaveis[nome] ?? `{${nome}}`));
+  }
+
+  /** @returns {EscopoRevisao} */
+  function escopoAtual() {
+    const bruto = deps.escopoAtual() || {};
+    return {
+      cursoId: String(bruto.cursoId || ''),
+      conversaId: String(bruto.conversaId || ''),
+      geracao: Number(bruto.geracao) || 0,
+    };
+  }
+
+  /** @param {EscopoRevisao} escopo @returns {boolean} */
+  function escopoVigente(escopo) {
+    const atual = escopoAtual();
+    return escopo.cursoId === atual.cursoId && escopo.conversaId === atual.conversaId && escopo.geracao === atual.geracao;
+  }
+
+  /** @param {any} job @param {any} resultado */
+  function responderAgente(job, resultado) {
+    if (job.timer) clearTimeout(job.timer);
+    if (job.respondida) return;
+    job.respondida = true;
+    job.resolver(resultado);
+  }
+
+  /** @param {string} id @param {any} resultado @returns {boolean} */
+  function liquidar(id, resultado) {
+    const job = pendentes.get(id);
+    if (!job) return false;
+    pendentes.delete(id);
+    responderAgente(job, resultado);
+    return true;
+  }
+
+  /** Prazo/turno abortado: responde ao tutor sem fechar o diálogo (o fiel). @param {string} id @param {string} motivo */
+  function desanexar(id, motivo) {
+    const job = pendentes.get(id);
+    if (job) responderAgente(job, resultadoDoAgente({status: 'pending', reason: motivo}));
+  }
+
+  /** Cancela com aviso ao renderer antes da liquidação (o `close` do diálogo é síncrono no fiel). @param {string} id @param {string} motivo */
+  function cancelar(id, motivo) {
+    if (!pendentes.has(id)) return;
+    for (const fn of ouvintesCancelamento) {
+      try { fn({id, reason: motivo}); } catch { /* ouvinte não derruba o host */ }
+    }
+    liquidar(id, resultadoDoAgente({status: 'pending', reason: motivo}));
+  }
+
+  /**
+   * Versão dos campos do modelo (o `proposalFields` fiel): a pergunta vai
+   * intacta; tentativa e dificuldade só passam se forem fala do aluno.
+   * @param {any} bruto @param {unknown} turnos
+   * @returns {CamposProposta}
+   */
+  function camposDaProposta(bruto, turnos) {
+    if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) {
+      throw new Error(texto('err.bridge.badPayload', {what: 'review-proposal', received: descreverRecebido(bruto)}));
+    }
+    const fronteira = (/** @type {unknown} */ valor) => (typeof valor === 'string' ? valor.normalize('NFC').trim() : '');
+    const nucleo = deps.nucleoRevisao;
+    const question = nucleo.fitQuestion(fronteira(bruto.question));
+    if (!question) throw new Error(texto('review.error.questionRequired'));
+    const revisados = turnosLimitados(turnos);
+    /** @param {string} nota @param {(texto: string) => string} encaixe @returns {string} */
+    const notaDosTurnos = (nota, encaixe) => {
+      const cortada = encaixe(nota);
+      for (const turno of revisados) {
+        const achada = nucleo.proposalNote(cortada, turno);
+        if (achada) return achada;
+      }
+      return '';
+    };
+    const attempt = notaDosTurnos(fronteira(bruto.attempt), nucleo.fitAttempt);
+    const difficulty = notaDosTurnos(fronteira(bruto.difficulty), nucleo.fitDifficulty);
+    if (typeof bruto.attempt === 'string' && bruto.attempt.trim() && !attempt) {
+      deps.registrarReal('mesa.proporRevisao', 'tentativa proposta não é fala do aluno e foi descartada');
+    }
+    if (typeof bruto.difficulty === 'string' && bruto.difficulty.trim() && !difficulty) {
+      deps.registrarReal('mesa.proporRevisao', 'dificuldade proposta não é fala do aluno e foi descartada');
+    }
+    return {
+      question, attempt, difficulty,
+      errorKind: typeof bruto.errorKind === 'string' ? bruto.errorKind : undefined,
+    };
+  }
+
+  /**
+   * Abre o diálogo para o aluno e espera a decisão (o `propose` fiel).
+   * Os turnos do aluno vêm de fora e podem demorar (B16): a falha entra no
+   * log nomeada e a proposta segue com a lista vazia, como na dúvida do
+   * fiel. O prazo e o `watchAbort` só começam DEPOIS da entrega (B12): sem
+   * isso, um prazo vencido durante a busca de turnos respondia `pending`
+   * e o diálogo abria fantasma. Sessão trocada durante a busca devolve
+   * `pending`/`session` sem entregar nada; sem ouvinte que receba a
+   * entrega, `pending`/`window` imediato (B13).
+   * @param {any} bruto
+   * @param {{signal?: AbortSignal}} [opcoes] o cancelamento do cliente MCP (B10)
+   * @returns {Promise<any>} o payload que volta ao MCP `mesa`
+   */
+  async function propor(bruto, opcoes = {}) {
+    const escopo = escopoAtual();
+    if (!escopoVigente(escopo)) throw new Error(texto('review.error.sessionChanged'));
+    if (deps.livre?.(escopo)) throw new Error(texto('review.error.free'));
+    if (pendentes.size) return resultadoDoAgente({status: 'busy', reason: 'open'});
+    let turnos = [];
+    try {
+      turnos = deps.turnosDoAluno ? await deps.turnosDoAluno(escopo) : [];
+    } catch (erro) {
+      deps.registrarReal('mesa.proporRevisao', `turnos do aluno indisponíveis: ${erro instanceof Error ? erro.message : String(erro)}`);
+      turnos = [];
+    }
+    /** @type {CamposProposta} */
+    let campos;
+    try {
+      campos = camposDaProposta(bruto, turnos);
+    } catch (erro) {
+      deps.registrarReal('mesa.proporRevisao', `proposta recusada: ${erro instanceof Error ? erro.message : String(erro)}`);
+      throw erro;
+    }
+    if (opcoes.signal?.aborted) return resultadoDoAgente({status: 'pending', reason: 'cancelled'});
+    if (!escopoVigente(escopo)) return resultadoDoAgente({status: 'pending', reason: 'session'});
+    if (pendentes.size) return resultadoDoAgente({status: 'busy', reason: 'open'});
+    const id = gerarId();
+    /** @type {(resultado: any) => void} */
+    let resolver = () => {};
+    const feito = new Promise((resolve) => { resolver = resolve; });
+    /** @type {any} */
+    const job = {resolver, escopo, timer: null, respondida: false};
+    pendentes.set(id, job);
+    const carga = {id, ...campos};
+    let entregues = 0;
+    for (const fn of ouvintesProposta) {
+      try { fn(carga); entregues += 1; } catch { /* ouvinte não derruba o host */ }
+    }
+    if (!entregues) {
+      liquidar(id, resultadoDoAgente({status: 'pending', reason: 'window'}));
+      return feito;
+    }
+    deps.registrarReal('mesa.proporRevisao', `diálogo aberto id=${id}`);
+    /* Um cancelamento durante a entrega já liquidou: não abre prazo. */
+    if (!pendentes.has(id) || job.respondida) return feito;
+    job.timer = setTimeout(() => desanexar(id, 'timeout'), prazoMs);
+    if (job.timer && typeof job.timer.unref === 'function') job.timer.unref();
+    if (opcoes.signal) {
+      opcoes.signal.addEventListener('abort', () => desanexar(id, 'cancelled'), {once: true});
+    }
+    return feito;
+  }
+
+  /**
+   * A resposta do renderer (`approved`/`edited`/`discarded`/`busy`).
+   * Aprovar/editar grava de verdade; descartar não grava nada.
+   * @param {any} carga
+   * @returns {Promise<any>}
+   */
+  async function responder(carga) {
+    const id = typeof carga?.id === 'string' ? carga.id : '';
+    const job = pendentes.get(id);
+    if (!job) return {ok: false, stale: true};
+    const status = typeof carga.status === 'string' ? carga.status : '';
+    if (!STATUS_DO_RENDERER.has(status)) {
+      liquidar(id, resultadoDoAgente({status: 'discarded', reason: 'status'}));
+      return {ok: false, error: texto('review.error.proposalStatus', {received: status || 'vazio'})};
+    }
+    if (!escopoVigente(job.escopo)) {
+      liquidar(id, resultadoDoAgente({status: 'pending', reason: 'session'}));
+      return {ok: false, stale: true};
+    }
+    if (!deps.nucleoRevisao.proposalEnters(status)) {
+      const agente = resultadoDoAgente({status, reason: status === 'busy' ? 'open' : ''});
+      liquidar(id, agente);
+      return {ok: true, ...agente};
+    }
+    const item = deps.normalizarItem(carga.item);
+    if (!item) {
+      liquidar(id, resultadoDoAgente({status: 'discarded', reason: 'invalid'}));
+      deps.registrarReal('mesa.proporRevisao', 'resposta sem questão válida: nada gravado');
+      return {ok: false, error: texto('review.error.itemInvalid')};
+    }
+    /* B11: o retorno do save é a lista do caderno — o `finishProposal` do
+       renderer consome `result.items` para refrescar a janela. */
+    let items;
+    try {
+      items = await deps.salvarItem(job.escopo, item);
+    } catch (erro) {
+      liquidar(id, resultadoDoAgente({status: 'discarded', reason: 'save'}));
+      return {ok: false, error: erro instanceof Error ? erro.message : String(erro)};
+    }
+    const agente = resultadoDoAgente({status, saved: true, item: itemPublico(item)});
+    liquidar(id, agente);
+    deps.registrarReal('mesa.proporRevisao', `card gravado status=${status}`);
+    return {ok: true, ...agente, items};
+  }
+
+  /** Cancela todas as propostas vivas (troca de sessão: motivo `session`). @param {string} motivo */
+  function cancelarTudo(motivo) {
+    for (const id of [...pendentes.keys()]) cancelar(id, motivo);
+  }
+
+  return {
+    propor,
+    responder,
+    cancelarTudo,
+    /** @param {(carga: any) => void} fn @returns {() => void} */
+    aoPropor(fn) {
+      ouvintesProposta.add(fn);
+      return () => { ouvintesProposta.delete(fn); };
+    },
+    /** @param {(carga: any) => void} fn @returns {() => void} */
+    aoCancelar(fn) {
+      ouvintesCancelamento.add(fn);
+      return () => { ouvintesCancelamento.delete(fn); };
+    },
+    /** @returns {number} propostas vivas (ainda sem liquidação) */
+    pendentesCount: () => pendentes.size,
   };
 }
 
@@ -10630,6 +11614,8 @@ function palpiteModoBarra(plataforma) {
    ~/Library/Caches/summa-nativo/casca-b1 (comandos casca_* no Rust); o PDF
    de partida vem de SUMMA_NATIVO_CASCA_PDF ou --pdf na config do Rust. */
 const invoke = (comando, args) => window.__TAURI_INTERNALS__.invoke(comando, args || {});
+/* B.11 fatia 11: impressão PNG do executor (nº 6), figura do plot (nº 8) e
+   diálogo de revisão (nº 9) — três shims irmãos embutidos no bloco clássico. */
 
 const parametros = new URLSearchParams(location.search);
 let idioma = parametros.get('lang') === 'en' ? 'en' : 'pt-BR';
@@ -10926,10 +11912,14 @@ let sessaoAtualVar = {
   origin: 'mesa', model: '',
 };
 
+/** Geração do escopo de revisão (B14): avança a cada troca de sessão. */
+let geracaoRevisao = 0;
+
 /** @param {any} descritor o descritor público vindo da loja de sessões */
 function trocarSessaoAtual(descritor) {
   if (descritor && typeof descritor.id === 'string' && descritor.id) {
     sessaoAtualVar = {...sessaoAtualVar, ...descritor};
+    geracaoRevisao += 1;
   }
 }
 
@@ -11419,6 +12409,19 @@ function sessaoB7() {
   return tutorLigado() ? sessaoAtualVar.path : (typeof estadoEmMemoria.session === 'string' && estadoEmMemoria.session ? estadoEmMemoria.session : 'sessao-b7');
 }
 
+/* O curso único do porte sintético (B14): a fonte única do `cursoId` do
+   escopo de revisão e do estudo — quando o porte tiver mais de um curso,
+   é aqui que o valor passa a vir do estado. */
+/** @returns {{id: string, name: string, pastaCurso: string}} */
+function cursoAtualB7() {
+  return {id: 'curso-b1', name: 'Estudo (B.1)', pastaCurso: ''};
+}
+
+/** O escopo vivo da proposta de revisão (`captureActivityScope` fiel). */
+function escopoRevisaoAtual() {
+  return {cursoId: cursoAtualB7().id, conversaId: sessaoB7(), geracao: geracaoRevisao};
+}
+
 function nucleosB7() {
   return globalThis.__summaB7 || {nucleos: {}, ajudantes: {}};
 }
@@ -11446,7 +12449,7 @@ function obterEstudoB7() {
        (`exam.round.noHints` dos locales fiéis). */
     textoSemDicas: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en'
       ? 'No hints until you submit' : 'Sem dicas até você entregar'),
-    cursoAtual: () => ({id: 'curso-b1', name: 'Estudo (B.1)', pastaCurso: ''}),
+    cursoAtual: cursoAtualB7,
     sessaoAtual: () => ({sessionId: sessaoB7(), conversationId: sessaoB7()}),
     planoAtual: () => estadoEmMemoria.studyPlan || {tasks: [], notes: '', exams: [], examDismissedOn: ''},
     pdfPartida: () => configCasca?.pdf || '',
@@ -11536,17 +12539,111 @@ function obterLivrosB7() {
 let medidorPrevia = null;
 
 function obterMedidorPrevia() {
+  /* Costura de teste (B.11 fatia 11): o teste Node injeta um medidor falso
+     com este nome antes de importar o shim — em produção nunca existe. */
+  if (/** @type {any} */ (globalThis).__summaMedidorPrevia) return /** @type {any} */ (globalThis).__summaMedidorPrevia;
   if (medidorPrevia) return medidorPrevia;
   const {ajudantes} = nucleosB7();
   medidorPrevia = criarMedidorDePrevia({
-    montarDocumento: (spec) => montarDocumentoAtividade(
+    /* B.11 fatia 11: o tema do pedido (`dark`/`light`) monta medição e
+       impressão com os mesmos bytes; sem tema, o `system` de antes. */
+    montarDocumento: (spec, tema) => montarDocumentoAtividade(
       normalizarSpecAtividade(spec),
-      {id: 'previa-medicao', version: 1, hash: 'medicao'},
-      ajudantes.documentThemeCss('system', 'graphite'),
+      {id: 'previa-medicao', version: 1, hash: 'medicao', theme: tema || 'system'},
+      ajudantes.documentThemeCss(tema || 'system', 'graphite'),
     ),
+    /* Variante estática para a impressão da prévia (iframe srcdoc da
+       impressora, onde script inline não roda no WebKit). */
+    montarDocumentoEstatico: (spec, tema) => montarDocumentoAtividade(
+      normalizarSpecAtividade(spec),
+      {id: 'previa-impressao', version: 1, hash: 'impressao', theme: tema || 'system'},
+      ajudantes.documentThemeCss(tema || 'system', 'graphite'),
+      {estatico: true},
+    ),
+    /* Prévia viva pelo protocolo mesa-activity: (o srcdoc herda o CSP da
+       casca e o filho não executa script nenhum no WebKit — medido). */
+    gravarDocumento: (id, versao, html) => invoke('casca_atividade_doc_gravar', {id, versao, html}),
     registrarReal,
   });
   return medidorPrevia;
+}
+
+/* Impressora PNG do executor (DECISÃO nº 6): iframe próprio, fora do
+   medidor. A costura `__summaImpressora` é o falso nomeado dos testes. */
+/** @type {any} */
+let impressoraMesa = null;
+/** @returns {{imprimir: (documentoHtml: string, alvo: any) => Promise<any>}} */
+function obterImpressora() {
+  if (/** @type {any} */ (globalThis).__summaImpressora) return /** @type {any} */ (globalThis).__summaImpressora;
+  if (!impressoraMesa) {
+    impressoraMesa = criarImpressora({
+      documentoRef: typeof document !== 'undefined' ? document : null,
+      registrarReal,
+      capturar: (svgTextoPrint, larguraPrint, alturaPrint) => invoke('casca_mesa_imprimir', {svg: svgTextoPrint, largura: larguraPrint, altura: alturaPrint}),
+    });
+  }
+  return impressoraMesa;
+}
+
+/* Host do diálogo de revisão (DECISÃO nº 9): uma proposta por vez, prazo
+   de 120 s que responde `pending` sem fechar o diálogo — o espelho fiel
+   de `review-proposal-host.cjs`, com a loja do estudo B.7 por baixo. */
+/** @type {any} */
+let hostRevisao = null;
+/** @returns {any} */
+function obterHostRevisao() {
+  if (hostRevisao) return hostRevisao;
+  const estudo = obterEstudoB7();
+  const {ajudantes} = nucleosB7();
+  hostRevisao = criarHostRevisao({
+    /* B14: o escopo vivo (curso × conversa × geração) — o 'curso-b1' solto
+       de antes nunca mudava, então a troca de sessão não era detectada. */
+    escopoAtual: escopoRevisaoAtual,
+    livre: () => ehSessaoLivre(),
+    /* B17: os textos do host no idioma da UI, como o `message()` fiel. */
+    idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
+    /* As falas do aluno da conversa atual (`studentTurns` fiel): o
+       histórico do serve convertido, só os turnos `user`. O porte não tem
+       loja em memória dessas falas — a busca é a do serve, escopada pela
+       sessão corrente; a falha é nomeada pelo host (B16). */
+    turnosDoAluno: async () => {
+      const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(sessaoAtualVar.id)}/message?limit=100`);
+      const mensagens = converterHistoricoTutor(resposta.payload);
+      /** @type {string[]} */
+      const falas = [];
+      for (const mensagem of /** @type {any[]} */ (mensagens)) {
+        if (mensagem?.role !== 'user') continue;
+        const texto = (Array.isArray(mensagem.content) ? mensagem.content : [])
+          .filter((/** @type {any} */ parte) => parte?.type === 'text')
+          .map((/** @type {any} */ parte) => String(parte.text))
+          .join('');
+        if (texto.trim()) falas.push(texto);
+      }
+      return falas;
+    },
+    normalizarItem: (/** @type {any} */ bruto) => estudo.normalizarItemReview(bruto),
+    /* B11: grava e devolve a lista do caderno (o `items` do fiel). */
+    salvarItem: (/** @type {any} */ escopo, /** @type {any} */ item) => estudo.salvarItemReview(escopo.cursoId, item),
+    nucleoRevisao: nucleosB7().nucleos.review,
+    registrarReal,
+  });
+  hostRevisao.aoPropor((/** @type {any} */ carga) => dispararOuvintes('onReviewProposal', carga));
+  hostRevisao.aoCancelar((/** @type {any} */ carga) => dispararOuvintes('onReviewProposalCancel', carga));
+  return hostRevisao;
+}
+
+/* B10: AbortControllers dos pedidos de revisão em voo, por id do pedido
+   da ponte. O Rust emite `casca-mesa-cancelar` quando o socket do cliente
+   MCP cai; abortar aqui desanexa a proposta no host (o diálogo fica). */
+/** @type {Map<string, AbortController>} */
+const controladoresRevisao = new Map();
+
+/** Aba Livre / perfil convidado: sem Caderno, o host fiel recusa (nº 9). @returns {boolean} */
+function ehSessaoLivre() {
+  const estado = /** @type {any} */ (estadoEmMemoria || {});
+  return estado.freeChat === true || estado.guestProfile === true
+    || String(sessaoB7()).includes('::free')
+    || configCasca?.desk?.studyContext === false;
 }
 
 /**
@@ -11594,16 +12691,39 @@ async function executarPedidoMesa(pedido) {
     return {suggested: true, id: nota?.id || '', title: pedido.titulo || ''};
   }
   if (pedido.kind === 'activity-preview') {
-    const medido = await obterMedidorPrevia().medir(specPlano());
-    const mensagens = (medido.errors || []).map((/** @type {any} */ erro) => ({
-      level: 'error', text: typeof erro === 'string' ? erro : String(erro?.message || erro),
-    }));
+    /* B.11 fatia 11 (#6): o medidor mede altura e erros; a impressão do PNG
+       é da impressora escondida, fora do medidor — como a `capturePage` da
+       janela oculta fiel. Sem impressão, o erro sobe (nunca o texto calado
+       sem imagem que a 1.5.3 só devolve quando não tem print). */
+    const temaPrevia = pedido.theme === 'escuro' || pedido.theme === 'dark' ? 'dark' : pedido.theme === 'claro' || pedido.theme === 'light' ? 'light' : undefined;
+    /* B5: a largura útil do pedido (`cleanWidth` fiel: 240–1.600, senão a
+       coluna de 360) vale para medir E imprimir — antes media a 760 px
+       fixos e imprimia noutra largura. */
+    const larguraNumero = Math.round(Number(pedido.width));
+    const larguraPrevia = Number.isFinite(larguraNumero) && larguraNumero > 0
+      ? Math.min(1600, Math.max(240, larguraNumero)) : 360;
+    const temaTexto = temaPrevia === 'dark' ? 'escuro' : 'claro';
+    const medidor = obterMedidorPrevia();
+    const medido = await medidor.medir(specPlano(), temaPrevia, larguraPrevia);
+    /* B7: o console completo do runtime (o `consoleOf` fiel); o fallback
+       mantém a costura dos falsos antigos, que só devolviam `errors`. */
+    const mensagens = Array.isArray(medido.consoleMessages)
+      ? medido.consoleMessages
+      : (medido.errors || []).map((/** @type {any} */ erro) => ({
+        level: 'error', text: typeof erro === 'string' ? erro : String(erro?.message || erro),
+      }));
+    const alturaPrevia = Math.min(4000, Math.max(48, Number(medido.height) || 48));
+    const impresso = await obterImpressora().imprimir(medidor.montarDocumentoEstatico(specPlano(), temaPrevia), {
+      largura: larguraPrevia, altura: alturaPrevia, tema: temaTexto,
+    });
     const resultado = {
-      previewed: true, previaId: medido.previaId, width: Number(pedido.width) || 760,
-      theme: pedido.theme === 'escuro' ? 'escuro' : 'claro',
+      previewed: true, previaId: medido.previaId, width: larguraPrevia,
+      theme: temaTexto, capturedHeight: alturaPrevia,
       contentHeight: Number(medido.height) || 0, consoleMessages: mensagens,
+      /* C3: o screenshot carrega o tamanho, como o do host fiel. */
+      screenshot: {data: impresso.data, mimeType: impresso.mimeType, width: impresso.width, height: impresso.height},
     };
-    if (!mensagens.length) {
+    if (!mensagens.some((/** @type {any} */ m) => m.level === 'error') && !(medido.errors || []).length) {
       try {
         const escopo = await cartao.metodos.activityScope();
         const publicado = await cartao.activityPublishPreview({
@@ -11635,6 +12755,9 @@ async function executarPedidoMesa(pedido) {
     throw new Error('criar_peca indisponível na casca: o runtime de peças (roteiro) não foi portado (DECISÃO B.11 nº 7).');
   }
   if (pedido.kind === 'piece-inspect') {
+    /* Limite nº 7 (fatias 12): sem o runtime de peças não há quadros para
+       imprimir — o aviso bloqueante segue fiel e sem screenshot, como no
+       `capture: false` do host. A impressão da peça entra com o runtime. */
     return {
       viewed: true, passos: 0,
       avisos: [{texto: 'A inspeção de peça não roda na casca: o runtime de peças não foi portado (DECISÃO B.11 nº 7).', bloqueante: true, passos: []}],
@@ -11642,21 +12765,97 @@ async function executarPedidoMesa(pedido) {
     };
   }
   if (pedido.kind === 'figure-inspect') {
-    const avisos = [];
-    let svgs = 0;
-    if (plano.kind === 'plot') {
-      avisos.push('O gráfico plot não foi renderizado: o desenho exigiria o runtime de figuras da 1.5.3, fora do medidor da casca (DECISÃO B.11 nº 8).');
-    } else if (typeof plano.source === 'string' && plano.source.trim()) {
-      const medido = await obterMedidorPrevia().medir({title: 'figura', objective: '', alternativeMarkdown: 'figura', html: plano.source, css: '', js: ''});
-      svgs = (medido.errors || []).length ? 0 : 1;
-      for (const erro of medido.errors || []) avisos.push(typeof erro === 'string' ? erro : String(erro?.message || erro));
-      return {viewed: true, width: Number(plano.width) || 560, theme: plano.theme === 'escuro' ? 'escuro' : 'claro', contentHeight: Number(medido.height) || 0, plots: 0, svgs, warnings: avisos, removed: []};
+    /* B.11 fatia 11 (#8): a figura sai pelo markup do chat fiel — a cerca
+       `plot` é desenhada pelo renderer (`--fg`/`plot-figure`), medida no
+       documento montado e impressa em PNG (#6). O tipo vem em `cardKind`:
+       o Rust grava a rota em `kind` e o `plot`/`svg` do modelo em
+       `cardKind` (o `plano` perde os dois). */
+    const {ajudantes} = nucleosB7();
+    const pedidoFigura = validarPedidoFigura({...plano, kind: pedido.cardKind || plano.kind});
+    const markupFigura = /** @type {any} */ (globalThis).__summaFigura?.markup;
+    if (typeof markupFigura !== 'function') {
+      throw new Error('ver_figura indisponível: o markup do chat ainda não montou (renderer da casca não terminou o boot).');
     }
-    return {viewed: true, width: Number(plano.width) || 560, theme: plano.theme === 'escuro' ? 'escuro' : 'claro', contentHeight: 0, plots: 0, svgs, warnings: avisos, removed: []};
+    const corpoFigura = montarCorpoFigura(pedidoFigura.kind, pedidoFigura.source, {
+      markup: markupFigura, figureMarkdown: ajudantes.figureMarkdown,
+    });
+    const temaFigura = pedidoFigura.theme === 'escuro' ? 'dark' : 'light';
+    /* B4: o documento da figura não passa pelos tetos de cartão — um corpo
+       só de `.plot-warning` (plot inválido) monta e imprime o aviso. */
+    /* Documento ESTÁTICO: a medição lê o DOM sob srcdoc, onde o WebKit não
+       executa script inline (a inserção por script deixaria a raiz vazia). */
+    const documentoFigura = montarDocumentoFigura(
+      corpoFigura, temaFigura,
+      (specF, metaF, cssF) => montarDocumentoAtividade(specF, metaF, cssF, {estatico: true}),
+      ajudantes.documentThemeCss(temaFigura, 'graphite'),
+    );
+    /* A medição é a leitura preferida; falhou (ou voltou com erros), as
+       contagens e os avisos saem do corpo impresso — nunca do nada. */
+    const doCorpo = contagensDoCorpo(corpoFigura);
+    /** @type {any} */
+    let medidoFigura = null;
+    try {
+      medidoFigura = await obterMedidorPrevia().medirDocumento(documentoFigura, {
+        largura: pedidoFigura.width,
+        sobreposicoes: (/** @type {any} */ svg) => {
+          try { return ajudantes.overlapReport?.(svg) || []; } catch { return []; }
+        },
+      });
+      if ((medidoFigura.errors || []).length) medidoFigura = null;
+    } catch (erro) {
+      registrarReal('mesaFigura', `medição da figura falhou, contagens do corpo: ${erro instanceof Error ? erro.message : String(erro)}`);
+      medidoFigura = null;
+    }
+    const {warnings, removed} = montarAvisosFigura({
+      kind: pedidoFigura.kind, source: pedidoFigura.source, corpoHtml: corpoFigura,
+      infoDocumento: {
+        plotWarnings: medidoFigura ? medidoFigura.plotWarnings : doCorpo.plotWarnings,
+        overlaps: medidoFigura ? medidoFigura.overlaps : [],
+      },
+      ajudantes,
+      documento: typeof document !== 'undefined' ? document : null,
+    });
+    const alturaFigura = Math.min(4000, Math.max(48, Number(medidoFigura?.height) || 48));
+    /* B1/B4: a impressão é do documento inteiro (aviso incluso); se ela
+       falhar, avisos e removidos voltam com o erro nomeado — o texto
+       nunca sai calado no lugar da imagem que a 1.5.3 tentou imprimir. */
+    /** @type {any} */
+    let impressoFigura = null;
+    let erroImpressao = '';
+    try {
+      impressoFigura = await obterImpressora().imprimir(documentoFigura, {
+        largura: pedidoFigura.width, altura: alturaFigura, tema: pedidoFigura.theme, figura: true,
+      });
+    } catch (erro) {
+      erroImpressao = erro instanceof Error ? erro.message : String(erro);
+      registrarReal('mesaFigura', `impressão da figura falhou: ${erroImpressao}`);
+    }
+    return {
+      viewed: true, width: pedidoFigura.width, theme: pedidoFigura.theme,
+      contentHeight: Number(medidoFigura?.height) || 0,
+      plots: medidoFigura ? medidoFigura.plots : doCorpo.plots,
+      svgs: medidoFigura ? medidoFigura.svgs : doCorpo.svgs,
+      warnings, removed,
+      ...(impressoFigura
+        ? {screenshot: {data: impressoFigura.data, mimeType: impressoFigura.mimeType, width: impressoFigura.width, height: impressoFigura.height}}
+        : {printError: erroImpressao}),
+    };
   }
   if (pedido.kind === 'review-proposal') {
-    registrarReal('mesa.proporRevisao', 'diálogo de revisão não abre na casca; proposta fica pendente (DECISÃO B.11 nº 9)');
-    return {proposed: true, status: 'pending', saved: false, item: null, reason: 'timeout'};
+    /* B.11 fatia 11 (#9): o diálogo fiel abre e espera a decisão do aluno —
+       aprovar grava o pendente de verdade, cancelar/prazo não grava.
+       B10: o cliente MCP que cai no meio aborta o `signal` — o host
+       desanexa (`pending`/`cancelled`) e o diálogo segue aberto. */
+    const controlador = new AbortController();
+    controladoresRevisao.set(String(pedido.id), controlador);
+    try {
+      return await obterHostRevisao().propor({
+        question: plano.question, attempt: plano.attempt,
+        difficulty: plano.difficulty, errorKind: plano.errorKind,
+      }, {signal: controlador.signal});
+    } finally {
+      controladoresRevisao.delete(String(pedido.id));
+    }
   }
   if (pedido.kind === 'pdf-page') {
     const livros = obterLivrosB7();
@@ -12290,10 +13489,28 @@ for (const nomeSessao of ['newSession', 'openSession']) {
   if (typeof original === 'function') {
     deskReal[/** @type {any} */ (nomeSessao)] = async (/** @type {any[]} */ ...argumentos) => {
       lateral.suspender();
+      /* B.11 fatia 11 (#9): trocar de conversa cancela a proposta de
+         revisão aberta (o `closeAll` fiel por `session`): o tutor recebe
+         `pending`/`session` e o diálogo fecha sem gravar. B14: a geração
+         avança junto — proposta da sessão velha não grava na nova. */
+      geracaoRevisao += 1;
+      if (hostRevisao) hostRevisao.cancelarTudo('session');
       return original(...argumentos);
     };
   }
 }
+
+/* B.11 fatia 11 (#9): os canais do diálogo no `desk` do renderer fiel
+   (`mountReviewBoot` escuta `onReviewProposal`/`onReviewProposalCancel`;
+   `finishProposal` responde por `reviewProposalRespond`). A resposta vai
+   ao host de revisão acima — substitui o delegado do estudo B.7, que
+   esperava `accepted`/`rejected` do preload antigo. */
+deskReal.onReviewProposal = registrarOuvinteReal('onReviewProposal');
+deskReal.onReviewProposalCancel = registrarOuvinteReal('onReviewProposalCancel');
+deskReal.reviewProposalRespond = async (/** @type {any} */ carga) => {
+  registrarReal('desk.reviewProposalRespond', String(carga?.status || 'sem status'));
+  return await obterHostRevisao().responder(carga);
+};
 
 /** @returns {any} */
 function stubPrimeiraAbertura() {
@@ -12342,6 +13559,16 @@ for (const [eventoTauri, canalDesk] of [
    chegam do Rust pelos mesmos canais de evento do menu. */
 escutarEventoTauri('casca-update-progress', (carga) => dispararOuvintes('onUpdateProgress', carga));
 escutarEventoTauri('casca-save-flush', () => void descarregarEFechar());
+/* B10: o cliente MCP caiu com a proposta aberta — aborta o pedido (o host
+   responde `pending`/`cancelled` ao tutor e o diálogo segue aberto). */
+escutarEventoTauri('casca-mesa-cancelar', (/** @type {any} */ carga) => {
+  const id = typeof carga?.id === 'string' ? carga.id : '';
+  const controlador = controladoresRevisao.get(id);
+  if (controlador) {
+    registrarReal('mesaCancelar', `pedido ${id} abortado (cliente caiu)`);
+    controlador.abort();
+  }
+});
 for (const canal of ['onGgbOpen', 'onGgbBoard', 'onGgbReady', 'onGgbLoading', 'onMenuCheck', 'onLivrosTutor']) {
   deskReal[canal] = registrarOuvinteReal(canal);
 }
