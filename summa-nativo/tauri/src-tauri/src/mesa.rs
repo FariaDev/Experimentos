@@ -207,12 +207,28 @@ fn analisar_pedido_http(texto: &[u8]) -> Option<(String, String, serde_json::Val
 }
 
 fn responder_http(fluxo: &mut std::net::TcpStream, status: u16, corpo: &serde_json::Value) {
+    /* R1 (revisão final da fatia 11): a espera do pedido põe o socket em
+       não-bloqueante para sondar o cancelamento (`set_nonblocking(true)`
+       em `atender_pedido`) e nunca restaura — um `write_all` aqui voltaria
+       na hora com WouldBlock e truncaria em silêncio payloads grandes
+       (PNG base64 de prévia/figura). Restaurar o bloqueante com teto de
+       escrita e girar até escoar tudo ou o cliente cair de vez. */
+    let _ = fluxo.set_nonblocking(false);
+    let _ = fluxo.set_write_timeout(Some(Duration::from_secs(30)));
     let texto = corpo.to_string();
     let resposta = format!(
         "HTTP/1.1 {status} Resposta\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{texto}",
         texto.len()
     );
-    let _ = fluxo.write_all(resposta.as_bytes());
+    let mut resto = resposta.as_bytes();
+    while !resto.is_empty() {
+        match fluxo.write(resto) {
+            Ok(0) => break,
+            Ok(n) => resto = &resto[n..],
+            Err(ref erro) if erro.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(_) => break,
+        }
+    }
 }
 
 /// Lê um pedido HTTP inteiro (cabeça + corpo por `Content-Length`).
@@ -409,6 +425,44 @@ mod test_mesa {
         assert_eq!(prazo_do_pedido("figure-inspect"), Duration::from_secs(35));
         assert_eq!(prazo_do_pedido("activity-preview"), Duration::from_secs(35));
         assert_eq!(prazo_do_pedido("card"), Duration::from_secs(15));
+    }
+
+    #[test]
+    fn resposta_grande_nao_trunca_com_socket_nao_bloqueante_r1() {
+        /* R1: socket em não-bloqueante (como a espera do pedido deixa) e
+           payload maior que o buffer do socket — sem restaurar o modo
+           bloqueante, a escrita voltava WouldBlock e truncava o corpo. */
+        let ouvinte = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let endereco = ouvinte.local_addr().unwrap();
+        let mut cliente = std::net::TcpStream::connect(endereco).unwrap();
+        let (mut servidor, _) = ouvinte.accept().unwrap();
+        servidor.set_nonblocking(true).unwrap();
+        let corpo = serde_json::json!({"data": "x".repeat(4 * 1024 * 1024)});
+        responder_http(&mut servidor, 200, &corpo);
+        servidor.shutdown(std::net::Shutdown::Write).unwrap();
+        cliente.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+        let mut lido: Vec<u8> = Vec::new();
+        let mut buf = [0u8; 65536];
+        loop {
+            match cliente.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => lido.extend_from_slice(&buf[..n]),
+                Err(_) => break,
+            }
+        }
+        let texto = String::from_utf8(lido).unwrap();
+        let (cabeca, corpo_txt) = texto.split_once("\r\n\r\n").unwrap();
+        let tamanho: usize = cabeca
+            .lines()
+            .find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().to_string()))
+            .unwrap()
+            .parse()
+            .unwrap();
+        assert_eq!(corpo_txt.len(), tamanho);
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(corpo_txt).unwrap()["data"].as_str().unwrap().len(),
+            4 * 1024 * 1024
+        );
     }
 
     #[test]
