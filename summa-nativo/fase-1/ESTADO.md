@@ -51,12 +51,14 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
 ## Subagente ativo
 
-- B.8 (resto chat/hosts de agente): task
-  `8d9c8271-2e33-4214-ac79-a9b288276048`, a partir de `bf087e5`
-  (worktree própria). Escopo: SSE completo, MCP mesa, anexos,
-  sessões/histórico, retry, compactação com resumo, diálogos,
-  reconexão, steer, onGgbOpen, cardDraft/preview se couberem, e o
-  par escuro do setup virgem; RESULTADO-B8.md.
+- B.8 resto do chat/hosts: MESCLADA (4bafc95+d90361f+9e8a649+
+  bb4a280, merge 4349bde): SSE completo com reconexão, MCP mesa,
+  anexos reais, sessões/biblioteca, retry com revert, compactação
+  com resumo, steer com fila, onGgbOpen, cardDraft e preview;
+  fecha destinos B.3 nº 2,4,5,6,7,8,9,10,11,12,13,17, B.4 nº 8 e
+  B.7 nº 3/6; B.7 nº 4 vira DECISÃO B.8 nº 10 (dono chat/prova).
+  Par escuro do setup virgem entregue (B.6 cobre claro, B.8 escuro).
+  Agente e orquestrador no merge: 105/105, 31+1ignored, 8/8, 3/3.
 - B.7 Livros/estudo/revisão: MESCLADA (263fb9b, merge db33a5b):
   Livros funcional (estante/leitura/índice), Plano/revisões/
   estatísticas, atividades e cards até a persistência, tinta real
