@@ -58,10 +58,14 @@ resto 58).
   leitor real, nos dois temas, lado a lado com a 1.5.3
   (`par-pdf700-*`, `par-busca-*`). Teto de varredura de 400 pp. herdado
   sem mudança = paridade (busca "1/2" nos dois lados; DECISÃO B.2 nº 9).
-- [~] Zoom (menu provado a 120%; Ctrl+roda/atalhos não gestuados),
-  seleção de texto provada ("Citar" existe; enviar ao tutor é a parte
-  de chat), página escura/girar/sumário presentes no menu sem exercício
-  completo. Anotações em tinta: stub nomeado (DECISÃO B.2 nº 4).
+- [x] Zoom por Ctrl+roda e por atalhos (⌘=/⌃−) 100%→120%→100%,
+  página escura (ida e volta), girar 90° e salto pelo
+  sumário/outline (p.1→p.12), exercitados de verdade nos dois lados
+  (1.5.3 isolada × porte Tauri) nos dois temas com capturas
+  antes/depois (B.11 fatia 15; `tauri/capturas-prova-b11f15/`,
+  `tauri/RESULTADO-B11-FATIA15.md`).
+- [~] Seleção de texto provada ("Citar" existe; enviar ao tutor é a
+  parte de chat). Anotações em tinta: stub nomeado (DECISÃO B.2 nº 4).
 - [x] Abrir pelo diálogo nativo do SO (B.6, plugin de diálogo do
   Tauri; painel aberto e fechado com Esc na prova). Fecha a DECISÃO
   B.2 nº 1.
