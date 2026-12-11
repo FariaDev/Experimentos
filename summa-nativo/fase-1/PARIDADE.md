@@ -465,6 +465,17 @@ são trabalho da B.11:
   prova e itens sintéticos — segue pendente. Volta a `[~]` pela
   revisão do Duet de 12:30 UTC: a tela de confirmação é visível e
   não tem par do lado fiel; aguarda o julgamento da DECISÃO nº 12.
+  Fatia 7 da B.11 (branch isolada, sem merge): o par fiel foi produzido
+  dirigindo o diálogo nativo por gestos (foto + clique duplo mirado por
+  pixels na folha "Ir para a pasta" + clique no Open) —
+  `153-b11f7-confirmacao-{claro,escuro}.png` (as fotos do diálogo
+  nativo foram apagadas na revisão: mostravam a pasta Downloads real;
+  a recaptura na pasta sintética falhou — a folha "Ir para a pasta" não
+  confirma com caminho de pasta), com os caminhos que falharam
+  registrados em `tauri/RESULTADO-B11-FATIA7.md` (AX bloqueado
+  por TCC −1743; Enter/Seta/clique único não confirmam a folha). O
+  B7#2 **segue `[~]`**: a evidência está pronta, a saída é o julgamento
+  da nº 12 pelo Duet no MARCO do orquestrador.
 - B7a "vencendo hoje" — **[x]** (fatia 3 da B.11): mesma semente
   sintética dos dois lados (vencimentos −1/0/+1/+3 dias contra
   hoje, `scripts/semente-b11f3.mjs`); 1.5.3 isolada e porte mostram

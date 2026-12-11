@@ -144,7 +144,9 @@ while i < args.count {
         digitarTeclas(args[i + 1])
         i += 2
     case "key":
-        let codigo: CGKeyCode = args[i + 1] == "return" ? 36 : args[i + 1] == "tab" ? 48 : 53
+        // down/up (125/126): setas para a lista de completions da folha
+        // "Ir para a pasta" do NSOpenPanel (B.11 fatia 7).
+        let codigo: CGKeyCode = args[i + 1] == "return" ? 36 : args[i + 1] == "tab" ? 48 : args[i + 1] == "down" ? 125 : args[i + 1] == "up" ? 126 : 53
         CGEvent(keyboardEventSource: nil, virtualKey: codigo, keyDown: true)?.post(tap: .cghidEventTap)
         Thread.sleep(forTimeInterval: 0.05)
         CGEvent(keyboardEventSource: nil, virtualKey: codigo, keyDown: false)?.post(tap: .cghidEventTap)
