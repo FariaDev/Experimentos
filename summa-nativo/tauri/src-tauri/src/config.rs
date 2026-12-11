@@ -1,0 +1,401 @@
+//! Configurações da casca (B.6): o `config.json` isolado que a tela de
+//! Configurações lê e grava, os favoritos do navegador, a listagem de PDFs
+//! da matéria, o host da primeira abertura e os gestos de janela do shim
+//! (título, zoom, selo, link externo e diálogo nativo de arquivo).
+//!
+//! Espelha os hosts fiéis da 1.5.3 (`desk/config.cjs`, `desk/bookmarks.cjs`,
+//! `desk/courses.cjs`, `desk/first-run.cjs`, `desk/executable-host.cjs` e o
+//! gesto de título de `desk/src/state.mjs`): aqui mora só o disco e o
+//! sistema; a forma do config e a decisão de tela seguem no renderer/shim.
+
+use serde::Serialize;
+use serde_json::Value;
+use std::cmp::Ordering;
+use std::path::Path;
+
+/// Teto do `config.json`/`bookmarks.json` gravados pelo shim (1 MB).
+const MAX_JSON_BYTES: usize = 1_000_000;
+/// Teto de arquivos visitados ao varrer a pasta de uma matéria.
+const MAX_VARREDURA: usize = 20_000;
+
+/// Grava `bytes` em `caminho` por arquivo temporário + rename (atômico no
+/// mesmo volume), como o `writeFileAtomic` da 1.5.3.
+pub fn gravar_atomico(caminho: &Path, bytes: &[u8]) -> Result<(), String> {
+    let temporario = caminho.with_extension("tmp-b6");
+    std::fs::write(&temporario, bytes).map_err(|e| {
+        format!(
+            "gravar_atomico: recebido caminho {:?} ({} bytes); esperado escrita aceita em {:?}: {e}",
+            caminho.display(),
+            bytes.len(),
+            temporario.display()
+        )
+    })?;
+    std::fs::rename(&temporario, caminho).map_err(|e| {
+        format!(
+            "gravar_atomico: recebido temporário {:?}; esperado rename para {:?}: {e}",
+            temporario.display(),
+            caminho.display()
+        )
+    })
+}
+
+/// Lê um JSON de objeto de `caminho`; ausente ou inválido vale `None`.
+fn ler_json_objeto(caminho: &Path) -> Option<Value> {
+    let texto = std::fs::read_to_string(caminho).ok()?;
+    serde_json::from_str::<Value>(&texto)
+        .ok()
+        .filter(|v| v.is_object())
+}
+
+/// Valida um JSON de objeto recebido do shim antes de gravar.
+fn validar_json_objeto(texto: &str, comando: &str) -> Result<Value, String> {
+    if texto.len() > MAX_JSON_BYTES {
+        return Err(format!(
+            "{comando}: recebido JSON de {} bytes; esperado no máximo {MAX_JSON_BYTES} bytes.",
+            texto.len()
+        ));
+    }
+    let valor: Value = serde_json::from_str(texto).map_err(|e| {
+        format!("{comando}: recebido JSON inválido ({e}); esperado um objeto JSON.")
+    })?;
+    if !valor.is_object() {
+        return Err(format!(
+            "{comando}: recebido JSON que não é objeto; esperado um objeto JSON."
+        ));
+    }
+    Ok(valor)
+}
+
+/// `config.json` da pasta isolada (o arquivo que a 1.5.3 guarda no
+/// `configDir` e aqui mora no `SUMMA_NATIVO_CASCA_DIR`, nunca o real).
+fn caminho_config(dir: &str) -> std::path::PathBuf {
+    Path::new(dir).join("config.json")
+}
+
+/// O que o `casca_config_ler` devolve: o config cru ou `null`, e se a pasta
+/// de dados (`vaultPath`) existe — a metade disco do `needsSetup` fiel.
+#[derive(Debug, Serialize)]
+pub struct ConfigLida {
+    pub config: Option<Value>,
+    pub existe: bool,
+    pub vault_existe: bool,
+}
+
+#[tauri::command]
+pub fn casca_config_ler(estado: tauri::State<'_, crate::EstadoConfig>) -> ConfigLida {
+    let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
+    let config = ler_json_objeto(&caminho_config(&dir));
+    let vault_existe = config
+        .as_ref()
+        .and_then(|c| c.get("vaultPath"))
+        .and_then(|v| v.as_str())
+        .map(|p| !p.trim().is_empty() && Path::new(p).is_dir())
+        .unwrap_or(false);
+    ConfigLida { existe: config.is_some(), config, vault_existe }
+}
+
+/// Grava o `config.json` isolado (atômico) e devolve o objeto gravado;
+/// a normalização dos campos é do shim, como o `normalize` do host fiel
+/// espelhava o núcleo Bend.
+#[tauri::command]
+pub fn casca_config_gravar(
+    estado: tauri::State<'_, crate::EstadoConfig>,
+    config_json: String,
+) -> Result<Value, String> {
+    let valor = validar_json_objeto(&config_json, "casca_config_gravar")?;
+    let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
+    let texto = serde_json::to_string_pretty(&valor).unwrap_or_default();
+    gravar_atomico(&caminho_config(&dir), texto.as_bytes())?;
+    Ok(valor)
+}
+
+/// `bookmarks.json` isolado (a loja de favoritos por matéria da 1.5.3).
+fn caminho_bookmarks(dir: &str) -> std::path::PathBuf {
+    Path::new(dir).join("bookmarks.json")
+}
+
+#[tauri::command]
+pub fn casca_bookmarks_ler(estado: tauri::State<'_, crate::EstadoConfig>) -> Value {
+    let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
+    ler_json_objeto(&caminho_bookmarks(&dir)).unwrap_or_else(|| serde_json::json!({}))
+}
+
+#[tauri::command]
+pub fn casca_bookmarks_gravar(
+    estado: tauri::State<'_, crate::EstadoConfig>,
+    store_json: String,
+) -> Result<Value, String> {
+    let valor = validar_json_objeto(&store_json, "casca_bookmarks_gravar")?;
+    let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
+    let texto = serde_json::to_string_pretty(&valor).unwrap_or_default();
+    gravar_atomico(&caminho_bookmarks(&dir), texto.as_bytes())?;
+    Ok(valor)
+}
+
+/// Uma entrada da biblioteca da matéria (`courseLibrary` fiel: nome, caminho
+/// absoluto e pasta).
+#[derive(Debug, Clone, Serialize)]
+pub struct EntradaPdf {
+    pub name: String,
+    pub path: String,
+    pub folder: String,
+}
+
+/// Compara dois nomes com os números por valor (`localeCompare` numérico do
+/// host fiel), para "Lista 2" vir antes de "Lista 10".
+fn comparar_natural(a: &str, b: &str) -> Ordering {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    let (mut i, mut j) = (0, 0);
+    while i < a.len() && j < b.len() {
+        if a[i].is_ascii_digit() && b[j].is_ascii_digit() {
+            let (ini, fim_a) = (i, fim_digitos(a, i));
+            let fim_b = fim_digitos(b, j);
+            let na = str::from_utf8(&a[ini..fim_a]).unwrap_or("0").trim_start_matches('0');
+            let nb = str::from_utf8(&b[j..fim_b]).unwrap_or("0").trim_start_matches('0');
+            let ordem = na.len().cmp(&nb.len()).then_with(|| na.cmp(nb));
+            if ordem != Ordering::Equal {
+                return ordem;
+            }
+            i = fim_a;
+            j = fim_b;
+        } else {
+            let ordem = a[i].to_ascii_lowercase().cmp(&b[j].to_ascii_lowercase());
+            if ordem != Ordering::Equal {
+                return ordem;
+            }
+            i += 1;
+            j += 1;
+        }
+    }
+    a.len().cmp(&b.len())
+}
+
+fn fim_digitos(bytes: &[u8], inicio: usize) -> usize {
+    let mut fim = inicio;
+    while fim < bytes.len() && bytes[fim].is_ascii_digit() {
+        fim += 1;
+    }
+    fim
+}
+
+/// Junta os PDFs sob `dir` (recursivo, escondidos fora), em ordem de nome.
+/// Devolve também quantos arquivos regulares ficaram de fora (o `elsewhere`
+/// da primeira abertura conta só o que sobrou da escolha, não isto).
+pub fn listar_pdfs(dir: &Path) -> Vec<EntradaPdf> {
+    let mut achados = Vec::new();
+    visitar(dir, &mut achados);
+    achados.sort_by(|x, y| {
+        comparar_natural(&x.name, &y.name).then_with(|| x.path.cmp(&y.path))
+    });
+    achados
+}
+
+fn visitar(dir: &Path, achados: &mut Vec<EntradaPdf>) {
+    if achados.len() >= MAX_VARREDURA {
+        return;
+    }
+    let Ok(entradas) = std::fs::read_dir(dir) else { return };
+    let mut itens: Vec<_> = entradas.flatten().collect();
+    itens.sort_by_key(|e| e.file_name());
+    for item in itens {
+        let caminho = item.path();
+        let nome = item.file_name().to_string_lossy().into_owned();
+        if nome.starts_with('.') {
+            continue;
+        }
+        if caminho.is_dir() {
+            visitar(&caminho, achados);
+        } else if caminho.extension().is_some_and(|x| x.eq_ignore_ascii_case("pdf")) {
+            let pasta = caminho.parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+            achados.push(EntradaPdf { name: nome, path: caminho.to_string_lossy().into_owned(), folder: pasta });
+        }
+    }
+}
+
+#[tauri::command]
+pub fn casca_listar_pdfs(dir: String) -> Result<Vec<EntradaPdf>, String> {
+    let raiz = Path::new(&dir);
+    if !raiz.is_dir() {
+        return Err(format!(
+            "casca_listar_pdfs: recebido dir {dir:?}; esperado uma pasta existente."
+        ));
+    }
+    Ok(listar_pdfs(raiz))
+}
+
+/// O resumo de uma pasta solta/escolhida na primeira abertura (o
+/// `resolveDrop` fiel): pasta da matéria, quantos PDFs dentro, os primeiros
+/// nomes (com a subpasta quando o nome se repete) e o que ficou de fora.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResolucaoPrimeira {
+    pub folder: String,
+    pub kind: String,
+    pub pdf_count: usize,
+    pub pdf_names: Vec<String>,
+    pub elsewhere: usize,
+}
+
+/// Nomes para mostrar na tela: repetido ganha a subpasta relativa à raiz.
+fn nomes_para_tela(raiz: &Path, pdfs: &[EntradaPdf]) -> Vec<String> {
+    let mut contagem: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    for pdf in pdfs {
+        *contagem.entry(&pdf.name).or_default() += 1;
+    }
+    let mut nomes: Vec<String> = pdfs
+        .iter()
+        .map(|pdf| {
+            if contagem.get(pdf.name.as_str()) == Some(&1) {
+                return pdf.name.clone();
+            }
+            let sub = Path::new(&pdf.folder).strip_prefix(raiz).ok()
+                .filter(|s| !s.as_os_str().is_empty())
+                .map(|s| s.to_string_lossy().replace('\\', "/"));
+            match sub {
+                Some(s) => format!("{s}/{}", pdf.name),
+                None => pdf.name.clone(),
+            }
+        })
+        .collect();
+    nomes.sort_by(|a, b| comparar_natural(a, b));
+    nomes
+}
+
+/// Espelha o `resolveDrop` de `desk/first-run.cjs` sobre caminhos absolutos.
+pub fn resolver_caminhos(brutos: &[String]) -> Result<ResolucaoPrimeira, String> {
+    let mut pastas: Vec<std::path::PathBuf> = Vec::new();
+    let mut pdfs: Vec<std::path::PathBuf> = Vec::new();
+    for bruto in brutos.iter().take(200) {
+        if bruto.trim().is_empty() || bruto.contains('\0') || !Path::new(bruto).is_absolute() {
+            continue;
+        }
+        let caminho = Path::new(bruto);
+        if caminho.is_dir() {
+            pastas.push(caminho.to_path_buf());
+        } else if caminho.is_file() && caminho.extension().is_some_and(|x| x.eq_ignore_ascii_case("pdf")) {
+            pdfs.push(caminho.to_path_buf());
+        }
+    }
+    if let Some(pasta) = pastas.first() {
+        let dentro = listar_pdfs(pasta);
+        let nomes = nomes_para_tela(pasta, &dentro);
+        let fora = pdfs.iter().filter(|p| p.parent() != Some(pasta.as_path())).count();
+        return Ok(ResolucaoPrimeira {
+            folder: pasta.to_string_lossy().into_owned(), kind: "folder".into(),
+            pdf_count: nomes.len(), pdf_names: nomes.iter().take(4).cloned().collect(),
+            elsewhere: pastas.len() - 1 + fora,
+        });
+    }
+    if let Some(primeiro) = pdfs.first() {
+        let pasta = primeiro.parent().unwrap_or(Path::new("")).to_path_buf();
+        let dentro: Vec<&std::path::PathBuf> =
+            pdfs.iter().filter(|p| p.parent() == Some(pasta.as_path())).collect();
+        let mut nomes: Vec<String> =
+            dentro.iter().filter_map(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).collect();
+        nomes.sort_by(|a, b| comparar_natural(a, b));
+        return Ok(ResolucaoPrimeira {
+            folder: pasta.to_string_lossy().into_owned(), kind: "pdfs".into(),
+            pdf_count: dentro.len(), pdf_names: nomes.iter().take(4).cloned().collect(),
+            elsewhere: pdfs.len() - dentro.len(),
+        });
+    }
+    Err("Solte PDFs ou uma pasta de PDFs.".into())
+}
+
+#[tauri::command]
+pub fn casca_primeira_resolver(paths: Vec<String>) -> Result<ResolucaoPrimeira, String> {
+    resolver_caminhos(&paths)
+}
+
+/// Cria a pasta de dados escolhida (só ela) e a devolve; a guarda de "só o
+/// que o diálogo entregou" mora no shim, como o conjunto `handed` do host.
+pub fn preparar_pasta(folder: &str) -> Result<String, String> {
+    let caminho = Path::new(folder);
+    if folder.trim().is_empty() || folder.contains('\0') || !caminho.is_absolute() {
+        return Err("Escolha uma pasta de dados válida.".into());
+    }
+    std::fs::create_dir_all(caminho).map_err(|e| {
+        format!("casca_primeira_preparar: recebido pasta {folder:?}; esperado criação recursiva: {e}")
+    })?;
+    if !caminho.is_dir() {
+        return Err("A pasta de dados escolhida não é uma pasta.".into());
+    }
+    Ok(folder.to_string())
+}
+
+#[tauri::command]
+pub fn casca_primeira_preparar(folder: String) -> Result<String, String> {
+    preparar_pasta(&folder)
+}
+
+/// Sugestões da primeira abertura (`first-run-defaults` fiel): a pasta de
+/// dados configurada ou `~/Documents/Summa` sob o `HOME` vigente, e o cofre
+/// do Obsidian quando ele existe.
+#[derive(Debug, Serialize)]
+pub struct SugestoesPrimeira {
+    #[serde(rename = "dataFolder")]
+    pub data_folder: String,
+    #[serde(rename = "obsidianVault")]
+    pub obsidian_vault: String,
+}
+
+pub fn sugestoes_primeira(config: Option<&Value>) -> SugestoesPrimeira {
+    let casa = std::env::var("HOME").unwrap_or_else(|_| "/tmp".to_string());
+    let configurada = config
+        .and_then(|c| c.get("vaultPath"))
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| s.to_string());
+    let data_folder = configurada.unwrap_or_else(|| format!("{casa}/Documents/Summa"));
+    let caminho_cofre = format!("{casa}/Documents/Obsidian Vault");
+    let cofre = Path::new(&caminho_cofre);
+    SugestoesPrimeira {
+        data_folder,
+        obsidian_vault: if cofre.is_dir() { cofre.to_string_lossy().into_owned() } else { String::new() },
+    }
+}
+
+#[tauri::command]
+pub fn casca_primeira_defaults(
+    estado: tauri::State<'_, crate::EstadoConfig>,
+) -> SugestoesPrimeira {
+    let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
+    sugestoes_primeira(ler_json_objeto(&caminho_config(&dir)).as_ref())
+}
+
+/// O `opencode` achado no caminho desta máquina (o fato `detectedOpenCode`
+/// sem servidor: a casca B.6 não sobe o OpenCode real — ver RESULTADO-B6).
+pub fn opencode_no_caminho() -> String {
+    let mut dirs: Vec<std::path::PathBuf> = Vec::new();
+    if let Ok(path_env) = std::env::var("PATH") {
+        dirs.extend(std::env::split_paths(&path_env));
+    }
+    if let Ok(casa) = std::env::var("HOME") {
+        dirs.push(Path::new(&casa).join(".opencode/bin"));
+    }
+    dirs.push(Path::new("/opt/homebrew/bin").to_path_buf());
+    dirs.push(Path::new("/usr/local/bin").to_path_buf());
+    for dir in dirs {
+        let candidato = dir.join("opencode");
+        if candidato.is_file() {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                if std::fs::metadata(&candidato)
+                    .map(|m| m.permissions().mode() & 0o111 != 0)
+                    .unwrap_or(false)
+                {
+                    return candidato.to_string_lossy().into_owned();
+                }
+            }
+            #[cfg(not(unix))]
+            return candidato.to_string_lossy().into_owned();
+        }
+    }
+    String::new()
+}
+
+#[tauri::command]
+pub fn casca_opencode_detectado() -> String {
+    opencode_no_caminho()
+}

@@ -25,13 +25,13 @@ resto 58).
 - [x] Calculadora na faixa inferior (Bend calcview).
 - [x] Tema claro e escuro idênticos (mesma árvore, `light-dark()`).
 - [x] Idioma pt-BR do boot (catálogo antes da pintura, sem chave crua).
-- [ ] Setup de primeira abertura FUNCIONAL — pendente, parte dona:
-  config/i18n. Na B.1 o diálogo foi visto pintando, mas o fluxo está
-  stubado (curso sintético pula o setup). Stub temporário vale; corte
-  definitivo só via `DECISÃO PARA O DUET:`.
-- [~] Título e barra de janela do SO: 1.5.3 mostra "Summa — <matéria>"
-  com barra escura própria; Tauri mostra "Summa Nativo (Tauri) —
-  protótipo" com a barra do sistema — parte config (nome/geometria).
+- [x] Setup de primeira abertura FUNCIONAL (B.6): runtime virgem
+  isolado dos dois lados, criar matéria persiste no estado; par em
+  `tauri/capturas/setup-par-virgem.png` (ver `tauri/RESULTADO-B6.md`).
+- [~] Título e barra de janela do SO: título "Summa — <matéria>"
+  sincronizado na B.6 (provado nas capturas dos dois temas); a barra
+  escura própria da 1.5.3 segue diferença da parte final
+  (geometria/barra), com a barra do sistema do Tauri por enquanto.
 - [~] Novidades por versão: stub por estado (`releaseNotesSeen` semeado).
 - [~] Menu nativo do SO e atalhos (⌘K etc.): ouvintes registrados, nunca
   disparam (stub logado) — parte boot/casca final.
@@ -53,8 +53,9 @@ resto 58).
   seleção de texto provada ("Citar" existe; enviar ao tutor é a parte
   de chat), página escura/girar/sumário presentes no menu sem exercício
   completo. Anotações em tinta: stub nomeado (DECISÃO B.2 nº 4).
-- [~] Abrir pelo diálogo: `openPDF` devolve o material configurado,
-  sem diálogo nativo de arquivo (DECISÃO B.2 nº 1).
+- [x] Abrir pelo diálogo nativo do SO (B.6, plugin de diálogo do
+  Tauri; painel aberto e fechado com Esc na prova). Fecha a DECISÃO
+  B.2 nº 1.
 - [ ] Drop de PDF na janela ("Solte um PDF aqui" real): stub nomeado,
   WKWebView não expõe caminho de `File` (DECISÃO B.2 nº 3).
 - [x] Dois painéis de leitura simultâneos como na 1.5.3 (B.2).
@@ -68,8 +69,10 @@ resto 58).
   `tauri/RESULTADO-B3.md`).
 - [~] Host OpenCode (processo, providers/modelos, cancelamento) (B.3:
   transporte HTTP/SSE loopback no Rust + tradução no shim; providers e
-  status nos formatos reais, sem cofre de chave; cancelamento pelo
-  interrupt implementado, sem exercício em GUI).
+  status nos formatos reais; cancelamento pelo interrupt implementado,
+  sem exercício em GUI. Cofre de chave real na B.6 — Keychain por FFI,
+  provado por teste real; o fluxo de gravação pela UI segue via login
+  do serve).
 - [x] Streaming ao vivo, markdown, KaTeX inline/bloco, estado da
   conexão sem o erro `r.models` e coluna do tutor (sessão, chip,
   "pensando", Parar) iguais à 1.5.3 nos pares `par-b3-*` (B.3).
@@ -108,14 +111,22 @@ resto 58).
 ## Configuração, i18n, temas e atalhos (parte config)
 
 - [x] Boot pt-BR e tema claro/escuro (recorte B.1).
-- [~] `init`/`getConfig`/`save`/`settings` reais no shim, isolados em
-  cache; o resto das chamadas é stub nomeado.
-- [ ] Tela de configurações inteira (aparência, leitura, layout,
-  acessibilidade, atalhos, provedores).
-- [ ] Inglês completo (en.json) com troca de idioma em tela.
-- [ ] Atalhos de teclado todos iguais aos da 1.5.3.
-- [ ] Setup de primeira abertura funcional (criar matéria/curso).
-- [ ] Acessibilidade: foco, leitores, contraste (o que a 1.5.3 tem).
+- [x] `getConfig`/`saveConfig`/`settings` reais no shim sobre o
+  `config.json` isolado (B.6); `notify`/`openLog` seguem stub nomeado
+  do boot/casca final.
+- [x] Tela de configurações inteira (aparência, leitura, layout,
+  acessibilidade, atalhos, provedores) funcional sobre dados reais
+  isolados (B.6; `tauri/capturas/config-par-*`).
+- [x] Inglês completo (en.json) com troca de idioma em tela provada
+  pt→en→pt, sem chave crua (B.6).
+- [~] Atalhos de teclado iguais aos da 1.5.3: ⌘, e ⌘/ provados, editor
+  grava/conflita/persiste remap (B.6); o menu nativo restante segue
+  stub nomeado do boot/casca final.
+- [x] Setup de primeira abertura funcional (criar matéria/curso)
+  (B.6, runtime virgem dos dois lados).
+- [~] Acessibilidade: foco, leitores, contraste (o que a 1.5.3 tem) —
+  a seção da tela é funcional sobre preferências reais (B.6);
+  auditoria de foco/leitores não exercitada.
 
 ## Atualizador e instaladores (parte final)
 
@@ -139,8 +150,8 @@ Cada diferença da B.2 (10), B.3 (17) e B.4 (9) tem parte dona ou vira
 `tauri/RESULTADO-B2.md`, `RESULTADO-B3.md` e `RESULTADO-B4.md`.
 
 B.2 — leitor:
-1. `openPDF` sem diálogo nativo → parte **config** (plugin de diálogo
-   do Tauri); formato `{name, path}` já preservado.
+1. `openPDF` sem diálogo nativo → **fechado pela B.6** (plugin de
+   diálogo do Tauri; formato `{name, path}` preservado).
 2. Caminhos do pdf.js reescritos no shim → parte **final/de
    empacotamento** (resources do bundle × rewrite mantido).
 3. Drop de PDF sem caminho de `File` → parte **boot/casca final**
@@ -149,7 +160,9 @@ B.2 — leitor:
    (host studyNotesRead/Save).
 5. Coluna do tutor quebrada por stubs → **fechado pela B.3**
    (`connect` real nos formatos do host).
-6. Título da janela do SO → parte **config** (nome/geometria).
+6. Título da janela do SO → **fechado pela B.6 no título**
+   ("Summa — \<matéria\>" sincronizado); geometria/barra própria →
+   parte **final**.
 7. `rolagem_fim` não emitido na casca → parte **final/testes**
    (harness dirigir o scroll real); não é diferença do app.
 8. Gestos por CGEvent × cua-driver → parte **final/testes**;
@@ -187,8 +200,10 @@ B.3 — tutor/chat:
     agente)** (porte do adaptador real).
 13. Steer mínimo (sem fila local steer-then-followUp) → parte
     **chat/hosts de agente**.
-14. Sem cofre de chave → parte **config** (provedores; no
-    experimento, cofre isolado sem credencial real).
+14. Sem cofre de chave → **fechado pela B.6 no nível comando+FFI**
+    (Keychain real, teste real gravou/leu/apagou); gravar pela tela
+    de provedores segue via login do serve → parte **chat/hosts de
+    agente**.
 15. Captura 1.5.3 por screencast CDP → método de prova adotado;
     não é diferença de produto.
 16. Fake sobe via `node` do PATH → parte **final/produção** (spawn
@@ -220,6 +235,20 @@ B.4 — GeoGebra:
    (tutor abre o GeoGebra pela ponte HTTP).
 9. Loja de guardadas que não lança ao gravar → mesmo regime do main
    fiel (logado); **paridade de regime**, encerrado.
+
+B.6 — config/i18n (diferenças nomeadas no `RESULTADO-B6.md`):
+
+1. Menu nativo do SO fora de Configurações/Guia + accelerators
+   remapeados → parte **boot/casca final** (mapa guardado no shim).
+2. `notify` e `openLog` stub → parte **boot/casca final**.
+3. Geometria de janela e barra própria da 1.5.3 → parte **final**
+   (o título já fechou na B.6).
+4. Gravar chave pela tela de provedores → parte **chat/hosts de
+   agente** (login do serve do adapter; cofre em si fechou na B.6).
+5. Arrasto de PDF sem caminho de `File` → mesmo item da B.2 nº 3,
+   parte **boot/casca final** (evento de arrastar da janela).
+6. Logs de prova (`registrarReal`/`configModo`) na casca → saem no
+   **fechamento da casca**, junto do resto da instrumentação.
 
 ## Prova visual da B.1 (2026-12-10, pelo orquestrador)
 

@@ -13,9 +13,12 @@ import {criarMetodosTutor, criarPonteDeMedicao, criarTransporteTutor, instalarRe
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, criarTradutorTutor, usoDeContexto} from './tutor-fake.mjs';
 import {criarMetodosGgbQuadro} from './ggb-quadro.mjs';
 import {assinarMenuCheckConferir, criarMetodosConferir} from './conferir-shim.mjs';
+import {criarMetodosAtalhos} from './atalhos-shim.mjs';
+import {criarMetodosConfig} from './config-metodos.mjs';
+import {criarMetodosProvedores} from './provedores-shim.mjs';
 
 const parametros = new URLSearchParams(location.search);
-const idioma = parametros.get('lang') === 'en' ? 'en' : 'pt-BR';
+let idioma = parametros.get('lang') === 'en' ? 'en' : 'pt-BR';
 const temaParam = parametros.get('tema');
 const temaEstado = temaParam === 'escuro' ? 'dark' : temaParam === 'claro' ? 'light' : 'auto';
 
@@ -397,6 +400,91 @@ function aplicarGlobalConferirSalvo() {
     registrarChamada('conferirGlobalStart', `falha ao aplicar o atalho salvo: ${erro}`));
 }
 
+/* ---- Config/i18n, atalhos e provedores (B.6): fábricas em
+   config-metodos.mjs, atalhos-shim.mjs e provedores-shim.mjs. O estado e o
+   idioma moram aqui; `dadosIniciais` segue como o caminho legado B.1–B.5
+   quando o Rust não devolve um config.json isolado. ---- */
+
+/** Aplica um patch ao estado em memória e persiste no disco isolado. */
+async function aplicarPatchEstado(/** @type {Record<string, unknown>} */ patch) {
+  estadoEmMemoria = {...estadoEmMemoria, ...patch};
+  void invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)}).catch(() => {});
+}
+
+/** Os dados iniciais no modo legado (B.1), com as gentilezas do init antigo. */
+async function dadosLegadosB1(/** @type {Record<string, any>} */ estadoSalvo) {
+  const dados = dadosIniciais(estadoSalvo, typeof configCasca?.pdf === 'string' ? configCasca.pdf : null, fatosDoTutor());
+  dados.config.vaultPath = configCasca?.dir || '';
+  if (dados.courses[0]) dados.courses[0].path = configCasca?.dir || '';
+  return dados;
+}
+
+/** A meta do tutor fake sobre os dados montados (o que o `init` antigo fazia). */
+async function comMetaTutorB6(/** @type {any} */ dados) {
+  if (!tutorLigado()) return dados;
+  return {
+    ...dados,
+    session: DESCRITOR_TUTOR,
+    sessions: [sessaoDoTutor()],
+    capabilities: capacidadesTutor(true),
+    conversationStatus: {uncertain: false, invalid: false},
+    detectedOpenCode: fatosDoTutor().binario,
+    visibleEngines: ['opencode'],
+  };
+}
+
+/** Confirmação nativa do macOS pela costura do Rust (fallback: confirm). */
+async function confirmarNativoB6(/** @type {{titulo: string, mensagem: string, confirmar: string}} */ pedido) {
+  try {
+    const resposta = /** @type {any} */ (await invoke('casca_confirmar', {
+      titulo: pedido.titulo, mensagem: pedido.mensagem, confirmar: pedido.confirmar,
+    }));
+    return resposta?.confirmado === true;
+  } catch {
+    return typeof window.confirm === 'function'
+      ? window.confirm(`${pedido.titulo}\n\n${pedido.mensagem}`)
+      : false;
+  }
+}
+
+const metodosConfig = criarMetodosConfig({
+  invoke, registrarReal, registrarChamada,
+  dirCasca: () => configCasca?.dir || '',
+  lerConfigCasca: () => lerConfigCasca(),
+  lerEstado: () => estadoEmMemoria,
+  aplicarEstado: aplicarPatchEstado,
+  idiomaAtual: () => idioma,
+  definirIdioma: (/** @type {string} */ novo) => { idioma = novo === 'en' ? 'en' : 'pt-BR'; },
+  tutorLigado,
+  relinkTutor: async () => ({relinked: false}),
+  dadosLegados: dadosLegadosB1,
+  comMetaTutor: comMetaTutorB6,
+  fatosTutor: () => fatosDoTutor(),
+  capturarAtiva: () => configCasca?.capturarDisponivel === true,
+});
+
+const metodosAtalhosB6 = criarMetodosAtalhos({registrarReal, registrarChamada});
+
+const metodosProvedoresB6 = criarMetodosProvedores({
+  invoke, registrarReal, registrarChamada,
+  tutorLigado, tutorHttp,
+  tutorBinario: () => String(configCasca?.tutorBinario || ''),
+  lerEstado: () => estadoEmMemoria,
+  aplicarEstado: aplicarPatchEstado,
+  relinkTutor: async () => ({relinked: false}),
+  confirmar: confirmarNativoB6,
+  binarioConfigurado: () => {
+    const configurado = estadoEmMemoria.configOpencodePath;
+    return typeof configurado === 'string' ? configurado : '';
+  },
+  modeloCorrenteTutor: async () => {
+    if (!tutorLigado()) return '';
+    const modelos = await lerCatalogoTutor().catch(() => []);
+    const selecao = await selecaoCorrenteTutor(modelos).catch(() => null);
+    return selecao?.id || '';
+  },
+});
+
 /** @type {any} */
 const deskReal = {
   initialLanguage: idioma,
@@ -412,11 +500,7 @@ const deskReal = {
         if (temaParam === 'claro' || temaParam === 'escuro') estadoEmMemoria.theme = temaEstado;
       }
       aplicarGlobalConferirSalvo();
-      const dados = dadosIniciais(estadoEmMemoria, lido.pdf ?? null, fatosDoTutor());
-      dados.config.vaultPath = lido.dir;
-      (/** @type {any} */ (dados.courses[0])).path = lido.dir;
-      dados.course = 'Estudo (B.1)';
-      return dados;
+      return metodosConfig.construirDadosIniciais();
     } catch (erro) {
       registrarChamada('init', `falha casca_config: ${erro}`);
       return dadosIniciais(estadoEmMemoria);
@@ -555,6 +639,12 @@ const deskReal = {
   ...metodosGgbQuadro,
   /* Conferir real (B.5): métodos em conferir-shim.mjs. */
   ...metodosConferir,
+  /* Config real (B.6): config/idioma/presets/preferências/setup/picks. */
+  ...metodosConfig.metodos,
+  /* Atalhos (B.6): remap de combos e captura do editor. */
+  ...metodosAtalhosB6,
+  /* Provedores/cofre (B.6): chave Zen, login OAuth, sonda. */
+  ...metodosProvedoresB6,
   components: async () => ({}),
   updateStatus: async () => stubNomeado('updateStatus')(),
 };
@@ -608,6 +698,21 @@ const deskComStub = new Proxy(deskReal, {
 
 registrarChamada('endereco', `${location.href} tema=${temaParam} temaEstado=${temaEstado}`);
 window.desk = deskComStub;
+
+/* Título da janela (B.6, fecha a DECISÃO B.2 nº 6): o renderer já monta
+   `document.title` como "Summa — <matéria>"; o WKWebView não sincroniza
+   com a moldura como o Electron, então observamos e empurramos ao Rust. */
+let ultimoTituloCasca = '';
+if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.head) {
+  const observadorTitulo = new MutationObserver(() => {
+    const titulo = document.title;
+    if (titulo && titulo !== ultimoTituloCasca) {
+      ultimoTituloCasca = titulo;
+      void invoke('casca_titulo', {titulo}).catch(() => {});
+    }
+  });
+  observadorTitulo.observe(document.head, {subtree: true, childList: true, characterData: true});
+}
 window.__deskChamadasBoot = chamadas;
 window.__deskOuvintesBoot = ouvintes;
 console.info('[casca-b1] shim window.desk instalado (mínimo de boot)');

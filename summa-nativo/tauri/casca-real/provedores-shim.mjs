@@ -1,0 +1,450 @@
+// @ts-check
+/* Provedores e chave do Zen (B.6): o lugar de `desk/opencode-host.cjs`
+   (chave: testar/guardar/remover, área de transferência, auth.json) e de
+   `desk/opencode-providers-host.cjs` (lista de integrações e login
+   OAuth/chave) na casca Tauri. O transporte continua o do tutor fake
+   (B.3): com o tutor ligado, a lista e o login falam com o serve falso
+   pelos mesmos caminhos `/api/integration…`; desligado, o estado é o do
+   host fiel sem binário (missing) ou com binário sem servidor
+   (unreachable — subir o OpenCode real é dono da etapa do tutor/servidor,
+   ver RESULTADO-B6). A chave mora no Keychain pelo Rust (`cofre.rs`) e
+   nunca volta ao renderer: só a máscara do núcleo sai daqui. */
+import {normalizeAttempt, normalizeAttemptStatus, providerView} from './src/opencode-providers-state.mjs';
+
+/**
+ * @typedef {{
+ *   invoke: (comando: string, args?: Record<string, unknown>) => Promise<unknown>,
+ *   registrarReal: (metodo: string, detalhe?: unknown) => void,
+ *   registrarChamada: (metodo: string, detalhe?: unknown) => void,
+ *   tutorLigado: () => boolean,
+ *   tutorHttp: (metodo: string, rota: string, corpo?: unknown) => Promise<{status: number, payload: any}>,
+ *   tutorBinario: () => string,
+ *   lerEstado: () => Record<string, any>,
+ *   aplicarEstado: (patch: Record<string, unknown>) => Promise<void>,
+ *   relinkTutor: () => Promise<{relinked: boolean, busy?: boolean}>,
+ *   confirmar: (pedido: {titulo: string, mensagem: string, confirmar: string}) => Promise<boolean>,
+ *   binarioConfigurado: () => string,
+ *   modeloCorrenteTutor?: () => Promise<string>,
+ * }} DepsProvedores
+ */
+
+const URL_CONSOLE_PROVEDORES = 'https://opencode.ai/auth';
+const URL_MODELOS_ZEN = 'https://opencode.ai/inference/v1/models';
+const MENSAGENS_DESFECHO = {
+  ok: 'freeModels.test.ok',
+  invalid: 'freeModels.test.invalid',
+  billing: 'freeModels.test.billing',
+  network: 'freeModels.test.network',
+  shape: 'freeModels.test.shape',
+  unexpected: 'freeModels.test.unexpected',
+  unreadable: 'err.opencode.keyUnreadable',
+  vault: 'freeModels.save.noVault',
+  cancelled: 'freeModels.cancelled',
+};
+
+/**
+ * A forma que o núcleo aceita como chave digitada (`typedKey` do
+ * `freemodels.core.js`): 20 a 200 caracteres de `[0-9A-Za-z_-]`.
+ * @param {unknown} chave
+ * @returns {boolean}
+ */
+export function chaveValidaProvedores(chave) {
+  return typeof chave === 'string'
+    && chave.length >= 20 && chave.length <= 200
+    && /^[0-9A-Za-z_-]+$/.test(chave);
+}
+
+/**
+ * A máscara do núcleo (`mask` fiel): válida mostra o começo e os 4 últimos.
+ * @param {string} chave
+ * @returns {string}
+ */
+export function mascaraProvedores(chave) {
+  if (!chaveValidaProvedores(chave)) return '••••';
+  return `${chave.slice(0, 3)}••••${chave.slice(-4)}`;
+}
+
+/**
+ * A chave da área de transferência vale quando é `sk-…` no formato do núcleo
+ * (`clipboardKey` fiel).
+ * @param {unknown} texto
+ * @returns {boolean}
+ */
+export function chaveDaAreaProvedores(texto) {
+  return typeof texto === 'string' && texto.startsWith('sk-') && chaveValidaProvedores(texto);
+}
+
+/**
+ * O desfecho pela resposta HTTP (o `statusFailure` fiel dos provedores).
+ * @param {number} status
+ * @returns {string}
+ */
+function falhaPorStatusProvedores(status) {
+  if (status === 401 || status === 403) return 'server';
+  if (status === 404) return 'notFound';
+  if (status === 400 || status === 409) return 'rejected';
+  return status >= 500 ? 'server' : 'unreachable';
+}
+
+/**
+ * Cria os métodos `opencode*` da casca sobre as dependências injetadas.
+ * @param {DepsProvedores} deps
+ */
+export function criarMetodosProvedores(deps) {
+  /** @type {Map<string, {integrationID: string, url: string, relinked: boolean, at: number}>} */
+  const tentativas = new Map();
+  /** @type {string} */
+  let candidata = '';
+  /** @type {string | null} */
+  let binarioDetectadoCache = null;
+
+  const {invoke, registrarReal, tutorLigado, tutorHttp} = deps;
+
+  /**
+   * O binário anunciado: a configuração guardada, o do tutor fake ou o
+   * achado no caminho (uma leitura só por sessão).
+   * @returns {Promise<string>}
+   */
+  async function binarioAnunciado() {
+    const configurado = deps.binarioConfigurado();
+    if (configurado) return configurado;
+    if (tutorLigado()) return deps.tutorBinario();
+    if (binarioDetectadoCache == null) {
+      try {
+        binarioDetectadoCache = String((await invoke('casca_opencode_detectado')) || '');
+      } catch {
+        binarioDetectadoCache = '';
+      }
+    }
+    return binarioDetectadoCache;
+  }
+
+  /**
+   * Sonda a chave digitada-só-nela na rede real (o transporte fiel do
+   * `testKey` do host): quando o Rust devolve `SEM_TRANSPORTE`, a chave já
+   * está no renderer (foi digitada ou colada nele), e é daqui que ela sai —
+   * a guardada nunca passa por este caminho.
+   * @param {string} chave
+   * @returns {Promise<string>} desfecho do núcleo
+   */
+  async function sondarChaveDigitada(chave) {
+    const controle = new AbortController();
+    const temporizador = setTimeout(() => controle.abort(), 8000);
+    try {
+      const resposta = await fetch(URL_MODELOS_ZEN, {
+        headers: {Accept: 'application/json', Authorization: `Bearer ${chave}`},
+        signal: controle.signal,
+      });
+      if (resposta.status === 200) return 'ok';
+      if (resposta.status === 401) return 'invalid';
+      if (resposta.status === 402 || resposta.status === 403) return 'billing';
+      return 'unexpected';
+    } catch {
+      return 'network';
+    } finally {
+      clearTimeout(temporizador);
+    }
+  }
+
+  /**
+   * Testa uma chave (a digitada, quando vem; a guardada, sem chave): o Rust
+   * sonda no Zen de prova ou devolve `SEM_TRANSPORTE` para a rede real.
+   * @param {string} [digitada]
+   * @returns {Promise<{ok: boolean, outcome: string, message: string, masked: string}>}
+   */
+  async function testarChave(digitada = '') {
+    const chave = String(digitada || '').trim();
+    if (chave && !chaveValidaProvedores(chave)) {
+      return {ok: false, outcome: 'shape', message: MENSAGENS_DESFECHO.shape, masked: mascaraProvedores(chave)};
+    }
+    try {
+      const teste = /** @type {any} */ (await invoke('casca_cofre_testar', {chave: chave || null}));
+      const desfecho = String(teste?.outcome || 'unexpected');
+      return {
+        ok: desfecho === 'ok',
+        outcome: desfecho,
+        message: MENSAGENS_DESFECHO[desfecho] || MENSAGENS_DESFECHO.unexpected,
+        masked: String(teste?.masked || (chave ? mascaraProvedores(chave) : '••••')),
+      };
+    } catch (erro) {
+      if (!String(erro).includes('SEM_TRANSPORTE')) throw erro;
+      if (!chave) {
+        return {ok: false, outcome: 'network', message: MENSAGENS_DESFECHO.network, masked: '••••'};
+      }
+      const desfecho = await sondarChaveDigitada(chave);
+      return {
+        ok: desfecho === 'ok',
+        outcome: desfecho,
+        message: MENSAGENS_DESFECHO[desfecho] || MENSAGENS_DESFECHO.unexpected,
+        masked: mascaraProvedores(chave),
+      };
+    }
+  }
+
+  /**
+   * Aceita uma chave provada: guarda no cofre, limpa o modelo pago à mão e
+   religa o tutor (o `accept` fiel).
+   * @param {string} chave
+   * @param {string} origem
+   */
+  async function aceitarChave(chave, origem) {
+    const teste = await testarChave(chave);
+    if (!teste.ok) return {...teste, relinked: false};
+    let mascaraGuardada;
+    try {
+      mascaraGuardada = String((await invoke('casca_cofre_gravar', {chave})) || teste.masked);
+    } catch {
+      return {ok: false, outcome: 'vault', message: MENSAGENS_DESFECHO.vault, masked: teste.masked, relinked: false};
+    }
+    await deps.aplicarEstado({opencodeModel: ''});
+    registrarReal('opencodeKeySave', `guardada (${origem}) religa o tutor`);
+    const relink = await deps.relinkTutor().catch(() => ({relinked: false}));
+    return {ok: true, outcome: 'ok', message: MENSAGENS_DESFECHO.ok, masked: mascaraGuardada, relinked: relink.relinked === true};
+  }
+
+  /** Religa o tutor depois de um login completo (o `relinkTutor` fiel). */
+  async function religarAposLogin() {
+    const relink = await deps.relinkTutor().catch(() => ({relinked: false}));
+    return {relinked: relink.relinked === true};
+  }
+
+  return {
+    /* ---- chave do Zen (o `createOpenCodeHost` fiel) ---- */
+    opencodeStatus: async () => {
+      registrarReal('opencodeStatus', 'cofre + autenticação da máquina');
+      const estado = deps.lerEstado();
+      /** @type {any} */
+      let cofre = {saved: false, readable: false, masked: ''};
+      try {
+        const lido = /** @type {any} */ (await invoke('casca_cofre_status'));
+        if (lido && typeof lido === 'object') cofre = lido;
+      } catch { /* cofre indisponível: o estado vazio é o honesto */ }
+      /** @type {any} */
+      let arquivo = {exists: false, display: '~/.local/share/opencode/auth.json'};
+      try {
+        const lido = /** @type {any} */ (await invoke('casca_auth_info'));
+        if (lido && typeof lido === 'object') arquivo = lido;
+      } catch { /* idem */ }
+      const modeloSalvo = String(estado.opencodeModel || '');
+      const modeloTutor = !modeloSalvo && deps.modeloCorrenteTutor
+        ? await deps.modeloCorrenteTutor().catch(() => '')
+        : '';
+      return {
+        saved: cofre.saved === true,
+        readable: cofre.readable === true,
+        masked: cofre.saved ? String(cofre.masked || '••••') : '',
+        authFile: {exists: arquivo.exists === true, display: String(arquivo.display || '~/.local/share/opencode/auth.json')},
+        model: modeloSalvo || modeloTutor,
+        paidConfirmed: estado.opencodePaidOk === true,
+        consoleUrl: URL_CONSOLE_PROVEDORES,
+      };
+    },
+    opencodeKeyTest: async (/** @type {any} */ chave) => {
+      registrarReal('opencodeKeyTest', chave ? 'chave digitada/colada' : 'chave guardada');
+      return await testarChave(typeof chave === 'string' ? chave : '');
+    },
+    opencodeKeySave: async (/** @type {any} */ chave) => {
+      const texto = typeof chave === 'string' ? chave.trim() : '';
+      if (!texto || !chaveValidaProvedores(texto)) {
+        return {ok: false, outcome: 'shape', message: MENSAGENS_DESFECHO.shape, masked: mascaraProvedores(texto), relinked: false};
+      }
+      return await aceitarChave(texto, 'digitação');
+    },
+    opencodeKeyRemove: async () => {
+      registrarReal('opencodeKeyRemove', 'confirmação nativa antes de apagar');
+      const confirmado = await deps.confirmar({
+        titulo: 'Remover a chave do Zen',
+        mensagem: 'A chave guardada (••••••••) será apagada deste computador. Remover?',
+        confirmar: 'Remover',
+      });
+      if (!confirmado) return {ok: false, outcome: 'cancelled', message: MENSAGENS_DESFECHO.cancelled};
+      const apagou = await invoke('casca_cofre_apagar').catch(() => false);
+      candidata = '';
+      await deps.aplicarEstado({opencodeModel: ''});
+      const relink = await deps.relinkTutor().catch(() => ({relinked: false}));
+      registrarReal('opencodeKeyRemove', `apagada=${apagou === true}`);
+      return {ok: true, relinked: relink.relinked === true};
+    },
+    opencodeClipboardPeek: async () => {
+      registrarReal('opencodeClipboardPeek', 'área de transferência do sistema');
+      candidata = '';
+      let texto = '';
+      try {
+        texto = String((await navigator.clipboard.readText()) || '').trim();
+      } catch {
+        return {found: false};
+      }
+      if (!texto || texto.length > 400 || !chaveDaAreaProvedores(texto)) return {found: false};
+      candidata = texto;
+      return {found: true, masked: mascaraProvedores(texto)};
+    },
+    opencodeClipboardForget: async () => {
+      candidata = '';
+      return undefined;
+    },
+    opencodeClipboardAccept: async () => {
+      registrarReal('opencodeClipboardAccept', 'candidata da área de transferência');
+      const chave = candidata;
+      candidata = '';
+      if (!chave) {
+        return {ok: false, outcome: 'shape', message: MENSAGENS_DESFECHO.shape, relinked: false};
+      }
+      return await aceitarChave(chave, 'área de transferência');
+    },
+    opencodeAuthFileUse: async () => {
+      registrarReal('opencodeAuthFileUse', 'auth.json do OpenCode (confirmação nativa)');
+      const info = /** @type {any} */ (await invoke('casca_auth_info').catch(() => ({display: '~/.local/share/opencode/auth.json'})));
+      const confirmado = await deps.confirmar({
+        titulo: 'Usar a chave do auth.json',
+        mensagem: `A chave será lida de ${String(info.display || '')} e guardada no cofre. Continuar?`,
+        confirmar: 'Usar a chave',
+      });
+      if (!confirmado) return {ok: false, outcome: 'cancelled', message: MENSAGENS_DESFECHO.cancelled};
+      /** @type {any} */
+      const uso = await invoke('casca_auth_usar').catch(() => null);
+      if (!uso || typeof uso !== 'object') {
+        return {ok: false, outcome: 'authFile', message: 'freeModels.authFile.unreadable', relinked: false};
+      }
+      if (uso.ok !== true) {
+        return {ok: false, outcome: String(uso.outcome || 'authFile'), message: String(uso.message || 'freeModels.authFile.unreadable'), relinked: false};
+      }
+      await deps.aplicarEstado({opencodeModel: ''});
+      const relink = await religarAposLogin();
+      return {ok: true, outcome: 'ok', message: MENSAGENS_DESFECHO.ok, masked: String(uso.masked || '••••'), relinked: relink.relinked};
+    },
+    opencodeOpenConsole: async () => {
+      registrarReal('opencodeOpenConsole', URL_CONSOLE_PROVEDORES);
+      await invoke('casca_abrir_externo', {url: URL_CONSOLE_PROVEDORES}).catch(() => {});
+      return undefined;
+    },
+    opencodePaidAck: async () => {
+      registrarReal('opencodePaidAck', 'confirmação do modelo pago registrada');
+      await deps.aplicarEstado({opencodePaidOk: true});
+      return undefined;
+    },
+    /* ---- provedores e login (o `createOpenCodeProvidersHost` fiel) ---- */
+    opencodeProviders: async () => {
+      const binario = await binarioAnunciado();
+      if (!binario) {
+        registrarReal('opencodeProviders', 'missing: nenhum opencode achado');
+        return {state: 'missing', binary: '', platform: 'darwin'};
+      }
+      if (!tutorLigado()) {
+        /* DECISÃO operacional B.6: com binário real e sem serve subido pela
+           casca, a lista honesta é unreachable (o host fiel subiria o
+           servidor; quem sobe é a etapa do tutor/servidor). */
+        registrarChamada('opencodeProviders', `unreachable: binário ${binario} sem serve da casca`);
+        return {state: 'unreachable', binary: binario, platform: 'darwin'};
+      }
+      registrarReal('opencodeProviders', 'GET /api/integration do serve');
+      try {
+        const resposta = await tutorHttp('GET', '/api/integration');
+        if (resposta.status !== 200) {
+          return {state: falhaPorStatusProvedores(resposta.status) === 'notFound' ? 'old' : falhaPorStatusProvedores(resposta.status), binary: binario, platform: 'darwin'};
+        }
+        return {state: 'ready', ...providerView(resposta.payload), binary: binario, platform: 'darwin'};
+      } catch {
+        return {state: 'unreachable', binary: binario, platform: 'darwin'};
+      }
+    },
+    opencodeProviderLoginStart: async (/** @type {any} */ pedido) => {
+      const corpo = pedido && typeof pedido === 'object' ? pedido : {};
+      const id = String(corpo.integrationID || '');
+      registrarReal('opencodeProviderLoginStart', id);
+      if (!tutorLigado()) return {ok: false, outcome: 'missing'};
+      try {
+        if (corpo.key !== undefined) {
+          const chave = String(corpo.key || '');
+          if (!chave || chave.length > 400) return {ok: false, outcome: 'rejected'};
+          const resposta = await tutorHttp('POST', `/api/integration/${id}/connect/key`, {key: chave});
+          if (resposta.status < 200 || resposta.status >= 300) {
+            return {ok: false, outcome: [400, 401, 403].includes(resposta.status) ? 'rejected' : falhaPorStatusProvedores(resposta.status)};
+          }
+          return {ok: true, kind: 'complete', ...(await religarAposLogin())};
+        }
+        const metodo = String(corpo.methodID || '');
+        if (!metodo) return {ok: false, outcome: 'invalid'};
+        const resposta = await tutorHttp('POST', `/api/integration/${id}/connect/oauth`, {methodID: metodo});
+        if (resposta.status < 200 || resposta.status >= 300) return {ok: false, outcome: falhaPorStatusProvedores(resposta.status)};
+        const tentativa = normalizeAttempt(resposta.payload);
+        if (!tentativa) return {ok: false, outcome: 'server'};
+        tentativas.set(tentativa.attemptID, {integrationID: id, url: tentativa.url, relinked: false, at: Date.now()});
+        /** @type {boolean} */
+        let navegador = false;
+        if (tentativa.url) {
+          try {
+            await invoke('casca_abrir_externo', {url: tentativa.url});
+            navegador = true;
+          } catch { navegador = false; }
+        }
+        return {ok: true, kind: 'oauth', ...tentativa, browser: navegador};
+      } catch {
+        return {ok: false, outcome: 'unreachable'};
+      }
+    },
+    opencodeProviderLoginStatus: async (/** @type {any} */ pedido) => {
+      const id = String(pedido?.attemptID || '');
+      const tentativa = tentativas.get(id);
+      if (!tentativa) return {status: 'expired'};
+      if (Date.now() - tentativa.at > 15 * 60 * 1000) {
+        tentativas.delete(id);
+        return {status: 'expired'};
+      }
+      registrarReal('opencodeProviderLoginStatus', id);
+      try {
+        const resposta = await tutorHttp('GET', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}`);
+        if (resposta.status === 404) {
+          tentativas.delete(id);
+          return {status: 'expired'};
+        }
+        if (resposta.status < 200 || resposta.status >= 300) return {status: 'failed', outcome: falhaPorStatusProvedores(resposta.status)};
+        const proximo = normalizeAttemptStatus(resposta.payload);
+        if (proximo.status !== 'complete') return proximo;
+        const relink = tentativa.relinked ? {relinked: false} : await religarAposLogin();
+        tentativas.delete(id);
+        return {status: 'complete', ...relink};
+      } catch {
+        return {status: 'failed', outcome: 'unreachable'};
+      }
+    },
+    opencodeProviderLoginComplete: async (/** @type {any} */ pedido) => {
+      const id = String(pedido?.attemptID || '');
+      const codigo = String(pedido?.code || '').trim();
+      const tentativa = tentativas.get(id);
+      registrarReal('opencodeProviderLoginComplete', id);
+      if (!tentativa) return {ok: false, outcome: 'expired'};
+      if (!codigo || codigo.length > 4000) return {ok: false, outcome: 'invalid'};
+      try {
+        const resposta = await tutorHttp('POST', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}/complete`, {code: codigo});
+        if (resposta.status < 200 || resposta.status >= 300) return {ok: false, outcome: falhaPorStatusProvedores(resposta.status)};
+        tentativas.delete(id);
+        return {ok: true, status: 'complete', ...(await religarAposLogin())};
+      } catch {
+        return {ok: false, outcome: 'unreachable'};
+      }
+    },
+    opencodeProviderLoginOpen: async (/** @type {any} */ pedido) => {
+      const id = String(pedido?.attemptID || '');
+      const tentativa = tentativas.get(id);
+      registrarReal('opencodeProviderLoginOpen', id);
+      if (!tentativa?.url) return {ok: false, outcome: 'expired'};
+      try {
+        await invoke('casca_abrir_externo', {url: tentativa.url});
+        return {ok: true};
+      } catch {
+        return {ok: false, outcome: 'unreachable'};
+      }
+    },
+    opencodeProviderLoginCancel: async (/** @type {any} */ pedido) => {
+      const id = String(pedido?.attemptID || '');
+      const tentativa = tentativas.get(id);
+      registrarReal('opencodeProviderLoginCancel', id);
+      if (!tentativa) return {ok: true};
+      tentativas.delete(id);
+      try {
+        await tutorHttp('DELETE', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}`);
+      } catch { /* o cancelamento local já valeu */ }
+      return {ok: true};
+    },
+  };
+}

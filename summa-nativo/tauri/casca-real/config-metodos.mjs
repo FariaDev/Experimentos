@@ -1,0 +1,485 @@
+// @ts-check
+/* Fábrica dos métodos desk.* de config (B.6): liga o disco isolado do Rust
+   (`config.rs`/`janela.rs`) ao renderer copiado — config completa e
+   `saveConfig` persistente, `needsSetup` da primeira abertura, idiomas com
+   troca em tela, preferências finas, favoritos, presets de layout,
+   preparação da primeira abertura e os seletores de arquivo/pasta/
+/* executável pelo diálogo nativo. Os puros (normalização) moram em
+   `config-shim.mjs`; aqui só o estado da caixa e a fiação. */
+import {
+  cursosVisiveisConfig, modificarFavoritosConfig, modificarLojaPresetsConfig,
+  normalizarConfig, normalizarFavoritoConfig, precisaDeSetupConfig,
+  sanitizarLojaPresetsConfig, sementeConfig,
+} from './config-shim.mjs';
+
+/**
+ * @typedef {import('./config-shim.mjs').DepsConfig} DepsMetodosConfig
+ */
+const ID_LIVRE_METODOS = 'mesa-free';
+const IDIOMAS_METODOS = ['pt-BR', 'en'];
+
+/**
+ * O PDF preferido de um painel (o `pickPdfs` fiel, simplificado ao usado):
+ * o primeiro cujo caminho contém a preferência, senão o primeiro livre.
+ * @param {any[]} biblioteca
+ * @param {any} painel
+ * @param {Set<string>} usados
+ * @returns {string | null}
+ */
+export function escolherPdfPreferidoMetodos(biblioteca, painel, usados) {
+  const tokens = (Array.isArray(painel?.prefer) ? painel.prefer : [painel?.prefer])
+    .filter((token) => typeof token === 'string' && token.trim())
+    .map((token) => token.trim().toLowerCase());
+  const livres = biblioteca.filter((item) => !usados.has(item.path));
+  if (tokens.length) {
+    const achado = livres.find((item) => tokens.some((token) => item.path.toLowerCase().includes(token) || item.name.toLowerCase().includes(token)));
+    if (achado) {
+      usados.add(achado.path);
+      return achado.path;
+    }
+  }
+  const primeiro = livres[0];
+  if (primeiro) usados.add(primeiro.path);
+  return primeiro?.path || null;
+}
+
+/**
+ * Cria os métodos de config e o construtor dos dados iniciais sobre as
+ * dependências injetadas (o estado e o idioma moram no shim-boot).
+ * @param {DepsMetodosConfig} deps
+ */
+export function criarMetodosConfig(deps) {
+  /** @type {'legado' | 'config' | null} */
+  let modo = null;
+  let carregada = false;
+  /** @type {Record<string, any> | null} */
+  let configGuardada = null;
+  let vaultExiste = false;
+  /** @type {Set<string>} */
+  const pastasEntregues = new Set();
+  /** @type {Map<string, Set<string>>} */
+  const executaveisEntregues = new Map();
+  /** @type {Map<string, string>} */
+  const caminhosSoltos = new Map();
+  let solturaRegistada = false;
+
+  /** Captura os caminhos de um arrastar-e-soltar quando a webview os expõe
+   *  (`File.path`); sem caminho, regista uma vez o que o evento trouxe. */
+  function aoSoltarCaptura(/** @type {any} */ evento) {
+    const arquivos = evento?.dataTransfer?.files;
+    if (!arquivos) return;
+    for (const arquivo of Array.from(arquivos)) {
+      const caminho = typeof arquivo?.path === 'string' && arquivo.path ? arquivo.path : '';
+      if (caminho && typeof arquivo.name === 'string') {
+        caminhosSoltos.set(`${arquivo.name}:${arquivo.size}`, caminho);
+        caminhosSoltos.set(arquivo.name, caminho);
+      }
+    }
+    if (!solturaRegistada && arquivos.length && ![...arquivos].some((a) => typeof a?.path === 'string' && a.path)) {
+      solturaRegistada = true;
+      const chaves = arquivos.length ? Object.keys(arquivos[0]) : [];
+      deps.registrarChamada('soltarSemCaminho', `arquivos sem path (${chaves.join(',') || 'sem chaves'}) — DECISÃO B.6`);
+    }
+  }
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('drop', aoSoltarCaptura, true);
+  }
+
+  /** Carrega o `config.json` isolado uma vez (o fake dos testes Node devolve
+   *  `undefined` e cai no legado, como as provas B.1–B.5). */
+  async function carregarConfig() {
+    if (carregada) return modo;
+    carregada = true;
+    /** @type {any} */
+    let lida = null;
+    try {
+      lida = await deps.invoke('casca_config_ler');
+    } catch (erroConfig) {
+      deps.registrarChamada('configLerFalha', String(erroConfig));
+      lida = null;
+    }
+    const formaValida = !!lida && typeof lida === 'object' && ('config' in lida || 'existe' in lida);
+    if (!formaValida) {
+      deps.registrarChamada('configModo', `legado (lida=${JSON.stringify(lida)?.slice(0, 120)})`);
+      modo = 'legado';
+      return modo;
+    }
+    deps.registrarReal('configModo', 'config');
+    modo = 'config';
+    vaultExiste = lida.vault_existe === true;
+    const casca = await deps.lerConfigCasca().catch(() => null);
+    const virgem = casca?.virgem === true && !lida.existe;
+    if (virgem || !lida.config || typeof lida.config !== 'object') {
+      configGuardada = sementeConfig(deps.dirCasca());
+      if (virgem) vaultExiste = false;
+    } else {
+      configGuardada = normalizarConfig(lida.config, {});
+    }
+    return modo;
+  }
+
+  /** Re-lê só o fato `vaultExiste` após gravar (sem renormalizar o guardado). */
+  async function atualizarVaultExiste() {
+    try {
+      const lida = /** @type {any} */ (await deps.invoke('casca_config_ler'));
+      if (lida && typeof lida === 'object' && 'vault_existe' in lida) vaultExiste = lida.vault_existe === true;
+    } catch { /* o fato fica o anterior */ }
+  }
+
+  /**
+   * Os favoritos da matéria ativa a partir da loja isolada.
+   * @param {string} cursoId
+   * @returns {Promise<any[]>}
+   */
+  async function lerFavoritos(cursoId) {
+    if (!cursoId) return [];
+    try {
+      const loja = /** @type {any} */ (await deps.invoke('casca_bookmarks_ler'));
+      const lista = loja && typeof loja === 'object' && Array.isArray(loja[cursoId]) ? loja[cursoId] : [];
+      return lista.map(normalizarFavoritoConfig).filter(Boolean);
+    } catch {
+      return [];
+    }
+  }
+
+  /** O payload `language` resolvido (o `languageResolve` fiel). @param {Record<string, any>} estado */
+  function idiomaResolvido(estado) {
+    const salvo = typeof estado.uiLanguage === 'string' && estado.uiLanguage ? estado.uiLanguage : '';
+    const ui = salvo || deps.idiomaAtual();
+    const tutorSalvo = typeof estado.tutorLanguage === 'string' && estado.tutorLanguage ? estado.tutorLanguage : 'follow';
+    return {ui, tutor: tutorSalvo === 'follow' ? ui : tutorSalvo, chosen: !!salvo};
+  }
+
+  /** Monta os dados iniciais da config real (B.6) ou cai no legado injetado. */
+  async function construirDadosIniciais() {
+    const estadoBase = deps.lerEstado();
+    await carregarConfig();
+    if (modo === 'legado') return deps.dadosLegados(estadoBase);
+    const cfg = /** @type {Record<string, any>} */ (configGuardada);
+    const visiveis = cursosVisiveisConfig(cfg);
+    const estado = {...estadoBase};
+    const ativoSalvo = typeof estado.activeCourseId === 'string' ? estado.activeCourseId : '';
+    const ehLivre = ativoSalvo === ID_LIVRE_METODOS;
+    const cursoAtivo = ehLivre
+      ? null
+      : (cfg.courses.find((/** @type {any} */ curso) => curso.id === ativoSalvo) || visiveis[0] || cfg.courses[0] || null);
+    /** @type {any[]} */
+    let biblioteca = [];
+    if (cursoAtivo?.path) {
+      try {
+        const achados = await deps.invoke('casca_listar_pdfs', {dir: cursoAtivo.path});
+        if (Array.isArray(achados)) {
+          biblioteca = achados
+            .filter((item) => item && typeof item.path === 'string')
+            .map((item) => ({name: String(item.name || ''), path: item.path, folder: String(item.folder || '')}));
+        }
+      } catch {
+        biblioteca = [];
+      }
+    }
+    const usados = new Set();
+    const preferred = [
+      escolherPdfPreferidoMetodos(biblioteca, cfg.desk.panels?.[0], usados),
+      escolherPdfPreferidoMetodos(biblioteca, cfg.desk.panels?.[1], usados),
+    ];
+    const pdfsSalvos = Array.isArray(estado.pdfs) ? estado.pdfs : [];
+    if (biblioteca[0] && !pdfsSalvos[0]?.path) {
+      estado.pdfs = [
+        {path: preferred[0] || biblioteca[0].path, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, minimized: false},
+        ...pdfsSalvos.slice(1),
+      ];
+    }
+    const fatos = deps.fatosTutor();
+    const dados = {
+      needsSetup: precisaDeSetupConfig(cfg, vaultExiste),
+      courseId: ehLivre ? ID_LIVRE_METODOS : (cursoAtivo?.id || ''),
+      course: cursoAtivo?.name || '',
+      courses: cfg.courses.map((/** @type {any} */ curso) => ({
+        kind: 'course', id: curso.id, name: curso.name, path: curso.path, color: curso.color || '#graphite',
+      })),
+      visibleCourses: visiveis,
+      workspace: ehLivre ? {kind: 'free', id: ID_LIVRE_METODOS} : {kind: 'course', id: cursoAtivo?.id || ''},
+      library: biblioteca,
+      preferred,
+      bookmarks: await lerFavoritos(cursoAtivo?.id || ''),
+      state: estado,
+      config: {
+        vaultPath: cfg.vaultPath,
+        runtimePath: cfg.runtimePath || deps.dirCasca(),
+        piPath: cfg.piPath, claudePath: cfg.claudePath,
+        xournalPath: cfg.xournalPath, opencodePath: cfg.opencodePath,
+        courses: cfg.courses, hiddenCourses: cfg.hiddenCourses,
+        desk: cfg.desk, platform: 'darwin',
+      },
+      engine: 'opencode',
+      detectedOpenCode: fatos.ligado ? fatos.binario : (cfg.opencodePath || ''),
+      detectedOpenCodeOldVersion: '', visibleEngines: null,
+      session: '', sessions: [], capabilities: null, conversationStatus: null,
+      pdfDraft: null, pdfModel: null, messages: [], cards: [], pending: null, resume: null, review: [],
+      captureAvailable: deps.capturarAtiva(), windowCaptureAvailable: deps.capturarAtiva(), ambitusLinked: false,
+      platform: 'darwin',
+      language: idiomaResolvido(estado),
+      deskVersion: '1.5.3 (casca B.1)', releaseVersion: '1.5.3', usesSystemNode: true,
+    };
+    return deps.comMetaTutor(dados);
+  }
+
+  /**
+   * Um diálogo de arquivo/pasta pela costura única do Rust.
+   * @param {'pdf' | 'pasta' | 'xopp' | 'executavel'} tipo
+   * @param {string} titulo
+   * @returns {Promise<string | null>}
+   */
+  async function invocarEscolha(tipo, titulo) {
+    const resposta = /** @type {any} */ (await deps.invoke('casca_escolher', {tipo, titulo}));
+    const caminho = resposta && typeof resposta.caminho === 'string' ? resposta.caminho : null;
+    deps.registrarReal(`escolher:${tipo}`, resposta?.nativo === true ? 'painel nativo' : (caminho ? 'costura de prova' : 'cancelado'));
+    return caminho;
+  }
+
+  /**
+   * Os caminhos absolutos de um soltar-e-soltar do renderer (o `File.path`
+   * quando a webview expõe; senão o mapa capturado no ouvinte acima).
+   * @param {unknown} arquivos
+   * @returns {string[]}
+   */
+  function caminhosDoSolto(arquivos) {
+    if (!Array.isArray(arquivos)) return [];
+    /** @type {string[]} */
+    const caminhos = [];
+    for (const arquivo of arquivos) {
+      const direto = typeof (/** @type {any} */ (arquivo)?.path) === 'string' && (/** @type {any} */ (arquivo)).path
+        ? (/** @type {any} */ (arquivo)).path
+        : '';
+      const pelaCaptura = arquivo && typeof (/** @type {any} */ (arquivo).name) === 'string'
+        ? (caminhosSoltos.get(`${(/** @type {any} */ (arquivo)).name}:${(/** @type {any} */ (arquivo)).size}`) || caminhosSoltos.get((/** @type {any} */ (arquivo)).name)) || ''
+        : '';
+      const caminho = direto || pelaCaptura;
+      if (caminho) caminhos.push(caminho);
+    }
+    return caminhos;
+  }
+
+  /**
+   * Valida um payload de idioma com o valor recebido e o formato esperado.
+   * @param {unknown} payload
+   */
+  function validarIdiomaPayload(payload) {
+    const registro = payload && typeof payload === 'object' && !Array.isArray(payload)
+      ? /** @type {Record<string, any>} */ (payload)
+      : {};
+    if (registro.ui !== undefined && !IDIOMAS_METODOS.includes(registro.ui)) {
+      throw new Error(`Idioma da interface desconhecido: ${String(registro.ui)}. Use pt-BR ou en.`);
+    }
+    if (registro.tutor !== undefined && registro.tutor !== 'follow' && !IDIOMAS_METODOS.includes(registro.tutor)) {
+      throw new Error(`Idioma do tutor desconhecido: ${String(registro.tutor)}. Use pt-BR, en ou follow.`);
+    }
+  }
+
+  /** @type {Record<string, any>} */
+  const metodos = {
+    getConfig: async () => {
+      const dados = await construirDadosIniciais();
+      deps.registrarReal('getConfig', dados.needsSetup ? 'com setup' : 'com config');
+      return dados;
+    },
+    saveConfig: async (/** @type {any} */ recebida) => {
+      await carregarConfig();
+      if (modo === 'legado') {
+        deps.registrarReal('saveConfig', 'legado B.1 (descarta, como antes)');
+        return deps.dadosLegados(deps.lerEstado());
+      }
+      const normalizada = normalizarConfig(recebida, {guardada: configGuardada, entregues: executaveisEntregues});
+      try {
+        await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(normalizada)});
+      } catch (erro) {
+        deps.registrarChamada('saveConfigFalha', String(erro));
+        throw erro;
+      }
+      configGuardada = normalizada;
+      await atualizarVaultExiste();
+      deps.registrarReal('saveConfig', 'config.json isolado gravado');
+      return construirDadosIniciais();
+    },
+    switchCourse: async (/** @type {any} */ id) => {
+      deps.registrarReal('switchCourse', String(id || ''));
+      await carregarConfig();
+      if (modo === 'legado') return deps.dadosLegados(deps.lerEstado());
+      await deps.aplicarEstado({activeCourseId: String(id || '')});
+      return construirDadosIniciais();
+    },
+    languageGet: async () => idiomaResolvido(deps.lerEstado()),
+    languageSet: async (/** @type {any} */ payload) => {
+      validarIdiomaPayload(payload);
+      const registro = /** @type {Record<string, any>} */ (payload);
+      /** @type {Record<string, any>} */
+      const patch = {};
+      if (registro.ui) {
+        patch.uiLanguage = registro.ui;
+        deps.definirIdioma(registro.ui);
+      }
+      if (registro.tutor) patch.tutorLanguage = registro.tutor;
+      await deps.aplicarEstado(patch);
+      const resolvido = idiomaResolvido(deps.lerEstado());
+      deps.registrarReal('languageSet', `${resolvido.ui}/${resolvido.tutor}`);
+      return {ui: resolvido.ui, tutor: resolvido.tutor};
+    },
+    languageRelink: async () => {
+      deps.registrarReal('languageRelink', deps.tutorLigado() ? 'tutor ligado' : 'tutor desligado');
+      if (!deps.tutorLigado()) return {relinked: false};
+      const resposta = /** @type {any} */ (await deps.relinkTutor());
+      return {relinked: resposta?.relinked === true, ...(resposta?.busy ? {reason: 'busy'} : {})};
+    },
+    layoutPresetsGet: async () => {
+      deps.registrarReal('layoutPresetsGet', '');
+      return sanitizarLojaPresetsConfig(deps.lerEstado().layoutPresets);
+    },
+    layoutPresetsSave: async (/** @type {any} */ payload) => {
+      deps.registrarReal('layoutPresetsSave', String(payload?.action || ''));
+      const resultado = modificarLojaPresetsConfig(deps, deps.lerEstado().layoutPresets, payload);
+      if (!resultado.ok) throw new Error(resultado.error || 'Layout inválido.');
+      await deps.aplicarEstado({layoutPresets: resultado.store});
+      return resultado.store;
+    },
+    passivityPreference: async (/** @type {any} */ payload) => {
+      deps.registrarReal('passivityPreference', payload?.notice === true ? 'avisa' : 'silencioso');
+      await deps.aplicarEstado({passivityNotice: payload?.notice === true});
+    },
+    webSearchPreference: async (/** @type {any} */ payload) => {
+      deps.registrarReal('webSearchPreference', payload?.enabled === true ? 'ligado' : 'desligado');
+      await deps.aplicarEstado({webSearch: payload?.enabled === true});
+    },
+    bookmarksSave: async (/** @type {any} */ payload) => {
+      deps.registrarReal('bookmarksSave', String(payload?.mode || ''));
+      /** @type {Record<string, any>} */
+      let loja = {};
+      try {
+        const lida = /** @type {any} */ (await deps.invoke('casca_bookmarks_ler'));
+        if (lida && typeof lida === 'object' && !Array.isArray(lida)) loja = lida;
+      } catch (erro) {
+        deps.registrarChamada('bookmarksLerFalha', String(erro));
+      }
+      const cursoId = String(payload?.courseId || '');
+      const lista = modificarFavoritosConfig(Array.isArray(loja[cursoId]) ? loja[courseId] : [], payload || {});
+      if (cursoId) loja[cursoId] = lista;
+      try {
+        await deps.invoke('casca_bookmarks_gravar', {storeJson: JSON.stringify(loja)});
+      } catch (erro) {
+        deps.registrarChamada('bookmarksSaveFalha', String(erro));
+      }
+      return lista;
+    },
+    firstRunDefaults: async () => {
+      deps.registrarReal('firstRunDefaults', 'pasta de dados');
+      try {
+        const sugestao = /** @type {any} */ (await deps.invoke('casca_primeira_defaults'));
+        if (sugestao && typeof sugestao.dataFolder === 'string') {
+          pastasEntregues.add(sugestao.dataFolder);
+          return {dataFolder: sugestao.dataFolder, obsidianVault: String(sugestao.obsidianVault || '')};
+        }
+      } catch { /* o fallback de baixo cobre o fake dos testes */ }
+      const fallback = {dataFolder: `${deps.dirCasca()}/Documents/Summa`, obsidianVault: ''};
+      pastasEntregues.add(fallback.dataFolder);
+      return fallback;
+    },
+    firstRunPrepare: async (/** @type {any} */ pasta) => {
+      const alvo = String(pasta || '');
+      deps.registrarReal('firstRunPrepare', alvo);
+      if (!pastasEntregues.has(alvo)) {
+        throw new Error(`Pasta de dados inesperada: ${alvo}. Escolha a pasta pelo seletor.`);
+      }
+      await deps.invoke('casca_primeira_preparar', {folder: alvo});
+      return alvo;
+    },
+    firstRunPickDataFolder: async () => {
+      const caminho = await invocarEscolha('pasta', 'Escolher pasta de dados');
+      if (caminho) pastasEntregues.add(caminho);
+      deps.registrarReal('firstRunPickDataFolder', caminho || 'cancelado');
+      return caminho;
+    },
+    firstRunResolvePickedFolder: async () => {
+      const caminho = await invocarEscolha('pasta', 'Escolher pasta da matéria');
+      if (!caminho) return null;
+      deps.registrarReal('firstRunResolvePickedFolder', caminho);
+      return deps.invoke('casca_primeira_resolver', {paths: [caminho]});
+    },
+    firstRunResolveDrop: async (/** @type {any} */ arquivos) => {
+      const caminhos = caminhosDoSolto(arquivos);
+      deps.registrarReal('firstRunResolveDrop', `${caminhos.length} caminhos`);
+      if (!caminhos.length) throw new Error('Solte PDFs ou uma pasta de PDFs.');
+      return deps.invoke('casca_primeira_resolver', {paths: caminhos});
+    },
+    pickFolder: async () => {
+      const caminho = await invocarEscolha('pasta', 'Escolher pasta');
+      deps.registrarReal('pickFolder', caminho || 'cancelado');
+      return caminho;
+    },
+    pickXopp: async () => {
+      const caminho = await invocarEscolha('xopp', 'Escolher arquivo do Xournal++');
+      deps.registrarReal('pickXopp', caminho || 'cancelado');
+      return caminho;
+    },
+    pickExecutable: async (/** @type {any} */ tipo) => {
+      if (tipo !== 'xournal' && tipo !== 'opencode') {
+        throw new Error(`Tipo de executável desconhecido: ${String(tipo)}. Use xournal ou opencode.`);
+      }
+      const caminho = await invocarEscolha('executavel', tipo === 'xournal' ? 'Escolher o Xournal++' : 'Escolher o executável do OpenCode');
+      if (caminho) {
+        const campo = tipo === 'xournal' ? 'xournalPath' : 'opencodePath';
+        if (!executaveisEntregues.has(campo)) executaveisEntregues.set(campo, new Set());
+        executaveisEntregues.get(campo)?.add(caminho);
+      }
+      deps.registrarReal('pickExecutable', `${tipo}: ${caminho || 'cancelado'}`);
+      return caminho;
+    },
+    setUiScale: async (/** @type {any} */ escala) => {
+      deps.registrarReal('setUiScale', String(escala));
+      try {
+        await deps.invoke('casca_zoom', {escala});
+      } catch (erro) {
+        deps.registrarChamada('setUiScaleFalha', String(escala));
+      }
+    },
+    setCalculatorVisible: async (/** @type {any} */ visivel) => {
+      deps.registrarReal('setCalculatorVisible', visivel === true ? 'visível' : 'oculta');
+      await carregarConfig();
+      if (modo === 'legado') return;
+      const base = /** @type {Record<string, any>} */ (configGuardada);
+      const normalizada = normalizarConfig(
+        {...base, desk: {...base.desk, calculator: visivel === true}},
+        {guardada: base, entregues: executaveisEntregues},
+      );
+      try {
+        await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(normalizada)});
+      } catch (erro) {
+        deps.registrarChamada('setCalculatorVisibleFalha', String(erro));
+        return;
+      }
+      configGuardada = normalizada;
+    },
+    badge: async (/** @type {any} */ total) => {
+      deps.registrarReal('badge', String(total));
+      try {
+        await deps.invoke('casca_badge', {n: typeof total === 'number' && Number.isFinite(total) ? total : 0});
+      } catch { /* o selo é decorativo */ }
+    },
+    openExternal: async (/** @type {any} */ alvo) => {
+      const url = typeof alvo === 'string' ? alvo : String(alvo?.url || '');
+      deps.registrarReal('openExternal', url);
+      if (!/^https?:\/\//i.test(url) && !/^mailto:/i.test(url)) {
+        throw new Error(`URL inválida: ${url}. Use http, https ou mailto.`);
+      }
+      await deps.invoke('casca_abrir_externo', {url});
+    },
+    // Stub nomeado (DECISÃO B.6): notificação nativa é do boot/casca final.
+    notify: async (/** @type {any} */ payload) => {
+      deps.registrarChamada('notify', String(payload?.title || ''));
+    },
+    // Stub nomeado (DECISÃO B.6): abrir o log no editor é do boot/casca final.
+    openLog: async () => {
+      deps.registrarChamada('openLog', 'DECISÃO B.6');
+    },
+  };
+
+  return {metodos, construirDadosIniciais, carregarConfig};
+}
