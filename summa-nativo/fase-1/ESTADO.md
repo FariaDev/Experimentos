@@ -1,6 +1,6 @@
 # ESTADO — summa-nativo fase 1 (retomada rápida)
 
-Atualizado em 2026-12-11 ~06:25 BRT pelo orquestrador. Um contexto novo
+Atualizado em 2026-12-11 ~10:30 BRT pelo orquestrador. Um contexto novo
 retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
 ## Onde estamos
@@ -122,6 +122,29 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
   (dmg 10,29 MB), test:janela 8/8 em 38,1 s, test:atualizador
   3/3. RESULTADO-B11-FATIA4.md. Próximo passo: fatia 5 da B.11
   (sidechat/passividade, o único [ ] restante).
+- B.11 fatia 5 (sidechat/passividade): MESCLADA
+  (534e52b+0131357+6d45939, merge b96fbbc). Fecha o último [ ]:
+  hosts reais nos shims (manager do lateral, fatos do núcleo
+  Bend espelhados em JS puro, detach em janela Tauri dedicada —
+  plano B medido, DECISÃO nº 24 —, sempre-no-topo pela flag fiel
+  com sweep de 1 s); pares 1.5.3 isolada × porte nos dois temas
+  (lateral, detach em tela, aviso de passividade com limite 4 dos
+  dois lados); renderer passivity.mjs byte-fiel (diagnóstico
+  temporário `__diagPassividade` removido antes do commit, diff
+  vazio contra a cópia de consulta). DECISÃOs B.11 nº 21–29 no
+  RESULTADO-B11-FATIA5.md. Suíte do orquestrador no merge:
+  npm test 170/170, cargo test 75/0/1, bundle assinado (.app
+  21,58 MiB, dmg 9,86 MiB), test:janela 8/8 em 38,7 s,
+  test:atualizador 3/3 (artefatos 0.1.0/0.1.1 reconstruídos).
+  Bookkeeping da revisão do Duet de 12:30 UTC neste commit:
+  B7#2 volta a [~] até o julgamento da DECISÃO nº 12; fixture do
+  PNG corrompido registrada em "Correções para depois"; donos de
+  B9#2/#3/#5 = verificação final (Lucas/máquina); caches nossos
+  limpos ao fim da suíte. Contagens gerais: 45 [x], 15 [~],
+  0 [ ]. Próximas fatias B.11: par GUI da rodada da prova
+  (B8#10) e tentativa do par da confirmação do lado fiel
+  (nº 12); o restante é verificação final em máquina do
+  Lucas/outra máquina.
 - B.8 resto do chat/hosts: MESCLADA (4bafc95+d90361f+9e8a649+
   bb4a280, merge 4349bde): SSE completo com reconexão, MCP mesa,
   anexos reais, sessões/biblioteca, retry com revert, compactação

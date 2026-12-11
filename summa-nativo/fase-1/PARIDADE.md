@@ -43,8 +43,9 @@ resto 58).
   monitor (interno/externo, sonda `CGDisplayIsBuiltin`) e overlay
   de barra fora do Mac implementados na B.11 fatia 4
   (`tauri/RESULTADO-B11-FATIA4.md`, DECISÃOs B.11 nº 17 e nº 19) —
-  falta a prova com 2 monitores e o GUI Win/Linux (build do CI no
-  push do orquestrador).
+  falta a prova com 2 monitores e o GUI Win/Linux (dono:
+  verificação final (Lucas/máquina); o build do CI prova a
+  compilação, não o GUI).
 
 ## Leitor de PDF (B.2 em diante)
 
@@ -164,8 +165,8 @@ resto 58).
   Mac (`tccutil reset` código 70; DECISÃO B.11 nº 18). Entrega
   fora do macOS pelo plugin de notificação + clique-para-focar
   implementada e testada por código; o build Win/Linux é a prova
-  pendente (CI no push). Dono = **verificação final/testes** e
-  **orquestrador (CI)**.
+  pendente (CI no push). Dono = **verificação final
+  (Lucas/máquina)**.
 - [x] Tela de configurações inteira (aparência, leitura, layout,
   acessibilidade, atalhos, provedores) funcional sobre dados reais
   isolados (B.6; `tauri/capturas/config-par-*`).
@@ -374,6 +375,16 @@ Para o Lucas levar à Summa; no porte o comportamento fiel vale já.
   no porte antes da regra de paridade). Não perde snapshot; o quadro
   "limpo" do tutor pode ficar com os objetos antigos, igual à 1.5.3.
 
+- **Fixture PNG corrompida dos roteiros de captura**: o PNG
+  sintético usado nos cenários de captura tinha CRC inválido no
+  IDAT. O Chromium pinta o texto alternativo da imagem quebrada,
+  mas o WKWebView não, então o par tauri × 1.5.3 divergia sem
+  diferença de código (o alt no DOM era igual nos dois lados,
+  provado por sonda). A fixture foi trocada por um PNG válido
+  (160×48, mesmo texto) nos dois lados do cenário e o par foi
+  recapturado igual; registrado por ordem do Duet (revisão de
+  12:30 UTC) para a Summa corrigir a fixture na origem.
+
 ## Lacunas de verificação (não são diferenças; precisam de prova)
 
 Regra (b) do Duet: item só sai de `[~]` para `[x]` quando provado.
@@ -409,12 +420,18 @@ Regra (b) do Duet: item só sai de `[~]` para `[x]` quando provado.
 O MARCO "Etapa B FECHADA" foi rejeitado: o critério é paridade 1:1
 e restam `[~]`/`[ ]` e visíveis pendentes. A Etapa B segue aberta
 como B.11, uma fatia por vez, com suíte do orquestrador em cada
-merge. Contagens após os ajustes desta revisão: **39 `[x]`, 10
-`[~]`, 0 `[ ]`** (sidechat fechado pela fatia 5 da B.11; produção
-ligada e instaladores Win/Linux viraram `[~]` dono Lucas). Visíveis NÃO aceitas como diferença —
+merge. Contagem item a item (**45 `[x]`, 15 `[~]`, 0 `[ ]`**):
+checkboxes das seções de área mais os sub-itens nomeados desta
+seção, cada item uma vez, atribuído à parte de origem (o sidechat
+conta uma só vez, na B.11). B7#2 voltou a `[~]` pelo bookkeeping
+da revisão do Duet de 12:30 UTC, até o julgamento da DECISÃO
+nº 12; B9#2, B9#3 e B9#5 são sub-itens dos `[~]` de geometria
+(seção Casca) e de notify (seção Configuração), com dono
+verificação final (Lucas/máquina) — nenhum fecha só com teste
+ou CI. Visíveis NÃO aceitas como diferença —
 são trabalho da B.11:
 
-- B7#2 indexação de PDF arbitrário/arXiv — **[x]** (fatia 3 da
+- B7#2 indexação de PDF arbitrário/arXiv — **[~]** (fatia 3 da
   B.11): o caminho fiel inteiro no porte — diálogo real → cópia →
   índice (`montarIndice` + pdf.js/canvas no próprio documento) →
   confirmação/publicação, com dedupe por sha256 e os estados
@@ -430,7 +447,9 @@ são trabalho da B.11:
   (raster da página 1). O par da tela de confirmação da 1.5.3 não
   foi produzido (o diálogo nativo do Electron não é dirigível na
   prova isolada) — DECISÃO B.11 nº 12. B7#4 captura da página da
-  prova e itens sintéticos — segue pendente.
+  prova e itens sintéticos — segue pendente. Volta a `[~]` pela
+  revisão do Duet de 12:30 UTC: a tela de confirmação é visível e
+  não tem par do lado fiel; aguarda o julgamento da DECISÃO nº 12.
 - B7a "vencendo hoje" — **[x]** (fatia 3 da B.11): mesma semente
   sintética dos dois lados (vencimentos −1/0/+1/+3 dias contra
   hoje, `scripts/semente-b11f3.mjs`); 1.5.3 isolada e porte mostram
@@ -486,15 +505,15 @@ são trabalho da B.11:
   macOS (`interno=None` + fallback fiel fora dele), matriz em
   teste Rust e sonda lida ao vivo num monitor
   (`fichas=[(Some(true), true, 48, 29)]`); sem segundo monitor
-  neste Mac — dono: **verificação final com 2 monitores**
+  neste Mac — dono: **verificação final (Lucas/máquina)**
   (DECISÃO B.11 nº 17).
 - B9#3 overlay de barra Win/Linux como na 1.5.3 — **[~]** (fatia
   4): sem decorações + legenda do shim (`barra_titulo.rs` +
   comandos `casca_barra_*`), decisão/validação em teste (Rust +
   npm); nenhum GUI Win/Linux aqui e os caminhos
-  `#[cfg(not(macos))]` não compilam neste Mac — a prova é o build
-  do CI no push do orquestrador (DECISÃO B.11 nº 19). Dono:
-  **orquestrador (CI)**.
+  `#[cfg(not(macos))]` não compilam neste Mac — o build do CI no
+  push prova a compilação, não o GUI (DECISÃO B.11 nº 19). Dono:
+  **verificação final (Lucas/máquina)** — não fecha só com CI.
 - B9#5 `notify` fora do macOS e clique-para-focar com banner
   fotografado — **[~]** (fatia 4): banner macOS fotografado nos
   dois temas por sondagem curta
@@ -502,8 +521,8 @@ são trabalho da B.11:
   cópia com identidade nova concedida; entrega Win/Linux pelo
   plugin + clique-para-focar por código/teste, build do CI
   pendente; o bundle real segue com permissão negada neste Mac
-  (DECISÃO B.11 nº 18). Dono: **verificação final/testes** +
-  **orquestrador (CI)**.
+  (DECISÃO B.11 nº 18). Dono: **verificação final (Lucas/máquina)**
+  — não fecha só com teste ou CI.
 - B9#8 fullscreen fotografado — **[x]** (fatia 4): entrou pelo
   item de menu nativo "Tela cheia" clicado por coordenada (o
   caminho que substitui ⌃⌘F e o clique no verde da B.10);
