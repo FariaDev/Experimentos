@@ -102,6 +102,26 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
   65/0/1, bundle assinado (dmg 10,27 MB), test:janela 8/8 em
   38,0 s, test:atualizador 3/3. RESULTADO-B11-FATIA3.md. Próximo
   passo: fatia 4 da B.11 (casca B9#2/#3/#5/#8).
+- B.11 fatia 4 (B9#2/#3/#5/#8): MESCLADA (6c1d4d4, merge 8c8f136).
+  B9#8 [x]: fullscreen fotografado nos dois temas pelo item de menu
+  nativo "Tela cheia" clicado por coordenada (geometria
+  68,49,1192,763 → 0,29,1280,803). B9#5 [~]: banner macOS
+  fotografado nos dois temas ("Summa — Resumo da matéria pronto
+  para revisar."), via cópia de identidade nova porque o bundle
+  real segue negado neste Mac (tccutil reset código 70; DECISÃO
+  B.11 nº 18); entrega Win/Linux e clique-para-focar por código e
+  teste, prova pelo build do CI. B9#2 [~]: distinção interno/
+  externo fiel (CGDisplayIsBuiltin no macOS, fallback fiel fora)
+  com matriz em teste e sonda ao vivo; segundo monitor não visto
+  (máquina de 1 monitor; dono verificação final, DECISÃO nº 17).
+  B9#3 [~]: overlay sem decorações + legenda do shim em
+  barra_titulo.rs com decisão em teste; os caminhos
+  cfg(not(macos)) não compilam neste Mac — a prova é o build do
+  workflow no push (DECISÃO nº 19). Suíte do orquestrador no
+  merge: npm test 158/158, cargo test 75/0/1, bundle assinado
+  (dmg 10,29 MB), test:janela 8/8 em 38,1 s, test:atualizador
+  3/3. RESULTADO-B11-FATIA4.md. Próximo passo: fatia 5 da B.11
+  (sidechat/passividade, o único [ ] restante).
 - B.8 resto do chat/hosts: MESCLADA (4bafc95+d90361f+9e8a649+
   bb4a280, merge 4349bde): SSE completo com reconexão, MCP mesa,
   anexos reais, sessões/biblioteca, retry com revert, compactação
