@@ -181,7 +181,14 @@ resto 58).
   Offline e snapshot provados na B.4 nos dois modos; figuras via
   `ggbShot` provadas em WKWebView real dos dois lados na B.11 fatia 14
   (imagem da figura A/B/reta medida dentro do WKWebView no porte e
-  auditada no PNG da bolha na 1.5.3, nos dois temas).
+  auditada no PNG da bolha na 1.5.3, nos dois temas). Fatia 14B
+  (`tauri/RESULTADO-B11-FATIA14B-CAPTURAS.md`): foto de janela própria
+  por gesto dos dois lados nos dois temas (8 MD5 distintos) e PNG da
+  bolha do porte salvo e comparado byte a byte com o da fiel — os
+  exports **diferem por enquadramento** (porte 1692×1370 só o gráfico,
+  `e008fda9…`; fiel 1602×1294 vista inteira com painel Álgebra,
+  `a95cdb1a…`), a decisão B.4 nº 2; diferença visível registrada para
+  julgamento, sem fechar item novo por conta própria.
 
 ## Conferir (parte Conferir)
 
