@@ -414,7 +414,7 @@ export function criarMetodosTutor(deps) {
       /* Os fatos de passividade vão em todo resultado (aceito ou recusado),
          como o `attach` do `promptWithPassivity` fiel; sem fatos, sem campo. */
       const fatosPassividade = typeof deps.fatosPassividade === 'function'
-        ? deps.fatosPassividade(payload?.passivityRedo === true) : null;
+        ? await deps.fatosPassividade(payload?.passivityRedo === true) : null;
       const {loja, descricao} = await sessaoCorrenteCompleta();
       const serverId = descricao.id;
       /* MCP `mesa` registrado no envio (antes do primeiro turno da pasta) e

@@ -402,6 +402,25 @@ async function tutorHttp(metodo, rota, corpo) {
 
 /* ----- B.11 fatia 5: chat lateral + passividade ----- */
 
+/* Cadernos autorizados do porte, no papel do `allowedXopp` fiel
+   (`desk/xopp-authorization.cjs`): o host fiel autoriza o `.xopp` do
+   estudo restaurado (`authorizeRestoredStudy`) e o escolhido no diálogo
+   (`pick-xopp`). Aqui o conjunto nasce do estado restaurado e o caminho
+   do campo `#pick-xopp` (preenchido pelo renderer após o diálogo) conta
+   como escolhido na UI; o stat em Rust ainda exige `.xopp` regular. */
+const xoppAutorizados = new Set();
+if (typeof estadoEmMemoria.study?.xopp === 'string' && estadoEmMemoria.study.xopp) {
+  xoppAutorizados.add(estadoEmMemoria.study.xopp);
+}
+
+/** Autoriza um caderno recém-escolhido na UI (papel do `authorizeXopp` fiel). */
+function autorizarXoppEscolhido(caminho) {
+  const doDom = typeof document !== 'undefined'
+    ? (document.querySelector('#pick-xopp')?.dataset?.path || '')
+    : '';
+  if (typeof caminho === 'string' && caminho && caminho === doDom) xoppAutorizados.add(caminho);
+}
+
 /** O estudo que o digest copia: o título sai do campo do exercício, como no host fiel. */
 function estudoDoDom() {
   const titulo = typeof document !== 'undefined'
@@ -432,6 +451,18 @@ const passividadeLateral = criarPassividade({
     estadoEmMemoria = {...estadoEmMemoria, passivityDismissals: dispensacoes};
     await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
   },
+  /* DECISÃO B.11 nº 27: o mtime real do caderno do estado, pelo stat
+     somente leitura `casca_xopp_mtime`; só caminhos autorizados passam. */
+  mtimeXopp: async (xopp) => {
+    autorizarXoppEscolhido(xopp);
+    if (!xopp || !xoppAutorizados.has(xopp)) return null;
+    try {
+      const mtime = await invoke('casca_xopp_mtime', {caminho: xopp});
+      return typeof mtime === 'number' && Number.isFinite(mtime) ? mtime : null;
+    } catch {
+      return null;
+    }
+  },
   registrarReal, registrarChamada,
 });
 
@@ -456,14 +487,19 @@ lateral = criarLateral({
       .map((/** @type {{path?: string}} */ p) => p?.path).filter(Boolean)),
     ...caminhosAutorizadosB7(),
   ],
-  /* O porte não conhece cadernos .xopp (sem picking): todo xopp é desconhecido
-     e o mtime da passividade fica null (DECISÃO B.11 nº 27). */
-  xoppPermitido: () => false,
+  /* DECISÃO B.11 nº 27: o mesmo conjunto `allowedXopp` do host fiel —
+     estado restaurado ou escolha na UI. */
+  xoppPermitido: (xopp) => {
+    autorizarXoppEscolhido(xopp);
+    return typeof xopp === 'string' && xoppAutorizados.has(xopp);
+  },
   idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
   modeloPrincipal: () => (selecaoTutor ? `${selecaoTutor.provider}/${selecaoTutor.id}` : null),
   tradutorPrincipalOcupado: () => tradutorTutor.ocupado(),
   cartao: () => obterCartaoB7(),
   definirSessaoCartaoForcada: (sessao) => { sessaoCartaoForcada = sessao; },
+  /* DECISÃO B.11 nº 28: a mesma recusa do host fiel ao lateral
+     (`roundRefusal` de `boot-host.mts`, lido de `roundsLocked`). */
 });
 
 /** @returns {Promise<Array<Record<string, any>>>} catálogo anotado do servidor */
