@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-WuT/iPdb2UFXRIxtqFHKiOVIXavY2x7uZtUV/sPkhXY=' 'wasm-unsafe-eval' 'sha256-WuT/iPdb2UFXRIxtqFHKiOVIXavY2x7uZtUV/sPkhXY=' 'sha256-WuT/iPdb2UFXRIxtqFHKiOVIXavY2x7uZtUV/sPkhXY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-9E/euzLpgvl6uU/W4id2BmVXgLBI47ewSXDeHpfUqhw=' 'wasm-unsafe-eval' 'sha256-9E/euzLpgvl6uU/W4id2BmVXgLBI47ewSXDeHpfUqhw=' 'sha256-9E/euzLpgvl6uU/W4id2BmVXgLBI47ewSXDeHpfUqhw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -12575,18 +12575,58 @@ function embutirBitmapsDeCanvas(documento, clone) {
 /**
  * Troca `src="blob:…"` do clone por URL `data:` (B8): URL de objeto não
  * sobrevive à serialização — a imagem rasterizada nascia quebrada. O blob
- * é lido no documento original (onde ainda vive) e o `data:` vai ao clone.
+ * é lido na view externa (a casca) e o `data:` vai ao clone. A leitura é
+ * por `<img>`+canvas primeiro: a CSP da casca é `connect-src 'self'` (a
+ * mesma da 1.5.3) e barra o fetch de `blob:` no WKWebView (`Load failed`
+ * medido na sonda B8), mas `img-src` cobre `blob:`; o fetch fica de
+ * reserva onde ele passa. Falha dos dois é log nomeado, nunca calada.
+ * @param {Window} view janela da casca que lê o blob e pinta o canvas
+ * @param {string} url a URL `blob:` do clone
+ * @returns {Promise<string>} a URL `data:` da imagem
+ */
+async function lerBlobComoDados(view, url) {
+  try {
+    return await new Promise((resolve, reject) => {
+      const imagem = new view.Image();
+      imagem.onload = () => {
+        try {
+          if (!imagem.naturalWidth || !imagem.naturalHeight) throw new Error('imagem blob sem tamanho');
+          const tela = view.document.createElement('canvas');
+          tela.width = imagem.naturalWidth;
+          tela.height = imagem.naturalHeight;
+          const contexto = tela.getContext('2d');
+          if (!contexto) throw new Error('canvas 2d indisponível para o blob');
+          contexto.drawImage(imagem, 0, 0);
+          resolve(tela.toDataURL('image/png'));
+        } catch (erro) {
+          reject(erro instanceof Error ? erro : new Error(String(erro)));
+        }
+      };
+      imagem.onerror = () => reject(new Error('a imagem blob não carregou'));
+      imagem.src = url;
+    });
+  } catch {
+    const resposta = await view.fetch(url);
+    if (resposta && resposta.ok === false) throw new Error(`HTTP ${resposta.status}`);
+    const blob = await resposta.blob();
+    return new Promise((resolve, reject) => {
+      const leitor = new view.FileReader();
+      leitor.onload = () => resolve(String(leitor.result || ''));
+      leitor.onerror = () => reject(new Error('leitura do blob da imagem falhou'));
+      leitor.readAsDataURL(blob);
+    });
+  }
+}
+
+/**
  * @param {Document} documento @param {Element} clone
  * @param {(nome: string, detalhe: unknown) => void} registrarReal
- * @param {Window} [viewExterna] janela da casca: o fetch roda nela porque
- *   a CSP da atividade (`connect-src 'none'`) bloqueia o fetch no filho;
- *   a URL `blob:` nasce no filho, mas a origem é a mesma (srcdoc sem
- *   sandbox), então a leitura externa a alcança (medido na sonda).
+ * @param {Window} [viewExterna] janela da casca que lê os blobs
  * @returns {Promise<number>} quantos blobs foram embutidos
  */
 async function embutirBlobsComoDados(documento, clone, registrarReal, viewExterna) {
   const view = viewExterna || documento.defaultView;
-  if (!view || typeof view.fetch !== 'function') return 0;
+  if (!view) return 0;
   const copias = [...clone.querySelectorAll('img')];
   let embutidos = 0;
   for (let indice = 0; indice < copias.length; indice += 1) {
@@ -12594,14 +12634,7 @@ async function embutirBlobsComoDados(documento, clone, registrarReal, viewExtern
     const src = copia.getAttribute('src') || '';
     if (!/^blob:/.test(src)) continue;
     try {
-      const resposta = await view.fetch(src);
-      const blob = await resposta.blob();
-      const dataUrl = await new Promise((resolve, reject) => {
-        const leitor = new view.FileReader();
-        leitor.onload = () => resolve(String(leitor.result || ''));
-        leitor.onerror = () => reject(new Error('leitura do blob da imagem falhou'));
-        leitor.readAsDataURL(blob);
-      });
+      const dataUrl = await lerBlobComoDados(view, src);
       if (dataUrl.startsWith('data:')) { copia.setAttribute('src', dataUrl); embutidos += 1; }
     } catch (erro) {
       registrarReal('mesaImpressao', `blob não embutido (${erro instanceof Error ? erro.message : String(erro)})`);
@@ -12966,6 +12999,66 @@ const PRAZO_PADRAO_MS = 120000;
 const STATUS_DO_RENDERER = new Set(['approved', 'edited', 'discarded', 'busy']);
 const MAX_TURNO_CHARS = 4000;
 const MAX_UNIAO_CHARS = 12000;
+const MAX_TURNOS_POR_CONVERSA = 5;
+const MAX_CONVERSAS_NA_LOJA = 5;
+
+/**
+ * Loja em memória das falas do aluno (B16): espelho de
+ * `desk/src/student-turn.mts` da 1.5.3 — últimos 5 turnos por conversa,
+ * LRU de 5 conversas, leitura conta como uso. Sem rede e sem modo de
+ * falha: é a fonte dos turnos do host fiel
+ * (`review-proposal-host.cjs:128`, `turnsOf` padrão). Texto vazio e
+ * conversa sem Caderno (`revisaoPossivel: false`, a aba Livre) não entram.
+ * @returns {{lembrar: (conversaId: unknown, texto: unknown, opcoes?: {revisaoPossivel?: boolean}) => void,
+ *   turnos: (conversaId: unknown) => string[], texto: (conversaId: unknown) => string,
+ *   esquecer: (conversaId?: unknown) => void}}
+ */
+function criarLojaTurnosAluno() {
+  /** @type {Map<string, string[]>} */
+  const sessoes = new Map();
+  /** @param {unknown} sessao @returns {string} */
+  const chaveSessao = (sessao) => (typeof sessao === 'string' ? sessao : '');
+  /** @param {string} chave @returns {string[] | undefined} */
+  function tocar(chave) {
+    const turnos = sessoes.get(chave);
+    if (!turnos) return undefined;
+    sessoes.delete(chave);
+    sessoes.set(chave, turnos);
+    return turnos;
+  }
+  return {
+    lembrar(conversaId, texto, {revisaoPossivel = true} = {}) {
+      const chave = chaveSessao(conversaId);
+      const valor = typeof texto === 'string' ? texto : '';
+      if (!revisaoPossivel || !chave || !valor.trim()) return;
+      const turnos = sessoes.get(chave) || [];
+      turnos.push(valor);
+      if (turnos.length > MAX_TURNOS_POR_CONVERSA) turnos.splice(0, turnos.length - MAX_TURNOS_POR_CONVERSA);
+      if (!sessoes.has(chave) && sessoes.size >= MAX_CONVERSAS_NA_LOJA) {
+        for (const maisAntiga of sessoes.keys()) {
+          sessoes.delete(maisAntiga);
+          break;
+        }
+      }
+      sessoes.delete(chave);
+      sessoes.set(chave, turnos);
+    },
+    /** @param {unknown} conversaId @returns {string[]} */
+    turnos(conversaId) {
+      const turnos = tocar(chaveSessao(conversaId));
+      return turnos ? [...turnos] : [];
+    },
+    /** @param {unknown} conversaId @returns {string} */
+    texto(conversaId) {
+      return this.turnos(conversaId).join('\n');
+    },
+    /** @param {unknown} [conversaId] */
+    esquecer(conversaId) {
+      if (conversaId === undefined) sessoes.clear();
+      else sessoes.delete(chaveSessao(conversaId));
+    },
+  };
+}
 
 /* Os textos são os dos catálogos fiéis (`review.error.*` e
    `err.bridge.badPayload` em `desk/src/locales/{pt-BR,en}.json`): o host
@@ -13048,6 +13141,7 @@ function itemPublico(item) {
  * @param {{
  *   escopoAtual: () => EscopoRevisao,
  *   livre?: (escopo: EscopoRevisao) => boolean,
+ *   lojaTurnos?: {turnos: (conversaId: string) => string[]},
  *   turnosDoAluno?: (escopo: EscopoRevisao) => Promise<unknown> | unknown,
  *   normalizarItem: (bruto: any) => any,
  *   salvarItem: (escopo: EscopoRevisao, item: any) => Promise<unknown>,
@@ -13167,9 +13261,11 @@ function criarHostRevisao(deps) {
 
   /**
    * Abre o diálogo para o aluno e espera a decisão (o `propose` fiel).
-   * Os turnos do aluno vêm de fora e podem demorar (B16): a falha entra no
-   * log nomeada e a proposta segue com a lista vazia, como na dúvida do
-   * fiel. O prazo e o `watchAbort` só começam DEPOIS da entrega (B12): sem
+   * Os turnos vêm da loja em memória (`lojaTurnos`, B16 fechado): leitura
+   * síncrona sem modo de falha, como o `studentTurns(scope.conversationId)`
+   * padrão do host fiel. Sem loja, o `turnosDoAluno` injetado pode demorar
+   * e a falha entra no log nomeada (caminho dos testes). O prazo e o
+   * `watchAbort` só começam DEPOIS da entrega (B12): sem
    * isso, um prazo vencido durante a busca de turnos respondia `pending`
    * e o diálogo abria fantasma. Sessão trocada durante a busca devolve
    * `pending`/`session` sem entregar nada; sem ouvinte que receba a
@@ -13184,11 +13280,17 @@ function criarHostRevisao(deps) {
     if (deps.livre?.(escopo)) throw new Error(texto('review.error.free'));
     if (pendentes.size) return resultadoDoAgente({status: 'busy', reason: 'open'});
     let turnos = [];
-    try {
-      turnos = deps.turnosDoAluno ? await deps.turnosDoAluno(escopo) : [];
-    } catch (erro) {
-      deps.registrarReal('mesa.proporRevisao', `turnos do aluno indisponíveis: ${erro instanceof Error ? erro.message : String(erro)}`);
-      turnos = [];
+    if (deps.lojaTurnos) {
+      /* B16: a loja em memória é a fonte fiel — esta leitura não tem
+         rede nem falha; o `turnosDoAluno` injetado nem é chamado. */
+      turnos = deps.lojaTurnos.turnos(escopo.conversaId);
+    } else {
+      try {
+        turnos = deps.turnosDoAluno ? await deps.turnosDoAluno(escopo) : [];
+      } catch (erro) {
+        deps.registrarReal('mesa.proporRevisao', `turnos do aluno indisponíveis: ${erro instanceof Error ? erro.message : String(erro)}`);
+        turnos = [];
+      }
     }
     /** @type {CamposProposta} */
     let campos;
@@ -13688,6 +13790,8 @@ function partesDeImagem(payload) {
  *   instrucoesFatos?: () => Record<string, unknown>,
  *   sessaoAtualTutor: () => Promise<any>, trocarSessaoAtual: (descritor: any) => void,
  *   capasDeSessao: (descritor: any) => any,
+ *   turnoRevisavel?: () => boolean,
+ *   lembrarTurnoAluno?: (conversaId: string, texto: string, revisavel: boolean) => void,
  *   recusaRodada?: () => string | Promise<string>}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
  */
@@ -13856,6 +13960,12 @@ function criarMetodosTutor(deps) {
         ? await deps.fatosPassividade(payload?.passivityRedo === true) : null;
       const {loja, descricao} = await sessaoCorrenteCompleta();
       const serverId = descricao.id;
+      /* B16: a conversa e o revisável do turno são capturados na entrega,
+         como `studentSession`/`studentCourse` do `tutor-prompt-host.cjs:124`
+         fiel — o aceite guarda a fala crua nesta conversa, não na que
+         estiver aberta quando a resposta voltar. */
+      const conversaDoTurno = String(descricao.path || '');
+      const turnoRevisavel = typeof deps.turnoRevisavel === 'function' ? deps.turnoRevisavel() !== false : true;
       /* MCP `mesa` registrado no envio (antes do primeiro turno da pasta) e
          prompt base no canal de instruções da sessão — os dois canais que a
          1.5.3 abre antes de entregar. Falha de instrução cai no prefixo: o
@@ -13908,6 +14018,10 @@ function criarMetodosTutor(deps) {
         return {sent: false, retryable: true, error: `O tutor recusou a mensagem (HTTP ${resposta.status}).`, ...(fatosPassividade ? {passivity: fatosPassividade} : {})};
       }
       contextosEnviados.set(serverId, contexto.chave);
+      /* B16: aceite guardado na loja de turnos do aluno (o `onAccepted` fiel
+         guarda `payload.text` cru, antes do contexto da Mesa; steer incluso,
+         resultado de cartão fora — ele não passa por este prompt). */
+      deps.lembrarTurnoAluno?.(conversaDoTurno, typeof payload?.text === 'string' ? payload.text : '', turnoRevisavel);
       ultimoTurno = {serverId, text: texto, files: imagens, modelo: String(corpo.model || '')};
       /* O contexto só conta como enviado no aceite; a etiqueta da sessão
          ganha o começo da conversa para a biblioteca (o preview do host). */
@@ -14577,6 +14691,11 @@ let sessaoAtualVar = {
 /** Geração do escopo de revisão (B14): avança a cada troca de sessão. */
 let geracaoRevisao = 0;
 
+/* Loja em memória das falas do aluno (B16): o prompt principal guarda cada
+   turno aceito (apoio-shim) e o host de revisão lê daqui, sem rede — o
+   espelho do `student-turn.mts` fiel, cuja leitura não tem modo de falha. */
+const lojaTurnosAluno = criarLojaTurnosAluno();
+
 /** @param {any} descritor o descritor público vindo da loja de sessões */
 function trocarSessaoAtual(descritor) {
   if (descritor && typeof descritor.id === 'string' && descritor.id) {
@@ -15078,12 +15197,17 @@ function sessaoB7() {
   return tutorLigado() ? sessaoAtualVar.path : (typeof estadoEmMemoria.session === 'string' && estadoEmMemoria.session ? estadoEmMemoria.session : 'sessao-b7');
 }
 
-/* O curso único do porte sintético (B14): a fonte única do `cursoId` do
-   escopo de revisão e do estudo — quando o porte tiver mais de um curso,
-   é aqui que o valor passa a vir do estado. */
+/* O curso aberto (B14): a fonte única do `cursoId` do escopo de revisão
+   e do estudo. A 1.5.3 é multi-curso — o escopo sai de `live.courseId`
+   (`desk/src/boot-host.mts:260`), que `applyCourse` troca ao abrir outra
+   matéria (`desk/course-state-host.cjs:148-151`) — então aqui o valor vem
+   do estado em memória (`courseId` que o renderer salva), com o curso
+   sintético do boot só como reserva quando o estado ainda não nomeou um. */
 /** @returns {{id: string, name: string, pastaCurso: string}} */
 function cursoAtualB7() {
-  return {id: 'curso-b1', name: 'Estudo (B.1)', pastaCurso: ''};
+  const id = typeof estadoEmMemoria?.courseId === 'string' && estadoEmMemoria.courseId ? estadoEmMemoria.courseId : 'curso-b1';
+  const name = typeof estadoEmMemoria?.courseName === 'string' && estadoEmMemoria.courseName ? estadoEmMemoria.courseName : 'Estudo (B.1)';
+  return {id, name, pastaCurso: ''};
 }
 
 /** O escopo vivo da proposta de revisão (`captureActivityScope` fiel). */
@@ -15272,25 +15396,11 @@ function obterHostRevisao() {
     livre: () => ehSessaoLivre(),
     /* B17: os textos do host no idioma da UI, como o `message()` fiel. */
     idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
-    /* As falas do aluno da conversa atual (`studentTurns` fiel): o
-       histórico do serve convertido, só os turnos `user`. O porte não tem
-       loja em memória dessas falas — a busca é a do serve, escopada pela
-       sessão corrente; a falha é nomeada pelo host (B16). */
-    turnosDoAluno: async () => {
-      const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(sessaoAtualVar.id)}/message?limit=100`);
-      const mensagens = converterHistoricoTutor(resposta.payload);
-      /** @type {string[]} */
-      const falas = [];
-      for (const mensagem of /** @type {any[]} */ (mensagens)) {
-        if (mensagem?.role !== 'user') continue;
-        const texto = (Array.isArray(mensagem.content) ? mensagem.content : [])
-          .filter((/** @type {any} */ parte) => parte?.type === 'text')
-          .map((/** @type {any} */ parte) => String(parte.text))
-          .join('');
-        if (texto.trim()) falas.push(texto);
-      }
-      return falas;
-    },
+    /* B16 fechado: as falas vêm da loja em memória (`studentTurns` fiel,
+       leitura síncrona escopada pela conversa do escopo), alimentada no
+       aceite do prompt principal. Nada de busca no serve: falha de rede
+       não apaga tentativa/dificuldade que o aluno realmente escreveu. */
+    lojaTurnos: lojaTurnosAluno,
     normalizarItem: (/** @type {any} */ bruto) => estudo.normalizarItemReview(bruto),
     /* B11: grava e devolve a lista do caderno (o `items` do fiel). */
     salvarItem: (/** @type {any} */ escopo, /** @type {any} */ item) => estudo.salvarItemReview(escopo.cursoId, item),
@@ -16331,6 +16441,12 @@ const deskReal = {
     lerCatalogoTutor, selecaoCorrenteTutor, definirSelecaoTutor, niveisTutor, estadoTutor, usoTutor, metaTutor,
     tradutorTutor, emitirParaRenderer: emitirParaOuvintes, invoke,
     sessaoAtualTutor, trocarSessaoAtual,
+    /* B16: o aceite do prompt guarda a fala crua na loja de turnos; a aba
+       Livre não entra (o `reviewable: studentCourse !== FREE_ID` fiel). */
+    turnoRevisavel: () => !ehSessaoLivre(),
+    lembrarTurnoAluno: (/** @type {string} */ conversaId, /** @type {string} */ texto, /** @type {boolean} */ revisavel) => {
+      lojaTurnosAluno.lembrar(conversaId, texto, {revisaoPossivel: revisavel});
+    },
     abrirRodadaProva: async (examId) => { await obterEstudoB7().abrirRodada(examId); },
     capasDeSessao: (descritor) => {
       const cartao = obterCartaoB7();
@@ -17224,6 +17340,108 @@ async function sondarProvaLateral(modo) {
       registrarReal('sondaF12', 'documento da peça em tela cheia');
     } catch (erroPeca) {
       registrarReal('sondaF12', `erro: ${erroPeca instanceof Error ? erroPeca.message : String(erroPeca)}`);
+    }
+    return;
+  }
+  if (modo === 'revisao11') {
+    /* B.11 fatia 11 (B15): prova GUI do diálogo de revisão no WKWebView
+       real. Propõe pelo host real (o executor chama o mesmo `propor`),
+       espera o diálogo do renderer abrir e clica o botão Aprovar REAL
+       (`#review-form button[value="ok"]`, o botão fiel) — marcos
+       `sondaF11 revisao-aberta`/`revisao-ok` para o script
+       `provar-tauri-b11f11.mjs`, que reprova (exit 1) sem eles. */
+    registrarReal('sondaF11', 'inicio da sonda de revisão');
+    try {
+      const promessa = obterHostRevisao().propor({
+        question: 'Quanto é 7 × 8?', attempt: '', difficulty: '',
+      });
+      const dialogoAberto = await esperarSonda(() => document.querySelector('#review-dialog')?.open === true, 30000);
+      registrarReal('sondaF11', `revisao-aberta: ${dialogoAberto}`);
+      if (!dialogoAberto) return;
+      /* Tempo de a captura do script pegar o diálogo aberto. */
+      await new Promise((resolver) => setTimeout(resolver, 6000));
+      const botaoOk = document.querySelector('#review-form button[value="ok"]');
+      if (!botaoOk) {
+        registrarReal('sondaF11', 'revisao-ok: false botao-ok ausente');
+        return;
+      }
+      botaoOk.click();
+      const resultado = await promessa;
+      registrarReal('sondaF11', `revisao-ok: ${resultado?.status === 'approved' && resultado?.saved === true} status=${resultado?.status} saved=${resultado?.saved === true}`);
+    } catch (erroRevisao) {
+      registrarReal('sondaF11', `revisao-ok: false erro=${erroRevisao instanceof Error ? erroRevisao.message : String(erroRevisao)}`);
+    }
+    return;
+  }
+  if (modo === 'figura11') {
+    /* B.11 fatia 11 (B8): a prévia impressa de uma atividade cuja imagem
+       nasceu de um `blob:` de verdade — canvas sintético (xadrez magenta
+       e limão) virado Blob+objectURL na casca e embutido no spec. O
+       executor imprime pelo caminho real (medição + impressora +
+       snapshot foreignObject), que resolve o blob: para data: ao
+       serializar; a sonda confere o magenta no PNG impresso e anexa a
+       prévia à tela para a captura. Marco `sondaF11 figura-ok`. */
+    registrarReal('sondaF11', 'inicio da sonda da figura blob');
+    try {
+      const urlBlob = await new Promise((resolver, rejeitar) => {
+        const tela = document.createElement('canvas');
+        tela.width = 200;
+        tela.height = 120;
+        const ctx = tela.getContext('2d');
+        for (let linha = 0; linha < 6; linha += 1) {
+          for (let coluna = 0; coluna < 10; coluna += 1) {
+            ctx.fillStyle = (linha + coluna) % 2 ? '#c0ff00' : '#ff00ff';
+            ctx.fillRect(coluna * 20, linha * 20, 20, 20);
+          }
+        }
+        tela.toBlob((blob) => {
+          if (blob) resolver(URL.createObjectURL(blob));
+          else rejeitar(new Error('canvas sintético sem blob'));
+        }, 'image/png');
+      });
+      const temaSonda = document.documentElement.getAttribute('data-theme') === 'dark' ? 'escuro' : 'claro';
+      const publicado = await executarPedidoMesa({
+        id: 'sonda-figura11', kind: 'activity-preview', theme: temaSonda,
+        spec: {
+          title: 'Sonda blob B8',
+          objective: 'Observar a imagem xadrez produzida pela atividade.',
+          alternativeMarkdown: 'Imagem xadrez magenta e limao (sonda blob B8).',
+          html: `<h1>Imagem da atividade</h1><img id="b8img" width="200" height="120" src="${urlBlob}"><p>xadrez magenta e limao</p>`,
+          js: '',
+        },
+      });
+      const pngBase64 = typeof publicado?.screenshot?.data === 'string' ? publicado.screenshot.data : '';
+      let pixelMagenta = false;
+      if (pngBase64) {
+        const urlPng = `data:image/png;base64,${pngBase64}`;
+        pixelMagenta = await new Promise((resolver) => {
+          const imagem = new Image();
+          imagem.onload = () => {
+            try {
+              const leitura = document.createElement('canvas');
+              leitura.width = imagem.naturalWidth;
+              leitura.height = imagem.naturalHeight;
+              const ctxLeitura = leitura.getContext('2d');
+              ctxLeitura.drawImage(imagem, 0, 0);
+              const pixels = ctxLeitura.getImageData(0, 0, leitura.width, leitura.height).data;
+              for (let i = 0; i < pixels.length; i += 4) {
+                if (pixels[i] > 200 && pixels[i + 1] < 80 && pixels[i + 2] > 200) { resolver(true); return; }
+              }
+            } catch { /* PNG ilegível nesta página: pixel fica false */ }
+            resolver(false);
+          };
+          imagem.onerror = () => resolver(false);
+          imagem.src = urlPng;
+        });
+        const previa = document.createElement('img');
+        previa.src = urlPng;
+        previa.alt = 'previa impressa da atividade com imagem blob';
+        previa.style.cssText = 'position:fixed;top:12px;left:12px;width:560px;z-index:2147483647;border:1px solid #888;background:#fff';
+        document.body.appendChild(previa);
+      }
+      registrarReal('sondaF11', `figura-ok: ${Boolean(pngBase64) && pixelMagenta} png=${Boolean(pngBase64)} pixelMagenta=${pixelMagenta} previewed=${publicado?.previewed}`);
+    } catch (erroFigura) {
+      registrarReal('sondaF11', `figura-ok: false erro=${erroFigura instanceof Error ? erroFigura.message : String(erroFigura)}`);
     }
     return;
   }

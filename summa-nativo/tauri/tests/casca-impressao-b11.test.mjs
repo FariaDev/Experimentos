@@ -8,12 +8,14 @@
    só no recorte que estes testes exercitam. A prova do rasterizador real
    é a captura nos dois temas (RESULTADO-B11-FATIA11.md). */
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {existsSync, readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import path from 'node:path';
 import {after, test} from 'node:test';
 import vm from 'node:vm';
 import {plotFigure} from '../casca-real/src/figures/plot-figure.mjs';
 import {contagensDoCorpo, descreverRecebido, nomesDeHtml, validarPedidoFigura, CSS_FIGURA} from '../casca-real/figura-shim.mjs';
-import {criarHostRevisao} from '../casca-real/revisao-shim.mjs';
+import {criarHostRevisao, criarLojaTurnosAluno} from '../casca-real/revisao-shim.mjs';
 
 /* O timer do prazo do host de revisão é `unref` como no fiel
    (review-proposal-host.cjs:203): aguardar só ele drena o loop e o
@@ -705,6 +707,132 @@ test('host: falha na busca de turnos é nomeada no log e a proposta segue (B16)'
   assert.equal(cargaAberta.attempt, '', 'sem turnos, tentativa não é fala do aluno');
   host.cancelarTudo('session');
   await promessa;
+});
+
+test('loja de turnos: últimos 5 por conversa, LRU de 5 conversas, sem vazio nem Livre (B16)', () => {
+  const loja = criarLojaTurnosAluno();
+  loja.lembrar('conv-a', 'fala 1');
+  loja.lembrar('conv-a', '   ');
+  loja.lembrar('conv-a', 42);
+  loja.lembrar('conv-a', 'fala da livre', {revisaoPossivel: false});
+  loja.lembrar('', 'sem conversa');
+  for (const texto of ['fala 2', 'fala 3', 'fala 4', 'fala 5', 'fala 6']) loja.lembrar('conv-a', texto);
+  assert.deepEqual(loja.turnos('conv-a'), ['fala 2', 'fala 3', 'fala 4', 'fala 5', 'fala 6']);
+  assert.equal(loja.texto('conv-a'), 'fala 2\nfala 3\nfala 4\nfala 5\nfala 6');
+  for (const conversa of ['c2', 'c3', 'c4', 'c5']) loja.lembrar(conversa, 'x');
+  loja.turnos('conv-a');
+  loja.lembrar('c6', 'x');
+  assert.deepEqual(loja.turnos('c2'), [], 'a leitura tocou conv-a; quem saiu foi a menos usada');
+  assert.equal(loja.turnos('conv-a').length, 5);
+  loja.esquecer('conv-a');
+  assert.deepEqual(loja.turnos('conv-a'), []);
+});
+
+test('host com loja: a fala guardada sobrevive à rede fora sem chamar a busca (B16)', async () => {
+  const lojaTurnos = criarLojaTurnosAluno();
+  lojaTurnos.lembrar('conversa-teste', 'eu achei que era 42, mas era 56');
+  let buscas = 0;
+  const {host, logs} = hostDeTeste({
+    timeoutMs: 60000,
+    lojaTurnos,
+    turnosDoAluno: async () => { buscas += 1; throw new Error('serve fora do ar (teste)'); },
+  });
+  let cargaAberta = null;
+  host.aoPropor((/** @type {any} */ carga) => { cargaAberta = carga; });
+  const promessa = host.propor({
+    question: 'Quanto é 7 × 8?', attempt: 'eu achei que era 42', difficulty: 'mas era 56',
+  });
+  await new Promise((resolver) => setTimeout(resolver, 20));
+  assert.equal(buscas, 0, 'com a loja, o host não busca turnos no serve');
+  assert.equal(cargaAberta.attempt, 'eu achei que era 42');
+  assert.equal(cargaAberta.difficulty, 'mas era 56');
+  assert.ok(!logs.some((linha) => linha.includes('indisponíveis')), `logs=${JSON.stringify(logs)}`);
+  host.cancelarTudo('session');
+  await promessa;
+});
+
+test('B16 dos dois lados: mesmo fluxo na loja e no host da 1.5.3', async (contexto) => {
+  const desk153 = process.env.SUMMA_153_DESK || '/tmp/summa-nativo-ref/desk';
+  if (!existsSync(path.join(desk153, 'review-proposal-host.cjs'))) {
+    contexto.skip(`cópia 1.5.3 ausente em ${desk153}; o lado fiel pula`);
+    return;
+  }
+  const requerFiel = createRequire(import.meta.url);
+  const {createReviewProposalHost} = requerFiel(path.join(desk153, 'review-proposal-host.cjs'));
+  const turnoFiel = requerFiel(path.join(desk153, 'src/student-turn.mts'));
+  const falas = ['fala um', 'eu achei que era 42, mas era 56', 'e o sinal?', 'fala quatro', 'fala cinco', 'fala seis'];
+  turnoFiel.forgetStudentTurn();
+  const lojaTurnos = criarLojaTurnosAluno();
+  for (const fala of falas) {
+    turnoFiel.rememberStudentTurn('conv-b16', fala);
+    lojaTurnos.lembrar('conv-b16', fala);
+  }
+  assert.deepEqual(lojaTurnos.turnos('conv-b16'), turnoFiel.studentTurns('conv-b16'),
+    'a lista de turnos é a mesma dos dois lados');
+  /* O host fiel lê os turnos da loja por padrão (`turnsOf` sem rede,
+     review-proposal-host.cjs:128) e o porte lê da loja espelhada: o
+     "serve fora" do teste anterior não existe nestes dois caminhos. */
+  let cargaFiel = null;
+  const hostFiel = createReviewProposalHost({
+    window: () => ({on: () => {}, webContents: {send: () => {}}}),
+    scopeIsCurrent: () => true,
+    canReview: () => true,
+    save: () => [],
+    allowSender: () => true,
+    deliver: (_win, payload) => { cargaFiel = payload; return true; },
+    timeoutMs: 60000,
+  });
+  const escopoFiel = {courseId: 'curso-x', conversationId: 'conv-b16', freeSessionId: '', generation: 1};
+  const promessaFiel = hostFiel.propose(escopoFiel, {
+    question: 'Quanto é 7 × 8?', attempt: 'eu achei que era 42', difficulty: 'o sinal',
+  });
+  await new Promise((resolver) => setTimeout(resolver, 20));
+  await hostFiel.respond({}, {id: cargaFiel.id, status: 'discarded', item: {question: 'Quanto é 7 × 8?'}});
+  await promessaFiel;
+  const lojaPorte = criarLojaTurnosAluno();
+  for (const fala of falas) lojaPorte.lembrar('conversa-teste', fala);
+  const {host: hostPorte} = hostDeTeste({timeoutMs: 60000, lojaTurnos: lojaPorte});
+  let cargaPorte = null;
+  hostPorte.aoPropor((/** @type {any} */ carga) => { cargaPorte = carga; });
+  const promessaPorte = hostPorte.propor({
+    question: 'Quanto é 7 × 8?', attempt: 'eu achei que era 42', difficulty: 'o sinal',
+  });
+  await new Promise((resolver) => setTimeout(resolver, 20));
+  assert.deepEqual(
+    {question: cargaPorte.question, attempt: cargaPorte.attempt, difficulty: cargaPorte.difficulty},
+    {question: cargaFiel.question, attempt: cargaFiel.attempt, difficulty: cargaFiel.difficulty},
+    'os campos da proposta são iguais dos dois lados',
+  );
+  assert.equal(cargaPorte.attempt, 'eu achei que era 42', 'a tentativa é fala do aluno nos dois lados');
+  hostPorte.cancelarTudo('session');
+  await promessaPorte;
+});
+
+test('escopo de revisão usa o curso aberto do estado, não a constante (B14)', async () => {
+  lojaEstudo.clear();
+  await mesa.window.desk.save({courseId: 'curso-b14-teste', courseName: 'Matéria B14'});
+  try {
+    const carga = await abrirDialogoPeloExecutor({
+      id: 'pedido-revisao-curso', kind: 'review-proposal',
+      question: 'Quanto é 9 × 9?', attempt: '', difficulty: '',
+    });
+    await mesa.window.desk.reviewProposalRespond({
+      id: carga.id, status: 'approved',
+      item: {question: 'Quanto é 9 × 9?', attempt: '', difficulty: '', ref: {name: 'sintetico.pdf', page: 1}},
+    });
+    const resposta = await esperarRespostaMesa('pedido-revisao-curso');
+    assert.equal(resposta.saved, true);
+    const gravado = JSON.parse(String(lojaEstudo.get('review.json') || '{}'));
+    const baldeCurso = gravado['curso-b14-teste'] || gravado.courses?.['curso-b14-teste'];
+    assert.ok(
+      Array.isArray(baldeCurso) && baldeCurso.some((/** @type {any} */ item) => item.question === 'Quanto é 9 × 9?'),
+      `o item caiu no curso aberto; baldes=${JSON.stringify(Object.keys(gravado))}`,
+    );
+    const baldePadrao = gravado['curso-b1'] || gravado.courses?.['curso-b1'];
+    assert.equal(baldePadrao, undefined, 'nada foi para o balde da constante antiga');
+  } finally {
+    await mesa.window.desk.save({courseId: 'curso-b1', courseName: 'Estudo (B.1)'});
+  }
 });
 
 test('figura: validação fiel e nomes removidos do SVG', () => {

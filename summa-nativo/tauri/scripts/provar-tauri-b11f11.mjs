@@ -6,7 +6,11 @@
    `revisao11` abre o diálogo pelo executor de verdade e clica Aprovar
    (botão real) segundos depois da foto — o `revisao-ok` do log e o item em
    review.json nos dados isolados fecham a prova. Uso:
-   node scripts/provar-tauri-b11f11.mjs <figura11|revisao11> <claro|escuro> */
+   node scripts/provar-tauri-b11f11.mjs <figura11|revisao11> <claro|escuro>
+   B15: sem o marco `...-ok: true` no log o script sai com código 1 (o
+   clique/marco é a prova automática, não só a foto). SUMMA_B11_PROVA_BASE
+   troca a base isolada (padrão: a cópia sob o cache); SUMMA_B11_PROVA_ROTULO
+   troca o prefixo dos arquivos em capturas/ (padrão casca-b11f11). */
 import {spawn} from 'node:child_process';
 import {cpSync, existsSync, mkdirSync, readFileSync, unlinkSync} from 'node:fs';
 import path from 'node:path';
@@ -20,7 +24,8 @@ const BUNDLE = existsSync(path.join(BUNDLE_COPIA, 'Contents/MacOS/summa-nativo-t
   ? BUNDLE_COPIA
   : path.join(CACHE, 'target-tauri/release/bundle/macos/Summa Nativo Tauri.app');
 const BIN = path.join(BUNDLE, 'Contents/MacOS/summa-nativo-tauri');
-const BASE = path.join(CACHE, 'casca-b11f11-prova');
+const BASE = process.env.SUMMA_B11_PROVA_BASE || path.join(CACHE, 'casca-b11f11-prova');
+const ROTULO = process.env.SUMMA_B11_PROVA_ROTULO || 'casca-b11f11';
 const CAPTURAS = path.join(RAIZ_TAURI, 'capturas');
 const modo = process.argv[2] === 'revisao11' ? 'revisao11' : 'figura11';
 const tema = process.argv[3] === 'escuro' ? 'escuro' : 'claro';
@@ -99,22 +104,34 @@ async function derrubar() {
   }
 }
 
+/* B15: marco presente não basta — a linha tem de afirmar `true`. Sem
+   isso o script sai 1: a prova é automática, não só a foto. */
+let falhou = false;
+/** @param {string} trecho @returns {boolean} */
+function marcoAfirmado(trecho) {
+  try {
+    return readFileSync(caminhoLog, 'utf8').includes(trecho);
+  } catch { return false; }
+}
+
 try {
   console.log(`subiu pid=${filho.pid} modo=${modo} tema=${tema}`);
   if (modo === 'figura11') {
     const ok = await esperarMarco('figura-ok');
     console.log('marco figura-ok:', ok);
     await esperar(600);
-    if (ok) await fotografarJanela(filho.pid, path.join(CAPTURAS, `casca-b11f11-figura-${tema}.png`));
+    if (ok) await fotografarJanela(filho.pid, path.join(CAPTURAS, `${ROTULO}-figura-${tema}.png`));
+    falhou = !marcoAfirmado('figura-ok: true');
   } else {
     const aberta = await esperarMarco('revisao-aberta');
     console.log('marco revisao-aberta:', aberta);
     await esperar(600);
-    if (aberta) await fotografarJanela(filho.pid, path.join(CAPTURAS, `casca-b11f11-revisao-${tema}.png`));
+    if (aberta) await fotografarJanela(filho.pid, path.join(CAPTURAS, `${ROTULO}-revisao-${tema}.png`));
     const fim = await esperarMarco('revisao-ok', 60000);
     console.log('marco revisao-ok:', fim);
     await esperar(700);
-    if (fim) await fotografarJanela(filho.pid, path.join(CAPTURAS, `casca-b11f11-revisao-aprovada-${tema}.png`));
+    if (fim) await fotografarJanela(filho.pid, path.join(CAPTURAS, `${ROTULO}-revisao-aprovada-${tema}.png`));
+    falhou = !fim || !marcoAfirmado('revisao-ok: true');
   }
   console.log('--- desk.log (sondaF11) ---');
   try {
@@ -126,3 +143,7 @@ try {
   await derrubar();
 }
 console.log('processo encerrado; runtime preservado em', runtime);
+if (falhou) {
+  console.error(`prova GUI reprovada: marco da sonda não afirmou true (modo=${modo} tema=${tema})`);
+  process.exit(1);
+}

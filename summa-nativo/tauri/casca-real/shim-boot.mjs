@@ -31,7 +31,7 @@ import {criarMedidorDePrevia} from './previsao-shim.mjs';
    diálogo de revisão (nº 9) — três shims irmãos embutidos no bloco clássico. */
 import {criarImpressora} from './impressao-shim.mjs';
 import {contagensDoCorpo, montarAvisosFigura, montarCorpoFigura, montarDocumentoFigura, validarPedidoFigura} from './figura-shim.mjs';
-import {criarHostRevisao} from './revisao-shim.mjs';
+import {criarHostRevisao, criarLojaTurnosAluno} from './revisao-shim.mjs';
 
 const parametros = new URLSearchParams(location.search);
 let idioma = parametros.get('lang') === 'en' ? 'en' : 'pt-BR';
@@ -333,6 +333,11 @@ let sessaoAtualVar = {
 
 /** Geração do escopo de revisão (B14): avança a cada troca de sessão. */
 let geracaoRevisao = 0;
+
+/* Loja em memória das falas do aluno (B16): o prompt principal guarda cada
+   turno aceito (apoio-shim) e o host de revisão lê daqui, sem rede — o
+   espelho do `student-turn.mts` fiel, cuja leitura não tem modo de falha. */
+const lojaTurnosAluno = criarLojaTurnosAluno();
 
 /** @param {any} descritor o descritor público vindo da loja de sessões */
 function trocarSessaoAtual(descritor) {
@@ -835,12 +840,17 @@ function sessaoB7() {
   return tutorLigado() ? sessaoAtualVar.path : (typeof estadoEmMemoria.session === 'string' && estadoEmMemoria.session ? estadoEmMemoria.session : 'sessao-b7');
 }
 
-/* O curso único do porte sintético (B14): a fonte única do `cursoId` do
-   escopo de revisão e do estudo — quando o porte tiver mais de um curso,
-   é aqui que o valor passa a vir do estado. */
+/* O curso aberto (B14): a fonte única do `cursoId` do escopo de revisão
+   e do estudo. A 1.5.3 é multi-curso — o escopo sai de `live.courseId`
+   (`desk/src/boot-host.mts:260`), que `applyCourse` troca ao abrir outra
+   matéria (`desk/course-state-host.cjs:148-151`) — então aqui o valor vem
+   do estado em memória (`courseId` que o renderer salva), com o curso
+   sintético do boot só como reserva quando o estado ainda não nomeou um. */
 /** @returns {{id: string, name: string, pastaCurso: string}} */
 function cursoAtualB7() {
-  return {id: 'curso-b1', name: 'Estudo (B.1)', pastaCurso: ''};
+  const id = typeof estadoEmMemoria?.courseId === 'string' && estadoEmMemoria.courseId ? estadoEmMemoria.courseId : 'curso-b1';
+  const name = typeof estadoEmMemoria?.courseName === 'string' && estadoEmMemoria.courseName ? estadoEmMemoria.courseName : 'Estudo (B.1)';
+  return {id, name, pastaCurso: ''};
 }
 
 /** O escopo vivo da proposta de revisão (`captureActivityScope` fiel). */
@@ -1029,25 +1039,11 @@ function obterHostRevisao() {
     livre: () => ehSessaoLivre(),
     /* B17: os textos do host no idioma da UI, como o `message()` fiel. */
     idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
-    /* As falas do aluno da conversa atual (`studentTurns` fiel): o
-       histórico do serve convertido, só os turnos `user`. O porte não tem
-       loja em memória dessas falas — a busca é a do serve, escopada pela
-       sessão corrente; a falha é nomeada pelo host (B16). */
-    turnosDoAluno: async () => {
-      const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(sessaoAtualVar.id)}/message?limit=100`);
-      const mensagens = converterHistoricoTutor(resposta.payload);
-      /** @type {string[]} */
-      const falas = [];
-      for (const mensagem of /** @type {any[]} */ (mensagens)) {
-        if (mensagem?.role !== 'user') continue;
-        const texto = (Array.isArray(mensagem.content) ? mensagem.content : [])
-          .filter((/** @type {any} */ parte) => parte?.type === 'text')
-          .map((/** @type {any} */ parte) => String(parte.text))
-          .join('');
-        if (texto.trim()) falas.push(texto);
-      }
-      return falas;
-    },
+    /* B16 fechado: as falas vêm da loja em memória (`studentTurns` fiel,
+       leitura síncrona escopada pela conversa do escopo), alimentada no
+       aceite do prompt principal. Nada de busca no serve: falha de rede
+       não apaga tentativa/dificuldade que o aluno realmente escreveu. */
+    lojaTurnos: lojaTurnosAluno,
     normalizarItem: (/** @type {any} */ bruto) => estudo.normalizarItemReview(bruto),
     /* B11: grava e devolve a lista do caderno (o `items` do fiel). */
     salvarItem: (/** @type {any} */ escopo, /** @type {any} */ item) => estudo.salvarItemReview(escopo.cursoId, item),
@@ -2088,6 +2084,12 @@ const deskReal = {
     lerCatalogoTutor, selecaoCorrenteTutor, definirSelecaoTutor, niveisTutor, estadoTutor, usoTutor, metaTutor,
     tradutorTutor, emitirParaRenderer: emitirParaOuvintes, invoke,
     sessaoAtualTutor, trocarSessaoAtual,
+    /* B16: o aceite do prompt guarda a fala crua na loja de turnos; a aba
+       Livre não entra (o `reviewable: studentCourse !== FREE_ID` fiel). */
+    turnoRevisavel: () => !ehSessaoLivre(),
+    lembrarTurnoAluno: (/** @type {string} */ conversaId, /** @type {string} */ texto, /** @type {boolean} */ revisavel) => {
+      lojaTurnosAluno.lembrar(conversaId, texto, {revisaoPossivel: revisavel});
+    },
     abrirRodadaProva: async (examId) => { await obterEstudoB7().abrirRodada(examId); },
     capasDeSessao: (descritor) => {
       const cartao = obterCartaoB7();
@@ -2981,6 +2983,108 @@ async function sondarProvaLateral(modo) {
       registrarReal('sondaF12', 'documento da peça em tela cheia');
     } catch (erroPeca) {
       registrarReal('sondaF12', `erro: ${erroPeca instanceof Error ? erroPeca.message : String(erroPeca)}`);
+    }
+    return;
+  }
+  if (modo === 'revisao11') {
+    /* B.11 fatia 11 (B15): prova GUI do diálogo de revisão no WKWebView
+       real. Propõe pelo host real (o executor chama o mesmo `propor`),
+       espera o diálogo do renderer abrir e clica o botão Aprovar REAL
+       (`#review-form button[value="ok"]`, o botão fiel) — marcos
+       `sondaF11 revisao-aberta`/`revisao-ok` para o script
+       `provar-tauri-b11f11.mjs`, que reprova (exit 1) sem eles. */
+    registrarReal('sondaF11', 'inicio da sonda de revisão');
+    try {
+      const promessa = obterHostRevisao().propor({
+        question: 'Quanto é 7 × 8?', attempt: '', difficulty: '',
+      });
+      const dialogoAberto = await esperarSonda(() => document.querySelector('#review-dialog')?.open === true, 30000);
+      registrarReal('sondaF11', `revisao-aberta: ${dialogoAberto}`);
+      if (!dialogoAberto) return;
+      /* Tempo de a captura do script pegar o diálogo aberto. */
+      await new Promise((resolver) => setTimeout(resolver, 6000));
+      const botaoOk = document.querySelector('#review-form button[value="ok"]');
+      if (!botaoOk) {
+        registrarReal('sondaF11', 'revisao-ok: false botao-ok ausente');
+        return;
+      }
+      botaoOk.click();
+      const resultado = await promessa;
+      registrarReal('sondaF11', `revisao-ok: ${resultado?.status === 'approved' && resultado?.saved === true} status=${resultado?.status} saved=${resultado?.saved === true}`);
+    } catch (erroRevisao) {
+      registrarReal('sondaF11', `revisao-ok: false erro=${erroRevisao instanceof Error ? erroRevisao.message : String(erroRevisao)}`);
+    }
+    return;
+  }
+  if (modo === 'figura11') {
+    /* B.11 fatia 11 (B8): a prévia impressa de uma atividade cuja imagem
+       nasceu de um `blob:` de verdade — canvas sintético (xadrez magenta
+       e limão) virado Blob+objectURL na casca e embutido no spec. O
+       executor imprime pelo caminho real (medição + impressora +
+       snapshot foreignObject), que resolve o blob: para data: ao
+       serializar; a sonda confere o magenta no PNG impresso e anexa a
+       prévia à tela para a captura. Marco `sondaF11 figura-ok`. */
+    registrarReal('sondaF11', 'inicio da sonda da figura blob');
+    try {
+      const urlBlob = await new Promise((resolver, rejeitar) => {
+        const tela = document.createElement('canvas');
+        tela.width = 200;
+        tela.height = 120;
+        const ctx = tela.getContext('2d');
+        for (let linha = 0; linha < 6; linha += 1) {
+          for (let coluna = 0; coluna < 10; coluna += 1) {
+            ctx.fillStyle = (linha + coluna) % 2 ? '#c0ff00' : '#ff00ff';
+            ctx.fillRect(coluna * 20, linha * 20, 20, 20);
+          }
+        }
+        tela.toBlob((blob) => {
+          if (blob) resolver(URL.createObjectURL(blob));
+          else rejeitar(new Error('canvas sintético sem blob'));
+        }, 'image/png');
+      });
+      const temaSonda = document.documentElement.getAttribute('data-theme') === 'dark' ? 'escuro' : 'claro';
+      const publicado = await executarPedidoMesa({
+        id: 'sonda-figura11', kind: 'activity-preview', theme: temaSonda,
+        spec: {
+          title: 'Sonda blob B8',
+          objective: 'Observar a imagem xadrez produzida pela atividade.',
+          alternativeMarkdown: 'Imagem xadrez magenta e limao (sonda blob B8).',
+          html: `<h1>Imagem da atividade</h1><img id="b8img" width="200" height="120" src="${urlBlob}"><p>xadrez magenta e limao</p>`,
+          js: '',
+        },
+      });
+      const pngBase64 = typeof publicado?.screenshot?.data === 'string' ? publicado.screenshot.data : '';
+      let pixelMagenta = false;
+      if (pngBase64) {
+        const urlPng = `data:image/png;base64,${pngBase64}`;
+        pixelMagenta = await new Promise((resolver) => {
+          const imagem = new Image();
+          imagem.onload = () => {
+            try {
+              const leitura = document.createElement('canvas');
+              leitura.width = imagem.naturalWidth;
+              leitura.height = imagem.naturalHeight;
+              const ctxLeitura = leitura.getContext('2d');
+              ctxLeitura.drawImage(imagem, 0, 0);
+              const pixels = ctxLeitura.getImageData(0, 0, leitura.width, leitura.height).data;
+              for (let i = 0; i < pixels.length; i += 4) {
+                if (pixels[i] > 200 && pixels[i + 1] < 80 && pixels[i + 2] > 200) { resolver(true); return; }
+              }
+            } catch { /* PNG ilegível nesta página: pixel fica false */ }
+            resolver(false);
+          };
+          imagem.onerror = () => resolver(false);
+          imagem.src = urlPng;
+        });
+        const previa = document.createElement('img');
+        previa.src = urlPng;
+        previa.alt = 'previa impressa da atividade com imagem blob';
+        previa.style.cssText = 'position:fixed;top:12px;left:12px;width:560px;z-index:2147483647;border:1px solid #888;background:#fff';
+        document.body.appendChild(previa);
+      }
+      registrarReal('sondaF11', `figura-ok: ${Boolean(pngBase64) && pixelMagenta} png=${Boolean(pngBase64)} pixelMagenta=${pixelMagenta} previewed=${publicado?.previewed}`);
+    } catch (erroFigura) {
+      registrarReal('sondaF11', `figura-ok: false erro=${erroFigura instanceof Error ? erroFigura.message : String(erroFigura)}`);
     }
     return;
   }
