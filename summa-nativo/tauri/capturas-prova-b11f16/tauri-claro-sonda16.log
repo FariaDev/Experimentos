@@ -1,0 +1,120 @@
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"inventario 0-8/32 a#-[-] \\\"Pular para o tutor\\\" ; button#-[tab] \\\"Cálculo ILucas\\\" ; button#new-tab[-] \\\"Nova matéria (abre as Configurações)\\\" ; button#-[-] \\","ts":1797023988331}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"inventario 8-16/32 select#-[-] \\\"Documento de Enunciado\\\" ; button#-[-] \\\"Mais opções de Enunciado\\\" ; button#-[-] \\\"Abrir\\\" ; button#-[-] \\\"Pasta\\\" ; button#-","ts":1797023988331}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"inventario 16-24/32 button#-[-] \\\"Mais opções de Formulário & apoio\\\" ; button#-[-] \\\"Abrir\\\" ; button#-[-] \\\"Pasta\\\" ; button#-[-] \\\"Pedir ao tutor\\\" ; div#di","ts":1797023988331}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"inventario 24-32/32 button#chat-more[-] \\\"Mais opções do tutor\\\" ; div#composer-grip[separator] \\\"Altura da caixa de mensagem\\\" ; button#attach[-] \\\"Anexar\\\" ;","ts":1797023988331}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"dialogos pi-dialog:dialog-title end-day-dialog:end-day-title review-dialog:review-dialog-title bookmark-dialog:bookmark-title link-dialog:link-title image-dial","ts":1797023988331}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"inicio ativo=body#- nome=\\\"Pular para o tutor Summa Português·English Estud\\\"\"","ts":1797023988334}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"vigia-ligada\"","ts":1797023988334}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=a#- nome=\\\"Pular para o tutor\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797023992154}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#- nome=\\\"Cálculo ILucas\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797023992680}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#new-tab nome=\\\"Nova matéria (abre as Configurações)\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797023993237}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#- nome=\\\"Plano · agora: Fazer o exercício 1.2 (f(3))\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797023996526}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#- nome=\\\"Estudar\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797023996931}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#palette-field nome=\\\"Buscar ações\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797023997336}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#settings-trigger nome=\\\"Configurações\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797023997737}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=section#- nome=\\\"Enunciado\\\" anel=none/3px/rgb(22, 22, 22)\"","ts":1797023998147}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=select#- nome=\\\"Documento de Enunciado\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797023998554}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#- nome=\\\"Mais opções de Enunciado\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797023998964}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#- nome=\\\"Abrir\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797023999375}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#- nome=\\\"Pasta\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797023999777}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#- nome=\\\"Pedir ao tutor\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024000185}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=div#- nome=\\\"Redimensionar leitores de PDF\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024000592}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=section#- nome=\\\"Formulário & apoio\\\" anel=none/3px/rgb(22, 22, 22)\"","ts":1797024001000}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=select#- nome=\\\"Documento de Formulário & apoio\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024001406}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#- nome=\\\"Mais opções de Formulário & apoio\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024001814}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#- nome=\\\"Abrir\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024002219}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#- nome=\\\"Pasta\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024002629}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#- nome=\\\"Pedir ao tutor\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024003036}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=div#divider nome=\\\"Redimensionar o tutor\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024003445}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#session-title nome=\\\"Sessão: Conversa 1. Abrir a lista de sessões da matéria\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024003852}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#sidechat-toggle nome=\\\"Chat lateral\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024004260}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#new-session nome=\\\"Nova sessão\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024004670}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#chat-more nome=\\\"Mais opções do tutor\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024005080}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=div#composer-grip nome=\\\"Altura da caixa de mensagem\\\" anel=none/3px/rgb(22, 22, 22)\"","ts":1797024005486}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=div#prompt nome=\\\"Mensagem para o tutor\\\" anel=none/3px/rgb(22, 22, 22)\"","ts":1797024005896}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#attach nome=\\\"Anexar\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024006315}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#send nome=\\\"Enviar mensagem\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024006712}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#model-indicator nome=\\\"Tutor ligado: automático. Trocar modelo e esforço.\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024007121}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"item-config=button#settings nome=\\\"Configurações\\\"\"","ts":1797024013336}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=input#settings-search nome=\\\"Buscar\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024013357}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"config-dialogo aberto=true modal=true ativo=input#settings-search nome=\\\"Buscar\\\"\"","ts":1797024013537}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"pronta-tab-dialogo\"","ts":1797024013537}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#settings-tab-materias nome=\\\"Matérias\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024016950}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#settings-tab-leitores nome=\\\"Leitores\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024017305}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#settings-tab-abas nome=\\\"Abas\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024017663}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#settings-tab-mesa nome=\\\"Recursos da mesa\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024018019}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#settings-tab-avisos nome=\\\"Aparência e avisos\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024018369}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#settings-tab-pastas nome=\\\"Pastas e programas\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024018728}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=input#- nome=\\\"Nome da matéria\\\" anel=none/3px/rgb(22, 22, 22)\"","ts":1797024019084}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=input#- nome=\\\"Pasta dos PDFs da matéria\\\" anel=none/3px/rgb(22, 22, 22)\"","ts":1797024019443}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#- nome=\\\"Escolher…\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024019799}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#- nome=\\\"Remover\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024020155}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#cfg-add-course nome=\\\"Adicionar matéria\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024020519}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#- nome=\\\"Cancelar\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024020868}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#settings-save nome=\\\"Salvar\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024021223}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=dialog#settings-dialog nome=\\\"Configurações MatériasLeitoresAbasRecursos da me\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024021946}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=input#settings-search nome=\\\"Buscar\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024022295}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#settings-tab-materias nome=\\\"Matérias\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024022655}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#settings-tab-leitores nome=\\\"Leitores\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024023015}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#settings-tab-abas nome=\\\"Abas\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024023368}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaA11y16 \"foco=button#settings-tab-mesa nome=\\\"Recursos da mesa\\\" anel=solid/2px/rgb(48, 48, 48)\"","ts":1797024023726}
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "inventario 0-8/32 a#-[-] \"Pular para o tutor\" ; button#-[tab] \"Cálculo ILucas\" ; button#new-tab[-] \"Nova matéria (abre as Configurações)\" ; button#-[-] \
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "inventario 8-16/32 select#-[-] \"Documento de Enunciado\" ; button#-[-] \"Mais opções de Enunciado\" ; button#-[-] \"Abrir\" ; button#-[-] \"Pasta\" ; button#-
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "inventario 16-24/32 button#-[-] \"Mais opções de Formulário & apoio\" ; button#-[-] \"Abrir\" ; button#-[-] \"Pasta\" ; button#-[-] \"Pedir ao tutor\" ; div#di
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "inventario 24-32/32 button#chat-more[-] \"Mais opções do tutor\" ; div#composer-grip[separator] \"Altura da caixa de mensagem\" ; button#attach[-] \"Anexar\" ;
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "dialogos pi-dialog:dialog-title end-day-dialog:end-day-title review-dialog:review-dialog-title bookmark-dialog:bookmark-title link-dialog:link-title image-dial
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "inicio ativo=body#- nome=\"Pular para o tutor Summa Português·English Estud\""
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "vigia-ligada"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=a#- nome=\"Pular para o tutor\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#- nome=\"Cálculo ILucas\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#new-tab nome=\"Nova matéria (abre as Configurações)\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#- nome=\"Plano · agora: Fazer o exercício 1.2 (f(3))\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#- nome=\"Estudar\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#palette-field nome=\"Buscar ações\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#settings-trigger nome=\"Configurações\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=section#- nome=\"Enunciado\" anel=none/3px/rgb(22, 22, 22)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=select#- nome=\"Documento de Enunciado\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#- nome=\"Mais opções de Enunciado\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#- nome=\"Abrir\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#- nome=\"Pasta\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#- nome=\"Pedir ao tutor\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=div#- nome=\"Redimensionar leitores de PDF\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=section#- nome=\"Formulário & apoio\" anel=none/3px/rgb(22, 22, 22)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=select#- nome=\"Documento de Formulário & apoio\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#- nome=\"Mais opções de Formulário & apoio\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#- nome=\"Abrir\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#- nome=\"Pasta\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#- nome=\"Pedir ao tutor\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=div#divider nome=\"Redimensionar o tutor\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#session-title nome=\"Sessão: Conversa 1. Abrir a lista de sessões da matéria\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#sidechat-toggle nome=\"Chat lateral\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#new-session nome=\"Nova sessão\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#chat-more nome=\"Mais opções do tutor\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=div#composer-grip nome=\"Altura da caixa de mensagem\" anel=none/3px/rgb(22, 22, 22)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=div#prompt nome=\"Mensagem para o tutor\" anel=none/3px/rgb(22, 22, 22)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#attach nome=\"Anexar\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#send nome=\"Enviar mensagem\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#model-indicator nome=\"Tutor ligado: automático. Trocar modelo e esforço.\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "item-config=button#settings nome=\"Configurações\""
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=input#settings-search nome=\"Buscar\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "config-dialogo aberto=true modal=true ativo=input#settings-search nome=\"Buscar\""
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "pronta-tab-dialogo"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#settings-tab-materias nome=\"Matérias\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#settings-tab-leitores nome=\"Leitores\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#settings-tab-abas nome=\"Abas\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#settings-tab-mesa nome=\"Recursos da mesa\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#settings-tab-avisos nome=\"Aparência e avisos\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#settings-tab-pastas nome=\"Pastas e programas\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=input#- nome=\"Nome da matéria\" anel=none/3px/rgb(22, 22, 22)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=input#- nome=\"Pasta dos PDFs da matéria\" anel=none/3px/rgb(22, 22, 22)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#- nome=\"Escolher…\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#- nome=\"Remover\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#cfg-add-course nome=\"Adicionar matéria\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#- nome=\"Cancelar\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#settings-save nome=\"Salvar\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=dialog#settings-dialog nome=\"Configurações MatériasLeitoresAbasRecursos da me\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=input#settings-search nome=\"Buscar\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#settings-tab-materias nome=\"Matérias\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#settings-tab-leitores nome=\"Leitores\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#settings-tab-abas nome=\"Abas\" anel=solid/2px/rgb(48, 48, 48)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaA11y16 "foco=button#settings-tab-mesa nome=\"Recursos da mesa\" anel=solid/2px/rgb(48, 48, 48)"

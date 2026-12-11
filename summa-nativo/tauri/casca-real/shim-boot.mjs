@@ -2097,10 +2097,19 @@ window.desk = deskComStub;
 
 /* Título da janela (B.6, fecha a DECISÃO B.2 nº 6): o renderer já monta
    `document.title` como "Summa — <matéria>"; o WKWebView não sincroniza
-   com a moldura como o Electron, então observamos e empurramos ao Rust. */
+   com a moldura como o Electron, então observamos e empurramos ao Rust.
+   Na janela lateral solta quem manda é a casca dela (abaixo): o título
+   da mesa que o renderer sobe ali dentro não pode pintar na principal
+   nem atropelar o título do painel (B.11 fatia 16). */
 let ultimoTituloCasca = '';
+const chamadoraEhLateral = (() => {
+  try {
+    return (/** @type {any} */ (globalThis).__TAURI_INTERNALS__?.metadata?.currentWindow?.label) === 'mesa-sidechat';
+  } catch { return false; }
+})();
 if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.head) {
   const observadorTitulo = new MutationObserver(() => {
+    if (chamadoraEhLateral) return;
     const titulo = document.title;
     if (titulo && titulo !== ultimoTituloCasca) {
       ultimoTituloCasca = titulo;
@@ -2266,6 +2275,72 @@ async function sondarProvaLateral(modo) {
       : 'item de menu NÃO gerou a segunda bolha com a captura');
     if (duasBolhas) await salvarPngDaBolhaSonda(1, 'menu');
     registrarReal('sondaGgb14', 'fim');
+    return;
+  }
+  if (modo === 'acess16') {
+    /* B.11 fatia 16: auditoria de acessibilidade. Inventário dos
+       tabbables da mesa (o nome que cada um anuncia), vigia de foco
+       que loga cada parada do Tab com o anel computado, e abertura
+       real das Configurações pelo alternador e pelo item do menu —
+       o gesto de Tab em si é externo (CGEvent do script), como o da
+       fatia 14. Os marcos `sondaA11y16` ritmam o script dos dois lados. */
+    /* O store do WKWebView não segue o HOME isolado: o `mesa.support`
+       de corridas anteriores abriria o painel lateral e sujaria o
+       inventário. Limpa a chave uma vez e recarrega (sessão marca a
+       vez); o boot refeito reentra nesta sonda com a mesa limpa,
+       como a da 1.5.3 isolada. */
+    try {
+      if (!sessionStorage.getItem('sondaA11y16Limpa')) {
+        sessionStorage.setItem('sondaA11y16Limpa', '1');
+        localStorage.removeItem('mesa.support');
+        location.reload();
+        return;
+      }
+    } catch { /* sem storage: segue com o estado que houver */ }
+    const nomeAcessivel16 = (/** @type {Element} */ el) =>
+      (el.getAttribute('aria-label') || el.getAttribute('title') || (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 48)).trim();
+    const descrever16 = (/** @type {unknown} */ el) => {
+      if (!(el instanceof Element)) return '(nenhum)';
+      const sombra = el.shadowRoot?.activeElement;
+      const dentro = sombra ? `>${sombra.tagName.toLowerCase()}#${sombra.id || '-'}` : '';
+      return `${el.tagName.toLowerCase()}#${el.id || '-'}${dentro} nome="${nomeAcessivel16(el)}"`;
+    };
+    const pronto16 = await esperarSonda(
+      () => document.querySelector('#palette-field') && sessaoAtualVar.path !== DESCRITOR_TUTOR, 20000);
+    if (!pronto16) { registrarChamada('sondaA11y16', 'mesa não apareceu para a auditoria'); return; }
+    const tabbables16 = [...document.querySelectorAll('a[href], button, input, select, textarea, [tabindex]')]
+      .filter((el) => el instanceof HTMLElement && el.tabIndex >= 0 && !el.hasAttribute('disabled')
+        && !!el.getClientRects().length && !el.closest('[hidden]'))
+      .map((el) => `${el.tagName.toLowerCase()}#${el.id || '-'}[${el.getAttribute('role') || '-'}] "${nomeAcessivel16(el)}"`);
+    for (let i = 0; i < tabbables16.length; i += 8) {
+      registrarReal('sondaA11y16', `inventario ${i}-${Math.min(i + 8, tabbables16.length)}/${tabbables16.length} ${tabbables16.slice(i, i + 8).join(' ; ')}`);
+    }
+    const dialogos16 = [...document.querySelectorAll('dialog')]
+      .map((d) => `${d.id}:${d.getAttribute('aria-labelledby') || d.getAttribute('aria-label') || '-'}`);
+    registrarReal('sondaA11y16', `dialogos ${dialogos16.join(' ')}`);
+    registrarReal('sondaA11y16', `inicio ativo=${descrever16(document.activeElement)}`);
+    /* Síncrono de propósito: com a janela oculta atrás de outra app o
+       rAF não roda e a parada do Tab se perderia (medido na fatia 16). */
+    document.addEventListener('focusin', () => {
+      const el = document.activeElement;
+      const cs = el instanceof Element ? getComputedStyle(el) : null;
+      registrarReal('sondaA11y16', `foco=${descrever16(el)} anel=${cs ? `${cs.outlineStyle}/${cs.outlineWidth}/${cs.outlineColor}` : '-'}`);
+    }, true);
+    registrarReal('sondaA11y16', 'vigia-ligada');
+    /* Janela para o gesto externo: o script dirige ~30 Tab reais
+       (CGEvent) e fotografa o anel antes de esta sonda clicar na
+       engrenagem; 25 s cobrem as três levas com folga medida. */
+    await new Promise((resolver) => setTimeout(resolver, 25000));
+    document.querySelector('#settings-trigger')?.click();
+    await esperarSonda(() => !document.querySelector('#settings-pop')?.hidden, 5000);
+    const itemConfig = [...document.querySelectorAll('#settings-pop button, #settings-pop [role="menuitem"]')]
+      .find((b) => /configura/i.test(`${b.getAttribute('aria-label') || ''} ${b.textContent || ''}`));
+    registrarReal('sondaA11y16', `item-config=${itemConfig ? descrever16(itemConfig) : '(ausente)'}`);
+    itemConfig?.click();
+    const abriu16 = await esperarSonda(() => document.querySelector('#settings-dialog')?.open, 10000);
+    const dialogo16 = document.querySelector('#settings-dialog');
+    registrarReal('sondaA11y16', `config-dialogo aberto=${abriu16} modal=${dialogo16 ? dialogo16.matches(':modal') : '-'} ativo=${descrever16(document.activeElement)}`);
+    registrarReal('sondaA11y16', 'pronta-tab-dialogo');
     return;
   }
   if (modo === 'passividade') {
@@ -2559,6 +2634,31 @@ const ehLateralSoltado = (() => {
   } catch { return false; }
 })();
 
+/** Título nativo da janela lateral solta (B.11 fatia 16): espelho do
+    `paintChildDocument`/`syncChildChrome` fiéis (`sidechat-detach.mjs:150,172`):
+    o texto de `#sidechat-title` do painel ou, sem ele, o rótulo do
+    alternador no idioma da UI (`sidechat.toggle.aria`, "Chat lateral"/
+    "Side chat"). Pura para o teste da fatia 16. */
+function tituloJanelaLateralSoltado(textoTituloPainel, idiomaUi) {
+  const limpo = String(textoTituloPainel || '').trim();
+  if (limpo) return limpo;
+  return idiomaUi === 'en' ? 'Side chat' : 'Chat lateral';
+}
+
+/** O título que a janela lateral solta publica no Rust, sem repetir envio. */
+let ultimoTituloLateralEnviado = '';
+function publicarTituloLateralSoltado() {
+  const painel = document.querySelector('#sidechat');
+  if (!painel) return;
+  const idiomaUi = String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR';
+  const titulo = tituloJanelaLateralSoltado(painel.querySelector('#sidechat-title')?.textContent, idiomaUi);
+  if (document.title !== titulo) document.title = titulo;
+  if (titulo !== ultimoTituloLateralEnviado) {
+    ultimoTituloLateralEnviado = titulo;
+    void invoke('casca_titulo', {titulo}).catch(() => {});
+  }
+}
+
 async function soltarLateralPorte() {
   const limites = (estadoEmMemoria.sidechatDetachedBounds && typeof estadoEmMemoria.sidechatDetachedBounds === 'object')
     ? estadoEmMemoria.sidechatDetachedBounds : {};
@@ -2639,6 +2739,11 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
     if (itemTopo instanceof HTMLElement && itemTopo.hidden) itemTopo.hidden = false;
     const voltar = painel.querySelector('#sidechat-return');
     if (voltar instanceof HTMLElement && voltar.hidden) voltar.hidden = false;
+    /* Título da janela solta (fatia 16): aqui o nome acessível da janela
+       é o do painel, como no `syncChildChrome` fiel — o builder nasce
+       "Chat lateral" e este passo corrige para o texto real nos dois
+       idiomas. Roda com o painel no mesmo compasso da pintura. */
+    publicarTituloLateralSoltado();
   };
   document.addEventListener('click', (evento) => {
     const alvo = /** @type {any} */ (evento.target);
@@ -2750,6 +2855,17 @@ function marcarArrastoBarra() {
   });
 }
 
+/** Rótulos acessíveis da barra própria no idioma da UI (B.11 fatia 16):
+    antes eram pt-BR fixos; no overlay do Windows/Linux o nome que o
+    leitor anuncia é este `aria-label`, então ele segue o idioma como
+    o resto da casca. "Menu" é igual nos dois. */
+function rotulosBarraPropria() {
+  const en = String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en';
+  return en
+    ? {minimizar: 'Minimize', maximizar: 'Maximize or restore', fechar: 'Close', menu: 'Menu'}
+    : {minimizar: 'Minimizar', maximizar: 'Maximizar ou restaurar', fechar: 'Fechar', menu: 'Menu'};
+}
+
 function garantirBotaoMenuBarra() {
   if (typeof document === 'undefined' || document.querySelector('#app-menu-button')) return;
   const navegacao = document.querySelector('header .header-nav');
@@ -2757,8 +2873,8 @@ function garantirBotaoMenuBarra() {
   const botao = document.createElement('button');
   botao.id = 'app-menu-button';
   botao.type = 'button';
-  botao.title = 'Menu';
-  botao.setAttribute('aria-label', 'Menu');
+  botao.title = rotulosBarraPropria().menu;
+  botao.setAttribute('aria-label', rotulosBarraPropria().menu);
   botao.textContent = '☰';
   botao.addEventListener('click', () => {
     const limites = botao.getBoundingClientRect();
@@ -2774,10 +2890,11 @@ function instalarBotoesCaption() {
   caixa.id = 'summa-caption-controls';
   caixa.style.cssText = 'position:fixed;top:0;right:0;display:flex;z-index:9999;'
     + '-webkit-app-region:no-drag;';
+  const rotulos = rotulosBarraPropria();
   const botoes = [
-    {acao: 'minimizar', rotulo: '–', titulo: 'Minimizar'},
-    {acao: 'maximizar', rotulo: '▢', titulo: 'Maximizar ou restaurar'},
-    {acao: 'fechar', rotulo: '✕', titulo: 'Fechar'},
+    {acao: 'minimizar', rotulo: '–', titulo: rotulos.minimizar},
+    {acao: 'maximizar', rotulo: '▢', titulo: rotulos.maximizar},
+    {acao: 'fechar', rotulo: '✕', titulo: rotulos.fechar},
   ];
   for (const {acao, rotulo, titulo} of botoes) {
     const botao = document.createElement('button');
