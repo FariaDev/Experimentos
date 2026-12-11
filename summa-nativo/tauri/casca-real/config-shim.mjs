@@ -28,6 +28,8 @@
  *   fatosTutor: () => {ligado: boolean, binario: string},
  *   capturarAtiva: () => boolean,
  *   dirCasca: () => string,
+ *   restaurarEstudoXopp?: (estudo: any) => Promise<any>,
+ *   aoEscolherXopp?: (caminho: string) => Promise<unknown>,
  * }} DepsConfig
  */
 
