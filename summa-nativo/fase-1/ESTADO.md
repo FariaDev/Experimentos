@@ -1,6 +1,6 @@
 # ESTADO — summa-nativo fase 1 (retomada rápida)
 
-Atualizado em 2026-12-11 ~18:50 BRT pelo orquestrador. Um contexto novo
+Atualizado em 2026-12-11 ~19:25 BRT pelo orquestrador. Um contexto novo
 retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
 ## Onde estamos
@@ -441,3 +441,4 @@ até a resposta dele.
   prova `leitor` na allowlist de `janela.rs`. Seleção de texto e tinta
   seguem `[~]`, fora do escopo. Aguardando merge com suíte completa
   (ordem: 15, depois 16; fatia 13 em curso; janela em curso).
+- 19:25 BRT: fatia 15 mesclada (8e64a47; conflitos em casca.html, janela.rs e casca-b11-fatia14.test.mjs resolvidos por união — o modo `leitor` entra na allowlist de `lado_prova_de`; casca.html regenerado, hash `sha256-80eU5KDxLtEmLJE/w4a405OA5UtSDr+jYvHI011jKDU=`). Fixup `15bc1ca`: o teste Rust dos modos de prova volta a listar `peca12`/`figura11`/`revisao11` (a união do merge tinha perdido os três; a allowlist em janela.rs sempre os teve). Zoom por Ctrl+roda e atalhos, página escura, girar e sumário viram `[x]` no PARIDADE (gestos exercitados dos dois lados nos dois temas, 28 capturas); seleção de texto e tinta seguem `[~]`. Contagem: **47 `[x]` / 17 `[~]` / 0 `[ ]`**. Suíte do orquestrador no merge, verde: npm 274/274, verify:fidelidade 673 ok, check 162 ok, test:parity 3 ok, test:proof ok, test:tear 200/200, cargo 88/0/1, bundle assinado (.dmg 10.641.751 B), test:janela 8/8 em 38,8 s, test:atualizador 3/3 (artefatos 0.1.0/0.1.1 reconstruídos). Artefatos limpos (dist, node_modules, atualizador-teste-work, saídas dos harnesses); schemas gerados revertidos. Push + CI terminal a seguir neste ciclo; worktree/branch da fatia 15 removidas depois do push. Próximos merges: fatia 16 (acessibilidade; item segue `[~]`), depois a fatia janela (placeWindow 1:1 + enquadramento do export GeoGebra provado, 1100×700 dos dois lados); fatia 13 em curso (ESTADO-CRU + pendings do sidechat); fatia 19 depois da 13.
