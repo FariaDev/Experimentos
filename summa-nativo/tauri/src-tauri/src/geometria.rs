@@ -340,6 +340,16 @@ mod testes_geometria {
     }
 
     #[test]
+    fn guardados_visiveis_ficam_como_estao_sem_teto_nem_piso() {
+        // O fiel devolve `savedBounds` intacto quando a faixa aparece:
+        // nem o teto 1600×1020 nem o piso 900×650 tocam o que está visível.
+        let grande = lim(100.0, 80.0, 3000.0, 2000.0);
+        assert_eq!(colocar(&[area()], Some(grande)), grande);
+        let pequena = lim(100.0, 80.0, 500.0, 400.0);
+        assert_eq!(colocar(&[area()], Some(pequena)), pequena);
+    }
+
+    #[test]
     fn guardados_fora_da_tela_nascem_20px_dentro_com_teto() {
         let g = lim(-5000.0, -5000.0, 3000.0, 2000.0);
         let posto = colocar(&[area()], Some(g));
