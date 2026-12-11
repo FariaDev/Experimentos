@@ -302,7 +302,8 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
   antes da transferência para FariaDev/summa.
 
 ## Próximos passos — B.11 (fechamento de paridade)
-- 2026-12-11 12:15 UTC: fatia 10 lançada no Ember max (nº 27 stat do mtime + nº 28 roundsLocked, par GUI dos dois temas dos dois lados); pode propor sidechat `[x]` (45/15/0) só com par provado. CI da fatia 9 terminal verde, run 48810315153, três sistemas.
+- 2026-12-11 13:05 UTC: fatia 10 mesclada (3d0ee24; nº 27 stat do mtime + nº 28 roundsLocked, par GUI dos dois temas dos dois lados conferido pelo orquestrador). Suíte do orquestrador verde: npm 185/185, cargo 83/0/1, bundle assinado, janela 8/8, atualizador 3/3. Sidechat vira `[x]` no PARIDADE da branch: 45 `[x]` / 15 `[~]` / 0 `[ ]`. Worktree/branch do agente removidas; artefatos da suíte limpos. CI do push 3d0ee24: citar só o resultado terminal. Próximo: fatia 11 (nº 6–10, executor).
+- 2026-12-11 12:15 UTC: fatia 10 lançada no Ember max. CI da fatia 9 terminal verde, run 48810315153, três sistemas.
 
 Revisão do Duet 08:25 UTC: aceitas a suíte da B.10, o CI
 48736696803, o flaky nomeado/corrigido, o `.bak`, o texto fiel de
