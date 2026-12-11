@@ -56,7 +56,8 @@ fn dir_casca() -> String {
 
 struct EstadoConfig(Mutex<ConfigInicial>);
 
-fn ler_config_inicial() -> ConfigInicial {
+/// `--pdf <caminho>` / `--pdf=<caminho>` dos argumentos (contrato da fase 0).
+fn pdf_dos_argumentos() -> Option<String> {
     let mut pdf = None;
     let mut args = std::env::args().skip(1).peekable();
     while let Some(arg) = args.next() {
@@ -66,6 +67,20 @@ fn ler_config_inicial() -> ConfigInicial {
             pdf = Some(valor.to_string());
         }
     }
+    pdf
+}
+
+/// PDF que a casca B.2 abre ao partir: `SUMMA_NATIVO_CASCA_PDF` ou `--pdf`.
+/// Fora dessas duas vias, nenhum material — a casca segue vazia como na B.1.
+fn pdf_da_casca() -> Option<String> {
+    std::env::var("SUMMA_NATIVO_CASCA_PDF")
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+        .or_else(pdf_dos_argumentos)
+}
+
+fn ler_config_inicial() -> ConfigInicial {
+    let pdf = pdf_dos_argumentos();
     let tema_bruto = std::env::var("SUMMA_NATIVO_TEMA").ok();
     ConfigInicial {
         pdf,
@@ -85,18 +100,121 @@ fn ler_config_inicial() -> ConfigInicial {
 }
 
 /// Lê a config isolada da casca (B.1): pasta + `estado.json` se existir.
+/// B.2: mais o PDF de partida (`pdf_da_casca`) e o `medir` do contrato.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConfigCasca {
     pub dir: String,
     pub estado_json: Option<String>,
+    pub pdf: Option<String>,
+    pub medir: bool,
 }
 
 #[tauri::command]
 fn casca_config() -> ConfigCasca {
     let dir = dir_casca();
     let estado_json = std::fs::read_to_string(format!("{dir}/estado.json")).ok();
-    ConfigCasca { dir, estado_json }
+    ConfigCasca {
+        dir,
+        estado_json,
+        pdf: pdf_da_casca(),
+        medir: std::env::var("SUMMA_NATIVO_MEDIR").as_deref() == Ok("1"),
+    }
+}
+
+/// Material do `openPDF` do leitor (B.2): o sintético configurado, sem
+/// diálogo nativo de arquivo no porte — `{name, path}` como o `open-pdf`
+/// da Summa, ou `null` (renderer lê como cancelado) sem configuração.
+#[derive(Debug, Serialize)]
+pub struct InfoPdf {
+    pub name: String,
+    pub path: String,
+}
+
+#[tauri::command]
+fn casca_abrir_pdf() -> Option<InfoPdf> {
+    let caminho = pdf_da_casca()?;
+    if !std::path::Path::new(&caminho).is_file() {
+        return None;
+    }
+    let nome = std::path::Path::new(&caminho)
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| caminho.clone());
+    Some(InfoPdf { name: nome, path: caminho })
+}
+
+/// Ajuste pessoal de numeração impressa por caminho (B.2), o
+/// `state.pdfPageOffsets` da Summa morando em `rotulos-pagina.json` na
+/// pasta isolada, com o mesmo teto do host (`|offset| <= 1_000_000`).
+fn caminho_rotulos() -> String {
+    format!("{}/rotulos-pagina.json", dir_casca())
+}
+
+fn mapa_rotulos() -> serde_json::Map<String, serde_json::Value> {
+    let texto = std::fs::read_to_string(caminho_rotulos()).unwrap_or_default();
+    serde_json::from_str::<serde_json::Value>(&texto)
+        .ok()
+        .and_then(|v| v.as_object().cloned())
+        .unwrap_or_default()
+}
+
+fn rotulos_validar_caminho(caminho: &str) -> Result<(), String> {
+    if caminho.trim().is_empty() || !caminho.to_lowercase().ends_with(".pdf") {
+        return Err(format!(
+            "casca_rotulos: recebido caminho {caminho:?}; esperado caminho de arquivo .pdf (string não vazia)."
+        ));
+    }
+    Ok(())
+}
+
+/// Aplica `(caminho, offset)` ao mapa: `None` apaga, `Some` grava depois de
+/// validar inteiro dentro do teto. Erro diz o recebido e o esperado.
+fn rotulos_aplicar(
+    mapa: &mut serde_json::Map<String, serde_json::Value>,
+    caminho: &str,
+    offset: Option<i64>,
+) -> Result<Option<i64>, String> {
+    rotulos_validar_caminho(caminho)?;
+    match offset {
+        Some(valor) if valor.abs() > 1_000_000 => Err(format!(
+            "casca_rotulos: recebido offset {valor} para {caminho:?}; esperado inteiro entre -1000000 e 1000000, ou null (automático)."
+        )),
+        Some(valor) => {
+            mapa.insert(caminho.to_string(), serde_json::json!(valor));
+            Ok(Some(valor))
+        }
+        None => {
+            mapa.remove(caminho);
+            Ok(None)
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct RotulosRegistro {
+    pub offset: Option<i64>,
+}
+
+#[tauri::command]
+fn casca_rotulos_get(caminho: String) -> Result<RotulosRegistro, String> {
+    rotulos_validar_caminho(&caminho)?;
+    let mapa = mapa_rotulos();
+    let offset = mapa
+        .get(&caminho)
+        .and_then(|v| v.as_i64())
+        .filter(|v| v.abs() <= 1_000_000);
+    Ok(RotulosRegistro { offset })
+}
+
+#[tauri::command]
+fn casca_rotulos_save(caminho: String, offset: Option<i64>) -> Result<RotulosRegistro, String> {
+    let mut mapa = mapa_rotulos();
+    let aplicado = rotulos_aplicar(&mut mapa, &caminho, offset)?;
+    let texto = serde_json::Value::Object(mapa).to_string();
+    std::fs::write(caminho_rotulos(), texto)
+        .map_err(|e| format!("casca_rotulos_save: escrita falhou: {e}"))?;
+    Ok(RotulosRegistro { offset: aplicado })
 }
 
 /// Grava o estado da casca na pasta isolada (B.1). Recusa JSON inválido ou
@@ -315,10 +433,31 @@ pub fn run() {
             verificar_atualizacao,
             instalar_atualizacao,
             casca_config,
-            casca_gravar_estado
+            casca_gravar_estado,
+            casca_abrir_pdf,
+            casca_rotulos_get,
+            casca_rotulos_save
         ])
         .run(tauri::generate_context!())
         .expect("erro ao rodar o app Tauri");
+}
+
+#[cfg(test)]
+mod test_rotulos {
+    use super::rotulos_aplicar;
+
+    #[test]
+    fn grava_apaga_e_recusa_com_o_teto_da_summa() {
+        let mut mapa = serde_json::Map::new();
+        assert_eq!(rotulos_aplicar(&mut mapa, "/tmp/a.pdf", Some(-3)), Ok(Some(-3)));
+        assert_eq!(mapa.get("/tmp/a.pdf").and_then(|v| v.as_i64()), Some(-3));
+        assert_eq!(rotulos_aplicar(&mut mapa, "/tmp/a.pdf", None), Ok(None));
+        assert!(!mapa.contains_key("/tmp/a.pdf"));
+        let erro = rotulos_aplicar(&mut mapa, "/tmp/a.pdf", Some(1_000_001)).unwrap_err();
+        assert!(erro.contains("1000001") && erro.contains("1000000"), "erro: {erro}");
+        let erro = rotulos_aplicar(&mut mapa, "/tmp/a.txt", Some(1)).unwrap_err();
+        assert!(erro.contains("/tmp/a.txt"), "erro: {erro}");
+    }
 }
 
 #[cfg(test)]
