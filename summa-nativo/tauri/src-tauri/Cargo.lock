@@ -2101,7 +2101,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2a180dd8642fa45cdb7dd721cd4c11b1cadd4929ce112ebd8b9f5803cc79d536"
 dependencies = [
  "bitflags",
+ "block2",
  "dispatch2",
+ "libc",
  "objc2",
 ]
 
@@ -3196,6 +3198,9 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 name = "summa-nativo-tauri"
 version = "0.1.0"
 dependencies = [
+ "block2",
+ "objc2",
+ "objc2-core-foundation",
  "serde",
  "serde_json",
  "tauri",

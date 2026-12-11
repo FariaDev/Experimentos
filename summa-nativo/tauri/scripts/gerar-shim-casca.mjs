@@ -21,6 +21,7 @@ const MODULOS_EMBUTIDOS = [
   'tutor-fake.mjs',
   'ggb-shim.mjs',
   'ggb-quadro.mjs',
+  'conferir-shim.mjs',
   'apoio-shim.mjs',
 ];
 
@@ -36,7 +37,7 @@ const prefixos = MODULOS_EMBUTIDOS.map((relativo) => corpoEmbutivel(relativo));
 
 const corpo = fs.readFileSync(fonte, 'utf8')
   .replace(/^\/\/ @ts-check\n/, '')
-  .replace(/^import \{[^}]*\} from '\.\/(apoio-shim|tutor-fake|ggb-quadro)\.mjs';\n/gm, '')
+  .replace(/^import \{[^}]*\} from '\.\/(apoio-shim|tutor-fake|ggb-quadro|conferir-shim)\.mjs';\n/gm, '')
   .replace(/^import \{[^}]*\} from '\.\/src\/opencode-providers-state\.mjs';\n/gm, '')
   .replace(
     "import {invoke} from '@tauri-apps/api/core';",
