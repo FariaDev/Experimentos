@@ -1,0 +1,83 @@
+# ESTADO — summa-nativo fase 1 (retomada rápida)
+
+Atualizado em 2026-12-10 ~21:25 BRT pelo orquestrador. Um contexto novo
+retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
+
+## Onde estamos
+
+- Branch `summa-nativo/fase-1` em worktree
+  `/Users/would/.t3/worktrees/Experimentos/summa-nativo-fase-0-f2f4770ccba88315`.
+  Repo FariaDev/Experimentos (privado), tudo sob `summa-nativo/`.
+  Commits com trailer `Co-Authored-By: Claude Opus 5.5`. Sem push.
+- Fase 0 fechada: recomendação do Duet = Tauri 2 (GPUI vira caminho
+  nativo de longo prazo; Rune não adotar agora).
+- Etapa A fechada e mesclada: A.1 memória (638,1 → 537,8 MB pós-rolagem),
+  A.2 harness de janela 8/8 (driver bloqueado no macOS provado),
+  A.3 instaladores (macOS assinado/verificado; Win/Linux só CI),
+  A.4 atualizador local 3/3 (chave privada de teste fora do git,
+  verificado por grep no histórico: 0 hits).
+- Etapa B em curso, porte 1:1 (ver PARIDADE.md):
+  - B.1 casca/boot MESCLADA (`1fd767b`+`2f71616`, merge `57066eb`):
+    renderer real 1.5.3 boota no Tauri com `SUMMA_NATIVO_CASCA=1`,
+    shim `window.desk` mínimo (resto stub nomeado logado).
+  - B.2 leitor PDF real SOBRE A CASCA: RODANDO agora (ver abaixo).
+
+## Subagente ativo
+
+- B.2: task `88f73be5-d5ff-42b8-9907-82247c11c14c`, thread
+  `thread:delegated-task:...:88f73be5...`, Ember 1.1 max, worktree
+  `/Users/would/.t3/worktrees/Experimentos/t3-e35a99a0-6ce40dd764c7d667`,
+  branch `t3/summa-nativo-b2-leitor-pdf`. Escopo: abrir o sintético
+  1000 pp. no leitor real da casca, salto impressa 700, busca
+  `quaterniao`, capturas claro/escuro, regressão zero, RESULTADO-B2.md.
+  Ao concluir: conferir capturas pessoalmente → mesclar → MARCO.
+
+## Próximos passos (Etapa B, na ordem do inventário)
+
+1. Recolher B.2, verificar, mesclar, MARCO com saídas reais.
+2. Partes seguintes pelo inventário de RESULTADO-B1.md: chat/OpenCode
+   (53 hosts), GeoGebra real + offline, Conferir, config/i18n/telas de
+   config + setup, Livros/estudo/revisão, resto (atividades etc.),
+   fechando com atualizador/instaladores de produção. Cada parte:
+   MARCO + capturas 1.5.3 × Tauri claro/escuro + itens do PARIDADE.md.
+3. Parar antes de levar o porte para FariaDev/summa (isso é Lucas /
+   orquestrador da Summa, depois).
+
+## Decisões do Duet/Lucas vigentes
+
+- Fase 1 aprovada pelo Lucas: Etapa A (riscos) depois Etapa B (porte).
+- Porte 1:1 à 1.5.3 (00:20 UTC): sem redesenho nem corte; diferença
+  inevitável = `DECISÃO PARA O DUET:` antes de aceitar. Checklist em
+  PARIDADE.md; cada MARCO marca itens com capturas lado a lado.
+- Só subagentes Ember 1.1 (`muse-ember-1.1`, effort max, worktree).
+  Max 7 agentes no Mac contando a Summa. Disco ≥ 25 GB livres!;
+  build pesado só pela trava `comum/pesado.sh` (CARGO_TARGET_DIR
+  compartilhado por framework em ~/Library/Caches/summa-nativo/).
+  Nenhum agente novo depois de 16/12 04:59 BRT sem o Lucas.
+- Protocolo: MARCO por entrega com saída real de teste/build, medição
+  com mesma ferramenta/base e commits. `DECISÃO PARA O DUET:` quando
+  precisar; reversível pode seguir após a leitura do Duet + 10 min
+  marcando "seguida sem resposta"; irreversível espera. Leituras do
+  Duet de 2 em 2 h (:21 das horas pares UTC).
+- Contexto (00:20 UTC): manter este ESTADO.md sempre atualizado.
+  Config de compactação do Muse: checado
+  `~/.config/muse/settings.json` — sem chave de limite de contexto ou
+  de auto-compactação no contrato de settings (só provider/modelo/
+  effort); nada foi alterado (não inventei chave). A sessão já
+  auto-compactou uma vez, então a compactação existe, mas o limiar
+  (~400k) não é configurável por arquivo salvo que eu possa escrever.
+  Dizer no próximo MARCO.
+
+## Fatos operacionais
+
+- Summa só leitura: cópia da tag v1.5.3 em `/tmp/summa-nativo-ref`
+  (nunca editar/buildar lá). Nunca tocar `~/Developer/summa`,
+  FariaDev/summa, vault/config reais; PDFs só sintéticos.
+- Medição comum: `medidas/medir.mjs` (SUMMA_NATIVO_MEDIR=1 emite
+  primeira_pintura/primeira_pagina_pdf/rolagem_fim; SUMMA_NATIVO_TEMA;
+  SUMMA_NATIVO_CASCA=1 boota a casca real B.1+).
+- Testes do app: `npm test`, `cargo test`, `npm run test:janela` (8/8),
+  `npm run test:atualizador` (3/3, chave em
+  ~/Library/Caches/summa-nativo/atualizador-teste-chaves/, modo 600).
+- Disco anda em 27–29 GB livres; snapshots locais saem com
+  `tmutil thinlocalsnapshots / 999999999999 4` (só o orquestrador).

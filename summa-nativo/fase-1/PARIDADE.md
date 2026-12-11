@@ -1,0 +1,99 @@
+# PARIDADE — checklist 1:1 Summa 1.5.3 × porte Tauri (Etapa B)
+
+Regra do Lucas (via Duet, 00:20 UTC): o porte é fiel à 1.5.3 em UI/UX e
+features — mesmas telas, layout, atalhos, fluxos, textos, temas e
+comportamento. Nada de redesenho, simplificação ou feature cortada.
+Cada MARCO da Etapa B marca os itens que fecha aqui, com capturas lado a
+lado 1.5.3 × Tauri nos dois temas. Qualquer diferença inevitável vira
+`DECISÃO PARA O DUET:` antes de ser aceita — nunca corte silencioso.
+
+Legenda: `[x]` feito e provado · `[~]` parcial ou stub nomeado ·
+`[ ]` pendente. A coluna "Parte" aponta a etapa B dona do item, segundo o
+inventário de hosts em `tauri/RESULTADO-B1.md` (boot/casca 15, PDF 12,
+chat/OpenCode 53, GeoGebra 5, Conferir 2, config/i18n 9, atualizador 18,
+resto 58).
+
+## Casca, janela e boot (B.1)
+
+- [x] Janela com abas de matéria (Livre, Estudo, Caderno, GeoGebra,
+  Livros, Plano), menus Estudar/Buscar e engrenagem de config.
+- [x] Boot do renderer real até a mesa pintada, sem a fatia (com
+  `SUMMA_NATIVO_CASCA=1`); fatia intacta sem a variável.
+- [x] Leitores vazios ("Nenhum material" / "Solte um PDF aqui") com
+  botões Abrir/Pasta/Pedir ao tutor.
+- [x] Coluna do tutor desligado com composer e faixa "Formulário & apoio".
+- [x] Calculadora na faixa inferior (Bend calcview).
+- [x] Tema claro e escuro idênticos (mesma árvore, `light-dark()`).
+- [x] Idioma pt-BR do boot (catálogo antes da pintura, sem chave crua).
+- [~] Setup de primeira abertura: diálogo visto pintando, fluxo stub
+  (curso sintético pula o setup) — DECISÃO B.1 nº 1; parte config.
+- [~] Novidades por versão: stub por estado (`releaseNotesSeen` semeado).
+- [~] Menu nativo do SO e atalhos (⌘K etc.): ouvintes registrados, nunca
+  disparam (stub logado) — parte boot/casca final.
+- [ ] Geometria de janela do SO igual à 1.5.3 (posição/tamanho/múltiplos
+  monitores; hoje conf da fatia 1280×800).
+
+## Leitor de PDF (B.2 em diante)
+
+- [x] Fatia fase 0/A.1: PDF sintético 1000 pp., numeração impressa,
+  salto impressa 700 → física 710, busca com contador Bend, orçamento
+  de memória 20 Mpx (leitor próprio da fatia, não o da casca real).
+- [ ] Leitor real da casca: abrir material, primeira página, rolagem.
+- [ ] Salto para página impressa e busca `quaterniao` no leitor real.
+- [ ] Zoom, seleção de texto, anotações/marcas, links, sumário.
+- [ ] Drop de PDF na janela e na conversa ("Solte um PDF aqui" real).
+- [ ] Dois painéis de leitura simultâneos como na 1.5.3.
+
+## Chat do tutor e OpenCode (parte chat)
+
+- [x] Fatia: streaming markdown + KaTeX inline/bloco nos dois temas.
+- [ ] Tutor real sobre a casca: ligar/desligar, sessão, streaming.
+- [ ] Host OpenCode (processo, providers/modelos, cancelamento).
+- [ ] Anexos, citações de PDF, peças/perguntas ao tutor.
+- [ ] Biblioteca de conversas, retomar, exportar conversa.
+- [ ] Modo livre e modelos gratuitos (free-*).
+- [ ] Sidechat e passividade (detecção de inatividade).
+
+## GeoGebra (parte GeoGebra)
+
+- [x] Fatia: Suíte web no WKWebView (iframe) nos dois temas.
+- [ ] Quadro real da casca com os mesmos comandos e atalhos.
+- [ ] PB offline `mesa-ggb://` e snapshot/figuras (mesmo regime da 1.5.3).
+
+## Conferir (parte Conferir)
+
+- [ ] Capturar a janela do Xournal++ e conferir (hosts conferir-*).
+
+## Livros, estudo e revisão (parte resto/estudo)
+
+- [ ] Aba Livros: estante, leitura, índice de exercícios/figuras.
+- [ ] Plano de estudo, revisões agendadas, estatísticas.
+- [ ] Atividades e peças (activity-*), cards de estudo.
+- [ ] Caderno e anotações de curso.
+
+## Configuração, i18n, temas e atalhos (parte config)
+
+- [x] Boot pt-BR e tema claro/escuro (recorte B.1).
+- [~] `init`/`getConfig`/`save`/`settings` reais no shim, isolados em
+  cache; o resto das chamadas é stub nomeado.
+- [ ] Tela de configurações inteira (aparência, leitura, layout,
+  acessibilidade, atalhos, provedores).
+- [ ] Inglês completo (en.json) com troca de idioma em tela.
+- [ ] Atalhos de teclado todos iguais aos da 1.5.3.
+- [ ] Setup de primeira abertura funcional (criar matéria/curso).
+- [ ] Acessibilidade: foco, leitores, contraste (o que a 1.5.3 tem).
+
+## Atualizador e instaladores (parte final)
+
+- [x] Atualizador Tauri em teste local 3/3 (A.4, atrás de feature;
+  chave privada de teste fora do git).
+- [x] Instalador macOS assinado e verificado (A.3; sem notarização).
+- [ ] Substituir o atualizador próprio assinado da Summa pelo fluxo do
+  Tauri em produção (decisão de arquitetura na parte final).
+- [ ] Instaladores Windows/Linux verificados (hoje só workflow de CI
+  pronto na A.3; cross bloqueado com prova).
+
+## Decisões de diferença (preencher ao usar)
+
+Nenhuma aceita ainda. Diferença inevitável entra aqui como
+`DECISÃO PARA O DUET:` com a pergunta, antes de o item ser marcado.
