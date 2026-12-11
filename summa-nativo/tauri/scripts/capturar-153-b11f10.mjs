@@ -393,6 +393,25 @@ try {
     await new Promise((r) => setTimeout(r, 1200));
     await enviarUma('destravado');
     await new Promise((r) => setTimeout(r, 1000));
+    /* B.11 fatia 13: a foto da rodada livre rola até a resposta estar em
+       quadro (condição do Duet na revisão da fatia 10; sem isto o quadro
+       mostrava só o cabeçalho da conversa e a entrada). */
+    await cdp.avaliar(`document.querySelectorAll('.message').item(document.querySelectorAll('.message').length - 1)?.scrollIntoView({block: 'center'})`);
+    await new Promise((r) => setTimeout(r, 600));
+    const emQuadro = await cdp.avaliar(`(() => {
+      const msgs = document.querySelectorAll('.message');
+      const msg = msgs.item(msgs.length - 1);
+      const caixa = document.querySelector('#messages')?.getBoundingClientRect();
+      if (!msg || !caixa) return {emQuadro: false, total: msgs.length};
+      const r = msg.getBoundingClientRect();
+      return {
+        emQuadro: r.top >= caixa.top && r.bottom <= caixa.bottom && r.bottom > caixa.top,
+        total: msgs.length, top: Math.round(r.top), bottom: Math.round(r.bottom),
+        caixaTopo: Math.round(caixa.top), caixaFim: Math.round(caixa.bottom),
+        texto: (msg.innerText || '').slice(0, 40),
+      };
+    })()`);
+    console.log(`resposta em quadro: ${JSON.stringify(emQuadro)}`);
     await capturarJanela(filho.pid, path.join(CAPTURAS, `153-b11f10-rodada-livre-${tema}.png`));
   }
 } finally {
