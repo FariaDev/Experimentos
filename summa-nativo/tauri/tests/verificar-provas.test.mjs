@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {chmodSync, mkdirSync, mkdtempSync, writeFileSync} from 'node:fs';
+import {chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -92,7 +92,9 @@ test('provas: bend verde sai 0 e bend vermelho atravessa o status', soNaoWindows
   assert.match(vermelho.stderr, /PROOF\.bend falhou/);
 });
 
-test('provas: PROVAS_TOLERAR_FALHA=1 tolera bend vermelho só com a variável (CI Windows)', soNaoWindows, () => {
+// A tolerância segue no verificador só para uso local/manual; o
+// workflow de CI não define a variável mais (teste abaixo).
+test('provas: PROVAS_TOLERAR_FALHA=1 tolera bend vermelho só com a variável (uso local; CI não usa mais)', soNaoWindows, () => {
   const tolerado = rodar(cenario(), {BEND_BIN: bendFake(3), PROVAS_TOLERAR_FALHA: '1'});
   assert.equal(tolerado.status, 0, tolerado.stderr);
   assert.match(tolerado.stderr, /PROVAS FALHARAM sob PROVAS_TOLERAR_FALHA=1/);
@@ -104,4 +106,35 @@ test('provas: BEND_BIN em .ts roda via BUN_BIN (invólucro do CI)', soNaoWindows
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /ALL PROOFS CHECK/);
   assert.match(r.stdout, /test:proof: ok/);
+});
+
+// Fatia bend-CI (B.11): o bend 2.0.39 quebra no Windows porque
+// book_load fatia o realpath por '/'. O workflow agora aplica o
+// patch pinado ao checkout nos três SOs e exige REQUIRE_BEND=1
+// sem tolerância — é isso que este teste fixa no workflow e no patch.
+test('provas: workflow aplica o patch do bend e exige REQUIRE_BEND nos três SOs', () => {
+  const workflow = readFileSync(
+    path.join(RAIZ, '..', '..', '.github', 'workflows', 'summa-nativo-tauri-builds.yml'),
+    'utf8',
+  );
+  const patch = readFileSync(
+    path.join(RAIZ, 'scripts', 'provas-bend', 'bend-windows-path.patch'),
+    'utf8',
+  );
+  // O patch corrige a extração de diretório do book_load via node:path.
+  assert.match(patch, /bend2\/bend\.ts/);
+  assert.match(patch, /path\.dirname\(real\) \+ path\.sep/);
+  // Aplicado depois do checkout do bend e antes das Provas Bend.
+  const iPatch = workflow.indexOf('- name: Patch do bend pinado');
+  const iCheckout = workflow.indexOf('- name: Checkout do bend pinado');
+  const iProvas = workflow.indexOf('- name: Provas Bend (CI exige bend presente)');
+  assert.ok(iCheckout >= 0 && iPatch > iCheckout && iProvas > iPatch, 'patch entre o checkout e as Provas Bend');
+  assert.match(workflow, /git -C .*\.bend-ci" apply .*bend-windows-path\.patch/);
+  // Sem condição por SO no passo do patch: vale para os três.
+  const iFimPatch = workflow.indexOf('\n      - name:', iPatch + 1);
+  assert.ok(iFimPatch > iPatch);
+  assert.doesNotMatch(workflow.slice(iPatch, iFimPatch), /^\s+if:/m);
+  // REQUIRE_BEND=1 sem tolerância: nada de PROVAS_TOLERAR_FALHA no workflow.
+  assert.match(workflow, /REQUIRE_BEND:\s*"1"/);
+  assert.doesNotMatch(workflow, /PROVAS_TOLERAR_FALHA/);
 });
