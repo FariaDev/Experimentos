@@ -25,8 +25,13 @@ resto 58).
 - [x] Calculadora na faixa inferior (Bend calcview).
 - [x] Tema claro e escuro idênticos (mesma árvore, `light-dark()`).
 - [x] Idioma pt-BR do boot (catálogo antes da pintura, sem chave crua).
-- [~] Setup de primeira abertura: diálogo visto pintando, fluxo stub
-  (curso sintético pula o setup) — DECISÃO B.1 nº 1; parte config.
+- [ ] Setup de primeira abertura FUNCIONAL — pendente, parte dona:
+  config/i18n. Na B.1 o diálogo foi visto pintando, mas o fluxo está
+  stubado (curso sintético pula o setup). Stub temporário vale; corte
+  definitivo só via `DECISÃO PARA O DUET:`.
+- [~] Título e barra de janela do SO: 1.5.3 mostra "Summa — <matéria>"
+  com barra escura própria; Tauri mostra "Summa Nativo (Tauri) —
+  protótipo" com a barra do sistema — parte config (nome/geometria).
 - [~] Novidades por versão: stub por estado (`releaseNotesSeen` semeado).
 - [~] Menu nativo do SO e atalhos (⌘K etc.): ouvintes registrados, nunca
   disparam (stub logado) — parte boot/casca final.
@@ -97,3 +102,14 @@ resto 58).
 
 Nenhuma aceita ainda. Diferença inevitável entra aqui como
 `DECISÃO PARA O DUET:` com a pergunta, antes de o item ser marcado.
+
+## Prova visual da B.1 (2026-12-10, pelo orquestrador)
+
+- `tauri/capturas/paridade-b1-claro.png` e `paridade-b1-escuro.png`:
+  lado a lado 1.5.3 (Electron, HOME/runtime isolados, curso sintético,
+  modal de novidades já visto) × casca Tauri B.1, nos dois temas.
+  Mesma árvore, textos e temas nos itens `[x]` da casca acima.
+- Diferenças visíveis no par, todas já marcadas como stub de parte
+  dona: tutor desligado × chamando/automático (parte chat), botão
+  Conferir ausente no Tauri (parte Conferir), título/barra de janela
+  (parte config). Nenhuma é corte aceito.

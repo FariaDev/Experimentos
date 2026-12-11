@@ -60,13 +60,17 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
   marcando "seguida sem resposta"; irreversível espera. Leituras do
   Duet de 2 em 2 h (:21 das horas pares UTC).
 - Contexto (00:20 UTC): manter este ESTADO.md sempre atualizado.
-  Config de compactação do Muse: checado
-  `~/.config/muse/settings.json` — sem chave de limite de contexto ou
-  de auto-compactação no contrato de settings (só provider/modelo/
-  effort); nada foi alterado (não inventei chave). A sessão já
-  auto-compactou uma vez, então a compactação existe, mas o limiar
-  (~400k) não é configurável por arquivo salvo que eu possa escrever.
-  Dizer no próximo MARCO.
+  Compactação do Muse: a chave EXISTE — `context_compaction` com
+  `soft_threshold`/`hard_threshold` como FRAÇÃO do limite (provado no
+  validador `muse config validate`: 0.4/0.45 válidos e
+  user_overridable; 400000 recusado no mesmo campo). Em contexto de
+  1M, 0.4 ≈ 400k. A escrita em `~/.config/muse/settings.json` foi
+  RECUSADA pela ferramenta de edição (caminho fora da worktree) e o
+  fallback via shell não é autorizado neste modo de aprovação — logo
+  NÃO configurado ainda. Snippet: `"context_compaction":
+  {"soft_threshold": 0.4, "hard_threshold": 0.45}` no settings.json
+  do usuário (vale na próxima partida do Muse, threads novas
+  inclusas). Contexto desta thread: já auto-compactou uma vez.
 
 ## Fatos operacionais
 
