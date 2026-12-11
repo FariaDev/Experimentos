@@ -55,3 +55,4 @@ quando	o que	por que	evidência
 2026-12-11 01:05	B.7 mesclada (merge db33a5b): Livros/plano/revisao/atividades/cards/tinta reais no isolado	parte resto/estudo; fecha destino B.2#4 tinta	npm 99/99 cargo 25+1 janela 8/8 atualizador 3/3 (orquestrador)
 2026-12-11 01:02	Teste real do cofre rodado pelo orquestrador: 1 passed	item ignorado da B.6 (SUMMA_TESTE_COFRE_REAL=1)	cargo test cofre_real_grava_le_apaga -- --ignored
 2026-12-11 01:03	Separador GeoGebra de volta ao fiel split por quebra (0d80402) + secao Correcoes para depois no PARIDADE	regra (a) do Duet: defeito visivel repete por paridade	geogebra-host.cjs:277,292; casca-ggb 16/16
+2026-12-11 01:08	B.8 lancada (Ember max, worktree): resto do chat e hosts de agente	 destinos B.3/B.4#8/B.7#3#4#6 + par escuro do setup	 task 8d9c8271; disco 32 GB

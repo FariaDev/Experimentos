@@ -51,7 +51,12 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
 ## Subagente ativo
 
-- (nenhum neste instante no lançamento da B.8; ver abaixo.)
+- B.8 (resto chat/hosts de agente): task
+  `8d9c8271-2e33-4214-ac79-a9b288276048`, a partir de `bf087e5`
+  (worktree própria). Escopo: SSE completo, MCP mesa, anexos,
+  sessões/histórico, retry, compactação com resumo, diálogos,
+  reconexão, steer, onGgbOpen, cardDraft/preview se couberem, e o
+  par escuro do setup virgem; RESULTADO-B8.md.
 - B.7 Livros/estudo/revisão: MESCLADA (263fb9b, merge db33a5b):
   Livros funcional (estante/leitura/índice), Plano/revisões/
   estatísticas, atividades e cards até a persistência, tinta real
