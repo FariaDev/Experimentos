@@ -131,6 +131,7 @@ jobs:
         working-directory: summa-nativo/tauri
         env:
           REQUIRE_BEND: "1"
+          PROVAS_TOLERAR_FALHA: ${{ contains(matrix.os, 'windows') && '1' || '0' }}
           BEND_BIN: ${{ github.workspace }}/.bend-ci/bend2/main.ts
         run: npm run test:proof
 

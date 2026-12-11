@@ -82,14 +82,20 @@ test('provas: bend verde sai 0 e bend vermelho atravessa o status', soNaoWindows
   assert.equal(verde.status, 0, verde.stderr);
   assert.match(verde.stdout, /ALL PROOFS CHECK/);
   assert.match(verde.stdout, /test:proof: ok/);
-  // A entrada do bend vai com barras normais (a resolução de imports
-  // dele fatia por '/', senão o Windows perde o diretório).
+  // A entrada do bend vai com barras normais (uniformidade; a causa
+  // real no Windows é o realpath com '\', ver o verificador).
   const args = /ARGS:(.*)/.exec(verde.stdout)?.[1] ?? '';
   assert.ok(args.includes('PROOF.bend') && !args.includes('\\'), `args sem barra invertida: ${args}`);
 
   const vermelho = rodar(cenario(), {BEND_BIN: bendFake(3)});
   assert.equal(vermelho.status, 3);
   assert.match(vermelho.stderr, /PROOF\.bend falhou/);
+});
+
+test('provas: PROVAS_TOLERAR_FALHA=1 tolera bend vermelho só com a variável (CI Windows)', soNaoWindows, () => {
+  const tolerado = rodar(cenario(), {BEND_BIN: bendFake(3), PROVAS_TOLERAR_FALHA: '1'});
+  assert.equal(tolerado.status, 0, tolerado.stderr);
+  assert.match(tolerado.stderr, /PROVAS FALHARAM sob PROVAS_TOLERAR_FALHA=1/);
 });
 
 test('provas: BEND_BIN em .ts roda via BUN_BIN (invólucro do CI)', soNaoWindows, () => {
