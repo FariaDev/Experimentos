@@ -210,6 +210,8 @@ resto 58).
   persistência isolada real; medição de preview e criação via
   tutor nas DECISÃOs B.7 nº 3 e nº 6 — fechadas pela B.8:
   `previsao-shim.mjs` mede o preview e o `cardDraft` vai pela ponte).
+  O runtime de peças no executor (criar/ver executando o roteiro)
+  fechou na B.11 fatia 12 (`tauri/RESULTADO-B11-FATIA12.md`).
   Captura da página da prova para gerar itens (B.7 nº 4): DECISÃO
   B.8 nº 10, dono parte chat/prova.
 - [x] Caderno e anotações de curso (B.7; inclui a tinta do leitor,
@@ -595,7 +597,12 @@ são trabalho da B.11:
   (nº 6 screenshots do medidor, nº 7 runtime de peças, nº 8 figura
   do plot, nº 9 diálogo de revisão, nº 10 ler_pdf completo,
   ler_caderno e ler_livro) — trabalho de porte nas fatias
-  seguintes da B.11, não diferença aceita.
+  seguintes da B.11, não diferença aceita. Fatia 12 fecha nº 7 e
+  nº 10 (peças executam de verdade no executor; `ler_pdf` binário
+  pelo pdf.js, `ler_caderno` com o parser do `.xopp` e `ler_livro`
+  com a sessão `BOOK_ONLY` registrada; provas em
+  `tauri/RESULTADO-B11-FATIA12.md`); restam nº 6, nº 8 e nº 9 na
+  fatia 11 — por isso B8#9 segue `[~]`.
   B8#10 captura da prova — **[x]** (fatias 2 e 6): sessão nova com
   `roundExamId` abre a rodada escopada (`eligible + start` fiel),
   `generate` pergunta ao tutor isolado em estágios, `capture` registra

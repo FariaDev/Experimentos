@@ -26,4 +26,12 @@ if (!fs.existsSync(worker)) {
   throw new Error(`copiar-pdfjs: worker não existe (${worker}); esperado npm install antes.`);
 }
 fs.cpSync(worker, path.join(RAIZ, 'public', 'pdfjs-worker', 'pdf.worker.mjs'));
-console.log('copiar-pdfjs: cmaps, standard_fonts e wasm em public/pdfjs-dist/; worker em public/pdfjs-worker/');
+/* O executor da mesa (shim clássico) carrega o pdf.js por import dinâmico:
+   o build vai para public/pdfjs-dist/build/pdf.mjs (fatia 12, nº 10). */
+const moduloPdfjs = path.join(RAIZ, 'node_modules', 'pdfjs-dist', 'build', 'pdf.mjs');
+if (!fs.existsSync(moduloPdfjs)) {
+  throw new Error(`copiar-pdfjs: pdf.mjs não existe (${moduloPdfjs}); esperado npm install antes.`);
+}
+fs.mkdirSync(path.join(RAIZ, 'public', 'pdfjs-dist', 'build'), {recursive: true});
+fs.cpSync(moduloPdfjs, path.join(RAIZ, 'public', 'pdfjs-dist', 'build', 'pdf.mjs'));
+console.log('copiar-pdfjs: cmaps, standard_fonts e wasm em public/pdfjs-dist/; worker em public/pdfjs-worker/; pdf.mjs em public/pdfjs-dist/build/');

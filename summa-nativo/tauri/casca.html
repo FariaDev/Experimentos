@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-L6Y8umCcaF3G+SLdhECQJ+OqK2nzmFRHiONG87fIu3M=' 'wasm-unsafe-eval' 'sha256-L6Y8umCcaF3G+SLdhECQJ+OqK2nzmFRHiONG87fIu3M=' 'sha256-L6Y8umCcaF3G+SLdhECQJ+OqK2nzmFRHiONG87fIu3M='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+MKr2w5E25xVkqr0JmbGcHmH0CkaySd3L5EDPxetkJM=' 'wasm-unsafe-eval' 'sha256-+MKr2w5E25xVkqr0JmbGcHmH0CkaySd3L5EDPxetkJM=' 'sha256-+MKr2w5E25xVkqr0JmbGcHmH0CkaySd3L5EDPxetkJM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -4703,6 +4703,752 @@ const CHART_THEME_SCRIPT = "(function(){if(!window.Chart)return;var css=function
 
 const LOCKDOWN_SCRIPT = "(() => {\n  'use strict';\n  /* Capturas antirremoção: o código do modelo roda depois deste prelude e\n     pode envenenar protótipos (indexOf/toString/childNodes/getters). Todos os\n     acessos internos usam as referências e accessors originais capturados\n     aqui, e as gravações são não configuráveis. */\n  const APPLY = Reflect.apply;\n  const STRING = String;\n  const TO_LOWER = String.prototype.toLowerCase;\n  const STARTS_WITH = String.prototype.startsWith;\n  const DOM_EXCEPTION = window.DOMException;\n  const NODE_LIST_ITEM = NodeList.prototype.item;\n  const DANGEROUS = ['iframe', 'frame', 'frameset', 'object', 'embed', 'portal', 'fencedframe', 'applet'];\n  const proto = {Element: Element.prototype, CharacterData: CharacterData.prototype, Node: Node.prototype, Document: Document.prototype, DocumentFragment: DocumentFragment.prototype, Range: Range.prototype, ShadowRoot: typeof ShadowRoot === 'function' ? ShadowRoot.prototype : null};\n  const descriptor = (target, name) => (target && Object.getOwnPropertyDescriptor(target, name)) || null;\n  const GET = {\n    localName: descriptor(proto.Element, 'localName'),\n    nodeType: descriptor(proto.Node, 'nodeType'),\n    firstChild: descriptor(proto.Node, 'firstChild'),\n    nextSibling: descriptor(proto.Node, 'nextSibling'),\n    parentNode: descriptor(proto.Node, 'parentNode'),\n    content: window.HTMLTemplateElement ? descriptor(window.HTMLTemplateElement.prototype, 'content') : null,\n    shadowRoot: descriptor(proto.Element, 'shadowRoot'),\n    body: descriptor(proto.Document, 'body'),\n    implementation: descriptor(proto.Document, 'implementation'),\n    innerHTML: descriptor(proto.Element, 'innerHTML'),\n  };\n  const read = (name, node) => { const d = GET[name]; return d && d.get ? APPLY(d.get, node, []) : undefined; };\n  /* createHTMLDocument original (getter de DOMImplementation) para o substituto\n     sanitizado de Document.parseHTMLUnsafe; capturado antes do código do modelo. */\n  const CREATE_HTML_DOCUMENT = typeof window.DOMImplementation === 'function' && window.DOMImplementation.prototype\n    ? (Object.getOwnPropertyDescriptor(window.DOMImplementation.prototype, 'createHTMLDocument') || {}).value || null\n    : null;\n  const ORIGINAL = {\n    createElement: proto.Document.createElement,\n    createElementNS: proto.Document.createElementNS,\n    createRange: proto.Document.createRange,\n    createContextualFragment: proto.Range.createContextualFragment,\n    selectNodeContents: proto.Range.selectNodeContents,\n    appendChild: proto.Node.appendChild,\n    insertBefore: proto.Node.insertBefore,\n    replaceChild: proto.Node.replaceChild,\n    removeChild: proto.Node.removeChild,\n    innerHTMLGet: GET.innerHTML ? GET.innerHTML.get : null,\n    insertAdjacentElement: proto.Element.insertAdjacentElement,\n    replaceChildren: [],\n    append: [],\n    prepend: [],\n    before: [],\n    after: [],\n    replaceWith: [],\n    insertNode: proto.Range.insertNode,\n    surroundContents: proto.Range.surroundContents,\n    removeAttribute: proto.Element.removeAttribute,\n    setAttribute: proto.Element.setAttribute,\n    setAttributeNS: proto.Element.setAttributeNS,\n    getAttribute: proto.Element.getAttribute,\n    getAttributeNames: proto.Element.getAttributeNames,\n    hasAttribute: proto.Element.hasAttribute,\n  };\n  for (const target of [proto.Document, proto.DocumentFragment, proto.Element]) {\n    ORIGINAL.replaceChildren.push(target.replaceChildren);\n    ORIGINAL.append.push(target.append);\n    ORIGINAL.prepend.push(target.prepend);\n  }\n  ORIGINAL.before.push(proto.Element.before, proto.CharacterData.before);\n  ORIGINAL.after.push(proto.Element.after, proto.CharacterData.after);\n  ORIGINAL.replaceWith.push(proto.Element.replaceWith, proto.CharacterData.replaceWith);\n  const dangerous = (name) => {\n    const text = APPLY(TO_LOWER, STRING(name === undefined || name === null ? '' : name), []);\n    for (let i = 0; i < DANGEROUS.length; i += 1) {\n      if (DANGEROUS[i] === text) return true;\n    }\n    return false;\n  };\n  /* 'link' (dns-prefetch/preconnect/prefetch, stylesheet ou script externo)\n     deixaria o autor do conteúdo codificar dados num subdomínio: a CSP não vê\n     dica de DNS e a guarda de sessão não vê o que não é http. NENHUM link mora\n     no documento vivo — o CSS do KaTeX entra embutido em <style> e o wrapper\n     já é <style> — então todo 'link' é do modelo: criar é recusado, o próprio\n     nó nunca entra (no-op silencioso) e o nó com link dentro é limpo antes de\n     inserir; rel/href não podem ser reaproveitados. */\n  const isLinkName = (name) => APPLY(TO_LOWER, STRING(name === undefined || name === null ? '' : name), []) === 'link';\n  const isLinkNode = (node) => read('nodeType', node) === 1 && isLinkName(read('localName', node));\n  /* O argumento pode ser qualquer objeto (string de append, nó de outro\n     documento); a leitura com getter capturado lança fora de um Node. */\n  const argIsLink = (value) => {\n    if (!value || typeof value !== 'object') return false;\n    try { return isLinkNode(value); } catch (error) { return false; }\n  };\n  const stripLinks = (root) => {\n    if (!root || typeof root !== 'object') return;\n    /* O próprio argumento pode ser o hospedeiro: template.content e shadow\n       root do NÓ passado (não só dos filhos), como descend já faz abaixo. */\n    descend(root, (inner) => { stripLinks(inner); return false; });\n    let node = null;\n    try { node = read('firstChild', root); } catch (error) { return; }\n    while (node) {\n      const next = read('nextSibling', node);\n      if (read('nodeType', node) === 1) {\n        if (isLinkName(read('localName', node))) {\n          const parent = read('parentNode', node);\n          if (parent) APPLY(ORIGINAL.removeChild, parent, [node]);\n        } else {\n          stripLinks(node);\n          descend(node, (inner) => { stripLinks(inner); return false; });\n        }\n      }\n      node = next;\n    }\n  };\n  const hasAttr = (node) => APPLY(ORIGINAL.hasAttribute, node, ['srcdoc']);\n  const shadowDeclaration = (name) => APPLY(STARTS_WITH, APPLY(TO_LOWER, STRING(name), []), ['shadowroot']);\n  /* Tira srcdoc e TODA declaração shadowroot* (declarative shadow DOM) do\n     elemento. Sem a declaração, nenhum parsing nativo — nem um sink inseguro\n     que reapareça — cria shadow root. */\n  const stripAttr = (node) => {\n    if (hasAttr(node)) APPLY(ORIGINAL.removeAttribute, node, ['srcdoc']);\n    if (!ORIGINAL.getAttributeNames) return;\n    let names = null;\n    try { names = APPLY(ORIGINAL.getAttributeNames, node, []); } catch (error) { names = null; }\n    if (!names || typeof names.length !== 'number') return;\n    for (let i = 0; i < names.length; i += 1) {\n      if (shadowDeclaration(names[i])) APPLY(ORIGINAL.removeAttribute, node, [names[i]]);\n    }\n  };\n  const executableScript = (node) => {\n    if (STRING(read('localName', node)) !== 'script') return false;\n    const type = APPLY(TO_LOWER, STRING(APPLY(ORIGINAL.getAttribute, node, ['type']) || ''), []);\n    return !type || type === 'text/javascript' || type === 'application/javascript' || type === 'module' || type === 'text/ecmascript' || type === 'application/ecmascript';\n  };\n  /* template.content e shadow roots acessíveis NÃO aparecem na lista de filhos\n     de firstChild/nextSibling; usa os getters capturados (imunes a\n     envenenamento de protótipo) para descer neles. */\n  const descend = (node, visit) => {\n    if (read('nodeType', node) !== 1) return false;\n    if (STRING(read('localName', node)) === 'template') {\n      const content = read('content', node);\n      if (content && visit(content)) return true;\n    }\n    if (GET.shadowRoot) {\n      const shadow = read('shadowRoot', node);\n      if (shadow && visit(shadow)) return true;\n    }\n    return false;\n  };\n  const unsafeSubtree = (node) => {\n    if (!node || typeof node !== 'object') return false;\n    if (read('nodeType', node) === 1) {\n      if (dangerous(read('localName', node))) return true;\n      stripAttr(node);\n    }\n    for (let child = read('firstChild', node); child; child = read('nextSibling', child)) {\n      if (unsafeSubtree(child)) return true;\n    }\n    return descend(node, unsafeSubtree);\n  };\n  const cleanTree = (root) => {\n    let node = read('firstChild', root);\n    while (node) {\n      const next = read('nextSibling', node);\n      const isElement = read('nodeType', node) === 1;\n      if (isElement && (dangerous(read('localName', node)) || executableScript(node) || isLinkName(read('localName', node)))) {\n        const parent = read('parentNode', node);\n        if (parent) APPLY(ORIGINAL.removeChild, parent, [node]);\n        else cleanTree(node);\n      } else {\n        if (isElement) stripAttr(node);\n        cleanTree(node);\n        if (isElement) descend(node, (inner) => { cleanTree(inner); return false; });\n      }\n      node = next;\n    }\n  };\n  let trustedPolicy = null;\n  if (window.trustedTypes && typeof window.trustedTypes.createPolicy === 'function') {\n    try { trustedPolicy = window.trustedTypes.createPolicy('mesa-activity-policy', {createHTML: (value) => STRING(value)}); } catch (error) { trustedPolicy = null; }\n  }\n  const trusted = (text) => (trustedPolicy ? APPLY(trustedPolicy.createHTML, trustedPolicy, [text]) : text);\n  /* O contexto do parser é o próprio elemento (#42): `tr.innerHTML =\n     \"<td>…\"` mantém as células, como num documento comum. Só muda o modo de\n     parsing; a limpeza abaixo é a mesma. */\n  const parseFragment = (value, context) => {\n    const text = value === undefined || value === null ? '' : STRING(value);\n    const range = APPLY(ORIGINAL.createRange, document, []);\n    if (context && read('nodeType', context) === 1) {\n      try { APPLY(ORIGINAL.selectNodeContents, range, [context]); } catch (error) { /* contexto padrão */ }\n    }\n    const fragment = APPLY(ORIGINAL.createContextualFragment, range, [trusted(text)]);\n    cleanTree(fragment);\n    return fragment;\n  };\n  const sanitizeHTML = (value) => {\n    try {\n      const template = APPLY(ORIGINAL.createElement, document, ['template']);\n      const content = read('content', template);\n      APPLY(ORIGINAL.appendChild, content, [parseFragment(value)]);\n      return APPLY(ORIGINAL.innerHTMLGet, template, []);\n    } catch (error) { return ''; }\n  };\n  if (window.trustedTypes && typeof window.trustedTypes.createPolicy === 'function') {\n    try { window.trustedTypes.createPolicy('default', {createHTML: sanitizeHTML}); } catch (error) { /* default já existe */ }\n  }\n  const frameError = () => new DOM_EXCEPTION('A atividade não pode criar quadros internos.', 'NotSupportedError');\n  /* Sinks de um nó só (appendChild/insertBefore/replaceChild/\n     insertAdjacentElement/insertNode/surroundContents): o nó a inserir mora no\n     índice at (no insertAdjacentElement, o segundo; no replaceChild, o novo). Se ELE\n     é um link, a inserção vira no-op silencioso e o nó volta sem nunca ter\n     conectado: o observer só o tiraria depois (tarde para a dica de DNS) e não\n     vê shadow root. */\n  const guardOne = (fn, at, noop) => function () {\n    if (argIsLink(arguments[at])) return typeof noop === 'function' ? noop(arguments) : arguments[at];\n    for (let i = 0; i < arguments.length; i += 1) {\n      if (arguments[i] && typeof arguments[i] === 'object') stripLinks(arguments[i]);\n      if (unsafeSubtree(arguments[i])) throw frameError();\n    }\n    return APPLY(fn, this, arguments);\n  };\n  /* Sinks variádicos (append/prepend/before/after/replaceWith/replaceChildren):\n     cada link solto cai da lista em silêncio; se só sobrar link, a chamada vira\n     no-op — chamar replaceWith()/replaceChildren() sem nada REMOVERIA o alvo. */\n  const guardMany = (fn) => function () {\n    const kept = [];\n    for (let i = 0; i < arguments.length; i += 1) {\n      if (!argIsLink(arguments[i])) kept.push(arguments[i]);\n    }\n    if (kept.length === 0 && arguments.length > 0) return undefined;\n    for (let i = 0; i < kept.length; i += 1) {\n      if (kept[i] && typeof kept[i] === 'object') stripLinks(kept[i]);\n      if (unsafeSubtree(kept[i])) throw frameError();\n    }\n    return APPLY(fn, this, kept);\n  };\n  const lock = (target, name, value) => {\n    if (!target || !Object.getOwnPropertyDescriptor(target, name)) return;\n    try { Object.defineProperty(target, name, {value, configurable: false, writable: false}); } catch (error) { /* já fixo */ }\n  };\n  const blocked = (label) => function () { throw new DOM_EXCEPTION(label + ' não está disponível na atividade.', 'NotSupportedError'); };\n  lock(proto.Document, 'createElement', function (tag) {\n    if (typeof tag !== 'string' || dangerous(tag)) throw new DOM_EXCEPTION('A atividade não pode criar quadros internos.', 'NotSupportedError');\n    if (isLinkName(tag)) throw new DOM_EXCEPTION('A atividade não pode carregar recursos externos.', 'NotSupportedError');\n    return APPLY(ORIGINAL.createElement, this, arguments);\n  });\n  lock(proto.Document, 'createElementNS', function (ns, tag) {\n    if (typeof tag !== 'string' || dangerous(tag)) throw new DOM_EXCEPTION('A atividade não pode criar quadros internos.', 'NotSupportedError');\n    if (isLinkName(tag)) throw new DOM_EXCEPTION('A atividade não pode carregar recursos externos.', 'NotSupportedError');\n    return APPLY(ORIGINAL.createElementNS, this, arguments);\n  });\n  /* 'rel'/'href' num 'link' viram dica de DNS: não há link do host para\n     reaproveitar (regra \"todo link é do modelo\"), então a escrita por atributo\n     é ignorada e a direta é neutra. */\n  lock(proto.Element, 'setAttribute', function (name, value) {\n    if (isLinkNode(this)) return undefined;\n    return APPLY(ORIGINAL.setAttribute, this, arguments);\n  });\n  if (ORIGINAL.setAttributeNS) lock(proto.Element, 'setAttributeNS', function (ns, name, value) {\n    if (isLinkNode(this)) return undefined;\n    return APPLY(ORIGINAL.setAttributeNS, this, arguments);\n  });\n  if (typeof HTMLLinkElement === 'function' && HTMLLinkElement.prototype) {\n    for (const prop of ['href', 'rel']) {\n      const own = Object.getOwnPropertyDescriptor(HTMLLinkElement.prototype, prop);\n      if (own && own.configurable && typeof own.set === 'function') {\n        try { Object.defineProperty(HTMLLinkElement.prototype, prop, {configurable: false, enumerable: own.enumerable, get: own.get, set: function () {}}); } catch (error) { /* já fixo */ }\n      }\n    }\n  }\n  lock(proto.Node, 'appendChild', guardOne(ORIGINAL.appendChild, 0));\n  lock(proto.Node, 'insertBefore', guardOne(ORIGINAL.insertBefore, 0));\n  lock(proto.Node, 'replaceChild', guardOne(ORIGINAL.replaceChild, 0, (args) => args[1]));\n  for (const target of [proto.Document, proto.DocumentFragment, proto.Element]) {\n    lock(target, 'replaceChildren', guardMany(ORIGINAL.replaceChildren.shift()));\n    lock(target, 'append', guardMany(ORIGINAL.append.shift()));\n    lock(target, 'prepend', guardMany(ORIGINAL.prepend.shift()));\n  }\n  for (const target of [proto.Element, proto.CharacterData]) {\n    lock(target, 'before', guardMany(ORIGINAL.before.shift()));\n    lock(target, 'after', guardMany(ORIGINAL.after.shift()));\n    lock(target, 'replaceWith', guardMany(ORIGINAL.replaceWith.shift()));\n  }\n  lock(proto.Element, 'insertAdjacentElement', guardOne(ORIGINAL.insertAdjacentElement, 1));\n  lock(proto.Range, 'insertNode', guardOne(ORIGINAL.insertNode, 0, () => undefined));\n  lock(proto.Range, 'surroundContents', guardOne(ORIGINAL.surroundContents, 0, () => undefined));\n  const replaceContents = (target, value) => {\n    const fragment = parseFragment(value, target);\n    let first = read('firstChild', target);\n    while (first) {\n      APPLY(ORIGINAL.removeChild, target, [first]);\n      first = read('firstChild', target);\n    }\n    APPLY(ORIGINAL.appendChild, target, [fragment]);\n  };\n  const setInnerHTML = function (value) {\n    const isTemplate = read('nodeType', this) === 1 && read('localName', this) === 'template';\n    const content = isTemplate ? read('content', this) : null;\n    replaceContents(content || this, value);\n  };\n  const setOuterHTML = function (value) {\n    const parent = read('parentNode', this);\n    if (!parent) throw new DOM_EXCEPTION('Elemento sem pai não aceita outerHTML.', 'NoModificationAllowedError');\n    APPLY(ORIGINAL.replaceChild, parent, [parseFragment(value), this]);\n  };\n  const setAdjacentHTML = function (position, value) {\n    const where = APPLY(TO_LOWER, STRING(position), []);\n    if (where !== 'beforebegin' && where !== 'afterbegin' && where !== 'beforeend' && where !== 'afterend') throw new DOM_EXCEPTION('Posição inválida.', 'SyntaxError');\n    const fragment = parseFragment(value);\n    const parent = read('parentNode', this);\n    if (where === 'beforebegin') { if (!parent) throw new DOM_EXCEPTION('Elemento sem pai.', 'NoModificationAllowedError'); APPLY(ORIGINAL.insertBefore, parent, [fragment, this]); }\n    else if (where === 'afterbegin') APPLY(ORIGINAL.insertBefore, this, [fragment, read('firstChild', this)]);\n    else if (where === 'beforeend') APPLY(ORIGINAL.appendChild, this, [fragment]);\n    else { if (!parent) throw new DOM_EXCEPTION('Elemento sem pai.', 'NoModificationAllowedError'); APPLY(ORIGINAL.insertBefore, parent, [fragment, read('nextSibling', this)]); }\n  };\n  const defineAccessor = (target, name, set) => {\n    const current = Object.getOwnPropertyDescriptor(target, name);\n    if (!current || !current.set || !current.configurable) return;\n    try { Object.defineProperty(target, name, {get: current.get, set, configurable: false}); } catch (error) { /* já fixo */ }\n  };\n  defineAccessor(proto.Element, 'innerHTML', setInnerHTML);\n  defineAccessor(proto.Element, 'outerHTML', setOuterHTML);\n  defineAccessor(proto.Element, 'insertAdjacentHTML', setAdjacentHTML);\n  if (proto.ShadowRoot) defineAccessor(proto.ShadowRoot, 'innerHTML', setInnerHTML);\n  /* Sinks de HTML nomeados (setHTML/setHTMLUnsafe) e factories estáticas\n     (Document.parseHTML/parseHTMLUnsafe): o parsing nativo de setHTMLUnsafe\n     é a fábrica de declarative shadow DOM que criava um shadow root (até\n     CLOSED) com iframe ANTES de qualquer travessia — substituí-lo impede a\n     criação na origem, sem depender de MutationObserver. Tudo vira o\n     sanitizador do prelude e continua não configurável. */\n  const setSanitizedHTML = function (value) {\n    const isTemplate = read('nodeType', this) === 1 && read('localName', this) === 'template';\n    const content = isTemplate ? read('content', this) : null;\n    replaceContents(content || this, value);\n    return undefined;\n  };\n  for (const target of [proto.Element, proto.ShadowRoot]) {\n    if (!target) continue;\n    if (Object.getOwnPropertyDescriptor(target, 'setHTML')) lock(target, 'setHTML', setSanitizedHTML);\n    if (Object.getOwnPropertyDescriptor(target, 'setHTMLUnsafe')) lock(target, 'setHTMLUnsafe', setSanitizedHTML);\n  }\n  const parseSanitizedDocument = function (value) {\n    let doc = null;\n    try {\n      const implementation = read('implementation', document);\n      if (implementation && CREATE_HTML_DOCUMENT) doc = APPLY(CREATE_HTML_DOCUMENT, implementation, ['']);\n    } catch (error) { doc = null; }\n    if (!doc) throw new DOM_EXCEPTION('HTML não está disponível na atividade.', 'NotSupportedError');\n    const body = read('body', doc);\n    if (body) replaceContents(body, value);\n    return doc;\n  };\n  if (Object.getOwnPropertyDescriptor(Document, 'parseHTML')) lock(Document, 'parseHTML', parseSanitizedDocument);\n  if (Object.getOwnPropertyDescriptor(Document, 'parseHTMLUnsafe')) lock(Document, 'parseHTMLUnsafe', parseSanitizedDocument);\n  lock(proto.Document, 'write', blocked('document.write'));\n  lock(proto.Document, 'writeln', blocked('document.writeln'));\n  lock(proto.Document, 'open', blocked('document.open'));\n  lock(proto.Document, 'close', blocked('document.close'));\n  lock(proto.Document, 'execCommand', function () { return false; });\n  try { Object.defineProperty(window, 'open', {value: function () { return null; }, configurable: false, writable: false}); } catch (error) { /* já bloqueado */ }\n  const names = ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCDataChannel', 'WebTransport', 'WebSocketStream'];\n  for (const name of names) {\n    try { Object.defineProperty(window, name, {value: undefined, configurable: false, writable: false}); } catch (error) { /* já bloqueado */ }\n  }\n  try { Object.defineProperty(navigator, 'mediaDevices', {value: undefined, configurable: false}); } catch (error) { /* já bloqueado */ }\n  try { Object.defineProperty(navigator, 'getBattery', {value: undefined, configurable: false}); } catch (error) { /* já bloqueado */ }\n    try {\n      new MutationObserver((records) => {\n        for (const record of records) {\n          const added = record.addedNodes;\n          const length = added.length;\n          for (let i = 0; i < length; i += 1) {\n            const node = NODE_LIST_ITEM ? APPLY(NODE_LIST_ITEM, added, [i]) : added[i];\n            if (!node || read('nodeType', node) !== 1) continue;\n            /* 'link' do modelo sai em silêncio (dica de DNS); subárvore com\n               quadro continua recusada como antes. */\n            if (isLinkNode(node)) {\n              const parent = read('parentNode', node);\n              if (parent) APPLY(ORIGINAL.removeChild, parent, [node]);\n              continue;\n            }\n            stripLinks(node);\n            if (unsafeSubtree(node)) {\n              const parent = read('parentNode', node);\n              if (parent) APPLY(ORIGINAL.removeChild, parent, [node]);\n            }\n          }\n        }\n      }).observe(document.documentElement, {childList: true, subtree: true});\n    } catch (error) { /* observer é a última linha de defesa */ }\n})();";
 
+
+/**
+ * Cria as estruturas mutáveis e seus instantâneos para uma gravação.
+ * @param {Record<string, string>} textos
+ * @example estruturas(textos).vetor('a', [1, 2])
+ */
+function estruturas(textos) {
+  const mostrar = value => {
+    try { return String(JSON.stringify(value) ?? value).slice(0, 140); }
+    catch { return Object.prototype.toString.call(value); }
+  };
+  const mensagem = (key, args) => textos[key].replace(/\{(\w+)\}/g, (_, name) => args[name]);
+  const exigir = (ok, campo, valor, formato) => {
+    if (!ok) throw new Error(mensagem('campo', {campo, valor: mostrar(valor), formato}));
+    return valor;
+  };
+  const texto = (v, campo) => exigir(typeof v === 'string' && v.trim() !== '', campo, v, textos.texto);
+  const objeto = (v, campo) => exigir(v !== null && typeof v === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(v)), campo, v, textos.objeto);
+  const valor = v => exigir(v === null || ['string', 'boolean'].includes(typeof v) || Number.isFinite(v), 'valor', v, textos.valor);
+  const estado = (v, ...opcoes) => exigir(opcoes.includes(v), 'estado', v, opcoes.join(' | '));
+  const snapshot = (s, api) => ({api: Object.freeze(api), snap: () => structuredClone(s)});
+
+  function vetor(nome, valores) {
+    texto(nome, 'nome');
+    exigir(Array.isArray(valores), 'valores', valores, textos.lista);
+    const s = {tipo: 'vetor', nome, valores: Array.from(valores, valor), faixa: /** @type {[number, number] | null} */ (null), ponteiros: {}, marcas: {}, cores: Object.create(null)};
+    const inteiro = (i, campo) => exigir(Number.isInteger(i), campo, i, textos.inteiro);
+    const indice = i => exigir(Number.isInteger(i) && i >= 0 && i < s.valores.length, 'i', i, `0..${s.valores.length - 1}`);
+    return snapshot(s, {
+      faixa(lo, hi) { s.faixa = [inteiro(lo, 'lo'), inteiro(hi, 'hi')]; },
+      ponteiros(p) {
+        const pares = Object.entries(objeto(p, 'ponteiros'));
+        for (const [n, i] of pares) inteiro(i, n);
+        for (const [n] of pares) if (!Object.hasOwn(s.cores, n)) s.cores[n] = Object.keys(s.cores).length % 4;
+        s.ponteiros = Object.fromEntries(pares);
+      },
+      marcar(i, v) { s.marcas[indice(i)] = estado(v, 'atual', 'achado'); },
+      definir(i, v) { s.valores[indice(i)] = valor(v); },
+      limpar() { s.marcas = {}; },
+    });
+  }
+
+  function arvore(nome) {
+    texto(nome, 'nome');
+    /** @type {{tipo: string, nome: string, nos: {id: string, v: any, pai: string | null, lado: string | null, estado: string}[]}} */
+    const s = {tipo: 'arvore', nome, nos: []};
+    const no = id => {
+      const found = s.nos.find(n => n.id === id);
+      if (!found) throw new Error(mensagem('campo', {campo: 'id', valor: mostrar(id), formato: textos.noId}));
+      return found;
+    };
+    const criar = (v, pai, lado) => {
+      const id = `n${s.nos.length + 1}`;
+      s.nos.push({id, v: valor(v), pai, lado, estado: ''});
+      return id;
+    };
+    return snapshot(s, {
+      raiz(v) {
+        exigir(!s.nos.length, 'raiz', v, textos.raiz);
+        return criar(v, null, null);
+      },
+      filho(pai, lado, v) {
+        no(pai);
+        exigir(lado === 'esq' || lado === 'dir', 'lado', lado, "'esq' | 'dir'");
+        exigir(!s.nos.some(n => n.pai === pai && n.lado === lado), 'lado', lado, textos.lado);
+        return criar(v, pai, lado);
+      },
+      marcar(id, marca) {
+        const alvo = no(id);
+        estado(marca, 'atual', 'novo', 'caminho');
+        if (marca === 'atual') for (const n of s.nos) if (n.estado === 'atual') n.estado = 'caminho';
+        alvo.estado = marca;
+      },
+      limpar() { for (const n of s.nos) n.estado = ''; },
+    });
+  }
+
+  function pilha(nome) {
+    const s = {nome: texto(nome, 'nome'), itens: /** @type {string[]} */ ([])};
+    return snapshot(s, {
+      empilhar(t) { s.itens.push(texto(t, 'texto')); },
+      desempilhar() {
+        exigir(s.itens.length > 0, 'desempilhar()', s.itens, textos.pilha);
+        s.itens.pop();
+      },
+    });
+  }
+
+  return {vetor, arvore, pilha, exigir, objeto, texto, mensagem};
+}
+
+
+/**
+ * Mede e pinta estruturas em três camadas SVG, mantendo a identidade dos itens.
+ * @example palco().syncStage(svg, itens)
+ */
+function palco() {
+  const EST = {W: 480, pad: 12, cel: 40, celH: 34, gap: 4, nomeW: 28, ptrRow: 20, dx: 44, dy: 54, r: 16};
+  const COR_PONTEIRO = ['var(--plot-1)', 'var(--plot-2)', 'var(--plot-5)', 'var(--plot-3)'];
+  const em = (x, y) => ({transform: `translate(${x}px, ${y}px)`});
+
+  function layoutArvore(e) {
+    const filhos = new Map(e.nos.map(n => [`${n.pai}:${n.lado}`, n]));
+    const filho = (id, lado) => filhos.get(`${id}:${lado}`);
+    const pos = {};
+    let i = 0, prof = 0;
+    const visita = (n, d) => {
+      if (!n) return;
+      visita(filho(n.id, 'esq'), d + 1);
+      pos[n.id] = {i: i++, d}; prof = Math.max(prof, d);
+      visita(filho(n.id, 'dir'), d + 1);
+    };
+    visita(e.nos.find((n) => !n.pai), 0);
+    return {pos, n: i, prof};
+  }
+  const MEDIR = {
+    vetor: (e) => ({w: EST.nomeW + e.valores.length * (EST.cel + EST.gap), h: EST.celH + 22 + Object.keys(e.cores).length * EST.ptrRow}),
+    arvore(e) {
+      const L = layoutArvore(e);
+      return {w: L.n * EST.dx, h: e.nos.length ? 2 * EST.r + L.prof * EST.dy : 0, niveis: e.nos.length ? L.prof + 1 : 0, largura: L.n};
+    },
+  };
+  function medidas(frames) {
+    const alt = [], larg = [];
+    let maxPilha = 0;
+    for (const f of frames) {
+      f.est.forEach((e, j) => { const m = MEDIR[e.tipo](e); alt[j] = Math.max(alt[j] || 0, m.h); larg[j] = Math.max(larg[j] || 0, m.w); });
+      if (f.pilha) maxPilha = Math.max(maxPilha, f.pilha.itens.length);
+    }
+    const topo = [], layout = fixarLayouts(frames);
+    layout.forEach((L, i) => {
+      larg[i] = Math.max(larg[i] || 0, L.n * EST.dx);
+      alt[i] = Math.max(alt[i] || 0, 2 * EST.r + L.prof * EST.dy);
+    });
+    let y = EST.pad;
+    alt.forEach((h) => { topo.push(y); y += h + 2 * EST.pad; });
+    return {topo, layout, W: Math.max(EST.W, ...larg.map((w) => w + 2 * EST.pad)), H: Math.max(y - EST.pad, 2 * EST.pad), maxPilha};
+  }
+  /* Layout da árvore fixo para a gravação inteira, tirado da união dos nós de
+     todos os passos: inserir um nó não empurra os outros (rodada 3: com o
+     layout por passo a árvore inteira escorregava a cada inserção). */
+  function fixarLayouts(frames) {
+    const unioes = [];
+    for (const f of frames) f.est.forEach((e, j) => {
+      if (e.tipo !== 'arvore') return;
+      const u = unioes[j] = unioes[j] || new Map();
+      e.nos.forEach((n) => u.set(n.id, n));
+    });
+    return unioes.map((u) => u && layoutArvore({nos: [...u.values()]}));
+  }
+  function itensVetor(e, top, W, out, chave) {
+    const {cel, celH, gap, nomeW, ptrRow} = EST, passo = cel + gap;
+    const x0 = (W - (nomeW + e.valores.length * passo - gap)) / 2 + nomeW;
+    out.push({k: `${chave}:nome`, camada: 2, tag: 'text', cls: 'est-nome', a: {x: x0 - 10, y: top + celH / 2 + 4.5, 'text-anchor': 'end'}, t: e.nome});
+    e.valores.forEach((v, i) => {
+      const m = e.marcas[i] || '', fora = e.faixa && (i < e.faixa[0] || i > e.faixa[1]) && m !== 'achado';
+      const s = {...em(x0 + i * passo, top), opacity: fora ? .35 : 1};
+      out.push({k: `${chave}:c${i}`, camada: 1, tag: 'rect', cls: `est-cel ${m}`, a: {width: cel, height: celH, rx: 4}, s});
+      out.push({k: `${chave}:v${i}`, camada: 2, tag: 'text', cls: `est-val ${m}`, a: {x: cel / 2, y: celH / 2 + 4.5, 'text-anchor': 'middle'}, s, t: String(v)});
+      out.push({k: `${chave}:i${i}`, camada: 2, tag: 'text', cls: 'est-idx', a: {x: x0 + i * passo + cel / 2, y: top + celH + 14, 'text-anchor': 'middle'}, t: String(i)});
+    });
+    const fila = {};
+    for (const [nome, i] of Object.entries(e.ponteiros)) {
+      if (!Number.isInteger(i) || i < 0 || i >= e.valores.length) continue;   // hi = −1 não aponta para célula nenhuma
+      const row = fila[i] = (fila[i] ?? -1) + 1;
+      const s = {...em(x0 + i * passo + cel / 2, top + celH + 22 + row * ptrRow), fill: COR_PONTEIRO[e.cores[nome]]};
+      out.push({k: `${chave}:pa:${nome}`, camada: 2, tag: 'path', cls: 'est-ptr', a: {d: 'M0 0l-4.5 6h9z'}, s});
+      out.push({k: `${chave}:pt:${nome}`, camada: 2, tag: 'text', cls: 'est-ptr-t', a: {y: 17, 'text-anchor': 'middle'}, s, t: nome});
+    }
+  }
+  /* O nó novo nasce na posição do pai e desce até o lugar dele, com a aresta
+     crescendo junto (`de` é o estilo inicial, só na criação). O anel do nó
+     atual é um item só, então ele percorre a descida em vez de piscar. */
+  function itensArvore(e, top, W, out, chave, L) {
+    const {dx, dy, r} = EST, porId = new Map(e.nos.map((n) => [n.id, n]));
+    const x0 = (W - L.n * dx) / 2 + dx / 2;
+    const xy = (id) => [x0 + L.pos[id].i * dx, top + r + L.pos[id].d * dy];
+    const aceso = (n) => n && ['caminho', 'atual'].includes(n.estado);
+    for (const no of e.nos) {
+      const [x, y] = xy(no.id), pai = no.pai && porId.get(no.pai);
+      const [px, py] = pai ? xy(pai.id) : [x, y], de = pai ? em(px, py) : null;
+      if (pai) {
+        /* A aresta para nas bordas dos círculos, não nos centros: o fill do
+           nó "caminho" é translúcido no escuro (`--mesa-hover` =
+           `rgb(255 255 255/.05)`), então a linha centro a centro aparecia
+           através do círculo, por cima dos dígitos (rodada 4, letra L). */
+        const dist = Math.hypot(x - px, y - py) || 1;
+        const [sx, sy] = [px + (x - px) / dist * r, py + (y - py) / dist * r];
+        const [ex, ey] = [x - (x - px) / dist * r, y - (y - py) / dist * r];
+        out.push({k: `${chave}:e:${no.id}`, camada: 0, tag: 'path', cls: `est-aresta${aceso(pai) && (aceso(no) || no.estado === 'novo') ? ' caminho' : ''}`, s: {d: `path("M${sx} ${sy}L${ex} ${ey}")`}, de: {d: `path("M${sx} ${sy}L${sx} ${sy}")`}});
+      }
+      out.push({k: `${chave}:n:${no.id}`, camada: 1, tag: 'circle', cls: `est-no ${no.estado}`, a: {r}, s: em(x, y), de});
+      out.push({k: `${chave}:t:${no.id}`, camada: 2, tag: 'text', cls: `est-no-t ${no.estado}`, a: {y: 4.5, 'text-anchor': 'middle'}, s: em(x, y), de, t: String(no.v)});
+    }
+    const atual = e.nos.find((n) => n.estado === 'atual');
+    if (atual) out.push({k: `${chave}:cursor`, camada: 2, tag: 'circle', cls: 'est-cursor', a: {r: r + 5}, s: em(...xy(atual.id))});
+  }
+  const ITENS = {vetor: itensVetor, arvore: itensArvore};
+  function itensDoPasso(f, rec) {
+    const out = [];
+    f.est.forEach((e, j) => ITENS[e.tipo](e, rec.topo[j], rec.W, out, j, rec.layout[j]));
+    return out;
+  }
+
+  /* Reconciliação por chave: o elemento que já existe só muda de atributo, então
+     a transição CSS anda (ponteiro desliza, nó acende); camadas fixas evitam
+     reordenar nós no DOM. */
+  function syncStage(svg, itens) {
+    const camadas = svg.querySelectorAll('[data-camada]');
+    const anima = !svg.ownerDocument.defaultView.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const vivos = new Map([...svg.querySelectorAll('[data-k]')].map((el) => [el.dataset.k, el]));
+    for (const it of itens) {
+      let el = vivos.get(it.k);
+      if (el) vivos.delete(it.k);
+      else {
+        el = svg.ownerDocument.createElementNS('http://www.w3.org/2000/svg', it.tag); el.dataset.k = it.k; camadas[it.camada].appendChild(el);
+        if (it.de && anima) {
+          el.setAttribute('class', it.cls);
+          for (const [n, v] of Object.entries(it.a || {})) el.setAttribute(n, v);
+          for (const [n, v] of Object.entries(it.de)) el.style.setProperty(n, v);
+          el.getBoundingClientRect();
+        }
+      }
+      el.setAttribute('class', it.cls);
+      for (const [n, v] of Object.entries(it.a || {})) el.setAttribute(n, v);
+      for (const [n, v] of Object.entries(it.s || {})) el.style.setProperty(n, v);
+      if (it.t != null && el.textContent !== it.t) el.textContent = it.t;
+    }
+    vivos.forEach((el) => el.remove());
+  }
+  return {medidas, medirArvore: MEDIR.arvore, itensDoPasso, syncStage};
+}
+
+
+/**
+ * Monta o "Perguntar aqui" (#227): o instante pintado do roteiro como linhas de
+ * texto que o host mostra em "Vai com a mensagem" e manda ao tutor.
+ * Fábrica autocontida: o documento da peça a serializa com `toString()`.
+ * @param {(chave: string, valores?: Record<string, unknown>) => string} mensagem
+ * @param {(pintado: number, total: number) => number} askStep lei 3 do `quadroview.bend`
+ * @example pergunta(mensagem, core.askStep).montar(def, rec, 3, {alvo: '23'}, false)
+ */
+function pergunta(mensagem, askStep) {
+  const texto = value => String(value ?? '—');
+  /* O host aceita até 12 linhas de uma linha só com 600 caracteres (#227):
+     nota com quebra vira uma linha e entrada longa encurta aqui, em vez de o
+     chip sumir; espaços dentro da linha ficam como o aluno os vê. */
+  const curto = value => {
+    const uma = String(value).replace(/\s*[\r\n]+\s*/g, ' ');
+    if (!uma.trim()) return '—';
+    return uma.length > 600 ? `${uma.slice(0, 599)}…` : uma;
+  };
+  const pares = values => Object.entries(values).map(([name, value]) => `${name} = ${texto(value)}`).join(' · ');
+  function resumoVetor(e) {
+    const partes = [`${e.nome} = [${e.valores.map(texto).join(', ')}]`];
+    if (e.faixa) partes.push(mensagem('perguntaFaixa', {lo: e.faixa[0], hi: e.faixa[1]}));
+    for (const [nome, i] of Object.entries(e.ponteiros)) partes.push(`${nome} = ${i}`);
+    for (const [i, estado] of Object.entries(e.marcas)) partes.push(mensagem('perguntaMarca', {estado, i}));
+    return partes.join(' · ');
+  }
+  function resumoArvore(e) {
+    const filho = (id, lado) => e.nos.find(n => n.pai === id && n.lado === lado);
+    const escrever = no => {
+      if (!no) return '·';
+      const esq = filho(no.id, 'esq'), dir = filho(no.id, 'dir');
+      return esq || dir ? `${texto(no.v)}(${escrever(esq)}, ${escrever(dir)})` : texto(no.v);
+    };
+    const raiz = e.nos.find(n => !n.pai);
+    if (!raiz) return `${e.nome} = ${mensagem('vazia')}`;
+    const atual = e.nos.find(n => n.estado === 'atual');
+    const desenho = `${e.nome} = ${escrever(raiz)}`;
+    return atual ? `${desenho} · ${mensagem('perguntaAtual', {valor: texto(atual.v)})}` : desenho;
+  }
+  function linhaPilha(pilha) {
+    if (!pilha) return [];
+    const itens = [...pilha.itens].reverse().join(' · ');
+    return [[mensagem('perguntaPilha'), itens ? mensagem('perguntaTopo', {itens}) : mensagem('vazia')]];
+  }
+  /**
+   * @param {any} def @param {any} rec @param {number} pintado índice do passo na tela
+   * @param {Record<string, string>} entradas @param {boolean} ramo
+   */
+  function montar(def, rec, pintado, entradas, ramo) {
+    const total = rec.frames.length, i = askStep(pintado, total), frame = rec.frames[i];
+    const passo = {passo: i + 1, total, linha: frame.linha};
+    const antes = [
+      [mensagem('perguntaLinha'), `${frame.linha}: ${String(def.codigo[frame.linha - 1] ?? '').trim()}`],
+      [mensagem('perguntaVariaveis'), pares(frame.vars) || '—'],
+      ...linhaPilha(frame.pilha),
+    ];
+    const depois = [
+      ...(Object.keys(entradas).length ? [[mensagem('perguntaEntrada'), pares(entradas)]] : []),
+      [mensagem('perguntaPasso'), mensagem('perguntaPassoNota', {...passo, nota: frame.nota})],
+      ...(ramo ? [[mensagem('perguntaRamo'), mensagem('perguntaRamoNota')]] : []),
+    ];
+    const est = frame.est.slice(0, 12 - antes.length - depois.length)
+      .map(e => e.tipo === 'vetor' ? [mensagem('perguntaVetor'), resumoVetor(e)] : [mensagem('perguntaArvore'), resumoArvore(e)]);
+    const linhas = [...antes, ...est, ...depois].map(([nome, valor]) => [nome, curto(valor)]);
+    return {rotulo: mensagem(ramo ? 'perguntaRotuloRamo' : 'perguntaRotulo', passo), linhas, passo: i + 1, ramo};
+  }
+  return {montar};
+}
+
+
+/**
+ * Executa um roteiro síncrono uma vez e mede os instantâneos resultantes.
+ * @param {ReturnType<typeof import('./estruturas.mjs').estruturas>} criar
+ * @param {(frames: any[]) => object} medir
+ * @param {Record<string, string>} textos
+ * @example gravador(estruturas, palco.medidas, textos)(peca, {alvo: '23'})
+ */
+function gravador(criar, medir, textos) {
+  const maxPassos = 400;
+  const instante = 1704067200000;
+
+  function executar(roteiro, k, entradas) {
+    const DateReal = globalThis.Date, random = Math.random;
+    let seed = 0x224;
+    function DataFixa(...args) {
+      if (!new.target) return new DateReal(instante).toString();
+      return Reflect.construct(DateReal, args.length ? args : [instante], new.target);
+    }
+    Object.setPrototypeOf(DataFixa, DateReal);
+    DataFixa.prototype = DateReal.prototype;
+    DataFixa.now = () => instante;
+    DataFixa.parse = DateReal.parse;
+    DataFixa.UTC = DateReal.UTC;
+    try {
+      globalThis.Date = /** @type {DateConstructor} */ (/** @type {unknown} */ (DataFixa));
+      Math.random = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 2 ** 32);
+      const resultado = roteiro(k, {...entradas});
+      criar.exigir(typeof resultado?.then !== 'function', 'roteiro', resultado, textos.sincrono);
+    } finally {
+      Math.random = random;
+      globalThis.Date = DateReal;
+    }
+  }
+
+  return function gravar(def, entradas, {permitirLinhaFora = false} = {}) {
+    const frames = [], marcos = new Map(), est = [];
+    /** @type {ReturnType<typeof criar.pilha> | null} */
+    let pilha = null;
+    let excedeu = false;
+    const guardar = estrutura => { est.push(estrutura); return estrutura.api; };
+    const limitar = () => criar.exigir(!excedeu, 'k.linha', maxPassos + 1, `1..${maxPassos}`);
+    const k = Object.freeze({
+      vetor: (nome, valores) => guardar(criar.vetor(nome, valores)),
+      arvore: nome => guardar(criar.arvore(nome)),
+      pilha(nome) {
+        criar.exigir(!pilha, 'k.pilha', nome, textos.umaPilha);
+        pilha = criar.pilha(nome);
+        return pilha.api;
+      },
+      marco(label) { marcos.set(frames.length, criar.texto(label, 'rótulo')); },
+      linha(n, nota, vars = {}) {
+        excedeu ||= frames.length >= maxPassos;
+        limitar();
+        if (!permitirLinhaFora) criar.exigir(Number.isInteger(n) && n > 0 && n <= def.codigo.length, 'linha', n, `1..${def.codigo.length}`);
+        criar.exigir(typeof nota === 'string', 'nota', nota, textos.texto);
+        frames.push({linha: n, nota, vars: structuredClone(criar.objeto(vars, 'vars')), est: est.map(s => s.snap()), pilha: pilha?.snap() ?? null});
+      },
+    });
+    executar(def.roteiro, k, entradas);
+    limitar();
+    criar.exigir(frames.length > 0, 'k.linha', frames.length, `1..${maxPassos}`);
+    if (!marcos.has(0)) marcos.set(0, def.titulo);
+    const trechos = [...marcos].filter(([t]) => t < frames.length).sort(([a], [b]) => a - b).map(([t, label]) => ({t, label}));
+    return {frames, marcos: trechos, ...medir(frames)};
+  };
+}
+
+
+/**
+ * Grava um roteiro duas vezes, confere determinismo e limites (§6.2) e escolhe
+ * até 6 quadros-chave para a folha da ferramenta `ver_peca`.
+ * @param {Function} gravar
+ * @param {(arvore: any) => {niveis: number, largura: number}} medirArvore
+ * @param {Record<string, string>} textos
+ * @param {(key: string, args?: Record<string, any>) => string} mensagem
+ * @example inspecionar(gravar, palco.medirArvore, textos, mensagem).analisar(def, {alvo: '23'})
+ */
+function inspecionar(gravar, medirArvore, textos, mensagem) {
+  const LIMITE = {nota: 110, celulas: 11, largura: 10, niveis: 6, pilha: 7, item: 24, passos: 120};
+  const serializar = valor => JSON.stringify(valor, (_key, item) =>
+    typeof item === 'bigint' ? `bigint:${item}` : typeof item === 'string' ? `string:${item}` : item);
+
+  function quadrosChave(rec) {
+    const n = rec.frames.length;
+    const fins = [...new Set(rec.marcos.map((_m, j) => (rec.marcos[j + 1]?.t ?? n) - 1).filter(i => i >= 0))];
+    const espalha = (lista, k) => (k <= 1
+      ? [lista[0]]
+      : [...new Set(Array.from({length: k}, (_, j) => lista[Math.round(j * (lista.length - 1) / (k - 1))]))]);
+    if (fins.length < 3) return espalha([...Array(n).keys()], Math.min(4, n));
+    return fins.length <= 6 ? fins : espalha(fins, 6);
+  }
+
+  function analisar(def, entradas, primeira = null) {
+    const a = primeira || gravar(def, entradas, {permitirLinhaFora: true});
+    const b = gravar(def, entradas, {permitirLinhaFora: true});
+    const fr = a.frames;
+    /** @type {{codigo: string, texto: string, encontrado: number | null, limite: number | null, passos: number[], bloqueante: boolean}[]} */
+    const avisos = [];
+    const passos = fn => fr.flatMap((f, i) => (fn(f, i) ? [i] : []));
+    const maior = fn => Math.max(0, ...fr.flatMap(fn));
+    const adicionar = (codigo, texto, encontrado, limite, lista, bloqueante = false) => {
+      if (lista.length) avisos.push({codigo, texto, encontrado, limite, passos: lista, bloqueante});
+    };
+
+    if (serializar(a) !== serializar(b)) {
+      avisos.push({codigo: 'naoDeterminista', texto: textos.naoDeterminista, encontrado: null, limite: null, passos: [], bloqueante: true});
+    }
+    adicionar('semNota', textos.avisoSemNota, null, null, passos(f => !f.nota.trim()));
+    const maxNota = maior(f => [f.nota.length]);
+    adicionar('notaLonga', mensagem('avisoNotaLonga', {encontrado: maxNota, limite: LIMITE.nota}), maxNota, LIMITE.nota, passos(f => f.nota.length > LIMITE.nota));
+    const fora = passos(f => !(Number.isInteger(f.linha) && f.linha >= 1 && f.linha <= def.codigo.length));
+    if (fora.length) {
+      avisos.push({codigo: 'linhaFora', texto: mensagem('avisoLinhaFora', {encontrado: fr[fora[0]].linha, limite: def.codigo.length}), encontrado: fr[fora[0]].linha, limite: def.codigo.length, passos: fora, bloqueante: true});
+    }
+    const framesJson = fr.map(serializar);
+    adicionar('passoIgual', textos.avisoPassoIgual, null, null, passos((_f, i) => i > 0 && framesJson[i] === framesJson[i - 1]));
+
+    const vetores = f => f.est.filter(e => e.tipo === 'vetor');
+    const arvores = f => f.est.filter(e => e.tipo === 'arvore');
+    const maxCelulas = maior(f => vetores(f).map(e => e.valores.length));
+    adicionar('vetorGrande', mensagem('avisoVetor', {encontrado: maxCelulas, limite: LIMITE.celulas}), maxCelulas, LIMITE.celulas, passos(f => vetores(f).some(e => e.valores.length > LIMITE.celulas)));
+    const maxNiveis = maior(f => arvores(f).map(e => medirArvore(e).niveis));
+    adicionar('arvoreNiveis', mensagem('avisoArvoreNiveis', {encontrado: maxNiveis, limite: LIMITE.niveis}), maxNiveis, LIMITE.niveis, passos(f => arvores(f).some(e => medirArvore(e).niveis > LIMITE.niveis)));
+    const maxLargura = maior(f => arvores(f).map(e => medirArvore(e).largura));
+    adicionar('arvoreLargura', mensagem('avisoArvoreLargura', {encontrado: maxLargura, limite: LIMITE.largura}), maxLargura, LIMITE.largura, passos(f => arvores(f).some(e => medirArvore(e).largura > LIMITE.largura)));
+    const maxPilha = maior(f => (f.pilha ? [f.pilha.itens.length] : []));
+    adicionar('pilhaGrande', mensagem('avisoPilha', {encontrado: maxPilha, limite: LIMITE.pilha}), maxPilha, LIMITE.pilha, passos(f => Boolean(f.pilha && f.pilha.itens.length > LIMITE.pilha)));
+    const maxItem = maior(f => (f.pilha ? f.pilha.itens.map(t => t.length) : []));
+    adicionar('itemPilhaLongo', mensagem('avisoItemPilha', {encontrado: maxItem, limite: LIMITE.item}), maxItem, LIMITE.item, passos(f => Boolean(f.pilha && f.pilha.itens.some(t => t.length > LIMITE.item))));
+    if (fr.length > LIMITE.passos) {
+      avisos.push({codigo: 'muitosPassos', texto: mensagem('avisoPassos', {encontrado: fr.length, limite: LIMITE.passos}), encontrado: fr.length, limite: LIMITE.passos, passos: [], bloqueante: false});
+    }
+
+    const marcoDe = idx => [...a.marcos].reverse().find(m => m.t <= idx)?.label || '';
+    const indices = quadrosChave(a);
+    const quadros = indices.map(idx => ({
+      passo: idx + 1,
+      linha: fr[idx].linha,
+      marco: a.marcos.length > 1 ? marcoDe(idx) : '',
+      nota: fr[idx].nota,
+    }));
+    return {passos: fr.length, avisos, indices, quadros, rec: a};
+  }
+
+  function pintarFolha(root, def, resultado, palco) {
+    const doc = root.ownerDocument;
+    const criar = (tag, cls, text) => {
+      const node = doc.createElement(tag);
+      if (cls) node.className = cls;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    };
+    const {rec, indices, quadros, passos} = resultado;
+    const sheet = criar('section', 'qr qr-sheet');
+    const head = criar('header', 'qr-head');
+    head.append(criar('h1', '', def.titulo), criar('small', '', `${def.arquivo} · ${mensagem('folhaPassos', {total: passos})}`));
+    const grid = criar('div', indices.length === 1 ? 'qr-sheet-grid uma' : 'qr-sheet-grid');
+    indices.forEach((idx, pos) => {
+      const frame = rec.frames[idx];
+      const info = quadros[pos];
+      const fig = criar('figure', 'qr-quadro');
+      const hasStage = Boolean(rec.topo.length);
+      const hasStack = Boolean(rec.maxPilha || frame.pilha);
+      if (hasStage) {
+        const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('class', 'qr-stage');
+        svg.setAttribute('viewBox', `0 0 ${rec.W} ${rec.H}`);
+        for (let camada = 0; camada < 3; camada++) {
+          const g = doc.createElementNS('http://www.w3.org/2000/svg', 'g');
+          g.dataset.camada = String(camada);
+          svg.append(g);
+        }
+        palco.syncStage(svg, palco.itensDoPasso(frame, rec));
+        fig.append(svg);
+      }
+      if (hasStack) {
+        const stack = criar('div', 'qr-pilha');
+        const items = frame.pilha?.itens || [];
+        stack.append(criar('strong', '', frame.pilha?.nome || textos.pilhaTitulo));
+        [...items].reverse().forEach((text, n) => stack.append(criar('div', n ? 'qr-chamada' : 'qr-chamada topo', text)));
+        if (!items.length) stack.append(criar('span', '', textos.vazia));
+        fig.append(stack);
+      }
+      if (!hasStage) {
+        const box = criar('div', 'qr-quadro-texto');
+        const codeLine = def.codigo[frame.linha - 1] || '';
+        box.append(criar('code', '', `${frame.linha}: ${codeLine.trim()}`));
+        if (frame.nota) box.append(criar('p', '', frame.nota));
+        fig.append(box);
+      }
+      const legenda = info.marco
+        ? `${mensagem('folhaPasso', {passo: info.passo})} · ${info.marco}`
+        : mensagem('folhaPasso', {passo: info.passo});
+      fig.append(criar('figcaption', 'qr-quadro-legenda', legenda));
+      grid.append(fig);
+    });
+    sheet.append(head, grid);
+    root.replaceChildren(sheet);
+  }
+
+  return {LIMITE, quadrosChave, analisar, pintarFolha};
+}
+
+
+/**
+ * Liga controles e estado do aluno à gravação, sem executar o roteiro ao buscar um passo.
+ * @param {HTMLElement} root
+ * @param {any} def
+ * @param {{gravar: Function, palco: ReturnType<typeof import('./palco.mjs').palco>, inspecionar?: ReturnType<typeof import('./inspecionar.mjs').inspecionar>, pergunta: ReturnType<typeof import('./pergunta.mjs').pergunta>, clampStep: Function, textos: Record<string, string>, mensagem: Function, mesa: any, jsonSize: typeof import('../../activity-messages.mjs').jsonSize, maxStateBytes: number}} kit
+ * @example transporte(root, def, kit)
+ */
+function transporte(root, def, {gravar, palco, inspecionar, pergunta, clampStep, textos, mensagem, mesa, jsonSize, maxStateBytes}) {
+  const recordingJson = recording => JSON.stringify(recording, (_key, value) =>
+    typeof value === 'bigint' ? `bigint:${value}` : typeof value === 'string' ? `string:${value}` : value);
+  /** @param {string} name @returns {Element} */
+  const r = name => {
+    const node = root.querySelector(`[data-r="${name}"]`);
+    if (!node) throw new Error(`data-r: received null; expected ${name}`);
+    return node;
+  };
+  const doc = root.ownerDocument;
+  const el = (tag, cls, text) => {
+    const node = doc.createElement(tag);
+    node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+  const entries = Object.entries(def.entradas);
+  const ini = Object.fromEntries(entries.map(([n, e]) => [n, e.valor]));
+  const stage = /** @type {SVGSVGElement} */ (r('stage'));
+  const scrub = /** @type {HTMLElement} */ (r('scrub'));
+  const inputs = /** @type {HTMLElement} */ (r('entradas'));
+  const apply = r('fork');
+  const stack = /** @type {HTMLElement} */ (r('pilha'));
+  const prev = /** @type {HTMLButtonElement} */ (r('prev'));
+  const next = /** @type {HTMLButtonElement} */ (r('next'));
+  const read = r('read'), note = r('nota'), vars = r('vars'), play = r('play'), ask = r('ask');
+  const fields = entries.map(([name, e]) => {
+    const label = el('label', 'qr-entrada', e.rotulo), input = el('input', '');
+    input.maxLength = 512;
+    input.spellcheck = false;
+    label.append(input);
+    inputs.insertBefore(label, apply);
+    return [name, input];
+  });
+  inputs.hidden = !fields.length;
+  r('titulo').textContent = def.titulo;
+  r('arquivo').textContent = `${def.arquivo} · ${def.linguagem}`;
+  stage.setAttribute('aria-label', mensagem('visual', {titulo: def.titulo}));
+  const linhas = def.codigo.map((text, i) => {
+    const row = el('div', 'qr-linha');
+    row.append(el('span', 'qr-num', String(i + 1)), el('span', '', text));
+    r('code').append(row);
+    return row;
+  });
+  let rec, i = 0, timer = 0, entradas = ini, init = false, edited = false;
+  /** @type {HTMLElement | null} */
+  let active = null;
+  const ultimo = () => rec.frames.length - 1;
+  const limitar = n => Number.isSafeInteger(n) ? clampStep(n < 0, Math.max(n, 0), rec.frames.length) : 0;
+  const parar = () => { clearInterval(timer); timer = 0; };
+  const salvar = () => { edited = true; mesa.state({passo: i, entradas}); };
+  const preencher = () => fields.forEach(([name, input]) => { input.value = entradas[name]; });
+
+  function pintarPilha(pilha) {
+    stack.hidden = !rec.maxPilha && !pilha;
+    if (stack.hidden) return;
+    stack.style.minHeight = `${20 + rec.maxPilha * 29}px`;
+    const items = pilha?.itens || [];
+    stack.replaceChildren(el('strong', '', pilha?.nome || textos.pilhaTitulo));
+    [...items].reverse().forEach((text, n) => stack.append(el('div', n ? 'qr-chamada' : 'qr-chamada topo', text)));
+    if (!items.length) stack.append(el('span', '', textos.vazia));
+  }
+  function pintarVars(frame) {
+    const prior = rec.frames[i - 1]?.vars;
+    const textoVar = value => String(value ?? '—');
+    vars.replaceChildren(...Object.entries(frame.vars).map(([name, value]) => {
+      const text = textoVar(value);
+      const changed = prior && Object.hasOwn(prior, name) && textoVar(prior[name]) !== text;
+      const row = el('div', changed ? 'qr-var mudou' : 'qr-var');
+      row.append(el('span', '', name), el('b', '', text));
+      return row;
+    }));
+  }
+  function pintar() {
+    const frame = rec.frames[i], step = {passo: i + 1, total: rec.frames.length};
+    active?.removeAttribute('aria-current');
+    const row = linhas[frame.linha - 1];
+    row.setAttribute('aria-current', 'step');
+    active = row;
+    palco.syncStage(stage, palco.itensDoPasso(frame, rec));
+    pintarPilha(frame.pilha);
+    pintarVars(frame);
+    note.textContent = frame.nota;
+    read.textContent = mensagem('leitura', step);
+    scrub.setAttribute('aria-valuenow', String(i + 1));
+    scrub.setAttribute('aria-valuetext', mensagem('passo', step));
+    scrub.style.setProperty('--qr-progresso', `${ultimo() ? i / ultimo() * 100 : 0}%`);
+    play.textContent = timer ? textos.pausar : textos.rodar;
+    ask.toggleAttribute('hidden', Boolean(timer));
+    prev.disabled = i === 0;
+    next.disabled = i === ultimo();
+  }
+  function atualizarGravacao(nextRec, values, step) {
+    rec = nextRec;
+    entradas = values;
+    i = limitar(step);
+    stage.setAttribute('viewBox', `0 0 ${rec.W} ${rec.H}`);
+    /* Largura natural do desenho (texto em 1:1); o Quadro ampliado sobe a
+       escala pelo `--qr-escala` do roteiro.css (#327). */
+    stage.style.maxWidth = `calc(${rec.W}px * var(--qr-escala, 1))`;
+    inputs.style.maxWidth = stage.style.maxWidth;
+    stage.toggleAttribute('hidden', !rec.topo.length);
+    scrub.replaceChildren(...rec.marcos.map(({t, label}, j) => {
+      const mark = el('span', 'qr-marco');
+      mark.title = label;
+      mark.style.flexGrow = String((rec.marcos[j + 1]?.t ?? rec.frames.length) - t);
+      return mark;
+    }), el('span', 'qr-pino'));
+    scrub.setAttribute('aria-valuemax', String(rec.frames.length));
+    pintar();
+  }
+
+  function seek(n, pause = true) {
+    if (!rec) return;
+    if (pause) parar();
+    i = limitar(n);
+    pintar();
+    salvar();
+  }
+  function reproduzir() {
+    if (!rec) return;
+    if (timer) { parar(); pintar(); return; }
+    if (!ultimo()) return;
+    timer = window.setInterval(() => {
+      if (i >= ultimo()) { parar(); pintar(); }
+      else seek(i + 1, false);
+    }, 600);
+    if (i >= ultimo()) seek(0, false);
+    else pintar();
+  }
+  function aplicarEntradas() {
+    const values = Object.fromEntries(fields.map(([name, input]) => [name, input.value]));
+    if (rec && fields.every(([name]) => values[name] === entradas[name])) return;
+    parar();
+    try {
+      const nextRec = gravar(def, values);
+      const bytes = jsonSize({passo: nextRec.frames.length - 1, entradas: values});
+      if (bytes > maxStateBytes) throw new Error(mensagem('tamanhoEstado', {bytes, max: maxStateBytes}));
+      atualizarGravacao(nextRec, values, 0);
+      salvar();
+    } catch (error) {
+      preencher();
+      if (rec) pintar();
+      note.textContent = mensagem('erroEntrada', {erro: error.message});
+    }
+  }
+  /* "Perguntar aqui" e "E se…" (#227): o chip leva o passo pintado; o ramo
+     leva as entradas digitadas sem regravar a peça do aluno. */
+  function perguntar(ramo) {
+    if (!rec) return;
+    parar();
+    const digitadas = Object.fromEntries(fields.map(([name, input]) => [name, input.value]));
+    mesa.ask(pergunta.montar(def, rec, i, ramo ? digitadas : entradas, ramo));
+    preencher();
+    pintar();
+  }
+  function apontar(event) {
+    const {left, width} = scrub.getBoundingClientRect();
+    if (rec && width > 0) seek(Math.round((event.clientX - left) / width * ultimo()));
+  }
+  scrub.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    scrub.setPointerCapture(event.pointerId);
+    apontar(event);
+  });
+  scrub.addEventListener('pointermove', event => {
+    if (scrub.hasPointerCapture(event.pointerId)) apontar(event);
+  });
+  scrub.addEventListener('keydown', event => {
+    if (event.isComposing || !rec) return;
+    const target = {ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: ultimo()};
+    if (!Object.hasOwn(target, event.key)) return;
+    event.preventDefault();
+    seek(target[event.key]);
+  });
+  play.addEventListener('click', reproduzir);
+  prev.addEventListener('click', () => seek(i - 1));
+  next.addEventListener('click', () => seek(i + 1));
+  apply.addEventListener('click', () => perguntar(true));
+  ask.addEventListener('click', () => perguntar(false));
+  inputs.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.isComposing && event.target instanceof HTMLInputElement) {
+      event.preventDefault();
+      aplicarEntradas();
+    }
+  });
+  preencher();
+  try { atualizarGravacao(gravar(def, ini), ini, 0); }
+  catch (error) { note.textContent = error.message; mesa.error(error.message); }
+  mesa.onMessage(({type, state, passo}) => {
+    if (type === 'goto') { seek(Number(passo) - 1); return; }
+    if (init || type !== 'init') return;
+    init = true;
+    if (!state || edited) return;
+    const values = Object.fromEntries(fields.map(([name]) => {
+      const value = Object.hasOwn(state.entradas ?? {}, name) ? state.entradas[name] : undefined;
+      return [name, typeof value === 'string' && value.length <= 512 ? value : ini[name]];
+    }));
+    try {
+      const sameIni = Boolean(rec) && fields.every(([name]) => values[name] === ini[name]);
+      if (state.quadroReview === true) {
+        if (inspecionar) {
+          const reviewed = inspecionar.analisar(def, values, sameIni ? rec : null);
+          if (state.quadroSheet === true) inspecionar.pintarFolha(root, def, reviewed, palco);
+          mesa.state({quadroReview: {passos: reviewed.passos, avisos: reviewed.avisos, quadros: reviewed.quadros, entradas: values}, quadroReviewSteps: reviewed.passos});
+          return;
+        }
+        const nextRec = sameIni ? rec : gravar(def, values);
+        const repeated = gravar(def, values);
+        if (recordingJson(nextRec) !== recordingJson(repeated)) throw new Error(textos.naoDeterminista);
+        mesa.state({quadroReviewSteps: repeated.frames.length});
+        return;
+      }
+      const nextRec = sameIni ? rec : gravar(def, values);
+      atualizarGravacao(nextRec, values, state.passo);
+      preencher();
+    } catch (error) {
+      note.textContent = mensagem('erroEntrada', {erro: error.message});
+      if (state.quadroReview === true) mesa.error(error.message);
+    }
+  });
+}
+
+/* GERADO por scripts/gerar-lib-roteiro.mjs — não editar à mão. Textos
+   vendorizados do kit de roteiro (núcleo Bend, folha e rótulos) para o
+   runtime de peças do porte montar a lib clássica do documento. */
+const QUADRO_CORE_TEXTO = "// GERADO de core/quadroview.bend por `bun core/build.mjs` — não editar à mão.\n// core/quadroview.bend\nfunction cmp_new(a, b) {\n  return { $: a < b ? \"LT\" : a === b ? \"EQ\" : \"GT\" };\n}\nfunction nat_in(n) {\n  if (!Number.isInteger(n) || n < 0 || n > 2 ** 53) {\n    throw \"bend: expected a Nat host number: an integer from 0 to 2^53\";\n  }\n  return n;\n}\nfunction char_len(s, at = 0) {\n  return s[at] === \"\\uDC00\" ? 4 : s.codePointAt(at) > 65535 ? 2 : 1;\n}\nfunction char_code(s) {\n  return s.length < 4 ? s.codePointAt(0) : (s.charCodeAt(1) << 22 | s.charCodeAt(2) << 11 | s.charCodeAt(3)) >>> 0;\n}\nfunction str_out(s) {\n  return s.replace(/\\uDC00[^]{3}/gu, \"�\");\n}\nfunction str_in(s) {\n  return s.replace(/\\p{Cs}/gu, \"�\");\n}\nfunction run_loop(r) {\n  while (r !== null && typeof r === \"object\" && r.$ === \"$JMP\") {\n    r = r.f(r.x);\n  }\n  return r;\n}\nfunction run_lib(f, n) {\n  return (...a) => a.length < n ? run_lib((...b) => f(...a, ...b), n - a.length) : run_loop(f(...a));\n}\nvar $0eff = Object.create(null);\nvar io_file_append = new Set;\nfunction $restoreTab_has(_tabs_0, _open_0) {\n  if (_tabs_0.$ === \"Nil\") {\n    return false;\n  } else {\n    const _head_0 = _tabs_0[\"head\"];\n    const _tail_0 = _tabs_0[\"tail\"];\n    const _x_0 = $$String_eq(_head_0, _open_0);\n    const _x_1 = $$restoreTab_has(_tail_0, _open_0);\n    return _x_0 || _x_1;\n  }\n}\nfunction $restoreTab_last($0, $1) {\n  for (;; ) {\n    {\n      const _tabs_0 = $0;\n      const _last_0 = $1;\n      if (_tabs_0.$ === \"Nil\") {\n        return _last_0;\n      } else {\n        const _head_0 = _tabs_0[\"head\"];\n        const _tail_0 = _tabs_0[\"tail\"];\n        $0 = _tail_0;\n        $1 = _head_0;\n        continue;\n      }\n    }\n  }\n}\nfunction $restoreTab_pick(_matched_0, _tabs_0, _open_0) {\n  if (_matched_0) {\n    return _open_0;\n  } else {\n    return $restoreTab_last(_tabs_0, \"\");\n  }\n}\nfunction $restoreTab(_tabs_0, _open_0) {\n  return $restoreTab_pick($$restoreTab_has(_tabs_0, _open_0), _tabs_0, _open_0);\n}\nfunction $clampStep(_negative_0, _step_0, _total_0) {\n  if (_negative_0) {\n    return 0;\n  } else {\n    const _x_0 = _total_0 < 1 ? 0 : _total_0 - 1;\n    return _step_0 < _x_0 ? _step_0 : _x_0;\n  }\n}\nfunction $revisePiece_keep(_found_0, _input_0, _tail_0) {\n  if (_found_0) {\n    return { $: \"Con\", head: _input_0, tail: _tail_0 };\n  } else {\n    return _tail_0;\n  }\n}\nfunction $revisePiece_inputs(_inputs_0, _names_0) {\n  if (_inputs_0.$ === \"Nil\") {\n    return { $: \"Nil\" };\n  } else {\n    const _t_0 = _inputs_0[\"head\"];\n    const _name_0 = _t_0[\"name\"];\n    const _value_0 = _t_0[\"value\"];\n    const _tail_0 = _inputs_0[\"tail\"];\n    return $revisePiece_keep($$restoreTab_has(_names_0, _name_0), { $: \"Entrada\", name: _name_0, value: _value_0 }, $$revisePiece_inputs(_tail_0, _names_0));\n  }\n}\nfunction $revisePiece_byKit(_same_0, _negative_0, _step_0, _total_0, _inputs_0, _names_0) {\n  if (_same_0) {\n    return { $: \"Revisao\", step: $$clampStep(_negative_0, _step_0, _total_0), inputs: $$revisePiece_inputs(_inputs_0, _names_0) };\n  } else {\n    return { $: \"Revisao\", step: 0, inputs: { $: \"Nil\" } };\n  }\n}\nfunction $revisePiece(_oldKit_0, _newKit_0, _negative_0, _step_0, _total_0, _inputs_0, _names_0) {\n  return $revisePiece_byKit($$String_eq(_oldKit_0, _newKit_0), _negative_0, _step_0, _total_0, _inputs_0, _names_0);\n}\nfunction $askStep(_painted_0, _total_0) {\n  return $clampStep(false, _painted_0, _total_0);\n}\nfunction $String_eq(_a_0, _b_0) {\n  return $Cmp_is_eq($$String_order(_a_0, _b_0));\n}\nfunction $Cmp_is_eq(_c_0) {\n  if (_c_0.$ === \"EQ\") {\n    return true;\n  } else {\n    return false;\n  }\n}\nfunction $String_order(_a_0, _b_0) {\n  return $String_order_go(_a_0, _b_0, { $: \"EQ\" });\n}\nfunction $String_order_go($0, $1, $2) {\n  for (;; ) {\n    {\n      const _a_0 = $0;\n      const _b_0 = $1;\n      const _c_0 = $2;\n      if (_a_0 === \"\") {\n        if (_b_0 !== \"\") {\n          if (_c_0.$ === \"EQ\") {\n            return { $: \"LT\" };\n          } else {\n            return _c_0;\n          }\n        } else {\n          return _c_0;\n        }\n      } else {\n        const _t_1 = _a_0.slice(0, char_len(_a_0));\n        const _x_0 = char_code(_t_1);\n        const _t_2 = _a_0.slice(char_len(_a_0));\n        if (_b_0 === \"\") {\n          if (_c_0.$ === \"EQ\") {\n            return { $: \"GT\" };\n          } else {\n            return _c_0;\n          }\n        } else {\n          const _t_3 = _b_0.slice(0, char_len(_b_0));\n          const _y_0 = char_code(_t_3);\n          const _t2_0 = _b_0.slice(char_len(_b_0));\n          if (_c_0.$ === \"EQ\") {\n            $0 = _t_2;\n            $1 = _t2_0;\n            $2 = cmp_new(_x_0, _y_0);\n            continue;\n          } else {\n            return _c_0;\n          }\n        }\n      }\n    }\n  }\n}\nvar $$String_eq = $String_eq;\nvar $$restoreTab_has = $restoreTab_has;\nvar $$revisePiece_inputs = $revisePiece_inputs;\nvar $$clampStep = $clampStep;\nvar $$String_order = $String_order;\nvar quadroview_default = {\n  \"restoreTab.has\": run_lib((a0, a1) => run_loop($restoreTab_has(a0, str_in(a1))), 2),\n  \"restoreTab.last\": run_lib((a0, a1) => str_out(run_loop($restoreTab_last(a0, str_in(a1)))), 2),\n  \"restoreTab.pick\": run_lib((a0, a1, a2) => str_out(run_loop($restoreTab_pick(a0, a1, str_in(a2)))), 3),\n  restoreTab: run_lib((a0, a1) => str_out(run_loop($restoreTab(a0, str_in(a1)))), 2),\n  clampStep: run_lib((a0, a1, a2) => run_loop($clampStep(a0, nat_in(a1), nat_in(a2))), 3),\n  \"revisePiece.keep\": run_lib((a0, a1, a2) => run_loop($revisePiece_keep(a0, a1, a2)), 3),\n  \"revisePiece.inputs\": run_lib((a0, a1) => run_loop($revisePiece_inputs(a0, a1)), 2),\n  \"revisePiece.byKit\": run_lib((a0, a1, a2, a3, a4, a5) => run_loop($revisePiece_byKit(a0, a1, nat_in(a2), nat_in(a3), a4, a5)), 6),\n  revisePiece: run_lib((a0, a1, a2, a3, a4, a5, a6) => run_loop($revisePiece(str_in(a0), str_in(a1), a2, nat_in(a3), nat_in(a4), a5, a6)), 7),\n  askStep: run_lib((a0, a1) => run_loop($askStep(nat_in(a0), nat_in(a1))), 2)\n};\nexport {\n  quadroview_default as default\n};\n";
+const CSS_ROTEIRO = ".qr{\n --plot-1:var(--mesa-chart-1);--plot-2:var(--mesa-chart-2);--plot-3:var(--mesa-chart-3);--plot-5:var(--mesa-chart-5);\n --r-md:var(--mesa-radius);--r-round:999px;\n --qr-text-small:11px;--qr-text-medium:12px;--qr-text-large:13px;\n padding:12px\n}\n/* #327: ampliado, o roteiro usa a tela larga (antes parava em 960px) e o\n   desenho cresce até 1,6× a largura natural. */\nhtml[data-display=\"fullscreen\"] #mesa-activity-root:has(.qr){width:min(100%,1280px)}\nhtml[data-display=\"fullscreen\"] .qr{--qr-escala:1.6}\n/* O título começa no mesmo lugar em todo roteiro: centralizado na vertical ele\n   subia e descia conforme a altura do desenho (Busca binária x Árvore). */\nhtml[data-display=\"fullscreen\"]:has(.qr){align-content:start}\n.qr [hidden]{display:none}\n.qr-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin-bottom:10px}\n.qr-head h1{margin:0}\n.qr-transporte{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:12px}\n.qr-transporte button{flex:none;padding-inline:8px}\n.qr-transporte [data-r=\"play\"]{min-width:62px}\n/* Rodada 3 (achado 11): o trilho era uma barra cinza espessa de marcos com um\n   pino minúsculo na ponta — o aluno não percebia que ali se avança passo a\n   passo. Agora o progresso anda no acento sobre o trilho restante dos marcos\n   (cada marco segue com a sua dica) e o pino é um botão redondo de 18px, como\n   o botão do controle deslizante padrão. #629: 10px de margem dos dois lados\n   — o raio do pino (9px) nos extremos fica na margem e não passa por baixo do\n   botão → nem do \"1 / 12\" (respiro ≥ 4px coberto pelo quadro-roteiro-ui). */\n.qr-scrub{position:relative;display:flex;align-items:center;gap:2px;flex:1 1 140px;min-width:140px;height:30px;margin-inline:10px;cursor:ew-resize;touch-action:none}\n.qr-scrub::before{content:\"\";position:absolute;inset-inline-start:0;top:50%;width:var(--qr-progresso,0%);height:4px;border-radius:var(--r-round);background:var(--mesa-accent);transform:translateY(-50%)}\n.qr-scrub:focus-visible{outline:2px solid var(--mesa-accent);outline-offset:2px}\n.qr-marco{height:4px;flex-basis:0;border-radius:var(--r-round);background:var(--mesa-input)}\n.qr-pino{position:absolute;z-index:1;top:50%;inset-inline-start:var(--qr-progresso,0%);box-sizing:border-box;width:18px;height:18px;border-radius:var(--r-round);background:var(--mesa-accent);border:2px solid var(--mesa-card);box-shadow:0 0 0 2px var(--mesa-card);transform:translate(-50%,-50%);pointer-events:none}\n.qr-scrub:hover .qr-pino{transform:translate(-50%,-50%) scale(1.15)}\n.qr-ask{margin-left:auto}\n.qr-read{white-space:nowrap;color:var(--mesa-muted);font:var(--qr-text-small) var(--mesa-font-mono)}\n/* #327: o código fica na largura das linhas dele e o palco leva o resto; sem\n   espaço para os dois (palco abaixo de 320px), o código vai para cima e o palco\n   para baixo, em vez de o código ganhar rolagem lateral. */\n.qr-grid{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}\n.qr-code{flex:1 1 auto;max-width:100%;overflow:auto;padding:8px 0;border:1px solid var(--mesa-border);border-radius:var(--r-md);background:var(--mesa-code-bg);color:var(--mesa-code-fg);font:var(--qr-text-medium)/1.6 var(--mesa-font-mono)}\n.qr-linha{display:flex;gap:9px;min-width:max-content;padding:0 8px;border-inline-start:2px solid transparent;white-space:pre}\n.qr-linha[aria-current]{border-inline-start-color:var(--mesa-accent);background:var(--mesa-hover)}\n.qr-num{min-width:2ch;text-align:right;color:var(--mesa-muted);user-select:none}\n.qr-col{flex:999 1 320px;min-width:0}\n.qr-stage{display:block;width:100%;height:auto;margin:0 auto 10px;font-family:var(--mesa-font-mono);overflow:visible}\n.est-cel{fill:var(--mesa-card);stroke:var(--mesa-input);stroke-width:1}\n.est-cel.atual{stroke:var(--mesa-accent);stroke-width:2}\n.est-cel.achado{fill:var(--mesa-accent);stroke:var(--mesa-accent)}\n.est-val,.est-no-t{font-size:var(--qr-text-large);fill:var(--mesa-fg)}\n.est-val.achado{fill:var(--mesa-accent-fg)}\n.est-idx{font-size:var(--qr-text-small);fill:var(--mesa-muted)}\n.est-nome,.est-ptr-t{font-size:var(--qr-text-medium);fill:var(--mesa-muted)}\n.est-aresta,.est-no{stroke:var(--mesa-input);stroke-width:1.5}\n.est-aresta{fill:none}\n.est-no{fill:var(--mesa-card)}\n.est-no.caminho,.est-no.atual{fill:var(--mesa-hover);stroke:var(--mesa-muted)}\n.est-aresta.caminho{stroke:var(--mesa-accent);stroke-width:2}\n.est-cursor{fill:none;stroke:var(--mesa-accent);stroke-width:2}\n.est-no.novo{stroke:var(--plot-3);stroke-width:2}\n.est-no-t.novo{fill:var(--plot-3)}\n.qr-stage [data-k]{transition:transform 320ms ease,opacity 200ms linear,fill 200ms linear,stroke 200ms linear,stroke-width 200ms linear,d 320ms ease}\n@media (prefers-reduced-motion:reduce){.qr-stage [data-k]{transition:none}}\n.qr-row{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px}\n.qr-pilha{display:grid;align-content:start;gap:4px;flex:1;min-width:120px;color:var(--mesa-muted)}\n.qr-chamada,.qr-var{padding:3px 6px;border:1px solid var(--mesa-border);border-radius:var(--r-md);font:var(--qr-text-medium)/1.4 var(--mesa-font-mono);overflow-wrap:anywhere}\n.qr-chamada.topo,.qr-var.mudou{border-color:var(--mesa-accent);background:var(--mesa-hover);color:var(--mesa-fg)}\n.qr-vars{display:flex;flex:1 1 150px;flex-wrap:wrap;gap:4px}\n.qr-var{display:flex;gap:6px;color:var(--mesa-muted)}\n.qr-var b{color:var(--mesa-fg)}\n.qr-nota{margin:10px 0;min-height:1.5em;color:var(--mesa-fg);overflow-wrap:anywhere}\n.qr-entradas{display:flex;align-items:center;flex-wrap:wrap;gap:8px}\n.qr-entrada{flex:none;flex-direction:row;align-items:center;max-width:100%}\n.qr-entrada input{field-sizing:content;min-width:8ch;max-width:100%;font-family:var(--mesa-font-mono)}\n@media (max-width:590px){\n .qr-code{font-size:var(--qr-text-small)}\n}\n.qr-sheet .qr-stage [data-k]{transition:none}\n.qr-sheet-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}\n.qr-sheet-grid.uma{grid-template-columns:minmax(0,1fr)}\n.qr-quadro{margin:0;padding:8px;border:1px solid var(--mesa-border);border-radius:var(--r-md);background:var(--mesa-card);display:flex;flex-direction:column;gap:6px}\n.qr-quadro .qr-stage{margin:0}\n.qr-quadro-legenda{font:var(--qr-text-small)/1.4 var(--mesa-font-mono);color:var(--mesa-muted);overflow-wrap:anywhere}\n.qr-quadro-texto{padding:6px 8px;border-radius:var(--r-md);background:var(--mesa-code-bg);color:var(--mesa-code-fg);font:var(--qr-text-small)/1.5 var(--mesa-font-mono);overflow-wrap:anywhere}\n.qr-quadro-texto p{margin:4px 0 0;color:var(--mesa-fg);font-family:inherit}\n/* Revisão do Lucas (2026-12-04): na aba larga da Livre o roteiro ficava\n   \"largado\", o código num canto e o desenho solto no meio de uma área grande.\n   Com espaço (o iframe passa de 760px), o roteiro tem largura máxima e fica\n   centrado, e o palco com as chamadas, as variáveis e a nota vira um painel ao\n   lado do código. No chat (estreito) nada muda. */\n@media (min-width:760px){\n .qr{box-sizing:border-box;max-width:1120px;margin-inline:auto}\n .qr-grid{flex-wrap:nowrap}\n .qr-code{flex:0 1 auto}\n .qr-col{padding:12px 16px;border:1px solid var(--mesa-border);border-radius:var(--r-md);background:var(--mesa-card)}\n}\n";
+const TEXTOS_ROTEIRO_PT = {"rodar":"Rodar","pausar":"Pausar","anterior":"Passo anterior","proximo":"Próximo passo","scrub":"Linha do tempo","codigo":"Código","aplicar":"E se…","visual":"Palco: {titulo}","leitura":"{passo} / {total}","passo":"Passo {passo} de {total}","erroEntrada":"Entrada inválida: {erro}","tamanhoEstado":"O estado de reprodução tem {bytes} bytes; o máximo é {max}.","pilhaTitulo":"Pilha","vazia":"Vazia","campo":"{campo}: recebi {valor}; esperado {formato}","texto":"texto não vazio","objeto":"objeto","valor":"número finito, texto, booleano ou null","lista":"lista","inteiro":"inteiro","noId":"id de um nó existente","raiz":"árvore sem raiz","lado":"lado livre","pilha":"pilha com pelo menos um item","umaPilha":"somente uma pilha por roteiro","sincrono":"roteiro síncrono","naoDeterminista":"duas gravações com as mesmas entradas ficaram diferentes","avisoSemNota":"passo sem nota","avisoNotaLonga":"nota com {encontrado} caracteres; o limite é {limite}","avisoLinhaFora":"linha {encontrado} fora do código; o código vai de 1 a {limite}","avisoPassoIgual":"passo igual ao anterior; o aluno avança e nada muda","avisoVetor":"vetor com {encontrado} células; o quadro lê bem até {limite}","avisoArvoreNiveis":"árvore com {encontrado} níveis; o quadro lê bem até {limite}","avisoArvoreLargura":"árvore com {encontrado} nós lado a lado; o quadro lê bem até {limite}","avisoPilha":"pilha com {encontrado} chamadas; o quadro lê bem até {limite}","avisoItemPilha":"chamada na pilha com {encontrado} caracteres; o limite é {limite}","avisoPassos":"{encontrado} passos; acima de {limite} fica longo demais","folhaPassos":"{total} passos","folhaPasso":"passo {passo}","perguntar":"Perguntar aqui","perguntaRotulo":"Roteiro · linha {linha} · passo {passo} de {total}","perguntaRotuloRamo":"Ramo · linha {linha} · passo {passo} de {total}","perguntaLinha":"Linha","perguntaVariaveis":"Variáveis","perguntaPilha":"Pilha","perguntaTopo":"{itens} (topo primeiro)","perguntaVetor":"Vetor","perguntaArvore":"Árvore","perguntaEntrada":"Entrada","perguntaPasso":"Passo","perguntaPassoNota":"{passo} de {total}: {nota}","perguntaRamo":"Ramo","perguntaRamoNota":"outra execução com a entrada nova; a sua não muda","perguntaFaixa":"faixa {lo} a {hi}","perguntaMarca":"{estado} em {i}","perguntaAtual":"atual {valor}"};
+const TEXTOS_ROTEIRO_EN = {"rodar":"Play","pausar":"Pause","anterior":"Previous step","proximo":"Next step","scrub":"Timeline","codigo":"Code","aplicar":"What if…","visual":"Stage: {titulo}","leitura":"{passo} / {total}","passo":"Step {passo} of {total}","erroEntrada":"Invalid input: {erro}","tamanhoEstado":"Playback state is {bytes} bytes; the maximum is {max}.","pilhaTitulo":"Call stack","vazia":"Empty","campo":"{campo}: received {valor}; expected {formato}","texto":"non-empty text","objeto":"object","valor":"finite number, text, boolean, or null","lista":"array","inteiro":"integer","noId":"ID of an existing node","raiz":"tree without a root","lado":"unoccupied side","pilha":"stack with at least one item","umaPilha":"only one stack per script","sincrono":"synchronous script","naoDeterminista":"two recordings differed for the same inputs","avisoSemNota":"step without a note","avisoNotaLonga":"note has {encontrado} characters; limit is {limite}","avisoLinhaFora":"line {encontrado} outside the code; code spans lines 1 to {limite}","avisoPassoIgual":"step is identical to the previous one; advancing changes nothing","avisoVetor":"array has {encontrado} cells; the board reads well up to {limite}","avisoArvoreNiveis":"tree has {encontrado} levels; the board reads well up to {limite}","avisoArvoreLargura":"tree has {encontrado} nodes side by side; the board reads well up to {limite}","avisoPilha":"call stack has {encontrado} frames; the board reads well up to {limite}","avisoItemPilha":"stack frame has {encontrado} characters; limit is {limite}","avisoPassos":"{encontrado} steps; above {limite} is too long","folhaPassos":"{total} steps","folhaPasso":"step {passo}","perguntar":"Ask here","perguntaRotulo":"Script · line {linha} · step {passo} of {total}","perguntaRotuloRamo":"Branch · line {linha} · step {passo} of {total}","perguntaLinha":"Line","perguntaVariaveis":"Variables","perguntaPilha":"Stack","perguntaTopo":"{itens} (top first)","perguntaVetor":"Array","perguntaArvore":"Tree","perguntaEntrada":"Input","perguntaPasso":"Step","perguntaPassoNota":"{passo} of {total}: {nota}","perguntaRamo":"Branch","perguntaRamoNota":"another run with the new input; yours does not change","perguntaFaixa":"range {lo} to {hi}","perguntaMarca":"{estado} at {i}","perguntaAtual":"current {valor}"};
+
 /* Livros da casca (Etapa B.7): estante, leitor, correções do índice, marcas,
    exercício do livro, quiz da seção, prova do capítulo e tutor do livro —
    hosts reais sobre dados isolados, fiéis aos arquivos da 1.5.3
@@ -4963,6 +5709,16 @@ function normalizarLeitura(dados, total, passos) {
     texto: dados?.texto === true,
     ativa: dados?.ativa !== false,
   };
+}
+
+const SINAIS_MATEMATICOS = /[∑∏∫∮√∞≈≠≤≥±∓×÷∂∇∈∉⊂⊆∪∩→⇒⇔∀∃αβγδεζηθλμνξπρσφχψω-�]/g;
+
+/** Sinais de fórmula no texto (porta de `sinais-formula.mts`). */
+function temSinaisDeFormula(texto) {
+  if (typeof texto !== 'string' || !texto) return false;
+  const simbolos = (texto.match(SINAIS_MATEMATICOS) || []).length;
+  const iguais = (texto.match(/=/g) || []).length;
+  return simbolos >= 3 || iguais >= 4 || (simbolos >= 1 && iguais >= 2);
 }
 
 /** @param {any} deps */
@@ -5595,7 +6351,40 @@ function criarMetodosLivros(deps) {
       await gravarJsonLivro(id, 'tutor.json', salvo);
     }
     void livro;
+    /* BOOK_ONLY (fatia 12, nº 10): abrir o tutor do livro registra a sessão
+       só-livro no escopo do executor, como o grant `scope.bookId` da fiel. */
+    deps.registrarSessaoLivroBookOnly?.(id);
     return estadoTutorLivro(salvo);
+  }
+
+  /**
+   * A página que o `ler_livro` do tutor pode ler (porta de
+   * `criarLeituraTutor`): portão `podeLer`/`podeLerResposta`, sumário sempre,
+   * motivos pagina/adiantada/resposta e a marca de fórmulas.
+   */
+  async function livroLeituraTutor(id, pagina) {
+    const livro = await prepararLivro(id);
+    const indice = livro.indice;
+    const leitura = normalizarLeitura(await lerJsonLivro(id, 'leitura.json', null), livro.total, livro.passos);
+    const leuAte = {pagina: leitura.leuAte.pagina, passo: leitura.leuAte.passo};
+    const sumario = indice.secoes.map(({titulo, pagina: pag, nivel}) => ({titulo, pagina: pag, nivel}));
+    const base = {pagina, leuAte, sumario};
+    if (!Number.isSafeInteger(pagina) || pagina < 1 || pagina > indice.paginas) {
+      return {...base, motivo: 'pagina'};
+    }
+    const ponto = {$: 'Ponto', ...leuAte};
+    if (!livrosCore.podeLer(pagina, ponto, false, false)) return {...base, motivo: 'adiantada'};
+    const lidos = indice.blocos.filter((b) => b.pagina === pagina && (pagina < leuAte.pagina || b.passo <= leuAte.passo));
+    if ((indice.paginasRespostas || []).includes(pagina)) {
+      const todos = (await lerJsonLivro(id, 'exercicios.json', {})) || {};
+      const tentativas = (/** @type {any} */ exercicioId) => (todos[exercicioId]?.attempts?.length || 0);
+      const texto = lidos
+        .filter((b) => b.respostaPara && livrosCore.podeLerResposta(pagina, ponto, tentativas(b.respostaPara)))
+        .map((b) => b.texto).filter(Boolean).join('\n\n');
+      return texto ? {...base, texto, ...(temSinaisDeFormula(texto) ? {formulas: true} : {})} : {...base, motivo: 'resposta'};
+    }
+    const texto = lidos.map((b) => b.texto).filter(Boolean).join('\n\n');
+    return temSinaisDeFormula(texto) ? {...base, texto, formulas: true} : {...base, texto};
   }
 
   async function livrosTutorEnviar(id, payload) {
@@ -5805,7 +6594,7 @@ function criarMetodosLivros(deps) {
     void registrarChamada;
   }
 
-  return {metodos, registrar, garantirLivroSemeado, indiceSementeLivro, lerIndiceBruto};
+  return {metodos, registrar, garantirLivroSemeado, indiceSementeLivro, lerIndiceBruto, prepararLivro, livroLeituraTutor};
 }
 
 {criarMetodosLivros, indiceSementeLivro, FRASES, idDoArxiv};
@@ -7738,8 +8527,8 @@ function textoSpec(valor, campo, max, {allowEmpty = false} = {}) {
   return allowEmpty ? valor : valor.trim();
 }
 
-/** Porta de `normalizeSpec` (activity-store.cjs), sem o campo `peca` do quadro:
-    peça/roteiro do tutor é a DECISÃO B.7 nº 3. */
+/** Porta de `normalizeSpec` (activity-store.cjs), com o campo `peca` do
+    quadro (`normalizarPeca` de peca-shim.mjs, B.11 fatia 12 nº 7). */
 function normalizarSpecAtividade(bruto) {
   if (!ehObjetoCartao(bruto)) throw invalido('spec', bruto, 'objeto');
   const spec = {
@@ -7750,14 +8539,16 @@ function normalizarSpecAtividade(bruto) {
     css: textoSpec(bruto.css === undefined ? '' : bruto.css, 'css', MAX_CSS_SPEC, {allowEmpty: true}),
     js: textoSpec(bruto.js === undefined ? '' : bruto.js, 'js', MAX_JS_SPEC, {allowEmpty: true}),
     katex: bruto.katex === true,
+    ...(bruto.peca === undefined ? {} : {peca: normalizarPeca(bruto.peca)}),
     ...(bruto.kind === 'visualizacao' ? {kind: 'visualizacao'} : {}),
     ...(bruto.charts === true ? {charts: true} : {}),
   };
-  if (spec.html.trim() === '' && spec.js.trim() === '') {
+  if (!spec.peca && spec.html.trim() === '' && spec.js.trim() === '') {
     throw new Error('A atividade precisa de html ou js: os dois vieram vazios.');
   }
   const bytes = bytesUtf8(spec.title) + bytesUtf8(spec.objective) + bytesUtf8(spec.alternativeMarkdown)
-    + bytesUtf8(spec.html) + bytesUtf8(spec.css) + bytesUtf8(spec.js);
+    + bytesUtf8(spec.html) + bytesUtf8(spec.css) + bytesUtf8(spec.js)
+    + (spec.peca ? bytesUtf8(JSON.stringify(spec.peca)) : 0);
   if (bytes > MAX_SPEC_BYTES) {
     throw new Error(`A atividade tem ${bytes} bytes e passa do teto de ${MAX_SPEC_BYTES}.`);
   }
@@ -7789,28 +8580,40 @@ const CSP_ATIVIDADE = [
 /* As tags de estilo e de script são montadas por concatenação: o literal
    no fonte casaria com o scanner de CSS inline do vite e fecharia o bloco
    do shim no casca.html gerado. */
-/** Porta do ramo sem peça de `buildActivityDocument` (activity-document.cjs). */
-function montarDocumentoAtividade(spec, {id, version, hash, theme = 'system', accent = 'graphite'}, cssTema) {
+/** Porta dos dois ramos de `buildActivityDocument` (activity-document.cjs):
+    com `spec.peca` o corpo é o roteiro do kit (`opcoes.corpoPeca`) e a folha é
+    a do roteiro; sem peça, o html do modelo entra como string. */
+function montarDocumentoAtividade(spec, {id, version, hash, theme = 'system', accent = 'graphite'}, cssTema, opcoes = {}) {
   const themeName = theme === 'dark' || theme === 'light' ? theme : 'system';
-  return `<!doctype html>
-<html lang="pt-BR" data-theme="${themeName}">
+  const abreScript = '<scr' + 'ipt>'; const fechaScript = '</scr' + 'ipt>';
+  const abreEstilo = '<sty' + 'le>'; const fechaEstilo = '</sty' + 'le>';
+  const comPeca = !!spec.peca;
+  if (comPeca && (typeof opcoes.corpoPeca !== 'function' || typeof opcoes.cssPeca !== 'function')) {
+    throw new Error('A peça não foi montada: o runtime de peças (peca-shim) não está ligado ao documento.');
+  }
+  const cabeca = `<!doctype html>
+<html lang="${comPeca && opcoes.idioma === 'en' ? 'en' : 'pt-BR'}" data-theme="${themeName}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="${escaparHtml(CSP_ATIVIDADE)}">
-${'<scr' + 'ipt>'}${LOCKDOWN_SCRIPT}${'</scr' + 'ipt>'}
-${'<scr' + 'ipt>'}window.__MESA_ACTIVITY__=${JSON.stringify({v: 1, id, version, hash})};${'</scr' + 'ipt>'}
-${'<scr' + 'ipt>'}${RUNTIME_SCRIPT}${'</scr' + 'ipt>'}
+${abreScript}${LOCKDOWN_SCRIPT}${fechaScript}
+${abreScript}window.__MESA_ACTIVITY__=${JSON.stringify({v: 1, id, version, hash})};${fechaScript}
+${abreScript}${RUNTIME_SCRIPT}${fechaScript}
 <title>${escaparHtml(spec.title)}</title>
 ${'<sty' + 'le id="mesa-theme">'}${escaparEstiloInline(cssTema)}${'</sty' + 'le>'}
-${'<sty' + 'le>'}${HOST_CSS}${'</sty' + 'le>'}
-${'<sty' + 'le>'}${escaparEstiloInline(spec.css)}${'</sty' + 'le>'}
+${abreEstilo}${HOST_CSS}${fechaEstilo}
+${abreEstilo}${escaparEstiloInline(comPeca ? opcoes.cssPeca() : spec.css)}${fechaEstilo}
 </head>
 <body>
-<div id="mesa-activity-root"></div>
-${'<scr' + 'ipt>'}window.__MESA_ACTIVITY_HTML__=${escaparScriptInline(JSON.stringify(spec.html))};${'</scr' + 'ipt>'}
-${'<scr' + 'ipt>'}(function(){var root=document.getElementById('mesa-activity-root');var html=window.__MESA_ACTIVITY_HTML__;try{delete window.__MESA_ACTIVITY_HTML__;}catch(error){window.__MESA_ACTIVITY_HTML__=undefined;}if(root&&typeof html==='string')root.innerHTML=html;})();${'</scr' + 'ipt>'}
-${'<scr' + 'ipt>'}${escaparScriptInline(spec.js)}${'</scr' + 'ipt>'}
+`;
+  if (comPeca) {
+    return `${cabeca}${opcoes.corpoPeca(spec.peca)}\n</body>\n</html>`;
+  }
+  return `${cabeca}<div id="mesa-activity-root"></div>
+${abreScript}window.__MESA_ACTIVITY_HTML__=${escaparScriptInline(JSON.stringify(spec.html))};${fechaScript}
+${abreScript}(function(){var root=document.getElementById('mesa-activity-root');var html=window.__MESA_ACTIVITY_HTML__;try{delete window.__MESA_ACTIVITY_HTML__;}catch(error){window.__MESA_ACTIVITY_HTML__=undefined;}if(root&&typeof html==='string')root.innerHTML=html;})();${fechaScript}
+${abreScript}${escaparScriptInline(spec.js)}${fechaScript}
 </body>
 </html>`;
 }
@@ -7835,7 +8638,13 @@ const SPEC_CONTADOR_B7 = {
  */
 function criarMetodosCartaoAtividades(deps) {
   const nucleos = deps.nucleos || globalThis.__summaB7?.nucleos;
-  const ajudantes = deps.ajudantes || globalThis.__summaB7?.ajudantes;
+  /* Preguiçoso: a fábrica pode nascer na semente do boot, antes de o ESM
+     do renderer publicar `__summaB7`; capturar então guardaria o
+     fallback vazio do boot para sempre (medido na fatia 12). */
+  const ajudantesInjetado = deps.ajudantes && Object.keys(deps.ajudantes).length ? deps.ajudantes : null;
+  const ajudantes = new Proxy({}, {
+    get: (_alvo, prop) => (ajudantesInjetado || globalThis.__summaB7?.ajudantes)?.[prop],
+  });
   const quizCore = nucleos.quizcard;
   const noteCore = nucleos.notesuggestion;
   const timeoutsLimpeza = new Set();
@@ -8066,7 +8875,9 @@ function criarMetodosCartaoAtividades(deps) {
     const id = `act-${sha256HexTexto(`${escopo.conversationId}\u0000${toolCallId || entrada.previaId || ''}\u0000${hash}`).slice(0, 16)}`;
     const versao = Math.max(0, ...store.items.filter((n) => n.id === id).map((n) => n.version)) + 1;
     const tema = deps.temaAtual?.() || 'system';
-    const documento = montarDocumentoAtividade(spec, {id, version: versao, hash, theme: tema}, ajudantes.documentThemeCss(tema, 'graphite'));
+    const documento = montarDocumentoAtividade(spec, {id, version: versao, hash, theme: tema}, ajudantes.documentThemeCss(tema, 'graphite'), {
+      corpoPeca: deps.montarCorpoPeca, cssPeca: deps.cssRoteiroPeca, idioma: deps.idiomaAtividade?.(),
+    });
     await deps.invoke('casca_atividade_doc_gravar', {id, versao, html: documento});
     const item = {
       id, version: versao, hash,
@@ -8441,6 +9252,1533 @@ function criarMetodosCartaoAtividades(deps) {
 
 {criarMetodosCartaoAtividades, normalizarSpecAtividade, montarDocumentoAtividade, sha256HexTexto};
 
+
+/* Runtime de peças do tutor (B.11 fatia 12, DECISÃO nº 7): porta de
+   `desk/activity-store.cjs` (normalizePeca), `desk/activity-piece.cjs`
+   (pickPiecePayload/pickPieceViewPayload/hashOf), do miolo de
+   `desk/activity-preview.cjs` (checkPiece/inspectPiece) e de
+   `desk/activity-document.cjs` (roteiroBody) sobre o kit vendorizado
+   (`src/quadro/kit-roteiro/`, byte-fiel). As fábricas do kit são puras
+   (estruturas/gravar/inspecionar/medidas), então criar/ver peça executam o
+   roteiro de verdade no executor, sem janela oculta: mesma gravação dupla,
+   mesmos avisos e bloqueios da 1.5.3. A lib clássica do documento é a
+   montagem fiel de `libRoteiro()` (fábricas por toString + núcleo Bend),
+   embutida inline no documento em vez de servida por `mesa-activity://`
+   (transporte do porte; o resultado visível é o mesmo). */
+
+
+const MAX_TITULO_PECA = 160;
+const MAX_ROTEIRO_PECA = 32768;
+
+/** `describeReceived` fiel (`src/error-detail.mjs`), recorte de strings longas. */
+function valorRecebido(valor) {
+  if (valor === null || valor === undefined) return String(valor);
+  if (typeof valor === 'string') return /^[\x20-\x7E]*$/.test(valor) ? JSON.stringify(valor) : `string(${valor.length})`;
+  if (['number', 'boolean', 'bigint'].includes(typeof valor)) return String(valor);
+  if (typeof valor === 'function') return 'function';
+  if (Array.isArray(valor)) return `array(${valor.length})`;
+  if (typeof valor !== 'object') return typeof valor;
+  const chaves = Object.keys(valor);
+  return chaves.length ? `{${chaves.join(', ')}}` : '{}';
+}
+
+/** Mensagem fiel de campo inválido (`err.activity.field`). */
+function erroCampoPeca(campo, valor, esperado) {
+  return new Error(`Atividade: ${campo} recebeu ${valorRecebido(valor)}; esperado ${esperado}.`);
+}
+
+const ehObjetoPeca = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && [Object.prototype, null].includes(Object.getPrototypeOf(v));
+
+/** Texto obrigatório com o teto e o formato do host (`requireString`). */
+function textoPeca(valor, campo, max, {allowEmpty = false} = {}) {
+  const esperado = `string(${allowEmpty ? 0 : 1}..${max})`;
+  if (typeof valor !== 'string' || valor.length > max || (!allowEmpty && valor.trim() === '')) {
+    throw erroCampoPeca(campo, valor, esperado);
+  }
+  return valor;
+}
+
+/** Porta 1:1 de `normalizePeca` (activity-store.cjs). */
+function normalizarPeca(bruto) {
+  if (!ehObjetoPeca(bruto)) throw erroCampoPeca('peca', bruto, 'object');
+  if (bruto.kit !== 'roteiro') throw erroCampoPeca('peca.kit', bruto.kit, `'roteiro'`);
+  if (!Array.isArray(bruto.codigo) || bruto.codigo.length < 1 || bruto.codigo.length > 400) {
+    throw erroCampoPeca('peca.codigo', bruto.codigo, 'string[1..400]');
+  }
+  if (!ehObjetoPeca(bruto.entradas) || Object.keys(bruto.entradas).length > 16) {
+    throw erroCampoPeca('peca.entradas', bruto.entradas, '{[name]: {valor: string, rotulo: string}} (0..16)');
+  }
+  const entradas = Object.fromEntries(Object.entries(bruto.entradas).map(([nome, entrada]) => {
+    if (!nome.trim() || nome.length > 80) throw erroCampoPeca('peca.entradas', nome, 'key(1..80)');
+    if (!ehObjetoPeca(entrada)) throw erroCampoPeca(`peca.entradas.${nome}`, entrada, '{valor: string, rotulo: string}');
+    return [nome, {
+      valor: textoPeca(entrada.valor, `peca.entradas.${nome}.valor`, 512, {allowEmpty: true}),
+      rotulo: textoPeca(entrada.rotulo, `peca.entradas.${nome}.rotulo`, 80),
+    }];
+  }));
+  return {
+    kit: 'roteiro',
+    titulo: textoPeca(bruto.titulo, 'peca.titulo', MAX_TITULO_PECA),
+    arquivo: textoPeca(bruto.arquivo, 'peca.arquivo', MAX_TITULO_PECA),
+    linguagem: textoPeca(bruto.linguagem, 'peca.linguagem', 80),
+    codigo: Array.from(bruto.codigo, (linha, indice) => textoPeca(linha, `peca.codigo[${indice}]`, 512, {allowEmpty: true})),
+    entradas,
+    roteiro: textoPeca(bruto.roteiro, 'peca.roteiro', MAX_ROTEIRO_PECA),
+  };
+}
+
+/** Id seguro de atividade (`isSafeId` fiel). */
+const idAtividadeSeguro = (v) => typeof v === 'string' && /^act-[a-z0-9][a-z0-9-]{2,63}$/.test(v);
+
+/** Spec canônica mínima do pick fiel para o paramsHash (`canonicalSpec`). */
+function specCanonicoPeca(titulo, alternativa, peca) {
+  return JSON.stringify({
+    title: titulo, objective: titulo, alternativeMarkdown: alternativa,
+    html: '', css: '', js: '', katex: false, peca,
+  });
+}
+
+/**
+ * Porta de `pickPiecePayload` (activity-piece.cjs).
+ * @param {any} bruto @returns {{spec: any, toolCallId: string, callRef: string, paramsHash: string, activityId: string}}
+ */
+function montarPayloadPeca(bruto) {
+  const activityId = typeof bruto?.pecaId === 'string' ? bruto.pecaId : (bruto?.pecaId ?? '');
+  if (activityId !== '' && !idAtividadeSeguro(activityId)) {
+    throw erroCampoPeca('pecaId', activityId, 'act-[a-z0-9-]{3,64}');
+  }
+  const peca = normalizarPeca(bruto);
+  const spec = {
+    title: peca.titulo, objective: peca.titulo,
+    alternativeMarkdown: textoPeca(bruto?.alternativeMarkdown, 'alternativeMarkdown', 8000),
+    html: '', css: '', js: '', katex: false, peca,
+  };
+  const toolCallId = typeof bruto?.toolCallId === 'string' ? bruto.toolCallId.slice(0, 160) : '';
+  const callRef = typeof bruto?.callRef === 'string' ? bruto.callRef.slice(0, 80) : '';
+  const paramsHash = 'sha256:' + sha256HexTexto(`peca\n${specCanonicoPeca(spec.title, spec.alternativeMarkdown, peca)}\n${activityId}`);
+  return {spec, toolCallId, callRef, paramsHash, activityId: String(activityId)};
+}
+
+/**
+ * Porta de `pickPieceViewPayload` (activity-piece.cjs), com a mesma leitura
+ * das entradas embutidas da definição inline.
+ * @param {any} bruto
+ */
+function montarPayloadVerPeca(bruto) {
+  if (!ehObjetoPeca(bruto) && !(bruto && typeof bruto === 'object')) {
+    throw erroCampoPeca('ver_peca', bruto, 'objeto com pecaId ou peca');
+  }
+  const inlineSource = bruto.peca && typeof bruto.peca === 'object' && !Array.isArray(bruto.peca)
+    ? bruto.peca
+    : (bruto.roteiro !== undefined || bruto.codigo !== undefined || bruto.titulo !== undefined ? bruto : null);
+  const entradasBrutas = bruto.entradas;
+  /** @type {Record<string, string>} */
+  const entradas = {};
+  const embutidasComoDefinicao = inlineSource === bruto && entradasBrutas && typeof entradasBrutas === 'object'
+    && Object.values(entradasBrutas).some((v) => v && typeof v === 'object');
+  if (entradasBrutas !== undefined && !embutidasComoDefinicao) {
+    if (!entradasBrutas || typeof entradasBrutas !== 'object' || Array.isArray(entradasBrutas)) {
+      throw erroCampoPeca('entradas', entradasBrutas, 'objeto de strings');
+    }
+    for (const [chave, valor] of Object.entries(entradasBrutas)) {
+      if (typeof valor !== 'string' || valor.length > 512) {
+        throw erroCampoPeca(`entradas.${chave}`, valor, 'string de até 512 caracteres');
+      }
+      entradas[chave] = valor;
+    }
+  }
+  if (inlineSource) {
+    const peca = normalizarPeca(inlineSource);
+    const alternativa = textoPeca(inlineSource.alternativeMarkdown || inlineSource.titulo || 'Peça', 'alternativeMarkdown', 8000);
+    return {
+      pecaId: '', entradas,
+      spec: {title: peca.titulo, objective: peca.titulo, alternativeMarkdown: alternativa, html: '', css: '', js: '', katex: false, peca},
+      theme: bruto.tema ?? bruto.theme, width: bruto.largura ?? bruto.width,
+    };
+  }
+  const pecaId = typeof bruto.pecaId === 'string' ? bruto.pecaId.trim() : '';
+  if (!idAtividadeSeguro(pecaId)) {
+    throw erroCampoPeca('pecaId', bruto.pecaId, 'act-[a-z0-9-]{3,64}');
+  }
+  return {pecaId, spec: null, entradas, theme: bruto.tema ?? bruto.theme, width: bruto.largura ?? bruto.width};
+}
+
+/** Rótulos do kit no idioma (`textosRoteiro` fiel). */
+function textosRoteiroShim(idioma) {
+  return {...(idioma === 'en' ? TEXTOS_ROTEIRO_EN : TEXTOS_ROTEIRO_PT)};
+}
+
+const escaparHtmlPeca = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const escaparScriptPeca = (v) => String(v).replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\u0021--');
+
+/** `jsonSize` fiel (activity-messages.mjs). */
+function tamanhoJsonPeca(value) {
+  try {
+    const text = JSON.stringify(value);
+    if (typeof text !== 'string') return Infinity;
+    if (typeof TextEncoder === 'function') return new TextEncoder().encode(text).byteLength;
+    return unescape(encodeURIComponent(text)).length;
+  } catch {
+    return Infinity;
+  }
+}
+
+let libRoteiroCache = null;
+/** A lib clássica do documento: fábricas do kit por toString + núcleo Bend. */
+function montarLibRoteiro() {
+  if (libRoteiroCache) return libRoteiroCache;
+  const exportDefault = /\bexport\s*\{\s*(\w+)\s+as default\s*\};\s*$/;
+  if (!exportDefault.test(QUADRO_CORE_TEXTO)) throw new Error('quadroview.core.js: expected a default export');
+  const nucleoClassico = QUADRO_CORE_TEXTO.replace(exportDefault, 'return $1;');
+  const fabricas = [estruturas, gravador, inspecionar, palco, pergunta, transporte, tamanhoJsonPeca]
+    .map((fabrica) => fabrica.toString()).join('\n');
+  libRoteiroCache = `(() => {
+  'use strict';
+  ${fabricas}
+  const core = (() => { ${nucleoClassico} })();
+  window.summaQuadroRoteiro = (def, roteiro, textos) => {
+    const elementos = estruturas(textos);
+    const stage = palco();
+    const gravar = gravador(elementos, stage.medidas, textos);
+    transporte(document.getElementById('mesa-activity-root'), {...def, roteiro}, {
+      gravar, palco: stage, inspecionar: inspecionar(gravar, stage.medirArvore, textos, elementos.mensagem),
+      clampStep: core.clampStep, pergunta: pergunta(elementos.mensagem, core.askStep), textos, mensagem: elementos.mensagem, mesa: window.mesa,
+      jsonSize: tamanhoJsonPeca, maxStateBytes: 16384
+    });
+  };
+  /* Análise headless do executor (fatia 12): o CSP da casca bloqueia a
+     avaliação de string da janela principal — como a janela oculta da
+     fiel, a gravação dupla roda no documento sandboxado da atividade. */
+  window.__summaAnalisarRoteiro = (def, entradas) => {
+    const elementos = estruturas(def.textos);
+    const stage = palco();
+    const gravar = gravador(elementos, stage.medidas, def.textos);
+    return inspecionar(gravar, stage.medirArvore, def.textos, elementos.mensagem).analisar(def, entradas);
+  };
+})();`;
+  return libRoteiroCache;
+}
+
+/** Porta de `markupRoteiro` (documento.cjs). */
+function marcarRoteiro(textos) {
+  const t = textos; const esc = escaparHtmlPeca;
+  return `<section class="qr" aria-labelledby="qr-titulo">
+  <header class="qr-head"><h1 id="qr-titulo" data-r="titulo"></h1><small data-r="arquivo"></small></header>
+  <div class="qr-transporte">
+    <button type="button" data-r="play">${esc(t.rodar)}</button>
+    <button type="button" data-r="prev" aria-label="${esc(t.anterior)}" title="${esc(t.anterior)}">←</button>
+    <button type="button" data-r="next" aria-label="${esc(t.proximo)}" title="${esc(t.proximo)}">→</button>
+    <div class="qr-scrub" data-r="scrub" role="slider" aria-valuemin="1" tabindex="0" aria-label="${esc(t.scrub)}"></div>
+    <span class="qr-read" data-r="read"></span>
+    <button type="button" class="qr-ask" data-r="ask">${esc(t.perguntar)}</button>
+  </div>
+  <div class="qr-grid">
+    <div class="qr-code" data-r="code" aria-label="${esc(t.codigo)}"></div>
+    <div class="qr-col">
+      <svg class="qr-stage" data-r="stage" role="img"><g data-camada="0"></g><g data-camada="1"></g><g data-camada="2"></g></svg>
+      <div class="qr-row">
+        <div class="qr-pilha" data-r="pilha" hidden></div>
+        <div class="qr-vars" data-r="vars"></div>
+      </div>
+      <p class="qr-nota" data-r="nota" aria-live="polite"></p>
+      <div class="qr-entradas" data-r="entradas"><button type="button" data-primary data-r="fork">${esc(t.aplicar)}</button></div>
+    </div>
+  </div>
+</section>`;
+}
+
+/** Porta de `roteiroBody`: marcação + lib + montagem com a definição do modelo. */
+function montarCorpoPeca(peca, idioma) {
+  const textos = textosRoteiroShim(idioma);
+  const {roteiro, ...definicao} = peca;
+  const args = JSON.stringify(JSON.stringify(definicao));
+  const mount = `window.summaQuadroRoteiro(JSON.parse(${args}), (\n${roteiro}\n), ${JSON.stringify(textos)});`;
+  const abre = '<scr' + 'ipt>'; const fecha = '</scr' + 'ipt>';
+  return `<div id="mesa-activity-root">${marcarRoteiro(textos)}</div>\n${abre}${escaparScriptPeca(montarLibRoteiro())}${fecha}\n${abre}${escaparScriptPeca(mount)}${fecha}`;
+}
+
+/**
+ * Corpo do documento de análise headless: lib inline + corredor que grava o
+ * roteiro duas vezes (literal, sem eval) e devolve o resultado por
+ * postMessage. Espelho da janela oculta de `activity-preview.cjs` para
+ * quando o CSP da casca bloqueia o `new Function` local.
+ */
+function montarCorpoAnalisePeca(peca, entradasBrutas, idioma) {
+  const abre = '<scr' + 'ipt>'; const fecha = '</scr' + 'ipt>';
+  const {lib, corredor} = partesAnalisePeca(peca, entradasBrutas, idioma);
+  return `${abre}${escaparScriptPeca(lib)}${fecha}\n${abre}${escaparScriptPeca(corredor)}${fecha}`;
+}
+
+/**
+ * Código JS cru da análise (lib + corredor, sem tags): no documento do
+ * porte o `spec.html` entra por innerHTML (script não executa), então o
+ * executor passa este código como `spec.js`, que o documento roda em
+ * bloco de script próprio.
+ * @param {any} peca @param {Record<string, string>} entradasBrutas @param {string} idioma
+ */
+function montarCodigoAnalisePeca(peca, entradasBrutas, idioma) {
+  const {lib, corredor} = partesAnalisePeca(peca, entradasBrutas, idioma);
+  return `${escaparScriptPeca(lib)}\n${escaparScriptPeca(corredor)}`;
+}
+
+/** @param {any} peca @param {Record<string, string>} entradasBrutas @param {string} idioma */
+function partesAnalisePeca(peca, entradasBrutas, idioma) {
+  const textos = textosRoteiroShim(idioma);
+  const valores = Object.fromEntries(Object.entries(peca.entradas || {}).map(([nome, entrada]) => [nome, entrada.valor]));
+  for (const [nome, valor] of Object.entries(entradasBrutas || {})) valores[nome] = valor;
+  const definicao = {titulo: peca.titulo, codigo: peca.codigo, textos};
+  const corredor = `try {
+  var resultado = window.__summaAnalisarRoteiro({...${JSON.stringify(definicao)}, roteiro: (
+${peca.roteiro}
+)}, ${JSON.stringify(valores)});
+  window.parent.postMessage({v: 1, type: 'peca-run-result', payload: {passos: resultado.passos, avisos: resultado.avisos, quadros: resultado.quadros, entradas: ${JSON.stringify(valores)}}}, '*');
+} catch (erroAnalise) {
+  window.parent.postMessage({v: 1, type: 'peca-run-result', payload: {erro: String((erroAnalise && erroAnalise.message) || erroAnalise)}}, '*');
+}`;
+  return {lib: montarLibRoteiro(), corredor};
+}
+
+/** A função do roteiro a partir do texto da peça (expressão, como no documento). */
+function funcaoRoteiro(texto) {
+  // eslint-disable-next-line no-new-func
+  return new Function(`return (${texto});`)();
+}
+
+/**
+ * Executa o roteiro duas vezes no kit puro e devolve o resultado de
+ * `inspectPiece` sem a captura (passos, avisos, quadros, entradas).
+ * @param {any} peca @param {Record<string, string>} entradasBrutas @param {string} idioma
+ */
+function inspecionarRoteiro(peca, entradasBrutas, idioma) {
+  const textos = textosRoteiroShim(idioma);
+  const valores = Object.fromEntries(Object.entries(peca.entradas || {}).map(([nome, entrada]) => [nome, entrada.valor]));
+  for (const [nome, valor] of Object.entries(entradasBrutas || {})) valores[nome] = valor;
+  const elemento = estruturas(textos);
+  const estagio = palco();
+  const gravar = gravador(elemento, estagio.medidas, textos);
+  const inspetor = inspecionar(gravar, estagio.medirArvore, textos, elemento.mensagem);
+  const definicao = {titulo: peca.titulo, codigo: peca.codigo, roteiro: funcaoRoteiro(peca.roteiro)};
+  let resultado;
+  try {
+    resultado = inspetor.analisar(definicao, valores);
+  } catch (erro) {
+    const recebido = erro instanceof Error ? erro.message : String(erro);
+    throw new Error(`A peça retornou ${recebido}; esperadas duas gravações idênticas de 1 a 400 passos.`);
+  }
+  const avisos = resultado.avisos;
+  return {
+    passos: resultado.passos, avisos, quadros: resultado.quadros, entradas: valores,
+    bloqueante: avisos.some((aviso) => aviso?.bloqueante === true),
+  };
+}
+
+/**
+ * `checkPiece` fiel: inspeciona e recusa com os avisos bloqueantes juntos.
+ * @param {any} peca @param {Record<string, string>} entradas @param {string} idioma
+ */
+function verificarRoteiro(peca, entradas, idioma) {
+  const resultado = inspecionarRoteiro(peca, entradas, idioma);
+  if (resultado.bloqueante) {
+    const motivos = resultado.avisos.filter((aviso) => aviso.bloqueante).map((aviso) => aviso.texto).join('; ');
+    throw new Error(`A peça não foi publicada por aviso bloqueante: ${motivos}`);
+  }
+  return resultado.passos;
+}
+
+/** Métodos do runtime de peças com idioma injetado. */
+function criarMetodosPeca(deps = {}) {
+  const idioma = () => (deps.idioma?.() === 'en' ? 'en' : 'pt-BR');
+  return {
+    normalizarPeca,
+    montarPayloadPeca,
+    montarPayloadVerPeca,
+    textosRoteiro: () => textosRoteiroShim(idioma()),
+    montarLibRoteiro,
+    cssRoteiro: () => CSS_ROTEIRO,
+    montarCorpoPeca: (peca) => montarCorpoPeca(normalizarPeca(peca), idioma()),
+    montarCorpoAnalisePeca: (peca, entradas = {}) => montarCorpoAnalisePeca(normalizarPeca(peca), entradas, idioma()),
+    montarCodigoAnalisePeca: (peca, entradas = {}) => montarCodigoAnalisePeca(normalizarPeca(peca), entradas, idioma()),
+    idiomaPeca: idioma,
+    inspecionarRoteiro: (bruta, entradas = {}) => inspecionarRoteiro(normalizarPeca(bruta), entradas, idioma()),
+    verificarRoteiro: (bruta, entradas = {}) => verificarRoteiro(normalizarPeca(bruta), entradas, idioma()),
+  };
+}
+
+
+/* Leitor de páginas de PDF para o tutor (B.11 fatia 12, DECISÃO nº 10):
+   porta de `desk/pdf-page-glyphs.cjs`, `desk/pdf-page-view.cjs` e
+   `desk/pdf-page-text.cjs` sobre pdf.js na própria janela (o mesmo caminho
+   do indexador da fatia 3), com o render da página portado de
+   `desk/pdf-render.html` quando há canvas. A autorização do caminho é do
+   executor (resolver Rust, espelho de `pdf-read-path.cjs`); aqui só se abre
+   o arquivo já autorizado. */
+
+const MAX_PAGES_PDF = 10;
+const MAX_IMAGE_PAGES_PDF = 3;
+const MAX_CHARS_PER_PAGE_PDF = 12000;
+const FIGURE_AREA_RATIO_PDF = 0.15;
+const CUT_WORD_MARGIN_PDF = 200;
+const CACHE_DOCS_PDF = 2;
+const CACHE_PAGES_PDF = 24;
+const MAX_IMAGE_CHARS_PDF = 1800000;
+const READ_BUDGET_MS_PDF = 22000;
+const FORMULA_PATHS_PDF = 100;
+const FORMULA_TEXT_PDF = 250;
+const FORMULA_MATH_GLYPHS_PDF = 8;
+const PATH_OPS_PDF = new Set(['constructPath', 'stroke', 'fill', 'eoFill', 'fillStroke', 'eoFillStroke']);
+const IDENTITY_PDF = [1, 0, 0, 1, 0, 0];
+const LONG_EDGE_PDF = 1200;
+const MIN_LONG_EDGE_PDF = 320;
+const SHRINK_PDF = 0.8;
+const MARK_COLOR_PDF = '#e00087';
+const MARK_FILL_PDF = 'rgba(224, 0, 135, 0.35)';
+
+const MATH_EXTENSION_FONT = /^(?:CMEX|LMMATHEXTENSION)\d*$/;
+const MATH_FONTS = [
+  /^(?:CMMIB?|CMSY|CMBSY|MSAM|MSBM|EUFM|EUSM|RSFS)\d*$/,
+  /^LMMATH(?:(?:ITALIC|SYMBOLS)\d*)?$/,
+  /^(?:LATINMODERNMATH|STIX[A-Z0-9]*MATH|CAMBRIAMATH|XITSMATH|TEXGYRE[A-Z]+MATH)$/,
+];
+const MIXED_SYMBOL_FONT = /^(?:SYMBOL(?:MT)?|MTEXTRA)$/;
+const MATH_CHAR = /\p{Math}/u;
+const GREEK_LETTER = /(?=\p{Script=Greek})\p{L}/u;
+const OT1_SPACING_ACCENTS = '´`ˆ˜¨ˇ˘˙˚˝';
+const OT1_COMBINING_ACCENTS = '\u0301\u0300\u0302\u0303\u0308\u030c\u0306\u0307\u030a\u030b';
+const OT1_ACCENT_PAIR = new RegExp(`([${OT1_SPACING_ACCENTS}])(\\p{L})|(\\p{L})¸`, 'gu');
+
+/** `describeReceived` fiel, para as mensagens de campo inválido. */
+function valorRecebidoPdf(valor) {
+  if (valor === null || valor === undefined) return String(valor);
+  if (typeof valor === 'string') return /^[\x20-\x7E]*$/.test(valor) ? JSON.stringify(valor) : `string(${valor.length})`;
+  if (['number', 'boolean', 'bigint'].includes(typeof valor)) return String(valor);
+  if (typeof valor === 'function') return 'function';
+  if (Array.isArray(valor)) return `array(${valor.length})`;
+  if (typeof valor !== 'object') return typeof valor;
+  const chaves = Object.keys(valor);
+  return chaves.length ? `{${chaves.join(', ')}}` : '{}';
+}
+
+const invalidoPdf = (rotulo, valor, esperado) => `${rotulo} inválido: recebido ${valorRecebidoPdf(valor)}; esperado ${esperado}`;
+
+/** @param {any} accent @param {any} [base] */
+function acentoSobreBase(accent, base) {
+  if (accent.hasEOL || !base?.str || accent.fontName !== base.fontName) return false;
+  if (!accent.transform || !base.transform || !accent.width) return false;
+  const [a, b, , , x, y] = accent.transform;
+  const [, , , , nextX, nextY] = base.transform;
+  const advance = Math.hypot(a, b);
+  const dx = nextX - x;
+  const dy = nextY - y;
+  const along = (a * dx + b * dy) / advance;
+  const rise = (b * dx - a * dy) / advance;
+  if (Math.abs(rise) < advance * 0.1) return along >= 0 && along < accent.width;
+  return accent.str === '`' && /^\p{Lu}/u.test(base.str)
+    && rise > advance * 0.1 && rise < advance * 0.5
+    && along >= -advance * 0.5 && along < accent.width;
+}
+
+/** Trechos da página em linhas, com a composição dos acentos OT1 (fiel). */
+function textoDaPaginaPdf(items) {
+  const overlapOffsets = new Set();
+  let offset = 0;
+  const text = items.map((item, index) => {
+    const run = item.str || '';
+    if (/[`¸]$/.test(run) && acentoSobreBase(item, items[index + 1])) overlapOffsets.add(offset + run.length - 1);
+    const chunk = item.hasEOL ? `${run}\n` : run;
+    offset += chunk.length;
+    return chunk;
+  }).join('');
+  const ordered = text.replace(/¸(\p{L})/gu, (pair, base, at) => (
+    overlapOffsets.has(at) && /^\p{L}$/u.test(`${base}\u0327`.normalize('NFC')) ? `${base}¸` : pair
+  ));
+  const composed = ordered.replace(OT1_ACCENT_PAIR, (pair, accent, letter, cedillaBase, at) => {
+    if (accent === '`' && !overlapOffsets.has(at)) return pair;
+    const mark = accent ? OT1_COMBINING_ACCENTS[OT1_SPACING_ACCENTS.indexOf(accent)] : '\u0327';
+    const composedLetter = `${letter || cedillaBase}${mark}`.normalize('NFC');
+    return /^\p{L}$/u.test(composedLetter) ? composedLetter : pair;
+  });
+  return composed.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** @param {string} name */
+function tipoFonteMatematica(name) {
+  const family = name.replace(/^[A-Z]{6}\+/, '').replace(/[-,]Regular$/i, '').replace(/[\s-]/g, '').toUpperCase();
+  if (MATH_EXTENSION_FONT.test(family)) return 'cmex';
+  if (MIXED_SYMBOL_FONT.test(family)) return 'symbol';
+  return MATH_FONTS.some((font) => font.test(family)) ? 'math' : '';
+}
+
+/** @param {string} char @param {string} kind */
+function glifoMatematico(char, kind) {
+  if (kind === 'cmex' || kind === 'math') return true;
+  if (kind === 'symbol') return MATH_CHAR.test(char) || GREEK_LETTER.test(char);
+  return (char.codePointAt(0) ?? 0) > 127 && MATH_CHAR.test(char) && !GREEK_LETTER.test(char);
+}
+
+/**
+ * Conta glifos matemáticos pelo nome PDF da fonte ou por Unicode (fiel).
+ * @param {any[]} items @param {any} [fonts]
+ */
+function contagemGlifosMatematicos(items, fonts) {
+  const kinds = new Map();
+  let mathGlyphs = 0;
+  let cmexGlyphs = 0;
+  for (const {str, fontName} of items) {
+    if (!str) continue;
+    if (!kinds.has(fontName)) {
+      const name = fontName && fonts?.has(fontName) ? fonts.get(fontName)?.name : '';
+      kinds.set(fontName, tipoFonteMatematica(name || ''));
+    }
+    const kind = kinds.get(fontName);
+    for (const char of str) {
+      if (!/\S/u.test(char)) continue;
+      if (kind === 'cmex') cmexGlyphs += 1;
+      if (glifoMatematico(char, kind)) mathGlyphs += 1;
+    }
+  }
+  return {mathGlyphs, cmexGlyphs};
+}
+
+/** Fração de 0 a 1 com o erro fiel (`fractionOf`). */
+function fracaoPdf(rotulo, campo, valor) {
+  const number = typeof valor === 'number' ? valor : Number(valor);
+  if (!Number.isFinite(number) || number < 0 || number > 1) {
+    throw Error(invalidoPdf(`${rotulo}.${campo}`, valor, 'número de 0 a 1'));
+  }
+  return number;
+}
+
+/** Retângulo em proporção da página, depois do giro (fiel). */
+function retanguloPdf(rotulo, bruto) {
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) {
+    throw Error(invalidoPdf(rotulo, bruto, '{x, y, largura, altura} com números de 0 a 1'));
+  }
+  const rect = {
+    x: fracaoPdf(rotulo, 'x', bruto.x), y: fracaoPdf(rotulo, 'y', bruto.y),
+    largura: fracaoPdf(rotulo, 'largura', bruto.largura), altura: fracaoPdf(rotulo, 'altura', bruto.altura),
+  };
+  if (rect.largura === 0) throw Error(invalidoPdf(`${rotulo}.largura`, bruto.largura, 'número maior que 0 e até 1'));
+  if (rect.altura === 0) throw Error(invalidoPdf(`${rotulo}.altura`, bruto.altura, 'número maior que 0 e até 1'));
+  if (rect.x + rect.largura > 1 + 1e-9) throw Error(invalidoPdf(`${rotulo} (x + largura)`, rect.x + rect.largura, 'até 1'));
+  if (rect.y + rect.altura > 1 + 1e-9) throw Error(invalidoPdf(`${rotulo} (y + altura)`, rect.y + rect.altura, 'até 1'));
+  return rect;
+}
+
+const FORMAS_MARCA_PDF = ['circulo', 'seta', 'destaque'];
+
+/** Normaliza girar/recorte/ampliar/marcas (fiel a `normalizePageView`). */
+function normalizarVisaoPaginaPdf({girar, recorte, ampliar, marcas, imagem} = {}) {
+  const GIRAR = [90, 180, 270];
+  const rotation = girar == null ? 0 : Number(girar);
+  if (girar != null && !GIRAR.includes(rotation)) throw Error(invalidoPdf('girar', girar, '90, 180 ou 270'));
+  const zoom = ampliar == null ? 1 : Number(ampliar);
+  if (ampliar != null && (!Number.isFinite(zoom) || zoom < 1 || zoom > 3)) {
+    throw Error(invalidoPdf('ampliar', ampliar, 'número de 1 a 3'));
+  }
+  const crop = recorte == null ? null : retanguloPdf('recorte', recorte);
+  let marks = [];
+  if (marcas != null) {
+    if (!Array.isArray(marcas) || marcas.length === 0 || marcas.length > 8) {
+      throw Error(invalidoPdf('marcas', marcas, 'lista de 1 a 8 marcas no formato {forma, x, y, largura, altura}'));
+    }
+    marks = marcas.map((bruta, indice) => {
+      const rotulo = `marcas[${indice}]`;
+      if (!bruta || typeof bruta !== 'object' || Array.isArray(bruta)) {
+        throw Error(invalidoPdf(rotulo, bruta, '{forma, x, y, largura, altura} com números de 0 a 1'));
+      }
+      if (typeof bruta.forma !== 'string' || !FORMAS_MARCA_PDF.includes(bruta.forma)) {
+        throw Error(invalidoPdf(`${rotulo}.forma`, bruta.forma, 'circulo, seta ou destaque'));
+      }
+      return {forma: bruta.forma, ...retanguloPdf(rotulo, bruta)};
+    });
+  }
+  const visual = rotation !== 0 || crop !== null || zoom !== 1 || marks.length > 0;
+  if (visual && imagem === 'nao') {
+    throw Error('imagem "nao" não combina com girar, recorte, ampliar ou marcas: a imagem é o que se quer ver. Use imagem "sim" ou "auto".');
+  }
+  return {girar: rotation, recorte: crop, ampliar: zoom, marcas: marks, visual};
+}
+
+/** Corta o texto da página no teto, terminando numa palavra (fiel). */
+function cortarTextoPaginaPdf(text) {
+  const total = text.length;
+  if (total <= MAX_CHARS_PER_PAGE_PDF) return {text, truncated: false, total};
+  let cut = text.slice(0, MAX_CHARS_PER_PAGE_PDF);
+  const at = Math.max(cut.lastIndexOf(' '), cut.lastIndexOf('\n'), cut.lastIndexOf('\t'));
+  if (at >= MAX_CHARS_PER_PAGE_PDF - CUT_WORD_MARGIN_PDF) cut = cut.slice(0, at);
+  return {text: cut.trimEnd(), truncated: true, total};
+}
+
+/** Intervalo pedido dentro do PDF e do teto por chamada (fiel). */
+function faixaPaginasPdf(first, last, total) {
+  const start = Math.trunc(Number(first));
+  if (!Number.isFinite(start) || start < 1 || start > total) {
+    throw Error(`Página ${JSON.stringify(first)} fora do PDF; esperado de 1 a ${total}.`);
+  }
+  const wanted = Math.trunc(Number(last ?? start));
+  const requestedLast = Number.isFinite(wanted) && wanted >= start ? wanted : start;
+  return {
+    first: start,
+    last: Math.min(requestedLast, total, start + MAX_PAGES_PDF - 1),
+    requestedLast,
+  };
+}
+
+/** Classificação da página pelos totais (fiel a `kindFromCounts`). */
+function tipoPaginaPdf(text, imageRatio, paths, math) {
+  const body = String(text || '').trim();
+  if (!body) return 'scan';
+  if (math && (math.cmexGlyphs > 0 || math.mathGlyphs >= FORMULA_MATH_GLYPHS_PDF)) return 'formula';
+  if (imageRatio >= FIGURE_AREA_RATIO_PDF) return 'figure';
+  if (paths > FORMULA_PATHS_PDF && body.length < FORMULA_TEXT_PDF) return 'formula';
+  return 'text';
+}
+
+/** @param {any} pdfjs @returns {Map<number, string>} */
+function opsPorNomePdf(pdfjs) {
+  return new Map(Object.entries(pdfjs?.OPS || {}).map(([name, id]) => [id, name]));
+}
+
+/** Multiplica matrizes afins do `cm` (fiel). @param {number[]} left @param {number[]} right */
+function multiplicarMatrizPdf(left, right) {
+  return [
+    left[0] * right[0] + left[2] * right[1],
+    left[1] * right[0] + left[3] * right[1],
+    left[0] * right[2] + left[2] * right[3],
+    left[1] * right[2] + left[3] * right[3],
+    left[0] * right[4] + left[2] * right[5] + left[4],
+    left[1] * right[4] + left[3] * right[5] + left[5],
+  ];
+}
+
+/** @param {number[]} matrix */
+const areaMatrizPdf = (matrix) => Math.abs(matrix[0] * matrix[3] - matrix[1] * matrix[2]);
+
+/** Fração da página coberta por imagens pelo CTM (fiel). */
+function razaoAreaImagemPdf(byId, fnArray, argsArray, pageArea) {
+  if (!(pageArea > 0)) return 0;
+  let ctm = IDENTITY_PDF;
+  /** @type {number[][]} */
+  const stack = [];
+  let area = 0;
+  const count = fnArray?.length || 0;
+  for (let index = 0; index < count; index += 1) {
+    const name = byId.get(fnArray[index]) || '';
+    const values = argsArray?.[index];
+    switch (name) {
+      case 'save': stack.push(ctm); break;
+      case 'restore': ctm = stack.pop() || IDENTITY_PDF; break;
+      case 'transform':
+        if (values && typeof values.length === 'number' && values.length >= 6) ctm = multiplicarMatrizPdf(ctm, values);
+        break;
+      case 'paintFormXObjectBegin':
+        stack.push(ctm);
+        if (values?.[0] && typeof values[0].length === 'number' && values[0].length >= 6) ctm = multiplicarMatrizPdf(ctm, values[0]);
+        break;
+      case 'paintFormXObjectEnd': ctm = stack.pop() || IDENTITY_PDF; break;
+      case 'paintImageXObject': case 'paintInlineImageXObject': case 'paintImageMaskXObject':
+        area += areaMatrizPdf(ctm); break;
+      case 'paintImageXObjectRepeat': {
+        const scaleX = Number(values?.[1]) || 0;
+        const scaleY = Number(values?.[2]) || 0;
+        const positions = values?.[3];
+        const placements = positions && typeof positions.length === 'number' ? positions.length / 2 : 0;
+        area += areaMatrizPdf(ctm) * Math.abs(scaleX * scaleY) * placements;
+        break;
+      }
+      case 'paintImageMaskXObjectRepeat': {
+        const scaleX = Number(values?.[1]) || 0;
+        const skewX = Number(values?.[2]) || 0;
+        const skewY = Number(values?.[3]) || 0;
+        const scaleY = Number(values?.[4]) || 0;
+        const positions = values?.[5];
+        const placements = positions && typeof positions.length === 'number' ? positions.length / 2 : 0;
+        area += areaMatrizPdf(ctm) * Math.abs(scaleX * scaleY - skewX * skewY) * placements;
+        break;
+      }
+      case 'paintInlineImageXObjectGroup': case 'paintImageMaskXObjectGroup': {
+        const entries = values?.[0] && typeof values[0].length === 'number' ? values[0] : [];
+        for (const entry of entries) {
+          if (entry?.transform && typeof entry.transform.length === 'number' && entry.transform.length >= 6) {
+            area += areaMatrizPdf(multiplicarMatrizPdf(ctm, entry.transform));
+          }
+        }
+        break;
+      }
+      default: break;
+    }
+  }
+  return area / pageArea;
+}
+
+/** @param {any} pdfPage */
+function areaPaginaPdf(pdfPage) {
+  const view = pdfPage.view;
+  if (Array.isArray(view) && view.length === 4) {
+    const area = Math.abs((Number(view[2]) - Number(view[0])) * (Number(view[3]) - Number(view[1])));
+    if (Number.isFinite(area) && area > 0) return area;
+  }
+  try {
+    const viewport = pdfPage.getViewport?.({scale: 1});
+    const area = Number(viewport?.width) * Number(viewport?.height);
+    if (Number.isFinite(area) && area > 0) return area;
+  } catch { /* folha Carta abaixo */ }
+  return 612 * 792;
+}
+
+/** Estatísticas da página pelos operadores (fiel a `pageStats`). */
+function estatisticasPaginaPdf(pdfjs, operatorList, text, pageArea, math) {
+  const byId = opsPorNomePdf(pdfjs);
+  let paths = 0;
+  for (const id of operatorList?.fnArray || []) {
+    if (PATH_OPS_PDF.has(byId.get(id) || '')) paths += 1;
+  }
+  const imageRatio = razaoAreaImagemPdf(byId, operatorList?.fnArray, operatorList?.argsArray, pageArea);
+  return {kind: tipoPaginaPdf(text, imageRatio, paths, math), imageRatio, paths};
+}
+
+const nomeBasePdf = (file) => String(file).split(/[\\/]/).pop() || String(file);
+
+/**
+ * Abre o PDF autorizado com o pdf.js injetado.
+ * @param {any} pdfjs @param {string} file @param {(file: string) => Promise<Uint8Array>} lerBytes @param {Record<string, any>} urls
+ */
+async function abrirDocumentoPdf(pdfjs, file, lerBytes, urls) {
+  let bytes;
+  try {
+    bytes = await lerBytes(file);
+  } catch (error) {
+    throw Error(`Não abri ${JSON.stringify(file)}: ${error instanceof Error ? error.message : String(error)}. Esperado: o arquivo ainda estar no disco.`);
+  }
+  const loading = pdfjs.getDocument({
+    data: new Uint8Array(bytes), isEvalSupported: false, useSystemFonts: false, verbosity: 0,
+    fontExtraProperties: true, ...urls,
+  });
+  try {
+    return {loading, doc: await loading.promise};
+  } catch (error) {
+    await loading.destroy?.().catch(() => {});
+    throw Error(`Não li ${JSON.stringify(nomeBasePdf(file))}: ${error instanceof Error ? error.message : String(error)}. Esperado: um PDF que o leitor da Mesa consiga abrir.`);
+  }
+}
+
+/** Texto, corte e classificação de uma página (só a inspeção fica no cache). */
+async function inspecionarPaginaPdf({pdfjs, doc, number}) {
+  const pdfPage = await doc.getPage(number);
+  const content = await pdfPage.getTextContent();
+  const cut = cortarTextoPaginaPdf(textoDaPaginaPdf(content.items));
+  const page = {page: number, text: cut.text, kind: 'text', textLength: cut.total, textTruncated: cut.truncated, imageRatio: 0};
+  try {
+    const ops = await pdfPage.getOperatorList();
+    const math = contagemGlifosMatematicos(content.items, pdfPage.commonObjs);
+    const stats = estatisticasPaginaPdf(pdfjs, ops, page.text, areaPaginaPdf(pdfPage), math);
+    page.kind = stats.kind;
+    page.imageRatio = stats.imageRatio;
+  } catch {
+    page.kind = tipoPaginaPdf(page.text, 0, 0, contagemGlifosMatematicos(content.items));
+  }
+  return page;
+}
+
+/** Corre a promessa até o sinal abortar (fiel a `untilAborted`). */
+function ateAbortarPdf(promise, signal, lateText) {
+  if (signal.aborted) return Promise.reject(Error(lateText));
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(Error(lateText));
+    signal.addEventListener('abort', onAbort, {once: true});
+    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+  });
+}
+
+/** Anexa o PNG da página respeitando o teto de caracteres (fiel). */
+async function anexarImagemPdf(page, file, renderPage, view, signal) {
+  const copy = {...page};
+  const lateText = `a imagem da página ${copy.page} não ficou pronta a tempo; peça só essa página`;
+  try {
+    const image = await ateAbortarPdf(renderPage({file, page: copy.page, girar: view.girar, recorte: view.recorte, ampliar: view.ampliar, marcas: view.marcas}, {signal}), signal, lateText);
+    if (typeof image !== 'string' || !image) copy.imageError = 'a Mesa não devolveu a imagem';
+    else if (image.length > MAX_IMAGE_CHARS_PDF) copy.imageError = `imagem com ${image.length} caracteres; o teto é ${MAX_IMAGE_CHARS_PDF}`;
+    else copy.image = image;
+  } catch (error) {
+    copy.imageError = erro instanceof Error ? error.message : String(error);
+  }
+  return copy;
+}
+
+/** `auto`/`sim`/`nao` com o visual forçando imagem (fiel). */
+function querImagemPdf(page, mode, canRender, visual = false) {
+  if (!canRender || mode === 'nao') return false;
+  if (mode === 'sim' || visual) return true;
+  return page.kind === 'scan' || page.kind === 'figure' || page.kind === 'formula';
+}
+
+/** As primeiras páginas com imagem entram; o teto corta o resto (fiel). */
+function paginasComImagemPdf(inspected, wants) {
+  let imageCount = 0;
+  for (let index = 0; index < inspected.length; index += 1) {
+    if (!wants(inspected[index])) continue;
+    if (imageCount >= MAX_IMAGE_PAGES_PDF) return {included: inspected.slice(0, index), imageLimitHit: true};
+    imageCount += 1;
+  }
+  return {included: inspected, imageLimitHit: false};
+}
+
+/** Recorte em pixels do canvas (fiel a `cropPixels` do render). */
+function recortePixelsPdf(recorte, viewport) {
+  if (!recorte) return null;
+  const x = Math.max(0, Math.min(Math.floor(viewport.width * recorte.x), Math.ceil(viewport.width) - 1));
+  const y = Math.max(0, Math.min(Math.floor(viewport.height * recorte.y), Math.ceil(viewport.height) - 1));
+  return {
+    x, y,
+    width: Math.max(1, Math.min(Math.ceil(viewport.width) - x, Math.ceil(viewport.width * recorte.largura))),
+    height: Math.max(1, Math.min(Math.ceil(viewport.height) - y, Math.ceil(viewport.height * recorte.altura))),
+  };
+}
+
+/** @param {any} marca @param {any} viewport @param {any} crop */
+function retanguloMarcaPdf(marca, viewport, crop) {
+  const originX = crop ? crop.x : 0;
+  const originY = crop ? crop.y : 0;
+  return {
+    x: viewport.width * marca.x - originX,
+    y: viewport.height * marca.y - originY,
+    width: viewport.width * marca.largura,
+    height: viewport.height * marca.altura,
+  };
+}
+
+/** A seta sai do canto superior esquerdo e aponta para o inferior direito. */
+function setaMarcaPdf(ctx, rect) {
+  const tailX = rect.x;
+  const tailY = rect.y;
+  const tipX = rect.x + rect.width;
+  const tipY = rect.y + rect.height;
+  const angle = Math.atan2(tipY - tailY, tipX - tailX);
+  const head = Math.max(ctx.lineWidth * 3, Math.min(rect.width, rect.height) * 0.22);
+  const spread = Math.PI / 7;
+  ctx.beginPath();
+  ctx.moveTo(tailX, tailY);
+  ctx.lineTo(tipX - Math.cos(angle) * head * 0.6, tipY - Math.sin(angle) * head * 0.6);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(tipX, tipY);
+  ctx.lineTo(tipX - Math.cos(angle + spread) * head, tipY - Math.sin(angle + spread) * head);
+  ctx.lineTo(tipX - Math.cos(angle - spread) * head, tipY - Math.sin(angle - spread) * head);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** Desenha as marcas do tutor sobre o PNG (fiel a `drawMarks`). */
+function desenharMarcasPdf(ctx, marcas, viewport, crop) {
+  if (!Array.isArray(marcas) || marcas.length === 0) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.clip();
+  ctx.strokeStyle = MARK_COLOR_PDF;
+  ctx.fillStyle = MARK_COLOR_PDF;
+  ctx.lineWidth = Math.max(3, Math.min(8, Math.round(Math.min(ctx.canvas.width, ctx.canvas.height) * 0.006)));
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  for (const marca of marcas) {
+    const rect = retanguloMarcaPdf(marca, viewport, crop);
+    if (marca.forma === 'destaque') {
+      ctx.fillStyle = MARK_FILL_PDF;
+      ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+      ctx.fillStyle = MARK_COLOR_PDF;
+      ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
+    } else if (marca.forma === 'circulo') {
+      ctx.beginPath();
+      ctx.ellipse(rect.x + rect.width / 2, rect.y + rect.height / 2, Math.max(0.5, rect.width / 2), Math.max(0.5, rect.height / 2), 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (marca.forma === 'seta') {
+      setaMarcaPdf(ctx, rect);
+    }
+  }
+  ctx.restore();
+}
+
+/**
+ * Renderiza a página em PNG base64 com giro/recorte/ampliação/marcas
+ * (porta de `pdf-render.html`, canvas da própria janela).
+ * @param {{doc: any}} entrada @param {number} pageNumber @param {{girar?: number, recorte?: any, ampliar?: number, marcas?: any[]}} [opcoes]
+ */
+async function renderizarPaginaPdf({doc}, pageNumber, opcoes = {}) {
+  const girar = Number(opcoes.girar) || 0;
+  const ampliar = Number(opcoes.ampliar) || 1;
+  const recorte = opcoes.recorte || null;
+  const marcas = Array.isArray(opcoes.marcas) ? opcoes.marcas : [];
+  let canvas = null;
+  try {
+    const page = await doc.getPage(pageNumber);
+    const rotation = ((Number(page.rotate) || 0) + girar) % 360;
+    const base = page.getViewport({scale: 1, rotation});
+    const longEdge = Math.max(base.width, base.height) || 1;
+    const viewport = page.getViewport({scale: (LONG_EDGE_PDF * ampliar) / longEdge, rotation});
+    const crop = recortePixelsPdf(recorte, viewport);
+    canvas = document.createElement('canvas');
+    canvas.width = crop ? crop.width : Math.max(1, Math.ceil(viewport.width));
+    canvas.height = crop ? crop.height : Math.max(1, Math.ceil(viewport.height));
+    const ctx = canvas.getContext('2d', {alpha: false});
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const transform = crop ? [1, 0, 0, 1, -crop.x, -crop.y] : undefined;
+    await page.render({canvasContext: ctx, viewport, intent: 'display', ...(transform ? {transform} : {})}).promise;
+    desenharMarcasPdf(ctx, marcas, viewport, crop);
+    return pngAteTetoPdf(canvas);
+  } finally {
+    if (canvas) { canvas.width = 0; canvas.height = 0; }
+  }
+}
+
+function pngDeCanvasPdf(canvas) {
+  return canvas.toDataURL('image/png').replace(/^data:image\/png;base64,/, '');
+}
+
+function encolherCanvasPdf(canvas) {
+  const next = document.createElement('canvas');
+  next.width = Math.max(1, Math.floor(canvas.width * SHRINK_PDF));
+  next.height = Math.max(1, Math.floor(canvas.height * SHRINK_PDF));
+  const ctx = next.getContext('2d', {alpha: false});
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, next.width, next.height);
+  ctx.drawImage(canvas, 0, 0, next.width, next.height);
+  return next;
+}
+
+/** A imagem sai daqui quando cabe no teto (fiel a `pngUnderCap`). */
+function pngAteTetoPdf(canvas) {
+  let current = canvas;
+  let data = pngDeCanvasPdf(current);
+  while (data.length > MAX_IMAGE_CHARS_PDF && Math.max(current.width, current.height) > MIN_LONG_EDGE_PDF) {
+    const next = encolherCanvasPdf(current);
+    if (current !== canvas) { current.width = 0; current.height = 0; }
+    current = next;
+    data = pngDeCanvasPdf(current);
+  }
+  if (current !== canvas) { current.width = 0; current.height = 0; }
+  if (data.length > MAX_IMAGE_CHARS_PDF) throw Error(`imagem com ${data.length} caracteres; o teto é ${MAX_IMAGE_CHARS_PDF}`);
+  return data;
+}
+
+/**
+ * Leitor de páginas com pdf.js e render injetados (fiel a
+ * `createPdfPageReader`, sem warm/count).
+ * @param {{carregarPdfjs: () => Promise<any>, lerBytes: (file: string) => Promise<Uint8Array>, statArquivo?: (file: string) => ({mtimeMs: number, size: number} | null), renderPage?: ((pedido: any, opcoes?: any) => Promise<string>) | null, urlsPdfjs?: Record<string, any>, readBudgetMs?: number}} deps
+ */
+function criarLeitorPaginasPdf(deps) {
+  const renderPage = typeof deps.renderPage === 'function' ? deps.renderPage : null;
+  const readBudgetMs = deps.readBudgetMs ?? READ_BUDGET_MS_PDF;
+  const urls = deps.urlsPdfjs || {};
+  /** @type {Map<string, any>} */
+  const docs = new Map();
+  /** @type {Map<string, Promise<any>>} */
+  const opening = new Map();
+
+  function chaveCachePdf(file) {
+    let stat = null;
+    try { stat = deps.statArquivo?.(file) ?? null; } catch { /* openDocument diz o erro */ }
+    return `${file}\0${Number(stat?.mtimeMs)}\0${Number(stat?.size)}`;
+  }
+
+  function despejarDocsPdf(keep) {
+    while (docs.size > CACHE_DOCS_PDF) {
+      const dropped = [...docs.values()].find((entry) => entry !== keep && entry.pins === 0);
+      if (!dropped) return;
+      docs.delete(dropped.key);
+      Promise.resolve(dropped.loading.destroy?.()).catch(() => {});
+    }
+  }
+
+  async function abrirPdf(file) {
+    const key = chaveCachePdf(file);
+    const hit = docs.get(key);
+    if (hit) { docs.delete(key); docs.set(key, hit); hit.pins += 1; return hit; }
+    const pending = opening.get(key);
+    if (pending) { const hit2 = await pending; hit2.pins += 1; return hit2; }
+    const job = (async () => {
+      const pdfjs = await deps.carregarPdfjs();
+      const opened = await abrirDocumentoPdf(pdfjs, file, deps.lerBytes, urls);
+      const entry = {key, pdfjs, doc: opened.doc, loading: opened.loading, pages: new Map(), pins: 1};
+      docs.set(key, entry);
+      despejarDocsPdf(entry);
+      return entry;
+    })();
+    opening.set(key, job);
+    try { return await job; } finally { opening.delete(key); }
+  }
+
+  function paginaEmCachePdf(entry, number) {
+    const cached = entry.pages.get(number);
+    if (cached) return cached;
+    const job = inspecionarPaginaPdf({pdfjs: entry.pdfjs, doc: entry.doc, number});
+    entry.pages.set(number, job);
+    job.catch(() => { if (entry.pages.get(number) === job) entry.pages.delete(number); });
+    while (entry.pages.size > CACHE_PAGES_PDF) entry.pages.delete(entry.pages.keys().next().value);
+    return job;
+  }
+
+  async function lerPaginasPdf(entry, {file, first, last, view, mode, signal}) {
+    const total = entry.doc.numPages;
+    const range = faixaPaginasPdf(first, last, total);
+    const numbers = [];
+    for (let number = range.first; number <= range.last; number += 1) numbers.push(number);
+    const inspected = await Promise.all(numbers.map((number) => paginaEmCachePdf(entry, number)));
+    const wants = (page) => querImagemPdf(page, mode, typeof renderPage === 'function', view.visual);
+    const {included, imageLimitHit} = paginasComImagemPdf(inspected, wants);
+    const pages = await Promise.all(included.map((page) => (wants(page) ? anexarImagemPdf(page, file, renderPage, view, signal) : page)));
+    const lastPage = pages.length ? pages[pages.length - 1].page : range.first;
+    return {
+      file: nomeBasePdf(file), total, requested: {first: range.first, last: range.requestedLast},
+      pages, next: lastPage < total ? lastPage + 1 : null, imageLimitHit,
+    };
+  }
+
+  async function ler(request) {
+    const view = normalizarVisaoPaginaPdf({
+      girar: request.girar, recorte: request.recorte, ampliar: request.ampliar,
+      marcas: request.marcas, imagem: request.imagem,
+    });
+    const mode = request.imagem === 'sim' || request.imagem === 'nao' ? request.imagem : 'auto';
+    const budget = new AbortController();
+    const budgetTimer = setTimeout(() => budget.abort(), Math.max(0, readBudgetMs));
+    let entry = null;
+    try {
+      entry = await abrirPdf(request.file);
+      return await lerPaginasPdf(entry, {
+        file: request.file, first: request.first, last: request.last, view, mode, signal: budget.signal,
+      });
+    } finally {
+      clearTimeout(budgetTimer);
+      if (entry) entry.pins -= 1;
+    }
+  }
+
+  return {ler};
+}
+
+/* `ler_caderno` do tutor (B.11 fatia 12, DECISÃO nº 10): porta de
+   `desk/src/notebook-xopp.mjs` (extrator do `.xopp`), de
+   `desk/src/extensions/summa-mcp/notebook-background.mjs` (lista branca do
+   fundo) e do fluxo de `readNotebookPage` em `notebook-tool.mjs`. O gzip, o
+   caminho real, o stat e o spawn do Xournal++ são dependências injetadas:
+   na janela vêm de comandos Rust (`ler_xopp`, `casca_caminho_real`,
+   `casca_stat_simples`, `casca_caderno_exportar`); em teste, de fakes.
+   Caminhos são tratados como POSIX (o porte roda no macOS). */
+
+const NOTEBOOK_MAX_XML_BYTES_CADERNO = 32 * 1024 * 1024;
+const NOTEBOOK_TEXT_LIMIT_CADERNO = 20000;
+
+/** Mensagens fiéis `err.notebook.*` nos dois idiomas. */
+const MSG_CADERNO = {
+  'pt-BR': {
+    badFormat: (r) => `formato não reconhecido: recebido ${r}; esperado um .xopp em gzip com XML Xournal`,
+    badPage: (r) => `pagina inválido: recebido ${r}; esperado inteiro a partir de 1`,
+    forbidden: (r) => `caminho fora da lista conhecida: recebido ${r}; esperado um .xopp autorizado pela Summa`,
+    noImage: (_r, p) => `o Xournal++ não gerou a imagem da página ${p}; esperado um PNG após a exportação`,
+    noPages: (r) => `nenhuma página encontrada: recebido ${r}; esperado um .xopp com ao menos uma página`,
+    notFound: (r) => `arquivo não encontrado: recebido ${r}; esperado um .xopp existente`,
+    pageMissing: (_r, p, t) => `página não existe: recebido ${p}; esperado entre 1 e ${t}`,
+    tooLarge: (r) => `caderno grande demais: recebido ${r}; esperado um .xopp com no máximo 32 MB descomprimidos`,
+    zip: (r) => `formato ZIP (.xoz) não suportado: recebido ${r}; esperado um .xopp em gzip com XML Xournal`,
+    doctype: (r) => `caderno recusado: DOCTYPE ou ENTITY não suportados: recebido ${r}; esperado um .xopp sem declaração DOCTYPE/ENTITY`,
+    readFailed: () => 'Não foi possível ler o caderno. Confira o caminho e tente de novo.',
+  },
+  en: {
+    badFormat: (r) => `unrecognized format: received ${r}; expected a .xopp in gzip with XML Xournal`,
+    badPage: (r) => `pagina invalid: received ${r}; expected an integer from 1`,
+    forbidden: (r) => `path outside the known list: received ${r}; expected a .xopp Summa knows`,
+    noImage: (_r, p) => `Xournal++ produced no image for page ${p}; expected a PNG after the export`,
+    noPages: (r) => `no pages found: received ${r}; expected a .xopp with at least one page`,
+    notFound: (r) => `file not found: received ${r}; expected an existing .xopp`,
+    pageMissing: (_r, p, t) => `page does not exist: received ${p}; expected between 1 and ${t}`,
+    tooLarge: (r) => `notebook too large: received ${r}; expected a .xopp with at most 32 MB uncompressed`,
+    zip: (r) => `ZIP (.xoz) format not supported: received ${r}; expected a .xopp in gzip with XML Xournal`,
+    doctype: (r) => `notebook refused: DOCTYPE or ENTITY not supported: received ${r}; expected a .xopp without DOCTYPE/ENTITY declaration`,
+    readFailed: () => 'Could not read the notebook. Check the path and try again.',
+  },
+};
+
+const baseCaderno = (p) => String(p || '').split('/').pop() || String(p || '');
+const dirCaderno = (p) => {
+  const texto = String(p || '');
+  const corte = texto.lastIndexOf('/');
+  return corte < 0 ? '.' : (corte === 0 ? '/' : texto.slice(0, corte));
+};
+const juntarCaderno = (dir, nome) => (String(nome).startsWith('/') ? String(nome) : `${String(dir).replace(/\/+$/, '')}/${nome}`);
+
+/** Normaliza `.`/`..` como `path.posix.normalize`. */
+function normalizarCaderno(entrada) {
+  const absoluto = String(entrada).startsWith('/');
+  const partes = [];
+  for (const pedaco of String(entrada).split('/')) {
+    if (!pedaco || pedaco === '.') continue;
+    if (pedaco === '..') { if (partes.length && partes[partes.length - 1] !== '..') partes.pop(); else if (!absoluto) partes.push('..'); continue; }
+    partes.push(pedaco);
+  }
+  const corpo = partes.join('/');
+  return absoluto ? `/${corpo}` : (corpo || '.');
+}
+
+function cortarTextoCaderno(valor) {
+  const texto = String(valor);
+  return texto.length > NOTEBOOK_TEXT_LIMIT_CADERNO ? `${texto.slice(0, NOTEBOOK_TEXT_LIMIT_CADERNO)}…(cortado)` : texto;
+}
+
+function decodificarEntidadesCaderno(texto) {
+  return String(texto).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex) => String.fromCodePoint(Number.parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_m, dec) => String.fromCodePoint(Number.parseInt(dec, 10))).replace(/&amp;/g, '&');
+}
+
+function atributoDeCaderno(attrs, nome) {
+  for (const match of String(attrs).matchAll(/([A-Za-z_:][-A-Za-z0-9_.:]*)="([^"]*)"/g)) {
+    if (match[1] === nome) return match[2];
+  }
+  return '';
+}
+
+/** Cada `<page>` na ordem (fiel a `pagesOfXml`). */
+function paginasDoXmlCaderno(xml) {
+  const pages = [];
+  const source = String(xml);
+  let at = 0;
+  while (true) {
+    const start = source.indexOf('<page', at);
+    if (start < 0) break;
+    const next = source[start + 5];
+    if (next !== ' ' && next !== '\t' && next !== '\n' && next !== '\r' && next !== '>' && next !== '/') { at = start + 5; continue; }
+    const openEnd = source.indexOf('>', start);
+    if (openEnd < 0) break;
+    if (source[openEnd - 1] === '/') { at = openEnd + 1; continue; }
+    const closeAt = source.indexOf('</page>', openEnd + 1);
+    if (closeAt < 0) break;
+    pages.push(source.slice(openEnd + 1, closeAt));
+    at = closeAt + 7;
+  }
+  return pages;
+}
+
+/** Os `<text>` da página (fiel a `textsOf`). */
+function textosDoXmlCaderno(pageXml) {
+  const texts = [];
+  const source = String(pageXml);
+  let at = 0;
+  while (true) {
+    const start = source.indexOf('<text', at);
+    if (start < 0) break;
+    const next = source[start + 5];
+    if (next !== ' ' && next !== '\t' && next !== '\n' && next !== '\r' && next !== '>') { at = start + 5; continue; }
+    const openEnd = source.indexOf('>', start);
+    if (openEnd < 0) break;
+    const closeAt = source.indexOf('</text>', openEnd + 1);
+    if (closeAt < 0) break;
+    const text = decodificarEntidadesCaderno(source.slice(openEnd + 1, closeAt)).trim();
+    if (text) texts.push(cortarTextoCaderno(text));
+    at = closeAt + 7;
+  }
+  return texts;
+}
+
+const BASE64_PAYLOAD_CADERNO = /^[A-Za-z0-9+/=\s]+$/;
+
+/** LaTeX dos `<teximage>` (fiel a `latexOf`). */
+function latexDoXmlCaderno(pageXml) {
+  const latex = [];
+  const source = String(pageXml);
+  const hasClose = source.includes('</teximage>');
+  let at = 0;
+  while (true) {
+    const start = source.indexOf('<teximage', at);
+    if (start < 0) break;
+    const next = source[start + 9];
+    if (next !== ' ' && next !== '\t' && next !== '\n' && next !== '\r' && next !== '>' && next !== '/') { at = start + 9; continue; }
+    const openEnd = source.indexOf('>', start);
+    if (openEnd < 0) break;
+    const attrs = source.slice(start + 9, openEnd);
+    const selfClosing = source[openEnd - 1] === '/';
+    const fromAttr = atributoDeCaderno(attrs, 'text') || atributoDeCaderno(attrs, 'tex');
+    let inner = '';
+    let after = openEnd + 1;
+    if (!selfClosing && !fromAttr && hasClose) {
+      const closeAt = source.indexOf('</teximage>', openEnd + 1);
+      if (closeAt >= 0) { inner = decodificarEntidadesCaderno(source.slice(openEnd + 1, closeAt)).trim(); after = closeAt + 10; }
+    }
+    const value = fromAttr ? decodificarEntidadesCaderno(fromAttr).trim() : (inner && !(inner.length > 60 && BASE64_PAYLOAD_CADERNO.test(inner)) ? inner : '');
+    if (value) latex.push(cortarTextoCaderno(value));
+    at = after;
+  }
+  return latex;
+}
+
+function temDoctypeCaderno(xml) {
+  return String(xml).includes('<!DOCTYPE') || String(xml).includes('<!ENTITY');
+}
+
+/* ---- Lista branca do fundo (notebook-background.mjs) ---- */
+
+const FUNDO_BRANCO = '<background type="solid" color="#ffffffff" style="plain"/>';
+const COR_VALIDA = /^#[0-9a-fA-F]{8}$/;
+const ESTILO_VALIDO = /^[a-z]+$/;
+const ehEspacoCaderno = (ch) => ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r';
+
+function decodificarValorCaderno(raw) {
+  let out = '';
+  let i = 0;
+  while (i < raw.length) {
+    const amp = raw.indexOf('&', i);
+    if (amp < 0) { out += raw.slice(i); break; }
+    out += raw.slice(i, amp);
+    const semi = raw.indexOf(';', amp + 1);
+    if (semi < 0 || semi - amp > 12) return {value: '', suspect: true};
+    const body = raw.slice(amp + 1, semi);
+    if (body.startsWith('#x') || body.startsWith('#X')) {
+      const hex = body.slice(2);
+      if (!/^[0-9a-fA-F]+$/.test(hex)) return {value: '', suspect: true};
+      try { out += String.fromCodePoint(Number.parseInt(hex, 16)); } catch { return {value: '', suspect: true}; }
+    } else if (body.startsWith('#')) {
+      const dec = body.slice(1);
+      if (!/^\d+$/.test(dec)) return {value: '', suspect: true};
+      try { out += String.fromCodePoint(Number.parseInt(dec, 10)); } catch { return {value: '', suspect: true}; }
+    } else if (body === 'quot') out += '"';
+    else if (body === 'apos') out += "'";
+    else if (body === 'amp') out += '&';
+    else if (body === 'lt') out += '<';
+    else if (body === 'gt') out += '>';
+    else return {value: '', suspect: true};
+    i = semi + 1;
+  }
+  return {value: out, suspect: false};
+}
+
+function analisarAtributosCaderno(attrsText) {
+  const attrs = new Map();
+  const n = attrsText.length;
+  let i = 0;
+  const skipSpace = () => { while (i < n && ehEspacoCaderno(attrsText[i])) i += 1; };
+  while (true) {
+    skipSpace();
+    if (i >= n) break;
+    if (attrsText[i] === '/') {
+      i += 1;
+      skipSpace();
+      if (i >= n) break;
+      return {attrs, suspect: true};
+    }
+    if (!/[A-Za-z_:]/.test(attrsText[i])) return {attrs, suspect: true};
+    const nameStart = i;
+    i += 1;
+    while (i < n && /[-A-Za-z0-9_.:]/.test(attrsText[i])) i += 1;
+    const name = attrsText.slice(nameStart, i);
+    if (attrs.has(name)) return {attrs, suspect: true};
+    skipSpace();
+    if (i >= n || attrsText[i] !== '=') return {attrs, suspect: true};
+    i += 1;
+    skipSpace();
+    if (i >= n) return {attrs, suspect: true};
+    const quote = attrsText[i];
+    if (quote !== '"' && quote !== "'") return {attrs, suspect: true};
+    const close = attrsText.indexOf(quote, i + 1);
+    if (close < 0) return {attrs, suspect: true};
+    const decoded = decodificarValorCaderno(attrsText.slice(i + 1, close));
+    if (decoded.suspect) return {attrs, suspect: true};
+    attrs.set(name, decoded.value);
+    i = close + 1;
+  }
+  return {attrs, suspect: false};
+}
+
+function fimDaTagCaderno(source, start) {
+  let inQuote = null;
+  for (let i = start + 11; i < source.length; i += 1) {
+    const ch = source[i];
+    if (inQuote) { if (ch === inQuote) inQuote = null; }
+    else if (ch === '"' || ch === "'") inQuote = ch;
+    else if (ch === '>') return i;
+  }
+  return -1;
+}
+
+const escaparAtributoCaderno = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+function sobDiretorioCaderno(file, root) {
+  const rawFile = String(file || '');
+  const rawRoot = String(root || '');
+  if (!rawFile || !rawRoot) return false;
+  const fileNorm = normalizarCaderno(rawFile);
+  let rootNorm = normalizarCaderno(rawRoot);
+  while (rootNorm.length > 1 && rootNorm.endsWith('/')) rootNorm = rootNorm.slice(0, -1);
+  return fileNorm === rootNorm || fileNorm.startsWith(rootNorm + '/');
+}
+
+function arquivoImediatoCaderno(file, dir) {
+  return dirCaderno(normalizarCaderno(String(file || ''))) === normalizarCaderno(String(dir || ''));
+}
+
+function iniciosDePaginaCaderno(source) {
+  const starts = [];
+  let at = 0;
+  while (true) {
+    const start = source.indexOf('<page', at);
+    if (start < 0) break;
+    const next = source[start + 5];
+    if (next !== ' ' && next !== '\t' && next !== '\n' && next !== '\r' && next !== '>' && next !== '/') { at = start + 5; continue; }
+    const openEnd = source.indexOf('>', start);
+    if (openEnd < 0) break;
+    if (source[openEnd - 1] === '/') { at = openEnd + 1; continue; }
+    starts.push(start);
+    at = openEnd + 1;
+  }
+  return starts;
+}
+
+function indicePaginaCaderno(starts, offset) {
+  let lo = 0;
+  let hi = starts.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (starts[mid] <= offset) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo - 1;
+}
+
+/**
+ * Higieniza os fundos do XML (porta de `sanitizeBackgrounds`, com as
+ * dependências de disco async do porte).
+ * @param {string} xml
+ * @param {{notebookPath: string, realpath: (p: string) => Promise<string | null>, pdfAuthorize?: (file: string) => Promise<string | null>, arquivoExiste: (p: string) => Promise<boolean>, statArquivo: (p: string) => Promise<{ehArquivo: boolean} | null>}} deps
+ */
+async function higienizarFundosCaderno(xml, deps) {
+  const source = String(xml);
+  const notebookDir = dirCaderno(deps.notebookPath);
+  const realDir = (await deps.realpath(notebookDir)) || notebookDir;
+  const pageStarts = iniciosDePaginaCaderno(source);
+  const totalPages = pageStarts.length;
+  let ignored = false;
+  let out = '';
+  let at = 0;
+  /** @type {Array<{source: string, filename: string}>} */
+  const copies = [];
+
+  const tagClone = (type, attrs, pageIdx) => {
+    if (type !== 'pixmap') return {tag: FUNDO_BRANCO, ignored: true};
+    const filename = attrs.get('filename');
+    if (!filename || !/^\d+$/.test(filename)) return {tag: FUNDO_BRANCO, ignored: true};
+    const index = Number(filename);
+    if (!(index < totalPages && index < pageIdx)) return {tag: FUNDO_BRANCO, ignored: true};
+    return {tag: `<background type="pixmap" domain="clone" filename="${filename}"/>`, ignored: false};
+  };
+  const tagSolida = (attrs) => {
+    if (attrs.has('filename')) return {tag: FUNDO_BRANCO, ignored: true};
+    const color = attrs.get('color') || '';
+    const style = attrs.get('style') || '';
+    if (COR_VALIDA.test(color) && ESTILO_VALIDO.test(style)) {
+      return {tag: `<background type="solid" color="${color}" style="${style}"/>`, ignored: false};
+    }
+    return {tag: FUNDO_BRANCO, ignored: true};
+  };
+  const tagAbsoluta = async (type, attrs) => {
+    const filename = attrs.get('filename');
+    if (!filename) return {tag: FUNDO_BRANCO, ignored: true};
+    const input = juntarCaderno(notebookDir, filename);
+    const resolved = (await deps.realpath(input)) || normalizarCaderno(input);
+    const allowed = type === 'pdf'
+      ? (deps.pdfAuthorize ? String((await deps.pdfAuthorize(resolved)) || '') : '')
+      : (arquivoImediatoCaderno(resolved, realDir) ? resolved : '');
+    if (!allowed) return {tag: FUNDO_BRANCO, ignored: true};
+    const esc = escaparAtributoCaderno(allowed);
+    const pageno = attrs.get('pageno');
+    const extra = type === 'pdf' && pageno !== undefined && /^\d+$/.test(pageno) ? ` pageno="${pageno}"` : '';
+    return {tag: `<background type="${type}" domain="absolute" filename="${esc}"${extra}/>`, ignored: false};
+  };
+  const tagAnexa = async (type, attrs) => {
+    const filename = attrs.get('filename');
+    if (!filename) return {tag: FUNDO_BRANCO, ignored: true};
+    if (filename.includes('/') || filename.includes('\\') || filename.includes('..') || filename === '.') {
+      return {tag: FUNDO_BRANCO, ignored: true};
+    }
+    const sourcePath = `${deps.notebookPath}.${filename}`;
+    if (!(await deps.arquivoExiste(sourcePath))) return {tag: FUNDO_BRANCO, ignored: true};
+    const stat = await deps.statArquivo(sourcePath);
+    if (!stat || !stat.ehArquivo) return {tag: FUNDO_BRANCO, ignored: true};
+    const realSrc = await deps.realpath(sourcePath);
+    if (!realSrc || !sobDiretorioCaderno(realSrc, realDir)) return {tag: FUNDO_BRANCO, ignored: true};
+    const esc = escaparAtributoCaderno(filename);
+    const pageno = attrs.get('pageno');
+    const extra = type === 'pdf' && pageno !== undefined && /^\d+$/.test(pageno) ? ` pageno="${pageno}"` : '';
+    return {tag: `<background type="${type}" domain="attach" filename="${esc}"${extra}/>`, ignored: false, copy: {source: sourcePath, filename}};
+  };
+
+  while (true) {
+    const start = source.indexOf('<background', at);
+    if (start < 0) { out += source.slice(at); break; }
+    const next = source[start + 11];
+    if (next !== ' ' && next !== '\t' && next !== '\n' && next !== '\r' && next !== '>' && next !== '/') {
+      out += source.slice(at, start + 11);
+      at = start + 11;
+      continue;
+    }
+    const openEnd = fimDaTagCaderno(source, start);
+    if (openEnd < 0) {
+      out += source.slice(at, start);
+      out += FUNDO_BRANCO;
+      ignored = true;
+      break;
+    }
+    const attrsText = source.slice(start + 11, openEnd);
+    out += source.slice(at, start);
+    const parsed = analisarAtributosCaderno(attrsText);
+    let result;
+    if (parsed.suspect) {
+      result = {tag: FUNDO_BRANCO, ignored: true};
+    } else {
+      const type = parsed.attrs.get('type');
+      if (type === 'solid') {
+        result = tagSolida(parsed.attrs);
+      } else if (type === 'pdf' || type === 'pixmap') {
+        const domain = parsed.attrs.get('domain');
+        if (domain === 'clone') result = tagClone(type, parsed.attrs, indicePaginaCaderno(pageStarts, start));
+        else if (domain === 'absolute') result = await tagAbsoluta(type, parsed.attrs);
+        else if (domain === 'attach') {
+          result = await tagAnexa(type, parsed.attrs);
+          if (result.copy) copies.push(result.copy);
+        } else result = {tag: FUNDO_BRANCO, ignored: true};
+      } else {
+        result = {tag: FUNDO_BRANCO, ignored: true};
+      }
+    }
+    if (result.ignored) ignored = true;
+    out += result.tag;
+    at = openEnd + 1;
+  }
+  return {xml: out, backgroundIgnored: ignored, attachCopies: copies};
+}
+
+/** PDF de fundo autorizado que não está no disco (fiel a `missingPdfOf`). */
+async function fundoPdfAusenteCaderno(pageXml, notebookDir, deps) {
+  const source = String(pageXml);
+  let at = 0;
+  while (true) {
+    const start = source.indexOf('<background', at);
+    if (start < 0) return false;
+    const next = source[start + 11];
+    if (next !== ' ' && next !== '\t' && next !== '\n' && next !== '\r' && next !== '>' && next !== '/') { at = start + 11; continue; }
+    const openEnd = source.indexOf('>', start);
+    if (openEnd < 0) return false;
+    const parsed = analisarAtributosCaderno(source.slice(start + 11, openEnd));
+    if (parsed.suspect) { at = openEnd + 1; continue; }
+    if (parsed.attrs.get('type') !== 'pdf') { at = openEnd + 1; continue; }
+    const filename = parsed.attrs.get('filename');
+    const domain = parsed.attrs.get('domain');
+    if (filename && domain !== 'attach' && domain !== 'clone') {
+      const input = juntarCaderno(notebookDir, filename);
+      const resolved = (await deps.realpath(input)) || normalizarCaderno(input);
+      if (!(deps.pdfAuthorize && (await deps.pdfAuthorize(resolved)))) { at = openEnd + 1; continue; }
+      if (!(await deps.arquivoExiste(input))) return true;
+    }
+    at = openEnd + 1;
+  }
+}
+
+/**
+ * Lê uma página do `.xopp` conhecido (porta de `readNotebookPage`).
+ * @param {{caminho?: unknown, pagina?: unknown}} args
+ * @param {{conhecidos: () => string[], realpath: (p: string) => Promise<string | null>, lerBytes: (file: string) => Promise<Uint8Array>, gunzip: (bytes: Uint8Array) => Promise<string>, statArquivo: (p: string) => Promise<{tamanho: number, ehArquivo: boolean} | null>, arquivoExiste: (p: string) => Promise<boolean>, pdfAuthorize?: (file: string) => Promise<string | null>, exportarPagina: (pedido: {xml: string, file: string, pagina: number, anexos: Array<{source: string, filename: string}>}) => Promise<string>, idioma?: () => string}} deps
+ */
+async function lerPaginaCaderno(args, deps) {
+  const msg = MSG_CADERNO[deps.idioma?.() === 'en' ? 'en' : 'pt-BR'] || MSG_CADERNO['pt-BR'];
+  const pagina = /** @type {number} */ (args?.pagina);
+  if (!Number.isInteger(pagina) || pagina < 1) {
+    throw Error(msg.badPage(JSON.stringify(pagina)));
+  }
+  const bruto = String(args?.caminho || '');
+  const normalizado = (await deps.realpath(bruto)) || normalizarCaderno(bruto);
+  const conhecidos = new Set(deps.conhecidos());
+  if (!conhecidos.has(normalizado)) {
+    throw Error(msg.forbidden(baseCaderno(bruto)));
+  }
+  const file = normalizado;
+  const base = baseCaderno(file);
+  const info = await deps.statArquivo(file).catch(() => null);
+  if (info && typeof info.tamanho === 'number' && info.tamanho > NOTEBOOK_MAX_XML_BYTES_CADERNO) {
+    throw Error(msg.tooLarge(base));
+  }
+  let bytes;
+  try {
+    bytes = await deps.lerBytes(file);
+  } catch {
+    throw Error(msg.notFound(base));
+  }
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
+    throw Error(msg.zip(base));
+  }
+  let xml;
+  try {
+    xml = await deps.gunzip(bytes);
+  } catch (erro) {
+    const codigo = String(/** @type {any} */ (erro)?.code || '');
+    if (codigo === 'TOO_LARGE' || codigo === 'ERR_BUFFER_TOO_LARGE' || codigo === 'ERR_OUT_OF_RANGE') {
+      throw Error(msg.tooLarge(base));
+    }
+    throw Error(msg.badFormat(base));
+  }
+  if (temDoctypeCaderno(xml)) {
+    throw Error(msg.doctype(base));
+  }
+  const pages = paginasDoXmlCaderno(xml);
+  if (pages.length === 0) throw Error(msg.noPages(base));
+  if (pagina > pages.length) throw Error(msg.pageMissing('', pagina, pages.length));
+  const pageXml = pages[pagina - 1];
+  const saneado = await higienizarFundosCaderno(xml, {
+    notebookPath: file,
+    realpath: deps.realpath,
+    pdfAuthorize: deps.pdfAuthorize,
+    arquivoExiste: deps.arquivoExiste,
+    statArquivo: deps.statArquivo,
+  });
+  let image;
+  try {
+    image = await deps.exportarPagina({xml: saneado.xml, file, pagina, anexos: saneado.attachCopies});
+  } catch (erro) {
+    if (erro instanceof Error && /mesa-ler-caderno-erro:/.test(erro.message)) throw erro;
+    throw Error(msg.readFailed());
+  }
+  const missingPdf = await fundoPdfAusenteCaderno(pageXml, dirCaderno(file), {
+    realpath: deps.realpath,
+    pdfAuthorize: deps.pdfAuthorize,
+    arquivoExiste: deps.arquivoExiste,
+  });
+  return {
+    file: base, page: pagina, total: pages.length,
+    text: textosDoXmlCaderno(pageXml), latex: latexDoXmlCaderno(pageXml),
+    missingPdf, backgroundIgnored: saneado.backgroundIgnored, image,
+  };
+}
+
+/** Descomprime gzip com o teto do caderno (DecompressionStream; para a janela). */
+async function descomprimirGzipCaderno(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const reader = stream.getReader();
+  /** @type {Uint8Array[]} */
+  const partes = [];
+  let total = 0;
+  while (true) {
+    const {done, value} = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > NOTEBOOK_MAX_XML_BYTES_CADERNO) {
+      const erro = /** @type {Error & {code?: string}} */ (new Error('too large'));
+      erro.code = 'TOO_LARGE';
+      throw erro;
+    }
+    partes.push(value);
+  }
+  const tudo = new Uint8Array(total);
+  let at = 0;
+  for (const parte of partes) { tudo.set(parte, at); at += parte.length; }
+  return new TextDecoder().decode(tudo);
+}
 
 /* Passividade do porte (B.11 fatia 5): os fatos e as dispensações que a
    1.5.3 resolve no host (`desk/passivity-host.cjs`, `createPassivityFacts` e
@@ -11508,6 +13846,7 @@ function obterLivrosB7() {
     enviarTextoTutor: async (turno) => coletarTextoTutor(String(turno?.text || turno?.texto || '')),
     pararTutor: async () => { registrarChamada('livrosTutorParar', 'fake B.3 sem cancelamento de turno'); },
     emitirTutorLivro: (id, estado) => dispararOuvintes('onLivrosTutor', {id, estado}),
+    registrarSessaoLivroBookOnly: (id) => { sessaoLivroBookOnly12 = String(id || ''); },
     indexar: async (bytes, progresso) => ajudantes.indexarLivro(bytes, progresso),
     emitirProgressoLivros: (progresso) => dispararOuvintes('onLivrosProgresso', progresso),
     escolherPdf: async () => {
@@ -11634,14 +13973,45 @@ async function executarPedidoMesa(pedido) {
     };
   }
   if (pedido.kind === 'piece-publish') {
-    throw new Error('criar_peca indisponível na casca: o runtime de peças (roteiro) não foi portado (DECISÃO B.11 nº 7).');
+    /* DECISÃO B.11 nº 7 (fatia 12): pick fiel, gravação dupla do roteiro com
+       recusa nos avisos bloqueantes (o mesmo texto da 1.5.3) e publicação na
+       loja com o documento do kit. */
+    const peca = obterPeca12();
+    const payload = peca.montarPayloadPeca(plano);
+    await verificarPecaExecutor12(payload.spec.peca);
+    const escopo = await cartao.metodos.activityScope();
+    const publicado = await cartao.activityPublishPreview({
+      scopeRef: escopo.scopeRef, spec: payload.spec, toolCallId: payload.toolCallId,
+    });
+    return {
+      published: true, id: publicado.id, version: publicado.version,
+      title: publicado.title || payload.spec.title || '', view: 'atividade',
+      activity: {id: publicado.id, version: publicado.version, title: publicado.title || payload.spec.title || ''},
+    };
   }
   if (pedido.kind === 'piece-inspect') {
-    return {
-      viewed: true, passos: 0,
-      avisos: [{texto: 'A inspeção de peça não roda na casca: o runtime de peças não foi portado (DECISÃO B.11 nº 7).', bloqueante: true, passos: []}],
-      quadros: [], bloqueante: true,
-    };
+    /* `ver_peca` fiel: por id publicado (a peça da loja) ou inline; o roteiro
+       roda duas vezes e devolve passos/avisos/quadros do kit. Sem captura:
+       o executor não tem janela oculta para a folha (limite no RESULTADO). */
+    const peca = obterPeca12();
+    const montado = peca.montarPayloadVerPeca(plano);
+    let definicao = montado.spec?.peca;
+    if (!definicao) {
+      /* `ver_peca` por id lê a última versão publicada da loja. */
+      const {items} = await cartao.metodos.activityList();
+      const versoes = (items || []).filter((item) => item.id === montado.pecaId);
+      const ultima = versoes.reduce((maior, item) => (Number(item.version) > Number(maior?.version || 0) ? item : maior), null);
+      if (!ultima) {
+        throw new Error(`Atividade: pecaId recebeu ${JSON.stringify(montado.pecaId)}; esperado id de peça publicada.`);
+      }
+      const lido = await cartao.metodos.activityRead({id: ultima.id, version: ultima.version});
+      definicao = lido?.spec?.peca;
+      if (!definicao) {
+        throw new Error(`Atividade: pecaId recebeu ${JSON.stringify(montado.pecaId)}; esperado id de peça publicada.`);
+      }
+    }
+    const inspecao = await inspecionarPecaExecutor12(definicao, montado.entradas);
+    return {viewed: true, ...inspecao};
   }
   if (pedido.kind === 'figure-inspect') {
     const avisos = [];
@@ -11661,31 +14031,21 @@ async function executarPedidoMesa(pedido) {
     return {proposed: true, status: 'pending', saved: false, item: null, reason: 'timeout'};
   }
   if (pedido.kind === 'pdf-page') {
-    const livros = obterLivrosB7();
-    const ids = await livros.garantirLivroSemeado();
-    caminhosLivroB7 = ids.map((/** @type {any} */ id) => `livro:${id}`);
-    const pedidoPath = String(plano.path || '');
-    for (const id of ids) {
-      const bruto = await livros.lerIndiceBruto(id);
-      const titulo = bruto.titulo || '';
-      if (pedidoPath && !titulo.includes(pedidoPath) && !pedidoPath.includes(titulo) && !pedidoPath.includes(`livro:${id}`)) continue;
-      const paginasTexto = new Map();
-      for (const bloco of bruto.blocos || []) {
-        if (!bloco.texto) continue;
-        const lista = paginasTexto.get(bloco.pagina) || [];
-        lista.push(bloco.texto);
-        paginasTexto.set(bloco.pagina, lista);
-      }
-      const total = paginasTexto.size ? Math.max(...paginasTexto.keys()) : 0;
-      const primeira = Number(plano.first) || 1;
-      const ultima = Math.min(total, Number(plano.last) || primeira);
-      const pages = [];
-      for (let pagina = primeira; pagina <= ultima; pagina++) {
-        pages.push({page: pagina, text: (paginasTexto.get(pagina) || []).join('\n')});
-      }
-      return {read: true, file: pedidoPath || titulo, total, requested: {first: primeira, last: ultima}, pages};
-    }
-    throw new Error(`O PDF ${pedidoPath || '(sem caminho)'} não está no corpus isolado da casca; ler_pdf lê o índice do livro sintético (DECISÃO B.11 nº 10).`);
+    /* DECISÃO B.11 nº 10 (fatia 12): autoriza no resolver Rust (espelho de
+       `resolveTutorPdf`), lê os bytes pelo `ler_pdf` existente e extrai o
+       texto/páginas pelo pdf.js da janela (pdfpagina-shim). */
+    const resolvido = await invoke('casca_pdf_resolver', {
+      caminho: String(plano.path || ''),
+      biblioteca: bibliotecasPdf12(),
+      exatos: [],
+    });
+    statPdf12.set(resolvido.caminho, {mtimeMs: resolvido.mtimeMs, size: resolvido.tamanho});
+    const lido = await obterLeitorPdf12().ler({
+      file: resolvido.caminho,
+      first: plano.first, last: plano.last, imagem: plano.imagem,
+      girar: plano.girar, recorte: plano.recorte, ampliar: plano.ampliar, marcas: plano.marcas,
+    });
+    return {read: true, ...lido};
   }
   if (pedido.kind === 'material-search') {
     const estudo = obterEstudoB7();
@@ -11723,10 +14083,52 @@ async function executarPedidoMesa(pedido) {
     };
   }
   if (pedido.kind === 'notebook-page') {
-    throw new Error('ler_caderno indisponível na casca: a renderização Xournal++ não foi portada (DECISÃO B.11 nº 10).');
+    /* DECISÃO B.11 nº 10 (fatia 12): parser do `.xopp` + lista branca do
+       fundo em caderno-shim; gzip/stat/exportação nos comandos Rust. A
+       lista conhecida é a mesma do `mtimeXopp` (autorizados na UI). */
+    const idioma12 = String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR';
+    const conhecidosCanonicos = new Set();
+    for (const conhecido of xoppAutorizados) {
+      conhecidosCanonicos.add((await caminhoRealExecutor(conhecido)) || conhecido);
+    }
+    const lido = await lerPaginaCaderno(
+      {caminho: plano.path, pagina: plano.page},
+      {
+        conhecidos: () => [...conhecidosCanonicos],
+        realpath: caminhoRealExecutor,
+        lerBytes: async (file) => bytesB64Executor(await invoke('ler_xopp', {caminho: file})),
+        gunzip: descomprimirGzipCaderno,
+        statArquivo: statExecutor12,
+        arquivoExiste: async (p) => (await statExecutor12(p)) !== null,
+        pdfAuthorize: pdfAutorizarExecutor12,
+        exportarPagina: async ({xml, file, pagina, anexos}) => {
+          const png = await invoke('casca_caderno_exportar', {
+            xml, pagina,
+            xournalPath: await xournalPathExecutor12(),
+            anexos: anexos.map((a) => ({de: a.source, para: a.filename})),
+            nomeBase: String(file).split('/').pop() || 'caderno.xopp',
+            idioma: idioma12,
+          });
+          return String(png || '');
+        },
+        idioma: () => idioma12,
+      },
+    );
+    return {read: true, ...lido};
   }
   if (pedido.kind === 'book-page') {
-    return {pagina: Number(plano.pagina) || 1, leuAte: {pagina: 0, passo: 0}, sumario: [], motivo: 'pagina'};
+    /* DECISÃO B.11 nº 10 (fatia 12): a sessão BOOK_ONLY registrada pelo
+       `livrosTutorAbrir` é o escopo; sem ela, a recusa fiel da ponte. Com
+       ela, o portão de leitura completo do módulo de livros. */
+    if (!sessaoLivroBookOnly12) {
+      return {
+        error: String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en'
+          ? 'This session is not allowed to publish activities.'
+          : 'Esta sessão não está autorizada a publicar atividades.',
+      };
+    }
+    const lido = await obterLivrosB7().livroLeituraTutor(sessaoLivroBookOnly12, plano.pagina);
+    return {read: true, ...lido};
   }
   if (pedido.kind === 'pdf-create') {
     if (!String(pedido.title || '').trim() || !String(pedido.markdown || '').trim()) {
@@ -11749,6 +14151,220 @@ async function aoPedidoMesa(pedido) {
   }
   registrarReal('mesaPedido', `${pedido.kind} -> ${resultado?.error ? `erro: ${String(resultado.error).slice(0, 120)}` : 'ok'}`);
   await invoke('casca_mesa_responder', {id: pedido.id, resultado}).catch(() => {});
+}
+
+/** Bytes base64 → Uint8Array (o `ler_pdf`/`ler_xopp` do Rust falam base64). */
+function bytesB64Executor(b64) {
+  const binario = atob(String(b64 || ''));
+  const bytes = new Uint8Array(binario.length);
+  for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
+  return bytes;
+}
+
+/** PDFs conhecidos da janela: os abertos e o de partida (a biblioteca do resolver). */
+function bibliotecasPdf12() {
+  const lista = [];
+  const pdfs = estadoEmMemoria.pdfs;
+  if (Array.isArray(pdfs)) {
+    for (const entrada of pdfs) {
+      const caminho = typeof entrada === 'string' ? entrada : entrada?.path;
+      if (typeof caminho === 'string' && caminho) lista.push(caminho);
+    }
+  }
+  if (typeof configCasca?.pdf === 'string' && configCasca.pdf) lista.push(configCasca.pdf);
+  const dir = typeof configCasca?.dir === 'string' ? configCasca.dir : '';
+  if (dir) {
+    for (const entrada of caminhosLivroB7) {
+      const id = entrada.startsWith('livro:') ? entrada.slice(6) : '';
+      if (/^[0-9a-f]{64}$/.test(id)) lista.push(`${dir}/livros/${id}/livro.pdf`);
+    }
+  }
+  return lista;
+}
+
+let pdfjsExecutorCache = null;
+async function carregarPdfjsExecutor() {
+  if (!pdfjsExecutorCache) {
+    pdfjsExecutorCache = (async () => {
+      const base = document.baseURI;
+      const modulo = await import(/* @vite-ignore */ new URL('pdfjs-dist/build/pdf.mjs', base).href);
+      modulo.GlobalWorkerOptions.workerSrc = new URL('pdfjs-worker/pdf.worker.mjs', base).href;
+      return modulo;
+    })();
+  }
+  return pdfjsExecutorCache;
+}
+
+function urlsPdfjsExecutor() {
+  const base = document.baseURI;
+  return {
+    standardFontDataUrl: new URL('pdfjs-dist/standard_fonts/', base).href,
+    cMapUrl: new URL('pdfjs-dist/cmaps/', base).href,
+    wasmUrl: new URL('pdfjs-dist/wasm/', base).href,
+  };
+}
+
+/** Render da página para a imagem do `ler_pdf`: abre, renderiza, fecha. */
+async function renderizarPaginaExecutor({file, page, girar, recorte, ampliar, marcas}) {
+  const pdfjs = await carregarPdfjsExecutor();
+  const bytes = bytesB64Executor(await invoke('ler_pdf', {caminho: file}));
+  const loading = pdfjs.getDocument({data: bytes, isEvalSupported: false, useSystemFonts: false, verbosity: 0, fontExtraProperties: true, ...urlsPdfjsExecutor()});
+  try {
+    const doc = await loading.promise;
+    try {
+      return await renderizarPaginaPdf({doc}, page, {girar, recorte, ampliar, marcas});
+    } finally {
+      await doc.destroy?.().catch(() => {});
+    }
+  } catch (erro) {
+    await loading.destroy?.().catch(() => {});
+    throw erro;
+  }
+}
+
+let leitorPdf12 = null;
+/** @type {Map<string, {mtimeMs: number, size: number}>} */
+const statPdf12 = new Map();
+function obterLeitorPdf12() {
+  if (!leitorPdf12) {
+    leitorPdf12 = criarLeitorPaginasPdf({
+      carregarPdfjs: carregarPdfjsExecutor,
+      lerBytes: async (file) => bytesB64Executor(await invoke('ler_pdf', {caminho: file})),
+      statArquivo: (file) => statPdf12.get(file) || null,
+      renderPage: renderizarPaginaExecutor,
+      urlsPdfjs: urlsPdfjsExecutor(),
+    });
+  }
+  return leitorPdf12;
+}
+
+/** Sessão BOOK_ONLY registrada (`livrosTutorAbrir`): o livro do escopo do executor. */
+let sessaoLivroBookOnly12 = '';
+
+/** Caminho canônico pelo Rust (a lista conhecida do caderno compara assim). */
+async function caminhoRealExecutor(caminho) {
+  try {
+    return (await invoke('casca_caminho_real', {caminho})) || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Stat simples pelo Rust para o executor do caderno. */
+async function statExecutor12(caminho) {
+  try {
+    const stat = await invoke('casca_stat_simples', {caminho});
+    return stat ? {tamanho: stat.tamanho, mtimeMs: stat.mtimeMs, ehArquivo: stat.ehArquivo} : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Autorização de fundo PDF do caderno: a mesma do `ler_pdf` (resolver Rust). */
+async function pdfAutorizarExecutor12(resolvido) {
+  try {
+    const resposta = await invoke('casca_pdf_resolver', {
+      caminho: String(resolvido || ''), biblioteca: bibliotecasPdf12(), exatos: [],
+    });
+    return resposta?.caminho || null;
+  } catch {
+    return null;
+  }
+}
+
+/** O caminho do Xournal++ da config do vault (vazio = `xournalpp` do PATH). */
+async function xournalPathExecutor12() {
+  try {
+    const cfg = await invoke('casca_config_ler');
+    return String(cfg?.xournalPath || '');
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Inspeção de peça no executor (fatia 12): o CSP da casca bloqueia o
+ * `new Function` local (e o script inline de um `srcdoc`), então — como
+ * a janela oculta sandboxada da fiel — a gravação dupla roda num
+ * documento de análise servido pelo protocolo `mesa-activity://`
+ * (lib inline, roteiro como código literal) e volta por postMessage.
+ * O documento temporário é gravado pelo comando do card
+ * (`casca_atividade_doc_gravar`) fora da loja de atividades: não
+ * aparece em nenhuma lista. Fora da janela (teste Node) o caminho
+ * síncrono puro responde. O CSS de tema é opcional aqui: o documento
+ * é invisível e `__summaB7` pode ainda não ter sido publicado pelo
+ * ESM do renderer na corrida de boot da sonda.
+ * @param {any} definicao peça normalizada @param {Record<string, string>} entradas
+ * @returns {Promise<any>} passos/avisos/quadros/entradas/bloqueante
+ */
+async function inspecionarPecaExecutor12(definicao, entradas) {
+  const peca = obterPeca12();
+  try {
+    return peca.inspecionarRoteiro(definicao, entradas);
+  } catch (erroInspecao) {
+    const mensagem = erroInspecao instanceof Error ? erroInspecao.message : String(erroInspecao);
+    if (!/unsafe-eval|Content Security|Refused to evaluate/.test(mensagem)) throw erroInspecao;
+  }
+  const codigoAnalise = peca.montarCodigoAnalisePeca(definicao, entradas);
+  const idAnalise = `act-analise12-${Date.now().toString(36)}${Math.floor(Math.random() * 46656).toString(36)}`;
+  /* Sem `normalizarSpecAtividade`: o teto de `js` da spec do modelo
+     (32 KiB) barraria a lib do kit, que é interna e confiável. */
+  const documento = montarDocumentoAtividade(
+    {title: 'análise de peça', html: '', css: '', js: codigoAnalise},
+    {id: idAnalise, version: 1, hash: 'analise'},
+    nucleosB7().ajudantes.documentThemeCss?.('system', 'graphite') || '',
+  );
+  await invoke('casca_atividade_doc_gravar', {id: idAnalise, versao: 1, html: documento});
+  const quadro = document.createElement('iframe');
+  quadro.style.cssText = 'position:fixed;left:-10000px;top:0;width:760px;height:900px;visibility:hidden;border:0';
+  quadro.title = 'Análise de peça';
+  const resultado = await new Promise((resolve, reject) => {
+    const prazo = setTimeout(() => {
+      window.removeEventListener('message', aoReceber);
+      reject(new Error('A análise da peça não voltou em 10000 ms.'));
+    }, 10000);
+    /** @param {MessageEvent} evento */
+    const aoReceber = (evento) => {
+      if (evento.source !== quadro.contentWindow) return;
+      const dados = evento.data;
+      if (!dados || dados.v !== 1 || dados.type !== 'peca-run-result') return;
+      clearTimeout(prazo);
+      window.removeEventListener('message', aoReceber);
+      resolve(dados.payload);
+    };
+    window.addEventListener('message', aoReceber);
+    quadro.src = `mesa-activity://${idAnalise}--v1/index.html`;
+    (document.body || document.documentElement).appendChild(quadro);
+  }).finally(() => quadro.remove());
+  if (resultado?.erro) {
+    throw new Error(`A peça retornou ${resultado.erro}; esperadas duas gravações idênticas de 1 a 400 passos.`);
+  }
+  const avisos = resultado?.avisos || [];
+  return {
+    passos: resultado?.passos, avisos, quadros: resultado?.quadros, entradas: resultado?.entradas || {},
+    bloqueante: avisos.some((aviso) => aviso?.bloqueante === true),
+  };
+}
+
+/** `checkPiece` no executor: inspeciona e recusa com os bloqueantes juntos. @param {any} definicao @returns {Promise<number>} */
+async function verificarPecaExecutor12(definicao) {
+  const resultado = await inspecionarPecaExecutor12(definicao, {});
+  if (resultado.bloqueante) {
+    const motivos = resultado.avisos.filter((aviso) => aviso.bloqueante).map((aviso) => aviso.texto).join('; ');
+    throw new Error(`A peça não foi publicada por aviso bloqueante: ${motivos}`);
+  }
+  return resultado.passos;
+}
+
+/** Runtime de peças (peca-shim) preguiçoso, no idioma da UI. */
+let peca12 = null;
+function obterPeca12() {
+  if (!peca12) {
+    peca12 = criarMetodosPeca({
+      idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
+    });
+  }
+  return peca12;
 }
 
 function obterCartaoB7() {
@@ -11775,6 +14391,11 @@ function obterCartaoB7() {
       throw ultimoErro;
     },
     temaAtual: () => (typeof document !== 'undefined' ? document.documentElement?.dataset?.theme : '') || estadoEmMemoria.theme || 'system',
+    /* DECISÃO B.11 nº 7 (fatia 12): o documento de peça sai do runtime de
+       peças (peca-shim) — corpo do roteiro + folha do kit. */
+    montarCorpoPeca: (peca) => obterPeca12().montarCorpoPeca(peca),
+    cssRoteiroPeca: () => obterPeca12().cssRoteiro(),
+    idiomaAtividade: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
   });
   cartaoB7.registrar(registrarReal, () => {});
   return cartaoB7;
@@ -12781,6 +15402,38 @@ async function sondarProvaLateral(modo) {
     registrarReal('sondaProva', corrigiu ? 'resultado da prova visível' : 'resultado da prova NÃO apareceu');
     return;
   }
+  if (modo === 'peca12') {
+    registrarReal('sondaF12', 'inicio da sonda da peça');
+    /* B.11 fatia 12 (nº 7): publica a peça sintética pela rota real do
+       executor (`piece-publish`) e abre o documento gravado numa moldura
+       em tela cheia — a mesma superfície que o card do chat embute. O par
+       fiel usa o preload da 1.5.3 pelo mesmo caminho. */
+    try {
+      /* A sonda pode disparar antes de o ESM do renderer publicar
+         `__summaB7` (ajudantes do cartão); publicar antes disso
+         derrubaria a montagem do documento. Esperar como a pessoa
+         esperaria a mesa montar. */
+      await esperarSonda(() => typeof globalThis.__summaB7?.ajudantes?.documentThemeCss === 'function', 30000);
+      const planoPeca = {
+        kit: 'roteiro', titulo: 'Busca linear', arquivo: 'busca.js', linguagem: 'JavaScript',
+        codigo: ['function busca(v, alvo) {', '  for (var i = 0; i < v.length; i++) {', '    if (v[i] === alvo) return i;', '  }', '  return -1;', '}'],
+        entradas: {alvo: {valor: '5', rotulo: 'alvo'}},
+        roteiro: 'function (k, e) { var v = k.vetor("v", [3, 1, 4, 1, 5]); k.linha(1, "comeca no indice 0"); v.marcar(0, "atual"); k.linha(3, "achou o 5 no indice 4"); v.marcar(4, "achado"); }',
+        alternativeMarkdown: 'Busca linear passo a passo',
+      };
+      const publicado = await executarPedidoMesa({id: 'sonda-peca12', kind: 'piece-publish', ...planoPeca});
+      registrarReal('sondaF12', `publicada id=${publicado?.id} v=${publicado?.version} titulo=${publicado?.title}`);
+      const moldura = document.createElement('iframe');
+      moldura.src = `mesa-activity://${publicado.id}--v${publicado.version}/index.html`;
+      moldura.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483647;background:transparent';
+      document.body.appendChild(moldura);
+      await new Promise((resolver) => setTimeout(resolver, 3000));
+      registrarReal('sondaF12', 'documento da peça em tela cheia');
+    } catch (erroPeca) {
+      registrarReal('sondaF12', `erro: ${erroPeca instanceof Error ? erroPeca.message : String(erroPeca)}`);
+    }
+    return;
+  }
   const alternador = await esperarSonda(() => document.querySelector('#sidechat-toggle'))
     ? document.querySelector('#sidechat-toggle') : null;
   if (!alternador) { registrarChamada('sondaLado', 'alternador do lateral não apareceu'); return; }
@@ -12821,8 +15474,20 @@ void (async () => {
     /* A env da sonda vale para o processo inteiro: na janela solta
        (mesa-sidechat) ela não pode clicar de novo — fecharia a si mesma. */
     if ((/** @type {any} */ (globalThis).__TAURI_INTERNALS__?.metadata?.currentWindow?.label) === 'mesa-sidechat') return;
-    const modo = await invoke('casca_lado_prova');
-    if (typeof modo === 'string' && modo) await sondarProvaLateral(modo);
+    /* O invoke inicial pode perder a corrida com o boot (internals ainda
+       não prontos lançam) — repetir só enquanto lançar; resolveu (com
+       ou sem modo) é resposta final (medido na fatia 12). */
+    let modo = '';
+    let respondeu = false;
+    for (let tentativa = 0; tentativa < 40 && !respondeu; tentativa++) {
+      try {
+        const lido = await invoke('casca_lado_prova');
+        respondeu = true;
+        if (typeof lido === 'string') modo = lido;
+      } catch { /* internals ainda subindo */ }
+      if (!respondeu) await new Promise((resolver) => setTimeout(resolver, 500));
+    }
+    if (modo) await sondarProvaLateral(modo);
   } catch { /* sem a costura: nada */ }
 })();
 

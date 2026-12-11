@@ -10,6 +10,10 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {gerarLibRoteiro} from './gerar-lib-roteiro.mjs';
+
+/* Textos vendorizados do kit de roteiro (núcleo, folha, rótulos). */
+gerarLibRoteiro();
 
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const fonte = path.join(RAIZ, 'casca-real', 'shim-boot.mjs');
@@ -28,9 +32,19 @@ const MODULOS_EMBUTIDOS = [
   'provedores-shim.mjs',
   'activity-page-script.mjs',
   'activity-lockdown-script.mjs',
+  'src/quadro/kit-roteiro/estruturas.mjs',
+  'src/quadro/kit-roteiro/palco.mjs',
+  'src/quadro/kit-roteiro/pergunta.mjs',
+  'src/quadro/kit-roteiro/gravar.mjs',
+  'src/quadro/kit-roteiro/inspecionar.mjs',
+  'src/quadro/kit-roteiro/transporte.mjs',
+  'peca-lib-gerada.mjs',
   'livros-shim.mjs',
   'estudo-shim.mjs',
   'cartao-atividades-shim.mjs',
+  'peca-shim.mjs',
+  'pdfpagina-shim.mjs',
+  'caderno-shim.mjs',
   'passividade-shim.mjs',
   'sidechat-shim.mjs',
   'previsao-shim.mjs',
@@ -60,7 +74,7 @@ const prefixos = MODULOS_EMBUTIDOS.map((relativo) => corpoEmbutivel(relativo));
 
 const corpo = lerNormalizado(fonte)
   .replace(/^\/\/ @ts-check\n/, '')
-  .replace(/^import \{[^}]*\} from '\.\/(apoio-shim|tutor-fake|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|provedores-shim|livros-shim|estudo-shim|cartao-atividades-shim|passividade-shim|sidechat-shim|previsao-shim)\.mjs';\n/gm, '')
+  .replace(/^import \{[^}]*\} from '\.\/(apoio-shim|tutor-fake|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|provedores-shim|livros-shim|estudo-shim|cartao-atividades-shim|peca-shim|pdfpagina-shim|caderno-shim|passividade-shim|sidechat-shim|previsao-shim)\.mjs';\n/gm, '')
   .replace(/^import \{[^}]*\} from '\.\/src\/opencode-providers-state\.mjs';\n/gm, '')
   .replace(
     "import {invoke} from '@tauri-apps/api/core';",

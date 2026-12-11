@@ -261,6 +261,16 @@ function normalizarLeitura(dados, total, passos) {
   };
 }
 
+const SINAIS_MATEMATICOS = /[∑∏∫∮√∞≈≠≤≥±∓×÷∂∇∈∉⊂⊆∪∩→⇒⇔∀∃αβγδεζηθλμνξπρσφχψω-�]/g;
+
+/** Sinais de fórmula no texto (porta de `sinais-formula.mts`). */
+function temSinaisDeFormula(texto) {
+  if (typeof texto !== 'string' || !texto) return false;
+  const simbolos = (texto.match(SINAIS_MATEMATICOS) || []).length;
+  const iguais = (texto.match(/=/g) || []).length;
+  return simbolos >= 3 || iguais >= 4 || (simbolos >= 1 && iguais >= 2);
+}
+
 /** @param {any} deps */
 function criarMetodosLivros(deps) {
   const {invoke, nucleos, ajudantes} = deps;
@@ -891,7 +901,40 @@ function criarMetodosLivros(deps) {
       await gravarJsonLivro(id, 'tutor.json', salvo);
     }
     void livro;
+    /* BOOK_ONLY (fatia 12, nº 10): abrir o tutor do livro registra a sessão
+       só-livro no escopo do executor, como o grant `scope.bookId` da fiel. */
+    deps.registrarSessaoLivroBookOnly?.(id);
     return estadoTutorLivro(salvo);
+  }
+
+  /**
+   * A página que o `ler_livro` do tutor pode ler (porta de
+   * `criarLeituraTutor`): portão `podeLer`/`podeLerResposta`, sumário sempre,
+   * motivos pagina/adiantada/resposta e a marca de fórmulas.
+   */
+  async function livroLeituraTutor(id, pagina) {
+    const livro = await prepararLivro(id);
+    const indice = livro.indice;
+    const leitura = normalizarLeitura(await lerJsonLivro(id, 'leitura.json', null), livro.total, livro.passos);
+    const leuAte = {pagina: leitura.leuAte.pagina, passo: leitura.leuAte.passo};
+    const sumario = indice.secoes.map(({titulo, pagina: pag, nivel}) => ({titulo, pagina: pag, nivel}));
+    const base = {pagina, leuAte, sumario};
+    if (!Number.isSafeInteger(pagina) || pagina < 1 || pagina > indice.paginas) {
+      return {...base, motivo: 'pagina'};
+    }
+    const ponto = {$: 'Ponto', ...leuAte};
+    if (!livrosCore.podeLer(pagina, ponto, false, false)) return {...base, motivo: 'adiantada'};
+    const lidos = indice.blocos.filter((b) => b.pagina === pagina && (pagina < leuAte.pagina || b.passo <= leuAte.passo));
+    if ((indice.paginasRespostas || []).includes(pagina)) {
+      const todos = (await lerJsonLivro(id, 'exercicios.json', {})) || {};
+      const tentativas = (/** @type {any} */ exercicioId) => (todos[exercicioId]?.attempts?.length || 0);
+      const texto = lidos
+        .filter((b) => b.respostaPara && livrosCore.podeLerResposta(pagina, ponto, tentativas(b.respostaPara)))
+        .map((b) => b.texto).filter(Boolean).join('\n\n');
+      return texto ? {...base, texto, ...(temSinaisDeFormula(texto) ? {formulas: true} : {})} : {...base, motivo: 'resposta'};
+    }
+    const texto = lidos.map((b) => b.texto).filter(Boolean).join('\n\n');
+    return temSinaisDeFormula(texto) ? {...base, texto, formulas: true} : {...base, texto};
   }
 
   async function livrosTutorEnviar(id, payload) {
@@ -1101,7 +1144,7 @@ function criarMetodosLivros(deps) {
     void registrarChamada;
   }
 
-  return {metodos, registrar, garantirLivroSemeado, indiceSementeLivro, lerIndiceBruto};
+  return {metodos, registrar, garantirLivroSemeado, indiceSementeLivro, lerIndiceBruto, prepararLivro, livroLeituraTutor};
 }
 
 export {criarMetodosLivros, indiceSementeLivro, FRASES, idDoArxiv};
