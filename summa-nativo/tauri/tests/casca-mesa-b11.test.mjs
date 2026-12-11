@@ -11,7 +11,7 @@ import {mkdtempSync, copyFileSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {createServer} from 'node:http';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ORDEM_FIEL = [
@@ -163,7 +163,7 @@ test('B8#9: catálogo registrado é o da 1.5.3 (17 nomes, mesma ordem) e cada fe
 
 test('B8#9: gating por concessão espelha mesaTools (livro, pdf-only, nada)', async () => {
   const dir = prepararCopia();
-  const {mesaTools} = await import(path.join(dir, 'mesa-mcp.mjs'));
+  const {mesaTools} = await import(pathToFileURL(path.join(dir, 'mesa-mcp.mjs')).href);
   const grant = (/** @type {string} */ sufixo) => JSON.stringify({url: `http://127.0.0.1:9${sufixo}`, token: 'tok'});
   const nomes = (/** @type {any} */ env) => mesaTools(env).map((/** @type {any} */ t) => t.name);
   const principal = {

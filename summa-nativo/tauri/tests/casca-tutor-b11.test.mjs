@@ -18,7 +18,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 
 import {criarTradutorTutor, converterHistoricoTutor} from '../casca-real/tutor-fake.mjs';
 import {instrucoesCompletasTutor, montarInstrucoesTutor} from '../casca-real/instrucoes-tutor.mjs';
@@ -189,7 +189,7 @@ test('instruções B.11: montar pede o perfil ao comando casca_tutor_perfil', as
 
 async function subirFake(opcoes) {
   const caminhoFake = process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ, 'testes-fakes', 'fake-opencode.mjs');
-  const fake = await import(caminhoFake).catch(() => {
+  const fake = await import(pathToFileURL(caminhoFake).href).catch(() => {
     throw new Error(`fake-opencode.mjs não achado em ${caminhoFake}; esperado o fake do repo em testes-fakes/ (SUMMA_NATIVO_FAKE_OPENCODE sobrepõe).`);
   });
   return fake.createFakeOpencodeServe({password: 'segr3do-b11', ...opcoes});
