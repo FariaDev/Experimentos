@@ -6,6 +6,7 @@
    por parâmetro. */
 import {providerView} from './src/opencode-providers-state.mjs';
 import {converterHistoricoTutor, MSG_COMPACTACAO_FALHOU} from './tutor-fake.mjs';
+import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
 
 /**
  * Ponte do contrato de medição: as marcas `summa:*` do renderer real
@@ -102,19 +103,12 @@ export function instalarReescritaPdfjs(registrarReal) {
   }
 }
 
-/** O prompt base publicado no canal de instruções (DECISÃO B.8 nº 4: o texto
- *  integral do `deskBasePrompt` do host real fica para a etapa do host de
- *  prompt; aqui vão o papel e as ferramentas `mesa` do recorte). */
-const TEXTO_INSTRUCOES_MESA =
-  'Você é o tutor da Summa, na Mesa de estudo. Responda no idioma do aluno, ' +
-  'com calma e clareza, ajudando-o a raciocinar em vez de apenas dar a resposta.\n\n' +
-  'Ferramentas da Mesa à sua disposição nesta conversa:\n' +
-  '- geogebra: constrói e mostra figuras no GeoGebra (comando, estado ou captura);\n' +
-  '- quiz e perguntar: mostram cartões ao aluno;\n' +
-  '- salvar_nota: salva uma nota no curso;\n' +
-  '- previsualizar_atividade e criar_atividade: quadros interativos medidos antes de publicar;\n' +
-  '- ver_peca: lê uma peça publicada.\n' +
-  'Quando o aluno pedir uma ferramenta, use-a na mesma resposta.\n';
+/* B.11 (B8#4): o texto das instruções é o integral da 1.5.3
+   (`openCodePrompt`), montado em `instrucoes-tutor.mjs` e publicado no canal
+   real de instruções da sessão; o perfil vem de `casca_tutor_perfil` (Rust).
+   O texto completo fica em memória aqui para a reserva do prefixo no envio
+   reusar exatamente o mesmo texto quando o canal recusar. */
+let textoInstrucoesCompleto = '';
 
 /** @param {unknown} valor @returns {string} */
 function umaLinha(valor) {
@@ -258,6 +252,7 @@ function partesDeImagem(payload) {
  *   tradutorTutor: any, emitirParaRenderer: (evento: Record<string, unknown>) => void,
  *   invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
  *   tutorBinario: () => string, dirCasca: () => string,
+ *   instrucoesFatos?: () => Record<string, unknown>,
  *   sessaoAtualTutor: () => Promise<any>, trocarSessaoAtual: (descritor: any) => void,
  *   capasDeSessao: (descritor: any) => any}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
@@ -327,21 +322,19 @@ export function criarMetodosTutor(deps) {
     return {loja, descricao};
   }
 
-  /** As mensagens da conversa vindas do servidor (com o resumo guardado). */
-  async function historicoConvertido(loja, serverId) {
+  /** As mensagens da conversa vindas do servidor (o resumo da compactação
+   *  não entra: o `normalizeHistory` fiel pula o registro — B.11/B8#6). */
+  async function historicoConvertido(serverId) {
     const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?limit=100`).catch(() => null);
-    const mensagens = resposta?.status === 200 ? converterHistoricoTutor(resposta.payload) : [];
-    const resumo = loja?.resumos?.[serverId];
-    if (resumo?.texto && !mensagens.some((/** @type {any} */ m) => JSON.stringify(m.content || '').includes(resumo.texto.slice(0, 40)))) {
-      mensagens.push({role: 'user', id: resumo.id || `resumo-${serverId}`, uuid: resumo.id || `resumo-${serverId}`, content: [{type: 'text', text: resumo.texto}], timestamp: resumo.at || 0});
-    }
-    return mensagens;
+    return resposta?.status === 200 ? converterHistoricoTutor(resposta.payload) : [];
   }
 
   /** Publica o prompt base no canal de instruções da sessão (`mesa`, `mesa.1`…). */
   async function publicarInstrucoes(serverId) {
     const base = `/api/experimental/session/${encodeURIComponent(serverId)}/instructions/entries`;
-    const texto = TEXTO_INSTRUCOES_MESA;
+    const fatos = typeof deps.instrucoesFatos === 'function' ? deps.instrucoesFatos() : {};
+    const texto = await montarInstrucoesTutor({invoke, ...fatos});
+    textoInstrucoesCompleto = texto;
     /** @type {string[]} */
     const partes = [];
     let resto = texto;
@@ -392,7 +385,7 @@ export function criarMetodosTutor(deps) {
     const {loja, descricao} = await sessaoCorrenteCompleta();
     const modelos = await lerCatalogoTutor();
     await selecaoCorrenteTutor(modelos);
-    const mensagens = await historicoConvertido(loja, descricao.id);
+    const mensagens = await historicoConvertido(descricao.id);
     return {
       state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
       session: descricao.path,
@@ -432,7 +425,7 @@ export function criarMetodosTutor(deps) {
           descricao.instruida = true;
           await gravarLojaSessoes(loja);
         } else {
-          prefixoInstrucoes = `${TEXTO_INSTRUCOES_MESA}\n\n`;
+          prefixoInstrucoes = `${textoInstrucoesCompleto}\n\n`;
         }
       }
       const contexto = blocoDeContexto(payload, contextosEnviados.get(serverId) || '');
@@ -524,7 +517,7 @@ export function criarMetodosTutor(deps) {
          sessão nova (o digest do host, no recorte do histórico convertido). */
       const carregarDe = opcoes && typeof opcoes === 'object' ? opcoes.carryFrom : undefined;
       if (carregarDe && anterior && anterior.id !== descricao.id) {
-        const mensagens = await historicoConvertido(loja, anterior.id).catch(() => []);
+        const mensagens = await historicoConvertido(anterior.id).catch(() => []);
         const transcricao = mensagens
           .map((/** @type {any} */ m) => `[${m.role === 'user' ? 'aluno' : 'tutor'}] ${(m.content || []).filter((/** @type {any} */ p) => p.type === 'text').map((/** @type {any} */ p) => p.text).join(' ')}`)
           .filter((/** @type {any} */ linha) => !linha.endsWith('] '))
@@ -564,7 +557,7 @@ export function criarMetodosTutor(deps) {
       await tutorHttp('POST', '/api/session', {id: descricao.id, location: {directory: deps.dirCasca()}});
       const modelos = await lerCatalogoTutor().catch(() => []);
       await selecaoCorrenteTutor(modelos).catch(() => null);
-      const mensagens = await historicoConvertido(loja, descricao.id);
+      const mensagens = await historicoConvertido(descricao.id);
       return {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
         session: descricao.path, sessions: loja.sessions.map(descritorPublico),
@@ -576,7 +569,7 @@ export function criarMetodosTutor(deps) {
       if (!tutorLigado()) return stubNomeado('exportChat')();
       registrarReal('exportChat', 'histórico da sessão gravado na pasta da casca');
       const {loja, descricao} = await sessaoCorrenteCompleta();
-      const mensagens = await historicoConvertido(loja, descricao.id);
+      const mensagens = await historicoConvertido(descricao.id);
       const linhas = [`# ${descricao.label || 'Conversa'}`, ''];
       for (const mensagem of mensagens) {
         const texto = (mensagem.content || []).filter((/** @type {any} */ p) => p.type === 'text').map((/** @type {any} */ p) => p.text).join('\n');
@@ -658,16 +651,9 @@ export function criarMetodosTutor(deps) {
         }),
         new Promise((_, rejeitar) => setTimeout(() => rejeitar(Error(MSG_COMPACTACAO_FALHOU)), 120000)),
       ]);
-      /* O resumo de verdade entra na conversa (DECISÃO B.8 nº 6: o fake não
-         grava o texto no registro da compactação, então a bolha sai ao vivo
-         por `message_end` e fica guardada para a retomada reler). */
-      loja.resumos = loja.resumos || {};
-      loja.resumos[descricao.id] = {texto: resumo, id: `resumo-${descricao.id}-${Date.now()}`, at: Date.now()};
-      await gravarLojaSessoes(loja);
-      emitirParaRenderer({type: 'message_end', message: {
-        role: 'user', id: loja.resumos[descricao.id].id, uuid: loja.resumos[descricao.id].id,
-        content: [{type: 'text', text: resumo}], timestamp: Date.now(),
-      }});
+      /* B.11 (B8#6): na 1.5.3 o resumo não vira bolha — o renderer só recebe
+         o fim pelo toast e o histórico pula o registro. Aqui fica só a
+         resolução devolvida ao chamador, como o `pi-compact` fiel. */
       return {summary: resumo.slice(0, 300), tokensBefore: typeof antes?.tokens === 'number' ? antes.tokens : 0};
     },
     respond: async (/** @type {any} */ pedido) => {
@@ -701,7 +687,7 @@ export function criarMetodosTutor(deps) {
       /* Sem o turno na memória (app reaberto): a última fala do aluno no
          histórico é a candidata, como o `latestUser` do host. */
       if (!anterior) {
-        const mensagens = await historicoConvertido(loja, descricao.id).catch(() => []);
+        const mensagens = await historicoConvertido(descricao.id).catch(() => []);
         const ultima = [...mensagens].reverse().find((/** @type {any} */ m) => m.role === 'user');
         if (ultima) {
           const texto = (ultima.content || []).filter((/** @type {any} */ p) => p.type === 'text').map((/** @type {any} */ p) => p.text).join('\n');
@@ -711,7 +697,7 @@ export function criarMetodosTutor(deps) {
       }
       if (!anterior) return {refused: true, code: 'RETRY_NO_TURN'};
       const messageID = (/** @type {any} */ anterior).messageId
-        || (await historicoConvertido(loja, descricao.id).catch(() => []))
+        || (await historicoConvertido(descricao.id).catch(() => []))
           .filter((/** @type {any} */ m) => m.role === 'user').pop()?.id;
       if (!messageID) return {refused: true, code: 'RETRY_NO_TURN'};
       /* A máquina de revert do host (`opencode-revert.cjs`): o stage apaga a

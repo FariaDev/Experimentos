@@ -32,6 +32,7 @@ const MODULOS_EMBUTIDOS = [
   'estudo-shim.mjs',
   'cartao-atividades-shim.mjs',
   'previsao-shim.mjs',
+  'instrucoes-tutor.mjs',
   'apoio-shim.mjs',
 ];
 

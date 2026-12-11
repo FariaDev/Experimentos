@@ -258,6 +258,81 @@ function resultadoDeFerramenta(dados) {
 }
 
 /**
+ * Blocos de imagem do conteúdo de um resultado de ferramenta (B.11, B8#3;
+ * `imageBlocksOf` de marked-pages.mjs:74 da 1.5.3): `{type:'image', data}`
+ * do MCP ou a forma do SDK (`source:{type:'base64',media_type,data}`), com
+ * `page`/`file` quando o motor os preserva. O `source` NÃO atravessa: quem
+ * sintetiza a marca é `imagemMarcadaParaInjetar` (espelho de
+ * `markedImagesOf`), como no serviço fiel.
+ * @param {unknown} conteudo @returns {Array<Record<string, unknown>>}
+ */
+export function blocosDeImagemDoConteudo(conteudo) {
+  if (!Array.isArray(conteudo)) return [];
+  /** @type {Array<Record<string, unknown>>} */
+  const imagens = [];
+  for (const pedaco of conteudo) {
+    if (!ehObjeto(pedaco) || pedaco.type !== 'image') continue;
+    const aninhado = ehObjeto(pedaco.source) ? pedaco.source : null;
+    const dados = aninhado ? aninhado.data : pedaco.data;
+    if (typeof dados !== 'string' || !dados) continue;
+    const mime = String((aninhado ? aninhado.media_type || aninhado.mimeType : pedaco.mimeType || pedaco.mime) || 'image/png');
+    imagens.push({
+      data: dados, mimeType: mime,
+      ...(Number.isInteger(pedaco.page) && pedaco.page > 0 ? {page: pedaco.page} : {}),
+      ...(typeof pedaco.file === 'string' && pedaco.file ? {file: pedaco.file} : {}),
+    });
+  }
+  return imagens;
+}
+
+/** Nome base do caminho (marked-pages.mjs:13 `baseName`).
+ * @param {unknown} caminho @returns {string} */
+function nomeBase(caminho) {
+  return String(caminho || '').split(/[\\/]/).pop() || '';
+}
+
+/**
+ * O marcador guardado em `source` (marked-pages.mjs:24 `markSource`); com a
+ * chamada, o sufixo `#call=` costura a bolha ao histórico (#113).
+ * @param {number} pagina @param {string} arquivo @param {string} [chamada]
+ * @returns {string}
+ */
+export function fonteDaMarca(pagina, arquivo, chamada = '') {
+  const base = `mesa-pdf-mark:${Number(pagina) || 1}:${nomeBase(arquivo)}`;
+  return chamada ? `${base}#call=${encodeURIComponent(chamada)}` : base;
+}
+
+/**
+ * As imagens marcadas que o aluno vê (B8#3; espelho de `markedImagesOf`,
+ * marked-pages.mjs:104, e do `tool_end` do serviço, service.cjs:97): só a
+ * leitura de PDF (nome terminado em `ler_pdf`) com `marcas` não vazio; a
+ * página sai do bloco ou do `pagina` da chamada mais o índice, o arquivo
+ * do bloco ou do `caminho`; o `source` da marca é sintetizado aqui, nunca
+ * lido do resultado. Imagem sem marca ou de outra ferramenta: nenhuma.
+ * @param {string} nome @param {Record<string, unknown>} argumentos
+ * @param {Array<Record<string, unknown>>} imagens
+ * @returns {Array<{data: string, mimeType: string, page: number, file: string, source: string}>}
+ */
+export function imagemMarcadaParaInjetar(nome, argumentos, imagens) {
+  if (!/(?:^|_)ler_pdf$/.test(String(nome || ''))) return [];
+  const args = ehObjeto(argumentos) ? argumentos : {};
+  if (!Array.isArray(args.marcas) || !args.marcas.length) return [];
+  const primeira = Number.isInteger(Number(args.pagina)) && Number(args.pagina) > 0 ? Number(args.pagina) : 1;
+  const arquivo = nomeBase(args.caminho);
+  return imagens
+    .filter((imagem) => typeof imagem?.data === 'string' && imagem.data)
+    .map((imagem, indice) => {
+      const pagina = Number.isInteger(imagem.page) && imagem.page > 0 ? imagem.page : primeira + indice;
+      const nome = typeof imagem.file === 'string' && imagem.file ? imagem.file : arquivo;
+      return {
+        data: /** @type {string} */ (imagem.data),
+        mimeType: typeof imagem.mimeType === 'string' && imagem.mimeType ? imagem.mimeType : 'image/png',
+        page: pagina, file: nome, source: fonteDaMarca(pagina, nome),
+      };
+    });
+}
+
+/**
  * Cria o tradutor de UM turno: recebe os quadros SSE crus do servidor e
  * emite os eventos Pi da janela, na ordem do host real — `agent_start` na
  * abertura (aceite do prompt), ferramentas como `tool_execution_*` no
@@ -302,7 +377,6 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
   let aberto = false;
   let runId = '';
   let mensagemCorrente = '';
-
   /** @param {string} id @returns {{text: string, thinking: string, startedAt: number, tools: Array<Record<string, unknown>>}} */
   function entradaDe(id) {
     let entrada = partes.get(id);
@@ -397,9 +471,19 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
       peca.isError = deErro === true;
       peca.endedAt = agora();
     }
-    const argumentos = entradasFerramentas.get(id) || {};
+    const argumentos = entradasFerramentas.get(id) || (ehObjeto(dados.input) ? dados.input : {});
     entradasFerramentas.delete(id);
-    emitirPi({type: 'tool_execution_end', toolCallId: id, toolName: nome, result: resultado, isError: deErro === true, args: argumentos});
+    /* B8#3 (espelho do `tool_end` do serviço fiel, service.cjs:97-104): só
+       a imagem MARCADA de leitura de PDF atravessa para a janela, já com o
+       `source` sintetizado; o bloco cru do resultado nunca chega ao
+       renderer. A bolha nasce no `tool_execution_end` do renderer
+       (`paintMarkedPageImages`, chat-events.mjs:228), sem mensagem sintética. */
+    const marcadas = imagemMarcadaParaInjetar(nome, argumentos, blocosDeImagemDoConteudo(dados.content ?? dados.output));
+    emitirPi({
+      type: 'tool_execution_end', toolCallId: id, toolName: nome, result: resultado,
+      isError: deErro === true, args: argumentos,
+      ...(marcadas.length ? {images: marcadas} : {}),
+    });
   }
 
   /**
@@ -631,13 +715,21 @@ export function converterHistoricoTutor(payload) {
       continue;
     }
     if (bruto.type === 'compaction') {
-      const texto = typeof bruto.text === 'string' && bruto.text ? bruto.text : '';
-      if (texto) saida.push({role: 'user', id: bruto.id, uuid: bruto.id, content: [{type: 'text', text: texto}], timestamp: criado});
+      /* B.11 (B8#6): o registro de compactação nunca vira bolha — o
+         `normalizeHistory` fiel (opencode-history.cjs) pula o item, com ou
+         sem texto, e a captura 1.5.3 da B.11 confirmou a tela sem resumo.
+         A bolha que a B.8 emitia era divergência do porte, não do fake. */
       continue;
     }
     if (bruto.type !== 'assistant' || !Array.isArray(bruto.content)) continue;
     /** @type {Array<Record<string, unknown>>} */
     const conteudo = [];
+    /* B8#3 (histórico): a bolha da página marcada entra como mensagem
+       própria do assistente logo depois da mensagem da chamada — espelho
+       do `_insertMarkedImageMessage` do serviço (service.cjs:178) com a
+       `markedImageMessage` fiel (marked-pages.mjs:136). */
+    /** @type {Array<{chamada: string, imagens: Array<{data: string, mimeType: string, page: number, file: string, source: string}>}>} */
+    const marcadasDoTurno = [];
     for (const parte of bruto.content) {
       if (!ehObjeto(parte)) continue;
       if (parte.type === 'text' && typeof parte.text === 'string' && parte.text) {
@@ -653,12 +745,28 @@ export function converterHistoricoTutor(payload) {
           isError: estado.status === 'error' || estado.status === 'failed',
           endedAt: ehObjeto(parte.time) && typeof parte.time.completed === 'number' ? parte.time.completed : criado,
         });
+        const marcadas = imagemMarcadaParaInjetar(
+          typeof parte.name === 'string' ? parte.name : '',
+          ehObjeto(estado.input) ? estado.input : {},
+          blocosDeImagemDoConteudo(estado.content ?? estado.output),
+        );
+        if (marcadas.length) marcadasDoTurno.push({chamada: parte.id, imagens: marcadas});
       }
     }
     if (!conteudo.length) continue;
     const campos = camposModelo(bruto.model);
     const indexes = conteudo.map((parte, at) => parte.type === 'text' ? 0 : at);
     saida.push({role: 'assistant', id: bruto.id, uuid: bruto.id, content: conteudo, contentIndexes: indexes, timestamp: criado, ...(campos || {})});
+    for (const {chamada, imagens} of marcadasDoTurno) {
+      const idMarcada = `${bruto.id}#marcadas-${chamada}`;
+      saida.push({
+        role: 'assistant', id: idMarcada, uuid: idMarcada, toolCallId: chamada, timestamp: criado,
+        content: imagens.map((imagem) => ({
+          type: 'image', data: imagem.data, mimeType: imagem.mimeType,
+          source: fonteDaMarca(imagem.page, imagem.file, chamada),
+        })),
+      });
+    }
   }
   return saida;
 }

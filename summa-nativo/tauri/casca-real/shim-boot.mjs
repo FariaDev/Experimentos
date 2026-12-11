@@ -1301,6 +1301,17 @@ const deskReal = {
     },
     tutorBinario: () => String(configCasca?.tutorBinario || ''),
     dirCasca: () => configCasca?.dir || '',
+    /* B.11 (B8#4): fatos para o texto integral das instruções — idioma do
+       tutor, programa do Conferir e busca do estado em memória; o perfil é
+       resolvido no Rust (`casca_tutor_perfil`). */
+    instrucoesFatos: () => ({
+      tutorLanguage: String(estadoEmMemoria?.tutorLanguage || 'follow'),
+      writingApp: String(estadoEmMemoria?.conferirApp?.app || ''),
+      webSearch: estadoEmMemoria?.webSearch === true,
+      courseId: String(estadoEmMemoria?.courseId || 'curso-b1'),
+      courseDir: '',
+      vaultPath: '',
+    }),
   }),
   /* GeoGebra real (B.4): métodos em ggb-quadro.mjs. */
   ...metodosGgbQuadro,
