@@ -534,7 +534,12 @@ inicial da janela entrou como ponto dono fatia janela no item de
 geometria. Atualização bend-CI: o item do bend virou `[x]` (patch
 pinado no checkout do bend no CI; run `48874488718` com
 `ALL PROOFS CHECK` nos três SOs, Windows sem tolerância) —
-**46 `[x]`, 18 `[~]`, 0 `[ ]`**. Contagem por checkboxes das seções de área mais os
+**46 `[x]`, 18 `[~]`, 0 `[ ]`**. Atualização fatia 13: o item
+ESTADO-CRU virou `[x]` (normalização fiel no save/load dos shims;
+regressão diferencial `tests/tear-estado.test.mjs` com 0 divergências
+contra `oldSave`/`oldLoad` fiéis); os achados B1/B3/B4 da revisão do
+sidechat foram corrigidos na fatia 13 (B2 na fatia 18) e o sidechat
+permanece `[x]` — **47 `[x]`, 17 `[~]`, 0 `[ ]`**. Contagem por checkboxes das seções de área mais os
 sub-itens nomeados desta seção, cada item uma vez, atribuído à parte
 de origem (o sidechat conta uma só vez, na B.11). B8#9 e o sidechat voltaram a `[~]`
 pela revisão do Duet de 14:25 UTC (dependem das DECISÃOs nº 6–10,
@@ -692,8 +697,12 @@ são trabalho da B.11:
   `sidechat-*`/`passivity-*` refeitos nos shims do porte com os
   núcleos Bend espelhados em JS puro, detach em segunda janela
   Tauri dedicada e pares de capturas 1.5.3 × porte nos dois
-  temas (DECISÃOs nº 21–29 do `RESULTADO-B11-FATIA5.md`).
-- Nº 2 da fatia 17 — normalização do estado do app — **[~]** (resposta
+  temas (DECISÃOs nº 21–29 do `RESULTADO-B11-FATIA5.md`). Correção dos
+  achados B1–B4 da revisão somente-leitura (B2 na fatia 18; B1/B3/B4
+  na fatia 13): autorização `.xopp` no restore do curso, admissão do
+  `.xopp` decidida no JS e janela solta `400 × altura da área útil`
+  nos dois temas (`tauri/capturas/par-fatia13-solta-{claro,escuro}.png`).
+- Nº 2 da fatia 17 — normalização do estado do app — **[x]** (resposta
   do Duet 18:30 UTC, aceita com condição): o diferencial tear da fatia
   18 provou divergência do save/load do porte contra `oldSave`/`oldLoad`
   fiéis (10/10 propriedades): sem clamp, coerção ou default nos dois
@@ -703,7 +712,9 @@ são trabalho da B.11:
   `ESTADO-CRU` em `tauri/RESULTADO-B11-FATIA18-TEAR.md`; o
   `casca_gravar_estado` do Rust só valida JSON ≤ 1 MB). Correção na
   fatia 13: normalização no save/load dos shims com a semântica de
-  `state.core`; o diferencial do tear é a regressão. Dono: fatia 13.
+  `state.core` (`tauri/casca-real/estado-shim.mjs`); a regressão é o
+  diferencial do tear (`tauri/tests/tear-estado.test.mjs`, 0
+  divergências contra `oldSave`/`oldLoad` fiéis) e fecha o item.
 - Nº 3 da fatia 17 — espaços livres/material PDF — **[~]** (resposta
   do Duet 18:30 UTC, aceita com condição): o porte não tem host de
   espaços livres — `wireBootHosts` nunca é chamado e nenhum shim
