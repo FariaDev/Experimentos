@@ -51,11 +51,19 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
 ## Subagente ativo
 
-- B.6 (config/i18n/setup): task `6a38502e-13a9-4d6b-a2c4-f0f02a243cb0`,
-  a partir de `8df9e15` (worktree própria). Escopo: tela de
-  Configurações inteira real, setup de primeira abertura funcional,
-  en completo com troca em tela, diálogo nativo no Abrir PDF, título
-  da janela com a matéria; lado a lado, RESULTADO-B6.md.
+- (nenhum neste instante; B.7 é lançado logo após o MARCO da B.6.)
+- B.6 config/i18n/setup: MESCLADA (a8d53a4, merge 12626e3):
+  Configurações inteira real sobre config.json isolado, setup virgem
+  funcional dos dois lados, en completo pt→en→pt, diálogo nativo no
+  Abrir PDF (fecha B.2 nº 1), título sincronizado (fecha B.2 nº 6 no
+  título), cofre Keychain por FFI (fecha B.3 nº 14 no comando);
+  9 DECISÃOs no RESULTADO-B6.md. Agente 79/79+18/1ignored+8/8+3/3;
+  orquestrador no merge: 79/79, 18 passed+1 ignored, 8/8, 3/3.
+- CI run 6 (48705639448): implementation windows/linux/macos SUCCESS
+  com artefatos dos três SOs (15.227.316 / 102.788.187 / 16.175.696 B).
+  Correções que fecharam o macOS: CRLF do gerador (5dcb4ea), rótulo
+  macos-15 (de5d77c), export da identidade resolvida (5ba6c0f) e
+  .dmg diagnóstico no regime ad-hoc (0a66015).
 
 ## Próximos passos (Etapa B, na ordem do inventário)
 
