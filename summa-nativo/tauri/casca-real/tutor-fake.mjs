@@ -289,6 +289,10 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
   const pecasFerramentas = new Map();
   /** @type {Map<string, Record<string, unknown>>} permissões ainda sem recusa */
   const permissoes = new Map();
+  /* B.10 (adendo B8c): o turno cuja permissão o host auto-recusou morre com
+     o texto do catálogo (`opencode.permission.refused`), não com o erro
+     genérico de sessão — o texto visível fiel. */
+  let permissaoRecusadaNoTurno = false;
   /** @type {Array<[string, Record<string, unknown>]>} */
   const fila = [];
   /** @type {{reason: string, texto: string, resolver: (texto: string) => void, rejeitar: (erro: Error) => void} | null} */
@@ -356,6 +360,7 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
     fecharPartes();
     cancelarPermissoesPendentes();
     aberto = false;
+    permissaoRecusadaNoTurno = false;
     emitirPi({type: 'agent_settled', cancelled: fim.cancelled === true, isError: fim.isError === true, uncertain: fim.uncertain === true});
   }
 
@@ -407,6 +412,7 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
     const id = String(dados.id || '');
     if (!id || permissoes.has(id)) return;
     permissoes.set(id, dados);
+    permissaoRecusadaNoTurno = true;
     aoRecusarPermissao(id, dados);
     permissoes.delete(id);
     emitirPi({type: 'desk_warn', code: 'OPENCODE_PERMISSION_REFUSED', message: MSG_PERMISSAO_RECUSADA});
@@ -533,7 +539,11 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
     if (tipo === 'session.execution.interrupted') return liquidar({cancelled: true});
     if (tipo === 'session.execution.failed' || tipo === 'session.error' || tipo === 'session.step.failed') {
       if (aberto) {
-        emitirPi({type: 'desk_error', message: 'O tutor não conseguiu concluir a resposta.', fatal: false});
+        emitirPi({
+          type: 'desk_error',
+          message: permissaoRecusadaNoTurno ? MSG_PERMISSAO_RECUSADA : 'O tutor não conseguiu concluir a resposta.',
+          fatal: false,
+        });
       }
       return liquidar({isError: true});
     }
@@ -555,6 +565,7 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
       runId = String(novoRunId || '');
       aberto = true;
       bloqueado = false;
+      permissaoRecusadaNoTurno = false;
       emitirPi({type: 'agent_start'});
       while (fila.length) {
         const [tipo, dados] = /** @type {[string, Record<string, unknown>]} */ (fila.shift());

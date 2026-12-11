@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-87bsq5cyuLD8HShiQZBZ/tSRgWRYNwaz79McYkGQNMU=' 'wasm-unsafe-eval' 'sha256-87bsq5cyuLD8HShiQZBZ/tSRgWRYNwaz79McYkGQNMU=' 'sha256-87bsq5cyuLD8HShiQZBZ/tSRgWRYNwaz79McYkGQNMU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MsaDdcm6G9OofEqzm7nlO/+OBc6dtonMezD2B7/08bo=' 'wasm-unsafe-eval' 'sha256-MsaDdcm6G9OofEqzm7nlO/+OBc6dtonMezD2B7/08bo=' 'sha256-MsaDdcm6G9OofEqzm7nlO/+OBc6dtonMezD2B7/08bo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -1456,6 +1456,10 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
   const pecasFerramentas = new Map();
   /** @type {Map<string, Record<string, unknown>>} permissões ainda sem recusa */
   const permissoes = new Map();
+  /* B.10 (adendo B8c): o turno cuja permissão o host auto-recusou morre com
+     o texto do catálogo (`opencode.permission.refused`), não com o erro
+     genérico de sessão — o texto visível fiel. */
+  let permissaoRecusadaNoTurno = false;
   /** @type {Array<[string, Record<string, unknown>]>} */
   const fila = [];
   /** @type {{reason: string, texto: string, resolver: (texto: string) => void, rejeitar: (erro: Error) => void} | null} */
@@ -1523,6 +1527,7 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
     fecharPartes();
     cancelarPermissoesPendentes();
     aberto = false;
+    permissaoRecusadaNoTurno = false;
     emitirPi({type: 'agent_settled', cancelled: fim.cancelled === true, isError: fim.isError === true, uncertain: fim.uncertain === true});
   }
 
@@ -1574,6 +1579,7 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
     const id = String(dados.id || '');
     if (!id || permissoes.has(id)) return;
     permissoes.set(id, dados);
+    permissaoRecusadaNoTurno = true;
     aoRecusarPermissao(id, dados);
     permissoes.delete(id);
     emitirPi({type: 'desk_warn', code: 'OPENCODE_PERMISSION_REFUSED', message: MSG_PERMISSAO_RECUSADA});
@@ -1700,7 +1706,11 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
     if (tipo === 'session.execution.interrupted') return liquidar({cancelled: true});
     if (tipo === 'session.execution.failed' || tipo === 'session.error' || tipo === 'session.step.failed') {
       if (aberto) {
-        emitirPi({type: 'desk_error', message: 'O tutor não conseguiu concluir a resposta.', fatal: false});
+        emitirPi({
+          type: 'desk_error',
+          message: permissaoRecusadaNoTurno ? MSG_PERMISSAO_RECUSADA : 'O tutor não conseguiu concluir a resposta.',
+          fatal: false,
+        });
       }
       return liquidar({isError: true});
     }
@@ -1722,6 +1732,7 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
       runId = String(novoRunId || '');
       aberto = true;
       bloqueado = false;
+      permissaoRecusadaNoTurno = false;
       emitirPi({type: 'agent_start'});
       while (fila.length) {
         const [tipo, dados] = /** @type {[string, Record<string, unknown>]} */ (fila.shift());
@@ -2527,6 +2538,7 @@ function criarMetodosGgbQuadro(deps) {
  *   lerGlobalSalvo: () => boolean,
  *   gravarGlobal: (ligado: boolean) => Promise<void>,
  *   capturaDisponivel: () => boolean,
+ *   idioma?: () => (string | null),
  * }} DepsConferir
  */
 
@@ -2534,6 +2546,36 @@ function criarMetodosGgbQuadro(deps) {
 const ERRO_PERMISSAO_CONFERIR = 'Autorize Gravação de Tela para a Summa em Ajustes > Privacidade e Segurança > Gravação de Tela. Depois reabra o aplicativo.';
 const ERRO_NAO_PNG_CONFERIR = 'A captura não produziu uma imagem PNG válida.';
 const ERRO_LISTA_CONFERIR = 'Não foi possível listar as janelas abertas.';
+const ERRO_JANELA_SUMIU_CONFERIR = 'Essa janela não está mais aberta. Atualize a lista e escolha de novo.';
+/* Adendo B5#7: os mesmos textos no catálogo EN fiel (`err.capture.*` /
+   `err.conferir.*` do `en.json` da 1.5.3); o Rust do Conferir tem o
+   espelho (`TextosConferir`), escolhido pelo mesmo `uiLanguage`. */
+const ERRO_PERMISSAO_CONFERIR_EN = 'Allow Screen Recording for Summa in System Settings > Privacy & Security > Screen Recording. Then reopen the app.';
+const ERRO_NAO_PNG_CONFERIR_EN = 'The capture did not produce a valid PNG image.';
+const ERRO_LISTA_CONFERIR_EN = 'Could not list the open windows.';
+const ERRO_JANELA_SUMIU_CONFERIR_EN = 'That window is no longer open. Refresh the list and pick again.';
+
+/**
+ * Os textos de erro no idioma da sessão (`en` → catálogo EN; o resto,
+ * o PT fiel).
+ * @param {() => (string | null)} [idioma]
+ */
+function textosConferir(idioma) {
+  if (idioma?.() === 'en') {
+    return {
+      permissao: ERRO_PERMISSAO_CONFERIR_EN,
+      naoPng: ERRO_NAO_PNG_CONFERIR_EN,
+      lista: ERRO_LISTA_CONFERIR_EN,
+      janelaSumiu: ERRO_JANELA_SUMIU_CONFERIR_EN,
+    };
+  }
+  return {
+    permissao: ERRO_PERMISSAO_CONFERIR,
+    naoPng: ERRO_NAO_PNG_CONFERIR,
+    lista: ERRO_LISTA_CONFERIR,
+    janelaSumiu: ERRO_JANELA_SUMIU_CONFERIR,
+  };
+}
 /** O atalho do host fiel (`conferir-global-shortcut.cjs`). */
 const ACELERADOR_CONFERIR_GLOBAL = 'CommandOrControl+Shift+C';
 /** Comprimento máximo do nome do programa escolhido (`MAX_APP` do host). */
@@ -2710,8 +2752,8 @@ function criarMetodosConferir(deps) {
     const listagem = /** @type {{permission?: unknown, windows?: unknown[]} | null} */ (
       await invoke('casca_capturar_listar')
     );
-    if (!listagem || typeof listagem !== 'object') throw Error(ERRO_LISTA_CONFERIR);
-    if (!listagem.permission) throw Error(ERRO_PERMISSAO_CONFERIR);
+    if (!listagem || typeof listagem !== 'object') throw Error(textosConferir(deps.idioma).lista);
+    if (!listagem.permission) throw Error(textosConferir(deps.idioma).permissao);
     const cruas = (Array.isArray(listagem.windows) ? listagem.windows : []).map((janela) => {
       const registro = /** @type {Record<string, unknown>} */ (janela && typeof janela === 'object' ? janela : {});
       return {
@@ -2734,7 +2776,7 @@ function criarMetodosConferir(deps) {
   const capturarJanela = async (id) => {
     const dataUrl = await invoke('casca_capturar_janela', {id: Number(id)});
     if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/png;base64,')) {
-      throw Error(ERRO_NAO_PNG_CONFERIR);
+      throw Error(textosConferir(deps.idioma).naoPng);
     }
     return dataUrl;
   };
@@ -2788,7 +2830,7 @@ function criarMetodosConferir(deps) {
       const {cruas, fatos} = await listarMundo();
       const alvo = janelasElegiveisConferir(fatos).find((fato) => fato.id === String(pedido.id ?? ''));
       if (!alvo) {
-        throw Error('Aquela janela não está mais aberta. Atualize a lista e escolha de novo.');
+        throw Error(textosConferir(deps.idioma).janelaSumiu);
       }
       const dataUrl = await capturarJanela(alvo.id);
       const escolha = {app: nomeExibicaoConferir(alvo.app, alvo.key), key: alvo.key};
@@ -5131,15 +5173,31 @@ function criarMetodosLivros(deps) {
     return `${id}:${pagina}:pt-BR`;
   }
 
+  /* Adendo B7b (#519 fiel, secao-quiz.cjs): loja ilegível/corrompida é
+     renomeada para `.bak` (conteúdo preservado) e a leitura recomeça do
+     vazio, com aviso no retorno observável — nunca silenciosamente. */
+  async function lerQuizFeitas(id) {
+    const bruto = await invoke('casca_livro_ler', {id, nome: 'quiz-secoes.json'});
+    if (bruto == null || bruto === '') return {feitas: {}, recuperado: false};
+    try {
+      const valor = JSON.parse(bruto);
+      if (valor && typeof valor === 'object' && !Array.isArray(valor)) {
+        return {feitas: valor, recuperado: false};
+      }
+    } catch { /* cai no .bak abaixo */ }
+    await invoke('casca_livro_bak', {id, nome: 'quiz-secoes.json'});
+    return {feitas: {}, recuperado: true};
+  }
+
   async function livrosQuizAbrir(id, pagina) {
     if (!Number.isSafeInteger(pagina) || pagina < 1) throw new Error('livros: seção inválida');
     const livro = await prepararLivro(id);
     const indice = livro.indice;
     if (pagina > indice.paginas) throw new Error('livros: seção inválida');
-    const feitas = (await lerJsonLivro(id, 'quiz-secoes.json', null)) || {};
+    const {feitas, recuperado} = await lerQuizFeitas(id);
     if (feitas[pagina] === true) return null;
     const contexto = trechoSecao(indice, pagina);
-    const extras = {};
+    const extras = recuperado ? {recuperado: true} : {};
     if (!contexto) {
       return indice.secoes.some((s) => s.pagina === pagina) && !indice.paginasRespostas.includes(pagina)
         ? {falha: {tipo: 'curto'}, ...extras}
@@ -5197,7 +5255,7 @@ function criarMetodosLivros(deps) {
     const entrada = perguntasQuiz.get(key);
     const resultado = entrada ? await entrada.pedido : null;
     const card = resultado?.card;
-    const feitas = (await lerJsonLivro(id, 'quiz-secoes.json', {})) || {};
+    const {feitas, recuperado} = await lerQuizFeitas(id);
     const contexto = trechoSecao(livro.indice, pagina);
     if (!card || !contexto || feitas[pagina]) return null;
     if (entrada?.assinatura !== `${contexto.titulo}\u0000${contexto.texto}`) {
@@ -5207,7 +5265,7 @@ function criarMetodosLivros(deps) {
     const retorno = await concluirQuizOuProva({id, indice: livro.indice, card, pedidoFim: contexto.fim, opcao});
     await gravarJsonLivro(id, 'quiz-secoes.json', {...feitas, [pagina]: true});
     perguntasQuiz.delete(key);
-    return retorno;
+    return recuperado ? {...retorno, recuperado: true} : retorno;
   }
 
   async function livrosQuizDispensar(id, pagina) {
@@ -6015,10 +6073,20 @@ function criarMetodosEstudo(deps) {
     const desloc = deps.fusoHorario ? deps.fusoHorario() : new Date().getTimezoneOffset();
     return diaDe(Math.floor(Math.max(0, at) / 1000), {offsetMinutes: Math.abs(desloc), west: desloc > 0});
   };
-  const estavelId = (item) => sha1Hex([
-    item.question, item.attempt, item.difficulty, item.errorKind,
-    item.ref.name, item.ref.page, item.ref.path, item.ref.exercise || '',
-  ].join('\u0000')).slice(0, 16);
+  /* B.10 (adendo B7a): a identidade fiel é `sha1(keySource(pergunta, nome,
+     página, caminho, exercício))` do núcleo gerado. A junção anterior
+     (com tentativa/dificuldade na chave) gerava ids que a 1.5.3 não
+     reconhecia — o sync dela recriava os itens como vencendo hoje, e os
+     dois lados mostravam contagens diferentes do mesmo runtime. */
+  const estavelId = (/** @type {any} */ item) => {
+    const fonte = typeof scheduleCore.keySource === 'function'
+      ? String(scheduleCore.keySource(
+        item.question, item.ref.name, Number(item.ref.page) || 0,
+        item.ref.path, item.ref.exercise || '',
+      ))
+      : [item.question, item.ref.name, item.ref.page, item.ref.path, item.ref.exercise || ''].join('\u0000');
+    return sha1Hex(fonte).slice(0, 16);
+  };
 
   function normalizarRefAgenda(raw, nomePadrao) {
     const ref = ehObjetoB7(raw) ? raw : {};
@@ -8828,6 +8896,19 @@ function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, registra
   };
 }
 
+/**
+ * O próximo passo do harness de rolagem (B.10, destino B.2 nº 7): anda
+ * `fracao` da altura visível por vez até o fim do contêiner do leitor.
+ * @param {{scrollTop: number, scrollHeight: number, clientHeight: number}} medicao
+ * @param {number} [fracao]
+ * @returns {number | null} o próximo `scrollTop`, ou null no fim
+ */
+function proximoPassoRolagem(medicao, fracao = 0.9) {
+  const maximo = Math.max(0, medicao.scrollHeight - medicao.clientHeight);
+  if (medicao.scrollTop >= maximo) return null;
+  return Math.min(maximo, medicao.scrollTop + medicao.clientHeight * fracao);
+}
+
 /* Shim de boot (B.1) + leitor real (B.2) + tutor fake (B.3) + Conferir (B.5): cobre o boot
    da casca, o subconjunto desk.* do leitor de PDF (readPDF, openPDF,
    pdfPageLabelsGet/Save, courseLibrary) e, só com SUMMA_NATIVO_TUTOR_FAKE=1,
@@ -8848,6 +8929,12 @@ const temaEstado = temaParam === 'escuro' ? 'dark' : temaParam === 'claro' ? 'li
 const chamadas = [];
 /** @type {Record<string, ((dado: any) => void)[]>} */
 const ouvintes = {};
+/* B.10: o flush ao fechar (`onSaveFlush` fiel) e o watchdog de save
+   (`onDeskSaveStuck` fiel, que avisa após 3 falhas seguidas). */
+const ouvintesSaveFlush = [];
+let falhasSaveSeguidas = 0;
+let avisoSaveStuckAtivo = false;
+let fechamentoEmCurso = false;
 
 /** @param {string} nome @param {unknown} detalhe */
 function registrarChamada(nome, detalhe) {
@@ -9344,6 +9431,7 @@ const {quadroGuardado: _quadroGuardadoB4, ...metodosGgbQuadro} = criarMetodosGgb
 const metodosConferir = criarMetodosConferir({
   invoke,
   registrarReal,
+  idioma: () => idioma,
   lerEscolha: () => estadoEmMemoria.conferirApp ?? null,
   gravarEscolha: async (escolha) => {
     const anterior = estadoEmMemoria.conferirApp;
@@ -9773,6 +9861,127 @@ async function enriquecerB7(dados) {
 }
 
 /** @type {any} */
+/* B.10: as pontes do atualizador de produção para o painel fiel do Sobre
+   (`update-host.cjs` + `about-update.mjs` da 1.5.3). O check guarda o
+   resultado no Rust; o progresso vem pelo evento `casca-update-progress`. */
+async function checarAtualizacao() {
+  try {
+    const r = await invoke('verificar_atualizacao');
+    if (r?.disponivel) {
+      dispararOuvintes('onUpdateAvailable', {version: r.versao, status: 'update'});
+      return {status: 'update', version: r.versao, notes: r.notas ?? null, current: r.versaoAtual, checkedAt: Date.now()};
+    }
+    return {status: 'current', version: '', current: r?.versaoAtual ?? '', checkedAt: Date.now()};
+  } catch (erro) {
+    return {status: 'error', reason: String(erro)};
+  }
+}
+
+/** O check do boot (`scheduleUpdateCheck` fiel), só com o env do harness. */
+async function verificarAtualizacaoCasca() {
+  const resultado = await checarAtualizacao();
+  registrarReal('updateCheckBoot', `status=${resultado.status} versao=${resultado.version ?? ''}`);
+}
+
+/** O `casca-save-flush` fiel: roda os flushs da UI (com teto de 3 s para um
+ * ouvinte travado não prender a janela aberta) e só então fecha. */
+async function descarregarEFechar() {
+  if (fechamentoEmCurso) return;
+  fechamentoEmCurso = true;
+  registrarReal('casca-save-flush', `ouvintes=${ouvintesSaveFlush.length}`);
+  const flush = Promise.allSettled(
+    ouvintesSaveFlush.map((fn) => Promise.resolve().then(() => fn())),
+  );
+  await Promise.race([flush, new Promise((resolver) => setTimeout(resolver, 3000))]);
+  try {
+    await invoke('casca_fechar_janela');
+  } catch (erro) {
+    registrarChamada('casca-fechar-janela', `falha ao fechar após o flush: ${erro}`);
+  }
+}
+
+/** Inventário do DOM do leitor para o log quando a sonda não acha o
+ * contêiner: título + descritores únicos (id/classe, filhos, altura
+ * rolável×visível) dos elementos com pdf/page/vista/folha no nome.
+ * Emitido em pedaços ≤140 chars porque registrarReal corta em 160.
+ * É o diagnóstico permanente do caminho de falha da rolagem. */
+function inventariarDomLeitor() {
+  const vistos = new Map();
+  for (const el of document.querySelectorAll('*')) {
+    const rotulo = `${el.id ? `#${el.id}` : ''}.${String(el.className || '').trim().split(/\s+/).join('.')}`;
+    if (!/pdf|page|vista|folha/i.test(rotulo)) continue;
+    if (!vistos.has(rotulo)) {
+      vistos.set(rotulo, `${rotulo}[filhos=${el.children.length},scroll=${el.scrollHeight}x${el.clientHeight}]`);
+    }
+    if (vistos.size >= 24) break;
+  }
+  const texto = `titulo=${JSON.stringify(document.title)} ${[...vistos.values()].join(' ')}`;
+  for (let i = 0, n = 0; i < texto.length; i += 140, n++) {
+    registrarReal(`rolagemDom${n}`, texto.slice(i, i + 140));
+  }
+}
+
+/** Contêiner rolável do leitor presente no DOM agora: elemento com
+ * pdf/page/vista/folha/leitor no nome, rolar mais alto que a janela
+ * visível e com canvases de página dentro; o de maior altura rolável.
+ * Derivado do inventário do DOM (não de um seletor chutado): a mesa tem
+ * três leitores (livro, estudo livre, curso) com contêineres distintos. */
+function acharConteinerRolagem() {
+  let melhor = null;
+  for (const el of document.querySelectorAll('*')) {
+    const rotulo = `${el.id} ${String(el.className || '')}`;
+    if (!/pdf|page|vista|folha|leitor/i.test(rotulo)) continue;
+    if (el.scrollHeight <= el.clientHeight + 20) continue;
+    if (el.querySelectorAll('canvas').length === 0) continue;
+    if (!melhor || el.scrollHeight > melhor.scrollHeight) melhor = el;
+  }
+  return melhor;
+}
+
+/** B.10 (destino B.2 nº 7): o harness dirige o scroll real do leitor da
+ * casca e emite o `rolagem_fim` da medição, em vez de o harness inventar
+ * o fim. A mesa tem três leitores com contêineres distintos (livro:
+ * `.livros-vista`; estudo livre: `#free-pdf-form .pdf-view-scroll`;
+ * curso: o painel de estudo) — acharConteinerRolagem escolhe pelo DOM
+ * presente. Espera páginas renderizadas e altura rolável: antes da
+ * primeira página não há scroll real. */
+async function dirigirRolagemCasca() {
+  let config = null;
+  try {
+    config = await lerConfigCasca();
+  } catch {
+    return;
+  }
+  if (!(config?.rolarCasca ?? config?.rolar_casca)) return;
+  const inicio = Date.now();
+  let conteiner = null;
+  while (!conteiner && Date.now() - inicio < 60000) {
+    conteiner = acharConteinerRolagem();
+    if (!conteiner) await new Promise((resolver) => setTimeout(resolver, 300));
+  }
+  if (!conteiner) {
+    registrarReal('rolagemCasca', 'sem contêiner rolável com páginas em 60s; rolagem_fim não emitido; inventário do DOM a seguir');
+    inventariarDomLeitor();
+    return;
+  }
+  let passos = 0;
+  while (passos < 80) {
+    const proximo = proximoPassoRolagem(conteiner);
+    if (proximo === null) break;
+    conteiner.scrollTop = proximo;
+    passos += 1;
+    await new Promise((resolver) => setTimeout(resolver, 220));
+  }
+  const fim = {
+    passos,
+    scrollTop: Math.round(conteiner.scrollTop),
+    scrollHeight: conteiner.scrollHeight,
+    clientHeight: conteiner.clientHeight,
+  };
+  registrarReal('rolagemCasca', JSON.stringify(fim));
+  void invoke('emitir_evento', {evento: 'rolagem_fim', epochMs: Date.now()}).catch(() => {});
+}
+
 const deskReal = {
   initialLanguage: idioma,
   tempoEnabled: false,
@@ -9796,6 +10005,18 @@ const deskReal = {
       } catch (erro) {
         registrarChamada('pendingInit', `falha ao ler a bandeja guardada: ${erro}`);
       }
+      /* B.10: a disponibilidade de captura é estática por plataforma no
+         porte (sem o link do Ambitus); o evento fiel que liga o botão
+         Conferir dispara aqui com o valor real da config. */
+      dispararOuvintes('onCaptureAvailability', {
+        captureAvailable: !!configCasca?.capturarDisponivel,
+        windowCaptureAvailable: !!configCasca?.capturarDisponivel,
+        ambitusLinked: false,
+      });
+      registrarReal('onCaptureAvailability', `captureAvailable=${!!configCasca?.capturarDisponivel}`);
+      /* O `scheduleUpdateCheck` fiel: com o env do harness ligado, o boot
+         verifica o updater e avisa o painel quando há versão nova. */
+      if (configCasca?.atualizadorCheck) void verificarAtualizacaoCasca();
       return dados;
     } catch (erro) {
       registrarChamada('init', `falha casca_config: ${erro}`);
@@ -9904,7 +10125,23 @@ const deskReal = {
     /* O save do renderer não conhece o snapshot do GeoGebra (no host quem
        guarda é o main): um `ggbBase64` vazio não apaga o guardado. */
     if (!estadoEmMemoria.ggbBase64 && ggbGuardado) estadoEmMemoria.ggbBase64 = ggbGuardado;
-    void invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)}).catch(() => {});
+    /* B.10: o save espera a escrita de verdade (antes era fire-and-forget
+       com erro engolido) para o watchdog fiel poder avisar o travamento. */
+    try {
+      await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
+      falhasSaveSeguidas = 0;
+      if (avisoSaveStuckAtivo) {
+        avisoSaveStuckAtivo = false;
+        dispararOuvintes('onDeskSaveStuck', false);
+      }
+    } catch (erro) {
+      falhasSaveSeguidas += 1;
+      registrarChamada('save', `falha ${falhasSaveSeguidas} ao gravar o estado: ${erro}`);
+      if (falhasSaveSeguidas >= 3 && !avisoSaveStuckAtivo) {
+        avisoSaveStuckAtivo = true;
+        dispararOuvintes('onDeskSaveStuck', true);
+      }
+    }
     return undefined;
   },
   saveConfig: async () => dadosIniciais(estadoEmMemoria, null, fatosDoTutor()),
@@ -9987,7 +10224,54 @@ const deskReal = {
     return typeof fn === 'function' ? obterCartaoB7().assinarCartao(fn) : () => {};
   },
   components: async () => ({}),
-  updateStatus: async () => stubNomeado('updateStatus')(),
+  /* Atualizador de produção (B.10): as pontes do painel fiel do Sobre.
+     Cancelar/reiniciar sem download perduram como recusa nomeada — o
+     plugin não cancela o download em curso (DECISÃO B.10-D9). */
+  updateCheck: async () => {
+    const resultado = await checarAtualizacao();
+    registrarReal('updateCheck', `status=${resultado.status} versao=${resultado.version ?? ''}`);
+    return resultado;
+  },
+  updateApply: async () => {
+    try {
+      await invoke('instalar_atualizacao');
+      registrarReal('updateApply', 'ok (o app reinicia em seguida)');
+      return {ok: true};
+    } catch (erro) {
+      registrarReal('updateApply', `falha=${erro}`);
+      return {ok: false, reason: String(erro)};
+    }
+  },
+  updateResult: async () => {
+    const resultado = await invoke('atualizador_resultado').catch(() => null);
+    registrarReal('updateResult', resultado ? `status=${resultado.status}` : 'null');
+    return resultado;
+  },
+  updateProgressState: async () => {
+    const progresso = await invoke('atualizador_progresso').catch(() => null);
+    registrarReal('updateProgressState', progresso ? `status=${progresso.status}` : 'null');
+    return progresso;
+  },
+  updateOrigin: async () => {
+    registrarReal('updateOrigin', 'kind=normal (bundle do porte)');
+    return {kind: 'normal', path: '', worktree: false};
+  },
+  updateCancel: async () => {
+    registrarChamada('updateCancel', 'recusado nesta etapa: o download do updater Tauri não é cancelável (DECISÃO B.10-D9)');
+    throw new Error('Não dá para cancelar o download agora: o atualizador reinicia a instalação do zero.');
+  },
+  updateRestart: async () => {
+    registrarChamada('updateRestart', 'recusado nesta etapa: sem download em cena para reiniciar (DECISÃO B.10-D9)');
+    throw new Error('Não há uma instalação interrompida para retomar.');
+  },
+  onUpdateAvailable: registrarOuvinteReal('onUpdateAvailable'),
+  onUpdateProgress: registrarOuvinteReal('onUpdateProgress'),
+  onCaptureAvailability: registrarOuvinteReal('onCaptureAvailability'),
+  onDeskSaveStuck: registrarOuvinteReal('onDeskSaveStuck'),
+  onSaveFlush: (/** @type {any} */ fn) => {
+    registrarReal('onSaveFlush', 'ouvindo para o fechamento da janela (B.10)');
+    if (typeof fn === 'function') ouvintesSaveFlush.push(fn);
+  },
 };
 
 /** @returns {any} */
@@ -10001,9 +10285,12 @@ function stubPrimeiraAbertura() {
    exceção B.3 (ouvinte do turno); os quatro do GeoGebra são reais na B.4
    (pronto/carregando/quadro disparam do iframe; `onGgbOpen` fica registrado
    sem produtor — abrir o GeoGebra de fora é caminho do tutor, etapa chat). */
+/* B.10: `onCaptureAvailability`, `onUpdateAvailable` e `onUpdateProgress`
+   viraram ouvintes reais acima (produção do Rust/shim); os demais seguem
+   stubs nomeados, cada um com dono na DECISÃO B.10-D7 do RESULTADO. */
 for (const canal of [
-  'onAmbitusPage', 'onAmbitusPageThumb', 'onCaptureAvailability',
-  'onUpdateAvailable', 'onUpdateProgress', 'onOpenCodeInstallProgress',
+  'onAmbitusPage', 'onAmbitusPageThumb',
+  'onOpenCodeInstallProgress',
   'onPhoneEvent', 'onTutorMaterial', 'onSidechatEvent',
   'onLinkConfirm', 'onLivrosProgresso',
 ]) {
@@ -10028,6 +10315,10 @@ for (const [eventoTauri, canalDesk] of [
 ]) {
   escutarEventoTauri(eventoTauri, () => dispararOuvintes(canalDesk, undefined));
 }
+/* B.10: o progresso do download do updater e o pedido de flush ao fechar
+   chegam do Rust pelos mesmos canais de evento do menu. */
+escutarEventoTauri('casca-update-progress', (carga) => dispararOuvintes('onUpdateProgress', carga));
+escutarEventoTauri('casca-save-flush', () => void descarregarEFechar());
 for (const canal of ['onGgbOpen', 'onGgbBoard', 'onGgbReady', 'onGgbLoading', 'onMenuCheck', 'onLivrosTutor']) {
   deskReal[canal] = registrarOuvinteReal(canal);
 }
@@ -10081,6 +10372,9 @@ escutarEventoTauri('casca-pdf-soltado', (carga) => { void tratarPdfSoltado(carga
 /* Menu nativo inicial já sincronizado no boot (o Rust instalou o padrão;
    aqui entram mapa vazio, rótulos do idioma e a flag da config). */
 void sincronizarMenuNativo();
+/* B.10: com `SUMMA_NATIVO_CASCA_ROLAR=1`, o harness dirige o scroll real
+   do leitor a partir daqui (o destino B.2 nº 7, lado testes). */
+void dirigirRolagemCasca();
 deskReal.onEvent = (/** @type {(dado: any) => void} */ fn) => {
   registrarChamada('onEvent', 'ouvindo (nunca dispara no B.1)');
   if (typeof fn === 'function') (ouvintes.onEvent ??= []).push(fn);

@@ -635,15 +635,31 @@ function criarMetodosLivros(deps) {
     return `${id}:${pagina}:pt-BR`;
   }
 
+  /* Adendo B7b (#519 fiel, secao-quiz.cjs): loja ilegível/corrompida é
+     renomeada para `.bak` (conteúdo preservado) e a leitura recomeça do
+     vazio, com aviso no retorno observável — nunca silenciosamente. */
+  async function lerQuizFeitas(id) {
+    const bruto = await invoke('casca_livro_ler', {id, nome: 'quiz-secoes.json'});
+    if (bruto == null || bruto === '') return {feitas: {}, recuperado: false};
+    try {
+      const valor = JSON.parse(bruto);
+      if (valor && typeof valor === 'object' && !Array.isArray(valor)) {
+        return {feitas: valor, recuperado: false};
+      }
+    } catch { /* cai no .bak abaixo */ }
+    await invoke('casca_livro_bak', {id, nome: 'quiz-secoes.json'});
+    return {feitas: {}, recuperado: true};
+  }
+
   async function livrosQuizAbrir(id, pagina) {
     if (!Number.isSafeInteger(pagina) || pagina < 1) throw new Error('livros: seção inválida');
     const livro = await prepararLivro(id);
     const indice = livro.indice;
     if (pagina > indice.paginas) throw new Error('livros: seção inválida');
-    const feitas = (await lerJsonLivro(id, 'quiz-secoes.json', null)) || {};
+    const {feitas, recuperado} = await lerQuizFeitas(id);
     if (feitas[pagina] === true) return null;
     const contexto = trechoSecao(indice, pagina);
-    const extras = {};
+    const extras = recuperado ? {recuperado: true} : {};
     if (!contexto) {
       return indice.secoes.some((s) => s.pagina === pagina) && !indice.paginasRespostas.includes(pagina)
         ? {falha: {tipo: 'curto'}, ...extras}
@@ -701,7 +717,7 @@ function criarMetodosLivros(deps) {
     const entrada = perguntasQuiz.get(key);
     const resultado = entrada ? await entrada.pedido : null;
     const card = resultado?.card;
-    const feitas = (await lerJsonLivro(id, 'quiz-secoes.json', {})) || {};
+    const {feitas, recuperado} = await lerQuizFeitas(id);
     const contexto = trechoSecao(livro.indice, pagina);
     if (!card || !contexto || feitas[pagina]) return null;
     if (entrada?.assinatura !== `${contexto.titulo}\u0000${contexto.texto}`) {
@@ -711,7 +727,7 @@ function criarMetodosLivros(deps) {
     const retorno = await concluirQuizOuProva({id, indice: livro.indice, card, pedidoFim: contexto.fim, opcao});
     await gravarJsonLivro(id, 'quiz-secoes.json', {...feitas, [pagina]: true});
     perguntasQuiz.delete(key);
-    return retorno;
+    return recuperado ? {...retorno, recuperado: true} : retorno;
   }
 
   async function livrosQuizDispensar(id, pagina) {

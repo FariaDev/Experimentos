@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {criarMetodosLivros} from '../casca-real/livros-shim.mjs';
-import {criarMetodosEstudo} from '../casca-real/estudo-shim.mjs';
+import {criarMetodosEstudo, sha1Hex} from '../casca-real/estudo-shim.mjs';
 import {criarMetodosCartaoAtividades, sha256HexTexto} from '../casca-real/cartao-atividades-shim.mjs';
 
 const AGORA = Date.parse('2026-12-11T12:00:00-03:00');
@@ -28,6 +28,13 @@ function criarMundo() {
       case 'casca_livros_listar': return [...new Set([...livros.keys()].map((k) => k.split('/')[0]))];
       case 'casca_livro_ler': return livros.get(`${args.id}/${args.nome}`) ?? null;
       case 'casca_livro_gravar': livros.set(`${args.id}/${args.nome}`, args.base64); return null;
+      case 'casca_livro_bak': {
+        const chave = `${args.id}/${args.nome}`;
+        if (!livros.has(chave)) return false;
+        livros.set(`${chave}.bak`, livros.get(chave));
+        livros.delete(chave);
+        return true;
+      }
       case 'casca_livro_pdf_sintetico': return b64('%PDF-fake-sintetico-b7');
       case 'casca_curso_notas_listar':
         return [...notas.entries()].map(([rel, nota]) => ({rel, title: tituloDeRel(rel), mtime: nota.mtime}));
@@ -471,4 +478,44 @@ test('atividade: prévia desconhecida e escopo velho são recusados pelo nome', 
     cartao.metodos.activityPublishPreview({scopeRef: 'escopo-velho', previaId: 'previa-b7-1'}),
     /sessão mudou/,
   );
+});
+
+/* ---- Adendo B.10: B7a id fiel da agenda, B7b .bak do quiz ---- */
+
+test('agenda (B7a): o id é sha1(keySource fiel) — a 1.5.3 reconhece o mesmo runtime', async () => {
+  const mundo = criarMundo();
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
+  const item = {
+    question: 'Derivada de x^3?', attempt: '3x^2', solution: '3x^2', difficulty: 'facil',
+    ref: {name: 'livro.pdf', page: 4, path: '/iso/livro.pdf', exercise: 'ex-7'},
+  };
+  await estudo.metodos.reviewSave({courseId: 'curso-b1', mode: 'add', item});
+  const hoje = await estudo.metodos.studyReviewToday();
+  const achado = hoje.items.find((n) => n.question === item.question);
+  assert.ok(achado, 'o item salvo está na fila de hoje');
+  /* O esperado sai dos campos normalizados do próprio item (a ref de
+     curso perde o `exercise` pela regra fiel do normalizador). */
+  const fonteFiel = nucleos.reviewschedule.keySource(
+    achado.question, achado.ref.name, achado.ref.page, achado.ref.path, achado.ref.exercise || '',
+  );
+  assert.equal(achado.id, sha1Hex(fonteFiel).slice(0, 16));
+  /* A junção antiga (com tentativa/dificuldade) NÃO pode coincidir. */
+  const fonteAntiga = [achado.question, achado.attempt, achado.difficulty, '',
+    achado.ref.name, achado.ref.page, achado.ref.path, achado.ref.exercise || ''].join('\u0000');
+  assert.notEqual(achado.id, sha1Hex(fonteAntiga).slice(0, 16));
+});
+
+test('quiz (B7b): loja corrompida vira .bak com o conteúdo e recomeça vazia com aviso', async () => {
+  const mundo = criarMundo();
+  const {livros: [resumo]} = await criarMetodosLivros(depsLivros(mundo)).metodos.livrosListar();
+  const chave = `${resumo.id}/quiz-secoes.json`;
+  mundo.livros.set(chave, '{corrompido');
+  const livros = criarMetodosLivros(depsLivros(mundo));
+  const quiz = await livros.metodos.livrosQuizAbrir(resumo.id, 1);
+  assert.equal(quiz.recuperado, true, 'o aviso de recuperação é observável na abertura');
+  assert.equal(quiz.question, 'Quanto é 2+2?', 'depois do .bak o quiz abre do vazio');
+  assert.equal(mundo.livros.get(`${chave}.bak`), '{corrompido', 'o .bak preserva o conteúdo');
+  assert.equal(mundo.livros.has(chave), false, 'o corrompido saiu do caminho');
+  const deNovo = await criarMetodosLivros(depsLivros(mundo)).metodos.livrosQuizAbrir(resumo.id, 2);
+  assert.equal(deNovo.recuperado, undefined, 'sem corrupção, sem aviso');
 });

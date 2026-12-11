@@ -219,3 +219,55 @@ test('a decisão do shim é a decisão do Bend nos mesmos casos', () => {
       `caso ${JSON.stringify(cruas.map((c) => c.app))} escolha=${JSON.stringify(escolha)}`);
   }
 });
+
+/* Adendo B5#7: os textos de erro do Conferir seguem o idioma da sessão. */
+test('conferir (B5#7): com idioma en, permissão e janela sumida saem no catálogo EN fiel', async () => {
+  const semPermissao = criarMetodosConferir({
+    invoke: async () => ({permission: false, windows: []}),
+    registrarReal: () => {},
+    lerEscolha: () => null,
+    gravarEscolha: async () => {},
+    lerGlobalSalvo: () => false,
+    gravarGlobal: async () => {},
+    capturaDisponivel: () => true,
+    idioma: () => 'en',
+  });
+  await assert.rejects(
+    semPermissao.captureChoose({id: 2}),
+    /Allow Screen Recording for Summa in System Settings/,
+  );
+  const conferirEn = criarMetodosConferir({
+    invoke: async (comando) => {
+      if (comando === 'casca_capturar_listar') {
+        return {permission: true, windows: [janela({id: 2, app: 'Xournal++'})]};
+      }
+      return PNG_FAKE;
+    },
+    registrarReal: () => {},
+    lerEscolha: () => null,
+    gravarEscolha: async () => {},
+    lerGlobalSalvo: () => false,
+    gravarGlobal: async () => {},
+    capturaDisponivel: () => true,
+    idioma: () => 'en',
+  });
+  await assert.rejects(
+    conferirEn.captureChoose({id: 999}),
+    /That window is no longer open\. Refresh the list and pick again\./,
+  );
+  /* PT segue o catálogo pt-BR fiel (o teste antigo já cobria o texto). */
+  const conferirPt = criarMetodosConferir({
+    invoke: async () => ({permission: false, windows: []}),
+    registrarReal: () => {},
+    lerEscolha: () => null,
+    gravarEscolha: async () => {},
+    lerGlobalSalvo: () => false,
+    gravarGlobal: async () => {},
+    capturaDisponivel: () => true,
+    idioma: () => 'pt-BR',
+  });
+  await assert.rejects(
+    conferirPt.captureChoose({id: 2}),
+    /Autorize Gravação de Tela para a Summa/,
+  );
+});

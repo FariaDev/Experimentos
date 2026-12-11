@@ -145,6 +145,7 @@ async function main() {
         tema: temaFinal,
         versaoApp,
         atualizador: estadoAtualizador,
+        atualizadorBuild: config.atualizadorBuild ?? 'nenhum',
         chatFormulas: bolhaChat.querySelectorAll('.katex').length,
         chatTrechoFinal: (bolhaChat.textContent ?? '').includes('cada bloco fecha sozinho'),
         ggbPronto: ggbBruto,
