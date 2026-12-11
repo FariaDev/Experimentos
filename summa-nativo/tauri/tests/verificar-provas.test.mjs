@@ -1,0 +1,82 @@
+// @ts-check
+/* Regressão da fatia 17 (B.11): o verificador de provas Bend espelha o
+   `core/proof.mjs` fiel — varredura anti-escape reprova antes do bend,
+   artefato sem fonte vendored reprova, bend ausente pula com 0 e o
+   status do bend atravessa. Bend falso com nome, nada de toolchain
+   real dentro do `npm test` (a prova de verdade é o `test:proof`). */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {chmodSync, mkdirSync, mkdtempSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const VERIFICADOR = path.join(RAIZ, 'scripts', 'verificar-provas-bend.mjs');
+
+/** Cenário mínimo: provasDir com PROOF.bend e generatedDir vazio. */
+function cenario() {
+  const provas = mkdtempSync(path.join(tmpdir(), 'provas-bend-'));
+  const generated = mkdtempSync(path.join(tmpdir(), 'provas-generated-'));
+  writeFileSync(path.join(provas, 'PROOF.bend'), 'import Base\n');
+  return {provas, generated};
+}
+
+/** @param {{provas: string, generated: string}} c @param {Record<string, string>} env */
+function rodar(c, env = {}) {
+  return spawnSync(process.execPath, [VERIFICADOR, c.provas, c.generated], {
+    encoding: 'utf8',
+    env: {...process.env, BEND_BIN: '/inexistente/bend-fatia17', ...env},
+  });
+}
+
+/**
+ * Bend falso nomeado: imprime a linha de sucesso do bend real ou sai
+ * com `codigo`, para o status atravessar o verificador.
+ * @param {number} codigo
+ */
+function bendFake(codigo) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'bend-fake-'));
+  const caminho = path.join(dir, 'bend-fake-fatia17.sh');
+  writeFileSync(caminho, codigo === 0 ? '#!/bin/sh\necho "ALL PROOFS CHECK"\n' : `#!/bin/sh\nexit ${codigo}\n`);
+  chmodSync(caminho, 0o755);
+  return caminho;
+}
+
+test('provas: escape @unsafe reprova mesmo sem bend', () => {
+  const c = cenario();
+  writeFileSync(path.join(c.provas, 'modulo.bend'), 'def main = @unsafe (1)\n');
+  const r = rodar(c);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /escape do verificador/);
+  assert.match(r.stderr, /modulo\.bend:1 \[@unsafe\]/);
+});
+
+test('provas: artefato carregado sem fonte vendored reprova', () => {
+  const c = cenario();
+  writeFileSync(path.join(c.generated, 'orfao.core.js'), 'export const x = 1;\n');
+  const r = rodar(c);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /sem fonte Bend vendored: orfao/);
+});
+
+test('provas: bend ausente pula com 0, como o proof.mjs fiel', () => {
+  const r = rodar(cenario());
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /bend não encontrado; provas ignoradas/);
+});
+
+// O bend falso é um script shell: no Windows ele não executa como binário.
+const soNaoWindows = process.platform === 'win32' ? {skip: 'bend falso em shell não roda no Windows'} : {};
+
+test('provas: bend verde sai 0 e bend vermelho atravessa o status', soNaoWindows, () => {
+  const verde = rodar(cenario(), {BEND_BIN: bendFake(0)});
+  assert.equal(verde.status, 0, verde.stderr);
+  assert.match(verde.stdout, /ALL PROOFS CHECK/);
+  assert.match(verde.stdout, /test:proof: ok/);
+
+  const vermelho = rodar(cenario(), {BEND_BIN: bendFake(3)});
+  assert.equal(vermelho.status, 3);
+  assert.match(vermelho.stderr, /PROOF\.bend falhou/);
+});
