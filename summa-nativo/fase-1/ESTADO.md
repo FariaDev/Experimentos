@@ -573,3 +573,8 @@ até a resposta dele.
   (`e8c9f68`, run 48898140784) criado às 20:28 BRT, ainda
   `in_progress` na última conferência — registrar só no terminal,
   por job.
+- 20:36 BRT: CI do head das evidências (`e8c9f68`) terminal —
+  run 48898140784 completed success nos três jobs (windows, linux,
+  macos conferidos por job). Commits `a3baf9e` (B-slice, run
+  48896611751) e `6de7e02` (fatia 13, run 48895308358) também
+  completed success ×3.
