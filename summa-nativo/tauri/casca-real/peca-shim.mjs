@@ -200,6 +200,15 @@ export function montarLibRoteiro() {
       jsonSize: tamanhoJsonPeca, maxStateBytes: 16384
     });
   };
+  /* Análise headless do executor (fatia 12): o CSP da casca bloqueia a
+     avaliação de string da janela principal — como a janela oculta da
+     fiel, a gravação dupla roda no documento sandboxado da atividade. */
+  window.__summaAnalisarRoteiro = (def, entradas) => {
+    const elementos = estruturas(def.textos);
+    const stage = palco();
+    const gravar = gravador(elementos, stage.medidas, def.textos);
+    return inspecionar(gravar, stage.medirArvore, def.textos, elementos.mensagem).analisar(def, entradas);
+  };
 })();`;
   return libRoteiroCache;
 }
@@ -240,6 +249,47 @@ export function montarCorpoPeca(peca, idioma) {
   const mount = `window.summaQuadroRoteiro(JSON.parse(${args}), (\n${roteiro}\n), ${JSON.stringify(textos)});`;
   const abre = '<scr' + 'ipt>'; const fecha = '</scr' + 'ipt>';
   return `<div id="mesa-activity-root">${marcarRoteiro(textos)}</div>\n${abre}${escaparScriptPeca(montarLibRoteiro())}${fecha}\n${abre}${escaparScriptPeca(mount)}${fecha}`;
+}
+
+/**
+ * Corpo do documento de análise headless: lib inline + corredor que grava o
+ * roteiro duas vezes (literal, sem eval) e devolve o resultado por
+ * postMessage. Espelho da janela oculta de `activity-preview.cjs` para
+ * quando o CSP da casca bloqueia o `new Function` local.
+ */
+export function montarCorpoAnalisePeca(peca, entradasBrutas, idioma) {
+  const abre = '<scr' + 'ipt>'; const fecha = '</scr' + 'ipt>';
+  const {lib, corredor} = partesAnalisePeca(peca, entradasBrutas, idioma);
+  return `${abre}${escaparScriptPeca(lib)}${fecha}\n${abre}${escaparScriptPeca(corredor)}${fecha}`;
+}
+
+/**
+ * Código JS cru da análise (lib + corredor, sem tags): no documento do
+ * porte o `spec.html` entra por innerHTML (script não executa), então o
+ * executor passa este código como `spec.js`, que o documento roda em
+ * bloco de script próprio.
+ * @param {any} peca @param {Record<string, string>} entradasBrutas @param {string} idioma
+ */
+export function montarCodigoAnalisePeca(peca, entradasBrutas, idioma) {
+  const {lib, corredor} = partesAnalisePeca(peca, entradasBrutas, idioma);
+  return `${escaparScriptPeca(lib)}\n${escaparScriptPeca(corredor)}`;
+}
+
+/** @param {any} peca @param {Record<string, string>} entradasBrutas @param {string} idioma */
+function partesAnalisePeca(peca, entradasBrutas, idioma) {
+  const textos = textosRoteiroShim(idioma);
+  const valores = Object.fromEntries(Object.entries(peca.entradas || {}).map(([nome, entrada]) => [nome, entrada.valor]));
+  for (const [nome, valor] of Object.entries(entradasBrutas || {})) valores[nome] = valor;
+  const definicao = {titulo: peca.titulo, codigo: peca.codigo, textos};
+  const corredor = `try {
+  var resultado = window.__summaAnalisarRoteiro({...${JSON.stringify(definicao)}, roteiro: (
+${peca.roteiro}
+)}, ${JSON.stringify(valores)});
+  window.parent.postMessage({v: 1, type: 'peca-run-result', payload: {passos: resultado.passos, avisos: resultado.avisos, quadros: resultado.quadros, entradas: ${JSON.stringify(valores)}}}, '*');
+} catch (erroAnalise) {
+  window.parent.postMessage({v: 1, type: 'peca-run-result', payload: {erro: String((erroAnalise && erroAnalise.message) || erroAnalise)}}, '*');
+}`;
+  return {lib: montarLibRoteiro(), corredor};
 }
 
 /** A função do roteiro a partir do texto da peça (expressão, como no documento). */
@@ -300,6 +350,9 @@ export function criarMetodosPeca(deps = {}) {
     montarLibRoteiro,
     cssRoteiro: () => CSS_ROTEIRO,
     montarCorpoPeca: (peca) => montarCorpoPeca(normalizarPeca(peca), idioma()),
+    montarCorpoAnalisePeca: (peca, entradas = {}) => montarCorpoAnalisePeca(normalizarPeca(peca), entradas, idioma()),
+    montarCodigoAnalisePeca: (peca, entradas = {}) => montarCodigoAnalisePeca(normalizarPeca(peca), entradas, idioma()),
+    idiomaPeca: idioma,
     inspecionarRoteiro: (bruta, entradas = {}) => inspecionarRoteiro(normalizarPeca(bruta), entradas, idioma()),
     verificarRoteiro: (bruta, entradas = {}) => verificarRoteiro(normalizarPeca(bruta), entradas, idioma()),
   };

@@ -13,10 +13,10 @@ use tauri::{AppHandle, Manager};
 pub const ESCALAS: [f64; 5] = [0.9, 1.0, 1.1, 1.25, 1.5];
 
 /// A sonda de prova do chat lateral (B.11 fatia 5), da rodada da
-/// prova (B.11 fatia 6), da passividade com mtime (B.11 fatia 10) e da
-/// recusa de rodada (B.11 fatia 10): o valor de
-/// `SUMMA_NATIVO_LADO_PROVA` (`lado`, `detach`, `passividade`, `prova`,
-/// `passividade2` ou `rodada`), ou vazio fora de prova. O shim clica
+/// prova (B.11 fatia 6), da passividade com mtime (B.11 fatia 10), da
+/// recusa de rodada (B.11 fatia 10) e da peça publicada (B.11 fatia 12):
+/// o valor de `SUMMA_NATIVO_LADO_PROVA` (`lado`, `detach`, `passividade`,
+/// `prova`, `passividade2`, `rodada` ou `peca12`), ou vazio fora de prova. O shim clica
 /// os botões reais da casca nesse modo.
 #[tauri::command]
 pub fn casca_lado_prova() -> String {
@@ -28,7 +28,7 @@ pub fn casca_lado_prova() -> String {
 /// de prova, produção). Pura para o teste de costura inerte.
 pub fn lado_prova_de(valor: Option<String>) -> String {
     match valor.unwrap_or_default().trim() {
-        valor @ ("lado" | "detach" | "passividade" | "prova" | "passividade2" | "rodada") => {
+        valor @ ("lado" | "detach" | "passividade" | "prova" | "passividade2" | "rodada" | "peca12") => {
             valor.to_string()
         }
         _ => String::new(),

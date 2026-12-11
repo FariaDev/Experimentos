@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-sGoaxQ4ZoqgEGBVRm3Qx2LDVdiPFnNM9WoQwYSziIwA=' 'wasm-unsafe-eval' 'sha256-sGoaxQ4ZoqgEGBVRm3Qx2LDVdiPFnNM9WoQwYSziIwA=' 'sha256-sGoaxQ4ZoqgEGBVRm3Qx2LDVdiPFnNM9WoQwYSziIwA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-RIVM/yGf/eVeG2kH131RINOIXkXyfBouhcoTtH4KBg4=' 'wasm-unsafe-eval' 'sha256-RIVM/yGf/eVeG2kH131RINOIXkXyfBouhcoTtH4KBg4=' 'sha256-RIVM/yGf/eVeG2kH131RINOIXkXyfBouhcoTtH4KBg4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -8638,7 +8638,13 @@ const SPEC_CONTADOR_B7 = {
  */
 function criarMetodosCartaoAtividades(deps) {
   const nucleos = deps.nucleos || globalThis.__summaB7?.nucleos;
-  const ajudantes = deps.ajudantes || globalThis.__summaB7?.ajudantes;
+  /* Preguiçoso: a fábrica pode nascer na semente do boot, antes de o ESM
+     do renderer publicar `__summaB7`; capturar então guardaria o
+     fallback vazio do boot para sempre (medido na fatia 12). */
+  const ajudantesInjetado = deps.ajudantes && Object.keys(deps.ajudantes).length ? deps.ajudantes : null;
+  const ajudantes = new Proxy({}, {
+    get: (_alvo, prop) => (ajudantesInjetado || globalThis.__summaB7?.ajudantes)?.[prop],
+  });
   const quizCore = nucleos.quizcard;
   const noteCore = nucleos.notesuggestion;
   const timeoutsLimpeza = new Set();
@@ -9440,6 +9446,15 @@ function montarLibRoteiro() {
       jsonSize: tamanhoJsonPeca, maxStateBytes: 16384
     });
   };
+  /* Análise headless do executor (fatia 12): o CSP da casca bloqueia a
+     avaliação de string da janela principal — como a janela oculta da
+     fiel, a gravação dupla roda no documento sandboxado da atividade. */
+  window.__summaAnalisarRoteiro = (def, entradas) => {
+    const elementos = estruturas(def.textos);
+    const stage = palco();
+    const gravar = gravador(elementos, stage.medidas, def.textos);
+    return inspecionar(gravar, stage.medirArvore, def.textos, elementos.mensagem).analisar(def, entradas);
+  };
 })();`;
   return libRoteiroCache;
 }
@@ -9480,6 +9495,47 @@ function montarCorpoPeca(peca, idioma) {
   const mount = `window.summaQuadroRoteiro(JSON.parse(${args}), (\n${roteiro}\n), ${JSON.stringify(textos)});`;
   const abre = '<scr' + 'ipt>'; const fecha = '</scr' + 'ipt>';
   return `<div id="mesa-activity-root">${marcarRoteiro(textos)}</div>\n${abre}${escaparScriptPeca(montarLibRoteiro())}${fecha}\n${abre}${escaparScriptPeca(mount)}${fecha}`;
+}
+
+/**
+ * Corpo do documento de análise headless: lib inline + corredor que grava o
+ * roteiro duas vezes (literal, sem eval) e devolve o resultado por
+ * postMessage. Espelho da janela oculta de `activity-preview.cjs` para
+ * quando o CSP da casca bloqueia o `new Function` local.
+ */
+function montarCorpoAnalisePeca(peca, entradasBrutas, idioma) {
+  const abre = '<scr' + 'ipt>'; const fecha = '</scr' + 'ipt>';
+  const {lib, corredor} = partesAnalisePeca(peca, entradasBrutas, idioma);
+  return `${abre}${escaparScriptPeca(lib)}${fecha}\n${abre}${escaparScriptPeca(corredor)}${fecha}`;
+}
+
+/**
+ * Código JS cru da análise (lib + corredor, sem tags): no documento do
+ * porte o `spec.html` entra por innerHTML (script não executa), então o
+ * executor passa este código como `spec.js`, que o documento roda em
+ * bloco de script próprio.
+ * @param {any} peca @param {Record<string, string>} entradasBrutas @param {string} idioma
+ */
+function montarCodigoAnalisePeca(peca, entradasBrutas, idioma) {
+  const {lib, corredor} = partesAnalisePeca(peca, entradasBrutas, idioma);
+  return `${escaparScriptPeca(lib)}\n${escaparScriptPeca(corredor)}`;
+}
+
+/** @param {any} peca @param {Record<string, string>} entradasBrutas @param {string} idioma */
+function partesAnalisePeca(peca, entradasBrutas, idioma) {
+  const textos = textosRoteiroShim(idioma);
+  const valores = Object.fromEntries(Object.entries(peca.entradas || {}).map(([nome, entrada]) => [nome, entrada.valor]));
+  for (const [nome, valor] of Object.entries(entradasBrutas || {})) valores[nome] = valor;
+  const definicao = {titulo: peca.titulo, codigo: peca.codigo, textos};
+  const corredor = `try {
+  var resultado = window.__summaAnalisarRoteiro({...${JSON.stringify(definicao)}, roteiro: (
+${peca.roteiro}
+)}, ${JSON.stringify(valores)});
+  window.parent.postMessage({v: 1, type: 'peca-run-result', payload: {passos: resultado.passos, avisos: resultado.avisos, quadros: resultado.quadros, entradas: ${JSON.stringify(valores)}}}, '*');
+} catch (erroAnalise) {
+  window.parent.postMessage({v: 1, type: 'peca-run-result', payload: {erro: String((erroAnalise && erroAnalise.message) || erroAnalise)}}, '*');
+}`;
+  return {lib: montarLibRoteiro(), corredor};
 }
 
 /** A função do roteiro a partir do texto da peça (expressão, como no documento). */
@@ -9540,6 +9596,9 @@ function criarMetodosPeca(deps = {}) {
     montarLibRoteiro,
     cssRoteiro: () => CSS_ROTEIRO,
     montarCorpoPeca: (peca) => montarCorpoPeca(normalizarPeca(peca), idioma()),
+    montarCorpoAnalisePeca: (peca, entradas = {}) => montarCorpoAnalisePeca(normalizarPeca(peca), entradas, idioma()),
+    montarCodigoAnalisePeca: (peca, entradas = {}) => montarCodigoAnalisePeca(normalizarPeca(peca), entradas, idioma()),
+    idiomaPeca: idioma,
     inspecionarRoteiro: (bruta, entradas = {}) => inspecionarRoteiro(normalizarPeca(bruta), entradas, idioma()),
     verificarRoteiro: (bruta, entradas = {}) => verificarRoteiro(normalizarPeca(bruta), entradas, idioma()),
   };
@@ -13917,7 +13976,7 @@ async function executarPedidoMesa(pedido) {
        loja com o documento do kit. */
     const peca = obterPeca12();
     const payload = peca.montarPayloadPeca(plano);
-    peca.verificarRoteiro(payload.spec.peca, {});
+    await verificarPecaExecutor12(payload.spec.peca);
     const escopo = await cartao.metodos.activityScope();
     const publicado = await cartao.activityPublishPreview({
       scopeRef: escopo.scopeRef, spec: payload.spec, toolCallId: payload.toolCallId,
@@ -13949,7 +14008,7 @@ async function executarPedidoMesa(pedido) {
         throw new Error(`Atividade: pecaId recebeu ${JSON.stringify(montado.pecaId)}; esperado id de peça publicada.`);
       }
     }
-    const inspecao = peca.inspecionarRoteiro(definicao, montado.entradas);
+    const inspecao = await inspecionarPecaExecutor12(definicao, montado.entradas);
     return {viewed: true, ...inspecao};
   }
   if (pedido.kind === 'figure-inspect') {
@@ -14219,6 +14278,80 @@ async function xournalPathExecutor12() {
   } catch {
     return '';
   }
+}
+
+/**
+ * Inspeção de peça no executor (fatia 12): o CSP da casca bloqueia o
+ * `new Function` local (e o script inline de um `srcdoc`), então — como
+ * a janela oculta sandboxada da fiel — a gravação dupla roda num
+ * documento de análise servido pelo protocolo `mesa-activity://`
+ * (lib inline, roteiro como código literal) e volta por postMessage.
+ * O documento temporário é gravado pelo comando do card
+ * (`casca_atividade_doc_gravar`) fora da loja de atividades: não
+ * aparece em nenhuma lista. Fora da janela (teste Node) o caminho
+ * síncrono puro responde. O CSS de tema é opcional aqui: o documento
+ * é invisível e `__summaB7` pode ainda não ter sido publicado pelo
+ * ESM do renderer na corrida de boot da sonda.
+ * @param {any} definicao peça normalizada @param {Record<string, string>} entradas
+ * @returns {Promise<any>} passos/avisos/quadros/entradas/bloqueante
+ */
+async function inspecionarPecaExecutor12(definicao, entradas) {
+  const peca = obterPeca12();
+  try {
+    return peca.inspecionarRoteiro(definicao, entradas);
+  } catch (erroInspecao) {
+    const mensagem = erroInspecao instanceof Error ? erroInspecao.message : String(erroInspecao);
+    if (!/unsafe-eval|Content Security|Refused to evaluate/.test(mensagem)) throw erroInspecao;
+  }
+  const codigoAnalise = peca.montarCodigoAnalisePeca(definicao, entradas);
+  const idAnalise = `act-analise12-${Date.now().toString(36)}${Math.floor(Math.random() * 46656).toString(36)}`;
+  /* Sem `normalizarSpecAtividade`: o teto de `js` da spec do modelo
+     (32 KiB) barraria a lib do kit, que é interna e confiável. */
+  const documento = montarDocumentoAtividade(
+    {title: 'análise de peça', html: '', css: '', js: codigoAnalise},
+    {id: idAnalise, version: 1, hash: 'analise'},
+    nucleosB7().ajudantes.documentThemeCss?.('system', 'graphite') || '',
+  );
+  await invoke('casca_atividade_doc_gravar', {id: idAnalise, versao: 1, html: documento});
+  const quadro = document.createElement('iframe');
+  quadro.style.cssText = 'position:fixed;left:-10000px;top:0;width:760px;height:900px;visibility:hidden;border:0';
+  quadro.title = 'Análise de peça';
+  const resultado = await new Promise((resolve, reject) => {
+    const prazo = setTimeout(() => {
+      window.removeEventListener('message', aoReceber);
+      reject(new Error('A análise da peça não voltou em 10000 ms.'));
+    }, 10000);
+    /** @param {MessageEvent} evento */
+    const aoReceber = (evento) => {
+      if (evento.source !== quadro.contentWindow) return;
+      const dados = evento.data;
+      if (!dados || dados.v !== 1 || dados.type !== 'peca-run-result') return;
+      clearTimeout(prazo);
+      window.removeEventListener('message', aoReceber);
+      resolve(dados.payload);
+    };
+    window.addEventListener('message', aoReceber);
+    quadro.src = `mesa-activity://${idAnalise}--v1/index.html`;
+    (document.body || document.documentElement).appendChild(quadro);
+  }).finally(() => quadro.remove());
+  if (resultado?.erro) {
+    throw new Error(`A peça retornou ${resultado.erro}; esperadas duas gravações idênticas de 1 a 400 passos.`);
+  }
+  const avisos = resultado?.avisos || [];
+  return {
+    passos: resultado?.passos, avisos, quadros: resultado?.quadros, entradas: resultado?.entradas || {},
+    bloqueante: avisos.some((aviso) => aviso?.bloqueante === true),
+  };
+}
+
+/** `checkPiece` no executor: inspeciona e recusa com os bloqueantes juntos. @param {any} definicao @returns {Promise<number>} */
+async function verificarPecaExecutor12(definicao) {
+  const resultado = await inspecionarPecaExecutor12(definicao, {});
+  if (resultado.bloqueante) {
+    const motivos = resultado.avisos.filter((aviso) => aviso.bloqueante).map((aviso) => aviso.texto).join('; ');
+    throw new Error(`A peça não foi publicada por aviso bloqueante: ${motivos}`);
+  }
+  return resultado.passos;
 }
 
 /** Runtime de peças (peca-shim) preguiçoso, no idioma da UI. */
@@ -15166,6 +15299,38 @@ async function sondarProvaLateral(modo) {
     registrarReal('sondaProva', corrigiu ? 'resultado da prova visível' : 'resultado da prova NÃO apareceu');
     return;
   }
+  if (modo === 'peca12') {
+    registrarReal('sondaF12', 'inicio da sonda da peça');
+    /* B.11 fatia 12 (nº 7): publica a peça sintética pela rota real do
+       executor (`piece-publish`) e abre o documento gravado numa moldura
+       em tela cheia — a mesma superfície que o card do chat embute. O par
+       fiel usa o preload da 1.5.3 pelo mesmo caminho. */
+    try {
+      /* A sonda pode disparar antes de o ESM do renderer publicar
+         `__summaB7` (ajudantes do cartão); publicar antes disso
+         derrubaria a montagem do documento. Esperar como a pessoa
+         esperaria a mesa montar. */
+      await esperarSonda(() => typeof globalThis.__summaB7?.ajudantes?.documentThemeCss === 'function', 30000);
+      const planoPeca = {
+        kit: 'roteiro', titulo: 'Busca linear', arquivo: 'busca.js', linguagem: 'JavaScript',
+        codigo: ['function busca(v, alvo) {', '  for (var i = 0; i < v.length; i++) {', '    if (v[i] === alvo) return i;', '  }', '  return -1;', '}'],
+        entradas: {alvo: {valor: '5', rotulo: 'alvo'}},
+        roteiro: 'function (k, e) { var v = k.vetor("v", [3, 1, 4, 1, 5]); k.linha(1, "comeca no indice 0"); v.marcar(0, "atual"); k.linha(3, "achou o 5 no indice 4"); v.marcar(4, "achado"); }',
+        alternativeMarkdown: 'Busca linear passo a passo',
+      };
+      const publicado = await executarPedidoMesa({id: 'sonda-peca12', kind: 'piece-publish', ...planoPeca});
+      registrarReal('sondaF12', `publicada id=${publicado?.id} v=${publicado?.version} titulo=${publicado?.title}`);
+      const moldura = document.createElement('iframe');
+      moldura.src = `mesa-activity://${publicado.id}--v${publicado.version}/index.html`;
+      moldura.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483647;background:transparent';
+      document.body.appendChild(moldura);
+      await new Promise((resolver) => setTimeout(resolver, 3000));
+      registrarReal('sondaF12', 'documento da peça em tela cheia');
+    } catch (erroPeca) {
+      registrarReal('sondaF12', `erro: ${erroPeca instanceof Error ? erroPeca.message : String(erroPeca)}`);
+    }
+    return;
+  }
   const alternador = await esperarSonda(() => document.querySelector('#sidechat-toggle'))
     ? document.querySelector('#sidechat-toggle') : null;
   if (!alternador) { registrarChamada('sondaLado', 'alternador do lateral não apareceu'); return; }
@@ -15206,8 +15371,20 @@ void (async () => {
     /* A env da sonda vale para o processo inteiro: na janela solta
        (mesa-sidechat) ela não pode clicar de novo — fecharia a si mesma. */
     if ((/** @type {any} */ (globalThis).__TAURI_INTERNALS__?.metadata?.currentWindow?.label) === 'mesa-sidechat') return;
-    const modo = await invoke('casca_lado_prova');
-    if (typeof modo === 'string' && modo) await sondarProvaLateral(modo);
+    /* O invoke inicial pode perder a corrida com o boot (internals ainda
+       não prontos lançam) — repetir só enquanto lançar; resolveu (com
+       ou sem modo) é resposta final (medido na fatia 12). */
+    let modo = '';
+    let respondeu = false;
+    for (let tentativa = 0; tentativa < 40 && !respondeu; tentativa++) {
+      try {
+        const lido = await invoke('casca_lado_prova');
+        respondeu = true;
+        if (typeof lido === 'string') modo = lido;
+      } catch { /* internals ainda subindo */ }
+      if (!respondeu) await new Promise((resolver) => setTimeout(resolver, 500));
+    }
+    if (modo) await sondarProvaLateral(modo);
   } catch { /* sem a costura: nada */ }
 })();
 

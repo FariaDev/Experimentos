@@ -390,6 +390,15 @@ test('fatia12 nº 10 (livro): abrir o tutor registra a sessão BOOK_ONLY', async
   assert.equal(mundo.bookOnly(), mundo.id);
 });
 
+test('fatia12 nº 7: documento de análise embute lib, roteiro literal e postMessage', () => {
+  const corpo = peca.montarCorpoAnalisePeca(PECA_OK, {alvo: '9'});
+  assert.ok(corpo.includes('__summaAnalisarRoteiro'));
+  assert.ok(corpo.includes('peca-run-result'));
+  assert.ok(corpo.includes('comeca no indice 0'));
+  assert.ok(corpo.includes('"alvo":"9"'));
+  assert.ok(peca.montarLibRoteiro().includes('__summaAnalisarRoteiro'));
+});
+
 test('fatia12: sha256 do porte confere o vetor conhecido', () => {
   assert.equal(sha256HexTexto('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
 });

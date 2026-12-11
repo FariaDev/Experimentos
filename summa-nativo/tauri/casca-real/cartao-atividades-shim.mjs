@@ -203,7 +203,13 @@ const SPEC_CONTADOR_B7 = {
  */
 function criarMetodosCartaoAtividades(deps) {
   const nucleos = deps.nucleos || globalThis.__summaB7?.nucleos;
-  const ajudantes = deps.ajudantes || globalThis.__summaB7?.ajudantes;
+  /* Preguiçoso: a fábrica pode nascer na semente do boot, antes de o ESM
+     do renderer publicar `__summaB7`; capturar então guardaria o
+     fallback vazio do boot para sempre (medido na fatia 12). */
+  const ajudantesInjetado = deps.ajudantes && Object.keys(deps.ajudantes).length ? deps.ajudantes : null;
+  const ajudantes = new Proxy({}, {
+    get: (_alvo, prop) => (ajudantesInjetado || globalThis.__summaB7?.ajudantes)?.[prop],
+  });
   const quizCore = nucleos.quizcard;
   const noteCore = nucleos.notesuggestion;
   const timeoutsLimpeza = new Set();

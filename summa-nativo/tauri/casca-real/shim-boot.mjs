@@ -1033,7 +1033,7 @@ async function executarPedidoMesa(pedido) {
        loja com o documento do kit. */
     const peca = obterPeca12();
     const payload = peca.montarPayloadPeca(plano);
-    peca.verificarRoteiro(payload.spec.peca, {});
+    await verificarPecaExecutor12(payload.spec.peca);
     const escopo = await cartao.metodos.activityScope();
     const publicado = await cartao.activityPublishPreview({
       scopeRef: escopo.scopeRef, spec: payload.spec, toolCallId: payload.toolCallId,
@@ -1065,7 +1065,7 @@ async function executarPedidoMesa(pedido) {
         throw new Error(`Atividade: pecaId recebeu ${JSON.stringify(montado.pecaId)}; esperado id de peça publicada.`);
       }
     }
-    const inspecao = peca.inspecionarRoteiro(definicao, montado.entradas);
+    const inspecao = await inspecionarPecaExecutor12(definicao, montado.entradas);
     return {viewed: true, ...inspecao};
   }
   if (pedido.kind === 'figure-inspect') {
@@ -1335,6 +1335,80 @@ async function xournalPathExecutor12() {
   } catch {
     return '';
   }
+}
+
+/**
+ * Inspeção de peça no executor (fatia 12): o CSP da casca bloqueia o
+ * `new Function` local (e o script inline de um `srcdoc`), então — como
+ * a janela oculta sandboxada da fiel — a gravação dupla roda num
+ * documento de análise servido pelo protocolo `mesa-activity://`
+ * (lib inline, roteiro como código literal) e volta por postMessage.
+ * O documento temporário é gravado pelo comando do card
+ * (`casca_atividade_doc_gravar`) fora da loja de atividades: não
+ * aparece em nenhuma lista. Fora da janela (teste Node) o caminho
+ * síncrono puro responde. O CSS de tema é opcional aqui: o documento
+ * é invisível e `__summaB7` pode ainda não ter sido publicado pelo
+ * ESM do renderer na corrida de boot da sonda.
+ * @param {any} definicao peça normalizada @param {Record<string, string>} entradas
+ * @returns {Promise<any>} passos/avisos/quadros/entradas/bloqueante
+ */
+async function inspecionarPecaExecutor12(definicao, entradas) {
+  const peca = obterPeca12();
+  try {
+    return peca.inspecionarRoteiro(definicao, entradas);
+  } catch (erroInspecao) {
+    const mensagem = erroInspecao instanceof Error ? erroInspecao.message : String(erroInspecao);
+    if (!/unsafe-eval|Content Security|Refused to evaluate/.test(mensagem)) throw erroInspecao;
+  }
+  const codigoAnalise = peca.montarCodigoAnalisePeca(definicao, entradas);
+  const idAnalise = `act-analise12-${Date.now().toString(36)}${Math.floor(Math.random() * 46656).toString(36)}`;
+  /* Sem `normalizarSpecAtividade`: o teto de `js` da spec do modelo
+     (32 KiB) barraria a lib do kit, que é interna e confiável. */
+  const documento = montarDocumentoAtividade(
+    {title: 'análise de peça', html: '', css: '', js: codigoAnalise},
+    {id: idAnalise, version: 1, hash: 'analise'},
+    nucleosB7().ajudantes.documentThemeCss?.('system', 'graphite') || '',
+  );
+  await invoke('casca_atividade_doc_gravar', {id: idAnalise, versao: 1, html: documento});
+  const quadro = document.createElement('iframe');
+  quadro.style.cssText = 'position:fixed;left:-10000px;top:0;width:760px;height:900px;visibility:hidden;border:0';
+  quadro.title = 'Análise de peça';
+  const resultado = await new Promise((resolve, reject) => {
+    const prazo = setTimeout(() => {
+      window.removeEventListener('message', aoReceber);
+      reject(new Error('A análise da peça não voltou em 10000 ms.'));
+    }, 10000);
+    /** @param {MessageEvent} evento */
+    const aoReceber = (evento) => {
+      if (evento.source !== quadro.contentWindow) return;
+      const dados = evento.data;
+      if (!dados || dados.v !== 1 || dados.type !== 'peca-run-result') return;
+      clearTimeout(prazo);
+      window.removeEventListener('message', aoReceber);
+      resolve(dados.payload);
+    };
+    window.addEventListener('message', aoReceber);
+    quadro.src = `mesa-activity://${idAnalise}--v1/index.html`;
+    (document.body || document.documentElement).appendChild(quadro);
+  }).finally(() => quadro.remove());
+  if (resultado?.erro) {
+    throw new Error(`A peça retornou ${resultado.erro}; esperadas duas gravações idênticas de 1 a 400 passos.`);
+  }
+  const avisos = resultado?.avisos || [];
+  return {
+    passos: resultado?.passos, avisos, quadros: resultado?.quadros, entradas: resultado?.entradas || {},
+    bloqueante: avisos.some((aviso) => aviso?.bloqueante === true),
+  };
+}
+
+/** `checkPiece` no executor: inspeciona e recusa com os bloqueantes juntos. @param {any} definicao @returns {Promise<number>} */
+async function verificarPecaExecutor12(definicao) {
+  const resultado = await inspecionarPecaExecutor12(definicao, {});
+  if (resultado.bloqueante) {
+    const motivos = resultado.avisos.filter((aviso) => aviso.bloqueante).map((aviso) => aviso.texto).join('; ');
+    throw new Error(`A peça não foi publicada por aviso bloqueante: ${motivos}`);
+  }
+  return resultado.passos;
 }
 
 /** Runtime de peças (peca-shim) preguiçoso, no idioma da UI. */
@@ -2282,6 +2356,38 @@ async function sondarProvaLateral(modo) {
     registrarReal('sondaProva', corrigiu ? 'resultado da prova visível' : 'resultado da prova NÃO apareceu');
     return;
   }
+  if (modo === 'peca12') {
+    registrarReal('sondaF12', 'inicio da sonda da peça');
+    /* B.11 fatia 12 (nº 7): publica a peça sintética pela rota real do
+       executor (`piece-publish`) e abre o documento gravado numa moldura
+       em tela cheia — a mesma superfície que o card do chat embute. O par
+       fiel usa o preload da 1.5.3 pelo mesmo caminho. */
+    try {
+      /* A sonda pode disparar antes de o ESM do renderer publicar
+         `__summaB7` (ajudantes do cartão); publicar antes disso
+         derrubaria a montagem do documento. Esperar como a pessoa
+         esperaria a mesa montar. */
+      await esperarSonda(() => typeof globalThis.__summaB7?.ajudantes?.documentThemeCss === 'function', 30000);
+      const planoPeca = {
+        kit: 'roteiro', titulo: 'Busca linear', arquivo: 'busca.js', linguagem: 'JavaScript',
+        codigo: ['function busca(v, alvo) {', '  for (var i = 0; i < v.length; i++) {', '    if (v[i] === alvo) return i;', '  }', '  return -1;', '}'],
+        entradas: {alvo: {valor: '5', rotulo: 'alvo'}},
+        roteiro: 'function (k, e) { var v = k.vetor("v", [3, 1, 4, 1, 5]); k.linha(1, "comeca no indice 0"); v.marcar(0, "atual"); k.linha(3, "achou o 5 no indice 4"); v.marcar(4, "achado"); }',
+        alternativeMarkdown: 'Busca linear passo a passo',
+      };
+      const publicado = await executarPedidoMesa({id: 'sonda-peca12', kind: 'piece-publish', ...planoPeca});
+      registrarReal('sondaF12', `publicada id=${publicado?.id} v=${publicado?.version} titulo=${publicado?.title}`);
+      const moldura = document.createElement('iframe');
+      moldura.src = `mesa-activity://${publicado.id}--v${publicado.version}/index.html`;
+      moldura.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483647;background:transparent';
+      document.body.appendChild(moldura);
+      await new Promise((resolver) => setTimeout(resolver, 3000));
+      registrarReal('sondaF12', 'documento da peça em tela cheia');
+    } catch (erroPeca) {
+      registrarReal('sondaF12', `erro: ${erroPeca instanceof Error ? erroPeca.message : String(erroPeca)}`);
+    }
+    return;
+  }
   const alternador = await esperarSonda(() => document.querySelector('#sidechat-toggle'))
     ? document.querySelector('#sidechat-toggle') : null;
   if (!alternador) { registrarChamada('sondaLado', 'alternador do lateral não apareceu'); return; }
@@ -2322,8 +2428,20 @@ void (async () => {
     /* A env da sonda vale para o processo inteiro: na janela solta
        (mesa-sidechat) ela não pode clicar de novo — fecharia a si mesma. */
     if ((/** @type {any} */ (globalThis).__TAURI_INTERNALS__?.metadata?.currentWindow?.label) === 'mesa-sidechat') return;
-    const modo = await invoke('casca_lado_prova');
-    if (typeof modo === 'string' && modo) await sondarProvaLateral(modo);
+    /* O invoke inicial pode perder a corrida com o boot (internals ainda
+       não prontos lançam) — repetir só enquanto lançar; resolveu (com
+       ou sem modo) é resposta final (medido na fatia 12). */
+    let modo = '';
+    let respondeu = false;
+    for (let tentativa = 0; tentativa < 40 && !respondeu; tentativa++) {
+      try {
+        const lido = await invoke('casca_lado_prova');
+        respondeu = true;
+        if (typeof lido === 'string') modo = lido;
+      } catch { /* internals ainda subindo */ }
+      if (!respondeu) await new Promise((resolver) => setTimeout(resolver, 500));
+    }
+    if (modo) await sondarProvaLateral(modo);
   } catch { /* sem a costura: nada */ }
 })();
 
