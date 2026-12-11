@@ -493,3 +493,20 @@ até a resposta dele.
   de pixels, par de abertura padrão sem bounds salvos, inventário dos testes
   placeWindow; NÃO vira item GeoGebra a [x] — os itens seguem [~] até o Duet
   julgar). Disco: 32.367.304 KiB livres após a limpeza da suíte da 16.
+- 20:00 BRT: CI da fatia 16 terminal: run 48890789533 (head 761cdf7)
+  **success nos três SOs** (macos/windows/linux por job).
+- 20:05 BRT: fatia janela (placeWindow 1:1 + enquadramento do export
+  GeoGebra) mesclada (merge 9cfc269; conflitos em janela.rs — testes da
+  fatia 16 e da janela unidos como irmãos — e casca.html regenerado, hash
+  `sha256-wUc19NXqqBZKVfuBo3ufcET36joxV+Xoya4OENZ6oDc=`; shim-boot e lib.rs
+  auto-mesclaram, lista de modos conferida com os 12 modos). Os dois itens
+  GeoGebra que a branch virava a `[x]` voltaram a `[~]` no merge por
+  decisão do orquestrador: faltam as precondições do Duet (22:22 UTC) —
+  explicar os 3,97% de pixels, testes placeWindow mostrados e par de
+  abertura padrão sem bounds salvos; dono: fatia de evidências em curso.
+  Contagem mantida **47 `[x]` / 17 `[~]` / 0 `[ ]`**. Suíte do orquestrador
+  no merge, verde: npm 290/290, verify:fidelidade 673 ok, check 169 ok,
+  test:parity 3 ok, test:proof ok, test:tear 200/200, cargo 93/0/1, bundle
+  assinado (.dmg 10.635.923 B), test:janela 8/8 em 38,4 s, test:atualizador
+  3/3. Artefatos limpos; worktree e branch da janela removidas (a fatia de
+  evidências tem worktree e branch próprias). Próximo merge: fatia 13.
