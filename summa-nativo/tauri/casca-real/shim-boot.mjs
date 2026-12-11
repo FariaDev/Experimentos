@@ -1942,10 +1942,32 @@ async function sondarProvaLateral(modo) {
       }
       return `natural=${img.naturalWidth}x${img.naturalHeight} bytes=${img.src.length} naoBrancos64=${naoBrancos}/4096`;
     };
+    /* Fatia 14B (só prova): grava o PNG da bolha (o data URL do
+       ggbShot) no runtime isolado via o comando real das construções
+       guardadas, para o roteiro salvar o arquivo e comparar com o
+       export da 1.5.3. Sem isso a sonda só media o tamanho. */
+    const salvarPngDaBolhaSonda = async (indice, rotulo) => {
+      const img = bolhasComImagem()[indice];
+      if (!img || !String(img.src || '').startsWith('data:image/png;base64,')) {
+        registrarReal('sondaGgb14', `png-sonda ${rotulo} sem dataUrl na bolha ${indice}`);
+        return;
+      }
+      const b64 = String(img.src).slice('data:image/png;base64,'.length);
+      try {
+        await invoke('casca_ggb_guardados_gravar', {
+          chave: `sonda-b11f14b-${rotulo}`,
+          itens: [{origin: 'student', b64, at: Date.now()}],
+        });
+        registrarReal('sondaGgb14', `png-sonda ${rotulo} gravado b64=${b64.length}`);
+      } catch (erro) {
+        registrarReal('sondaGgb14', `png-sonda ${rotulo} FALHOU ${String(erro).slice(0, 80)}`);
+      }
+    };
     const umaBolha = await esperarSonda(() => bolhasComImagem().length >= 1, 30000);
     registrarReal('sondaGgb14', umaBolha
       ? `atalho-ok ${await medirBolha(0)}`
       : 'atalho NÃO gerou bolha com a captura do GeoGebra');
+    if (umaBolha) await salvarPngDaBolhaSonda(0, 'atalho');
     if (!umaBolha) return;
     /* O segundo gesto só vale com o turno liquidado: `conferirGeogebra`
        devolve em silêncio enquanto o tutor está ocupado (o render fiel). */
@@ -1956,6 +1978,7 @@ async function sondarProvaLateral(modo) {
     registrarReal('sondaGgb14', duasBolhas
       ? `menu-ok ${await medirBolha(1)}`
       : 'item de menu NÃO gerou a segunda bolha com a captura');
+    if (duasBolhas) await salvarPngDaBolhaSonda(1, 'menu');
     registrarReal('sondaGgb14', 'fim');
     return;
   }
