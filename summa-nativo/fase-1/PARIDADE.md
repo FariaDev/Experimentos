@@ -70,6 +70,11 @@ resto 58).
   transporte HTTP/SSE loopback no Rust + tradução no shim; providers e
   status nos formatos reais, sem cofre de chave; cancelamento pelo
   interrupt implementado, sem exercício em GUI).
+- [x] Streaming ao vivo, markdown, KaTeX inline/bloco, estado da
+  conexão sem o erro `r.models` e coluna do tutor (sessão, chip,
+  "pensando", Parar) iguais à 1.5.3 nos pares `par-b3-*` (B.3).
+- [ ] Compactação da conversa (automática fora; manual stub —
+  DECISÃO B.3 nº 10), cartões de revisão/study cards, análise de imagem.
 - [ ] Anexos, citações de PDF, peças/perguntas ao tutor.
 - [ ] Biblioteca de conversas, retomar, exportar conversa.
 - [ ] Modo livre e modelos gratuitos (free-*).

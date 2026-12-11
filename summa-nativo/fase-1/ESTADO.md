@@ -23,17 +23,16 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
   - B.2 leitor PDF real SOBRE A CASCA: MESCLADA (3c8f9f5+ff149dc+ab24f25,
     merge b8779f1): abrir/salto 700→710/busca/rolagem/zoom/seleção iguais
     à 1.5.3 lado a lado; 10 DECISÃOs nomeadas no RESULTADO-B2.md.
-  - B.3 chat/tutor sobre a casca: a lançar (connect + providers/status
-    reais + um turno em streaming; resolve a DECISÃO B.2 nº 5).
+  - B.3 chat/tutor: MESCLADA (bdd3fed+106b500, merge 89aacbd): connect
+    real nos formatos, turno streaming contra fake determinístico no
+    protocolo opencode real, lado a lado igual, 17 DECISÃOs no
+    RESULTADO-B3.md. Regressão do agente 32/32+7/7+8/8+3/3.
+  - B.4 GeoGebra sobre a casca: a lançar (quadro real + offline
+    mesa-ggb:// + snapshot).
 
 ## Subagente ativo
 
-- B.3 (tutor/chat): task `2fe84d44-d56a-4d41-83ea-61af6eb1b3a9`,
-  worktree `/Users/would/.t3/worktrees/Experimentos/t3-06c264cc-a24a7b662a4d3835`,
-  branch `t3/06c264cc`, a partir de `deefde6`. Escopo: connect +
-  providers/status reais no formato, um turno em streaming
-  determinístico isolado (sem provider real), capturas lado a lado,
-  regressão zero, RESULTADO-B3.md.
+- (nenhum neste instante; B.4 é lançado logo após o MARCO da B.3.)
 
 ## Próximos passos (Etapa B, na ordem do inventário)
 
