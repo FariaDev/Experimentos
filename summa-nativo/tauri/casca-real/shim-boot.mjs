@@ -1881,6 +1881,84 @@ async function sondarProvaLateral(modo) {
      sessão errada (o connect a troca em seguida). Esperar a sessão estável,
      como um usuário que abre o painel depois que a mesa carregou. */
   await esperarSonda(() => sessaoAtualVar.path !== DESCRITOR_TUTOR, 20000);
+  if (modo === 'ggb') {
+    /* B.11 fatia 14: prova do atalho ⌘⇧G e do item de menu Conferir
+       GeoGebra no WKWebView real. A sonda abre a aba com clique real e
+       espera os objetos dos comandos de prova; o gesto em si (tecla e
+       menu) é externo, como a pessoa faria — o script de prova lê os
+       marcos `sondaGgb14 pronta/atalho-ok/pronta-menu/menu-ok` no log.
+       A imagem conferida é a da bolha do usuário (o `ggbShot` do
+       renderer fiel), medida aqui por pixels: desenha a miniatura num
+       canvas e conta os não-brancos. */
+    const aba = await esperarSonda(() => document.querySelector('.ggb-tab'))
+      ? document.querySelector('.ggb-tab') : null;
+    if (!aba) { registrarChamada('sondaGgb14', 'aba GeoGebra não apareceu'); return; }
+    aba.click();
+    const nomesDoQuadro = async () => {
+      try {
+        /* O resumo do tutor (`geogebra` state) é a leitura real dos
+           objetos; disparar o `onGgbOpen` com a aba já aberta é inócuo. */
+        const resumo = await metodosGgbQuadro.ggbTutorState();
+        const objetos = JSON.parse(resumo?.state || '[]');
+        return Array.isArray(objetos)
+          ? objetos.map((objeto) => objeto?.name).filter(Boolean)
+          : [];
+      } catch { return []; }
+    };
+    let nomes = [];
+    /* A Suíte devolve "A,B,f" num nome só (o split fiel por quebra de
+       linha, defeito herdado): tokenizar por vírgula/espaço ao conferir. */
+    const temObjeto = (/** @type {string} */ alvo) =>
+      nomes.some((nome) => nome.split(/[,\s]+/).includes(alvo));
+    const fimObjetos = Date.now() + 60000;
+    const urlQuadro = () => document.querySelector('iframe')?.getAttribute('src') || '<sem iframe>';
+    while (Date.now() < fimObjetos) {
+      nomes = await nomesDoQuadro();
+      if (temObjeto('A') && temObjeto('f')) break;
+      await new Promise((resolver) => setTimeout(resolver, 500));
+    }
+    registrarReal('sondaGgb14',
+      `pronta-atalho objetos=${nomes.join(',') || '<nenhum>'} url=${urlQuadro()}`);
+    if (!temObjeto('f')) {
+      registrarReal('sondaGgb14', 'quadro sem a reta de prova; gesto não disparado');
+      return;
+    }
+    const bolhasComImagem = () => [...document.querySelectorAll('#messages .message.user img')]
+      .filter((img) => String(img.src || '').startsWith('data:image/'));
+    const medirBolha = async (indice) => {
+      const img = bolhasComImagem()[indice];
+      if (!img) return 'bolha ausente';
+      try { await img.decode(); } catch { /* a miniatura pode já estar decodificada */ }
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 64;
+      const contexto = canvas.getContext('2d');
+      if (!contexto) return `natural=${img.naturalWidth}x${img.naturalHeight} sem contexto 2d`;
+      contexto.drawImage(img, 0, 0, 64, 64);
+      const dados = contexto.getImageData(0, 0, 64, 64).data;
+      let naoBrancos = 0;
+      for (let i = 0; i < dados.length; i += 4) {
+        if (dados[i] < 245 || dados[i + 1] < 245 || dados[i + 2] < 245) naoBrancos += 1;
+      }
+      return `natural=${img.naturalWidth}x${img.naturalHeight} bytes=${img.src.length} naoBrancos64=${naoBrancos}/4096`;
+    };
+    const umaBolha = await esperarSonda(() => bolhasComImagem().length >= 1, 30000);
+    registrarReal('sondaGgb14', umaBolha
+      ? `atalho-ok ${await medirBolha(0)}`
+      : 'atalho NÃO gerou bolha com a captura do GeoGebra');
+    if (!umaBolha) return;
+    /* O segundo gesto só vale com o turno liquidado: `conferirGeogebra`
+       devolve em silêncio enquanto o tutor está ocupado (o render fiel). */
+    await esperarTurnoSonda(() => tradutorTutor.ocupado());
+    await new Promise((resolver) => setTimeout(resolver, 500));
+    registrarReal('sondaGgb14', 'pronta-menu');
+    const duasBolhas = await esperarSonda(() => bolhasComImagem().length >= 2, 30000);
+    registrarReal('sondaGgb14', duasBolhas
+      ? `menu-ok ${await medirBolha(1)}`
+      : 'item de menu NÃO gerou a segunda bolha com a captura');
+    registrarReal('sondaGgb14', 'fim');
+    return;
+  }
   if (modo === 'passividade') {
     /* O campo PRINCIPAL tem id próprio; `.composer-field` pegaria o do
        lateral quando o painel está montado antes na árvore (medido). */
