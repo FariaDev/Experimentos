@@ -10,7 +10,7 @@
    de partida vem de SUMMA_NATIVO_CASCA_PDF ou --pdf na config do Rust. */
 import {invoke} from '@tauri-apps/api/core';
 import {criarMetodosTutor, criarPonteDeMedicao, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, proximoPassoRolagem} from './apoio-shim.mjs';
-import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, converterHistoricoTutor, criarTradutorTutor, usoDeContexto} from './tutor-fake.mjs';
+import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, converterHistoricoTutor, criarTradutorTutor, textosDoAssistente, usoDeContexto} from './tutor-fake.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
 import {criarMetodosGgbQuadro} from './ggb-quadro.mjs';
@@ -748,29 +748,21 @@ async function coletarTextoTutor(pergunta) {
   }
   await garantirTutor();
   await tutorHttp('POST', '/api/session', {id: SESSAO_TUTOR}).catch(() => null);
+  /* B.11 fatia 6: a leitura dos textos mora em `textosDoAssistente`
+     (tutor-fake.mjs) — ela aceita o formato do serve real e o do fake —
+     e a lista vem na ordem ascendente padrão, para o último texto ser
+     sempre o mais novo (com `order=desc` o último era o mais antigo e a
+     coleta do segundo estágio nunca via a resposta nova). */
   const textoDe = (carga) => {
-    const achados = [];
-    const visitar = (valor, papel) => {
-      if (Array.isArray(valor)) { valor.forEach((item) => visitar(item, papel)); return; }
-      if (!valor || typeof valor !== 'object') return;
-      const papelAqui = valor.info?.role || valor.role || papel;
-      if (Array.isArray(valor.parts)) {
-        for (const parte of valor.parts) {
-          if (parte?.type === 'text' && typeof parte.text === 'string' && papelAqui === 'assistant') achados.push(parte.text);
-        }
-      }
-      if (typeof valor.text === 'string' && papelAqui === 'assistant') achados.push(valor.text);
-      for (const sub of Object.values(valor)) visitar(sub, papelAqui);
-    };
-    visitar(carga, '');
+    const achados = textosDoAssistente(carga);
     return achados.length ? achados[achados.length - 1] : '';
   };
-  const antes = textoDe((await tutorHttp('GET', `/api/session/${SESSAO_TUTOR}/message?limit=50&order=desc`).catch(() => null))?.payload);
+  const antes = textoDe((await tutorHttp('GET', `/api/session/${SESSAO_TUTOR}/message?limit=50`).catch(() => null))?.payload);
   await tutorHttp('POST', `/api/session/${SESSAO_TUTOR}/message`, {
     parts: [{type: 'text', text: String(pergunta || '')}],
   });
   for (let tentativa = 0; tentativa < 40; tentativa++) {
-    const resposta = await tutorHttp('GET', `/api/session/${SESSAO_TUTOR}/message?limit=50&order=desc`).catch(() => null);
+    const resposta = await tutorHttp('GET', `/api/session/${SESSAO_TUTOR}/message?limit=50`).catch(() => null);
     const texto = textoDe(resposta?.payload);
     if (texto && texto !== antes) return texto;
     await new Promise((resolve) => setTimeout(resolve, 200));
@@ -1884,6 +1876,53 @@ async function sondarProvaLateral(modo) {
     const aviso = await esperarSonda(
       () => document.body?.innerText?.includes(frase), 20000);
     registrarReal('sondaLado', aviso ? 'aviso de passividade visível' : 'aviso de passividade NÃO apareceu');
+    return;
+  }
+  if (modo === 'prova') {
+    /* Rodada da prova (B.11 fatia 6): aba Plano → botão "Rodada sem
+       dicas" → painel #exam-round → Conferir (captura) → Entregar
+       (correção). Cada passo clica o botão real e espera o DOM pintado;
+       os marcos `sondaProva` no log ritmam as fotos do script externo,
+       que precisa de respiro entre um passo e o próximo. */
+    const acharAbaPlano = () => [...document.querySelectorAll('button, .aba')]
+      .find((el) => (el.innerText || el.textContent || '').trim().startsWith('Plano'));
+    if (await esperarSonda(() => !!acharAbaPlano(), 20000)) acharAbaPlano()?.click();
+    const botaoRodada = () => document.querySelector('[data-action="exam-round"]');
+    if (!await esperarSonda(() => !!botaoRodada(), 15000)) {
+      registrarChamada('sondaProva', 'botão Rodada sem dicas não apareceu no Plano');
+      return;
+    }
+    botaoRodada()?.click();
+    const painelProva = () => document.querySelector('#exam-round');
+    const botaoDoPainel = (/** @type {string} */ rotulo) => [...(painelProva()?.querySelectorAll('button') || [])]
+      .find((botao) => botao.textContent.trim() === rotulo);
+    const gerou = await esperarSonda(() => {
+      const painel = painelProva();
+      return !!painel && !painel.hidden && !!botaoDoPainel('Conferir Xournal++');
+    }, 60000);
+    registrarReal('sondaProva', gerou ? 'painel da prova aberto (simulado gerado)' : 'painel da prova NÃO abriu');
+    if (!gerou) return;
+    await new Promise((resolver) => setTimeout(resolver, 3500));
+    /* A captura repete o clique real até a folha pintar: a permissão de
+       tela pode ser concedida no meio, pelo diálogo do sistema. */
+    let capturou = false;
+    for (let tentativa = 0; tentativa < 18 && !capturou; tentativa += 1) {
+      botaoDoPainel('Conferir Xournal++')?.click();
+      capturou = await esperarSonda(() => {
+        const entregar = botaoDoPainel('Entregar');
+        return !!painelProva()?.querySelector('img') && !!entregar && !entregar.disabled;
+      }, 5000);
+      if (!capturou) registrarChamada('sondaProva', `captura ainda não registrada (tentativa ${tentativa + 1})`);
+    }
+    registrarReal('sondaProva', capturou ? 'captura da prova registrada' : 'captura da prova NÃO registrada');
+    if (!capturou) return;
+    await new Promise((resolver) => setTimeout(resolver, 3500));
+    botaoDoPainel('Entregar')?.click();
+    const corrigiu = await esperarSonda(() => {
+      const texto = painelProva()?.textContent || '';
+      return texto.includes('Rodada entregue') && texto.includes('Correto');
+    }, 60000);
+    registrarReal('sondaProva', corrigiu ? 'resultado da prova visível' : 'resultado da prova NÃO apareceu');
     return;
   }
   const alternador = await esperarSonda(() => document.querySelector('#sidechat-toggle'))

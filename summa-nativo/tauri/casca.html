@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-fj/g0U96FFyOA66vC/JvTTbzNE58RnXRn0jKQQrbgZQ=' 'wasm-unsafe-eval' 'sha256-fj/g0U96FFyOA66vC/JvTTbzNE58RnXRn0jKQQrbgZQ=' 'sha256-fj/g0U96FFyOA66vC/JvTTbzNE58RnXRn0jKQQrbgZQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-p1R3CnMO9Ot3w8//MlCOkf/94eR5cq4RHXUXH4R4Ov8=' 'wasm-unsafe-eval' 'sha256-p1R3CnMO9Ot3w8//MlCOkf/94eR5cq4RHXUXH4R4Ov8=' 'sha256-p1R3CnMO9Ot3w8//MlCOkf/94eR5cq4RHXUXH4R4Ov8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -1854,6 +1854,42 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
     },
     permissoesPendentes() { return [...permissoes.keys()]; },
   };
+}
+
+/**
+ * Os textos do assistente numa carga de `GET /message`, na ordem em que
+ * aparecem. Lê os dois formatos: o do serve real (`info.role` +
+ * `parts[]`) e o do fake (`type` + `content[]`, o mesmo que
+ * `converterHistoricoTutor` consome). A coleta (`coletarTextoTutor` do
+ * shim) pede a ordem ascendente padrão e fica com o último — o mais novo.
+ * @param {unknown} carga resposta do tutor
+ * @returns {string[]}
+ */
+function textosDoAssistente(carga) {
+  /** @type {string[]} */
+  const achados = [];
+  /** @param {unknown} valor @param {string} papel */
+  const visitar = (valor, papel) => {
+    if (Array.isArray(valor)) { valor.forEach((item) => visitar(item, papel)); return; }
+    if (!ehObjeto(valor)) return;
+    const info = ehObjeto(valor.info) ? valor.info : null;
+    const tipo = typeof valor.type === 'string' ? valor.type : '';
+    const papelAqui = (typeof info?.role === 'string' && info.role) || (typeof valor.role === 'string' && valor.role)
+      || (tipo === 'assistant' || tipo === 'user' ? tipo : papel);
+    for (const lista of [valor.parts, valor.content]) {
+      if (!Array.isArray(lista)) continue;
+      for (const parte of lista) {
+        if (ehObjeto(parte) && parte.type === 'text' && typeof parte.text === 'string' && papelAqui === 'assistant') {
+          achados.push(parte.text);
+        }
+      }
+    }
+    /* A peça `text` já entrou pela lista; contá-la de novo duplicaria. */
+    if (typeof valor.text === 'string' && papelAqui === 'assistant' && tipo !== 'text') achados.push(valor.text);
+    for (const sub of Object.values(valor)) visitar(sub, papelAqui);
+  };
+  visitar(carga, '');
+  return achados;
 }
 
 /**
@@ -11290,29 +11326,21 @@ async function coletarTextoTutor(pergunta) {
   }
   await garantirTutor();
   await tutorHttp('POST', '/api/session', {id: SESSAO_TUTOR}).catch(() => null);
+  /* B.11 fatia 6: a leitura dos textos mora em `textosDoAssistente`
+     (tutor-fake.mjs) — ela aceita o formato do serve real e o do fake —
+     e a lista vem na ordem ascendente padrão, para o último texto ser
+     sempre o mais novo (com `order=desc` o último era o mais antigo e a
+     coleta do segundo estágio nunca via a resposta nova). */
   const textoDe = (carga) => {
-    const achados = [];
-    const visitar = (valor, papel) => {
-      if (Array.isArray(valor)) { valor.forEach((item) => visitar(item, papel)); return; }
-      if (!valor || typeof valor !== 'object') return;
-      const papelAqui = valor.info?.role || valor.role || papel;
-      if (Array.isArray(valor.parts)) {
-        for (const parte of valor.parts) {
-          if (parte?.type === 'text' && typeof parte.text === 'string' && papelAqui === 'assistant') achados.push(parte.text);
-        }
-      }
-      if (typeof valor.text === 'string' && papelAqui === 'assistant') achados.push(valor.text);
-      for (const sub of Object.values(valor)) visitar(sub, papelAqui);
-    };
-    visitar(carga, '');
+    const achados = textosDoAssistente(carga);
     return achados.length ? achados[achados.length - 1] : '';
   };
-  const antes = textoDe((await tutorHttp('GET', `/api/session/${SESSAO_TUTOR}/message?limit=50&order=desc`).catch(() => null))?.payload);
+  const antes = textoDe((await tutorHttp('GET', `/api/session/${SESSAO_TUTOR}/message?limit=50`).catch(() => null))?.payload);
   await tutorHttp('POST', `/api/session/${SESSAO_TUTOR}/message`, {
     parts: [{type: 'text', text: String(pergunta || '')}],
   });
   for (let tentativa = 0; tentativa < 40; tentativa++) {
-    const resposta = await tutorHttp('GET', `/api/session/${SESSAO_TUTOR}/message?limit=50&order=desc`).catch(() => null);
+    const resposta = await tutorHttp('GET', `/api/session/${SESSAO_TUTOR}/message?limit=50`).catch(() => null);
     const texto = textoDe(resposta?.payload);
     if (texto && texto !== antes) return texto;
     await new Promise((resolve) => setTimeout(resolve, 200));
@@ -12426,6 +12454,53 @@ async function sondarProvaLateral(modo) {
     const aviso = await esperarSonda(
       () => document.body?.innerText?.includes(frase), 20000);
     registrarReal('sondaLado', aviso ? 'aviso de passividade visível' : 'aviso de passividade NÃO apareceu');
+    return;
+  }
+  if (modo === 'prova') {
+    /* Rodada da prova (B.11 fatia 6): aba Plano → botão "Rodada sem
+       dicas" → painel #exam-round → Conferir (captura) → Entregar
+       (correção). Cada passo clica o botão real e espera o DOM pintado;
+       os marcos `sondaProva` no log ritmam as fotos do script externo,
+       que precisa de respiro entre um passo e o próximo. */
+    const acharAbaPlano = () => [...document.querySelectorAll('button, .aba')]
+      .find((el) => (el.innerText || el.textContent || '').trim().startsWith('Plano'));
+    if (await esperarSonda(() => !!acharAbaPlano(), 20000)) acharAbaPlano()?.click();
+    const botaoRodada = () => document.querySelector('[data-action="exam-round"]');
+    if (!await esperarSonda(() => !!botaoRodada(), 15000)) {
+      registrarChamada('sondaProva', 'botão Rodada sem dicas não apareceu no Plano');
+      return;
+    }
+    botaoRodada()?.click();
+    const painelProva = () => document.querySelector('#exam-round');
+    const botaoDoPainel = (/** @type {string} */ rotulo) => [...(painelProva()?.querySelectorAll('button') || [])]
+      .find((botao) => botao.textContent.trim() === rotulo);
+    const gerou = await esperarSonda(() => {
+      const painel = painelProva();
+      return !!painel && !painel.hidden && !!botaoDoPainel('Conferir Xournal++');
+    }, 60000);
+    registrarReal('sondaProva', gerou ? 'painel da prova aberto (simulado gerado)' : 'painel da prova NÃO abriu');
+    if (!gerou) return;
+    await new Promise((resolver) => setTimeout(resolver, 3500));
+    /* A captura repete o clique real até a folha pintar: a permissão de
+       tela pode ser concedida no meio, pelo diálogo do sistema. */
+    let capturou = false;
+    for (let tentativa = 0; tentativa < 18 && !capturou; tentativa += 1) {
+      botaoDoPainel('Conferir Xournal++')?.click();
+      capturou = await esperarSonda(() => {
+        const entregar = botaoDoPainel('Entregar');
+        return !!painelProva()?.querySelector('img') && !!entregar && !entregar.disabled;
+      }, 5000);
+      if (!capturou) registrarChamada('sondaProva', `captura ainda não registrada (tentativa ${tentativa + 1})`);
+    }
+    registrarReal('sondaProva', capturou ? 'captura da prova registrada' : 'captura da prova NÃO registrada');
+    if (!capturou) return;
+    await new Promise((resolver) => setTimeout(resolver, 3500));
+    botaoDoPainel('Entregar')?.click();
+    const corrigiu = await esperarSonda(() => {
+      const texto = painelProva()?.textContent || '';
+      return texto.includes('Rodada entregue') && texto.includes('Correto');
+    }, 60000);
+    registrarReal('sondaProva', corrigiu ? 'resultado da prova visível' : 'resultado da prova NÃO apareceu');
     return;
   }
   const alternador = await esperarSonda(() => document.querySelector('#sidechat-toggle'))

@@ -493,13 +493,16 @@ são trabalho da B.11:
   uma chamada por ferramenta contra o fake da ponte). Executor da janela
   por ferramenta fica nas DECISÃOs B.11 nº 6–10 de
   `tauri/RESULTADO-B11-FATIA2.md`.
-  B8#10 captura da prova — **[~]** (fatia 2): sessão nova com `roundExamId`
-  abre a rodada escopada (`eligible + start` fiel), `generate` pergunta ao
-  tutor isolado em estágios, `capture` registra a página (teto de 4) e
-  `submit`/`grade` corrigem; prova: `casca-prova-b11.test.mjs` (integração
-  sessão→captura→itens→correção contra o fake). Par GUI nos dois temas
-  pendente — DECISÃO B.11 nº 11 (dono: orquestrador, `test:janela` no
-  merge); sem ele o item não fecha.
+  B8#10 captura da prova — **[x]** (fatias 2 e 6): sessão nova com
+  `roundExamId` abre a rodada escopada (`eligible + start` fiel),
+  `generate` pergunta ao tutor isolado em estágios, `capture` registra
+  a página (teto de 4) e `submit`/`grade` corrigem; prova de integração:
+  `casca-prova-b11.test.mjs`. Par GUI dos dois temas dos dois lados
+  produzido e conferido na fatia 6 (painel, captura e resultado em
+  `tauri/capturas/*b11f6*.png`; sonda `prova` no porte e gestos por
+  coordenada CDP na fiel) — fecha a DECISÃO B.11 nº 11; limites (folha
+  fixture no fiel, respostas fixas do fake) na DECISÃO B.11 nº 30 de
+  `tauri/RESULTADO-B11-FATIA6.md`.
 - B9#2 multimonitor interno/externo fino — **[~]** (fatia 4):
   decisão fiel implementada com a sonda `CGDisplayIsBuiltin` no
   macOS (`interno=None` + fallback fiel fora dele), matriz em

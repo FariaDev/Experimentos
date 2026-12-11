@@ -12,16 +12,17 @@ use tauri::{AppHandle, Manager};
 /// 90/100/110/125/150%).
 pub const ESCALAS: [f64; 5] = [0.9, 1.0, 1.1, 1.25, 1.5];
 
-/// A sonda de prova do chat lateral (B.11 fatia 5): o valor de
-/// `SUMMA_NATIVO_LADO_PROVA` (`lado`, `detach` ou `passividade`), ou vazio
-/// fora de prova. O shim clica os botões reais da casca nesse modo.
+/// A sonda de prova do chat lateral (B.11 fatia 5) e da rodada da
+/// prova (B.11 fatia 6): o valor de `SUMMA_NATIVO_LADO_PROVA` (`lado`,
+/// `detach`, `passividade` ou `prova`), ou vazio fora de prova. O shim
+/// clica os botões reais da casca nesse modo.
 #[tauri::command]
 pub fn casca_lado_prova() -> String {
     match std::env::var("SUMMA_NATIVO_LADO_PROVA")
         .unwrap_or_default()
         .trim()
     {
-        valor @ ("lado" | "detach" | "passividade") => valor.to_string(),
+        valor @ ("lado" | "detach" | "passividade" | "prova") => valor.to_string(),
         _ => String::new(),
     }
 }
