@@ -420,7 +420,8 @@ Regra (b) do Duet: item só sai de `[~]` para `[x]` quando provado.
 O MARCO "Etapa B FECHADA" foi rejeitado: o critério é paridade 1:1
 e restam `[~]`/`[ ]` e visíveis pendentes. A Etapa B segue aberta
 como B.11, uma fatia por vez, com suíte do orquestrador em cada
-merge. Contagem item a item (**45 `[x]`, 15 `[~]`, 0 `[ ]`**):
+merge. Contagem item a item (**46 `[x]`, 14 `[~]`, 0 `[ ]`**;
+B8#10 fechou na fatia 6 da B.11):
 checkboxes das seções de área mais os sub-itens nomeados desta
 seção, cada item uma vez, atribuído à parte de origem (o sidechat
 conta uma só vez, na B.11). B7#2 voltou a `[~]` pelo bookkeeping

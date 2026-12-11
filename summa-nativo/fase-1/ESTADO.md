@@ -1,6 +1,6 @@
 # ESTADO — summa-nativo fase 1 (retomada rápida)
 
-Atualizado em 2026-12-11 ~10:30 BRT pelo orquestrador. Um contexto novo
+Atualizado em 2026-12-11 ~11:20 BRT pelo orquestrador. Um contexto novo
 retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
 ## Onde estamos
@@ -145,6 +145,22 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
   (B8#10) e tentativa do par da confirmação do lado fiel
   (nº 12); o restante é verificação final em máquina do
   Lucas/outra máquina.
+- B.11 fatia 6 (B8#10, par GUI da rodada da prova): MESCLADA
+  (c0a8a29+eecc45a+38aac1d, merge b088e26). B8#10 [x]: par dos
+  dois temas dos dois lados (painel, captura, resultado) com
+  cliques em botões reais; sonda `prova` nova no porte e correção
+  de coleta do tutor nos dois formatos; fake em estágios mora no
+  cache compartilhado (DECISÃO nº 30, dono orquestrador; testes
+  npm cobrem o contrato, mesmo padrão das fatias 1–3); captura
+  fiel pela fixture `DESK_TEST` do produto (sem janela Xournal++
+  nesta máquina), captura do porte real da própria janela.
+  Suíte do orquestrador no merge: npm test 176/176, cargo test
+  75/0/1, bundle assinado (.app 21,58 MiB, dmg 9,87 MiB),
+  test:janela 8/8 em 38,0 s, test:atualizador 3/3 (artefatos
+  reconstruídos). Contagens gerais: 46 [x], 14 [~], 0 [ ].
+  Próximo passo: tentativa do par da confirmação do lado fiel
+  (DECISÃO nº 12) por outro caminho; o restante dos [~] é
+  verificação final em máquina do Lucas/outra máquina.
 - B.8 resto do chat/hosts: MESCLADA (4bafc95+d90361f+9e8a649+
   bb4a280, merge 4349bde): SSE completo com reconexão, MCP mesa,
   anexos reais, sessões/biblioteca, retry com revert, compactação
