@@ -148,7 +148,7 @@ test('ponte: pronto e quase-saindo avisam o pai uma vez por evento', async () =>
   assert.equal(snapshotValido('Q'.repeat(400001)), false, 'acima do teto de 400 mil');
 });
 
-test('ponte real do ggb.html: resumo separa nomes por vírgula, espaço e quebra', async () => {
+test('ponte real do ggb.html: resumo separa nomes só por quebra de linha (fiel ao host 1.5.3)', async () => {
   const html = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'ggb.html'), 'utf8');
   const inicio = html.indexOf('/* Ponte B.4');
   const fim = html.indexOf('</script>', inicio);
@@ -179,8 +179,11 @@ test('ponte real do ggb.html: resumo separa nomes por vírgula, espaço e quebra
     assert.equal(postadas.some((m) => m.id === 'pedido-de-outra-fonte'), false, 'mensagem de outra fonte é ignorada');
     const resposta = postadas.find((m) => m.id === 'pedido-1');
     assert.equal(resposta?.ok, true, `resumo responde para nomes=${JSON.stringify(nomes)}`);
-    assert.equal(resposta?.resultado?.count, 3, `os três nomes contam para ${JSON.stringify(nomes)}`);
-    assert.equal(resposta?.resultado?.objects?.map((/** @type {any} */ o) => o.name).join(','), 'A,B,f');
+    // Fiel ao geogebra-host.cjs da 1.5.3: split('\n') — "A,B,f" e "A B f"
+    // contam 1 objeto; só "A\nB\nf" conta 3 (paridade, defeito herdado).
+    const esperado = nomes === 'A\nB\nf' ? ['A', 'B', 'f'] : [nomes];
+    assert.equal(resposta?.resultado?.count, esperado.length, `contagem para ${JSON.stringify(nomes)}`);
+    assert.equal(JSON.stringify(resposta?.resultado?.objects?.map((/** @type {any} */ o) => o.name)), JSON.stringify(esperado), 'objetos pelo split fiel (outro realm do vm)');
   }
 });
 

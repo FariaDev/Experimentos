@@ -221,7 +221,9 @@ B.4 — GeoGebra:
    legível. A 1.5.3 não usa postMessage aqui (executeJavaScript na
    WebContentsView), então não há item equivalente a registrar nela.
 3. Separador de nomes aceita vírgula (corrige defeito herdado) →
-   `DECISÃO PARA O DUET:` manter a correção × repetir o erro.
+   **paridade restaurada** pela regra (a) do Duet: o porte volta a
+   dividir só por quebra de linha, igual ao `geogebra-host.cjs` da
+   1.5.3; a correção fica registrada em "Correções para depois".
 4. Retângulo aceita objeto ou lista → superset invisível (o formato
    fiel é objeto); **encerrado como correção mínima**, sem dono de
    paridade pendente.
@@ -249,6 +251,33 @@ B.6 — config/i18n (diferenças nomeadas no `RESULTADO-B6.md`):
    parte **boot/casca final** (evento de arrastar da janela).
 6. Logs de prova (`registrarReal`/`configModo`) na casca → saem no
    **fechamento da casca**, junto do resto da instrumentação.
+
+## Correções para depois (defeitos da 1.5.3 repetidos por paridade)
+
+Para o Lucas levar à Summa; no porte o comportamento fiel vale já.
+
+- **Separador de nomes do GeoGebra** (`geogebra-host.cjs:277,292` da
+  1.5.3): o resumo e o limpar dividem `getAllObjectNames()` só por
+  `'\n'`, mas a Suíte atual devolve os nomes por vírgula ("A,B,f") —
+  o resumo conta 1 objeto e o limpar não apaga nada. Correção
+  sugerida lá: dividir por `/[\s,]+/` com trim (era o que a B.4 fazia
+  no porte antes da regra de paridade). Não perde snapshot; o quadro
+  "limpo" do tutor pode ficar com os objetos antigos, igual à 1.5.3.
+
+## Lacunas de verificação (não são diferenças; precisam de prova)
+
+Regra (b) do Duet: item só sai de `[~]` para `[x]` quando provado.
+
+- **Permissão de tela (TCC) no `.app` empacotado** (B.5): dono =
+  parte **final (instaladores)** — primeiro Conferir do binário
+  empacotado com identidade própria, pedindo a permissão.
+- **Provedor real** (envio da captura do Conferir e turno do tutor):
+  dono = parte **chat/produção** (destino B.3 nº 1 — OpenCode real
+  pelo caminho do serve); no experimento segue o fake determinístico.
+- **`traySave` sem persistência** (B.1/B.5): dono = **boot/casca
+  final** (persistência do estado da bandeja entre reinícios).
+- **Gravar chave pela tela de provedores** (B.6 nº 5): dono = parte
+  **chat/hosts de agente** (login do serve do adapter).
 
 ## Prova visual da B.1 (2026-12-10, pelo orquestrador)
 

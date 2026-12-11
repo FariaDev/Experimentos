@@ -100,10 +100,12 @@
   /* Resumo do quadro como o ggbSummary do host Electron: nomes com comando,
      definição e valor, até 80 objetos. */
   function nomesDosObjetos(applet) {
-    /* A API devolve os nomes separados por vírgula, espaço ou quebra de
-       linha conforme a versão da Suíte (a web atual usa vírgula:
-       "A,B,f"); os três servem como separador. */
-    return String(applet.getAllObjectNames() || '').split(/[\s,]+/).filter(Boolean);
+    /* Separador fiel ao host da 1.5.3 (`geogebra-host.cjs`): só quebra
+       de linha, com trim. A Suíte atual devolve "A,B,f" (vírgula), que
+       assim conta 1 objeto — defeito herdado da 1.5.3, repetido por
+       paridade (regra do Duet: defeito visível se repete; correção
+       registrada em fase-1/PARIDADE.md, "Correções para depois"). */
+    return String(applet.getAllObjectNames() || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
   }
   function resumo() {
     var applet = api();
