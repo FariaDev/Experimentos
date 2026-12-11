@@ -79,8 +79,16 @@
    ggb.html da Summa sem alteração; esta ponte só acrescenta o canal. */
 (function () {
   var ORIGEM_PAGINA = 'summa-ggb';
+  /* Origem-alvo explícita para o pai: a do documento que embutiu esta
+     página (referrer). Sem referrer legível, '*' como antes. */
+  var ORIGEM_DO_PAI = (function () {
+    try {
+      var ref = (typeof document !== 'undefined' && document.referrer) || '';
+      return ref ? new URL(ref).origin : '*';
+    } catch (erro) { return '*'; }
+  })();
   function postar(mensagem) {
-    window.parent.postMessage(Object.assign({origem: ORIGEM_PAGINA}, mensagem), '*');
+    window.parent.postMessage(Object.assign({origem: ORIGEM_PAGINA}, mensagem), ORIGEM_DO_PAI);
   }
   function apiPronta() {
     return window.__ggbReady === true && !!window.ggbApplet;
@@ -136,6 +144,7 @@
     if (typeof b64 === 'string' && b64) postar({tipo: 'summa-ggb-quase-saindo', b64: b64});
   });
   window.addEventListener('message', function (evento) {
+    if (evento.source !== window.parent) return;
     var dados = evento.data;
     if (!dados || dados.origem !== 'summa-ggb-pai' || typeof dados.id !== 'string') return;
     try {

@@ -173,8 +173,10 @@ test('ponte real do ggb.html: resumo separa nomes por vírgula, espaço e quebra
     const contexto = vm.createContext({window: janelaFalsa, setInterval, clearInterval, setTimeout, clearTimeout});
     vm.runInContext(bloco, contexto);
     for (const ouvir of ouvintes) {
-      ouvir({data: {origem: 'summa-ggb-pai', tipo: 'summa-ggb-pedido', id: 'pedido-1', comando: 'resumo'}, origin: 'tauri://localhost'});
+      ouvir({data: {origem: 'summa-ggb-pai', tipo: 'summa-ggb-pedido', id: 'pedido-1', comando: 'resumo'}, origin: 'tauri://localhost', source: janelaFalsa.parent});
+      ouvir({data: {origem: 'summa-ggb-pai', tipo: 'summa-ggb-pedido', id: 'pedido-de-outra-fonte', comando: 'resumo'}, origin: 'https://exemplo.invalid', source: {postMessage: () => {}}});
     }
+    assert.equal(postadas.some((m) => m.id === 'pedido-de-outra-fonte'), false, 'mensagem de outra fonte é ignorada');
     const resposta = postadas.find((m) => m.id === 'pedido-1');
     assert.equal(resposta?.ok, true, `resumo responde para nomes=${JSON.stringify(nomes)}`);
     assert.equal(resposta?.resultado?.count, 3, `os três nomes contam para ${JSON.stringify(nomes)}`);

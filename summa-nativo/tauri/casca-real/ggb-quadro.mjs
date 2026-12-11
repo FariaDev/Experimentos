@@ -245,7 +245,15 @@ export function criarMetodosGgbQuadro(deps) {
     quadroEl.title = 'GeoGebra';
     quadroEl.style.cssText = 'position:fixed;z-index:4;border:0;background:#fff;visibility:hidden';
     ponte = criarPonteQuadro({
-      enviar: (mensagem) => quadroEl?.contentWindow?.postMessage(mensagem, '*'),
+      // Origem-alvo explícita: a do src do próprio iframe; '*' só se o src
+      // ainda não dá uma origem legível (antes da primeira navegação).
+      enviar: (mensagem) => {
+        const destino = quadroEl?.contentWindow;
+        if (!destino) return;
+        let origemAlvo = '*';
+        try { origemAlvo = new URL(quadroEl?.src || '', window.location.href).origin; } catch { origemAlvo = '*'; }
+        destino.postMessage(mensagem, origemAlvo);
+      },
       aoPronto,
       aoQuaseSaindo: (b64) => { if (snapshotValido(b64)) snapshotVivo = b64; },
     });
