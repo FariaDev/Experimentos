@@ -442,3 +442,17 @@ até a resposta dele.
   seguem `[~]`, fora do escopo. Aguardando merge com suíte completa
   (ordem: 15, depois 16; fatia 13 em curso; janela em curso).
 - 19:25 BRT: fatia 15 mesclada (8e64a47; conflitos em casca.html, janela.rs e casca-b11-fatia14.test.mjs resolvidos por união — o modo `leitor` entra na allowlist de `lado_prova_de`; casca.html regenerado, hash `sha256-80eU5KDxLtEmLJE/w4a405OA5UtSDr+jYvHI011jKDU=`). Fixup `15bc1ca`: o teste Rust dos modos de prova volta a listar `peca12`/`figura11`/`revisao11` (a união do merge tinha perdido os três; a allowlist em janela.rs sempre os teve). Zoom por Ctrl+roda e atalhos, página escura, girar e sumário viram `[x]` no PARIDADE (gestos exercitados dos dois lados nos dois temas, 28 capturas); seleção de texto e tinta seguem `[~]`. Contagem: **47 `[x]` / 17 `[~]` / 0 `[ ]`**. Suíte do orquestrador no merge, verde: npm 274/274, verify:fidelidade 673 ok, check 162 ok, test:parity 3 ok, test:proof ok, test:tear 200/200, cargo 88/0/1, bundle assinado (.dmg 10.641.751 B), test:janela 8/8 em 38,8 s, test:atualizador 3/3 (artefatos 0.1.0/0.1.1 reconstruídos). Artefatos limpos (dist, node_modules, atualizador-teste-work, saídas dos harnesses); schemas gerados revertidos. Push + CI terminal a seguir neste ciclo; worktree/branch da fatia 15 removidas depois do push. Próximos merges: fatia 16 (acessibilidade; item segue `[~]`), depois a fatia janela (placeWindow 1:1 + enquadramento do export GeoGebra provado, 1100×700 dos dois lados); fatia 13 em curso (ESTADO-CRU + pendings do sidechat); fatia 19 depois da 13.
+- 19:30 BRT: revisão do Duet (22:22 UTC) registrada no PARIDADE: bend-CI e
+  fatia 11 aceitos (runs 48874488718 e 48883944110 conferidos pelo Duet);
+  os 4 parciais da fatia 11 NÃO são diferença aceita — dono fatia nova de
+  produto após a 13 (B16 loja de turnos como na 1.5.3 com teste dos dois
+  lados; B14 provar curso único no código fiel com arquivo:linha ou portar
+  multi-curso; B15 sonda GUI de volta ou teste automático equivalente; B8
+  par nos dois temas com caso `blob:` de fato). Fatia janela: itens
+  GeoGebra só viram `[x]` depois de explicar os 3,97% de pixels do export
+  (onde ficam; AA/fonte ou conteúdo), par nos dois temas, testes
+  placeWindow (bounds restaurados, +20+20, clamp wa−40, máx 1600×1020) e
+  par de abertura padrão sem bounds salvos. Seleção de texto e tinta:
+  dono fatia própria após a 13. Ordem do Duet: 15 (CI terminal) → 16 →
+  janela → 13 (ESTADO-CRU + regressão do tear) → fatia nova B14/B15/B16/B8
+  → 19 → seleção/tinta. Nenhuma diferença visível aceita.

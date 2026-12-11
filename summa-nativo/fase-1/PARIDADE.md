@@ -77,6 +77,8 @@ resto 58).
   `tauri/RESULTADO-B11-FATIA15.md`).
 - [~] Seleção de texto provada ("Citar" existe; enviar ao tutor é a
   parte de chat). Anotações em tinta: stub nomeado (DECISÃO B.2 nº 4).
+  Dono: fatia própria de seleção de texto e tinta após a fatia 13
+  (revisão do Duet de 22:22 UTC; não fica sem dono).
 - [x] Abrir pelo diálogo nativo do SO (B.6, plugin de diálogo do
   Tauri; painel aberto e fechado com Esc na prova). Fecha a DECISÃO
   B.2 nº 1.
@@ -194,6 +196,13 @@ resto 58).
   temas na B.11 fatia 14 (`tauri/RESULTADO-B11-FATIA14.md`,
   `tauri/capturas-prova-b11f14/`): ⌘⇧G real e clique no item de menu
   produzem a bolha com a figura e o prompt ao tutor, como na 1.5.3.
+  Pré-condições do Duet (22:22 UTC) antes de qualquer `[x]`: explicar
+  os 3,97% de pixels diferentes no export 1418×1168 (onde ficam; se é
+  antialias/fonte ou conteúdo), mostrar o par nos dois temas, mostrar
+  os testes da semântica `placeWindow` (bounds salvos restaurados,
+  deslocamento +20,+20, corte na área útil menos 40, máximo
+  1600×1020) e um par de janela na abertura padrão sem bounds salvos
+  (não só a 1100×700 forçada).
   Voltou a `[~]` pela revisão do Duet (20:25 UTC): as fotos de janela
   da fatia 14b têm tamanhos lógicos diferentes dos dois lados (porte
   1600×803 × fiel 1192×763) e nenhum item visual fecha `[x]` com par
@@ -652,7 +661,15 @@ são trabalho da B.11:
   diff) e B16 (sem a loja em memória de turnos do fiel; degrada com
   log nomeado) — por isso B8#9 segue `[~]`. O achado novo R1 do
   revisor (socket não-bloqueante nunca restaurado em `mesa.rs`)
-  foi corrigido com teste de regressão de 4 MiB.
+  foi corrigido com teste de regressão de 4 MiB. Revisão do Duet
+  (22:22 UTC): os 4 parciais **não** estão aceitos como diferença;
+  dono fatia nova de produto após a 13 — B16 porta a loja em memória
+  de turnos como na 1.5.3 com teste do mesmo fluxo dos dois lados;
+  B14 prova no código da 1.5.3 (arquivo:linha) se o curso também é
+  único lá, e porta multi-curso se não for; B15 sonda GUI volta ao
+  diff ou teste automático equivalente (captura sozinha não basta);
+  B8 ganha par nos dois temas com um caso em que o `blob:` aparece
+  de fato.
   B8#10 captura da prova — **[x]** (fatias 2 e 6): sessão nova com
   `roundExamId` abre a rodada escopada (`eligible + start` fiel),
   `generate` pergunta ao tutor isolado em estágios, `capture` registra
