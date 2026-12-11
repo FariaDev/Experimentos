@@ -30,3 +30,6 @@ tauri-plugin-dialog = "2.9.0"
 objc2 = "0.6"
 block2 = "0.6"
 objc2-core-foundation = "0.3"
+# Notificação do SO (B.9): UNUserNotificationCenter; já no grafo via wry.
+objc2-foundation = "0.3"
+objc2-user-notifications = "0.3"

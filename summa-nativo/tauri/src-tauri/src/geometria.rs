@@ -1,0 +1,176 @@
+//! Geometria da janela principal (B.9), porte fiel do `placeWindow` de
+//! `desk/lib.cjs` da 1.5.3: com monitor externo, a janela vai para ele; sem
+//! externo, fica no interno. Os bounds guardados só mandam dentro da tela
+//! alvo, e só quando metade da barra de título (32 px) aparece na área útil.
+//! Unidades lógicas (DIP), como as do Electron; a conversão para físico é
+//! da borda em `lib.rs`.
+
+use serde::{Deserialize, Serialize};
+
+/// Retângulo lógico de limites (x, y, width, height), como o `getBounds`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Limites {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+/// Área útil de um monitor em unidades lógicas.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AreaUtil {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+/// Altura da faixa de título que conta como "dá para arrastar" (fiel).
+pub const ALTURA_TITULO: f64 = 32.0;
+
+fn sobreposicao(a_inicio: f64, a_fim: f64, b_inicio: f64, b_fim: f64) -> f64 {
+    (a_fim.min(b_fim) - a_inicio.max(b_inicio)).max(0.0)
+}
+
+/// Metade da faixa de título dentro da área útil (o `titleBarVisible` fiel).
+pub fn titulo_visivel(limites: Limites, area: AreaUtil) -> bool {
+    let largura = limites.width.max(0.0);
+    let altura = ALTURA_TITULO.min(limites.height.max(0.0));
+    if largura * altura <= 0.0 {
+        return false;
+    }
+    let visivel_largura = sobreposicao(limites.x, limites.x + largura, area.x, area.x + area.width);
+    let visivel_altura = sobreposicao(limites.y, limites.y + altura, area.y, area.y + area.height);
+    visivel_largura * visivel_altura * 2.0 >= largura * altura
+}
+
+/// O lugar da janela (o `placeWindow` fiel): `areas[0]` é o monitor
+/// preferido já escolhido pela borda (externo primeiro, interno depois).
+/// Sem bounds guardados visíveis, nasce 20 px dentro da área, com o tamanho
+/// guardado adaptado entre os tetos 1600×1020 e os mínimos 900×650.
+pub fn colocar(areas_preferidas: &[AreaUtil], guardados: Option<Limites>) -> Limites {
+    let Some(area) = areas_preferidas.first() else {
+        return Limites {
+            x: 0.0,
+            y: 0.0,
+            width: guardados.map(|g| g.width.min(1600.0)).unwrap_or(1200.0),
+            height: guardados.map(|g| g.height.min(1020.0)).unwrap_or(800.0),
+        };
+    };
+    if let Some(g) = guardados {
+        if titulo_visivel(g, *area) {
+            return g;
+        }
+    }
+    let largura_guardada = guardados.map(|g| g.width).unwrap_or(1600.0);
+    let altura_guardada = guardados.map(|g| g.height).unwrap_or(1020.0);
+    Limites {
+        x: area.x + 20.0,
+        y: area.y + 20.0,
+        width: largura_guardada.min(1600.0).min(area.width - 40.0).max(900.0),
+        height: altura_guardada.min(1020.0).min(area.height - 40.0).max(650.0),
+    }
+}
+
+/// Bounds guardados em disco (`janela-limites.json` na pasta da casca): o
+/// irmão Rust do `state.bounds` que o main fiel gravava no `save`.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+pub struct LimitesGuardados {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+impl LimitesGuardados {
+    pub fn de(l: Limites) -> Self {
+        Self { x: l.x, y: l.y, width: l.width, height: l.height }
+    }
+    pub fn para_limites(self) -> Limites {
+        Limites { x: self.x, y: self.y, width: self.width, height: self.height }
+    }
+}
+
+/// Lê os limites guardados; arquivo ausente ou torto vale "nenhum".
+pub fn ler_guardados(dir: &str) -> Option<Limites> {
+    let texto = std::fs::read_to_string(format!("{dir}/janela-limites.json")).ok()?;
+    let g: LimitesGuardados = serde_json::from_str(&texto).ok()?;
+    if g.width > 0.0 && g.height > 0.0 && g.x.is_finite() && g.y.is_finite() {
+        Some(g.para_limites())
+    } else {
+        None
+    }
+}
+
+/// Grava os limites (escrita simples; o custo é um JSON pequeno por evento
+/// de mover/redimensionar, filtrado na borda por mudança de valor).
+pub fn gravar_guardados(dir: &str, limites: Limites) {
+    if let Ok(texto) = serde_json::to_string(&LimitesGuardados::de(limites)) {
+        let _ = std::fs::write(format!("{dir}/janela-limites.json"), texto);
+    }
+}
+
+#[cfg(test)]
+mod testes_geometria {
+    use super::*;
+
+    fn lim(x: f64, y: f64, w: f64, h: f64) -> Limites {
+        Limites { x, y, width: w, height: h }
+    }
+    fn area() -> AreaUtil {
+        AreaUtil { x: 0.0, y: 25.0, width: 1920.0, height: 1055.0 }
+    }
+
+    #[test]
+    fn guardados_visiveis_ficam() {
+        let g = lim(100.0, 80.0, 1400.0, 900.0);
+        assert_eq!(colocar(&[area()], Some(g)), g);
+    }
+
+    #[test]
+    fn guardados_fora_da_tela_nascem_20px_dentro_com_teto() {
+        let g = lim(-5000.0, -5000.0, 3000.0, 2000.0);
+        let posto = colocar(&[area()], Some(g));
+        assert_eq!(posto.x, 20.0);
+        assert_eq!(posto.y, 45.0);
+        assert_eq!(posto.width, 1600.0);
+        // 1020 seria o teto da janela; a área útil (1055) manda 1015.
+        assert_eq!(posto.height, 1015.0);
+    }
+
+    #[test]
+    fn sem_guardados_nasce_1600x1020_adaptado_a_area() {
+        let posto = colocar(&[area()], None);
+        assert_eq!((posto.width, posto.height), (1600.0, 1015.0));
+        let pequena = AreaUtil { x: 0.0, y: 0.0, width: 1000.0, height: 700.0 };
+        let posto2 = colocar(&[pequena], None);
+        assert_eq!((posto2.width, posto2.height), (960.0, 660.0));
+    }
+
+    #[test]
+    fn encostar_alguns_pixels_nao_conta() {
+        // Só 20 px de largura da faixa dentro: menos da metade, não reaproveita.
+        let quase_fora = lim(1900.0, 25.0, 900.0, 650.0);
+        assert!(!titulo_visivel(quase_fora, area()));
+        let metade = lim(1920.0 - 450.0, 25.0, 900.0, 650.0);
+        assert!(titulo_visivel(metade, area()));
+    }
+
+    #[test]
+    fn sem_monitores_vale_o_reserva_fiel() {
+        let posto = colocar(&[], None);
+        assert_eq!((posto.width, posto.height), (1200.0, 800.0));
+        let posto2 = colocar(&[], Some(lim(0.0, 0.0, 5000.0, 5000.0)));
+        assert_eq!((posto2.width, posto2.height), (1600.0, 1020.0));
+    }
+
+    #[test]
+    fn guarda_e_rele_os_limites() {
+        let dir = std::env::temp_dir().join("summa-geometria-teste");
+        let _ = std::fs::create_dir_all(&dir);
+        let dir = dir.to_string_lossy().into_owned();
+        gravar_guardados(&dir, lim(10.0, 20.0, 1280.0, 800.0));
+        assert_eq!(ler_guardados(&dir), Some(lim(10.0, 20.0, 1280.0, 800.0)));
+        assert_eq!(ler_guardados("/inexistente-summa"), None);
+    }
+}
