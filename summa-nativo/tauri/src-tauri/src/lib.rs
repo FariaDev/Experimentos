@@ -11,6 +11,7 @@ mod config;
 mod estudo;
 mod ggb;
 mod janela;
+mod mesa;
 mod tutor;
 
 use serde::Serialize;
@@ -505,6 +506,7 @@ pub fn run() {
         })
         .manage(EstadoConfig(Mutex::new(ler_config_inicial())))
         .manage(tutor::EstadoTutorFake::novo())
+        .manage(mesa::EstadoMesa::novo())
         .manage(conferir::EstadoConferirGlobal::novo())
         .invoke_handler(tauri::generate_handler![
             config_inicial,
@@ -525,6 +527,8 @@ pub fn run() {
             tutor::casca_tutor_http,
             tutor::casca_tutor_sse_abrir,
             tutor::casca_tutor_sse_fechar,
+            mesa::casca_mesa_registro,
+            mesa::casca_mesa_responder,
             conferir::casca_capturar_listar,
             conferir::casca_capturar_janela,
             conferir::casca_conferir_global_obter,

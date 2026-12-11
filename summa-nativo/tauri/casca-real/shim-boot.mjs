@@ -18,7 +18,8 @@ import {criarMetodosConfig} from './config-metodos.mjs';
 import {criarMetodosProvedores} from './provedores-shim.mjs';
 import {criarMetodosLivros} from './livros-shim.mjs';
 import {criarMetodosEstudo} from './estudo-shim.mjs';
-import {criarMetodosCartaoAtividades} from './cartao-atividades-shim.mjs';
+import {criarMetodosCartaoAtividades, montarDocumentoAtividade, normalizarSpecAtividade} from './cartao-atividades-shim.mjs';
+import {criarMedidorDePrevia} from './previsao-shim.mjs';
 
 const parametros = new URLSearchParams(location.search);
 let idioma = parametros.get('lang') === 'en' ? 'en' : 'pt-BR';
@@ -227,12 +228,30 @@ function fatosDoTutor() {
   return {ligado: tutorLigado(), binario: String(configCasca?.tutorBinario || '')};
 }
 
+/** A sessão corrente do tutor (B.8: a loja `tutor-sessoes.json` manda; o
+ *  valor inicial é o descritor único da B.3 até a primeira leitura). */
+let sessaoAtualVar = {
+  id: SESSAO_TUTOR, path: DESCRITOR_TUTOR, label: 'Sessão do tutor (fake B.3)',
+  engine: 'opencode', preview: '', started: Date.now(),
+  file: DESCRITOR_TUTOR, title: 'Sessão do tutor (fake B.3)', at: Date.now(),
+  origin: 'mesa', model: '',
+};
+
+/** @param {any} descritor o descritor público vindo da loja de sessões */
+function trocarSessaoAtual(descritor) {
+  if (descritor && typeof descritor.id === 'string' && descritor.id) {
+    sessaoAtualVar = {...sessaoAtualVar, ...descritor};
+  }
+}
+
+/** @returns {Promise<any>} o descritor público da sessão corrente */
+async function sessaoAtualTutor() {
+  return {...sessaoAtualVar};
+}
+
 /** A sessão local que o connect anuncia (papel da linha da lista de sessões). */
 function sessaoDoTutor() {
-  return {
-    path: DESCRITOR_TUTOR, label: 'Sessão do tutor (fake B.3)',
-    engine: 'opencode', preview: '', started: inicioDaSessaoTutor,
-  };
+  return {...sessaoAtualVar};
 }
 
 const inicioDaSessaoTutor = Date.now();
@@ -255,16 +274,31 @@ function emitirParaOuvintes(evento) {
 
 const tradutorTutor = criarTradutorTutor({
   emitir: emitirParaOuvintes,
-  conversationId: DESCRITOR_TUTOR,
+  conversationId: () => String(sessaoAtualVar.path || DESCRITOR_TUTOR),
   aoIgnorar: (tipo) => {
     if (tiposSseIgnorados.has(tipo)) return;
     tiposSseIgnorados.add(tipo);
     registrarChamada('sseIgnorado', `quadro ${tipo} fora do subconjunto B.3`);
   },
+  /* A recusa automática da permissão (1.5.3): `decision: 'reject'` e, no 400,
+     o `reply` de reserva — o `refusePermission` do adaptador real. */
+  aoRecusarPermissao: (id, dados) => {
+    const serverId = typeof dados?.sessionID === 'string' && dados.sessionID ? dados.sessionID : sessaoAtualVar.id;
+    void tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {decision: 'reject'})
+      .then(async (resposta) => {
+        if (resposta && resposta.status >= 400) {
+          await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {reply: 'deny'});
+        }
+      })
+      .catch(() => {});
+  },
 });
 
 /* Transporte SSE (B.3) em apoio-shim.mjs: sobe o fake e escuta os quadros. */
-const {garantirTutor} = criarTransporteTutor({invoke, tradutorTutor, registrarChamada});
+const {garantirTutor} = criarTransporteTutor({
+  invoke, tradutorTutor, registrarChamada, registrarReal,
+  aoPedidoMesa: (pedido) => { void aoPedidoMesa(pedido); },
+});
 
 /**
  * Um pedido ao servidor falso pelo transporte do Rust.
@@ -285,28 +319,63 @@ async function lerCatalogoTutor() {
 }
 
 /**
- * A seleção corrente: a do servidor (`GET /api/model/default`) na primeira
- * leitura, depois a última escolhida; esforço é a variante corrente ou null.
+ * A seleção salva na loja de sessões (`provider/id`), lida uma vez.
+ * @returns {Promise<string>} a seleção salva ou ''
+ */
+async function selecaoSalvaTutor() {
+  try {
+    const texto = await invoke('casca_estudo_ler', {nome: 'tutor-sessoes.json'});
+    if (typeof texto === 'string' && texto) {
+      const loja = JSON.parse(texto);
+      if (typeof loja?.selecao === 'string') return loja.selecao;
+    }
+  } catch { /* loja ausente: nenhuma seleção salva */ }
+  return '';
+}
+
+/**
+ * A seleção definida pelo aluno (`settings`): persiste na loja para o chip
+ * nascer com ela nas próximas aberturas, como o host real persiste.
+ * @param {{provider: string, id: string, name: string, effort: string | null} | null} selecao
+ */
+async function definirSelecaoTutor(selecao) {
+  selecaoTutor = selecao;
+  try {
+    let loja = null;
+    try {
+      const texto = await invoke('casca_estudo_ler', {nome: 'tutor-sessoes.json'});
+      loja = typeof texto === 'string' && texto ? JSON.parse(texto) : null;
+    } catch { loja = null; }
+    if (!loja || typeof loja !== 'object') loja = {counter: 0, current: '', sessions: [], resumos: {}};
+    loja.selecao = selecao?.provider ? `${selecao.provider}/${selecao.id}` : null;
+    if (selecao?.effort) loja.esforco = selecao.effort;
+    await invoke('casca_estudo_gravar', {nome: 'tutor-sessoes.json', texto: JSON.stringify(loja)});
+  } catch { /* a seleção vale na sessão mesmo sem persistir */ }
+}
+
+/**
+ * A seleção corrente (DECISÃO B.8 nº 7 — a subida fiel da 1.5.3): sem modelo
+ * salvo, NENHUMA seleção — o chip nasce desligado e vazio, mesmo com o
+ * servidor tendo um padrão (`anotarModelos` + `state.model = null` do host).
+ * O padrão do servidor NÃO é adotado como seleção.
  * @param {Array<Record<string, any>>} modelos catálogo anotado
- * @returns {Promise<{provider: string, id: string, name: string, effort: string | null}>}
+ * @returns {Promise<{provider: string, id: string, name: string, effort: string | null} | null>}
  */
 async function selecaoCorrenteTutor(modelos) {
-  if (selecaoTutor) {
+  if (selecaoTutor?.provider) {
     const achado = modelos.find((m) => m.provider === selecaoTutor.provider && m.id === selecaoTutor.id);
     return {...selecaoTutor, name: achado?.name || selecaoTutor.name};
   }
-  let padrao = null;
-  try {
-    const resposta = await tutorHttp('GET', '/api/model/default');
-    const dados = resposta.payload?.data ?? resposta.payload;
-    if (dados && typeof dados.id === 'string') padrao = dados;
-  } catch { /* sem padrão legível: vale o primeiro do catálogo */ }
-  const achado = padrao
-    ? modelos.find((m) => m.provider === padrao.providerID && m.id === padrao.id)
-    : modelos[0];
-  selecaoTutor = achado
-    ? {provider: achado.provider, id: achado.id, name: achado.name, effort: null}
-    : {provider: '', id: '', name: '', effort: null};
+  const salva = await selecaoSalvaTutor();
+  if (!salva) {
+    selecaoTutor = null;
+    return null;
+  }
+  const corte = salva.indexOf('/');
+  const provider = corte >= 0 ? salva.slice(0, corte) : '';
+  const id = corte >= 0 ? salva.slice(corte + 1) : salva;
+  const achado = modelos.find((m) => m.provider === provider && m.id === id);
+  selecaoTutor = achado ? {provider: achado.provider, id: achado.id, name: achado.name, effort: null} : null;
   return selecaoTutor;
 }
 
@@ -545,7 +614,7 @@ async function coletarTextoTutor(pergunta) {
 }
 
 function sessaoB7() {
-  return tutorLigado() ? DESCRITOR_TUTOR : (typeof estadoEmMemoria.session === 'string' && estadoEmMemoria.session ? estadoEmMemoria.session : 'sessao-b7');
+  return tutorLigado() ? sessaoAtualVar.path : (typeof estadoEmMemoria.session === 'string' && estadoEmMemoria.session ? estadoEmMemoria.session : 'sessao-b7');
 }
 
 function nucleosB7() {
@@ -642,6 +711,90 @@ function obterLivrosB7() {
   });
   livrosB7.registrar(registrarReal, registrarChamada, stubNomeado);
   return livrosB7;
+}
+
+/** O medidor de prévia (B.8), criado na primeira chamada MCP de atividade. */
+let medidorPrevia = null;
+
+function obterMedidorPrevia() {
+  if (medidorPrevia) return medidorPrevia;
+  const {ajudantes} = nucleosB7();
+  medidorPrevia = criarMedidorDePrevia({
+    montarDocumento: (spec) => montarDocumentoAtividade(
+      normalizarSpecAtividade(spec),
+      {id: 'previa-medicao', version: 1, hash: 'medicao'},
+      ajudantes.documentThemeCss('system', 'graphite'),
+    ),
+    registrarReal,
+  });
+  return medidorPrevia;
+}
+
+/**
+ * Executa um pedido do tutor via MCP `mesa` (B.8): GeoGebra pela ponte do
+ * quadro, cartão pela fábrica B.7 (o `cardDraft` vindo do modelo) e
+ * prévia/publicação de atividade pelo medidor + loja de atividades.
+ * @param {any} pedido `{id, kind, ...}` vindo do Rust
+ * @returns {Promise<any>} o resultado que volta ao MCP
+ */
+async function executarPedidoMesa(pedido) {
+  if (pedido.kind === 'geogebra-run') {
+    return metodosGgbQuadro.ggbTutorRun({command: pedido.command, continuar: pedido.continuar === true});
+  }
+  if (pedido.kind === 'geogebra-state') {
+    return metodosGgbQuadro.ggbTutorState();
+  }
+  if (pedido.kind === 'geogebra-shot') {
+    await metodosGgbQuadro.ggbTutorState();
+    const dataUrl = await metodosGgbQuadro.ggbShot();
+    return {png: typeof dataUrl === 'string' ? dataUrl : ''};
+  }
+  const cartao = obterCartaoB7();
+  if (pedido.kind === 'card') {
+    if (pedido.cardKind === 'note') {
+      const nota = await cartao.mostrarCartaoNota({titulo: pedido.args?.titulo, conteudo: pedido.args?.conteudo});
+      return {id: nota?.id || '', titulo: pedido.args?.titulo || ''};
+    }
+    const criado = await cartao.mostrarCartao({kind: pedido.cardKind || 'quiz', args: pedido.args || {}});
+    return {id: criado?.id || ''};
+  }
+  if (pedido.kind === 'activity-preview') {
+    return obterMedidorPrevia().medir(pedido.spec || {});
+  }
+  if (pedido.kind === 'activity-publish') {
+    const medidor = obterMedidorPrevia();
+    const spec = (typeof pedido.previaId === 'string' && pedido.previaId ? medidor.specDaPrevia(pedido.previaId) : null)
+      || pedido.spec || null;
+    if (!spec) throw new Error(`A prévia ${pedido.previaId || ''} não existe mais; rode a prévia de novo.`);
+    const escopo = await cartao.metodos.activityScope();
+    const publicado = await cartao.activityPublishPreview({
+      scopeRef: escopo.scopeRef, spec,
+      toolCallId: typeof spec?.toolCallId === 'string' ? spec.toolCallId : '',
+    });
+    return publicado;
+  }
+  if (pedido.kind === 'piece-inspect') {
+    const lista = await cartao.metodos.activityList();
+    const leve = (lista?.items || []).find((/** @type {any} */ item) => item.id === pedido.pecaId);
+    if (!leve) throw new Error(`A peça ${pedido.pecaId || ''} não está nesta conversa.`);
+    const lido = await cartao.metodos.activityRead({id: leve.id, version: leve.version});
+    return {content: lido?.spec ?? null};
+  }
+  throw new Error(`pedido ${pedido.kind} fora do recorte B.8 da ponte mesa`);
+}
+
+/** Responde um pedido MCP ao Rust, tenha ele dado certo ou errado. */
+async function aoPedidoMesa(pedido) {
+  if (!pedido || typeof pedido.id !== 'string') return;
+  /** @type {any} */
+  let resultado;
+  try {
+    resultado = await executarPedidoMesa(pedido);
+  } catch (erro) {
+    resultado = {error: erro instanceof Error ? erro.message : String(erro)};
+  }
+  registrarReal('mesaPedido', `${pedido.kind} -> ${resultado?.error ? `erro: ${String(resultado.error).slice(0, 120)}` : 'ok'}`);
+  await invoke('casca_mesa_responder', {id: pedido.id, resultado}).catch(() => {});
 }
 
 function obterCartaoB7() {
@@ -808,14 +961,14 @@ const deskReal = {
     if (!tutorLigado()) return {};
     registrarReal('settings', change && Object.keys(change).length ? Object.keys(change) : '(refresh)');
     await garantirTutor();
-    await tutorHttp('POST', '/api/session', {id: SESSAO_TUTOR}).catch(() => null);
+    await tutorHttp('POST', '/api/session', {id: sessaoAtualVar.id}).catch(() => null);
     const modelos0 = await lerCatalogoTutor();
     const atual = await selecaoCorrenteTutor(modelos0);
     const mudanca = change && typeof change === 'object' ? change : {};
     const temModelo = Object.prototype.hasOwnProperty.call(mudanca, 'model');
     const temNivel = Object.prototype.hasOwnProperty.call(mudanca, 'level');
     if (temModelo || temNivel) {
-      let provider = atual.provider, id = atual.id, nivel = atual.effort;
+      let provider = atual?.provider || '', id = atual?.id || '', nivel = atual?.effort || null;
       if (temModelo) {
         const pedido = typeof mudanca.model === 'string'
           ? {provider: mudanca.model.split('/')[0], id: mudanca.model.slice(mudanca.model.indexOf('/') + 1)}
@@ -824,11 +977,11 @@ const deskReal = {
       }
       if (temNivel) nivel = mudanca.level === 'default' ? null : String(mudanca.level);
       const variante = nivel && nivel !== 'default' ? nivel : undefined;
-      await tutorHttp('POST', `/api/session/${SESSAO_TUTOR}/model`, {
+      await tutorHttp('POST', `/api/session/${encodeURIComponent(sessaoAtualVar.id)}/model`, {
         model: {id, providerID: provider, ...(variante ? {variant: variante} : {})},
       });
       const achado = modelos0.find((m) => m.provider === provider && m.id === id);
-      selecaoTutor = {provider, id, name: achado?.name || id, effort: nivel || null};
+      await definirSelecaoTutor({provider, id, name: achado?.name || id, effort: nivel || null});
     }
     const modelos = temModelo || temNivel ? await lerCatalogoTutor() : modelos0;
     return {
@@ -865,8 +1018,13 @@ const deskReal = {
   /* Tutor real sobre o fake (B.3): métodos em apoio-shim.mjs. */
   ...criarMetodosTutor({
     tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
-    lerCatalogoTutor, selecaoCorrenteTutor, niveisTutor, estadoTutor, usoTutor, metaTutor,
-    sessaoDoTutor, tradutorTutor,
+    lerCatalogoTutor, selecaoCorrenteTutor, definirSelecaoTutor, niveisTutor, estadoTutor, usoTutor, metaTutor,
+    tradutorTutor, emitirParaRenderer: emitirParaOuvintes, invoke,
+    sessaoAtualTutor, trocarSessaoAtual,
+    capasDeSessao: (descritor) => {
+      const cartao = obterCartaoB7();
+      return typeof cartao?.cardList === 'function' ? cartao.cardList(descritor) : [];
+    },
     tutorBinario: () => String(configCasca?.tutorBinario || ''),
     dirCasca: () => configCasca?.dir || '',
   }),

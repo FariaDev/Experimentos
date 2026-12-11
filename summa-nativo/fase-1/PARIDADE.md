@@ -63,24 +63,29 @@ resto 58).
 ## Chat do tutor e OpenCode (parte chat)
 
 - [x] Fatia: streaming markdown + KaTeX inline/bloco nos dois temas.
-- [~] Tutor real sobre a casca: ligar/desligar, sessão, streaming (B.3:
+- [x] Tutor real sobre a casca: ligar/desligar, sessão, streaming (B.3:
   `connect`/`prompt` reais sobre o fake determinístico nos dois lados;
-  sessão única sem histórico e sem ligar/desligar manual — ver
-  `tauri/RESULTADO-B3.md`).
-- [~] Host OpenCode (processo, providers/modelos, cancelamento) (B.3:
-  transporte HTTP/SSE loopback no Rust + tradução no shim; providers e
-  status nos formatos reais; cancelamento pelo interrupt implementado,
-  sem exercício em GUI. Cofre de chave real na B.6 — Keychain por FFI,
-  provado por teste real; o fluxo de gravação pela UI segue via login
-  do serve).
+  B.8 completou sessão/histórico e o SSE inteiro — ver
+  `tauri/RESULTADO-B8.md`. O fake segue regra do experimento
+  (destino B.3 nº 1, parte chat/produção).
+- [x] Host OpenCode (processo, providers/modelos, cancelamento) (B.3:
+  transporte HTTP/SSE loopback no Rust + tradução no shim; B.8 pôs a
+  reconexão do SSE e a ponte MCP `mesa` no Rust e exercitou o
+  cancelamento/interrupção em GUI dos dois lados. Cofre de chave real
+  na B.6 — Keychain por FFI, provado por teste real; o fluxo de
+  gravação pela UI segue via login do serve).
 - [x] Streaming ao vivo, markdown, KaTeX inline/bloco, estado da
   conexão sem o erro `r.models` e coluna do tutor (sessão, chip,
   "pensando", Parar) iguais à 1.5.3 nos pares `par-b3-*` (B.3).
-- [ ] Compactação da conversa (automática fora; manual stub —
-  DECISÃO B.3 nº 10), cartões de revisão/study cards, análise de imagem.
-- [ ] Anexos, citações de PDF, peças/perguntas ao tutor.
-- [ ] Biblioteca de conversas, retomar, exportar conversa.
-- [ ] Modo livre e modelos gratuitos (free-*).
+- [x] Compactação manual da conversa com resumo entrando na conversa
+  (B.8, por SSE; automática fora). Cartões de revisão/study cards e
+  análise de imagem fora desta etapa.
+- [x] Anexos do envio (refs/contexto do PDF, imagens e PDFs no
+  payload), citações de PDF, peças/perguntas ao tutor (B.8).
+- [x] Biblioteca de conversas, retomar, exportar conversa (B.8;
+  exportar já real na B.3).
+- [x] Modo livre e modelos gratuitos (free-*): marca completa com
+  política/cauda (B.8).
 - [ ] Sidechat e passividade (detecção de inatividade).
 
 ## GeoGebra (parte GeoGebra)
@@ -88,7 +93,9 @@ resto 58).
 - [x] Fatia: Suíte web no WKWebView (iframe) nos dois temas.
 - [~] Quadro real da casca com os mesmos comandos e atalhos. Comandos
   provados na B.4 (aba, construir A/B/reta pela API, snapshot, restore);
-  atalhos de menu (`CmdOrCtrl+Shift+G`, `onMenuGeogebra`) sem produtor.
+  B.8 pôs o produtor do `onGgbOpen` (tutor abre o GeoGebra pela ponte,
+  `ggbTutorRun`); atalhos de menu (`CmdOrCtrl+Shift+G`,
+  `onMenuGeogebra`) sem produtor.
 - [~] PB offline `mesa-ggb://` e snapshot/figuras (mesmo regime da 1.5.3).
   Offline e snapshot provados na B.4 nos dois modos; figuras via
   `ggbShot` fiadas pela ponte de canvas, não provadas em WKWebView real.
@@ -111,7 +118,10 @@ resto 58).
   unit-testadas, sem fotografia).
 - [x] Atividades e peças (activity-*), cards de estudo (B.7;
   persistência isolada real; medição de preview e criação via
-  tutor nas DECISÃOs B.7 nº 3 e nº 6).
+  tutor nas DECISÃOs B.7 nº 3 e nº 6 — fechadas pela B.8:
+  `previsao-shim.mjs` mede o preview e o `cardDraft` vai pela ponte).
+  Captura da página da prova para gerar itens (B.7 nº 4): DECISÃO
+  B.8 nº 10, dono parte chat/prova.
 - [x] Caderno e anotações de curso (B.7; inclui a tinta do leitor,
   `studyNotesRead`/`Save`, com reabertura provada após matar o
   processo).
@@ -185,30 +195,35 @@ B.3 — tutor/chat:
 1. Fake determinístico dos dois lados → parte **chat** em produção
    (binário OpenCode real pelo caminho do serve); no experimento o
    fake é regra, não corte.
-2. Tradução SSE→Pi morando no shim → parte **resto (hosts de
-   agente)**, junto do porte do host completo.
+2. Tradução SSE→Pi morando no shim → **fechado pela B.8 no recorte
+   da DECISÃO B.8 nº 1**: transporte/reconexão/MCP no Rust, tradução
+   segue no JS.
 3. Eventos pelos internals do Tauri → parte **boot/casca final**
    (API oficial de eventos/capability no fechamento da casca).
 4. Subconjunto SSE (ferramentas, permissões, compactação ignorados)
-   → parte **chat/hosts de agente** (SSE completo).
-5. Sem MCP `mesa` nem instruções no envio → parte **resto (hosts de
-   agente)** (caminho do `server.mjs` do MCP).
-6. Anexos (refs/imagens/PDFs) não encaminhados → parte **chat**
-   (anexos e citações).
-7. Sessão única sem histórico → parte **chat** (biblioteca de
-   conversas, retomar).
-8. `retryLastTurn: false` → parte **chat/hosts de agente**
-   (máquina de revert do host).
-9. Marca de grátis sem frases (policy/cauda) → parte **chat**
-   (modelos gratuitos/provedores).
-10. Compactação manual pela metade → parte **chat** (compactação
-    com resumo de verdade).
-11. Diálogos/cancelamentos nomeados → parte **chat** (diálogos de
-    permissão; cancelamento exercitado em GUI).
-12. Sem reconexão automática do SSE → parte **resto (hosts de
-    agente)** (porte do adaptador real).
-13. Steer mínimo (sem fila local steer-then-followUp) → parte
-    **chat/hosts de agente**.
+   → **fechado pela B.8** (SSE completo: diário de ferramentas,
+   permissão auto-recusada fiel, compactação por SSE).
+5. Sem MCP `mesa` nem instruções no envio → **fechado pela B.8**
+   (ponte em `mesa.rs` + `mesa-mcp.mjs`; texto/catálogo subconjunto
+   nas DECISÃOs B.8 nº 4 e nº 9).
+6. Anexos (refs/imagens/PDFs) não encaminhados → **fechado pela
+   B.8** (payload real com refs/contexto, imagens e PDFs).
+7. Sessão única sem histórico → **fechado pela B.8** (loja
+   persistida, biblioteca, retomar).
+8. `retryLastTurn: false` → **fechado pela B.8** (revert em duas
+   fases no host + reenvio).
+9. Marca de grátis sem frases (policy/cauda) → **fechado pela B.8**
+   (marca completa).
+10. Compactação manual pela metade → **fechado pela B.8**
+    (compactação por SSE com resumo entrando na conversa).
+11. Diálogos/cancelamentos nomeados → **fechado pela B.8 com a
+    DECISÃO B.8 nº 2**: a permissão fiel é auto-recusada pelo host
+    (sem diálogo, como na 1.5.3) e a interrupção foi exercitada em
+    GUI dos dois lados; `desk.respond` genérico segue real.
+12. Sem reconexão automática do SSE → **fechado pela B.8** (laço no
+    Rust, `rodar_sse`).
+13. Steer mínimo (sem fila local steer-then-followUp) → **fechado
+    pela B.8** (fila local steer-then-followUp).
 14. Sem cofre de chave → **fechado pela B.6 no nível comando+FFI**
     (Keychain real, teste real gravou/leu/apagou); gravar pela tela
     de provedores segue via login do serve → parte **chat/hosts de
@@ -217,8 +232,8 @@ B.3 — tutor/chat:
     não é diferença de produto.
 16. Fake sobe via `node` do PATH → parte **final/produção** (spawn
     do binário real, junto do item 1).
-17. Chip do modelo preenchido no `connect` → parte **chat/hosts**
-    (alinhar o estado inicial ao da subida da 1.5.3).
+17. Chip do modelo preenchido no `connect` → **fechado pela B.8**
+    (estado inicial fiel: sem seleção salva, `model = null`).
 
 B.4 — GeoGebra:
 1. Pin do pack acompanha o upstream (URL da 1.5.3 hoje 404) →
@@ -242,8 +257,8 @@ B.4 — GeoGebra:
    (fechamento: snapshot grande com o mesmo destino dos dois lados).
 7. Comando de prova por variável de ambiente → harness de prova,
    mesma linha dos envs da fatia/B.2/B.3; não é diferença de produto.
-8. `onGgbOpen` sem produtor → parte **chat/hosts de agente**
-   (tutor abre o GeoGebra pela ponte HTTP).
+8. `onGgbOpen` sem produtor → **fechado pela B.8** (`ggbTutorRun`
+   na ponte `casca-mesa-pedido`, com o guard do quadro).
 9. Loja de guardadas que não lança ao gravar → mesmo regime do main
    fiel (logado); **paridade de regime**, encerrado.
 

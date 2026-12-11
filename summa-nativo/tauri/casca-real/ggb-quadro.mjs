@@ -337,6 +337,45 @@ export function criarMetodosGgbQuadro(deps) {
      * "Voltar à construção anterior" (`ggbRestore` do host): garante o
      * quadro aberto, volta, e captura o resultado como snapshot.
      */
+    /**
+     * O produtor do `onGgbOpen` (B.8): o tutor pediu o GeoGebra pela ponte
+     * MCP (`geogebra` run) — avisa a janela para abrir a aba, espera o
+     * applet pronto, guarda o quadro e roda o comando por partes (`;`),
+     * como o `ensureReady` + `run` de `geogebra-host.cjs` da 1.5.3.
+     * @param {{command?: string, continuar?: boolean}} pedido
+     * @returns {Promise<{state: string, error?: string}>}
+     */
+    ggbTutorRun: async (pedido = {}) => {
+      disparar('onGgbOpen', undefined);
+      registrarReal('ggbTutorRun', 'tutor abriu o GeoGebra (onGgbOpen disparado)');
+      await esperarPronto();
+      if (!ponte) throw new Error(notaDoQuadro('ggb.err.openFirst'));
+      const comando = typeof pedido.command === 'string' ? pedido.command : '';
+      await quadroGuardado.antesDeUsar({kind: pedido.continuar === true ? 'continue' : 'run'});
+      /** @type {string[]} */
+      const erros = [];
+      for (const passo of comando.split(';').map((p) => p.trim()).filter(Boolean)) {
+        const resposta = await ponte.chamar('comando', {comando: passo}, 10000).catch((erro) => ({ok: false, erro: erro instanceof Error ? erro.message : String(erro)}));
+        if (resposta?.ok !== true) erros.push(`${passo}: ${resposta?.erro || 'recusado'}`);
+      }
+      await quadroGuardado.depoisDeExecutar();
+      const resumo = await resumoDoAplet().catch(() => null);
+      registrarReal('ggbTutorRun', `comando executado; objetos=${resumo?.count ?? '?'} erros=${erros.length}`);
+      return {state: resumo?.objects || '', ...(erros.length ? {error: erros.join(' | ')} : {})};
+    },
+
+    /**
+     * O estado do applet para o tutor (`geogebra` state): abre a aba como o
+     * `ensureReady` do host e resume os objetos.
+     * @returns {Promise<{state: string}>}
+     */
+    ggbTutorState: async () => {
+      disparar('onGgbOpen', undefined);
+      await esperarPronto();
+      const resumo = await resumoDoAplet().catch(() => null);
+      return {state: resumo?.objects || ''};
+    },
+
     ggbRestore: async () => {
       registrarReal('ggbRestore', 'início');
       await esperarPronto();

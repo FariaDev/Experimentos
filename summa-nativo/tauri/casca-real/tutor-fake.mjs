@@ -1,27 +1,36 @@
 // @ts-check
-/* Tutor da casca (Etapa B.3): tradução pura dos quadros SSE do
+/* Tutor da casca (Etapas B.3/B.8): tradução pura dos quadros SSE do
    `opencode serve` para o vocabulário Pi que o renderer real consome —
-   o subconjunto de `opencode-events.cjs` (leitor) + `agent-service-events`
-   (tradução) + `opencode-delivery.cjs` (abertura do turno) que um turno de
-   texto exercita, contra o fake local do mesmo protocolo. Sem I/O e sem
-   Tauri: o transporte é do Rust (`src-tauri/src/tutor.rs`) e a fiação
-   `desk.*` mora no `shim-boot.mjs`; este módulo é testável em Node contra
-   o fake servindo de verdade.
+   `opencode-events.cjs` (leitor) + `agent-service-events` (tradução) +
+   `opencode-delivery.cjs` (abertura) + `opencode-compaction.cjs` (a espera
+   da compactação manual), contra o fake local do mesmo protocolo. Sem I/O
+   e sem Tauri: o transporte e a reconexão são do Rust
+   (`src-tauri/src/tutor.rs`); a fiação `desk.*` mora no `apoio-shim.mjs`;
+   este módulo é testável em Node contra o fake servindo de verdade
+   (DECISÃO B.8 nº 1).
 
-   Fora do subconjunto (DECISÃO no RESULTADO-B3): ferramentas e o diário
-   delas, permissões/diálogos, compactação por SSE, `message.part.*` de
-   versões antigas e a recusa de modelo por `session.error` detalhada —
-   tipo fora daqui é ignorado e contado para o shim logar nomeado. */
+   Na B.8 entram as ferramentas com o diário, a permissão recusada na hora
+   (nunca diálogo — o comportamento da 1.5.3, DECISÃO B.8 nº 2) e a
+   compactação por SSE com o resumo resolvendo a espera do `desk.compact`.
+   Fora: as imagens marcadas que o serviço injeta no `tool_end` (as
+   ferramentas do fake respondem texto; DECISÃO B.8 nº 3) e os quadros
+   `message.part.*` de versões antigas — tipo fora daqui é ignorado e
+   contado para o shim logar nomeado. */
 
 /** Descritor local da conversa B.3 (o papel do arquivo da conversa). */
 export const DESCRITOR_TUTOR = 'summa-nativo-b3';
 /** Id da sessão no servidor falso (fixo: o fake é idempotente pelo id). */
 export const SESSAO_TUTOR = 'ses_sumnativo-b3';
 
+/** A frase fixa quando a compactação falha (catálogo `opencode.compact.failed`). */
+export const MSG_COMPACTACAO_FALHOU = 'O OpenCode não conseguiu compactar o contexto. Abra uma sessão nova para continuar.';
+/** O aviso da permissão recusada (catálogo `opencode.permission.refused`). */
+export const MSG_PERMISSAO_RECUSADA = 'O OpenCode pediu uma permissão inesperada; a chamada foi recusada.';
+
 /**
  * Capacidades do OpenCode com catálogo lido (`agentcaps.core`:
- * `opencodeControlCaps(true, esforço)`), menos o `retryLastTurn` do
- * transporte — o revert dele é maquinaria do host, fora da B.3.
+ * `opencodeControlCaps(true, esforço)`) — na B.8 o `retryLastTurn` entra
+ * com a máquina de revert do host (`opencode-revert.cjs`).
  * @param {boolean} esforco se o modelo escolhido tem variantes de esforço
  * @returns {Record<string, boolean>} capacidades para `connect`/`getConfig`
  */
@@ -30,7 +39,7 @@ export function capacidadesTutor(esforco) {
     images: true, permissions: true, steer: true, compact: true,
     autoCompaction: false, modelSelection: true, effort: esforco === true,
     reviewDraft: true, commands: true, geogebra: true, quiz: true,
-    contextUsage: true, retryLastTurn: false,
+    contextUsage: true, retryLastTurn: true,
   };
 }
 
@@ -97,25 +106,79 @@ export function catalogoDoServe(payload) {
   return saida;
 }
 
+/** A tabela de políticas do Zen (`desk/free-models.json` da 1.5.3, cópia
+ *  fiel embutida: o bundler da casca concatena módulos, sem JSON import). */
+const TABELA_GRATIS = {
+  models: {
+    'deepseek-v4.1-flash-free': {policy: 'zero', recommended: true},
+    'glm-5.3-flash-free': {policy: 'zero', recommended: true},
+    'beam-free': {policy: 'retained'},
+    'crouton-alpha-free': {policy: 'retained'},
+    'big-pickle': {policy: 'improve'},
+    'mimo-v2.6-flash-free': {policy: 'improve'},
+    'pulse-alpha-free': {policy: 'improve'},
+    'flint-40b-free': {policy: 'improve'},
+    'nemotron-3-ultra-free': {policy: 'trial'},
+    'nemotron-3.5-lightning-free': {policy: 'trial'},
+    'nemotron-3.5-super-vl-free': {policy: 'trial'},
+  },
+  excluded: {
+    'jev-1.13-free': 'formato próprio de API (`systemone`) e sem política publicada: fora da lista até haver motivo para oferecê-lo',
+  },
+};
+/** A marca de catálogo do Bend (`M.msg`): o renderer resolve a chave depois. */
+const MARCA_CATALOGO = '\uE000';
+
+/** @param {string} politica a chave crua da tabela (`zero`, `improve`…) */
+function politicaDe(id) {
+  return TABELA_GRATIS.models[id]?.policy || '';
+}
+
 /**
- * A marca de grátis do `annotate` do host real, no subconjunto do fake: o
- * Zen (`opencode`) com custo zero provado é grátis; o OpenRouter vale pelo
- * custo zero e o sufixo `:free`. A política e a cauda de frases vêm da
- * tabela do Zen no host completo — aqui ficam vazias (DECISÃO B.3).
+ * A cauda completa do `optionTail` do Bend: com modelo grátis, a frase da
+ * política; o "pode ter saído" só com a lista ao vivo conferida — sem rede
+ * (o ambiente do fake), a lista é desconhecida e o aviso não existe, como
+ * na 1.5.3 lado a lado.
+ * @param {boolean} gratis @param {string} politica @param {boolean} podeTerSaido
+ * @returns {string[]} frases para o seletor
+ */
+function caudaGratis(gratis, politica, podeTerSaido) {
+  if (!gratis) return [];
+  const chave = politica === 'zero' || politica === 'retained' || politica === 'improve'
+    || politica === 'trial' || politica === 'train' ? politica : 'unknown';
+  const cauda = [`${MARCA_CATALOGO}freeModels.policy.${chave}`];
+  if (podeTerSaido) cauda.push(`${MARCA_CATALOGO}freeModels.maybeLeft`);
+  return cauda;
+}
+
+/**
+ * A marca de grátis completa do `annotate` do host real (`opencode-host.cjs`
+ * + `freemodels.bend`): o Zen vale por custo zero provado, sufixo `-free` ou
+ * `big-pickle`; o excluído sai da lista; a política vem da tabela e a cauda
+ * tem a frase dela. O OpenRouter vale pelo custo zero provado ou `:free`
+ * (nunca o roteador automático), com política desconhecida.
  * @param {Array<Record<string, unknown>>} modelos catálogo limpo
+ * @param {{idsAoVivo?: Set<string> | null}} [opcoes] lista ao vivo do Zen, quando conferida
  * @returns {Array<Record<string, unknown>>} catálogo com `free` onde cabe
  */
-export function anotarModelos(modelos) {
-  return modelos.map((modelo) => {
-    const zerado = custoZeroProvado(modelo.cost);
-    if (modelo.provider === 'opencode') {
-      return {...modelo, free: {is: zerado, policy: '', tail: []}};
+export function anotarModelos(modelos, {idsAoVivo = null} = {}) {
+  const saida = [];
+  for (const modelo of modelos) {
+    const id = String(modelo.id || '');
+    if (modelo.provider === 'openrouter') {
+      const gratis = id !== 'openrouter/auto'
+        && (id.endsWith(':free') || custoZeroProvado(modelo.cost));
+      saida.push(gratis ? {...modelo, free: {is: true, policy: '', tail: caudaGratis(true, '', false)}} : modelo);
+      continue;
     }
-    if (modelo.provider === 'openrouter' && zerado && String(modelo.id).endsWith(':free')) {
-      return {...modelo, free: {is: true, policy: '', tail: []}};
-    }
-    return modelo;
-  });
+    if (modelo.provider !== 'opencode') { saida.push(modelo); continue; }
+    if (Object.prototype.hasOwnProperty.call(TABELA_GRATIS.excluded, id)) continue;
+    const gratis = custoZeroProvado(modelo.cost) || id.endsWith('-free') || id === 'big-pickle';
+    const politica = politicaDe(id);
+    const podeTerSaido = gratis && idsAoVivo !== null && !idsAoVivo.has(id);
+    saida.push({...modelo, free: {is: gratis, policy: politica, tail: caudaGratis(gratis, politica, podeTerSaido)}});
+  }
+  return saida;
 }
 
 /**
@@ -176,38 +239,71 @@ export function usoDeContexto(mensagensPayload, catalogoPayload) {
   return {tokens, contextWindow: teto, percent: Math.round(tokens / teto * 100)};
 }
 
+/** O texto visível de um resultado de ferramenta (`contentText` do leitor). */
+function textoDeConteudo(conteudo) {
+  if (typeof conteudo === 'string') return conteudo;
+  if (Array.isArray(conteudo)) {
+    return conteudo.map((parte) => (ehObjeto(parte) && typeof parte.text === 'string' ? parte.text : '')).filter(Boolean).join('\n');
+  }
+  if (!ehObjeto(conteudo)) return '';
+  if (typeof conteudo.text === 'string' && conteudo.text) return conteudo.text;
+  if (typeof conteudo.message === 'string' && conteudo.message) return conteudo.message;
+  const aninhado = typeof conteudo.content === 'string' || Array.isArray(conteudo.content) ? textoDeConteudo(conteudo.content) : '';
+  return aninhado || (typeof conteudo.error === 'string' ? conteudo.error : '');
+}
+
+/** O resultado em texto de `session.tool.success/failed` (o `toolResult`). */
+function resultadoDeFerramenta(dados) {
+  return textoDeConteudo(dados.content) || textoDeConteudo(dados.output) || textoDeConteudo(dados.error) || textoDeConteudo(dados);
+}
+
 /**
- * Cria o tradutor de UM turno de texto: recebe os quadros SSE crus do
- * servidor e emite os eventos Pi da janela, na ordem do host real —
- * `agent_start` na abertura (aceite do prompt), deltas de texto como
- * `message_update`, `message_end` no fecho do passo e `agent_settled` no
- * desfecho da execução. Quadro que chegar antes do aceite fica na fila e
- * sai depois do `agent_start`, como a entrega sincroniza no host real.
+ * Cria o tradutor de UM turno: recebe os quadros SSE crus do servidor e
+ * emite os eventos Pi da janela, na ordem do host real — `agent_start` na
+ * abertura (aceite do prompt), ferramentas como `tool_execution_*` no
+ * diário, deltas de texto como `message_update`, `message_end` no fecho do
+ * passo e `agent_settled` no desfecho. Quadro que chegar antes do aceite
+ * fica na fila e sai depois do `agent_start`, como a entrega sincroniza no
+ * host real. A permissão é recusada na hora sem diálogo (DECISÃO B.8 nº 2):
+ * o aviso vai à janela e o POST de recusa sai pelo `aoRecusarPermissao`.
  * @param {{emitir: (evento: Record<string, unknown>) => void, conversationId: string,
- *   agora?: () => number, aoIgnorar?: (tipo: string) => void}} deps a saída de eventos
+ *   agora?: () => number, aoIgnorar?: (tipo: string) => void,
+ *   aoRecusarPermissao?: (id: string, dados: Record<string, unknown>) => void}} deps a saída de eventos
  * @returns {{aguardarAceite: () => void, abrirTurno: (runId: string) => void,
  *   recusar: () => void, receberSse: (tipo: string, dados: Record<string, unknown>) => void,
- *   fecharSse: () => void, ocupado: () => boolean}}
+ *   fecharSse: () => void, ocupado: () => boolean, compactando: () => boolean,
+ *   aguardarCompactacao: () => Promise<string>, permissoesPendentes: () => string[]}}
  */
-export function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), aoIgnorar = () => {}}) {
-  /** @type {Map<string, {text: string, thinking: string, startedAt: number}>} */
+export function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), aoIgnorar = () => {}, aoRecusarPermissao = () => {}}) {
+  /** @type {Map<string, {text: string, thinking: string, startedAt: number, tools: Array<Record<string, unknown>>}>} */
   const partes = new Map();
   /** @type {Set<string>} */
   const iniciadas = new Set();
   /** @type {Map<string, {model: string, modelName: string}>} */
   const modelos = new Map();
+  /** @type {Map<string, string>} nome lembrado por id de peça de ferramenta */
+  const nomesFerramentas = new Map();
+  /** @type {Map<string, Record<string, unknown>>} argumentos lembrados por id */
+  const entradasFerramentas = new Map();
+  /** @type {Map<string, Record<string, unknown>>} a peça `toolCall` viva por id */
+  const pecasFerramentas = new Map();
+  /** @type {Map<string, Record<string, unknown>>} permissões ainda sem recusa */
+  const permissoes = new Map();
   /** @type {Array<[string, Record<string, unknown>]>} */
   const fila = [];
+  /** @type {{reason: string, texto: string, resolver: (texto: string) => void, rejeitar: (erro: Error) => void} | null} */
+  let esperaCompactacao = null;
+  let compactandoAtivo = false;
   let bloqueado = false;
   let aberto = false;
   let runId = '';
   let mensagemCorrente = '';
 
-  /** @param {string} id @returns {{text: string, thinking: string, startedAt: number}} */
+  /** @param {string} id @returns {{text: string, thinking: string, startedAt: number, tools: Array<Record<string, unknown>>}} */
   function entradaDe(id) {
     let entrada = partes.get(id);
     if (!entrada) {
-      entrada = {text: '', thinking: '', startedAt: agora()};
+      entrada = {text: '', thinking: '', startedAt: agora(), tools: []};
       partes.set(id, entrada);
     }
     return entrada;
@@ -215,7 +311,8 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
 
   /** @param {Record<string, unknown>} payload o evento Pi já montado */
   function emitirPi(payload) {
-    emitir({conversationId, runId, ...payload});
+    const atual = typeof conversationId === 'function' ? conversationId() : conversationId;
+    emitir({conversationId: atual, runId, ...payload});
   }
 
   function fecharPartes() {
@@ -224,11 +321,15 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
       iniciadas.delete(id);
       const modelo = modelos.get(id);
       modelos.delete(id);
-      if (!entrada.text.trim() && !entrada.thinking.trim()) continue;
+      if (!entrada.text.trim() && !entrada.thinking.trim() && !entrada.tools.length) continue;
       /** @type {Array<Record<string, unknown>>} */
       const conteudo = [];
       if (entrada.thinking) conteudo.push({type: 'thinking', thinking: entrada.thinking});
       if (entrada.text) conteudo.push({type: 'text', text: entrada.text});
+      for (const peca of entrada.tools) {
+        conteudo.push({...peca});
+        pecasFerramentas.delete(String(peca.id || ''));
+      }
       const indexes = conteudo.map((parte, at) => parte.type === 'text' ? 0 : at);
       emitirPi({
         type: 'message_end',
@@ -240,12 +341,106 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
     }
   }
 
+  /** Permissão ainda pendente ao fim do turno: o renderer limpa o pedido
+   *  (`agent_request_cancelled`, o `permission_cancelled` do serviço). */
+  function cancelarPermissoesPendentes() {
+    for (const id of [...permissoes.keys()]) {
+      permissoes.delete(id);
+      emitirPi({type: 'agent_request_cancelled', id});
+    }
+  }
+
   /** @param {{cancelled?: boolean, isError?: boolean, uncertain?: boolean}} fim */
   function liquidar(fim) {
     if (!aberto) return;
     fecharPartes();
+    cancelarPermissoesPendentes();
     aberto = false;
     emitirPi({type: 'agent_settled', cancelled: fim.cancelled === true, isError: fim.isError === true, uncertain: fim.uncertain === true});
+  }
+
+  /**
+   * A chamada entra no diário: `tool_execution_start` na janela e a peça
+   * `toolCall` guardada na mensagem do passo (o `rememberMessageTool`).
+   * @param {Record<string, unknown>} dados @param {boolean} comAviso se o início já vem avisado
+   */
+  function ferramentaChamada(dados) {
+    const id = String(dados.id || '');
+    if (!id) return;
+    const nome = String(dados.name || nomesFerramentas.get(id) || 'tool');
+    nomesFerramentas.set(id, nome);
+    const entrada = ehObjeto(dados.input) ? dados.input : {};
+    entradasFerramentas.set(id, /** @type {Record<string, unknown>} */ (entrada));
+    emitirPi({type: 'tool_execution_start', toolCallId: id, toolName: nome, args: dados.input});
+    if (pecasFerramentas.has(id)) return;
+    const messageID = String(dados.assistantMessageID || mensagemCorrente || '');
+    if (!messageID) return;
+    const peca = {type: 'toolCall', id, name: nome, arguments: /** @type {Record<string, unknown>} */ (entrada), result: '', isError: false, endedAt: 0};
+    entradaDe(messageID).tools.push(peca);
+    pecasFerramentas.set(id, peca);
+  }
+
+  /** @param {Record<string, unknown>} dados @param {boolean} deErro */
+  function ferramentaTerminada(dados, deErro) {
+    const id = String(dados.id || '');
+    if (!id) return;
+    const nome = String(dados.name || nomesFerramentas.get(id) || 'tool');
+    const resultado = resultadoDeFerramenta(dados);
+    const peca = pecasFerramentas.get(id);
+    if (peca) {
+      peca.result = resultado.slice(0, 100000);
+      peca.isError = deErro === true;
+      peca.endedAt = agora();
+    }
+    const argumentos = entradasFerramentas.get(id) || {};
+    entradasFerramentas.delete(id);
+    emitirPi({type: 'tool_execution_end', toolCallId: id, toolName: nome, result: resultado, isError: deErro === true, args: argumentos});
+  }
+
+  /**
+   * Permissão pedida: NUNCA vira diálogo na 1.5.3 (DECISÃO B.8 nº 2) — o
+   * adaptador recusa na hora (`decision: reject`, com o `reply` de reserva)
+   * e avisa a janela. O POST sai pelo `aoRecusarPermissao` do shim.
+   * @param {Record<string, unknown>} dados
+   */
+  function permissaoPedida(dados) {
+    const id = String(dados.id || '');
+    if (!id || permissoes.has(id)) return;
+    permissoes.set(id, dados);
+    aoRecusarPermissao(id, dados);
+    permissoes.delete(id);
+    emitirPi({type: 'desk_warn', code: 'OPENCODE_PERMISSION_REFUSED', message: MSG_PERMISSAO_RECUSADA});
+  }
+
+  /** @param {Record<string, unknown>} dados o miolo de `compaction.started` */
+  function compactacaoComecou(dados) {
+    compactandoAtivo = true;
+    if (String(dados.reason || '') === 'manual' && !esperaCompactacao) {
+      /* Espera armada pelo `desk.compact` antes do POST; sem ela, o resumo
+         só entra pelo histórico (o caminho da compactação automática). */
+      return;
+    }
+  }
+
+  /** @param {Record<string, unknown>} dados o miolo de `compaction.ended` */
+  function compactacaoTerminou(dados) {
+    compactandoAtivo = false;
+    const texto = typeof dados.text === 'string' && dados.text ? dados.text : (esperaCompactacao?.texto || '');
+    if (esperaCompactacao) {
+      const espera = esperaCompactacao;
+      esperaCompactacao = null;
+      espera.resolver(texto || espera.texto);
+    }
+  }
+
+  /** @param {Record<string, unknown>} dados o miolo de `compaction.failed` */
+  function compactacaoFalhou() {
+    compactandoAtivo = false;
+    if (esperaCompactacao) {
+      const espera = esperaCompactacao;
+      esperaCompactacao = null;
+      espera.rejeitar(new Error(MSG_COMPACTACAO_FALHOU));
+    }
   }
 
   /** @param {Record<string, unknown>} dados o miolo do quadro SSE */
@@ -307,15 +502,36 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
 
   /** @param {string} tipo @param {Record<string, unknown>} dados */
   function tratar(tipo, dados) {
-    if (tipo === 'session.step.started') { lembrarModelo(dados); return; }
+    if (tipo === 'session.step.started') {
+      lembrarModelo(dados);
+      const id = String(dados.assistantMessageID || '');
+      if (id) mensagemCorrente = id;
+      return;
+    }
     if (tipo === 'session.text.delta') return deltaDe(dados, 'text');
     if (tipo === 'session.reasoning.delta') return deltaDe(dados, 'thinking');
     if (tipo === 'session.text.ended') return fimDeTexto(dados, 'text');
     if (tipo === 'session.reasoning.ended') return fimDeTexto(dados, 'thinking');
     if (tipo === 'session.step.ended') return fecharPartes();
+    if (tipo === 'session.tool.input.started' || tipo === 'session.tool.started') {
+      const id = String(dados.id || '');
+      if (id && typeof dados.name === 'string' && dados.name) nomesFerramentas.set(id, dados.name);
+      return;
+    }
+    if (tipo === 'session.tool.called') return ferramentaChamada(dados);
+    if (tipo === 'session.tool.success' || tipo === 'session.tool.completed') return ferramentaTerminada(dados, false);
+    if (tipo === 'session.tool.failed') return ferramentaTerminada(dados, true);
+    if (tipo === 'permission.asked' || tipo === 'permission.updated' || tipo === 'permission.v2.asked') return permissaoPedida(dados);
+    if (tipo === 'session.compaction.started') return compactacaoComecou(dados);
+    if (tipo === 'session.compaction.delta') {
+      if (esperaCompactacao && typeof dados.text === 'string') esperaCompactacao.texto = dados.text;
+      return;
+    }
+    if (tipo === 'session.compaction.ended') return compactacaoTerminou(dados);
+    if (tipo === 'session.compaction.failed') return compactacaoFalhou();
     if (tipo === 'session.execution.succeeded') return liquidar({});
     if (tipo === 'session.execution.interrupted') return liquidar({cancelled: true});
-    if (tipo === 'session.execution.failed' || tipo === 'session.error') {
+    if (tipo === 'session.execution.failed' || tipo === 'session.error' || tipo === 'session.step.failed') {
       if (aberto) {
         emitirPi({type: 'desk_error', message: 'O tutor não conseguiu concluir a resposta.', fatal: false});
       }
@@ -358,9 +574,81 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
     fecharSse() {
       fila.length = 0;
       bloqueado = false;
+      if (esperaCompactacao) {
+        const espera = esperaCompactacao;
+        esperaCompactacao = null;
+        espera.rejeitar(new Error(MSG_COMPACTACAO_FALHOU));
+      }
       liquidar({uncertain: true});
     },
     ocupado() { return aberto; },
+    compactando() { return compactandoAtivo || esperaCompactacao !== null; },
+    /** Arma a espera do resumo da compactação manual (o `tracker.begin()`). */
+    aguardarCompactacao() {
+      if (esperaCompactacao) return Promise.reject(new Error(MSG_COMPACTACAO_FALHOU));
+      return new Promise((resolver, rejeitar) => {
+        esperaCompactacao = {reason: 'manual', texto: '', resolver, rejeitar};
+      });
+    },
+    permissoesPendentes() { return [...permissoes.keys()]; },
   };
+}
+
+/**
+ * O histórico do servidor nas mensagens do renderer (`historyTurns` do host
+ * real, no formato que o fake grava): cada mensagem vira uma bolha; a peça
+ * de ferramenta do servidor (`type:'tool'`) vira `toolCall` com resultado;
+ * a compactação concluída vira a fala do usuário com o texto do resumo
+ * quando o servidor o guarda — o fake só guarda o estado, então o resumo
+ * entra pelo texto acumulado quando presente no registro.
+ * @param {unknown} payload `GET /api/session/:id/message` (`{data}` ou lista)
+ * @returns {Array<Record<string, unknown>>} mensagens prontas para o renderer
+ */
+export function converterHistoricoTutor(payload) {
+  const lista = Array.isArray(payload)
+    ? payload
+    : ehObjeto(payload) && Array.isArray(payload.data) ? payload.data : [];
+  /** @type {Array<Record<string, unknown>>} */
+  const saida = [];
+  for (const bruto of lista) {
+    if (!ehObjeto(bruto) || typeof bruto.id !== 'string' || !bruto.id) continue;
+    const criado = ehObjeto(bruto.time) && typeof bruto.time.created === 'number' ? bruto.time.created : 0;
+    if (bruto.type === 'user') {
+      const texto = typeof bruto.text === 'string' ? bruto.text : '';
+      if (!texto) continue;
+      saida.push({role: 'user', id: bruto.id, uuid: bruto.id, content: [{type: 'text', text: texto}], timestamp: criado});
+      continue;
+    }
+    if (bruto.type === 'compaction') {
+      const texto = typeof bruto.text === 'string' && bruto.text ? bruto.text : '';
+      if (texto) saida.push({role: 'user', id: bruto.id, uuid: bruto.id, content: [{type: 'text', text: texto}], timestamp: criado});
+      continue;
+    }
+    if (bruto.type !== 'assistant' || !Array.isArray(bruto.content)) continue;
+    /** @type {Array<Record<string, unknown>>} */
+    const conteudo = [];
+    for (const parte of bruto.content) {
+      if (!ehObjeto(parte)) continue;
+      if (parte.type === 'text' && typeof parte.text === 'string' && parte.text) {
+        conteudo.push({type: 'text', text: parte.text});
+      } else if (parte.type === 'thinking' && typeof parte.thinking === 'string' && parte.thinking) {
+        conteudo.push({type: 'thinking', thinking: parte.thinking});
+      } else if (parte.type === 'tool' && typeof parte.id === 'string') {
+        const estado = ehObjeto(parte.state) ? parte.state : {};
+        conteudo.push({
+          type: 'toolCall', id: parte.id, name: typeof parte.name === 'string' ? parte.name : 'tool',
+          arguments: ehObjeto(estado.input) ? estado.input : {},
+          result: textoDeConteudo(estado.content).slice(0, 100000),
+          isError: estado.status === 'error' || estado.status === 'failed',
+          endedAt: ehObjeto(parte.time) && typeof parte.time.completed === 'number' ? parte.time.completed : criado,
+        });
+      }
+    }
+    if (!conteudo.length) continue;
+    const campos = camposModelo(bruto.model);
+    const indexes = conteudo.map((parte, at) => parte.type === 'text' ? 0 : at);
+    saida.push({role: 'assistant', id: bruto.id, uuid: bruto.id, content: conteudo, contentIndexes: indexes, timestamp: criado, ...(campos || {})});
+  }
+  return saida;
 }
 

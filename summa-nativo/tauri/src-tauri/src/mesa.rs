@@ -1,0 +1,328 @@
+//! Ponte MCP `mesa` da casca (B.8): o servidor MCP embutido
+//! (`mesa-mcp.mjs`, escrito na pasta da casca ao registrar) fala HTTP
+//! loopback com token, como o cliente real; este módulo aceita o pedido,
+//! emite `casca-mesa-pedido` para a janela executar (GeoGebra, cartão,
+//! prévia/publicação de atividade) e devolve a resposta da casca ao MCP.
+//! O arquivo da ponte (`{port, token}`) é o mesmo formato do host real.
+
+use std::collections::HashMap;
+use std::io::{Read, Write};
+use std::net::TcpListener;
+use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, State};
+
+/// Evento Tauri com cada pedido do tutor via MCP (`{id, kind, ...}`).
+pub const EVENTO_MESA_PEDIDO: &str = "casca-mesa-pedido";
+
+/// Prazo de uma resposta da casca (o fake desiste da chamada MCP em 20 s).
+const PRAZO_RESPOSTA: Duration = Duration::from_secs(15);
+
+/// O que o shim precisa para registrar o MCP `mesa` no envio ao fake
+/// (o `registerMesaMcp` do host real, subset).
+#[derive(Debug, serde::Serialize)]
+pub struct RegistroMesa {
+    pub command: Vec<String>,
+    pub cwd: String,
+    pub environment: std::collections::BTreeMap<String, String>,
+}
+
+struct InternoMesa {
+    pendentes: HashMap<String, Sender<serde_json::Value>>,
+    token: String,
+    iniciado: bool,
+    contador: u64,
+}
+
+/// Estado da ponte: pedidos esperando a resposta da janela (compartilhado
+/// entre o comando e a thread do ouvinte loopback).
+pub struct EstadoMesa(pub Arc<Mutex<InternoMesa>>);
+
+impl EstadoMesa {
+    pub fn novo() -> Self {
+        EstadoMesa(Arc::new(Mutex::new(InternoMesa {
+            pendentes: HashMap::new(),
+            token: String::new(),
+            iniciado: false,
+            contador: 0,
+        })))
+    }
+
+    fn travar(&self) -> Result<std::sync::MutexGuard<'_, InternoMesa>, String> {
+        self.0.lock().map_err(|_| "casca_mesa: trava envenenada; esperado estado íntegro.".to_string())
+    }
+}
+
+/// Token da ponte: 16 bytes do `/dev/urandom` em hex (o dono é loopback).
+fn token_da_ponte() -> String {
+    if let Ok(mut arquivo) = std::fs::File::open("/dev/urandom") {
+        let mut bytes = [0u8; 16];
+        if arquivo.read_exact(&mut bytes).is_ok() {
+            return bytes.iter().map(|b| format!("{b:02x}")).collect();
+        }
+    }
+    let agora = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    format!("{:032x}", agora ^ ((std::process::id() as u128) << 64))
+}
+
+/// O `node` do PATH (o comando que sobe o MCP no registro); `None` sem Node.
+fn encontrar_node() -> Option<String> {
+    let caminho = std::env::var("PATH").unwrap_or_default();
+    for dir in caminho.split(':') {
+        if dir.trim().is_empty() {
+            continue;
+        }
+        let candidato = format!("{}/node", dir.trim_end_matches('/'));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            if let Ok(meta) = std::fs::metadata(&candidato) {
+                if meta.is_file() && meta.permissions().mode() & 0o111 != 0 {
+                    return Some(candidato);
+                }
+                continue;
+            }
+        }
+        #[cfg(not(unix))]
+        if std::path::Path::new(&candidato).is_file() {
+            return Some(candidato);
+        }
+    }
+    None
+}
+
+/// Registra o pedido e devolve o receptor da resposta da janela.
+fn registrar_pedido(
+    interno: &mut InternoMesa,
+    kind: &str,
+) -> (String, Receiver<serde_json::Value>) {
+    let (tx, rx) = channel();
+    interno.contador += 1;
+    let id = format!("mesa-{}-{kind}", interno.contador);
+    interno.pendentes.insert(id.clone(), tx);
+    (id, rx)
+}
+
+/// Entrega a resposta da casca ao pedido `id`; `true` quando havia espera.
+fn entregar_resposta(estado: &EstadoMesa, id: &str, resultado: serde_json::Value) -> bool {
+    let remetente = match estado.travar() {
+        Ok(mut interno) => interno.pendentes.remove(id),
+        Err(_) => None,
+    };
+    match remetente {
+        Some(tx) => tx.send(resultado).is_ok(),
+        None => false,
+    }
+}
+
+/// Responde um pedido que a janela executou (`casca_mesa_responder`).
+#[tauri::command]
+pub fn casca_mesa_responder(
+    estado: State<'_, EstadoMesa>,
+    id: String,
+    resultado: serde_json::Value,
+) -> bool {
+    entregar_resposta(&estado, &id, resultado)
+}
+
+/// O caminho HTTP → o tipo de pedido à janela.
+fn kind_do_caminho(caminho: &str) -> Option<&'static str> {
+    match caminho {
+        "/run" => Some("geogebra-run"),
+        "/state" => Some("geogebra-state"),
+        "/screenshot" => Some("geogebra-shot"),
+        "/card" => Some("card"),
+        "/activity/preview" => Some("activity-preview"),
+        "/activity/publish" => Some("activity-publish"),
+        "/piece" => Some("piece-inspect"),
+        _ => None,
+    }
+}
+
+/// Um pedido HTTP cru → `(caminho, token, corpo)`; formato fora do esperado
+/// vira `None` (a conexão fecha sem resposta, como um servidor mínimo).
+fn analisar_pedido_http(texto: &[u8]) -> Option<(String, String, serde_json::Value)> {
+    let txt = String::from_utf8_lossy(texto).into_owned();
+    let (cabeca, corpo_txt) = txt.split_once("\r\n\r\n")?;
+    let mut linhas = cabeca.lines();
+    let linha_pedido = linhas.next()?;
+    let caminho = linha_pedido.split_whitespace().nth(1)?.to_string();
+    let mut token = String::new();
+    for linha in linhas {
+        if let Some((nome, valor)) = linha.split_once(':') {
+            if nome.trim().eq_ignore_ascii_case("x-summa-token") {
+                token = valor.trim().to_string();
+            }
+        }
+    }
+    let corpo: serde_json::Value = if corpo_txt.trim().is_empty() {
+        serde_json::json!({})
+    } else {
+        serde_json::from_str(corpo_txt).ok()?
+    };
+    Some((caminho, token, corpo))
+}
+
+fn responder_http(fluxo: &mut std::net::TcpStream, status: u16, corpo: &serde_json::Value) {
+    let texto = corpo.to_string();
+    let resposta = format!(
+        "HTTP/1.1 {status} Resposta\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{texto}",
+        texto.len()
+    );
+    let _ = fluxo.write_all(resposta.as_bytes());
+}
+
+/// Lê um pedido HTTP inteiro (cabeça + corpo por `Content-Length`).
+fn ler_pedido_http(fluxo: &mut std::net::TcpStream) -> Option<(String, String, serde_json::Value)> {
+    fluxo.set_read_timeout(Some(Duration::from_secs(10))).ok();
+    let mut cru: Vec<u8> = Vec::new();
+    let mut buf = [0u8; 8192];
+    loop {
+        match fluxo.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => cru.extend_from_slice(&buf[..n]),
+            Err(_) => return None,
+        }
+        let txt = String::from_utf8_lossy(&cru).into_owned();
+        let Some((cabeca, corpo_txt)) = txt.split_once("\r\n\r\n") else { continue };
+        let mut tamanho = 0usize;
+        for linha in cabeca.lines() {
+            if let Some((nome, valor)) = linha.split_once(':') {
+                if nome.trim().eq_ignore_ascii_case("content-length") {
+                    tamanho = valor.trim().parse().unwrap_or(0);
+                }
+            }
+        }
+        if corpo_txt.len() >= tamanho {
+            return analisar_pedido_http(&cru);
+        }
+    }
+    analisar_pedido_http(&cru)
+}
+
+/// Um pedido da ponte: confere o token, emite à janela e espera a resposta.
+fn atender_pedido(fluxo: &mut std::net::TcpStream, app: &AppHandle, estado: &EstadoMesa) {
+    let Some((caminho, token, corpo)) = ler_pedido_http(fluxo) else { return };
+    let Some(kind) = kind_do_caminho(&caminho) else {
+        responder_http(fluxo, 404, &serde_json::json!({"error": format!("caminho {caminho} fora da ponte mesa")}));
+        return;
+    };
+    let (id, rx) = {
+        let mut interno = match estado.travar() {
+            Ok(v) => v,
+            Err(_) => return,
+        };
+        if token.is_empty() || token != interno.token {
+            responder_http(fluxo, 401, &serde_json::json!({"error": "token da ponte mesa recusado"}));
+            return;
+        }
+        registrar_pedido(&mut interno, kind)
+    };
+    let mut pedido = serde_json::json!({"id": id, "kind": kind});
+    if let Some(objeto) = corpo.as_object() {
+        for (chave, valor) in objeto {
+            pedido[chave] = valor.clone();
+        }
+    }
+    /* O corpo pode trazer o seu próprio `kind` (o sub-tipo do cartão:
+       quiz/perguntar/note) — ele desce como `cardKind` para o executor. */
+    if let Some(sub) = pedido.get("kind").filter(|v| v.as_str() != Some(kind)).cloned() {
+        pedido["cardKind"] = sub;
+    }
+    pedido["id"] = serde_json::json!(id);
+    pedido["kind"] = serde_json::json!(kind);
+    let _ = app.emit(EVENTO_MESA_PEDIDO, pedido);
+    match rx.recv_timeout(PRAZO_RESPOSTA) {
+        Ok(resultado) => responder_http(fluxo, 200, &resultado),
+        Err(_) => {
+            let _ = estado.travar().map(|mut interno| { interno.pendentes.remove(&id); });
+            responder_http(fluxo, 504, &serde_json::json!({"error": "a casca não respondeu à ponte mesa a tempo"}));
+        }
+    }
+}
+
+/// Sobe o ouvinte da ponte uma vez e escreve o arquivo da ponte + o script
+/// do MCP; devolve o registro que o shim manda ao fake no envio.
+#[tauri::command]
+pub fn casca_mesa_registro(
+    app: AppHandle,
+    estado: State<'_, EstadoMesa>,
+) -> Result<RegistroMesa, String> {
+    let node = encontrar_node().ok_or_else(|| {
+        "casca_mesa_registro: recebido pedido sem `node` no PATH; esperado Node para subir o servidor MCP mesa.".to_string()
+    })?;
+    let dir = crate::dir_casca();
+    let ponte = format!("{dir}/mesa-ponte.json");
+    let script = format!("{dir}/mesa-mcp.mjs");
+    {
+        let mut interno = estado.travar()?;
+        if !interno.iniciado {
+            let token = token_da_ponte();
+            let ouvinte = TcpListener::bind("127.0.0.1:0").map_err(|e| {
+                format!("casca_mesa_registro: recebido pedido de ponte loopback ({e}); esperado porta livre em 127.0.0.1.")
+            })?;
+            let porta = ouvinte.local_addr().map_err(|e| format!("casca_mesa_registro: porta da ponte ilegível ({e})."))?.port();
+            std::fs::write(&ponte, serde_json::json!({"port": porta, "token": token}).to_string())
+                .map_err(|e| format!("casca_mesa_registro: recebido arquivo da ponte {ponte:?} ({e}); esperado escrita na pasta da casca."))?;
+            interno.token = token;
+            interno.iniciado = true;
+            let compartilhado = EstadoMesa(estado.0.clone());
+            std::thread::spawn(move || loop {
+                let Ok((mut fluxo, _)) = ouvinte.accept() else { continue };
+                let app2 = app.clone();
+                let estado2 = EstadoMesa(compartilhado.0.clone());
+                std::thread::spawn(move || atender_pedido(&mut fluxo, &app2, &estado2));
+            });
+        }
+    }
+    std::fs::write(&script, include_str!("mesa-mcp.mjs"))
+        .map_err(|e| format!("casca_mesa_registro: recebido script do MCP {script:?} ({e}); esperado escrita na pasta da casca."))?;
+    let mut environment = std::collections::BTreeMap::new();
+    environment.insert("SUMMA_MESA_BRIDGE".to_string(), ponte.clone());
+    environment.insert("LEARNING_DESK_GGB_BRIDGE".to_string(), ponte);
+    environment.insert("LEARNING_DESK_TUTOR_LANGUAGE".to_string(), "pt-BR".to_string());
+    Ok(RegistroMesa {command: vec![node, script], cwd: dir, environment})
+}
+
+#[cfg(test)]
+mod test_mesa {
+    use super::*;
+
+    #[test]
+    fn caminhos_mapeiam_para_os_tipos_da_janela() {
+        assert_eq!(kind_do_caminho("/run"), Some("geogebra-run"));
+        assert_eq!(kind_do_caminho("/activity/preview"), Some("activity-preview"));
+        assert_eq!(kind_do_caminho("/outra"), None);
+    }
+
+    #[test]
+    fn pedido_http_separa_caminho_token_e_corpo() {
+        let (caminho, token, corpo) = analisar_pedido_http(
+            b"POST /run HTTP/1.1\r\nx-summa-token: abc\r\nContent-Length: 7\r\n\r\n{\"a\":1}",
+        ).unwrap();
+        assert_eq!(caminho, "/run");
+        assert_eq!(token, "abc");
+        assert_eq!(corpo["a"], 1);
+    }
+
+    #[test]
+    fn resposta_chega_quem_esperava() {
+        let estado = EstadoMesa::novo();
+        let (id, rx) = {
+            let mut interno = estado.travar().unwrap();
+            registrar_pedido(&mut interno, "card")
+        };
+        assert!(entregar_resposta(&estado, &id, serde_json::json!({"ok": true})));
+        assert!(!entregar_resposta(&estado, "mesa-999-card", serde_json::json!({})));
+        assert_eq!(rx.recv_timeout(Duration::from_secs(1)).unwrap()["ok"], true);
+    }
+
+    #[test]
+    fn token_tem_32_hex_e_node_existe_nesta_maquina() {
+        let token = token_da_ponte();
+        assert_eq!(token.len(), 32);
+        assert!(token.chars().all(|c| c.is_ascii_hexdigit()));
+        assert!(encontrar_node().is_some(), "PATH sem node; esperado Node para o MCP");
+    }
+}
