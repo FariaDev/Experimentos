@@ -13,6 +13,7 @@ mod estudo;
 mod desklog;
 mod geometria;
 mod ggb;
+mod impressao;
 mod janela;
 mod menu;
 mod mesa;
@@ -1075,6 +1076,14 @@ pub fn run() {
                 }
                 return;
             }
+            // B.11 fatia 11 (nº 6): a janela escondida da impressão não é a
+            // casca — fechar ela não dispara o flush de saída nem grava
+            // limites de janela como se fosse a principal. Medido na sonda:
+            // sem esta guarda o fechamento da janela de impressão encerrava
+            // o app no meio da captura e o invoke nunca assentava.
+            if janela.label() == impressao::ROTULO_JANELA {
+                return;
+            }
             match evento {
                 WindowEvent::DragDrop(tauri::DragDropEvent::Drop {paths, position}) => {
                     eprintln!(
@@ -1154,6 +1163,7 @@ pub fn run() {
             tutor::casca_tutor_perfil,
             mesa::casca_mesa_registro,
             mesa::casca_mesa_responder,
+            impressao::casca_mesa_imprimir,
             conferir::casca_capturar_listar,
             conferir::casca_capturar_janela,
             conferir::casca_conferir_global_obter,

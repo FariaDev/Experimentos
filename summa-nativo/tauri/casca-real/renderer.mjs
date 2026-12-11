@@ -6,6 +6,8 @@ import './src/startup-marks.mjs';
    Fica antes do main de propósito: qualquer chamada desk.* da inicialização já
    encontra `globalThis.__summaB7`. */
 import './nucleos-casca.mjs';
+/* B.11 fatia 11: o markup do chat para o executor desenhar a figura. */
+import './figura-publicar.mjs';
 import './src/chat/chat.mjs';
 import './src/pdf/pdf.mjs';
 import './src/ggb.mjs';

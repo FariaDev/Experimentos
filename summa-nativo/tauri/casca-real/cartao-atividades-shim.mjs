@@ -145,7 +145,13 @@ const CSP_ATIVIDADE = [
 /* As tags de estilo e de script são montadas por concatenação: o literal
    no fonte casaria com o scanner de CSS inline do vite e fecharia o bloco
    do shim no casca.html gerado. */
-/** Porta dos dois ramos de `buildActivityDocument` (activity-document.cjs):
+/**
+    Variante estática (medição/impressão da fatia 11): o HTML do modelo vai
+    inline na raiz, sem o script de inserção — sob `srcdoc` o WebKit não
+    executa script inline nenhum (herda o CSP da casca), então a inserção
+    por script deixaria a raiz vazia; estático, o DOM medido/impresso é o
+    mesmo documento. O documento vivo (protocolo) segue com a inserção.
+    Porta dos dois ramos de `buildActivityDocument` (activity-document.cjs):
     com `spec.peca` o corpo é o roteiro do kit (`opcoes.corpoPeca`) e a folha é
     a do roteiro; sem peça, o html do modelo entra como string. */
 function montarDocumentoAtividade(spec, {id, version, hash, theme = 'system', accent = 'graphite'}, cssTema, opcoes = {}) {
@@ -156,6 +162,7 @@ function montarDocumentoAtividade(spec, {id, version, hash, theme = 'system', ac
   if (comPeca && (typeof opcoes.corpoPeca !== 'function' || typeof opcoes.cssPeca !== 'function')) {
     throw new Error('A peça não foi montada: o runtime de peças (peca-shim) não está ligado ao documento.');
   }
+  const estatico = opcoes?.estatico === true;
   const cabeca = `<!doctype html>
 <html lang="${comPeca && opcoes.idioma === 'en' ? 'en' : 'pt-BR'}" data-theme="${themeName}">
 <head>
@@ -174,6 +181,12 @@ ${abreEstilo}${escaparEstiloInline(comPeca ? opcoes.cssPeca() : spec.css)}${fech
 `;
   if (comPeca) {
     return `${cabeca}${opcoes.corpoPeca(spec.peca)}\n</body>\n</html>`;
+  }
+  if (estatico) {
+    return `${cabeca}<div id="mesa-activity-root">${spec.html}</div>
+${abreScript}${escaparScriptInline(spec.js)}${fechaScript}
+</body>
+</html>`;
   }
   return `${cabeca}<div id="mesa-activity-root"></div>
 ${abreScript}window.__MESA_ACTIVITY_HTML__=${escaparScriptInline(JSON.stringify(spec.html))};${fechaScript}

@@ -31,6 +31,14 @@ import {normalizeQuiz, normalizeAsk, normalizeQuizAnswer, normalizeAskAnswer, do
 import {publicCard, resultText, correctIndicesOf} from './src/cards/result.mjs';
 import {documentThemeCss} from './src/activity-view.mjs';
 import {text as textoBend} from './src/ui-text.mjs';
+/* B.11 fatia 11 (#60): os ajudantes puros da figura para o executor da mesa
+   desenhar a cerca `plot` e compor os avisos sem reescrever o renderer.
+   O `markup` do chat NÃO entra aqui: `src/markdown.mjs` importa o
+   DOMPurify/marked por caminho que só o vite resolve (o `figura-publicar`
+   do renderer o publica à parte em `__summaFigura`). */
+import {plotFigure} from './src/figures/plot-figure.mjs';
+import {figureMarkdown, blankLineWarning, stackedTextWarning, removedNames} from './src/figures/figure-markup.mjs';
+import {overlapReport} from './src/figures/svg-overlap.mjs';
 
 /** @type {any} */
 const nucleos = {
@@ -97,6 +105,12 @@ const ajudantes = {
   documentThemeCss,
   textoBend,
   indexarLivro,
+  plotFigure,
+  figureMarkdown,
+  blankLineWarning,
+  stackedTextWarning,
+  removedNames,
+  overlapReport,
 };
 
 globalThis.__summaB7 = {nucleos, ajudantes};

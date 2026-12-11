@@ -1,0 +1,256 @@
+// @ts-check
+/* Impressão PNG do executor (B.11 fatia 11, DECISÃO nº 6): o host fiel
+   captura a janela escondida (`capturePage` do Electron) para a prévia e
+   para a figura; o porte monta o documento num iframe próprio, separado
+   do medidor, serializa a página inteira (estilos computados embutidos no
+   clone, bitmaps dos `<canvas>` trocados por imagens, `blob:` virando
+   `data:`) e rasteriza no comando nativo `casca_mesa_imprimir` — o canvas
+   JS contamina com qualquer SVG que tenha `foreignObject` no WebKit
+   (medido na sonda), então quem fotografa é a WKWebView escondida do
+   Rust e o JS só normaliza a escala Retina. Falha de impressão é erro
+   nomeado (nunca o texto sem imagem calado): quem chama decide, como o
+   host fazia quando a captura lançava. */
+
+/** Propriedades computadas embutidas no clone (as de layout, tinta e texto). */
+const PROPRIEDADES_ESTILO = [
+  'display', 'width', 'height', 'min-width', 'min-height', 'max-width', 'max-height',
+  'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
+  'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+  'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width',
+  'border-top-style', 'border-right-style', 'border-bottom-style', 'border-left-style',
+  'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color',
+  'border-top-left-radius', 'border-top-right-radius', 'border-bottom-left-radius', 'border-bottom-right-radius',
+  'background-color', 'background-image', 'color', 'opacity', 'visibility',
+  'font-family', 'font-size', 'font-weight', 'font-style', 'font-variant', 'line-height', 'letter-spacing',
+  'text-align', 'text-decoration', 'text-transform', 'text-indent', 'vertical-align',
+  'white-space', 'word-break', 'overflow-wrap', 'overflow', 'overflow-x', 'overflow-y',
+  'position', 'top', 'right', 'bottom', 'left', 'float', 'clear', 'box-sizing',
+  'flex-direction', 'flex-wrap', 'justify-content', 'align-items', 'align-content', 'align-self',
+  'flex-grow', 'flex-shrink', 'flex-basis', 'order', 'gap', 'row-gap', 'column-gap',
+  'grid-template-columns', 'grid-template-rows', 'grid-column', 'grid-row', 'grid-area',
+  'transform', 'transform-origin', 'object-fit', 'object-position', 'cursor', 'pointer-events',
+  'fill', 'stroke', 'stroke-width', 'stroke-opacity', 'fill-opacity', 'stroke-dasharray',
+  'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'text-anchor', 'dominant-baseline',
+  'list-style-type', 'list-style-position', 'border-collapse', 'border-spacing', 'table-layout',
+  'white-space', 'clip-path', 'filter', 'box-shadow', 'text-shadow', 'resize', 'user-select',
+];
+
+/** @param {number} ms @returns {Promise<void>} */
+const esperarMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Embute os estilos computados do documento no clone, elemento a elemento
+ * (as duas árvores têm a mesma forma: o clone nasce do documento).
+ * @param {Document} documento @param {Element} clone
+ */
+function embutirEstilosComputados(documento, clone) {
+  const view = documento.defaultView;
+  if (!view) return;
+  const origem = documento.documentElement;
+  const walkerOrigem = documento.createTreeWalker(origem, /** @type {any} */ (1));
+  const walkerClone = documento.createTreeWalker(clone, /** @type {any} */ (1));
+  let noOrigem = walkerOrigem.currentNode;
+  let noClone = walkerClone.currentNode;
+  while (noOrigem && noClone) {
+    const computado = view.getComputedStyle(/** @type {Element} */ (noOrigem));
+    const estiloClone = /** @type {HTMLElement} */ (noClone).style;
+    if (estiloClone) {
+      for (const nome of PROPRIEDADES_ESTILO) {
+        const valor = computado.getPropertyValue(nome);
+        if (valor) estiloClone.setProperty(nome, valor);
+      }
+    }
+    noOrigem = walkerOrigem.nextNode();
+    noClone = walkerClone.nextNode();
+  }
+}
+
+/**
+ * Troca cada `<canvas>` do clone pela imagem do bitmap atual (o Chart.js e
+ * o canvas puro desenham no bitmap; a serialização levaria a tag vazia).
+ * @param {Document} documento @param {Element} clone
+ */
+function embutirBitmapsDeCanvas(documento, clone) {
+  const originais = [...documento.querySelectorAll('canvas')];
+  const copias = [...clone.querySelectorAll('canvas')];
+  for (let indice = 0; indice < Math.min(originais.length, copias.length); indice += 1) {
+    const original = /** @type {HTMLCanvasElement} */ (originais[indice]);
+    const copia = /** @type {HTMLElement} */ (copias[indice]);
+    try {
+      const img = documento.createElementNS('http://www.w3.org/1999/xhtml', 'img');
+      img.setAttribute('src', original.toDataURL('image/png'));
+      img.setAttribute('style', copia.getAttribute('style') || '');
+      img.setAttribute('width', String(original.width));
+      img.setAttribute('height', String(original.height));
+      copia.replaceWith(img);
+    } catch { /* canvas sujo de origem cruzada fica como está */ }
+  }
+}
+
+/**
+ * Troca `src="blob:…"` do clone por URL `data:` (B8): URL de objeto não
+ * sobrevive à serialização — a imagem rasterizada nascia quebrada. O blob
+ * é lido no documento original (onde ainda vive) e o `data:` vai ao clone.
+ * @param {Document} documento @param {Element} clone
+ * @param {(nome: string, detalhe: unknown) => void} registrarReal
+ * @param {Window} [viewExterna] janela da casca: o fetch roda nela porque
+ *   a CSP da atividade (`connect-src 'none'`) bloqueia o fetch no filho;
+ *   a URL `blob:` nasce no filho, mas a origem é a mesma (srcdoc sem
+ *   sandbox), então a leitura externa a alcança (medido na sonda).
+ * @returns {Promise<number>} quantos blobs foram embutidos
+ */
+async function embutirBlobsComoDados(documento, clone, registrarReal, viewExterna) {
+  const view = viewExterna || documento.defaultView;
+  if (!view || typeof view.fetch !== 'function') return 0;
+  const copias = [...clone.querySelectorAll('img')];
+  let embutidos = 0;
+  for (let indice = 0; indice < copias.length; indice += 1) {
+    const copia = copias[indice];
+    const src = copia.getAttribute('src') || '';
+    if (!/^blob:/.test(src)) continue;
+    try {
+      const resposta = await view.fetch(src);
+      const blob = await resposta.blob();
+      const dataUrl = await new Promise((resolve, reject) => {
+        const leitor = new view.FileReader();
+        leitor.onload = () => resolve(String(leitor.result || ''));
+        leitor.onerror = () => reject(new Error('leitura do blob da imagem falhou'));
+        leitor.readAsDataURL(blob);
+      });
+      if (dataUrl.startsWith('data:')) { copia.setAttribute('src', dataUrl); embutidos += 1; }
+    } catch (erro) {
+      registrarReal('mesaImpressao', `blob não embutido (${erro instanceof Error ? erro.message : String(erro)})`);
+    }
+  }
+  return embutidos;
+}
+
+/**
+ * Serializa o documento INTEIRO como imagem SVG pronta para rasterizar
+ * (prévia e figura, B1/B2): o host fiel captura a janela — a figura
+ * impressa é a página toda (margens, aviso de cerca quando não há SVG),
+ * não só o primeiro `<svg>`. Estilos computados e bitmaps de canvas são
+ * embutidos no clone para o `foreignObject` pintar igual ao documento.
+ * @param {Document} documento @param {{largura: number, altura: number}} alvo
+ * @param {(nome: string, detalhe: unknown) => void} registrarReal
+ * @param {Window} [viewExterna] janela da casca para o fetch dos blobs
+ * @returns {Promise<string>}
+ */
+async function serializarParaImagem(documento, {largura, altura}, registrarReal, viewExterna) {
+  const view = documento.defaultView;
+  if (!view) throw new Error('impressão sem janela: documento sem view.');
+  const serializador = new view.XMLSerializer();
+  const clone = documento.documentElement.cloneNode(true);
+  embutirEstilosComputados(documento, clone);
+  embutirBitmapsDeCanvas(documento, clone);
+  await embutirBlobsComoDados(documento, clone, registrarReal, viewExterna);
+  for (const script of [...clone.querySelectorAll('script')]) script.remove();
+  clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+  clone.setAttribute('width', String(largura));
+  clone.setAttribute('height', String(altura));
+  const interno = serializador.serializeToString(clone);
+  return `<?xml version="1.0" encoding="utf-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${largura}" height="${altura}" viewBox="0 0 ${largura} ${altura}"><foreignObject x="0" y="0" width="${largura}" height="${altura}">${interno}</foreignObject></svg>`;
+}
+
+/**
+ * Rasteriza o SVG serializado pelo comando nativo `casca_mesa_imprimir`
+ * (WKWebView escondida + `takeSnapshot`) e devolve o PNG em base64 (sem o
+ * prefixo `data:`, como o `screenshot.data` do host fiel) — o canvas JS
+ * contamina com qualquer SVG que tenha `foreignObject` no WebKit (medido
+ * na sonda), e o documento impresso é sempre um foreignObject de página
+ * inteira. O PNG nativo pode sair em 2x (tela Retina); o contrato fiel é
+ * em CSS px, então redesenho no tamanho alvo quando a escala difere.
+ * @param {Document} documento @param {string} svgTexto @param {number} largura @param {number} altura
+ * @param {((svgTexto: string, largura: number, altura: number) => Promise<string>) | null} capturar
+ * @returns {Promise<string>}
+ */
+async function capturarPngNativo(documento, svgTexto, largura, altura, capturar) {
+  const view = documento.defaultView;
+  if (!view) throw new Error('impressão sem janela: documento sem view.');
+  if (typeof capturar !== 'function') {
+    throw new Error('impressão: captura nativa indisponível (falta o comando casca_mesa_imprimir no host).');
+  }
+  const bruto = await capturar(svgTexto, largura, altura);
+  if (typeof bruto !== 'string' || bruto.length === 0) {
+    throw new Error(`impressão: a captura nativa devolveu ${typeof bruto === 'string' ? 'string vazia' : typeof bruto}; esperado PNG em base64.`);
+  }
+  const imagem = new view.Image();
+  await new Promise((resolve, reject) => {
+    imagem.onload = () => resolve(undefined);
+    imagem.onerror = () => reject(new Error('impressão: o PNG nativo não decodificou para normalizar a escala.'));
+    imagem.src = `data:image/png;base64,${bruto}`;
+  });
+  if (imagem.naturalWidth === largura && imagem.naturalHeight === altura) return bruto;
+  const canvas = documento.createElement('canvas');
+  canvas.width = largura;
+  canvas.height = altura;
+  const contexto = canvas.getContext('2d');
+  if (!contexto) throw new Error('impressão: canvas 2d indisponível.');
+  contexto.drawImage(imagem, 0, 0, largura, altura);
+  return canvas.toDataURL('image/png').replace(/^data:image\/png;base64,/, '');
+}
+
+/**
+ * @param {{documentRef?: Document | null, registrarReal?: (nome: string, detalhe: unknown) => void, prazoMs?: number, capturar?: ((svgTexto: string, largura: number, altura: number) => Promise<string>) | null}} [deps]
+ * @returns {{imprimir: (documentoHtml: string, alvo: {largura: number, altura: number, tema?: string, figura?: boolean}) => Promise<{data: string, mimeType: string, width: number, height: number}>}}
+ */
+export function criarImpressora(deps = {}) {
+  const documentoRef = deps.documentoRef === undefined
+    ? (typeof document !== 'undefined' ? document : null) : deps.documentoRef;
+  const registrarReal = deps.registrarReal || (() => {});
+  const prazoMs = deps.prazoMs || 10000;
+  const capturar = typeof deps.capturar === 'function' ? deps.capturar : null;
+
+  /**
+   * Monta o documento num iframe próprio (fora do medidor), espera a
+   * pintura assentar e rasteriza `largura` × `altura` em PNG.
+   * @param {string} documentoHtml
+   * @param {{largura: number, altura: number, tema?: string, figura?: boolean}} alvo
+   */
+  async function imprimir(documentoHtml, alvo) {
+    if (!documentoRef || typeof documentoRef.createElement !== 'function') {
+      throw new Error('impressão indisponível sem janela (ambiente de teste).');
+    }
+    const largura = Math.max(1, Math.round(Number(alvo.largura) || 560));
+    const altura = Math.max(1, Math.round(Number(alvo.altura) || 48));
+    const quadro = documentoRef.createElement('iframe');
+    quadro.style.cssText = `position:fixed;left:-10000px;top:0;width:${largura}px;height:${altura}px;visibility:hidden;border:0`;
+    quadro.title = alvo.figura ? 'Figura do tutor' : 'Prévia de atividade';
+    /* Sem `sandbox`: com origem opaca o pai não lê `contentDocument` e a
+       impressão nunca fica pronta (medido na sonda). O documento já nasce
+       com o lockdown da atividade; é o mesmo regime do medidor. */
+    quadro.setAttribute('referrerpolicy', 'no-referrer');
+    (documentoRef.body || documentoRef.documentElement).appendChild(quadro);
+    try {
+      const carregou = new Promise((resolve) => {
+        quadro.addEventListener('load', () => resolve(true), {once: true});
+      });
+      quadro.srcdoc = documentoHtml;
+      const inicio = Date.now();
+      while (Date.now() - inicio < prazoMs) {
+        const pronto = await Promise.race([carregou, esperarMs(200).then(() => false)]);
+        /* Sem atalho por readyState: o documento inicial em branco do
+           iframe já nasce `complete` antes do srcdoc montar. */
+        if (pronto) break;
+      }
+      const filho = quadro.contentDocument;
+      if (!filho || filho.readyState !== 'complete') {
+        throw new Error(`impressão: o documento não ficou pronto em ${prazoMs} ms.`);
+      }
+      const viewFilho = filho.defaultView;
+      if (viewFilho?.document?.fonts?.ready) {
+        await Promise.race([viewFilho.document.fonts.ready, esperarMs(1500)]);
+      }
+      await new Promise((resolve) => { viewFilho?.requestAnimationFrame?.(() => viewFilho.requestAnimationFrame(() => resolve(undefined))); });
+      await esperarMs(80);
+      const svgTexto = await serializarParaImagem(filho, {largura, altura}, registrarReal, documentoRef.defaultView || undefined);
+      const data = await capturarPngNativo(documentoRef, svgTexto, largura, altura, capturar);
+      registrarReal('mesaImpressao', `${alvo.figura ? 'figura' : 'previa'} ${largura}x${altura} tema=${alvo.tema || ''}`);
+      return {data, mimeType: 'image/png', width: largura, height: altura};
+    } finally {
+      quadro.remove();
+    }
+  }
+
+  return {imprimir};
+}

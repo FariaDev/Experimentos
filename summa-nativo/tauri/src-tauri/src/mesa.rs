@@ -19,6 +19,36 @@ pub const EVENTO_MESA_PEDIDO: &str = "casca-mesa-pedido";
 /// Prazo de uma resposta da casca (o fake desiste da chamada MCP em 20 s).
 const PRAZO_RESPOSTA: Duration = Duration::from_secs(15);
 
+/// Prazo da prévia/figura (B9): medir (até 6 s + settle 3 s) e imprimir
+/// (até 10 s) cabem folgados em 35 s, mas o cliente MCP espera 30 s —
+/// com 15 s a ponte devolvia 504 antes de a janela terminar, e o tutor
+/// nunca via o PNG que a 1.5.3 devolve.
+const PRAZO_IMAGEM: Duration = Duration::from_secs(35);
+
+/// Prazo da proposta de revisão (B.11 fatia 11, DECISÃO nº 9): o diálogo
+/// espera o aluno por até 120 s no host fiel (`review-proposal-host.cjs`)
+/// e o cliente MCP espera 135 s — a ponte precisa esperar mais que o
+/// prazo do diálogo, senão o `pending`/`timeout` fiel virava 504 aqui.
+const PRAZO_REVISAO: Duration = Duration::from_secs(130);
+
+/// Fatia da espera ocupada em sondar o socket do cliente (B10): a cada
+/// fatia, um `peek` diz se o cliente MCP desceu no meio do pedido.
+const FATIA_ESPERA: Duration = Duration::from_millis(250);
+
+/// O prazo de espera de um pedido desta rota (`review-proposal` é o
+/// diálogo; prévia/figura medem e imprimem; o resto é execução rápida).
+fn prazo_do_pedido(kind: &str) -> Duration {
+    match kind {
+        "review-proposal" => PRAZO_REVISAO,
+        "activity-preview" | "figure-inspect" => PRAZO_IMAGEM,
+        _ => PRAZO_RESPOSTA,
+    }
+}
+
+/// Evento Tauri quando o cliente MCP cai com um pedido em voo (`{id}`):
+/// a janela aborta o pedido (só a revisão tem caminho de cancelamento).
+pub const EVENTO_MESA_CANCELAR: &str = "casca-mesa-cancelar";
+
 /// O que o shim precisa para registrar o MCP `mesa` no envio ao fake
 /// (o `registerMesaMcp` do host real, subset).
 #[derive(Debug, serde::Serialize)]
@@ -177,12 +207,28 @@ fn analisar_pedido_http(texto: &[u8]) -> Option<(String, String, serde_json::Val
 }
 
 fn responder_http(fluxo: &mut std::net::TcpStream, status: u16, corpo: &serde_json::Value) {
+    /* R1 (revisão final da fatia 11): a espera do pedido põe o socket em
+       não-bloqueante para sondar o cancelamento (`set_nonblocking(true)`
+       em `atender_pedido`) e nunca restaura — um `write_all` aqui voltaria
+       na hora com WouldBlock e truncaria em silêncio payloads grandes
+       (PNG base64 de prévia/figura). Restaurar o bloqueante com teto de
+       escrita e girar até escoar tudo ou o cliente cair de vez. */
+    let _ = fluxo.set_nonblocking(false);
+    let _ = fluxo.set_write_timeout(Some(Duration::from_secs(30)));
     let texto = corpo.to_string();
     let resposta = format!(
         "HTTP/1.1 {status} Resposta\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{texto}",
         texto.len()
     );
-    let _ = fluxo.write_all(resposta.as_bytes());
+    let mut resto = resposta.as_bytes();
+    while !resto.is_empty() {
+        match fluxo.write(resto) {
+            Ok(0) => break,
+            Ok(n) => resto = &resto[n..],
+            Err(ref erro) if erro.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(_) => break,
+        }
+    }
 }
 
 /// Lê um pedido HTTP inteiro (cabeça + corpo por `Content-Length`).
@@ -245,11 +291,44 @@ fn atender_pedido(fluxo: &mut std::net::TcpStream, app: &AppHandle, estado: &Est
     pedido["id"] = serde_json::json!(id);
     pedido["kind"] = serde_json::json!(kind);
     let _ = app.emit(EVENTO_MESA_PEDIDO, pedido);
-    match rx.recv_timeout(PRAZO_RESPOSTA) {
-        Ok(resultado) => responder_http(fluxo, 200, &resultado),
-        Err(_) => {
-            let _ = estado.travar().map(|mut interno| { interno.pendentes.remove(&id); });
-            responder_http(fluxo, 504, &serde_json::json!({"error": "a casca não respondeu à ponte mesa a tempo"}));
+    /* B10: a espera vota em fatias e sonda o socket — se o cliente MCP
+       cair no meio (o `res.on('close')` fiel), avisa a janela para abortar
+       o pedido em vez de deixar a proposta órfã até o prazo. */
+    let _ = fluxo.set_nonblocking(true);
+    let limite = std::time::Instant::now() + prazo_do_pedido(kind);
+    let mut buf = [0u8; 1];
+    loop {
+        match rx.recv_timeout(FATIA_ESPERA) {
+            Ok(resultado) => {
+                responder_http(fluxo, 200, &resultado);
+                return;
+            }
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                let _ = estado.travar().map(|mut interno| { interno.pendentes.remove(&id); });
+                return;
+            }
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                if std::time::Instant::now() >= limite {
+                    let _ = estado.travar().map(|mut interno| { interno.pendentes.remove(&id); });
+                    responder_http(fluxo, 504, &serde_json::json!({"error": "a casca não respondeu à ponte mesa a tempo"}));
+                    return;
+                }
+                match fluxo.peek(&mut buf) {
+                    Ok(0) => {
+                        /* EOF: o cliente desceu. Não há para quem responder. */
+                        let _ = estado.travar().map(|mut interno| { interno.pendentes.remove(&id); });
+                        let _ = app.emit(EVENTO_MESA_CANCELAR, serde_json::json!({"id": id}));
+                        return;
+                    }
+                    Ok(_) => { /* dado novo do cliente: o pedido não o lê */ }
+                    Err(ref erro) if erro.kind() == std::io::ErrorKind::WouldBlock => {}
+                    Err(_) => {
+                        let _ = estado.travar().map(|mut interno| { interno.pendentes.remove(&id); });
+                        let _ = app.emit(EVENTO_MESA_CANCELAR, serde_json::json!({"id": id}));
+                        return;
+                    }
+                }
+            }
         }
     }
 }
@@ -335,6 +414,55 @@ mod test_mesa {
         assert_eq!(kind_do_caminho("/pdf"), Some("pdf-create"));
         assert_eq!(kind_do_caminho("/notes"), Some("note-suggest"));
         assert_eq!(kind_do_caminho("/outra"), None);
+    }
+
+    #[test]
+    fn prazo_da_revisao_espera_o_dialogo_e_o_resto_espera_a_janela() {
+        /* Fatia 11 (#9): o diálogo dura até 120 s no host fiel. B9: prévia e
+           figura medem e imprimem — 35 s, mais que os 30 s do cliente MCP;
+           o resto segue no prazo curto de sempre. */
+        assert_eq!(prazo_do_pedido("review-proposal"), Duration::from_secs(130));
+        assert_eq!(prazo_do_pedido("figure-inspect"), Duration::from_secs(35));
+        assert_eq!(prazo_do_pedido("activity-preview"), Duration::from_secs(35));
+        assert_eq!(prazo_do_pedido("card"), Duration::from_secs(15));
+    }
+
+    #[test]
+    fn resposta_grande_nao_trunca_com_socket_nao_bloqueante_r1() {
+        /* R1: socket em não-bloqueante (como a espera do pedido deixa) e
+           payload maior que o buffer do socket — sem restaurar o modo
+           bloqueante, a escrita voltava WouldBlock e truncava o corpo. */
+        let ouvinte = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let endereco = ouvinte.local_addr().unwrap();
+        let mut cliente = std::net::TcpStream::connect(endereco).unwrap();
+        let (mut servidor, _) = ouvinte.accept().unwrap();
+        servidor.set_nonblocking(true).unwrap();
+        let corpo = serde_json::json!({"data": "x".repeat(4 * 1024 * 1024)});
+        responder_http(&mut servidor, 200, &corpo);
+        servidor.shutdown(std::net::Shutdown::Write).unwrap();
+        cliente.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+        let mut lido: Vec<u8> = Vec::new();
+        let mut buf = [0u8; 65536];
+        loop {
+            match cliente.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => lido.extend_from_slice(&buf[..n]),
+                Err(_) => break,
+            }
+        }
+        let texto = String::from_utf8(lido).unwrap();
+        let (cabeca, corpo_txt) = texto.split_once("\r\n\r\n").unwrap();
+        let tamanho: usize = cabeca
+            .lines()
+            .find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().to_string()))
+            .unwrap()
+            .parse()
+            .unwrap();
+        assert_eq!(corpo_txt.len(), tamanho);
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(corpo_txt).unwrap()["data"].as_str().unwrap().len(),
+            4 * 1024 * 1024
+        );
     }
 
     #[test]

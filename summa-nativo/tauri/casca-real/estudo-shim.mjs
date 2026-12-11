@@ -1825,6 +1825,10 @@ function criarMetodosEstudo(deps) {
     },
     planoSemeado,
     salvarItemReview: (courseId, item) => reviewSaveOp({courseId, mode: 'add', item}),
+    /* B.11 fatia 11: o host de revisão (`revisao-shim.mjs`) normaliza a
+       resposta do diálogo com a mesma regra do `normalizeOne` fiel antes
+       de gravar — a mesma função que `reviewSaveOp` usa por dentro. */
+    normalizarItemReview,
     abrirRodada,
     rodadaTravada,
     recusaRodada,

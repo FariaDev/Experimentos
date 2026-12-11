@@ -632,8 +632,20 @@ são trabalho da B.11:
   nº 10 (peças executam de verdade no executor; `ler_pdf` binário
   pelo pdf.js, `ler_caderno` com o parser do `.xopp` e `ler_livro`
   com a sessão `BOOK_ONLY` registrada; provas em
-  `tauri/RESULTADO-B11-FATIA12.md`); restam nº 6, nº 8 e nº 9 na
-  fatia 11 — por isso B8#9 segue `[~]`.
+  `tauri/RESULTADO-B11-FATIA12.md`). Fatia 11 executou nº 6 (PNG de
+  verdade por impressão nativa escondida, fora do medidor), nº 8
+  (plot desenhado e impresso pelo executor) e nº 9 (diálogo do host
+  com gravar real ao confirmar), com B1–B17 da revisão parcial
+  incorporados, par de capturas dos dois lados nos dois temas e
+  testes verdes (`tauri/RESULTADO-B11-FATIA11.md` §3–§5). O revisor
+  final (`tauri/REVISAO-B11-FATIA11-FINAL.md`) marcou 4 parciais
+  nomeados: B8 (ramo `blob:` sem prova visual distinguível), B14
+  (`cursoId` constante `curso-b1` por desenho de curso único), B15
+  (clique provado nas capturas, mas a sonda GUI foi removida do
+  diff) e B16 (sem a loja em memória de turnos do fiel; degrada com
+  log nomeado) — por isso B8#9 segue `[~]`. O achado novo R1 do
+  revisor (socket não-bloqueante nunca restaurado em `mesa.rs`)
+  foi corrigido com teste de regressão de 4 MiB.
   B8#10 captura da prova — **[x]** (fatias 2 e 6): sessão nova com
   `roundExamId` abre a rodada escopada (`eligible + start` fiel),
   `generate` pergunta ao tutor isolado em estágios, `capture` registra
