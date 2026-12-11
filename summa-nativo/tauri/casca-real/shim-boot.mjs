@@ -13,6 +13,8 @@ import {criarMetodosTutor, criarPonteDeMedicao, criarTransporteTutor, instalarRe
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, converterHistoricoTutor, criarTradutorTutor, textosDoAssistente, usoDeContexto} from './tutor-fake.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
+import {normalizarLayoutAoGravar, normalizarLayoutCarregado} from './estado-shim.mjs';
+import {criarConjuntoXopp} from './xopp-shim.mjs';
 import {criarMetodosGgbQuadro} from './ggb-quadro.mjs';
 import {assinarMenuCheckConferir, criarMetodosConferir} from './conferir-shim.mjs';
 import {criarMetodosAtalhos} from './atalhos-shim.mjs';
@@ -217,7 +219,7 @@ function estadoSintetico() {
      (desk-state-sanitize.cjs): quem nunca escolheu tem o Conferir fixado. */
   return {
     pdfs: [], session: '', study: {}, draft: '', theme: temaEstado, accent: 'graphite',
-    chatWidth: 390, calcHeight: 220, referenceVisible: true, pdfSplit: 50,
+    chatWidth: 390, calcHeight: 220, referenceVisible: true, pdfSplit: 0.5,
     passivityNotice: true, webSearch: false, composerPins: ['check'], composerAlong: true,
     pdfRotations: {}, materialFolders: {}, conferirApp: null, conferirGlobal: false,
     uiLanguage: '', tutorLanguage: 'follow', modelRecents: {}, modelFavorites: {},
@@ -268,6 +270,9 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
     platform: 'darwin',
   };
   const estado = estadoSalvo ?? estadoSintetico();
+  /* B.11 fatia 13 (ESTADO-CRU): o layout sai normalizado como no
+     `deskLayout` fiel, mesmo com o salvo fora de faixa/tipo. */
+  Object.assign(estado, normalizarLayoutCarregado(estado));
   semearPlanoSeVazio(estado, pdfPartida || '');
   const pdfsSalvos = /** @type {any[]} */ (Array.isArray(estado.pdfs) ? estado.pdfs : []);
   if (pdfPartida && !pdfsSalvos[0]?.path) {
@@ -415,23 +420,24 @@ async function tutorHttp(metodo, rota, corpo) {
 /* ----- B.11 fatia 5: chat lateral + passividade ----- */
 
 /* Cadernos autorizados do porte, no papel do `allowedXopp` fiel
-   (`desk/xopp-authorization.cjs`): o host fiel autoriza o `.xopp` do
-   estudo restaurado (`authorizeRestoredStudy`) e o escolhido no diálogo
-   (`pick-xopp`). Aqui o conjunto nasce do estado restaurado e o caminho
-   do campo `#pick-xopp` (preenchido pelo renderer após o diálogo) conta
-   como escolhido na UI; o stat em Rust ainda exige `.xopp` regular. */
-const xoppAutorizados = new Set();
-if (typeof estadoEmMemoria.study?.xopp === 'string' && estadoEmMemoria.study.xopp) {
-  xoppAutorizados.add(estadoEmMemoria.study.xopp);
-}
-
-/** Autoriza um caderno recém-escolhido na UI (papel do `authorizeXopp` fiel). */
-function autorizarXoppEscolhido(caminho) {
-  const doDom = typeof document !== 'undefined'
-    ? (document.querySelector('#pick-xopp')?.dataset?.path || '')
-    : '';
-  if (typeof caminho === 'string' && caminho && caminho === doDom) xoppAutorizados.add(caminho);
-}
+   (`desk/xopp-authorization.cjs` + `desk/study.cjs`): B.11 fatia 13 troca
+   a semente morta e a igualdade com o DOM pela admissão fiel — o
+   conjunto nasce vazio na avaliação do módulo e só ganha caminho no
+   restore (`limparEAutorizarRestaurado`), no diálogo, na bandeja e no
+   cerco do save, sempre com o canônico do Rust `casca_xopp_canonico`
+   (existência/extensão/arquivo regular). Os consumidores seguem
+   síncronos sobre o conjunto (`tem`), como no host fiel. */
+const conjuntoXopp = criarConjuntoXopp({
+  canonico: async (/** @type {string} */ caminho) => {
+    try {
+      const canonico = await invoke('casca_xopp_canonico', {caminho});
+      return typeof canonico === 'string' && canonico ? canonico : null;
+    } catch {
+      return null;
+    }
+  },
+  registrarReal,
+});
 
 /** O estudo que o digest copia: o título sai do campo do exercício, como no host fiel. */
 function estudoDoDom() {
@@ -466,8 +472,7 @@ const passividadeLateral = criarPassividade({
   /* DECISÃO B.11 nº 27: o mtime real do caderno do estado, pelo stat
      somente leitura `casca_xopp_mtime`; só caminhos autorizados passam. */
   mtimeXopp: async (xopp) => {
-    autorizarXoppEscolhido(xopp);
-    if (!xopp || !xoppAutorizados.has(xopp)) return null;
+    if (!xopp || !conjuntoXopp.tem(xopp)) return null;
     try {
       const mtime = await invoke('casca_xopp_mtime', {caminho: xopp});
       return typeof mtime === 'number' && Number.isFinite(mtime) ? mtime : null;
@@ -499,12 +504,9 @@ lateral = criarLateral({
       .map((/** @type {{path?: string}} */ p) => p?.path).filter(Boolean)),
     ...caminhosAutorizadosB7(),
   ],
-  /* DECISÃO B.11 nº 27: o mesmo conjunto `allowedXopp` do host fiel —
-     estado restaurado ou escolha na UI. */
-  xoppPermitido: (xopp) => {
-    autorizarXoppEscolhido(xopp);
-    return typeof xopp === 'string' && xoppAutorizados.has(xopp);
-  },
+  /* DECISÃO B.11 nº 27 + fatia 13: o mesmo conjunto `allowedXopp` do
+     host fiel, só com caminhos admitidos no restore/diálogo/bandeja. */
+  xoppPermitido: (xopp) => conjuntoXopp.tem(xopp),
   idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
   modeloPrincipal: () => (selecaoTutor ? `${selecaoTutor.provider}/${selecaoTutor.id}` : null),
   tradutorPrincipalOcupado: () => tradutorTutor.ocupado(),
@@ -709,6 +711,9 @@ async function aplicarPatchEstado(/** @type {Record<string, unknown>} */ patch) 
 
 /** Os dados iniciais no modo legado (B.1), com as gentilezas do init antigo. */
 async function dadosLegadosB1(/** @type {Record<string, any>} */ estadoSalvo) {
+  /* B.11 fatia 13 (B1): o restore do estudo limpa e autoriza, como no
+     `initialData` fiel — idempotente com o do `construirDadosIniciais`. */
+  estadoSalvo.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoSalvo.study || {});
   const dados = dadosIniciais(estadoSalvo, typeof configCasca?.pdf === 'string' ? configCasca.pdf : null, fatosDoTutor());
   dados.config.vaultPath = configCasca?.dir || '';
   if (dados.courses[0]) dados.courses[0].path = configCasca?.dir || '';
@@ -760,6 +765,10 @@ const metodosConfig = criarMetodosConfig({
   aoSalvarConfig: () => { void sincronizarMenuNativo(); },
   // B.11 (B9#3): o overlay aceito pinta os botões da barra própria.
   aplicarOverlayBarra: (/** @type {any} */ overlay) => aplicarOverlayCaption(overlay),
+  // B.11 fatia 13 (B1/B4): o restore do config limpa/autoriza o estudo e
+  // a escolha no diálogo autoriza no ato, como nos hosts fiéis.
+  restaurarEstudoXopp: (/** @type {any} */ estudo) => conjuntoXopp.limparEAutorizarRestaurado(estudo),
+  aoEscolherXopp: (/** @type {string} */ caminho) => conjuntoXopp.autorizar(caminho),
 });
 
 const metodosAtalhosB6 = criarMetodosAtalhos({
@@ -1361,7 +1370,7 @@ async function executarPedidoMesa(pedido) {
        lista conhecida é a mesma do `mtimeXopp` (autorizados na UI). */
     const idioma12 = String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR';
     const conhecidosCanonicos = new Set();
-    for (const conhecido of xoppAutorizados) {
+    for (const conhecido of conjuntoXopp.autorizados()) {
       conhecidosCanonicos.add((await caminhoRealExecutor(conhecido)) || conhecido);
     }
     const lido = await lerPaginaCaderno(
@@ -1861,6 +1870,13 @@ const deskReal = {
         /* O tema da URL (captura claro/escuro) vence o estado salvo. */
         if (temaParam === 'claro' || temaParam === 'escuro') estadoEmMemoria.theme = temaEstado;
       }
+      /* B.11 fatia 13 (ESTADO-CRU + B1): o layout do salvo entra como o
+         `deskLayout` fiel normaliza; o estudo restaurado limpa e
+         autoriza (o `authorizeRestoredStudy` do `initialData` fiel). A
+         sonda `bootPdfSplit` prova a semente de produção (plano §6). */
+      Object.assign(estadoEmMemoria, normalizarLayoutCarregado(estadoEmMemoria));
+      estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
+      registrarReal('bootPdfSplit', String(estadoEmMemoria.pdfSplit));
       aplicarGlobalConferirSalvo();
       const dados = await enriquecerB7(await metodosConfig.construirDadosIniciais());
       /* B.9: a bandeja/fila guardadas em disco entram no boot, como o
@@ -1871,6 +1887,9 @@ const deskReal = {
       } catch (erro) {
         registrarChamada('pendingInit', `falha ao ler a bandeja guardada: ${erro}`);
       }
+      /* B.11 fatia 13 (B4): os cadernos da bandeja guardada voltam à
+         lista viva, como o `authorizePendingNotebooks` do `initialData`. */
+      await conjuntoXopp.autorizarPendentes(dados.pending);
       /* B.10: a disponibilidade de captura é estática por plataforma no
          porte (sem o link do Ambitus); o evento fiel que liga o botão
          Conferir dispara aqui com o valor real da config. */
@@ -1987,10 +2006,16 @@ const deskReal = {
   },
   save: async (/** @type {any} */ estado) => {
     const ggbGuardado = estadoEmMemoria.ggbBase64;
+    const antesDoSave = estadoEmMemoria;
     estadoEmMemoria = {...estadoEmMemoria, ...estado};
     /* O save do renderer não conhece o snapshot do GeoGebra (no host quem
        guarda é o main): um `ggbBase64` vazio não apaga o guardado. */
     if (!estadoEmMemoria.ggbBase64 && ggbGuardado) estadoEmMemoria.ggbBase64 = ggbGuardado;
+    /* B.11 fatia 13 (ESTADO-CRU + B4): o `saveState` fiel normaliza o
+       layout no núcleo e o host cerca o estudo ao conjunto autorizado
+       antes de persistir. */
+    Object.assign(estadoEmMemoria, normalizarLayoutAoGravar(antesDoSave, estado));
+    estadoEmMemoria.study = await conjuntoXopp.cercearNaoAutorizado(estadoEmMemoria.study || {});
     /* B.10: o save espera a escrita de verdade (antes era fire-and-forget
        com erro engolido) para o watchdog fiel poder avisar o travamento. */
     try {
@@ -2186,6 +2211,10 @@ for (const nomeSessao of ['newSession', 'openSession']) {
   if (typeof original === 'function') {
     deskReal[/** @type {any} */ (nomeSessao)] = async (/** @type {any[]} */ ...argumentos) => {
       lateral.suspender();
+      /* B.11 fatia 13 (B4): troca de sessão limpa e reautoriza a partir
+         do estudo corrente, como o `clearXoppAuthorizations` fiel a cada
+         `newSession`/`openSession` (Livre e promoção não existem aqui). */
+      estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
       /* B.11 fatia 11 (#9): trocar de conversa cancela a proposta de
          revisão aberta (o `closeAll` fiel por `session`): o tutor recebe
          `pending`/`session` e o diálogo fecha sem gravar. B14: a geração

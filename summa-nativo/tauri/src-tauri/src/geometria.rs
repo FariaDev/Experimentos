@@ -231,6 +231,97 @@ pub fn gravar_guardados(dir: &str, limites: Limites) {
     }
 }
 
+/// Lugar da janela solta do chat lateral (B.11 fatia 13): espelho puro do
+/// `resolveSidechatPlacement` fiel (`desk/sidechat-window-host.cjs`).
+/// `x`/`y` ausentes = sem posição (o SO decide), como o retorno fiel de
+/// só `{width, height}` sem telas.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LateralColocada {
+    pub x: Option<f64>,
+    pub y: Option<f64>,
+    pub width: f64,
+    pub height: f64,
+}
+
+/// O `clampNumber` fiel: `Math.max(min, Math.min(max, value))` (com
+/// mínimo maior que máximo — área menor que a faixa visível — vale o
+/// mínimo, como no JS).
+fn limitar_numero(valor: f64, minimo: f64, maximo: f64) -> f64 {
+    minimo.max(maximo.min(valor))
+}
+
+/// Encostada à direita da área útil (o `dockRight` fiel): largura 400
+/// (ou a área, se menor) e altura toda, no topo da área útil.
+pub fn encostar_direita(area: AreaUtil) -> LateralColocada {
+    let larga = if area.width > 0.0 { area.width } else { 400.0 };
+    let width = 400.0f64.min(larga);
+    LateralColocada {
+        x: Some(area.x + larga - width),
+        y: Some(area.y),
+        width,
+        height: if area.height > 0.0 { area.height } else { 800.0 },
+    }
+}
+
+/// Limita o salvo à área mantendo ao menos 120 px da barra de título
+/// visíveis (o `constrainSidechatBounds` fiel; não reusar
+/// `titulo_visivel`, cuja faixa de 32 px é a da janela principal).
+fn limitar_lateral(bounds: Limites, area: AreaUtil) -> LateralColocada {
+    let min_largura = 240.0f64.min(area.width);
+    let min_altura = 240.0f64.min(area.height);
+    let width = limitar_numero(bounds.width, min_largura, area.width);
+    let height = limitar_numero(bounds.height, min_altura, area.height);
+    let visivel_largura = 120.0f64.min(area.width).min(width);
+    LateralColocada {
+        x: Some(limitar_numero(bounds.x, area.x - width + visivel_largura, area.x + area.width - visivel_largura)),
+        y: Some(limitar_numero(bounds.y, area.y, area.y + area.height - 1.0)),
+        width,
+        height,
+    }
+}
+
+/// A área do salvo com maior sobreposição (a mesma lógica `overlaps` da
+/// Mesa no fiel): `None` quando não sobrepõe tela nenhuma.
+fn area_do_salvo(areas: &[AreaUtil], guardados: Limites) -> Option<AreaUtil> {
+    let mut melhor: Option<(AreaUtil, f64)> = None;
+    for area in areas {
+        let horizontal = sobreposicao(guardados.x, guardados.x + guardados.width, area.x, area.x + area.width);
+        let vertical = sobreposicao(guardados.y, guardados.y + guardados.height, area.y, area.y + area.height);
+        let sobreposicao_area = horizontal * vertical;
+        if sobreposicao_area > 0.0 && melhor.is_none_or(|(_, melhor_area)| sobreposicao_area > melhor_area) {
+            melhor = Some((*area, sobreposicao_area));
+        }
+    }
+    melhor.map(|(area, _)| area)
+}
+
+/// Posição/tamanho da solta (o `resolveSidechatPlacement` fiel):
+/// salvo sobrepondo tela → limitado a ela; salvo fora → encosta à
+/// direita do primário (ou da primeira área); sem salvo → encosta à
+/// direita da preferida (a tela da janela principal), senão do
+/// primário/primeira; sem área nenhuma → 400×800 sem posição.
+pub fn resolver_lateral(
+    areas: &[AreaUtil],
+    primario: Option<usize>,
+    preferida: Option<usize>,
+    guardados: Option<Limites>,
+) -> LateralColocada {
+    let area_de = |indice: Option<usize>| indice.and_then(|i| areas.get(i).copied());
+    if let Some(salvo) = guardados {
+        if let Some(area) = area_do_salvo(areas, salvo) {
+            return limitar_lateral(salvo, area);
+        }
+        if let Some(area) = area_de(primario).or_else(|| areas.first().copied()) {
+            return encostar_direita(area);
+        }
+        return LateralColocada { x: None, y: None, width: 400.0, height: 800.0 };
+    }
+    if let Some(area) = area_de(preferida).or_else(|| area_de(primario)).or_else(|| areas.first().copied()) {
+        return encostar_direita(area);
+    }
+    LateralColocada { x: None, y: None, width: 400.0, height: 800.0 }
+}
+
 #[cfg(test)]
 mod testes_geometria {
     use super::*;
@@ -438,5 +529,62 @@ mod testes_geometria {
         assert!(areas_ordenadas(&[]).is_empty());
         let so_primario = [(true, area_como(9.0))];
         assert_eq!(areas_ordenadas(&so_primario)[0].x, 9.0);
+    }
+}
+
+#[cfg(test)]
+mod testes_lateral_solta {
+    use super::*;
+
+    fn area_lateral(x: f64, y: f64, width: f64, height: f64) -> AreaUtil {
+        AreaUtil { x, y, width, height }
+    }
+
+    #[test]
+    fn encostar_a_direita_usa_400_por_altura_da_area() {
+        /* A máquina de referência: área útil 1440×803 (barra de menu). */
+        let colocada = encostar_direita(area_lateral(0.0, 29.0, 1440.0, 803.0));
+        assert_eq!(colocada, LateralColocada { x: Some(1040.0), y: Some(29.0), width: 400.0, height: 803.0 });
+        /* Área mais estreita que 400: a largura é a da área. */
+        let estreita = encostar_direita(area_lateral(10.0, 0.0, 300.0, 500.0));
+        assert_eq!((estreita.x, estreita.width), (Some(10.0), 300.0));
+    }
+
+    #[test]
+    fn salvo_fora_da_tela_encosta_no_primario() {
+        let areas = [area_lateral(0.0, 0.0, 1440.0, 803.0), area_lateral(1440.0, 0.0, 1920.0, 1080.0)];
+        let fora = Limites { x: 9000.0, y: 9000.0, width: 420.0, height: 640.0 };
+        let colocada = resolver_lateral(&areas, Some(0), None, Some(fora));
+        assert_eq!(colocada, LateralColocada { x: Some(1040.0), y: Some(0.0), width: 400.0, height: 803.0 });
+    }
+
+    #[test]
+    fn salvo_visivel_e_limitado_ao_minimo_e_a_area() {
+        let areas = [area_lateral(0.0, 0.0, 1440.0, 803.0)];
+        /* Menor que o mínimo e maior que a área: encosta nos tetos. */
+        let miudo = Limites { x: 100.0, y: 50.0, width: 100.0, height: 100.0 };
+        let colocada = resolver_lateral(&areas, Some(0), None, Some(miudo));
+        assert_eq!(colocada, LateralColocada { x: Some(100.0), y: Some(50.0), width: 240.0, height: 240.0 });
+        let gigante = Limites { x: -1000.0, y: -100.0, width: 5000.0, height: 5000.0 };
+        let limitada = resolver_lateral(&areas, Some(0), None, Some(gigante));
+        assert_eq!((limitada.width, limitada.height), (1440.0, 803.0));
+        assert_eq!(limitada.y, Some(0.0));
+        assert_eq!(limitada.x, Some(-1000.0));
+        /* Encostado pela borda (sobreposição zero) não conta como
+           visível: volta ao dock, como no `overlapAreaOf` fiel. */
+        let encostado = Limites { x: -400.0, y: 0.0, width: 400.0, height: 600.0 };
+        let recolocado = resolver_lateral(&areas, Some(0), None, Some(encostado));
+        assert_eq!(recolocado, LateralColocada { x: Some(1040.0), y: Some(0.0), width: 400.0, height: 803.0 });
+    }
+
+    #[test]
+    fn sem_salvo_encosta_na_preferida_e_sem_areas_vale_400x800() {
+        let areas = [area_lateral(0.0, 0.0, 1440.0, 803.0), area_lateral(1440.0, 0.0, 1920.0, 1080.0)];
+        let colocada = resolver_lateral(&areas, Some(0), Some(1), None);
+        assert_eq!(colocada, LateralColocada { x: Some(2960.0), y: Some(0.0), width: 400.0, height: 1080.0 });
+        let sem_telas = resolver_lateral(&[], None, None, None);
+        assert_eq!(sem_telas, LateralColocada { x: None, y: None, width: 400.0, height: 800.0 });
+        let sem_telas_salvo = resolver_lateral(&[], None, None, Some(Limites { x: 1.0, y: 2.0, width: 300.0, height: 300.0 }));
+        assert_eq!(sem_telas_salvo, sem_telas);
     }
 }

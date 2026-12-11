@@ -11,6 +11,7 @@ import {
   normalizarConfig, normalizarFavoritoConfig, precisaDeSetupConfig,
   sanitizarLojaPresetsConfig, sementeConfig,
 } from './config-shim.mjs';
+import {normalizarLayoutCarregado} from './estado-shim.mjs';
 
 /**
  * @typedef {import('./config-shim.mjs').DepsConfig} DepsMetodosConfig
@@ -154,6 +155,16 @@ export function criarMetodosConfig(deps) {
   async function construirDadosIniciais() {
     const estadoBase = deps.lerEstado();
     await carregarConfig();
+    /* B.11 fatia 13 (B1 + ESTADO-CRU): o restore do curso limpa e
+       autoriza o estudo a partir do estado corrente e o layout sai
+       normalizado, como no `initialData` fiel — antes do ramo legado,
+       que repete o restore de forma idempotente. */
+    if (typeof deps.restaurarEstudoXopp === 'function' && estadoBase && typeof estadoBase === 'object') {
+      estadoBase.study = await deps.restaurarEstudoXopp(estadoBase.study || {});
+    }
+    if (estadoBase && typeof estadoBase === 'object') {
+      Object.assign(estadoBase, normalizarLayoutCarregado(estadoBase));
+    }
     if (modo === 'legado') return deps.dadosLegados(estadoBase);
     const cfg = /** @type {Record<string, any>} */ (configGuardada);
     const visiveis = cursosVisiveisConfig(cfg);
@@ -419,6 +430,10 @@ export function criarMetodosConfig(deps) {
     pickXopp: async () => {
       const caminho = await invocarEscolha('xopp', 'Escolher arquivo do Xournal++');
       deps.registrarReal('pickXopp', caminho || 'cancelado');
+      /* B.11 fatia 13 (B4): a escolha autoriza no ato, como o
+         `authorizeXopp(pick result)` fiel; o caminho volta de qualquer
+         forma (o renderer mostra o erro dele mesmo sem tocar o disco). */
+      if (caminho && typeof deps.aoEscolherXopp === 'function') await deps.aoEscolherXopp(caminho);
       return caminho;
     },
     pickExecutable: async (/** @type {any} */ tipo) => {
