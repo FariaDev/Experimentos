@@ -62,8 +62,14 @@ resto 58).
 ## Chat do tutor e OpenCode (parte chat)
 
 - [x] Fatia: streaming markdown + KaTeX inline/bloco nos dois temas.
-- [ ] Tutor real sobre a casca: ligar/desligar, sessão, streaming.
-- [ ] Host OpenCode (processo, providers/modelos, cancelamento).
+- [~] Tutor real sobre a casca: ligar/desligar, sessão, streaming (B.3:
+  `connect`/`prompt` reais sobre o fake determinístico nos dois lados;
+  sessão única sem histórico e sem ligar/desligar manual — ver
+  `tauri/RESULTADO-B3.md`).
+- [~] Host OpenCode (processo, providers/modelos, cancelamento) (B.3:
+  transporte HTTP/SSE loopback no Rust + tradução no shim; providers e
+  status nos formatos reais, sem cofre de chave; cancelamento pelo
+  interrupt implementado, sem exercício em GUI).
 - [ ] Anexos, citações de PDF, peças/perguntas ao tutor.
 - [ ] Biblioteca de conversas, retomar, exportar conversa.
 - [ ] Modo livre e modelos gratuitos (free-*).
