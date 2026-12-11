@@ -72,6 +72,26 @@ pub fn colocar(areas_preferidas: &[AreaUtil], guardados: Option<Limites>) -> Lim
     }
 }
 
+/// A ordem fiel do `placeWindow` (B.9 nº 2, refinada na B.10): monitores
+/// externos primeiro, na ordem em que o SO os lista; o primário por último.
+/// O Tauri não expõe se um monitor é interno (`Monitor` só tem nome/tamanho/
+/// posição/escala), então "externo" aqui é "não-primário" — o fino restante
+/// é a decisão B.10-D6. Sem primário marcado, mantém a ordem de entrada.
+pub fn areas_ordenadas(monitores: &[(bool, AreaUtil)]) -> Vec<AreaUtil> {
+    let mut ordenadas: Vec<AreaUtil> = monitores
+        .iter()
+        .filter(|(e_primario, _)| !*e_primario)
+        .map(|(_, area)| *area)
+        .collect();
+    ordenadas.extend(
+        monitores
+            .iter()
+            .filter(|(e_primario, _)| *e_primario)
+            .map(|(_, area)| *area),
+    );
+    ordenadas
+}
+
 /// Bounds guardados em disco (`janela-limites.json` na pasta da casca): o
 /// irmão Rust do `state.bounds` que o main fiel gravava no `save`.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
@@ -172,5 +192,30 @@ mod testes_geometria {
         gravar_guardados(&dir, lim(10.0, 20.0, 1280.0, 800.0));
         assert_eq!(ler_guardados(&dir), Some(lim(10.0, 20.0, 1280.0, 800.0)));
         assert_eq!(ler_guardados("/inexistente-summa"), None);
+    }
+
+    fn area_como(x: f64) -> AreaUtil {
+        AreaUtil { x, y: 0.0, width: 1000.0, height: 700.0 }
+    }
+
+    #[test]
+    fn externos_primeiro_primario_por_ultimo() {
+        // Primário no meio da lista do SO: sai por último, externos mantêm
+        // a ordem entre si (B.10: a função pura por trás do nº 2 da B.9).
+        let monitores = [(false, area_como(1.0)), (true, area_como(2.0)), (false, area_como(3.0))];
+        let ordenadas = areas_ordenadas(&monitores);
+        assert_eq!(ordenadas.iter().map(|a| a.x).collect::<Vec<_>>(), vec![1.0, 3.0, 2.0]);
+    }
+
+    #[test]
+    fn sem_primario_mantem_a_ordem_e_vazio_segue_vazio() {
+        let monitores = [(false, area_como(1.0)), (false, area_como(2.0))];
+        assert_eq!(
+            areas_ordenadas(&monitores).iter().map(|a| a.x).collect::<Vec<_>>(),
+            vec![1.0, 2.0]
+        );
+        assert!(areas_ordenadas(&[]).is_empty());
+        let so_primario = [(true, area_como(9.0))];
+        assert_eq!(areas_ordenadas(&so_primario)[0].x, 9.0);
     }
 }

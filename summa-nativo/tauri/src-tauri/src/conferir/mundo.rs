@@ -4,7 +4,7 @@
 /// `CGWindowListCreateImage` do `screencapture -l` foi removido no
 /// macOS 15+ (medido nesta máquina: o símbolo existe, devolve nulo).
 
-use super::{InternoGlobal, JanelaBruta, LimitesJanela, ListaMundo, ERRO_LISTA, ERRO_PERMISSAO};
+use super::{InternoGlobal, JanelaBruta, LimitesJanela, ListaMundo, TextosConferir};
 use std::ffi::{c_char, c_void, CStr};
 use std::sync::mpsc;
 use std::time::Duration;
@@ -131,16 +131,16 @@ fn limites_de(janela: CFTypeRef) -> LimitesJanela {
 
 /// O `listWindows` do helper fiel: visíveis na tela, fora do desktop,
 /// só a camada 0, no formato `{id, app, title, bounds}`.
-pub fn listar() -> Result<ListaMundo, String> {
+pub fn listar(textos: &TextosConferir) -> Result<ListaMundo, String> {
     trilha("listar-inicio");
     if !permissao_de_tela() {
-        return Err(ERRO_PERMISSAO.to_string());
+        return Err(textos.permissao.to_string());
     }
     // optionOnScreenOnly (1) | excludeDesktopElements (2), janela 0.
     let lista = unsafe { CGWindowListCopyWindowInfo(0b11, 0) };
     trilha("listar-copiou");
     if lista.is_null() {
-        return Err(ERRO_LISTA.to_string());
+        return Err(textos.lista.to_string());
     }
     let total = unsafe { CFArrayGetCount(lista) };
     let mut janelas = Vec::new();
@@ -194,7 +194,7 @@ fn texto_objc(objeto: *mut objc2::runtime::AnyObject) -> String {
 
 /// O conteúdo compartilhável inteiro, esperando o retorno do sistema
 /// (o `getShareableContentWithCompletionHandler:` fiel do SCK).
-fn conteudo_compartilhavel() -> Result<*mut objc2::runtime::AnyObject, String> {
+fn conteudo_compartilhavel(lista: &'static str) -> Result<*mut objc2::runtime::AnyObject, String> {
     use block2::RcBlock;
     use objc2::msg_send;
     let (remetente, receptor) = mpsc::channel();
@@ -206,7 +206,7 @@ fn conteudo_compartilhavel() -> Result<*mut objc2::runtime::AnyObject, String> {
                 unsafe { msg_send![&*conteudo, retain] };
             Ok(retido)
         } else {
-            Err(ERRO_LISTA.to_string())
+            Err(lista.to_string())
         };
         let _ = remetente.send(resultado);
     });
@@ -215,7 +215,7 @@ fn conteudo_compartilhavel() -> Result<*mut objc2::runtime::AnyObject, String> {
     }
     receptor
         .recv_timeout(Duration::from_secs(20))
-        .unwrap_or_else(|_| Err(ERRO_LISTA.to_string()))
+        .unwrap_or_else(|_| Err(lista.to_string()))
 }
 
 /// Codifica um CGImage em PNG em memória (ImageIO), sem arquivo
@@ -254,13 +254,14 @@ fn png_da_imagem(imagem: CFTypeRef) -> Option<Vec<u8>> {
 
 /// Captura a janela `id` inteira (só o conteúdo visível, sem cursor),
 /// em pixels do fator de escala — o `screencapture -x -o -lID` fiel
-/// pelo ScreenCaptureKit. Janela sumida no meio vira o erro de PNG.
-pub fn capturar(id: u32, escala: f64) -> Result<Vec<u8>, String> {
+/// pelo ScreenCaptureKit. Janela sumida no meio vira o texto fiel
+/// `err.conferir.windowGone` no idioma da interface (adendo B5#7).
+pub fn capturar(id: u32, escala: f64, textos: TextosConferir) -> Result<Vec<u8>, String> {
     use block2::RcBlock;
     use objc2::msg_send;
     use objc2::runtime::AnyObject;
     trilha("capturar-inicio");
-    let conteudo = conteudo_compartilhavel()?;
+    let conteudo = conteudo_compartilhavel(textos.lista)?;
     trilha("capturar-conteudo");
     let (janela_alvo, rotulo) = unsafe {
         let dono = &*conteudo;
@@ -297,15 +298,15 @@ pub fn capturar(id: u32, escala: f64) -> Result<Vec<u8>, String> {
         unsafe {
             let _: () = msg_send![&*conteudo, release];
         }
-        return Err(super::ERRO_NAO_PNG.to_string());
+        return Err(textos.janela_sumiu.to_string());
     }
     let (remetente, receptor) = mpsc::channel();
     let bloco = RcBlock::new(move |imagem: *mut AnyObject, erro: *mut AnyObject| {
         trilha("capturar-retorno");
         let resultado = if erro.is_null() {
-            png_da_imagem(imagem as CFTypeRef).ok_or_else(|| super::ERRO_NAO_PNG.to_string())
+            png_da_imagem(imagem as CFTypeRef).ok_or_else(|| textos.nao_png.to_string())
         } else {
-            Err(super::ERRO_NAO_PNG.to_string())
+            Err(textos.nao_png.to_string())
         };
         let _ = remetente.send(resultado);
     });
