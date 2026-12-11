@@ -29,14 +29,19 @@ resto 58).
   isolado dos dois lados, criar matéria persiste no estado; par em
   `tauri/capturas/setup-par-virgem.png` (ver `tauri/RESULTADO-B6.md`).
 - [~] Título e barra de janela do SO: título "Summa — <matéria>"
-  sincronizado na B.6 (provado nas capturas dos dois temas); a barra
-  escura própria da 1.5.3 segue diferença da parte final
-  (geometria/barra), com a barra do sistema do Tauri por enquanto.
-- [~] Novidades por versão: stub por estado (`releaseNotesSeen` semeado).
-- [~] Menu nativo do SO e atalhos (⌘K etc.): ouvintes registrados, nunca
-  disparam (stub logado) — parte boot/casca final.
-- [ ] Geometria de janela do SO igual à 1.5.3 (posição/tamanho/múltiplos
-  monitores; hoje conf da fatia 1280×800).
+  sincronizado na B.6 (provado nas capturas dos dois temas); geometria
+  fiel fechada na B.9 no macOS; a barra escura própria da 1.5.3 segue
+  diferença da parte final fora do Mac (DECISÃO B.9 nº 3), com a
+  barra do sistema do Tauri por enquanto.
+- [x] Novidades por versão (B.9): modal real dos dois lados, claro e
+  escuro (`releaseNotesSeen` sem semente forjada no shim).
+- [x] Menu nativo do SO e atalhos (B.9): menu completo com accelerators
+  remapeados, eventos oficiais do Tauri, clique real provado no log;
+  par do menu Estudar em `tauri/capturas/b9-*-menu-estudar.png`.
+- [~] Geometria de janela do SO (B.9): posição/tamanho/restauração
+  fiéis provados no macOS (semeado = aberto); multimonitor fino e
+  overlay de barra fora do Mac seguem para a parte final (DECISÃOs
+  B.9 nº 2 e nº 3).
 
 ## Leitor de PDF (B.2 em diante)
 
@@ -56,8 +61,9 @@ resto 58).
 - [x] Abrir pelo diálogo nativo do SO (B.6, plugin de diálogo do
   Tauri; painel aberto e fechado com Esc na prova). Fecha a DECISÃO
   B.2 nº 1.
-- [ ] Drop de PDF na janela ("Solte um PDF aqui" real): stub nomeado,
-  WKWebView não expõe caminho de `File` (DECISÃO B.2 nº 3).
+- [x] Drop de PDF na janela (B.9): evento de arrastar do Tauri entrega
+  o caminho nativo e abre no leitor (provado do Finder ao painel,
+  foto e log); fecha a DECISÃO B.2 nº 3.
 - [x] Dois painéis de leitura simultâneos como na 1.5.3 (B.2).
 
 ## Chat do tutor e OpenCode (parte chat)
@@ -130,21 +136,25 @@ resto 58).
 
 - [x] Boot pt-BR e tema claro/escuro (recorte B.1).
 - [x] `getConfig`/`saveConfig`/`settings` reais no shim sobre o
-  `config.json` isolado (B.6); `notify`/`openLog` seguem stub nomeado
-  do boot/casca final.
+  `config.json` isolado (B.6); `notify`/`openLog` reais na B.9
+  (`casca_notificar` pelo UNUserNotificationCenter só fora de foco,
+  `casca_abrir_log` com legível provado em disco; banner não
+  fotografado — limite de automação no RESULTADO-B9).
 - [x] Tela de configurações inteira (aparência, leitura, layout,
   acessibilidade, atalhos, provedores) funcional sobre dados reais
   isolados (B.6; `tauri/capturas/config-par-*`).
 - [x] Inglês completo (en.json) com troca de idioma em tela provada
   pt→en→pt, sem chave crua (B.6).
-- [~] Atalhos de teclado iguais aos da 1.5.3: ⌘, e ⌘/ provados, editor
-  grava/conflita/persiste remap (B.6); o menu nativo restante segue
-  stub nomeado do boot/casca final.
+- [x] Atalhos de teclado iguais aos da 1.5.3: ⌘, e ⌘/ provados, editor
+  grava/conflita/persiste remap (B.6); menu nativo com os accelerators
+  remapeados fechado na B.9 (re-sincroniza a cada `setKeymap`).
 - [x] Setup de primeira abertura funcional (criar matéria/curso)
   (B.6, runtime virgem dos dois lados).
 - [~] Acessibilidade: foco, leitores, contraste (o que a 1.5.3 tem) —
   a seção da tela é funcional sobre preferências reais (B.6);
-  auditoria de foco/leitores não exercitada.
+  exercitada na B.9 (⌘K/menu por teclado provados; Tab sintético não
+  moveu foco visível — limite de automação, DECISÃO B.9 nº 10);
+  auditoria de foco/leitores completa segue para a parte final.
 
 ## Atualizador e instaladores (parte final)
 
@@ -172,8 +182,9 @@ B.2 — leitor:
    diálogo do Tauri; formato `{name, path}` preservado).
 2. Caminhos do pdf.js reescritos no shim → parte **final/de
    empacotamento** (resources do bundle × rewrite mantido).
-3. Drop de PDF sem caminho de `File` → parte **boot/casca final**
-   (evento de arrastar-e-soltar da janela do Tauri entrega caminhos).
+3. Drop de PDF sem caminho de `File` → **fechado pela B.9** (evento
+   de arrastar da janela entrega o caminho; DOM-only recusado com o
+   texto fiel).
 4. Anotações em tinta (stub) → **fechado pela B.7**
    (`studyNotesRead`/`studyNotesSave` reais no isolado; anotar,
    matar o processo e reabrir com a tinta).
@@ -198,8 +209,9 @@ B.3 — tutor/chat:
 2. Tradução SSE→Pi morando no shim → **fechado pela B.8 no recorte
    da DECISÃO B.8 nº 1**: transporte/reconexão/MCP no Rust, tradução
    segue no JS.
-3. Eventos pelos internals do Tauri → parte **boot/casca final**
-   (API oficial de eventos/capability no fechamento da casca).
+3. Eventos pelos internals do Tauri → **fechado pela B.9** (API
+   oficial via `withGlobalTauri` + `escutaEvento`; capability segue
+   mínima, só listen/unlisten).
 4. Subconjunto SSE (ferramentas, permissões, compactação ignorados)
    → **fechado pela B.8** (SSE completo: diário de ferramentas,
    permissão auto-recusada fiel, compactação por SSE).
@@ -265,14 +277,19 @@ B.4 — GeoGebra:
 B.6 — config/i18n (diferenças nomeadas no `RESULTADO-B6.md`):
 
 1. Menu nativo do SO fora de Configurações/Guia + accelerators
-   remapeados → parte **boot/casca final** (mapa guardado no shim).
-2. `notify` e `openLog` stub → parte **boot/casca final**.
-3. Geometria de janela e barra própria da 1.5.3 → parte **final**
-   (o título já fechou na B.6).
+   remapeados → **fechado pela B.9** (menu completo re-sincronizado
+   a cada `setKeymap`/`saveConfig`).
+2. `notify` e `openLog` stub → **fechado pela B.9** (`casca_notificar`
+   e `casca_abrir_log` reais; clique-para-focar e não-macOS na parte
+   final, DECISÃO B.9 nº 5).
+3. Geometria de janela e barra própria da 1.5.3 → **parcial na
+   B.9**: geometria/restauração fiéis no macOS provadas (semeado =
+   aberto); overlay de barra fora do Mac e multimonitor fino → parte
+   **final** (DECISÃOs B.9 nº 2 e nº 3; o título já fechou na B.6).
 4. Gravar chave pela tela de provedores → parte **chat/hosts de
    agente** (login do serve do adapter; cofre em si fechou na B.6).
 5. Arrasto de PDF sem caminho de `File` → mesmo item da B.2 nº 3,
-   parte **boot/casca final** (evento de arrastar da janela).
+   **fechado pela B.9**.
 6. Logs de prova (`registrarReal`/`configModo`) na casca → saem no
    **fechamento da casca**, junto do resto da instrumentação.
 

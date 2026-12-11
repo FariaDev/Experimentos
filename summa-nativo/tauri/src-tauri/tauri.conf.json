@@ -10,14 +10,15 @@
     "frontendDist": "../dist"
   },
   "app": {
+    "withGlobalTauri": true,
     "windows": [
       {
         "label": "principal",
-        "title": "Summa Nativo (Tauri) — protótipo",
-        "width": 1280,
-        "height": 800,
+        "title": "Summa",
+        "width": 1600,
+        "height": 1020,
         "minWidth": 900,
-        "minHeight": 600
+        "minHeight": 650
       }
     ],
     "security": {

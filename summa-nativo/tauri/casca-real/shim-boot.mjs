@@ -112,6 +112,79 @@ function dispararOuvintes(canal, dado) {
   }
 }
 
+/* Escuta de eventos pela API oficial do Tauri (B.9, destino da DECISÃO
+   B.3 nº 3): com `withGlobalTauri` ligado, `__TAURI__.event.listen` é a
+   porta pública já autorizada pela capability (core:event:allow-listen).
+   Sem ela (teste Node), a escuta vira stub nomeado, nunca silêncio. */
+/**
+ * @param {string} canal nome do evento Tauri
+ * @param {(carga: any) => void} tratar chamado com o payload do evento
+ * @returns {boolean} true quando a escuta foi registrada
+ */
+function escutarEventoTauri(canal, tratar) {
+  const api = /** @type {any} */ (globalThis).__TAURI__?.event;
+  if (!api || typeof api.listen !== 'function') {
+    registrarChamada('escutaEvento', `STUB sem __TAURI__.event.listen: canal ${canal} nomeado até o boot no Tauri`);
+    return false;
+  }
+  void api.listen(canal, (/** @type {any} */ evento) => tratar(evento?.payload)).catch(
+    (/** @type {unknown} */ erro) => registrarChamada('escutaEvento', `falha ao escutar ${canal}: ${erro}`),
+  );
+  return true;
+}
+
+/* Rótulos do menu nativo nos dois idiomas do catálogo fiel (menu.*): o
+   Rust monta os itens; os textos vêm daqui porque o catálogo mora no
+   renderer e o menu precisa nascer antes dele montar. */
+const ROTULOS_MENU_PT = {
+  'menu.aboutApp': 'Sobre a Summa', 'menu.settingsItem': 'Configurações…',
+  'menu.role.quit': 'Sair da Summa', 'menu.edit': 'Editar', 'menu.role.undo': 'Desfazer',
+  'menu.role.redo': 'Refazer', 'menu.role.cut': 'Recortar', 'menu.role.copy': 'Copiar',
+  'menu.role.paste': 'Colar', 'menu.role.selectAll': 'Selecionar tudo', 'chrome.study': 'Estudar',
+  'menu.check': 'Conferir {app}', 'menu.checkGeogebra': 'Conferir GeoGebra',
+  'menu.toggleTutor': 'Alternar tutor', 'menu.stop': 'Parar', 'menu.view': 'Visualizar',
+  'menu.palette': 'Buscar ações…', 'menu.role.reload': 'Recarregar',
+  'menu.role.togglefullscreen': 'Tela cheia', 'menu.window': 'Janela', 'menu.help': 'Ajuda',
+  'menu.guide': 'Guia da Summa', 'menu.about': 'Sobre',
+};
+const ROTULOS_MENU_EN = {
+  'menu.aboutApp': 'About Summa', 'menu.settingsItem': 'Settings…',
+  'menu.role.quit': 'Quit Summa', 'menu.edit': 'Edit', 'menu.role.undo': 'Undo',
+  'menu.role.redo': 'Redo', 'menu.role.cut': 'Cut', 'menu.role.copy': 'Copy',
+  'menu.role.paste': 'Paste', 'menu.role.selectAll': 'Select All', 'chrome.study': 'Study',
+  'menu.check': 'Check {app}', 'menu.checkGeogebra': 'Check GeoGebra',
+  'menu.toggleTutor': 'Toggle tutor', 'menu.stop': 'Stop', 'menu.view': 'View',
+  'menu.palette': 'Search actions…', 'menu.role.reload': 'Reload',
+  'menu.role.togglefullscreen': 'Toggle Full Screen', 'menu.window': 'Window', 'menu.help': 'Help',
+  'menu.guide': 'Summa guide', 'menu.about': 'About',
+};
+/** Mapa de accelerators do menu remapeado (o `menu` do último setKeymap). */
+let mapaMenuAtual = null;
+/** PDF solto aguardando o openDroppedPDF do painel (o drop nativo B.9). */
+let pendenteSolto = null;
+
+/**
+ * Sincroniza o menu nativo do SO (B.9): mapa remapeado, rótulos do idioma
+ * da tela, flag e nome do Conferir da config. Falha vira log nomeado —
+ * o menu inicial do Rust segue valendo.
+ */
+async function sincronizarMenuNativo() {
+  try {
+    const cfg = await lerConfigCasca().catch(() => null);
+    const pedido = {
+      mapa: mapaMenuAtual ?? {},
+      rotulos: idioma === 'en' ? ROTULOS_MENU_EN : ROTULOS_MENU_PT,
+      conferir: cfg?.desk?.conferir !== false,
+      capturarDisponivel: configCasca?.capturarDisponivel === true,
+      conferirApp: cfg?.desk?.conferirApp || estadoEmMemoria.conferirApp || null,
+    };
+    const aplicados = await invoke('casca_menu_atualizar', {pedido});
+    registrarReal('menuNativo', `sincronizado accelerators=${aplicados} conferir=${pedido.conferir}`);
+  } catch (erro) {
+    registrarChamada('menuNativo', `falha ao sincronizar o menu nativo: ${erro}`);
+  }
+}
+
 /** @param {string} nome @returns {any} */
 function stubNomeado(nome) {
   return (...args) => {
@@ -136,7 +209,7 @@ function estadoSintetico() {
     miniAlwaysOnTop: true, inkReading: false, opencodeModel: '', opencodePaidOk: false,
     pdfModels: {}, quadro: null, free: {}, viewLayout: null, layoutPresets: null,
     ggbBase64: '', a11y: null, readingSize: 'normal', readingWidth: 'normal', codeSize: 'normal',
-    pdfDark: 'invert', studyPlan: null, releaseNotesSeen: '1.5.3', bookmarksVisible: true,
+    pdfDark: 'invert', studyPlan: null, releaseNotesSeen: '', bookmarksVisible: true,
   };
 }
 
@@ -298,6 +371,7 @@ const tradutorTutor = criarTradutorTutor({
 const {garantirTutor} = criarTransporteTutor({
   invoke, tradutorTutor, registrarChamada, registrarReal,
   aoPedidoMesa: (pedido) => { void aoPedidoMesa(pedido); },
+  escutaEvento: escutarEventoTauri,
 });
 
 /**
@@ -549,9 +623,16 @@ const metodosConfig = criarMetodosConfig({
   comMetaTutor: comMetaTutorB6,
   fatosTutor: () => fatosDoTutor(),
   capturarAtiva: () => configCasca?.capturarDisponivel === true,
+  aoSalvarConfig: () => { void sincronizarMenuNativo(); },
 });
 
-const metodosAtalhosB6 = criarMetodosAtalhos({registrarReal, registrarChamada});
+const metodosAtalhosB6 = criarMetodosAtalhos({
+  registrarReal, registrarChamada,
+  aoMudarMenu: (/** @type {any} */ menu) => {
+    mapaMenuAtual = menu && typeof menu === 'object' ? menu : null;
+    void sincronizarMenuNativo();
+  },
+});
 
 const metodosProvedoresB6 = criarMetodosProvedores({
   invoke, registrarReal, registrarChamada,
@@ -888,7 +969,16 @@ const deskReal = {
         if (temaParam === 'claro' || temaParam === 'escuro') estadoEmMemoria.theme = temaEstado;
       }
       aplicarGlobalConferirSalvo();
-      return enriquecerB7(await metodosConfig.construirDadosIniciais());
+      const dados = await enriquecerB7(await metodosConfig.construirDadosIniciais());
+      /* B.9: a bandeja/fila guardadas em disco entram no boot, como o
+         `pending: readPending` do initialData fiel. */
+      try {
+        dados.pending = await invoke('casca_pending_ler', {dirCasca: configCasca?.dir || '', sessao: sessaoB7()});
+        registrarReal('pendingInit', `itens=${dados.pending?.items?.length || 0} anexos=${dados.pending?.attachments?.length || 0}`);
+      } catch (erro) {
+        registrarChamada('pendingInit', `falha ao ler a bandeja guardada: ${erro}`);
+      }
+      return dados;
     } catch (erro) {
       registrarChamada('init', `falha casca_config: ${erro}`);
       return dadosIniciais(estadoEmMemoria);
@@ -1011,7 +1101,35 @@ const deskReal = {
   logError: async (/** @type {any} */ linha) => {
     void invoke('registrar_log', {mensagem: `SUMMA_CASCA_ERRO ${String(linha).slice(0, 300)}`}).catch(() => {});
   },
-  notify: async () => stubNomeado('notify')(),
+  /* Bandeja/fila persistentes (B.9) e PDF solto (B.9): o Rust guarda em
+     pending.json e valida o solto como o pdf-drop-host fiel. */
+  traySave: async (/** @type {any} */ bandeja) => {
+    const resultado = await invoke('casca_tray_gravar', {
+      dirCasca: configCasca?.dir || '', sessao: sessaoB7(),
+      images: bandeja?.images ?? [], pdfs: bandeja?.pdfs ?? [], notebooks: bandeja?.notebooks ?? [],
+    });
+    registrarReal('traySave', `anexos=${resultado?.attachments?.length || 0} pdfs=${resultado?.pdfs?.length || 0}`);
+    return resultado;
+  },
+  pendingSave: async (/** @type {any} */ fila) => {
+    const resultado = await invoke('casca_fila_gravar', {
+      dirCasca: configCasca?.dir || '', sessao: sessaoB7(),
+      items: fila?.items ?? [], held: fila?.held === true,
+    });
+    registrarReal('pendingSave', `itens=${resultado?.items?.length || 0}`);
+    return resultado;
+  },
+  openDroppedPDF: async (/** @type {any} */ arquivo, /** @type {any} */ _indice) => {
+    const caminho = arquivo?.caminhoTauri
+      || (pendenteSolto && pendenteSolto.name === arquivo?.name ? pendenteSolto.path : null);
+    pendenteSolto = null;
+    if (!caminho) {
+      throw new Error('Solte um arquivo PDF local neste leitor.');
+    }
+    const validado = await invoke('casca_pdf_soltado_validar', {caminho});
+    registrarReal('openDroppedPDF', String(validado?.path || caminho));
+    return {name: validado?.name || arquivo?.name || '', path: validado?.path || caminho};
+  },
   ambitusInkStatus: async () => ({enabled: false}),
   ambitusInkSet: async () => ({enabled: false}),
   tutorContract: async () => [],
@@ -1067,24 +1185,84 @@ function stubPrimeiraAbertura() {
    sem produtor — abrir o GeoGebra de fora é caminho do tutor, etapa chat). */
 for (const canal of [
   'onAmbitusPage', 'onAmbitusPageThumb', 'onCaptureAvailability',
-  'onMenuGeogebra',
-  'onMenuStop', 'onMenuChatToggle', 'onMenuHelp', 'onMenuPalette', 'onMenuSettings',
-  'onMenuAbout', 'onUpdateAvailable', 'onUpdateProgress', 'onOpenCodeInstallProgress',
+  'onUpdateAvailable', 'onUpdateProgress', 'onOpenCodeInstallProgress',
   'onPhoneEvent', 'onTutorMaterial', 'onSidechatEvent',
   'onLinkConfirm', 'onLivrosProgresso',
 ]) {
   deskReal[canal] = registrarOuvinte(canal);
 }
+/* B.9: os itens do menu nativo do SO disparam os canais onMenu* que o
+   renderer escuta — o mesmo caminho do `webContents.send` fiel. */
+for (const canal of [
+  'onMenuGeogebra', 'onMenuStop', 'onMenuChatToggle', 'onMenuHelp', 'onMenuPalette',
+  'onMenuSettings', 'onMenuAbout',
+]) {
+  deskReal[canal] = registrarOuvinteReal(canal);
+}
+for (const [eventoTauri, canalDesk] of [
+  ['casca-menu-geogebra', 'onMenuGeogebra'],
+  ['casca-menu-stop', 'onMenuStop'],
+  ['casca-menu-chat-toggle', 'onMenuChatToggle'],
+  ['casca-menu-help', 'onMenuHelp'],
+  ['casca-menu-palette', 'onMenuPalette'],
+  ['casca-menu-settings', 'onMenuSettings'],
+  ['casca-menu-about', 'onMenuAbout'],
+]) {
+  escutarEventoTauri(eventoTauri, () => dispararOuvintes(canalDesk, undefined));
+}
 for (const canal of ['onGgbOpen', 'onGgbBoard', 'onGgbReady', 'onGgbLoading', 'onMenuCheck', 'onLivrosTutor']) {
   deskReal[canal] = registrarOuvinteReal(canal);
 }
-/* B.5: o atalho global ⌘⇧C do Rust (evento `casca-menu-check`) dispara
+/* B.5/B.9: o atalho global ⌘⇧C do Rust (evento `casca-menu-check`) dispara
    o `onMenuCheck` que o renderer copiado escuta para rodar o Conferir. */
 assinarMenuCheckConferir({
-  glob: window,
+  escutaEvento: escutarEventoTauri,
   registrarChamada,
   disparar: dispararOuvintes,
 });
+/* B.9: PDF solto na janela pelo evento de arrastar do Tauri — o painel sob
+   a posição recebe o drop DOM fiel (bindPdfDrop → dropPDF → openDroppedPDF
+   com o caminho nativo carimbado no arquivo sintético). */
+/**
+ * @param {any} carga {paths, position:{x,y} físico, scaleFactor} do Rust
+ */
+async function tratarPdfSoltado(carga) {
+  const caminhos = Array.isArray(carga?.paths) ? carga.paths : [];
+  const caminho = caminhos.find((/** @type {any} */ p) => typeof p === 'string' && p.toLowerCase().endsWith('.pdf')) || caminhos[0];
+  if (typeof caminho !== 'string' || !caminho) {
+    registrarChamada('pdfSoltado', 'evento sem caminho de arquivo');
+    return;
+  }
+  const escala = Number(carga?.scaleFactor) || globalThis.devicePixelRatio || 1;
+  const x = Number(carga?.position?.x ?? -1) / escala;
+  const y = Number(carga?.position?.y ?? -1) / escala;
+  const paineis = typeof document !== 'undefined' ? [...document.querySelectorAll('section.pdf-panel')] : [];
+  const indice = paineis.findIndex((el) => {
+    const r = el.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  });
+  if (indice < 0) {
+    registrarReal('pdfSoltado', `fora dos leitores (x=${Math.round(x)}, y=${Math.round(y)}): ${caminho}`);
+    return;
+  }
+  const nome = caminho.split(/[\\/]/).pop() || 'documento.pdf';
+  pendenteSolto = {path: caminho, name: nome};
+  try {
+    const arquivo = new File([], nome, {type: 'application/pdf'});
+    try { arquivo.caminhoTauri = caminho; } catch { /* o pendenteSolto cobre */ }
+    const dt = new DataTransfer();
+    dt.items.add(arquivo);
+    paineis[indice].dispatchEvent(new DragEvent('drop', {bubbles: true, cancelable: true, dataTransfer: dt}));
+    registrarReal('pdfSoltado', `painel=${indice} caminho=${caminho}`);
+  } catch (erro) {
+    pendenteSolto = null;
+    registrarChamada('pdfSoltado', `falha ao entregar o drop ao painel ${indice}: ${erro}`);
+  }
+}
+escutarEventoTauri('casca-pdf-soltado', (carga) => { void tratarPdfSoltado(carga); });
+/* Menu nativo inicial já sincronizado no boot (o Rust instalou o padrão;
+   aqui entram mapa vazio, rótulos do idioma e a flag da config). */
+void sincronizarMenuNativo();
 deskReal.onEvent = (/** @type {(dado: any) => void} */ fn) => {
   registrarChamada('onEvent', 'ouvindo (nunca dispara no B.1)');
   if (typeof fn === 'function') (ouvintes.onEvent ??= []).push(fn);

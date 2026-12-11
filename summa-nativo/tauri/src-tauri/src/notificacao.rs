@@ -1,0 +1,109 @@
+//! Notificação do SO (B.9), porte do `desk-notify-host.cjs` fiel: título
+//! "Summa", corpo de até 200 caracteres numa linha, silenciosa, e só com a
+//! janela fora de foco. No macOS sai pelo `UNUserNotificationCenter` (a
+//! crate `objc2-user-notifications`, já no grafo via wry); fora do macOS o
+//! pedido é recusado com o motivo (DECISÃO B.9: dono parte final).
+
+use tauri::Manager;
+
+/// O corpo como o host fiel o aceita: uma linha, até 200 caracteres, não
+/// vazio. Erro diz o recebido e o esperado.
+pub fn corpo_valido(bruto: &str) -> Result<String, String> {
+    let corpo: String = bruto.split_whitespace().collect::<Vec<_>>().join(" ");
+    let cortado: String = corpo.chars().take(200).collect();
+    if cortado.is_empty() {
+        return Err(format!(
+            "notify: recebido corpo {bruto:?}; esperado string não vazia (1..200 caracteres numa linha)."
+        ));
+    }
+    Ok(cortado)
+}
+
+/// Mostra a notificação quando a janela está fora de foco (a regra fiel).
+/// Devolve `true` quando foi entregue ao centro de notificações. A costura
+/// `SUMMA_NATIVO_NOTIFICAR_FORCAR=1` ignora o foco (só nas provas).
+pub fn mostrar(app: &tauri::AppHandle, bruto: &str) -> Result<bool, String> {
+    let corpo = corpo_valido(bruto)?;
+    let janela = app
+        .get_webview_window("principal")
+        .ok_or_else(|| "notify: nenhuma janela principal; esperado a janela aberta.".to_string())?;
+    let forcar = std::env::var("SUMMA_NATIVO_NOTIFICAR_FORCAR").as_deref() == Ok("1");
+    if !forcar && janela.is_focused().unwrap_or(false) {
+        eprintln!("[casca-notify] suprimida: janela em foco");
+        return Ok(false);
+    }
+    entregar(&corpo)
+}
+
+#[cfg(target_os = "macos")]
+fn entregar(corpo: &str) -> Result<bool, String> {
+    use objc2_foundation::NSString;
+    use objc2_user_notifications::{
+        UNAuthorizationOptions, UNMutableNotificationContent, UNNotificationRequest, UNTimeIntervalNotificationTrigger,
+        UNUserNotificationCenter,
+    };
+
+    let centro = UNUserNotificationCenter::currentNotificationCenter();
+    let conclusao = block2::RcBlock::new(
+        |concedida: objc2::runtime::Bool, erro: *mut objc2_foundation::NSError| {
+            if !concedida.as_bool() || !erro.is_null() {
+                eprintln!("[casca-notify] autorização não concedida pelo sistema");
+            }
+        },
+    );
+    centro.requestAuthorizationWithOptions_completionHandler(UNAuthorizationOptions::Alert, &conclusao);
+
+    let conteudo = UNMutableNotificationContent::new();
+    conteudo.setTitle(&NSString::from_str("Summa"));
+    conteudo.setBody(&NSString::from_str(corpo));
+    // Silenciosa, como o `silent: true` fiel: sem som atribuído.
+
+    let disparador = UNTimeIntervalNotificationTrigger::triggerWithTimeInterval_repeats(0.5, false);
+    let pedido = UNNotificationRequest::requestWithIdentifier_content_trigger(
+        &NSString::from_str("summa-notify"),
+        &conteudo,
+        Some(&disparador),
+    );
+    let conclusao_add =
+        block2::RcBlock::new(|erro: *mut objc2_foundation::NSError| {
+            if erro.is_null() {
+                eprintln!("[casca-notify] entregue ao centro de notificações");
+            } else {
+                eprintln!("[casca-notify] entrega recusada pelo sistema");
+            }
+        });
+    centro.addNotificationRequest_withCompletionHandler(&pedido, Some(&conclusao_add));
+    Ok(true)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn entregar(_corpo: &str) -> Result<bool, String> {
+    Err("notify: plataforma sem entrega nesta etapa; esperado macOS (UNUserNotificationCenter).".to_string())
+}
+
+/// O `notify` do shim: devolve se mostrou (a regra fiel devolve boolean).
+#[tauri::command]
+pub fn casca_notificar(app: tauri::AppHandle, body: String) -> Result<bool, String> {
+    let mostrou = mostrar(&app, &body)?;
+    eprintln!("[casca-notify] body={body:?} mostrou={mostrou}");
+    Ok(mostrou)
+}
+
+#[cfg(test)]
+mod testes_notificacao {
+    use super::*;
+
+    #[test]
+    fn corpo_colapsa_espacos_e_corta_em_200() {
+        assert_eq!(corpo_valido("  oi\n\t mundo  ").unwrap(), "oi mundo");
+        let longo = "a".repeat(300);
+        assert_eq!(corpo_valido(&longo).unwrap().len(), 200);
+    }
+
+    #[test]
+    fn corpo_vazio_ou_so_espacos_eh_erro_com_o_recebido() {
+        let erro = corpo_valido("   ").unwrap_err();
+        assert!(erro.contains("notify") && erro.contains("esperado"), "erro: {erro}");
+        assert!(corpo_valido("").is_err());
+    }
+}

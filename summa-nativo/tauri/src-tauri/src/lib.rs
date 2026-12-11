@@ -9,9 +9,14 @@ mod cofre;
 mod conferir;
 mod config;
 mod estudo;
+mod desklog;
+mod geometria;
 mod ggb;
 mod janela;
+mod menu;
 mod mesa;
+mod notificacao;
+mod pending;
 mod tutor;
 
 use serde::Serialize;
@@ -391,6 +396,96 @@ fn emitir_evento(evento: String, epoch_ms: u64) -> Result<(), String> {
 #[tauri::command]
 fn registrar_log(mensagem: String) {
     eprintln!("[summa-nativo-tauri] {}", mensagem.chars().take(500).collect::<String>());
+    // B.9: a mesma linha também entra no desk.log da casca (o destino do
+    // "Ver o log" fiel); a fatia de teste não escreve nada em disco.
+    if casca_real_ligada() {
+        desklog::anexar(&dir_casca(), "casca", &mensagem);
+    }
+}
+
+/// Casca real ligada neste processo (a env do contrato B.1).
+fn casca_real_ligada() -> bool {
+    std::env::var("SUMMA_NATIVO_CASCA").as_deref() == Ok("1")
+}
+
+/// A área útil de um monitor em unidades lógicas (o `workArea` fiel).
+fn area_util(monitor: &tauri::Monitor) -> geometria::AreaUtil {
+    let escala = monitor.scale_factor();
+    let wa = monitor.work_area();
+    geometria::AreaUtil {
+        x: wa.position.x as f64 / escala,
+        y: wa.position.y as f64 / escala,
+        width: wa.size.width as f64 / escala,
+        height: wa.size.height as f64 / escala,
+    }
+}
+
+/// Coloca a janela principal como o `placeWindow` fiel (B.9): monitor
+/// externo primeiro, bounds guardados quando a faixa de título aparece.
+/// O Tauri não expõe `internal` do monitor; aqui o "externo" é o não
+/// primário (o fallback que o fiel já usa quando não há externo).
+fn colocar_janela(app: &tauri::AppHandle, dir_casca: &str) {
+    use tauri::Manager;
+    let Some(janela) = app.get_webview_window("principal") else { return };
+    let Ok(monitores) = app.available_monitors() else { return };
+    let primario = app.primary_monitor().ok().flatten();
+    let mesma_posicao = |a: &tauri::Monitor, b: &tauri::Monitor| {
+        a.position() == b.position() && a.size() == b.size()
+    };
+    let mut ordenados: Vec<geometria::AreaUtil> = Vec::new();
+    if let Some(p) = &primario {
+        for m in monitores.iter().filter(|m| !mesma_posicao(m, p)) {
+            ordenados.push(area_util(m));
+        }
+        ordenados.push(area_util(p));
+    } else {
+        ordenados.extend(monitores.iter().map(area_util));
+    }
+    let guardados = geometria::ler_guardados(dir_casca);
+    let posto = geometria::colocar(&ordenados, guardados);
+    let escala = janela.scale_factor().unwrap_or(1.0);
+    let _ = janela.set_position(tauri::PhysicalPosition::new(
+        (posto.x * escala) as i32,
+        (posto.y * escala) as i32,
+    ));
+    let _ = janela.set_size(tauri::PhysicalSize::new(
+        (posto.width * escala) as u32,
+        (posto.height * escala) as u32,
+    ));
+    eprintln!(
+        "[casca-janela] colocada x={} y={} w={} h={} guardados={}",
+        posto.x as i32,
+        posto.y as i32,
+        posto.width as i32,
+        posto.height as i32,
+        guardados.is_some()
+    );
+}
+
+/// Guarda os limites atuais quando mudam (o `state.bounds` que o main
+/// fiel gravava no `save`): arquivo `janela-limites.json` da casca.
+fn guardar_limites_atualizados(janela: &tauri::Window) {
+    if !casca_real_ligada() {
+        return;
+    }
+    let dir = dir_casca();
+    let Ok(posicao) = janela.outer_position() else { return };
+    let Ok(tamanho) = janela.outer_size() else { return };
+    let escala = janela.scale_factor().unwrap_or(1.0);
+    let atuais = geometria::Limites {
+        x: posicao.x as f64 / escala,
+        y: posicao.y as f64 / escala,
+        width: tamanho.width as f64 / escala,
+        height: tamanho.height as f64 / escala,
+    };
+    if geometria::ler_guardados(&dir).is_none_or(|g| {
+        (g.x - atuais.x).abs() > 0.5
+            || (g.y - atuais.y).abs() > 0.5
+            || (g.width - atuais.width).abs() > 0.5
+            || (g.height - atuais.height).abs() > 0.5
+    }) {
+        geometria::gravar_guardados(&dir, atuais);
+    }
 }
 
 /// Resposta de `verificar_atualizacao` para o renderer (harness A.4).
@@ -508,6 +603,48 @@ pub fn run() {
         .manage(tutor::EstadoTutorFake::novo())
         .manage(mesa::EstadoMesa::novo())
         .manage(conferir::EstadoConferirGlobal::novo())
+        .on_menu_event(|app, evento| {
+            menu::tratar_clique(app, evento.id().as_ref());
+        })
+        .on_window_event(|janela, evento| {
+            use tauri::{Emitter, WindowEvent};
+            match evento {
+                WindowEvent::DragDrop(tauri::DragDropEvent::Drop {paths, position}) => {
+                    eprintln!(
+                        "[casca-janela] solto caminhos={} posicao={position:?}",
+                        paths.len()
+                    );
+                    let carga = serde_json::json!({
+                        "paths": paths.iter().map(|p| p.to_string_lossy().into_owned()).collect::<Vec<_>>(),
+                        "position": {"x": position.x, "y": position.y},
+                        "scaleFactor": janela.scale_factor().unwrap_or(1.0),
+                    });
+                    let _ = janela.emit("casca-pdf-soltado", carga);
+                }
+                WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
+                    guardar_limites_atualizados(janela);
+                }
+                _ => {}
+            }
+        })
+        .setup(|app| {
+            // B.9: geometria fiel do placeWindow + menu nativo inicial
+            // (placeholders pt-BR; o shim sincroniza mapa/rótulos no boot).
+            if casca_real_ligada() {
+                colocar_janela(app.handle(), &dir_casca());
+                    let inicial = menu::PedidoMenu {
+                        mapa: Default::default(),
+                        rotulos: Default::default(),
+                        conferir: true,
+                        capturar_disponivel: conferir::capturar_disponivel(),
+                        conferir_app: None,
+                    };
+                if let Err(erro) = menu::instalar_menu(app.handle(), &inicial) {
+                    eprintln!("[casca-menu] menu inicial falhou: {erro}");
+                }
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             config_inicial,
             ler_pdf,
@@ -567,7 +704,14 @@ pub fn run() {
             estudo::casca_curso_revelar,
             estudo::casca_curso_obsidian,
             estudo::casca_curso_abrir_obsidian,
-            estudo::casca_atividade_doc_gravar
+            estudo::casca_atividade_doc_gravar,
+            menu::casca_menu_atualizar,
+            notificacao::casca_notificar,
+            desklog::casca_abrir_log,
+            pending::casca_pending_ler,
+            pending::casca_tray_gravar,
+            pending::casca_fila_gravar,
+            janela::casca_pdf_soltado_validar
         ])
         .run(tauri::generate_context!())
         .expect("erro ao rodar o app Tauri");

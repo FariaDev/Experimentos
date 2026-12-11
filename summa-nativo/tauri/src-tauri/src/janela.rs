@@ -190,6 +190,65 @@ pub async fn casca_confirmar(
     Ok(clicado)
 }
 
+/// Resultado da validação de um PDF solto na janela (B.9): o mesmo
+/// `{name, path}` que o `open-dropped-pdf` fiel devolve fora do Livre.
+#[derive(Debug, Serialize)]
+pub struct SoltoValidado {
+    pub name: String,
+    pub path: String,
+}
+
+/// Valida o caminho solto como o `validateDroppedPdf` fiel: absoluto, `.pdf`,
+/// arquivo (não pasta) e cabeçalho `%PDF-x.y` nos primeiros 1024 bytes.
+/// Os textos são os do catálogo pt-BR da 1.5.3 (`err.drop.*`).
+pub fn validar_pdf_solto(caminho: &str) -> Result<SoltoValidado, String> {
+    let formato = "caminho absoluto de arquivo .pdf existente (string de até 4096 caracteres)";
+    if caminho.trim().is_empty()
+        || caminho.len() > 4096
+        || !Path::new(caminho).is_absolute()
+        || !caminho.to_ascii_lowercase().ends_with(".pdf")
+    {
+        return Err(format!(
+            "Solte um arquivo PDF local neste leitor. (casca_pdf_soltado_validar: recebido {caminho:?}; esperado {formato}.)"
+        ));
+    }
+    let meta = std::fs::metadata(caminho)
+        .map_err(|e| format!("Solte um arquivo PDF local neste leitor. (recebido {caminho:?}: {e}; esperado {formato}.)"))?;
+    if !meta.is_file() {
+        return Err("Solte um arquivo PDF, não uma pasta.".to_string());
+    }
+    let mut cabeca = [0u8; 1024];
+    let lidos = {
+        use std::io::Read;
+        let mut arq = std::fs::File::open(caminho)
+            .map_err(|e| format!("O arquivo não contém um cabeçalho PDF válido. (recebido {caminho:?}: {e}; esperado arquivo legível.)"))?;
+        arq.read(&mut cabeca)
+            .map_err(|e| format!("O arquivo não contém um cabeçalho PDF válido. (recebido {caminho:?}: {e}; esperado arquivo legível.)"))?
+    };
+    let texto = String::from_utf8_lossy(&cabeca[..lidos]);
+    let m = texto.find("%PDF-");
+    let assinatura_ok = m.is_some_and(|i| {
+        let resto = &texto[i + 5..];
+        resto.len() >= 3
+            && resto.as_bytes()[0].is_ascii_digit()
+            && resto.as_bytes()[1] == b'.'
+            && resto.as_bytes()[2].is_ascii_digit()
+    });
+    if !assinatura_ok {
+        return Err("O arquivo não contém um cabeçalho PDF válido.".to_string());
+    }
+    let nome = Path::new(caminho)
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| caminho.to_string());
+    Ok(SoltoValidado { name: nome, path: caminho.to_string() })
+}
+
+#[tauri::command]
+pub fn casca_pdf_soltado_validar(caminho: String) -> Result<SoltoValidado, String> {
+    validar_pdf_solto(&caminho)
+}
+
 #[cfg(test)]
 mod testes_janela {
     use super::*;
@@ -201,6 +260,25 @@ mod testes_janela {
         }
         assert!(escala_valida(1.2).unwrap_err().contains("1.2"));
         assert!(escala_valida(0.0).is_err());
+    }
+
+    #[test]
+    fn pdf_solto_exige_cabeca_e_rejeita_pasta_e_texto() {
+        let dir = std::env::temp_dir().join(format!("summa-solto-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let bom = dir.join("sintetico.pdf");
+        std::fs::write(&bom, b"%PDF-1.7\nconteudo").unwrap();
+        let ok = validar_pdf_solto(&bom.to_string_lossy()).unwrap();
+        assert_eq!(ok.name, "sintetico.pdf");
+        let falso = dir.join("falso.pdf");
+        std::fs::write(&falso, b"isto nao eh pdf").unwrap();
+        assert!(validar_pdf_solto(&falso.to_string_lossy())
+            .unwrap_err()
+            .contains("cabeçalho PDF"));
+        assert!(validar_pdf_solto(&dir.to_string_lossy())
+            .unwrap_err()
+            .contains("Solte um arquivo PDF local"));
+        assert!(validar_pdf_solto("relativo.pdf").is_err());
     }
 
     #[test]

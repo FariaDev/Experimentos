@@ -195,7 +195,10 @@ export function criarMetodosAtalhos(deps) {
   return {
     /** O mapa do renderer (`apply()` de `keys.mjs`): menu guardado para o
      *  boot final e entradas do transdutor já normalizadas. */
+    // B.9: cada setKeymap (boot do renderer e save no editor de atalhos)
+    // alimenta o menu nativo com os accelerators remapeados.
     setKeymap: async (/** @type {any} */ mapa) => {
+      if (typeof deps.aoMudarMenu === 'function') deps.aoMudarMenu(mapa?.menu ?? null);
       const brutoMenu = mapa && typeof mapa === 'object' && mapa.menu && typeof mapa.menu === 'object' ? mapa.menu : {};
       const brutoKeys = mapa && typeof mapa === 'object' && Array.isArray(mapa.keys) ? mapa.keys : [];
       menu = {...brutoMenu};
