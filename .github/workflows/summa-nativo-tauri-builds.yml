@@ -100,6 +100,20 @@ jobs:
         working-directory: summa-nativo/tauri
         run: npm test
 
+      # B.11 fatia 18: os testes de modelo do tear rodam no Bun (o `tear
+      # test` precisa dele no PATH mesmo em projeto Node); as propriedades
+      # PBT já correram dentro do `npm test` acima, sem Bun. O binário do
+      # CLI tear vem do pacote npm da plataforma (optionalDependencies do
+      # @anomaly/tear), instalada pelo `npm ci`.
+      - name: Bun (runtime dos testes de modelo tear)
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.2"
+
+      - name: Testes tear de modelo (200 corridas determinísticas)
+        working-directory: summa-nativo/tauri
+        run: npm run test:tear
+
       - name: Verificadores de paridade (fidelidade, sintaxe, paridade)
         working-directory: summa-nativo/tauri
         run: |

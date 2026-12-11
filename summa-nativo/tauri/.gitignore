@@ -6,3 +6,5 @@ public/pdfjs-worker/
 updater-teste/saida/
 atualizador-teste.key
 atualizador-teste.key.pub
+
+.tear-failures/
