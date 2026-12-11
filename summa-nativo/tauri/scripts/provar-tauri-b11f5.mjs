@@ -23,6 +23,7 @@ if (cenario !== 'lado' && cenario !== 'detach' && cenario !== 'passividade') {
   throw new Error(`uso: provar-tauri-b11f5.mjs <lado|detach|passividade> <claro|escuro>; recebido ${cenario}`);
 }
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
+const RAIZ_PORT = path.dirname(RAIZ);
 const BASE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b11f5-prova');
 const SAIDA = path.join(BASE, `${cenario}-${tema}`);
 const APP_NOVO = path.join(BASE, 'SummaTauriB11F5.app');
@@ -105,9 +106,9 @@ const ambiente = {
   SUMMA_NATIVO_CASCA_PDF: PDF_SINTETICO,
   SUMMA_NATIVO_TUTOR_FAKE: '1',
   SUMMA_NATIVO_LADO_PROVA: cenario,
-  /* O Rust acha o fake por $HOME ou por esta env; com o HOME isolado da
-     prova, sem ela o tutor nunca sobe. */
-  SUMMA_NATIVO_FAKE_OPENCODE: path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/fakes/fake-opencode.mjs'),
+  /* O Rust lê esta env ou o fake do repo em testes-fakes/; com o HOME
+     isolado da prova, fixamos o do repo para o tutor subir. */
+  SUMMA_NATIVO_FAKE_OPENCODE: process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ_PORT, 'testes-fakes', 'fake-opencode.mjs'),
   FAKE_OPENCODE_LOG: path.join(runtime, 'fake-serve.jsonl'),
 };
 mkdirSync(homeIso, {recursive: true});

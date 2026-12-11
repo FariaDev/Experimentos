@@ -109,7 +109,7 @@ writeFileSync(path.join(runtime, 'config.json'), `${JSON.stringify({
   hiddenCourses: [],
 })}\n`);
 function ambiente_fake_path() {
-  return path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/fakes/fake-opencode.mjs');
+  return process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ_PORT, 'testes-fakes', 'fake-opencode.mjs');
 }
 /* Semente alinhada com a fiel (fatia 8): coluna do tutor 390, split 0.5
    (a coluna do lateral passa de 300px e o chip aparece), sempre-no-topo
@@ -135,7 +135,7 @@ const ambiente = {
   SUMMA_NATIVO_CASCA_PDF: PDF_SINTETICO,
   SUMMA_NATIVO_TUTOR_FAKE: '1',
   SUMMA_NATIVO_LADO_PROVA: cenario,
-  SUMMA_NATIVO_FAKE_OPENCODE: path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/fakes/fake-opencode.mjs'),
+  SUMMA_NATIVO_FAKE_OPENCODE: ambiente_fake_path(),
   FAKE_OPENCODE_LOG: path.join(runtime, 'fake-serve.jsonl'),
 };
 mkdirSync(homeIso, {recursive: true});

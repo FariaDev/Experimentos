@@ -2,16 +2,19 @@
 /* Shim B.3: o tutor sobre o fake — tradução SSE→Pi pura, formatos do
    catálogo/medidor e o caminho connect/prompt/settings/providers/status
    do shim contra invoke fakeado; mais um turno de verdade contra o
-   `fake-opencode.mjs` da medição servindo em processo (o mesmo protocolo
-   que o Rust exercita no app). Sem o fake no cache, o teste de integração
-   falha dizendo o caminho esperado. */
+   `fake-opencode.mjs` do repo (`testes-fakes/`) servindo em processo (o
+   mesmo protocolo que o Rust exercita no app). Sem o fake, o teste de
+   integração falha dizendo o caminho esperado. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 
 import {
   anotarModelos, capacidadesTutor, catalogoDoServe, criarTradutorTutor, usoDeContexto,
 } from '../casca-real/tutor-fake.mjs';
+
+const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
 const RESPOSTA_KATEX = 'A identidade de Pitágoras: $a^2 + b^2 = c^2$ vale em triângulos retângulos.\n\n$$E = mc^2$$';
 
@@ -79,9 +82,9 @@ test('uso de contexto: soma os cinco tokens contra o teto do modelo; compactaç�
 });
 
 test('turno de verdade contra o fake servindo: prompt aceito, deltas KaTeX e settled', async () => {
-  const caminhoFake = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/fakes/fake-opencode.mjs');
+  const caminhoFake = process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ, 'testes-fakes', 'fake-opencode.mjs');
   const fake = await import(caminhoFake).catch(() => {
-    throw new Error(`fake-opencode.mjs não achado em ${caminhoFake}; esperado o cache compartilhado da medição.`);
+    throw new Error(`fake-opencode.mjs não achado em ${caminhoFake}; esperado o fake do repo em testes-fakes/ (SUMMA_NATIVO_FAKE_OPENCODE sobrepõe).`);
   });
   const serve = await fake.createFakeOpencodeServe({
     password: 'segr3do-teste', reply: () => RESPOSTA_KATEX,
