@@ -9,7 +9,7 @@
    ~/Library/Caches/summa-nativo/casca-b1 (comandos casca_* no Rust); o PDF
    de partida vem de SUMMA_NATIVO_CASCA_PDF ou --pdf na config do Rust. */
 import {invoke} from '@tauri-apps/api/core';
-import {criarMetodosTutor, criarPonteDeMedicao, criarTransporteTutor, instalarReescritaPdfjs, proximoPassoRolagem} from './apoio-shim.mjs';
+import {criarMetodosTutor, criarPonteDeMedicao, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, proximoPassoRolagem} from './apoio-shim.mjs';
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, criarTradutorTutor, usoDeContexto} from './tutor-fake.mjs';
 import {criarMetodosGgbQuadro} from './ggb-quadro.mjs';
 import {assinarMenuCheckConferir, criarMetodosConferir} from './conferir-shim.mjs';
@@ -631,6 +631,8 @@ const metodosConfig = criarMetodosConfig({
   fatosTutor: () => fatosDoTutor(),
   capturarAtiva: () => configCasca?.capturarDisponivel === true,
   aoSalvarConfig: () => { void sincronizarMenuNativo(); },
+  // B.11 (B9#3): o overlay aceito pinta os botões da barra própria.
+  aplicarOverlayBarra: (/** @type {any} */ overlay) => aplicarOverlayCaption(overlay),
 });
 
 const metodosAtalhosB6 = criarMetodosAtalhos({
@@ -1431,6 +1433,9 @@ const deskReal = {
   ambitusInkStatus: async () => ({enabled: false}),
   ambitusInkSet: async () => ({enabled: false}),
   tutorContract: async () => [],
+  /* B.11 (B9#3): palpite síncrono do modo da barra própria; o Rust
+     confirma com `casca_barra_modo` e o shim corrige se errou. */
+  titleBarMode: palpiteModoBarra(globalThis.navigator?.platform || ''),
   /* Tutor real sobre o fake (B.3): métodos em apoio-shim.mjs. */
   ...criarMetodosTutor({
     tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
@@ -1669,3 +1674,127 @@ console.info('[casca-b1] shim window.desk instalado (mínimo de boot)');
 
 /* Caminhos do pdf.js na casca (B.2), em apoio-shim.mjs. */
 instalarReescritaPdfjs(registrarReal);
+
+/* Barra de título própria (B.11, B9#3): no Windows/Linux o Electron
+   pintava os botões do sistema sobre a faixa das abas; o Tauri não
+   tem esse overlay, então o shim desenha minimizar/maximizar/fechar
+   com a cor e a altura do overlay que o renderer manda, marca a
+   faixa para arrastar a janela (`data-tauri-drag-region`) e confirma
+   o modo com o Rust — que decide decorações e o escape
+   `SUMMA_SYSTEM_TITLEBAR=1` que o JS não lê. */
+/** @type {{color: string, symbolColor: string, height: number}} */
+let overlayCaptionAtual = {color: '#f7f7f7', symbolColor: '#1f1f1f', height: 44};
+/** @type {ReturnType<typeof setInterval> | null} */
+let sondagemCaption = null;
+
+function aplicarOverlayCaption(/** @type {any} */ overlay) {
+  if (overlay && typeof overlay.color === 'string') {
+    overlayCaptionAtual = {
+      color: overlay.color,
+      symbolColor: typeof overlay.symbolColor === 'string' ? overlay.symbolColor : overlayCaptionAtual.symbolColor,
+      height: Number(overlay.height) || overlayCaptionAtual.height,
+    };
+  }
+  if (typeof document === 'undefined') return;
+  const caixa = document.querySelector('#summa-caption-controls');
+  if (!caixa) return;
+  caixa.style.height = `${overlayCaptionAtual.height}px`;
+  caixa.querySelectorAll('button').forEach((/** @type {any} */ botao) => {
+    botao.style.color = overlayCaptionAtual.symbolColor;
+  });
+}
+
+function marcarArrastoBarra() {
+  if (typeof document === 'undefined') return;
+  document.querySelectorAll('header, .setup-bar, #mini-head').forEach((el) => {
+    el.setAttribute('data-tauri-drag-region', '');
+  });
+}
+
+function garantirBotaoMenuBarra() {
+  if (typeof document === 'undefined' || document.querySelector('#app-menu-button')) return;
+  const navegacao = document.querySelector('header .header-nav');
+  if (!navegacao) return;
+  const botao = document.createElement('button');
+  botao.id = 'app-menu-button';
+  botao.type = 'button';
+  botao.title = 'Menu';
+  botao.setAttribute('aria-label', 'Menu');
+  botao.textContent = '☰';
+  botao.addEventListener('click', () => {
+    const limites = botao.getBoundingClientRect();
+    void deskReal.titleBarMenu({x: limites.left, y: limites.bottom}).catch(() => {});
+  });
+  navegacao.prepend(botao);
+}
+
+function instalarBotoesCaption() {
+  if (typeof document === 'undefined' || !document.body) return false;
+  if (document.querySelector('#summa-caption-controls')) return true;
+  const caixa = document.createElement('div');
+  caixa.id = 'summa-caption-controls';
+  caixa.style.cssText = 'position:fixed;top:0;right:0;display:flex;z-index:9999;'
+    + '-webkit-app-region:no-drag;';
+  const botoes = [
+    {acao: 'minimizar', rotulo: '–', titulo: 'Minimizar'},
+    {acao: 'maximizar', rotulo: '▢', titulo: 'Maximizar ou restaurar'},
+    {acao: 'fechar', rotulo: '✕', titulo: 'Fechar'},
+  ];
+  for (const {acao, rotulo, titulo} of botoes) {
+    const botao = document.createElement('button');
+    botao.type = 'button';
+    botao.title = titulo;
+    botao.setAttribute('aria-label', titulo);
+    botao.textContent = rotulo;
+    botao.style.cssText = 'width:46px;height:100%;border:0;background:transparent;'
+      + 'font-size:14px;cursor:pointer;-webkit-app-region:no-drag;';
+    botao.addEventListener('click', () => {
+      void invoke('casca_janela_controle', {acao}).catch(() => {});
+    });
+    caixa.appendChild(botao);
+  }
+  document.body.appendChild(caixa);
+  aplicarOverlayCaption(null);
+  return true;
+}
+
+function tentarInstalarCaption() {
+  if (instalarBotoesCaption()) return;
+  if (sondagemCaption) return;
+  let restam = 30;
+  sondagemCaption = setInterval(() => {
+    restam -= 1;
+    marcarArrastoBarra();
+    if (instalarBotoesCaption() || restam <= 0) {
+      if (sondagemCaption) clearInterval(sondagemCaption);
+      sondagemCaption = null;
+    }
+  }, 400);
+}
+
+function sincronizarBarraTitulo(/** @type {string} */ modo) {
+  if (typeof document === 'undefined') return;
+  try {
+    if (modo === 'overlay') {
+      document.body?.classList.add('custom-titlebar');
+      document.documentElement?.style.setProperty('--titlebar-reserve', '138px');
+      garantirBotaoMenuBarra();
+      tentarInstalarCaption();
+      marcarArrastoBarra();
+    } else {
+      if (sondagemCaption) clearInterval(sondagemCaption);
+      sondagemCaption = null;
+      document.querySelector('#summa-caption-controls')?.remove();
+      document.body?.classList.remove('custom-titlebar');
+      document.querySelector('#app-menu-button')?.remove();
+    }
+  } catch { /* a barra é decorativa: o SO segue mandando */ }
+}
+
+void invoke('casca_barra_modo').then((/** @type {any} */ modo) => {
+  if (modo === 'overlay' || modo === 'system') {
+    deskReal.titleBarMode = modo;
+    sincronizarBarraTitulo(modo);
+    registrarReal('titleBarMode', modo);
+  }
+}).catch(() => {});

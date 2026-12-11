@@ -481,6 +481,28 @@ export function criarMetodosConfig(deps) {
       const mostrou = await deps.invoke('casca_notificar', {body: corpo});
       return mostrou === true;
     },
+    // Barra própria (B.11, B9#3): o Rust confere cor/altura (os erros
+    // fiéis) e guarda o overlay; o shim pinta os próprios botões com
+    // ele. Com a barra do sistema o Rust devolve {ok:false}.
+    titleBarOverlay: async (/** @type {any} */ overlay) => {
+      const {color, symbolColor, height} = overlay || {};
+      deps.registrarReal('titleBarOverlay', `${color}/${symbolColor}/${height}`);
+      const resultado = await deps.invoke('casca_barra_overlay', {color, symbolColor, height});
+      if (resultado?.ok === true && typeof deps.aplicarOverlayBarra === 'function') {
+        deps.aplicarOverlayBarra({color, symbolColor, height});
+      }
+      return resultado;
+    },
+    // O ≡ da faixa própria (B.11, B9#3): o menu do app abre na posição.
+    titleBarMenu: async (/** @type {any} */ posicao) => {
+      const x = Number(posicao?.x);
+      const y = Number(posicao?.y);
+      deps.registrarReal('titleBarMenu', `${x},${y}`);
+      return deps.invoke('casca_barra_menu', {
+        x: Number.isFinite(x) ? x : 0,
+        y: Number.isFinite(y) ? y : 0,
+      });
+    },
     // "Ver o log" real (B.9): o Rust escreve a versão legível do desk.log e
     // abre no editor padrão, como o open-log fiel.
     openLog: async () => {

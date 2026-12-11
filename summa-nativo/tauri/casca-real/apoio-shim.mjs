@@ -795,3 +795,21 @@ export function proximoPassoRolagem(medicao, fracao = 0.9) {
   if (medicao.scrollTop >= maximo) return null;
   return Math.min(maximo, medicao.scrollTop + medicao.clientHeight * fracao);
 }
+
+/**
+ * Palpite síncrono do modo da barra de título (B.11, B9#3) a partir do
+ * `navigator.platform`: o renderer copia decide a faixa própria lendo
+ * `desk.titleBarMode` na inicialização (`initTitleBar`), antes de
+ * qualquer `invoke` responder — o Mac é `system`, Windows e Linux
+ * são `overlay`, como o `usesOverlayTitleBar` fiel. O Rust confirma
+ * com `casca_barra_modo` (aí mora o escape `SUMMA_SYSTEM_TITLEBAR=1`,
+ * que o JS não lê) e o shim corrige o DOM se o palpite errou.
+ * @param {string} plataforma o `navigator.platform`
+ * @returns {'overlay' | 'system'}
+ */
+export function palpiteModoBarra(plataforma) {
+  const texto = typeof plataforma === 'string' ? plataforma : '';
+  if (/^Mac/i.test(texto)) return 'system';
+  if (/Win/i.test(texto) || /Linux/i.test(texto)) return 'overlay';
+  return 'system';
+}

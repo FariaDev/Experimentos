@@ -72,11 +72,51 @@ pub fn colocar(areas_preferidas: &[AreaUtil], guardados: Option<Limites>) -> Lim
     }
 }
 
-/// A ordem fiel do `placeWindow` (B.9 nº 2, refinada na B.10): monitores
-/// externos primeiro, na ordem em que o SO os lista; o primário por último.
-/// O Tauri não expõe se um monitor é interno (`Monitor` só tem nome/tamanho/
-/// posição/escala), então "externo" aqui é "não-primário" — o fino restante
-/// é a decisão B.10-D6. Sem primário marcado, mantém a ordem de entrada.
+/// A ficha de um monitor para a decisão fina (B.11, B9#2): a área útil,
+/// se é o primário e — quando o SO responde — se é o painel interno
+/// (`internal` do Electron). `None` é "o SO não disse", e a decisão cai
+/// no fallback fiel pelo primário, como no `placeWindow` quando a marca
+/// não vem.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FichaMonitor {
+    pub area: AreaUtil,
+    pub interno: Option<bool>,
+    pub primario: bool,
+}
+
+/// O índice do monitor alvo, espelho exato do par de `find` do
+/// `placeWindow` fiel (`desk/lib.cjs:66-67` da 1.5.3):
+/// externo = o primeiro com `internal === false`, senão o primeiro que
+/// não é o primário (o externo pode ser o primário — a marca manda);
+/// alvo = o externo, senão o primeiro interno, senão o primário, senão
+/// o primeiro da lista. Sem monitores, `None` (a reserva de `colocar`).
+pub fn indice_alvo(fichas: &[FichaMonitor]) -> Option<usize> {
+    ficha_externa(fichas)
+        .or_else(|| fichas.iter().position(|f| f.interno == Some(true)))
+        .or_else(|| fichas.iter().position(|f| f.primario))
+        .or_else(|| if fichas.is_empty() { None } else { Some(0) })
+}
+
+fn ficha_externa(fichas: &[FichaMonitor]) -> Option<usize> {
+    fichas
+        .iter()
+        .position(|f| f.interno == Some(false))
+        .or_else(|| fichas.iter().position(|f| !f.primario))
+}
+
+/// O lugar da janela sobre as fichas (B.11, B9#2): escolhe o monitor
+/// pela regra fina e aplica o `colocar` fiel nele.
+pub fn colocar_com_fichas(fichas: &[FichaMonitor], guardados: Option<Limites>) -> Limites {
+    match indice_alvo(fichas) {
+        Some(i) => colocar(&[fichas[i].area], guardados),
+        None => colocar(&[], guardados),
+    }
+}
+
+/// A ordem legada da B.9/B.10 ("externo = não-primário, primário por
+/// último"), mantida para os testes daquelas etapas. A escolha vigente
+/// é a fina de `indice_alvo`, que corrige o caso do externo-primário.
+#[allow(dead_code)]
 pub fn areas_ordenadas(monitores: &[(bool, AreaUtil)]) -> Vec<AreaUtil> {
     let mut ordenadas: Vec<AreaUtil> = monitores
         .iter()
@@ -205,6 +245,75 @@ mod testes_geometria {
         let monitores = [(false, area_como(1.0)), (true, area_como(2.0)), (false, area_como(3.0))];
         let ordenadas = areas_ordenadas(&monitores);
         assert_eq!(ordenadas.iter().map(|a| a.x).collect::<Vec<_>>(), vec![1.0, 3.0, 2.0]);
+    }
+
+    fn ficha(x: f64, interno: Option<bool>, primario: bool) -> FichaMonitor {
+        FichaMonitor { area: area_como(x), interno, primario }
+    }
+
+    #[test]
+    fn alvo_prefere_externo_marcado_mesmo_com_guardados_no_interno() {
+        // Espelho de `placeWindow` (lib.test.mjs da 1.5.3): interna
+        // primária à direita, externa à esquerda; bounds salvos na
+        // interna não mandam — nasce 20 px dentro da externa.
+        let fichas = [
+            FichaMonitor {
+                area: AreaUtil { x: 0.0, y: 0.0, width: 2560.0, height: 1664.0 },
+                interno: Some(true),
+                primario: true,
+            },
+            FichaMonitor {
+                area: AreaUtil { x: -1920.0, y: -292.0, width: 1920.0, height: 1080.0 },
+                interno: Some(false),
+                primario: false,
+            },
+        ];
+        assert_eq!(indice_alvo(&fichas), Some(1));
+        let posto = colocar_com_fichas(&fichas, Some(lim(100.0, 100.0, 1600.0, 1020.0)));
+        assert_eq!((posto.x, posto.y), (-1900.0, -272.0));
+    }
+
+    #[test]
+    fn alvo_respeita_a_marca_quando_o_externo_eh_o_primario() {
+        // O caso que a ordem legada errava: externo marcado é o primário
+        // e o interno é o não-primário. A marca manda (lib.cjs:62-66).
+        let fichas = [ficha(0.0, Some(true), false), ficha(-1920.0, Some(false), true)];
+        assert_eq!(indice_alvo(&fichas), Some(1));
+    }
+
+    #[test]
+    fn alvo_sem_marca_cai_no_nao_primario_e_sem_externo_no_interno() {
+        // Fallbacks do fiel quando `internal` não vem: primeiro
+        // não-primário; havendo só o primário, ele mesmo.
+        let sem_marca = [ficha(5.0, None, true), ficha(6.0, None, false)];
+        assert_eq!(indice_alvo(&sem_marca), Some(1));
+        let so_primario = [ficha(7.0, None, true)];
+        assert_eq!(indice_alvo(&so_primario), Some(0));
+        let so_interno_marcado = [ficha(8.0, Some(true), true)];
+        assert_eq!(indice_alvo(&so_interno_marcado), Some(0));
+        // Interno marcado mas não-primário, sem externo marcado: o
+        // segundo `find` fiel (`id !== primaryId`) o trata como externo.
+        let interno_nao_primario = [ficha(9.0, Some(true), false), ficha(10.0, None, true)];
+        assert_eq!(indice_alvo(&interno_nao_primario), Some(0));
+        assert_eq!(indice_alvo(&[]), None);
+        let reserva = colocar_com_fichas(&[], None);
+        assert_eq!((reserva.width, reserva.height), (1200.0, 800.0));
+    }
+
+    #[test]
+    fn alvo_guarda_os_guardados_visiveis_na_tela_escolhida() {
+        // Na tela alvo, bounds com a faixa visível ficam (o fiel).
+        let fichas = [ficha(0.0, Some(true), true), ficha(-1920.0, Some(false), false)];
+        let fichas = [
+            fichas[0],
+            FichaMonitor { area: AreaUtil { x: -1920.0, y: -292.0, width: 1920.0, height: 1080.0 }, ..fichas[1] },
+        ];
+        let dentro = lim(-1900.0, -272.0, 1500.0, 900.0);
+        assert_eq!(colocar_com_fichas(&fichas, Some(dentro)), dentro);
+        // Encosto de poucos pixels na alvo não reaproveita: renasce nela.
+        let encosto = lim(100.0, 100.0, 1600.0, 1020.0);
+        let posto = colocar_com_fichas(&fichas, Some(encosto));
+        assert_eq!((posto.x, posto.y), (-1900.0, -272.0));
     }
 
     #[test]

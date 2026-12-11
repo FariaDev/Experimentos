@@ -5,6 +5,7 @@
 //! guardar a configuração de partida (`--pdf`, `SUMMA_NATIVO_*`) e imprimir
 //! os eventos do contrato de medição no stdout. Todo o renderer é webview.
 
+mod barra_titulo;
 mod cofre;
 mod conferir;
 mod config;
@@ -604,10 +605,86 @@ fn area_util(monitor: &tauri::Monitor) -> geometria::AreaUtil {
     }
 }
 
-/// Coloca a janela principal como o `placeWindow` fiel (B.9): monitor
-/// externo primeiro, bounds guardados quando a faixa de título aparece.
-/// O Tauri não expõe `internal` do monitor; aqui o "externo" é o não
-/// primário (o fallback que o fiel já usa quando não há externo).
+/// Se o monitor é o painel interno (o `internal` do Electron), quando
+/// o SO responde. No macOS a sonda é o `CGDisplayIsBuiltin` do
+/// CoreGraphics casado com o monitor do Tauri pela posição/tamanho
+/// físicos (com e sem o fator de escala); casamento dúbio ou ausente
+/// vale `None` e a decisão cai no fallback fiel pelo primário. Nas
+/// outras plataformas o Tauri não expõe a marca e ela fica `None`
+/// (DECISÃO B.11 nº 17).
+#[cfg(target_os = "macos")]
+fn interno_do_monitor(monitor: &tauri::Monitor) -> Option<bool> {
+    #[repr(C)]
+    struct Ponto {
+        x: f64,
+        y: f64,
+    }
+    #[repr(C)]
+    struct Tamanho {
+        width: f64,
+        height: f64,
+    }
+    #[repr(C)]
+    struct Retangulo {
+        origin: Ponto,
+        size: Tamanho,
+    }
+    #[link(name = "CoreGraphics", kind = "framework")]
+    extern "C" {
+        fn CGGetActiveDisplayList(
+            max_displays: u32,
+            displays: *mut u32,
+            count: *mut u32,
+        ) -> i32;
+        fn CGDisplayIsBuiltin(display: u32) -> u8;
+        fn CGDisplayBounds(display: u32) -> Retangulo;
+    }
+    let mut displays = [0u32; 16];
+    let mut count = 0u32;
+    // SAFETY: buffers locais válidos para a chamada; retorno != 0 é erro.
+    let erro = unsafe {
+        CGGetActiveDisplayList(displays.len() as u32, displays.as_mut_ptr(), &mut count)
+    };
+    if erro != 0 {
+        return None;
+    }
+    let pos = monitor.position();
+    let tam = monitor.size();
+    let escala = monitor.scale_factor();
+    let mut achados: Vec<bool> = Vec::new();
+    for id in &displays[..count.min(16) as usize] {
+        // SAFETY: ids da lista ativa acima, válidos nesta chamada.
+        let limites = unsafe { CGDisplayBounds(*id) };
+        for fator in [escala, 1.0] {
+            if (limites.origin.x * fator - pos.x as f64).abs() <= 1.5
+                && (limites.origin.y * fator - pos.y as f64).abs() <= 1.5
+                && (limites.size.width * fator - tam.width as f64).abs() <= 2.5
+                && (limites.size.height * fator - tam.height as f64).abs() <= 2.5
+            {
+                // SAFETY: mesmo id válido acima.
+                achados.push(unsafe { CGDisplayIsBuiltin(*id) } != 0);
+                break;
+            }
+        }
+    }
+    if achados.len() == 1 {
+        Some(achados[0])
+    } else {
+        None
+    }
+}
+
+/// Fora do macOS o Tauri não expõe a marca de painel interno: `None`
+/// sempre, e a decisão usa o fallback fiel pelo primário.
+#[cfg(not(target_os = "macos"))]
+fn interno_do_monitor(_monitor: &tauri::Monitor) -> Option<bool> {
+    None
+}
+
+/// Coloca a janela principal como o `placeWindow` fiel (B.9, decisão
+/// fina da B.11): externo marcado primeiro, senão o não-primário,
+/// senão o interno/primário; bounds guardados só quando a faixa de
+/// título aparece na tela alvo.
 fn colocar_janela(app: &tauri::AppHandle, dir_casca: &str) {
     use tauri::Manager;
     let Some(janela) = app.get_webview_window("principal") else { return };
@@ -616,22 +693,25 @@ fn colocar_janela(app: &tauri::AppHandle, dir_casca: &str) {
     let mesma_posicao = |a: &tauri::Monitor, b: &tauri::Monitor| {
         a.position() == b.position() && a.size() == b.size()
     };
-    let ficha: Vec<(bool, geometria::AreaUtil)> = monitores
+    let fichas: Vec<geometria::FichaMonitor> = monitores
         .iter()
-        .map(|m| {
-            let e_primario = primario.as_ref().is_some_and(|p| mesma_posicao(m, p));
-            (e_primario, area_util(m))
+        .map(|m| geometria::FichaMonitor {
+            primario: primario.as_ref().is_some_and(|p| mesma_posicao(m, p)),
+            interno: interno_do_monitor(m),
+            area: area_util(m),
         })
         .collect();
-    let ordenados = geometria::areas_ordenadas(&ficha);
     eprintln!(
-        "[casca-janela] monitores={} primario={} areas={:?}",
-        monitores.len(),
-        primario.is_some(),
-        ordenados
+        "[casca-janela] monitores={} fichas={:?} alvo={:?}",
+        fichas.len(),
+        fichas
+            .iter()
+            .map(|f| (f.interno, f.primario, f.area.x as i32, f.area.y as i32))
+            .collect::<Vec<_>>(),
+        geometria::indice_alvo(&fichas)
     );
     let guardados = geometria::ler_guardados(dir_casca);
-    let posto = geometria::colocar(&ordenados, guardados);
+    let posto = geometria::colocar_com_fichas(&fichas, guardados);
     let escala = janela.scale_factor().unwrap_or(1.0);
     let _ = janela.set_position(tauri::PhysicalPosition::new(
         (posto.x * escala) as i32,
@@ -917,6 +997,11 @@ pub fn run() {
     // normal nem compila o plugin — ver updater-teste/ e RESULTADO-B10.
     #[cfg(feature = "atualizador")]
     let construtor = construtor.plugin(tauri_plugin_updater::Builder::new().build());
+    // Notificação fora do macOS (B.11, B9#5): o plugin sobe só onde a
+    // entrega própria não existe; no Mac o delegate UNUserNotification
+    // de `notificacao.rs` segue dono (sem conflito de delegate).
+    #[cfg(not(target_os = "macos"))]
+    let construtor = construtor.plugin(tauri_plugin_notification::init());
     let raiz_pack = ggb::diretorio_do_pack();
     let raiz_estudo = std::path::PathBuf::from(dir_casca());
     construtor
@@ -974,6 +1059,10 @@ pub fn run() {
             // (placeholders pt-BR; o shim sincroniza mapa/rótulos no boot).
             if casca_real_ligada() {
                 notificacao::instalar_foco(app.handle());
+                // B.11 (B9#3): no Windows/Linux a moldura do SO sai e a
+                // barra própria (overlay do renderer) assume; no macOS
+                // a decisão devolve "system" e nada muda.
+                barra_titulo::aplicar_decoracoes(app.handle());
                 colocar_janela(app.handle(), &dir_casca());
                     let inicial = menu::PedidoMenu {
                         mapa: Default::default(),
@@ -1055,6 +1144,10 @@ pub fn run() {
             estudo::casca_curso_abrir_obsidian,
             estudo::casca_atividade_doc_gravar,
             menu::casca_menu_atualizar,
+            barra_titulo::casca_barra_modo,
+            barra_titulo::casca_barra_overlay,
+            barra_titulo::casca_barra_menu,
+            barra_titulo::casca_janela_controle,
             notificacao::casca_notificar,
             desklog::casca_abrir_log,
             pending::casca_pending_ler,

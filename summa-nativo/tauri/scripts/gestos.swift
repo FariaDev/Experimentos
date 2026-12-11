@@ -106,6 +106,13 @@ while i < args.count {
         Thread.sleep(forTimeInterval: 0.08)
         postar(CGEvent(mouseEventSource: fonte, mouseType: .leftMouseUp, mouseCursorPosition: .zero, mouseButton: .left)!, rx, ry)
         i += 3
+    case "moveabs":
+        // B.11 fatia 4: só move o mouse (revela os botões de um card do
+        // sistema no hover, sem clicar).
+        let mx = Double(args[i + 1])!, my = Double(args[i + 2])!
+        let fonteMove = CGEventSource(stateID: .hidSystemState)
+        postarAbsoluto(CGEvent(mouseEventSource: fonteMove, mouseType: .mouseMoved, mouseCursorPosition: .zero, mouseButton: .left)!, mx, my)
+        i += 3
     case "clickabs":
         let ax = Double(args[i + 1])!, ay = Double(args[i + 2])!
         let fonteAbs = CGEventSource(stateID: .hidSystemState)

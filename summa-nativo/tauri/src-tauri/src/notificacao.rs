@@ -2,9 +2,11 @@
 //! "Summa", corpo de até 200 caracteres numa linha, silenciosa, e só com a
 //! janela fora de foco. No macOS sai pelo `UNUserNotificationCenter` (a
 //! crate `objc2-user-notifications`, já no grafo via wry) e o clique nela
-//! foca a janela (delegate `didReceive`, B.10 — o `on('click')` fiel);
-//! fora do macOS o pedido é recusado com o motivo (DECISÃO B.10-D4: dono
-//! parte final Win/Linux).
+//! foca a janela (delegate `didReceive`, B.10 — o `on('click')` fiel).
+//! Fora do macOS (B.11, B9#5) sai pelo `tauri-plugin-notification`
+//! (toast no Windows, notify-send/dbus no Linux) e o clique no corpo
+//! (`tap`) foca a janela pelo `on_action` do plugin — o mesmo `click`
+//! fiel (`desk-notify-host.cjs:45`).
 
 use tauri::Manager;
 
@@ -34,11 +36,18 @@ pub fn mostrar(app: &tauri::AppHandle, bruto: &str) -> Result<bool, String> {
         eprintln!("[casca-notify] suprimida: janela em foco");
         return Ok(false);
     }
-    entregar(&corpo)
+    entregar(app, &corpo)
+}
+
+/// A via de entrega desta plataforma: a própria no macOS, o plugin
+/// nas outras (B.11, B9#5). Só lida pelo teste nesta plataforma.
+#[allow(dead_code)]
+pub fn via_plugin() -> bool {
+    !cfg!(target_os = "macos")
 }
 
 #[cfg(target_os = "macos")]
-fn entregar(corpo: &str) -> Result<bool, String> {
+fn entregar(_app: &tauri::AppHandle, corpo: &str) -> Result<bool, String> {
     use objc2_foundation::NSString;
     use objc2_user_notifications::{
         UNAuthorizationOptions, UNMutableNotificationContent, UNNotificationRequest, UNTimeIntervalNotificationTrigger,
@@ -78,9 +87,32 @@ fn entregar(corpo: &str) -> Result<bool, String> {
     Ok(true)
 }
 
+/// Entrega pelo plugin de notificação (Windows/Linux): título
+/// "Summa" e o corpo já normalizado, sem som atribuído (o
+/// `silent: true` fiel é o padrão do toast/notify-send sem som).
+/// Compila em todas as plataformas para o `cargo test` do macOS
+/// conferir a chamada; só é chamado fora do macOS. Recusa do centro
+/// de notificações vira `false` logado, como o `catch` fiel que
+/// devolvia `false` (`desk-notify-host.cjs:48`) — nunca erro ao
+/// renderer por uma entrega que o SO não aceitou.
+#[allow(dead_code)]
+fn entregar_plugin(app: &tauri::AppHandle, corpo: &str) -> Result<bool, String> {
+    use tauri_plugin_notification::NotificationExt;
+    match app.notification().builder().title("Summa").body(corpo).show() {
+        Ok(()) => {
+            eprintln!("[casca-notify] entregue ao centro de notificações (plugin)");
+            Ok(true)
+        }
+        Err(erro) => {
+            eprintln!("[casca-notify] entrega recusada pelo plugin: {erro}");
+            Ok(false)
+        }
+    }
+}
+
 #[cfg(not(target_os = "macos"))]
-fn entregar(_corpo: &str) -> Result<bool, String> {
-    Err("notify: plataforma sem entrega nesta etapa; esperado macOS (UNUserNotificationCenter).".to_string())
+fn entregar(app: &tauri::AppHandle, corpo: &str) -> Result<bool, String> {
+    entregar_plugin(app, corpo)
 }
 
 /// O clique na notificação foca a janela (o foco que o `Notification`
@@ -131,9 +163,15 @@ mod foco {
     unsafe impl UNUserNotificationCenterDelegate for DelegateFoco {}
 }
 
-/// Instala o delegate de clique no boot da casca (o centro guarda o delegate
-/// fraco, então o `Retained` vaza de propósito: vive o processo todo).
-/// Fora do macOS não há o que instalar (a entrega já recusa nomeada).
+/// Instala o clique-para-focar no boot da casca. No macOS é o
+/// delegate do `UNUserNotificationCenter` (o centro guarda o delegate
+/// fraco, então o `Retained` vaza de propósito: vive o processo
+/// todo). Fora do macOS é o handler `on_action` do plugin: o clique
+/// no corpo (`tap`) foca a janela; registrar o handler é também o
+/// que faz o plugin esperar a resposta no Windows/Linux. A sonda de
+/// prova `SUMMA_NATIVO_NOTIFICAR_PROVA` agenda uma entrega real pelo
+/// `mostrar` (com `SUMMA_NATIVO_NOTIFICAR_FORCAR=1` ela ignora o
+/// foco) — costura dos harnesses de foto do banner, como a do FORCAR.
 pub fn instalar_foco(app: &tauri::AppHandle) {
     let _ = APP_NOTIFICACAO.set(app.clone());
     #[cfg(target_os = "macos")]
@@ -149,7 +187,34 @@ pub fn instalar_foco(app: &tauri::AppHandle) {
         eprintln!("[casca-notify] delegate de clique instalado");
     }
     #[cfg(not(target_os = "macos"))]
-    let _ = app;
+    {
+        use tauri::Manager;
+        match app.try_state::<tauri_plugin_notification::Notification<tauri::Wry>>() {
+            Some(notificacao) => {
+                let _ = notificacao.on_action(|feita| {
+                    if feita.action_id() == "tap" {
+                        focar_janela_principal();
+                    }
+                });
+                eprintln!("[casca-notify] handler de clique do plugin instalado");
+            }
+            None => eprintln!("[casca-notify] plugin de notificação ausente; clique sem handler"),
+        }
+    }
+    if let Ok(corpo) = std::env::var("SUMMA_NATIVO_NOTIFICAR_PROVA") {
+        if !corpo.trim().is_empty() {
+            let app_prova = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(2500));
+                eprintln!("[casca-notify] prova agendada disparando");
+                match mostrar(&app_prova, &corpo) {
+                    Ok(mostrou) => eprintln!("[casca-notify] prova entregou={mostrou}"),
+                    Err(erro) => eprintln!("[casca-notify] prova recusada: {erro}"),
+                }
+            });
+            eprintln!("[casca-notify] prova agendada para daqui a 2,5 s");
+        }
+    }
 }
 
 /// O `notify` do shim: devolve se mostrou (a regra fiel devolve boolean).
@@ -169,6 +234,12 @@ mod testes_notificacao {
         assert_eq!(corpo_valido("  oi\n\t mundo  ").unwrap(), "oi mundo");
         let longo = "a".repeat(300);
         assert_eq!(corpo_valido(&longo).unwrap().len(), 200);
+    }
+
+    #[test]
+    fn via_de_entrega_eh_a_do_so() {
+        // macOS: UNUserNotificationCenter próprio; resto: plugin.
+        assert_eq!(via_plugin(), !cfg!(target_os = "macos"));
     }
 
     #[test]
