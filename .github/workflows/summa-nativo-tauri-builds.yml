@@ -107,10 +107,31 @@ jobs:
           npm run check
           npm run test:parity
 
-      # Sem bend no runner, o verificador avisa e sai 0 — mesmo
-      # comportamento tolerante do test:proof fiel (core/proof.mjs).
-      - name: Provas Bend (pula sem bend, como no fiel)
+      # Toolchain do Bend pinada pela 1.5.3 (core/toolchain.json):
+      # bun 1.4.2 + bendlang/bend no commit 9e8d7b79…; o CLI é o
+      # próprio bend2/main.ts rodando com bun (sem dependências npm).
+      - name: Bun pinado (toolchain do Bend)
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.2"
+
+      - name: Checkout do bend pinado
+        uses: actions/checkout@v4
+        with:
+          repository: bendlang/bend
+          ref: 9e8d7b7958ebb3bb72464dfb6b6b5f06949fbcad
+          path: .bend-ci
+          fetch-depth: 1
+
+      # No CI o test:proof tem de provar Bend de verdade: REQUIRE_BEND=1
+      # faz a ausência do binário reprovar (localmente segue tolerante,
+      # como o core/proof.mjs fiel). BEND_BIN aponta para o main.ts
+      # pinado, que o verificador roda via bun.
+      - name: Provas Bend (CI exige bend presente)
         working-directory: summa-nativo/tauri
+        env:
+          REQUIRE_BEND: "1"
+          BEND_BIN: ${{ github.workspace }}/.bend-ci/bend2/main.ts
         run: npm run test:proof
 
       - name: Segredos de assinatura presentes?

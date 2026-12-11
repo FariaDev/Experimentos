@@ -67,6 +67,13 @@ test('provas: bend ausente pula com 0, como o proof.mjs fiel', () => {
   assert.match(r.stdout, /bend não encontrado; provas ignoradas/);
 });
 
+test('provas: REQUIRE_BEND=1 reprova quando o bend falta (exigência do CI)', () => {
+  const r = rodar(cenario(), {REQUIRE_BEND: '1'});
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /REQUIRE_BEND=1 mas o bend não foi achado/);
+  assert.match(r.stderr, /bendlang\/bend@9e8d7b79/);
+});
+
 // O bend falso é um script shell: no Windows ele não executa como binário.
 const soNaoWindows = process.platform === 'win32' ? {skip: 'bend falso em shell não roda no Windows'} : {};
 
@@ -79,4 +86,12 @@ test('provas: bend verde sai 0 e bend vermelho atravessa o status', soNaoWindows
   const vermelho = rodar(cenario(), {BEND_BIN: bendFake(3)});
   assert.equal(vermelho.status, 3);
   assert.match(vermelho.stderr, /PROOF\.bend falhou/);
+});
+
+test('provas: BEND_BIN em .ts roda via BUN_BIN (invólucro do CI)', soNaoWindows, () => {
+  const c = cenario();
+  const r = rodar(c, {BEND_BIN: path.join(c.provas, 'bend2', 'main.ts'), BUN_BIN: bendFake(0)});
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /ALL PROOFS CHECK/);
+  assert.match(r.stdout, /test:proof: ok/);
 });

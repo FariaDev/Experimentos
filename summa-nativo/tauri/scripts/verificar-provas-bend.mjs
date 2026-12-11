@@ -8,6 +8,12 @@
         artefato novo sem fonte = prova velha provando nada;
      3. `bend PROOF.bend`: sem bend instalado, avisa e sai 0 (pulo
         tolerante, como no fiel); com bend, sai com o status dele.
+        Exceção do CI: com `REQUIRE_BEND=1` a ausência reprova (o
+        workflow instala a toolchain pinada e tem de provar Bend de
+        verdade). `BEND_BIN` pode apontar para um executável `bend`
+        ou para o `bend2/main.ts` pinado, que roda via `BUN_BIN`
+        (ou `bun` no PATH) — o mesmo invólucro que ~/.bend/bin/bend
+        usa localmente.
    As fontes em `scripts/provas-bend/` são cópia byte a byte de `core/`
    da tag v1.5.3 (PROOF.bend, LAWS.bend, módulos, laws/, proofs/):
    o porte consome só os artefatos gerados, mas a prova é sobre as
@@ -90,12 +96,17 @@ if (semFonte.length) {
   reprovar(`test:proof: artefato(s) carregado(s) sem fonte Bend vendored: ${semFonte.join(', ')} (esperado <módulo>.bend em scripts/provas-bend/ por artefato; re-vendore de core/ da tag nova).`);
 }
 
-const r = spawnSync(process.env.BEND_BIN || 'bend', [PROOF_BEND], {
+const bendBin = process.env.BEND_BIN || 'bend';
+const ehFonteTs = bendBin.endsWith('.ts');
+const r = spawnSync(ehFonteTs ? process.env.BUN_BIN || 'bun' : bendBin, ehFonteTs ? [bendBin, PROOF_BEND] : [PROOF_BEND], {
   // BEND_NO_TELEMETRY=1 desliga a checagem diária do CLI do bend — o portão não fala com a rede (como em core/proof.mjs).
   env: {...process.env, BEND_NO_TELEMETRY: '1'},
   encoding: 'utf8',
 });
 if (r.error?.code === 'ENOENT') {
+  if (process.env.REQUIRE_BEND === '1') {
+    reprovar(`test:proof: REQUIRE_BEND=1 mas o bend não foi achado (binário: ${ehFonteTs ? process.env.BUN_BIN || 'bun' : bendBin}); esperado a toolchain pinada da 1.5.3 (core/toolchain.json: bend 2.0.39 de bendlang/bend@9e8d7b79 via bun 1.4.2; no CI o workflow instala os dois e aponta BEND_BIN para o bend2/main.ts).`);
+  }
   console.log('bend não encontrado; provas ignoradas (instale: https://bend-lang.com)');
   process.exit(0);
 }
