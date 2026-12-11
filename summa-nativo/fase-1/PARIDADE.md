@@ -465,7 +465,7 @@ são trabalho da B.11:
   prova e itens sintéticos — segue pendente. Volta a `[~]` pela
   revisão do Duet de 12:30 UTC: a tela de confirmação é visível e
   não tem par do lado fiel; aguarda o julgamento da DECISÃO nº 12.
-  Fatia 7 da B.11 (branch isolada, sem merge): o par fiel foi produzido
+  Fatia 7 da B.11 (mesclada em 817d141): o par fiel foi produzido
   dirigindo o diálogo nativo por gestos (foto + clique duplo mirado por
   pixels na folha "Ir para a pasta" + clique no Open) —
   `153-b11f7-confirmacao-{claro,escuro}.png` (as fotos do diálogo

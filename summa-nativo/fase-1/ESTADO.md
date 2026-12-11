@@ -1,6 +1,6 @@
 # ESTADO — summa-nativo fase 1 (retomada rápida)
 
-Atualizado em 2026-12-11 ~11:40 BRT pelo orquestrador. Um contexto novo
+Atualizado em 2026-12-11 ~11:42 BRT pelo orquestrador. Um contexto novo
 retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
 ## Onde estamos
@@ -157,10 +157,27 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
   Suíte do orquestrador no merge: npm test 176/176, cargo test
   75/0/1, bundle assinado (.app 21,58 MiB, dmg 9,87 MiB),
   test:janela 8/8 em 38,0 s, test:atualizador 3/3 (artefatos
-  reconstruídos). Contagens gerais: 46 [x], 14 [~], 0 [ ].
-  Próximo passo: tentativa do par da confirmação do lado fiel
-  (DECISÃO nº 12) por outro caminho; o restante dos [~] é
-  verificação final em máquina do Lucas/outra máquina.
+  reconstruídos). Contagens gerais com a revisão de 14:25 UTC:
+  44 [x], 16 [~], 0 [ ] (B8#9 e sidechat voltaram a [~]).
+- B.11 fatia 7 (DECISÃO nº 12, par fiel da confirmação): MESCLADA
+  (9e68891+23c7fa1, merge 817d141): par fiel `153-b11f7-confirmacao-
+  {claro,escuro}.png` produzido dirigindo o diálogo nativo da 1.5.3
+  isolada por gestos até a folha de confirmação (livro sintético
+  "importado-teste", 3 seções); lado do porte revalidado sem
+  recaptura (diff vazio nos arquivos do diálogo desde fdfe526).
+  Fotos do diálogo nativo que mostravam a pasta Downloads real
+  foram refeitas limpas: histórico da branch refeito sem esses
+  PNGs (reset para e85714e e recommit em 2 commits; recaptura na
+  pasta sintética falhou — folha "Ir para a pasta" não confirma
+  com caminho de pasta). B7#2 segue `[~]`: evidência pronta,
+  aguarda julgamento da nº 12 pelo Duet. Suíte do orquestrador no
+  merge: npm test 176/176, cargo test 75/0/1, bundle assinado
+  (.app 21,58 MiB, dmg 9,87 MiB = 10.344.697 B), test:janela 8/8
+  em 38,2 s, test:atualizador 3/3 (artefatos 0.1.0/0.1.1
+  reconstruídos pela trava e apagados na limpeza). Contagens:
+  44 [x], 16 [~], 0 [ ] (sem mudança de marca nesta fatia).
+  Próximo passo: fatia 8 (chip OpenCode + pino; costuras inertes;
+  caminho de produção nº 16).
 - Revisão do Duet de 14:25 UTC (fatia 7 em andamento, sem parar):
   fatias 5 e 6 aceitas; CI só vale no resultado terminal do run.
   Ordem depois da fatia 7: fatia 8 = chip "OpenCode" no lateral +
