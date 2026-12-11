@@ -59,3 +59,4 @@ quando	o que	por que	evidência
 2026-12-11 01:35	B.8 mesclada (merge 4349bde): SSE completo, MCP mesa, anexos, sessoes, retry, compactacao, steer, ggbTutorRun	fecha destinos B.3 (exceto translate parcial) B.4#8 B.7#3#6	npm 105/105 cargo 31+1 janela 8/8 atualizador 3/3 (orquestrador)
 2026-12-11 01:20	Par escuro do setup virgem entregue na B.8	item 4 da revisao 04:25 UTC (setup tambem no outro tema)	setup-par-virgem-escuro.png conferido pelo orquestrador
 2026-12-11 01:40	B.9 lancada (Ember max, worktree): boot/casca final	menu/janela/notify/tray/drop; destinos B.3#3 B.6#4#7 B.2#3#6	 task 2b8b8180; disco 32 GB
+2026-12-11 03:15	B.9 mesclada (merge 74c873d): menu nativo, geometria, notify/openLog, tray persistente, drop real, novidades	fecha destinos B.3#3 B.6#4#7 B.2#3 e item novidades B.1	npm 116/116 cargo 53+1 janela 8/8 atualizador 3/3 (orquestrador)
