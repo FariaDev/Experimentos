@@ -772,22 +772,37 @@ são trabalho da B.11:
   `state.core` (`tauri/casca-real/estado-shim.mjs`); a regressão é o
   diferencial do tear (`tauri/tests/tear-estado.test.mjs`, 0
   divergências contra `oldSave`/`oldLoad` fiéis) e fecha o item.
-- Nº 3 da fatia 17 — espaços livres/material PDF — **[~]** (resposta
-  do Duet 18:30 UTC, aceita com condição): o porte não tem host de
-  espaços livres — `wireBootHosts` nunca é chamado e nenhum shim
-  importa `freeworkspaces.core` (prova de ausência na fatia 18); a aba
-  Livre existe só no renderer byte-fiel (caminho morto no porte) e o
-  campo `free: {}` do estado sintético não tem implementação atrás.
-  Implementação dos espaços livres é fatia própria. Dono: fatia 19.
+- Nº 3 da fatia 17 — espaços livres — **[x]** (fatia 19): a aba
+  Livre é funcional no porte — loja de sessões livres em
+  `estado.json` (o campo `free:{}` implementado), importação de
+  PDF para a área gerenciada (comandos Rust
+  `casca_free_material_*`) e boot direto por
+  `SUMMA_NATIVO_CASCA_LIVRE=1`; par 1.5.3 isolada × porte nos dois
+  temas em `tauri/capturas-prova-b11f19/` (diferenças nomeadas no
+  RESULTADO: rótulo `Conversa 1` do cabeçalho do tutor e selo
+  `Caderno 1` da semente). Provas: `tests/casca-b11-fatia19.test.mjs`
+  (26 testes) + caso de janela `casca-livre`. Ver
+  `tauri/RESULTADO-B11-FATIA19.md` (DECISÕES D1/D4).
+  - Material gerado pelo tutor e promoção a matéria — **[~]**:
+    `freeSaveMaterial`/`courseSaveMaterial` e
+    `freePromote`/`freeAddMaterial` validam como o fiel e recusam
+    com código nomeado (DECISÃO D2: sem `printToPDF` no WKWebView;
+    DECISÃO D3: a transação de promoção opera sobre cursos reais,
+    fora do curso sintético único do porte). Dono: fatia do
+    material PDF/promotion.
 - Nº 4 da fatia 17 — `verify:flow` × `test:janela` — **[~]** (resposta
   do Duet 18:30 UTC, aceita se equivalente): o `test:janela` cobre os
-  temas claro/escuro e cobre parcial chat (`chat-formulas`; o fluxo
-  fiel afirma o texto exato da resposta) e livros (leitor por PDF
-  semeado via env, sem o gesto de importação). Sem caso no harness:
+  temas claro/escuro, parcial chat (`chat-formulas`; o fluxo fiel
+  afirma o texto exato da resposta) e livros (leitor por PDF semeado
+  via env, sem o gesto de importação). A fatia 19 somou os casos de
+  boot da casca `casca-livre`/`casca-curso` (linha REAL do boot +
+  pixel, rodados verdes) e a tabela passo a passo dos 8 fluxos em
+  `tauri/RESULTADO-B11-FATIA19.md` §3. Sem caso no harness seguem:
   primeira-abertura, configuracoes, modelo-recusado, conta-recusada,
-  erro-generico e compactacao-falha — hoje cobertos por testes npm e
-  capturas das fatias 1/6/8/B.6, não pelo `test:janela`. Casos novos
-  no harness na fatia 19. Dono: fatia 19.
+  erro-generico e compactacao-falha — cobertos parcialmente por
+  testes npm e capturas das fatias 1/6/8/B.6 e da fatia 16, não pelo
+  `test:janela` (sem driver de gestos no macOS). Dono: harness de
+  janela (driver macOS).
 
 Respostas do Duet às 28 (B.7/B.8/B.9): não-visíveis aceitas (B7#1,
 #3, #6, #7, #8; B8#1, #2, #5, #7, #8; B9#1, #4, #6, #7, #9). B7#5
