@@ -116,6 +116,13 @@ resto 58).
   o botão do pino some na janela solta (DECISÃO nº 25; correção
   na fatia seguinte, com par), e faltam o comando de stat do
   `mtime` do `.xopp` (nº 27) e a recusa `roundsLocked` (nº 28).
+  Fatia 8 da B.11: chip e pino provados nos dois lados com sondas
+  de DOM e pares novos nos dois temas (sementes alinhadas:
+  `pdfSplit` 0.5 dos dois lados, cabeçalho do lateral com 400 px;
+  o pino segue a flag persistida na janela solta do porte pelo
+  shim, com clique real no item "sempre por cima" dos dois lados;
+  `tauri/capturas/*b11f8*.png`, `RESULTADO-B11-FATIA8.md`). O item
+  SEGUE `[~]`: nº 27 e nº 28 são da fatia 10.
 
 ## GeoGebra (parte GeoGebra)
 
