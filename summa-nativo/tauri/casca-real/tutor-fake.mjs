@@ -690,6 +690,42 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
 }
 
 /**
+ * Os textos do assistente numa carga de `GET /message`, na ordem em que
+ * aparecem. Lê os dois formatos: o do serve real (`info.role` +
+ * `parts[]`) e o do fake (`type` + `content[]`, o mesmo que
+ * `converterHistoricoTutor` consome). A coleta (`coletarTextoTutor` do
+ * shim) pede a ordem ascendente padrão e fica com o último — o mais novo.
+ * @param {unknown} carga resposta do tutor
+ * @returns {string[]}
+ */
+export function textosDoAssistente(carga) {
+  /** @type {string[]} */
+  const achados = [];
+  /** @param {unknown} valor @param {string} papel */
+  const visitar = (valor, papel) => {
+    if (Array.isArray(valor)) { valor.forEach((item) => visitar(item, papel)); return; }
+    if (!ehObjeto(valor)) return;
+    const info = ehObjeto(valor.info) ? valor.info : null;
+    const tipo = typeof valor.type === 'string' ? valor.type : '';
+    const papelAqui = (typeof info?.role === 'string' && info.role) || (typeof valor.role === 'string' && valor.role)
+      || (tipo === 'assistant' || tipo === 'user' ? tipo : papel);
+    for (const lista of [valor.parts, valor.content]) {
+      if (!Array.isArray(lista)) continue;
+      for (const parte of lista) {
+        if (ehObjeto(parte) && parte.type === 'text' && typeof parte.text === 'string' && papelAqui === 'assistant') {
+          achados.push(parte.text);
+        }
+      }
+    }
+    /* A peça `text` já entrou pela lista; contá-la de novo duplicaria. */
+    if (typeof valor.text === 'string' && papelAqui === 'assistant' && tipo !== 'text') achados.push(valor.text);
+    for (const sub of Object.values(valor)) visitar(sub, papelAqui);
+  };
+  visitar(carga, '');
+  return achados;
+}
+
+/**
  * O histórico do servidor nas mensagens do renderer (`historyTurns` do host
  * real, no formato que o fake grava): cada mensagem vira uma bolha; a peça
  * de ferramenta do servidor (`type:'tool'`) vira `toolCall` com resultado;
