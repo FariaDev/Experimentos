@@ -27,16 +27,15 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
     real nos formatos, turno streaming contra fake determinístico no
     protocolo opencode real, lado a lado igual, 17 DECISÃOs no
     RESULTADO-B3.md. Regressão do agente 32/32+7/7+8/8+3/3.
-  - B.4 GeoGebra sobre a casca: a lançar (quadro real + offline
-    mesa-ggb:// + snapshot).
+  - B.4 GeoGebra: MESCLADA (c647983 + capturas 6280b90, merge 66bc087):
+    aba real web+offline mesa-ggb:// (pack 5.4.938.0, URL 1.5.3 da 404),
+    comandos A/B/reta e snapshot/restore provados lado a lado; 9
+    DECISÃOs no RESULTADO-B4.md. Regressão do agente 48/48+11/11+8/8+3/3.
+  - B.5 Conferir: a lançar (captura da janela do Xournal++).
 
 ## Subagente ativo
 
-- B.4 (GeoGebra): task `3c0130ff-b316-4c10-9937-5eda28d402db`,
-  worktree `/Users/would/.t3/worktrees/Experimentos/t3-967ab271-48ca15fc980cccc0`,
-  branch `t3/967ab271`, a partir de `47ce62b`. Escopo: aba GeoGebra da
-  casca com a Suíte real, um comando de construção exercitado, offline
-  `mesa-ggb://` se viável, capturas lado a lado, RESULTADO-B4.md.
+- (nenhum neste instante; B.5 é lançado logo após o MARCO da B.4.)
 
 ## Próximos passos (Etapa B, na ordem do inventário)
 
