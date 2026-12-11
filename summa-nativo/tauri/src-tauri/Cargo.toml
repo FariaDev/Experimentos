@@ -29,6 +29,11 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri-plugin-updater = { version = "2", optional = true }
 tauri-plugin-dialog = "2.9.0"
+# arXiv (B.11 fatia 3): download do PDF e título do paper em Rust, como o
+# host Electron fazia em Node. Mesmo grafo do updater (rustls sem provedor
+# embutido; o provedor ring é instalado pelo comando, igual ao updater.rs).
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "stream", "charset"] }
+rustls = { version = "0.23", features = ["ring"] }
 
 # Conferir (B.5): ScreenCaptureKit/WindowServer pelo objc2 já transitivo
 # do wry/tao (mesmas versões do Cargo.lock, sem crate nova de captura).

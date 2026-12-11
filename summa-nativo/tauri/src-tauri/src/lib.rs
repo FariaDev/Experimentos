@@ -410,6 +410,154 @@ fn ler_pdf(caminho: String) -> Result<String, String> {
     Ok(base64_codificar(&bytes))
 }
 
+/// Resultado do download do arXiv: PDF em base64 e título do paper (ou None).
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ArxivBaixado {
+    pdf_base64: String,
+    titulo: Option<String>,
+}
+
+const ARXIV_LIMITE_BYTES: usize = 100 * 1024 * 1024;
+
+/// O id já passou pelo `idDoArxiv` do shim; aqui se confere o charset dos dois
+/// formatos (novo e antigo) para a URL nascer só desta base com este id.
+fn id_arxiv_valido(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 40
+        && !id.contains("..")
+        && id.chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | ':' | '/' | '-'))
+}
+
+/// Percent-encoding mínimo para o id na query da API (o `encodeURIComponent`
+/// fiel): não-reservados ficam, o resto vira %XX.
+fn codificar_id_query(id: &str) -> String {
+    let mut saida = String::with_capacity(id.len());
+    for c in id.chars() {
+        if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '~') {
+            saida.push(c);
+        } else {
+            for byte in c.to_string().as_bytes() {
+                saida.push_str(&format!("%{byte:02X}"));
+            }
+        }
+    }
+    saida
+}
+
+/// Desescapa o XML na ordem fiel (`desescapar` de arxiv.cjs), `&amp;` por último.
+fn desescapar_xml(s: &str) -> String {
+    s.replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&apos;", "'")
+        .replace("&amp;", "&")
+}
+
+/// Título do paper pela resposta da API: o primeiro `<title>` depois do
+/// primeiro `<entry>` (o do feed vem antes e não é o do artigo).
+fn extrair_titulo_arxiv(xml: &str) -> Option<String> {
+    let depois = &xml[xml.find("<entry>")?..];
+    let inicio = depois.find("<title>")? + "<title>".len();
+    let fim = depois[inicio..].find("</title>")? + inicio;
+    let titulo: String = desescapar_xml(&depois[inicio..fim])
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    if titulo.is_empty() || titulo == "Error" {
+        None
+    } else {
+        Some(titulo.chars().take(200).collect())
+    }
+}
+
+/// Bases do arXiv: `SUMMA_NATIVO_ARXIV_BASE` (costura de prova local, como o
+/// `DESK_ARXIV_BASE` fiel) vale para os dois endpoints; sem ela, produção.
+fn bases_arxiv() -> (String, String) {
+    match std::env::var("SUMMA_NATIVO_ARXIV_BASE") {
+        Ok(base) if !base.trim().is_empty() => {
+            let base = base.trim().trim_end_matches('/').to_string();
+            (base.clone(), base)
+        }
+        _ => (
+            "https://arxiv.org".to_string(),
+            "https://export.arxiv.org".to_string(),
+        ),
+    }
+}
+
+fn garantir_provedor_rustls() {
+    static PROVEDOR: std::sync::Once = std::sync::Once::new();
+    PROVEDOR.call_once(|| {
+        if rustls::crypto::CryptoProvider::get_default().is_none() {
+            let _ = rustls::crypto::ring::default_provider().install_default();
+        }
+    });
+}
+
+/// Baixa o PDF do paper e o título pela API (porta de `baixarArxiv` +
+/// `tituloArxiv`): recusa HTTP de erro, mais de 100 MB e resposta que não é
+/// PDF, com os mesmos erros nomeados do host fiel.
+#[tauri::command]
+async fn casca_arxiv_baixar(id: String) -> Result<ArxivBaixado, String> {
+    if !id_arxiv_valido(&id) {
+        return Err(format!(
+            "casca_arxiv_baixar: recebido id {id:?}; esperado identificador de arXiv (ex.: 1706.03762)."
+        ));
+    }
+    garantir_provedor_rustls();
+    let (pdf_base, api_base) = bases_arxiv();
+    let cliente = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(120))
+        .user_agent("Summa")
+        .build()
+        .map_err(|erro| format!("arxiv: {erro}"))?;
+    let mut resposta = cliente
+        .get(format!("{pdf_base}/pdf/{id}"))
+        .send()
+        .await
+        .map_err(|erro| format!("arxiv: {erro}"))?;
+    if !resposta.status().is_success() {
+        return Err(format!("arxiv: HTTP {}", resposta.status().as_u16()));
+    }
+    let mut partes: Vec<u8> = Vec::new();
+    let mut total: usize = 0;
+    while let Some(parte) = resposta.chunk().await.map_err(|erro| format!("arxiv: {erro}"))? {
+        total += parte.len();
+        if total > ARXIV_LIMITE_BYTES {
+            return Err("arxiv: PDF grande demais".to_string());
+        }
+        partes.extend_from_slice(&parte);
+    }
+    if !partes.starts_with(b"%PDF-") {
+        return Err("arxiv: a resposta não é um PDF".to_string());
+    }
+    let titulo = async {
+        let resposta = cliente
+            .get(format!(
+                "{}/api/query?id_list={}",
+                api_base,
+                codificar_id_query(&id)
+            ))
+            .timeout(std::time::Duration::from_secs(10))
+            .send()
+            .await
+            .ok()?;
+        if !resposta.status().is_success() {
+            return None;
+        }
+        let xml = resposta.text().await.ok()?;
+        extrair_titulo_arxiv(&xml)
+    }
+    .await;
+    Ok(ArxivBaixado {
+        pdf_base64: base64_codificar(&partes),
+        titulo,
+    })
+}
+
 const EVENTOS_MEDICAO: [&str; 3] = ["primeira_pintura", "primeira_pagina_pdf", "rolagem_fim"];
 
 /// Imprime no stdout uma linha JSON do contrato de medição:
@@ -853,6 +1001,7 @@ pub fn run() {
             casca_config,
             casca_gravar_estado,
             casca_abrir_pdf,
+            casca_arxiv_baixar,
             casca_rotulos_get,
             casca_rotulos_save,
             ggb::casca_ggb_guardados_ler,
@@ -956,6 +1105,80 @@ mod test_base64 {
         let codificado = base64_codificar(&bytes);
         assert_eq!(codificado.len(), bytes.len().div_ceil(3) * 4);
         assert!(codificado.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'/' || b == b'='));
+    }
+}
+
+#[cfg(test)]
+mod test_arxiv {
+    use super::{casca_arxiv_baixar, codificar_id_query, extrair_titulo_arxiv, id_arxiv_valido};
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
+    #[test]
+    fn ids_novos_e_antigos_passam() {
+        assert!(id_arxiv_valido("1706.03762"));
+        assert!(id_arxiv_valido("2401.00001v2"));
+        assert!(id_arxiv_valido("cs/0501001"));
+        assert!(id_arxiv_valido("math.GT/0309136"));
+    }
+
+    #[test]
+    fn ids_com_traversal_ou_espaco_recusam() {
+        assert!(!id_arxiv_valido(""));
+        assert!(!id_arxiv_valido("../etc/passwd"));
+        assert!(!id_arxiv_valido("2401.00001/../../x"));
+        assert!(!id_arxiv_valido("2401.00001?url=mal"));
+        assert!(!id_arxiv_valido("2401 00001"));
+    }
+
+    #[test]
+    fn titulo_vem_da_entry_nao_do_feed() {
+        let xml = "<feed><title>arXiv.org submissions</title><entry><title>Attention   Is\nAll You Need</title></entry></feed>";
+        assert_eq!(extrair_titulo_arxiv(xml).as_deref(), Some("Attention Is All You Need"));
+    }
+
+    #[test]
+    fn titulo_desescapa_xml_e_recusa_error() {
+        let xml = "<entry><title>Redes &amp;lt; profundas &amp; mais</title></entry>";
+        assert_eq!(extrair_titulo_arxiv(xml).as_deref(), Some("Redes &lt; profundas & mais"));
+        assert_eq!(extrair_titulo_arxiv("<entry><title>Error</title></entry>"), None);
+        assert_eq!(extrair_titulo_arxiv("<feed><title>so feed</title></feed>"), None);
+    }
+
+    #[test]
+    fn query_codifica_barra_do_id_antigo() {
+        assert_eq!(codificar_id_query("cs/0501001"), "cs%2F0501001");
+        assert_eq!(codificar_id_query("1706.03762"), "1706.03762");
+    }
+
+    /// Fixture HTTP local (sem rede externa): serve o PDF sintético em
+    /// `/pdf/<id>` e o XML da API em `/api/query`, como o arXiv real.
+    #[test]
+    fn baixa_pdf_e_titulo_da_fixture_local() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind da fixture");
+        let porta = listener.local_addr().expect("porta da fixture").port();
+        let servidor = std::thread::spawn(move || {
+            for _ in 0..2 {
+                let (mut fluxo, _) = listener.accept().expect("aceitar fixture");
+                let mut pedido = [0u8; 4096];
+                let lidos = fluxo.read(&mut pedido).expect("ler pedido da fixture");
+                let texto = String::from_utf8_lossy(&pedido[..lidos]);
+                let (cabeca, corpo) = if texto.starts_with("GET /pdf/") {
+                    ("HTTP/1.1 200 OK\r\nContent-Type: application/pdf\r\n", "%PDF-1.4 fixture-sintetica".to_string())
+                } else {
+                    ("HTTP/1.1 200 OK\r\nContent-Type: application/atom+xml\r\n", "<feed><title>feed</title><entry><title>Titulo Da Fixture</title></entry></feed>".to_string())
+                };
+                let resposta = format!("{cabeca}Content-Length: {}\r\nConnection: close\r\n\r\n{corpo}", corpo.len());
+                fluxo.write_all(resposta.as_bytes()).expect("responder fixture");
+            }
+        });
+        std::env::set_var("SUMMA_NATIVO_ARXIV_BASE", format!("http://127.0.0.1:{porta}"));
+        let resultado = tauri::async_runtime::block_on(casca_arxiv_baixar("2401.00001".to_string()));
+        std::env::remove_var("SUMMA_NATIVO_ARXIV_BASE");
+        servidor.join().expect("fixture terminou");
+        let baixado = resultado.expect("download da fixture");
+        assert_eq!(baixado.titulo.as_deref(), Some("Titulo Da Fixture"));
+        assert!(baixado.pdf_base64.starts_with("JVBERi0"), "base64 do PDF: {}", &baixado.pdf_base64[..12.min(baixado.pdf_base64.len())]);
     }
 }
 

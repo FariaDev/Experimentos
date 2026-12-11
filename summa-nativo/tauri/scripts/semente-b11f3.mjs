@@ -1,0 +1,56 @@
+// @ts-check
+/* Semente B7a da B.11 fatia 3: o MESMO par review.json + review-schedule.json
+   dos dois lados (porte e 1.5.3), com ids sha1(keySource(...)) do núcleo
+   gerado e dues relativos a HOJE no dia local dos dois motores (mesma
+   convenção de `dayNumber`): 2 vencendo (um atrasado, um de hoje), 2 futuros.
+   Importado pelos dois scripts de captura para os arquivos serem idênticos. */
+import {createHash} from 'node:crypto';
+import {mkdirSync, writeFileSync} from 'node:fs';
+import path from 'node:path';
+
+import reviewschedule from '../casca-real/src/generated/reviewschedule.core.js';
+import studystats from '../casca-real/src/generated/studystats.core.js';
+
+export const CURSO_ID = 'curso-b1';
+
+/** O dia local como os dois motores calculam (`localDay` fiel). */
+export function diaLocalDe(segundos) {
+  const off = new Date().getTimezoneOffset();
+  return Number(studystats.dayNumber(Math.floor(segundos), Math.abs(off), off > 0));
+}
+
+/** @returns {{reviewStore: object, scheduleStore: object, vencendoHoje: number, hoje: number}} */
+export function sementeRevisao() {
+  const hoje = diaLocalDe(Date.now() / 1000);
+  const defs = [
+    {question: 'O que o teorema garante?', due: hoje - 1},
+    {question: 'Qual é a derivada de x^2?', due: hoje},
+    {question: 'Quando uma matriz é diagonalizável?', due: hoje + 1},
+    {question: 'O que é uma série convergente?', due: hoje + 3},
+  ];
+  const reviewItens = defs.map((d) => ({
+    question: d.question, attempt: '', difficulty: '',
+    ref: {name: 'sintetico.pdf', page: 2, path: ''},
+  }));
+  const agendaItens = defs.map((d, i) => ({
+    ...reviewItens[i],
+    id: createHash('sha1')
+      .update(String(reviewschedule.keySource(d.question, 'sintetico.pdf', 2, '', '')))
+      .digest('hex').slice(0, 16),
+    active: true, createdAt: 0, due: d.due, interval: 1, reps: 1, lapses: 0,
+    lastResult: null, history: [],
+  }));
+  return {
+    reviewStore: {[CURSO_ID]: reviewItens},
+    scheduleStore: {version: 1, courses: {[CURSO_ID]: {items: agendaItens}}},
+    vencendoHoje: 2,
+    hoje,
+  };
+}
+
+/** Grava review.json/review-schedule.json em `dir` (cria a pasta). */
+export function escreverSementeRevisao(dir, semente) {
+  mkdirSync(dir, {recursive: true});
+  writeFileSync(path.join(dir, 'review.json'), JSON.stringify(semente.reviewStore, null, 1) + '\n');
+  writeFileSync(path.join(dir, 'review-schedule.json'), JSON.stringify(semente.scheduleStore, null, 1) + '\n');
+}

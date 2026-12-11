@@ -788,6 +788,8 @@ function obterLivrosB7() {
     enviarTextoTutor: async (turno) => coletarTextoTutor(String(turno?.text || turno?.texto || '')),
     pararTutor: async () => { registrarChamada('livrosTutorParar', 'fake B.3 sem cancelamento de turno'); },
     emitirTutorLivro: (id, estado) => dispararOuvintes('onLivrosTutor', {id, estado}),
+    indexar: async (bytes, progresso) => ajudantes.indexarLivro(bytes, progresso),
+    emitirProgressoLivros: (progresso) => dispararOuvintes('onLivrosProgresso', progresso),
     escolherPdf: async () => {
       try { return await invoke('casca_abrir_pdf'); } catch { return null; }
     },

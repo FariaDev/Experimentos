@@ -368,10 +368,12 @@ Regra (b) do Duet: item só sai de `[~]` para `[x]` quando provado.
 - **Busca no vault real** (B7#5): aceita só no experimento (regra de
   isolamento); a produção busca no vault real do usuário — dono =
   **transferência** (revisão do Duet 08:25 UTC).
-- **"Vencendo hoje" visual** (B7a): fonte e identidade fiéis provadas
-  por teste na B.10; falta o par lado a lado 1.5.3 × porte com os
-  mesmos dados mostrando o mesmo número, nos dois temas — dono =
-  **testes/B.11**.
+- **"Vencendo hoje" visual** (B7a): **fechado pela fatia 3 da
+  B.11** — mesma semente sintética dos dois lados (`study.json` +
+  `review-schedule.json`) e o mesmo número nos dois temas dos dois
+  lados: badge "Caderno 2" e fila "Para hoje 1 de 2" (pares
+  `153-b11f3-caderno-*` × `casca-b11f3-caderno-*` em
+  `tauri/capturas/`; RESULTADO-B11-FATIA3).
 - **Erros do Conferir em en** (B.5 nº 7): **fechado pela B.10** — os
   quatro textos do catálogo (`err.capture.*`, `err.conferir.*`) com
   par EN fiel selecionado pelo `uiLanguage`, testes Rust e JS nos
@@ -387,11 +389,36 @@ merge. Contagens após os ajustes desta revisão: **38 `[x]`, 10
 viraram `[~]` dono Lucas). Visíveis NÃO aceitas como diferença —
 são trabalho da B.11:
 
-- B7#2 indexação de PDF arbitrário/arXiv (hoje erro nomeado do
-  diálogo real); B7#4 captura da página da prova e itens sintéticos;
-  B7a "vencendo hoje" sem par visual com os mesmos dados (fonte e
-  identidade provadas por teste na B.10; falta o par 1.5.3 × porte
-  nos dois temas) — dono: testes/B.11.
+- B7#2 indexação de PDF arbitrário/arXiv — **[x]** (fatia 3 da
+  B.11): o caminho fiel inteiro no porte — diálogo real → cópia →
+  índice (`montarIndice` + pdf.js/canvas no próprio documento) →
+  confirmação/publicação, com dedupe por sha256 e os estados
+  `ocupado`/`cancelado` fiéis; arXiv baixa em Rust
+  (`casca_arxiv_baixar`, teto de 100 MB, conferência `%PDF-`, erros
+  fiéis) provado com fixture HTTP local — a rede real nunca foi
+  exercitada. Prova: `tests/casca-b11-fatia3.test.mjs` (PDF
+  sintético de 3 páginas entra, é indexado e o texto
+  `termoBuscavelZebra` aparece na busca do corpus) + testes Rust do
+  arXiv com servidor loopback. Par visual da estante nos dois temas
+  (`153-b11f3-estante-*` × `casca-b11f3-estante-depois-*`): o livro
+  importado e indexado pelo porte aparece na 1.5.3 com a mesma capa
+  (raster da página 1). O par da tela de confirmação da 1.5.3 não
+  foi produzido (o diálogo nativo do Electron não é dirigível na
+  prova isolada) — DECISÃO B.11 nº 12. B7#4 captura da página da
+  prova e itens sintéticos — segue pendente.
+- B7a "vencendo hoje" — **[x]** (fatia 3 da B.11): mesma semente
+  sintética dos dois lados (vencimentos −1/0/+1/+3 dias contra
+  hoje, `scripts/semente-b11f3.mjs`); 1.5.3 isolada e porte mostram
+  o **mesmo número** nos dois temas — badge "Caderno 2", aba
+  "Revisão 2", fila "Para hoje 1 de 2" com os mesmos dois itens
+  vencidos (teorema atrasado, derivada de hoje) e os próximos
+  "amanhã"/"em 3 dias" (pares `153-b11f3-caderno-*` ×
+  `casca-b11f3-caderno-*`); `studyReviewToday` da 1.5.3 devolveu
+  `due=2` sobre a mesma semente. A divergência da B.7 era do porte
+  (identidade/vencimento), corrigida com a migração legada fiel
+  (`sha1(legacyKeySource)` + merge de histórico de
+  `review-schedule-identity.cjs`) e `due`=hoje em item novo — a
+  semente nunca foi ajustada para esconder divergência.
 - B8#3 injeção de imagens do `tool_end` pelo serviço — **[x]**
   (RESULTADO-B11-CHAT, adendo): o tradutor marca o `tool_end` com o
   `source` sintetizado (espelho do `markedImagesOf` fiel) e o histórico

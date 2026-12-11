@@ -562,7 +562,7 @@ function criarMetodosEstudo(deps) {
       name: nome || (typeof nomePadrao === 'string' ? nomePadrao.trim().slice(0, Number(reviewCore.maxName())) : ''),
       page: Number.isSafeInteger(ref.page) && ref.page > 0 ? Math.floor(ref.page) : 0,
       path: typeof ref.path === 'string' ? ref.path.trim().slice(0, Number(reviewCore.maxPath())) : '',
-      ...(typeof ref.exercise === 'string' && ref.exercise.trim() ? {exercise: ref.exercise.trim().slice(0, 80)} : {}),
+      ...(typeof ref.exercise === 'string' && ref.exercise.trim() ? {exercise: ref.exercise.trim().slice(0, 40)} : {}),
       ...(refState ? {refState} : {}),
     };
   }
@@ -616,11 +616,61 @@ function criarMetodosEstudo(deps) {
     return item;
   }
 
+  /* Migração de identidade legada (porta de `migrateItems`/`mergeHistory` de
+     review-schedule-identity.cjs): id antigo = sha1(legacyKeySource) quando
+     algum campo da chave contém '|'; migrado para o estável, o histórico do
+     legado se funde no item atual em vez de nascer um item novo vencendo hoje. */
+  function replayGradeAgenda(item, log) {
+    const result = registroResultado(log.result);
+    if (!result) return;
+    const proximo = scheduleCore.stateAfter(wholeNat(log.day), paraCoreState(item), result);
+    item.interval = Number(proximo.interval);
+    item.reps = Number(proximo.reps);
+    item.lapses = Number(proximo.lapses);
+    item.due = Number(proximo.due);
+    item.lastResult = String(scheduleCore.resultTag(result));
+  }
+
+  function mesclarHistoricoAgenda(current, legacy) {
+    const cap = Number(scheduleCore.historyCap());
+    const latestAt = current.history[0]?.at ?? 0;
+    const logs = [...current.history, ...legacy.history];
+    const history = [...new Map(logs.map((log) => [JSON.stringify(log), log])).values()];
+    history.sort((a, b) => b.at - a.at);
+    for (const log of history.filter((entry) => entry.at > latestAt).reverse()) replayGradeAgenda(current, log);
+    if (legacy.history.length === cap && legacy.history.at(-1).at > latestAt) {
+      current.interval = Math.max(current.interval, legacy.interval);
+      current.due = Math.max(current.due, legacy.due);
+      current.reps = Math.max(current.reps, legacy.reps);
+    }
+    current.lapses = Math.max(current.lapses, legacy.lapses);
+    current.history = history.slice(0, cap);
+  }
+
   function migrarItensAgenda(items) {
+    const porId = new Map(items.map((item) => [item.id, item]));
     const vistos = new Set();
     const out = [];
     for (const item of items) {
-      if (!item || vistos.has(item.id)) continue;
+      if (!item) continue;
+      const campos = [item.question, item.ref.name, item.ref.path, item.ref.exercise || ''];
+      if (campos.some((v) => typeof v === 'string' && v.includes('|'))
+        && typeof scheduleCore.legacyKeySource === 'function') {
+        const estavel = estavelId(item);
+        const legado = sha1Hex(String(scheduleCore.legacyKeySource(
+          item.question, item.ref.name, Number(item.ref.page) || 0,
+          item.ref.path, item.ref.exercise || '',
+        ))).slice(0, 16);
+        if (estavel !== item.id && item.id === legado) {
+          const current = porId.get(estavel);
+          if (current && current !== item) {
+            mesclarHistoricoAgenda(current, item);
+            continue;
+          }
+          item.id = estavel;
+        }
+      }
+      if (vistos.has(item.id)) continue;
       vistos.add(item.id);
       out.push(item);
     }
@@ -685,11 +735,14 @@ function criarMetodosEstudo(deps) {
       if (!base) continue;
       const existente = porId.get(base.id);
       const refState = base.ref.refState || existente?.ref.refState || 'ok';
+      /* Item novo nasce vencendo hoje (`itemFromChecklist` fiel), não com
+         due 0: due 0 também vence, mas ordena antes dos itens de hoje na
+         fila e diverge do arquivo que a 1.5.3 grava para o mesmo item. */
       proximos.push({...base, ref: {...base.ref, refState}, ...(existente ? {
         active: existente.active, createdAt: existente.createdAt, due: existente.due,
         interval: existente.interval, reps: existente.reps, lapses: existente.lapses,
         lastResult: existente.lastResult, history: existente.history,
-      } : {})});
+      } : {due: diaLocalDe(agora())})});
     }
     const vivos = new Set(proximos.map((one) => one.id));
     for (const antiga of atuais) {
@@ -784,7 +837,7 @@ function criarMetodosEstudo(deps) {
       items: todos.filter(({item}) => scheduleCore.isDue(wholeNat(item.due), wholeNat(diaLocalDe(at))))
         .map(({item}) => visaoItem(item, at, autorizados)),
       all: todos.map(({item}) => visaoItem(item, at, autorizados)),
-      summary: {...resumo, dueLabel: String(resumo.due)},
+      summary: {...resumo, dueLabel: textoBend(scheduleCore.dueCount(wholeNat(resumo.due)))},
       courseName: curso.name || '',
     };
   }
