@@ -23,12 +23,13 @@ pub fn casca_lado_prova() -> String {
     lado_prova_de(std::env::var("SUMMA_NATIVO_LADO_PROVA").ok())
 }
 
-/// O modo de prova de um valor já lido da env: só os seis modos
-/// conhecidos passam; ausente ou qualquer outro valor vale vazio (fora
-/// de prova, produção). Pura para o teste de costura inerte.
+/// O modo de prova de um valor já lido da env: só os modos conhecidos
+/// passam (os das fatias de prova: lateral, passividade, rodada e o
+/// executor da fatia 11); ausente ou qualquer outro valor vale vazio
+/// (fora de prova, produção). Pura para o teste de costura inerte.
 pub fn lado_prova_de(valor: Option<String>) -> String {
     match valor.unwrap_or_default().trim() {
-        valor @ ("lado" | "detach" | "passividade" | "prova" | "passividade2" | "rodada") => {
+        valor @ ("lado" | "detach" | "passividade" | "prova" | "passividade2" | "rodada" | "figura11" | "revisao11") => {
             valor.to_string()
         }
         _ => String::new(),

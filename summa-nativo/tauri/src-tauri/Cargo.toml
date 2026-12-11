@@ -48,3 +48,7 @@ objc2-core-foundation = "0.3"
 # Notificação do SO (B.9): UNUserNotificationCenter; já no grafo via wry.
 objc2-foundation = "0.3"
 objc2-user-notifications = "0.3"
+# Impressão nativa do executor (B.11 fatia 11, nº 6): WKWebView escondida +
+# takeSnapshot p/ PNG da figura/prévia; já no grafo via wry.
+objc2-web-kit = "0.3"
+objc2-app-kit = "0.3"
