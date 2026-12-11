@@ -598,3 +598,5 @@ até a resposta dele.
   `casca-livre` e `casca-curso`), atualizador 3/3. Artefatos limpos;
   worktree e branch removidas. Fatia seleção/tinta segue em curso
   sobre a base `fe1d9fc`.
+- CI do head `894b46b` (fatia 19): run 48901215468 terminal
+  success nos três jobs (instaladores linux/windows/macos).
