@@ -1413,6 +1413,7 @@ pub fn run() {
             janela::casca_pdf_soltado_validar,
             janela::casca_mini_modo,
             midia::casca_midia_imagem_ler,
+            midia::casca_midia_imagem_abrir,
             midia::casca_midia_historico_ler,
             midia_registro::casca_midia_historico_gravar
         ])

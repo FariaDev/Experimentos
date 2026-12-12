@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-TEGBTfZohK5NRQQrrPP2XNqwEFOpe6DbC4WLKMZMcg8=' 'wasm-unsafe-eval' 'sha256-TEGBTfZohK5NRQQrrPP2XNqwEFOpe6DbC4WLKMZMcg8=' 'sha256-TEGBTfZohK5NRQQrrPP2XNqwEFOpe6DbC4WLKMZMcg8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-HMIuj2KF9KYYbcYjgy67at27m1W+b+fXzKBFYB22sJ4=' 'wasm-unsafe-eval' 'sha256-HMIuj2KF9KYYbcYjgy67at27m1W+b+fXzKBFYB22sJ4=' 'sha256-HMIuj2KF9KYYbcYjgy67at27m1W+b+fXzKBFYB22sJ4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -17155,14 +17155,18 @@ function criarMiniMode(invocar) {
   };
 }
 
-/* Mídia local do histórico/conversa (R8 da revisão geral B.11): os dois
-   métodos reais do preload fiel sobre os comandos `casca_midia_*` —
+/* Mídia local do histórico/conversa (R8 da revisão geral B.11): os métodos
+   reais do preload fiel sobre os comandos `casca_midia_*` —
    `readImage` (asset sob a raiz isolada → `{name, dataUrl}` ou `null`,
-   nunca lança, como o canal `read-image` de `desk/pdf-host.cjs`) e
+   nunca lança, como o canal `read-image` de `desk/pdf-host.cjs`),
    `historyMediaRead` (id opaco `hm-<32 hex>` → entrada do registro,
    recusando malformado antes do invoke, como o preload fiel faz em
-   `desk/preload.cjs`). A validação de disco mora no Rust (`midia.rs`);
-   aqui ficam só a forma do id e o log REAL, no padrão dos irmãos. */
+   `desk/preload.cjs`) e `openImage` (o canal `open-image` fiel abre o
+   caminho real no SO e devolve nada; sem hit ou SVG, os códigos do Rust
+   viram os textos localizados `err.pdf.imageGone`/`err.pdf.svgOnly` que
+   o chamador mostra no toast). A validação de disco mora no Rust
+   (`midia.rs`); aqui ficam só a forma do id, a localização da abertura e
+   o log REAL, no padrão dos irmãos. */
 
 const HISTORY_MEDIA_ID = /^hm-[0-9a-f]{32}$/;
 const MAX_ID_CHARS = 80;
@@ -17180,14 +17184,48 @@ function validarIdMidiaHistorico(id) {
   return id;
 }
 
+/* Os textos localizados do canal `open-image` fiel (`err.pdf.imageGone`/
+   `err.pdf.svgOnly` das locales copiadas, pt-BR e en verbatim — o de SVG
+   nomeia o Preview como o host fiel). A chave é o código que o Rust
+   devolve; a falha do SO não tem código e volta com o texto do Rust,
+   como o `throw Error(error)` fiel sobre o `shell.openPath`. */
+const TEXTOS_ABERTURA_IMAGEM = {
+  IMAGEM_NAO_ENCONTRADA: {
+    'pt-BR': 'Imagem não encontrada na área da mesa.',
+    en: 'Image not found in the desk area.',
+  },
+  IMAGEM_SVG: {
+    'pt-BR': 'SVG fica só dentro da Summa; use PNG, JPEG, WebP ou GIF para abrir no Preview.',
+    en: 'SVG stays inside Summa; use PNG, JPEG, WebP or GIF to open in Preview.',
+  },
+};
+
 /**
- * Métodos `desk.readImage`/`desk.historyMediaRead` do porte.
+ * O erro da abertura já localizado: código do Rust vira o texto fiel no
+ * idioma da UI; qualquer outro erro atravessa com a mensagem intacta.
+ * @param {unknown} erro @param {string} idioma
+ * @returns {Error}
+ */
+function erroDeAberturaImagem(erro, idioma) {
+  const texto = erro instanceof Error ? erro.message : String(erro);
+  for (const [codigo, porIdioma] of Object.entries(TEXTOS_ABERTURA_IMAGEM)) {
+    if (texto.startsWith(codigo)) {
+      return new Error(porIdioma[/** @type {'pt-BR' | 'en'} */ (idioma)] || porIdioma['pt-BR']);
+    }
+  }
+  return erro instanceof Error ? erro : new Error(texto);
+}
+
+/**
+ * Métodos `desk.readImage`/`desk.historyMediaRead`/`desk.openImage` do porte.
  * @param {{invoke: (comando: string, args: any) => Promise<any>,
  *   registrarReal: (nome: string, detalhe: any) => void,
- *   dirCasca: () => string}} deps
+ *   dirCasca: () => string,
+ *   idioma?: () => string}} deps
  * @returns {{readImage: (caminho: any) => Promise<any>,
- *   historyMediaRead: (id: any) => Promise<any>}}
- * @example const midia = criarMetodosMidia({invoke, registrarReal, dirCasca})
+ *   historyMediaRead: (id: any) => Promise<any>,
+ *   openImage: (caminho: any) => Promise<void>}}
+ * @example const midia = criarMetodosMidia({invoke, registrarReal, dirCasca, idioma})
  */
 /* ---- Markerize da abertura (R8-followup): espelho de
    `createHistoryMediaHost.markerize` (`desk/history-media-host.cjs:195`)
@@ -17350,7 +17388,7 @@ function criarMarkerizadorHistorico({gravarRegistro, registrarReal = () => {}, r
   };
 }
 
-function criarMetodosMidia({invoke, registrarReal, dirCasca}) {
+function criarMetodosMidia({invoke, registrarReal, dirCasca, idioma = () => 'pt-BR'}) {
   return {
     readImage: async (caminho) => {
       if (typeof caminho !== 'string') return null;
@@ -17361,6 +17399,20 @@ function criarMetodosMidia({invoke, registrarReal, dirCasca}) {
       const validado = validarIdMidiaHistorico(id);
       registrarReal('historyMediaRead', validado);
       return await invoke('casca_midia_historico_ler', {dirCasca: dirCasca(), id: validado});
+    },
+    /* O preload fiel passa o valor cru ao canal; não-string não encontra
+       candidato (`readableImage` devolve null) e o host lança o texto de
+       imagem não encontrada — aqui sem invoke, com o mesmo desfecho. */
+    openImage: async (caminho) => {
+      if (typeof caminho !== 'string') {
+        throw erroDeAberturaImagem('IMAGEM_NAO_ENCONTRADA', idioma());
+      }
+      registrarReal('openImage', caminho);
+      try {
+        await invoke('casca_midia_imagem_abrir', {dirCasca: dirCasca(), caminho});
+      } catch (erro) {
+        throw erroDeAberturaImagem(erro, idioma());
+      }
     },
   };
 }
@@ -17388,10 +17440,10 @@ const invoke = (comando, args) => window.__TAURI_INTERNALS__.invoke(comando, arg
    canal `mini-mode` fiel sobre o comando `casca_mini_modo` do Rust). */
 /* R9 (revisão geral B.11): "Abrir no quadro" da peça da matéria — método do
    renderer sobre a loja de atividades e as sessões livres (quadro-abrir-shim). */
-/* R8 (revisão geral B.11): mídia local do histórico/conversa — `readImage`
-   e `historyMediaRead` reais sobre os comandos `casca_midia_*` do Rust
-   (midia-shim.mjs); o follow-up R8-popular liga o markerize da abertura
-   (`criarMarkerizadorHistorico`) ao payload do connect/openSession. */
+/* R8 (revisão geral B.11): mídia local do histórico/conversa — `readImage`,
+   `historyMediaRead` e `openImage` reais sobre os comandos `casca_midia_*`
+   do Rust (midia-shim.mjs); o follow-up R8-popular liga o markerize da
+   abertura (`criarMarkerizadorHistorico`) ao payload do connect/openSession. */
 
 const parametros = new URLSearchParams(location.search);
 /* R5 (idioma virgem): sem idioma salvo, a fiel resolve do locale do sistema
@@ -20076,11 +20128,14 @@ const biblioteca = criarBiblioteca({
   registrarReal,
 });
 
-/* R8: os dois métodos de mídia, fiados sobre a pasta isolada corrente. */
+/* R8: os métodos de mídia, fiados sobre a pasta isolada corrente; o
+   `openImage` (resíduo MID-01/R12) localiza os textos do canal
+   `open-image` fiel no idioma vivo da UI, como o `uiMsg` do host. */
 const metodosMidia = criarMetodosMidia({
   invoke,
   registrarReal,
   dirCasca: () => configCasca?.dir || '',
+  idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
 });
 
 /* R8-followup: o markerize da abertura persiste o registro no Rust a cada
@@ -20390,8 +20445,8 @@ const deskReal = {
      acima sobre a loja do tutor, o índice livre e os rótulos em
      `chat-library.json`. */
   ...biblioteca,
-  /* Mídia local (R8): `readImage`/`historyMediaRead` em midia-shim.mjs,
-     sobre `casca_midia_*` no Rust — antes caiam no stub do Proxy. */
+  /* Mídia local (R8): `readImage`/`historyMediaRead`/`openImage` em
+     midia-shim.mjs, sobre `casca_midia_*` no Rust — antes caiam no stub do Proxy. */
   ...metodosMidia,
   /* Tutor real sobre o fake (B.3): métodos em apoio-shim.mjs. */
   ...criarMetodosTutor({
