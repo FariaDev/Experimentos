@@ -912,6 +912,13 @@ Regra (b) do Duet: item só sai de `[~]` para `[x]` quando provado.
   quatro textos do catálogo (`err.capture.*`, `err.conferir.*`) com
   par EN fiel selecionado pelo `uiLanguage`, testes Rust e JS nos
   dois idiomas (RESULTADO-B10-FINAL, adendo B5#7).
+- **Foto do celular (phone)** (B.11 phone, DECISÃO D23 — NÃO arquivar):
+  o host real entrou no porte (servidor Rust, página do QR code, upload
+  com limpeza e tetos da Bend; testes HTTP nos dois lados do contrato).
+  Não há item numerado de celular nesta lista — segue sem checkbox
+  próprio; falta a prova visual (popover com o QR + página aberta no
+  celular) — dono = **verificação visual das fatias de prova**
+  (RESULTADO-B11-PHONE).
 
 ## B.11 — fechamento de paridade (revisão do Duet, 08:25 UTC)
 
