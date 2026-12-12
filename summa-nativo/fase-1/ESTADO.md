@@ -996,15 +996,20 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   `[x]` no merge: contagem 43 `[x]` / 9 `[~]` / 0 `[ ]`.
   Artefatos da suíte apagados (dist, node_modules, saidas,
   atualizador-teste-work); gen/schemas revertido.
-- Entregas aguardando revisão/merge do orquestrador: R2
+- Merge R10 `06d1ab9` (orquestrador): suíte completa na
+  árvore mesclada — npm 367/367, fidelidade 673, check 188,
+  parity 3, proof ok, tear 200/200, cargo 109/0/1 pela trava,
+  bundle codesign ok, `test:janela` 10/10, `test:atualizador`
+  3/3 após rebuild §6. Nenhuma caixa do PARIDADE tocada:
+  contagem segue 43 `[x]` / 9 `[~]` / 0 `[ ]`. Thread da R10
+  arquivada, worktree e branch apagados; artefatos da suíte
+  limpos e gen/schemas revertido.
+- Entrega aguardando revisão/merge do orquestrador: R2
   biblioteca `c66c3e9` (thread `mcp:ad3a5307…` concluída;
   par limpo mesmo tamanho nos dois temas, item vira `[x]` no
-  merge se a revisão confirmar) e R10 escritas `3797402`
-  (watchdog de save compartilhado, stubs mortos R17 fora,
-  locks `conferir.rs` sem expect — S2; thread
-  `mcp:938696aa…` concluída). Ambas serão arquivadas no
-  merge. D2/D3 segue em curso investigando PDF em branco na
-  impressão (hipóteses de foco/deslocamento em build única).
+  merge se a revisão confirmar). D2/D3 segue em curso
+  investigando PDF em branco na impressão (hipóteses de
+  foco/deslocamento em build única).
 - R4 attachChatPDF lançada como subagente `delegate_task`
   (worktree própria, base `9a907c0`): porte do anexo de PDF ao
   chat com teste; sem tocar `casca-real/src/`. Agentes em
