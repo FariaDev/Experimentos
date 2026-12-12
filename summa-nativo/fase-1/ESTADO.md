@@ -1702,6 +1702,21 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   npm 522/522, fidelidade 673, check, parity/
   proof/tear ok, cargo 146/0/1, bundle, janela
   10/10, atualizador 3/3. Paridade: 43/9/0.
+- Threads de topo lançadas como fatias (merges
+  continuam um por vez, suíte completa):
+  (a) MediaBox nº 37 (DECISÃO do Duet 09:21 BRT:
+  porte gera A4 594,96×841,92 pt; sub-item
+  D2/D3 [~] até o merge) — worktree HD
+  mediabox-n37, branch t3/mediabox-n37;
+  (b) export Where/semente (DECISÃO nº 1 das
+  capturas-porte; exportChat segue [~] até o
+  merge) — worktree HD export-where, branch
+  t3/export-where;
+  (c) recheck só-leitura da revisão GeoGebra/
+  mídia na mainline pós-R8/R9 — worktree HD
+  recheck-ggb-midia, branch
+  t3/recheck-ggb-midia. Total com o
+  orquestrador: 4 agentes muse-ember-1.1.
 - Fila de merge atualizada: isolamento (feita) →
   R8-followup → R12 → menus/conferir → i18n P1 →
   R16 → R3 → R12-followup → R4-nº2 → R4-nº6 →
