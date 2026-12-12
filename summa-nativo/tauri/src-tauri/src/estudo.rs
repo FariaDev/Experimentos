@@ -87,6 +87,20 @@ fn dir_casca() -> PathBuf {
 /// Lê um arquivo JSON do estudo; ausente vira `None` (a semente do shim decide).
 pub fn ler_estudo(dir: &Path, nome: &str) -> Result<Option<String>, String> {
     let caminho = caminho_estudo(dir, nome)?;
+    /* A loja de rótulos da biblioteca nunca segue link: o `read()`
+       fiel (`chat-library.cjs`) recusa `chat-library.json` simbólico
+       com erro nomeado — sem isto, um link plantado leria o arquivo
+       apontado para dentro da casca como se fosse a loja. */
+    if nome == "chat-library.json"
+        && std::fs::symlink_metadata(&caminho)
+            .map(|m| m.file_type().is_symlink())
+            .unwrap_or(false)
+    {
+        return Err(
+            "casca_estudo_ler: recebido chat-library.json como link simbólico; esperado arquivo regular."
+                .to_string(),
+        );
+    }
     match std::fs::read(&caminho) {
         Ok(bytes) => {
             if bytes.len() > MAX_ESTUDO_BYTES {
@@ -1309,6 +1323,39 @@ mod testes {
         assert!(fora.contains("esperado um de"), "{fora}");
         let invalido = gravar_estudo(&dir, "review.json", "{quebrado").unwrap_err();
         assert!(invalido.contains("JSON inválido"), "{invalido}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn chat_library_simbolica_recusa() {
+        // Espelho do `read()` fiel de `chat-library.cjs`: link é erro
+        // nomeado, nunca o conteúdo do alvo; arquivo regular lê normal,
+        // e gravar por cima substitui o link sem tocar o alvo.
+        let dir = dir_teste("chatliblink");
+        let estudo = dir.join("estudo");
+        std::fs::create_dir_all(&estudo).unwrap();
+        let alvo = dir.join("alvo.json");
+        std::fs::write(&alvo, b"{\"version\":9,\"items\":{}}").unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&alvo, estudo.join("chat-library.json")).unwrap();
+        #[cfg(not(unix))]
+        {
+            let _ = &alvo;
+            let _ = std::fs::remove_dir_all(&dir);
+            return;
+        }
+        let recusado = ler_estudo(&dir, "chat-library.json").unwrap_err();
+        assert!(recusado.contains("link simbólico"), "{recusado}");
+        gravar_estudo(&dir, "chat-library.json", "{\"version\":1,\"items\":{}}").unwrap();
+        assert_eq!(
+            ler_estudo(&dir, "chat-library.json").unwrap(),
+            Some("{\"version\":1,\"items\":{}}".to_string()),
+            "gravar por cima do link substitui o link, não escreve no alvo"
+        );
+        assert_eq!(
+            String::from_utf8(std::fs::read(&alvo).unwrap()).unwrap(),
+            "{\"version\":9,\"items\":{}}"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
