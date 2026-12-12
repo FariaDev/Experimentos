@@ -405,10 +405,258 @@ fn preservar_executaveis_salvos(restaurada: &Value, salva: Option<&Value>) -> Va
     proximo
 }
 
-/* Fusão fiel sem o normalize do núcleo: `{...bruto, ...conhecida}` com
-   `desk` fundido por chave (painéis por índice) e `courses` por id, e sem
-   `piPath` no resultado. Extras do bruto ficam; a conhecida vence. */
+fn texto_js(valor: &Value) -> String {
+    match valor {
+        Value::Null => String::new(),
+        Value::Bool(b) => b.to_string(),
+        Value::Number(n) => n.to_string(),
+        Value::String(s) => s.clone(),
+        Value::Array(itens) => itens.iter().map(texto_js).collect::<Vec<_>>().join(","),
+        Value::Object(_) => "[object Object]".to_string(),
+    }
+}
+
+fn js_falsy(valor: &Value) -> bool {
+    match valor {
+        Value::Null => true,
+        Value::Bool(b) => !*b,
+        Value::Number(n) => n.as_f64().map(|f| f == 0.0).unwrap_or(false),
+        Value::String(s) => s.is_empty(),
+        _ => false,
+    }
+}
+
+/// `stringFact` fiel (`desk/config.cjs:71`): valor truthy vira
+/// `Some(String(valor))`; falsy (null, false, 0, "") vira `None`.
+fn fato_texto(valor: Option<&Value>) -> Option<String> {
+    match valor {
+        None => None,
+        Some(v) if js_falsy(v) => None,
+        Some(v) => Some(texto_js(v)),
+    }
+}
+
+fn fato_bool(valor: Option<&Value>) -> Option<bool> {
+    match valor {
+        Some(Value::Bool(b)) => Some(*b),
+        _ => None,
+    }
+}
+
+fn aparado_ou(fato: Option<String>, padrao: &str) -> String {
+    let texto = fato.unwrap_or_else(|| padrao.to_string());
+    let aparado = texto.trim().to_string();
+    if aparado.is_empty() {
+        padrao.to_string()
+    } else {
+        aparado
+    }
+}
+
+fn nome_base(caminho: &str) -> String {
+    let separadores: &[char] = if cfg!(windows) { &['/', '\\'] } else { &['/'] };
+    let cortado = caminho.trim_end_matches(|c| separadores.contains(&c));
+    cortado
+        .rsplit(|c| separadores.contains(&c))
+        .next()
+        .unwrap_or_default()
+        .to_string()
+}
+
+const PAINEL_0: (&str, &[&str], &str) = ("Enunciado", &["Limites"], "");
+const PAINEL_1: (&str, &[&str], &str) = ("Formulário & apoio", &["Formul"], "Formulário");
+const CAMPOS_FLAG_DESK: [&str; 11] = [
+    "calculator", "xournal", "conferir", "refsToggle", "endDay", "studyContext",
+    "notebookTab", "geogebraTab", "booksTab", "freeTab", "planTab",
+];
+
+fn painel_normalizado(painel: Option<&Value>, slot: (&str, &[&str], &str)) -> Value {
+    let vazio = Value::Object(serde_json::Map::new());
+    let obj = painel
+        .and_then(Value::as_object)
+        .unwrap_or_else(|| vazio.as_object().unwrap());
+    let prefer: Vec<String> = obj
+        .get("prefer")
+        .and_then(Value::as_array)
+        .map(|itens| {
+            itens
+                .iter()
+                .map(|v| if js_falsy(v) { String::new() } else { texto_js(v) })
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .collect()
+        })
+        .unwrap_or_default();
+    let prefer = if prefer.is_empty() {
+        slot.1.iter().map(|s| s.to_string()).collect()
+    } else {
+        prefer
+    };
+    let toggle = fato_texto(obj.get("toggle"))
+        .unwrap_or_else(|| slot.2.to_string())
+        .trim()
+        .to_string();
+    json!({
+        "label": aparado_ou(fato_texto(obj.get("label")), slot.0),
+        "prefer": prefer,
+        "toggle": toggle,
+    })
+}
+
+fn desk_normalizado(bruto: Option<&Value>) -> Value {
+    let vazio = Value::Object(serde_json::Map::new());
+    let obj = bruto
+        .and_then(Value::as_object)
+        .unwrap_or_else(|| vazio.as_object().unwrap());
+    let paineis_brutos: Vec<Value> = obj
+        .get("panels")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let paineis: Vec<Value> = if paineis_brutos.is_empty() {
+        vec![
+            painel_normalizado(None, PAINEL_0),
+            painel_normalizado(None, PAINEL_1),
+        ]
+    } else if paineis_brutos.len() == 1 {
+        vec![painel_normalizado(Some(&paineis_brutos[0]), PAINEL_0)]
+    } else {
+        vec![
+            painel_normalizado(Some(&paineis_brutos[0]), PAINEL_0),
+            painel_normalizado(Some(&paineis_brutos[1]), PAINEL_1),
+        ]
+    };
+    let mut desk = json!({
+        "title": aparado_ou(fato_texto(obj.get("title")), "Summa"),
+        "panels": paineis,
+    });
+    if let Some(desk_obj) = desk.as_object_mut() {
+        for campo in CAMPOS_FLAG_DESK {
+            let flag = fato_bool(obj.get(campo)).unwrap_or(true);
+            desk_obj.insert(campo.to_string(), json!(flag));
+        }
+    }
+    desk
+}
+
+fn id_cru_curso(item: &Value) -> String {
+    if let Some(id) = item.get("id") {
+        if !js_falsy(id) {
+            return texto_js(id).trim().to_string();
+        }
+    }
+    let caminho = item.get("path").and_then(Value::as_str).unwrap_or("");
+    nome_base(caminho).trim().to_string()
+}
+
+fn cursos_normalizados(bruto: Option<&Value>) -> Vec<Value> {
+    let Some(lista) = bruto.and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    let mut cores: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    for item in lista {
+        let Some(cor_texto) = item.get("color").and_then(Value::as_str) else {
+            continue;
+        };
+        let cor = cor_texto.trim().to_lowercase();
+        let valida = cor.len() == 7
+            && cor.starts_with('#')
+            && cor[1..].chars().all(|c| c.is_ascii_hexdigit());
+        if valida {
+            let id = id_cru_curso(item);
+            if !id.is_empty() {
+                cores.insert(id, cor);
+            }
+        }
+    }
+    let mut mantidos: Vec<Value> = Vec::new();
+    for item in lista {
+        let obj = item.as_object();
+        let buscar = |chave: &str| obj.and_then(|o| o.get(chave));
+        let id_fato = fato_texto(buscar("id"));
+        let caminho_texto = buscar("path").and_then(Value::as_str).unwrap_or("");
+        let base_fato = if caminho_texto.is_empty() {
+            None
+        } else {
+            Some(nome_base(caminho_texto))
+        };
+        let id = id_fato
+            .clone()
+            .or(base_fato)
+            .unwrap_or_default()
+            .trim()
+            .to_string();
+        let name = fato_texto(buscar("name"))
+            .or(id_fato)
+            .unwrap_or_default()
+            .trim()
+            .to_string();
+        let path = fato_texto(buscar("path")).unwrap_or_default().trim().to_string();
+        if id.is_empty() || path.is_empty() {
+            continue;
+        }
+        let duplicado = mantidos.iter().any(|c| {
+            c.get("id").and_then(Value::as_str) == Some(id.as_str())
+                || c.get("path").and_then(Value::as_str) == Some(path.as_str())
+        });
+        if duplicado {
+            continue;
+        }
+        let mut curso = json!({"id": id.clone(), "name": name, "path": path});
+        if let Some(cor) = cores.get(&id) {
+            if let Some(obj_curso) = curso.as_object_mut() {
+                obj_curso.insert("color".to_string(), json!(cor));
+            }
+        }
+        mantidos.push(curso);
+    }
+    mantidos
+}
+
+fn ocultos_normalizados(bruto: Option<&Value>) -> Vec<Value> {
+    let Some(lista) = bruto.and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    let mut mantidos = Vec::new();
+    for item in lista {
+        let obj = item.as_object();
+        let buscar = |chave: &str| obj.and_then(|o| o.get(chave));
+        let id = fato_texto(buscar("id")).unwrap_or_default().trim().to_string();
+        let path = fato_texto(buscar("path")).unwrap_or_default().trim().to_string();
+        if id.is_empty() && path.is_empty() {
+            continue;
+        }
+        mantidos.push(json!({"id": id, "path": path}));
+    }
+    mantidos
+}
+
+/// `normalize` fiel (`desk/config.cjs:192`, decisões em `core/config.bend`):
+/// coage tipos com `stringFact`, aplica os defaults do autor, filtra cursos
+/// sem id/path e duplicados (o primeiro vence). Os seis paths do topo NÃO
+/// são aparados (quirk do núcleo); `desk`, cursos e ocultas passam por trim.
+fn normalizar_config_fiel(bruto: &Value) -> Value {
+    let obj = bruto.as_object();
+    let buscar = |chave: &str| obj.and_then(|o| o.get(chave));
+    json!({
+        "vaultPath": fato_texto(buscar("vaultPath")).unwrap_or_default(),
+        "runtimePath": fato_texto(buscar("runtimePath")).unwrap_or_default(),
+        "piPath": fato_texto(buscar("piPath")).unwrap_or_default(),
+        "claudePath": fato_texto(buscar("claudePath")).unwrap_or_default(),
+        "xournalPath": fato_texto(buscar("xournalPath")).unwrap_or_default(),
+        "opencodePath": fato_texto(buscar("opencodePath")).unwrap_or_default(),
+        "courses": cursos_normalizados(buscar("courses")),
+        "hiddenCourses": ocultos_normalizados(buscar("hiddenCourses")),
+        "desk": desk_normalizado(buscar("desk")),
+    })
+}
+
+/// Fusão fiel: `{...bruto, ...normalize(conhecida)}` (`restore-config.cjs:67`)
+/// com `desk` fundido por chave (painéis por índice) e `courses` por id, e
+/// sem `piPath` no resultado. Extras do bruto ficam; a conhecida vence.
 fn fundir_config_restaurada(bruto: &Value, conhecida: &Value) -> Value {
+    let conhecida_normalizada = normalizar_config_fiel(conhecida);
+    let conhecida = &conhecida_normalizada;
     let mut mesclada = bruto.as_object().cloned().unwrap_or_default();
     if let Some(obj) = conhecida.as_object() {
         for (chave, valor) in obj {
@@ -626,10 +874,14 @@ fn restaurar_config_externa(
     };
     #[cfg(not(unix))]
     let antes_modo: u32 = 0;
+    // A salva fiel é o `readConfig` inicial já normalizado (`config.cjs`:
+    // `readConfig` devolve `normalize(...)`); os executáveis preservados
+    // saem dessa forma coagida, não do JSON cru de antes.
     let salva: Option<Value> = antes_bytes
         .as_deref()
         .and_then(|b| serde_json::from_slice::<Value>(b).ok())
-        .filter(|v| v.is_object());
+        .filter(|v| v.is_object())
+        .map(|v| normalizar_config_fiel(&v));
     if eh_link_simbolico(&alvo) {
         return Err(
             "Configurações pessoais preservadas: O destino autorizado é um link simbólico; devolução recusada."
@@ -659,9 +911,12 @@ fn restaurar_config_externa(
         &format!("restore-config-{}", std::process::id()),
     )
     .map_err(|e| format!("Configurações pessoais preservadas: {e}"))?;
-    let restaurada = ler_json_tolerante(&alvo, 64 * 1024 * 1024)
+    // Como o `readConfig` pós-cópia fiel, a restaurada entra normalizada:
+    // é sobre essa forma que o remapeio da fase 2 procura o curso por id.
+    let restaurada_lida = ler_json_tolerante(&alvo, 64 * 1024 * 1024)
         .filter(|v| v.is_object())
         .unwrap_or(restaurada_bruta);
+    let restaurada = normalizar_config_fiel(&restaurada_lida);
     let mut conhecida = preservar_executaveis_salvos(&restaurada, salva.as_ref());
     if let Some(obj) = conhecida.as_object_mut() {
         obj.insert(
@@ -1728,5 +1983,48 @@ mod testes_revisor_restauracao {
         assert_eq!(saida["materialsRemapped"].as_array().unwrap().len(), 1, "só o decidido entra em materialsRemapped");
         let _ = fs::remove_dir_all(&runtime);
     }
+
+    #[test]
+    fn revisor_p2_fusao_normaliza_como_o_nucleo_fiel() {
+        // Fiel (`restore-config.cjs:67` + `desk/config.cjs:192`): a fusão
+        // grava `normalize(config)` — coerção de tipos do host e decisões
+        // do núcleo (defaults, dedup de cursos), provado no oráculo com
+        // este mesmo snapshot patológico.
+        let runtime = dir_temporario_revisor("p2-normalize");
+        let plan_id = "plan-1700000000000-d4e5f6";
+        gravar_texto(
+            &runtime.join("config.json"),
+            "{\"claudePath\":\"/salvo/claude\",\"courses\":[{\"id\":7,\"name\":\"Sete\",\"path\":\"/velho/curso-c7\"}]}",
+        );
+        let staging = staging_dir(&runtime, plan_id);
+        gravar_texto(
+            &staging.join("external/mesa-config.json"),
+            "{\"claudePath\":\"/hostil\",\"courses\":[{\"id\":7,\"name\":\"Sete\",\"path\":\"/velho/curso-c7\",\"extraCurso\":true},{\"id\":7,\"name\":\"Dup\",\"path\":\"/outra/c7\"}],\"desk\":{\"title\":\"  \",\"calculator\":\"x\"},\"novaPref\":true}",
+        );
+        let destino_curso = runtime.join("courses/c7");
+        fs::create_dir_all(&destino_curso).unwrap();
+        let plano = json!({
+            "replaced": [], "created": [], "external": ["external/mesa-config.json"],
+            "materials": [{"courseId": "7", "name": "Sete", "from": "/velho", "to": destino_curso.to_string_lossy(), "files": 1, "stale": true}],
+        });
+        let saida = aplicar_passo_teste(&runtime, &plano, plan_id).unwrap();
+        let final_config = ler_json(&runtime.join("config.json"));
+        assert_eq!(saida["restoreWarnings"], json!([]));
+        assert_eq!(final_config["claudePath"], "/salvo/claude", "executável salvo vence");
+        assert!(final_config.get("piPath").is_none(), "piPath sai: {final_config}");
+        let cursos = final_config["courses"].as_array().unwrap();
+        assert_eq!(cursos.len(), 1, "duplicado cai no normalize: {final_config}");
+        assert_eq!(cursos[0]["id"], "7", "id numérico coagido a texto");
+        assert_eq!(cursos[0]["path"], destino_curso.to_string_lossy().as_ref(), "remapeado para o destino exato");
+        assert!(cursos[0].get("extraCurso").is_none(), "extra do bruto sem par por id não volta: {final_config}");
+        assert_eq!(final_config["desk"]["title"], "Summa", "título vazio herda o default do núcleo");
+        assert_eq!(final_config["desk"]["calculator"], true, "flag não-booleana herda true");
+        assert_eq!(final_config["desk"]["panels"].as_array().unwrap().len(), 2, "painéis default do núcleo");
+        assert_eq!(final_config["vaultPath"], "", "path do topo nasce vazio no normalize");
+        assert_eq!(final_config["hiddenCourses"], json!([]));
+        assert_eq!(final_config["novaPref"], true, "extra do bruto fica");
+        let _ = fs::remove_dir_all(&runtime);
+    }
+
 }
 
