@@ -1795,6 +1795,15 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   openimage-par, branch t3/b11-capturas-openimage) e par de menu do
   R5 (worktree /Volumes/Hd 1tb/summa-worktrees/r5-menu-par, branch
   t3/b11-capturas-r5-menu); resultados a julgar no merge.
+- GGB-05 (guarda de rede GeoGebra, fatia 700a416) mesclado em d9b0c61;
+  suíte da árvore mesclada verde — npm 550/550, fidelidade 673, check,
+  parity, proof (ALL PROOFS CHECK), tear, cargo 157/0/1, bundle,
+  janela 10/10, atualizador 3/3 (log /tmp/ggb05-suite.log). Applet
+  nos dois modos provado no merge: online sem pack (geogebra.org
+  passa, sink/file:/javascript: recusados na página) e offline
+  forçado (geogebra.org recusado, mesa-ggb:/data: passam); recusa
+  só vai ao log fiel, teto de 5 por documento, nenhum texto novo
+  na tela. Paridade mecânica: 44 [x] / 8 [~] / 0 [ ].
 - GGB-04 entregue sem mesclar (36c39cf+1436219, branch
   t3/fatia-b11-ggb04-pack-geogebra): pacote 5.4.938.0 com conferência
   de hash; lacunas nomeadas (UI de consentimento chamadora, remoção
