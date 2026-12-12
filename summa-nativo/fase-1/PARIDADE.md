@@ -254,8 +254,10 @@ resto 58).
     SO — conteúdo do diálogo igual); item vira `[x]`.
   Desligado (followup R12, DECISÃO D21): `conversations` lê a lista local
   fiel (vazia sem loja) e `exportChat` recusa com o `recordMissing` fiel.
-  Nota da fatia biblioteca-restante (revisão da área, achados
-  P1-7/P2-8/P2-9/P2-10/P2-11 reconferidos na base): `conversations()`
+  Nota de 2026-12-12 (repreparo 2 da biblioteca-restante sobre
+  `d6a2642` — `tauri/RESULTADO-B11-BIBLIOTECA-REPREP2.md`;
+  revisão da área, achados P1-7/P2-8/P2-9/P2-10/P2-11
+  reconferidos na base): `conversations()`
   e `openSession` passaram a respeitar o escopo da mesa (conversa da
   outra mesa não lista nem abre), `newSession` recusa motor invisível
   nomeando o valor, `chat-library.json` simbólico recusa com erro
@@ -270,7 +272,8 @@ resto 58).
   D30, dono: fatia do material PDF da Livre, adjacente à fatia 19 D2/D3);
   visível sim. O `quadroOpenFromCourse` (D26) já é real na mainline pela
   R9 (`quadro-abrir-shim.mjs`) — no rebase da S1 vale o real, nunca o stub.
-  Nota da fatia biblioteca-restante (P1-3):
+  Nota de 2026-12-12 (repreparo 2 da biblioteca-restante sobre
+  `d6a2642`, P1-3):
   soltar PDF sobre a mesa Livre passou a importar como material
   gerenciado da sessão, focando no painel pedido e devolvendo o
   `initialData` (o ramo fiel do `open-dropped-pdf`), com recusa
@@ -278,7 +281,7 @@ resto 58).
   `tests/casca-b11-biblioteca-restante.test.mjs` (fábrica + boot).
   Caixa inalterada; promoção e PDF de material seguem no sub-item
   `[~]` D2/D3 da fatia 19 (ver
-  `tauri/RESULTADO-B11-BIBLIOTECA-RESTANTE.md`).
+  `tauri/RESULTADO-B11-BIBLIOTECA-REPREP2.md`).
 - [x] Sidechat e passividade (detecção de inatividade). Dono:
   **B.11** (porte normal, revisão do Duet 08:25 UTC) — fatia 5 da
   B.11: janela lateral no Tauri com conversa própria no fake

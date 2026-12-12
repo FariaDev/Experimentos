@@ -1,5 +1,14 @@
 # RESULTADO B.11 — biblioteca restante (revisão de área)
 
+> **Adendo de repreparo 2 (2026-12-12, sobre `d6a2642`):** esta fatia
+> foi transplantada da vencedora `t3/b11-biblioteca-rebase-prep`
+> @ `c40aa35` para a branch `t3/b11-biblioteca-reprep2` — mapa,
+> conflitos e números reais do repreparo em
+> `RESULTADO-B11-BIBLIOTECA-REPREP2.md`. O corpo abaixo segue o da
+> prep (base `547464a`/`26d418e`), como registro histórico; as
+> DECISÃOs BIB-1..4 seguem pendentes de julgamento da orquestradora,
+> sem reabertura aqui.
+
 Base: `summa-nativo/fase-1` @ `547464a` (HEAD da worktree
 `26d418e`). Revisão reconferida:
 `tauri/REVISAO-B11-AREA-BIBLIOTECA.md` (branch
