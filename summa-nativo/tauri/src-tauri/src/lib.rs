@@ -20,6 +20,7 @@ mod estudo;
 mod desklog;
 mod geometria;
 mod ggb;
+mod ggb_consentimento;
 mod ggb_pack;
 mod impressao;
 mod janela;
@@ -1161,6 +1162,14 @@ async fn instalar_atualizacao(
 }
 
 pub fn run() {
+    // Espelho terminal do `npm run geogebra:offline` fiel
+    // (GGB-04-consentimento, DECISÃO nº 1): com `--geogebra-offline`,
+    // a oferta de consentimento roda antes da janela e o processo sai
+    // com o código dela, como o script de terminal da 1.5.3.
+    let argumentos: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(oferta) = ggb_consentimento::oferta_dos_argumentos(argumentos.iter().map(|a| a.as_str())) {
+        std::process::exit(ggb_consentimento::executar_oferta_terminal(&oferta));
+    }
     let construtor = tauri::Builder::default();
     // Plugin updater: produção (B.10, overlay `tauri.updater.conf.json`)
     // e teste (A.4, overlay de teste) pela feature `atualizador`; o build
