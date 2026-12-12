@@ -2000,3 +2000,43 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   esta fatia. executedModel null na sessão do filho — não
   afirmo modelo executado. Agentes rodando (1): Ambitus
   GUI (fef0ff48).
+- MARCO R2-P2 publicado (tip 75823ce): npm 564/564, cargo
+  178/0/1, janela 10/10, atualizador 3/3, bundle 0; CI
+  49012535206 terminal ×3, ALL PROOFS CHECK ×1/job (jobs
+  150754992390, 150754992688, 150754992726). Respostas ao
+  Duet 15:21: (a) run 48997691073 completed success na
+  tentativa 2 após rerun --failed; a tentativa 1 no Linux
+  falhou só em casca-b11-r1-resume.test.mjs (not ok 22,
+  crash de import no runner); repro local en-US passou;
+  flaky registrado em 619ec75, dono verificação final.
+  (b) run 48948716631: passos "Comparador de capturas
+  (fixtures nos três SOs)", "Checkout da fiel 1.5.3
+  (somente leitura)", "Captura CDP da fiel (tentativa nos
+  tres SOs)" e "Captura WebDriver do porte (tentativa
+  Linux/Windows)" presentes nos três jobs (WebDriver com
+  skip no macOS). (c) git: só o commit 0a650c5 tocou
+  capturas-prova-b11r5menu/; rev-list --objects --all |
+  grep b11r5menu lista só os arquivos desse commit — a
+  foto transitória de desktop nunca entrou em commit nem
+  push.
+- MARCO R3-fixes publicado (push caa6f4f: 4f45461 fixes,
+  0eb4f36 P2 &remapeadas, 2cfcdfe doc do revisor, caa6f4f
+  fixtures): npm real 569/569 (/tmp/r3fix-npm.log), cargo
+  189/0/1 no rerun (/tmp/r3fix-cargo2.log) — correção só
+  de fixtures #[cfg(test)] em restauracao.rs (stale:true
+  nos planos sem origem local + caso c3 novo), produção
+  intacta, logo bundle/janela/updater da suíte valem;
+  janela 10/10, atualizador 3/3, bundle 0. CI 49018463384
+  terminal success ×3, ALL PROOFS CHECK ×1/job (jobs
+  150774107781, 150774107966, 150774108025). Contagem
+  mecânica: 45 [x] / 7 [~] / 0 [ ].
+- Revisor read-only da mainline (1403821, sem P0/P1 novo,
+  11 P2): triagem feita — fatia de correções lançada como
+  subagente (6aa9782a, branch t3/b11-revisor-p2-fixes sobre
+  caa6f4f); o doc do revisor entra na fila de merge
+  (perto do doc R2 a4a804e, depois do editor P1).
+- Agentes rodando (3): Ambitus GUI (fef0ff48), correções
+  P2 do revisor (6aa9782a) e rebase-prep GGB-04 consent
+  (a20edfa8). Model declarado muse-ember-1.1 max nos dois
+  novos; executedModel null — não afirmo modelo executado.
+  Disco: 29.136.972 KiB livres.
