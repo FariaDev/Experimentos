@@ -1277,3 +1277,36 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   RESULTADO (a nº 1, gate invertido, é a paridade pedida).
   Entra no fim da fila de merge (muda defaults que os harnesses
   usam).
+- Multiplataforma mesclada (`547464a`) e suíte do
+  orquestrador verde na árvore mesclada: npm 428/428,
+  fidelidade 673, check 205, parity 3, proof ALL PROOFS CHECK,
+  tear 200/200, cargo 117/0/1, bundle app 22,11 MiB, janela
+  10/10 em 61,5 s, atualizador 3/3. Limpeza pós-suíte feita
+  (dist, node_modules, saídas dos harnesses, schemas
+  regenerados revertidos). Contagem mecânica inalterada:
+  **43 `[x]` / 9 `[~]` / 0 `[ ]`**.
+- Entregues e enfileirados para merge serializado: R8-followup
+  (`3119245`, popular `history-media.json` ao abrir conversa;
+  só depois da R8), editor P2 (`e5f1fae`, achados 8–17 da
+  revisão de área; base já traz a P1; depois da editor P1) e
+  GGB-03 (`c663c54`, export enquadra a vista inteira sem
+  permissão de Gravação de Tela; par 1418×1168 nos dois temas
+  com 0,70%/0,73% de diff só de motor; depois da editor P2).
+- Lançadas como subagentes Ember 1.1 max: capturas editor
+  P1/P2 (base `e5f1fae`; pares mesmo tamanho nos dois temas
+  para abrir→anotar) e menus/i18n P2 restantes (recheck de
+  cada P2 na base atual antes de corrigir; executa a DECISÃO
+  nº 33, ordem [cancelar, confirmar]). Entram no fim da fila
+  de merge, nesta ordem uma depois da outra.
+- Agentes em curso: thread de topo D2/D3 (PDF impresso em
+  branco; HD worktree, registrada aqui) + as duas fatias
+  acima + orquestrador = 4 no teto.
+- Fila de merge serializada (uma fatia, suíte completa,
+  cleanup, ESTADO, push, CI terminal, MARCO): R7 (`2a3e458`)
+  → exportChat (`9f24987`) → R6 (`47e31a9`) → R9 (`0db2392`)
+  → R8 (`e97a052`) → R8-followup (`3119245`) → R12 (`257347b`)
+  → menus/conferir (`ce6b2e2`) → i18n P1 (`9a6e830`) → R16
+  (`a44f03f`) → R3 (`9a78d2f`) → R12-followup (`a37bdb2`) →
+  R4-nº2 (`5426b54`) → R4-nº6 (`d7a5310`) → R4-nº1 (`e2a99be`)
+  → editor P1 (`4798920`) → editor P2 (`e5f1fae`) → GGB-03
+  (`c663c54`) → capturas-editor → menus P2 restantes.
