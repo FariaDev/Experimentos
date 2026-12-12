@@ -498,6 +498,13 @@ resto 58).
   tinta contra OpenCode real seguem sem prova de campo (limites no
   RESULTADO); caixa segue `[~]` até o merge julgar, sem `[x]` apoiado
   em stub.
+  Fatia B.11 Ambitus GUI (composição no app lançado, par fotográfico
+  nos dois temas, cliente sintético nomeado de protocolo fiel e app
+  Ambitus real exercitado no poll/Conferir; tinta real contra
+  OpenCode segue sem prova): ver `tauri/RESULTADO-B11-AMBITUS-GUI.md`
+  — três correções do shim achadas pela prova de campo (refresh do
+  catálogo de tinta, lista de textos da leitura, CRC do PNG
+  achatado); caixa segue `[~]`, sem flip nesta nota.
 
 ## Livros, estudo e revisão (parte resto/estudo)
 
