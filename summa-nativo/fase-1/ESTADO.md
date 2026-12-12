@@ -647,3 +647,8 @@ até a resposta dele.
   curso; a recaptura do par seleção/tinta no mesmo tamanho entra na
   lista do que resta ([~] com dono), pois o comportamento já está
   provado por teste.
+- CI do head `2f9614a` (merge seleção/tinta `6f5de67`): run
+  48911688254 terminal success nos três jobs (instaladores
+  linux/windows/macos), `ALL PROOFS CHECK` ×3 conferido nos logs.
+  Fatia curta (nº3 + GeoGebra fiel×fiel + par blob) segue em curso
+  sobre a base `d9980a5`.
