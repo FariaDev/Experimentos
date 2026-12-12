@@ -3169,14 +3169,25 @@ async function sondarProvaLateral(modo) {
     const dialogoOk = await esperarSonda(
       () => document.querySelector('#study-notes-dialog')?.open === true, 120000);
     if (!dialogoOk) { registrarChamada('sondaLeitorSel', 'diálogo de anotações não abriu'); return; }
-    publicarSel('tinta-dialogo', {
+    const payloadDialogoSel = () => ({
       quote: document.querySelector('#study-note-quote')?.value || '',
       nota: centroSel(document.querySelector('#study-note-note')),
       salvar: centroSel(document.querySelector('#study-note-save')),
       usar: centroSel(document.querySelector('#study-note-use-selection')),
       itens: itensSel(),
     });
+    publicarSel('tinta-dialogo', payloadDialogoSel());
     registrarReal('sondaLeitorSel', 'tinta-dialogo-ok');
+    /* Recaptura B.11 (harness, só leitura): o trecho pode assentar depois
+       da abertura (snapshot da seleção ou leitura assíncrona), crescendo
+       o diálogo e movendo os campos. Quando o quote fica não vazio,
+       republica com os retângulos do layout assentado — sem isto o
+       harness clicava nos pontos do layout pré-preenchimento. */
+    const quoteAssentou = await esperarSonda(
+      () => document.querySelector('#study-notes-dialog')?.open === true
+        && (document.querySelector('#study-note-quote')?.value || '').trim().length > 0,
+      30000);
+    if (quoteAssentou) publicarSel('tinta-dialogo', payloadDialogoSel());
     const listaOk = await esperarSonda(() => itensSel().length > 0, 60000);
     if (listaOk) {
       publicarSel('tinta-lista', {itens: itensSel()});

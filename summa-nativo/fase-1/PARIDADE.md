@@ -82,16 +82,20 @@ resto 58).
   (1.5.3 isolada × porte Tauri) nos dois temas com capturas
   antes/depois (B.11 fatia 15; `tauri/capturas-prova-b11f15/`,
   `tauri/RESULTADO-B11-FATIA15.md`).
-- [~] Seleção de texto e tinta: comportamento provado dos dois lados
+- [x] Seleção de texto e tinta: comportamento provado dos dois lados
   (1.5.3 isolada × porte Tauri) nos dois temas — arrastar seleciona,
   "Citar" leva o trecho ao composer do tutor e o envio cria a bolha;
   ⌘⇧N abre o diálogo com o trecho, Salvar persiste a anotação e ela
   volta ao reabrir depois de matar o processo (`tauri/capturas-prova-b11sel/`,
   `tauri/RESULTADO-B11-FATIA-SELECAO.md`, teste
-  `casca-b11-selecao-tinta.test.mjs`). Segue [~] só pelo par de
-  tamanhos diferentes (fiel 2382×1526 × porte 3200×1606 e uma de
-  3244×1606): [x] visual exige recaptura do par no mesmo tamanho
-  (Duet 20:25 UTC). Fecha a DECISÃO B.2 nº 4 no comportamento.
+  `casca-b11-selecao-tinta.test.mjs`). Par recapturado no mesmo
+  tamanho (fatia de recaptura, `tauri/RESULTADO-B11-RECAPTURA-SELECAO.md`):
+  bounds 1191×763 semeados nos dois lados → as 28 fotos fiel×porte
+  nos dois temas medem 2382×1526 (`sips`), com conteúdo conferido
+  foto a foto; a semente fiel foi alinhada a pt-BR só no harness
+  (`--lang=pt-BR` no spawn — a fiel virgem seguiria o locale do
+  sistema, en nesta máquina). Fecha a DECISÃO B.2 nº 4 no
+  comportamento e no visual.
 - [x] Abrir pelo diálogo nativo do SO (B.6, plugin de diálogo do
   Tauri; painel aberto e fechado com Esc na prova). Fecha a DECISÃO
   B.2 nº 1.
@@ -842,6 +846,12 @@ são trabalho da B.11:
   isolada; foto em disco 2382×1526 é do agente paralelo). O item
   segue `[~]`; a condição de tamanho igual fecha quando o par do
   porte for recapturado pelo script — dono: orquestrador no merge.
+  Recaptura seleção (2026-12-12, `RESULTADO-B11-RECAPTURA-SELECAO.md`):
+  as fotos do porte `casca-b11-blob-figura-{claro,escuro}.png` medem
+  2382×1526 e o xadrez renderiza nos dois temas, mas a composição
+  difere (janela pequena da figura sobre o assistente de primeira
+  execução, legenda cortada) contra a janela cheia limpa da fiel —
+  segue `[~]`; dono: fatia de capturas/sonda GUI da B.11.
   B8#10 captura da prova — **[x]** (fatias 2 e 6): sessão nova com
   `roundExamId` abre a rodada escopada (`eligible + start` fiel),
   `generate` pergunta ao tutor isolado em estágios, `capture` registra

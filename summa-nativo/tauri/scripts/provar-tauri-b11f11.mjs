@@ -123,7 +123,12 @@ const filho = spawn(BIN, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']})
    janela oculta a impressão trava e o marco nunca chega; uma ativação só
    no início também não basta (outra janela pode tomar o foco depois). O
    helper casa pelo pid e é no-op antes de o app existir. */
-for (let tentativaA = 0; tentativaA < 60; tentativaA++) {
+/* Na figura11 o laço cobre a espera inteira do marco (240 voltas): com 60
+   voltas a impressão seguia travada aqui — a janela disputada por outra
+   app perdia a visibilidade sustentada de que a impressão precisa, mesmo
+   com ativações no arranque. Recaptura B.11 (rodadas medidas no log). */
+const voltasLimite = modo === 'figura11' ? 240 : 60;
+for (let tentativaA = 0; tentativaA < voltasLimite; tentativaA++) {
   try {
     execFileSync('swift', [path.join(RAIZ_SCRIPTS, 'ativar-app.swift'), String(filho.pid)], {encoding: 'utf8'});
   } catch { /* helper indisponível nesta volta */ }
