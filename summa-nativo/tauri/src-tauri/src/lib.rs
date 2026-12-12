@@ -1424,7 +1424,7 @@ pub fn run() {
             midia::casca_midia_imagem_ler,
             midia::casca_midia_imagem_abrir,
             midia::casca_midia_historico_ler,
-            midia_registro::casca_midia_historico_gravar
+            midia_registro::casca_midia_historico_gravar,
             janela::casca_abrir_pasta,
             copia::casca_copia_listar,
             copia::casca_copia_conferir,

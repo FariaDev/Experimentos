@@ -1023,6 +1023,8 @@ pub async fn casca_exportar_chat(
         saved: true,
         file: Some(arquivo),
     })
+}
+
 /// Abre uma pasta no Finder (o `backup-open-folder` fiel via
 /// `shell.openPath`, que devolve `""` no sucesso). Só caminho absoluto de
 /// pasta existente; a costura `SUMMA_NATIVO_CASCA_SEM_ABRIR=1` pula o

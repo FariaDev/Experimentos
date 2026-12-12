@@ -334,6 +334,9 @@ globalThis.__TAURI_INTERNALS__ = {
   },
 };
 
+/* O shim-boot segue o locale do sistema como a fiel (R5); este teste
+   supõe a UI em pt-BR, então fixa o navigator antes do import. */
+Object.defineProperty(globalThis, 'navigator', {value: {language: 'pt-BR', languages: ['pt-BR'], platform: 'MacIntel'}, configurable: true});
 await import('../casca-real/shim-boot.mjs');
 const desk = globalThis.window.desk;
 
