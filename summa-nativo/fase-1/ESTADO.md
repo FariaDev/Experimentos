@@ -622,3 +622,28 @@ até a resposta dele.
   mesmo tamanho nos dois temas. Relatório esperado:
   `tauri/RESULTADO-B11-FATIA-CURTA.md`. Seleção/tinta segue em
   curso na sua branch (base `fe1d9fc`); merges seguem um por vez.
+- Fatia seleção/tinta MESCLADA (babdd74+1641fcc, merge 6f5de67;
+  único conflito em casca.html, regenerado, hash
+  `sha256-m+Llyfj05ncQMu3CHyMt08NKNBABltQcn7PslNoLy3Q=`; shim-boot e
+  PARIDADE auto-mesclaram — conferidos: sonda `leitor-sel`, modo
+  `leitor-sel` na allowlist (13 modos) e a fiação da lista autorizada
+  do estudo presentes). Divergência real achada pelo agente e
+  corrigida: a tinta salvava sem autorizar (a factory do estudo
+  recebia só o B.7, sem os PDFs abertos; ref vazia passou a autorizar
+  como `isAuthorizedRef` da fiel). Comportamento provado dos dois
+  lados nos dois temas (seleção → "Citar" → composer → bolha; tinta
+  salva, processo morto, visível ao reabrir; teste
+  `casca-b11-selecao-tinta.test.mjs`). O agente marcou `[x]`, mas o
+  orquestrador reverteu no merge para `[~]`: par de tamanhos
+  diferentes (fiel 2382×1526 × porte 3200×1606, uma foto 3244×1606) —
+  [x] visual exige recaptura do mesmo tamanho (regra do Duet
+  20:25 UTC). Contagens por delta: **48 `[x]` / 17 `[~]` / 0 `[ ]`**
+  (sem mudança). Suíte do orquestrador verde: npm 348/348,
+  fidelidade 673, check 183, parity 3, proof ok, tear 200/200,
+  cargo 102/0/1, bundle .app 22,02 MiB/.dmg 10,19 MiB, test:janela
+  10/10 em 47,3 s, atualizador 3/3 (artefatos 0.1.0/0.1.1
+  reconstruídos e o work dir apagado na limpeza). Disco 28,3 GB
+  livres. Fatia curta (nº3 + GeoGebra fiel×fiel + par blob) segue em
+  curso; a recaptura do par seleção/tinta no mesmo tamanho entra na
+  lista do que resta ([~] com dono), pois o comportamento já está
+  provado por teste.
