@@ -86,9 +86,18 @@ export function criarMetodosConfig(deps) {
     window.addEventListener('drop', aoSoltarCaptura, true);
   }
 
+  /** Promessa da carga única da config: quem chama junto espera a mesma
+   *  leitura em vez de reler o disco ou sair com a guardada vazia. */
+  let promessaConfigCarregada = null;
+
   /** Carrega o `config.json` isolado uma vez (o fake dos testes Node devolve
    *  `undefined` e cai no legado, como as provas B.1–B.5). */
-  async function carregarConfig() {
+  function carregarConfig() {
+    promessaConfigCarregada ??= carregarConfigUmaVez();
+    return promessaConfigCarregada;
+  }
+
+  async function carregarConfigUmaVez() {
     if (carregada) return modo;
     carregada = true;
     /** @type {any} */
@@ -567,5 +576,8 @@ export function criarMetodosConfig(deps) {
     },
   };
 
-  return {metodos, construirDadosIniciais, carregarConfig};
+  /* A guardada sync (null antes da carga ou no legado): o espelho do
+     `live.config` fiel que o menu nativo lê (`desk-menu.cjs:78`). */
+  const configGuardadaAtual = () => configGuardada;
+  return {metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual};
 }

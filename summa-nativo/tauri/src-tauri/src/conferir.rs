@@ -71,10 +71,19 @@ pub fn textos_salvos() -> TextosConferir {
     TextosConferir::do_idioma(crate::idioma_salvo_do_estado().as_deref())
 }
 
-/// A captura de janela existe nesta plataforma (macOS: mundo abaixo;
-/// o helper `visual-check/windows` da 1.5.3 vira este comando Rust).
+/// A captura de janela existe nesta plataforma, como o
+/// `windowCaptureAvailable` fiel (`boot-host.mts:238`): sempre no
+/// Windows; no macOS o porte tem o mundo próprio abaixo (sem helper
+/// `visual-check/windows` para procurar). Fora dos dois, não há captura.
 pub fn capturar_disponivel() -> bool {
-    cfg!(target_os = "macos")
+    cfg!(any(target_os = "macos", target_os = "windows"))
+}
+
+/// O registro do atalho global só vale com os três simultâneos: a chave
+/// ligada pelo usuário, a captura disponível e a flag `desk.conferir`
+/// ligada (o interruptor único do `desk-menu.cjs:75-78` fiel).
+pub fn deve_registrar_global(enabled: bool, disponivel: bool, desk_conferir: bool) -> bool {
+    enabled && disponivel && desk_conferir
 }
 
 /// Limites de uma janela crua, com as chaves do helper fiel
@@ -228,20 +237,35 @@ impl EstadoConferirGlobal {
         self.0.lock().unwrap_or_else(|erro| erro.into_inner())
     }
 
-    /// Aplica `enabled` como o `apply` fiel: sem captura ou desligado,
-    /// solta o registro; ligado e disponível, registra uma vez.
-    pub fn aplicar(&self, app: &tauri::AppHandle, enabled: bool) -> StatusGlobal {
+    /// Aplica `enabled` como o `apply` fiel: sem captura, com a flag
+    /// `desk.conferir` desligada ou desligado, solta o registro; com os
+    /// três ligados, registra uma vez (Carbon no macOS, plugin no Windows).
+    pub fn aplicar(
+        &self,
+        app: &tauri::AppHandle,
+        enabled: bool,
+        desk_conferir: bool,
+    ) -> StatusGlobal {
         let mut interno = self.travar();
         interno.enabled = enabled;
+        let deve = deve_registrar_global(enabled, capturar_disponivel(), desk_conferir);
         #[cfg(target_os = "macos")]
         {
-            if !enabled || !capturar_disponivel() {
+            if !deve {
                 let _ = mundo::soltar_atalho(&mut interno);
             } else if !interno.registered {
                 interno.registered = mundo::registrar_atalho(app, &mut interno);
             }
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(target_os = "windows")]
+        {
+            if !deve {
+                let _ = atalho_win::soltar_atalho(app, &mut interno);
+            } else if !interno.registered {
+                interno.registered = atalho_win::registrar_atalho(app);
+            }
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         let _ = app;
         Self::montar_status(&interno)
     }
@@ -263,8 +287,9 @@ pub fn casca_conferir_global_definir(
     app: tauri::AppHandle,
     estado: State<'_, EstadoConferirGlobal>,
     enabled: bool,
+    desk_conferir: bool,
 ) -> StatusGlobal {
-    estado.aplicar(&app, enabled)
+    estado.aplicar(&app, enabled, desk_conferir)
 }
 
 /// O handle que o tratador Carbon do atalho usa para acordar o renderer:
@@ -273,17 +298,20 @@ pub fn casca_conferir_global_definir(
 #[cfg(target_os = "macos")]
 static APP_DO_ATALHO: OnceLock<tauri::AppHandle> = OnceLock::new();
 
-#[cfg(target_os = "macos")]
-fn disparar_atalho_global() {
+/// Acorda o renderer quando o ⌘⇧C global dispara: o evento vai SÓ à
+/// janela principal (`main.cjs:403` fiel) — a lateral solta carrega a
+/// mesma casca e escuta o mesmo canal, então broadcast a rodaria duas
+/// vezes. Depois mostra/foca a principal, como o `onTrigger` fiel.
+#[cfg(any(target_os = "macos", target_os = "windows", test))]
+fn disparar_se_ligado(app: &tauri::AppHandle) {
     use tauri::{Emitter, Manager};
-    let Some(app) = APP_DO_ATALHO.get() else { return };
     let Some(estado) = app.try_state::<EstadoConferirGlobal>() else { return };
     let interno = estado.travar();
     if !(interno.enabled && interno.registered) {
         return;
     }
     drop(interno);
-    let _ = app.emit("casca-menu-check", ());
+    let _ = app.emit_to("principal", "casca-menu-check", ());
     if let Some(janela) = app.get_webview_window("principal") {
         let _ = janela.unminimize();
         let _ = janela.show();
@@ -292,13 +320,55 @@ fn disparar_atalho_global() {
 }
 
 #[cfg(target_os = "macos")]
+fn disparar_atalho_global() {
+    let Some(app) = APP_DO_ATALHO.get() else { return };
+    disparar_se_ligado(app);
+}
+
+#[cfg(target_os = "macos")]
 pub(crate) mod mundo;
+#[cfg(any(target_os = "windows", test))]
+#[allow(dead_code)]
+pub(crate) mod atalho_win;
 #[cfg(test)]
 mod test_conferir {
     use super::{
-        validar_png, EstadoConferirGlobal, StatusGlobal, TextosConferir, ACELERADOR_GLOBAL,
-        ERRO_NAO_PNG, ERRO_NAO_PNG_EN, ERRO_PERMISSAO_EN,
+        capturar_disponivel, deve_registrar_global, validar_png, EstadoConferirGlobal,
+        StatusGlobal, TextosConferir, ACELERADOR_GLOBAL, ERRO_NAO_PNG, ERRO_NAO_PNG_EN,
+        ERRO_PERMISSAO_EN,
     };
+
+    /// P0-1: a disponibilidade espelha o `windowCaptureAvailable` fiel —
+    /// macOS e Windows têm captura; o resto, não.
+    #[test]
+    fn disponivel_no_macos_e_no_windows() {
+        assert_eq!(
+            capturar_disponivel(),
+            cfg!(any(target_os = "macos", target_os = "windows"))
+        );
+    }
+
+    /// P1-1: o global só registra com chave ligada, captura e flag
+    /// `desk.conferir` — qualquer um dos três desligado solta o registro.
+    #[test]
+    fn global_registra_so_com_os_tres_ligados() {
+        assert!(deve_registrar_global(true, true, true));
+        assert!(!deve_registrar_global(false, true, true));
+        assert!(!deve_registrar_global(true, false, true));
+        assert!(!deve_registrar_global(true, true, false));
+        assert!(!deve_registrar_global(false, false, false));
+    }
+
+    /// P0-1: a combinação do Windows é Ctrl+Shift+C, estável entre chamadas.
+    #[cfg(any(target_os = "windows", test))]
+    #[test]
+    fn atalho_windows_eh_ctrl_shift_c() {
+        use super::atalho_win::atalho;
+        use tauri_plugin_global_shortcut::{Code, Modifiers, Shortcut};
+        assert_eq!(atalho(), atalho());
+        assert_ne!(atalho(), Shortcut::new(Some(Modifiers::CONTROL), Code::KeyC));
+        assert_ne!(atalho(), Shortcut::new(Some(Modifiers::SHIFT), Code::KeyC));
+    }
 
     #[test]
     fn validar_png_exige_assinatura_e_tamanho_minimo() {

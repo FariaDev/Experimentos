@@ -1078,6 +1078,9 @@ pub fn run() {
     let raiz_estudo = std::path::PathBuf::from(dir_casca());
     construtor
         .plugin(tauri_plugin_dialog::init())
+        // Atalho global do Conferir no Windows (P0-1): o registro é só do
+        // Rust (`conferir/atalho_win.rs`), sem comando JS nem capability.
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .register_uri_scheme_protocol("mesa-ggb", move |_ctx, pedido| {
             ggb::responder(&raiz_pack, pedido)
         })
