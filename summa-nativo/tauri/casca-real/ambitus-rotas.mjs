@@ -4,7 +4,8 @@
    injetada de `ambitus-shim.mjs` — auth de Host/token, tetos, as quatro
    rotas (`/ler-tinta`, `/mandar-pagina`, `/pedido-pagina`, `/pagina-atual`)
    e o achatamento #105 antes da leitura. Quem escuta a porta TCP é o
-   ouvinte nomeado no RESULTADO da fatia; aqui mora a lógica das rotas. */
+   ouvinte Rust (`src-tauri/src/ambitus.rs`), que entrega cada pedido a
+   `manipular` pelo evento `casca-ambitus-request`; aqui mora a lógica. */
 import {
   analisarPedidoPaginaAmbitus, analisarRespostaPaginaAmbitus, base64DeBytesAmbitus,
   criarBrokerPaginaAmbitus, ehPngAmbitus, jsonDoCorpoAmbitus, LIMITE_PNG_AMBITUS,
@@ -30,7 +31,7 @@ function tokenConfereAmbitus(dado, esperado) {
  * transporte injetada: `POST /ler-tinta`, `POST /mandar-pagina`,
  * `GET /pedido-pagina` (long-poll: a promessa só resolve quando o poll
  * termina) e `POST /pagina-atual`. A fidelidade é da lógica; quem escuta a
- * porta é o ouvinte nomeado no RESULTADO. O log recebe só rota, desfecho e
+ * porta é o ouvinte Rust (`ambitus.rs`). O log recebe só rota, desfecho e
  * tempo: nunca imagem, texto lido, modelo nem token.
  * @param {{identidade: {token: string, porta: number}, broker: ReturnType<typeof criarBrokerPaginaAmbitus> | null,
  *   pickReader: () => Promise<{selection: {model: string, effort: string | null} | null, reason: string | null}>,

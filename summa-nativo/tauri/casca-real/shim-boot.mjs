@@ -925,9 +925,9 @@ const {quadroGuardado: _quadroGuardadoB4, ...metodosGgbQuadro} = criarMetodosGgb
 /* B.11 Ambitus (D27/D28): a leitura da tinta em produção — sessão
    descartável no tutor como a ponte fiel (#158), prompt fixo no idioma,
    texto colhido por sondagem da conversa; o texto lido nunca é logado.
-   Só é alcançável quando a fronteira de transporte entregar um
-   `/ler-tinta` ao manipulador (hoje ninguém escuta a porta: ver o limite
-   no RESULTADO da fatia), então este caminho se prova com fake nos testes. */
+   Só é alcançável quando o transporte entregar um `/ler-tinta` ao
+   manipulador (o ouvinte Rust de `ambitus.rs`, fiado logo abaixo; contra
+   um OpenCode real o caminho segue sem prova de campo — ver RESULTADO). */
 async function lerTintaAmbitus(pngBase64, opcoes) {
   await garantirTutor();
   const diretorio = configCasca?.dir || '';
@@ -963,8 +963,10 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
    chat lateral entra na lista viva (`conjuntoXopp`) e sai pelos ouvintes
    reais `onAmbitusPage`/`onAmbitusPageThumb`; o link sobe e desce, e cada
    virada publica a disponibilidade de captura como a fiel fazia. */
+const identidadeAmbitusTransporte = {token: '', porta: 0};
 const ponteAmbitus = criarPonteAmbitus({
   log: (linha) => registrarReal('ambitus', linha),
+  identidade: identidadeAmbitusTransporte,
   lerInkReading: () => estadoEmMemoria.inkReading === true,
   gravarInkReading: async (ligado) => { await aplicarPatchEstado({inkReading: ligado}); },
   lerCatalogo: () => lerCatalogoTutor(),
@@ -1002,6 +1004,70 @@ const ponteAmbitus = criarPonteAmbitus({
     void sincronizarMenuNativo();
   },
 });
+
+/* O transporte da ponte Ambitus (D27/D28): o ouvinte Rust
+   (`src-tauri/src/ambitus.rs`) escuta a porta, entrega cada pedido HTTP
+   como evento `casca-ambitus-request` e espera a resposta do comando
+   `casca_ambitus_responder`. Aqui o pedido vira a chamada de
+   `ponteAmbitus.manipular` (auth, rotas e broker moram nela, 1:1 com a
+   fiel); a queda do cliente chega como `casca-ambitus-abort` e derruba o
+   sinal do pedido em voo. Cada falha fica no log `ambitusTransporte` e
+   nunca derruba o boot. */
+const abortsAmbitusTransporte = new Map();
+
+/** Um pedido do ouvinte vira `manipular`; a resposta volta ao ouvinte.
+ * @param {any} carga payload do evento `casca-ambitus-request`
+ * @returns {Promise<void>} */
+async function tratarPedidoAmbitusTransporte(carga) {
+  const id = String(carga?.id ?? '');
+  if (!id) return;
+  const controlador = new AbortController();
+  abortsAmbitusTransporte.set(id, controlador);
+  try {
+    const resposta = await ponteAmbitus.manipular({
+      metodo: String(carga?.metodo ?? ''),
+      caminho: String(carga?.caminho ?? ''),
+      host: String(carga?.host ?? ''),
+      token: String(carga?.token ?? ''),
+      contentType: String(carga?.contentType ?? ''),
+      corpo: bytesB64Executor(String(carga?.corpoBase64 ?? '')),
+      sinal: controlador.signal,
+    });
+    registrarReal('ambitusTransporte', `${String(carga?.metodo ?? '')} ${String(carga?.caminho ?? '')} -> ${resposta.status}`);
+    await invoke('casca_ambitus_responder', {id, status: resposta.status, corpoJson: resposta.corpoJson ?? null}).catch(() => null);
+  } catch (erro) {
+    registrarReal('ambitusTransporte', `pedido ${id} falhou: ${erro}`);
+    await invoke('casca_ambitus_responder', {id, status: 500, corpoJson: {reason: 'internal'}}).catch(() => null);
+  } finally {
+    abortsAmbitusTransporte.delete(id);
+  }
+}
+
+/** Escuta os dois canais do ouvinte, retira a identidade e avisa o
+ * pronto: o que chegar antes do aviso fica segurado na fila do ouvinte. */
+async function ligarTransporteAmbitus() {
+  if (!escutarEventoTauri('casca-ambitus-request', (carga) => { void tratarPedidoAmbitusTransporte(carga); })) {
+    registrarReal('ambitusTransporte', 'STUB sem escuta de casca-ambitus-request: ponte só local (boot fora do Tauri)');
+    return;
+  }
+  escutarEventoTauri('casca-ambitus-abort', (/** @type {any} */ carga) => {
+    abortsAmbitusTransporte.get(String(carga?.id ?? ''))?.abort();
+  });
+  try {
+    const identidade = await invoke('casca_ambitus_identidade');
+    if (identidade && typeof identidade === 'object') {
+      identidadeAmbitusTransporte.token = String(/** @type {any} */ (identidade).token ?? '');
+      identidadeAmbitusTransporte.porta = Number(/** @type {any} */ (identidade).port ?? 0) || 0;
+    }
+    registrarReal('ambitusTransporte', `identidade retirada porta=${identidadeAmbitusTransporte.porta}`);
+  } catch (erro) {
+    registrarReal('ambitusTransporte', `identidade não retirada (ouvinte fora?): ${erro}`);
+  }
+  await invoke('casca_ambitus_pronto').catch(() => null);
+}
+void Promise.resolve().then(() => ligarTransporteAmbitus()).catch(
+  (/** @type {unknown} */ erro) => registrarReal('ambitusTransporte', `ligação falhou: ${erro}`),
+);
 
 /* Conferir real (B.5): o host da captura mora em conferir-shim.mjs; a
    escolha salva e o atalho global ⌘⇧C vivem no estado isolado (os
