@@ -1202,3 +1202,16 @@ resposta dele.
   dona: tutor desligado × chamando/automático (parte chat), botão
   Conferir ausente no Tauri (parte Conferir), título/barra de janela
   (parte config). Nenhuma é corte aceito.
+- Nota B.11 R2P2 (2026-12-12, revisão geral B.11 rodada 2 — itens
+  R2-14, R2-15 e R2-16; sem caixa própria): a cópia de material para
+  o curso volta a tentar 500 nomes candidatos como a fiel
+  (`MAX_ATTEMPTS` de `free-workspace-record.cjs`), o `estado.json`
+  passou a ser gravado pelos dois escritores (save do renderer e modo
+  mini) pela escrita atômica compartilhada no padrão do `atomicWrite`
+  fiel (temporário vizinho único + rename), e o teto do Markdown do
+  PDF do material voltou a contar caracteres e bytes nos dois tetos
+  fiéis. Cada correção com teste de regressão nomeado provado vermelho
+  antes do fix. Suítes desta fatia: cargo 170 passed com 1 ignored,
+  npm 551 pass sem falhas, fidelidade 673 ok. Detalhe fiel × antes ×
+  depois com arquivo:linha em `tauri/RESULTADO-B11-R2P2.md`; esta nota
+  não muda contagem — quem julga caixa é o orquestrador no merge.
