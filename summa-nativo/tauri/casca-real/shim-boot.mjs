@@ -863,6 +863,124 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   novoId: () => crypto.randomUUID(),
   agoraIso: () => new Date().toISOString(),
   registrarReal, registrarChamada,
+  /* D2 (B.11): a janela escondida do porte gera o PDF (createPDF do
+     WKWebView sobre a página de impressão fiel); o curso e a cópia moram
+     nos comandos Rust confinados de livre/promocao. */
+  gerarPdf: (/** @type {any} */ pedido) => invoke('casca_material_gerar_pdf', {
+    titulo: pedido.title, markdown: pedido.markdown,
+    modelo: pedido.model ?? null,
+    opcoesJson: pedido.options ? JSON.stringify(pedido.options) : null,
+    contexto: pedido.context || '',
+  }),
+  gravarMaterialCurso: (/** @type {any} */ pedido) => invoke('casca_curso_material_gravar', {
+    dirCurso: pedido.dirCurso, nome: pedido.nome, conteudoBase64: pedido.base64,
+  }),
+  apagarMaterialCurso: (/** @type {any} */ pedido) => invoke('casca_curso_material_apagar', {
+    dirCurso: pedido.dirCurso, caminho: pedido.caminho,
+  }),
+  copiarMaterialCurso: (/** @type {any} */ pedido) => invoke('casca_livre_material_copiar', {
+    dirCasca: configCasca?.dir || '', sessaoId: pedido.sessaoId,
+    nomeOrigem: pedido.nomeOrigem, dirCurso: pedido.dirCurso,
+  }),
+  resolverCursoSalvar: async () => {
+    const id = String(estadoEmMemoria.activeCourseId || estadoEmMemoria.courseId || '');
+    if (!id || id === ID_LIVRE) return null;
+    const lida = /** @type {any} */ (await invoke('casca_config_ler').catch(() => null));
+    const config = /** @type {any} */ (lida?.config ?? null);
+    const curso = (Array.isArray(config?.courses) ? config.courses : []).find((/** @type {any} */ item) => item && item.id === id);
+    if (curso) return {id: String(curso.id), nome: String(curso.name || ''), name: String(curso.name || ''), path: String(curso.path || '')};
+    return {id, nome: 'Curso B.1', name: 'Curso B.1', path: ''};
+  },
+  listarCursos: async () => {
+    const lida = /** @type {any} */ (await invoke('casca_config_ler').catch(() => null));
+    const config = /** @type {any} */ (lida?.config ?? null);
+    return (Array.isArray(config?.courses) ? config.courses : [])
+      .filter((/** @type {any} */ curso) => curso && curso.id !== ID_LIVRE)
+      .map((/** @type {any} */ curso) => ({
+        id: String(curso.id), nome: String(curso.name || ''), name: String(curso.name || ''), path: String(curso.path || ''),
+      }));
+  },
+  lerConfigJson: async () => {
+    /* `casca_config_ler` embrulha a config em `.config` (com existe/
+       vault_existe); sem desembrulhar, a promoção grava o embrulho. */
+    const lida = /** @type {any} */ (await invoke('casca_config_ler').catch(() => null));
+    return /** @type {any} */ (lida?.config ?? null);
+  },
+  gravarConfigJson: async (/** @type {any} */ config) => {
+    await invoke('casca_config_gravar', {configJson: JSON.stringify(config)});
+  },
+  lerDesk: () => JSON.parse(JSON.stringify(estadoEmMemoria)),
+  gravarDesk: async (/** @type {any} */ desk) => {
+    /* O `free` vivo é da loja de sessões; o desk gravado aqui não o regride. */
+    estadoEmMemoria = {...desk, free: estadoEmMemoria.free};
+    await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
+  },
+  limparRascunhoCurso: async (/** @type {any} */ draftId) => {
+    if (draftId && estadoEmMemoria.pdfDraft && estadoEmMemoria.pdfDraft.id === draftId) {
+      estadoEmMemoria = {...estadoEmMemoria, pdfDraft: null};
+      await gravarEstadoImediato19();
+    }
+  },
+  lembrarModeloPdf: async (/** @type {any} */ escolha) => {
+    estadoEmMemoria = {...estadoEmMemoria, pdfModel: {model: escolha.model ?? null, options: escolha.options ?? null}};
+    await gravarEstadoImediato19();
+  },
+  aoMaterialLivreGerado: (/** @type {any} */ entrada) => {
+    const abertos = Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [];
+    estadoEmMemoria = {
+      ...estadoEmMemoria,
+      pdfs: [{path: entrada.path, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, minimized: false}, ...abertos.slice(1)],
+    };
+  },
+  dadosCorrentes: () => dadosMesaCorrente(),
+  atualizarTitulo: async (/** @type {string} */ nome) => { await livreSessoes.renomear(nome); },
+  escolherPastaPromocao: async () => {
+    const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'pasta', titulo: 'Onde criar a nova matéria?'}));
+    return resposta && typeof resposta.caminho === 'string' && resposta.caminho ? resposta.caminho : null;
+  },
+  tokenPromocao: () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join(''),
+  novoCursoId: () => crypto.randomUUID(),
+  prepararPromocao: (/** @type {any} */ pedido) => invoke('casca_livre_promover_preparar', {
+    dirCasca: configCasca?.dir || '', sessaoId: pedido.sessaoId, parentDir: pedido.parentDir,
+    nomePastaBase: pedido.nomePastaBase, token: pedido.token, materiais: pedido.materiais,
+  }),
+  commitPromocao: (/** @type {any} */ plano) => invoke('casca_livre_promover_commit', {
+    dirCasca: configCasca?.dir || '', sessaoId: plano.sessaoId || livreSessoes.ativo()?.id || '', plano,
+  }),
+  desfazerPromocaoDisco: (/** @type {any} */ plano) => invoke('casca_livre_promover_desfazer', {
+    dirCasca: configCasca?.dir || '', sessaoId: livreSessoes.ativo()?.id || '', plano,
+  }),
+  abrirDiario: (/** @type {any} */ pedido) => invoke('casca_livre_diario_abrir', {
+    dirCasca: configCasca?.dir || '', token: pedido.token, arquivos: pedido.arquivos, registro: pedido.registro,
+  }),
+  marcarDiario: (/** @type {string} */ token, /** @type {string} */ fase) => invoke('casca_livre_diario_marcar', {
+    dirCasca: configCasca?.dir || '', token, fase,
+  }),
+  restaurarDiario: (/** @type {string} */ token) => invoke('casca_livre_diario_restaurar', {
+    dirCasca: configCasca?.dir || '', token,
+  }),
+  concluirDiario: (/** @type {string} */ token) => invoke('casca_livre_diario_concluir', {
+    dirCasca: configCasca?.dir || '', token,
+  }),
+  listarDiarios: () => invoke('casca_livre_diarios_listar', {dirCasca: configCasca?.dir || ''}),
+  caminhosDiario: () => {
+    const dir = configCasca?.dir || '';
+    /* Sem descritor em arquivo no porte: as sessões são tokens do tutor
+       fake/opencode e o vínculo com a matéria mora no desk isolado (o
+       limite honesto fica no RESULTADO B.11-D2D3). */
+    return {config: `${dir}/config.json`, desk: `${dir}/estado.json`, descritor: ''};
+  },
+  adotarPromocao: async (/** @type {any} */ alvo) => {
+    cursoAntesDoLivre = null;
+    estadoEmMemoria = {
+      ...estadoEmMemoria,
+      courseId: alvo.cursoId, activeCourseId: alvo.cursoId,
+      activeSession: alvo.sessaoToken || estadoEmMemoria.activeSession || '',
+      activeFreePdf: null,
+      courseStates: {...(estadoEmMemoria.courseStates || {}), [alvo.cursoId]: alvo.cursoState || {}},
+    };
+    await gravarEstadoImediato19();
+  },
 });
 
 /** Os campos de layout da sessão/mesa corrente, para persistir a livre. */
@@ -2101,6 +2219,15 @@ const deskReal = {
          salva (ou a costura `SUMMA_NATIVO_CASCA_LIVRE=1` de prova) é a
          Livre, a sessão garantida hidrata o estado antes dos dados. */
       livreSessoes.restaurar(estadoEmMemoria.free || {});
+      /* B.11 D3: diários de promoção abertos de um crash anterior são
+         recuperados antes dos dados (o `recover` fiel) — restaurar ou
+         concluir conforme a fase; falha fica logada e o boot segue. */
+      try {
+        const recuperados = await livreMateriais.recuperarPromocoes();
+        if (recuperados > 0) registrarReal('livre.recuperarPromocoes', `${recuperados} diário(s)`);
+      } catch (erroRecuperacao) {
+        registrarChamada('livre.recuperarPromocoes', `falha ao recuperar diários: ${erroRecuperacao}`);
+      }
       if (configCasca?.livre === true || estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE) {
         const registroBootLivre = await livreSessoes.garantirAtivo();
         await aplicarHidratacaoLivre(registroBootLivre);
@@ -2429,8 +2556,9 @@ const deskReal = {
      passividade-shim.mjs, sobre o tutor fake e a conversa principal atual. */
   ...lateral.metodos,
   passivityDismiss: async (/** @type {any} */ payload) => passividadeLateral.dispensarPassividade(payload),
-  /* Aba Livre (B.11 fatia 19): os métodos desk.* da mesa livre sobre a loja
-     de sessões/materiais; salvar e promover recusam nomeados (D2/D3). */
+  /* Aba Livre (B.11 fatia 19; D2/D3 na B.11): os métodos desk.* da mesa
+     livre sobre a loja de sessões/materiais — gerar PDF, salvar no curso,
+     promover e copiar para curso na transação fiel. */
   freeOpenPdf: async () => {
     const resultado = await livreMateriais.importarPdf();
     if (resultado?.cancelled) return {cancelled: true};
@@ -3556,6 +3684,46 @@ async function sondarProvaLateral(modo) {
   }
 }
 
+/* B.11 D2/D3: sonda dos gestos novos pela mesma API `window.desk` que o
+   renderer fiel chama (freeSaveMaterial/freeAddMaterial/freePromote):
+   gerar o PDF do material, copiar para o curso sintético e promover a
+   sessão a matéria nova na pasta escolhida pela costura de prova. Sem
+   SUMMA_NATIVO_LADO_PROVA=d2d3 nada disto roda. */
+async function sondarProvaD2D3() {
+  registrarReal('sondaD2D3', 'início');
+  const pronto = await esperarSonda(() => livreSessoes.ativo() !== null, 45000);
+  registrarReal('sondaD2D3', `sessão livre ativa: ${pronto ? 'sim' : 'NÃO'}`);
+  if (!pronto) return;
+  const desk = /** @type {any} */ (window).desk;
+  const paragrafo = 'Óptica geométrica estuda a propagação retilínea da luz, a reflexão em espelhos planos e esféricos e a refração em lentes, com diagramas de raios que mostram a formação de imagens reais e virtuais.';
+  /** @type {string[]} */
+  const partes = ['# Aula de prova: óptica geométrica', ''];
+  for (let i = 1; i <= 60; i++) {
+    if (i % 15 === 1) partes.push(`## Parte ${Math.ceil(i / 15)}`, '');
+    partes.push(`${paragrafo} (${i})`, '');
+  }
+  const markdownLongo = partes.join('\n');
+  try {
+    const salvo = await desk.freeSaveMaterial({markdown: markdownLongo, title: 'Aula de óptica'});
+    registrarReal('sondaD2D3', `D2 ok material=${salvo.material?.name} bytes=${salvo.material?.bytes}`);
+  } catch (erro) {
+    registrarReal('sondaD2D3', `D2 ERRO ${erro instanceof Error ? erro.message : String(erro)}`);
+  }
+  try {
+    const adicionado = await desk.freeAddMaterial({materialId: 'Aula-base.pdf', courseId: 'curso-b1'});
+    registrarReal('sondaD2D3', `D3-cópia ok material=${adicionado.material?.name}`);
+  } catch (erro) {
+    registrarReal('sondaD2D3', `D3-cópia ERRO ${erro instanceof Error ? erro.message : String(erro)}`);
+  }
+  try {
+    const promovido = await desk.freePromote({name: 'Física Nova'});
+    registrarReal('sondaD2D3', `D3-promoção ok created=${promovido.created} course=${promovido.course?.id || ''}`);
+  } catch (erro) {
+    registrarReal('sondaD2D3', `D3-promoção ERRO ${erro instanceof Error ? erro.message : String(erro)}`);
+  }
+  registrarReal('sondaD2D3', 'fim');
+}
+
 void (async () => {
   try {
     /* A env da sonda vale para o processo inteiro: na janela solta
@@ -3574,7 +3742,8 @@ void (async () => {
       } catch { /* internals ainda subindo */ }
       if (!respondeu) await new Promise((resolver) => setTimeout(resolver, 500));
     }
-    if (modo) await sondarProvaLateral(modo);
+    if (modo === 'd2d3') await sondarProvaD2D3();
+    else if (modo) await sondarProvaLateral(modo);
   } catch { /* sem a costura: nada */ }
 })();
 

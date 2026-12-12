@@ -411,7 +411,7 @@ pub struct NotaCurso {
     pub revision: Option<String>,
 }
 
-fn sha256_hex(bytes: &[u8]) -> Result<String, String> {
+pub(crate) fn sha256_hex(bytes: &[u8]) -> Result<String, String> {
     // SHA-256 mínimo (FIPS 180-4) — a semente de revisão das notas precisa do
     // hex; sem crate nova no grafo (o protocolo de atividades/ Confeir já
     // evita dependência só para isto).

@@ -17,8 +17,11 @@ mod impressao;
 mod janela;
 mod livre;
 mod menu;
+mod material_pdf;
 mod mesa;
 mod notificacao;
+mod promocao;
+mod promocao_diario;
 mod pending;
 mod tutor;
 
@@ -1128,7 +1131,9 @@ pub fn run() {
             // limites de janela como se fosse a principal. Medido na sonda:
             // sem esta guarda o fechamento da janela de impressão encerrava
             // o app no meio da captura e o invoke nunca assentava.
-            if janela.label() == impressao::ROTULO_JANELA {
+            if janela.label() == impressao::ROTULO_JANELA
+                || janela.label() == material_pdf::ROTULO_JANELA
+            {
                 return;
             }
             match evento {
@@ -1247,6 +1252,18 @@ pub fn run() {
             estudo::casca_estudo_gravar,
             livre::casca_free_material_gravar,
             livre::casca_free_material_apagar,
+            livre::casca_curso_material_gravar,
+            livre::casca_curso_material_apagar,
+            material_pdf::casca_material_gerar_pdf,
+            promocao::casca_livre_promover_preparar,
+            promocao::casca_livre_promover_commit,
+            promocao::casca_livre_promover_desfazer,
+            promocao::casca_livre_material_copiar,
+            promocao_diario::casca_livre_diario_abrir,
+            promocao_diario::casca_livre_diario_marcar,
+            promocao_diario::casca_livre_diario_restaurar,
+            promocao_diario::casca_livre_diario_concluir,
+            promocao_diario::casca_livre_diarios_listar,
             estudo::casca_livro_ler,
             estudo::casca_livro_gravar,
             estudo::casca_livro_bak,

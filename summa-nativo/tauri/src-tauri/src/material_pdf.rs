@@ -1,0 +1,1150 @@
+//! Geração do PDF do material da aba Livre (B.11 D2): a janela Electron
+//! oculta do fiel imprimia com `printToPDF` (`desk/material-pdf.cjs`);
+//! aqui uma janela escondida do porte carrega a página de impressão fiel
+//! (`material-print.html`, que usa o mesmo `template.mjs` do renderer) e o
+//! paginada por recorte (`re W n`) do stream único nos cortes do documento.
+//! Fora do macOS o comando
+//! recusa com nome claro, como a impressão da Mesa (`impressao.rs`).
+
+use serde_json::Value;
+use std::time::Duration;
+
+/// Rótulo da janela escondida da impressão do material (distinto do da
+/// Mesa: as duas podem existir sem colidir).
+pub const ROTULO_JANELA: &str = "summa-material-impressao";
+/// Teto de caracteres do Markdown do material (o do host fiel).
+pub const MAXIMO_CARACTERES: usize = 262_144;
+/// Folha A4 em pontos CSS da janela escondida (794×1123 px da fiel).
+const LARGURA_FOLHA_PX: f64 = 794.0;
+const ALTURA_FOLHA_PX: f64 = 1123.0;
+/// Esperas dos passos da janela escondida (carga, render, PDF).
+const ESPERA_CARGA: Duration = Duration::from_secs(30);
+const ESPERA_PRONTO: Duration = Duration::from_secs(20);
+const ESPERA_RENDER: Duration = Duration::from_secs(60);
+const ESPERA_PDF: Duration = Duration::from_secs(60);
+const INTERVALO: Duration = Duration::from_millis(120);
+
+/// O script que dispara o render na página de impressão com a carga útil
+/// embutida como literal JSON (o `serde_json` escapa aspas e controles; os
+/// separadores U+2028/U+2029 viram `\\u2028`/`\\u2029` para o literal ser
+/// JS válido em qualquer motor).
+pub fn script_gerar(carga: &Value) -> String {
+    let texto = serde_json::to_string(carga).unwrap_or_else(|_| "{}".to_string());
+    let texto = texto.replace('\u{2028}', "\\u2028").replace('\u{2029}', "\\u2029");
+    format!("window.__summaGerarMaterialPdf({texto});")
+}
+
+/// Traduz o resultado da página em retorno do comando (sem os bytes):
+/// falha reportada volta como está; transbordo bloqueia como `OVERFLOW`,
+/// como no `material-pdf.cjs` fiel.
+pub fn traduzir_resultado(texto: &str) -> Result<Value, String> {
+    let valor: Value = serde_json::from_str(texto).map_err(|erro| {
+        format!(
+            "casca_material_gerar_pdf: recebido resultado da página {texto:?}; \
+             esperado JSON do render do material: {erro}"
+        )
+    })?;
+    if valor.get("ok").and_then(Value::as_bool) != Some(true) {
+        return Ok(valor);
+    }
+    let transbordos = valor.get("transbordos").cloned().unwrap_or_else(|| Value::Array(vec![]));
+    if transbordos.as_array().is_some_and(|lista| !lista.is_empty()) {
+        return Ok(serde_json::json!({
+            "ok": false,
+            "codigo": "OVERFLOW",
+            "diagnosticos": valor.get("diagnosticos").cloned().unwrap_or_else(|| Value::Array(vec![])),
+            "transbordos": transbordos,
+        }));
+    }
+    Ok(valor)
+}
+
+/// Valida o pedido antes de abrir janela: Markdown presente e no teto.
+pub fn validar_pedido(markdown: &str) -> Result<(), String> {
+    if markdown.is_empty() {
+        return Err(
+            "casca_material_gerar_pdf: recebido Markdown vazio; esperado conteúdo não vazio."
+                .to_string(),
+        );
+    }
+    if markdown.len() > MAXIMO_CARACTERES {
+        return Err(format!(
+            "casca_material_gerar_pdf: recebido Markdown de {} caracteres; esperado no máximo {MAXIMO_CARACTERES}.",
+            markdown.len()
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+mod nativo {
+    use super::*;
+    use objc2::runtime::AnyObject;
+    use objc2::{msg_send, MainThreadMarker};
+    use objc2_foundation::{NSError, NSString};
+    use objc2_web_kit::{WKPDFConfiguration, WKWebView};
+    use std::ffi::CStr;
+    use std::sync::mpsc;
+    use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+    use block2::RcBlock;
+
+    /// Copia o texto de um resultado JS (NSString) sem reter o objeto.
+    fn texto_de_resultado(objeto: *mut AnyObject) -> Option<String> {
+        if objeto.is_null() {
+            return None;
+        }
+        unsafe {
+            let cstr: *const std::ffi::c_char = msg_send![objeto, UTF8String];
+            if cstr.is_null() {
+                return None;
+            }
+            Some(CStr::from_ptr(cstr).to_string_lossy().into_owned())
+        }
+    }
+
+    /// Avalia um script que devolve texto na janela escondida.
+    fn avaliar_texto(janela: &tauri::WebviewWindow, script: &str) -> Option<String> {
+        let (enviar, receber) = mpsc::channel::<Option<String>>();
+        let enviar = std::sync::Mutex::new(Some(enviar));
+        let script_txt = script.to_string();
+        let _ = janela.with_webview(move |webview| {
+            let script_ns = NSString::from_str(&script_txt);
+            let wk: &WKWebView = unsafe { &*webview.inner().cast::<WKWebView>() };
+            let bloco = RcBlock::new(move |resultado: *mut AnyObject, _erro: *mut NSError| {
+                let texto = texto_de_resultado(resultado);
+                if let Some(canal) = enviar.lock().ok().and_then(|mut guarda| guarda.take()) {
+                    let _ = canal.send(texto);
+                }
+            });
+            unsafe {
+                wk.evaluateJavaScript_completionHandler(&script_ns, Some(&*bloco));
+            }
+        });
+        receber.recv_timeout(Duration::from_secs(10)).ok().flatten()
+    }
+
+    /// Espera a carga da página terminar (o laço `isLoading` da impressão
+    /// da Mesa), com o teto da costura.
+    fn esperar_carga(janela: &tauri::WebviewWindow) -> Result<(), String> {
+        let inicio = std::time::Instant::now();
+        loop {
+            if inicio.elapsed() > ESPERA_CARGA {
+                return Err(
+                    "casca_material_gerar_pdf: a página de impressão não carregou a tempo."
+                        .to_string(),
+                );
+            }
+            let (enviar_carga, receber_carga) = mpsc::channel::<bool>();
+            let _ = janela.with_webview(move |webview| {
+                let wk: &WKWebView = unsafe { &*webview.inner().cast::<WKWebView>() };
+                let _ = enviar_carga.send(unsafe { wk.isLoading() });
+            });
+            let carregando = receber_carga.recv_timeout(Duration::from_secs(5)).unwrap_or(true);
+            if !carregando {
+                return Ok(());
+            }
+            std::thread::sleep(INTERVALO);
+        }
+    }
+
+    /// Espera a página sinalizar `__summaMaterialPronto` (módulo e estilos
+    /// prontos para renderizar).
+    fn esperar_pronto(janela: &tauri::WebviewWindow) -> Result<(), String> {
+        let inicio = std::time::Instant::now();
+        loop {
+            if inicio.elapsed() > ESPERA_PRONTO {
+                return Err(
+                    "casca_material_gerar_pdf: a página de impressão não ficou pronta a tempo."
+                        .to_string(),
+                );
+            }
+            let pronto = avaliar_texto(janela, "window.__summaMaterialPronto ? 'sim' : 'nao'");
+            if pronto.as_deref() == Some("sim") {
+                return Ok(());
+            }
+            std::thread::sleep(INTERVALO);
+        }
+    }
+
+    /// Dispara o render (sem esperar o retorno: o resultado volta como
+    /// texto em `window.__summaMaterialResultado`).
+    fn disparar_render(janela: &tauri::WebviewWindow, carga: &Value) {
+        let script_txt = script_gerar(carga);
+        let _ = janela.with_webview(move |webview| {
+            let script = NSString::from_str(&script_txt);
+            let wk: &WKWebView = unsafe { &*webview.inner().cast::<WKWebView>() };
+            unsafe {
+                wk.evaluateJavaScript_completionHandler(&script, None::<&block2::DynBlock<dyn Fn(*mut AnyObject, *mut NSError)>>);
+            }
+        });
+    }
+
+    /// Busca o resultado do render até a página publicá-lo.
+    fn esperar_resultado(janela: &tauri::WebviewWindow) -> Result<String, String> {
+        let inicio = std::time::Instant::now();
+        loop {
+            if inicio.elapsed() > ESPERA_RENDER {
+                return Err(
+                    "casca_material_gerar_pdf: o render do material não terminou a tempo."
+                        .to_string(),
+                );
+            }
+            let texto = avaliar_texto(janela, "window.__summaMaterialResultado || ''");
+            if let Some(texto) = texto.filter(|t| !t.is_empty()) {
+                return Ok(texto);
+            }
+            std::thread::sleep(INTERVALO);
+        }
+    }
+
+
+
+    /// Gera o PDF pela operação de impressão do AppKit sobre a página já
+    /// renderizada e medida: `NSPrintInfo` A4 com as margens do `@page`
+    /// da página de impressão (topo 18 mm, lados 16 mm, base 20 mm) e
+    /// disposição de salvar em arquivo temporário. É o caminho paginado
+    /// equivalente ao `printToPDF` fiel: o `createPDFWithConfiguration:`
+    /// do WKWebView só devolve uma página alta única (medido na prova
+    /// D2D3: 794×3450 pt com todo o texto, sem fatiar em folhas).
+    /// Gera o PDF da página já renderizada e medida, paginado em
+    /// folhas: o `createPDFWithConfiguration:` do WKWebView captura o
+    /// documento inteiro num retângulo só (medido na prova D2D3), mas o
+    /// resultado é uma página alta única — e a operação de impressão do
+    /// AppKit paginava A4, porém saía em branco nesta janela. Então o
+    /// PDF alto é fatiado aqui: cada folha vira uma página com o mesmo
+    /// stream de conteúdo sob um recorte (`re W n`) e uma translação
+    /// próprios, compartilhando fontes e recursos — o stream não é
+    /// duplicado e o arquivo fica do tamanho do PDF de uma página só.
+    /// Os cortes caem nas bordas dos elementos (ver `medir_folhas`).
+    fn criar_pdf(janela: &tauri::WebviewWindow) -> Result<Vec<u8>, String> {
+        let folhas = medir_folhas(janela);
+        let total: f64 = folhas.iter().map(|(_, h)| *h).sum();
+        let alto = criar_fatia(janela, 0.0, total)?;
+        if folhas.len() == 1 {
+            return Ok(alto);
+        }
+        let bytes = paginar_pdf(&alto, &folhas)?;
+        eprintln!(
+            "[casca-material-pdf] folhas={} bytes={}",
+            folhas.len(),
+            bytes.len()
+        );
+        Ok(bytes)
+    }
+
+    /// Mede a altura total e as bordas inferiores dos filhos do
+    /// documento, e fatia em folhas de no máximo `ALTURA_FOLHA_PX`
+    /// cortando na última borda que cabe — a quebra entre elementos,
+    /// como o `printToPDF` faria entre linhas.
+    fn medir_folhas(janela: &tauri::WebviewWindow) -> Vec<(f64, f64)> {
+        let texto = avaliar_texto(
+            janela,
+            "(()=>{const doc=document.querySelector('.pdf-doc')||document.body;\
+             const total=Math.max(document.documentElement.scrollHeight||0,document.body?document.body.scrollHeight:0);\
+             const cortes=[...doc.children].map(el=>Math.round(el.getBoundingClientRect().bottom))\
+             .filter(y=>y>0&&y<total);\
+             return JSON.stringify({total,cortes});})()",
+        );
+        let (total, cortes) = match texto.as_deref().and_then(|t| serde_json::from_str::<Value>(t).ok()) {
+            Some(valor) => {
+                let total = valor.get("total").and_then(Value::as_f64).unwrap_or(0.0);
+                let cortes: Vec<f64> = valor
+                    .get("cortes")
+                    .and_then(Value::as_array)
+                    .map(|arr| arr.iter().filter_map(Value::as_f64).collect())
+                    .unwrap_or_default();
+                (total, cortes)
+            }
+            None => (0.0, Vec::new()),
+        };
+        let total = if total > 0.0 { total } else { ALTURA_FOLHA_PX };
+        eprintln!("[casca-material-pdf] alturaTotal={total} cortes={}", cortes.len());
+        let mut fatias: Vec<(f64, f64)> = Vec::new();
+        let mut inicio = 0.0;
+        while total - inicio > ALTURA_FOLHA_PX {
+            let limite = inicio + ALTURA_FOLHA_PX;
+            let proximo = cortes
+                .iter()
+                .copied()
+                .filter(|c| *c > inicio && *c <= limite)
+                .fold(0.0f64, f64::max);
+            let proximo = if proximo > inicio { proximo } else { limite };
+            fatias.push((inicio, proximo - inicio));
+            inicio = proximo;
+        }
+        fatias.push((inicio, total - inicio));
+        fatias
+    }
+
+    /// Uma página do documento via `createPDFWithConfiguration:` com o
+    /// retângulo pedido (origem `y`, altura dada).
+    fn criar_fatia(janela: &tauri::WebviewWindow, y: f64, altura: f64) -> Result<Vec<u8>, String> {
+        let (enviar, receber) = mpsc::channel::<Result<Vec<u8>, String>>();
+        let enviar = std::sync::Mutex::new(Some(enviar));
+        let _ = janela.with_webview(move |webview| {
+            let wk: &WKWebView = unsafe { &*webview.inner().cast::<WKWebView>() };
+            let mtm = MainThreadMarker::new().expect("createPDF na thread principal");
+            let configuracao = unsafe { WKPDFConfiguration::new(mtm) };
+            let retangulo = objc2_core_foundation::CGRect::new(
+                objc2_core_foundation::CGPoint::new(0.0, y),
+                objc2_core_foundation::CGSize::new(LARGURA_FOLHA_PX, altura),
+            );
+            unsafe {
+                configuracao.setRect(retangulo);
+            }
+            let bloco = RcBlock::new(move |dados: *mut objc2_foundation::NSData, erro: *mut NSError| {
+                let resultado = if !erro.is_null() {
+                    Err(format!(
+                        "casca_material_gerar_pdf: o WebKit recusou gerar o PDF: {}",
+                        texto_erro(erro)
+                    ))
+                } else {
+                    Ok(copiar_dados(dados))
+                };
+                if let Some(canal) = enviar.lock().ok().and_then(|mut guarda| guarda.take()) {
+                    let _ = canal.send(resultado);
+                }
+            });
+            unsafe {
+                wk.createPDFWithConfiguration_completionHandler(Some(&configuracao), &*bloco);
+            }
+        });
+        let bytes = receber
+            .recv_timeout(ESPERA_PDF)
+            .map_err(|_| "casca_material_gerar_pdf: o WebKit não devolveu o PDF a tempo.".to_string())??;
+        if !bytes.starts_with(b"%PDF-") {
+            return Err(format!(
+                "casca_material_gerar_pdf: recebido PDF de {} bytes sem a assinatura %PDF-; \
+                 esperado um PDF válido do WebKit.",
+                bytes.len()
+            ));
+        }
+        Ok(bytes)
+    }
+
+    /// Um objeto de PDF fatiado: o id e o corpo entre `obj` e `endobj`
+    /// (o stream, quando há, fica dentro do corpo, byte a byte).
+    struct ObjetoPdf {
+        id: u32,
+        corpo: Vec<u8>,
+    }
+
+    /// Pagina o PDF alto único: para cada folha, uma página nova cujo
+    /// stream é uma cópia do original com o `f` de cada `cm` deslocado
+    /// para a fatia (as fontes continuam compartilhadas via
+    /// `/Resources`; o stream de operadores é pequeno e comprimido).
+    /// Transladar num stream à parte (`cm` prependido, com ou sem o
+    /// recorte) saía em branco no poppler e no Ghostscript — medido na
+    /// prova D2D3 — então a translação vai dentro dos blocos do
+    /// próprio stream. Os cortes vêm de `medir_folhas` em coordenadas
+    /// CSS (origem no topo); no PDF a origem é embaixo, então a folha
+    /// de topo é a última faixa de Y.
+    fn paginar_pdf(alto: &[u8], folhas: &[(f64, f64)]) -> Result<Vec<u8>, String> {
+        let mut objetos = analisar_objetos(alto)?;
+        let id_pagina = encontrar_objeto(&objetos, b"/Type /Page ")
+            .or_else(|| encontrar_objeto(&objetos, b"/Type/Page "))
+            .ok_or_else(|| "casca_material_gerar_pdf: PDF alto sem página.".to_string())?;
+        let id_paginas_antigo = encontrar_objeto(&objetos, b"/Type /Pages")
+            .ok_or_else(|| "casca_material_gerar_pdf: PDF alto sem o nó /Pages.".to_string())?;
+        let pagina = objetos
+            .iter()
+            .find(|o| o.id == id_pagina)
+            .ok_or_else(|| "casca_material_gerar_pdf: página sumiu ao fatiar.".to_string())?;
+        let altura_total = ler_mediabox_altura(&pagina.corpo)
+            .ok_or_else(|| "casca_material_gerar_pdf: MediaBox da página não lido.".to_string())?;
+        let id_conteudo = ler_referencia_apos(&pagina.corpo, b"/Contents ")
+            .ok_or_else(|| "casca_material_gerar_pdf: /Contents da página não lido.".to_string())?;
+        let mut catalogo = 0u32;
+        let mut info = 0u32;
+        for objeto in &objetos {
+            if buscar(&objeto.corpo, b"/Type /Catalog").is_some() {
+                catalogo = objeto.id;
+            }
+            if buscar(&objeto.corpo, b"/Producer").is_some() {
+                info = objeto.id;
+            }
+        }
+        if catalogo == 0 {
+            return Err("casca_material_gerar_pdf: PDF alto sem catálogo.".to_string());
+        }
+        let corpo_pagina = pagina.corpo.clone();
+        let corpo_conteudo = objetos
+            .iter()
+            .find(|o| o.id == id_conteudo)
+            .map(|o| o.corpo.clone())
+            .ok_or_else(|| "casca_material_gerar_pdf: stream de conteúdo sumiu ao fatiar.".to_string())?;
+        let (stream_cru, comprimido) = extrair_stream(&corpo_conteudo)?;
+        let stream_plano = if comprimido {
+            descomprimir_zlib(&stream_cru)?
+        } else {
+            stream_cru
+        };
+        objetos.retain(|o| o.id != id_pagina && o.id != id_paginas_antigo && o.id != id_conteudo);
+        let mut proximo_id = objetos.iter().map(|o| o.id).max().unwrap_or(0) + 1;
+        let mut ids_paginas: Vec<u32> = Vec::new();
+        for (y_css, altura_folha) in folhas {
+            let altura_folha = *altura_folha as i64;
+            let base_pdf = (altura_total as i64) - (*y_css as i64) - altura_folha;
+            /* Cópia do stream com cada `cm` deslocado de `-base_pdf`,
+               sob o recorte `re W n` da caixa da folha (que impede o
+               sangramento entre folhas). */
+            let mut corpo_stream: Vec<u8> = format!(
+                "0 0 {} {altura_folha} re W n\n",
+                LARGURA_FOLHA_PX as i64
+            )
+            .into_bytes();
+            corpo_stream.extend_from_slice(&deslocar_cm_y(&stream_plano, -base_pdf));
+            let corpo_stream_final = if comprimido {
+                let comprimido_folha = comprimir_zlib(&corpo_stream)?;
+                let mut corpo = format!(
+                    "<< /Length {} /Filter /FlateDecode >>\nstream\n",
+                    comprimido_folha.len()
+                )
+                .into_bytes();
+                corpo.extend_from_slice(&comprimido_folha);
+                corpo.extend_from_slice(b"endstream");
+                corpo
+            } else {
+                let mut corpo =
+                    format!("<< /Length {} >>\nstream\n", corpo_stream.len()).into_bytes();
+                corpo.extend_from_slice(&corpo_stream);
+                corpo.extend_from_slice(b"endstream");
+                corpo
+            };
+            let id_stream_folha = proximo_id;
+            proximo_id += 1;
+            objetos.push(ObjetoPdf { id: id_stream_folha, corpo: corpo_stream_final });
+            let mut corpo_folha = substituir_mediabox(&corpo_pagina, altura_folha);
+            corpo_folha = substituir_fora_de_stream(
+                &corpo_folha,
+                &format!("/Contents {id_conteudo} 0 R").into_bytes(),
+                &format!("/Contents {id_stream_folha} 0 R").into_bytes(),
+            );
+            corpo_folha = substituir_fora_de_stream(
+                &corpo_folha,
+                &format!("/Parent {id_paginas_antigo} 0 R").into_bytes(),
+                b"/Parent 4294967295 0 R",
+            );
+            let id_folha = proximo_id;
+            proximo_id += 1;
+            ids_paginas.push(id_folha);
+            objetos.push(ObjetoPdf { id: id_folha, corpo: corpo_folha });
+        }
+        let id_paginas = proximo_id;
+        let criancas = ids_paginas
+            .iter()
+            .map(|id| format!("{id} 0 R"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        objetos.push(ObjetoPdf {
+            id: id_paginas,
+            corpo: format!("<< /Type /Pages /Kids [ {criancas} ] /Count {} >>", ids_paginas.len()).into_bytes(),
+        });
+        /* O catálogo também apontava para o nó antigo: troca pela
+           sentinela junto com os `/Parent` das folhas. */
+        let ref_paginas_antigo = format!("/Pages {id_paginas_antigo} 0 R").into_bytes();
+        let ref_sentinela = b"/Pages 4294967295 0 R".to_vec();
+        for objeto in &mut objetos {
+            if buscar(&objeto.corpo, &ref_paginas_antigo).is_some() {
+                objeto.corpo = substituir_fora_de_stream(&objeto.corpo, &ref_paginas_antigo, &ref_sentinela);
+            }
+        }
+        for objeto in &mut objetos {
+            if buscar(&objeto.corpo, b"4294967295 0 R").is_some() {
+                objeto.corpo = substituir_fora_de_stream(
+                    &objeto.corpo,
+                    b"4294967295 0 R",
+                    &format!("{id_paginas} 0 R").into_bytes(),
+                );
+            }
+        }
+        let mut cabeca = alto.iter().copied().take_while(|b| *b != b'\n').collect::<Vec<u8>>();
+        cabeca.push(b'\n');
+        let mut id_trailer: Vec<u8> = Vec::new();
+        if let Some(pular) = buscar(alto, b"/ID [") {
+            let mut fim = pular;
+            while fim < alto.len() && alto[fim] != b']' {
+                fim += 1;
+            }
+            if fim < alto.len() {
+                id_trailer = alto[pular..=fim].to_vec();
+            }
+        }
+        montar_pdf(objetos, catalogo, info, &cabeca, &id_trailer)
+    }
+
+    /// Os bytes do stream de um corpo e se ele vem FlateDecode. O
+    /// `/Length` direto é a fronteira exata (binário pode conter
+    /// `endstream`); comprimento indireto ou ausente recusa com nome.
+    fn extrair_stream(corpo: &[u8]) -> Result<(Vec<u8>, bool), String> {
+        let erro = |m: &str| format!("casca_material_gerar_pdf: {m}");
+        let pos_length = buscar(corpo, b"/Length").ok_or_else(|| erro("stream sem /Length."))?;
+        let mut i = pos_length + "/Length".len();
+        while i < corpo.len() && corpo[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        let mut numero = String::new();
+        while i < corpo.len() && corpo[i].is_ascii_digit() {
+            numero.push(corpo[i] as char);
+            i += 1;
+        }
+        let comprimento: usize = numero
+            .parse()
+            .map_err(|_| erro("/Length do stream não é inteiro direto."))?;
+        let comprimido = buscar(corpo, b"FlateDecode").is_some();
+        let pos_stream = buscar(corpo, b"stream").ok_or_else(|| erro("stream sem início."))?;
+        let mut inicio = pos_stream + "stream".len();
+        if corpo.get(inicio) == Some(&b'\r') {
+            inicio += 1;
+        }
+        if corpo.get(inicio) == Some(&b'\n') {
+            inicio += 1;
+        }
+        let fim = inicio + comprimento;
+        if fim > corpo.len() {
+            return Err(erro("stream maior que o objeto."));
+        }
+        Ok((corpo[inicio..fim].to_vec(), comprimido))
+    }
+
+    fn descomprimir_zlib(dados: &[u8]) -> Result<Vec<u8>, String> {
+        use std::io::Read;
+        let mut saida = Vec::new();
+        flate2::read::ZlibDecoder::new(dados)
+            .read_to_end(&mut saida)
+            .map_err(|e| format!("casca_material_gerar_pdf: stream FlateDecode não abre: {e}"))?;
+        Ok(saida)
+    }
+
+    fn comprimir_zlib(dados: &[u8]) -> Result<Vec<u8>, String> {
+        use std::io::Write;
+        let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::best());
+        encoder
+            .write_all(dados)
+            .map_err(|e| format!("casca_material_gerar_pdf: stream não comprime: {e}"))?;
+        encoder
+            .finish()
+            .map_err(|e| format!("casca_material_gerar_pdf: stream não fecha: {e}"))
+    }
+
+    /// Desloca o `f` (translação Y, 6º operando) de cada `cm` do stream
+    /// por `delta`, ignorando strings literais/hex e imagens inline
+    /// (`BI`…`EI`) — é a translação da folha dentro dos blocos do
+    /// próprio stream, sem `cm` prependido em stream à parte.
+    fn deslocar_cm_y(stream: &[u8], delta: i64) -> Vec<u8> {
+        let mut edicoes: Vec<(usize, usize, String)> = Vec::new();
+        let mut numeros: Vec<(usize, usize, f64)> = Vec::new();
+        let mut i = 0;
+        while i < stream.len() {
+            let c = stream[i];
+            if c == b'(' {
+                let mut profundidade = 1;
+                i += 1;
+                while i < stream.len() && profundidade > 0 {
+                    match stream[i] {
+                        b'\\' => i += 2,
+                        b'(' => {
+                            profundidade += 1;
+                            i += 1;
+                        }
+                        b')' => {
+                            profundidade -= 1;
+                            i += 1;
+                        }
+                        _ => i += 1,
+                    }
+                }
+                numeros.clear();
+            } else if c == b'<' && stream.get(i + 1) != Some(&b'<') {
+                while i < stream.len() && stream[i] != b'>' {
+                    i += 1;
+                }
+                i += 1;
+                numeros.clear();
+            } else if c == b'%' {
+                while i < stream.len() && stream[i] != b'\n' {
+                    i += 1;
+                }
+            } else if c.is_ascii_whitespace() {
+                i += 1;
+            } else if c == b'/' {
+                i += 1;
+                while i < stream.len()
+                    && !stream[i].is_ascii_whitespace()
+                    && !matches!(stream[i], b'(' | b')' | b'<' | b'>' | b'[' | b']' | b'{' | b'}' | b'/' | b'%')
+                {
+                    i += 1;
+                }
+                numeros.clear();
+            } else if matches!(c, b'[' | b']' | b'{' | b'}' | b'\'' | b'"') {
+                numeros.clear();
+                i += 1;
+            } else if c == b')' || c == b'>' {
+                i += 1;
+            } else {
+                let inicio = i;
+                while i < stream.len()
+                    && !stream[i].is_ascii_whitespace()
+                    && !matches!(stream[i], b'(' | b')' | b'<' | b'>' | b'[' | b']' | b'{' | b'}' | b'/' | b'%')
+                {
+                    i += 1;
+                }
+                let token = &stream[inicio..i];
+                if token == b"cm" {
+                    if numeros.len() >= 6 {
+                        let (s, e, f) = numeros[numeros.len() - 1];
+                        edicoes.push((s, e, formatar_numero(f + delta as f64)));
+                    }
+                    numeros.clear();
+                } else if token == b"ID" {
+                    pular_imagem_inline(stream, &mut i);
+                    numeros.clear();
+                } else if token == b"BI" {
+                    numeros.clear();
+                } else if let Ok(valor) = std::str::from_utf8(token).unwrap_or("").parse::<f64>() {
+                    numeros.push((inicio, i, valor));
+                } else {
+                    numeros.clear();
+                }
+            }
+        }
+        let mut saida = stream.to_vec();
+        for (s, e, novo) in edicoes.into_iter().rev() {
+            let mut refeito: Vec<u8> = Vec::with_capacity(saida.len() + novo.len());
+            refeito.extend_from_slice(&saida[..s]);
+            refeito.extend_from_slice(novo.as_bytes());
+            refeito.extend_from_slice(&saida[e..]);
+            saida = refeito;
+        }
+        saida
+    }
+
+    /// Pula os dados de uma imagem inline: `ID` + um whitespace e o
+    /// binário até whitespace + `EI` + delimitador.
+    fn pular_imagem_inline(stream: &[u8], i: &mut usize) {
+        let mut j = *i + 1;
+        while j + 2 < stream.len() {
+            if stream[j].is_ascii_whitespace() && &stream[j + 1..j + 3] == b"EI" {
+                let depois = stream.get(j + 3);
+                let delimitador = depois
+                    .map(|d| d.is_ascii_whitespace() || matches!(d, b'(' | b'<' | b'[' | b'/'))
+                    .unwrap_or(true);
+                if delimitador {
+                    *i = j + 1;
+                    return;
+                }
+            }
+            j += 1;
+        }
+        *i = stream.len();
+    }
+
+    fn formatar_numero(valor: f64) -> String {
+        if valor.fract() == 0.0 && valor.abs() <= 9.0e15 {
+            return (valor as i64).to_string();
+        }
+        let bruto = format!("{valor:.5}");
+        bruto.trim_end_matches('0').trim_end_matches('.').to_string()
+    }
+
+    /// A altura (4º número) do `/MediaBox [0 0 W H]` de um corpo.
+    fn ler_mediabox_altura(corpo: &[u8]) -> Option<i64> {
+        let mut i = buscar(corpo, b"/MediaBox [")? + b"/MediaBox [".len();
+        let mut numeros: Vec<i64> = Vec::new();
+        let mut atual = String::new();
+        while i < corpo.len() {
+            let c = corpo[i];
+            if c == b']' {
+                break;
+            }
+            if c.is_ascii_digit() || c == b'-' || c == b'.' {
+                atual.push(c as char);
+            } else if !atual.is_empty() {
+                numeros.push(atual.parse::<f64>().ok()? as i64);
+                atual.clear();
+                if numeros.len() == 4 {
+                    return Some(numeros[3]);
+                }
+            }
+            i += 1;
+        }
+        if numeros.len() == 3 && !atual.is_empty() {
+            return atual.parse::<f64>().ok().map(|v| v as i64);
+        }
+        None
+    }
+
+    /// Troca o `/MediaBox [...]` inteiro do corpo pelo da folha
+    /// (largura da janela, altura da fatia), qualquer que seja o
+    /// espaçamento que o WebKit tenha escrito.
+    fn substituir_mediabox(corpo: &[u8], altura_folha: i64) -> Vec<u8> {
+        let Some(inicio) = buscar(corpo, b"/MediaBox [") else {
+            return corpo.to_vec();
+        };
+        let Some(rel_fim) = buscar(&corpo[inicio..], b"]") else {
+            return corpo.to_vec();
+        };
+        let fim = inicio + rel_fim + 1;
+        let mut saida: Vec<u8> = Vec::with_capacity(corpo.len());
+        saida.extend_from_slice(&corpo[..inicio]);
+        saida.extend_from_slice(
+            format!("/MediaBox [0 0 {} {}]", LARGURA_FOLHA_PX as i64, altura_folha).as_bytes(),
+        );
+        saida.extend_from_slice(&corpo[fim..]);
+        saida
+    }
+
+    /// A referência `N 0 R` que segue um marcador (`/Contents 4 0 R`).
+    fn ler_referencia_apos(corpo: &[u8], marcador: &[u8]) -> Option<u32> {
+        let em = buscar(corpo, marcador)? + marcador.len();
+        let mut id: u32 = 0;
+        let mut digitos = 0;
+        let mut i = em;
+        while i < corpo.len() && corpo[i].is_ascii_digit() {
+            id = id.saturating_mul(10).saturating_add((corpo[i] - b'0') as u32);
+            i += 1;
+            digitos += 1;
+        }
+        if digitos > 0 { Some(id) } else { None }
+    }
+
+    /// Monta o PDF final: objetos ordenados, xref clássica e trailer
+    /// com o catálogo, o Info e o ID da folha original.
+    fn montar_pdf(
+        mut objetos: Vec<ObjetoPdf>,
+        catalogo: u32,
+        info: u32,
+        cabeca: &[u8],
+        id_trailer: &[u8],
+    ) -> Result<Vec<u8>, String> {
+        objetos.sort_by_key(|o| o.id);
+        let maior = objetos.iter().map(|o| o.id).max().unwrap_or(0);
+        let mut saida: Vec<u8> = cabeca.to_vec();
+        let mut deslocamentos: Vec<usize> = vec![0; (maior + 1) as usize];
+        for objeto in &objetos {
+            deslocamentos[objeto.id as usize] = saida.len();
+            saida.extend_from_slice(format!("{} 0 obj\n", objeto.id).as_bytes());
+            saida.extend_from_slice(&objeto.corpo);
+            saida.extend_from_slice(b"\nendobj\n");
+        }
+        let inicio_xref = saida.len();
+        saida.extend_from_slice(format!("xref\n0 {}\n", maior + 1).as_bytes());
+        saida.extend_from_slice(b"0000000000 65535 f \n");
+        for id in 1..=maior {
+            let onde = deslocamentos[id as usize];
+            if onde == 0 {
+                saida.extend_from_slice(b"0000000000 65535 f \n");
+            } else {
+                saida.extend_from_slice(format!("{onde:010} 00000 n \n").as_bytes());
+            }
+        }
+        saida.extend_from_slice(b"trailer\n<< ");
+        saida.extend_from_slice(format!("/Size {} /Root {} 0 R", maior + 1, catalogo).as_bytes());
+        if info > 0 {
+            saida.extend_from_slice(format!(" /Info {info} 0 R").as_bytes());
+        }
+        if !id_trailer.is_empty() {
+            /* id_trailer já começa com "/ID". */
+            saida.extend_from_slice(b" ");
+            saida.extend_from_slice(id_trailer);
+        }
+        saida.extend_from_slice(b" >>\nstartxref\n");
+        saida.extend_from_slice(format!("{inicio_xref}\n%%EOF\n").as_bytes());
+        Ok(saida)
+    }
+
+    /// Fatiar um PDF do WebKit em objetos: cada `N 0 obj` até o
+    /// `endobj` correspondente, pulando os bytes do stream pelo
+    /// `/Length` declarado para não confundir conteúdo com sintaxe.
+    fn analisar_objetos(bytes: &[u8]) -> Result<Vec<ObjetoPdf>, String> {
+        let mut objetos = Vec::new();
+        let mut pos = 0usize;
+        while let Some(inicio) = achar_cabeca_obj(bytes, pos) {
+            let (id, corpo_inicio) = inicio;
+            let corpo_fim = fim_do_objeto(bytes, corpo_inicio).ok_or_else(|| {
+                format!("casca_material_gerar_pdf: objeto {id} do PDF sem endobj.")
+            })?;
+            objetos.push(ObjetoPdf {
+                id,
+                corpo: bytes[corpo_inicio..corpo_fim].to_vec(),
+            });
+            pos = corpo_fim + 7;
+        }
+        if objetos.is_empty() {
+            return Err("casca_material_gerar_pdf: o PDF do WebKit não tem objetos.".to_string());
+        }
+        Ok(objetos)
+    }
+
+    /// Acha a próxima linha `N 0 obj\n` a partir de `desde`.
+    fn achar_cabeca_obj(bytes: &[u8], desde: usize) -> Option<(u32, usize)> {
+        let mut i = desde;
+        while i + 6 < bytes.len() {
+            if i == 0 || bytes[i - 1] == b'\n' {
+                let mut j = i;
+                let mut id: u32 = 0;
+                let mut digitos = 0;
+                while j < bytes.len() && bytes[j].is_ascii_digit() {
+                    id = id.saturating_mul(10).saturating_add((bytes[j] - b'0') as u32);
+                    j += 1;
+                    digitos += 1;
+                }
+                if digitos > 0
+                    && bytes.get(j..j + 6) == Some(b" 0 obj".as_slice())
+                {
+                    let mut corpo = j + 6;
+                    if bytes.get(corpo) == Some(&b'\n') {
+                        corpo += 1;
+                    }
+                    return Some((id, corpo));
+                }
+            }
+            i += 1;
+        }
+        None
+    }
+
+    /// O fim do corpo: pula o stream pelo `/Length` quando há um;
+    /// senão vai até o próximo `\nendobj`. O `stream` só conta se vier
+    /// antes do `endobj` deste objeto (senão é o stream do próximo).
+    fn fim_do_objeto(bytes: &[u8], corpo_inicio: usize) -> Option<usize> {
+        let resto = &bytes[corpo_inicio..];
+        let fim_obj = buscar(resto, b"\nendobj")?;
+        if let Some(rel) = buscar(resto, b"stream\n") {
+            if rel < fim_obj {
+                let stream_em = corpo_inicio + rel;
+                let dict = &bytes[corpo_inicio..stream_em];
+                let comprimento = ler_inteiro_apos(dict, b"/Length ")?;
+                let mut fim_stream = stream_em + 7 + comprimento;
+                if bytes.get(fim_stream) == Some(&b'\n') {
+                    fim_stream += 1;
+                }
+                if bytes.get(fim_stream..fim_stream + 9) != Some(b"endstream".as_slice()) {
+                    return None;
+                }
+                return Some(fim_stream + 9);
+            }
+        }
+        Some(corpo_inicio + fim_obj)
+    }
+
+    /// O inteiro que segue um marcador ASCII simples (`/Length 916`).
+    fn ler_inteiro_apos(bytes: &[u8], marcador: &[u8]) -> Option<usize> {
+        let em = buscar(bytes, marcador)? + marcador.len();
+        let mut valor: usize = 0;
+        let mut digitos = 0;
+        let mut i = em;
+        while i < bytes.len() && bytes[i].is_ascii_digit() {
+            valor = valor.saturating_mul(10).saturating_add((bytes[i] - b'0') as usize);
+            i += 1;
+            digitos += 1;
+        }
+        if digitos > 0 { Some(valor) } else { None }
+    }
+
+    /// Aplica a função aos trechos fora de `stream…endstream`,
+    /// preservando os bytes do stream intactos.
+    fn mapear_fora_de_stream(corpo: &[u8], f: impl Fn(&[u8]) -> Vec<u8>) -> Vec<u8> {
+        let mut saida: Vec<u8> = Vec::with_capacity(corpo.len());
+        let mut pos = 0usize;
+        while pos < corpo.len() {
+            match buscar(&corpo[pos..], b"stream\n") {
+                Some(rel) => {
+                    let em = pos + rel;
+                    saida.extend_from_slice(&f(&corpo[pos..em]));
+                    let fim_stream = match buscar(&corpo[em..], b"endstream") {
+                        Some(d) => em + d + 9,
+                        None => corpo.len(),
+                    };
+                    saida.extend_from_slice(&corpo[em..fim_stream]);
+                    pos = fim_stream;
+                }
+                None => {
+                    saida.extend_from_slice(&f(&corpo[pos..]));
+                    break;
+                }
+            }
+        }
+        saida
+    }
+
+    /// Substitui um padrão ASCII nos trechos fora de stream.
+    fn substituir_fora_de_stream(corpo: &[u8], padrao: &[u8], substituto: &[u8]) -> Vec<u8> {
+        mapear_fora_de_stream(corpo, |trecho| {
+            let mut saida: Vec<u8> = Vec::with_capacity(trecho.len());
+            let mut pos = 0usize;
+            while let Some(rel) = buscar(&trecho[pos..], padrao) {
+                saida.extend_from_slice(&trecho[pos..pos + rel]);
+                saida.extend_from_slice(substituto);
+                pos += rel + padrao.len();
+            }
+            saida.extend_from_slice(&trecho[pos..]);
+            saida
+        })
+    }
+
+    /// Copia os bytes de um `NSData` do WebKit para um `Vec`.
+    fn copiar_dados(dados: *mut objc2_foundation::NSData) -> Vec<u8> {
+        if dados.is_null() {
+            return Vec::new();
+        }
+        let tamanho: usize = unsafe { msg_send![dados, length] };
+        let bruto: *const u8 = unsafe { msg_send![dados, bytes] };
+        if bruto.is_null() || tamanho == 0 {
+            return Vec::new();
+        }
+        unsafe { std::slice::from_raw_parts(bruto, tamanho).to_vec() }
+    }
+
+    /// O texto da descrição de um `NSError` do WebKit.
+    fn texto_erro(erro: *mut NSError) -> String {
+        if erro.is_null() {
+            return "erro sem descrição".to_string();
+        }
+        let descricao: *mut AnyObject = unsafe { msg_send![erro, localizedDescription] };
+        if descricao.is_null() {
+            return "erro sem descrição".to_string();
+        }
+        let texto: *const NSString = unsafe { msg_send![descricao, UTF8String] };
+        if texto.is_null() {
+            return "erro sem descrição".to_string();
+        }
+        unsafe { std::ffi::CStr::from_ptr(texto as *const std::ffi::c_char) }
+            .to_string_lossy()
+            .into_owned()
+    }
+
+    /// Acha uma subsequência de bytes e devolve o deslocamento.
+    fn buscar(bytes: &[u8], padrao: &[u8]) -> Option<usize> {
+        if padrao.is_empty() || bytes.len() < padrao.len() {
+            return None;
+        }
+        bytes.windows(padrao.len()).position(|janela| janela == padrao)
+    }
+
+    /// O primeiro objeto cujo corpo contém o marcador.
+    fn encontrar_objeto(objetos: &[ObjetoPdf], marcador: &[u8]) -> Option<u32> {
+        objetos
+            .iter()
+            .find(|o| buscar(&o.corpo, marcador).is_some())
+            .map(|o| o.id)
+    }
+
+
+    fn fechar(app: &AppHandle) {
+        if let Some(janela) = app.get_webview_window(ROTULO_JANELA) {
+            let _ = janela.close();
+        }
+    }
+
+    /// O fluxo completo: janela escondida -> página pronta -> render ->
+    /// medição -> `createPDF` (ou o bloqueio que a página reportou).
+    pub fn gerar(app: &AppHandle, carga: Value) -> Result<Value, String> {
+        if app.get_webview_window(ROTULO_JANELA).is_some() {
+            return Err(
+                "casca_material_gerar_pdf: já há uma impressão de material em andamento."
+                    .to_string(),
+            );
+        }
+        let janela = WebviewWindowBuilder::new(
+            app,
+            ROTULO_JANELA,
+            WebviewUrl::App("material-print.html".into()),
+        )
+        .visible(false)
+        .title("Summa — material")
+        .inner_size(LARGURA_FOLHA_PX, ALTURA_FOLHA_PX)
+        .skip_taskbar(true)
+        .resizable(false)
+        .build()
+        .map_err(|erro| {
+            format!("casca_material_gerar_pdf: a janela de impressão não abriu: {erro}")
+        })?;
+        let resultado = (|| {
+            esperar_carga(&janela)?;
+            esperar_pronto(&janela)?;
+            disparar_render(&janela, &carga);
+            let texto = esperar_resultado(&janela)?;
+            let pagina = traduzir_resultado(&texto)?;
+            if pagina.get("ok").and_then(Value::as_bool) != Some(true) {
+                return Ok(pagina);
+            }
+            let bytes = criar_pdf(&janela)?;
+            let mut pronto = pagina;
+            pronto["ok"] = Value::Bool(true);
+            pronto["pdfBase64"] = Value::String(crate::base64_codificar(&bytes));
+            pronto["bytes"] = serde_json::json!(bytes.len());
+            Ok(pronto)
+        })();
+        fechar(app);
+        resultado
+    }
+    #[cfg(test)]
+    mod testes_paginacao {
+        use super::*;
+
+        /// PDF alto sintético montado pela própria `montar_pdf`:
+        /// página única 794×2246 com stream de conteúdo simples.
+        fn pdf_alto_sintetico() -> Vec<u8> {
+            let conteudo = b"q 1 0 0 -1 60 2000 cm BT /F1 12 Tf (ola) Tj ET Q";
+            let mut objetos = vec![
+                ObjetoPdf {
+                    id: 1,
+                    corpo: b"<< /Type /Page /Parent 2 0 R /Resources 3 0 R /Contents 4 0 R /MediaBox [0 0 794 2246] >>".to_vec(),
+                },
+                ObjetoPdf {
+                    id: 2,
+                    corpo: b"<< /Type /Pages /MediaBox [0 0 794 2246] /Count 1 /Kids [ 1 0 R ] >>".to_vec(),
+                },
+                ObjetoPdf {
+                    id: 3,
+                    corpo: b"<< /Font << /F1 5 0 R >> >>".to_vec(),
+                },
+                ObjetoPdf {
+                    id: 4,
+                    corpo: format!("<< /Length {} >>\nstream\n{}endstream", conteudo.len(), String::from_utf8_lossy(conteudo)).into_bytes(),
+                },
+                ObjetoPdf {
+                    id: 5,
+                    corpo: b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_vec(),
+                },
+                ObjetoPdf {
+                    id: 6,
+                    corpo: b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+                },
+                ObjetoPdf {
+                    id: 7,
+                    corpo: b"<< /Producer (teste) >>".to_vec(),
+                },
+            ];
+            objetos.sort_by_key(|o| o.id);
+            montar_pdf(
+                objetos,
+                6,
+                7,
+                b"%PDF-1.3\n%\xc4\xe5\xf2\xe5\xeb\n",
+                b"/ID [ <abababababababababababababababab>\n<abababababababababababababababab> ]",
+            )
+            .expect("PDF sintético monta")
+        }
+
+        #[test]
+        fn paginar_cria_duas_folhas_com_recorte_e_trailer_valido() {
+            let alto = pdf_alto_sintetico();
+            let saida = paginar_pdf(&alto, &[(0.0, 1123.0), (1123.0, 1123.0)])
+                .expect("paginação do sintético");
+            let texto = String::from_utf8_lossy(&saida);
+            assert!(texto.contains("/Count 2"), "duas páginas: {texto}");
+            assert_eq!(texto.matches("/Type /Page ").count(), 2, "duas folhas: {texto}");
+            assert!(texto.contains("1 0 0 -1 60 877 cm"), "deslocamento da 1ª folha: {texto}");
+            assert!(texto.contains("1 0 0 -1 60 2000 cm"), "2ª folha sem deslocamento: {texto}");
+            assert_eq!(
+                texto.matches("0 0 794 1123 re W n").count(),
+                2,
+                "recorte da caixa nas duas folhas: {texto}"
+            );
+            assert!(texto.contains("/MediaBox [0 0 794 1123]"), "caixa da folha");
+            assert!(!texto.contains("//ID"), "trailer sem barra dupla: {texto}");
+            assert!(!texto.contains("/Pages 2 0 R"), "catálogo sem o nó antigo: {texto}");
+            assert_eq!(texto.matches("/ID [").count(), 1, "um só /ID");
+            let inicio = texto.rfind("startxref").expect("startxref");
+            let alvo: usize = texto[inicio + 9..]
+                .trim_start()
+                .trim_start_matches("startxref")
+                .trim()
+                .split_whitespace()
+                .next()
+                .and_then(|n| n.parse().ok())
+                .expect("alvo do startxref");
+            assert_eq!(&saida[alvo..alvo + 4], b"xref", "startxref aponta para o xref");
+        }
+    }
+
+}
+
+#[cfg(target_os = "macos")]
+pub use nativo::gerar;
+
+/// Gera o PDF do material na janela escondida (ver o módulo). Devolve o
+/// objeto do relatório da página acrescido de `pdfBase64`/`bytes` no
+/// sucesso; nos bloqueios fiéis (`MATH`, `OVERFLOW`, `TOO_BIG`) devolve
+/// `ok:false` com o código para o shim levantar o erro nomeado.
+#[tauri::command]
+pub async fn casca_material_gerar_pdf(
+    app: tauri::AppHandle,
+    titulo: String,
+    markdown: String,
+    modelo: Option<String>,
+    opcoes_json: Option<String>,
+    contexto: Option<String>,
+) -> Result<Value, String> {
+    validar_pedido(&markdown)?;
+    let opcoes: Value = match opcoes_json.as_deref().filter(|t| !t.trim().is_empty()) {
+        Some(texto) => serde_json::from_str(texto).map_err(|erro| {
+            format!(
+                "casca_material_gerar_pdf: recebido opcoes_json {texto:?} inválido: {erro}; \
+                 esperado um objeto JSON de opções do modelo."
+            )
+        })?,
+        None => Value::Null,
+    };
+    let carga = serde_json::json!({
+        "title": titulo,
+        "markdown": markdown,
+        "model": modelo,
+        "options": opcoes,
+        "context": contexto.unwrap_or_default(),
+    });
+    #[cfg(target_os = "macos")]
+    {
+        /* `gerar` bloqueia em canais enquanto a thread principal atende o
+           `with_webview`: comando síncrono rodaria na principal e
+           travaria (medido na prova D2D3: carga nunca assentava). */
+        tauri::async_runtime::spawn_blocking(move || gerar(&app, carga))
+            .await
+            .map_err(|erro| format!("casca_material_gerar_pdf: a geração foi interrompida: {erro}"))?
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = &app;
+        let _ = carga;
+        Err("casca_material_gerar_pdf: indisponível nesta plataforma (a geração usa o WKWebView do macOS).".to_string())
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn script_gerar_embute_a_carga_como_json() {
+        let carga = serde_json::json!({"title": "A \"B\"", "markdown": "x\u{2028}y"});
+        let script = script_gerar(&carga);
+        assert!(script.starts_with("window.__summaGerarMaterialPdf({"));
+        assert!(script.contains("\\u2028"), "separador de linha escapado: {script}");
+        assert!(script.contains("A \\\"B\\\""), "aspas escapadas: {script}");
+    }
+
+    #[test]
+    fn traduzir_resultado_bloqueia_transbordo_e_preserva_falha() {
+        let transbordo = traduzir_resultado(
+            r#"{"ok":true,"diagnosticos":[],"transbordos":[{"scale":0.5}]}"#,
+        )
+        .expect("resultado válido");
+        assert_eq!(transbordo["codigo"], "OVERFLOW");
+        let falha = traduzir_resultado(r#"{"ok":false,"codigo":"MATH","mensagem":"m"}"#)
+            .expect("resultado válido");
+        assert_eq!(falha["codigo"], "MATH");
+        let ok = traduzir_resultado(r#"{"ok":true,"transbordos":[],"modelo":"livre"}"#)
+            .expect("resultado válido");
+        assert_eq!(ok["ok"], true);
+    }
+
+    #[test]
+    fn validar_pedido_recusa_vazio_e_acima_do_teto() {
+        assert!(validar_pedido("").is_err());
+        assert!(validar_pedido(&"a".repeat(MAXIMO_CARACTERES + 1)).is_err());
+        assert!(validar_pedido("conteúdo").is_ok());
+    }
+}
+
