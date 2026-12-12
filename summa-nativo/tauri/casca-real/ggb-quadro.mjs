@@ -10,7 +10,7 @@
    sem tocar a tela. */
 import {
   GGB_TETO_SNAPSHOT, criarPonteQuadro, criarQuadroGuardado, notaDoQuadro,
-  snapshotValido,
+  snapshotValido, textoRedeRecusadaGgb,
 } from './ggb-shim.mjs';
 
 /** Chave da matéria única da casca (o curso semeado da B.1). */
@@ -85,6 +85,10 @@ export function criarMetodosGgbQuadro(deps) {
   let esperasDePronto = [];
   /** @type {Promise<ResultadoSnapshot>} fila dos snapshots (um por vez) */
   let filaSnapshot = Promise.resolve({saved: false, reason: 'unavailable'});
+  /* Recusas de rede logadas neste documento do applet (GGB-05): o host fiel
+     loga só as 5 primeiras (`if (blocked++ < 5)` no geogebra-host.cjs) e o
+     contador recomeça com a view nova; aqui, a cada documento carregado. */
+  let redeRecusadasNoDocumento = 0;
 
   /** @returns {string} a URL do documento do applet no modo corrente */
   function urlDoQuadro() {
@@ -219,6 +223,7 @@ export function criarMetodosGgbQuadro(deps) {
   /** O documento (re)carregou: época nova, comandos pendentes caem, o prazo de carga recomeça. */
   function aoCarregarDocumento() {
     epoca += 1;
+    redeRecusadasNoDocumento = 0;
     pronto = false;
     restauradoNaEpoca = false;
     comandoDeProvaFeito = false;
@@ -261,6 +266,12 @@ export function criarMetodosGgbQuadro(deps) {
       aoPronto,
       aoQuaseSaindo: (b64) => { if (snapshotValido(b64)) snapshotVivo = b64; },
       aoLinkDoAplet,
+      /* GGB-05: a recusa já aconteceu na página; o log é o texto fiel do
+         host (`appendLog('ggb', …)`), com o teto de 5 por documento. */
+      aoRedeRecusada: (url, offline) => {
+        if (redeRecusadasNoDocumento++ >= 5) return;
+        registrarReal('ggbRedeRecusada', textoRedeRecusadaGgb(url, offline));
+      },
     });
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('message', (evento) => {

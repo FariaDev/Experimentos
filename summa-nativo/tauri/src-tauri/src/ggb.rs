@@ -156,6 +156,128 @@ pub fn atender_pedido(raiz_pack: &Path, caminho: &str) -> (u16, &'static str, Ve
     (404, "text/plain; charset=utf-8", "não encontrado".as_bytes().to_vec())
 }
 
+/* ---- Guarda de rede do applet (GGB-05): o `ggbOnlineAllowed` e o
+   `blockNetwork` de `ggb-pack-protocol.cjs` da 1.5.3. No Electron a sessão
+   própria da view (`webRequest.onBeforeRequest`) recusava antes de sair; no
+   porte o iframe divide a janela, então o predicado canônico mora aqui e a
+   execução mora no documento do applet (public/ggb.html, os dois modos), com
+   o log fiel voltando pela ponte (ggb-shim.mjs). O modo segue o pacote: com o
+   pack instalado o applet é offline e nenhuma rede sai; sem ele, online só
+   para `geogebra.org`, o próprio app e `data:`/`blob:`/`mesa-ggb:`. */
+
+/// Esquema normalizado e host de uma URL, ou `None` quando ela nem é URL
+/// (o `new URL` do host fiel lançando). Parser mínimo para o predicado:
+/// esquema `[a-z][a-z0-9+.-]*` antes do primeiro `:`, host entre `//` e o
+/// próximo `/`, `?` ou `#`, sem userinfo nem porta, em minúsculas.
+fn esquema_e_host(bruta: &str) -> Option<(String, String)> {
+    let (esquema, resto) = bruta.split_once(':')?;
+    let esquema = esquema.to_ascii_lowercase();
+    let esquema_ok = esquema
+        .chars()
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic())
+        && esquema
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'));
+    if !esquema_ok {
+        return None;
+    }
+    let Some(autoridade) = resto.strip_prefix("//") else {
+        return Some((esquema, String::new()));
+    };
+    let fim = autoridade
+        .find(['/', '?', '#'])
+        .unwrap_or(autoridade.len());
+    let mut host = &autoridade[..fim];
+    if let Some(arroba) = host.rfind('@') {
+        host = &host[arroba + 1..];
+    }
+    let host = if host.starts_with('[') {
+        // IPv6 entre colchetes: o host é o endereço, sem a porta.
+        host.split(']').next().unwrap_or(host)
+    } else {
+        host.split(':').next().unwrap_or(host)
+    };
+    Some((esquema, host.to_ascii_lowercase()))
+}
+
+/// O caminho de um `file:` (o `fileURLToPath` do host): host vazio ou
+/// `localhost` só; o resto é o caminho, ainda codificado em `%XX`.
+fn caminho_de_file(bruta: &str) -> Option<String> {
+    let resto = bruta.split_once(':')?.1;
+    let caminho = if let Some(autoridade) = resto.strip_prefix("//") {
+        let fim = autoridade.find('/').unwrap_or(autoridade.len());
+        let host = &autoridade[..fim];
+        if !host.is_empty() && host != "localhost" {
+            return None;
+        }
+        &autoridade[fim..]
+    } else {
+        resto
+    };
+    decodificar_percentual(caminho)
+}
+
+/// O pedido pode sair da sessão online? (o `ggbOnlineAllowed` fiel):
+/// `data:`/`blob:` e `mesa-ggb:` passam; http(s)/ws(s)/ftp só de
+/// `geogebra.org` ou subdomínio; `file:` só de dentro de `pasta_app`
+/// (caminho real, symlink para fora recusado); o resto não sai.
+pub fn ggb_online_permitido(bruta: &str, pasta_app: &Path) -> bool {
+    let Some((esquema, host)) = esquema_e_host(bruta) else {
+        return false;
+    };
+    match esquema.as_str() {
+        "data" | "blob" | "mesa-ggb" => true,
+        "http" | "https" | "ws" | "wss" | "ftp" => {
+            host == "geogebra.org" || host.ends_with(".geogebra.org")
+        }
+        "file" => {
+            if pasta_app.as_os_str().is_empty() {
+                return false;
+            }
+            let Some(caminho) = caminho_de_file(bruta) else {
+                return false;
+            };
+            let (Ok(arquivo), Ok(base)) = (
+                PathBuf::from(caminho).canonicalize(),
+                pasta_app.canonicalize(),
+            ) else {
+                return false;
+            };
+            arquivo == base || arquivo.starts_with(&base)
+        }
+        _ => false,
+    }
+}
+
+/// No modo offline a rede está fechada? (o predicado do `blockNetwork`
+/// fiel): os protocolos de rede recusam, URL inválida recusa, o resto passa.
+pub fn rede_offline_bloqueada(bruta: &str) -> bool {
+    match esquema_e_host(bruta) {
+        Some((esquema, _)) => matches!(esquema.as_str(), "http" | "https" | "ws" | "wss" | "ftp"),
+        None => true,
+    }
+}
+
+/// O pedido pode sair no modo corrente? Offline força sem rede; online
+/// segue o `ggbOnlineAllowed`. O modo vem do pacote (`pack_instalado`),
+/// como o `offline` que o `geogebra-host.cjs` decide ao criar a view.
+pub fn rede_permitida(offline: bool, bruta: &str, pasta_app: &Path) -> bool {
+    if offline {
+        !rede_offline_bloqueada(bruta)
+    } else {
+        ggb_online_permitido(bruta, pasta_app)
+    }
+}
+
+/// O texto do log de recusa, fiel ao `appendLog('ggb', …)` do host: as
+/// primeiras 200 unidades da URL (aqui, caracteres) com o modo nomeado.
+pub fn texto_rede_recusada(offline: bool, bruta: &str) -> String {
+    let modo = if offline { "offline" } else { "online" };
+    let url: String = bruta.chars().take(200).collect();
+    format!("rede recusada no GeoGebra {modo}: {url}")
+}
+
 /// O manipulador do esquema `mesa-ggb`, para `register_uri_scheme_protocol`.
 pub fn responder(
     raiz_pack: &Path,
@@ -271,8 +393,9 @@ pub fn casca_ggb_guardados_gravar(
 #[cfg(test)]
 mod test_ggb {
     use super::{
-        atender_pedido, construcao_valida, diretorio_do_pack_de, nome_arquivo_guardadas,
-        pack_instalado, resolver_pacote, tipo_mime, ConstrucaoGuardada, PACK_SHA256,
+        atender_pedido, construcao_valida, diretorio_do_pack_de, ggb_online_permitido,
+        nome_arquivo_guardadas, pack_instalado, rede_offline_bloqueada, rede_permitida,
+        resolver_pacote, texto_rede_recusada, tipo_mime, ConstrucaoGuardada, PACK_SHA256,
         PACK_VERSION,
     };
     use std::path::PathBuf;
@@ -370,5 +493,108 @@ mod test_ggb {
             diretorio_do_pack_de(Some("/pacote-prova".to_string()), &raiz),
             PathBuf::from("/pacote-prova")
         );
+    }
+
+    /// GGB-05: a matriz do `ggb-online-filter.test.mjs` fiel — só
+    /// `geogebra.org`, o app, `data:`/`blob:` e `mesa-ggb:` passam online.
+    #[test]
+    fn guarda_online_so_geogebra_e_o_app() {
+        let pasta = pasta_teste("rede-online");
+        std::fs::write(pasta.join("ggb.html"), "<html></html>").unwrap();
+        let dentro = format!("file://{}/ggb.html", pasta.display());
+        for (bruta, esperado) in [
+            ("https://www.geogebra.org/apps/deployggb.js", true),
+            ("https://cdn.geogebra.org/x.js", true),
+            ("https://geogebra.org/x", true),
+            ("wss://www.geogebra.org/socket", true),
+            ("https://geogebra.org.evil.example/x", false),
+            ("https://evil.example/p.png?d=DADOS", false),
+            ("http://127.0.0.1:9/p.png", false),
+            ("ftp://evil.example/x", false),
+            ("file:///etc/passwd", false),
+            (dentro.as_str(), true),
+            ("data:image/png;base64,iVBORw0=", true),
+            ("blob:https://www.geogebra.org/x", true),
+            ("mesa-ggb://app/pack/deployggb.js", true),
+            ("javascript:alert(1)", false),
+            ("nem-url", false),
+        ] {
+            assert_eq!(
+                ggb_online_permitido(bruta, &pasta),
+                esperado,
+                "online: {bruta}"
+            );
+        }
+        assert!(
+            !ggb_online_permitido(&dentro, PathBuf::new().as_path()),
+            "sem pasta do app, nem o file: de dentro passa"
+        );
+        let fora = pasta_teste("rede-fora");
+        std::fs::write(fora.join("segredo.png"), "png").unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(fora.join("segredo.png"), pasta.join("atalho.png")).unwrap();
+        #[cfg(unix)]
+        assert!(
+            !ggb_online_permitido(
+                &format!("file://{}/atalho.png", pasta.display()),
+                &pasta
+            ),
+            "symlink dentro do app apontando para fora continua bloqueado"
+        );
+        let _ = std::fs::remove_dir_all(&pasta);
+        let _ = std::fs::remove_dir_all(&fora);
+    }
+
+    /// GGB-05: com o pacote instalado o modo é offline e nenhuma rede sai
+    /// (nem a do `geogebra.org`); os textos de recusa são os do host fiel.
+    #[test]
+    fn guarda_offline_forca_sem_rede_e_textos_fieis() {
+        let pasta = pasta_teste("rede-offline");
+        let app = pasta_teste("rede-app");
+        // Sem pacote: online permitido para o `geogebra.org`.
+        assert!(!pack_instalado(&pasta), "sem pack.json o modo é online");
+        assert!(rede_permitida(false, "https://www.geogebra.org/apps/deployggb.js", &app));
+        assert!(!rede_permitida(false, "https://sink.exemplo/p.png?d=DADOS", &app));
+        // Com o pacote inteiro: offline forçado, rede nenhuma.
+        std::fs::create_dir_all(pasta.join("GeoGebra")).unwrap();
+        std::fs::write(pasta.join("GeoGebra/deployggb.js"), "// loader").unwrap();
+        let info = format!(r#"{{"version":"{PACK_VERSION}","sha256":"{PACK_SHA256}"}}"#);
+        std::fs::write(pasta.join("pack.json"), &info).unwrap();
+        let offline = pack_instalado(&pasta);
+        assert!(offline, "pacote conferido: o host fiel instala a sessão offline");
+        for bruta in [
+            "https://www.geogebra.org/apps/deployggb.js",
+            "https://sink.exemplo/p.png?d=DADOS",
+            "wss://www.geogebra.org/socket",
+            "ftp://evil.example/x",
+            "nem-url",
+        ] {
+            assert!(rede_offline_bloqueada(bruta), "offline bloqueia: {bruta}");
+            assert!(!rede_permitida(offline, bruta, &app), "offline: {bruta}");
+        }
+        for bruta in [
+            "mesa-ggb://app/ggb.html",
+            "mesa-ggb://app/pack/deployggb.js",
+            "data:image/png;base64,iVBORw0=",
+            "blob:mesa-ggb://app/x",
+        ] {
+            assert!(!rede_offline_bloqueada(bruta), "offline passa: {bruta}");
+            assert!(rede_permitida(offline, bruta, &app), "offline: {bruta}");
+        }
+        assert_eq!(
+            texto_rede_recusada(false, "https://sink.exemplo/p.png?d=DADOS"),
+            "rede recusada no GeoGebra online: https://sink.exemplo/p.png?d=DADOS"
+        );
+        assert_eq!(
+            texto_rede_recusada(true, "https://www.geogebra.org/x"),
+            "rede recusada no GeoGebra offline: https://www.geogebra.org/x"
+        );
+        let longa = format!("https://sink.exemplo/{}", "a".repeat(300));
+        assert_eq!(
+            texto_rede_recusada(false, &longa).chars().count(),
+            "rede recusada no GeoGebra online: ".len() + 200
+        );
+        let _ = std::fs::remove_dir_all(&pasta);
+        let _ = std::fs::remove_dir_all(&app);
     }
 }

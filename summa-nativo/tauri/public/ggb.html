@@ -22,6 +22,91 @@
     const OFFLINE=location.protocol==='mesa-ggb:';
     const OFFLINE_CODEBASE='mesa-ggb://app/pack/HTML5/5.0/web3d/';
     if(OFFLINE)document.getElementById('ggb-loading-hint').textContent='pacote local, sem internet';
+    /* Guarda de rede GGB-05 — início. Equivalente fiel do filtro de sessão do
+       Electron (`ggbOnlineAllowed`/`blockNetwork` de ggb-pack-protocol.cjs,
+       instalado pelo geogebra-host.cjs): offline (pacote em mesa-ggb:) nenhum
+       protocolo de rede sai; online só geogebra.org (e subdomínios), a própria
+       origem (o file: do app na fiel), data:, blob: e mesa-ggb:. Como o
+       WKWebView não tem webRequest por iframe, a guarda mora neste documento,
+       antes do deployggb, e a recusa avisa o pai pela ponte para o log fiel
+       (o pai corta em 5 por documento, como o host). */
+    const GGB_REDE_PROTOCOLOS=new Set(['http:','https:','ws:','wss:','ftp:']);
+    function ggbRedePermitida(bruta){
+      let u;try{u=new URL(String(bruta),location.href);}catch(e){return false;}
+      const p=u.protocol.toLowerCase();
+      if(p===location.protocol)return true;
+      if(OFFLINE)return !GGB_REDE_PROTOCOLOS.has(p);
+      if(p==='data:'||p==='blob:')return true;
+      if(GGB_REDE_PROTOCOLOS.has(p))return /(^|\.)geogebra\.org$/i.test(u.hostname);
+      if(p==='mesa-ggb:')return true;
+      return false;
+    }
+    function ggbRedeRecusar(bruta){
+      let alvo='*';
+      try{const ref=document.referrer||'';if(ref)alvo=new URL(ref).origin;}catch(e){}
+      try{window.parent.postMessage({origem:'summa-ggb',tipo:'summa-ggb-rede-recusada',url:String(bruta),offline:OFFLINE},alvo);}catch(e){}
+    }
+    function ggbRedeErro(bruta){return new TypeError('rede recusada no GeoGebra: '+String(bruta));}
+    if(typeof window.fetch==='function'){
+      const fetchOriginal=window.fetch;
+      window.fetch=function(entrada,...resto){
+        const url=typeof entrada==='string'?entrada:(entrada&&entrada.url)||'';
+        if(url&&!ggbRedePermitida(url)){ggbRedeRecusar(url);return Promise.reject(ggbRedeErro(url));}
+        return fetchOriginal.apply(this,[entrada,...resto]);
+      };
+    }
+    if(typeof window.XMLHttpRequest==='function'&&window.XMLHttpRequest.prototype){
+      const abrirOriginal=window.XMLHttpRequest.prototype.open;
+      const enviarOriginal=window.XMLHttpRequest.prototype.send;
+      window.XMLHttpRequest.prototype.open=function(metodo,url,...resto){
+        this.__ggbRedeBloqueada=!ggbRedePermitida(url);
+        if(this.__ggbRedeBloqueada)ggbRedeRecusar(url);
+        return abrirOriginal.apply(this,[metodo,url,...resto]);
+      };
+      window.XMLHttpRequest.prototype.send=function(...args){
+        if(this.__ggbRedeBloqueada){try{this.dispatchEvent(new Event('error'));}catch(e){}return;}
+        return enviarOriginal.apply(this,args);
+      };
+    }
+    if(typeof window.WebSocket==='function'){
+      const WebSocketOriginal=window.WebSocket;
+      window.WebSocket=function(url,...resto){
+        if(!ggbRedePermitida(url)){ggbRedeRecusar(url);throw ggbRedeErro(url);}
+        return new WebSocketOriginal(url,...resto);
+      };
+      window.WebSocket.prototype=WebSocketOriginal.prototype;
+    }
+    if(typeof window.EventSource==='function'){
+      const EventSourceOriginal=window.EventSource;
+      window.EventSource=function(url,...resto){
+        if(!ggbRedePermitida(url)){ggbRedeRecusar(url);throw ggbRedeErro(url);}
+        return new EventSourceOriginal(url,...resto);
+      };
+      window.EventSource.prototype=EventSourceOriginal.prototype;
+    }
+    if(typeof window.Worker==='function'){
+      const WorkerOriginal=window.Worker;
+      window.Worker=function(url,...resto){
+        if(!ggbRedePermitida(url)){ggbRedeRecusar(url);throw ggbRedeErro(url);}
+        return new WorkerOriginal(url,...resto);
+      };
+      window.Worker.prototype=WorkerOriginal.prototype;
+    }
+    if(window.HTMLImageElement&&window.HTMLImageElement.prototype){
+      const descImg=Object.getOwnPropertyDescriptor(window.HTMLImageElement.prototype,'src');
+      if(descImg&&descImg.set)Object.defineProperty(window.HTMLImageElement.prototype,'src',{...descImg,set(valor){
+        if(valor&&!ggbRedePermitida(valor)){ggbRedeRecusar(valor);return;}
+        return descImg.set.call(this,valor);
+      }});
+    }
+    if(window.navigator&&typeof window.navigator.sendBeacon==='function'){
+      const beaconOriginal=window.navigator.sendBeacon.bind(window.navigator);
+      window.navigator.sendBeacon=function(url,...resto){
+        if(!ggbRedePermitida(url)){ggbRedeRecusar(url);return false;}
+        return beaconOriginal(url,...resto);
+      };
+    }
+    /* Guarda de rede GGB-05 — fim. */
     function ggbSize(){
       const el=document.getElementById('ggb');
       return {width:Math.max(320,el.clientWidth||window.innerWidth||800),height:Math.max(240,el.clientHeight||window.innerHeight||600)};

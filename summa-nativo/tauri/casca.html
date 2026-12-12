@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Ut+oB0li7rNU3lPTQ7cS+84Y7Dpzuqa7xsyZqW7uW0w=' 'wasm-unsafe-eval' 'sha256-Ut+oB0li7rNU3lPTQ7cS+84Y7Dpzuqa7xsyZqW7uW0w=' 'sha256-Ut+oB0li7rNU3lPTQ7cS+84Y7Dpzuqa7xsyZqW7uW0w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Uw6XwjVPGh6hC2ap8Z3TYl9OR3Z5ElVwjjAgxfAEo6U=' 'wasm-unsafe-eval' 'sha256-Uw6XwjVPGh6hC2ap8Z3TYl9OR3Z5ElVwjjAgxfAEo6U=' 'sha256-Uw6XwjVPGh6hC2ap8Z3TYl9OR3Z5ElVwjjAgxfAEo6U='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -2013,16 +2013,31 @@ function notaDoQuadro(chave) {
 }
 
 /**
+ * O texto do log de recusa de rede, fiel ao `appendLog('ggb', …)` do host
+ * (`rede recusada no GeoGebra online|offline: <url>`): as primeiras 200
+ * unidades da URL pedida, como o `String(url).slice(0, 200)` fiel.
+ * @param {unknown} url valor recebido da página do applet
+ * @param {boolean} offline o documento do applet é o do pacote (mesa-ggb:)
+ * @returns {string}
+ */
+function textoRedeRecusadaGgb(url, offline) {
+  return `rede recusada no GeoGebra ${offline === true ? 'offline' : 'online'}: ${String(url ?? '').slice(0, 200)}`;
+}
+
+/**
  * Ponte pai↔página do applet: cada comando leva um id e a resposta volta
  * com o mesmo id; sem resposta no prazo, o comando rejeita com o comando e
  * o prazo recebidos. Quem posta e quem escuta entram por parâmetro.
+ * `aoRedeRecusada` é o aviso da guarda de rede da página (GGB-05): a URL
+ * pedida e o modo do documento (`offline` do pacote em mesa-ggb:).
  * @param {{enviar: (mensagem: Record<string, unknown>) => void,
  *   aoPronto?: () => void, aoQuaseSaindo?: (b64: string) => void,
- *   aoLinkDoAplet?: (url: string) => void}} opcoes
+ *   aoLinkDoAplet?: (url: string) => void,
+ *   aoRedeRecusada?: (url: string, offline: boolean) => void}} opcoes
  * @returns {{chamar: (comando: string, argumentos?: Record<string, unknown>, timeoutMs?: number) => Promise<any>,
  *   receber: (dado: unknown) => boolean, rejeitarTodas: (erro: Error) => void, pendentes: () => number}}
  */
-function criarPonteQuadro({enviar, aoPronto = () => {}, aoQuaseSaindo = () => {}, aoLinkDoAplet = () => {}}) {
+function criarPonteQuadro({enviar, aoPronto = () => {}, aoQuaseSaindo = () => {}, aoLinkDoAplet = () => {}, aoRedeRecusada = () => {}}) {
   let sequencia = 0;
   /** @type {Map<string, {resolve: (v: any) => void, reject: (e: Error) => void, timer: ReturnType<typeof setTimeout>}>} */
   const pendentes = new Map();
@@ -2066,6 +2081,12 @@ function criarPonteQuadro({enviar, aoPronto = () => {}, aoQuaseSaindo = () => {}
        confirma com o diálogo da Mesa, o host de `link-confirm-shim.mjs`. */
     if (mensagem.tipo === 'summa-ggb-link-externo') {
       if (typeof mensagem.url === 'string' && mensagem.url) aoLinkDoAplet(mensagem.url);
+      return true;
+    }
+    /* Recusa da guarda de rede da página (GGB-05): a página já barrou o
+       pedido; aqui só o aviso sobe, para o log fiel com teto por documento. */
+    if (mensagem.tipo === 'summa-ggb-rede-recusada') {
+      if (typeof mensagem.url === 'string' && mensagem.url) aoRedeRecusada(mensagem.url, mensagem.offline === true);
       return true;
     }
     if (mensagem.tipo !== 'summa-ggb-resposta' || typeof mensagem.id !== 'string') return false;
@@ -2330,6 +2351,10 @@ function criarMetodosGgbQuadro(deps) {
   let esperasDePronto = [];
   /** @type {Promise<ResultadoSnapshot>} fila dos snapshots (um por vez) */
   let filaSnapshot = Promise.resolve({saved: false, reason: 'unavailable'});
+  /* Recusas de rede logadas neste documento do applet (GGB-05): o host fiel
+     loga só as 5 primeiras (`if (blocked++ < 5)` no geogebra-host.cjs) e o
+     contador recomeça com a view nova; aqui, a cada documento carregado. */
+  let redeRecusadasNoDocumento = 0;
 
   /** @returns {string} a URL do documento do applet no modo corrente */
   function urlDoQuadro() {
@@ -2464,6 +2489,7 @@ function criarMetodosGgbQuadro(deps) {
   /** O documento (re)carregou: época nova, comandos pendentes caem, o prazo de carga recomeça. */
   function aoCarregarDocumento() {
     epoca += 1;
+    redeRecusadasNoDocumento = 0;
     pronto = false;
     restauradoNaEpoca = false;
     comandoDeProvaFeito = false;
@@ -2506,6 +2532,12 @@ function criarMetodosGgbQuadro(deps) {
       aoPronto,
       aoQuaseSaindo: (b64) => { if (snapshotValido(b64)) snapshotVivo = b64; },
       aoLinkDoAplet,
+      /* GGB-05: a recusa já aconteceu na página; o log é o texto fiel do
+         host (`appendLog('ggb', …)`), com o teto de 5 por documento. */
+      aoRedeRecusada: (url, offline) => {
+        if (redeRecusadasNoDocumento++ >= 5) return;
+        registrarReal('ggbRedeRecusada', textoRedeRecusadaGgb(url, offline));
+      },
     });
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('message', (evento) => {

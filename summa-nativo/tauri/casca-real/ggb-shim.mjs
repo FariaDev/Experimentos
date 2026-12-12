@@ -37,16 +37,31 @@ export function notaDoQuadro(chave) {
 }
 
 /**
+ * O texto do log de recusa de rede, fiel ao `appendLog('ggb', …)` do host
+ * (`rede recusada no GeoGebra online|offline: <url>`): as primeiras 200
+ * unidades da URL pedida, como o `String(url).slice(0, 200)` fiel.
+ * @param {unknown} url valor recebido da página do applet
+ * @param {boolean} offline o documento do applet é o do pacote (mesa-ggb:)
+ * @returns {string}
+ */
+export function textoRedeRecusadaGgb(url, offline) {
+  return `rede recusada no GeoGebra ${offline === true ? 'offline' : 'online'}: ${String(url ?? '').slice(0, 200)}`;
+}
+
+/**
  * Ponte pai↔página do applet: cada comando leva um id e a resposta volta
  * com o mesmo id; sem resposta no prazo, o comando rejeita com o comando e
  * o prazo recebidos. Quem posta e quem escuta entram por parâmetro.
+ * `aoRedeRecusada` é o aviso da guarda de rede da página (GGB-05): a URL
+ * pedida e o modo do documento (`offline` do pacote em mesa-ggb:).
  * @param {{enviar: (mensagem: Record<string, unknown>) => void,
  *   aoPronto?: () => void, aoQuaseSaindo?: (b64: string) => void,
- *   aoLinkDoAplet?: (url: string) => void}} opcoes
+ *   aoLinkDoAplet?: (url: string) => void,
+ *   aoRedeRecusada?: (url: string, offline: boolean) => void}} opcoes
  * @returns {{chamar: (comando: string, argumentos?: Record<string, unknown>, timeoutMs?: number) => Promise<any>,
  *   receber: (dado: unknown) => boolean, rejeitarTodas: (erro: Error) => void, pendentes: () => number}}
  */
-export function criarPonteQuadro({enviar, aoPronto = () => {}, aoQuaseSaindo = () => {}, aoLinkDoAplet = () => {}}) {
+export function criarPonteQuadro({enviar, aoPronto = () => {}, aoQuaseSaindo = () => {}, aoLinkDoAplet = () => {}, aoRedeRecusada = () => {}}) {
   let sequencia = 0;
   /** @type {Map<string, {resolve: (v: any) => void, reject: (e: Error) => void, timer: ReturnType<typeof setTimeout>}>} */
   const pendentes = new Map();
@@ -90,6 +105,12 @@ export function criarPonteQuadro({enviar, aoPronto = () => {}, aoQuaseSaindo = (
        confirma com o diálogo da Mesa, o host de `link-confirm-shim.mjs`. */
     if (mensagem.tipo === 'summa-ggb-link-externo') {
       if (typeof mensagem.url === 'string' && mensagem.url) aoLinkDoAplet(mensagem.url);
+      return true;
+    }
+    /* Recusa da guarda de rede da página (GGB-05): a página já barrou o
+       pedido; aqui só o aviso sobe, para o log fiel com teto por documento. */
+    if (mensagem.tipo === 'summa-ggb-rede-recusada') {
+      if (typeof mensagem.url === 'string' && mensagem.url) aoRedeRecusada(mensagem.url, mensagem.offline === true);
       return true;
     }
     if (mensagem.tipo !== 'summa-ggb-resposta' || typeof mensagem.id !== 'string') return false;

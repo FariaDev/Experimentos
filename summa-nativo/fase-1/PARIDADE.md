@@ -342,6 +342,24 @@ resto 58).
   13 testes, suíte 401 verde, fidelidade 673). O par de captura do
   diálogo fiel×porte fica pendente com a fatia de capturas/sonda GUI —
   sem ele, nenhuma caixa muda por esta nota.
+- **Nota guarda de rede GGB-05 (sem caixa própria):** a fiel decide em
+  `desk/geogebra-host.cjs` — pacote instalado, sessão offline sem rede
+  nenhuma; sem pacote, `ggbOnlineAllowed` (`desk/ggb-pack-protocol.cjs`)
+  só libera `geogebra.org`/subdomínios, o `file:` do próprio app,
+  `data:`/`blob:` e `mesa-ggb:` — e o porte não tinha filtro nenhum (o
+  iframe divide a janela do WKWebView, sem `webRequest` por iframe). A
+  guarda equivalente mora no documento do applet (`public/ggb.html`,
+  antes do `deployggb.js`): fetch/XHR/WebSocket/EventSource/Worker/
+  imagem/beacon consultam o mesmo predicado nos dois modos, e a recusa
+  volta pela ponte ao log fiel `rede recusada no GeoGebra
+  online|offline: …` (teto de 5 por documento, como o host). Predicado
+  canônico em Rust (`src-tauri/src/ggb.rs`, a matriz do
+  `ggb-online-filter.test.mjs` fiel mais o symlink) e prova em
+  `tauri/tests/casca-ggb05-rede.test.mjs` (5 testes; suíte 534 verde,
+  fidelidade 673 — detalhes e limites em
+  `tauri/RESULTADO-B11-GGB05.md`). Subresource de elemento
+  (`<script>`/`<link>` criado pelo applet) não é interceptável em JS;
+  sem sonda em WKWebView nesta fatia, nenhuma caixa muda por esta nota.
 - [x] PB offline `mesa-ggb://` e snapshot/figuras (mesmo regime da 1.5.3).
   Offline e snapshot provados na B.4 nos dois modos; figuras via
   `ggbShot` provadas em WKWebView real dos dois lados na B.11 fatia 14
