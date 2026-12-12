@@ -2139,3 +2139,149 @@ seguem só no target do HD via pesado.sh. Recomendação:
 seguir assim e rechecar a cada merge; se uma worktree
 interna terminada >503 MB aparecer na varredura, removê-la
 e registrar. Visível ao usuário: não. Sim ou não?
+
+## PASSAGEM PARA NOVA ORQUESTRADORA (2026-12-12)
+
+- Worktree de merges: `/Volumes/Hd 1tb/summa-slices/fase-1`,
+  branch `summa-nativo/fase-1`, tip atual `12a2709`
+  ("ESTADO — fechamento S1, CI 49025403820, disco acima do
+  piso"), pai `986aada`, avô merge S1 `e74e13e`. HEAD e
+  `origin/summa-nativo/fase-1` iguais nesse commit (pushado).
+  Árvore limpa na conferência final. Paridade mecânica
+  (`comum/contar-paridade.sh`): **45 [x] / 9 [~] / 0 [ ]**.
+- CI: run `49025403820` para `986aada18` TERMINAL
+  `completed/success`; jobs macos `150796648670`, linux
+  `150796648940`, windows `150796649036`, todos success com
+  `ALL_PROOFS=1` por job. Sem run para `12a2709` (só ESTADO).
+- MARCO do S1 ainda devido pela nova orquestradora: npm 587 na
+  árvore mesclada, CI `49025403820` x3, contagem 45/9/0, os dois
+  testes `caa6f4f`
+  (`revisor_p1_restore_config_preserva_executaveis_salvos_e_tira_pi_path`,
+  `revisor_p2_config_externa_so_remapeia_grupos_decididos` e o
+  caso c3 "grupo não decidido e não stale não é remapeado"),
+  branch `t3/r12-followup-s1-rebase` @ `88ad66c` e sua worktree
+  já removidas, e a discriminação de flaky (casos `casca-*` e
+  `test:atualizador` verdes isolados 1/1 e 3/3; falha na suíte
+  sob contenção de GUI paralela, dono verificação final).
+- Auto-compactação do Muse desfeita a pedido do Duet:
+  arquivo `/Users/would/.config/muse/settings.json`, chave
+  `context_compaction` com valor exato
+  `{"soft_threshold": 0.4, "hard_threshold": 0.45}` removida
+  (chave ausente = padrão anterior restaurado). Sessão em
+  curso inalterada; vale a partir da próxima partida do Muse.
+  Restam no arquivo só `schema_version`, `provider`, `model`,
+  `model_reasoning_efforts` e `tui.foreign_context_notice_shown`.
+- Disco interno: a leitura mais recente (18:26) é
+  **25981444 KiB livres, abaixo do piso 26214400 KiB**, carga
+  3,27. Ela substitui as leituras acima do piso registradas no
+  corpo deste ESTADO (última acima: 26535472 KiB após remover
+  3 worktrees). Rechecar `df` antes de qualquer build pesado;
+  limpar só itens nossos; `tmutil thinlocalsnapshots` só com a
+  pré-autorização vigente, registrando df antes/depois.
+- Worktree da sessão NÃO é a de merges: está em
+  `t3/b11-d29-decisoes` @ `700e56b`. Nunca rodar suíte/commit
+  nela nem apagar seu `node_modules`. Target cargo compartilhado
+  só via symlink para `/Volumes/Hd 1tb/summa-nativo-target-tauri`.
+  Guarda de isolamento
+  (`scripts/isolamento-captura.mjs`) obrigatória em todo
+  lançamento de app; contato com dado real do Lucas vai ao
+  Duet na hora como `DECISÃO PARA O DUET:`.
+
+### Subagentes em execução nesta passagem (não interromper)
+
+- R3 recaptura dos 20 PNGs ausentes sobre a prep `72f85e6`,
+  pares nos dois temas 2382x1526 sob a guarda, fix
+  `backup-shim.mjs:261` (`ok: relatorio?.okay === true`),
+  divergência da prévia de materiais como DECISÃO sem virar a
+  caixa R3:
+  `thread:delegated-task:command%3Amcp%3Ace631dd3-490e-43c2-bd00-1419b1d6e0c4%3Adelegate-task%3Af7ade559-4120-434f-87b2-db15addd46ee`,
+  branch `t3/b11-r3capturas-recaptura`. Estado incerto: o nó de
+  conclusão recebido traz só o texto "Limpeza em curso no HD
+  externo; sigo assim que ela terminar." — tratar a entrega
+  final como ainda não relatada por completo.
+- D23 capturas (popover QR + página do telefone, dois temas,
+  2382x1526, guarda de isolamento, sem virar caixa):
+  `thread:delegated-task:command%3Amcp%3Ace631dd3-490e-43c2-bd00-1419b1d6e0c4%3Adelegate-task%3A76adae02-4bdb-42ec-9293-358ec0cd53e6`,
+  branch `t3/b11-d23-capturas-host-celular` sobre a prep
+  `t3/summa-nativo-d23-host-celular` @ `c361f3c` (sem
+  rebase/merge).
+- GeoGebra evidência de pixels (localizar os diffs de
+  3.901%/3.975% a 1100x700 e 2.972% a 1191x763 por região,
+  separadores de fileira, contagem de fortes sobre fundo e
+  overlay; enquadramento já igual, não reabrir):
+  `thread:delegated-task:command%3Amcp%3Ace631dd3-490e-43c2-bd00-1419b1d6e0c4%3Adelegate-task%3A7f4f6aed-9dda-4b6a-b527-872c788e30d2`,
+  branch `t3/geogebra-export-pixel-evidence`.
+- Verificação das capturas-followup ENTREGUE (leitura):
+  `thread:delegated-task:command%3Amcp%3Ace631dd3-490e-43c2-bd00-1419b1d6e0c4%3Adelegate-task%3Ab11-followup-verif-20261212-2135`.
+  Veredito APPROVED para virar R1/R11/R8 no merge da prep
+  `8a98427` (branch real `t3/b11-followup-rebase-prep`; a
+  citada `t3/b11-capturas-followup-rebase-prep` não existe):
+  16/16 PNGs 2382x1526 blob-idênticos a `9b638ce`; teste
+  `followpar: fábrica nascida com nucleos vazio resolve os
+  núcleos publicados depois`
+  (`casca-b11-followpar.test.mjs:49`) cobre fábrica/`cardList`
+  (Proxy `cartao-atividades-shim.mjs:223-236`), NÃO cobre a
+  resolução preguiçosa de `gravarNotaCurso`
+  (`shim-boot.mjs:2466-2472`, linha 2470) nem pintura em GUI.
+  O MARCO do merge nomeia a correção + o teste + os limites:
+  título da conversa difere entre sementes; a foto fiel do R8
+  não isola qual semente alimentou a imagem; nota de uma linha
+  sobre a titlebar clara do sistema nas quatro fotos
+  `153-escuro-*`. Conferência visual da orquestradora ainda
+  devida no merge.
+
+### Fatias concluídas e ainda não mescladas (ordem sugerida)
+
+Uma suíte completa por merge na worktree do HD, CI citado só
+pelo resultado terminal, MARCO com o número real de npm test
+da árvore mesclada e a contagem mecânica:
+
+1. D23 host do celular — prep `c361f3c` sobre
+   `t3/summa-nativo-d23-host-celular`; capturas em curso acima;
+   sem virar caixa sem o par nos dois temas.
+2. Capturas-followup — reprep `8a98427` em
+   `t3/b11-followup-rebase-prep` sobre `e74e13e`; flips R1/R11/R8
+   só com os pares nos dois temas + correção preguiçosa/teste/
+   limites no MARCO + conferência visual; npm da transplantada
+   592/592.
+3. GGB-04 consentimento do pack — reprep `dfa8854` (3 commits:
+   `fefe8af`, `c24e4a8`, `dfa8854`); confirmar no merge que o
+   applet carrega igual nos dois modos.
+4. GGB-03 enquadramento — reprep `26d48d5` sobre `e74e13e`
+   (transplante `4666850`, `c663c54`, adendo `26d48d5`); as 3
+   DECISÃOs seguem para julgamento.
+5. Menus P2 — reprep `feb97f4` sobre `caa6f4f` (orig. `a371cb4` +
+   `6c8e383`); nº35 (Enter/Esc em runtime) tentar uma vez com
+   osascript depois do merge; nº36 só depois desta.
+6. Ambitus ponte+GUI — reprep `a0fa671` (transplante integral
+   de 9 commits; `3b24489` descartado como já na mainline);
+   leitura de tinta OpenCode real segue `[~]`.
+7. P2-fixes do revisor — reprep `f30da13` sobre `e74e13e`
+   (6 commits limpos; DECISÃOs D1-D5 julgadas no merge).
+8. D29 componentes — reprep `fdcf676` sobre `caa6f4f` (5 commits:
+   `f6f8bf1`, `8edad3a`, `1298fe2`, `c45b2e0`, `fdcf676`); base
+   da sessão `700e56b` nunca mesclar direto.
+9. Editor P1 (com recheck R2) — prep A tip `c39feea` sobre
+   `caa6f4f`; metade isolada verde no npm (582/582).
+10. Editor P2 — reprep `20c14f6` sobre `e74e13e` (só metade B +
+    portão da semente `20c14f6`); mesclar só depois da P1;
+    2 DECISÃOs julgadas no merge.
+11. R3-capturas — prep `72f85e6` sobre `e74e13e`; só depois da
+    recaptura em curso entregar os 20 PNGs (o transplante tem
+    zero PNG).
+12. Docs (revisões R2 + mainline) — reprep `3d7b5dd` sobre
+    `e74e13e`, só documentos.
+13. Capturas-editor — reprep `9580dab` sobre `e74e13e`; se a P1/P2
+    mesclar antes, deduplicar as notas ressuscitadas no merge.
+14. Capturas-porte — reprep `b0994b1` sobre `e74e13e`
+    (PNGs blob-idênticos conferidos).
+15. Capturas-pendentes — reprep `e20515e` sobre `e74e13e`;
+    divulgar o incidente de isolamento no MARCO e resolver o
+    sombreamento do `exportpend` pelo despachante da mainline
+    no merge.
+16. Biblioteca restante — mesclar `c40aa35` (branch
+    `t3/b11-biblioteca-rebase-prep`), NÃO `27e330b`, conforme a
+    revisão `63a9a0a` (semântica de `payloadAtivo`); BIB-1..4
+    aguardam julgamento.
+17. Nº36 Alt Win/Linux — reprep `59b0230` sobre `e74e13e`
+    (orig. `943e2e0`); só depois dos menus P2.
