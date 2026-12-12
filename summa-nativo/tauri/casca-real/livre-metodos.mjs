@@ -324,6 +324,13 @@ function criarSessoesLivres(deps) {
       [registro.id]: {
         ...entradaAnterior,
         nativePath: registro.nativePath || nativo || '',
+        /* Prévia e peça lembrada do quadro (o `previewFile` e o
+           `quadro[free:<id>].open` fiéis): sem texto novo, o anterior
+           fica — quem chama entrega a prévia do descritor do tutor. */
+        preview: typeof entradaCorrente.preview === 'string' && entradaCorrente.preview
+          ? entradaCorrente.preview : (entradaAnterior.preview || ''),
+        quadroOpen: typeof entradaCorrente.quadroOpen === 'string'
+          ? entradaCorrente.quadroOpen : (entradaAnterior.quadroOpen || ''),
         engine: entradaCorrente.engine || entradaAnterior.engine || 'opencode',
         draft: rascunho,
         pdfs: Array.isArray(entradaCorrente.pdfs) ? entradaCorrente.pdfs : [],
@@ -342,8 +349,9 @@ function criarSessoesLivres(deps) {
   }
 
   /**
-   * O `freeSessionList` fiel (free-session-host.cjs:157) sem prévia de
-   * arquivo: o índice das abas de conversa, recentes primeiro.
+   * O `freeSessionList` fiel (free-session-host.cjs:157): o índice das
+   * abas de conversa, recentes primeiro; a prévia é a do layout gravado
+   * no persist (`previewFile` fiel, do descritor do tutor no porte).
    * @returns {Record<string, any>[]}
    */
   function indice() {
@@ -356,7 +364,7 @@ function criarSessoesLivres(deps) {
       linhas.push({
         path: registro.nativePath,
         started: Date.parse(registro.createdAt) || Date.parse(registro.updatedAt) || 0,
-        preview: '',
+        preview: (layouts[registro.id] && typeof layouts[registro.id].preview === 'string' ? layouts[registro.id].preview : ''),
         engine: (layouts[registro.id] && layouts[registro.id].engine) || 'opencode',
         label: (registro.title === padrao ? rotuloPadrao : registro.title) || rotuloPadrao,
         promoted: promovido,
@@ -395,12 +403,15 @@ function criarSessoesLivres(deps) {
   /**
    * O payload do workspace ativo para o `initialData` (o
    * `freeWorkspacePayload` fiel): o `quadroOpen` é o id da peça aberta na
-   * aba do quadro da sessão, que o boot lê do estado (`free:<id>.open`).
+   * aba do quadro da sessão, que o boot lê do estado (`free:<id>.open`);
+   * sem o argumento vivo, vale o lembrado persistido no layout.
    * @param {unknown} [quadroAberto] @returns {Record<string, any>}
    */
-  function payloadAtivo(quadroAberto = '') {
-    const quadroOpen = typeof quadroAberto === 'string' ? quadroAberto : '';
+  function payloadAtivo(quadroAberto) {
     const registro = ativo();
+    const lembrado = registro && layouts[registro.id] && typeof layouts[registro.id].quadroOpen === 'string'
+      ? layouts[registro.id].quadroOpen : '';
+    const quadroOpen = typeof quadroAberto === 'string' ? quadroAberto : lembrado;
     if (!registro) {
       return {kind: 'free', id: ID_LIVRE, sessionId: '', title: tituloPadraoLivre(), materials: [], promotedCourseId: '', quadroOpen};
     }
