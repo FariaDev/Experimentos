@@ -131,12 +131,14 @@ resto 58).
     `undefined` e a bandeja mostra o toast de ilegível); dono
     fatia R4 da revisão geral B.11
     (`tauri/REVISAO-GERAL-B11.md`).
-- [~] Biblioteca de conversas, retomar, exportar conversa (B.8;
-  exportar já real na B.3). Voltou a `[~]` pela revisão geral
-  B.11 (R13): o par citado não exercita o diálogo de biblioteca
-  (`libraryChats`/`libraryChatOpen`/`libraryChatUpdate` sem
-  implementação no porte; o seletor "Sessões da matéria" é outro
-  caminho, `conversations`). Dono: fatia R2 da revisão geral.
+- [x] Biblioteca de conversas, retomar, exportar conversa (B.8;
+  exportar já real na B.3). Fechado pela fatia R2 da revisão
+  geral B.11 (`RESULTADO-B11-R2.md`): os três métodos reais sobre
+  a loja do tutor + índice livre, rótulos em `chat-library.json`;
+  par 2382×1526 nos dois temas exercitando o diálogo
+  (`capturas-prova-b11r2/{153,tauri}-{claro,escuro}-biblioteca.png`),
+  conferido fileira a fileira — o fundo fora do diálogo é o
+  sintético conhecido do porte (selos da barra, título da sessão).
 - [x] Modo livre e modelos gratuitos (free-*): marca completa com
   política/cauda (B.8).
 - [x] Sidechat e passividade (detecção de inatividade). Dono:

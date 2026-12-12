@@ -37,6 +37,9 @@ import {criarMedidorDePrevia} from './previsao-shim.mjs';
 import {criarImpressora} from './impressao-shim.mjs';
 import {contagensDoCorpo, montarAvisosFigura, montarCorpoFigura, montarDocumentoFigura, validarPedidoFigura} from './figura-shim.mjs';
 import {criarHostRevisao, criarLojaTurnosAluno} from './revisao-shim.mjs';
+/* R2 (revisão geral B.11): a biblioteca de conversas — três métodos sobre
+   a loja de sessões do tutor e o índice livre (biblioteca-shim.mjs). */
+import {ARQUIVO_ROTULOS, criarBiblioteca} from './biblioteca-shim.mjs';
 
 const parametros = new URLSearchParams(location.search);
 let idioma = parametros.get('lang') === 'en' ? 'en' : 'pt-BR';
@@ -2151,6 +2154,84 @@ async function dirigirRolagemCasca() {
   void invoke('emitir_evento', {evento: 'rolagem_fim', epochMs: Date.now()}).catch(() => {});
 }
 
+/* R2 (revisão geral B.11): as autorizadas da biblioteca nascem das mesmas
+   duas fontes vivas do host fiel (`libraryAuthorizedChats`,
+   session-library-host.cjs:46-61): as sessões da matéria sintética na loja
+   do tutor (`tutor-sessoes.json`, a fonte do `conversations` do apoio) e o
+   índice livre não promovido. A abertura troca de mesa quando o destino
+   é outro escopo e delega ao `openSession` já embrulhado (suspensão do
+   lateral, geração de revisão, hidratação livre), cuja carga é a mesma
+   que o `resume` do renderer entrega ao `loadCourse`. */
+async function autorizadasBiblioteca() {
+  /** @type {Record<string, any>[]} */
+  const autorizadas = [];
+  const vistos = new Set();
+  /** @param {Record<string, any>} entrada */
+  const adicionar = (entrada) => {
+    const chave = JSON.stringify([entrada.courseId, entrada.session]);
+    if (!entrada.session || vistos.has(chave)) return;
+    vistos.add(chave);
+    autorizadas.push(entrada);
+  };
+  const cursoCorrente = String(estadoEmMemoria.courseId || 'curso-b1');
+  let lojaTutor = null;
+  try {
+    const texto = await invoke('casca_estudo_ler', {nome: 'tutor-sessoes.json'});
+    if (typeof texto === 'string' && texto) lojaTutor = JSON.parse(texto);
+  } catch { /* loja ausente/ilegível: sem sessões de matéria, como o apoio */ }
+  const nomeCurso = cursoCorrente === 'curso-b1'
+    ? (typeof estadoEmMemoria.courseName === 'string' && estadoEmMemoria.courseName ? estadoEmMemoria.courseName : 'Estudo (B.1)')
+    : 'Estudo (B.1)';
+  for (const descricao of Array.isArray(lojaTutor?.sessions) ? lojaTutor.sessions : []) {
+    adicionar({
+      session: typeof descricao?.path === 'string' ? descricao.path : '',
+      courseId: 'curso-b1', courseName: nomeCurso,
+      engine: typeof descricao?.engine === 'string' && descricao.engine ? descricao.engine : 'opencode',
+      preview: typeof descricao?.preview === 'string' ? descricao.preview : '',
+      /* O host fiel monta a autorizada da matéria sem título
+         (`title:item.title||''` sobre itens {path,started,preview} de
+         `courseSessions()`): a fileira cai para a prévia, não para o
+         rótulo da loja — o `Conversa N` fica no seletor de sessões. */
+      title: '',
+      at: Number(descricao?.started) || 0, started: Number(descricao?.started) || 0,
+      current: cursoCorrente === 'curso-b1' && descricao?.path === sessaoAtualVar.path,
+    });
+  }
+  const nomeAbaLivre = idioma === 'en' ? 'Free' : 'Livre';
+  const nativoAtivo = livreSessoes.ativo()?.nativePath || '';
+  for (const item of livreSessoes.indice()) {
+    if (item.promoted) continue;
+    adicionar({
+      session: typeof item.path === 'string' ? item.path : '',
+      courseId: ID_LIVRE, courseName: nomeAbaLivre,
+      engine: typeof item.engine === 'string' && item.engine ? item.engine : 'opencode',
+      preview: typeof item.preview === 'string' ? item.preview : '',
+      title: typeof item.label === 'string' ? item.label : '',
+      at: Number(item.started) || 0, started: Number(item.started) || 0,
+      current: cursoCorrente === ID_LIVRE && item.path === nativoAtivo,
+    });
+  }
+  return autorizadas;
+}
+
+const biblioteca = criarBiblioteca({
+  autorizadas: autorizadasBiblioteca,
+  lerTextoRotulos: async () => {
+    const texto = await invoke('casca_estudo_ler', {nome: ARQUIVO_ROTULOS});
+    return typeof texto === 'string' ? texto : null;
+  },
+  gravarTextoRotulos: async (texto) => {
+    await invoke('casca_estudo_gravar', {nome: ARQUIVO_ROTULOS, texto});
+  },
+  abrirEntrada: async (alvo) => {
+    const corrente = String(estadoEmMemoria.courseId || 'curso-b1');
+    if (alvo.courseId !== corrente) await deskReal.switchCourse(alvo.courseId);
+    return await deskReal.openSession(alvo.session);
+  },
+  idioma: () => idioma,
+  registrarReal,
+});
+
 const deskReal = {
   initialLanguage: idioma,
   tempoEnabled: false,
@@ -2395,6 +2476,10 @@ const deskReal = {
   /* B.11 (B9#3): palpite síncrono do modo da barra própria; o Rust
      confirma com `casca_barra_modo` e o shim corrige se errou. */
   titleBarMode: palpiteModoBarra(globalThis.navigator?.platform || ''),
+  /* Biblioteca de conversas (R2): métodos em biblioteca-shim.mjs, fiados
+     acima sobre a loja do tutor, o índice livre e os rótulos em
+     `chat-library.json`. */
+  ...biblioteca,
   /* Tutor real sobre o fake (B.3): métodos em apoio-shim.mjs. */
   ...criarMetodosTutor({
     tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
