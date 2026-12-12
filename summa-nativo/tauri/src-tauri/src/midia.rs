@@ -1,0 +1,471 @@
+//! Mídia local do histórico/conversa (R8 da revisão geral B.11), porte de
+//! `desk/prompt-images.cjs` (`readableImage`), `desk/lib.cjs`
+//! (`imageCandidates`), `desk/pdf-host.cjs` (canal `read-image`) e
+//! `desk/history-media-host.cjs` (canal `history-media-read`) da 1.5.3.
+//!
+//! Duas leituras, duas formas fiéis:
+//! - imagem por caminho (`readImage`): candidato sob a raiz permitida,
+//!   extensão de imagem, arquivo real sob a raiz, teto de 25 MiB; acerto
+//!   devolve `{name, dataUrl}`, qualquer recusa devolve `null` (o host fiel
+//!   nunca lança neste canal — quem chama troca pelo fallback quebrado).
+//! - mídia do histórico por id opaco (`historyMediaRead`): o id
+//!   `hm-<32 hex>` é a única porta; a resolução sai do registro
+//!   `history-media.json` da pasta isolada, nunca de um caminho mandado
+//!   pelo renderer. Id malformado ou fora do registro recusa com o
+//!   recebido e o esperado, como o `invalidRequest` fiel.
+//!
+//! DECISÃO R8-D1: a raiz permitida do porte é a pasta isolada da casca
+//! (`dirCasca`, a mesma do `casca_dir`), no papel da `learningRoot` fiel;
+//! as raízes de candidatos relativos são `[pasta-pai, pasta]` no papel de
+//! `[dirname(deskDir), deskDir, runtime]` (sem runtime separado no porte).
+//! O registro do histórico mora em disco porque o porte ainda não
+//! markeriza o payload na abertura da conversa (o `markerize` fiel é do
+//! host da sessão aberta); quem popula o arquivo é a fatia dessa fiação
+//! — a leitura aqui já fala a forma exata do canal fiel.
+
+use serde::Serialize;
+use std::path::{Component, Path, PathBuf};
+
+/// Teto do `readableImage` fiel: 25 MiB.
+const MAX_IMAGEM_BYTES: u64 = 25 * 1024 * 1024;
+/// Tetos do `history-media-host` fiel.
+const MAX_IMAGE_BYTES: u64 = 8 * 1024 * 1024;
+const MAX_TOOL_OUTPUT_BYTES: u64 = 4 * 400000;
+const MAX_RESPONSE_CHARS: usize = 12 * 1024 * 1024;
+/// `imageCandidates` fiel corta a entrada em 4096 caracteres.
+const MAX_ENTRADA_CHARS: usize = 4096;
+const MAX_ID_CHARS: usize = 80;
+
+/// `{name, dataUrl}` do canal `read-image` fiel.
+#[derive(Debug, Serialize)]
+pub struct ImagemLida {
+    pub name: String,
+    #[serde(rename = "dataUrl")]
+    pub data_url: String,
+}
+
+/// Resposta do canal `history-media-read` fiel (`read` do host).
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MidiaHistorico {
+    pub id: String,
+    pub kind: String,
+    pub mime: String,
+    pub bytes: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub width: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub height: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub data_url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+}
+
+fn mime_da_extensao(extensao: &str) -> Option<&'static str> {
+    match extensao.to_ascii_lowercase().as_str() {
+        "png" => Some("image/png"),
+        "jpg" | "jpeg" => Some("image/jpeg"),
+        "gif" => Some("image/gif"),
+        "webp" => Some("image/webp"),
+        "svg" => Some("image/svg+xml"),
+        _ => None,
+    }
+}
+
+/// O `LOCAL_IMAGE_PREFIX` + `IMAGE_EXT` do `lib.cjs` fiel: nem caminho
+/// nu (`nome.png` sem barra) nem nome sem extensão de imagem passa.
+fn entrada_de_imagem(bruto: &str) -> bool {
+    let minusculo = bruto.to_ascii_lowercase();
+    let extensao_ok = ["png", "jpg", "jpeg", "gif", "webp", "svg"]
+        .iter()
+        .any(|ext| minusculo.ends_with(&format!(".{ext}")));
+    if !extensao_ok {
+        return false;
+    }
+    bruto.starts_with("file://")
+        || bruto.starts_with("./")
+        || bruto.starts_with("../")
+        || bruto.starts_with('/')
+        || bruto.starts_with('\\')
+        || minusculo.starts_with("desk/")
+        || minusculo.starts_with("desk\\")
+        || bruto.as_bytes().get(1) == Some(&b':') && bruto.as_bytes().get(2) == Some(&b'\\')
+        || bruto.as_bytes().get(1) == Some(&b':') && bruto.as_bytes().get(2) == Some(&b'/')
+}
+
+/// Decodifica `%XX` como o `decodeURIComponent` fiel: qualquer escape
+/// malformado ou UTF-8 inválido mantém a entrada crua (o `catch{}` fiel).
+fn decodificar_percentual(texto: &str) -> String {
+    let bytes = texto.as_bytes();
+    let mut saida: Vec<u8> = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' {
+            let par = bytes.get(i + 1..i + 3).and_then(|p| std::str::from_utf8(p).ok());
+            let valor = par.and_then(|p| u8::from_str_radix(p, 16).ok());
+            match valor {
+                Some(v) => {
+                    saida.push(v);
+                    i += 3;
+                }
+                None => return texto.to_string(),
+            }
+        } else {
+            saida.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(saida).unwrap_or_else(|_| texto.to_string())
+}
+
+/// Normaliza `.`/`..` sem tocar o disco (o `path.resolve` fiel), sempre
+/// absoluto: relativo ancora no diretório corrente.
+fn resolver_lexical(caminho: &Path) -> PathBuf {
+    let absoluto = if caminho.is_absolute() {
+        caminho.to_path_buf()
+    } else {
+        std::env::current_dir()
+            .unwrap_or_else(|_| PathBuf::from("/"))
+            .join(caminho)
+    };
+    let mut saida = PathBuf::new();
+    for componente in absoluto.components() {
+        match componente {
+            Component::RootDir => saida.push("/"),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                saida.pop();
+            }
+            Component::Normal(nome) => saida.push(nome),
+            Component::Prefix(prefixo) => saida.push(prefixo.as_os_str()),
+        }
+    }
+    saida
+}
+
+fn sob_a_raiz(caminho: &Path, base: &Path) -> bool {
+    caminho != base && caminho.starts_with(base)
+}
+
+/// Candidatos do `imageCandidates` fiel sobre as raízes do porte.
+fn candidatos_imagem(entrada: &str, base: &Path, raizes: &[PathBuf]) -> Vec<PathBuf> {
+    if entrada.chars().count() > MAX_ENTRADA_CHARS {
+        return Vec::new();
+    }
+    let mut bruto = entrada.trim().to_string();
+    if bruto.starts_with('<') && bruto.ends_with('>') && bruto.len() >= 2 {
+        bruto = bruto[1..bruto.len() - 1].to_string();
+    }
+    if bruto.to_ascii_lowercase().starts_with("file://") {
+        bruto = bruto[7..].to_string();
+        bruto = bruto.split(['?', '#']).next().unwrap_or("").to_string();
+        bruto = decodificar_percentual(&bruto);
+        if cfg!(windows) && bruto.starts_with('/') && bruto.as_bytes().get(2) == Some(&b':') {
+            bruto = bruto[1..].to_string();
+        }
+    }
+    if bruto.is_empty() || !entrada_de_imagem(&bruto) {
+        return Vec::new();
+    }
+    let base_resolvida = resolver_lexical(base);
+    if base_resolvida.as_os_str().is_empty() {
+        return Vec::new();
+    }
+    let caminho_bruto = PathBuf::from(&bruto);
+    let crus: Vec<PathBuf> = if caminho_bruto.is_absolute() {
+        vec![resolver_lexical(&caminho_bruto)]
+    } else {
+        raizes
+            .iter()
+            .map(|raiz| resolver_lexical(&raiz.join(&caminho_bruto)))
+            .collect()
+    };
+    crus.into_iter()
+        .filter(|c| sob_a_raiz(c, &base_resolvida))
+        .filter(|c| {
+            c.extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| mime_da_extensao(e).is_some())
+        })
+        .collect()
+}
+
+/// O `readableImage` fiel sobre a pasta isolada: acerto → `{name, dataUrl}`,
+/// recusa → `None` (o canal devolve `null`, nunca lança).
+pub fn ler_imagem(dir: &Path, entrada: &str) -> Option<ImagemLida> {
+    let base = dir.canonicalize().ok()?;
+    let pai = dir.parent().map(Path::to_path_buf).unwrap_or_else(|| dir.to_path_buf());
+    let raizes = [pai, dir.to_path_buf()];
+    for candidato in candidatos_imagem(entrada, dir, &raizes) {
+        let Ok(real) = candidato.canonicalize() else { continue };
+        if !sob_a_raiz(&real, &base) {
+            continue;
+        }
+        let Ok(stat) = std::fs::metadata(&real) else { continue };
+        if !stat.is_file() || stat.len() > MAX_IMAGEM_BYTES {
+            continue;
+        }
+        let Some(mime) = real
+            .extension()
+            .and_then(|e| e.to_str())
+            .and_then(mime_da_extensao)
+        else {
+            continue;
+        };
+        let Ok(bytes) = std::fs::read(&real) else { continue };
+        let nome = real
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| real.to_string_lossy().into_owned());
+        return Some(ImagemLida {
+            name: nome,
+            data_url: format!("data:{mime};base64,{}", crate::base64_codificar(&bytes)),
+        });
+    }
+    None
+}
+
+/// O `MARKER_ID` fiel: `hm-` + 32 hex minúsculos, conferidos em ASCII.
+pub fn id_historico_valido(id: &str) -> bool {
+    id.len() == 35
+        && id.starts_with("hm-")
+        && id[3..].bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+fn erro_id(recebido: &str) -> String {
+    format!(
+        "history-media-read: recebido id {recebido:?}; esperado id no formato \"hm-<32 hex>\" (string de até {MAX_ID_CHARS} caracteres)."
+    )
+}
+
+/// Lê o registro `history-media.json` da pasta isolada (mapa id → entrada
+/// na forma do `HistoryMediaEntry` fiel). Arquivo ausente ou quebrado
+/// vale como registro vazio — quem chama recusa o id como fora do registro.
+fn registro_historico(dir: &Path) -> serde_json::Map<String, serde_json::Value> {
+    let texto = std::fs::read_to_string(dir.join("history-media.json")).unwrap_or_default();
+    serde_json::from_str::<serde_json::Value>(&texto)
+        .ok()
+        .and_then(|v| v.as_object().cloned())
+        .unwrap_or_default()
+}
+
+/// O `read(id)` do `history-media-host` fiel sobre o registro em disco:
+/// forma do id, presença no registro, tetos de bytes e de resposta.
+pub fn ler_midia_historico(dir: &Path, id: &str) -> Result<MidiaHistorico, String> {
+    if id.chars().count() > MAX_ID_CHARS || !id_historico_valido(id) {
+        return Err(erro_id(id));
+    }
+    let registro = registro_historico(dir);
+    let Some(entrada) = registro.get(id).filter(|e| e.is_object()) else {
+        return Err(format!(
+            "history-media-read: recebido id {id:?}; esperado id de mídia do registro do histórico."
+        ));
+    };
+    let kind = entrada.get("kind").and_then(|v| v.as_str()).unwrap_or("");
+    let mime = entrada.get("mime").and_then(|v| v.as_str()).unwrap_or("");
+    let bytes = entrada.get("bytes").and_then(|v| v.as_u64()).unwrap_or(0);
+    let teto = match kind {
+        "image" => MAX_IMAGE_BYTES,
+        "tool-output" => MAX_TOOL_OUTPUT_BYTES,
+        outro => {
+            return Err(format!(
+                "history-media-read: recebido tipo de mídia {outro:?} para o id {id:?}; esperado \"image\" ou \"tool-output\"."
+            ))
+        }
+    };
+    if bytes > teto {
+        return Err(format!(
+            "history-media-read: recebido bytes {bytes} para o id {id:?}; esperado um inteiro de 0 a {teto}."
+        ));
+    }
+    let largura = entrada.get("width").and_then(|v| v.as_u64()).filter(|w| *w > 0);
+    let altura = entrada.get("height").and_then(|v| v.as_u64()).filter(|h| *h > 0);
+    let base = MidiaHistorico {
+        id: id.to_string(),
+        kind: kind.to_string(),
+        mime: mime.to_string(),
+        bytes,
+        width: largura,
+        height: altura,
+        data_url: None,
+        text: None,
+    };
+    if kind == "image" {
+        let data_url = entrada.get("dataUrl").and_then(|v| v.as_str()).unwrap_or("");
+        if data_url.is_empty() || data_url.chars().count() > MAX_RESPONSE_CHARS || !data_url.starts_with("data:image/") {
+            return Err(format!(
+                "history-media-read: recebido dataUrl de {} caracteres para o id {id:?}; esperado string(1..{MAX_RESPONSE_CHARS}) começando com \"data:image/\".",
+                data_url.chars().count()
+            ));
+        }
+        return Ok(MidiaHistorico { data_url: Some(data_url.to_string()), ..base });
+    }
+    let texto = entrada.get("text").and_then(|v| v.as_str()).unwrap_or("");
+    if texto.is_empty() || texto.chars().count() > MAX_RESPONSE_CHARS {
+        return Err(format!(
+            "history-media-read: recebido texto de {} caracteres para o id {id:?}; esperado string(1..{MAX_RESPONSE_CHARS}).",
+            texto.chars().count()
+        ));
+    }
+    Ok(MidiaHistorico { text: Some(texto.to_string()), ..base })
+}
+
+fn dir_dos_argumentos(dir_casca: &str) -> PathBuf {
+    if dir_casca.trim().is_empty() {
+        PathBuf::from(crate::dir_casca())
+    } else {
+        PathBuf::from(dir_casca)
+    }
+}
+
+/// `readImage` do shim: o canal `read-image` fiel devolve hit ou `null`.
+#[tauri::command]
+pub fn casca_midia_imagem_ler(dir_casca: String, caminho: String) -> Option<ImagemLida> {
+    let dir = dir_dos_argumentos(&dir_casca);
+    ler_imagem(&dir, &caminho)
+}
+
+/// `historyMediaRead` do shim: o canal `history-media-read` fiel.
+#[tauri::command]
+pub fn casca_midia_historico_ler(dir_casca: String, id: String) -> Result<MidiaHistorico, String> {
+    let dir = dir_dos_argumentos(&dir_casca);
+    ler_midia_historico(&dir, &id)
+}
+
+#[cfg(test)]
+mod testes_midia {
+    use super::{id_historico_valido, ler_imagem, ler_midia_historico};
+    use std::path::PathBuf;
+
+    /// Raiz isolada nomeada por teste (o `SUMMA_NATIVO_CASCA_DIR` das provas).
+    fn raiz_isolada(nome: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("summa-r8-{}-{nome}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("saida")).expect("criar raiz isolada");
+        dir
+    }
+
+    /// PNG sintético mínimo (1×1), gerado aqui — o mesmo desenho dos
+    /// vetores de `lib.rs`: assinatura + IHDR/IDAT/IEND crus.
+    const PNG_SINTETICO: [u8; 8] = [137, 80, 78, 71, 13, 10, 26, 10];
+
+    fn gravar_png(dir: &PathBuf) -> PathBuf {
+        let caminho = dir.join("saida").join("figura-r8.png");
+        std::fs::write(&caminho, PNG_SINTETICO).expect("gravar PNG sintético");
+        caminho
+    }
+
+    #[test]
+    fn id_do_historico_exige_hm_mais_32_hex_minusculos() {
+        assert!(id_historico_valido("hm-0123456789abcdef0123456789abcdef"));
+        assert!(!id_historico_valido("hm-0123456789ABCDEF0123456789ABCDEF"));
+        assert!(!id_historico_valido("hm-0123"));
+        assert!(!id_historico_valido("hm-0123456789abcdef0123456789abcdef0"));
+        assert!(!id_historico_valido("0123456789abcdef0123456789abcdef"));
+        assert!(!id_historico_valido("hm-0123456789abcdef0123456789abcdeg"));
+        assert!(!id_historico_valido("hm-../0123456789abcdef0123456789ab"));
+        assert!(!id_historico_valido(""));
+    }
+
+    #[test]
+    fn imagem_dentro_da_raiz_le_os_bytes_certos() {
+        let dir = raiz_isolada("leitura");
+        let caminho = gravar_png(&dir);
+        let hit = ler_imagem(&dir, caminho.to_str().expect("caminho utf8")).expect("hit absoluto");
+        assert_eq!(hit.name, "figura-r8.png");
+        assert_eq!(hit.data_url, "data:image/png;base64,iVBORw0KGgo=");
+
+        let relativo = ler_imagem(&dir, "./saida/figura-r8.png").expect("hit relativo pela raiz");
+        assert_eq!(relativo.data_url, hit.data_url);
+
+        let via_arquivo = ler_imagem(&dir, &format!("file://{}?consulta=1", caminho.display()))
+            .expect("hit file://");
+        assert_eq!(via_arquivo.name, "figura-r8.png");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn imagem_fora_da_raiz_ou_sem_extensao_recusa_sem_hit() {
+        let dir = raiz_isolada("recusa");
+        let _caminho = gravar_png(&dir);
+        // `..` lexical sai da raiz antes de tocar o disco.
+        assert!(ler_imagem(&dir, "../saida/figura-r8.png").is_none());
+        assert!(ler_imagem(&dir, "/etc/passwd.png").is_none());
+        // Sem prefixo local nem extensão de imagem: o fiel nem candidata.
+        std::fs::write(dir.join("saida/nota.txt"), b"texto").expect("gravar txt");
+        assert!(ler_imagem(&dir, "./saida/nota.txt").is_none());
+        assert!(ler_imagem(&dir, "figura-r8.png").is_none());
+        assert!(ler_imagem(&dir, "./saida/ausente.png").is_none());
+        assert!(ler_imagem(&dir, &"a".repeat(5000)).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn gravar_registro(dir: &PathBuf, corpo: &str) {
+        std::fs::write(dir.join("history-media.json"), corpo).expect("gravar registro");
+    }
+
+    #[test]
+    fn historico_valido_devolve_a_forma_do_canal_fiel() {
+        let dir = raiz_isolada("historico");
+        gravar_registro(
+            &dir,
+            r#"{
+              "hm-0123456789abcdef0123456789abcdef": {
+                "kind": "image", "mime": "image/png", "bytes": 8,
+                "width": 1, "height": 1,
+                "dataUrl": "data:image/png;base64,iVBORw0KGgo="
+              },
+              "hm-fedcba9876543210fedcba9876543210": {
+                "kind": "tool-output", "mime": "text/plain", "bytes": 11,
+                "text": "saida longa"
+              }
+            }"#,
+        );
+        let imagem = ler_midia_historico(&dir, "hm-0123456789abcdef0123456789abcdef").expect("imagem");
+        assert_eq!(imagem.kind, "image");
+        assert_eq!(imagem.mime, "image/png");
+        assert_eq!(imagem.bytes, 8);
+        assert_eq!(imagem.width, Some(1));
+        assert_eq!(imagem.data_url.as_deref(), Some("data:image/png;base64,iVBORw0KGgo="));
+        assert!(imagem.text.is_none());
+
+        let saida = ler_midia_historico(&dir, "hm-fedcba9876543210fedcba9876543210").expect("saída");
+        assert_eq!(saida.kind, "tool-output");
+        assert_eq!(saida.text.as_deref(), Some("saida longa"));
+        assert!(saida.data_url.is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn historico_recusa_id_malformado_desconhecido_e_acima_do_teto() {
+        let dir = raiz_isolada("historico-recusa");
+        gravar_registro(
+            &dir,
+            r#"{
+              "hm-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+                "kind": "image", "mime": "image/png", "bytes": 99999999,
+                "dataUrl": "data:image/png;base64,AAAA"
+              },
+              "hm-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": {
+                "kind": "image", "mime": "image/png", "bytes": 4,
+                "dataUrl": "https://fora.example/x.png"
+              }
+            }"#,
+        );
+        let malformado = ler_midia_historico(&dir, "hm-XYZ").unwrap_err();
+        assert!(malformado.contains("hm-XYZ") && malformado.contains("hm-<32 hex>"), "erro: {malformado}");
+        let desconhecido =
+            ler_midia_historico(&dir, "hm-cccccccccccccccccccccccccccccccc").unwrap_err();
+        assert!(
+            desconhecido.contains("hm-cccccccccccccccccccccccccccccccc")
+                && desconhecido.contains("registro do histórico"),
+            "erro: {desconhecido}"
+        );
+        let teto = ler_midia_historico(&dir, "hm-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa").unwrap_err();
+        assert!(teto.contains("99999999") && teto.contains("8388608"), "erro: {teto}");
+        let sem_prefixo = ler_midia_historico(&dir, "hm-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb").unwrap_err();
+        assert!(sem_prefixo.contains("data:image/"), "erro: {sem_prefixo}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
