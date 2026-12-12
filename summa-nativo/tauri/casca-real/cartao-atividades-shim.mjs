@@ -215,16 +215,25 @@ const SPEC_CONTADOR_B7 = {
  *   temaAtual?: () => string}} deps
  */
 function criarMetodosCartaoAtividades(deps) {
-  const nucleos = deps.nucleos || globalThis.__summaB7?.nucleos;
   /* Preguiçoso: a fábrica pode nascer na semente do boot, antes de o ESM
      do renderer publicar `__summaB7`; capturar então guardaria o
-     fallback vazio do boot para sempre (medido na fatia 12). */
+     fallback vazio do boot para sempre (medido na fatia 12 para os
+     ajudantes e na captura do par R11 para os núcleos — `nucleos={}`
+     envenenava tutornotes/quizcard/notesuggestion para a sessão toda). */
+  const nucleosInjetado = deps.nucleos && Object.keys(deps.nucleos).length ? deps.nucleos : null;
+  const nucleos = new Proxy({}, {
+    get: (_alvo, prop) => (nucleosInjetado || globalThis.__summaB7?.nucleos)?.[prop],
+  });
   const ajudantesInjetado = deps.ajudantes && Object.keys(deps.ajudantes).length ? deps.ajudantes : null;
   const ajudantes = new Proxy({}, {
     get: (_alvo, prop) => (ajudantesInjetado || globalThis.__summaB7?.ajudantes)?.[prop],
   });
-  const quizCore = nucleos.quizcard;
-  const noteCore = nucleos.notesuggestion;
+  const quizCore = new Proxy({}, {
+    get: (_alvo, prop) => nucleos.quizcard?.[prop],
+  });
+  const noteCore = new Proxy({}, {
+    get: (_alvo, prop) => nucleos.notesuggestion?.[prop],
+  });
   const timeoutsLimpeza = new Set();
   const agora = () => (typeof deps.agora === 'function' ? deps.agora() : Date.now());
   const uuid = () => (typeof crypto.randomUUID === 'function'

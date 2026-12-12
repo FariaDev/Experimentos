@@ -1,0 +1,20 @@
+modo=fimpar tema=escuro
+janela: 68874 69,49,1191,763
+marcador fimpar-dialog-aberto: sim
+janela: 68874 69,49,1191,763
+foto capturas-prova-b11follow/tauri-escuro-fimdia.png: 2382x1526
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaFimPar \"início\"","ts":1797096090861}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.noteCardSave \"B.7\"","ts":1797096090899}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.connect \"fake local B.8 (sessão/modelos/medidor pelo HTTP do fake)\"","ts":1797096091056}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaFimPar \"guarda sintetica visivel=sim\"","ts":1797096091441}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaFimPar \"item encerrar=visível popBotoes=[\\\"\\\\\\\"Contexto\\\\\\\"\\\",\\\"\\\\\\\"Tutor na tela inteira\\\\\\\"\\\",\\\"\\\\\\\"Modo mini\\\\\\\"\\\",\\\"\\\\\\\"Encerrar por hoje\\\\\\\"\\\",\\\"\\\\\\\"Exportar sess","ts":1797096091442}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaFimPar \"dialogo aberto=sim\"","ts":1797096091442}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaFimPar \"fimpar-dialog-aberto onde=\\\"Parei na página 3 dos limites.\\\" prox=\\\"Refazer o exercício 2 amanhã.\\\"\"","ts":1797096091442}
+sandbox_extension_issue_file_to_process failed for /tmp/summa-b11follow-prova/tauri-fimpar-escuro/SummaTauriB11Follow.app: 1 (Operation not permitted)
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaFimPar "início"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.noteCardSave "B.7"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.connect "fake local B.8 (sessão/modelos/medidor pelo HTTP do fake)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaFimPar "guarda sintetica visivel=sim"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaFimPar "item encerrar=visível popBotoes=[\"\\\"Contexto\\\"\",\"\\\"Tutor na tela inteira\\\"\",\"\\\"Modo mini\\\"\",\"\\\"Encerrar por hoje\\\"\",\"\\\"Exportar sess
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaFimPar "dialogo aberto=sim"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaFimPar "fimpar-dialog-aberto onde=\"Parei na página 3 dos limites.\" prox=\"Refazer o exercício 2 amanhã.\""

@@ -2464,8 +2464,12 @@ function obterCartaoB7() {
        (`criar_nota`) é só o I/O exclusivo: nome tomado volta `NOTA_EXISTE`
        e só ele avança a tentativa. */
     gravarNotaCurso: async (titulo, conteudo) => {
-      const maxTitulo = Number(nucleos.tutornotes.maxTitle());
-      const maxConteudo = Number(nucleos.tutornotes.maxContent());
+      /* Preguiçoso como na fábrica do cartão: o destructure do nascimento
+         pode ser o fallback vazio do boot (antes da publicação de
+         `__summaB7` pelo ESM do renderer). */
+      const nucleosAgora = nucleosB7().nucleos;
+      const maxTitulo = Number(nucleosAgora.tutornotes.maxTitle());
+      const maxConteudo = Number(nucleosAgora.tutornotes.maxContent());
       const texto = typeof conteudo === 'string' ? conteudo : '';
       if (!texto.trim() || texto.length > maxConteudo) {
         throw new Error(`Conteúdo de nota inválido: use texto de 1 a ${maxConteudo} caracteres.`);
@@ -4742,6 +4746,98 @@ async function sondarProvaAttachPar(modo) {
   }
 }
 
+/* B.11 capturas-followup: sondas dos pares visuais pendentes de R1
+   (diálogo "Fim do dia"), R11 (cartão de nota "Guardar") e R8 (imagem
+   real do histórico). Cada sonda clica/espera só elementos reais do
+   renderer sob a guarda sintética; em produção (sem a env), nada. */
+async function guardaSinteticaSonda(nomeLog) {
+  await esperarSonda(() => (document.body?.innerText || '').includes('Estudo (B.1)'), 30000);
+  const visivel = (document.body?.innerText || '').includes('Estudo (B.1)');
+  registrarReal(nomeLog, `guarda sintetica visivel=${visivel ? 'sim' : 'NÃO'}`);
+  return visivel;
+}
+
+async function sondarProvaFimPar() {
+  registrarReal('sondaFimPar', 'início');
+  try {
+    if (!await guardaSinteticaSonda('sondaFimPar')) return;
+    const mais = await esperarSonda(() => document.querySelector('#chat-more'), 30000)
+      ? document.querySelector('#chat-more') : null;
+    if (!mais) { registrarReal('sondaFimPar', 'erro: #chat-more não apareceu'); return; }
+    const acharItem = () => [...document.querySelectorAll('#chat-more-pop button')]
+      .find((b) => /encerrar|end for today/i.test(b.textContent || ''));
+    let item = null;
+    const ate = Date.now() + 60000;
+    while (Date.now() < ate && !item) {
+      mais.click();
+      item = await esperarSonda(() => acharItem(), 3000) ? acharItem() : null;
+      if (!item) await new Promise((r) => setTimeout(r, 1000));
+    }
+    const botoes = [...document.querySelectorAll('#chat-more-pop button')]
+      .map((b) => `${JSON.stringify((b.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40))}${b.hidden ? '(oculto)' : ''}`);
+    registrarReal('sondaFimPar', `item encerrar=${item ? 'visível' : 'ausente'} popBotoes=${JSON.stringify(botoes)} popHidden=${document.querySelector('#chat-more-pop')?.hidden}`);
+    if (!item) return;
+    item.click();
+    const abriu = await esperarSonda(() => document.querySelector('#end-day-dialog')?.open === true, 15000);
+    registrarReal('sondaFimPar', `dialogo aberto=${abriu ? 'sim' : 'não'}`);
+    if (!abriu) return;
+    const onde = document.querySelector('#end-where');
+    const prox = document.querySelector('#end-next');
+    preencherCampoSonda(onde, 'Parei na página 3 dos limites.');
+    preencherCampoSonda(prox, 'Refazer o exercício 2 amanhã.');
+    registrarReal('sondaFimPar', `fimpar-dialog-aberto onde=${JSON.stringify(String(onde?.value || '').slice(0, 60))} prox=${JSON.stringify(String(prox?.value || '').slice(0, 60))}`);
+  } catch (erroFim) {
+    registrarReal('sondaFimPar', `erro: ${erroFim instanceof Error ? erroFim.message : String(erroFim)}`);
+  }
+}
+
+async function sondarProvaNotaPar(guardar) {
+  const nomeLog = guardar ? 'sondaNotaGuard' : 'sondaNotaPar';
+  registrarReal(nomeLog, 'início');
+  try {
+    if (!await guardaSinteticaSonda(nomeLog)) return;
+    const achou = await esperarSonda(() => document.querySelector('.note-card .note-save'), 90000);
+    if (!achou) {
+      let total = -1;
+      let detalhe = '';
+      try { total = (await (/** @type {any} */ (globalThis).desk).cardList())?.length ?? -1; }
+      catch (erroLista) { total = -2; detalhe = `${erroLista instanceof Error ? erroLista.message : String(erroLista)}`.slice(0, 160); }
+      const chavesNucleos = Object.keys(/** @type {any} */ (globalThis).__summaB7?.nucleos || {});
+      registrarReal(nomeLog, `erro: cartão pendente ausente (cardList=${total} ${detalhe}, notas=${document.querySelectorAll('.note-card').length}, nucleos=${JSON.stringify(chavesNucleos)}, titulo=${JSON.stringify(document.querySelector('#session-title')?.textContent?.trim() || '')})`);
+      return;
+    }
+    const cartao = document.querySelector('.note-card');
+    const titulo = cartao?.querySelector('.quiz-title,.note-title')?.textContent?.trim() || '';
+    registrarReal(nomeLog, `notapar-pendente titulo=${JSON.stringify(titulo)} guardar=${JSON.stringify(cartao.querySelector('.note-save')?.textContent?.trim() || '')}`);
+    if (!guardar) return;
+    cartao.querySelector('.note-save')?.click();
+    const salvo = await esperarSonda(() => /Guardada em Notas/.test(document.querySelector('.note-card')?.textContent || ''), 30000);
+    registrarReal(nomeLog, `notaguard-salvo=${salvo ? 'sim' : 'não'} texto=${JSON.stringify((document.querySelector('.note-card')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 180))}`);
+  } catch (erroNota) {
+    registrarReal(nomeLog, `erro: ${erroNota instanceof Error ? erroNota.message : String(erroNota)}`);
+  }
+}
+
+async function sondarProvaHistPar() {
+  registrarReal('sondaHistPar', 'início');
+  try {
+    if (!await guardaSinteticaSonda('sondaHistPar')) return;
+    const pintar = () => {
+      const span = document.querySelector('.history-media[data-history-media-id]');
+      span?.scrollIntoView({block: 'center'});
+      const img = [...document.querySelectorAll('img.shot')]
+        .find((i) => i.complete && i.naturalWidth > 0 && String(i.getAttribute('src') || '').startsWith('data:'));
+      return img || null;
+    };
+    const ok = await esperarSonda(() => !!pintar(), 120000);
+    const img = pintar();
+    const span = document.querySelector('.history-media[data-history-media-id]');
+    registrarReal('sondaHistPar', `histpar-img-ok=${ok ? 'sim' : 'não'} natural=${img ? `${img.naturalWidth}x${img.naturalHeight}` : '0x0'} spanPendente=${span ? span.dataset.historyMediaState || '' : 'nenhum'} shots=${document.querySelectorAll('img.shot').length}`);
+  } catch (erroHist) {
+    registrarReal('sondaHistPar', `erro: ${erroHist instanceof Error ? erroHist.message : String(erroHist)}`);
+  }
+}
+
 void (async () => {
   try {
     /* A env da sonda vale para o processo inteiro: na janela solta
@@ -4762,6 +4858,10 @@ void (async () => {
     }
     registrarReal('sondaDispatch', `modo=${JSON.stringify(modo)} respondeu=${respondeu}`);
     if (modo === 'exportpend') await sondarProvaExportPend();
+    else if (modo === 'fimpar') await sondarProvaFimPar();
+    else if (modo === 'histpar') await sondarProvaHistPar();
+    else if (modo === 'notaguard') await sondarProvaNotaPar(true);
+    else if (modo === 'notapar') await sondarProvaNotaPar(false);
     else if (modo === 'openimagepar') await sondarProvaOpenImagePar();
     else if (modo === 'attachpar' || modo === 'attachparimg') await sondarProvaAttachPar(modo);
     else if (modo === 'd2d3') await sondarProvaD2D3();
