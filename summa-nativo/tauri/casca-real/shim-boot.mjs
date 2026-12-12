@@ -224,6 +224,49 @@ const ROTULOS_MENU_EN = {
 let mapaMenuAtual = null;
 /** PDF solto aguardando o openDroppedPDF do painel (o drop nativo B.9). */
 let pendenteSolto = null;
+/** Caminhos dos arquivos sintéticos do drop nativo (R4), por nome:
+    o `attachChatPDF` da bandeja e o `openDroppedPDF` do leitor leem daqui
+    quando o carimbo `caminhoTauri` não pega no File do WKWebView. */
+const pendentesChatPdf = new Map();
+
+/** O `failureDetail` fiel em texto plano (o erro do contar, no `attach`):
+    marcas privadas fora, quebra vira espaço e o corte é 300 caracteres.
+    @param {unknown} erro @returns {string} */
+function detalheFalhaChatPdf(erro) {
+  const texto = erro instanceof Error ? erro.message : String(erro ?? '');
+  return texto.replace(/[\uE000\uE002]/g, '').replace(/\uE001/g, ' ').slice(0, 300);
+}
+
+/**
+ * O caminho do arquivo do `attachChatPDF`, o `getPathForFile` do preload
+ * fiel: o carimbo do drop nativo, o mapa de pendentes ou o solto do
+ * leitor. O File do `<input>` no WKWebView não tem caminho (no Electron o
+ * webUtils resolvia), então para PDF sem caminho o equivalente é o
+ * picker nativo da casca — cancelar ou não-PDF é o `err.chatpdf.notFile`
+ * fiel, inteiro.
+ * @param {any} arquivo o File (ou o sintético do drop) do renderer
+ * @returns {Promise<string>} o caminho absoluto escolhido/solto
+ */
+async function caminhoDoArquivoChatPdf(arquivo) {
+  const nome = typeof arquivo?.name === 'string' ? arquivo.name : '';
+  const direto = arquivo?.caminhoTauri
+    || (nome ? pendentesChatPdf.get(nome) : null)
+    || (pendenteSolto && nome && pendenteSolto.name === nome ? pendenteSolto.path : null);
+  if (typeof direto === 'string' && direto) {
+    if (nome) pendentesChatPdf.delete(nome);
+    if (pendenteSolto && pendenteSolto.name === nome) pendenteSolto = null;
+    return direto;
+  }
+  const ehPdf = arquivo?.type === 'application/pdf' || nome.toLowerCase().endsWith('.pdf');
+  if (!ehPdf) throw new Error('Solte uma imagem ou um PDF deste computador.');
+  registrarReal('attachChatPDF', `sem caminho nativo em ${nome}: picker nativo`);
+  const escolha = await invoke('casca_escolher', {tipo: 'pdf', titulo: 'Escolher um PDF'});
+  const caminho = escolha?.caminho;
+  if (typeof caminho !== 'string' || !caminho) {
+    throw new Error('Solte uma imagem ou um PDF deste computador.');
+  }
+  return caminho;
+}
 
 /**
  * Sincroniza o menu nativo do SO (B.9): mapa remapeado, rótulos do idioma
@@ -1611,7 +1654,9 @@ async function executarPedidoMesa(pedido) {
     const resolvido = await invoke('casca_pdf_resolver', {
       caminho: String(plano.path || ''),
       biblioteca: bibliotecasPdf12(),
-      exatos: [],
+      /* R4: os anexados pela bandeja desta sessão leem como `exact`
+         (o `grants.exact` do `resolveTutorPdfArg` fiel). */
+      exatos: await concedidosChatPdf12(),
     });
     statPdf12.set(resolvido.caminho, {mtimeMs: resolvido.mtimeMs, size: resolvido.tamanho});
     const lido = await obterLeitorPdf12().ler({
@@ -1735,6 +1780,23 @@ function bytesB64Executor(b64) {
   return bytes;
 }
 
+/**
+ * Concessões `attachChatPDF` da sessão corrente (R4): os `exact` do
+ * resolver do tutor, como o `exact: grants.exact` fiel. Falha de
+ * leitura vira lista vazia (o resolver segue com a biblioteca).
+ * @returns {Promise<string[]>} caminhos concedidos nesta sessão
+ */
+async function concedidosChatPdf12() {
+  try {
+    const lista = await invoke('casca_chat_pdf_concedidos', {
+      dirCasca: configCasca?.dir || '', sessao: sessaoB7(),
+    });
+    return Array.isArray(lista) ? lista.filter((/** @type {any} */ x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 /** PDFs conhecidos da janela: os abertos e o de partida (a biblioteca do resolver). */
 function bibliotecasPdf12() {
   const lista = [];
@@ -1776,6 +1838,29 @@ function urlsPdfjsExecutor() {
     cMapUrl: new URL('pdfjs-dist/cmaps/', base).href,
     wasmUrl: new URL('pdfjs-dist/wasm/', base).href,
   };
+}
+
+/**
+ * Páginas do PDF para o `attachChatPDF` (R4): o equivalente porte do
+ * `pdfPageReader.count` fiel (pdf.js abrindo o arquivo já validado em
+ * Rust). A costura `__summaContarPaginasPdf` é só dos fumos Node.
+ * @param {string} caminho @returns {Promise<number>} a contagem crua do pdf.js
+ */
+async function contarPaginasChatPdf(caminho) {
+  const costura = globalThis.__summaContarPaginasPdf;
+  if (typeof costura === 'function') return await costura(caminho);
+  const pdfjs = await carregarPdfjsExecutor();
+  const bytes = bytesB64Executor(await invoke('ler_pdf', {caminho}));
+  const loading = pdfjs.getDocument({data: bytes, isEvalSupported: false, useSystemFonts: false, verbosity: 0, fontExtraProperties: true, ...urlsPdfjsExecutor()});
+  try {
+    const documento = await loading.promise;
+    const total = documento.numPages;
+    await documento.destroy?.().catch(() => {});
+    return total;
+  } catch (erro) {
+    await loading.destroy?.().catch(() => {});
+    throw erro;
+  }
 }
 
 /** Render da página para a imagem do `ler_pdf`: abre, renderiza, fecha. */
@@ -1838,7 +1923,8 @@ async function statExecutor12(caminho) {
 async function pdfAutorizarExecutor12(resolvido) {
   try {
     const resposta = await invoke('casca_pdf_resolver', {
-      caminho: String(resolvido || ''), biblioteca: bibliotecasPdf12(), exatos: [],
+      caminho: String(resolvido || ''), biblioteca: bibliotecasPdf12(),
+      exatos: await concedidosChatPdf12(),
     });
     return resposta?.caminho || null;
   } catch {
@@ -2461,7 +2547,9 @@ const deskReal = {
   },
   openDroppedPDF: async (/** @type {any} */ arquivo, /** @type {any} */ _indice) => {
     const caminho = arquivo?.caminhoTauri
+      || (arquivo?.name ? pendentesChatPdf.get(arquivo.name) : null)
       || (pendenteSolto && pendenteSolto.name === arquivo?.name ? pendenteSolto.path : null);
+    if (arquivo?.name) pendentesChatPdf.delete(arquivo.name);
     pendenteSolto = null;
     if (!caminho) {
       throw new Error('Solte um arquivo PDF local neste leitor.');
@@ -2469,6 +2557,28 @@ const deskReal = {
     const validado = await invoke('casca_pdf_soltado_validar', {caminho});
     registrarReal('openDroppedPDF', String(validado?.path || caminho));
     return {name: validado?.name || arquivo?.name || '', path: validado?.path || caminho};
+  },
+  /* R4 (revisão geral B.11): o `attachChatPDF` fiel inteiro — validar
+     no Rust, contar com o pdf.js da casca e só então conceder nesta
+     sessão, devolvendo `{name, path, pages}` sem copiar o arquivo. */
+  attachChatPDF: async (/** @type {any} */ arquivo) => {
+    const caminho = await caminhoDoArquivoChatPdf(arquivo);
+    const validado = await invoke('casca_chat_pdf_validar', {caminho});
+    const nome = validado?.name || arquivo?.name || 'PDF';
+    let paginas;
+    try {
+      paginas = Number(await contarPaginasChatPdf(caminho));
+    } catch (erro) {
+      throw new Error(`Não foi possível ler ${nome} (${detalheFalhaChatPdf(erro)}).`);
+    }
+    if (!Number.isInteger(paginas) || paginas < 1 || paginas > 100000) {
+      throw new Error(`Contagem de páginas inválida: recebi ${JSON.stringify(paginas)}. Esperado: um inteiro de 1 a 100000.`);
+    }
+    const concedido = await invoke('casca_chat_pdf_conceder', {
+      dirCasca: configCasca?.dir || '', sessao: sessaoB7(), caminho,
+    });
+    registrarReal('attachChatPDF', `${concedido?.path || caminho} (${paginas} páginas)`);
+    return {name: concedido?.name || nome, path: concedido?.path || caminho, pages: paginas};
   },
   ambitusInkStatus: async () => ({enabled: false}),
   ambitusInkSet: async () => ({enabled: false}),
@@ -2509,6 +2619,16 @@ const deskReal = {
     recusaRodada: async () => obterEstudoB7().recusaRodada(),
     /* R1: o `resume` dos payloads de sessão é o registro da matéria corrente. */
     lerResume: () => lerResumeDoPayload(null),
+    /* R4: o envio reautoriza os PDFs da bandeja contra as concessões
+       desta sessão (`authorizePdfs` fiel); fora da lista, o Rust recusa
+       o envio inteiro — o erro sobe pelo `prompt` do tutor. */
+    autorizarPdfsChat: async (/** @type {any} */ pdfs) => {
+      const resposta = await invoke('casca_chat_pdf_autorizar', {
+        dirCasca: configCasca?.dir || '', sessao: sessaoB7(), pdfs,
+      });
+      registrarReal('chatPdfAutorizar', `${resposta?.pdfs?.length || 0} pdf(s), ${resposta?.ignorados?.length || 0} ignorado(s)`);
+      return resposta;
+    },
     /* B.11 (B8#4): fatos para o texto integral das instruções — idioma do
        tutor, programa do Conferir e busca do estado em memória; o perfil é
        resolvido no Rust (`casca_tutor_perfil`). */
@@ -2799,40 +2919,86 @@ assinarMenuCheckConferir({
    a posição recebe o drop DOM fiel (bindPdfDrop → dropPDF → openDroppedPDF
    com o caminho nativo carimbado no arquivo sintético). */
 /**
+ * O destino do drop nativo fora dos leitores (R4): a bandeja do chat ou
+ * o diálogo de refs do tutor sob o ponto, se houver.
+ * @param {number} x @param {number} y coordenadas lógicas
+ * @returns {{elemento: any, rotulo: string} | null} o alvo e o rótulo do log
+ */
+function alvoDropChatPdf(x, y) {
+  const elemento = document.elementFromPoint(x, y);
+  const dialogo = elemento?.closest?.('#tutor-pdf-dialog');
+  if (dialogo) return {elemento: dialogo, rotulo: 'refs-do-tutor'};
+  const chat = elemento?.closest?.('#chat');
+  return chat ? {elemento: chat, rotulo: 'bandeja-do-chat'} : null;
+}
+
+/**
+ * Entrega o drop DOM com os sintéticos carimbados (o leitor B.9 e a
+ * bandeja R4): os handlers do renderer consomem o caminho do carimbo
+ * ou do mapa na mesma entrega.
+ * @param {any} alvo o elemento do renderer que recebe o drop
+ * @param {string[]} caminhos @param {string} rotulo o rótulo do log
+ */
+function despacharDropPdfSolto(alvo, caminhos, rotulo) {
+  try {
+    pendentesChatPdf.clear();
+    const dt = new DataTransfer();
+    for (const caminho of caminhos) {
+      const nome = caminho.split('/').pop().split('\\').pop() || 'documento.pdf';
+      pendentesChatPdf.set(nome, caminho);
+      pendenteSolto = {path: caminho, name: nome};
+      const arquivo = new File([], nome, {type: 'application/pdf'});
+      try { arquivo.caminhoTauri = caminho; } catch { /* o mapa cobre */ }
+      dt.items.add(arquivo);
+    }
+    alvo.dispatchEvent(new DragEvent('drop', {bubbles: true, cancelable: true, dataTransfer: dt}));
+    registrarReal('pdfSoltado', `${rotulo} caminho=${caminhos.join(',')}`);
+  } catch (erro) {
+    pendenteSolto = null;
+    registrarChamada('pdfSoltado', `falha ao entregar o drop em ${rotulo}: ${erro}`);
+  }
+}
+
+/**
  * @param {any} carga {paths, position:{x,y} físico, scaleFactor} do Rust
  */
 async function tratarPdfSoltado(carga) {
-  const caminhos = Array.isArray(carga?.paths) ? carga.paths : [];
-  const caminho = caminhos.find((/** @type {any} */ p) => typeof p === 'string' && p.toLowerCase().endsWith('.pdf')) || caminhos[0];
-  if (typeof caminho !== 'string' || !caminho) {
+  const caminhos = (Array.isArray(carga?.paths) ? carga.paths : [])
+    .filter((/** @type {any} */ p) => typeof p === 'string' && p);
+  if (!caminhos.length) {
     registrarChamada('pdfSoltado', 'evento sem caminho de arquivo');
     return;
   }
   const escala = Number(carga?.scaleFactor) || globalThis.devicePixelRatio || 1;
   const x = Number(carga?.position?.x ?? -1) / escala;
   const y = Number(carga?.position?.y ?? -1) / escala;
-  const paineis = typeof document !== 'undefined' ? [...document.querySelectorAll('section.pdf-panel')] : [];
-  const indice = paineis.findIndex((el) => {
-    const r = el.getBoundingClientRect();
-    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
-  });
-  if (indice < 0) {
-    registrarReal('pdfSoltado', `fora dos leitores (x=${Math.round(x)}, y=${Math.round(y)}): ${caminho}`);
-    return;
+  if (typeof document !== 'undefined') {
+    const paineis = [...document.querySelectorAll('section.pdf-panel')];
+    const indice = paineis.findIndex((el) => {
+      const r = el.getBoundingClientRect();
+      return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    });
+    if (indice >= 0) {
+      const primeiro = caminhos.find((p) => p.toLowerCase().endsWith('.pdf')) || caminhos[0];
+      despacharDropPdfSolto(paineis[indice], [primeiro], `painel=${indice}`);
+      return;
+    }
+    /* R4: fora dos leitores, o drop nativo cai nos handlers DOM fiéis da
+       bandeja e do diálogo. Só PDFs têm caminho a carimbar — imagem
+       solta pelo SO não tem bytes no sintético (segue picker/colar). */
+    const alvo = alvoDropChatPdf(x, y);
+    const pdfs = caminhos.filter((p) => p.toLowerCase().endsWith('.pdf'));
+    if (alvo && pdfs.length) {
+      despacharDropPdfSolto(alvo.elemento, pdfs, alvo.rotulo);
+      return;
+    }
+    if (alvo) {
+      registrarReal('pdfSoltado', `sem PDF em ${alvo.rotulo} (imagens pelo picker/colar): ${caminhos.join(',')}`);
+      return;
+    }
   }
-  const nome = caminho.split(/[\\/]/).pop() || 'documento.pdf';
-  pendenteSolto = {path: caminho, name: nome};
-  try {
-    const arquivo = new File([], nome, {type: 'application/pdf'});
-    try { arquivo.caminhoTauri = caminho; } catch { /* o pendenteSolto cobre */ }
-    const dt = new DataTransfer();
-    dt.items.add(arquivo);
-    paineis[indice].dispatchEvent(new DragEvent('drop', {bubbles: true, cancelable: true, dataTransfer: dt}));
-    registrarReal('pdfSoltado', `painel=${indice} caminho=${caminho}`);
-  } catch (erro) {
-    pendenteSolto = null;
-    registrarChamada('pdfSoltado', `falha ao entregar o drop ao painel ${indice}: ${erro}`);
-  }
+  registrarReal('pdfSoltado', `fora dos leitores (x=${Math.round(x)}, y=${Math.round(y)}): ${caminhos[0]}`);
+  return;
 }
 escutarEventoTauri('casca-pdf-soltado', (carga) => { void tratarPdfSoltado(carga); });
 /* Menu nativo inicial já sincronizado no boot (o Rust instalou o padrão;

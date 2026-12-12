@@ -127,10 +127,12 @@ resto 58).
 - [x] Anexos do envio (refs/contexto do PDF já aberto e imagens
   no payload), citações de PDF, peças/perguntas ao tutor (B.8).
   - [~] `attachChatPDF` (anexar PDF novo pela bandeja do chat):
-    método sem implementação no porte (o Proxy resolve
-    `undefined` e a bandeja mostra o toast de ilegível); dono
-    fatia R4 da revisão geral B.11
-    (`tauri/REVISAO-GERAL-B11.md`).
+    fatia R4 entregue (método real no shim + host Rust de
+    validar/conceder/autorizar por sessão + reautorização no envio +
+    `exact` no ler do tutor; prova em `tauri/RESULTADO-B11-R4.md`).
+    Segue `[~]` só pela foto: o par 1.5.3 × porte do gesto de anexar
+    (R14) é da suíte completa no merge do orquestrador; `[x]` só com
+    o par mesmo-tamanho provado.
 - [x] Biblioteca de conversas, retomar, exportar conversa (B.8;
   exportar já real na B.3). Fechado pela fatia R2 da revisão
   geral B.11 (`RESULTADO-B11-R2.md`): os três métodos reais sobre

@@ -6,6 +6,7 @@
 //! os eventos do contrato de medição no stdout. Todo o renderer é webview.
 
 mod barra_titulo;
+mod chatpdf;
 mod cofre;
 mod conferir;
 mod config;
@@ -1262,6 +1263,10 @@ pub fn run() {
             estudo::casca_curso_abrir_obsidian,
             estudo::casca_atividade_doc_gravar,
             estudo::casca_pdf_resolver,
+            chatpdf::casca_chat_pdf_validar,
+            chatpdf::casca_chat_pdf_conceder,
+            chatpdf::casca_chat_pdf_autorizar,
+            chatpdf::casca_chat_pdf_concedidos,
             estudo::casca_caminho_real,
             estudo::casca_stat_simples,
             estudo::ler_xopp,
