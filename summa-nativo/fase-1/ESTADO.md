@@ -1135,17 +1135,32 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   (`e97a052`), R12 inventário de stubs + S1 (`257347b`; 36 stubs
   Proxy restantes classificados, S1 com divergência visível
   nomeada, 6 lacunas sem dono viram fatia ou DECISÃO no merge),
-  menus/conferir (P0-1/P1-1/P1-4/P1-7, em curso), i18n P1
+  menus/conferir (P0-1/P1-1/P1-4/P1-7, `ce6b2e2`), i18n P1
   (`f9907b8`+`9a6e830`: P1-2 payload `'follow'`, P1-3 relink,
   P1-5/P1-6 títulos e confirmações localizados; DECISÃOs nº 32
-  a 34 no RESULTADO) e R16 (`a44f03f`). R3 backup/share entra
-  na fila na entrega.
+  a 34 no RESULTADO), R16 (`a44f03f`) e R3 backup/share
+  (`9a78d2f`).
 - Agentes em curso: D2/D3 (thread de topo no HD,
-  `mcp:574853fb-659b-42eb-ad88-6f0c3d0ff9a5`), R3 backup/share
-  (retomado pelo orquestrador: cargo pela trava e fechamento),
-  fatia menus/conferir (P0-1/P1-1/P1-4/P1-7) e R12-followup
-  (S1 + stubs sem dono; [fatia](t3-thread://v2/0328d59d-bc7d-4af6-84f0-850a4ecac278/thread:delegated-task:command%3Amcp%3Ace631dd3-490e-43c2-bd00-1419b1d6e0c4%3Adelegate-task%3Asumma-b11-r12-followup-20261212-0325))
+  `mcp:574853fb-659b-42eb-ad88-6f0c3d0ff9a5`),
+  R4-nº1 i18n do host ([fatia](t3-thread://v2/0328d59d-bc7d-4af6-84f0-850a4ecac278/thread:delegated-task:command%3Amcp%3Ace631dd3-490e-43c2-bd00-1419b1d6e0c4%3Adelegate-task%3Asumma-b11-r4n1-i18n-host-20261212-0345))
+  e R4-nº6 drop de imagem ([fatia](t3-thread://v2/0328d59d-bc7d-4af6-84f0-850a4ecac278/thread:delegated-task:command%3Amcp%3Ace631dd3-490e-43c2-bd00-1419b1d6e0c4%3Adelegate-task%3Asumma-b11-r4n6-drop-imagem-20261212-0355))
   (subagentes `delegate_task`). Limite de 4 agentes respeitado.
+  Menus/conferir entregue (`ce6b2e2`: P0-1 Windows habilitado +
+  global registrando, P1-1 flag, P1-4 só janela principal, P1-7
+  rótulo; prova de runtime Windows só no CI terminal do merge).
+  R3 backup/share entregue (`9913aa2`+`9a78d2f`: 16 métodos
+  reais, cargo 125/0/1; limites no RESULTADO, par GUI pendente
+  com dono); entra no fim da fila de merge, após a R16.
+  R12-followup entregue (`bed5011`+`a37bdb2`: S1 tutor desligado
+  com texto fiel, 9 itens decididos D22–D30, npm 424/424, cargo
+  1/0/1; DECISÃOs D21–D30 no RESULTADO para o próximo MARCO);
+  entra na fila após a R3. Fila de merge atual: GGB-01
+  (`c6135f1`) → R11 (`02d54f6`) → multiplataforma (`dd4fbf1`,
+  item segue [~] até prova terminal Win/Linux) → R7 (`2a3e458`)
+  → exportChat (`9f24987`) → R6 (`47e31a9`) → R9 (`0db2392`) →
+  R8 (`e97a052`) → R12 (`257347b`) → menus/conferir (`ce6b2e2`)
+  → i18n P1 (`9a6e830`) → R16 (`a44f03f`) → R3 (`9a78d2f`) →
+  R12-followup (`a37bdb2`).
 - Revisão só de leitura menus/atalhos/i18n entregue (`40cbee3`):
   1 P0 (Windows: item Conferir desabilitado e atalho global
   ⌘⇧C nunca registra no porte), 7 P1 (flag `desk.conferir`
