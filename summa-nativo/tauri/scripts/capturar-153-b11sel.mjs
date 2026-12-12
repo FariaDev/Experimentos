@@ -25,6 +25,7 @@ const FONTE_REF = '/tmp/summa-nativo-ref/desk';
 const ELECTRON_BIN = path.join(REF_DESK, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
 const FAKE = path.join(RAIZ_PORT, 'testes-fakes/fake-opencode.mjs');
 const GESTOS = path.join(RAIZ_PORT, 'scripts/gestos.bin');
+const ATIVAR_APP = path.join(RAIZ_PORT, 'scripts/ativar-app.swift');
 const PORTA_CDP = 9345;
 const TEMA = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
 const TEMA_NOME = TEMA === 'escuro' ? 'dark' : 'light';
@@ -80,6 +81,10 @@ function semearRuntime() {
   writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify({
     theme: TEMA_NOME, chatWidth: 390, pdfSplit: 0.5, passivityNotice: true,
     releaseNotesSeen: '1.5.3',
+    /* Recaptura B.11 (padrão da fatia curta): bounds completos iguais aos
+       do porte (1191×763 lógicos → 2382×1526 px), senão o par sai em
+       tamanhos diferentes e o item não fecha no PARIDADE. */
+    bounds: {x: 69, y: 49, width: 1191, height: 763},
   }, null, 1)}\n`);
   writeFileSync(path.join(RUNTIME, 'estado.json'), `${JSON.stringify({
     theme: TEMA_NOME, chatWidth: 390, pdfSplit: 0.5, passivityNotice: true,
@@ -210,7 +215,11 @@ function lancarFiel() {
   env.SUMMA_NATIVO_TUTOR_FAKE = '1';
   env.FAKE_OPENCODE_LOG = path.join(RUNTIME, 'fake-serve.jsonl');
   env.SUMMA_DESK_SUPPRESS_FIRST_RUN = '1';
-  const filho = spawn(ELECTRON_BIN, [REF_DESK, `--remote-debugging-port=${PORTA_CDP}`], {
+  /* Recaptura B.11: o idioma virgem da fiel vem do locale do sistema
+     (en nesta máquina) e o do porte é pt-BR por default — o par saía
+     com seed de idioma diferente dos dois lados. --lang=pt-BR alinha
+     a semente fiel à do porte (só harness; o produto não muda). */
+  const filho = spawn(ELECTRON_BIN, [REF_DESK, '--lang=pt-BR', `--remote-debugging-port=${PORTA_CDP}`], {
     detached: true, env, stdio: ['ignore', 'pipe', 'pipe'],
   });
   filho.stdout.on('data', (d) => process.stdout.write(`[153] ${d}`));
@@ -252,6 +261,9 @@ function janelaGeo(/** @type {number} */ pid) {
 }
 
 function fotografar(/** @type {number} */ pid, /** @type {string} */ nome) {
+  /* Fatia curta: ativa o app antes da foto — janela oculta atrás de
+     outras sai preta no screencapture (no porte WKWebView nem pinta). */
+  try { spawnSync('swift', [ATIVAR_APP, String(pid)], {encoding: 'utf8', timeout: 30000}); } catch { /* helper indisponível */ }
   const info = janelaInfo(pid);
   const destino = path.join(CAPTURAS, nome);
   const r = spawnSync('/usr/sbin/screencapture', [`-l${info.id}`, '-o', destino], {encoding: 'utf8', timeout: 20000});

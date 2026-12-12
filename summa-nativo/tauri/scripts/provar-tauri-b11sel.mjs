@@ -28,6 +28,7 @@ const APP_NOVO = path.join(PROVA, 'SummaTauriB11Sel.app');
 const BIN = path.join(APP_NOVO, 'Contents/MacOS/summa-nativo-tauri');
 const FAKE = path.join(RAIZ_PORT, 'testes-fakes/fake-opencode.mjs');
 const GESTOS = path.join(RAIZ_PORT, 'scripts/gestos.bin');
+const ATIVAR_APP = path.join(RAIZ_PORT, 'scripts/ativar-app.swift');
 const TEMA = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
 const TEMA_NOME = TEMA === 'escuro' ? 'dark' : 'light';
 const RUNTIME = path.join(PROVA, `tauri-${TEMA}`, 'casca');
@@ -55,12 +56,13 @@ function semearRuntime() {
   }, null, 1)}\n`);
   writeFileSync(path.join(RUNTIME, 'estado.json'), `${JSON.stringify({
     theme: TEMA_NOME, releaseNotesSeen: '1.5.3', pdfSplit: 0.5, chatWidth: 390, passivityNotice: true,
+    /* Recaptura B.11 (padrão da fatia curta): mesmos bounds do lado fiel
+       (1191×763 lógicos em 69,49 → 2382×1526 px); a semente antiga de
+       janela-limites 1600×803 nascia maior que a fiel e o par saía
+       2382×1526 × 3200×1606. Janela em x positivo (69): com x=-420
+       (fatia 15) o arrasto caía fora das telas e nunca selecionava. */
+    bounds: {x: 69, y: 49, width: 1191, height: 763},
   }, null, 1)}\n`);
-  /* Janela em x=0: com x=-420 (fatia 15) o arrasto de seleção caía em
-     coordenadas absolutas negativas, fora das telas, e nunca selecionava
-     (medido aqui); os alvos desta fatia ficam na esquerda e no centro. */
-  writeFileSync(path.join(RUNTIME, 'janela-limites.json'),
-    `${JSON.stringify({x: 0, y: 29, width: 1600, height: 803})}\n`);
   /* Escopo virgem alinhado dos dois lados: a lista vazia pré-semeada
      impede a nota sintética da B.7 no porte (ver RESULTADO). */
   writeFileSync(path.join(RUNTIME, 'estudo/pdf-notes.json'), '{"curso-b1": []}\n');
@@ -138,6 +140,26 @@ async function esperarPayload(/** @type {string} */ rotulo, /** @type {number} *
   return null;
 }
 
+/** Como esperarPayload, mas ativa o app a cada ~2 s durante a espera:
+    com a janela oculta o WKWebView estrangula e a sonda do boot nunca
+    publica (medido aqui na 2ª rodada; o laço é o padrão da fatia curta
+    no script da figura 11). */
+async function esperarPayloadComAtivacao(/** @type {string} */ rotulo, /** @type {number} */ deslocamento,
+  /** @type {number} */ pid, /** @type {number} */ timeoutMs = 120000) {
+  const fim = Date.now() + timeoutMs;
+  let voltas = 0;
+  while (Date.now() < fim) {
+    coletor.absorver(lerDeskLogBoot(deslocamento));
+    if (coletor.ultimos.has(rotulo)) return coletor.ultimos.get(rotulo);
+    if (voltas % 4 === 0) {
+      try { spawnSync('swift', [ATIVAR_APP, String(pid)], {encoding: 'utf8', timeout: 30000}); } catch { /* helper indisponível */ }
+    }
+    voltas += 1;
+    await esperar(500);
+  }
+  return null;
+}
+
 /** @param {string} texto @param {string} trecho */
 const contar = (texto, trecho) => texto.split(trecho).length - 1;
 
@@ -172,11 +194,38 @@ function janelaGeo(/** @type {number} */ pid) {
 }
 
 function fotografar(/** @type {number} */ pid, /** @type {string} */ nome) {
-  const info = janelaInfo(pid);
+  /* Fatia curta: ativa o app antes da foto — com a janela oculta o
+     WKWebView não pinta e o screencapture sai preto. */
+  try { spawnSync('swift', [ATIVAR_APP, String(pid)], {encoding: 'utf8', timeout: 30000}); } catch { /* helper indisponível */ }
+  /* Assentamento (o script da fatia curta espera 800 ms assíncrono; aqui é
+     síncrono): logo após o arrasto de seleção o frame capturado saía
+     44 px mais largo (medido nas duas rodadas do par). */
+  spawnSync('sleep', ['0.8']);
   const destino = path.join(CAPTURAS, nome);
-  const r = spawnSync('/usr/sbin/screencapture', [`-l${info.id}`, '-o', destino], {encoding: 'utf8', timeout: 20000});
-  if (r.status !== 0 || !existsSync(destino)) throw new Error(`screencapture ${nome} falhou: ${r.stderr || ''}`);
-  console.log(`CAPTURA ${nome} (${info.w}x${info.h})`);
+  for (let tentativa = 0; tentativa < 3; tentativa += 1) {
+    const info = janelaInfo(pid);
+    /* Tentativas 1–2: -l (só a janela). A 3ª usa -R com o retângulo lógico
+       da janela: logo após o arrasto de seleção o -l sai 44 px mais largo
+       que a janela (1191×763 lógicos, PNG 2426×1526 medido aqui) mesmo
+       após assentamentos repetidos, enquanto -R nos pontos da janela dá
+       exato 2382×1526 (conferido nesta máquina). A janela está ativa e
+       à frente (ativação acima), então o retângulo é só ela. */
+    const args = tentativa < 2
+      ? [`-l${info.id}`, '-o', destino]
+      : [`-x`, '-o', `-R${info.x},${info.y},${info.w},${info.h}`, destino];
+    const r = spawnSync('/usr/sbin/screencapture', args, {encoding: 'utf8', timeout: 20000});
+    if (r.status !== 0 || !existsSync(destino)) throw new Error(`screencapture ${nome} falhou: ${r.stderr || ''}`);
+    /* Confere o PNG contra a geometria lógica (nesta máquina, Retina 2×)
+       em vez de aceitar tamanho errado no par. */
+    const tam = spawnSync('sips', ['-g', 'pixelWidth', '-g', 'pixelHeight', destino], {encoding: 'utf8'});
+    const px = /pixelWidth:\s*(\d+)/.exec(tam.stdout || '')?.[1];
+    const py = /pixelHeight:\s*(\d+)/.exec(tam.stdout || '')?.[1];
+    if (Number(px) === info.w * 2 && Number(py) === info.h * 2) break;
+    console.log(`CAPTURA ${nome} tamanho inesperado ${px}x${py} (janela ${info.w}x${info.h}); recapturando após assentamento`);
+    spawnSync('sleep', ['0.8']);
+  }
+  const infoFinal = janelaInfo(pid);
+  console.log(`CAPTURA ${nome} (${infoFinal.w}x${infoFinal.h})`);
   return destino;
 }
 
@@ -257,7 +306,7 @@ async function boot1() {
   const {filho, deslocamento} = lancarPorte();
   const pid = filho.pid;
   try {
-    const pronta = await esperarPayload('sel-pronta', deslocamento, 120000);
+    const pronta = await esperarPayloadComAtivacao('sel-pronta', deslocamento, pid, 120000);
     if (!pronta?.linha) throw new Error(`sonda sel-pronta não apareceu; log:\n${resumo(lerDeskLogBoot(deslocamento).slice(-2000))}`);
     console.log(`PRONTA linha=${resumo(pronta.linha)} zoom=${pronta.zoom} inner=${pronta.innerW}x${pronta.innerH}`);
     await esperar(600);
@@ -304,17 +353,38 @@ async function boot1() {
     vereditos.envio = String(payloadEnviou.bolha || '').includes('Fundamentos');
     await esperar(2000);
     fotografar(pid, `tauri-${TEMA}-enviado.png`);
-    /* Tinta: nova seleção + ⌘⇧N abre o diálogo com o trecho preenchido. */
-    arrastarSelecao(pid, pronta.linha, pronta.innerW, pronta.innerH);
-    await esperar(900);
+    /* Tinta: nova seleção + ⌘⇧N abre o diálogo com o trecho preenchido.
+       A espera após o arrasto é longa (4 s): com 900 ms o diálogo abriu
+       duas vezes com o trecho vazio nesta janela menor (o snapshot da
+       seleção ainda não tinha assentado), e o preencher via
+       "usar selecao" em seguida crescia o layout, deixando velhos os
+       retângulos publicados no payload — digitar/Salvar caíam fora. */
+    /* Três arrastos com pausa: o arrasto único falhava sem deixar sinal
+       em uma rodada (sem seleção nova a sonda não republica sel-botao
+       neste boot, então não há como verificar por ela) — repetir o mesmo
+       arrasto sobre a mesma linha é idempotente quando já selecionou. */
+    for (let rodada = 0; rodada < 3; rodada += 1) {
+      arrastarSelecao(pid, pronta.linha, pronta.innerW, pronta.innerH);
+      await esperar(1500);
+    }
+    await esperar(2500);
     gestos(pid, ['activate']);
     gestos(pid, ['cmdshift', '45']);
-    const dialogo = await esperarPayload('tinta-dialogo', deslocamento, 120000);
+    let dialogo = await esperarPayload('tinta-dialogo', deslocamento, 120000);
+    const deslocAposDialogo = tamanhoLog();
     if (!dialogo?.nota) throw new Error(`diálogo de anotações não abriu; log:\n${resumo(lerDeskLogBoot(deslocamento).slice(-2000))}`);
     console.log(`DIALOGO quote=${resumo(dialogo.quote)} lista=${resumo(dialogo.itens)}`);
     if (!String(dialogo.quote || '').includes('Fundamentos') && dialogo.usar) {
       clicarPonto(pid, dialogo.usar, pronta.innerW, pronta.innerH);
       await esperar(800);
+      /* O preencher cresce o diálogo e move os campos: aguarda a
+         republicação da sonda com os retângulos assentados (a partir do
+         deslocamento de antes do clique, para não perder a republicação
+         que assenta sozinha) e passa a usar esses pontos. */
+      coletor.ultimos.delete('tinta-dialogo');
+      const fresco = await esperarPayload('tinta-dialogo', deslocAposDialogo, 30000);
+      if (fresco?.nota) dialogo = fresco;
+      console.log(`DIALOGO fresco quote=${resumo(dialogo.quote)}`);
     }
     fotografar(pid, `tauri-${TEMA}-tinta-dialogo.png`);
     clicarPonto(pid, dialogo.nota, pronta.innerW, pronta.innerH);
@@ -322,10 +392,14 @@ async function boot1() {
     gestos(pid, ['typekey', OBSERVACAO]);
     await esperar(400);
     /* Reserva nomeada: typekey HID pode se perder (visto no escuro) — cada
-       nova tentativa de Salvar redigita a observação antes de clicar. */
+       nova tentativa de Salvar redigita a observação antes de clicar, com
+       ⌘A antes (código 0 do gestos) para a redigitação substituir o texto
+       em vez de concatenar duplicado (artefato medido na rodada anterior
+       desta recaptura e na fatia seleção/tinta). */
     const payloadLista = await tentarAtePayload('salvar anotação', 'tinta-lista', deslocamento,
       () => {
         clicarPonto(pid, dialogo.nota, pronta.innerW, pronta.innerH);
+        gestos(pid, ['cmd', '0']);
         gestos(pid, ['typekey', OBSERVACAO]);
         clicarPonto(pid, dialogo.salvar, pronta.innerW, pronta.innerH);
       }, 45000);
@@ -348,7 +422,7 @@ async function boot2() {
   const {filho, deslocamento} = lancarPorte();
   const pid = filho.pid;
   try {
-    const pronta = await esperarPayload('sel-pronta', deslocamento, 120000);
+    const pronta = await esperarPayloadComAtivacao('sel-pronta', deslocamento, pid, 120000);
     if (!pronta?.linha) throw new Error('reabertura: sel-pronta não apareceu');
     await esperar(800);
     gestos(pid, ['activate']);
