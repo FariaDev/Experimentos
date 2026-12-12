@@ -1831,3 +1831,23 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   (logs /tmp/openimagepar-suite.log + /tmp/openimagepar-cargo.log).
   Resíduo MID-01 encerrado (nota no PARIDADE, item 7 do tutor/chat).
   Paridade mecânica: 44 [x] / 8 [~] / 0 [ ].
+- Par de menu do R5 mesclado (merge bbef6d6, fatia 0a650c5 da branch
+  t3/b11-capturas-r5-menu, worktree no HD externo apagada após o merge):
+  locale do sistema (en-US forçado por processo) nos dois lados e temas;
+  par mesmo tamanho (janela 2382×1526, menu 1000×480, faixa 1520×68).
+  Suíte na árvore mesclada: npm 551/551, cargo 166/0/1, fidelidade 673,
+  check, parity, proof, tear, bundle, janela, atualizador 3/3
+  (logs /tmp/r5menupar-suite.log + /tmp/r5menupar-cargo.log).
+  Divulgação: uma foto transitória do roteiro mostrou títulos de
+  janelas do desktop; foi sobrescrita antes de qualquer commit (o
+  rev-list só tem um blob por nome final) e o roteiro captura só a
+  janela do app (screencapture -l<id>); o conjunto commitado é só
+  sintético. Paridade mecânica: 44 [x] / 8 [~] / 0 [ ].
+- Subagentes rodando (delegate_task, muse-ember-1.1 max exato):
+  capturas attachChatPDF (dono do [~] sem foto); R2-P2 (promoção 500,
+  estado.json atômico, teto do material em caracteres+bytes); editor
+  P1 recheck dos achados 2–6 da R2 sobre 4798920; GGB-04 UI de
+  consentimento do pack. Fila de merges após R5+multiplataforma:
+  R3 backup/share, S1 followup, D23 phone, Ambitus, D29 atualizador,
+  editor P1/P2, GGB-03, capturas-editor/porte/pendentes, menus P2,
+  biblioteca, nº36.

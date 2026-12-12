@@ -68,6 +68,11 @@ resto 58).
   título do app da barra (Electron × Summa Nativo Tauri), accelerator
   do Check Xournal++ (⇧⌘C × ⌘J, mapa B.9) e diferenças de conteúdo
   semeado na janela além do menu.
+  **Fechamento no merge (2026-12-12, orquestrador):** a pendência do
+  par do porte mesmo-tamanho está resolvida — merge `bbef6d6` com
+  suíte completa verde na árvore mesclada (npm 551/551, cargo 166/0/1);
+  os limites acima seguem com os donos deles (título/barra no item
+  próprio; accelerator no mapa B.9 deste item).
 - [~] Geometria de janela do SO (B.9): posição/tamanho/restauração
   fiéis provados no macOS (semeado = aberto); decisão fina de
   monitor (interno/externo, sonda `CGDisplayIsBuiltin`) e overlay
