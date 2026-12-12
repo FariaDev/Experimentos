@@ -1958,3 +1958,45 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   Sem mudança de código. Dono: verificação final — observar
   recorrência; se repetir no Linux, fatia própria para o crash de
   import. Não éconhecido outro flaky aberto.
+- R3-fixes (4f45461) já estava no tronco `fase-1` antes do
+  push: suíte do orquestrador na árvore HD, verde exceto o
+  cargo — npm 569/569, fidelidade/check/parity/proof/tear 0,
+  bundle 0, janela 10/10, atualizador §6 3/3.
+- Cargo da R3-fixes: 187 passed / 2 failed / 1 ignored. Os
+  dois testes do revisor em restauracao.rs (revisor_p1,
+  revisor_p2) falharam. Diagnóstico verificado lendo o
+  oráculo fiel: o `decidido` do porte é fiel verbatim
+  (backup.cjs:266); os testes montaram planos à mão com
+  stale=false para `from` inexistentes, mas o builder real
+  (porte ~:314, prepareRestore fiel) marca stale=true
+  nesses casos. Correção só nas fixtures dos testes, zero
+  código de produto: P1 stale=true; P2 c1/c2 stale=true
+  (c2 excluído por files=0) + caso novo c3 (origem
+  existente, files=1, stale=false não decidido). Rerun do
+  cargo em curso (/tmp/r3fix-cargo2.log); esperado 189/0/1.
+- Correção do revisor aplicada na árvore HD antes da suíte
+  (0eb4f36): remapeio externo com &remapeadas em
+  restauracao.rs:1306 + teste de regressão; doc do revisor
+  cherry-picked (2cfcdfe).
+- Suíte descartada por erro de árvore: /tmp/r3fix-suite.sh
+  rodou na worktree do filho D29 (branch
+  t3/b11-d29-decisoes) — logs inválidos, encerrada antes de
+  janela/atualizador; dist limpo, node_modules do filho
+  intacto. A suíte válida é a da árvore HD (sessão 1894).
+- tmutil thinlocalsnapshots (autorizado, só depois de
+  limpar os nossos): ANTES 26.265.608 KiB livres → DEPOIS
+  30.700.704 KiB livres.
+- D29 retomado (ordinal 2) na própria worktree: terminar só
+  as DECISÃOs R1/R2/R3 do recheck; não tocar na árvore HD
+  fase-1. Agentes rodando (2): Ambitus GUI (fef0ff48) e
+  D29 retomado (61d1d1a6), ambos muse-ember-1.1.
+- R3-fixes cargo VERDE no rerun (log /tmp/r3fix-cargo2.log):
+  189 passed / 0 failed / 1 ignored, exit 0. A correção de
+  fixtures de teste está confirmada; zero código de produto
+  tocado. Commit da correção + push em seguida.
+- D29 entregue (61d1d1a6): DECISÃOs R1/R2/R3 implementadas
+  em 700e56b sobre o recheck f795488 (branch
+  t3/b11-d29-decisoes); ordem de merge D29 → recheck →
+  esta fatia. executedModel null na sessão do filho — não
+  afirmo modelo executado. Agentes rodando (1): Ambitus
+  GUI (fef0ff48).

@@ -1511,9 +1511,12 @@ mod testes_revisor_restauracao {
         );
         let destino_curso = runtime.join("courses/c1");
         fs::create_dir_all(&destino_curso).unwrap();
+        // Fiel: o plano marca stale=true quando a origem não existe nesta
+        // máquina (backup.cjs prepareRestore; porte em grupos_material).
+        // "/velho" não existe; em auto, decidido = stale + courseId + files>0.
         let plano = json!({
             "replaced": [], "created": [], "external": ["external/mesa-config.json"],
-            "materials": [{"courseId": "c1", "name": "Mat", "from": "/velho", "to": destino_curso.to_string_lossy(), "files": 1, "stale": false}],
+            "materials": [{"courseId": "c1", "name": "Mat", "from": "/velho", "to": destino_curso.to_string_lossy(), "files": 1, "stale": true}],
         });
         let saida = aplicar_passo_teste(&runtime, &plano, plan_id).unwrap();
         let final_config = ler_json(&runtime.join("config.json"));
@@ -1678,24 +1681,33 @@ mod testes_revisor_restauracao {
         // não decidido (files=0, sem mudança) não toca a config externa.
         let runtime = dir_temporario_revisor("p2-decided");
         let plan_id = "plan-1700000000000-fed321";
-        gravar_texto(
-            &runtime.join("config.json"),
-            "{\"courses\":[{\"id\":\"c1\",\"name\":\"Um\",\"path\":\"/velho1/curso-c1\"},{\"id\":\"c2\",\"name\":\"Dois\",\"path\":\"/velho2/curso-c2\"}]}",
-        );
-        let staging = staging_dir(&runtime, plan_id);
-        gravar_texto(
-            &staging.join("external/mesa-config.json"),
-            "{\"courses\":[{\"id\":\"c1\",\"name\":\"Um\",\"path\":\"/velho1/curso-c1\"},{\"id\":\"c2\",\"name\":\"Dois\",\"path\":\"/velho2/curso-c2\"}]}",
-        );
+        // c3: origem EXISTENTE (criada abaixo) => stale=false, como no plano fiel.
+        let origem3 = runtime.join("origem-c3");
+        fs::create_dir_all(&origem3).unwrap();
+        let caminho3 = format!("{}/curso-c3", origem3.to_string_lossy());
         let destino1 = runtime.join("courses/c1");
         let destino2 = runtime.join("courses/c2");
+        let destino3 = runtime.join("courses/c3");
         fs::create_dir_all(&destino1).unwrap();
         fs::create_dir_all(&destino2).unwrap();
+        fs::create_dir_all(&destino3).unwrap();
+        let config_texto = format!(
+            "{{\"courses\":[{{\"id\":\"c1\",\"name\":\"Um\",\"path\":\"/velho1/curso-c1\"}},{{\"id\":\"c2\",\"name\":\"Dois\",\"path\":\"/velho2/curso-c2\"}},{{\"id\":\"c3\",\"name\":\"Três\",\"path\":\"{}\"}}]}}",
+            caminho3
+        );
+        gravar_texto(&runtime.join("config.json"), &config_texto);
+        let staging = staging_dir(&runtime, plan_id);
+        gravar_texto(&staging.join("external/mesa-config.json"), &config_texto);
+        // Fiel: o plano marca stale=true quando a origem não existe nesta
+        // máquina (backup.cjs prepareRestore; porte em grupos_material):
+        // "/velho1"/"/velho2" não existem; a origem de c3 existe. Decidido
+        // (backup.cjs:266) em auto = stale + courseId + files>0: só c1.
         let plano = json!({
             "replaced": [], "created": [], "external": ["external/mesa-config.json"],
             "materials": [
-                {"courseId": "c1", "name": "Um", "from": "/velho1", "to": destino1.to_string_lossy(), "files": 1, "stale": false},
-                {"courseId": "c2", "name": "Dois", "from": "/velho2", "to": destino2.to_string_lossy(), "files": 0, "stale": false},
+                {"courseId": "c1", "name": "Um", "from": "/velho1", "to": destino1.to_string_lossy(), "files": 1, "stale": true},
+                {"courseId": "c2", "name": "Dois", "from": "/velho2", "to": destino2.to_string_lossy(), "files": 0, "stale": true},
+                {"courseId": "c3", "name": "Três", "from": origem3.to_string_lossy(), "to": destino3.to_string_lossy(), "files": 1, "stale": false},
             ],
         });
         let saida = aplicar_passo_teste(&runtime, &plano, plan_id).unwrap();
@@ -1712,6 +1724,7 @@ mod testes_revisor_restauracao {
         };
         assert_eq!(caminho("c1"), destino1.to_string_lossy().as_ref(), "grupo decidido remapeia na config externa");
         assert_eq!(caminho("c2"), "/velho2/curso-c2", "grupo não decidido NÃO remapeia na config externa: {final_config}");
+        assert_eq!(caminho("c3"), caminho3, "grupo não stale (origem existe) NÃO remapeia no auto: {final_config}");
         assert_eq!(saida["materialsRemapped"].as_array().unwrap().len(), 1, "só o decidido entra em materialsRemapped");
         let _ = fs::remove_dir_all(&runtime);
     }
