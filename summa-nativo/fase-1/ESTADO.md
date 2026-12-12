@@ -1870,3 +1870,16 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   (c9eba61), capturas-pendentes (19debf7; divulgar incidente no
   MARCO), menus P2 (6c8e383; depois tentar osascript nº35 uma vez),
   biblioteca (0049be8), nº36 (943e2e0, só após menus P2).
+- Atualização 2026-12-12 ~14:17 BRT: R3 CI run 49002163223 (head
+  932f5a9) ainda in_progress nos 3 jobs; MARCO da R3 só após o
+  resultado terminal por job com ALL PROOFS CHECK conferido.
+  Entregues e conferidos por diff contra a base: R2-P2 (f8a23ac,
+  4 commits sobre bbef6d6) e GGB-04 consentimento (987cb01).
+  Subagentes rodando (4): capturas-followup (07342318, pares
+  R1/R11/R8), preparação S1-followup para merge
+  (delegate 7c051833, rebase sobre o tip com quadroOpenFromCourse
+  da R9), capturas R3 backup/share dois temas (delegate
+  6a39a908), preparação D23 phone para merge (delegate
+  1d971ee5). Disco interno 26.589.372 KiB livres (piso
+  26.214.400; limpar só artefatos nossos antes de qualquer
+  tmutil pré-autorizado).
