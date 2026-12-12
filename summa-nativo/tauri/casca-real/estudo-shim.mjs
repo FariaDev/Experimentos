@@ -380,7 +380,16 @@ function criarMetodosEstudo(deps) {
     return scopeOf({courseId: curso.id, conversationId: sessao.conversationId});
   }
 
+  /* Semente sintética só sob a costura de prova (`sementeDeProva` do
+     boot: tutor fake ou medir ligados): runtime comum nasce vazio,
+     como a fiel — ninguém vê anotação que não escreveu. Substrato da
+     metade A do qual o repasse `corrupt` da B depende (união do prep
+     P2: sem o portão, os testes P2-10/P2-16 veem a semente onde a
+     fiel devolve vazio). */
+  const sementeDeProvaAtiva = () => deps.sementeDeProva?.() === true;
+
   async function semearNotas(store, key, corrupt = false) {
+    if (!sementeDeProvaAtiva()) return;
     if (store[key]) return;
     const pdf = deps.pdfPartida?.() || '';
     const item = normalizarNota({
