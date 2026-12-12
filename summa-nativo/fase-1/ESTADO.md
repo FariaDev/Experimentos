@@ -1742,3 +1742,15 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   GGB-05, MID-02. Nº37 e export pararam no meio do
   rebuild (código na árvore, sem commit): retomados
   nesta sessão para fechar prova, RESULTADO e commit.
+- Merge B.11 nº37 MediaBox A4 (20f7808, fatia
+  14cbc50) + sub-item D2/D3 → [x] (f379a22):
+  suíte do orquestrador verde na árvore
+  mesclada — npm 526/526, fidelidade 673,
+  cargo 151/0/1 (log completo
+  /tmp/n37-cargo.log), bundle, janela,
+  atualizador 3/3 (log /tmp/n37-suite.log).
+  Prova da fatia: fiel e porte 594,96×841,92
+  pt, 4 páginas, mesma matéria sintética
+  (RESULTADO-B11-MEDIABOX-N37.md). Contagem
+  mecânica: 43 [x] / 9 [~] / 0 [ ] (sub-item
+  não tem linha própria).
