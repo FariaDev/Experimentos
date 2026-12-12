@@ -24,6 +24,8 @@
  *   capturaDisponivel: () => boolean,
  *   conferirHabilitado?: () => boolean,
  *   idioma?: () => (string | null),
+ *   ambitusLigado?: () => boolean,
+ *   ambitusPedido?: () => Promise<{ok: true, png: string, caminho: string, pagina: number, nome: string, recorte?: Record<string, unknown>} | {ok: false, reason: string}>,
  * }} DepsConferir
  */
 
@@ -39,6 +41,12 @@ export const ERRO_PERMISSAO_CONFERIR_EN = 'Allow Screen Recording for Summa in S
 export const ERRO_NAO_PNG_CONFERIR_EN = 'The capture did not produce a valid PNG image.';
 export const ERRO_LISTA_CONFERIR_EN = 'Could not list the open windows.';
 export const ERRO_JANELA_SUMIU_CONFERIR_EN = 'That window is no longer open. Refresh the list and pick again.';
+/* B.11 Ambitus (D27): os textos `err.ambitus.*`/`conferir.ambitus*` do
+   catálogo fiel (pt-BR e EN), os mesmos que o host Electron lançava. */
+export const ERRO_AMBITUS_SEM_PAGINA_CONFERIR = 'O Ambitus não tem uma página aberta para conferir.';
+export const ERRO_AMBITUS_SEM_RESPOSTA_CONFERIR = 'O Ambitus não respondeu. Confira se ele está aberto e tente de novo.';
+export const ERRO_AMBITUS_SEM_PAGINA_CONFERIR_EN = 'Ambitus has no open page to check.';
+export const ERRO_AMBITUS_SEM_RESPOSTA_CONFERIR_EN = 'Ambitus did not answer. Check that it is open and try again.';
 
 /**
  * Os textos de erro no idioma da sessão (`en` → catálogo EN; o resto,
@@ -52,6 +60,10 @@ export function textosConferir(idioma) {
       naoPng: ERRO_NAO_PNG_CONFERIR_EN,
       lista: ERRO_LISTA_CONFERIR_EN,
       janelaSumiu: ERRO_JANELA_SUMIU_CONFERIR_EN,
+      ambitusSemPagina: ERRO_AMBITUS_SEM_PAGINA_CONFERIR_EN,
+      ambitusSemResposta: ERRO_AMBITUS_SEM_RESPOSTA_CONFERIR_EN,
+      tituloAmbitus: (/** @type {string} */ nome, /** @type {number} */ pagina) => nome
+        ? `${nome} — p. ${pagina}` : `Untitled notebook — p. ${pagina}`,
     };
   }
   return {
@@ -59,6 +71,10 @@ export function textosConferir(idioma) {
     naoPng: ERRO_NAO_PNG_CONFERIR,
     lista: ERRO_LISTA_CONFERIR,
     janelaSumiu: ERRO_JANELA_SUMIU_CONFERIR,
+    ambitusSemPagina: ERRO_AMBITUS_SEM_PAGINA_CONFERIR,
+    ambitusSemResposta: ERRO_AMBITUS_SEM_RESPOSTA_CONFERIR,
+    tituloAmbitus: (/** @type {string} */ nome, /** @type {number} */ pagina) => nome
+      ? `${nome} — pág. ${pagina}` : `Caderno sem título — pág. ${pagina}`,
   };
 }
 /** O atalho do host fiel (`conferir-global-shortcut.cjs`). */
@@ -294,8 +310,28 @@ export function criarMetodosConferir(deps) {
      * @type {() => Promise<unknown>}
      */
     captureReady: async () => {
-      registrarReal('captureReady', 'real: listar e capturar a janela do Conferir');
       const escolha = escolhaNormalizadaConferir(lerEscolha());
+      /* B.11 Ambitus (D27): sem app salvo e com a ponte ligada, a página vem
+         do Ambitus pelo long-poll (`viaAmbitus` do `conferir-host.cjs`
+         fiel), antes de qualquer captura de janela. */
+      if (!escolha && typeof deps.ambitusPedido === 'function' && deps.ambitusLigado?.()) {
+        const textos = textosConferir(deps.idioma);
+        registrarReal('captureReady', 'real: página do Ambitus pela ponte');
+        const pagina = await deps.ambitusPedido();
+        if (!pagina.ok) {
+          throw Error(pagina.reason === 'no-page' ? textos.ambitusSemPagina : textos.ambitusSemResposta);
+        }
+        return {
+          title: textos.tituloAmbitus(pagina.nome || '', pagina.pagina),
+          dataUrl: `data:image/png;base64,${pagina.png}`,
+          app: 'Ambitus',
+          ambitus: {
+            caminho: pagina.caminho, pagina: pagina.pagina, nome: pagina.nome,
+            ...(pagina.recorte ? {recorte: pagina.recorte} : {}),
+          },
+        };
+      }
+      registrarReal('captureReady', 'real: listar e capturar a janela do Conferir');
       const {cruas, fatos} = await listarMundo();
       const decisao = decidirConferir(fatos, escolha);
       if (decisao.type === 'ausente') {

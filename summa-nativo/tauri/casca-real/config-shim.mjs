@@ -30,6 +30,7 @@
  *   comMetaTutor: (dados: any) => Promise<any>,
  *   fatosTutor: () => {ligado: boolean, binario: string},
  *   capturarAtiva: () => boolean,
+ *   ambitusLigado?: () => boolean,
  *   dirCasca: () => string,
  *   restaurarEstudoXopp?: (estudo: any) => Promise<any>,
  *   aoEscolherXopp?: (caminho: string) => Promise<unknown>,
