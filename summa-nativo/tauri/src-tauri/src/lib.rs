@@ -20,6 +20,7 @@ mod menu;
 mod mesa;
 mod notificacao;
 mod pending;
+mod retomada;
 mod tutor;
 
 use serde::Serialize;
@@ -1275,6 +1276,9 @@ pub fn run() {
             pending::casca_pending_ler,
             pending::casca_tray_gravar,
             pending::casca_fila_gravar,
+            retomada::casca_retomada_ler,
+            retomada::casca_retomada_gravar,
+            retomada::casca_retomada_limpar,
             janela::casca_pdf_soltado_validar
         ])
         .run(tauri::generate_context!())

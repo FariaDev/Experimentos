@@ -1,0 +1,473 @@
+//! Registro do "Encerrar por hoje" (R1 da revisão geral B.11), porte do
+//! `desk/resume.cjs` da 1.5.3 com o filtro do host fiel
+//! (`desk/study-records-host.cjs`, `end-day-save`): `resume.json` na pasta
+//! isolada da casca, um registro por matéria. A forma (aparar/cortar,
+//! página ≥ 1, no máximo dois PDFs) é a do núcleo Bend `core/resume.bend`;
+//! a autorização (páginas só da biblioteca aberta, `.xopp` só autorizado)
+//! entra como listas do shim, como o `allowed`/`allowedXopp` do host.
+//! Erro de escrita sobe: o renderer mantém o diálogo aberto com o texto.
+
+use serde::Serialize;
+use serde_json::{Map, Value};
+use std::path::Path;
+
+pub const MAX_STORED_BYTES: usize = 256 * 1024;
+const MAX_KEY: usize = 120;
+const MAX_TEXT: usize = 240;
+const MAX_PATH: usize = 1024;
+const MAX_PDFS: usize = 2;
+const NAT_MAX: u64 = (1u64 << 48) - 1;
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PaginaRetomada {
+    pub path: String,
+    pub page: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct RegistroRetomada {
+    pub stopped: String,
+    pub next: String,
+    pub exercise: String,
+    pub xopp: String,
+    pub pages: Vec<PaginaRetomada>,
+}
+
+fn caminho_resume(dir: &Path) -> std::path::PathBuf {
+    dir.join("resume.json")
+}
+
+/// A forma do núcleo: apara e corta (240 de texto, 1024 de caminho).
+fn linha(bruto: &str, teto: usize) -> String {
+    bruto.trim().chars().take(teto).collect()
+}
+
+fn texto_de(valor: Option<&Value>) -> String {
+    valor.and_then(|v| v.as_str()).unwrap_or("").to_string()
+}
+
+/// O `wholeNat` fiel (`desk/src/bend-nat.mjs`): trunca, troca o que não é
+/// número finito pelo piso e satura no teto do núcleo.
+fn pagina_inteira(valor: Option<&Value>) -> u64 {
+    let numero = match valor {
+        Some(Value::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
+        Some(Value::String(s)) => s.trim().parse::<f64>().unwrap_or(f64::NAN),
+        Some(Value::Bool(b)) => u64::from(*b) as f64,
+        _ => f64::NAN,
+    };
+    if !numero.is_finite() {
+        return 1;
+    }
+    let inteiro = numero.trunc();
+    if inteiro < 1.0 {
+        1
+    } else if inteiro >= NAT_MAX as f64 {
+        NAT_MAX
+    } else {
+        inteiro as u64
+    }
+}
+
+/// Registro cru → forma do núcleo; `None` quando falta o miolo ("onde
+/// parei" E "próximo passo" depois do trim), como o `normalizeRecord` fiel.
+fn normalizar_registro(bruto: &Value) -> Option<RegistroRetomada> {
+    let fonte = bruto.as_object()?;
+    let stopped = texto_de(fonte.get("stopped"));
+    let next = texto_de(fonte.get("next"));
+    if stopped.trim().is_empty() || next.trim().is_empty() {
+        return None;
+    }
+    let paginas = fonte
+        .get("pages")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|reflet| {
+            let obj = reflet.as_object()?;
+            let caminho = obj.get("path")?.as_str()?;
+            if caminho.is_empty() {
+                return None;
+            }
+            Some(PaginaRetomada {
+                path: linha(caminho, MAX_PATH),
+                page: pagina_inteira(obj.get("page")),
+            })
+        })
+        .take(MAX_PDFS)
+        .collect();
+    Some(RegistroRetomada {
+        stopped: linha(&stopped, MAX_TEXT),
+        next: linha(&next, MAX_TEXT),
+        exercise: linha(&texto_de(fonte.get("exercise")), MAX_TEXT),
+        xopp: linha(&texto_de(fonte.get("xopp")), MAX_PATH),
+        pages: paginas,
+    })
+}
+
+fn como_json(registro: &RegistroRetomada) -> Value {
+    let paginas: Vec<Value> = registro
+        .pages
+        .iter()
+        .map(|p| serde_json::json!({"path": p.path, "page": p.page}))
+        .collect();
+    serde_json::json!({
+        "stopped": registro.stopped,
+        "next": registro.next,
+        "exercise": registro.exercise,
+        "xopp": registro.xopp,
+        "pages": paginas,
+    })
+}
+
+/// Leitura tolerante: sem arquivo, JSON torto, chave estranha ou arquivo
+/// maior que o teto viram "nada guardado", como o `readStore` fiel.
+fn ler_loja(dir: &Path) -> Map<String, Value> {
+    let caminho = caminho_resume(dir);
+    let Ok(meta) = std::fs::metadata(&caminho) else {
+        return Map::new();
+    };
+    if meta.len() as usize > MAX_STORED_BYTES {
+        return Map::new();
+    }
+    let Ok(texto) = std::fs::read_to_string(&caminho) else {
+        return Map::new();
+    };
+    let Ok(bruto) = serde_json::from_str::<Value>(&texto) else {
+        return Map::new();
+    };
+    let Some(obj) = bruto.as_object() else {
+        return Map::new();
+    };
+    let mut out = Map::new();
+    for (chave, valor) in obj {
+        if chave.is_empty() || chave == "__proto__" || chave.chars().count() > MAX_KEY {
+            continue;
+        }
+        if let Some(registro) = normalizar_registro(valor) {
+            out.insert(chave.clone(), como_json(&registro));
+        }
+    }
+    out
+}
+
+/// Gravação atômica (tmp + rename, como a fiel). Erro de IO sobe nomeado.
+fn gravar_loja(dir: &Path, loja: &Map<String, Value>) -> Result<(), String> {
+    let caminho = caminho_resume(dir);
+    let carga = Value::Object(loja.clone()).to_string();
+    std::fs::create_dir_all(dir).map_err(|e| {
+        format!(
+            "casca_retomada_gravar: recebido diretório {:?}; esperado pasta criável: {e}",
+            dir.display()
+        )
+    })?;
+    let temporario = caminho.with_extension("json.tmp");
+    std::fs::write(&temporario, &carga).map_err(|e| {
+        format!(
+            "casca_retomada_gravar: recebido {} bytes; esperado escrita aceita em {:?}: {e}",
+            carga.len(),
+            temporario.display()
+        )
+    })?;
+    std::fs::rename(&temporario, &caminho).map_err(|e| {
+        format!(
+            "casca_retomada_gravar: recebido temporário {:?}; esperado rename para {:?}: {e}",
+            temporario.display(),
+            caminho.display()
+        )
+    })
+}
+
+/// O registro guardado para uma matéria (nunca escreve).
+pub fn ler_registro(dir: &Path, curso_id: &str) -> Option<RegistroRetomada> {
+    let loja = ler_loja(dir);
+    normalizar_registro(loja.get(curso_id)?)
+}
+
+/// Grava o registro da matéria e devolve o guardado. O filtro de
+/// autorização do host fiel entra antes da normalização: páginas só da
+/// biblioteca, `.xopp` só autorizado.
+pub fn gravar_registro(
+    dir: &Path,
+    curso_id: &str,
+    registro_bruto: &Value,
+    biblioteca: &[String],
+    xopps_autorizados: &[String],
+) -> Result<RegistroRetomada, String> {
+    if curso_id.is_empty() {
+        return Err("Sem matéria ativa para guardar o registro.".to_string());
+    }
+    let Some(fonte) = registro_bruto.as_object() else {
+        let recebido: String = registro_bruto.to_string().chars().take(80).collect();
+        return Err(format!(
+            "Pedido inválido em end-day-save: record recebeu {recebido}; esperado object."
+        ));
+    };
+    let paginas = fonte
+        .get("pages")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|reflet| {
+            reflet
+                .as_object()
+                .and_then(|o| o.get("path"))
+                .and_then(|p| p.as_str())
+                .is_some_and(|caminho| biblioteca.iter().any(|b| b == caminho))
+        })
+        .collect::<Vec<Value>>();
+    let xopp_bruto = texto_de(fonte.get("xopp"));
+    let xopp = if !xopp_bruto.is_empty() && xopps_autorizados.iter().any(|x| x == &xopp_bruto) {
+        xopp_bruto
+    } else {
+        String::new()
+    };
+    let filtrado = serde_json::json!({
+        "stopped": texto_de(fonte.get("stopped")),
+        "next": texto_de(fonte.get("next")),
+        "exercise": texto_de(fonte.get("exercise")),
+        "xopp": xopp,
+        "pages": paginas,
+    });
+    let Some(registro) = normalizar_registro(&filtrado) else {
+        return Err("Preencha onde parei e o próximo passo.".to_string());
+    };
+    let mut loja = ler_loja(dir);
+    loja.insert(curso_id.to_string(), como_json(&registro));
+    gravar_loja(dir, &loja)?;
+    Ok(registro)
+}
+
+/// Apaga o registro da matéria (Retomar/Esquecer); sem registro é `false`.
+pub fn limpar_registro(dir: &Path, curso_id: &str) -> Result<bool, String> {
+    let mut loja = ler_loja(dir);
+    if loja.remove(curso_id).is_none() {
+        return Ok(false);
+    }
+    gravar_loja(dir, &loja)?;
+    Ok(true)
+}
+
+#[tauri::command]
+pub fn casca_retomada_ler(dir_casca: String, curso_id: String) -> Option<RegistroRetomada> {
+    ler_registro(Path::new(&dir_casca), &curso_id)
+}
+
+#[tauri::command]
+pub fn casca_retomada_gravar(
+    dir_casca: String,
+    curso_id: String,
+    registro: Value,
+    biblioteca: Vec<String>,
+    xopps_autorizados: Vec<String>,
+) -> Result<RegistroRetomada, String> {
+    gravar_registro(
+        Path::new(&dir_casca),
+        &curso_id,
+        &registro,
+        &biblioteca,
+        &xopps_autorizados,
+    )
+}
+
+#[tauri::command]
+pub fn casca_retomada_limpar(dir_casca: String, curso_id: String) -> Result<bool, String> {
+    limpar_registro(Path::new(&dir_casca), &curso_id)
+}
+
+#[cfg(test)]
+mod test_retomada {
+    use super::*;
+    use serde_json::json;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static CONTADOR: AtomicUsize = AtomicUsize::new(0);
+
+    fn pasta_temporaria() -> std::path::PathBuf {
+        let n = CONTADOR.fetch_add(1, Ordering::SeqCst);
+        let dir = std::env::temp_dir().join(format!("mesa-retomada-{}-{n}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn bib() -> Vec<String> {
+        vec!["/tmp/a.pdf".into(), "/tmp/b.pdf".into(), "/tmp/c.pdf".into()]
+    }
+
+    #[test]
+    fn ida_e_volta_apara_pagina_e_corta_em_dois_pdfs() {
+        let dir = pasta_temporaria();
+        let salvo = gravar_registro(
+            &dir,
+            "A",
+            &json!({
+                "stopped": "  travei na 3  ", "next": "  fazer a 4  ",
+                "exercise": "  Lista 2 · 7b  ", "xopp": "/tmp/rascunho.xopp",
+                "pages": [
+                    {"path": "/tmp/a.pdf", "page": 0},
+                    {"path": "/tmp/b.pdf", "page": 7},
+                    {"path": "/tmp/c.pdf", "page": 9},
+                ],
+            }),
+            &bib(),
+            &["/tmp/rascunho.xopp".into()],
+        )
+        .unwrap();
+        assert_eq!(salvo.stopped, "travei na 3");
+        assert_eq!(salvo.next, "fazer a 4");
+        assert_eq!(salvo.exercise, "Lista 2 · 7b");
+        assert_eq!(salvo.xopp, "/tmp/rascunho.xopp");
+        assert_eq!(
+            salvo.pages,
+            vec![
+                PaginaRetomada { path: "/tmp/a.pdf".into(), page: 1 },
+                PaginaRetomada { path: "/tmp/b.pdf".into(), page: 7 },
+            ]
+        );
+        assert_eq!(ler_registro(&dir, "A"), Some(salvo.clone()));
+        assert_eq!(ler_registro(&dir, "B"), None);
+        assert!(!dir.join("resume.json.tmp").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn filtro_do_host_descarta_pagina_fora_da_biblioteca_e_xopp_nao_autorizado() {
+        let dir = pasta_temporaria();
+        let salvo = gravar_registro(
+            &dir,
+            "A",
+            &json!({
+                "stopped": "travei", "next": "seguir", "exercise": "",
+                "xopp": "/tmp/outro.xopp",
+                "pages": [
+                    {"path": "/fora.pdf", "page": 3},
+                    {"path": "/tmp/a.pdf", "page": 2},
+                ],
+            }),
+            &bib(),
+            &[],
+        )
+        .unwrap();
+        assert_eq!(salvo.xopp, "");
+        assert_eq!(salvo.pages.len(), 1);
+        // O host fiel compara o `xopp` cru com os autorizados (sem trim):
+        // caminho com espaços não casa e cai para "".
+        let outro = gravar_registro(
+            &dir,
+            "B",
+            &json!({"stopped": "a", "next": "b", "xopp": "  /tmp/rascunho.xopp  "}),
+            &bib(),
+            &["/tmp/rascunho.xopp".into()],
+        )
+        .unwrap();
+        assert_eq!(outro.xopp, "");
+        assert_eq!(salvo.pages[0].path, "/tmp/a.pdf");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn texto_grande_corta_no_teto_e_pagina_estranha_vira_um() {
+        let dir = pasta_temporaria();
+        let salvo = gravar_registro(
+            &dir,
+            "A",
+            &json!({
+                "stopped": "x".repeat(300), "next": "y".repeat(300),
+                "exercise": "z".repeat(300), "xopp": "/tmp/r.xopp",
+                "pages": [
+                    {"path": "/tmp/a.pdf", "page": -4.7},
+                    {"path": "/tmp/b.pdf", "page": "nope"},
+                    {"path": 42, "page": 3},
+                    {"path": "", "page": 3},
+                ],
+            }),
+            &bib(),
+            &["/tmp/r.xopp".into()],
+        )
+        .unwrap();
+        assert_eq!(salvo.stopped.chars().count(), 240);
+        assert_eq!(salvo.next.chars().count(), 240);
+        assert_eq!(salvo.exercise.chars().count(), 240);
+        assert_eq!(
+            salvo.pages,
+            vec![
+                PaginaRetomada { path: "/tmp/a.pdf".into(), page: 1 },
+                PaginaRetomada { path: "/tmp/b.pdf".into(), page: 1 },
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn sem_o_miolo_recusa_sem_gravar_e_sem_materia_tambem() {
+        let dir = pasta_temporaria();
+        for bruto in [
+            json!({"next": "fazer a 4"}),
+            json!({"stopped": "travei na 3"}),
+            json!({"stopped": "   ", "next": "\t"}),
+            json!({}),
+        ] {
+            let erro = gravar_registro(&dir, "A", &bruto, &bib(), &[]).unwrap_err();
+            assert!(erro.contains("Preencha onde parei"), "{erro}");
+        }
+        assert!(!dir.join("resume.json").exists());
+        let erro = gravar_registro(&dir, "", &json!({"stopped": "x", "next": "y"}), &bib(), &[]).unwrap_err();
+        assert!(erro.contains("Sem matéria ativa"), "{erro}");
+        let erro = gravar_registro(&dir, "A", &json!(["nada"]), &bib(), &[]).unwrap_err();
+        assert!(erro.contains("end-day-save"), "{erro}");
+        assert!(!dir.join("resume.json").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn erro_de_escrita_sobe() {
+        let dir = pasta_temporaria();
+        let bloqueado = dir.join("bloqueado");
+        std::fs::write(&bloqueado, "não é pasta").unwrap();
+        assert!(gravar_registro(&bloqueado, "A", &json!({"stopped": "x", "next": "y"}), &bib(), &[]).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn leitura_tolerante_e_limpar_so_a_materia_pedida() {
+        let dir = pasta_temporaria();
+        assert_eq!(ler_registro(&dir, "A"), None);
+        std::fs::write(dir.join("resume.json"), "{torto").unwrap();
+        assert_eq!(ler_registro(&dir, "A"), None);
+        std::fs::write(dir.join("resume.json"), json!(["nada"]).to_string()).unwrap();
+        assert_eq!(ler_registro(&dir, "A"), None);
+        std::fs::write(
+            dir.join("resume.json"),
+            json!({
+                "A": {"stopped": "travei", "next": "  "},
+                "B": {"stopped": "ok", "next": "seguir"},
+            })
+            .to_string(),
+        )
+        .unwrap();
+        assert_eq!(ler_registro(&dir, "A"), None);
+        assert_eq!(
+            ler_registro(&dir, "B"),
+            Some(RegistroRetomada {
+                stopped: "ok".into(),
+                next: "seguir".into(),
+                exercise: String::new(),
+                xopp: String::new(),
+                pages: vec![],
+            })
+        );
+        std::fs::write(dir.join("resume.json"), " ".repeat(MAX_STORED_BYTES + 1)).unwrap();
+        assert_eq!(ler_registro(&dir, "B"), None);
+
+        gravar_registro(&dir, "A", &json!({"stopped": "a", "next": "b"}), &bib(), &[]).unwrap();
+        gravar_registro(&dir, "B", &json!({"stopped": "c", "next": "d"}), &bib(), &[]).unwrap();
+        assert_eq!(limpar_registro(&dir, "A").unwrap(), true);
+        assert_eq!(ler_registro(&dir, "A"), None);
+        assert_eq!(ler_registro(&dir, "B").unwrap().stopped, "c");
+        assert_eq!(limpar_registro(&dir, "A").unwrap(), false);
+        assert_eq!(ler_registro(&dir, "constructor"), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

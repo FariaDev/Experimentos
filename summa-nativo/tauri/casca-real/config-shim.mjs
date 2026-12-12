@@ -30,6 +30,7 @@
  *   dirCasca: () => string,
  *   restaurarEstudoXopp?: (estudo: any) => Promise<any>,
  *   aoEscolherXopp?: (caminho: string) => Promise<unknown>,
+ *   lerResume?: (dados: any) => Promise<any>,
  * }} DepsConfig
  */
 

@@ -257,13 +257,20 @@ function partesDeImagem(payload) {
  *   capasDeSessao: (descritor: any) => any,
  *   turnoRevisavel?: () => boolean,
  *   lembrarTurnoAluno?: (conversaId: string, texto: string, revisavel: boolean) => void,
- *   recusaRodada?: () => string | Promise<string>}} deps a fiação do shim
+ *   recusaRodada?: () => string | Promise<string>,
+ *   lerResume?: () => Promise<any>}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
  */
 export function criarMetodosTutor(deps) {
   const {tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
     lerCatalogoTutor, selecaoCorrenteTutor, definirSelecaoTutor, niveisTutor, estadoTutor, usoTutor, metaTutor,
     tradutorTutor, emitirParaRenderer, invoke} = deps;
+  /* R1 (revisão geral B.11): o `resume` dos payloads de sessão é o mesmo
+     registro do boot (`setResumeRecord(data.resume)` no renderer); sem a
+     dependência, null como antes. */
+  async function resumeDaSessao() {
+    return typeof deps.lerResume === 'function' ? await deps.lerResume().catch(() => null) : null;
+  }
   /** @type {{serverId: string, text: string, files: any[], modelo: string, messageId?: string} | null} */
   let ultimoTurno = null;
   /** @type {Map<string, string>} chave do contexto já enviado, por sessão */
@@ -394,7 +401,7 @@ export function criarMetodosTutor(deps) {
       session: descricao.path,
       sessions: loja.sessions.map(descritorPublico),
       messages: mensagens, cards: deps.capasDeSessao(descritorPublico(descricao)), captureAvailable: false,
-      contextUsage: await usoTutor(), resume: null, pending: null, ...metaTutor(modelos),
+      contextUsage: await usoTutor(), resume: await resumeDaSessao(), pending: null, ...metaTutor(modelos),
     };
   }
 
@@ -567,7 +574,7 @@ export function criarMetodosTutor(deps) {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
         session: descricao.path, sessions: loja.sessions.map(descritorPublico),
         messages: [], cards: deps.capasDeSessao(descritorPublico(descricao)), captureAvailable: false,
-        contextUsage: await usoTutor(), resume: null, pending: null, ...metaTutor(modelos),
+        contextUsage: await usoTutor(), resume: await resumeDaSessao(), pending: null, ...metaTutor(modelos),
       };
     },
     openSession: async (/** @type {any} */ arquivo) => {
@@ -589,7 +596,7 @@ export function criarMetodosTutor(deps) {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
         session: descricao.path, sessions: loja.sessions.map(descritorPublico),
         messages: mensagens, cards: deps.capasDeSessao(descritorPublico(descricao)), captureAvailable: false,
-        contextUsage: await usoTutor(), resume: null, pending: null, ...metaTutor(modelos),
+        contextUsage: await usoTutor(), resume: await resumeDaSessao(), pending: null, ...metaTutor(modelos),
       };
     },
     exportChat: async () => {
