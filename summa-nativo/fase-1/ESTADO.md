@@ -817,3 +817,17 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   com fotos 3200×1606 no momento do lançamento da assentamento)
   e a suíte do orquestrador do merge GeoGebra (npm/cargo/bundle/
   janela verdes; atualizador em reconstrução de artefatos).
+- **Threads de topo que são fatias minhas** (lançadas com
+  `t3_thread_launch` + `existing_worktree` no HD porque o
+  `delegate_task` não expõe a escolha do caminho da worktree;
+  ajuste do Duet, 2026-12-15): GeoGebra assentamento
+  `mcp:037b4ca9-fb6d-4424-bbdb-e6bc997eee0f`, capturas
+  multiplataforma `mcp:1f9169cc-d7c2-4ff1-9a80-6f8980c697a7`,
+  revisão geral `mcp:70caf21b-9d0d-4c93-b48b-6f3497fd22b3`.
+  Todas muse-ember-1.1 max no projeto Experimentos, contadas no
+  limite de 4 agentes. Eu acompanho cada uma com
+  `t3_thread_read`/`t3_thread_wait`, reviso a entrega como
+  subagente e **arquivo a thread ao terminar**. Daqui pra
+  frente: prefiro subagente (`delegate_task`) quando a fatia
+  não precisar de worktree nova no HD; thread de topo só quando
+  precisar do HD, sempre registrada aqui.
