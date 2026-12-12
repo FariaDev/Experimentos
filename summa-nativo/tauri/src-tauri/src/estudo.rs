@@ -1218,6 +1218,64 @@ pub fn casca_caderno_exportar(
     resultado
 }
 
+/* ---- Exportação da conversa (P0 da revisão da biblioteca, B11-exportchat):
+   o `exportChat` fiel grava Markdown num caminho escolhido no diálogo de
+   salvar (`desk/chat-export-host.cjs:76-80`); aqui mora só a escrita
+   confinada e atômica desse texto — o diálogo e a costura vivem em
+   `janela.rs::casca_exportar_chat`, como o `casca_escolher`. Nada disto
+   passa pela lista fechada do estudo: nome de exportação não é arquivo
+   JSON do estudo, e afrouxá-la aceitaria `.md` genérico onde só JSON
+   pode entrar. */
+
+/// Teto do Markdown exportado (32 MiB: cabe o texto completo e as imagens
+/// marcadas embutidas em data URL da exportação fiel, sem escrita sem teto).
+pub const MAX_EXPORTACAO_BYTES: usize = 32 * 1024 * 1024;
+
+/// O nome sugerido da exportação é um nome de arquivo puro `.md` (o
+/// `Mesa — <curso> — <data> <hora.mm>.md` do fiel): sem separador, sem
+/// travessia, sem nome vazio. O caminho final é do diálogo, validado em
+/// `gravar_exportacao`.
+pub fn nome_exportacao_valido(nome: &str) -> bool {
+    !nome.is_empty()
+        && nome.len() <= 255
+        && !nome.contains(['/', '\\'])
+        && Path::new(nome).file_name().map(|n| n == nome).unwrap_or(false)
+        && nome.to_ascii_lowercase().ends_with(".md")
+}
+
+/// Grava o Markdown da exportação em `caminho` (atômico): caminho absoluto
+/// de arquivo `.md` (nunca um diretório existente), texto dentro do teto.
+pub fn gravar_exportacao(caminho: &Path, texto: &str) -> Result<(), String> {
+    let esperado = format!(
+        "caminho absoluto de arquivo .md com texto de até {MAX_EXPORTACAO_BYTES} bytes"
+    );
+    if !caminho.is_absolute()
+        || !caminho
+            .extension()
+            .map(|e| e.eq_ignore_ascii_case("md"))
+            .unwrap_or(false)
+        || caminho.is_dir()
+    {
+        return Err(format!(
+            "casca_exportar_chat: recebido caminho {:?}; esperado {esperado}.",
+            caminho.display()
+        ));
+    }
+    if texto.len() > MAX_EXPORTACAO_BYTES {
+        return Err(format!(
+            "casca_exportar_chat: recebido texto de {} bytes; esperado {esperado}.",
+            texto.len()
+        ));
+    }
+    if let Some(pai) = caminho.parent() {
+        std::fs::create_dir_all(pai).map_err(|e| {
+            format!("casca_exportar_chat: criar {} falhou: {e}", pai.display())
+        })?;
+    }
+    gravar_atomico(caminho, texto.as_bytes())
+        .map_err(|e| format!("casca_exportar_chat: escrita de {:?} falhou: {e}", caminho.display()))
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
@@ -1372,5 +1430,39 @@ mod testes {
             sha256_hex(b"abc").unwrap(),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
+    }
+
+    #[test]
+    fn exportacao_grava_markdown_atomico_e_recusa_fora_do_contrato() {
+        let dir = dir_teste("exportacao");
+        // Nome sugerido fiel: puro, .md, sem separador nem travessia.
+        assert!(nome_exportacao_valido("Mesa — Cálculo-1 — 2026-12-12 02.09.md"));
+        assert!(nome_exportacao_valido("Mesa — materia — 2026-01-02 03.04.MD"));
+        assert!(!nome_exportacao_valido("exportacao-chat.md/../config.json"));
+        assert!(!nome_exportacao_valido("../fora.md"));
+        assert!(!nome_exportacao_valido("pasta/conversa.md"));
+        assert!(!nome_exportacao_valido("conversa.txt"));
+        assert!(!nome_exportacao_valido(""));
+        assert!(!nome_exportacao_valido(&("a".repeat(260) + ".md")));
+
+        // Escrita em pasta nova: o texto sai byte a byte, sem temporário sobrando.
+        let alvo = dir.join("exported").join("Mesa — Cálculo-1 — 2026-12-12 02.09.md");
+        let texto = "# Summa — Cálculo/1\n\nExportado em 2026-12-12T05:09:00.000Z\n\n## Você\n\nQuanto é?\n";
+        gravar_exportacao(&alvo, texto).unwrap();
+        assert_eq!(std::fs::read_to_string(&alvo).unwrap(), texto);
+        assert!(!dir.join("exported").join("Mesa — Cálculo-1 — 2026-12-12 02.09.tmp-b6").exists());
+
+        // Recusas: relativo, extensão errada, diretório como alvo, acima do teto.
+        let relativo = gravar_exportacao(Path::new("conversa.md"), "texto").unwrap_err();
+        assert!(relativo.contains("caminho absoluto"), "{relativo}");
+        let extensao = gravar_exportacao(&dir.join("conversa.txt"), "texto").unwrap_err();
+        assert!(extensao.contains("arquivo .md"), "{extensao}");
+        let pasta = gravar_exportacao(&dir.join("exported"), "texto").unwrap_err();
+        assert!(pasta.contains("arquivo .md"), "{pasta}");
+        let grande = "a".repeat(MAX_EXPORTACAO_BYTES + 1);
+        let teto = gravar_exportacao(&dir.join("grande.md"), &grande).unwrap_err();
+        assert!(teto.contains("bytes"), "{teto}");
+        assert!(!dir.join("grande.md").exists(), "nada foi gravado acima do teto");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

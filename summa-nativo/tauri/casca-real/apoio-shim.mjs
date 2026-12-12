@@ -126,6 +126,106 @@ function tamanhoUtf8(valor) {
   return total;
 }
 
+/* Exportação da conversa (B11-exportchat, P0 da revisão da biblioteca):
+   o espelho local do `exportConversationMarkdown` fiel
+   (`desk/src/agents/history.cjs:405-428`) + do nome de arquivo do host
+   (`desk/chat-export-host.cjs:66-68`), sobre o histórico já convertido
+   (`converterHistoricoTutor` devolve a forma normalizada que o fiel
+   normaliza de novo). Espelho local — e não import do renderer — porque
+   o bloco embutido do `casca.html` remove os imports que não estejam na
+   lista de módulos embutidos do gerador. */
+
+/** Rótulos do arquivo exportado, nos dois idiomas da 1.5.3 (`export.*`,
+ * `talk.imageMarkedPage*`, `err.opencode.recordMissing` dos locales). */
+const ROTULOS_EXPORTACAO = {
+  'pt-BR': {
+    you: 'Você', imageAttached: '[imagem anexada]',
+    fallbackCourse: 'matéria', fallbackName: 'materia',
+    exportedOn: (/** @type {string} */ iso) => `Exportado em ${iso}`,
+    imageMarkedPage: (/** @type {number} */ page, /** @type {string} */ file) => file ? `Página ${page} de ${file} com marcas do tutor` : `Página ${page} do PDF com marcas do tutor`,
+    registroIndisponivel: 'O registro desta sessão está indisponível. O arquivo foi preservado; comece outra sessão.',
+  },
+  en: {
+    you: 'You', imageAttached: '[image attached]',
+    fallbackCourse: 'course', fallbackName: 'course',
+    exportedOn: (/** @type {string} */ iso) => `Exported on ${iso}`,
+    imageMarkedPage: (/** @type {number} */ page, /** @type {string} */ file) => file ? `Page ${page} of ${file} with tutor marks` : `PDF page ${page} with tutor marks`,
+    registroIndisponivel: 'The record of this session is unavailable. The file was kept; start another session.',
+  },
+};
+
+/** @param {unknown} idioma @returns {typeof ROTULOS_EXPORTACAO['pt-BR']} */
+function rotulosDeExportacao(idioma) {
+  return idioma === 'en' ? ROTULOS_EXPORTACAO.en : ROTULOS_EXPORTACAO['pt-BR'];
+}
+
+/** Envio só com imagem (#109 fiel): a marca `[Só imagem]` abre o texto
+ * guardado; na exportação, marca e frase padrão não entram no arquivo. */
+function ehEnvioSoImagemExportacao(/** @type {unknown} */ texto) {
+  return typeof texto === 'string' && texto.startsWith('[Só imagem]\n');
+}
+
+/** Lê o marcador `mesa-pdf-mark:<página>:<arquivo>` do `source` da imagem
+ * (espelho do `markOf` fiel, `marked-pages.mjs:37`). */
+function marcaPdfDe(/** @type {unknown} */ source) {
+  const match = /^mesa-pdf-mark:(\d+):(.*)$/.exec(String(source || ''));
+  if (!match) return null;
+  return {page: Number(match[1]), file: match[2].replace(/#call=[^#]*$/, '')};
+}
+
+/** O nome do PDF vem do marcador e é texto do usuário: no `alt` ele não
+ * fecha o colchete nem injeta HTML (espelho do fiel). */
+function escaparAltMarkdownExportacao(/** @type {unknown} */ texto) {
+  return String(texto).replace(/[\\[\]<>]/g, (char) => `\\${char}`).replace(/[\r\n]+/g, ' ');
+}
+
+/** O título da seção do assistente por motor (`EXPORT_ENGINE_NAMES`
+ * fiel: claude→Claude, opencode→OpenCode, resto→Pi). */
+function nomeMotorNaExportacao(/** @type {unknown} */ motor) {
+  return motor === 'claude' ? 'Claude' : motor === 'opencode' ? 'OpenCode' : 'Pi';
+}
+
+/**
+ * O corpo Markdown da exportação, no formato fiel: cabeçalho datado,
+ * `## Você`/motor por mensagem, texto trimado, imagem marcada como
+ * `![alt](data:…)` e imagem comum como `[imagem anexada]`; partes de
+ * ferramenta/pensamento não entram e mensagem sem texto/imagem não gera
+ * seção.
+ * @param {{cursoNome: string, motor: string, mensagens: any[],
+ *   rotulos: ReturnType<typeof rotulosDeExportacao>, agora: Date}} entrada
+ * @returns {string}
+ */
+function corpoMarkdownExportacao({cursoNome, motor, mensagens, rotulos, agora}) {
+  const partes = [];
+  for (const mensagem of mensagens) {
+    if (!mensagem || (mensagem.role !== 'user' && mensagem.role !== 'assistant')) continue;
+    let texto = '';
+    for (const parte of Array.isArray(mensagem.content) ? mensagem.content : []) {
+      if (parte?.type === 'text' && !(mensagem.role === 'user' && ehEnvioSoImagemExportacao(parte.text))) {
+        texto += (texto ? '\n' : '') + String(parte.text || '');
+      } else if (parte?.type === 'image') {
+        const marca = marcaPdfDe(parte.source);
+        if (marca && typeof parte.data === 'string' && parte.data) {
+          const alt = escaparAltMarkdownExportacao(rotulos.imageMarkedPage(marca.page, marca.file));
+          texto += `${texto ? '\n' : ''}![${alt}](data:${parte.mimeType};base64,${parte.data})`;
+        } else texto += (texto ? '\n' : '') + rotulos.imageAttached;
+      }
+    }
+    if (!texto.trim()) continue;
+    partes.push(`## ${mensagem.role === 'user' ? rotulos.you : nomeMotorNaExportacao(motor)}\n\n${texto.trim()}`);
+  }
+  return `# Summa — ${cursoNome}\n\n${rotulos.exportedOn(agora.toISOString())}\n\n`
+    + (partes.length ? partes.join('\n\n') + '\n' : '');
+}
+
+/** O nome do arquivo exportado, como o fiel: `Mesa — <curso seguro> —
+ * AAAA-MM-DD HH.mm.md` no horário local. */
+function nomeArquivoExportacao(/** @type {string} */ cursoNome, /** @type {Date} */ agora, /** @type {ReturnType<typeof rotulosDeExportacao>} */ rotulos) {
+  const seguro = cursoNome.replace(/[\\/:*?"<>|]+/g, '-').replace(/^[\s.]+|[\s.]+$/g, '').trim() || rotulos.fallbackName;
+  const pad = (/** @type {number} */ n) => String(n).padStart(2, '0');
+  return `Mesa — ${seguro} — ${agora.getFullYear()}-${pad(agora.getMonth() + 1)}-${pad(agora.getDate())} ${pad(agora.getHours())}.${pad(agora.getMinutes())}.md`;
+}
+
 /** Padrão de referência aberta no formato do OpenCode (`studycontext.cjs`). */
 function formatarRef(caminho, pagina) {
   const at = Math.max(1, Math.trunc(Number(pagina)) || 1);
@@ -261,7 +361,9 @@ function partesDeImagem(payload) {
  *   lembrarTurnoAluno?: (conversaId: string, texto: string, revisavel: boolean) => void,
  *   recusaRodada?: () => string | Promise<string>,
  *   autorizarPdfsChat?: (pdfs: any[]) => Promise<{pdfs: any[], ignorados: string[]}>,
- *   lerResume?: () => Promise<any>}} deps a fiação do shim
+ *   lerResume?: () => Promise<any>,
+ *   idiomaUi?: () => string,
+ *   fatosExportacao?: () => {cursoId: string, cursoNome: string}}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
  */
 export function criarMetodosTutor(deps) {
@@ -627,17 +729,27 @@ export function criarMetodosTutor(deps) {
     },
     exportChat: async () => {
       if (!tutorLigado()) return stubNomeado('exportChat')();
-      registrarReal('exportChat', 'histórico da sessão gravado na pasta da casca');
-      const {loja, descricao} = await sessaoCorrenteCompleta();
-      const mensagens = await historicoConvertido(descricao.id);
-      const linhas = [`# ${descricao.label || 'Conversa'}`, ''];
-      for (const mensagem of mensagens) {
-        const texto = (mensagem.content || []).filter((/** @type {any} */ p) => p.type === 'text').map((/** @type {any} */ p) => p.text).join('\n');
-        if (texto) linhas.push(mensagem.role === 'user' ? `**Aluno:** ${texto}` : texto, '');
-      }
-      const nome = 'exportacao-chat.md';
-      await invoke('casca_estudo_gravar', {nome, texto: linhas.join('\n')});
-      return {saved: true, file: nome};
+      registrarReal('exportChat', 'conversa exportada pelo diálogo de salvar (casca_exportar_chat)');
+      const rotulos = rotulosDeExportacao(typeof deps.idiomaUi === 'function' ? deps.idiomaUi() : 'pt-BR');
+      /* Sem sessão corrente não há registro para exportar — o erro fiel
+         dos motores nativos (`err.opencode.recordMissing`); exportar
+         nunca cria sessão (o `sessaoCorrenteCompleta` criaria uma vazia
+         e fingiria sucesso com o cabeçalho). */
+      const loja = await lerLojaSessoes();
+      const descricao = loja.sessions.find((/** @type {any} */ s) => s.id === loja.current);
+      if (!descricao) throw Error(rotulos.registroIndisponivel);
+      const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(descricao.id)}/message?limit=100`).catch(() => null);
+      if (!resposta || resposta.status !== 200) throw Error(rotulos.registroIndisponivel);
+      const mensagens = converterHistoricoTutor(resposta.payload);
+      const fatos = typeof deps.fatosExportacao === 'function' ? deps.fatosExportacao() : {cursoId: '', cursoNome: ''};
+      const cursoNome = String(fatos.cursoNome || '') || String(fatos.cursoId || '') || rotulos.fallbackCourse;
+      const agora = new Date();
+      const corpo = corpoMarkdownExportacao({
+        cursoNome, motor: descricao.engine || 'opencode', mensagens, rotulos, agora,
+      });
+      const nome = nomeArquivoExportacao(cursoNome, agora, rotulos);
+      const resultado = await invoke('casca_exportar_chat', {nome, texto: corpo});
+      return resultado?.saved ? {saved: true, file: String(resultado.file || '')} : {saved: false};
     },
     opencodeStatus: async () => {
       if (!tutorLigado()) return stubNomeado('opencodeStatus')();
