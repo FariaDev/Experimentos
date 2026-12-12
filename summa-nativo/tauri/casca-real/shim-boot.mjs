@@ -24,6 +24,7 @@ import {criarMetodosGgbQuadro} from './ggb-quadro.mjs';
 import {assinarMenuCheckConferir, criarMetodosConferir} from './conferir-shim.mjs';
 import {criarMetodosAtalhos} from './atalhos-shim.mjs';
 import {criarMetodosConfig} from './config-metodos.mjs';
+import {idiomaDoLocaleSistema} from './config-shim.mjs';
 import {criarMetodosProvedores} from './provedores-shim.mjs';
 import {criarMetodosLivros} from './livros-shim.mjs';
 import {criarMetodosEstudo} from './estudo-shim.mjs';
@@ -39,7 +40,17 @@ import {contagensDoCorpo, montarAvisosFigura, montarCorpoFigura, montarDocumento
 import {criarHostRevisao, criarLojaTurnosAluno} from './revisao-shim.mjs';
 
 const parametros = new URLSearchParams(location.search);
-let idioma = parametros.get('lang') === 'en' ? 'en' : 'pt-BR';
+/* R5 (idioma virgem): sem idioma salvo, a fiel resolve do locale do sistema
+   (`fromSystem`: pt* vira pt-BR, o resto vira en; desk/main.cjs:329 usa
+   `app.getLocale()`). O canal equivalente aqui é o locale da webview
+   (`navigator.language`); um `?lang=` de idioma conhecido (redirect do
+   `idioma_salvo` em src/main.js:34, ou harness que simula o locale como o
+   `--lang` do Electron) assume esse papel de locale do sistema. */
+const langParametro = parametros.get('lang');
+const localeSistema = langParametro === 'en' || langParametro === 'pt-BR'
+  ? langParametro
+  : (typeof navigator !== 'undefined' ? navigator.language || '' : '');
+let idioma = idiomaDoLocaleSistema(localeSistema);
 const temaParam = parametros.get('tema');
 const temaEstado = temaParam === 'escuro' ? 'dark' : temaParam === 'claro' ? 'light' : 'auto';
 
@@ -194,9 +205,13 @@ let pendenteSolto = null;
 async function sincronizarMenuNativo() {
   try {
     const cfg = await lerConfigCasca().catch(() => null);
+    /* R5: o rótulo sai da mesma resolução do `languageGet` (salvo > sistema),
+       não só da variável de boot — é o `t()` único do host fiel. */
+    const resolvidoMenu = await metodosConfig.metodos.languageGet().catch(() => null);
+    const idiomaMenu = resolvidoMenu?.ui === 'en' || resolvidoMenu?.ui === 'pt-BR' ? resolvidoMenu.ui : idioma;
     const pedido = {
       mapa: mapaMenuAtual ?? {},
-      rotulos: idioma === 'en' ? ROTULOS_MENU_EN : ROTULOS_MENU_PT,
+      rotulos: idiomaMenu === 'en' ? ROTULOS_MENU_EN : ROTULOS_MENU_PT,
       conferir: cfg?.desk?.conferir !== false,
       capturarDisponivel: configCasca?.capturarDisponivel === true,
       conferirApp: cfg?.desk?.conferirApp || estadoEmMemoria.conferirApp || null,
@@ -957,6 +972,10 @@ const metodosConfig = criarMetodosConfig({
   aplicarEstado: aplicarPatchEstado,
   idiomaAtual: () => idioma,
   definirIdioma: (/** @type {string} */ novo) => { idioma = novo === 'en' ? 'en' : 'pt-BR'; },
+  /* R5: o locale do sistema capturado no boot (navigator/`?lang=`), para o
+     `languageGet` virgem resolver como a fiel em vez do idioma de boot cru. */
+  idiomaSistema: () => localeSistema,
+  aoTrocarIdioma: () => { void sincronizarMenuNativo(); },
   tutorLigado,
   relinkTutor: async () => ({relinked: false}),
   dadosLegados: dadosLegadosB1,

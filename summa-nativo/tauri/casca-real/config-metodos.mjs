@@ -7,9 +7,9 @@
 /* executável pelo diálogo nativo. Os puros (normalização) moram em
    `config-shim.mjs`; aqui só o estado da caixa e a fiação. */
 import {
-  cursosVisiveisConfig, modificarFavoritosConfig, modificarLojaPresetsConfig,
-  normalizarConfig, normalizarFavoritoConfig, precisaDeSetupConfig,
-  sanitizarLojaPresetsConfig, sementeConfig,
+  cursosVisiveisConfig, idiomaSalvoNormalizado, modificarFavoritosConfig, modificarLojaPresetsConfig,
+  normalizarConfig, normalizarFavoritoConfig, normalizarIdiomaTutor, precisaDeSetupConfig,
+  resolverIdiomaUi, sanitizarLojaPresetsConfig, sementeConfig,
 } from './config-shim.mjs';
 import {normalizarLayoutCarregado} from './estado-shim.mjs';
 
@@ -143,11 +143,19 @@ export function criarMetodosConfig(deps) {
     }
   }
 
-  /** O payload `language` resolvido (o `languageResolve` fiel). @param {Record<string, any>} estado */
+  /**
+   * O payload `language` resolvido (o `languageResolve` fiel): salvo
+   * normalizado manda; sem salvo vale o locale do sistema (R5 — antes o
+   * salvo cru passava e o virgem caía no idioma de boot fixo). Sem a
+   * dependência `idiomaSistema` (fakes antigos), o idioma de boot faz o
+   * papel de locale já resolvido pelo shim.
+   * @param {Record<string, any>} estado
+   */
   function idiomaResolvido(estado) {
-    const salvo = typeof estado.uiLanguage === 'string' && estado.uiLanguage ? estado.uiLanguage : '';
-    const ui = salvo || deps.idiomaAtual();
-    const tutorSalvo = typeof estado.tutorLanguage === 'string' && estado.tutorLanguage ? estado.tutorLanguage : 'follow';
+    const salvo = idiomaSalvoNormalizado(estado.uiLanguage);
+    const sistema = typeof deps.idiomaSistema === 'function' ? deps.idiomaSistema() : deps.idiomaAtual();
+    const ui = resolverIdiomaUi(salvo, sistema);
+    const tutorSalvo = normalizarIdiomaTutor(estado.tutorLanguage);
     return {ui, tutor: tutorSalvo === 'follow' ? ui : tutorSalvo, chosen: !!salvo};
   }
 
@@ -364,6 +372,9 @@ export function criarMetodosConfig(deps) {
       await deps.aplicarEstado(patch);
       const resolvido = idiomaResolvido(deps.lerEstado());
       deps.registrarReal('languageSet', `${resolvido.ui}/${resolvido.tutor}`);
+      /* R5: espelha o `onChange: () => buildMenu()` fiel (desk/main.cjs:330):
+         trocar o idioma retraduz o menu nativo na hora, sem reboot nem save. */
+      if (typeof deps.aoTrocarIdioma === 'function') deps.aoTrocarIdioma(resolvido);
       return {ui: resolvido.ui, tutor: resolvido.tutor};
     },
     languageRelink: async () => {
