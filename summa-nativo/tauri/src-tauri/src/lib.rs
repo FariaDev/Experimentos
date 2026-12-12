@@ -1628,6 +1628,7 @@ mod test_costuras_inertes {
             "leitor",
             "leitor-sel",
             "acess16",
+            "exportpend",
         ] {
             assert_eq!(lado_prova_de(Some(modo.to_string())), modo);
         }

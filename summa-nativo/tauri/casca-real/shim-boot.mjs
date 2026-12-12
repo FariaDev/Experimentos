@@ -4443,6 +4443,45 @@ async function sondarProvaD2D3() {
   registrarReal('sondaD2D3', 'fim');
 }
 
+/* B.11 export-where: sonda do diálogo de exportar (par fiel×porte da
+   DECISÃO nº 1 das capturas-porte). Clica o item real Exportar do menu
+   ⋯; com o diálogo nativo de salvar aberto o toast só vem depois do
+   Salvar externo (o script de prova fotografa o painel e salva por
+   gesto). Antes do clique registra a barra da mesa — texto do "agora"
+   do Plano e selo do Caderno — para a prova conferir a mesa limpa
+   equivalente à fiel. Guarda dura: sem a matéria sintética visível,
+   aborta sem clicar nada. */
+async function sondarProvaExportPend() {
+  registrarReal('sondaExportPend', 'início');
+  try {
+    const mais = await esperarSonda(() => document.querySelector('#chat-more'), 30000)
+      ? document.querySelector('#chat-more') : null;
+    if (!mais) { registrarReal('sondaExportPend', 'erro: #chat-more não apareceu'); return; }
+    await esperarSonda(() => (document.body?.innerText || '').includes('Estudo (B.1)'), 30000);
+    const materiaVisivel = (document.body?.innerText || '').includes('Estudo (B.1)');
+    registrarReal('sondaExportPend', `guarda sintetica visivel=${materiaVisivel ? 'sim' : 'NÃO'}`);
+    if (!materiaVisivel) return;
+    await esperarSonda(() => document.querySelector('.study-plan-now'), 30000);
+    const planoAgora = (document.querySelector('.study-plan-now')?.textContent || '').trim();
+    const seloCaderno = (document.querySelector('#review-count')?.textContent || '').trim();
+    const seloVisivel = document.querySelector('#review-tab')?.classList.contains('has-items') === true;
+    registrarReal('sondaExportPend', `barra mesa planoAgora=${JSON.stringify(planoAgora)} cadernoSelo=${JSON.stringify(seloCaderno)} seloVisivel=${seloVisivel ? 'sim' : 'não'}`);
+    mais.click();
+    const acharItem = () => [...document.querySelectorAll('#chat-more-pop button')]
+      .find((b) => /export/i.test(b.textContent || ''));
+    const item = await esperarSonda(() => acharItem(), 15000) ? acharItem() : null;
+    registrarReal('sondaExportPend', `item exportar=${item ? 'visível' : 'ausente'}`);
+    if (!item) return;
+    item.click();
+    registrarReal('sondaExportPend', 'item clicado');
+    await esperarSonda(() => (document.querySelector('#toast')?.textContent || '').trim().length > 0, 90000);
+    const toast = (document.querySelector('#toast')?.textContent || '').trim().slice(0, 220);
+    registrarReal('sondaExportPend', `toast=${JSON.stringify(toast)}`);
+  } catch (erroExport) {
+    registrarReal('sondaExportPend', `erro: ${erroExport instanceof Error ? erroExport.message : String(erroExport)}`);
+  }
+}
+
 void (async () => {
   try {
     /* A env da sonda vale para o processo inteiro: na janela solta
@@ -4461,7 +4500,9 @@ void (async () => {
       } catch { /* internals ainda subindo */ }
       if (!respondeu) await new Promise((resolver) => setTimeout(resolver, 500));
     }
-    if (modo === 'd2d3') await sondarProvaD2D3();
+    registrarReal('sondaDispatch', `modo=${JSON.stringify(modo)} respondeu=${respondeu}`);
+    if (modo === 'exportpend') await sondarProvaExportPend();
+    else if (modo === 'd2d3') await sondarProvaD2D3();
     else if (modo) await sondarProvaLateral(modo);
   } catch { /* sem a costura: nada */ }
 })();

@@ -21,10 +21,11 @@ pub const ESCALAS: [f64; 5] = [0.9, 1.0, 1.1, 1.25, 1.5];
 /// recusa de rodada (B.11 fatia 10), do atalho/menu do GeoGebra
 /// (B.11 fatia 14), da peça publicada (B.11 fatia 12), do executor
 /// (B.11 fatia 11), dos gestos do leitor (B.11 fatia 15) e da auditoria
-/// de acessibilidade (B.11 fatia 16): o valor de
+/// de acessibilidade (B.11 fatia 16), e da captura do diálogo de exportar
+/// (B.11 export-where): o valor de
 /// `SUMMA_NATIVO_LADO_PROVA` (`lado`, `detach`, `passividade`, `prova`,
 /// `passividade2`, `rodada`, `ggb`, `peca12`, `figura11`, `revisao11`,
-/// `leitor`, `leitor-sel` ou `acess16`), ou vazio fora de prova. O shim clica os
+/// `leitor`, `leitor-sel`, `acess16` ou `exportpend`), ou vazio fora de prova. O shim clica os
 /// botões reais da casca nesse modo.
 #[tauri::command]
 pub fn casca_lado_prova() -> String {
@@ -38,7 +39,7 @@ pub fn casca_lado_prova() -> String {
 /// de costura inerte.
 pub fn lado_prova_de(valor: Option<String>) -> String {
     match valor.unwrap_or_default().trim() {
-        valor @ ("lado" | "detach" | "passividade" | "prova" | "passividade2" | "rodada" | "ggb" | "peca12" | "figura11" | "revisao11" | "leitor" | "leitor-sel" | "acess16" | "d2d3") => {
+        valor @ ("lado" | "detach" | "passividade" | "prova" | "passividade2" | "rodada" | "ggb" | "peca12" | "figura11" | "revisao11" | "leitor" | "leitor-sel" | "acess16" | "d2d3" | "exportpend") => {
             valor.to_string()
         }
         _ => String::new(),
@@ -927,10 +928,28 @@ fn revelar_exportacao(caminho: &Path) {
     }
 }
 
+/// Pasta inicial do diálogo de exportar, espelho do `dir` fiel
+/// (`desk/chat-export-host.cjs:69`): `<vaultPath>/Summa` quando o cofre
+/// configurado existe em disco, senão `<casca_dir>/exported` (o
+/// `runtime/exported` fiel). `vault_path` é o `vaultPath` do
+/// `config.json` isolado (`config::vault_path_do_dir`); vazio, ausente
+/// ou inexistente cai no `exported` da casca, como o `existsSync` fiel
+/// cai no runtime. Pura sobre o caminho já lido, para o teste nomeado
+/// `pasta_sugerida_exportacao_espelha_a_fiel` provar o default sem abrir
+/// diálogo nenhum.
+fn pasta_sugerida_exportacao(dir_casca: &Path, vault_path: Option<&str>) -> std::path::PathBuf {
+    if let Some(cofre) = vault_path.filter(|v| !v.trim().is_empty()) {
+        let caminho_cofre = Path::new(cofre);
+        if caminho_cofre.exists() {
+            return caminho_cofre.join("Summa");
+        }
+    }
+    dir_casca.join("exported")
+}
+
 /// Exportação da conversa ativa (P0 da revisão da biblioteca): o espelho
 /// do host fiel (`desk/chat-export-host.cjs:69-80`) no porte — sugere
-/// `<casca_dir>/exported/<nome>` (o `runtime/exported` fiel; o
-/// `<vaultPath>/Summa` é da transferência para produção), abre o diálogo
+/// `pasta_sugerida_exportacao` (a mesma regra do `dir` fiel), abre o diálogo
 /// nativo de salvar com esse nome, cancela sem gravar nada e, ao salvar,
 /// grava atômico via `estudo::gravar_exportacao` e revela o arquivo.
 /// A costura `SUMMA_NATIVO_CASCA_ESCOLHA` (nos harnesses) vale como o
@@ -961,7 +980,10 @@ pub async fn casca_exportar_chat(
             file: Some(bruto),
         });
     }
-    let dir_sugerido = Path::new(&crate::dir_casca()).join("exported");
+    let dir_casca = crate::dir_casca();
+    let vault_path = crate::config::vault_path_do_dir(&dir_casca);
+    let dir_sugerido = pasta_sugerida_exportacao(Path::new(&dir_casca), vault_path.as_deref());
+    eprintln!("[casca-exportar] pasta sugerida={}", dir_sugerido.display());
     std::fs::create_dir_all(&dir_sugerido).map_err(|e| {
         format!(
             "casca_exportar_chat: criar {} falhou: {e}",
@@ -1220,5 +1242,55 @@ mod testes_janela {
         assert!(esquema_permitido("mailto:a@b.c"));
         assert!(!esquema_permitido("file:///etc/passwd"));
         assert!(!esquema_permitido("javascript:alert(1)"));
+    }
+
+    #[test]
+    fn pasta_sugerida_exportacao_espelha_a_fiel() {
+        /* B.11 export-where (DECISÃO nº 1 das capturas-porte): a pasta
+           inicial do diálogo de salvar é a MESMA regra do host fiel
+           (`chat-export-host.cjs:69`) — `<vaultPath>/Summa` se o cofre
+           existe, senão `<runtime>/exported`. Aqui o cofre é a pasta
+           sintética do teste e o runtime é a casca isolada. */
+        let base = std::env::temp_dir().join(format!(
+            "summa-export-where-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let casca = base.join("casca");
+        let cofre = base.join("vault-sintetico");
+        std::fs::create_dir_all(&casca).unwrap();
+        std::fs::create_dir_all(&cofre).unwrap();
+        let cofre_txt = cofre.to_string_lossy().into_owned();
+        /* Cofre existente: sugere `<vault>/Summa`, como a fiel no par. */
+        assert_eq!(
+            pasta_sugerida_exportacao(&casca, Some(&cofre_txt)),
+            cofre.join("Summa"),
+            "cofre existente sugere Summa (o Where da fiel)"
+        );
+        /* Cofre configurado mas inexistente: cai no exported da casca,
+           como o `existsSync` fiel cai no runtime/exported. */
+        let sumiu = base.join("vault-que-nao-existe");
+        let sumiu_txt = sumiu.to_string_lossy().into_owned();
+        assert_eq!(
+            pasta_sugerida_exportacao(&casca, Some(&sumiu_txt)),
+            casca.join("exported")
+        );
+        /* Sem vaultPath (None) ou vazio: o exported da casca. */
+        assert_eq!(pasta_sugerida_exportacao(&casca, None), casca.join("exported"));
+        assert_eq!(pasta_sugerida_exportacao(&casca, Some("")), casca.join("exported"));
+        assert_eq!(pasta_sugerida_exportacao(&casca, Some("  ")), casca.join("exported"));
+        /* E o vaultPath sai do config.json isolado, não de env nova. */
+        std::fs::write(
+            casca.join("config.json"),
+            format!(r#"{{"vaultPath":{:?}}}"#, cofre_txt),
+        )
+        .unwrap();
+        assert_eq!(crate::config::vault_path_do_dir(&casca.to_string_lossy()), Some(cofre_txt));
+        std::fs::write(casca.join("config.json"), r#"{"vaultPath":""}"#).unwrap();
+        assert_eq!(crate::config::vault_path_do_dir(&casca.to_string_lossy()), None);
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
