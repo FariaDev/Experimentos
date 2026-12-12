@@ -1004,10 +1004,15 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   contagem segue 43 `[x]` / 9 `[~]` / 0 `[ ]`. Thread da R10
   arquivada, worktree e branch apagados; artefatos da suíte
   limpos e gen/schemas revertido.
-- Entrega aguardando revisão/merge do orquestrador: R2
-  biblioteca `c66c3e9` (thread `mcp:ad3a5307…` concluída;
-  par limpo mesmo tamanho nos dois temas, item vira `[x]` no
-  merge se a revisão confirmar). D2/D3 segue em curso
+- Merge R2 `a1952f3` (orquestrador): suíte completa na
+  árvore mesclada — npm 377/377, fidelidade 673, check 192,
+  parity 3, proof ok, tear 200/200, cargo 109/0/1 pela trava,
+  bundle codesign ok, `test:janela` 10/10, `test:atualizador`
+  3/3 após rebuild §6. Biblioteca de conversas `[x]` no merge
+  (par 2382×1526 dos dois lados, diálogo idêntico nos dois
+  temas): contagem 44 `[x]` / 8 `[~]` / 0 `[ ]`. Thread da R2
+  arquivada, worktree e branch apagados; artefatos limpos e
+  gen/schemas revertido. D2/D3 segue em curso
   investigando PDF em branco na impressão (hipóteses de
   foco/deslocamento em build única).
 - R4 attachChatPDF lançada como subagente `delegate_task`
