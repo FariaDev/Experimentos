@@ -42,6 +42,10 @@ import {criarHostRevisao, criarLojaTurnosAluno} from './revisao-shim.mjs';
 /* R2 (revisão geral B.11): a biblioteca de conversas — três métodos sobre
    a loja de sessões do tutor e o índice livre (biblioteca-shim.mjs). */
 import {ARQUIVO_ROTULOS, criarBiblioteca} from './biblioteca-shim.mjs';
+/* R8 (revisão geral B.11): mídia local do histórico/conversa — `readImage`
+   e `historyMediaRead` reais sobre os comandos `casca_midia_*` do Rust
+   (midia-shim.mjs). */
+import {criarMetodosMidia} from './midia-shim.mjs';
 
 const parametros = new URLSearchParams(location.search);
 /* R5 (idioma virgem): sem idioma salvo, a fiel resolve do locale do sistema
@@ -2382,6 +2386,13 @@ const biblioteca = criarBiblioteca({
   registrarReal,
 });
 
+/* R8: os dois métodos de mídia, fiados sobre a pasta isolada corrente. */
+const metodosMidia = criarMetodosMidia({
+  invoke,
+  registrarReal,
+  dirCasca: () => configCasca?.dir || '',
+});
+
 const deskReal = {
   initialLanguage: idioma,
   tempoEnabled: false,
@@ -2669,6 +2680,9 @@ const deskReal = {
      acima sobre a loja do tutor, o índice livre e os rótulos em
      `chat-library.json`. */
   ...biblioteca,
+  /* Mídia local (R8): `readImage`/`historyMediaRead` em midia-shim.mjs,
+     sobre `casca_midia_*` no Rust — antes caiam no stub do Proxy. */
+  ...metodosMidia,
   /* Tutor real sobre o fake (B.3): métodos em apoio-shim.mjs. */
   ...criarMetodosTutor({
     tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,

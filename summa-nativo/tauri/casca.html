@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-TGPpec38KKfE2TVa9nClkBOPcEBuUyIODEHsCUv1NrY=' 'wasm-unsafe-eval' 'sha256-TGPpec38KKfE2TVa9nClkBOPcEBuUyIODEHsCUv1NrY=' 'sha256-TGPpec38KKfE2TVa9nClkBOPcEBuUyIODEHsCUv1NrY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-uc2n0Tu6/tNDCmdCpCBFbVIK/Wqx0yq8666lJQdaj7M=' 'wasm-unsafe-eval' 'sha256-uc2n0Tu6/tNDCmdCpCBFbVIK/Wqx0yq8666lJQdaj7M=' 'sha256-uc2n0Tu6/tNDCmdCpCBFbVIK/Wqx0yq8666lJQdaj7M='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -15890,6 +15890,55 @@ function criarBiblioteca(deps) {
 
 {ARQUIVO_ROTULOS, MAX_BYTES_ROTULOS, MAX_ITENS_ROTULOS, analisarLojaRotulos, criarBiblioteca, identidadeBiblioteca, montarLinhasBiblioteca, rotulosDe, validarPatchBiblioteca};
 
+/* Mídia local do histórico/conversa (R8 da revisão geral B.11): os dois
+   métodos reais do preload fiel sobre os comandos `casca_midia_*` —
+   `readImage` (asset sob a raiz isolada → `{name, dataUrl}` ou `null`,
+   nunca lança, como o canal `read-image` de `desk/pdf-host.cjs`) e
+   `historyMediaRead` (id opaco `hm-<32 hex>` → entrada do registro,
+   recusando malformado antes do invoke, como o preload fiel faz em
+   `desk/preload.cjs`). A validação de disco mora no Rust (`midia.rs`);
+   aqui ficam só a forma do id e o log REAL, no padrão dos irmãos. */
+
+const HISTORY_MEDIA_ID = /^hm-[0-9a-f]{32}$/;
+const MAX_ID_CHARS = 80;
+
+/**
+ * Valida o id opaco do marcador; lança com o recebido e o esperado.
+ * @param {unknown} id
+ * @returns {string}
+ * @example validarIdMidiaHistorico('hm-0123456789abcdef0123456789abcdef')
+ */
+function validarIdMidiaHistorico(id) {
+  if (typeof id !== 'string' || id.length > MAX_ID_CHARS || !HISTORY_MEDIA_ID.test(id)) {
+    throw new Error(`mídia do histórico inválida: recebido ${JSON.stringify(id)}; esperado "hm-<32 hex>".`);
+  }
+  return id;
+}
+
+/**
+ * Métodos `desk.readImage`/`desk.historyMediaRead` do porte.
+ * @param {{invoke: (comando: string, args: any) => Promise<any>,
+ *   registrarReal: (nome: string, detalhe: any) => void,
+ *   dirCasca: () => string}} deps
+ * @returns {{readImage: (caminho: any) => Promise<any>,
+ *   historyMediaRead: (id: any) => Promise<any>}}
+ * @example const midia = criarMetodosMidia({invoke, registrarReal, dirCasca})
+ */
+function criarMetodosMidia({invoke, registrarReal, dirCasca}) {
+  return {
+    readImage: async (caminho) => {
+      if (typeof caminho !== 'string') return null;
+      registrarReal('readImage', caminho);
+      return await invoke('casca_midia_imagem_ler', {dirCasca: dirCasca(), caminho});
+    },
+    historyMediaRead: async (id) => {
+      const validado = validarIdMidiaHistorico(id);
+      registrarReal('historyMediaRead', validado);
+      return await invoke('casca_midia_historico_ler', {dirCasca: dirCasca(), id: validado});
+    },
+  };
+}
+
 /* Shim de boot (B.1) + leitor real (B.2) + tutor fake (B.3) + Conferir (B.5): cobre o boot
    da casca, o subconjunto desk.* do leitor de PDF (readPDF, openPDF,
    pdfPageLabelsGet/Save, courseLibrary) e, só com SUMMA_NATIVO_TUTOR_FAKE=1,
@@ -15906,6 +15955,9 @@ const invoke = (comando, args) => window.__TAURI_INTERNALS__.invoke(comando, arg
    diálogo de revisão (nº 9) — três shims irmãos embutidos no bloco clássico. */
 /* R2 (revisão geral B.11): a biblioteca de conversas — três métodos sobre
    a loja de sessões do tutor e o índice livre (biblioteca-shim.mjs). */
+/* R8 (revisão geral B.11): mídia local do histórico/conversa — `readImage`
+   e `historyMediaRead` reais sobre os comandos `casca_midia_*` do Rust
+   (midia-shim.mjs). */
 
 const parametros = new URLSearchParams(location.search);
 /* R5 (idioma virgem): sem idioma salvo, a fiel resolve do locale do sistema
@@ -18246,6 +18298,13 @@ const biblioteca = criarBiblioteca({
   registrarReal,
 });
 
+/* R8: os dois métodos de mídia, fiados sobre a pasta isolada corrente. */
+const metodosMidia = criarMetodosMidia({
+  invoke,
+  registrarReal,
+  dirCasca: () => configCasca?.dir || '',
+});
+
 const deskReal = {
   initialLanguage: idioma,
   tempoEnabled: false,
@@ -18533,6 +18592,9 @@ const deskReal = {
      acima sobre a loja do tutor, o índice livre e os rótulos em
      `chat-library.json`. */
   ...biblioteca,
+  /* Mídia local (R8): `readImage`/`historyMediaRead` em midia-shim.mjs,
+     sobre `casca_midia_*` no Rust — antes caiam no stub do Proxy. */
+  ...metodosMidia,
   /* Tutor real sobre o fake (B.3): métodos em apoio-shim.mjs. */
   ...criarMetodosTutor({
     tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
