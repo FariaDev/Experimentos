@@ -1,6 +1,6 @@
 # ESTADO — summa-nativo fase 1 (retomada rápida)
 
-Atualizado em 2026-12-11 ~19:25 BRT pelo orquestrador. Um contexto novo
+Atualizado em 2026-12-12 02:25 BRT pelo orquestrador. Um contexto novo
 retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
 ## Onde estamos
@@ -1015,6 +1015,21 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   gen/schemas revertido. D2/D3 segue em curso
   investigando PDF em branco na impressão (hipóteses de
   foco/deslocamento em build única).
+- Merge R4 `f2b3cfa` (orquestrador; entrega `65bc668`+`8318c97`,
+  base `9a907c0`): suíte completa na árvore mesclada — npm
+  388/388, fidelidade 673, check 193, parity 3, proof ok, tear
+  200/200 (2400 steps), cargo 117/0/1 pela trava, bundle
+  codesign ok, `test:janela` 10/10 em 55,2 s,
+  `test:atualizador` 3/3 após rebuild §6. Nenhuma caixa virada:
+  o sub-item `attachChatPDF` segue `[~]` até o par 2382×1526 nos
+  dois temas; contagem mecânica 44 `[x]` / 8 `[~]` / 0 `[ ]`
+  via `comum/contar-paridade.sh`. Artefatos apagados (dist,
+  node_modules, saidas, atualizador-teste-work), gen/schemas
+  revertido; worktree da delegate e branch removidos. As
+  DECISÃOs visíveis nº 1 (erro pt-BR plano em en), nº 2 (picker
+  nativo como equivalente do `getPathForFile`) e nº 6 (imagem
+  solta pelo SO sobre chat/diálogo não roteada) vão no MARCO
+  para julgamento; nenhuma conta como aceita até a resposta.
 - R4 attachChatPDF lançada como subagente `delegate_task`
   (worktree própria, base `9a907c0`): porte do anexo de PDF ao
   chat com teste; sem tocar `casca-real/src/`. Agentes em
@@ -1022,7 +1037,7 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
 - Contagem do PARIDADE (pedido do Duet, 01:21 BRT): vale o
   comando `summa-nativo/comum/contar-paridade.sh` (conta linhas
   `^[[:space:]]*- \[(x|~| )\]`, qualquer indentação), rodado em
-  todo MARCO. Saída atual: `PARIDADE: 43 [x] / 9 [~] / 0 [ ]`.
+  todo MARCO. Saída atual: `PARIDADE: 44 [x] / 8 [~] / 0 [ ]`.
   As contagens antigas por delta (49/16 etc.) não eram
   reproduzíveis e ficam superadas pela mecânica.
 - Reconciliação das caixas (commit `7a4a73d`), uma linha por
@@ -1052,3 +1067,25 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   não cobriu; achados novos entram aqui com prioridade e
   viram fatia. R11/R5 já cobrem partes dessas áreas como
   implementação, sem dispensar a revisão.
+- Atualização do orquestrador (2026-12-12): R4 mesclada (acima).
+  Entregues, revisadas e aprovadas para merge serializado, ainda
+  não mescladas: R5 menu/i18n (`a89ef60`), R11 `noteCardSave`
+  (`02d54f6`), capturas multiplataforma CDP/WebDriver
+  (`1ff79cd`+`dd4fbf1`; CDP da fiel provado no macOS,
+  `tauri-driver` sem suporte no macOS, item segue `[~]` até o
+  run terminal em Windows/Linux), R7 confirmação de link do
+  GeoGebra (`0818e76`+`2a3e458`; cargo pendente declarado pela
+  trava, coberto na suíte do merge) e exportChat P0
+  (`be7b582`+`9f24987`; comando dedicado, lista fechada do
+  estudo não afrouxada, par GUI do diálogo de salvar pendente
+  com dono).
+- Revisões só de leitura entregues: editor/tinta (`b0a75e6`;
+  P0 de concessões/autorização do leitor — cotejar com os
+  grants da R4 e abrir a fatia do lado de anotações/estudo se
+  persistir) e biblioteca/arquivos (`f80f70f`; P0 do
+  `exportChat` corrigido na fatia acima, demais P1/P2 ganham
+  dono nas próximas fatias).
+- Agentes em curso: D2/D3 (thread de topo no HD,
+  `mcp:574853fb-659b-42eb-ad88-6f0c3d0ff9a5`), R6 miniMode, R8
+  mídia do histórico e R9 `quadroOpenFromCourse` (subagentes
+  `delegate_task`). Limite de 4 agentes respeitado.
