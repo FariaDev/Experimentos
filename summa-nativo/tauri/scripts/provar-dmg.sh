@@ -26,6 +26,7 @@ encerrar() {
     hdiutil detach "$montado" >/dev/null 2>&1 || true
   fi
   rm -rf "$WORK"
+  if [ -n "${ISO_BASE:-}" ]; then rm -rf "$ISO_BASE"; fi
 }
 trap encerrar EXIT INT TERM
 
@@ -53,6 +54,16 @@ PDF=/tmp/summa-nativo-1000.pdf
 if [ ! -f "$PDF" ]; then
   python3 -I "$DIR_TAURI/../comum/gerar_pdf.py" "$PDF"
 fi
+
+# Isolamento obrigatório (incidente de 12/12): HOME/TMPDIR/pasta de
+# dados temporários do módulo compartilhado, antes de lançar o porte
+# (depois do ALVO_DIR acima, que precisa do HOME real para achar o dmg).
+ISO_BASE=$(cd "$DIR_TAURI/scripts" && node --input-type=module -e "import {criarBaseIsolada} from './isolamento-captura.mjs'; process.stdout.write(criarBaseIsolada('provar-dmg-sh').base)")
+export HOME="$ISO_BASE/home" TMPDIR="$ISO_BASE/tmp" SUMMA_NATIVO_CASCA_DIR="$ISO_BASE/runtime"
+case "$(basename "$PDF")" in
+  *sintet*|*summa-nativo*) ;;
+  *) echo "ERRO_ISOLAMENTO_MATERIA_REAL: PDF=$PDF; esperado PDF sintético (nome com 'sintet' ou 'summa-nativo')" >&2; exit 1 ;;
+esac
 
 SUMMA_NATIVO_MEDIR=1 "$BINARIO" --pdf "$PDF" >"$WORK/stdout.log" 2>"$WORK/stderr.log" &
 PID_APP=$!

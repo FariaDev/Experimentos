@@ -13,6 +13,15 @@ DIR=${3:?uso: capturar.sh <binario> <pdf> <dir>}
 SCRIPT_DIR=$(dirname "$0")
 mkdir -p "$DIR"
 
+# Isolamento obrigatório (incidente de 12/12): HOME/TMPDIR/pasta de
+# dados temporários do módulo compartilhado, antes de lançar o porte.
+ISO_BASE=$(cd "$SCRIPT_DIR" && node --input-type=module -e "import {criarBaseIsolada} from './isolamento-captura.mjs'; process.stdout.write(criarBaseIsolada('capturar-sh').base)")
+export HOME="$ISO_BASE/home" TMPDIR="$ISO_BASE/tmp" SUMMA_NATIVO_CASCA_DIR="$ISO_BASE/runtime"
+case "$(basename "$PDF")" in
+  *sintet*|*summa-nativo*) ;;
+  *) echo "ERRO_ISOLAMENTO_MATERIA_REAL: PDF=$PDF; esperado PDF sintético (nome com 'sintet' ou 'summa-nativo')" >&2; exit 1 ;;
+esac
+
 # $1 = pid do app, $2 = destino png
 capturar_janela_pid() {
   linha=$(swift "$SCRIPT_DIR/janela.swift" "$1" 2>/dev/null | head -1)

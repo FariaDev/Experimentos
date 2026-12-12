@@ -16,6 +16,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfComOutline} from './gerar-pdf-outline-b11f15.mjs';
+import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const RAIZ_PORT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CAPTURAS = path.join(RAIZ_PORT, 'capturas-prova-b11sel');
@@ -32,6 +33,7 @@ const ATIVAR_APP = path.join(RAIZ_PORT, 'scripts/ativar-app.swift');
 const TEMA = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
 const TEMA_NOME = TEMA === 'escuro' ? 'dark' : 'light';
 const RUNTIME = path.join(PROVA, `tauri-${TEMA}`, 'casca');
+const iso = criarBaseIsolada('provar-tauri-b11sel');
 const HOME_PROVA = path.join(PROVA, `home-tauri-${TEMA}`);
 const DESK_LOG = path.join(RUNTIME, 'desk.log');
 const OBSERVACAO = 'rever o teorema desta pagina';
@@ -269,11 +271,10 @@ async function tentarAtePayload(/** @type {string} */ descricao, /** @type {stri
 function lancarPorte() {
   const deslocamento = tamanhoLog();
   coletor.ultimos.clear(); coletor.buffers.clear();
-  const filho = spawn(BIN, [], {
+  conferirSementeSintetica(RUNTIME, 'Curso B11 Sel');
+const filho = spawn(BIN, [], {
     detached: true,
-    env: {
-      ...process.env, HOME: HOME_PROVA,
-      TMPDIR: path.join(PROVA, `tmp-tauri-${TEMA}`),
+    env: ambienteIsolado(iso, {
       SUMMA_NATIVO_CASCA: '1',
       SUMMA_NATIVO_CASCA_DIR: RUNTIME,
       SUMMA_NATIVO_LADO_PROVA: 'leitor-sel',
@@ -281,7 +282,7 @@ function lancarPorte() {
       SUMMA_NATIVO_FAKE_OPENCODE: FAKE,
       FAKE_OPENCODE_LOG: path.join(RUNTIME, 'fake-serve.jsonl'),
       SUMMA_NATIVO_TEMA: TEMA_NOME,
-    },
+    }),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   filho.stdout.on('data', (d) => process.stdout.write(`[app] ${d}`));

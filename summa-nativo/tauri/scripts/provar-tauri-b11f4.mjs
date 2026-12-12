@@ -15,6 +15,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfSintetico} from './gerar-pdf-sintetico.mjs';
+import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
 const cenario = process.argv[2];
@@ -90,26 +91,25 @@ mkdirSync(BASE, {recursive: true});
 writeFileSync(PDF_SINTETICO, gerarPdfSintetico());
 
 const runtime = path.join(BASE, `casca-${tema}`);
+const iso = criarBaseIsolada('provar-tauri-b11f4');
 rmSync(runtime, {recursive: true, force: true});
 if (existsSync(VIRGEM)) cpSync(VIRGEM, runtime, {recursive: true});
 else mkdirSync(runtime, {recursive: true});
 
 const homeIso = path.join(BASE, `home-${tema}`);
-const ambiente = {
-  ...process.env,
-  HOME: homeIso,
-  TMPDIR: path.join(BASE, `tmp-${tema}`),
+const ambiente = ambienteIsolado(iso, {
   SUMMA_NATIVO_CASCA: '1',
   SUMMA_NATIVO_CASCA_DIR: runtime,
   SUMMA_NATIVO_TEMA: tema,
   SUMMA_NATIVO_CASCA_PDF: PDF_SINTETICO,
-};
+});
 if (cenario === 'banner') {
   ambiente.SUMMA_NATIVO_NOTIFICAR_PROVA = 'Resumo da matéria pronto para revisar.';
   ambiente.SUMMA_NATIVO_NOTIFICAR_FORCAR = '1';
 }
 mkdirSync(homeIso, {recursive: true});
 mkdirSync(ambiente.TMPDIR, {recursive: true});
+conferirSementeSintetica(runtime, 'Estudo (B.1)');
 const filho = spawn(BIN, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 const log = [];
 filho.stderr.on('data', (pedaco) => log.push(String(pedaco)));

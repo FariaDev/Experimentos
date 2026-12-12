@@ -9,12 +9,14 @@ import {spawn, execFile} from 'node:child_process';
 import {mkdirSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {ambienteIsolado, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const cenario = process.argv[2] || 'virgem';
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 const BASE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b7-prova');
 const BINARIO = path.join(BASE, 'SummaTauriB7.app/Contents/MacOS/summa-nativo-tauri');
 const SAIDA = BASE;
+const iso = criarBaseIsolada('provar-tauri-b7');
 const DIR_VIRGEM = path.join(BASE, 'virgem');
 const PASTA_DADOS = path.join(DIR_VIRGEM, 'dados');
 
@@ -71,7 +73,7 @@ async function subir(extras) {
   const dir = extras.SUMMA_NATIVO_CASCA_DIR || DIR_VIRGEM;
   mkdirSync(dir, {recursive: true});
   const filho = spawn(BINARIO, [], {
-    env: {...process.env, SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: dir, ...extras},
+    env: ambienteIsolado(iso, {SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: dir, ...extras}),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   filho.stderr.on('data', (pedaco) => process.stderr.write(`[casca] ${pedaco}`));

@@ -12,6 +12,16 @@ BIN=${1:?uso: medir-preliminar.sh <binario> <pdf>}
 PDF=${2:?uso: medir-preliminar.sh <binario> <pdf>}
 TMP=$(mktemp -d)
 
+# Isolamento obrigatório (incidente de 12/12): HOME/TMPDIR/pasta de
+# dados temporários do módulo compartilhado, antes de lançar o porte.
+SCRIPT_DIR=$(dirname "$0")
+ISO_BASE=$(cd "$SCRIPT_DIR" && node --input-type=module -e "import {criarBaseIsolada} from './isolamento-captura.mjs'; process.stdout.write(criarBaseIsolada('medir-preliminar-sh').base)")
+export HOME="$ISO_BASE/home" TMPDIR="$ISO_BASE/tmp" SUMMA_NATIVO_CASCA_DIR="$ISO_BASE/runtime"
+case "$(basename "$PDF")" in
+  *sintet*|*summa-nativo*) ;;
+  *) echo "ERRO_ISOLAMENTO_MATERIA_REAL: PDF=$PDF; esperado PDF sintético (nome com 'sintet' ou 'summa-nativo')" >&2; exit 1 ;;
+esac
+
 webkit_pids() { ps -axo pid=,comm= | grep 'com.apple.WebKit' | awk '{print $1}'; }
 rss_kb() { ps -o rss= -p "$1" 2>/dev/null | tr -d ' ' || echo 0; }
 

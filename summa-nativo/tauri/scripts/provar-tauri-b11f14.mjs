@@ -14,6 +14,7 @@ import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
@@ -64,6 +65,7 @@ mkdirSync(BASE, {recursive: true});
 mkdirSync(CAPTURAS, {recursive: true});
 
 const runtime = path.join(BASE, 'casca');
+const iso = criarBaseIsolada('provar-tauri-b11f14');
 rmSync(runtime, {recursive: true, force: true});
 mkdirSync(path.join(runtime, 'estudo'), {recursive: true});
 const PASTA_CURSO = path.join(runtime, 'curso-b1');
@@ -88,10 +90,7 @@ writeFileSync(path.join(runtime, 'janela-limites.json'), `${JSON.stringify({x: 1
 const homeIso = path.join(BASE, 'home');
 rmSync(homeIso, {recursive: true, force: true});
 mkdirSync(homeIso, {recursive: true});
-const ambiente = {
-  ...process.env,
-  HOME: homeIso,
-  TMPDIR: path.join(BASE, 'tmp'),
+const ambiente = ambienteIsolado(iso, {
   SUMMA_NATIVO_CASCA: '1',
   SUMMA_NATIVO_CASCA_DIR: runtime,
   SUMMA_NATIVO_TEMA: tema,
@@ -101,8 +100,9 @@ const ambiente = {
   SUMMA_NATIVO_GGB_PACK: PACK,
   SUMMA_NATIVO_GGB_COMANDO: 'A=(1, 2);B=(4, 1);Line(A, B)',
   FAKE_OPENCODE_LOG: path.join(runtime, 'fake-serve.jsonl'),
-};
+});
 mkdirSync(ambiente.TMPDIR, {recursive: true});
+conferirSementeSintetica(runtime, 'Cálculo ILucas');
 const filho = spawn(BIN, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 const log = [];
 filho.stderr.on('data', (pedaco) => log.push(String(pedaco)));

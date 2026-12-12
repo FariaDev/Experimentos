@@ -11,6 +11,7 @@ import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
@@ -49,6 +50,7 @@ mkdirSync(BASE, {recursive: true});
 execFileSync('ditto', [BUNDLE, APP_NOVO]);
 
 const runtime = path.join(BASE, `casca-peca12-${tema}`);
+const iso = criarBaseIsolada('provar-tauri-b11f12');
 rmSync(runtime, {recursive: true, force: true});
 cpSync(TEMPLATE, runtime, {recursive: true});
 rmSync(path.join(runtime, 'desk.log'), {force: true});
@@ -60,10 +62,7 @@ rmSync(path.join(runtime, 'desk.log'), {force: true});
 }
 
 const homeIso = path.join(BASE, `home-peca12-${tema}`);
-const ambiente = {
-  ...process.env,
-  HOME: homeIso,
-  TMPDIR: path.join(BASE, `tmp-peca12-${tema}`),
+const ambiente = ambienteIsolado(iso, {
   SUMMA_NATIVO_CASCA: '1',
   SUMMA_NATIVO_CASCA_DIR: runtime,
   SUMMA_NATIVO_TEMA: tema,
@@ -71,9 +70,10 @@ const ambiente = {
   SUMMA_NATIVO_LADO_PROVA: 'peca12',
   SUMMA_NATIVO_FAKE_OPENCODE: process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ_PORT, 'testes-fakes', 'fake-opencode.mjs'),
   FAKE_OPENCODE_LOG: path.join(runtime, 'fake-serve.jsonl'),
-};
+});
 mkdirSync(homeIso, {recursive: true});
 mkdirSync(ambiente.TMPDIR, {recursive: true});
+conferirSementeSintetica(runtime, 'Cálculo ILucas');
 const filho = spawn(BIN, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 /* Sem drenar os pipes o buffer do SO enche e o app bloqueia na escrita. */
 filho.stderr.on('data', () => {});

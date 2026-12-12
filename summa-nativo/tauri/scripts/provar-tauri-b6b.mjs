@@ -6,10 +6,12 @@ import {spawn, execFile} from 'node:child_process';
 import {mkdirSync, existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {homedir} from 'node:os';
+import {ambienteIsolado, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const PROVA = join(homedir(), 'Library/Caches/summa-nativo/casca-b6-prova');
 const APP = join(PROVA, 'SummaTauriB6.app/Contents/MacOS/summa-nativo-tauri');
 const DIR = join(PROVA, 'virgem');
+const iso = criarBaseIsolada('provar-tauri-b6b');
 const GESTOS = join(process.cwd(), 'scripts/gestos.swift');
 mkdirSync(DIR, {recursive: true});
 
@@ -38,7 +40,7 @@ async function esperar(fn, ms, rotulo) {
   return false;
 }
 
-const env = {...process.env, SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: DIR};
+const env = ambienteIsolado(iso, {SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: DIR});
 delete env.SUMMA_NATIVO_CASCA_VIRGEM;
 delete env.SUMMA_NATIVO_CASCA_ESCOLHA;
 delete env.SUMMA_NATIVO_CASCA_CONFIRMAR;
@@ -54,6 +56,12 @@ try {
   // O console do release nem sempre volta pelo stdout; espera fixa + ativação
   // do app a cada gesto (há outras sessões na mesma tela).
   await dormir(9000);
+  for (let volta = 0; volta < 60; volta++) {
+    const cfg = join(DIR, 'config.json');
+    if (existsSync(cfg) && readFileSync(cfg, 'utf8').includes(DIR)) break;
+    await dormir(500);
+  }
+  exigirMateriaSintetica(existsSync(join(DIR, 'config.json')) ? readFileSync(join(DIR, 'config.json'), 'utf8') : '', DIR);
   await gestos(pid, 'wait', '1000');
   await gestos(pid, 'cmd', '43', 'wait', '2500'); // ⌘, abre Configurações
   await foto('tauri-b6b-01-config.png');

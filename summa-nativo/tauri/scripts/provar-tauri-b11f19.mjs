@@ -8,6 +8,7 @@ import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
@@ -23,6 +24,7 @@ const BUNDLE = process.env.SUMMA_B11F19_BUNDLE || path.join(
 );
 const BIN = path.join(APP_NOVO, 'Contents/MacOS/summa-nativo-tauri');
 const runtime = path.join(BASE, 'casca');
+const iso = criarBaseIsolada('provar-tauri-b11f19');
 
 /** @param {number} ms @returns {Promise<void>} */
 const esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -86,17 +88,15 @@ const homeIso = path.join(BASE, 'home');
 rmSync(homeIso, {recursive: true, force: true});
 mkdirSync(homeIso, {recursive: true});
 mkdirSync(path.join(BASE, 'tmp'), {recursive: true});
+conferirSementeSintetica(runtime, 'Cálculo ILucas');
 const filho = spawn(BIN, [], {
-  env: {
-    ...process.env,
-    HOME: homeIso,
-    TMPDIR: path.join(BASE, 'tmp'),
+  env: ambienteIsolado(iso, {
     SUMMA_NATIVO_CASCA: '1',
     SUMMA_NATIVO_CASCA_LIVRE: '1',
     SUMMA_NATIVO_CASCA_DIR: runtime,
     SUMMA_NATIVO_TEMA: tema,
     SUMMA_NATIVO_TUTOR_FAKE: '1',
-  },
+  }),
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 const log = [];

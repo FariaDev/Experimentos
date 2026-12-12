@@ -16,6 +16,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfSintetico} from './gerar-pdf-sintetico.mjs';
+import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
 const cenario = process.argv[2];
@@ -96,6 +97,7 @@ mkdirSync(CAPTURAS, {recursive: true});
 writeFileSync(PDF_SINTETICO, gerarPdfSintetico());
 
 const runtime = path.join(BASE, `casca-${cenario}-${tema}`);
+const iso = criarBaseIsolada('provar-tauri-b11f8');
 rmSync(runtime, {recursive: true, force: true});
 mkdirSync(path.join(runtime, 'estudo'), {recursive: true});
 /* Sem config.json com matéria o boot cai no setup virgem (fatia 6):
@@ -125,10 +127,7 @@ const estadoSemente = {
 writeFileSync(path.join(runtime, 'estado.json'), `${JSON.stringify(estadoSemente)}\n`);
 
 const homeIso = path.join(BASE, `home-${cenario}-${tema}`);
-const ambiente = {
-  ...process.env,
-  HOME: homeIso,
-  TMPDIR: path.join(BASE, `tmp-${cenario}-${tema}`),
+const ambiente = ambienteIsolado(iso, {
   SUMMA_NATIVO_CASCA: '1',
   SUMMA_NATIVO_CASCA_DIR: runtime,
   SUMMA_NATIVO_TEMA: tema,
@@ -137,9 +136,10 @@ const ambiente = {
   SUMMA_NATIVO_LADO_PROVA: cenario,
   SUMMA_NATIVO_FAKE_OPENCODE: ambiente_fake_path(),
   FAKE_OPENCODE_LOG: path.join(runtime, 'fake-serve.jsonl'),
-};
+});
 mkdirSync(homeIso, {recursive: true});
 mkdirSync(ambiente.TMPDIR, {recursive: true});
+conferirSementeSintetica(runtime, 'Cálculo ILucas');
 const filho = spawn(BIN, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 const log = [];
 filho.stderr.on('data', (pedaco) => log.push(String(pedaco)));
