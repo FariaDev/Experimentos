@@ -528,16 +528,21 @@ resto 58).
   silenciosamente sem gravar no porte; corrigido com comandos Rust
   de retomada na pasta isolada + testes de ida e volta
   (`tauri/RESULTADO-B11-R1.md`). Par de capturas do diálogo nos dois
-  temas segue pendente — dono: fatia de capturas/sonda GUI da B.11;
-  a marca `[x]` deste comportamento é do orquestrador no merge.
+  temas entregue pela fatia de capturas-followup e conferido
+  visualmente pela orquestradora no merge (12/12/2026):
+  `tauri/capturas-prova-b11follow/*-fimdia.png` (2382×1526);
+  a marca `[x]` deste comportamento fica registrada neste merge.
 - **Nota R11 (revisão geral B.11, sem caixa própria):** salvar cartão de
   nota (`noteCardSave`, o "Guardar" da nota sugerida #139) resolvia
   `undefined` no porte e não gravava em `Notas/`; corrigido expondo o nome
   do renderer no shim sobre o funil fiel (sanificação do título, sufixo
   `-2`…, erros do catálogo) e devolvendo `path` na criação Rust
-  (`tauri/RESULTADO-B11-R11.md`). Par de capturas do cartão nos dois temas
-  segue pendente — dono: fatia de capturas/sonda GUI da B.11; a marca
-  deste comportamento é do orquestrador no merge.
+  (`tauri/RESULTADO-B11-R11.md`). Par de capturas do cartão nos dois
+  temas entregue pela fatia de capturas-followup e conferido
+  visualmente pela orquestradora no merge (12/12/2026):
+  `tauri/capturas-prova-b11follow/*-nota-pendente.png` e
+  `*-nota-guardada.png` (2382×1526); a marca deste comportamento
+  fica registrada neste merge.
 - **Nota de 12/12/2026 (fatia de capturas-followup
   `t3/b11-capturas-pares-visuais`, branch não mesclada):** os pares
   visuais pendentes das Notas R1 e R11 e do item 7 (R8) foram
@@ -702,8 +707,11 @@ B.3 — tutor/chat:
    no fiel); o registro é populado na abertura da conversa pelo
    markerize do shim + `casca_midia_historico_gravar` (R8-followup,
    provado por teste dos dois lados: abrir popula, ler resolve os
-   mesmos bytes) e o par visual com imagem real segue com a fatia de
-   capturas/sonda GUI — detalhes em `RESULTADO-B11-R8.md` e
+   mesmos bytes) e o par visual com imagem real foi entregue pela
+   fatia de capturas-followup e conferido visualmente pela
+   orquestradora no merge (12/12/2026,
+   `tauri/capturas-prova-b11follow/*-historico.png`) — detalhes em
+   `RESULTADO-B11-R8.md` e
    `RESULTADO-B11-R8-POPULAR-HISTORICO.md`. O resíduo do MID-01/R12
    (`openImage` no stub) ganhou fatia própria em branch não mesclada
    (`casca_midia_imagem_abrir` no `midia.rs` + método real no

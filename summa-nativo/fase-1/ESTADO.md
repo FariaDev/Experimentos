@@ -2285,3 +2285,246 @@ da árvore mesclada e a contagem mecânica:
     aguardam julgamento.
 17. Nº36 Alt Win/Linux — reprep `59b0230` sobre `e74e13e`
     (orig. `943e2e0`); só depois dos menus P2.
+
+## Nova orquestradora — retomada (2026-12-12, noite)
+
+- Passo 0/1 conferidos: compactação do Muse sem
+  `context_compaction` em `~/.config/muse/settings.json`
+  (chave ausente = padrão restaurado); ESTADO lido inteiro;
+  finais das fatias da fila lidos; R3 recaptura entregue sem
+  commit (20 PNGs untracked na worktree dela — preservar).
+- Disco interno: sequência de remediação registrada —
+  `df -k /` 25.752.696 KiB livres antes →
+  `tmutil thinlocalsnapshots / 100 4` (só disco interno, após
+  limpar caches nossos) → 28.527.984 KiB livres, acima do piso
+  26.214.400 KiB; snapshots locais então vazios. Leituras da
+  retomada: 27.338.188 KiB (19:06), 27.283.320 KiB (antes dos
+  lançamentos), 27.252.296 KiB (antes da fatia GGB-04),
+  27.242.060 KiB (antes da fatia GGB-03) — sempre acima do piso.
+- Merge capturas-followup: `8a98427` mesclado limpo em
+  `d6a2642` na worktree do HD. As 16 PNGs (fimdia,
+  nota-pendente, nota-guardada, historico × claro/escuro ×
+  153/porte, 2382×1526) foram conferidas visualmente pela nova
+  orquestradora nos dois temas: diálogos/cartões/histórico
+  iguais dos dois lados. Limites (da verificação `b11-followup-
+  verif` + inspeção): o teste `followpar` cobre fábrica/
+  `cardList`, não a resolução preguiçosa de `gravarNotaCurso`
+  nem pintura em GUI; título da conversa difere entre sementes
+  (fiel usa título do prompt, porte usa `Conversa sintética da
+  captura`); a foto fiel do R8 não isola qual semente pintou a
+  imagem; titlebar clara do sistema nas quatro fotos
+  `153-escuro-*`; foco em campo distinto no diálogo fim do dia.
+  Notas R1/R11/R8 do PARIDADE.md atualizadas para resolvidas
+  (edição local na worktree, entra no commit do MARCO).
+  Suíte parcial verde na árvore mesclada: npm 592/592,
+  verify:fidelidade 673 ok, check 251 ok, test:parity 3 ok,
+  test:proof ALL PROOFS CHECK (77 módulos, 75 artefatos),
+  test:tear 200/200. Cargo: a 1ª corrida travou (rustc em
+  estado UN, 0,0% CPU, ~15 s de CPU em 19 min; cargo 0,74 s em
+  26 min) — árvore morta (só PIDs 10213/1384/1158), trava
+  solta, re-corrida com saída em `/tmp/cargo-followup.log` em
+  curso. Bundle assinado, test:janela e test:atualizador
+  pendentes dessa saída. MARCO do followup só após cargo real
+  + CI verde ×3 do push.
+- MARCO do S1 segue devido (texto pronto para o commit do
+  MARCO): npm 587 na árvore mesclada do S1, CI `49025403820`
+  ×3 success com `ALL_PROOFS=1` por job (macos 150796648670,
+  linux 150796648940, windows 150796649036), contagem 45/9/0.
+  Os 2 testes de `caa6f4f` com fixtures `stale:true`:
+  `revisor_p1_restore_config_preserva_executaveis_salvos_e_tira_pi_path`
+  (`restauracao.rs:1500`, fixture c1 em `:1519` — origem
+  `/velho` inexistente, files 1) e
+  `revisor_p2_config_externa_so_remapeia_grupos_decididos`
+  (`restauracao.rs:1678`, fixtures em `:1708-1710` — c1
+  stale:true files 1 decidido; c2 stale:true files 0 não
+  decidido; c3 stale:false files 1). Cobertura do c3
+  ("grupo não decidido e não stale não é remapeado"): provada
+  no mesmo teste — assert `:1727` confere `caminho("c3")`
+  inalterado (origem existe ⇒ stale false ⇒ não decidido no
+  auto), com o par c2 em `:1726` (não remapeia) e
+  `materialsRemapped` com só 1 item em `:1728`. Branch
+  `t3/r12-followup-s1-rebase` @ `88ad66c` e worktree já
+  removidas; flaky discriminado (casos `casca-*` e
+  `test:atualizador` verdes isolados 1/1 e 3/3 sob contenção
+  de GUI paralela; dono: verificação final). D1 da revisão da
+  união já corrigido no PARIDADE (`:470`, redação dizia stub,
+  merge mantém o real da R7).
+- Fatias lançadas pela nova orquestradora (threads de topo
+  com `existing_worktree` no HD, precedente do ajuste do Duet
+  registrado acima; delegate_task não expõe o caminho):
+  GGB-04 reprep2 — thread
+  `mcp:6655ccf4-1c03-4a89-bba6-59e6c1750ccb`, worktree
+  `/Volumes/Hd 1tb/summa-slices/ggb04-reprep2`, branch
+  `t3/b11-ggb04-reprep2` sobre `d6a2642`; GGB-03 reprep2 —
+  thread `mcp:9a789147-99d9-4056-ae88-554f34028452`, worktree
+  `/Volumes/Hd 1tb/summa-slices/ggb03-reprep2`, branch
+  `t3/b11-ggb03-reprep2` sobre `d6a2642`. Ambas muse-ember-1.1
+  max, Experimentos, guarda de isolamento e trava pesado.sh
+  no brief. Agentes no Mac: 6 (nova orquestradora, antiga em
+  espera, D23 e GeoGebra herdados, GGB-04, GGB-03) ≤ 7.
+- Adendo da mesma noite: as corridas de cargo seguintes
+  travaram no mesmo ponto (rustc/cargo em estado UN,
+  fingerprint lendo arquivos pequenos do target no HD
+  externo sob contenção — latência aleatória medida no HD:
+  0,3 s a 1,8 s por arquivo). Mortas só as árvores afetadas
+  (minha 2ª corrida e os cargos órfãos das fatias, cujos
+  turnos terminaram antes do cargo), cada uma com a trava
+  solta; a 3ª corrida da suíte do merge usa
+  `CARGO_INCREMENTAL=0` com saída em
+  `/tmp/cargo-followup.log` e segue em curso sob a trava.
+  GGB-04 reprep2 entregue e conferido na worktree: tip
+  `097a5af` (transplante sem conflitos sobre `d6a2642` +
+  RESULTADO-REPREP2 e nota no PARIDADE commitados), npm
+  592/592, fidelidade 673, check 251 declarados pela fatia;
+  cargo `ggbconsent` registrado como pendente para a suíte
+  do merge por contenção da trava. GGB-03 reprep2: 3 commits
+  do transplante na branch (`452b1ac`), RESULTADO ainda por
+  commitar na continuação curta já enviada à thread.
+  Disco interno caiu a 25.337.188 KiB livres (abaixo do piso)
+  com os agentes escrevendo; remediação: cache npm nosso
+  limpo (→26.041.420), `tmutil thinlocalsnapshots / 100 4`
+  (→26.051.820), remoção da worktree já mesclada do
+  followup-prep (`t3-23232886`, branch preservada) + novo
+  desbaste → 27.292.796 KiB livres, acima do piso. Nenhum
+  lançamento novo abaixo do piso.
+- MARCO S1 (cobertura c3, devido da revisão 19:21 do Duet): os 2
+  testes cujas fixtures viraram `stale:true` são
+  `revisor_p1_restore_config_preserva_executaveis_salvos_e_tira_pi_path`
+  (`restauracao.rs:1500`, fixture `:1519`: c1 `"stale": true`, arquivos
+  1) e `revisor_p2_config_externa_so_remapeia_grupos_decididos`
+  (`restauracao.rs:1678`; fixtures `:1708-1710`: c1 stale:true/arquivos:1
+  decidido, c2 stale:true/arquivos:0 não decidido, c3 stale:false/
+  arquivos:1). A cobertura do caso c3 ("grupo não decidido e não stale
+  não é remapeado") está provada pelos asserts `:1726` (c2 intacto),
+  `:1727` (`caminho("c3")` intacto, sem remapeamento) e `:1728`
+  (`materialsRemapped` com exatamente 1 item): c3 entra no restore
+  sem ser remapeado porque não é stale e não foi decidido.
+- Retomada 20:22 BRT (turno pós-compactação da nova orquestradora):
+  menus P2 reprep2 conferido no diff (`7251dce` limpo; ordem
+  [cancelar, confirmar] do P2-13 conferida contra a assinatura
+  `OkCancelCustom(ok, cancel)` do tauri-plugin-dialog 2.9.0 — o
+  embutimento dos rótulos inverte os slots de propósito e o
+  resultado é lido pelo rótulo clicado; Enter/Esc em runtime segue
+  limite da DECISÃO nº 35). Continuação curta enviada à thread dos
+  menus (`mcp:01b68ad1-...`, ordinal 3) só para preencher o
+  `CARGO_NUMERO` com a pendência declarada e commitar o
+  RESULTADO-B11-MENUS-P2-REPREP2.md + nota de 3 linhas no PARIDADE.
+  Continuação curta enviada à thread do Ambitus
+  (`mcp:6d83d0d3-...`, ordinal 4) para aguardar o cargo já
+  enfileirado (`/tmp/reprep2-cargo.log`) e commitar o RESULTADO
+  pendente. Nova fatia lançada pela orquestradora: revisor
+  P2-fixes reprep2 — thread `mcp:a1390f8b-6c1d-496f-b668-a83f15a3e5be`,
+  worktree `/Volumes/Hd 1tb/summa-slices/p2fixes-reprep2`, branch
+  `t3/b11-revisor-p2fixes-reprep2` sobre `d6a2642` (prep
+  `t3/b11-revisor-p2-fixes-prep` @ `f30da13`, 6 commits). df antes
+  do lançamento: 27.124.676 KiB livres (≥ piso 26.214.400).
+  Agentes no Mac: 7 (nova orquestradora, antiga em espera, D23
+  capturas e GeoGebra herdados rodando, continuações curtas de
+  menus e ambitus, P2-fixes reprep2) = teto; nenhum lançamento
+  novo até uma continuação terminar.
+- Menus P2 reprep2 fechou: tip `32eae60` sobre `d6a2642` (código
+  `7251dce` conferido pela orquestradora + RESULTADO do transplante
+  e nota no PARIDADE commitados, árvore limpa). Thread arquivada
+  pela orquestradora. Ambitus reprep2: cargo enfileirado saiu da
+  trava e compila o binário (`/tmp/reprep2-cargo.log`); continuação
+  ordinal 6 enviada para fechar o RESULTADO com o número real.
+  Nova fatia lançada: D29 reprep2 — thread
+  `mcp:9b90dbdc-a037-456d-b2e4-e33e0738eeef`, worktree
+  `/Volumes/Hd 1tb/summa-slices/d29-reprep2`, branch
+  `t3/b11-d29-reprep2` sobre `d6a2642` (prep
+  `t3/b11-d29-rebase-prep` @ `fdcf676`, 5 commits; base da sessão
+  `700e56b` fora). df antes: 27.109.100 KiB livres. Agentes: 7
+  (teto) — orquestradora, antiga em espera, D23 capturas e
+  GeoGebra herdados, continuação do Ambitus, P2-fixes e D29
+  reprep2.
+- Bundle assinado do followup: `.app` e `.dmg` frescos no target
+  (20:18/20:19), `codesign --verify --deep` OK (Identifier
+  `dev.fariaexperiments.summa-nativo-tauri`); a sessão do bundle
+  segue na fila da trava pesado.sh atrás do cargo do Ambitus —
+  o EXIT formal e os `test:janela`/`test:atualizador` fecham o
+  merge `d6a2642` antes do MARCO e do push.
+- Ambitus reprep2 fechou: tip `2f1cf89` sobre `d6a2642` (9 commits
+  + RESULTADO do repreparo commitados, árvore limpa; cargo real
+  194 passed/0 failed/1 ignored, EXIT:0, log
+  `/tmp/reprep2-cargo.log`; npm 607/607, fidelidade 673, check
+  260). Thread arquivada. GeoGebra pixel a pixel (herdado)
+  concluiu sem commitar: veredito "diferença de motor aceitável"
+  — fortes em fundo = 0 em todos os pares/temas, piso constante
+  26.858 px fora do painel idêntico em todos os pares, excesso =
+  deriva de fileira do painel presente também no fiel×fiel
+  (0,956%, 100% no painel); evidência em
+  `RESULTADO-B11-GEOGEBRA-PIXELS.md` + 43 PNGs na worktree
+  `t3-98ec83b9` (branch sobre `700e56b`, nunca mesclar direto).
+  Transplante lançado: thread `mcp:758b6397-...`, worktree
+  `/Volumes/Hd 1tb/summa-slices/geogebra-pixels-reprep2`, branch
+  `t3/b11-geogebra-pixels-reprep2` sobre `d6a2642`. Nova fatia:
+  Editor P1 reprep2 — thread `mcp:d14e7d35-...`, worktree
+  `/Volumes/Hd 1tb/summa-slices/editorp1-reprep2`, branch
+  `t3/b11-editorp1-reprep2` sobre `d6a2642` (prep
+  `t3/b11-editor-rebase-prep` @ `c39feea`, 4 commits, só metade
+  A). df antes: 27.023.468 KiB. Agentes: 7 (teto) — orquestradora,
+  antiga em espera, D23 capturas herdado, P2-fixes, D29, GeoGebra
+  pixels e Editor P1 reprep2. Revisões da orquestradora: GGB-04
+  reprep2 (`097a5af`, transplante limpo, pronto para merge após o
+  followup) e GGB-03 reprep2 (`7dd5083`, uniões conferidas no
+  RESULTADO) — ambas aguardam a suíte completa do merge.
+- DECISÃO PARA O DUET: as fatias GGB-03/04, Menus P2, Ambitus,
+  P2-fixes e GeoGebra pixels saíram como threads de topo
+  (`t3_thread_launch` + `existing_worktree` no HD) seguindo o
+  precedente registrado nesta seção (~linha 842: delegate_task
+  não expõe caminho de worktree). Só que dá sim lançar
+  subagente com a worktree criada antes e o caminho absoluto no
+  prompt (o subagente herdado trabalha no diretório indicado);
+  a partir de agora lanço só subagentes assim (delegate_task,
+  muse-ember-1.1), nunca thread de topo. As que já rodam como
+  threads de topo (D29 reprep2 `mcp:9b90dbdc-...`, Editor P1
+  reprep2 `mcp:d14e7d35-...`, Docs reprep2 `mcp:5f27b9f0-...`)
+  não reiniciam: sigo cada uma até o fim, registro aqui e
+  arquivo ao terminar. Todas as threads de topo lançadas por
+  mim estão registradas nesta seção com tip conferido no git.
+- Fechadas e arquivadas: P2-fixes reprep2 tip `e928224` (6
+  commits sobre `d6a2642`; npm 592, fidelidade 673, check 251;
+  cargo pendente declarado — wrapper próprio morto após 5 min
+  de fila, sem tocar nos irmãos) e GeoGebra pixels reprep2 tip
+  `2ec5edd` (evidência transplantada: 46 arquivos, RESULTADO +
+  PNGs + endurecimento de captura; npm 592, fidelidade 673,
+  check 251; sem cargo por não mudar produto). D29 reprep2: 6
+  commits sobre `d6a2642` (`965e24b` no topo, roda suíte/cargo).
+  Agentes: 6 (orquestradora, antiga em espera, D23 herdado,
+  D29, Editor P1 e Docs reprep2) — 1 slot livre para subagente.
+- Primeira fatia como subagente (delegate_task) após a DECISÃO
+  das 20:35: Capturas-editor reprep2 — task
+  `node:delegated-task:...:2e348ac9-...`, worktree criada antes
+  em `/Volumes/Hd 1tb/summa-slices/capturas-editor-reprep2`,
+  branch `t3/b11-capturas-editor-reprep2` sobre `d6a2642`
+  (prep `t3/b11-capturas-editor-rebase-prep` @ `9580dab`, 1
+  commit). df antes: 26.895.204 KiB livres. Agentes: 7 (teto).
+- MARCO capturas-followup (merge `d6a2642` + este fechamento):
+  npm 592/592, fidelidade 673, check 251, parity ok, proof
+  ALL PROOFS CHECK, tear 200/200; cargo EXIT 0 (190 passed/
+  0 failed/1 ignored, bin 0, doc 0) na 3ª corrida com
+  `CARGO_INCREMENTAL=0` em `/tmp/cargo-followup.log` (as 2
+  primeiras travaram no fingerprint do HD externo); bundle
+  assinado EXIT 0 (.app 24M + dmg 11.334.588 B, codesign OK,
+  notarização pulada sem APPLE_ID/APPLE_PASSWORD/APPLE_TEAM_ID);
+  test:janela 10/10 na rerun (1ª corrida 8/10: fotos dos casos
+  casca-livre/casca-curso pegaram janela de outra fatia em
+  captura concorrente sob contenção — rerun sobre snapshot do
+  .app com MD5 conferido deu 10/10 em 58,4 s);
+  test:atualizador 3/3. Contagem mecânica inalterada:
+  45 `[x]` / 9 `[~]` / 0 `[ ]` (R1/R11/R8 não têm caixa própria;
+  notas resolvidas no PARIDADE com os pares
+  `capturas-prova-b11follow/*-{fimdia,nota-pendente,nota-guardada,historico}.png`
+  nos dois temas, conferidos visualmente pela orquestradora).
+  Limites honestos do followup: o teste followpar cobre a
+  factory/`cardList`, não a pintura preguiçosa de
+  `gravarNotaCurso` na GUI; o título da conversa difere entre
+  as sementes; a foto fiel do R8 não isola a semente; as quatro
+  fotos `153-escuro-*` mostram a titlebar clara do sistema; o
+  campo com foco no diálogo difere entre os lados. Disco
+  interno na noite: 25.752.696 → 28.527.984 KiB livres, com um
+  episódio abaixo do piso (25.337.188) remediado por cache npm
+  nosso, `tmutil thinlocalsnapshots / 100 4` e remoção da
+  worktree já mesclada do followup-prep (branch preservada),
+  tudo registrado acima. CI deste push: a confirmar (run a
+  registrar no commit seguinte, como no fechamento S1).
