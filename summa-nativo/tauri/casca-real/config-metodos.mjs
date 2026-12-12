@@ -19,6 +19,17 @@ import {normalizarLayoutCarregado} from './estado-shim.mjs';
 const ID_LIVRE_METODOS = 'mesa-free';
 const IDIOMAS_METODOS = ['pt-BR', 'en'];
 
+/** Títulos do diálogo de executável por idioma da UI: os textos do
+ *  catálogo `settings.pickExecutable.*` (executable-host.cjs:50). Os
+ *  outros seletores desta fábrica (pasta, .xopp, primeira vez) abrem
+ *  SEM título na fiel — pickDirectory/showOpenDialog sem `title`
+ *  (first-run.cjs:134, boot-ipc-host.mts:110,117) —, por isso os
+ *  chamadores passam `''` e o Rust cai no título padrão do SO. */
+const TITULOS_EXECUTAVEL_METODOS = {
+  'pt-BR': {xournal: 'Escolher o Xournal++', opencode: 'Escolher o executável do OpenCode'},
+  en: {xournal: 'Choose Xournal++', opencode: 'Choose the OpenCode executable'},
+};
+
 /**
  * O PDF preferido de um painel (o `pickPdfs` fiel, simplificado ao usado):
  * o primeiro cujo caminho contém a preferência, senão o primeiro livre.
@@ -153,20 +164,26 @@ export function criarMetodosConfig(deps) {
   }
 
   /**
-   * O payload `language` resolvido (o `languageResolve` fiel): salvo
-   * normalizado manda; sem salvo vale o locale do sistema (R5 — antes o
-   * salvo cru passava e o virgem caía no idioma de boot fixo). Sem a
-   * dependência `idiomaSistema` (fakes antigos), o idioma de boot faz o
-   * papel de locale já resolvido pelo shim.
+   * O payload `language` fiel (language-host.cjs:43,49): a UI é resolvida
+   * (salvo normalizado manda; sem salvo vale o locale do sistema — R5),
+   * mas o tutor volta GUARDADO, inclusive `'follow'` — a faixa do
+   * renderer pinta "Acompanhar" dele; quem consome o idioma do tutor
+   * resolve follow→UI na ponta. Sem a dependência `idiomaSistema`
+   * (fakes antigos), o idioma de boot faz o papel de locale já
+   * resolvido pelo shim.
    * @param {Record<string, any>} estado
    */
   function idiomaResolvido(estado) {
     const salvo = idiomaSalvoNormalizado(estado.uiLanguage);
     const sistema = typeof deps.idiomaSistema === 'function' ? deps.idiomaSistema() : deps.idiomaAtual();
     const ui = resolverIdiomaUi(salvo, sistema);
-    const tutorSalvo = normalizarIdiomaTutor(estado.tutorLanguage);
-    return {ui, tutor: tutorSalvo === 'follow' ? ui : tutorSalvo, chosen: !!salvo};
+    return {ui, tutor: normalizarIdiomaTutor(estado.tutorLanguage), chosen: salvo !== ''};
   }
+
+  /** Título do seletor de executável no idioma resolvido da UI (o
+   *  `t('settings.pickExecutable.*')` fiel, executable-host.cjs:50). */
+  const tituloDoExecutavel = (/** @type {'xournal' | 'opencode'} */ tipo) =>
+    TITULOS_EXECUTAVEL_METODOS[idiomaResolvido(deps.lerEstado()).ui][tipo];
 
   /** Monta os dados iniciais da config real (B.6) ou cai no legado injetado. */
   async function construirDadosIniciais() {
@@ -325,11 +342,14 @@ export function criarMetodosConfig(deps) {
     const registro = payload && typeof payload === 'object' && !Array.isArray(payload)
       ? /** @type {Record<string, any>} */ (payload)
       : {};
+    /* Os textos fiéis de language-host.cjs:61,64 (valor recebido em
+       JSON + formatos esperados) — o renderer mostra a mensagem como
+       ela vem do host. */
     if (registro.ui !== undefined && !IDIOMAS_METODOS.includes(registro.ui)) {
-      throw new Error(`Idioma da interface desconhecido: ${String(registro.ui)}. Use pt-BR ou en.`);
+      throw new Error(`Idioma da interface ${JSON.stringify(registro.ui)} desconhecido; esperado "pt-BR" ou "en".`);
     }
     if (registro.tutor !== undefined && registro.tutor !== 'follow' && !IDIOMAS_METODOS.includes(registro.tutor)) {
-      throw new Error(`Idioma do tutor desconhecido: ${String(registro.tutor)}. Use pt-BR, en ou follow.`);
+      throw new Error(`Idioma do tutor ${JSON.stringify(registro.tutor)} desconhecido; esperado "follow", "pt-BR" ou "en".`);
     }
   }
 
@@ -377,20 +397,22 @@ export function criarMetodosConfig(deps) {
         patch.uiLanguage = registro.ui;
         deps.definirIdioma(registro.ui);
       }
-      if (registro.tutor) patch.tutorLanguage = registro.tutor;
+      if (registro.tutor !== undefined) patch.tutorLanguage = registro.tutor;
       await deps.aplicarEstado(patch);
       const resolvido = idiomaResolvido(deps.lerEstado());
       deps.registrarReal('languageSet', `${resolvido.ui}/${resolvido.tutor}`);
       /* R5: espelha o `onChange: () => buildMenu()` fiel (desk/main.cjs:330):
          trocar o idioma retraduz o menu nativo na hora, sem reboot nem save. */
       if (typeof deps.aoTrocarIdioma === 'function') deps.aoTrocarIdioma(resolvido);
-      return {ui: resolvido.ui, tutor: resolvido.tutor};
+      return {ui: resolvido.ui, tutor: resolvido.tutor, chosen: resolvido.chosen};
     },
     languageRelink: async () => {
       deps.registrarReal('languageRelink', deps.tutorLigado() ? 'tutor ligado' : 'tutor desligado');
       if (!deps.tutorLigado()) return {relinked: false};
       const resposta = /** @type {any} */ (await deps.relinkTutor());
-      return {relinked: resposta?.relinked === true, ...(resposta?.busy ? {reason: 'busy'} : {})};
+      /* O campo fiel é `busy` (o renderer copia lê `outcome.busy` para
+         avisar sem derrubar o turno); `reason` nunca era lido. */
+      return {relinked: resposta?.relinked === true, ...(resposta?.busy ? {busy: true} : {})};
     },
     layoutPresetsGet: async () => {
       deps.registrarReal('layoutPresetsGet', '');
@@ -454,13 +476,15 @@ export function criarMetodosConfig(deps) {
       return alvo;
     },
     firstRunPickDataFolder: async () => {
-      const caminho = await invocarEscolha('pasta', 'Escolher pasta de dados');
+      /* Fiel sem título: pickDirectory() de first-run.cjs:134. */
+      const caminho = await invocarEscolha('pasta', '');
       if (caminho) pastasEntregues.add(caminho);
       deps.registrarReal('firstRunPickDataFolder', caminho || 'cancelado');
       return caminho;
     },
     firstRunResolvePickedFolder: async () => {
-      const caminho = await invocarEscolha('pasta', 'Escolher pasta da matéria');
+      /* Fiel sem título: o mesmo pickDirectory() (first-run.cjs:156). */
+      const caminho = await invocarEscolha('pasta', '');
       if (!caminho) return null;
       deps.registrarReal('firstRunResolvePickedFolder', caminho);
       return deps.invoke('casca_primeira_resolver', {paths: [caminho]});
@@ -472,12 +496,14 @@ export function criarMetodosConfig(deps) {
       return deps.invoke('casca_primeira_resolver', {paths: caminhos});
     },
     pickFolder: async () => {
-      const caminho = await invocarEscolha('pasta', 'Escolher pasta');
+      /* Fiel sem título: showOpenDialog sem `title` (boot-ipc-host.mts:110). */
+      const caminho = await invocarEscolha('pasta', '');
       deps.registrarReal('pickFolder', caminho || 'cancelado');
       return caminho;
     },
     pickXopp: async () => {
-      const caminho = await invocarEscolha('xopp', 'Escolher arquivo do Xournal++');
+      /* Fiel sem título, só com o filtro .xopp (boot-ipc-host.mts:117). */
+      const caminho = await invocarEscolha('xopp', '');
       deps.registrarReal('pickXopp', caminho || 'cancelado');
       /* B.11 fatia 13 (B4): a escolha autoriza no ato, como o
          `authorizeXopp(pick result)` fiel; o caminho volta de qualquer
@@ -489,7 +515,7 @@ export function criarMetodosConfig(deps) {
       if (tipo !== 'xournal' && tipo !== 'opencode') {
         throw new Error(`Tipo de executável desconhecido: ${String(tipo)}. Use xournal ou opencode.`);
       }
-      const caminho = await invocarEscolha('executavel', tipo === 'xournal' ? 'Escolher o Xournal++' : 'Escolher o executável do OpenCode');
+      const caminho = await invocarEscolha('executavel', tituloDoExecutavel(tipo));
       if (caminho) {
         const campo = tipo === 'xournal' ? 'xournalPath' : 'opencodePath';
         if (!executaveisEntregues.has(campo)) executaveisEntregues.set(campo, new Set());

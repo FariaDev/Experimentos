@@ -46,6 +46,14 @@ resto 58).
   o par do porte mesmo-tamanho segue pendente (rebuild de bundle fora da
   fatia R5; dono: fatia de capturas/sonda GUI da B.11, com a região
   `-R150,28,500,240` e os bounds 1191×763 já fixados no roteiro).
+  B.11 i18n P1 (`tauri/RESULTADO-B11-I18N-P1.md`): o payload do idioma
+  devolve o tutor guardado (`follow` incluso, a faixa pinta
+  "Acompanhar") com `chosen`, a troca do idioma do tutor religa a ponte
+  ociosa de verdade (ocupada avisa `busy`), os títulos dos diálogos de
+  arquivo vêm do catálogo ou não existem (default do SO) e as
+  confirmações de chave usam `freeModels.*Native.*` + Cancelar
+  localizado — provados por `tests/casca-b11-i18n-p1.test.mjs` nos dois
+  idiomas.
 - [~] Geometria de janela do SO (B.9): posição/tamanho/restauração
   fiéis provados no macOS (semeado = aberto); decisão fina de
   monitor (interno/externo, sonda `CGDisplayIsBuiltin`) e overlay

@@ -22,7 +22,8 @@ import {normalizeAttempt, normalizeAttemptStatus, providerView} from './src/open
  *   lerEstado: () => Record<string, any>,
  *   aplicarEstado: (patch: Record<string, unknown>) => Promise<void>,
  *   relinkTutor: () => Promise<{relinked: boolean, busy?: boolean}>,
- *   confirmar: (pedido: {titulo: string, mensagem: string, confirmar: string}) => Promise<boolean>,
+ *   confirmar: (pedido: {titulo: string, mensagem: string, confirmar: string, cancelar?: string}) => Promise<boolean>,
+ *   idioma?: () => string,
  *   binarioConfigurado: () => string,
  *   modeloCorrenteTutor?: () => Promise<string>,
  * }} DepsProvedores
@@ -30,6 +31,24 @@ import {normalizeAttempt, normalizeAttemptStatus, providerView} from './src/open
 
 const URL_CONSOLE_PROVEDORES = 'https://opencode.ai/auth';
 const URL_MODELOS_ZEN = 'https://opencode.ai/inference/v1/models';
+/** Os textos das confirmações nativas de chave: o catálogo 1.5.3
+ *  `freeModels.removeNative.*` / `freeModels.useFileNative.*` +
+ *  `common.cancel`, nos dois idiomas (confirm-native.mts:12-39 monta o
+ *  pedido fiel a partir deles). A máscara do detalhe da remoção é a
+ *  fixa do host fiel (`••••••••`, opencode-host.cjs:236). */
+const TEXTOS_CONFIRMACAO_CHAVE_PROVEDORES = {
+  'pt-BR': {
+    remover: {titulo: 'Remover a chave do OpenCode?', detalhe: 'A chave •••••••• sai do cofre da Summa e o modelo padrão volta ao grátis.', confirmar: 'Remover chave'},
+    usarArquivo: {titulo: 'Usar a chave do arquivo do OpenCode?', detalheComArquivo: (/** @type {string} */ arquivo) => `A Summa vai ler ${arquivo} e guardar a chave dele no cofre.`, confirmar: 'Usar esta chave'},
+    cancelar: 'Cancelar',
+  },
+  en: {
+    remover: {titulo: 'Remove the OpenCode key?', detalhe: 'The •••••••• key leaves Summa\'s vault and the default model goes back to free.', confirmar: 'Remove key'},
+    usarArquivo: {titulo: 'Use the key from the OpenCode file?', detalheComArquivo: (/** @type {string} */ arquivo) => `Summa will read ${arquivo} and store its key in the vault.`, confirmar: 'Use this key'},
+    cancelar: 'Cancel',
+  },
+};
+
 const MENSAGENS_DESFECHO = {
   ok: 'freeModels.test.ok',
   invalid: 'freeModels.test.invalid',
@@ -99,6 +118,36 @@ export function criarMetodosProvedores(deps) {
   let binarioDetectadoCache = null;
 
   const {invoke, registrarReal, tutorLigado, tutorHttp} = deps;
+
+  /** Os textos de confirmação no idioma resolvido da UI (sem a
+   *  dependência, o pt-BR dos fakes antigos). */
+  const textosDeChave = () => TEXTOS_CONFIRMACAO_CHAVE_PROVEDORES[deps.idioma?.() === 'en' ? 'en' : 'pt-BR'];
+
+  /* Um diálogo de chave por vez (confirmKeyAberto fiel,
+     opencode-host.cjs:86-89): a segunda pede e volta cancelada sem
+     abrir outro diálogo por cima do primeiro. */
+  let confirmacaoDeChaveAberta = false;
+
+  /**
+   * @param {{titulo: string, mensagem: string, confirmar: string}} pedido os textos do catálogo, já no idioma da UI
+   * @returns {Promise<boolean>}
+   */
+  async function confirmarChaveNativa(pedido) {
+    if (confirmacaoDeChaveAberta) return false;
+    confirmacaoDeChaveAberta = true;
+    try {
+      return await deps.confirmar({...pedido, cancelar: textosDeChave().cancelar});
+    } finally {
+      confirmacaoDeChaveAberta = false;
+    }
+  }
+
+  /** A máscara guardada agora, ou null sem chave (o `peek` fiel sem o
+   *  segredo: aqui só a máscara sai do Rust). @returns {Promise<string | null>} */
+  async function mascaraGuardadaAgora() {
+    const cofre = /** @type {any} */ (await invoke('casca_cofre_status').catch(() => null));
+    return cofre?.saved === true ? String(cofre.masked || '') : null;
+  }
 
   /**
    * O binário anunciado: a configuração guardada, o do tutor fake ou o
@@ -252,12 +301,20 @@ export function criarMetodosProvedores(deps) {
     },
     opencodeKeyRemove: async () => {
       registrarReal('opencodeKeyRemove', 'confirmação nativa antes de apagar');
-      const confirmado = await deps.confirmar({
-        titulo: 'Remover a chave do Zen',
-        mensagem: 'A chave guardada (••••••••) será apagada deste computador. Remover?',
-        confirmar: 'Remover',
+      const textos = textosDeChave().remover;
+      /* A rechecagem fiel (opencode-host.cjs:236-252): a máscara lida
+         antes do diálogo é conferida depois dele; trocou, cancela —
+         a confirmação antiga nunca apaga a chave nova. */
+      const mascaraMostrada = await mascaraGuardadaAgora();
+      const confirmado = await confirmarChaveNativa({
+        titulo: textos.titulo,
+        mensagem: textos.detalhe,
+        confirmar: textos.confirmar,
       });
       if (!confirmado) return {ok: false, outcome: 'cancelled', message: MENSAGENS_DESFECHO.cancelled};
+      if (await mascaraGuardadaAgora() !== mascaraMostrada) {
+        return {ok: false, outcome: 'cancelled', message: MENSAGENS_DESFECHO.cancelled};
+      }
       const apagou = await invoke('casca_cofre_apagar').catch(() => false);
       candidata = '';
       await deps.aplicarEstado({opencodeModel: ''});
@@ -294,10 +351,11 @@ export function criarMetodosProvedores(deps) {
     opencodeAuthFileUse: async () => {
       registrarReal('opencodeAuthFileUse', 'auth.json do OpenCode (confirmação nativa)');
       const info = /** @type {any} */ (await invoke('casca_auth_info').catch(() => ({display: '~/.local/share/opencode/auth.json'})));
-      const confirmado = await deps.confirmar({
-        titulo: 'Usar a chave do auth.json',
-        mensagem: `A chave será lida de ${String(info.display || '')} e guardada no cofre. Continuar?`,
-        confirmar: 'Usar a chave',
+      const textos = textosDeChave().usarArquivo;
+      const confirmado = await confirmarChaveNativa({
+        titulo: textos.titulo,
+        mensagem: textos.detalheComArquivo(String(info.display || '')),
+        confirmar: textos.confirmar,
       });
       if (!confirmado) return {ok: false, outcome: 'cancelled', message: MENSAGENS_DESFECHO.cancelled};
       /** @type {any} */

@@ -86,25 +86,25 @@ function montarFabricaR5(opts) {
 
 test('R5 fábrica: virgem resolve do sistema nos dois locales', async () => {
   const en = montarFabricaR5({sistema: 'en-US'});
-  assert.deepEqual(await en.metodos.languageGet(), {ui: 'en', tutor: 'en', chosen: false});
+  assert.deepEqual(await en.metodos.languageGet(), {ui: 'en', tutor: 'follow', chosen: false});
   const pt = montarFabricaR5({sistema: 'pt-BR'});
-  assert.deepEqual(await pt.metodos.languageGet(), {ui: 'pt-BR', tutor: 'pt-BR', chosen: false});
+  assert.deepEqual(await pt.metodos.languageGet(), {ui: 'pt-BR', tutor: 'follow', chosen: false});
 });
 
 test('R5 fábrica: salvo vence o sistema; salvo inválido cai no sistema', async () => {
   const salvoEn = montarFabricaR5({sistema: 'pt-BR', estado: {uiLanguage: 'en'}});
-  assert.deepEqual(await salvoEn.metodos.languageGet(), {ui: 'en', tutor: 'en', chosen: true});
+  assert.deepEqual(await salvoEn.metodos.languageGet(), {ui: 'en', tutor: 'follow', chosen: true});
   const salvoFr = montarFabricaR5({sistema: 'en-US', estado: {uiLanguage: 'fr', tutorLanguage: 'lixo'}});
-  assert.deepEqual(await salvoFr.metodos.languageGet(), {ui: 'en', tutor: 'en', chosen: false});
+  assert.deepEqual(await salvoFr.metodos.languageGet(), {ui: 'en', tutor: 'follow', chosen: false});
 });
 
 test('R5 fábrica: languageSet dispara aoTrocarIdioma (retraduz o menu)', async () => {
   const f = montarFabricaR5({sistema: 'pt-BR'});
-  assert.deepEqual(await f.metodos.languageSet({ui: 'en'}), {ui: 'en', tutor: 'en'});
-  assert.deepEqual(f.trocas, [{ui: 'en', tutor: 'en', chosen: true}]);
-  assert.deepEqual(await f.metodos.languageSet({tutor: 'pt-BR'}), {ui: 'en', tutor: 'pt-BR'});
+  assert.deepEqual(await f.metodos.languageSet({ui: 'en'}), {ui: 'en', tutor: 'follow', chosen: true});
+  assert.deepEqual(f.trocas, [{ui: 'en', tutor: 'follow', chosen: true}]);
+  assert.deepEqual(await f.metodos.languageSet({tutor: 'pt-BR'}), {ui: 'en', tutor: 'pt-BR', chosen: true});
   assert.equal(f.trocas.length, 2);
-  await assert.rejects(() => f.metodos.languageSet({ui: 'fr'}), /pt-BR ou en/);
+  await assert.rejects(() => f.metodos.languageSet({ui: 'fr'}), /"pt-BR" ou "en"/);
   assert.equal(f.trocas.length, 2, 'set inválido não retraduz menu nenhum');
 });
 
@@ -169,14 +169,14 @@ const ROTULOS_PT_ESPERADOS = {
 
 test('R5 shim-boot: virgem sem ?lang= em sistema en-US nasce em en (menu EN)', async () => {
   await esperarAteR5(() => pedidosMenuR5().length >= 1, 'menu de boot');
-  assert.deepEqual(await deskR5.languageGet(), {ui: 'en', tutor: 'en', chosen: false});
+  assert.deepEqual(await deskR5.languageGet(), {ui: 'en', tutor: 'follow', chosen: false});
   assert.deepEqual(pedidosMenuR5()[0].rotulos, ROTULOS_EN_ESPERADOS);
 });
 
 test('R5 shim-boot: languageSet retraduz o menu nativo sem reboot', async () => {
   const antes = pedidosMenuR5().length;
-  assert.deepEqual(await deskR5.languageSet({ui: 'pt-BR'}), {ui: 'pt-BR', tutor: 'pt-BR'});
+  assert.deepEqual(await deskR5.languageSet({ui: 'pt-BR'}), {ui: 'pt-BR', tutor: 'follow', chosen: true});
   await esperarAteR5(() => pedidosMenuR5().length > antes, 'menu retraduzido');
   assert.deepEqual(pedidosMenuR5().at(-1).rotulos, ROTULOS_PT_ESPERADOS);
-  assert.deepEqual(await deskR5.languageGet(), {ui: 'pt-BR', tutor: 'pt-BR', chosen: true});
+  assert.deepEqual(await deskR5.languageGet(), {ui: 'pt-BR', tutor: 'follow', chosen: true});
 });
