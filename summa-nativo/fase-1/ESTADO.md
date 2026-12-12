@@ -1672,6 +1672,22 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   depois: 37.252.284 KiB) e o bundle passou
   exit=0 na re-execução. Paridade (contar-paridade):
   43 [x] / 9 [~] / 0 [ ].
+- Merge B.11 menus/conferir (95fa77b, fatia
+  ce6b2e2): P0-1 Windows habilitado + atalho
+  global Ctrl+Shift+C pelo plugin oficial,
+  P1-1 flag `desk.conferir` no menu e no global,
+  P1-4 disparo só para a janela principal e
+  P1-7 rótulo reconstruído na escolha. Conflito
+  único no `casca.html` gerado (resolvido
+  --ours + regeneração); shim-boot/lib.rs/
+  PARIDADE/Cargo auto-mesclados sem conflito;
+  `casca-real/src/` intocado. Suíte do
+  orquestrador verde (logs /tmp/mc-suite.log e
+  /tmp/mc-cargo.log): npm 505/505, fidelidade
+  673, check 222, parity/proof/tear ok, cargo
+  146/0/1, bundle, janela 10/10, atualizador
+  3/3. Paridade (contar-paridade): 43 [x] /
+  9 [~] / 0 [ ].
 - Fila de merge atualizada: isolamento (feita) →
   R8-followup → R12 → menus/conferir → i18n P1 →
   R16 → R3 → R12-followup → R4-nº2 → R4-nº6 →
