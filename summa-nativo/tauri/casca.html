@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2icSkmQ9fp3zM1r/oo4WDrA12itwcVYtPzXqWXoftHQ=' 'wasm-unsafe-eval' 'sha256-2icSkmQ9fp3zM1r/oo4WDrA12itwcVYtPzXqWXoftHQ=' 'sha256-2icSkmQ9fp3zM1r/oo4WDrA12itwcVYtPzXqWXoftHQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-WsR3Jm1mt2S+kNTIwV3SuBSw0ByMoObwE6dOnpPZ5Ow=' 'wasm-unsafe-eval' 'sha256-WsR3Jm1mt2S+kNTIwV3SuBSw0ByMoObwE6dOnpPZ5Ow=' 'sha256-WsR3Jm1mt2S+kNTIwV3SuBSw0ByMoObwE6dOnpPZ5Ow='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -18846,6 +18846,61 @@ function criarMetodosMidia({invoke, registrarReal, dirCasca, idioma = () => 'pt-
   };
 }
 
+/* Barra do menu com Alt no Windows/Linux (B.11 N36), porte do
+   `autoHideMenuBar` da 1.5.3 (`desk-menu.cjs:122` + `main.cjs:181`):
+   no Electron a barra nascia escondida fora do macOS e o Alt alternava
+   mostrar/esconder, com os accelerators valendo com ela escondida. O
+   Tauri não entrega teclado ao Rust (`WindowEvent` sem variante de
+   tecla), então quem escuta o Alt é este `keydown` do webview e quem
+   decide e aplica é o comando `casca_menu_alternar` do Rust (função
+   pura `proximo_menu_visivel` em `src-tauri/src/menu.rs`). Aqui só o
+   recorte do evento: tecla Alt sem repetição (segurar o Alt não fica
+   piscando a barra); qualquer outra tecla nem chega ao comando. */
+
+const TECLA_MENU_ALT = 'Alt';
+
+/**
+ * Diz se o evento de teclado é o Alt solto (sem repetição de segurar).
+ * @param {unknown} evento o KeyboardEvent (ou falso equivalente)
+ * @returns {boolean}
+ * @example ehAltSemRepetir({key: 'Alt', repeat: false}) // true
+ */
+function ehAltSemRepetir(evento) {
+  if (!evento || typeof evento !== 'object') return false;
+  const teclado = /** @type {{key?: unknown, repeat?: unknown}} */ (evento);
+  return teclado.key === TECLA_MENU_ALT && teclado.repeat !== true;
+}
+
+/**
+ * Liga o `keydown` do Alt ao comando do Rust. Sem
+ * `addEventListener` no alvo (teste Node, contexto mínimo), vira stub
+ * nomeado como o resto do shim — nunca silêncio, nunca exceção no boot.
+ * @param {{
+ *   invocar: (comando: string, args: Record<string, unknown>) => Promise<any>,
+ *   alvo: {addEventListener?: unknown} | null | undefined,
+ *   registrarReal?: (nome: string, detalhe: unknown) => void,
+ *   registrarChamada?: (nome: string, detalhe: unknown) => void,
+ * }} deps
+ * @returns {boolean} true quando a escuta foi registrada
+ * @example instalarMenuAlt({invocar: invoke, alvo: window, registrarReal});
+ */
+function instalarMenuAlt(deps) {
+  const alvo = deps.alvo;
+  if (!alvo || typeof alvo.addEventListener !== 'function') {
+    deps.registrarChamada?.('menuAlt', 'STUB sem addEventListener: Alt sem escuta até o boot no webview');
+    return false;
+  }
+  /** @param {{key?: unknown, repeat?: unknown}} evento */
+  const tratarKeydownMenuAlt = (evento) => {
+    if (!ehAltSemRepetir(evento)) return;
+    void deps.invocar('casca_menu_alternar', {tecla: TECLA_MENU_ALT})
+      .then((visivel) => deps.registrarReal?.('menuAlt', `visivel=${visivel}`))
+      .catch((erro) => deps.registrarChamada?.('menuAlt', `falha ao alternar o menu com Alt: ${erro}`));
+  };
+  alvo.addEventListener('keydown', tratarKeydownMenuAlt);
+  return true;
+}
+
 /* Shim de boot (B.1) + leitor real (B.2) + tutor fake (B.3) + Conferir (B.5): cobre o boot
    da casca, o subconjunto desk.* do leitor de PDF (readPDF, openPDF,
    pdfPageLabelsGet/Save, courseLibrary) e, só com SUMMA_NATIVO_TUTOR_FAKE=1,
@@ -18876,6 +18931,8 @@ const invoke = (comando, args) => window.__TAURI_INTERNALS__.invoke(comando, arg
 /* R3 (revisão geral B.11): backup/share do estudo — os 16 métodos
    desk.* em backup-shim.mjs + backup-metodos-shim.mjs sobre os comandos
    Rust confinados de cópia, git e pacote. */
+/* B.11 N36: o Alt que alterna a barra do menu fora do macOS (o shim só
+   escuta o keydown; quem decide/aplica é o Rust, casca_menu_alternar). */
 
 const parametros = new URLSearchParams(location.search);
 /* R5 (idioma virgem): sem idioma salvo, a fiel resolve do locale do sistema
@@ -22422,6 +22479,9 @@ escutarEventoTauri('casca-pdf-soltado', (carga) => { void tratarPdfSoltado(carga
 /* Menu nativo inicial já sincronizado no boot (o Rust instalou o padrão;
    aqui entram mapa vazio, rótulos do idioma e a flag da config). */
 void sincronizarMenuNativo();
+/* B.11 N36: Alt alterna a barra do menu no Windows/Linux (a decisão e o
+   hide/show moram no Rust; aqui só o keydown sem repetição). */
+instalarMenuAlt({invocar: invoke, alvo: window, registrarReal, registrarChamada});
 /* B.10: com `SUMMA_NATIVO_CASCA_ROLAR=1`, o harness dirige o scroll real
    do leitor a partir daqui (o destino B.2 nº 7, lado testes). */
 void dirigirRolagemCasca();

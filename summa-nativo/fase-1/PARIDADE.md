@@ -83,6 +83,12 @@ resto 58).
   suíte completa verde na árvore mesclada (npm 551/551, cargo 166/0/1);
   os limites acima seguem com os donos deles (título/barra no item
   próprio; accelerator no mapa B.9 deste item).
+  N36 (menu Alt, `tauri/RESULTADO-B11-N36-ALT.md`): no Windows/Linux a
+  barra do menu agora nasce escondida e alterna com Alt, como o
+  `autoHideMenuBar` da 1.5.3 (decisão pura + `hide_menu`/`show_menu` no
+  Rust, `keydown` do shim); o par de GUI Win/Linux **não** foi fotografado
+  — o comportamento visual segue `[~]` com dono verificação final
+  Win/Linux (GUI), sem mudar a caixa deste item.
 - [~] Geometria de janela do SO (B.9): posição/tamanho/restauração
   fiéis provados no macOS (semeado = aberto); decisão fina de
   monitor (interno/externo, sonda `CGDisplayIsBuiltin`) e overlay

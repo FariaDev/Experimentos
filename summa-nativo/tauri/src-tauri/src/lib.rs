@@ -1409,6 +1409,7 @@ pub fn run() {
             estudo::ler_xopp,
             estudo::casca_caderno_exportar,
             menu::casca_menu_atualizar,
+            menu::casca_menu_alternar,
             barra_titulo::casca_barra_modo,
             barra_titulo::casca_barra_overlay,
             barra_titulo::casca_barra_menu,

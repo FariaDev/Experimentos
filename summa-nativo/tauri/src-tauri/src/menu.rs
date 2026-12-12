@@ -3,9 +3,19 @@
 //! de atalhos (o mapa `menu` do `setKeymap` do renderer). Cada item custom
 //! emite o mesmo evento que o `webContents.send` fiel emitia, e o shim liga
 //! esses eventos aos `onMenu*` que o renderer copiado escuta.
+//!
+//! B.11 N36: no Windows e no Linux a barra do menu nasce escondida e a tecla
+//! Alt alterna mostrar/esconder, como o `autoHideMenuBar` do Electron
+//! (`mainWindowMenuBar` fiel em `desk-menu.cjs:122`). O Tauri não entrega
+//! teclado ao Rust (`WindowEvent` sem variante de tecla), então o shim
+//! escuta o `keydown` no webview e chama `casca_menu_alternar`; a decisão é
+//! a função pura [`proximo_menu_visivel`] e a aplicação é
+//! `hide_menu`/`show_menu` da janela chamadora. No macOS o menu fica sempre
+//! visível (e as três funções do Tauri são no-op lá).
 
 use serde::Deserialize;
 use std::collections::HashMap;
+use std::sync::Mutex;
 
 /// Padrões dos accelerators que existem no menu nativo (o `MENU_ACCEL` fiel).
 pub const ACCEL_PADRAO: [(&str, Option<&str>); 7] = [
@@ -86,6 +96,101 @@ pub fn normalizar_mapa_menu(
         }
     }
     limpo
+}
+
+/// Diz se o menu nasce escondido nesta plataforma (o
+/// `mainWindowMenuBar` fiel, `desk-menu.cjs:122`: `autoHideMenuBar` fora
+/// do macOS). Aceita os nomes do `process.platform` fiel (`win32`,
+/// `linux`, `darwin`) e os do `std::env::consts::OS` do Tauri
+/// (`windows`, `linux`, `macos`).
+pub fn menu_nasce_escondido(plataforma: &str) -> bool {
+    !matches!(plataforma, "macos" | "darwin")
+}
+
+/// O próximo estado visível do menu (B.11 N36), pura: no macOS o menu é
+/// sempre visível; fora dele, só a tecla `Alt` alterna — qualquer outra
+/// tecla mantém o estado atual.
+pub fn proximo_menu_visivel(visivel_atual: bool, tecla: &str, plataforma: &str) -> bool {
+    if !menu_nasce_escondido(plataforma) {
+        return true;
+    }
+    if tecla == "Alt" {
+        !visivel_atual
+    } else {
+        visivel_atual
+    }
+}
+
+/// A visibilidade desejada do menu por janela (o estado que o
+/// `autoHideMenuBar` guardava no SO no Electron). Janela sem registro
+/// vale o nascimento da plataforma: escondida no Windows/Linux, visível
+/// no macOS.
+static MENU_VISIVEL: Mutex<Option<HashMap<String, bool>>> = Mutex::new(None);
+
+fn visivel_guardado(rotulo: &str) -> bool {
+    let mapa = MENU_VISIVEL.lock().unwrap_or_else(|e| e.into_inner());
+    mapa.as_ref()
+        .and_then(|m| m.get(rotulo))
+        .copied()
+        .unwrap_or_else(|| !menu_nasce_escondido(std::env::consts::OS))
+}
+
+fn guardar_visivel(rotulo: &str, visivel: bool) {
+    let mut mapa = MENU_VISIVEL.lock().unwrap_or_else(|e| e.into_inner());
+    mapa.get_or_insert_with(HashMap::new)
+        .insert(rotulo.to_string(), visivel);
+}
+
+/// Aplica a visibilidade guardada à janela (esconder no Windows/Linux
+/// quando ela nasce ou foi escondida pelo Alt; no macOS é no-op do
+/// Tauri e a guarda já devolve visível). Chamado ao instalar o menu
+/// para a barra renascer escondida a cada remontagem.
+fn aplicar_visibilidade_guardada(janela: &tauri::WebviewWindow) {
+    if visivel_guardado(janela.label()) {
+        return;
+    }
+    match janela.hide_menu() {
+        Ok(()) => eprintln!("[casca-menu] barra escondida janela={}", janela.label()),
+        Err(erro) => eprintln!(
+            "[casca-menu] esconder a barra recusado janela={}: {erro}",
+            janela.label()
+        ),
+    }
+}
+
+/// Alterna a barra do menu com a tecla Alt (chamado pelo shim a cada
+/// `keydown` de Alt sem repetição). Devolve a visibilidade resultante;
+/// tecla que não alterna devolve o estado atual sem tocar a janela.
+#[tauri::command]
+pub fn casca_menu_alternar(
+    janela: tauri::WebviewWindow,
+    tecla: String,
+) -> Result<bool, String> {
+    if tecla.trim().is_empty() {
+        return Err(format!(
+            "casca_menu_alternar: recebido tecla {tecla:?}; esperado nome de tecla não vazio (ex.: \"Alt\")."
+        ));
+    }
+    let rotulo = janela.label().to_string();
+    let atual = visivel_guardado(&rotulo);
+    let proximo = proximo_menu_visivel(atual, &tecla, std::env::consts::OS);
+    if proximo == atual {
+        return Ok(atual);
+    }
+    let aplicada = if proximo {
+        janela.show_menu()
+    } else {
+        janela.hide_menu()
+    };
+    aplicada.map_err(|erro| {
+        format!(
+            "casca_menu_alternar: recebido tecla {tecla:?} na janela {rotulo}; esperado menu {}: {erro}",
+            if proximo { "visível" } else { "escondido" }
+        )
+    })?;
+    guardar_visivel(&rotulo, proximo);
+    eprintln!("[casca-menu] alternado tecla={tecla} janela={rotulo} visivel={proximo}");
+    Ok(proximo)
 }
 
 /// O pedido do shim ao montar o menu: mapa de accelerators, rótulos já no
@@ -224,6 +329,13 @@ fn instalar_menu_interno(
 
     let menu = Menu::with_items(app, &itens_menu)?;
     app.set_menu(menu)?;
+    /* B.11 N36: remontar o menu pode repintar a barra; a janela
+       principal renasce com a visibilidade guardada (escondida no
+       Windows/Linux até o Alt mostrar). */
+    use tauri::Manager;
+    if let Some(principal) = app.get_webview_window("principal") {
+        aplicar_visibilidade_guardada(&principal);
+    }
     Ok(aplicados)
 }
 
@@ -323,6 +435,52 @@ mod testes_menu {
             if let Some(a) = accel {
                 assert!(accelerator_valido(a), "{id}: {a}");
             }
+        }
+    }
+
+    #[test]
+    fn menu_alt_nasce_escondido_no_windows_e_linux_e_visivel_no_macos() {
+        // Espelho do `mainWindowMenuBar` fiel (`desk-menu.test.mjs:94`).
+        assert!(menu_nasce_escondido("win32"));
+        assert!(menu_nasce_escondido("windows"));
+        assert!(menu_nasce_escondido("linux"));
+        assert!(!menu_nasce_escondido("darwin"));
+        assert!(!menu_nasce_escondido("macos"));
+        for plataforma in ["win32", "windows", "linux"] {
+            let nasce = !menu_nasce_escondido(plataforma);
+            assert!(!nasce, "{plataforma}: o menu nasce escondido");
+        }
+    }
+
+    #[test]
+    fn menu_alt_alterna_so_com_alt_e_o_macos_nunca_esconde() {
+        for plataforma in ["win32", "windows", "linux"] {
+            // Nasce escondido; Alt mostra; Alt de novo esconde.
+            let mut visivel = !menu_nasce_escondido(plataforma);
+            assert!(!visivel, "{plataforma}: nasce escondido");
+            visivel = proximo_menu_visivel(visivel, "Alt", plataforma);
+            assert!(visivel, "{plataforma}: Alt mostra");
+            visivel = proximo_menu_visivel(visivel, "Alt", plataforma);
+            assert!(!visivel, "{plataforma}: Alt de novo esconde");
+            // Outras teclas não alternam, nos dois estados.
+            for tecla in ["a", "F5", "Escape", "Enter", "alt", "AltGraph"] {
+                assert_eq!(
+                    proximo_menu_visivel(true, tecla, plataforma),
+                    true,
+                    "{plataforma}: {tecla} não esconde quem está visível"
+                );
+                assert_eq!(
+                    proximo_menu_visivel(false, tecla, plataforma),
+                    false,
+                    "{plataforma}: {tecla} não mostra quem está escondido"
+                );
+            }
+        }
+        // macOS: sempre visível, com Alt ou sem ele, de qualquer estado.
+        for plataforma in ["darwin", "macos"] {
+            assert!(proximo_menu_visivel(true, "Alt", plataforma), "{plataforma}");
+            assert!(proximo_menu_visivel(false, "Alt", plataforma), "{plataforma}: Alt não esconde no macOS");
+            assert!(proximo_menu_visivel(false, "a", plataforma), "{plataforma}");
         }
     }
 
