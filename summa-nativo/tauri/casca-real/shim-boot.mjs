@@ -2791,6 +2791,17 @@ const deskReal = {
     recusaRodada: async () => obterEstudoB7().recusaRodada(),
     /* R1: o `resume` dos payloads de sessão é o registro da matéria corrente. */
     lerResume: () => lerResumeDoPayload(null),
+    /* B11-exportchat: o idioma da UI e a matéria corrente para os rótulos
+       e o cabeçalho do arquivo exportado (o `languageHost`/`courses`
+       fiéis); o nome da matéria sintética é o mesmo do `dadosIniciais`. */
+    idiomaUi: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
+    fatosExportacao: () => {
+      const cursoId = String(estadoEmMemoria.courseId || 'curso-b1');
+      const emIngles = String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en';
+      const cursoNome = String(estadoEmMemoria.courseName
+        || (cursoId === ID_LIVRE ? (emIngles ? 'Free' : 'Livre') : 'Estudo (B.1)'));
+      return {cursoId, cursoNome};
+    },
     /* R4: o envio reautoriza os PDFs da bandeja contra as concessões
        desta sessão (`authorizePdfs` fiel); fora da lista, o Rust recusa
        o envio inteiro — o erro sobe pelo `prompt` do tutor. */

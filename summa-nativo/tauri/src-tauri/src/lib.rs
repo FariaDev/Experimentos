@@ -1245,6 +1245,7 @@ pub fn run() {
             cofre::casca_auth_info,
             cofre::casca_auth_usar,
             janela::casca_confirmar,
+            janela::casca_exportar_chat,
             estudo::casca_estudo_ler,
             estudo::casca_estudo_gravar,
             livre::casca_free_material_gravar,

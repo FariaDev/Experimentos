@@ -467,6 +467,9 @@ fn escolha_da_costura(tipo: &str) -> Option<Option<String>> {
         "xopp" => caminho.is_file() && ext.eq_ignore_ascii_case("xopp"),
         "pasta" => caminho.is_dir(),
         "executavel" => caminho.is_file(),
+        // Salvar: o alvo ainda não existe (é o arquivo a gravar); vale o
+        // caminho absoluto `.md` que o `casca_exportar_chat` gravaria.
+        "salvar" => caminho.is_absolute() && ext.eq_ignore_ascii_case("md"),
         _ => false,
     };
     eprintln!("[casca-dialogo] tipo={tipo} via=costura caminho={bruto} valido={valido}");
@@ -486,9 +489,10 @@ fn escolher_nativo(app: &AppHandle, tipo: &str, titulo: Option<&str>) -> Result<
         "xopp" => dialogo.add_filter("Xournal++", &["xopp"]).blocking_pick_file(),
         "pasta" => dialogo.blocking_pick_folder(),
         "executavel" => dialogo.blocking_pick_file(),
+        "salvar" => dialogo.add_filter("Markdown", &["md"]).blocking_save_file(),
         _ => {
             return Err(format!(
-                "casca_escolher: recebido tipo {tipo:?}; esperado \"pdf\", \"xopp\", \"pasta\" ou \"executavel\"."
+                "casca_escolher: recebido tipo {tipo:?}; esperado \"pdf\", \"xopp\", \"pasta\", \"executavel\" ou \"salvar\"."
             ))
         }
     };
@@ -542,6 +546,110 @@ pub async fn casca_confirmar(
         .blocking_show();
     eprintln!("[casca-confirmar] via=nativo confirmado={clicado}");
     Ok(clicado)
+}
+
+/// O desfecho da exportação da conversa, no contrato que o renderer fiel
+/// consome (`desk/src/main.mjs:294`): `{saved:true,file}` ao gravar,
+/// `{saved:false}` quando a pessoa cancela o diálogo de salvar.
+#[derive(Debug, Serialize)]
+pub struct ResultadoExportacao {
+    pub saved: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+}
+
+/// Revela o arquivo salvo no gerenciador, como o `shell.showItemInFolder`
+/// fiel. No macOS é o `open -R`; nas outras plataformas fica sem revelação
+/// (o retorno ao renderer segue o mesmo) — limite registrado no
+/// RESULTADO-B11-EXPORTCHAT.md.
+fn revelar_exportacao(caminho: &Path) {
+    #[cfg(target_os = "macos")]
+    {
+        match std::process::Command::new("/usr/bin/open")
+            .arg("-R")
+            .arg(caminho)
+            .spawn()
+        {
+            Ok(_) => eprintln!("[casca-exportar] revelado no Finder: {}", caminho.display()),
+            Err(e) => eprintln!("[casca-exportar] revelar {} falhou: {e}", caminho.display()),
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = caminho;
+    }
+}
+
+/// Exportação da conversa ativa (P0 da revisão da biblioteca): o espelho
+/// do host fiel (`desk/chat-export-host.cjs:69-80`) no porte — sugere
+/// `<casca_dir>/exported/<nome>` (o `runtime/exported` fiel; o
+/// `<vaultPath>/Summa` é da transferência para produção), abre o diálogo
+/// nativo de salvar com esse nome, cancela sem gravar nada e, ao salvar,
+/// grava atômico via `estudo::gravar_exportacao` e revela o arquivo.
+/// A costura `SUMMA_NATIVO_CASCA_ESCOLHA` (nos harnesses) vale como o
+/// runtime de teste fiel: grava direto no caminho configurado, sem
+/// diálogo nem revelação; costura presente mas inválida é erro nomeado.
+#[tauri::command]
+pub async fn casca_exportar_chat(
+    app: AppHandle,
+    nome: String,
+    texto: String,
+) -> Result<ResultadoExportacao, String> {
+    if !crate::estudo::nome_exportacao_valido(&nome) {
+        return Err(format!(
+            "casca_exportar_chat: recebido nome {nome:?}; esperado nome de arquivo .md puro (sem caminho), como `Mesa — <curso> — <data> <hora.mm>.md`."
+        ));
+    }
+    if let Some(alvo) = escolha_da_costura("salvar") {
+        let Some(bruto) = alvo else {
+            return Err(format!(
+                "casca_exportar_chat: recebido SUMMA_NATIVO_CASCA_ESCOLHA inválido; esperado caminho absoluto de arquivo .md."
+            ));
+        };
+        let caminho = Path::new(&bruto).to_path_buf();
+        crate::estudo::gravar_exportacao(&caminho, &texto)?;
+        eprintln!("[casca-exportar] via=costura caminho={bruto}");
+        return Ok(ResultadoExportacao {
+            saved: true,
+            file: Some(bruto),
+        });
+    }
+    let dir_sugerido = Path::new(&crate::dir_casca()).join("exported");
+    std::fs::create_dir_all(&dir_sugerido).map_err(|e| {
+        format!(
+            "casca_exportar_chat: criar {} falhou: {e}",
+            dir_sugerido.display()
+        )
+    })?;
+    use tauri_plugin_dialog::DialogExt;
+    let escolhido = app
+        .dialog()
+        .file()
+        .add_filter("Markdown", &["md"])
+        .set_directory(&dir_sugerido)
+        .set_file_name(&nome)
+        .blocking_save_file();
+    let Some(escolhido) = escolhido else {
+        eprintln!("[casca-exportar] via=nativo cancelado");
+        return Ok(ResultadoExportacao {
+            saved: false,
+            file: None,
+        });
+    };
+    let caminho = match escolhido {
+        tauri_plugin_dialog::FilePath::Path(caminho) => caminho,
+        tauri_plugin_dialog::FilePath::Url(url) => url
+            .to_file_path()
+            .map_err(|_| format!("casca_exportar_chat: recebido caminho {url:?}; esperado caminho de arquivo."))?,
+    };
+    crate::estudo::gravar_exportacao(&caminho, &texto)?;
+    let arquivo = caminho.to_string_lossy().into_owned();
+    eprintln!("[casca-exportar] via=nativo caminho={arquivo}");
+    revelar_exportacao(&caminho);
+    Ok(ResultadoExportacao {
+        saved: true,
+        file: Some(arquivo),
+    })
 }
 
 /// Resultado da validação de um PDF solto na janela (B.9): o mesmo

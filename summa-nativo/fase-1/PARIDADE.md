@@ -154,6 +154,20 @@ resto 58).
   exportar conversa não se sustentava). Volta a `[x]` só no merge
   da fatia de correção `exportChat` (`9f24987`, na fila
   serializada) com o par GUI do diálogo de salvar nos dois temas.
+  - Nota `exportChat` (fatia B11-exportchat): a afirmação "exportar já
+    real na B.3" não se sustentava — o método do porte gravava via
+    `casca_estudo_gravar` e sempre lançava, sem exportar nada (P0 da
+    revisão da área de biblioteca). Corrigido nesta fatia: corpo e nome
+    datados fiéis + comando dedicado `casca_exportar_chat` com o diálogo
+    de salvar do Tauri (`tauri/RESULTADO-B11-EXPORTCHAT.md`). A prova é
+    por teste e cobre o caminho inteiro que o renderer chama
+    (`window.desk.exportChat()` → comando de escrita): 7/7 em
+    `tauri/tests/casca-b11-exportchat.test.mjs` (fábrica, `window.desk`
+    e bloco embutido; gravou/cancelou/inexistente/tutor desligado) +
+    escrita atômica em cargo test (`estudo.rs`). O painel nativo de
+    salvar e a revelação no Finder não foram exercitados em GUI — lado
+    GUI pendente com a suíte completa; o orquestrador decide a caixa no
+    merge.
 - [x] Modo livre e modelos gratuitos (free-*): marca completa com
   política/cauda (B.8).
 - [x] Sidechat e passividade (detecção de inatividade). Dono:
