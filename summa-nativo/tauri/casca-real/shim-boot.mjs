@@ -1900,6 +1900,25 @@ function obterPeca12() {
   return peca12;
 }
 
+/* Porta de `noteStem` (`course-notes.cjs` da 1.5.3): o nome de arquivo a
+   partir do título da nota — controles viram espaço, separadores e sinais
+   de caminho viram `-`, espaços colapsam, bordas de `.`/`-`/espaço saem e
+   nome reservado do Windows ganha `_`. O título cru NUNCA monta o `rel`:
+   "Derivadas: regra" grava em `Notas/Derivadas- regra.md`, como na fiel. */
+/** @param {string} titulo @param {number} maxTitulo @returns {string} */
+function stemNotaTitulo(titulo, maxTitulo) {
+  let texto = String(titulo ?? '').normalize('NFC')
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/[/\\:*?"<>|]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^[.\-\s]+/, '')
+    .replace(/[.\-\s]+$/, '');
+  if (/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(texto)) texto = `_${texto}`;
+  if (texto.length > maxTitulo) texto = texto.slice(0, maxTitulo).replace(/[.\-\s]+$/, '');
+  return texto;
+}
+
 function obterCartaoB7() {
   if (cartaoB7) return cartaoB7;
   const {nucleos, ajudantes} = nucleosB7();
@@ -1914,14 +1933,45 @@ function obterCartaoB7() {
       await coletarTextoTutor(texto);
       return {sent: true, streaming: false};
     },
+    /* Funil de gravação da nota do cartão (#139), espelho de
+       `services.noteSave` + `course-notes.saveNote` da fiel: conteúdo e
+       título revalidados aqui (os textos são os de `err.note.badContent`/
+       `badTitle`/`badRoot`/`noName` do catálogo pt-BR, os mesmos que o host
+       fiel entrega ao renderer), nome saneado pelo `stemNotaTitulo` e
+       colisão avançando `-2`, `-3`, … sem nunca sobrescrever. O Rust
+       (`criar_nota`) é só o I/O exclusivo: nome tomado volta `NOTA_EXISTE`
+       e só ele avança a tentativa. */
     gravarNotaCurso: async (titulo, conteudo) => {
-      let ultimoErro = null;
-      for (const sufixo of ['', ' 2', ' 3']) {
-        try {
-          return await invoke('casca_curso_notas_criar', {rel: `Notas/${titulo}${sufixo}.md`, conteudo});
-        } catch (erro) { ultimoErro = erro; }
+      const maxTitulo = Number(nucleos.tutornotes.maxTitle());
+      const maxConteudo = Number(nucleos.tutornotes.maxContent());
+      const texto = typeof conteudo === 'string' ? conteudo : '';
+      if (!texto.trim() || texto.length > maxConteudo) {
+        throw new Error(`Conteúdo de nota inválido: use texto de 1 a ${maxConteudo} caracteres.`);
       }
-      throw ultimoErro;
+      const tituloRuim = (/** @type {string} */ valor) => !valor || valor.length > maxTitulo
+        || valor.includes('..') || valor.includes('/') || valor.includes('\\')
+        || valor.includes('\n') || valor.includes('\r');
+      const erroTitulo = () => new Error(`Título de nota inválido: use um título sem \`..\`, sem barra e de até ${maxTitulo} caracteres.`);
+      const limpo = typeof titulo === 'string' ? titulo.trim() : '';
+      if (tituloRuim(limpo)) throw erroTitulo();
+      const stem = stemNotaTitulo(limpo, maxTitulo);
+      if (!stem || tituloRuim(stem)) throw erroTitulo();
+      for (let tentativa = 0; tentativa < 500; tentativa += 1) {
+        const rel = tentativa === 0 ? `Notas/${stem}.md` : `Notas/${stem}-${tentativa + 1}.md`;
+        try {
+          return await invoke('casca_curso_notas_criar', {rel, conteudo: texto});
+        } catch (erro) {
+          const mensagem = String(/** @type {any} */ (erro)?.message || erro);
+          if (mensagem.includes('NOTA_EXISTE')) continue;
+          if (mensagem.includes('NOTA_CONTEUDO')) {
+            throw new Error(`Conteúdo de nota inválido: use texto de 1 a ${maxConteudo} caracteres.`);
+          }
+          /* `NOTA_CAMINHO` e o resto, depois das recusas acima, são falha da
+             pasta da matéria no comando — o texto fiel desse caminho. */
+          throw new Error('A pasta da matéria não está disponível para guardar a nota.');
+        }
+      }
+      throw new Error('Já existem muitas notas com esse título; escolha outro.');
     },
     temaAtual: () => (typeof document !== 'undefined' ? document.documentElement?.dataset?.theme : '') || estadoEmMemoria.theme || 'system',
     /* DECISÃO B.11 nº 7 (fatia 12): o documento de peça sai do runtime de
@@ -1964,7 +2014,7 @@ const NOMES_ESTUDO_B7 = [
 ];
 const NOMES_CARTAO_B7 = [
   'activityList', 'activityRead', 'activityStateGet', 'activityStateSave', 'activityScope', 'activityColumn', 'activityPublishPreview',
-  'cardAnswer', 'cardDraft', 'cardDismiss', 'cardConclude', 'cardSaveNote', 'cardList',
+  'cardAnswer', 'cardDraft', 'cardDismiss', 'cardConclude', 'cardSaveNote', 'noteCardSave', 'cardList',
 ];
 
 const delegadosLivrosB7 = delegarB7(obterLivrosB7, NOMES_LIVROS_B7);
