@@ -1808,3 +1808,17 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   t3/fatia-b11-ggb04-pack-geogebra): pacote 5.4.938.0 com conferência
   de hash; lacunas nomeadas (UI de consentimento chamadora, remoção
   do pack, duplicata de zip sem nomear a entrada).
+- GGB-04 mesclada (merge f43f4c7, sem conflito): comando
+  casca_ggb_pack_instalar com pin 5.4.938.0, hash+tamanho conferidos,
+  troca atômica via vizinha .parte-<pid>; fiel baixa o pack só no
+  setup com consentimento, runtime só lê cache (932.1 hoje é 404).
+  Suíte na árvore mesclada: npm 550/550, cargo 166/0/1, fidelidade
+  673, check, parity, proof, tear, bundle, janela 10/10,
+  atualizador 3/3 (logs /tmp/ggb04-suite.log + /tmp/ggb04-cargo.log).
+  Lacunas com dono: (1) UI de consentimento chamadora — o comando
+  instala quando chamado, sem superfície no porte; dono: fatia da
+  UI do setup/consentimento. (2) Remoção do pack não portada;
+  dono: fatia de remoção do pack. (3) Zip com entrada duplicada
+  recusa sem nomear a entrada (a crate zip colapsa por nome);
+  dono: correções para depois, se o Duet exigir o nome. Paridade
+  mecânica: 44 [x] / 8 [~] / 0 [ ].
