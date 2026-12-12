@@ -51,6 +51,10 @@ function geometriaJanela(pid) {
 /** @param {number} pid @param {string} destino */
 async function fotografarJanela(pid, destino) {
   mkdirSync(path.dirname(destino), {recursive: true});
+  /* Fatia curta: ativa o app antes da foto — com a janela oculta o
+     WKWebView não pinta e o screencapture sai preto. */
+  await execFileP('swift', [path.join(RAIZ_SCRIPTS, 'ativar-app.swift'), String(pid)]).catch(() => null);
+  await esperar(800);
   const [wid] = (await geometriaJanela(pid)).split(/\s+/);
   await execFileP('screencapture', ['-x', '-o', '-l', wid, destino]);
   console.log(`foto-janela: ${destino}`);

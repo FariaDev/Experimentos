@@ -12,7 +12,7 @@
    troca a base isolada (padrão: a cópia sob o cache); SUMMA_B11_PROVA_ROTULO
    troca o prefixo dos arquivos em capturas/ (padrão casca-b11f11). */
 import {spawn} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, readFileSync, unlinkSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -56,6 +56,31 @@ const ambiente = {
     path.join(RAIZ_TAURI, 'testes-fakes', 'fake-opencode.mjs'),
 };
 mkdirSync(ambiente.TMPDIR, {recursive: true});
+/* Fatia curta: bounds forçados iguais aos do lado fiel (1191×763 lógicos,
+   2382×1526 px) — sem isto o par blob saía 1800×1336 × 2382×1526. O estado
+   reaproveitado é fundido, não substituído; o arquivo de limites antigo sai. */
+try { rmSync(path.join(runtime, 'janela-limites.json'), {force: true}); } catch {}
+/* Fatia curta: sem config/curso semeados o boot trava após o registro do
+   shim (a prova manual com runtime semeado marcava figura-ok: true). */
+mkdirSync(path.join(runtime, 'curso-b1', 'material'), {recursive: true});
+mkdirSync(path.join(runtime, 'estudo'), {recursive: true});
+try {
+  const cfg = path.join(runtime, 'config.json');
+  if (!existsSync(cfg)) {
+    writeFileSync(cfg, JSON.stringify({
+      vaultPath: '', runtimePath: runtime, piPath: '', claudePath: '', xournalPath: '',
+      opencodePath: '', courses: [{id: 'curso-b1', name: 'Cálculo ILucas', path: path.join(runtime, 'curso-b1'), color: '#graphite'}],
+      hiddenCourses: [],
+    }));
+  }
+} catch {}
+{
+  const destino = path.join(runtime, 'estado.json');
+  let estado = {};
+  try { estado = JSON.parse(readFileSync(destino, 'utf8')); } catch {}
+  estado.bounds = {x: 69, y: 49, width: 1191, height: 763};
+  writeFileSync(destino, JSON.stringify(estado));
+}
 
 /** @param {number} ms @returns {Promise<void>} */
 const esperar = (ms) => new Promise((resolver) => setTimeout(resolver, ms));
@@ -69,6 +94,10 @@ async function fotografarJanela(pid, destino) {
   const saida = execFileSync('swift', [path.join(RAIZ_SCRIPTS, 'janela.swift'), String(pid)], {encoding: 'utf8'});
   const wid = String(saida).trim().split(/\s+/)[0];
   if (!wid) throw new Error(`janela.swift não achou janela do pid ${pid}`);
+  /* Fatia curta: ativa o app antes da foto — com a janela oculta o
+     WKWebView não pinta e o screencapture sai preto. */
+  try { execFileSync('swift', [path.join(RAIZ_SCRIPTS, 'ativar-app.swift'), String(pid)], {encoding: 'utf8'}); } catch {}
+  await new Promise((r) => setTimeout(r, 800));
   execFileSync('/usr/sbin/screencapture', ['-x', '-o', '-l', wid, destino], {encoding: 'utf8'});
   console.log(`foto-janela: ${destino}`);
 }
@@ -90,6 +119,17 @@ const caminhoLog = path.join(runtime, 'desk.log');
 /* Log limpo por corrida: o marco é da sonda DESTA subida, não de uma manual. */
 try { unlinkSync(caminhoLog); } catch { /* ainda não existe */ }
 const filho = spawn(BIN, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+/* Fatia curta: ativa em laço enquanto a sonda imprime a prévia — com a
+   janela oculta a impressão trava e o marco nunca chega; uma ativação só
+   no início também não basta (outra janela pode tomar o foco depois). O
+   helper casa pelo pid e é no-op antes de o app existir. */
+for (let tentativaA = 0; tentativaA < 60; tentativaA++) {
+  try {
+    execFileSync('swift', [path.join(RAIZ_SCRIPTS, 'ativar-app.swift'), String(filho.pid)], {encoding: 'utf8'});
+  } catch { /* helper indisponível nesta volta */ }
+  try { if (readFileSync(caminhoLog, 'utf8').includes('figura-ok')) break; } catch { /* sem log ainda */ }
+  await esperar(500);
+}
 const logStdout = [];
 filho.stderr.on('data', (pedaco) => logStdout.push(String(pedaco)));
 filho.stdout.on('data', (pedaco) => logStdout.push(String(pedaco)));

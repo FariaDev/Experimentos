@@ -42,6 +42,10 @@ function geometriaJanela(pid) {
 /** @param {number} pid @param {string} destino */
 async function fotografarJanela(pid, destino) {
   mkdirSync(path.dirname(destino), {recursive: true});
+  /* Fatia curta: ativa o app antes da foto — com a janela oculta o
+     WKWebView não pinta e o screencapture sai preto. */
+  await execFileP('swift', [path.join(RAIZ_SCRIPTS, 'ativar-app.swift'), String(pid)]).catch(() => null);
+  await esperar(800);
   const [wid] = (await geometriaJanela(pid)).split(/\s+/);
   await execFileP('screencapture', ['-x', '-o', '-l', wid, destino]);
   console.log(`foto-janela: ${destino}`);
@@ -73,8 +77,10 @@ writeFileSync(path.join(runtime, 'config.json'), `${JSON.stringify({
 writeFileSync(path.join(runtime, 'estado.json'), `${JSON.stringify({
   theme: tema === 'escuro' ? 'dark' : 'light',
   chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3',
+  /* Fatia curta (Nº3): mesmos bounds do lado fiel (1191×763 lógicos);
+     a semente antiga de limites 1600×1020 nascia cortada pela tela. */
+  bounds: {x: 69, y: 49, width: 1191, height: 763},
 })}\n`);
-writeFileSync(path.join(runtime, 'janela-limites.json'), `${JSON.stringify({x: 120, y: 40, width: 1600, height: 1020})}\n`);
 
 const homeIso = path.join(BASE, 'home');
 rmSync(homeIso, {recursive: true, force: true});
@@ -126,7 +132,9 @@ try {
   }
   console.log(`boot livre real: ${bootLivre ? 'sim' : 'NÃO (timeout)'}`);
   if (!bootLivre) throw new Error('boot da aba Livre não logou');
-  await esperar(2500);
+  /* Fatia curta: 2,5 s fotografaram a janela preta (WKWebView ainda sem
+     primeira pintura em arranque a frio); 7 s de assentamento. */
+  await esperar(7000);
 
   await fotografarJanela(filho.pid, path.join(CAPTURAS, `tauri-${tema}-livre.png`));
 } finally {

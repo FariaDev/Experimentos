@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-m+Llyfj05ncQMu3CHyMt08NKNBABltQcn7PslNoLy3Q=' 'wasm-unsafe-eval' 'sha256-m+Llyfj05ncQMu3CHyMt08NKNBABltQcn7PslNoLy3Q=' 'sha256-m+Llyfj05ncQMu3CHyMt08NKNBABltQcn7PslNoLy3Q='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-3Ycas8XCmucgmSUcyh9X41Tl8NXcm1QBixYbOaXtEJg=' 'wasm-unsafe-eval' 'sha256-3Ycas8XCmucgmSUcyh9X41Tl8NXcm1QBixYbOaXtEJg=' 'sha256-3Ycas8XCmucgmSUcyh9X41Tl8NXcm1QBixYbOaXtEJg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -7075,6 +7075,11 @@ function criarMetodosEstudo(deps) {
 
   const ehLivroKey = (k) => typeof k === 'string' && /^livro:[a-f0-9]{64}$/.test(k);
   const chaveCurso = (id) => (typeof id === 'string' ? id : '').slice(0, 120);
+  /* A aba Livre não tem Caderno de curso (o `reviewPayload` fiel devolve []
+     nela, `course-state-host.cjs:192`): a semente sintética de demos e a
+     agenda do escopo livre ficam fora — sem isto o selo contava 1 vencido. */
+  const ID_LIVRE_ESTUDO = 'mesa-free';
+  const ehCursoLivreEstudo = (id) => chaveCurso(id) === ID_LIVRE_ESTUDO;
 
   function itemCoreReview(one) {
     return {
@@ -7423,7 +7428,7 @@ function criarMetodosEstudo(deps) {
 
   async function semearRevisao() {
     const curso = deps.cursoAtual?.() || {};
-    if (!curso.id) return;
+    if (!curso.id || ehCursoLivreEstudo(curso.id)) return;
     const existentes = await lerItensReview(curso.id);
     if (existentes.length) return;
     const pdf = deps.pdfPartida?.() || '';
@@ -7471,7 +7476,7 @@ function criarMetodosEstudo(deps) {
     const curso = deps.cursoAtual?.() || {};
     const at = agora();
     const autorizados = new Set(deps.caminhosAutorizados?.() || []);
-    const items = curso.id ? await sincronizarAgenda(curso.id, curso.name || '') : [];
+    const items = curso.id && !ehCursoLivreEstudo(curso.id) ? await sincronizarAgenda(curso.id, curso.name || '') : [];
     const livroIds = deps.livrosIds ? await deps.livrosIds() : [];
     const livros = [];
     for (const livroId of livroIds) {
@@ -7493,7 +7498,7 @@ function criarMetodosEstudo(deps) {
       vistosGrupo.set(key, grupo);
     }
     const resumo = {due: 0, total: 0, active: 0, inactive: 0, history: 0};
-    const escopos = [chaveCurso(curso.id), ...livros.map((l) => l.key)];
+    const escopos = [...(ehCursoLivreEstudo(curso.id) ? [] : [chaveCurso(curso.id)]), ...livros.map((l) => l.key)];
     for (const escopo of escopos) {
       const bucketResumo = await resumoAgenda(escopo, at, autorizados);
       for (const k of Object.keys(resumo)) resumo[k] += bucketResumo[k];
@@ -17324,7 +17329,12 @@ const delegadosCartaoB7 = delegarB7(obterCartaoB7, NOMES_CARTAO_B7);
 async function enriquecerB7(dados) {
   if (dados.state) semearPlanoSeVazio(dados.state, dados.state.pdfs?.[0]?.path || '');
   try {
-    dados.review = await obterEstudoB7().lerItensReview(dados.courseId || 'curso-b1');
+    /* Nº3: na Livre o Caderno de curso é vazio (o `reviewPayload` fiel
+       devolve só livros nela); sem a guarda, um balde semeado antigo
+       vazava para a mesa livre. */
+    dados.review = dados.courseId === ID_LIVRE
+      ? []
+      : await obterEstudoB7().lerItensReview(dados.courseId || 'curso-b1');
   } catch (erro) {
     registrarChamada('init.review', `Caderno isolado indisponível: ${erro}`);
   }
@@ -17915,6 +17925,20 @@ novoCaminhoTutorApoio = deskReal.newSession;
   };
   /* O switch do config foi espalhado por cima do literal; o da Livre manda. */
   deskReal.switchCourse = trocarCursoLivre;
+  /* Nº3 espaços livres: o connect do apoio anuncia a sessão da loja do
+     tutor fake ("Conversa N"), mas na mesa livre quem manda é o índice
+     livre — o fiel serve `freeSessionList()` nas duas cargas
+     (`courseSessions`, course-state-host.cjs:64) e o cabeçalho cai para
+     "Sessão" pelo ramo livre do renderer. Sem este embrulho o título
+     trocava para "Conversa 1" logo após o boot. */
+  const connectAntes19 = deskReal.connect;
+  deskReal.connect = async () => {
+    const carga = await connectAntes19();
+    if (estadoEmMemoria.courseId !== ID_LIVRE || !carga || typeof carga !== 'object') return carga;
+    const registro = livreSessoes.ativo();
+    if (!registro?.nativePath) return carga;
+    return {...carga, session: registro.nativePath, sessions: livreSessoes.indice()};
+  };
 }
 
 /* B.11 fatia 11 (#9): os canais do diálogo no `desk` do renderer fiel
