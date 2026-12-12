@@ -479,7 +479,12 @@ B.3 — tutor/chat:
 6. Anexos (refs/imagens/PDFs) não encaminhados → **fechado pela
    B.8** (payload real com refs/contexto, imagens e PDFs).
 7. Sessão única sem histórico → **fechado pela B.8** (loja
-   persistida, biblioteca, retomar).
+   persistida, biblioteca, retomar). Mídia local do histórico
+   (`readImage`/`historyMediaRead`, R8): leitura 1:1 no Rust + shim
+   (`midia.rs`/`midia-shim.mjs`, id `hm-<32 hex>` e raiz isolada como
+   no fiel); popula o registro quem markerizar o payload (pendente) e
+   o par visual com imagem real fica com a fatia de capturas/sonda GUI
+   — detalhe em `RESULTADO-B11-R8.md`.
 8. `retryLastTurn: false` → **fechado pela B.8** (revert em duas
    fases no host + reenvio).
 9. Marca de grátis sem frases (policy/cauda) → **fechado pela B.8**
