@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2icSkmQ9fp3zM1r/oo4WDrA12itwcVYtPzXqWXoftHQ=' 'wasm-unsafe-eval' 'sha256-2icSkmQ9fp3zM1r/oo4WDrA12itwcVYtPzXqWXoftHQ=' 'sha256-2icSkmQ9fp3zM1r/oo4WDrA12itwcVYtPzXqWXoftHQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-S2I6+PFhgESWU6pwL7CZECBpFWny0Qg8RChv8jzl6js=' 'wasm-unsafe-eval' 'sha256-S2I6+PFhgESWU6pwL7CZECBpFWny0Qg8RChv8jzl6js=' 'sha256-S2I6+PFhgESWU6pwL7CZECBpFWny0Qg8RChv8jzl6js='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -23359,6 +23359,71 @@ async function sondarProvaLateral(modo) {
       registrarReal('sondaF11', `figura-ok: ${Boolean(pngBase64) && pixelMagenta} png=${Boolean(pngBase64)} pixelMagenta=${pixelMagenta} previewed=${publicado?.previewed}`);
     } catch (erroFigura) {
       registrarReal('sondaF11', `figura-ok: false erro=${erroFigura instanceof Error ? erroFigura.message : String(erroFigura)}`);
+    }
+    return;
+  }
+  if (modo === 'exportpend') {
+    /* B.11 capturas porte (exportChat mesclado em 9f24987): exportar a
+       conversa pelo item real do ⋯. Com o diálogo nativo de salvar o
+       toast só vem depois do Salvar externo (a sonda espera até 90 s);
+       pela costura de prova ele vem na hora. A sonda só clica o botão
+       real e registra o toast que o renderer mostra. */
+    registrarReal('sondaExportPend', 'início da sonda de exportar');
+    try {
+      /* Guarda dura (incidente da fatia irmã): sem a matéria sintética
+         visível na mesa semeada, aborta antes de clicar/fotografar. */
+      const materiaVisivel = (document.body?.innerText || '').includes('Estudo (B.1)');
+      registrarReal('sondaExportPend', `guarda sintetica visivel=${materiaVisivel ? 'sim' : 'NÃO'}`);
+      if (!materiaVisivel) throw new Error('guarda de isolamento: matéria sintética Estudo (B.1) não visível — abortando sem clicar');
+      const mais = await esperarSonda(() => document.querySelector('#chat-more'), 30000)
+        ? document.querySelector('#chat-more') : null;
+      if (!mais) throw new Error('#chat-more não apareceu');
+      mais.click();
+      const acharItem = () => [...document.querySelectorAll('#chat-more-pop button')]
+        .find((b) => /export/i.test(b.textContent || ''));
+      const item = await esperarSonda(() => acharItem(), 15000) ? acharItem() : null;
+      registrarReal('sondaExportPend', `item exportar=${item ? 'visível' : 'ausente'}`);
+      if (!item) throw new Error('item Exportar não apareceu no ⋯');
+      item.click();
+      registrarReal('sondaExportPend', 'item clicado (diálogo pode abrir)');
+      await esperarSonda(() => (document.querySelector('#toast')?.textContent || '').trim().length > 0, 90000);
+      const toast = (document.querySelector('#toast')?.textContent || '').trim().slice(0, 220);
+      registrarReal('sondaExportPend', `toast=${JSON.stringify(toast)}`);
+    } catch (erroExport) {
+      registrarReal('sondaExportPend', `erro: ${erroExport instanceof Error ? erroExport.message : String(erroExport)}`);
+    }
+    return;
+  }
+  if (modo === 'minipend') {
+    /* B.11 capturas porte (R6 mesclado em 47e31a9): liga o mini pelo
+       item real do ⋯ (`#chat-mini-menu`, o mesmo caminho da captura
+       fiel) e desliga pelo botão voltar (`#mini-back`) depois da
+       janela da foto externa. Marcos `sondaMiniPend mini ligada/
+       desligada inner=...`. */
+    registrarReal('sondaMiniPend', 'início da sonda do mini');
+    try {
+      const materiaVisivel = (document.body?.innerText || '').includes('Estudo (B.1)');
+      registrarReal('sondaMiniPend', `guarda sintetica visivel=${materiaVisivel ? 'sim' : 'NÃO'}`);
+      if (!materiaVisivel) throw new Error('guarda de isolamento: matéria sintética Estudo (B.1) não visível — abortando sem clicar');
+      const mais = await esperarSonda(() => document.querySelector('#chat-more'), 30000)
+        ? document.querySelector('#chat-more') : null;
+      if (!mais) throw new Error('#chat-more não apareceu');
+      mais.click();
+      const item = await esperarSonda(() => document.querySelector('#chat-mini-menu'), 15000)
+        ? document.querySelector('#chat-mini-menu') : null;
+      registrarReal('sondaMiniPend', `item mini=${item ? 'visível' : 'ausente'}`);
+      if (!item) throw new Error('item Modo mini não apareceu no ⋯');
+      item.click();
+      const ligada = await esperarSonda(
+        () => document.body?.classList.contains('mini-mode') && window.innerWidth === 360, 30000);
+      registrarReal('sondaMiniPend', `mini ligada inner=${window.innerWidth}x${window.innerHeight} ligada=${ligada ? 'sim' : 'não'}`);
+      /* Janela para a foto externa da janela mini (720×960 px). */
+      await new Promise((resolver) => setTimeout(resolver, 35000));
+      document.querySelector('#mini-back')?.click();
+      const desligada = await esperarSonda(() => !document.body?.classList.contains('mini-mode'), 30000);
+      registrarReal('sondaMiniPend', `mini desligada inner=${window.innerWidth}x${window.innerHeight} desligada=${desligada ? 'sim' : 'não'}`);
+    } catch (erroMini) {
+      registrarReal('sondaMiniPend', `erro: ${erroMini instanceof Error ? erroMini.message : String(erroMini)}`);
     }
     return;
   }

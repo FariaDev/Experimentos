@@ -4547,6 +4547,71 @@ async function sondarProvaLateral(modo) {
     }
     return;
   }
+  if (modo === 'exportpend') {
+    /* B.11 capturas porte (exportChat mesclado em 9f24987): exportar a
+       conversa pelo item real do ⋯. Com o diálogo nativo de salvar o
+       toast só vem depois do Salvar externo (a sonda espera até 90 s);
+       pela costura de prova ele vem na hora. A sonda só clica o botão
+       real e registra o toast que o renderer mostra. */
+    registrarReal('sondaExportPend', 'início da sonda de exportar');
+    try {
+      /* Guarda dura (incidente da fatia irmã): sem a matéria sintética
+         visível na mesa semeada, aborta antes de clicar/fotografar. */
+      const materiaVisivel = (document.body?.innerText || '').includes('Estudo (B.1)');
+      registrarReal('sondaExportPend', `guarda sintetica visivel=${materiaVisivel ? 'sim' : 'NÃO'}`);
+      if (!materiaVisivel) throw new Error('guarda de isolamento: matéria sintética Estudo (B.1) não visível — abortando sem clicar');
+      const mais = await esperarSonda(() => document.querySelector('#chat-more'), 30000)
+        ? document.querySelector('#chat-more') : null;
+      if (!mais) throw new Error('#chat-more não apareceu');
+      mais.click();
+      const acharItem = () => [...document.querySelectorAll('#chat-more-pop button')]
+        .find((b) => /export/i.test(b.textContent || ''));
+      const item = await esperarSonda(() => acharItem(), 15000) ? acharItem() : null;
+      registrarReal('sondaExportPend', `item exportar=${item ? 'visível' : 'ausente'}`);
+      if (!item) throw new Error('item Exportar não apareceu no ⋯');
+      item.click();
+      registrarReal('sondaExportPend', 'item clicado (diálogo pode abrir)');
+      await esperarSonda(() => (document.querySelector('#toast')?.textContent || '').trim().length > 0, 90000);
+      const toast = (document.querySelector('#toast')?.textContent || '').trim().slice(0, 220);
+      registrarReal('sondaExportPend', `toast=${JSON.stringify(toast)}`);
+    } catch (erroExport) {
+      registrarReal('sondaExportPend', `erro: ${erroExport instanceof Error ? erroExport.message : String(erroExport)}`);
+    }
+    return;
+  }
+  if (modo === 'minipend') {
+    /* B.11 capturas porte (R6 mesclado em 47e31a9): liga o mini pelo
+       item real do ⋯ (`#chat-mini-menu`, o mesmo caminho da captura
+       fiel) e desliga pelo botão voltar (`#mini-back`) depois da
+       janela da foto externa. Marcos `sondaMiniPend mini ligada/
+       desligada inner=...`. */
+    registrarReal('sondaMiniPend', 'início da sonda do mini');
+    try {
+      const materiaVisivel = (document.body?.innerText || '').includes('Estudo (B.1)');
+      registrarReal('sondaMiniPend', `guarda sintetica visivel=${materiaVisivel ? 'sim' : 'NÃO'}`);
+      if (!materiaVisivel) throw new Error('guarda de isolamento: matéria sintética Estudo (B.1) não visível — abortando sem clicar');
+      const mais = await esperarSonda(() => document.querySelector('#chat-more'), 30000)
+        ? document.querySelector('#chat-more') : null;
+      if (!mais) throw new Error('#chat-more não apareceu');
+      mais.click();
+      const item = await esperarSonda(() => document.querySelector('#chat-mini-menu'), 15000)
+        ? document.querySelector('#chat-mini-menu') : null;
+      registrarReal('sondaMiniPend', `item mini=${item ? 'visível' : 'ausente'}`);
+      if (!item) throw new Error('item Modo mini não apareceu no ⋯');
+      item.click();
+      const ligada = await esperarSonda(
+        () => document.body?.classList.contains('mini-mode') && window.innerWidth === 360, 30000);
+      registrarReal('sondaMiniPend', `mini ligada inner=${window.innerWidth}x${window.innerHeight} ligada=${ligada ? 'sim' : 'não'}`);
+      /* Janela para a foto externa da janela mini (720×960 px). */
+      await new Promise((resolver) => setTimeout(resolver, 35000));
+      document.querySelector('#mini-back')?.click();
+      const desligada = await esperarSonda(() => !document.body?.classList.contains('mini-mode'), 30000);
+      registrarReal('sondaMiniPend', `mini desligada inner=${window.innerWidth}x${window.innerHeight} desligada=${desligada ? 'sim' : 'não'}`);
+    } catch (erroMini) {
+      registrarReal('sondaMiniPend', `erro: ${erroMini instanceof Error ? erroMini.message : String(erroMini)}`);
+    }
+    return;
+  }
   const alternador = await esperarSonda(() => document.querySelector('#sidechat-toggle'))
     ? document.querySelector('#sidechat-toggle') : null;
   if (!alternador) { registrarChamada('sondaLado', 'alternador do lateral não apareceu'); return; }
