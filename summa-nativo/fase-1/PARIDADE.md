@@ -345,6 +345,18 @@ resto 58).
 - [x] Plano de estudo, revisões agendadas, estatísticas (B.7;
   plano e Caderno fotografados dos dois lados; estatísticas
   unit-testadas, sem fotografia).
+- **Nota editor P0 (revisão da área do editor/tinta, sem caixa
+  própria):** PDF aberto por diálogo/drop no porte só era
+  autorizável depois do save do painel entrar em `state.pdfs`
+  (anotar e tutor recusavam antes); agora a abertura concede no
+  ato no conjunto do leitor espelhado do `pdf-grants.cjs` — anota
+  na hora e o tutor recebe o arquivo como `exact`, sem a pasta —
+  com regressão no boot real
+  (`tauri/tests/casca-b11-editor-p0-pdf-grants.test.mjs`,
+  `tauri/RESULTADO-B11-EDITOR-P0.md`). Par de capturas do fluxo
+  abrir→anotar nos dois temas segue pendente — dono: fatia de
+  capturas/sonda GUI da B.11; a marca deste comportamento é do
+  orquestrador no merge.
 - [x] Atividades e peças (activity-*), cards de estudo (B.7;
   persistência isolada real; medição de preview e criação via
   tutor nas DECISÃOs B.7 nº 3 e nº 6 — fechadas pela B.8:

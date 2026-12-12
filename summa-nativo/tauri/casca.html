@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Rjl84xJZXvE0XXhOo+x+SZ0e/jUy7YBRggqQOvptBkc=' 'wasm-unsafe-eval' 'sha256-Rjl84xJZXvE0XXhOo+x+SZ0e/jUy7YBRggqQOvptBkc=' 'sha256-Rjl84xJZXvE0XXhOo+x+SZ0e/jUy7YBRggqQOvptBkc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Siq2c5mFkULtNoXXupPD+TI5oOBhHuU4R5VtKALg9+M=' 'wasm-unsafe-eval' 'sha256-Siq2c5mFkULtNoXXupPD+TI5oOBhHuU4R5VtKALg9+M=' 'sha256-Siq2c5mFkULtNoXXupPD+TI5oOBhHuU4R5VtKALg9+M='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -12259,6 +12259,89 @@ function criarConjuntoXopp(deps) {
   };
 }
 
+/* Concessões de PDF do leitor (B.11 editor P0): espelho puro de
+   `desk/pdf-grants.cjs` da 1.5.3 — `createPdfGrants({allowed})` com os
+   dois subconjuntos (biblioteca, regra da pasta irmã no tutor; avulsos,
+   só por inteiro) sobre a união `allowed` que as anotações consultam.
+   Sem I/O: quem admite já validou o caminho (diálogo do Rust,
+   `casca_pdf_soltado_validar`, estado restaurado), como o host fiel
+   admite dentro do handler. A consulta é síncrona no conjunto, como
+   no `validPdf`/`allowed()` do main — as listas do estudo não podem
+   aguardar IPC por consulta.
+
+   Registro separado do `chatpdf.rs` (R4) de propósito: lá, a fiel tem
+   DOIS registros — o do leitor (`pdf-grants.cjs`, em memória, por
+   matéria, refeito no `reset` de cada abertura de curso) e o do anexo
+   do chat (`chat-pdf-grants.cjs`, persistido por sessão de conversa,
+   chave do `authorize` do envio). Misturar os dois faria um PDF
+   aberto no leitor passar como anexado no chat (a fiel recusa) e
+   sobreviveria ao reset que a fiel faz. Aqui entra só o do leitor;
+   no tutor, avulsos do leitor e concessões do chat somam nos `exact`,
+   como o `resolveArgs` fiel (`boot-host.mts`). */
+
+/**
+ * @param {unknown} bruto
+ * @returns {string}
+ */
+function caminhoLimpo(bruto) {
+  return typeof bruto === 'string' && bruto ? bruto : '';
+}
+
+/**
+ * Concessões vivas do leitor: biblioteca + avulsos, com a semântica do
+ * `createPdfGrants` fiel (`addLibrary` tira o caminho dos avulsos;
+ * `addSingle` não registra quem já é biblioteca; `reset` limpa tudo e
+ * repovoa — restaurado fora da biblioteca volta como avulso).
+ * @returns {{
+ *   concederBiblioteca: (caminhos: Iterable<unknown>) => void,
+ *   concederAvulso: (caminho: unknown) => void,
+ *   reiniciar: (entradas: {biblioteca?: Iterable<unknown>, restaurados?: Iterable<unknown>}) => void,
+ *   biblioteca: () => string[],
+ *   avulsos: () => string[],
+ *   autorizados: () => string[],
+ * }}
+ */
+function criarConcessoesLeitor() {
+  /** @type {Set<string>} */
+  const biblioteca = new Set();
+  /** @type {Set<string>} */
+  const avulsos = new Set();
+
+  /** @param {Iterable<unknown>} caminhos */
+  function concederBiblioteca(caminhos) {
+    for (const bruto of caminhos || []) {
+      const caminho = caminhoLimpo(bruto);
+      if (!caminho) continue;
+      avulsos.delete(caminho);
+      biblioteca.add(caminho);
+    }
+  }
+
+  return {
+    concederBiblioteca,
+    /** @param {unknown} bruto */
+    concederAvulso(bruto) {
+      const caminho = caminhoLimpo(bruto);
+      if (!caminho || biblioteca.has(caminho)) return;
+      avulsos.add(caminho);
+    },
+    /** @param {{biblioteca?: Iterable<unknown>, restaurados?: Iterable<unknown>}} entradas */
+    reiniciar({biblioteca: bib = [], restaurados = []} = {}) {
+      biblioteca.clear();
+      avulsos.clear();
+      concederBiblioteca(bib);
+      for (const bruto of restaurados) {
+        const caminho = caminhoLimpo(bruto);
+        if (!caminho || biblioteca.has(caminho)) continue;
+        avulsos.add(caminho);
+      }
+    },
+    biblioteca: () => [...biblioteca],
+    avulsos: () => [...avulsos],
+    autorizados: () => [...biblioteca, ...avulsos],
+  };
+}
+
 /* Normalização do layout persistido do porte (B.11 fatia 13, bug
    ESTADO-CRU): espelho em JS puro do `saveState`/`deskLayout` fiéis
    (`desk/state-adapter.cjs` sobre o núcleo `core/state.bend`), nos seis
@@ -16357,6 +16440,31 @@ const conjuntoXopp = criarConjuntoXopp({
   registrarReal,
 });
 
+/* Concessões de PDF do leitor (B.11 editor P0): o conjunto vivo do
+   `pdfGrants` fiel (`pdf-grants.cjs`) — biblioteca da matéria + avulsos
+   abertos/soltos — consultado pelas listas do estudo e pelos `exact`
+   do tutor. Nasce vazio; o boot e cada troca de matéria chamam
+   `reiniciarConcessoesLeitor` (o `reset` do `initialData` fiel:
+   biblioteca volta como biblioteca, painel restaurado fora dela volta
+   como avulso), e as aberturas concedem no ato, antes de o renderer
+   receber o caminho — sem depender do save do painel. */
+const concessoesLeitor = criarConcessoesLeitor();
+
+/** O `reset(library, state.pdfs)` fiel sobre o estado corrente. */
+function reiniciarConcessoesLeitor() {
+  const biblioteca = [];
+  if (typeof configCasca?.pdf === 'string' && configCasca.pdf) biblioteca.push(configCasca.pdf);
+  if (estadoEmMemoria.courseId === ID_LIVRE) {
+    for (const material of livreSessoes.payloadAtivo()?.materials || []) {
+      if (typeof material?.path === 'string' && material.path) biblioteca.push(material.path);
+    }
+  }
+  const restaurados = (Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [])
+    .map((/** @type {any} */ painel) => (typeof painel === 'string' ? painel : painel?.path))
+    .filter((/** @type {any} */ caminho) => typeof caminho === 'string' && caminho);
+  concessoesLeitor.reiniciar({biblioteca, restaurados});
+}
+
 /** O estudo que o digest copia: o título sai do campo do exercício, como no host fiel. */
 function estudoDoDom() {
   const titulo = typeof document !== 'undefined'
@@ -16416,11 +16524,14 @@ lateral = criarLateral({
   nomeCurso: () => String(estadoEmMemoria.courseName || 'Estudo (B.1)'),
   /* A fiel valida as refs contra a biblioteca aberta (os PDFs que a mesa
      tem abertos); no porte essa lista é o `pdfs` do estado que o renderer
-     mantém, mais os livros e o PDF de configuração da prova. */
+     mantém, mais os livros e o PDF de configuração da prova — e, desde o
+     P0 do editor, as concessões vivas do leitor (`allowed()` fiel):
+     aberto/solto concede no ato, sem esperar o save do painel. */
   caminhosAutorizados: () => [
     ...((Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [])
       .map((/** @type {{path?: string}} */ p) => p?.path).filter(Boolean)),
     ...caminhosAutorizadosB7(),
+    ...concessoesLeitor.autorizados(),
   ],
   /* DECISÃO B.11 nº 27 + fatia 13: o mesmo conjunto `allowedXopp` do
      host fiel, só com caminhos admitidos no restore/diálogo/bandeja. */
@@ -16800,6 +16911,7 @@ async function trocarCursoLivre(idBruto) {
     const registro = await livreSessoes.garantirAtivo();
     await aplicarHidratacaoLivre(registro);
     await gravarEstadoImediato19();
+    reiniciarConcessoesLeitor();
     registrarReal('switchCourse', ID_LIVRE);
     return dadosMesaCorrente();
   }
@@ -16807,7 +16919,11 @@ async function trocarCursoLivre(idBruto) {
   const idsConhecidos = new Set(((dadosPre?.courses || [])).map((/** @type {any} */ curso) => curso?.id));
   idsConhecidos.add('curso-b1');
   if (!id || !idsConhecidos.has(id)) throw new Error('Matéria não encontrada.');
-  if (!estaLivre) return metodosConfig.metodos.switchCourse(id);
+  if (!estaLivre) {
+    const dados = await metodosConfig.metodos.switchCourse(id);
+    reiniciarConcessoesLeitor();
+    return dados;
+  }
   await livreSessoes.persistirSessao(snapshotEstadoLivre());
   const salvo = cursoAntesDoLivre;
   if (salvo && salvo.courseId === id) {
@@ -16826,6 +16942,7 @@ async function trocarCursoLivre(idBruto) {
     cursoAntesDoLivre = null;
   }
   await gravarEstadoImediato19();
+  reiniciarConcessoesLeitor();
   registrarReal('switchCourse', id);
   return dadosMesaCorrente();
 }
@@ -17030,6 +17147,7 @@ function obterEstudoB7() {
       ...((Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [])
         .map((/** @type {{path?: string}} */ p) => p?.path).filter(Boolean)),
       ...caminhosAutorizadosB7(),
+      ...concessoesLeitor.autorizados(),
     ],
     livrosIds: async () => {
       const ids = await obterLivrosB7().garantirLivroSemeado();
@@ -17582,20 +17700,24 @@ function bytesB64Executor(b64) {
 }
 
 /**
- * Concessões `attachChatPDF` da sessão corrente (R4): os `exact` do
- * resolver do tutor, como o `exact: grants.exact` fiel. Falha de
- * leitura vira lista vazia (o resolver segue com a biblioteca).
- * @returns {Promise<string[]>} caminhos concedidos nesta sessão
+ * Os `exact` do resolver do tutor: concessões `attachChatPDF` da sessão
+ * (R4) + avulsos do leitor (P0) — o `pdfGrants.resolveArgs(chatGrants)`
+ * fiel soma os dois (`exact: [...singles, ...chat]`). Avulso vale só por
+ * inteiro, nunca a pasta. Falha de leitura do chat vira lista vazia
+ * (o resolver segue com a biblioteca e os avulsos).
+ * @returns {Promise<string[]>} caminhos concedidos por inteiro
  */
 async function concedidosChatPdf12() {
+  let doChat = [];
   try {
     const lista = await invoke('casca_chat_pdf_concedidos', {
       dirCasca: configCasca?.dir || '', sessao: sessaoB7(),
     });
-    return Array.isArray(lista) ? lista.filter((/** @type {any} */ x) => typeof x === 'string') : [];
+    doChat = Array.isArray(lista) ? lista.filter((/** @type {any} */ x) => typeof x === 'string') : [];
   } catch {
-    return [];
+    doChat = [];
   }
+  return [...new Set([...concessoesLeitor.avulsos(), ...doChat])];
 }
 
 /** PDFs conhecidos da janela: os abertos e o de partida (a biblioteca do resolver). */
@@ -18147,6 +18269,9 @@ const deskReal = {
         await aplicarHidratacaoLivre(registroBootLivre);
         registrarReal('livre.boot', `${registroBootLivre.id} ${registroBootLivre.nativePath}`);
       }
+      /* P0 do editor: o `reset` fiel do `initialData` — a biblioteca volta
+         como biblioteca e o painel restaurado fora dela, como avulso. */
+      reiniciarConcessoesLeitor();
       registrarReal('bootPdfSplit', String(estadoEmMemoria.pdfSplit));
       aplicarGlobalConferirSalvo();
       const dados = await enriquecerB7(await metodosConfig.construirDadosIniciais());
@@ -18176,6 +18301,7 @@ const deskReal = {
       return dados;
     } catch (erro) {
       registrarChamada('init', `falha casca_config: ${erro}`);
+      reiniciarConcessoesLeitor();
       return dadosIniciais(estadoEmMemoria);
     }
   },
@@ -18190,11 +18316,15 @@ const deskReal = {
     return bytes;
   },
   /* Sem diálogo nativo no porte: devolve o sintético configurado (ou null,
-     que o renderer lê como cancelado). O log nomeia a diferença. */
+     que o renderer lê como cancelado). O log nomeia a diferença.
+     P0 do editor: o escolhido concede como avulso no ato (`addSingle`
+     do `open-pdf` fiel), antes de o renderer carregar o painel. */
   openPDF: async () => {
     registrarReal('openPDF', 'sem diálogo nativo no porte B.2: sintético configurado ou null');
     try {
-      return await invoke('casca_abrir_pdf');
+      const aberto = await invoke('casca_abrir_pdf');
+      if (typeof aberto?.path === 'string' && aberto.path) concessoesLeitor.concederAvulso(aberto.path);
+      return aberto;
     } catch (erro) {
       registrarChamada('openPDF', `falha casca_abrir_pdf: ${erro}`);
       return null;
@@ -18210,6 +18340,10 @@ const deskReal = {
   },
   courseLibrary: async () => {
     const pdf = configCasca?.pdf ?? null;
+    /* P0 do editor: a biblioteca concede como biblioteca (`addLibrary`
+       do `course-library` fiel); no porte o recorte é o PDF configurado
+       (a varredura da pasta é o achado 5 da revisão, fora daqui). */
+    if (pdf) concessoesLeitor.concederBiblioteca([pdf]);
     registrarBibliotecaRetomada({library: pdf ? [{path: pdf}] : []});
     registrarReal('courseLibrary', pdf ?? 'sem pdf configurado');
     return {
@@ -18356,6 +18490,9 @@ const deskReal = {
       throw new Error('Solte um arquivo PDF local neste leitor.');
     }
     const validado = await invoke('casca_pdf_soltado_validar', {caminho});
+    /* P0 do editor: o solto no leitor concede como avulso no ato
+       (`addSingle` do `open-dropped-pdf` fiel, fora do Livre). */
+    if (typeof validado?.path === 'string' && validado.path) concessoesLeitor.concederAvulso(validado.path);
     registrarReal('openDroppedPDF', String(validado?.path || caminho));
     return {name: validado?.name || arquivo?.name || '', path: validado?.path || caminho};
   },
