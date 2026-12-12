@@ -72,6 +72,11 @@ resto 58).
   gravação do estado (o `deskPayload` fiel); pares recapturados com
   1100×700 lógicos dos dois lados (fonte `estado`). Restam a prova
   com 2 monitores e o GUI Win/Linux, por isso o item segue `[~]`.
+  **Modo mini (B.11 R6, 2026-12-12):** `casca_mini_modo` porta o host
+  fiel (360×480 no canto, mínimo 300×360, pino persistido, restauração
+  fotografada — `tauri/RESULTADO-B11-R6.md`); falta a foto do par e a
+  prova em GUI — pendência da fatia de capturas/sonda GUI (dono:
+  orquestrador), sem caixa nova.
 
 ## Leitor de PDF (B.2 em diante)
 

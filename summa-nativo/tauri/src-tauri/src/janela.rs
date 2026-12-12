@@ -5,8 +5,11 @@
 //! (plugin de diálogo do Tauri, fechando a DECISÃO B.2 nº 1).
 
 use crate::geometria;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::Path;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 
 /// Escalas que a acessibilidade aceita (`applyAccessibility` da 1.5.3:
@@ -232,6 +235,350 @@ pub fn casca_sidechat_fechar(app: AppHandle) -> Result<bool, String> {
         }
         None => Ok(false),
     }
+}
+
+/// Pedido do modo mini (o `{on?, alwaysOnTop?}` do canal `mini-mode` fiel,
+/// `desk/mini-mode-host.cjs`): campo ausente não mexe no estado.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PedidoMini {
+    pub on: Option<bool>,
+    pub always_on_top: Option<bool>,
+}
+
+/// Estado devolvido ao renderer (o `{on, alwaysOnTop}` fiel).
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EstadoMiniResposta {
+    pub on: bool,
+    pub always_on_top: bool,
+}
+
+/// A foto da janela antes do mini (o `before` do host fiel): bounds
+/// normais, maximizada, tela cheia e sempre-no-topo. O tamanho mínimo
+/// não tem getter no Tauri: a restauração usa os defaults da
+/// configuração e do builder (`minimo_padrao`), únicos mínimos que
+/// este app define fora do mini.
+pub(crate) struct AntesMini {
+    bounds: geometria::Limites,
+    maximizada: bool,
+    tela_cheia: bool,
+    sempre_topo: bool,
+}
+
+/// Estado do modo mini por janela: ligado (com a foto do antes) ou não,
+/// e o instante do último lembrete dos bounds do mini em disco.
+pub struct EstadoMini {
+    antes: Mutex<HashMap<String, AntesMini>>,
+    ultimo_lembrete: Mutex<HashMap<String, Instant>>,
+}
+
+impl EstadoMini {
+    pub fn novo() -> Self {
+        Self {
+            antes: Mutex::new(HashMap::new()),
+            ultimo_lembrete: Mutex::new(HashMap::new()),
+        }
+    }
+
+    /// O mini está ligado nesta janela (a foto do antes existe).
+    pub fn ligado(&self, rotulo: &str) -> bool {
+        self.antes.lock().unwrap_or_else(|e| e.into_inner()).contains_key(rotulo)
+    }
+
+    /// Os bounds normais fotografados, quando o mini está ligado: é o
+    /// que o save do estado funde em `bounds` com o mini ligado (o
+    /// `windowBounds()` fiel), para o mini não virar a tamanho da Mesa.
+    pub fn limites_normais(&self, rotulo: &str) -> Option<geometria::Limites> {
+        self.antes
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(rotulo)
+            .map(|foto| foto.bounds)
+    }
+
+    /// Tira a foto da janela e desliga o mini dela (o `leave` desmonta
+    /// o `before` antes de restaurar, como no host fiel).
+    pub fn encerrar(&self, rotulo: &str) -> Option<AntesMini> {
+        let foto = self
+            .antes
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(rotulo);
+        self.ultimo_lembrete
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(rotulo);
+        foto
+    }
+
+    /// Guarda os bounds atuais (do mini) em `miniBounds` no estado: o
+    /// `remember()` fiel ao sair/fechar e, durante o gesto, no máximo
+    /// uma vez a cada 350 ms (o debounce de 350 ms do host fiel virou
+    /// throttle aqui; ao sair/fechar a gravação é sempre feita).
+    pub fn lembrar_bounds(
+        &self,
+        janela: &tauri::WebviewWindow,
+        dir: &str,
+    ) -> Result<(), String> {
+        match limites_logicos_mini(janela) {
+            Some(bounds) => gravar_mini(dir, Some(bounds), None),
+            None => Ok(()),
+        }
+    }
+
+    /// Lembra os bounds do mini se o último lembrete faz 350 ms ou mais.
+    pub fn lembrar_se_devido(&self, janela: &tauri::WebviewWindow, dir: &str) {
+        let rotulo = janela.label();
+        let devido = {
+            let mut mapa = self.ultimo_lembrete.lock().unwrap_or_else(|e| e.into_inner());
+            let agora = Instant::now();
+            match mapa.get(rotulo) {
+                Some(ultimo) if agora.duration_since(*ultimo) < Duration::from_millis(350) => false,
+                _ => {
+                    mapa.insert(rotulo.to_string(), agora);
+                    true
+                }
+            }
+        };
+        if devido {
+            let _ = self.lembrar_bounds(janela, dir);
+        }
+    }
+}
+
+/// Os limites lógicos (DIP) atuais da janela, `None` sem leitura válida
+/// (o `asBounds(win.getBounds())` fiel: tamanho positivo e tudo finito).
+fn limites_logicos_mini(janela: &tauri::WebviewWindow) -> Option<geometria::Limites> {
+    let posicao = janela.outer_position().ok()?;
+    let tamanho = janela.outer_size().ok()?;
+    let escala = janela.scale_factor().unwrap_or(1.0);
+    if !escala.is_finite() || escala <= 0.0 {
+        return None;
+    }
+    let limites = geometria::Limites {
+        x: posicao.x as f64 / escala,
+        y: posicao.y as f64 / escala,
+        width: tamanho.width as f64 / escala,
+        height: tamanho.height as f64 / escala,
+    };
+    (limites.width > 0.0 && limites.height > 0.0).then_some(limites)
+}
+
+/// O mínimo fora do mini por janela: a config da principal (900×650) e
+/// o builder da lateral solta (240×240) — os únicos valores que este
+/// app passa a `set_min_size`/`min_inner_size` fora do modo mini.
+fn minimo_padrao(rotulo: &str) -> (f64, f64) {
+    if rotulo == ROTULO_LATERAL {
+        (240.0, 240.0)
+    } else {
+        (900.0, 650.0)
+    }
+}
+
+/// Áreas úteis e primária agora (as entradas do `resolver_mini` fiel).
+fn areas_e_primaria(app: &AppHandle) -> (Vec<geometria::AreaUtil>, Option<geometria::AreaUtil>) {
+    let areas: Vec<geometria::AreaUtil> = app
+        .available_monitors()
+        .map(|monitores| monitores.iter().map(crate::area_util).collect())
+        .unwrap_or_default();
+    let primaria = app
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .map(|monitor| crate::area_util(&monitor));
+    (areas, primaria)
+}
+
+/// Os campos mini persistidos no `estado.json` da casca (as chaves
+/// `miniBounds`/`miniAlwaysOnTop` do `saveState` fiel): o topo vale
+/// ligado por padrão — só o `false` explícito desliga (`!== false`).
+fn mini_salvo(dir: &str) -> (Option<geometria::Limites>, bool) {
+    let Ok(texto) = std::fs::read_to_string(format!("{dir}/estado.json")) else {
+        return (None, true);
+    };
+    let (bounds, topo) = geometria::mini_do_estado(&texto);
+    (bounds, topo != Some(false))
+}
+
+/// Grava `miniBounds` e/ou `miniAlwaysOnTop` no `estado.json` sem tocar
+/// o resto (o `state = {...state, ...patch}; persist()` fiel).
+fn gravar_mini(
+    dir: &str,
+    bounds: Option<geometria::Limites>,
+    topo: Option<bool>,
+) -> Result<(), String> {
+    let caminho = format!("{dir}/estado.json");
+    let texto = std::fs::read_to_string(&caminho).unwrap_or_else(|_| "{}".to_string());
+    let fundido = geometria::mesclar_mini_no_estado(&texto, bounds, topo)?;
+    std::fs::write(&caminho, fundido).map_err(|e| {
+        format!(
+            "casca_mini_modo: recebido miniBounds={bounds:?} miniAlwaysOnTop={topo:?}; esperado estado gravando em {caminho}: {e}"
+        )
+    })
+}
+
+/// Entra no mini (o `runEnter` fiel): sai de tela cheia/maximizada,
+/// fotografa os bounds normais, baixa o mínimo para 300×360 ANTES do
+/// tamanho novo e encolhe para o `resolver_mini` com o topo persistido.
+fn entrar_no_mini(
+    app: &AppHandle,
+    alvo: &tauri::WebviewWindow,
+    rotulo: &str,
+    salvo: Option<geometria::Limites>,
+    topo: bool,
+    estado: &EstadoMini,
+) -> Result<(), String> {
+    if estado.ligado(rotulo) {
+        return Ok(());
+    }
+    let maximizada = alvo.is_maximized().unwrap_or(false);
+    let tela_cheia = alvo.is_fullscreen().unwrap_or(false);
+    let topo_antes = alvo.is_always_on_top().unwrap_or(false);
+    if tela_cheia {
+        alvo.set_fullscreen(false).map_err(|e| {
+            format!("casca_mini_modo: recebido pedido de ligar na janela {rotulo} em tela cheia; esperado sair da tela cheia: {e}")
+        })?;
+    }
+    if maximizada {
+        alvo.unmaximize().map_err(|e| {
+            format!("casca_mini_modo: recebido pedido de ligar na janela {rotulo} maximizada; esperado desmaximizar: {e}")
+        })?;
+    }
+    let Some(bounds) = limites_logicos_mini(alvo) else {
+        return Err(format!(
+            "Modo mini: a janela não tem limites válidos (recebido posição/tamanho ilegíveis da janela {rotulo}; esperado outer_position/outer_size legíveis com tamanho positivo)."
+        ));
+    };
+    let (areas, primaria) = areas_e_primaria(app);
+    let colocada = geometria::resolver_mini(&areas, primaria, Some(bounds), salvo);
+    let escala = alvo.scale_factor().unwrap_or(1.0);
+    /* O mínimo cai antes do tamanho: com 900×650 a janela não encolhia. */
+    alvo.set_min_size(Some(tauri::LogicalSize::new(
+        geometria::MINI_MIN_LARGURA,
+        geometria::MINI_MIN_ALTURA,
+    )))
+    .map_err(|e| {
+        format!("casca_mini_modo: recebido pedido de ligar na janela {rotulo}; esperado mínimo 300×360 aceito: {e}")
+    })?;
+    alvo.set_size(tauri::PhysicalSize::new(
+        (colocada.width * escala) as u32,
+        (colocada.height * escala) as u32,
+    ))
+    .map_err(|e| {
+        format!("casca_mini_modo: recebido pedido de ligar na janela {rotulo} com tamanho {}×{}; esperado tamanho aceito: {e}", colocada.width as i32, colocada.height as i32)
+    })?;
+    if let (Some(x), Some(y)) = (colocada.x, colocada.y) {
+        alvo.set_position(tauri::PhysicalPosition::new(
+            (x * escala) as i32,
+            (y * escala) as i32,
+        ))
+        .map_err(|e| {
+            format!("casca_mini_modo: recebido pedido de ligar na janela {rotulo} em ({x}, {y}); esperado posição aceita: {e}")
+        })?;
+    }
+    alvo.set_always_on_top(topo).map_err(|e| {
+        format!("casca_mini_modo: recebido pedido de ligar na janela {rotulo} com sempre-no-topo={topo}; esperado topo aceito: {e}")
+    })?;
+    estado
+        .antes
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(
+            rotulo.to_string(),
+            AntesMini { bounds, maximizada, tela_cheia, sempre_topo: topo_antes },
+        );
+    eprintln!("[casca-mini] modo mini ligado ({}×{})", colocada.width as i32, colocada.height as i32);
+    Ok(())
+}
+
+/// Sai do mini (o `leave` fiel): lembra os bounds do mini, devolve a
+/// janela à foto de antes (com o resgate de tela do `resgatar_normais`)
+/// e restaura topo, mínimo, maximizada e tela cheia nessa ordem.
+fn sair_do_mini(
+    app: &AppHandle,
+    alvo: &tauri::WebviewWindow,
+    rotulo: &str,
+    dir: &str,
+    estado: &EstadoMini,
+) -> Result<(), String> {
+    let Some(antes) = estado.encerrar(rotulo) else {
+        return Ok(());
+    };
+    /* O lembrete não impede a volta: disco cheio não segura a janela. */
+    let _ = estado.lembrar_bounds(alvo, dir);
+    let (areas, primaria) = areas_e_primaria(app);
+    let restaurados = geometria::resgatar_normais(antes.bounds, &areas, primaria);
+    let escala = alvo.scale_factor().unwrap_or(1.0);
+    alvo.set_always_on_top(antes.sempre_topo).map_err(|e| {
+        format!("casca_mini_modo: recebido pedido de desligar na janela {rotulo}; esperado restaurar sempre-no-topo={}: {e}", antes.sempre_topo)
+    })?;
+    alvo.set_size(tauri::PhysicalSize::new(
+        (restaurados.width * escala) as u32,
+        (restaurados.height * escala) as u32,
+    ))
+    .map_err(|e| {
+        format!("casca_mini_modo: recebido pedido de desligar na janela {rotulo} com tamanho {}×{}; esperado tamanho aceito: {e}", restaurados.width as i32, restaurados.height as i32)
+    })?;
+    alvo.set_position(tauri::PhysicalPosition::new(
+        (restaurados.x * escala) as i32,
+        (restaurados.y * escala) as i32,
+    ))
+    .map_err(|e| {
+        format!("casca_mini_modo: recebido pedido de desligar na janela {rotulo} em ({}, {}); esperado posição aceita: {e}", restaurados.x as i32, restaurados.y as i32)
+    })?;
+    let (min_largura, min_altura) = minimo_padrao(rotulo);
+    alvo.set_min_size(Some(tauri::LogicalSize::new(min_largura, min_altura)))
+        .map_err(|e| {
+            format!("casca_mini_modo: recebido pedido de desligar na janela {rotulo}; esperado mínimo {min_largura}×{min_altura} aceito: {e}")
+        })?;
+    if antes.maximizada {
+        alvo.maximize().map_err(|e| {
+            format!("casca_mini_modo: recebido pedido de desligar na janela {rotulo} maximizada; esperado remaximizar: {e}")
+        })?;
+    }
+    if antes.tela_cheia {
+        alvo.set_fullscreen(true).map_err(|e| {
+            format!("casca_mini_modo: recebido pedido de desligar na janela {rotulo} em tela cheia; esperado voltar à tela cheia: {e}")
+        })?;
+    }
+    eprintln!("[casca-mini] modo mini desligado");
+    Ok(())
+}
+
+/// O modo mini da janela que chamou (R6): espelho do canal `mini-mode`
+/// do host fiel — `{on?, alwaysOnTop?}` liga/desliga/alterna o pino e
+/// devolve `{on, alwaysOnTop}` sempre estruturado (nunca vazio: é o
+/// vazio que fazia o renderer acreditar no mini fantasma). O pino é
+/// persistido antes de ligar, como no fiel.
+#[tauri::command]
+pub fn casca_mini_modo(
+    app: AppHandle,
+    janela: tauri::Window,
+    estado: tauri::State<'_, std::sync::Arc<EstadoMini>>,
+    pedido: Option<PedidoMini>,
+) -> Result<EstadoMiniResposta, String> {
+    let alvo = janela_do_comando(&app, janela.label())?;
+    let rotulo = alvo.label().to_string();
+    let dir = crate::dir_casca();
+    let (salvo_bounds, salvo_topo) = mini_salvo(&dir);
+    let pedido = pedido.unwrap_or(PedidoMini { on: None, always_on_top: None });
+    let mut topo = salvo_topo;
+    if let Some(valor) = pedido.always_on_top {
+        gravar_mini(&dir, None, Some(valor))?;
+        if estado.ligado(&rotulo) {
+            alvo.set_always_on_top(valor).map_err(|e| {
+                format!("casca_mini_modo: recebido alwaysOnTop={valor} com o mini ligado na janela {rotulo}; esperado topo aceito: {e}")
+            })?;
+        }
+        topo = valor;
+    }
+    match pedido.on {
+        Some(true) => entrar_no_mini(&app, &alvo, &rotulo, salvo_bounds, topo, estado.inner())?,
+        Some(false) => sair_do_mini(&app, &alvo, &rotulo, &dir, estado.inner())?,
+        None => {}
+    }
+    Ok(EstadoMiniResposta { on: estado.ligado(&rotulo), always_on_top: topo })
 }
 
 /// Rótulo da janela principal da casca.
@@ -834,6 +1181,36 @@ mod testes_janela {
             std::os::unix::fs::symlink(&arq, &link).unwrap();
             assert_eq!(canonico_de_xopp(&link.to_string_lossy()), Some(esperado));
         }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn mini_topo_padrao_ligado_e_minimo_por_janela() {
+        /* Sem estado em disco: sem bounds salvos e topo ligado por
+           padrão (o `miniAlwaysOnTop !== false` fiel). */
+        assert_eq!(mini_salvo("/inexistente-summa-mini"), (None, true));
+        assert_eq!(minimo_padrao(ROTULO_PRINCIPAL), (900.0, 650.0));
+        assert_eq!(minimo_padrao(ROTULO_LATERAL), (240.0, 240.0));
+        let estado = EstadoMini::novo();
+        assert!(!estado.ligado(ROTULO_PRINCIPAL));
+        assert_eq!(estado.limites_normais(ROTULO_PRINCIPAL), None);
+        assert_eq!(estado.encerrar(ROTULO_PRINCIPAL).is_none(), true);
+    }
+
+    #[test]
+    fn mini_gravar_e_reler_bounds_e_topo_no_estado() {
+        let dir = std::env::temp_dir().join(format!("summa-mini-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let dir = dir.to_string_lossy().into_owned();
+        std::fs::write(format!("{dir}/estado.json"), r#"{"theme":"dark"}"#).unwrap();
+        let bounds = geometria::Limites { x: 1544.0, y: 544.0, width: 360.0, height: 480.0 };
+        gravar_mini(&dir, Some(bounds), Some(false)).unwrap();
+        /* O resto do estado fica; bounds e topo voltam como gravados. */
+        let texto = std::fs::read_to_string(format!("{dir}/estado.json")).unwrap();
+        assert!(texto.contains("\"theme\":\"dark\""), "o resto do estado fica: {texto}");
+        assert_eq!(mini_salvo(&dir), (Some(bounds), false));
+        gravar_mini(&dir, None, Some(true)).unwrap();
+        assert_eq!(mini_salvo(&dir), (Some(bounds), true));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

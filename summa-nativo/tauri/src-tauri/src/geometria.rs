@@ -322,6 +322,190 @@ pub fn resolver_lateral(
     LateralColocada { x: None, y: None, width: 400.0, height: 800.0 }
 }
 
+/// Tamanho do mini e folga até a borda da área útil (o `MINI_SIZE` e o
+/// `MINI_MARGIN` de `desk/mini-mode-host.cjs` da 1.5.3, passo 9 r7).
+pub const MINI_LARGURA: f64 = 360.0;
+pub const MINI_ALTURA: f64 = 480.0;
+pub const MINI_MARGEM: f64 = 16.0;
+/// Mínimo do mini enquanto ligado (o `MINI_MIN` fiel; a Mesa tem 900×650 e
+/// precisou cair antes do `setBounds` para a janela encolher).
+pub const MINI_MIN_LARGURA: f64 = 300.0;
+pub const MINI_MIN_ALTURA: f64 = 360.0;
+
+/// Área da interseção de dois retângulos (o `overlapArea` fiel); 0 sem toque.
+pub fn sobreposicao_area(a: Limites, b: Limites) -> f64 {
+    let largura = (a.x + a.width).min(b.x + b.width) - a.x.max(b.x);
+    let altura = (a.y + a.height).min(b.y + b.height) - a.y.max(b.y);
+    if largura > 0.0 && altura > 0.0 {
+        largura * altura
+    } else {
+        0.0
+    }
+}
+
+fn limites_de_area(area: AreaUtil) -> Limites {
+    Limites { x: area.x, y: area.y, width: area.width, height: area.height }
+}
+
+/// A área útil de maior interseção com o alvo (o miolo do `pickWorkArea`
+/// fiel): `None` quando não toca tela nenhuma, sem nenhum fallback.
+pub fn maior_interseccao(alvo: Limites, areas: &[AreaUtil]) -> Option<AreaUtil> {
+    let mut melhor: Option<(AreaUtil, f64)> = None;
+    for area in areas {
+        let intersecao = sobreposicao_area(alvo, limites_de_area(*area));
+        if intersecao > 0.0 && melhor.is_none_or(|(_, melhor_area)| intersecao > melhor_area) {
+            melhor = Some((*area, intersecao));
+        }
+    }
+    melhor.map(|(area, _)| area)
+}
+
+/// A tela do mini (o `pickWorkArea` fiel inteiro): maior interseção com os
+/// limites dados; sem interseção, a primária; sem primária nomeada, a primeira.
+pub fn area_escolhida(
+    alvo: Option<Limites>,
+    areas: &[AreaUtil],
+    primaria: Option<AreaUtil>,
+) -> Option<AreaUtil> {
+    alvo.and_then(|limites| maior_interseccao(limites, areas))
+        .or(primaria)
+        .or_else(|| areas.first().copied())
+}
+
+/// O canto de baixo à direita da área útil, com folga (o `cornerBounds`
+/// fiel): área menor que o mini encolhe o mini até ela, sem folga.
+pub fn canto_do_mini(area: AreaUtil) -> Limites {
+    let width = MINI_LARGURA.min(area.width);
+    let height = MINI_ALTURA.min(area.height);
+    let folga_x = if area.width >= width + 2.0 * MINI_MARGEM { MINI_MARGEM } else { 0.0 };
+    let folga_y = if area.height >= height + 2.0 * MINI_MARGEM { MINI_MARGEM } else { 0.0 };
+    Limites {
+        x: (area.x + area.width - width - folga_x).round(),
+        y: (area.y + area.height - height - folga_y).round(),
+        width: width.round(),
+        height: height.round(),
+    }
+}
+
+/// Limita os bounds guardados à área (o `constrainMiniBounds` fiel):
+/// tamanho entre o mínimo do mini e a área, janela inteira dentro dela.
+pub fn limitar_mini(bounds: Limites, area: AreaUtil) -> Limites {
+    let width = limitar_numero(bounds.width, MINI_MIN_LARGURA.min(area.width), area.width);
+    let height = limitar_numero(bounds.height, MINI_MIN_ALTURA.min(area.height), area.height);
+    Limites {
+        x: limitar_numero(bounds.x, area.x, area.x + area.width - width).round(),
+        y: limitar_numero(bounds.y, area.y, area.y + area.height - height).round(),
+        width: width.round(),
+        height: height.round(),
+    }
+}
+
+/// Onde o mini nasce (o `resolveMiniPlacement`/`resolveMiniBounds` fiel):
+/// os limites salvos da última vez, se ainda tocam alguma tela (limitados
+/// a ela); senão o canto da tela onde a janela principal está. `x`/`y`
+/// ausentes = só tamanho, como o retorno fiel sem tela conhecida.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MiniColocada {
+    pub x: Option<f64>,
+    pub y: Option<f64>,
+    pub width: f64,
+    pub height: f64,
+}
+
+pub fn resolver_mini(
+    areas: &[AreaUtil],
+    primaria: Option<AreaUtil>,
+    limites_main: Option<Limites>,
+    salvo: Option<Limites>,
+) -> MiniColocada {
+    if let Some(guardado) = salvo {
+        if let Some(area) = maior_interseccao(guardado, areas) {
+            let limitada = limitar_mini(guardado, area);
+            return MiniColocada {
+                x: Some(limitada.x),
+                y: Some(limitada.y),
+                width: limitada.width,
+                height: limitada.height,
+            };
+        }
+    }
+    match area_escolhida(limites_main, areas, primaria) {
+        Some(area) => {
+            let canto = canto_do_mini(area);
+            MiniColocada {
+                x: Some(canto.x),
+                y: Some(canto.y),
+                width: canto.width,
+                height: canto.height,
+            }
+        }
+        None => MiniColocada { x: None, y: None, width: MINI_LARGURA, height: MINI_ALTURA },
+    }
+}
+
+/// Os limites normais a restaurar ao sair do mini (o `rescueBounds` fiel
+/// de `desk/window-display-host.cjs`, com o `placeWindow` sobre a primária
+/// só): alvo visível em alguma tela fica como está; fora de todas, volta
+/// à primária pelo `colocar` (offset 20 e clamp fiéis).
+pub fn resgatar_normais(bounds: Limites, areas: &[AreaUtil], primaria: Option<AreaUtil>) -> Limites {
+    if areas.iter().any(|area| titulo_visivel(bounds, *area)) {
+        return bounds;
+    }
+    match primaria {
+        Some(area) => colocar(&[area], Some(bounds)),
+        None => bounds,
+    }
+}
+
+/// Os campos mini de um texto de estado (`miniBounds`/`miniAlwaysOnTop`,
+/// as chaves que o `saveState` do host fiel gravava no `desk.json`):
+/// bounds no formato do `asBounds` fiel e o booleano só quando presente.
+pub fn mini_do_estado(texto: &str) -> (Option<Limites>, Option<bool>) {
+    let Ok(valor) = serde_json::from_str::<serde_json::Value>(texto) else {
+        return (None, None);
+    };
+    let bounds = valor.get("miniBounds").and_then(limites_do_valor).map(|limites| Limites {
+        x: limites.x.round(),
+        y: limites.y.round(),
+        width: limites.width.round(),
+        height: limites.height.round(),
+    });
+    let topo = valor.get("miniAlwaysOnTop").and_then(|v| v.as_bool());
+    (bounds, topo)
+}
+
+/// Funde `miniBounds`/`miniAlwaysOnTop` no JSON do estado sem tocar o
+/// resto (o `state = {...state, ...patch}; persist()` fiel): campo
+/// ausente no pedido fica como está no texto.
+pub fn mesclar_mini_no_estado(
+    texto: &str,
+    mini_bounds: Option<Limites>,
+    sempre_topo: Option<bool>,
+) -> Result<String, String> {
+    let mut valor: serde_json::Value = serde_json::from_str(texto).map_err(|erro| {
+        format!("mesclar_mini_no_estado: recebido JSON inválido ({erro}); esperado objeto de estado.")
+    })?;
+    let objeto = valor.as_object_mut().ok_or_else(|| {
+        "mesclar_mini_no_estado: recebido JSON que não é objeto; esperado objeto de estado.".to_string()
+    })?;
+    if let Some(bounds) = mini_bounds {
+        objeto.insert(
+            "miniBounds".to_string(),
+            LimitesGuardados {
+                x: bounds.x.round(),
+                y: bounds.y.round(),
+                width: bounds.width.round(),
+                height: bounds.height.round(),
+            }
+            .into_json(),
+        );
+    }
+    if let Some(topo) = sempre_topo {
+        objeto.insert("miniAlwaysOnTop".to_string(), serde_json::json!(topo));
+    }
+    Ok(valor.to_string())
+}
+
 #[cfg(test)]
 mod testes_geometria {
     use super::*;
@@ -596,5 +780,95 @@ mod testes_lateral_solta {
         assert_eq!(sem_telas, LateralColocada { x: None, y: None, width: 400.0, height: 800.0 });
         let sem_telas_salvo = resolver_lateral(&[], None, None, Some(Limites { x: 1.0, y: 2.0, width: 300.0, height: 300.0 }));
         assert_eq!(sem_telas_salvo, sem_telas);
+    }
+}
+
+#[cfg(test)]
+mod testes_mini {
+    use super::*;
+
+    fn area_mini(x: f64, y: f64, width: f64, height: f64) -> AreaUtil {
+        AreaUtil { x, y, width, height }
+    }
+
+    #[test]
+    fn canto_e_o_exemplo_do_host_fiel() {
+        /* `cornerBounds({x:0,y:0,width:1920,height:1040})` fiel:
+           {x:1544, y:544, width:360, height:480} (margem 16). */
+        let canto = canto_do_mini(area_mini(0.0, 0.0, 1920.0, 1040.0));
+        assert_eq!(canto, Limites { x: 1544.0, y: 544.0, width: 360.0, height: 480.0 });
+        /* Área menor que o mini + margens: encolhe até ela, sem folga. */
+        let miuda = canto_do_mini(area_mini(10.0, 20.0, 340.0, 400.0));
+        assert_eq!(miuda, Limites { x: 10.0, y: 20.0, width: 340.0, height: 400.0 });
+    }
+
+    #[test]
+    fn limitar_e_o_exemplo_do_host_fiel() {
+        /* `constrainMiniBounds({x:5000,y:5000,width:360,height:480},
+           {x:0,y:0,width:1920,height:1040})` fiel: {x:1560, y:560, ...}. */
+        let limitada = limitar_mini(
+            Limites { x: 5000.0, y: 5000.0, width: 360.0, height: 480.0 },
+            area_mini(0.0, 0.0, 1920.0, 1040.0),
+        );
+        assert_eq!(limitada, Limites { x: 1560.0, y: 560.0, width: 360.0, height: 480.0 });
+        /* Menor que o mínimo do mini: sobe para 300×360 (a área manda). */
+        let miuda = limitar_mini(
+            Limites { x: 100.0, y: 100.0, width: 100.0, height: 100.0 },
+            area_mini(0.0, 0.0, 1920.0, 1040.0),
+        );
+        assert_eq!((miuda.width, miuda.height), (300.0, 360.0));
+    }
+
+    #[test]
+    fn salvo_visivel_manda_e_fora_da_tela_cai_no_canto_da_main() {
+        let areas = [area_mini(0.0, 0.0, 1920.0, 1040.0), area_mini(1920.0, 0.0, 1280.0, 900.0)];
+        let main = Limites { x: 100.0, y: 100.0, width: 1600.0, height: 1020.0 };
+        /* Salvo tocando a segunda tela: limitado nela, a main não manda. */
+        let salvo = Limites { x: 2500.0, y: 300.0, width: 360.0, height: 480.0 };
+        let colocada = resolver_mini(&areas, Some(areas[0]), Some(main), Some(salvo));
+        assert_eq!(colocada, MiniColocada { x: Some(2500.0), y: Some(300.0), width: 360.0, height: 480.0 });
+        /* Salvo fora de toda tela: canto da tela da main. */
+        let fora = Limites { x: 9000.0, y: 9000.0, width: 360.0, height: 480.0 };
+        let recolocada = resolver_mini(&areas, Some(areas[0]), Some(main), Some(fora));
+        assert_eq!(recolocada, MiniColocada { x: Some(1544.0), y: Some(544.0), width: 360.0, height: 480.0 });
+        /* Sem salvo e sem telas: só o tamanho 360×480, sem posição. */
+        let sem_telas = resolver_mini(&[], None, None, None);
+        assert_eq!(sem_telas, MiniColocada { x: None, y: None, width: 360.0, height: 480.0 });
+    }
+
+    #[test]
+    fn resgate_fica_quando_visivel_e_recoloca_quando_fora() {
+        let areas = [area_mini(0.0, 25.0, 1920.0, 1055.0)];
+        let visivel = Limites { x: 100.0, y: 80.0, width: 1400.0, height: 900.0 };
+        assert_eq!(resgatar_normais(visivel, &areas, Some(areas[0])), visivel);
+        /* Fora de toda tela: `placeWindow` na primária (offset 20, clamp). */
+        let fora = Limites { x: -5000.0, y: -5000.0, width: 3000.0, height: 2000.0 };
+        let resgatada = resgatar_normais(fora, &areas, Some(areas[0]));
+        assert_eq!((resgatada.x, resgatada.y), (20.0, 45.0));
+        assert_eq!((resgatada.width, resgatada.height), (1600.0, 1015.0));
+        /* Sem primária nem áreas: os bounds voltam como estão. */
+        assert_eq!(resgatar_normais(fora, &[], None), fora);
+    }
+
+    #[test]
+    fn mini_do_estado_le_bounds_e_topo_e_mescla_sem_tocar_o_resto() {
+        let texto = r#"{"theme":"dark","miniBounds":{"x":1544,"y":544,"width":360,"height":480},"miniAlwaysOnTop":false}"#;
+        let (bounds, topo) = mini_do_estado(texto);
+        assert_eq!(bounds, Some(Limites { x: 1544.0, y: 544.0, width: 360.0, height: 480.0 }));
+        assert_eq!(topo, Some(false));
+        assert_eq!(mini_do_estado(r#"{"theme":"dark"}"#), (None, None));
+        assert_eq!(mini_do_estado("nao-json"), (None, None));
+        /* A fusão preserva o resto do estado e arredonda como o Electron. */
+        let fundido = mesclar_mini_no_estado(
+            r#"{"theme":"dark"}"#,
+            Some(Limites { x: 10.4, y: 20.6, width: 360.0, height: 480.0 }),
+            Some(true),
+        )
+        .unwrap();
+        let valor: serde_json::Value = serde_json::from_str(&fundido).unwrap();
+        assert_eq!(valor["theme"], "dark");
+        assert_eq!(mini_do_estado(&fundido).0, Some(Limites { x: 10.0, y: 21.0, width: 360.0, height: 480.0 }));
+        assert_eq!(valor["miniAlwaysOnTop"], true);
+        assert!(mesclar_mini_no_estado("[1,2]", None, Some(true)).is_err());
     }
 }

@@ -240,6 +240,17 @@ fn casca_fechar_janela(app: tauri::AppHandle) -> Result<(), String> {
     use tauri::Manager;
     FECHANDO_APOS_FLUSH.store(true, std::sync::atomic::Ordering::SeqCst);
     eprintln!("[casca-janela] flush concluído; fechando");
+    /* Fechar no mini lembra os bounds dele e solta a foto (o
+       `leave({closing:true})` fiel); a geometria não é restaurada
+       porque a janela é destruída logo em seguida. */
+    if let Some(estado_mini) = app.try_state::<std::sync::Arc<janela::EstadoMini>>() {
+        if let Some(janela_mini) = app.get_webview_window("principal") {
+            if estado_mini.ligado(janela_mini.label()) {
+                let _ = estado_mini.lembrar_bounds(&janela_mini, &dir_casca());
+                estado_mini.encerrar(janela_mini.label());
+            }
+        }
+    }
     let janela = app
         .get_webview_window("principal")
         .ok_or_else(|| "casca_fechar_janela: janela `principal` sumiu; esperado a janela aberta.".to_string())?;
@@ -360,6 +371,13 @@ fn limites_atuais_da_janela(app: &tauri::AppHandle) -> Option<geometria::Limites
     if !casca_real_ligada() {
         return None;
     }
+    /* Com o mini ligado, os bounds do save são os normais fotografados
+       (o `windowBounds()` fiel), nunca os do mini encolhido. */
+    if let Some(estado_mini) = app.try_state::<std::sync::Arc<janela::EstadoMini>>() {
+        if let Some(normais) = estado_mini.limites_normais("principal") {
+            return Some(normais);
+        }
+    }
     let janela = app.get_webview_window("principal")?;
     let posicao = janela.outer_position().ok()?;
     let tamanho = janela.outer_size().ok()?;
@@ -392,12 +410,22 @@ fn casca_gravar_estado(app: tauri::AppHandle, estado_json: String) -> Result<(),
             estado_json.len()
         ));
     }
+    let dir = dir_casca();
     let texto = match limites_atuais_da_janela(&app) {
         Some(limites) => geometria::mesclar_bounds_no_estado(&estado_json, limites)
             .unwrap_or_else(|_| estado_json.clone()),
         None => estado_json,
     };
-    let dir = dir_casca();
+    /* Os campos mini moram no estado do host, não no save do renderer
+       (como no fiel, onde o `persist()` do main os carrega): o que já
+       está em disco volta por cima do texto recém-salvo. */
+    let anterior = std::fs::read_to_string(format!("{dir}/estado.json")).unwrap_or_default();
+    let (mini_bounds, mini_topo) = geometria::mini_do_estado(&anterior);
+    let texto = match (mini_bounds, mini_topo) {
+        (None, None) => texto,
+        _ => geometria::mesclar_mini_no_estado(&texto, mini_bounds, mini_topo)
+            .unwrap_or(texto),
+    };
     std::fs::write(format!("{dir}/estado.json"), texto)
         .map_err(|e| format!("casca_gravar_estado: escrita falhou: {e}"))
 }
@@ -1088,6 +1116,7 @@ pub fn run() {
         .manage(tutor::EstadoTutorFake::novo())
         .manage(mesa::EstadoMesa::novo())
         .manage(conferir::EstadoConferirGlobal::novo())
+        .manage(std::sync::Arc::new(janela::EstadoMini::novo()))
         .manage(EstadoAtualizador(std::sync::Arc::new(Mutex::new(
             InternoAtualizador::default(),
         ))))
@@ -1147,7 +1176,26 @@ pub fn run() {
                     let _ = janela.emit("casca-pdf-soltado", carga);
                 }
                 WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
-                    guardar_limites_atualizados(janela);
+                    /* Com o mini ligado, o gesto lembra os bounds do
+                       mini (throttle de 350 ms no host); fora dele, o
+                       espelho `janela-limites.json` da B.9 segue. */
+                    use tauri::Manager;
+                    let estado_mini = janela
+                        .app_handle()
+                        .try_state::<std::sync::Arc<janela::EstadoMini>>();
+                    let mini_ligado = estado_mini
+                        .as_ref()
+                        .is_some_and(|estado| estado.ligado(janela.label()));
+                    if mini_ligado {
+                        if let (Some(estado_mini), Some(janela_web)) = (
+                            estado_mini,
+                            janela.app_handle().get_webview_window(janela.label()),
+                        ) {
+                            estado_mini.lembrar_se_devido(&janela_web, &dir_casca());
+                        }
+                    } else {
+                        guardar_limites_atualizados(janela);
+                    }
                 }
                 // B.10 (`onSaveFlush` fiel): fechar a casca real primeiro
                 // pede o flush da UI ao renderer; o shim responde com
@@ -1285,7 +1333,8 @@ pub fn run() {
             retomada::casca_retomada_ler,
             retomada::casca_retomada_gravar,
             retomada::casca_retomada_limpar,
-            janela::casca_pdf_soltado_validar
+            janela::casca_pdf_soltado_validar,
+            janela::casca_mini_modo
         ])
         .run(tauri::generate_context!())
         .expect("erro ao rodar o app Tauri");
