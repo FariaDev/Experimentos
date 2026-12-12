@@ -4485,6 +4485,29 @@ async function sondarProvaExportPend() {
   }
 }
 
+/* B.11 par visual openImage: sonda que chama o método público real
+   `desk.openImage` sobre o PNG sintético semeado pelo roteiro de
+   captura em `<dirCasca>/saida/figura-openimage.png` (o lado fiel abre
+   o mesmo arquivo sob `<runtime>/learning/`). Guarda dura: sem a
+   matéria sintética visível, não chama nada. Só roda com
+   SUMMA_NATIVO_LADO_PROVA=openimagepar; em produção, nada. */
+async function sondarProvaOpenImagePar() {
+  registrarReal('sondaOpenImagePar', 'início');
+  try {
+    await esperarSonda(() => (document.body?.innerText || '').includes('Estudo (B.1)'), 30000);
+    const materiaVisivel = (document.body?.innerText || '').includes('Estudo (B.1)');
+    registrarReal('sondaOpenImagePar', `guarda sintetica visivel=${materiaVisivel ? 'sim' : 'NÃO'}`);
+    if (!materiaVisivel) return;
+    const dir = await esperarSonda(() => configCasca?.dir, 30000) ? String(configCasca?.dir || '') : '';
+    if (!dir) { registrarReal('sondaOpenImagePar', 'erro: dirCasca vazio (casca_config sem dir)'); return; }
+    const caminho = `${dir}/saida/figura-openimage.png`;
+    await (/** @type {any} */ (globalThis).desk).openImage(caminho);
+    registrarReal('sondaOpenImagePar', `abriu caminho=${caminho}`);
+  } catch (erroAbrir) {
+    registrarReal('sondaOpenImagePar', `erro: ${erroAbrir instanceof Error ? erroAbrir.message : String(erroAbrir)}`);
+  }
+}
+
 void (async () => {
   try {
     /* A env da sonda vale para o processo inteiro: na janela solta
@@ -4505,6 +4528,7 @@ void (async () => {
     }
     registrarReal('sondaDispatch', `modo=${JSON.stringify(modo)} respondeu=${respondeu}`);
     if (modo === 'exportpend') await sondarProvaExportPend();
+    else if (modo === 'openimagepar') await sondarProvaOpenImagePar();
     else if (modo === 'd2d3') await sondarProvaD2D3();
     else if (modo) await sondarProvaLateral(modo);
   } catch { /* sem a costura: nada */ }

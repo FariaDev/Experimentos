@@ -603,7 +603,20 @@ B.3 — tutor/chat:
    `midia-shim.mjs`, textos `imageGone`/`svgOnly` localizados no shim,
    provada por teste Node com fakes e `cargo test` — detalhes em
    `RESULTADO-B11-OPENIMAGE.md`); a caixa do MID-01 segue `[~]` até o
-   merge desta fatia.
+   merge desta fatia. **Nota de 12/12/2026 (fatia de capturas
+   `t3/b11-capturas-openimage`, branch não mesclada):** o par visual
+   do `openImage` foi produzido nos dois temas — PNG sintético gerado
+   por script aberto no Preview real dos dois lados (fiel 1.5.3
+   isolada via ditto da consulta, porque a instalada é a 1.5.2;
+   porte do bundle sem a costura SEM_ABRIR, via sonda `openimagepar`
+   nova no shim + allowlist Rust) e as quatro fotos do Preview são
+   byte a byte idênticas (2200×1518), com as fotos do app em
+   2380×1526 dos dois lados; o tema escuro vale nas fotos do app e a
+   barra do Preview ficou clara também no escuro nos dois lados
+   (limite do SO, com as três rotas negadas registradas) — detalhes
+   em `RESULTADO-B11-CAPTURAS-OPENIMAGE.md`. A caixa do MID-01 segue
+   `[~]` nesta fatia; a virada é do orquestrador no merge, se o par
+   sustentar.
 8. `retryLastTurn: false` → **fechado pela B.8** (revert em duas
    fases no host + reenvio).
 9. Marca de grátis sem frases (policy/cauda) → **fechado pela B.8**
