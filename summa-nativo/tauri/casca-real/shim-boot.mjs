@@ -53,8 +53,9 @@ import {criarMiniMode} from './mini-shim.mjs';
 import {criarAbridorQuadro} from './quadro-abrir-shim.mjs';
 /* R8 (revisão geral B.11): mídia local do histórico/conversa — `readImage`
    e `historyMediaRead` reais sobre os comandos `casca_midia_*` do Rust
-   (midia-shim.mjs). */
-import {criarMetodosMidia} from './midia-shim.mjs';
+   (midia-shim.mjs); o follow-up R8-popular liga o markerize da abertura
+   (`criarMarkerizadorHistorico`) ao payload do connect/openSession. */
+import {criarMarkerizadorHistorico, criarMetodosMidia} from './midia-shim.mjs';
 
 const parametros = new URLSearchParams(location.search);
 /* R5 (idioma virgem): sem idioma salvo, a fiel resolve do locale do sistema
@@ -2666,6 +2667,17 @@ const metodosMidia = criarMetodosMidia({
   dirCasca: () => configCasca?.dir || '',
 });
 
+/* R8-followup: o markerize da abertura persiste o registro no Rust a cada
+   connect/openSession (o `register` fiel); o payload de tela sai pelo
+   `historicoParaTela` do apoio. */
+const markerizarHistorico = criarMarkerizadorHistorico({
+  gravarRegistro: async (entradas) => await invoke('casca_midia_historico_gravar', {
+    dirCasca: configCasca?.dir || '', entradasJson: JSON.stringify(entradas),
+  }),
+  registrarReal,
+  registrarChamada,
+});
+
 const deskReal = {
   initialLanguage: idioma,
   tempoEnabled: false,
@@ -2968,6 +2980,9 @@ const deskReal = {
   /* Tutor real sobre o fake (B.3): métodos em apoio-shim.mjs. */
   ...criarMetodosTutor({
     tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
+    /* R8-followup: o payload de abertura markeriza as imagens e popula o
+       `history-media.json` no Rust, como o `markerize` fiel do connect. */
+    markerizarHistorico,
     /* R10: a loja de sessões (`tutor-sessoes.json`) conta falha/sucesso no
        mesmo watchdog do save principal. */
     registrarFalhaGravacao, registrarGravacaoOk,

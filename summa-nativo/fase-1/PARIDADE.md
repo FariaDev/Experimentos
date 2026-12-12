@@ -542,9 +542,12 @@ B.3 — tutor/chat:
    persistida, biblioteca, retomar). Mídia local do histórico
    (`readImage`/`historyMediaRead`, R8): leitura 1:1 no Rust + shim
    (`midia.rs`/`midia-shim.mjs`, id `hm-<32 hex>` e raiz isolada como
-   no fiel); popula o registro quem markerizar o payload (pendente) e
-   o par visual com imagem real fica com a fatia de capturas/sonda GUI
-   — detalhe em `RESULTADO-B11-R8.md`.
+   no fiel); o registro é populado na abertura da conversa pelo
+   markerize do shim + `casca_midia_historico_gravar` (R8-followup,
+   provado por teste dos dois lados: abrir popula, ler resolve os
+   mesmos bytes) e o par visual com imagem real segue com a fatia de
+   capturas/sonda GUI — detalhes em `RESULTADO-B11-R8.md` e
+   `RESULTADO-B11-R8-POPULAR-HISTORICO.md`.
 8. `retryLastTurn: false` → **fechado pela B.8** (revert em duas
    fases no host + reenvio).
 9. Marca de grátis sem frases (policy/cauda) → **fechado pela B.8**
