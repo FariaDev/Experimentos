@@ -1725,3 +1725,20 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   capturas-pendentes → menus P2 (+ tentativa
   osascript da nº 35) → biblioteca → Ambitus →
   atualizador componentes → D23 phone → nº 36.
+- Merge B.11 R16 (1a9ea54, fatia a44f03f): suíte do
+  orquestrador verde — npm 526/526, fidelidade 673,
+  cargo 150/0/1, bundle, janela 10/10, atualizador
+  3/3 (logs /tmp/r16-suite.log + /tmp/r16-cargo.log).
+  Conflitos: casca.html (--ours + regerado) e
+  testes-janela/executar.mjs (união: ambienteIsolado
+  da guarda + envBase do opt-out da R16; casos da
+  casca passam SUMMA_NATIVO_CASCA=1 por envExtra).
+  casca-real/src/ intocado. Contagem mecânica:
+  43 [x] / 9 [~] / 0 [ ].
+- Recheck GeoGebra/mídia entregue (1b73a01, só
+  documento): GGB-01/GGB-02 e R7/R8/R9 corrigidos e
+  mesclados; abertos com dono — openImage (MID-01
+  resíduo), GGB-03 (branch c663c54 na fila), GGB-04,
+  GGB-05, MID-02. Nº37 e export pararam no meio do
+  rebuild (código na árvore, sem commit): retomados
+  nesta sessão para fechar prova, RESULTADO e commit.
