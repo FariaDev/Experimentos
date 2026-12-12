@@ -78,11 +78,15 @@ pub fn traduzir_resultado(texto: &str) -> Result<Value, String> {
 }
 
 /// Valida o pedido antes de abrir janela: Markdown presente e dentro dos
-/// dois tetos fiéis (`material-pdf.cjs:193-195`) — o teto de caracteres
-/// conta unidades UTF-16 como o `markdown.length` fiel e o de bytes conta
-/// bytes UTF-8, cada um com o seu limite na mensagem.
+/// dois tetos fiéis (`material-pdf.cjs:192-195`) — só espaços (o `trim` da
+/// fiel, que também apara U+FEFF) recusa como vazio antes dos tetos; o teto
+/// de caracteres conta unidades UTF-16 como o `markdown.length` fiel e o de
+/// bytes conta bytes UTF-8, cada um com o seu limite na mensagem.
 pub fn validar_pedido(markdown: &str) -> Result<(), String> {
-    if markdown.is_empty() {
+    if markdown
+        .trim_matches(|c: char| c.is_whitespace() || c == '\u{FEFF}')
+        .is_empty()
+    {
         return Err(
             "casca_material_gerar_pdf: recebido Markdown vazio; esperado conteúdo não vazio."
                 .to_string(),
@@ -1290,6 +1294,16 @@ mod testes {
             erro_astral.contains(&format!("{} caracteres", MAXIMO_CARACTERES * 2)),
             "fiel recusa pelo teto UTF-16: {erro_astral}"
         );
+    }
+
+    #[test]
+    fn validar_pedido_recusa_markdown_so_com_espacos_como_o_trim_fiel() {
+        // Fiel: `markdown.trim() === ''` recusa (`material-pdf.cjs:192`) —
+        // só espaços/nova linha ou só BOM (o `trim` JS apara U+FEFF) é vazio.
+        assert!(validar_pedido("   \n\t ").is_err(), "só espaços recusa");
+        assert!(validar_pedido("\u{FEFF}").is_err(), "só BOM recusa, como o trim JS");
+        assert!(validar_pedido(" \u{00A0} ").is_err(), "só NBSP recusa");
+        assert!(validar_pedido("  conteúdo  ").is_ok(), "espaço nas pontas com conteúdo passa");
     }
 
     #[test]
