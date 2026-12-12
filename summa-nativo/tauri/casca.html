@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-EvxKYz/c+CBjne8RWScsS4D7RV3jzNfWr6GNPGQyI40=' 'wasm-unsafe-eval' 'sha256-EvxKYz/c+CBjne8RWScsS4D7RV3jzNfWr6GNPGQyI40=' 'sha256-EvxKYz/c+CBjne8RWScsS4D7RV3jzNfWr6GNPGQyI40='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-T4W2YuWNcteLXuV/+tU5JRUTACyuRyW5u/9H856ObQw=' 'wasm-unsafe-eval' 'sha256-T4W2YuWNcteLXuV/+tU5JRUTACyuRyW5u/9H856ObQw=' 'sha256-T4W2YuWNcteLXuV/+tU5JRUTACyuRyW5u/9H856ObQw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -856,6 +856,1292 @@
 <script>
 /* Shim da casca embutido (gerado de casca-real/shim-boot.mjs por scripts/gerar-shim-casca.mjs): clássico para garantir window.desk ANTES do módulo do renderer; Tauri via internals. */
 (() => {
+/* B.11 R3: textos fiéis do backup/share nos dois idiomas do locale fiel
+   (chaves err.backup/err.git/err.pkg/err.zip e afins). Puro; quem traduz é
+   o porte via tradutorBackup. */
+
+/** @type {Record<string, string>} */
+const TEXTOS_BACKUP_PT = {
+  'err.backup.badConfig': 'Configuração inválida.',
+  'err.backup.badVersion': 'versão inválida: {id}',
+  'err.backup.configBeforePush': 'Configure a pasta do repositório de backup antes de enviar.',
+  'err.backup.configGit': 'Configure a pasta do Git para versionar o backup.',
+  'err.backup.destInApp': 'Escolha uma pasta fora do repositório do aplicativo para o backup.',
+  'err.backup.destInRuntime': 'O destino do backup não pode ser o próprio runtime, uma pasta dentro dele nem uma pasta que o contenha.',
+  'err.backup.externalMissing': 'arquivo externo não está nesta versão: {ref}',
+  'err.backup.externalUnauthorized': 'A origem externa não está na lista autorizada atual.',
+  'err.backup.folderMissing': 'Pasta não encontrada: {dir}',
+  'err.backup.gitInApp': 'A pasta do Git não pode ficar dentro do aplicativo ({clash}).',
+  'err.backup.gitInRuntime': 'A pasta do Git não pode ser o runtime nem estar dentro/ao redor dele.',
+  'err.backup.gitInVersions': 'A pasta do Git não pode ficar dentro da pasta das versões de backup.',
+  'err.backup.gitSameAsVersions': 'A pasta do Git não pode ser a mesma pasta das versões de backup.',
+  'err.backup.versionsNotChild': 'A pasta das versões precisa ser uma filha direta do repositório Git para ser preservada.',
+  'err.backup.inUse': 'a Summa parece estar em uso (arquivo alterado há {seconds}s) — tente de novo quando parar',
+  'err.backup.openToShare': 'Abra uma matéria para compartilhar.',
+  'err.backup.pickBackupFolder': 'Escolha a pasta de backup.',
+  'err.backup.pickFolder': 'Escolha a pasta pelo botão da Summa.',
+  'err.backup.pickPackage': 'Escolha o pacote pelo botão da Summa.',
+  'err.backup.pickRepoFolder': 'Escolha a pasta do repositório de backup.',
+  'err.backup.pickSaveCourse': 'Escolha onde salvar o arquivo da matéria.',
+  'err.backup.planMissing': 'prévia não encontrada: {id}',
+  'err.backup.restoreRollbackPartial': 'restauração falhou e foi revertida: {detail} (rollback incompleto: {rollback})',
+  'err.backup.restoreRolledBack': 'restauração falhou e foi revertida: {detail}',
+  'err.backup.restoredMissing': 'arquivo restaurado não encontrado: external/{ref}',
+  'err.backup.targetNotFile': 'O destino autorizado não é um arquivo.',
+  'err.backup.targetSymlink': 'O destino autorizado é um link simbólico; devolução recusada.',
+  'err.backup.versionMissing': 'versão não encontrada: {id}',
+  'err.backup.writeFailed': 'falha ao gravar a versão: {detail}',
+  'err.course.importExists': 'A matéria importada já existe.',
+  'err.git.bundleFailed': 'não foi possível criar o pacote git: {detail}',
+  'err.git.hasRepo': 'destino já tem um repositório git ({path}); escolha uma pasta vazia.',
+  'err.git.inApp': 'destino git não pode ficar dentro do repositório do aplicativo ({clash}). Escolha uma pasta separada.',
+  'err.git.inRuntime': 'o destino git não pode ser o runtime da Summa nem estar dentro/ao redor dele.',
+  'err.git.initFailed': 'não foi possível criar o repositório: {detail}',
+  'err.git.notEmpty': 'a pasta do git não está vazia ({names}); escolha uma pasta vazia para o backup git.',
+  'err.git.notFound': 'git não encontrado: {detail}',
+  'err.git.prepareFailed': 'não foi possível preparar o repositório de backup',
+  'err.git.sameAsVersions': 'o destino git não pode ser a mesma pasta das versões de backup.',
+  'err.git.untrusted': 'repositório git não reconhecido ({detail}); escolha outra pasta ou apague o .mesa-git — nada foi apagado e o backup em snapshot continua valendo.',
+  'err.git.versionsNotChild': 'a pasta das versões precisa ser uma filha direta do destino git para o commit não apagá-la.',
+  'err.idle.operation': 'Pare a resposta antes desta operação.',
+  'err.pkg.badClaude': 'conversa Claude inválida no pacote: {name}',
+  'err.pkg.badEntry': 'manifesto com entrada inválida',
+  'err.pkg.badRel': 'manifesto com caminho relativo inválido: {path}',
+  'err.pkg.badRoute': 'manifesto com rota inconsistente: {path}',
+  'err.pkg.collidingPaths': 'pacote tem arquivos que colidem sem diferenciar maiúsculas: "{first}" e "{second}"; esperados caminhos distintos após normalização NFC e conversão para minúsculas',
+  'err.backup.fileMissing': 'Arquivo não encontrado: {source}',
+  'err.backup.pickCourseFile': 'Escolha o arquivo da matéria.',
+  'err.backup.pickNewCourseFolder': 'Escolha onde a matéria nova vai morar.',
+  'err.pkg.destExists': 'destino já existe, nada foi importado: {dir}',
+  'err.pkg.exportRoot': 'Escolha uma pasta para o arquivo da matéria (a raiz do volume não vale).',
+  'err.pkg.importRoot': 'Escolha uma pasta para a matéria importada (a raiz do volume não vale).',
+  'err.pkg.noContent': 'pacote sem conteúdo para gravar',
+  'err.pkg.noFreeFileName': 'não foi possível achar um nome livre para o arquivo da matéria',
+  'err.pkg.writeFailed': 'não foi possível gravar o pacote: {detail}',
+  'err.pkg.format': 'formato de pacote não suportado ({format})',
+  'err.pkg.importFailed': 'importação falhou: {detail}',
+  'err.pkg.importFailedRemoved': 'importação falhou e o destino foi removido: {detail}',
+  'err.pkg.inconsistent': 'arquivo de matéria inconsistente: {missing} faltando, {mismatched} com hash diferente, {extra} não declarados',
+  'err.pkg.missingContent': 'conteúdo ausente na importação: {path}',
+  'err.pkg.noEngine': 'sessão sem programa do tutor conhecido: {path}',
+  'err.pkg.noFileList': 'manifesto sem lista de arquivos',
+  'err.pkg.noFreeName': 'não foi possível achar um nome livre para a matéria',
+  'err.pkg.noManifest': 'arquivo de matéria sem manifesto (mesa-package.json)',
+  'err.pkg.noRuntime': 'pacote sem runtime',
+  'err.pkg.notPackage': 'manifesto não é um pacote de matéria da Summa',
+  'err.pkg.suspiciousPath': 'manifesto com caminho suspeito: {path}',
+  'err.pkg.tooManyFiles': 'manifesto com arquivos demais ({count})',
+  'err.pkg.unknownKind': 'manifesto com tipo de arquivo desconhecido ({kind})',
+  'err.pkg.unreadableClaude': 'conversa Claude ilegível no pacote: {name}',
+  'err.pkg.unreadableManifest': 'manifesto do arquivo de matéria ilegível',
+  'err.preload.config': 'Configuração inválida.',
+  'err.restore.interrupted': 'Não foi possível recuperar a restauração interrompida. Os dados de recuperação foram preservados.',
+  'err.sidechat.busy': 'Pare a resposta do chat lateral antes desta operação.',
+  'err.zip.badCompressedSize': 'zip inconsistente (tamanho comprimido de {name})',
+  'err.zip.badContent': 'zip corrompido (conteúdo de {name})',
+  'err.zip.badCrc': 'zip corrompido (CRC de {name})',
+  'err.zip.badEntry': 'zip corrompido (entrada {index})',
+  'err.zip.badHeader': 'zip corrompido (cabeçalho de {name})',
+  'err.zip.badSize': 'zip corrompido (tamanho de {name})',
+  'err.zip.directoryOutside': 'zip corrompido (diretório central fora do arquivo)',
+  'err.zip.duplicate': 'zip com entrada repetida: {name}',
+  'err.zip.entryTooBig': 'entrada grande demais: {name}',
+  'err.zip.inflate': 'zip corrompido (inflate de {name}): {detail}',
+  'err.zip.method': 'zip com método de compressão não suportado ({method}) em {name}',
+  'err.zip.noDirectory': 'zip sem diretório central',
+  'err.zip.notBuffer': 'zip não é um Buffer',
+  'err.zip.outsideRoot': 'zip com caminho fora da raiz: {rel}',
+  'err.zip.suspiciousPath': 'zip com caminho suspeito ({context}): {name}',
+  'err.zip.suspiciousRatio': 'razão de compressão suspeita em {name}',
+  'err.zip.symlink': 'zip com link simbólico: {name}',
+  'err.zip.tooBig': 'zip grande demais',
+  'err.zip.tooBigUnpacked': 'zip grande demais depois de descompactar',
+  'err.zip.tooManyEntries': 'zip com entradas demais ({count})',
+  'err.zip.tooManyForFormat': 'zip com entradas demais para o formato',
+  'backup.fileFilter': 'Matéria da Summa',
+  'backup.pickFolder': 'Escolher pasta…',
+  'backup.restoreNative.confirm': 'Restaurar',
+  'backup.restoreNative.detail': 'Versão de {date} ({snapshot})\n{replaced} substituído(s), {created} novo(s).',
+  'backup.restoreNative.preRestore': 'O estado atual fica guardado numa cópia de antes de restaurar.',
+  'backup.restoreNative.title': 'Restaurar este backup?',
+  'common.cancel': 'Cancelar',
+  'free.tab': 'Livre',
+};
+
+/** @type {Record<string, string>} */
+const TEXTOS_BACKUP_EN = {
+  'err.backup.badConfig': 'Invalid configuration.',
+  'err.backup.badVersion': 'invalid version: {id}',
+  'err.backup.configBeforePush': 'Set up the backup repository folder before sending.',
+  'err.backup.configGit': 'Set up the Git folder to version the backup.',
+  'err.backup.destInApp': 'Choose a folder outside the app’s repository for the backup.',
+  'err.backup.destInRuntime': 'The backup destination cannot be the runtime itself, a folder inside it, or a folder that contains it.',
+  'err.backup.externalMissing': 'external file is not in this version: {ref}',
+  'err.backup.externalUnauthorized': 'The external source is not in the current authorized list.',
+  'err.backup.folderMissing': 'Folder not found: {dir}',
+  'err.backup.gitInApp': 'The Git folder cannot be inside the app ({clash}).',
+  'err.backup.gitInRuntime': 'The Git folder cannot be the runtime or be inside/around it.',
+  'err.backup.gitInVersions': 'The Git folder cannot be inside the backup versions folder.',
+  'err.backup.gitSameAsVersions': 'The Git folder cannot be the same as the backup versions folder.',
+  'err.backup.versionsNotChild': 'The versions folder must be a direct child of the Git repository to be preserved.',
+  'err.backup.inUse': 'Summa seems to be in use (a file changed {seconds}s ago) — try again once it stops',
+  'err.backup.openToShare': 'Open a course to share.',
+  'err.backup.pickBackupFolder': 'Choose the backup folder.',
+  'err.backup.pickFolder': 'Choose the folder with Summa’s button.',
+  'err.backup.pickPackage': 'Choose the package with Summa’s button.',
+  'err.backup.pickRepoFolder': 'Choose the backup repository folder.',
+  'err.backup.pickSaveCourse': 'Choose where to save the course file.',
+  'err.backup.planMissing': 'preview not found: {id}',
+  'err.backup.restoreRollbackPartial': 'restore failed and was rolled back: {detail} (rollback incomplete: {rollback})',
+  'err.backup.restoreRolledBack': 'restore failed and was rolled back: {detail}',
+  'err.backup.restoredMissing': 'restored file not found: external/{ref}',
+  'err.backup.targetNotFile': 'The authorized destination is not a file.',
+  'err.backup.targetSymlink': 'The authorized destination is a symbolic link; restore refused.',
+  'err.backup.versionMissing': 'version not found: {id}',
+  'err.backup.writeFailed': 'could not write the version: {detail}',
+  'err.course.importExists': 'The imported course already exists.',
+  'err.git.bundleFailed': 'could not create the Git bundle: {detail}',
+  'err.git.hasRepo': 'the destination already has a Git repository ({path}); choose an empty folder.',
+  'err.git.inApp': 'the Git destination cannot be inside the app’s repository ({clash}). Choose a separate folder.',
+  'err.git.inRuntime': 'the Git destination cannot be Summa’s runtime or be inside/around it.',
+  'err.git.initFailed': 'could not create the repository: {detail}',
+  'err.git.notEmpty': 'the Git folder is not empty ({names}); choose an empty folder for the Git backup.',
+  'err.git.notFound': 'git not found: {detail}',
+  'err.git.prepareFailed': 'could not prepare the backup repository',
+  'err.git.sameAsVersions': 'the Git destination cannot be the same folder as the backup versions.',
+  'err.git.untrusted': 'unrecognized Git repository ({detail}); choose another folder or delete .mesa-git — nothing was deleted and the snapshot backup still stands.',
+  'err.git.versionsNotChild': 'the versions folder must be a direct child of the Git destination so the commit does not delete it.',
+  'err.idle.operation': 'Stop the reply before this operation.',
+  'err.pkg.badClaude': 'invalid Claude session in the package: {name}',
+  'err.pkg.badEntry': 'manifest with an invalid entry',
+  'err.pkg.badRel': 'manifest with an invalid relative path: {path}',
+  'err.pkg.badRoute': 'manifest with an inconsistent route: {path}',
+  'err.pkg.collidingPaths': 'package has files whose paths collide without case sensitivity: "{first}" and "{second}"; expected distinct paths after NFC normalization and conversion to lowercase',
+  'err.backup.fileMissing': 'File not found: {source}',
+  'err.backup.pickCourseFile': 'Choose the course file.',
+  'err.backup.pickNewCourseFolder': 'Choose where the new course will live.',
+  'err.pkg.destExists': 'destination already exists, nothing was imported: {dir}',
+  'err.pkg.exportRoot': 'Choose a folder for the course file (the volume root does not work).',
+  'err.pkg.importRoot': 'Choose a folder for the imported course (the volume root does not work).',
+  'err.pkg.noContent': 'package without content to write',
+  'err.pkg.noFreeFileName': 'could not find a free name for the course file',
+  'err.pkg.writeFailed': 'could not write the package: {detail}',
+  'err.pkg.format': 'unsupported package format ({format})',
+  'err.pkg.importFailed': 'import failed: {detail}',
+  'err.pkg.importFailedRemoved': 'import failed and the destination was removed: {detail}',
+  'err.pkg.inconsistent': 'inconsistent course file: {missing} missing, {mismatched} with a different hash, {extra} undeclared',
+  'err.pkg.missingContent': 'content missing from the import: {path}',
+  'err.pkg.noEngine': 'session without a known engine: {path}',
+  'err.pkg.noFileList': 'manifest without a file list',
+  'err.pkg.noFreeName': 'could not find a free name for the course',
+  'err.pkg.noManifest': 'course file without a manifest (mesa-package.json)',
+  'err.pkg.noRuntime': 'package without a runtime',
+  'err.pkg.notPackage': 'the manifest is not a Summa course package',
+  'err.pkg.suspiciousPath': 'manifest with a suspicious path: {path}',
+  'err.pkg.tooManyFiles': 'manifest with too many files ({count})',
+  'err.pkg.unknownKind': 'manifest with an unknown file type ({kind})',
+  'err.pkg.unreadableClaude': 'unreadable Claude session in the package: {name}',
+  'err.pkg.unreadableManifest': 'the course file’s manifest is unreadable',
+  'err.preload.config': 'Invalid configuration.',
+  'err.restore.interrupted': 'Could not recover the interrupted restore. The recovery data was kept.',
+  'err.sidechat.busy': 'Stop the side chat reply before this operation.',
+  'err.zip.badCompressedSize': 'inconsistent zip (compressed size of {name})',
+  'err.zip.badContent': 'corrupted zip (content of {name})',
+  'err.zip.badCrc': 'corrupted zip (CRC of {name})',
+  'err.zip.badEntry': 'corrupted zip (entry {index})',
+  'err.zip.badHeader': 'corrupted zip (header of {name})',
+  'err.zip.badSize': 'corrupted zip (size of {name})',
+  'err.zip.directoryOutside': 'corrupted zip (central directory outside the file)',
+  'err.zip.duplicate': 'zip with a repeated entry: {name}',
+  'err.zip.entryTooBig': 'entry too large: {name}',
+  'err.zip.inflate': 'zip corrupted (inflate of {name}): {detail}',
+  'err.zip.method': 'zip with an unsupported compression method ({method}) in {name}',
+  'err.zip.noDirectory': 'zip without a central directory',
+  'err.zip.notBuffer': 'zip is not a Buffer',
+  'err.zip.outsideRoot': 'zip with a path outside the root: {rel}',
+  'err.zip.suspiciousPath': 'zip with a suspicious path ({context}): {name}',
+  'err.zip.suspiciousRatio': 'suspicious compression ratio in {name}',
+  'err.zip.symlink': 'zip with a symbolic link: {name}',
+  'err.zip.tooBig': 'zip too large',
+  'err.zip.tooBigUnpacked': 'zip too large once unpacked',
+  'err.zip.tooManyEntries': 'zip with too many entries ({count})',
+  'err.zip.tooManyForFormat': 'zip with too many entries for the format',
+  'backup.fileFilter': 'Summa course',
+  'backup.pickFolder': 'Choose folder…',
+  'backup.restoreNative.confirm': 'Restore',
+  'backup.restoreNative.detail': 'Version from {date} ({snapshot})\n{replaced} replaced, {created} new.',
+  'backup.restoreNative.preRestore': 'Current state is kept in a copy made before restoring.',
+  'backup.restoreNative.title': 'Restore this backup?',
+  'common.cancel': 'Cancel',
+  'free.tab': 'Explore',
+};
+
+/** @param {string} idioma @param {string} chave @param {Record<string, unknown>} [args] @returns {string} */
+function mensagemBackup(idioma, chave, args = {}) {
+  const tabela = idioma === 'en' ? TEXTOS_BACKUP_EN : TEXTOS_BACKUP_PT;
+  const modelo = tabela[chave] || TEXTOS_BACKUP_PT[chave] || chave;
+  return modelo.replace(/\{(\w+)\}/g, (_m, nome) => String(args[nome] ?? `{${nome}}`));
+}
+
+/** @param {string} idioma @returns {(chave: string, args?: Record<string, unknown>) => string} */
+function tradutorBackup(idioma) {
+  return (chave, args) => mensagemBackup(idioma, chave, args);
+}
+
+/* B.11 R3: regras PURAS do backup/share fiéis à Summa 1.5.3 — textos do
+   locale nos dois idiomas (err.backup/err.git/err.pkg/err.zip e afins),
+   config do destino, negativa dura de captura, política de binários,
+   decisão do automático, predicados de remapeamento e transcrições da
+   prévia. Sem I/O: o host (backup-shim.mjs) e o Rust confinado fazem o
+   resto, espelhando backup-files/config/schedule/relocate fiéis. */
+
+
+/** @param {unknown} valor @returns {valor is Record<string, unknown>} */
+function ehObjetoSimples(valor) {
+  return typeof valor === 'object' && valor !== null && !Array.isArray(valor);
+}
+
+/** @param {unknown} valor @returns {string} */
+function describeReceived(valor) {
+  if (Array.isArray(valor)) return `array com ${valor.length} item(ns)`;
+  if (ehObjetoSimples(valor)) {
+    const chaves = Object.keys(valor).sort();
+    return chaves.length ? `objeto com chaves [${chaves.join(', ')}]` : 'objeto vazio';
+  }
+  if (valor === null) return 'null';
+  if (valor === undefined) return 'ausente';
+  if (typeof valor === 'string') return valor === '' ? 'string vazia' : `string ${JSON.stringify(valor.slice(0, 60))}`;
+  return `${typeof valor} ${String(valor)}`;
+}
+
+/** @param {string} rotulo @param {unknown} valor @param {string} esperado @returns {string} */
+function valorInvalido(rotulo, valor, esperado) {
+  return `${rotulo} inválido: recebido ${describeReceived(valor)}; esperado ${esperado}.`;
+}
+
+/** @param {unknown} erro @returns {string} */
+function textoDaCausa(erro) {
+  if (typeof erro === 'string') return erro;
+  if (erro instanceof Error) return erro.message;
+  if (ehObjetoSimples(erro) && typeof erro.message === 'string') return erro.message;
+  return describeReceived(erro);
+}
+
+/** @param {unknown} erro @returns {string} */
+function argumentoDaCausa(erro) {
+  return textoDaCausa(erro);
+}
+
+// --- constantes e config do destino (backup-files/config fiéis) ---
+
+const MANIFEST_NAME = 'manifest.json';
+const EXCLUDED_NAME = 'excluded.json';
+const SNAPSHOTS_DIR = 'snapshots';
+const SNAPSHOT_FORMAT = 1;
+const SNAPSHOT_ID_RE = /^snap-[0-9]{8}T[0-9]{6}[0-9]{3}Z-[0-9a-f]{6}$/;
+const PLAN_ID_RE = /^plan-[0-9]+-[0-9a-f]{6}$/;
+const DEFAULT_KEEP = 10;
+const DEFAULT_IDLE_MINUTES = 30;
+const DEFAULT_INTERVAL_HOURS = 24;
+const AUTO_RETRY_MS = 15 * 60 * 1000;
+const MANUAL_REASON = 'manual';
+const PRE_RESTORE_REASON = 'pre-restore';
+
+/** @param {unknown} valor @returns {'include' | 'exclude'} */
+function normalizarPoliticaBinarios(valor) {
+  return valor === 'exclude' ? 'exclude' : 'include';
+}
+
+/**
+ * Espelho puro de `resolveSettings` fiel: destino = forçado || arquivo ||
+ * env; números com default; binários include/exclude.
+ * @param {unknown} bruto
+ * @param {{destinoForcado?: string, env?: Record<string, string | undefined>}} opcoes
+ * @returns {{destination: string, auto: boolean, idleMinutes: number, intervalHours: number, keep: number, binaries: string, git: boolean, gitRoot: string, gitRemote: string, external: unknown[]}}
+ */
+function resolverConfigBackup(bruto, opcoes = {}) {
+  const env = opcoes.env || {};
+  const arquivo = ehObjetoSimples(bruto) ? bruto : {};
+  const dest = opcoes.destinoForcado || arquivo.destination || env.MESA_BACKUP_DIR || '';
+  const minutos = Number(env.MESA_BACKUP_IDLE_MINUTES ?? arquivo.idleMinutes);
+  const horas = Number(env.MESA_BACKUP_INTERVAL_HOURS ?? arquivo.intervalHours);
+  const manter = Number(env.MESA_BACKUP_KEEP ?? arquivo.keep);
+  const remoto = arquivo.gitRemote ?? env.MESA_BACKUP_GIT_REMOTE ?? '';
+  return {
+    destination: typeof dest === 'string' ? dest : '',
+    auto: arquivo.auto === true,
+    idleMinutes: Number.isFinite(minutos) && minutos > 0 ? Math.trunc(minutos) : DEFAULT_IDLE_MINUTES,
+    intervalHours: Number.isFinite(horas) && horas > 0 ? horas : DEFAULT_INTERVAL_HOURS,
+    keep: Number.isFinite(manter) && manter > 0 ? Math.trunc(manter) : DEFAULT_KEEP,
+    binaries: normalizarPoliticaBinarios(arquivo.binaries),
+    git: arquivo.git === true,
+    gitRoot: typeof arquivo.gitRoot === 'string' ? arquivo.gitRoot : '',
+    gitRemote: typeof remoto === 'string' ? remoto : '',
+    external: Array.isArray(arquivo.external) ? arquivo.external : [],
+  };
+}
+
+// --- negativa dura de captura (backup-files.cjs fiel; Rust repete a regra) ---
+
+const DENY_NAMES = new Set([
+  'auth.json', 'auth.json.bak', 'opencode-key.bin', 'ggb-bridge.json', 'credentials', 'credentials.json', 'credential.json',
+  'token', 'token.json', 'tokens.json', 'secret', 'secrets.json', 'keychain',
+  'session-env', 'shell-snapshots', 'file-history', 'mcp-cache.json',
+  'mcp-npx-cache.json', 'models-store.json', 'search-keys.json', 'update.json',
+  'update.lock', 'settings.local.json', 'cache',
+  'installed-app.json',
+  '.ds_store', 'thumbs.db', 'desktop.ini', 'node_modules', '.git', '.cache',
+]);
+const DENY_SUFFIX = ['.log', '.pem', '.key', '.crt', '.p12', '.pfx', '.tmp', '.part', '.swp', '.lock'];
+const ROTATED_LOG = /\.log\.\d+$/;
+const DENY_PREFIX = ['.review-draft-', '.mesa-free-staging-', '.tmp-'];
+const DENY_DIRS_TOP = new Set(['electron', 'claude-workspaces', 'opencode']);
+const DENY_STATE_DIR = '.backup';
+const BINARY_EXT_RE = /\.(pdf|png|jpe?g|gif|webp|bmp|tiff?|svgz?|zip|xopp|mp3|mp4|wav|m4a|ogg|epub|docx?|pptx?|xlsx?)$/i;
+
+/** @param {string} lower @returns {boolean} */
+function denyIsDirName(lower) {
+  return lower === 'node_modules' || lower === '.git' || lower === 'cache' || lower === 'caches' ||
+    lower === 'session-env' || lower === 'shell-snapshots' || lower === 'file-history' || lower === '.cache' ||
+    lower === 'tmp' || lower === 'temp' || lower === '.trash' || lower === 'crashpad' || lower === 'logs';
+}
+
+/** @param {string} rel @returns {boolean} */
+function ehBinarioRel(rel) {
+  return BINARY_EXT_RE.test(rel);
+}
+
+/** @param {string} rel @returns {string} */
+function caminhoRelSeguro(nome) {
+  if (typeof nome !== 'string' || !nome || nome.includes('\0')) return '';
+  const deslizado = nome.replace(/\\/g, '/');
+  if (deslizado.startsWith('/') || /^[A-Za-z]:/.test(deslizado)) return '';
+  /** @type {string[]} */
+  const partes = [];
+  for (const parte of deslizado.split('/')) {
+    if (parte === '' || parte === '.') continue;
+    if (parte === '..') return '';
+    partes.push(parte);
+  }
+  return partes.join('/');
+}
+
+/** @param {string} name @param {string} rel @param {string} kind @returns {string | null} */
+function denyReason(name, rel, kind) {
+  const lower = String(name).toLowerCase();
+  if (denyIsDirName(lower)) return 'caminho de trabalho/cache';
+  if (DENY_NAMES.has(lower)) return 'nome de credencial/cache';
+  for (const suffix of DENY_SUFFIX) if (lower.endsWith(suffix)) return `extensão proibida (${suffix})`;
+  if (ROTATED_LOG.test(lower)) return 'log rotacionado';
+  for (const prefix of DENY_PREFIX) if (lower.startsWith(prefix)) return 'arquivo temporário';
+  if (kind === 'live' && rel.split('/')[0] === 'electron') return 'cache do Electron';
+  if (kind === 'live' && rel.split('/')[0] === 'claude-workspaces') return 'workspace efêmero do Claude (recriado a cada conversa)';
+  if (kind === 'live' && rel.split('/')[0] === 'opencode') return 'cópia do OpenCode da Mesa (o instalador refaz)';
+  return null;
+}
+
+/** @param {string} rel @param {string} kind @returns {string | null} */
+function runtimeExclusion(rel, kind = 'live') {
+  const norm = caminhoRelSeguro(String(rel).replace(/\\/g, '/'));
+  if (!norm) return 'caminho inválido';
+  const parts = norm.split('/');
+  if (kind === 'live' && parts.length > 1 && DENY_DIRS_TOP.has(parts[0])) {
+    return parts[0] === 'electron' ? 'cache do Electron' : parts[0] === 'opencode' ? 'cópia do OpenCode da Mesa' : 'workspace efêmero do Claude';
+  }
+  for (const part of parts) {
+    if (kind === 'live' && part === DENY_STATE_DIR) return 'estado interno do backup (staging/diário)';
+    if (denyIsDirName(part.toLowerCase())) return `diretório excluído (${part})`;
+  }
+  for (let index = 0; index < parts.length; index++) {
+    const reason = denyReason(parts[index], parts.join('/'), kind);
+    if (reason) return reason;
+  }
+  return null;
+}
+
+/** @param {unknown} now @param {string} saltHex @returns {string} */
+function stampId(now, saltHex) {
+  const iso = new Date(/** @type {any} */ (now)).toISOString();
+  const base = iso.slice(0, 19).replace(/[-:]/g, '');
+  const millis = iso.slice(20, 23);
+  return `snap-${base}${millis}Z-${saltHex}`;
+}
+
+/** @param {unknown} name @returns {string} */
+function safeCourseDir(name) {
+  return String(name || 'materia').replace(/[\\/:*?"<>|]/g, '-').replace(/\.+$/, '').trim() || 'materia';
+}
+
+// --- decisão do automático (backup-schedule.cjs fiel, parte pura) ---
+
+/**
+ * @param {{settings: any, root: string, status: any, autoState: any, failedAt: number, now: number, activityAt: number}} entrada
+ * @returns {{due: boolean, why: string, nextAt?: string, activityAt?: string}}
+ */
+function decidirAutoBackup({settings, root, status, autoState, failedAt, now, activityAt}) {
+  if (!settings || settings.auto !== true) return {due: false, why: 'automático desligado'};
+  if (!root) return {due: false, why: 'sem destino de backup'};
+  const idleMs = settings.idleMinutes * 60 * 1000;
+  const intervalMs = settings.intervalHours * 60 * 60 * 1000;
+  if (activityAt >= now - idleMs) {
+    return {due: false, why: 'mesa em uso', activityAt: new Date(activityAt).toISOString()};
+  }
+  const lastBackup = status && status.lastBackupAt ? Date.parse(status.lastBackupAt) : 0;
+  if (lastBackup && now - lastBackup < intervalMs) {
+    return {due: false, why: 'dentro do período', nextAt: new Date(lastBackup + intervalMs).toISOString()};
+  }
+  const lastAuto = autoState && autoState.lastAutoAt ? Date.parse(autoState.lastAutoAt) : 0;
+  if (lastAuto && lastAuto >= lastBackup && lastAuto >= (activityAt || 0)) {
+    return {due: false, why: 'já rodou depois da última atividade'};
+  }
+  const failed = Math.max(status && status.auto && status.auto.error ? Date.parse(status.auto.attemptedAt) || 0 : 0, failedAt || 0);
+  if (failed && now - failed < AUTO_RETRY_MS) {
+    return {due: false, why: 'falhou há pouco', nextAt: new Date(failed + AUTO_RETRY_MS).toISOString()};
+  }
+  return {
+    due: true,
+    why: lastBackup ? 'passou o período e a mesa está parada' : 'primeiro backup automático',
+    activityAt: activityAt ? new Date(activityAt).toISOString() : '',
+  };
+}
+
+// --- remapeamento de caminhos (source-path.mts fiel) ---
+
+/** @param {unknown} value @returns {'win32' | 'posix' | null} */
+function saborCaminho(value) {
+  if (typeof value !== 'string') return null;
+  if (/^(?:[a-z]:[\\/]|(?:\\\\|\/\/)[^\\/]+[\\/][^\\/]+)/i.test(value)) return 'win32';
+  return value.startsWith('/') ? 'posix' : null;
+}
+
+/** @param {string} value @param {string} from @param {string} to @returns {string | null} */
+function remarpearCaminhoFonte(value, from, to) {
+  const sabor = saborCaminho(from);
+  if (!sabor || saborCaminho(value) !== sabor || !to) return null;
+  const sep = sabor === 'win32' ? '\\' : '/';
+  const normalizar = (/** @type {string} */ p) => (sep === '\\' ? p.replace(/\//g, '\\') : p);
+  const origem = normalizar(from);
+  const alvo = normalizar(value);
+  const destino = to.replace(/\\/g, sep);
+  if (alvo === origem) return destino;
+  if (!alvo.startsWith(origem.endsWith(sep) ? origem : origem + sep)) return null;
+  const resto = alvo.slice(origem.endsWith(sep) ? origem.length : origem.length + 1);
+  const partes = resto.split(sep).filter((p) => p && p !== '.');
+  if (partes.some((p) => p === '..' || p.includes('/'))) return null;
+  return [destino.replace(/[\\/]+$/, ''), ...partes].join(sep);
+}
+
+/** @param {unknown} valor @param {string} de @param {string} para @returns {unknown} */
+function remarpearCaminhosRuntime(valor, de, para) {
+  if (typeof valor === 'string') return remarpearCaminhoFonte(valor, de, para) ?? valor;
+  if (Array.isArray(valor)) return valor.map((item) => remarpearCaminhosRuntime(item, de, para));
+  if (ehObjetoSimples(valor)) {
+    return Object.fromEntries(Object.entries(valor).map(([chave, item]) => [
+      remarpearCaminhoFonte(chave, de, para) ?? chave,
+      remarpearCaminhosRuntime(item, de, para),
+    ]));
+  }
+  return valor;
+}
+
+/** @param {unknown} valor @param {string} de @param {string} para @returns {boolean} */
+function caminhoTemPrefixo(valor, de, para) {
+  if (typeof valor === 'string') {
+    const next = remarpearCaminhoFonte(valor, de, para);
+    return next !== null && next !== valor;
+  }
+  if (Array.isArray(valor)) return valor.some((item) => caminhoTemPrefixo(item, de, para));
+  if (ehObjetoSimples(valor)) return Object.entries(valor).some(([chave, item]) => caminhoTemPrefixo(chave, de, para) || caminhoTemPrefixo(item, de, para));
+  return false;
+}
+
+// --- transcrições da prévia (package-transcript + conversation-transcript) ---
+
+const MAX_IMPORTED_TRANSCRIPT = 50000;
+const TRANSCRIPT_PREVIEW_CHARS = 280;
+const PAPEIS_CONVERSA = {user: 'user', assistant: 'assistant'};
+
+/** @param {unknown} content @returns {string} */
+function textoMensagemPi(content) {
+  if (typeof content === 'string') return content.trim();
+  if (!Array.isArray(content)) return '';
+  return content
+    .filter((part) => ehObjetoSimples(part) && part.type === 'text' && typeof part.text === 'string')
+    .map((part) => /** @type {any} */ (part).text)
+    .join('\n')
+    .trim();
+}
+
+/** @param {string} text @returns {Array<{role: string, content: string}>} */
+function mensagensPiSessao(text) {
+  const messages = [];
+  for (const line of String(text).split('\n')) {
+    if (!line.trim()) continue;
+    let entry;
+    try { entry = JSON.parse(line); } catch { continue; }
+    const message = ehObjetoSimples(entry && entry.message) ? entry.message : entry;
+    if (!message || (message.role !== 'user' && message.role !== 'assistant')) continue;
+    const content = textoMensagemPi(message.content);
+    if (content) messages.push({role: message.role, content});
+  }
+  return messages;
+}
+
+/** @param {unknown} raw @returns {unknown[]} */
+function entradasConversa(raw) {
+  if (typeof raw === 'string') {
+    const text = raw.trim();
+    if (!text) return [];
+    try {
+      const parsed = JSON.parse(text);
+      return Array.isArray(parsed) ? parsed : (ehObjetoSimples(parsed) ? entradasConversa(parsed) : []);
+    } catch {}
+    const out = [];
+    for (const line of text.split('\n')) {
+      const item = line.trim();
+      if (!item) continue;
+      try { out.push(JSON.parse(item)); } catch { /* linha não entra */ }
+    }
+    return out;
+  }
+  if (Array.isArray(raw)) return raw;
+  if (ehObjetoSimples(raw) && Array.isArray(raw.messages)) return raw.messages;
+  return raw ? [raw] : [];
+}
+
+/** Texto visível (user/assistant) de mensagens normalizadas de forma simplificada fiel ao texto. @param {unknown} raw @returns {Array<{role: string, text: string}>} */
+function falasConversa(raw) {
+  const lines = [];
+  for (const entry of entradasConversa(raw)) {
+    if (!ehObjetoSimples(entry)) continue;
+    const source = ehObjetoSimples(entry.message) ? entry.message : entry;
+    const role = PAPEIS_CONVERSA[/** @type {any} */ (source).role] || PAPEIS_CONVERSA[/** @type {any} */ (entry).role];
+    if (!role) continue;
+    const content = /** @type {any} */ (source).content;
+    const textos = [];
+    if (typeof content === 'string') textos.push(content);
+    else if (Array.isArray(content)) {
+      for (const block of content) {
+        if (typeof block === 'string') textos.push(block);
+        else if (ehObjetoSimples(block) && block.type === 'text' && typeof block.text === 'string') textos.push(block.text);
+      }
+    }
+    lines.push({role, text: textos.join('\n')});
+  }
+  return lines;
+}
+
+/** @param {Array<{role: string, text: string}>} falas @returns {{messages: number, characters: number, preview: string, text: string, truncated: boolean}} */
+function resumoTranscricao(falas) {
+  const full = falas.map((f) => `${f.role}: ${f.text}`).join('\n\n');
+  const text = full.slice(-MAX_IMPORTED_TRANSCRIPT);
+  return {messages: falas.length, characters: full.length, preview: text.slice(0, TRANSCRIPT_PREVIEW_CHARS), text, truncated: full.length > text.length};
+}
+
+/** @param {{engine?: string, texto?: string}} entrada @returns {{messages: number, characters: number, preview: string, text: string, truncated: boolean}} */
+function transcricaoDeConversaPacote({engine, texto}) {
+  const text = String(texto ?? '');
+  if (engine === 'pi') {
+    return resumoTranscricao(mensagensPiSessao(text).map((m) => ({role: m.role, text: m.content})));
+  }
+  let record;
+  try { record = JSON.parse(text); } catch { return resumoTranscricao([]); }
+  if (!ehObjetoSimples(record)) return resumoTranscricao([]);
+  if (typeof record.importedTranscript === 'string' && record.importedTranscript) {
+    const falas = falasConversa(record.messages || record);
+    const cortado = record.importedTranscript.slice(-MAX_IMPORTED_TRANSCRIPT);
+    return {
+      messages: falas.length,
+      characters: record.importedTranscript.length,
+      preview: cortado.slice(0, TRANSCRIPT_PREVIEW_CHARS),
+      text: cortado,
+      truncated: record.importedTranscript.length > cortado.length,
+    };
+  }
+  return resumoTranscricao(falasConversa(record.messages || record));
+}
+
+/** @param {unknown} messages @returns {string} */
+function transcricaoImportada(messages) {
+  return falasConversa(messages).map((f) => `${f.role}: ${f.text}`).join('\n\n').slice(-MAX_IMPORTED_TRANSCRIPT);
+}
+
+
+
+
+// B.11 R3: os 16 métodos desk.* de backup/share (objeto `metodos` da
+// fábrica em backup-shim.mjs). A lógica compartilhada chega pelo contexto
+// injetado; este módulo monta as assinaturas fiéis do host + services.
+
+/** Espelho JS da sanitização fiel do remoto (o Rust reconfere ao usar). */
+/** @param {string} url @returns {string} */
+function sanitizarRemoto(url) {
+  const valor = String(url || '').trim();
+  if (!valor) return '';
+  const correspondencia = /^([a-z][a-z0-9+.-]*:\/\/)[^/]*@/i.exec(valor);
+  if (!correspondencia || !correspondencia[1]) return valor;
+  const semUsuario = valor.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/]*@/i, '$1');
+  try {
+    const u = new URL(semUsuario);
+    u.username = '';
+    u.password = '';
+    return u.toString().replace(/\/$/, '');
+  } catch {
+    return '';
+  }
+}
+
+/** @param {any} ctx */
+function montarMetodosBackup(ctx) {
+  const {
+    invoke, runtime, t, assertOidioso, verificar, previaRestauracao,
+    aplicarRestauracao, cancelarRestauracao, enviarGit, materiaAtiva,
+    cursoParaExportar, argumentosImportacao, pastaAutorizada,
+    estatisticaSimples, pastaEstudoDoCurso, escolherPasta,
+    escolherArquivoMateria, abrirPasta, cursoAtivoId, ajustesAgora,
+    destinoGuardado, rodar, idioma, pastasEscolhidas, pacotesEscolhidos,
+    lerConfigBruto, ajustesDe, gravarConfigLimpo, guardarDestino,
+    guardarGit, statusBase,
+  } = ctx;
+
+  async function status() {
+    const bruto = await lerConfigBruto();
+    const ajustes = ajustesDe(bruto);
+    const destino = ajustes.destination || '';
+    const base = await statusBase(destino);
+    const versions = destino
+      ? await invoke('casca_copia_listar', {destino}).catch(() => [])
+      : [];
+    const ultimaVersao = versions[0] || null;
+    let gitStatus = {available: false};
+    let gitStatusError = '';
+    if (ajustes.gitRoot) {
+      try {
+        gitStatus = await invoke('casca_git_estado', {
+          gitRoot: ajustes.gitRoot,
+          destinoVersoes: destino,
+          runtime,
+          raizesApp: ctx.raizesApp || [],
+        });
+      } catch (erro) {
+        gitStatusError = erro instanceof Error ? erro.message : String(erro);
+        gitStatus = {available: false, error: gitStatusError};
+      }
+    }
+    const ultimoResultado = base.lastResult && typeof base.lastResult === 'object' ? base.lastResult : null;
+    const last = ultimaVersao
+      ? {
+          id: ultimaVersao.snapshotId,
+          created: ultimaVersao.created,
+          bytes: ultimaVersao.bytes,
+          entries: ultimaVersao.entries,
+          reason: ultimaVersao.reason,
+        }
+      : ultimoResultado;
+    const autoBase = base.auto && typeof base.auto === 'object'
+      ? base.auto
+      : {attemptedAt: '', snapshotId: '', error: ''};
+    return {
+      ...base,
+      available: Boolean(destino),
+      destination: destino,
+      settings: {
+        auto: ajustes.auto,
+        intervalHours: ajustes.intervalHours,
+        idleMinutes: ajustes.idleMinutes,
+        keep: ajustes.keep,
+        binaries: ajustes.binaries,
+        git: ajustes.git,
+        gitRoot: ajustes.gitRoot,
+        gitRemote: ajustes.gitRemote,
+      },
+      versions,
+      last,
+      lastError: typeof base.lastError === 'string' ? base.lastError : '',
+      gitError: [base.gitError, gitStatusError].filter(Boolean).join(' — ') || '',
+      gitAt: typeof base.gitAt === 'string' ? base.gitAt : '',
+      auto: autoBase,
+      git: gitStatus,
+    };
+  }
+
+  /** @param {any} patch */
+  async function configurar(patch) {
+    const ajustesAtuais = await ajustesAgora();
+    const validos = [ajustesAtuais.destination, ajustesAtuais.gitRoot].filter(Boolean);
+    const limpo = {};
+    for (const chave of ['auto', 'intervalHours', 'idleMinutes', 'keep', 'binaries', 'git', 'gitRemote']) {
+      if (Object.prototype.hasOwnProperty.call(patch, chave)) limpo[chave] = patch[chave];
+    }
+    if (patch.destination) {
+      const pasta = pastaAutorizada(patch.destination, validos);
+      limpo.destination = await guardarDestino(pasta);
+      pastasEscolhidas.add(limpo.destination);
+    }
+    if (patch.gitRoot) {
+      const pasta = pastaAutorizada(patch.gitRoot, validos);
+      limpo.gitRoot = await guardarGit(pasta, ajustesAtuais.destination || '');
+      pastasEscolhidas.add(limpo.gitRoot);
+    }
+    const sanitizado = {};
+    if (typeof limpo.destination === 'string') sanitizado.destination = limpo.destination;
+    if (typeof limpo.auto === 'boolean') sanitizado.auto = limpo.auto;
+    if (Number(limpo.intervalHours) > 0) sanitizado.intervalHours = Number(limpo.intervalHours);
+    if (Number(limpo.idleMinutes) > 0) sanitizado.idleMinutes = Number(limpo.idleMinutes);
+    if (Number(limpo.keep) > 0) sanitizado.keep = Number(limpo.keep);
+    if (limpo.binaries === 'include' || limpo.binaries === 'exclude') sanitizado.binaries = limpo.binaries;
+    if (typeof limpo.git === 'boolean') sanitizado.git = limpo.git;
+    if (typeof limpo.gitRoot === 'string') sanitizado.gitRoot = limpo.gitRoot;
+    if (typeof limpo.gitRemote === 'string') sanitizado.gitRemote = sanitizarRemoto(limpo.gitRemote);
+    if (Object.keys(sanitizado).length > 0) await gravarConfigLimpo(sanitizado);
+    return ajustesAgora();
+  }
+
+  return {
+    backupStatus: () => status(),
+    backupList: async () => {
+      const ajustes = await ajustesAgora();
+      if (!ajustes.destination) return [];
+      return invoke('casca_copia_listar', {destino: ajustes.destination}).catch(() => []);
+    },
+    backupPickFolder: async () => {
+      const escolhida = await escolherPasta();
+      if (escolhida) pastasEscolhidas.add(escolhida);
+      return escolhida || null;
+    },
+    backupConfig: async (patch) => {
+      if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
+        throw new Error(t('err.backup.badConfig'));
+      }
+      return configurar(patch);
+    },
+    backupRun: async (payload) => {
+      assertOidioso();
+      return rodar({reason: 'manual', label: String(payload?.label || '').slice(0, 160)});
+    },
+    backupVerify: (id) => verificar(id),
+    backupRestorePreview: (id) => previaRestauracao(id),
+    backupRestoreApply: (id, opcoes) => aplicarRestauracao(id, opcoes || {}),
+    backupRestoreCancel: (id) => cancelarRestauracao(id),
+    backupActiveCourse: async () => materiaAtiva() || {
+      id: cursoAtivoId() || '',
+      name: idioma() === 'en' ? 'Free' : 'Livre',
+      path: '',
+    },
+    backupGitPush: () => enviarGit(),
+    sharePickFile: async () => {
+      const escolhido = await escolherArquivoMateria();
+      if (escolhido) pacotesEscolhidos.add(escolhido);
+      return escolhido || null;
+    },
+    shareExportCourse: async (payload) => {
+      assertOidioso();
+      const curso = await cursoParaExportar();
+      const ajustes = await ajustesAgora();
+      const validos = [ajustes.destination, ajustes.gitRoot].filter(Boolean);
+      const directory = pastaAutorizada(payload?.directory, validos);
+      const info = await estatisticaSimples(directory).catch(() => null);
+      if (!info || info.eh_arquivo !== false) throw new Error(t('err.backup.folderMissing', {dir: directory}));
+      return invoke('casca_pacote_exportar', {
+        runtime,
+        pastaDestino: directory,
+        nomeArquivo: String(curso.name || curso.id || 'materia'),
+        cursoId: String(curso.id || ''),
+        cursoNome: String(curso.name || ''),
+        materiaisDir: typeof curso.path === 'string' ? curso.path : '',
+        estudoDir: await pastaEstudoDoCurso(curso),
+        incluirConversas: payload?.conversations === true,
+      });
+    },
+    shareImportPreview: async (payload) => {
+      const args = await argumentosImportacao(payload);
+      const info = await estatisticaSimples(args.file).catch(() => null);
+      if (!info || info.eh_arquivo !== true) throw new Error(t('err.backup.fileMissing', {source: args.file}));
+      return invoke('casca_pacote_preparar', {arquivo: args.file, pastaDestino: args.directory, nome: args.name});
+    },
+    shareImportCourse: async (payload) => {
+      assertOidioso();
+      const args = await argumentosImportacao(payload);
+      const info = await estatisticaSimples(args.file).catch(() => null);
+      if (!info || info.eh_arquivo !== true) throw new Error(t('err.backup.fileMissing', {source: args.file}));
+      const previa = await invoke('casca_pacote_preparar', {arquivo: args.file, pastaDestino: args.directory, nome: args.name});
+      const resultado = await invoke('casca_pacote_importar', {
+        runtime,
+        arquivo: args.file,
+        pastaDestino: args.directory,
+        nome: args.name,
+      });
+      const completo = {
+        ...resultado,
+        course: {id: resultado.courseId, name: previa.destination?.name || args.name, path: resultado.materialsDir},
+        preview: {counts: previa.counts, conversations: previa.conversations},
+      };
+      const dados = await ctx.adotarMaterial(completo);
+      return {...completo, data: dados};
+    },
+    backupOpenFolder: async (valor) => {
+      const ajustes = await ajustesAgora();
+      const validos = [ajustes.destination, ajustes.gitRoot].filter(Boolean);
+      const pasta = pastaAutorizada(valor, validos);
+      const info = await estatisticaSimples(pasta).catch(() => null);
+      if (!info || info.eh_arquivo !== false) throw new Error(t('err.backup.folderMissing', {dir: pasta}));
+      return abrirPasta(pasta);
+    },
+  };
+}
+
+// B.11 R3: os 16 métodos desk.* de backup/share da Summa 1.5.3, fiéis ao
+// study-backup-host.cjs + backup-services.cjs. A lógica de decisão e os
+// textos vêm de backup-regras.mjs/backup-textos.mjs; todo o I/O de arquivo
+// e git vai para os comandos Rust confinados (casca_copia_* e casca_git_*),
+// invocados pela dependência `invoke` injetada. Nenhum caminho cru do
+// renderer é usado como alvo de escrita: os Rust reconferem runtime,
+// destino, ids e guarda de destino/repositório.
+
+
+/**
+ * @typedef {object} DependenciasBackupShim
+ * @property {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
+ * @property {string} runtime pasta isolada da casca (o runtime do porte)
+ * @property {string[]} [raizesApp] raízes do app para as guardas (vazio = ancestrais do exe no Rust)
+ * @property {() => Promise<string | null>} [escolherPasta]
+ * @property {() => Promise<string | null>} [escolherArquivoMateria]
+ * @property {(confirmacao: {title: string, detail: string, confirm: string, cancel: string}) => Promise<boolean>} [confirmarRestauracao]
+ * @property {(caminho: string) => Promise<string>} [abrirPasta]
+ * @property {() => string | null} [cursoAtivoId]
+ * @property {() => Array<{id?: unknown, name?: unknown, path?: unknown}>} [cursos]
+ * @property {() => (false | 'operacao' | 'lateral')} [ocupado]
+ * @property {() => string} [idioma]
+ * @property {(caminho: string) => Promise<{tamanho: number, mtime_ms: number, eh_arquivo: boolean} | null>} [estatisticaSimples]
+ * @property {(resultado: any) => Promise<any>} [recarregarAposRestaurar]
+ * @property {(resultado: any) => Promise<any>} [adotarMaterial]
+ */
+
+/** @param {any} erro @returns {string} */
+function mensagemDeErro(erro) {
+  if (erro instanceof Error) return erro.message;
+  return String(erro);
+}
+
+/** @param {DependenciasBackupShim} deps */
+function criarBackupShim(deps) {
+  const invoke = deps.invoke;
+  const runtime = deps.runtime;
+  const raizesApp = deps.raizesApp || [];
+  const idioma = deps.idioma || (() => 'pt-BR');
+  const escolherPasta = deps.escolherPasta || (async () => null);
+  const escolherArquivoMateria = deps.escolherArquivoMateria || (async () => null);
+  const confirmarRestauracao = deps.confirmarRestauracao || (async () => false);
+  const abrirPasta = deps.abrirPasta || (async (caminho) => invoke('casca_abrir_pasta', {caminho}));
+  const cursoAtivoId = deps.cursoAtivoId || (() => null);
+  const cursos = deps.cursos || (() => []);
+  const ocupado = deps.ocupado || (() => false);
+  const estatisticaSimples = deps.estatisticaSimples
+    || (async (caminho) => invoke('casca_stat_simples', {caminho}).catch(() => null));
+  const recarregarAposRestaurar = deps.recarregarAposRestaurar || (async () => null);
+  const adotarMaterial = deps.adotarMaterial || (async (resultado) => resultado);
+
+  /** @param {string} chave @param {Record<string, unknown>} [args] @returns {string} */
+  const t = (chave, args) => mensagemBackup(idioma(), chave, args);
+
+  const pastasEscolhidas = new Set();
+  const pacotesEscolhidos = new Set();
+  /** @type {Map<string, any>} */
+  const planosEmCache = new Map();
+  const autoFalhouEm = new Map();
+  const autoEmCurso = new Set();
+  let confirmandoRestauracao = false;
+
+  function assertOidioso() {
+    const estado = ocupado();
+    if (estado === 'operacao') throw new Error(t('err.idle.operation'));
+    if (estado === 'lateral') throw new Error(t('err.sidechat.busy'));
+  }
+
+  async function lerConfigBruto() {
+    try {
+      const bruto = await invoke('casca_copia_config_ler', {runtime});
+      return ehObjetoSimples(bruto) ? bruto : {};
+    } catch {
+      return {};
+    }
+  }
+
+  /** @param {any} bruto */
+  function ajustesDe(bruto) {
+    return resolverConfigBackup(bruto, {});
+  }
+
+  async function ajustesAgora() {
+    return ajustesDe(await lerConfigBruto());
+  }
+
+  /** @param {Record<string, unknown>} limpo */
+  async function gravarConfigLimpo(limpo) {
+    const bruto = await lerConfigBruto();
+    const fundido = {...(ehObjetoSimples(bruto) ? bruto : {}), ...limpo};
+    return invoke('casca_copia_config_gravar', {runtime, texto: JSON.stringify(fundido, null, 2)});
+  }
+
+  /**
+   * @param {unknown} valor
+   * @param {string[]} destinosValidos
+   * @returns {string}
+   */
+  function pastaAutorizada(valor, destinosValidos) {
+    if (typeof valor !== 'string' || (!pastasEscolhidas.has(valor) && !destinosValidos.includes(valor))) {
+      throw new Error(t('err.backup.pickFolder'));
+    }
+    return valor;
+  }
+
+  /** @param {string} alvo @returns {Promise<string>} */
+  async function guardarDestino(alvo) {
+    if (!alvo) throw new Error(t('err.backup.pickBackupFolder'));
+    return invoke('casca_copia_guardar_destino', {runtime, alvo, raizesApp});
+  }
+
+  /** @param {string} alvo @param {string} destinoVersoes @returns {Promise<string>} */
+  async function guardarGit(alvo, destinoVersoes) {
+    if (!alvo) throw new Error(t('err.backup.pickRepoFolder'));
+    return invoke('casca_copia_guardar_git', {runtime, alvo, destinoVersoes, raizesApp});
+  }
+
+  async function destinoGuardado() {
+    const ajustes = await ajustesAgora();
+    return guardarDestino(ajustes.destination || '');
+  }
+
+  /** @param {string} destino @param {Record<string, unknown>} patch */
+  async function gravarStatus(destino, patch) {
+    if (!destino) return null;
+    try {
+      return await invoke('casca_copia_status_gravar', {destino, patch});
+    } catch {
+      return null;
+    }
+  }
+
+  async function statusBase(destino) {
+    if (!destino) {
+      return {
+        available: false, lastBackupAt: '', lastSnapshotId: '', lastError: '', lastResult: null,
+        auto: {attemptedAt: '', snapshotId: '', error: ''}, gitError: '', gitAt: '',
+      };
+    }
+    return invoke('casca_copia_status_ler', {destino});
+  }
+
+  /** @returns {Array<{id: string, name: string, path: string}>} */
+  function materiais() {
+    return cursos()
+      .filter((curso) => typeof curso.path === 'string' && curso.path)
+      .map((curso) => ({
+        id: String(curso.id || ''),
+        name: String(curso.name || ''),
+        path: /** @type {string} */ (curso.path),
+      }));
+  }
+
+  /** @param {{id?: unknown, name?: unknown, path?: unknown}} curso */
+  async function pastaEstudoDoCurso(curso) {
+    const candidatos = [];
+    if (curso.id) candidatos.push(`${runtime}/learning/Courses/${curso.id}`);
+    candidatos.push(`${runtime}/estudo`);
+    for (const candidato of candidatos) {
+      const info = await estatisticaSimples(candidato).catch(() => null);
+      if (info && info.eh_arquivo === false) return candidato;
+    }
+    return '';
+  }
+
+  /** @param {string} hex6 */
+  function hexAleatorio(hex6) {
+    return hex6;
+  }
+
+  function gerarHex6() {
+    return Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0');
+  }
+
+  /** @param {any} plano */
+  async function decorarPlano(plano) {
+    const lista = cursos();
+    const materiaisDecorados = [];
+    for (const material of plano.materials || []) {
+      const atual = lista.find((curso) => String(curso.id || '') === String(material.courseId || ''));
+      const caminhoAtual = atual && typeof atual.path === 'string' ? atual.path : '';
+      let existe = false;
+      if (caminhoAtual) {
+        const info = await estatisticaSimples(caminhoAtual).catch(() => null);
+        existe = Boolean(info && info.eh_arquivo === false);
+      }
+      materiaisDecorados.push({...material, currentPath: caminhoAtual, currentExists: existe});
+    }
+    return {...plano, materials: materiaisDecorados};
+  }
+
+  async function versaoNoGit(resultado, ajustes, destino, manifesto) {
+    if (!ajustes.git) return {...resultado, git: null};
+    const agora = new Date().toISOString();
+    try {
+      if (!ajustes.gitRoot) throw new Error(t('err.backup.configGit'));
+      const git = await invoke('casca_git_integrar', {
+        gitRoot: ajustes.gitRoot,
+        destinoVersoes: destino,
+        runtime,
+        raizesApp,
+        snapshotDir: resultado.path,
+        manifesto,
+        remoto: ajustes.gitRemote || '',
+      });
+      await gravarStatus(destino, {gitError: '', gitAt: agora});
+      return {...resultado, git};
+    } catch (erro) {
+      const mensagem = mensagemDeErro(erro);
+      await gravarStatus(destino, {gitError: mensagem, gitAt: agora});
+      return {...resultado, git: {error: mensagem}};
+    }
+  }
+
+  /** @param {{reason: string, label?: string}} entrada */
+  async function rodar({reason, label = ''}) {
+    const ajustes = await ajustesAgora();
+    const destino = await destinoGuardado();
+    const versaoId = stampId(Date.now(), hexAleatorio(gerarHex6()));
+    const criadoIso = new Date().toISOString();
+    let criado;
+    try {
+      criado = await invoke('casca_copia_criar', {
+        runtime,
+        destino,
+        versaoId,
+        criadoIso,
+        motivo: reason,
+        rotulo: label,
+        binarios: ajustes.binaries === 'exclude' ? 'exclude' : 'include',
+        externos: [{ref: 'mesa-config.json', abs: `${runtime}/config.json`, resume: 'preferences'}],
+        cursos: materiais(),
+      });
+    } catch (erro) {
+      await gravarStatus(destino, {lastError: mensagemDeErro(erro)});
+      throw erro;
+    }
+    const podada = await invoke('casca_copia_podar', {destino, manter: ajustes.keep, proteger: [versaoId]})
+      .catch(() => ({removed: []}));
+    await gravarStatus(destino, {
+      lastBackupAt: criadoIso,
+      lastSnapshotId: versaoId,
+      lastError: '',
+      lastResult: {id: versaoId, created: criadoIso, bytes: criado.bytes, entries: criado.entries, reason},
+    });
+    const {manifest, ...base} = criado;
+    return versaoNoGit({...base, pruned: Array.isArray(podada.removed) ? podada.removed : []}, ajustes, destino, manifest);
+  }
+
+  /** @param {any} snapshotId */
+  async function verificar(snapshotId) {
+    const destino = await destinoGuardado();
+    const relatorio = await invoke('casca_copia_conferir', {destino, versaoId: String(snapshotId)});
+    return {...relatorio, snapshotId: String(snapshotId)};
+  }
+
+  /** @param {any} snapshotId */
+  async function previaRestauracao(snapshotId) {
+    assertOidioso();
+    const destino = await destinoGuardado();
+    const planId = `plan-${Date.now()}-${gerarHex6()}`;
+    const plano = await invoke('casca_copia_preparar', {
+      runtime,
+      destino,
+      versaoId: String(snapshotId),
+      planId,
+    });
+    planosEmCache.set(planId, plano);
+    const decorado = await decorarPlano(plano);
+    return {
+      ...decorado,
+      configAvailable: Array.isArray(plano.external) && plano.external.includes('external/mesa-config.json'),
+    };
+  }
+
+  /** @param {any} planId @param {any} opcoes */
+  async function aplicarRestauracao(planId, opcoes) {
+    assertOidioso();
+    const plano = planosEmCache.get(String(planId));
+    if (!plano) throw new Error(t('err.backup.planMissing', {id: String(planId)}));
+    if (confirmandoRestauracao) return {cancelled: true, applied: false};
+    confirmandoRestauracao = true;
+    try {
+      const detalheBase = t('backup.restoreNative.detail', {
+        date: String(plano.snapshotCreated || '').slice(0, 10),
+        snapshot: String(plano.snapshotId || ''),
+        replaced: (plano.replaced || []).length,
+        created: (plano.created || []).length,
+      });
+      const confirmado = await confirmarRestauracao({
+        title: t('backup.restoreNative.title'),
+        detail: `${detalheBase}\n${t('backup.restoreNative.preRestore')}`,
+        confirm: t('backup.restoreNative.confirm'),
+        cancel: t('common.cancel'),
+      });
+      if (!confirmado) return {cancelled: true, applied: false};
+      const materiais = ['keep', 'remap', 'auto'].includes(opcoes?.materials)
+        ? opcoes.materials
+        : (opcoes?.remapMaterials === true ? 'remap' : 'auto');
+      const restaurarConfig = opcoes?.restoreConfig === true;
+      const resultado = await invoke('casca_copia_aplicar', {
+        runtime,
+        planId: String(planId),
+        materials: materiais,
+        recentMs: 1500,
+        restaurarConfig,
+      });
+      const decorado = await decorarPlano(plano);
+      const dados = await recarregarAposRestaurar({...resultado, restoreConfig: restaurarConfig});
+      planosEmCache.delete(String(planId));
+      return {
+        ...resultado,
+        materials: decorado.materials,
+        restoreConfig: restaurarConfig,
+        restoreWarnings: plano.warnings || [],
+        data: dados,
+      };
+    } finally {
+      confirmandoRestauracao = false;
+    }
+  }
+
+  /** @param {any} planId */
+  async function cancelarRestauracao(planId) {
+    const resultado = await invoke('casca_copia_cancelar', {runtime, planId: String(planId)});
+    planosEmCache.delete(String(planId));
+    return resultado;
+  }
+
+  async function enviarGit() {
+    assertOidioso();
+    const ajustes = await ajustesAgora();
+    if (!ajustes.gitRoot) throw new Error(t('err.backup.configBeforePush'));
+    if (ajustes.gitRemote) {
+      await invoke('casca_git_definir_remoto', {
+        gitRoot: ajustes.gitRoot,
+        destinoVersoes: ajustes.destination || '',
+        runtime,
+        raizesApp,
+        url: ajustes.gitRemote,
+      });
+    }
+    return invoke('casca_git_enviar', {
+      gitRoot: ajustes.gitRoot,
+      destinoVersoes: ajustes.destination || '',
+      runtime,
+      raizesApp,
+      remoto: ajustes.gitRemote || '',
+    });
+  }
+
+  function materiaAtiva() {
+    const id = cursoAtivoId();
+    if (!id) return null;
+    return cursos().find((curso) => String(curso.id || '') === String(id)) || null;
+  }
+
+  async function cursoParaExportar() {
+    if (!materiaAtiva()) throw new Error(t('err.backup.openToShare'));
+    return materiaAtiva();
+  }
+
+  /**
+   * @param {any} payload
+   * @returns {Promise<{file: string, directory: string, name: string}>}
+   */
+  async function argumentosImportacao(payload) {
+    if (!payload?.file || !pacotesEscolhidos.has(payload.file)) {
+      throw new Error(t('err.backup.pickPackage'));
+    }
+    const ajustes = await ajustesAgora();
+    const validos = [ajustes.destination, ajustes.gitRoot].filter(Boolean);
+    const directory = pastaAutorizada(payload.directory, validos);
+    return {
+      file: payload.file,
+      directory,
+      name: String(payload.name || '').slice(0, 160),
+    };
+  }
+
+  async function auto() {
+    const ajustes = await ajustesAgora();
+    if (!ajustes.auto || !ajustes.destination) return {ran: false, why: 'automático desligado'};
+    const destino = await destinoGuardado();
+    if (autoEmCurso.has(destino)) return {ran: false, why: 'automático em curso'};
+    const base = await statusBase(destino);
+    const atividade = await invoke('casca_copia_atividade', {runtime}).catch(() => 0);
+    const autoStateAuto = ehObjetoSimples(base.auto) ? base.auto : {};
+    const decisao = decidirAutoBackup({
+      settings: ajustes,
+      root: destino,
+      status: base,
+      autoState: {
+        lastAutoAt: autoStateAuto.snapshotId ? autoStateAuto.attemptedAt : '',
+        lastAutoId: autoStateAuto.snapshotId || '',
+      },
+      failedAt: autoFalhouEm.get(destino) || 0,
+      now: Date.now(),
+      activityAt: atividade,
+    });
+    if (!decisao.due) return {ran: false, ...decisao};
+    autoEmCurso.add(destino);
+    try {
+      const resultado = await rodar({reason: 'auto', label: ''});
+      autoFalhouEm.delete(destino);
+      await gravarStatus(destino, {
+        auto: {attemptedAt: new Date().toISOString(), snapshotId: resultado.snapshotId, error: ''},
+      });
+      return {ran: true, ok: true, result: resultado, why: decisao.why};
+    } catch (erro) {
+      autoFalhouEm.set(destino, Date.now());
+      await gravarStatus(destino, {
+        auto: {attemptedAt: new Date().toISOString(), snapshotId: '', error: mensagemDeErro(erro)},
+      });
+      return {ran: true, ok: false, error: mensagemDeErro(erro), why: decisao.why};
+    } finally {
+      autoEmCurso.delete(destino);
+    }
+  }
+
+  async function recuperar() {
+    const restauracoes = await invoke('casca_copia_recuperar', {runtime}).catch(() => []);
+    try {
+      const ajustes = await ajustesAgora();
+      if (ajustes.gitRoot) {
+        await invoke('casca_git_recuperar', {
+          gitRoot: ajustes.gitRoot,
+          destinoVersoes: ajustes.destination || '',
+          runtime,
+          raizesApp,
+        });
+      }
+    } catch {
+      // A recuperação do git é best-effort no boot, como no fiel.
+    }
+    return restauracoes;
+  }
+
+  const metodos = montarMetodosBackup({
+    invoke, runtime, raizesApp, t, assertOidioso, verificar, adotarMaterial,
+    previaRestauracao, aplicarRestauracao, cancelarRestauracao, enviarGit,
+    materiaAtiva, cursoParaExportar, argumentosImportacao, pastaAutorizada,
+    estatisticaSimples, pastaEstudoDoCurso, escolherPasta,
+    escolherArquivoMateria, abrirPasta, cursoAtivoId, ajustesAgora,
+    destinoGuardado, rodar, idioma, pastasEscolhidas, pacotesEscolhidos,
+    lerConfigBruto, ajustesDe, gravarConfigLimpo, guardarDestino,
+    guardarGit, statusBase,
+  });
+
+  return {metodos, auto, recuperar};
+}
+
 /* Estados e planos de entrada por provedor do OpenCode 2.x (sem DOM, sem
    rede). A fonte é a rota `GET /api/integration` do `opencode serve` — o
    OpenAPI do binário fixado a descreve em `/openapi.json`; o `auth list` da CLI
@@ -15773,6 +17059,9 @@ const invoke = (comando, args) => window.__TAURI_INTERNALS__.invoke(comando, arg
    diálogo de revisão (nº 9) — três shims irmãos embutidos no bloco clássico. */
 /* R2 (revisão geral B.11): a biblioteca de conversas — três métodos sobre
    a loja de sessões do tutor e o índice livre (biblioteca-shim.mjs). */
+/* R3 (revisão geral B.11): backup/share do estudo — os 16 métodos
+   desk.* em backup-shim.mjs + backup-metodos-shim.mjs sobre os comandos
+   Rust confinados de cópia, git e pacote. */
 
 const parametros = new URLSearchParams(location.search);
 let idioma = parametros.get('lang') === 'en' ? 'en' : 'pt-BR';
@@ -18745,6 +20034,89 @@ deskReal.onEvent = (/** @type {(dado: any) => void} */ fn) => {
   if (typeof fn === 'function') (ouvintes.onEvent ??= []).push(fn);
   return () => {};
 };
+
+/* B.11 R3: backup/share — fábrica preguiçosa (o runtime é a casca isolada,
+   conhecida depois do `lerConfigCasca`); a recuperação de restaurações
+   interrompidas e o timer do automático (60 s, como o `main.cjs` fiel)
+   nascem com a primeira chamada. */
+let backupCasca = null;
+function backupPreguicoso() {
+  if (!backupCasca) {
+    backupCasca = criarBackupShim({
+      invoke,
+      runtime: String(configCasca?.dir || ''),
+      escolherPasta: async () => {
+        const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'pasta', titulo: idioma === 'en' ? 'Choose folder' : 'Escolher pasta'}).catch(() => null));
+        return typeof resposta?.caminho === 'string' ? resposta.caminho : null;
+      },
+      escolherArquivoMateria: async () => {
+        const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'mesa-materia', titulo: idioma === 'en' ? 'Summa course file' : 'Arquivo de matéria da Summa'}).catch(() => null));
+        return typeof resposta?.caminho === 'string' ? resposta.caminho : null;
+      },
+      confirmarRestauracao: ({title, detail, confirm, cancel}) => invoke('casca_confirmar', {titulo: title, mensagem: detail, confirmar: confirm, cancelar: cancel}),
+      cursoAtivoId: () => estadoEmMemoria.activeCourseId || estadoEmMemoria.courseId || null,
+      cursos: () => (Array.isArray(estadoEmMemoria.courses) ? estadoEmMemoria.courses : []),
+      ocupado: () => tradutorTutor.ocupado() ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),
+      idioma: () => idioma,
+      recarregarAposRestaurar: async () => {
+        try {
+          const lido = await invoke('casca_config');
+          if (lido?.estadoJson) {
+            const salvo = JSON.parse(lido.estadoJson);
+            if (salvo && typeof salvo === 'object') estadoEmMemoria = {...estadoSintetico(), ...salvo};
+          }
+        } catch {
+          /* estado em memória fica como estava */
+        }
+        return {courses: estadoEmMemoria.courses, state: estadoEmMemoria};
+      },
+      adotarMaterial: async (resultado) => {
+        const curso = resultado.course;
+        const lista = Array.isArray(estadoEmMemoria.courses) ? estadoEmMemoria.courses : [];
+        if (curso?.id && !lista.some((item) => item?.id === curso.id)) {
+          estadoEmMemoria = {...estadoEmMemoria, courses: [...lista, {id: curso.id, name: curso.name, path: curso.path}]};
+        }
+        /* Anotações importadas entram no pdf-notes da casca (chaveado por
+           matéria), como o merge do `adopt` fiel. */
+        const itens = Array.isArray(resultado.annotationsItems) ? resultado.annotationsItems : [];
+        if (itens.length > 0 && curso?.id) {
+          try {
+            const brutoNotas = await invoke('casca_estudo_ler', {nome: 'pdf-notes.json'}).catch(() => null);
+            const notas = brutoNotas ? JSON.parse(brutoNotas) : {};
+            const mapa = notas && typeof notas === 'object' && !Array.isArray(notas) ? notas : {};
+            mapa[curso.id] = [...(Array.isArray(mapa[curso.id]) ? mapa[curso.id] : []), ...itens];
+            await invoke('casca_estudo_gravar', {nome: 'pdf-notes.json', texto: JSON.stringify(mapa)});
+          } catch {
+            /* anotações ficam só na pasta importada */
+          }
+        }
+        await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)}).catch(() => {});
+        return {courses: estadoEmMemoria.courses, state: estadoEmMemoria};
+      },
+    });
+    void backupCasca.recuperar().then((restauracoes) => {
+      if (Array.isArray(restauracoes) && restauracoes.length > 0) {
+        registrarReal('backupRecuperar', `restaurações recuperadas: ${restauracoes.length}`);
+      }
+    }).catch(() => {});
+    setInterval(() => {
+      void backupCasca.auto().catch(() => {});
+    }, 60000)?.unref?.();
+  }
+  return backupCasca.metodos;
+}
+for (const nomeBackup of [
+  'backupStatus', 'backupList', 'backupPickFolder', 'backupConfig',
+  'backupRun', 'backupVerify', 'backupRestorePreview', 'backupRestoreApply',
+  'backupRestoreCancel', 'backupActiveCourse', 'backupGitPush',
+  'sharePickFile', 'shareExportCourse', 'shareImportPreview',
+  'shareImportCourse', 'backupOpenFolder',
+]) {
+  deskReal[nomeBackup] = async (...args) => {
+    await lerConfigCasca();
+    return backupPreguicoso()[nomeBackup](...args);
+  };
+}
 
 /* Qualquer outra propriedade vira stub nomeado — inclusive chamadas feitas
    durante a avaliação dos módulos importados, antes do primeiro await. */

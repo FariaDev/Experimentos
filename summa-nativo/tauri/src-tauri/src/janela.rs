@@ -467,6 +467,7 @@ fn escolha_da_costura(tipo: &str) -> Option<Option<String>> {
         "xopp" => caminho.is_file() && ext.eq_ignore_ascii_case("xopp"),
         "pasta" => caminho.is_dir(),
         "executavel" => caminho.is_file(),
+        "mesa-materia" => caminho.is_file() && ext.eq_ignore_ascii_case("mesa-materia"),
         _ => false,
     };
     eprintln!("[casca-dialogo] tipo={tipo} via=costura caminho={bruto} valido={valido}");
@@ -486,9 +487,12 @@ fn escolher_nativo(app: &AppHandle, tipo: &str, titulo: Option<&str>) -> Result<
         "xopp" => dialogo.add_filter("Xournal++", &["xopp"]).blocking_pick_file(),
         "pasta" => dialogo.blocking_pick_folder(),
         "executavel" => dialogo.blocking_pick_file(),
+        "mesa-materia" => dialogo
+            .add_filter("Summa matéria", &["mesa-materia"])
+            .blocking_pick_file(),
         _ => {
             return Err(format!(
-                "casca_escolher: recebido tipo {tipo:?}; esperado \"pdf\", \"xopp\", \"pasta\" ou \"executavel\"."
+                "casca_escolher: recebido tipo {tipo:?}; esperado \"pdf\", \"xopp\", \"pasta\", \"executavel\" ou \"mesa-materia\"."
             ))
         }
     };
@@ -542,6 +546,30 @@ pub async fn casca_confirmar(
         .blocking_show();
     eprintln!("[casca-confirmar] via=nativo confirmado={clicado}");
     Ok(clicado)
+}
+
+/// Abre uma pasta no Finder (o `backup-open-folder` fiel via
+/// `shell.openPath`, que devolve `""` no sucesso). Só caminho absoluto de
+/// pasta existente; a costura `SUMMA_NATIVO_CASCA_SEM_ABRIR=1` pula o
+/// `open` nos harnesses, como em `casca_abrir_log`.
+#[tauri::command]
+pub fn casca_abrir_pasta(caminho: String) -> Result<String, String> {
+    let alvo = Path::new(&caminho);
+    if !alvo.is_absolute() || !alvo.is_dir() {
+        return Err(format!(
+            "casca_abrir_pasta: recebido caminho {caminho:?}; esperado caminho absoluto de pasta existente."
+        ));
+    }
+    if std::env::var("SUMMA_NATIVO_CASCA_SEM_ABRIR").as_deref() == Ok("1") {
+        eprintln!("[casca-abrir-pasta] sem abrir caminho={caminho}");
+        return Ok(String::new());
+    }
+    std::process::Command::new("/usr/bin/open")
+        .arg(alvo)
+        .spawn()
+        .map_err(|e| format!("casca_abrir_pasta: recebido caminho {caminho:?}; esperado `open` aceitando: {e}"))?;
+    eprintln!("[casca-abrir-pasta] aberto caminho={caminho}");
+    Ok(String::new())
 }
 
 /// Resultado da validação de um PDF solto na janela (B.9): o mesmo

@@ -7,6 +7,12 @@
 
 mod barra_titulo;
 mod chatpdf;
+mod copia;
+mod copia_auxiliar;
+mod copiacria;
+mod copiagit;
+mod pacote;
+mod restauracao;
 mod cofre;
 mod conferir;
 mod config;
@@ -16,6 +22,7 @@ mod geometria;
 mod ggb;
 mod impressao;
 mod janela;
+mod zipmin;
 mod livre;
 mod menu;
 mod mesa;
@@ -1284,7 +1291,31 @@ pub fn run() {
             retomada::casca_retomada_ler,
             retomada::casca_retomada_gravar,
             retomada::casca_retomada_limpar,
-            janela::casca_pdf_soltado_validar
+            janela::casca_pdf_soltado_validar,
+            janela::casca_abrir_pasta,
+            copia::casca_copia_listar,
+            copia::casca_copia_conferir,
+            copia::casca_copia_podar,
+            copia::casca_copia_atividade,
+            copia::casca_copia_guardar_destino,
+            copia::casca_copia_guardar_git,
+            copia::casca_copia_status_ler,
+            copia::casca_copia_status_gravar,
+            copia::casca_copia_config_ler,
+            copia::casca_copia_config_gravar,
+            copiacria::casca_copia_criar,
+            restauracao::casca_copia_preparar,
+            restauracao::casca_copia_aplicar,
+            restauracao::casca_copia_cancelar,
+            restauracao::casca_copia_recuperar,
+            copiagit::casca_git_integrar,
+            copiagit::casca_git_enviar,
+            copiagit::casca_git_definir_remoto,
+            copiagit::casca_git_estado,
+            copiagit::casca_git_recuperar,
+            pacote::casca_pacote_exportar,
+            pacote::casca_pacote_preparar,
+            pacote::casca_pacote_importar
         ])
         .run(tauri::generate_context!())
         .expect("erro ao rodar o app Tauri");
