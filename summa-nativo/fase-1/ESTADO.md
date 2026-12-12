@@ -687,3 +687,89 @@ até a resposta dele.
   terminal success nos três jobs (instaladores
   linux/macos/windows). Fatia de recaptura seleção/tinta (mesmo
   tamanho) + par blob do porte pelo script em curso.
+
+## Critério de motor (Lucas, 2026-12-15 23:10 BRT)
+
+Diferença de layout, conteúdo, cor, tamanho ou posição segue
+falha. Diferença que é só antialias/rasterização de fonte do motor
+(WebKit do Tauri × Chromium do Electron) pode ser aceita como
+paridade, mas só com prova: máscara/heatmap mostrando que os
+pixels diferentes estão apenas nas bordas de glifos, mesmas caixas
+de texto (bounding boxes) e mesma quebra de linha dos dois lados,
+nos dois temas. Aplicação primeiro ao GeoGebra (Álgebra ~3,9%):
+a fatia GeoGebra entre sessões em curso foi adendada com heatmap,
+bounding boxes das fileiras do Álgebra e checagem de quebra de
+linha; o registro "diferença de motor aceita" no PARIDADE só sai
+com essa prova, e qualquer deslocamento de layout mantém [~] e
+vira fatia de correção. Nenhuma diferença visível aceita sem prova.
+
+## Worktrees novas no HD externo (Lucas, 2026-12-15 23:10 BRT)
+
+HD externo montado e conferido: /Volumes/Hd 1tb em APFS, 357 GiB
+livres (mesmo volume do cache target-tauri via link). A partir
+agora, toda worktree nova de fatia é criada no HD externo
+(git worktree add em /Volumes/Hd 1tb/... a partir do repo do
+projeto, thread lançada sobre essa worktree), para rodar até 4
+subagentes Ember em paralelo sem descer do piso de 25 GB do SSD.
+A worktree principal em uso e as das fatias em curso não são
+movidas. Se o HD não estiver montado, seguir no SSD e avisar.
+
+## Itens [~] que só o Lucas fecha (2026-12-15 23:10 BRT)
+
+Cada item: o que ele precisa fazer e o que já está pronto.
+
+1. **Ligar o atualizador em produção** (PARIDADE "Atualizador e
+   instaladores", dono Lucas): providenciar endpoint HTTPS real
+   servindo `latest.json` + artefatos, o par de chaves minisign de
+   produção e publicar a release. Pronto: overlay
+   `tauri.updater.conf.json` com placeholders nomeados, feature
+   própria, fluxo check→download→install→relaunch provado contra
+   o servidor de teste (3/3) e build normal limpo por busca no
+   binário (sem endpoint/chave de teste).
+2. **Verificar instaladores Windows/Linux além do CI** (dono
+   Lucas): instalar e abrir o `.exe`/`.deb`/AppImage numa máquina
+   ou VM Windows/Linux real. Pronto: CI verde nos três SOs
+   (builds + `npm test` ×3); instalador macOS assinado e verificado
+   (sem notarização, que pede credenciais Apple do Lucas).
+3. **Prova com 2 monitores da geometria** (B9#2, dono verificação
+   final (Lucas/máquina)): ligar o segundo monitor, abrir o porte,
+   mover a janela entre monitores e conferir posição/tamanho/
+   restauração. Pronto: restaurantes `placeWindow` fiel no Rust
+   com testes unitários (bounds visíveis intactos, deslocamento
+   20,20, corte na área útil menos 40, tetos 1600×1020).
+4. **GUI Windows/Linux e barra própria** (B9#3 e acessibilidade):
+   rodar o app em Windows/Linux real e conferir a barra própria,
+   título e zoom por janela chamadora. Pronto: código do overlay
+   e do título/zoom implementado e testado; CI compila nos três
+   SOs (compilação não é prova de GUI).
+5. **Notificação no bundle real** (B9#5 e item `notify`, dono
+   verificação final (Lucas/máquina)): conceder a permissão de
+   notificação ao bundle final (neste Mac o identificador real
+   está negado; `tccutil reset` respondeu código 70) ou usar uma
+   máquina limpa, terminar um turno sem foco, fotografar o banner
+   e conferir o clique-para-focar. Pronto: entrega pelo
+   UNUserNotificationCenter só fora de foco, clique-para-focar
+   compilado, banner fotografado nos dois temas com identidade de
+   teste concedida.
+6. **VoiceOver real** (acessibilidade, dono verificação final
+   (Lucas/máquina)): passar o VoiceOver pela mesa, laterais e
+   janelas. Pronto: auditoria completa nos dois motores (árvore AX
+   com os mesmos nomes, Tab e anel iguais, contraste mínimo do
+   anel 4,94:1, armadilha de modal fecha nos dois).
+7. **Recaptura limpa do diálogo nativo de arquivo** (dono
+   verificação final): repetir o painel do sistema sobre pasta
+   sintética preparada, sem pasta real na tela. Pronto: par da
+   confirmação de importação nos dois temas (fatia 7); as
+   tentativas mostraram Downloads real e foram descartadas.
+8. **Provedor real e vault real** (Conferir/B5 e B7#5, donos
+   transferência/verificação final): exercitar só na transferência
+   ao repo da Summa, com o provedor OpenCode e o vault reais —
+   fora do experimento por regra de isolamento. Pronto: protocolo
+   completo com fake dos dois lados e busca no vault sintético.
+
+NÃO são do Lucas (seguem com fatias nossas): GeoGebra (prova do
+critério de motor em curso; deslocamento vira correção), seleção/
+tinta e blob (recaptura do mesmo tamanho em curso), D2/D3 material
+PDF/promotion (fatia própria), lacunas do `verify:flow` (dono
+harness/driver), fullscreen (dono parte final/testes), item
+sidechat (sub-item da foto por gesto já refeita na fatia 13).
