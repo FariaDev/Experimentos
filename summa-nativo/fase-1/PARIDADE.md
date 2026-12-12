@@ -824,6 +824,19 @@ B.4 — GeoGebra:
   terminal (nada inventado em GUI), tamanho em disco omitido do
   texto (descompactado do 938.0 não medido). Sem caixa nova por
   esta nota.
+  - **Adendo reprep2 (2026-12-12, sobre `d6a2642`, sem caixa):**
+    os 3 commits da prep transplantados limpos (zero conflitos;
+    `lib.rs` e este arquivo em auto-merge, uniões conferidas —
+    allowlist `fimpar/histpar/notaguard/notapar` e pares
+    followup intactos, `casca-real/` sem diff). Applet online/
+    offline conferido no merge: decisão (`ggb-quadro.mjs`) e
+    loaders de `ggb.html` byte-intocados (só a dica da linha
+    126), testes GGB-05 dos dois modos verdes. Suítes reais
+    sobre a base nova: npm 592/0, fidelidade 673, check 251;
+    cargo pendente para a suíte completa do merge da
+    orquestradora (stall de incremental na trava, morto pela
+    orquestradora). Detalhe e limites em
+    `tauri/RESULTADO-B11-GGB04-REPREP2.md`.
 
 B.6 — config/i18n (diferenças nomeadas no `RESULTADO-B6.md`):
 
