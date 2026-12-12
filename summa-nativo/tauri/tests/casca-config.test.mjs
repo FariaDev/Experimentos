@@ -258,14 +258,14 @@ test('fabrica: executavel so muda pelo seletor (keepSaved fiel)', async () => {
   assert.equal(disco.config.opencodePath, '/novo/opencode');
 });
 
-test('fabrica: idioma get/set persiste e resolve o tutor follow', async () => {
+test('fabrica: idioma get/set persiste e devolve o tutor guardado (follow) com chosen', async () => {
   const {deps, estadoDe} = depsFalsosMetodos();
   const fabrica = criarMetodosConfig(deps);
-  assert.deepEqual(await fabrica.metodos.languageGet(), {ui: 'pt-BR', tutor: 'pt-BR', chosen: false});
-  assert.deepEqual(await fabrica.metodos.languageSet({ui: 'en'}), {ui: 'en', tutor: 'en'});
+  assert.deepEqual(await fabrica.metodos.languageGet(), {ui: 'pt-BR', tutor: 'follow', chosen: false});
+  assert.deepEqual(await fabrica.metodos.languageSet({ui: 'en'}), {ui: 'en', tutor: 'follow', chosen: true});
   assert.equal(estadoDe().uiLanguage, 'en');
-  assert.deepEqual(await fabrica.metodos.languageGet(), {ui: 'en', tutor: 'en', chosen: true});
-  await assert.rejects(() => fabrica.metodos.languageSet({ui: 'fr'}), /pt-BR ou en/);
+  assert.deepEqual(await fabrica.metodos.languageGet(), {ui: 'en', tutor: 'follow', chosen: true});
+  await assert.rejects(() => fabrica.metodos.languageSet({ui: 'fr'}), /"pt-BR" ou "en"/);
 });
 
 test('fabrica: firstRunPrepare rejeita pasta nao entregue pelo seletor', async () => {

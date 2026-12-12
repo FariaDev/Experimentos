@@ -845,6 +845,26 @@ export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, r
 }
 
 /**
+ * O religamento da ponte ociosa do tutor (a decisão fiel de
+ * tutor-relink.cjs:7-15 e main.cjs:332-337): sem ponte, nada a religar;
+ * com turno em curso, `busy` sem tocar em nada (o renderer avisa e a
+ * troca vale na próxima conexão); ociosa, persiste o estado e derruba
+ * a ponte — o renderer reconecta em seguida (`relinked: true`).
+ * @param {{ponteSubida: () => boolean, tutorOcupado: () => boolean,
+ *   gravarEstado: () => Promise<void>, pararPonte: () => Promise<void>}} deps
+ * @returns {() => Promise<{relinked: boolean, busy?: boolean}>}
+ */
+export function criarReligadorPonteTutor(deps) {
+  return async () => {
+    if (!deps.ponteSubida()) return {relinked: false};
+    if (deps.tutorOcupado()) return {relinked: false, busy: true};
+    await deps.gravarEstado();
+    await deps.pararPonte();
+    return {relinked: true};
+  };
+}
+
+/**
  * O próximo passo do harness de rolagem (B.10, destino B.2 nº 7): anda
  * `fracao` da altura visível por vez até o fim do contêiner do leitor.
  * @param {{scrollTop: number, scrollHeight: number, clientHeight: number}} medicao

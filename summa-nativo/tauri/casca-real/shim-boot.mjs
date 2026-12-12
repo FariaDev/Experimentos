@@ -9,7 +9,7 @@
    ~/Library/Caches/summa-nativo/casca-b1 (comandos casca_* no Rust); o PDF
    de partida vem de SUMMA_NATIVO_CASCA_PDF ou --pdf na config do Rust. */
 import {invoke} from '@tauri-apps/api/core';
-import {criarMetodosTutor, criarPonteDeMedicao, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, proximoPassoRolagem} from './apoio-shim.mjs';
+import {criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, proximoPassoRolagem} from './apoio-shim.mjs';
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, converterHistoricoTutor, criarTradutorTutor, textosDoAssistente, usoDeContexto} from './tutor-fake.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
@@ -25,7 +25,7 @@ import {criarMetodosGgbQuadro} from './ggb-quadro.mjs';
 import {assinarMenuCheckConferir, criarMetodosConferir} from './conferir-shim.mjs';
 import {criarMetodosAtalhos} from './atalhos-shim.mjs';
 import {criarMetodosConfig} from './config-metodos.mjs';
-import {idiomaDoLocaleSistema} from './config-shim.mjs';
+import {idiomaDoLocaleSistema, idiomaSalvoNormalizado, normalizarIdiomaTutor} from './config-shim.mjs';
 import {criarMetodosProvedores} from './provedores-shim.mjs';
 import {criarMetodosLivros} from './livros-shim.mjs';
 import {criarMetodosEstudo} from './estudo-shim.mjs';
@@ -249,6 +249,13 @@ function detalheFalhaChatPdf(erro) {
   return texto.replace(/[\uE000\uE002]/g, '').replace(/\uE001/g, ' ').slice(0, 300);
 }
 
+/** O idioma resolvido da UI na casca (o salvo manda; sem ele, o de
+ *  boot já resolvido do locale): a fonte dos textos que saem do shim
+ *  para diálogos nativos, nos dois idiomas do catálogo. */
+function idiomaResolvidoDaCasca() {
+  return String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR';
+}
+
 /**
  * O caminho do arquivo do `attachChatPDF`, o `getPathForFile` do preload
  * fiel: o carimbo do drop nativo, o mapa de pendentes ou o solto do
@@ -272,7 +279,11 @@ async function caminhoDoArquivoChatPdf(arquivo) {
   const ehPdf = arquivo?.type === 'application/pdf' || nome.toLowerCase().endsWith('.pdf');
   if (!ehPdf) throw new Error('Solte uma imagem ou um PDF deste computador.');
   registrarReal('attachChatPDF', `sem caminho nativo em ${nome}: picker nativo`);
-  const escolha = await invoke('casca_escolher', {tipo: 'pdf', titulo: 'Escolher um PDF'});
+  /* Sem título: o host fiel do chat não tem diálogo próprio (o caminho
+     vem do File do preload) e os pickers irmãos (pdf-host.cjs:18,
+     livros-host.cjs:113) abrem sem `title` — o fallback do porte segue
+     o padrão do SO, como eles. */
+  const escolha = await invoke('casca_escolher', {tipo: 'pdf', titulo: ''});
   const caminho = escolha?.caminho;
   if (typeof caminho !== 'string' || !caminho) {
     throw new Error('Solte uma imagem ou um PDF deste computador.');
@@ -411,7 +422,10 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
     captureAvailable: configCasca?.capturarDisponivel === true,
     windowCaptureAvailable: configCasca?.capturarDisponivel === true,
     ambitusLinked: false,
-    platform: 'darwin', language: {ui: idioma, tutor: idioma, chosen: false},
+    /* O payload `language` fiel também no ramo legado do boot: a UI de
+       boot e o tutor GUARDADO do estado (`follow` incluso), com
+       `chosen` quando há uma UI salva (language-host.cjs:43,49). */
+    platform: 'darwin', language: {ui: idioma, tutor: normalizarIdiomaTutor(estado.tutorLanguage), chosen: idiomaSalvoNormalizado(estado.uiLanguage) !== ''},
     deskVersion: '1.5.3 (casca B.1)', releaseVersion: '1.5.3', usesSystemNode: true,
   };
   /* B.11 fatia 19: com a aba Livre ativa, o initialData vira o do host
@@ -534,13 +548,42 @@ const tradutorTutor = criarTradutorTutor({
 let lateral = null;
 let sessaoCartaoForcada = null;
 
-/* Transporte SSE (B.3) em apoio-shim.mjs: sobe o fake e escuta os quadros. */
-const {garantirTutor} = criarTransporteTutor({
+/* Transporte SSE (B.3) em apoio-shim.mjs: sobe o fake e escuta os quadros.
+   A casca embrulha o `garantirTutor` para saber se a ponte já subiu
+   alguma vez — é o `bridge` do religamento fiel: sem ponte, o relink
+   devolve `{relinked: false}` sem derrubar nada. */
+const transporteTutor = criarTransporteTutor({
   invoke, tradutorTutor, registrarChamada, registrarReal,
   aoPedidoMesa: (pedido) => { void aoPedidoMesa(pedido); },
   escutaEvento: escutarEventoTauri,
   rotaSse: (quadro) => (lateral ? lateral.rotaSseQuadro(quadro) : false),
   aoSseFim: () => { lateral?.fecharSse(); },
+});
+
+/** A ponte do tutor já subiu nesta sessão (e não foi derrubada pelo
+ *  religamento): o `bridge` do host fiel. */
+let ponteTutorSubida = false;
+
+/** Sobe a ponte marcando-a como subida (o embrulho acima). */
+async function garantirTutor() {
+  await transporteTutor.garantirTutor();
+  ponteTutorSubida = true;
+}
+
+/* O religamento real da ponte ociosa (criarReligadorPonteTutor em
+   apoio-shim.mjs): ocupado = turno ou compactação em curso no tradutor
+   principal; a parada é o comando Rust que mata o fake e o fluxo SSE,
+   e o tradutor fecha o lado dele — a próxima conexão do renderer sobe
+   tudo de novo pelo `garantirTutor` embrulhado. */
+const relinkTutorPonte = criarReligadorPonteTutor({
+  ponteSubida: () => ponteTutorSubida,
+  tutorOcupado: () => tradutorTutor.ocupado() || tradutorTutor.compactando(),
+  gravarEstado: async () => { await gravarEstadoComAviso('relinkTutor'); },
+  pararPonte: async () => {
+    await invoke('casca_tutor_parar');
+    ponteTutorSubida = false;
+    tradutorTutor.fecharSse();
+  },
 });
 
 /**
@@ -901,13 +944,17 @@ async function comMetaTutorB6(/** @type {any} */ dados) {
   };
 }
 
-/** Confirmação nativa do macOS pela costura do Rust (fallback: confirm). */
-async function confirmarNativoB6(/** @type {{titulo: string, mensagem: string, confirmar: string}} */ pedido) {
+/** Confirmação nativa do macOS pela costura do Rust (fallback: confirm).
+ *  O `cancelar` localizado do pedido vai junto (sem ele o Rust caía no
+ *  "Cancelar" fixo dele); o comando devolve o bool direto — aceitar
+ *  também o `{confirmado}` dos fakes antigos não muda o caminho real. */
+async function confirmarNativoB6(/** @type {{titulo: string, mensagem: string, confirmar: string, cancelar?: string}} */ pedido) {
   try {
     const resposta = /** @type {any} */ (await invoke('casca_confirmar', {
       titulo: pedido.titulo, mensagem: pedido.mensagem, confirmar: pedido.confirmar,
+      cancelar: typeof pedido.cancelar === 'string' && pedido.cancelar ? pedido.cancelar : null,
     }));
-    return resposta?.confirmado === true;
+    return resposta === true || resposta?.confirmado === true;
   } catch {
     return typeof window.confirm === 'function'
       ? window.confirm(`${pedido.titulo}\n\n${pedido.mensagem}`)
@@ -973,7 +1020,10 @@ const livreSessoes = criarSessoesLivres({
 
 const livreMateriais = criarMateriaisLivres(livreSessoes, {
   escolherPdf: async () => {
-    const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'pdf', titulo: 'Escolher um PDF'}));
+    /* O título do catálogo `free.dialog.openPdf` (free-host.cjs:41),
+       no idioma resolvido da casca. */
+    const titulo = idiomaResolvidoDaCasca() === 'en' ? 'Open a PDF in the Explore session' : 'Abrir PDF na sessão Livre';
+    const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'pdf', titulo}));
     return resposta && typeof resposta.caminho === 'string' && resposta.caminho ? resposta.caminho : null;
   },
   lerBytesPdf: async (/** @type {string} */ caminho) => bytesB64Executor(await invoke('ler_pdf', {caminho})),
@@ -1096,7 +1146,9 @@ const metodosConfig = criarMetodosConfig({
   idiomaSistema: () => localeSistema,
   aoTrocarIdioma: () => { void sincronizarMenuNativo(); },
   tutorLigado,
-  relinkTutor: async () => ({relinked: false}),
+  /* O religamento real (P1-3): ponte subida e ociosa cai de verdade
+     pelo Rust; ocupada devolve busy sem derrubar o turno. */
+  relinkTutor: relinkTutorPonte,
   dadosLegados: dadosLegadosB1,
   comMetaTutor: comMetaTutorB6,
   fatosTutor: () => fatosDoTutor(),
@@ -1141,7 +1193,10 @@ const metodosProvedoresB6 = criarMetodosProvedores({
   tutorBinario: () => String(configCasca?.tutorBinario || ''),
   lerEstado: () => estadoEmMemoria,
   aplicarEstado: aplicarPatchEstado,
-  relinkTutor: async () => ({relinked: false}),
+  /* O mesmo religamento real do idioma (tutor-relink.cjs fiel): a
+     troca de chave/modelo derruba a ponte ociosa e avisa se ocupada. */
+  relinkTutor: relinkTutorPonte,
+  idioma: () => idiomaResolvidoDaCasca(),
   confirmar: confirmarNativoB6,
   binarioConfigurado: () => {
     const configurado = estadoEmMemoria.configOpencodePath;

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Siq2c5mFkULtNoXXupPD+TI5oOBhHuU4R5VtKALg9+M=' 'wasm-unsafe-eval' 'sha256-Siq2c5mFkULtNoXXupPD+TI5oOBhHuU4R5VtKALg9+M=' 'sha256-Siq2c5mFkULtNoXXupPD+TI5oOBhHuU4R5VtKALg9+M='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-UL+zYa96cljM2NpwFEtKqWHHIyHewbSj2R3X/9f4ALc=' 'wasm-unsafe-eval' 'sha256-UL+zYa96cljM2NpwFEtKqWHHIyHewbSj2R3X/9f4ALc=' 'sha256-UL+zYa96cljM2NpwFEtKqWHHIyHewbSj2R3X/9f4ALc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -3812,6 +3812,17 @@ function modificarLojaPresetsConfig(deps, lojaBruta, pedido) {
 const ID_LIVRE_METODOS = 'mesa-free';
 const IDIOMAS_METODOS = ['pt-BR', 'en'];
 
+/** Títulos do diálogo de executável por idioma da UI: os textos do
+ *  catálogo `settings.pickExecutable.*` (executable-host.cjs:50). Os
+ *  outros seletores desta fábrica (pasta, .xopp, primeira vez) abrem
+ *  SEM título na fiel — pickDirectory/showOpenDialog sem `title`
+ *  (first-run.cjs:134, boot-ipc-host.mts:110,117) —, por isso os
+ *  chamadores passam `''` e o Rust cai no título padrão do SO. */
+const TITULOS_EXECUTAVEL_METODOS = {
+  'pt-BR': {xournal: 'Escolher o Xournal++', opencode: 'Escolher o executável do OpenCode'},
+  en: {xournal: 'Choose Xournal++', opencode: 'Choose the OpenCode executable'},
+};
+
 /**
  * O PDF preferido de um painel (o `pickPdfs` fiel, simplificado ao usado):
  * o primeiro cujo caminho contém a preferência, senão o primeiro livre.
@@ -3937,20 +3948,26 @@ function criarMetodosConfig(deps) {
   }
 
   /**
-   * O payload `language` resolvido (o `languageResolve` fiel): salvo
-   * normalizado manda; sem salvo vale o locale do sistema (R5 — antes o
-   * salvo cru passava e o virgem caía no idioma de boot fixo). Sem a
-   * dependência `idiomaSistema` (fakes antigos), o idioma de boot faz o
-   * papel de locale já resolvido pelo shim.
+   * O payload `language` fiel (language-host.cjs:43,49): a UI é resolvida
+   * (salvo normalizado manda; sem salvo vale o locale do sistema — R5),
+   * mas o tutor volta GUARDADO, inclusive `'follow'` — a faixa do
+   * renderer pinta "Acompanhar" dele; quem consome o idioma do tutor
+   * resolve follow→UI na ponta. Sem a dependência `idiomaSistema`
+   * (fakes antigos), o idioma de boot faz o papel de locale já
+   * resolvido pelo shim.
    * @param {Record<string, any>} estado
    */
   function idiomaResolvido(estado) {
     const salvo = idiomaSalvoNormalizado(estado.uiLanguage);
     const sistema = typeof deps.idiomaSistema === 'function' ? deps.idiomaSistema() : deps.idiomaAtual();
     const ui = resolverIdiomaUi(salvo, sistema);
-    const tutorSalvo = normalizarIdiomaTutor(estado.tutorLanguage);
-    return {ui, tutor: tutorSalvo === 'follow' ? ui : tutorSalvo, chosen: !!salvo};
+    return {ui, tutor: normalizarIdiomaTutor(estado.tutorLanguage), chosen: salvo !== ''};
   }
+
+  /** Título do seletor de executável no idioma resolvido da UI (o
+   *  `t('settings.pickExecutable.*')` fiel, executable-host.cjs:50). */
+  const tituloDoExecutavel = (/** @type {'xournal' | 'opencode'} */ tipo) =>
+    TITULOS_EXECUTAVEL_METODOS[idiomaResolvido(deps.lerEstado()).ui][tipo];
 
   /** Monta os dados iniciais da config real (B.6) ou cai no legado injetado. */
   async function construirDadosIniciais() {
@@ -4109,11 +4126,14 @@ function criarMetodosConfig(deps) {
     const registro = payload && typeof payload === 'object' && !Array.isArray(payload)
       ? /** @type {Record<string, any>} */ (payload)
       : {};
+    /* Os textos fiéis de language-host.cjs:61,64 (valor recebido em
+       JSON + formatos esperados) — o renderer mostra a mensagem como
+       ela vem do host. */
     if (registro.ui !== undefined && !IDIOMAS_METODOS.includes(registro.ui)) {
-      throw new Error(`Idioma da interface desconhecido: ${String(registro.ui)}. Use pt-BR ou en.`);
+      throw new Error(`Idioma da interface ${JSON.stringify(registro.ui)} desconhecido; esperado "pt-BR" ou "en".`);
     }
     if (registro.tutor !== undefined && registro.tutor !== 'follow' && !IDIOMAS_METODOS.includes(registro.tutor)) {
-      throw new Error(`Idioma do tutor desconhecido: ${String(registro.tutor)}. Use pt-BR, en ou follow.`);
+      throw new Error(`Idioma do tutor ${JSON.stringify(registro.tutor)} desconhecido; esperado "follow", "pt-BR" ou "en".`);
     }
   }
 
@@ -4161,20 +4181,22 @@ function criarMetodosConfig(deps) {
         patch.uiLanguage = registro.ui;
         deps.definirIdioma(registro.ui);
       }
-      if (registro.tutor) patch.tutorLanguage = registro.tutor;
+      if (registro.tutor !== undefined) patch.tutorLanguage = registro.tutor;
       await deps.aplicarEstado(patch);
       const resolvido = idiomaResolvido(deps.lerEstado());
       deps.registrarReal('languageSet', `${resolvido.ui}/${resolvido.tutor}`);
       /* R5: espelha o `onChange: () => buildMenu()` fiel (desk/main.cjs:330):
          trocar o idioma retraduz o menu nativo na hora, sem reboot nem save. */
       if (typeof deps.aoTrocarIdioma === 'function') deps.aoTrocarIdioma(resolvido);
-      return {ui: resolvido.ui, tutor: resolvido.tutor};
+      return {ui: resolvido.ui, tutor: resolvido.tutor, chosen: resolvido.chosen};
     },
     languageRelink: async () => {
       deps.registrarReal('languageRelink', deps.tutorLigado() ? 'tutor ligado' : 'tutor desligado');
       if (!deps.tutorLigado()) return {relinked: false};
       const resposta = /** @type {any} */ (await deps.relinkTutor());
-      return {relinked: resposta?.relinked === true, ...(resposta?.busy ? {reason: 'busy'} : {})};
+      /* O campo fiel é `busy` (o renderer copia lê `outcome.busy` para
+         avisar sem derrubar o turno); `reason` nunca era lido. */
+      return {relinked: resposta?.relinked === true, ...(resposta?.busy ? {busy: true} : {})};
     },
     layoutPresetsGet: async () => {
       deps.registrarReal('layoutPresetsGet', '');
@@ -4238,13 +4260,15 @@ function criarMetodosConfig(deps) {
       return alvo;
     },
     firstRunPickDataFolder: async () => {
-      const caminho = await invocarEscolha('pasta', 'Escolher pasta de dados');
+      /* Fiel sem título: pickDirectory() de first-run.cjs:134. */
+      const caminho = await invocarEscolha('pasta', '');
       if (caminho) pastasEntregues.add(caminho);
       deps.registrarReal('firstRunPickDataFolder', caminho || 'cancelado');
       return caminho;
     },
     firstRunResolvePickedFolder: async () => {
-      const caminho = await invocarEscolha('pasta', 'Escolher pasta da matéria');
+      /* Fiel sem título: o mesmo pickDirectory() (first-run.cjs:156). */
+      const caminho = await invocarEscolha('pasta', '');
       if (!caminho) return null;
       deps.registrarReal('firstRunResolvePickedFolder', caminho);
       return deps.invoke('casca_primeira_resolver', {paths: [caminho]});
@@ -4256,12 +4280,14 @@ function criarMetodosConfig(deps) {
       return deps.invoke('casca_primeira_resolver', {paths: caminhos});
     },
     pickFolder: async () => {
-      const caminho = await invocarEscolha('pasta', 'Escolher pasta');
+      /* Fiel sem título: showOpenDialog sem `title` (boot-ipc-host.mts:110). */
+      const caminho = await invocarEscolha('pasta', '');
       deps.registrarReal('pickFolder', caminho || 'cancelado');
       return caminho;
     },
     pickXopp: async () => {
-      const caminho = await invocarEscolha('xopp', 'Escolher arquivo do Xournal++');
+      /* Fiel sem título, só com o filtro .xopp (boot-ipc-host.mts:117). */
+      const caminho = await invocarEscolha('xopp', '');
       deps.registrarReal('pickXopp', caminho || 'cancelado');
       /* B.11 fatia 13 (B4): a escolha autoriza no ato, como o
          `authorizeXopp(pick result)` fiel; o caminho volta de qualquer
@@ -4273,7 +4299,7 @@ function criarMetodosConfig(deps) {
       if (tipo !== 'xournal' && tipo !== 'opencode') {
         throw new Error(`Tipo de executável desconhecido: ${String(tipo)}. Use xournal ou opencode.`);
       }
-      const caminho = await invocarEscolha('executavel', tipo === 'xournal' ? 'Escolher o Xournal++' : 'Escolher o executável do OpenCode');
+      const caminho = await invocarEscolha('executavel', tituloDoExecutavel(tipo));
       if (caminho) {
         const campo = tipo === 'xournal' ? 'xournalPath' : 'opencodePath';
         if (!executaveisEntregues.has(campo)) executaveisEntregues.set(campo, new Set());
@@ -4385,7 +4411,8 @@ function criarMetodosConfig(deps) {
  *   lerEstado: () => Record<string, any>,
  *   aplicarEstado: (patch: Record<string, unknown>) => Promise<void>,
  *   relinkTutor: () => Promise<{relinked: boolean, busy?: boolean}>,
- *   confirmar: (pedido: {titulo: string, mensagem: string, confirmar: string}) => Promise<boolean>,
+ *   confirmar: (pedido: {titulo: string, mensagem: string, confirmar: string, cancelar?: string}) => Promise<boolean>,
+ *   idioma?: () => string,
  *   binarioConfigurado: () => string,
  *   modeloCorrenteTutor?: () => Promise<string>,
  * }} DepsProvedores
@@ -4393,6 +4420,24 @@ function criarMetodosConfig(deps) {
 
 const URL_CONSOLE_PROVEDORES = 'https://opencode.ai/auth';
 const URL_MODELOS_ZEN = 'https://opencode.ai/inference/v1/models';
+/** Os textos das confirmações nativas de chave: o catálogo 1.5.3
+ *  `freeModels.removeNative.*` / `freeModels.useFileNative.*` +
+ *  `common.cancel`, nos dois idiomas (confirm-native.mts:12-39 monta o
+ *  pedido fiel a partir deles). A máscara do detalhe da remoção é a
+ *  fixa do host fiel (`••••••••`, opencode-host.cjs:236). */
+const TEXTOS_CONFIRMACAO_CHAVE_PROVEDORES = {
+  'pt-BR': {
+    remover: {titulo: 'Remover a chave do OpenCode?', detalhe: 'A chave •••••••• sai do cofre da Summa e o modelo padrão volta ao grátis.', confirmar: 'Remover chave'},
+    usarArquivo: {titulo: 'Usar a chave do arquivo do OpenCode?', detalheComArquivo: (/** @type {string} */ arquivo) => `A Summa vai ler ${arquivo} e guardar a chave dele no cofre.`, confirmar: 'Usar esta chave'},
+    cancelar: 'Cancelar',
+  },
+  en: {
+    remover: {titulo: 'Remove the OpenCode key?', detalhe: 'The •••••••• key leaves Summa\'s vault and the default model goes back to free.', confirmar: 'Remove key'},
+    usarArquivo: {titulo: 'Use the key from the OpenCode file?', detalheComArquivo: (/** @type {string} */ arquivo) => `Summa will read ${arquivo} and store its key in the vault.`, confirmar: 'Use this key'},
+    cancelar: 'Cancel',
+  },
+};
+
 const MENSAGENS_DESFECHO = {
   ok: 'freeModels.test.ok',
   invalid: 'freeModels.test.invalid',
@@ -4462,6 +4507,36 @@ function criarMetodosProvedores(deps) {
   let binarioDetectadoCache = null;
 
   const {invoke, registrarReal, tutorLigado, tutorHttp} = deps;
+
+  /** Os textos de confirmação no idioma resolvido da UI (sem a
+   *  dependência, o pt-BR dos fakes antigos). */
+  const textosDeChave = () => TEXTOS_CONFIRMACAO_CHAVE_PROVEDORES[deps.idioma?.() === 'en' ? 'en' : 'pt-BR'];
+
+  /* Um diálogo de chave por vez (confirmKeyAberto fiel,
+     opencode-host.cjs:86-89): a segunda pede e volta cancelada sem
+     abrir outro diálogo por cima do primeiro. */
+  let confirmacaoDeChaveAberta = false;
+
+  /**
+   * @param {{titulo: string, mensagem: string, confirmar: string}} pedido os textos do catálogo, já no idioma da UI
+   * @returns {Promise<boolean>}
+   */
+  async function confirmarChaveNativa(pedido) {
+    if (confirmacaoDeChaveAberta) return false;
+    confirmacaoDeChaveAberta = true;
+    try {
+      return await deps.confirmar({...pedido, cancelar: textosDeChave().cancelar});
+    } finally {
+      confirmacaoDeChaveAberta = false;
+    }
+  }
+
+  /** A máscara guardada agora, ou null sem chave (o `peek` fiel sem o
+   *  segredo: aqui só a máscara sai do Rust). @returns {Promise<string | null>} */
+  async function mascaraGuardadaAgora() {
+    const cofre = /** @type {any} */ (await invoke('casca_cofre_status').catch(() => null));
+    return cofre?.saved === true ? String(cofre.masked || '') : null;
+  }
 
   /**
    * O binário anunciado: a configuração guardada, o do tutor fake ou o
@@ -4615,12 +4690,20 @@ function criarMetodosProvedores(deps) {
     },
     opencodeKeyRemove: async () => {
       registrarReal('opencodeKeyRemove', 'confirmação nativa antes de apagar');
-      const confirmado = await deps.confirmar({
-        titulo: 'Remover a chave do Zen',
-        mensagem: 'A chave guardada (••••••••) será apagada deste computador. Remover?',
-        confirmar: 'Remover',
+      const textos = textosDeChave().remover;
+      /* A rechecagem fiel (opencode-host.cjs:236-252): a máscara lida
+         antes do diálogo é conferida depois dele; trocou, cancela —
+         a confirmação antiga nunca apaga a chave nova. */
+      const mascaraMostrada = await mascaraGuardadaAgora();
+      const confirmado = await confirmarChaveNativa({
+        titulo: textos.titulo,
+        mensagem: textos.detalhe,
+        confirmar: textos.confirmar,
       });
       if (!confirmado) return {ok: false, outcome: 'cancelled', message: MENSAGENS_DESFECHO.cancelled};
+      if (await mascaraGuardadaAgora() !== mascaraMostrada) {
+        return {ok: false, outcome: 'cancelled', message: MENSAGENS_DESFECHO.cancelled};
+      }
       const apagou = await invoke('casca_cofre_apagar').catch(() => false);
       candidata = '';
       await deps.aplicarEstado({opencodeModel: ''});
@@ -4657,10 +4740,11 @@ function criarMetodosProvedores(deps) {
     opencodeAuthFileUse: async () => {
       registrarReal('opencodeAuthFileUse', 'auth.json do OpenCode (confirmação nativa)');
       const info = /** @type {any} */ (await invoke('casca_auth_info').catch(() => ({display: '~/.local/share/opencode/auth.json'})));
-      const confirmado = await deps.confirmar({
-        titulo: 'Usar a chave do auth.json',
-        mensagem: `A chave será lida de ${String(info.display || '')} e guardada no cofre. Continuar?`,
-        confirmar: 'Usar a chave',
+      const textos = textosDeChave().usarArquivo;
+      const confirmado = await confirmarChaveNativa({
+        titulo: textos.titulo,
+        mensagem: textos.detalheComArquivo(String(info.display || '')),
+        confirmar: textos.confirmar,
       });
       if (!confirmado) return {ok: false, outcome: 'cancelled', message: MENSAGENS_DESFECHO.cancelled};
       /** @type {any} */
@@ -15559,6 +15643,26 @@ function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, registra
 }
 
 /**
+ * O religamento da ponte ociosa do tutor (a decisão fiel de
+ * tutor-relink.cjs:7-15 e main.cjs:332-337): sem ponte, nada a religar;
+ * com turno em curso, `busy` sem tocar em nada (o renderer avisa e a
+ * troca vale na próxima conexão); ociosa, persiste o estado e derruba
+ * a ponte — o renderer reconecta em seguida (`relinked: true`).
+ * @param {{ponteSubida: () => boolean, tutorOcupado: () => boolean,
+ *   gravarEstado: () => Promise<void>, pararPonte: () => Promise<void>}} deps
+ * @returns {() => Promise<{relinked: boolean, busy?: boolean}>}
+ */
+function criarReligadorPonteTutor(deps) {
+  return async () => {
+    if (!deps.ponteSubida()) return {relinked: false};
+    if (deps.tutorOcupado()) return {relinked: false, busy: true};
+    await deps.gravarEstado();
+    await deps.pararPonte();
+    return {relinked: true};
+  };
+}
+
+/**
  * O próximo passo do harness de rolagem (B.10, destino B.2 nº 7): anda
  * `fracao` da altura visível por vez até o fim do contêiner do leitor.
  * @param {{scrollTop: number, scrollHeight: number, clientHeight: number}} medicao
@@ -16113,6 +16217,13 @@ function detalheFalhaChatPdf(erro) {
   return texto.replace(/[\uE000\uE002]/g, '').replace(/\uE001/g, ' ').slice(0, 300);
 }
 
+/** O idioma resolvido da UI na casca (o salvo manda; sem ele, o de
+ *  boot já resolvido do locale): a fonte dos textos que saem do shim
+ *  para diálogos nativos, nos dois idiomas do catálogo. */
+function idiomaResolvidoDaCasca() {
+  return String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR';
+}
+
 /**
  * O caminho do arquivo do `attachChatPDF`, o `getPathForFile` do preload
  * fiel: o carimbo do drop nativo, o mapa de pendentes ou o solto do
@@ -16136,7 +16247,11 @@ async function caminhoDoArquivoChatPdf(arquivo) {
   const ehPdf = arquivo?.type === 'application/pdf' || nome.toLowerCase().endsWith('.pdf');
   if (!ehPdf) throw new Error('Solte uma imagem ou um PDF deste computador.');
   registrarReal('attachChatPDF', `sem caminho nativo em ${nome}: picker nativo`);
-  const escolha = await invoke('casca_escolher', {tipo: 'pdf', titulo: 'Escolher um PDF'});
+  /* Sem título: o host fiel do chat não tem diálogo próprio (o caminho
+     vem do File do preload) e os pickers irmãos (pdf-host.cjs:18,
+     livros-host.cjs:113) abrem sem `title` — o fallback do porte segue
+     o padrão do SO, como eles. */
+  const escolha = await invoke('casca_escolher', {tipo: 'pdf', titulo: ''});
   const caminho = escolha?.caminho;
   if (typeof caminho !== 'string' || !caminho) {
     throw new Error('Solte uma imagem ou um PDF deste computador.');
@@ -16275,7 +16390,10 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
     captureAvailable: configCasca?.capturarDisponivel === true,
     windowCaptureAvailable: configCasca?.capturarDisponivel === true,
     ambitusLinked: false,
-    platform: 'darwin', language: {ui: idioma, tutor: idioma, chosen: false},
+    /* O payload `language` fiel também no ramo legado do boot: a UI de
+       boot e o tutor GUARDADO do estado (`follow` incluso), com
+       `chosen` quando há uma UI salva (language-host.cjs:43,49). */
+    platform: 'darwin', language: {ui: idioma, tutor: normalizarIdiomaTutor(estado.tutorLanguage), chosen: idiomaSalvoNormalizado(estado.uiLanguage) !== ''},
     deskVersion: '1.5.3 (casca B.1)', releaseVersion: '1.5.3', usesSystemNode: true,
   };
   /* B.11 fatia 19: com a aba Livre ativa, o initialData vira o do host
@@ -16398,13 +16516,42 @@ const tradutorTutor = criarTradutorTutor({
 let lateral = null;
 let sessaoCartaoForcada = null;
 
-/* Transporte SSE (B.3) em apoio-shim.mjs: sobe o fake e escuta os quadros. */
-const {garantirTutor} = criarTransporteTutor({
+/* Transporte SSE (B.3) em apoio-shim.mjs: sobe o fake e escuta os quadros.
+   A casca embrulha o `garantirTutor` para saber se a ponte já subiu
+   alguma vez — é o `bridge` do religamento fiel: sem ponte, o relink
+   devolve `{relinked: false}` sem derrubar nada. */
+const transporteTutor = criarTransporteTutor({
   invoke, tradutorTutor, registrarChamada, registrarReal,
   aoPedidoMesa: (pedido) => { void aoPedidoMesa(pedido); },
   escutaEvento: escutarEventoTauri,
   rotaSse: (quadro) => (lateral ? lateral.rotaSseQuadro(quadro) : false),
   aoSseFim: () => { lateral?.fecharSse(); },
+});
+
+/** A ponte do tutor já subiu nesta sessão (e não foi derrubada pelo
+ *  religamento): o `bridge` do host fiel. */
+let ponteTutorSubida = false;
+
+/** Sobe a ponte marcando-a como subida (o embrulho acima). */
+async function garantirTutor() {
+  await transporteTutor.garantirTutor();
+  ponteTutorSubida = true;
+}
+
+/* O religamento real da ponte ociosa (criarReligadorPonteTutor em
+   apoio-shim.mjs): ocupado = turno ou compactação em curso no tradutor
+   principal; a parada é o comando Rust que mata o fake e o fluxo SSE,
+   e o tradutor fecha o lado dele — a próxima conexão do renderer sobe
+   tudo de novo pelo `garantirTutor` embrulhado. */
+const relinkTutorPonte = criarReligadorPonteTutor({
+  ponteSubida: () => ponteTutorSubida,
+  tutorOcupado: () => tradutorTutor.ocupado() || tradutorTutor.compactando(),
+  gravarEstado: async () => { await gravarEstadoComAviso('relinkTutor'); },
+  pararPonte: async () => {
+    await invoke('casca_tutor_parar');
+    ponteTutorSubida = false;
+    tradutorTutor.fecharSse();
+  },
 });
 
 /**
@@ -16765,13 +16912,17 @@ async function comMetaTutorB6(/** @type {any} */ dados) {
   };
 }
 
-/** Confirmação nativa do macOS pela costura do Rust (fallback: confirm). */
-async function confirmarNativoB6(/** @type {{titulo: string, mensagem: string, confirmar: string}} */ pedido) {
+/** Confirmação nativa do macOS pela costura do Rust (fallback: confirm).
+ *  O `cancelar` localizado do pedido vai junto (sem ele o Rust caía no
+ *  "Cancelar" fixo dele); o comando devolve o bool direto — aceitar
+ *  também o `{confirmado}` dos fakes antigos não muda o caminho real. */
+async function confirmarNativoB6(/** @type {{titulo: string, mensagem: string, confirmar: string, cancelar?: string}} */ pedido) {
   try {
     const resposta = /** @type {any} */ (await invoke('casca_confirmar', {
       titulo: pedido.titulo, mensagem: pedido.mensagem, confirmar: pedido.confirmar,
+      cancelar: typeof pedido.cancelar === 'string' && pedido.cancelar ? pedido.cancelar : null,
     }));
-    return resposta?.confirmado === true;
+    return resposta === true || resposta?.confirmado === true;
   } catch {
     return typeof window.confirm === 'function'
       ? window.confirm(`${pedido.titulo}\n\n${pedido.mensagem}`)
@@ -16837,7 +16988,10 @@ const livreSessoes = criarSessoesLivres({
 
 const livreMateriais = criarMateriaisLivres(livreSessoes, {
   escolherPdf: async () => {
-    const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'pdf', titulo: 'Escolher um PDF'}));
+    /* O título do catálogo `free.dialog.openPdf` (free-host.cjs:41),
+       no idioma resolvido da casca. */
+    const titulo = idiomaResolvidoDaCasca() === 'en' ? 'Open a PDF in the Explore session' : 'Abrir PDF na sessão Livre';
+    const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'pdf', titulo}));
     return resposta && typeof resposta.caminho === 'string' && resposta.caminho ? resposta.caminho : null;
   },
   lerBytesPdf: async (/** @type {string} */ caminho) => bytesB64Executor(await invoke('ler_pdf', {caminho})),
@@ -16960,7 +17114,9 @@ const metodosConfig = criarMetodosConfig({
   idiomaSistema: () => localeSistema,
   aoTrocarIdioma: () => { void sincronizarMenuNativo(); },
   tutorLigado,
-  relinkTutor: async () => ({relinked: false}),
+  /* O religamento real (P1-3): ponte subida e ociosa cai de verdade
+     pelo Rust; ocupada devolve busy sem derrubar o turno. */
+  relinkTutor: relinkTutorPonte,
   dadosLegados: dadosLegadosB1,
   comMetaTutor: comMetaTutorB6,
   fatosTutor: () => fatosDoTutor(),
@@ -17005,7 +17161,10 @@ const metodosProvedoresB6 = criarMetodosProvedores({
   tutorBinario: () => String(configCasca?.tutorBinario || ''),
   lerEstado: () => estadoEmMemoria,
   aplicarEstado: aplicarPatchEstado,
-  relinkTutor: async () => ({relinked: false}),
+  /* O mesmo religamento real do idioma (tutor-relink.cjs fiel): a
+     troca de chave/modelo derruba a ponte ociosa e avisa se ocupada. */
+  relinkTutor: relinkTutorPonte,
+  idioma: () => idiomaResolvidoDaCasca(),
   confirmar: confirmarNativoB6,
   binarioConfigurado: () => {
     const configurado = estadoEmMemoria.configOpencodePath;

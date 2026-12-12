@@ -74,7 +74,7 @@ test('R10 patch: languageSet com disco falhando avisa na 3ª e limpa no sucesso'
   const {avisos, cancelar} = ouvirAvisos();
   gravarEstadoFalha = true;
   const primeira = await desk.languageSet({ui: 'en'});
-  assert.deepEqual(primeira, {ui: 'en', tutor: 'en'});
+  assert.deepEqual(primeira, {ui: 'en', tutor: 'follow', chosen: true});
   await desk.languageSet({ui: 'pt-BR'});
   assert.deepEqual(avisos, []);
   await desk.languageSet({ui: 'en'});
