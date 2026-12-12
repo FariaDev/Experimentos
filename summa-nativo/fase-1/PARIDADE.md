@@ -54,6 +54,20 @@ resto 58).
   confirmações de chave usam `freeModels.*Native.*` + Cancelar
   localizado — provados por `tests/casca-b11-i18n-p1.test.mjs` nos dois
   idiomas.
+  **Nota 2026-12-12 (fatia de capturas R5MENU, `tauri/RESULTADO-B11-CAPTURAS-R5MENU.md`):**
+  o par visual do menu no locale do sistema foi produzido dos dois
+  lados, nos dois temas — semente virgem sem `uiLanguage`, inglês
+  forçado por `-AppleLanguages (en-US)` + `LANG` por processo (sem
+  `--lang`, sem `LEARNING_DESK_LOCALE`, sem `?lang=`), idioma resolvido
+  provado por CDP na fiel (`languageGet {ui:"en", chosen:false}`) e
+  pela cadeia boot/fotos/teste no porte; fotos mesmo-tamanho nos dois
+  lados (janela 2382×1526, menu aberto 1000×480, `tauri/capturas-prova-b11r5menu/`),
+  itens do menu Study conferidos legíveis em inglês nas 4 fotos.
+  Proposta ao orquestrador: registrar o par como fechado neste item
+  (a caixa não muda nesta fatia). Limites registrados no RESULTADO:
+  título do app da barra (Electron × Summa Nativo Tauri), accelerator
+  do Check Xournal++ (⇧⌘C × ⌘J, mapa B.9) e diferenças de conteúdo
+  semeado na janela além do menu.
 - [~] Geometria de janela do SO (B.9): posição/tamanho/restauração
   fiéis provados no macOS (semeado = aberto); decisão fina de
   monitor (interno/externo, sonda `CGDisplayIsBuiltin`) e overlay
