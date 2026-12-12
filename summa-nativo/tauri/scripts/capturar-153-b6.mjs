@@ -10,6 +10,7 @@ import {mkdirSync, writeFileSync, existsSync, copyFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
 const idioma = process.argv[3] === 'en' ? 'en' : 'pt';
@@ -21,6 +22,7 @@ const BASE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casc
 const APP = path.join(BASE, 'Summa153.app');
 const BINARIO = path.join(APP, 'Contents/MacOS/Electron');
 const RUNTIME = path.join(BASE, `runtime153-b6-${tema}-${idioma}`);
+const iso = criarBaseIsolada('capturar-153-b6');
 const PDF_ORIGEM = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b2-prova/sintetico-1000.pdf');
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 
@@ -151,14 +153,10 @@ function capturarJanela(pid, destinoPng) {
 }
 
 semearRuntime();
-const ambiente = {...process.env};
-delete ambiente.ELECTRON_RUN_AS_NODE;
-Object.assign(ambiente, {
-  HOME: path.join(RUNTIME, 'home'),
-  TMPDIR: path.join(RUNTIME, 'tmp'),
+const ambiente = ambienteIsolado(iso, {
   LEARNING_DESK_RUNTIME: RUNTIME,
 });
-const filho = spawn(BINARIO, ['--remote-debugging-port=0'], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+const filho = spawn(BINARIO, [...argumentosElectronIsolados(iso), '--remote-debugging-port=0'], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 let saidaDevtools = '';
 filho.stderr.on('data', (pedaco) => { saidaDevtools += String(pedaco); });
 
@@ -199,6 +197,9 @@ try {
   console.log(`alvo principal: ${alvoPrincipal.title}`);
   const cdp = new ClienteCdp(alvoPrincipal.webSocketDebuggerUrl);
   await cdp.conectar();
+  await cdp.esperar('matéria sintética da semente', `document.body && document.body.textContent.includes('Estudo (B.1)')`, 45000).catch(() => null);
+  exigirMateriaSintetica(String(await cdp.avaliar(`document.body ? document.body.textContent : ''`).catch(() => '') ?? ''), 'Estudo (B.1)');
+
   await cdp.esperar('casca pronta com o diálogo de configurações',
     `(() => !!document.querySelector('#settings-dialog'))()`, 45000);
   console.log(`título: ${await cdp.avaliar(`document.title`)}`);

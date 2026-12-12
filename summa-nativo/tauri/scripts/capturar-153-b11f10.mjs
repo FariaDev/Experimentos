@@ -20,6 +20,7 @@ import {createRequire} from 'node:module';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
 const cenario = process.argv[2];
@@ -34,6 +35,7 @@ const BASE = path.join(CASA, 'Library/Caches/summa-nativo/casca-b11f10-prova');
 const FONTE = path.join(BASE, 'ref153');
 const BINARIO = path.join(FONTE, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
 const RUNTIME = path.join(BASE, `runtime153-b11f10-${tema}`);
+const iso = criarBaseIsolada('capturar-153-b11f10');
 const CAPTURAS = path.join(RAIZ_PORT, 'capturas-prova-b11f10');
 const FAKE = process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ_PORT, 'testes-fakes', 'fake-opencode.mjs');
 const CURSO_ID = 'curso-b1';
@@ -165,17 +167,13 @@ async function capturarJanela(pid, destinoPng) {
 }
 
 const semente = semearRuntime();
-const ambiente = {...process.env};
-delete ambiente.ELECTRON_RUN_AS_NODE;
-Object.assign(ambiente, {
-  HOME: path.join(RUNTIME, 'home'),
-  TMPDIR: path.join(RUNTIME, 'tmp'),
+const ambiente = ambienteIsolado(iso, {
   LEARNING_DESK_RUNTIME: RUNTIME,
   LEARNING_DESK_OPENCODE: FAKE,
   LEARNING_DESK_OPENCODE_BASE: 'http://127.0.0.1:9',
   FAKE_OPENCODE_LOG: path.join(BASE, `fake153-b11f10-${tema}.log`),
 });
-const filho = spawn(BINARIO, [FONTE, '--remote-debugging-port=0'], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+const filho = spawn(BINARIO, [FONTE, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0'], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 let saidaDevtools = '';
 const despejo = (pedaco) => { saidaDevtools += String(pedaco); };
 filho.stderr.on('data', despejo);
@@ -213,6 +211,9 @@ try {
   const cdp = new ClienteCdp(alvoPrincipal.webSocketDebuggerUrl);
   await cdp.conectar();
   await cdp.enviar('Page.enable');
+  await cdp.esperar('matéria sintética da semente', `document.body && document.body.textContent.includes(${JSON.stringify(CURSO_NOME)})`, 45000).catch(() => null);
+  exigirMateriaSintetica(String(await cdp.avaliar(`document.body ? document.body.textContent : ''`).catch(() => '') ?? ''), CURSO_NOME);
+
   await cdp.esperar('boot da casca', `!![...document.querySelectorAll('button, .aba')].find((el) => (el.innerText || el.textContent || '').includes('Caderno'))`, 45000)
     .catch(async () => {
       const diag = await cdp.avaliar(`({

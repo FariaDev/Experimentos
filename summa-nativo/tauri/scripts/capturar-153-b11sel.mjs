@@ -16,6 +16,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfComOutline} from './gerar-pdf-outline-b11f15.mjs';
+import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const RAIZ_PORT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CAPTURAS = path.join(RAIZ_PORT, 'capturas-prova-b11sel');
@@ -32,6 +33,7 @@ const TEMA_NOME = TEMA === 'escuro' ? 'dark' : 'light';
 const APP_ROOT = path.join(BASE, `app-${TEMA}`);
 const RUNTIME = path.join(APP_ROOT, 'runtime');
 const HOME_PROVA = path.join(APP_ROOT, 'home');
+const iso = criarBaseIsolada('capturar-153-b11sel');
 const PDF_AULA = path.join(RUNTIME, 'curso-b1/livro-outline.pdf');
 const OBSERVACAO = 'rever o teorema desta pagina';
 const ORIGEM = '(livro-outline.pdf, p. 1)';
@@ -204,7 +206,7 @@ const EXPRESSAO_ESTADO = `(() => {
 })()`;
 
 function lancarFiel() {
-  const env = {...process.env, HOME: HOME_PROVA};
+  const env = ambienteIsolado(iso, {});
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.LEARNING_DESK_RUNTIME;
   env.LEARNING_DESK_RUNTIME = RUNTIME;
@@ -219,7 +221,7 @@ function lancarFiel() {
      (en nesta máquina) e o do porte é pt-BR por default — o par saía
      com seed de idioma diferente dos dois lados. --lang=pt-BR alinha
      a semente fiel à do porte (só harness; o produto não muda). */
-  const filho = spawn(ELECTRON_BIN, [REF_DESK, '--lang=pt-BR', `--remote-debugging-port=${PORTA_CDP}`], {
+  const filho = spawn(ELECTRON_BIN, [REF_DESK, ...argumentosElectronIsolados(iso), '--lang=pt-BR', `--remote-debugging-port=${PORTA_CDP}`], {
     detached: true, env, stdio: ['ignore', 'pipe', 'pipe'],
   });
   filho.stdout.on('data', (d) => process.stdout.write(`[153] ${d}`));
@@ -303,6 +305,12 @@ class SessaoFiel {
     const wsUrl = await esperarAlvoCdp(120000);
     this.cdp = new Cdp(wsUrl);
     await this.cdp.conectar();
+    for (let volta = 0; volta < 120; volta++) {
+      const achou = await this.cdp.avaliar(`document.body && document.body.textContent.includes('Curso B11 Sel')`).catch(() => false);
+      if (achou) break;
+      await esperar(500);
+    }
+    exigirMateriaSintetica(String(await this.cdp.avaliar(`document.body ? document.body.textContent : ''`).catch(() => '') ?? ''), 'Curso B11 Sel');
     /* O aviso de novidades cobre a janela: fecha por seletor ANTES de
        qualquer gesto/captura (mesma reserva nomeada da fatia 15). */
     for (let i = 0; i < 12; i += 1) {

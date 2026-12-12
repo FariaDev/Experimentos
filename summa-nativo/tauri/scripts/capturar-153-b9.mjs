@@ -15,6 +15,7 @@ import {existsSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica, conferirSementeSintetica} from './isolamento-captura.mjs';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ_PORT = path.dirname(RAIZ);
@@ -30,6 +31,7 @@ if (!existsSync(BINARIO)) throw new Error(`cópia isolada 1.5.3 ausente: ${BINAR
 if (!existsSync(FAKE)) throw new Error(`fake OpenCode ausente: ${FAKE}`);
 
 const RUNTIME = path.join(BASE, `runtime153-b9-${tema}-${cenario}`);
+const iso = criarBaseIsolada('capturar-153-b9');
 const HOME_ISO = path.join(BASE, `home153-b9-${tema}-${cenario}`);
 const TMP_ISO = path.join(BASE, `tmp153-b9-${tema}-${cenario}`);
 for (const dir of [RUNTIME, HOME_ISO, TMP_ISO]) {
@@ -111,20 +113,18 @@ function capturarJanela(pid, destinoPng) {
 }
 
 const porta = 19400 + Math.floor(Math.random() * 400);
-const env = {
-  ...process.env,
-  HOME: HOME_ISO,
-  TMPDIR: TMP_ISO,
+const env = ambienteIsolado(iso, {
   LEARNING_DESK_RUNTIME: RUNTIME,
   LEARNING_DESK_OPENCODE: FAKE,
   LEARNING_DESK_OPENCODE_BASE: 'http://127.0.0.1:9',
   FAKE_OPENCODE_LOG: path.join(BASE, `fake153-b9-${tema}-${cenario}.log`),
-};
+});
 delete env.ELECTRON_RUN_AS_NODE;
 
+conferirSementeSintetica(RUNTIME, 'Estudo (B.9)');
 const filho = spawn(BINARIO, [
   `--remote-debugging-port=${porta}`,
-  `--user-data-dir=${path.join(HOME_ISO, 'userdata')}`,
+  ...argumentosElectronIsolados(iso),
   '.',
 ], {cwd: path.join(APP, 'Contents/Resources/app'), env, stdio: ['ignore', 'pipe', 'pipe']});
 const linhas = [];

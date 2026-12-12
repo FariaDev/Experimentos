@@ -12,6 +12,7 @@ import {copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync} from '
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
 const destinoMeio = process.argv[3];
@@ -24,6 +25,7 @@ const BINARIO = path.join(COPIA, 'node_modules/electron/dist/Electron.app/Conten
 const RAIZ_PORT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const FAKE = process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ_PORT, 'testes-fakes', 'fake-opencode.mjs');
 const RUNTIME = path.join(BASE, `runtime-${tema}`);
+const iso = criarBaseIsolada('capturar-153-b3');
 const PDF_ORIGEM = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b2-prova/sintetico-1000.pdf');
 const PROMPT = 'stream longo: explique Pitagoras com formulas';
 
@@ -158,11 +160,7 @@ class ClienteCdp {
 }
 
 semearRuntime();
-const ambiente = {...process.env};
-delete ambiente.ELECTRON_RUN_AS_NODE;
-Object.assign(ambiente, {
-  HOME: path.join(RUNTIME, 'home'),
-  TMPDIR: path.join(RUNTIME, 'tmp'),
+const ambiente = ambienteIsolado(iso, {
   LEARNING_DESK_RUNTIME: RUNTIME,
   LEARNING_DESK_OPENCODE: FAKE,
   LEARNING_DESK_OPENCODE_BASE: 'http://127.0.0.1:9',
@@ -174,7 +172,7 @@ Object.assign(ambiente, {
 });
 
 console.log(`[capturar-153] tema=${tema} runtime=${RUNTIME}`);
-const filho = spawn(BINARIO, [COPIA, '--remote-debugging-port=0'], {
+const filho = spawn(BINARIO, [COPIA, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0'], {
   env: ambiente, stdio: ['ignore', 'pipe', 'pipe'], detached: true,
 });
 let saida = '';
@@ -215,6 +213,9 @@ try {
   const cdp = new ClienteCdp(alvo.webSocketDebuggerUrl);
   await cdp.conectar();
   await cdp.enviar('Page.enable');
+  await cdp.esperar('matéria sintética da semente', `document.body && document.body.textContent.includes('Estudo (B.1)')`, 45000).catch(() => null);
+  exigirMateriaSintetica(String(await cdp.avaliar(`document.body ? document.body.textContent : ''`).catch(() => '') ?? ''), 'Estudo (B.1)');
+
   await cdp.enviar('Runtime.enable');
   /** @type {Buffer | null} */
   let quadroAtual = null;

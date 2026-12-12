@@ -14,6 +14,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {escreverSementeRevisao, sementeRevisao} from './semente-b11f3.mjs';
+import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
 const cenario = process.argv[2];
@@ -26,6 +27,7 @@ const BASE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casc
 const FONTE = path.join(BASE, 'ref153');
 const BINARIO = path.join(FONTE, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
 const RUNTIME = path.join(BASE, `runtime153-b11f3-${tema}`);
+const iso = criarBaseIsolada('capturar-153-b11f3');
 const LIVROS_PORTE = path.join(BASE, 'casca-claro/livros');
 const CURSO_ID = 'curso-b1';
 const CURSO_NOME = 'Cálculo ILucas';
@@ -135,14 +137,10 @@ async function capturarJanela(pid, destinoPng) {
 }
 
 semearRuntime();
-const ambiente = {...process.env};
-delete ambiente.ELECTRON_RUN_AS_NODE;
-Object.assign(ambiente, {
-  HOME: path.join(RUNTIME, 'home'),
-  TMPDIR: path.join(RUNTIME, 'tmp'),
+const ambiente = ambienteIsolado(iso, {
   LEARNING_DESK_RUNTIME: RUNTIME,
 });
-const filho = spawn(BINARIO, [FONTE, '--remote-debugging-port=0'], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+const filho = spawn(BINARIO, [FONTE, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0'], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 let saidaDevtools = '';
 const despejo = (pedaco) => { saidaDevtools += String(pedaco); };
 filho.stderr.on('data', despejo);
@@ -184,6 +182,9 @@ try {
   const cdp = new ClienteCdp(alvoPrincipal.webSocketDebuggerUrl);
   await cdp.conectar();
   await cdp.enviar('Page.enable');
+  await cdp.esperar('matéria sintética da semente', `document.body && document.body.textContent.includes(${JSON.stringify(CURSO_NOME)})`, 45000).catch(() => null);
+  exigirMateriaSintetica(String(await cdp.avaliar(`document.body ? document.body.textContent : ''`).catch(() => '') ?? ''), CURSO_NOME);
+
   try {
     await cdp.esperar('aba Caderno', `!![...document.querySelectorAll('button, .aba')].find((el) => (el.innerText || el.textContent || '').includes('Caderno'))`, 30000);
   } catch (e) {

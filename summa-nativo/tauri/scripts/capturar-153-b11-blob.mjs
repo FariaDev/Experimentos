@@ -12,10 +12,12 @@ import {execFileSync} from 'node:child_process';
 import {existsSync, mkdirSync, readdirSync, statSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const RAIZ_TAURI = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const CAPTURAS = path.join(RAIZ_TAURI, 'capturas');
 const BASE = process.env.SUMMA_B11_BLOB_BASE || '/tmp/summa-b11-blob-prova153';
+const iso = criarBaseIsolada('capturar-153-b11-blob');
 
 /** Localiza o zip do Electron 45.6.1 no cache do electron (pasta por hash). */
 function acharZipElectron() {
@@ -78,7 +80,7 @@ const harness = `
 const fs = require('node:fs');
 const path = require('node:path');
 const {app, BrowserWindow, nativeImage} = require('electron');
-app.setPath('userData', ${JSON.stringify(path.join(BASE, 'user-data'))});
+app.setPath('userData', ${JSON.stringify(iso.userDataDir)});
 app.on('window-all-closed', () => {});
 /** @param {Buffer} bitmap @returns {boolean} */
 function temMagenta(bitmap) {
@@ -128,11 +130,10 @@ app.whenReady().then(async () => {
 `;
 const caminhoHarness = path.join(BASE, 'harness.cjs');
 writeFileSync(caminhoHarness, harness);
-const ambienteHarness = {...process.env, HOME: path.join(BASE, 'home'), TMPDIR: path.join(BASE, 'tmp')};
-delete ambienteHarness.ELECTRON_RUN_AS_NODE;
+const ambienteHarness = ambienteIsolado(iso, {});
 mkdirSync(path.join(BASE, 'user-data'), {recursive: true});
 try {
-  execFileSync(binarioElectron, [caminhoHarness], {env: ambienteHarness, stdio: 'inherit'});
+  execFileSync(binarioElectron, [...argumentosElectronIsolados(iso), caminhoHarness], {env: ambienteHarness, stdio: 'inherit'});
 } catch (erro) {
   console.error('harness 1.5.3 blob falhou (exit acima); pasta isolada em', BASE);
   process.exit(typeof erro?.status === 'number' ? erro.status : 3);

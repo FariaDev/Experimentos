@@ -19,6 +19,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfComOutline} from './gerar-pdf-outline-b11f15.mjs';
+import {ambienteIsolado, argumentosElectronIsolados, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const RAIZ_PORT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
@@ -39,6 +40,7 @@ const MENU_Y = Number(process.argv[6] || 12);
 const APP_ROOT = path.join(homedir(), 'Library/Caches/summa-nativo/b11r5-prova', `app-${TEMA}-${LANG}`);
 const RUNTIME = path.join(APP_ROOT, 'runtime');
 const HOME_PROVA = path.join(APP_ROOT, 'home');
+const iso = criarBaseIsolada('capturar-153-b11r5');
 const PDF_AULA = path.join(RUNTIME, 'curso-b1/livro-outline.pdf');
 
 /** @param {number} ms @returns {Promise<void>} */
@@ -91,7 +93,7 @@ function semearRuntime() {
 }
 
 function lancarFiel() {
-  const env = {...process.env, HOME: HOME_PROVA};
+  const env = ambienteIsolado(iso, {});
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.LEARNING_DESK_RUNTIME;
   env.LEARNING_DESK_RUNTIME = RUNTIME;
@@ -103,7 +105,7 @@ function lancarFiel() {
   env.SUMMA_NATIVO_TUTOR_FAKE = '1';
   env.FAKE_OPENCODE_LOG = path.join(RUNTIME, 'fake-serve.jsonl');
   env.SUMMA_DESK_SUPPRESS_FIRST_RUN = '1';
-  const filho = spawn(ELECTRON_BIN, [REF_DESK, `--lang=${LANG}`, `--remote-debugging-port=${PORTA_CDP}`], {
+  const filho = spawn(ELECTRON_BIN, [REF_DESK, ...argumentosElectronIsolados(iso), `--lang=${LANG}`, `--remote-debugging-port=${PORTA_CDP}`], {
     detached: true, env, stdio: ['ignore', 'pipe', 'pipe'],
   });
   filho.stdout.on('data', (d) => process.stdout.write(`[153] ${d}`));
@@ -175,6 +177,7 @@ function fotografar(destino, argsScreencapture) {
 prepararCopia();
 semearRuntime();
 console.log(`R5 fiel modo=${MODO} tema=${TEMA} lang=${LANG} locale=${LOCALE} runtime=${RUNTIME}`);
+conferirSementeSintetica(RUNTIME, 'Curso B11 R5');
 const filho = lancarFiel();
 try {
   await esperarCdp();
