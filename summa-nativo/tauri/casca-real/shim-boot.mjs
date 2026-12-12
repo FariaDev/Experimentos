@@ -40,6 +40,9 @@ import {criarHostRevisao, criarLojaTurnosAluno} from './revisao-shim.mjs';
 /* R2 (revisão geral B.11): a biblioteca de conversas — três métodos sobre
    a loja de sessões do tutor e o índice livre (biblioteca-shim.mjs). */
 import {ARQUIVO_ROTULOS, criarBiblioteca} from './biblioteca-shim.mjs';
+/* R6 (revisão geral B.11): o modo mini real (mini-shim.mjs, espelho do
+   canal `mini-mode` fiel sobre o comando `casca_mini_modo` do Rust). */
+import {criarMiniMode} from './mini-shim.mjs';
 
 const parametros = new URLSearchParams(location.search);
 let idioma = parametros.get('lang') === 'en' ? 'en' : 'pt-BR';
@@ -2751,6 +2754,11 @@ const deskReal = {
     registrarReal('sidechatAlwaysOnTop', `ligado=${valor} aplicada=${aplicada === true}`);
     return valor;
   },
+  /* R6: o miniMode real — sem ele o Proxy resolvia `undefined` e o
+     `createMiniFlow` fiel acreditava no mini fantasma (chat em tela
+     cheia com a janela inteira). O pedido/resposta seguem o contrato
+     do host fiel; a geometria é do Rust. */
+  miniMode: criarMiniMode(invoke),
 };
 
 /* B.11 fatia 5: trocar/abrir conversa suspende o canal lateral antes, como o

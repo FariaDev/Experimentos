@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-EvxKYz/c+CBjne8RWScsS4D7RV3jzNfWr6GNPGQyI40=' 'wasm-unsafe-eval' 'sha256-EvxKYz/c+CBjne8RWScsS4D7RV3jzNfWr6GNPGQyI40=' 'sha256-EvxKYz/c+CBjne8RWScsS4D7RV3jzNfWr6GNPGQyI40='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Wdnligu6eLb6YFtdHkin/IFXf+2TBWgTRcxgdFxusBw=' 'wasm-unsafe-eval' 'sha256-Wdnligu6eLb6YFtdHkin/IFXf+2TBWgTRcxgdFxusBw=' 'sha256-Wdnligu6eLb6YFtdHkin/IFXf+2TBWgTRcxgdFxusBw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -15757,6 +15757,88 @@ function criarBiblioteca(deps) {
 
 {ARQUIVO_ROTULOS, MAX_BYTES_ROTULOS, MAX_ITENS_ROTULOS, analisarLojaRotulos, criarBiblioteca, identidadeBiblioteca, montarLinhasBiblioteca, rotulosDe, validarPatchBiblioteca};
 
+/* Modo mini do porte Tauri (revisão geral B.11, R6): espelho do canal
+   `mini-mode` da 1.5.3 — preload (`desk/preload.cjs:545`: `asPlain` +
+   invoke) e host (`desk/mini-mode-host.cjs`: `parseRequest` →
+   `{on, alwaysOnTop}`). Antes desta fatia `desk.miniMode` não existia:
+   o Proxy do shim-boot resolvia `undefined` e o `createMiniFlow` fiel
+   (`casca-real/src/mini-mode.mjs:47-48`) lia `pinned=true` sobre o
+   vazio — a UI ligava o mini (chat em tela cheia) sem a janela
+   encolher. Aqui o pedido inválido rejeita com o texto do host fiel e
+   a resposta sem `{on, alwaysOnTop}` booleanos também rejeita: quem
+   chama cai no rollback do fluxo em vez do estado fantasma. A
+   geometria (360×480 no canto, mínimo 300×360, pino persistido e
+   restauração) mora no Rust (`casca_mini_modo` em janela.rs sobre o
+   `resolver_mini` de geometria.rs). */
+
+const PREFIXO_PEDIDO_MINI = 'Modo mini inválido: esperado {on?: boolean, alwaysOnTop?: boolean}, recebido ';
+
+/** O trecho "recebido" dos erros fiéis (JSON truncado em 80, como no host). @param {unknown} valor @returns {string} */
+function textoRecebidoMini(valor) {
+  try {
+    return String(JSON.stringify(valor)).slice(0, 80);
+  } catch {
+    return String(valor).slice(0, 80);
+  }
+}
+
+/**
+ * O `parseRequest` do host fiel, com o `asPlain` do preload antes:
+ * `null`/`undefined` viram `{}`; não-objeto ou campo não-booleano
+ * rejeita com o recebido e o esperado.
+ * @param {unknown} payload
+ * @returns {{on?: boolean, alwaysOnTop?: boolean}}
+ * @example validarPedidoMini({on: true}) // {on: true}
+ */
+function validarPedidoMini(payload) {
+  const bruto = payload == null ? {} : payload;
+  if (typeof bruto !== 'object' || Array.isArray(bruto)) {
+    throw new Error(`${PREFIXO_PEDIDO_MINI}${textoRecebidoMini(payload)}`);
+  }
+  const {on, alwaysOnTop} = /** @type {{on?: unknown, alwaysOnTop?: unknown}} */ (bruto);
+  if ((on !== undefined && typeof on !== 'boolean')
+    || (alwaysOnTop !== undefined && typeof alwaysOnTop !== 'boolean')) {
+    throw new Error(`${PREFIXO_PEDIDO_MINI}${textoRecebidoMini(payload)}`);
+  }
+  return {
+    ...(on === undefined ? {} : {on}),
+    ...(alwaysOnTop === undefined ? {} : {alwaysOnTop}),
+  };
+}
+
+/**
+ * A resposta do host: objeto com os dois booleanos, como o `state()`
+ * fiel. Qualquer outra coisa — inclusive o `undefined` do stub antigo —
+ * rejeita nomeando o recebido: é isto que mata o mini fantasma, porque
+ * o `createMiniFlow` só acredita no mini quando o host responde.
+ * @param {unknown} resposta
+ * @returns {{on: boolean, alwaysOnTop: boolean}}
+ * @example validarRespostaMini({on: true, alwaysOnTop: false}) // {on: true, alwaysOnTop: false}
+ */
+function validarRespostaMini(resposta) {
+  const estado = /** @type {{on?: unknown, alwaysOnTop?: unknown} | null} */ (resposta);
+  if (!estado || typeof estado !== 'object' || Array.isArray(estado)
+    || typeof estado.on !== 'boolean' || typeof estado.alwaysOnTop !== 'boolean') {
+    throw new Error(`Modo mini: resposta inválida da janela: recebido ${textoRecebidoMini(resposta)}; esperado {on: boolean, alwaysOnTop: boolean}.`);
+  }
+  return {on: estado.on, alwaysOnTop: estado.alwaysOnTop};
+}
+
+/**
+ * O `desk.miniMode` do porte: valida o pedido como o host fiel, invoca
+ * `casca_mini_modo` e devolve o estado estruturado `{on, alwaysOnTop}`.
+ * @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invocar
+ * @returns {(pedido?: {on?: boolean, alwaysOnTop?: boolean}) => Promise<{on: boolean, alwaysOnTop: boolean}>}
+ * @example const miniMode = criarMiniMode(invoke); await miniMode({on: true});
+ */
+function criarMiniMode(invocar) {
+  return async (pedido) => {
+    const validado = validarPedidoMini(pedido);
+    const resposta = await invocar('casca_mini_modo', {pedido: validado});
+    return validarRespostaMini(resposta);
+  };
+}
+
 /* Shim de boot (B.1) + leitor real (B.2) + tutor fake (B.3) + Conferir (B.5): cobre o boot
    da casca, o subconjunto desk.* do leitor de PDF (readPDF, openPDF,
    pdfPageLabelsGet/Save, courseLibrary) e, só com SUMMA_NATIVO_TUTOR_FAKE=1,
@@ -15773,6 +15855,8 @@ const invoke = (comando, args) => window.__TAURI_INTERNALS__.invoke(comando, arg
    diálogo de revisão (nº 9) — três shims irmãos embutidos no bloco clássico. */
 /* R2 (revisão geral B.11): a biblioteca de conversas — três métodos sobre
    a loja de sessões do tutor e o índice livre (biblioteca-shim.mjs). */
+/* R6 (revisão geral B.11): o modo mini real (mini-shim.mjs, espelho do
+   canal `mini-mode` fiel sobre o comando `casca_mini_modo` do Rust). */
 
 const parametros = new URLSearchParams(location.search);
 let idioma = parametros.get('lang') === 'en' ? 'en' : 'pt-BR';
@@ -18484,6 +18568,11 @@ const deskReal = {
     registrarReal('sidechatAlwaysOnTop', `ligado=${valor} aplicada=${aplicada === true}`);
     return valor;
   },
+  /* R6: o miniMode real — sem ele o Proxy resolvia `undefined` e o
+     `createMiniFlow` fiel acreditava no mini fantasma (chat em tela
+     cheia com a janela inteira). O pedido/resposta seguem o contrato
+     do host fiel; a geometria é do Rust. */
+  miniMode: criarMiniMode(invoke),
 };
 
 /* B.11 fatia 5: trocar/abrir conversa suspende o canal lateral antes, como o
