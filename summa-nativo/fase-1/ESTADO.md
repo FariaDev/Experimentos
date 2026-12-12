@@ -1396,3 +1396,25 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   capturas-editor → capturas-pendentes → menus P2 →
   biblioteca → D23 (na entrega); depois nº 36 e a
   tentativa osascript da nº 35.
+- D23 entregue (`1512a2c`, branch `t3/tauri-phone-host-b11`,
+  fim da fila): host de celular real em Rust (servidor,
+  QR byte-igual, página do `casca-real/` fiel, upload
+  limpo) + shim `desk.phone*`; cargo 132/0/1 com 14
+  testes phone em HTTP real; npm 450 pass/3 fail dos
+  pré-existentes do exportChat na base antiga (já
+  corrigidos na mainline). Prova visual (popover com QR
+  + página) segue pendente com dono no RESULTADO. Vaga
+  liberada virou a fatia nº 36 (Alt Win/Linux,
+  implementação; merge só depois da menus P2).
+- Merge R6 `040914f` (conflitos no shim-boot e no gerador
+  resolvidos por união dos dois lados; casca.html
+  `--ours` + regenerado com `mini-shim` na união):
+  suíte do orquestrador verde — npm test 459/459,
+  verify:fidelidade 673 ok, check ok, test:parity ok,
+  test:proof `ALL PROOFS CHECK` ok, test:tear 200/200,
+  cargo 125/0/1 (log completo em arquivo), bundle
+  assinado ok, test:janela ok, test:atualizador 3/3.
+  Contagem mecânica inalterada: **43 `[x]` / 9 `[~]` /
+  0 `[ ]`** (a foto do mini segue pendente, dona:
+  capturas-pendentes). Artefatos limpos; schemas
+  revertidos. Push + CI terminal a seguir neste ciclo.
