@@ -255,6 +255,8 @@ function partesDeImagem(payload) {
  *   instrucoesFatos?: () => Record<string, unknown>,
  *   sessaoAtualTutor: () => Promise<any>, trocarSessaoAtual: (descritor: any) => void,
  *   capasDeSessao: (descritor: any) => any,
+ *   registrarFalhaGravacao?: (origem: string, erro: unknown) => void,
+ *   registrarGravacaoOk?: () => void,
  *   turnoRevisavel?: () => boolean,
  *   lembrarTurnoAluno?: (conversaId: string, texto: string, revisavel: boolean) => void,
  *   recusaRodada?: () => string | Promise<string>,
@@ -289,9 +291,21 @@ export function criarMetodosTutor(deps) {
     return {counter: 0, current: '', sessions: [], selecao: null, resumos: {}};
   }
 
-  /** @param {any} loja */
+  /** Grava a loja contando falha/sucesso no watchdog do shim (R10, o mesmo
+   *  do save principal); sem a dependência, loga nomeado em vez de engolir.
+   *  Nunca lança, como o `persist` fiel (`session-library-host.cjs:38`).
+   *  @param {any} loja */
   async function gravarLojaSessoes(loja) {
-    await invoke('casca_estudo_gravar', {nome: 'tutor-sessoes.json', texto: JSON.stringify(loja)}).catch(() => {});
+    try {
+      await invoke('casca_estudo_gravar', {nome: 'tutor-sessoes.json', texto: JSON.stringify(loja)});
+      if (typeof deps.registrarGravacaoOk === 'function') deps.registrarGravacaoOk();
+    } catch (erro) {
+      if (typeof deps.registrarFalhaGravacao === 'function') {
+        deps.registrarFalhaGravacao('tutorSessoes.gravar', erro);
+      } else {
+        registrarChamada('tutorSessoes.gravar', `falha ao gravar tutor-sessoes.json: ${erro}`);
+      }
+    }
   }
 
   /** O descritor público da sessão (os dois formatos que o renderer lê). */

@@ -218,10 +218,20 @@ impl EstadoConferirGlobal {
         }
     }
 
+    /// Trava o interno sem derrubar quem chama (S2): se um panic anterior
+    /// envenenou o mutex, recupera o interior em vez de `expect` — o mesmo
+    /// espírito de `desklog.rs`/`pending.rs` (`unwrap_or_else(into_inner)`),
+    /// porque estas funções devolvem `StatusGlobal`, não `Result` como o
+    /// `mesa.rs` que nomeia a trava envenenada. Um atalho quebrado não pode
+    /// matar a thread do Carbon nem a do comando.
+    fn travar(&self) -> std::sync::MutexGuard<'_, InternoGlobal> {
+        self.0.lock().unwrap_or_else(|erro| erro.into_inner())
+    }
+
     /// Aplica `enabled` como o `apply` fiel: sem captura ou desligado,
     /// solta o registro; ligado e disponível, registra uma vez.
     pub fn aplicar(&self, app: &tauri::AppHandle, enabled: bool) -> StatusGlobal {
-        let mut interno = self.0.lock().expect("trava do atalho global íntegra");
+        let mut interno = self.travar();
         interno.enabled = enabled;
         #[cfg(target_os = "macos")]
         {
@@ -238,7 +248,7 @@ impl EstadoConferirGlobal {
 
     /// O `current` do host fiel (`conferir-global-get`).
     pub fn status(&self) -> StatusGlobal {
-        let interno = self.0.lock().expect("trava do atalho global íntegra");
+        let interno = self.travar();
         Self::montar_status(&interno)
     }
 }
@@ -268,7 +278,7 @@ fn disparar_atalho_global() {
     use tauri::{Emitter, Manager};
     let Some(app) = APP_DO_ATALHO.get() else { return };
     let Some(estado) = app.try_state::<EstadoConferirGlobal>() else { return };
-    let interno = estado.0.lock().expect("trava do atalho global íntegra");
+    let interno = estado.travar();
     if !(interno.enabled && interno.registered) {
         return;
     }
@@ -286,8 +296,8 @@ pub(crate) mod mundo;
 #[cfg(test)]
 mod test_conferir {
     use super::{
-        validar_png, StatusGlobal, TextosConferir, ACELERADOR_GLOBAL, ERRO_NAO_PNG,
-        ERRO_NAO_PNG_EN, ERRO_PERMISSAO_EN,
+        validar_png, EstadoConferirGlobal, StatusGlobal, TextosConferir, ACELERADOR_GLOBAL,
+        ERRO_NAO_PNG, ERRO_NAO_PNG_EN, ERRO_PERMISSAO_EN,
     };
 
     #[test]
@@ -330,6 +340,28 @@ mod test_conferir {
         let texto = serde_json::to_string(&status).unwrap();
         assert!(texto.contains("\"captureAvailable\":true"), "{texto}");
         assert!(texto.contains("\"accelerator\":\"CommandOrControl+Shift+C\""), "{texto}");
+    }
+
+    /// S2: trava envenenada (panic segurando o mutex) não vira panic de
+    /// novo — `status` lê e `travar` recupera o interior para escrita.
+    /// (`aplicar`/`disparar_atalho_global` usam o mesmo `travar`; sem um
+    /// `AppHandle` real aqui, a prova é a recuperação compartilhada.)
+    #[test]
+    fn trava_envenenada_recupera_sem_panic() {
+        use std::sync::Arc;
+        let estado = Arc::new(EstadoConferirGlobal::novo());
+        let venenoso = Arc::clone(&estado);
+        let resultado = std::thread::spawn(move || {
+            let _guard = venenoso.0.lock().unwrap();
+            panic!("envenena de mentira (S2)");
+        })
+        .join();
+        assert!(resultado.is_err());
+        let status = estado.status();
+        assert!(!status.enabled);
+        assert!(!status.registered);
+        estado.travar().enabled = true;
+        assert!(estado.status().enabled);
     }
 }
 
