@@ -215,7 +215,7 @@ resto 58).
 ## GeoGebra (parte GeoGebra)
 
 - [x] Fatia: Suíte web no WKWebView (iframe) nos dois temas.
-- [~] Quadro real da casca com os mesmos comandos e atalhos. Comandos
+- [x] Quadro real da casca com os mesmos comandos e atalhos. Comandos
   provados na B.4 (aba, construir A/B/reta pela API, snapshot, restore);
   B.8 pôs o produtor do `onGgbOpen` (tutor abre o GeoGebra pela ponte,
   `ggbTutorRun`); atalhos de menu (`CmdOrCtrl+Shift+G`,
@@ -254,15 +254,22 @@ resto 58).
   Entrada) descem 1 pt no porte (separadores em 372/470 px na
   fiel × 370/468 px no porte) por métrica de fonte do motor — não
   é "sem deslocamento de layout" (`tauri/RESULTADO-B11-
-  GEOGEBRA-SESSOES.md`). O item segue `[~]` por dois motivos com
-  dono (fatia GeoGebra assentamento, em curso): (a) o par antigo
-  a 1100×700 teve deriva de fileira até +42 px — aplicar a espera
-  de assentamento estável antes do `ggbShot` nos dois scripts de
-  captura e refazer 2 sessões por lado a 1100×700 nos dois temas;
-  se a deriva reaparecer só no porte, é defeito de produto com
-  dono; (b) o gesto de menu da fiel falhou em 2 de 4 corridas —
-  falta o par menu×menu, ou provar que a falha é do script.
-- [~] PB offline `mesa-ggb://` e snapshot/figuras (mesmo regime da 1.5.3).
+  GEOGEBRA-SESSOES.md`). Os dois motivos que mantinham `[~]`
+  foram resolvidos na fatia GeoGebra assentamento
+  (`tauri/RESULTADO-B11-GEOGEBRA-ASSENTAMENTO.md`), mesclada no
+  orquestrador: (a) com a espera de assentamento estável antes
+  do `ggbShot` nos dois scripts de captura, 2 sessões novas por
+  lado a 1100×700 nos dois temas deram porte×porte 0 pixels e
+  fiel×fiel 0 (escuro) / 6 pixels de borda (claro) — sem deriva
+  de sessão em nenhum lado; fiel×porte mantém o mesmo offset
+  constante (separadores 372/470 × 370/468) nas 16 comparações,
+  ou seja o offset de motor acima, não deriva; (b) o par
+  menu×menu foi produzido nos dois temas (fiel 4/4 na primeira
+  tentativa; causa provável a temporização do script, 700 →
+  1000 ms, com assentamento antes do gesto — sem evidência de
+  defeito da 1.5.3). Item `[x]` como diferença de motor aceita
+  nos termos acima.
+- [x] PB offline `mesa-ggb://` e snapshot/figuras (mesmo regime da 1.5.3).
   Offline e snapshot provados na B.4 nos dois modos; figuras via
   `ggbShot` provadas em WKWebView real dos dois lados na B.11 fatia 14
   (imagem da figura A/B/reta medida dentro do WKWebView no porte e
@@ -299,10 +306,12 @@ resto 58).
   Par a 1191×763 aceito como diferença de motor nos termos do
   item acima (fileiras 3/4 do Álgebra e Entrada 1 pt abaixo no
   porte por métrica de fonte do motor; vista inteira exportada
-  igual nos dois lados desde a fatia janela). Segue `[~]` pelos
-  mesmos dois motivos do item acima (par antigo a 1100×700 com
-  espera de assentamento; par menu×menu), dono: fatia GeoGebra
-  assentamento em curso.
+  igual nos dois lados desde a fatia janela). Os dois motivos
+  resolvidos na fatia GeoGebra assentamento (espera de
+  assentamento nos dois scripts + 2 sessões novas/lado a
+  1100×700 sem deriva de sessão; par menu×menu nos dois temas)
+  estão detalhados no item acima; item `[x]` como diferença de
+  motor aceita nos mesmos termos.
 
 ## Conferir (parte Conferir)
 
@@ -586,11 +595,13 @@ Para o Lucas levar à Summa; no porte o comportamento fiel vale já.
   fiel e porte, atribuída a timing de assentamento do applet; não
   reproduzida em 8 cargas novas a 1191×763 (regeneração
   byte-idêntica dentro de cada lado). Correção aplicada na fatia
-  GeoGebra assentamento (em curso, ordem do Duet): espera de
+  GeoGebra assentamento (ordem do Duet, mesclada): espera de
   assentamento estável antes do `ggbShot` nos dois scripts de
   captura e duas sessões novas por lado a 1100×700 nos dois
-  temas. Até essa prova, os itens GeoGebra seguem `[~]`; se a
-  deriva reaparecer só no porte, é defeito de produto com dono.
+  temas — porte×porte 0 pixels, fiel×fiel 0/6 pixels de borda,
+  sem deriva de sessão em nenhum lado; o offset fiel×porte
+  constante (separadores 372/470 × 370/468) é o de métrica de
+  fonte do motor já aceito, não defeito de produto.
 
 ## Lacunas de verificação (não são diferenças; precisam de prova)
 
@@ -670,9 +681,11 @@ revisão geral B.11 (R15):** a contagem por delta dos parágrafos
 acima não é reproduzível (sem mapa sub-item→origem publicado);
 passa a valer a contagem mecânica dos checkboxes deste arquivo
 (`grep -cE '^[[:space:]]*- \\[x\\]'` e os pares `[~]`/`[ ]`, qualquer
-indentação): **40 `[x]`, 12 `[~]`, 0 `[ ]`** — após Biblioteca
+indentação): **42 `[x]`, 10 `[~]`, 0 `[ ]`** — após Biblioteca
 `[x]→[~]` (R13), sidechat `[~]→[x]` (reconciliação da fatia 13,
-R15) e o sub-item `attachChatPDF` `[~]` (R14). B8#9 e o sidechat voltaram a `[~]`
+R15), o sub-item `attachChatPDF` `[~]` (R14) e os dois itens
+GeoGebra `[~]→[x]` na fatia assentamento (diferença de motor
+aceita, par a 1100×700 sem deriva + menu×menu). B8#9 e o sidechat voltaram a `[~]`
 pela revisão do Duet de 14:25 UTC (dependem das DECISÃOs nº 6–10,
 27 e 28 e do chip/pino visíveis). B7#2 voltou a `[~]` pelo bookkeeping
 da revisão do Duet de 12:30 UTC até a fatia 7 produzir o par fiel;
