@@ -154,7 +154,7 @@ resto 58).
     Segue `[~]` só pela foto: o par 1.5.3 × porte do gesto de anexar
     (R14) é da suíte completa no merge do orquestrador; `[x]` só com
     o par mesmo-tamanho provado.
-- [~] Biblioteca de conversas, retomar, exportar conversa (B.8;
+- [x] Biblioteca de conversas, retomar, exportar conversa (B.8;
   exportar já real na B.3). Fechado pela fatia R2 da revisão
   geral B.11 (`RESULTADO-B11-R2.md`): os três métodos reais sobre
   a loja do tutor + índice livre, rótulos em `chat-library.json`;
@@ -191,7 +191,13 @@ resto 58).
     limpa dos dois lados, conferido olhando
     (`tauri/RESULTADO-B11-EXPORT-WHERE.md`); suíte da fatia verde
     (npm 525/525, cargo 147 passed, verify:fidelidade 673). A caixa
-    segue `[~]` nesta fatia; `[x]` só no merge.
+    segue `[~]` nesta fatia; `[x]` só no merge. Merge do
+    orquestrador (2026-12-12): par GUI do diálogo de salvar nos
+    dois temas em 2382×1526 com `Where: Summa` dos dois lados,
+    toast e arquivo gravado em `vault/Summa` no porte, mesa limpa
+    dos dois lados (artefato de enquadramento: faixa do Dock na
+    borda das fotos do painel nativo do porte, janela separada do
+    SO — conteúdo do diálogo igual); item vira `[x]`.
 - [x] Modo livre e modelos gratuitos (free-*): marca completa com
   política/cauda (B.8).
 - [x] Sidechat e passividade (detecção de inatividade). Dono:
