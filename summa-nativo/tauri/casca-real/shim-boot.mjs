@@ -40,6 +40,9 @@ import {criarHostRevisao, criarLojaTurnosAluno} from './revisao-shim.mjs';
 /* R2 (revisão geral B.11): a biblioteca de conversas — três métodos sobre
    a loja de sessões do tutor e o índice livre (biblioteca-shim.mjs). */
 import {ARQUIVO_ROTULOS, criarBiblioteca} from './biblioteca-shim.mjs';
+/* R9 (revisão geral B.11): "Abrir no quadro" da peça da matéria — método do
+   renderer sobre a loja de atividades e as sessões livres (quadro-abrir-shim). */
+import {criarAbridorQuadro} from './quadro-abrir-shim.mjs';
 
 const parametros = new URLSearchParams(location.search);
 let idioma = parametros.get('lang') === 'en' ? 'en' : 'pt-BR';
@@ -404,7 +407,7 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
      o índice livre. Preferido/resume/bookmarks/pfdDraft vazios, como lá. */
   if (emLivre19) {
     const nomeAbaLivre = idioma === 'en' ? 'Free' : 'Livre';
-    const payloadLivre = livreSessoes.payloadAtivo();
+    const payloadLivre = livreSessoes.payloadAtivo(quadroOpenDaSessaoAtiva());
     const registroLivre = livreSessoes.ativo();
     dadosIniciais19.courses = [{kind: 'free', id: ID_LIVRE, name: nomeAbaLivre, path: ''}, curso];
     dadosIniciais19.course = nomeAbaLivre;
@@ -962,6 +965,62 @@ function snapshotEstadoLivre() {
   };
 }
 
+/* R9: a peça aberta na aba do quadro da sessão ativa (`free:<id>.open`
+   fiel, que o host do quadro grava no estado); vazia quando não há. */
+function quadroOpenDaSessaoAtiva() {
+  const id = livreSessoes.ativo()?.id;
+  const quadro = estadoEmMemoria.quadro;
+  const entrada = id && quadro && typeof quadro === 'object' && !Array.isArray(quadro)
+    ? quadro[`free:${id}`]
+    : null;
+  return entrada && typeof entrada.open === 'string' ? entrada.open : '';
+}
+
+/* R9: o abridor preguiçoso sobre a loja de atividades e as sessões livres —
+   a troca para a Livre reaproveita a hidratação do switch de matérias. */
+let abridorQuadro9 = null;
+function obterAbridorQuadro9() {
+  if (abridorQuadro9) return abridorQuadro9;
+  abridorQuadro9 = criarAbridorQuadro({
+    loja: obterCartaoB7().lojaAtividades,
+    livre: {
+      listar: () => livreSessoes.listar(),
+      ligadasDe: (/** @type {string} */ id) => livreSessoes.ligadasDe(id),
+      vincularSessao: (/** @type {string} */ id, /** @type {any} */ fonte) => livreSessoes.vincularSessao(id, fonte),
+      criarSessao: async () => {
+        if (estadoEmMemoria.courseId !== ID_LIVRE) cursoAntesDoLivre = snapshotCursoAtual19();
+        const registro = await livreSessoes.criarRegistro();
+        await aplicarHidratacaoLivre(registro);
+        return registro;
+      },
+      hidratarSessao: async (/** @type {any} */ registro) => {
+        if (estadoEmMemoria.courseId !== ID_LIVRE) cursoAntesDoLivre = snapshotCursoAtual19();
+        await aplicarHidratacaoLivre(registro);
+      },
+      esperarMutacao: () => livreSessoes.esperarMutacao(),
+      comMutacao: (/** @type {string} */ rotulo, /** @type {any} */ fn) => livreSessoes.comMutacao(rotulo, fn),
+    },
+    cursoCorrente: () => ({
+      courseId: String(estadoEmMemoria.courseId || estadoEmMemoria.activeCourseId || 'curso-b1'),
+      session: sessaoB7(),
+    }),
+    persistir: () => gravarEstadoImediato19(),
+    dadosIniciais: () => dadosMesaCorrente(),
+    quadro: {
+      ler: () => {
+        const quadro = estadoEmMemoria.quadro;
+        return quadro && typeof quadro === 'object' && !Array.isArray(quadro) ? quadro : {};
+      },
+      gravar: async (/** @type {any} */ quadro) => {
+        estadoEmMemoria = {...estadoEmMemoria, quadro};
+        await gravarEstadoImediato19();
+      },
+    },
+    agora: () => Date.now(),
+  });
+  return abridorQuadro9;
+}
+
 /** Aplica a hidratação da sessão livre ao estado em memória (e limpa o estudo). @param {any} registro */
 async function aplicarHidratacaoLivre(registro) {
   const patch = livreSessoes.hidratar(registro);
@@ -1060,7 +1119,7 @@ const metodosConfig = criarMetodosConfig({
   livrePayload: () => {
     if (estadoEmMemoria.courseId !== ID_LIVRE) return null;
     const registro = livreSessoes.ativo();
-    const payload = livreSessoes.payloadAtivo();
+    const payload = livreSessoes.payloadAtivo(quadroOpenDaSessaoAtiva());
     const nomeAba = idioma === 'en' ? 'Free' : 'Livre';
     return {
       workspace: payload,
@@ -2736,6 +2795,13 @@ const deskReal = {
   courseSaveMaterial: async (/** @type {any} */ payload) => livreMateriais.salvarMaterialCurso(payload),
   freePromote: async (/** @type {any} */ payload) => livreMateriais.promover(payload?.name),
   freeAddMaterial: async (/** @type {any} */ payload) => livreMateriais.adicionarMaterialCurso(payload),
+  /* R9: "Abrir no quadro" da peça da matéria (o `quadro-open-from-course`
+     fiel): publica a cópia ligada na Livre com o estado do disco — ou o
+     pendente do cartão — e devolve o initialData dela, já na aba. */
+  quadroOpenFromCourse: async (/** @type {any} */ id, /** @type {any} */ state) => {
+    registrarReal('quadroOpenFromCourse', typeof id === 'string' ? id : typeof id);
+    return obterAbridorQuadro9().quadroOpenFromCourse(id, state);
+  },
   onSidechatEvent: (/** @type {any} */ fn) => {
     registrarReal('onSidechatEvent', 'ouvindo os eventos do chat lateral');
     return typeof fn === 'function' ? lateral.assinar(fn) : () => {};
