@@ -749,9 +749,22 @@ export function criarMetodosTutor(deps) {
          e fingiria sucesso com o cabeçalho). */
       const loja = await lerLojaSessoes();
       const descricao = loja.sessions.find((/** @type {any} */ s) => s.id === loja.current);
-      if (!descricao) throw Error(rotulos.registroIndisponivel);
+      if (!descricao) {
+        registrarReal('exportChat', `loja sem a sessão corrente=${JSON.stringify(loja.current)}`);
+        throw Error(rotulos.registroIndisponivel);
+      }
+      /* Garante a sessão no servidor antes de ler (POST idempotente pelo
+         id, o mesmo da `sessaoCorrenteCompleta`): sem isto, exportar logo
+         após o boot — sessão só retomada da loja local — lê 404 e o
+         diálogo de salvar nunca abre. */
+      await tutorHttp('POST', '/api/session', {
+        id: descricao.id, location: {directory: deps.dirCasca()},
+      }).catch(() => null);
       const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(descricao.id)}/message?limit=100`).catch(() => null);
-      if (!resposta || resposta.status !== 200) throw Error(rotulos.registroIndisponivel);
+      if (!resposta || resposta.status !== 200) {
+        registrarReal('exportChat', `mensagens da sessão HTTP ${resposta?.status ?? 'erro de rede'}`);
+        throw Error(rotulos.registroIndisponivel);
+      }
       const mensagens = converterHistoricoTutor(resposta.payload);
       const fatos = typeof deps.fatosExportacao === 'function' ? deps.fatosExportacao() : {cursoId: '', cursoNome: ''};
       const cursoNome = String(fatos.cursoNome || '') || String(fatos.cursoId || '') || rotulos.fallbackCourse;

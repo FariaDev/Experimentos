@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-cx9d6WJy3fqCfMIcIp3DSWeW809BLNeP+mS7lo4nJQI=' 'wasm-unsafe-eval' 'sha256-cx9d6WJy3fqCfMIcIp3DSWeW809BLNeP+mS7lo4nJQI=' 'sha256-cx9d6WJy3fqCfMIcIp3DSWeW809BLNeP+mS7lo4nJQI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-z/PWv3uhCDmtIuVYai1muxGohCbl/F7YBUV9Mz6g8js=' 'wasm-unsafe-eval' 'sha256-z/PWv3uhCDmtIuVYai1muxGohCbl/F7YBUV9Mz6g8js=' 'sha256-z/PWv3uhCDmtIuVYai1muxGohCbl/F7YBUV9Mz6g8js='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -16502,9 +16502,22 @@ function criarMetodosTutor(deps) {
          e fingiria sucesso com o cabeçalho). */
       const loja = await lerLojaSessoes();
       const descricao = loja.sessions.find((/** @type {any} */ s) => s.id === loja.current);
-      if (!descricao) throw Error(rotulos.registroIndisponivel);
+      if (!descricao) {
+        registrarReal('exportChat', `loja sem a sessão corrente=${JSON.stringify(loja.current)}`);
+        throw Error(rotulos.registroIndisponivel);
+      }
+      /* Garante a sessão no servidor antes de ler (POST idempotente pelo
+         id, o mesmo da `sessaoCorrenteCompleta`): sem isto, exportar logo
+         após o boot — sessão só retomada da loja local — lê 404 e o
+         diálogo de salvar nunca abre. */
+      await tutorHttp('POST', '/api/session', {
+        id: descricao.id, location: {directory: deps.dirCasca()},
+      }).catch(() => null);
       const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(descricao.id)}/message?limit=100`).catch(() => null);
-      if (!resposta || resposta.status !== 200) throw Error(rotulos.registroIndisponivel);
+      if (!resposta || resposta.status !== 200) {
+        registrarReal('exportChat', `mensagens da sessão HTTP ${resposta?.status ?? 'erro de rede'}`);
+        throw Error(rotulos.registroIndisponivel);
+      }
       const mensagens = converterHistoricoTutor(resposta.payload);
       const fatos = typeof deps.fatosExportacao === 'function' ? deps.fatosExportacao() : {cursoId: '', cursoNome: ''};
       const cursoNome = String(fatos.cursoNome || '') || String(fatos.cursoId || '') || rotulos.fallbackCourse;
@@ -21777,6 +21790,45 @@ async function sondarProvaD2D3() {
   registrarReal('sondaD2D3', 'fim');
 }
 
+/* B.11 export-where: sonda do diálogo de exportar (par fiel×porte da
+   DECISÃO nº 1 das capturas-porte). Clica o item real Exportar do menu
+   ⋯; com o diálogo nativo de salvar aberto o toast só vem depois do
+   Salvar externo (o script de prova fotografa o painel e salva por
+   gesto). Antes do clique registra a barra da mesa — texto do "agora"
+   do Plano e selo do Caderno — para a prova conferir a mesa limpa
+   equivalente à fiel. Guarda dura: sem a matéria sintética visível,
+   aborta sem clicar nada. */
+async function sondarProvaExportPend() {
+  registrarReal('sondaExportPend', 'início');
+  try {
+    const mais = await esperarSonda(() => document.querySelector('#chat-more'), 30000)
+      ? document.querySelector('#chat-more') : null;
+    if (!mais) { registrarReal('sondaExportPend', 'erro: #chat-more não apareceu'); return; }
+    await esperarSonda(() => (document.body?.innerText || '').includes('Estudo (B.1)'), 30000);
+    const materiaVisivel = (document.body?.innerText || '').includes('Estudo (B.1)');
+    registrarReal('sondaExportPend', `guarda sintetica visivel=${materiaVisivel ? 'sim' : 'NÃO'}`);
+    if (!materiaVisivel) return;
+    await esperarSonda(() => document.querySelector('.study-plan-now'), 30000);
+    const planoAgora = (document.querySelector('.study-plan-now')?.textContent || '').trim();
+    const seloCaderno = (document.querySelector('#review-count')?.textContent || '').trim();
+    const seloVisivel = document.querySelector('#review-tab')?.classList.contains('has-items') === true;
+    registrarReal('sondaExportPend', `barra mesa planoAgora=${JSON.stringify(planoAgora)} cadernoSelo=${JSON.stringify(seloCaderno)} seloVisivel=${seloVisivel ? 'sim' : 'não'}`);
+    mais.click();
+    const acharItem = () => [...document.querySelectorAll('#chat-more-pop button')]
+      .find((b) => /export/i.test(b.textContent || ''));
+    const item = await esperarSonda(() => acharItem(), 15000) ? acharItem() : null;
+    registrarReal('sondaExportPend', `item exportar=${item ? 'visível' : 'ausente'}`);
+    if (!item) return;
+    item.click();
+    registrarReal('sondaExportPend', 'item clicado');
+    await esperarSonda(() => (document.querySelector('#toast')?.textContent || '').trim().length > 0, 90000);
+    const toast = (document.querySelector('#toast')?.textContent || '').trim().slice(0, 220);
+    registrarReal('sondaExportPend', `toast=${JSON.stringify(toast)}`);
+  } catch (erroExport) {
+    registrarReal('sondaExportPend', `erro: ${erroExport instanceof Error ? erroExport.message : String(erroExport)}`);
+  }
+}
+
 void (async () => {
   try {
     /* A env da sonda vale para o processo inteiro: na janela solta
@@ -21795,7 +21847,9 @@ void (async () => {
       } catch { /* internals ainda subindo */ }
       if (!respondeu) await new Promise((resolver) => setTimeout(resolver, 500));
     }
-    if (modo === 'd2d3') await sondarProvaD2D3();
+    registrarReal('sondaDispatch', `modo=${JSON.stringify(modo)} respondeu=${respondeu}`);
+    if (modo === 'exportpend') await sondarProvaExportPend();
+    else if (modo === 'd2d3') await sondarProvaD2D3();
     else if (modo) await sondarProvaLateral(modo);
   } catch { /* sem a costura: nada */ }
 })();

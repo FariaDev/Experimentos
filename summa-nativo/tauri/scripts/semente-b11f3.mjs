@@ -19,15 +19,12 @@ export function diaLocalDe(segundos) {
   return Number(studystats.dayNumber(Math.floor(segundos), Math.abs(off), off > 0));
 }
 
-/** @returns {{reviewStore: object, scheduleStore: object, vencendoHoje: number, hoje: number}} */
-export function sementeRevisao() {
-  const hoje = diaLocalDe(Date.now() / 1000);
-  const defs = [
-    {question: 'O que o teorema garante?', due: hoje - 1},
-    {question: 'Qual é a derivada de x^2?', due: hoje},
-    {question: 'Quando uma matriz é diagonalizável?', due: hoje + 1},
-    {question: 'O que é uma série convergente?', due: hoje + 3},
-  ];
+/**
+ * Monta o par de lojas a partir das definições (pergunta + due em dia local).
+ * @param {Array<{question: string, due: number}>} defs
+ * @returns {{reviewStore: object, scheduleStore: object}}
+ */
+function montarSementeRevisao(defs) {
   const reviewItens = defs.map((d) => ({
     question: d.question, attempt: '', difficulty: '',
     ref: {name: 'sintetico.pdf', page: 2, path: ''},
@@ -43,8 +40,35 @@ export function sementeRevisao() {
   return {
     reviewStore: {[CURSO_ID]: reviewItens},
     scheduleStore: {version: 1, courses: {[CURSO_ID]: {items: agendaItens}}},
-    vencendoHoje: 2,
-    hoje,
+  };
+}
+
+/** @returns {{reviewStore: object, scheduleStore: object, vencendoHoje: number, hoje: number}} */
+export function sementeRevisao() {
+  const hoje = diaLocalDe(Date.now() / 1000);
+  const defs = [
+    {question: 'O que o teorema garante?', due: hoje - 1},
+    {question: 'Qual é a derivada de x^2?', due: hoje},
+    {question: 'Quando uma matriz é diagonalizável?', due: hoje + 1},
+    {question: 'O que é uma série convergente?', due: hoje + 3},
+  ];
+  return {...montarSementeRevisao(defs), vencendoHoje: 2, hoje};
+}
+
+/**
+ * Semente de mesa limpa (B.11 export-where): um único item vencendo só daqui
+ * a `diasFuturos` dias — bloqueia a semente sintética do shim
+ * (`semearRevisao` só age com a loja vazia) sem somar nada ao selo do
+ * Caderno (`summary.due` conta só o que vence hoje ou antes).
+ * @param {number} [diasFuturos]
+ * @returns {{reviewStore: object, scheduleStore: object, vencendoHoje: number, hoje: number, due: number}}
+ */
+export function sementeRevisaoFutura(diasFuturos = 30) {
+  const hoje = diaLocalDe(Date.now() / 1000);
+  const due = hoje + diasFuturos;
+  return {
+    ...montarSementeRevisao([{question: 'O que o teorema garante?', due}]),
+    vencendoHoje: 0, hoje, due,
   };
 }
 

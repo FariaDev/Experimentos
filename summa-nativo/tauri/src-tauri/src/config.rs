@@ -72,6 +72,16 @@ fn caminho_config(dir: &str) -> std::path::PathBuf {
     Path::new(dir).join("config.json")
 }
 
+/// O `vaultPath` do `config.json` isolado de `dir`, quando é texto não
+/// vazio. Espelha o `live.config.vaultPath` fiel que o host de exportar
+/// lê (`desk/chat-export-host.cjs:69`); a existência em disco é conferida
+/// por quem consome (como o `existsSync` fiel), não aqui.
+pub fn vault_path_do_dir(dir: &str) -> Option<String> {
+    ler_json_objeto(&caminho_config(dir))
+        .and_then(|c| c.get("vaultPath").and_then(|v| v.as_str()).map(str::to_string))
+        .filter(|v| !v.trim().is_empty())
+}
+
 /// O que o `casca_config_ler` devolve: o config cru ou `null`, e se a pasta
 /// de dados (`vaultPath`) existe — a metade disco do `needsSetup` fiel.
 #[derive(Debug, Serialize)]

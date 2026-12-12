@@ -181,6 +181,17 @@ resto 58).
     salvar e a revelação no Finder não foram exercitados em GUI — lado
     GUI pendente com a suíte completa; o orquestrador decide a caixa no
     merge.
+  - Nota `exportChat` (fatia B11-export-where, 2026-12-12): corrigida a
+    divergência nº 1 das capturas-porte — a pasta inicial do
+    save-dialog agora espelha a fiel (`<vault>/Summa` com cofre
+    existente, senão `<casca>/exported`; `chat-export-host.cjs:69` ×
+    `janela.rs:940`) e a semente do harness nasce de mesa limpa
+    equivalente à fiel (`semente-mesa-limpa.mjs`). Par GUI recapturado
+    nos dois temas em 2382×1526 com `Where: Summa` e barra da mesa
+    limpa dos dois lados, conferido olhando
+    (`tauri/RESULTADO-B11-EXPORT-WHERE.md`); suíte da fatia verde
+    (npm 525/525, cargo 147 passed, verify:fidelidade 673). A caixa
+    segue `[~]` nesta fatia; `[x]` só no merge.
 - [x] Modo livre e modelos gratuitos (free-*): marca completa com
   política/cauda (B.8).
 - [x] Sidechat e passividade (detecção de inatividade). Dono:
