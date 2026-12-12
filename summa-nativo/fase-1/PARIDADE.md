@@ -487,6 +487,13 @@ resto 58).
   tira item, accelerator de menu e registro do global; o global
   acorda só a janela principal; escolher o programa reconstrói o
   menu com o rótulo novo na hora (`tauri/RESULTADO-B11-MENUS-CONFERIR.md`).
+  B.11 Ambitus (ponte no shim): ver
+  `tauri/RESULTADO-B11-AMBITUS.md` — a 1.5.3 tem produtor real (host
+  HTTP local + broker); o porte traz broker, rotas, tinta e o ramo do
+  Conferir no shim, provados com produtor fake nomeado
+  (`tests/casca-b11-ambitus`); sem o ouvinte TCP no WebView o link não
+  sobe em produção — limite nomeado com dono transferência; caixa
+  segue `[~]` até o merge julgar, sem `[x]` apoiado em stub.
 
 ## Livros, estudo e revisão (parte resto/estudo)
 
