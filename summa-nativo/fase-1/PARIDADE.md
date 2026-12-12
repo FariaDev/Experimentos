@@ -1006,6 +1006,9 @@ são trabalho da B.11:
     fora do curso sintético único do porte). Dono: fatia do
     material PDF/promotion. Fatia curta (2026-12-11): D2/D3 seguem
     `[~]` sem prova nova — dono e fatia inalterados acima.
+    B.11 D2D3 (2026-12-12): D2/D3 implementados e provados no porte
+    (ver `tauri/RESULTADO-B11-D2D3.md`); seguem `[~]` até o
+    orquestrador marcar no merge.
   - Correção da fatia curta (`tauri/RESULTADO-B11-FATIA-CURTA.md` §1):
     a causa do cabeçalho era texto/lógica do porte, não semente — o
     `connect` servia a loja fake (`Conversa N`,

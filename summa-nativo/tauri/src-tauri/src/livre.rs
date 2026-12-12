@@ -23,7 +23,7 @@ pub const MAX_MATERIAL_BYTES: usize = 64 * 1024 * 1024;
 
 /// Id de sessão livre: o mesmo molde do `normalizeSessionId` fiel —
 /// começa alfanumérico e segue com `[A-Za-z0-9._-]` até 128 chars, sem `..`.
-fn sessao_id_valido(id: &str) -> bool {
+pub(crate) fn sessao_id_valido(id: &str) -> bool {
     let id = id.trim();
     !id.is_empty()
         && id.len() <= 128
@@ -33,7 +33,7 @@ fn sessao_id_valido(id: &str) -> bool {
 }
 
 /// Nome de material: basename simples `.pdf` (sem separador, sem `..`).
-fn nome_material_valido(nome: &str) -> bool {
+pub(crate) fn nome_material_valido(nome: &str) -> bool {
     !nome.is_empty()
         && nome.len() <= 4096
         && !nome.contains('/')
@@ -44,7 +44,7 @@ fn nome_material_valido(nome: &str) -> bool {
 }
 
 /// `<casca>/free/<sessao>/materials/<nome>` conferido.
-fn caminho_material(dir: &Path, sessao_id: &str, nome: &str) -> Result<PathBuf, String> {
+pub(crate) fn caminho_material(dir: &Path, sessao_id: &str, nome: &str) -> Result<PathBuf, String> {
     let formato_id = "id [A-Za-z0-9][A-Za-z0-9._-]{0,127} sem \"..\"";
     if !sessao_id_valido(sessao_id) {
         return Err(format!(
@@ -169,6 +169,138 @@ pub fn casca_free_material_apagar(dir_casca: String, caminho: String) -> Result<
     apagar_material(Path::new(&dir_casca), &caminho)
 }
 
+/// Pasta `Materiais da Mesa` do curso (o `materialDirectory` fiel):
+/// canônica, criada só quando ausente e nunca através de symlink.
+pub(crate) fn dir_materiais_do_curso(dir_curso: &str) -> Result<PathBuf, String> {
+    let raiz = Path::new(dir_curso.trim());
+    if !raiz.is_absolute() {
+        return Err(format!(
+            "casca_curso_material: recebido dirCurso {dir_curso:?}; esperado caminho absoluto da pasta do curso."
+        ));
+    }
+    let curso = std::fs::canonicalize(raiz).map_err(|e| {
+        format!("casca_curso_material: recebido dirCurso {dir_curso:?}; esperado pasta de curso existente: {e}")
+    })?;
+    if !curso.is_dir() {
+        return Err(format!(
+            "casca_curso_material: recebido dirCurso {dir_curso:?}; esperado uma pasta de curso."
+        ));
+    }
+    let materiais = curso.join("Materiais da Mesa");
+    match std::fs::symlink_metadata(&materiais) {
+        Ok(meta) if meta.file_type().is_symlink() || !meta.is_dir() => Err(format!(
+            "casca_curso_material: recebido {} que não é pasta comum; esperado <curso>/Materiais da Mesa como pasta.",
+            materiais.display()
+        )),
+        Ok(_) => Ok(std::fs::canonicalize(&materiais).map_err(|e| {
+            format!("casca_curso_material: Materiais da Mesa não resolve: {e}")
+        })?),
+        Err(_) => {
+            std::fs::create_dir(&materiais).map_err(|e| {
+                format!("casca_curso_material: criar {} falhou: {e}", materiais.display())
+            })?;
+            Ok(materiais)
+        }
+    }
+}
+
+/// Publica `bytes` como `<dir>/<nome>` sem sobrescrever e com fsync.
+pub(crate) fn publicar_pdf(dir: &Path, nome: &str, bytes: &[u8], comando: &str) -> Result<PathBuf, String> {
+    let caminho = dir.join(nome);
+    let mut arquivo = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&caminho)
+        .map_err(|e| {
+            if e.kind() == std::io::ErrorKind::AlreadyExists {
+                format!("{comando}: material já existe: {nome}; esperado nome livre (o shim tenta o próximo candidato).")
+            } else {
+                format!("{comando}: criar {} falhou: {e}", caminho.display())
+            }
+        })?;
+    arquivo
+        .write_all(bytes)
+        .map_err(|e| format!("{comando}: gravar {} falhou: {e}", caminho.display()))?;
+    arquivo
+        .sync_all()
+        .map_err(|e| format!("{comando}: sincronizar {} falhou: {e}", caminho.display()))?;
+    Ok(caminho)
+}
+
+/// Entrada gravada na pasta de materiais de um curso (D2/D3).
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MaterialCursoGravado {
+    pub nome: String,
+    pub caminho: String,
+    pub bytes: usize,
+    pub sha256: String,
+}
+
+fn bytes_pdf_validos(bytes: &[u8], comando: &str, nome: &str) -> Result<(), String> {
+    if bytes.is_empty() || bytes.len() > MAX_MATERIAL_BYTES {
+        return Err(format!(
+            "{comando}: recebido {} bytes; esperado 1..={MAX_MATERIAL_BYTES} bytes.",
+            bytes.len()
+        ));
+    }
+    if !bytes[..bytes.len().min(1024)].windows(5).any(|janela| janela == b"%PDF-") {
+        return Err(format!(
+            "{comando}: recebido nome {nome:?} sem assinatura %PDF- nos primeiros KB; esperado um PDF."
+        ));
+    }
+    Ok(())
+}
+
+/// Grava o PDF gerado (D2) em `<curso>/Materiais da Mesa/<nome>` sem
+/// sobrescrever, como o `writeUniquePdf` fiel do curso.
+#[tauri::command]
+pub fn casca_curso_material_gravar(
+    dir_curso: String,
+    nome: String,
+    conteudo_base64: String,
+) -> Result<MaterialCursoGravado, String> {
+    if !nome_material_valido(&nome) {
+        return Err(format!(
+            "casca_curso_material_gravar: recebido nome {nome:?}; esperado nome de arquivo .pdf simples (sem /, sem \"..\")."
+        ));
+    }
+    let bytes = base64_decodificar(&conteudo_base64).map_err(|e| {
+        format!("casca_curso_material_gravar: recebido base64 inválido ({e}); esperado base64 dos bytes de {nome}.")
+    })?;
+    bytes_pdf_validos(&bytes, "casca_curso_material_gravar", &nome)?;
+    let dir = dir_materiais_do_curso(&dir_curso)?;
+    let caminho = publicar_pdf(&dir, &nome, &bytes, "casca_curso_material_gravar")?;
+    let sha256 = crate::estudo::sha256_hex(&bytes)?;
+    Ok(MaterialCursoGravado {
+        nome,
+        caminho: caminho.to_string_lossy().into_owned(),
+        bytes: bytes.len(),
+        sha256,
+    })
+}
+
+/// Apaga um PDF só de `<curso>/Materiais da Mesa/` (rollback do D2).
+#[tauri::command]
+pub fn casca_curso_material_apagar(dir_curso: String, caminho: String) -> Result<bool, String> {
+    let dir = dir_materiais_do_curso(&dir_curso)?;
+    let canonico = std::fs::canonicalize(Path::new(&caminho)).map_err(|e| {
+        format!("casca_curso_material_apagar: recebido caminho {caminho:?}; esperado arquivo existente em {} ({e}).", dir.display())
+    })?;
+    let dentro = canonico.parent() == Some(dir.as_path())
+        && canonico.is_file()
+        && nome_material_valido(&canonico.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
+    if !dentro {
+        return Err(format!(
+            "casca_curso_material_apagar: recebido caminho {caminho:?}; esperado arquivo dentro de <curso>/Materiais da Mesa/."
+        ));
+    }
+    std::fs::remove_file(&canonico).map_err(|e| {
+        format!("casca_curso_material_apagar: apagar {} falhou: {e}", canonico.display())
+    })?;
+    Ok(true)
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
@@ -202,6 +334,33 @@ mod testes {
         let proximo = gravar_material(&dir, "sessao-1", "Aula-2.pdf", &b64(pdf)).unwrap();
         assert!(proximo.path.ends_with("Aula-2.pdf"));
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn grava_material_de_curso_em_materiais_da_mesa_e_apaga_so_la() {
+        let casca = dir_temporario("curso-gravar");
+        let curso = casca.join("curso-teste");
+        std::fs::create_dir_all(&curso).unwrap();
+        let dir_curso = curso.to_string_lossy().into_owned();
+        let pdf = b"%PDF-1.7 aula de prova";
+        let gravado = casca_curso_material_gravar(
+            dir_curso.clone(),
+            "Aula.pdf".to_string(),
+            b64(pdf),
+        )
+        .unwrap();
+        assert!(gravado.caminho.ends_with("Materiais da Mesa/Aula.pdf"), "{}", gravado.caminho);
+        assert_eq!(gravado.bytes, pdf.len());
+        assert_eq!(gravado.sha256, crate::estudo::sha256_hex(pdf).unwrap());
+        // Mesmo nome recusa; apagar fora da pasta do curso também.
+        assert!(casca_curso_material_gravar(dir_curso.clone(), "Aula.pdf".to_string(), b64(pdf)).is_err());
+        let fora = curso.join("fora.pdf");
+        std::fs::write(&fora, pdf).unwrap();
+        assert!(casca_curso_material_apagar(dir_curso.clone(), fora.to_string_lossy().into_owned()).is_err());
+        assert!(fora.is_file());
+        assert!(casca_curso_material_apagar(dir_curso, gravado.caminho.clone()).unwrap());
+        assert!(!Path::new(&gravado.caminho).exists());
+        std::fs::remove_dir_all(&casca).ok();
     }
 
     #[test]

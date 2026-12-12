@@ -1,0 +1,22 @@
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaD2D3 \"início\"","ts":1797055484145}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.livre.boot \"s1 tutor/ses_local_s1\"","ts":1797055484237}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaD2D3 \"sessão livre ativa: sim\"","ts":1797055484551}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.livre.salvarMaterial \"Aula de óptica.pdf bytes=27304\"","ts":1797055485559}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaD2D3 \"D2 ok material=Aula de óptica.pdf bytes=27304\"","ts":1797055485559}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.livre.adicionarMaterialCurso \"Aula-base.pdf -> Cálculo ILucas\"","ts":1797055485564}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaD2D3 \"D3-cópia ok material=Aula-base.pdf\"","ts":1797055485564}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.livre.promover \"Física Nova -> /private/tmp/summa-b11d2d3-prova/tauri-claro/pai-escolhido/Física-Nova\"","ts":1797055485594}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaD2D3 \"D3-promoção ok created=true course=d188e91b-322f-46c0-aaf3-96f3ac6628e8\"","ts":1797055485594}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaD2D3 \"fim\"","ts":1797055485595}
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaD2D3 "início"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.livre.boot "s1 tutor/ses_local_s1"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaD2D3 "sessão livre ativa: sim"
+[casca-material-pdf] alturaTotal=3450 cortes=66
+[casca-material-pdf] folhas=4 bytes=27304
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.livre.salvarMaterial "Aula de óptica.pdf bytes=27304"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaD2D3 "D2 ok material=Aula de óptica.pdf bytes=27304"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.livre.adicionarMaterialCurso "Aula-base.pdf -> Cálculo ILucas"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaD2D3 "D3-cópia ok material=Aula-base.pdf"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.livre.promover "Física Nova -> /private/tmp/summa-b11d2d3-prova/tauri-claro/pai-escolhido/Física-Nova"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaD2D3 "D3-promoção ok created=true course=d188e91b-322f-46c0-aaf3-96f3ac6628e8"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaD2D3 "fim"

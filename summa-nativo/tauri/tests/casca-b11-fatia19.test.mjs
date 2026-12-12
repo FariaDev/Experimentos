@@ -87,6 +87,16 @@ function depsMateriaisFalsosLivre(loja, sobrescrever = {}) {
     agoraIso: relogioFalsoLivre(),
     registrarReal: () => {},
     registrarChamada: () => {},
+    /* B.11 D2/D3: padrões mínimos dos fluxos novos (os fluxos completos
+       moram em casca-b11-d2d3.test.mjs). */
+    gerarPdf: async () => ({ok: true, pdfBase64: Buffer.from('%PDF-1.7 sintético D2').toString('base64'), modelo: 'livre', opcoes: null}),
+    escolherPastaPromocao: async () => null,
+    resolverCursoSalvar: async () => null,
+    listarCursos: async () => [],
+    dadosCorrentes: async () => ({stub: 'dados'}),
+    aoMaterialLivreGerado: () => {},
+    lembrarModeloPdf: async () => {},
+    limparRascunhoCurso: async () => {},
     ...sobrescrever,
   };
 }
@@ -449,8 +459,8 @@ test('f19: mutação concorrente recusa BUSY e esperarMutacao aguarda o fim', as
   assert.equal(sessoes.mutacaoAtiva(), false);
 });
 
-test('f19: salvar material valida como o fiel e depois recusa pela DECISÃO D2', async () => {
-  const {materiais} = montarLivreF19();
+test('f19: salvar material valida como o fiel (EMPTY/TOO_BIG antes de gerar)', async () => {
+  const {materiais, sessoes} = montarLivreF19();
   await assert.rejects(
     materiais.salvarMaterial({title: 'Aula', markdown: '   '}),
     (erro) => erro.code === 'EMPTY' && erro.message.includes('escreva o conteúdo'),
@@ -459,26 +469,27 @@ test('f19: salvar material valida como o fiel e depois recusa pela DECISÃO D2',
     materiais.salvarMaterial({title: 'Aula', markdown: 'x'.repeat(262145)}),
     (erro) => erro.code === 'TOO_BIG',
   );
-  await assert.rejects(
-    materiais.salvarMaterial({title: 'Aula', markdown: '# Óptica'}),
-    (erro) => erro.code === 'DECISAO_F19_D2',
-  );
+  /* B.11 D2: com o Markdown válido o PDF é gerado e registrado (o fluxo
+     completo com bytes e curso mora em casca-b11-d2d3.test.mjs). */
+  const salvo = await materiais.salvarMaterial({title: 'Aula', markdown: '# Óptica'});
+  assert.equal(salvo.saved, true);
+  assert.equal(salvo.material.name, 'Aula.pdf');
+  assert.deepEqual(sessoes.ativo().materials.map((m) => m.name), ['Aula.pdf']);
+  /* Com a sessão livre ativa, salvar no curso recusa como o fiel. */
   await assert.rejects(
     materiais.salvarMaterialCurso({title: 'Aula', markdown: '# Óptica'}),
-    (erro) => erro.code === 'DECISAO_F19_D2',
+    (erro) => erro.code === 'err.free.pickCourseToSave',
   );
 });
 
-test('f19: promover e copiar material validam como o fiel e recusam pela DECISÃO D3', async () => {
+test('f19: promover e copiar material validam como o fiel antes de qualquer disco', async () => {
   const {materiais} = montarLivreF19();
   await assert.rejects(materiais.promover('   '), (erro) => erro.code === 'BAD_NAME');
-  await assert.rejects(
-    materiais.promover('Física nova'),
-    (erro) => erro.code === 'DECISAO_F19_D3',
-  );
+  /* B.11 D3: sem pasta escolhida o diálogo cancela sem tocar o disco. */
+  assert.deepEqual(await materiais.promover('Física nova'), {cancelled: true});
   await assert.rejects(
     materiais.adicionarMaterialCurso({materialId: 'm1', courseId: 'curso-b1'}),
-    (erro) => erro.code === 'DECISAO_F19_D3',
+    (erro) => erro.code === 'MATERIAL_NOT_FOUND',
   );
 });
 
