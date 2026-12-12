@@ -1754,3 +1754,21 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   (RESULTADO-B11-MEDIABOX-N37.md). Contagem
   mecânica: 43 [x] / 9 [~] / 0 [ ] (sub-item
   não tem linha própria).
+- Merge B.11 export Where/semente (8d482e3 + flip,
+  fatia 33ea401, thread de topo arquivada): suíte
+  do orquestrador verde — npm, fidelidade 673,
+  cargo 152/0/1 (log /tmp/export-cargo.log),
+  bundle, janela, atualizador 3/3 (log
+  /tmp/export-suite.log). Pasta sugerida do
+  save-dialog espelha a fiel (`<vault>/Summa`,
+  janela.rs:940); sementes do harness de mesa
+  limpa; par GUI 2382×1526 nos dois temas com
+  `Where: Summa` dos dois lados ⇒ item
+  biblioteca/exportar conversa `[~]`→`[x]` no
+  merge (nota datada no PARIDADE). Contagem
+  mecânica: 44 [x] / 8 [~] / 0 [ ].
+- Subagentes próprios lançados (delegate_task,
+  muse-ember-1.1 max): GGB-04 (fluxo do pack),
+  GGB-05 (guarda de rede), MID-02 (retry de
+  figura) — donos dos itens abertos do recheck,
+  fora da fila serializada de merges.
