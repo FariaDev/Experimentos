@@ -1558,3 +1558,28 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   capturas-porte → capturas-pendentes → menus P2 (+
   tentativa osascript da nº 35) → biblioteca → Ambitus
   → atualizador componentes → D23 phone → nº 36.
+- R8 MESCLADA (merge 00e706c, sobre ed1248c): 4
+  conflitos resolvidos por união (comandos casca_mini_modo
+  + casca_midia_* no lib.rs; imports do shim-boot com
+  midia-shim dos dois lados; MODULOS_EMBUTIDOS + regex do
+  gerador com a união; casca.html regenerado, CSP nova).
+  Suíte completa do orquestrador verde (exit 0):
+  npm test 481/481, verify:fidelidade 673, check 218,
+  cargo 140/0/1 (log completo em /tmp/r8-cargo.log),
+  bundle assinado (app 22,50 MiB, dmg 10,37 MiB),
+  test:janela todos os casos ✓, test:atualizador 3/3
+  após rebuild §6. Paridade mecânica inalterada:
+  43 [x] / 9 [~] / 0 [ ] (contar-paridade.sh).
+- MediaBox D2/D3 MEDIDO nos dois lados (2026-12-12):
+  fiel 594,96×841,92 pts A4 (sonda Electron isolada com
+  --user-data-dir tmp + opções fiéis do printToPDF +
+  @page size:A4; pdfinfo 2 págs. A4) × porte 794×1123 pt
+  (material_pdf.rs:691 emite /MediaBox [0 0 794 1123];
+  teste :1046 verde na suíte; pdfinfo 794×1118 no
+  RESULTADO-B11-D2D3:89). DIFEREM (~33%): DECISÃO no
+  MARCO da R8; sub-item D2/D3 segue [~] no PARIDADE
+  (nota datada junto ao item), dono inalterado.
+  Roteiros legados sem --user-data-dir NÃO foram rodados
+  para esta medição (capturar-153-b11d2d3.mjs:168 não o
+  passa); a guarda obrigatória está na fatia de
+  isolamento em curso.

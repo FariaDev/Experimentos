@@ -1014,6 +1014,14 @@ são trabalho da B.11:
     B.11 D2D3 (2026-12-12): D2/D3 implementados e provados no porte
     (ver `tauri/RESULTADO-B11-D2D3.md`); seguem `[~]` até o
     orquestrador marcar no merge.
+    MediaBox medido nos dois lados (2026-12-12, orquestrador):
+    fiel = 594,96×841,92 pts (A4 de verdade; sonda Electron isolada
+    `printToPDF` com as opções fiéis + `@page size:A4`, `pdfinfo`
+    conferiu 2 páginas A4) × porte = 794×1123 pt (px CSS usados como
+    pt: `/MediaBox [0 0 794 1123]` em `material_pdf.rs:691`, teste em
+    `:1046`, `pdfinfo` 794×1118 medido no RESULTADO-B11-D2D3:89).
+    Diferença física de ~33% na folha exportada: virou DECISÃO no
+    MARCO da R8; sub-item segue `[~]` com o mesmo dono acima.
   - Correção da fatia curta (`tauri/RESULTADO-B11-FATIA-CURTA.md` §1):
     a causa do cabeçalho era texto/lógica do porte, não semente — o
     `connect` servia a loja fake (`Conversa N`,
