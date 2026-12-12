@@ -912,7 +912,7 @@ function criarMetodosCartaoAtividades(deps) {
     cardSaveNote,
     /* O nome que o renderer chama (`chat.mjs` → `desk.noteCardSave`, como no
        preload fiel `note-card-save`): sem este alias o clique "Guardar" caía
-       no stub do Proxy e resolvia `undefined` sem gravar (R11). */
+       no stub do Proxy e resolvia `undefined` sem gravar (R11/R12). */
     noteCardSave: cardSaveNote,
     cardList,
   };

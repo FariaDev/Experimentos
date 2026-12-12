@@ -2424,7 +2424,7 @@ const NOMES_LIVROS_B7 = [
 const NOMES_ESTUDO_B7 = [
   'studyNotesRead', 'studyNotesSave', 'studyNotesUndo',
   'studyReviewToday', 'studyReviewGrade', 'studyReviewKind',
-  'reviewSave', 'reviewDraft', 'reviewDraftCancel', 'reviewProposalRespond', 'reviewRemove', 'reviewUndoRemoved',
+  'reviewSave', 'reviewDraft', 'reviewDraftCancel', 'reviewProposalRespond', 'reviewRemove', 'reviewUndoRemoved', 'reviewUndo',
   'studySearch', 'studySearchCatalog', 'studySearchResolve', 'studySearchOpen',
   'studyStatsSummary', 'studyStatsControl', 'studyStatsReset', 'studyStatsEvent',
   'examRound',

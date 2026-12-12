@@ -530,16 +530,17 @@ function criarMetodosEstudo(deps) {
     return {items, undoToken: token};
   }
 
-  async function reviewUndoRemoved(token) {
+  async function reviewUndoRemoved(token, courseId) {
     const curso = deps.cursoAtual?.() || {};
-    const key = `review:${scopeOf({courseId: curso.id})}`;
+    const cursoId = String(courseId || curso.id || '');
+    const key = `review:${scopeOf({courseId: cursoId})}`;
     const decisao = undoStore.take(key, token);
     if (!decisao.ok) return {ok: false, reason: decisao.reason};
     const item = decisao.payload.item;
     if (!item) return {ok: false, reason: 'unknown'};
     const scopeKey = String(token);
     void scopeKey;
-    const items = await reviewSaveOp({courseId: curso.id, mode: 'add', item});
+    const items = await reviewSaveOp({courseId: cursoId, mode: 'add', item});
     return {ok: true, items};
   }
 
@@ -1791,12 +1792,32 @@ function criarMetodosEstudo(deps) {
     studyReviewToday,
     studyReviewGrade,
     studyReviewKind,
-    reviewSave: (payload) => reviewSaveOp(payload || {}),
+    /* R12: a remoção fiel responde {items, undoToken, undoExpiresAt} para o
+       renderer mostrar o Desfazer (review.mjs/saveReview); os demais modos
+       seguem devolvendo o array, como o host fiel. */
+    reviewSave: async (payload) => {
+      const p = payload || {};
+      if (p.mode !== 'remove') return reviewSaveOp(p);
+      const antes = await lerItensReview(p.courseId);
+      const items = await reviewSaveOp(p);
+      const removida = normalizarItemReview(p.key) || normalizarItemReview(p.item);
+      const alvo = removida && items.length < antes.length
+        ? antes.find((one) => mesmoItemReview(one, removida))
+        : null;
+      if (!alvo) return items;
+      const token = undoStore.issue(`review:${scopeOf({courseId: p.courseId})}`, {item: alvo});
+      const ttl = Number(nucleos.undoview?.ttlMs?.() ?? 60000);
+      return {items, undoToken: token, undoExpiresAt: Date.now() + ttl};
+    },
     reviewDraft,
     reviewDraftCancel: async () => undefined,
     reviewProposalRespond,
     reviewRemove: async (payload) => reviewRemoveCourseNote((deps.cursoAtual?.() || {}).id, payload || {}),
     reviewUndoRemoved,
+    reviewUndo: async (payload) => reviewUndoRemoved(
+      typeof payload === 'string' ? payload : String(payload?.token || ''),
+      typeof payload === 'string' ? undefined : payload?.courseId,
+    ),
     studySearch,
     studySearchCatalog,
     studySearchResolve,
@@ -1822,7 +1843,7 @@ function criarMetodosEstudo(deps) {
         'studyNotesRead', 'studyNotesSave', 'studyNotesUndo',
         'studyReviewToday', 'studyReviewGrade', 'studyReviewKind',
         'reviewSave', 'reviewDraft', 'reviewDraftCancel', 'reviewProposalRespond',
-        'reviewRemove', 'reviewUndoRemoved',
+        'reviewRemove', 'reviewUndoRemoved', 'reviewUndo',
         'studySearch', 'studySearchCatalog', 'studySearchResolve', 'studySearchOpen',
         'studyStatsSummary', 'studyStatsControl', 'studyStatsReset', 'studyStatsEvent',
         'examRound',
