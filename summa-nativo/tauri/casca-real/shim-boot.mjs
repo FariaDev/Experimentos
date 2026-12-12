@@ -1479,8 +1479,13 @@ async function executarPedidoMesa(pedido) {
   }
   if (pedido.kind === 'geogebra-shot') {
     await metodosGgbQuadro.ggbTutorState();
-    const dataUrl = await metodosGgbQuadro.ggbShot();
-    return {png: typeof dataUrl === 'string' ? dataUrl : ''};
+    const {dataUrl} = await metodosGgbQuadro.ggbShot();
+    /* Contrato do tutor (o `service.screenshot` da 1.5.3): o base64 cru
+       do PNG, sem o prefixo `data:` que o `ggbShot` do renderer devolve. */
+    const png = typeof dataUrl === 'string'
+      ? dataUrl.replace(/^data:image\/png;base64,/, '')
+      : '';
+    return {png};
   }
   const cartao = obterCartaoB7();
   const {id: _idPedido, kind: _kindPedido, cardKind: _cardKindPedido, ...plano} = pedido;
