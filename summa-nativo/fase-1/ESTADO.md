@@ -1779,3 +1779,9 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   RESULTADO-B11-EXPORT-WHERE.md. Fatias novas em worktrees no HD
   externo; guardas de isolamento obrigatórias. Merge openImage
   (a837481) com suíte rodando; GGB-04 subagente em curso.
+- Merge openImage (a837481, fatia a958ce4): suíte do orquestrador na
+  árvore mesclada verde — npm 539/539, fidelidade 673, check, parity,
+  proof (ALL PROOFS CHECK), tear, cargo 155/0/1, bundle, janela,
+  atualizador 3/3 (log /tmp/openimage-suite.log). MID-01 segue [~]:
+  par visual do Preview é da fatia de capturas em curso no HD.
+  Paridade mecânica: 44 [x] / 8 [~] / 0 [ ].
