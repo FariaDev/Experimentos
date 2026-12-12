@@ -1583,3 +1583,44 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   para esta medição (capturar-153-b11d2d3.mjs:168 não o
   passa); a guarda obrigatória está na fatia de
   isolamento em curso.
+- CI da R8 TERMINAL: run 48963606932 success nos três
+  SOs (linux 150598246816, windows 150598246605,
+  macos 150598246811), `ALL PROOFS CHECK` ×3
+  conferido nos logs. Sem rerun. DECISÃO nº 37
+  (MediaBox 594,96×841,92 fiel × 794×1123 porte,
+  visível: sim) publicada no MARCO da R8.
+- Guarda de isolamento MESCLADA (merge 3c91132,
+  sobre 2e40492; fatia d3bdaec): módulo
+  `scripts/isolamento-captura.mjs` (userData/HOME/
+  TMPDIR/runtime temporários, tira
+  ELECTRON_RUN_AS_NODE, guarda `exigirMateriaSintetica`
+  que aborta com `ERRO_ISOLAMENTO_MATERIA_REAL`);
+  57 roteiros migrados (27 capturar-153-* + CDP, 23
+  provar-tauri-*, shell, testes-janela, updater-teste);
+  zero linhas em casca-real/src/ e casca.html.
+  Suíte do orquestrador verde (exit 0 em tudo):
+  npm test 488/488, fidelidade 673, check 220,
+  parity/proof/tear ok, cargo 140/0/1 (log em
+  /tmp/iso-cargo.log), bundle assinado,
+  test:janela ✓, test:atualizador 3/3 (rebuild §6).
+  Paridade inalterada: 43 [x] / 9 [~] / 0 [ ].
+- Capturas-porte ENTREGUE e revisada (c9eba61,
+  branch t3/b11-capturas-porte-export-mini): sondas
+  exportpend/minipend/quadropend + allowlist
+  lado_prova_de; fotos porte nos dois temas
+  2382×1526. DECISÃO nº 1 dela: export NÃO idêntico
+  (Where `exported` × fiel `Summa` + sobras de
+  semente na barra) → exportChat segue [~]; mini
+  ligada e quadro idênticos nos dois temas (quadro
+  pelo fallback da sonda, limite registrado). Na
+  fila de merge após capturas-editor. A sonda dela
+  tem guarda sintética própria anterior à guarda
+  obrigatória; conferir no merge.
+- Fila de merge atualizada: isolamento (feita) →
+  R8-followup → R12 → menus/conferir → i18n P1 →
+  R16 → R3 → R12-followup → R4-nº2 → R4-nº6 →
+  R4-nº1 → editor P1 → editor P2 → GGB-03 →
+  capturas-editor → capturas-porte →
+  capturas-pendentes → menus P2 (+ tentativa
+  osascript da nº 35) → biblioteca → Ambitus →
+  atualizador componentes → D23 phone → nº 36.
