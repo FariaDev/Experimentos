@@ -283,6 +283,14 @@ try {
       const janelasAbertas = await listarJanelas(filho.pid).catch((e) => `erro: ${e.message}`);
       resumo.push(`janelas do pid com o diálogo aberto: ${janelasAbertas.replace(/\n/g, ' | ')}`);
       console.log(resumo[resumo.length - 1]);
+      /* Instância anterior morta pelo teardown deixa o aviso "quit
+         unexpectedly" do macOS pendente para o próximo lançamento, que
+         sobrepõe o painel de salvar. Dispensar pelo Ignore (fração
+         calibrada na foto contaminada de 2026-12-12); sem o aviso, o
+         clique cai no painel e não atrapalha o Salvar. */
+      await gestos(filho.pid, 'activate', 'click', '0.488', '0.484', 'wait', '1000');
+      resumo.push('clique Ignore do aviso de crash pendente (0.488,0.484)');
+      console.log(resumo[resumo.length - 1]);
       await fotografarRetanguloPrincipal(filho.pid, path.join(CAPTURAS, `tauri-${tema}-export-dialogo.png`));
       const fracaoX = process.env.SUMMA_B11PORTE_SAVE_RX || '0.605';
       const fracaoY = process.env.SUMMA_B11PORTE_SAVE_RY || '0.577';
