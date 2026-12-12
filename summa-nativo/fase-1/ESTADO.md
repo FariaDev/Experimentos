@@ -1785,3 +1785,17 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   atualizador 3/3 (log /tmp/openimage-suite.log). MID-01 segue [~]:
   par visual do Preview é da fatia de capturas em curso no HD.
   Paridade mecânica: 44 [x] / 8 [~] / 0 [ ].
+- MID-02 (retry da figura, fatia cf39ba6+e97fa8a) mesclado em e99744c;
+  suíte da árvore mesclada verde — npm 545/545, fidelidade 673, check,
+  parity, proof (ALL PROOFS CHECK), tear, cargo 155/0/1, bundle,
+  janela 10/10, atualizador 3/3 (log /tmp/mid02-suite.log).
+  Paridade mecânica: 44 [x] / 8 [~] / 0 [ ].
+- Fatias de captura em threads de topo no HD externo (base 21defa6):
+  par visual do openImage (worktree /Volumes/Hd 1tb/summa-worktrees/
+  openimage-par, branch t3/b11-capturas-openimage) e par de menu do
+  R5 (worktree /Volumes/Hd 1tb/summa-worktrees/r5-menu-par, branch
+  t3/b11-capturas-r5-menu); resultados a julgar no merge.
+- GGB-04 entregue sem mesclar (36c39cf+1436219, branch
+  t3/fatia-b11-ggb04-pack-geogebra): pacote 5.4.938.0 com conferência
+  de hash; lacunas nomeadas (UI de consentimento chamadora, remoção
+  do pack, duplicata de zip sem nomear a entrada).
