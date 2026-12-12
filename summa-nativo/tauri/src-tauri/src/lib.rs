@@ -445,7 +445,9 @@ fn limites_atuais_da_janela(app: &tauri::AppHandle) -> Option<geometria::Limites
     })
 }
 
-/// Grava o estado da casca na pasta isolada (B.1). Recusa JSON inválido ou
+/// Grava o estado da casca na pasta isolada (B.1), com escrita atômica
+/// (temporário vizinho único + rename, o `atomicWrite` fiel) compartilhada
+/// com o `gravar_mini`. Recusa JSON inválido ou
 /// grande demais dizendo o tamanho recebido e o limite esperado. Com a
 /// casca real ligada, o save funde os bounds atuais da janela no estado
 /// (o `bounds` do `deskPayload` fiel, calculado a cada `persist`): é um
@@ -478,7 +480,7 @@ fn casca_gravar_estado(app: tauri::AppHandle, estado_json: String) -> Result<(),
         _ => geometria::mesclar_mini_no_estado(&texto, mini_bounds, mini_topo)
             .unwrap_or(texto),
     };
-    std::fs::write(format!("{dir}/estado.json"), texto)
+    crate::config::gravar_atomico(std::path::Path::new(&format!("{dir}/estado.json")), texto.as_bytes())
         .map_err(|e| format!("casca_gravar_estado: escrita falhou: {e}"))
 }
 

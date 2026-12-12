@@ -19,8 +19,9 @@ use crate::livre::{
 
 /// Prefixo do palco da promoção (o `STAGING_PREFIX` fiel).
 const PREFIXO_PALCO: &str = ".mesa-free-staging-";
-/// Tentativas de nome candidato (o `MAX_ATTEMPTS` fiel).
-const MAX_TENTATIVAS: usize = 200;
+/// Tentativas de nome candidato (o `MAX_ATTEMPTS` fiel:
+/// `free-workspace-record.cjs:26` = 500, nos laços da promoção e da cópia).
+const MAX_TENTATIVAS: usize = 500;
 
 /// Um material do plano: nome simples, caminho gerenciado, tamanho e hash.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -318,7 +319,7 @@ pub fn casca_livre_promover_preparar(
         ));
     }
     let mut nome_pasta = None;
-    for tentativa in 0..500usize {
+    for tentativa in 0..MAX_TENTATIVAS {
         let candidato = nome_candidato_pasta(&nome_pasta_base, tentativa);
         if pai.join(&candidato).symlink_metadata().is_err() {
             nome_pasta = Some(candidato);
@@ -627,6 +628,44 @@ mod testes {
         )
         .unwrap();
         assert_eq!(copia2.name, "Aula-2.pdf");
+        std::fs::remove_dir_all(&casca).ok();
+    }
+
+    #[test]
+    fn copia_material_tenta_ate_o_teto_fiel_de_500() {
+        // Fiel: `MAX_ATTEMPTS = 500` (free-workspace-record.cjs:26) no laço da
+        // cópia (free-workspace-materials.cjs:108). O porte desistia na 200ª
+        // tentativa (R2-14): com 250 nomes ocupados a cópia publica no 251º;
+        // com os 500 ocupados, recusa no teto fiel.
+        let casca = dir_temporario("copia500");
+        let curso = casca.join("curso");
+        let dir_materiais = curso.join("Materiais da Mesa");
+        std::fs::create_dir_all(&dir_materiais).unwrap();
+        material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 conteudo");
+        let copiar = |casca: &Path, curso: &Path| {
+            casca_livre_material_copiar(
+                casca.to_string_lossy().into_owned(),
+                "sessao-1".to_string(),
+                "Aula.pdf".to_string(),
+                curso.to_string_lossy().into_owned(),
+            )
+        };
+        let ocupar = |de: usize, ate: usize| {
+            for tentativa in de..ate {
+                let nome = if tentativa == 0 {
+                    "Aula.pdf".to_string()
+                } else {
+                    format!("Aula-{}.pdf", tentativa + 1)
+                };
+                std::fs::write(dir_materiais.join(nome), b"ocupado").unwrap();
+            }
+        };
+        ocupar(0, 250);
+        let copia = copiar(&casca, &curso).unwrap();
+        assert_eq!(copia.name, "Aula-251.pdf");
+        ocupar(250, 500);
+        let erro = copiar(&casca, &curso).unwrap_err();
+        assert!(erro.contains("após 500 tentativas"), "{erro}");
         std::fs::remove_dir_all(&casca).ok();
     }
 }

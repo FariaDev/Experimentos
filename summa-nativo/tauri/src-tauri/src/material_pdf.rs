@@ -12,8 +12,12 @@ use std::time::Duration;
 /// Rótulo da janela escondida da impressão do material (distinto do da
 /// Mesa: as duas podem existir sem colidir).
 pub const ROTULO_JANELA: &str = "summa-material-impressao";
-/// Teto de caracteres do Markdown do material (o do host fiel).
+/// Teto de caracteres do Markdown do material (o do host fiel:
+/// `core.maxDraftChars()` em `material-pdf.cjs:64`).
 pub const MAXIMO_CARACTERES: usize = 262_144;
+/// Teto de bytes do Markdown do material (o fiel: 4x o teto de caracteres,
+/// `material-pdf.cjs:65`).
+pub const MAXIMO_BYTES: usize = MAXIMO_CARACTERES * 4;
 /// Janela escondida em px CSS (794×1123 da fiel): a captura alta do
 /// WKWebView sai 1 unidade = 1 px CSS; a conversão para pt é ×72/96.
 const LARGURA_FOLHA_PX: f64 = 794.0;
@@ -72,7 +76,9 @@ pub fn traduzir_resultado(texto: &str) -> Result<Value, String> {
     Ok(valor)
 }
 
-/// Valida o pedido antes de abrir janela: Markdown presente e no teto.
+/// Valida o pedido antes de abrir janela: Markdown presente e dentro dos
+/// dois tetos fiéis (`material-pdf.cjs:193-195`) — caracteres contados em
+/// caracteres e bytes em bytes, cada um com o seu limite na mensagem.
 pub fn validar_pedido(markdown: &str) -> Result<(), String> {
     if markdown.is_empty() {
         return Err(
@@ -80,9 +86,15 @@ pub fn validar_pedido(markdown: &str) -> Result<(), String> {
                 .to_string(),
         );
     }
-    if markdown.len() > MAXIMO_CARACTERES {
+    let caracteres = markdown.chars().count();
+    if caracteres > MAXIMO_CARACTERES {
         return Err(format!(
-            "casca_material_gerar_pdf: recebido Markdown de {} caracteres; esperado no máximo {MAXIMO_CARACTERES}.",
+            "casca_material_gerar_pdf: recebido Markdown de {caracteres} caracteres; esperado no máximo {MAXIMO_CARACTERES}."
+        ));
+    }
+    if markdown.len() > MAXIMO_BYTES {
+        return Err(format!(
+            "casca_material_gerar_pdf: recebido Markdown de {} bytes; esperado no máximo {MAXIMO_BYTES}.",
             markdown.len()
         ));
     }
@@ -1247,6 +1259,30 @@ mod testes {
         assert!(validar_pedido("").is_err());
         assert!(validar_pedido(&"a".repeat(MAXIMO_CARACTERES + 1)).is_err());
         assert!(validar_pedido("conteúdo").is_ok());
+    }
+
+    #[test]
+    fn validar_pedido_conta_caracteres_e_bytes_no_multibyte_como_o_fiel() {
+        // Fiel (`material-pdf.cjs:193-195`): teto de caracteres do núcleo
+        // (262144) E teto de bytes de 4x esse número (1048576). O porte
+        // media só bytes contra 262144 (R2-16): o texto acentuado
+        // legítimo abaixo era recusado dizendo "caracteres" por bytes.
+        let acentuado = "é".repeat(MAXIMO_CARACTERES);
+        assert_eq!(acentuado.len(), MAXIMO_CARACTERES * 2);
+        assert!(
+            validar_pedido(&acentuado).is_ok(),
+            "262144 caracteres acentuados (524288 bytes) cabem nos dois tetos fiéis"
+        );
+        let acima = "é".repeat(MAXIMO_CARACTERES + 1);
+        let erro = validar_pedido(&acima).unwrap_err();
+        let recebidos = format!("{} caracteres", MAXIMO_CARACTERES + 1);
+        assert!(erro.contains(&recebidos), "{erro}");
+        assert!(erro.contains(&MAXIMO_CARACTERES.to_string()), "{erro}");
+        // No teto de bytes exato (4 bytes por caractere astral) ainda
+        // cabe: a regra fiel recusa bytes ACIMA de 1048576, não no teto.
+        let astral = "\u{1F600}".repeat(MAXIMO_CARACTERES);
+        assert_eq!(astral.len(), MAXIMO_CARACTERES * 4);
+        assert!(validar_pedido(&astral).is_ok(), "bytes no teto exato aceitos");
     }
 }
 

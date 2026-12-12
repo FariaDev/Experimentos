@@ -1917,3 +1917,12 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
 - Subagentes rodando (1): capturas R3 backup/share (delegate
   6a39a908; encerrou um turno no meio do reconhecimento do porte
   e foi retomado pelo orquestrador).
+- Flaky registrado (CI R5-menu, run 48997691073): a tentativa 1
+  falhou só no job Linux, teste `casca-b11-r1-resume.test.mjs`
+  (`not ok 22`, crash de import só naquele runner; repro local
+  en-US verde; a fatia R5 não tocou o código sob teste). Rerun
+  `--failed`: tentativa 2 TERMINAL success ×3 (linux 150710159898,
+  macos 150710161627, windows 150710202703), ALL PROOFS CHECK ×1/job.
+  Sem mudança de código. Dono: verificação final — observar
+  recorrência; se repetir no Linux, fatia própria para o crash de
+  import. Não éconhecido outro flaky aberto.

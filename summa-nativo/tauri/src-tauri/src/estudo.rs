@@ -1453,7 +1453,13 @@ mod testes {
         let texto = "# Summa — Cálculo/1\n\nExportado em 2026-12-12T05:09:00.000Z\n\n## Você\n\nQuanto é?\n";
         gravar_exportacao(&alvo, texto).unwrap();
         assert_eq!(std::fs::read_to_string(&alvo).unwrap(), texto);
-        assert!(!dir.join("exported").join("Mesa — Cálculo-1 — 2026-12-12 02.09.tmp-b6").exists());
+        let sobras_exportacao: Vec<String> = std::fs::read_dir(dir.join("exported"))
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|nome| nome.contains(".tmp-"))
+            .collect();
+        assert!(sobras_exportacao.is_empty(), "temporário sobrando: {sobras_exportacao:?}");
 
         // Recusas: relativo, extensão errada, diretório como alvo, acima do teto.
         let relativo = gravar_exportacao(Path::new("conversa.md"), "texto").unwrap_err();

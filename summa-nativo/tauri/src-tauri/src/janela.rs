@@ -404,7 +404,8 @@ fn mini_salvo(dir: &str) -> (Option<geometria::Limites>, bool) {
 }
 
 /// Grava `miniBounds` e/ou `miniAlwaysOnTop` no `estado.json` sem tocar
-/// o resto (o `state = {...state, ...patch}; persist()` fiel).
+/// o resto (o `state = {...state, ...patch}; persist()` fiel), pela mesma
+/// escrita atômica do save do renderer.
 fn gravar_mini(
     dir: &str,
     bounds: Option<geometria::Limites>,
@@ -413,7 +414,7 @@ fn gravar_mini(
     let caminho = format!("{dir}/estado.json");
     let texto = std::fs::read_to_string(&caminho).unwrap_or_else(|_| "{}".to_string());
     let fundido = geometria::mesclar_mini_no_estado(&texto, bounds, topo)?;
-    std::fs::write(&caminho, fundido).map_err(|e| {
+    crate::config::gravar_atomico(Path::new(&caminho), fundido.as_bytes()).map_err(|e| {
         format!(
             "casca_mini_modo: recebido miniBounds={bounds:?} miniAlwaysOnTop={topo:?}; esperado estado gravando em {caminho}: {e}"
         )
