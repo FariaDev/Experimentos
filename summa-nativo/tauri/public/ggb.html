@@ -132,6 +132,43 @@
     if (!melhor) return null;
     try { return melhor.canvas.toDataURL('image/png'); } catch (erro) { return null; }
   }
+  /* Guarda de link externo (R7/#81 — o guardPage da 1.5.3 no iframe): a
+     janela nova nunca abre daqui; o link https: pede a confirmação ao pai
+     (o diálogo da Mesa decide e o pai abre no navegador do sistema); a
+     navegação para outro documento é negada, como no will-navigate fiel.
+     O próprio documento com #fragmento passa, e os esquemas sem documento
+     (javascript:, data:, about:, blob:) seguem da página, como na fiel. */
+  function ehHttpsExterno(url) {
+    try { return new URL(url).protocol === 'https:'; } catch (erro) { return false; }
+  }
+  function documentoSemFragmento(url) {
+    try { var u = new URL(url); u.hash = ''; return u.href; } catch (erro) { return ''; }
+  }
+  function pedirConfirmacaoDeLink(url) { postar({tipo: 'summa-ggb-link-externo', url: url}); }
+  window.open = function (url) {
+    if (typeof url === 'string' && url) {
+      var absoluta = url;
+      try { absoluta = new URL(url, location.href).href; } catch (erro) { absoluta = url; }
+      if (ehHttpsExterno(absoluta)) pedirConfirmacaoDeLink(absoluta);
+    }
+    return null;
+  };
+  if (typeof document !== 'undefined' && document && typeof document.addEventListener === 'function') {
+    document.addEventListener('click', function (evento) {
+      var alvo = evento.target;
+      var ancora = alvo && typeof alvo.closest === 'function' ? alvo.closest('a[href]') : null;
+      if (!ancora) return;
+      var href = ancora.href || '';
+      if (!href) return;
+      var aqui = documentoSemFragmento(location.href);
+      if (aqui && documentoSemFragmento(href) === aqui) return;
+      var protocolo = '';
+      try { protocolo = new URL(href).protocol; } catch (erro) { return; }
+      if (protocolo === 'javascript:' || protocolo === 'data:' || protocolo === 'about:' || protocolo === 'blob:') return;
+      evento.preventDefault();
+      if (protocolo === 'https:') pedirConfirmacaoDeLink(href);
+    }, true);
+  }
   var sonda = setInterval(function () {
     if (apiPronta()) {
       clearInterval(sonda);

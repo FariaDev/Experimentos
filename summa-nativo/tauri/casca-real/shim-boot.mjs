@@ -40,6 +40,9 @@ import {criarHostRevisao, criarLojaTurnosAluno} from './revisao-shim.mjs';
 /* R2 (revisão geral B.11): a biblioteca de conversas — três métodos sobre
    a loja de sessões do tutor e o índice livre (biblioteca-shim.mjs). */
 import {ARQUIVO_ROTULOS, criarBiblioteca} from './biblioteca-shim.mjs';
+/* R7 (revisão geral B.11, #81): a confirmação do link externo do applet —
+   o host do `link-confirm-host.cjs` fiel sobre os ouvintes deste boot. */
+import {criarConfirmacaoDeLink} from './link-confirm-shim.mjs';
 
 const parametros = new URLSearchParams(location.search);
 let idioma = parametros.get('lang') === 'en' ? 'en' : 'pt-BR';
@@ -745,6 +748,17 @@ function metaTutor(modelos) {
   };
 }
 
+/* R7 (#81): o clique de link externo do applet entra por `aoLinkDoAplet`
+   e pede a confirmação ao renderer; o `openExternal` real (logo abaixo,
+   `metodosConfig`) só roda com o "Abrir", como o `guardPage` fiel abre só
+   depois do `confirmLink`. O tratador nasce como log nomeado e é ligado
+   quando o host existe (depois de `metodosConfig`): clique antes disso
+   nunca abre nada em silêncio. */
+/** @type {(url: string) => void} */
+let tratarLinkExternoDoAplet = (url) => {
+  registrarChamada('linkConfirm', `host de confirmação indisponível: ${url}`);
+};
+
 /* GeoGebra real (B.4): o iframe, a ponte e o quadro guardado moram em
    ggb-quadro.mjs/ggb-shim.mjs; aqui só entram o log nomeado, os ouvintes, a
    configuração do Rust e o snapshot no estado isolado (o campo `ggbBase64`
@@ -773,6 +787,9 @@ const {quadroGuardado: _quadroGuardadoB4, ...metodosGgbQuadro} = criarMetodosGgb
   // A vista inteira do applet (o `capturePage` fiel): recorte da
   // própria janela no retângulo do iframe, pelo Rust.
   capturarVista: (retangulo) => invoke('casca_ggb_capturar_vista', retangulo),
+  // R7 (#81): o pedido de link do applet chega aqui; quem confirma e abre
+  // é o tratador ligado depois de `metodosConfig` (abaixo).
+  aoLinkDoAplet: (url) => tratarLinkExternoDoAplet(url),
 });
 
 /* Conferir real (B.5): o host da captura mora em conferir-shim.mjs; a
@@ -1072,6 +1089,32 @@ const metodosConfig = criarMetodosConfig({
     };
   },
 });
+
+/* R7 (#81): o host de confirmação do link externo do applet, ligado agora
+   que o `openExternal` real existe. O `disparar` devolve se alguém ouviu
+   (o `send` da fiel devolve `false` sem janela; sem ouvinte, o pedido
+   fecha como não na hora, sem pendurar). */
+/** @type {(canal: string, dado: {id: string, url: string}) => boolean} */
+const dispararLinkConfirm = (canal, dado) => {
+  const entregou = (ouvintes[canal] || []).length > 0;
+  dispararOuvintes(canal, dado);
+  return entregou;
+};
+const confirmacaoLink = criarConfirmacaoDeLink({
+  disparar: (/** @type {string} */ canal, /** @type {{id: string, url: string}} */ dado) => dispararLinkConfirm(canal, dado),
+  novoId: () => crypto.randomUUID(),
+});
+tratarLinkExternoDoAplet = (url) => {
+  void confirmacaoLink.confirmar(url).then(async (aberto) => {
+    registrarReal('linkConfirm', `${url} -> ${aberto === true ? 'aberto no navegador' : 'não aberto'}`);
+    if (aberto !== true) return;
+    try {
+      await metodosConfig.metodos.openExternal(url);
+    } catch (erro) {
+      registrarChamada('linkConfirmAbrir', `falha ao abrir ${url}: ${erro instanceof Error ? erro.message : String(erro)}`);
+    }
+  }).catch(() => { /* confirmar nunca rejeita; rede de segurança do clique */ });
+};
 
 const metodosAtalhosB6 = criarMetodosAtalhos({
   registrarReal, registrarChamada,
@@ -2847,6 +2890,16 @@ novoCaminhoTutorApoio = deskReal.newSession;
    esperava `accepted`/`rejected` do preload antigo. */
 deskReal.onReviewProposal = registrarOuvinteReal('onReviewProposal');
 deskReal.onReviewProposalCancel = registrarOuvinteReal('onReviewProposalCancel');
+/* R7 (#81): o ouvinte do link externo do applet é real (o produtor é o
+   clique na página do applet, pela ponte); a resposta do diálogo volta
+   por `linkConfirmRespond` ao host acima. Sem `allowSender` como na fiel:
+   no porte só a janela da Mesa responde, e id desconhecido é `stale`. */
+deskReal.onLinkConfirm = registrarOuvinteReal('onLinkConfirm');
+deskReal.linkConfirmRespond = async (/** @type {any} */ carga) => {
+  const resposta = confirmacaoLink.responder(carga);
+  registrarReal('linkConfirmRespond', `id=${String(carga?.id || '')} ok=${carga?.ok === true} -> ${resposta.ok === true ? 'respondido' : `stale (${String(carga?.id || '')})`}`);
+  return resposta;
+};
 deskReal.reviewProposalRespond = async (/** @type {any} */ carga) => {
   registrarReal('desk.reviewProposalRespond', String(carga?.status || 'sem status'));
   return await obterHostRevisao().responder(carga);
@@ -2868,7 +2921,7 @@ for (const canal of [
   'onAmbitusPage', 'onAmbitusPageThumb',
   'onOpenCodeInstallProgress',
   'onPhoneEvent', 'onTutorMaterial',
-  'onLinkConfirm', 'onLivrosProgresso',
+  'onLivrosProgresso',
 ]) {
   deskReal[canal] = registrarOuvinte(canal);
 }
@@ -2894,7 +2947,9 @@ for (const [eventoTauri, canalDesk] of [
 /* B.10: o progresso do download do updater e o pedido de flush ao fechar
    chegam do Rust pelos mesmos canais de evento do menu. */
 escutarEventoTauri('casca-update-progress', (carga) => dispararOuvintes('onUpdateProgress', carga));
-escutarEventoTauri('casca-save-flush', () => void descarregarEFechar());
+/* R7 (#81): janela fechando fecha todo pedido de link pendente como não
+   (o `cancelAll` de `webContents` destroyed/quit da fiel). */
+escutarEventoTauri('casca-save-flush', () => { confirmacaoLink.cancelarTudo(); void descarregarEFechar(); });
 /* B10: o cliente MCP caiu com a proposta aberta — aborta o pedido (o host
    responde `pending`/`cancelled` ao tutor e o diálogo segue aberto). */
 escutarEventoTauri('casca-mesa-cancelar', (/** @type {any} */ carga) => {
