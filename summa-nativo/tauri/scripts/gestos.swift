@@ -8,7 +8,7 @@ import Foundation
 // máquina (symlink quebrado para /Applications/CuaDriver.app), então os
 // gestos são nativos do macOS. Uso:
 //   swift gestos.swift <pid> click <rx> <ry> type <texto> key <return|escape|tab> scroll <rx> <ry> <delta> wait <ms>
-guard CommandLine.arguments.count > 3, let pid = Int32(CommandLine.arguments[1]) else {
+guard CommandLine.arguments.count > 2, let pid = Int32(CommandLine.arguments[1]) else {
     fputs("uso: gestos.swift <pid> <op>...\n", stderr)
     exit(2)
 }
@@ -16,18 +16,28 @@ guard let lista = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDeskt
     exit(1)
 }
 var limites: CGRect?
+var melhorId = 0
 for janela in lista {
     guard (janela[kCGWindowOwnerPID as String] as? Int32) == pid else { continue }
     let b = janela[kCGWindowBounds as String] as? [String: Any] ?? [:]
     let r = CGRect(x: b["X"] as? Double ?? 0, y: b["Y"] as? Double ?? 0,
                    width: b["Width"] as? Double ?? 0, height: b["Height"] as? Double ?? 0)
-    if limites == nil || r.width * r.height > limites!.width * limites!.height { limites = r }
+    if limites == nil || r.width * r.height > limites!.width * limites!.height {
+        limites = r
+        melhorId = janela[kCGWindowNumber as String] as? Int ?? 0
+    }
 }
 guard let janela = limites else {
     fputs("gestos: janela do pid \(pid) não achada\n", stderr)
     exit(1)
 }
 fputs("gestos: janela x=\(janela.minX) y=\(janela.minY) w=\(janela.width) h=\(janela.height)\n", stderr)
+// B.11 seleção/tinta: só imprime id + retângulo da maior janela do pid
+// (captura por janela sem AppleEvents, negado ao pai desta prova).
+if CommandLine.arguments.count > 2 && CommandLine.arguments[2] == "janela" {
+    print("\(melhorId) \(Int(janela.minX)) \(Int(janela.minY)) \(Int(janela.width)) \(Int(janela.height))")
+    exit(0)
+}
 _ = NSRunningApplication(processIdentifier: pid)?.activate(options: [.activateAllWindows])
 Thread.sleep(forTimeInterval: 0.4)
 
@@ -97,6 +107,12 @@ let args = CommandLine.arguments
 var i = 2
 while i < args.count {
     switch args[i] {
+    case "activate":
+        // A partida já ativou o app do pid; esta op só renova o foco
+        // entre gestos espaçados (os harnesses a chamam antes de clicar).
+        _ = NSRunningApplication(processIdentifier: pid)?.activate(options: [.activateAllWindows])
+        Thread.sleep(forTimeInterval: 0.15)
+        i += 1
     case "click":
         let rx = Double(args[i + 1])!, ry = Double(args[i + 2])!
         let fonte = CGEventSource(stateID: .hidSystemState)

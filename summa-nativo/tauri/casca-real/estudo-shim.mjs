@@ -262,7 +262,10 @@ function criarMetodosEstudo(deps) {
 
   function assertAutorizado(item, autorizados) {
     const alvo = resolverCaminho(item.ref.path || '');
-    if (!alvo || !autorizados.some((p) => resolverCaminho(p) === alvo)) {
+    /* Fiel (isAuthorizedRef, annotations.cjs): anotação sem ref é válida —
+       o caminho vazio nunca é o motivo da recusa. */
+    if (!alvo) return;
+    if (!autorizados.some((p) => resolverCaminho(p) === alvo)) {
       const erro = new Error(MSG.annotUnauthorized);
       erro.code = 'UNAUTHORIZED';
       throw erro;

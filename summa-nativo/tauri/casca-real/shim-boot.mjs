@@ -890,7 +890,16 @@ function obterEstudoB7() {
     planoAtual: () => estadoEmMemoria.studyPlan || {tasks: [], notes: '', exams: [], examDismissedOn: ''},
     pdfPartida: () => configCasca?.pdf || '',
     coletarTutor: async (pedido) => coletarTextoTutor(typeof pedido === 'string' ? pedido : JSON.stringify(pedido)),
-    caminhosAutorizados: caminhosAutorizadosB7,
+    /* B.11 fatia seleção/tinta: a fiel valida as refs contra `allowed()`
+       (todo PDF da biblioteca da matéria, services.cjs:118) — a factory do
+       estudo recebe a MESMA lista do dep de config (pdfs abertos + livros +
+       PDF de prova), não só a lista B.7; sem isso o Salvar de anotação de
+       material aberto recusava com annotUnauthorized. */
+    caminhosAutorizados: () => [
+      ...((Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [])
+        .map((/** @type {{path?: string}} */ p) => p?.path).filter(Boolean)),
+      ...caminhosAutorizadosB7(),
+    ],
     livrosIds: async () => {
       const ids = await obterLivrosB7().garantirLivroSemeado();
       caminhosLivroB7 = ids.map((id) => `livro:${id}`);
@@ -2698,6 +2707,114 @@ async function sondarProvaLateral(modo) {
       : 'girar FALHOU (caixa não trocou para paisagem)');
     registrarReal('sondaLeitor15', 'fim');
   return;
+  }
+  if (modo === 'leitor-sel') {
+    /* B.11 fatia própria de seleção/tinta: selecionar texto no leitor →
+       botão Citar → rascunho do tutor → envio, e a anotação digitada
+       (tinta) que persiste ao matar e reabrir. Só lê o DOM e publica
+       payloads fatiados; os gestos são externos (CGEvent do script de
+       prova), como na fatia 15. Payloads: sel-pronta {linha, enviar},
+       sel-botao {botao, selecao}, sel-draft {draft, enviar},
+       sel-enviou {bolha}, tinta-dialogo {quote, nota, salvar, usar,
+       itens}, tinta-lista {itens}. No boot de reabertura não há
+       seleção nova: os marcos de seleção saem FALHOU e a sonda segue
+       até o diálogo, que é o ponto da prova nesse boot. */
+    const painelSel = () => [...document.querySelectorAll('.pdf-panel')]
+      .find((painel) => painel.querySelector('.pdf-select')?.value?.includes('livro-outline.pdf'))
+      || document.querySelector('.pdf-panel');
+    const centroSel = (/** @type {Element|null|undefined} */ el) => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0
+        ? {x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2), w: Math.round(r.width), h: Math.round(r.height)}
+        : null;
+    };
+    const publicarSel = (/** @type {string} */ rotulo, /** @type {unknown} */ objeto) => {
+      const texto = JSON.stringify(objeto);
+      const total = Math.ceil(texto.length / 100);
+      for (let i = 0; i < total; i += 1) {
+        registrarReal('sondaLeitorSel', `${rotulo} ${i + 1}/${total} ${texto.slice(i * 100, (i + 1) * 100)}`);
+      }
+    };
+    const zoomSel = () => painelSel()?.querySelector('.zoom-label')?.textContent?.trim() ?? '';
+    const linhaSel = () => {
+      const pagina = painelSel()?.querySelector('.pdf-page');
+      const spans = [...(pagina?.querySelectorAll('.textLayer span') ?? [])]
+        .filter((el) => el.getBoundingClientRect().width > 0);
+      if (!spans.length) return null;
+      const r0 = spans[0].getBoundingClientRect();
+      const uniao = spans
+        .filter((el) => Math.abs(el.getBoundingClientRect().y - r0.y) < 4)
+        .reduce((acc, el) => {
+          const r = el.getBoundingClientRect();
+          return {left: Math.min(acc.left, r.left), top: Math.min(acc.top, r.top),
+            right: Math.max(acc.right, r.right), bottom: Math.max(acc.bottom, r.bottom)};
+        }, {left: r0.left, top: r0.top, right: r0.right, bottom: r0.bottom});
+      return {x: Math.round((uniao.left + uniao.right) / 2), y: Math.round((uniao.top + uniao.bottom) / 2),
+        w: Math.round(uniao.right - uniao.left), h: Math.round(uniao.bottom - uniao.top)};
+    };
+    const prontaSel = await esperarSonda(
+      () => document.querySelector('.pdf-page canvas') && zoomSel() !== '' && !!linhaSel(), 90000);
+    if (!prontaSel) { registrarChamada('sondaLeitorSel', 'canvas do leitor não apareceu'); return; }
+    publicarSel('sel-pronta', {
+      innerW: window.innerWidth, innerH: window.innerHeight,
+      linha: linhaSel(), enviar: centroSel(document.querySelector('#send')), zoom: zoomSel(),
+    });
+    registrarReal('sondaLeitorSel', 'pronta');
+    const botaoCitarSel = () => {
+      const botao = document.querySelector('#quote-btn');
+      return botao && !botao.hidden && botao.getBoundingClientRect().width > 0 ? botao : null;
+    };
+    const botaoOk = await esperarSonda(() => !!botaoCitarSel(), 60000);
+    if (botaoOk) {
+      publicarSel('sel-botao', {
+        botao: centroSel(botaoCitarSel()),
+        selecao: String(window.getSelection()?.toString() || '').replace(/\s+/g, ' ').trim().slice(0, 160),
+      });
+      registrarReal('sondaLeitorSel', 'sel-botao-ok');
+    } else {
+      registrarReal('sondaLeitorSel', 'sel-botao FALHOU (sem seleção neste boot)');
+    }
+    const draftSel = () => document.getElementById('composer-field')?.value || '';
+    const draftOk = await esperarSonda(() => draftSel().includes('(livro-outline.pdf, p.'), 45000);
+    if (draftOk) {
+      publicarSel('sel-draft', {draft: draftSel().slice(0, 400), enviar: centroSel(document.querySelector('#send'))});
+      registrarReal('sondaLeitorSel', 'sel-citar-ok');
+    } else {
+      registrarReal('sondaLeitorSel', 'sel-citar FALHOU (rascunho sem a origem)');
+    }
+    const bolhasSel = () => [...document.querySelectorAll('#messages .message.user')];
+    const enviouOk = await esperarSonda(() => bolhasSel().length > 0, 45000);
+    if (enviouOk) {
+      publicarSel('sel-enviou', {
+        bolha: (bolhasSel().at(-1)?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 200),
+      });
+      registrarReal('sondaLeitorSel', 'sel-envio-ok');
+    } else {
+      registrarReal('sondaLeitorSel', 'sel-envio FALHOU (sem bolha do usuário)');
+    }
+    const itensSel = () => [...document.querySelectorAll('#study-notes-list .study-note-card')]
+      .map((cartao) => (cartao.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 250));
+    const dialogoOk = await esperarSonda(
+      () => document.querySelector('#study-notes-dialog')?.open === true, 120000);
+    if (!dialogoOk) { registrarChamada('sondaLeitorSel', 'diálogo de anotações não abriu'); return; }
+    publicarSel('tinta-dialogo', {
+      quote: document.querySelector('#study-note-quote')?.value || '',
+      nota: centroSel(document.querySelector('#study-note-note')),
+      salvar: centroSel(document.querySelector('#study-note-save')),
+      usar: centroSel(document.querySelector('#study-note-use-selection')),
+      itens: itensSel(),
+    });
+    registrarReal('sondaLeitorSel', 'tinta-dialogo-ok');
+    const listaOk = await esperarSonda(() => itensSel().length > 0, 60000);
+    if (listaOk) {
+      publicarSel('tinta-lista', {itens: itensSel()});
+      registrarReal('sondaLeitorSel', 'tinta-lista-ok');
+    } else {
+      registrarReal('sondaLeitorSel', 'tinta-lista FALHOU (lista vazia)');
+    }
+    registrarReal('sondaLeitorSel', 'fim');
+    return;
   }
   if (modo === 'acess16') {
     /* B.11 fatia 16: auditoria de acessibilidade. Inventário dos
