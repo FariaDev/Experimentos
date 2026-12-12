@@ -1486,6 +1486,7 @@ mod test_costuras_inertes {
             "figura11",
             "revisao11",
             "leitor",
+            "leitor-sel",
             "acess16",
         ] {
             assert_eq!(lado_prova_de(Some(modo.to_string())), modo);

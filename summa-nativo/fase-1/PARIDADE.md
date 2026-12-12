@@ -82,10 +82,16 @@ resto 58).
   (1.5.3 isolada × porte Tauri) nos dois temas com capturas
   antes/depois (B.11 fatia 15; `tauri/capturas-prova-b11f15/`,
   `tauri/RESULTADO-B11-FATIA15.md`).
-- [~] Seleção de texto provada ("Citar" existe; enviar ao tutor é a
-  parte de chat). Anotações em tinta: stub nomeado (DECISÃO B.2 nº 4).
-  Dono: fatia própria de seleção de texto e tinta após a fatia 13
-  (revisão do Duet de 22:22 UTC; não fica sem dono).
+- [~] Seleção de texto e tinta: comportamento provado dos dois lados
+  (1.5.3 isolada × porte Tauri) nos dois temas — arrastar seleciona,
+  "Citar" leva o trecho ao composer do tutor e o envio cria a bolha;
+  ⌘⇧N abre o diálogo com o trecho, Salvar persiste a anotação e ela
+  volta ao reabrir depois de matar o processo (`tauri/capturas-prova-b11sel/`,
+  `tauri/RESULTADO-B11-FATIA-SELECAO.md`, teste
+  `casca-b11-selecao-tinta.test.mjs`). Segue [~] só pelo par de
+  tamanhos diferentes (fiel 2382×1526 × porte 3200×1606 e uma de
+  3244×1606): [x] visual exige recaptura do par no mesmo tamanho
+  (Duet 20:25 UTC). Fecha a DECISÃO B.2 nº 4 no comportamento.
 - [x] Abrir pelo diálogo nativo do SO (B.6, plugin de diálogo do
   Tauri; painel aberto e fechado com Esc na prova). Fecha a DECISÃO
   B.2 nº 1.

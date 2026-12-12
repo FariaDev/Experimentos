@@ -263,17 +263,20 @@ test('tinta: salvar sem painel (ref.path vazio) injeta o material autorizado do 
   assert.deepEqual(relido.items.map((i) => i.note), ['Nota sem painel aberto.']);
 });
 
-test('tinta: sem material autorizado, salvar sem caminho é recusado pelo nome da 1.5.3', async () => {
+test('tinta: sem material autorizado, salvar sem caminho salva com ref vazia, como na 1.5.3', async () => {
+  /* Correção da fatia seleção/tinta (B.11): a fiel salva — isAuthorizedRef
+     devolve true para alvo vazio (annotations.cjs) e saveNote persiste a
+     nota sem material; verificado chamando o saveNote fiel isolado. O teste
+     anterior exigia a recusa annotUnauthorized do porte antigo. */
   const mundo = criarMundo();
   const deps = {...depsEstudo(mundo), caminhosAutorizados: () => []};
   const estudo = criarMetodosEstudo(deps);
-  await assert.rejects(
-    estudo.metodos.studyNotesSave({
-      mode: 'add',
-      item: {ref: {name: '', page: 1, path: ''}, quote: '', note: 'Sem material.', kind: 'note'},
-    }),
-    /não está na biblioteca autorizada desta matéria/,
-  );
+  const salvo = await estudo.metodos.studyNotesSave({
+    mode: 'add',
+    item: {ref: {name: '', page: 1, path: ''}, quote: '', note: 'Sem material.', kind: 'note'},
+  });
+  assert.equal(salvo.items.length, 1);
+  assert.equal(salvo.items[0].ref.path, '');
 });
 
 test('revisão: item semeado entra na fila, graduar agenda a próxima data', async () => {

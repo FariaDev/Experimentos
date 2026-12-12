@@ -1,0 +1,390 @@
+// @ts-check
+/* B.11 fatia própria de seleção/tinta — prova no PORTE Tauri (bundle
+   assinado), gestos reais de ponteiro (CGEvent do `gestos.swift`:
+   arrasto-seleção na linha do título, clique no botão Citar, clique no
+   Enviar, ⌘⇧N, digitação e Salvar), nos dois temas.
+   Livro de prova: (1) selecionar texto no leitor → botão Citar visível →
+   rascunho do tutor com o texto e a origem `(livro-outline.pdf, p. 1)` →
+   envio com bolha do usuário; (2) anotação digitada no diálogo salva,
+   SIGKILL no processo, reabertura do MESMO runtime isolado e a
+   anotação de novo na lista. A sonda `leitor-sel` do shim só lê o DOM.
+   Uso: node scripts/provar-tauri-b11sel.mjs claro|escuro
+   B11SEL_RECOPIA_APP=1 recopia o bundle para a área de prova. */
+import {spawn, spawnSync} from 'node:child_process';
+import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+import {gerarPdfComOutline} from './gerar-pdf-outline-b11f15.mjs';
+
+const RAIZ_PORT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CAPTURAS = path.join(RAIZ_PORT, 'capturas-prova-b11sel');
+const PROVA = '/tmp/summa-b11sel-prova';
+const APP_ORIGEM = path.join(
+  process.env.HOME || '', 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos',
+  'Summa Nativo Tauri.app',
+);
+const APP_NOVO = path.join(PROVA, 'SummaTauriB11Sel.app');
+const BIN = path.join(APP_NOVO, 'Contents/MacOS/summa-nativo-tauri');
+const FAKE = path.join(RAIZ_PORT, 'testes-fakes/fake-opencode.mjs');
+const GESTOS = path.join(RAIZ_PORT, 'scripts/gestos.bin');
+const TEMA = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
+const TEMA_NOME = TEMA === 'escuro' ? 'dark' : 'light';
+const RUNTIME = path.join(PROVA, `tauri-${TEMA}`, 'casca');
+const HOME_PROVA = path.join(PROVA, `home-tauri-${TEMA}`);
+const DESK_LOG = path.join(RUNTIME, 'desk.log');
+const OBSERVACAO = 'rever o teorema desta pagina';
+const ORIGEM = '(livro-outline.pdf, p. 1)';
+
+const esperar = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const resumo = (/** @type {unknown} */ valor) => JSON.stringify(valor)?.slice(0, 400);
+
+function semearRuntime() {
+  rmSync(RUNTIME, {recursive: true, force: true});
+  rmSync(HOME_PROVA, {recursive: true, force: true});
+  const curso = path.join(RUNTIME, 'curso-b1');
+  mkdirSync(path.join(curso, 'material'), {recursive: true});
+  mkdirSync(path.join(RUNTIME, 'estudo'), {recursive: true});
+  mkdirSync(HOME_PROVA, {recursive: true});
+  writeFileSync(path.join(curso, 'material/livro-outline.pdf'), gerarPdfComOutline());
+  writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify({
+    vaultPath: '', runtimePath: RUNTIME, piPath: '', claudePath: '', xournalPath: '',
+    opencodePath: FAKE,
+    courses: [{id: 'curso-b1', name: 'Curso B11 Sel', path: curso, color: '#graphite'}],
+    hiddenCourses: [],
+  }, null, 1)}\n`);
+  writeFileSync(path.join(RUNTIME, 'estado.json'), `${JSON.stringify({
+    theme: TEMA_NOME, releaseNotesSeen: '1.5.3', pdfSplit: 0.5, chatWidth: 390, passivityNotice: true,
+  }, null, 1)}\n`);
+  /* Janela em x=0: com x=-420 (fatia 15) o arrasto de seleção caía em
+     coordenadas absolutas negativas, fora das telas, e nunca selecionava
+     (medido aqui); os alvos desta fatia ficam na esquerda e no centro. */
+  writeFileSync(path.join(RUNTIME, 'janela-limites.json'),
+    `${JSON.stringify({x: 0, y: 29, width: 1600, height: 803})}\n`);
+  /* Escopo virgem alinhado dos dois lados: a lista vazia pré-semeada
+     impede a nota sintética da B.7 no porte (ver RESULTADO). */
+  writeFileSync(path.join(RUNTIME, 'estudo/pdf-notes.json'), '{"curso-b1": []}\n');
+}
+
+function prepararApp() {
+  if (!existsSync(path.join(APP_ORIGEM, 'Contents/MacOS/summa-nativo-tauri'))) {
+    throw new Error(`bundle não encontrado em ${APP_ORIGEM} — rode scripts/build-macos-assinado.sh antes`);
+  }
+  /* Sempre recopia: bundle velho na pasta de prova já mascarou fix do shim. */
+  if (true) {
+    mkdirSync(PROVA, {recursive: true});
+    rmSync(APP_NOVO, {recursive: true, force: true});
+    cpSync(APP_ORIGEM, APP_NOVO, {recursive: true});
+    spawnSync('/usr/bin/xattr', ['-dr', 'com.apple.quarantine', APP_NOVO]);
+  }
+}
+
+function tamanhoLog() {
+  try { return statSync(DESK_LOG).size; } catch { return 0; }
+}
+
+function lerDeskLogBoot(/** @type {number} */ deslocamento) {
+  try {
+    const texto = readFileSync(DESK_LOG, 'utf8');
+    return texto.length > deslocamento ? texto.slice(deslocamento) : '';
+  } catch { return ''; }
+}
+
+/* Payloads fatiados da sonda: linhas `sondaLeitorSel','rotulo i/total chunk'`. */
+class ColetorPayloads {
+  constructor() {
+    /** @type {Map<string, any>} */ this.ultimos = new Map();
+    /** @type {Map<string, string[]>} */ this.buffers = new Map();
+  }
+
+  /** @param {string} texto */
+  absorver(texto) {
+    /* Cada linha do desk.log é um JSON; o detalhe vem do `msg` já parseado:
+       SUMMA_CASCA REAL desk.sondaLeitorSel "rotulo i/total pedaco". */
+    for (const linha of texto.split('\n')) {
+      if (!linha.includes('sondaLeitorSel')) continue;
+      let detalhe = null;
+      try {
+        detalhe = /sondaLeitorSel "([\s\S]*)"\s*$/.exec(JSON.parse(linha).msg || '')?.[1] ?? null;
+      } catch { detalhe = null; /* linha parcial do log */ }
+      if (!detalhe) continue;
+      detalhe = detalhe.replaceAll('\\"', '"'); /* escape aninhado, como na fatia 15 */
+      const partes = /^([\w-]+) (\d+)\/(\d+) (.*)$/.exec(detalhe);
+      if (!partes) continue;
+      const [, rotulo, indiceTexto, totalTexto, pedaco] = partes;
+      const indice = Number(indiceTexto); const total = Number(totalTexto);
+      const chave = `${rotulo}#${total}`;
+      if (indice === 1) this.buffers.set(chave, []);
+      const buffer = this.buffers.get(chave);
+      if (!buffer || buffer.length !== indice - 1) continue;
+      buffer.push(pedaco);
+      if (indice === total) {
+        try { this.ultimos.set(rotulo, JSON.parse(buffer.join(''))); } catch { /* parcial */ }
+        this.buffers.delete(chave);
+      }
+    }
+  }
+}
+
+const coletor = new ColetorPayloads();
+
+async function esperarPayload(/** @type {string} */ rotulo, /** @type {number} */ deslocamento, /** @type {number} */ timeoutMs = 90000) {
+  const fim = Date.now() + timeoutMs;
+  while (Date.now() < fim) {
+    coletor.absorver(lerDeskLogBoot(deslocamento));
+    if (coletor.ultimos.has(rotulo)) return coletor.ultimos.get(rotulo);
+    await esperar(500);
+  }
+  return null;
+}
+
+/** @param {string} texto @param {string} trecho */
+const contar = (texto, trecho) => texto.split(trecho).length - 1;
+
+async function esperarMarco(/** @type {string} */ marco, /** @type {number} */ deslocamento, /** @type {number} */ timeoutMs = 60000) {
+  const fim = Date.now() + timeoutMs;
+  while (Date.now() < fim) {
+    if (contar(lerDeskLogBoot(deslocamento), marco) > 0) return true;
+    await esperar(400);
+  }
+  return false;
+}
+
+/** @param {number} pid @param {any[]} args */
+function gestos(pid, args) {
+  const r = spawnSync(GESTOS, [String(pid), ...args.map(String)], {encoding: 'utf8', timeout: 20000});
+  if (r.status !== 0) throw new Error(`gestos ${args.join(' ')} falhou: ${r.stderr || r.stdout}`);
+}
+
+function janelaInfo(/** @type {number} */ pid) {
+  /* CGWindowList via gestos (sem AppleEvents: negado ao pai desta prova). */
+  const r = spawnSync(GESTOS, [String(pid), 'janela'], {encoding: 'utf8', timeout: 15000});
+  const nums = (r.stdout || '').trim().split(/\s+/).map(Number);
+  if (r.status !== 0 || nums.length !== 5 || !nums.every(Number.isFinite)) {
+    throw new Error(`janela do pid ${pid} falhou: ${r.stdout} ${r.stderr || ''}`);
+  }
+  return {id: nums[0], x: nums[1], y: nums[2], w: nums[3], h: nums[4]};
+}
+
+function janelaGeo(/** @type {number} */ pid) {
+  const info = janelaInfo(pid);
+  return {x: info.x, y: info.y, w: info.w, h: info.h};
+}
+
+function fotografar(/** @type {number} */ pid, /** @type {string} */ nome) {
+  const info = janelaInfo(pid);
+  const destino = path.join(CAPTURAS, nome);
+  const r = spawnSync('/usr/sbin/screencapture', [`-l${info.id}`, '-o', destino], {encoding: 'utf8', timeout: 20000});
+  if (r.status !== 0 || !existsSync(destino)) throw new Error(`screencapture ${nome} falhou: ${r.stderr || ''}`);
+  console.log(`CAPTURA ${nome} (${info.w}x${info.h})`);
+  return destino;
+}
+
+/** Ponto CSS (sonda) → fração da janela para o gestos (como na fatia 15:
+    o gestos soma a origem da janela; aqui só a fração dentro dela). */
+function fracaoDe(/** @type {any} */ ponto, /** @type {number} */ innerW, /** @type {number} */ innerH, /** @type {number} */ pid) {
+  const geo = janelaGeo(pid);
+  const deslocY = geo.h - innerH;
+  const fracao = (/** @type {number} */ v) => Math.min(0.99, Math.max(0.01, v));
+  return {fx: fracao(ponto.x / geo.w), fy: fracao((deslocY + ponto.y) / geo.h)};
+}
+
+function clicarPonto(/** @type {number} */ pid, /** @type {any} */ ponto, /** @type {number} */ innerW, /** @type {number} */ innerH) {
+  const {fx, fy} = fracaoDe(ponto, innerW, innerH, pid);
+  gestos(pid, ['activate']);
+  gestos(pid, ['drag', fx.toFixed(4), fy.toFixed(4), fx.toFixed(4), fy.toFixed(4), 'wait', '300']);
+}
+
+function arrastarSelecao(/** @type {number} */ pid, /** @type {any} */ linha, /** @type {number} */ innerW, /** @type {number} */ innerH) {
+  const inicio = fracaoDe({x: linha.x - Math.round(linha.w * 0.48), y: linha.y}, innerW, innerH, pid);
+  const fim = fracaoDe({x: linha.x + Math.round(linha.w * 0.48), y: linha.y}, innerW, innerH, pid);
+  gestos(pid, ['activate']);
+  gestos(pid, ['dragativado', inicio.fx.toFixed(4), inicio.fy.toFixed(4), fim.fx.toFixed(4), fim.fy.toFixed(4)]);
+}
+
+/** Repete o gesto até o payload da sonda aparecer (janela curta da sonda). */
+async function tentarAtePayload(/** @type {string} */ descricao, /** @type {string} */ rotuloExigido,
+  /** @type {number} */ deslocamento, /** @type {() => void} */ gesto, /** @type {number} */ timeoutMs = 55000) {
+  const fim = Date.now() + timeoutMs;
+  let primeira = true;
+  while (Date.now() < fim) {
+    if (coletor.ultimos.has(rotuloExigido)) return coletor.ultimos.get(rotuloExigido);
+    if (primeira || !coletor.ultimos.has(rotuloExigido)) gesto();
+    primeira = false;
+    const achado = await esperarPayload(rotuloExigido, deslocamento, 2500);
+    if (achado) return achado;
+  }
+  throw new Error(`${descricao}: payload ${rotuloExigido} não apareceu em ${timeoutMs} ms`);
+}
+
+function lancarPorte() {
+  const deslocamento = tamanhoLog();
+  coletor.ultimos.clear(); coletor.buffers.clear();
+  const filho = spawn(BIN, [], {
+    detached: true,
+    env: {
+      ...process.env, HOME: HOME_PROVA,
+      TMPDIR: path.join(PROVA, `tmp-tauri-${TEMA}`),
+      SUMMA_NATIVO_CASCA: '1',
+      SUMMA_NATIVO_CASCA_DIR: RUNTIME,
+      SUMMA_NATIVO_LADO_PROVA: 'leitor-sel',
+      SUMMA_NATIVO_TUTOR_FAKE: '1',
+      SUMMA_NATIVO_FAKE_OPENCODE: FAKE,
+      FAKE_OPENCODE_LOG: path.join(RUNTIME, 'fake-serve.jsonl'),
+      SUMMA_NATIVO_TEMA: TEMA_NOME,
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  filho.stdout.on('data', (d) => process.stdout.write(`[app] ${d}`));
+  filho.stderr.on('data', (d) => process.stdout.write(`[app!] ${d}`));
+  filho.on('exit', (codigo, sinal) => console.log(`[app] saiu codigo=${codigo} sinal=${sinal}`));
+  return {filho, deslocamento};
+}
+
+async function derrubar(/** @type {any} */ filho, /** @type {boolean} */ sigkill = false) {
+  try { filho.kill(sigkill ? 'SIGKILL' : 'SIGTERM'); } catch { /* já saiu */ }
+  await esperar(sigkill ? 1200 : 2500);
+  const r = spawnSync('/usr/bin/pgrep', ['-P', String(filho.pid)], {encoding: 'utf8'});
+  for (const pid of (r.stdout || '').split('\n').map(Number).filter((n) => n > 0)) {
+    try { process.kill(pid, 'SIGKILL'); } catch { /* já saiu */ }
+  }
+  try { filho.kill('SIGKILL'); } catch { /* já saiu */ }
+}
+
+const vereditos = {selecao: false, citar: false, envio: false, tinta: false, reaberta: false};
+
+async function boot1() {
+  const {filho, deslocamento} = lancarPorte();
+  const pid = filho.pid;
+  try {
+    const pronta = await esperarPayload('sel-pronta', deslocamento, 120000);
+    if (!pronta?.linha) throw new Error(`sonda sel-pronta não apareceu; log:\n${resumo(lerDeskLogBoot(deslocamento).slice(-2000))}`);
+    console.log(`PRONTA linha=${resumo(pronta.linha)} zoom=${pronta.zoom} inner=${pronta.innerW}x${pronta.innerH}`);
+    await esperar(600);
+    fotografar(pid, `tauri-${TEMA}-antes.png`);
+    const payloadSelecao = await tentarAtePayload('arrastar seleção', 'sel-botao', deslocamento,
+      () => arrastarSelecao(pid, pronta.linha, pronta.innerW, pronta.innerH));
+    console.log(`SELECAO ${resumo(payloadSelecao)}`);
+    vereditos.selecao = String(payloadSelecao.selecao || '').includes('Fundamentos');
+    fotografar(pid, `tauri-${TEMA}-selecao.png`);
+    /* Clique no Citar: ponto da sonda publicado uma vez; um clique que erra
+       o botão cai no texto e apaga a seleção, então as tentativas refeitas
+       arrastam de novo antes de clicar no mesmo ponto determinístico. */
+    let payloadDraft = null;
+    for (let tentativa = 0; tentativa < 6 && !payloadDraft; tentativa += 1) {
+      if (tentativa === 2 || tentativa === 4) {
+        console.log('Citar: refazendo o arrasto (clique anterior pode ter apagado a seleção)');
+        arrastarSelecao(pid, pronta.linha, pronta.innerW, pronta.innerH);
+        await esperar(700);
+      }
+      clicarPonto(pid, payloadSelecao.botao, pronta.innerW, pronta.innerH);
+      payloadDraft = await esperarPayload('sel-draft', deslocamento, 4000);
+    }
+    if (!payloadDraft) throw new Error('clicar Citar: sel-draft não apareceu após cliques e arrastos refeitos');
+    console.log(`DRAFT ${resumo(payloadDraft)}`);
+    vereditos.citar = String(payloadDraft.draft || '').includes('Fundamentos') && String(payloadDraft.draft || '').includes('> ') && String(payloadDraft.draft).includes(ORIGEM);
+    fotografar(pid, `tauri-${TEMA}-citar.png`);
+    const pontoEnviar = payloadDraft.enviar || pronta.enviar;
+    /* Enviar: clique HID no botão primeiro; se não pegar (medido aqui: o
+       clique no canto do composer não enviava), Enter com o composer focado
+       pelo próprio Citar — enviar pelo teclado é caminho real do produto. */
+    let payloadEnviou = null;
+    for (let tentativa = 0; tentativa < 2 && !payloadEnviou; tentativa += 1) {
+      clicarPonto(pid, pontoEnviar, pronta.innerW, pronta.innerH);
+      payloadEnviou = await esperarPayload('sel-enviou', deslocamento, 3000);
+    }
+    for (let tentativa = 0; tentativa < 3 && !payloadEnviou; tentativa += 1) {
+      console.log('RESERVA TECLADO: Enter no composer focado porque o clique HID no Enviar não pegou');
+      gestos(pid, ['activate']);
+      gestos(pid, ['key', 'return']);
+      payloadEnviou = await esperarPayload('sel-enviou', deslocamento, 3000);
+    }
+    if (!payloadEnviou) throw new Error('clicar Enviar: sel-enviou não apareceu após clique e Enter');
+    console.log(`ENVIOU ${resumo(payloadEnviou)}`);
+    vereditos.envio = String(payloadEnviou.bolha || '').includes('Fundamentos');
+    await esperar(2000);
+    fotografar(pid, `tauri-${TEMA}-enviado.png`);
+    /* Tinta: nova seleção + ⌘⇧N abre o diálogo com o trecho preenchido. */
+    arrastarSelecao(pid, pronta.linha, pronta.innerW, pronta.innerH);
+    await esperar(900);
+    gestos(pid, ['activate']);
+    gestos(pid, ['cmdshift', '45']);
+    const dialogo = await esperarPayload('tinta-dialogo', deslocamento, 120000);
+    if (!dialogo?.nota) throw new Error(`diálogo de anotações não abriu; log:\n${resumo(lerDeskLogBoot(deslocamento).slice(-2000))}`);
+    console.log(`DIALOGO quote=${resumo(dialogo.quote)} lista=${resumo(dialogo.itens)}`);
+    if (!String(dialogo.quote || '').includes('Fundamentos') && dialogo.usar) {
+      clicarPonto(pid, dialogo.usar, pronta.innerW, pronta.innerH);
+      await esperar(800);
+    }
+    fotografar(pid, `tauri-${TEMA}-tinta-dialogo.png`);
+    clicarPonto(pid, dialogo.nota, pronta.innerW, pronta.innerH);
+    await esperar(400);
+    gestos(pid, ['typekey', OBSERVACAO]);
+    await esperar(400);
+    /* Reserva nomeada: typekey HID pode se perder (visto no escuro) — cada
+       nova tentativa de Salvar redigita a observação antes de clicar. */
+    const payloadLista = await tentarAtePayload('salvar anotação', 'tinta-lista', deslocamento,
+      () => {
+        clicarPonto(pid, dialogo.nota, pronta.innerW, pronta.innerH);
+        gestos(pid, ['typekey', OBSERVACAO]);
+        clicarPonto(pid, dialogo.salvar, pronta.innerW, pronta.innerH);
+      }, 45000);
+    console.log(`LISTA ${resumo(payloadLista)}`);
+    vereditos.tinta = (payloadLista.itens || []).some((/** @type {string} */ item) => item.includes(OBSERVACAO));
+    fotografar(pid, `tauri-${TEMA}-tinta-salva.png`);
+    const loja = readFileSync(path.join(RUNTIME, 'estudo/pdf-notes.json'), 'utf8');
+    console.log(`LOJA ${loja.includes(OBSERVACAO) ? 'contém a anotação' : 'SEM a anotação'}: ${resumo(loja)}`);
+    vereditos.tinta = vereditos.tinta && loja.includes(OBSERVACAO);
+    await derrubar(filho, true);
+    console.log('MORTO via SIGKILL (persistência posta à prova)');
+  } catch (erro) {
+    console.log(`BOOT1 FALHOU: ${erro instanceof Error ? erro.message : String(erro)}`);
+    await derrubar(filho);
+    throw erro;
+  }
+}
+
+async function boot2() {
+  const {filho, deslocamento} = lancarPorte();
+  const pid = filho.pid;
+  try {
+    const pronta = await esperarPayload('sel-pronta', deslocamento, 120000);
+    if (!pronta?.linha) throw new Error('reabertura: sel-pronta não apareceu');
+    await esperar(800);
+    gestos(pid, ['activate']);
+    gestos(pid, ['cmdshift', '45']);
+    const lista = await esperarPayload('tinta-lista', deslocamento, 240000);
+    if (!lista) throw new Error(`reabertura: tinta-lista não apareceu; log:\n${resumo(lerDeskLogBoot(deslocamento).slice(-2000))}`);
+    console.log(`REABERTA lista=${resumo(lista)}`);
+    vereditos.reaberta = (lista.itens || []).some((/** @type {string} */ item) => item.includes(OBSERVACAO));
+    fotografar(pid, `tauri-${TEMA}-tinta-reaberta.png`);
+    await derrubar(filho);
+  } catch (erro) {
+    console.log(`BOOT2 FALHOU: ${erro instanceof Error ? erro.message : String(erro)}`);
+    await derrubar(filho);
+    vereditos.reaberta = false;
+  }
+}
+
+function garantirGestosBin() {
+  if (existsSync(GESTOS)) return;
+  const fonte = path.join(RAIZ_PORT, 'scripts/gestos.swift');
+  console.log('compilando gestos.bin de gestos.swift (uma vez)');
+  const r = spawnSync('swiftc', ['-O', fonte, '-o', GESTOS], {encoding: 'utf8', timeout: 300000});
+  if (r.status !== 0) throw new Error(`swiftc do gestos falhou: ${r.stderr || r.stdout}`);
+}
+
+async function principal() {
+  mkdirSync(CAPTURAS, {recursive: true});
+  garantirGestosBin();
+  prepararApp();
+  semearRuntime();
+  await boot1();
+  await boot2();
+  console.log(`RESULTADO ${TEMA} selecao=${vereditos.selecao ? 'ok' : 'FALHOU'} citar=${vereditos.citar ? 'ok' : 'FALHOU'} envio=${vereditos.envio ? 'ok' : 'FALHOU'} tinta=${vereditos.tinta ? 'ok' : 'FALHOU'} reaberta=${vereditos.reaberta ? 'ok' : 'FALHOU'}`);
+  const tudoOk = Object.values(vereditos).every(Boolean);
+  console.log(tudoOk ? `PROVA B11SEL TAURI ${TEMA} APROVADA` : `PROVA B11SEL TAURI ${TEMA} REPROVADA (ver marcos acima)`);
+  process.exitCode = tudoOk ? 0 : 1;
+}
+
+principal().catch((erro) => { console.error(erro); process.exitCode = 1; });
