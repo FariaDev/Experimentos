@@ -38,6 +38,43 @@ const PROPRIEDADES_ESTILO = [
 /** @param {number} ms @returns {Promise<void>} */
 const esperarMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/* Retry da figura (MID-02): porta do `captureWithRetry` fiel de
+   `figure-preview.cjs:57-76` (#95) — o compositor pode não ter superfície
+   pronta logo após a janela escondida mudar de tamanho, e a captura é
+   idempotente. Cinco tentativas, pausas de 100 a 400 ms e nenhuma depois
+   da última; erro que não é transitório sai na hora e o final sai
+   verbatim. Ao vocabulário fiel somam-se as falhas rápidas do passo de
+   snapshot do porte (`impressao.rs`), que são a mesma condição de
+   superfície na WKWebView; validação, carga, conversão e o prazo de
+   15 s do snapshot ficam fora de propósito (determinísticos ou já
+   esperaram demais). Só a figura repete: a prévia fiel captura uma vez
+   (`activity-preview.cjs`), sem retry. */
+const CAPTURA_TENTATIVAS_FIGURA = 5;
+const CAPTURA_TRANSITORIA_FIGURA = /UnknownVizError|CopyFromSurface|viz_main|o snapshot falhou|o snapshot voltou sem imagem|o snapshot devolveu imagem nula/i;
+
+/**
+ * Tenta a captura nativa até CAPTURA_TENTATIVAS_FIGURA vezes no erro
+ * transitório, dormindo 100 + tentativa × 100 ms entre elas.
+ * @param {() => Promise<string>} tentarUmaVez a chamada nativa idempotente
+ * @param {(ms: number) => Promise<void>} [dormir] o sono entre tentativas (real por padrão; falso nomeado nos testes)
+ * @returns {Promise<string>} o PNG em base64 da tentativa que vingou
+ */
+export async function capturarComRetry(tentarUmaVez, dormir = esperarMs) {
+  /** @type {unknown} */
+  let ultimoErro;
+  for (let tentativa = 0; tentativa < CAPTURA_TENTATIVAS_FIGURA; tentativa += 1) {
+    try {
+      return await tentarUmaVez();
+    } catch (erro) {
+      ultimoErro = erro;
+      const texto = erro instanceof Error ? erro.message : String(erro);
+      if (!CAPTURA_TRANSITORIA_FIGURA.test(texto)) throw erro;
+      if (tentativa + 1 < CAPTURA_TENTATIVAS_FIGURA) await dormir(100 + tentativa * 100);
+    }
+  }
+  throw ultimoErro;
+}
+
 /**
  * Embute os estilos computados do documento no clone, elemento a elemento
  * (as duas árvores têm a mesma forma: o clone nasce do documento).
@@ -195,15 +232,19 @@ async function serializarParaImagem(documento, {largura, altura}, registrarReal,
  * em CSS px, então redesenho no tamanho alvo quando a escala difere.
  * @param {Document} documento @param {string} svgTexto @param {number} largura @param {number} altura
  * @param {((svgTexto: string, largura: number, altura: number) => Promise<string>) | null} capturar
+ * @param {boolean} repetirTransitorio true só na figura (MID-02): a chamada nativa idempotente ganha o retry do host fiel
+ * @param {(ms: number) => Promise<void>} [dormir] o sono entre tentativas do retry (real por padrão)
  * @returns {Promise<string>}
  */
-async function capturarPngNativo(documento, svgTexto, largura, altura, capturar) {
+async function capturarPngNativo(documento, svgTexto, largura, altura, capturar, repetirTransitorio, dormir) {
   const view = documento.defaultView;
   if (!view) throw new Error('impressão sem janela: documento sem view.');
   if (typeof capturar !== 'function') {
     throw new Error('impressão: captura nativa indisponível (falta o comando casca_mesa_imprimir no host).');
   }
-  const bruto = await capturar(svgTexto, largura, altura);
+  const bruto = repetirTransitorio
+    ? await capturarComRetry(() => capturar(svgTexto, largura, altura), dormir)
+    : await capturar(svgTexto, largura, altura);
   if (typeof bruto !== 'string' || bruto.length === 0) {
     throw new Error(`impressão: a captura nativa devolveu ${typeof bruto === 'string' ? 'string vazia' : typeof bruto}; esperado PNG em base64.`);
   }
@@ -224,7 +265,7 @@ async function capturarPngNativo(documento, svgTexto, largura, altura, capturar)
 }
 
 /**
- * @param {{documentRef?: Document | null, registrarReal?: (nome: string, detalhe: unknown) => void, prazoMs?: number, capturar?: ((svgTexto: string, largura: number, altura: number) => Promise<string>) | null}} [deps]
+ * @param {{documentRef?: Document | null, registrarReal?: (nome: string, detalhe: unknown) => void, prazoMs?: number, capturar?: ((svgTexto: string, largura: number, altura: number) => Promise<string>) | null, dormir?: (ms: number) => Promise<void>}} [deps]
  * @returns {{imprimir: (documentoHtml: string, alvo: {largura: number, altura: number, tema?: string, figura?: boolean}) => Promise<{data: string, mimeType: string, width: number, height: number}>}}
  */
 export function criarImpressora(deps = {}) {
@@ -233,6 +274,7 @@ export function criarImpressora(deps = {}) {
   const registrarReal = deps.registrarReal || (() => {});
   const prazoMs = deps.prazoMs || 10000;
   const capturar = typeof deps.capturar === 'function' ? deps.capturar : null;
+  const dormirRetry = typeof deps.dormir === 'function' ? deps.dormir : undefined;
 
   /**
    * Monta o documento num iframe próprio (fora do medidor), espera a
@@ -277,7 +319,7 @@ export function criarImpressora(deps = {}) {
       await new Promise((resolve) => { viewFilho?.requestAnimationFrame?.(() => viewFilho.requestAnimationFrame(() => resolve(undefined))); });
       await esperarMs(80);
       const svgTexto = await serializarParaImagem(filho, {largura, altura}, registrarReal, documentoRef.defaultView || undefined);
-      const data = await capturarPngNativo(documentoRef, svgTexto, largura, altura, capturar);
+      const data = await capturarPngNativo(documentoRef, svgTexto, largura, altura, capturar, alvo.figura === true, dormirRetry);
       registrarReal('mesaImpressao', `${alvo.figura ? 'figura' : 'previa'} ${largura}x${altura} tema=${alvo.tema || ''}`);
       return {data, mimeType: 'image/png', width: largura, height: altura};
     } finally {
