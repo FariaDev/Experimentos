@@ -1,3 +1,9 @@
+> **Nota de repreparo 2 (2026-12-12):** documento transplantado da prep
+> `t3/b11-docs-rebase-prep` (`3d7b5dd` → `939a84c`) sobre a base nova
+> `d6a2642`, com o corpo intacto. O parecer abaixo descreve a mainline
+> `caa6f4f` — base antiga, não revalidada contra a árvore nova.
+> Ver `RESULTADO-B11-DOCS-REPREP2.md`.
+
 # Revisão somente-leitura — mainline `caa6f4f` (R2-P2 + R3-fixes + spot-check)
 
 Revisor somente-leitura da fatia B.11. Alvo: tip `caa6f4f` de

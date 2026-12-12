@@ -1,3 +1,9 @@
+> **Nota de repreparo 2 (2026-12-12):** documento transplantado da prep
+> `t3/b11-docs-rebase-prep` (`9d158d8` → `f9e9c80`) sobre a base nova
+> `d6a2642`, com o corpo intacto. O parecer abaixo descreve a árvore
+> `d8b774f` × fiel 1.5.3 — bases antigas, não revalidadas contra a
+> árvore nova. Ver `RESULTADO-B11-DOCS-REPREP2.md`.
+
 # REVISÃO GERAL B.11 — rodada 2 (só leitura)
 
 Porte Tauri em `summa-nativo/fase-1` @ `d8b774f` contra a fiel 1.5.3 em
