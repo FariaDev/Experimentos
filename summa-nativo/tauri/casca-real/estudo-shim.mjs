@@ -293,15 +293,17 @@ function criarMetodosEstudo(deps) {
     }
   }
 
+  /* Quarentena de loja ilegível (o `backupCorrupt` fiel): o comando Rust
+     renomeia para `pdf-notes.corrupt-<carimbo>.json` antes de qualquer
+     gravação por cima (persistir e a semente sob a costura). Falha é
+     engolida como lá — a gravação seguinte decide. */
+  async function quarentenarLojaCorrompida() {
+    const carimbo = new Date(agora()).toISOString().replace(/[:.]/g, '-').replace(/Z$/, '');
+    await invoke('casca_estudo_quarentenar', {nome: 'pdf-notes.json', carimbo}).catch(() => null);
+  }
+
   async function persistirNotas(key, shaped, raw, corrupt = false) {
-    /* Antes de gravar sobre arquivo ilegível, ele é PRESERVADO em
-       `pdf-notes.corrupt-<carimbo>.json` (o `backupCorrupt` fiel): nada
-       é apagado em silêncio. Falha da quarentena é engolida como lá —
-       a gravação seguinte decide. */
-    if (corrupt) {
-      const carimbo = new Date(agora()).toISOString().replace(/[:.]/g, '-').replace(/Z$/, '');
-      await invoke('casca_estudo_quarentenar', {nome: 'pdf-notes.json', carimbo}).catch(() => null);
-    }
+    if (corrupt) await quarentenarLojaCorrompida();
     const store = {...raw};
     if (shaped.length) store[key] = shaped;
     else delete store[key];
@@ -350,7 +352,7 @@ function criarMetodosEstudo(deps) {
      como a fiel — ninguém vê anotação que não escreveu. */
   const sementeDeProvaAtiva = () => deps.sementeDeProva?.() === true;
 
-  async function semearNotas(store, key) {
+  async function semearNotas(store, key, corrupt = false) {
     if (!sementeDeProvaAtiva()) return;
     if (store[key]) return;
     const pdf = deps.pdfPartida?.() || '';
@@ -361,6 +363,9 @@ function criarMetodosEstudo(deps) {
       ref: {name: pdf.split('/').pop() || 'sintetico.pdf', page: 2, path: pdf, rel: ''},
     });
     if (item) {
+      /* A semente grava sobre o arquivo como qualquer persistir: loja
+         corrompida é quarentenada antes, nunca sobrescrita em silêncio. */
+      if (corrupt) await quarentenarLojaCorrompida();
       store[key] = [item];
       await gravarStore('pdf-notes.json', store);
     }
@@ -368,8 +373,8 @@ function criarMetodosEstudo(deps) {
 
   async function studyNotesRead(_payload) {
     const key = await escopoAtual();
-    const {store} = await lerNotasStore();
-    if (!store[key]) await semearNotas(store, key);
+    const {store, corrupt} = await lerNotasStore();
+    if (!store[key]) await semearNotas(store, key, corrupt);
     return {items: normalizarListaNotas(store[key]), scope: key};
   }
 

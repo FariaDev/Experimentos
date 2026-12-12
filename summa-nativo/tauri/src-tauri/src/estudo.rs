@@ -142,7 +142,9 @@ pub fn casca_estudo_gravar(nome: String, texto: String) -> Result<(), String> {
 /// `:`/`.`/`Z`) e é validado para nunca virar caminho.
 pub fn quarentenar_corrompido(dir: &Path, nome: &str, carimbo: &str) -> Result<Option<String>, String> {
     let caminho = caminho_estudo(dir, nome)?;
-    if !caminho.is_file() {
+    /* O `backupCorrupt` fiel renomeia o que estiver lá (arquivo, link ou
+       pasta): existência por `symlink_metadata`, sem seguir link. */
+    if std::fs::symlink_metadata(&caminho).is_err() {
         return Ok(None);
     }
     if carimbo.is_empty()
@@ -223,9 +225,11 @@ pub fn listar_pdfs_curso(pasta: &Path) -> Result<Vec<PdfBiblioteca>, String> {
             if meta.is_dir() {
                 subpastas.push(caminho);
             } else if meta.is_file()
-                && caminho
-                    .extension()
-                    .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"))
+                && caminho.file_name().is_some_and(|nome| {
+                    nome.to_string_lossy()
+                        .to_lowercase()
+                        .ends_with(".pdf")
+                })
             {
                 let Ok(canonico) = std::fs::canonicalize(&caminho) else {
                     continue;
@@ -1593,6 +1597,30 @@ mod testes {
     }
 
     #[test]
+    fn quarentena_renomeia_diretorio_no_lugar_da_loja() {
+        // Achado 6 (recheck R2): o `backupCorrupt` fiel renomeia o que
+        // estiver no caminho da loja, arquivo ou não — uma pasta onde
+        // devia estar o JSON sai da frente em vez de bloquear a gravação.
+        let dir = dir_teste("quarentena-dir");
+        std::fs::create_dir_all(dir.join("estudo").join("pdf-notes.json")).unwrap();
+        std::fs::write(
+            dir.join("estudo").join("pdf-notes.json").join("dentro.txt"),
+            "conteúdo",
+        )
+        .unwrap();
+        let nome = quarentenar_corrompido(&dir, "pdf-notes.json", "2026-12-12T03-00-00-000")
+            .unwrap()
+            .unwrap();
+        assert_eq!(nome, "pdf-notes.corrupt-2026-12-12T03-00-00-000.json");
+        assert!(!dir.join("estudo").join("pdf-notes.json").exists());
+        assert_eq!(
+            std::fs::read_to_string(dir.join("estudo").join(&nome).join("dentro.txt")).unwrap(),
+            "conteúdo"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn biblioteca_varre_pdfs_com_folder_e_recusas() {
         // Achado 5/P1 do editor: a pasta do curso varre `.pdf` (também
         // maiúsculo e em subpasta, com `folder` relativo), ignora o
@@ -1600,12 +1628,14 @@ mod testes {
         let dir = dir_teste("biblioteca");
         std::fs::write(dir.join("b.pdf"), b"%PDF-b").unwrap();
         std::fs::write(dir.join("A.PDF"), b"%PDF-a").unwrap();
+        // O `isMatch` fiel é regex no nome: arquivo chamado só `.pdf` entra.
+        std::fs::write(dir.join(".pdf"), b"%PDF-ponto").unwrap();
         std::fs::write(dir.join("nota.txt"), b"texto").unwrap();
         std::fs::create_dir_all(dir.join("Cap 1")).unwrap();
         std::fs::write(dir.join("Cap 1").join("c.pdf"), b"%PDF-c").unwrap();
         let achados = listar_pdfs_curso(&dir).unwrap();
         let nomes: Vec<&str> = achados.iter().map(|a| a.name.as_str()).collect();
-        assert_eq!(nomes, ["A.PDF", "b.pdf", "c.pdf"]);
+        assert_eq!(nomes, [".pdf", "A.PDF", "b.pdf", "c.pdf"]);
         let do_cap = achados.iter().find(|a| a.name == "c.pdf").unwrap();
         assert_eq!(do_cap.folder, "Cap 1");
         assert_eq!(achados[0].folder, "");

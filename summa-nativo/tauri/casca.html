@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-tnp5lI7otNI6m6J2IQamutuV7R+YCa6y+CYb4FnINTQ=' 'wasm-unsafe-eval' 'sha256-tnp5lI7otNI6m6J2IQamutuV7R+YCa6y+CYb4FnINTQ=' 'sha256-tnp5lI7otNI6m6J2IQamutuV7R+YCa6y+CYb4FnINTQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-JgO68oJ/KQI6vUVVq8M2qFAngTt8yFbo6039qX0E6VY=' 'wasm-unsafe-eval' 'sha256-JgO68oJ/KQI6vUVVq8M2qFAngTt8yFbo6039qX0E6VY=' 'sha256-JgO68oJ/KQI6vUVVq8M2qFAngTt8yFbo6039qX0E6VY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -8578,15 +8578,17 @@ function criarMetodosEstudo(deps) {
     }
   }
 
+  /* Quarentena de loja ilegível (o `backupCorrupt` fiel): o comando Rust
+     renomeia para `pdf-notes.corrupt-<carimbo>.json` antes de qualquer
+     gravação por cima (persistir e a semente sob a costura). Falha é
+     engolida como lá — a gravação seguinte decide. */
+  async function quarentenarLojaCorrompida() {
+    const carimbo = new Date(agora()).toISOString().replace(/[:.]/g, '-').replace(/Z$/, '');
+    await invoke('casca_estudo_quarentenar', {nome: 'pdf-notes.json', carimbo}).catch(() => null);
+  }
+
   async function persistirNotas(key, shaped, raw, corrupt = false) {
-    /* Antes de gravar sobre arquivo ilegível, ele é PRESERVADO em
-       `pdf-notes.corrupt-<carimbo>.json` (o `backupCorrupt` fiel): nada
-       é apagado em silêncio. Falha da quarentena é engolida como lá —
-       a gravação seguinte decide. */
-    if (corrupt) {
-      const carimbo = new Date(agora()).toISOString().replace(/[:.]/g, '-').replace(/Z$/, '');
-      await invoke('casca_estudo_quarentenar', {nome: 'pdf-notes.json', carimbo}).catch(() => null);
-    }
+    if (corrupt) await quarentenarLojaCorrompida();
     const store = {...raw};
     if (shaped.length) store[key] = shaped;
     else delete store[key];
@@ -8635,7 +8637,7 @@ function criarMetodosEstudo(deps) {
      como a fiel — ninguém vê anotação que não escreveu. */
   const sementeDeProvaAtiva = () => deps.sementeDeProva?.() === true;
 
-  async function semearNotas(store, key) {
+  async function semearNotas(store, key, corrupt = false) {
     if (!sementeDeProvaAtiva()) return;
     if (store[key]) return;
     const pdf = deps.pdfPartida?.() || '';
@@ -8646,6 +8648,9 @@ function criarMetodosEstudo(deps) {
       ref: {name: pdf.split('/').pop() || 'sintetico.pdf', page: 2, path: pdf, rel: ''},
     });
     if (item) {
+      /* A semente grava sobre o arquivo como qualquer persistir: loja
+         corrompida é quarentenada antes, nunca sobrescrita em silêncio. */
+      if (corrupt) await quarentenarLojaCorrompida();
       store[key] = [item];
       await gravarStore('pdf-notes.json', store);
     }
@@ -8653,8 +8658,8 @@ function criarMetodosEstudo(deps) {
 
   async function studyNotesRead(_payload) {
     const key = await escopoAtual();
-    const {store} = await lerNotasStore();
-    if (!store[key]) await semearNotas(store, key);
+    const {store, corrupt} = await lerNotasStore();
+    if (!store[key]) await semearNotas(store, key, corrupt);
     return {items: normalizarListaNotas(store[key]), scope: key};
   }
 
@@ -19570,13 +19575,26 @@ async function bibliotecaDoCurso() {
       registrarChamada('courseLibrary', `varredura da pasta ${pasta} falhou: ${erro}`);
     }
   }
-  if (pdfConfigurado && !achados.some((item) => item.path === pdfConfigurado)) {
+  /* A varredura devolve caminho canônico (realpath); o configurado pode
+     vir por alias (no macOS, `/tmp` é link para `/private/tmp`). A dedupe
+     é por canônico, como o `courseLibrary` fiel — senão o mesmo arquivo
+     entra duas vezes na biblioteca, uma por forma de caminho. */
+  let pdfConfiguradoCanonico = null;
+  if (pdfConfigurado) {
+    try {
+      const real = await invoke('casca_caminho_real', {caminho: pdfConfigurado});
+      if (typeof real === 'string' && real) pdfConfiguradoCanonico = real;
+    } catch { /* sem o comando, vale a comparação crua */ }
+  }
+  const configuradoNaLista = pdfConfigurado
+    ? achados.find((item) => item.path === pdfConfigurado || item.path === pdfConfiguradoCanonico)
+    : undefined;
+  if (pdfConfigurado && !configuradoNaLista) {
     achados.push({name: nomeDoPdf(pdfConfigurado), path: pdfConfigurado, folder: ''});
   }
   achados.sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path));
-  const caminhoPreferido = pdfConfigurado && achados.some((item) => item.path === pdfConfigurado)
-    ? pdfConfigurado
-    : (achados[0]?.path ?? null);
+  const caminhoPreferido = configuradoNaLista?.path
+    ?? (pdfConfigurado || achados[0]?.path || null);
   return {
     library: achados,
     preferred: [caminhoPreferido, null],
@@ -21847,6 +21865,12 @@ const deskReal = {
     return await invoke('casca_rotulos_save', {caminho: pedido.path, offset: pedido.offset ?? null});
   },
   courseLibrary: async () => {
+    /* Na Livre o host fiel devolve biblioteca vazia e nada concede
+       (`course-library` do pdf-host: curso livre ou sem curso). */
+    if (estadoEmMemoria.courseId === ID_LIVRE) {
+      registrarReal('courseLibrary', 'Livre: biblioteca vazia');
+      return {courseId: ID_LIVRE, library: [], preferred: []};
+    }
     /* Achado 5/P1: varredura `.pdf` da pasta do curso (Rust), lista
        inteira concedida como biblioteca (`addLibrary` do
        `course-library` fiel) — o botão de atualizar do renderer relê

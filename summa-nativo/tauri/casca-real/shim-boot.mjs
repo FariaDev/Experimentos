@@ -729,13 +729,26 @@ async function bibliotecaDoCurso() {
       registrarChamada('courseLibrary', `varredura da pasta ${pasta} falhou: ${erro}`);
     }
   }
-  if (pdfConfigurado && !achados.some((item) => item.path === pdfConfigurado)) {
+  /* A varredura devolve caminho canônico (realpath); o configurado pode
+     vir por alias (no macOS, `/tmp` é link para `/private/tmp`). A dedupe
+     é por canônico, como o `courseLibrary` fiel — senão o mesmo arquivo
+     entra duas vezes na biblioteca, uma por forma de caminho. */
+  let pdfConfiguradoCanonico = null;
+  if (pdfConfigurado) {
+    try {
+      const real = await invoke('casca_caminho_real', {caminho: pdfConfigurado});
+      if (typeof real === 'string' && real) pdfConfiguradoCanonico = real;
+    } catch { /* sem o comando, vale a comparação crua */ }
+  }
+  const configuradoNaLista = pdfConfigurado
+    ? achados.find((item) => item.path === pdfConfigurado || item.path === pdfConfiguradoCanonico)
+    : undefined;
+  if (pdfConfigurado && !configuradoNaLista) {
     achados.push({name: nomeDoPdf(pdfConfigurado), path: pdfConfigurado, folder: ''});
   }
   achados.sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path));
-  const caminhoPreferido = pdfConfigurado && achados.some((item) => item.path === pdfConfigurado)
-    ? pdfConfigurado
-    : (achados[0]?.path ?? null);
+  const caminhoPreferido = configuradoNaLista?.path
+    ?? (pdfConfigurado || achados[0]?.path || null);
   return {
     library: achados,
     preferred: [caminhoPreferido, null],
@@ -3006,6 +3019,12 @@ const deskReal = {
     return await invoke('casca_rotulos_save', {caminho: pedido.path, offset: pedido.offset ?? null});
   },
   courseLibrary: async () => {
+    /* Na Livre o host fiel devolve biblioteca vazia e nada concede
+       (`course-library` do pdf-host: curso livre ou sem curso). */
+    if (estadoEmMemoria.courseId === ID_LIVRE) {
+      registrarReal('courseLibrary', 'Livre: biblioteca vazia');
+      return {courseId: ID_LIVRE, library: [], preferred: []};
+    }
     /* Achado 5/P1: varredura `.pdf` da pasta do curso (Rust), lista
        inteira concedida como biblioteca (`addLibrary` do
        `course-library` fiel) — o botão de atualizar do renderer relê
