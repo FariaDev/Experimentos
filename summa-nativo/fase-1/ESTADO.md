@@ -1507,7 +1507,25 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
 - Trava pesada livre após a suíte (provado com
   `pesado.sh true`); disco 28.029.108 KiB livres,
   acima do piso de 26.214.400 KiB, sem tmutil.
-- Fila de merge atualizada: D2/D3 →
+- D2/D3 MESCLADA (merge fe01920, sobre 7c7339b):
+  conflito só no casca.html (mecânico), regenerado
+  sobre a mainline (CSP novo). Suíte completa do
+  orquestrador verde: npm-ci 0, npm test 475/475,
+  fidelidade 673, check, parity, proof, tear,
+  cargo 135/0/1 (log completo em /tmp/d23-cargo.log),
+  bundle assinado, janela, atualizador 3/3 após
+  rebuild §6. Paridade mecânica inalterada:
+  43 [x] / 9 [~] / 0 [ ] (D2/D3 seguem sub-item [~]
+  com dono, como registrado na fatia 19).
+- Fatia Ambitus (D27/D28) ENTREGUE (b32286a, 5ba2e10,
+  834281b, 608666c, 89ad6d1): transporte HTTP→evento
+  no Rust (ambitus.rs) + fiação no shim, auth/rotas/
+  broker só no shim 1:1; suíte dela verde (npm
+  469/469, cargo 129/0/1), sem caixa flipada.
+  Composição em GUI real + lerTintaAmbitus contra
+  OpenCode real seguem lacunas com dono. Na fila
+  de merge após a biblioteca.
+- Fila de merge atualizada: R8 →
   R8 → R8-followup → R12 → menus/conferir → i18n P1 →
   R16 → R3 → R12-followup → R4-nº2 → R4-nº6 → R4-nº1 →
   editor P1 → editor P2 → GGB-03 → capturas-editor →
