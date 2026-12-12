@@ -52,10 +52,10 @@ import {criarMiniMode} from './mini-shim.mjs';
 /* R9 (revisão geral B.11): "Abrir no quadro" da peça da matéria — método do
    renderer sobre a loja de atividades e as sessões livres (quadro-abrir-shim). */
 import {criarAbridorQuadro} from './quadro-abrir-shim.mjs';
-/* R8 (revisão geral B.11): mídia local do histórico/conversa — `readImage`
-   e `historyMediaRead` reais sobre os comandos `casca_midia_*` do Rust
-   (midia-shim.mjs); o follow-up R8-popular liga o markerize da abertura
-   (`criarMarkerizadorHistorico`) ao payload do connect/openSession. */
+/* R8 (revisão geral B.11): mídia local do histórico/conversa — `readImage`,
+   `historyMediaRead` e `openImage` reais sobre os comandos `casca_midia_*`
+   do Rust (midia-shim.mjs); o follow-up R8-popular liga o markerize da
+   abertura (`criarMarkerizadorHistorico`) ao payload do connect/openSession. */
 import {criarMarkerizadorHistorico, criarMetodosMidia} from './midia-shim.mjs';
 
 const parametros = new URLSearchParams(location.search);
@@ -2741,11 +2741,14 @@ const biblioteca = criarBiblioteca({
   registrarReal,
 });
 
-/* R8: os dois métodos de mídia, fiados sobre a pasta isolada corrente. */
+/* R8: os métodos de mídia, fiados sobre a pasta isolada corrente; o
+   `openImage` (resíduo MID-01/R12) localiza os textos do canal
+   `open-image` fiel no idioma vivo da UI, como o `uiMsg` do host. */
 const metodosMidia = criarMetodosMidia({
   invoke,
   registrarReal,
   dirCasca: () => configCasca?.dir || '',
+  idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
 });
 
 /* R8-followup: o markerize da abertura persiste o registro no Rust a cada
@@ -3055,8 +3058,8 @@ const deskReal = {
      acima sobre a loja do tutor, o índice livre e os rótulos em
      `chat-library.json`. */
   ...biblioteca,
-  /* Mídia local (R8): `readImage`/`historyMediaRead` em midia-shim.mjs,
-     sobre `casca_midia_*` no Rust — antes caiam no stub do Proxy. */
+  /* Mídia local (R8): `readImage`/`historyMediaRead`/`openImage` em
+     midia-shim.mjs, sobre `casca_midia_*` no Rust — antes caiam no stub do Proxy. */
   ...metodosMidia,
   /* Tutor real sobre o fake (B.3): métodos em apoio-shim.mjs. */
   ...criarMetodosTutor({

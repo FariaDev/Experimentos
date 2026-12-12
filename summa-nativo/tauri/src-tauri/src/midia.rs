@@ -3,6 +3,11 @@
 //! (`imageCandidates`), `desk/pdf-host.cjs` (canal `read-image`) e
 //! `desk/history-media-host.cjs` (canal `history-media-read`) da 1.5.3.
 //!
+//! Abertura no sistema (`openImage`): o mesmo `readableImage` resolve o
+//! caminho real; sem hit ou com SVG o erro sai codificado
+//! (`IMAGEM_NAO_ENCONTRADA`/`IMAGEM_SVG`) para o shim trocar pelos textos
+//! localizados fiéis; o acerto abre no aplicativo padrão e devolve nada.
+//!
 //! Duas leituras, duas formas fiéis:
 //! - imagem por caminho (`readImage`): candidato sob a raiz permitida,
 //!   extensão de imagem, arquivo real sob a raiz, teto de 25 MiB; acerto
@@ -195,28 +200,42 @@ fn candidatos_imagem(entrada: &str, base: &Path, raizes: &[PathBuf]) -> Vec<Path
         .collect()
 }
 
+/// Um candidato aprovado como o `readableImage` fiel: o caminho real
+/// (`canonicalize`) sob a raiz, arquivo de imagem dentro do teto, com o
+/// mime da extensão. Sem os bytes — quem lê é `ler_imagem`, quem só abre
+/// no sistema é `abrir_imagem`.
+fn candidato_legivel(candidato: &Path, base: &Path) -> Option<(PathBuf, &'static str)> {
+    let real = candidato.canonicalize().ok()?;
+    if !sob_a_raiz(&real, base) {
+        return None;
+    }
+    let stat = std::fs::metadata(&real).ok()?;
+    if !stat.is_file() || stat.len() > MAX_IMAGEM_BYTES {
+        return None;
+    }
+    let mime = real
+        .extension()
+        .and_then(|e| e.to_str())
+        .and_then(mime_da_extensao)?;
+    Some((real, mime))
+}
+
+/// Os candidatos aprovados do `readableImage` fiel sobre a pasta isolada,
+/// na ordem dos candidatos (sem ler os bytes).
+fn imagens_legiveis(dir: &Path, entrada: &str) -> Vec<(PathBuf, &'static str)> {
+    let Ok(base) = dir.canonicalize() else { return Vec::new() };
+    let pai = dir.parent().map(Path::to_path_buf).unwrap_or_else(|| dir.to_path_buf());
+    let raizes = [pai, dir.to_path_buf()];
+    candidatos_imagem(entrada, dir, &raizes)
+        .iter()
+        .filter_map(|c| candidato_legivel(c, &base))
+        .collect()
+}
+
 /// O `readableImage` fiel sobre a pasta isolada: acerto → `{name, dataUrl}`,
 /// recusa → `None` (o canal devolve `null`, nunca lança).
 pub fn ler_imagem(dir: &Path, entrada: &str) -> Option<ImagemLida> {
-    let base = dir.canonicalize().ok()?;
-    let pai = dir.parent().map(Path::to_path_buf).unwrap_or_else(|| dir.to_path_buf());
-    let raizes = [pai, dir.to_path_buf()];
-    for candidato in candidatos_imagem(entrada, dir, &raizes) {
-        let Ok(real) = candidato.canonicalize() else { continue };
-        if !sob_a_raiz(&real, &base) {
-            continue;
-        }
-        let Ok(stat) = std::fs::metadata(&real) else { continue };
-        if !stat.is_file() || stat.len() > MAX_IMAGEM_BYTES {
-            continue;
-        }
-        let Some(mime) = real
-            .extension()
-            .and_then(|e| e.to_str())
-            .and_then(mime_da_extensao)
-        else {
-            continue;
-        };
+    for (real, mime) in imagens_legiveis(dir, entrada) {
         let Ok(bytes) = std::fs::read(&real) else { continue };
         let nome = real
             .file_name()
@@ -228,6 +247,74 @@ pub fn ler_imagem(dir: &Path, entrada: &str) -> Option<ImagemLida> {
         });
     }
     None
+}
+
+/// Código do `open-image` fiel sem hit (`err.pdf.imageGone`): o shim o
+/// troca pelo texto localizado que o chamador mostra no toast.
+const CODIGO_IMAGEM_NAO_ENCONTRADA: &str = "IMAGEM_NAO_ENCONTRADA";
+/// Código do `open-image` fiel com SVG (`err.pdf.svgOnly`), idem.
+const CODIGO_IMAGEM_SVG: &str = "IMAGEM_SVG";
+
+/// Abre `caminho` no aplicativo padrão do sistema, como o
+/// `shell.openPath` fiel: `/usr/bin/open` no macOS (o padrão de
+/// `desklog.rs`/`estudo.rs`), `cmd /C start` no Windows e `xdg-open` nos
+/// demais. Falha de lançamento ou de saída vira erro com o recebido e o
+/// esperado — o texto que o toast do chamador mostra. A costura
+/// `SUMMA_NATIVO_CASCA_MIDIA_SEM_ABRIR=1` só registra (a das provas, como
+/// a do log em `desklog.rs`): nenhum app é lançado.
+fn abrir_com_aplicativo_padrao(caminho: &Path) -> Result<(), String> {
+    if std::env::var("SUMMA_NATIVO_CASCA_MIDIA_SEM_ABRIR").as_deref() == Ok("1") {
+        eprintln!("[casca-midia] imagem aberta (costura sem abrir) caminho={}", caminho.display());
+        return Ok(());
+    }
+    #[cfg(target_os = "macos")]
+    let (programa, argumentos): (&str, Vec<std::ffi::OsString>) =
+        ("/usr/bin/open", vec![caminho.as_os_str().to_os_string()]);
+    #[cfg(target_os = "windows")]
+    let (programa, argumentos): (&str, Vec<std::ffi::OsString>) = (
+        "cmd",
+        vec![
+            std::ffi::OsString::from("/C"),
+            std::ffi::OsString::from("start"),
+            std::ffi::OsString::from(""),
+            caminho.as_os_str().to_os_string(),
+        ],
+    );
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let (programa, argumentos): (&str, Vec<std::ffi::OsString>) =
+        ("xdg-open", vec![caminho.as_os_str().to_os_string()]);
+    let mut comando = std::process::Command::new(programa);
+    comando.args(&argumentos);
+    match comando.status() {
+        Ok(saida) if saida.success() => Ok(()),
+        Ok(saida) => Err(format!(
+            "open-image: recebido caminho {caminho:?}; esperado abertura no aplicativo padrão do sistema: programa {programa} saiu com {saida}."
+        )),
+        Err(erro) => Err(format!(
+            "open-image: recebido caminho {caminho:?}; esperado abertura no aplicativo padrão do sistema: {programa} falhou ao lançar: {erro}."
+        )),
+    }
+}
+
+/// O canal `open-image` fiel (`desk/pdf-host.cjs:95`): resolve como o
+/// `readableImage`; sem hit recusa com `CODIGO_IMAGEM_NAO_ENCONTRADA`, SVG
+/// recusa com `CODIGO_IMAGEM_SVG` (o shim troca os dois pelos textos
+/// localizados `err.pdf.imageGone`/`err.pdf.svgOnly`, como o `uiMsg`
+/// fiel) e o acerto abre o caminho real no aplicativo padrão do sistema,
+/// devolvendo nada — como o host fiel, que só lança.
+pub fn abrir_imagem(dir: &Path, entrada: &str) -> Result<(), String> {
+    let Some((real, mime)) = imagens_legiveis(dir, entrada).into_iter().next() else {
+        return Err(format!(
+            "{CODIGO_IMAGEM_NAO_ENCONTRADA}: recebido caminho {entrada:?}; esperado arquivo de imagem sob a raiz isolada (png/jpg/jpeg/gif/webp/svg de até {} MiB).",
+            MAX_IMAGEM_BYTES / 1024 / 1024
+        ));
+    };
+    if mime == "image/svg+xml" {
+        return Err(format!(
+            "{CODIGO_IMAGEM_SVG}: recebido caminho {entrada:?}; esperado imagem não-SVG para abrir no aplicativo padrão do sistema."
+        ));
+    }
+    abrir_com_aplicativo_padrao(&real)
 }
 
 /// O `MARKER_ID` fiel: `hm-` + 32 hex minúsculos, conferidos em ASCII.
@@ -330,6 +417,13 @@ pub fn casca_midia_imagem_ler(dir_casca: String, caminho: String) -> Option<Imag
     ler_imagem(&dir, &caminho)
 }
 
+/// `openImage` do shim: o canal `open-image` fiel abre no sistema.
+#[tauri::command]
+pub fn casca_midia_imagem_abrir(dir_casca: String, caminho: String) -> Result<(), String> {
+    let dir = dir_dos_argumentos(&dir_casca);
+    abrir_imagem(&dir, &caminho)
+}
+
 /// `historyMediaRead` do shim: o canal `history-media-read` fiel.
 #[tauri::command]
 pub fn casca_midia_historico_ler(dir_casca: String, id: String) -> Result<MidiaHistorico, String> {
@@ -339,7 +433,7 @@ pub fn casca_midia_historico_ler(dir_casca: String, id: String) -> Result<MidiaH
 
 #[cfg(test)]
 mod testes_midia {
-    use super::{id_historico_valido, ler_imagem, ler_midia_historico};
+    use super::{abrir_imagem, id_historico_valido, ler_imagem, ler_midia_historico};
     use std::path::PathBuf;
 
     /// Raiz isolada nomeada por teste (o `SUMMA_NATIVO_CASCA_DIR` das provas).
@@ -470,6 +564,52 @@ mod testes_midia {
         assert!(teto.contains("99999999") && teto.contains("8388608"), "erro: {teto}");
         let sem_prefixo = ler_midia_historico(&dir, "hm-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb").unwrap_err();
         assert!(sem_prefixo.contains("data:image/"), "erro: {sem_prefixo}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn abrir_imagem_aceita_png_e_relativo_sob_a_raiz_sem_lancar_app() {
+        // Costura das provas: resolve e registra sem lançar aplicativo.
+        std::env::set_var("SUMMA_NATIVO_CASCA_MIDIA_SEM_ABRIR", "1");
+        let dir = raiz_isolada("abrir-ok");
+        let caminho = gravar_png(&dir);
+        assert_eq!(abrir_imagem(&dir, caminho.to_str().expect("caminho utf8")), Ok(()));
+        assert_eq!(abrir_imagem(&dir, "./saida/figura-r8.png"), Ok(()));
+        std::env::remove_var("SUMMA_NATIVO_CASCA_MIDIA_SEM_ABRIR");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn abrir_imagem_recusa_svg_com_o_codigo_que_o_shim_localiza() {
+        let dir = raiz_isolada("abrir-svg");
+        let svg = dir.join("saida/figura.svg");
+        std::fs::write(&svg, b"<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>").expect("gravar svg");
+        let erro = abrir_imagem(&dir, svg.to_str().expect("caminho utf8")).unwrap_err();
+        assert!(erro.starts_with("IMAGEM_SVG:"), "erro: {erro}");
+        assert!(erro.contains("figura.svg") && erro.contains("não-SVG"), "erro: {erro}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn abrir_imagem_recusa_ausente_fora_da_raiz_e_acima_do_teto_nomeando_o_recebido() {
+        let dir = raiz_isolada("abrir-recusa");
+        let _ = gravar_png(&dir);
+        // Arquivo esparso acima dos 25 MiB do `readableImage` fiel.
+        let grande = dir.join("saida/grande.png");
+        std::fs::File::create(&grande)
+            .and_then(|f| f.set_len(26 * 1024 * 1024))
+            .expect("criar PNG esparso acima do teto");
+        for entrada in [
+            "/fora/da/raiz.png",
+            "../saida/figura-r8.png",
+            grande.to_str().expect("caminho utf8"),
+            "figura-r8.png",
+            "./saida/ausente.png",
+        ] {
+            let erro = abrir_imagem(&dir, entrada).unwrap_err();
+            assert!(erro.starts_with("IMAGEM_NAO_ENCONTRADA:"), "entrada {entrada}: {erro}");
+            assert!(erro.contains(entrada), "entrada {entrada} nomeada: {erro}");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 

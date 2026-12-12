@@ -579,7 +579,13 @@ B.3 — tutor/chat:
    provado por teste dos dois lados: abrir popula, ler resolve os
    mesmos bytes) e o par visual com imagem real segue com a fatia de
    capturas/sonda GUI — detalhes em `RESULTADO-B11-R8.md` e
-   `RESULTADO-B11-R8-POPULAR-HISTORICO.md`.
+   `RESULTADO-B11-R8-POPULAR-HISTORICO.md`. O resíduo do MID-01/R12
+   (`openImage` no stub) ganhou fatia própria em branch não mesclada
+   (`casca_midia_imagem_abrir` no `midia.rs` + método real no
+   `midia-shim.mjs`, textos `imageGone`/`svgOnly` localizados no shim,
+   provada por teste Node com fakes e `cargo test` — detalhes em
+   `RESULTADO-B11-OPENIMAGE.md`); a caixa do MID-01 segue `[~]` até o
+   merge desta fatia.
 8. `retryLastTurn: false` → **fechado pela B.8** (revert em duas
    fases no host + reenvio).
 9. Marca de grátis sem frases (policy/cauda) → **fechado pela B.8**

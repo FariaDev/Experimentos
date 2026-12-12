@@ -1,12 +1,16 @@
 // @ts-check
-/* Mídia local do histórico/conversa (R8 da revisão geral B.11): os dois
-   métodos reais do preload fiel sobre os comandos `casca_midia_*` —
+/* Mídia local do histórico/conversa (R8 da revisão geral B.11): os métodos
+   reais do preload fiel sobre os comandos `casca_midia_*` —
    `readImage` (asset sob a raiz isolada → `{name, dataUrl}` ou `null`,
-   nunca lança, como o canal `read-image` de `desk/pdf-host.cjs`) e
+   nunca lança, como o canal `read-image` de `desk/pdf-host.cjs`),
    `historyMediaRead` (id opaco `hm-<32 hex>` → entrada do registro,
    recusando malformado antes do invoke, como o preload fiel faz em
-   `desk/preload.cjs`). A validação de disco mora no Rust (`midia.rs`);
-   aqui ficam só a forma do id e o log REAL, no padrão dos irmãos. */
+   `desk/preload.cjs`) e `openImage` (o canal `open-image` fiel abre o
+   caminho real no SO e devolve nada; sem hit ou SVG, os códigos do Rust
+   viram os textos localizados `err.pdf.imageGone`/`err.pdf.svgOnly` que
+   o chamador mostra no toast). A validação de disco mora no Rust
+   (`midia.rs`); aqui ficam só a forma do id, a localização da abertura e
+   o log REAL, no padrão dos irmãos. */
 
 const HISTORY_MEDIA_ID = /^hm-[0-9a-f]{32}$/;
 const MAX_ID_CHARS = 80;
@@ -24,14 +28,48 @@ export function validarIdMidiaHistorico(id) {
   return id;
 }
 
+/* Os textos localizados do canal `open-image` fiel (`err.pdf.imageGone`/
+   `err.pdf.svgOnly` das locales copiadas, pt-BR e en verbatim — o de SVG
+   nomeia o Preview como o host fiel). A chave é o código que o Rust
+   devolve; a falha do SO não tem código e volta com o texto do Rust,
+   como o `throw Error(error)` fiel sobre o `shell.openPath`. */
+const TEXTOS_ABERTURA_IMAGEM = {
+  IMAGEM_NAO_ENCONTRADA: {
+    'pt-BR': 'Imagem não encontrada na área da mesa.',
+    en: 'Image not found in the desk area.',
+  },
+  IMAGEM_SVG: {
+    'pt-BR': 'SVG fica só dentro da Summa; use PNG, JPEG, WebP ou GIF para abrir no Preview.',
+    en: 'SVG stays inside Summa; use PNG, JPEG, WebP or GIF to open in Preview.',
+  },
+};
+
 /**
- * Métodos `desk.readImage`/`desk.historyMediaRead` do porte.
+ * O erro da abertura já localizado: código do Rust vira o texto fiel no
+ * idioma da UI; qualquer outro erro atravessa com a mensagem intacta.
+ * @param {unknown} erro @param {string} idioma
+ * @returns {Error}
+ */
+function erroDeAberturaImagem(erro, idioma) {
+  const texto = erro instanceof Error ? erro.message : String(erro);
+  for (const [codigo, porIdioma] of Object.entries(TEXTOS_ABERTURA_IMAGEM)) {
+    if (texto.startsWith(codigo)) {
+      return new Error(porIdioma[/** @type {'pt-BR' | 'en'} */ (idioma)] || porIdioma['pt-BR']);
+    }
+  }
+  return erro instanceof Error ? erro : new Error(texto);
+}
+
+/**
+ * Métodos `desk.readImage`/`desk.historyMediaRead`/`desk.openImage` do porte.
  * @param {{invoke: (comando: string, args: any) => Promise<any>,
  *   registrarReal: (nome: string, detalhe: any) => void,
- *   dirCasca: () => string}} deps
+ *   dirCasca: () => string,
+ *   idioma?: () => string}} deps
  * @returns {{readImage: (caminho: any) => Promise<any>,
- *   historyMediaRead: (id: any) => Promise<any>}}
- * @example const midia = criarMetodosMidia({invoke, registrarReal, dirCasca})
+ *   historyMediaRead: (id: any) => Promise<any>,
+ *   openImage: (caminho: any) => Promise<void>}}
+ * @example const midia = criarMetodosMidia({invoke, registrarReal, dirCasca, idioma})
  */
 /* ---- Markerize da abertura (R8-followup): espelho de
    `createHistoryMediaHost.markerize` (`desk/history-media-host.cjs:195`)
@@ -194,7 +232,7 @@ export function criarMarkerizadorHistorico({gravarRegistro, registrarReal = () =
   };
 }
 
-export function criarMetodosMidia({invoke, registrarReal, dirCasca}) {
+export function criarMetodosMidia({invoke, registrarReal, dirCasca, idioma = () => 'pt-BR'}) {
   return {
     readImage: async (caminho) => {
       if (typeof caminho !== 'string') return null;
@@ -205,6 +243,20 @@ export function criarMetodosMidia({invoke, registrarReal, dirCasca}) {
       const validado = validarIdMidiaHistorico(id);
       registrarReal('historyMediaRead', validado);
       return await invoke('casca_midia_historico_ler', {dirCasca: dirCasca(), id: validado});
+    },
+    /* O preload fiel passa o valor cru ao canal; não-string não encontra
+       candidato (`readableImage` devolve null) e o host lança o texto de
+       imagem não encontrada — aqui sem invoke, com o mesmo desfecho. */
+    openImage: async (caminho) => {
+      if (typeof caminho !== 'string') {
+        throw erroDeAberturaImagem('IMAGEM_NAO_ENCONTRADA', idioma());
+      }
+      registrarReal('openImage', caminho);
+      try {
+        await invoke('casca_midia_imagem_abrir', {dirCasca: dirCasca(), caminho});
+      } catch (erro) {
+        throw erroDeAberturaImagem(erro, idioma());
+      }
     },
   };
 }
