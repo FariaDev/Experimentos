@@ -1,75 +1,180 @@
 # Capturas multiplataforma — capturar, comparar, ler o %
 
 Roteiro para o porte ser medido lado a lado (fiel × porte) em
-macOS, Windows e Linux: a **captura** de GUI segue como cada sistema
-consegue fotografar a própria janela; a **medição** dos PNGs é um
-comando Node único, igual nos três sistemas. Pré-requisito:
-Node ≥ 22 (`node --version`) e `npm ci` em `summa-nativo/tauri/`
+macOS, Windows e Linux. Pré-requisito nos três: Node ≥ 22
+(`node --version`) e `npm ci` em `summa-nativo/tauri/`
 (instala `pixelmatch` + `pngjs`, JS puro, sem binário nativo).
 
-## Auditoria: o que era só-macOS
+O que mudou na B.11 (capturas): a **fiel** ganhou captura por CDP
+(`Page.captureScreenshot`, `scripts/capturar-153-cdp.mjs` sobre a
+casca `scripts/captura-cdp.mjs`) — sem Swift/screencapture, o mesmo
+código nos três SOs. O **porte** ganhou cliente WebDriver mínimo
+para o tauri-driver (`scripts/capturar-tauri-webdriver.mjs`, HTTP
+puro): funciona onde o driver tem servidor (Linux/Windows) e
+imprime o bloqueio real onde não tem (macOS). A **medição**
+(`scripts/comparar-capturas.mjs`) não mudou. Os scripts históricos
+do macOS seguem intactos valendo no Mac.
 
-Conferido por grep em `summa-nativo/tauri/scripts/` e
-`summa-nativo/tauri/testes-janela/` nesta fatia.
+## Auditoria: o que era (e o que segue) só-macOS
 
-### (a) Camada de captura de GUI — só-macOS, fica no Mac
+Conferido por grep em `summa-nativo/tauri/scripts/*.mjs` e
+`testes-janela/*.mjs` nesta fatia (regenerar: buscar
+`'swift'`, `'screencapture'`, `'osascript'`, `'ditto'`, `'sips'`,
+`/usr/bin/`, `/usr/sbin/` nesses arquivos).
 
-Fotografar/dirigir a janela de outro app exige API do próprio
-sistema; não há equivalente único nos três sistemas nestes scripts:
+### (a) Camada de captura de GUI histórica — só-macOS, fica no Mac
 
-- Swift + CoreGraphics/AppKit/Accessibility: `scripts/janela.swift`
-  e `scripts/janelas.swift` (`CGWindowListCopyWindowInfo`),
-  `scripts/gestos.swift` (`CGEvent`), `scripts/ativar-app.swift`
-  (`NSWorkspace`), `scripts/achar-pilula.swift`,
-  `scripts/ax-arvore.swift` (árvore AX, exige acessibilidade/TCC),
-  `testes-janela/pixel.swift` (ImageIO).
-- `screencapture -l/-R/-o`: 41 arquivos em `scripts/` +
-  `testes-janela/executar.mjs`, incluído o caminho absoluto
-  `/usr/sbin/screencapture` (`capturar-153-b11sel.mjs`,
-  `provar-tauri-b11sel.mjs`, `provar-tauri-b11f11.mjs`).
-- `osascript`/`System Events`: `capturar-153-b11f7.mjs` (tentativa
-  AX), `provar-tauri-b11f5.mjs` e `provar-tauri-b11f8.mjs`
-  (`set frontmost`).
-- `/usr/bin/ditto` (`capturar-153-b11-blob.mjs`,
-  `capturar-153-b11f11.mjs`), `/usr/bin/pgrep`
-  (`capturar-153-b11sel.mjs`), caminhos
-  `~/Library/Caches/summa-nativo/...` e bundle
-  `target-tauri/release/bundle/macos/*.app` nos `capturar-*.mjs` /
-  `provar-tauri-*.mjs`; `scripts/capturar.sh` (swift + screencapture)
-  e `testes-janela/executar.mjs` (binário `.app` macOS por padrão).
+45 arquivos chamam ferramenta só-macOS. Por mecanismo:
 
-Em Windows/Linux o Devin produz os mesmos PNGs com a ferramenta de
-captura do sistema dele (documentando o comando usado) — a medição
-abaixo não depende de como o PNG foi feito.
+| Mecanismo | Arquivos | Exemplar arquivo:linha |
+|---|---|---|
+| `screencapture` (foto da janela/tela) | 44 | `capturar-153-b11.mjs:111`, `capturar-153-b11sel.mjs:269` (`/usr/sbin/screencapture`) |
+| `swift` + helper próprio (janela por pid) | 38 | `capturar-153-b11f10.mjs:160` (`janela.swift`) |
+| `swift` + gestos por coordenada (clique/tecla) | 21 | `capturar-153-b11f14.mjs:274` (`gestos.swift clickabs`) |
+| `ditto` (copiar a 1.5.3 / deszipar Electron) | 5+ | `capturar-153-b11-blob.mjs:40` (`/usr/bin/ditto -x -k`), `capturar-153-b11f8.mjs:47` |
+| `osascript` (System Events/AX) | 1 chamada | `capturar-153-b11f7.mjs:240` |
+| `sips` (ler tamanho do PNG) | 1 chamada | `provar-tauri-b11sel.mjs:220` |
+| `/usr/bin/pgrep`, `/usr/bin/xattr` | 1 cada | `capturar-153-b11sel.mjs:235`, `provar-tauri-b11sel.mjs:80` |
+| `swiftc` (compilar gestos.bin) | 1 | `capturar-153-b11sel.mjs:533` |
 
-### (b) Camada de medição/comparação — agora multiplataforma
+Helpers Swift: `scripts/janela.swift`, `janelas.swift`,
+`gestos.swift`, `ativar-app.swift`, `achar-pilula.swift`,
+`ax-arvore.swift`, `testes-janela/pixel.swift` (ImageIO).
+Caminhos: `~/Library/Caches/summa-nativo/...` em 40 scripts de
+captura, `/tmp/summa-...` em 30, bundle
+`target-tauri/release/bundle/macos/*.app` em 16 scripts
+`provar-tauri-*`. `scripts/capturar.sh` e
+`testes-janela/executar.mjs` idem (binário `.app` por padrão).
 
-Antes desta fatia:
+Correção à versão anterior desta doc: `sips` não era zero — era
+1 chamada real (`provar-tauri-b11sel.mjs:220`, tamanho do PNG);
+a linha do comparador (todo par imprime `WxH`) substitui essa
+leitura nos 3 SOs.
 
-- `scripts/comparar-export-geogebra.py` e
-  `scripts/analisar-export-geogebra.py`: Python + ImageMagick
-  (`magick identify`, `-background white -flatten`, `rgb:-`).
-  Portáteis em princípio, mas o binário `magick` não é garantido
-  nos três SOs. Seguem no repo para a análise funda do GeoGebra
-  (borda de glifo, fileiras do painel); o % básico não precisa
-  mais deles.
-- `sips`: nenhum script de medição chamava `sips` (conferido por
-  grep); ele aparecia só como leitura manual de dimensões nos
-  `RESULTADO-*.md`. Substituída pela linha de saída do comparador
-  (todo par imprime `WxH`; comparar um PNG consigo mesmo imprime
-  o tamanho com 0%).
-- `testes-janela/pixel.swift`: mede luminância por região de PNG
-  já capturado, mas em Swift/ImageIO — só-macOS na prática.
+### (b) Camada de medição — já era multiplataforma
 
-Agora: `scripts/comparar-capturas.mjs` (Node + `pixelmatch` +
-`pngjs` de `package.json`) mede % de pixels diferentes, caixa
-envolvente e heatmap opcional em qualquer SO. `sips`,
-`screencapture` e Swift não participam da medição.
+`scripts/comparar-capturas.mjs` (Node + `pixelmatch` + `pngjs`)
+não chama `sips`/`screencapture`/Swift. Seguem no repo, para a
+análise funda do GeoGebra (não para o % básico):
+`comparar-export-geogebra.py` e `analisar-export-geogebra.py`
+(Python + ImageMagick `magick`). `testes-janela/pixel.swift`
+segue só-macOS (luminância por região do harness de janela).
 
-## Comando exato por sistema operacional
+## Captura automática por sistema — comando exato
 
-Os comandos são os mesmos nos três; só muda o terminal. A partir
-de `summa-nativo/tauri/`:
+Ordem nos três SOs: **preparar** a cópia isolada da fiel uma vez,
+**capturar** fiel (temas claro/escuro), **capturar** o porte,
+**comparar**. Os PNGs de um par têm o **mesmo tamanho** (viewport
+1600×1020 CSS, dsf 1 por padrão) porque os dois lados fotografam
+o viewport lógico — fiel via CDP, porte via WebDriver. Não misture
+métodos num par: foto `screencapture -l` (janela com chrome, escala
+Retina) × viewport CDP sai `ERRO_TAMANHOS_DIFERENTES`.
+
+### 1. Preparar a fiel isolada (uma vez por máquina)
+
+Pré-requisito: árvore `desk` da tag v1.5.3 legível (`--origem`).
+Nesta máquina do Lucas: `/tmp/summa-nativo-ref/desk`. Copia com
+`fs.cpSync` (substitui o `ditto`) e roda `npm ci` + install.js do
+Electron da plataforma.
+
+```sh
+# macOS / Linux — a partir de summa-nativo/tauri/
+node scripts/preparar-fiel-cdp.mjs --origem /tmp/summa-nativo-ref/desk --destino "$HOME/summa-ref153"
+```
+
+No Linux, `--origem` é o `desk/` de um checkout da tag v1.5.3.
+
+```powershell
+# Windows (PowerShell) — a partir de summa-nativo\tauri\
+node scripts\preparar-fiel-cdp.mjs --origem C:\caminho\desk --destino C:\caminho\summa-ref153
+```
+
+### 2. Capturar a fiel (CDP, sem gestos nativos)
+
+```sh
+# macOS/Linux — Linux sem display: prefixar xvfb-run -a
+node scripts/capturar-153-cdp.mjs claro --desk "$HOME/summa-ref153" --saida capturas-fiel/boot-claro.png
+node scripts/capturar-153-cdp.mjs escuro --desk "$HOME/summa-ref153" --saida capturas-fiel/boot-escuro.png
+xvfb-run -a node scripts/capturar-153-cdp.mjs claro --desk "$HOME/summa-ref153" --saida capturas-fiel/boot-claro.png
+```
+
+```powershell
+# Windows (PowerShell) — as mesmas flags; $env:SUMMA_REF_DESK pode
+# substituir --desk se apontar para a cópia preparada
+node scripts\capturar-153-cdp.mjs claro --desk C:\caminho\summa-ref153 --saida capturas-fiel\boot-claro.png
+node scripts\capturar-153-cdp.mjs escuro --desk C:\caminho\summa-ref153 --saida capturas-fiel\boot-escuro.png
+```
+
+A semente é descartável por tema sob `$TMPDIR/summa-captura-cdp`
+(fundido: `--base DIR` troca). O tema vem do `desk.json` semeado
+(a fiel lê o tema dali, `boot-host` — sem ele vale o tema do
+sistema; medido nesta fatia: "claro" saía escuro num Mac dark).
+Cena: boot da casca com o curso sintético (o "Entendi" de
+novidades é clicado por DOM quando aparece).
+
+### 3. Capturar o porte (tauri-driver/WebDriver)
+
+Requer o binário do porte construído e o driver instalado:
+
+```sh
+cargo install tauri-driver --version '^2'   # uma vez por máquina
+# macOS: cargo build de dev não serve; usar o bundle do build:
+#   target/release/bundle/macos/Summa Nativo Tauri.app (só leitura)
+# Linux:  src-tauri/target/release/summa-nativo-tauri (binário do build)
+# Windows: src-tauri\target\release\summa-nativo-tauri.exe
+```
+
+```sh
+# Linux (exige WebKitWebDriver no PATH e display ou xvfb)
+xvfb-run -a node scripts/capturar-tauri-webdriver.mjs \
+  --binario src-tauri/target/release/summa-nativo-tauri \
+  --saida capturas-porte/boot-claro.png
+```
+
+```powershell
+# Windows (WebView2; sessão interativa do runner/Devin)
+node scripts\capturar-tauri-webdriver.mjs --binario src-tauri\target\release\summa-nativo-tauri.exe --saida capturas-porte\boot-claro.png
+```
+
+O tema claro/escuro do porte neste caminho é o do ambiente do
+SO: o Devin alterna a preferência do sistema (ou a configuração
+do app) antes de cada foto — o script fotografa a janela como
+ela abriu. No macOS o passo **bloqueia** com saída
+real (provado nesta fatia, idêntico ao `TENTATIVA-DRIVER.md`):
+
+```text
+$ node scripts/capturar-tauri-webdriver.mjs --binario <app> --saida porte.png
+ERRO_DRIVER_MORREU: .../tauri-driver saiu com código 1 antes de servir; saída: tauri-driver is not supported on this platform
+```
+
+## O que o CI tenta (passos aditivos)
+
+`.github/workflows/summa-nativo-tauri-builds.yml`, depois dos
+artefatos dos instaladores (job existente intocado;
+`continue-on-error` nos passos novos — o bloqueio real fica no
+log e no resumo, sem derrubar o job):
+
+1. `Checkout da fiel 1.5.3 (somente leitura)` — `FariaDev/summa`
+   na tag `v1.5.3` para dentro do workspace. Nada é escrito
+   naquele repo. Se o repo for privado sem token, o checkout
+   falha e o passo seguinte registra o bloqueio.
+2. `Captura CDP da fiel` — `preparar-fiel-cdp.mjs` +
+   `capturar-153-cdp.mjs` claro/escuro (`xvfb-run -a` no Linux).
+   Saída: `capturas-ci/fiel-{claro,escuro}.png`.
+3. `Captura WebDriver do porte` (só Linux/Windows) — instala o
+   `tauri-driver`, localiza o `WebKitWebDriver` no Linux, roda
+   `capturar-tauri-webdriver.mjs` contra o binário do build e,
+   havendo os dois PNGs, roda o comparador no resumo.
+4. `Artefato capturas CI` — `capturas-ci-<so>.png` (warn se nenhum).
+
+Esta fatia prova o caminho CDP localmente no macOS (fiel isolada
+existente, temas conferidos por olho nos PNGs) e o bloqueio do
+driver no macOS. O veredito Linux/Windows é o log terminal do run
+no push — até lá o item segue `[~]` com esse motivo.
+
+## Comparar (os três SOs, comando único)
+
+A partir de `summa-nativo/tauri/`:
 
 ```sh
 # macOS (Terminal) e Linux (shell qualquer) — bash/zsh
@@ -95,16 +200,7 @@ node scripts/comparar-capturas.mjs capturas-fiel capturas-porte --json
 - `--heatmap saida.png`: só com par único. `--json`: saída legível
   por máquina (um objeto; em modo pastas, `pares[]` + totais).
 
-Exemplo com as fixtures do repo (diferença conhecida):
-
-```text
-$ node scripts/comparar-capturas.mjs fixtures-capturas/dif-a.png fixtures-capturas/dif-b.png
-A=fixtures-capturas/dif-a.png B=fixtures-capturas/dif-b.png 10x10 total=100
-diferentes=4 (4.000%) identicos=96 (96.000%) bbox=3,2..4,3 (2x2)
-limiar=0.1 incluir-aa=false
-```
-
-## Como ler o %
+### Como ler o %
 
 - `diferentes=N (P%)`: N pixels contados como diferentes pelo
   pixelmatch com o limiar dado, sobre o total de pixels. É o
@@ -133,12 +229,12 @@ limiar=0.1 incluir-aa=false
 | `ERRO_HEATMAP_PASTAS` | `--heatmap` com duas pastas |
 | `ERRO_USO` | argumentos/limiar fora do formato |
 
-## Fluxo do Devin (capturar → comparar → ler o %)
+### Fluxo do Devin (capturar → comparar → ler o %)
 
 1. **Capturar** fiel e porte nos dois temas (claro/escuro), com a
    mesma janela lógica e a mesma escala nos dois lados, em PNG.
    Gravar com **nomes iguais** nas duas pastas, ex.:
-   `capturas-fiel/leitor-claro.png`, `capturas-porte/leitor-claro.png`.
+   `capturas-fiel/boot-claro.png`, `capturas-porte/boot-claro.png`.
    Se um par sair de tamanhos diferentes, o comparador reprova com
    `ERRO_TAMANHOS_DIFERENTES` — corrija a captura, não o número.
 2. **Comparar** com o comando de pastas acima (acrescente `--json`
@@ -150,23 +246,69 @@ limiar=0.1 incluir-aa=false
 4. **Reportar**: cole a saída do comparador (texto ou JSON) no
    relatório, com o comando de captura usado em cada SO.
 
-No Linux e no Windows a captura é da ferramenta do sistema; no
-macOS os scripts atuais (`capturar-*.mjs`, `provar-tauri-*.mjs`,
-`testes-janela/`) seguem valendo — todos só-macOS pela camada (a).
+## Quando a automática não sai — manual por sistema (honesto)
+
+O par manual vale se os **dois lados usarem o mesmo método** e o
+mesmo tamanho final (recorte/redimensione igual dos dois lados
+antes de comparar; anote no relatório que foi manual).
+
+- **macOS**: caminho automático é o histórico (`capturar-153-*` /
+  `provar-tauri-*`, Swift + `screencapture`) e o CDP desta fatia
+  para a fiel. Manual de emergência: abrir cada app isolado já
+  semeado pelos scripts e `screencapture -x -o -l <window id>`
+  (janela) — nunca a tela inteira com dados reais.
+- **Windows**: fiel — abrir a cópia preparada com runtime
+  temporário (`LEARNING_DESK_RUNTIME=<dir vazio>` no ambiente),
+  alternar claro/escuro em Configurações, fotografar a janela com
+  Win+Shift+S (Ferramenta de Recorte) e salvar PNG com o nome do
+  par. Porte — abrir o `.exe` do build, mesmo tema, mesma foto.
+  Motivo do manual: CDP/WebDriver dependem de sessão interativa
+  e, no porte, do WebView2 acessível ao driver.
+- **Linux**: fiel — `xvfb-run -a` sobe o Electron; a foto manual
+  usa a ferramenta do ambiente (`grim` em Wayland/wlroots,
+  `scrot -u` ou `maim` em X11, `gnome-screenshot -w`) sobre a
+  janela, nos dois temas. Porte — abrir o binário do build na
+  mesma sessão gráfica e repetir a ferramenta. Motivo: sem
+  `WebKitWebDriver` no PATH ou sem display, a sessão WebDriver
+  não abre — o script imprime isso em vez de fingir sucesso.
+
+Cenas além do boot (PDF aberto, chat, diálogos nativos) **não**
+foram portadas: os scripts de cenário das fatias seguem
+só-macOS. Dirigi-las por CDP (`Runtime.evaluate`/`Input`) é
+possível — a casca já expõe `avaliar`/`esperar` — mas cada cena
+precisa de semente e condição próprias; fica como `[~]` dono
+verificação final, não como automação fingida.
 
 ## Prova desta camada
 
+- CDP local (macOS, esta fatia): `capturar-153-cdp.mjs` sobre a
+  cópia isolada existente produziu os dois temas 1600×1020
+  (conferidos por olho; claro × escuro =
+  `diferentes=1594788 (97.720%)`, bbox cheia — temas opostos
+  de verdade). Sem ele, o claro saía escuro (tema do sistema),
+  achado corrigido com o `desk.json` semeado.
+- Driver local (macOS): `capturar-tauri-webdriver.mjs` imprime
+  `ERRO_DRIVER_MORREU ... tauri-driver is not supported on this
+  platform` (exit 1) — bloqueio real, já documentado em
+  `testes-janela/TENTATIVA-DRIVER.md`.
+- Comparador intacto: fixtures do repo seguem
+  `iguais = 0 (0.000%)` e `dif = 4 (4.000%) bbox=3,2..4,3 (2x2)`,
+  idênticos à versão anterior desta doc — os % macOS conhecidos
+  não mudaram, porque nem o comparador nem os scripts históricos
+  foram tocados.
 - Fixtures determinísticas em `fixtures-capturas/` (geradas por
-  `scripts/gerar-fixtures-capturas.mjs`, sem `~/Library/Caches`).
-- Teste: `tests/comparar-capturas.test.mjs` (iguais = 0%,
-  conhecida = 4% com bbox, tamanho diferente = erro nomeado,
-  pastas, heatmap, gerador) — roda no `npm test` e no passo
-  **Comparador de capturas (fixtures nos três SOs)** do workflow
-  `.github/workflows/summa-nativo-tauri-builds.yml`, nos três SOs.
+  `scripts/gerar-fixtures-capturas.mjs`).
+- Testes: `tests/comparar-capturas.test.mjs` e
+  `tests/captura-cdp.test.mjs` (13 casos puros: binário do
+  Electron e ambiente isolado por plataforma, args com erro
+  nomeado) — no `npm test` e nos passos do workflow nos três SOs.
 
 ## Limites honestos
 
 - O comparador **não captura tela**: ele só mede PNGs prontos.
+- CDP fotografa o **viewport** (1600×1020 @ dsf 1 por padrão);
+  `screencapture -l` fotografa a **janela com chrome** em escala
+  Retina. São pares diferentes — não misture métodos num par.
 - Tamanhos diferentes são erro, nunca comparação parcial.
 - Com o limiar padrão, diferença de cor mínima (ex.: 1 unidade)
   pode contar como igual; para o exato, use
@@ -174,3 +316,7 @@ macOS os scripts atuais (`capturar-*.mjs`, `provar-tauri-*.mjs`,
 - Modo pastas não é recursivo e casa por nome exato do arquivo.
 - Imagens com alpha: a contagem é a do pixelmatch sobre os
   canais RGBA; só o heatmap achata sobre branco.
+- Porte por WebDriver só foi **tentado** (CI); até o run terminal
+  verde nos três SOs, o item de captura multiplataforma segue
+  `[~]` com os motivos acima — nenhum `[x]` novo sem par
+  mesmo-tamanho provado.
