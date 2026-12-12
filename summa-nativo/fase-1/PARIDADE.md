@@ -22,6 +22,12 @@ resto 58).
 - [x] Leitores vazios ("Nenhum material" / "Solte um PDF aqui") com
   botões Abrir/Pasta/Pedir ao tutor.
 - [x] Coluna do tutor desligado com composer e faixa "Formulário & apoio".
+  Followup R12/S1 (`tauri/RESULTADO-B11-R12-FOLLOWUP.md`, DECISÃO D21):
+  foco/enviar/Ligar e troca com o tutor desligado recusam com o texto fiel
+  "O OpenCode não está instalado." (antes: `TypeError` cru de
+  `result.models`); prova por `tests/casca-r12-followup.test.mjs`. O par
+  visual do gesto desligado segue pendente (dono: fatia de capturas) —
+  nenhuma caixa nova por esta nota.
 - [x] Calculadora na faixa inferior (Bend calcview).
 - [x] Tema claro e escuro idênticos (mesma árvore, `light-dark()`).
 - [x] Idioma pt-BR do boot (catálogo antes da pintura, sem chave crua).
@@ -38,6 +44,10 @@ resto 58).
 - [x] Menu nativo do SO e atalhos (B.9): menu completo com accelerators
   remapeados, eventos oficiais do Tauri, clique real provado no log;
   par do menu Estudar em `tauri/capturas/b9-*-menu-estudar.png`.
+  Followup R12 (DECISÃO D24): o item Xournal++ abre o alvo real
+  (`casca_abrir_caminho` sobre config/`/Applications/Xournal++.app`),
+  falha nomeada fiel no toast; prova por teste JS + `cargo test` do
+  caminho vazio. A foto do app aberto é da fatia de capturas.
   R5 (menu i18n + idioma virgem, `tauri/RESULTADO-B11-R5.md`): retradução
   ao trocar o idioma e resolução virgem pelo sistema corrigidas e provadas
   por teste de integração (pedidos `casca_menu_atualizar` EN/PT reais);
@@ -136,6 +146,12 @@ resto 58).
   (`--lang=pt-BR` no spawn — a fiel virgem seguiria o locale do
   sistema, en nesta máquina). Fecha a DECISÃO B.2 nº 4 no
   comportamento e no visual.
+  Fora do porte, nomeado no followup R12: leitura de tinta Ambitus —
+  `ambitusInkStatus`/`ambitusInkSet` no contrato fiel com recusa
+  `no-model` logada (DECISÃO D27) e `onAmbitusPage`/`onAmbitusPageThumb`
+  sem produtor com registro logado (D28); dono: fatia da ponte Ambitus;
+  visível sim (toggle sem efeito). É a tinta do Ambitus, distinta da
+  tinta do leitor deste item.
 - [x] Abrir pelo diálogo nativo do SO (B.6, plugin de diálogo do
   Tauri; painel aberto e fechado com Esc na prova). Fecha a DECISÃO
   B.2 nº 1.
@@ -152,6 +168,9 @@ resto 58).
   B.8 completou sessão/histórico e o SSE inteiro — ver
   `tauri/RESULTADO-B8.md`. O fake segue regra do experimento
   (destino B.3 nº 1, parte chat/produção).
+  Desligado (followup R12, DECISÃO D21): `connect`/`newSession`/
+  `openSession`/`settings` lançam o texto fiel e `prompt` responde
+  `{sent:false}` fiel; par visual do desligado segue da fatia de capturas.
 - [x] Host OpenCode (processo, providers/modelos, cancelamento) (B.3:
   transporte HTTP/SSE loopback no Rust + tradução no shim; B.8 pôs a
   reconexão do SSE e a ponte MCP `mesa` no Rust e exercitou o
@@ -173,6 +192,11 @@ resto 58).
     Segue `[~]` só pela foto: o par 1.5.3 × porte do gesto de anexar
     (R14) é da suíte completa no merge do orquestrador; `[x]` só com
     o par mesmo-tamanho provado.
+  - [~] Foto por celular (`phoneStart`/`phoneStop`/`phoneStatus` +
+    `onPhoneEvent`): stubs nomeados com o snapshot fiel desligado/erro,
+    logados (followup R12, DECISÃO D23) — dono: fatia do host do telefone
+    (HTTP/QR/Bend no Rust) ou arquivar por DECISÃO; visível sim (sem QR).
+    `phoneStatus` é morto na 1.5.3 (sem chamador): não portar além do stub.
 - [x] Biblioteca de conversas, retomar, exportar conversa (B.8;
   exportar já real na B.3). Fechado pela fatia R2 da revisão
   geral B.11 (`RESULTADO-B11-R2.md`): os três métodos reais sobre
@@ -217,8 +241,14 @@ resto 58).
     dos dois lados (artefato de enquadramento: faixa do Dock na
     borda das fotos do painel nativo do porte, janela separada do
     SO — conteúdo do diálogo igual); item vira `[x]`.
+  Desligado (followup R12, DECISÃO D21): `conversations` lê a lista local
+  fiel (vazia sem loja) e `exportChat` recusa com o `recordMissing` fiel.
 - [x] Modo livre e modelos gratuitos (free-*): marca completa com
   política/cauda (B.8).
+  Followup R12: `onTutorMaterial` sem produtor, registro logado (DECISÃO
+  D30, dono: fatia do material PDF da Livre, adjacente à fatia 19 D2/D3);
+  visível sim. O `quadroOpenFromCourse` (D26) já é real na mainline pela
+  R9 (`quadro-abrir-shim.mjs`) — no rebase da S1 vale o real, nunca o stub.
 - [x] Sidechat e passividade (detecção de inatividade). Dono:
   **B.11** (porte normal, revisão do Duet 08:25 UTC) — fatia 5 da
   B.11: janela lateral no Tauri com conversa própria no fake
@@ -275,6 +305,10 @@ resto 58).
   linha estava `[~]` enquanto o histórico dizia `[x]`; vale o
   `[x]` da fatia 13, com provas no
   `RESULTADO-B11-FATIA13.md`.
+  Desligado (followup R12, DECISÃO D21): `sidechatPrompt` recusa
+  `{sent:false,error}` fiel (antes: bolha presa no `undefined`) e
+  `sidechatOpen` abre painel vazio logado; o payload local desligado e as
+  operações do store desligado seguem para a fatia do lateral desligado.
 - [x] `test:proof` no CI com bend instalado (fatia 17, DECISÃO nº 1;
   instalação aprovada pelo Duet em 18:30 UTC): o workflow instala bun
   1.4.2 pinado (`oven-sh/setup-bun`) + checkout de `bendlang/bend` no
@@ -422,6 +456,10 @@ resto 58).
   1100×700 sem deriva de sessão; par menu×menu nos dois temas)
   estão detalhados no item acima; item `[x]` como diferença de
   motor aceita nos mesmos termos.
+  Followup R12: o par link-confirm segue sem produtor (`onLinkConfirm`
+  com registro logado; `linkConfirmRespond` devolve o `stale` fiel sem
+  job — DECISÃO D25, dono: host da janela do GeoGebra na fatia GGB);
+  visível não. `quadroOpenFromCourse` está na nota do modo livre (D26).
 
 ## Conferir (parte Conferir)
 
@@ -469,6 +507,10 @@ resto 58).
 - [x] Caderno e anotações de curso (B.7; inclui a tinta do leitor,
   `studyNotesRead`/`Save`, com reabertura provada após matar o
   processo).
+  Followup R12 (DECISÃO D22): `readNotebookPage` real sobre o parser do
+  `.xopp` já portado, no contrato `{image}` fiel (prova por
+  `tests/casca-r12-followup.test.mjs` com fixture sintético; par visual
+  do gesto no composer pendente da fatia de capturas — sem caixa nova).
 - **Nota R1 (revisão geral B.11, sem caixa própria):** "Fim do dia"
   (`endDaySave`/`resumeClear` + releitura no payload) persistia
   silenciosamente sem gravar no porte; corrigido com comandos Rust
@@ -505,6 +547,9 @@ resto 58).
 - [x] `getConfig`/`saveConfig`/`settings` reais no shim sobre o
   `config.json` isolado (B.6); `openLog` real e provado em disco na
   B.9 (legível gravado + testes de `desklog.rs`).
+  Desligado (followup R12, DECISÃO D21): `settings` recusa com o texto
+  fiel "O OpenCode não está instalado." (antes: `{}` silencioso); os
+  chamadores existentes tratam o erro (toast na troca, silêncio no refresh).
 - [~] `notify`: entrega real pelo UNUserNotificationCenter só fora
   de foco (B.9) e clique-para-focar compilado (B.10, DECISÃO D5);
   banner macOS fotografado nos dois temas na B.11 fatia 4 por
@@ -558,6 +603,10 @@ resto 58).
   Tauri em produção: pronto para ligar na B.10; o ligar de verdade
   depende do endpoint HTTPS, da chave de produção e da release do
   Lucas — dono: **Lucas** (revisão do Duet 08:25 UTC).
+- [~] `components` do Sobre (linhas de versão): fora do porte; stub nomeado
+  `{rows:[]}` logado (followup R12, DECISÃO D29) — dono: esta fatia do
+  atualizador (derivar as rows do `components.cjs` fiel); visível sim
+  (ausência das linhas no Sobre).
 - [~] Instaladores Windows/Linux verificados além do CI: verificável
   daqui é instalar e abrir o `.deb`/AppImage numa VM local gratuita
   se houver disco, mais o build no CI; sem máquina Win/Linux local,
