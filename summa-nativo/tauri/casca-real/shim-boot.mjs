@@ -51,6 +51,10 @@ import {criarMiniMode} from './mini-shim.mjs';
 /* R9 (revisão geral B.11): "Abrir no quadro" da peça da matéria — método do
    renderer sobre a loja de atividades e as sessões livres (quadro-abrir-shim). */
 import {criarAbridorQuadro} from './quadro-abrir-shim.mjs';
+/* R8 (revisão geral B.11): mídia local do histórico/conversa — `readImage`
+   e `historyMediaRead` reais sobre os comandos `casca_midia_*` do Rust
+   (midia-shim.mjs). */
+import {criarMetodosMidia} from './midia-shim.mjs';
 
 const parametros = new URLSearchParams(location.search);
 /* R5 (idioma virgem): sem idioma salvo, a fiel resolve do locale do sistema
@@ -2655,6 +2659,13 @@ const biblioteca = criarBiblioteca({
   registrarReal,
 });
 
+/* R8: os dois métodos de mídia, fiados sobre a pasta isolada corrente. */
+const metodosMidia = criarMetodosMidia({
+  invoke,
+  registrarReal,
+  dirCasca: () => configCasca?.dir || '',
+});
+
 const deskReal = {
   initialLanguage: idioma,
   tempoEnabled: false,
@@ -2951,6 +2962,9 @@ const deskReal = {
      acima sobre a loja do tutor, o índice livre e os rótulos em
      `chat-library.json`. */
   ...biblioteca,
+  /* Mídia local (R8): `readImage`/`historyMediaRead` em midia-shim.mjs,
+     sobre `casca_midia_*` no Rust — antes caiam no stub do Proxy. */
+  ...metodosMidia,
   /* Tutor real sobre o fake (B.3): métodos em apoio-shim.mjs. */
   ...criarMetodosTutor({
     tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,

@@ -20,6 +20,7 @@ mod livre;
 mod menu;
 mod material_pdf;
 mod mesa;
+mod midia;
 mod notificacao;
 mod promocao;
 mod promocao_diario;
@@ -1351,7 +1352,9 @@ pub fn run() {
             retomada::casca_retomada_gravar,
             retomada::casca_retomada_limpar,
             janela::casca_pdf_soltado_validar,
-            janela::casca_mini_modo
+            janela::casca_mini_modo,
+            midia::casca_midia_imagem_ler,
+            midia::casca_midia_historico_ler
         ])
         .run(tauri::generate_context!())
         .expect("erro ao rodar o app Tauri");
