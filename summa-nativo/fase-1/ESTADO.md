@@ -1883,3 +1883,37 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   1d971ee5). Disco interno 26.589.372 KiB livres (piso
   26.214.400; limpar só artefatos nossos antes de qualquer
   tmutil pré-autorizado).
+- Atualização 2026-12-12 ~14:5x BRT: disco caiu a 25.749.568 KiB
+  (abaixo do piso 26.214.400). Limpeza do que é nosso não achou nada
+  na worktree principal nem em /tmp (só a cópia de consulta
+  /tmp/summa-nativo-ref, 89M, mantida); rodou o tmutil
+  thinlocalsnapshots pré-autorizado (só esse comando, só disco
+  interno): ANTES 25.751.516 KiB livres → DEPOIS 32.766.048 KiB.
+- R3 CI run 49002163223 TERMINAL success ×3 (linux 150721220157,
+  macos 150721220416, windows 150721220424), ALL PROOFS CHECK ×1/job
+  conferido por log com --allow-escape-sequences. MARCO da R3
+  publicado nesta thread.
+- Merge attachChatPDF a539d81 (sub-item [x] no merge após par
+  conferido visualmente: 2382×1526 dos dois lados/temas, chip
+  `aula-sintetica.pdf · 3 páginas` idêntico). Suíte completa na
+  árvore mesclada verde: npm-ci 0, npm 564/564, fidelidade 0,
+  check 0, parity 0, proof 0 (ALL PROOFS local ×1), tear 0,
+  cargo 174/0/1, bundle 0, test:janela 10/10, builds do
+  atualizador 0/0, test:atualizador 3/3. Paridade mecânica
+  (comum/contar-paridade.sh): 45 [x] / 7 [~] / 0 [ ].
+- Entregue: capturas-followup 9b638ce (pares R1 fim do dia, R11
+  noteCardSave, R8 imagem do histórico; inclui correção real no
+  shim do cartão: núcleos preguiçosos, o pendente nunca pintava;
+  notas propõem flips no merge, sem caixa virada). Fila de merges
+  após attach: R2-P2 (f8a23ac), GGB-04 consentimento (987cb01),
+  S1 rebaseado (88ad66c), D23 phone prep (c361f3c),
+  capturas-followup (9b638ce), capturas R3 (em curso), Ambitus
+  (89ad6d1), D29 (5238c81), editor P1 recheck (b7a93d7) / editor
+  P2 (e5f1fae), R2 doc (a4a804e), GGB-03 (c663c54),
+  capturas-editor (3105601), capturas-porte (c9eba61),
+  capturas-pendentes (19debf7; divulgar incidente no MARCO),
+  menus P2 (6c8e383; depois osascript nº35 uma vez), biblioteca
+  (0049be8), nº36 (943e2e0, só após menus P2).
+- Subagentes rodando (1): capturas R3 backup/share (delegate
+  6a39a908; encerrou um turno no meio do reconhecimento do porte
+  e foi retomado pelo orquestrador).
