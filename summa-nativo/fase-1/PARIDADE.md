@@ -636,6 +636,17 @@ resto 58).
   daqui é instalar e abrir o `.deb`/AppImage numa VM local gratuita
   se houver disco, mais o build no CI; sem máquina Win/Linux local,
   o resto fica com o dono: **Lucas** (revisão do Duet 08:25 UTC).
+- Nota 2026-12-12 (atualizador-componentes, D29 — `RESULTADO-B11-UPDATER-COMPONENTES.md`;
+  caixa segue `[~]`, nenhum flip): o stub provisório do `desk.components`
+  saiu com dono e prova — produtor 1:1 do `components.cjs` fiel portado
+  (`atualizador-componentes-shim.mjs` + comandos `casca_*` em `sobre.rs`:
+  OpenCode do PATH, Xournal++ do alvo da config com última sob clique/cache
+  de 24 h; sem linha de Node no bundle pela regra #148 do instalador).
+  Renderer fiel intacto; 14 testes novos nos dois idiomas + `shim-boot`
+  inteiro; suíte 473/473, fidelidade 673, cargo 129+1. Endpoint/chave reais
+  e default-on seguem com o Lucas (D29.7) e o par visual do Sobre é da
+  verificação — por isso o item fica `[~]`: esta nota só tira o
+  `components` da lista de stubs do D29, sem fechar o atualizador.
 
 ## Decisões de diferença (preencher ao usar)
 
