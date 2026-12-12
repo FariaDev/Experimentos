@@ -484,6 +484,20 @@ resto 58).
   (`tauri/RESULTADO-B11-R11.md`). Par de capturas do cartão nos dois temas
   segue pendente — dono: fatia de capturas/sonda GUI da B.11; a marca
   deste comportamento é do orquestrador no merge.
+- **Nota R3 (revisão geral B.11, sem caixa própria):** os 16 métodos
+  `desk.*` de backup/share (`backupStatus` … `shareImportCourse`),
+  antes `undefined` pelo Proxy (o painel de backup nascia morto no
+  `TypeError` de `(await window.desk.backupStatus()).settings`),
+  viraram métodos reais: fábrica fiel em `casca-real/backup-*.mjs`
+  sobre comandos Rust confinados (snapshot com SHA-256/CRC, verify,
+  restaurar com journal e `restoreConfig`, git em `.mesa-git`,
+  pacote `.mesa-materia`) e diálogos nativos de pasta/arquivo/
+  confirmação (`tauri/RESULTADO-B11-R3.md`, DECISÃOs nº 1–7; testes
+  11/11 da fatia, suíte JS 399/399, `check` e fidelidade 673 verdes;
+  `cargo test` pela trava no mesmo RESULTADO). Par de capturas
+  1.5.3 isolada × porte nos dois temas segue pendente — dono: fatia
+  de capturas/sonda GUI da B.11; sem o par mesmo-tamanho, esta nota
+  não vira `[x]`.
 
 ## Configuração, i18n, temas e atalhos (parte config)
 

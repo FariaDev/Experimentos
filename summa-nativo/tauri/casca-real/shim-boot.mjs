@@ -57,6 +57,10 @@ import {criarAbridorQuadro} from './quadro-abrir-shim.mjs';
    do Rust (midia-shim.mjs); o follow-up R8-popular liga o markerize da
    abertura (`criarMarkerizadorHistorico`) ao payload do connect/openSession. */
 import {criarMarkerizadorHistorico, criarMetodosMidia} from './midia-shim.mjs';
+/* R3 (revisão geral B.11): backup/share do estudo — os 16 métodos
+   desk.* em backup-shim.mjs + backup-metodos-shim.mjs sobre os comandos
+   Rust confinados de cópia, git e pacote. */
+import {criarBackupShim} from './backup-shim.mjs';
 
 const parametros = new URLSearchParams(location.search);
 /* R5 (idioma virgem): sem idioma salvo, a fiel resolve do locale do sistema
@@ -3522,6 +3526,89 @@ deskReal.onEvent = (/** @type {(dado: any) => void} */ fn) => {
   if (typeof fn === 'function') (ouvintes.onEvent ??= []).push(fn);
   return () => {};
 };
+
+/* B.11 R3: backup/share — fábrica preguiçosa (o runtime é a casca isolada,
+   conhecida depois do `lerConfigCasca`); a recuperação de restaurações
+   interrompidas e o timer do automático (60 s, como o `main.cjs` fiel)
+   nascem com a primeira chamada. */
+let backupCasca = null;
+function backupPreguicoso() {
+  if (!backupCasca) {
+    backupCasca = criarBackupShim({
+      invoke,
+      runtime: String(configCasca?.dir || ''),
+      escolherPasta: async () => {
+        const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'pasta', titulo: idioma === 'en' ? 'Choose folder' : 'Escolher pasta'}).catch(() => null));
+        return typeof resposta?.caminho === 'string' ? resposta.caminho : null;
+      },
+      escolherArquivoMateria: async () => {
+        const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'mesa-materia', titulo: idioma === 'en' ? 'Summa course file' : 'Arquivo de matéria da Summa'}).catch(() => null));
+        return typeof resposta?.caminho === 'string' ? resposta.caminho : null;
+      },
+      confirmarRestauracao: ({title, detail, confirm, cancel}) => invoke('casca_confirmar', {titulo: title, mensagem: detail, confirmar: confirm, cancelar: cancel}),
+      cursoAtivoId: () => estadoEmMemoria.activeCourseId || estadoEmMemoria.courseId || null,
+      cursos: () => (Array.isArray(estadoEmMemoria.courses) ? estadoEmMemoria.courses : []),
+      ocupado: () => tradutorTutor.ocupado() ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),
+      idioma: () => idioma,
+      recarregarAposRestaurar: async () => {
+        try {
+          const lido = await invoke('casca_config');
+          if (lido?.estadoJson) {
+            const salvo = JSON.parse(lido.estadoJson);
+            if (salvo && typeof salvo === 'object') estadoEmMemoria = {...estadoSintetico(), ...salvo};
+          }
+        } catch {
+          /* estado em memória fica como estava */
+        }
+        return {courses: estadoEmMemoria.courses, state: estadoEmMemoria};
+      },
+      adotarMaterial: async (resultado) => {
+        const curso = resultado.course;
+        const lista = Array.isArray(estadoEmMemoria.courses) ? estadoEmMemoria.courses : [];
+        if (curso?.id && !lista.some((item) => item?.id === curso.id)) {
+          estadoEmMemoria = {...estadoEmMemoria, courses: [...lista, {id: curso.id, name: curso.name, path: curso.path}]};
+        }
+        /* Anotações importadas entram no pdf-notes da casca (chaveado por
+           matéria), como o merge do `adopt` fiel. */
+        const itens = Array.isArray(resultado.annotationsItems) ? resultado.annotationsItems : [];
+        if (itens.length > 0 && curso?.id) {
+          try {
+            const brutoNotas = await invoke('casca_estudo_ler', {nome: 'pdf-notes.json'}).catch(() => null);
+            const notas = brutoNotas ? JSON.parse(brutoNotas) : {};
+            const mapa = notas && typeof notas === 'object' && !Array.isArray(notas) ? notas : {};
+            mapa[curso.id] = [...(Array.isArray(mapa[curso.id]) ? mapa[curso.id] : []), ...itens];
+            await invoke('casca_estudo_gravar', {nome: 'pdf-notes.json', texto: JSON.stringify(mapa)});
+          } catch {
+            /* anotações ficam só na pasta importada */
+          }
+        }
+        await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)}).catch(() => {});
+        return {courses: estadoEmMemoria.courses, state: estadoEmMemoria};
+      },
+    });
+    void backupCasca.recuperar().then((restauracoes) => {
+      if (Array.isArray(restauracoes) && restauracoes.length > 0) {
+        registrarReal('backupRecuperar', `restaurações recuperadas: ${restauracoes.length}`);
+      }
+    }).catch(() => {});
+    setInterval(() => {
+      void backupCasca.auto().catch(() => {});
+    }, 60000)?.unref?.();
+  }
+  return backupCasca.metodos;
+}
+for (const nomeBackup of [
+  'backupStatus', 'backupList', 'backupPickFolder', 'backupConfig',
+  'backupRun', 'backupVerify', 'backupRestorePreview', 'backupRestoreApply',
+  'backupRestoreCancel', 'backupActiveCourse', 'backupGitPush',
+  'sharePickFile', 'shareExportCourse', 'shareImportPreview',
+  'shareImportCourse', 'backupOpenFolder',
+]) {
+  deskReal[nomeBackup] = async (...args) => {
+    await lerConfigCasca();
+    return backupPreguicoso()[nomeBackup](...args);
+  };
+}
 
 /* Qualquer outra propriedade vira stub nomeado — inclusive chamadas feitas
    durante a avaliação dos módulos importados, antes do primeiro await. */

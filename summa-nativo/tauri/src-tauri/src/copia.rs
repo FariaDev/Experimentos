@@ -1,0 +1,876 @@
+// B.11 R3: núcleo confinado do backup — guardas de caminho, realpath
+// tolerante, I/O atômico com teto, negativa dura, manifesto, listagem,
+// verificação e poda. Espelha backup-files/snapshot fiéis; textos pt-BR do
+// locale. Escrita só com caminho absoluto; o runtime é sempre a dir isolada
+// da casca (conferido contra `dir_casca`), sem afrouxar listas existentes.
+
+
+use serde_json::{json, Value};
+use std::collections::HashSet;
+use std::fs;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+pub const SNAPSHOTS_DIR: &str = "snapshots";
+pub const MANIFEST_NAME: &str = "manifest.json";
+pub const EXCLUDED_NAME: &str = "excluded.json";
+pub const FORMATO_VERSAO: u64 = 1;
+
+pub fn eh_id_versao(id: &str) -> bool {
+    // snap-YYYYMMDDTHHMMSSmmmZ-xxxxxx (backup-files SNAPSHOT_ID_RE fiel)
+    let b = id.as_bytes();
+    if b.len() != 31 || !id.starts_with("snap-") || b[13] != b'T' || b[23] != b'Z' || b[24] != b'-' {
+        return false;
+    }
+    let digitos = |ini: usize, fim: usize| id[ini..fim].bytes().all(|c| c.is_ascii_digit());
+    digitos(5, 13)
+        && digitos(14, 20)
+        && digitos(20, 23)
+        && id[25..31]
+            .bytes()
+            .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+}
+
+pub fn eh_id_plano(id: &str) -> bool {
+    // plan-<digitos>-<6 hex> (backup-relocate assertPlanId fiel)
+    let Some(resto) = id.strip_prefix("plan-") else {
+        return false;
+    };
+    let Some((num, sal)) = resto.rsplit_once('-') else {
+        return false;
+    };
+    !num.is_empty()
+        && num.bytes().all(|c| c.is_ascii_digit())
+        && sal.len() == 6
+        && sal.bytes().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+}
+
+pub fn caminho_absoluto_texto(valor: &str, rotulo: &str) -> Result<PathBuf, String> {
+    let caminho = PathBuf::from(valor);
+    if !caminho.is_absolute() {
+        return Err(format!(
+            "{rotulo} inválido: recebido string \"{}\"; esperado caminho absoluto.",
+            valor.chars().take(60).collect::<String>()
+        ));
+    }
+    Ok(caminho)
+}
+
+/// Realpath tolerante a caminho que ainda não existe (backup-files fiel).
+pub fn realpath_tolerante(alvo: &Path) -> PathBuf {
+    let mut atual: PathBuf = alvo.to_path_buf();
+    let mut cauda: Vec<std::ffi::OsString> = Vec::new();
+    loop {
+        match fs::canonicalize(&atual) {
+            Ok(real) => {
+                let mut saida = real;
+                for parte in cauda {
+                    saida.push(parte);
+                }
+                return saida;
+            }
+            Err(_) => {
+                let Some(nome) = atual.file_name().map(|n| n.to_os_string()) else {
+                    return alvo.to_path_buf();
+                };
+                cauda.insert(0, nome);
+                let Some(pai) = atual.parent() else {
+                    return alvo.to_path_buf();
+                };
+                if pai == atual {
+                    return alvo.to_path_buf();
+                }
+                atual = pai.to_path_buf();
+            }
+        }
+    }
+}
+
+pub struct RelacaoCaminho {
+    pub esquerda: PathBuf,
+    pub direita: PathBuf,
+    pub mesmo: bool,
+    pub esquerda_em_direita: bool,
+    pub direita_em_esquerda: bool,
+    pub sobrepoe: bool,
+}
+
+pub fn relacao_caminho(a: &Path, b: &Path) -> RelacaoCaminho {
+    let esquerda = realpath_tolerante(a);
+    let direita = realpath_tolerante(b);
+    let mesmo = esquerda == direita;
+    RelacaoCaminho {
+        esquerda_em_direita: !mesmo && esquerda.starts_with(&direita),
+        direita_em_esquerda: !mesmo && direita.starts_with(&esquerda),
+        sobrepoe: mesmo || esquerda.starts_with(&direita) || direita.starts_with(&esquerda),
+        mesmo,
+        esquerda,
+        direita,
+    }
+}
+
+pub const TEXTO_DESTINO_RUNTIME: &str =
+    "O destino do backup não pode ser o próprio runtime, uma pasta dentro dele nem uma pasta que o contenha.";
+
+pub fn assert_destino_fora_runtime(runtime: &Path, raiz: &Path) -> Result<(), String> {
+    let rel = relacao_caminho(runtime, raiz);
+    if rel.sobrepoe {
+        return Err(TEXTO_DESTINO_RUNTIME.to_string());
+    }
+    Ok(())
+}
+
+pub fn assert_runtime_eh_casca(runtime: &Path) -> Result<PathBuf, String> {
+    let esperado = crate::dir_casca();
+    let real_runtime = realpath_tolerante(runtime);
+    let real_esperado = realpath_tolerante(Path::new(&esperado));
+    if real_runtime != real_esperado {
+        return Err(format!(
+            "runtime do backup inválido: recebido string \"{}\"; esperado a pasta isolada da casca.",
+            runtime.display()
+        ));
+    }
+    Ok(real_runtime)
+}
+
+pub fn snapshots_root(raiz: &Path) -> PathBuf {
+    raiz.join(SNAPSHOTS_DIR)
+}
+
+pub fn dir_versao(raiz: &Path, id: &str) -> Result<PathBuf, String> {
+    if !eh_id_versao(id) {
+        return Err(format!("versão inválida: {id}"));
+    }
+    Ok(snapshots_root(raiz).join(id))
+}
+
+// --- I/O tolerante/atômico confinado ---
+
+pub fn ler_bytes_limitado(caminho: &Path, maximo: u64) -> Option<Vec<u8>> {
+    let meta = fs::metadata(caminho).ok()?;
+    if !meta.is_file() || meta.len() > maximo {
+        return None;
+    }
+    let mut arquivo = fs::File::open(caminho).ok()?;
+    let mut dados = Vec::with_capacity(meta.len() as usize);
+    arquivo.read_to_end(&mut dados).ok()?;
+    if dados.len() as u64 > maximo {
+        return None;
+    }
+    Some(dados)
+}
+
+pub fn ler_json_tolerante(caminho: &Path, maximo: u64) -> Option<Value> {
+    let dados = ler_bytes_limitado(caminho, maximo)?;
+    let texto = String::from_utf8(dados).ok()?;
+    serde_json::from_str(&texto).ok()
+}
+
+/// Escrita atômica fiel (json-file `atomicWrite`): cria o pai, escreve em
+/// temporário irmão e renomeia. Teto de bytes obrigatório.
+pub fn gravar_atomico(caminho: &Path, texto: &str, maximo: usize) -> Result<u64, String> {
+    if texto.len() > maximo {
+        return Err(format!(
+            "texto grande demais para {} ({} bytes; teto {maximo})",
+            caminho.display(),
+            texto.len()
+        ));
+    }
+    if let Some(pai) = caminho.parent() {
+        if !pai.as_os_str().is_empty() {
+            fs::create_dir_all(pai)
+                .map_err(|e| format!("não foi possível criar {}: {e}", pai.display()))?;
+        }
+    }
+    let nonce = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos() % 1_000_000_000)
+        .unwrap_or(0);
+    let temporario = caminho.with_extension(format!("tmp-{}-{nonce}", std::process::id()));
+    fs::write(&temporario, texto)
+        .map_err(|e| format!("não foi possível gravar {}: {e}", caminho.display()))?;
+    fs::rename(&temporario, caminho).map_err(|e| {
+        let _ = fs::remove_file(&temporario);
+        format!("não foi possível gravar {}: {e}", caminho.display())
+    })?;
+    Ok(texto.len() as u64)
+}
+
+pub fn ler_manifesto(dir_versao: &Path) -> Option<Value> {
+    let manifesto = ler_json_tolerante(&dir_versao.join(MANIFEST_NAME), 64 * 1024 * 1024)?;
+    if manifesto.get("format").and_then(Value::as_u64) != Some(FORMATO_VERSAO) {
+        return None;
+    }
+    if !manifesto.get("entries").is_some_and(Value::is_array) {
+        return None;
+    }
+    Some(manifesto)
+}
+
+pub fn texto_iso(millis: u64) -> String {
+    texto_iso_de_millis(millis)
+}
+
+fn texto_iso_de_millis(millis: u64) -> String {
+    // Sem crate de datas: converte epoch+millis para ISO-8601 UTC à mão.
+    let segundos = (millis / 1000) as i64;
+    let ms = millis % 1000;
+    let dias = segundos.div_euclid(86400);
+    let resto = segundos.rem_euclid(86400);
+    let (ano, mes, dia) = data_de_dias(dias);
+    format!(
+        "{ano:04}-{mes:02}-{dia:02}T{:02}:{:02}:{:02}.{ms:03}Z",
+        resto / 3600,
+        (resto % 3600) / 60,
+        resto % 60
+    )
+}
+
+fn data_de_dias(dias_epoch: i64) -> (i64, u32, u32) {
+    // Algoritmo civil a partir dos dias (Howard Hinnant), época 1970-01-01.
+    let z = dias_epoch + 719_468;
+    let era = z.div_euclid(146097);
+    let doe = z.rem_euclid(146097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let ano = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let dia = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let mes = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    (if mes <= 2 { ano + 1 } else { ano }, mes, dia)
+}
+
+// --- negativa dura (backup-files.cjs fiel; mesma regra nos dois lados) ---
+
+const DENY_NAMES: &[&str] = &[
+    "auth.json", "auth.json.bak", "opencode-key.bin", "ggb-bridge.json", "credentials", "credentials.json",
+    "credential.json", "token", "token.json", "tokens.json", "secret", "secrets.json", "keychain", "session-env",
+    "shell-snapshots", "file-history", "mcp-cache.json", "mcp-npx-cache.json", "models-store.json", "search-keys.json",
+    "update.json", "update.lock", "settings.local.json", "cache", "installed-app.json", ".ds_store", "thumbs.db",
+    "desktop.ini", "node_modules", ".git", ".cache",
+];
+const DENY_SUFFIX: &[&str] = &[
+    ".log", ".pem", ".key", ".crt", ".p12", ".pfx", ".tmp", ".part", ".swp", ".lock",
+];
+const DENY_PREFIX: &[&str] = &[".review-draft-", ".mesa-free-staging-", ".tmp-"];
+
+pub fn deny_is_dir_name(lower: &str) -> bool {
+    matches!(
+        lower,
+        "node_modules" | ".git" | "cache" | "caches" | "session-env" | "shell-snapshots" | "file-history"
+            | ".cache" | "tmp" | "temp" | ".trash" | "crashpad" | "logs"
+    )
+}
+
+fn deny_reason(nome: &str, rel: &str, kind: &str) -> Option<String> {
+    let lower = nome.to_lowercase();
+    if deny_is_dir_name(&lower) {
+        return Some("caminho de trabalho/cache".to_string());
+    }
+    if DENY_NAMES.contains(&lower.as_str()) {
+        return Some("nome de credencial/cache".to_string());
+    }
+    for sufixo in DENY_SUFFIX {
+        if lower.ends_with(sufixo) {
+            return Some(format!("extensão proibida ({sufixo})"));
+        }
+    }
+    if rotacionado_log(&lower) {
+        return Some("log rotacionado".to_string());
+    }
+    for prefixo in DENY_PREFIX {
+        if lower.starts_with(prefixo) {
+            return Some("arquivo temporário".to_string());
+        }
+    }
+    if kind == "live" {
+        match rel.split('/').next() {
+            Some("electron") => return Some("cache do Electron".to_string()),
+            Some("claude-workspaces") => {
+                return Some("workspace efêmero do Claude (recriado a cada conversa)".to_string())
+            }
+            Some("opencode") => return Some("cópia do OpenCode da Mesa (o instalador refaz)".to_string()),
+            _ => {}
+        }
+    }
+    None
+}
+
+fn rotacionado_log(lower: &str) -> bool {
+    // /\.log\.\d+$/ fiel
+    let Some(pos) = lower.rfind(".log.") else {
+        return false;
+    };
+    let depois = &lower[pos + 5..];
+    !depois.is_empty() && depois.bytes().all(|b| b.is_ascii_digit())
+}
+
+pub fn runtime_exclusion(rel: &str, kind: &str) -> Option<String> {
+    let Some(norm) = crate::zipmin::safe_rel_path(rel) else {
+        return Some("caminho inválido".to_string());
+    };
+    let partes: Vec<&str> = norm.split('/').collect();
+    if kind == "live" && partes.len() > 1 && matches!(partes[0], "electron" | "claude-workspaces" | "opencode") {
+        return Some(match partes[0] {
+            "electron" => "cache do Electron".to_string(),
+            "opencode" => "cópia do OpenCode da Mesa".to_string(),
+            _ => "workspace efêmero do Claude".to_string(),
+        });
+    }
+    for parte in &partes {
+        if kind == "live" && *parte == ".backup" {
+            return Some("estado interno do backup (staging/diário)".to_string());
+        }
+        if deny_is_dir_name(&parte.to_lowercase()) {
+            return Some(format!("diretório excluído ({parte})"));
+        }
+    }
+    for (i, parte) in partes.iter().enumerate() {
+        if let Some(motivo) = deny_reason(parte, &norm, kind) {
+            let _ = i;
+            return Some(motivo);
+        }
+    }
+    None
+}
+
+pub fn eh_binario_rel(rel: &str) -> bool {
+    let lower = rel.rsplit('.').next().unwrap_or("").to_lowercase();
+    matches!(
+        lower.as_str(),
+        "pdf" | "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "tif" | "tiff" | "svg" | "svgz" | "zip"
+            | "xopp" | "mp3" | "mp4" | "wav" | "m4a" | "ogg" | "epub" | "doc" | "docx" | "ppt" | "pptx" | "xls"
+            | "xlsx"
+    )
+}
+
+// --- listagem, verificação, poda (backup-snapshot fiel) ---
+
+pub fn listar_versoes(raiz: &Path) -> Vec<Value> {
+    let raiz_versoes = snapshots_root(raiz);
+    if !raiz_versoes.is_dir() {
+        return Vec::new();
+    }
+    let mut saida: Vec<Value> = Vec::new();
+    let Ok(leituras) = fs::read_dir(&raiz_versoes) else {
+        return Vec::new();
+    };
+    for entrada in leituras.flatten() {
+        let nome = entrada.file_name().to_string_lossy().into_owned();
+        if !eh_id_versao(&nome) {
+            continue;
+        }
+        let dir = entrada.path();
+        let Ok(meta) = fs::metadata(&dir) else { continue };
+        if !meta.is_dir() {
+            continue;
+        }
+        let manifesto = ler_manifesto(&dir);
+        let criado = manifesto
+            .as_ref()
+            .and_then(|m| m.get("created").and_then(Value::as_str).map(str::to_string))
+            .unwrap_or_else(|| {
+                let millis = meta
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                    .map(|d| d.as_millis() as u64)
+                    .unwrap_or(0);
+                texto_iso_de_millis(millis)
+            });
+        let contagens = manifesto.as_ref().and_then(|m| m.get("counts"));
+        let politica = manifesto.as_ref().and_then(|m| m.get("policy"));
+        saida.push(json!({
+            "snapshotId": nome,
+            "path": dir.to_string_lossy(),
+            "created": criado,
+            "reason": manifesto.as_ref().and_then(|m| m.get("reason").and_then(Value::as_str)).unwrap_or("desconhecido"),
+            "label": manifesto.as_ref().and_then(|m| m.get("label").and_then(Value::as_str)).unwrap_or(""),
+            "valid": manifesto.is_some(),
+            "entries": contagens.and_then(|c| c.get("entries").and_then(Value::as_u64)).unwrap_or(0),
+            "bytes": contagens.and_then(|c| c.get("bytes").and_then(Value::as_u64)).unwrap_or(0),
+            "excluded": contagens.and_then(|c| c.get("excluded").and_then(Value::as_u64)).unwrap_or(0),
+            "binaries": politica.and_then(|p| p.get("binaries").and_then(Value::as_str)).unwrap_or(""),
+        }));
+    }
+    saida.sort_by(|a, b| {
+        let ida = a.get("snapshotId").and_then(Value::as_str).unwrap_or("");
+        let idb = b.get("snapshotId").and_then(Value::as_str).unwrap_or("");
+        idb.cmp(ida)
+    });
+    saida
+}
+
+pub struct RelatorioVerificacao {
+    pub okay: bool,
+    pub erros: Vec<String>,
+    pub faltando: Vec<String>,
+    pub divergente: Vec<Value>,
+    pub extras: Vec<String>,
+    pub conferidos: u64,
+    pub bytes: u64,
+}
+
+/// `verifySnapshot` fiel, sem strict: devolve o relatório.
+pub fn conferir_versao(dir_versao: &Path) -> RelatorioVerificacao {
+    let Some(manifesto) = ler_manifesto(dir_versao) else {
+        let nome = dir_versao
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        return RelatorioVerificacao {
+            okay: false,
+            erros: vec![format!("versão sem manifesto legível: {nome}")],
+            faltando: Vec::new(),
+            divergente: Vec::new(),
+            extras: Vec::new(),
+            conferidos: 0,
+            bytes: 0,
+        };
+    };
+    let data_dir = dir_versao.join("data");
+    let mut faltando: Vec<String> = Vec::new();
+    let mut divergente: Vec<Value> = Vec::new();
+    let mut conferidos: u64 = 0;
+    let mut bytes: u64 = 0;
+    let mut esperados: HashSet<String> = HashSet::new();
+    let entradas = manifesto.get("entries").and_then(Value::as_array).cloned().unwrap_or_default();
+    for entrada in &entradas {
+        if entrada.get("stored").and_then(Value::as_bool) == Some(false) {
+            continue;
+        }
+        let Some(rel) = entrada.get("path").and_then(Value::as_str) else {
+            continue;
+        };
+        esperados.insert(rel.to_string());
+        let Ok(abs) = crate::zipmin::join_under(&data_dir, rel) else {
+            faltando.push(rel.to_string());
+            continue;
+        };
+        if !abs.is_file() {
+            faltando.push(rel.to_string());
+            continue;
+        }
+        match crate::zipmin::hash_arquivo(&abs) {
+            Ok((sha, tamanho)) => {
+                let esperado_sha = entrada.get("sha256").and_then(Value::as_str).unwrap_or("");
+                let esperado_bytes = entrada.get("bytes").and_then(Value::as_u64).unwrap_or(0);
+                if sha != esperado_sha || tamanho != esperado_bytes {
+                    divergente.push(json!({"path": rel, "expected": esperado_sha, "got": sha}));
+                } else {
+                    conferidos += 1;
+                    bytes += tamanho;
+                }
+            }
+            Err(_) => faltando.push(format!("{rel} (ilegível)")),
+        }
+    }
+    let mut extras: Vec<String> = Vec::new();
+    fn coletar_extras(dir: &Path, rel: &str, esperados: &HashSet<String>, extras: &mut Vec<String>) {
+        let Ok(leituras) = fs::read_dir(dir) else { return };
+        for entrada in leituras.flatten() {
+            let nome = entrada.file_name().to_string_lossy().into_owned();
+            let filho = if rel.is_empty() { nome.clone() } else { format!("{rel}/{nome}") };
+            let tipo = entrada.file_type().ok();
+            if tipo.is_some_and(|t| t.is_dir()) {
+                coletar_extras(&entrada.path(), &filho, esperados, extras);
+            } else if !esperados.contains(&filho) {
+                extras.push(filho);
+            }
+        }
+    }
+    if data_dir.is_dir() {
+        coletar_extras(&data_dir, "", &esperados, &mut extras);
+    }
+    let mut erros: Vec<String> = Vec::new();
+    if !faltando.is_empty() {
+        erros.push(format!("{} arquivo(s) faltando", faltando.len()));
+    }
+    if !divergente.is_empty() {
+        erros.push(format!("{} arquivo(s) com hash diferente", divergente.len()));
+    }
+    RelatorioVerificacao {
+        okay: erros.is_empty(),
+        erros,
+        faltando,
+        divergente,
+        extras,
+        conferidos,
+        bytes,
+    }
+}
+
+pub fn podar_versoes(raiz: &Path, keep: u64, proteger: &[String]) -> Vec<String> {
+    let todas = listar_versoes(raiz);
+    let mut protegidos: HashSet<String> = HashSet::new();
+    if keep > 0 {
+        for item in todas.iter().take(keep as usize) {
+            if let Some(id) = item.get("snapshotId").and_then(Value::as_str) {
+                protegidos.insert(id.to_string());
+            }
+        }
+    }
+    for id in proteger {
+        protegidos.insert(id.clone());
+    }
+    let mut removidas: Vec<String> = Vec::new();
+    for item in &todas {
+        let Some(id) = item.get("snapshotId").and_then(Value::as_str) else {
+            continue;
+        };
+        if protegidos.contains(id) {
+            continue;
+        }
+        if let Some(caminho) = item.get("path").and_then(Value::as_str) {
+            let destino = PathBuf::from(caminho);
+            // Confina: só remove dentro de `<raiz>/snapshots/<id válido>`.
+            if let Ok(esperado) = dir_versao(raiz, id) {
+                if realpath_tolerante(&destino) == realpath_tolerante(&esperado) {
+                    let _ = fs::remove_dir_all(&destino);
+                }
+            }
+        }
+        removidas.push(id.to_string());
+    }
+    removidas
+}
+
+/// Atividade persistida mais recente (latestActivity fiel).
+pub fn atividade_recente(runtime: &Path, ignorar: &Path) -> u64 {
+    let ignorar_real = if ignorar.as_os_str().is_empty() {
+        PathBuf::new()
+    } else {
+        realpath_tolerante(ignorar)
+    };
+    let mut mais_novo: u64 = 0;
+    fn caminhar(dir: &Path, runtime: &Path, ignorar: &Path, mais_novo: &mut u64) {
+        let Ok(leituras) = fs::read_dir(dir) else { return };
+        for entrada in leituras.flatten() {
+            let filho = entrada.path();
+            if !ignorar.as_os_str().is_empty() {
+                let filho_real = realpath_tolerante(&filho);
+                if filho_real == *ignorar || filho_real.starts_with(ignorar) {
+                    continue;
+                }
+            }
+            let Ok(tipo) = entrada.file_type() else { continue };
+            if tipo.is_symlink() {
+                continue;
+            }
+            let Ok(rel) = filho.strip_prefix(runtime) else { continue };
+            let rel_texto = rel
+                .components()
+                .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join("/");
+            if runtime_exclusion(&rel_texto, "live").is_some()
+                || matches!(rel_texto.split('/').next(), Some("study-search" | ".study-index"))
+            {
+                continue;
+            }
+            if rel_texto.rsplit('/').next() == Some("study-stats.json") {
+                if let Some(stats) = ler_json_tolerante(&filho, 4 * 1024 * 1024) {
+                    if let Some(ativo) = stats
+                        .get("meta")
+                        .and_then(|m| m.get("activeAt"))
+                        .and_then(Value::as_u64)
+                    {
+                        if ativo > *mais_novo {
+                            *mais_novo = ativo;
+                        }
+                    }
+                }
+                continue;
+            }
+            if tipo.is_dir() {
+                if matches!(entrada.file_name().to_string_lossy().as_ref(), "electron" | "node_modules" | ".git" | ".backup") {
+                    continue;
+                }
+                caminhar(&filho, runtime, ignorar, mais_novo);
+                continue;
+            }
+            if let Ok(meta) = fs::metadata(&filho) {
+                if let Ok(modificado) = meta.modified() {
+                    if let Ok(d) = modificado.duration_since(UNIX_EPOCH) {
+                        let ms = d.as_millis() as u64;
+                        if ms > *mais_novo {
+                            *mais_novo = ms;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    caminhar(runtime, runtime, &ignorar_real, &mut mais_novo);
+    mais_novo
+}
+
+// --- comandos Tauri (B.11 R3) ---
+
+#[tauri::command]
+pub fn casca_copia_listar(destino: String) -> Result<Value, String> {
+    let destino_caminho = caminho_absoluto_texto(&destino, "destino")?;
+    Ok(json!(listar_versoes(&destino_caminho)))
+}
+
+#[tauri::command]
+pub fn casca_copia_conferir(destino: String, versao_id: String) -> Result<Value, String> {
+    let destino_caminho = caminho_absoluto_texto(&destino, "destino")?;
+    if !eh_id_versao(&versao_id) {
+        return Err(format!("versão inválida: {versao_id}"));
+    }
+    let dir = dir_versao(&destino_caminho, &versao_id)?;
+    if !dir.exists() {
+        return Err(format!("versão não encontrada: {versao_id}"));
+    }
+    let relatorio = conferir_versao(&dir);
+    Ok(json!({
+        "okay": relatorio.okay,
+        "errors": relatorio.erros,
+        "missing": relatorio.faltando,
+        "divergent": relatorio.divergente,
+        "extras": relatorio.extras,
+        "checked": relatorio.conferidos,
+        "bytes": relatorio.bytes,
+    }))
+}
+
+#[tauri::command]
+pub fn casca_copia_podar(
+    destino: String,
+    manter: u64,
+    proteger: Vec<String>,
+) -> Result<Value, String> {
+    let destino_caminho = caminho_absoluto_texto(&destino, "destino")?;
+    let validos: Vec<String> = proteger
+        .into_iter()
+        .filter(|id| eh_id_versao(id))
+        .collect();
+    let removidas = podar_versoes(&destino_caminho, manter, &validos);
+    Ok(json!({"removed": removidas}))
+}
+
+#[tauri::command]
+pub fn casca_copia_atividade(runtime: String) -> Result<u64, String> {
+    let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
+    let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
+    Ok(atividade_recente(&runtime_real, Path::new("")))
+}
+
+// --- destino/git guardados, status e config do backup (B.11 R3) ---
+
+/// `looksLikeAppRepo` fiel: o destino sobrepondo o app (ou um probe dele)
+/// devolve o probe real que colidiu.
+/// Raízes do app para as guardas: as passadas pelo renderer ou, sem elas,
+/// os ancestrais do executável (o renderer não conhece o caminho do exe).
+pub fn raizes_app_efetivas(raizes_app: &[String]) -> Vec<String> {
+    let dadas: Vec<String> = raizes_app
+        .iter()
+        .filter(|r| !r.trim().is_empty())
+        .cloned()
+        .collect();
+    if !dadas.is_empty() {
+        return dadas;
+    }
+    let mut saida: Vec<String> = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        let mut atual = exe.parent().map(Path::to_path_buf);
+        for _ in 0..6 {
+            match atual {
+                Some(dir) => {
+                    saida.push(dir.to_string_lossy().into_owned());
+                    atual = dir.parent().map(Path::to_path_buf);
+                }
+                None => break,
+            }
+        }
+    }
+    saida
+}
+
+pub fn parece_repo_app(destino: &Path, raizes_app: &[String]) -> Option<String> {
+    let dest_real = realpath_tolerante(destino);
+    let efetivas = raizes_app_efetivas(raizes_app);
+    for raiz in &efetivas {
+        if raiz.trim().is_empty() {
+            continue;
+        }
+        let abs = realpath_tolerante(Path::new(raiz));
+        for probe in [abs.clone(), abs.join("desk")] {
+            let real = realpath_tolerante(&probe);
+            if dest_real == real
+                || dest_real.starts_with(&real)
+                || real.starts_with(&dest_real)
+            {
+                return Some(real.to_string_lossy().into_owned());
+            }
+        }
+    }
+    None
+}
+
+#[tauri::command]
+pub fn casca_copia_guardar_destino(
+    runtime: String,
+    alvo: String,
+    raizes_app: Vec<String>,
+) -> Result<String, String> {
+    if alvo.trim().is_empty() {
+        return Err("Escolha a pasta de backup.".to_string());
+    }
+    let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
+    let alvo_caminho = caminho_absoluto_texto(&alvo, "destino")?;
+    let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
+    if relacao_caminho(&alvo_caminho, &runtime_real).sobrepoe {
+        return Err(TEXTO_DESTINO_RUNTIME.to_string());
+    }
+    for raiz in &raizes_app_efetivas(&raizes_app) {
+        if !raiz.trim().is_empty() && relacao_caminho(&alvo_caminho, Path::new(raiz)).sobrepoe {
+            return Err("Escolha uma pasta fora do repositório do aplicativo para o backup.".to_string());
+        }
+    }
+    Ok(alvo_caminho.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub fn casca_copia_guardar_git(
+    runtime: String,
+    alvo: String,
+    destino_versoes: String,
+    raizes_app: Vec<String>,
+) -> Result<String, String> {
+    if alvo.trim().is_empty() {
+        return Err("Escolha a pasta do repositório de backup.".to_string());
+    }
+    let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
+    let alvo_caminho = caminho_absoluto_texto(&alvo, "repositório git")?;
+    let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
+    if let Some(clash) = parece_repo_app(&alvo_caminho, &raizes_app) {
+        return Err(format!("A pasta do Git não pode ficar dentro do aplicativo ({clash})."));
+    }
+    if relacao_caminho(&alvo_caminho, &runtime_real).sobrepoe {
+        return Err("A pasta do Git não pode ser o runtime nem estar dentro/ao redor dele.".to_string());
+    }
+    if !destino_versoes.trim().is_empty() {
+        let versoes = caminho_absoluto_texto(&destino_versoes, "destino")?;
+        let rel = relacao_caminho(&alvo_caminho, &versoes);
+        if rel.mesmo {
+            return Err("A pasta do Git não pode ser a mesma pasta das versões de backup.".to_string());
+        }
+        if rel.esquerda_em_direita {
+            return Err("A pasta do Git não pode ficar dentro da pasta das versões de backup.".to_string());
+        }
+        if rel.direita_em_esquerda
+            && rel.direita.parent().is_some_and(|pai| pai != rel.esquerda)
+        {
+            return Err("A pasta das versões precisa ser uma filha direta do repositório Git para ser preservada.".to_string());
+        }
+    }
+    Ok(alvo_caminho.to_string_lossy().into_owned())
+}
+
+fn texto_ou(valor: &Value, chave: &str) -> Value {
+    match valor.get(chave) {
+        Some(v @ Value::String(_)) => v.clone(),
+        _ => json!(""),
+    }
+}
+
+#[tauri::command]
+pub fn casca_copia_status_ler(destino: String) -> Result<Value, String> {
+    let destino_caminho = caminho_absoluto_texto(&destino, "destino")?;
+    let base = json!({
+        "available": false,
+        "lastBackupAt": "",
+        "lastSnapshotId": "",
+        "lastError": "",
+        "lastResult": Value::Null,
+        "auto": {"attemptedAt": "", "snapshotId": "", "error": ""},
+        "gitError": "",
+        "gitAt": "",
+    });
+    let Some(ledger) = ler_json_tolerante(&destino_caminho.join("ledger.json"), 4 * 1024 * 1024)
+    else {
+        return Ok(base);
+    };
+    if !ledger.is_object() {
+        return Ok(base);
+    }
+    let auto = match ledger.get("auto") {
+        Some(v @ Value::Object(_)) => v.clone(),
+        _ => base["auto"].clone(),
+    };
+    let ultimo = match ledger.get("lastResult") {
+        Some(v @ Value::Object(_)) => v.clone(),
+        _ => Value::Null,
+    };
+    Ok(json!({
+        "available": true,
+        "lastBackupAt": texto_ou(&ledger, "lastBackupAt"),
+        "lastSnapshotId": texto_ou(&ledger, "lastSnapshotId"),
+        "lastError": texto_ou(&ledger, "lastError"),
+        "lastResult": ultimo,
+        "auto": auto,
+        "gitError": texto_ou(&ledger, "gitError"),
+        "gitAt": texto_ou(&ledger, "gitAt"),
+    }))
+}
+
+#[tauri::command]
+pub fn casca_copia_status_gravar(destino: String, patch: Value) -> Result<Value, String> {
+    let destino_caminho = caminho_absoluto_texto(&destino, "destino")?;
+    if !patch.is_object() {
+        return Err(format!(
+            "patch do status inválido: recebido {}; esperado objeto JSON.",
+            if patch.is_null() { "null".to_string() } else { patch.to_string() }
+        ));
+    }
+    fs::create_dir_all(&destino_caminho)
+        .map_err(|e| format!("não foi possível criar {}: {e}", destino_caminho.display()))?;
+    let mut proximo = match ler_json_tolerante(&destino_caminho.join("ledger.json"), 4 * 1024 * 1024) {
+        Some(v @ Value::Object(_)) => v,
+        _ => json!({}),
+    };
+    if let (Some(obj), Some(patch_obj)) = (proximo.as_object_mut(), patch.as_object()) {
+        for (chave, valor) in patch_obj {
+            obj.insert(chave.clone(), valor.clone());
+        }
+    }
+    gravar_atomico(
+        &destino_caminho.join("ledger.json"),
+        &format!("{}\n", serde_json::to_string_pretty(&proximo).unwrap_or_default()),
+        4 * 1024 * 1024,
+    )?;
+    Ok(proximo)
+}
+
+#[tauri::command]
+pub fn casca_copia_config_ler(runtime: String) -> Result<Value, String> {
+    let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
+    let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
+    Ok(match ler_json_tolerante(&runtime_real.join("mesa-backup.json"), 1024 * 1024) {
+        Some(v @ Value::Object(_)) => v,
+        _ => json!({}),
+    })
+}
+
+#[tauri::command]
+pub fn casca_copia_config_gravar(runtime: String, texto: String) -> Result<Value, String> {
+    let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
+    let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
+    let valor: Value = serde_json::from_str(&texto).map_err(|e| {
+        format!("configuração do backup inválida: recebido texto não-JSON; esperado objeto JSON: {e}")
+    })?;
+    if !valor.is_object() {
+        return Err("configuração do backup inválida: recebido valor não-objeto; esperado objeto JSON.".to_string());
+    }
+    gravar_atomico(
+        &runtime_real.join("mesa-backup.json"),
+        &format!("{}\n", serde_json::to_string_pretty(&valor).unwrap_or_default()),
+        1024 * 1024,
+    )?;
+    Ok(valor)
+}
+
+
