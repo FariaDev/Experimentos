@@ -132,8 +132,9 @@ fn normalizar_imagens(bruto: &Value) -> Vec<Value> {
 }
 
 /// Fatos de PDF (o `normalizePdfFacts` fiel): caminhos absolutos curtos, sem
-/// repetir, até 4; nome e páginas são dicas de exibição.
-fn normalizar_pdfs(bruto: &Value) -> Vec<Value> {
+/// repetir, até 4; nome e páginas são dicas de exibição. O `authorize` do
+/// chat (R4, `chatpdf.rs`) reusando a mesma normalização.
+pub(crate) fn normalizar_pdfs(bruto: &Value) -> Vec<Value> {
     let lista = bruto.as_array().cloned().unwrap_or_default();
     let mut out: Vec<Value> = Vec::new();
     let mut vistos: HashSet<String> = HashSet::new();

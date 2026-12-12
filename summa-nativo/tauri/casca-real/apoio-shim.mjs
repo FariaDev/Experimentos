@@ -258,6 +258,7 @@ function partesDeImagem(payload) {
  *   turnoRevisavel?: () => boolean,
  *   lembrarTurnoAluno?: (conversaId: string, texto: string, revisavel: boolean) => void,
  *   recusaRodada?: () => string | Promise<string>,
+ *   autorizarPdfsChat?: (pdfs: any[]) => Promise<{pdfs: any[], ignorados: string[]}>,
  *   lerResume?: () => Promise<any>}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
  */
@@ -454,7 +455,18 @@ export function criarMetodosTutor(deps) {
         }
       }
       const contexto = blocoDeContexto(payload, contextosEnviados.get(serverId) || '');
-      const pdfs = blocoDePdfs(payload);
+      /* R4: os PDFs da bandeja passam pelo `authorizePdfs` fiel antes do
+         bloco — caminho não concedido nesta sessão recusa o envio (o
+         erro sobe), concedido sumido fica no log e sai do bloco. Sem a
+         dependência (harnesses antigos), o bloco vai como antes. */
+      let pdfs = '';
+      if (Array.isArray(payload?.pdfs) && payload.pdfs.length && typeof deps.autorizarPdfsChat === 'function') {
+        const autorizados = await deps.autorizarPdfsChat(payload.pdfs);
+        for (const ignorado of autorizados?.ignorados || []) registrarChamada('chatPdfAutorizar', String(ignorado));
+        pdfs = blocoDePdfs({pdfs: autorizados?.pdfs || []});
+      } else {
+        pdfs = blocoDePdfs(payload);
+      }
       const peca = blocoDePeca(payload);
       /** @type {string[]} */
       const mencoes = (Array.isArray(payload?.mentions) ? payload.mentions : [])
