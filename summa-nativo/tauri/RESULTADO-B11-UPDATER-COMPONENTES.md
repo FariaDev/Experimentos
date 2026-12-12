@@ -1,5 +1,12 @@
 # RESULTADO B.11 — Atualizador: as linhas de `components` (D29)
 
+> **Repreparo 2 (12/12/2026):** este arquivo entrou por transplante dos 5 commits
+> da prep (`t3/b11-d29-rebase-prep` @ `fdcf676`, sobre a base antiga `caa6f4f`)
+> para a mainline `d6a2642`, sem mudar nenhuma caixa do PARIDADE nem o
+> comportamento da fatia. Mapa, conflitos e números reais do repreparo em
+> `RESULTADO-B11-D29-REPREP2.md`; os números de suíte citados abaixo são os da
+> base da prep.
+
 Fatia do atualizador (D29 do Duet, inventário R12-followup): o stub provisório
 do `desk.components` sai do estado "só a forma" e ganha produtor real no
 porte Tauri, espelho 1:1 do host fiel 1.5.3 — mesmos fatos, mesmo formato

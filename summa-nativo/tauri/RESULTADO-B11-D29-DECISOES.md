@@ -1,5 +1,12 @@
 # RESULTADO B.11 — Decisões do recheck D29 (R1 retry, R2 plist binário, R3 dedup)
 
+> **Repreparo 2 (12/12/2026):** este arquivo entrou por transplante dos 5 commits
+> da prep (`t3/b11-d29-rebase-prep` @ `fdcf676`, sobre a base antiga `caa6f4f`)
+> para a mainline `d6a2642`, sem mudar nenhuma caixa do PARIDADE nem o
+> comportamento da fatia. Mapa, conflitos e números reais do repreparo em
+> `RESULTADO-B11-D29-REPREP2.md`; os números de suíte citados abaixo são os da
+> base da prep.
+
 Implementação das três DECISÃOs registradas no recheck D29
 (`RESULTADO-B11-D29-RECHECK.md`, R1–R3), item a item contra a fiel 1.5.3 em
 `/tmp/summa-nativo-ref` (somente leitura) e contra o porte em

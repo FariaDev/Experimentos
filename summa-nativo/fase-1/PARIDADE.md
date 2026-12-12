@@ -667,6 +667,13 @@ resto 58).
   477/477, fidelidade 673, cargo 139+1. Endpoint/chave/default-on seguem com
   o Lucas (D29.7) e o par visual do Sobre é da verificação — por isso o item
   fica `[~]`.
+- Nota 2026-12-12 (repreparo 2 da D29 — `RESULTADO-B11-D29-REPREP2.md`; caixa
+  segue `[~]`, nenhum flip): os 5 commits da fatia (atualizador, recheck e
+  decisões R1–R3) foram transplantados da prep sobre a mainline `d6a2642` —
+  união base+fatia no `shim-boot`/`casca.html` (regenerado pelo gerador) e o
+  teste R12 do `components` alinhado ao produtor real. Suíte do repreparo:
+  npm 610/610, fidelidade 673, check 253; cargo com pendência declarada no
+  RESULTADO do repreparo (a prova é a suíte do merge).
 
 ## Decisões de diferença (preencher ao usar)
 

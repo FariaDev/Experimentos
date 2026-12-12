@@ -1,5 +1,12 @@
 # RESULTADO B.11 — Recheck da D29 (componentes reais do Sobre/atualizador)
 
+> **Repreparo 2 (12/12/2026):** este arquivo entrou por transplante dos 5 commits
+> da prep (`t3/b11-d29-rebase-prep` @ `fdcf676`, sobre a base antiga `caa6f4f`)
+> para a mainline `d6a2642`, sem mudar nenhuma caixa do PARIDADE nem o
+> comportamento da fatia. Mapa, conflitos e números reais do repreparo em
+> `RESULTADO-B11-D29-REPREP2.md`; os números de suíte citados abaixo são os da
+> base da prep.
+
 Recheck de código e teste da fatia D29 (`RESULTADO-B11-UPDATER-COMPONENTES.md`,
 DECISÃOs D29.1–D29.8), item a item contra a fiel 1.5.3 em
 `/tmp/summa-nativo-ref` (somente leitura) e contra o porte em
