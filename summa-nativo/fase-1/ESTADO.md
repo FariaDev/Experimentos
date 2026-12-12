@@ -2528,3 +2528,22 @@ da árvore mesclada e a contagem mecânica:
   worktree já mesclada do followup-prep (branch preservada),
   tudo registrado acima. CI deste push: a confirmar (run a
   registrar no commit seguinte, como no fechamento S1).
+- CI do fechamento do followup: run `49041185222` (head
+  `6ad2e24`) terminal success nos 3 jobs (macOS/Windows/Linux),
+  `ALL PROOFS CHECK` ×3 conferido nos logs. Merge
+  capturas-followup fechado por completo.
+- Fatias reprep2 entregues e revisadas, aguardando merge em
+  ordem: GGB-04 `097a5af` (typenote: transplante limpo, pronto),
+  GGB-03 `7dd5083` (uniões conferidas; 3 DECISÃOs herdadas
+  seguem para o Duet), Menus P2 `32eae60`, Ambitus `2f1cf89`
+  (cargo real 194/0/1), P2-fixes `e928224` (cargo pendente
+  declarado), D29 `6f2155f` (npm 610/610, cargo pendente
+  declarado), Editor P1 `259c760` (npm 601/602 com a falha
+  `casca-b11-r1-resume` discriminada como flaky pré-existente
+  da base — isolado 4/4, ESTADO:1952-1960; cargo pendente
+  declarado), Docs `4bdb5c8` (só documentos), GeoGebra pixels
+  `2ec5edd` (evidência transplantada). Em transplante como
+  subagentes: Capturas-editor (cargo em curso, continuação
+  para fechar o RESULTADO), Capturas-porte, Capturas-pendentes
+  e Biblioteca reprep2. D23 capturas (herdado) produzindo os
+  PNGs do porte em `t3-6a5f00c1`.
