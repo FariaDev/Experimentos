@@ -199,7 +199,9 @@ test('R2: window.desk.libraryChatOpen inválido/desconhecido rejeita; sem tutor,
   await assert.rejects(desk.libraryChatOpen('não-é-id'), /Sessão inválida/);
   await assert.rejects(desk.libraryChatOpen(`chat-${'b'.repeat(32)}`), /não está mais disponível/);
   const linhas = await desk.libraryChats();
-  await assert.rejects(desk.libraryChatOpen(linhas[0].id), /não encontrada/);
+  /* Sem tutor (followup R12/S1, DECISÃO D21): abrir propaga a recusa fiel
+     do `openSession` desligado em vez do `não encontrada` do wrapper. */
+  await assert.rejects(desk.libraryChatOpen(linhas[0].id), /O OpenCode não está instalado\./);
 });
 
 /* ---- O bloco clássico EMBUTIDO no casca.html (o que o WKWebView roda) ----

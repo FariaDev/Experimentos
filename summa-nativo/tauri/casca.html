@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0RBRtBuQdIHo2K9cq2b1ESnw0Qx47q2LN2jS0L2AAhM=' 'wasm-unsafe-eval' 'sha256-0RBRtBuQdIHo2K9cq2b1ESnw0Qx47q2LN2jS0L2AAhM=' 'sha256-0RBRtBuQdIHo2K9cq2b1ESnw0Qx47q2LN2jS0L2AAhM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NL3/9iUQGccGBc3NLgfcfN+pbRKl6i1//Y+Aar0dER4=' 'wasm-unsafe-eval' 'sha256-NL3/9iUQGccGBc3NLgfcfN+pbRKl6i1//Y+Aar0dER4=' 'sha256-NL3/9iUQGccGBc3NLgfcfN+pbRKl6i1//Y+Aar0dER4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -15541,7 +15541,12 @@ function criarLateral(deps) {
 
   const metodos = {
     sidechatOpen: async (input = {}) => {
-      if (!deps.tutorLigado()) return deps.stubNomeado('sidechatOpen')(input);
+      /* Desligado (S1, DECISÃO D21): o painel abre vazio e logado; o payload
+         local fiel (descritor do store) fica para a fatia do lateral desligado. */
+      if (!deps.tutorLigado()) {
+        deps.registrarChamada('sidechatOpen', 'tutor desligado: painel vazio');
+        return {};
+      }
       if (!ehObjetoLateral(input)) throw Error('Pedido inválido.');
       if (input.fresh !== undefined && typeof input.fresh !== 'boolean') throw Error('Pedido inválido.');
       refsLimpasLateral(input.refs, t);
@@ -15579,7 +15584,10 @@ function criarLateral(deps) {
       return payloadPara(await resolverEntrada(input));
     },
     sidechatPrompt: async (input = {}) => {
-      if (!deps.tutorLigado()) return deps.stubNomeado('sidechatPrompt')(input);
+      if (!deps.tutorLigado()) {
+        deps.registrarChamada('sidechatPrompt', 'tutor desligado');
+        return {sent: false, retryable: true, error: TEXTO_OPENCODE_AUSENTE};
+      }
       const entrada = await resolverEntrada(input);
       const recusa = typeof deps.recusaRodada === 'function' ? await deps.recusaRodada() : null;
       if (recusa) return {sent: false, retryable: false, error: recusa};
@@ -17121,6 +17129,14 @@ async function montarInstrucoesTutor(fatos) {
    para ele caber no teto de linhas. Funções de fiação: quem chama entra
    por parâmetro. */
 
+/* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha os
+   textos catalogados fiéis que o host da 1.5.3 lança quando o programa não
+   sobe (`err.opencode.notFound` / `err.opencode.recordMissing` do pt-BR) —
+   a coluna e o toast mostram a mensagem nomeada, nunca o TypeError cru de
+   `result.models` que o voo do connect fazia com o `undefined` do stub. */
+const TEXTO_OPENCODE_AUSENTE = 'O OpenCode não está instalado.';
+const TEXTO_SEM_REGISTRO_SESSAO = 'O registro desta sessão está indisponível. O arquivo foi preservado; comece outra sessão.';
+
 /**
  * Ponte do contrato de medição: as marcas `summa:*` do renderer real
  * (`startup-marks.mjs`) viram `primeira_pintura` / `primeira_pagina_pdf`
@@ -17649,19 +17665,28 @@ function criarMetodosTutor(deps) {
 
   return {
     connect: async () => {
-      if (!tutorLigado()) return stubNomeado('connect')();
+      if (!tutorLigado()) {
+        registrarChamada('connect', 'tutor desligado');
+        throw new Error(TEXTO_OPENCODE_AUSENTE);
+      }
       registrarReal('connect', 'fake local B.8 (sessão/modelos/medidor pelo HTTP do fake)');
       await garantirTutor();
       registrarReal('onEvent', 'ouvintes do turno sobre o SSE do fake');
       return cargaDaSessao();
     },
     connectCancel: async () => {
-      if (!tutorLigado()) return stubNomeado('connectCancel')();
+      if (!tutorLigado()) {
+        registrarChamada('connectCancel', 'tutor desligado; sem tentativa em voo');
+        return false;
+      }
       registrarReal('connectCancel', 'sem subida em voo para cancelar no fake B.3');
       return true;
     },
     prompt: async (/** @type {any} */ payload) => {
-      if (!tutorLigado()) return stubNomeado('prompt')(payload);
+      if (!tutorLigado()) {
+        registrarChamada('prompt', 'tutor desligado');
+        return {sent: false, retryable: true, error: TEXTO_OPENCODE_AUSENTE};
+      }
       /* DECISÃO B.11 nº 28: espelho do `pi-prompt` fiel
          (`tutor-prompt-host.cjs`) — rodada travada recusa com o texto
          `exam.round.noHints` antes de qualquer contato com o tutor. */
@@ -17776,13 +17801,18 @@ function criarMetodosTutor(deps) {
     },
     /** Sessões da conversa: biblioteca, nova conversa e retomada (B.3 nº 7). */
     conversations: async () => {
-      if (!tutorLigado()) return stubNomeado('conversations')();
-      registrarReal('conversations', 'biblioteca da loja de sessões da casca');
+      /* Desligado, a lista fiel (`conversation-list`) é a loja local da matéria:
+         sem servidor, lê o mesmo `tutor-sessoes.json` — vazio é lista vazia. */
+      if (!tutorLigado()) registrarReal('conversations', 'tutor desligado: lista local fiel');
+      else registrarReal('conversations', 'biblioteca da loja de sessões da casca');
       const loja = await lerLojaSessoes();
       return loja.sessions.map(descritorPublico);
     },
     newSession: async (/** @type {any} */ opcoes) => {
-      if (!tutorLigado()) return stubNomeado('newSession')(opcoes);
+      if (!tutorLigado()) {
+        registrarChamada('newSession', 'tutor desligado');
+        throw new Error(TEXTO_OPENCODE_AUSENTE);
+      }
       registrarReal('newSession', 'sessão nova na loja + POST /api/session do fake');
       await garantirTutor();
       const loja = await lerLojaSessoes();
@@ -17831,7 +17861,10 @@ function criarMetodosTutor(deps) {
       };
     },
     openSession: async (/** @type {any} */ arquivo) => {
-      if (!tutorLigado()) return stubNomeado('openSession')(arquivo);
+      if (!tutorLigado()) {
+        registrarChamada('openSession', 'tutor desligado');
+        throw new Error(TEXTO_OPENCODE_AUSENTE);
+      }
       registrarReal('openSession', 'retomada: troca a sessão corrente e relê o histórico do servidor');
       await garantirTutor();
       const loja = await lerLojaSessoes();
@@ -17853,7 +17886,10 @@ function criarMetodosTutor(deps) {
       };
     },
     exportChat: async () => {
-      if (!tutorLigado()) return stubNomeado('exportChat')();
+      if (!tutorLigado()) {
+        registrarChamada('exportChat', 'tutor desligado; sem registro local de conversa no porte');
+        throw new Error(TEXTO_SEM_REGISTRO_SESSAO);
+      }
       registrarReal('exportChat', 'conversa exportada pelo diálogo de salvar (casca_exportar_chat)');
       const rotulos = rotulosDeExportacao(typeof deps.idiomaUi === 'function' ? deps.idiomaUi() : 'pt-BR');
       /* Sem sessão corrente não há registro para exportar — o erro fiel
@@ -20837,33 +20873,9 @@ async function executarPedidoMesa(pedido) {
     /* DECISÃO B.11 nº 10 (fatia 12): parser do `.xopp` + lista branca do
        fundo em caderno-shim; gzip/stat/exportação nos comandos Rust. A
        lista conhecida é a mesma do `mtimeXopp` (autorizados na UI). */
-    const idioma12 = String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR';
-    const conhecidosCanonicos = new Set();
-    for (const conhecido of conjuntoXopp.autorizados()) {
-      conhecidosCanonicos.add((await caminhoRealExecutor(conhecido)) || conhecido);
-    }
     const lido = await lerPaginaCaderno(
       {caminho: plano.path, pagina: plano.page},
-      {
-        conhecidos: () => [...conhecidosCanonicos],
-        realpath: caminhoRealExecutor,
-        lerBytes: async (file) => bytesB64Executor(await invoke('ler_xopp', {caminho: file})),
-        gunzip: descomprimirGzipCaderno,
-        statArquivo: statExecutor12,
-        arquivoExiste: async (p) => (await statExecutor12(p)) !== null,
-        pdfAuthorize: pdfAutorizarExecutor12,
-        exportarPagina: async ({xml, file, pagina, anexos}) => {
-          const png = await invoke('casca_caderno_exportar', {
-            xml, pagina,
-            xournalPath: await xournalPathExecutor12(),
-            anexos: anexos.map((a) => ({de: a.source, para: a.filename})),
-            nomeBase: String(file).split('/').pop() || 'caderno.xopp',
-            idioma: idioma12,
-          });
-          return String(png || '');
-        },
-        idioma: () => idioma12,
-      },
+      await montarDepsCaderno(),
     );
     return {read: true, ...lido};
   }
@@ -20910,6 +20922,48 @@ function bytesB64Executor(b64) {
   const bytes = new Uint8Array(binario.length);
   for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
   return bytes;
+}
+
+/**
+ * As dependências do `lerPaginaCaderno` (followup R12, DECISÃO D22): uma só
+ * montagem para o executor do notebook e para o `desk.readNotebookPage` —
+ * lista conhecida canonizada, bytes/stat pelos comandos Rust, exportação
+ * da página pelo conversor de caderno.
+ * @returns {Promise<any>} deps do parser de caderno
+ */
+async function montarDepsCaderno() {
+  const idioma12 = String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR';
+  const conhecidosCanonicos = new Set();
+  for (const conhecido of conjuntoXopp.autorizados()) {
+    conhecidosCanonicos.add((await caminhoRealExecutor(conhecido)) || conhecido);
+  }
+  return {
+    conhecidos: () => [...conhecidosCanonicos],
+    realpath: caminhoRealExecutor,
+    lerBytes: async (/** @type {string} */ file) => bytesB64Executor(await invoke('ler_xopp', {caminho: file})),
+    gunzip: descomprimirGzipCaderno,
+    statArquivo: statExecutor12,
+    arquivoExiste: async (/** @type {string} */ p) => (await statExecutor12(p)) !== null,
+    pdfAuthorize: pdfAutorizarExecutor12,
+    exportarPagina: async (/** @type {any} */ pedido) => exportarPaginaCaderno12(pedido, idioma12),
+    idioma: () => idioma12,
+  };
+}
+
+/**
+ * @param {any} pedido página a exportar ({xml, file, pagina, anexos})
+ * @param {string} idioma12 idioma do conversor
+ * @returns {Promise<string>} PNG em base64
+ */
+async function exportarPaginaCaderno12(pedido, idioma12) {
+  const png = await invoke('casca_caderno_exportar', {
+    xml: pedido.xml, pagina: pedido.pagina,
+    xournalPath: await xournalPathExecutor12(),
+    anexos: pedido.anexos.map((/** @type {any} */ a) => ({de: a.source, para: a.filename})),
+    nomeBase: String(pedido.file).split('/').pop() || 'caderno.xopp',
+    idioma: idioma12,
+  });
+  return String(png || '');
 }
 
 /**
@@ -21525,6 +21579,11 @@ const markerizarHistorico = criarMarkerizadorHistorico({
   registrarChamada,
 });
 
+/** Snapshot fiel do telefone com o fluxo desligado (DECISÃO D23). */
+function snapshotPhoneDesligado() {
+  return {state: 'off', count: 0, seen: false, url: '', address: '', candidates: [], qr: null};
+}
+
 const deskReal = {
   initialLanguage: idioma,
   tempoEnabled: false,
@@ -21671,7 +21730,10 @@ const deskReal = {
     };
   },
   settings: async (/** @type {any} */ change) => {
-    if (!tutorLigado()) return {};
+    if (!tutorLigado()) {
+      registrarChamada('settings', 'tutor desligado');
+      throw new Error(TEXTO_OPENCODE_AUSENTE);
+    }
     registrarReal('settings', change && Object.keys(change).length ? Object.keys(change) : '(refresh)');
     await garantirTutor();
     await tutorHttp('POST', '/api/session', {id: sessaoAtualVar.id}).catch(() => null);
@@ -21811,8 +21873,35 @@ const deskReal = {
     registrarReal('attachChatPDF', `${concedido?.path || caminho} (${paginas} páginas)`);
     return {name: concedido?.name || nome, path: concedido?.path || caminho, pages: paginas};
   },
-  ambitusInkStatus: async () => ({enabled: false}),
-  ambitusInkSet: async () => ({enabled: false}),
+  ambitusInkStatus: async () => {
+    registrarChamada('ambitusInkStatus', 'ponte Ambitus fora do porte (DECISÃO D27); desligado fiel');
+    return {enabled: false, reason: null};
+  },
+  ambitusInkSet: async (/** @type {any} */ payload) => {
+    if (typeof payload?.on !== 'boolean') {
+      throw new Error(`ambitus-ink-set: recebido ${String(JSON.stringify(payload)).slice(0, 80)}; esperado {on: boolean}`);
+    }
+    if (payload.on) {
+      registrarChamada('ambitusInkSet', 'ponte Ambitus fora do porte (DECISÃO D27): sem modelo de tinta');
+      return {ok: false, reason: 'no-model'};
+    }
+    estadoEmMemoria.inkReading = false;
+    registrarReal('ambitusInkSet', 'desligado gravado (estado fiel)');
+    return {ok: true};
+  },
+  readNotebookPage: async (/** @type {any} */ payload) => {
+    /* DECISÃO D22: o mesmo contrato do host fiel (`notebook-page-read`):
+       valida a forma, lê a página autorizada pelo parser já portado e
+       devolve só `{image}` — o chamador é o composer do caderno. */
+    const caminho = typeof payload?.caminho === 'string' ? payload.caminho : '';
+    const pagina = Number(payload?.pagina);
+    if (!caminho || !Number.isInteger(pagina) || pagina < 1) {
+      throw new Error(`notebook-page-read: recebido ${String(JSON.stringify(payload)).slice(0, 80)}; esperado {caminho: string, pagina: número inteiro ≥ 1}`);
+    }
+    const lido = await lerPaginaCaderno({caminho, pagina}, await montarDepsCaderno());
+    registrarReal('readNotebookPage', `${caminho} p.${pagina}`);
+    return {image: typeof lido.image === 'string' ? lido.image : ''};
+  },
   tutorContract: async () => [],
   /* B.11 (B9#3): palpite síncrono do modo da barra própria; o Rust
      confirma com `casca_barra_modo` e o shim corrige se errou. */
@@ -21911,7 +22000,39 @@ const deskReal = {
     registrarReal('onCard', 'ouvindo (B.7)');
     return typeof fn === 'function' ? obterCartaoB7().assinarCartao(fn) : () => {};
   },
-  components: async () => ({}),
+  components: async () => {
+    registrarChamada('components', 'linhas do Sobre fora do porte (DECISÃO D29, dono: fatia do atualizador)');
+    return {rows: []};
+  },
+  /* Followup R12: stubs sem dono viram método nomeado logado (nunca o
+     Proxy silencioso) — openXournal real e phone* no estado fiel sem o
+     host (DECISÃO). linkConfirmRespond (R7) e quadroOpenFromCourse (R9)
+     já são reais na mainline e delegam abaixo/fora deste bloco. */
+  openXournal: async () => {
+    const configurado = await xournalPathExecutor12();
+    const ehMac = /mac/i.test(globalThis.navigator?.platform || '');
+    const alvo = configurado || (ehMac ? '/Applications/Xournal++.app' : '');
+    if (!alvo) throw new Error('Indique o caminho do Xournal++ em Configurações.');
+    try {
+      await invoke('casca_abrir_caminho', {caminho: alvo});
+    } catch (erro) {
+      registrarChamada('openXournal', `falha ao abrir ${alvo}: ${String(erro).slice(0, 80)}`);
+      throw new Error(`Não foi possível abrir o Xournal++ (${String(erro).slice(0, 60)}). O caminho nas Configurações deve apontar para o executável do Xournal++; recebido ${alvo}.`);
+    }
+    registrarReal('openXournal', alvo);
+  },
+  phoneStart: async () => {
+    registrarChamada('phoneStart', 'host HTTP/QR do telefone fora do porte (DECISÃO D23)');
+    return {...snapshotPhoneDesligado(), state: 'error'};
+  },
+  phoneStop: async () => {
+    registrarChamada('phoneStop', 'host HTTP/QR do telefone fora do porte (DECISÃO D23)');
+    return snapshotPhoneDesligado();
+  },
+  phoneStatus: async () => {
+    registrarChamada('phoneStatus', 'morto na fiel (sem chamador); snapshot desligado (DECISÃO D23)');
+    return snapshotPhoneDesligado();
+  },
   /* Atualizador de produção (B.10): as pontes do painel fiel do Sobre.
      Cancelar/reiniciar sem download perduram como recusa nomeada — o
      plugin não cancela o download em curso (DECISÃO B.10-D9). */

@@ -113,6 +113,38 @@ pub fn casca_abrir_log(dir_casca: String) -> Result<ResultadoLog, String> {
     Ok(ResultadoLog { ok: true, caminho: legivel })
 }
 
+/// O `open-xournal` fiel (`shell.openPath` fora do Linux; `spawn` do binário
+/// no Linux) como comando genérico: abre o caminho no aplicativo padrão do
+/// SO. Vazio é recusa nomeada no formato do porte; o chamador traduz a falha
+/// no texto catalogado `err.xournal.launchFailed`.
+#[tauri::command]
+pub fn casca_abrir_caminho(caminho: String) -> Result<(), String> {
+    if caminho.trim().is_empty() {
+        return Err(format!(
+            "casca_abrir_caminho: recebido {caminho:?}; esperado caminho não vazio para abrir"
+        ));
+    }
+    #[cfg(target_os = "macos")]
+    let resultado = std::process::Command::new("/usr/bin/open")
+        .arg(&caminho)
+        .spawn();
+    #[cfg(target_os = "linux")]
+    let resultado = std::process::Command::new(&caminho).spawn();
+    #[cfg(target_os = "windows")]
+    let resultado = std::process::Command::new("cmd")
+        .args(["/C", "start", "", &caminho])
+        .spawn();
+    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
+    let resultado: Result<std::process::Child, std::io::Error> = Err(std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        "plataforma sem abertura externa",
+    ));
+    resultado.map_err(|e| {
+        format!("casca_abrir_caminho: recebido caminho {caminho:?}; esperado abertura aceita pelo sistema: {e}")
+    })?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod testes_desklog {
     use super::*;
@@ -136,5 +168,13 @@ mod testes_desklog {
         let lido = ler_se_existe(&caminho_log(&dir));
         assert!(lido.contains("\"msg\":\"mensagem de teste\""), "lido: {lido}");
         assert!(texto_legivel(&lido).contains("mensagem de teste"));
+    }
+
+    #[test]
+    fn abrir_caminho_vazio_recusa_nomeado() {
+        let erro = casca_abrir_caminho(String::new()).unwrap_err();
+        assert!(erro.contains("esperado caminho não vazio"), "erro: {erro}");
+        let erro_espacos = casca_abrir_caminho("   ".to_string()).unwrap_err();
+        assert!(erro_espacos.contains("esperado caminho não vazio"), "erro: {erro_espacos}");
     }
 }
