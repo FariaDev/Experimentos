@@ -96,3 +96,13 @@ aparecer). Nenhum contato com dado real do Lucas.
   capturas-porte); reconciliar por união na mesclagem.
 - `exportChat` segue `[~]` no PARIDADE (só nota datada abaixo); a
   caixa vira `[x]` no merge, por decisão do orquestrador.
+
+## Nota pós-merge (12/12, orquestrador)
+
+A faixa do Dock nas fotos `tauri-*-export-dialogo.png` é enquadramento
+de captura: o painel nativo do Tauri é janela separada e o tiro por
+retângulo (2382×1526, igual nos dois lados) inclui a borda esquerda do
+desktop. Recortando só a janela do diálogo, o conteúdo é o mesmo nos
+dois lados e temas: campo Save As com o nome da mesa, Tags vazio,
+`Where: Summa`, botões Cancel/Save. Conferido olhando as quatro fotos
+de diálogo (12/12).

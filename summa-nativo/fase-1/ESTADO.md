@@ -1772,3 +1772,10 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   GGB-05 (guarda de rede), MID-02 (retry de
   figura) — donos dos itens abertos do recheck,
   fora da fila serializada de merges.
+- Revisão Duet 11:21 BRT: npm do merge export = 529/529
+  (/tmp/export-suite.log). DECISÕEs D-R16-1..5 reenviadas ao Duet
+  (gate invertido visível = paridade pedida; atualizador/endpoint
+  seguem com o Lucas). Nota de recorte da faixa do Dock no
+  RESULTADO-B11-EXPORT-WHERE.md. Fatias novas em worktrees no HD
+  externo; guardas de isolamento obrigatórias. Merge openImage
+  (a837481) com suíte rodando; GGB-04 subagente em curso.
