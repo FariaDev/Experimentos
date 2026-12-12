@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-/uSz+6t8xuRuxLmv8cCc+JCBdGOWEbamkMMDVI/nIsQ=' 'wasm-unsafe-eval' 'sha256-/uSz+6t8xuRuxLmv8cCc+JCBdGOWEbamkMMDVI/nIsQ=' 'sha256-/uSz+6t8xuRuxLmv8cCc+JCBdGOWEbamkMMDVI/nIsQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-N5NzpuHrnoXMBtyv5z3ceDZ2Rprzl1kDfCRmSPtLLx8=' 'wasm-unsafe-eval' 'sha256-N5NzpuHrnoXMBtyv5z3ceDZ2Rprzl1kDfCRmSPtLLx8=' 'sha256-N5NzpuHrnoXMBtyv5z3ceDZ2Rprzl1kDfCRmSPtLLx8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -922,6 +922,10 @@ const TEXTOS_BACKUP_PT = {
   'err.pkg.importFailed': 'importação falhou: {detail}',
   'err.pkg.importFailedRemoved': 'importação falhou e o destino foi removido: {detail}',
   'err.pkg.inconsistent': 'arquivo de matéria inconsistente: {missing} faltando, {mismatched} com hash diferente, {extra} não declarados',
+  'err.pkg.localInvalid': 'Dados locais {name} inválidos: recebido {received}; esperado object. Importação não aplicada.',
+  'err.pkg.localSymlink': 'Dados locais {name} são um link simbólico; importação não aplicada.',
+  'err.pkg.localUnreadable': 'Dados locais {name} ilegíveis: o arquivo não é JSON. Importação não aplicada.',
+  'err.pkg.sessionOutside': 'Sessão importada fora da pasta do pacote: recebido {received}; esperado um arquivo dentro de conversations/.',
   'err.pkg.missingContent': 'conteúdo ausente na importação: {path}',
   'err.pkg.noEngine': 'sessão sem programa do tutor conhecido: {path}',
   'err.pkg.noFileList': 'manifesto sem lista de arquivos',
@@ -1030,6 +1034,10 @@ const TEXTOS_BACKUP_EN = {
   'err.pkg.importFailed': 'import failed: {detail}',
   'err.pkg.importFailedRemoved': 'import failed and the destination was removed: {detail}',
   'err.pkg.inconsistent': 'inconsistent course file: {missing} missing, {mismatched} with a different hash, {extra} undeclared',
+  'err.pkg.localInvalid': 'Local data {name} is invalid: received {received}; expected object. The import was not applied.',
+  'err.pkg.localSymlink': 'Local data {name} is a symbolic link; the import was not applied.',
+  'err.pkg.localUnreadable': 'Local data {name} is unreadable: the file is not JSON. The import was not applied.',
+  'err.pkg.sessionOutside': 'Imported session outside the package folder: received {received}; expected a file inside conversations/.',
   'err.pkg.missingContent': 'content missing from the import: {path}',
   'err.pkg.noEngine': 'session without a known engine: {path}',
   'err.pkg.noFileList': 'manifest without a file list',
@@ -1054,7 +1062,7 @@ const TEXTOS_BACKUP_EN = {
   'err.zip.directoryOutside': 'corrupted zip (central directory outside the file)',
   'err.zip.duplicate': 'zip with a repeated entry: {name}',
   'err.zip.entryTooBig': 'entry too large: {name}',
-  'err.zip.inflate': 'zip corrupted (inflate of {name}): {detail}',
+  'err.zip.inflate': 'corrupted zip (inflate of {name}): {detail}',
   'err.zip.method': 'zip with an unsupported compression method ({method}) in {name}',
   'err.zip.noDirectory': 'zip without a central directory',
   'err.zip.notBuffer': 'zip is not a Buffer',
@@ -2004,7 +2012,10 @@ function criarBackupShim(deps) {
         ...resultado,
         materials: decorado.materials,
         restoreConfig: restaurarConfig,
-        restoreWarnings: plano.warnings || [],
+        restoreWarnings: [
+          ...(Array.isArray(plano.warnings) ? plano.warnings : []),
+          ...(Array.isArray(resultado.restoreWarnings) ? resultado.restoreWarnings : []),
+        ],
         data: dados,
       };
     } finally {
@@ -22297,11 +22308,11 @@ function backupPreguicoso() {
       invoke,
       runtime: String(configCasca?.dir || ''),
       escolherPasta: async () => {
-        const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'pasta', titulo: idioma === 'en' ? 'Choose folder' : 'Escolher pasta'}).catch(() => null));
+        const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'pasta-criar', titulo: idioma === 'en' ? 'Choose folder' : 'Escolher pasta'}).catch(() => null));
         return typeof resposta?.caminho === 'string' ? resposta.caminho : null;
       },
       escolherArquivoMateria: async () => {
-        const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'mesa-materia', titulo: idioma === 'en' ? 'Summa course file' : 'Arquivo de matéria da Summa'}).catch(() => null));
+        const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'mesa-materia', titulo: idioma === 'en' ? 'Summa course file' : 'Arquivo de matéria da Summa', filtro: idioma === 'en' ? 'Summa course' : 'Matéria da Summa'}).catch(() => null));
         return typeof resposta?.caminho === 'string' ? resposta.caminho : null;
       },
       confirmarRestauracao: ({title, detail, confirm, cancel}) => invoke('casca_confirmar', {titulo: title, mensagem: detail, confirmar: confirm, cancelar: cancel}),

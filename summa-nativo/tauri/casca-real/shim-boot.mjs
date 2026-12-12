@@ -3538,11 +3538,11 @@ function backupPreguicoso() {
       invoke,
       runtime: String(configCasca?.dir || ''),
       escolherPasta: async () => {
-        const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'pasta', titulo: idioma === 'en' ? 'Choose folder' : 'Escolher pasta'}).catch(() => null));
+        const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'pasta-criar', titulo: idioma === 'en' ? 'Choose folder' : 'Escolher pasta'}).catch(() => null));
         return typeof resposta?.caminho === 'string' ? resposta.caminho : null;
       },
       escolherArquivoMateria: async () => {
-        const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'mesa-materia', titulo: idioma === 'en' ? 'Summa course file' : 'Arquivo de matéria da Summa'}).catch(() => null));
+        const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'mesa-materia', titulo: idioma === 'en' ? 'Summa course file' : 'Arquivo de matéria da Summa', filtro: idioma === 'en' ? 'Summa course' : 'Matéria da Summa'}).catch(() => null));
         return typeof resposta?.caminho === 'string' ? resposta.caminho : null;
       },
       confirmarRestauracao: ({title, detail, confirm, cancel}) => invoke('casca_confirmar', {titulo: title, mensagem: detail, confirmar: confirm, cancelar: cancel}),

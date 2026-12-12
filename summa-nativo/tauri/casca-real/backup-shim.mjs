@@ -316,7 +316,10 @@ export function criarBackupShim(deps) {
         ...resultado,
         materials: decorado.materials,
         restoreConfig: restaurarConfig,
-        restoreWarnings: plano.warnings || [],
+        restoreWarnings: [
+          ...(Array.isArray(plano.warnings) ? plano.warnings : []),
+          ...(Array.isArray(resultado.restoreWarnings) ? resultado.restoreWarnings : []),
+        ],
         data: dados,
       };
     } finally {

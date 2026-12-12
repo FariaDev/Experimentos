@@ -294,7 +294,7 @@ globalThis.__TAURI_INTERNALS__ = {
     }
     if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
     if (comando === 'casca_escolher') {
-      if (args.tipo === 'pasta') return {caminho: '/tmp/pasta-desk-r3', nativo: true};
+      if (args.tipo === 'pasta' || args.tipo === 'pasta-criar') return {caminho: '/tmp/pasta-desk-r3', nativo: true};
       if (args.tipo === 'mesa-materia') return {caminho: '/tmp/pacote-desk-r3.mesa-materia', nativo: true};
       return {caminho: null, nativo: true};
     }

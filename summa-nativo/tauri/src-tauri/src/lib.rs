@@ -325,7 +325,7 @@ async fn casca_abrir_pdf(app: tauri::AppHandle) -> Option<InfoPdf> {
         .is_ok_and(|v| !v.trim().is_empty());
     if costura {
         eprintln!("[casca] abrir_pdf via=costura");
-        return match janela::casca_escolher(app, "pdf".into(), None).await {
+        return match janela::casca_escolher(app, "pdf".into(), None, None).await {
             Ok(escolha) => escolha.caminho.filter(|c| std::path::Path::new(c).is_file()).map(info_pdf),
             Err(_) => None,
         };
@@ -337,7 +337,7 @@ async fn casca_abrir_pdf(app: tauri::AppHandle) -> Option<InfoPdf> {
         }
     }
     eprintln!("[casca] abrir_pdf via=dialogo-nativo");
-    match janela::casca_escolher(app, "pdf".into(), None).await {
+    match janela::casca_escolher(app, "pdf".into(), None, None).await {
         Ok(escolha) => escolha.caminho.filter(|c| std::path::Path::new(c).is_file()).map(info_pdf),
         Err(_) => None,
     }

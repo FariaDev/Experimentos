@@ -815,7 +815,7 @@ fn escolha_da_costura(tipo: &str) -> Option<Option<String>> {
     let valido = match tipo {
         "pdf" => caminho.is_file() && ext.eq_ignore_ascii_case("pdf"),
         "xopp" => caminho.is_file() && ext.eq_ignore_ascii_case("xopp"),
-        "pasta" => caminho.is_dir(),
+        "pasta" | "pasta-criar" => caminho.is_dir(),
         "executavel" => caminho.is_file(),
         // Salvar: o alvo ainda não existe (é o arquivo a gravar); vale o
         // caminho absoluto `.md` que o `casca_exportar_chat` gravaria.
@@ -827,8 +827,28 @@ fn escolha_da_costura(tipo: &str) -> Option<Option<String>> {
     Some(if valido { Some(bruto) } else { None })
 }
 
+/* Rótulo fiel do filtro `.mesa-materia` (`backup.fileFilter` do locale):
+   quem chama passa o texto do locale vigente; sem rótulo, vale o pt-BR. */
+fn rotulo_filtro_materia(rotulo: Option<&str>) -> String {
+    match rotulo {
+        Some(texto) if !texto.trim().is_empty() => texto.to_string(),
+        _ => "Matéria da Summa".to_string(),
+    }
+}
+
+/* Só o tipo de pasta do backup nasce com criar-pasta-nova, como o
+   `createDirectory` fiel do `backup-pick-folder`. */
+fn dialogo_permite_criar_pasta(tipo: &str) -> bool {
+    tipo == "pasta-criar"
+}
+
 /// Abre o painel nativo do tipo pedido e devolve o caminho (ou `null`).
-fn escolher_nativo(app: &AppHandle, tipo: &str, titulo: Option<&str>) -> Result<Option<String>, String> {
+fn escolher_nativo(
+    app: &AppHandle,
+    tipo: &str,
+    titulo: Option<&str>,
+    filtro: Option<&str>,
+) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
     let dialogo = app.dialog().file();
     let dialogo = match titulo.filter(|t| !t.trim().is_empty()) {
@@ -839,14 +859,22 @@ fn escolher_nativo(app: &AppHandle, tipo: &str, titulo: Option<&str>) -> Result<
         "pdf" => dialogo.add_filter("PDF", &["pdf"]).blocking_pick_file(),
         "xopp" => dialogo.add_filter("Xournal++", &["xopp"]).blocking_pick_file(),
         "pasta" => dialogo.blocking_pick_folder(),
+        "pasta-criar" => {
+            let dialogo = if dialogo_permite_criar_pasta(tipo) {
+                dialogo.set_can_create_directories(true)
+            } else {
+                dialogo
+            };
+            dialogo.blocking_pick_folder()
+        }
         "executavel" => dialogo.blocking_pick_file(),
         "salvar" => dialogo.add_filter("Markdown", &["md"]).blocking_save_file(),
         "mesa-materia" => dialogo
-            .add_filter("Summa matéria", &["mesa-materia"])
+            .add_filter(rotulo_filtro_materia(filtro), &["mesa-materia"])
             .blocking_pick_file(),
         _ => {
             return Err(format!(
-                "casca_escolher: recebido tipo {tipo:?}; esperado \"pdf\", \"xopp\", \"pasta\", \"executavel\", \"salvar\" ou \"mesa-materia\"."
+                "casca_escolher: recebido tipo {tipo:?}; esperado \"pdf\", \"xopp\", \"pasta\", \"pasta-criar\", \"executavel\", \"salvar\" ou \"mesa-materia\"."
             ))
         }
     };
@@ -861,11 +889,12 @@ pub async fn casca_escolher(
     app: AppHandle,
     tipo: String,
     titulo: Option<String>,
+    filtro: Option<String>,
 ) -> Result<Escolha, String> {
     if let Some(caminho) = escolha_da_costura(&tipo) {
         return Ok(Escolha { caminho, nativo: false });
     }
-    let caminho = escolher_nativo(&app, &tipo, titulo.as_deref())?;
+    let caminho = escolher_nativo(&app, &tipo, titulo.as_deref(), filtro.as_deref())?;
     eprintln!("[casca-dialogo] tipo={tipo} via=nativo caminho={}", caminho.as_deref().unwrap_or("<cancelado>"));
     Ok(Escolha { caminho, nativo: true })
 }
@@ -1322,5 +1351,40 @@ mod testes_janela {
         std::fs::write(casca.join("config.json"), r#"{"vaultPath":""}"#).unwrap();
         assert_eq!(crate::config::vault_path_do_dir(&casca.to_string_lossy()), None);
         let _ = std::fs::remove_dir_all(&base);
+    }
+}
+
+#[cfg(test)]
+mod testes_revisor_janela {
+    use super::*;
+
+    #[test]
+    fn revisor_p2_costura_aceita_pasta_criar_como_pasta() {
+        let dir = std::env::temp_dir().join(format!(
+            "summa-revisor-pasta-criar-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::env::set_var("SUMMA_NATIVO_CASCA_ESCOLHA", &dir);
+        let via_criar = escolha_da_costura("pasta-criar");
+        let via_pasta = escolha_da_costura("pasta");
+        std::env::remove_var("SUMMA_NATIVO_CASCA_ESCOLHA");
+        assert_eq!(via_pasta, Some(Some(dir.to_string_lossy().into_owned())));
+        assert_eq!(
+            via_criar,
+            Some(Some(dir.to_string_lossy().into_owned())),
+            "o diálogo de pasta com criar-pasta-nova usa a mesma costura do tipo pasta"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn revisor_p2_rotulo_do_filtro_da_materia_vem_do_locale_com_default_pt() {
+        assert_eq!(rotulo_filtro_materia(Some("Summa course")), "Summa course");
+        assert_eq!(rotulo_filtro_materia(Some("Matéria da Summa")), "Matéria da Summa");
+        assert_eq!(rotulo_filtro_materia(None), "Matéria da Summa");
+        assert_eq!(rotulo_filtro_materia(Some("  ")), "Matéria da Summa");
+        assert!(dialogo_permite_criar_pasta("pasta-criar"));
+        assert!(!dialogo_permite_criar_pasta("pasta"));
     }
 }

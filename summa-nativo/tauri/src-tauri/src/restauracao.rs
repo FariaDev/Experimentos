@@ -384,6 +384,366 @@ fn copiar_via_temporario(de: &Path, para: &Path, sufixo: &str) -> Result<(), Str
     })
 }
 
+/* Guarda fiel do restore-config.cjs (B-01): os executáveis salvos
+   (`claudePath`/`xournalPath`/`opencodePath` de executable-host.cjs, mais o
+   legado `piPath`) voltam ao valor de antes — vazio continua vazio — na
+   config restaurada; o `piPath` sai do arquivo final na fusão. É o que
+   impede um snapshot forjado de plantar caminho de executável no disco. */
+const CAMPOS_EXECUTAVEL: [&str; 4] = ["claudePath", "xournalPath", "opencodePath", "piPath"];
+
+fn preservar_executaveis_salvos(restaurada: &Value, salva: Option<&Value>) -> Value {
+    let mut proximo = restaurada.clone();
+    if let Some(obj) = proximo.as_object_mut() {
+        for campo in CAMPOS_EXECUTAVEL {
+            let valor = salva
+                .and_then(|s| s.get(campo))
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            obj.insert(campo.to_string(), json!(valor));
+        }
+    }
+    proximo
+}
+
+/* Fusão fiel sem o normalize do núcleo: `{...bruto, ...conhecida}` com
+   `desk` fundido por chave (painéis por índice) e `courses` por id, e sem
+   `piPath` no resultado. Extras do bruto ficam; a conhecida vence. */
+fn fundir_config_restaurada(bruto: &Value, conhecida: &Value) -> Value {
+    let mut mesclada = bruto.as_object().cloned().unwrap_or_default();
+    if let Some(obj) = conhecida.as_object() {
+        for (chave, valor) in obj {
+            mesclada.insert(chave.clone(), valor.clone());
+        }
+    }
+    if bruto.get("desk").is_some() || conhecida.get("desk").is_some() {
+        let mut desk = bruto
+            .get("desk")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        if let Some(desk_conhecida) = conhecida.get("desk").and_then(Value::as_object) {
+            for (chave, valor) in desk_conhecida {
+                desk.insert(chave.clone(), valor.clone());
+            }
+            let paineis_brutos = bruto
+                .get("desk")
+                .and_then(|d| d.get("panels"))
+                .and_then(Value::as_array);
+            if let Some(paineis) = conhecida
+                .get("desk")
+                .and_then(|d| d.get("panels"))
+                .and_then(Value::as_array)
+            {
+                let fundidos: Vec<Value> = paineis
+                    .iter()
+                    .enumerate()
+                    .map(|(i, painel)| {
+                        let mut fundido = paineis_brutos
+                            .and_then(|b| b.get(i))
+                            .and_then(Value::as_object)
+                            .cloned()
+                            .unwrap_or_default();
+                        if let Some(obj) = painel.as_object() {
+                            for (chave, valor) in obj {
+                                fundido.insert(chave.clone(), valor.clone());
+                            }
+                        }
+                        Value::Object(fundido)
+                    })
+                    .collect();
+                desk.insert("panels".to_string(), Value::Array(fundidos));
+            }
+        }
+        mesclada.insert("desk".to_string(), Value::Object(desk));
+    }
+    if let Some(cursos) = conhecida.get("courses").and_then(Value::as_array) {
+        let brutos = bruto.get("courses").and_then(Value::as_array);
+        let fundidos: Vec<Value> = cursos
+            .iter()
+            .map(|curso| {
+                let id = curso.get("id").and_then(Value::as_str).unwrap_or("");
+                let mut fundido = brutos
+                    .and_then(|b| {
+                        b.iter()
+                            .find(|item| item.get("id").and_then(Value::as_str).unwrap_or("") == id)
+                    })
+                    .and_then(Value::as_object)
+                    .cloned()
+                    .unwrap_or_default();
+                if let Some(obj) = curso.as_object() {
+                    for (chave, valor) in obj {
+                        fundido.insert(chave.clone(), valor.clone());
+                    }
+                }
+                Value::Object(fundido)
+            })
+            .collect();
+        mesclada.insert("courses".to_string(), Value::Array(fundidos));
+    }
+    mesclada.remove("piPath");
+    Value::Object(mesclada)
+}
+
+fn eh_link_simbolico(caminho: &Path) -> bool {
+    fs::symlink_metadata(caminho).is_ok_and(|m| m.file_type().is_symlink())
+}
+
+/* Diário sem duplicar (fiel `find`/`includes` antes do push): `hash`
+   presente = substituído, ausente = criado. */
+fn registrar_no_diario(diario: &mut Value, rel: &str, hash: Option<&str>) {
+    match hash {
+        Some(hash) => {
+            let ja = diario
+                .get("replaced")
+                .and_then(Value::as_array)
+                .is_some_and(|a| {
+                    a.iter()
+                        .any(|i| i.get("path").and_then(Value::as_str) == Some(rel))
+                });
+            if !ja {
+                if let Some(arr) = diario.get_mut("replaced").and_then(Value::as_array_mut) {
+                    arr.push(json!({"path": rel, "sha256": hash}));
+                }
+            }
+        }
+        None => {
+            let ja = diario
+                .get("created")
+                .and_then(Value::as_array)
+                .is_some_and(|a| a.iter().any(|i| i.as_str() == Some(rel)));
+            if !ja {
+                if let Some(arr) = diario.get_mut("created").and_then(Value::as_array_mut) {
+                    arr.push(json!(rel));
+                }
+            }
+        }
+    }
+}
+
+fn config_nav_diario(diario: &Value) -> bool {
+    let em_substituidos = diario
+        .get("replaced")
+        .and_then(Value::as_array)
+        .is_some_and(|a| {
+            a.iter()
+                .any(|i| i.get("path").and_then(Value::as_str) == Some("config.json"))
+        });
+    let em_criados = diario
+        .get("created")
+        .and_then(Value::as_array)
+        .is_some_and(|a| a.iter().any(|i| i.as_str() == Some("config.json")));
+    em_substituidos || em_criados
+}
+
+/* Escrita fiel da config mesclada: temporário com criação exclusiva e modo
+   0600 (unix) no mesmo diretório, depois rename; o temporário sai sempre. */
+fn escrever_config_0600(alvo: &Path, valor: &Value) -> Result<(), String> {
+    if let Some(pai) = alvo.parent() {
+        if !pai.as_os_str().is_empty() {
+            fs::create_dir_all(pai)
+                .map_err(|e| format!("não foi possível criar {}: {e}", pai.display()))?;
+        }
+    }
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let temporario = PathBuf::from(format!(
+        "{}.{nanos}.tmp",
+        alvo.display()
+    ));
+    let texto = format!("{}\n", serde_json::to_string_pretty(valor).unwrap_or_default());
+    let escrita = (|| -> Result<(), String> {
+        let mut opcoes = fs::OpenOptions::new();
+        opcoes.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opcoes.mode(0o600);
+        }
+        let mut arquivo = opcoes
+            .open(&temporario)
+            .map_err(|e| format!("não foi possível gravar {}: {e}", alvo.display()))?;
+        use std::io::Write;
+        arquivo
+            .write_all(texto.as_bytes())
+            .map_err(|e| format!("não foi possível gravar {}: {e}", alvo.display()))
+    })();
+    if escrita.is_ok() {
+        if let Err(e) = fs::rename(&temporario, alvo) {
+            let _ = fs::remove_file(&temporario);
+            return Err(format!("não foi possível gravar {}: {e}", alvo.display()));
+        }
+    } else {
+        let _ = fs::remove_file(&temporario);
+    }
+    escrita
+}
+
+/* Devolução da config externa com a guarda fiel do restore-config.cjs:
+   preserva os executáveis salvos, tira o `piPath` do arquivo final, recusa
+   o alvo simbólico, remapeia as matérias também na config externa e grava
+   com 0600. Qualquer falha volta como AVISO (texto fiel já formatado) para
+   quem chama — nunca derruba o restore inteiro; se a gravação da fusão
+   falhar depois da devolução, os bytes de antes da config voltam. */
+fn restaurar_config_externa(
+    runtime: &Path,
+    staging: &Path,
+    pre: &Path,
+    diario: &mut Value,
+    diario_arquivo: &Path,
+    grupos: &[Value],
+) -> Result<bool, String> {
+    let staged = crate::zipmin::join_under(staging, "external/mesa-config.json")
+        .map_err(|e| format!("Configurações pessoais preservadas: {e}"))?;
+    let restaurada_bruta = ler_json_tolerante(&staged, 64 * 1024 * 1024)
+        .filter(|v| v.is_object());
+    let Some(restaurada_bruta) = restaurada_bruta else {
+        return Err(
+            "Configurações pessoais preservadas: configurações da versão ausentes ou ilegíveis"
+                .to_string(),
+        );
+    };
+    let alvo = runtime.join("config.json");
+    let antes_existe = fs::symlink_metadata(&alvo).is_ok() && alvo.exists();
+    let antes_bytes: Option<Vec<u8>> = if antes_existe {
+        match fs::read(&alvo) {
+            Ok(bytes) => Some(bytes),
+            Err(_) => {
+                return Err(
+                    "Configurações pessoais preservadas: configurações atuais ilegíveis: nada foi restaurado"
+                        .to_string(),
+                )
+            }
+        }
+    } else {
+        None
+    };
+    #[cfg(unix)]
+    let antes_modo = {
+        use std::os::unix::fs::PermissionsExt;
+        fs::metadata(&alvo).map(|m| m.permissions().mode() & 0o777).unwrap_or(0)
+    };
+    #[cfg(not(unix))]
+    let antes_modo: u32 = 0;
+    let salva: Option<Value> = antes_bytes
+        .as_deref()
+        .and_then(|b| serde_json::from_slice::<Value>(b).ok())
+        .filter(|v| v.is_object());
+    if eh_link_simbolico(&alvo) {
+        return Err(
+            "Configurações pessoais preservadas: O destino autorizado é um link simbólico; devolução recusada."
+                .to_string(),
+        );
+    }
+    if !config_nav_diario(diario) {
+        if alvo.exists() {
+            let copia = crate::zipmin::join_under(pre, "config.json")
+                .map_err(|e| format!("Configurações pessoais preservadas: {e}"))?;
+            if !copia.exists() {
+                copiar_arquivo(&alvo, &copia)
+                    .map_err(|e| format!("Configurações pessoais preservadas: {e}"))?;
+            }
+            let (hash, _) = crate::zipmin::hash_arquivo(&copia)
+                .map_err(|e| format!("Configurações pessoais preservadas: {e}"))?;
+            registrar_no_diario(diario, "config.json", Some(&hash));
+        } else {
+            registrar_no_diario(diario, "config.json", None);
+        }
+        gravar_json(diario_arquivo, diario)
+            .map_err(|e| format!("Configurações pessoais preservadas: {e}"))?;
+    }
+    copiar_via_temporario(
+        &staged,
+        &alvo,
+        &format!("restore-config-{}", std::process::id()),
+    )
+    .map_err(|e| format!("Configurações pessoais preservadas: {e}"))?;
+    let restaurada = ler_json_tolerante(&alvo, 64 * 1024 * 1024)
+        .filter(|v| v.is_object())
+        .unwrap_or(restaurada_bruta);
+    let mut conhecida = preservar_executaveis_salvos(&restaurada, salva.as_ref());
+    if let Some(obj) = conhecida.as_object_mut() {
+        obj.insert(
+            "runtimePath".to_string(),
+            json!(runtime.to_string_lossy()),
+        );
+    }
+    for grupo in grupos {
+        let curso = grupo.get("courseId").and_then(Value::as_str).unwrap_or("");
+        let para = grupo.get("to").and_then(Value::as_str).unwrap_or("");
+        if curso.is_empty() || !Path::new(para).is_absolute() || !Path::new(para).exists() {
+            continue;
+        }
+        let de = grupo.get("from").and_then(Value::as_str).unwrap_or("");
+        if !de.is_empty() {
+            conhecida = remarpear_runtime(&conhecida, de, para);
+        }
+        if let Some(cursos) = conhecida.get_mut("courses").and_then(Value::as_array_mut) {
+            let indice = cursos
+                .iter()
+                .position(|c| c.get("id").and_then(Value::as_str).unwrap_or("") == curso);
+            match indice {
+                Some(i) => {
+                    if let Some(obj) = cursos[i].as_object_mut() {
+                        obj.insert("path".to_string(), json!(para));
+                    }
+                }
+                None => cursos.push(json!({
+                    "id": curso,
+                    "name": grupo.get("name").and_then(Value::as_str).unwrap_or(curso),
+                    "path": para,
+                })),
+            }
+        } else if let Some(obj) = conhecida.as_object_mut() {
+            obj.insert(
+                "courses".to_string(),
+                json!([{"id": curso, "name": grupo.get("name").and_then(Value::as_str).unwrap_or(curso), "path": para}]),
+            );
+        }
+    }
+    let fusao = (|| -> Result<(), String> {
+        if eh_link_simbolico(&alvo) {
+            return Err("o arquivo de configurações é um link simbólico".to_string());
+        }
+        let mut bruto = ler_json_tolerante(&alvo, 64 * 1024 * 1024)
+            .filter(|v| v.is_object())
+            .unwrap_or_else(|| json!({}));
+        for grupo in grupos {
+            let de = grupo.get("from").and_then(Value::as_str).unwrap_or("");
+            let para = grupo.get("to").and_then(Value::as_str).unwrap_or("");
+            if !de.is_empty() && !para.is_empty() {
+                bruto = remarpear_runtime(&bruto, de, para);
+            }
+        }
+        let mesclada = fundir_config_restaurada(&bruto, &conhecida);
+        escrever_config_0600(&alvo, &mesclada)
+    })();
+    if let Err(e) = fusao {
+        match &antes_bytes {
+            Some(bytes) => {
+                let _ = fs::write(&alvo, bytes);
+                #[cfg(unix)]
+                if antes_modo != 0 {
+                    use std::os::unix::fs::PermissionsExt;
+                    let _ = fs::set_permissions(
+                        &alvo,
+                        fs::Permissions::from_mode(antes_modo),
+                    );
+                }
+            }
+            None => {
+                let _ = antes_modo;
+                let _ = fs::remove_file(&alvo);
+            }
+        }
+        return Err(format!(
+            "Não foi possível atualizar as matérias nas configurações: {e}"
+        ));
+    }
+    Ok(true)
+}
+
 #[tauri::command]
 pub fn casca_copia_preparar(
     runtime: String,
@@ -715,11 +1075,7 @@ fn ler_plano(runtime: &Path, plan_id: &str) -> Result<(Value, String), String> {
     let plan_id = assert_plan_id(plan_id)?;
     let bruto = match ler_json_tolerante(&plano_arquivo(runtime, &plan_id), 64 * 1024 * 1024) {
         Some(v) => v,
-        None => {
-            return Err(format!(
-                "prévia não encontrada: {plan_id} (prepare de novo)"
-            ))
-        }
+        None => return Err(format!("prévia não encontrada: {plan_id}")),
     };
     let derivado = bruto
         .get("planId")
@@ -796,18 +1152,27 @@ fn aplicar_internos(
         Ok(saida) => Ok(saida),
         Err(causa) => {
             let destrutivo = rollback_interno(runtime, plan_id);
-            if destrutivo.get("ok").and_then(Value::as_bool) == Some(true) {
-                Err(format!("a restauração falhou e foi desfeita: {causa}"))
-            } else {
-                let detalhe = destrutivo
-                    .get("error")
-                    .and_then(Value::as_str)
-                    .unwrap_or("");
-                Err(format!(
-                    "a restauração falhou e o rollback foi parcial: {causa}; rollback: {detalhe}"
-                ))
-            }
+            let rollback_ok =
+                destrutivo.get("ok").and_then(Value::as_bool) == Some(true);
+            let detalhe = destrutivo
+                .get("error")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            Err(frase_falha_restauracao(&causa, rollback_ok, detalhe))
         }
+    }
+}
+
+/* Frases fiéis `err.backup.restoreRolledBack`/`restoreRollbackPartial`
+   (pt-BR) do backup.cjs:307, as mesmas que a tabela do porte guarda em
+   backup-textos.mjs. */
+fn frase_falha_restauracao(causa: &str, rollback_ok: bool, detalhe_rollback: &str) -> String {
+    if rollback_ok {
+        format!("restauração falhou e foi revertida: {causa}")
+    } else {
+        format!(
+            "restauração falhou e foi revertida: {causa} (rollback incompleto: {detalhe_rollback})"
+        )
     }
 }
 
@@ -922,56 +1287,26 @@ fn aplicar_passos(
             let copia = crate::zipmin::join_under(pre, rel)?;
             copiar_arquivo(&alvo, &copia)?;
             let (hash, _) = crate::zipmin::hash_arquivo(&copia)?;
-            let ja = diario
-                .get("replaced")
-                .and_then(Value::as_array)
-                .is_some_and(|a| {
-                    a.iter().any(|i| i.get("path").and_then(Value::as_str) == Some(rel.as_str()))
-                });
-            if !ja {
-                if let Some(arr) = diario.get_mut("replaced").and_then(Value::as_array_mut) {
-                    arr.push(json!({"path": rel, "sha256": hash}));
-                }
-            }
+            registrar_no_diario(diario, rel, Some(&hash));
             gravar_json(diario_arquivo, diario)?;
         } else {
-            let ja = diario
-                .get("created")
-                .and_then(Value::as_array)
-                .is_some_and(|a| a.iter().any(|i| i.as_str() == Some(rel.as_str())));
-            if !ja {
-                if let Some(arr) = diario.get_mut("created").and_then(Value::as_array_mut) {
-                    arr.push(json!(rel));
-                }
-            }
+            registrar_no_diario(diario, rel, None);
             gravar_json(diario_arquivo, diario)?;
         }
         copiar_via_temporario(&staged, &alvo, &format!("restore-{}", std::process::id()))?;
         escritos.push(rel.clone());
     }
     /* Devolução opcional da configuração externa (`restoreConfig` fiel):
-       copia o `external/mesa-config.json` do staging para o `config.json`
-       do runtime, com o mesmo diário cobrindo a sobrescrita. */
+       a guarda em `restaurar_config_externa` preserva os executáveis
+       salvos e transforma qualquer falha em aviso — o restore principal
+       já aplicado não volta atrás por causa da config. */
     let externos = lista_de(plano, "external");
+    let mut avisos_config: Vec<String> = Vec::new();
     if restaurar_config && externos.iter().any(|e| e == "external/mesa-config.json") {
-        let staged = crate::zipmin::join_under(staging, "external/mesa-config.json")?;
-        if !staged.exists() {
-            return Err("a restauração falhou e foi desfeita: configuração externa restaurada não encontrada no staging (external/mesa-config.json)".to_string());
+        match restaurar_config_externa(runtime, staging, pre, diario, diario_arquivo, &grupos) {
+            Ok(_) => escritos.push("config.json".to_string()),
+            Err(aviso) => avisos_config.push(aviso),
         }
-        let alvo = runtime.join("config.json");
-        if alvo.exists() {
-            let copia = crate::zipmin::join_under(pre, "config.json")?;
-            copiar_arquivo(&alvo, &copia)?;
-            let (hash, _) = crate::zipmin::hash_arquivo(&copia)?;
-            if let Some(arr) = diario.get_mut("replaced").and_then(Value::as_array_mut) {
-                arr.push(json!({"path": "config.json", "sha256": hash}));
-            }
-        } else if let Some(arr) = diario.get_mut("created").and_then(Value::as_array_mut) {
-            arr.push(json!("config.json"));
-        }
-        gravar_json(diario_arquivo, diario)?;
-        copiar_via_temporario(&staged, &alvo, &format!("restore-config-{}", std::process::id()))?;
-        escritos.push("config.json".to_string());
     }
     if let Some(obj) = diario.as_object_mut() {
         obj.insert("finished".to_string(), json!(true));
@@ -1013,6 +1348,7 @@ fn aplicar_passos(
         "materials": materiais_saida,
         "materialCourses": material_cursos,
         "materialsRemapped": remapeadas,
+        "restoreWarnings": avisos_config,
     }))
 }
 
@@ -1111,5 +1447,228 @@ pub fn casca_copia_recuperar(runtime: String) -> Result<Value, String> {
         recuperados.push(resultado);
     }
     Ok(json!(recuperados))
+}
+
+#[cfg(test)]
+mod testes_revisor_restauracao {
+    use super::*;
+
+    fn dir_temporario_revisor(rotulo: &str) -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let dir = std::env::temp_dir().join(format!(
+            "summa-revisor-{rotulo}-{}-{nanos}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn gravar_texto(caminho: &Path, texto: &str) {
+        if let Some(pai) = caminho.parent() {
+            fs::create_dir_all(pai).unwrap();
+        }
+        fs::write(caminho, texto).unwrap();
+    }
+
+    fn ler_json(caminho: &Path) -> Value {
+        serde_json::from_str(&fs::read_to_string(caminho).unwrap()).unwrap()
+    }
+
+    fn aplicar_passo_teste(
+        runtime: &Path,
+        plano: &Value,
+        plan_id: &str,
+    ) -> Result<Value, String> {
+        let staging = staging_dir(runtime, plan_id);
+        let pre = pre_dir(runtime, plan_id);
+        let diario_arquivo = diario_arquivo(runtime, plan_id);
+        let mut diario = json!({
+            "planId": plan_id, "snapshotId": "snap-revisor",
+            "started": "2026-01-01T00:00:00.000Z",
+            "replaced": [], "created": [], "finished": false, "error": "",
+        });
+        aplicar_passos(
+            runtime, plano, plan_id, "auto", true, &staging, &pre, &diario_arquivo,
+            &mut diario,
+        )
+    }
+
+    #[test]
+    fn revisor_p1_restore_config_preserva_executaveis_salvos_e_tira_pi_path() {
+        let runtime = dir_temporario_revisor("p1-hostil");
+        let plan_id = "plan-1700000000000-abc123";
+        gravar_texto(
+            &runtime.join("config.json"),
+            "{\"claudePath\":\"/salvo/claude\",\"xournalPath\":\"\",\"opencodePath\":\"/salvo/oc\",\"piPath\":\"/salvo/pi\",\"extraDoUsuario\":\"fica\",\"courses\":[{\"id\":\"c1\",\"name\":\"Mat\",\"path\":\"/velho/c1\"}]}",
+        );
+        let staging = staging_dir(&runtime, plan_id);
+        gravar_texto(
+            &staging.join("external/mesa-config.json"),
+            "{\"claudePath\":\"/hostil/claude\",\"xournalPath\":\"/hostil/xournal\",\"opencodePath\":\"/hostil/oc\",\"piPath\":\"/hostil/pi\",\"novaPreferencia\":true,\"courses\":[{\"id\":\"c1\",\"name\":\"Mat\",\"path\":\"/velho/curso\"}]}",
+        );
+        let destino_curso = runtime.join("courses/c1");
+        fs::create_dir_all(&destino_curso).unwrap();
+        let plano = json!({
+            "replaced": [], "created": [], "external": ["external/mesa-config.json"],
+            "materials": [{"courseId": "c1", "name": "Mat", "from": "/velho", "to": destino_curso.to_string_lossy(), "files": 1, "stale": false}],
+        });
+        let saida = aplicar_passo_teste(&runtime, &plano, plan_id).unwrap();
+        let final_config = ler_json(&runtime.join("config.json"));
+        assert_eq!(final_config["claudePath"], "/salvo/claude", "executável salvo vence o snapshot");
+        assert_eq!(final_config["xournalPath"], "", "vazio salvo continua vazio");
+        assert_eq!(final_config["opencodePath"], "/salvo/oc");
+        assert!(final_config.get("piPath").is_none(), "piPath sai do arquivo final: {final_config}");
+        assert_eq!(final_config["novaPreferencia"], true, "extra do snapshot fica");
+        assert_eq!(
+            final_config["courses"][0]["path"],
+            destino_curso.to_string_lossy().as_ref(),
+            "matéria remapeia também na config externa"
+        );
+        assert_eq!(saida["restoreWarnings"], json!([]));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let modo = fs::metadata(runtime.join("config.json")).unwrap().permissions().mode();
+            assert_eq!(modo & 0o777, 0o600, "config gravada com modo 0600");
+        }
+        let _ = fs::remove_dir_all(&runtime);
+    }
+
+    #[test]
+    fn revisor_p1_restore_config_sem_staging_vira_aviso_e_aplica_o_resto() {
+        let runtime = dir_temporario_revisor("p1-sem-staging");
+        let plan_id = "plan-1700000000000-def456";
+        let config_antes = "{\"claudePath\":\"/salvo/claude\"}";
+        gravar_texto(&runtime.join("config.json"), config_antes);
+        let staging = staging_dir(&runtime, plan_id);
+        gravar_texto(&staging.join("nota.txt"), "conteudo da nota");
+        let plano = json!({
+            "replaced": [], "created": ["nota.txt"],
+            "external": ["external/mesa-config.json"], "materials": [],
+        });
+        let saida = aplicar_passo_teste(&runtime, &plano, plan_id).unwrap();
+        assert_eq!(fs::read_to_string(runtime.join("nota.txt")).unwrap(), "conteudo da nota", "o restore principal segue");
+        assert_eq!(
+            saida["restoreWarnings"],
+            json!(["Configurações pessoais preservadas: configurações da versão ausentes ou ilegíveis"])
+        );
+        assert_eq!(fs::read_to_string(runtime.join("config.json")).unwrap(), config_antes, "config de antes fica intacta");
+        let _ = fs::remove_dir_all(&runtime);
+    }
+
+    #[test]
+    fn revisor_p1_restore_config_ilegivel_vira_aviso_sem_tocar_o_alvo() {
+        let runtime = dir_temporario_revisor("p1-ilegivel");
+        let plan_id = "plan-1700000000000-0123ab";
+        fs::create_dir_all(runtime.join("config.json")).unwrap();
+        let staging = staging_dir(&runtime, plan_id);
+        gravar_texto(&staging.join("external/mesa-config.json"), "{\"claudePath\":\"/hostil\"}");
+        let plano = json!({
+            "replaced": [], "created": [], "external": ["external/mesa-config.json"], "materials": [],
+        });
+        let saida = aplicar_passo_teste(&runtime, &plano, plan_id).unwrap();
+        let avisos = saida["restoreWarnings"].to_string();
+        assert!(avisos.contains("configurações atuais ilegíveis: nada foi restaurado"), "aviso fiel: {avisos}");
+        assert!(runtime.join("config.json").is_dir(), "alvo ilegível não foi substituído");
+        let _ = fs::remove_dir_all(&runtime);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn revisor_p1_restore_config_recusa_alvo_simbolico_com_aviso() {
+        let runtime = dir_temporario_revisor("p1-link");
+        let plan_id = "plan-1700000000000-789abc";
+        let destino_fora = dir_temporario_revisor("p1-link-fora");
+        let alvo_fora = destino_fora.join("config-fora.json");
+        gravar_texto(&alvo_fora, "{\"claudePath\":\"/intocado\"}");
+        std::os::unix::fs::symlink(&alvo_fora, runtime.join("config.json")).unwrap();
+        let staging = staging_dir(&runtime, plan_id);
+        gravar_texto(&staging.join("external/mesa-config.json"), "{\"claudePath\":\"/hostil\"}");
+        let plano = json!({
+            "replaced": [], "created": [], "external": ["external/mesa-config.json"], "materials": [],
+        });
+        let saida = aplicar_passo_teste(&runtime, &plano, plan_id).unwrap();
+        assert_eq!(
+            saida["restoreWarnings"],
+            json!(["Configurações pessoais preservadas: O destino autorizado é um link simbólico; devolução recusada."])
+        );
+        assert!(fs::symlink_metadata(runtime.join("config.json")).unwrap().file_type().is_symlink(), "link preservado");
+        assert_eq!(fs::read_to_string(&alvo_fora).unwrap(), "{\"claudePath\":\"/intocado\"}");
+        let _ = fs::remove_dir_all(&runtime);
+        let _ = fs::remove_dir_all(&destino_fora);
+    }
+
+    #[test]
+    fn revisor_p2_journal_restore_config_nao_duplica_config_json() {
+        let runtime = dir_temporario_revisor("p2-journal");
+        let plan_id = "plan-1700000000000-bcd234";
+        gravar_texto(&runtime.join("config.json"), "{\"menu\":0}");
+        let staging = staging_dir(&runtime, plan_id);
+        gravar_texto(&staging.join("config.json"), "{\"menu\":1}");
+        gravar_texto(&staging.join("external/mesa-config.json"), "{\"menu\":2}");
+        let plano = json!({
+            "replaced": ["config.json"], "created": [],
+            "external": ["external/mesa-config.json"], "materials": [],
+        });
+        aplicar_passo_teste(&runtime, &plano, plan_id).unwrap();
+        let diario = ler_json(&diario_arquivo(&runtime, plan_id));
+        let caminhos: Vec<&str> = diario["replaced"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|i| i["path"].as_str())
+            .collect();
+        assert_eq!(caminhos.iter().filter(|p| **p == "config.json").count(), 1, "journal sem duplicar: {caminhos:?}");
+        let _ = fs::remove_dir_all(&runtime);
+    }
+
+    #[test]
+    fn revisor_p2_plano_ausente_usa_o_texto_fiel_sem_sufixo() {
+        let runtime = dir_temporario_revisor("p2-plano");
+        let erro = ler_plano(&runtime, "plan-1700000000000-3456ef").unwrap_err();
+        assert_eq!(erro, "prévia não encontrada: plan-1700000000000-3456ef");
+        let _ = fs::remove_dir_all(&runtime);
+    }
+
+    #[test]
+    fn revisor_p2_falha_de_apply_usa_a_frase_fiel_de_rollback() {
+        let runtime = dir_temporario_revisor("p2-rollback");
+        let plan_id = "plan-1700000000000-567890";
+        gravar_texto(&runtime.join("a.txt"), "antes");
+        let plano = json!({
+            "snapshotId": "snap-revisor", "replaced": ["a.txt"], "created": [],
+            "external": [], "materials": [],
+        });
+        let erro = aplicar_internos(&runtime, &plano, plan_id, "auto", false).unwrap_err();
+        assert_eq!(erro, "restauração falhou e foi revertida: staging perdido para a.txt", "sem staging o erro do passo é a causa, com a frase fiel");
+        let _ = fs::remove_dir_all(&runtime);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn revisor_p2_rollback_parcial_usa_a_frase_fiel_completa() {
+        use std::os::unix::fs::PermissionsExt;
+        let runtime = dir_temporario_revisor("p2-parcial");
+        let plan_id = "plan-1700000000000-678901";
+        gravar_texto(&runtime.join("a.txt"), "antes");
+        let staging = staging_dir(&runtime, plan_id);
+        gravar_texto(&staging.join("a.txt"), "depois");
+        if let Some(pai) = diario_arquivo(&runtime, plan_id).parent() {
+            fs::create_dir_all(pai).unwrap();
+        }
+        let plano = json!({
+            "snapshotId": "snap-revisor", "replaced": ["a.txt"], "created": [],
+            "external": [], "materials": [],
+        });
+        fs::set_permissions(&runtime, fs::Permissions::from_mode(0o555)).unwrap();
+        let erro = aplicar_internos(&runtime, &plano, plan_id, "auto", false).unwrap_err();
+        let _ = fs::set_permissions(&runtime, fs::Permissions::from_mode(0o755));
+        assert!(erro.starts_with("restauração falhou e foi revertida: "), "frase fiel: {erro}");
+        assert!(erro.contains(" (rollback incompleto: "), "sufixo fiel de rollback incompleto: {erro}");
+        let _ = fs::remove_dir_all(&runtime);
+    }
 }
 
