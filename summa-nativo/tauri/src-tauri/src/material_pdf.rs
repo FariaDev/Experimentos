@@ -14,9 +14,22 @@ use std::time::Duration;
 pub const ROTULO_JANELA: &str = "summa-material-impressao";
 /// Teto de caracteres do Markdown do material (o do host fiel).
 pub const MAXIMO_CARACTERES: usize = 262_144;
-/// Folha A4 em pontos CSS da janela escondida (794×1123 px da fiel).
+/// Janela escondida em px CSS (794×1123 da fiel): a captura alta do
+/// WKWebView sai 1 unidade = 1 px CSS; a conversão para pt é ×72/96.
 const LARGURA_FOLHA_PX: f64 = 794.0;
-const ALTURA_FOLHA_PX: f64 = 1123.0;
+const ALTURA_JANELA_PX: f64 = 1123.0;
+/// Folha A4 em pt, igual ao MediaBox medido da fiel (594,96×841,92 pt do
+/// `printToPDF` A4; decisão nº 37 — antes o porte emitia 794×1123 pt,
+/// tratando px CSS como pt).
+const LARGURA_FOLHA_PT: f64 = 594.96;
+const ALTURA_FOLHA_PT: f64 = 841.92;
+/// Altura de conteúdo de uma folha fiel: 297 mm − 18 mm (topo) − 20 mm
+/// (base) do `@page` = 259 mm, em px CSS da janela (259×96/25,4).
+const ALTURA_CONTEUDO_PX: f64 = 978.9;
+/// Margem de topo do `@page` (18 mm) em pt: recuo do conteúdo em cada folha.
+const MARGEM_TOPO_PT: f64 = 51.02;
+/// Escala px CSS → pt (96 dpi → 72 dpi).
+const ESCALA_PX_PARA_PT: f64 = 0.75;
 /// Esperas dos passos da janela escondida (carga, render, PDF).
 const ESPERA_CARGA: Duration = Duration::from_secs(30);
 const ESPERA_PRONTO: Duration = Duration::from_secs(20);
@@ -199,30 +212,20 @@ mod nativo {
 
 
 
-    /// Gera o PDF pela operação de impressão do AppKit sobre a página já
-    /// renderizada e medida: `NSPrintInfo` A4 com as margens do `@page`
-    /// da página de impressão (topo 18 mm, lados 16 mm, base 20 mm) e
-    /// disposição de salvar em arquivo temporário. É o caminho paginado
-    /// equivalente ao `printToPDF` fiel: o `createPDFWithConfiguration:`
-    /// do WKWebView só devolve uma página alta única (medido na prova
-    /// D2D3: 794×3450 pt com todo o texto, sem fatiar em folhas).
     /// Gera o PDF da página já renderizada e medida, paginado em
-    /// folhas: o `createPDFWithConfiguration:` do WKWebView captura o
+    /// folhas A4: o `createPDFWithConfiguration:` do WKWebView captura o
     /// documento inteiro num retângulo só (medido na prova D2D3), mas o
-    /// resultado é uma página alta única — e a operação de impressão do
-    /// AppKit paginava A4, porém saía em branco nesta janela. Então o
-    /// PDF alto é fatiado aqui: cada folha vira uma página com o mesmo
-    /// stream de conteúdo sob um recorte (`re W n`) e uma translação
-    /// próprios, compartilhando fontes e recursos — o stream não é
-    /// duplicado e o arquivo fica do tamanho do PDF de uma página só.
-    /// Os cortes caem nas bordas dos elementos (ver `medir_folhas`).
+    /// resultado é uma página alta única em px CSS como pt — e a operação
+    /// de impressão do AppKit paginava A4, porém saía em branco nesta
+    /// janela. Então o PDF alto é fatiado aqui: cada folha vira uma
+    /// página A4 em pt (594,96×841,92, como o `printToPDF` fiel) com cópia
+    /// do stream escalada (×72/96) e deslocada sob recorte (`re W n`) da
+    /// caixa cheia, compartilhando fontes e recursos. Os cortes caem nas
+    /// bordas dos elementos (ver `medir_folhas`).
     fn criar_pdf(janela: &tauri::WebviewWindow) -> Result<Vec<u8>, String> {
         let folhas = medir_folhas(janela);
         let total: f64 = folhas.iter().map(|(_, h)| *h).sum();
         let alto = criar_fatia(janela, 0.0, total)?;
-        if folhas.len() == 1 {
-            return Ok(alto);
-        }
         let bytes = paginar_pdf(&alto, &folhas)?;
         eprintln!(
             "[casca-material-pdf] folhas={} bytes={}",
@@ -233,9 +236,10 @@ mod nativo {
     }
 
     /// Mede a altura total e as bordas inferiores dos filhos do
-    /// documento, e fatia em folhas de no máximo `ALTURA_FOLHA_PX`
-    /// cortando na última borda que cabe — a quebra entre elementos,
-    /// como o `printToPDF` faria entre linhas.
+    /// documento, e fatia em folhas de no máximo `ALTURA_CONTEUDO_PX`
+    /// (os 259 mm de conteúdo do `@page` fiel) cortando na última borda
+    /// que cabe — a quebra entre elementos, como o `printToPDF` faria
+    /// entre linhas.
     fn medir_folhas(janela: &tauri::WebviewWindow) -> Vec<(f64, f64)> {
         let texto = avaliar_texto(
             janela,
@@ -257,12 +261,12 @@ mod nativo {
             }
             None => (0.0, Vec::new()),
         };
-        let total = if total > 0.0 { total } else { ALTURA_FOLHA_PX };
+        let total = if total > 0.0 { total } else { ALTURA_CONTEUDO_PX };
         eprintln!("[casca-material-pdf] alturaTotal={total} cortes={}", cortes.len());
         let mut fatias: Vec<(f64, f64)> = Vec::new();
         let mut inicio = 0.0;
-        while total - inicio > ALTURA_FOLHA_PX {
-            let limite = inicio + ALTURA_FOLHA_PX;
+        while total - inicio > ALTURA_CONTEUDO_PX {
+            let limite = inicio + ALTURA_CONTEUDO_PX;
             let proximo = cortes
                 .iter()
                 .copied()
@@ -329,16 +333,18 @@ mod nativo {
         corpo: Vec<u8>,
     }
 
-    /// Pagina o PDF alto único: para cada folha, uma página nova cujo
-    /// stream é uma cópia do original com o `f` de cada `cm` deslocado
-    /// para a fatia (as fontes continuam compartilhadas via
-    /// `/Resources`; o stream de operadores é pequeno e comprimido).
-    /// Transladar num stream à parte (`cm` prependido, com ou sem o
-    /// recorte) saía em branco no poppler e no Ghostscript — medido na
-    /// prova D2D3 — então a translação vai dentro dos blocos do
-    /// próprio stream. Os cortes vêm de `medir_folhas` em coordenadas
-    /// CSS (origem no topo); no PDF a origem é embaixo, então a folha
-    /// de topo é a última faixa de Y.
+    /// Pagina o PDF alto único em folhas A4 pt: para cada folha, uma
+    /// página nova cujo stream é uma cópia do original com cada `cm`
+    /// escalado (×72/96, px CSS → pt) e deslocado para a fatia (as fontes
+    /// continuam compartilhadas via `/Resources`; o stream de operadores
+    /// é pequeno e comprimido). Transladar num stream à parte (`cm`
+    /// prependido, com ou sem o recorte) saía em branco no poppler e no
+    /// Ghostscript — medido na prova D2D3 — então a transformação vai
+    /// dentro dos blocos do próprio stream. Os cortes vêm de
+    /// `medir_folhas` em coordenadas CSS (origem no topo); no PDF a
+    /// origem é embaixo, então a folha de topo é a última faixa de Y.
+    /// Cada folha ocupa a caixa A4 cheia (594,96×841,92 pt, como a fiel),
+    /// com o conteúdo recuado pela margem de topo do `@page`.
     fn paginar_pdf(alto: &[u8], folhas: &[(f64, f64)]) -> Result<Vec<u8>, String> {
         let mut objetos = analisar_objetos(alto)?;
         let id_pagina = encontrar_objeto(&objetos, b"/Type /Page ")
@@ -382,18 +388,29 @@ mod nativo {
         objetos.retain(|o| o.id != id_pagina && o.id != id_paginas_antigo && o.id != id_conteudo);
         let mut proximo_id = objetos.iter().map(|o| o.id).max().unwrap_or(0) + 1;
         let mut ids_paginas: Vec<u32> = Vec::new();
-        for (y_css, altura_folha) in folhas {
-            let altura_folha = *altura_folha as i64;
-            let base_pdf = (altura_total as i64) - (*y_css as i64) - altura_folha;
-            /* Cópia do stream com cada `cm` deslocado de `-base_pdf`,
-               sob o recorte `re W n` da caixa da folha (que impede o
+        for (y_css, altura_folha_px) in folhas {
+            /* Fatia em coordenadas do PDF alto (origem embaixo, unidades
+               px CSS): a base é o fundo da fatia. Na folha A4, o topo da
+               fatia encosta na margem de topo do `@page`; daí sai a
+               translação `delta_y` que soma ao `f` escalado de cada `cm`. */
+            let base_px = altura_total as f64 - y_css - altura_folha_px;
+            let delta_y = ALTURA_FOLHA_PT - MARGEM_TOPO_PT
+                - ESCALA_PX_PARA_PT * altura_folha_px
+                - ESCALA_PX_PARA_PT * base_px;
+            /* Cópia do stream com cada `cm` escalado e deslocado, sob o
+               recorte `re W n` da caixa A4 cheia (que impede o
                sangramento entre folhas). */
             let mut corpo_stream: Vec<u8> = format!(
-                "0 0 {} {altura_folha} re W n\n",
-                LARGURA_FOLHA_PX as i64
+                "0 0 {} {} re W n\n",
+                formatar_numero(LARGURA_FOLHA_PT),
+                formatar_numero(ALTURA_FOLHA_PT)
             )
             .into_bytes();
-            corpo_stream.extend_from_slice(&deslocar_cm_y(&stream_plano, -base_pdf));
+            corpo_stream.extend_from_slice(&transformar_cm(
+                &stream_plano,
+                ESCALA_PX_PARA_PT,
+                delta_y,
+            ));
             let corpo_stream_final = if comprimido {
                 let comprimido_folha = comprimir_zlib(&corpo_stream)?;
                 let mut corpo = format!(
@@ -414,7 +431,7 @@ mod nativo {
             let id_stream_folha = proximo_id;
             proximo_id += 1;
             objetos.push(ObjetoPdf { id: id_stream_folha, corpo: corpo_stream_final });
-            let mut corpo_folha = substituir_mediabox(&corpo_pagina, altura_folha);
+            let mut corpo_folha = substituir_mediabox(&corpo_pagina);
             corpo_folha = substituir_fora_de_stream(
                 &corpo_folha,
                 &format!("/Contents {id_conteudo} 0 R").into_bytes(),
@@ -527,11 +544,12 @@ mod nativo {
             .map_err(|e| format!("casca_material_gerar_pdf: stream não fecha: {e}"))
     }
 
-    /// Desloca o `f` (translação Y, 6º operando) de cada `cm` do stream
-    /// por `delta`, ignorando strings literais/hex e imagens inline
-    /// (`BI`…`EI`) — é a translação da folha dentro dos blocos do
-    /// próprio stream, sem `cm` prependido em stream à parte.
-    fn deslocar_cm_y(stream: &[u8], delta: i64) -> Vec<u8> {
+    /// Transforma cada `cm` do stream por escala uniforme (`escala`
+    /// nos seis operandos) mais `delta_y` somado ao `f` (translação Y,
+    /// 6º operando), ignorando strings literais/hex e imagens inline
+    /// (`BI`…`EI`) — é a escala px→pt e a translação da folha dentro dos
+    /// blocos do próprio stream, sem `cm` prependido em stream à parte.
+    fn transformar_cm(stream: &[u8], escala: f64, delta_y: f64) -> Vec<u8> {
         let mut edicoes: Vec<(usize, usize, String)> = Vec::new();
         let mut numeros: Vec<(usize, usize, f64)> = Vec::new();
         let mut i = 0;
@@ -592,8 +610,15 @@ mod nativo {
                 let token = &stream[inicio..i];
                 if token == b"cm" {
                     if numeros.len() >= 6 {
-                        let (s, e, f) = numeros[numeros.len() - 1];
-                        edicoes.push((s, e, formatar_numero(f + delta as f64)));
+                        let base = numeros.len() - 6;
+                        for (ordem, &(s, e, valor)) in numeros[base..].iter().enumerate() {
+                            let novo = if ordem == 5 {
+                                valor * escala + delta_y
+                            } else {
+                                valor * escala
+                            };
+                            edicoes.push((s, e, formatar_numero(novo)));
+                        }
                     }
                     numeros.clear();
                 } else if token == b"ID" {
@@ -674,10 +699,10 @@ mod nativo {
         None
     }
 
-    /// Troca o `/MediaBox [...]` inteiro do corpo pelo da folha
-    /// (largura da janela, altura da fatia), qualquer que seja o
-    /// espaçamento que o WebKit tenha escrito.
-    fn substituir_mediabox(corpo: &[u8], altura_folha: i64) -> Vec<u8> {
+    /// Troca o `/MediaBox [...]` inteiro do corpo pelo da folha A4 em
+    /// pt (594,96×841,92, como a fiel), qualquer que seja o espaçamento
+    /// que o WebKit tenha escrito.
+    fn substituir_mediabox(corpo: &[u8]) -> Vec<u8> {
         let Some(inicio) = buscar(corpo, b"/MediaBox [") else {
             return corpo.to_vec();
         };
@@ -688,7 +713,12 @@ mod nativo {
         let mut saida: Vec<u8> = Vec::with_capacity(corpo.len());
         saida.extend_from_slice(&corpo[..inicio]);
         saida.extend_from_slice(
-            format!("/MediaBox [0 0 {} {}]", LARGURA_FOLHA_PX as i64, altura_folha).as_bytes(),
+            format!(
+                "/MediaBox [0 0 {} {}]",
+                formatar_numero(LARGURA_FOLHA_PT),
+                formatar_numero(ALTURA_FOLHA_PT)
+            )
+            .as_bytes(),
         );
         saida.extend_from_slice(&corpo[fim..]);
         saida
@@ -953,7 +983,7 @@ mod nativo {
         )
         .visible(false)
         .title("Summa — material")
-        .inner_size(LARGURA_FOLHA_PX, ALTURA_FOLHA_PX)
+        .inner_size(LARGURA_FOLHA_PX, ALTURA_JANELA_PX)
         .skip_taskbar(true)
         .resizable(false)
         .build()
@@ -984,25 +1014,26 @@ mod nativo {
         use super::*;
 
         /// PDF alto sintético montado pela própria `montar_pdf`:
-        /// página única 794×2246 com stream de conteúdo simples.
-        fn pdf_alto_sintetico() -> Vec<u8> {
-            let conteudo = b"q 1 0 0 -1 60 2000 cm BT /F1 12 Tf (ola) Tj ET Q";
+        /// página única 794×`altura` (unidades px CSS da captura) com
+        /// stream de conteúdo simples (`f` do `cm` em `altura - 246`).
+        fn pdf_alto_sintetico(altura: i64) -> Vec<u8> {
+            let conteudo = format!("q 1 0 0 -1 60 {} cm BT /F1 12 Tf (ola) Tj ET Q", altura - 246);
+            let caixa = format!("/MediaBox [0 0 794 {altura}]");
+            let pagina = format!(
+                "<< /Type /Page /Parent 2 0 R /Resources 3 0 R /Contents 4 0 R {caixa} >>"
+            )
+            .into_bytes();
+            let paginas = format!("<< /Type /Pages {caixa} /Count 1 /Kids [ 1 0 R ] >>").into_bytes();
             let mut objetos = vec![
-                ObjetoPdf {
-                    id: 1,
-                    corpo: b"<< /Type /Page /Parent 2 0 R /Resources 3 0 R /Contents 4 0 R /MediaBox [0 0 794 2246] >>".to_vec(),
-                },
-                ObjetoPdf {
-                    id: 2,
-                    corpo: b"<< /Type /Pages /MediaBox [0 0 794 2246] /Count 1 /Kids [ 1 0 R ] >>".to_vec(),
-                },
+                ObjetoPdf { id: 1, corpo: pagina },
+                ObjetoPdf { id: 2, corpo: paginas },
                 ObjetoPdf {
                     id: 3,
                     corpo: b"<< /Font << /F1 5 0 R >> >>".to_vec(),
                 },
                 ObjetoPdf {
                     id: 4,
-                    corpo: format!("<< /Length {} >>\nstream\n{}endstream", conteudo.len(), String::from_utf8_lossy(conteudo)).into_bytes(),
+                    corpo: format!("<< /Length {} >>\nstream\n{}endstream", conteudo.len(), conteudo).into_bytes(),
                 },
                 ObjetoPdf {
                     id: 5,
@@ -1028,22 +1059,72 @@ mod nativo {
             .expect("PDF sintético monta")
         }
 
-        #[test]
-        fn paginar_cria_duas_folhas_com_recorte_e_trailer_valido() {
-            let alto = pdf_alto_sintetico();
-            let saida = paginar_pdf(&alto, &[(0.0, 1123.0), (1123.0, 1123.0)])
-                .expect("paginação do sintético");
-            let texto = String::from_utf8_lossy(&saida);
-            assert!(texto.contains("/Count 2"), "duas páginas: {texto}");
-            assert_eq!(texto.matches("/Type /Page ").count(), 2, "duas folhas: {texto}");
-            assert!(texto.contains("1 0 0 -1 60 877 cm"), "deslocamento da 1ª folha: {texto}");
-            assert!(texto.contains("1 0 0 -1 60 2000 cm"), "2ª folha sem deslocamento: {texto}");
-            assert_eq!(
-                texto.matches("0 0 794 1123 re W n").count(),
-                2,
-                "recorte da caixa nas duas folhas: {texto}"
+        /// Os operandos dos `cm` do PDF saído, na ordem em que aparecem.
+        fn operandos_cm(texto: &str) -> Vec<[f64; 6]> {
+            let tokens: Vec<&str> = texto.split_whitespace().collect();
+            let mut achados = Vec::new();
+            for i in 6..tokens.len() {
+                if tokens[i] != "cm" {
+                    continue;
+                }
+                let mut valores = [0.0f64; 6];
+                let mut ok = true;
+                for (slot, token) in valores.iter_mut().zip(&tokens[i - 6..i]) {
+                    match token.parse::<f64>() {
+                        Ok(valor) => *slot = valor,
+                        Err(_) => ok = false,
+                    }
+                }
+                if ok {
+                    achados.push(valores);
+                }
+            }
+            achados
+        }
+
+        fn assert_perto(recebido: f64, esperado: f64, rotulo: &str) {
+            assert!(
+                (recebido - esperado).abs() < 0.01,
+                "{rotulo}: recebido {recebido}; esperado {esperado} (±0,01)"
             );
-            assert!(texto.contains("/MediaBox [0 0 794 1123]"), "caixa da folha");
+        }
+
+        #[test]
+        fn paginar_cria_folhas_a4_com_cm_escalado_recorte_e_trailer_valido() {
+            let alto = pdf_alto_sintetico(2246);
+            let saida = paginar_pdf(
+                &alto,
+                &[(0.0, 978.9), (978.9, 978.9), (1957.8, 288.2)],
+            )
+            .expect("paginação do sintético");
+            let texto = String::from_utf8_lossy(&saida);
+            assert!(texto.contains("/Count 3"), "três páginas: {texto}");
+            assert_eq!(texto.matches("/Type /Page ").count(), 3, "três folhas: {texto}");
+            /* Cada folha é a caixa A4 cheia da fiel, em pt (decisão nº 37). */
+            assert_eq!(
+                texto.matches("/MediaBox [0 0 594.96 841.92]").count(),
+                3,
+                "MediaBox A4 nas três folhas: {texto}"
+            );
+            assert_eq!(
+                texto.matches("0 0 594.96 841.92 re W n").count(),
+                3,
+                "recorte da caixa A4 nas três folhas: {texto}"
+            );
+            /* `cm` original `1 0 0 -1 60 2000`: escala ×0,75 e `f` com a
+               translação da fatia (topo na margem de 18 mm da folha). */
+            let cms = operandos_cm(&texto);
+            assert_eq!(cms.len(), 3, "um cm por folha: {texto}");
+            for matriz in &cms {
+                assert_perto(matriz[0], 0.75, "a escalado");
+                assert_perto(matriz[1], 0.0, "b escalado");
+                assert_perto(matriz[2], 0.0, "c escalado");
+                assert_perto(matriz[3], -0.75, "d escalado");
+                assert_perto(matriz[4], 45.0, "e escalado");
+            }
+            assert_perto(cms[0][5], 606.4, "f da 1ª folha");
+            assert_perto(cms[1][5], 1340.575, "f da 2ª folha");
+            assert_perto(cms[2][5], 2074.75, "f da 3ª folha");
             assert!(!texto.contains("//ID"), "trailer sem barra dupla: {texto}");
             assert!(!texto.contains("/Pages 2 0 R"), "catálogo sem o nó antigo: {texto}");
             assert_eq!(texto.matches("/ID [").count(), 1, "um só /ID");
@@ -1057,6 +1138,27 @@ mod nativo {
                 .and_then(|n| n.parse().ok())
                 .expect("alvo do startxref");
             assert_eq!(&saida[alvo..alvo + 4], b"xref", "startxref aponta para o xref");
+        }
+
+        #[test]
+        fn paginar_folha_unica_tambem_sai_a4() {
+            /* Documento curto: uma folha só, ainda assim A4 cheia em pt
+               (antes do nº 37 a folha única voltava com a caixa px crua). */
+            let alto = pdf_alto_sintetico(500);
+            let saida = paginar_pdf(&alto, &[(0.0, 500.0)]).expect("folha única");
+            let texto = String::from_utf8_lossy(&saida);
+            assert!(texto.contains("/Count 1"), "uma página: {texto}");
+            assert_eq!(
+                texto.matches("/MediaBox [0 0 594.96 841.92]").count(),
+                1,
+                "MediaBox A4 na folha única: {texto}"
+            );
+            let cms = operandos_cm(&texto);
+            assert_eq!(cms.len(), 1, "um cm: {texto}");
+            assert_perto(cms[0][0], 0.75, "a escalado");
+            assert_perto(cms[0][3], -0.75, "d escalado");
+            /* f original 254 escalado, mais o delta da folha única. */
+            assert_perto(cms[0][5], 254.0 * 0.75 + (841.92 - 51.02 - 375.0), "f da folha única");
         }
     }
 

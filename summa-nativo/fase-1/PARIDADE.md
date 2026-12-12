@@ -1042,6 +1042,14 @@ são trabalho da B.11:
     `:1046`, `pdfinfo` 794×1118 medido no RESULTADO-B11-D2D3:89).
     Diferença física de ~33% na folha exportada: virou DECISÃO no
     MARCO da R8; sub-item segue `[~]` com o mesmo dono acima.
+    MediaBox n37 (2026-12-12, decisão nº 37 do Duet): porte corrigido
+    para A4 em pt igual ao fiel — `material_pdf.rs` emite
+    `/MediaBox [0 0 594.96 841.92]` em todas as folhas (stream escalado
+    ×72/96, fatiamento na altura de conteúdo do `@page`, 259 mm) e a
+    prova pareada isolada com a mesma matéria sintética conferiu
+    `pdfinfo` 594,96×841,92 pt e 4 páginas dos dois lados (ver
+    `tauri/RESULTADO-B11-MEDIABOX-N37.md`); sub-item segue `[~]` até o
+    orquestrador marcar no merge.
   - Correção da fatia curta (`tauri/RESULTADO-B11-FATIA-CURTA.md` §1):
     a causa do cabeçalho era texto/lógica do porte, não semente — o
     `connect` servia a loja fake (`Conversa N`,
