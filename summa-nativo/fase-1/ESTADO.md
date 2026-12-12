@@ -614,3 +614,11 @@ até a resposta dele.
   tamanho) → fatia curta nº3 + GeoGebra fiel×fiel (+ par blob) →
   resto dos `[~]` com dono. Contagens inalteradas: **48 `[x]` /
   17 `[~]` / 0 `[ ]`** (esta edição é só nota no B8#9).
+- Fatia curta lançada em paralelo (Ember max, worktree isolada,
+  base `d9980a5`): nº3 livres (causa `Sessão` × `Conversa 1` +
+  tamanho do harness `casca-livre`, par refeito do mesmo tamanho,
+  D2/D3 com dono/fatia), GeoGebra fiel×fiel e porte×porte com o
+  método do 3,901% (três números, sem flip próprio) e par blob do
+  mesmo tamanho nos dois temas. Relatório esperado:
+  `tauri/RESULTADO-B11-FATIA-CURTA.md`. Seleção/tinta segue em
+  curso na sua branch (base `fe1d9fc`); merges seguem um por vez.
