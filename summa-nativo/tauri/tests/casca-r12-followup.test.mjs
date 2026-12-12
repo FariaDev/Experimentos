@@ -174,7 +174,9 @@ test('quadroOpenFromCourse (R9 real): id inválido rejeita no texto fiel; peça 
 });
 
 test('ouvintes sem produtor: registrar loga STUB nomeado em cada canal (nunca silêncio)', () => {
-  for (const canal of ['onPhoneEvent', 'onAmbitusPage', 'onAmbitusPageThumb', 'onTutorMaterial', 'onLinkConfirm']) {
+  /* `onLinkConfirm` saiu da lista no rebase: é REAL desde a R7 (dispara no
+     clique do applet), não mais um ouvinte sem produtor. */
+  for (const canal of ['onPhoneEvent', 'onAmbitusPage', 'onAmbitusPageThumb', 'onTutorMaterial']) {
     const antes = globalThis.window.__deskChamadasBoot.length;
     const cancelar = desk[canal](() => {});
     const novas = globalThis.window.__deskChamadasBoot.slice(antes).join('\n');
