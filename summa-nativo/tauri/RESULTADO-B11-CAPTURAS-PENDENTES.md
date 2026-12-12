@@ -1,5 +1,14 @@
 # RESULTADO B.11 — capturas pendentes (exportChat, R6, R9, B8 blob)
 
+> **Repreparo 2 sobre `d6a2642` (2026-12-12):** este resultado foi
+> transplantado do commit da prep `e20515e` (branch
+> `t3/b11-capturas-pendentes-rebase-prep`, sobre `e74e13e`) para a
+> branch `t3/b11-capturas-pendentes-reprep2` como `392c4fc`, sem
+> recaptura — PNGs, logs e scripts byte a byte iguais aos da prep.
+> Mapa, provas do transplante e limites herdados em
+> `RESULTADO-B11-CAPTURAS-PENDENTES-REPREP2.md`. As DECISÕES nº 1–4
+> abaixo seguem verbatim da prep.
+
 Branch `t3/summa-tauri-b11-capturas` (base `d1fc3ad`). Fiel: cópia isolada
 1.5.3 em `/tmp/summa-b11pend-prova/ref153` (nunca a instalada), `--user-data-dir`
 e runtime sintéticos próprios. Porte: bundle próprio em

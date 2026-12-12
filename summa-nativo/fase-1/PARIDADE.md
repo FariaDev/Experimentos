@@ -1140,6 +1140,10 @@ são trabalho da B.11:
   `casca-b11-blob-figura-*`, xadrez magenta visível nas quatro fotos,
   conferidas uma a uma). Proposta: `[x]` no merge — a caixa segue `[~]`
   até decisão do orquestrador; esta fatia só registra a prova.
+  Repreparo 2 (2026-12-12, `tauri/RESULTADO-B11-CAPTURAS-PENDENTES-REPREP2.md`):
+  transplante de `e20515e` sobre `d6a2642` como `392c4fc`, sem recaptura
+  e sem mudança de caixa — o item segue `[~]` até decisão do orquestrador
+  no merge.
   B8#10 captura da prova — **[x]** (fatias 2 e 6): sessão nova com
   `roundExamId` abre a rodada escopada (`eligible + start` fiel),
   `generate` pergunta ao tutor isolado em estágios, `capture` registra
