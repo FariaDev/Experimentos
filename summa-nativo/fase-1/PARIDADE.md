@@ -141,7 +141,7 @@ resto 58).
     Segue `[~]` só pela foto: o par 1.5.3 × porte do gesto de anexar
     (R14) é da suíte completa no merge do orquestrador; `[x]` só com
     o par mesmo-tamanho provado.
-- [x] Biblioteca de conversas, retomar, exportar conversa (B.8;
+- [~] Biblioteca de conversas, retomar, exportar conversa (B.8;
   exportar já real na B.3). Fechado pela fatia R2 da revisão
   geral B.11 (`RESULTADO-B11-R2.md`): os três métodos reais sobre
   a loja do tutor + índice livre, rótulos em `chat-library.json`;
@@ -149,6 +149,11 @@ resto 58).
   (`capturas-prova-b11r2/{153,tauri}-{claro,escuro}-biblioteca.png`),
   conferido fileira a fileira — o fundo fora do diálogo é o
   sintético conhecido do porte (selos da barra, título da sessão).
+  **Revertido de `[x]` para `[~]` por ordem do Duet (03:21 BRT):**
+  a revisão da biblioteca derrubou o P0 do `exportChat` (o `[x]` de
+  exportar conversa não se sustentava). Volta a `[x]` só no merge
+  da fatia de correção `exportChat` (`9f24987`, na fila
+  serializada) com o par GUI do diálogo de salvar nos dois temas.
 - [x] Modo livre e modelos gratuitos (free-*): marca completa com
   política/cauda (B.8).
 - [x] Sidechat e passividade (detecção de inatividade). Dono:

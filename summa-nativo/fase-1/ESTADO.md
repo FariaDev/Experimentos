@@ -1108,21 +1108,44 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   de capturas/sonda GUI"). Contagem mecânica
   (`comum/contar-paridade.sh`): **44 `[x]` / 8 `[~]` / 0 `[ ]`**.
   Artefatos limpos e `gen/schemas/*.json` revertidos.
-- Fila de merge serializado (atualizada): editor-P0 concessões
-  do leitor (`f6e09d4`+`db914d1`; quebra real corrigida —
-  registro separado espelhando o fiel, sem tocar Rust), depois
-  R11 `noteCardSave` (`02d54f6`), multiplataforma (`dd4fbf1`),
-  R7 link-confirm (`2a3e458`), exportChat (`9f24987`), R6
-  miniMode (`47e31a9`), R9 `quadroOpenFromCourse` (`0db2392`),
-  R8 mídia do histórico (`e97a052`) e R12 inventário de stubs +
-  S1 (`257347b`; 36 stubs Proxy restantes classificados, S1 com
-  divergência visível nomeada, 6 lacunas sem dono viram fatia ou
-  DECISÃO no merge).
+- Merge editor-P0 `6e4f026` (orquestrador; pais `441da19` +
+  `db914d1`): concessões do leitor espelhadas em
+  `pdf-grants-shim.mjs`, registros separados como na fiel.
+  Conflitos: `casca.html` resolvido com `--ours` + regeneração
+  e a lista de módulos embutidos do gerador com a união
+  (`config-shim` da R5 + `pdf-grants-shim` do editor-P0).
+  Suíte do orquestrador: `npm test` 406/406;
+  `verify:fidelidade` 673 ok; `check` 197 arquivos ok;
+  `test:parity` 3 ok; `test:proof` ok (77 vendored / 75
+  artefatos); `test:tear` 200/200 (2400 passos);
+  `cargo test` 117 passed / 0 failed / 1 ignored; bundle
+  assinado ok (app 22,11 MiB, dmg 10,20 MiB);
+  `test:janela` 10/10 em 71,0 s; `test:atualizador` 3/3 após
+  rebuild §6. Esta mesma rodada carrega a reversão da caixa
+  exportChat `[x]`→`[~]` (ordem do Duet, 03:21 BRT) e o
+  registro das DECISÃOs da R4 nº1/nº2/nº6 rejeitadas virando
+  fatias. Contagem mecânica (`comum/contar-paridade.sh`):
+  **43 `[x]` / 9 `[~]` / 0 `[ ]`**. Artefatos limpos e
+  `gen/schemas/*.json` revertidos.
+- Fila de merge serializado (atualizada): GGB-01 `ggbShot`
+  (`c6135f1`), depois R11 `noteCardSave` (`02d54f6`),
+  multiplataforma (`dd4fbf1`), R7 link-confirm (`2a3e458`),
+  exportChat (`9f24987`), R6 miniMode (`47e31a9`), R9
+  `quadroOpenFromCourse` (`0db2392`), R8 mídia do histórico
+  (`e97a052`), R12 inventário de stubs + S1 (`257347b`; 36 stubs
+  Proxy restantes classificados, S1 com divergência visível
+  nomeada, 6 lacunas sem dono viram fatia ou DECISÃO no merge),
+  menus/conferir (P0-1/P1-1/P1-4/P1-7, em curso), i18n P1
+  (`f9907b8`+`9a6e830`: P1-2 payload `'follow'`, P1-3 relink,
+  P1-5/P1-6 títulos e confirmações localizados; DECISÃOs nº 32
+  a 34 no RESULTADO) e R16 (`a44f03f`). R3 backup/share entra
+  na fila na entrega.
 - Agentes em curso: D2/D3 (thread de topo no HD,
-  `mcp:574853fb-659b-42eb-ad88-6f0c3d0ff9a5`), R3 backup/share,
-  R16 defaults da transferência e revisão só de leitura de
-  GeoGebra/mídia (subagentes `delegate_task`). Limite de 4
-  agentes respeitado.
+  `mcp:574853fb-659b-42eb-ad88-6f0c3d0ff9a5`), R3 backup/share
+  (retomado pelo orquestrador: cargo pela trava e fechamento),
+  fatia menus/conferir (P0-1/P1-1/P1-4/P1-7) e R12-followup
+  (S1 + stubs sem dono; [fatia](t3-thread://v2/0328d59d-bc7d-4af6-84f0-850a4ecac278/thread:delegated-task:command%3Amcp%3Ace631dd3-490e-43c2-bd00-1419b1d6e0c4%3Adelegate-task%3Asumma-b11-r12-followup-20261212-0325))
+  (subagentes `delegate_task`). Limite de 4 agentes respeitado.
 - Revisão só de leitura menus/atalhos/i18n entregue (`40cbee3`):
   1 P0 (Windows: item Conferir desabilitado e atalho global
   ⌘⇧C nunca registra no porte), 7 P1 (flag `desk.conferir`
@@ -1133,3 +1156,59 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   fatias após a fila de merge atual (menu/conferir P0+P1; i18n
   P1). Não coberto: matriz de accelerators em runtime, `Intl`
   Chromium × WKWebView, migração de `mesa.keys`.
+- Revisão só de leitura GeoGebra/mídia entregue (`7e995a5`;
+  base `97e527a`, anterior às fatias R8/R9): 3 P0, 3 P1, 2 P2 e
+  10 conformes. MID-01 (`readImage`/`openImage`/
+  `historyMediaRead` ausentes) e GGB-02 (`quadroOpenFromCourse`
+  sem provedor) já têm fatias na fila (R8 e R9) sobre essa base;
+  fecham nos merges delas. GGB-01 confirmado pelo orquestrador
+  no HEAD atual: `ggbShot` devolve `{dataUrl}` e o chamador
+  `geogebra-shot` espera string, então o `png` do tutor nasce
+  sempre vazio — fatia de correção lançada. GGB-03 (fallback do
+  enquadramento da vista inteira sem permissão/outra plataforma)
+  segue como está; DOC-01 registra que os RESULTADOs antigos do
+  export descrevem o estado anterior. Não coberto: nenhum lado
+  executado em janela real nesta revisão.
+- Revisão do Duet (03:21 BRT) registrada: quem governa é a
+  contagem mecânica (`comum/contar-paridade.sh`); duas fatias
+  numa suíte só não se repete com código. As 20+28 decisões
+  visíveis seguem não aceitas até resposta aqui. As DUAS
+  fatias do desvio foram ambas PARA CIMA (`9a907c0` 1:1
+  seleção/blob + `d1f8ef3` GeoGebra 1191×763): contagem
+  mecânica de saída **44 `[x]` / 8 `[~]` / 0 `[ ]`** (o
+  fechamento das duas também explica os 45/15 antigos
+  recontados para 42/10 na reconciliação: R13 biblioteca,
+  R14 `attachChatPDF`, R15 sidechat e GeoGebra 1100×700
+  voltaram a `[~]` com motivo; os `[x]` novos foram
+  DirExec+placar+foco, tinta, sidechat, PDF attach, blocos,
+  atais e nº2 PDF).
+- DECISÃOs da R4 julgadas pelo Duet (03:21 BRT): nº1 (erro
+  pt-BR plano em en) NÃO aceito — vira fatia de i18n do host,
+  família R5, com teste em en; nº6 (imagem solta pelo SO não
+  roteada) NÃO aceito — vira fatia para rotear o drop de
+  imagem, com teste; nº2 (diálogo no lugar do `getPathForFile`)
+  NÃO aceito como está — o arraste usa o caminho nativo do
+  Tauri sem diálogo; no seletor, diálogo nativo com caminho
+  equivale ao gesto fiel; caso real sem caminho nenhum volta
+  nomeado e o item fica `[~]` até lá. As três fatias entram na
+  fila de lançamentos conforme vagas (hoje 4 agentes).
+- ExportChat: caixa "Biblioteca de conversas, retomar,
+  exportar conversa" revertida `[x]`→`[~]` no PARIDADE por
+  ordem do Duet (a revisão da biblioteca derrubou o P0; o
+  `[x]` não se sustentava). Volta a `[x]` só no merge da
+  fatia `exportChat` (`9f24987`) com o par GUI do diálogo de
+  salvar. Contagem mecânica: **43 `[x]` / 9 `[~]` / 0 `[ ]`**.
+  Mesma regra para qualquer `[x]` que revisão derrubar.
+- Revisões de área conferidas pelo orquestrador: editor/tinta,
+  biblioteca, menus/i18n e GeoGebra/mídia têm cada uma a lista
+  do que foi lido e do que não foi coberto. A de GeoGebra/mídia
+  rodou sobre base antiga (`97e527a`): refazer só a checagem
+  dos achados dela na mainline depois dos merges R8/R9.
+- R16 defaults da transferência entregue (`a44f03f`): sem env a
+  casca liga (só `=0` desliga), pasta de dados default é a fiel
+  `Mesa de Estudos`, pack GeoGebra default em `<dados>/geogebra`,
+  config virgem default ligado e atualizador de teste provado
+  fora do build normal por teste novo. DECISÃOs D-R16-1 a 5 no
+  RESULTADO (a nº 1, gate invertido, é a paridade pedida).
+  Entra no fim da fila de merge (muda defaults que os harnesses
+  usam).
