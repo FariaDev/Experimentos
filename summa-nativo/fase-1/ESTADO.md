@@ -1631,6 +1631,26 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   conferido por job. O run anterior 48965249187
   fica superado (windows failure pelo teste 418,
   corrigido acima); só o 48965765867 é citado.
+- Merge B.11 R8-followup (604a16e, fatia 3119245
+  sobre a R8 já mesclada): o markerize da abertura
+  popula o `history-media.json` a cada
+  connect/openSession (corte nas últimas 6
+  mensagens, id `hm-<32 hex>` por sha256, tetos
+  20000 entradas e 128 MiB no Rust). Conflitos só
+  de base antiga (cherry-picks da R8): união em
+  shim-boot (imports R6/R7/R9 + markerize), lib.rs
+  (lista de comandos) e gerar-shim-casca (listas
+  do HEAD); `casca-real/src/` intocado. Suíte do
+  orquestrador verde (logs /tmp/r8f-suite.log e
+  /tmp/r8f-cargo.log): npm 496/496, fidelidade
+  673, check 221, parity/proof/tear ok, cargo
+  143/0/1, bundle, janela, atualizador 3/3 após
+  rebuild §6. Disco ficou abaixo do piso na
+  suíte (26.179.528 KiB); limpei só caches nossos
+  reconstruíveis (atualizador-teste-work 115M e
+  testes-janela/saida) e voltou a 26.271.820 KiB
+  — sem tmutil. Par visual do histórico com
+  imagem real segue dono fatia de capturas.
 - Fila de merge atualizada: isolamento (feita) →
   R8-followup → R12 → menus/conferir → i18n P1 →
   R16 → R3 → R12-followup → R4-nº2 → R4-nº6 →
