@@ -24,7 +24,7 @@ const execFileP = promisify(execFile);
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ_PORT = path.dirname(RAIZ_SCRIPTS);
-const BASE_PROVA = '/tmp/summa-fatia-janela-prova';
+const BASE_PROVA = process.env.SUMMA_FATIA_JANELA_PROVA || '/tmp/summa-fatia-janela-prova';
 const ORIGEM_DESK = '/tmp/summa-nativo-ref/desk';
 const FONTE = path.join(BASE_PROVA, 'ref153');
 const PACK938 = path.join(BASE_PROVA, 'pack938');
@@ -95,7 +95,7 @@ function semearRuntime() {
     // Os MESMOS bounds do lado porte (estado.json `bounds`): o
     // `asBounds` fiel exige x/y/width/height finitos, e o
     // `placeWindow` restaura bounds visíveis como estão.
-    bounds: {x: 69, y: 49, width: 1191, height: 763},
+    bounds: {x: 40, y: 50, width: 1100, height: 700},
     releaseNotesSeen: '1.5.3',
     pdfs: [],
   };
@@ -243,6 +243,39 @@ async function esperarLiquidar(/** @type {any} */ ws) {
   return false;
 }
 
+/** Espera o applet assentar: a assinatura de geometria (raiz, canvas,
+    painel Álgebra e objetos) igual em 3 leituras seguidas, sondando a
+    cada 700 ms com teto de 45 s. Sem assentamento no teto, loga e
+    segue — o ggbShot sai com o que houver, como o gesto da pessoa. */
+async function esperarAssentamentoApplet(/** @type {any} */ ws, /** @type {string} */ rotulo) {
+  const EXPRESSAO = `(() => {
+    const lonas = [...document.querySelectorAll('canvas')].map((c) => [c.width, c.height]);
+    const alg = [...document.querySelectorAll('[class*="algebra" i]')].slice(0, 6).map((el) => [String(el.className).slice(0, 48), el.clientHeight, el.scrollHeight, el.childElementCount]);
+    const cont = [...document.querySelectorAll('[class*="algebra" i]')].find((el) => el.childElementCount >= 3);
+    const fileiras = cont ? [...cont.children].slice(0, 8).map((el) => [el.offsetTop, el.offsetHeight]) : null;
+    const objetos = window.ggbApplet ? window.ggbApplet.getAllObjectNames() : '';
+    return JSON.stringify({raiz: [document.documentElement.clientWidth, document.documentElement.clientHeight], lonas, alg, fileiras, objetos});
+  })()`;
+  const limite = Date.now() + 45000;
+  let anterior = null;
+  let seguidas = 0;
+  let leituras = 0;
+  while (Date.now() < limite) {
+    const sig = await avaliar(ws, 830, EXPRESSAO);
+    leituras++;
+    console.log(`assentamento-fiel ${rotulo}: leitura ${leituras} ${String(sig).slice(0, 260)}`);
+    if (sig && sig === anterior) seguidas++;
+    else { anterior = sig; seguidas = sig ? 1 : 0; }
+    if (seguidas >= 3) {
+      console.log(`assentamento-fiel ${rotulo}: ESTÁVEL após ${leituras} leituras`);
+      return true;
+    }
+    await esperar(700);
+  }
+  console.log(`assentamento-fiel ${rotulo}: NÃO assentou no teto de 45 s (${leituras} leituras)`);
+  return false;
+}
+
 /* Coordenadas do menu nativo da 1.5.3 medidas nesta máquina (barra
    do SO com o app Electron à frente; foto na sondagem da fatia): o
    título Estudar/Study e o item Conferir GeoGebra (2º do submenu),
@@ -276,13 +309,18 @@ async function clicarItemDeMenu(/** @type {number} */ pidPai) {
   const pid = await pidDoElectron(pidPai);
   const gestos = path.join(RAIZ_SCRIPTS, 'gestos.swift');
   await execFileP('swift', [gestos, String(pid), 'clickabs', String(MENU_ESTUDAR_153.x), String(MENU_ESTUDAR_153.y)], {timeout: 30000});
-  await esperar(700);
+  await esperar(1000);
   const fotoMenu = path.join(CAPTURAS, `153-${tema}-menu-so.png`);
   try {
     await execFileP('screencapture', ['-x', '-o', `-R${MENU_ESTUDAR_153.x - 10},28,420,240`, fotoMenu]);
   } catch { /* evidência opcional */ }
   await execFileP('swift', [gestos, String(pid), 'clickabs', String(MENU_ITEM_GGB_153.x), String(MENU_ITEM_GGB_153.y)], {timeout: 30000});
-  return `cliques em Estudar (${MENU_ESTUDAR_153.x},${MENU_ESTUDAR_153.y}) e no item (${MENU_ITEM_GGB_153.x},${MENU_ITEM_GGB_153.y}); foto ${fotoMenu}`;
+  await esperar(1200);
+  const fotoDepois = path.join(CAPTURAS, `153-${tema}-menu-so-depois.png`);
+  try {
+    await execFileP('screencapture', ['-x', '-o', `-R${MENU_ESTUDAR_153.x - 10},28,420,240`, fotoDepois]);
+  } catch { /* evidência opcional */ }
+  return `cliques em Estudar (${MENU_ESTUDAR_153.x},${MENU_ESTUDAR_153.y}) e no item (${MENU_ITEM_GGB_153.x},${MENU_ITEM_GGB_153.y}); foto ${fotoMenu}; foto-depois ${fotoDepois}`;
 }
 
 try {
@@ -319,7 +357,8 @@ try {
     const ok = await avaliar(applet.ws, 803, `window.ggbApplet ? window.ggbApplet.evalCommand(${JSON.stringify(comando)}) : null`);
     console.log(`comando ${comando}: ${ok}`);
   }
-  await esperar(2500);
+  await esperar(1200);
+  await esperarAssentamentoApplet(applet.ws, 'atalho');
   const nomes = await avaliar(applet.ws, 804, `window.ggbApplet ? window.ggbApplet.getAllObjectNames() : ''`);
   console.log(`objetos: ${nomes}`);
 
@@ -373,20 +412,26 @@ try {
   }
 
   // Gesto 2: o clique real no item de menu Estudar > Conferir GeoGebra.
-  let cliqueMenu = '';
-  try {
-    cliqueMenu = await clicarItemDeMenu(filho.pid);
-  } catch (erro) {
-    cliqueMenu = `erro: ${erro instanceof Error ? erro.message : String(erro)}`;
+  // Assentamento refeito antes do gesto; até 2 tentativas de clique
+  // (a falha intermitente medida nas fatias anteriores entra no log
+  // por tentativa, com as fotos menu-so/menu-so-depois de cada uma).
+  await esperarAssentamentoApplet(applet.ws, 'menu');
+  for (let tentativa = 1; tentativa <= 2 && bolhas < 2; tentativa++) {
+    let cliqueMenu = '';
+    try {
+      cliqueMenu = await clicarItemDeMenu(filho.pid);
+    } catch (erro) {
+      cliqueMenu = `erro: ${erro instanceof Error ? erro.message : String(erro)}`;
+    }
+    console.log(`clique no item de menu (tentativa ${tentativa}): ${cliqueMenu || '<sem saída>'}`);
+    const bolha2Limite = Date.now() + 45000;
+    while (Date.now() < bolha2Limite) {
+      bolhas = await avaliar(principal.ws, 813, expressaoBolhas()) || 0;
+      if (bolhas >= 2) break;
+      await esperar(500);
+    }
+    console.log(`item de menu (tentativa ${tentativa}): bolhas com captura=${bolhas}`);
   }
-  console.log(`clique no item de menu: ${cliqueMenu || '<sem saída>'}`);
-  const bolha2Limite = Date.now() + 60000;
-  while (Date.now() < bolha2Limite) {
-    bolhas = await avaliar(principal.ws, 813, expressaoBolhas()) || 0;
-    if (bolhas >= 2) break;
-    await esperar(500);
-  }
-  console.log(`item de menu: bolhas com captura=${bolhas}`);
   if (bolhas >= 2) {
     const destino = await salvarPngDaBolha(principal.ws, 1, 'menu');
     const auditoria = await auditarBolha(principal.ws, 1);

@@ -6,8 +6,8 @@
    do shim (SUMMA_NATIVO_LADO_PROVA=ggb) abre a aba, espera os objetos
    e lê os marcos; este script dispara os gestos externos entre um
    marco e outro e fotografa a janela. Bundle copiado para base
-   própria em /tmp; HOME/runtime isolados; pack de
-   /tmp/summa-b11f14-prova/pack938 (sha conferido). Uso:
+   própria em BASE_PROVA (env SUMMA_FATIA_JANELA_PROVA ou /tmp);
+   HOME/runtime isolados; pack938 sob BASE_PROVA (sha conferido). Uso:
    node scripts/provar-tauri-b11f14.mjs <claro|escuro> */
 import {spawn, execFile} from 'node:child_process';
 import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
@@ -19,7 +19,7 @@ const execFileP = promisify(execFile);
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ_PORT = path.dirname(RAIZ_SCRIPTS);
-const BASE_PROVA = '/tmp/summa-fatia-janela-prova';
+const BASE_PROVA = process.env.SUMMA_FATIA_JANELA_PROVA || '/tmp/summa-fatia-janela-prova';
 const BASE = path.join(BASE_PROVA, `tauri-${tema}`);
 const CAPTURAS = path.join(RAIZ_PORT, 'capturas-prova-janela');
 const APP_NOVO = path.join(BASE, 'SummaTauriB11F14.app');
@@ -60,6 +60,87 @@ async function fotografarJanela(pid, destino) {
   console.log(`foto-janela: ${destino}`);
 }
 
+/** Id e geometria lógica da maior janela do pid (janela.swift).
+ * @param {number} pid
+ * @returns {Promise<{wid: string, largura: number, altura: number}>} */
+async function geometriaDaJanela(pid) {
+  const texto = await geometriaJanela(pid);
+  const [wid, retangulo] = texto.split(/\s+/);
+  const partes = String(retangulo || '').split(',').map(Number);
+  return {wid: String(wid || ''), largura: partes[2] || 0, altura: partes[3] || 0};
+}
+
+/** Pixels diferentes (AE) entre dois PNGs; -1 se a comparação falhar.
+ * @param {string} caminhoA @param {string} caminhoB @returns {Promise<number>} */
+async function pixelsDiferentesEntre(caminhoA, caminhoB) {
+  try {
+    await execFileP('magick', ['compare', '-metric', 'AE', caminhoA, caminhoB, 'null:']);
+    return 0;
+  } catch (erro) {
+    const texto = String(/** @type {any} */ (erro)?.stderr || '');
+    const achado = texto.match(/[\d.]+/);
+    return achado ? Number(achado[0]) : -1;
+  }
+}
+
+/** Espera a janela assentar antes do gesto: fotos seguidas da janela
+    com AE de até 0,1% dos pixels na região direita (o applet; o
+    cursor do composer fica fora dela), 2 comparações seguidas,
+    sondando a cada 700 ms com teto de 45 s. Sem assentamento no
+    teto, loga e segue — o ggbShot sai com o que houver. */
+async function esperarAssentamentoJanela(/** @type {number} */ pid, /** @type {string} */ rotulo) {
+  const limite = Date.now() + 45000;
+  const pasta = path.join(BASE, 'assentamento');
+  mkdirSync(pasta, {recursive: true});
+  await execFileP('swift', [path.join(RAIZ_SCRIPTS, 'ativar-app.swift'), String(pid)]).catch(() => null);
+  await esperar(800);
+  let anterior = '';
+  let seguidas = 0;
+  let amostras = 0;
+  let ultimoAe = -1;
+  let tolerancia = 0;
+  while (Date.now() < limite) {
+    const geo = await geometriaDaJanela(pid).catch(() => null);
+    if (!geo?.wid) { await esperar(700); continue; }
+    const bruto = path.join(pasta, `assent-${rotulo}-${amostras}.png`);
+    await execFileP('screencapture', ['-x', '-o', '-l', geo.wid, bruto]).catch(() => null);
+    if (!existsSync(bruto)) { await esperar(700); continue; }
+    amostras++;
+    const recorte = bruto.replace(/\.png$/, '-rec.png');
+    let larguraPx = 0;
+    let alturaPx = 0;
+    try {
+      const info = await execFileP('magick', ['identify', '-format', '%w %h', bruto]);
+      [larguraPx, alturaPx] = String(info.stdout).trim().split(/\s+/).map(Number);
+    } catch { /* sem medida: amostra não compara */ }
+    if (larguraPx > 0 && alturaPx > 0) {
+      const x0 = Math.round(larguraPx * 0.45);
+      const cw = larguraPx - x0;
+      tolerancia = Math.max(1, Math.round(cw * alturaPx * 0.001));
+      await execFileP('magick', [bruto, '-crop', `${cw}x${alturaPx}+${x0}+0`, '+repage', recorte]).catch(() => null);
+      rmSync(bruto, {force: true});
+    }
+    if (anterior && existsSync(anterior) && existsSync(recorte)) {
+      ultimoAe = await pixelsDiferentesEntre(anterior, recorte);
+      console.log(`assentamento-porte ${rotulo}: amostra ${amostras} AE=${ultimoAe} toleranciaPx=${tolerancia}`);
+      seguidas = ultimoAe >= 0 && ultimoAe <= tolerancia ? seguidas + 1 : 0;
+      rmSync(anterior, {force: true});
+      if (seguidas >= 2) {
+        console.log(`assentamento-porte ${rotulo}: ESTÁVEL após ${amostras} amostras (AE=${ultimoAe})`);
+        rmSync(recorte, {force: true});
+        return true;
+      }
+    } else {
+      console.log(`assentamento-porte ${rotulo}: amostra ${amostras} (base)`);
+    }
+    anterior = recorte;
+    await esperar(700);
+  }
+  console.log(`assentamento-porte ${rotulo}: NÃO assentou no teto de 45 s (${amostras} amostras, último AE=${ultimoAe})`);
+  if (anterior) rmSync(anterior, {force: true});
+  return false;
+}
+
 if (!existsSync(BUNDLE)) throw new Error(`bundle ausente: ${BUNDLE} (tauri build antes)`);
 if (!existsSync(path.join(PACK, 'pack.json'))) throw new Error(`pack ausente: ${PACK}`);
 rmSync(APP_NOVO, {recursive: true, force: true});
@@ -89,7 +170,7 @@ writeFileSync(path.join(runtime, 'estado.json'), `${JSON.stringify({
   // Os bounds semeados são os MESMOS dos dois lados (a fiel guarda-os
   // no desk.json; o porte lê a chave `bounds` do estado.json): janela
   // lógica igual nas fotos dos dois lados.
-  bounds: {x: 69, y: 49, width: 1191, height: 763},
+  bounds: {x: 40, y: 50, width: 1100, height: 700},
 })}\n`);
 // Sem janela-limites.json de propósito: a colocação tem de vir dos
 // bounds do estado (fonte=estado no log [casca-janela]).
@@ -182,6 +263,7 @@ try {
   const pronta = await esperarMarco(/pronta-atalho/, 120000);
   console.log(`sonda pronta para o atalho: ${pronta ? 'sim' : 'NÃO (timeout)'}`);
   if (!pronta) throw new Error('a aba GeoGebra offline não ficou pronta');
+  await esperarAssentamentoJanela(filho.pid, 'atalho');
 
   // Gesto 1: ⌘⇧G real (CGEvent) com a janela ativa — o accelerator do
   // menu nativo é o produtor, como no Electron.
@@ -199,6 +281,7 @@ try {
   const prontaMenu = await esperarMarco(/pronta-menu/, 60000);
   console.log(`sonda pronta para o menu: ${prontaMenu ? 'sim' : 'NÃO'}`);
   if (prontaMenu) {
+    await esperarAssentamentoJanela(filho.pid, 'menu');
     let cliqueMenu = '';
     try {
       cliqueMenu = await clicarItemDeMenu(filho.pid);
