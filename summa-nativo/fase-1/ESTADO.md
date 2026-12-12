@@ -1310,7 +1310,17 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   R4-nº2 (`5426b54`) → R4-nº6 (`d7a5310`) → R4-nº1 (`e2a99be`)
   → editor P1 (`4798920`) → editor P2 (`e5f1fae`) → GGB-03
   (`c663c54`) → capturas-editor → menus P2 (`6c8e383`) →
-  biblioteca (a entregar).
+  biblioteca (`0049be8`).
+- Biblioteca restante entregue (`0049be8`, base `26d418e`):
+  P1-3/P1-7/P2-8/P2-9/P2-10/P2-11/P2-14 corrigidos; P0-1,
+  P1-2, P2-12, P1-6 cobertos por fatias irmãs; P1-4/P1-5 são
+  as DECISÃOs BIB-1/BIB-2 com dono na fatia D2/D3 em curso.
+  npm 434/434, cargo 118/0/1. Na fila depois de menus P2.
+- Lançada a fatia de capturas pendentes (exportChat com
+  diálogo de salvar, miniMode R6, quadro R9, blob lado porte
+  mesmo tamanho), subagente Ember 1.1 max, zero mudança de
+  produto por preferência. Sessões GUI serializadas com a
+  fatia capturas-editor por instrução expressa.
 - Merge R7 (`2a3e458`) em `a2a607b` (conflito `casca.html`
   resolvido `--ours` + regenerado; regex e `MODULOS_EMBUTIDOS`
   do gerador com a união incl. `link-confirm-shim`). Suíte do
