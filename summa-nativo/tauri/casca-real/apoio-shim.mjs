@@ -261,7 +261,8 @@ function partesDeImagem(payload) {
  *   lembrarTurnoAluno?: (conversaId: string, texto: string, revisavel: boolean) => void,
  *   recusaRodada?: () => string | Promise<string>,
  *   autorizarPdfsChat?: (pdfs: any[]) => Promise<{pdfs: any[], ignorados: string[]}>,
- *   lerResume?: () => Promise<any>}} deps a fiação do shim
+ *   lerResume?: () => Promise<any>,
+ *   markerizarHistorico?: (mensagens: any[], sessao: string) => Promise<any[]>}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
  */
 export function criarMetodosTutor(deps) {
@@ -354,6 +355,17 @@ export function criarMetodosTutor(deps) {
     return resposta?.status === 200 ? converterHistoricoTutor(resposta.payload) : [];
   }
 
+  /* R8-followup: o payload de tela do connect/openSession leva as imagens
+     markerizadas (#121 fiel: `screenMessages` do `pi-connect`), nunca a
+     fonte convertida — carryFrom/export/retry seguem lendo a fonte cheia
+     por `historicoConvertido`, como a fiel lê o descritor. Sem a
+     dependência (harnesses antigos), o payload segue como antes. */
+  async function historicoParaTela(mensagens, sessao) {
+    return typeof deps.markerizarHistorico === 'function'
+      ? await deps.markerizarHistorico(mensagens, sessao)
+      : mensagens;
+  }
+
   /** Publica o prompt base no canal de instruções da sessão (`mesa`, `mesa.1`…). */
   async function publicarInstrucoes(serverId) {
     const base = `/api/experimental/session/${encodeURIComponent(serverId)}/instructions/entries`;
@@ -410,7 +422,7 @@ export function criarMetodosTutor(deps) {
     const {loja, descricao} = await sessaoCorrenteCompleta();
     const modelos = await lerCatalogoTutor();
     await selecaoCorrenteTutor(modelos);
-    const mensagens = await historicoConvertido(descricao.id);
+    const mensagens = await historicoParaTela(await historicoConvertido(descricao.id), descricao.path);
     return {
       state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
       session: descricao.path,
@@ -617,7 +629,7 @@ export function criarMetodosTutor(deps) {
       await tutorHttp('POST', '/api/session', {id: descricao.id, location: {directory: deps.dirCasca()}});
       const modelos = await lerCatalogoTutor().catch(() => []);
       await selecaoCorrenteTutor(modelos).catch(() => null);
-      const mensagens = await historicoConvertido(descricao.id);
+      const mensagens = await historicoParaTela(await historicoConvertido(descricao.id), descricao.path);
       return {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
         session: descricao.path, sessions: loja.sessions.map(descritorPublico),

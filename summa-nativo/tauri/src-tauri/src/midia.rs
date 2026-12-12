@@ -18,10 +18,14 @@
 //! (`dirCasca`, a mesma do `casca_dir`), no papel da `learningRoot` fiel;
 //! as raízes de candidatos relativos são `[pasta-pai, pasta]` no papel de
 //! `[dirname(deskDir), deskDir, runtime]` (sem runtime separado no porte).
-//! O registro do histórico mora em disco porque o porte ainda não
-//! markeriza o payload na abertura da conversa (o `markerize` fiel é do
-//! host da sessão aberta); quem popula o arquivo é a fatia dessa fiação
-//! — a leitura aqui já fala a forma exata do canal fiel.
+//! O registro do histórico mora em disco (`history-media.json`) porque o
+//! porte não tem um host de sessão residente: quem o popula, a cada
+//! abertura da conversa, é `casca_midia_historico_gravar` em `midia_registro.rs` (o `register`
+//! fiel, com os tetos `MAX_ENTRIES`/`MAX_TOTAL_BYTES`), alimentado pelo
+//! markerize do shim (`criarMarkerizadorHistorico` em `midia-shim.mjs`)
+//! sobre o payload do connect/openSession. Cada abertura substitui o
+//! registro — o papel do `resetIfSessionChanged` fiel; o id embute a
+//! sessão no hash, então o arquivo não guarda campo de sessão.
 
 use serde::Serialize;
 use std::path::{Component, Path, PathBuf};
@@ -31,7 +35,7 @@ const MAX_IMAGEM_BYTES: u64 = 25 * 1024 * 1024;
 /// Tetos do `history-media-host` fiel.
 const MAX_IMAGE_BYTES: u64 = 8 * 1024 * 1024;
 const MAX_TOOL_OUTPUT_BYTES: u64 = 4 * 400000;
-const MAX_RESPONSE_CHARS: usize = 12 * 1024 * 1024;
+pub(crate) const MAX_RESPONSE_CHARS: usize = 12 * 1024 * 1024;
 /// `imageCandidates` fiel corta a entrada em 4096 caracteres.
 const MAX_ENTRADA_CHARS: usize = 4096;
 const MAX_ID_CHARS: usize = 80;
@@ -311,7 +315,7 @@ pub fn ler_midia_historico(dir: &Path, id: &str) -> Result<MidiaHistorico, Strin
     Ok(MidiaHistorico { text: Some(texto.to_string()), ..base })
 }
 
-fn dir_dos_argumentos(dir_casca: &str) -> PathBuf {
+pub(crate) fn dir_dos_argumentos(dir_casca: &str) -> PathBuf {
     if dir_casca.trim().is_empty() {
         PathBuf::from(crate::dir_casca())
     } else {
@@ -468,4 +472,5 @@ mod testes_midia {
         assert!(sem_prefixo.contains("data:image/"), "erro: {sem_prefixo}");
         let _ = std::fs::remove_dir_all(&dir);
     }
+
 }
