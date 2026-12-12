@@ -1009,3 +1009,36 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   (worktree própria, base `9a907c0`): porte do anexo de PDF ao
   chat com teste; sem tocar `casca-real/src/`. Agentes em
   curso: D2/D3 + R4 (2) + orquestrador; vagas para R11 e R5.
+- Contagem do PARIDADE (pedido do Duet, 01:21 BRT): vale o
+  comando `summa-nativo/comum/contar-paridade.sh` (conta linhas
+  `^[[:space:]]*- \[(x|~| )\]`, qualquer indentação), rodado em
+  todo MARCO. Saída atual: `PARIDADE: 43 [x] / 9 [~] / 0 [ ]`.
+  As contagens antigas por delta (49/16 etc.) não eram
+  reproduzíveis e ficam superadas pela mecânica.
+- Reconciliação das caixas (commit `7a4a73d`), uma linha por
+  item que mudou de estado:
+
+  | Item | Antes | Depois | Motivo |
+  |---|---|---|---|
+  | Biblioteca de conversas | `[x]` | `[~]` | R13: revisão geral achou divergência; dona R2 |
+  | sidechat/passividade | `[~]` | `[x]` | R15: o merge da fatia 13 já o provava; a linha estava defasada |
+  | `attachChatPDF` (sub-item de Anexos) | sem caixa | `[~]` | R14: método sem fiação fiel; dona R4 |
+
+- Idioma virgem (Duet, 01:21 BRT): divergência de comportamento,
+  não de harness. A fatia R5 (lançada, subagente) tem o probe e
+  a correção de produto (porte seguir o locale do sistema como
+  a 1.5.3, com teste); o alinhamento `--lang=pt-BR` da recaptura
+  valeu só para o par de fotos e não fecha o item.
+- Capturas multiplataforma (Duet, 01:21 BRT): o comparador roda
+  nos 3 SOs, mas a captura de GUI segue só no macOS. Próxima
+  vaga de agente: tentar a captura em Windows/Linux (CDP no
+  Electron da fiel; WebDriver/tauri-driver no porte); se não
+  der, passo a passo manual por sistema em
+  `tauri/CAPTURAS-MULTIPLATAFORMA.md` e `[~]` com o motivo.
+- Segunda revisão geral só de leitura, dividida por área
+  (pedido do Duet, 01:21 BRT), entra nas próximas vagas:
+  editor e tinta; biblioteca e arquivos; GeoGebra e mídia;
+  menus, atalhos e i18n. Cada revisão lista o que leu e o que
+  não cobriu; achados novos entram aqui com prioridade e
+  viram fatia. R11/R5 já cobrem partes dessas áreas como
+  implementação, sem dispensar a revisão.
