@@ -4645,6 +4645,17 @@ async function sondarProvaLateral(modo) {
       } else {
         registrarReal('sondaQuadroPend', 'card ausente: host direto + aba Livre');
         await window.desk.quadroOpenFromCourse(publicado.id);
+        /* Alinha o escopo do host ANTES da pintura: selecionar a sessão nova
+           no menu do título faz o `activityList` já nascer com a conversa da
+           cópia (a primeira busca do quadro é cacheada por conversa). */
+        document.querySelector('#session-title')?.click();
+        await esperarSonda(() => [...document.querySelectorAll('[role="menuitem"], [role="option"], [role="menu"] button, [class*="pop"] button')]
+          .some((b) => b.offsetParent !== null && /Conversa/.test(b.textContent || '')), 15000).catch(() => {});
+        const itemSessao = [...document.querySelectorAll('[role="menuitem"], [role="option"], [role="menu"] button, [class*="pop"] button')]
+          .filter((b) => b.offsetParent !== null && /Conversa/.test(b.textContent || '')).pop();
+        registrarReal('sondaQuadroPend', `sessao nova no menu: ${itemSessao?.textContent?.trim().slice(0, 24) || 'ausente'}`);
+        itemSessao?.click();
+        await new Promise((r) => setTimeout(r, 2000));
         const abaLivre = await esperarSonda(
           () => document.querySelector('#course-tabs button[data-id="mesa-free"]'), 15000)
           ? document.querySelector('#course-tabs button[data-id="mesa-free"]') : null;
@@ -4679,6 +4690,26 @@ async function sondarProvaLateral(modo) {
           }
           abasQ = document.querySelectorAll('#quadro-tabs > *').length;
         }
+      }
+      if (document.querySelectorAll('#quadro-tabs > *').length === 0) {
+        /* Último nudge por gesto real: reabrir a sessão livre pelo menu do
+           título da conversa (#session-title) força novo loadCourse com a
+           sessão da Livre e nova pintura do quadro. */
+        const tituloSessao = document.querySelector('#session-title');
+        registrarReal('sondaQuadroPend', `nudge sessao titulo=${tituloSessao?.textContent?.trim() || 'sem'}`);
+        tituloSessao?.click();
+        await new Promise((r) => setTimeout(r, 1500));
+        const itens = [...document.querySelectorAll('[role="menuitem"], [role="option"], [role="menu"] button, [class*="pop"] button')]
+          .filter((b) => b.offsetParent !== null && (b.textContent || '').trim());
+        registrarReal('sondaQuadroPend', `nudge sessao itens=${itens.length} ${itens.map((b) => b.textContent.trim().slice(0, 24)).join('|')}`);
+        const alvo = itens[itens.length - 1];
+        if (alvo) alvo.click();
+        for (let i = 0; i < 40; i++) {
+          await new Promise((r) => setTimeout(r, 500));
+          const peca2 = document.querySelector('#quadro-piece');
+          if (peca2 && !peca2.hidden && peca2.querySelector('.activity-slot')) break;
+        }
+        abasQ = document.querySelectorAll('#quadro-tabs > *').length;
       }
       const tvF = document.querySelector('#quadro-tabs')?.innerText || '';
       const pecaQ = document.querySelector('#quadro-piece');

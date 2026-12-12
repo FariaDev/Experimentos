@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wgN/RevQGTBZQLMEaz200solIOlMTUEq0vFlUDHqD1o=' 'wasm-unsafe-eval' 'sha256-wgN/RevQGTBZQLMEaz200solIOlMTUEq0vFlUDHqD1o=' 'sha256-wgN/RevQGTBZQLMEaz200solIOlMTUEq0vFlUDHqD1o='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-M0b83PrUgwiyVtaPVbWB+X6XhPsp7jt4Y22hsO/CH0E=' 'wasm-unsafe-eval' 'sha256-M0b83PrUgwiyVtaPVbWB+X6XhPsp7jt4Y22hsO/CH0E=' 'sha256-M0b83PrUgwiyVtaPVbWB+X6XhPsp7jt4Y22hsO/CH0E='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -23460,6 +23460,17 @@ async function sondarProvaLateral(modo) {
       } else {
         registrarReal('sondaQuadroPend', 'card ausente: host direto + aba Livre');
         await window.desk.quadroOpenFromCourse(publicado.id);
+        /* Alinha o escopo do host ANTES da pintura: selecionar a sessão nova
+           no menu do título faz o `activityList` já nascer com a conversa da
+           cópia (a primeira busca do quadro é cacheada por conversa). */
+        document.querySelector('#session-title')?.click();
+        await esperarSonda(() => [...document.querySelectorAll('[role="menuitem"], [role="option"], [role="menu"] button, [class*="pop"] button')]
+          .some((b) => b.offsetParent !== null && /Conversa/.test(b.textContent || '')), 15000).catch(() => {});
+        const itemSessao = [...document.querySelectorAll('[role="menuitem"], [role="option"], [role="menu"] button, [class*="pop"] button')]
+          .filter((b) => b.offsetParent !== null && /Conversa/.test(b.textContent || '')).pop();
+        registrarReal('sondaQuadroPend', `sessao nova no menu: ${itemSessao?.textContent?.trim().slice(0, 24) || 'ausente'}`);
+        itemSessao?.click();
+        await new Promise((r) => setTimeout(r, 2000));
         const abaLivre = await esperarSonda(
           () => document.querySelector('#course-tabs button[data-id="mesa-free"]'), 15000)
           ? document.querySelector('#course-tabs button[data-id="mesa-free"]') : null;
@@ -23494,6 +23505,26 @@ async function sondarProvaLateral(modo) {
           }
           abasQ = document.querySelectorAll('#quadro-tabs > *').length;
         }
+      }
+      if (document.querySelectorAll('#quadro-tabs > *').length === 0) {
+        /* Último nudge por gesto real: reabrir a sessão livre pelo menu do
+           título da conversa (#session-title) força novo loadCourse com a
+           sessão da Livre e nova pintura do quadro. */
+        const tituloSessao = document.querySelector('#session-title');
+        registrarReal('sondaQuadroPend', `nudge sessao titulo=${tituloSessao?.textContent?.trim() || 'sem'}`);
+        tituloSessao?.click();
+        await new Promise((r) => setTimeout(r, 1500));
+        const itens = [...document.querySelectorAll('[role="menuitem"], [role="option"], [role="menu"] button, [class*="pop"] button')]
+          .filter((b) => b.offsetParent !== null && (b.textContent || '').trim());
+        registrarReal('sondaQuadroPend', `nudge sessao itens=${itens.length} ${itens.map((b) => b.textContent.trim().slice(0, 24)).join('|')}`);
+        const alvo = itens[itens.length - 1];
+        if (alvo) alvo.click();
+        for (let i = 0; i < 40; i++) {
+          await new Promise((r) => setTimeout(r, 500));
+          const peca2 = document.querySelector('#quadro-piece');
+          if (peca2 && !peca2.hidden && peca2.querySelector('.activity-slot')) break;
+        }
+        abasQ = document.querySelectorAll('#quadro-tabs > *').length;
       }
       const tvF = document.querySelector('#quadro-tabs')?.innerText || '';
       const pecaQ = document.querySelector('#quadro-piece');
