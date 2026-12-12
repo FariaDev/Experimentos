@@ -508,6 +508,50 @@ resto 58).
   abrir→anotar nos dois temas segue pendente — dono: fatia de
   capturas/sonda GUI da B.11; a marca deste comportamento é do
   orquestrador no merge.
+- **Nota editor P1 (mesma revisão, achados 2–7, sem caixa própria):**
+  o `readPDF` do leitor agora passa pelo conjunto concedido (caminho
+  nunca aberto recusa `err.pdf.pick` antes do `ler_pdf`; o tutor segue
+  pelo resolvedor próprio), runtime virgem nasce sem a anotação e as
+  notas sintéticas (semente só sob a costura de prova), salvar sem
+  painel grava a ref vazia sem injetar material, `courseLibrary` e o
+  `initialData` varrem os `.pdf` da pasta do curso concedendo a lista,
+  loja `pdf-notes.json` corrompida vira
+  `pdf-notes.corrupt-<carimbo>.json` antes de regravar, e o
+  interruptor de tinta recusar com `reason: no-model` traduzível —
+  regressões no boot real e no Rust
+  (`tauri/tests/casca-b11-editor-p1.test.mjs`,
+  `tauri/RESULTADO-B11-EDITOR-P1.md`). Par visual abrir→anotar nos
+  dois temas segue pendente — dono: fatia de capturas/sonda GUI da
+  B.11; a marca é do orquestrador no merge.
+- **Nota editor P2 (mesma revisão, achados 8–17, sem caixa própria):**
+  «Abrir PDF…» sempre pelo diálogo nativo (o sintético configurado
+  não responde mais sozinho; a costura de prova segue pela variável
+  `SUMMA_NATIVO_CASCA_ESCOLHA`), rótulos de página com portão
+  `validPdf`, teto de 2000 chaves, escrita atômica e quarentena do
+  arquivo corrompido, escopo capturado na leitura recusando
+  salvar/desfazer após a troca de sessão, `revealCourseFolder`
+  abrindo a pasta da matéria de verdade, restauração sanitizando
+  `pdfDark`/`pdfRotations`, homônimos do drop resolvidos por fila na
+  ordem da entrega, portão do leitor exato após NFC (variante lexical
+  recusa), loja acima de 4 MiB ou por link simbólico virando
+  corrupção quarentenada e ids de anotação `n-<uuid>` — regressões no
+  boot real, na fábrica do estudo e no Rust
+  (`tauri/tests/casca-b11-editor-p2.test.mjs`,
+  `tauri/RESULTADO-B11-EDITOR-P2.md`). Dois achados eram
+  não-divergências no cotejo com a 1.5.3 — evicção de escopos por
+  ordem de chave e comparação por `resolve` nas anotações — pinados
+  iguais em teste. Par visual dos fluxos tocados segue pendente —
+  dono: fatia de capturas/sonda GUI da B.11; a marca é do
+  orquestrador no merge.
+- **Nota capturas editor (B.11, sem caixa própria):** o par visual
+  abrir→anotar→salvar do fluxo P0/P1 foi fotografado nos dois temas,
+  mesmo tamanho (bounds 1191×763 semeados nos dois lados; 20 fotos
+  2382×1526 conferidas uma a uma: `tauri/capturas-prova-b11editor/`,
+  `tauri/RESULTADO-B11-CAPTURAS-EDITOR.md`). A fiel abre pelo diálogo
+  nativo; o porte, pela costura `SUMMA_NATIVO_CASCA_ESCOLHA` (o
+  diálogo nativo do porte segue provado na B.6). Sem foto, com prova
+  de verbo/teste: a recusa `no-model` da tinta sem modelo (sonda na
+  fiel, item 2 do RESULTADO) e os homônimos do chat (FIFO da P2).
 - [x] Atividades e peças (activity-*), cards de estudo (B.7;
   persistência isolada real; medição de preview e criação via
   tutor nas DECISÃOs B.7 nº 3 e nº 6 — fechadas pela B.8:

@@ -4067,6 +4067,30 @@ async function sondarProvaLateral(modo) {
         registrarReal('sondaLeitorSel', `${rotulo} ${i + 1}/${total} ${texto.slice(i * 100, (i + 1) * 100)}`);
       }
     };
+    /* Capturas editor B.11: com o painel vazio (boot virgem), publica o
+       retângulo do seletor do leitor para o harness clicar nele e na
+       opção "Abrir PDF…" — o fluxo abrir→anotar dos achados P0/P1/P2,
+       sem painel pré-aberto. Só leitura; quem já abre com PDF pula
+       esta fase sozinho (canvas presente) e nada muda. */
+    const seletorSel = () => document.querySelector('.pdf-panel .pdf-select');
+    await esperarSonda(
+      () => !!seletorSel() || !!document.querySelector('.pdf-panel canvas'), 25000);
+    const vaziaSel = !!seletorSel() && !document.querySelector('.pdf-panel canvas');
+    if (vaziaSel) {
+      const botaoAbrirSel = () => [...document.querySelectorAll('.pdf-panel button')]
+        .find((b) => (b.textContent || '').trim() === 'Abrir');
+      /* O idioma salvo pode assentar depois do primeiro paint (botão
+         nasce "Open" e vira "Abrir") e outro painel pode ter canvas
+         antes do botão nascer: esperar só o botão (60 s), senão o
+         harness recebe abrir=null de forma intermitente. */
+      await esperarSonda(() => !!botaoAbrirSel(), 60000);
+      publicarSel('sel-vazia', {
+        innerW: window.innerWidth, innerH: window.innerHeight,
+        seletor: centroSel(seletorSel()), abrir: centroSel(botaoAbrirSel()),
+        numeroPaineis: document.querySelectorAll('.pdf-panel').length,
+      });
+      registrarReal('sondaLeitorSel', 'vazia-ok');
+    }
     const zoomSel = () => painelSel()?.querySelector('.zoom-label')?.textContent?.trim() ?? '';
     const linhaSel = () => {
       const pagina = painelSel()?.querySelector('.pdf-page');
