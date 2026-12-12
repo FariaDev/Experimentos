@@ -1,5 +1,14 @@
 # RESULTADO B.11 — capturas porte (exportChat + miniMode + quadro, base atual)
 
+> **Repreparo 2 (12/12/2026):** este arquivo entrou por transplante dos 9
+> commits da prep (`t3/b11-capturas-porte-rebase-prep` @ `b0994b1`, sobre a
+> base antiga `e74e13e`; o adendo final `b0994b1` não foi transplantado,
+> substituído pelo RESULTADO do repreparo) para a mainline `d6a2642`, sem
+> mudar nenhuma caixa do PARIDADE nem o comportamento da fatia. Mapa,
+> conflitos, conferência de blob dos PNGs e números reais do repreparo em
+> `RESULTADO-B11-CAPTURAS-PORTE-REPREP2.md`; os números de suíte citados
+> abaixo são os da base da fatia original.
+
 Branch `t3/b11-capturas-porte-export-mini`, sobre a mainline com os
 merges `833b533` (correção exportChat `9f24987`), `040914f` (R6
 miniMode `47e31a9`) e `b471c21` (R9, você-125). Complementa a fatia

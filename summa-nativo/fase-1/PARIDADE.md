@@ -250,6 +250,13 @@ resto 58).
     pasta Where (`exported` × `Summa`) e em duas sobras de semente na
     barra da mesa do porte — caixa mantida `[~]`, ver DECISÃO nº 1 do
     RESULTADO da fatia.
+  - Nota repreparo 2 (capturas-porte, 12/12/2026, sobre `d6a2642`):
+    transplante dos 9 commits da prep (`b0994b1`, base `e74e13e`) com união
+    base+fatia (allowlist `minipend`/`quadropend` ao fim ao lado de
+    `fimpar`/`histpar`/`notaguard`/`notapar`; `casca.html` regenerado pelo
+    gerador; PNGs blob-idênticos, sem recaptura). Nenhuma caixa virada
+    aqui — detalhes, mapa e números em
+    `tauri/RESULTADO-B11-CAPTURAS-PORTE-REPREP2.md`.
   - Nota `exportChat` (fatia B11-export-where, 2026-12-12): corrigida a
     divergência nº 1 das capturas-porte — a pasta inicial do
     save-dialog agora espelha a fiel (`<vault>/Summa` com cofre
