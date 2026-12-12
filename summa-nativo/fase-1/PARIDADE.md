@@ -552,6 +552,14 @@ resto 58).
   diálogo nativo do porte segue provado na B.6). Sem foto, com prova
   de verbo/teste: a recusa `no-model` da tinta sem modelo (sonda na
   fiel, item 2 do RESULTADO) e os homônimos do chat (FIFO da P2).
+  Repreparo 2 (12/12/2026, sobre `d6a2642`): transplante fiel da prep
+  `9580dab` (pick `c727249` na branch
+  `t3/b11-capturas-editor-reprep2`), sem recaptura — PNGs, roteiros e
+  sonda `sel-vazia` idênticos à prep; `casca.html` restaurado da base
+  nova e regenerado (`gerar-shim-casca.mjs`, união conferida). Provas
+  frescas e limites em
+  `tauri/RESULTADO-B11-CAPTURAS-EDITOR-REPREP2.md`; nenhuma caixa
+  virada aqui.
 - [x] Atividades e peças (activity-*), cards de estudo (B.7;
   persistência isolada real; medição de preview e criação via
   tutor nas DECISÃOs B.7 nº 3 e nº 6 — fechadas pela B.8:

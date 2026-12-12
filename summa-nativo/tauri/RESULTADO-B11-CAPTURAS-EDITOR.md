@@ -1,5 +1,15 @@
 # RESULTADO B.11 — Capturas do editor (abrir → anotar → salvar)
 
+> **Repreparo 2 — 12/12/2026 (sobre `d6a2642`):** este texto é o da
+> prep `9580dab` (sobre `e74e13e`), transplantado sem recaptura para a
+> branch `t3/b11-capturas-editor-reprep2` (pick `c727249` sobre
+> `d6a2642`); o `casca.html` foi restaurado da base nova e regenerado
+> por `scripts/gerar-shim-casca.mjs` (união conferida: base nova +
+> sonda `sel-vazia`). Números frescos das suítes, mapa de commits e
+> limites herdados estão em
+> `RESULTADO-B11-CAPTURAS-EDITOR-REPREP2.md`. As contagens de suíte
+> mais abaixo são as da época da prep.
+
 Base: `e5f1fae` (branch `t3/b11-capturas-editor`). Fatia de capturas da
 revisão do editor P0/P1/P2: pares visuais 1.5.3 isolada × porte Tauri,
 claro e escuro, mesmo tamanho de janela, para o fluxo que o P0/P1
