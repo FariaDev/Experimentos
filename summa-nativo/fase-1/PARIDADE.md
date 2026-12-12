@@ -277,6 +277,14 @@ resto 58).
   1000 ms, com assentamento antes do gesto — sem evidência de
   defeito da 1.5.3). Item `[x]` como diferença de motor aceita
   nos termos acima.
+  Link externo do applet (#81, R7 da revisão geral B.11): o clique
+  `https:` passa pelo diálogo de confirmação da Mesa e só abre no
+  navegador com o "Abrir" (`tauri/RESULTADO-B11-R7.md`); não-`https:` é
+  negado sem pedir confirmação, como no `guardPage` fiel. Provado por
+  teste real em cadeia (`tauri/tests/casca-b11-r7-linkconfirm.test.mjs`,
+  13 testes, suíte 401 verde, fidelidade 673). O par de captura do
+  diálogo fiel×porte fica pendente com a fatia de capturas/sonda GUI —
+  sem ele, nenhuma caixa muda por esta nota.
 - [x] PB offline `mesa-ggb://` e snapshot/figuras (mesmo regime da 1.5.3).
   Offline e snapshot provados na B.4 nos dois modos; figuras via
   `ggbShot` provadas em WKWebView real dos dois lados na B.11 fatia 14
