@@ -232,7 +232,10 @@ pub async fn casca_xournal_ultima_json() -> Result<String, String> {
 
 #[cfg(test)]
 mod test_sobre {
-    use super::{buscar_json_ultimo, buscar_localizacao_ultima, caminho_alvo_app, extrair_versao_plist};
+    use super::{
+        buscar_json_ultimo, buscar_localizacao_ultima, caminho_alvo_app, casca_xournal_versao,
+        extrair_versao_plist, rodar_versao_com_prazo,
+    };
     use std::io::{Read, Write};
     use std::net::TcpListener;
 
@@ -247,6 +250,29 @@ mod test_sobre {
         assert_eq!(extrair_versao_plist("<dict></dict>"), "");
         assert_eq!(extrair_versao_plist("<key>CFBundleShortVersionString</key>"), "");
         assert_eq!(extrair_versao_plist(""), "");
+    }
+
+    #[test]
+    fn versao_xournal_sem_alvo_devolve_vazio() {
+        assert_eq!(casca_xournal_versao(String::new()), "");
+        assert_eq!(casca_xournal_versao("  ".to_string()), "");
+    }
+
+    #[test]
+    fn rodar_versao_com_prazo_spawn_que_falha_devolve_vazio() {
+        assert_eq!(
+            rodar_versao_com_prazo("/caminho/que/nao/existe-summa", &["--version"], 500, 4096),
+            ""
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rodar_versao_com_prazo_le_a_saida_aparada() {
+        assert_eq!(
+            rodar_versao_com_prazo("/bin/echo", &["--version"], 3000, 4096),
+            "--version"
+        );
     }
 
     #[test]

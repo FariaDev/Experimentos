@@ -76,6 +76,24 @@ function criarMedidorNodeSistemaFalso(info) {
   };
 }
 
+/** O leitor do Xournal++ que falha: o spawn do host fiel rejeitando (a versão vira desconhecida, nunca exceção). */
+function criarLeitorVersaoXournalQueFalha() {
+  let chamadas = 0;
+  return {
+    ler: async () => { chamadas += 1; throw new Error('programa do Xournal++ falhou de mentira'); },
+    get chamadas() { return chamadas; },
+  };
+}
+
+/** A medição do Node que falha: o `node --version` sem responder (a fiel cai no embutido rotulado). */
+function criarMedidorNodeSistemaQueFalha() {
+  let chamadas = 0;
+  return {
+    medir: async () => { chamadas += 1; throw new Error('node --version falhou de mentira'); },
+    get chamadas() { return chamadas; },
+  };
+}
+
 /** As dependências mínimas do coletor (fatos injetados, como nos testes da fiel). @param {Record<string, unknown>} extra */
 function depsMinimas(extra = {}) {
   return {
@@ -185,6 +203,22 @@ test('D29: Node medido pela costura do sistema e o corte 22.19 do núcleo', asyn
   assert.equal(limite.rows.find((r) => r.id === 'node').state, 'ok');
 });
 
+test('D29: medidor do Node que rejeita cai no embutido rotulado, sem derrubar o painel', async () => {
+  const medidor = criarMedidorNodeSistemaQueFalha();
+  const emPt = await coletarComponentes(depsMinimas({lerVersaoNodeSistema: medidor.medir}));
+  const linhaPt = emPt.rows.find((r) => r.id === 'node');
+  assert.equal(linhaPt.label, 'Node (embutido)');
+  assert.equal(linhaPt.version, '');
+  assert.equal(linhaPt.state, 'unknown');
+  assert.equal(linhaPt.hint, 'Sem node do sistema; usando o node embutido no Electron.');
+
+  const emEn = await coletarComponentes(depsMinimas({idioma: 'en', lerVersaoNodeSistema: medidor.medir}));
+  const linhaEn = emEn.rows.find((r) => r.id === 'node');
+  assert.equal(linhaEn.label, 'Node (embedded)');
+  assert.equal(linhaEn.hint, 'System Node missing; using the Node built into Electron.');
+  assert.equal(medidor.chamadas, 2);
+});
+
 test('D29: sem Node do sistema (bundle, #148) a linha some e nada mede node', async () => {
   const medidor = criarMedidorNodeSistemaFalso({version: '24.4.1', source: 'system'});
   const {rows} = await coletarComponentes(depsMinimas({systemNode: false, lerVersaoNodeSistema: medidor.medir}));
@@ -227,6 +261,35 @@ test('D29: Xournal++ manual com a página fora cai para a API; tag inválida nã
   const linha = semVersao.rows.find((r) => r.id === 'xournal');
   assert.equal(linha.latest, '', 'redirect de outro host/fork e tag não-estável nunca viram versão');
   assert.equal(linha.state, 'unknown');
+});
+
+test('D29: a reserva da API aceita tag_name sem o v inicial, como o semverParse fiel', async () => {
+  const leitor = criarLeitorVersaoXournalFalso('1.2.5');
+  const gravador = criarGravadorUltimaXournalFalso();
+  const {rows} = await coletarComponentes(depsMinimas({
+    manual: true, testMode: false, config: {xournalPath: '/Applications/Xournal++.app'},
+    lerVersaoXournal: leitor.ler,
+    buscarLocalizacaoUltima: async () => { throw new Error('página fora de mentira'); },
+    buscarJsonUltima: async () => '{"tag_name":"1.3.0"}',
+    gravarUltima: gravador.gravar,
+  }));
+  const xournal = rows.find((r) => r.id === 'xournal');
+  assert.equal(xournal.latest, '1.3.0', 'sem o v a versão vale como na fiel (o v é opcional no semver estrito)');
+  assert.equal(xournal.state, 'outdated');
+  assert.deepEqual(gravador.gravacoes, [{versao: '1.3.0', at: AGORA_FALSO}]);
+});
+
+test('D29: leitor do Xournal++ que rejeita vira desconhecida sem derrubar o painel', async () => {
+  const leitor = criarLeitorVersaoXournalQueFalha();
+  const {rows} = await coletarComponentes(depsMinimas({
+    manual: false, config: {xournalPath: '/Applications/Xournal++.app'}, lerVersaoXournal: leitor.ler,
+  }));
+  assert.equal(leitor.chamadas, 1);
+  assert.deepEqual(rows.map((r) => r.id), ['opencode', 'node', 'xournal'], 'a falha de uma costura não apaga as outras linhas');
+  const xournal = rows.find((r) => r.id === 'xournal');
+  assert.equal(xournal.version, '');
+  assert.equal(xournal.state, 'unknown');
+  assert.equal(xournal.hint, '', 'com alvo configurado, falhar ao ler não finge falta de config');
 });
 
 test('D29: sem clique, a última conhecida do Xournal++ vem do cache sem rede', async () => {

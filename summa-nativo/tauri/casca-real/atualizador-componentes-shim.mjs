@@ -109,8 +109,9 @@ export function tagDaUltimaPaginaXournal(location) {
 /**
  * O `xournalLatest` fiel: sem clique manual e com o cache fresco (24 h),
  * vale o cache sem rede; com clique, a página `releases/latest` manda a
- * tag no redirect e a API é a reserva. Tag fora de `vX.Y.Z` não vira
- * versão; sucesso grava o cache pela costura injetada.
+ * tag no redirect e a API é a reserva. Pela página a tag tem de ser
+ * `vX.Y.Z` estrita; pela API vale o semver estrito com o `v` opcional
+ * (o `semverParse` fiel), e sucesso grava o cache pela costura injetada.
  * @param {{cache?: {xournal?: EntradaCacheXournal | null}, manual?: boolean, now?: number,
  *   buscarLocalizacaoUltima?: () => Promise<string>, buscarJsonUltima?: () => Promise<string>,
  *   gravarUltima?: (versao: string, at: number) => void}} deps
@@ -126,6 +127,11 @@ export async function ultimaVersaoXournalConhecida(deps) {
     if (!/^v\d+\.\d+\.\d+$/.test(tag)) throw new Error(`tag inválida: ${tag}`);
     return tag.slice(1);
   };
+  const versaoDaTagApi = (/** @type {string} */ tag) => {
+    const limpa = String(tag || '').trim().replace(/^v/, '');
+    if (!/^\d+\.\d+\.\d+$/.test(limpa)) throw new Error(`tag inválida: ${tag}`);
+    return limpa;
+  };
   try {
     const version = versaoDaTag(tagDaUltimaPaginaXournal(await deps.buscarLocalizacaoUltima?.()));
     deps.gravarUltima?.(version, agora);
@@ -135,7 +141,7 @@ export async function ultimaVersaoXournalConhecida(deps) {
   }
   try {
     const corpo = JSON.parse(String(await deps.buscarJsonUltima?.()));
-    const version = versaoDaTag(String(corpo?.tag_name || ''));
+    const version = versaoDaTagApi(String(corpo?.tag_name || ''));
     deps.gravarUltima?.(version, agora);
     return {version, known: true};
   } catch {
@@ -203,9 +209,19 @@ export async function coletarComponentes(deps) {
   };
 
   if (deps.systemNode) {
-    const info = deps.nodeVersionFact !== undefined
-      ? deps.nodeVersionFact
-      : await (deps.lerVersaoNodeSistema || (async () => ({version: '', source: 'embedded'})))();
+    /* Como o `systemNodeVersion` fiel: medir que rejeita cai no embutido
+       rotulado, nunca derruba o painel inteiro. */
+    /** @type {{version: string, source: string}} */
+    let info;
+    if (deps.nodeVersionFact !== undefined) {
+      info = deps.nodeVersionFact;
+    } else {
+      try {
+        info = await (deps.lerVersaoNodeSistema || (async () => ({version: '', source: 'embedded'})))();
+      } catch {
+        info = {version: '', source: 'embedded'};
+      }
+    }
     const [majorNode, minorNode] = String(info.version || '').split('.').map((n) => Number(n) || 0);
     const estadoNode = !info.version ? {$: 'CompUnknown'} : estadoNodeComponente(majorNode, minorNode, idioma);
     porId.node = {
@@ -220,7 +236,18 @@ export async function coletarComponentes(deps) {
   }
 
   const alvoXournal = alvoXournalComponente(deps.config || {}, deps.platform || 'darwin');
-  const instaladaXournal = parseVersaoComponente(alvoXournal ? await deps.lerVersaoXournal?.(alvoXournal) : '');
+  /* Como o `xournalVersion` fiel (try/catch → ''): ler que rejeita é
+     versão desconhecida desta linha, nunca exceção do painel. */
+  /** @type {string} */
+  let saidaXournal = '';
+  if (alvoXournal) {
+    try {
+      saidaXournal = String(await deps.lerVersaoXournal?.(alvoXournal) || '');
+    } catch {
+      saidaXournal = '';
+    }
+  }
+  const instaladaXournal = parseVersaoComponente(saidaXournal);
   const ultimaXournal = deps.manual
     ? await ultimaVersaoXournalConhecida({
         cache: deps.cache, manual: true, now: agora,
