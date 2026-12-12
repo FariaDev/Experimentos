@@ -1489,6 +1489,21 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   precisa ser reconciliada nesse merge. Nenhum [x]
   estava apoiado no stub (o item da Livre era [~] por
   D2/D3 e revelou-se em par).
+- CI da R9 TERMINAL: run 48959686573 success nos
+  três SOs (linux 150585764494, windows 150585764790,
+  macos 150585764806), `ALL PROOFS CHECK` ×3 conferido
+  nos logs dos jobs. Sem rerun.
+- Fatia atualizador componentes (D29) ENTREGUE
+  (cb6a26e+5238c81, base 9abf5e2): `desk.components`
+  virou produtor real nos dois idiomas (coletor em
+  atualizador-componentes-shim.mjs, fatos em sobre.rs),
+  renderer fiel intacto, nenhuma caixa flipada,
+  endpoint/chave/default-on seguem com o Lucas
+  (DECISÃO D29.7). Na fila de merge após Ambitus.
+- Fatia capturas-porte estendida pelo orquestrador:
+  com a R9 mesclada, ela assume também o lado porte
+  do quadro (allowlist `quadropend` + par nos dois
+  temas); o lado fiel já estava completo.
 - Trava pesada livre após a suíte (provado com
   `pesado.sh true`); disco 28.029.108 KiB livres,
   acima do piso de 26.214.400 KiB, sem tmutil.
