@@ -90,7 +90,10 @@ function temMagenta(bitmap) {
 app.whenReady().then(async () => {
   let falhou = false;
   for (const tema of ['claro', 'escuro']) {
-    const janela = new BrowserWindow({width: 900, height: 700, show: false,
+    /* Fatia curta: janela lógica igual à do porte (1191×763). O
+       capturePage mede o conteúdo (sem a barra de título de 32 px lógicos),
+       então a altura da janela é 763+32 para o PNG sair em 2382×1526. */
+    const janela = new BrowserWindow({width: 1191, height: 795, show: false,
       webPreferences: {nodeIntegration: false, contextIsolation: true, sandbox: false}});
     /* A segunda janela pode perder a corrida com a destruição da primeira
        (ERR_FAILED no loadFile medido na 1ª corrida): pausa + uma repetição. */

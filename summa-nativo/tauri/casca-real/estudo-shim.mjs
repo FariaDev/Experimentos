@@ -413,6 +413,11 @@ function criarMetodosEstudo(deps) {
 
   const ehLivroKey = (k) => typeof k === 'string' && /^livro:[a-f0-9]{64}$/.test(k);
   const chaveCurso = (id) => (typeof id === 'string' ? id : '').slice(0, 120);
+  /* A aba Livre não tem Caderno de curso (o `reviewPayload` fiel devolve []
+     nela, `course-state-host.cjs:192`): a semente sintética de demos e a
+     agenda do escopo livre ficam fora — sem isto o selo contava 1 vencido. */
+  const ID_LIVRE_ESTUDO = 'mesa-free';
+  const ehCursoLivreEstudo = (id) => chaveCurso(id) === ID_LIVRE_ESTUDO;
 
   function itemCoreReview(one) {
     return {
@@ -761,7 +766,7 @@ function criarMetodosEstudo(deps) {
 
   async function semearRevisao() {
     const curso = deps.cursoAtual?.() || {};
-    if (!curso.id) return;
+    if (!curso.id || ehCursoLivreEstudo(curso.id)) return;
     const existentes = await lerItensReview(curso.id);
     if (existentes.length) return;
     const pdf = deps.pdfPartida?.() || '';
@@ -809,7 +814,7 @@ function criarMetodosEstudo(deps) {
     const curso = deps.cursoAtual?.() || {};
     const at = agora();
     const autorizados = new Set(deps.caminhosAutorizados?.() || []);
-    const items = curso.id ? await sincronizarAgenda(curso.id, curso.name || '') : [];
+    const items = curso.id && !ehCursoLivreEstudo(curso.id) ? await sincronizarAgenda(curso.id, curso.name || '') : [];
     const livroIds = deps.livrosIds ? await deps.livrosIds() : [];
     const livros = [];
     for (const livroId of livroIds) {
@@ -831,7 +836,7 @@ function criarMetodosEstudo(deps) {
       vistosGrupo.set(key, grupo);
     }
     const resumo = {due: 0, total: 0, active: 0, inactive: 0, history: 0};
-    const escopos = [chaveCurso(curso.id), ...livros.map((l) => l.key)];
+    const escopos = [...(ehCursoLivreEstudo(curso.id) ? [] : [chaveCurso(curso.id)]), ...livros.map((l) => l.key)];
     for (const escopo of escopos) {
       const bucketResumo = await resumoAgenda(escopo, at, autorizados);
       for (const k of Object.keys(resumo)) resumo[k] += bucketResumo[k];

@@ -525,3 +525,17 @@ test('quiz (B7b): loja corrompida vira .bak com o conteúdo e recomeça vazia co
   const deNovo = await criarMetodosLivros(depsLivros(mundo)).metodos.livrosQuizAbrir(resumo.id, 2);
   assert.equal(deNovo.recuperado, undefined, 'sem corrupção, sem aviso');
 });
+
+/* Nº3 espaços livres (fatias seguintes): na mesa livre o Caderno de curso é
+   vazio como no fiel (`reviewPayload` devolve [] nela) — a semente sintética
+   de demos não pode vazar para o escopo `mesa-free` e pintar "Caderno 1". */
+test('revisão na mesa livre: sem semente, fila vazia e escopo de curso fora do resumo', async () => {
+  const mundo = criarMundo();
+  const deps = depsEstudo(mundo);
+  deps.cursoAtual = () => ({id: 'mesa-free', name: 'Sessão livre', pastaCurso: ''});
+  const estudo = criarMetodosEstudo(deps);
+  const hoje = await estudo.metodos.studyReviewToday();
+  assert.deepEqual(hoje.items, []);
+  assert.equal(hoje.summary.due, 0);
+  assert.equal([...mundo.estudo.keys()].some((k) => k.includes('review.json')), false);
+});

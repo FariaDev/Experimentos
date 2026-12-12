@@ -249,6 +249,13 @@ resto 58).
   macOS a captura da vista cai para o canvas como antes. O item
   segue `[~]` pelas mesmas precondições do Duet (22:22 UTC), dono
   fatia de evidências em curso (ver item PB offline acima).
+  Determinismo medido na fatia curta (atalho×menu, mesma sessão;
+  `tauri/RESULTADO-B11-FATIA-CURTA.md` §2): fiel×fiel 0,000% e
+  porte×porte 0,000% nos dois temas; fiel×porte 3,901% (claro) e
+  3,975% (escuro) concentrados no terço do painel Álgebra
+  (8,2–8,4%). Regeneração entre sessões novas não refeita — o item
+  segue `[~]` e B8#9 idem, sem marca nova nesta fatia; dono:
+  orquestrador/fatia GeoGebra decide com o par entre sessões.
 
 ## Conferir (parte Conferir)
 
@@ -736,7 +743,14 @@ são trabalho da B.11:
   presente dos dois lados). O item segue `[~]` só pela condição de
   tamanho do par blob: fiel 1800×1336 × porte 2382×1526 — recaptura
   do mesmo tamanho na fatia curta nº3 livres + GeoGebra fiel×fiel
-  (dono nomeado, após a fatia seleção/tinta).
+  (dono nomeado, após a fatia seleção/tinta). Fatia curta
+  (2026-12-11, `tauri/RESULTADO-B11-FATIA-CURTA.md` §3): o lado fiel
+  do blob foi recapturado em 2382×1526 nos dois temas
+  (`pixelMagenta=true`); o lado porte não foi recapturado pelo script
+  nesta fatia (sonda `figura-ok: true` provada em sonda manual
+  isolada; foto em disco 2382×1526 é do agente paralelo). O item
+  segue `[~]`; a condição de tamanho igual fecha quando o par do
+  porte for recapturado pelo script — dono: orquestrador no merge.
   B8#10 captura da prova — **[x]** (fatias 2 e 6): sessão nova com
   `roundExamId` abre a rodada escopada (`eligible + start` fiel),
   `generate` pergunta ao tutor isolado em estágios, `capture` registra
@@ -823,7 +837,22 @@ são trabalho da B.11:
     com código nomeado (DECISÃO D2: sem `printToPDF` no WKWebView;
     DECISÃO D3: a transação de promoção opera sobre cursos reais,
     fora do curso sintético único do porte). Dono: fatia do
-    material PDF/promotion.
+    material PDF/promotion. Fatia curta (2026-12-11): D2/D3 seguem
+    `[~]` sem prova nova — dono e fatia inalterados acima.
+  - Correção da fatia curta (`tauri/RESULTADO-B11-FATIA-CURTA.md` §1):
+    a causa do cabeçalho era texto/lógica do porte, não semente — o
+    `connect` servia a loja fake (`Conversa N`,
+    `casca-real/apoio-shim.mjs:313`) em vez do índice livre; embrulho
+    aditivo em `casca-real/shim-boot.mjs` serve o índice livre na mesa
+    livre (como o `courseSessions()` fiel) e a guarda em
+    `casca-real/estudo-shim.mjs` tira a semente B.7 do escopo livre
+    (selo `Caderno 1`). Par refeito no mesmo tamanho
+    (2382×1526 os dois lados e temas em
+    `tauri/capturas-prova-b11f19/`), cabeçalho `Sessão` e `Caderno`
+    sem selo dos dois lados; caso `casca-livre` verde com a foto nova
+    (2382×1526). Proposta desta fatia: o item principal pode voltar a
+    `[x]` no merge (julgamento do Duet/orquestrador); D2/D3 acima
+    seguem `[~]`.
 - Nº 4 da fatia 17 — `verify:flow` × `test:janela` — **[~]** (resposta
   do Duet 18:30 UTC, aceita se equivalente): o `test:janela` cobre os
   temas claro/escuro, parcial chat (`chat-formulas`; o fluxo fiel

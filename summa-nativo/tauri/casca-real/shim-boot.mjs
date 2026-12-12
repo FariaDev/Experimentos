@@ -1932,7 +1932,12 @@ const delegadosCartaoB7 = delegarB7(obterCartaoB7, NOMES_CARTAO_B7);
 async function enriquecerB7(dados) {
   if (dados.state) semearPlanoSeVazio(dados.state, dados.state.pdfs?.[0]?.path || '');
   try {
-    dados.review = await obterEstudoB7().lerItensReview(dados.courseId || 'curso-b1');
+    /* Nº3: na Livre o Caderno de curso é vazio (o `reviewPayload` fiel
+       devolve só livros nela); sem a guarda, um balde semeado antigo
+       vazava para a mesa livre. */
+    dados.review = dados.courseId === ID_LIVRE
+      ? []
+      : await obterEstudoB7().lerItensReview(dados.courseId || 'curso-b1');
   } catch (erro) {
     registrarChamada('init.review', `Caderno isolado indisponível: ${erro}`);
   }
@@ -2523,6 +2528,20 @@ novoCaminhoTutorApoio = deskReal.newSession;
   };
   /* O switch do config foi espalhado por cima do literal; o da Livre manda. */
   deskReal.switchCourse = trocarCursoLivre;
+  /* Nº3 espaços livres: o connect do apoio anuncia a sessão da loja do
+     tutor fake ("Conversa N"), mas na mesa livre quem manda é o índice
+     livre — o fiel serve `freeSessionList()` nas duas cargas
+     (`courseSessions`, course-state-host.cjs:64) e o cabeçalho cai para
+     "Sessão" pelo ramo livre do renderer. Sem este embrulho o título
+     trocava para "Conversa 1" logo após o boot. */
+  const connectAntes19 = deskReal.connect;
+  deskReal.connect = async () => {
+    const carga = await connectAntes19();
+    if (estadoEmMemoria.courseId !== ID_LIVRE || !carga || typeof carga !== 'object') return carga;
+    const registro = livreSessoes.ativo();
+    if (!registro?.nativePath) return carga;
+    return {...carga, session: registro.nativePath, sessions: livreSessoes.indice()};
+  };
 }
 
 /* B.11 fatia 11 (#9): os canais do diálogo no `desk` do renderer fiel

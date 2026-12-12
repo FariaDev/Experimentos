@@ -20,6 +20,7 @@ const BIN = process.env.SUMMA_TESTE_BIN ??
   join(homedir(), 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa Nativo Tauri.app/Contents/MacOS/summa-nativo-tauri');
 const PDF = process.env.SUMMA_TESTE_PDF ?? '/tmp/summa-nativo-1000.pdf';
 const JANELA_SWIFT = join(DIR_TAURI, 'scripts', 'janela.swift');
+const ATIVAR_SWIFT = join(DIR_TAURI, 'scripts', 'ativar-app.swift');
 const PIXEL_SWIFT = join(DIR_TESTES, 'pixel.swift');
 
 /* Regiões da captura da janela (frações da imagem) para o pixel.swift:
@@ -38,7 +39,11 @@ const REGIOES = {
 };
 
 /** Semeia o runtime isolado de um caso casca (padrão das provas das
-    fatias B.11: config.json + estado.json do tema + limites fixos).
+    fatias B.11: config.json + estado.json do tema). Os bounds são forçados
+    em 1191×763 lógicos (2382×1526 px em retina) — o padrão de abertura dos
+    dois lados — porque a semente antiga de 1600×1020 nascia cortada pela
+    área útil desta tela (1600×803) e quebrava a comparabilidade do par
+    (fatias seguintes, Nº3).
     @param {string} dir @param {string} temaEnv */
 function semearCascaJanela(dir, temaEnv) {
   rmSync(dir, {recursive: true, force: true});
@@ -52,8 +57,8 @@ function semearCascaJanela(dir, temaEnv) {
   writeFileSync(join(dir, 'estado.json'), `${JSON.stringify({
     theme: temaEnv === 'escuro' ? 'dark' : 'light',
     chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3',
+    bounds: {x: 69, y: 49, width: 1191, height: 763},
   })}\n`);
-  writeFileSync(join(dir, 'janela-limites.json'), `${JSON.stringify({x: 120, y: 40, width: 1600, height: 1020})}\n`);
 }
 
 class FalhaCaso extends Error {}
@@ -188,6 +193,10 @@ class SessaoApp {
     let ultimoErro = '';
     for (let tentativa = 1; tentativa <= 4; tentativa++) {
       try {
+        /* Fatia curta: ativa o app antes da foto — com a janela oculta o
+           WKWebView não pinta e o screencapture sai preto. */
+        await rodarComando('swift', [ATIVAR_SWIFT, String(this.pid)], 30000).catch(() => null);
+        await dormir(500);
         const {stdout} = await rodarComando('swift', [JANELA_SWIFT, String(this.pid)], 30000);
         const linha = stdout.trim().split('\n')[0] ?? '';
         const wid = linha.split(' ')[0];

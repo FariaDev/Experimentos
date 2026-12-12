@@ -67,7 +67,10 @@ function semearRuntime() {
     theme: tema === 'escuro' ? 'dark' : 'light',
     uiLanguage: 'pt-BR',
     chatWidth: 390, pdfSplit: 0.5,
-    bounds: {width: 1600, height: 1020},
+    /* Fatia curta (Nº3): bounds completos iguais aos do porte (1191×763
+       lógicos) — a semente antiga só com width/height era inválida e o par
+       saía em tamanhos diferentes nos dois lados. */
+    bounds: {x: 69, y: 49, width: 1191, height: 763},
     releaseNotesSeen: '1.5.3',
     pdfs: [],
   };
