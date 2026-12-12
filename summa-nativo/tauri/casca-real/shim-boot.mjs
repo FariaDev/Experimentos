@@ -107,7 +107,7 @@ function lerConfigCasca() {
 /** @param {string} canal */
 function registrarOuvinte(canal) {
   return (/** @type {(dado: any) => void} */ fn) => {
-    registrarChamada(canal, 'ouvindo (nunca dispara no B.1)');
+    registrarChamada(canal, 'ouvindo (sem produtor no porte)');
     if (typeof fn === 'function') (ouvintes[canal] ??= []).push(fn);
     return () => {};
   };
@@ -132,6 +132,42 @@ function registrarOuvinteReal(canal) {
 function dispararOuvintes(canal, dado) {
   for (const fn of [...(ouvintes[canal] || [])]) {
     try { fn(dado); } catch (erro) { console.error(`[casca-b4] ouvinte ${canal} lançou:`, erro); }
+  }
+}
+
+/* R10 (revisão geral B.11): o watchdog do save principal (`deskSaveFailures`
+   + `onDeskSaveStuck` fiéis, `course-state-host.cjs:100-118`) vale para toda
+   escrita do porte — patch de preferência, loja de sessões e estado/limites
+   do sidechat solto passam pelo MESMO contador: 3 falhas seguidas disparam
+   o aviso uma vez; o sucesso seguinte zera e limpa o aviso. Como no fiel
+   (`persist` não lança), quem chama nunca recebe a falha de disco. */
+/** @param {string} origem nome logado da escrita @param {unknown} erro */
+function registrarFalhaGravacao(origem, erro) {
+  falhasSaveSeguidas += 1;
+  registrarChamada(origem, `falha ${falhasSaveSeguidas} ao gravar: ${erro}`);
+  if (falhasSaveSeguidas >= 3 && !avisoSaveStuckAtivo) {
+    avisoSaveStuckAtivo = true;
+    dispararOuvintes('onDeskSaveStuck', true);
+  }
+}
+
+/** O sucesso de qualquer escrita zera o contador e limpa o aviso, como o `persistDeskPayload` fiel. */
+function registrarGravacaoOk() {
+  falhasSaveSeguidas = 0;
+  if (avisoSaveStuckAtivo) {
+    avisoSaveStuckAtivo = false;
+    dispararOuvintes('onDeskSaveStuck', false);
+  }
+}
+
+/** Persiste `estadoEmMemoria` pelo watchdog do R10; nunca lança.
+ *  @param {string} origem nome logado da escrita */
+async function gravarEstadoComAviso(origem) {
+  try {
+    await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
+    registrarGravacaoOk();
+  } catch (erro) {
+    registrarFalhaGravacao(origem, erro);
   }
 }
 
@@ -742,10 +778,12 @@ function aplicarGlobalConferirSalvo() {
    idioma moram aqui; `dadosIniciais` segue como o caminho legado B.1–B.5
    quando o Rust não devolve um config.json isolado. ---- */
 
-/** Aplica um patch ao estado em memória e persiste no disco isolado. */
+/** Aplica um patch ao estado em memória e persiste no disco isolado.
+ *  R10: a escrita passa pelo watchdog do save (nunca lança, como o
+ *  `patchState` fiel, que persiste na hora — `main.cjs:328`). */
 async function aplicarPatchEstado(/** @type {Record<string, unknown>} */ patch) {
   estadoEmMemoria = {...estadoEmMemoria, ...patch};
-  void invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)}).catch(() => {});
+  await gravarEstadoComAviso('aplicarPatchEstado');
 }
 
 /** Os dados iniciais no modo legado (B.1), com as gentilezas do init antigo. */
@@ -2288,33 +2326,19 @@ const deskReal = {
        antes de persistir. */
     Object.assign(estadoEmMemoria, normalizarLayoutAoGravar(antesDoSave, estado));
     estadoEmMemoria.study = await conjuntoXopp.cercearNaoAutorizado(estadoEmMemoria.study || {});
-    /* B.10: o save espera a escrita de verdade (antes era fire-and-forget
-       com erro engolido) para o watchdog fiel poder avisar o travamento. */
-    try {
-      await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
-      falhasSaveSeguidas = 0;
-      if (avisoSaveStuckAtivo) {
-        avisoSaveStuckAtivo = false;
-        dispararOuvintes('onDeskSaveStuck', false);
-      }
-    } catch (erro) {
-      falhasSaveSeguidas += 1;
-      registrarChamada('save', `falha ${falhasSaveSeguidas} ao gravar o estado: ${erro}`);
-      if (falhasSaveSeguidas >= 3 && !avisoSaveStuckAtivo) {
-        avisoSaveStuckAtivo = true;
-        dispararOuvintes('onDeskSaveStuck', true);
-      }
-    }
+    /* B.10 + R10: o save espera a escrita de verdade e conta a falha no
+       watchdog compartilhado — o mesmo contador das escritas vizinhas
+       (patch, loja de sessões, sidechat solto), espelho do
+       `persistDeskPayload` fiel. */
+    await gravarEstadoComAviso('save');
     return undefined;
   },
-  saveConfig: async () => dadosIniciais(estadoEmMemoria, null, fatosDoTutor()),
+  /* R17: `saveConfig`/`languageGet`/`languageSet`/`languageRelink`/
+     `layoutPresetsGet`/`layoutPresetsSave`/`firstRunDefaults` NÃO moram
+     aqui — os reais vêm de `config-metodos.mjs` pelo spread
+     `...metodosConfig.metodos` abaixo (os antigos literais falsos foram
+     apagados; venciam só pela ordem do espalhamento). */
   switchCourse: async (/** @type {any} */ id) => trocarCursoLivre(id),
-  languageGet: async () => ({ui: idioma, tutor: idioma, chosen: false}),
-  languageSet: async (/** @type {any} */ pedido) => ({ui: pedido?.ui ?? idioma, tutor: idioma}),
-  languageRelink: async () => ({relinked: false}),
-  layoutPresetsGet: async () => ({presets: []}),
-  layoutPresetsSave: async () => ({presets: []}),
-  firstRunDefaults: async () => stubPrimeiraAbertura(),
   testMode: async () => false,
   logError: async (/** @type {any} */ linha) => {
     void invoke('registrar_log', {mensagem: `SUMMA_CASCA_ERRO ${String(linha).slice(0, 300)}`}).catch(() => {});
@@ -2374,6 +2398,9 @@ const deskReal = {
   /* Tutor real sobre o fake (B.3): métodos em apoio-shim.mjs. */
   ...criarMetodosTutor({
     tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
+    /* R10: a loja de sessões (`tutor-sessoes.json`) conta falha/sucesso no
+       mesmo watchdog do save principal. */
+    registrarFalhaGravacao, registrarGravacaoOk,
     lerCatalogoTutor, selecaoCorrenteTutor, definirSelecaoTutor, niveisTutor, estadoTutor, usoTutor, metaTutor,
     tradutorTutor, emitirParaRenderer: emitirParaOuvintes, invoke,
     sessaoAtualTutor, trocarSessaoAtual,
@@ -2514,7 +2541,7 @@ const deskReal = {
   sidechatAlwaysOnTop: async (/** @type {any} */ ligado) => {
     const valor = ligado === true;
     estadoEmMemoria = {...estadoEmMemoria, sidechatAlwaysOnTop: valor};
-    await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)}).catch(() => {});
+    await gravarEstadoComAviso('sidechatAlwaysOnTop');
     const aplicada = await invoke('casca_sidechat_sempre_topo', {ligado: valor}).catch(() => false);
     registrarReal('sidechatAlwaysOnTop', `ligado=${valor} aplicada=${aplicada === true}`);
     return valor;
@@ -2620,17 +2647,13 @@ deskReal.reviewProposalRespond = async (/** @type {any} */ carga) => {
   return await obterHostRevisao().responder(carga);
 };
 
-/** @returns {any} */
-function stubPrimeiraAbertura() {
-  registrarChamada('firstRunDefaults', 'stub: setup de primeira abertura fora do B.1');
-  return {name: '', folder: '', tools: {}};
-}
-
-/* Ouvintes on*: registrar e nunca disparar (o host Tauri do B.1 não tem
-   produtor de eventos de menu/tutor). Cada um fica logado. `onEvent` é a
-   exceção B.3 (ouvinte do turno); os quatro do GeoGebra são reais na B.4
-   (pronto/carregando/quadro disparam do iframe; `onGgbOpen` fica registrado
-   sem produtor — abrir o GeoGebra de fora é caminho do tutor, etapa chat). */
+/* Ouvintes on* sem produtor no porte (R17: o texto antigo dizia "nunca
+   dispara no B.1" também para canais já reais): registrar e nunca
+   disparar, cada um logado pelo `registrarOuvinte`. `onEvent` é real
+   (B.3, ouvinte do turno, registrado no fim deste arquivo); os do
+   GeoGebra são reais na B.4 (pronto/carregando/quadro disparam do
+   iframe; `onGgbOpen` fica registrado sem produtor — abrir o GeoGebra de
+   fora é caminho do tutor, etapa chat). */
 /* B.10: `onCaptureAvailability`, `onUpdateAvailable` e `onUpdateProgress`
    viraram ouvintes reais acima (produção do Rust/shim); os demais seguem
    stubs nomeados, cada um com dono na DECISÃO B.10-D7 do RESULTADO. */
@@ -2734,7 +2757,7 @@ void sincronizarMenuNativo();
    do leitor a partir daqui (o destino B.2 nº 7, lado testes). */
 void dirigirRolagemCasca();
 deskReal.onEvent = (/** @type {(dado: any) => void} */ fn) => {
-  registrarChamada('onEvent', 'ouvindo (nunca dispara no B.1)');
+  registrarChamada('onEvent', 'ouvindo o turno do tutor (B.3)');
   if (typeof fn === 'function') (ouvintes.onEvent ??= []).push(fn);
   return () => {};
 };
@@ -3690,7 +3713,7 @@ async function soltarLateralPorte() {
     x: limites.x ?? null, y: limites.y ?? null,
   }).catch(() => {});
   estadoEmMemoria = {...estadoEmMemoria, sidechatDetached: true};
-  await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)}).catch(() => {});
+  await gravarEstadoComAviso('sidechatSoltar.estado');
   registrarReal('sidechatSoltar', 'janela lateral mesa-sidechat aberta pelo Tauri');
   /* O painel da principal fecha (a conversa segue na janela solta); o
      clique de fechar salva o rascunho como na fiel ao recolher. */
@@ -3723,13 +3746,13 @@ if (!ehLateralSoltado) {
     if (gravarLimitesTimer) clearTimeout(gravarLimitesTimer);
     gravarLimitesTimer = setTimeout(() => {
       estadoEmMemoria = {...estadoEmMemoria, sidechatDetachedBounds: limites};
-      void invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)}).catch(() => {});
+      void gravarEstadoComAviso('sidechatLimites');
     }, 600);
     gravarLimitesTimer.unref?.();
   });
   escutarEventoTauri('casca-sidechat-fechou', () => {
     estadoEmMemoria = {...estadoEmMemoria, sidechatDetached: false};
-    void invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)}).catch(() => {});
+    void gravarEstadoComAviso('sidechatFechou.estado');
     registrarReal('sidechatSoltar', 'janela lateral fechou; painel devolvido à principal');
     const painel = document.querySelector('#sidechat');
     if (painel && painel.hidden) document.querySelector('#sidechat-toggle')?.click();
