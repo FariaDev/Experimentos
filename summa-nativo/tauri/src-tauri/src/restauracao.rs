@@ -828,12 +828,22 @@ fn escrever_config_0600(alvo: &Path, valor: &Value) -> Result<(), String> {
     escrita
 }
 
-/* Devolução da config externa com a guarda fiel do restore-config.cjs:
-   preserva os executáveis salvos, tira o `piPath` do arquivo final, recusa
-   o alvo simbólico, remapeia as matérias também na config externa e grava
-   com 0600. Qualquer falha volta como AVISO (texto fiel já formatado) para
-   quem chama — nunca derruba o restore inteiro; se a gravação da fusão
-   falhar depois da devolução, os bytes de antes da config voltam. */
+/* Resultado da devolução da config externa: se a fusão gravou e os avisos
+   das fases (textos fiéis já formatados), para quem chama juntar em
+   `restoreWarnings` sem derrubar o restore inteiro. */
+struct ResultadoConfigExterna {
+    gravou: bool,
+    avisos: Vec<String>,
+}
+
+/* Devolução da config externa com a guarda fiel do restore-config.cjs, em
+   duas fases como a fiel: a fase 1 (devolução da config da versão,
+   preservando os executáveis salvos) pode falhar virando aviso; a fase 2
+   (remapeio dos grupos decididos na config atual + gravação da fusão com
+   0600, sem `piPath`) roda FORA do try da fase 1 — falhou a devolução, a
+   config atual ainda é remapeada e gravada. Se a gravação da fusão falhar
+   depois da devolução, os bytes de antes da config voltam (rollback fiel);
+   sem devolução, o arquivo fica como estava. */
 fn restaurar_config_externa(
     runtime: &Path,
     staging: &Path,
@@ -841,7 +851,10 @@ fn restaurar_config_externa(
     diario: &mut Value,
     diario_arquivo: &Path,
     grupos: &[Value],
-) -> Result<bool, String> {
+) -> ResultadoConfigExterna {
+    let alvo = runtime.join("config.json");
+    let mut avisos: Vec<String> = Vec::new();
+    let fase1 = (|| -> Result<(Value, Option<Vec<u8>>, u32), String> {
     let staged = crate::zipmin::join_under(staging, "external/mesa-config.json")
         .map_err(|e| format!("Configurações pessoais preservadas: {e}"))?;
     let restaurada_bruta = ler_json_tolerante(&staged, 64 * 1024 * 1024)
@@ -852,7 +865,6 @@ fn restaurar_config_externa(
                 .to_string(),
         );
     };
-    let alvo = runtime.join("config.json");
     let antes_existe = fs::symlink_metadata(&alvo).is_ok() && alvo.exists();
     let antes_bytes: Option<Vec<u8>> = if antes_existe {
         match fs::read(&alvo) {
@@ -924,6 +936,22 @@ fn restaurar_config_externa(
             json!(runtime.to_string_lossy()),
         );
     }
+    Ok((conhecida, antes_bytes, antes_modo))
+    })();
+    // Fase 2 fiel fora do try da fase 1 (`restore-config.cjs:49`): falhou a
+    // devolução, a base do remapeio é a config atual (o `readConfig` inicial
+    // fiel), e o aviso da fase 1 fica para o resultado.
+    let (mut conhecida, restaurada_ok, antes_bytes, antes_modo) = match fase1 {
+        Ok((conhecida, antes_bytes, antes_modo)) => (conhecida, true, antes_bytes, antes_modo),
+        Err(aviso) => {
+            avisos.push(aviso);
+            let atual = ler_json_tolerante(&alvo, 64 * 1024 * 1024)
+                .filter(|v| v.is_object())
+                .unwrap_or_else(|| json!({}));
+            (normalizar_config_fiel(&atual), false, None, 0)
+        }
+    };
+    let mut mudou = restaurada_ok;
     for grupo in grupos {
         let curso = grupo.get("courseId").and_then(Value::as_str).unwrap_or("");
         let para = grupo.get("to").and_then(Value::as_str).unwrap_or("");
@@ -956,6 +984,10 @@ fn restaurar_config_externa(
                 json!([{"id": curso, "name": grupo.get("name").and_then(Value::as_str).unwrap_or(curso), "path": para}]),
             );
         }
+        mudou = true;
+    }
+    if !mudou {
+        return ResultadoConfigExterna { gravou: false, avisos };
     }
     let fusao = (|| -> Result<(), String> {
         if eh_link_simbolico(&alvo) {
@@ -975,28 +1007,31 @@ fn restaurar_config_externa(
         escrever_config_0600(&alvo, &mesclada)
     })();
     if let Err(e) = fusao {
-        match &antes_bytes {
-            Some(bytes) => {
-                let _ = fs::write(&alvo, bytes);
-                #[cfg(unix)]
-                if antes_modo != 0 {
-                    use std::os::unix::fs::PermissionsExt;
-                    let _ = fs::set_permissions(
-                        &alvo,
-                        fs::Permissions::from_mode(antes_modo),
-                    );
+        if restaurada_ok {
+            match &antes_bytes {
+                Some(bytes) => {
+                    let _ = fs::write(&alvo, bytes);
+                    #[cfg(unix)]
+                    if antes_modo != 0 {
+                        use std::os::unix::fs::PermissionsExt;
+                        let _ = fs::set_permissions(
+                            &alvo,
+                            fs::Permissions::from_mode(antes_modo),
+                        );
+                    }
+                }
+                None => {
+                    let _ = antes_modo;
+                    let _ = fs::remove_file(&alvo);
                 }
             }
-            None => {
-                let _ = antes_modo;
-                let _ = fs::remove_file(&alvo);
-            }
         }
-        return Err(format!(
+        avisos.push(format!(
             "Não foi possível atualizar as matérias nas configurações: {e}"
         ));
+        return ResultadoConfigExterna { gravou: false, avisos };
     }
-    Ok(true)
+    ResultadoConfigExterna { gravou: true, avisos }
 }
 
 #[tauri::command]
@@ -1558,9 +1593,10 @@ fn aplicar_passos(
     let externos = lista_de(plano, "external");
     let mut avisos_config: Vec<String> = Vec::new();
     if restaurar_config && externos.iter().any(|e| e == "external/mesa-config.json") {
-        match restaurar_config_externa(runtime, staging, pre, diario, diario_arquivo, &remapeadas) {
-            Ok(_) => escritos.push("config.json".to_string()),
-            Err(aviso) => avisos_config.push(aviso),
+        let resultado = restaurar_config_externa(runtime, staging, pre, diario, diario_arquivo, &remapeadas);
+        avisos_config.extend(resultado.avisos);
+        if resultado.gravou {
+            escritos.push("config.json".to_string());
         }
     }
     if let Some(obj) = diario.as_object_mut() {
@@ -2026,5 +2062,45 @@ mod testes_revisor_restauracao {
         let _ = fs::remove_dir_all(&runtime);
     }
 
-}
 
+    #[test]
+    fn revisor_p2_fase2_remapeia_na_falha_da_fase1() {
+        // Fiel (`restore-config.cjs:49-79`): a fase 2 (remapeio dos grupos
+        // decididos na config atual + gravação da fusão) fica FORA do try
+        // da fase 1 — se a devolução da config da versão falha, o aviso
+        // fica, mas as matérias remapeadas continuam remapeando.
+        let runtime = dir_temporario_revisor("p2-fase2");
+        let plan_id = "plan-1700000000000-a1b2c3";
+        gravar_texto(
+            &runtime.join("config.json"),
+            "{\"claudePath\":\"/salvo/claude\",\"courses\":[{\"id\":\"c1\",\"name\":\"Mat\",\"path\":\"/velho/curso-c1\"}]}",
+        );
+        let staging = staging_dir(&runtime, plan_id);
+        gravar_texto(&staging.join("nota.txt"), "conteudo da nota");
+        let destino_curso = runtime.join("courses/c1");
+        fs::create_dir_all(&destino_curso).unwrap();
+        let plano = json!({
+            "replaced": [], "created": ["nota.txt"],
+            "external": ["external/mesa-config.json"],
+            "materials": [{"courseId": "c1", "name": "Mat", "from": "/velho", "to": destino_curso.to_string_lossy(), "files": 1, "stale": true}],
+        });
+        let saida = aplicar_passo_teste(&runtime, &plano, plan_id).unwrap();
+        let final_config = ler_json(&runtime.join("config.json"));
+        assert_eq!(
+            final_config["courses"][0]["path"],
+            destino_curso.to_string_lossy().as_ref(),
+            "fase 2 remapeia mesmo com a fase 1 falha: {final_config}"
+        );
+        assert_eq!(final_config["claudePath"], "/salvo/claude", "config atual é a base da fase 2");
+        let avisos = saida["restoreWarnings"].to_string();
+        assert!(
+            avisos.contains("configurações da versão ausentes ou ilegíveis"),
+            "aviso da fase 1 fica: {avisos}"
+        );
+        assert!(
+            !avisos.contains("Não foi possível atualizar as matérias"),
+            "fusão da fase 2 gravou sem erro: {avisos}"
+        );
+        let _ = fs::remove_dir_all(&runtime);
+    }
+}
