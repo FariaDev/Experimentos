@@ -20,7 +20,7 @@ pub const PACK_VERSION: &str = "5.4.938.0";
 /// prova da B.4; o da 932.1 da 1.5.3 era `c139f3ed…278e96e`).
 pub const PACK_SHA256: &str = "b4bd731751d1e60f939481063f791ec5587eca254749d49da0659192660a6979";
 /// Arquivo de entrada conferido na leitura do pacote (`ENTRY`).
-const PACK_ENTRY: &str = "GeoGebra/deployggb.js";
+pub(crate) const PACK_ENTRY: &str = "GeoGebra/deployggb.js";
 /// A página do applet (`public/ggb.html`, a mesma da fatia, com a ponte B.4),
 /// embutida no binário e servida em `mesa-ggb://app/ggb.html` no modo offline.
 const PAGINA_GGB: &str = include_str!("../../public/ggb.html");

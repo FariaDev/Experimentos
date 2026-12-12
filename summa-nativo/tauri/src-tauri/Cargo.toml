@@ -42,6 +42,13 @@ tauri-plugin-notification = "2"
 # embutido; o provedor ring é instalado pelo comando, igual ao updater.rs).
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "stream", "charset"] }
 rustls = { version = "0.23", features = ["ring"] }
+# Obtenção do pacote do GeoGebra (GGB-04): SHA-256 do zip fixado e leitor
+# de zip da extração sem bsdtar. Mesmos crates e versões do grafo já
+# travado (rustls/updater), nenhuma versão nova.
+sha2 = "0.11"
+# Sem as features padrão (bzip2/zstd/xz fora do cache e do grafo): só o
+# deflate de que o Math Apps Bundle precisa, como o updater pede.
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 
 # Conferir (B.5): ScreenCaptureKit/WindowServer pelo objc2 já transitivo
 # do wry/tao (mesmas versões do Cargo.lock, sem crate nova de captura).

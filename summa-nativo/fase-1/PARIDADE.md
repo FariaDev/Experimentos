@@ -663,6 +663,17 @@ B.4 — GeoGebra:
    na ponte `casca-mesa-pedido`, com o guard do quadro).
 9. Loja de guardadas que não lança ao gravar → mesmo regime do main
    fiel (logado); **paridade de regime**, encerrado.
+- **Nota GGB-04 (fatia B.11, sem caixa própria):** a obtenção do pack
+  no setup fiel (download da URL fixada com tamanho+hash conferidos,
+  extração em pasta vizinha e troca atômica) ganhou o equivalente no
+  porte — módulo `ggb_pack.rs` e comando `casca_ggb_pack_instalar`,
+  pin 5.4.938.0, textos de erro/log fiéis verbatim, provado por
+  testes Rust nomeados `ggb04_*` (pack presente válido serve; ausente
+  baixa/valida/instala; sha divergente recusa sem instalar). O
+  runtime dos dois lados segue só-cache (`readInstalledPack` /
+  `pack_instalado`); a pergunta de consentimento do terminal do
+  setup fiel não tem superfície no porte — lacuna nomeada no
+  `tauri/RESULTADO-B11-GGB04.md`, sem caixa nova por esta nota.
 
 B.6 — config/i18n (diferenças nomeadas no `RESULTADO-B6.md`):
 
