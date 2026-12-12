@@ -89,7 +89,7 @@ writeFileSync(path.join(runtime, 'estado.json'), `${JSON.stringify({
   // Os bounds semeados são os MESMOS dos dois lados (a fiel guarda-os
   // no desk.json; o porte lê a chave `bounds` do estado.json): janela
   // lógica igual nas fotos dos dois lados.
-  bounds: {x: 40, y: 50, width: 1100, height: 700},
+  bounds: {x: 69, y: 49, width: 1191, height: 763},
 })}\n`);
 // Sem janela-limites.json de propósito: a colocação tem de vir dos
 // bounds do estado (fonte=estado no log [casca-janela]).

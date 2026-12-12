@@ -9,7 +9,7 @@
    B.4 nº 1; a cópia é apagada ao fim da fatia). Uso:
    node scripts/capturar-153-b11f14.mjs <claro|escuro> */
 import {spawn, execFile} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {promisify} from 'node:util';
 import path from 'node:path';
@@ -75,8 +75,9 @@ function semearRuntime() {
   const pastaCurso = path.join(RUNTIME, 'curso-sintetico');
   mkdirSync(path.join(RUNTIME, 'config'), {recursive: true});
   mkdirSync(pastaCurso, {recursive: true});
-  mkdirSync(path.join(RUNTIME, 'geogebra'), {recursive: true});
-  cpSync(PACK938, path.join(RUNTIME, 'geogebra'), {recursive: true});
+  // Link (não cópia) para /tmp do pack: o piso de disco desta corrida
+  // não comporta a cópia de 116 MB por runtime; o protocolo só lê.
+  symlinkSync(PACK938, path.join(RUNTIME, 'geogebra'), 'dir');
   const fake = ambiente_fake_path();
   const config = {
     vaultPath: RUNTIME, runtimePath: RUNTIME, opencodePath: fake,
@@ -94,7 +95,7 @@ function semearRuntime() {
     // Os MESMOS bounds do lado porte (estado.json `bounds`): o
     // `asBounds` fiel exige x/y/width/height finitos, e o
     // `placeWindow` restaura bounds visíveis como estão.
-    bounds: {x: 40, y: 50, width: 1100, height: 700},
+    bounds: {x: 69, y: 49, width: 1191, height: 763},
     releaseNotesSeen: '1.5.3',
     pdfs: [],
   };
