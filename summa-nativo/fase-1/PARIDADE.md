@@ -120,13 +120,22 @@ resto 58).
 - [x] Compactação manual da conversa com resumo entrando na conversa
   (B.8, por SSE; automática fora). Cartões de revisão/study cards e
   análise de imagem fora desta etapa.
-- [x] Anexos do envio (refs/contexto do PDF, imagens e PDFs no
-  payload), citações de PDF, peças/perguntas ao tutor (B.8).
-- [x] Biblioteca de conversas, retomar, exportar conversa (B.8;
-  exportar já real na B.3).
+- [x] Anexos do envio (refs/contexto do PDF já aberto e imagens
+  no payload), citações de PDF, peças/perguntas ao tutor (B.8).
+  - [~] `attachChatPDF` (anexar PDF novo pela bandeja do chat):
+    método sem implementação no porte (o Proxy resolve
+    `undefined` e a bandeja mostra o toast de ilegível); dono
+    fatia R4 da revisão geral B.11
+    (`tauri/REVISAO-GERAL-B11.md`).
+- [~] Biblioteca de conversas, retomar, exportar conversa (B.8;
+  exportar já real na B.3). Voltou a `[~]` pela revisão geral
+  B.11 (R13): o par citado não exercita o diálogo de biblioteca
+  (`libraryChats`/`libraryChatOpen`/`libraryChatUpdate` sem
+  implementação no porte; o seletor "Sessões da matéria" é outro
+  caminho, `conversations`). Dono: fatia R2 da revisão geral.
 - [x] Modo livre e modelos gratuitos (free-*): marca completa com
   política/cauda (B.8).
-- [~] Sidechat e passividade (detecção de inatividade). Dono:
+- [x] Sidechat e passividade (detecção de inatividade). Dono:
   **B.11** (porte normal, revisão do Duet 08:25 UTC) — fatia 5 da
   B.11: janela lateral no Tauri com conversa própria no fake
   determinístico, contexto anexado uma vez e escopo conferido a
@@ -176,7 +185,12 @@ resto 58).
   realpath/exists/extensão, com `xoppPermitido` liberando caminho
   inexistente; B4: conjunto autorizado incompleto e nunca limpo.
   Correção provada na fatia 13 (com testes do portão e do caminho
-  do cartão); o item só volta a `[x]` com os achados fechados.
+  do cartão; B2 fechado na fatia 18 com `recusaRodada` nos dois
+  caminhos); o item voltou a `[x]` no merge da fatia 13.
+  Reconciliação da revisão geral B.11 (R15): o checkbox desta
+  linha estava `[~]` enquanto o histórico dizia `[x]`; vale o
+  `[x]` da fatia 13, com provas no
+  `RESULTADO-B11-FATIA13.md`.
 - [x] `test:proof` no CI com bend instalado (fatia 17, DECISÃO nº 1;
   instalação aprovada pelo Duet em 18:30 UTC): o workflow instala bun
   1.4.2 pinado (`oven-sh/setup-bun`) + checkout de `bendlang/bend` no
@@ -651,7 +665,14 @@ como diferença de motor, mas os dois itens GeoGebra seguem `[~]`
 contagem inalterada **49 `[x]`, 16 `[~]`, 0 `[ ]`**. Contagem por
 checkboxes das seções de área mais os
 sub-itens nomeados desta seção, cada item uma vez, atribuído à parte
-de origem (o sidechat conta uma só vez, na B.11). B8#9 e o sidechat voltaram a `[~]`
+de origem (o sidechat conta uma só vez, na B.11). **Atualização
+revisão geral B.11 (R15):** a contagem por delta dos parágrafos
+acima não é reproduzível (sem mapa sub-item→origem publicado);
+passa a valer a contagem mecânica dos checkboxes deste arquivo
+(`grep -cE '^[[:space:]]*- \\[x\\]'` e os pares `[~]`/`[ ]`, qualquer
+indentação): **40 `[x]`, 12 `[~]`, 0 `[ ]`** — após Biblioteca
+`[x]→[~]` (R13), sidechat `[~]→[x]` (reconciliação da fatia 13,
+R15) e o sub-item `attachChatPDF` `[~]` (R14). B8#9 e o sidechat voltaram a `[~]`
 pela revisão do Duet de 14:25 UTC (dependem das DECISÃOs nº 6–10,
 27 e 28 e do chip/pino visíveis). B7#2 voltou a `[~]` pelo bookkeeping
 da revisão do Duet de 12:30 UTC até a fatia 7 produzir o par fiel;

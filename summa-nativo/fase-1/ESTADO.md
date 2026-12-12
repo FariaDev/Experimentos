@@ -831,3 +831,82 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   frente: prefiro subagente (`delegate_task`) quando a fatia
   não precisar de worktree nova no HD; thread de topo só quando
   precisar do HD, sempre registrada aqui.
+- **Revisão geral B.11 entregue** (thread
+  `mcp:70caf21b-9d0d-4c93-b48b-6f3497fd22b3`, commit `365b553`,
+  mesclado em `f833de8`): relatório em
+  `tauri/REVISAO-GERAL-B11.md` — **1×P0, 11×P1, 4×P2, 1×P3 + 2
+  suspeitas**. Causa-raiz comum: o Proxy do shim resolve
+  `undefined` para método `window.desk` não registrado, e 39
+  métodos chamados pelo renderer não têm implementação. Achados
+  transcritos com dono (uma fatia por achado):
+  - **R1 P0** — `endDaySave`/`resumeClear` ausentes: "Fim do dia"
+    fecha como sucesso sem gravar (perda silenciosa). Dono:
+    fatia R1 (comandos Rust de resume + shim + teste de ida e
+    volta, validação do host fiel).
+  - **R2 P1** — `libraryChats`/`libraryChatOpen`/
+    `libraryChatUpdate` ausentes: diálogo de biblioteca sempre
+    vazio, editar finge salvar. Dono: fatia R2 (PARIDADE
+    Biblioteca voltou a `[~]`, R13).
+  - **R3 P1** — backup/share sem implementação (16 métodos;
+    painel de backup nasce morto). Dono: fatia R3.
+  - **R4 P1** — `attachChatPDF` ausente: anexar PDF novo pela
+    bandeja sempre falha. Dono: fatia R4 (sub-item `[~]` novo
+    em Anexos, R14).
+  - **R5 P1** — menu nativo não retraduz ao trocar idioma
+    (`languageSet` não ressincroniza). Dono: fatia R5.
+  - **R6 P1** — `miniMode` ausente: UI acredita que minimizou,
+    janela intacta. Dono: fatia R6.
+  - **R7 P1** — confirmação de link externo do GeoGebra (#81)
+    sem produtor (`onLinkConfirm` nunca dispara). Dono: fatia R7.
+  - **R8 P1** — `readImage`/`historyMediaRead` ausentes: mídia
+    local do histórico vira fallback quebrado. Dono: fatia R8.
+  - **R9 P1** — `quadroOpenFromCourse` ausente: "Abrir no
+    quadro" da peça não abre nada. Dono: fatia R9.
+  - **R10 P1** — 4 escritas fora do watchdog de save engolem
+    erro (`.catch(() => {})`): preferência, sessões, limites do
+    sidechat somem sem aviso. Dono: fatia R10 (+R17 no mesmo
+    toque de `shim-boot.mjs`; S2 `expect`→erro nomeado no Rust
+    da mesma fatia).
+  - **R11 P1** — `noteCardSave` ausente: salvar a nota gira e
+    não grava em `Notas/`. Dono: fatia R11.
+  - **R12 P2** — cliques no stub silencioso (`openXournal`,
+    `openImage`, `phone*`, `triage*`, `updateSwitch`,
+    `openCodeInstall`, `revealCourseFolder`): inventário por
+    item, real pequeno ou stub nomeado com dono no PARIDADE.
+    Dono: fatia R12 (absorve a investigação S1, tutor desligado).
+  - **R13 P2** — prova do `[x]` Biblioteca não exercita o
+    diálogo: item voltou a `[~]` neste merge.
+  - **R14 P2** — redação de Anexos cobria o caminho quebrado:
+    sub-item `[~]` `attachChatPDF` criado neste merge.
+  - **R15 P2** — PARIDADE: sidechat `[~]` na linha vs `[x]` no
+    histórico + contagem 49/16 irreproduzível: reconciliado
+    neste merge (sidechat `[x]` da fatia 13; contagem mecânica
+    **40 `[x]` / 12 `[~]` / 0 `[ ]`**, método
+    `grep -cE '^[[:space:]]*- \\[x\\]'` publicado no arquivo).
+  - **R16 P1** — defaults de prova ativos sem env (gate
+    `SUMMA_NATIVO_CASCA` desliga casca real, `placeWindow` e
+    flush de save ao fechar; pastas default são as de prova).
+    Dono: fatia transferência (antes de ir para
+    `FariaDev/summa`): defaults de produção + prova de
+    boot/fechamento sem `SUMMA_NATIVO_*`.
+  - **R17 P3** — stubs literais mortos no `deskReal` (o spread
+    vence): dono fatia R10.
+  - **S1** (suspeita) — tutor desligado resolve `undefined` em
+    vez de recusar: investigar na fatia R12. **S2** (suspeita)
+    — `.lock().expect(...)` em `conferir.rs:224,241,271`:
+    corrigir na fatia R10.
+- **Capturas multiplataforma entregue** (thread
+  `mcp:1f9169cc-d7c2-4ff1-9a80-6f8980c697a7`, commits `c288e82`
+  + `49c8621`, mesclado em `7a71f38`): comparador Node de PNGs
+  (pixelmatch+pngjs) com fixtures e teste, camada de medição
+  sem `sips`, passo de CI nos três SOs, roteiro
+  `tauri/CAPTURAS-MULTIPLATAFORMA.md`. A captura de GUI segue
+  só-macOS, documentada (objetivo Devin: executar e comparar).
+- Disco: limpeza nossa antes (`/tmp/summa-b11f19-prova`
+  removida, efeito ≈0 por clones APFS); `tmutil
+  thinlocalsnapshots` pré-autorizado pelo Lucas: **26.575.696 →
+  46.969.920 KiB livres** (df antes/depois, 2026-12-11).
+- Próximas fatias lançadas pelo orquestrador: **R1 (P0)** e
+  **D2/D3 material PDF/promoção** (sub-item `[~]` da aba
+  Livre, dono fatia material), threads de topo em worktrees
+  novas no HD, registradas aqui ao lançar.
