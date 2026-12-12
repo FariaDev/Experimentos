@@ -1843,11 +1843,30 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   rev-list só tem um blob por nome final) e o roteiro captura só a
   janela do app (screencapture -l<id>); o conjunto commitado é só
   sintético. Paridade mecânica: 44 [x] / 8 [~] / 0 [ ].
+- R3 backup/share mesclado (merge 8d75360, fatia 9a78d2f da branch
+  t3/b11-r3-backup-share-estudo) + fixes de merge 7fbe3ff (chave que
+  faltava em casca_exportar_chat, vírgula do invoke_handler antes de
+  casca_abrir_pasta e navigator pt-BR pinado no harness do teste R3,
+  sem enfraquecer assert): 16 métodos desk.* de backup/share reais.
+  Suíte na árvore mesclada: npm 562/562, cargo 174/0/1, fidelidade
+  673, check, parity, proof (ALL PROOFS CHECK), tear, bundle,
+  janela, atualizador 3/3, tudo exit 0
+  (logs /tmp/r3par-suite.log + /tmp/r3par-cargo3.log). Pares visuais
+  de backup/share seguem [~] com o dono da fatia de capturas.
+  Paridade mecânica: 44 [x] / 8 [~] / 0 [ ].
 - Subagentes rodando (delegate_task, muse-ember-1.1 max exato):
-  capturas attachChatPDF (dono do [~] sem foto); R2-P2 (promoção 500,
-  estado.json atômico, teto do material em caracteres+bytes); editor
-  P1 recheck dos achados 2–6 da R2 sobre 4798920; GGB-04 UI de
-  consentimento do pack. Fila de merges após R5+multiplataforma:
-  R3 backup/share, S1 followup, D23 phone, Ambitus, D29 atualizador,
-  editor P1/P2, GGB-03, capturas-editor/porte/pendentes, menus P2,
-  biblioteca, nº36.
+  R2-P2 (3 fixes commitados f423668/bacd177/9d6f220, resultado
+  f8a23ac, aguardando entrega/inspeção); capturas-followup (pares
+  R1 fim do dia, R11 noteCardSave, R8 imagem do histórico; sem flip
+  de caixa). Entregues e na fila de merge: attachChatPDF par visual
+  (910b82f, sub-item [~] linha 169 vira [x] só no merge com o par),
+  editor P1 recheck (b7a93d7 sobre 4798920), GGB-04 consentimento
+  UI (f9164ca+987cb01). Fila de merges após R3: S1 followup
+  (a37bdb2; tomar quadroOpenFromCourse da R9, não o stub),
+  attachChatPDF 910b82f, R2-P2, GGB-04 consentimento, D23 phone
+  (1512a2c), Ambitus (89ad6d1), D29 atualizador (5238c81), editor
+  P1 recheck/4798920, editor P2 (e5f1fae), R2 doc (a4a804e),
+  GGB-03 (c663c54), capturas-editor (3105601), capturas-porte
+  (c9eba61), capturas-pendentes (19debf7; divulgar incidente no
+  MARCO), menus P2 (6c8e383; depois tentar osascript nº35 uma vez),
+  biblioteca (0049be8), nº36 (943e2e0, só após menus P2).
