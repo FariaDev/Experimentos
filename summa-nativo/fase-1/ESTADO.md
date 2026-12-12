@@ -918,3 +918,20 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   `7a4a73d`. Multiplataforma e revisão geral entregues,
   mescladas (`f833de8`, `7a71f38`) e arquivadas pelo
   orquestrador; worktrees/branches delas removidos.
+- Fatia GeoGebra assentamento MESCLADA (commit `7836cad`, merge
+  `0542247`; só scripts de captura/prova, zero produto): espera
+  de assentamento estável antes do `ggbShot` nos dois scripts +
+  bounds 1100×700 dos dois lados; 2 sessões novas/lado × 2 temas
+  sem deriva (porte×porte 0 px; fiel×fiel 0 escuro / 6 px de
+  borda claro); par menu×menu produzido nos dois temas (fiel
+  4/4; causa provável temporização do script). Os dois itens
+  GeoGebra voltam a `[x]` no merge (commit `3ada5e6`) como
+  diferença de motor aceita, com a redação exata do Duet
+  (fileiras 3/4 do Álgebra e Entrada 1 pt abaixo no porte,
+  separadores fiel 372/470 × porte 370/468, por métrica de
+  fonte do motor). Contagem mecânica **42 `[x]` / 10 `[~]` /
+  0 `[ ]`**. Suíte do orquestrador verde: npm 357/357,
+  fidelidade 673, check 186, parity 3, proof ok, tear 200/200,
+  cargo 102/0/1, bundle .app 22,02 MiB/.dmg 10,19 MiB,
+  test:janela 10/10, atualizador 3/3. Thread arquivada;
+  worktree HD e branch removidos.
