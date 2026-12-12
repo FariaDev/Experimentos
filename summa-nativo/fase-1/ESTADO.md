@@ -1302,11 +1302,33 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   branco; HD worktree, registrada aqui) + as duas fatias
   acima + orquestrador = 4 no teto.
 - Fila de merge serializada (uma fatia, suíte completa,
-  cleanup, ESTADO, push, CI terminal, MARCO): R7 (`2a3e458`)
-  → exportChat (`9f24987`) → R6 (`47e31a9`) → R9 (`0db2392`)
+  cleanup, ESTADO, push, CI terminal, MARCO): exportChat
+  (`9f24987`) → R6 (`47e31a9`) → R9 (`0db2392`)
   → R8 (`e97a052`) → R8-followup (`3119245`) → R12 (`257347b`)
   → menus/conferir (`ce6b2e2`) → i18n P1 (`9a6e830`) → R16
   (`a44f03f`) → R3 (`9a78d2f`) → R12-followup (`a37bdb2`) →
   R4-nº2 (`5426b54`) → R4-nº6 (`d7a5310`) → R4-nº1 (`e2a99be`)
   → editor P1 (`4798920`) → editor P2 (`e5f1fae`) → GGB-03
-  (`c663c54`) → capturas-editor → menus P2 restantes.
+  (`c663c54`) → capturas-editor → menus P2 (`6c8e383`) →
+  biblioteca (a entregar).
+- Merge R7 (`2a3e458`) em `a2a607b` (conflito `casca.html`
+  resolvido `--ours` + regenerado; regex e `MODULOS_EMBUTIDOS`
+  do gerador com a união incl. `link-confirm-shim`). Suíte do
+  orquestrador na árvore mesclada toda verde: npm 441/441,
+  fidelidade 673, check, parity, proof (`ALL PROOFS CHECK`),
+  tear 200/200, cargo 117/0/1 (log completo em
+  `/tmp/r7-cargo.log`), bundle assinado, janela 10/10 em
+  56,0 s, atualizador 3/3. Limpeza pós-suíte feita (dist,
+  node_modules, saídas dos harnesses, `atualizador-teste-work`
+  apagado, schemas regenerados revertidos). Contagem mecânica
+  (`comum/contar-paridade.sh`): **43 `[x]` / 9 `[~]` / 0 `[ ]`**
+  (R7 não mudou caixas). MARCO da R7 sai no CI terminal.
+- menus/i18n P2 restantes entregues (`6c8e383`, código
+  `a371cb4`): P2-1/2/3/4/5/6/8/9/10/14 corrigidos e P2-13
+  executado (botões [cancelar, confirmar] pelo rótulo clicado);
+  npm 434/434, cargo 127/0/1. DECISÃOs do merge: nº 35 (prova
+  de runtime Enter/Esc do diálogo modal nativo não sai no
+  harness; `tauri-driver` sem macOS) e nº 36 (Alt Win/Linux
+  sem equivalente a `autoHideMenuBar`), visíveis sim, a
+  publicar no MARCO do merge — já publicadas no MARCO
+  multiplataforma como pendentes de julgamento.
