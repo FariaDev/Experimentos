@@ -140,6 +140,10 @@ arquivosDesk.set('tutor-sessoes.json', JSON.stringify({
 }));
 
 globalThis.window = globalThis;
+/* R5: sem idioma salvo, o boot virgem resolve do locale do sistema
+   (`navigator.language`); este teste supõe a UI em pt-BR, então fixa o
+   locale do harness antes de importar o shim-boot. */
+Object.defineProperty(globalThis, 'navigator', {value: {language: 'pt-BR', languages: ['pt-BR']}, configurable: true});
 globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
 globalThis.__TAURI_INTERNALS__ = {
   invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
