@@ -93,6 +93,9 @@ resto 58).
   rótulo (DECISÃO nº 33) com prova em cargo — o Enter/Esc em runtime
   segue sem prova (DECISÃO nº 35); Alt no Win/Linux não executado
   (DECISÃO nº 36). Nenhuma captura nova nesta fatia.
+  Repreparo 2 sobre `d6a2642` (`tauri/RESULTADO-B11-MENUS-P2-REPREP2.md`):
+  mesmos P2 transplantados, suíte verde na árvore mesclada; nenhuma
+  caixa mudou por esta nota.
 - [~] Geometria de janela do SO (B.9): posição/tamanho/restauração
   fiéis provados no macOS (semeado = aberto); decisão fina de
   monitor (interno/externo, sonda `CGDisplayIsBuiltin`) e overlay
