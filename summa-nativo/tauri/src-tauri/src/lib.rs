@@ -319,43 +319,72 @@ fn info_pdf(caminho: String) -> InfoPdf {
     InfoPdf { name: nome, path: caminho }
 }
 
+/// Rótulo da origem do "Abrir PDF…" no log (achado 8/P2): SEMPRE o
+/// diálogo — a costura de prova (`SUMMA_NATIVO_CASCA_ESCOLHA`, lida
+/// dentro do `casca_escolher`) só troca o seletor pelo caminho
+/// configurado. O PDF sintético configurado nunca responde sozinho:
+/// era o desvio que o devolvia sem o usuário ver diálogo algum.
+fn via_abertura_pdf(costura_ligada: bool) -> &'static str {
+    if costura_ligada {
+        "costura"
+    } else {
+        "dialogo-nativo"
+    }
+}
+
 #[tauri::command]
 async fn casca_abrir_pdf(app: tauri::AppHandle) -> Option<InfoPdf> {
     let costura = std::env::var("SUMMA_NATIVO_CASCA_ESCOLHA")
         .is_ok_and(|v| !v.trim().is_empty());
-    if costura {
-        eprintln!("[casca] abrir_pdf via=costura");
-        return match janela::casca_escolher(app, "pdf".into(), None, None).await {
-            Ok(escolha) => escolha.caminho.filter(|c| std::path::Path::new(c).is_file()).map(info_pdf),
-            Err(_) => None,
-        };
-    }
-    if let Some(caminho) = pdf_da_casca() {
-        if std::path::Path::new(&caminho).is_file() {
-            eprintln!("[casca] abrir_pdf via=sintetico-configurado");
-            return Some(info_pdf(caminho));
-        }
-    }
-    eprintln!("[casca] abrir_pdf via=dialogo-nativo");
+    eprintln!("[casca] abrir_pdf via={}", via_abertura_pdf(costura));
     match janela::casca_escolher(app, "pdf".into(), None, None).await {
-        Ok(escolha) => escolha.caminho.filter(|c| std::path::Path::new(c).is_file()).map(info_pdf),
+        Ok(escolha) => escolha
+            .caminho
+            .filter(|c| std::path::Path::new(c).is_file())
+            .map(info_pdf),
         Err(_) => None,
     }
 }
 
 /// Ajuste pessoal de numeração impressa por caminho (B.2), o
 /// `state.pdfPageOffsets` da Summa morando em `rotulos-pagina.json` na
-/// pasta isolada, com o mesmo teto do host (`|offset| <= 1_000_000`).
-fn caminho_rotulos() -> String {
-    format!("{}/rotulos-pagina.json", dir_casca())
+/// pasta isolada, com os mesmos tetos do host: `|offset| <= 1_000_000`
+/// e no máximo 2000 chaves (o `offsetLimit` do `pdf-host.cjs` fiel).
+/// Achado 9/P2: escrita atômica (`gravar_atomico`) e quarentena do
+/// arquivo corrompido no salvar — antes, corrupto virava mapa vazio e
+/// o próximo salvar apagava os ajustes sem cópia alguma.
+const ROTULOS_MAX_ENTRADAS: usize = 2000;
+
+fn caminho_rotulos_em(dir: &std::path::Path) -> std::path::PathBuf {
+    dir.join("rotulos-pagina.json")
 }
 
-fn mapa_rotulos() -> serde_json::Map<String, serde_json::Value> {
-    let texto = std::fs::read_to_string(caminho_rotulos()).unwrap_or_default();
-    serde_json::from_str::<serde_json::Value>(&texto)
-        .ok()
-        .and_then(|v| v.as_object().cloned())
-        .unwrap_or_default()
+/// Lê os rótulos guardados: `(mapa, corrompido)`. Ausente é vazio
+/// limpo; ilegível ou não-objeto é vazio MARCADO para o salvar
+/// quarentenar o arquivo antes de escrever por cima.
+fn mapa_rotulos_de(dir: &std::path::Path) -> (serde_json::Map<String, serde_json::Value>, bool) {
+    let texto = match std::fs::read_to_string(caminho_rotulos_em(dir)) {
+        Ok(texto) => texto,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return (serde_json::Map::new(), false),
+        Err(_) => return (serde_json::Map::new(), true),
+    };
+    match serde_json::from_str::<serde_json::Value>(&texto) {
+        Ok(serde_json::Value::Object(mapa)) => (mapa, false),
+        _ => (serde_json::Map::new(), true),
+    }
+}
+
+/// Move o arquivo corrompido para `rotulos-pagina.corrupt-<carimbo>.json`
+/// (o desenho do `backupCorrupt` fiel, com carimbo próprio do porte).
+/// Falha de renomear é engolida como no backup fiel: o salvar segue.
+fn quarentenar_rotulos_em(dir: &std::path::Path) -> Option<String> {
+    let carimbo = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let bak = dir.join(format!("rotulos-pagina.corrupt-{carimbo}.json"));
+    std::fs::rename(caminho_rotulos_em(dir), &bak).ok()?;
+    Some(bak.to_string_lossy().into_owned())
 }
 
 fn rotulos_validar_caminho(caminho: &str) -> Result<(), String> {
@@ -368,7 +397,8 @@ fn rotulos_validar_caminho(caminho: &str) -> Result<(), String> {
 }
 
 /// Aplica `(caminho, offset)` ao mapa: `None` apaga, `Some` grava depois de
-/// validar inteiro dentro do teto. Erro diz o recebido e o esperado.
+/// validar inteiro dentro do teto; chave NOVA no teto de entradas recusa
+/// (o `offsetLimit` fiel). Erro diz o recebido e o esperado.
 fn rotulos_aplicar(
     mapa: &mut serde_json::Map<String, serde_json::Value>,
     caminho: &str,
@@ -380,6 +410,12 @@ fn rotulos_aplicar(
             "casca_rotulos: recebido offset {valor} para {caminho:?}; esperado inteiro entre -1000000 e 1000000, ou null (automático)."
         )),
         Some(valor) => {
+            if !mapa.contains_key(caminho) && mapa.len() >= ROTULOS_MAX_ENTRADAS {
+                return Err(format!(
+                    "casca_rotulos: recebido caminho novo {caminho:?} com {} ajustes guardados; esperado no máximo {ROTULOS_MAX_ENTRADAS} chaves (o `offsetLimit` do host).",
+                    mapa.len()
+                ));
+            }
             mapa.insert(caminho.to_string(), serde_json::json!(valor));
             Ok(Some(valor))
         }
@@ -398,7 +434,8 @@ pub struct RotulosRegistro {
 #[tauri::command]
 fn casca_rotulos_get(caminho: String) -> Result<RotulosRegistro, String> {
     rotulos_validar_caminho(&caminho)?;
-    let mapa = mapa_rotulos();
+    let dir = std::path::PathBuf::from(dir_casca());
+    let (mapa, _corrompido) = mapa_rotulos_de(&dir);
     let offset = mapa
         .get(&caminho)
         .and_then(|v| v.as_i64())
@@ -408,11 +445,14 @@ fn casca_rotulos_get(caminho: String) -> Result<RotulosRegistro, String> {
 
 #[tauri::command]
 fn casca_rotulos_save(caminho: String, offset: Option<i64>) -> Result<RotulosRegistro, String> {
-    let mut mapa = mapa_rotulos();
+    let dir = std::path::PathBuf::from(dir_casca());
+    let (mut mapa, corrompido) = mapa_rotulos_de(&dir);
     let aplicado = rotulos_aplicar(&mut mapa, &caminho, offset)?;
+    if corrompido {
+        let _ = quarentenar_rotulos_em(&dir);
+    }
     let texto = serde_json::Value::Object(mapa).to_string();
-    std::fs::write(caminho_rotulos(), texto)
-        .map_err(|e| format!("casca_rotulos_save: escrita falhou: {e}"))?;
+    config::gravar_atomico(&caminho_rotulos_em(&dir), texto.as_bytes())?;
     Ok(RotulosRegistro { offset: aplicado })
 }
 
@@ -1396,6 +1436,7 @@ pub fn run() {
             estudo::casca_curso_notas_gravar,
             estudo::casca_curso_notas_criar,
             estudo::casca_curso_revelar,
+            estudo::casca_curso_pasta_abrir,
             estudo::casca_curso_obsidian,
             estudo::casca_curso_abrir_obsidian,
             estudo::casca_atividade_doc_gravar,
@@ -1458,8 +1499,22 @@ pub fn run() {
 }
 
 #[cfg(test)]
+mod test_abrir_pdf {
+    use super::via_abertura_pdf;
+
+    #[test]
+    fn origem_eh_sempre_dialogo() {
+        assert_eq!(via_abertura_pdf(false), "dialogo-nativo");
+        assert_eq!(via_abertura_pdf(true), "costura");
+    }
+}
+
+#[cfg(test)]
 mod test_rotulos {
-    use super::rotulos_aplicar;
+    use super::{
+        caminho_rotulos_em, mapa_rotulos_de, quarentenar_rotulos_em, rotulos_aplicar,
+        ROTULOS_MAX_ENTRADAS,
+    };
 
     #[test]
     fn grava_apaga_e_recusa_com_o_teto_da_summa() {
@@ -1472,6 +1527,49 @@ mod test_rotulos {
         assert!(erro.contains("1000001") && erro.contains("1000000"), "erro: {erro}");
         let erro = rotulos_aplicar(&mut mapa, "/tmp/a.txt", Some(1)).unwrap_err();
         assert!(erro.contains("/tmp/a.txt"), "erro: {erro}");
+    }
+
+    fn dir_rotulos_teste(rotulo: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "summa-rotulos-{rotulo}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn chave_nova_no_teto_de_2000_recusa_atualizar_e_apagar_passa() {
+        let mut mapa = serde_json::Map::new();
+        for i in 0..ROTULOS_MAX_ENTRADAS {
+            mapa.insert(format!("/tmp/{i}.pdf"), serde_json::json!(i as i64));
+        }
+        let erro = rotulos_aplicar(&mut mapa, "/tmp/nova.pdf", Some(1)).unwrap_err();
+        assert!(erro.contains("2000"), "erro: {erro}");
+        assert_eq!(rotulos_aplicar(&mut mapa, "/tmp/0.pdf", Some(7)), Ok(Some(7)));
+        assert_eq!(rotulos_aplicar(&mut mapa, "/tmp/0.pdf", None), Ok(None));
+        assert_eq!(rotulos_aplicar(&mut mapa, "/tmp/nova.pdf", Some(1)), Ok(Some(1)));
+    }
+
+    #[test]
+    fn corrompido_le_vazio_marcado_e_quarentena_preserva_o_arquivo() {
+        let dir = dir_rotulos_teste("corrupto");
+        assert_eq!(mapa_rotulos_de(&dir), (serde_json::Map::new(), false));
+        std::fs::write(caminho_rotulos_em(&dir), "{lixo").unwrap();
+        let (mapa, corrupto) = mapa_rotulos_de(&dir);
+        assert!(corrupto && mapa.is_empty());
+        let bak = quarentenar_rotulos_em(&dir).expect("quarentena renomeia");
+        assert!(bak.contains("rotulos-pagina.corrupt-"), "bak: {bak}");
+        assert!(std::path::Path::new(&bak).exists());
+        assert!(!caminho_rotulos_em(&dir).exists());
+        std::fs::write(caminho_rotulos_em(&dir), "[1,2]").unwrap();
+        assert!(mapa_rotulos_de(&dir).1);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 

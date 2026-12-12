@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 const comandos = [];
 const rotulos = new Map();
 const PDF = '/tmp/casca-teste-b2/sintetico-1000.pdf';
+const ESCOLHIDO = '/tmp/casca-teste-b2/escolhido-no-dialogo.pdf';
 globalThis.window = globalThis;
 globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
 globalThis.__TAURI_INTERNALS__ = {
@@ -17,7 +18,7 @@ globalThis.__TAURI_INTERNALS__ = {
     comandos.push([comando, args]);
     if (comando === 'casca_config') return {dir: '/tmp/casca-teste-b2', estadoJson: null, pdf: PDF, medir: true};
     if (comando === 'ler_pdf') return Buffer.from('%PDF-fake-bytes').toString('base64');
-    if (comando === 'casca_abrir_pdf') return {name: 'sintetico-1000.pdf', path: PDF};
+    if (comando === 'casca_abrir_pdf') return {name: 'escolhido-no-dialogo.pdf', path: ESCOLHIDO};
     if (comando === 'casca_rotulos_get') return {offset: rotulos.get(args.caminho) ?? null};
     if (comando === 'casca_rotulos_save') {
       if (args.offset === null) rotulos.delete(args.caminho);
@@ -48,8 +49,10 @@ test('readPDF decodifica o base64 do ler_pdf em Uint8Array', async () => {
   assert.ok(globalThis.window.__deskChamadasBoot.some((l) => l.includes('REAL desk.readPDF')));
 });
 
-test('openPDF devolve o sintético configurado no formato do open-pdf da Summa', async () => {
-  assert.deepEqual(await desk.openPDF(), {name: 'sintetico-1000.pdf', path: PDF});
+test('openPDF devolve a escolha do diálogo (nunca o sintético configurado) e a concede', async () => {
+  assert.deepEqual(await desk.openPDF(), {name: 'escolhido-no-dialogo.pdf', path: ESCOLHIDO});
+  const bytes = await desk.readPDF(ESCOLHIDO);
+  assert.equal(new TextDecoder().decode(bytes), '%PDF-fake-bytes');
 });
 
 test('pdfPageLabelsGet/Save fazem roundtrip pelo comando de rótulos', async () => {

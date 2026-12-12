@@ -87,6 +87,20 @@ fn dir_casca() -> PathBuf {
 /// Lê um arquivo JSON do estudo; ausente vira `None` (a semente do shim decide).
 pub fn ler_estudo(dir: &Path, nome: &str) -> Result<Option<String>, String> {
     let caminho = caminho_estudo(dir, nome)?;
+    /* Loja de anotações por link simbólico conta como corrompida na
+       leitura fiel (`readStore`: symlink → corrupt): recusar aqui dá o
+       mesmo desfecho no shim (quarentena + lista vazia), sem seguir o
+       link. Só `pdf-notes.json` — os demais arquivos não têm a regra
+       (achado 16/P2). */
+    if nome == "pdf-notes.json" {
+        if let Ok(meta) = std::fs::symlink_metadata(&caminho) {
+            if meta.file_type().is_symlink() {
+                return Err(format!(
+                    "casca_estudo_ler: {nome} é um link simbólico; esperado arquivo regular (a leitura fiel conta link como corrupção)."
+                ));
+            }
+        }
+    }
     match std::fs::read(&caminho) {
         Ok(bytes) => {
             if bytes.len() > MAX_ESTUDO_BYTES {
@@ -657,6 +671,45 @@ pub fn casca_curso_revelar(rel: String) -> Result<(), String> {
         .arg(&caminho)
         .status()
         .map_err(|e| format!("casca_curso_revelar: abrir o Finder falhou: {e}"))?;
+    Ok(())
+}
+
+/// Valida a pasta da matéria para o reveal (achado 12/P2): string não
+/// vazia (após trim) e diretório existente. Erro nomeia o recebido e
+/// o esperado, no estilo da casa.
+pub fn pasta_abrir_validar(pasta: &str) -> Result<String, String> {
+    let limpo = pasta.trim();
+    if limpo.is_empty() {
+        return Err(format!(
+            "casca_curso_pasta_abrir: recebido pasta {pasta:?}; esperado caminho da pasta da matéria (string não vazia)."
+        ));
+    }
+    if !Path::new(limpo).is_dir() {
+        return Err(format!(
+            "casca_curso_pasta_abrir: recebido pasta {pasta:?}; esperado pasta existente."
+        ));
+    }
+    Ok(limpo.to_string())
+}
+
+/// Abre a pasta da matéria no gerenciador (`/usr/bin/open`), como o
+/// `shell.openPath` do `course-reveal-folder` fiel (pdf-host.cjs).
+#[tauri::command]
+pub fn casca_curso_pasta_abrir(pasta: String) -> Result<(), String> {
+    let pasta = pasta_abrir_validar(&pasta)?;
+    let status = std::process::Command::new("/usr/bin/open")
+        .arg(&pasta)
+        .status()
+        .map_err(|e| {
+            format!(
+                "casca_curso_pasta_abrir: abrir {pasta:?} falhou: {e}; esperado abrir a pasta no gerenciador."
+            )
+        })?;
+    if !status.success() {
+        return Err(format!(
+            "casca_curso_pasta_abrir: abrir {pasta:?} saiu com {status}; esperado sucesso do /usr/bin/open."
+        ));
+    }
     Ok(())
 }
 
@@ -1294,6 +1347,39 @@ mod testes {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn pdf_notes_por_link_recusa_outros_arquivos_nao() {
+        let dir = dir_teste("symlinkloja");
+        let pasta_estudo = dir.join("estudo");
+        std::fs::create_dir_all(&pasta_estudo).unwrap();
+        let alvo = pasta_estudo.join("alvo.json");
+        std::fs::write(&alvo, "{}").unwrap();
+        std::os::unix::fs::symlink(&alvo, pasta_estudo.join("pdf-notes.json")).unwrap();
+        let erro = ler_estudo(&dir, "pdf-notes.json").unwrap_err();
+        assert!(erro.contains("link simbólico"), "erro: {erro}");
+        std::os::unix::fs::symlink(&alvo, pasta_estudo.join("review.json")).unwrap();
+        assert_eq!(ler_estudo(&dir, "review.json").unwrap(), Some("{}".to_string()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn pasta_abrir_validar_recusas_nomeadas() {
+        let dir = dir_teste("pastaabrir");
+        assert_eq!(
+            pasta_abrir_validar(dir.to_str().unwrap()),
+            Ok(dir.to_string_lossy().into_owned())
+        );
+        let arquivo = dir.join("x.pdf");
+        std::fs::write(&arquivo, "x").unwrap();
+        let erro_arquivo = pasta_abrir_validar(arquivo.to_str().unwrap()).unwrap_err();
+        assert!(erro_arquivo.contains("pasta existente"), "erro: {erro_arquivo}");
+        let erro_ausente = pasta_abrir_validar("/nao/existe/na-maquina").unwrap_err();
+        assert!(erro_ausente.contains("/nao/existe/na-maquina"), "erro: {erro_ausente}");
+        let erro_vazia = pasta_abrir_validar("  ").unwrap_err();
+        assert!(erro_vazia.contains("não vazia"), "erro: {erro_vazia}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
