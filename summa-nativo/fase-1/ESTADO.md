@@ -1616,6 +1616,15 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   fila de merge após capturas-editor. A sonda dela
   tem guarda sintética própria anterior à guarda
   obrigatória; conferir no merge.
+- Correção Windows do CI do isolamento (run
+  48965249187, job windows failure): o teste do
+  `ambienteIsolado` não pinava a plataforma e no
+  runner do Windows o default é win32, que redireciona
+  APPDATA — assert `!'APPDATA'` falhava só lá
+  (# fail 1 no job windows, log arquivado).
+  Fix no teste (`plataforma: 'linux'` pinada no bloco
+  POSIX; módulo é correto), 7/7 local; novo run de
+  CI após o push é o citado no MARCO do isolamento.
 - Fila de merge atualizada: isolamento (feita) →
   R8-followup → R12 → menus/conferir → i18n P1 →
   R16 → R3 → R12-followup → R4-nº2 → R4-nº6 →

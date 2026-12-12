@@ -60,6 +60,7 @@ test('ambienteIsolado força HOME/TMPDIR, tira RUN_AS_NODE e dá CASCA_DIR padr�
   const ambiente = ambienteIsolado(iso, {
     HOME: '/home/real', TMPDIR: '/tmp/real', SUMMA_NATIVO_TEMA: 'claro',
   }, {
+    plataforma: 'linux',
     ambienteBase: {PATH: '/usr/bin', HOME: '/home/real', ELECTRON_RUN_AS_NODE: '1'},
   });
   assert.equal(ambiente.HOME, '/tmp/base/home');
