@@ -11,32 +11,100 @@
 use serde::Serialize;
 use serde_json::Value;
 use std::cmp::Ordering;
-use std::path::Path;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Teto do `config.json`/`bookmarks.json` gravados pelo shim (1 MB).
 const MAX_JSON_BYTES: usize = 1_000_000;
 /// Teto de arquivos visitados ao varrer a pasta de uma matéria.
 const MAX_VARREDURA: usize = 20_000;
 
-/// Grava `bytes` em `caminho` por arquivo temporário + rename (atômico no
-/// mesmo volume), como o `writeFileAtomic` da 1.5.3.
+/// Contador dos temporários únicos de `gravar_atomico`: com pid e relógio
+/// compõem o sufixo único do `atomicWrite` fiel (`json-file.cjs:42`) — nome
+/// de temporário fixo colide quando duas gravações se cruzam.
+static TEMPORARIO_CONTADOR: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(0);
+
+/// Grava `bytes` em `caminho` por temporário vizinho único + rename
+/// (atômico no mesmo volume), como o `atomicWrite` da 1.5.3
+/// (`json-file.cjs:38`): cria a pasta pai, descarrega o temporário
+/// (escrita + fsync) e renomeia; quem lê o destino nunca vê o arquivo
+/// pela metade. Falha no meio limpa o temporário e preserva o destino.
 pub fn gravar_atomico(caminho: &Path, bytes: &[u8]) -> Result<(), String> {
-    let temporario = caminho.with_extension("tmp-b6");
-    std::fs::write(&temporario, bytes).map_err(|e| {
+    if let Some(pai) = caminho.parent() {
+        if !pai.as_os_str().is_empty() {
+            std::fs::create_dir_all(pai).map_err(|e| {
+                format!(
+                    "gravar_atomico: recebido caminho {:?}; esperado criar a pasta pai {:?}: {e}",
+                    caminho.display(),
+                    pai.display()
+                )
+            })?;
+        }
+    }
+    let numero = TEMPORARIO_CONTADOR.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let temporario = PathBuf::from(format!(
+        "{}.tmp-{}-{nanos}-{numero}",
+        caminho.display(),
+        std::process::id()
+    ));
+    let resultado = gravar_temporario(&temporario, caminho, bytes);
+    if resultado.is_err() {
+        let _ = std::fs::remove_file(&temporario);
+    }
+    resultado
+}
+
+/// O miolo de `gravar_atomico`: escreve o temporário vizinho, descarrega e
+/// renomeia por cima do destino, descarregando a pasta em seguida (onde a
+/// plataforma permite — o `fsyncDirBestEffort` fiel).
+fn gravar_temporario(temporario: &Path, caminho: &Path, bytes: &[u8]) -> Result<(), String> {
+    let mut arquivo = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(temporario)
+        .map_err(|e| {
+            format!(
+                "gravar_atomico: recebido caminho {:?} ({} bytes); esperado criar temporário {:?}: {e}",
+                caminho.display(),
+                bytes.len(),
+                temporario.display()
+            )
+        })?;
+    arquivo.write_all(bytes).map_err(|e| {
         format!(
-            "gravar_atomico: recebido caminho {:?} ({} bytes); esperado escrita aceita em {:?}: {e}",
+            "gravar_atomico: recebido caminho {:?} ({} bytes); esperado gravar em {:?}: {e}",
             caminho.display(),
             bytes.len(),
             temporario.display()
         )
     })?;
-    std::fs::rename(&temporario, caminho).map_err(|e| {
+    arquivo.sync_all().map_err(|e| {
+        format!(
+            "gravar_atomico: recebido caminho {:?}; esperado sincronizar {:?}: {e}",
+            caminho.display(),
+            temporario.display()
+        )
+    })?;
+    drop(arquivo);
+    std::fs::rename(temporario, caminho).map_err(|e| {
         format!(
             "gravar_atomico: recebido temporário {:?}; esperado rename para {:?}: {e}",
             temporario.display(),
             caminho.display()
         )
-    })
+    })?;
+    if let Some(pai) = caminho.parent() {
+        if let Ok(pasta) = std::fs::File::open(pai) {
+            let _ = pasta.sync_all();
+        }
+    }
+    Ok(())
 }
 
 /// Lê um JSON de objeto de `caminho`; ausente ou inválido vale `None`.
@@ -408,4 +476,99 @@ pub fn opencode_no_caminho() -> String {
 #[tauri::command]
 pub fn casca_opencode_detectado() -> String {
     opencode_no_caminho()
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering as AtomicOrdering};
+
+    fn dir_temporario(rotulo: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "summa-atomico-{rotulo}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn sobras_temporarias(dir: &Path) -> Vec<String> {
+        std::fs::read_dir(dir)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|nome| nome.contains(".tmp-"))
+            .collect()
+    }
+
+    #[test]
+    fn gravar_atomico_publica_sem_leitura_rasgada_sob_concorrencia() {
+        // Dois escritores no mesmo arquivo (o estado da casca: save do
+        // renderer × mini) nunca deixam quem lê ver o arquivo pela metade:
+        // toda leitura é um payload inteiro ou o outro (R2-15).
+        let dir = dir_temporario("corrida");
+        let alvo = dir.join("estado.json");
+        let payload_a = format!("{{\"v\":\"a\",\"blob\":\"{}\"}}", "a".repeat(300_000));
+        let payload_b = format!("{{\"v\":\"b\",\"blob\":\"{}\"}}", "b".repeat(300_000));
+        gravar_atomico(&alvo, payload_a.as_bytes()).unwrap();
+        let parar = AtomicBool::new(false);
+        let leituras = AtomicUsize::new(0);
+        std::thread::scope(|escopo| {
+            let leitor = escopo.spawn(|| {
+                while !parar.load(AtomicOrdering::Relaxed) {
+                    let texto = std::fs::read_to_string(&alvo).expect("estado legível");
+                    assert!(
+                        texto == payload_a || texto == payload_b,
+                        "leitura rasgada: {} bytes vistos",
+                        texto.len()
+                    );
+                    leituras.fetch_add(1, AtomicOrdering::Relaxed);
+                    std::thread::yield_now();
+                }
+            });
+            let escritor_a = escopo.spawn(|| {
+                for _ in 0..40 {
+                    gravar_atomico(&alvo, payload_a.as_bytes()).expect("escrita A");
+                }
+            });
+            let escritor_b = escopo.spawn(|| {
+                for _ in 0..40 {
+                    gravar_atomico(&alvo, payload_b.as_bytes()).expect("escrita B");
+                }
+            });
+            let fim_a = escritor_a.join();
+            let fim_b = escritor_b.join();
+            parar.store(true, AtomicOrdering::Relaxed);
+            leitor.join().unwrap();
+            if let Err(erro) = fim_a {
+                std::panic::resume_unwind(erro);
+            }
+            if let Err(erro) = fim_b {
+                std::panic::resume_unwind(erro);
+            }
+        });
+        assert!(leituras.load(AtomicOrdering::Relaxed) > 0, "leitor observou escritas");
+        let ultimo = std::fs::read_to_string(&alvo).unwrap();
+        assert!(ultimo == payload_a || ultimo == payload_b, "conteúdo final inteiro");
+        assert!(sobras_temporarias(&dir).is_empty(), "sem temporário sobrando");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn gravar_atomico_rename_falhando_preserva_destino_e_limpa_temporario() {
+        // Rename impossível (destino é pasta): erro nomeado, destino intacto
+        // e nenhum temporário órfão ao lado (o regime do atomicWrite fiel).
+        let dir = dir_temporario("rename");
+        let destino = dir.join("estado.json");
+        std::fs::create_dir(&destino).unwrap();
+        let erro = gravar_atomico(&destino, b"{\"tema\":\"x\"}").unwrap_err();
+        assert!(erro.contains("rename"), "{erro}");
+        assert!(destino.is_dir(), "destino preservado");
+        assert!(sobras_temporarias(&dir).is_empty(), "temporário limpo após a falha");
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }
