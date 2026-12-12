@@ -656,6 +656,17 @@ resto 58).
   fiel). Retry único da API, plist binário e dedup de GETs viraram
   DECISÃOs R1–R3 do recheck. Suíte 476/476, fidelidade 673, cargo 132+1.
   Endpoint/chave/default-on seguem com o Lucas (D29.7).
+- Nota 2026-12-12 (decisões do recheck D29 — `RESULTADO-B11-D29-DECISOES.md`;
+  caixa segue `[~]`, nenhum flip): R1/R2/R3 implementadas com teste nomeado
+  vermelho→verde — retry único da reserva da API (408/429/502/503/504,
+  `Retry-After` em segundos e data HTTP, teto de 3 s, espelho do
+  `defaultFetchJson` fiel), plist binário aceito ao ler o `Info.plist` do
+  bundle (a fiel aceita via PlistBuddy/plutil, provado em fixture lida pelas
+  duas ferramentas reais; leitor `bplist00` próprio, XML intacto) e dedup do
+  GET da API em voo no coletor (espelho do `sharedFetchJson` fiel). Suíte
+  477/477, fidelidade 673, cargo 139+1. Endpoint/chave/default-on seguem com
+  o Lucas (D29.7) e o par visual do Sobre é da verificação — por isso o item
+  fica `[~]`.
 
 ## Decisões de diferença (preencher ao usar)
 

@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import {
   alvoXournalComponente,
   coletarComponentes,
+  criarComponentesAtualizador,
   ehVersaoMaisNovaComponente,
   estadoLinhaComponente,
   parseVersaoComponente,
@@ -348,6 +349,71 @@ test('D29: utilitários fiéis — versão, alvo, comparação estrita, redirect
   assert.equal(tagDaUltimaPaginaXournal('https://github.com/outro/xournalpp/releases/tag/v1.2.7'), '');
   assert.deepEqual(estadoLinhaComponente({version: '1.0.0'}, {latest: '', offline: true}), {$: 'CompOffline'});
   assert.deepEqual(estadoLinhaComponente({}, {}), {$: 'CompUnknown'});
+});
+
+/**
+ * O invoke dos comandos `casca_*` com a API em voo: a página falha na hora
+ * (força a reserva) e o JSON só responde quando o teste libera — dois
+ * pedidos concorrentes abrem dois GETs ou dividem um, como no
+ * `sharedFetchJson` fiel (`desk/updater-check.cjs:149-155`).
+ */
+function criarInvocadorGetsConcorrentesFalso() {
+  const chamadas = {pagina: 0, json: 0};
+  /** @type {Array<(corpo: string) => void>} */
+  const pendentes = [];
+  const invoke = async (/** @type {string} */ comando) => {
+    if (comando === 'casca_opencode_fatos') return {encontrado: false, versao: ''};
+    if (comando === 'casca_xournal_versao') return 'xournalpp 1.2.0';
+    if (comando === 'casca_xournal_ultima_pagina') {
+      chamadas.pagina += 1;
+      throw new Error('página fora de mentira');
+    }
+    if (comando === 'casca_xournal_ultima_json') {
+      chamadas.json += 1;
+      return new Promise((resolve) => { pendentes.push(resolve); });
+    }
+    throw new Error(`comando inesperado no fake: ${comando}`);
+  };
+  return {
+    invoke,
+    chamadas,
+    /** Libera todos os GETs da API em voo com o mesmo corpo. @param {string} corpo */
+    liberarJson(corpo) { pendentes.splice(0).forEach((resolve) => resolve(corpo)); },
+  };
+}
+
+/** Os fatos do boot falsos para a fábrica do coletor: bundle sem Node, alvo padrão. */
+function criarFatosComponentesFalso() {
+  return async () => ({
+    idioma: 'pt-BR', config: {xournalPath: '/Applications/Xournal++.app'},
+    cache: {}, gravarUltima: () => {}, systemNode: false, platform: 'darwin', testMode: false,
+  });
+}
+
+test('D29: GETs concorrentes da API dividem uma única resposta no coletor (dedup fiel)', async () => {
+  const invocador = criarInvocadorGetsConcorrentesFalso();
+  const {components} = criarComponentesAtualizador({
+    invoke: invocador.invoke, registrarReal: () => {}, fatos: criarFatosComponentesFalso(),
+  });
+  const primeiro = components({manual: true});
+  const segundo = components({manual: true});
+  /* Dá tempo aos dois pedidos de caírem na reserva da API (a página já falhou). */
+  for (let i = 0; i < 30; i += 1) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(invocador.chamadas.json, 1, 'dois cliques rápidos dividem um único GET da API');
+  invocador.liberarJson('{"tag_name":"v1.2.7"}');
+  const [pedidoUm, pedidoDois] = await Promise.all([primeiro, segundo]);
+  for (const pedido of [pedidoUm, pedidoDois]) {
+    const xournal = pedido.rows.find((r) => r.id === 'xournal');
+    assert.equal(xournal?.latest, '1.2.7');
+    assert.equal(xournal?.state, 'outdated');
+  }
+  /* Assentada a resposta, o mapa em voo limpa (o `finally` fiel): o clique
+     seguinte busca de novo. */
+  const terceiro = components({manual: true});
+  for (let i = 0; i < 30; i += 1) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(invocador.chamadas.json, 2);
+  invocador.liberarJson('{"tag_name":"v1.2.7"}');
+  await terceiro;
 });
 
 /* ---- O caminho real: shim-boot inteiro sobre o invoke falso nomeado ---- */

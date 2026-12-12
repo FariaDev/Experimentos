@@ -285,6 +285,20 @@ export async function coletarComponentes(deps) {
  * @returns {{components: (payload?: {manual?: boolean}) => Promise<{rows: LinhaComponente[]}>}}
  */
 export function criarComponentesAtualizador(deps) {
+  /* Dedup em voo do GET da reserva da API (o `sharedFetchJson` fiel,
+     `desk/updater-check.cjs:149-155`): dois pedidos simultâneos dividem uma
+     única resposta; assentada, o mapa limpa no `finally`, como lá. A URL
+     mora no comando Rust; esta costura é a única consulta JSON do coletor,
+     então um único voo basta. @type {Promise<string> | null} */
+  let jsonEmVoo = null;
+  /** @returns {Promise<string>} */
+  const buscarJsonCompartilhado = () => {
+    if (!jsonEmVoo) {
+      jsonEmVoo = (async () => String(await deps.invoke('casca_xournal_ultima_json') || ''))()
+        .finally(() => { jsonEmVoo = null; });
+    }
+    return jsonEmVoo;
+  };
   async function components(payload) {
     const manual = !!payload?.manual;
     const fatos = await deps.fatos();
@@ -299,7 +313,7 @@ export function criarComponentesAtualizador(deps) {
       opencodeVersion: String(opencode.versao || ''), opencodeFound: opencode.encontrado === true,
       lerVersaoXournal: async (alvo) => String(await deps.invoke('casca_xournal_versao', {alvo}) || ''),
       buscarLocalizacaoUltima: async () => String(await deps.invoke('casca_xournal_ultima_pagina') || ''),
-      buscarJsonUltima: async () => String(await deps.invoke('casca_xournal_ultima_json') || ''),
+      buscarJsonUltima: buscarJsonCompartilhado,
       gravarUltima: fatos.gravarUltima,
     });
     deps.registrarReal('components', `manual=${manual} linhas=${resultado.rows.map((r) => `${r.id}:${r.state}`).join(',')}`);
