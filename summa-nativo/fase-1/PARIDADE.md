@@ -201,7 +201,7 @@ resto 58).
 ## GeoGebra (parte GeoGebra)
 
 - [x] Fatia: Suíte web no WKWebView (iframe) nos dois temas.
-- [x] Quadro real da casca com os mesmos comandos e atalhos. Comandos
+- [~] Quadro real da casca com os mesmos comandos e atalhos. Comandos
   provados na B.4 (aba, construir A/B/reta pela API, snapshot, restore);
   B.8 pôs o produtor do `onGgbOpen` (tutor abre o GeoGebra pela ponte,
   `ggbTutorRun`); atalhos de menu (`CmdOrCtrl+Shift+G`,
@@ -228,17 +228,27 @@ resto 58).
   pixels diferentes do export, mostrar os testes da semântica
   placeWindow e um par de abertura padrão sem bounds salvos — estão
   na fatia de evidências em curso.
-  Fechado (fatia GeoGebra entre sessões): **diferença de motor
-  aceita** pelo critério do Lucas (2026-12-15 23:10 BRT) — entre
+  Par a 1191×763 **aceito como diferença de motor** (revisão do
+  Duet sobre a fatia GeoGebra entre sessões, 2026-12-15): entre
   sessões novas, fiel×fiel 0,000% e porte×porte 0,000% nos dois
-  temas; fiel×porte 2,972% nos exports 1600×1294 a 1191×763, com
-  heatmap (`capturas-prova-janela/diff-sessoes-153-tauri-{claro,
-  escuro}.png`) mostrando os diferentes só em bordas de
-  glifo/traços (84,4% a raio 2 com borda nos dois lados; 0 pixels
-  fortes em fundo), caixas do Álgebra coincidentes a ≤2 px (1 pt)
-  e mesmas quebras/textos dos dois lados e temas
-  (`tauri/RESULTADO-B11-GEOGEBRA-SESSOES.md`).
-- [x] PB offline `mesa-ggb://` e snapshot/figuras (mesmo regime da 1.5.3).
+  temas; fiel×porte 2,972% nos exports 1600×1294, com heatmap
+  (`capturas-prova-janela/diff-sessoes-153-tauri-{claro,
+  escuro}.png`) mostrando os diferentes em bordas de glifo/traços
+  (84,4% a raio 2 com borda nos dois lados; 0 pixels fortes em
+  fundo) e as mesmas quebras/textos dos dois lados e temas. **O
+  que de fato existe:** as fileiras 3 e 4 do Álgebra (e a linha
+  Entrada) descem 1 pt no porte (separadores em 372/470 px na
+  fiel × 370/468 px no porte) por métrica de fonte do motor — não
+  é "sem deslocamento de layout" (`tauri/RESULTADO-B11-
+  GEOGEBRA-SESSOES.md`). O item segue `[~]` por dois motivos com
+  dono (fatia GeoGebra assentamento, em curso): (a) o par antigo
+  a 1100×700 teve deriva de fileira até +42 px — aplicar a espera
+  de assentamento estável antes do `ggbShot` nos dois scripts de
+  captura e refazer 2 sessões por lado a 1100×700 nos dois temas;
+  se a deriva reaparecer só no porte, é defeito de produto com
+  dono; (b) o gesto de menu da fiel falhou em 2 de 4 corridas —
+  falta o par menu×menu, ou provar que a falha é do script.
+- [~] PB offline `mesa-ggb://` e snapshot/figuras (mesmo regime da 1.5.3).
   Offline e snapshot provados na B.4 nos dois modos; figuras via
   `ggbShot` provadas em WKWebView real dos dois lados na B.11 fatia 14
   (imagem da figura A/B/reta medida dentro do WKWebView no porte e
@@ -272,10 +282,13 @@ resto 58).
   (8,2–8,4%). Regeneração entre sessões novas não refeita — o item
   segue `[~]` e B8#9 idem, sem marca nova nesta fatia; dono:
   orquestrador/fatia GeoGebra decide com o par entre sessões.
-  Fechado com o item acima (mesma prova): vista inteira exportada
-  igual nos dois lados (fatia janela) e o resíduo fiel×porte é só
-  rasterização de motor pelo critério do Lucas (2026-12-15
-  23:10 BRT); ver `tauri/RESULTADO-B11-GEOGEBRA-SESSOES.md`.
+  Par a 1191×763 aceito como diferença de motor nos termos do
+  item acima (fileiras 3/4 do Álgebra e Entrada 1 pt abaixo no
+  porte por métrica de fonte do motor; vista inteira exportada
+  igual nos dois lados desde a fatia janela). Segue `[~]` pelos
+  mesmos dois motivos do item acima (par antigo a 1100×700 com
+  espera de assentamento; par menu×menu), dono: fatia GeoGebra
+  assentamento em curso.
 
 ## Conferir (parte Conferir)
 
@@ -558,10 +571,12 @@ Para o Lucas levar à Summa; no porte o comportamento fiel vale já.
   deriva real de altura de fileira do Álgebra (até 42 px) entre
   fiel e porte, atribuída a timing de assentamento do applet; não
   reproduzida em 8 cargas novas a 1191×763 (regeneração
-  byte-idêntica dentro de cada lado). Proposta para depois, nos
-  scripts de captura dos dois lados: esperar um marco de
-  assentamento estável antes do `ggbShot`. Se a deriva recorrer,
-  a aceitação de diferença de motor dos itens GeoGebra é revista.
+  byte-idêntica dentro de cada lado). Correção aplicada na fatia
+  GeoGebra assentamento (em curso, ordem do Duet): espera de
+  assentamento estável antes do `ggbShot` nos dois scripts de
+  captura e duas sessões novas por lado a 1100×700 nos dois
+  temas. Até essa prova, os itens GeoGebra seguem `[~]`; se a
+  deriva reaparecer só no porte, é defeito de produto com dono.
 
 ## Lacunas de verificação (não são diferenças; precisam de prova)
 
@@ -629,10 +644,11 @@ Livre virou funcional no porte, mas o nº 3 segue `[~]` (par de
 tamanhos diferentes e cabeçalho do tutor divergente, ver o item) e
 ganhou o sub-item `[~]` de material gerado/promoção (D2/D3) —
 **48 `[x]`, 17 `[~]`, 0 `[ ]`**. Atualização fatia curta: nº3
-espaços livres `[x]` → **49 `[x]`, 16 `[~]`, 0 `[ ]`** (contagem
-por item). Atualização GeoGebra entre sessões: os dois itens
-GeoGebra `[x]` pela diferença de motor aceita → **51 `[x]`,
-14 `[~]`, 0 `[ ]`**. Contagem por
+espaços livres `[x]` → **49 `[x]`, 16 `[~]`, 0 `[ ]`**.
+Atualização GeoGebra entre sessões: o par a 1191×763 foi aceito
+como diferença de motor, mas os dois itens GeoGebra seguem `[~]`
+(1100×700 com assentamento + par de menu; ver itens) →
+contagem inalterada **49 `[x]`, 16 `[~]`, 0 `[ ]`**. Contagem por
 checkboxes das seções de área mais os
 sub-itens nomeados desta seção, cada item uma vez, atribuído à parte
 de origem (o sidechat conta uma só vez, na B.11). B8#9 e o sidechat voltaram a `[~]`
