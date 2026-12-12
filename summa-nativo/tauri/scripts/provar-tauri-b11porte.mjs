@@ -2,7 +2,8 @@
 /* B.11 capturas porte — lado Tauri (WKWebView real): pares mesmo
    tamanho (bounds 1191×763 lógicos = 2382×1526 px @2x; janela mini
    360×480 lógicos = 720×960 px) nos dois temas, na base com o
-   exportChat (9f24987) e a R6 (47e31a9) mesclados. Adaptado do
+   exportChat (9f24987), a R6 (47e31a9) e a R9 (b471c21) mesclados.
+   Adaptado do
    script da fatia irmã `provar-tauri-b11pend.mjs` (branch
    t3/summa-tauri-b11-capturas), sem cherry-pick.
    Frentes: export (sonda exportpend: item real do ⋯; diálogo nativo
@@ -10,7 +11,8 @@
    no botão Salvar por gesto — frações calibradas na foto fiel,
    sobrescrevíveis por SUMMA_B11PORTE_SAVE_RX/_RY; reserva Return),
    mini (sonda minipend: item real do ⋯ liga, botão voltar desliga
-   depois da foto externa).
+   depois da foto externa), quadro (sonda quadropend: peça sintética
+   pela rota piece-publish, aberta na aba do quadro da Livre).
    Guarda dura de isolamento (incidente da fatia irmã): a semente é
    conferida em disco antes do spawn e as sondas abortam sem clicar
    se "Estudo (B.1)" não estiver visível na mesa; o script aborta sem
@@ -20,7 +22,7 @@
    Reserva sem painel: SUMMA_B11PORTE_COSTURA=1 grava direto pela
    costura SUMMA_NATIVO_CASCA_ESCOLHA em vault-sintetico/Summa (só
    toast+arquivo, sem foto do diálogo).
-   Uso: node scripts/provar-tauri-b11porte.mjs <export|mini> <claro|escuro> */
+   Uso: node scripts/provar-tauri-b11porte.mjs <export|mini|quadro> <claro|escuro> */
 import {spawn, execFile} from 'node:child_process';
 import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {promisify} from 'node:util';
@@ -30,11 +32,11 @@ import {fileURLToPath} from 'node:url';
 const execFileP = promisify(execFile);
 const frente = process.argv[2];
 const tema = process.argv[3] === 'escuro' ? 'escuro' : 'claro';
-if (!['export', 'mini'].includes(frente || '')) {
-  throw new Error(`frente inválida: ${frente} (export|mini)`);
+if (!['export', 'mini', 'quadro'].includes(frente || '')) {
+  throw new Error(`frente inválida: ${frente} (export|mini|quadro)`);
 }
 const USAR_COSTURA = process.env.SUMMA_B11PORTE_COSTURA === '1';
-const SONDA = {export: 'exportpend', mini: 'minipend'}[frente];
+const SONDA = {export: 'exportpend', mini: 'minipend', quadro: 'quadropend'}[frente];
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ_PORT = path.dirname(RAIZ_SCRIPTS);
 const BASE_PROVA = '/tmp/summa-b11porte-prova';
@@ -47,8 +49,10 @@ const runtime = path.join(BASE, 'casca');
 /* `started` e `label` (só a data, formato do host fiel) alinhados à
    sessão fiel: o cabeçalho deriva "Sessão de 12/12, 05:57" nos dois
    lados (session-labels.mjs: sem assunto, usa a data de `started`). */
-const T1 = 1797065820000;
-const T2 = 1797066120000;
+const T1 = frente === 'mini' ? 1797065880000 : 1797065820000;
+const T2 = T1 + 300000;
+const ROTULO1 = frente === 'mini' ? '12/12, 05:58' : '12/12, 05:57';
+const ROTULO2 = frente === 'mini' ? '12/12, 06:03' : '12/12, 06:02';
 
 /** @param {number} ms @returns {Promise<void>} */
 const esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -187,8 +191,8 @@ writeFileSync(path.join(runtime, 'estado.json'), `${JSON.stringify({
 writeFileSync(path.join(runtime, 'estudo', 'tutor-sessoes.json'), `${JSON.stringify({
   counter: 2, current: 'ses_local_1',
   sessions: [
-    {id: 'ses_local_1', path: 'tutor/ses_local_1', label: '12/12, 05:57', preview: 'Como faço fração?', started: T1, engine: 'opencode', origin: 'mesa', model: ''},
-    {id: 'ses_local_2', path: 'tutor/ses_local_2', label: '12/12, 06:02', preview: 'Treino de equações', started: T2, engine: 'opencode', origin: 'mesa', model: ''},
+    {id: 'ses_local_1', path: 'tutor/ses_local_1', label: ROTULO1, preview: 'Como faço fração?', started: T1, engine: 'opencode', origin: 'mesa', model: ''},
+    {id: 'ses_local_2', path: 'tutor/ses_local_2', label: ROTULO2, preview: 'Treino de equações', started: T2, engine: 'opencode', origin: 'mesa', model: ''},
   ],
   selecao: null, resumos: {},
 })}\n`);
@@ -217,6 +221,9 @@ const ambienteSpawn = {
     : 'fundo:#f7f4ec;superficie:#ffffff;',
 };
 if (USAR_COSTURA) ambienteSpawn.SUMMA_NATIVO_CASCA_ESCOLHA = caminhoCostura;
+/* Export: relógio fixo no instante da captura fiel (05:57 BRT) para o
+   nome datado do arquivo e o toast casarem com o par fiel. */
+if (frente === 'export') ambienteSpawn.SUMMA_NATIVO_RELOGIO_FIXO_MS = '1797065820000';
 const filho = spawn(BIN, [], {env: ambienteSpawn, stdio: ['ignore', 'pipe', 'pipe']});
 const log = [];
 filho.stderr.on('data', (pedaco) => log.push(String(pedaco)));
@@ -318,6 +325,13 @@ try {
       }
       if (arquivos.length === 0) throw new Error('Salvar não gravou em exported/ (calibrar SUMMA_B11PORTE_SAVE_RX/_RY pela foto do diálogo)');
     }
+  } else if (frente === 'quadro') {
+    const ok = await esperarNoLog(/livre apos clique/, 120000);
+    resumo.push(`sondaQuadroPend livre após clique: ${ok ? 'sim' : 'NÃO (timeout)'}`);
+    console.log(resumo[resumo.length - 1]);
+    if (!ok) throw new Error('sonda do quadro não abriu a aba Livre');
+    await esperar(1800);
+    await fotografarJanela(filho.pid, path.join(CAPTURAS, `tauri-${tema}-quadro.png`));
   } else {
     const ligadaLogada = await esperarNoLog(/mini ligada inner=/, 120000);
     resumo.push(`sondaMiniPend mini ligada logada: ${ligadaLogada ? 'sim' : 'NÃO (timeout)'}`);
@@ -337,6 +351,7 @@ try {
   const padrao = {
     export: /exportChat|casca-exportar|sondaExportPend|casca-dialogo/,
     mini: /casca-mini|sondaMiniPend|desk\.connect/,
+    quadro: /sondaQuadroPend|quadroOpen|quadro-abrir|desk\.connect/,
   }[frente];
   const linhas = `${lerDeskLog()}\n${log.join('')}`.split('\n').filter((l) => padrao.test(l));
   const destinoLog = path.join(CAPTURAS, `tauri-${tema}-${frente}.log`);
