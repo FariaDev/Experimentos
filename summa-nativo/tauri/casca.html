@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Rjl84xJZXvE0XXhOo+x+SZ0e/jUy7YBRggqQOvptBkc=' 'wasm-unsafe-eval' 'sha256-Rjl84xJZXvE0XXhOo+x+SZ0e/jUy7YBRggqQOvptBkc=' 'sha256-Rjl84xJZXvE0XXhOo+x+SZ0e/jUy7YBRggqQOvptBkc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-o5gEwrdAfKjJ2Ukh9gAMqK6z56a9Nk6A8n1VEzdyAvg=' 'wasm-unsafe-eval' 'sha256-o5gEwrdAfKjJ2Ukh9gAMqK6z56a9Nk6A8n1VEzdyAvg=' 'sha256-o5gEwrdAfKjJ2Ukh9gAMqK6z56a9Nk6A8n1VEzdyAvg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -7251,16 +7251,17 @@ function criarMetodosEstudo(deps) {
     return {items, undoToken: token};
   }
 
-  async function reviewUndoRemoved(token) {
+  async function reviewUndoRemoved(token, courseId) {
     const curso = deps.cursoAtual?.() || {};
-    const key = `review:${scopeOf({courseId: curso.id})}`;
+    const cursoId = String(courseId || curso.id || '');
+    const key = `review:${scopeOf({courseId: cursoId})}`;
     const decisao = undoStore.take(key, token);
     if (!decisao.ok) return {ok: false, reason: decisao.reason};
     const item = decisao.payload.item;
     if (!item) return {ok: false, reason: 'unknown'};
     const scopeKey = String(token);
     void scopeKey;
-    const items = await reviewSaveOp({courseId: curso.id, mode: 'add', item});
+    const items = await reviewSaveOp({courseId: cursoId, mode: 'add', item});
     return {ok: true, items};
   }
 
@@ -8512,12 +8513,32 @@ function criarMetodosEstudo(deps) {
     studyReviewToday,
     studyReviewGrade,
     studyReviewKind,
-    reviewSave: (payload) => reviewSaveOp(payload || {}),
+    /* R12: a remoção fiel responde {items, undoToken, undoExpiresAt} para o
+       renderer mostrar o Desfazer (review.mjs/saveReview); os demais modos
+       seguem devolvendo o array, como o host fiel. */
+    reviewSave: async (payload) => {
+      const p = payload || {};
+      if (p.mode !== 'remove') return reviewSaveOp(p);
+      const antes = await lerItensReview(p.courseId);
+      const items = await reviewSaveOp(p);
+      const removida = normalizarItemReview(p.key) || normalizarItemReview(p.item);
+      const alvo = removida && items.length < antes.length
+        ? antes.find((one) => mesmoItemReview(one, removida))
+        : null;
+      if (!alvo) return items;
+      const token = undoStore.issue(`review:${scopeOf({courseId: p.courseId})}`, {item: alvo});
+      const ttl = Number(nucleos.undoview?.ttlMs?.() ?? 60000);
+      return {items, undoToken: token, undoExpiresAt: Date.now() + ttl};
+    },
     reviewDraft,
     reviewDraftCancel: async () => undefined,
     reviewProposalRespond,
     reviewRemove: async (payload) => reviewRemoveCourseNote((deps.cursoAtual?.() || {}).id, payload || {}),
     reviewUndoRemoved,
+    reviewUndo: async (payload) => reviewUndoRemoved(
+      typeof payload === 'string' ? payload : String(payload?.token || ''),
+      typeof payload === 'string' ? undefined : payload?.courseId,
+    ),
     studySearch,
     studySearchCatalog,
     studySearchResolve,
@@ -8543,7 +8564,7 @@ function criarMetodosEstudo(deps) {
         'studyNotesRead', 'studyNotesSave', 'studyNotesUndo',
         'studyReviewToday', 'studyReviewGrade', 'studyReviewKind',
         'reviewSave', 'reviewDraft', 'reviewDraftCancel', 'reviewProposalRespond',
-        'reviewRemove', 'reviewUndoRemoved',
+        'reviewRemove', 'reviewUndoRemoved', 'reviewUndo',
         'studySearch', 'studySearchCatalog', 'studySearchResolve', 'studySearchOpen',
         'studyStatsSummary', 'studyStatsControl', 'studyStatsReset', 'studyStatsEvent',
         'examRound',
@@ -9365,6 +9386,8 @@ function criarMetodosCartaoAtividades(deps) {
     cardDismiss,
     cardConclude,
     cardSaveNote,
+    /* R12: nome fiel do preload (canal note-card-save); cardSaveNote é a porta. */
+    noteCardSave: (payload) => cardSaveNote(payload || {}),
     cardList,
   };
 
@@ -17883,7 +17906,7 @@ const NOMES_LIVROS_B7 = [
 const NOMES_ESTUDO_B7 = [
   'studyNotesRead', 'studyNotesSave', 'studyNotesUndo',
   'studyReviewToday', 'studyReviewGrade', 'studyReviewKind',
-  'reviewSave', 'reviewDraft', 'reviewDraftCancel', 'reviewProposalRespond', 'reviewRemove', 'reviewUndoRemoved',
+  'reviewSave', 'reviewDraft', 'reviewDraftCancel', 'reviewProposalRespond', 'reviewRemove', 'reviewUndoRemoved', 'reviewUndo',
   'studySearch', 'studySearchCatalog', 'studySearchResolve', 'studySearchOpen',
   'studyStatsSummary', 'studyStatsControl', 'studyStatsReset', 'studyStatsEvent',
   'examRound',
@@ -17892,7 +17915,7 @@ const NOMES_ESTUDO_B7 = [
 ];
 const NOMES_CARTAO_B7 = [
   'activityList', 'activityRead', 'activityStateGet', 'activityStateSave', 'activityScope', 'activityColumn', 'activityPublishPreview',
-  'cardAnswer', 'cardDraft', 'cardDismiss', 'cardConclude', 'cardSaveNote', 'cardList',
+  'cardAnswer', 'cardDraft', 'cardDismiss', 'cardConclude', 'cardSaveNote', 'noteCardSave', 'cardList',
 ];
 
 const delegadosLivrosB7 = delegarB7(obterLivrosB7, NOMES_LIVROS_B7);

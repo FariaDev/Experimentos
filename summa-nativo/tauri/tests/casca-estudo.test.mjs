@@ -312,6 +312,20 @@ test('revisão: salvar item novo e remover com desfazer', async () => {
     const desfeito = await estudo.metodos.reviewUndoRemoved(removido.undoToken);
     assert.ok(desfeito.items?.length >= 1 || desfeito.ok === true);
   }
+  /* Contrato fiel do renderer (R12): reviewSave remove responde
+     {items, undoToken, undoExpiresAt} e desk.reviewUndo({token, courseId})
+     restaura uma vez só — sem isto o aviso de Desfazer nunca aparece. */
+  const removidoSave = await estudo.metodos.reviewSave({
+    courseId: 'curso-b1', mode: 'remove', key: lista[lista.length - 1],
+  });
+  assert.equal(typeof removidoSave.undoToken, 'string');
+  assert.ok(removidoSave.undoExpiresAt > Date.now());
+  assert.ok(!removidoSave.items.some((n) => n.question === 'Derivada de x^2?'));
+  const desfeitoFiel = await estudo.metodos.reviewUndo({token: removidoSave.undoToken, courseId: 'curso-b1'});
+  assert.equal(desfeitoFiel.ok, true);
+  assert.ok(desfeitoFiel.items.some((n) => n.question === 'Derivada de x^2?'));
+  const deNovo = await estudo.metodos.reviewUndo({token: removidoSave.undoToken, courseId: 'curso-b1'});
+  assert.equal(deNovo.ok, false);
 });
 
 /* ---- Estatísticas ---- */
@@ -437,6 +451,18 @@ test('cartão de nota: guardar grava no Caderno isolado uma vez só', async () =
   const deNovo = await cartao.metodos.cardSaveNote({id});
   assert.equal(deNovo.status, 'saved');
   assert.equal(mundo.notas.size, 1);
+  /* R12: o renderer chama desk.noteCardSave({id}) (preload note-card-save);
+     o alias fiel grava pela mesma porta, uma vez só. */
+  const {id: idFiel} = await cartao.mostrarCartaoNota({
+    titulo: 'Séries revisadas',
+    conteudo: '# Séries\n\nRever o critério da razão.',
+  });
+  const salvoFiel = await cartao.metodos.noteCardSave({id: idFiel});
+  assert.equal(salvoFiel.status, 'saved');
+  assert.ok(mundo.notas.has('Notas/Séries revisadas.md'));
+  const deNovoFiel = await cartao.metodos.noteCardSave({id: idFiel});
+  assert.equal(deNovoFiel.status, 'saved');
+  assert.equal(mundo.notas.size, 2);
 });
 
 /* ---- Atividades ---- */

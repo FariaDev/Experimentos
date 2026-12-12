@@ -797,6 +797,8 @@ function criarMetodosCartaoAtividades(deps) {
     cardDismiss,
     cardConclude,
     cardSaveNote,
+    /* R12: nome fiel do preload (canal note-card-save); cardSaveNote é a porta. */
+    noteCardSave: (payload) => cardSaveNote(payload || {}),
     cardList,
   };
 

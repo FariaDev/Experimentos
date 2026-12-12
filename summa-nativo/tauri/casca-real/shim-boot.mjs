@@ -2101,7 +2101,7 @@ const NOMES_LIVROS_B7 = [
 const NOMES_ESTUDO_B7 = [
   'studyNotesRead', 'studyNotesSave', 'studyNotesUndo',
   'studyReviewToday', 'studyReviewGrade', 'studyReviewKind',
-  'reviewSave', 'reviewDraft', 'reviewDraftCancel', 'reviewProposalRespond', 'reviewRemove', 'reviewUndoRemoved',
+  'reviewSave', 'reviewDraft', 'reviewDraftCancel', 'reviewProposalRespond', 'reviewRemove', 'reviewUndoRemoved', 'reviewUndo',
   'studySearch', 'studySearchCatalog', 'studySearchResolve', 'studySearchOpen',
   'studyStatsSummary', 'studyStatsControl', 'studyStatsReset', 'studyStatsEvent',
   'examRound',
@@ -2110,7 +2110,7 @@ const NOMES_ESTUDO_B7 = [
 ];
 const NOMES_CARTAO_B7 = [
   'activityList', 'activityRead', 'activityStateGet', 'activityStateSave', 'activityScope', 'activityColumn', 'activityPublishPreview',
-  'cardAnswer', 'cardDraft', 'cardDismiss', 'cardConclude', 'cardSaveNote', 'cardList',
+  'cardAnswer', 'cardDraft', 'cardDismiss', 'cardConclude', 'cardSaveNote', 'noteCardSave', 'cardList',
 ];
 
 const delegadosLivrosB7 = delegarB7(obterLivrosB7, NOMES_LIVROS_B7);
