@@ -288,8 +288,8 @@ try {
          sobrepõe o painel de salvar. Dispensar pelo Ignore (fração
          calibrada na foto contaminada de 2026-12-12); sem o aviso, o
          clique cai no painel e não atrapalha o Salvar. */
-      await gestos(filho.pid, 'activate', 'click', '0.488', '0.484', 'wait', '1000');
-      resumo.push('clique Ignore do aviso de crash pendente (0.488,0.484)');
+      await gestos(filho.pid, 'activate', 'click', '0.395', '0.482', 'wait', '1000');
+      resumo.push('clique Ignore do aviso de crash pendente (0.395,0.482; inerte no painel se ausente)');
       console.log(resumo[resumo.length - 1]);
       await fotografarRetanguloPrincipal(filho.pid, path.join(CAPTURAS, `tauri-${tema}-export-dialogo.png`));
       const fracaoX = process.env.SUMMA_B11PORTE_SAVE_RX || '0.605';
