@@ -4508,6 +4508,68 @@ async function sondarProvaOpenImagePar() {
   }
 }
 
+/* B.11 par visual attachChatPDF: sonda que entrega o arquivo sintético
+   à bandeja do chat pela MESMA entrega do drop nativo (`tratarPdfSoltado`
+   → `alvoDropChatPdf` → `despacharDropPdfSolto` sobre `#chat`), para o
+   handler fiel do renderer (`addAttachments`) chamar o método real
+   `desk.attachChatPDF` (validar → contar → conceder no Rust) e o chip
+   aparecer no composer. O gesto imagem (`attachparimg`) entrega um File
+   com os bytes lidos por `desk.readImage` pelo mesmo drop DOM — imagem
+   solta pelo SO não é roteada pelo porte (DECISÃO R4 nº 6), limite da
+   foto. Guarda dura: sem a matéria sintética visível, não entrega nada.
+   Só roda com SUMMA_NATIVO_LADO_PROVA=attachpar|attachparimg. */
+async function sondarProvaAttachPar(modo) {
+  registrarReal('sondaAttachPar', 'início');
+  try {
+    await esperarSonda(() => (document.body?.innerText || '').includes('Estudo (B.1)'), 30000);
+    const materiaVisivel = (document.body?.innerText || '').includes('Estudo (B.1)');
+    registrarReal('sondaAttachPar', `guarda sintetica visivel=${materiaVisivel ? 'sim' : 'NÃO'}`);
+    if (!materiaVisivel) return;
+    const dir = await esperarSonda(() => configCasca?.dir, 30000) ? String(configCasca?.dir || '') : '';
+    if (!dir) { registrarReal('sondaAttachPar', 'erro: dirCasca vazio (casca_config sem dir)'); return; }
+    const chat = document.querySelector('#chat');
+    if (!chat) { registrarReal('sondaAttachPar', 'erro: #chat ausente (bandeja sem alvo)'); return; }
+    if (modo === 'attachparimg') {
+      const nomePng = 'figura-sintetica.png';
+      const caminhoPng = `${dir}/anexo-sintetico/${nomePng}`;
+      const lida = await (/** @type {any} */ (globalThis).desk).readImage(caminhoPng);
+      const dataUrl = String(lida?.dataUrl || '');
+      if (!dataUrl.startsWith('data:image/')) { registrarReal('sondaAttachPar', `erro: readImage sem dataUrl em ${caminhoPng}`); return; }
+      /* WKWebView rejeita fetch(data:) ("Load failed", medido na prova):
+         decodifica o base64 à mão em bytes para o File do drop. */
+      const bruto = atob(dataUrl.slice(dataUrl.indexOf(',') + 1));
+      const bytes = Uint8Array.from(bruto, (c) => c.charCodeAt(0));
+      const arquivo = new File([bytes], nomePng, {type: 'image/png'});
+      const dt = new DataTransfer();
+      dt.items.add(arquivo);
+      chat.dispatchEvent(new DragEvent('drop', {bubbles: true, cancelable: true, dataTransfer: dt}));
+      registrarReal('sondaAttachPar', `drop imagem entregue caminho=${caminhoPng}`);
+    } else {
+      const caminho = `${dir}/anexo-sintetico/aula-sintetica.pdf`;
+      const rect = chat.getBoundingClientRect();
+      const escala = globalThis.devicePixelRatio || 1;
+      await tratarPdfSoltado({
+        paths: [caminho],
+        position: {x: (rect.left + rect.width / 2) * escala, y: (rect.top + rect.height / 2) * escala},
+        scaleFactor: escala,
+      });
+      registrarReal('sondaAttachPar', `drop pdf entregue caminho=${caminho}`);
+    }
+    const nomeChip = modo === 'attachparimg' ? 'figura-sintetica.png' : 'aula-sintetica.pdf';
+    const achou = await esperarSonda(() => {
+      const caixa = document.querySelector('#attachments');
+      if (!caixa || caixa.hidden) return false;
+      /* Chip de PDF é texto; o de imagem é miniatura com o nome no alt. */
+      return (caixa.textContent || '').includes(nomeChip)
+        || [...caixa.querySelectorAll('img')].some((img) => (img.alt || '').includes(nomeChip));
+    }, 30000);
+    const textoChip = (document.querySelector('#attachments')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    registrarReal('sondaAttachPar', `chip visivel=${achou ? 'sim' : 'NÃO'} nome=${nomeChip} texto=${JSON.stringify(textoChip)}`);
+  } catch (erroAttach) {
+    registrarReal('sondaAttachPar', `erro: ${erroAttach instanceof Error ? erroAttach.message : String(erroAttach)}`);
+  }
+}
+
 void (async () => {
   try {
     /* A env da sonda vale para o processo inteiro: na janela solta
@@ -4529,6 +4591,7 @@ void (async () => {
     registrarReal('sondaDispatch', `modo=${JSON.stringify(modo)} respondeu=${respondeu}`);
     if (modo === 'exportpend') await sondarProvaExportPend();
     else if (modo === 'openimagepar') await sondarProvaOpenImagePar();
+    else if (modo === 'attachpar' || modo === 'attachparimg') await sondarProvaAttachPar(modo);
     else if (modo === 'd2d3') await sondarProvaD2D3();
     else if (modo) await sondarProvaLateral(modo);
   } catch { /* sem a costura: nada */ }

@@ -1633,6 +1633,8 @@ mod test_costuras_inertes {
             "acess16",
             "exportpend",
             "openimagepar",
+            "attachpar",
+            "attachparimg",
         ] {
             assert_eq!(lado_prova_de(Some(modo.to_string())), modo);
         }
