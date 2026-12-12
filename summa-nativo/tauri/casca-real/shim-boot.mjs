@@ -46,6 +46,7 @@ import {ARQUIVO_ROTULOS, criarBiblioteca} from './biblioteca-shim.mjs';
 /* R7 (revisão geral B.11, #81): a confirmação do link externo do applet —
    o host do `link-confirm-host.cjs` fiel sobre os ouvintes deste boot. */
 import {criarConfirmacaoDeLink} from './link-confirm-shim.mjs';
+import {criarMetodosPhone} from './phone-shim.mjs';
 /* R6 (revisão geral B.11): o modo mini real (mini-shim.mjs, espelho do
    canal `mini-mode` fiel sobre o comando `casca_mini_modo` do Rust). */
 import {criarMiniMode} from './mini-shim.mjs';
@@ -3443,6 +3444,8 @@ deskReal.onReviewProposalCancel = registrarOuvinteReal('onReviewProposalCancel')
    por `linkConfirmRespond` ao host acima. Sem `allowSender` como na fiel:
    no porte só a janela da Mesa responde, e id desconhecido é `stale`. */
 deskReal.onLinkConfirm = registrarOuvinteReal('onLinkConfirm');
+
+
 deskReal.linkConfirmRespond = async (/** @type {any} */ carga) => {
   const resposta = confirmacaoLink.responder(carga);
   registrarReal('linkConfirmRespond', `id=${String(carga?.id || '')} ok=${carga?.ok === true} -> ${resposta.ok === true ? 'respondido' : `stale (${String(carga?.id || '')})`}`);
@@ -3737,6 +3740,29 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
 }
 window.__deskChamadasBoot = chamadas;
 window.__deskOuvintesBoot = ouvintes;
+/* B.11 phone (DECISÃO D23): a Foto do celular é real — `phoneStart/
+   phoneStop/phoneStatus` chamam os comandos `casca_phone_*` do Rust (o
+   servidor HTTP de `src/phone.rs`) e o `phone-event` deles chega ao
+   `onPhoneEvent` do renderer. O look (idioma, tema, acento) é lido na
+   hora do start e compõe a página servida; e carregar a casca derruba a
+   recepção que seguia no ar (o `did-start-loading` fiel), menos na
+   lateral, que nunca toca o host. */
+const metodosPhone = criarMetodosPhone({
+  invoke,
+  registrarReal,
+  ehLateral: () => chamadoraEhLateral,
+  lookAtual: () => ({
+    lang: idioma,
+    tema: String(estadoEmMemoria.theme ?? 'auto'),
+    acento: String(estadoEmMemoria.accent ?? 'graphite'),
+  }),
+});
+deskReal.phoneStart = metodosPhone.phoneStart;
+deskReal.phoneStop = metodosPhone.phoneStop;
+deskReal.phoneStatus = metodosPhone.phoneStatus;
+deskReal.onPhoneEvent = registrarOuvinteReal('onPhoneEvent');
+escutarEventoTauri('phone-event', (carga) => dispararOuvintes('onPhoneEvent', carga));
+metodosPhone.pararNoBoot();
 console.info('[casca-b1] shim window.desk instalado (mínimo de boot)');
 
 /* ----- B.11 fatia 5: sonda de prova do lateral/passividade -----
