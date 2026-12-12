@@ -565,6 +565,20 @@ resto 58).
   1.5.3 isolada × porte nos dois temas segue pendente — dono: fatia
   de capturas/sonda GUI da B.11; sem o par mesmo-tamanho, esta nota
   não vira `[x]`.
+  **Nota datada 12/12/2026 (pares visuais R3, sem virar caixa):**
+  fatia de capturas entregou 20 fotos 2382×1526 dos dois lados
+  (1.5.3 isolada × porte, dois temas) de painel/status, criar
+  backup, lista em Restaurar, verificar e prévia
+  (`tauri/RESULTADO-B11-R3-CAPTURAS.md`): layout e textos idênticos;
+  o par achou e corrigiu um bug real — o verificar do porte caía em
+  “Versão com problema:” vazia porque o Rust devolve `okay` e o
+  painel lê `ok` (fix + regressão no shim). Divergência de conteúdo
+  registrada para o duet: a prévia do porte não lista os materiais
+  da versão nem a caixa “Usar as cópias restauradas” (dono: R3);
+  spinners WKWebView e titlebar escura são chrome do porte.
+  Confirmar/aplicar, exportar e importar ficaram fora do escopo
+  retomado (roteiros prontos). npm test 565/565, fidelidade 673 ok.
+  A virada desta nota segue do orquestrador no merge.
 
 ## Configuração, i18n, temas e atalhos (parte config)
 
