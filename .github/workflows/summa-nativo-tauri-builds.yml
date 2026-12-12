@@ -100,6 +100,20 @@ jobs:
         working-directory: summa-nativo/tauri
         run: npm test
 
+      # Camada de medição de capturas (scripts/comparar-capturas.mjs,
+      # pixelmatch+pngjs puros, Node >= 22): prova nos três SOs, sobre
+      # as fixtures determinísticas do repo, que iguais dao 0%, a
+      # diferenca conhecida dao 4% com bbox e o heatmap sai no par.
+      # O teste do comparador tambem roda dentro do `npm test` acima;
+      # este passo nomeado deixa a prova da camada visivel no log.
+      - name: Comparador de capturas (fixtures nos três SOs)
+        working-directory: summa-nativo/tauri
+        shell: bash
+        run: |
+          node scripts/comparar-capturas.mjs fixtures-capturas/iguais-a.png fixtures-capturas/iguais-b.png
+          node scripts/comparar-capturas.mjs fixtures-capturas/dif-a.png fixtures-capturas/dif-b.png --heatmap heatmap-fixture.png
+          node --test tests/comparar-capturas.test.mjs
+
       # B.11 fatia 18: os testes de modelo do tear rodam no Bun (o `tear
       # test` precisa dele no PATH mesmo em projeto Node); as propriedades
       # PBT já correram dentro do `npm test` acima, sem Bun. O binário do
