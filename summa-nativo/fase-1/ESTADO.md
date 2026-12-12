@@ -1914,9 +1914,41 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   capturas-pendentes (19debf7; divulgar incidente no MARCO),
   menus P2 (6c8e383; depois osascript nº35 uma vez), biblioteca
   (0049be8), nº36 (943e2e0, só após menus P2).
-- Subagentes rodando (1): capturas R3 backup/share (delegate
-  6a39a908; encerrou um turno no meio do reconhecimento do porte
-  e foi retomado pelo orquestrador).
+- Subagentes rodando (1): Ambitus GUI composition (fef0ff48,
+  desde 89ad6d1). Entregues e na fila: capturas R3 backup/share
+  (0ed73bd), recheck D29 (f795488; 15 CONFORME, 2 CORRIGIDO,
+  DECISÃOs R1/R2/R3 não implementadas).
+- Revisão read-only dos merges R3 + attachChatPDF entregue
+  (57b6a63, REVISAO-MERGES-R3-ATTACH.md): nenhum P0; 1 P1
+  (restoreConfig instala executáveis do snapshot sem a guarda
+  fiel; falha vira rollback total em vez de aviso; prefixo de
+  erro duplicado) e 6 P2 (frase EN divergente em err.zip.inflate,
+  paráfrases nas falhas de restore do Rust, diálogo de pasta sem
+  criar pasta nova e rótulo de filtro fora do locale, 4 chaves
+  err.pkg.local* fora da tabela, entrada duplicada no journal,
+  texto residual contraditório sob o [x] do attachChatPDF).
+  Fila: fatia própria de correções R3 pós-merge, depois da fila
+  de merges; nenhum item muda de caixa por isso.
+- Suíte do merge R2-P2 (619ec75): VERDE completa — npm 564/564,
+  fidelidade 0 (673), check 0 (245), parity 0, proof 0, tear 0,
+  cargo 178/0/1, bundle assinado 0, test:janela 10/10. §6 do
+  atualizador: o 1º build 0.1.1 saiu com só o overlay errado
+  (plist 0.1.0); refeito empilhado (base + 0.1.1), plist 0.1.1.
+  O harness seguiu falhando ("signed for 0.1.0"): causa foi par
+  velho em atualizador-teste-work/pacote-0.1.1.* (assinatura com
+  version:0.1.0 decodificada; tarball ≠ target). Par novo do
+  target copiado por cima, conferidos plist 0.1.1 e trusted
+  comment version:0.1.1; test:atualizador 3/3 EXIT=0.
+- Capturas R3 entregues (0ed73bd, sobre 932f5a9): alega 20 fotos
+  2382×1526 nos dois temas, MAS o commit não contém nenhum PNG
+  (agente apagou os artefatos ao fim) — sem par visível no branch
+  para o orquestrador conferir; regra: sem [x] visual sem par
+  visto. Bug fix real no diff: backup-shim.mjs:258 okay→ok
+  ("Versão íntegra (12 arquivos)"). Divergência nova para o
+  Duet: prévia de restauração do porte não lista "Materiais da
+  versão" nem a caixa "Usar as cópias restauradas" que a fiel
+  lista; causa provável PDF sintético como binário excluído.
+  Dono R3/Duet; caixa R3 não vira por isso.
 - Flaky registrado (CI R5-menu, run 48997691073): a tentativa 1
   falhou só no job Linux, teste `casca-b11-r1-resume.test.mjs`
   (`not ok 22`, crash de import só naquele runner; repro local
