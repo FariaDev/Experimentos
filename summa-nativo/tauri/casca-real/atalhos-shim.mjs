@@ -15,6 +15,8 @@
  * @typedef {{
  *   registrarReal: (metodo: string, detalhe?: unknown) => void,
  *   registrarChamada: (metodo: string, detalhe?: unknown) => void,
+ *   textoErroMapa?: () => string,
+ *   textoErroAtalho?: () => string,
  * }} DepsAtalhos
  */
 
@@ -117,6 +119,31 @@ export function decidirTecla(combo, entradas, capturando) {
   return null;
 }
 
+/* Os ids remapeáveis do menu (o `MENU_ACCEL` fiel): só eles passam pelo
+   corte de comprimento do preload (P2-9); o resto é ignorado na validação
+   e filtrado no host, como antes. */
+const IDS_MENU_ATALHO = new Set(['palette', 'fullscreen', 'stop', 'tutor', 'check', 'checkGeogebra', 'conferir']);
+
+/**
+ * A intenção de zoom de janela de um `keydown` (P2-3): o `zoomIntent`
+ * fiel do leitor (`pdf-zoom.mjs`) estendido ao reset — Mod+=/+ aumenta,
+ * Mod+- diminui, Mod+0 reseta; Alt ou sem Mod não é zoom. Quem chama
+ * (o shim-boot) só aplica quando o renderer não consumiu a tecla (sem
+ * painel de PDF selecionado), que é quando na fiel o Chromium zoava a
+ * janela inteira.
+ * @param {{key?: unknown, metaKey?: unknown, ctrlKey?: unknown, altKey?: unknown}} evento
+ * @returns {'aumentar' | 'diminuir' | 'resetar' | null}
+ */
+export function intencaoZoomJanela(evento) {
+  if (!evento || evento.altKey) return null;
+  if (!evento.metaKey && !evento.ctrlKey) return null;
+  const tecla = String(evento.key ?? '');
+  if (tecla === '=' || tecla === '+') return 'aumentar';
+  if (tecla === '-') return 'diminuir';
+  if (tecla === '0') return 'resetar';
+  return null;
+}
+
 /**
  * Cria os três métodos do mapa de atalhos mais a instalação do ouvinte da
  * janela (uma vez por boot; sem `window`, vira só o estado, para os testes
@@ -132,6 +159,14 @@ export function criarMetodosAtalhos(deps) {
   let repetindo = false;
   /** @type {Set<(init: InitTecla) => void>} */
   const ouvintesCaptura = new Set();
+  /* Erros dos tetos do preload fiel (P2-9), nos textos do catálogo: o
+     shim-boot injeta-os no idioma corrente; o padrão é o PT. */
+  const textoErroMapa = typeof deps.textoErroMapa === 'function'
+    ? deps.textoErroMapa
+    : () => 'O mapa de atalhos excede o limite de 40 entradas.';
+  const textoErroAtalho = typeof deps.textoErroAtalho === 'function'
+    ? deps.textoErroAtalho
+    : () => 'Um atalho excede o limite de 40 caracteres.';
 
   /**
    * Re-dispara um `init` ao elemento focado (o `dispatchKey` fiel): os
@@ -198,9 +233,25 @@ export function criarMetodosAtalhos(deps) {
     // B.9: cada setKeymap (boot do renderer e save no editor de atalhos)
     // alimenta o menu nativo com os accelerators remapeados.
     setKeymap: async (/** @type {any} */ mapa) => {
-      if (typeof deps.aoMudarMenu === 'function') deps.aoMudarMenu(mapa?.menu ?? null);
       const brutoMenu = mapa && typeof mapa === 'object' && mapa.menu && typeof mapa.menu === 'object' ? mapa.menu : {};
       const brutoKeys = mapa && typeof mapa === 'object' && Array.isArray(mapa.keys) ? mapa.keys : [];
+      /* Tetos do preload fiel (P2-9): acima de 40 entradas (menu ou keys),
+         id válido longo ou accelerator longo, o `setKeymap` lança o erro
+         do catálogo e nada se instala — valida tudo antes de tocar o
+         estado (antes, o mapa cru entrava sem teto nem erro). */
+      if (Object.keys(brutoMenu).length > 40 || brutoKeys.length > 40) {
+        throw new Error(textoErroMapa());
+      }
+      for (const [id, valor] of Object.entries(brutoMenu)) {
+        if (!IDS_MENU_ATALHO.has(id)) continue;
+        if (id.length > 40) throw new Error(textoErroMapa());
+        if (typeof valor === 'string' && valor.length > 40) throw new Error(textoErroAtalho());
+      }
+      for (const entrada of brutoKeys) {
+        const normalizada = normalizarEntradaTecla(entrada);
+        if (normalizada && normalizada.id.length > 40) throw new Error(textoErroMapa());
+      }
+      if (typeof deps.aoMudarMenu === 'function') deps.aoMudarMenu(mapa?.menu ?? null);
       menu = {...brutoMenu};
       entradas = brutoKeys.map(normalizarEntradaTecla).filter(Boolean);
       deps.registrarReal('setKeymap', `${entradas.length} entradas, ${Object.keys(menu).length} de menu`);

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2icSkmQ9fp3zM1r/oo4WDrA12itwcVYtPzXqWXoftHQ=' 'wasm-unsafe-eval' 'sha256-2icSkmQ9fp3zM1r/oo4WDrA12itwcVYtPzXqWXoftHQ=' 'sha256-2icSkmQ9fp3zM1r/oo4WDrA12itwcVYtPzXqWXoftHQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-UhzgV1x4V8UGMmW1+55zFKWSH04dO0GR3muZE2qjWQE=' 'wasm-unsafe-eval' 'sha256-UhzgV1x4V8UGMmW1+55zFKWSH04dO0GR3muZE2qjWQE=' 'sha256-UhzgV1x4V8UGMmW1+55zFKWSH04dO0GR3muZE2qjWQE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -4570,6 +4570,8 @@ function assinarMenuCheckConferir(deps) {
  * @typedef {{
  *   registrarReal: (metodo: string, detalhe?: unknown) => void,
  *   registrarChamada: (metodo: string, detalhe?: unknown) => void,
+ *   textoErroMapa?: () => string,
+ *   textoErroAtalho?: () => string,
  * }} DepsAtalhos
  */
 
@@ -4672,6 +4674,31 @@ function decidirTecla(combo, entradas, capturando) {
   return null;
 }
 
+/* Os ids remapeáveis do menu (o `MENU_ACCEL` fiel): só eles passam pelo
+   corte de comprimento do preload (P2-9); o resto é ignorado na validação
+   e filtrado no host, como antes. */
+const IDS_MENU_ATALHO = new Set(['palette', 'fullscreen', 'stop', 'tutor', 'check', 'checkGeogebra', 'conferir']);
+
+/**
+ * A intenção de zoom de janela de um `keydown` (P2-3): o `zoomIntent`
+ * fiel do leitor (`pdf-zoom.mjs`) estendido ao reset — Mod+=/+ aumenta,
+ * Mod+- diminui, Mod+0 reseta; Alt ou sem Mod não é zoom. Quem chama
+ * (o shim-boot) só aplica quando o renderer não consumiu a tecla (sem
+ * painel de PDF selecionado), que é quando na fiel o Chromium zoava a
+ * janela inteira.
+ * @param {{key?: unknown, metaKey?: unknown, ctrlKey?: unknown, altKey?: unknown}} evento
+ * @returns {'aumentar' | 'diminuir' | 'resetar' | null}
+ */
+function intencaoZoomJanela(evento) {
+  if (!evento || evento.altKey) return null;
+  if (!evento.metaKey && !evento.ctrlKey) return null;
+  const tecla = String(evento.key ?? '');
+  if (tecla === '=' || tecla === '+') return 'aumentar';
+  if (tecla === '-') return 'diminuir';
+  if (tecla === '0') return 'resetar';
+  return null;
+}
+
 /**
  * Cria os três métodos do mapa de atalhos mais a instalação do ouvinte da
  * janela (uma vez por boot; sem `window`, vira só o estado, para os testes
@@ -4687,6 +4714,14 @@ function criarMetodosAtalhos(deps) {
   let repetindo = false;
   /** @type {Set<(init: InitTecla) => void>} */
   const ouvintesCaptura = new Set();
+  /* Erros dos tetos do preload fiel (P2-9), nos textos do catálogo: o
+     shim-boot injeta-os no idioma corrente; o padrão é o PT. */
+  const textoErroMapa = typeof deps.textoErroMapa === 'function'
+    ? deps.textoErroMapa
+    : () => 'O mapa de atalhos excede o limite de 40 entradas.';
+  const textoErroAtalho = typeof deps.textoErroAtalho === 'function'
+    ? deps.textoErroAtalho
+    : () => 'Um atalho excede o limite de 40 caracteres.';
 
   /**
    * Re-dispara um `init` ao elemento focado (o `dispatchKey` fiel): os
@@ -4753,9 +4788,25 @@ function criarMetodosAtalhos(deps) {
     // B.9: cada setKeymap (boot do renderer e save no editor de atalhos)
     // alimenta o menu nativo com os accelerators remapeados.
     setKeymap: async (/** @type {any} */ mapa) => {
-      if (typeof deps.aoMudarMenu === 'function') deps.aoMudarMenu(mapa?.menu ?? null);
       const brutoMenu = mapa && typeof mapa === 'object' && mapa.menu && typeof mapa.menu === 'object' ? mapa.menu : {};
       const brutoKeys = mapa && typeof mapa === 'object' && Array.isArray(mapa.keys) ? mapa.keys : [];
+      /* Tetos do preload fiel (P2-9): acima de 40 entradas (menu ou keys),
+         id válido longo ou accelerator longo, o `setKeymap` lança o erro
+         do catálogo e nada se instala — valida tudo antes de tocar o
+         estado (antes, o mapa cru entrava sem teto nem erro). */
+      if (Object.keys(brutoMenu).length > 40 || brutoKeys.length > 40) {
+        throw new Error(textoErroMapa());
+      }
+      for (const [id, valor] of Object.entries(brutoMenu)) {
+        if (!IDS_MENU_ATALHO.has(id)) continue;
+        if (id.length > 40) throw new Error(textoErroMapa());
+        if (typeof valor === 'string' && valor.length > 40) throw new Error(textoErroAtalho());
+      }
+      for (const entrada of brutoKeys) {
+        const normalizada = normalizarEntradaTecla(entrada);
+        if (normalizada && normalizada.id.length > 40) throw new Error(textoErroMapa());
+      }
+      if (typeof deps.aoMudarMenu === 'function') deps.aoMudarMenu(mapa?.menu ?? null);
       menu = {...brutoMenu};
       entradas = brutoKeys.map(normalizarEntradaTecla).filter(Boolean);
       deps.registrarReal('setKeymap', `${entradas.length} entradas, ${Object.keys(menu).length} de menu`);
@@ -20254,11 +20305,44 @@ tratarLinkExternoDoAplet = (url) => {
 
 const metodosAtalhosB6 = criarMetodosAtalhos({
   registrarReal, registrarChamada,
+  /* Tetos do preload fiel (P2-9) nos textos do catálogo, no idioma corrente. */
+  textoErroMapa: () => idioma === 'en' ? 'The keymap exceeds the 40-entry limit.' : 'O mapa de atalhos excede o limite de 40 entradas.',
+  textoErroAtalho: () => idioma === 'en' ? 'A shortcut exceeds the 40-character limit.' : 'Um atalho excede o limite de 40 caracteres.',
   aoMudarMenu: (/** @type {any} */ menu) => {
     mapaMenuAtual = menu && typeof menu === 'object' ? menu : null;
     void sincronizarMenuNativo();
   },
 });
+
+/* Zoom da janela sem painel de PDF (P2-3): na fiel, Mod+=/-/0 fora do
+   leitor ia para o zoom da página do Chromium; o renderer copiado só
+   consome a tecla com um leitor selecionado, então o shim confere, já
+   fora do despacho, se ela ficou sem dono (`defaultPrevented`) e aplica
+   o zoom CSS da janela. Os passos são os do leitor (0.2), na faixa
+   0.25–5; a escada fina do Chromium fica como limite registrado. */
+let fatorZoomJanela = 1;
+
+/** Aplica a intenção de zoom à janela (o `style.zoom` do documento). @param {'aumentar' | 'diminuir' | 'resetar'} intencao */
+function aplicarZoomJanela(intencao) {
+  if (intencao === 'resetar') fatorZoomJanela = 1;
+  else {
+    const delta = intencao === 'aumentar' ? 0.2 : -0.2;
+    fatorZoomJanela = Math.min(5, Math.max(0.25, Math.round((fatorZoomJanela + delta) * 100) / 100));
+  }
+  const estilo = typeof document !== 'undefined' ? document.documentElement?.style : null;
+  if (estilo) estilo.zoom = String(fatorZoomJanela);
+  registrarReal('zoomJanela', `fator=${fatorZoomJanela} via=${intencao}`);
+}
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('keydown', (/** @type {KeyboardEvent} */ evento) => {
+    const intencao = intencaoZoomJanela(evento);
+    if (!intencao) return;
+    setTimeout(() => {
+      if (!evento.defaultPrevented) aplicarZoomJanela(intencao);
+    }, 0);
+  });
+}
 
 const metodosProvedoresB6 = criarMetodosProvedores({
   invoke, registrarReal, registrarChamada,

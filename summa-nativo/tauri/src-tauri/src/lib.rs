@@ -81,6 +81,11 @@ pub struct ConfigInicial {
     /// à casca nascer já no idioma certo (o `--mesa-language` do preload
     /// fiel); `None` sem estado guardado.
     pub idioma_salvo: Option<String>,
+    /// B.11 menus/i18n P2-5: idioma resolvido (salvo > sistema, o
+    /// `resolveUi` fiel) sempre presente, para o redirect montar o
+    /// `?lang=` também no virgem — sem ele, o virgem em sistema `en`
+    /// pintava os fallbacks PT antes do catálogo (sem `i18n-pending`).
+    pub idioma_resolvido: String,
 }
 
 /// Nome da pasta de dados de produção (o `LEGACY_DATA_FOLDER` fiel de
@@ -191,6 +196,7 @@ fn ler_config_inicial() -> ConfigInicial {
         casca_real: casca_real_ligada(),
         casca_dir: dir_casca(),
         idioma_salvo: idioma_salvo_do_estado(),
+        idioma_resolvido: idioma_resolvido_do_processo().to_string(),
     }
 }
 
@@ -201,6 +207,63 @@ pub(crate) fn idioma_salvo_do_estado() -> Option<String> {
     let valor: serde_json::Value = serde_json::from_str(&texto).ok()?;
     let idioma = valor.get("uiLanguage").and_then(|v| v.as_str())?;
     matches!(idioma, "pt-BR" | "en").then(|| idioma.to_string())
+}
+
+/// O `resolveUi` fiel (`core/language.bend`, espelhado em JS por
+/// `resolverIdiomaUi`): o salvo exato manda; sem ele, o locale do sistema
+/// decide — português (`pt`/`PT`/`Pt`/`pT`) vira `pt-BR`, o resto `en`.
+/// Pura para os testes de virgem dos dois locales (P2-4/P2-5/P2-6).
+pub(crate) fn resolver_idioma_ui(salvo: Option<&str>, locale_sistema: &str) -> &'static str {
+    match salvo {
+        Some("pt-BR") => "pt-BR",
+        Some("en") => "en",
+        _ if locale_sistema.starts_with("pt")
+            || locale_sistema.starts_with("PT")
+            || locale_sistema.starts_with("Pt")
+            || locale_sistema.starts_with("pT") =>
+        {
+            "pt-BR"
+        }
+        _ => "en",
+    }
+}
+
+/// O locale do sistema do processo (o `systemLocale` fiel:
+/// `LEARNING_DESK_LOCALE` manda, senão o locale do SO). No macOS sai do
+/// `NSLocale` do Foundation (sem subprocesso); nas outras plataformas, do
+/// ambiente de locale da sessão.
+fn locale_sistema_do_processo() -> String {
+    if let Ok(valor) = std::env::var("LEARNING_DESK_LOCALE") {
+        if !valor.trim().is_empty() {
+            return valor;
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        use objc2_foundation::NSLocale;
+        let identificador = NSLocale::currentLocale().localeIdentifier().to_string();
+        if !identificador.trim().is_empty() {
+            return identificador;
+        }
+    }
+    for nome in ["LC_ALL", "LC_MESSAGES", "LANG"] {
+        if let Ok(valor) = std::env::var(nome) {
+            if !valor.trim().is_empty() {
+                return valor;
+            }
+        }
+    }
+    String::new()
+}
+
+/// O idioma da interface resolvido neste processo (salvo > sistema):
+/// o que o menu inicial, os erros do Rust e o `?lang=` do redirect usam
+/// desde o primeiro instante, como o `ui()` do host fiel (P2-4/P2-5/P2-6).
+pub(crate) fn idioma_resolvido_do_processo() -> &'static str {
+    resolver_idioma_ui(
+        idioma_salvo_do_estado().as_deref(),
+        &locale_sistema_do_processo(),
+    )
 }
 
 /// Lê a config isolada da casca (B.1): pasta + `estado.json` se existir.
@@ -286,11 +349,35 @@ pub struct InfoPdf {
 static FECHANDO_APOS_FLUSH: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
+/// B.11 menus/i18n P2-10: a saída foi pedida pelo menu (Sair/⌘Q), não pelo
+/// fechar da janela — depois do flush, quem sai é o app inteiro (a fiel
+/// fechava todas as janelas no `before-quit`), e não só a principal.
+static SAINDO_PELO_MENU: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// O pedido de saída precisa do flush da UI antes de valer (P2-10): só na
+/// casca real, só na primeira vez — repetido, o `ExitRequested` que a
+/// própria saída dispara passa direto. Pura para a matriz em teste.
+fn saida_precisa_de_flush(casca_real: bool, flush_concluido: bool, teto_forcado: bool) -> bool {
+    casca_real && !flush_concluido && !teto_forcado
+}
+
+/// P2-10: o teto de 3 s do `before-quit` fiel estourou sem resposta da UI;
+/// a saída passa à força uma vez (o shim já tem o mesmo teto no flush).
+static SAIDA_FORCADA: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
 /// Resposta ao `casca-save-flush`: os saves da UI terminaram, pode fechar.
+/// Na saída pelo menu (P2-10) sai o app; no fechar da janela, só ela.
 #[tauri::command]
 fn casca_fechar_janela(app: tauri::AppHandle) -> Result<(), String> {
     use tauri::Manager;
     FECHANDO_APOS_FLUSH.store(true, std::sync::atomic::Ordering::SeqCst);
+    if SAINDO_PELO_MENU.load(std::sync::atomic::Ordering::SeqCst) {
+        eprintln!("[casca-janela] flush concluído; saindo pelo menu");
+        app.exit(0);
+        return Ok(());
+    }
     eprintln!("[casca-janela] flush concluído; fechando");
     /* Fechar no mini lembra os bounds dele e solta a foto (o
        `leave({closing:true})` fiel); a geometria não é restaurada
@@ -1288,7 +1375,8 @@ pub fn run() {
         })
         .setup(|app| {
             // B.9: geometria fiel do placeWindow + menu nativo inicial
-            // (placeholders pt-BR; o shim sincroniza mapa/rótulos no boot).
+            // (P2-4: já no idioma resolvido, sem flash PT; o shim
+            // sincroniza mapa/rótulos no boot).
             if casca_real_ligada() {
                 notificacao::instalar_foco(app.handle());
                 // B.11 (B9#3): no Windows/Linux a moldura do SO sai e a
@@ -1298,7 +1386,7 @@ pub fn run() {
                 colocar_janela(app.handle(), &dir_casca());
                     let inicial = menu::PedidoMenu {
                         mapa: Default::default(),
-                        rotulos: Default::default(),
+                        rotulos: menu::rotulos_do_idioma(idioma_resolvido_do_processo()),
                         conferir: true,
                         capturar_disponivel: conferir::capturar_disponivel(),
                         conferir_app: None,
@@ -1453,8 +1541,68 @@ pub fn run() {
             pacote::casca_pacote_preparar,
             pacote::casca_pacote_importar
         ])
-        .run(tauri::generate_context!())
-        .expect("erro ao rodar o app Tauri");
+        .build(tauri::generate_context!())
+        .expect("erro ao construir o app Tauri")
+        .run(|app_handle, evento| {
+            /* P2-10: o Sair/⌘Q do menu passa pelo `ExitRequested`, não pelo
+               `CloseRequested` da janela — sem este braço, sair pelo menu
+               pulava o flush dos saves pendentes que o `before-quit`
+               fiel garantia. Na casca real, a primeira saída é adiada,
+               o `casca-save-flush` sai para a principal e o shim responde
+               com `casca_fechar_janela` (que então sai pelo menu); o teto
+               de 3 s força a saída se a UI não responder. */
+            if let tauri::RunEvent::ExitRequested { api, .. } = evento {
+                use tauri::Emitter;
+                use tauri::Manager;
+                let flush_concluido = FECHANDO_APOS_FLUSH.load(std::sync::atomic::Ordering::SeqCst);
+                let teto_forcado = SAIDA_FORCADA.load(std::sync::atomic::Ordering::SeqCst);
+                if saida_precisa_de_flush(casca_real_ligada(), flush_concluido, teto_forcado) {
+                    api.prevent_exit();
+                    SAINDO_PELO_MENU.store(true, std::sync::atomic::Ordering::SeqCst);
+                    eprintln!("[casca-janela] saída pelo menu pedida; aguardando flush da UI");
+                    if let Some(janela) = app_handle.get_webview_window("principal") {
+                        let _ = janela.emit("casca-save-flush", ());
+                    }
+                    let handle = app_handle.clone();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_millis(3000));
+                        if !FECHANDO_APOS_FLUSH.load(std::sync::atomic::Ordering::SeqCst) {
+                            SAIDA_FORCADA.store(true, std::sync::atomic::Ordering::SeqCst);
+                            eprintln!("[casca-janela] teto do flush estourou; saindo à força");
+                            handle.exit(0);
+                        }
+                    });
+                }
+            }
+        });
+}
+
+#[cfg(test)]
+mod test_idioma_e_saida {
+    use super::{resolver_idioma_ui, saida_precisa_de_flush};
+
+    #[test]
+    fn idioma_resolve_salvo_manda_e_virgem_segue_o_sistema() {
+        /* P2-5/P2-6: o `resolveUi` fiel, nos dois locales do virgem. */
+        assert_eq!(resolver_idioma_ui(Some("en"), "pt-BR"), "en");
+        assert_eq!(resolver_idioma_ui(Some("pt-BR"), "en-US"), "pt-BR");
+        assert_eq!(resolver_idioma_ui(None, "en-US"), "en");
+        assert_eq!(resolver_idioma_ui(None, "pt-BR"), "pt-BR");
+        assert_eq!(resolver_idioma_ui(None, "PT-PT"), "pt-BR");
+        assert_eq!(resolver_idioma_ui(None, "fr-FR"), "en");
+        assert_eq!(resolver_idioma_ui(Some("fr"), "pt-BR"), "pt-BR");
+        assert_eq!(resolver_idioma_ui(None, ""), "en");
+    }
+
+    #[test]
+    fn saida_so_precisa_de_flush_na_primeira_vez_da_casca_real() {
+        /* P2-10: adia só a primeira saída da casca real; a repetida (a que
+           a própria saída dispara) e a forçada pelo teto passam. */
+        assert!(saida_precisa_de_flush(true, false, false));
+        assert!(!saida_precisa_de_flush(true, true, false));
+        assert!(!saida_precisa_de_flush(true, false, true));
+        assert!(!saida_precisa_de_flush(false, false, false));
+    }
 }
 
 #[cfg(test)]

@@ -24,7 +24,7 @@ import {criarConjuntoXopp} from './xopp-shim.mjs';
 import {criarConcessoesLeitor} from './pdf-grants-shim.mjs';
 import {criarMetodosGgbQuadro} from './ggb-quadro.mjs';
 import {appDoRotuloConferir, assinarMenuCheckConferir, criarMetodosConferir} from './conferir-shim.mjs';
-import {criarMetodosAtalhos} from './atalhos-shim.mjs';
+import {criarMetodosAtalhos, intencaoZoomJanela} from './atalhos-shim.mjs';
 import {criarMetodosConfig} from './config-metodos.mjs';
 import {idiomaDoLocaleSistema, idiomaSalvoNormalizado, normalizarIdiomaTutor} from './config-shim.mjs';
 import {criarMetodosProvedores} from './provedores-shim.mjs';
@@ -1439,11 +1439,44 @@ tratarLinkExternoDoAplet = (url) => {
 
 const metodosAtalhosB6 = criarMetodosAtalhos({
   registrarReal, registrarChamada,
+  /* Tetos do preload fiel (P2-9) nos textos do catálogo, no idioma corrente. */
+  textoErroMapa: () => idioma === 'en' ? 'The keymap exceeds the 40-entry limit.' : 'O mapa de atalhos excede o limite de 40 entradas.',
+  textoErroAtalho: () => idioma === 'en' ? 'A shortcut exceeds the 40-character limit.' : 'Um atalho excede o limite de 40 caracteres.',
   aoMudarMenu: (/** @type {any} */ menu) => {
     mapaMenuAtual = menu && typeof menu === 'object' ? menu : null;
     void sincronizarMenuNativo();
   },
 });
+
+/* Zoom da janela sem painel de PDF (P2-3): na fiel, Mod+=/-/0 fora do
+   leitor ia para o zoom da página do Chromium; o renderer copiado só
+   consome a tecla com um leitor selecionado, então o shim confere, já
+   fora do despacho, se ela ficou sem dono (`defaultPrevented`) e aplica
+   o zoom CSS da janela. Os passos são os do leitor (0.2), na faixa
+   0.25–5; a escada fina do Chromium fica como limite registrado. */
+let fatorZoomJanela = 1;
+
+/** Aplica a intenção de zoom à janela (o `style.zoom` do documento). @param {'aumentar' | 'diminuir' | 'resetar'} intencao */
+function aplicarZoomJanela(intencao) {
+  if (intencao === 'resetar') fatorZoomJanela = 1;
+  else {
+    const delta = intencao === 'aumentar' ? 0.2 : -0.2;
+    fatorZoomJanela = Math.min(5, Math.max(0.25, Math.round((fatorZoomJanela + delta) * 100) / 100));
+  }
+  const estilo = typeof document !== 'undefined' ? document.documentElement?.style : null;
+  if (estilo) estilo.zoom = String(fatorZoomJanela);
+  registrarReal('zoomJanela', `fator=${fatorZoomJanela} via=${intencao}`);
+}
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('keydown', (/** @type {KeyboardEvent} */ evento) => {
+    const intencao = intencaoZoomJanela(evento);
+    if (!intencao) return;
+    setTimeout(() => {
+      if (!evento.defaultPrevented) aplicarZoomJanela(intencao);
+    }, 0);
+  });
+}
 
 const metodosProvedoresB6 = criarMetodosProvedores({
   invoke, registrarReal, registrarChamada,

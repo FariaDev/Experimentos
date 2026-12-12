@@ -29,9 +29,12 @@ async function main() {
       if (valor) destino.searchParams.set(chave, valor);
     }
     if (config.tema && !destino.searchParams.has('tema')) destino.searchParams.set('tema', config.tema);
-    /* B.6: sem `?lang=`, o idioma guardado no estado isolado vale (o
-       `--mesa-language` do preload fiel), para a casca nascer nele. */
-    if (config.idiomaSalvo && (config.idiomaSalvo === 'en' || config.idiomaSalvo === 'pt-BR') && !destino.searchParams.has('lang')) destino.searchParams.set('lang', config.idiomaSalvo);
+    /* B.6 + P2-5: sem `?lang=`, vale o idioma resolvido do host (guardado
+       ou, no virgem, o do sistema) — o `--mesa-language` do preload fiel,
+       para a casca nascer nele e o `i18n-pending` esconder os fallbacks
+       PT no virgem em sistema `en`. */
+    const idiomaRedirect = config.idiomaResolvido || config.idiomaSalvo;
+    if (idiomaRedirect && (idiomaRedirect === 'en' || idiomaRedirect === 'pt-BR') && !destino.searchParams.has('lang')) destino.searchParams.set('lang', idiomaRedirect);
     location.replace(destino.href);
     return;
   }
