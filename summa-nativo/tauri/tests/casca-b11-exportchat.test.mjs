@@ -165,10 +165,16 @@ test('exportChat sem conversa na loja devolve o erro fiel do registro ausente (p
   }
 });
 
-test('exportChat com o tutor desligado cai no stub nomeado (não finge sucesso)', async () => {
+test('exportChat com o tutor desligado rejeita com o recordMissing fiel (não finge sucesso)', async () => {
+  /* Rebase da S1 sobre a mainline: desligado não cai mais no stub que
+     resolvia `undefined`; lança o `err.opencode.recordMissing` fiel
+     (followup R12, DECISÃO D21), logado pelo nome. */
   chamadasNomeadasFalsas.length = 0;
   const metodos = metodosTutorFalsos({tutorLigado: () => false});
-  assert.equal(await metodos.exportChat(), undefined);
+  await assert.rejects(
+    () => metodos.exportChat(),
+    /O registro desta sessão está indisponível\. O arquivo foi preservado; comece outra sessão\./,
+  );
   assert.deepEqual(chamadasNomeadasFalsas, ['exportChat']);
 });
 

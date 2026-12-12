@@ -1,5 +1,6 @@
 // @ts-check
 import {criarTradutorTutor} from './tutor-fake.mjs';
+import {TEXTO_OPENCODE_AUSENTE} from './apoio-shim.mjs';
 
 /* Chat lateral do porte (B.11 fatia 5): o manager da 1.5.3
    (`desk/sidechat-manager.cjs` + `desk/sidechat-store.cjs` +
@@ -756,7 +757,12 @@ export function criarLateral(deps) {
 
   const metodos = {
     sidechatOpen: async (input = {}) => {
-      if (!deps.tutorLigado()) return deps.stubNomeado('sidechatOpen')(input);
+      /* Desligado (S1, DECISÃO D21): o painel abre vazio e logado; o payload
+         local fiel (descritor do store) fica para a fatia do lateral desligado. */
+      if (!deps.tutorLigado()) {
+        deps.registrarChamada('sidechatOpen', 'tutor desligado: painel vazio');
+        return {};
+      }
       if (!ehObjetoLateral(input)) throw Error('Pedido inválido.');
       if (input.fresh !== undefined && typeof input.fresh !== 'boolean') throw Error('Pedido inválido.');
       refsLimpasLateral(input.refs, t);
@@ -794,7 +800,10 @@ export function criarLateral(deps) {
       return payloadPara(await resolverEntrada(input));
     },
     sidechatPrompt: async (input = {}) => {
-      if (!deps.tutorLigado()) return deps.stubNomeado('sidechatPrompt')(input);
+      if (!deps.tutorLigado()) {
+        deps.registrarChamada('sidechatPrompt', 'tutor desligado');
+        return {sent: false, retryable: true, error: TEXTO_OPENCODE_AUSENTE};
+      }
       const entrada = await resolverEntrada(input);
       const recusa = typeof deps.recusaRodada === 'function' ? await deps.recusaRodada() : null;
       if (recusa) return {sent: false, retryable: false, error: recusa};

@@ -1415,6 +1415,7 @@ pub fn run() {
             barra_titulo::casca_janela_controle,
             notificacao::casca_notificar,
             desklog::casca_abrir_log,
+            desklog::casca_abrir_caminho,
             pending::casca_pending_ler,
             pending::casca_tray_gravar,
             pending::casca_fila_gravar,

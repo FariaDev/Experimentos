@@ -1,0 +1,186 @@
+// @ts-check
+/* Followup R12 + S1 (tutor desligado): sem SUMMA_NATIVO_TUTOR_FAKE a config
+   não liga o tutor; cada método do S1 responde/refusa com o texto catalogado
+   fiel (1.5.3), e os stubs sem dono do inventário R12 viram comportamento
+   real pequeno ou stub nomeado logado — nunca silêncio nem TypeError cru.
+   O invoke do Tauri é fakeado pelo __TAURI_INTERNALS__ (harness do casca-shim). */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import zlib from 'node:zlib';
+
+const XML_CADERNO = [
+  '<xournal><metadata/><page width="600" height="800">',
+  '<background type="solid" color="#ffffffff" style="plain"/>',
+  '<layer><text x="10" y="20" size="12">Ola&apos;caderno</text></layer></page>',
+  '<page width="600" height="800"><background type="solid" color="#ffffffff" style="plain"/>',
+  '<layer><text x="10" y="20" size="12">segunda</text></layer></page></xournal>',
+].join('');
+const GZ_CADERNO = zlib.gzipSync(Buffer.from(XML_CADERNO, 'utf8'));
+
+/** @type {string[][]} */
+const comandos = [];
+let abrirCaminhoFalha = false;
+let configLer = {xournalPath: '/Applications/Xournal++.app'};
+
+globalThis.window = globalThis;
+globalThis.location = {search: '', href: 'tauri://localhost/casca.html'};
+globalThis.__TAURI_INTERNALS__ = {
+  invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
+    comandos.push([comando, args]);
+    switch (comando) {
+      case 'casca_config': return {dir: '/tmp/casca-r12f', estadoJson: null, platform: 'darwin'};
+      case 'casca_config_ler': return configLer;
+      case 'casca_abrir_caminho':
+        if (abrirCaminhoFalha) throw new Error('open: caminho recusado pelo sistema');
+        return undefined;
+      case 'casca_xopp_canonico':
+      case 'casca_caminho_real': return args?.caminho;
+      case 'casca_escolher': return {caminho: '/tmp/caderno.xopp', nativo: true};
+      case 'casca_stat_simples': return {tamanho: GZ_CADERNO.length, mtimeMs: 0, ehArquivo: true};
+      case 'ler_xopp': return GZ_CADERNO.toString('base64');
+      case 'casca_caderno_exportar': return 'UE5HLUZPEFRVUkE=';
+      case 'casca_pdf_resolver': return null;
+      default: return undefined;
+    }
+  },
+};
+
+await import('../casca-real/shim-boot.mjs');
+const desk = globalThis.window.desk;
+
+/** @param {string} trecho @returns {boolean} */
+const logTem = (trecho) => globalThis.window.__deskChamadasBoot.some((/** @type {string} */ l) => l.includes(trecho));
+
+/* Textos fiéis (pt-BR.json 1.5.3): err.opencode.notFound / recordMissing. */
+const MSG_SEM_OPENCODE = 'O OpenCode não está instalado.';
+const MSG_SEM_RECORD = 'O registro desta sessão está indisponível. O arquivo foi preservado; comece outra sessão.';
+
+test('S1: connect rejeita com o texto fiel (foco, Ligar, enviar e troca voam connect)', async () => {
+  await assert.rejects(() => desk.connect(), (erro) => {
+    assert.equal(erro.message, MSG_SEM_OPENCODE);
+    assert.ok(!/Cannot read properties/.test(erro.message), 'nada de TypeError cru de result.models');
+    return true;
+  });
+  assert.ok(logTem('STUB desk.connect'), 'recusa nomeada no log, nunca silêncio');
+});
+
+test('S1: newSession e openSession recusam com o mesmo texto fiel (toast nomeado, sem TypeError)', async () => {
+  await assert.rejects(() => desk.newSession({}), (e) => e.message === MSG_SEM_OPENCODE);
+  await assert.rejects(() => desk.openSession('/tmp/sessao-sintetica.jsonl'), (e) => e.message === MSG_SEM_OPENCODE);
+});
+
+test('S1: settings rejeita com o texto fiel (troca de modelo toasta; o refresh segue silencioso no chamador)', async () => {
+  await assert.rejects(() => desk.settings({model: 'opencode/gpt-5'}), (e) => e.message === MSG_SEM_OPENCODE);
+});
+
+test('S1: prompt respondido {sent:false} fiel mesmo inalcançável (envio conecta antes)', async () => {
+  const r = await desk.prompt({text: 'olá', refs: []});
+  assert.deepEqual(r, {sent: false, retryable: true, error: MSG_SEM_OPENCODE});
+});
+
+test('S1: conversations devolve a lista local fiel (vazia sem loja)', async () => {
+  assert.deepEqual(await desk.conversations(), []);
+});
+
+test('S1: exportChat rejeita com o recordMissing fiel em vez de silêncio', async () => {
+  await assert.rejects(() => desk.exportChat(), (/** @type {Error} */ e) => {
+    assert.equal(e.message, MSG_SEM_RECORD);
+    return true;
+  });
+});
+
+test('S1: sidechatPrompt recusa {sent:false,error} fiel; sidechatOpen abre painel vazio logado', async () => {
+  const r = await desk.sidechatPrompt({id: 'sc-1', text: 'olá'});
+  assert.equal(r.sent, false);
+  assert.equal(r.error, MSG_SEM_OPENCODE);
+  assert.deepEqual(await desk.sidechatOpen({refs: []}), {});
+});
+
+test('S1: connectCancel desligado devolve false fiel (sem tentativa em voo)', async () => {
+  assert.equal(await desk.connectCancel(), false);
+});
+
+test('readNotebookPage: payload inválido rejeita no formato fiel antes de ler disco', async () => {
+  await assert.rejects(
+    () => desk.readNotebookPage({caminho: '', pagina: 0}),
+    /notebook-page-read: recebido .*esperado \{caminho: string, pagina: número inteiro ≥ 1\}/,
+  );
+});
+
+test('readNotebookPage: página real do caderno autorizado devolve {image}', async () => {
+  await desk.init();
+  assert.equal(await desk.pickXopp(), '/tmp/caderno.xopp');
+  const r = await desk.readNotebookPage({caminho: '/tmp/caderno.xopp', pagina: 2});
+  assert.equal(r.image, 'UE5HLUZPEFRVUkE=');
+  assert.ok(logTem('REAL desk.readNotebookPage'));
+  await assert.rejects(
+    () => desk.readNotebookPage({caminho: '/tmp/caderno.xopp', pagina: 9}),
+    /page does not exist: received 9; expected between 1 and 2/,
+  );
+});
+
+test('phone: start/stop/status devolvem o snapshot fiel desligado/erro, logados', async () => {
+  const base = {count: 0, seen: false, url: '', address: '', candidates: [], qr: null};
+  assert.deepEqual(await desk.phoneStart({}), {...base, state: 'error'});
+  assert.deepEqual(await desk.phoneStop(), {...base, state: 'off'});
+  assert.deepEqual(await desk.phoneStatus(), {...base, state: 'off'});
+  assert.ok(logTem('STUB desk.phoneStart'));
+  assert.ok(logTem('STUB desk.phoneStop'));
+});
+
+test('openXournal: abre o alvo resolvido via comando Rust; falha vira launchFailed fiel', async () => {
+  await desk.openXournal();
+  assert.ok(comandos.some(([c, a]) => c === 'casca_abrir_caminho' && a?.caminho === '/Applications/Xournal++.app'));
+  assert.ok(logTem('REAL desk.openXournal'));
+  abrirCaminhoFalha = true;
+  try {
+    await assert.rejects(() => desk.openXournal(), /Não foi possível abrir o Xournal\+\+ \(.*\)\. O caminho nas Configurações deve apontar para o executável do Xournal\+\+; recebido \/Applications\/Xournal\+\+\.app\./);
+  } finally { abrirCaminhoFalha = false; }
+  configLer = {xournalPath: '/opt/Xournal++.app'};
+  await desk.openXournal();
+  assert.ok(comandos.some(([c, a]) => c === 'casca_abrir_caminho' && a?.caminho === '/opt/Xournal++.app'));
+});
+
+test('ambitusInk: status desligado fiel, set recusa nomeada sem ponte e valida payload', async () => {
+  assert.deepEqual(await desk.ambitusInkStatus(), {enabled: false, reason: null});
+  assert.ok(logTem('STUB desk.ambitusInkStatus'));
+  assert.deepEqual(await desk.ambitusInkSet({on: true}), {ok: false, reason: 'no-model'});
+  assert.deepEqual(await desk.ambitusInkSet({on: false}), {ok: true});
+  await assert.rejects(() => desk.ambitusInkSet({}), /ambitus-ink-set: recebido .*esperado \{on: boolean\}/);
+});
+
+test('components: stub nomeado com a forma fiel {rows:[]} (dono: fatia do atualizador)', async () => {
+  assert.deepEqual(await desk.components({manual: false}), {rows: []});
+  assert.ok(logTem('STUB desk.components'));
+});
+
+test('linkConfirmRespond (R7 real): id desconhecido ou ausente devolve o stale fiel', async () => {
+  /* Rebase S1 sobre a mainline: o stub D25 foi substituído pelo host real
+     da R7 (link-confirm-shim); sem pedido pendente, desconhecido e sem id
+     são ambos `stale`, sem lançar. */
+  assert.deepEqual(await desk.linkConfirmRespond({id: 'l-1', ok: true}), {ok: false, stale: true});
+  assert.deepEqual(await desk.linkConfirmRespond({ok: true}), {ok: false, stale: true});
+  assert.ok(logTem('REAL desk.linkConfirmRespond'));
+});
+
+test('quadroOpenFromCourse (R9 real): id inválido rejeita no texto fiel; peça ausente rejeita nomeado', async () => {
+  /* Rebase S1 sobre a mainline: o stub D26 foi substituído pela
+     implementação real da R9 (quadro-abrir-shim) — nunca o stub. */
+  await assert.rejects(() => desk.quadroOpenFromCourse('peça-1'), /Peça inválida: recebi .*esperado act-…/);
+  await assert.rejects(
+    () => desk.quadroOpenFromCourse('act-1a2b3c'),
+    (/** @type {Error} */ e) => /não está nesta sessão|Abrir no quadro só vale/.test(e.message),
+  );
+});
+
+test('ouvintes sem produtor: registrar loga STUB nomeado em cada canal (nunca silêncio)', () => {
+  /* `onLinkConfirm` saiu da lista no rebase: é REAL desde a R7 (dispara no
+     clique do applet), não mais um ouvinte sem produtor. */
+  for (const canal of ['onPhoneEvent', 'onAmbitusPage', 'onAmbitusPageThumb', 'onTutorMaterial']) {
+    const antes = globalThis.window.__deskChamadasBoot.length;
+    const cancelar = desk[canal](() => {});
+    const novas = globalThis.window.__deskChamadasBoot.slice(antes).join('\n');
+    assert.ok(novas.includes(`STUB desk.${canal}`), `${canal} logado: ${novas}`);
+    assert.equal(typeof cancelar, 'function');
+  }
+});

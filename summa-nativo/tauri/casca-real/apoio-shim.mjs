@@ -8,6 +8,14 @@ import {providerView} from './src/opencode-providers-state.mjs';
 import {converterHistoricoTutor, MSG_COMPACTACAO_FALHOU} from './tutor-fake.mjs';
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
 
+/* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha os
+   textos catalogados fiéis que o host da 1.5.3 lança quando o programa não
+   sobe (`err.opencode.notFound` / `err.opencode.recordMissing` do pt-BR) —
+   a coluna e o toast mostram a mensagem nomeada, nunca o TypeError cru de
+   `result.models` que o voo do connect fazia com o `undefined` do stub. */
+export const TEXTO_OPENCODE_AUSENTE = 'O OpenCode não está instalado.';
+export const TEXTO_SEM_REGISTRO_SESSAO = 'O registro desta sessão está indisponível. O arquivo foi preservado; comece outra sessão.';
+
 /**
  * Ponte do contrato de medição: as marcas `summa:*` do renderer real
  * (`startup-marks.mjs`) viram `primeira_pintura` / `primeira_pagina_pdf`
@@ -536,19 +544,28 @@ export function criarMetodosTutor(deps) {
 
   return {
     connect: async () => {
-      if (!tutorLigado()) return stubNomeado('connect')();
+      if (!tutorLigado()) {
+        registrarChamada('connect', 'tutor desligado');
+        throw new Error(TEXTO_OPENCODE_AUSENTE);
+      }
       registrarReal('connect', 'fake local B.8 (sessão/modelos/medidor pelo HTTP do fake)');
       await garantirTutor();
       registrarReal('onEvent', 'ouvintes do turno sobre o SSE do fake');
       return cargaDaSessao();
     },
     connectCancel: async () => {
-      if (!tutorLigado()) return stubNomeado('connectCancel')();
+      if (!tutorLigado()) {
+        registrarChamada('connectCancel', 'tutor desligado; sem tentativa em voo');
+        return false;
+      }
       registrarReal('connectCancel', 'sem subida em voo para cancelar no fake B.3');
       return true;
     },
     prompt: async (/** @type {any} */ payload) => {
-      if (!tutorLigado()) return stubNomeado('prompt')(payload);
+      if (!tutorLigado()) {
+        registrarChamada('prompt', 'tutor desligado');
+        return {sent: false, retryable: true, error: TEXTO_OPENCODE_AUSENTE};
+      }
       /* DECISÃO B.11 nº 28: espelho do `pi-prompt` fiel
          (`tutor-prompt-host.cjs`) — rodada travada recusa com o texto
          `exam.round.noHints` antes de qualquer contato com o tutor. */
@@ -663,13 +680,18 @@ export function criarMetodosTutor(deps) {
     },
     /** Sessões da conversa: biblioteca, nova conversa e retomada (B.3 nº 7). */
     conversations: async () => {
-      if (!tutorLigado()) return stubNomeado('conversations')();
-      registrarReal('conversations', 'biblioteca da loja de sessões da casca');
+      /* Desligado, a lista fiel (`conversation-list`) é a loja local da matéria:
+         sem servidor, lê o mesmo `tutor-sessoes.json` — vazio é lista vazia. */
+      if (!tutorLigado()) registrarReal('conversations', 'tutor desligado: lista local fiel');
+      else registrarReal('conversations', 'biblioteca da loja de sessões da casca');
       const loja = await lerLojaSessoes();
       return loja.sessions.map(descritorPublico);
     },
     newSession: async (/** @type {any} */ opcoes) => {
-      if (!tutorLigado()) return stubNomeado('newSession')(opcoes);
+      if (!tutorLigado()) {
+        registrarChamada('newSession', 'tutor desligado');
+        throw new Error(TEXTO_OPENCODE_AUSENTE);
+      }
       registrarReal('newSession', 'sessão nova na loja + POST /api/session do fake');
       await garantirTutor();
       const loja = await lerLojaSessoes();
@@ -718,7 +740,10 @@ export function criarMetodosTutor(deps) {
       };
     },
     openSession: async (/** @type {any} */ arquivo) => {
-      if (!tutorLigado()) return stubNomeado('openSession')(arquivo);
+      if (!tutorLigado()) {
+        registrarChamada('openSession', 'tutor desligado');
+        throw new Error(TEXTO_OPENCODE_AUSENTE);
+      }
       registrarReal('openSession', 'retomada: troca a sessão corrente e relê o histórico do servidor');
       await garantirTutor();
       const loja = await lerLojaSessoes();
@@ -740,7 +765,10 @@ export function criarMetodosTutor(deps) {
       };
     },
     exportChat: async () => {
-      if (!tutorLigado()) return stubNomeado('exportChat')();
+      if (!tutorLigado()) {
+        registrarChamada('exportChat', 'tutor desligado; sem registro local de conversa no porte');
+        throw new Error(TEXTO_SEM_REGISTRO_SESSAO);
+      }
       registrarReal('exportChat', 'conversa exportada pelo diálogo de salvar (casca_exportar_chat)');
       const rotulos = rotulosDeExportacao(typeof deps.idiomaUi === 'function' ? deps.idiomaUi() : 'pt-BR');
       /* Sem sessão corrente não há registro para exportar — o erro fiel
