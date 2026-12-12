@@ -773,3 +773,47 @@ tinta e blob (recaptura do mesmo tamanho em curso), D2/D3 material
 PDF/promotion (fatia própria), lacunas do `verify:flow` (dono
 harness/driver), fullscreen (dono parte final/testes), item
 sidechat (sub-item da foto por gesto já refeita na fatia 13).
+
+## 2026-12-15 23:28 BRT — revisão do Duet da GeoGebra entre sessões + diretriz do Lucas
+
+- Fatia GeoGebra entre sessões mesclada (`c87a3fb`, commit do
+  agente `19191f1`): fiel×fiel 0,000% e porte×porte 0,000% entre
+  sessões novas; fiel×porte 2,972% nos exports 1600×1294.
+- Revisão do Duet: o par a 1191×763 foi **aceito como diferença
+  de motor**, mas o PARIDADE passou a escrever o que de fato
+  existe — as fileiras 3 e 4 do Álgebra (e a Entrada) descem
+  1 pt no porte (separadores 372/470 × 370/468) por métrica de
+  fonte do motor; nada de "sem deslocamento de layout". Os dois
+  flips para `[x]` feitos no merge foram **revertidos**
+  (`723f05f`): os itens GeoGebra seguem `[~]` por (a) o par
+  antigo a 1100×700 com deriva até +42 px — correção de
+  assentamento nos dois scripts + 2 sessões/lado a 1100×700 nos
+  dois temas; se a deriva reaparecer só no porte, é defeito de
+  produto com dono — e (b) o gesto de menu da fiel (falhou em
+  2 de 4 corridas), que precisa do par menu×menu ou da prova de
+  que a falha é do script. Contagem registrada de volta a
+  **49 `[x]` / 16 `[~]` / 0 `[ ]`**.
+- Fatia **GeoGebra assentamento** lançada em worktree no HD
+  externo (`/Volumes/Hd 1tb/summa-slices/geo-assentamento`,
+  branch `t3/summa-geogebra-assentamento`): espera de
+  assentamento antes do `ggbShot` nos dois scripts, redo a
+  1100×700 e diagnóstico do menu.
+- Diretriz do Lucas (via Duet, 23:28 BRT): trabalhar o máximo
+  antes de domingo ~11h BRT, quando o porte passa ao Devin
+  (máquinas na nuvem macOS/Windows/Linux com tela). Até 4
+  subagentes ocupados, worktrees novas no HD. Documento para o
+  Devin só é pedido domingo de manhã — não escrever ainda.
+- Fatia **capturas multiplataforma** lançada (worktree HD
+  `multiplat`, branch `t3/capturas-multiplataforma`): camada de
+  medição/comparação de PNGs fiel×porte em Windows/Linux além
+  do macOS (sem `sips`), comando por SO documentado e passo de
+  CI nos três SOs.
+- Fatia **revisão geral** lançada (worktree HD `revisao-geral`,
+  branch `t3/revisao-geral-b11`): revisor Ember somente-leitura
+  sobre o porte inteiro contra a 1.5.3; achados com prioridade
+  vêm para este ESTADO por transcrição do orquestrador e viram
+  fatias.
+- Seguem em curso: recaptura seleção/tinta + blob (porte ainda
+  com fotos 3200×1606 no momento do lançamento da assentamento)
+  e a suíte do orquestrador do merge GeoGebra (npm/cargo/bundle/
+  janela verdes; atualizador em reconstrução de artefatos).
