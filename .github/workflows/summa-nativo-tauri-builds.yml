@@ -243,3 +243,72 @@ jobs:
             summa-nativo/tauri/src-tauri/target/release/bundle/deb/*.deb
             summa-nativo/tauri/src-tauri/target/release/bundle/rpm/*.rpm
           if-no-files-found: error
+
+      # B.11 capturas multiplataforma (scripts/captura-cdp.mjs +
+      # capturar-tauri-webdriver.mjs): tentativa honesta de capturar a
+      # fiel 1.5.3 por CDP e o porte por tauri-driver/WebDriver nos
+      # runners, sem Swift/screencapture. continue-on-error: o passo
+      # registra o bloqueio real no log (fonte da fiel indisponível,
+      # driver sem WebKitWebDriver, Electron sem libs) sem derrubar o
+      # job dos instaladores acima. Nada é escrito no repo da Summa:
+      # o checkout da tag é só leitura no workspace do runner.
+      - name: Checkout da fiel 1.5.3 (somente leitura)
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: FariaDev/summa
+          ref: v1.5.3
+          path: ref153-src
+          fetch-depth: 1
+
+      - name: Captura CDP da fiel (tentativa nos tres SOs)
+        continue-on-error: true
+        shell: bash
+        run: |
+          cd summa-nativo/tauri
+          mkdir -p capturas-ci
+          if [ ! -f "$GITHUB_WORKSPACE/ref153-src/desk/main.cjs" ]; then
+            echo "BLOQUEIO: fonte desk da v1.5.3 indisponivel neste runner (checkout acima falhou; repo privado sem token nao baixa)."
+            echo "BLOQUEIO registrado no resumo; o caminho local e preparar-fiel-cdp.mjs + capturar-153-cdp.mjs (ver CAPTURAS-MULTIPLATAFORMA.md)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          node scripts/preparar-fiel-cdp.mjs --origem "$GITHUB_WORKSPACE/ref153-src/desk" --destino "$GITHUB_WORKSPACE/ref153"
+          PRE=""; [ "$RUNNER_OS" = "Linux" ] && command -v xvfb-run >/dev/null && PRE="xvfb-run -a"
+          $PRE node scripts/capturar-153-cdp.mjs claro --desk "$GITHUB_WORKSPACE/ref153" --saida capturas-ci/fiel-claro.png --base "$GITHUB_WORKSPACE/captura-base"
+          $PRE node scripts/capturar-153-cdp.mjs escuro --desk "$GITHUB_WORKSPACE/ref153" --saida capturas-ci/fiel-escuro.png --base "$GITHUB_WORKSPACE/captura-base"
+          echo "fiel capturada por CDP nos dois temas (ver artefato capturas-ci-${{ matrix.label }})" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Captura WebDriver do porte (tentativa Linux/Windows)
+        continue-on-error: true
+        if: runner.os != 'macOS'
+        shell: bash
+        run: |
+          cd summa-nativo/tauri
+          mkdir -p capturas-ci
+          cargo install tauri-driver --version '^2' --locked || cargo install tauri-driver --version '^2'
+          export PATH="$HOME/.cargo/bin:$PATH"
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            for d in /usr/libexec/webkit2gtk-4.1 /usr/lib/webkit2gtk-4.1; do
+              [ -x "$d/WebKitWebDriver" ] && export PATH="$d:$PATH"
+            done
+            which WebKitWebDriver || echo "AVISO: WebKitWebDriver fora do PATH; a sessao WebDriver tende a falhar (bloqueio registrado abaixo)."
+            BIN="$GITHUB_WORKSPACE/summa-nativo/tauri/src-tauri/target/release/summa-nativo-tauri"
+            PRE=""; command -v xvfb-run >/dev/null && PRE="xvfb-run -a"
+          else
+            BIN="$GITHUB_WORKSPACE/summa-nativo/tauri/src-tauri/target/release/summa-nativo-tauri.exe"
+            PRE=""
+          fi
+          $PRE node scripts/capturar-tauri-webdriver.mjs --binario "$BIN" --saida capturas-ci/porte.png || echo "BLOQUEIO porte: captura WebDriver nao saiu neste runner (saida acima); caminho manual no CAPTURAS-MULTIPLATAFORMA.md." >> "$GITHUB_STEP_SUMMARY"
+          if [ -f capturas-ci/fiel-claro.png ] && [ -f capturas-ci/porte.png ]; then
+            node scripts/comparar-capturas.mjs capturas-ci/fiel-claro.png capturas-ci/porte.png | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "par fiel x porte incompleto neste runner; comparacao nao rodada." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Artefato capturas CI (PNGs da tentativa)
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-ci-${{ matrix.label }}
+          path: summa-nativo/tauri/capturas-ci/*.png
+          if-no-files-found: warn
