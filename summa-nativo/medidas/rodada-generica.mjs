@@ -2,6 +2,7 @@
 /* Uma rodada no app do contrato (GPUI/Tauri): ver nucleo (medir-nucleo.mjs). */
 import {spawn} from 'node:child_process';
 import os from 'node:os';
+import path from 'node:path';
 import {
   amostrarTabela, checkpointMemoria, criarColetorAmostras, deltaCpuNaJanela,
   dormir, encerrarArvore, esperarAte, novaRodadaBase, parsearLinhasEventos,
@@ -23,7 +24,9 @@ export async function rodarRodadaGenerica(ctx) {
   const tSpawn = Date.now();
   const rodada = novaRodadaBase(ctx.indice, ctx.papel, tSpawn, [...os.loadavg()], topCpu);
   const filho = spawn(ctx.exe, ['--pdf', ctx.pdfPath], {
-    env: {...process.env, SUMMA_NATIVO_MEDIR: '1', ...(ctx.rolar ? {SUMMA_NATIVO_ROLAR: '1'} : {}), ...(ctx.envExtra ?? {})},
+    /* R16: o default do binário é a casca real; a rodada do contrato
+       pede o calço (`=0`) e uma pasta tmp, nunca a de produção. */
+    env: {...process.env, SUMMA_NATIVO_MEDIR: '1', SUMMA_NATIVO_CASCA: '0', SUMMA_NATIVO_CASCA_DIR: path.join(os.tmpdir(), 'summa-nativo-medidas-cascarun'), ...(ctx.rolar ? {SUMMA_NATIVO_ROLAR: '1'} : {}), ...(ctx.envExtra ?? {})},
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   /** @type {EventoContrato[]} */

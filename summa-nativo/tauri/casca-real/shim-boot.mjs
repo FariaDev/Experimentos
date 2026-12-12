@@ -5,8 +5,9 @@
    o caminho connect/prompt do tutor sobre o fake local (transporte no Rust,
    tradução em tutor-fake.mjs). O resto vira stub nomeado e logado (nunca
    silêncio): toda chamada entra em window.__deskChamadasBoot e no stderr
-   via registrar_log (prefixo REAL ou STUB). Config isolada em
-   ~/Library/Caches/summa-nativo/casca-b1 (comandos casca_* no Rust); o PDF
+   via registrar_log (prefixo REAL ou STUB). Config na pasta de dados
+   (R16: produção `Mesa de Estudos` por default; `SUMMA_NATIVO_CASCA_DIR`
+   isola nas provas — comandos casca_* no Rust); o PDF
    de partida vem de SUMMA_NATIVO_CASCA_PDF ou --pdf na config do Rust. */
 import {invoke} from '@tauri-apps/api/core';
 import {criarMetodosTutor, criarPonteDeMedicao, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, proximoPassoRolagem} from './apoio-shim.mjs';

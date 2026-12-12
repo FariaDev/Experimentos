@@ -328,13 +328,14 @@ Só leitura de documentação, salvo onde está marcado **[verificado]**:
   suas diferenças de CSS/API e de worker; não verificado (só macOS aqui).
   A declaração completa do que foi/não foi verificado está em
   [RESULTADO-INSTALADORES.md](RESULTADO-INSTALADORES.md) §5.
-- **Etapa B.1 (casca/boot)**: com `SUMMA_NATIVO_CASCA=1`, a janela abre o
+- **Etapa B.1 (casca/boot)**: a janela abre o
   renderer real 1.5.3 (`casca.html` + `casca-real/`, cópia de
   `desk/index.html`+`desk/src/`) sobre o shim mínimo de `window.desk`
   (`casca-real/shim-boot.mjs`, stub nomeado para o resto) até a primeira
-  pintura da mesa, com config isolada em
-  `~/Library/Caches/summa-nativo/casca-b1/`. Sem a variável, a fatia segue
-  intacta. Detalhes, inventário dos 172 hosts e paridade em
+  pintura da mesa, com config na pasta de dados de produção
+  (`Mesa de Estudos` por plataforma; R16). Só `SUMMA_NATIVO_CASCA=0`
+  explícito abre a fatia/calço, e `SUMMA_NATIVO_CASCA_DIR` isola a pasta
+  nas provas. Detalhes, inventário dos 172 hosts e paridade em
   [RESULTADO-B1.md](RESULTADO-B1.md).
 - **Fora da fatia, sem porte**: o resto do renderer (`pdf.mjs` completo com
   notas/zoom/rotação/divisor, chat real com IPC do tutor, MCP, agentes),

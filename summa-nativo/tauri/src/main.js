@@ -20,8 +20,8 @@ function elemento(seletor) {
 async function main() {
   instalarCalcoElectron((comando, args) => invoke(comando, args));
   const config = await invoke('config_inicial');
-  /* Etapa B.1: com SUMMA_NATIVO_CASCA=1 a janela abre a casca real
-     (casca.html); sem a variável, a fatia segue intacta. */
+  /* R16: a casca real (casca.html) é o default do binário; só
+     SUMMA_NATIVO_CASCA=0 explícito abre a fatia/calço desta página. */
   if (config.cascaReal) {
     const destino = new URL('casca.html', location.href);
     for (const chave of ['tema', 'lang']) {
