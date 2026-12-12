@@ -158,3 +158,36 @@ Tocados: `src-tauri/src/lib.rs` (mod/manage/handler),
 `casca-real/shim-boot.mjs` (import + bloco no fim),
 `scripts/gerar-shim-casca.mjs` (união do gerador), `casca.html`
 (regenerado), `fase-1/PARIDADE.md` (nota em Lacunas, sem `[x]`).
+
+## 7. Rebase de preparação sobre a `932f5a9` (2026-12-12)
+
+Branch `t3/summa-nativo-d23-host-celular`, sobre o tip então atual da
+fase-1 (`932f5a9`, merge R3). Os 3 commits da origem (`f69fab9`,
+`240f071`, `1512a2c`) foram reproduzidos como commits novos por
+cherry-pick, sem merge na mainline e sem push. Os números do §4 valem
+para a base `833b533`; nesta base os reais são:
+
+- **Conflitos e resolução (união em todos):** o commit Rust aplicou
+  limpo (`lib.rs`/`Cargo.toml`/`Cargo.lock` por auto-merge — `mod
+  phone`, o `manage` no `setup`, os 3 comandos no handler e as 3
+  dependências somaram aos de GGB-04/R3 já no tip; o lock só ganhou
+  13 linhas porque `base64 0.23`/`getrandom 0.3` já estavam no grafo).
+  O commit do shim conflitou em 3 arquivos: `shim-boot.mjs` (união —
+  o import de `phone-shim` ao lado dos imports de mini/quadro-abrir/
+  mídia/backup que entraram depois; o bloco `phoneStart` no fim
+  aplicou limpo sobre `chamadoraEhLateral`), `gerar-shim-casca.mjs`
+  (união — `phone-shim.mjs` em `MODULOS_EMBUTIDOS` e na regex de
+  imports, sem perder backup/mini/mídia) e `casca.html` (`--ours` +
+  `node scripts/gerar-shim-casca.mjs`; segunda passagem idempotente,
+  `shim inalterado`). O commit do RESULTADO aplicou limpo
+  (`PARIDADE.md` por auto-merge). Nada em `casca-real/src/` tocado.
+- **Testes (logs em `/tmp/d23-*.log`):** `casca-b11-phone` 5/5;
+  `npm test` completo **567/567** (562 do tip + 5 da fatia);
+  `npm run check` ok (244 arquivos); `verify:fidelidade` ok (673
+  arquivos); `cargo test phone` via `comum/pesado.sh` **14/14**
+  (175 filtrados, 0 warning do `phone`).
+- **PARIDADE:** a nota ganhou o parágrafo da preparação — a D23
+  **não foi arquivada pelo Duet** (o host HTTP/QR é função da 1.5.3
+  e precisa de fatia própria) e esta preparação **não fecha caixa
+  visual**: sem o par de capturas do popover/página nos dois temas,
+  segue sem checkbox, dono = verificação visual das fatias de prova.

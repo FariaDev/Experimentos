@@ -919,6 +919,17 @@ Regra (b) do Duet: item só sai de `[~]` para `[x]` quando provado.
   próprio; falta a prova visual (popover com o QR + página aberta no
   celular) — dono = **verificação visual das fatias de prova**
   (RESULTADO-B11-PHONE).
+  Preparação para merge sobre a `932f5a9` (2026-12-12, branch
+  `t3/summa-nativo-d23-host-celular`): os 3 commits da D23 (tip
+  `1512a2c` na origem) foram reproduzidos por união sobre o tip atual
+  da fase-1 (`casca.html` pelo `--ours` + regeneração com a união de
+  módulos do gerador; `lib.rs`/`Cargo`/`PARIDADE` por união; detalhe
+  no §7 do RESULTADO). Como está: a D23 **não foi arquivada pelo
+  Duet** — o host HTTP/QR do celular é função da 1.5.3 e precisa de
+  fatia própria, que é esta; e esta preparação **não fecha caixa
+  visual**: sem o par de capturas (popover com QR + página aberta no
+  celular, fiel × porte nos dois temas) segue sem checkbox e sem
+  `[x]`, com o mesmo dono acima.
 
 ## B.11 — fechamento de paridade (revisão do Duet, 08:25 UTC)
 
