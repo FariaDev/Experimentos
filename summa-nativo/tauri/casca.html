@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-cx9d6WJy3fqCfMIcIp3DSWeW809BLNeP+mS7lo4nJQI=' 'wasm-unsafe-eval' 'sha256-cx9d6WJy3fqCfMIcIp3DSWeW809BLNeP+mS7lo4nJQI=' 'sha256-cx9d6WJy3fqCfMIcIp3DSWeW809BLNeP+mS7lo4nJQI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-TEGBTfZohK5NRQQrrPP2XNqwEFOpe6DbC4WLKMZMcg8=' 'wasm-unsafe-eval' 'sha256-TEGBTfZohK5NRQQrrPP2XNqwEFOpe6DbC4WLKMZMcg8=' 'sha256-TEGBTfZohK5NRQQrrPP2XNqwEFOpe6DbC4WLKMZMcg8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -17371,8 +17371,9 @@ function criarMetodosMidia({invoke, registrarReal, dirCasca}) {
    o caminho connect/prompt do tutor sobre o fake local (transporte no Rust,
    tradução em tutor-fake.mjs). O resto vira stub nomeado e logado (nunca
    silêncio): toda chamada entra em window.__deskChamadasBoot e no stderr
-   via registrar_log (prefixo REAL ou STUB). Config isolada em
-   ~/Library/Caches/summa-nativo/casca-b1 (comandos casca_* no Rust); o PDF
+   via registrar_log (prefixo REAL ou STUB). Config na pasta de dados
+   (R16: produção `Mesa de Estudos` por default; `SUMMA_NATIVO_CASCA_DIR`
+   isola nas provas — comandos casca_* no Rust); o PDF
    de partida vem de SUMMA_NATIVO_CASCA_PDF ou --pdf na config do Rust. */
 const invoke = (comando, args) => window.__TAURI_INTERNALS__.invoke(comando, args || {});
 /* B.11 fatia 19: sessões e materiais da aba Livre (espelho dos hosts

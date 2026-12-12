@@ -719,7 +719,9 @@ Regra (b) do Duet: item só sai de `[~]` para `[x]` quando provado.
   em si fechou na B.6 no nível de comando).
 - **Busca no vault real** (B7#5): aceita só no experimento (regra de
   isolamento); a produção busca no vault real do usuário — dono =
-  **transferência** (revisão do Duet 08:25 UTC).
+  **transferência** (revisão do Duet 08:25 UTC). Defaults da R16
+  virados (pasta de produção por default, sem env); a prova contra o
+  vault real segue pendente com este dono, sem tocar caixa.
 - **"Vencendo hoje" visual** (B7a): **fechado pela fatia 3 da
   B.11** — mesma semente sintética dos dois lados (`study.json` +
   `review-schedule.json`) e o mesmo número nos dois temas dos dois

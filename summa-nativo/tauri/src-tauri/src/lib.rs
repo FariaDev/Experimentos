@@ -62,9 +62,12 @@ pub struct ConfigInicial {
     /// app sem capabilities não concede — ver updater-teste/).
     pub versao_app: String,
     pub debug: bool,
-    /// Etapa B.1: `SUMMA_NATIVO_CASCA=1` abre a casca real (casca.html).
+    /// R16 (transferência): a casca real (`casca.html`) é o default do
+    /// binário; só `SUMMA_NATIVO_CASCA=0` explícito abre a página-calço
+    /// da fase 0.
     pub casca_real: bool,
-    /// Pasta isolada da config da casca (nunca a real da Summa).
+    /// Pasta da config da casca (R16: a de produção por default;
+    /// `SUMMA_NATIVO_CASCA_DIR` isola nas provas).
     pub casca_dir: String,
     /// B.6: idioma de interface guardado no estado isolado, para o redirect
     /// à casca nascer já no idioma certo (o `--mesa-language` do preload
@@ -72,16 +75,51 @@ pub struct ConfigInicial {
     pub idioma_salvo: Option<String>,
 }
 
-/// Pasta isolada da casca B.1: `SUMMA_NATIVO_CASCA_DIR` ou o padrão em
-/// `~/Library/Caches/summa-nativo/casca-b1`. Criada se não existir.
+/// Nome da pasta de dados de produção (o `LEGACY_DATA_FOLDER` fiel de
+/// `desk/user-data.cjs`): o app continua chamando `Mesa de Estudos`
+/// para quem já usa a Summa Electron abrir com tudo no lugar.
+const PASTA_DE_DADOS: &str = "Mesa de Estudos";
+
+/// A pasta de dados efetiva: `SUMMA_NATIVO_CASCA_DIR` (não vazia) manda;
+/// sem ela, a pasta de produção da plataforma — a mesma conta de
+/// `defaultUserDataDirectory` da 1.5.3 (macOS `Library/Application
+/// Support`, Windows `%APPDATA%`, demais `XDG_CONFIG_HOME` ou `.config`).
+/// Pura para provar os dois defaults sem tocar no ambiente do processo.
+fn dir_casca_de(
+    env_dir: Option<String>,
+    casa: Option<String>,
+    appdata: Option<String>,
+    xdg_config: Option<String>,
+    so: &str,
+) -> String {
+    if let Some(dir) = env_dir.filter(|v| !v.trim().is_empty()) {
+        return dir;
+    }
+    let casa = casa.filter(|v| !v.trim().is_empty()).unwrap_or_else(|| "/tmp".to_string());
+    let base = match so {
+        "macos" => std::path::PathBuf::from(casa).join("Library/Application Support"),
+        "windows" => appdata
+            .filter(|v| !v.trim().is_empty())
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| std::path::PathBuf::from(casa).join("AppData/Roaming")),
+        _ => xdg_config
+            .filter(|v| !v.trim().is_empty())
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| std::path::PathBuf::from(casa).join(".config")),
+    };
+    base.join(PASTA_DE_DADOS).to_string_lossy().into_owned()
+}
+
+/// Pasta da casca: `SUMMA_NATIVO_CASCA_DIR` ou a pasta de produção.
+/// Criada se não existir.
 fn dir_casca() -> String {
-    let dir = std::env::var("SUMMA_NATIVO_CASCA_DIR")
-        .ok()
-        .filter(|v| !v.trim().is_empty())
-        .unwrap_or_else(|| {
-            let casa = std::env::var("HOME").unwrap_or_else(|_| "/tmp".to_string());
-            format!("{casa}/Library/Caches/summa-nativo/casca-b1")
-        });
+    let dir = dir_casca_de(
+        std::env::var("SUMMA_NATIVO_CASCA_DIR").ok(),
+        std::env::var("HOME").ok(),
+        std::env::var("APPDATA").ok(),
+        std::env::var("XDG_CONFIG_HOME").ok(),
+        std::env::consts::OS,
+    );
     let _ = std::fs::create_dir_all(&dir);
     dir
 }
@@ -142,7 +180,7 @@ fn ler_config_inicial() -> ConfigInicial {
         atualizador_build: ATUALIZADOR_BUILD.to_string(),
         versao_app: String::new(),
         debug: std::env::var("SUMMA_NATIVO_DEBUG").as_deref() == Ok("1"),
-        casca_real: std::env::var("SUMMA_NATIVO_CASCA").as_deref() == Ok("1"),
+        casca_real: casca_real_ligada(),
         casca_dir: dir_casca(),
         idioma_salvo: idioma_salvo_do_estado(),
     }
@@ -180,8 +218,9 @@ pub struct ConfigCasca {
     /// B.5: a captura de janela existe nesta plataforma (o mundo Rust do
     /// Conferir substitui o helper `visual-check/windows` da 1.5.3).
     pub capturar_disponivel: bool,
-    /// B.6: runtime virgem de prova (`SUMMA_NATIVO_CASCA_VIRGEM=1`): sem
-    /// curso semeado, para a primeira abertura nascer do zero como na 1.5.3.
+    /// R16: runtime virgem é o default (sem `config.json`, a primeira
+    /// abertura nasce do zero como na 1.5.3); só
+    /// `SUMMA_NATIVO_CASCA_VIRGEM=0` explícito o desliga.
     pub virgem: bool,
     /// B.10: o plugin do updater está compilado neste binário (feature
     /// `atualizador`); sem ela, os comandos de update recusam nomeados.
@@ -215,7 +254,7 @@ fn casca_config() -> ConfigCasca {
             .ok()
             .filter(|v| !v.trim().is_empty()),
         capturar_disponivel: conferir::capturar_disponivel(),
-        virgem: std::env::var("SUMMA_NATIVO_CASCA_VIRGEM").as_deref() == Ok("1"),
+        virgem: virgem_de(std::env::var("SUMMA_NATIVO_CASCA_VIRGEM").ok()),
         atualizador_disponivel: cfg!(feature = "atualizador"),
         atualizador_check: std::env::var("SUMMA_NATIVO_ATUALIZADOR").as_deref() == Ok("1"),
         rolar_casca: std::env::var("SUMMA_NATIVO_CASCA_ROLAR").as_deref() == Ok("1"),
@@ -684,9 +723,25 @@ fn registrar_log(mensagem: String) {
     }
 }
 
-/// Casca real ligada neste processo (a env do contrato B.1).
+/// A casca real é o default do binário (R16, transferência): só o
+/// `0` explícito (aparado) a desliga e abre a página-calço da fase 0.
+/// Ausente, vazia ou qualquer outro valor vale ligada — como na 1.5.3,
+/// que não tem gate: o app instalado é sempre a casca. Pura para o
+/// teste de costura provar os dois lados sem mutar o ambiente.
+fn casca_real_ligada_de(valor: Option<String>) -> bool {
+    valor.as_deref().map(str::trim) != Some("0")
+}
+
+/// Casca real ligada neste processo (a env do contrato B.1, invertida na R16).
 fn casca_real_ligada() -> bool {
-    std::env::var("SUMMA_NATIVO_CASCA").as_deref() == Ok("1")
+    casca_real_ligada_de(std::env::var("SUMMA_NATIVO_CASCA").ok())
+}
+
+/// Runtime virgem ligado: o default da R16 é nascer do zero sem
+/// `config.json`; só o `0` explícito o desliga. Mesma forma do gate
+/// da casca, em env própria.
+fn virgem_de(valor: Option<String>) -> bool {
+    valor.as_deref().map(str::trim) != Some("0")
 }
 
 /// A área útil de um monitor em unidades lógicas (o `workArea` fiel).
@@ -1484,7 +1539,8 @@ mod test_arxiv {
 #[cfg(test)]
 mod test_costuras_inertes {
     use super::{
-        bases_arxiv_de, pdf_dos_argumentos_de, resolver_pdf_casca,
+        bases_arxiv_de, casca_real_ligada_de, dir_casca_de, pdf_dos_argumentos_de,
+        resolver_pdf_casca, virgem_de,
     };
     use crate::janela::lado_prova_de;
 
@@ -1576,6 +1632,70 @@ mod test_costuras_inertes {
             assert_eq!(lado_prova_de(Some(modo.to_string())), modo);
         }
         assert_eq!(lado_prova_de(Some(" prova ".to_string())), "prova");
+    }
+
+    /// R16: sem a env (e com `1`), a casca real está ligada por default;
+    /// só o `0` explícito abre o calço. Regressão do gate invertido —
+    /// se voltar ao `== Ok("1")`, o primeiro assert quebra.
+    #[test]
+    fn casca_ligada_por_default_e_so_o_zero_desliga() {
+        assert!(casca_real_ligada_de(None));
+        assert!(casca_real_ligada_de(Some(String::new())));
+        assert!(casca_real_ligada_de(Some("1".to_string())));
+        assert!(casca_real_ligada_de(Some("sim".to_string())));
+        assert!(!casca_real_ligada_de(Some("0".to_string())));
+        assert!(!casca_real_ligada_de(Some(" 0 ".to_string())));
+    }
+
+    /// R16: virgem é o default; só o `0` explícito o desliga.
+    #[test]
+    fn virgem_por_default_e_so_o_zero_desliga() {
+        assert!(virgem_de(None));
+        assert!(virgem_de(Some(String::new())));
+        assert!(virgem_de(Some("1".to_string())));
+        assert!(!virgem_de(Some("0".to_string())));
+    }
+
+    /// R16: sem `SUMMA_NATIVO_CASCA_DIR`, a pasta é a de produção fiel
+    /// (`Mesa de Estudos`) em cada plataforma; a env manda quando presente.
+    #[test]
+    fn pasta_sem_env_e_a_de_producao_fiel() {
+        let casa = || Some("/Users/ana".to_string());
+        assert_eq!(
+            dir_casca_de(None, casa(), None, None, "macos"),
+            "/Users/ana/Library/Application Support/Mesa de Estudos"
+        );
+        assert_eq!(
+            dir_casca_de(None, casa(), None, Some("/xdg".to_string()), "linux"),
+            "/xdg/Mesa de Estudos"
+        );
+        assert_eq!(
+            dir_casca_de(None, casa(), None, None, "linux"),
+            "/Users/ana/.config/Mesa de Estudos"
+        );
+        let win = dir_casca_de(None, Some("C:\\Users\\ana".to_string()), None, None, "windows");
+        assert!(win.ends_with("Mesa de Estudos"), "windows sem APPDATA: {win}");
+        assert!(win.contains("AppData"), "windows sem APPDATA: {win}");
+        let win_app = dir_casca_de(
+            None,
+            Some("C:\\Users\\ana".to_string()),
+            Some("D:\\Dados".to_string()),
+            None,
+            "windows",
+        );
+        assert!(win_app.starts_with("D:"), "APPDATA presente manda: {win_app}");
+        assert_eq!(
+            dir_casca_de(Some("/tmp/prova".to_string()), casa(), None, None, "macos"),
+            "/tmp/prova"
+        );
+        assert_eq!(
+            dir_casca_de(Some("   ".to_string()), casa(), None, None, "macos"),
+            "/Users/ana/Library/Application Support/Mesa de Estudos"
+        );
+        assert_eq!(
+            dir_casca_de(None, None, None, None, "macos"),
+            "/tmp/Library/Application Support/Mesa de Estudos"
+        );
     }
 }
 

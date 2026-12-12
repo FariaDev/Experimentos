@@ -3,8 +3,9 @@
 //! do Electron (`ggb-pack-protocol.cjs`), com a mesma guarda de caminho —
 //! e a loja das construções guardadas do tutor (`ggb-kept/<matéria>.kept.json`,
 //! o histórico do `ggb-board.cjs`). O pacote não entra no bundle (licença
-//! pessoal do GeoGebra, como na 1.5.3): vive fora, em
-//! `~/Library/Caches/summa-nativo/ggb-pack-b4` ou em `SUMMA_NATIVO_GGB_PACK`.
+//! pessoal do GeoGebra, como na 1.5.3): vive fora do bundle, em
+//! `<pasta de dados>/geogebra` (R16 — o `runtime/geogebra` da instalada
+//! fiel) ou em `SUMMA_NATIVO_GGB_PACK`.
 
 use serde::{Deserialize, Serialize};
 use std::path::{Component, Path, PathBuf};
@@ -26,19 +27,23 @@ const PAGINA_GGB: &str = include_str!("../../public/ggb.html");
 /// Teto do base64 de uma construção guardada (`KEPT_MAX_B64` do host).
 const KEPT_MAX_B64: usize = 400_000;
 
-/// Pasta do pacote offline: `SUMMA_NATIVO_GGB_PACK` ou o cache isolado.
+/// A pasta efetiva do pacote: `SUMMA_NATIVO_GGB_PACK` (não vazia) manda;
+/// sem ela, `<pasta de dados>/geogebra` — dentro dos dados do usuário,
+/// como o `runtime/geogebra` da fiel instalada (R16). Pura para o teste
+/// de costura provar os dois defaults.
+pub fn diretorio_do_pack_de(env_pack: Option<String>, raiz_casca: &Path) -> PathBuf {
+    if let Some(dir) = env_pack.filter(|v| !v.trim().is_empty()) {
+        return PathBuf::from(dir);
+    }
+    raiz_casca.join("geogebra")
+}
+
+/// Pasta do pacote offline: a env ou a pasta de dados corrente.
 pub fn diretorio_do_pack() -> PathBuf {
-    if let Ok(dir) = std::env::var("SUMMA_NATIVO_GGB_PACK") {
-        if !dir.trim().is_empty() {
-            return PathBuf::from(dir);
-        }
-    }
-    let casa = std::env::var("HOME").unwrap_or_else(|_| "/tmp".to_string());
-    if cfg!(target_os = "macos") {
-        PathBuf::from(format!("{casa}/Library/Caches/summa-nativo/ggb-pack-b4"))
-    } else {
-        PathBuf::from(format!("{casa}/.cache/summa-nativo/ggb-pack-b4"))
-    }
+    diretorio_do_pack_de(
+        std::env::var("SUMMA_NATIVO_GGB_PACK").ok(),
+        &PathBuf::from(crate::dir_casca()),
+    )
 }
 
 /// O pacote está instalado e inteiro? (o `readInstalledPack` do host:
@@ -266,8 +271,9 @@ pub fn casca_ggb_guardados_gravar(
 #[cfg(test)]
 mod test_ggb {
     use super::{
-        atender_pedido, construcao_valida, nome_arquivo_guardadas, pack_instalado, resolver_pacote,
-        tipo_mime, ConstrucaoGuardada, PACK_SHA256, PACK_VERSION,
+        atender_pedido, construcao_valida, diretorio_do_pack_de, nome_arquivo_guardadas,
+        pack_instalado, resolver_pacote, tipo_mime, ConstrucaoGuardada, PACK_SHA256,
+        PACK_VERSION,
     };
     use std::path::PathBuf;
 
@@ -349,5 +355,20 @@ mod test_ggb {
         assert!(!construcao_valida(&item("tutor", "", 1.0)));
         assert!(!construcao_valida(&item("tutor", "QU JD", 1.0)));
         assert!(!construcao_valida(&item("tutor", "QUJD", f64::INFINITY)));
+    }
+
+    /// R16: sem a env, o pacote mora em `<dados>/geogebra`; a env manda.
+    #[test]
+    fn pack_sem_env_mora_na_pasta_de_dados() {
+        let raiz = PathBuf::from("/dados");
+        assert_eq!(diretorio_do_pack_de(None, &raiz), PathBuf::from("/dados/geogebra"));
+        assert_eq!(
+            diretorio_do_pack_de(Some("  ".to_string()), &raiz),
+            PathBuf::from("/dados/geogebra")
+        );
+        assert_eq!(
+            diretorio_do_pack_de(Some("/pacote-prova".to_string()), &raiz),
+            PathBuf::from("/pacote-prova")
+        );
     }
 }

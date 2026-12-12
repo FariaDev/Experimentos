@@ -119,7 +119,16 @@ class SessaoApp {
     if (envExtra.SUMMA_NATIVO_CASCA_DIR) {
       semearCascaJanela(envExtra.SUMMA_NATIVO_CASCA_DIR, envExtra.SUMMA_NATIVO_TEMA ?? '');
     }
-    const env = ambienteIsolado(iso, {SUMMA_NATIVO_MEDIR: '1', SUMMA_NATIVO_DEBUG: '1', ...envExtra});
+    /* R16: a casca real é o default do binário; os casos da fatia (calço)
+       pedem o opt-out `=0` e uma pasta tmp, nunca a pasta de produção.
+       União com a guarda de isolamento: ambienteIsolado por baixo. */
+    const env = ambienteIsolado(iso, {
+      SUMMA_NATIVO_MEDIR: '1',
+      SUMMA_NATIVO_DEBUG: '1',
+      SUMMA_NATIVO_CASCA: '0',
+      SUMMA_NATIVO_CASCA_DIR: join(SAIDA, 'fatia-run'),
+      ...envExtra,
+    });
     this.filho = spawn(BIN, args, {env, detached: true, stdio: ['ignore', 'pipe', 'pipe']});
     this.pid = this.filho.pid;
     this.filho.stdout.setEncoding('utf8');

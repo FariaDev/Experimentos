@@ -130,6 +130,10 @@ class SessaoAtualizador {
     const env = ambienteIsolado(iso, {
       SUMMA_NATIVO_MEDIR: '1',
       SUMMA_NATIVO_DEBUG: '1',
+      /* R16: o default do binário é a casca real; o harness da fatia
+         pede o calço (`=0`) e uma pasta tmp, nunca a de produção. */
+      SUMMA_NATIVO_CASCA: '0',
+      SUMMA_NATIVO_CASCA_DIR: join(WORK, 'casca-run'),
       SUMMA_NATIVO_ATUALIZADOR: '1',
       SUMMA_NATIVO_ATUALIZAR_INSTALAR: instalar ? '1' : '0',
     });
