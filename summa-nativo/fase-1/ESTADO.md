@@ -935,3 +935,55 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   cargo 102/0/1, bundle .app 22,02 MiB/.dmg 10,19 MiB,
   test:janela 10/10, atualizador 3/3. Thread arquivada;
   worktree HD e branch removidos.
+- Fatia R1-P0 (endDaySave/resume) MESCLADA (entrega `9ff2c48`,
+  base `7a4a73d`, merge `e2e124a`, ainda não pushada): Rust
+  novo `retomada.rs` (`casca_retomada_gravar/_ler/_limpar`,
+  `resume.json` isolado, forma do núcleo Bend, filtro fiel do
+  host), shim com `lerResumeDoPayload`/
+  `registrarBibliotecaRetomada`/`bibliotecaParaRetomada`, `endDaySave`/
+  `resumeClear` reais, releitura do payload no boot/troca de
+  curso/sessões; teste novo `casca-b11-r1-resume.test.mjs`
+  (4 testes). Nenhuma caixa virada: o par GUI do diálogo de fim
+  de dia segue pendente com dono "fatia de capturas/sonda GUI
+  da B.11" (a allowlist de `janela.rs` não tem modo para esse
+  diálogo). Contagem mecânica segue **42 `[x]` / 10 `[~]` /
+  0 `[ ]`**. Suíte do merge pelo orquestrador: npm 361/361,
+  fidelidade 673, check 187, parity 3, proof ok, tear 200/200,
+  cargo 108/0/1, bundle .app 22,06 MiB/.dmg 10,21 MiB
+  assinados (codesign ok; `casca_retomada_gravar` no binário),
+  test:janela 10/10, atualizador 3/3 após reconstruir os
+  artefatos 0.1.0/0.1.1 (§6 do RESULTADO-ATUALIZADOR). Push
+  em seguida; CI citado só pelo resultado terminal por job.
+  Thread R1 concluída, arquivamento + remoção da worktree HD/
+  branch após o push ficar verde.
+- Fatias de topo lançadas (2026-12-12, worktrees novas no HD,
+  base `e2e124a`, registradas por exigência do Duet quando a
+  fatia sai como thread de topo): R2 biblioteca
+  `mcp:ad3a5307-af18-481c-9235-ce48a3fbaf38` (`r2-biblioteca`,
+  branch `t3/b11-r2-biblioteca` — `libraryChats`/`libraryChatOpen`/
+  `libraryChatUpdate`); R10 escritas silenciosas
+  `mcp:938696aa-326d-4cfe-b286-319d8212d598` (`r10-escritas`,
+  branch `t3/b11-r10-escritas` — catches silenciosos de escrita,
+  stubs mortos R17 e locks com expect do S2 em `conferir.rs`).
+  D2/D3 (`mcp:574853fb-659b-42eb-ad88-6f0c3d0ff9a5`) segue em
+  curso na mesma base. Limite de 4 agentes respeitado (3 em
+  curso + orquestrador).
+- Recaptura seleção/tinta commitada (`d89f960`, branch
+  `t3/recaptura-b11-selecao-blob`, sobre `b05dff6`): par
+  2382×1526 nos dois temas com semente pt-BR alinhada só no
+  harness (`--lang=pt-BR` no spawn da fiel, que virgem seguiria
+  o locale do sistema — en nesta máquina — enquanto o porte
+  virgem cai em pt-BR). Seleção/tinta vira `[x]` no merge
+  (43/9/0); B8#9 segue `[~]` (fotos do porte com xadrez nos dois
+  temas, mas janela pequena sobre o assistente e legenda
+  cortada contra a janela cheia da fiel — par limpo pendente,
+  dono fatia de capturas/sonda GUI). Relatório:
+  `tauri/RESULTADO-B11-RECAPTURA-SELECAO.md`. Merge serializado
+  após o push/CI do R1, com suíte completa.
+- Candidato de escopo R5 (registrado, não corrigido na
+  recaptura): default de idioma virgem difere — a fiel resolve
+  do locale do sistema (`language.core.js fromSystem`) e o
+  porte cai em pt-BR quando não há idioma salvo
+  (`shim-boot.mjs`; Rust `idioma_salvo=None` em virgem). Em
+  máquina en-US isso é diferença visível; pede sonda própria
+  na fatia R5 antes de virar defeito afirmado.
