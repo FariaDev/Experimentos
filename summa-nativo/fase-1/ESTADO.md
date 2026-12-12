@@ -1467,7 +1467,32 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   produtor na fiel ou portar a ponte), capturas-porte
   (acima), atualizador componentes D29. Agentes: 3 +
   orquestrador = 4 no teto.
-- Fila de merge atualizada: R9 (recheck D26) → D2/D3 →
+- R9 MESCLADA (merge b471c21, sobre 040914f): união
+  nos imports do shim-boot e na regex do gerador
+  (mini/link-confirm da mainline + quadro-abrir da R9);
+  casca.html regenerado (CSP novo, 3 ocorrências).
+  Suíte completa do orquestrador verde: npm-ci 0,
+  npm test 466/466, fidelidade 673, check, parity,
+  proof, tear 200/200, cargo 125/0/1 (log completo em
+  /tmp/r9-cargo.log), bundle assinado, janela,
+  atualizador 3/3 após rebuild §6. Paridade mecânica
+  inalterada: 43 [x] / 9 [~] / 0 [ ] (a R9 só pôs nota,
+  sem caixa nova; o par visual do fluxo quadro segue
+  com dono na fatia de capturas).
+- RECHECK D26 (pedido do Duet pós-R9): o stub
+  `quadroOpenFromCourse` do R12-followup está
+  SUPERADO — a R9 implementa o método real
+  (quadro-abrir-shim.mjs, fiação em shim-boot.mjs
+  deskReal, sem comando Rust novo). Quando o
+  R12-followup mesclar, ele deve tomar a implementação
+  da R9, não o stub dele; a nota dele no PARIDADE
+  precisa ser reconciliada nesse merge. Nenhum [x]
+  estava apoiado no stub (o item da Livre era [~] por
+  D2/D3 e revelou-se em par).
+- Trava pesada livre após a suíte (provado com
+  `pesado.sh true`); disco 28.029.108 KiB livres,
+  acima do piso de 26.214.400 KiB, sem tmutil.
+- Fila de merge atualizada: D2/D3 →
   R8 → R8-followup → R12 → menus/conferir → i18n P1 →
   R16 → R3 → R12-followup → R4-nº2 → R4-nº6 → R4-nº1 →
   editor P1 → editor P2 → GGB-03 → capturas-editor →
