@@ -1822,3 +1822,12 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   recusa sem nomear a entrada (a crate zip colapsa por nome);
   dono: correções para depois, se o Duet exigir o nome. Paridade
   mecânica: 44 [x] / 8 [~] / 0 [ ].
+- Par visual do openImage mesclado (merge 49e2b70, fatia 3e6c7cf da
+  branch t3/b11-capturas-openimage): Preview real abriu o PNG
+  sintético nos dois lados sem a costura SEM_ABRIR; par de mesmo
+  tamanho (app 2380×1526, Preview 2200×1518, dois lados e temas).
+  Suíte na árvore mesclada: npm 551/551, cargo 166/0/1, fidelidade
+  673, check, parity, proof, tear, bundle, janela, atualizador 3/3
+  (logs /tmp/openimagepar-suite.log + /tmp/openimagepar-cargo.log).
+  Resíduo MID-01 encerrado (nota no PARIDADE, item 7 do tutor/chat).
+  Paridade mecânica: 44 [x] / 8 [~] / 0 [ ].

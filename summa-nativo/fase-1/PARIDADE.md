@@ -616,7 +616,15 @@ B.3 — tutor/chat:
    (limite do SO, com as três rotas negadas registradas) — detalhes
    em `RESULTADO-B11-CAPTURAS-OPENIMAGE.md`. A caixa do MID-01 segue
    `[~]` nesta fatia; a virada é do orquestrador no merge, se o par
-   sustentar.
+   sustentar. **Fechado no merge 49e2b70 (12/12/2026):** suíte da
+   árvore mesclada verde (npm 551/551, cargo 166/0/1, fidelidade 673,
+   check, parity, proof, tear, bundle, janela, atualizador 3/3; logs
+   `/tmp/openimagepar-suite.log` + `/tmp/openimagepar-cargo.log`);
+   par de mesmo tamanho dos dois lados e temas (app 2380×1526,
+   Preview 2200×1518) conferido pelo orquestrador. O resíduo MID-01
+   está encerrado; a contagem de caixas não muda (44 `[x]` / 8 `[~]` /
+   0 `[ ]`), porque o MID-01 era resíduo nomeado dentro deste item,
+   sem caixa própria.
 8. `retryLastTurn: false` → **fechado pela B.8** (revert em duas
    fases no host + reenvio).
 9. Marca de grátis sem frases (policy/cauda) → **fechado pela B.8**
