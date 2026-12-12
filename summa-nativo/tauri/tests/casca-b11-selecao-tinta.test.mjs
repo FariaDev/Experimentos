@@ -154,15 +154,18 @@ test('tinta: anotação com o trecho da seleção salva, persiste na loja e volt
   assert.equal(lido.items[0].id, salvo.items[0].id);
 });
 
-test('tinta: salvar sem painel (ref.path vazio) injeta o material autorizado do host', async () => {
+test('tinta: salvar sem painel (ref.path vazio) salva com a ref vazia, como na 1.5.3', async () => {
+  /* Achado 4/P1 do editor: sem injeção do primeiro autorizado — a nota
+     nasce sem material, como no `isAuthorizedRef` fiel. */
   const mundo = criarMundoTinta();
   const estudo = criarMetodosEstudo(depsTinta(mundo));
   const salvo = await estudo.metodos.studyNotesSave({
     mode: 'add',
     item: {kind: 'nota', quote: '', note: OBSERVACAO, ref: {name: '', rel: '', path: '', page: 1}},
   });
-  assert.equal(salvo.items[0].ref.path, PDF_PROVA);
-  assert.equal(salvo.items[0].ref.name, 'livro-outline.pdf');
+  assert.equal(salvo.items.length, 1);
+  assert.equal(salvo.items[0].ref.path, '');
+  assert.equal(salvo.items[0].ref.name, '');
 });
 
 test('tinta: ref vazia com lista vazia salva, como na fiel (isAuthorizedRef)', async () => {

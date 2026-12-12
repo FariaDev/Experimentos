@@ -134,6 +134,145 @@ pub fn casca_estudo_gravar(nome: String, texto: String) -> Result<(), String> {
     gravar_estudo(&dir_casca(), &nome, &texto)
 }
 
+/// Quarentena de loja corrompida (achado 6/P1 do editor): renomeia
+/// `nome` para `<radical>.corrupt-<carimbo>.json` na mesma pasta, como
+/// o `backupCorrupt` fiel — o conteúdo ilegível fica recuperável à mão
+/// em vez de ser sobrescrito pela próxima gravação. Sem arquivo, nada
+/// acontece (`None`); o carimbo vem do shim no formato fiel (ISO sem
+/// `:`/`.`/`Z`) e é validado para nunca virar caminho.
+pub fn quarentenar_corrompido(dir: &Path, nome: &str, carimbo: &str) -> Result<Option<String>, String> {
+    let caminho = caminho_estudo(dir, nome)?;
+    if !caminho.is_file() {
+        return Ok(None);
+    }
+    if carimbo.is_empty()
+        || carimbo.len() > 40
+        || !carimbo.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+    {
+        return Err(format!(
+            "casca_estudo_quarentenar: recebido carimbo {carimbo:?}; esperado carimbo de até 40 caracteres alfanuméricos ou '-'."
+        ));
+    }
+    let radical = nome.strip_suffix(".json").unwrap_or(nome);
+    let destino_nome = format!("{radical}.corrupt-{carimbo}.json");
+    let destino = caminho.with_file_name(&destino_nome);
+    std::fs::rename(&caminho, &destino).map_err(|e| {
+        format!(
+            "casca_estudo_quarentenar: renomear {} para {} falhou: {e}; esperado preservar o conteúdo corrompido.",
+            caminho.display(),
+            destino.display()
+        )
+    })?;
+    Ok(Some(destino_nome))
+}
+
+#[tauri::command]
+pub fn casca_estudo_quarentenar(nome: String, carimbo: String) -> Result<Option<String>, String> {
+    quarentenar_corrompido(&dir_casca(), &nome, &carimbo)
+}
+
+/// Entrada da biblioteca de PDFs do curso (achado 5/P1 do editor), no
+/// formato do `courseLibrary` fiel: nome, caminho canônico e subpasta
+/// relativa à raiz varrida (`''` na raiz).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PdfBiblioteca {
+    pub name: String,
+    pub path: String,
+    pub folder: String,
+}
+
+/// Teto de PDFs listados numa varredura (a fiel lista a pasta inteira;
+/// o teto protege a pasta pai ampla do porte de varrer a casa toda).
+pub const MAX_PDFS_BIBLIOTECA: usize = 2000;
+
+/// Varredura recursiva de `.pdf` da pasta do curso, espelho do
+/// `scanFiles` fiel: até 6 níveis, ciclo de symlink cortado por pasta
+/// canônica já vista, dedupe de arquivo por canônico, entrada ilegível
+/// pulada. Recusa pasta que não é diretório absoluto existente,
+/// dizendo o recebido e o esperado.
+pub fn listar_pdfs_curso(pasta: &Path) -> Result<Vec<PdfBiblioteca>, String> {
+    let formato = "pasta absoluta existente; esperado o diretório do curso com PDFs.";
+    if !pasta.is_absolute() {
+        return Err(format!("casca_curso_pdfs_listar: recebido {pasta:?}; esperado {formato}."));
+    }
+    let raiz = std::fs::canonicalize(pasta)
+        .map_err(|e| format!("casca_curso_pdfs_listar: recebido {pasta:?} ({e}); esperado {formato}."))?;
+    if !raiz.is_dir() {
+        return Err(format!("casca_curso_pdfs_listar: recebido {pasta:?}; esperado {formato}."));
+    }
+    let mut pastas_vistas: std::collections::HashSet<PathBuf> = std::collections::HashSet::new();
+    let mut arquivos_vistos: std::collections::HashSet<PathBuf> = std::collections::HashSet::new();
+    let mut achados: Vec<PdfBiblioteca> = Vec::new();
+    let mut pilha: Vec<(PathBuf, usize)> = vec![(raiz.clone(), 0)];
+    pastas_vistas.insert(raiz.clone());
+    while let Some((atual, profundidade)) = pilha.pop() {
+        if profundidade > 6 || achados.len() >= MAX_PDFS_BIBLIOTECA {
+            continue;
+        }
+        let Ok(entradas) = std::fs::read_dir(&atual) else {
+            continue;
+        };
+        let mut nomes: Vec<PathBuf> = entradas.flatten().map(|e| e.path()).collect();
+        nomes.sort();
+        // Recursão imediata na ordem da varredura, como o `scanFiles`.
+        let mut subpastas: Vec<PathBuf> = Vec::new();
+        for caminho in nomes {
+            let Ok(meta) = std::fs::metadata(&caminho) else {
+                continue;
+            };
+            if meta.is_dir() {
+                subpastas.push(caminho);
+            } else if meta.is_file()
+                && caminho
+                    .extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"))
+            {
+                let Ok(canonico) = std::fs::canonicalize(&caminho) else {
+                    continue;
+                };
+                if !arquivos_vistos.insert(canonico.clone()) {
+                    continue;
+                }
+                let folder = canonico
+                    .parent()
+                    .and_then(|pai| pai.strip_prefix(&raiz).ok())
+                    .map(|rel| {
+                        rel.components()
+                            .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                            .collect::<Vec<String>>()
+                            .join("/")
+                    })
+                    .unwrap_or_default();
+                achados.push(PdfBiblioteca {
+                    name: canonico
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_else(|| canonico.to_string_lossy().into_owned()),
+                    path: canonico.to_string_lossy().into_owned(),
+                    folder,
+                });
+                if achados.len() >= MAX_PDFS_BIBLIOTECA {
+                    break;
+                }
+            }
+        }
+        for sub in subpastas.into_iter().rev() {
+            if let Ok(canonico) = std::fs::canonicalize(&sub) {
+                if pastas_vistas.insert(canonico.clone()) {
+                    pilha.push((canonico, profundidade + 1));
+                }
+            }
+        }
+    }
+    achados.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.path.cmp(&b.path)));
+    Ok(achados)
+}
+
+#[tauri::command]
+pub fn casca_curso_pdfs_listar(pasta: String) -> Result<Vec<PdfBiblioteca>, String> {
+    listar_pdfs_curso(Path::new(&pasta))
+}
+
 /* ---- Livros: arquivo por sha256 ---- */
 
 /// Bytes em base64 de um arquivo do livro; ausente vira `None`.
@@ -1421,6 +1560,61 @@ mod testes {
         assert_eq!(pdf_sem_decoracao("file:///c/Aula.pdf#page=2"), "/c/Aula.pdf");
         assert!(pdf_eh_caminho("/c/Aula.PDF (p. 10)"));
         assert!(!pdf_eh_caminho("/c/Aula.txt"));
+    }
+
+    #[test]
+    fn quarentena_preserva_corrompido_com_carimbo_fiel() {
+        // Achado 6/P1 do editor: o `backupCorrupt` fiel renomeia para
+        // `pdf-notes.corrupt-<carimbo>.json` com o conteúdo inteiro;
+        // sem arquivo, nada acontece; nome/carimbo fora do formato recusam.
+        let dir = dir_teste("quarentena");
+        std::fs::create_dir_all(dir.join("estudo")).unwrap();
+        std::fs::write(dir.join("estudo").join("pdf-notes.json"), "{isso não é json").unwrap();
+        let nome = quarentenar_corrompido(&dir, "pdf-notes.json", "2026-12-12T03-00-00-000")
+            .unwrap()
+            .unwrap();
+        assert_eq!(nome, "pdf-notes.corrupt-2026-12-12T03-00-00-000.json");
+        assert!(!dir.join("estudo").join("pdf-notes.json").exists());
+        assert_eq!(
+            std::fs::read_to_string(dir.join("estudo").join(&nome)).unwrap(),
+            "{isso não é json"
+        );
+        assert_eq!(
+            quarentenar_corrompido(&dir, "pdf-notes.json", "2026-12-12T03-00-00-000").unwrap(),
+            None,
+            "sem arquivo, nada a quarentenar"
+        );
+        std::fs::write(dir.join("estudo").join("pdf-notes.json"), "{quebrado").unwrap();
+        let ruim = quarentenar_corrompido(&dir, "pdf-notes.json", "../fora").unwrap_err();
+        assert!(ruim.contains("carimbo"), "{ruim}");
+        let fora = quarentenar_corrompido(&dir, "../config.json", "2026-12-12T03-00-00-000").unwrap_err();
+        assert!(fora.contains("esperado um de"), "{fora}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn biblioteca_varre_pdfs_com_folder_e_recusas() {
+        // Achado 5/P1 do editor: a pasta do curso varre `.pdf` (também
+        // maiúsculo e em subpasta, com `folder` relativo), ignora o
+        // resto, ordena por nome e recusa pasta relativa/inexistente.
+        let dir = dir_teste("biblioteca");
+        std::fs::write(dir.join("b.pdf"), b"%PDF-b").unwrap();
+        std::fs::write(dir.join("A.PDF"), b"%PDF-a").unwrap();
+        std::fs::write(dir.join("nota.txt"), b"texto").unwrap();
+        std::fs::create_dir_all(dir.join("Cap 1")).unwrap();
+        std::fs::write(dir.join("Cap 1").join("c.pdf"), b"%PDF-c").unwrap();
+        let achados = listar_pdfs_curso(&dir).unwrap();
+        let nomes: Vec<&str> = achados.iter().map(|a| a.name.as_str()).collect();
+        assert_eq!(nomes, ["A.PDF", "b.pdf", "c.pdf"]);
+        let do_cap = achados.iter().find(|a| a.name == "c.pdf").unwrap();
+        assert_eq!(do_cap.folder, "Cap 1");
+        assert_eq!(achados[0].folder, "");
+        assert!(do_cap.path.ends_with("Cap 1/c.pdf"), "{}", do_cap.path);
+        let relativa = listar_pdfs_curso(Path::new("relativa")).unwrap_err();
+        assert!(relativa.contains("pasta absoluta"), "{relativa}");
+        let sumida = listar_pdfs_curso(&dir.join("nao-existe")).unwrap_err();
+        assert!(sumida.contains("esperado"), "{sumida}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
