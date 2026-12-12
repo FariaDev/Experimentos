@@ -211,3 +211,36 @@ Dois commits locais na branch da fatia, sem `Co-Authored-By`,
 sem push/tag: código+testes e documentação (este resultado + nota
 datada no PARIDADE, sem caixa nova). Os hashes vão no fecho da
 entrega ao orquestrador.
+
+## Rebase-prep B.11 sobre `caa6f4f` (sem merge, sem push)
+
+Cherry-pick de `f9164ca` + `987cb01` sobre
+`refs/heads/summa-nativo/fase-1` (`caa6f4f`) na branch
+`t3/b11-ggb04-rebase-prep`, nesta ordem, sem tocar
+`casca-real/src/`. Ambos aplicaram **sem conflito** (nenhuma
+resolução manual):
+
+| Arquivo | Conflito | Resolução |
+| --- | --- | --- |
+| `src-tauri/src/lib.rs` | auto-merge limpo | União conferida: `git diff caa6f4f HEAD` = só o acrescimo do pack (`mod ggb_consentimento` + gancho `--geogebra-offline` em `run()`); nada da base perdido |
+| `fase-1/PARIDADE.md` | auto-merge limpo | +22 linhas (nota da fatia), sem remoção |
+| `scripts/gerar-shim-casca.mjs` | nenhum (pack não tocou) | União já presente na base: `config-shim`, `pdf-grants-shim`, `link-confirm-shim`, `mini-shim`, `quadro-abrir-shim`, `midia-shim`, `backup-textos`, `backup-regras`, `backup-metodos-shim`, `backup-shim` em `MODULOS_EMBUTIDOS` e no regex. `phone-shim`, `menu-alt-shim` e `atualizador-componentes-shim` **não existem** nem na base nem no pack (`git ls-tree -r caa6f4f casca-real/` sem os três; `shim-boot.mjs` não os importa), logo não entraram — incluí-los em `MODULOS_EMBUTIDOS` quebraria a geração com ENOENT. Nenhum módulo perdido |
+| `casca.html` | nenhum (pack não tocou) | `--ours` desnecessário; `node scripts/gerar-shim-casca.mjs` duas passagens, ambas `shim inalterado (sha256-N5NzpuHrnoXMBtyv5z3ceDZ2Rprzl1kDfCRmSPtLLx8=)` |
+| `src-tauri/gen/schemas` | — | Sem churn (`git status` limpo após as provas); nada a reverter |
+
+Provas na árvore rebaseada (saída em arquivo, nunca pipe para
+`tail`; `CARGO_TARGET_DIR` só pelo symlink compartilhado
+`~/Library/Caches/summa-nativo/target-tauri`; disco:
+28.665.208 KiB livres em `/`, piso de 26.214.400 KiB respeitado):
+
+- `cargo test ggbconsent` via `comum/pesado.sh` a partir de
+  `src-tauri`: **12 passed; 0 failed** (190 filtered out).
+  Complemento: `cargo test ggb_pack`: **9 passed; 0 failed**.
+- `npm test` completo: **569 pass; 0 fail**.
+- `npm run verify:fidelidade`:
+  `ok — 673 arquivos conferem com desk/src v1.5.3`.
+- `git diff caa6f4f HEAD -- casca-real/src/`: **vazio** (e
+  `casca-real/` inteiro vazio).
+
+Nenhum teste nomeado da fatia falhou pela base nova; nenhuma
+correção além do cherry-pick foi necessária.
