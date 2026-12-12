@@ -361,6 +361,10 @@ export function criarPonteAmbitus(deps) {
   /** @returns {Promise<EscolhaTintaAmbitus>} */
   async function escolherModelo() {
     try {
+      /* Cache vazio recarrega na hora (como o `inkStatus`): o refresh da
+         criação pode ter corrido com o tutor ainda fora do ar ou antes de
+         o estado mesclar — sem isto a leitura nasce `no-model` para sempre. */
+      if (!catalogo.length) await refrescarCatalogo();
       const selecao = await deps.selecaoTinta(catalogo);
       return selecionarModeloTintaAmbitus(selecao, catalogo);
     } catch {

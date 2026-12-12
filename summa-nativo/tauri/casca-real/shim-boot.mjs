@@ -948,7 +948,11 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
     const limiteSondagem = Date.now() + 85000;
     while (!opcoes.signal.aborted && Date.now() < limiteSondagem) {
       const mensagens = await tutorHttp('GET', `/api/session/${encodeURIComponent(idSessaoInk)}/message?limit=10&order=desc`);
-      const texto = textosDoAssistente(mensagens).trim();
+      /* `textosDoAssistente` devolve os textos em lista (novo-primeiro com
+         `order=desc`): o primeiro é o mais novo. Chamar `.trim()` na lista
+         era o TypeError que virava 500 "A leitura falhou." */
+      const achados = textosDoAssistente(mensagens?.payload);
+      const texto = (achados[0] || '').trim();
       if (texto) return {text: texto, reason: null};
       await new Promise((resolver) => setTimeout(resolver, 500));
     }

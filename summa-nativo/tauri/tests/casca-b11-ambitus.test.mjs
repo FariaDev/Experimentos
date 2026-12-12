@@ -350,7 +350,8 @@ function blocoFake(tipo, dados) {
   for (let i = 0; i < 4; i += 1) cabeca[4 + i] = tipo.charCodeAt(i);
   const corpo = new Uint8Array([...cabeca, ...dados]);
   const crc = new Uint8Array(4);
-  new DataView(crc.buffer).setUint32(0, crcFake(corpo));
+  /* CRC do PNG: tipo+data, sem os 4 bytes de comprimento (png-flatten.cjs:43). */
+  new DataView(crc.buffer).setUint32(0, crcFake(corpo.subarray(4)));
   return new Uint8Array([...corpo, ...crc]);
 }
 
@@ -370,6 +371,16 @@ test('achatamento #105: RGBA semitransparente compõe sobre branco; RGB e lixo p
   assert.notEqual(achatado, rgba);
   const dadosIdat = achatado.subarray(41, achatado.length - 12);
   assert.deepEqual([...inflateSync(dadosIdat)], [0, 255, 127, 127]);
+  /* Regressão B.11-GUI: o CRC saía sobre comprimento+tipo+data e o WebView
+     (ImageIO estrito) rejeitava a miniatura; cada bloco confere tipo+data. */
+  for (let at = 8; at + 12 <= achatado.length;) {
+    const vistaChunk = new DataView(achatado.buffer, achatado.byteOffset + at, 8);
+    const tamanho = vistaChunk.getUint32(0);
+    const esperado = crcFake(achatado.subarray(at + 4, at + 8 + tamanho));
+    const guardado = new DataView(achatado.buffer, achatado.byteOffset + at + 8 + tamanho, 4).getUint32(0);
+    assert.equal(guardado, esperado, `CRC do bloco em ${at}`);
+    at += 12 + tamanho;
+  }
 
   assert.equal(await achatarPngSobreBrancoAmb(PNG_1X1_BYTES), PNG_1X1_BYTES);
   const linhas = /** @type {string[]} */ ([]);

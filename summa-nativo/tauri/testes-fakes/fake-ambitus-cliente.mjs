@@ -21,7 +21,7 @@
    Uso (CLI): node fake-ambitus-cliente.mjs --ponte <ambitus-bridge.json>
      --xopp <caderno.xopp> [--saida <jsonl>] [--esperar-ms N]
    Cada marco vira uma linha JSON em stdout (e no arquivo --saida). */
-import {existsSync, readFileSync, statSync, appendFileSync} from 'node:fs';
+import {existsSync, readFileSync, statSync, appendFileSync, realpathSync} from 'node:fs';
 import {deflateSync} from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
@@ -244,6 +244,12 @@ export async function roteiroClienteAmbitusFake({caminhoPonte, caminhoXopp, regi
   const identidade = await esperarPonteAmbitusFake(caminhoPonte);
   registrarMarco({evento: 'ponte', porta: identidade.porta, pid: identidade.pid});
   const cliente = criarClienteAmbitusFake({identidade, sinal});
+  /* O executor do porte canonicaliza o `caminho` da página; postar o
+     caminho-real faz cartão e miniatura casarem na mesma chave mesmo sob
+     diretório com symlink (TMPDIR do macOS). */
+  let caminhoReal = caminhoXopp;
+  try { caminhoReal = realpathSync(caminhoXopp); } catch { /* mantém o recebido */ }
+  registrarMarco({evento: 'caminho', recebido: caminhoXopp, postado: caminhoReal});
   const png = pngSinteticoAmbitus();
 
   const recusado = await cliente.lerTinta(png, {token: 'token-errado-do-cliente-fake'});
@@ -260,7 +266,7 @@ export async function roteiroClienteAmbitusFake({caminhoPonte, caminhoXopp, regi
       `status=${leitura.status} corpo=${JSON.stringify(leitura.corpo)}; esperado 200 {text} do lerTintaAmbitus da webview`);
   }
 
-  const envio = await cliente.mandarPagina({caminho: caminhoXopp, pagina: 1, png});
+  const envio = await cliente.mandarPagina({caminho: caminhoReal, pagina: 1, png});
   registrarMarco({evento: 'mandar-pagina', status: 200, ok: envio?.ok === true, reason: envio?.reason ?? null});
   if (envio?.ok !== true) {
     throw new ErroClienteAmbitusFake('ERRO_MANDAR_PAGINA',
@@ -282,7 +288,7 @@ export async function roteiroClienteAmbitusFake({caminhoPonte, caminhoXopp, regi
     }
     registrarMarco({evento: 'passo-pedido-recebido', pedido: desfecho.pedido});
     aoReceberPedido?.(desfecho.pedido);
-    await cliente.responderPagina({pedido: desfecho.pedido, caminho: caminhoXopp, png});
+    await cliente.responderPagina({pedido: desfecho.pedido, caminho: caminhoReal, png});
     registrarMarco({evento: 'pagina-atual-enviada', pedido: desfecho.pedido});
   }
 }

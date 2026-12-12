@@ -146,6 +146,44 @@ test('roteiro do cliente fake: tinta, mandar-pagina e o ciclo do Conferir', asyn
   }
 });
 
+test('regressão B.11 GUI: catálogo vazio na criação recarrega na leitura (sem isto nascia no-model para sempre)', async () => {
+  let chamadasCatalogo = 0;
+  const ponte = criarPonteAmbitus({
+    log: () => {},
+    identidade: {token: TOKEN_FAKE, porta: 9},
+    lerInkReading: () => true,
+    gravarInkReading: async () => {},
+    lerCatalogo: async () => {
+      chamadasCatalogo += 1;
+      /* A criação roda com o tutor fora do ar (catálogo vazio); a leitura,
+         minutos depois, já encontra o servidor de pé. */
+      return chamadasCatalogo === 1 ? [] : [
+        {provider: 'pago', id: 'visao', name: 'Visão Paga', input: ['text', 'image'], cost: {input: 1, output: 2}, variants: []},
+      ];
+    },
+    selecaoTinta: async () => ({model: 'pago/visao', effort: null}),
+    lerTextoTinta: async () => ({text: TEXTO_TINTA_FAKE, reason: null}),
+    ehArquivo: async () => true,
+    autorizarXopp: async () => {},
+    janelaPresente: () => true,
+    emitirPagina: () => {},
+    emitirThumb: () => {},
+  });
+  try {
+    await dormir(30); /* o refresh da criação assenta (vazio) */
+    const png = pngSinteticoAmbitus();
+    const resposta = await ponte.manipular({
+      metodo: 'POST', caminho: '/ler-tinta', host: '127.0.0.1:9', token: TOKEN_FAKE,
+      contentType: 'image/png', corpo: png, sinal: new AbortController().signal,
+    });
+    assert.equal(resposta.status, 200);
+    assert.equal(resposta.corpoJson?.text, TEXTO_TINTA_FAKE);
+    assert.ok(chamadasCatalogo >= 2, 'a leitura recarregou o catálogo vazio');
+  } finally {
+    ponte.close();
+  }
+});
+
 test('cliente standalone: token errado no /ler-tinta volta 403 sem leitura', async () => {
   const {mundo, servidor, porta} = await subirServidorFakeFronteira();
   try {

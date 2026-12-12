@@ -60,7 +60,9 @@ function blocoPngAmb(tipo, dados) {
   for (let i = 0; i < 4; i += 1) cabeca[4 + i] = tipo.charCodeAt(i) & 0xff;
   const corpo = juntarAmb(cabeca.subarray(0, 8), dados);
   const crc = new Uint8Array(4);
-  gravarU32Amb(crc, 0, crcAmb(corpo));
+  /* O CRC do PNG cobre tipo+data; os 4 bytes de comprimento ficam fora
+     (1:1 com `pngChunk` fiel, desk/png-flatten.cjs:43). */
+  gravarU32Amb(crc, 0, crcAmb(corpo.subarray(4)));
   return juntarAmb(corpo, crc);
 }
 

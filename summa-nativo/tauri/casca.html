@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BumOEU2Ge00y6MbvQg2MHkOUbZqneOqdHyumrIv7jkU=' 'wasm-unsafe-eval' 'sha256-BumOEU2Ge00y6MbvQg2MHkOUbZqneOqdHyumrIv7jkU=' 'sha256-BumOEU2Ge00y6MbvQg2MHkOUbZqneOqdHyumrIv7jkU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Zb+dF4SSEvHXTQJVEGPKRLiniOmQu47tXlLWuG1vot8=' 'wasm-unsafe-eval' 'sha256-Zb+dF4SSEvHXTQJVEGPKRLiniOmQu47tXlLWuG1vot8=' 'sha256-Zb+dF4SSEvHXTQJVEGPKRLiniOmQu47tXlLWuG1vot8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -18945,7 +18945,9 @@ function blocoPngAmb(tipo, dados) {
   for (let i = 0; i < 4; i += 1) cabeca[4 + i] = tipo.charCodeAt(i) & 0xff;
   const corpo = juntarAmb(cabeca.subarray(0, 8), dados);
   const crc = new Uint8Array(4);
-  gravarU32Amb(crc, 0, crcAmb(corpo));
+  /* O CRC do PNG cobre tipo+data; os 4 bytes de comprimento ficam fora
+     (1:1 com `pngChunk` fiel, desk/png-flatten.cjs:43). */
+  gravarU32Amb(crc, 0, crcAmb(corpo.subarray(4)));
   return juntarAmb(corpo, crc);
 }
 
@@ -19492,6 +19494,10 @@ function criarPonteAmbitus(deps) {
   /** @returns {Promise<EscolhaTintaAmbitus>} */
   async function escolherModelo() {
     try {
+      /* Cache vazio recarrega na hora (como o `inkStatus`): o refresh da
+         criação pode ter corrido com o tutor ainda fora do ar ou antes de
+         o estado mesclar — sem isto a leitura nasce `no-model` para sempre. */
+      if (!catalogo.length) await refrescarCatalogo();
       const selecao = await deps.selecaoTinta(catalogo);
       return selecionarModeloTintaAmbitus(selecao, catalogo);
     } catch {
@@ -20686,7 +20692,11 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
     const limiteSondagem = Date.now() + 85000;
     while (!opcoes.signal.aborted && Date.now() < limiteSondagem) {
       const mensagens = await tutorHttp('GET', `/api/session/${encodeURIComponent(idSessaoInk)}/message?limit=10&order=desc`);
-      const texto = textosDoAssistente(mensagens).trim();
+      /* `textosDoAssistente` devolve os textos em lista (novo-primeiro com
+         `order=desc`): o primeiro é o mais novo. Chamar `.trim()` na lista
+         era o TypeError que virava 500 "A leitura falhou." */
+      const achados = textosDoAssistente(mensagens?.payload);
+      const texto = (achados[0] || '').trim();
       if (texto) return {text: texto, reason: null};
       await new Promise((resolver) => setTimeout(resolver, 500));
     }
