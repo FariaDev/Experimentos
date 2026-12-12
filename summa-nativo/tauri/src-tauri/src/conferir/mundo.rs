@@ -74,6 +74,14 @@ fn permissao_de_tela() -> bool {
     }
 }
 
+/// A permissão de Gravação de Tela já concedida, sem pedir nada: a
+/// reserva ScreenCaptureKit do `ggbShot` (GGB-03) só entra quando ela
+/// já existe — o shot do GeoGebra nunca dispara o pedido do sistema,
+/// como o `capturePage` fiel nunca disparava.
+pub fn permissao_ja_concedida() -> bool {
+    unsafe { CGPreflightScreenCaptureAccess() }
+}
+
 /// Número de um valor NSNumber (ou 0 sem valor), como o helper lia
 /// `Width`/`Height` do dicionário de limites.
 fn numero_de(valor: CFTypeRef) -> f64 {

@@ -58,6 +58,7 @@ async function montar(capturarVista) {
   let handlerMensagem = null;
   const janelaFake = {
     innerHeight: 763,
+    innerWidth: 1100,
     location: {href: 'http://tauri.localhost/casca.html'},
     addEventListener: (/** @type {string} */ _tipo, /** @type {(evento: any) => void} */ fn) => {
       handlerMensagem = fn;
@@ -125,7 +126,7 @@ test('ggbShot usa a vista inteira quando a captura da vista responde', async () 
   });
   const foto = await metodos.ggbShot();
   assert.equal(foto.dataUrl, VISTA, 'a bolha recebe a vista inteira');
-  assert.deepEqual(rects, [{...RETANGULO, viewportHeight: 763}], 'o recorte é o retângulo do iframe com a altura do viewport');
+  assert.deepEqual(rects, [{...RETANGULO, viewportHeight: 763, viewportWidth: 1100}], 'o recorte é o retângulo do iframe com o viewport (altura p/ SCK, largura p/ o zoom do snapshot)');
   assert.equal(pagina.comandos.filter((c) => c === 'captura').length, 0, 'o canvas nem é chamado');
   assert.ok(logs.some(([m]) => m === 'ggbShot-vista'), 'o caminho da vista fica no log nomeado');
   restaurar();
@@ -164,6 +165,16 @@ test('contratos da fatia: estado, comando registrado e recorte da própria janel
   const mundo = LER('src-tauri/src/conferir/mundo.rs');
   assert.ok(mundo.includes('CGImageCreateWithImageInRect'), 'o recorte recorta a imagem da janela');
   assert.ok(mundo.includes('pub fn capturar_recorte_proprio'), 'captura da própria janela exposta');
+  assert.ok(mundo.includes('pub fn permissao_ja_concedida'), 'GGB-03: a reserva SCK relê a permissão sem pedir');
+
+  const janela = LER('src-tauri/src/janela.rs');
+  assert.ok(janela.indexOf('capturar_snapshot_vista') < janela.indexOf('capturar_via_sck_se_autorizado'),
+    'GGB-03: o snapshot sem permissão vem antes da reserva ScreenCaptureKit');
+  const vista = LER('src-tauri/src/vista.rs');
+  assert.ok(vista.includes('takeSnapshotWithConfiguration_completionHandler'), 'GGB-03: snapshot WKWebView');
+  assert.ok(vista.includes('CapturePreview'), 'GGB-03: CapturePreview do WebView2');
+  assert.ok(vista.includes('SnapshotRegion::Visible'), 'GGB-03: snapshot do WebKitGTK');
+  assert.ok(vista.includes('pub fn retangulo_em_pixels'), 'GGB-03: geometria pura do recorte');
 
   const boot = LER('casca-real/shim-boot.mjs');
   assert.ok(boot.includes("invoke('casca_ggb_capturar_vista', retangulo)"), 'shim-boot liga a dependência');
