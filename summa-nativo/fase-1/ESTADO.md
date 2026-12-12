@@ -1121,5 +1121,15 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
 - Agentes em curso: D2/D3 (thread de topo no HD,
   `mcp:574853fb-659b-42eb-ad88-6f0c3d0ff9a5`), R3 backup/share,
   R16 defaults da transferência e revisão só de leitura de
-  menus/atalhos/i18n (subagentes `delegate_task`). Limite de 4
+  GeoGebra/mídia (subagentes `delegate_task`). Limite de 4
   agentes respeitado.
+- Revisão só de leitura menus/atalhos/i18n entregue (`40cbee3`):
+  1 P0 (Windows: item Conferir desabilitado e atalho global
+  ⌘⇧C nunca registra no porte), 7 P1 (flag `desk.conferir`
+  ignorada; payload do idioma do tutor sem `'follow'`; troca de
+  idioma nunca religa; global dispara também na lateral;
+  títulos de diálogo e confirmações de chave em PT fixo; rótulo
+  "Conferir {app}" sem rebuild pós-escolha) e 14 P2. Viram
+  fatias após a fila de merge atual (menu/conferir P0+P1; i18n
+  P1). Não coberto: matriz de accelerators em runtime, `Intl`
+  Chromium × WKWebView, migração de `mesa.keys`.
