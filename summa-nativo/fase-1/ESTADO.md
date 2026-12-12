@@ -1525,6 +1525,10 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   Composição em GUI real + lerTintaAmbitus contra
   OpenCode real seguem lacunas com dono. Na fila
   de merge após a biblioteca.
+- CI da D2/D3 TERMINAL: run 48961504758 success
+  nos três SOs (linux 150591546190, windows
+  150591546543, macos 150591546562), `ALL PROOFS
+  CHECK` ×3 conferido nos logs. Sem rerun.
 - Fila de merge atualizada: R8 →
   R8 → R8-followup → R12 → menus/conferir → i18n P1 →
   R16 → R3 → R12-followup → R4-nº2 → R4-nº6 → R4-nº1 →
