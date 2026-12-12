@@ -10,7 +10,7 @@
    executor, e o `dormir` falso conta as pausas sem esperar. */
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {criarImpressora} from '../casca-real/impressao-shim.mjs';
+import {capturarComRetry, criarImpressora} from '../casca-real/impressao-shim.mjs';
 
 const LARGURA_TESTE = 560;
 const ALTURA_TESTE = 210;
@@ -181,6 +181,37 @@ test('MID-02: figura com erro não transitório sai na hora, verbatim, sem dormi
   );
   assert.equal(capturaFalsa.chamadas, 1);
   assert.deepEqual(atrasos, []);
+});
+
+test('MID-02: no helper, a falha rápida de snapshot do porte também é transitória', async () => {
+  let chamadas = 0;
+  const atrasos = [];
+  const resultado = await capturarComRetry(async () => {
+    chamadas += 1;
+    if (chamadas < 3) throw new Error('casca_mesa_imprimir: o snapshot falhou (superfície indisponível).');
+    return PNG_FALSO_BASE64;
+  }, async (ms) => { atrasos.push(ms); });
+  assert.equal(resultado, PNG_FALSO_BASE64);
+  assert.equal(chamadas, 3);
+  assert.deepEqual(atrasos, [100, 200]);
+});
+
+test('MID-02: no helper, rejeição em texto (forma do invoke) sai verbatim ao esgotar', async () => {
+  let chamadas = 0;
+  const atrasos = [];
+  const mensagemFinal = 'casca_mesa_imprimir: o snapshot voltou sem imagem nem erro.';
+  await assert.rejects(
+    capturarComRetry(async () => {
+      chamadas += 1;
+      throw mensagemFinal;
+    }, async (ms) => { atrasos.push(ms); }),
+    (/** @type {any} */ erro) => {
+      assert.equal(erro, mensagemFinal);
+      return true;
+    },
+  );
+  assert.equal(chamadas, 5);
+  assert.deepEqual(atrasos, [100, 200, 300, 400]);
 });
 
 test('MID-02: prévia (sem figura) captura uma vez só, como a activity-preview fiel', async () => {
