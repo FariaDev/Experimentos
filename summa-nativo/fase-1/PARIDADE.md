@@ -340,6 +340,13 @@ resto 58).
 - [x] Caderno e anotações de curso (B.7; inclui a tinta do leitor,
   `studyNotesRead`/`Save`, com reabertura provada após matar o
   processo).
+- **Nota R1 (revisão geral B.11, sem caixa própria):** "Fim do dia"
+  (`endDaySave`/`resumeClear` + releitura no payload) persistia
+  silenciosamente sem gravar no porte; corrigido com comandos Rust
+  de retomada na pasta isolada + testes de ida e volta
+  (`tauri/RESULTADO-B11-R1.md`). Par de capturas do diálogo nos dois
+  temas segue pendente — dono: fatia de capturas/sonda GUI da B.11;
+  a marca `[x]` deste comportamento é do orquestrador no merge.
 
 ## Configuração, i18n, temas e atalhos (parte config)
 

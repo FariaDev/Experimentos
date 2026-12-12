@@ -165,7 +165,7 @@ export function criarMetodosConfig(deps) {
     if (estadoBase && typeof estadoBase === 'object') {
       Object.assign(estadoBase, normalizarLayoutCarregado(estadoBase));
     }
-    if (modo === 'legado') return deps.dadosLegados(estadoBase);
+    if (modo === 'legado') return hidratarResume(await deps.dadosLegados(estadoBase));
     const cfg = /** @type {Record<string, any>} */ (configGuardada);
     const visiveis = cursosVisiveisConfig(cfg);
     const estado = {...estadoBase};
@@ -250,7 +250,18 @@ export function criarMetodosConfig(deps) {
         dados.course = livre.courseName;
       }
     }
-    return deps.comMetaTutor(dados);
+    return deps.comMetaTutor(await hidratarResume(dados));
+  }
+
+  /* R1 (revisão geral B.11): o `resume: resumePayload()` do `initialData`
+     fiel — o registro do "Encerrar por hoje" volta no payload do boot e da
+     troca de matéria; na Livre é null, como lá. Sem a dependência (testes
+     antigos), ficam os nulls de antes. */
+  async function hidratarResume(/** @type {any} */ dados) {
+    if (typeof deps.lerResume !== 'function' || !dados || typeof dados !== 'object') return dados;
+    if (dados.courseId === ID_LIVRE_METODOS) return dados;
+    dados.resume = await deps.lerResume(dados).catch(() => null);
+    return dados;
   }
 
   /**

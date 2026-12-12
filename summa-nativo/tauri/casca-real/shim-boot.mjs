@@ -970,6 +970,8 @@ const metodosConfig = criarMetodosConfig({
   // a escolha no diálogo autoriza no ato, como nos hosts fiéis.
   restaurarEstudoXopp: (/** @type {any} */ estudo) => conjuntoXopp.limparEAutorizarRestaurado(estudo),
   aoEscolherXopp: (/** @type {string} */ caminho) => conjuntoXopp.autorizar(caminho),
+  // R1: o `resume` do payload volta do disco isolado, como o `resumePayload` fiel.
+  lerResume: (/** @type {any} */ dados) => lerResumeDoPayload(dados),
   // B.11 fatia 19: o payload da aba Livre para o ramo de config.
   livrePayload: () => {
     if (estadoEmMemoria.courseId !== ID_LIVRE) return null;
@@ -1062,6 +1064,39 @@ function cursoAtualB7() {
   const id = typeof estadoEmMemoria?.courseId === 'string' && estadoEmMemoria.courseId ? estadoEmMemoria.courseId : 'curso-b1';
   const name = typeof estadoEmMemoria?.courseName === 'string' && estadoEmMemoria.courseName ? estadoEmMemoria.courseName : 'Estudo (B.1)';
   return {id, name, pastaCurso: ''};
+}
+
+/* R1 (revisão geral B.11): o registro do "Encerrar por hoje" — o Rust guarda
+   em `resume.json` isolado (`retomada.rs`) com a forma do núcleo e o filtro
+   do host fiel; aqui mora a autorização da casca (páginas só da biblioteca
+   corrente, `.xopp` só autorizado) e a releitura no payload, como o
+   `resumePayload` fiel. Na Livre é null, como lá. */
+/** @type {string[]} */
+let bibliotecaCorrenteRetomada = [];
+
+/** @param {any} dados */
+function registrarBibliotecaRetomada(dados) {
+  const caminhos = (Array.isArray(dados?.library) ? dados.library : [])
+    .map((/** @type {any} */ item) => (typeof item?.path === 'string' ? item.path : ''))
+    .filter(Boolean);
+  if (caminhos.length) bibliotecaCorrenteRetomada = [...new Set(caminhos)];
+}
+
+function bibliotecaParaRetomada() {
+  return [...new Set([...bibliotecaCorrenteRetomada, ...caminhosAutorizadosB7()])];
+}
+
+/** @param {any} dados payload corrente (ou null nas sessões do tutor) */
+async function lerResumeDoPayload(dados) {
+  if (dados?.courseId === ID_LIVRE || estadoEmMemoria.courseId === ID_LIVRE) return null;
+  registrarBibliotecaRetomada(dados);
+  const bruto = await invoke('casca_retomada_ler', {dirCasca: configCasca?.dir || '', cursoId: cursoAtualB7().id});
+  if (!bruto || typeof bruto !== 'object') return null;
+  const permitidos = new Set(bibliotecaParaRetomada());
+  const pages = (Array.isArray(bruto.pages) ? bruto.pages : [])
+    .filter((/** @type {any} */ ref) => permitidos.has(ref?.path));
+  const xopp = typeof bruto.xopp === 'string' && conjuntoXopp.tem(bruto.xopp) ? bruto.xopp : '';
+  return {...bruto, xopp, pages};
 }
 
 /** O escopo vivo da proposta de revisão (`captureActivityScope` fiel). */
@@ -2169,6 +2204,7 @@ const deskReal = {
   },
   courseLibrary: async () => {
     const pdf = configCasca?.pdf ?? null;
+    registrarBibliotecaRetomada({library: pdf ? [{path: pdf}] : []});
     registrarReal('courseLibrary', pdf ?? 'sem pdf configurado');
     return {
       courseId: 'curso-b1',
@@ -2301,6 +2337,23 @@ const deskReal = {
     registrarReal('pendingSave', `itens=${resultado?.items?.length || 0}`);
     return resultado;
   },
+  /* "Encerrar por hoje" (R1): grava LOCAL primeiro no Rust isolado — erro
+     sobe e o renderer mantém o diálogo aberto com o texto, como o fiel. */
+  endDaySave: async (/** @type {any} */ pedido) => {
+    const salvo = await invoke('casca_retomada_gravar', {
+      dirCasca: configCasca?.dir || '', cursoId: cursoAtualB7().id,
+      registro: pedido?.record ?? null,
+      biblioteca: bibliotecaParaRetomada(),
+      xoppsAutorizados: conjuntoXopp.autorizados(),
+    });
+    registrarReal('endDaySave', `onde=${String(salvo?.stopped || '').slice(0, 40)}`);
+    return salvo;
+  },
+  resumeClear: async () => {
+    const apagou = await invoke('casca_retomada_limpar', {dirCasca: configCasca?.dir || '', cursoId: cursoAtualB7().id});
+    registrarReal('resumeClear', String(apagou));
+    return apagou;
+  },
   openDroppedPDF: async (/** @type {any} */ arquivo, /** @type {any} */ _indice) => {
     const caminho = arquivo?.caminhoTauri
       || (pendenteSolto && pendenteSolto.name === arquivo?.name ? pendenteSolto.path : null);
@@ -2342,6 +2395,8 @@ const deskReal = {
     /* DECISÃO B.11 nº 28: a recusa `exam.round.noHints` do `pi-prompt`
        fiel quando a rodada está travada (`roundsLocked`). */
     recusaRodada: async () => obterEstudoB7().recusaRodada(),
+    /* R1: o `resume` dos payloads de sessão é o registro da matéria corrente. */
+    lerResume: () => lerResumeDoPayload(null),
     /* B.11 (B8#4): fatos para o texto integral das instruções — idioma do
        tutor, programa do Conferir e busca do estado em memória; o perfil é
        resolvido no Rust (`casca_tutor_perfil`). */

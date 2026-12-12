@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-3Ycas8XCmucgmSUcyh9X41Tl8NXcm1QBixYbOaXtEJg=' 'wasm-unsafe-eval' 'sha256-3Ycas8XCmucgmSUcyh9X41Tl8NXcm1QBixYbOaXtEJg=' 'sha256-3Ycas8XCmucgmSUcyh9X41Tl8NXcm1QBixYbOaXtEJg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lRFvIF8zKaddI3rTNbvimhJtFG8nLUAruNcHkJkxK/Y=' 'wasm-unsafe-eval' 'sha256-lRFvIF8zKaddI3rTNbvimhJtFG8nLUAruNcHkJkxK/Y=' 'sha256-lRFvIF8zKaddI3rTNbvimhJtFG8nLUAruNcHkJkxK/Y='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -3341,6 +3341,7 @@ function criarMetodosAtalhos(deps) {
  *   dirCasca: () => string,
  *   restaurarEstudoXopp?: (estudo: any) => Promise<any>,
  *   aoEscolherXopp?: (caminho: string) => Promise<unknown>,
+ *   lerResume?: (dados: any) => Promise<any>,
  * }} DepsConfig
  */
 
@@ -3918,7 +3919,7 @@ function criarMetodosConfig(deps) {
     if (estadoBase && typeof estadoBase === 'object') {
       Object.assign(estadoBase, normalizarLayoutCarregado(estadoBase));
     }
-    if (modo === 'legado') return deps.dadosLegados(estadoBase);
+    if (modo === 'legado') return hidratarResume(await deps.dadosLegados(estadoBase));
     const cfg = /** @type {Record<string, any>} */ (configGuardada);
     const visiveis = cursosVisiveisConfig(cfg);
     const estado = {...estadoBase};
@@ -4003,7 +4004,18 @@ function criarMetodosConfig(deps) {
         dados.course = livre.courseName;
       }
     }
-    return deps.comMetaTutor(dados);
+    return deps.comMetaTutor(await hidratarResume(dados));
+  }
+
+  /* R1 (revisão geral B.11): o `resume: resumePayload()` do `initialData`
+     fiel — o registro do "Encerrar por hoje" volta no payload do boot e da
+     troca de matéria; na Livre é null, como lá. Sem a dependência (testes
+     antigos), ficam os nulls de antes. */
+  async function hidratarResume(/** @type {any} */ dados) {
+    if (typeof deps.lerResume !== 'function' || !dados || typeof dados !== 'object') return dados;
+    if (dados.courseId === ID_LIVRE_METODOS) return dados;
+    dados.resume = await deps.lerResume(dados).catch(() => null);
+    return dados;
   }
 
   /**
@@ -14826,13 +14838,20 @@ function partesDeImagem(payload) {
  *   capasDeSessao: (descritor: any) => any,
  *   turnoRevisavel?: () => boolean,
  *   lembrarTurnoAluno?: (conversaId: string, texto: string, revisavel: boolean) => void,
- *   recusaRodada?: () => string | Promise<string>}} deps a fiação do shim
+ *   recusaRodada?: () => string | Promise<string>,
+ *   lerResume?: () => Promise<any>}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
  */
 function criarMetodosTutor(deps) {
   const {tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
     lerCatalogoTutor, selecaoCorrenteTutor, definirSelecaoTutor, niveisTutor, estadoTutor, usoTutor, metaTutor,
     tradutorTutor, emitirParaRenderer, invoke} = deps;
+  /* R1 (revisão geral B.11): o `resume` dos payloads de sessão é o mesmo
+     registro do boot (`setResumeRecord(data.resume)` no renderer); sem a
+     dependência, null como antes. */
+  async function resumeDaSessao() {
+    return typeof deps.lerResume === 'function' ? await deps.lerResume().catch(() => null) : null;
+  }
   /** @type {{serverId: string, text: string, files: any[], modelo: string, messageId?: string} | null} */
   let ultimoTurno = null;
   /** @type {Map<string, string>} chave do contexto já enviado, por sessão */
@@ -14963,7 +14982,7 @@ function criarMetodosTutor(deps) {
       session: descricao.path,
       sessions: loja.sessions.map(descritorPublico),
       messages: mensagens, cards: deps.capasDeSessao(descritorPublico(descricao)), captureAvailable: false,
-      contextUsage: await usoTutor(), resume: null, pending: null, ...metaTutor(modelos),
+      contextUsage: await usoTutor(), resume: await resumeDaSessao(), pending: null, ...metaTutor(modelos),
     };
   }
 
@@ -15136,7 +15155,7 @@ function criarMetodosTutor(deps) {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
         session: descricao.path, sessions: loja.sessions.map(descritorPublico),
         messages: [], cards: deps.capasDeSessao(descritorPublico(descricao)), captureAvailable: false,
-        contextUsage: await usoTutor(), resume: null, pending: null, ...metaTutor(modelos),
+        contextUsage: await usoTutor(), resume: await resumeDaSessao(), pending: null, ...metaTutor(modelos),
       };
     },
     openSession: async (/** @type {any} */ arquivo) => {
@@ -15158,7 +15177,7 @@ function criarMetodosTutor(deps) {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
         session: descricao.path, sessions: loja.sessions.map(descritorPublico),
         messages: mensagens, cards: deps.capasDeSessao(descritorPublico(descricao)), captureAvailable: false,
-        contextUsage: await usoTutor(), resume: null, pending: null, ...metaTutor(modelos),
+        contextUsage: await usoTutor(), resume: await resumeDaSessao(), pending: null, ...metaTutor(modelos),
       };
     },
     exportChat: async () => {
@@ -16358,6 +16377,8 @@ const metodosConfig = criarMetodosConfig({
   // a escolha no diálogo autoriza no ato, como nos hosts fiéis.
   restaurarEstudoXopp: (/** @type {any} */ estudo) => conjuntoXopp.limparEAutorizarRestaurado(estudo),
   aoEscolherXopp: (/** @type {string} */ caminho) => conjuntoXopp.autorizar(caminho),
+  // R1: o `resume` do payload volta do disco isolado, como o `resumePayload` fiel.
+  lerResume: (/** @type {any} */ dados) => lerResumeDoPayload(dados),
   // B.11 fatia 19: o payload da aba Livre para o ramo de config.
   livrePayload: () => {
     if (estadoEmMemoria.courseId !== ID_LIVRE) return null;
@@ -16450,6 +16471,39 @@ function cursoAtualB7() {
   const id = typeof estadoEmMemoria?.courseId === 'string' && estadoEmMemoria.courseId ? estadoEmMemoria.courseId : 'curso-b1';
   const name = typeof estadoEmMemoria?.courseName === 'string' && estadoEmMemoria.courseName ? estadoEmMemoria.courseName : 'Estudo (B.1)';
   return {id, name, pastaCurso: ''};
+}
+
+/* R1 (revisão geral B.11): o registro do "Encerrar por hoje" — o Rust guarda
+   em `resume.json` isolado (`retomada.rs`) com a forma do núcleo e o filtro
+   do host fiel; aqui mora a autorização da casca (páginas só da biblioteca
+   corrente, `.xopp` só autorizado) e a releitura no payload, como o
+   `resumePayload` fiel. Na Livre é null, como lá. */
+/** @type {string[]} */
+let bibliotecaCorrenteRetomada = [];
+
+/** @param {any} dados */
+function registrarBibliotecaRetomada(dados) {
+  const caminhos = (Array.isArray(dados?.library) ? dados.library : [])
+    .map((/** @type {any} */ item) => (typeof item?.path === 'string' ? item.path : ''))
+    .filter(Boolean);
+  if (caminhos.length) bibliotecaCorrenteRetomada = [...new Set(caminhos)];
+}
+
+function bibliotecaParaRetomada() {
+  return [...new Set([...bibliotecaCorrenteRetomada, ...caminhosAutorizadosB7()])];
+}
+
+/** @param {any} dados payload corrente (ou null nas sessões do tutor) */
+async function lerResumeDoPayload(dados) {
+  if (dados?.courseId === ID_LIVRE || estadoEmMemoria.courseId === ID_LIVRE) return null;
+  registrarBibliotecaRetomada(dados);
+  const bruto = await invoke('casca_retomada_ler', {dirCasca: configCasca?.dir || '', cursoId: cursoAtualB7().id});
+  if (!bruto || typeof bruto !== 'object') return null;
+  const permitidos = new Set(bibliotecaParaRetomada());
+  const pages = (Array.isArray(bruto.pages) ? bruto.pages : [])
+    .filter((/** @type {any} */ ref) => permitidos.has(ref?.path));
+  const xopp = typeof bruto.xopp === 'string' && conjuntoXopp.tem(bruto.xopp) ? bruto.xopp : '';
+  return {...bruto, xopp, pages};
 }
 
 /** O escopo vivo da proposta de revisão (`captureActivityScope` fiel). */
@@ -17557,6 +17611,7 @@ const deskReal = {
   },
   courseLibrary: async () => {
     const pdf = configCasca?.pdf ?? null;
+    registrarBibliotecaRetomada({library: pdf ? [{path: pdf}] : []});
     registrarReal('courseLibrary', pdf ?? 'sem pdf configurado');
     return {
       courseId: 'curso-b1',
@@ -17689,6 +17744,23 @@ const deskReal = {
     registrarReal('pendingSave', `itens=${resultado?.items?.length || 0}`);
     return resultado;
   },
+  /* "Encerrar por hoje" (R1): grava LOCAL primeiro no Rust isolado — erro
+     sobe e o renderer mantém o diálogo aberto com o texto, como o fiel. */
+  endDaySave: async (/** @type {any} */ pedido) => {
+    const salvo = await invoke('casca_retomada_gravar', {
+      dirCasca: configCasca?.dir || '', cursoId: cursoAtualB7().id,
+      registro: pedido?.record ?? null,
+      biblioteca: bibliotecaParaRetomada(),
+      xoppsAutorizados: conjuntoXopp.autorizados(),
+    });
+    registrarReal('endDaySave', `onde=${String(salvo?.stopped || '').slice(0, 40)}`);
+    return salvo;
+  },
+  resumeClear: async () => {
+    const apagou = await invoke('casca_retomada_limpar', {dirCasca: configCasca?.dir || '', cursoId: cursoAtualB7().id});
+    registrarReal('resumeClear', String(apagou));
+    return apagou;
+  },
   openDroppedPDF: async (/** @type {any} */ arquivo, /** @type {any} */ _indice) => {
     const caminho = arquivo?.caminhoTauri
       || (pendenteSolto && pendenteSolto.name === arquivo?.name ? pendenteSolto.path : null);
@@ -17730,6 +17802,8 @@ const deskReal = {
     /* DECISÃO B.11 nº 28: a recusa `exam.round.noHints` do `pi-prompt`
        fiel quando a rodada está travada (`roundsLocked`). */
     recusaRodada: async () => obterEstudoB7().recusaRodada(),
+    /* R1: o `resume` dos payloads de sessão é o registro da matéria corrente. */
+    lerResume: () => lerResumeDoPayload(null),
     /* B.11 (B8#4): fatos para o texto integral das instruções — idioma do
        tutor, programa do Conferir e busca do estado em memória; o perfil é
        resolvido no Rust (`casca_tutor_perfil`). */
