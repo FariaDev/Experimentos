@@ -12,7 +12,7 @@ use crate::ggb::{atender_pedido, pack_instalado, PACK_SHA256, PACK_VERSION};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
-fn pasta_teste(nome: &str) -> PathBuf {
+pub(crate) fn pasta_teste(nome: &str) -> PathBuf {
     let pasta = std::env::temp_dir().join(format!("summa-nativo-ggb04-{nome}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&pasta);
     std::fs::create_dir_all(&pasta).expect("pasta de teste");
@@ -32,15 +32,15 @@ fn crc32_teste(dados: &[u8]) -> u32 {
 }
 
 /// Uma entrada do zip de fixture; `modo_posix` 0xa1ff marca link simbólico.
-struct EntradaZip {
-    nome: &'static str,
-    dados: &'static [u8],
-    modo_posix: u32,
+pub(crate) struct EntradaZip {
+    pub(crate) nome: &'static str,
+    pub(crate) dados: &'static [u8],
+    pub(crate) modo_posix: u32,
 }
 
 /// Monta um zip `stored` à mão (cabeçalhos locais + diretório central),
 /// com os nomes crus que o teste pedir — inclusive os hostis.
-fn montar_zip(entradas: &[EntradaZip]) -> Vec<u8> {
+pub(crate) fn montar_zip(entradas: &[EntradaZip]) -> Vec<u8> {
     let mut saida: Vec<u8> = Vec::new();
     let mut central: Vec<u8> = Vec::new();
     for entrada in entradas {

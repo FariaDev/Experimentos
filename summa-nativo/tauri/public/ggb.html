@@ -123,7 +123,7 @@
     window.addEventListener('resize',reloadApplet);
     window.addEventListener('error',e=>{if(!window.__ggbReady)ggbFail('Recarregue a aba ('+(e.message||'erro de script')+').');},true);
     setTimeout(()=>{
-      if(!window.__ggbReady)ggbFail(OFFLINE?'Recarregue a aba. Se continuar assim, rode npm run geogebra:offline para baixar o pacote de novo.':'Verifique a conexão com a internet e recarregue a aba.');
+      if(!window.__ggbReady)ggbFail(OFFLINE?'Recarregue a aba. Se continuar assim, rode summa-nativo-tauri --geogebra-offline para baixar o pacote de novo.':'Verifique a conexão com a internet e recarregue a aba.');
     },20000);
     function startApplet(){
     try{

@@ -45,7 +45,7 @@ pub const PACK_ESPERADO: PacoteEsperado<'static> = PacoteEsperado {
 };
 
 /// SHA-256 em hex minúsculo (o `createHash('sha256').digest('hex')`).
-fn sha256_hex(bytes: &[u8]) -> String {
+pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
         .iter()
         .map(|byte| format!("{byte:02x}"))
@@ -409,19 +409,15 @@ fn escrever_entradas(saidas: &[(String, Vec<u8>)], dest: &Path) -> Result<(), St
     Ok(())
 }
 
-/// Instala o pacote offline do GeoGebra quando chamado (o passo do
-/// `setup` fiel, `offerGeogebraOffline`, sem a pergunta de terminal:
-/// lá quem chama pergunta antes; aqui quem chama é código da casca).
-/// `"already"` sem baixar quando o cache já confere, `"installed"`
-/// depois da troca; a falha volta com o texto fiel da recusa.
-#[tauri::command]
-pub async fn casca_ggb_pack_instalar() -> Result<String, String> {
-    let dir = crate::ggb::diretorio_do_pack();
-    if crate::ggb::pack_instalado(&dir) {
-        return Ok("already".to_string());
-    }
+/// Baixa o pacote fixado e instala, com os logs fiéis (o miolo de
+/// produção do `installPack`, compartilhado pelo comando da casca e
+/// pela oferta de consentimento de `ggb_consentimento.rs`): devolve a
+/// versão instalada; a recusa volta com o texto fiel.
+pub async fn instalar_pack_producao(
+    dir: &Path,
+    registrar: &(dyn Fn(&str) + Send + Sync),
+) -> Result<String, String> {
     crate::garantir_provedor_rustls();
-    let registrar = |linha: &str| eprintln!("[ggb-pack] {linha}");
     registrar(&format!(
         "Baixando o GeoGebra {} de {}…",
         PACK_ESPERADO.version, PACK_ESPERADO.url
@@ -448,10 +444,27 @@ pub async fn casca_ggb_pack_instalar() -> Result<String, String> {
     while let Some(parte) = resposta.chunk().await.map_err(|erro| erro.to_string())? {
         zip.extend_from_slice(&parte);
     }
-    instalar_pack_baixado(&dir, &PACK_ESPERADO, &zip, &extrair_zip_pacote, &registrar)
+    instalar_pack_baixado(dir, &PACK_ESPERADO, &zip, &extrair_zip_pacote, registrar)
+}
+
+/// Instala o pacote offline do GeoGebra quando chamado (o passo do
+/// `setup` fiel, `offerGeogebraOffline`, sem a pergunta de terminal:
+/// lá quem chama pergunta antes; aqui quem chama é código da casca —
+/// a oferta com pergunta mora em `ggb_consentimento.rs`).
+/// `"already"` sem baixar quando o cache já confere, `"installed"`
+/// depois da troca; a falha volta com o texto fiel da recusa.
+#[tauri::command]
+pub async fn casca_ggb_pack_instalar() -> Result<String, String> {
+    let dir = crate::ggb::diretorio_do_pack();
+    if crate::ggb::pack_instalado(&dir) {
+        return Ok("already".to_string());
+    }
+    let registrar = |linha: &str| eprintln!("[ggb-pack] {linha}");
+    instalar_pack_producao(&dir, &registrar)
+        .await
         .map(|_| "installed".to_string())
 }
 
 #[cfg(test)]
 #[path = "ggb_pack_testes.rs"]
-mod testes_ggb_pack;
+pub(crate) mod testes_ggb_pack;

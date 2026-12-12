@@ -810,6 +810,41 @@ B.4 — GeoGebra:
   `pack_instalado`); a pergunta de consentimento do terminal do
   setup fiel não tem superfície no porte — lacuna nomeada no
   `tauri/RESULTADO-B11-GGB04.md`, sem caixa nova por esta nota.
+- **Nota GGB-04-consentimento (2026-12-12, sem caixa própria):** a
+  lacuna 1 do GGB-04 fechou com o espelho fiel da superfície: na
+  1.5.3 a oferta de download offline é só o terminal do setup
+  (`desk/scripts/geogebra-offline.mjs`, pt-BR fixo, sem chave de
+  locale nem tela no app); o porte ganhou o mesmo terminal na
+  porta do binário — módulo `ggb_consentimento.rs`
+  (`texto_consentimento`/`resposta_afirmativa`/
+  `oferecer_instalacao_offline`) com `--geogebra-offline [--yes]`
+  em `lib.rs`, aceitar chamando a instalação existente
+  (`instalar_pack_producao`, o miolo do `casca_ggb_pack_instalar`)
+  e recusa/sem-terminal indo ao caminho fiel (nada baixa, applet
+  da web). A dica da janela offline (`public/ggb.html`) aponta
+  para a flag em vez do `npm run geogebra:offline` inexistente.
+  Provado por 12 testes Rust nomeados `ggbconsent_*` (verbatim
+  pt-BR do pin, recusa não instala nem cria pasta, aceite instala
+  fixture sintética com hash conferido); suítes: cargo 178/0/1,
+  npm 551/551, fidelidade 673. Limites nomeados em
+  `tauri/RESULTADO-B11-GGB04-CONSENTIMENTO.md`: remoção do pack
+  não portada (fora de escopo, `--remove` só avisa), oferta só no
+  terminal (nada inventado em GUI), tamanho em disco omitido do
+  texto (descompactado do 938.0 não medido). Sem caixa nova por
+  esta nota.
+  - **Adendo reprep2 (2026-12-12, sobre `d6a2642`, sem caixa):**
+    os 3 commits da prep transplantados limpos (zero conflitos;
+    `lib.rs` e este arquivo em auto-merge, uniões conferidas —
+    allowlist `fimpar/histpar/notaguard/notapar` e pares
+    followup intactos, `casca-real/` sem diff). Applet online/
+    offline conferido no merge: decisão (`ggb-quadro.mjs`) e
+    loaders de `ggb.html` byte-intocados (só a dica da linha
+    126), testes GGB-05 dos dois modos verdes. Suítes reais
+    sobre a base nova: npm 592/0, fidelidade 673, check 251;
+    cargo pendente para a suíte completa do merge da
+    orquestradora (stall de incremental na trava, morto pela
+    orquestradora). Detalhe e limites em
+    `tauri/RESULTADO-B11-GGB04-REPREP2.md`.
 
 B.6 — config/i18n (diferenças nomeadas no `RESULTADO-B6.md`):
 
