@@ -910,3 +910,11 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   **D2/D3 material PDF/promoção** (sub-item `[~]` da aba
   Livre, dono fatia material), threads de topo em worktrees
   novas no HD, registradas aqui ao lançar.
+- Lançadas (2026-12-11): R1
+  `mcp:4a3571d4-160b-4284-8ddd-f84548b7f89f` (worktree HD
+  `r1-resume`, branch `t3/b11-r1-resume`); D2/D3
+  `mcp:574853fb-659b-42eb-ad88-6f0c3d0ff9a5` (worktree HD
+  `d2d3-material`, branch `t3/b11-d2d3-material`). Base
+  `7a4a73d`. Multiplataforma e revisão geral entregues,
+  mescladas (`f833de8`, `7a71f38`) e arquivadas pelo
+  orquestrador; worktrees/branches delas removidos.
