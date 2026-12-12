@@ -1623,8 +1623,14 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   APPDATA — assert `!'APPDATA'` falhava só lá
   (# fail 1 no job windows, log arquivado).
   Fix no teste (`plataforma: 'linux'` pinada no bloco
-  POSIX; módulo é correto), 7/7 local; novo run de
-  CI após o push é o citado no MARCO do isolamento.
+  POSIX; módulo é correto), 7/7 local.
+- CI do ciclo do isolamento TERMINAL: run
+  48965765867 (pós-fix 7eccc62) success ×3 —
+  macos 150605075931, windows 150605076164,
+  linux 150605076193 — com ALL PROOFS CHECK ×1
+  conferido por job. O run anterior 48965249187
+  fica superado (windows failure pelo teste 418,
+  corrigido acima); só o 48965765867 é citado.
 - Fila de merge atualizada: isolamento (feita) →
   R8-followup → R12 → menus/conferir → i18n P1 →
   R16 → R3 → R12-followup → R4-nº2 → R4-nº6 →
