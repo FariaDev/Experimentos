@@ -467,10 +467,11 @@ resto 58).
   1100×700 sem deriva de sessão; par menu×menu nos dois temas)
   estão detalhados no item acima; item `[x]` como diferença de
   motor aceita nos mesmos termos.
-  Followup R12: o par link-confirm segue sem produtor (`onLinkConfirm`
-  com registro logado; `linkConfirmRespond` devolve o `stale` fiel sem
-  job — DECISÃO D25, dono: host da janela do GeoGebra na fatia GGB);
-  visível não. `quadroOpenFromCourse` está na nota do modo livre (D26).
+  Followup R12: o par link-confirm mantém o real da R7 (`link-confirm-shim.mjs`);
+  `linkConfirmRespond` devolve o `stale` fiel sem job — DECISÃO D25, dono:
+  host da janela do GeoGebra na fatia GGB. Corrigido pelo achado D1 da revisão
+  da união S1 (a redação anterior dizia stub; o merge mantém o produtor real
+  da R7); visível não. `quadroOpenFromCourse` está na nota do modo livre (D26).
 
 ## Conferir (parte Conferir)
 

@@ -2040,3 +2040,65 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   (a20edfa8). Model declarado muse-ember-1.1 max nos dois
   novos; executedModel null — não afirmo modelo executado.
   Disco: 29.136.972 KiB livres.
+- Merge S1 (e74e13e, união + casca regen idempotente) —
+  suíte do orquestrador TERMINAL com 2 falhas de GUI:
+  test:janela 9/10 (casca-curso em branco, media=255
+  desvio=0) e test:atualizador 2/3 (sem-versao-nova sem
+  primeira_pintura); resto verde (npm 587/587, cargo
+  190/0/1, fid 673, check 248, proofs, tear, bundle).
+  Hipótese firme: build assinado paralelo do subagente
+  Ambitus GUI (pid 56777, build=0) sobrescreveu o bundle
+  do target compartilhado no meio da suíte. Rerun limpo
+  dos 2 passos em curso após rebuild do bundle da fase-1.
+- Disco interno abaixo do piso (25.535.620 KiB; piso
+  26.214.400): limpos os nossos (dist da fase-1) e rodado
+  o tmutil thinlocalsnapshots pré-autorizado pelo Lucas:
+  25.669.056 → 26.755.224 KiB livres (logado aqui).
+  Pacote §6 conferido: pacote-0.1.0.app 0.1.0.
+- Preps sobre e74e13e entregues: capturas-followup
+  8a98427 (npm 592), biblioteca 27e330b (npm 593),
+  capturas-porte b0994b1, capturas-pendentes e20515e,
+  capturas-editor 9580dab, nº36 59b0230. Cada um com
+  seus limites nomeados nos RESULTADO.
+- Agentes rodando (4): Ambitus GUI (fef0ff48), correções
+  P2 do revisor (6aa9782a, cargo agora na trava),
+  revisão read-only da união S1 e prep R3-capturas
+  (lançados 17:50 BRT). Merges e suítes só na worktree
+  fase-1 do HD (/Volumes/Hd 1tb/summa-slices/fase-1);
+  a worktree desta sessão está em t3/b11-d29-decisoes
+  e nunca recebe suíte/commit do orquestrador.
+- S1 (e74e13e): as 2 falhas de GUI da suíte discriminadas
+  como flaky por rerun limpo no bundle privado
+  /tmp/s1fix-app.app (sha256 eee34ab3…): casca-livre PASS
+  1/1 em 6,2 s (/tmp/s1fix-janela-livre.log) e casca-curso
+  PASS 1/1 em 4,1 s (/tmp/s1fix-janela-curso.log),
+  alternando o branco entre corridas sob contenção de GUI
+  (Ambitus GUI paralelo); test:atualizador PASS 3/3 em
+  rerun contra o pacote §6 existente
+  (/tmp/s1fix-atualizador2.log). A revisão da união (8edcccb)
+  também inocenta os dois. Registro: flaky de GUI,
+  dono verificação final; nenhum código do S1 muda por isto.
+  Churn de gen/schemas dos builds --features
+  atualizador-teste revertido (não entra no commit).
+- Ambitus GUI entregue (2546e25 + ac81bf4 na branch
+  t3/b11-ambitus-gui): composição provada nos dois temas,
+  3 bugs de shim corrigidos com regressão, suíte 481/481.
+  Entra em rebase-prep sobre e74e13e antes do merge.
+- Agentes rodando (3): correções P2 do revisor (6aa9782a),
+  rebase-prep Ambitus GUI e recaptura R3 (lançados ao
+  fechar esta entrada). Confere o modelo declarado
+  muse-ember-1.1 max na listagem; executedModel não é
+  observável por resultado, então não afirmo além disso.
+- Correção desta nota (2026-12-12): os lançamentos acima ainda não
+  tinham acontecido. Correções P2 do revisor foram entregues
+  (cd1af80) e precisam de rebase-prep sobre e74e13e antes do merge.
+  Ao fechar esta entrada, agentes rodando = 0; os lançamentos de
+  rebase-prep Ambitus GUI e recaptura R3 estão registrados abaixo.
+- Lançados (2026-12-12, como subagentes muse-ember-1.1 max):
+  rebase-prep Ambitus GUI sobre e74e13e
+  (taskId 8c545efd-b78a-465e-8802-ea81f6ddf284) e recaptura
+  dos 20 PNGs ausentes da R3 sobre 72f85e6
+  (taskId f7ade559-4120-434f-87b2-db15addd46ee), ambos em
+  worktree isolada própria, sem merge e sem push. Agentes
+  rodando = 2. Merges e suítes continuam só na worktree
+  fase-1 do HD.
