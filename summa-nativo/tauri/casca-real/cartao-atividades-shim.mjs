@@ -269,6 +269,9 @@ function criarMetodosCartaoAtividades(deps) {
           generation: Number.isInteger(item.generation) ? item.generation : 1,
           courseId: typeof item.courseId === 'string' ? item.courseId : '',
           toolCallId: typeof item.toolCallId === 'string' ? item.toolCallId : '',
+          /* R9: a peça do quadro — o renderer fiel só reconhece peça com
+             `pieceCallId` (quadro-pieces/state), como no store fiel. */
+          ...(typeof item.pieceCallId === 'string' && item.pieceCallId ? {pieceCallId: item.pieceCallId} : {}),
           scopeRef: typeof item.scopeRef === 'string' ? item.scopeRef : '',
           createdAt: Number.isFinite(item.createdAt) ? item.createdAt : 0,
           spec: ehObjetoCartao(item.spec) ? item.spec : null,
@@ -380,19 +383,11 @@ function criarMetodosCartaoAtividades(deps) {
 
   const chaveEstado = (item) => `${item.id}@${item.version}@${item.hash}`;
 
-  async function activityStateGet(consulta = {}) {
-    const escopo = await escopoAtividade();
-    const store = await lerAtividades();
-    const item = exigirItem(store, {...consulta, _escopo: escopo});
-    return {state: store.states[chaveEstado(item)] ?? null};
-  }
-
-  async function activityStateSave(consulta = {}) {
-    const escopo = await escopoAtividade();
-    const store = await lerAtividades();
-    const item = exigirItem(store, {...consulta, _escopo: escopo});
-    const estado = ehObjetoCartao(consulta.state) ? consulta.state : null;
-    if (!estado) throw invalido('state', consulta.state, 'objeto {values, attempt}');
+  /* Validação do estado (tetos fiéis) compartilhada pelo save do renderer
+     e pela cópia de estado do R9 — mesmas mensagens de antes. */
+  function validarEstadoAtividade(estadoBruto) {
+    const estado = ehObjetoCartao(estadoBruto) ? estadoBruto : null;
+    if (!estado) throw invalido('state', estadoBruto, 'objeto {values, attempt}');
     const valores = estado.values === undefined ? {} : estado.values;
     const tentativa = estado.attempt === undefined ? null : estado.attempt;
     const bytesValores = bytesUtf8(JSON.stringify(valores));
@@ -406,7 +401,30 @@ function criarMetodosCartaoAtividades(deps) {
     if (bytesValores + bytesTentativa > MAX_ENVELOPE_ESTADO) {
       throw new Error(`O estado da atividade tem ${bytesValores + bytesTentativa} bytes e passa do teto de ${MAX_ENVELOPE_ESTADO}.`);
     }
-    store.states[chaveEstado(item)] = {values: valores, attempt: tentativa};
+    return {values: valores, attempt: tentativa};
+  }
+
+  /* O `updatedAt` é interno da loja (o R9 compara carimbos como o host
+     fiel); o renderer só vê {values, attempt}, como antes. */
+  function estadoSemCarimbo(entrada) {
+    if (!entrada) return null;
+    const {updatedAt: _carimbo, ...estado} = entrada;
+    return estado;
+  }
+
+  async function activityStateGet(consulta = {}) {
+    const escopo = await escopoAtividade();
+    const store = await lerAtividades();
+    const item = exigirItem(store, {...consulta, _escopo: escopo});
+    return {state: estadoSemCarimbo(store.states[chaveEstado(item)])};
+  }
+
+  async function activityStateSave(consulta = {}) {
+    const escopo = await escopoAtividade();
+    const store = await lerAtividades();
+    const item = exigirItem(store, {...consulta, _escopo: escopo});
+    const {values, attempt} = validarEstadoAtividade(consulta.state);
+    store.states[chaveEstado(item)] = {values, attempt, updatedAt: agora()};
     await gravarAtividades(store);
     return {ok: true};
   }
@@ -461,12 +479,97 @@ function criarMetodosCartaoAtividades(deps) {
       id, version: versao, hash,
       conversationId: escopo.conversationId, generation: escopo.generation, courseId: escopo.courseId,
       toolCallId, scopeRef: escopo.scopeRef, createdAt: agora(), spec,
+      /* R9: peça publicada pelo tutor carrega o `pieceCallId` do store
+         fiel, sem o qual o quadro nem reconheceria a peça da matéria. */
+      ...(spec.peca && toolCallId ? {pieceCallId: toolCallId} : {}),
     };
     store.items.push(item);
     await gravarAtividades(store);
     const leve = itemLeve(item);
     emitirAtividade({status: 'published', activity: leve, scope: escopo});
     return leve;
+  }
+
+  /* ---- Loja interna por conversa (R9) ----
+     As operações que o `quadro-open-host` fiel faz direto no
+     `activity-store.cjs` (`list`/`stateGet`/`stateSave`/`publish` com
+     conversa, revisão e `pieceCallId` explícitos), que o escopo corrente
+     do renderer não alcança: a fonte mora na matéria, a cópia na Livre. */
+
+  async function listarAtividadesDaConversa(conversationId) {
+    const store = await lerAtividades();
+    return store.items.filter((n) => n.conversationId === conversationId).map((n) => ({...n}));
+  }
+
+  async function estadoDeItem(item) {
+    const store = await lerAtividades();
+    const entrada = store.states[chaveEstado(item)] ?? null;
+    return {
+      state: estadoSemCarimbo(entrada),
+      updatedAt: entrada && Number.isFinite(entrada.updatedAt) ? entrada.updatedAt : 0,
+    };
+  }
+
+  async function gravarEstadoItem(item, estadoBruto, updatedAt) {
+    const {values, attempt} = validarEstadoAtividade(estadoBruto);
+    const store = await lerAtividades();
+    const atual = store.items.find((n) => n.id === item.id && n.version === item.version
+      && n.conversationId === item.conversationId) || null;
+    if (!atual) throw new Error('atividade ou versão não encontrada.');
+    if (atual.hash !== item.hash) {
+      throw new Error('versão da atividade mudou; reabra antes de salvar.');
+    }
+    const carimbo = Number.isFinite(updatedAt) ? updatedAt : agora();
+    store.states[chaveEstado(atual)] = {values, attempt, updatedAt: carimbo};
+    await gravarAtividades(store);
+    return {ok: true};
+  }
+
+  /**
+   * Publica a cópia ligada na conversa destino (`publishCopy` fiel):
+   * mesma chamada+hash devolve o item; com `activityId`, revisa a cópia
+   * na mesma conversa; sem ele, nasce a cópia com `pieceCallId` como no
+   * store fiel. Sem emitir `onActivity`, como o `store.publish` direto.
+   */
+  async function publicarCopiaAtividade({conversationId, courseId, toolCallId, activityId, spec: brutoSpec}) {
+    const store = await lerAtividades();
+    const spec = normalizarSpecAtividade(brutoSpec);
+    const hash = sha256HexTexto(JSON.stringify(spec)).slice(0, 32);
+    const generation = store.generations[conversationId] || 1;
+    const scopeRef = sha256HexTexto(`${conversationId}\u0000${generation}`).slice(0, 40);
+    const repetido = toolCallId
+      ? store.items.find((n) => n.conversationId === conversationId && n.toolCallId === toolCallId && n.hash === hash)
+      : null;
+    if (repetido) return {...repetido};
+    if (store.items.filter((n) => n.conversationId === conversationId).length >= MAX_ITENS_ATIVIDADE) {
+      throw new Error(`a sessão já tem ${MAX_ITENS_ATIVIDADE} atividades; não é possível publicar mais nesta sessão.`);
+    }
+    let id; let versao; let pieceCallId;
+    if (activityId) {
+      const revisoes = store.items.filter((n) => n.id === activityId && n.conversationId === conversationId);
+      if (!revisoes.length) throw new Error('atividade de revisão não encontrada nesta sessão.');
+      id = activityId;
+      versao = Math.max(...revisoes.map((n) => n.version)) + 1;
+      const anterior = revisoes.find((n) => n.version === versao - 1) || revisoes[revisoes.length - 1];
+      pieceCallId = anterior.pieceCallId || anterior.toolCallId || '';
+    } else {
+      id = `act-${sha256HexTexto(`${conversationId}\u0000${toolCallId || ''}\u0000${hash}`).slice(0, 16)}`;
+      versao = Math.max(0, ...store.items.filter((n) => n.id === id).map((n) => n.version)) + 1;
+      pieceCallId = spec.peca && toolCallId ? toolCallId : '';
+    }
+    const tema = deps.temaAtual?.() || 'system';
+    const documento = montarDocumentoAtividade(spec, {id, version: versao, hash, theme: tema}, ajudantes.documentThemeCss(tema, 'graphite'), {
+      corpoPeca: deps.montarCorpoPeca, cssPeca: deps.cssRoteiroPeca, idioma: deps.idiomaAtividade?.(),
+    });
+    await deps.invoke('casca_atividade_doc_gravar', {id, versao, html: documento});
+    const item = {
+      id, version: versao, hash, conversationId, generation, courseId: courseId || '',
+      toolCallId: toolCallId || '', scopeRef, createdAt: agora(), spec,
+      ...(pieceCallId ? {pieceCallId} : {}),
+    };
+    store.items.push(item);
+    await gravarAtividades(store);
+    return {...item};
   }
 
   async function activityColumn(largura) {
@@ -816,6 +919,14 @@ function criarMetodosCartaoAtividades(deps) {
 
   return {
     metodos,
+    /* Uso interno do boot (R9): a loja por conversa que o quadro-open
+       consome; não é método do renderer. */
+    lojaAtividades: {
+      listar: listarAtividadesDaConversa,
+      estadoDe: estadoDeItem,
+      gravarEstado: gravarEstadoItem,
+      publicarCopia: publicarCopiaAtividade,
+    },
     registrar(registrarReal, registrarEvento) {
       for (const nome of Object.keys(metodos)) registrarReal(nome, 'B.7');
       registrarEvento('onActivity', (ouvinte) => {

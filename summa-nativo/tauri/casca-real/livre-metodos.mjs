@@ -10,6 +10,7 @@ import {
   ordenarRegistrosLivres, payloadWorkspaceLivre, recortarRascunhoLivre,
   tetoTituloLivre, tituloPadraoLivre,
 } from './livre-shim.mjs';
+import {ligarConversaQuadro, sanitizarLigadasQuadro} from './quadro-abrir-shim.mjs';
 
 /**
  * Loja das sessões livres sobre o `free` do estado isolado. Deps injetados:
@@ -368,16 +369,42 @@ function criarSessoesLivres(deps) {
   }
 
   /**
-   * O payload do workspace ativo para o `initialData` (o
-   * `freeWorkspacePayload` fiel, com o quadro aberto vazio no porte).
-   * @returns {Record<string, any>}
+   * As conversas ligadas de uma sessão livre (o `linked` do layout fiel),
+   * saneadas na leitura como no host do quadro fiel.
+   * @param {string} sessionId @returns {Array<{courseId: string, session: string}>}
    */
-  function payloadAtivo() {
+  function ligadasDe(sessionId) {
+    const entrada = layouts[sessionId] && typeof layouts[sessionId] === 'object' ? layouts[sessionId] : {};
+    return sanitizarLigadasQuadro(entrada.linked);
+  }
+
+  /**
+   * Liga a conversa da matéria à sessão livre (`selectCopy` fiel): a fonte
+   * entra no `linked` do layout uma vez e o layout persiste no `free`.
+   * @param {string} sessionId @param {{courseId: string, session: string}} fonte
+   */
+  async function vincularSessao(sessionId, fonte) {
+    const registro = buscar(sessionId);
+    if (!registro) throw new ErroLivre('NOT_FOUND', 'workspace livre não encontrado');
+    const anterior = layouts[sessionId] && typeof layouts[sessionId] === 'object' ? layouts[sessionId] : {};
+    layouts = {...layouts, [sessionId]: {...anterior, linked: ligarConversaQuadro(anterior.linked, fonte)}};
+    await persistir();
+    return ligadasDe(sessionId);
+  }
+
+  /**
+   * O payload do workspace ativo para o `initialData` (o
+   * `freeWorkspacePayload` fiel): o `quadroOpen` é o id da peça aberta na
+   * aba do quadro da sessão, que o boot lê do estado (`free:<id>.open`).
+   * @param {unknown} [quadroAberto] @returns {Record<string, any>}
+   */
+  function payloadAtivo(quadroAberto = '') {
+    const quadroOpen = typeof quadroAberto === 'string' ? quadroAberto : '';
     const registro = ativo();
     if (!registro) {
-      return {kind: 'free', id: ID_LIVRE, sessionId: '', title: tituloPadraoLivre(), materials: [], promotedCourseId: '', quadroOpen: ''};
+      return {kind: 'free', id: ID_LIVRE, sessionId: '', title: tituloPadraoLivre(), materials: [], promotedCourseId: '', quadroOpen};
     }
-    return {...payloadWorkspaceLivre(registro), quadroOpen: ''};
+    return {...payloadWorkspaceLivre(registro), quadroOpen};
   }
 
   /**
@@ -413,7 +440,7 @@ function criarSessoesLivres(deps) {
     capturarEscopo, escopoAtual, assertEscopo, assertAberto, mutacaoAtiva,
     esperarMutacao, comMutacao, garantirCaminho, criarRegistro, garantirAtivo,
     registrarPorToken, hidratar, persistirSessao, indice, payloadAtivo,
-    registroAtivoOuErro, renomear,
+    ligadasDe, vincularSessao, registroAtivoOuErro, renomear,
   };
 }
 

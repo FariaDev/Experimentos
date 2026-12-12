@@ -48,6 +48,7 @@ const MODULOS_EMBUTIDOS = [
   'caderno-shim.mjs',
   'passividade-shim.mjs',
   'livre-shim.mjs',
+  'quadro-abrir-shim.mjs',
   'livre-metodos.mjs',
   'livre-materiais.mjs',
   'xopp-shim.mjs',
@@ -86,7 +87,7 @@ const prefixos = MODULOS_EMBUTIDOS.map((relativo) => corpoEmbutivel(relativo));
 
 const corpo = lerNormalizado(fonte)
   .replace(/^\/\/ @ts-check\n/, '')
-  .replace(/^import \{[^}]*\} from '\.\/(apoio-shim|tutor-fake|ggb-quadro|link-confirm-shim|conferir-shim|atalhos-shim|config-metodos|config-shim|provedores-shim|livros-shim|estudo-shim|cartao-atividades-shim|peca-shim|pdfpagina-shim|caderno-shim|passividade-shim|livre-shim|livre-metodos|livre-materiais|xopp-shim|pdf-grants-shim|estado-shim|sidechat-shim|previsao-shim|impressao-shim|figura-shim|revisao-shim|biblioteca-shim|mini-shim)\.mjs';\n/gm, '')
+  .replace(/^import \{[^}]*\} from '\.\/(apoio-shim|tutor-fake|ggb-quadro|link-confirm-shim|conferir-shim|atalhos-shim|config-metodos|config-shim|provedores-shim|livros-shim|estudo-shim|cartao-atividades-shim|peca-shim|pdfpagina-shim|caderno-shim|passividade-shim|livre-shim|quadro-abrir-shim|livre-metodos|livre-materiais|xopp-shim|pdf-grants-shim|estado-shim|sidechat-shim|previsao-shim|impressao-shim|figura-shim|revisao-shim|biblioteca-shim|mini-shim)\.mjs';\n/gm, '')
   .replace(/^import \{[^}]*\} from '\.\/src\/opencode-providers-state\.mjs';\n/gm, '')
   .replace(
     "import {invoke} from '@tauri-apps/api/core';",

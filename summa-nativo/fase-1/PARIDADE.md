@@ -1033,6 +1033,13 @@ são trabalho da B.11:
   testes npm e capturas das fatias 1/6/8/B.6 e da fatia 16, não pelo
   `test:janela` (sem driver de gestos no macOS). Dono: harness de
   janela (driver macOS).
+- Abrir no quadro a partir da peça da matéria (R9, revisão geral B.11):
+  método `quadroOpenFromCourse` no shim (`casca-real/quadro-abrir-shim.mjs`,
+  espelho do `quadro-open-host.cjs` fiel) delegando à loja de atividades por
+  conversa e às sessões livres — cópia ligada na aba com o estado do disco
+  ou o pendente do cartão (carimbos comparados como no fiel), erros de
+  texto plano fiéis; par visual do fluxo pendente (dono: fatia de
+  capturas/sonda GUI). Detalhe em `tauri/RESULTADO-B11-R9.md`.
 
 Respostas do Duet às 28 (B.7/B.8/B.9): não-visíveis aceitas (B7#1,
 #3, #6, #7, #8; B8#1, #2, #5, #7, #8; B9#1, #4, #6, #7, #9). B7#5
