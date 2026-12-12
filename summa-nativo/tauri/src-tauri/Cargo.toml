@@ -25,6 +25,13 @@ atualizador-teste = ["atualizador"]
 
 [dependencies]
 flate2 = "1"
+# Foto do celular (B.11 phone, DECISÃO D23): token/nonce aleatórios e a
+# enumeração das interfaces de rede. `getrandom` 0.3 e `base64` 0.23 já
+# estavam no grafo via Tauri/wry (só viram dependências diretas); a única
+# crate nova é `if-addrs`, minúscula, porque o std não lista interfaces.
+getrandom = { version = "0.3", features = ["std"] }
+base64 = { version = "0.23", features = ["std"] }
+if-addrs = "0.14"
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
