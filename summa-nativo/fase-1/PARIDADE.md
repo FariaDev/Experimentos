@@ -958,6 +958,15 @@ são trabalho da B.11:
   difere (janela pequena da figura sobre o assistente de primeira
   execução, legenda cortada) contra a janela cheia limpa da fiel —
   segue `[~]`; dono: fatia de capturas/sonda GUI da B.11.
+  MID-02 do recheck GeoGebra/mídia (retry da figura): fechado na
+  fatia própria (`tauri/RESULTADO-B11-MID02.md`) — a impressão da
+  figura no executor repete a captura nativa 5 tentativas com pausas
+  de 100–400 ms no erro transitório do compositor, como o
+  `captureWithRetry` fiel (`figure-preview.cjs:57-76`), e lança o
+  último erro verbatim; a prévia segue com uma captura só, como a
+  `activity-preview` fiel. Prova em
+  `tests/casca-mid02-retry-figura.test.mjs` (6/6). Nota sem mudança
+  de caixa: o item segue `[~]` pelas condições acima.
   B8#10 captura da prova — **[x]** (fatias 2 e 6): sessão nova com
   `roundExamId` abre a rodada escopada (`eligible + start` fiel),
   `generate` pergunta ao tutor isolado em estágios, `capture` registra
