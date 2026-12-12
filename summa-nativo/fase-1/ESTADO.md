@@ -1418,3 +1418,59 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   0 `[ ]`** (a foto do mini segue pendente, dona:
   capturas-pendentes). Artefatos limpos; schemas
   revertidos. Push + CI terminal a seguir neste ciclo.
+- CI da R6 terminal: run 48956454884 success nos três
+  sistemas após rerun só do Linux (1ª tentativa: 403 em
+  packages.microsoft.com no apt-get, infraestrutura,
+  antes do código do projeto — mesma causa do editor-P0).
+  `ALL PROOFS CHECK` conferido nos três logs (jobs linux
+  150579607944, macos 150579609038, windows 150579609580).
+  MARCO da R6 publicado na thread do orquestrador.
+- Nº 36 entregue (`943e2e0`, base `040914f`): menu nasce
+  escondido no Win/Linux e alterna com Alt (`hide_menu`/
+  `show_menu`/`is_menu_visible`; lógica pura
+  `proximo_menu_visivel` em menu.rs:113 testada; Alt dono
+  é o keydown do shim `menu-alt-shim.mjs:49` →
+  `casca_menu_alternar`). npm 465/465, cargo 127/0/1.
+  Fila: merge só depois da menus P2. Par de GUI Win/Linux
+  [~] dono "verificação final Win/Linux (GUI)".
+- Capturas-editor entregue (`3105601`, base `e5f1fae`
+  editor-P2): par principal completo em 2382×1526 nos
+  dois temas (abrir PDF → salvar observação → reabrir
+  visível); item 2 sem foto porque a fiel recusa igual
+  (`no-model`) e item 3 sem gesto confiável no harness —
+  ambos nomeados no RESULTADO. Fila: depois de
+  editor P1/P2/GGB-03, antes das capturas-pendentes.
+- Capturas-pendentes entregue (`19debf7`): par blob do
+  porte recapturado em 2382×1526 com `pixelMagenta=true`
+  (propõe B8#9 `[x]` no merge — julgamento então); lados
+  fieis de export/mini/quadro completos. Lados porte de
+  export/mini/quadro bloqueados na base dela porque
+  exportChat/R6/R9 ainda não estavam mescladas; exportChat
+  e R6 já entraram, logo fatia nova "capturas-porte"
+  lançada (allowlist `lado_prova_de` + recaptura export e
+  mini; quadro/R9 depois do merge da R9). As sondas
+  `exportpend`/`quadropend` dela são rejeitadas pela
+  allowlist Rust (DECISÃO nº 4 dela).
+- Incidente capturas-pendentes (transparência): a
+  primeira tentativa, sem `--user-data-dir`, fotografou
+  matéria real e salvou um export de 59 bytes no vault
+  real. O agente apagou o arquivo e as fotos antes de
+  qualquer commit (histórico da branch conferido pelo
+  orquestrador: um só commit, nenhuma foto vazada) e
+  adicionou guarda dura de isolamento. Nenhuma foto
+  aceita mostra dado real (conferida
+  `153-claro-export-dialogo.png`: curso sintético
+  "Estudo (B.1)"). Resíduo sem restauração possível: o
+  boot vazado fez o próprio app reescrever seu
+  `desk.json`/`study-stats.json` reais.
+- Fatias lançadas nas vagas: Ambitus D27/D28 (provar
+  produtor na fiel ou portar a ponte), capturas-porte
+  (acima), atualizador componentes D29. Agentes: 3 +
+  orquestrador = 4 no teto.
+- Fila de merge atualizada: R9 (recheck D26) → D2/D3 →
+  R8 → R8-followup → R12 → menus/conferir → i18n P1 →
+  R16 → R3 → R12-followup → R4-nº2 → R4-nº6 → R4-nº1 →
+  editor P1 → editor P2 → GGB-03 → capturas-editor →
+  capturas-porte → capturas-pendentes → menus P2 (+
+  tentativa osascript da nº 35) → biblioteca → Ambitus
+  → atualizador componentes → D23 phone → nº 36.
