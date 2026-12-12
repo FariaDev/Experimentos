@@ -149,9 +149,20 @@ test('ambitusInk: status desligado fiel, set recusa nomeada sem ponte e valida p
   await assert.rejects(() => desk.ambitusInkSet({}), /ambitus-ink-set: recebido .*esperado \{on: boolean\}/);
 });
 
-test('components: stub nomeado com a forma fiel {rows:[]} (dono: fatia do atualizador)', async () => {
-  assert.deepEqual(await desk.components({manual: false}), {rows: []});
-  assert.ok(logTem('STUB desk.components'));
+test('components (D29 real): produtor do Sobre devolve as linhas do bundle, nunca o stub', async () => {
+  /* Rebase reprep2 sobre a mainline d6a2642: o stub {rows:[]} do followup
+     R12 foi substituído pelo produtor real da fatia D29
+     (atualizador-componentes-shim + comandos casca_* de sobre.rs) — nunca
+     o stub. Com o invoke fakeado sem os comandos do atualizador, as linhas
+     degradam para desconhecido nomeado, como na fiel sem fato. */
+  const r = await desk.components({manual: false});
+  assert.deepEqual(r.rows.map((/** @type {any} */ l) => l.id), ['opencode', 'xournal']);
+  for (const linha of r.rows) {
+    assert.deepEqual(Object.keys(linha).sort(), ['canUpdate', 'hint', 'id', 'label', 'latest', 'link', 'linkLabel', 'note', 'state', 'version']);
+    assert.equal(linha.canUpdate, false);
+    assert.equal(linha.state, 'unknown');
+  }
+  assert.ok(logTem('REAL desk.components'));
 });
 
 test('linkConfirmRespond (R7 real): id desconhecido ou ausente devolve o stale fiel', async () => {
