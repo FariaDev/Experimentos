@@ -472,6 +472,28 @@ resto 58).
   host da janela do GeoGebra na fatia GGB. Corrigido pelo achado D1 da revisão
   da união S1 (a redação anterior dizia stub; o merge mantém o produtor real
   da R7); visível não. `quadroOpenFromCourse` está na nota do modo livre (D26).
+- Nota pixels 2026-12-12 (fatia B.11 `pixels`, sem virar caixa —
+  a marca é do orquestrador; `tauri/RESULTADO-B11-GEOGEBRA-PIXELS.md`):
+  onde ficam os ~3,9% diferentes a 1100×700, regenerado nos dois
+  lados/temas com isolamento e 2 sessões novas/lado. Cross-lado =
+  piso constante 26.858 px fora do painel (1,621%, idêntico em
+  todos os pares) + painel 29.956 px com fileira alinhada
+  (total assentado 56.814 = 3,430%) até 38.977 px com variante de
+  fileira diferente (3,754–3,975%). Intra-lado: fiel×fiel 15.828
+  (0,956%), 100% no painel (separadores [0,96,194,372,470] →
+  [0,105,212,412,510]); porte×porte 0,000% (mesmo MD5 nas 4
+  sessões, variante alta [0,108,218,420,518]). Hipótese de deriva
+  de fileira confirmada — é do painel do applet (pack único),
+  presente também na fiel. Fortes em fundo = 0 em todos os
+  pares/temas; 85% dos diferentes a ≤1 px de traço/glifo;
+  overlays conferidos olhando (faixas de fileira no overlay r1,
+  ausentes no assentado). Veredito da fatia: diferença de motor
+  (rasterização Chromium×WKWebView) + deriva de fileira entre
+  sessões, sem conteúdo deslocado. Gesto de menu do porte não
+  viável nesta máquina (clique sintético e AXPress não abrem o
+  menu — também no T3 Code); fiel menu×atalho = 0 px cobre a
+  independência de gesto. Fotos de janela 2200×1400 (1100×700
+  @2x), não 2382×1526 (tamanho da fatia de 1191×763).
 
 ## Conferir (parte Conferir)
 
