@@ -11,6 +11,8 @@
    popover nascia morto — este arquivo era vermelho nesse estado. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {extrairUrlSonda} from '../scripts/provar-tauri-b11d23phone.mjs';
 
 /**
  * Fake nomeado do invoke para os comandos do host de celular: implementa o
@@ -125,6 +127,36 @@ test('onPhoneEvent recebe status e foto do evento phone-event do Rust', async ()
   assert.equal(recebidos.length, 2);
   assert.equal(recebidos[0].status.state, 'received');
   assert.deepEqual(recebidos[1].photo, foto);
+});
+
+test('sonda phonepop: o Rust aceita o modo e o shim clica o botão real do celular com guarda', () => {
+  const janelaRs = fs.readFileSync(new URL('../src-tauri/src/janela.rs', import.meta.url), 'utf8');
+  assert.match(janelaRs, /\| "phonepop"\)/, 'lado_prova_de aceita phonepop');
+  const shim = fs.readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
+  assert.match(shim, /modo === 'phonepop'/, 'o despacho chama a sonda do popover');
+  assert.ok(shim.includes('sondaPhonePop'), 'a sonda se registra como sondaPhonePop');
+  assert.ok(shim.includes("querySelector('#phone-photo')"), 'a sonda clica o botão real #phone-photo');
+  assert.ok(shim.includes('guarda sintetica visivel='), 'a sonda guarda a matéria sintética antes de clicar');
+  assert.ok(shim.includes('tentativa ${tentativa} sem QR'), 'a sonda reabre se o boot fechar o popover (desk-conversation-changed)');
+});
+
+test('captura phonepop: extrairUrlSonda não gruda o JSON do desk.log no token', () => {
+  /* Forma real da linha no desk.log (medida na fatia B.11-D23): a
+     mensagem vai escapada em JSON e a URL é seguida de `","ts":...` sem
+     espaço. Com `\S+` a fase página capturava
+     `.../token","ts":1797118798617}` e morria fora do loopback. */
+  const linha = (/** @type {string} */ url) => JSON.stringify({
+    area: 'casca', level: 'info',
+    msg: `SUMMA_CASCA REAL desk.sondaPhonePop "popover qr=sim estado=\\"Esperando o celular…" url=${url}"`,
+    ts: 1797118798617,
+  });
+  assert.equal(
+    extrairUrlSonda(linha('http://192.168.18.245:64256/R3rTwZih40nukCOcaDKY6X9T')),
+    'http://192.168.18.245:64256/R3rTwZih40nukCOcaDKY6X9T');
+  assert.equal(
+    extrairUrlSonda(linha('http://127.0.0.1:51234/AbC123tokenFim')),
+    'http://127.0.0.1:51234/AbC123tokenFim');
+  assert.equal(extrairUrlSonda('popover qr=não estado="Parado"'), '');
 });
 
 test('phoneStop desliga e é idempotente (segunda chamada segue parada, sem erro)', async () => {

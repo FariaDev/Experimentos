@@ -1683,6 +1683,7 @@ mod test_costuras_inertes {
             "openimagepar",
             "attachpar",
             "attachparimg",
+            "phonepop",
         ] {
             assert_eq!(lado_prova_de(Some(modo.to_string())), modo);
         }

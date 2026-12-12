@@ -4864,6 +4864,50 @@ async function sondarProvaHistPar() {
   }
 }
 
+/* B.11 D23 capturas: sonda do popover do celular (par fiel×porte da Foto
+   do celular). Clica o botão REAL `#phone-photo` ao lado do Anexar; o
+   renderer byte-fiel abre `#phone-pop` e chama `phoneStart` no shim,
+   que sobe o servidor Rust e pinta o QR. Guarda dura: sem a matéria
+   sintética visível, aborta sem clicar. O popover fica aberto para o
+   script fotografar a janela; a URL lida do `#phone-address` é a que o
+   script abre no navegador (a página do telefone). Só roda com
+   SUMMA_NATIVO_LADO_PROVA=phonepop; em produção, nada. */
+async function sondarProvaPhonePop() {
+  registrarReal('sondaPhonePop', 'início');
+  try {
+    await esperarSonda(() => (document.body?.innerText || '').includes('Estudo (B.1)'), 30000);
+    const materiaVisivel = (document.body?.innerText || '').includes('Estudo (B.1)');
+    registrarReal('sondaPhonePop', `guarda sintetica visivel=${materiaVisivel ? 'sim' : 'NÃO'}`);
+    if (!materiaVisivel) return;
+    const botao = await esperarSonda(() => {
+      const el = /** @type {HTMLButtonElement|null} */ (document.querySelector('#phone-photo'));
+      return el && !el.hidden ? el : false;
+    }, 30000) ? /** @type {HTMLButtonElement|null} */ (document.querySelector('#phone-photo')) : null;
+    if (!botao) { registrarReal('sondaPhonePop', 'erro: #phone-photo não apareceu'); return; }
+    /* Assenta o boot antes do clique: o evento de boot
+       `desk-conversation-changed` fecha o popover
+       (`closePhonePop` → stop) se chegar logo após o clique — medido
+       nesta fatia (phoneStart waiting e phoneStop 58 ms depois). Um
+       humano clica com o app assentado; a sonda espera e, se o
+       popover fechar no boot, abre de novo (o botão é alternância). */
+    await new Promise((resolver) => setTimeout(resolver, 2500));
+    let qrOk = false;
+    for (let tentativa = 1; tentativa <= 3 && !qrOk; tentativa++) {
+      botao.click();
+      qrOk = await esperarSonda(() => document.querySelector('#phone-qr svg'), 8000);
+      if (!qrOk) {
+        const estadoTentativa = (document.querySelector('#phone-state')?.textContent || '').trim();
+        registrarReal('sondaPhonePop', `tentativa ${tentativa} sem QR estado=${JSON.stringify(estadoTentativa)}`);
+      }
+    }
+    const estado = (document.querySelector('#phone-state')?.textContent || '').trim();
+    const endereco = (document.querySelector('#phone-address')?.textContent || '').trim();
+    registrarReal('sondaPhonePop', `popover qr=${qrOk ? 'sim' : 'NÃO'} estado=${JSON.stringify(estado)} url=${endereco}`);
+  } catch (erroPop) {
+    registrarReal('sondaPhonePop', `erro: ${erroPop instanceof Error ? erroPop.message : String(erroPop)}`);
+  }
+}
+
 void (async () => {
   try {
     /* A env da sonda vale para o processo inteiro: na janela solta
@@ -4884,6 +4928,7 @@ void (async () => {
     }
     registrarReal('sondaDispatch', `modo=${JSON.stringify(modo)} respondeu=${respondeu}`);
     if (modo === 'exportpend') await sondarProvaExportPend();
+    else if (modo === 'phonepop') await sondarProvaPhonePop();
     else if (modo === 'fimpar') await sondarProvaFimPar();
     else if (modo === 'histpar') await sondarProvaHistPar();
     else if (modo === 'notaguard') await sondarProvaNotaPar(true);

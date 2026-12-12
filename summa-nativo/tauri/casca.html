@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-kvT3T9Clbno1Z1QJMT+RJ+iGXoXMrduInKZgkFmvJCE=' 'wasm-unsafe-eval' 'sha256-kvT3T9Clbno1Z1QJMT+RJ+iGXoXMrduInKZgkFmvJCE=' 'sha256-kvT3T9Clbno1Z1QJMT+RJ+iGXoXMrduInKZgkFmvJCE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-7E/NLXUp00AKvWLoUFqf32FTqybA+yYAAVcQdDS9AQE=' 'wasm-unsafe-eval' 'sha256-7E/NLXUp00AKvWLoUFqf32FTqybA+yYAAVcQdDS9AQE=' 'sha256-7E/NLXUp00AKvWLoUFqf32FTqybA+yYAAVcQdDS9AQE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -23746,6 +23746,50 @@ async function sondarProvaHistPar() {
   }
 }
 
+/* B.11 D23 capturas: sonda do popover do celular (par fiel×porte da Foto
+   do celular). Clica o botão REAL `#phone-photo` ao lado do Anexar; o
+   renderer byte-fiel abre `#phone-pop` e chama `phoneStart` no shim,
+   que sobe o servidor Rust e pinta o QR. Guarda dura: sem a matéria
+   sintética visível, aborta sem clicar. O popover fica aberto para o
+   script fotografar a janela; a URL lida do `#phone-address` é a que o
+   script abre no navegador (a página do telefone). Só roda com
+   SUMMA_NATIVO_LADO_PROVA=phonepop; em produção, nada. */
+async function sondarProvaPhonePop() {
+  registrarReal('sondaPhonePop', 'início');
+  try {
+    await esperarSonda(() => (document.body?.innerText || '').includes('Estudo (B.1)'), 30000);
+    const materiaVisivel = (document.body?.innerText || '').includes('Estudo (B.1)');
+    registrarReal('sondaPhonePop', `guarda sintetica visivel=${materiaVisivel ? 'sim' : 'NÃO'}`);
+    if (!materiaVisivel) return;
+    const botao = await esperarSonda(() => {
+      const el = /** @type {HTMLButtonElement|null} */ (document.querySelector('#phone-photo'));
+      return el && !el.hidden ? el : false;
+    }, 30000) ? /** @type {HTMLButtonElement|null} */ (document.querySelector('#phone-photo')) : null;
+    if (!botao) { registrarReal('sondaPhonePop', 'erro: #phone-photo não apareceu'); return; }
+    /* Assenta o boot antes do clique: o evento de boot
+       `desk-conversation-changed` fecha o popover
+       (`closePhonePop` → stop) se chegar logo após o clique — medido
+       nesta fatia (phoneStart waiting e phoneStop 58 ms depois). Um
+       humano clica com o app assentado; a sonda espera e, se o
+       popover fechar no boot, abre de novo (o botão é alternância). */
+    await new Promise((resolver) => setTimeout(resolver, 2500));
+    let qrOk = false;
+    for (let tentativa = 1; tentativa <= 3 && !qrOk; tentativa++) {
+      botao.click();
+      qrOk = await esperarSonda(() => document.querySelector('#phone-qr svg'), 8000);
+      if (!qrOk) {
+        const estadoTentativa = (document.querySelector('#phone-state')?.textContent || '').trim();
+        registrarReal('sondaPhonePop', `tentativa ${tentativa} sem QR estado=${JSON.stringify(estadoTentativa)}`);
+      }
+    }
+    const estado = (document.querySelector('#phone-state')?.textContent || '').trim();
+    const endereco = (document.querySelector('#phone-address')?.textContent || '').trim();
+    registrarReal('sondaPhonePop', `popover qr=${qrOk ? 'sim' : 'NÃO'} estado=${JSON.stringify(estado)} url=${endereco}`);
+  } catch (erroPop) {
+    registrarReal('sondaPhonePop', `erro: ${erroPop instanceof Error ? erroPop.message : String(erroPop)}`);
+  }
+}
+
 void (async () => {
   try {
     /* A env da sonda vale para o processo inteiro: na janela solta
@@ -23766,6 +23810,7 @@ void (async () => {
     }
     registrarReal('sondaDispatch', `modo=${JSON.stringify(modo)} respondeu=${respondeu}`);
     if (modo === 'exportpend') await sondarProvaExportPend();
+    else if (modo === 'phonepop') await sondarProvaPhonePop();
     else if (modo === 'fimpar') await sondarProvaFimPar();
     else if (modo === 'histpar') await sondarProvaHistPar();
     else if (modo === 'notaguard') await sondarProvaNotaPar(true);
