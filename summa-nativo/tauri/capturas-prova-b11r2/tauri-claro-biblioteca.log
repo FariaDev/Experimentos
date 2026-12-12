@@ -1,0 +1,6 @@
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.connect \"fake local B.8 (sessão/modelos/medidor pelo HTTP do fake)\"","ts":1797047736588}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.conversations \"biblioteca da loja de sessões da casca\"","ts":1797047742284}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.libraryChats \"2 conversa(s) autorizada(s) com rótulos\"","ts":1797047746503}
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.connect "fake local B.8 (sessão/modelos/medidor pelo HTTP do fake)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.conversations "biblioteca da loja de sessões da casca"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.libraryChats "2 conversa(s) autorizada(s) com rótulos"
