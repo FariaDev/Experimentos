@@ -2102,3 +2102,40 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   worktree isolada própria, sem merge e sem push. Agentes
   rodando = 2. Merges e suítes continuam só na worktree
   fase-1 do HD.
+- Fechamento do S1 (2026-12-12, continuação): CI do push
+  986aada18 TERMINAL (forall 3 jobs success com ALL_PROOFS=1
+  cada; run 49025403820). Recampagem de paridade na árvore
+  fase-1 @986aada: 45 [x] / 9 [~] / 0 [ ] (a recontagem
+  anterior 43/9/0 era da worktree da sessão em
+  t3/b11-d29-decisoes @700e56b, outra árvore — fica a
+  contagem da fase-1). Disco interno: limpeza de artefatos
+  de worktrees já terminados (node_modules/dist de
+  t3-98c6d778… e t3-b0af777c…; /tmp/s1fix-app.app) levou
+  25.359.704 -> 25.711.460 KiB livres; tmutil
+  thinlocalsnapshots pré-autorizado executado em seguida
+  (listlocalsnapshots sem snapshots: desbastou nada) ->
+  25.711.388 KiB, ainda abaixo do piso 26.214.400 KiB
+  (falta ~503k KiB). Restam no interno só itens
+  preservados: pacote §6 do atualizador (132M), isos do
+  agente Ambitus em curso e /tmp/summa-nativo-ref (89M,
+  KEEP). Varredura du das worktrees internas concluiu:
+  removidas via git worktree remove, já terminadas e com
+  commits seguros nos ramos (refs preservados),
+  t3-35a0f731 (223M, t3/b11-capturas-pares-visuais
+  @9b638ce), t3-5c12573f (218M,
+  t3/b11-capturas-pendentes-rebase-prep @e20515e) e
+  t3-159625b4 (221M, t3/b11-capturas-editor-rebase-prep
+  @9580dab). Excluídas a worktree da sessão e as dos
+  agentes em curso. df final 26.535.472 KiB livres,
+  acima do piso 26.214.400 KiB. Branch
+  t3/r12-followup-s1-rebase @88ad66c e sua worktree
+  t3-77d980b2 removidas após o fechamento (merge
+  e74e13e e CI 49025403820 já na fase-1).
+
+DECISÃO PARA O DUET: disco interno abaixo do piso após
+limpeza + tmutil sem efeito (sem snapshots locais).
+1.5.3/porte: sem snapshot para desbastar; builds pesados
+seguem só no target do HD via pesado.sh. Recomendação:
+seguir assim e rechecar a cada merge; se uma worktree
+interna terminada >503 MB aparecer na varredura, removê-la
+e registrar. Visível ao usuário: não. Sim ou não?
