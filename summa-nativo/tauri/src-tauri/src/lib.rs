@@ -14,6 +14,7 @@ mod estudo;
 mod desklog;
 mod geometria;
 mod ggb;
+mod ggb_pack;
 mod impressao;
 mod janela;
 mod livre;
@@ -1317,6 +1318,7 @@ pub fn run() {
             casca_rotulos_save,
             ggb::casca_ggb_guardados_ler,
             ggb::casca_ggb_guardados_gravar,
+            ggb_pack::casca_ggb_pack_instalar,
             tutor::casca_tutor_subir,
             tutor::casca_tutor_parar,
             tutor::casca_tutor_http,
