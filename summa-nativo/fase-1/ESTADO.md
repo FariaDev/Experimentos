@@ -718,6 +718,28 @@ movidas. Se o HD não estiver montado, seguir no SSD e avisar.
 
 Cada item: o que ele precisa fazer e o que já está pronto.
 
+- **INCIDENTE DE ISOLAMENTO (capturas-pendentes, ~05:55 BRT de
+  12/12) — restauração é decisão do Lucas; NÃO tocar no Time
+  Machine.** Um roteiro lançou a cópia isolada 1.5.3 SEM
+  `--user-data-dir`; o Electron leu o userData real. Arquivos do
+  Lucas tocados (conferido só por leitura de metadados em
+  12/12 ~07:25 BRT):
+  (a) export criado e APAGADO pelo agente:
+  `/Users/would/Documents/Obsidian Vault/Summa/Mesa — Alemão —
+  2026-12-12 05.55.md` (59 bytes, só cabeçalho, sem conversa);
+  conteúdo anterior inexistente (arquivo novo, apagado);
+  (b) reescritos pelo próprio app no boot vazado, mtime 12/12
+  05:55: `/Users/would/Developer/learning-canvas/desk/.runtime/desk.json`
+  (162.252 bytes) e `.../.runtime/study-stats.json` (513.185
+  bytes). A 1.5.3 NÃO guarda `.bak` desses dois (escrita
+  atômica via temp+rename em `desk/json-file.cjs` e
+  `statistics.cjs`); o único `study-stats.json.bak-*` ao lado é
+  cópia manual de 12/11. Sem restauração tentada. Duas fotos
+  com matéria real foram apagadas na hora; nenhuma foto aceita
+  mostra dado real. Guarda obrigatória em todos os roteiros:
+  fatia "isolamento" lançada em 12/12 (módulo compartilhado +
+  `--user-data-dir` temporário + aborto sem matéria sintética).
+
 1. **Ligar o atualizador em produção** (PARIDADE "Atualizador e
    instaladores", dono Lucas): providenciar endpoint HTTPS real
    servindo `latest.json` + artefatos, o par de chaves minisign de
