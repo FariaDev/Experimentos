@@ -1688,6 +1688,20 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   146/0/1, bundle, janela 10/10, atualizador
   3/3. Paridade (contar-paridade): 43 [x] /
   9 [~] / 0 [ ].
+- Merge B.11 i18n P1 (7d1c54e, fatia 9a6e830):
+  P1-2 idioma guardado (`follow`/`chosen` no
+  retorno), P1-3 religação da ponte (busy/
+  relinked fiéis), P1-5 títulos de diálogo do
+  catálogo e P1-6 textos nativos do diálogo de
+  provedores. Conflito único no `casca.html`
+  gerado (resolvido --ours + regeneração);
+  apoio/config/provedores/shim-boot/PARIDADE
+  auto-mesclados; `casca-real/src/` intocado.
+  Suíte do orquestrador verde (logs
+  /tmp/i18n-suite.log e /tmp/i18n-cargo.log):
+  npm 522/522, fidelidade 673, check, parity/
+  proof/tear ok, cargo 146/0/1, bundle, janela
+  10/10, atualizador 3/3. Paridade: 43/9/0.
 - Fila de merge atualizada: isolamento (feita) →
   R8-followup → R12 → menus/conferir → i18n P1 →
   R16 → R3 → R12-followup → R4-nº2 → R4-nº6 →
