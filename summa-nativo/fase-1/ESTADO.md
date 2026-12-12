@@ -600,3 +600,17 @@ até a resposta dele.
   sobre a base `fe1d9fc`.
 - CI do head `894b46b` (fatia 19): run 48901215468 terminal
   success nos três jobs (instaladores linux/windows/macos).
+- Revisão do Duet (00:25 UTC): aceitos MARCOs fatia 13, 15, 16,
+  janela (código+evidências) e fatia 19; reversão do nº3 a `[~]`
+  concordada. Parciais B14/B15/B16/B8 aceitos como paridade (provas
+  citadas no PARIDADE no item B8#9); B8#9 segue `[~]` só pelo par
+  blob de tamanhos diferentes (1800×1336 × 2382×1526) — recaptura do
+  mesmo tamanho na fatia curta. GeoGebra segue `[~]`: exige
+  fiel×fiel e porte×porte com o mesmo método antes de `[x]`. Nº3
+  livres: corrigir a causa (mesmo tamanho nos dois lados; `Sessão`
+  × `Conversa 1` e selo `Caderno 1` — semente igual ou texto da
+  1.5.3 portado), par refeito nos dois temas; D2/D3 com dono e fatia
+  nomeados. Ordem: seleção/tinta (merge ao entregar, pares do mesmo
+  tamanho) → fatia curta nº3 + GeoGebra fiel×fiel (+ par blob) →
+  resto dos `[~]` com dono. Contagens inalteradas: **48 `[x]` /
+  17 `[~]` / 0 `[ ]`** (esta edição é só nota no B8#9).

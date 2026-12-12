@@ -720,8 +720,23 @@ são trabalho da B.11:
   script que reprova sem o marco `true`); B8 ganhou o par com
   `<img src="blob:…">` de verdade nos dois temas — e a prova achou e
   corrigiu um defeito real do ramo (fetch de `blob:` barrado pela CSP
-  no WKWebView; leitura por img+canvas). Julgamento dos Duet na revisão
-  do merge; B8#9 segue `[~]` até lá.
+  no WKWebView; leitura por img+canvas). Revisão do Duet (00:25 UTC):
+  os 4 parciais estão aceitos como paridade, com as provas citadas —
+  B16 no teste `B16 dos dois lados: mesmo fluxo na loja e no host da
+  1.5.3` (`casca-impressao-b11.test.mjs:754`); B14 na referência
+  `boot-host.mts:260` (`courseId:live.courseId`) +
+  `course-state-host.cjs:148` e no teste `escopo de revisão usa o
+  curso aberto do estado, não a constante (B14)`
+  (`casca-impressao-b11.test.mjs:811`, estado em `curso-b14-teste`
+  grava no balde desse curso); B15 na sonda `revisao11` no diff
+  (`shim-boot.mjs:3286`) com `provar-tauri-b11f11.mjs` saindo 1 sem
+  o marco `revisao-ok: true` (`:134,148`); B8 no par com `blob:` real
+  nos dois temas (`capturas/casca-b11-blob-153-{claro,escuro}.png` ×
+  `capturas/casca-b11-blob-figura-{claro,escuro}.png`, magenta
+  presente dos dois lados). O item segue `[~]` só pela condição de
+  tamanho do par blob: fiel 1800×1336 × porte 2382×1526 — recaptura
+  do mesmo tamanho na fatia curta nº3 livres + GeoGebra fiel×fiel
+  (dono nomeado, após a fatia seleção/tinta).
   B8#10 captura da prova — **[x]** (fatias 2 e 6): sessão nova com
   `roundExamId` abre a rodada escopada (`eligible + start` fiel),
   `generate` pergunta ao tutor isolado em estágios, `capture` registra
