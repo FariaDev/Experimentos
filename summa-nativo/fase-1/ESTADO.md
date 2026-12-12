@@ -1651,6 +1651,27 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   testes-janela/saida) e voltou a 26.271.820 KiB
   — sem tmutil. Par visual do histórico com
   imagem real segue dono fatia de capturas.
+- Merge B.11 R12 (064be91, fatia 257347b):
+  inventário de stubs + S1 tutor desligado +
+  correções reviewUndo e noteCardSave. Conflito
+  único em `cartao-atividades-shim.mjs` (alias
+  `noteCardSave` dos dois lados, mesma semântica
+  — ficou a forma da mainline R11) e `casca.html`
+  regenerado (CSP novo, 3 ocorrências);
+  `casca-real/src/` intocado. Suíte do
+  orquestrador verde (logs /tmp/r12-suite.log e
+  /tmp/r12-cargo.log): npm 496/496, fidelidade
+  673, check 221, parity/proof/tear ok, cargo
+  143/0/1, janela 10/10, atualizador 3/3. O
+  bundle foi barrado na 1ª tentativa pela guarda
+  de disco da própria suíte (26.052.832 KiB);
+  limpos os caches nossos (atualizador-teste-work
+  115M + testes-janela/saida), o disco seguia
+  abaixo do piso (25.970.828 KiB), então rodei o
+  `tmutil thinlocalsnapshots` autorizado (df
+  depois: 37.252.284 KiB) e o bundle passou
+  exit=0 na re-execução. Paridade (contar-paridade):
+  43 [x] / 9 [~] / 0 [ ].
 - Fila de merge atualizada: isolamento (feita) →
   R8-followup → R12 → menus/conferir → i18n P1 →
   R16 → R3 → R12-followup → R4-nº2 → R4-nº6 →
