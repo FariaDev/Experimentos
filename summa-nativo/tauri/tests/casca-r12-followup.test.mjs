@@ -142,8 +142,12 @@ test('openXournal: abre o alvo resolvido via comando Rust; falha vira launchFail
 });
 
 test('ambitusInk: status desligado fiel, set recusa nomeada sem ponte e valida payload', async () => {
+  /* Rebase-prep B.11 Ambitus GUI sobre a mainline: o stub D27 foi
+     substituído pela ponte real (ambitus-shim); sem transporte ligado no
+     harness, o status segue desligado fiel e o set recusa `no-model`,
+     agora logados como REAL (nunca STUB). */
   assert.deepEqual(await desk.ambitusInkStatus(), {enabled: false, reason: null});
-  assert.ok(logTem('STUB desk.ambitusInkStatus'));
+  assert.ok(logTem('REAL desk.ambitusInkStatus'));
   assert.deepEqual(await desk.ambitusInkSet({on: true}), {ok: false, reason: 'no-model'});
   assert.deepEqual(await desk.ambitusInkSet({on: false}), {ok: true});
   await assert.rejects(() => desk.ambitusInkSet({}), /ambitus-ink-set: recebido .*esperado \{on: boolean\}/);
@@ -175,8 +179,11 @@ test('quadroOpenFromCourse (R9 real): id inválido rejeita no texto fiel; peça 
 
 test('ouvintes sem produtor: registrar loga STUB nomeado em cada canal (nunca silêncio)', () => {
   /* `onLinkConfirm` saiu da lista no rebase: é REAL desde a R7 (dispara no
-     clique do applet), não mais um ouvinte sem produtor. */
-  for (const canal of ['onPhoneEvent', 'onAmbitusPage', 'onAmbitusPageThumb', 'onTutorMaterial']) {
+     clique do applet), não mais um ouvinte sem produtor. Pelo mesmo
+     motivo saem `onAmbitusPage`/`onAmbitusPageThumb` no rebase-prep B.11
+     Ambitus GUI: a ponte real escuta os dois canais (emitem pela lista
+     viva do boot), não são mais ouvintes sem produtor. */
+  for (const canal of ['onPhoneEvent', 'onTutorMaterial']) {
     const antes = globalThis.window.__deskChamadasBoot.length;
     const cancelar = desk[canal](() => {});
     const novas = globalThis.window.__deskChamadasBoot.slice(antes).join('\n');
