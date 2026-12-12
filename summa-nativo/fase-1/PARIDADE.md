@@ -111,9 +111,12 @@ resto 58).
   com 2 monitores e o GUI Win/Linux, por isso o item segue `[~]`.
   **Modo mini (B.11 R6, 2026-12-12):** `casca_mini_modo` porta o host
   fiel (360×480 no canto, mínimo 300×360, pino persistido, restauração
-  fotografada — `tauri/RESULTADO-B11-R6.md`); falta a foto do par e a
-  prova em GUI — pendência da fatia de capturas/sonda GUI (dono:
-  orquestrador), sem caixa nova.
+  fotografada — `tauri/RESULTADO-B11-R6.md`). Par fiel×porte capturado
+  nos dois temas (fatia capturas-porte,
+  `tauri/RESULTADO-B11-CAPTURAS-PORTE.md` §3): mini ligada 720×960
+  pixel-idêntica ao fiel e desligada restaurada à tela cheia —
+  DECISÃO nº 2 da fatia = SIM idêntico. O item segue `[~]` só pelos
+  restos acima (2 monitores, GUI Win/Linux), sem caixa nova.
 
 ## Leitor de PDF (B.2 em diante)
 
@@ -218,9 +221,14 @@ resto 58).
   sintético conhecido do porte (selos da barra, título da sessão).
   **Revertido de `[x]` para `[~]` por ordem do Duet (03:21 BRT):**
   a revisão da biblioteca derrubou o P0 do `exportChat` (o `[x]` de
-  exportar conversa não se sustentava). Volta a `[x]` só no merge
-  da fatia de correção `exportChat` (`9f24987`, na fila
-  serializada) com o par GUI do diálogo de salvar nos dois temas.
+  exportar conversa não se sustentava). A correção `exportChat`
+  (`9f24987`) já mesclou (`833b533`) e o par GUI do diálogo de
+  salvar foi capturado nos dois temas (fatia
+  `RESULTADO-B11-CAPTURAS-PORTE.md` §2): painel idêntico, arquivo
+  gravado e toast conferem — mas a pasta sugerida no Where diverge
+  (`exported` no porte × `Summa` no fiel), divergência de produto,
+  por isso o item NÃO volta a `[x]` aqui; o orquestrador julga no
+  merge.
   - Nota `exportChat` (fatia B11-exportchat): a afirmação "exportar já
     real na B.3" não se sustentava — o método do porte gravava via
     `casca_estudo_gravar` e sempre lançava, sem exportar nada (P0 da
@@ -235,6 +243,13 @@ resto 58).
     salvar e a revelação no Finder não foram exercitados em GUI — lado
     GUI pendente com a suíte completa; o orquestrador decide a caixa no
     merge.
+  - Nota par GUI (fatia capturas-porte, `RESULTADO-B11-CAPTURAS-PORTE.md`
+    §2): o painel nativo de salvar foi exercitado em GUI nos dois temas
+    (diálogo fotografado, arquivo `.md` gravado no vault sintético e
+    toast visível); o par fiel×porte do mesmo tamanho diverge só na
+    pasta Where (`exported` × `Summa`) e em duas sobras de semente na
+    barra da mesa do porte — caixa mantida `[~]`, ver DECISÃO nº 1 do
+    RESULTADO da fatia.
   - Nota `exportChat` (fatia B11-export-where, 2026-12-12): corrigida a
     divergência nº 1 das capturas-porte — a pasta inicial do
     save-dialog agora espelha a fiel (`<vault>/Summa` com cofre
@@ -1275,6 +1290,12 @@ são trabalho da B.11:
   ou o pendente do cartão (carimbos comparados como no fiel), erros de
   texto plano fiéis; par visual do fluxo pendente (dono: fatia de
   capturas/sonda GUI). Detalhe em `tauri/RESULTADO-B11-R9.md`.
+  Par porte capturado (fatia capturas-porte,
+  `tauri/RESULTADO-B11-CAPTURAS-PORTE.md` §4): peça aberta na aba do
+  quadro da Livre nos dois temas, pixel-idêntica ao fiel — via
+  fallback da sonda (host direto + escopo alinhado antes da aba);
+  o caminho real do cartão não foi exercitado na GUI do porte
+  (limite registrado na fatia, DECISÃO nº 3). Sem caixa neste item.
 
 Respostas do Duet às 28 (B.7/B.8/B.9): não-visíveis aceitas (B7#1,
 #3, #6, #7, #8; B8#1, #2, #5, #7, #8; B9#1, #4, #6, #7, #9). B7#5
