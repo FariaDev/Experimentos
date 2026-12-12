@@ -1023,7 +1023,7 @@ são trabalho da B.11:
   `tests/casca-b11-fatia19.test.mjs` (26 testes) + caso de janela
   `casca-livre`. Ver `tauri/RESULTADO-B11-FATIA19.md`
   (DECISÕES D1/D4).
-  - Material gerado pelo tutor e promoção a matéria — **[~]**:
+  - Material gerado pelo tutor e promoção a matéria — **[x]**:
     `freeSaveMaterial`/`courseSaveMaterial` e
     `freePromote`/`freeAddMaterial` validam como o fiel e recusam
     com código nomeado (DECISÃO D2: sem `printToPDF` no WKWebView;
@@ -1048,8 +1048,10 @@ são trabalho da B.11:
     ×72/96, fatiamento na altura de conteúdo do `@page`, 259 mm) e a
     prova pareada isolada com a mesma matéria sintética conferiu
     `pdfinfo` 594,96×841,92 pt e 4 páginas dos dois lados (ver
-    `tauri/RESULTADO-B11-MEDIABOX-N37.md`); sub-item segue `[~]` até o
-    orquestrador marcar no merge.
+    `tauri/RESULTADO-B11-MEDIABOX-N37.md`). Merge do orquestrador
+    (2026-12-12): prova pareada verde dos dois lados (MediaBox A4 e
+    4 páginas, mesma matéria sintética) sobre a implementação D2/D3
+    já aceita; sub-item vira `[x]`.
   - Correção da fatia curta (`tauri/RESULTADO-B11-FATIA-CURTA.md` §1):
     a causa do cabeçalho era texto/lógica do porte, não semente — o
     `connect` servia a loja fake (`Conversa N`,
