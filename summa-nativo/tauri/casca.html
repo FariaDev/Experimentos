@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2bw+ICpGmjtJ0BCW9boLqjCdFUrpfwZXUMrjpb73eY8=' 'wasm-unsafe-eval' 'sha256-2bw+ICpGmjtJ0BCW9boLqjCdFUrpfwZXUMrjpb73eY8=' 'sha256-2bw+ICpGmjtJ0BCW9boLqjCdFUrpfwZXUMrjpb73eY8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-uvg4d3sXoEYVGjuxzCzcEvkCAnAiUE3q3z0hurMvWUI=' 'wasm-unsafe-eval' 'sha256-uvg4d3sXoEYVGjuxzCzcEvkCAnAiUE3q3z0hurMvWUI=' 'sha256-uvg4d3sXoEYVGjuxzCzcEvkCAnAiUE3q3z0hurMvWUI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -2017,11 +2017,12 @@ function notaDoQuadro(chave) {
  * com o mesmo id; sem resposta no prazo, o comando rejeita com o comando e
  * o prazo recebidos. Quem posta e quem escuta entram por parâmetro.
  * @param {{enviar: (mensagem: Record<string, unknown>) => void,
- *   aoPronto?: () => void, aoQuaseSaindo?: (b64: string) => void}} opcoes
+ *   aoPronto?: () => void, aoQuaseSaindo?: (b64: string) => void,
+ *   aoLinkDoAplet?: (url: string) => void}} opcoes
  * @returns {{chamar: (comando: string, argumentos?: Record<string, unknown>, timeoutMs?: number) => Promise<any>,
  *   receber: (dado: unknown) => boolean, rejeitarTodas: (erro: Error) => void, pendentes: () => number}}
  */
-function criarPonteQuadro({enviar, aoPronto = () => {}, aoQuaseSaindo = () => {}}) {
+function criarPonteQuadro({enviar, aoPronto = () => {}, aoQuaseSaindo = () => {}, aoLinkDoAplet = () => {}}) {
   let sequencia = 0;
   /** @type {Map<string, {resolve: (v: any) => void, reject: (e: Error) => void, timer: ReturnType<typeof setTimeout>}>} */
   const pendentes = new Map();
@@ -2059,6 +2060,12 @@ function criarPonteQuadro({enviar, aoPronto = () => {}, aoQuaseSaindo = () => {}
     if (mensagem.tipo === 'summa-ggb-pronto') { aoPronto(); return true; }
     if (mensagem.tipo === 'summa-ggb-quase-saindo') {
       if (typeof mensagem.b64 === 'string') aoQuaseSaindo(mensagem.b64);
+      return true;
+    }
+    /* Link externo clicado no applet (R7/#81): a página só pede; quem
+       confirma com o diálogo da Mesa, o host de `link-confirm-shim.mjs`. */
+    if (mensagem.tipo === 'summa-ggb-link-externo') {
+      if (typeof mensagem.url === 'string' && mensagem.url) aoLinkDoAplet(mensagem.url);
       return true;
     }
     if (mensagem.tipo !== 'summa-ggb-resposta' || typeof mensagem.id !== 'string') return false;
@@ -2295,10 +2302,13 @@ function retanguloNormalizado(rect) {
  *   gravarSnapshotPersistido: (b64: string) => Promise<boolean>,
  *   lerGuardadas: (chave: string) => Promise<any[]>,
  *   gravarGuardadas: (chave: string, itens: any[]) => Promise<void>,
- *   capturarVista?: ((rect: RectDoRenderer) => Promise<string>) | null}} deps
+ *   capturarVista?: ((rect: RectDoRenderer) => Promise<string>) | null,
+ *   aoLinkDoAplet?: (url: string) => void}} deps
+ *   `aoLinkDoAplet` é o clique de link externo do applet (R7/#81): a página
+ *   pede pela ponte e o boot confirma no diálogo da Mesa antes de abrir.
  */
 function criarMetodosGgbQuadro(deps) {
-  const {registrarReal, disparar, configGgb, capturarVista = null} = deps;
+  const {registrarReal, disparar, configGgb, capturarVista = null, aoLinkDoAplet = () => {}} = deps;
   /** @type {HTMLIFrameElement | null} */
   let quadroEl = null;
   /** @type {ReturnType<typeof criarPonteQuadro> | null} */
@@ -2495,6 +2505,7 @@ function criarMetodosGgbQuadro(deps) {
       },
       aoPronto,
       aoQuaseSaindo: (b64) => { if (snapshotValido(b64)) snapshotVivo = b64; },
+      aoLinkDoAplet,
     });
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('message', (evento) => {
@@ -2682,6 +2693,113 @@ function criarMetodosGgbQuadro(deps) {
     /** O quadro guardado (a etapa do tutor usa `antesDeUsar`/`depoisDeExecutar`). */
     quadroGuardado,
   };
+}
+
+/* Confirmação do link externo do applet do GeoGebra (revisão geral B.11,
+   R7; questão #81 da fiel): espelho no shim do `link-confirm-host.cjs` da
+   1.5.3 sobre a ponte existente (`dispararOuvintes`/`registrarOuvinteReal`
+   do `shim-boot.mjs`). O clique de link `https:` na página do applet chega
+   por postMessage (guarda em `public/ggb.html`, o `guardPage` de
+   `web-guards.cjs` no iframe), este host leva a pergunta ao ouvinte
+   `onLinkConfirm` do renderer — que mostra o diálogo da Mesa
+   (`src/link-confirm.mjs`, cópia fiel intocada) — e espera o
+   `linkConfirmRespond`. Abrir no navegador é trabalho de quem chamou
+   `confirmar` (no boot, o `openExternal` real), como o `guardPage` fiel
+   abre só depois do `confirmLink` resolver `true`. Sem resposta (janela
+   fechando, renderer recarregado), o link não abre: `cancelarTudo` fecha
+   todo pedido pendente como não. */
+
+/**
+ * Só `https:` sai para o navegador do sistema (`isExternalLink` de
+ * `web-guards.cjs` da 1.5.3): http, file, javascript e o esquema interno do
+ * app não abrem nada por aqui — nem chegam ao diálogo.
+ * @param {unknown} url valor recebido do pedido de link
+ * @returns {boolean}
+ */
+function ehLinkExternoHttps(url) {
+  try {
+    return new URL(/** @type {string} */ (url)).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * @typedef {{resolve: (ok: boolean) => void, done: boolean}} PedidoDeLink
+ * @typedef {{ok: boolean, stale?: boolean}} RespostaDeLink
+ */
+
+/**
+ * Pergunta ao renderer se pode abrir um link e espera o "Abrir" do diálogo.
+ * @param {{disparar: (canal: string, dado: {id: string, url: string}) => boolean,
+ *   novoId?: () => string}} deps
+ *   `disparar` devolve `false` quando ninguém ouviu (o `send` que devolve
+ *   `false` sem janela na fiel); aí o link não abre.
+ * @returns {{confirmar: (url: string) => Promise<boolean>,
+ *   responder: (carga: unknown) => RespostaDeLink,
+ *   cancelarTudo: () => void, pendentes: Map<string, PedidoDeLink>}}
+ * @example const host = criarConfirmacaoDeLink({disparar, novoId: () => crypto.randomUUID()});
+ */
+function criarConfirmacaoDeLink({disparar, novoId = () => crypto.randomUUID()}) {
+  /** @type {Map<string, PedidoDeLink>} */
+  const pendentes = new Map();
+
+  /** @param {PedidoDeLink} pedido @param {boolean} ok */
+  function terminar(pedido, ok) {
+    if (pedido.done) return;
+    pedido.done = true;
+    pedido.resolve(ok === true);
+  }
+
+  /**
+   * `true` só com a resposta "Abrir". URL que não é `https:` nem chega ao
+   * renderer.
+   * @param {string} url
+   * @returns {Promise<boolean>}
+   * @example await host.confirmar('https://exemplo.com/x')
+   */
+  function confirmar(url) {
+    if (!ehLinkExternoHttps(url)) return Promise.resolve(false);
+    const id = novoId();
+    return new Promise((resolve) => {
+      const pedido = {resolve, done: false};
+      pendentes.set(id, pedido);
+      let entregou = false;
+      try { entregou = disparar('onLinkConfirm', {id, url}) === true; } catch { entregou = false; }
+      if (!entregou) {
+        pendentes.delete(id);
+        terminar(pedido, false);
+      }
+    });
+  }
+
+  /**
+   * Fecha o pedido pendente com a resposta do diálogo. Id desconhecido,
+   * vazio ou já respondido é `stale` (o `respond` fiel sem remetente válido
+   * e o `asString` do preload, aqui sem lançar: o renderer só manda o seu
+   * próprio `{id, ok}` e o chamador do shim nunca recebe a falha).
+   * @param {unknown} carga valor recebido do `linkConfirmRespond`
+   * @returns {RespostaDeLink}
+   */
+  function responder(carga) {
+    const id = typeof (/** @type {{id?: unknown}} */ (carga))?.id === 'string'
+      ? /** @type {{id: string}} */ (carga).id : '';
+    const pedido = pendentes.get(id);
+    if (!pedido) return {ok: false, stale: true};
+    pendentes.delete(id);
+    terminar(pedido, (/** @type {{ok?: unknown}} */ (carga))?.ok === true);
+    return {ok: true};
+  }
+
+  /** Fecha todo pedido pendente como não (janela fechando, renderer novo). */
+  function cancelarTudo() {
+    for (const [id, pedido] of pendentes) {
+      pendentes.delete(id);
+      terminar(pedido, false);
+    }
+  }
+
+  return {confirmar, responder, cancelarTudo, pendentes};
 }
 
 /* Conferir (B.5): o host da captura de janela no shim — o lugar de
@@ -15920,6 +16038,8 @@ const invoke = (comando, args) => window.__TAURI_INTERNALS__.invoke(comando, arg
    diálogo de revisão (nº 9) — três shims irmãos embutidos no bloco clássico. */
 /* R2 (revisão geral B.11): a biblioteca de conversas — três métodos sobre
    a loja de sessões do tutor e o índice livre (biblioteca-shim.mjs). */
+/* R7 (revisão geral B.11, #81): a confirmação do link externo do applet —
+   o host do `link-confirm-host.cjs` fiel sobre os ouvintes deste boot. */
 
 const parametros = new URLSearchParams(location.search);
 /* R5 (idioma virgem): sem idioma salvo, a fiel resolve do locale do sistema
@@ -16667,6 +16787,17 @@ function metaTutor(modelos) {
   };
 }
 
+/* R7 (#81): o clique de link externo do applet entra por `aoLinkDoAplet`
+   e pede a confirmação ao renderer; o `openExternal` real (logo abaixo,
+   `metodosConfig`) só roda com o "Abrir", como o `guardPage` fiel abre só
+   depois do `confirmLink`. O tratador nasce como log nomeado e é ligado
+   quando o host existe (depois de `metodosConfig`): clique antes disso
+   nunca abre nada em silêncio. */
+/** @type {(url: string) => void} */
+let tratarLinkExternoDoAplet = (url) => {
+  registrarChamada('linkConfirm', `host de confirmação indisponível: ${url}`);
+};
+
 /* GeoGebra real (B.4): o iframe, a ponte e o quadro guardado moram em
    ggb-quadro.mjs/ggb-shim.mjs; aqui só entram o log nomeado, os ouvintes, a
    configuração do Rust e o snapshot no estado isolado (o campo `ggbBase64`
@@ -16695,6 +16826,9 @@ const {quadroGuardado: _quadroGuardadoB4, ...metodosGgbQuadro} = criarMetodosGgb
   // A vista inteira do applet (o `capturePage` fiel): recorte da
   // própria janela no retângulo do iframe, pelo Rust.
   capturarVista: (retangulo) => invoke('casca_ggb_capturar_vista', retangulo),
+  // R7 (#81): o pedido de link do applet chega aqui; quem confirma e abre
+  // é o tratador ligado depois de `metodosConfig` (abaixo).
+  aoLinkDoAplet: (url) => tratarLinkExternoDoAplet(url),
 });
 
 /* Conferir real (B.5): o host da captura mora em conferir-shim.mjs; a
@@ -17004,6 +17138,32 @@ const metodosConfig = criarMetodosConfig({
     };
   },
 });
+
+/* R7 (#81): o host de confirmação do link externo do applet, ligado agora
+   que o `openExternal` real existe. O `disparar` devolve se alguém ouviu
+   (o `send` da fiel devolve `false` sem janela; sem ouvinte, o pedido
+   fecha como não na hora, sem pendurar). */
+/** @type {(canal: string, dado: {id: string, url: string}) => boolean} */
+const dispararLinkConfirm = (canal, dado) => {
+  const entregou = (ouvintes[canal] || []).length > 0;
+  dispararOuvintes(canal, dado);
+  return entregou;
+};
+const confirmacaoLink = criarConfirmacaoDeLink({
+  disparar: (/** @type {string} */ canal, /** @type {{id: string, url: string}} */ dado) => dispararLinkConfirm(canal, dado),
+  novoId: () => crypto.randomUUID(),
+});
+tratarLinkExternoDoAplet = (url) => {
+  void confirmacaoLink.confirmar(url).then(async (aberto) => {
+    registrarReal('linkConfirm', `${url} -> ${aberto === true ? 'aberto no navegador' : 'não aberto'}`);
+    if (aberto !== true) return;
+    try {
+      await metodosConfig.metodos.openExternal(url);
+    } catch (erro) {
+      registrarChamada('linkConfirmAbrir', `falha ao abrir ${url}: ${erro instanceof Error ? erro.message : String(erro)}`);
+    }
+  }).catch(() => { /* confirmar nunca rejeita; rede de segurança do clique */ });
+};
 
 const metodosAtalhosB6 = criarMetodosAtalhos({
   registrarReal, registrarChamada,
@@ -18854,6 +19014,16 @@ novoCaminhoTutorApoio = deskReal.newSession;
    esperava `accepted`/`rejected` do preload antigo. */
 deskReal.onReviewProposal = registrarOuvinteReal('onReviewProposal');
 deskReal.onReviewProposalCancel = registrarOuvinteReal('onReviewProposalCancel');
+/* R7 (#81): o ouvinte do link externo do applet é real (o produtor é o
+   clique na página do applet, pela ponte); a resposta do diálogo volta
+   por `linkConfirmRespond` ao host acima. Sem `allowSender` como na fiel:
+   no porte só a janela da Mesa responde, e id desconhecido é `stale`. */
+deskReal.onLinkConfirm = registrarOuvinteReal('onLinkConfirm');
+deskReal.linkConfirmRespond = async (/** @type {any} */ carga) => {
+  const resposta = confirmacaoLink.responder(carga);
+  registrarReal('linkConfirmRespond', `id=${String(carga?.id || '')} ok=${carga?.ok === true} -> ${resposta.ok === true ? 'respondido' : `stale (${String(carga?.id || '')})`}`);
+  return resposta;
+};
 deskReal.reviewProposalRespond = async (/** @type {any} */ carga) => {
   registrarReal('desk.reviewProposalRespond', String(carga?.status || 'sem status'));
   return await obterHostRevisao().responder(carga);
@@ -18875,7 +19045,7 @@ for (const canal of [
   'onAmbitusPage', 'onAmbitusPageThumb',
   'onOpenCodeInstallProgress',
   'onPhoneEvent', 'onTutorMaterial',
-  'onLinkConfirm', 'onLivrosProgresso',
+  'onLivrosProgresso',
 ]) {
   deskReal[canal] = registrarOuvinte(canal);
 }
@@ -18901,7 +19071,9 @@ for (const [eventoTauri, canalDesk] of [
 /* B.10: o progresso do download do updater e o pedido de flush ao fechar
    chegam do Rust pelos mesmos canais de evento do menu. */
 escutarEventoTauri('casca-update-progress', (carga) => dispararOuvintes('onUpdateProgress', carga));
-escutarEventoTauri('casca-save-flush', () => void descarregarEFechar());
+/* R7 (#81): janela fechando fecha todo pedido de link pendente como não
+   (o `cancelAll` de `webContents` destroyed/quit da fiel). */
+escutarEventoTauri('casca-save-flush', () => { confirmacaoLink.cancelarTudo(); void descarregarEFechar(); });
 /* B10: o cliente MCP caiu com a proposta aberta — aborta o pedido (o host
    responde `pending`/`cancelled` ao tutor e o diálogo segue aberto). */
 escutarEventoTauri('casca-mesa-cancelar', (/** @type {any} */ carga) => {

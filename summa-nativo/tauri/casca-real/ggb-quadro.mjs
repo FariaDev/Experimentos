@@ -57,10 +57,13 @@ function retanguloNormalizado(rect) {
  *   gravarSnapshotPersistido: (b64: string) => Promise<boolean>,
  *   lerGuardadas: (chave: string) => Promise<any[]>,
  *   gravarGuardadas: (chave: string, itens: any[]) => Promise<void>,
- *   capturarVista?: ((rect: RectDoRenderer) => Promise<string>) | null}} deps
+ *   capturarVista?: ((rect: RectDoRenderer) => Promise<string>) | null,
+ *   aoLinkDoAplet?: (url: string) => void}} deps
+ *   `aoLinkDoAplet` é o clique de link externo do applet (R7/#81): a página
+ *   pede pela ponte e o boot confirma no diálogo da Mesa antes de abrir.
  */
 export function criarMetodosGgbQuadro(deps) {
-  const {registrarReal, disparar, configGgb, capturarVista = null} = deps;
+  const {registrarReal, disparar, configGgb, capturarVista = null, aoLinkDoAplet = () => {}} = deps;
   /** @type {HTMLIFrameElement | null} */
   let quadroEl = null;
   /** @type {ReturnType<typeof criarPonteQuadro> | null} */
@@ -257,6 +260,7 @@ export function criarMetodosGgbQuadro(deps) {
       },
       aoPronto,
       aoQuaseSaindo: (b64) => { if (snapshotValido(b64)) snapshotVivo = b64; },
+      aoLinkDoAplet,
     });
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('message', (evento) => {

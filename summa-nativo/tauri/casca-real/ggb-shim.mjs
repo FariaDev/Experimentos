@@ -41,11 +41,12 @@ export function notaDoQuadro(chave) {
  * com o mesmo id; sem resposta no prazo, o comando rejeita com o comando e
  * o prazo recebidos. Quem posta e quem escuta entram por parâmetro.
  * @param {{enviar: (mensagem: Record<string, unknown>) => void,
- *   aoPronto?: () => void, aoQuaseSaindo?: (b64: string) => void}} opcoes
+ *   aoPronto?: () => void, aoQuaseSaindo?: (b64: string) => void,
+ *   aoLinkDoAplet?: (url: string) => void}} opcoes
  * @returns {{chamar: (comando: string, argumentos?: Record<string, unknown>, timeoutMs?: number) => Promise<any>,
  *   receber: (dado: unknown) => boolean, rejeitarTodas: (erro: Error) => void, pendentes: () => number}}
  */
-export function criarPonteQuadro({enviar, aoPronto = () => {}, aoQuaseSaindo = () => {}}) {
+export function criarPonteQuadro({enviar, aoPronto = () => {}, aoQuaseSaindo = () => {}, aoLinkDoAplet = () => {}}) {
   let sequencia = 0;
   /** @type {Map<string, {resolve: (v: any) => void, reject: (e: Error) => void, timer: ReturnType<typeof setTimeout>}>} */
   const pendentes = new Map();
@@ -83,6 +84,12 @@ export function criarPonteQuadro({enviar, aoPronto = () => {}, aoQuaseSaindo = (
     if (mensagem.tipo === 'summa-ggb-pronto') { aoPronto(); return true; }
     if (mensagem.tipo === 'summa-ggb-quase-saindo') {
       if (typeof mensagem.b64 === 'string') aoQuaseSaindo(mensagem.b64);
+      return true;
+    }
+    /* Link externo clicado no applet (R7/#81): a página só pede; quem
+       confirma com o diálogo da Mesa, o host de `link-confirm-shim.mjs`. */
+    if (mensagem.tipo === 'summa-ggb-link-externo') {
+      if (typeof mensagem.url === 'string' && mensagem.url) aoLinkDoAplet(mensagem.url);
       return true;
     }
     if (mensagem.tipo !== 'summa-ggb-resposta' || typeof mensagem.id !== 'string') return false;
