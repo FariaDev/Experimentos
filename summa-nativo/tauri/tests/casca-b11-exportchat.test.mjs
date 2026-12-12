@@ -179,6 +179,13 @@ const arquivosDesk = new Map(arquivosEstudoFalsos);
 const dirDesk = fs.mkdtempSync(path.join(os.tmpdir(), 'summa-exportchat-desk-'));
 after(() => fs.rmSync(dirDesk, {recursive: true, force: true}));
 
+/* O idioma virgem do porte segue o locale (R5), como a 1.5.3: o Node
+   desta máquina resolve en-US e os textos sairiam em inglês. O harness
+   fixa pt-BR antes de subir o shim-boot (mesmo padrão do R2). */
+Object.defineProperty(globalThis, 'navigator', {
+  value: {language: 'pt-BR', languages: ['pt-BR'], platform: 'MacIntel', userAgent: 'teste-exportchat-desk'},
+  configurable: true,
+});
 globalThis.window = globalThis;
 globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
 globalThis.__TAURI_INTERNALS__ = {
@@ -240,7 +247,7 @@ test('bloco embutido do casca.html tem o exportChat novo (inexistente rejeita co
   const contexto = {
     console, setTimeout, clearTimeout, setInterval, clearInterval,
     TextEncoder, URL, URLSearchParams, crypto: globalThis.crypto,
-    navigator: {platform: 'MacIntel', userAgent: 'teste-exportchat'},
+    navigator: {language: 'pt-BR', languages: ['pt-BR'], platform: 'MacIntel', userAgent: 'teste-exportchat'},
     location: {href: 'tauri://localhost/casca.html?tema=claro', search: '?tema=claro'},
   };
   contexto.window = contexto;

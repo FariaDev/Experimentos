@@ -1342,3 +1342,57 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   sem equivalente a `autoHideMenuBar`), visíveis sim, a
   publicar no MARCO do merge — já publicadas no MARCO
   multiplataforma como pendentes de julgamento.
+- D2/D3 entregue (`5cfcef5`, sem push; thread de topo
+  arquivada): PDF do material paginado no Rust (caixa
+  794×1123 pt, não A4 — limite nomeado no RESULTADO) e
+  promoção/cópia transacional; pares 1191×763 nos dois temas;
+  npm 366/366, cargo 112/0. Entra na fila depois da R9
+  (rechecagem da D26 logo após o merge da R9) e antes da R8.
+- Revisão do Duet (05:21 BRT) registrada: nº 32 aceita como
+  paridade; nº 33 já executada na menus P2 (julgamento no
+  merge dela); nº 34 aceita; R4-nº 1/2/6 aceitos como
+  correções de paridade (nº 6 `[~]` até a foto; nº 2: no
+  merge, o RESULTADO nomeia o caso exato sem caminho e o
+  item fica `[~]` até lá). D21/D22/D24 aceitas (lacuna
+  visual da D21 com dono na fatia de capturas). D23 NÃO
+  arquivar: fatia própria do host de celular lançada.
+  D25–D30 são stubs provisórios com donos: D25 produtor
+  link-confirm (rechecar pós-R7 no merge da R12-followup),
+  D26 a R9 + rechecagem pós-merge, D27/D28 fatia Ambitus
+  (provar o produtor na 1.5.3 ou portar a ponte), D29 fatia
+  do atualizador, D30 rechecar na D2/D3. Nenhum `[x]`
+  apoiado em stub: D26/D29/D30 ligam itens já `[~]`;
+  Ambitus e celular não têm item nomeado no PARIDADE
+  (lacunas registradas aqui, com dono).
+- nº 35 aceita por cargo/Node; Enter/Esc em runtime segue
+  `[~]` dono verificação final — antes de fechar assim,
+  uma tentativa com osascript/System Events (Return e
+  Escape ao diálogo modal) depois do merge da menus P2.
+- nº 36 NÃO aceita como diferença: fatia nova depois da
+  menus P2 para esconder o menu ao abrir e alternar com
+  Alt no Win/Linux via `hide_menu`/`show_menu`/
+  `is_menu_visible`, com teste de unidade da lógica; par
+  de GUI Win/Linux `[~]` dono verificação final Win/Linux
+  (GUI).
+- Contagem mecânica (`comum/contar-paridade.sh`) na árvore
+  do merge exportChat, antes da suíte: **43 `[x]` / 9 `[~]`
+  / 0 `[ ]`** (exportChat segue `[~]` até o par do diálogo
+  de salvar).
+- Merge exportChat `833b533` (conflitos: PARIDADE união
+  das duas notas, casca.html `--ours` + regenerado) +
+  conserto do harness do teste do exportChat (fixa
+  `navigator` pt-BR antes do shim-boot, padrão do R2, sem
+  afrouxar nenhum assert): suíte do orquestrador verde —
+  npm test 448/448, verify:fidelidade 673 ok, check ok,
+  test:parity ok, test:proof `ALL PROOFS CHECK` ok,
+  test:tear 200/200, cargo 118/0/1 (log completo em
+  arquivo, padrão novo da suíte), bundle assinado ok,
+  test:janela ok, test:atualizador 3/3. Artefatos da
+  suíte limpos; schemas gerados revertidos. Push + CI
+  terminal a seguir neste ciclo. Fila: R6 → R9 (recheck
+  D26) → D2/D3 → R8 → R8-followup → R12 → menus/conferir
+  → i18n P1 → R16 → R3 → R12-followup → R4-nº2 → R4-nº6
+  → R4-nº1 → editor P1 → editor P2 → GGB-03 →
+  capturas-editor → capturas-pendentes → menus P2 →
+  biblioteca → D23 (na entrega); depois nº 36 e a
+  tentativa osascript da nº 35.
