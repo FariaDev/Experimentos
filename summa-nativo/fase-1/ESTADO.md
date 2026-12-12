@@ -1089,3 +1089,37 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   `mcp:574853fb-659b-42eb-ad88-6f0c3d0ff9a5`), R6 miniMode, R8
   mídia do histórico e R9 `quadroOpenFromCourse` (subagentes
   `delegate_task`). Limite de 4 agentes respeitado.
+- Merge R5 `b32814c` (orquestrador; pais `26fea96`+`a89ef60`,
+  entrega da fatia `a89ef60`) + `3b36d26`: fix só de harness do
+  teste R2 (navigator pt-BR pinado antes do import; nenhum assert
+  enfraquecido) — sem ele, o idioma virgem da R5 seguia o
+  `navigator.language` en-US do Node e o erro saía em inglês.
+  Conflitos resolvidos: `casca.html` (`--ours` + regenerar, hash
+  CSP atualizado) e `gerar-shim-casca.mjs` (união dos regexes de
+  import-strip: `config-shim` da R5 + `biblioteca-shim` da
+  mainline). Suíte do orquestrador: `npm test` 397/397;
+  `verify:fidelidade` 673 ok; `check` 195 arquivos ok;
+  `test:parity` 3 verificadores ok; `test:proof` ALL PROOFS
+  CHECK (77 vendored / 75 artefatos); `test:tear` 200/200 (2400
+  passos); `cargo test` 117 passed / 0 failed / 1 ignored;
+  bundle assinado ok (dmg 10,20 MiB); `test:janela` 10/10 em
+  56,6 s; `test:atualizador` 3/3 após rebuild §6. Nenhuma caixa
+  virada (par de fotos do menu do porte segue com o dono "fatia
+  de capturas/sonda GUI"). Contagem mecânica
+  (`comum/contar-paridade.sh`): **44 `[x]` / 8 `[~]` / 0 `[ ]`**.
+  Artefatos limpos e `gen/schemas/*.json` revertidos.
+- Fila de merge serializado (atualizada): editor-P0 concessões
+  do leitor (`f6e09d4`+`db914d1`; quebra real corrigida —
+  registro separado espelhando o fiel, sem tocar Rust), depois
+  R11 `noteCardSave` (`02d54f6`), multiplataforma (`dd4fbf1`),
+  R7 link-confirm (`2a3e458`), exportChat (`9f24987`), R6
+  miniMode (`47e31a9`), R9 `quadroOpenFromCourse` (`0db2392`),
+  R8 mídia do histórico (`e97a052`) e R12 inventário de stubs +
+  S1 (`257347b`; 36 stubs Proxy restantes classificados, S1 com
+  divergência visível nomeada, 6 lacunas sem dono viram fatia ou
+  DECISÃO no merge).
+- Agentes em curso: D2/D3 (thread de topo no HD,
+  `mcp:574853fb-659b-42eb-ad88-6f0c3d0ff9a5`), R3 backup/share,
+  R16 defaults da transferência e revisão só de leitura de
+  menus/atalhos/i18n (subagentes `delegate_task`). Limite de 4
+  agentes respeitado.
