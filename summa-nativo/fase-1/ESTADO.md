@@ -1142,8 +1142,20 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   Contagem mecânica (`comum/contar-paridade.sh`): **43 `[x]`
   / 9 `[~]` / 0 `[ ]`**. Artefatos limpos e
   `gen/schemas/*.json` revertidos.
-- Fila de merge serializado (atualizada): R11 `noteCardSave`
-  (`02d54f6`),
+- Merge R11 `f7c1296` (orquestrador; pais `5782291` +
+  `02d54f6`): `noteCardSave` fiel no porte. Conflito só no
+  `casca.html` gerado: `--ours` + regeneração. Suíte do
+  orquestrador: `npm test` 415/415; `verify:fidelidade` 673
+  ok; `check` 200 arquivos ok; `test:parity` 3 ok;
+  `test:proof` ok (77 vendored / 75 artefatos); `test:tear`
+  200/200; `cargo test` 117 passed / 0 failed / 1 ignored;
+  bundle assinado ok (app 22,11 MiB, dmg 10,20 MiB);
+  `test:janela` 10/10 em 56,3 s; `test:atualizador` 3/3 após
+  rebuild §6. Nenhuma caixa virada. Contagem mecânica
+  (`comum/contar-paridade.sh`): **43 `[x]` / 9 `[~]` / 0
+  `[ ]`**. Artefatos limpos e `gen/schemas/*.json` revertidos.
+- Fila de merge serializado (atualizada): multiplataforma
+  (`dd4fbf1`),
   multiplataforma (`dd4fbf1`), R7 link-confirm (`2a3e458`),
   exportChat (`9f24987`), R6 miniMode (`47e31a9`), R9
   `quadroOpenFromCourse` (`0db2392`), R8 mídia do histórico
@@ -1157,10 +1169,11 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   (`9a78d2f`).
 - Agentes em curso: D2/D3 (thread de topo no HD,
   `mcp:574853fb-659b-42eb-ad88-6f0c3d0ff9a5`),
-  GGB-03 enquadramento ([fatia](t3-thread://v2/0328d59d-bc7d-4af6-84f0-850a4ecac278/thread:delegated-task:command%3Amcp%3Ace631dd3-490e-43c2-bd00-1419b1d6e0c4%3Adelegate-task%3Asumma-b11-ggb03-enquadramento-20261212-0415)),
-  R8-followup popular histórico ([fatia](t3-thread://v2/0328d59d-bc7d-4af6-84f0-850a4ecac278/thread:delegated-task:command%3Amcp%3Ace631dd3-490e-43c2-bd00-1419b1d6e0c4%3Adelegate-task%3Asumma-b11-r8-popular-historico-20261212-0425))
+  GGB-03 enquadramento ([fatia](t3-thread://v2/0328d59d-bc7d-4af6-84f0-850a4ecac278/thread:delegated-task:command%3Amcp%3Ace631dd3-490e-43c2-bd00-1419b1d6e0c4%3Adelegate-task%3Asumma-b11-ggb03-enquadramento-20261212-0415))
+  e editor P2 ([fatia](t3-thread://v2/0328d59d-bc7d-4af6-84f0-850a4ecac278/thread:delegated-task:command%3Amcp%3Ace631dd3-490e-43c2-bd00-1419b1d6e0c4%3Adelegate-task%3Ac1bc6ace-c723-438a-86da-e3eb3054137d))
   (subagentes `delegate_task`); GGB-03 retomada pelo
   orquestrador após a suíte da GGB-01 liberar a trava.
+  R8-followup entregue (ver fila abaixo).
   Limite de 4 agentes respeitado.
   Editor P1 entregue (`befd73a`+`4798920` sobre `edce230`:
   6 P1 da revisão de área corrigidos — gate do `readPDF`,
@@ -1191,8 +1204,13 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   → i18n P1 (`9a6e830`) → R16 (`a44f03f`) → R3 (`9a78d2f`) →
   R12-followup (`a37bdb2`) → R4-nº2 (`5426b54`) → R4-nº6
   (`d7a5310`) → R4-nº1 (`e2a99be`) → editor P1 (`4798920`).
-  GGB-03 e R8-followup entram na entrega, nessa ordem de
-  chegada.
+  GGB-03 entra na entrega. R8-followup entregue
+  (`997d40b`+`6f8f11c` cherry-picks da R8, `0f75760`
+  implementação, `3119245` resultado: markerize do histórico
+  ao abrir a conversa, `history-media.json` populado com os
+  tetos fiéis; npm 422/422, cargo 125/0/1) entra na fila
+  logo após a R8 — o merge dela só pode ir depois do merge
+  da R8.
 - Revisão só de leitura menus/atalhos/i18n entregue (`40cbee3`):
   1 P0 (Windows: item Conferir desabilitado e atalho global
   ⌘⇧C nunca registra no porte), 7 P1 (flag `desk.conferir`
