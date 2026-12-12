@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-TGPpec38KKfE2TVa9nClkBOPcEBuUyIODEHsCUv1NrY=' 'wasm-unsafe-eval' 'sha256-TGPpec38KKfE2TVa9nClkBOPcEBuUyIODEHsCUv1NrY=' 'sha256-TGPpec38KKfE2TVa9nClkBOPcEBuUyIODEHsCUv1NrY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2bw+ICpGmjtJ0BCW9boLqjCdFUrpfwZXUMrjpb73eY8=' 'wasm-unsafe-eval' 'sha256-2bw+ICpGmjtJ0BCW9boLqjCdFUrpfwZXUMrjpb73eY8=' 'sha256-2bw+ICpGmjtJ0BCW9boLqjCdFUrpfwZXUMrjpb73eY8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -9068,9 +9068,10 @@ function criarMetodosCartaoAtividades(deps) {
     };
   }
 
+  const ESTADOS_NOTA = ['NoteStatus.Pending', 'NoteStatus.Saved', 'NoteStatus.Dismissed'];
+
   function normalizarEstadoNota(bruto) {
-    const estados = ['NoteStatus.Pending', 'NoteStatus.Saved', 'NoteStatus.Dismissed'];
-    if (!ehObjetoCartao(bruto) || !estados.includes(String(bruto.$ || ''))) return noteCore.newSuggestion();
+    if (!ehObjetoCartao(bruto) || !ESTADOS_NOTA.includes(String(bruto.$ || ''))) return noteCore.newSuggestion();
     return {$: String(bruto.$)};
   }
 
@@ -9080,10 +9081,19 @@ function criarMetodosCartaoAtividades(deps) {
     if (!['quiz', 'ask', 'note'].includes(bruto.kind)) return false;
     if (bruto.session !== sessao) return false;
     if (!Number.isFinite(bruto.createdAt) || bruto.createdAt <= 0) return false;
+    /* Espelho de `validNoteCard` (card-store.cjs da 1.5.3): título e
+       conteúdo não vazios dentro dos tetos do núcleo, estado cru conhecido
+       e, havendo `saved`, título/rel/path todos não vazios. Cartão fora da
+       forma é ignorado na leitura — o save então responde o mesmo erro de
+       "não existe nesta conversa" do host fiel. */
     if (bruto.kind === 'note') {
-      return typeof bruto.title === 'string' && bruto.title.length > 0
-        && typeof bruto.content === 'string' && bruto.content.length > 0
-        && bruto.content.length <= Number(nucleos.tutornotes.maxContent());
+      const textoValido = (v) => typeof v === 'string' && v.length > 0;
+      if (!textoValido(bruto.title) || bruto.title.length > Number(nucleos.tutornotes.maxTitle())) return false;
+      if (!textoValido(bruto.content) || bruto.content.length > Number(nucleos.tutornotes.maxContent())) return false;
+      if (!ehObjetoCartao(bruto.state) || !ESTADOS_NOTA.includes(String(bruto.state.$ || ''))) return false;
+      if (bruto.saved === undefined) return true;
+      return ehObjetoCartao(bruto.saved) && textoValido(bruto.saved.title)
+        && textoValido(bruto.saved.rel) && textoValido(bruto.saved.path);
     }
     if (bruto.kind === 'quiz') {
       return typeof bruto.question === 'string' && bruto.question.length > 0
@@ -9365,6 +9375,10 @@ function criarMetodosCartaoAtividades(deps) {
     cardDismiss,
     cardConclude,
     cardSaveNote,
+    /* O nome que o renderer chama (`chat.mjs` → `desk.noteCardSave`, como no
+       preload fiel `note-card-save`): sem este alias o clique "Guardar" caía
+       no stub do Proxy e resolvia `undefined` sem gravar (R11). */
+    noteCardSave: cardSaveNote,
     cardList,
   };
 
@@ -17955,6 +17969,25 @@ function obterPeca12() {
   return peca12;
 }
 
+/* Porta de `noteStem` (`course-notes.cjs` da 1.5.3): o nome de arquivo a
+   partir do título da nota — controles viram espaço, separadores e sinais
+   de caminho viram `-`, espaços colapsam, bordas de `.`/`-`/espaço saem e
+   nome reservado do Windows ganha `_`. O título cru NUNCA monta o `rel`:
+   "Derivadas: regra" grava em `Notas/Derivadas- regra.md`, como na fiel. */
+/** @param {string} titulo @param {number} maxTitulo @returns {string} */
+function stemNotaTitulo(titulo, maxTitulo) {
+  let texto = String(titulo ?? '').normalize('NFC')
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/[/\\:*?"<>|]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^[.\-\s]+/, '')
+    .replace(/[.\-\s]+$/, '');
+  if (/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(texto)) texto = `_${texto}`;
+  if (texto.length > maxTitulo) texto = texto.slice(0, maxTitulo).replace(/[.\-\s]+$/, '');
+  return texto;
+}
+
 function obterCartaoB7() {
   if (cartaoB7) return cartaoB7;
   const {nucleos, ajudantes} = nucleosB7();
@@ -17969,14 +18002,45 @@ function obterCartaoB7() {
       await coletarTextoTutor(texto);
       return {sent: true, streaming: false};
     },
+    /* Funil de gravação da nota do cartão (#139), espelho de
+       `services.noteSave` + `course-notes.saveNote` da fiel: conteúdo e
+       título revalidados aqui (os textos são os de `err.note.badContent`/
+       `badTitle`/`badRoot`/`noName` do catálogo pt-BR, os mesmos que o host
+       fiel entrega ao renderer), nome saneado pelo `stemNotaTitulo` e
+       colisão avançando `-2`, `-3`, … sem nunca sobrescrever. O Rust
+       (`criar_nota`) é só o I/O exclusivo: nome tomado volta `NOTA_EXISTE`
+       e só ele avança a tentativa. */
     gravarNotaCurso: async (titulo, conteudo) => {
-      let ultimoErro = null;
-      for (const sufixo of ['', ' 2', ' 3']) {
-        try {
-          return await invoke('casca_curso_notas_criar', {rel: `Notas/${titulo}${sufixo}.md`, conteudo});
-        } catch (erro) { ultimoErro = erro; }
+      const maxTitulo = Number(nucleos.tutornotes.maxTitle());
+      const maxConteudo = Number(nucleos.tutornotes.maxContent());
+      const texto = typeof conteudo === 'string' ? conteudo : '';
+      if (!texto.trim() || texto.length > maxConteudo) {
+        throw new Error(`Conteúdo de nota inválido: use texto de 1 a ${maxConteudo} caracteres.`);
       }
-      throw ultimoErro;
+      const tituloRuim = (/** @type {string} */ valor) => !valor || valor.length > maxTitulo
+        || valor.includes('..') || valor.includes('/') || valor.includes('\\')
+        || valor.includes('\n') || valor.includes('\r');
+      const erroTitulo = () => new Error(`Título de nota inválido: use um título sem \`..\`, sem barra e de até ${maxTitulo} caracteres.`);
+      const limpo = typeof titulo === 'string' ? titulo.trim() : '';
+      if (tituloRuim(limpo)) throw erroTitulo();
+      const stem = stemNotaTitulo(limpo, maxTitulo);
+      if (!stem || tituloRuim(stem)) throw erroTitulo();
+      for (let tentativa = 0; tentativa < 500; tentativa += 1) {
+        const rel = tentativa === 0 ? `Notas/${stem}.md` : `Notas/${stem}-${tentativa + 1}.md`;
+        try {
+          return await invoke('casca_curso_notas_criar', {rel, conteudo: texto});
+        } catch (erro) {
+          const mensagem = String(/** @type {any} */ (erro)?.message || erro);
+          if (mensagem.includes('NOTA_EXISTE')) continue;
+          if (mensagem.includes('NOTA_CONTEUDO')) {
+            throw new Error(`Conteúdo de nota inválido: use texto de 1 a ${maxConteudo} caracteres.`);
+          }
+          /* `NOTA_CAMINHO` e o resto, depois das recusas acima, são falha da
+             pasta da matéria no comando — o texto fiel desse caminho. */
+          throw new Error('A pasta da matéria não está disponível para guardar a nota.');
+        }
+      }
+      throw new Error('Já existem muitas notas com esse título; escolha outro.');
     },
     temaAtual: () => (typeof document !== 'undefined' ? document.documentElement?.dataset?.theme : '') || estadoEmMemoria.theme || 'system',
     /* DECISÃO B.11 nº 7 (fatia 12): o documento de peça sai do runtime de
@@ -18019,7 +18083,7 @@ const NOMES_ESTUDO_B7 = [
 ];
 const NOMES_CARTAO_B7 = [
   'activityList', 'activityRead', 'activityStateGet', 'activityStateSave', 'activityScope', 'activityColumn', 'activityPublishPreview',
-  'cardAnswer', 'cardDraft', 'cardDismiss', 'cardConclude', 'cardSaveNote', 'cardList',
+  'cardAnswer', 'cardDraft', 'cardDismiss', 'cardConclude', 'cardSaveNote', 'noteCardSave', 'cardList',
 ];
 
 const delegadosLivrosB7 = delegarB7(obterLivrosB7, NOMES_LIVROS_B7);

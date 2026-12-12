@@ -500,9 +500,10 @@ function criarMetodosCartaoAtividades(deps) {
     };
   }
 
+  const ESTADOS_NOTA = ['NoteStatus.Pending', 'NoteStatus.Saved', 'NoteStatus.Dismissed'];
+
   function normalizarEstadoNota(bruto) {
-    const estados = ['NoteStatus.Pending', 'NoteStatus.Saved', 'NoteStatus.Dismissed'];
-    if (!ehObjetoCartao(bruto) || !estados.includes(String(bruto.$ || ''))) return noteCore.newSuggestion();
+    if (!ehObjetoCartao(bruto) || !ESTADOS_NOTA.includes(String(bruto.$ || ''))) return noteCore.newSuggestion();
     return {$: String(bruto.$)};
   }
 
@@ -512,10 +513,19 @@ function criarMetodosCartaoAtividades(deps) {
     if (!['quiz', 'ask', 'note'].includes(bruto.kind)) return false;
     if (bruto.session !== sessao) return false;
     if (!Number.isFinite(bruto.createdAt) || bruto.createdAt <= 0) return false;
+    /* Espelho de `validNoteCard` (card-store.cjs da 1.5.3): título e
+       conteúdo não vazios dentro dos tetos do núcleo, estado cru conhecido
+       e, havendo `saved`, título/rel/path todos não vazios. Cartão fora da
+       forma é ignorado na leitura — o save então responde o mesmo erro de
+       "não existe nesta conversa" do host fiel. */
     if (bruto.kind === 'note') {
-      return typeof bruto.title === 'string' && bruto.title.length > 0
-        && typeof bruto.content === 'string' && bruto.content.length > 0
-        && bruto.content.length <= Number(nucleos.tutornotes.maxContent());
+      const textoValido = (v) => typeof v === 'string' && v.length > 0;
+      if (!textoValido(bruto.title) || bruto.title.length > Number(nucleos.tutornotes.maxTitle())) return false;
+      if (!textoValido(bruto.content) || bruto.content.length > Number(nucleos.tutornotes.maxContent())) return false;
+      if (!ehObjetoCartao(bruto.state) || !ESTADOS_NOTA.includes(String(bruto.state.$ || ''))) return false;
+      if (bruto.saved === undefined) return true;
+      return ehObjetoCartao(bruto.saved) && textoValido(bruto.saved.title)
+        && textoValido(bruto.saved.rel) && textoValido(bruto.saved.path);
     }
     if (bruto.kind === 'quiz') {
       return typeof bruto.question === 'string' && bruto.question.length > 0
@@ -797,6 +807,10 @@ function criarMetodosCartaoAtividades(deps) {
     cardDismiss,
     cardConclude,
     cardSaveNote,
+    /* O nome que o renderer chama (`chat.mjs` → `desk.noteCardSave`, como no
+       preload fiel `note-card-save`): sem este alias o clique "Guardar" caía
+       no stub do Proxy e resolvia `undefined` sem gravar (R11). */
+    noteCardSave: cardSaveNote,
     cardList,
   };
 

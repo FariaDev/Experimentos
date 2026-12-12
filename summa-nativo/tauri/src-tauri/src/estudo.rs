@@ -724,7 +724,9 @@ pub fn criar_nota(dir: &Path, rel: &str, conteudo: &str) -> Result<NotaCurso, St
         rel: rel.to_string(),
         title: nome.trim_end_matches(".md").to_string(),
         content: None,
-        path: None,
+        /* O `saveNote` fiel devolve o caminho absoluto e o cartão o persiste
+           em `saved.path` (exigido pela forma estrita de leitura). */
+        path: Some(caminho.to_string_lossy().into_owned()),
         display_path: None,
         mtime: mtime_ms(&meta),
         revision: Some(sha256_hex(conteudo.as_bytes())?),
@@ -1284,6 +1286,7 @@ mod testes {
         let dir = dir_teste("nota");
         let criada = criar_nota(&dir, "Notas/Aula 1.md", "# Aula 1\n\nTexto.\n").unwrap();
         assert_eq!(criada.title, "Aula 1");
+        assert!(criada.path.as_deref().unwrap_or("").ends_with("Notas/Aula 1.md"));
         let existe = criar_nota(&dir, "Notas/Aula 1.md", "# Outra\n").unwrap_err();
         assert!(existe.contains("NOTA_EXISTE"), "{existe}");
         let lida = ler_nota(&dir, "Notas/Aula 1.md").unwrap();

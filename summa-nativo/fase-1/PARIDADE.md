@@ -380,6 +380,14 @@ resto 58).
   (`tauri/RESULTADO-B11-R1.md`). Par de capturas do diálogo nos dois
   temas segue pendente — dono: fatia de capturas/sonda GUI da B.11;
   a marca `[x]` deste comportamento é do orquestrador no merge.
+- **Nota R11 (revisão geral B.11, sem caixa própria):** salvar cartão de
+  nota (`noteCardSave`, o "Guardar" da nota sugerida #139) resolvia
+  `undefined` no porte e não gravava em `Notas/`; corrigido expondo o nome
+  do renderer no shim sobre o funil fiel (sanificação do título, sufixo
+  `-2`…, erros do catálogo) e devolvendo `path` na criação Rust
+  (`tauri/RESULTADO-B11-R11.md`). Par de capturas do cartão nos dois temas
+  segue pendente — dono: fatia de capturas/sonda GUI da B.11; a marca
+  deste comportamento é do orquestrador no merge.
 
 ## Configuração, i18n, temas e atalhos (parte config)
 
