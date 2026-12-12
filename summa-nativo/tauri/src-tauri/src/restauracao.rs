@@ -1303,7 +1303,7 @@ fn aplicar_passos(
     let externos = lista_de(plano, "external");
     let mut avisos_config: Vec<String> = Vec::new();
     if restaurar_config && externos.iter().any(|e| e == "external/mesa-config.json") {
-        match restaurar_config_externa(runtime, staging, pre, diario, diario_arquivo, &grupos) {
+        match restaurar_config_externa(runtime, staging, pre, diario, diario_arquivo, &remapeadas) {
             Ok(_) => escritos.push("config.json".to_string()),
             Err(aviso) => avisos_config.push(aviso),
         }
@@ -1668,6 +1668,51 @@ mod testes_revisor_restauracao {
         let _ = fs::set_permissions(&runtime, fs::Permissions::from_mode(0o755));
         assert!(erro.starts_with("restauração falhou e foi revertida: "), "frase fiel: {erro}");
         assert!(erro.contains(" (rollback incompleto: "), "sufixo fiel de rollback incompleto: {erro}");
+        let _ = fs::remove_dir_all(&runtime);
+    }
+
+    #[test]
+    fn revisor_p2_config_externa_so_remapeia_grupos_decididos() {
+        // Fiel: `restore-config.cjs` remapeia na config EXTERNA só os grupos
+        // de `materialsRemapped` (decididos ou com arquivo mudado); um grupo
+        // não decidido (files=0, sem mudança) não toca a config externa.
+        let runtime = dir_temporario_revisor("p2-decided");
+        let plan_id = "plan-1700000000000-fed321";
+        gravar_texto(
+            &runtime.join("config.json"),
+            "{\"courses\":[{\"id\":\"c1\",\"name\":\"Um\",\"path\":\"/velho1/curso-c1\"},{\"id\":\"c2\",\"name\":\"Dois\",\"path\":\"/velho2/curso-c2\"}]}",
+        );
+        let staging = staging_dir(&runtime, plan_id);
+        gravar_texto(
+            &staging.join("external/mesa-config.json"),
+            "{\"courses\":[{\"id\":\"c1\",\"name\":\"Um\",\"path\":\"/velho1/curso-c1\"},{\"id\":\"c2\",\"name\":\"Dois\",\"path\":\"/velho2/curso-c2\"}]}",
+        );
+        let destino1 = runtime.join("courses/c1");
+        let destino2 = runtime.join("courses/c2");
+        fs::create_dir_all(&destino1).unwrap();
+        fs::create_dir_all(&destino2).unwrap();
+        let plano = json!({
+            "replaced": [], "created": [], "external": ["external/mesa-config.json"],
+            "materials": [
+                {"courseId": "c1", "name": "Um", "from": "/velho1", "to": destino1.to_string_lossy(), "files": 1, "stale": false},
+                {"courseId": "c2", "name": "Dois", "from": "/velho2", "to": destino2.to_string_lossy(), "files": 0, "stale": false},
+            ],
+        });
+        let saida = aplicar_passo_teste(&runtime, &plano, plan_id).unwrap();
+        let final_config = ler_json(&runtime.join("config.json"));
+        let caminho = |id: &str| {
+            final_config["courses"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|c| c["id"] == id)
+                .map(|c| c["path"].as_str().unwrap_or(""))
+                .unwrap_or("")
+                .to_string()
+        };
+        assert_eq!(caminho("c1"), destino1.to_string_lossy().as_ref(), "grupo decidido remapeia na config externa");
+        assert_eq!(caminho("c2"), "/velho2/curso-c2", "grupo não decidido NÃO remapeia na config externa: {final_config}");
+        assert_eq!(saida["materialsRemapped"].as_array().unwrap().len(), 1, "só o decidido entra em materialsRemapped");
         let _ = fs::remove_dir_all(&runtime);
     }
 }
