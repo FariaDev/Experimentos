@@ -1630,6 +1630,7 @@ mod test_costuras_inertes {
             "leitor-sel",
             "acess16",
             "exportpend",
+            "openimagepar",
         ] {
             assert_eq!(lado_prova_de(Some(modo.to_string())), modo);
         }

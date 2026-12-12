@@ -227,6 +227,16 @@ test('openImage fiado no shim-boot: SVG e ausente recusam com texto localizado (
   assert.deepEqual(fakeBoot.aberturas, []);
 });
 
+test('sonda openimagepar: Rust aceita o modo, shim despacha e o artefato carrega a sonda (par visual B.11)', () => {
+  const janelaRs = fs.readFileSync(new URL('../src-tauri/src/janela.rs', import.meta.url), 'utf8');
+  assert.match(janelaRs, /\| "openimagepar"\)/, 'lado_prova_de aceita openimagepar');
+  const shim = fs.readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
+  assert.match(shim, /modo === 'openimagepar'/, 'o dispatch chama a sonda');
+  assert.match(shim, /sondarProvaOpenImagePar/, 'a sonda chama desk.openImage sob guarda');
+  const cascaHtml = fs.readFileSync(new URL('../casca.html', import.meta.url), 'utf8');
+  assert.match(cascaHtml, /sondaOpenImagePar/, 'bloco embutido carrega a sonda');
+});
+
 test('openImage: fixture encerrada limpa a raiz isolada', () => {
   fs.rmSync(RAIZ, {recursive: true, force: true});
   assert.equal(fs.existsSync(RAIZ), false);
