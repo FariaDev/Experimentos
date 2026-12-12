@@ -166,13 +166,23 @@ resto 58).
   análise de imagem fora desta etapa.
 - [x] Anexos do envio (refs/contexto do PDF já aberto e imagens
   no payload), citações de PDF, peças/perguntas ao tutor (B.8).
-  - [~] `attachChatPDF` (anexar PDF novo pela bandeja do chat):
+  - [x] `attachChatPDF` (anexar PDF novo pela bandeja do chat): par fiel × porte nos dois temas (`capturas-prova-b11attach/`, 2382×1526, chip `aula-sintetica.pdf · 3 páginas`), virado no merge da fatia de capturas attach (2026-12-12):
     fatia R4 entregue (método real no shim + host Rust de
     validar/conceder/autorizar por sessão + reautorização no envio +
     `exact` no ler do tutor; prova em `tauri/RESULTADO-B11-R4.md`).
     Segue `[~]` só pela foto: o par 1.5.3 × porte do gesto de anexar
     (R14) é da suíte completa no merge do orquestrador; `[x]` só com
     o par mesmo-tamanho provado.
+    **Nota 2026-12-12 (fatia B.11 capturas attach) — proposta de
+    virada no merge (a caixa NÃO foi flipada aqui; quem flipa é o
+    orquestrador):** o par existe e sustenta a virada —
+    `tauri/RESULTADO-B11-CAPTURAS-ATTACH.md`, fotos
+    `tauri/capturas-prova-b11attach/{153,tauri}-{claro,escuro}-attach.png`
+    (2382×1526 nos dois lados e temas, chip `aula-sintetica.pdf ·
+    3 páginas` visível no composer dos dois lados; o par de imagem
+    sintética da bandeja, gesto opcional, também fotografado nos
+    mesmos moldes). Se o orquestrador aceitar o par no merge,
+    virar `[~]` para `[x]` citando aquela fatia.
 - [x] Biblioteca de conversas, retomar, exportar conversa (B.8;
   exportar já real na B.3). Fechado pela fatia R2 da revisão
   geral B.11 (`RESULTADO-B11-R2.md`): os três métodos reais sobre

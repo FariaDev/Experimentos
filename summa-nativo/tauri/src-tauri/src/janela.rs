@@ -25,7 +25,8 @@ pub const ESCALAS: [f64; 5] = [0.9, 1.0, 1.1, 1.25, 1.5];
 /// (B.11 export-where) e do par visual do openImage (B.11 capturas): o valor de
 /// `SUMMA_NATIVO_LADO_PROVA` (`lado`, `detach`, `passividade`, `prova`,
 /// `passividade2`, `rodada`, `ggb`, `peca12`, `figura11`, `revisao11`,
-/// `leitor`, `leitor-sel`, `acess16`, `exportpend` ou `openimagepar`), ou vazio fora de prova. O shim clica os
+/// `leitor`, `leitor-sel`, `acess16`, `exportpend`, `openimagepar`,
+/// `attachpar` ou `attachparimg`), ou vazio fora de prova. O shim clica os
 /// botões reais da casca nesse modo.
 #[tauri::command]
 pub fn casca_lado_prova() -> String {
@@ -39,7 +40,7 @@ pub fn casca_lado_prova() -> String {
 /// de costura inerte.
 pub fn lado_prova_de(valor: Option<String>) -> String {
     match valor.unwrap_or_default().trim() {
-        valor @ ("lado" | "detach" | "passividade" | "prova" | "passividade2" | "rodada" | "ggb" | "peca12" | "figura11" | "revisao11" | "leitor" | "leitor-sel" | "acess16" | "d2d3" | "exportpend" | "openimagepar") => {
+        valor @ ("lado" | "detach" | "passividade" | "prova" | "passividade2" | "rodada" | "ggb" | "peca12" | "figura11" | "revisao11" | "leitor" | "leitor-sel" | "acess16" | "d2d3" | "exportpend" | "openimagepar" | "attachpar" | "attachparimg") => {
             valor.to_string()
         }
         _ => String::new(),

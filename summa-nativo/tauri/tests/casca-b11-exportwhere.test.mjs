@@ -62,7 +62,7 @@ test('revisão limpa: item único vencendo no futuro, id do núcleo gerado', () 
 
 test('a sonda exportpend está na allowlist Rust e no artefato da casca', () => {
   const janelaRs = fs.readFileSync(new URL('../src-tauri/src/janela.rs', import.meta.url), 'utf8');
-  assert.match(janelaRs, /\| "exportpend"( \| "openimagepar")?\)/, 'lado_prova_de aceita exportpend');
+  assert.match(janelaRs, /\| "exportpend"( \| "openimagepar")?( \| "attachpar")?( \| "attachparimg")?\)/, 'lado_prova_de aceita exportpend');
   const cascaHtml = fs.readFileSync(new URL('../casca.html', import.meta.url), 'utf8');
   assert.match(cascaHtml, /sondaExportPend/, 'bloco embutido carrega a sonda de exportar');
   assert.match(cascaHtml, /guarda sintetica visivel=/, 'sonda guarda a matéria sintética antes de clicar');
