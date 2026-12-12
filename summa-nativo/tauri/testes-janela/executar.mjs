@@ -13,9 +13,12 @@ import {homedir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from '../scripts/isolamento-captura.mjs';
+
 const DIR_TESTES = dirname(fileURLToPath(import.meta.url));
 const DIR_TAURI = resolve(DIR_TESTES, '..');
 const SAIDA = process.env.SUMMA_TESTE_SAIDA ?? join(DIR_TESTES, 'saida');
+const iso = criarBaseIsolada('testes-janela');
 const BIN = process.env.SUMMA_TESTE_BIN ??
   join(homedir(), 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa Nativo Tauri.app/Contents/MacOS/summa-nativo-tauri');
 const PDF = process.env.SUMMA_TESTE_PDF ?? '/tmp/summa-nativo-1000.pdf';
@@ -59,6 +62,7 @@ function semearCascaJanela(dir, temaEnv) {
     chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3',
     bounds: {x: 69, y: 49, width: 1191, height: 763},
   })}\n`);
+  conferirSementeSintetica(dir, 'Cálculo ILucas');
 }
 
 class FalhaCaso extends Error {}
@@ -115,7 +119,7 @@ class SessaoApp {
     if (envExtra.SUMMA_NATIVO_CASCA_DIR) {
       semearCascaJanela(envExtra.SUMMA_NATIVO_CASCA_DIR, envExtra.SUMMA_NATIVO_TEMA ?? '');
     }
-    const env = {...process.env, SUMMA_NATIVO_MEDIR: '1', SUMMA_NATIVO_DEBUG: '1', ...envExtra};
+    const env = ambienteIsolado(iso, {SUMMA_NATIVO_MEDIR: '1', SUMMA_NATIVO_DEBUG: '1', ...envExtra});
     this.filho = spawn(BIN, args, {env, detached: true, stdio: ['ignore', 'pipe', 'pipe']});
     this.pid = this.filho.pid;
     this.filho.stdout.setEncoding('utf8');

@@ -13,6 +13,7 @@ import {createRequire} from 'node:module';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
@@ -23,6 +24,7 @@ const ORIGEM_DESK = '/tmp/summa-nativo-ref/desk';
 const FONTE = path.join(BASE_PROVA, 'ref153');
 const BASE = path.join(BASE_PROVA, `153-${tema}`);
 const RUNTIME = path.join(BASE, 'runtime');
+const iso = criarBaseIsolada('capturar-153-b11r2');
 const HOME_ISO = path.join(BASE, 'home');
 const CAPTURAS = path.join(RAIZ_PORT, 'capturas-prova-b11r2');
 const PORTA = 9370 + (tema === 'escuro' ? 4 : 0);
@@ -165,17 +167,15 @@ await prepararFonte();
 mkdirSync(BASE, {recursive: true});
 mkdirSync(CAPTURAS, {recursive: true});
 semearRuntime();
-const ambiente153 = {...process.env, HOME: HOME_ISO, TMPDIR: path.join(BASE, 'tmp')};
-delete ambiente153.ELECTRON_RUN_AS_NODE;
+const ambiente153 = ambienteIsolado(iso, {});
 mkdirSync(path.join(BASE, 'tmp'), {recursive: true});
 const filho = spawn(BIN_ELECTRON, [
-  FONTE, `--remote-debugging-port=${PORTA}`, '--no-sandbox', '--lang=pt-BR',
+  FONTE, ...argumentosElectronIsolados(iso), `--remote-debugging-port=${PORTA}`, '--no-sandbox', '--lang=pt-BR',
 ], {
-  env: {
-    ...ambiente153,
+  env: ambienteIsolado(iso, {
     LEARNING_DESK_DIR: FONTE, LEARNING_DESK_RUNTIME: RUNTIME,
     LEARNING_DESK_OPENCODE: ambiente_fake_path(),
-  },
+  }),
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 const log = [];
@@ -205,6 +205,7 @@ try {
     })()`) === true;
     if (!mesaPronta) await esperar(500);
   }
+  exigirMateriaSintetica(String(await avaliar(ws, 890, `document.body ? document.body.textContent : ''`).catch(() => '') ?? ''), 'Estudo (B.1)');
   console.log(`mesa pronta: ${mesaPronta ? 'sim' : 'NÃO (timeout)'}`);
   if (!mesaPronta) throw new Error('a mesa da 1.5.3 não ficou pronta');
   await esperar(2500);

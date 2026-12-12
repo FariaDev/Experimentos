@@ -14,6 +14,7 @@ import {createRequire} from 'node:module';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 /** O caminho do fake do OpenCode do repositório (nada de cache alheio). */
 function ambiente_fake_path() {
@@ -30,6 +31,7 @@ const FONTE = path.join(BASE_PROVA, 'ref153');
 const PACK938 = path.join(BASE_PROVA, 'pack938');
 const BASE = path.join(BASE_PROVA, `153-${tema}`);
 const RUNTIME = path.join(BASE, 'runtime');
+const iso = criarBaseIsolada('capturar-153-fatia-janela');
 const HOME_ISO = path.join(BASE, 'home');
 const CAPTURAS = path.join(RAIZ_PORT, 'capturas-prova-janela');
 const PORTA = 9333 + (tema === 'escuro' ? 7 : 3);
@@ -166,19 +168,17 @@ semearRuntime();
 const fakeLog = path.join(BASE, `fake153-ggb14-${tema}.log`);
 /* ELECTRON_RUN_AS_NODE=1 vem do ambiente do harness e faria o
    Electron rodar como node puro (o `protocol` fiel some): fora do filho. */
-const ambiente153 = {...process.env, HOME: HOME_ISO, TMPDIR: path.join(BASE, 'tmp')};
-delete ambiente153.ELECTRON_RUN_AS_NODE;
+const ambiente153 = ambienteIsolado(iso, {});
 const filho = spawn(process.execPath, [
-  path.join(FONTE, 'node_modules/electron/cli.js'), FONTE,
+  path.join(FONTE, 'node_modules/electron/cli.js'), FONTE, ...argumentosElectronIsolados(iso),
   `--remote-debugging-port=${PORTA}`, '--no-sandbox', '--lang=pt-BR',
 ], {
-  env: {
-    ...ambiente153,
+  env: ambienteIsolado(iso, {
     LEARNING_DESK_DIR: FONTE, LEARNING_DESK_RUNTIME: RUNTIME,
     LEARNING_DESK_OPENCODE: ambiente_fake_path(),
     SUMMA_CASCA_LOG: path.join(RUNTIME, 'desk.log'),
     FAKE_OPENCODE_LOG: fakeLog,
-  },
+  }),
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 const log = [];
@@ -327,6 +327,12 @@ try {
   const principal = await abrirAlvo('index.html');
   console.log(`alvo principal: ${principal.url}`);
   await cdp(principal.ws, 800, 'Runtime.enable');
+  for (let volta = 0; volta < 120; volta++) {
+    const achou = await avaliar(principal.ws, 890, `document.body && document.body.textContent.includes('Cálculo ILucas')`).catch(() => false);
+    if (achou) break;
+    await esperar(500);
+  }
+  exigirMateriaSintetica(String(await avaliar(principal.ws, 891, `document.body ? document.body.textContent : ''`).catch(() => '') ?? ''), 'Cálculo ILucas');
   // Aba GeoGebra por clique real; o applet offline carrega de mesa-ggb://.
   // O clique por coordenadas pode cair sob o banner de update que a
   // 1.5.3 isolada mostra no boot (medido): se a view não abrir em 8s,

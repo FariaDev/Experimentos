@@ -20,6 +20,7 @@ import {homedir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {ErroNomeadoCaptura, VIEWPORT_PADRAO, dimensoesPng} from './captura-cdp.mjs';
+import {ambienteIsolado, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const USO_WEBDRIVER = 'uso: capturar-tauri-webdriver.mjs --binario <app> --saida PNG '
   + '[--largura N --altura N --porta 4444 --driver <tauri-driver>]';
@@ -122,7 +123,9 @@ async function principal(argv) {
     console.error('AVISO: WebKitWebDriver não está no PATH; o tauri-driver do Linux precisa dele para dirigir o WebKitGTK');
   }
   const driver = localizarTauriDriver(argumentos.driver);
+  const iso = criarBaseIsolada('capturar-tauri-webdriver');
   const filho = spawn(driver, ['--port', String(argumentos.porta)], {
+    env: ambienteIsolado(iso, {}),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let saidaDriver = '';

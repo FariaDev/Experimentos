@@ -13,6 +13,7 @@ import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
@@ -81,6 +82,7 @@ mkdirSync(BASE, {recursive: true});
 mkdirSync(CAPTURAS, {recursive: true});
 
 const runtime = path.join(BASE, 'casca');
+const iso = criarBaseIsolada('provar-tauri-b11f16');
 rmSync(runtime, {recursive: true, force: true});
 mkdirSync(path.join(runtime, 'estudo'), {recursive: true});
 const PASTA_CURSO = path.join(runtime, 'curso-b1');
@@ -105,17 +107,15 @@ const homeIso = path.join(BASE, 'home');
 rmSync(homeIso, {recursive: true, force: true});
 mkdirSync(homeIso, {recursive: true});
 mkdirSync(path.join(BASE, 'tmp'), {recursive: true});
-const ambiente = {
-  ...process.env,
-  HOME: homeIso,
-  TMPDIR: path.join(BASE, 'tmp'),
+const ambiente = ambienteIsolado(iso, {
   SUMMA_NATIVO_CASCA: '1',
   SUMMA_NATIVO_CASCA_DIR: runtime,
   SUMMA_NATIVO_TEMA: tema,
   SUMMA_NATIVO_TUTOR_FAKE: '1',
   SUMMA_NATIVO_LADO_PROVA: 'acess16',
   SUMMA_NATIVO_FAKE_OPENCODE: ambiente_fake_path(),
-};
+});
+conferirSementeSintetica(runtime, 'Cálculo ILucas');
 const filho = spawn(BIN, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 const log = [];
 filho.stderr.on('data', (pedaco) => log.push(String(pedaco)));

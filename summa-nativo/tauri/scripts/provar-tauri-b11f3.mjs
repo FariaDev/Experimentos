@@ -12,6 +12,7 @@ import {fileURLToPath} from 'node:url';
 
 import {gerarPdfSintetico} from './gerar-pdf-sintetico.mjs';
 import {escreverSementeRevisao, sementeRevisao} from './semente-b11f3.mjs';
+import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
 const cenario = process.argv[2];
@@ -75,23 +76,22 @@ writeFileSync(PDF_IMPORTAR, gerarPdfSintetico());
 
 const semente = sementeRevisao();
 const runtime = path.join(BASE, `casca-${tema}`);
+const iso = criarBaseIsolada('provar-tauri-b11f3');
 rmSync(runtime, {recursive: true, force: true});
 cpSync(VIRGEM, runtime, {recursive: true});
 escreverSementeRevisao(path.join(runtime, 'estudo'), semente);
 console.log(`semente B7a: hoje=${semente.hoje} vencendoHoje=${semente.vencendoHoje}`);
 
 const homeIso = path.join(BASE, `home-${tema}`);
-const ambiente = {
-  ...process.env,
-  HOME: homeIso,
-  TMPDIR: path.join(BASE, `tmp-${tema}`),
+const ambiente = ambienteIsolado(iso, {
   SUMMA_NATIVO_CASCA: '1',
   SUMMA_NATIVO_CASCA_DIR: runtime,
   SUMMA_NATIVO_TEMA: tema,
   SUMMA_NATIVO_CASCA_PDF: PDF_IMPORTAR,
-};
+});
 mkdirSync(homeIso, {recursive: true});
 mkdirSync(ambiente.TMPDIR, {recursive: true});
+conferirSementeSintetica(path.join(runtime, 'estudo'), 'O que o teorema garante?');
 const filho = spawn(BIN, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 const log = [];
 filho.stderr.on('data', (pedaco) => log.push(String(pedaco)));

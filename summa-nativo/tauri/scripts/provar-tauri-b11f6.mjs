@@ -10,6 +10,7 @@ import {execFileSync, spawn} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import url from 'node:url';
+import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const RAIZ_PORT = path.dirname(path.dirname(url.fileURLToPath(import.meta.url)));
 const BASE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b11f6-prova');
@@ -20,6 +21,7 @@ if (!['claro', 'escuro'].includes(tema)) {
   process.exit(2);
 }
 const C = path.join(BASE, `runtime-${tema}`);
+const iso = criarBaseIsolada('provar-tauri-b11f6');
 const HOME_ISO = path.join(BASE, `home-${tema}`);
 const SAIDA = path.join(BASE, `saida-${tema}`);
 const LOG = path.join(BASE, `log-${tema}.txt`);
@@ -109,9 +111,7 @@ async function main() {
   const binario = APP_PRONTA ? path.join(APP_PRONTA, 'Contents/MacOS/summa-nativo-tauri') : BINARIO;
   if (!fs.existsSync(binario)) throw new Error(`binário do porte não achado: ${binario}`);
   const porta = 20000 + (process.pid % 20000);
-  const env = {
-    ...process.env,
-    HOME: HOME_ISO,
+  const env = ambienteIsolado(iso, {
     SUMMA_NATIVO_RUNTIME: C,
     SUMMA_NATIVO_CASCA: '1',
     SUMMA_NATIVO_CASCA_DIR: C,
@@ -121,9 +121,10 @@ async function main() {
     SUMMA_NATIVO_PORTA_TUTOR: String(porta),
     SUMMA_NATIVO_LADO_PROVA: 'prova',
     SUMMA_NATIVO_TEMA: tema,
-  };
+  });
   registrar(`porte b11f6: tema=${tema} binário=${binario} runtime=${C} portaTutor=${porta}`);
-  const filho = spawn(binario, [], {env, stdio: ['ignore', 'pipe', 'pipe']});
+  conferirSementeSintetica(C, 'Estudo (B.1)');
+const filho = spawn(binario, [], {env, stdio: ['ignore', 'pipe', 'pipe']});
   let saidaProcesso = '';
   filho.stdout.on('data', (/** @type {Buffer} */ d) => { saidaProcesso += d.toString(); });
   filho.stderr.on('data', (/** @type {Buffer} */ d) => { saidaProcesso += d.toString(); });

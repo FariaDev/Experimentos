@@ -11,6 +11,7 @@ import {spawn, execFile} from 'node:child_process';
 import {mkdirSync, existsSync, cpSync, rmSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const cenario = process.argv[2] || 'explorar';
 const tema = process.argv[3] === 'escuro' ? 'escuro' : 'claro';
@@ -18,6 +19,7 @@ const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 const BASE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b8-prova');
 const BINARIO = path.join(BASE, 'SummaTauriB8.app/Contents/MacOS/summa-nativo-tauri');
 const SAIDA = BASE;
+const iso = criarBaseIsolada('provar-tauri-b8');
 const SEED_ORIGEM = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b7-prova/virgem');
 const DIR_SEED = path.join(BASE, 'semente');
 const DIR_VIRGEM = path.join(BASE, 'virgem-b8');
@@ -84,8 +86,9 @@ function esperar(ms) {
  */
 async function subir(extras) {
   const dir = extras.SUMMA_NATIVO_CASCA_DIR || DIR_SEED;
-  const filho = spawn(BINARIO, [], {
-    env: {...process.env, SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: dir, ...extras},
+  if (!extras.SUMMA_NATIVO_CASCA_VIRGEM) conferirSementeSintetica(dir, 'Estudo (B.1)');
+const filho = spawn(BINARIO, [], {
+    env: ambienteIsolado(iso, {SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: dir, ...extras}),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let saida = '';

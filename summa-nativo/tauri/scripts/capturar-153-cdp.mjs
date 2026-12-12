@@ -12,13 +12,13 @@
    normais funcionam nos dois shells. */
 
 import {existsSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
-import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {
   ErroNomeadoCaptura, ambienteIsoladoCaptura, analisarArgumentosCaptura,
   caminhoBinarioElectron, capturarViaCdp, dimensoesPng,
 } from './captura-cdp.mjs';
+import {argumentosElectronIsolados, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const RAIZ_PORT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const FAKE_OPENCODE = process.env.SUMMA_NATIVO_FAKE_OPENCODE
@@ -77,7 +77,8 @@ async function principal(argv) {
     throw new ErroNomeadoCaptura('ERRO_ELECTRON_AUSENTE',
       `${binario}; esperado Electron instalado na cópia isolada (preparar-fiel-cdp.mjs)`);
   }
-  const base = argumentos.base || path.join(tmpdir(), 'summa-captura-cdp');
+  const iso = criarBaseIsolada('capturar-153-cdp', argumentos.base || null);
+  const base = iso.base;
   const runtime = path.join(base, `runtime-${argumentos.tema}`);
   rmSync(runtime, {recursive: true, force: true});
   for (const sub of ['home', 'tmp', 'roaming', 'local']) {
@@ -100,7 +101,7 @@ async function principal(argv) {
   const png = await capturarViaCdp({
     binario,
     argsApp: [
-      desk, '--lang=pt-BR', '--remote-debugging-port=0',
+      desk, ...argumentosElectronIsolados(iso), '--lang=pt-BR', '--remote-debugging-port=0',
       '--noerrdialogs', '--disable-gpu-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader',
     ],
     cwd: desk,
@@ -113,6 +114,7 @@ async function principal(argv) {
       return 'clicou Entendi';
     })()`,
     viewport: {largura: argumentos.largura, altura: argumentos.altura, dsf: argumentos.dsf},
+    marcadorSintetico: 'Cálculo ILucas',
   });
   const dimensoes = dimensoesPng(png);
   if (!dimensoes) {

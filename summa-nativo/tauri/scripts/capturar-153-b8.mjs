@@ -13,6 +13,7 @@ import {existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:f
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ_PORT = path.dirname(RAIZ_SCRIPTS);
@@ -28,6 +29,7 @@ if (!existsSync(BINARIO)) throw new Error(`cópia isolada ausente: ${BINARIO} (d
 if (!existsSync(FAKE)) throw new Error(`fake OpenCode ausente: ${FAKE}`);
 
 const RUNTIME = path.join(BASE, `runtime153-b8-${tema}-${cenario}`);
+const iso = criarBaseIsolada('capturar-153-b8');
 const HOME_ISO = path.join(BASE, `home153-b8-${tema}-${cenario}`);
 const TMP_ISO = path.join(BASE, `tmp153-b8-${tema}-${cenario}`);
 const LOG_FAKE = path.join(BASE, `fake153-b8-${tema}-${cenario}.log`);
@@ -180,22 +182,19 @@ class ClienteCdp {
 }
 
 const porta = 19400 + Math.floor(Math.random() * 400);
-const env = {
-  ...process.env,
-  HOME: HOME_ISO,
-  TMPDIR: TMP_ISO,
+const env = ambienteIsolado(iso, {
   LEARNING_DESK_RUNTIME: RUNTIME,
   LEARNING_DESK_OPENCODE: FAKE,
   LEARNING_DESK_OPENCODE_BASE: 'http://127.0.0.1:9',
   FAKE_OPENCODE_LOG: LOG_FAKE,
   SUMMA_NATIVO_TEMA: tema,
-};
+});
 delete env.ELECTRON_RUN_AS_NODE;
 if (cenario === 'permissao') env.FAKE_OPENCODE_ASK = '1';
 
 const filho = spawn(BINARIO, [
   `--remote-debugging-port=${porta}`,
-  `--user-data-dir=${path.join(HOME_ISO, 'userdata')}`,
+  ...argumentosElectronIsolados(iso),
   '.',
 ], {cwd: path.join(APP, 'Contents/Resources/app'), env, stdio: ['ignore', 'pipe', 'pipe']});
 const linhas = [];
@@ -238,6 +237,8 @@ const destino = (nome) => path.join(BASE, nome);
  */
 async function enviarPrompt(texto) {
   // espera o tutor conectar (chip pronto), como na B.3
+    await cdp.esperar('matéria sintética da semente', `document.body && document.body.textContent.includes('Estudo (B.8)')`, 45000).catch(() => null);
+  exigirMateriaSintetica(String(await cdp.avaliar(`document.body ? document.body.textContent : ''`).catch(() => '') ?? ''), 'Estudo (B.8)');
   await cdp.esperar('tutor conectado',
     `(() => { const t = document.body ? document.body.innerText : ''; return !t.includes('não atendeu') && (t.includes('DeepSeek') || t.includes('Pergunte aqui') || document.getElementById('composer-field') && !document.getElementById('composer-field').disabled); })()`,
     45000);

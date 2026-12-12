@@ -13,6 +13,8 @@
 import {spawn, spawnSync} from 'node:child_process';
 import {join} from 'node:path';
 
+import {ErroIsolamentoCaptura, ambienteIsolado, exigirMateriaSintetica} from './isolamento-captura.mjs';
+
 /** @typedef {{largura: number, altura: number, dsf: number}} ViewportCaptura */
 /** @typedef {{tema: string, desk: string|null, saida: string|null, largura: number, altura: number, dsf: number, base: string|null}} ArgumentosCaptura */
 
@@ -54,23 +56,19 @@ export function caminhoBinarioElectron(dirDesk, plataforma = process.platform) {
  * @returns {Record<string, string>}
  */
 export function ambienteIsoladoCaptura(base, plataforma = process.platform, ambienteBase = process.env) {
-  /** @type {Record<string, string>} */
-  const ambiente = {};
-  for (const [chave, valor] of Object.entries(ambienteBase)) {
-    if (valor !== undefined && chave !== 'ELECTRON_RUN_AS_NODE') ambiente[chave] = valor;
-  }
-  const casa = join(base, 'home');
-  const temporario = join(base, 'tmp');
-  ambiente.HOME = casa;
-  ambiente.TMPDIR = temporario;
-  ambiente.TEMP = temporario;
-  ambiente.TMP = temporario;
-  if (plataforma === 'win32') {
-    ambiente.APPDATA = join(base, 'roaming');
-    ambiente.LOCALAPPDATA = join(base, 'local');
-    ambiente.USERPROFILE = casa;
-  }
-  return ambiente;
+  /* Delega ao módulo de isolamento (mesmos caminhos de antes; a
+     versão compartilhada só acrescenta XDG/pastas do porte). */
+  return ambienteIsolado(
+    {
+      base,
+      userDataDir: join(base, 'user-data'),
+      homeIso: join(base, 'home'),
+      tmpDir: join(base, 'tmp'),
+      runtimeDir: join(base, 'runtime'),
+    },
+    {},
+    {plataforma, ambienteBase},
+  );
 }
 
 /**
@@ -249,10 +247,16 @@ export async function derrubarArvore(filho, plataforma = process.platform) {
  * @param {{binario: string, argsApp: string[], cwd: string,
  *          ambiente: Record<string, string>, condicaoBoot: string,
  *          expressaoCliqueBoot?: string, viewport: ViewportCaptura,
- *          timeoutBootMs?: number}} opcoes
+ *          marcadorSintetico?: string, timeoutBootMs?: number}} opcoes
  * @returns {Promise<Buffer>}
  */
 export async function capturarViaCdp(opcoes) {
+  /* Guarda dura (incidente de 12/12): sem --user-data-dir temporário
+     o Electron pode ler o userData real — aborta antes do spawn. */
+  if (!(opcoes.argsApp ?? []).some((arg) => String(arg).startsWith('--user-data-dir='))) {
+    throw new ErroIsolamentoCaptura('ERRO_ISOLAMENTO',
+      `argsApp=${JSON.stringify(opcoes.argsApp ?? [])}; esperado --user-data-dir temporário de argumentosElectronIsolados(criarBaseIsolada(...))`);
+  }
   const filho = spawn(opcoes.binario, opcoes.argsApp, {
     cwd: opcoes.cwd, env: opcoes.ambiente, detached: process.platform !== 'win32',
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -301,6 +305,13 @@ export async function capturarViaCdp(opcoes) {
       const clique = await cdp.avaliar(opcoes.expressaoCliqueBoot).catch((erro) => `erro: ${erro.message}`);
       console.log(`clique de boot: ${clique}`);
       await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    if (opcoes.marcadorSintetico) {
+      await cdp.esperar('matéria sintética da semente',
+        `document.body && document.body.textContent.includes(${JSON.stringify(opcoes.marcadorSintetico)})`, 45000)
+        .catch(() => null);
+      const textoDom = await cdp.avaliar(`document.body ? document.body.textContent : ''`).catch(() => '');
+      exigirMateriaSintetica(String(textoDom ?? ''), opcoes.marcadorSintetico);
     }
     return await cdp.capturarViewport(opcoes.viewport);
   } finally {

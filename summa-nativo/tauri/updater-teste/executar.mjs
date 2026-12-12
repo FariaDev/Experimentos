@@ -17,11 +17,14 @@ import {homedir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+import {ambienteIsolado, criarBaseIsolada} from '../scripts/isolamento-captura.mjs';
+
 const DIR_TESTE = dirname(fileURLToPath(import.meta.url));
 const PORTA = Number(process.env.SUMMA_ATUALIZADOR_PORTA ?? 18765);
 const WORK = process.env.SUMMA_ATUALIZADOR_WORK ??
   join(homedir(), 'Library/Caches/summa-nativo/atualizador-teste-work');
 const SAIDA = join(DIR_TESTE, 'saida');
+const iso = criarBaseIsolada('updater-teste');
 const APP_010 = join(WORK, 'pacote-0.1.0.app');
 const TAR_011 = join(WORK, 'pacote-0.1.1.app.tar.gz');
 const SIG_011 = join(WORK, 'pacote-0.1.1.app.tar.gz.sig');
@@ -124,13 +127,12 @@ class SessaoAtualizador {
     this.stderrBruto = '';
     this.morto = false;
 
-    const env = {
-      ...process.env,
+    const env = ambienteIsolado(iso, {
       SUMMA_NATIVO_MEDIR: '1',
       SUMMA_NATIVO_DEBUG: '1',
       SUMMA_NATIVO_ATUALIZADOR: '1',
       SUMMA_NATIVO_ATUALIZAR_INSTALAR: instalar ? '1' : '0',
-    };
+    });
     this.filho = spawn(binario, [], {env, detached: true, stdio: ['ignore', 'pipe', 'pipe']});
     this.pidInicial = this.filho.pid;
     this.filho.stdout.setEncoding('utf8');

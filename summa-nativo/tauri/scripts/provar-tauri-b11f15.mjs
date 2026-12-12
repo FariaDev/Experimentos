@@ -15,6 +15,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfComOutline} from './gerar-pdf-outline-b11f15.mjs';
+import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
@@ -80,6 +81,7 @@ mkdirSync(CAPTURAS, {recursive: true});
 writeFileSync(PDF_OUTLINE, gerarPdfComOutline());
 
 const runtime = path.join(BASE, 'casca');
+const iso = criarBaseIsolada('provar-tauri-b11f15');
 rmSync(runtime, {recursive: true, force: true});
 mkdirSync(path.join(runtime, 'estudo'), {recursive: true});
 const PASTA_CURSO = path.join(runtime, 'curso-b1');
@@ -113,10 +115,7 @@ writeFileSync(path.join(runtime, 'janela-limites.json'), `${JSON.stringify({x: N
 const homeIso = path.join(BASE, 'home');
 rmSync(homeIso, {recursive: true, force: true});
 mkdirSync(homeIso, {recursive: true});
-const ambiente = {
-  ...process.env,
-  HOME: homeIso,
-  TMPDIR: path.join(BASE, 'tmp'),
+const ambiente = ambienteIsolado(iso, {
   SUMMA_NATIVO_CASCA: '1',
   SUMMA_NATIVO_CASCA_DIR: runtime,
   SUMMA_NATIVO_TEMA: tema,
@@ -125,8 +124,9 @@ const ambiente = {
   SUMMA_NATIVO_CASCA_PDF: PDF_OUTLINE,
   SUMMA_NATIVO_FAKE_OPENCODE: ambiente_fake_path(),
   FAKE_OPENCODE_LOG: path.join(runtime, 'fake-serve.jsonl'),
-};
+});
 mkdirSync(ambiente.TMPDIR, {recursive: true});
+conferirSementeSintetica(runtime, 'Cálculo ILucas');
 const filho = spawn(BIN, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 const log = [];
 filho.stderr.on('data', (pedaco) => log.push(String(pedaco)));

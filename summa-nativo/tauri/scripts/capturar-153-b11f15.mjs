@@ -13,6 +13,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfComOutline} from './gerar-pdf-outline-b11f15.mjs';
+import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
@@ -23,6 +24,7 @@ const BASE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/b11f
 const REF_DESK = path.join(BASE, 'ref153');
 const APP_ROOT = path.join(BASE_PROVA, `ref153app-${tema}`);
 const RUNTIME = path.join(APP_ROOT, 'runtime');
+const iso = criarBaseIsolada('capturar-153-b11f15');
 const CAPTURAS = path.join(RAIZ_PORT, 'capturas-prova-b11f15');
 const PORT_DEBUG = 9345;
 const TECLA_IGUAL = '24';
@@ -95,9 +97,7 @@ writeFileSync(path.join(RUNTIME, 'estado.json'), `${JSON.stringify({
   releaseNotesSeen: '1.5.3',
 })}\n`);
 
-const ambiente153 = {
-  ...process.env,
-  HOME: path.join(APP_ROOT, 'home'),
+const ambiente153 = ambienteIsolado(iso, {
     LEARNING_DESK_RUNTIME: RUNTIME,
     LEARNING_DESK_DIR: REF_DESK,
     LEARNING_DESK_OPENCODE: ambiente_fake_path(),
@@ -106,12 +106,12 @@ const ambiente153 = {
     SUMMA_NATIVO_TUTOR_FAKE: '1',
     FAKE_OPENCODE_LOG: path.join(RUNTIME, 'fake-serve.jsonl'),
     SUMMA_DESK_SUPPRESS_FIRST_RUN: '1',
-};
+});
 // O harness exporta ELECTRON_RUN_AS_NODE=1; com ele o binário roda como
 // Node puro e main.cjs quebra (medido na fatia 15).
 delete ambiente153.ELECTRON_RUN_AS_NODE;
 const filho = spawn(electronBin, [
-  REF_DESK, `--remote-debugging-port=${PORT_DEBUG}`,
+  REF_DESK, ...argumentosElectronIsolados(iso), `--remote-debugging-port=${PORT_DEBUG}`,
   '--noerrdialogs', '--disable-gpu-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader',
 ], {
   cwd: REF_DESK,
@@ -278,6 +278,7 @@ try {
     `!!document.querySelector('.pdf-page canvas') && (document.querySelector('.pdf-panel .zoom-label')?.textContent?.trim() ?? '') !== ''`,
     90000, 'canvas do leitor');
   if (!pronta) throw new Error('canvas do leitor não apareceu na 1.5.3 isolada');
+  exigirMateriaSintetica(String(await avaliar(`document.body ? document.body.textContent : ''`).catch(() => '') ?? ''), 'Cálculo ILucas');
   // O modal "What's new" monta tarde e cobria a janela inteira na fatia 15
   // (medido): sem fechá-lo, todo gesto caía nele. Fecha por seletor e pelo
   // botão "Got it" até estabilizar, ANTES de qualquer captura/click.

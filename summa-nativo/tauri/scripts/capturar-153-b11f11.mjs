@@ -16,10 +16,12 @@ import {execFileSync} from 'node:child_process';
 import {existsSync, mkdirSync, readdirSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const RAIZ_TAURI = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const CACHE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo');
 const BASE = path.join(CACHE, 'casca-b11f11-prova153');
+const iso = criarBaseIsolada('capturar-153-b11f11');
 const CAPTURAS = path.join(RAIZ_TAURI, 'capturas');
 const REF_DESK = '/tmp/summa-nativo-ref/desk';
 
@@ -73,6 +75,7 @@ const REF = ${JSON.stringify(path.join(BASE, 'desk153'))};
 const CAPTURAS = ${JSON.stringify(CAPTURAS)};
 const FONTE_PLOT = ['x: -2..2', 'funcao: x^2 - 1', 'titulo: Sonda fatia 11'].join('\n');
 app.disableHardwareAcceleration();
+app.setPath('userData', ${JSON.stringify(iso.userDataDir)});
 /* Sem este ouvinte o Electron sai no primeiro fechamento de janela
    (o preview destrói a janela escondida entre temas) e as demais
    capturas nunca acontecem. */
@@ -155,7 +158,6 @@ app.whenReady().then(async () => {
 `;
 const caminhoHarness = path.join(BASE, 'harness.cjs');
 writeFileSync(caminhoHarness, harness);
-const ambienteHarness = {...process.env, HOME: path.join(BASE, 'home'), TMPDIR: path.join(BASE, 'tmp')};
-delete ambienteHarness.ELECTRON_RUN_AS_NODE;
-execFileSync(binarioElectron, [caminhoHarness], {env: ambienteHarness, stdio: 'inherit'});
+const ambienteHarness = ambienteIsolado(iso, {});
+execFileSync(binarioElectron, [...argumentosElectronIsolados(iso), caminhoHarness], {env: ambienteHarness, stdio: 'inherit'});
 console.log('harness 1.5.3 encerrado; pasta isolada em', BASE);

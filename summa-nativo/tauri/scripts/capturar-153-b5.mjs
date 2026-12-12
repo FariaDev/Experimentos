@@ -10,6 +10,7 @@ import {mkdirSync, writeFileSync, existsSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
 const destino = process.argv[3];
@@ -20,6 +21,7 @@ const ORIGEM_APP = '/tmp/summa-nativo-base/Summa.app';
 const APP = path.join(BASE, 'Summa153.app');
 const BINARIO = path.join(APP, 'Contents/MacOS/Electron');
 const RUNTIME = path.join(BASE, `runtime153-b5-${tema}`);
+const iso = criarBaseIsolada('capturar-153-b5');
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 
 if (!existsSync(BINARIO)) {
@@ -158,14 +160,10 @@ function capturarJanela(pid, destinoPng) {
 }
 
 semearRuntime();
-const ambiente = {...process.env};
-delete ambiente.ELECTRON_RUN_AS_NODE;
-Object.assign(ambiente, {
-  HOME: path.join(RUNTIME, 'home'),
-  TMPDIR: path.join(RUNTIME, 'tmp'),
+const ambiente = ambienteIsolado(iso, {
   LEARNING_DESK_RUNTIME: RUNTIME,
 });
-const filho = spawn(BINARIO, ['--remote-debugging-port=0'], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+const filho = spawn(BINARIO, [...argumentosElectronIsolados(iso), '--remote-debugging-port=0'], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 let saidaDevtools = '';
 filho.stderr.on('data', (pedaco) => { saidaDevtools += String(pedaco); });
 
@@ -206,6 +204,9 @@ try {
   console.log(`alvo principal: ${alvoPrincipal.title}`);
   const cdp = new ClienteCdp(alvoPrincipal.webSocketDebuggerUrl);
   await cdp.conectar();
+  await cdp.esperar('matéria sintética da semente', `document.body && document.body.textContent.includes('Estudo (B.1)')`, 45000).catch(() => null);
+  exigirMateriaSintetica(String(await cdp.avaliar(`document.body ? document.body.textContent : ''`).catch(() => '') ?? ''), 'Estudo (B.1)');
+
   await cdp.esperar('o #attach visível', `(() => { const el = document.querySelector('#attach'); if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; })()`, 45000);
 
   /* O modal de novidades do primeiro boot cobre a view: fecha antes. */

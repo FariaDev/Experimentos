@@ -15,6 +15,7 @@ import {spawn} from 'node:child_process';
 import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const RAIZ_TAURI = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
@@ -38,12 +39,10 @@ mkdirSync(path.join(BASE, 'dados-isolados'), {recursive: true});
 mkdirSync(CAPTURAS, {recursive: true});
 const perfil = path.join(BASE, 'perfil');
 const runtime = path.join(BASE, 'runtime');
+const iso = criarBaseIsolada('provar-tauri-b11f11');
 mkdirSync(perfil, {recursive: true});
 mkdirSync(runtime, {recursive: true});
-const ambiente = {
-  ...process.env,
-  HOME: perfil,
-  TMPDIR: path.join(BASE, 'tmp'),
+const ambiente = ambienteIsolado(iso, {
   SUMMA_NATIVO_DIR: path.join(BASE, 'dados-isolados'),
   SUMMA_NATIVO_CASCA: '1',
   SUMMA_NATIVO_CASCA_DIR: runtime,
@@ -54,7 +53,7 @@ const ambiente = {
   SUMMA_NATIVO_MEDIR: '1',
   SUMMA_NATIVO_FAKE_OPENCODE: process.env.SUMMA_NATIVO_FAKE_OPENCODE ||
     path.join(RAIZ_TAURI, 'testes-fakes', 'fake-opencode.mjs'),
-};
+});
 mkdirSync(ambiente.TMPDIR, {recursive: true});
 /* Fatia curta: bounds forçados iguais aos do lado fiel (1191×763 lógicos,
    2382×1526 px) — sem isto o par blob saía 1800×1336 × 2382×1526. O estado
@@ -118,6 +117,7 @@ async function esperarMarco(trecho, limiteMs = 240000) {
 const caminhoLog = path.join(runtime, 'desk.log');
 /* Log limpo por corrida: o marco é da sonda DESTA subida, não de uma manual. */
 try { unlinkSync(caminhoLog); } catch { /* ainda não existe */ }
+conferirSementeSintetica(runtime, 'Cálculo ILucas');
 const filho = spawn(BIN, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 /* Fatia curta: ativa em laço enquanto a sonda imprime a prévia — com a
    janela oculta a impressão trava e o marco nunca chega; uma ativação só

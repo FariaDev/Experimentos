@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import url from 'node:url';
+import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const RAIZ_PORT = path.dirname(path.dirname(url.fileURLToPath(import.meta.url)));
 const BASE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b11f6-prova');
@@ -26,6 +27,7 @@ if (!['claro', 'escuro'].includes(tema)) {
   process.exit(2);
 }
 const RUNTIME = path.join(BASE, `runtime153-${tema}`);
+const iso = criarBaseIsolada('capturar-153-b11f6');
 const HOME_ISO = path.join(BASE, `home153-${tema}`);
 const PASTA_CURSO = path.join(RUNTIME, 'curso-b1');
 const LOG = path.join(BASE, `log153-${tema}.txt`);
@@ -198,20 +200,18 @@ async function main() {
   preparar();
   const electron = path.join(FONTE, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
   const porta = await acharPortaLivre(19000 + (process.pid % 5000));
-  const env = {
-    ...process.env,
-    HOME: HOME_ISO,
+  const env = ambienteIsolado(iso, {
     LEARNING_DESK_RUNTIME: RUNTIME,
     LEARNING_DESK_OPENCODE: FAKE,
     LEARNING_DESK_OPENCODE_MODEL: 'fake-opencode-model',
     DESK_TEST: '1',
     LEARNING_DESK_CAPTURE_FIXTURE: path.join(RUNTIME, 'captura-prova.json'),
-  };
+  });
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.SUMMA_NATIVO_TEMA_CLARO;
   delete env.SUMMA_NATIVO_TEMA_ESCURO;
   registrar(`fiel 1.5.3 b11f6: tema=${tema} runtime=${RUNTIME} porta=${porta} (DESK_TEST=1, fixture de captura)`);
-  const filho = spawn(electron, [FONTE, `--remote-debugging-port=${porta}`, '--use-mock-keychain'], {
+  const filho = spawn(electron, [FONTE, ...argumentosElectronIsolados(iso), `--remote-debugging-port=${porta}`, '--use-mock-keychain'], {
     env, detached: true, stdio: ['ignore', 'pipe', 'pipe'],
   });
   let saidaProcesso = '';
@@ -248,6 +248,7 @@ async function main() {
     registrar('boot fiel ok no CDP; gestos por coordenada a partir daqui');
     const boot = await esperarNoDom(ws, 'boot (aba Caderno)', `!![...document.querySelectorAll('button, .aba')].find((el) => (el.innerText || el.textContent || '').includes('Caderno'))`, 90000);
     if (!boot) throw new Error('boot da 1.5.3 não completou (sem aba Caderno)');
+    exigirMateriaSintetica(String(await avaliar(ws, `document.body ? document.body.textContent : ''`).catch(() => '') ?? ''), 'Cálculo 1');
     const botaoEntendi = `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Entendi' && b.offsetParent !== null)`;
     if (await avaliar(ws, `!!(${botaoEntendi})`)) {
       await clicarPorCoordenada(ws, 'Entendi (novidades)', botaoEntendi);
