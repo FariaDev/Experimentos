@@ -38,6 +38,14 @@ resto 58).
 - [x] Menu nativo do SO e atalhos (B.9): menu completo com accelerators
   remapeados, eventos oficiais do Tauri, clique real provado no log;
   par do menu Estudar em `tauri/capturas/b9-*-menu-estudar.png`.
+  R5 (menu i18n + idioma virgem, `tauri/RESULTADO-B11-R5.md`): retradução
+  ao trocar o idioma e resolução virgem pelo sistema corrigidas e provadas
+  por teste de integração (pedidos `casca_menu_atualizar` EN/PT reais);
+  par visual R5 produzido só no lado fiel (menu aberto 1000×480 + janela
+  2382×1526, `tauri/capturas-prova-b11r5/`, nos dois temas e idiomas) —
+  o par do porte mesmo-tamanho segue pendente (rebuild de bundle fora da
+  fatia R5; dono: fatia de capturas/sonda GUI da B.11, com a região
+  `-R150,28,500,240` e os bounds 1191×763 já fixados no roteiro).
 - [~] Geometria de janela do SO (B.9): posição/tamanho/restauração
   fiéis provados no macOS (semeado = aberto); decisão fina de
   monitor (interno/externo, sonda `CGDisplayIsBuiltin`) e overlay

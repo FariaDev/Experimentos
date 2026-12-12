@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-EvxKYz/c+CBjne8RWScsS4D7RV3jzNfWr6GNPGQyI40=' 'wasm-unsafe-eval' 'sha256-EvxKYz/c+CBjne8RWScsS4D7RV3jzNfWr6GNPGQyI40=' 'sha256-EvxKYz/c+CBjne8RWScsS4D7RV3jzNfWr6GNPGQyI40='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Rjl84xJZXvE0XXhOo+x+SZ0e/jUy7YBRggqQOvptBkc=' 'wasm-unsafe-eval' 'sha256-Rjl84xJZXvE0XXhOo+x+SZ0e/jUy7YBRggqQOvptBkc=' 'sha256-Rjl84xJZXvE0XXhOo+x+SZ0e/jUy7YBRggqQOvptBkc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -3332,6 +3332,9 @@ function criarMetodosAtalhos(deps) {
  *   aplicarEstado: (patch: Record<string, unknown>) => Promise<Record<string, any>>,
  *   idiomaAtual: () => string,
  *   definirIdioma: (novo: string) => void,
+ *   idiomaSistema?: () => string,
+ *   aoTrocarIdioma?: (resolvido: {ui: string, tutor: string}) => void,
+ *   aoSalvarConfig?: (config: any) => void,
  *   tutorLigado: () => boolean,
  *   relinkTutor: () => Promise<{relinked: boolean, busy?: boolean}>,
  *   dadosLegados: (estado: Record<string, any>) => Promise<any>,
@@ -3344,6 +3347,42 @@ function criarMetodosAtalhos(deps) {
  *   lerResume?: (dados: any) => Promise<any>,
  * }} DepsConfig
  */
+
+/* R5 (menu i18n + idioma virgem): espelho puro do núcleo fiel
+   `core/language.bend` (desk/src/generated/language.core.js): o salvo só
+   vale como "pt-BR"/"en" exatos; sem salvo, o locale do sistema decide —
+   português (pt/PT/Pt/pT) vira pt-BR, qualquer outro locale (inclusive o
+   vazio) vira en. A ordem é salvo > sistema, como no `resolveUi` fiel. */
+
+/** @param {unknown} valor @returns {'' | 'pt-BR' | 'en'} o `storedUi` fiel */
+function idiomaSalvoNormalizado(valor) {
+  return valor === 'pt-BR' ? 'pt-BR' : valor === 'en' ? 'en' : '';
+}
+
+/** @param {unknown} locale @returns {boolean} o `isPortugueseLocale` fiel */
+function localeEhPortugues(locale) {
+  return typeof locale === 'string'
+    && (locale.startsWith('pt') || locale.startsWith('PT') || locale.startsWith('Pt') || locale.startsWith('pT'));
+}
+
+/** @param {unknown} locale @returns {'pt-BR' | 'en'} o `fromSystem` fiel */
+function idiomaDoLocaleSistema(locale) {
+  return localeEhPortugues(locale) ? 'pt-BR' : 'en';
+}
+
+/**
+ * O `resolveUi` fiel: salvo normalizado manda; sem ele, o sistema decide.
+ * @param {unknown} salvo @param {unknown} localeSistema @returns {'pt-BR' | 'en'}
+ */
+function resolverIdiomaUi(salvo, localeSistema) {
+  const normalizado = idiomaSalvoNormalizado(salvo);
+  return normalizado || idiomaDoLocaleSistema(localeSistema);
+}
+
+/** @param {unknown} valor @returns {'follow' | 'pt-BR' | 'en'} o `tutor` fiel */
+function normalizarIdiomaTutor(valor) {
+  return valor === 'pt-BR' ? 'pt-BR' : valor === 'en' ? 'en' : 'follow';
+}
 
 /** O `defaultDesk` do núcleo fiel (`config.cjs`), valor por valor. */
 const DESK_PADRAO_CONFIG = Object.freeze({
@@ -3897,11 +3936,19 @@ function criarMetodosConfig(deps) {
     }
   }
 
-  /** O payload `language` resolvido (o `languageResolve` fiel). @param {Record<string, any>} estado */
+  /**
+   * O payload `language` resolvido (o `languageResolve` fiel): salvo
+   * normalizado manda; sem salvo vale o locale do sistema (R5 — antes o
+   * salvo cru passava e o virgem caía no idioma de boot fixo). Sem a
+   * dependência `idiomaSistema` (fakes antigos), o idioma de boot faz o
+   * papel de locale já resolvido pelo shim.
+   * @param {Record<string, any>} estado
+   */
   function idiomaResolvido(estado) {
-    const salvo = typeof estado.uiLanguage === 'string' && estado.uiLanguage ? estado.uiLanguage : '';
-    const ui = salvo || deps.idiomaAtual();
-    const tutorSalvo = typeof estado.tutorLanguage === 'string' && estado.tutorLanguage ? estado.tutorLanguage : 'follow';
+    const salvo = idiomaSalvoNormalizado(estado.uiLanguage);
+    const sistema = typeof deps.idiomaSistema === 'function' ? deps.idiomaSistema() : deps.idiomaAtual();
+    const ui = resolverIdiomaUi(salvo, sistema);
+    const tutorSalvo = normalizarIdiomaTutor(estado.tutorLanguage);
     return {ui, tutor: tutorSalvo === 'follow' ? ui : tutorSalvo, chosen: !!salvo};
   }
 
@@ -4118,6 +4165,9 @@ function criarMetodosConfig(deps) {
       await deps.aplicarEstado(patch);
       const resolvido = idiomaResolvido(deps.lerEstado());
       deps.registrarReal('languageSet', `${resolvido.ui}/${resolvido.tutor}`);
+      /* R5: espelha o `onChange: () => buildMenu()` fiel (desk/main.cjs:330):
+         trocar o idioma retraduz o menu nativo na hora, sem reboot nem save. */
+      if (typeof deps.aoTrocarIdioma === 'function') deps.aoTrocarIdioma(resolvido);
       return {ui: resolvido.ui, tutor: resolvido.tutor};
     },
     languageRelink: async () => {
@@ -15775,7 +15825,17 @@ const invoke = (comando, args) => window.__TAURI_INTERNALS__.invoke(comando, arg
    a loja de sessões do tutor e o índice livre (biblioteca-shim.mjs). */
 
 const parametros = new URLSearchParams(location.search);
-let idioma = parametros.get('lang') === 'en' ? 'en' : 'pt-BR';
+/* R5 (idioma virgem): sem idioma salvo, a fiel resolve do locale do sistema
+   (`fromSystem`: pt* vira pt-BR, o resto vira en; desk/main.cjs:329 usa
+   `app.getLocale()`). O canal equivalente aqui é o locale da webview
+   (`navigator.language`); um `?lang=` de idioma conhecido (redirect do
+   `idioma_salvo` em src/main.js:34, ou harness que simula o locale como o
+   `--lang` do Electron) assume esse papel de locale do sistema. */
+const langParametro = parametros.get('lang');
+const localeSistema = langParametro === 'en' || langParametro === 'pt-BR'
+  ? langParametro
+  : (typeof navigator !== 'undefined' ? navigator.language || '' : '');
+let idioma = idiomaDoLocaleSistema(localeSistema);
 const temaParam = parametros.get('tema');
 const temaEstado = temaParam === 'escuro' ? 'dark' : temaParam === 'claro' ? 'light' : 'auto';
 
@@ -16009,9 +16069,13 @@ async function caminhoDoArquivoChatPdf(arquivo) {
 async function sincronizarMenuNativo() {
   try {
     const cfg = await lerConfigCasca().catch(() => null);
+    /* R5: o rótulo sai da mesma resolução do `languageGet` (salvo > sistema),
+       não só da variável de boot — é o `t()` único do host fiel. */
+    const resolvidoMenu = await metodosConfig.metodos.languageGet().catch(() => null);
+    const idiomaMenu = resolvidoMenu?.ui === 'en' || resolvidoMenu?.ui === 'pt-BR' ? resolvidoMenu.ui : idioma;
     const pedido = {
       mapa: mapaMenuAtual ?? {},
-      rotulos: idioma === 'en' ? ROTULOS_MENU_EN : ROTULOS_MENU_PT,
+      rotulos: idiomaMenu === 'en' ? ROTULOS_MENU_EN : ROTULOS_MENU_PT,
       conferir: cfg?.desk?.conferir !== false,
       capturarDisponivel: configCasca?.capturarDisponivel === true,
       conferirApp: cfg?.desk?.conferirApp || estadoEmMemoria.conferirApp || null,
@@ -16774,6 +16838,10 @@ const metodosConfig = criarMetodosConfig({
   aplicarEstado: aplicarPatchEstado,
   idiomaAtual: () => idioma,
   definirIdioma: (/** @type {string} */ novo) => { idioma = novo === 'en' ? 'en' : 'pt-BR'; },
+  /* R5: o locale do sistema capturado no boot (navigator/`?lang=`), para o
+     `languageGet` virgem resolver como a fiel em vez do idioma de boot cru. */
+  idiomaSistema: () => localeSistema,
+  aoTrocarIdioma: () => { void sincronizarMenuNativo(); },
   tutorLigado,
   relinkTutor: async () => ({relinked: false}),
   dadosLegados: dadosLegadosB1,

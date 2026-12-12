@@ -21,6 +21,9 @@
  *   aplicarEstado: (patch: Record<string, unknown>) => Promise<Record<string, any>>,
  *   idiomaAtual: () => string,
  *   definirIdioma: (novo: string) => void,
+ *   idiomaSistema?: () => string,
+ *   aoTrocarIdioma?: (resolvido: {ui: string, tutor: string}) => void,
+ *   aoSalvarConfig?: (config: any) => void,
  *   tutorLigado: () => boolean,
  *   relinkTutor: () => Promise<{relinked: boolean, busy?: boolean}>,
  *   dadosLegados: (estado: Record<string, any>) => Promise<any>,
@@ -33,6 +36,42 @@
  *   lerResume?: (dados: any) => Promise<any>,
  * }} DepsConfig
  */
+
+/* R5 (menu i18n + idioma virgem): espelho puro do núcleo fiel
+   `core/language.bend` (desk/src/generated/language.core.js): o salvo só
+   vale como "pt-BR"/"en" exatos; sem salvo, o locale do sistema decide —
+   português (pt/PT/Pt/pT) vira pt-BR, qualquer outro locale (inclusive o
+   vazio) vira en. A ordem é salvo > sistema, como no `resolveUi` fiel. */
+
+/** @param {unknown} valor @returns {'' | 'pt-BR' | 'en'} o `storedUi` fiel */
+export function idiomaSalvoNormalizado(valor) {
+  return valor === 'pt-BR' ? 'pt-BR' : valor === 'en' ? 'en' : '';
+}
+
+/** @param {unknown} locale @returns {boolean} o `isPortugueseLocale` fiel */
+export function localeEhPortugues(locale) {
+  return typeof locale === 'string'
+    && (locale.startsWith('pt') || locale.startsWith('PT') || locale.startsWith('Pt') || locale.startsWith('pT'));
+}
+
+/** @param {unknown} locale @returns {'pt-BR' | 'en'} o `fromSystem` fiel */
+export function idiomaDoLocaleSistema(locale) {
+  return localeEhPortugues(locale) ? 'pt-BR' : 'en';
+}
+
+/**
+ * O `resolveUi` fiel: salvo normalizado manda; sem ele, o sistema decide.
+ * @param {unknown} salvo @param {unknown} localeSistema @returns {'pt-BR' | 'en'}
+ */
+export function resolverIdiomaUi(salvo, localeSistema) {
+  const normalizado = idiomaSalvoNormalizado(salvo);
+  return normalizado || idiomaDoLocaleSistema(localeSistema);
+}
+
+/** @param {unknown} valor @returns {'follow' | 'pt-BR' | 'en'} o `tutor` fiel */
+export function normalizarIdiomaTutor(valor) {
+  return valor === 'pt-BR' ? 'pt-BR' : valor === 'en' ? 'en' : 'follow';
+}
 
 /** O `defaultDesk` do núcleo fiel (`config.cjs`), valor por valor. */
 export const DESK_PADRAO_CONFIG = Object.freeze({

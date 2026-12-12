@@ -261,8 +261,9 @@ pub fn tratar_clique(app: &tauri::AppHandle, id: &str) {
     let _ = app.emit_to("principal", evento, ());
 }
 
-/// Atualiza o menu nativo (chamado pelo shim no boot e a cada `setKeymap` /
-/// save de config): mapa remapeado + rótulos do idioma corrente.
+/// Atualiza o menu nativo (chamado pelo shim no boot, a cada `setKeymap`,
+/// save de config e troca de idioma — R5, o `onChange: buildMenu` fiel):
+/// mapa remapeado + rótulos do idioma corrente.
 #[tauri::command]
 pub fn casca_menu_atualizar(app: tauri::AppHandle, pedido: PedidoMenu) -> Result<usize, String> {
     let aplicados = instalar_menu(&app, &pedido)?;
