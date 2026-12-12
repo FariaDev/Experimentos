@@ -30,6 +30,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri-plugin-updater = { version = "2", optional = true }
 tauri-plugin-dialog = "2.9.0"
+# Atalho global do Conferir no Windows (P0-1): RegisterHotKey do sistema,
+# o equivalente do Carbon do macOS; o registro é só do Rust, sem comando JS.
+tauri-plugin-global-shortcut = "2"
 # Notificação fora do macOS (B.11 fatia 4, B9#5): no Mac a entrega segue pelo
 # UNUserNotificationCenter de `notificacao.rs`; nas outras plataformas o
 # plugin entrega (toast/notify-send) e o clique volta pela ação da notificação.

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-jNqqZV1977s/4RBDidiPh6IXQgKgeuPzNT3kl5liVvY=' 'wasm-unsafe-eval' 'sha256-jNqqZV1977s/4RBDidiPh6IXQgKgeuPzNT3kl5liVvY=' 'sha256-jNqqZV1977s/4RBDidiPh6IXQgKgeuPzNT3kl5liVvY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+RWsivwjCVH+UVLvbZOw9Mu9ABZRGHaMeDFl5SrGnP8=' 'wasm-unsafe-eval' 'sha256-+RWsivwjCVH+UVLvbZOw9Mu9ABZRGHaMeDFl5SrGnP8=' 'sha256-+RWsivwjCVH+UVLvbZOw9Mu9ABZRGHaMeDFl5SrGnP8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -2825,6 +2825,7 @@ function criarConfirmacaoDeLink({disparar, novoId = () => crypto.randomUUID()}) 
  *   lerGlobalSalvo: () => boolean,
  *   gravarGlobal: (ligado: boolean) => Promise<void>,
  *   capturaDisponivel: () => boolean,
+ *   conferirHabilitado?: () => boolean,
  *   idioma?: () => (string | null),
  * }} DepsConferir
  */
@@ -2865,6 +2866,20 @@ function textosConferir(idioma) {
 }
 /** O atalho do host fiel (`conferir-global-shortcut.cjs`). */
 const ACELERADOR_CONFERIR_GLOBAL = 'CommandOrControl+Shift+C';
+
+/**
+ * O nome do programa no rótulo "Conferir {app}" do menu (`desk-menu.cjs:78`:
+ * a escolha salva manda; sem escolha vale o `writingApp()` fiel — Ambitus
+ * com a ponte ligada, senão Xournal++).
+ * @param {unknown} escolhaApp o `app` da escolha salva (ou nada)
+ * @param {boolean} ambitusLigado a ponte Ambitus está ligada?
+ * @returns {string}
+ */
+function appDoRotuloConferir(escolhaApp, ambitusLigado) {
+  const nomeada = typeof escolhaApp === 'string' ? escolhaApp.trim() : '';
+  if (nomeada) return nomeada;
+  return ambitusLigado === true ? 'Ambitus' : 'Xournal++';
+}
 /** Comprimento máximo do nome do programa escolhido (`MAX_APP` do host). */
 const MAX_APP_CONFERIR = 120;
 
@@ -3165,9 +3180,15 @@ function criarMetodosConferir(deps) {
       }
       registrarReal('conferirGlobalSet', `real: atalho global ⌘⇧C ${valor}`);
       await gravarGlobal(valor);
+      /* `desk.conferir:false` tira o item E o registro do global (o
+         interruptor único do `desk-menu.cjs:75-78`); sem a dependência
+         (fakes antigos), vale ligado como antes. */
+      const deskConferir = typeof deps.conferirHabilitado === 'function'
+        ? deps.conferirHabilitado() === true
+        : true;
       try {
         const status = /** @type {StatusGlobalConferir} */ (
-          await invoke('casca_conferir_global_definir', {enabled: valor})
+          await invoke('casca_conferir_global_definir', {enabled: valor, deskConferir})
         );
         if (status && typeof status === 'object') statusGlobal = status;
       } catch {
@@ -3997,9 +4018,18 @@ function criarMetodosConfig(deps) {
     window.addEventListener('drop', aoSoltarCaptura, true);
   }
 
+  /** Promessa da carga única da config: quem chama junto espera a mesma
+   *  leitura em vez de reler o disco ou sair com a guardada vazia. */
+  let promessaConfigCarregada = null;
+
   /** Carrega o `config.json` isolado uma vez (o fake dos testes Node devolve
    *  `undefined` e cai no legado, como as provas B.1–B.5). */
-  async function carregarConfig() {
+  function carregarConfig() {
+    promessaConfigCarregada ??= carregarConfigUmaVez();
+    return promessaConfigCarregada;
+  }
+
+  async function carregarConfigUmaVez() {
     if (carregada) return modo;
     carregada = true;
     /** @type {any} */
@@ -4478,7 +4508,10 @@ function criarMetodosConfig(deps) {
     },
   };
 
-  return {metodos, construirDadosIniciais, carregarConfig};
+  /* A guardada sync (null antes da carga ou no legado): o espelho do
+     `live.config` fiel que o menu nativo lê (`desk-menu.cjs:78`). */
+  const configGuardadaAtual = () => configGuardada;
+  return {metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual};
 }
 
 /* Provedores e chave do Zen (B.6): o lugar de `desk/opencode-host.cjs`
@@ -17492,6 +17525,19 @@ async function caminhoDoArquivoChatPdf(arquivo) {
   return caminho;
 }
 
+/** A ponte Ambitus do porte ainda não existe: fonte única do "ligado" do
+ *  rótulo do Conferir, como o `ambitusLinked()` fiel (`boot-host.mts`). */
+function ambitusConferirLigado() {
+  return false;
+}
+
+/** A flag `desk.conferir` da config real guardada (o `live.config.desk`
+ *  fiel): sem guardada (legado ou antes da carga) vale o padrão ligado
+ *  do `dadosIniciais`. Nunca do payload `casca_config`, que não tem desk. */
+function deskConferirLigado() {
+  return metodosConfig.configGuardadaAtual()?.desk?.conferir !== false;
+}
+
 /**
  * Sincroniza o menu nativo do SO (B.9): mapa remapeado, rótulos do idioma
  * da tela, flag e nome do Conferir da config. Falha vira log nomeado —
@@ -17499,7 +17545,7 @@ async function caminhoDoArquivoChatPdf(arquivo) {
  */
 async function sincronizarMenuNativo() {
   try {
-    const cfg = await lerConfigCasca().catch(() => null);
+    await metodosConfig.carregarConfig().catch(() => null);
     /* R5: o rótulo sai da mesma resolução do `languageGet` (salvo > sistema),
        não só da variável de boot — é o `t()` único do host fiel. */
     const resolvidoMenu = await metodosConfig.metodos.languageGet().catch(() => null);
@@ -17507,9 +17553,9 @@ async function sincronizarMenuNativo() {
     const pedido = {
       mapa: mapaMenuAtual ?? {},
       rotulos: idiomaMenu === 'en' ? ROTULOS_MENU_EN : ROTULOS_MENU_PT,
-      conferir: cfg?.desk?.conferir !== false,
+      conferir: deskConferirLigado(),
       capturarDisponivel: configCasca?.capturarDisponivel === true,
-      conferirApp: cfg?.desk?.conferirApp || estadoEmMemoria.conferirApp || null,
+      conferirApp: appDoRotuloConferir(estadoEmMemoria.conferirApp?.app, ambitusConferirLigado()),
     };
     const aplicados = await invoke('casca_menu_atualizar', {pedido});
     registrarReal('menuNativo', `sincronizado accelerators=${aplicados} conferir=${pedido.conferir}`);
@@ -18063,6 +18109,9 @@ const metodosConferir = criarMetodosConferir({
       estadoEmMemoria.conferirApp = anterior;
       throw erro;
     }
+    /* O `setChoice` fiel reconstrói o menu ao gravar (`main.cjs:377`):
+       o rótulo "Conferir {app}" vale na hora, sem esperar outro gatilho. */
+    void sincronizarMenuNativo();
   },
   lerGlobalSalvo: () => estadoEmMemoria.conferirGlobal === true,
   gravarGlobal: async (ligado) => {
@@ -18076,17 +18125,26 @@ const metodosConferir = criarMetodosConferir({
     }
   },
   capturaDisponivel: () => configCasca?.capturarDisponivel === true,
+  conferirHabilitado: () => deskConferirLigado(),
 });
 
 /** O `start()` fiel do atalho global, uma vez por boot: com o salvo
- *  ligado e o mundo presente, registra o ⌘⇧C já na abertura. */
+ *  ligado, a flag ligada e o mundo presente, registra o ⌘⇧C já na abertura. */
 let globalConferirAplicado = false;
-function aplicarGlobalConferirSalvo() {
+async function aplicarGlobalConferirSalvo() {
   if (globalConferirAplicado) return;
   globalConferirAplicado = true;
-  if (configCasca?.capturarDisponivel !== true || estadoEmMemoria.conferirGlobal !== true) return;
+  await metodosConfig.carregarConfig().catch(() => null);
+  if (configCasca?.capturarDisponivel !== true || estadoEmMemoria.conferirGlobal !== true || !deskConferirLigado()) return;
   void metodosConferir.conferirGlobalSet(true).catch((erro) =>
     registrarChamada('conferirGlobalStart', `falha ao aplicar o atalho salvo: ${erro}`));
+}
+
+/** Reaplica o global salvo quando a config muda: desligar `desk.conferir`
+ *  solta o registro na hora; religar registra de novo se o salvo está ligado. */
+async function reaplicarGlobalConferir() {
+  await metodosConferir.conferirGlobalSet(estadoEmMemoria.conferirGlobal === true).catch((erro) =>
+    registrarChamada('conferirGlobalReaplicar', `falha ao reaplicar o atalho salvo: ${erro}`));
 }
 
 /* ---- Config/i18n, atalhos e provedores (B.6): fábricas em
@@ -18501,7 +18559,7 @@ const metodosConfig = criarMetodosConfig({
   comMetaTutor: comMetaTutorB6,
   fatosTutor: () => fatosDoTutor(),
   capturarAtiva: () => configCasca?.capturarDisponivel === true,
-  aoSalvarConfig: () => { void sincronizarMenuNativo(); },
+  aoSalvarConfig: () => { void sincronizarMenuNativo(); void reaplicarGlobalConferir(); },
   // B.11 (B9#3): o overlay aceito pinta os botões da barra própria.
   aplicarOverlayBarra: (/** @type {any} */ overlay) => aplicarOverlayCaption(overlay),
   // B.11 fatia 13 (B1/B4): o restore do config limpa/autoriza o estudo e

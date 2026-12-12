@@ -22,7 +22,7 @@ import {normalizarLayoutAoGravar, normalizarLayoutCarregado} from './estado-shim
 import {criarConjuntoXopp} from './xopp-shim.mjs';
 import {criarConcessoesLeitor} from './pdf-grants-shim.mjs';
 import {criarMetodosGgbQuadro} from './ggb-quadro.mjs';
-import {assinarMenuCheckConferir, criarMetodosConferir} from './conferir-shim.mjs';
+import {appDoRotuloConferir, assinarMenuCheckConferir, criarMetodosConferir} from './conferir-shim.mjs';
 import {criarMetodosAtalhos} from './atalhos-shim.mjs';
 import {criarMetodosConfig} from './config-metodos.mjs';
 import {idiomaDoLocaleSistema} from './config-shim.mjs';
@@ -294,6 +294,19 @@ async function caminhoDoArquivoChatPdf(arquivo) {
   return caminho;
 }
 
+/** A ponte Ambitus do porte ainda não existe: fonte única do "ligado" do
+ *  rótulo do Conferir, como o `ambitusLinked()` fiel (`boot-host.mts`). */
+function ambitusConferirLigado() {
+  return false;
+}
+
+/** A flag `desk.conferir` da config real guardada (o `live.config.desk`
+ *  fiel): sem guardada (legado ou antes da carga) vale o padrão ligado
+ *  do `dadosIniciais`. Nunca do payload `casca_config`, que não tem desk. */
+function deskConferirLigado() {
+  return metodosConfig.configGuardadaAtual()?.desk?.conferir !== false;
+}
+
 /**
  * Sincroniza o menu nativo do SO (B.9): mapa remapeado, rótulos do idioma
  * da tela, flag e nome do Conferir da config. Falha vira log nomeado —
@@ -301,7 +314,7 @@ async function caminhoDoArquivoChatPdf(arquivo) {
  */
 async function sincronizarMenuNativo() {
   try {
-    const cfg = await lerConfigCasca().catch(() => null);
+    await metodosConfig.carregarConfig().catch(() => null);
     /* R5: o rótulo sai da mesma resolução do `languageGet` (salvo > sistema),
        não só da variável de boot — é o `t()` único do host fiel. */
     const resolvidoMenu = await metodosConfig.metodos.languageGet().catch(() => null);
@@ -309,9 +322,9 @@ async function sincronizarMenuNativo() {
     const pedido = {
       mapa: mapaMenuAtual ?? {},
       rotulos: idiomaMenu === 'en' ? ROTULOS_MENU_EN : ROTULOS_MENU_PT,
-      conferir: cfg?.desk?.conferir !== false,
+      conferir: deskConferirLigado(),
       capturarDisponivel: configCasca?.capturarDisponivel === true,
-      conferirApp: cfg?.desk?.conferirApp || estadoEmMemoria.conferirApp || null,
+      conferirApp: appDoRotuloConferir(estadoEmMemoria.conferirApp?.app, ambitusConferirLigado()),
     };
     const aplicados = await invoke('casca_menu_atualizar', {pedido});
     registrarReal('menuNativo', `sincronizado accelerators=${aplicados} conferir=${pedido.conferir}`);
@@ -865,6 +878,9 @@ const metodosConferir = criarMetodosConferir({
       estadoEmMemoria.conferirApp = anterior;
       throw erro;
     }
+    /* O `setChoice` fiel reconstrói o menu ao gravar (`main.cjs:377`):
+       o rótulo "Conferir {app}" vale na hora, sem esperar outro gatilho. */
+    void sincronizarMenuNativo();
   },
   lerGlobalSalvo: () => estadoEmMemoria.conferirGlobal === true,
   gravarGlobal: async (ligado) => {
@@ -878,17 +894,26 @@ const metodosConferir = criarMetodosConferir({
     }
   },
   capturaDisponivel: () => configCasca?.capturarDisponivel === true,
+  conferirHabilitado: () => deskConferirLigado(),
 });
 
 /** O `start()` fiel do atalho global, uma vez por boot: com o salvo
- *  ligado e o mundo presente, registra o ⌘⇧C já na abertura. */
+ *  ligado, a flag ligada e o mundo presente, registra o ⌘⇧C já na abertura. */
 let globalConferirAplicado = false;
-function aplicarGlobalConferirSalvo() {
+async function aplicarGlobalConferirSalvo() {
   if (globalConferirAplicado) return;
   globalConferirAplicado = true;
-  if (configCasca?.capturarDisponivel !== true || estadoEmMemoria.conferirGlobal !== true) return;
+  await metodosConfig.carregarConfig().catch(() => null);
+  if (configCasca?.capturarDisponivel !== true || estadoEmMemoria.conferirGlobal !== true || !deskConferirLigado()) return;
   void metodosConferir.conferirGlobalSet(true).catch((erro) =>
     registrarChamada('conferirGlobalStart', `falha ao aplicar o atalho salvo: ${erro}`));
+}
+
+/** Reaplica o global salvo quando a config muda: desligar `desk.conferir`
+ *  solta o registro na hora; religar registra de novo se o salvo está ligado. */
+async function reaplicarGlobalConferir() {
+  await metodosConferir.conferirGlobalSet(estadoEmMemoria.conferirGlobal === true).catch((erro) =>
+    registrarChamada('conferirGlobalReaplicar', `falha ao reaplicar o atalho salvo: ${erro}`));
 }
 
 /* ---- Config/i18n, atalhos e provedores (B.6): fábricas em
@@ -1303,7 +1328,7 @@ const metodosConfig = criarMetodosConfig({
   comMetaTutor: comMetaTutorB6,
   fatosTutor: () => fatosDoTutor(),
   capturarAtiva: () => configCasca?.capturarDisponivel === true,
-  aoSalvarConfig: () => { void sincronizarMenuNativo(); },
+  aoSalvarConfig: () => { void sincronizarMenuNativo(); void reaplicarGlobalConferir(); },
   // B.11 (B9#3): o overlay aceito pinta os botões da barra própria.
   aplicarOverlayBarra: (/** @type {any} */ overlay) => aplicarOverlayCaption(overlay),
   // B.11 fatia 13 (B1/B4): o restore do config limpa/autoriza o estudo e

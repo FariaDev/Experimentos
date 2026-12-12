@@ -22,6 +22,7 @@
  *   lerGlobalSalvo: () => boolean,
  *   gravarGlobal: (ligado: boolean) => Promise<void>,
  *   capturaDisponivel: () => boolean,
+ *   conferirHabilitado?: () => boolean,
  *   idioma?: () => (string | null),
  * }} DepsConferir
  */
@@ -62,6 +63,20 @@ export function textosConferir(idioma) {
 }
 /** O atalho do host fiel (`conferir-global-shortcut.cjs`). */
 export const ACELERADOR_CONFERIR_GLOBAL = 'CommandOrControl+Shift+C';
+
+/**
+ * O nome do programa no rótulo "Conferir {app}" do menu (`desk-menu.cjs:78`:
+ * a escolha salva manda; sem escolha vale o `writingApp()` fiel — Ambitus
+ * com a ponte ligada, senão Xournal++).
+ * @param {unknown} escolhaApp o `app` da escolha salva (ou nada)
+ * @param {boolean} ambitusLigado a ponte Ambitus está ligada?
+ * @returns {string}
+ */
+export function appDoRotuloConferir(escolhaApp, ambitusLigado) {
+  const nomeada = typeof escolhaApp === 'string' ? escolhaApp.trim() : '';
+  if (nomeada) return nomeada;
+  return ambitusLigado === true ? 'Ambitus' : 'Xournal++';
+}
 /** Comprimento máximo do nome do programa escolhido (`MAX_APP` do host). */
 const MAX_APP_CONFERIR = 120;
 
@@ -362,9 +377,15 @@ export function criarMetodosConferir(deps) {
       }
       registrarReal('conferirGlobalSet', `real: atalho global ⌘⇧C ${valor}`);
       await gravarGlobal(valor);
+      /* `desk.conferir:false` tira o item E o registro do global (o
+         interruptor único do `desk-menu.cjs:75-78`); sem a dependência
+         (fakes antigos), vale ligado como antes. */
+      const deskConferir = typeof deps.conferirHabilitado === 'function'
+        ? deps.conferirHabilitado() === true
+        : true;
       try {
         const status = /** @type {StatusGlobalConferir} */ (
-          await invoke('casca_conferir_global_definir', {enabled: valor})
+          await invoke('casca_conferir_global_definir', {enabled: valor, deskConferir})
         );
         if (status && typeof status === 'object') statusGlobal = status;
       } catch {
