@@ -1674,6 +1674,7 @@ mod test_costuras_inertes {
             "attachpar",
             "attachparimg",
             "minipend",
+            "quadropend",
         ] {
             assert_eq!(lado_prova_de(Some(modo.to_string())), modo);
         }

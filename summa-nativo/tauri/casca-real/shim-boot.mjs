@@ -4612,6 +4612,64 @@ async function sondarProvaLateral(modo) {
     }
     return;
   }
+  if (modo === 'quadropend') {
+    /* B.11 capturas porte (R9 mesclado em b471c21): publica a peça
+       sintética pela rota real do executor (piece-publish) e segue o
+       caminho do botão "Abrir no quadro" (study/quadro/quadro-open.mjs);
+       sem card no chat, chama o host real e clica a aba Livre, na
+       ordem do switchCourse fiel (load, depois troca). */
+    registrarReal('sondaQuadroPend', 'início da sonda do quadro');
+    try {
+      const materiaVisivel = (document.body?.innerText || '').includes('Estudo (B.1)');
+      registrarReal('sondaQuadroPend', `guarda sintetica visivel=${materiaVisivel ? 'sim' : 'NÃO'}`);
+      if (!materiaVisivel) throw new Error('guarda de isolamento: matéria sintética Estudo (B.1) não visível — abortando sem publicar');
+      await esperarSonda(() => typeof globalThis.__summaB7?.ajudantes?.documentThemeCss === 'function', 30000);
+      const planoPeca = {
+        /* Sem toolCallId a peça publica sem pieceCallId e o host do
+           quadro a filtra (cartao-atividades-shim); é a chamada que o
+           tutor teria feito. */
+        toolCallId: 'call-sonda-quadropend',
+        kit: 'roteiro', titulo: 'Busca linear', arquivo: 'busca.js', linguagem: 'JavaScript',
+        codigo: ['function busca(v, alvo) {', '  for (var i = 0; i < v.length; i++) {', '    if (v[i] === alvo) return i;', '  }', '  return -1;', '}'],
+        entradas: {alvo: {valor: '5', rotulo: 'alvo'}},
+        roteiro: 'function (k, e) { var v = k.vetor("v", [3, 1, 4, 1, 5]); k.linha(1, "comeca no indice 0"); v.marcar(0, "atual"); k.linha(3, "achou o 5 no indice 4"); v.marcar(4, "achado"); }',
+        alternativeMarkdown: 'Busca linear passo a passo',
+      };
+      const publicado = await executarPedidoMesa({id: 'sonda-quadropend', kind: 'piece-publish', ...planoPeca});
+      registrarReal('sondaQuadroPend', `publicada id=${publicado?.id} v=${publicado?.version} titulo=${publicado?.title}`);
+      const botao = [...document.querySelectorAll('.activity-card button')]
+        .find((b) => /abrir no quadro/i.test(b.textContent || ''));
+      registrarReal('sondaQuadroPend', `card botao quadro=${botao ? 'visivel' : 'ausente'}`);
+      if (botao) {
+        botao.click();
+      } else {
+        registrarReal('sondaQuadroPend', 'card ausente: host direto + aba Livre');
+        await window.desk.quadroOpenFromCourse(publicado.id);
+        const abaLivre = await esperarSonda(
+          () => document.querySelector('#course-tabs button[data-id="mesa-free"]'), 15000)
+          ? document.querySelector('#course-tabs button[data-id="mesa-free"]') : null;
+        if (!abaLivre) throw new Error('aba Livre nao apareceu');
+        abaLivre.click();
+      }
+      await esperarSonda(
+        () => document.body?.classList.contains('workspace-free') || !!document.querySelector('#free-bar'), 20000);
+      /* Hidratação da Livre é assíncrona (switchCourse→connect→quadro):
+         esperar a peça pintada antes de logar, senão a foto sai no estado
+         vazio transitório. */
+      for (let i = 0; i < 60; i++) {
+        await new Promise((r) => setTimeout(r, 500));
+        const peca0 = document.querySelector('#quadro-piece');
+        if (peca0 && !peca0.hidden && peca0.querySelector('.activity-slot')) break;
+      }
+      const tvF = document.querySelector('#quadro-tabs')?.innerText || '';
+      const abasQ = document.querySelectorAll('#quadro-tabs > *').length;
+      const pecaQ = document.querySelector('#quadro-piece');
+      registrarReal('sondaQuadroPend', `livre apos clique inner=${window.innerWidth}x${window.innerHeight} pecaVisivel=${tvF.includes('Busca linear') ? 'sim' : 'NAO'} abas=${abasQ} pecaHidden=${pecaQ ? String(pecaQ.hidden) : 'sem'} body=${document.body?.className || ''}`);
+    } catch (erroQuadro) {
+      registrarReal('sondaQuadroPend', `erro: ${erroQuadro instanceof Error ? erroQuadro.message : String(erroQuadro)}`);
+    }
+    return;
+  }
   const alternador = await esperarSonda(() => document.querySelector('#sidechat-toggle'))
     ? document.querySelector('#sidechat-toggle') : null;
   if (!alternador) { registrarChamada('sondaLado', 'alternador do lateral não apareceu'); return; }
