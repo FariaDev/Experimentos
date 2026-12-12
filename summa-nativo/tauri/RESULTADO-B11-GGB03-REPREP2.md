@@ -97,6 +97,16 @@ O cargo da fatia fica como terminal da suíte de merge (com disco
 liberado), como já era o desenho da prep — lá o cargo sobre `e74e13e`
 fechou exit 0, 124 testes, 123 passed, 1 ignored.
 
+Disposição da orquestradora (continuação, 2026-12-12): o cargo desta
+fatia segue **pendente para a suíte completa do merge da
+orquestradora**, por contenção da trava. Segundo a orquestradora, ela
+matou o cargo órfão desta fatia para liberar a trava `pesado.sh`
+(mesmo stall de incremental no HD externo que travou a suíte do merge
+do followup); na conferência desta continuação nenhum processo de
+cargo desta worktree estava rodando, e a trava seguia com o cargo da
+suíte do followup (dono `85024`). Nenhum cargo ou npm foi rerodado
+nesta continuação; os números acima são os da corrida original.
+
 ## DECISÃOs herdadas da prep (para julgamento do Duet — sem decisão nova)
 
 As três decisões abaixo vêm registradas no
