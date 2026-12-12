@@ -1,0 +1,7 @@
+fluxo=fimdia tema=escuro
+mesa pronta=sim
+item encerrar="Encerrar por hoje"
+item clicado=clicado dialogo aberto=sim
+janela: 68633 69,49,1191,763
+foto capturas-prova-b11follow/153-escuro-fimdia.png: 2382x1526
+salvar=clicado dialogo fechou=sim processo.json=/tmp/summa-b11follow-prova/153-fimdia-escuro/runtime/resume.json {"curso-b1":{"stopped":"Parei na página 3 dos limites.","next":"Refazer o exercício 2 amanhã.","exercise":"","xopp":"","pages":[]}}

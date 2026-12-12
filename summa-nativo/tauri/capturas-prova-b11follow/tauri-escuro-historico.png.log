@@ -1,0 +1,16 @@
+modo=histpar tema=escuro
+janela: 69174 69,49,1191,763
+marcador histpar-img-ok=sim: sim
+janela: 69174 69,49,1191,763
+foto capturas-prova-b11follow/tauri-escuro-historico.png: 2382x1526
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaHistPar \"início\"","ts":1797097820161}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.noteCardSave \"B.7\"","ts":1797097820188}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.connect \"fake local B.8 (sessão/modelos/medidor pelo HTTP do fake)\"","ts":1797097820296}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaHistPar \"guarda sintetica visivel=sim\"","ts":1797097820427}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaHistPar \"histpar-img-ok=sim natural=640x360 spanPendente=nenhum shots=1\"","ts":1797097820563}
+sandbox_extension_issue_file_to_process failed for /tmp/summa-b11follow-prova/tauri-histpar-escuro/SummaTauriB11Follow.app: 1 (Operation not permitted)
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaHistPar "início"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.noteCardSave "B.7"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.connect "fake local B.8 (sessão/modelos/medidor pelo HTTP do fake)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaHistPar "guarda sintetica visivel=sim"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaHistPar "histpar-img-ok=sim natural=640x360 spanPendente=nenhum shots=1"

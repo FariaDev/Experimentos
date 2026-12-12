@@ -1,0 +1,21 @@
+modo=notaguard tema=claro
+janela: 69126 69,49,1191,763
+marcador notaguard-salvo=sim: sim
+janela: 69126 69,49,1191,763
+foto capturas-prova-b11follow/tauri-claro-nota-guardada.png: 2382x1526
+Notas/: []
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaNotaGuard \"início\"","ts":1797097787438}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.noteCardSave \"B.7\"","ts":1797097787468}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.connect \"fake local B.8 (sessão/modelos/medidor pelo HTTP do fake)\"","ts":1797097787578}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaNotaGuard \"guarda sintetica visivel=sim\"","ts":1797097787708}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaNotaGuard \"notapar-pendente titulo=\\\"Nota sintética da captura\\\" guardar=\\\"Guardar\\\"\"","ts":1797097787708}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.noteCardSave {\"id\":\"card-11111111-2222-4333-8444-555555555555\"}","ts":1797097787708}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaNotaGuard \"notaguard-salvo=sim texto=\\\"Nota sugeridaNota sintética da capturaResumo sintético para o par visual do cartão Guardar.Guardada em Notas/Nota sintética da capt","ts":1797097787846}
+sandbox_extension_issue_file_to_process failed for /tmp/summa-b11follow-prova/tauri-notaguard-claro/SummaTauriB11Follow.app: 1 (Operation not permitted)
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaNotaGuard "início"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.noteCardSave "B.7"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.connect "fake local B.8 (sessão/modelos/medidor pelo HTTP do fake)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaNotaGuard "guarda sintetica visivel=sim"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaNotaGuard "notapar-pendente titulo=\"Nota sintética da captura\" guardar=\"Guardar\""
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.noteCardSave {"id":"card-11111111-2222-4333-8444-555555555555"}
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaNotaGuard "notaguard-salvo=sim texto=\"Nota sugeridaNota sintética da capturaResumo sintético para o par visual do cartão Guardar.Guardada em Notas/Nota sintética da capt

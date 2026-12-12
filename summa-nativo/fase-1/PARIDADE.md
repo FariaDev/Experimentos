@@ -537,6 +537,19 @@ resto 58).
   (`tauri/RESULTADO-B11-R11.md`). Par de capturas do cartão nos dois temas
   segue pendente — dono: fatia de capturas/sonda GUI da B.11; a marca
   deste comportamento é do orquestrador no merge.
+- **Nota de 12/12/2026 (fatia de capturas-followup
+  `t3/b11-capturas-pares-visuais`, branch não mesclada):** os pares
+  visuais pendentes das Notas R1 e R11 e do item 7 (R8) foram
+  capturados nos dois temas, janela 2382×1526 só do app, 1.5.3
+  isolada × porte — diálogo "Encerrar por hoje", cartão "Guardar"
+  (pendente e guardado) e imagem real no histórico do tutor
+  (`tauri/capturas-prova-b11follow/`, detalhes e limites em
+  `tauri/RESULTADO-B11-CAPTURAS-FOLLOWUP.md`). Achado da captura:
+  a fábrica do cartão guardava o fallback vazio de núcleos do boot
+  e o cartão pendente nunca pintava no porte; corrigido com
+  resolução preguiçosa no shim do host (sem tocar `casca-real/src/`),
+  com teste de regressão. Nenhuma caixa virada aqui — a marca dos
+  comportamentos é do orquestrador no merge.
 - **Nota R3 (revisão geral B.11, sem caixa própria):** os 16 métodos
   `desk.*` de backup/share (`backupStatus` … `shareImportCourse`),
   antes `undefined` pelo Proxy (o painel de backup nascia morto no
