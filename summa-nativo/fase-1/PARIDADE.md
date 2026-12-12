@@ -647,6 +647,15 @@ resto 58).
   e default-on seguem com o Lucas (D29.7) e o par visual do Sobre é da
   verificação — por isso o item fica `[~]`: esta nota só tira o
   `components` da lista de stubs do D29, sem fechar o atualizador.
+- Nota 2026-12-12 (recheck da D29 — `RESULTADO-B11-D29-RECHECK.md`; caixa
+  segue `[~]`, nenhum flip): conferidos 17 pontos fiel×porte (ordem do
+  núcleo, Mesa filtrada fora, consumo no `#about-dialog`, OpenCode do
+  PATH, Xournal++ sob clique/cache de 24 h, sem Node no bundle):
+  15 CONFORME e 2 CORRIGIDO com teste de regressão (costura que rejeita
+  não derruba mais o painel; `tag_name` da API sem `v` aceito como na
+  fiel). Retry único da API, plist binário e dedup de GETs viraram
+  DECISÃOs R1–R3 do recheck. Suíte 476/476, fidelidade 673, cargo 132+1.
+  Endpoint/chave/default-on seguem com o Lucas (D29.7).
 
 ## Decisões de diferença (preencher ao usar)
 
