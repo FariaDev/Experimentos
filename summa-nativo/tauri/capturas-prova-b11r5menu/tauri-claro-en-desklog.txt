@@ -1,0 +1,4 @@
+tema=claro via=-AppleLanguages (en-US) argv + LANG=en_US.UTF-8; semente virgem sem uiLanguage
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.configModo \"config\"","ts":1797085973128}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.menuNativo \"sincronizado accelerators=6 conferir=true\"","ts":1797085973175}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.menuNativo \"sincronizado accelerators=6 conferir=true\"","ts":1797085973182}
