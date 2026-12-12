@@ -652,3 +652,38 @@ até a resposta dele.
   linux/windows/macos), `ALL PROOFS CHECK` ×3 conferido nos logs.
   Fatia curta (nº3 + GeoGebra fiel×fiel + par blob) segue em curso
   sobre a base `d9980a5`.
+- Fatia curta (nº3 livres + GeoGebra fiel×fiel + par blob) MESCLADA
+  (b5dd8ef, merge b05dff6; único conflito em casca.html, regenerado,
+  hash CSP sha256-3Ycas8XCmucgmSUcyh9X41Tl8NXcm1QBixYbOaXtEJg=;
+  shim-boot, estudo-shim, PARIDADE e casca-estudo.test auto-mesclaram
+  — conferidos: sonda leitor-sel, fiação do estudo, embrulho do
+  connect da Livre e guarda ehCursoLivreEstudo presentes). Nº3: a
+  causa era texto/lógica do porte (o connect servia a loja fake
+  "Conversa N" em vez do índice livre; a semente B.7 corria no escopo
+  mesa-free gerando o selo "Caderno 1") — corrigida no shim, sem
+  tocar casca-real/src/; par refeito 2382×1526 dos dois lados e
+  temas, tamanhos conferidos via sips pelo orquestrador e fotos
+  olhadas (cabeçalho "Sessão" dos dois lados, selo ausente);
+  casca-livre verde na foto nova. Item principal volta a [x] no
+  merge; D2/D3 (material gerado/promotion) seguem [~] com dono
+  "fatia do material PDF/promotion". GeoGebra: fiel×fiel 0,000% e
+  porte×porte 0,000% (atalho×menu, mesma sessão, MD5 igual) ×
+  fiel×porte 3,901% claro / 3,975% escuro concentrados no painel
+  Álgebra — a deriva não é ruído do mesmo lado, é entre motores;
+  regeneração entre sessões novas não refeita. Segue [~], dono
+  fatia GeoGebra com o par entre sessões; nenhuma marca mexida.
+  Blob: fiel recapturado 2382×1526 com pixelMagenta=true nos dois
+  temas; o porte pelo script travou (hang sob oclusão) e a foto em
+  disco é de outro agente (figura sobreposta ao setup virgem) —
+  B8#9 segue [~], dono: recaptura pelo script na fatia de recaptura
+  em curso. Contagens por delta: **49 `[x]` / 16 `[~]` / 0 `[ ]`**
+  (nº3 [~]→[x]). Suíte do orquestrador verde: npm 349/349,
+  fidelidade 673, check 183, parity 3, proof ok, tear 200/200,
+  cargo 102/0/1, bundle .app 22,02 MiB/.dmg 10,19 MiB, test:janela
+  10/10 em 55,0 s, atualizador 3/3 (artefatos 0.1.0/0.1.1
+  reconstruídos e o work dir apagado na limpeza). Worktree e branch
+  da fatia curta removidos. Disco 27 GiB livres.
+- CI do head `b05dff6` (merge da fatia curta): run 48916429527
+  terminal success nos três jobs (instaladores
+  linux/macos/windows). Fatia de recaptura seleção/tinta (mesmo
+  tamanho) + par blob do porte pelo script em curso.
