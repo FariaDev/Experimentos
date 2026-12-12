@@ -4661,8 +4661,26 @@ async function sondarProvaLateral(modo) {
         const peca0 = document.querySelector('#quadro-piece');
         if (peca0 && !peca0.hidden && peca0.querySelector('.activity-slot')) break;
       }
+      let abasQ = document.querySelectorAll('#quadro-tabs > *').length;
+      if (abasQ === 0) {
+        /* Corrida de hidratação: a pintura pode ter rodado com a sessão da
+           mesa e nunca repetiu com a da Livre. Ida e volta por gestos reais
+           (aba Estudo → aba Livre) força a pintura com a sessão certa. */
+        registrarReal('sondaQuadroPend', 'primeira tentativa sem abas: retry Estudo->Livre');
+        const abaEstudo = document.querySelector('#course-tabs button[data-id="curso-b1"]');
+        if (abaEstudo) {
+          abaEstudo.click();
+          await esperarSonda(() => !document.body?.classList.contains('workspace-free'), 20000).catch(() => {});
+          document.querySelector('#course-tabs button[data-id="mesa-free"]')?.click();
+          for (let i = 0; i < 60; i++) {
+            await new Promise((r) => setTimeout(r, 500));
+            const peca1 = document.querySelector('#quadro-piece');
+            if (peca1 && !peca1.hidden && peca1.querySelector('.activity-slot')) break;
+          }
+          abasQ = document.querySelectorAll('#quadro-tabs > *').length;
+        }
+      }
       const tvF = document.querySelector('#quadro-tabs')?.innerText || '';
-      const abasQ = document.querySelectorAll('#quadro-tabs > *').length;
       const pecaQ = document.querySelector('#quadro-piece');
       registrarReal('sondaQuadroPend', `livre apos clique inner=${window.innerWidth}x${window.innerHeight} pecaVisivel=${tvF.includes('Busca linear') ? 'sim' : 'NAO'} abas=${abasQ} pecaHidden=${pecaQ ? String(pecaQ.hidden) : 'sem'} body=${document.body?.className || ''}`);
     } catch (erroQuadro) {
