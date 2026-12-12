@@ -4547,6 +4547,73 @@ async function sondarProvaLateral(modo) {
     }
     return;
   }
+  if (modo === 'exportpend') {
+    /* B.11 capturas pendentes: exportar a conversa pelo item real do ⋯.
+       No porte atual (pré-correção be7b582) o caminho REAL estudoGravar
+       recusa exportacao-chat.md e o renderer mostra o toast de erro; a
+       sonda só clica e registra o toast, sem tocar no fluxo. */
+    registrarReal('sondaExportPend', 'início da sonda de exportar');
+    try {
+      const mais = await esperarSonda(() => document.querySelector('#chat-more'), 30000)
+        ? document.querySelector('#chat-more') : null;
+      if (!mais) throw new Error('#chat-more não apareceu');
+      mais.click();
+      const acharItem = () => [...document.querySelectorAll('#chat-more-pop button')]
+        .find((b) => /export/i.test(b.textContent || ''));
+      const item = await esperarSonda(() => acharItem(), 15000) ? acharItem() : null;
+      registrarReal('sondaExportPend', `item exportar=${item ? 'visível' : 'ausente'}`);
+      if (!item) throw new Error('item Exportar não apareceu no ⋯');
+      item.click();
+      await esperarSonda(() => (document.querySelector('#toast')?.textContent || '').trim().length > 0, 15000);
+      const toast = (document.querySelector('#toast')?.textContent || '').trim().slice(0, 220);
+      registrarReal('sondaExportPend', `toast=${JSON.stringify(toast)}`);
+    } catch (erroExport) {
+      registrarReal('sondaExportPend', `erro: ${erroExport instanceof Error ? erroExport.message : String(erroExport)}`);
+    }
+    return;
+  }
+  if (modo === 'quadropend') {
+    /* B.11 capturas pendentes (R9): publica a peça sintética pela rota
+       real do executor (piece-publish) e segue o mesmo caminho do botão
+       "Abrir no quadro" (study/quadro/quadro-open.mjs). No porte o host
+       quadroOpenFromCourse é stub (STUB no log) e a Livre abre sem peça. */
+    registrarReal('sondaQuadroPend', 'início da sonda do quadro');
+    try {
+      await esperarSonda(() => typeof globalThis.__summaB7?.ajudantes?.documentThemeCss === 'function', 30000);
+      const planoPeca = {
+        kit: 'roteiro', titulo: 'Busca linear', arquivo: 'busca.js', linguagem: 'JavaScript',
+        codigo: ['function busca(v, alvo) {', '  for (var i = 0; i < v.length; i++) {', '    if (v[i] === alvo) return i;', '  }', '  return -1;', '}'],
+        entradas: {alvo: {valor: '5', rotulo: 'alvo'}},
+        roteiro: 'function (k, e) { var v = k.vetor("v", [3, 1, 4, 1, 5]); k.linha(1, "comeca no indice 0"); v.marcar(0, "atual"); k.linha(3, "achou o 5 no indice 4"); v.marcar(4, "achado"); }',
+        alternativeMarkdown: 'Busca linear passo a passo',
+      };
+      const publicado = await executarPedidoMesa({id: 'sonda-quadropend', kind: 'piece-publish', ...planoPeca});
+      registrarReal('sondaQuadroPend', `publicada id=${publicado?.id} v=${publicado?.version} titulo=${publicado?.title}`);
+      const botao = [...document.querySelectorAll('.activity-card button')]
+        .find((b) => /abrir no quadro/i.test(b.textContent || ''));
+      registrarReal('sondaQuadroPend', `card botao quadro=${botao ? 'visivel' : 'ausente'}`);
+      if (botao) {
+        botao.click();
+      } else {
+        /* Sem card no chat (a publicação da sonda não passa pela fala do
+           tutor), o mesmo método do botão é chamado direto e a aba Livre
+           é clicada — a ordem do switchCourse fiel (load, depois troca). */
+        registrarReal('sondaQuadroPend', 'card ausente: host direto + aba Livre');
+        await window.desk.quadroOpenFromCourse(publicado.id);
+        const abaLivre = await esperarSonda(
+          () => document.querySelector('#course-tabs button[data-id="mesa-free"]'), 15000)
+          ? document.querySelector('#course-tabs button[data-id="mesa-free"]') : null;
+        if (!abaLivre) throw new Error('aba Livre nao apareceu');
+        abaLivre.click();
+      }
+      await esperarSonda(
+        () => document.body?.classList.contains('workspace-free') || !!document.querySelector('#free-bar'), 20000);
+      registrarReal('sondaQuadroPend', `livre apos clique body=${document.body?.className || ''}`);
+    } catch (erroQuadro) {
+      registrarReal('sondaQuadroPend', `erro: ${erroQuadro instanceof Error ? erroQuadro.message : String(erroQuadro)}`);
+    }
+    return;
+  }
   const alternador = await esperarSonda(() => document.querySelector('#sidechat-toggle'))
     ? document.querySelector('#sidechat-toggle') : null;
   if (!alternador) { registrarChamada('sondaLado', 'alternador do lateral não apareceu'); return; }

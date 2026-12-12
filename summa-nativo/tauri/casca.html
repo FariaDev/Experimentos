@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2icSkmQ9fp3zM1r/oo4WDrA12itwcVYtPzXqWXoftHQ=' 'wasm-unsafe-eval' 'sha256-2icSkmQ9fp3zM1r/oo4WDrA12itwcVYtPzXqWXoftHQ=' 'sha256-2icSkmQ9fp3zM1r/oo4WDrA12itwcVYtPzXqWXoftHQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0whEj94uUMokMEsqqbUAOv02yJSs9O83KeufIObPP1M=' 'wasm-unsafe-eval' 'sha256-0whEj94uUMokMEsqqbUAOv02yJSs9O83KeufIObPP1M=' 'sha256-0whEj94uUMokMEsqqbUAOv02yJSs9O83KeufIObPP1M='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -23359,6 +23359,73 @@ async function sondarProvaLateral(modo) {
       registrarReal('sondaF11', `figura-ok: ${Boolean(pngBase64) && pixelMagenta} png=${Boolean(pngBase64)} pixelMagenta=${pixelMagenta} previewed=${publicado?.previewed}`);
     } catch (erroFigura) {
       registrarReal('sondaF11', `figura-ok: false erro=${erroFigura instanceof Error ? erroFigura.message : String(erroFigura)}`);
+    }
+    return;
+  }
+  if (modo === 'exportpend') {
+    /* B.11 capturas pendentes: exportar a conversa pelo item real do ⋯.
+       No porte atual (pré-correção be7b582) o caminho REAL estudoGravar
+       recusa exportacao-chat.md e o renderer mostra o toast de erro; a
+       sonda só clica e registra o toast, sem tocar no fluxo. */
+    registrarReal('sondaExportPend', 'início da sonda de exportar');
+    try {
+      const mais = await esperarSonda(() => document.querySelector('#chat-more'), 30000)
+        ? document.querySelector('#chat-more') : null;
+      if (!mais) throw new Error('#chat-more não apareceu');
+      mais.click();
+      const acharItem = () => [...document.querySelectorAll('#chat-more-pop button')]
+        .find((b) => /export/i.test(b.textContent || ''));
+      const item = await esperarSonda(() => acharItem(), 15000) ? acharItem() : null;
+      registrarReal('sondaExportPend', `item exportar=${item ? 'visível' : 'ausente'}`);
+      if (!item) throw new Error('item Exportar não apareceu no ⋯');
+      item.click();
+      await esperarSonda(() => (document.querySelector('#toast')?.textContent || '').trim().length > 0, 15000);
+      const toast = (document.querySelector('#toast')?.textContent || '').trim().slice(0, 220);
+      registrarReal('sondaExportPend', `toast=${JSON.stringify(toast)}`);
+    } catch (erroExport) {
+      registrarReal('sondaExportPend', `erro: ${erroExport instanceof Error ? erroExport.message : String(erroExport)}`);
+    }
+    return;
+  }
+  if (modo === 'quadropend') {
+    /* B.11 capturas pendentes (R9): publica a peça sintética pela rota
+       real do executor (piece-publish) e segue o mesmo caminho do botão
+       "Abrir no quadro" (study/quadro/quadro-open.mjs). No porte o host
+       quadroOpenFromCourse é stub (STUB no log) e a Livre abre sem peça. */
+    registrarReal('sondaQuadroPend', 'início da sonda do quadro');
+    try {
+      await esperarSonda(() => typeof globalThis.__summaB7?.ajudantes?.documentThemeCss === 'function', 30000);
+      const planoPeca = {
+        kit: 'roteiro', titulo: 'Busca linear', arquivo: 'busca.js', linguagem: 'JavaScript',
+        codigo: ['function busca(v, alvo) {', '  for (var i = 0; i < v.length; i++) {', '    if (v[i] === alvo) return i;', '  }', '  return -1;', '}'],
+        entradas: {alvo: {valor: '5', rotulo: 'alvo'}},
+        roteiro: 'function (k, e) { var v = k.vetor("v", [3, 1, 4, 1, 5]); k.linha(1, "comeca no indice 0"); v.marcar(0, "atual"); k.linha(3, "achou o 5 no indice 4"); v.marcar(4, "achado"); }',
+        alternativeMarkdown: 'Busca linear passo a passo',
+      };
+      const publicado = await executarPedidoMesa({id: 'sonda-quadropend', kind: 'piece-publish', ...planoPeca});
+      registrarReal('sondaQuadroPend', `publicada id=${publicado?.id} v=${publicado?.version} titulo=${publicado?.title}`);
+      const botao = [...document.querySelectorAll('.activity-card button')]
+        .find((b) => /abrir no quadro/i.test(b.textContent || ''));
+      registrarReal('sondaQuadroPend', `card botao quadro=${botao ? 'visivel' : 'ausente'}`);
+      if (botao) {
+        botao.click();
+      } else {
+        /* Sem card no chat (a publicação da sonda não passa pela fala do
+           tutor), o mesmo método do botão é chamado direto e a aba Livre
+           é clicada — a ordem do switchCourse fiel (load, depois troca). */
+        registrarReal('sondaQuadroPend', 'card ausente: host direto + aba Livre');
+        await window.desk.quadroOpenFromCourse(publicado.id);
+        const abaLivre = await esperarSonda(
+          () => document.querySelector('#course-tabs button[data-id="mesa-free"]'), 15000)
+          ? document.querySelector('#course-tabs button[data-id="mesa-free"]') : null;
+        if (!abaLivre) throw new Error('aba Livre nao apareceu');
+        abaLivre.click();
+      }
+      await esperarSonda(
+        () => document.body?.classList.contains('workspace-free') || !!document.querySelector('#free-bar'), 20000);
+      registrarReal('sondaQuadroPend', `livre apos clique body=${document.body?.className || ''}`);
+    } catch (erroQuadro) {
+      registrarReal('sondaQuadroPend', `erro: ${erroQuadro instanceof Error ? erroQuadro.message : String(erroQuadro)}`);
     }
     return;
   }

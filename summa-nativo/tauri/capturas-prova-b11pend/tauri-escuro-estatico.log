@@ -1,0 +1,6 @@
+frente=estatico tema=escuro
+boot connect real: sim
+{"area":"casca","level":"info","msg":"SUMMA_CASCA STUB desk.init \"real: dados iniciais sintéticos\"","ts":1797066400339}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.connect \"fake local B.8 (sessão/modelos/medidor pelo HTTP do fake)\"","ts":1797066400397}
+[summa-nativo-tauri] SUMMA_CASCA STUB desk.init "real: dados iniciais sintéticos"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.connect "fake local B.8 (sessão/modelos/medidor pelo HTTP do fake)"
