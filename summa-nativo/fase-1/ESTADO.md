@@ -987,3 +987,25 @@ sidechat (sub-item da foto por gesto já refeita na fatia 13).
   (`shim-boot.mjs`; Rust `idioma_salvo=None` em virgem). Em
   máquina en-US isso é diferença visível; pede sonda própria
   na fatia R5 antes de virar defeito afirmado.
+- Merge da recaptura `9a907c0` (orquestrador): suíte completa
+  na árvore mesclada — npm 361/361, fidelidade 673, check 187,
+  parity 3, proof ok (`ALL PROOFS CHECK`), tear 200/200,
+  cargo 108/0/1 pela trava, bundle codesign ok
+  (`casca_retomada_gravar` ×4), `test:janela` 10/10,
+  `test:atualizador` 3/3 após rebuild §6. Seleção/tinta
+  `[x]` no merge: contagem 43 `[x]` / 9 `[~]` / 0 `[ ]`.
+  Artefatos da suíte apagados (dist, node_modules, saidas,
+  atualizador-teste-work); gen/schemas revertido.
+- Entregas aguardando revisão/merge do orquestrador: R2
+  biblioteca `c66c3e9` (thread `mcp:ad3a5307…` concluída;
+  par limpo mesmo tamanho nos dois temas, item vira `[x]` no
+  merge se a revisão confirmar) e R10 escritas `3797402`
+  (watchdog de save compartilhado, stubs mortos R17 fora,
+  locks `conferir.rs` sem expect — S2; thread
+  `mcp:938696aa…` concluída). Ambas serão arquivadas no
+  merge. D2/D3 segue em curso investigando PDF em branco na
+  impressão (hipóteses de foco/deslocamento em build única).
+- R4 attachChatPDF lançada como subagente `delegate_task`
+  (worktree própria, base `9a907c0`): porte do anexo de PDF ao
+  chat com teste; sem tocar `casca-real/src/`. Agentes em
+  curso: D2/D3 + R4 (2) + orquestrador; vagas para R11 e R5.
