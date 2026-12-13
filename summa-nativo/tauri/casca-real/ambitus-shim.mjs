@@ -91,11 +91,13 @@ export function criarBrokerPaginaAmbitus({holdMs = 25000, answerMs = 5000, grace
   /** @param {{resolve: (outcome: any) => void}} entrada */
   function entregar(entrada) {
     const id = newId();
+    /* Sem unref: este timer resolve a promise de quem aguarda o pedido;
+       unref'd, um consumidor Node com só este handle pendente vê o loop
+       esvaziar e a promise nunca assentar (cancelado no CI). */
     const timer = setTimeout(() => {
       pendentes.delete(id);
       entrada.resolve({ok: false, reason: 'timeout'});
     }, answerMs);
-    timer.unref?.();
     pendentes.set(id, {resolve: entrada.resolve, timer});
     terminarPoll(200, {pedido: id});
   }
@@ -127,12 +129,12 @@ export function criarBrokerPaginaAmbitus({holdMs = 25000, answerMs = 5000, grace
     return new Promise((resolve) => {
       if (!estaConectado()) { resolve({ok: false, reason: 'not-connected'}); return; }
       if (atual) { entregar({resolve}); return; }
+      /* Sem unref pelo mesmo motivo do timer de `entregar`: resolve a promise. */
       const entrada = {resolve, timer: setTimeout(() => {
         const at = querendo.indexOf(entrada);
         if (at >= 0) querendo.splice(at, 1);
         resolve({ok: false, reason: 'not-connected'});
       }, waitPollMs)};
-      entrada.timer.unref?.();
       querendo.push(entrada);
     });
   }

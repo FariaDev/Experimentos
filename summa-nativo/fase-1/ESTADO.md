@@ -2940,3 +2940,15 @@ no `UNUserNotificationCenter` (`notificacao::instalar_foco`,
 `bundleProxyForCurrentProcess is nil`); a 1ª corrida 8/10
 foi esse erro de snapshot, não regressão — snapshot é a
 `.app` inteira via `SUMMA_TESTE_BIN`.
+- CI `49054569224` (head `95978c8`): failure ×3 no passo
+  npm — 8 testes do Ambitus cancelados nos três sistemas
+  (`cancelledByParent`, "event loop has already resolved"
+  no teste 22, `casca-b11-ambitus.test.mjs:177`). Causa: os
+  timers do broker que resolvem promises (`entregar` e
+  `request` em `ambitus-shim.mjs`) tinham `unref()`; no
+  runner o loop esvaziava antes do disparo (local passava
+  por handle ambiente). Fix da orquestradora no merge:
+  `unref` removido só desses dois timers (graça e hold
+  seguem `unref'd`, são de fundo); arquivo isolado 10/10
+  ×3 corridas, suíte 613/613 com 0 cancelled. CI refeito
+  no commit do fix.
