@@ -3279,3 +3279,7 @@ test:atualizador 3/3 PASS. Nenhuma caixa tocada. Contagem
 mecânica: 45 [x] / 9 [~] / 0 [ ]. CI deste push no commit
 seguinte. Disco interno 26.266.612 KiB, quase no piso de
 26.214.400 KiB: nenhum subagente lançado.
+- CI `49072610204` (head `803f1b2`): success ×3 (linux
+  `150949413057`, windows `150949413300`, macos
+  `150949413386`), `ALL PROOFS CHECK` conferido 1× por job
+  no log. D23 FECHADO (merge `379125e`).
