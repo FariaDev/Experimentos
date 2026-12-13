@@ -1,0 +1,18 @@
+{
+ "tema": "claro",
+ "conectadoPeloReal": true,
+ "respondeuPedido": true,
+ "envioReal": "nao-tentado",
+ "linhasAmbitusNoLog": [
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.ambitusTransporte \\\"identidade retirada porta=52924\\\"\",\"ts\":1797108574983}",
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.onAmbitusPage \\\"ouvindo (dispara no B.4)\\\"\",\"ts\":1797108575038}",
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.onAmbitusPageThumb \\\"ouvindo (dispara no B.4)\\\"\",\"ts\":1797108575039}",
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.onCaptureAvailability \\\"captureAvailable=true ambitusLinked=false\\\"\",\"ts\":1797108575102}",
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.ambitus \\\"ambitus: conectado\\\"\",\"ts\":1797108584483}",
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.captureReady \\\"real: página do Ambitus pela ponte\\\"\",\"ts\":1797108588678}",
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.ambitusTransporte \\\"GET /pedido-pagina -> 200\\\"\",\"ts\":1797108588679}",
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.ambitus \\\"ambitus: pagina-atual sem-pagina\\\"\",\"ts\":1797108588680}",
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.ambitusTransporte \\\"POST /pagina-atual -> 200\\\"\",\"ts\":1797108588680}"
+ ],
+ "saidaAmbitus": "xopp-Message: 17:49:43.894: Setting LANG and LC_MESSAGES to en_BR.UTF-8\n\n(io.github.fariadev.Ambitus:50714): xopp-WARNING **: 17:49:44.064: XournalMain: System default locale could not be set.\n - Caused by: collate_byname<char>::collate_byname failed to construct for \n - Note that it is not supported to set the locale using mingw-w64-ucrt on windows.\n - This could be solved by compiling xournalpp with msvc\nxopp-Message: 17:49:44.073: Looking for config file in system config directories\n\n(io.github.fariadev.Ambitus:50714): xopp-WARNING **: 17:49:44.074: Settings file /Users/would/Library/Caches/summa-nativo/iso-ambitus-real-claro-R61pDb/home/.config/ambitus/settings.xml does not exist. Regenerating. \nxopp-Message: 17:49:44.080: Using default latex template in /Applications/Ambitus.app/Contents/resources/default_template.tex\n\n(io.github.fariadev.Ambitus:50714): xopp-WARNING **: 17:49:44.130: No device found. Is Xournal++ running in debugger / Eclipse...?\nProbably this is the reason for not finding devices!\n\n\n(io.github.fariadev.Ambitus:50714): xopp-WARNING **: 17:49:44.227: No device found. Is Xournal++ running in debugger / Eclipse...?\nProbably this is the reason for not finding devices!\n\n\n(io.github.fariadev.Ambitus:50714): Gtk-CRITICAL **: 17:49:44.391: gtk_widget_draw: assertion '!widget->priv->alloc_needed' failed\n"
+}

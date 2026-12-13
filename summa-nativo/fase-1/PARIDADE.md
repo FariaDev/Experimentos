@@ -509,6 +509,24 @@ resto 58).
   tira item, accelerator de menu e registro do global; o global
   acorda só a janela principal; escolher o programa reconstrói o
   menu com o rótulo novo na hora (`tauri/RESULTADO-B11-MENUS-CONFERIR.md`).
+  B.11 Ambitus (ponte no shim + transporte Rust): ver
+  `tauri/RESULTADO-B11-AMBITUS.md` — a 1.5.3 tem produtor real (host
+  HTTP local + broker); o porte traz broker, rotas, tinta e o ramo do
+  Conferir no shim, provados com produtor fake nomeado
+  (`tests/casca-b11-ambitus`), e o ouvinte TCP em
+  `src-tauri/src/ambitus.rs` (127.0.0.1 efêmera, `ambitus-bridge.json`
+  0600), provado com produtor sintético por TCP cru nos testes Rust —
+  sem dono transferência; a composição no app lançado e a leitura de
+  tinta contra OpenCode real seguem sem prova de campo (limites no
+  RESULTADO); caixa segue `[~]` até o merge julgar, sem `[x]` apoiado
+  em stub.
+  Fatia B.11 Ambitus GUI (composição no app lançado, par fotográfico
+  nos dois temas, cliente sintético nomeado de protocolo fiel e app
+  Ambitus real exercitado no poll/Conferir; tinta real contra
+  OpenCode segue sem prova): ver `tauri/RESULTADO-B11-AMBITUS-GUI.md`
+  — três correções do shim achadas pela prova de campo (refresh do
+  catálogo de tinta, lista de textos da leitura, CRC do PNG
+  achatado); caixa segue `[~]`, sem flip nesta nota.
 
 ## Livros, estudo e revisão (parte resto/estudo)
 

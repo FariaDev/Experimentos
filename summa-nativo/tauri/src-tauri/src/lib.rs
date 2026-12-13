@@ -5,6 +5,7 @@
 //! guardar a configuração de partida (`--pdf`, `SUMMA_NATIVO_*`) e imprimir
 //! os eventos do contrato de medição no stdout. Todo o renderer é webview.
 
+mod ambitus;
 mod barra_titulo;
 mod chatpdf;
 mod copia;
@@ -1290,6 +1291,7 @@ pub fn run() {
         .manage(EstadoAtualizador(std::sync::Arc::new(Mutex::new(
             InternoAtualizador::default(),
         ))))
+        .manage(ambitus::TransporteAmbitus::novo())
         .on_menu_event(|app, evento| {
             menu::tratar_clique(app, evento.id().as_ref());
         })
@@ -1380,6 +1382,16 @@ pub fn run() {
                     eprintln!("[casca-janela] fechamento pedido; aguardando flush da UI");
                     let _ = janela.emit("casca-save-flush", ());
                 }
+                // B.11 D27/D28: com a janela morta, o arquivo da ponte
+                // desta partida sai (o `close` fiel); o processo encerra em seguida.
+                WindowEvent::Destroyed => {
+                    use tauri::Manager;
+                    if let Some(transporte) =
+                        janela.app_handle().try_state::<ambitus::TransporteAmbitus>()
+                    {
+                        ambitus::encerrar(transporte.inner());
+                    }
+                }
                 _ => {}
             }
         })
@@ -1393,6 +1405,19 @@ pub fn run() {
                 // barra própria (overlay do renderer) assume; no macOS
                 // a decisão devolve "system" e nada muda.
                 barra_titulo::aplicar_decoracoes(app.handle());
+                // B.11 D27/D28: o ouvinte da ponte Ambitus sobe junto da
+                // casca real (só nesse modo o shim escuta os eventos dele).
+                // Falha de transporte não derruba o app: loga e segue sem ponte.
+                {
+                    use tauri::Manager;
+                    let transporte = app.state::<ambitus::TransporteAmbitus>();
+                    match ambitus::iniciar(&transporte, app.handle(), &dir_casca()) {
+                        Ok(porta) => {
+                            eprintln!("[casca-ambitus] ponte no ar porta={porta}")
+                        }
+                        Err(erro) => eprintln!("[casca-ambitus] ponte nao subiu: {erro}"),
+                    }
+                }
                 colocar_janela(app.handle(), &dir_casca());
                     let inicial = menu::PedidoMenu {
                         mapa: Default::default(),
@@ -1549,7 +1574,10 @@ pub fn run() {
             copiagit::casca_git_recuperar,
             pacote::casca_pacote_exportar,
             pacote::casca_pacote_preparar,
-            pacote::casca_pacote_importar
+            pacote::casca_pacote_importar,
+            ambitus::casca_ambitus_responder,
+            ambitus::casca_ambitus_identidade,
+            ambitus::casca_ambitus_pronto
         ])
         .build(tauri::generate_context!())
         .expect("erro ao construir o app Tauri")
