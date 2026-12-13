@@ -1313,6 +1313,20 @@ são trabalho da B.11:
   `activity-preview` fiel. Prova em
   `tests/casca-mid02-retry-figura.test.mjs` (6/6). Nota sem mudança
   de caixa: o item segue `[~]` pelas condições acima.
+  Capturas pendentes (2026-12-12, `tauri/RESULTADO-B11-CAPTURAS-PENDENTES.md`):
+  o lado do porte foi recapturado **pelo script**
+  (`provar-tauri-b11pend.mjs blob {claro,escuro}`, sonda `figura11` com
+  `figura-ok: true png=true pixelMagenta=true previewed=true` no DOM nos
+  dois temas) em 2382×1526, bounds semeados 1191×763, overlay sobre a mesa
+  semeada (sem o assistente por trás). Par mesmo-tamanho dos dois temas
+  cumprido dos dois lados (fiel `casca-b11-blob-153-*` × porte
+  `casca-b11-blob-figura-*`, xadrez magenta visível nas quatro fotos,
+  conferidas uma a uma). Proposta: `[x]` no merge — a caixa segue `[~]`
+  até decisão do orquestrador; esta fatia só registra a prova.
+  Repreparo 2 (2026-12-12, `tauri/RESULTADO-B11-CAPTURAS-PENDENTES-REPREP2.md`):
+  transplante de `e20515e` sobre `d6a2642` como `392c4fc`, sem recaptura
+  e sem mudança de caixa — o item segue `[~]` até decisão do orquestrador
+  no merge.
   B8#10 captura da prova — **[x]** (fatias 2 e 6): sessão nova com
   `roundExamId` abre a rodada escopada (`eligible + start` fiel),
   `generate` pergunta ao tutor isolado em estágios, `capture` registra

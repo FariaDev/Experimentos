@@ -1,0 +1,10 @@
+frente=blob tema=claro
+figura11 png+magenta no DOM: sim
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaLado \"modo=figura11\"","ts":1797066695321}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaF11 \"inicio da sonda da figura blob\"","ts":1797066695722}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaF11 \"figura-ok: true png=true pixelMagenta=true previewed=true\"","ts":1797066696529}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.courseLibrary \"sem pdf configurado\"","ts":1797066698075}
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaLado "modo=figura11"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaF11 "inicio da sonda da figura blob"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaF11 "figura-ok: true png=true pixelMagenta=true previewed=true"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.courseLibrary "sem pdf configurado"
