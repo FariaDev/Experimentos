@@ -2781,3 +2781,31 @@ no mesmo snapshot (media 254/desvio 12 no casca-curso); sem
 loop de rerun da sequência completa. test:atualizador exit 0
 (3/3 PASS). Contagem mecânica: 45 [x] / 9 [~] / 0 [ ]. CI
 deste push no commit seguinte.
+- Push do GGB-03: `558a391..bce955d` em
+  `origin/summa-nativo/fase-1`; CI run `49047668851` em curso
+  (watch pela orquestradora). Aguardado o terminal ×3 antes do
+  próximo merge (isolamento do harness `344d6f9`).
+- Pré-merge Capturas-pendentes lançado como subagente sobre
+  `bce955d` (worktree `capturas-pendentes-pre` no HD, df interno
+  26.343.088 KiB antes do lançamento, npm verde, sem cargo;
+  sombreamento do `exportpend` só registrado, nada removido).
+- CI `49047668851` (head `bce955d`): macOS success; Linux e
+  Windows FAILURE na compilação do `vista.rs` novo do GGB-03
+  (nunca compilado fora do Mac): Linux E0599 — `write_to_png`
+  do cairo-rs 0.22 exige a feature `png` (fora do default) e
+  escreve num `Write`, não num caminho; Windows E0107/E0308 —
+  o glob do `webview2_com` sombreia `mpsc` e o canal sai com o
+  alias deles. Merge GGB-03 NÃO fechado sem CI ×3. Correção
+  aplicada nesta árvore: `std::sync::mpsc::channel`
+  qualificado no Windows; no Linux `File::create` +
+  `write_to_png(&mut arquivo)` com fechamento antes de reler;
+  feature `png` do `cairo-rs` 0.22 (já transitivo via
+  webkit2gtk, mesma versão do lock) no alvo Linux do
+  `Cargo.toml`. Cargo local da correção exit 0 (208 passed,
+  1 ignored; log `/tmp/ggb03-fix-cargo.log`); falta novo push
+  com CI ×3 (ALL PROOFS CHECK por job) antes do MARCO de CI.
+- Pré-merge Capturas-pendentes fechou em `e426d9f` sobre
+  `bce955d` (merge `ef15a02`; npm 592/592, fidelidade 673,
+  check 253, parity ok, proof ALL PROOFS CHECK; conflito só no
+  `casca.html` gerado; sombreamento `exportpend` preservado,
+  `quadropend` ainda fora da allowlist Rust).

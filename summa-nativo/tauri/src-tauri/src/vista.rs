@@ -454,14 +454,15 @@ fn capturar_snapshot_macos(
 async fn capturar_snapshot_windows(
     janela: &tauri::WebviewWindow,
 ) -> Result<Vec<u8>, String> {
-    use std::sync::mpsc;
     use webview2_com::{Microsoft::Web::WebView2::Win32::*, *};
     use windows::Win32::{
         Foundation::HGLOBAL, System::Com::StructuredStorage::CreateStreamOnHGlobal,
     };
     let stream = unsafe { CreateStreamOnHGlobal(HGLOBAL(std::ptr::null_mut()), true) }
         .map_err(|erro| format!("vista: o stream da captura não abriu ({erro})."))?;
-    let (tx_foto, rx_foto) = mpsc::channel::<Result<Vec<u8>, String>>();
+    // Qualificado: o glob do webview2_com sombreia `mpsc` (CI Windows
+    // 49047668851, E0107 no alias de 1 parâmetro deles).
+    let (tx_foto, rx_foto) = std::sync::mpsc::channel::<Result<Vec<u8>, String>>();
     let stream_no_handler = stream.clone();
     let tx_no_handler = tx_foto.clone();
     let handler = CapturePreviewCompletedHandler::create(Box::new(
@@ -549,12 +550,24 @@ fn capturar_snapshot_linux(janela: &tauri::WebviewWindow) -> Result<Vec<u8>, Str
                 move |resultado| {
                     let foto = resultado
                         .map_err(|erro| format!("vista: o snapshot do WebKitGTK falhou ({erro})."))
-                        .and_then(|mut superficie| {
-                            superficie
-                                .write_to_png(&caminho_no_callback)
-                                .map_err(|erro| {
+                        .and_then(|superficie| {
+                            // `write_to_png` do cairo-rs 0.22 escreve num
+                            // `Write` (atrás da feature `png`, CI Linux
+                            // 49047668851 E0599): arquivo temporário, fecha
+                            // antes de reler.
+                            {
+                                let mut arquivo =
+                                    std::fs::File::create(&caminho_no_callback).map_err(
+                                        |erro| {
+                                            format!(
+                                                "vista: o arquivo do snapshot não criou ({erro})."
+                                            )
+                                        },
+                                    )?;
+                                superficie.write_to_png(&mut arquivo).map_err(|erro| {
                                     format!("vista: o snapshot não virou PNG ({erro}).")
                                 })?;
+                            }
                             std::fs::read(&caminho_no_callback).map_err(|erro| {
                                 format!("vista: o PNG do snapshot não leu de volta ({erro}).")
                             })
