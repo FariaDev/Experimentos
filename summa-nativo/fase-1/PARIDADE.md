@@ -633,10 +633,23 @@ resto 58).
 
 - [x] Aba Livros: estante, leitura, índice de exercícios/figuras
   (B.7; livro sintético no isolado, pares
-  `tauri/capturas/*-b7-livros-*`).
-- [x] Plano de estudo, revisões agendadas, estatísticas (B.7;
-  plano e Caderno fotografados dos dois lados; estatísticas
-  unit-testadas, sem fotografia).
+  `tauri/capturas/*-b7-livros-*` recapturados na F3 em 2200×1400 —
+  bounds 1100×700 dos dois lados — nos dois temas; único resíduo:
+  o último dígito do placeholder do arXiv (`1706.03762`, string
+  byte-idêntica nos dois locales) corta no padding do campo no
+  porte por métrica de fonte do WebKit).
+- [x] Plano de estudo, revisões agendadas (B.7; par do Plano
+  recapturado na F3 em 2200×1400 nos dois temas, fundo Caderno
+  igual dos dois lados).
+- [~] Estatísticas de estudo (dono: orquestradora, fatia futura):
+  tela fotografada dos dois lados nos dois temas na F3 (pares
+  `tauri/capturas/*-b7-estatisticas-*`), mas o resumo do porte
+  diverge do da fiel na mesma semente: estado do bloco (porte
+  “Pausado · nada está sendo contado” × fiel “Contando agora”,
+  barra dom 30×31), rótulo da matéria (`curso-b1` × nome),
+  Tentativas (4×0) e seção final (“Exercícios com mais
+  tentativas” × “Uso do tutor no período”). Falta:
+  `studyStatsSummary` do porte calcular como o host fiel.
 - **Nota editor P0 (revisão da área do editor/tinta, sem caixa
   própria):** PDF aberto por diálogo/drop no porte só era
   autorizável depois do save do painel entrar em `state.pdfs`

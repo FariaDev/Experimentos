@@ -1,12 +1,13 @@
 // @ts-check
 /* Capturas da Summa 1.5.3 isolada para a Etapa B.7 (pares 1:1 com a casca
-   Tauri): cópia do `Summa.app` 1.5.3 em cache isolado, HOME/`TMPDIR`/
+   Tauri): fiel rodada do fonte ref153 (Electron próprio, como nas fatias
+   15/F1/F2), HOME/`TMPDIR`/
    `LEARNING_DESK_RUNTIME` próprios, runtime semeado com os MESMOS dados
    sintéticos da prova Tauri (livros/<id>/, review.json, review-schedule.json,
    pdf-notes.json, Notas do curso) e o tema pela semente `theme` do desk.json.
    CDP clica nas abas reais (Livros → leitor → Caderno → Plano) e fotografa.
    Uso: node scripts/capturar-153-b7.mjs <claro|escuro> */
-import {spawn, execFile} from 'node:child_process';
+import {spawn, execFile, execFileSync} from 'node:child_process';
 import {mkdirSync, writeFileSync, existsSync, cpSync, rmSync, readdirSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {promisify} from 'node:util';
@@ -16,22 +17,21 @@ import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMat
 
 const execFileP = promisify(execFile);
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
-const BASE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b7-prova');
-const APP = path.join(BASE, 'Summa153.app');
-const BINARIO = path.join(APP, 'Contents/MacOS/Electron');
-const ORIGEM_APP = '/tmp/summa-nativo-base/Summa.app';
+/* B7_BASE: base (runtime + lojas) fora do cache interno (padrão F2). */
+const BASE = process.env.B7_BASE || path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b7-prova');
+/* Fiel 1.5.3 do fonte (ref153): a cópia empacotada em /tmp não existe mais
+   e o app de /Applications é a 1.5.2 — nunca fotografar como se fosse a
+   1.5.3. */
+const REF_DESK = process.env.SUMMA153_REF_DESK || '/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153';
+const BINARIO = path.join(REF_DESK, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
 const RUNTIME = path.join(BASE, `runtime153-b7-${tema}`);
 const iso = criarBaseIsolada('capturar-153-b7');
 const PROVA_TAURI = path.join(BASE, 'virgem');
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const CURSO_ID = 'curso-b1';
 
-if (!existsSync(BINARIO)) {
-  if (!existsSync(ORIGEM_APP)) throw new Error(`origem 1.5.3 não achada em ${ORIGEM_APP}`);
-  console.log('ditto da cópia isolada 1.5.3…');
-  await execFileP('ditto', [ORIGEM_APP, APP]);
-}
-if (!existsSync(BINARIO)) throw new Error(`cópia isolada da 1.5.3 não achada em ${BINARIO} após ditto.`);
+if (!existsSync(BINARIO)) throw new Error(`Electron da fiel 1.5.3 não achado em ${BINARIO} (ref153 sem node_modules? instale antes)`);
+if (!existsSync(path.join(PROVA_TAURI, 'livros'))) throw new Error(`semente da prova Tauri não achada em ${PROVA_TAURI} (rode antes: provar-tauri-b7.mjs tinta/livros com B7_SEED_DIR=${PROVA_TAURI})`);
 
 /** Plano sintético idêntico ao semeado na casca Tauri (estudo-shim planoSemeado). */
 function planoSemeado() {
@@ -60,7 +60,9 @@ function semearRuntime() {
   // Mesmas lojas sintéticas da prova Tauri, nos caminhos que o host 1.5.3 lê:
   // livros/ na raiz do runtime; review/schedule/annotations idem (nomes do host).
   cpSync(path.join(PROVA_TAURI, 'livros'), path.join(RUNTIME, 'livros'), {recursive: true});
-  for (const nome of ['review.json', 'review-schedule.json', 'pdf-notes.json']) {
+  // study-stats.json: o porte guarda em estudo/, a fiel lê na raiz do
+  // runtime (statistics.cjs) — a cópia para a raiz fecha o par da F3.
+  for (const nome of ['review.json', 'review-schedule.json', 'pdf-notes.json', 'study-stats.json']) {
     const origem = path.join(PROVA_TAURI, 'estudo', nome);
     if (existsSync(origem)) cpSync(origem, path.join(RUNTIME, nome));
   }
@@ -81,7 +83,7 @@ function semearRuntime() {
     ]}},
   };
   writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify(config, null, 2)}\n`);
-  const conversations = createRequire(path.join(APP, 'Contents/Resources/app/package.json'))('./src/agents/conversations.cjs');
+  const conversations = createRequire(path.join(REF_DESK, 'package.json'))('./src/agents/conversations.cjs');
   const sessao = conversations.createNativeConversation({runtime: RUNTIME, courseId: CURSO_ID, engine: 'opencode'});
   const desk = {
     courseId: CURSO_ID, session: sessao,
@@ -93,8 +95,13 @@ function semearRuntime() {
     theme: tema === 'escuro' ? 'dark' : 'light',
     uiLanguage: 'pt-BR',
     pdfs: [],
+    // Bounds 1100x700 fixos (mesmo mecanismo da F1: a fiel lê `bounds` do
+    // desk.json; o porte lê o espelho `janela-limites.json`).
+    bounds: {x: 40, y: 50, width: 1100, height: 700},
+    releaseNotesSeen: '1.5.3',
   };
   writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify(desk, null, 2)}\n`);
+  writeFileSync(path.join(RUNTIME, 'estado.json'), `${JSON.stringify({theme: desk.theme, uiLanguage: 'pt-BR', bounds: desk.bounds, releaseNotesSeen: '1.5.3'}, null, 2)}\n`);
 }
 
 class ClienteCdp {
@@ -168,12 +175,16 @@ class ClienteCdp {
 /** @param {number} pid @returns {Promise<string>} */
 function idDaJanela(pid) {
   return new Promise((resolve, reject) => {
-    execFile('swift', [path.join(RAIZ_SCRIPTS, 'janela.swift'), String(pid)], (erro, saida) => {
-      if (erro) return reject(erro);
-      const wid = String(saida).trim().split(/\s+/)[0];
-      if (!wid) return reject(new Error(`janela.swift não achou janela do pid ${pid}`));
-      resolve(wid);
-    });
+    const limite = Date.now() + 30000;
+    const tentar = () => {
+      execFile('swift', [path.join(RAIZ_SCRIPTS, 'janela.swift'), String(pid)], (erro, saida) => {
+        const wid = !erro ? String(saida).trim().split(/\s+/)[0] : '';
+        if (wid) return resolve(wid);
+        if (Date.now() > limite) return reject(new Error(`janela.swift não achou janela do pid ${pid} em 30s`));
+        setTimeout(tentar, 500);
+      });
+    };
+    tentar();
   });
 }
 
@@ -189,16 +200,26 @@ function capturarJanela(pid, destinoPng) {
 semearRuntime();
 const ambiente = ambienteIsolado(iso, {
   LEARNING_DESK_RUNTIME: RUNTIME,
+  LEARNING_DESK_DIR: REF_DESK,
+  SUMMA_DESK_SUPPRESS_FIRST_RUN: '1',
 });
-const filho = spawn(BINARIO, [...argumentosElectronIsolados(iso), '--remote-debugging-port=0'], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+// O harness pode exportar ELECTRON_RUN_AS_NODE=1; com ele o Electron roda
+// como Node puro e o main quebra (medido na fatia 15).
+delete ambiente.ELECTRON_RUN_AS_NODE;
+const filho = spawn(BINARIO, [REF_DESK, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0'], {cwd: REF_DESK, env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 let saidaDevtools = '';
 filho.stderr.on('data', (pedaco) => { saidaDevtools += String(pedaco); });
 
 async function derrubar() {
-  try { filho.kill('SIGKILL'); } catch { /* já saiu */ }
-  await new Promise((resolve) => {
-    execFile('pkill', ['-f', 'Summa153.app'], () => resolve());
-  });
+  try { filho.kill('SIGTERM'); } catch { /* já saiu */ }
+  await new Promise((r) => setTimeout(r, 1200));
+  let vivos = [];
+  try {
+    vivos = execFileSync('pgrep', ['-P', String(filho.pid)], {encoding: 'utf8'}).trim().split('\n').filter(Boolean);
+  } catch { /* sem filhos vivos */ }
+  for (const pid of vivos) { try { process.kill(Number(pid), 'SIGKILL'); } catch { /* já saiu */ } }
+  if (filho.exitCode === null && filho.signalCode === null) { try { filho.kill('SIGKILL'); } catch { /* já saiu */ } }
+  await new Promise((r) => setTimeout(r, 500));
 }
 
 /** Espera 1.2 s e fotografa a tela pedida. */
@@ -318,6 +339,17 @@ try {
   await clicarTexto(cdp, 'Plano');
   await esperarTela(cdp, 'plano de estudo aberto', `document.body.innerText.includes('Plano de estudo')`, 20000);
   await fotografa(cdp, filho.pid, 'plano');
+
+  // 5) Estatísticas de estudo (painel flutuante via paleta ⌘K) — a tela que
+  // a B.7 não fotografou; a F3 fecha o par nos dois temas.
+  await cdp.enviar('Input.dispatchKeyEvent', {type: 'keyDown', key: 'k', code: 'KeyK', windowsVirtualKeyCode: 75, modifiers: 4}).catch(() => null);
+  await cdp.enviar('Input.dispatchKeyEvent', {type: 'keyUp', key: 'k', code: 'KeyK', windowsVirtualKeyCode: 75, modifiers: 4}).catch(() => null);
+  await new Promise((r) => setTimeout(r, 1200));
+  await cdp.enviar('Input.insertText', {text: 'Estatísticas'}).catch(() => null);
+  await new Promise((r) => setTimeout(r, 1200));
+  await clicarTexto(cdp, 'Estatísticas');
+  await esperarTela(cdp, 'painel de estatísticas aberto', `document.body.innerText.includes('Estatísticas')`, 20000);
+  await fotografa(cdp, filho.pid, 'estatisticas');
 } finally {
   await derrubar();
 }

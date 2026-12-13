@@ -4,7 +4,8 @@
    janela (janela.swift + screencapture) e dirige por gestos reais
    (gestos.swift, frações da janela).
    Uso: node scripts/provar-tauri-b7.mjs <cenario> [args...]
-   Cenários: virgem <tema> | preparar | livros <tema> | plano <tema> | tinta <tema> */
+   Cenários: virgem <tema> | preparar | livros <tema> | plano <tema> | tinta <tema>
+   | estatisticas <tema> */
 import {spawn, execFile} from 'node:child_process';
 import {mkdirSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
@@ -13,15 +14,20 @@ import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './iso
 
 const cenario = process.argv[2] || 'virgem';
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
-const BASE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b7-prova');
+/* B7_BASE: base fora do cache interno (padrão F2). */
+const BASE = process.env.B7_BASE || path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b7-prova');
 const BINARIO = path.join(BASE, 'SummaTauriB7.app/Contents/MacOS/summa-nativo-tauri');
 const SAIDA = BASE;
 const iso = criarBaseIsolada('provar-tauri-b7');
 /* Runtime SOB a iso desta execução (revisão Testes M5): os cenários que
    pressupõem o setup completo semeiam a sua config sintética (antes: a
-   pasta fixa acumulava o estado do `preparar` entre corridas). */
-const DIR_VIRGEM = path.join(iso.runtimeDir, 'virgem');
-const MARCADOR_B7 = 'Cálculo ILucas';
+   pasta fixa acumulava o estado do `preparar` entre corridas).
+   B7_SEED_DIR: aponta este runtime para a semente persistente que a fiel
+   copia (BASE/virgem) — gera as lojas uma vez para os dois lados (F3). */
+const DIR_VIRGEM = process.env.B7_SEED_DIR || path.join(iso.runtimeDir, 'virgem');
+/* Mesmo nome da semente da fiel ('Estudo (B.1)'): o título da janela entra
+   no par e tem de ser idêntico dos dois lados. */
+const MARCADOR_B7 = 'Estudo (B.1)';
 
 /** Semeia a config sintética dos cenários pós-setup e confere o marcador. */
 function semearConfigB7() {
@@ -32,8 +38,10 @@ function semearConfigB7() {
     hiddenCourses: [],
   })}\n`);
   writeFileSync(path.join(DIR_VIRGEM, 'estado.json'), `${JSON.stringify({
-    theme: 'light', chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3',
+    theme: 'light', chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3', uiLanguage: 'pt-BR',
   })}\n`);
+  // Bounds 1100x700 fixos (mesmo mecanismo da F1; espelho do bounds fiel).
+  writeFileSync(path.join(DIR_VIRGEM, 'janela-limites.json'), `${JSON.stringify({x: 40, y: 50, width: 1100, height: 700})}\n`);
   conferirSementeSintetica(DIR_VIRGEM, MARCADOR_B7);
   console.log(`runtime isolado: ${DIR_VIRGEM}`);
 }
@@ -59,7 +67,9 @@ function geometriaJanela(pid) {
  * @param {number} pid @param {string} destino @returns {Promise<void>}
  */
 async function fotografar(pid, destino) {
-  const [wid] = (await geometriaJanela(pid)).split(/\s+/);
+  const geo = await geometriaJanela(pid);
+  console.log(`janela: ${geo}`);
+  const [wid] = geo.split(/\s+/);
   await new Promise((resolve, reject) => {
     execFile('screencapture', ['-x', '-o', '-l', wid, destino], (erro) => (erro ? reject(erro) : resolve()));
   });
@@ -166,10 +176,16 @@ if (cenario === 'virgem') {
 } else if (cenario === 'livros' || cenario === 'plano') {
   semearConfigB7();
   const tema = temaDe(process.argv[3]);
-  const cliqueAba = cenario === 'livros' ? ['0.367', '0.069'] : ['0.442', '0.069'];
+  // Frações das abas na janela 1100x700 (medidas na foto F3; as antigas
+  // eram para 1232x800 e caíam em GeoGebra/Plan errado).
+  const cliqueAba = cenario === 'livros' ? ['0.459', '0.075'] : ['0.560', '0.075'];
   const {filho} = await subir({SUMMA_NATIVO_TEMA: tema});
   try {
     await fotografar(filho.pid, path.join(SAIDA, `tauri-b7-main-${tema}.png`));
+    // O fundo do par do Plano é o Caderno (fluxo da fiel: Livros → Caderno → Plano).
+    if (cenario === 'plano') {
+      await gestos(filho.pid, 'click', '0.243', '0.075', 'wait', '3000');
+    }
     await gestos(filho.pid, 'click', cliqueAba[0], cliqueAba[1], 'wait', '3000');
     await fotografar(filho.pid, path.join(SAIDA, `tauri-b7-${cenario}-${tema}.png`));
   } finally { await derrubar(filho); }
@@ -180,8 +196,9 @@ if (cenario === 'virgem') {
   // digitar → Salvar anotação) e fotografa a lista já com a nota nova.
   const boot1 = await subir({SUMMA_NATIVO_TEMA: tema});
   try {
-    await gestos(boot1.filho.pid, 'click', '0.367', '0.069', 'wait', '2500');
-    await gestos(boot1.filho.pid, 'click', '0.322', '0.793', 'wait', '4500');
+    await gestos(boot1.filho.pid, 'click', '0.459', '0.075', 'wait', '2500');
+    // Botão Começar da estante na janela 1100x700 (medido na foto F3).
+    await gestos(boot1.filho.pid, 'click', '0.293', '0.854', 'wait', '4500');
     await fotografar(boot1.filho.pid, path.join(SAIDA, `tauri-b7-leitor-${tema}.png`));
     await gestos(boot1.filho.pid, 'drag', '0.140', '0.304', '0.330', '0.304', 'wait', '900');
     await fotografar(boot1.filho.pid, path.join(SAIDA, `tauri-b7-tinta-selecao-${tema}.png`));
@@ -200,8 +217,8 @@ if (cenario === 'virgem') {
   // de mostrar a nota guardada no boot 1 (persistência isolada + reabertura).
   const boot2 = await subir({SUMMA_NATIVO_TEMA: tema});
   try {
-    await gestos(boot2.filho.pid, 'click', '0.367', '0.069', 'wait', '2500');
-    await gestos(boot2.filho.pid, 'click', '0.322', '0.793', 'wait', '4500');
+    await gestos(boot2.filho.pid, 'click', '0.459', '0.075', 'wait', '2500');
+    await gestos(boot2.filho.pid, 'click', '0.293', '0.854', 'wait', '4500');
     await fotografar(boot2.filho.pid, path.join(SAIDA, `tauri-b7-leitor-reaberto-${tema}.png`));
     await gestos(boot2.filho.pid, 'cmdshift', '45', 'wait', '1800');
     await fotografar(boot2.filho.pid, path.join(SAIDA, `tauri-b7-tinta-reaberta-${tema}.png`));
@@ -211,9 +228,22 @@ if (cenario === 'virgem') {
   const tema = temaDe(process.argv[3]);
   const {filho} = await subir({SUMMA_NATIVO_TEMA: tema});
   try {
-    await gestos(filho.pid, 'click', '0.193', '0.069', 'wait', '3000');
+    await gestos(filho.pid, 'click', '0.243', '0.075', 'wait', '3000');
     await fotografar(filho.pid, path.join(SAIDA, `tauri-b7-caderno-${tema}.png`));
   } finally { await derrubar(filho); }
+} else if (cenario === 'estatisticas') {
+  semearConfigB7();
+  const tema = temaDe(process.argv[3]);
+  const {filho} = await subir({SUMMA_NATIVO_TEMA: tema});
+  try {
+    // Paleta ⌘K → 'Estatísticas' (study.stats) → Enter abre o painel flutuante.
+    // Mesmo fluxo da fiel até o painel: Caderno → Plano (fundo) → paleta ⌘K.
+    await gestos(filho.pid, 'click', '0.243', '0.075', 'wait', '2500', 'click', '0.560', '0.075', 'wait', '2500');
+    // 'Estat' sem acento: o typekey perde o 'í' e a paleta não casa
+    // 'Estatsticas' (medido na F3); o prefixo acha o comando study.stats.
+    await gestos(filho.pid, 'cmd', '40', 'wait', '1500', 'typekey', 'Estat', 'wait', '1200', 'key', 'return', 'wait', '3000');
+    await fotografar(filho.pid, path.join(SAIDA, `tauri-b7-estatisticas-${tema}.png`));
+  } finally { await derrubar(filho); }
 } else {
-  throw new Error(`cenário desconhecido: ${cenario} (implementados: virgem, preparar, livros, plano, tinta)`);
+  throw new Error(`cenário desconhecido: ${cenario} (implementados: virgem, preparar, livros, plano, tinta, estatisticas)`);
 }
