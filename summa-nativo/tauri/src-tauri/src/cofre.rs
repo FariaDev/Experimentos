@@ -9,8 +9,6 @@
 //! runtime de prova tem o seu item, e o remover apaga o dele.
 
 use serde::Serialize;
-use std::io::{Read, Write};
-use std::net::TcpStream;
 use std::time::Duration;
 
 /// Estado que a tela lê (`opencode-status` fiel, sem a chave):
@@ -343,39 +341,31 @@ pub async fn casca_cofre_apagar(estado: tauri::State<'_, crate::EstadoConfig>) -
     no_cofre(move || cofre_apagar(&dir)).await
 }
 
-/// Sonda HTTP crua ao Zen falso de prova (`SUMMA_NATIVO_CASCA_ZEN_FAKE_URL`):
-/// `GET /inference/v1/models` com a chave como Bearer, sem TLS novo. Sem a
-/// variável, devolve o marcador que o shim traduz para a rede real.
-fn sondar_zen(chave: &str) -> Result<i64, String> {
-    let base = std::env::var("SUMMA_NATIVO_CASCA_ZEN_FAKE_URL")
-        .ok()
-        .filter(|v| !v.trim().is_empty())
-        .ok_or_else(|| "SEM_TRANSPORTE".to_string())?;
-    sondar_zen_em(&base, chave)
+async fn sondar_zen(chave: &str) -> Option<i64> {
+    let fake = std::env::var("SUMMA_NATIVO_CASCA_ZEN_FAKE_URL").ok();
+    sondar_zen_em(&url_modelos_zen(fake.as_deref()), chave).await
 }
 
-fn sondar_zen_em(base: &str, chave: &str) -> Result<i64, String> {
-    let resto = base.strip_prefix("http://").unwrap_or(base);
-    let (host, porta) = match resto.rsplit_once(':') {
-        Some((h, p)) => (h.to_string(), p.parse::<u16>().map_err(|_| "SEM_TRANSPORTE".to_string())?),
-        None => ("127.0.0.1".to_string(), 80),
-    };
-    let mut fluxo = TcpStream::connect((host.as_str(), porta))
-        .map_err(|e| format!("sondar_zen: {e}"))?;
-    fluxo.set_read_timeout(Some(Duration::from_secs(8))).ok();
-    let pedido = format!(
-        "GET /inference/v1/models HTTP/1.1\r\nHost: {host}:{porta}\r\nAuthorization: Bearer {chave}\r\nAccept: application/json\r\nConnection: close\r\n\r\n"
-    );
-    fluxo.write_all(pedido.as_bytes()).map_err(|e| format!("sondar_zen: {e}"))?;
-    let mut cru = Vec::new();
-    fluxo.read_to_end(&mut cru).map_err(|e| format!("sondar_zen: {e}"))?;
-    let texto = String::from_utf8_lossy(&cru);
-    let status: i64 = texto
-        .split_whitespace()
-        .nth(1)
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(0);
-    Ok(status)
+fn url_modelos_zen(fake: Option<&str>) -> String {
+    let base = fake.map(str::trim).filter(|v| !v.is_empty()).unwrap_or("https://opencode.ai");
+    format!("{}/inference/v1/models", base.trim_end_matches('/'))
+}
+
+async fn sondar_zen_em(url: &str, chave: &str) -> Option<i64> {
+    crate::garantir_provedor_rustls();
+    let cliente = reqwest::Client::builder()
+        .timeout(Duration::from_secs(8))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .ok()?;
+    let resposta = cliente
+        .get(url)
+        .bearer_auth(chave)
+        .header(reqwest::header::ACCEPT, "application/json")
+        .send()
+        .await
+        .ok()?;
+    Some(i64::from(resposta.status().as_u16()))
 }
 
 /// O desfecho de uma sondagem com a máscara já no contrato do renderer.
@@ -386,21 +376,21 @@ pub struct CofreTeste {
 }
 
 /// Testa a chave digitada (ou a guardada, sem argumento) e devolve o
-/// desfecho do núcleo; `SEM_TRANSPORTE` pede a sondagem real do shim.
+/// desfecho do núcleo, sem devolver a chave ao renderer.
 #[tauri::command]
 pub async fn casca_cofre_testar(
     estado: tauri::State<'_, crate::EstadoConfig>,
     chave: Option<String>,
 ) -> Result<CofreTeste, String> {
     let dir = dir_da_casca(&estado);
-    no_cofre(move || testar_chave(&dir, chave)).await
+    testar_chave(dir, chave).await
 }
 
-fn testar_chave(dir: &str, chave: Option<String>) -> Result<CofreTeste, String> {
+async fn testar_chave(dir: String, chave: Option<String>) -> Result<CofreTeste, String> {
     let digitada = chave.map(|c| c.trim().to_string()).filter(|c| !c.is_empty());
     let resolvida = match digitada {
         Some(c) => c,
-        None => match cofre_ler(dir)? {
+        None => match no_cofre(move || cofre_ler(&dir)).await? {
             Some(c) => c,
             None => return Ok(CofreTeste { outcome: "shape".into(), masked: mascara("") }),
         },
@@ -409,11 +399,8 @@ fn testar_chave(dir: &str, chave: Option<String>) -> Result<CofreTeste, String> 
     if !chave_valida(&resolvida) {
         return Ok(CofreTeste { outcome: "shape".into(), masked: mascara_resolvida });
     }
-    match sondar_zen(&resolvida) {
-        Ok(status) => Ok(CofreTeste { outcome: desfecho(status).into(), masked: mascara_resolvida }),
-        Err(marcador) if marcador == "SEM_TRANSPORTE" => Err(marcador),
-        Err(_) => Ok(CofreTeste { outcome: "network".into(), masked: mascara_resolvida }),
-    }
+    let outcome = sondar_zen(&resolvida).await.map(desfecho).unwrap_or("network");
+    Ok(CofreTeste { outcome: outcome.into(), masked: mascara_resolvida })
 }
 
 /// O `auth.json` do OpenCode desta máquina (o `authFile` fiel): sob
@@ -482,17 +469,16 @@ fn uso_falha(outcome: &str) -> AuthUso {
     }
 }
 
-/// Usa a chave do `auth.json`: lê, testa (sem transporte real sem o Zen de
-/// prova — ver RESULTADO-B6) e guarda no cofre, tudo no Rust; a chave não
+/// Usa a chave do `auth.json`: lê, testa e guarda no cofre, tudo no Rust; a chave não
 /// sai daqui, nem para o shim.
 #[tauri::command]
 pub async fn casca_auth_usar(estado: tauri::State<'_, crate::EstadoConfig>) -> Result<AuthUso, String> {
     let dir = dir_da_casca(&estado);
-    no_cofre(move || Ok(usar_auth(&dir))).await
+    Ok(usar_auth(dir).await)
 }
 
-fn usar_auth(dir: &str) -> AuthUso {
-    let texto = match std::fs::read_to_string(caminho_auth()) {
+async fn usar_auth(dir: String) -> AuthUso {
+    let texto = match no_cofre(|| std::fs::read_to_string(caminho_auth()).map_err(|e| e.to_string())).await {
         Ok(t) => t,
         Err(_) => return uso_falha("authFile"),
     };
@@ -515,11 +501,7 @@ fn usar_auth(dir: &str) -> AuthUso {
         return uso_falha("shape");
     }
     let mascara_chave = mascara(&chave);
-    let outcome = match sondar_zen(&chave) {
-        Ok(status) => desfecho(status),
-        Err(marcador) if marcador == "SEM_TRANSPORTE" => "network",
-        Err(_) => "network",
-    };
+    let outcome = sondar_zen(&chave).await.map(desfecho).unwrap_or("network");
     if outcome != "ok" {
         return AuthUso {
             ok: false,
@@ -528,7 +510,7 @@ fn usar_auth(dir: &str) -> AuthUso {
             masked: mascara_chave,
         };
     }
-    match cofre_gravar(dir, &chave) {
+    match no_cofre(move || cofre_gravar(&dir, &chave)).await {
         Ok(()) => AuthUso {
             ok: true,
             outcome: "ok".to_string(),
@@ -571,8 +553,15 @@ mod testes_cofre {
     }
 
     #[test]
+    fn cofre_sonda_zen_usa_https_sem_o_fake() {
+        for fake in [None, Some(" ")] {
+            assert_eq!(url_modelos_zen(fake), "https://opencode.ai/inference/v1/models");
+        }
+    }
+
+    #[test]
     fn cofre_sonda_zen_envia_o_bearer() {
-        use std::io::BufRead;
+        use std::io::{BufRead, Write};
         let servidor = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://{}", servidor.local_addr().unwrap());
         let fake = std::thread::spawn(move || {
@@ -583,14 +572,19 @@ mod testes_cofre {
                 .map(Result::unwrap)
                 .take_while(|linha| !linha.is_empty())
                 .collect::<Vec<_>>();
-            let resposta = if cabecalhos.iter().any(|linha| linha == "Authorization: Bearer chave-sintetica") {
+            let resposta = if cabecalhos[0] == "GET /inference/v1/models HTTP/1.1"
+                && cabecalhos.iter().filter_map(|linha| linha.split_once(':')).any(|(nome, valor)| {
+                    nome.eq_ignore_ascii_case("Authorization") && valor.trim() == "Bearer chave-sintetica"
+                })
+            {
                 "200 OK"
             } else {
                 "401 Unauthorized"
             };
             write!(conexao, "HTTP/1.1 {resposta}\r\nContent-Length: 0\r\n\r\n").unwrap();
         });
-        assert_eq!(sondar_zen_em(&base, "chave-sintetica"), Ok(200));
+        let url = url_modelos_zen(Some(&base));
+        assert_eq!(tauri::async_runtime::block_on(sondar_zen_em(&url, "chave-sintetica")), Some(200));
         fake.join().unwrap();
     }
 

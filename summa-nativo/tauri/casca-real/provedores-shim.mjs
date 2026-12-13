@@ -30,7 +30,6 @@ import {normalizeAttempt, normalizeAttemptStatus, providerView} from './src/open
  */
 
 const URL_CONSOLE_PROVEDORES = 'https://opencode.ai/auth';
-const URL_MODELOS_ZEN = 'https://opencode.ai/inference/v1/models';
 /** Os textos das confirmações nativas de chave: o catálogo 1.5.3
  *  `freeModels.removeNative.*` / `freeModels.useFileNative.*` +
  *  `common.cancel`, nos dois idiomas (confirm-native.mts:12-39 monta o
@@ -169,35 +168,7 @@ export function criarMetodosProvedores(deps) {
   }
 
   /**
-   * Sonda a chave digitada-só-nela na rede real (o transporte fiel do
-   * `testKey` do host): quando o Rust devolve `SEM_TRANSPORTE`, a chave já
-   * está no renderer (foi digitada ou colada nele), e é daqui que ela sai —
-   * a guardada nunca passa por este caminho.
-   * @param {string} chave
-   * @returns {Promise<string>} desfecho do núcleo
-   */
-  async function sondarChaveDigitada(chave) {
-    const controle = new AbortController();
-    const temporizador = setTimeout(() => controle.abort(), 8000);
-    try {
-      const resposta = await fetch(URL_MODELOS_ZEN, {
-        headers: {Accept: 'application/json', Authorization: `Bearer ${chave}`},
-        signal: controle.signal,
-      });
-      if (resposta.status === 200) return 'ok';
-      if (resposta.status === 401) return 'invalid';
-      if (resposta.status === 402 || resposta.status === 403) return 'billing';
-      return 'unexpected';
-    } catch {
-      return 'network';
-    } finally {
-      clearTimeout(temporizador);
-    }
-  }
-
-  /**
-   * Testa uma chave (a digitada, quando vem; a guardada, sem chave): o Rust
-   * sonda no Zen de prova ou devolve `SEM_TRANSPORTE` para a rede real.
+   * Testa no Rust uma chave digitada ou guardada.
    * @param {string} [digitada]
    * @returns {Promise<{ok: boolean, outcome: string, message: string, masked: string}>}
    */
@@ -206,28 +177,14 @@ export function criarMetodosProvedores(deps) {
     if (chave && !chaveValidaProvedores(chave)) {
       return {ok: false, outcome: 'shape', message: MENSAGENS_DESFECHO.shape, masked: mascaraProvedores(chave)};
     }
-    try {
-      const teste = /** @type {any} */ (await invoke('casca_cofre_testar', {chave: chave || null}));
-      const desfecho = String(teste?.outcome || 'unexpected');
-      return {
-        ok: desfecho === 'ok',
-        outcome: desfecho,
-        message: MENSAGENS_DESFECHO[desfecho] || MENSAGENS_DESFECHO.unexpected,
-        masked: String(teste?.masked || (chave ? mascaraProvedores(chave) : '••••')),
-      };
-    } catch (erro) {
-      if (!String(erro).includes('SEM_TRANSPORTE')) throw erro;
-      if (!chave) {
-        return {ok: false, outcome: 'network', message: MENSAGENS_DESFECHO.network, masked: '••••'};
-      }
-      const desfecho = await sondarChaveDigitada(chave);
-      return {
-        ok: desfecho === 'ok',
-        outcome: desfecho,
-        message: MENSAGENS_DESFECHO[desfecho] || MENSAGENS_DESFECHO.unexpected,
-        masked: mascaraProvedores(chave),
-      };
-    }
+    const teste = /** @type {any} */ (await invoke('casca_cofre_testar', {chave: chave || null}));
+    const desfecho = String(teste?.outcome || 'unexpected');
+    return {
+      ok: desfecho === 'ok',
+      outcome: desfecho,
+      message: MENSAGENS_DESFECHO[desfecho] || MENSAGENS_DESFECHO.unexpected,
+      masked: String(teste?.masked || (chave ? mascaraProvedores(chave) : '••••')),
+    };
   }
 
   /**

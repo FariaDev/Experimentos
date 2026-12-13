@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-zxDN96p2CwoIhf7rhsxJyBvnn+YefwjVPNOpVynFMTw=' 'wasm-unsafe-eval' 'sha256-zxDN96p2CwoIhf7rhsxJyBvnn+YefwjVPNOpVynFMTw=' 'sha256-zxDN96p2CwoIhf7rhsxJyBvnn+YefwjVPNOpVynFMTw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-bewDyoRzqp8DD68diCluO9zEH7HcpJvgoDGWyZzKiXo=' 'wasm-unsafe-eval' 'sha256-bewDyoRzqp8DD68diCluO9zEH7HcpJvgoDGWyZzKiXo=' 'sha256-bewDyoRzqp8DD68diCluO9zEH7HcpJvgoDGWyZzKiXo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -6060,7 +6060,6 @@ function criarMetodosConfig(deps) {
  */
 
 const URL_CONSOLE_PROVEDORES = 'https://opencode.ai/auth';
-const URL_MODELOS_ZEN = 'https://opencode.ai/inference/v1/models';
 /** Os textos das confirmações nativas de chave: o catálogo 1.5.3
  *  `freeModels.removeNative.*` / `freeModels.useFileNative.*` +
  *  `common.cancel`, nos dois idiomas (confirm-native.mts:12-39 monta o
@@ -6199,35 +6198,7 @@ function criarMetodosProvedores(deps) {
   }
 
   /**
-   * Sonda a chave digitada-só-nela na rede real (o transporte fiel do
-   * `testKey` do host): quando o Rust devolve `SEM_TRANSPORTE`, a chave já
-   * está no renderer (foi digitada ou colada nele), e é daqui que ela sai —
-   * a guardada nunca passa por este caminho.
-   * @param {string} chave
-   * @returns {Promise<string>} desfecho do núcleo
-   */
-  async function sondarChaveDigitada(chave) {
-    const controle = new AbortController();
-    const temporizador = setTimeout(() => controle.abort(), 8000);
-    try {
-      const resposta = await fetch(URL_MODELOS_ZEN, {
-        headers: {Accept: 'application/json', Authorization: `Bearer ${chave}`},
-        signal: controle.signal,
-      });
-      if (resposta.status === 200) return 'ok';
-      if (resposta.status === 401) return 'invalid';
-      if (resposta.status === 402 || resposta.status === 403) return 'billing';
-      return 'unexpected';
-    } catch {
-      return 'network';
-    } finally {
-      clearTimeout(temporizador);
-    }
-  }
-
-  /**
-   * Testa uma chave (a digitada, quando vem; a guardada, sem chave): o Rust
-   * sonda no Zen de prova ou devolve `SEM_TRANSPORTE` para a rede real.
+   * Testa no Rust uma chave digitada ou guardada.
    * @param {string} [digitada]
    * @returns {Promise<{ok: boolean, outcome: string, message: string, masked: string}>}
    */
@@ -6236,28 +6207,14 @@ function criarMetodosProvedores(deps) {
     if (chave && !chaveValidaProvedores(chave)) {
       return {ok: false, outcome: 'shape', message: MENSAGENS_DESFECHO.shape, masked: mascaraProvedores(chave)};
     }
-    try {
-      const teste = /** @type {any} */ (await invoke('casca_cofre_testar', {chave: chave || null}));
-      const desfecho = String(teste?.outcome || 'unexpected');
-      return {
-        ok: desfecho === 'ok',
-        outcome: desfecho,
-        message: MENSAGENS_DESFECHO[desfecho] || MENSAGENS_DESFECHO.unexpected,
-        masked: String(teste?.masked || (chave ? mascaraProvedores(chave) : '••••')),
-      };
-    } catch (erro) {
-      if (!String(erro).includes('SEM_TRANSPORTE')) throw erro;
-      if (!chave) {
-        return {ok: false, outcome: 'network', message: MENSAGENS_DESFECHO.network, masked: '••••'};
-      }
-      const desfecho = await sondarChaveDigitada(chave);
-      return {
-        ok: desfecho === 'ok',
-        outcome: desfecho,
-        message: MENSAGENS_DESFECHO[desfecho] || MENSAGENS_DESFECHO.unexpected,
-        masked: mascaraProvedores(chave),
-      };
-    }
+    const teste = /** @type {any} */ (await invoke('casca_cofre_testar', {chave: chave || null}));
+    const desfecho = String(teste?.outcome || 'unexpected');
+    return {
+      ok: desfecho === 'ok',
+      outcome: desfecho,
+      message: MENSAGENS_DESFECHO[desfecho] || MENSAGENS_DESFECHO.unexpected,
+      masked: String(teste?.masked || (chave ? mascaraProvedores(chave) : '••••')),
+    };
   }
 
   /**
