@@ -3509,3 +3509,27 @@ no commit seguinte.
   código e no `[~]` Conferir (fatia futura capturar-Windows).
   Alternativa: reverter texto+disponibilidade fiéis mantendo o
   caminho que sempre erra fora do Mac. Aguarda o Duet.
+- MARCO F1 paridade (revisão F1 alta): fatia em worktree própria
+  `f1-leitor-tamanho` (branch `t3/f1-leitor-tamanho`, commits
+  `89c20a6` + fix do harness `a326a6e`), mesclada em `64843e9`:
+  as 28 fotos da fatia 15 recapturadas dos dois lados/temas com
+  janela lógica única 1100×700 (2200×1400 px conferido em cada
+  arquivo; clamp do `placeWindow` medido: 1600 pedidos saíram
+  2460 px — tela lógica 1280); semente sintética idêntica dos
+  dois lados (`pdfs[]` concedido na semente do porte). Falha do
+  harness `menu-rects(2)` corrigida na causa (clique único →
+  loop `abrirMenu`; falha só se nenhum dos dois achar os
+  retângulos): reexecução completa exit 0 nos dois temas, foto
+  do sumário conferida olhando. Caixa `[x]` do zoom mantida
+  sobre o harness verde, sem depender de releitura tolerante.
+  Suíte local completa do merge verde: npm 683/683, fidelidade
+  673, check 283, parity ok, proof ALL PROOFS CHECK, tear 200/200;
+  cargo 271 passed/1 ignored; bundle exit 0; test:janela 10/10
+  sobre snapshot `snap-f1`, MD5 `2be2cd97…` igual antes/depois;
+  test:atualizador 3/3. Contagem: 44 [x]/10 [~]/0 [ ] (o [~] a
+  mais é o GeoGebra pixels aguardando aceite do Duet).
+- CI `49087553135` (head `64843e9`): success ×3 (macos
+  `150996454890`, linux `150996455017`, windows `150996455064`),
+  `ALL PROOFS CHECK` conferido 1× por job no log. F1 FECHADO
+  (fatia `89c20a6`+`a326a6e`, merge `64843e9`). Este commit de
+  ESTADO vai no push do merge seguinte.
