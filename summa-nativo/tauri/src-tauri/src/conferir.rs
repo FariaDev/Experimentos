@@ -441,9 +441,21 @@ mod nativo_win {
                 return None;
             }
             let previo = SelectObject(dc, bitmap.into());
+            #[cfg(test)]
+            eprintln!(
+                "renderizar diag: dc={:?} bitmap_nulo={} select_nulo={}",
+                dc.0,
+                bitmap.0.is_null(),
+                previo.0.is_null()
+            );
             /* PW_RENDERFULLCONTENT (2): desenha o conteúdo inteiro da
                janela, não só a parte visível — o mesmo flag do script. */
             let imprimiu = PrintWindow(hwnd, dc, PRINT_WINDOW_FLAGS(2)).as_bool();
+            #[cfg(test)]
+            eprintln!(
+                "renderizar diag: printwindow={imprimiu} erro={:?}",
+                windows::Win32::Foundation::GetLastError()
+            );
             let mut bmi = BITMAPINFO::default();
             bmi.bmiHeader = BITMAPINFOHEADER {
                 biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
