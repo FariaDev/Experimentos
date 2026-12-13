@@ -493,7 +493,7 @@ resto 58).
   `tauri/RESULTADO-B11-GGB05.md`). Subresource de elemento
   (`<script>`/`<link>` criado pelo applet) não é interceptável em JS;
   sem sonda em WKWebView nesta fatia, nenhuma caixa muda por esta nota.
-- [~] PB offline `mesa-ggb://` e snapshot/figuras (mesmo regime da 1.5.3).
+- [x] PB offline `mesa-ggb://` e snapshot/figuras (mesmo regime da 1.5.3).
   Offline e snapshot provados na B.4 nos dois modos; figuras via
   `ggbShot` provadas em WKWebView real dos dois lados na B.11 fatia 14
   (imagem da figura A/B/reta medida dentro do WKWebView no porte e
@@ -579,6 +579,12 @@ resto 58).
   o Lucas fecha; o aceite volta a `[x]` sem nova captura. Dono:
   Duet/Lucas. (Reverte o "item `[x]` como diferença de motor
   aceita" acima.)
+  13/12 11:49 BRT: o Lucas aceitou o veredito (palavras dele:
+  “Aceito a diferença”) — os 9.892 px nos traços da grade e dos
+  eixos, com delta máximo 3/255, iguais nos dois temas e com
+  0 pixels fortes no fundo, contam como diferença de motor
+  aceita; o item volta a `[x]` sem nova captura. Registro na
+  seção Decisões.
 
 ## Conferir (parte Conferir)
 
@@ -915,7 +921,13 @@ resto 58).
 
 ## Decisões de diferença (preencher ao usar)
 
-Nenhuma aceita ainda. Diferença inevitável entra aqui como
+Primeira aceita registrada em 13/12/2026 11:49 BRT: veredito de
+motor do GeoGebra (fatia pixels) — o Lucas aceitou (palavras
+dele: “Aceito a diferença”): os 9.892 px nos traços da grade e
+dos eixos, com delta máximo 3/255, iguais nos dois temas e com
+0 pixels fortes no fundo, contam como diferença de motor
+aceita; o item PB offline volta a `[x]` sem nova captura
+(`tauri/RESULTADO-B11-GEOGEBRA-PIXELS.md`). Diferença inevitável entra aqui como
 `DECISÃO PARA O DUET:` com a pergunta, antes de o item ser marcado.
 
 ## Destino das 36 diferenças nomeadas (revisão do Duet, 02:30 UTC)

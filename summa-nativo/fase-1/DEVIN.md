@@ -51,8 +51,8 @@ Regras que valem para qualquer mudança:
   capturas de followup, GGB-03/04, isolamento do harness de
   janela, Menus, Ambitus, P2-fixes, D29, Editor P1/P2, R3, Docs,
   Capturas-editor/porte/pendentes, Biblioteca, Nº36, D23,
-  GeoGebra pixels (veredito de motor **aguardando o Lucas** —
-  item `[~]`), sondas honestas + guarda, Rust A2 (pending), A3
+  GeoGebra pixels (veredito de motor **aceito pelo Lucas em
+  13/12** — item `[x]`), sondas honestas + guarda, Rust A2 (pending), A3
   (cofre, metade honesta), A1 (provisório, ver abaixo), A5
   (impressão multiplataforma), A4 (PDF do material no Windows
   por compilação de CI; Linux segue erro nomeado), F1 e F2 da
@@ -224,13 +224,12 @@ Ordem = ordem sugerida de ataque. "Falta/prova" diz o que fecha o item.
 
 ### Itens `[~]` da PARIDADE (com o que falta)
 
-8. **PB offline GeoGebra** `[~]` — veredito de motor da fatia
-   pixels aguardando aceite do **Lucas** (números no
-   `RESULTADO-B11-GEOGEBRA-PIXELS.md`: piso 26.858 px fora do
-   painel idêntico nos pares; grupo a >1 px de traço/glifo =
-   9.892 px, delta máx 3; fortes em fundo = 0). Aceite → volta a
-   `[x]` sem nova captura; recusa → tratar como defeito de
-   paridade. Dono: Lucas.
+8. **PB offline GeoGebra** `[x]` — veredito de motor da fatia
+   pixels **aceito pelo Lucas em 13/12/2026** (“Aceito a
+   diferença”): 9.892 px nos traços da grade e dos eixos, delta
+   máximo 3/255, iguais nos dois temas, 0 fortes em fundo
+   (números no `RESULTADO-B11-GEOGEBRA-PIXELS.md`). O item já
+   voltou a `[x]` sem nova captura. Nada a fazer.
 9. **Conferir — envio a provedor real** `[~]`: captura e
    anexação provadas ao vivo; envio a provedor real nunca
    exercitado (transporte provado contra fake na B.3). Falta:
@@ -404,10 +403,8 @@ deixe a prova campo registrada aqui quando ele executar.
 5. **Leitor de tela real** (item 13): passar VoiceOver (macOS)
    pela janela principal, pela lateral solta e por um modal,
    nos dois temas; comparar rótulos/ordem com a 1.5.3.
-6. **Veredito GeoGebra** (item 8): aceitar ou recusar a prova de
-   motor com os números do RESULTADO da fatia pixels. Aceite
-   volta o item PB offline a `[x]`; recusa o mantém `[~]` e vira
-   defeito de paridade a tratar.
+6. **Veredito GeoGebra** (item 8): já aceito pelo Lucas em
+   13/12/2026 — nada a decidir; o item PB offline está `[x]`.
 7. **Dados reais tocados por incidente (12/12):** uma captura
    antiga rodou fora do isolamento e reescreveu arquivos
    sintéticos-equivalentes no perfil real. Decisão registrada:
