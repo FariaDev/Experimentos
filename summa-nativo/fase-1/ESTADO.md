@@ -3129,3 +3129,10 @@ da `.app`, MD5 `4964baba…` conferido antes/depois inalterado;
 test:atualizador 3/3 PASS. Nenhuma caixa tocada. Contagem
 mecânica: 45 [x] / 9 [~] / 0 [ ]. CI deste push no commit
 seguinte.
+- CI `49063231327` (head `4a361b2`): tentativa 1 com macos
+  `150919483368` falho só no `.dmg` (`hdiutil: create failed
+  - Resource busy` do runner; testes npm verdes, linux e
+  windows success) — re-run aprovado na tentativa 2:
+  success ×3 (macos `150921601446`, windows `150921603415`,
+  linux `150921603766`), `ALL PROOFS CHECK` conferido 1× por
+  job no log. Docs FECHADO (merge `cb26de7`).
