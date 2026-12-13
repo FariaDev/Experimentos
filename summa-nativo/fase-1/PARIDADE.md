@@ -575,9 +575,10 @@ resto 58).
   janela e global, escolha em Configurações); envio a provedor real
   não exercitado (transporte com imagem provado contra o fake na B.3).
 - **Nota menus-Conferir (revisão menus/i18n P0-1/P1-1/P1-4/P1-7, sem
-  caixa própria):** no Windows o item Conferir nasce habilitado e o
-  atalho global registra pelo plugin (a captura de janela no Windows
-  segue da fatia conferir multiplataforma); a flag `desk.conferir`
+  caixa própria):** no Windows o item Conferir nasce desabilitado e o
+  atalho global não registra (captura Windows ainda sem helper GDI —
+  lacuna do [~] Conferir, dono: fatia capturar-Windows futura); no
+  macOS item e global seguem como abaixo; a flag `desk.conferir`
   tira item, accelerator de menu e registro do global; o global
   acorda só a janela principal; escolher o programa reconstrói o
   menu com o rótulo novo na hora (`tauri/RESULTADO-B11-MENUS-CONFERIR.md`).
