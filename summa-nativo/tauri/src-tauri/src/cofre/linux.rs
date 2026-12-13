@@ -1,4 +1,4 @@
-use dbus_secret_service::{EncryptionType, Item, SecretService};
+use dbus_secret_service::{EncryptionType, Error, Item, SecretService};
 use std::collections::HashMap;
 
 const INDISPONIVEL: &str = "não foi possível acessar o Secret Service do sistema";
@@ -41,7 +41,11 @@ pub fn gravar(servico: &str, chave: &str) -> Result<(), String> {
             .set_secret(chave.as_bytes(), "text/plain")
             .map_err(|_| INDISPONIVEL.into());
     }
-    let colecao = ss.get_default_collection().map_err(|_| INDISPONIVEL)?;
+    let colecao = match ss.get_default_collection() {
+        Err(Error::NoResult) => ss.create_collection("Default", "default"),
+        resultado => resultado,
+    }
+    .map_err(|_| INDISPONIVEL)?;
     if colecao.is_locked().map_err(|_| INDISPONIVEL)? {
         colecao.unlock().map_err(|_| INDISPONIVEL)?;
     }
@@ -84,4 +88,27 @@ fn desbloquear(item: &Item<'_>, desbloqueado: bool) -> Result<(), String> {
         item.unlock().map_err(|_| INDISPONIVEL)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    #[ignore = "precisa de uma sessão Secret Service isolada sem coleção padrão"]
+    fn gravar_cria_colecao_padrao_ausente() {
+        assert_eq!(std::env::var("SUMMA_TESTE_COFRE_REAL").as_deref(), Ok("1"));
+        let ss = conectar().expect("Secret Service ativo");
+        assert!(matches!(ss.get_default_collection(), Err(Error::NoResult)));
+
+        let servico = "dev.fariaexperiments.summa-nativo-tauri-teste-colecao-padrao";
+        let chave = "sk-teste-a3-0123456789abcd";
+        gravar(servico, chave).expect("criar coleção padrão e gravar chave");
+
+        let colecao_criada = ss.get_default_collection().is_ok();
+        let chave_lida = ler(servico);
+        assert!(apagar(servico).expect("apagar chave de teste"));
+        assert!(colecao_criada);
+        assert!(chave_lida.expect("ler chave").as_deref() == Some(chave));
+    }
 }
