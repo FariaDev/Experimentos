@@ -451,7 +451,7 @@ fn capturar_snapshot_macos(
 /// O `CapturePreview` do WebView2 (PNG da webview inteira no stream):
 /// o `capturePage` da 1.5.3 no Windows, sem permissão do sistema.
 #[cfg(windows)]
-async fn capturar_snapshot_windows(
+pub(crate) async fn capturar_snapshot_windows(
     janela: &tauri::WebviewWindow,
 ) -> Result<Vec<u8>, String> {
     use webview2_com::{Microsoft::Web::WebView2::Win32::*, *};
@@ -546,7 +546,7 @@ fn ler_stream_todo(stream: &windows::Win32::System::Com::IStream) -> Result<Vec<
 /// O snapshot do WebKitGTK (PNG da área visível via arquivo temporário
 /// apagado ao fim): o `capturePage` da 1.5.3 no Linux, sem permissão.
 #[cfg(target_os = "linux")]
-fn capturar_snapshot_linux(janela: &tauri::WebviewWindow) -> Result<Vec<u8>, String> {
+pub(crate) fn capturar_snapshot_linux(janela: &tauri::WebviewWindow) -> Result<Vec<u8>, String> {
     use std::sync::mpsc;
     use webkit2gtk::{SnapshotOptions, SnapshotRegion, WebViewExt};
     let nanos = std::time::SystemTime::now()
