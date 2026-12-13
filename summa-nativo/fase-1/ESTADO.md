@@ -2671,3 +2671,53 @@ casca-livre+casca-curso verdes 2/2 isolados via SUMMA_TESTE_SO
 e pela sonda manual; applet carrega igual nos dois modos,
 ggbPronto=true); test:atualizador exit 0. Contagem mecânica:
 45 [x] / 9 [~] / 0 [ ]. CI deste push no commit seguinte.
+- FLAKE [~] janela-interferencia-entre-casos (dono: orquestradora
+  atual): a sequência completa de `test:janela` fotografou a
+  janela de outro caso/tema escuro nos casos casca (8/10 em 4
+  corridas no merge GGB-04), enquanto isolados passam 2/2 e a
+  sonda manual passa. Aceito no GGB-04 pela prova isolada 2/2 +
+  sonda; NÃO usar "rodar de novo até passar" como padrão. Fatia
+  aberta para isolar os casos (esperar o pid anterior morrer de
+  verdade antes do próximo spawn; esperar a mesa pintar antes
+  da foto nos casos casca) — lançada como subagente em
+  `t3/b11-janela-isolamento`, prova exigida: 2 corridas completas
+  10/10 seguidas sobre o mesmo binário.
+- DECISÃO PARA O DUET: incidente de isolamento da prep de
+  Capturas-pendentes — a 1ª captura do diálogo do fiel rodou SEM
+  `--user-data-dir`, o Electron leu o userData real (~/Library) e
+  um Return salvou `Mesa — Alemão — 2026-12-12 05.55.md` (59
+  bytes, só cabeçalho) no vault real `~/Documents/Obsidian
+  Vault/Summa/`; remediação imediata: arquivo exportado e as 2
+  fotos vazadas apagados, guarda dura depois; resíduo sem
+  restauração: o próprio app reescreveu `desk.json`/
+  `study-stats.json` reais no boot (estado interno dele).
+- DECISÃO PARA O DUET: sombreamento do `exportpend` — o bloco
+  inline da prep é inalcançável porque o despachante da mainline
+  intercepta `exportpend → sondarProvaExportPend()` antes; a
+  sonda da mainline faz os MESMOS cliques visíveis (#chat-more →
+  item Exportar → toast) ACRESCIDOS da guarda de matéria
+  sintética "Estudo (B.1)", logo não muda comportamento visível
+  vs 1.5.3 (são sondas de prova, não fluxo de usuário); proponho
+  no merge das fatias Capturas-pendentes/porte DESCARTAR o bloco
+  inline inalcançável e manter só a sonda da mainline.
+- Disco interno caiu a 26.133.052 KiB (abaixo do piso): limpei
+  cache npm nosso (245M) e o snapshot `/tmp/ggb04-snap.app`,
+  depois `tmutil thinlocalsnapshots / 100 4` (só interno) →
+  26.901.320 KiB livres. Lançados 3 subagentes sem cargo no
+  target compartilhado: pré-merge GGB-03 (`ggb03-pre`), pré-merge
+  Menus (`menus-pre`) e isolamento do harness (`janela-iso`),
+  todos sobre `558a391` em worktrees no HD.
+- Pré-merge Menus P2 fechou em `39d70ee` sobre `558a391` (merge
+  `14b9d84`; npm 598/598, fidelidade 673, check 252, parity ok,
+  proof ALL PROOFS CHECK; só auto-merges conferidos). Cargo e
+  janela/atualizador pendentes para a suíte do merge.
+- Pré-merge GGB-03 fechou em `7cdfc3f` sobre `558a391` (merge
+  `37fb329`; npm 592/592, fidelidade 673, check 251, parity ok,
+  proof ALL PROOFS CHECK). Conflitos só auto-merge conferidos
+  por diff (`lib.rs` união `+mod vista` × consentimento GGB-04;
+  PARIDADE +9 linhas de nota, sem caixa). Cargo e
+  janela/atualizador pendentes para a suíte do merge.
+- CI do push do GGB-04: run `49045210203` (head `558a391`)
+  terminal SUCCESS nos 3 jobs (Linux/macOS/Windows),
+  `ALL PROOFS CHECK` ×3 conferido nos logs por job. Merge
+  GGB-04 fechado por completo.
