@@ -251,11 +251,20 @@ function registrarGravacaoOk() {
   }
 }
 
+function gravarEstadoDaMesa() {
+  const estado = estadoEmMemoria;
+  const livre = estado.free;
+  const copiaAtiva = estado.courseId === ID_LIVRE && livre?.sessions?.[livre.activeId]?.ggbBase64;
+  const salvo = copiaAtiva && copiaAtiva === estado.ggbBase64 ? {...estado, ggbBase64: undefined} : estado;
+  return invoke('casca_gravar_estado', {estadoJson: JSON.stringify(salvo)});
+}
+
+
 /** Persiste `estadoEmMemoria` pelo watchdog do R10; nunca lança.
  *  @param {string} origem nome logado da escrita */
 async function gravarEstadoComAviso(origem) {
   try {
-    await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
+    await gravarEstadoDaMesa();
     registrarGravacaoOk();
   } catch (erro) {
     registrarFalhaGravacao(origem, erro);
@@ -879,7 +888,7 @@ const passividadeLateral = criarPassividade({
   },
   gravarDispensacoes: async (dispensacoes) => {
     estadoEmMemoria = {...estadoEmMemoria, passivityDismissals: dispensacoes};
-    await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
+    await gravarEstadoDaMesa();
   },
   /* DECISÃO B.11 nº 27: o mtime real do caderno do estado, pelo stat
      somente leitura `casca_xopp_mtime`; só caminhos autorizados passam. */
@@ -1066,7 +1075,7 @@ const {quadroGuardado: _quadroGuardadoB4, ...metodosGgbQuadro} = criarMetodosGgb
     const anterior = estadoEmMemoria.ggbBase64;
     estadoEmMemoria.ggbBase64 = b64;
     try {
-      await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
+      await gravarEstadoDaMesa();
       return true;
     } catch {
       estadoEmMemoria.ggbBase64 = anterior;
@@ -1249,7 +1258,7 @@ const metodosConferir = criarMetodosConferir({
     const anterior = estadoEmMemoria.conferirApp;
     estadoEmMemoria.conferirApp = escolha;
     try {
-      await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
+      await gravarEstadoDaMesa();
     } catch (erro) {
       estadoEmMemoria.conferirApp = anterior;
       throw erro;
@@ -1263,7 +1272,7 @@ const metodosConferir = criarMetodosConferir({
     const anterior = estadoEmMemoria.conferirGlobal;
     estadoEmMemoria.conferirGlobal = ligado;
     try {
-      await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
+      await gravarEstadoDaMesa();
     } catch (erro) {
       estadoEmMemoria.conferirGlobal = anterior;
       throw erro;
@@ -1369,7 +1378,7 @@ function bytesParaBase64(bytes) {
 /** Persiste o estado corrente no disco isolado, logando a falha sem lançar. */
 async function gravarEstadoImediato19() {
   try {
-    await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
+    await gravarEstadoDaMesa();
   } catch (erro) {
     registrarChamada('livre.gravarEstado', `falha ao gravar o estado: ${erro}`);
   }
@@ -1378,7 +1387,7 @@ async function gravarEstadoImediato19() {
 const livreSessoes = criarSessoesLivres({
   gravarEstado: async (/** @type {any} */ bruto) => {
     estadoEmMemoria = {...estadoEmMemoria, free: bruto};
-    await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
+    await gravarEstadoDaMesa();
   },
   agoraIso: () => new Date().toISOString(),
   novoId: () => crypto.randomUUID(),
@@ -1477,7 +1486,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   gravarDesk: async (/** @type {any} */ desk) => {
     /* O `free` vivo é da loja de sessões; o desk gravado aqui não o regride. */
     estadoEmMemoria = {...desk, free: estadoEmMemoria.free};
-    await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
+    await gravarEstadoDaMesa();
   },
   limparRascunhoCurso: async (/** @type {any} */ draftId) => {
     if (draftId && estadoEmMemoria.pdfDraft && estadoEmMemoria.pdfDraft.id === draftId) {
@@ -4277,7 +4286,7 @@ function backupPreguicoso() {
             /* anotações ficam só na pasta importada */
           }
         }
-        await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)}).catch(() => {});
+        await gravarEstadoDaMesa().catch(() => {});
         return {courses: estadoEmMemoria.courses, state: estadoEmMemoria};
       },
     });

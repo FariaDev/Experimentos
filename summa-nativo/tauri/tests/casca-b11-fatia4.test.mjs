@@ -184,7 +184,10 @@ test('B9#3: boot sem matérias entrega uma sessão Livre que permite abrir PDF s
     invoke: async (comando, args) => {
       chamadas.push([comando, args]);
       if (comando === 'casca_config') return {dir: '/sintetico', virgem: !estadoJson, estadoJson};
-      if (comando === 'casca_gravar_estado') estadoJson = args.estadoJson;
+      if (comando === 'casca_gravar_estado') {
+        if (Buffer.byteLength(args.estadoJson) > 1_000_000) throw new Error('estado excede 1 MB');
+        estadoJson = args.estadoJson;
+      }
       if (comando === 'casca_tray_gravar') {
         const bandeja = {attachments: args.images, pdfs: args.pdfs, notebooks: args.notebooks, items: []};
         bandejas.set(args.sessao, bandeja);
@@ -227,4 +230,22 @@ test('B9#3: boot sem matérias entrega uma sessão Livre que permite abrir PDF s
   assert.equal(reaberto.state.pdfs[0].path, importado);
   assert.equal(reaberto.state.pdfs[0].page, 4);
   assert.equal(reaberto.state.pdfs[0].scrollY, 320);
+
+  const ativo = inicial.workspace.sessionId;
+  const construcaoAtiva = 'AAAA'.repeat(90_000);
+  const construcaoAnterior = 'BBBB'.repeat(90_000);
+  const salvo = JSON.parse(estadoJson);
+  salvo.free.sessions[ativo].ggbBase64 = construcaoAtiva;
+  salvo.free.sessions.anterior = {ggbBase64: construcaoAnterior};
+  estadoJson = JSON.stringify(salvo);
+  await import('../casca-real/shim-boot.mjs?b9reabrirComConstrucoes');
+  const deskComConstrucoes = globalThis.window.desk;
+  assert.equal((await deskComConstrucoes.init()).state.ggbBase64, construcaoAtiva);
+  const draftAtualizado = 'Rascunho com as duas construções guardadas';
+  await deskComConstrucoes.save({draft: draftAtualizado});
+  const persistido = JSON.parse(estadoJson);
+  assert.equal(persistido.draft, draftAtualizado);
+  assert.equal(persistido.ggbBase64, undefined);
+  assert.equal(persistido.free.sessions[ativo].ggbBase64, construcaoAtiva);
+  assert.equal(persistido.free.sessions.anterior.ggbBase64, construcaoAnterior);
 });
