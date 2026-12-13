@@ -184,8 +184,10 @@ Método obrigatório para itens visíveis:
    `scripts/comparar-export-geogebra.py` +
    `analisar-export-geogebra.py` — classes de pixel por distância
    a traço/glifo, contagem de fortes em fundo, separadores/
-   quebras medidos; o caso GeoGebra está `[~]` justamente porque
-   o piso fora do painel é de traços, não só bordas de glifo).
+   quebras medidos; o caso GeoGebra foi aceito pelo Lucas em
+   13/12 como diferença de traços — o piso fora do painel é de
+   traços, não só bordas de glifo — e fica como exemplo do
+   método).
 
 ## 6. Itens `[~]` e bugs abertos (ordenados)
 
