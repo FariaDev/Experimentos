@@ -3052,3 +3052,20 @@ campo nos três sistemas). Contagem mecânica: 45 [x] /
   `150903328640`, windows `150903328758`, linux
   `150903328777`), `ALL PROOFS CHECK` conferido 1× por
   job no log. D29 FECHADO (merge `c56a77b`).
+MARCO: merge Editor P1 `2111a36` (pré-merge `9c5e7af` sobre
+`dccd53c`; conflito único no `casca.html` gerado — `--ours` +
+regen idempotente CSP `VOEfXx54…`; uniões conferidas:
+`lib.rs` com comandos ambitus/sobre + P1
+(`casca_estudo_quarentenar`, `casca_curso_pdfs_listar`,
+1× cada), retrato do shim com `ambitusLinked` real +
+`usesSystemNode: false`, PARIDADE só notas datadas) — npm
+test 644/644, fidelidade 673, check 265, parity ok (3
+verificadores), proof ALL PROOFS CHECK, tear 200/200;
+cargo real exit 0 (246 passed, 1 ignored); bundle assinado
+exit 0 (`.app` + `.dmg`); test:janela 10/10 COMPLETA sobre
+snapshot da `.app`, MD5 `8da8d336…` conferido antes/depois
+inalterado; test:atualizador 3/3 PASS na 2ª corrida (1ª:
+1 caso falhou sem detalhe — porta fixa 18765 do harness,
+mesma família do achado M6 da revisão Testes). Nenhuma
+caixa tocada. Contagem mecânica: 45 [x] / 9 [~] / 0 [ ].
+CI deste push no commit seguinte.
