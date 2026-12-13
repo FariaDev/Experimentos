@@ -118,6 +118,10 @@ function criarUndoStore(undoview) {
 const MSG = {
   annotEmpty: 'Escreva um trecho ou uma observação para salvar.',
   annotUnauthorized: 'O material desta anotação não está na biblioteca autorizada desta matéria.',
+  /* `err.studyhost.sessionChangedSave/Undo` dos locales fiéis (o texto
+     em inglês entra por `deps.textosSessaoMudou` quando a UI está em en). */
+  sessionChangedSave: 'A sessão mudou; reabra as anotações antes de salvar.',
+  sessionChangedUndo: 'A sessão mudou; reabra as anotações antes de desfazer.',
   questionRequired: 'Escreva a questão do item para guardar.',
   solutionRequired: 'Escreva a resposta certa do item para guardar.',
   storeTooBig: 'O Caderno ficou grande demais para salvar esta alteração. Os itens existentes foram mantidos.',
@@ -150,11 +154,36 @@ function criarMetodosEstudo(deps) {
   const searchCore = nucleos.studysearch;
   const noHintsCore = nucleos.rodadasemdicas;
   const undoStore = criarUndoStore(nucleos.undoview);
+  /* Escopo capturado na leitura (achado 10/P2): espelha o `noteScope`
+     do study-host fiel — salvar/desfazer fora do (curso, sessão) lidos
+     recusa em vez de gravar na matéria nova em silêncio. Antes da
+     primeira leitura nada está capturado e a guarda não barra (o
+     renderer real lê ao abrir o painel, antes do Salvar; a fiel recusa
+     também até esse ponto — desvio registrado no RESULTADO P2). */
+  /** @type {string | null} */
+  let escopoCapturado = null;
+  /** @param {'salvar' | 'desfazer'} acao @returns {string} */
+  const textoSessaoMudou = (acao) => {
+    const textos = typeof deps.textosSessaoMudou === 'function' ? deps.textosSessaoMudou() : null;
+    return textos?.[acao] || (acao === 'salvar' ? MSG.sessionChangedSave : MSG.sessionChangedUndo);
+  };
+  /**
+   * @param {string} key @param {'salvar' | 'desfazer'} acao
+   * @returns {void}
+   */
+  function conferirEscopoCapturado(key, acao) {
+    if (escopoCapturado === null || escopoCapturado === key) return;
+    throw new Error(textoSessaoMudou(acao));
+  }
   const textoBend = (v) => (typeof deps.ajudantes?.textoBend === 'function' ? deps.ajudantes.textoBend(v) : String(v));
   const agora = () => (typeof deps.agora === 'function' ? deps.agora() : Date.now());
   const uuid = () => (typeof crypto.randomUUID === 'function'
     ? crypto.randomUUID()
     : `id-${Date.now().toString(16)}-${Math.floor(Math.random() * 1e9).toString(16)}`);
+  /* Id de anotação nova no desenho fiel: `n-<uuid>` (`newId`,
+     annotations.cjs:221) — um pdf-notes.json trocado entre os apps
+     mantém um desenho só de id (achado 17/P2). */
+  const novoIdAnotacao = () => `n-${uuid()}`;
 
   async function lerStore(nome, padrao = null) {
     const texto = await invoke('casca_estudo_ler', {nome});
@@ -272,12 +301,42 @@ function criarMetodosEstudo(deps) {
     }
   }
 
+  /* Teto de leitura da loja (achado 16/P2): o `MAX_STORE_BYTES` fiel
+     (annotations.cjs:42) — acima de 4 MiB a loja conta como corrompida
+     e é quarentenada no persistir, nunca erro cru de comando. O teto
+     de 8 MiB do Rust fica como guarda externa dos demais arquivos. */
+  const MAX_STORE_BYTES = 4 * 1024 * 1024;
+
+  /* Leitura da loja de anotações espelhando o `readStore` fiel
+     (annotations.cjs): JSON ilegível, loja acima do teto (ou leitura
+     recusada pelo teto do Rust) marca `corrupt` — a cópia de segurança
+     sai no persistir, como o `backupCorrupt` do `persistScope` fiel;
+     JSON válido que não é objeto vira loja vazia sem marca, e arquivo
+     ausente idem. */
   async function lerNotasStore() {
-    const bruto = await lerStore('pdf-notes.json', null);
-    return {store: bruto && ehObjetoB7(bruto) ? bruto : {}, corrupt: bruto !== null && !ehObjetoB7(bruto)};
+    let texto;
+    try {
+      texto = await invoke('casca_estudo_ler', {nome: 'pdf-notes.json'});
+    } catch {
+      return {store: {}, corrupt: true};
+    }
+    if (texto == null) return {store: {}, corrupt: false};
+    if (new TextEncoder().encode(texto).length > MAX_STORE_BYTES) return {store: {}, corrupt: true};
+    try {
+      const valor = JSON.parse(texto);
+      return {store: ehObjetoB7(valor) ? valor : {}, corrupt: false};
+    } catch {
+      return {store: {}, corrupt: true};
+    }
   }
 
-  async function persistirNotas(key, shaped, raw) {
+  async function quarentenarLojaCorrompida() {
+    const carimbo = new Date(agora()).toISOString().replace(/[:.]/g, '-').replace(/Z$/, '');
+    await invoke('casca_estudo_quarentenar', {nome: 'pdf-notes.json', carimbo}).catch(() => null);
+  }
+
+  async function persistirNotas(key, shaped, raw, corrupt = false) {
+    if (corrupt) await quarentenarLojaCorrompida();
     const store = {...raw};
     if (shaped.length) store[key] = shaped;
     else delete store[key];
@@ -321,7 +380,16 @@ function criarMetodosEstudo(deps) {
     return scopeOf({courseId: curso.id, conversationId: sessao.conversationId});
   }
 
-  async function semearNotas(store, key) {
+  /* Semente sintética só sob a costura de prova (`sementeDeProva` do
+     boot: tutor fake ou medir ligados): runtime comum nasce vazio,
+     como a fiel — ninguém vê anotação que não escreveu. Substrato da
+     metade A do qual o repasse `corrupt` da B depende (união do prep
+     P2: sem o portão, os testes P2-10/P2-16 veem a semente onde a
+     fiel devolve vazio). */
+  const sementeDeProvaAtiva = () => deps.sementeDeProva?.() === true;
+
+  async function semearNotas(store, key, corrupt = false) {
+    if (!sementeDeProvaAtiva()) return;
     if (store[key]) return;
     const pdf = deps.pdfPartida?.() || '';
     const item = normalizarNota({
@@ -331,6 +399,9 @@ function criarMetodosEstudo(deps) {
       ref: {name: pdf.split('/').pop() || 'sintetico.pdf', page: 2, path: pdf, rel: ''},
     });
     if (item) {
+      /* A semente grava sobre o arquivo como qualquer persistir: loja
+         corrompida é quarentenada antes, nunca sobrescrita em silêncio. */
+      if (corrupt) await quarentenarLojaCorrompida();
       store[key] = [item];
       await gravarStore('pdf-notes.json', store);
     }
@@ -338,14 +409,16 @@ function criarMetodosEstudo(deps) {
 
   async function studyNotesRead(_payload) {
     const key = await escopoAtual();
-    const {store} = await lerNotasStore();
-    if (!store[key]) await semearNotas(store, key);
+    escopoCapturado = key;
+    const {store, corrupt} = await lerNotasStore();
+    if (!store[key]) await semearNotas(store, key, corrupt);
     return {items: normalizarListaNotas(store[key]), scope: key};
   }
 
   async function studyNotesSave(payload = {}) {
     const key = await escopoAtual();
-    const {store} = await lerNotasStore();
+    conferirEscopoCapturado(key, 'salvar');
+    const {store, corrupt} = await lerNotasStore();
     const atual = normalizarListaNotas(store[key]);
     const mode = payload.mode === 'edit' ? 'edit' : payload.mode === 'remove' ? 'remove' : 'add';
     const source = normalizarNota(payload.item);
@@ -383,11 +456,11 @@ function criarMetodosEstudo(deps) {
       shaped = shapedNotas(coreArray(annotCore.replaceSame(lista, itemCore(target), itemCore(fresh))), atual, fresh);
     } else {
       if (atual.some((one) => mesmoConteudoNota(one, source))) return {items: atual, scope: key};
-      const fresh = {...source, id: uuid(), createdAt: agora(), updatedAt: agora()};
+      const fresh = {...source, id: novoIdAnotacao(), createdAt: agora(), updatedAt: agora()};
       shaped = shapedNotas(coreArray(annotCore.addItem(lista, itemCore(fresh))), atual, fresh);
     }
     if (JSON.stringify(shaped) === JSON.stringify(atual)) return {items: atual, scope: key};
-    await persistirNotas(key, shaped, store);
+    await persistirNotas(key, shaped, store, corrupt);
     const retorno = {items: shaped, scope: key};
     if (mode === 'remove' && removida) {
       const token = undoStore.issue(key, {item: removida, index: atual.findIndex((one) => one.id === removida.id)});
@@ -400,15 +473,16 @@ function criarMetodosEstudo(deps) {
 
   async function studyNotesUndo(token) {
     const key = await escopoAtual();
+    conferirEscopoCapturado(key, 'desfazer');
     const decisao = undoStore.take(key, token);
     if (!decisao.ok) return {ok: false, reason: decisao.reason, items: [], scope: key};
     const {item, index} = decisao.payload;
-    const {store} = await lerNotasStore();
+    const {store, corrupt} = await lerNotasStore();
     const atual = normalizarListaNotas(store[key]);
     if (atual.some((one) => one.id === item.id)) return {ok: false, reason: 'duplicate', items: atual, scope: key};
     const pos = Math.max(0, Math.min(Number(index) || 0, atual.length));
     const proxima = [...atual.slice(0, pos), item, ...atual.slice(pos)].slice(0, anot.maxItems);
-    await persistirNotas(key, proxima, store);
+    await persistirNotas(key, proxima, store, corrupt);
     return {ok: true, items: proxima, scope: key};
   }
 

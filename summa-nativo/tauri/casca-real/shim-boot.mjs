@@ -109,6 +109,47 @@ function nomeDoPdf(caminho) {
   return caminho.split(/[/\\]/).at(-1) || caminho;
 }
 
+/** Pasta pai de um caminho de arquivo ('' quando não há pai separável). @param {string} caminho @returns {string} */
+function pastaPaiDoPdf(caminho) {
+  const corte = caminho.lastIndexOf('/');
+  return corte > 0 ? caminho.slice(0, corte) : '';
+}
+
+/* Portão do leitor (achados 9/15/P2): a fiel compara por identidade no
+   conjunto concedido (`validPdf`, boot-host.mts:247), com a chave dos
+   grants em NFC (`normalizeKey`, pdf-grants.cjs) e sem tocar o disco.
+   A comparação do porte é exata após NFC dos dois lados — variante
+   lexical (`/iso/../iso/prova.pdf`) não entra, como na fiel; quem
+   decide a identidade é a string concedida (diálogo, biblioteca
+   varrida, painel restaurado), nunca o disco neste portão. Sem
+   realpath aqui de propósito: canonicalizar aceitaria caminhos que a
+   fiel recusa (o tutor canonicaliza na sua superfície própria). */
+/** @param {unknown} bruto @returns {string} */
+function chaveLeitorPdf(bruto) {
+  return String(bruto || '').normalize('NFC');
+}
+
+/** @param {unknown} caminho @returns {boolean} */
+function caminhoLeitorAutorizado(caminho) {
+  const alvo = chaveLeitorPdf(caminho);
+  if (!alvo) return false;
+  const autorizados = [
+    ...((Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [])
+      .map((/** @type {{path?: string}} */ p) => p?.path).filter(Boolean)),
+    ...caminhosAutorizadosB7(),
+    ...concessoesLeitor.autorizados(),
+  ];
+  return autorizados.some((p) => chaveLeitorPdf(p) === alvo);
+}
+
+/** @param {unknown} caminho @returns {void} */
+function garantirPdfLeitor(caminho) {
+  if (caminhoLeitorAutorizado(caminho)) return;
+  throw new Error(idioma === 'en'
+    ? 'Choose a PDF from the library or the file picker.'
+    : 'Escolha um PDF pela biblioteca ou pelo seletor.');
+}
+
 /* Config da casca lida uma vez (B.2/B.3): pasta isolada, estado salvo, PDF
    de partida, o `medir` do contrato e o tutor fake. `init`/`getConfig` e as
    chamadas reais leem deste cache; sem config (teste Node), trate como vazia. */
@@ -255,10 +296,28 @@ const ROTULOS_MENU_EN = {
 let mapaMenuAtual = null;
 /** PDF solto aguardando o openDroppedPDF do painel (o drop nativo B.9). */
 let pendenteSolto = null;
-/** Caminhos dos arquivos sintéticos do drop nativo (R4), por nome:
-    o `attachChatPDF` da bandeja e o `openDroppedPDF` do leitor leem daqui
-    quando o carimbo `caminhoTauri` não pega no File do WKWebView. */
+/** Caminhos dos arquivos sintéticos do drop nativo (R4), por nome, em
+    FILA: o `attachChatPDF` da bandeja e o `openDroppedPDF` do leitor
+    leem daqui quando o carimbo `caminhoTauri` não pega no File do
+    WKWebView. Fila, não valor único — dois homônimos no mesmo drop
+    resolvem na ordem da entrega, sem um sobrescrever o outro
+    (achado 14/P2); a fiel pega o caminho do objeto File (preload). */
 const pendentesChatPdf = new Map();
+
+/** @param {string} nome @param {string} caminho @returns {void} */
+function pendurarCaminhoPendente(nome, caminho) {
+  const fila = pendentesChatPdf.get(nome);
+  if (fila) fila.push(caminho); else pendentesChatPdf.set(nome, [caminho]);
+}
+
+/** @param {string} nome @returns {string | null} */
+function tomarCaminhoPendente(nome) {
+  const fila = pendentesChatPdf.get(nome);
+  if (!fila?.length) return null;
+  const caminho = fila.shift();
+  if (!fila.length) pendentesChatPdf.delete(nome);
+  return caminho;
+}
 
 /** O `failureDetail` fiel em texto plano (o erro do contar, no `attach`):
     marcas privadas fora, quebra vira espaço e o corte é 300 caracteres.
@@ -288,10 +347,12 @@ function idiomaResolvidoDaCasca() {
 async function caminhoDoArquivoChatPdf(arquivo) {
   const nome = typeof arquivo?.name === 'string' ? arquivo.name : '';
   const direto = arquivo?.caminhoTauri
-    || (nome ? pendentesChatPdf.get(nome) : null)
+    || (nome ? tomarCaminhoPendente(nome) : null)
     || (pendenteSolto && nome && pendenteSolto.name === nome ? pendenteSolto.path : null);
   if (typeof direto === 'string' && direto) {
-    if (nome) pendentesChatPdf.delete(nome);
+    /* O arquivo carimbado é a mesma entrega da fila: consome o slot dele
+       para o próximo homônimo resolver o caminho seguinte (achado 14). */
+    if (arquivo?.caminhoTauri && nome) tomarCaminhoPendente(nome);
     if (pendenteSolto && pendenteSolto.name === nome) pendenteSolto = null;
     return direto;
   }
@@ -405,6 +466,40 @@ function semearPlanoSeVazio(estado, pdfPartida = '') {
   if (planoVazio) {
     estado.studyPlan = obterEstudoB7().planoSemeado(pdfPartida);
   }
+}
+
+/* Sanitização mínima do estado restaurado (achado 13/P2), espelhando o
+   sanitizador fiel (desk-state-sanitize.cjs): `pdfDark` fora de
+   {invert, soft} volta ao padrão do estado sintético; `pdfRotations`
+   só aceita objeto simples, ignora chave vazia e `__proto__`, guarda
+   só giros inteiros de 0–270 nos quartos de volta válidos do núcleo
+   (`rotationNormalize`) e descarta o giro 0. Sem isto, um estado salvo
+   adulterado entrava cru no renderer. */
+const PDF_DARK_VALIDOS = new Set(['invert', 'soft']);
+
+/** @param {unknown} valor @returns {number} */
+function sanitizarRotacaoLeitor(valor) {
+  if (typeof valor !== 'number' || !Number.isInteger(valor) || valor < 0 || valor > 270) return 0;
+  return [0, 90, 180, 270].includes(valor) ? valor : 0;
+}
+
+/** @param {unknown} valor @returns {Record<string, number>} */
+function sanitizarRotacoesPdf(valor) {
+  /** @type {Record<string, number>} */
+  const saidas = {};
+  if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return saidas;
+  for (const [chave, rotacao] of Object.entries(valor)) {
+    if (!chave || chave === '__proto__') continue;
+    const giro = sanitizarRotacaoLeitor(rotacao);
+    if (giro) saidas[chave] = giro;
+  }
+  return saidas;
+}
+
+/** @param {Record<string, any>} estado @returns {void} */
+function sanitizarLeitorRestaurado(estado) {
+  if (!PDF_DARK_VALIDOS.has(estado.pdfDark)) estado.pdfDark = 'invert';
+  estado.pdfRotations = sanitizarRotacoesPdf(estado.pdfRotations);
 }
 
 function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: false, binario: ''}) {
@@ -1582,6 +1677,11 @@ function obterEstudoB7() {
        (`exam.round.noHints` dos locales fiéis). */
     textoSemDicas: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en'
       ? 'No hints until you submit' : 'Sem dicas até você entregar'),
+    /* Achado 10/P2: o texto da recusa de escopo trocado no idioma da UI
+       (`err.studyhost.sessionChangedSave/Undo` dos locales fiéis). */
+    textosSessaoMudou: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en'
+      ? {salvar: 'The session changed; reopen the notes before saving.', desfazer: 'The session changed; reopen the notes before undoing.'}
+      : {salvar: 'A sessão mudou; reabra as anotações antes de salvar.', desfazer: 'A sessão mudou; reabra as anotações antes de desfazer.'}),
     cursoAtual: cursoAtualB7,
     sessaoAtual: () => ({sessionId: sessaoB7(), conversationId: sessaoB7()}),
     planoAtual: () => estadoEmMemoria.studyPlan || {tasks: [], notes: '', exams: [], examDismissedOn: ''},
@@ -2805,6 +2905,9 @@ const deskReal = {
         if (salvo && typeof salvo === 'object') estadoEmMemoria = {...estadoSintetico(), ...salvo};
         /* O tema da URL (captura claro/escuro) vence o estado salvo. */
         if (temaParam === 'claro' || temaParam === 'escuro') estadoEmMemoria.theme = temaEstado;
+        /* Achado 13/P2: estado salvo adulterado não entra cru no
+           renderer (`pdfDark`/`pdfRotations` pelos desenhos fiéis). */
+        sanitizarLeitorRestaurado(estadoEmMemoria);
       }
       /* B.11 fatia 13 (ESTADO-CRU + B1): o layout do salvo entra como o
          `deskLayout` fiel normaliza; o estudo restaurado limpa e
@@ -2870,18 +2973,26 @@ const deskReal = {
      aqui — o pdf.js recebe Uint8Array, o mesmo tipo que o IPC da Summa entrega. */
   readPDF: async (/** @type {string} */ caminho) => {
     registrarReal('readPDF', caminho);
+    /* Portão do leitor (achado 2/P1): o `read-pdf` fiel passa pelo
+       `validPdf` — só caminho do conjunto concedido lê (`err.pdf.pick`
+       fora dele). O conjunto é o mesmo das anotações: painéis do
+       estado + livros/config B.7 + concessões vivas do leitor. O
+       `ler_pdf` do tutor NÃO passa por aqui: o executor dele autoriza
+       antes, no resolvedor Rust (`casca_pdf_resolver`, bases próprias). */
+    garantirPdfLeitor(caminho);
     const base64 = /** @type {string} */ (await invoke('ler_pdf', {caminho}));
     const binario = atob(base64);
     const bytes = new Uint8Array(binario.length);
     for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
     return bytes;
   },
-  /* Sem diálogo nativo no porte: devolve o sintético configurado (ou null,
-     que o renderer lê como cancelado). O log nomeia a diferença.
-     P0 do editor: o escolhido concede como avulso no ato (`addSingle`
-     do `open-pdf` fiel), antes de o renderer carregar o painel. */
+  /* Diálogo nativo sempre (achado 8/P2): o Rust escolhe pelo diálogo
+     (ou pela costura de prova `SUMMA_NATIVO_CASCA_ESCOLHA`); null é o
+     cancelamento que o renderer lê como nada a abrir. O escolhido
+     concede como avulso no ato (`addSingle` do `open-pdf` fiel, P0),
+     antes de o renderer carregar o painel. */
   openPDF: async () => {
-    registrarReal('openPDF', 'sem diálogo nativo no porte B.2: sintético configurado ou null');
+    registrarReal('openPDF', 'diálogo nativo via casca_abrir_pdf');
     try {
       const aberto = await invoke('casca_abrir_pdf');
       if (typeof aberto?.path === 'string' && aberto.path) concessoesLeitor.concederAvulso(aberto.path);
@@ -2892,11 +3003,13 @@ const deskReal = {
     }
   },
   pdfPageLabelsGet: async (/** @type {string} */ caminho) => {
+    garantirPdfLeitor(caminho);
     registrarReal('pdfPageLabelsGet', caminho);
     return await invoke('casca_rotulos_get', {caminho});
   },
   pdfPageLabelsSave: async (/** @type {{path: string, offset: number | null}} */ pedido) => {
-    registrarReal('pdfPageLabelsSave', pedido);
+    garantirPdfLeitor(pedido.path);
+    registrarReal('pdfPageLabelsSave', pedido.path);
     return await invoke('casca_rotulos_save', {caminho: pedido.path, offset: pedido.offset ?? null});
   },
   courseLibrary: async () => {
@@ -2913,8 +3026,19 @@ const deskReal = {
       preferred: pdf ? [pdf, null] : [null, null],
     };
   },
+  /* A fiel abre a pasta da matéria (`shell.openPath`, pdf-host.cjs) e o
+     renderer mostra o erro em toast; o porte abre pelo Rust
+     (`/usr/bin/open`) — sem pasta configurada, o `err.pdf.noFolder`
+     fiel; pasta que sumiu, o erro nomeado do comando (achado 12/P2). */
   revealCourseFolder: async () => {
-    registrarChamada('revealCourseFolder', 'stub: gerenciador de arquivos fora do B.2');
+    const pasta = String(configCasca?.dir || '');
+    if (!pasta) {
+      throw new Error(idioma === 'en'
+        ? 'This course has no PDF folder.'
+        : 'Esta matéria não tem uma pasta de PDFs.');
+    }
+    await invoke('casca_curso_pasta_abrir', {pasta});
+    registrarReal('revealCourseFolder', pasta);
     return {ok: true};
   },
   getConfig: async () => {
@@ -3046,9 +3170,9 @@ const deskReal = {
   },
   openDroppedPDF: async (/** @type {any} */ arquivo, /** @type {any} */ _indice) => {
     const caminho = arquivo?.caminhoTauri
-      || (arquivo?.name ? pendentesChatPdf.get(arquivo.name) : null)
+      || (arquivo?.name ? tomarCaminhoPendente(arquivo.name) : null)
       || (pendenteSolto && pendenteSolto.name === arquivo?.name ? pendenteSolto.path : null);
-    if (arquivo?.name) pendentesChatPdf.delete(arquivo.name);
+    if (arquivo?.caminhoTauri && arquivo?.name) tomarCaminhoPendente(arquivo.name);
     pendenteSolto = null;
     if (!caminho) {
       throw new Error('Solte um arquivo PDF local neste leitor.');
@@ -3545,11 +3669,12 @@ function alvoDropChatPdf(x, y) {
 function despacharDropPdfSolto(alvo, caminhos, rotulo) {
   try {
     pendentesChatPdf.clear();
+    pendenteSolto = null;
     const dt = new DataTransfer();
     for (const caminho of caminhos) {
       const nome = caminho.split('/').pop().split('\\').pop() || 'documento.pdf';
-      pendentesChatPdf.set(nome, caminho);
-      pendenteSolto = {path: caminho, name: nome};
+      pendurarCaminhoPendente(nome, caminho);
+      if (!pendenteSolto) pendenteSolto = {path: caminho, name: nome};
       const arquivo = new File([], nome, {type: 'application/pdf'});
       try { arquivo.caminhoTauri = caminho; } catch { /* o mapa cobre */ }
       dt.items.add(arquivo);
@@ -3582,6 +3707,9 @@ async function tratarPdfSoltado(carga) {
       return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
     });
     if (indice >= 0) {
+      /* A fiel entrega só o primeiro arquivo do drop ao painel
+         (`onDrop` recebe `files[0]`, pdf-drop.mjs:66) — paridade; os
+         demais arquivos seguem para o chat pela fila de pendentes. */
       const primeiro = caminhos.find((p) => p.toLowerCase().endsWith('.pdf')) || caminhos[0];
       despacharDropPdfSolto(paineis[indice], [primeiro], `painel=${indice}`);
       return;

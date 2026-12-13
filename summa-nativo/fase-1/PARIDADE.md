@@ -517,6 +517,26 @@ resto 58).
   abrir→anotar nos dois temas segue pendente — dono: fatia de
   capturas/sonda GUI da B.11; a marca deste comportamento é do
   orquestrador no merge.
+- **Nota editor P2 (mesma revisão, achados 8–17, sem caixa própria):**
+  «Abrir PDF…» sempre pelo diálogo nativo (o sintético configurado
+  não responde mais sozinho; a costura de prova segue pela variável
+  `SUMMA_NATIVO_CASCA_ESCOLHA`), rótulos de página com portão
+  `validPdf`, teto de 2000 chaves, escrita atômica e quarentena do
+  arquivo corrompido, escopo capturado na leitura recusando
+  salvar/desfazer após a troca de sessão, `revealCourseFolder`
+  abrindo a pasta da matéria de verdade, restauração sanitizando
+  `pdfDark`/`pdfRotations`, homônimos do drop resolvidos por fila na
+  ordem da entrega, portão do leitor exato após NFC (variante lexical
+  recusa), loja acima de 4 MiB ou por link simbólico virando
+  corrupção quarentenada e ids de anotação `n-<uuid>` — regressões no
+  boot real, na fábrica do estudo e no Rust
+  (`tauri/tests/casca-b11-editor-p2.test.mjs`,
+  `tauri/RESULTADO-B11-EDITOR-P2.md`). Dois achados eram
+  não-divergências no cotejo com a 1.5.3 — evicção de escopos por
+  ordem de chave e comparação por `resolve` nas anotações — pinados
+  iguais em teste. Par visual dos fluxos tocados segue pendente —
+  dono: fatia de capturas/sonda GUI da B.11; a marca é do
+  orquestrador no merge.
 - [x] Atividades e peças (activity-*), cards de estudo (B.7;
   persistência isolada real; medição de preview e criação via
   tutor nas DECISÃOs B.7 nº 3 e nº 6 — fechadas pela B.8:
