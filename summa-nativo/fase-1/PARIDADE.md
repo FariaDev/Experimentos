@@ -853,10 +853,12 @@ resto 58).
   mas da cópia com identidade nova (`...-tauri-banner`
   concedida) — o identificador do bundle real segue negado neste
   Mac (`tccutil reset` código 70; DECISÃO B.11 nº 18). Entrega
-  fora do macOS pelo plugin de notificação + clique-para-focar
-  implementada e testada por código; o build Win/Linux é a prova
-  pendente (CI no push). Dono = **verificação final
-  (Lucas/máquina)**.
+  pelo plugin e clique-para-focar provados em Linux/X11 com
+  dunst na fiel e no porte, e em desktop Windows no porte,
+  claro e escuro
+  ([prova e limites](../tauri/RESULTADO-B11-NOTIFY-WIN-LINUX.md)).
+  Faltam a prova com o instalador Windows (NSIS/MSI) e a
+  permissão do bundle macOS real (Lucas).
 - [x] Tela de configurações inteira (aparência, leitura, layout,
   acessibilidade, atalhos, provedores) funcional sobre dados reais
   isolados (B.6; `tauri/capturas/config-par-*`).
@@ -1180,8 +1182,9 @@ B.6 — config/i18n (diferenças nomeadas no `RESULTADO-B6.md`):
    (sondagem curta; cópia com identidade nova concedida — o bundle
    real segue negado neste Mac, DECISÃO B.11 nº 18) e a entrega
    fora do macOS + clique-para-focar entraram pelo plugin de
-   notificação (DECISÃO B.10-D4): prova pendente = build Win/Linux
-   do CI no push e a concessão ao bundle real (verificação final).
+   notificação (DECISÃO B.10-D4), com prova de campo Linux/X11.
+   Faltam a prova de campo Windows (Devin) e a concessão ao
+   bundle macOS real (Lucas).
 3. Geometria de janela e barra própria da 1.5.3 → **parcial na
    B.9**: geometria/restauração fiéis no macOS provadas (semeado =
    aberto); na B.11 fatia 4 entraram a decisão fina de monitor
@@ -1585,11 +1588,13 @@ são trabalho da B.11:
   fotografado — **[~]** (fatia 4): banner macOS fotografado nos
   dois temas por sondagem curta
   (`tauri/capturas/casca-b11f4-banner-{claro,escuro}.png`), da
-  cópia com identidade nova concedida; entrega Win/Linux pelo
-  plugin + clique-para-focar por código/teste, build do CI
-  pendente; o bundle real segue com permissão negada neste Mac
-  (DECISÃO B.11 nº 18). Dono: **verificação final (Lucas/máquina)**
-  — não fecha só com teste ou CI.
+  cópia com identidade nova concedida; entrega e clique no
+  banner provados em Linux/X11 com dunst e em desktop Windows
+  com o binário sem instalador
+  ([prova e limites](../tauri/RESULTADO-B11-NOTIFY-WIN-LINUX.md)).
+  Faltam o teste com o instalador Windows (NSIS/MSI) e a
+  permissão para o bundle real no macOS (Lucas, DECISÃO B.11 nº 18) —
+  não fecha só com teste ou CI.
 - B9#8 fullscreen fotografado — **[x]** (fatia 4): entrou pelo
   item de menu nativo "Tela cheia" clicado por coordenada (o
   caminho que substitui ⌃⌘F e o clique no verde da B.10);
