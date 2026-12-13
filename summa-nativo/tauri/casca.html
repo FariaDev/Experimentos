@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2icSkmQ9fp3zM1r/oo4WDrA12itwcVYtPzXqWXoftHQ=' 'wasm-unsafe-eval' 'sha256-2icSkmQ9fp3zM1r/oo4WDrA12itwcVYtPzXqWXoftHQ=' 'sha256-2icSkmQ9fp3zM1r/oo4WDrA12itwcVYtPzXqWXoftHQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Zb+dF4SSEvHXTQJVEGPKRLiniOmQu47tXlLWuG1vot8=' 'wasm-unsafe-eval' 'sha256-Zb+dF4SSEvHXTQJVEGPKRLiniOmQu47tXlLWuG1vot8=' 'sha256-Zb+dF4SSEvHXTQJVEGPKRLiniOmQu47tXlLWuG1vot8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -4156,6 +4156,8 @@ function criarConfirmacaoDeLink({disparar, novoId = () => crypto.randomUUID()}) 
  *   capturaDisponivel: () => boolean,
  *   conferirHabilitado?: () => boolean,
  *   idioma?: () => (string | null),
+ *   ambitusLigado?: () => boolean,
+ *   ambitusPedido?: () => Promise<{ok: true, png: string, caminho: string, pagina: number, nome: string, recorte?: Record<string, unknown>} | {ok: false, reason: string}>,
  * }} DepsConferir
  */
 
@@ -4171,6 +4173,12 @@ const ERRO_PERMISSAO_CONFERIR_EN = 'Allow Screen Recording for Summa in System S
 const ERRO_NAO_PNG_CONFERIR_EN = 'The capture did not produce a valid PNG image.';
 const ERRO_LISTA_CONFERIR_EN = 'Could not list the open windows.';
 const ERRO_JANELA_SUMIU_CONFERIR_EN = 'That window is no longer open. Refresh the list and pick again.';
+/* B.11 Ambitus (D27): os textos `err.ambitus.*`/`conferir.ambitus*` do
+   catálogo fiel (pt-BR e EN), os mesmos que o host Electron lançava. */
+const ERRO_AMBITUS_SEM_PAGINA_CONFERIR = 'O Ambitus não tem uma página aberta para conferir.';
+const ERRO_AMBITUS_SEM_RESPOSTA_CONFERIR = 'O Ambitus não respondeu. Confira se ele está aberto e tente de novo.';
+const ERRO_AMBITUS_SEM_PAGINA_CONFERIR_EN = 'Ambitus has no open page to check.';
+const ERRO_AMBITUS_SEM_RESPOSTA_CONFERIR_EN = 'Ambitus did not answer. Check that it is open and try again.';
 
 /**
  * Os textos de erro no idioma da sessão (`en` → catálogo EN; o resto,
@@ -4184,6 +4192,10 @@ function textosConferir(idioma) {
       naoPng: ERRO_NAO_PNG_CONFERIR_EN,
       lista: ERRO_LISTA_CONFERIR_EN,
       janelaSumiu: ERRO_JANELA_SUMIU_CONFERIR_EN,
+      ambitusSemPagina: ERRO_AMBITUS_SEM_PAGINA_CONFERIR_EN,
+      ambitusSemResposta: ERRO_AMBITUS_SEM_RESPOSTA_CONFERIR_EN,
+      tituloAmbitus: (/** @type {string} */ nome, /** @type {number} */ pagina) => nome
+        ? `${nome} — p. ${pagina}` : `Untitled notebook — p. ${pagina}`,
     };
   }
   return {
@@ -4191,6 +4203,10 @@ function textosConferir(idioma) {
     naoPng: ERRO_NAO_PNG_CONFERIR,
     lista: ERRO_LISTA_CONFERIR,
     janelaSumiu: ERRO_JANELA_SUMIU_CONFERIR,
+    ambitusSemPagina: ERRO_AMBITUS_SEM_PAGINA_CONFERIR,
+    ambitusSemResposta: ERRO_AMBITUS_SEM_RESPOSTA_CONFERIR,
+    tituloAmbitus: (/** @type {string} */ nome, /** @type {number} */ pagina) => nome
+      ? `${nome} — pág. ${pagina}` : `Caderno sem título — pág. ${pagina}`,
   };
 }
 /** O atalho do host fiel (`conferir-global-shortcut.cjs`). */
@@ -4426,8 +4442,28 @@ function criarMetodosConferir(deps) {
      * @type {() => Promise<unknown>}
      */
     captureReady: async () => {
-      registrarReal('captureReady', 'real: listar e capturar a janela do Conferir');
       const escolha = escolhaNormalizadaConferir(lerEscolha());
+      /* B.11 Ambitus (D27): sem app salvo e com a ponte ligada, a página vem
+         do Ambitus pelo long-poll (`viaAmbitus` do `conferir-host.cjs`
+         fiel), antes de qualquer captura de janela. */
+      if (!escolha && typeof deps.ambitusPedido === 'function' && deps.ambitusLigado?.()) {
+        const textos = textosConferir(deps.idioma);
+        registrarReal('captureReady', 'real: página do Ambitus pela ponte');
+        const pagina = await deps.ambitusPedido();
+        if (!pagina.ok) {
+          throw Error(pagina.reason === 'no-page' ? textos.ambitusSemPagina : textos.ambitusSemResposta);
+        }
+        return {
+          title: textos.tituloAmbitus(pagina.nome || '', pagina.pagina),
+          dataUrl: `data:image/png;base64,${pagina.png}`,
+          app: 'Ambitus',
+          ambitus: {
+            caminho: pagina.caminho, pagina: pagina.pagina, nome: pagina.nome,
+            ...(pagina.recorte ? {recorte: pagina.recorte} : {}),
+          },
+        };
+      }
+      registrarReal('captureReady', 'real: listar e capturar a janela do Conferir');
       const {cruas, fatos} = await listarMundo();
       const decisao = decidirConferir(fatos, escolha);
       if (decisao.type === 'ausente') {
@@ -4809,6 +4845,7 @@ function criarMetodosAtalhos(deps) {
  *   comMetaTutor: (dados: any) => Promise<any>,
  *   fatosTutor: () => {ligado: boolean, binario: string},
  *   capturarAtiva: () => boolean,
+ *   ambitusLigado?: () => boolean,
  *   dirCasca: () => string,
  *   restaurarEstudoXopp?: (estudo: any) => Promise<any>,
  *   aoEscolherXopp?: (caminho: string) => Promise<unknown>,
@@ -5522,7 +5559,8 @@ function criarMetodosConfig(deps) {
       detectedOpenCodeOldVersion: '', visibleEngines: null,
       session: '', sessions: [], capabilities: null, conversationStatus: null,
       pdfDraft: null, pdfModel: null, messages: [], cards: [], pending: null, resume: null, review: [],
-      captureAvailable: deps.capturarAtiva(), windowCaptureAvailable: deps.capturarAtiva(), ambitusLinked: false,
+      captureAvailable: deps.capturarAtiva() || deps.ambitusLigado?.() === true,
+      windowCaptureAvailable: deps.capturarAtiva(), ambitusLinked: deps.ambitusLigado?.() === true,
       platform: 'darwin',
       language: idiomaResolvido(estado),
       deskVersion: '1.5.3 (casca B.1)', releaseVersion: '1.5.3', usesSystemNode: true,
@@ -18846,6 +18884,899 @@ function criarMetodosMidia({invoke, registrarReal, dirCasca, idioma = () => 'pt-
   };
 }
 
+/* O PNG da página do Ambitus (#105) no shim: achata sobre branco antes de
+   qualquer uso na ponte (motor, miniatura, disco), como o
+   `desk/png-flatten.cjs` da 1.5.3. O Node fiel usa `zlib` síncrono; no
+   WebView o equivalente são os `DecompressionStream`/`CompressionStream`
+   (`deflate` é o zlib dos chunks IDAT), então aqui o achatamento é assíncrono
+   — a mesma matemática, o mesmo desfecho para formato não tratado (o
+   original volta, com uma linha de log). Nomes com prefixo `pngAmb` porque o
+   bloco embutido da casca.html é um único escopo clássico. */
+
+/** Assinatura PNG (#105). */
+const ASSIN_PNG_AMB = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const COR_RGB_AMB = 2;
+const COR_RGBA_AMB = 6;
+/** Mesmo teto de imagem decodificada do host fiel, com folga. */
+const MAX_CRU_AMB = 256 * 1024 * 1024;
+
+const TABELA_CRC_AMB = (() => {
+  const tabela = new Uint32Array(256);
+  for (let n = 0; n < 256; n += 1) {
+    let c = n;
+    for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    tabela[n] = c;
+  }
+  return tabela;
+})();
+
+/** CRC-32 (IEEE) dos bytes, como o PNG pede no fim de cada pedaço. @param {Uint8Array} bytes @returns {number} */
+function crcAmb(bytes) {
+  let crc = 0xffffffff;
+  for (const byte of bytes) crc = TABELA_CRC_AMB[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+/** @param {Uint8Array} bytes @param {number} at @returns {number} */
+function lerU32Amb(bytes, at) {
+  return ((bytes[at] << 24) | (bytes[at + 1] << 16) | (bytes[at + 2] << 8) | bytes[at + 3]) >>> 0;
+}
+
+/** @param {Uint8Array} destino @param {number} at @param {number} valor */
+function gravarU32Amb(destino, at, valor) {
+  destino[at] = (valor >>> 24) & 0xff;
+  destino[at + 1] = (valor >>> 16) & 0xff;
+  destino[at + 2] = (valor >>> 8) & 0xff;
+  destino[at + 3] = valor & 0xff;
+}
+
+/** @param {number} a @param {number} b @returns {Uint8Array} */
+function juntarAmb(a, b) {
+  const tudo = new Uint8Array(a.length + b.length);
+  tudo.set(a, 0);
+  tudo.set(b, a.length);
+  return tudo;
+}
+
+/** Um pedaço do PNG: tamanho + tipo + dados + CRC. @param {string} tipo @param {Uint8Array} dados @returns {Uint8Array} */
+function blocoPngAmb(tipo, dados) {
+  const cabeca = new Uint8Array(8);
+  gravarU32Amb(cabeca, 0, dados.length);
+  for (let i = 0; i < 4; i += 1) cabeca[4 + i] = tipo.charCodeAt(i) & 0xff;
+  const corpo = juntarAmb(cabeca.subarray(0, 8), dados);
+  const crc = new Uint8Array(4);
+  /* O CRC do PNG cobre tipo+data; os 4 bytes de comprimento ficam fora
+     (1:1 com `pngChunk` fiel, desk/png-flatten.cjs:43). */
+  gravarU32Amb(crc, 0, crcAmb(corpo.subarray(4)));
+  return juntarAmb(corpo, crc);
+}
+
+/** Descomprime o zlib dos IDAT com o teto de saída do fiel. @param {Uint8Array} bytes @param {number} teto @returns {Promise<Uint8Array>} */
+async function descomprimirZlibAmb(bytes, teto) {
+  if (typeof DecompressionStream !== 'function') throw Error('DecompressionStream indisponível nesta casca');
+  const copia = new Uint8Array(bytes);
+  const fluxo = new Blob([copia.buffer]).stream().pipeThrough(new DecompressionStream('deflate'));
+  const leitor = fluxo.getReader();
+  /** @type {Uint8Array[]} */
+  const partes = [];
+  let total = 0;
+  for (;;) {
+    const {done, value} = await leitor.read();
+    if (done) break;
+    total += value.length;
+    if (total > teto) throw Error(`dados passam do teto de ${teto} bytes`);
+    partes.push(value);
+  }
+  const tudo = new Uint8Array(total);
+  let at = 0;
+  for (const parte of partes) { tudo.set(parte, at); at += parte.length; }
+  return tudo;
+}
+
+/** Comprime no formato zlib dos IDAT. @param {Uint8Array} bytes @returns {Promise<Uint8Array>} */
+async function comprimirZlibAmb(bytes) {
+  if (typeof CompressionStream !== 'function') throw Error('CompressionStream indisponível nesta casca');
+  const copia = new Uint8Array(bytes);
+  const fluxo = new Blob([copia.buffer]).stream().pipeThrough(new CompressionStream('deflate'));
+  return new Uint8Array(await new Response(fluxo).arrayBuffer());
+}
+
+/** @param {number} esq @param {number} cima @param {number} diagCima @returns {number} */
+function paethAmb(esq, cima, diagCima) {
+  const estimativa = esq + cima - diagCima;
+  const paraEsq = Math.abs(estimativa - esq);
+  const paraCima = Math.abs(estimativa - cima);
+  const paraDiag = Math.abs(estimativa - diagCima);
+  if (paraEsq <= paraCima && paraEsq <= paraDiag) return esq;
+  return paraCima <= paraDiag ? cima : diagCima;
+}
+
+/**
+ * Desfaz o filtro de uma linha (os cinco filtros do PNG, como no fiel).
+ * @param {number} filtro @param {number} valor @param {number} indice
+ * @param {Uint8Array} saida @param {Uint8Array | null} cima @param {number} canais @returns {number}
+ */
+function desfazerByteFiltroAmb(filtro, valor, indice, saida, cima, canais) {
+  const esq = indice >= canais ? saida[indice - canais] : 0;
+  const acima = cima ? cima[indice] : 0;
+  const diag = cima && indice >= canais ? cima[indice - canais] : 0;
+  switch (filtro) {
+    case 0: return valor;
+    case 1: return (valor + esq) & 0xff;
+    case 2: return (valor + acima) & 0xff;
+    case 3: return (valor + Math.floor((esq + acima) / 2)) & 0xff;
+    case 4: return (valor + paethAmb(esq, acima, diag)) & 0xff;
+    default: throw Error(`filtro de linha ${filtro}; esperado de 0 a 4`);
+  }
+}
+
+/** Os pixels crus de um PNG RGB/RGBA de 8 bits sem entrelaçamento. @param {Uint8Array} cru @param {number} largura @param {number} altura @param {number} canais @returns {Uint8Array} */
+function desfazerFiltrosAmb(cru, largura, altura, canais) {
+  const passo = largura * canais;
+  const pixels = new Uint8Array(altura * passo);
+  for (let linha = 0, at = 0; linha < altura; linha += 1) {
+    const filtro = cru[at];
+    at += 1;
+    const bruta = cru.subarray(at, at + passo);
+    at += passo;
+    const saida = pixels.subarray(linha * passo, (linha + 1) * passo);
+    if (filtro === 0) { saida.set(bruta); continue; }
+    const cima = linha > 0 ? pixels.subarray((linha - 1) * passo, linha * passo) : null;
+    for (let indice = 0; indice < passo; indice += 1) {
+      saida[indice] = desfazerByteFiltroAmb(filtro, bruta[indice], indice, saida, cima, canais);
+    }
+  }
+  return pixels;
+}
+
+/** O PNG 8 bits RGB/RGBA já desfiltrado; lança quando o formato não é tratado. @param {Uint8Array} bytes @returns {Promise<{largura: number, altura: number, tipoCor: number, pixels: Uint8Array}>} */
+async function decodificarPngAmb(bytes) {
+  if (bytes.length < 33 || bytes.subarray(0, 8).some((byte, i) => byte !== ASSIN_PNG_AMB[i])) throw Error('não é um PNG');
+  /** @type {{largura: number, altura: number, profundidade: number, tipoCor: number, entrelacado: number} | null} */
+  let cabeca = null;
+  /** @type {Uint8Array[]} */
+  const idat = [];
+  let acabou = false;
+  for (let at = 8; at + 12 <= bytes.length;) {
+    const tamanho = lerU32Amb(bytes, at);
+    const tipo = String.fromCharCode(bytes[at + 4], bytes[at + 5], bytes[at + 6], bytes[at + 7]);
+    const fim = at + 12 + tamanho;
+    if (fim > bytes.length) throw Error(`bloco ${tipo} com ${tamanho} bytes passa do fim`);
+    const dados = bytes.subarray(at + 8, at + 8 + tamanho);
+    if (tipo === 'IHDR') {
+      if (dados.length !== 13) throw Error(`IHDR com ${dados.length} bytes; esperado 13`);
+      cabeca = {
+        largura: lerU32Amb(dados, 0), altura: lerU32Amb(dados, 4),
+        profundidade: dados[8], tipoCor: dados[9], entrelacado: dados[12],
+      };
+    } else if (tipo === 'IDAT') idat.push(new Uint8Array(dados));
+    else if (tipo === 'IEND') { acabou = true; break; }
+    at = fim;
+  }
+  if (!cabeca) throw Error('PNG sem o bloco IHDR');
+  if (!idat.length) throw Error('PNG sem o bloco IDAT');
+  if (!acabou) throw Error('PNG sem o bloco IEND');
+  if (cabeca.profundidade !== 8) throw Error(`profundidade ${cabeca.profundidade} bits; esperado 8`);
+  if (cabeca.tipoCor !== COR_RGB_AMB && cabeca.tipoCor !== COR_RGBA_AMB) {
+    throw Error(`tipo de cor ${cabeca.tipoCor}; esperado 2 (RGB) ou 6 (RGBA)`);
+  }
+  if (cabeca.entrelacado !== 0) throw Error(`entrelaçamento ${cabeca.entrelacado}; esperado 0`);
+  const canais = cabeca.tipoCor === COR_RGBA_AMB ? 4 : 3;
+  const passo = cabeca.largura * canais;
+  const esperado = cabeca.altura * (passo + 1);
+  if (!cabeca.largura || !cabeca.altura || esperado > MAX_CRU_AMB) {
+    throw Error(`dimensões ${cabeca.largura}x${cabeca.altura} fora do teto`);
+  }
+  let comprimido = new Uint8Array(0);
+  for (const parte of idat) comprimido = juntarAmb(comprimido, parte);
+  const cru = await descomprimirZlibAmb(comprimido, esperado);
+  if (cru.length !== esperado) throw Error(`dados com ${cru.length} bytes; esperado ${esperado}`);
+  return {
+    largura: cabeca.largura, altura: cabeca.altura, tipoCor: cabeca.tipoCor,
+    pixels: desfazerFiltrosAmb(cru, cabeca.largura, cabeca.altura, canais),
+  };
+}
+
+/** Compõe cada pixel RGBA sobre branco; `opaco` diz se algum alpha era menor que 255. @param {Uint8Array} pixels @returns {{rgb: Uint8Array, opaco: boolean}} */
+function comporSobreBrancoAmb(pixels) {
+  const rgb = new Uint8Array(pixels.length / 4 * 3);
+  let opaco = true;
+  for (let fonte = 0, destino = 0; fonte < pixels.length; fonte += 4, destino += 3) {
+    const alfa = pixels[fonte + 3];
+    if (alfa !== 255) opaco = false;
+    const sobre = alfa / 255;
+    rgb[destino] = Math.round(pixels[fonte] * sobre + 255 * (1 - sobre));
+    rgb[destino + 1] = Math.round(pixels[fonte + 1] * sobre + 255 * (1 - sobre));
+    rgb[destino + 2] = Math.round(pixels[fonte + 2] * sobre + 255 * (1 - sobre));
+  }
+  return {rgb, opaco};
+}
+
+/** Um PNG RGB 8 bits opaco, com linhas sem filtro. @param {number} largura @param {number} altura @param {Uint8Array} pixels @returns {Promise<Uint8Array>} */
+async function codificarRgbAmb(largura, altura, pixels) {
+  const passo = largura * 3;
+  const cru = new Uint8Array(altura * (passo + 1));
+  for (let linha = 0; linha < altura; linha += 1) {
+    cru.set(pixels.subarray(linha * passo, (linha + 1) * passo), linha * (passo + 1) + 1);
+  }
+  const ihdr = new Uint8Array(13);
+  gravarU32Amb(ihdr, 0, largura);
+  gravarU32Amb(ihdr, 4, altura);
+  ihdr[8] = 8;
+  ihdr[9] = COR_RGB_AMB;
+  let saida = new Uint8Array(ASSIN_PNG_AMB);
+  saida = juntarAmb(saida, blocoPngAmb('IHDR', ihdr));
+  saida = juntarAmb(saida, blocoPngAmb('IDAT', await comprimirZlibAmb(cru)));
+  saida = juntarAmb(saida, blocoPngAmb('IEND', new Uint8Array(0)));
+  return saida;
+}
+
+/**
+ * Achata um PNG 8 bits RGB/RGBA sobre branco (#105): cada pixel vira
+ * `cor*alfa + branco*(1-alfa)`, e a saída é um PNG RGB sem transparência.
+ * PNG já opaco volta como veio; paleta, 16 bits e entrelaçado também, com uma
+ * linha de log, porque o objetivo é não derrubar a página por causa do formato.
+ * @param {Uint8Array} bytes o PNG que chegou pela ponte
+ * @param {(linha: string) => void} [log] uma linha quando o PNG não é achatado
+ * @returns {Promise<Uint8Array>} o PNG achatado em RGB 8 bits, ou o original
+ */
+async function achatarPngSobreBrancoAmb(bytes, log = () => {}) {
+  let png;
+  try {
+    png = await decodificarPngAmb(bytes);
+  } catch (erro) {
+    log(`PNG não achatado (${erro instanceof Error ? erro.message : String(erro)}); mantido o original`);
+    return bytes;
+  }
+  if (png.tipoCor === COR_RGB_AMB) return bytes;
+  const {rgb, opaco} = comporSobreBrancoAmb(png.pixels);
+  if (opaco) return bytes;
+  return codificarRgbAmb(png.largura, png.altura, rgb);
+}
+
+/* A ponte Ambitus no shim (B.11 D27/D28): o porte fiel, peça a peça, das
+   quatro peças puras da 1.5.3 — `ambitus-page-broker.cjs` (o corretor do
+   long-poll), `ambitus-bridge-host.cjs` (as rotas e a leitura da tinta),
+   `ambitus-bridge-wiring.cjs` (a fiação: estado da tinta, `sendPage`,
+   `requestPage`) e `notebook-ink-model.cjs` (o modelo que pode ler) — mais o
+   achatamento #105 de `ambitus-png.mjs`. A casca fiel é Electron/Node: o
+   host escuta HTTP em 127.0.0.1 e escreve `ambitus-bridge.json`. Um WebView
+   não escuta porta TCP; aqui o transporte é a fronteira injetada
+   (`manipular` recebe método/caminho/cabeçalhos/corpo já entregues), e o
+   ouvinte real é o trabalho nomeado de outro dono (ver o RESULTADO da
+   fatia). O que a fronteira entrega roda a mesma lógica da fiel: auth,
+   tetos, broker, tinta, página ao chat lateral e tradução ao Conferir.
+   Nomes com sufixo `Amb`/`Ambitus` porque o bloco embutido da casca.html é
+   um único escopo clássico. */
+
+/** Teto do PNG da tinta (o `PNG_CAP` fiel: 8 MiB). */
+const LIMITE_PNG_AMBITUS = 8 * 1024 * 1024;
+/** Teto do JSON de página (`ANSWER_CAP` fiel: o PNG em base64 mais folga). */
+const LIMITE_RESPOSTA_AMBITUS = Math.ceil(LIMITE_PNG_AMBITUS * 4 / 3) + 16 * 1024;
+/** Espera da leitura da tinta (o `REQUEST_TIMEOUT_MS` fiel: 90 s). */
+const TEMPO_LEITURA_TINTA_AMBITUS = 90000;
+/** Nome do arquivo de descoberta da fiel (só referência; o shim não o escreve). */
+const ARQUIVO_PONTE_AMBITUS = 'ambitus-bridge.json';
+const ASSINATURA_PNG_AMBITUS = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+/** Os bytes são um PNG (assinatura de 8 bytes), sem decodificar. @param {Uint8Array} bytes @returns {boolean} */
+function ehPngAmbitus(bytes) {
+  return bytes.length > 8 && ASSINATURA_PNG_AMBITUS.every((byte, indice) => bytes[indice] === byte);
+}
+
+/** A opção de leitura da tinta: só `true` liga (o `inkReadingEnabled` fiel). @param {unknown} estado @returns {boolean} */
+function ehLeituraTintaLigadaAmbitus(estado) {
+  return !!estado && typeof estado === 'object' && (/** @type {{inkReading?: unknown}} */ (estado)).inkReading === true;
+}
+
+/** Um id de pedido novo (24 hex, como o `randomBytes(12)` fiel). @returns {string} */
+function novoIdPedidoAmbitus() {
+  const uuid = globalThis.crypto?.randomUUID?.().replaceAll('-', '') || '';
+  if (/^[0-9a-f]{24}$/i.test(uuid.slice(0, 24))) return uuid.slice(0, 24).toLowerCase();
+  let id = '';
+  for (let i = 0; i < 24; i += 1) id += '0123456789abcdef'[Math.floor(Math.random() * 16)];
+  return id;
+}
+
+/**
+ * O corretor dos pedidos de página ao Ambitus (`ambitus-page-broker.cjs`
+ * fiel): um long-poll por vez (o novo substitui o anterior com 409), folga
+ * de graça entre polls, um pedido entregue espera `answerMs` pela resposta.
+ * @param {{holdMs?: number, answerMs?: number, graceMs?: number, waitPollMs?: number,
+ *   newId?: () => string, onLinkChange?: (connected: boolean) => void}} [opcoes]
+ */
+function criarBrokerPaginaAmbitus({holdMs = 25000, answerMs = 5000, graceMs = 3000, waitPollMs = 2000, newId = novoIdPedidoAmbitus, onLinkChange = () => {}} = {}) {
+  /** @type {{handle: {send: (code: number, payload?: Record<string, unknown>) => void, onClose: (fn: () => void) => void}, timer: any} | null} */
+  let atual = null;
+  let ultimoFim = 0;
+  /** @type {any} */
+  let timerGraca;
+  let ligado = false;
+  let fechado = false;
+  /** @type {Map<string, {resolve: (outcome: any) => void, timer: any}>} */
+  const pendentes = new Map();
+  /** @type {Array<{resolve: (outcome: any) => void, timer: any}>} */
+  const querendo = [];
+
+  const estaConectado = () => !fechado && (atual !== null || (ultimoFim > 0 && Date.now() - ultimoFim < graceMs));
+  function refrescarLink() {
+    const agora = estaConectado();
+    if (agora === ligado) return;
+    ligado = agora;
+    try { onLinkChange(agora); } catch { /* o aviso não derruba a ponte */ }
+  }
+  function armarGraca() {
+    clearTimeout(timerGraca);
+    timerGraca = setTimeout(refrescarLink, graceMs + 20);
+    timerGraca.unref?.();
+  }
+  /** @param {number} code @param {Record<string, unknown>} [payload] */
+  function terminarPoll(code, payload) {
+    if (!atual) return;
+    const encerrado = atual;
+    atual = null;
+    clearTimeout(encerrado.timer);
+    ultimoFim = Date.now();
+    try { encerrado.handle.send(code, payload); } catch { /* o Ambitus já saiu */ }
+    armarGraca();
+    refrescarLink();
+  }
+  /** @param {{resolve: (outcome: any) => void}} entrada */
+  function entregar(entrada) {
+    const id = newId();
+    const timer = setTimeout(() => {
+      pendentes.delete(id);
+      entrada.resolve({ok: false, reason: 'timeout'});
+    }, answerMs);
+    timer.unref?.();
+    pendentes.set(id, {resolve: entrada.resolve, timer});
+    terminarPoll(200, {pedido: id});
+  }
+  /** Um long-poll novo do Ambitus. @param {{send: (code: number, payload?: Record<string, unknown>) => void, onClose: (fn: () => void) => void}} handle */
+  function poll(handle) {
+    if (fechado) { handle.send(503, {reason: 'closed'}); return; }
+    if (atual) terminarPoll(409, {reason: 'replaced'});
+    const timer = setTimeout(() => terminarPoll(204), holdMs);
+    timer.unref?.();
+    const meu = {handle, timer};
+    atual = meu;
+    handle.onClose(() => {
+      if (atual !== meu) return;
+      atual = null;
+      clearTimeout(timer);
+      ultimoFim = 0;
+      refrescarLink();
+    });
+    const proximo = querendo.shift();
+    if (proximo) {
+      clearTimeout(proximo.timer);
+      entregar(proximo);
+      return;
+    }
+    refrescarLink();
+  }
+  /** @returns {Promise<any>} o desfecho do pedido de página */
+  function request() {
+    return new Promise((resolve) => {
+      if (!estaConectado()) { resolve({ok: false, reason: 'not-connected'}); return; }
+      if (atual) { entregar({resolve}); return; }
+      const entrada = {resolve, timer: setTimeout(() => {
+        const at = querendo.indexOf(entrada);
+        if (at >= 0) querendo.splice(at, 1);
+        resolve({ok: false, reason: 'not-connected'});
+      }, waitPollMs)};
+      entrada.timer.unref?.();
+      querendo.push(entrada);
+    });
+  }
+  /** @param {string} id @returns {boolean} */
+  const has = (id) => pendentes.has(id);
+  /** @param {string} id @param {Record<string, unknown>} payload @returns {boolean} */
+  function answer(id, payload) {
+    const entrada = pendentes.get(id);
+    if (!entrada) return false;
+    clearTimeout(entrada.timer);
+    pendentes.delete(id);
+    entrada.resolve({ok: true, answer: payload});
+    return true;
+  }
+  /** @param {string} id @returns {boolean} */
+  function fail(id) {
+    const entrada = pendentes.get(id);
+    if (!entrada) return false;
+    clearTimeout(entrada.timer);
+    pendentes.delete(id);
+    entrada.resolve({ok: false, reason: 'invalid'});
+    return true;
+  }
+  function close() {
+    if (fechado) return;
+    terminarPoll(204);
+    fechado = true;
+    clearTimeout(timerGraca);
+    for (const [id, entrada] of pendentes) { clearTimeout(entrada.timer); entrada.resolve({ok: false, reason: 'closed'}); pendentes.delete(id); }
+    for (const entrada of querendo.splice(0)) { clearTimeout(entrada.timer); entrada.resolve({ok: false, reason: 'closed'}); }
+    refrescarLink();
+  }
+  function open() { fechado = false; }
+  return {poll, request, has, answer, fail, connected: estaConectado, close, open};
+}
+
+/**
+ * O modelo que pode ler a tinta (#158), peça pura (`notebook-ink-model.cjs`
+ * fiel): o modelo da pessoa só serve se o catálogo diz que ele recebe imagem
+ * na entrada (`factsOf` do seletor) e se não é o grátis do Zen (custo zero).
+ * @typedef {{model: string | null, effort: string | null, reason: 'no-model' | 'no-vision' | 'free' | null}} EscolhaTintaAmbitus
+ * @param {unknown} selecao escolha guardada (`{model: 'provedor/id', effort}`)
+ * @param {unknown} catalogo catálogo sanitizado do `/api/model`
+ * @returns {EscolhaTintaAmbitus}
+ */
+function selecionarModeloTintaAmbitus(selecao, catalogo) {
+  const bruto = selecao && typeof selecao === 'object' ? /** @type {{model?: unknown, effort?: unknown}} */ (selecao) : {};
+  const modeloDesejado = typeof bruto.model === 'string' ? bruto.model.trim() : '';
+  const esforcoDesejado = typeof bruto.effort === 'string' ? bruto.effort.trim() : '';
+  if (!modeloDesejado) return {model: null, effort: null, reason: 'no-model'};
+  const corte = modeloDesejado.indexOf('/');
+  if (corte <= 0 || corte === modeloDesejado.length - 1) return {model: null, effort: null, reason: 'no-model'};
+  const provedor = modeloDesejado.slice(0, corte);
+  const id = modeloDesejado.slice(corte + 1);
+  const lista = Array.isArray(catalogo) ? catalogo : [];
+  const modelo = lista.find((item) => item && typeof item === 'object'
+    && (/** @type {{provider?: unknown}} */ (item)).provider === provedor
+    && (/** @type {{id?: unknown}} */ (item)).id === id);
+  if (!modelo) return {model: null, effort: null, reason: 'no-model'};
+  const entrada = /** @type {{input?: unknown, cost?: unknown, variants?: unknown}} */ (modelo);
+  const temVisao = Array.isArray(entrada.input) && entrada.input.includes('image');
+  if (!temVisao) return {model: null, effort: null, reason: 'no-vision'};
+  const custo = entrada.cost && typeof entrada.cost === 'object' && !Array.isArray(entrada.cost)
+    ? /** @type {{input?: unknown, output?: unknown}} */ (entrada.cost) : null;
+  if (custo && Number.isFinite(custo.input) && Number.isFinite(custo.output) && custo.input === 0 && custo.output === 0) {
+    return {model: null, effort: null, reason: 'free'};
+  }
+  const esforco = esforcoDesejado && Array.isArray(entrada.variants) && entrada.variants.includes(esforcoDesejado)
+    ? esforcoDesejado : null;
+  return {model: modeloDesejado, effort: esforco, reason: null};
+}
+
+/** O trecho (`recorte`) válido em pontos PDF, ou null (o `notebookRecorte` fiel). @param {unknown} valor @returns {{x: number, y: number, largura: number, altura: number} | null} */
+function recorteAmbitusValido(valor) {
+  if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return null;
+  const {x, y, largura, altura} = /** @type {{x?: unknown, y?: unknown, largura?: unknown, altura?: unknown}} */ (valor);
+  if (![x, y, largura, altura].every((item) => typeof item === 'number' && Number.isFinite(item))) return null;
+  if (/** @type {number} */ (x) < 0 || /** @type {number} */ (y) < 0 || /** @type {number} */ (largura) <= 0 || /** @type {number} */ (altura) <= 0) return null;
+  return {x: /** @type {number} */ (x), y: /** @type {number} */ (y), largura: /** @type {number} */ (largura), altura: /** @type {number} */ (altura)};
+}
+
+/** @param {unknown} valor @returns {string} o nome saneado (o do parser fiel: controle vira espaço, teto 200) */
+function nomeAmbitusSaneado(valor) {
+  if (typeof valor !== 'string') return '';
+  return [...valor].map((letra) => (letra.charCodeAt(0) < 32 ? ' ' : letra)).join('').trim().slice(0, 200);
+}
+
+/** @param {string} caminho @returns {boolean} caminho absoluto (`/` do macOS/Linux ou letra: da Windows) */
+function ehCaminhoAbsolutoAmbitus(caminho) {
+  return caminho.startsWith('/') || /^[a-zA-Z]:[\\/]/.test(caminho);
+}
+
+/** @param {string} base64 @returns {Uint8Array | null} */
+function bytesDeBase64Ambitus(base64) {
+  try {
+    const binario = atob(base64);
+    const bytes = new Uint8Array(binario.length);
+    for (let i = 0; i < binario.length; i += 1) bytes[i] = binario.charCodeAt(i);
+    return bytes;
+  } catch {
+    return null;
+  }
+}
+
+/** @param {Uint8Array} bytes @returns {string} */
+function base64DeBytesAmbitus(bytes) {
+  let binario = '';
+  const BLOCO = 0x8000;
+  for (let at = 0; at < bytes.length; at += BLOCO) {
+    binario += String.fromCharCode(...bytes.subarray(at, at + BLOCO));
+  }
+  return btoa(binario);
+}
+
+/**
+ * O campo `png` em base64 de uma página: assinatura, teto e achatamento #105
+ * (`flattenPagePng` fiel, aqui assíncrono pelo stream do WebView).
+ * @param {unknown} png @param {(bytes: Uint8Array, log: (linha: string) => void) => Promise<Uint8Array>} achatar
+ * @param {(linha: string) => void} log @returns {Promise<string | null>}
+ */
+async function pngBase64AchatadoAmbitus(png, achatar, log) {
+  if (typeof png !== 'string' || !png || !/^[A-Za-z0-9+/]+={0,2}$/.test(png)) return null;
+  const bytes = bytesDeBase64Ambitus(png);
+  if (!bytes || bytes.length > LIMITE_PNG_AMBITUS || !ehPngAmbitus(bytes)) return null;
+  const achatado = await achatar(bytes, log);
+  return achatado === bytes ? png : base64DeBytesAmbitus(achatado);
+}
+
+/** @param {unknown} valor @param {string | null} png @returns {{recorte?: {x: number, y: number, largura: number, altura: number}} | null} */
+function campoRecorteAmbitus(valor, png) {
+  if (valor === undefined) return {};
+  const recorte = recorteAmbitusValido(valor);
+  return recorte && png ? {recorte} : null;
+}
+
+/** @param {Uint8Array} corpo @returns {Record<string, unknown> | null} */
+function jsonDoCorpoAmbitus(corpo) {
+  try {
+    const bruto = JSON.parse(new TextDecoder().decode(corpo));
+    return bruto && typeof bruto === 'object' && !Array.isArray(bruto) ? bruto : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * O pedido de mandar uma página ao chat lateral (`parsePageRequest` fiel):
+ * caminho absoluto `.xopp`, página de 1, nome opcional saneado, PNG opcional
+ * achatado e `recorte` opcional só com o PNG.
+ * @param {Uint8Array} corpo @param {{achatarPng?: (bytes: Uint8Array, log: (linha: string) => void) => Promise<Uint8Array>, log?: (linha: string) => void}} [deps]
+ * @returns {Promise<{caminho: string, pagina: number, nome: string, png?: string, recorte?: {x: number, y: number, largura: number, altura: number}} | null>}
+ */
+async function analisarPedidoPaginaAmbitus(corpo, {achatarPng = achatarPngSobreBrancoAmb, log = () => {}} = {}) {
+  const bruto = jsonDoCorpoAmbitus(corpo);
+  if (!bruto) return null;
+  const {caminho, pagina, nome, png, recorte} = bruto;
+  if (typeof caminho !== 'string' || caminho.length > 4096 || !ehCaminhoAbsolutoAmbitus(caminho)
+    || !/\.xopp$/i.test(caminho) || caminho.includes('\0') || /[\r\n]/.test(caminho)) return null;
+  if (!Number.isInteger(pagina) || /** @type {number} */ (pagina) < 1 || /** @type {number} */ (pagina) > 100000) return null;
+  const pngAchatado = png === undefined ? null : await pngBase64AchatadoAmbitus(png, achatarPng, log);
+  if (png !== undefined && !pngAchatado) return null;
+  const trecho = campoRecorteAmbitus(recorte, pngAchatado);
+  if (!trecho) return null;
+  return {
+    caminho, pagina: /** @type {number} */ (pagina), nome: nomeAmbitusSaneado(nome),
+    ...(pngAchatado ? {png: pngAchatado} : {}), ...trecho,
+  };
+}
+
+/**
+ * A resposta do Ambitus a um pedido de página (`parsePageAnswer` fiel): ou
+ * `{pedido, erro: 'sem-pagina'}`, ou a página renderizada com PNG achatado.
+ * @param {Uint8Array} corpo @param {{achatarPng?: (bytes: Uint8Array, log: (linha: string) => void) => Promise<Uint8Array>, log?: (linha: string) => void}} [deps]
+ * @returns {Promise<{pedido: string, erro: 'sem-pagina'} | {pedido: string, caminho: string, pagina: number, nome: string, png: string, recorte?: {x: number, y: number, largura: number, altura: number}} | null>}
+ */
+async function analisarRespostaPaginaAmbitus(corpo, {achatarPng = achatarPngSobreBrancoAmb, log = () => {}} = {}) {
+  const bruto = jsonDoCorpoAmbitus(corpo);
+  if (!bruto) return null;
+  const {pedido, erro, caminho, pagina, nome, png, recorte} = bruto;
+  if (typeof pedido !== 'string' || !/^[0-9a-f]{8,64}$/.test(pedido)) return null;
+  if (erro !== undefined) return erro === 'sem-pagina' ? {pedido, erro} : null;
+  if (typeof caminho !== 'string' || caminho.length > 4096 || caminho.includes('\0') || /[\r\n]/.test(caminho)) return null;
+  if (caminho && (!ehCaminhoAbsolutoAmbitus(caminho) || !/\.xopp$/i.test(caminho))) return null;
+  if (!Number.isInteger(pagina) || /** @type {number} */ (pagina) < 1 || /** @type {number} */ (pagina) > 100000) return null;
+  const pngAchatado = await pngBase64AchatadoAmbitus(png, achatarPng, log);
+  if (!pngAchatado) return null;
+  const trecho = campoRecorteAmbitus(recorte, pngAchatado);
+  if (!trecho) return null;
+  return {
+    pedido, caminho, pagina: /** @type {number} */ (pagina), nome: nomeAmbitusSaneado(nome),
+    png: pngAchatado, ...trecho,
+  };
+}
+
+/**
+ * A fiação da ponte no shim (`registerAmbitusBridge` fiel, sem o ouvinte
+ * HTTP): catálogo sob demanda, interruptor da tinta conferido antes de
+ * gravar, `sendPage` ao chat lateral (autoriza, emite página e miniatura) e
+ * `requestPage` para o Conferir. O mundo entra por dependências nomeadas.
+ * @param {{lerInkReading: () => boolean, gravarInkReading: (ligado: boolean) => Promise<void>,
+ *   lerCatalogo: () => Promise<unknown>, selecaoTinta: (catalogo: unknown) => Promise<{model: string | null, effort: string | null}> | {model: string | null, effort: string | null},
+ *   lerTextoTinta: (pngBase64: string, opcoes: {signal: AbortSignal, selection: {model: string, effort: string | null}}) => Promise<{text: string | null, reason: string | null}>,
+ *   ehArquivo: (caminho: string) => Promise<boolean>, autorizarXopp: (caminho: string) => Promise<unknown>,
+ *   janelaPresente: () => boolean, emitirPagina: (pagina: Record<string, unknown>) => void,
+ *   emitirThumb: (thumb: Record<string, unknown>) => void,
+ *   renderizarThumb?: ((page: {caminho: string, pagina: number}) => Promise<string | null>) | null,
+ *   identidade?: {token: string, porta: number}, achatarPng?: (bytes: Uint8Array, log: (linha: string) => void) => Promise<Uint8Array>,
+ *   temposBroker?: {holdMs?: number, answerMs?: number, graceMs?: number, waitPollMs?: number},
+ *   requestTimeoutMs?: number, aoMudarLink?: (conectado: boolean) => void,
+ *   log?: (linha: string) => void}} deps
+ */
+function criarPonteAmbitus(deps) {
+  const log = deps.log || (() => {});
+  /** @type {unknown[]} */
+  let catalogo = [];
+
+  async function refrescarCatalogo() {
+    try {
+      const modelos = await deps.lerCatalogo();
+      if (Array.isArray(modelos) && modelos.length) catalogo = modelos;
+    } catch (erro) {
+      log(`ambitus: catálogo não lido: ${erro instanceof Error ? erro.message : String(erro)}`);
+    }
+  }
+
+  /** @returns {Promise<EscolhaTintaAmbitus>} */
+  async function escolherModelo() {
+    try {
+      /* Cache vazio recarrega na hora (como o `inkStatus`): o refresh da
+         criação pode ter corrido com o tutor ainda fora do ar ou antes de
+         o estado mesclar — sem isto a leitura nasce `no-model` para sempre. */
+      if (!catalogo.length) await refrescarCatalogo();
+      const selecao = await deps.selecaoTinta(catalogo);
+      return selecionarModeloTintaAmbitus(selecao, catalogo);
+    } catch {
+      return {model: null, effort: null, reason: 'no-model'};
+    }
+  }
+
+  /** O modelo conferido agora, ou o motivo de não ler (o `pickReader` fiel). @returns {Promise<{selection: {model: string, effort: string | null} | null, reason: string | null}>} */
+  async function pickReader() {
+    if (!deps.lerInkReading()) return {selection: null, reason: 'disabled'};
+    const escolha = await escolherModelo();
+    if (!escolha.model) return {selection: null, reason: escolha.reason || 'no-model'};
+    return {selection: {model: escolha.model, effort: escolha.effort}, reason: null};
+  }
+
+  /**
+   * Leva uma página do Ambitus ao chat lateral (`sendPageToSidechat` fiel):
+   * o arquivo precisa existir; entra na lista viva; a janela recebe o
+   * pedido (`ambitus-page`), e a miniatura vem no PNG do pedido ou é
+   * renderizada depois sem segurar a resposta.
+   * @param {{caminho: string, pagina: number, nome: string, png?: string, recorte?: {x: number, y: number, largura: number, altura: number}}} page
+   * @returns {Promise<{ok: true} | {reason: string}>}
+   */
+  async function sendPage(page) {
+    if (!(await deps.ehArquivo(page.caminho))) return {reason: 'not-found'};
+    if (!deps.janelaPresente()) return {reason: 'no-window'};
+    await deps.autorizarXopp(page.caminho);
+    deps.emitirPagina({
+      caminho: page.caminho, pagina: page.pagina, nome: page.nome,
+      ...(page.recorte ? {recorte: page.recorte} : {}),
+    });
+    if (typeof page.png === 'string' && page.png) {
+      deps.emitirThumb({
+        caminho: page.caminho, pagina: page.pagina,
+        ...(page.recorte ? {recorte: page.recorte} : {}),
+        thumb: `data:image/png;base64,${page.png}`,
+      });
+    } else if (typeof deps.renderizarThumb === 'function') {
+      const renderizar = deps.renderizarThumb;
+      void (async () => {
+        try {
+          const thumb = await renderizar({caminho: page.caminho, pagina: page.pagina});
+          if (typeof thumb === 'string' && thumb) {
+            deps.emitirThumb({caminho: page.caminho, pagina: page.pagina, thumb});
+          }
+        } catch (erro) {
+          log(`ambitus: sem miniatura da página ${page.pagina}: ${erro instanceof Error ? erro.message : String(erro)}`);
+        }
+      })();
+    }
+    return {ok: true};
+  }
+
+  /**
+   * Pede ao Ambitus a página atual para o Conferir (`requestAmbitusPage`
+   * fiel): arquivo existente entra na lista viva; arquivo sumido vira
+   * `caminho` vazio (a página entra como imagem, sem promessa de releitura).
+   * @returns {Promise<any>}
+   */
+  async function requestPage() {
+    const desfecho = await broker.request();
+    if (!desfecho.ok) return desfecho;
+    const {erro, caminho = '', pagina, nome = '', png, recorte} = desfecho.answer;
+    if (erro) return {ok: false, reason: 'no-page'};
+    const conhecido = caminho && (await deps.ehArquivo(caminho)) ? caminho : '';
+    if (conhecido) await deps.autorizarXopp(conhecido);
+    return {ok: true, png, caminho: conhecido, pagina, nome, ...(recorte ? {recorte} : {})};
+  }
+
+  const broker = criarBrokerPaginaAmbitus({
+    ...(deps.temposBroker || {}),
+    onLinkChange: (conectado) => {
+      log(`ambitus: ${conectado ? 'conectado' : 'desconectado'}`);
+      try { deps.aoMudarLink?.(conectado); } catch { /* o aviso não derruba a ponte */ }
+    },
+  });
+
+  const manipular = criarManipuladorRotasAmbitus({
+    identidade: deps.identidade || {token: '', porta: 0},
+    broker, pickReader,
+    readText: (pngBase64, opcoes) => deps.lerTextoTinta(pngBase64, opcoes),
+    sendPage, achatarPng: deps.achatarPng, requestTimeoutMs: deps.requestTimeoutMs, log,
+  });
+  /* Opt-in já salvo: o catálogo vem fora do caminho síncrono da partida. */
+  if (deps.lerInkReading()) void refrescarCatalogo();
+
+  /** O estado do interruptor e, ligado, o motivo de não poder ler agora. @returns {Promise<{enabled: boolean, reason: string | null}>} */
+  async function inkStatus() {
+    const enabled = deps.lerInkReading();
+    if (!enabled) return {enabled, reason: null};
+    if (!catalogo.length) await refrescarCatalogo();
+    return {enabled, reason: (await escolherModelo()).reason};
+  }
+
+  /**
+   * Liga ou desliga a leitura. Ligar confere antes o modelo contra o
+   * catálogo: sem modelo pago com visão, não grava e devolve o motivo.
+   * @param {unknown} payload `{on: boolean}`
+   * @returns {Promise<{ok: true} | {ok: false, reason: string}>}
+   */
+  async function setInkReading(payload) {
+    const on = payload && typeof payload === 'object' ? /** @type {{on?: unknown}} */ (payload).on : undefined;
+    if (typeof on !== 'boolean') {
+      throw Error(`ambitus-ink-set: recebido ${String(JSON.stringify(payload)).slice(0, 80)}; esperado {on: boolean}`);
+    }
+    if (on) {
+      await refrescarCatalogo();
+      const escolha = await escolherModelo();
+      if (!escolha.model) return {ok: false, reason: escolha.reason || 'no-model'};
+    }
+    await deps.gravarInkReading(on);
+    return {ok: true};
+  }
+
+  return {
+    broker, manipular, sendPage, requestPage, inkStatus, setInkReading,
+    linked: () => broker.connected(),
+    close: () => broker.close(),
+    open: () => broker.open(),
+    refrescarCatalogo,
+  };
+}
+
+
+
+/* As rotas da ponte Ambitus no shim (B.11 D27/D28): o porte de
+   `createAmbitusBridgeHost.handle` da 1.5.3 sobre a fronteira de transporte
+   injetada de `ambitus-shim.mjs` — auth de Host/token, tetos, as quatro
+   rotas (`/ler-tinta`, `/mandar-pagina`, `/pedido-pagina`, `/pagina-atual`)
+   e o achatamento #105 antes da leitura. Quem escuta a porta TCP é o
+   ouvinte Rust (`src-tauri/src/ambitus.rs`), que entrega cada pedido a
+   `manipular` pelo evento `casca-ambitus-request`; aqui mora a lógica. */
+
+/**
+ * @typedef {{metodo: string, caminho: string, host: string, token: string, contentType: string, corpo: Uint8Array, sinal?: AbortSignal}} PedidoRotasAmbitus
+ * @typedef {{status: number, corpoJson: Record<string, unknown> | null}} RespostaRotasAmbitus
+ */
+
+/** Comparação de token em tempo constante (o `timingSafeEqual` fiel). @param {string} dado @param {string} esperado @returns {boolean} */
+function tokenConfereAmbitus(dado, esperado) {
+  if (!esperado || dado.length !== esperado.length) return false;
+  let difere = 0;
+  for (let i = 0; i < dado.length; i += 1) difere |= dado.charCodeAt(i) ^ esperado.charCodeAt(i);
+  return difere === 0;
+}
+
+/**
+ * As rotas da ponte (`ambitus-bridge-host.cjs` fiel) sobre a fronteira de
+ * transporte injetada: `POST /ler-tinta`, `POST /mandar-pagina`,
+ * `GET /pedido-pagina` (long-poll: a promessa só resolve quando o poll
+ * termina) e `POST /pagina-atual`. A fidelidade é da lógica; quem escuta a
+ * porta é o ouvinte Rust (`ambitus.rs`). O log recebe só rota, desfecho e
+ * tempo: nunca imagem, texto lido, modelo nem token.
+ * @param {{identidade: {token: string, porta: number}, broker: ReturnType<typeof criarBrokerPaginaAmbitus> | null,
+ *   pickReader: () => Promise<{selection: {model: string, effort: string | null} | null, reason: string | null}>,
+ *   readText: (pngBase64: string, opcoes: {signal: AbortSignal, selection: {model: string, effort: string | null}}) => Promise<{text: string | null, reason: string | null}>,
+ *   sendPage: ((page: {caminho: string, pagina: number, nome: string, png?: string, recorte?: {x: number, y: number, largura: number, altura: number}}) => Promise<{ok: true} | {reason: string}>) | null,
+ *   achatarPng?: (bytes: Uint8Array, log: (linha: string) => void) => Promise<Uint8Array>,
+ *   requestTimeoutMs?: number, log?: (linha: string) => void, agora?: () => number}} deps
+ * @returns {(pedido: PedidoRotasAmbitus) => Promise<RespostaRotasAmbitus>}
+ */
+function criarManipuladorRotasAmbitus(deps) {
+  const {identidade, broker, pickReader, readText, sendPage} = deps;
+  const achatarPng = deps.achatarPng || achatarPngSobreBrancoAmb;
+  const log = deps.log || (() => {});
+  const agora = deps.agora || Date.now;
+  const tempoLimite = Number.isFinite(deps.requestTimeoutMs) && /** @type {number} */ (deps.requestTimeoutMs) > 0
+    ? /** @type {number} */ (deps.requestTimeoutMs) : TEMPO_LEITURA_TINTA_AMBITUS;
+  let ocupada = false;
+
+  /** @param {number} status @param {Record<string, unknown> | null} corpoJson @returns {RespostaRotasAmbitus} */
+  const responder = (status, corpoJson) => ({status, corpoJson});
+  /** Host e token conferidos: só loopback na porta da ponte (DNS rebinding) e o token. @param {PedidoRotasAmbitus} pedido @returns {boolean} */
+  function autorizadoAmbitus(pedido) {
+    if (pedido.host !== `127.0.0.1:${identidade.porta}` && pedido.host !== `localhost:${identidade.porta}`) return false;
+    return tokenConfereAmbitus(pedido.token || '', identidade.token || '');
+  }
+
+  /**
+   * Lê uma página de tinta, uma de cada vez, com teto e cancelamento quando
+   * quem chamou desiste (o `readPage` fiel).
+   * @param {Uint8Array} png @param {AbortSignal | undefined} sinalExterno @returns {Promise<{text?: string, reason?: string}>}
+   */
+  async function lerPaginaTintaAmbitus(png, sinalExterno) {
+    const {selection, reason} = await pickReader();
+    if (!selection) return {reason: reason || 'no-model'};
+    if (ocupada) return {reason: 'busy'};
+    ocupada = true;
+    const controlador = new AbortController();
+    const aoAbortarExterno = () => { try { controlador.abort(); } catch { /* já encerrou */ } };
+    if (sinalExterno?.aborted) aoAbortarExterno();
+    else sinalExterno?.addEventListener('abort', aoAbortarExterno, {once: true});
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    let timer;
+    const promessaTeto = new Promise((resolve) => {
+      timer = setTimeout(() => { aoAbortarExterno(); resolve({reason: 'timeout'}); }, tempoLimite);
+    });
+    const promessaAbort = new Promise((resolve) => {
+      if (controlador.signal.aborted) { resolve({reason: 'timeout'}); return; }
+      controlador.signal.addEventListener('abort', () => resolve({reason: 'timeout'}), {once: true});
+    });
+    try {
+      const trabalho = (async () => {
+        const resultado = await readText(base64DeBytesAmbitus(png), {signal: controlador.signal, selection});
+        if (resultado && resultado.reason) return {reason: resultado.reason};
+        return {text: resultado ? String(resultado.text ?? '') : ''};
+      })();
+      trabalho.catch(() => { /* o teto já respondeu; o erro tardio não vira unhandled */ });
+      return await Promise.race([trabalho, promessaTeto, promessaAbort]);
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+      sinalExterno?.removeEventListener('abort', aoAbortarExterno);
+      ocupada = false;
+    }
+  }
+
+  /** @param {PedidoRotasAmbitus} pedido @returns {Promise<RespostaRotasAmbitus>} */
+  return async function manipularAmbitus(pedido) {
+    try {
+      if (!autorizadoAmbitus(pedido)) {
+        log('ambitus: recusado (Host ou token)');
+        return responder(403, {reason: 'forbidden'});
+      }
+      const caminho = new URL(pedido.caminho || '/', 'http://127.0.0.1').pathname;
+      const corpo = pedido.corpo || new Uint8Array(0);
+      if (pedido.metodo === 'POST' && caminho === '/mandar-pagina') {
+        if (!/^application\/json(;|$)/.test(pedido.contentType || '')) return responder(400, {reason: 'bad-request'});
+        if (corpo.length > LIMITE_RESPOSTA_AMBITUS) return responder(413, {reason: 'too-large'});
+        const pagina = await analisarPedidoPaginaAmbitus(corpo, {achatarPng, log});
+        if (!pagina) return responder(400, {reason: 'bad-request'});
+        if (typeof sendPage !== 'function') return responder(200, {reason: 'unavailable'});
+        const resultado = await sendPage(pagina);
+        log(`ambitus: mandar-pagina ${'reason' in resultado ? resultado.reason : 'pronto'}`);
+        return responder(200, resultado);
+      }
+      if (pedido.metodo === 'GET' && caminho === '/pedido-pagina') {
+        if (!broker) return responder(404, {error: 'Rota desconhecida.'});
+        return await new Promise((resolve) => {
+          broker.poll({
+            send: (code, payload) => resolve(responder(code, code === 204 ? null : (payload || {}))),
+            onClose: (fn) => {
+              if (pedido.sinal?.aborted) fn();
+              else pedido.sinal?.addEventListener('abort', fn, {once: true});
+            },
+          });
+        });
+      }
+      if (pedido.metodo === 'POST' && caminho === '/pagina-atual') {
+        if (!broker) return responder(404, {error: 'Rota desconhecida.'});
+        if (!/^application\/json(;|$)/.test(pedido.contentType || '')) return responder(400, {reason: 'bad-request'});
+        if (corpo.length > LIMITE_RESPOSTA_AMBITUS) return responder(413, {reason: 'too-large'});
+        const respostaPagina = await analisarRespostaPaginaAmbitus(corpo, {achatarPng, log});
+        if (!respostaPagina) {
+          let id = '';
+          try { id = String(jsonDoCorpoAmbitus(corpo)?.pedido || ''); } catch { /* sem id legível */ }
+          if (id) broker.fail(id);
+          return responder(400, {reason: 'bad-request'});
+        }
+        if (!broker.answer(respostaPagina.pedido, respostaPagina)) return responder(404, {reason: 'unknown-request'});
+        log(`ambitus: pagina-atual ${'erro' in respostaPagina ? respostaPagina.erro : 'pronto'}`);
+        return responder(200, {ok: true});
+      }
+      if (pedido.metodo !== 'POST' || caminho !== '/ler-tinta') return responder(404, {error: 'Rota desconhecida.'});
+      if (!/^image\/png(;|$)/.test(pedido.contentType || '')) return responder(400, {reason: 'bad-request'});
+      if (corpo.length > LIMITE_PNG_AMBITUS) return responder(413, {reason: 'too-large'});
+      if (!ehPngAmbitus(corpo)) return responder(400, {reason: 'bad-request'});
+      const inicio = agora();
+      /* #105: achata sobre branco antes da leitura, como a página. */
+      const resultado = await lerPaginaTintaAmbitus(await achatarPng(corpo, log), pedido.sinal);
+      log(`ambitus: ler-tinta ${resultado.reason || 'pronto'} em ${Math.max(0, agora() - inicio)} ms`);
+      return responder(200, resultado);
+    } catch {
+      log('ambitus: falha na leitura');
+      return responder(500, {error: 'A leitura falhou.'});
+    }
+  };
+}
+
+
 /* Shim de boot (B.1) + leitor real (B.2) + tutor fake (B.3) + Conferir (B.5): cobre o boot
    da casca, o subconjunto desk.* do leitor de PDF (readPDF, openPDF,
    pdfPageLabelsGet/Save, courseLibrary) e, só com SUMMA_NATIVO_TUTOR_FAKE=1,
@@ -18876,6 +19807,12 @@ const invoke = (comando, args) => window.__TAURI_INTERNALS__.invoke(comando, arg
 /* R3 (revisão geral B.11): backup/share do estudo — os 16 métodos
    desk.* em backup-shim.mjs + backup-metodos-shim.mjs sobre os comandos
    Rust confinados de cópia, git e pacote. */
+/* B.11 Ambitus (D27/D28): a ponte do Ambitus no shim — broker do long-poll,
+   rotas da tinta e da página, interruptor conferido e o ramo do Conferir;
+   o achatamento #105 mora em ambitus-png.mjs. O transporte HTTP (127.0.0.1
+   + ambitus-bridge.json da fiel) é a fronteira injetada `manipular`: um
+   WebView não escuta porta, e o ouvinte real é o limite nomeado no
+   RESULTADO-B11-AMBITUS.md (dono transferência). */
 
 const parametros = new URLSearchParams(location.search);
 /* R5 (idioma virgem): sem idioma salvo, a fiel resolve do locale do sistema
@@ -19125,10 +20062,12 @@ async function caminhoDoArquivoChatPdf(arquivo) {
   return caminho;
 }
 
-/** A ponte Ambitus do porte ainda não existe: fonte única do "ligado" do
- *  rótulo do Conferir, como o `ambitusLinked()` fiel (`boot-host.mts`). */
+/* B.11 Ambitus GUI (rebase-prep): a ponte passou a existir — fonte única
+   do "ligado" do rótulo do Conferir, como o `ambitusLinked()` fiel
+   (`boot-host.mts`); vale o `linked()` do broker (união: forma da
+   mainline, estado da fatia). */
 function ambitusConferirLigado() {
-  return false;
+  return ponteAmbitus.linked();
 }
 
 /** A flag `desk.conferir` da config real guardada (o `live.config.desk`
@@ -19155,6 +20094,9 @@ async function sincronizarMenuNativo() {
       rotulos: idiomaMenu === 'en' ? ROTULOS_MENU_EN : ROTULOS_MENU_PT,
       conferir: deskConferirLigado(),
       capturarDisponivel: configCasca?.capturarDisponivel === true,
+      /* B.11 Ambitus (D27): sem escolha salva e com a ponte ligada, o
+         rótulo do Conferir no menu é o do Ambitus (o `writingApp` fiel);
+         forma da mainline (`appDoRotuloConferir` + ligado real). */
       conferirApp: appDoRotuloConferir(estadoEmMemoria.conferirApp?.app, ambitusConferirLigado()),
     };
     const aplicados = await invoke('casca_menu_atualizar', {pedido});
@@ -19264,11 +20206,12 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
     detectedOpenCodeOldVersion: '', visibleEngines: tutor ? ['opencode'] : null,
     messages: [], cards: [], pending: null, resume: null, bookmarks: [], review: [],
     config, preferred: pdfPartida ? [pdfPartida, null] : [null, null], needsSetup: false,
-    // B.5: a captura de janela existe no macOS pelo mundo Rust (o helper
-    // visual-check da 1.5.3); a ponte Ambitus segue desligada, como antes.
-    captureAvailable: configCasca?.capturarDisponivel === true,
+    // B.11 Ambitus (D27): a captura de janela existe no macOS pelo mundo
+    // Rust (o helper visual-check da 1.5.3) e a ponte Ambitus entra pelo
+    // `linked()` do broker — a mesma soma da fiel (`windowCap || linked`).
+    captureAvailable: configCasca?.capturarDisponivel === true || ponteAmbitus.linked(),
     windowCaptureAvailable: configCasca?.capturarDisponivel === true,
-    ambitusLinked: false,
+    ambitusLinked: ponteAmbitus.linked(),
     /* O payload `language` fiel também no ramo legado do boot: a UI de
        boot e o tutor GUARDADO do estado (`follow` incluso), com
        `chosen` quando há uma UI salva (language-host.cjs:43,49). */
@@ -19723,6 +20666,157 @@ const {quadroGuardado: _quadroGuardadoB4, ...metodosGgbQuadro} = criarMetodosGgb
   aoLinkDoAplet: (url) => tratarLinkExternoDoAplet(url),
 });
 
+/* B.11 Ambitus (D27/D28): a leitura da tinta em produção — sessão
+   descartável no tutor como a ponte fiel (#158), prompt fixo no idioma,
+   texto colhido por sondagem da conversa; o texto lido nunca é logado.
+   Só é alcançável quando o transporte entregar um `/ler-tinta` ao
+   manipulador (o ouvinte Rust de `ambitus.rs`, fiado logo abaixo; contra
+   um OpenCode real o caminho segue sem prova de campo — ver RESULTADO). */
+async function lerTintaAmbitus(pngBase64, opcoes) {
+  await garantirTutor();
+  const diretorio = configCasca?.dir || '';
+  const idNovaSessao = () => globalThis.crypto?.randomUUID?.() || `notebook-ink-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
+  const idSessaoInk = `notebook-ink-${idNovaSessao()}`;
+  const promptInk = idioma === 'en'
+    ? 'Transcribe only the handwritten text in the image, with no commentary; formulas in LaTeX between $; if there is no text, answer empty.'
+    : 'Transcreva só o texto manuscrito da imagem, sem comentar; fórmulas em LaTeX entre $; se não houver texto, responda vazio.';
+  await tutorHttp('POST', '/api/session', {id: idSessaoInk, location: {directory: diretorio}});
+  try {
+    await tutorHttp('POST', `/api/session/${encodeURIComponent(idSessaoInk)}/prompt`, {
+      id: idNovaSessao(),
+      text: promptInk,
+      files: [{type: 'file', mime: 'image/png', url: `data:image/png;base64,${pngBase64}`}],
+      ...(opcoes.selection?.model ? {model: opcoes.selection.model} : {}),
+      ...(opcoes.selection?.effort ? {variant: opcoes.selection.effort} : {}),
+    });
+    const limiteSondagem = Date.now() + 85000;
+    while (!opcoes.signal.aborted && Date.now() < limiteSondagem) {
+      const mensagens = await tutorHttp('GET', `/api/session/${encodeURIComponent(idSessaoInk)}/message?limit=10&order=desc`);
+      /* `textosDoAssistente` devolve os textos em lista (novo-primeiro com
+         `order=desc`): o primeiro é o mais novo. Chamar `.trim()` na lista
+         era o TypeError que virava 500 "A leitura falhou." */
+      const achados = textosDoAssistente(mensagens?.payload);
+      const texto = (achados[0] || '').trim();
+      if (texto) return {text: texto, reason: null};
+      await new Promise((resolver) => setTimeout(resolver, 500));
+    }
+    return {text: null, reason: 'timeout'};
+  } finally {
+    await tutorHttp('DELETE', `/api/session/${encodeURIComponent(idSessaoInk)}`).catch(() => null);
+  }
+}
+
+/* A ponte Ambitus (D27/D28): o estado da tinta é o `inkReading` do estado
+   isolado; o catálogo e a seleção são os do tutor deste boot; a página ao
+   chat lateral entra na lista viva (`conjuntoXopp`) e sai pelos ouvintes
+   reais `onAmbitusPage`/`onAmbitusPageThumb`; o link sobe e desce, e cada
+   virada publica a disponibilidade de captura como a fiel fazia. */
+const identidadeAmbitusTransporte = {token: '', porta: 0};
+const ponteAmbitus = criarPonteAmbitus({
+  log: (linha) => registrarReal('ambitus', linha),
+  identidade: identidadeAmbitusTransporte,
+  lerInkReading: () => estadoEmMemoria.inkReading === true,
+  gravarInkReading: async (ligado) => { await aplicarPatchEstado({inkReading: ligado}); },
+  lerCatalogo: () => lerCatalogoTutor(),
+  selecaoTinta: async (catalogo) => {
+    const selecionado = await selecaoCorrenteTutor(Array.isArray(catalogo) ? catalogo : []);
+    if (selecionado?.provider && selecionado?.id) {
+      return {model: `${selecionado.provider}/${selecionado.id}`, effort: selecionado.effort || null};
+    }
+    const padrao = estadoEmMemoria.modelDefault;
+    return padrao?.provider && padrao?.id
+      ? {model: `${padrao.provider}/${padrao.id}`, effort: typeof padrao.effort === 'string' ? padrao.effort : null}
+      : {model: null, effort: null};
+  },
+  lerTextoTinta: (pngBase64, opcoes) => lerTintaAmbitus(pngBase64, opcoes),
+  ehArquivo: async (caminho) => {
+    try { return !!(await invoke('casca_xopp_canonico', {caminho})); } catch { return false; }
+  },
+  autorizarXopp: (caminho) => conjuntoXopp.autorizar(caminho),
+  janelaPresente: () => true,
+  emitirPagina: (pagina) => {
+    registrarReal('onAmbitusPage', `pág. ${String(pagina.pagina)}${pagina.recorte ? ' (trecho)' : ''}`);
+    dispararOuvintes('onAmbitusPage', pagina);
+  },
+  emitirThumb: (thumb) => {
+    registrarReal('onAmbitusPageThumb', `pág. ${String(thumb.pagina)}`);
+    dispararOuvintes('onAmbitusPageThumb', thumb);
+  },
+  renderizarThumb: (pagina) => renderThumbAmbitus(pagina),
+  achatarPng: (bytes, log) => achatarPngSobreBrancoAmb(bytes, log),
+  aoMudarLink: (conectado) => {
+    const janela = configCasca?.capturarDisponivel === true;
+    dispararOuvintes('onCaptureAvailability', {
+      captureAvailable: janela || conectado, windowCaptureAvailable: janela, ambitusLinked: conectado,
+    });
+    void sincronizarMenuNativo();
+  },
+});
+
+/* O transporte da ponte Ambitus (D27/D28): o ouvinte Rust
+   (`src-tauri/src/ambitus.rs`) escuta a porta, entrega cada pedido HTTP
+   como evento `casca-ambitus-request` e espera a resposta do comando
+   `casca_ambitus_responder`. Aqui o pedido vira a chamada de
+   `ponteAmbitus.manipular` (auth, rotas e broker moram nela, 1:1 com a
+   fiel); a queda do cliente chega como `casca-ambitus-abort` e derruba o
+   sinal do pedido em voo. Cada falha fica no log `ambitusTransporte` e
+   nunca derruba o boot. */
+const abortsAmbitusTransporte = new Map();
+
+/** Um pedido do ouvinte vira `manipular`; a resposta volta ao ouvinte.
+ * @param {any} carga payload do evento `casca-ambitus-request`
+ * @returns {Promise<void>} */
+async function tratarPedidoAmbitusTransporte(carga) {
+  const id = String(carga?.id ?? '');
+  if (!id) return;
+  const controlador = new AbortController();
+  abortsAmbitusTransporte.set(id, controlador);
+  try {
+    const resposta = await ponteAmbitus.manipular({
+      metodo: String(carga?.metodo ?? ''),
+      caminho: String(carga?.caminho ?? ''),
+      host: String(carga?.host ?? ''),
+      token: String(carga?.token ?? ''),
+      contentType: String(carga?.contentType ?? ''),
+      corpo: bytesB64Executor(String(carga?.corpoBase64 ?? '')),
+      sinal: controlador.signal,
+    });
+    registrarReal('ambitusTransporte', `${String(carga?.metodo ?? '')} ${String(carga?.caminho ?? '')} -> ${resposta.status}`);
+    await invoke('casca_ambitus_responder', {id, status: resposta.status, corpoJson: resposta.corpoJson ?? null}).catch(() => null);
+  } catch (erro) {
+    registrarReal('ambitusTransporte', `pedido ${id} falhou: ${erro}`);
+    await invoke('casca_ambitus_responder', {id, status: 500, corpoJson: {reason: 'internal'}}).catch(() => null);
+  } finally {
+    abortsAmbitusTransporte.delete(id);
+  }
+}
+
+/** Escuta os dois canais do ouvinte, retira a identidade e avisa o
+ * pronto: o que chegar antes do aviso fica segurado na fila do ouvinte. */
+async function ligarTransporteAmbitus() {
+  if (!escutarEventoTauri('casca-ambitus-request', (carga) => { void tratarPedidoAmbitusTransporte(carga); })) {
+    registrarReal('ambitusTransporte', 'STUB sem escuta de casca-ambitus-request: ponte só local (boot fora do Tauri)');
+    return;
+  }
+  escutarEventoTauri('casca-ambitus-abort', (/** @type {any} */ carga) => {
+    abortsAmbitusTransporte.get(String(carga?.id ?? ''))?.abort();
+  });
+  try {
+    const identidade = await invoke('casca_ambitus_identidade');
+    if (identidade && typeof identidade === 'object') {
+      identidadeAmbitusTransporte.token = String(/** @type {any} */ (identidade).token ?? '');
+      identidadeAmbitusTransporte.porta = Number(/** @type {any} */ (identidade).port ?? 0) || 0;
+    }
+    registrarReal('ambitusTransporte', `identidade retirada porta=${identidadeAmbitusTransporte.porta}`);
+  } catch (erro) {
+    registrarReal('ambitusTransporte', `identidade não retirada (ouvinte fora?): ${erro}`);
+  }
+  await invoke('casca_ambitus_pronto').catch(() => null);
+}
+void Promise.resolve().then(() => ligarTransporteAmbitus()).catch(
+  (/** @type {unknown} */ erro) => registrarReal('ambitusTransporte', `ligação falhou: ${erro}`),
+);
+
 /* Conferir real (B.5): o host da captura mora em conferir-shim.mjs; a
    escolha salva e o atalho global ⌘⇧C vivem no estado isolado (os
    campos `conferirApp`/`conferirGlobal` que o save do renderer não
@@ -19731,6 +20825,8 @@ const metodosConferir = criarMetodosConferir({
   invoke,
   registrarReal,
   idioma: () => idioma,
+  ambitusLigado: () => ponteAmbitus.linked(),
+  ambitusPedido: () => ponteAmbitus.requestPage(),
   lerEscolha: () => estadoEmMemoria.conferirApp ?? null,
   gravarEscolha: async (escolha) => {
     const anterior = estadoEmMemoria.conferirApp;
@@ -20200,6 +21296,7 @@ const metodosConfig = criarMetodosConfig({
   comMetaTutor: comMetaTutorB6,
   fatosTutor: () => fatosDoTutor(),
   capturarAtiva: () => configCasca?.capturarDisponivel === true,
+  ambitusLigado: () => ponteAmbitus.linked(),
   aoSalvarConfig: () => { void sincronizarMenuNativo(); void reaplicarGlobalConferir(); },
   // B.11 (B9#3): o overlay aceito pinta os botões da barra própria.
   aplicarOverlayBarra: (/** @type {any} */ overlay) => aplicarOverlayCaption(overlay),
@@ -20936,6 +22033,61 @@ async function aoPedidoMesa(pedido) {
   await invoke('casca_mesa_responder', {id: pedido.id, resultado}).catch(() => {});
 }
 
+/**
+ * A leitura de uma página do caderno com o mundo deste boot (o portão da
+ * fatia 12): lista conhecida canônica, gzip/stat/exportação pelos comandos
+ * Rust. O executor `notebook-page` e a miniatura da ponte Ambitus leem pela
+ * mesma função — um furo só, um comportamento só.
+ * @param {string} caminho @param {number} pagina
+ * @returns {Promise<any>}
+ */
+async function lerPaginaCadernoComMundo(caminho, pagina) {
+  const idioma12 = String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR';
+  const conhecidosCanonicos = new Set();
+  for (const conhecido of conjuntoXopp.autorizados()) {
+    conhecidosCanonicos.add((await caminhoRealExecutor(conhecido)) || conhecido);
+  }
+  return lerPaginaCaderno(
+    {caminho, pagina},
+    {
+      conhecidos: () => [...conhecidosCanonicos],
+      realpath: caminhoRealExecutor,
+      lerBytes: async (file) => bytesB64Executor(await invoke('ler_xopp', {caminho: file})),
+      gunzip: descomprimirGzipCaderno,
+      statArquivo: statExecutor12,
+      arquivoExiste: async (p) => (await statExecutor12(p)) !== null,
+      pdfAuthorize: pdfAutorizarExecutor12,
+      exportarPagina: async ({xml, file, pagina: paginaExportada, anexos}) => {
+        const png = await invoke('casca_caderno_exportar', {
+          xml, pagina: paginaExportada,
+          xournalPath: await xournalPathExecutor12(),
+          anexos: anexos.map((a) => ({de: a.source, para: a.filename})),
+          nomeBase: String(file).split('/').pop() || 'caderno.xopp',
+          idioma: idioma12,
+        });
+        return String(png || '');
+      },
+      idioma: () => idioma12,
+    },
+  );
+}
+
+/**
+ * A miniatura de uma página que chegou sem PNG (`sendPageThumbnail` fiel):
+ * renderiza pelo mesmo leitor do executor; falha ou página sem imagem
+ * devolve null e o cartão fica com o ícone, como na fiel.
+ * @param {{caminho: string, pagina: number}} pagina
+ * @returns {Promise<string | null>}
+ */
+async function renderThumbAmbitus(pagina) {
+  try {
+    const lido = await lerPaginaCadernoComMundo(pagina.caminho, pagina.pagina);
+    return typeof lido?.image === 'string' && lido.image ? `data:image/png;base64,${lido.image}` : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Bytes base64 → Uint8Array (o `ler_pdf`/`ler_xopp` do Rust falam base64). */
 function bytesB64Executor(b64) {
   const binario = atob(String(b64 || ''));
@@ -21662,15 +22814,15 @@ const deskReal = {
       /* B.11 fatia 13 (B4): os cadernos da bandeja guardada voltam à
          lista viva, como o `authorizePendingNotebooks` do `initialData`. */
       await conjuntoXopp.autorizarPendentes(dados.pending);
-      /* B.10: a disponibilidade de captura é estática por plataforma no
-         porte (sem o link do Ambitus); o evento fiel que liga o botão
-         Conferir dispara aqui com o valor real da config. */
+      /* B.11 Ambitus (D27): o evento fiel que liga o botão Conferir dispara
+         aqui com o valor real da config e o link corrente da ponte; cada
+         virada do link republica o mesmo payload (a `aoMudarLink` da ponte). */
       dispararOuvintes('onCaptureAvailability', {
-        captureAvailable: !!configCasca?.capturarDisponivel,
+        captureAvailable: !!configCasca?.capturarDisponivel || ponteAmbitus.linked(),
         windowCaptureAvailable: !!configCasca?.capturarDisponivel,
-        ambitusLinked: false,
+        ambitusLinked: ponteAmbitus.linked(),
       });
-      registrarReal('onCaptureAvailability', `captureAvailable=${!!configCasca?.capturarDisponivel}`);
+      registrarReal('onCaptureAvailability', `captureAvailable=${!!configCasca?.capturarDisponivel || ponteAmbitus.linked()} ambitusLinked=${ponteAmbitus.linked()}`);
       /* O `scheduleUpdateCheck` fiel: com o env do harness ligado, o boot
          verifica o updater e avisa o painel quando há versão nova. */
       if (configCasca?.atualizadorCheck) void verificarAtualizacaoCasca();
@@ -21736,9 +22888,9 @@ const deskReal = {
     const dados = await deskReal.init();
     const base = {
       config: dados.config, visibleCourses: dados.courses,
-      captureAvailable: configCasca?.capturarDisponivel === true,
+      captureAvailable: configCasca?.capturarDisponivel === true || ponteAmbitus.linked(),
       windowCaptureAvailable: configCasca?.capturarDisponivel === true,
-      ambitusLinked: false, platform: 'darwin',
+      ambitusLinked: ponteAmbitus.linked(), platform: 'darwin',
       needsSetup: false, deskVersion: dados.deskVersion, usesSystemNode: true,
       engine: 'opencode', detectedOpenCode: '', session: '', sessions: [],
     };
@@ -21898,20 +23050,14 @@ const deskReal = {
     return {name: concedido?.name || nome, path: concedido?.path || caminho, pages: paginas};
   },
   ambitusInkStatus: async () => {
-    registrarChamada('ambitusInkStatus', 'ponte Ambitus fora do porte (DECISÃO D27); desligado fiel');
-    return {enabled: false, reason: null};
+    const status = await ponteAmbitus.inkStatus();
+    registrarReal('ambitusInkStatus', `enabled=${status.enabled} reason=${status.reason}`);
+    return status;
   },
-  ambitusInkSet: async (/** @type {any} */ payload) => {
-    if (typeof payload?.on !== 'boolean') {
-      throw new Error(`ambitus-ink-set: recebido ${String(JSON.stringify(payload)).slice(0, 80)}; esperado {on: boolean}`);
-    }
-    if (payload.on) {
-      registrarChamada('ambitusInkSet', 'ponte Ambitus fora do porte (DECISÃO D27): sem modelo de tinta');
-      return {ok: false, reason: 'no-model'};
-    }
-    estadoEmMemoria.inkReading = false;
-    registrarReal('ambitusInkSet', 'desligado gravado (estado fiel)');
-    return {ok: true};
+  ambitusInkSet: async (/** @type {unknown} */ payload) => {
+    const desfecho = await ponteAmbitus.setInkReading(payload);
+    registrarReal('ambitusInkSet', `ok=${desfecho.ok} reason=${'reason' in desfecho ? desfecho.reason : null}`);
+    return desfecho;
   },
   readNotebookPage: async (/** @type {any} */ payload) => {
     /* DECISÃO D22: o mesmo contrato do host fiel (`notebook-page-read`):
@@ -22281,13 +23427,18 @@ deskReal.reviewProposalRespond = async (/** @type {any} */ carga) => {
 /* `onSidechatEvent` NÃO entra aqui: o real está no literal acima (fatia 5);
    esta lista o sobrescreveria com o ouvinte que nunca dispara. */
 for (const canal of [
-  'onAmbitusPage', 'onAmbitusPageThumb',
   'onOpenCodeInstallProgress',
   'onPhoneEvent', 'onTutorMaterial',
   'onLivrosProgresso',
 ]) {
   deskReal[canal] = registrarOuvinte(canal);
 }
+/* B.11 Ambitus (D27/D28): `onAmbitusPage`/`onAmbitusPageThumb` são ouvintes
+   reais — o produtor é a ponte (`sendPage` dispara os dois), não um evento
+   Tauri: o transporte que alimenta a ponte é a fronteira injetada, com o
+   ouvinte real nomeado no RESULTADO da fatia. */
+deskReal.onAmbitusPage = registrarOuvinteReal('onAmbitusPage');
+deskReal.onAmbitusPageThumb = registrarOuvinteReal('onAmbitusPageThumb');
 /* B.9: os itens do menu nativo do SO disparam os canais onMenu* que o
    renderer escuta — o mesmo caminho do `webContents.send` fiel. */
 for (const canal of [

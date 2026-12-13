@@ -1,0 +1,40 @@
+{
+ "tema": "claro",
+ "geometria": "70025 69,49,1191,763",
+ "modoPonte": "600",
+ "leituraOk": true,
+ "envioOk": true,
+ "transporteOk": true,
+ "pedidoOk": true,
+ "paginaOk": true,
+ "marcosCliente": [
+  "{\"evento\":\"ponte\",\"porta\":52762,\"pid\":43599,\"em\":\"2026-12-12T20:47:14.411Z\"}",
+  "{\"evento\":\"caminho\",\"recebido\":\"/Users/would/Library/Caches/summa-nativo/iso-provar-ambitus-gui-claro-Y8qkw2/runtime/caderno-sintetico-ambitus.xopp\",\"postado\":\"/Users/would/Library/Caches/summa-nativo/iso-provar-ambitus-gui-claro-Y8qkw2/runtime/caderno-sintetico-ambitus.xopp\",\"em\":\"2026-12-12T20:47:14.413Z\"}",
+  "{\"evento\":\"token-errado\",\"status\":403,\"reason\":\"forbidden\",\"em\":\"2026-12-12T20:47:14.437Z\"}",
+  "{\"evento\":\"ler-tinta\",\"status\":200,\"texto\":\"texto da tinta sintética B11\",\"reason\":null,\"em\":\"2026-12-12T20:47:14.951Z\"}",
+  "{\"evento\":\"mandar-pagina\",\"status\":200,\"ok\":true,\"reason\":null,\"em\":\"2026-12-12T20:47:14.960Z\"}",
+  "{\"evento\":\"passo-pedido-recebido\",\"pedido\":\"b38b1e6947e044b1accfbee3\",\"em\":\"2026-12-12T20:47:19.204Z\"}",
+  "{\"evento\":\"pagina-atual-enviada\",\"pedido\":\"b38b1e6947e044b1accfbee3\",\"em\":\"2026-12-12T20:47:19.208Z\"}"
+ ],
+ "linhasAmbitusNoLog": [
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.ambitusTransporte \\\"identidade retirada porta=52762\\\"\",\"ts\":1797108425912}",
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.onAmbitusPage \\\"ouvindo (dispara no B.4)\\\"\",\"ts\":1797108425957}",
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.onAmbitusPageThumb \\\"ouvindo (dispara no B.4)\\\"\",\"ts\":1797108425958}",
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.onCaptureAvailability \\\"captureAvailable=true ambitusLinked=false\\\"\",\"ts\":1797108426001}",
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.ambitus \\\"ambitus: recusado (Host ou token)\\\"\",\"ts\":1797108434432}",
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.ambitusTransporte \\\"POST /ler-tinta -> 403\\\"\",\"ts\":1797108434433}",
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.ambitus \\\"ambitus: ler-tinta pronto em 511 ms\\\"\",\"ts\":1797108434950}",
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.ambitusTransporte \\\"POST /ler-tinta -> 200\\\"\",\"ts\":1797108434950}",
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.xoppAutorizar \\\"/Users/would/Library/Caches/summa-nativo/iso-provar-ambitus-gui-claro-Y8qkw2/runtime/caderno-sintetico-ambitus.xopp -> /Users/would/Library/Caches/summa-nativo\",\"ts\":1797108434955}",
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.onAmbitusPage \\\"pág. 1\\\"\",\"ts\":1797108434956}",
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.onAmbitusPageThumb \\\"pág. 1\\\"\",\"ts\":1797108434958}",
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.ambitus \\\"ambitus: mandar-pagina pronto\\\"\",\"ts\":1797108434959}",
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.ambitusTransporte \\\"POST /mandar-pagina -> 200\\\"\",\"ts\":1797108434959}",
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.ambitus \\\"ambitus: conectado\\\"\",\"ts\":1797108434968}",
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.captureReady \\\"real: página do Ambitus pela ponte\\\"\",\"ts\":1797108439203}",
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.ambitusTransporte \\\"GET /pedido-pagina -> 200\\\"\",\"ts\":1797108439203}",
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.ambitus \\\"ambitus: pagina-atual pronto\\\"\",\"ts\":1797108439207}",
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.ambitusTransporte \\\"POST /pagina-atual -> 200\\\"\",\"ts\":1797108439207}",
+  "{\"area\":\"casca\",\"level\":\"info\",\"msg\":\"SUMMA_CASCA REAL desk.xoppAutorizar \\\"/Users/would/Library/Caches/summa-nativo/iso-provar-ambitus-gui-claro-Y8qkw2/runtime/caderno-sintetico-ambitus.xopp -> /Users/would/Library/Caches/summa-nativo\",\"ts\":1797108439208}"
+ ]
+}

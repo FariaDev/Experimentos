@@ -1,0 +1,7 @@
+{"evento":"ponte","porta":52762,"pid":43599,"em":"2026-12-12T20:47:14.411Z"}
+{"evento":"caminho","recebido":"/Users/would/Library/Caches/summa-nativo/iso-provar-ambitus-gui-claro-Y8qkw2/runtime/caderno-sintetico-ambitus.xopp","postado":"/Users/would/Library/Caches/summa-nativo/iso-provar-ambitus-gui-claro-Y8qkw2/runtime/caderno-sintetico-ambitus.xopp","em":"2026-12-12T20:47:14.413Z"}
+{"evento":"token-errado","status":403,"reason":"forbidden","em":"2026-12-12T20:47:14.437Z"}
+{"evento":"ler-tinta","status":200,"texto":"texto da tinta sintética B11","reason":null,"em":"2026-12-12T20:47:14.951Z"}
+{"evento":"mandar-pagina","status":200,"ok":true,"reason":null,"em":"2026-12-12T20:47:14.960Z"}
+{"evento":"passo-pedido-recebido","pedido":"b38b1e6947e044b1accfbee3","em":"2026-12-12T20:47:19.204Z"}
+{"evento":"pagina-atual-enviada","pedido":"b38b1e6947e044b1accfbee3","em":"2026-12-12T20:47:19.208Z"}

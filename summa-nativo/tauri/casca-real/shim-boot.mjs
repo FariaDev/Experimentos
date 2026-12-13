@@ -61,6 +61,14 @@ import {criarMarkerizadorHistorico, criarMetodosMidia} from './midia-shim.mjs';
    desk.* em backup-shim.mjs + backup-metodos-shim.mjs sobre os comandos
    Rust confinados de cópia, git e pacote. */
 import {criarBackupShim} from './backup-shim.mjs';
+/* B.11 Ambitus (D27/D28): a ponte do Ambitus no shim — broker do long-poll,
+   rotas da tinta e da página, interruptor conferido e o ramo do Conferir;
+   o achatamento #105 mora em ambitus-png.mjs. O transporte HTTP (127.0.0.1
+   + ambitus-bridge.json da fiel) é a fronteira injetada `manipular`: um
+   WebView não escuta porta, e o ouvinte real é o limite nomeado no
+   RESULTADO-B11-AMBITUS.md (dono transferência). */
+import {criarPonteAmbitus} from './ambitus-shim.mjs';
+import {achatarPngSobreBrancoAmb} from './ambitus-png.mjs';
 
 const parametros = new URLSearchParams(location.search);
 /* R5 (idioma virgem): sem idioma salvo, a fiel resolve do locale do sistema
@@ -310,10 +318,12 @@ async function caminhoDoArquivoChatPdf(arquivo) {
   return caminho;
 }
 
-/** A ponte Ambitus do porte ainda não existe: fonte única do "ligado" do
- *  rótulo do Conferir, como o `ambitusLinked()` fiel (`boot-host.mts`). */
+/* B.11 Ambitus GUI (rebase-prep): a ponte passou a existir — fonte única
+   do "ligado" do rótulo do Conferir, como o `ambitusLinked()` fiel
+   (`boot-host.mts`); vale o `linked()` do broker (união: forma da
+   mainline, estado da fatia). */
 function ambitusConferirLigado() {
-  return false;
+  return ponteAmbitus.linked();
 }
 
 /** A flag `desk.conferir` da config real guardada (o `live.config.desk`
@@ -340,6 +350,9 @@ async function sincronizarMenuNativo() {
       rotulos: idiomaMenu === 'en' ? ROTULOS_MENU_EN : ROTULOS_MENU_PT,
       conferir: deskConferirLigado(),
       capturarDisponivel: configCasca?.capturarDisponivel === true,
+      /* B.11 Ambitus (D27): sem escolha salva e com a ponte ligada, o
+         rótulo do Conferir no menu é o do Ambitus (o `writingApp` fiel);
+         forma da mainline (`appDoRotuloConferir` + ligado real). */
       conferirApp: appDoRotuloConferir(estadoEmMemoria.conferirApp?.app, ambitusConferirLigado()),
     };
     const aplicados = await invoke('casca_menu_atualizar', {pedido});
@@ -449,11 +462,12 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
     detectedOpenCodeOldVersion: '', visibleEngines: tutor ? ['opencode'] : null,
     messages: [], cards: [], pending: null, resume: null, bookmarks: [], review: [],
     config, preferred: pdfPartida ? [pdfPartida, null] : [null, null], needsSetup: false,
-    // B.5: a captura de janela existe no macOS pelo mundo Rust (o helper
-    // visual-check da 1.5.3); a ponte Ambitus segue desligada, como antes.
-    captureAvailable: configCasca?.capturarDisponivel === true,
+    // B.11 Ambitus (D27): a captura de janela existe no macOS pelo mundo
+    // Rust (o helper visual-check da 1.5.3) e a ponte Ambitus entra pelo
+    // `linked()` do broker — a mesma soma da fiel (`windowCap || linked`).
+    captureAvailable: configCasca?.capturarDisponivel === true || ponteAmbitus.linked(),
     windowCaptureAvailable: configCasca?.capturarDisponivel === true,
-    ambitusLinked: false,
+    ambitusLinked: ponteAmbitus.linked(),
     /* O payload `language` fiel também no ramo legado do boot: a UI de
        boot e o tutor GUARDADO do estado (`follow` incluso), com
        `chosen` quando há uma UI salva (language-host.cjs:43,49). */
@@ -908,6 +922,157 @@ const {quadroGuardado: _quadroGuardadoB4, ...metodosGgbQuadro} = criarMetodosGgb
   aoLinkDoAplet: (url) => tratarLinkExternoDoAplet(url),
 });
 
+/* B.11 Ambitus (D27/D28): a leitura da tinta em produção — sessão
+   descartável no tutor como a ponte fiel (#158), prompt fixo no idioma,
+   texto colhido por sondagem da conversa; o texto lido nunca é logado.
+   Só é alcançável quando o transporte entregar um `/ler-tinta` ao
+   manipulador (o ouvinte Rust de `ambitus.rs`, fiado logo abaixo; contra
+   um OpenCode real o caminho segue sem prova de campo — ver RESULTADO). */
+async function lerTintaAmbitus(pngBase64, opcoes) {
+  await garantirTutor();
+  const diretorio = configCasca?.dir || '';
+  const idNovaSessao = () => globalThis.crypto?.randomUUID?.() || `notebook-ink-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
+  const idSessaoInk = `notebook-ink-${idNovaSessao()}`;
+  const promptInk = idioma === 'en'
+    ? 'Transcribe only the handwritten text in the image, with no commentary; formulas in LaTeX between $; if there is no text, answer empty.'
+    : 'Transcreva só o texto manuscrito da imagem, sem comentar; fórmulas em LaTeX entre $; se não houver texto, responda vazio.';
+  await tutorHttp('POST', '/api/session', {id: idSessaoInk, location: {directory: diretorio}});
+  try {
+    await tutorHttp('POST', `/api/session/${encodeURIComponent(idSessaoInk)}/prompt`, {
+      id: idNovaSessao(),
+      text: promptInk,
+      files: [{type: 'file', mime: 'image/png', url: `data:image/png;base64,${pngBase64}`}],
+      ...(opcoes.selection?.model ? {model: opcoes.selection.model} : {}),
+      ...(opcoes.selection?.effort ? {variant: opcoes.selection.effort} : {}),
+    });
+    const limiteSondagem = Date.now() + 85000;
+    while (!opcoes.signal.aborted && Date.now() < limiteSondagem) {
+      const mensagens = await tutorHttp('GET', `/api/session/${encodeURIComponent(idSessaoInk)}/message?limit=10&order=desc`);
+      /* `textosDoAssistente` devolve os textos em lista (novo-primeiro com
+         `order=desc`): o primeiro é o mais novo. Chamar `.trim()` na lista
+         era o TypeError que virava 500 "A leitura falhou." */
+      const achados = textosDoAssistente(mensagens?.payload);
+      const texto = (achados[0] || '').trim();
+      if (texto) return {text: texto, reason: null};
+      await new Promise((resolver) => setTimeout(resolver, 500));
+    }
+    return {text: null, reason: 'timeout'};
+  } finally {
+    await tutorHttp('DELETE', `/api/session/${encodeURIComponent(idSessaoInk)}`).catch(() => null);
+  }
+}
+
+/* A ponte Ambitus (D27/D28): o estado da tinta é o `inkReading` do estado
+   isolado; o catálogo e a seleção são os do tutor deste boot; a página ao
+   chat lateral entra na lista viva (`conjuntoXopp`) e sai pelos ouvintes
+   reais `onAmbitusPage`/`onAmbitusPageThumb`; o link sobe e desce, e cada
+   virada publica a disponibilidade de captura como a fiel fazia. */
+const identidadeAmbitusTransporte = {token: '', porta: 0};
+const ponteAmbitus = criarPonteAmbitus({
+  log: (linha) => registrarReal('ambitus', linha),
+  identidade: identidadeAmbitusTransporte,
+  lerInkReading: () => estadoEmMemoria.inkReading === true,
+  gravarInkReading: async (ligado) => { await aplicarPatchEstado({inkReading: ligado}); },
+  lerCatalogo: () => lerCatalogoTutor(),
+  selecaoTinta: async (catalogo) => {
+    const selecionado = await selecaoCorrenteTutor(Array.isArray(catalogo) ? catalogo : []);
+    if (selecionado?.provider && selecionado?.id) {
+      return {model: `${selecionado.provider}/${selecionado.id}`, effort: selecionado.effort || null};
+    }
+    const padrao = estadoEmMemoria.modelDefault;
+    return padrao?.provider && padrao?.id
+      ? {model: `${padrao.provider}/${padrao.id}`, effort: typeof padrao.effort === 'string' ? padrao.effort : null}
+      : {model: null, effort: null};
+  },
+  lerTextoTinta: (pngBase64, opcoes) => lerTintaAmbitus(pngBase64, opcoes),
+  ehArquivo: async (caminho) => {
+    try { return !!(await invoke('casca_xopp_canonico', {caminho})); } catch { return false; }
+  },
+  autorizarXopp: (caminho) => conjuntoXopp.autorizar(caminho),
+  janelaPresente: () => true,
+  emitirPagina: (pagina) => {
+    registrarReal('onAmbitusPage', `pág. ${String(pagina.pagina)}${pagina.recorte ? ' (trecho)' : ''}`);
+    dispararOuvintes('onAmbitusPage', pagina);
+  },
+  emitirThumb: (thumb) => {
+    registrarReal('onAmbitusPageThumb', `pág. ${String(thumb.pagina)}`);
+    dispararOuvintes('onAmbitusPageThumb', thumb);
+  },
+  renderizarThumb: (pagina) => renderThumbAmbitus(pagina),
+  achatarPng: (bytes, log) => achatarPngSobreBrancoAmb(bytes, log),
+  aoMudarLink: (conectado) => {
+    const janela = configCasca?.capturarDisponivel === true;
+    dispararOuvintes('onCaptureAvailability', {
+      captureAvailable: janela || conectado, windowCaptureAvailable: janela, ambitusLinked: conectado,
+    });
+    void sincronizarMenuNativo();
+  },
+});
+
+/* O transporte da ponte Ambitus (D27/D28): o ouvinte Rust
+   (`src-tauri/src/ambitus.rs`) escuta a porta, entrega cada pedido HTTP
+   como evento `casca-ambitus-request` e espera a resposta do comando
+   `casca_ambitus_responder`. Aqui o pedido vira a chamada de
+   `ponteAmbitus.manipular` (auth, rotas e broker moram nela, 1:1 com a
+   fiel); a queda do cliente chega como `casca-ambitus-abort` e derruba o
+   sinal do pedido em voo. Cada falha fica no log `ambitusTransporte` e
+   nunca derruba o boot. */
+const abortsAmbitusTransporte = new Map();
+
+/** Um pedido do ouvinte vira `manipular`; a resposta volta ao ouvinte.
+ * @param {any} carga payload do evento `casca-ambitus-request`
+ * @returns {Promise<void>} */
+async function tratarPedidoAmbitusTransporte(carga) {
+  const id = String(carga?.id ?? '');
+  if (!id) return;
+  const controlador = new AbortController();
+  abortsAmbitusTransporte.set(id, controlador);
+  try {
+    const resposta = await ponteAmbitus.manipular({
+      metodo: String(carga?.metodo ?? ''),
+      caminho: String(carga?.caminho ?? ''),
+      host: String(carga?.host ?? ''),
+      token: String(carga?.token ?? ''),
+      contentType: String(carga?.contentType ?? ''),
+      corpo: bytesB64Executor(String(carga?.corpoBase64 ?? '')),
+      sinal: controlador.signal,
+    });
+    registrarReal('ambitusTransporte', `${String(carga?.metodo ?? '')} ${String(carga?.caminho ?? '')} -> ${resposta.status}`);
+    await invoke('casca_ambitus_responder', {id, status: resposta.status, corpoJson: resposta.corpoJson ?? null}).catch(() => null);
+  } catch (erro) {
+    registrarReal('ambitusTransporte', `pedido ${id} falhou: ${erro}`);
+    await invoke('casca_ambitus_responder', {id, status: 500, corpoJson: {reason: 'internal'}}).catch(() => null);
+  } finally {
+    abortsAmbitusTransporte.delete(id);
+  }
+}
+
+/** Escuta os dois canais do ouvinte, retira a identidade e avisa o
+ * pronto: o que chegar antes do aviso fica segurado na fila do ouvinte. */
+async function ligarTransporteAmbitus() {
+  if (!escutarEventoTauri('casca-ambitus-request', (carga) => { void tratarPedidoAmbitusTransporte(carga); })) {
+    registrarReal('ambitusTransporte', 'STUB sem escuta de casca-ambitus-request: ponte só local (boot fora do Tauri)');
+    return;
+  }
+  escutarEventoTauri('casca-ambitus-abort', (/** @type {any} */ carga) => {
+    abortsAmbitusTransporte.get(String(carga?.id ?? ''))?.abort();
+  });
+  try {
+    const identidade = await invoke('casca_ambitus_identidade');
+    if (identidade && typeof identidade === 'object') {
+      identidadeAmbitusTransporte.token = String(/** @type {any} */ (identidade).token ?? '');
+      identidadeAmbitusTransporte.porta = Number(/** @type {any} */ (identidade).port ?? 0) || 0;
+    }
+    registrarReal('ambitusTransporte', `identidade retirada porta=${identidadeAmbitusTransporte.porta}`);
+  } catch (erro) {
+    registrarReal('ambitusTransporte', `identidade não retirada (ouvinte fora?): ${erro}`);
+  }
+  await invoke('casca_ambitus_pronto').catch(() => null);
+}
+void Promise.resolve().then(() => ligarTransporteAmbitus()).catch(
+  (/** @type {unknown} */ erro) => registrarReal('ambitusTransporte', `ligação falhou: ${erro}`),
+);
+
 /* Conferir real (B.5): o host da captura mora em conferir-shim.mjs; a
    escolha salva e o atalho global ⌘⇧C vivem no estado isolado (os
    campos `conferirApp`/`conferirGlobal` que o save do renderer não
@@ -916,6 +1081,8 @@ const metodosConferir = criarMetodosConferir({
   invoke,
   registrarReal,
   idioma: () => idioma,
+  ambitusLigado: () => ponteAmbitus.linked(),
+  ambitusPedido: () => ponteAmbitus.requestPage(),
   lerEscolha: () => estadoEmMemoria.conferirApp ?? null,
   gravarEscolha: async (escolha) => {
     const anterior = estadoEmMemoria.conferirApp;
@@ -1385,6 +1552,7 @@ const metodosConfig = criarMetodosConfig({
   comMetaTutor: comMetaTutorB6,
   fatosTutor: () => fatosDoTutor(),
   capturarAtiva: () => configCasca?.capturarDisponivel === true,
+  ambitusLigado: () => ponteAmbitus.linked(),
   aoSalvarConfig: () => { void sincronizarMenuNativo(); void reaplicarGlobalConferir(); },
   // B.11 (B9#3): o overlay aceito pinta os botões da barra própria.
   aplicarOverlayBarra: (/** @type {any} */ overlay) => aplicarOverlayCaption(overlay),
@@ -2121,6 +2289,61 @@ async function aoPedidoMesa(pedido) {
   await invoke('casca_mesa_responder', {id: pedido.id, resultado}).catch(() => {});
 }
 
+/**
+ * A leitura de uma página do caderno com o mundo deste boot (o portão da
+ * fatia 12): lista conhecida canônica, gzip/stat/exportação pelos comandos
+ * Rust. O executor `notebook-page` e a miniatura da ponte Ambitus leem pela
+ * mesma função — um furo só, um comportamento só.
+ * @param {string} caminho @param {number} pagina
+ * @returns {Promise<any>}
+ */
+async function lerPaginaCadernoComMundo(caminho, pagina) {
+  const idioma12 = String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR';
+  const conhecidosCanonicos = new Set();
+  for (const conhecido of conjuntoXopp.autorizados()) {
+    conhecidosCanonicos.add((await caminhoRealExecutor(conhecido)) || conhecido);
+  }
+  return lerPaginaCaderno(
+    {caminho, pagina},
+    {
+      conhecidos: () => [...conhecidosCanonicos],
+      realpath: caminhoRealExecutor,
+      lerBytes: async (file) => bytesB64Executor(await invoke('ler_xopp', {caminho: file})),
+      gunzip: descomprimirGzipCaderno,
+      statArquivo: statExecutor12,
+      arquivoExiste: async (p) => (await statExecutor12(p)) !== null,
+      pdfAuthorize: pdfAutorizarExecutor12,
+      exportarPagina: async ({xml, file, pagina: paginaExportada, anexos}) => {
+        const png = await invoke('casca_caderno_exportar', {
+          xml, pagina: paginaExportada,
+          xournalPath: await xournalPathExecutor12(),
+          anexos: anexos.map((a) => ({de: a.source, para: a.filename})),
+          nomeBase: String(file).split('/').pop() || 'caderno.xopp',
+          idioma: idioma12,
+        });
+        return String(png || '');
+      },
+      idioma: () => idioma12,
+    },
+  );
+}
+
+/**
+ * A miniatura de uma página que chegou sem PNG (`sendPageThumbnail` fiel):
+ * renderiza pelo mesmo leitor do executor; falha ou página sem imagem
+ * devolve null e o cartão fica com o ícone, como na fiel.
+ * @param {{caminho: string, pagina: number}} pagina
+ * @returns {Promise<string | null>}
+ */
+async function renderThumbAmbitus(pagina) {
+  try {
+    const lido = await lerPaginaCadernoComMundo(pagina.caminho, pagina.pagina);
+    return typeof lido?.image === 'string' && lido.image ? `data:image/png;base64,${lido.image}` : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Bytes base64 → Uint8Array (o `ler_pdf`/`ler_xopp` do Rust falam base64). */
 function bytesB64Executor(b64) {
   const binario = atob(String(b64 || ''));
@@ -2847,15 +3070,15 @@ const deskReal = {
       /* B.11 fatia 13 (B4): os cadernos da bandeja guardada voltam à
          lista viva, como o `authorizePendingNotebooks` do `initialData`. */
       await conjuntoXopp.autorizarPendentes(dados.pending);
-      /* B.10: a disponibilidade de captura é estática por plataforma no
-         porte (sem o link do Ambitus); o evento fiel que liga o botão
-         Conferir dispara aqui com o valor real da config. */
+      /* B.11 Ambitus (D27): o evento fiel que liga o botão Conferir dispara
+         aqui com o valor real da config e o link corrente da ponte; cada
+         virada do link republica o mesmo payload (a `aoMudarLink` da ponte). */
       dispararOuvintes('onCaptureAvailability', {
-        captureAvailable: !!configCasca?.capturarDisponivel,
+        captureAvailable: !!configCasca?.capturarDisponivel || ponteAmbitus.linked(),
         windowCaptureAvailable: !!configCasca?.capturarDisponivel,
-        ambitusLinked: false,
+        ambitusLinked: ponteAmbitus.linked(),
       });
-      registrarReal('onCaptureAvailability', `captureAvailable=${!!configCasca?.capturarDisponivel}`);
+      registrarReal('onCaptureAvailability', `captureAvailable=${!!configCasca?.capturarDisponivel || ponteAmbitus.linked()} ambitusLinked=${ponteAmbitus.linked()}`);
       /* O `scheduleUpdateCheck` fiel: com o env do harness ligado, o boot
          verifica o updater e avisa o painel quando há versão nova. */
       if (configCasca?.atualizadorCheck) void verificarAtualizacaoCasca();
@@ -2921,9 +3144,9 @@ const deskReal = {
     const dados = await deskReal.init();
     const base = {
       config: dados.config, visibleCourses: dados.courses,
-      captureAvailable: configCasca?.capturarDisponivel === true,
+      captureAvailable: configCasca?.capturarDisponivel === true || ponteAmbitus.linked(),
       windowCaptureAvailable: configCasca?.capturarDisponivel === true,
-      ambitusLinked: false, platform: 'darwin',
+      ambitusLinked: ponteAmbitus.linked(), platform: 'darwin',
       needsSetup: false, deskVersion: dados.deskVersion, usesSystemNode: true,
       engine: 'opencode', detectedOpenCode: '', session: '', sessions: [],
     };
@@ -3083,20 +3306,14 @@ const deskReal = {
     return {name: concedido?.name || nome, path: concedido?.path || caminho, pages: paginas};
   },
   ambitusInkStatus: async () => {
-    registrarChamada('ambitusInkStatus', 'ponte Ambitus fora do porte (DECISÃO D27); desligado fiel');
-    return {enabled: false, reason: null};
+    const status = await ponteAmbitus.inkStatus();
+    registrarReal('ambitusInkStatus', `enabled=${status.enabled} reason=${status.reason}`);
+    return status;
   },
-  ambitusInkSet: async (/** @type {any} */ payload) => {
-    if (typeof payload?.on !== 'boolean') {
-      throw new Error(`ambitus-ink-set: recebido ${String(JSON.stringify(payload)).slice(0, 80)}; esperado {on: boolean}`);
-    }
-    if (payload.on) {
-      registrarChamada('ambitusInkSet', 'ponte Ambitus fora do porte (DECISÃO D27): sem modelo de tinta');
-      return {ok: false, reason: 'no-model'};
-    }
-    estadoEmMemoria.inkReading = false;
-    registrarReal('ambitusInkSet', 'desligado gravado (estado fiel)');
-    return {ok: true};
+  ambitusInkSet: async (/** @type {unknown} */ payload) => {
+    const desfecho = await ponteAmbitus.setInkReading(payload);
+    registrarReal('ambitusInkSet', `ok=${desfecho.ok} reason=${'reason' in desfecho ? desfecho.reason : null}`);
+    return desfecho;
   },
   readNotebookPage: async (/** @type {any} */ payload) => {
     /* DECISÃO D22: o mesmo contrato do host fiel (`notebook-page-read`):
@@ -3466,13 +3683,18 @@ deskReal.reviewProposalRespond = async (/** @type {any} */ carga) => {
 /* `onSidechatEvent` NÃO entra aqui: o real está no literal acima (fatia 5);
    esta lista o sobrescreveria com o ouvinte que nunca dispara. */
 for (const canal of [
-  'onAmbitusPage', 'onAmbitusPageThumb',
   'onOpenCodeInstallProgress',
   'onPhoneEvent', 'onTutorMaterial',
   'onLivrosProgresso',
 ]) {
   deskReal[canal] = registrarOuvinte(canal);
 }
+/* B.11 Ambitus (D27/D28): `onAmbitusPage`/`onAmbitusPageThumb` são ouvintes
+   reais — o produtor é a ponte (`sendPage` dispara os dois), não um evento
+   Tauri: o transporte que alimenta a ponte é a fronteira injetada, com o
+   ouvinte real nomeado no RESULTADO da fatia. */
+deskReal.onAmbitusPage = registrarOuvinteReal('onAmbitusPage');
+deskReal.onAmbitusPageThumb = registrarOuvinteReal('onAmbitusPageThumb');
 /* B.9: os itens do menu nativo do SO disparam os canais onMenu* que o
    renderer escuta — o mesmo caminho do `webContents.send` fiel. */
 for (const canal of [
