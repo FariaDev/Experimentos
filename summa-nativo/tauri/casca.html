@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-bewDyoRzqp8DD68diCluO9zEH7HcpJvgoDGWyZzKiXo=' 'wasm-unsafe-eval' 'sha256-bewDyoRzqp8DD68diCluO9zEH7HcpJvgoDGWyZzKiXo=' 'sha256-bewDyoRzqp8DD68diCluO9zEH7HcpJvgoDGWyZzKiXo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-3CSiBq2d0fnoMhkDP7ojsYEeRfGE214BCtOs5LYB1Ck=' 'wasm-unsafe-eval' 'sha256-3CSiBq2d0fnoMhkDP7ojsYEeRfGE214BCtOs5LYB1Ck=' 'sha256-3CSiBq2d0fnoMhkDP7ojsYEeRfGE214BCtOs5LYB1Ck='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -21619,6 +21619,21 @@ async function reaplicarGlobalConferir() {
     registrarChamada('conferirGlobalReaplicar', `falha ao reaplicar o atalho salvo: ${erro}`));
 }
 
+/** Override de métrica do placeholder do arXiv (fatia Livros,
+ *  13/12): medido nas fotos B.7, a string ocupa ~197px CSS no
+ *  WebKit contra ~192,5px no Chromium (mesma IBM Plex Sans 12px) e
+ *  o padding-left de UA é ~3px maior — o último dígito cortava
+ *  nos dois temas. Só no shim; o CSS da fiel fica intocado. */
+function aplicarEstiloPlaceholderArxiv() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-livros-arxiv')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-livros-arxiv';
+  estilo.textContent = '.livros-arxiv input{padding-left:4px;letter-spacing:-0.25px}';
+  document.head.appendChild(estilo);
+  registrarReal('livrosPlaceholderArxiv', 'override padding/letter-spacing do campo arXiv aplicado');
+}
+
 /* ---- Config/i18n, atalhos e provedores (B.6): fábricas em
    config-metodos.mjs, atalhos-shim.mjs e provedores-shim.mjs. O estado e o
    idioma moram aqui; `dadosIniciais` segue como o caminho legado B.1–B.5
@@ -23638,6 +23653,7 @@ const deskReal = {
       reiniciarConcessoesLeitor();
       registrarReal('bootPdfSplit', String(estadoEmMemoria.pdfSplit));
       aplicarGlobalConferirSalvo();
+      aplicarEstiloPlaceholderArxiv();
       const dados = await enriquecerB7(await metodosConfig.construirDadosIniciais());
       /* Achado 5/P1: o `initialData` fiel já nasce com a biblioteca varrida
          da pasta (`courseLibrary` no boot) e o conjunto concedido. Fora

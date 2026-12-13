@@ -1292,6 +1292,21 @@ async function reaplicarGlobalConferir() {
     registrarChamada('conferirGlobalReaplicar', `falha ao reaplicar o atalho salvo: ${erro}`));
 }
 
+/** Override de métrica do placeholder do arXiv (fatia Livros,
+ *  13/12): medido nas fotos B.7, a string ocupa ~197px CSS no
+ *  WebKit contra ~192,5px no Chromium (mesma IBM Plex Sans 12px) e
+ *  o padding-left de UA é ~3px maior — o último dígito cortava
+ *  nos dois temas. Só no shim; o CSS da fiel fica intocado. */
+function aplicarEstiloPlaceholderArxiv() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-livros-arxiv')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-livros-arxiv';
+  estilo.textContent = '.livros-arxiv input{padding-left:4px;letter-spacing:-0.25px}';
+  document.head.appendChild(estilo);
+  registrarReal('livrosPlaceholderArxiv', 'override padding/letter-spacing do campo arXiv aplicado');
+}
+
 /* ---- Config/i18n, atalhos e provedores (B.6): fábricas em
    config-metodos.mjs, atalhos-shim.mjs e provedores-shim.mjs. O estado e o
    idioma moram aqui; `dadosIniciais` segue como o caminho legado B.1–B.5
@@ -3311,6 +3326,7 @@ const deskReal = {
       reiniciarConcessoesLeitor();
       registrarReal('bootPdfSplit', String(estadoEmMemoria.pdfSplit));
       aplicarGlobalConferirSalvo();
+      aplicarEstiloPlaceholderArxiv();
       const dados = await enriquecerB7(await metodosConfig.construirDadosIniciais());
       /* Achado 5/P1: o `initialData` fiel já nasce com a biblioteca varrida
          da pasta (`courseLibrary` no boot) e o conjunto concedido. Fora
