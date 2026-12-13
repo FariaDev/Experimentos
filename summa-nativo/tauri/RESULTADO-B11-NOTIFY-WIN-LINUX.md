@@ -48,6 +48,39 @@ Repetir com `escuro` e, para o controle de supressão, com
 boot no porte e `window.desk.notify` via CDP na fiel. Não simula
 o banner nem o clique. Não exercita um turno real do tutor.
 
+## Windows: prova de campo
+
+Windows Server 2022 em desktop interativo 1600×1200, escala 1,
+WebView2 159.0.4402.55, binário de `tauri build --no-bundle`.
+No porte, `tauri-plugin-notification` 2.8.1 entrega o toast WinRT.
+
+Na base `734bbb4`, o toast já aparecia com a Summa minimizada e o
+Chrome em primeiro plano, e o clique no corpo restaurava a Summa.
+O controle de supressão falhava: com a Summa em primeiro plano
+(`GetForegroundWindow` = HWND da Summa), o porte registrava
+`prova entregou=true`. No Windows, o `is_focused` do Tao compara
+com `GetActiveWindow` e dava falso com o foco no WebView2. Agora,
+só no Windows, `mostrar` compara o HWND da janela com
+`GetForegroundWindow`. Linux e macOS seguem com `is_focused`.
+O teste `foco_no_windows_eh_o_primeiro_plano` cobre a comparação.
+
+Após a correção, em claro e escuro, o toast apareceu com o Chrome em
+primeiro plano e o clique mudou `GetForegroundWindow` do Chrome
+para a janela Tauri da Summa, com `IsIconic` falso. Com a Summa em
+foco, o porte registrou `suprimida: janela em foco` e
+`prova entregou=false`. Não foi usado `SUMMA_NATIVO_NOTIFICAR_FORCAR`.
+As quatro fotos estão em [capturas-notify-windows](capturas-notify-windows/).
+
+Reprodução, em desktop Windows interativo, sem outro toast na tela:
+
+```sh
+node scripts/prova-notify-windows.mjs claro <binário-tauri> <destino>
+```
+
+Repetir com `escuro` e, para o controle, com `controle` no fim.
+O ajudante `scripts/prova-notify-windows.ps1` acha o toast por
+diferença de pixels no canto da tela e clica nele com o mouse real.
+
 ## Suíte local e limites
 
 - Node: 692 passaram, 1 pulado; fidelidade: 673; sintaxe: 288;
@@ -55,8 +88,11 @@ o banner nem o clique. Não exercita um turno real do tutor.
 - Rust: 274 passaram, 2 ignorados.
 - `test:janela` e `test:atualizador`: preflight sem os artefatos
   macOS exigidos por esses harnesses nesta VM. Nenhuma chave foi usada.
-- Windows ainda precisa da prova do toast em desktop interativo
-  e do clique enquanto o banner está na tela. O plugin não reporta
+- Windows: `cargo test --release --lib testes_notificacao` passou
+  (4 testes); a suíte completa não rodou nesta VM. Sem instalador, o
+  toast aparece atribuído a "Windows PowerShell": o plugin usa o
+  AUMID do PowerShell quando o app não foi instalado. O binário
+  instalado (NSIS/MSI) não foi testado. O plugin não reporta
   cliques no toast depois que ele já foi para a Central de Ações.
   Wayland e outros servidores de notificação também não foram testados.
 - No macOS, a concessão de Notificações para a identidade real do

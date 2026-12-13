@@ -34,11 +34,28 @@ pub fn mostrar(app: &tauri::AppHandle, bruto: &str) -> Result<bool, String> {
         .get_webview_window("principal")
         .ok_or_else(|| "notify: nenhuma janela principal; esperado a janela aberta.".to_string())?;
     let forcar = std::env::var("SUMMA_NATIVO_NOTIFICAR_FORCAR").as_deref() == Ok("1");
-    if !forcar && janela.is_focused().unwrap_or(false) {
+    if !forcar && janela_em_foco(&janela) {
         eprintln!("[casca-notify] suprimida: janela em foco");
         return Ok(false);
     }
     entregar(app, &corpo)
+}
+
+/// No Windows o `is_focused` do Tao (via `GetActiveWindow`) dá falso com a
+/// Summa em primeiro plano e o foco no WebView2: lá vale `GetForegroundWindow`.
+#[cfg(target_os = "windows")]
+fn janela_em_foco(janela: &tauri::WebviewWindow) -> bool {
+    janela.hwnd().is_ok_and(em_primeiro_plano)
+}
+
+#[cfg(target_os = "windows")]
+fn em_primeiro_plano(hwnd: windows::Win32::Foundation::HWND) -> bool {
+    hwnd == unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn janela_em_foco(janela: &tauri::WebviewWindow) -> bool {
+    janela.is_focused().unwrap_or(false)
 }
 
 /// A via de entrega desta plataforma: a própria no macOS, o plugin
@@ -256,6 +273,38 @@ mod testes_notificacao {
     fn via_de_entrega_eh_a_do_so() {
         // macOS: UNUserNotificationCenter próprio; resto: plugin.
         assert_eq!(via_plugin(), !cfg!(target_os = "macos"));
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn foco_no_windows_eh_o_primeiro_plano() {
+        use windows::core::w;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DestroyWindow, GetForegroundWindow, WINDOW_EX_STYLE, WS_OVERLAPPEDWINDOW,
+        };
+        let frente = unsafe { GetForegroundWindow() };
+        if !frente.is_invalid() {
+            assert!(em_primeiro_plano(frente));
+        }
+        let oculta = unsafe {
+            CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                w!("STATIC"),
+                w!("prova-foco"),
+                WS_OVERLAPPEDWINDOW,
+                0,
+                0,
+                10,
+                10,
+                None,
+                None,
+                None,
+                None,
+            )
+        }
+        .expect("janela de teste");
+        assert!(!em_primeiro_plano(oculta));
+        unsafe { DestroyWindow(oculta) }.expect("destruir janela de teste");
     }
 
     #[test]
