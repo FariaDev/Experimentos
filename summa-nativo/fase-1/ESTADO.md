@@ -2991,3 +2991,39 @@ foi esse erro de snapshot, não regressão — snapshot é a
   4 subagentes somente leitura lançados (Rust, Shim,
   Testes, Paridade) em worktrees próprias no HD sobre
   `6c323f9`; achados viram fila de fatias.
+MARCO: merge P2-fixes `ab9451a` + regen `casca.html`
+`39b8883` (pré-merge `3259239` sobre `558a391`; merge ort
+limpo, mas o `casca.html` auto-mesclado ficou stale —
+regenerado pelo gerador, CSP `DvXIz0IZ…`, 2ª passagem
+idempotente; arquivos próprios do pré-merge byte-idênticos;
+nota nº 27 da PARIDADE presente) — npm test 613/613,
+fidelidade 673, check 261, parity ok (3 verificadores),
+proof ALL PROOFS CHECK, tear 200/200; cargo real exit 0
+(229 passed, 1 ignored); bundle assinado exit 0 (`.app` +
+`.dmg` 10,91 MiB); test:janela 10/10 COMPLETA sobre
+snapshot da `.app`, MD5 `da940fbe…` conferido antes/depois
+inalterado; test:atualizador exit 0 (3/3 PASS). DECISÃOs
+D1–D5 julgadas no merge: aceitas como estão (D3 é a
+divergência já aceita na revisão P2-1; D1 tem validação
+Windows pelo CI desta fatia; D5/dívidas P2-4/P2-6 ficam
+registradas) — nenhum flip, PARIDADE só nota. Contagem
+mecânica: 45 [x] / 9 [~] / 0 [ ]. Disco interno caiu
+abaixo do piso durante o merge (26.160.776 KiB livres):
+caches nossos limpos (npm + snapshots em /tmp) e
+`tmutil thinlocalsnapshots / 100 4` → 26.692.456 KiB,
+registrado. CI deste push no commit seguinte.
+- Revisões de sábado concluídas (somente leitura, nada
+  nas árvores dos pré-merges): Shim `db8a2ca` (25 achados),
+  Testes `222ff95` (19), Rust `81b4477` (21), Paridade
+  `5bb1eb9` (17) — 82 no total, 15 altos, viram fila de
+  fatias após os pré-merges prontos. Altos: sondas de
+  prova que saem 0 sem provar (f14/f15/f10) e webdriver sem
+  guarda verificável; comandos só-macOS ou erroados fora
+  dele (Conferir Windows, cofre, gerar PDF, imprimir) e
+  `pending` que marca carga antes de gravar; provas `[x]`
+  dessemelhantes ou sem par fiel (zoom, B8#10,
+  Livros/Plano, Setup, fullscreen B9#8, D2/D3). A tabela
+  spawn→guarda da revisão Testes confirma: todo lançamento
+  da 1.5.3 no escopo passa pela guarda de isolamento; sem
+  guarda só harnesses do porte (b6/b7/webdriver), já como
+  achados A2/M5.
