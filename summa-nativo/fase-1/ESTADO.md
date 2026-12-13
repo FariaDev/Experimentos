@@ -2889,3 +2889,21 @@ push no commit seguinte.
   `ALL PROOFS CHECK` conferido 1× por job no log. Isolamento
   do harness FECHADO. Push seguinte carrega este registro
   junto do merge dos Menus.
+MARCO: merge Menus P2 `1f9facb` (pré-merge `39d70ee` sobre
+`558a391`; conflito único no `casca.html` gerado — `--ours` +
+regeneração idempotente, CSP `QPZBv76X…`; uniões conferidas:
+`lib.rs` com vista/GGB-04 + menu/conferir, `janela.rs`,
+shim-boot, PARIDADE só nota) — npm test 598/598, fidelidade
+673, check 252, parity ok (3 verificadores), proof ALL PROOFS
+CHECK, tear 200/200; cargo real exit 0 (218 passed, 1
+ignored); bundle assinado exit 0 (`.app` + `.dmg`,
+notarização pulada sem APPLE_ID/APPLE_PASSWORD/
+APPLE_TEAM_ID); test:janela 10/10 COMPLETA sobre snapshot
+MD5 `cd26d7b6b53e4f8bd7034054df5534aa` conferido antes/depois
+inalterado; test:atualizador exit 0 (3/3 PASS). Item "Menu
+nativo do SO e atalhos (B.9)" já era [x] e segue [x] — a P2
+entrou como nota, sem flip; DECISÃO nº 35 (Enter/Esc em
+runtime sem prova) e nº 36 (Alt Win/Linux não executado)
+herdadas com donos no RESULTADO do pré-merge. Contagem
+mecânica: 45 [x] / 9 [~] / 0 [ ]. CI deste push no commit
+seguinte.
