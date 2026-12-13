@@ -3890,3 +3890,14 @@ no commit seguinte.
   DECISÃO PARA O DUET: Lucas roda
   `sudo tmutil thinlocalsnapshots / 999999999999 4`
   quando puder, ou autoriza outro caminho sem sudo.
+- MARCO Rust A3 (cofre do SO), fatia `t3/rust-a3-keyring`: o
+  Credential Manager no Windows e o Secret Service no Linux guardam
+  a chave do Zen sem fallback em disco; Keychain macOS mantido.
+  Teste real Linux com GNOME Keyring isolado: 1/1 (ausência,
+  gravação, leitura, isolamento, substituição e remoção). No app
+  Linux, o Zen de teste em loopback aceitou o Bearer relido do cofre;
+  `secret-tool` confirmou gravação e remoção, e a coleção bloqueada
+  informou salvo mas não legível. As capturas claro/escuro mostram
+  só a máscara. Prova no cofre Windows segue pendente, com teste
+  real opt-in e dono registrados na PARIDADE. Suíte local e limites
+  em `tauri/RESULTADO-B11-RUST-A3-KEYRING.md`.

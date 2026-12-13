@@ -214,8 +214,10 @@ resto 58).
   transporte HTTP/SSE loopback no Rust + tradução no shim; B.8 pôs a
   reconexão do SSE e a ponte MCP `mesa` no Rust e exercitou o
   cancelamento/interrupção em GUI dos dois lados. Cofre de chave real
-  na B.6 — Keychain por FFI, provado por teste real; o fluxo de
-  gravação pela UI segue via login do serve).
+  na B.6 — Keychain por FFI, provado por teste real. Rust A3
+  acrescenta Secret Service no Linux e Credential Manager no Windows
+  (prova de campo do Windows pendente, abaixo); o fluxo de gravação
+  pela tela de provedores segue via login do serve).
 - [x] Streaming ao vivo, markdown, KaTeX inline/bloco, estado da
   conexão sem o erro `r.models` e coluna do tutor (sessão, chip,
   "pensando", Parar) iguais à 1.5.3 nos pares `par-b3-*` (B.3).
@@ -1061,9 +1063,11 @@ B.3 — tutor/chat:
 13. Steer mínimo (sem fila local steer-then-followUp) → **fechado
     pela B.8** (fila local steer-then-followUp).
 14. Sem cofre de chave → **fechado pela B.6 no nível comando+FFI**
-    (Keychain real, teste real gravou/leu/apagou); gravar pela tela
-    de provedores segue via login do serve → parte **chat/hosts de
-    agente**.
+    no macOS (Keychain real, teste real gravou/leu/apagou). No Linux,
+    Rust A3 provou as mesmas operações com GNOME Keyring em um
+    Secret Service isolado. No Windows, Rust A3 usa Credential Manager
+    e a prova real fica pendente. Gravar pela tela de provedores
+    segue via login do serve → parte **chat/hosts de agente**.
 15. Captura 1.5.3 por screencast CDP → método de prova adotado;
     não é diferença de produto.
 16. Fake sobe via `node` do PATH → parte **final/produção** (spawn
@@ -1242,6 +1246,13 @@ Regra (b) do Duet: item só sai de `[~]` para `[x]` quando provado.
   **chat/produção** (login do serve real do adapter; a B.8 manteve
   o fake determinístico sem login, por isso não fechou lá — o cofre
   em si fechou na B.6 no nível de comando).
+- **Cofre real no Windows** (Rust A3) `[~]`: o build usa o
+  Credential Manager; falta executar o teste
+  `cofre_real_grava_substitui_le_apaga` com
+  `SUMMA_TESTE_COFRE_REAL=1` e `--ignored --nocapture` em uma
+  sessão Windows com o cofre disponível. Dono: **orquestradora /
+  máquina Windows**. No Linux, a mesma prova passou em uma sessão
+  D-Bus isolada. Ver `tauri/RESULTADO-B11-RUST-A3-KEYRING.md`.
 - **Busca no vault real** (B7#5): aceita só no experimento (regra de
   isolamento); a produção busca no vault real do usuário — dono =
   **transferência** (revisão do Duet 08:25 UTC). Defaults da R16
