@@ -30,8 +30,11 @@ const iso = criarBaseIsolada('capturar-153-virgem');
 rmSync(RUNTIME, {recursive: true, force: true});
 mkdirSync(RUNTIME, {recursive: true});
 // Só o bounds: o resto do desk.json é default do boot (normalizeDesk).
+// SUMMA153_LARGURA: par a 1100x700 da fatia de viewport (padrão 1200x700
+// da F4); espelho do SUMMA_B6_LARGURA do lado do porte.
+const LARGURA_VIRGEM = Number(process.env.SUMMA153_LARGURA || 1200);
 writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify({
-  bounds: {x: 40, y: 50, width: 1200, height: 700},
+  bounds: {x: 40, y: 50, width: LARGURA_VIRGEM, height: 700},
 }, null, 2)}\n`);
 
 const ambiente = ambienteIsolado(iso, {
@@ -182,7 +185,7 @@ try {
     execFile('swift', [path.join(RAIZ_SCRIPTS, 'janela.swift'), String(filho.pid)], (e, so) => resolve(e ? '' : String(so).trim()));
   });
   console.log(`janela: ${geo}`);
-  if (!/,1200,700$/.test(geo)) console.log(`AVISO: geometria fora de 1200x700: ${geo}`);
+  if (!new RegExp(`,${LARGURA_VIRGEM},700$`).test(geo)) console.log(`AVISO: geometria fora de ${LARGURA_VIRGEM}x700: ${geo}`);
   await execFile('screencapture', ['-x', '-o', '-l', wid, destino]);
   console.log(`captura salva: ${destino} (tema ${tema})`);
 } finally {
