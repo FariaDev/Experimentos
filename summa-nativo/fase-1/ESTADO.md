@@ -3157,3 +3157,26 @@ registrado. CI deste push no commit seguinte.
   `150925598740`, macos `150925599086`, windows
   `150925599114`), `ALL PROOFS CHECK` conferido 1× por
   job no log. Capturas-editor FECHADO (merge `4bff948`).
+MARCO: merge Capturas-porte `58c13a2` + ajuste de regex
+(`casca-b11-r3pares.test.mjs` em união com
+`minipend`/`quadropend`; pré-merge 2 `60da1a0` sobre `5e22d1c`;
+conflitos em união: allowlist de `janela.rs`/`lib.rs` terminando
+`| "backuppar" | "minipend" | "quadropend"`, regexes dos 5 testes
+attachpar/exportwhere/fatia15/followpar/openimage com os três
+grupos opcionais, `casca.html` `--ours` + regen idempotente CSP
+`qP84xNyO…`) — prova da correção: a suite falhou 657/658 no
+teste do R3 antes do ajuste (`lado_prova_de aceita backuppar`)
+e a regex antiga não casa mais na `janela.rs` atual (`false` ×
+`true` da nova, conferido por node). Registros sem mudança de
+comportamento: `exportpend` segue respondido pela sonda da
+mainline (ramo inline da fatia inalcançável) e o quadro só está
+provado pelo fallback da sonda — a colisão do `quadropend` com
+a fatia Capturas-pendentes resolve-se na união do merge dela.
+Suíte: npm test 658/658, fidelidade 673, check 272, parity ok
+(3 verificadores), proof ALL PROOFS CHECK, tear 200/200; cargo
+real exit 0 (251 passed, 1 ignored); bundle assinado exit 0
+(`.app` + `.dmg`); test:janela 10/10 COMPLETA sobre snapshot
+da `.app` no HD externo, MD5 `217d09b1…` conferido antes/depois
+inalterado; test:atualizador 3/3 PASS. Nenhuma caixa tocada.
+Contagem mecânica: 45 [x] / 9 [~] / 0 [ ]. CI deste push no
+commit seguinte.
