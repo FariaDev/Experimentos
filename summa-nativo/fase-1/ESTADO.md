@@ -3184,3 +3184,26 @@ commit seguinte.
   `150929941582`, macos `150929941765`, linux
   `150929941788`), `ALL PROOFS CHECK` conferido 1× por
   job no log. Capturas-porte FECHADO (merge `58c13a2`).
+MARCO: merge Capturas-pendentes `13c2f8a` (pré-merge 2 `8be5528`
+sobre `4a361b2`; 39 arquivos, +1361/−0 contra a base anterior) —
+a colisão `exportpend`/`quadropend` resolveu-se a favor do lado
+já mesclado do porte, que é superconjunto das mesmas sondas
+(guarda dura de isolamento, espera de 90 s do toast, hidratação
+e nudges do quadro); as versões da fatia (pré-`be7b582`, espera
+de 15 s, sem guarda) ficaram nos hunks descartados do
+`shim-boot.mjs`, despacho único conferido (1× `quadropend`),
+`casca.html` regenerado idempotente CSP `qP84xNyO…`. Divulgação
+devida do incidente de isolamento da prep original desta fatia:
+leitura do `userData` real do Lucas, exportado e fotos apagados,
+`desk.json`/`study-stats.json` reais reescritos; nada foi
+restaurado (decisão do Duet; o Lucas já foi avisado — mesmo
+incidente das 05:55) e o item segue `[~]` com dono Lucas.
+Suíte local completa verde: npm test 658/658, fidelidade 673,
+check 274, parity ok (3 verificadores), proof ALL PROOFS
+CHECK, tear 200/200; cargo real exit 0 (251 passed, 1 ignored);
+bundle assinado exit 0 (`.app` + `.dmg`); test:janela 10/10
+COMPLETA sobre snapshot da `.app` no HD externo, MD5
+`9643c090…` conferido antes/depois inalterado;
+test:atualizador 3/3 PASS. Nenhuma caixa tocada. Contagem
+mecânica: 45 [x] / 9 [~] / 0 [ ]. CI deste push no commit
+seguinte.
