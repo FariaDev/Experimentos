@@ -648,13 +648,20 @@ resto 58).
 
 ## Livros, estudo e revisão (parte resto/estudo)
 
-- [x] Aba Livros: estante, leitura, índice de exercícios/figuras
+- [~] Aba Livros: estante, leitura, índice de exercícios/figuras
   (B.7; livro sintético no isolado, pares
   `tauri/capturas/*-b7-livros-*` recapturados na F3 em 2200×1400 —
-  bounds 1100×700 dos dois lados — nos dois temas; único resíduo:
-  o último dígito do placeholder do arXiv (`1706.03762`, string
-  byte-idêntica nos dois locales) corta no padding do campo no
-  porte por métrica de fonte do WebKit).
+  bounds 1100×700 dos dois lados — nos dois temas). **Baixado de
+  [x] em 13/12 (revisão do Duet):** o último dígito do placeholder
+  do arXiv (`1706.03762`) corta no porte nos dois temas — glifo
+  cortado é diferença visível, não diferença de borda. Medido nas
+  fotos da F3: mesma caixa CSS do campo dos dois lados (~204px
+  CSS); a string ocupa ~192,5px CSS na fiel e ~197px no porte
+  (mesma IBM Plex Sans via @font-face, `--fs-sm` 12px) e o
+  padding-left de UA do WebKit é ~3px maior — a soma estoura o
+  campo e o último dígito some. Dono: orquestradora; correção
+  sem tocar o CSS da 1.5.3 (override de padding/letter-spacing
+  só no shim) — diagnóstico e plano no ESTADO de 13/12.
 - [x] Plano de estudo, revisões agendadas (B.7; par do Plano
   recapturado na F3 em 2200×1400 nos dois temas, fundo Caderno
   igual dos dois lados).

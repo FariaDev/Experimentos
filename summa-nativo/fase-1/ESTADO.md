@@ -3731,3 +3731,50 @@ no commit seguinte.
   até o df voltar acima do piso; F5 segue com o menu Visualizar
   corrigido no código (testes verdes), faltando o rebuild do
   bundle para recapturar o porte.
+- Diagnóstico (a) Livros/placeholder (13/12, só leitura +
+  medição nas fotos da F3; disco em 23.748.388 KiB, abaixo do
+  piso — sem rebuild): o campo `.livros-arxiv input` não tem
+  regra própria de padding/font-size (herda `--fs-sm` 12px e o
+  UA do motor; `casca-real/src/livros-estante.css:53-56`), numa
+  coluna de 260px com o botão Baixar ao lado. Medido nos crops
+  das fotos `*-b7-livros-*` (2200×1400): caixa do campo igual
+  dos dois lados (~204px CSS); a string "Link ou número, como
+  1706.03762" ocupa ~192,5px CSS na fiel (com ~3,75px CSS de
+  folga à direita) e ~197px no porte, começando ~3px CSS depois
+  (padding-left de UA maior no WebKit) — o último dígito
+  (`…0376|2`) é cortado nos dois temas. Mesma fonte nos dois
+  lados: IBM Plex Sans via @font-face (`casca-real/src/fonts.css`,
+  woff2 versionado), então a diferença é de avanço de glifo do
+  motor (~+2,5%), não de fonte trocada. Plano de correção sem
+  tocar o CSS da 1.5.3: override só no shim (injeção de `<style>`
+  no boot principal do `shim-boot.mjs`, precedente da janela
+  solta em `shim-boot.mjs:5963`; o CSP gerado já permite
+  `style-src 'unsafe-inline'`) com `padding-left` igual ao do UA
+  do Chromium e `letter-spacing` negativo mínimo calibrado para
+  a string ocupar ~192,5px; validar por foto nos dois temas
+  (largura da string e último dígito visível dos dois lados)
+  antes de voltar o item a `[x]`. Item baixado para `[~]`
+  (dono: orquestradora) neste mesmo commit de docs.
+  DECISÃO PARA O DUET: Livros volta a [~] só pelo dígito
+  cortado (string ~197px × fiel ~192,5px na mesma caixa de
+  ~204px, padding UA +3px, dois temas); correção proposta é
+  override de padding/letter-spacing no shim — aprova o
+  desvio de métrica para fechar o item?
+- Diagnóstico (b) viewport 1100×700 (13/12, medido sem rebuild —
+  bundle existente da F4 + fiel por CDP): fiel a bounds
+  1100×700 tem viewport interno **1100×668** (outer 1100×700,
+  dpr 2 — log novo no `capturar-153-fullscreen.mjs`); o porte a
+  `janela-limites` 1100×700 sai com frame 1100×700 (`[casca-janela]
+  colocada`, foto 2200×1400) e o mesmo inset de titlebar de
+  32pt medido na fatia GGB (668 de altura). Resultado: **os dois
+  lados empilham** a 1100 (a media query é
+  `@media (max-width:1100px)` do `first-run.css:267` e casa com
+  1100 dos dois lados) — foto da fiel virgem a 1100 conferida em
+  13/12: coluna sem hero, igual à do porte. Não há diferença de
+  viewport a corrigir no macOS; a troca para 1200 na F4 foi
+  desnecessária, mas inofensiva (a 1200 os dois lados vão para a
+  linha). Plano: par a 1100×700 também (frações de tema do
+  harness do porte por largura — 1100: Claro ≈0,30/0,49,
+  Escuro ≈0,36/0,49, medidas na foto 1100; env
+  `SUMMA_B6_LARGURA` já no script) e manter o par a 1200.
+  O item do Setup continua `[x]` com os dois pares.
