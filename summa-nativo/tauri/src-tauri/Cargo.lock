@@ -3702,6 +3702,9 @@ dependencies = [
  "tauri-plugin-global-shortcut",
  "tauri-plugin-notification",
  "tauri-plugin-updater",
+ "webkit2gtk",
+ "webview2-com",
+ "windows",
  "zip",
 ]
 

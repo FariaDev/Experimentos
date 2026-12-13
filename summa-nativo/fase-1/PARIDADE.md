@@ -472,6 +472,15 @@ resto 58).
   host da janela do GeoGebra na fatia GGB. Corrigido pelo achado D1 da revisão
   da união S1 (a redação anterior dizia stub; o merge mantém o produtor real
   da R7); visível não. `quadroOpenFromCourse` está na nota do modo livre (D26).
+  GGB-03 fechado (`tauri/RESULTADO-B11-GGB03-ENQUADRAMENTO.md`): o caminho
+  sem permissão e fora do macOS não degrada mais — a captura primária é o
+  snapshot da própria webview (macOS `takeSnapshotWithConfiguration`,
+  Windows `CapturePreview`, Linux snapshot WebKitGTK + recorte puro),
+  ScreenCaptureKit só como reserva com permissão já concedida e canvas só
+  se a vista falhar por inteiro. Par fiel × porte do export sem permissão
+  nos dois temas a 1100×700 lógicos: 1418×1168 dos dois lados, diff só de
+  motor (0,70% claro, 0,73% escuro, tol 0.1), 1 pt Álgebra/Entrada mantido
+  como registrado acima; item segue `[x]` com o par de mesmo tamanho.
 
 ## Conferir (parte Conferir)
 

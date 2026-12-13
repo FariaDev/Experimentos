@@ -63,3 +63,17 @@ objc2-user-notifications = "0.3"
 # takeSnapshot p/ PNG da figura/prévia; já no grafo via wry.
 objc2-web-kit = { version = "0.3", features = ["WKPDFConfiguration", "block2", "WKWebView", "WKNavigation"] }
 objc2-app-kit = "0.3"
+
+# Vista do GeoGebra sem permissão (GGB-03): o snapshot da própria webview
+# fora do macOS — CapturePreview do WebView2 (Windows) e snapshot do
+# WebKitGTK (Linux); os dois já no grafo via wry/tauri (mesmas versões).
+[target.'cfg(target_os = "windows")'.dependencies]
+webview2-com = "0.39"
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = { version = "3", features = ["v2_38"] }

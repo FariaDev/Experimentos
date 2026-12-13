@@ -423,11 +423,12 @@ export function criarMetodosGgbQuadro(deps) {
 
     /**
      * Captura do quadro para o tutor (`ggbShot`): a vista inteira do
-     * applet, como o `capturePage` do host fiel — recorte da própria
-     * janela no retângulo do iframe (painel Álgebra incluído, mesmo
-     * enquadramento e eixo x da 1.5.3). Sem a captura da vista (outra
-     * plataforma, permissão negada), cai no maior canvas do applet,
-     * o caminho anterior.
+     * applet, como o `capturePage` do host fiel — snapshot da própria
+     * webview no retângulo do iframe (painel Álgebra incluído, mesmo
+     * enquadramento e eixo x da 1.5.3), sem permissão de Gravação de
+     * Tela e em toda plataforma (GGB-03). Só se a captura da vista
+     * falhar por inteiro é que cai no maior canvas do applet, o
+     * caminho anterior.
      */
     ggbShot: async () => {
       if (!quadroEl || !ponte) throw new Error(notaDoQuadro('ggb.err.openFirst'));
@@ -436,7 +437,7 @@ export function criarMetodosGgbQuadro(deps) {
         const ret = quadroEl.getBoundingClientRect();
         if (ret.width > 0 && ret.height > 0) {
           try {
-            const dataUrl = await capturarVista({x: ret.x, y: ret.y, width: ret.width, height: ret.height, viewportHeight: window.innerHeight});
+            const dataUrl = await capturarVista({x: ret.x, y: ret.y, width: ret.width, height: ret.height, viewportHeight: window.innerHeight, viewportWidth: window.innerWidth});
             if (typeof dataUrl === 'string' && dataUrl) {
               registrarReal('ggbShot-vista',
                 `vista inteira de ${Math.round(dataUrl.length / 1024)} KB rect=${Math.round(ret.width)}x${Math.round(ret.height)}`);
