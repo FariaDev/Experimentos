@@ -13,7 +13,8 @@ import url from 'node:url';
 import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const RAIZ_PORT = path.dirname(path.dirname(url.fileURLToPath(import.meta.url)));
-const BASE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b11f6-prova');
+/* B11F6_BASE: base fora do cache interno (disco interno no piso; F2). */
+const BASE = process.env.B11F6_BASE || path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b11f6-prova');
 const CAPTURAS = path.join(RAIZ_PORT, 'capturas');
 const tema = (process.argv[2] || '').trim().toLowerCase();
 if (!['claro', 'escuro'].includes(tema)) {
@@ -65,6 +66,9 @@ function preparar() {
   /* O modal "Novidades" (notas da versão) cobre a mesa na primeira abertura;
      marcar a 1.5.3 como vista é o estado de uma instalação que já abriu. */
   fs.writeFileSync(path.join(C, 'estado.json'), `${JSON.stringify({releaseNotesSeen: '1.5.3'})}\n`);
+  /* Janela lógica 1100x700, a mesma do lado fiel (revisão de
+     paridade F2; o par original media 2476x1618 px no porte). */
+  fs.writeFileSync(path.join(C, 'janela-limites.json'), `${JSON.stringify({x: 40, y: 50, width: 1100, height: 700})}\n`);
   fs.writeFileSync(LOG, '');
   registrar('semente: runtime virgem isolado (o plano com a prova nasce no boot: semearPlanoSeVazio)');
   if (!fs.existsSync(APP) && !APP_PRONTA) {
@@ -88,6 +92,15 @@ function fotografarJanela(wid, destino) {
   if (!wid) return false;
   try {
     execFileSync('screencapture', ['-x', '-l', String(wid), destino], {timeout: 30000});
+    const ok = fs.existsSync(destino) && fs.statSync(destino).size > 0;
+    if (!ok) return false;
+    /* Recorta a barra da janela (32pt = 64px @2x): o par F2 mede só a
+       área de conteúdo (2200x1336), igual à foto de viewport do lado
+       fiel — mesma janela lógica 1100x700 dos dois lados. */
+    const altura = Number(execFileSync('magick', ['identify', '-format', '%h', destino], {encoding: 'utf8', timeout: 30000}).trim());
+    if (altura === 1400) {
+      execFileSync('magick', [destino, '-crop', '100%x1336+0+64', '+repage', destino], {timeout: 30000});
+    }
     return fs.existsSync(destino) && fs.statSync(destino).size > 0;
   } catch { return false; }
 }
