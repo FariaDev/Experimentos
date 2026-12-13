@@ -2,9 +2,10 @@
 //! oculta do fiel imprimia com `printToPDF` (`desk/material-pdf.cjs`);
 //! aqui uma janela escondida do porte carrega a página de impressão fiel
 //! (`material-print.html`, que usa o mesmo `template.mjs` do renderer) e o
-//! paginada por recorte (`re W n`) do stream único nos cortes do documento.
-//! Fora do macOS o comando
-//! recusa com nome claro, como a impressão da Mesa (`impressao.rs`).
+//! página alta paginada por recorte (`re W n`) do stream único nos cortes
+//! do documento. No Windows o mesmo fluxo imprime pelo `PrintToPdf` do
+//! WebView2 (que pagina pelo `@page`); no Linux o comando ainda recusa
+//! com nome claro (sem motor de PDF silencioso ligado).
 
 use serde_json::Value;
 use std::time::Duration;
@@ -1185,6 +1186,243 @@ mod nativo {
 #[cfg(target_os = "macos")]
 pub use nativo::gerar;
 
+/// O mesmo fluxo no Windows (achado Rust A4 da revisão): os textos vêm
+/// do `eval_with_callback` do Tauri e o PDF sai do `PrintToPdf` do
+/// WebView2 (`ICoreWebView2_7`), que pagina pelo `@page` da página de
+/// impressão — A4 e margens 18/16/20 mm explícitos nos ajustes, como o
+/// `printToPDF` fiel (`preferCSSPageSize` com as margens do `@page`).
+/// O PDF vai a arquivo temporário, é lido e apagado aqui dentro.
+#[cfg(windows)]
+mod nativo_win {
+    use super::*;
+    use std::sync::mpsc;
+    use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+
+    /// Avalia um script que devolve texto; o callback do Tauri entrega o
+    /// resultado serializado em JSON (a string volta com aspas).
+    fn avaliar_texto(janela: &tauri::WebviewWindow, script: &str) -> Option<String> {
+        let (enviar, receber) = mpsc::channel::<Option<String>>();
+        janela
+            .eval_with_callback(script.to_string(), move |resultado| {
+                let texto = serde_json::from_str::<Value>(&resultado)
+                    .ok()
+                    .and_then(|valor| match valor {
+                        Value::String(texto) => Some(texto),
+                        Value::Null => None,
+                        outro => Some(outro.to_string()),
+                    });
+                let _ = enviar.send(texto);
+            })
+            .ok()?;
+        receber.recv_timeout(Duration::from_secs(10)).ok().flatten()
+    }
+
+    /// Espera a carga terminar (`readyState` completo), com o teto da costura.
+    fn esperar_carga(janela: &tauri::WebviewWindow) -> Result<(), String> {
+        let inicio = std::time::Instant::now();
+        loop {
+            if inicio.elapsed() > ESPERA_CARGA {
+                return Err(
+                    "casca_material_gerar_pdf: a página de impressão não carregou a tempo."
+                        .to_string(),
+                );
+            }
+            if avaliar_texto(janela, "document.readyState").as_deref() == Some("complete") {
+                return Ok(());
+            }
+            std::thread::sleep(INTERVALO);
+        }
+    }
+
+    /// Espera a página sinalizar `__summaMaterialPronto`.
+    fn esperar_pronto(janela: &tauri::WebviewWindow) -> Result<(), String> {
+        let inicio = std::time::Instant::now();
+        loop {
+            if inicio.elapsed() > ESPERA_PRONTO {
+                return Err(
+                    "casca_material_gerar_pdf: a página de impressão não ficou pronta a tempo."
+                        .to_string(),
+                );
+            }
+            let pronto = avaliar_texto(janela, "window.__summaMaterialPronto ? 'sim' : 'nao'");
+            if pronto.as_deref() == Some("sim") {
+                return Ok(());
+            }
+            std::thread::sleep(INTERVALO);
+        }
+    }
+
+    /// Dispara o render (sem esperar: o resultado volta em
+    /// `window.__summaMaterialResultado`).
+    fn disparar_render(janela: &tauri::WebviewWindow, carga: &Value) {
+        let _ = janela.eval(script_gerar(carga));
+    }
+
+    /// Busca o resultado do render até a página publicá-lo.
+    fn esperar_resultado(janela: &tauri::WebviewWindow) -> Result<String, String> {
+        let inicio = std::time::Instant::now();
+        loop {
+            if inicio.elapsed() > ESPERA_RENDER {
+                return Err(
+                    "casca_material_gerar_pdf: o render do material não terminou a tempo."
+                        .to_string(),
+                );
+            }
+            let texto = avaliar_texto(janela, "window.__summaMaterialResultado || ''");
+            if let Some(texto) = texto.filter(|t| !t.is_empty()) {
+                return Ok(texto);
+            }
+            std::thread::sleep(INTERVALO);
+        }
+    }
+
+    /// O PDF do documento via `PrintToPdf` a arquivo temporário (lido e
+    /// apagado ao fim, sucesso ou erro).
+    fn criar_pdf(janela: &tauri::WebviewWindow) -> Result<Vec<u8>, String> {
+        use webview2_com::{Microsoft::Web::WebView2::Win32::*, *};
+        use windows::core::{HSTRING, Interface as _};
+
+        let caminho = std::env::temp_dir()
+            .join(format!("summa-material-{}.pdf", std::process::id()));
+        let caminho_w = HSTRING::from(caminho.as_os_str());
+        let (tx, rx) = mpsc::channel::<std::result::Result<(), String>>();
+        let tx_handler = tx.clone();
+        let impresso = janela.with_webview(move |pv| unsafe {
+            let montado: std::result::Result<(), String> = (|| {
+                let ambiente: ICoreWebView2Environment6 = pv.environment().cast().map_err(|erro| {
+                    format!(
+                        "casca_material_gerar_pdf: o ambiente do WebView2 não expôs os ajustes de impressão ({erro})."
+                    )
+                })?;
+                let ajustes = ambiente.CreatePrintSettings().map_err(|erro| {
+                    format!("casca_material_gerar_pdf: os ajustes de impressão não abriram ({erro}).")
+                })?;
+                /* A4 e margens do `@page` fiel (18/16/20 mm) explícitos:
+                   o WebView2 não tem o `preferCSSPageSize` da opção fiel. */
+                let mm = |milimetros: f64| milimetros / 25.4;
+                let aplicar = |resultado: windows::core::Result<()>| {
+                    resultado.map_err(|erro| {
+                        format!("casca_material_gerar_pdf: o ajuste de impressão não valeu ({erro}).")
+                    })
+                };
+                aplicar(ajustes.SetPageWidth(mm(210.0)))?;
+                aplicar(ajustes.SetPageHeight(mm(297.0)))?;
+                aplicar(ajustes.SetMarginTop(mm(18.0)))?;
+                aplicar(ajustes.SetMarginBottom(mm(20.0)))?;
+                aplicar(ajustes.SetMarginLeft(mm(16.0)))?;
+                aplicar(ajustes.SetMarginRight(mm(16.0)))?;
+                aplicar(ajustes.SetScaleFactor(1.0))?;
+                aplicar(ajustes.SetShouldPrintBackgrounds(true))?;
+                aplicar(ajustes.SetShouldPrintHeaderAndFooter(false))?;
+                let nucleo: ICoreWebView2_7 = pv
+                    .controller()
+                    .CoreWebView2()
+                    .map_err(|erro| {
+                        format!("casca_material_gerar_pdf: o núcleo do WebView2 não abriu ({erro}).")
+                    })?
+                    .cast()
+                    .map_err(|erro| {
+                        format!("casca_material_gerar_pdf: este WebView2 não expõe a impressão a PDF ({erro}).")
+                    })?;
+                let handler = PrintToPdfCompletedHandler::create(Box::new(
+                    move |erro: windows::core::HRESULT, sucesso: bool| {
+                        let _ = tx_handler.send(if erro.is_ok() && sucesso {
+                            Ok(())
+                        } else {
+                            Err(format!(
+                                "casca_material_gerar_pdf: o WebView2 recusou gerar o PDF ({erro})."
+                            ))
+                        });
+                        Ok(())
+                    },
+                ));
+                nucleo.PrintToPdf(&caminho_w, &ajustes, &handler).map_err(|erro| {
+                    format!("casca_material_gerar_pdf: o PDF não iniciou ({erro}).")
+                })?;
+                Ok(())
+            })();
+            if let Err(erro) = montado {
+                let _ = tx.send(Err(erro));
+            }
+        });
+        let iniciou = match impresso {
+            Ok(()) => rx.recv_timeout(ESPERA_PDF).map_err(|_| {
+                "casca_material_gerar_pdf: o WebView2 não devolveu o PDF a tempo.".to_string()
+            })?,
+            Err(erro) => {
+                return Err(format!(
+                    "casca_material_gerar_pdf: a janela de impressão não atendeu ({erro})."
+                ))
+            }
+        };
+        let lidos = iniciou.and_then(|()| {
+            std::fs::read(&caminho).map_err(|erro| {
+                format!("casca_material_gerar_pdf: o PDF temporário não foi lido ({erro}).")
+            })
+        });
+        let _ = std::fs::remove_file(&caminho);
+        let bytes = lidos?;
+        if !bytes.starts_with(b"%PDF-") {
+            return Err(format!(
+                "casca_material_gerar_pdf: recebido PDF de {} bytes sem a assinatura %PDF-; \
+                 esperado um PDF válido do WebView2.",
+                bytes.len()
+            ));
+        }
+        eprintln!("[casca-material-pdf] bytes={}", bytes.len());
+        Ok(bytes)
+    }
+
+    fn fechar(app: &AppHandle) {
+        if let Some(janela) = app.get_webview_window(ROTULO_JANELA) {
+            let _ = janela.close();
+        }
+    }
+
+    /// O fluxo completo no Windows: janela escondida -> página pronta ->
+    /// render -> `PrintToPdf` (ou o bloqueio que a página reportou).
+    pub fn gerar(app: &AppHandle, carga: Value) -> Result<Value, String> {
+        if app.get_webview_window(ROTULO_JANELA).is_some() {
+            return Err(
+                "casca_material_gerar_pdf: já há uma impressão de material em andamento."
+                    .to_string(),
+            );
+        }
+        let janela = WebviewWindowBuilder::new(
+            app,
+            ROTULO_JANELA,
+            WebviewUrl::App("material-print.html".into()),
+        )
+        .visible(false)
+        .title("Summa — material")
+        .inner_size(LARGURA_FOLHA_PX, ALTURA_JANELA_PX)
+        .skip_taskbar(true)
+        .resizable(false)
+        .build()
+        .map_err(|erro| {
+            format!("casca_material_gerar_pdf: a janela de impressão não abriu: {erro}")
+        })?;
+        let resultado = (|| {
+            esperar_carga(&janela)?;
+            esperar_pronto(&janela)?;
+            disparar_render(&janela, &carga);
+            let texto = esperar_resultado(&janela)?;
+            let pagina = traduzir_resultado(&texto)?;
+            if pagina.get("ok").and_then(Value::as_bool) != Some(true) {
+                return Ok(pagina);
+            }
+            let bytes = criar_pdf(&janela)?;
+            let mut pronto = pagina;
+            pronto["ok"] = Value::Bool(true);
+            pronto["pdfBase64"] = Value::String(crate::base64_codificar(&bytes));
+            pronto["bytes"] = serde_json::json!(bytes.len());
+            Ok(pronto)
+        })();
+        fechar(app);
+        resultado
+    }
+}
+
 /// Gera o PDF do material na janela escondida (ver o módulo). Devolve o
 /// objeto do relatório da página acrescido de `pdfBase64`/`bytes` no
 /// sucesso; nos bloqueios fiéis (`MATH`, `OVERFLOW`, `TOO_BIG`) devolve
@@ -1224,11 +1462,21 @@ pub async fn casca_material_gerar_pdf(
             .await
             .map_err(|erro| format!("casca_material_gerar_pdf: a geração foi interrompida: {erro}"))?
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    {
+        /* Mesmo custo do macOS: `gerar` bloqueia em canais enquanto a
+           thread principal atende o `with_webview`. */
+        tauri::async_runtime::spawn_blocking(move || nativo_win::gerar(&app, carga))
+            .await
+            .map_err(|erro| format!("casca_material_gerar_pdf: a geração foi interrompida: {erro}"))?
+    }
+    #[cfg(all(not(target_os = "macos"), not(windows)))]
     {
         let _ = &app;
         let _ = carga;
-        Err("casca_material_gerar_pdf: indisponível nesta plataforma (a geração usa o WKWebView do macOS).".to_string())
+        Err("casca_material_gerar_pdf: a geração de PDF ainda não tem motor silencioso \
+             nesta plataforma (Linux); recebido pedido de geração."
+            .to_string())
     }
 }
 
