@@ -275,17 +275,25 @@ fn dir_da_casca(estado: &tauri::State<'_, crate::EstadoConfig>) -> String {
     estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default()
 }
 
-#[tauri::command]
-pub fn casca_cofre_status(estado: tauri::State<'_, crate::EstadoConfig>) -> CofreStatus {
-    match cofre_existe(&dir_da_casca(&estado)) {
+/// Monta o status a partir da consulta ao cofre. O ramo de erro devolve
+/// readable:false como a fiel (desk/opencode-key-store.cjs:162,166):
+/// readable:true só existe com a chave decifrada em mãos — fingir true
+/// sem chave faz a tela suprimir o prompt de configuração (achado A3).
+fn status_de_existe(resultado: Result<bool, String>) -> CofreStatus {
+    match resultado {
         Ok(true) => CofreStatus {
             saved: true,
             readable: true,
             masked: "••••".to_string(),
         },
         Ok(false) => CofreStatus { saved: false, readable: false, masked: String::new() },
-        Err(_) => CofreStatus { saved: false, readable: true, masked: String::new() },
+        Err(_) => CofreStatus { saved: false, readable: false, masked: String::new() },
     }
+}
+
+#[tauri::command]
+pub fn casca_cofre_status(estado: tauri::State<'_, crate::EstadoConfig>) -> CofreStatus {
+    status_de_existe(cofre_existe(&dir_da_casca(&estado)))
 }
 
 #[tauri::command]
@@ -520,6 +528,19 @@ mod testes_cofre {
         assert_eq!(desfecho(401), "invalid");
         assert_eq!(desfecho(402), "billing");
         assert_eq!(desfecho(500), "unexpected");
+    }
+
+    #[test]
+    fn status_erro_nao_finge_chave_legivel() {
+        let erro = status_de_existe(Err("cofre indisponível nesta plataforma".into()));
+        assert!(
+            !erro.saved && !erro.readable && erro.masked.is_empty(),
+            "erro do cofre não pode parecer chave salva/legível como a fiel nunca produz: {erro:?}"
+        );
+        let salvo = status_de_existe(Ok(true));
+        assert!(salvo.saved && salvo.readable && !salvo.masked.is_empty(), "com chave: {salvo:?}");
+        let vazio = status_de_existe(Ok(false));
+        assert!(!vazio.saved && !vazio.readable && vazio.masked.is_empty(), "sem chave: {vazio:?}");
     }
 
     /// Prova real do FFI do Keychain (B.6, fecha a DECISÃO B.3 nº 14):
