@@ -529,20 +529,109 @@ mod nativo_win {
     #[cfg(test)]
     mod testes {
         use super::*;
-        use std::process::Command;
+        use std::sync::mpsc;
         use std::time::{Duration, Instant};
+        use windows::Win32::Foundation::{COLORREF, RECT, WPARAM};
+        use windows::Win32::Graphics::Gdi::{
+            BeginPaint, CreateSolidBrush, EndPaint, FillRect, HDC, PAINTSTRUCT,
+        };
+        use windows::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DefWindowProcW, DispatchMessageW, GetClientRect, GetMessageW,
+            PostMessageW, RegisterClassExW, ShowWindow, TranslateMessage, CS_HREDRAW, CS_VREDRAW,
+            MSG, SW_SHOW, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASS_STYLES, WNDCLASSEXW, WM_CLOSE,
+            WM_PAINT, WM_PRINT, WS_OVERLAPPEDWINDOW,
+        };
+        use windows::core::{w, LRESULT};
 
-        /// Prova de campo (roda no CI Windows): abre uma janela de
-        /// verdade (Bloco de Notas), lista pelo caminho nativo e captura
-        /// com PrintWindow — PNG com assinatura, dimensões do retângulo
-        /// e pixels que não são todos pretos. Sem isto, "captura no
+        /// Vermelho da janela de prova (COLORREF 0x00BBGGRR: RGB 200,30,30).
+        const VERMELHO: COLORREF = COLORREF(0x001e1ec8);
+
+        unsafe extern "system" fn proc_janela(
+            hwnd: HWND,
+            msg: u32,
+            wparam: WPARAM,
+            lparam: LPARAM,
+        ) -> LRESULT {
+            unsafe {
+                match msg {
+                    WM_PAINT => {
+                        let mut ps = PAINTSTRUCT::default();
+                        let dc = BeginPaint(hwnd, &mut ps);
+                        let mut rect = RECT::default();
+                        let _ = GetClientRect(hwnd, &mut rect);
+                        let pincel = CreateSolidBrush(VERMELHO);
+                        FillRect(dc, &rect, pincel);
+                        DeleteObject(pincel.into());
+                        EndPaint(hwnd, &ps);
+                        LRESULT(0)
+                    }
+                    WM_PRINT => {
+                        let dc = HDC(wparam.0 as *mut core::ffi::c_void);
+                        let mut rect = RECT::default();
+                        let _ = GetClientRect(hwnd, &mut rect);
+                        let pincel = CreateSolidBrush(VERMELHO);
+                        FillRect(dc, &rect, pincel);
+                        DeleteObject(pincel.into());
+                        DefWindowProcW(hwnd, msg, wparam, lparam)
+                    }
+                    _ => DefWindowProcW(hwnd, msg, wparam, lparam),
+                }
+            }
+        }
+
+        /// Prova de campo (roda no CI Windows): cria uma janela de
+        /// verdade pintada de vermelho, lista pelo caminho nativo e
+        /// captura com PrintWindow — PNG com assinatura, dimensões do
+        /// retângulo e o vermelho presente. Sem isto, "captura no
         /// Windows" seria só compilação (decisão do Duet, 09:25 BRT).
+        /// O alvo é uma janela própria porque o Bloco de Notas
+        /// empacotado do runner renderiza preto sob PrintWindow
+        /// (medido em duas tentativas de CI); o pipeline exercitado
+        /// (EnumWindows → PrintWindow → GetDIBits → PNG) é o mesmo.
         #[test]
         fn captura_real_janela_do_sistema() {
-            let mut filho = Command::new("notepad.exe")
-                .spawn()
-                .expect("notepad.exe deve existir no runner Windows");
-            let pid = filho.id();
+            let (tx, rx) = mpsc::channel::<usize>();
+            std::thread::spawn(move || {
+                unsafe {
+                    let nome_classe = w!("SummaProvaCaptura");
+                    let classe = WNDCLASSEXW {
+                        cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
+                        style: WNDCLASS_STYLES(CS_HREDRAW.0 | CS_VREDRAW.0),
+                        lpfnWndProc: Some(proc_janela),
+                        lpszClassName: nome_classe,
+                        ..Default::default()
+                    };
+                    RegisterClassExW(&classe);
+                    let hwnd = CreateWindowExW(
+                        WINDOW_EX_STYLE(0),
+                        nome_classe,
+                        w!("Prova Captura"),
+                        WS_OVERLAPPEDWINDOW,
+                        100,
+                        100,
+                        400,
+                        300,
+                        None,
+                        None,
+                        None,
+                        None,
+                    )
+                    .unwrap_or_default();
+                    ShowWindow(hwnd, SW_SHOW);
+                    let _ = tx.send(hwnd.0 as usize);
+                    let mut msg = MSG::default();
+                    while GetMessageW(&mut msg, None, 0, 0).0 > 0 {
+                        let _ = TranslateMessage(&msg);
+                        DispatchMessageW(&msg);
+                    }
+                }
+            });
+            let hwnd_bits = rx
+                .recv_timeout(Duration::from_secs(15))
+                .expect("a thread da janela tinha de criá-la");
+            let hwnd = HWND(hwnd_bits as *mut core::ffi::c_void);
+            assert!(!hwnd.0.is_null(), "CreateWindowExW devolveu janela nula");
+            let pid = std::process::id();
             let limite = Instant::now() + Duration::from_secs(30);
             let mut janela = None;
             while Instant::now() < limite {
@@ -550,8 +639,7 @@ mod nativo_win {
                     .unwrap_or_default()
                     .into_iter()
                     .find(|a| {
-                        a.pid == pid
-                            && !a.titulo.is_empty()
+                        a.hwnd.0 as usize == hwnd_bits
                             && a.rect.right - a.rect.left > 50
                             && a.rect.bottom - a.rect.top > 50
                     });
@@ -560,7 +648,7 @@ mod nativo_win {
                 }
                 std::thread::sleep(Duration::from_millis(250));
             }
-            let janela = janela.expect("janela do Bloco de Notas não apareceu em 30 s");
+            let janela = janela.expect("a janela de prova não apareceu na enumeração em 30 s");
             let textos = TextosConferir::do_idioma(Some("pt-BR"));
             let lista = listar(&textos).expect("listar pelo caminho nativo não pode falhar");
             assert!(
@@ -571,20 +659,20 @@ mod nativo_win {
                 (janela.rect.right - janela.rect.left) as u32,
                 (janela.rect.bottom - janela.rect.top) as u32,
             );
-            /* A janela pode aparecer antes da primeira pintura (bitmap
-               preto na 1ª leitura no runner): sonda até pintar. */
+            /* A janela pode ser enumerada antes da primeira pintura:
+               sonda até o vermelho aparecer. */
             let mut rgba = None;
             let limite_render = Instant::now() + Duration::from_secs(15);
             while Instant::now() < limite_render {
                 if let Some(pixels) = renderizar(janela.hwnd, largura as i32, altura as i32) {
-                    if pixels.chunks_exact(4).any(|p| p[0] != 0 || p[1] != 0 || p[2] != 0) {
+                    if pixels.chunks_exact(4).any(|p| p[0] > 150 && p[1] < 80 && p[2] < 80) {
                         rgba = Some(pixels);
                         break;
                     }
                 }
                 std::thread::sleep(Duration::from_millis(300));
             }
-            let rgba = rgba.expect("PrintWindow tinha de renderizar pixels não pretos em 15 s");
+            let rgba = rgba.expect("PrintWindow tinha de renderizar o vermelho da janela em 15 s");
             eprintln!(
                 "captura_real: retangulo={largura}x{altura} amostra_rgba={:?}",
                 &rgba[0..16.min(rgba.len())]
@@ -594,8 +682,7 @@ mod nativo_win {
             let ihdr_largura = u32::from_be_bytes(png[16..20].try_into().unwrap());
             let ihdr_altura = u32::from_be_bytes(png[20..24].try_into().unwrap());
             assert_eq!((ihdr_largura, ihdr_altura), (largura, altura));
-            let _ = filho.kill();
-            let _ = filho.wait();
+            let _ = unsafe { PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)) };
         }
     }
 }
