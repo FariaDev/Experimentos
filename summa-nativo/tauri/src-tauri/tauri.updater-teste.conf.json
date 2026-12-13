@@ -5,7 +5,7 @@
       "endpoints": [
         "http://127.0.0.1:18765/summa-nativo-teste/latest.json"
       ],
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDY5OUFBRjhCM0FCQkZCQkIKUldTNys3czZpNithYWVxQy9vbk01YWhJbHFUQzZmOVdpaUxqT0pTS2ZMeTdyWk5PQ3dIdUM3R0oK"
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDA4QTRERUNDNkYzNUI1MzIKUldReXRUVnZ6TjZrQ0JHQlo0cDZGMVIrZHFtLzhKTmpCdzU2QmZ3dHFlKzgvdjQzcVdnZVgwWTIK"
     }
   },
   "bundle": {

@@ -3283,3 +3283,32 @@ seguinte. Disco interno 26.266.612 KiB, quase no piso de
   `150949413057`, windows `150949413300`, macos
   `150949413386`), `ALL PROOFS CHECK` conferido 1× por job
   no log. D23 FECHADO (merge `379125e`).
+MARCO: merge GeoGebra pixels `cd126aa` (pré-merge 2
+`c2cee2b` sobre `4bff948`; merge limpo, 49 arquivos, 43 PNGs
+byte-idênticos, nenhuma caixa tocada, `casca.html` intacto).
+Julgamento da orquestradora sobre o veredito "diferença de
+motor aceitável": ACEITO, com os números da fatia — piso
+constante de 26.858 px fora do painel (1,621%, idêntico em
+todos os pares) + 29.956 px de painel com fileira alinhada
+(total 3,430%), fiel×fiel 0,956% só no painel, porte×porte
+0,000%, zero pixel forte em fundo: assinatura de
+rasterização de motor (bordas de glifo), mesmas caixas e
+quebras; a Nota pixels segue como marca do orquestrador,
+sem virar caixa. Suíte local completa verde: npm test
+677/677, fidelidade 673, check 281, parity ok, proof ALL
+PROOFS CHECK, tear 200/200; cargo real exit 0 (268 passed,
+1 ignored); bundle assinado exit 0; test:janela 10/10
+COMPLETA sobre snapshot da `.app` no HD externo, MD5
+`596d5fc…` conferido antes/depois inalterado.
+test:atualizador: na primeira corrida falhou porque a
+limpeza de disco desta orquestradora (abaixo: df
+26.106.784 KiB, abaixo do piso de 26.214.400 KiB; limpeza
+leve dos caches nossos + `tmutil thinlocalsnapshots / 100 4`
+→ 26.540.368 KiB) apagou por engano a fixture em
+`atualizador-teste-work`/`-chaves`. Restaurada pelo
+procedimento do RESULTADO-ATUALIZADOR §6: novo par de
+chaves de teste, pubkey atualizada em
+`tauri.updater-teste.conf.json` (commit junto), builds
+0.1.0/0.1.1 refeitos e preservados; atualizador 3/3 PASS.
+Contagem mecânica: 45 [x] / 9 [~] / 0 [ ]. CI deste push
+no commit seguinte.
