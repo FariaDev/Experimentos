@@ -3943,3 +3943,19 @@ no commit seguinte.
   45 [x] / 10 [~] / 0 [ ]. CI run 49170195123 success ×3 no
   head `79eb9c4` (windows 151258948494, macos 151258948841,
   linux 151258948904), ALL PROOFS CHECK 1×/job.
+- MARCO par 1100 FECHADO (13/12): merge `a94b167` + adendo
+  PARIDADE `18bb664`. Scripts por largura
+  (`SUMMA153_LARGURA` na fiel, frações de tema 1100/1200 no
+  porte) + par virgem 1100×700 nos dois temas
+  (`par-setup1100-{claro,escuro}.png`): mesmo viewport dos dois
+  lados (1100×668 @2x), os dois empilham igual, diff de
+  conteúdo 0,14% nos dois temas — diagnóstico (b) confirmado,
+  sem correção de produto (números em
+  `RESULTADO-B11-PAR1100-SETUP.md`). Suíte do merge: npm
+  688/688, fidelidade 673, check 286, parity 3, proof ok, tear
+  200/200, cargo 275 passed/1 ignored, build assinado,
+  test:janela 10/10 (MD5 igual), test:atualizador 3/3;
+  paridade 45 [x] / 10 [~] / 0 [ ]. CI run 49171889299
+  success ×3 no head `18bb664` (linux 151264360318, windows
+  151264360667, macos 151264360671), ALL PROOFS CHECK 1×/job.
+  Fila de rebuild esgotada; próximo: F6.
