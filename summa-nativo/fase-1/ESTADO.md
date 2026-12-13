@@ -2721,3 +2721,63 @@ ggbPronto=true); test:atualizador exit 0. Contagem mecânica:
   terminal SUCCESS nos 3 jobs (Linux/macOS/Windows),
   `ALL PROOFS CHECK` ×3 conferido nos logs por job. Merge
   GGB-04 fechado por completo.
+- Pré-merge P2-fixes fechou em `3259239` sobre `558a391` (merge
+  `c2c5471` limpo, sem conflitos; npm 592/592, fidelidade 673,
+  check 251, parity ok, proof ALL PROOFS CHECK; D1–D5 herdadas
+  verbatim para julgamento no merge).
+- Pré-merge Ambitus fechou em `4eb34f0` sobre `558a391` (merge
+  `0eeb7f6` limpo; npm 607/607, fidelidade 673, check 260,
+  parity ok, proof ALL PROOFS CHECK; `lib.rs` união conferida).
+- Merge GGB-03 entries: `dccd53c` nesta árvore (via pré-merge
+  `7cdfc3f`); parte npm verde (592/592, fidelidade 673, check
+  251, parity ok, proof ALL PROOFS CHECK, tear 200/200); cargo
+  REAL pela trava exit 0 (208 passed, 1 ignored; log
+  `/tmp/ggb03-merge-cargo.log`).
+- Fatia de isolamento do harness fechou em `344d6f9` sobre
+  `558a391`: `aguardarProcessoMorto` (kill(pid,0) até ESRCH,
+  portão pré-lançamento de 10 s), `matar()` com escalonamento
+  sondado e `aguardarMesaPintada` (região `livre` com desvio > 3
+  antes da foto definitiva nos casos casca). Prova: DUAS corridas
+  completas `test:janela` 10/10 seguidas sobre o snapshot
+  (74,2 s e 53,8 s); check 251. Mescla logo após o GGB-03, antes
+  dos Menus, por ser infraestrutura do harness.
+- Pré-merge Editor P1 fechou em `9c5e7af` sobre `dccd53c`
+  (merge `10a51c1`; npm 605/605 — `casca-b11-r1-resume` verde
+  na suíte cheia e isolado 4/4, diff vazio vs base — fidelidade
+  673, check 253, parity ok, proof ALL PROOFS CHECK).
+- Pré-merge D29 fechou em `4b0ae1a` sobre `dccd53c` (merge
+  `0bcb1ed` + RESULTADO commitado na continuação; npm 610/610,
+  fidelidade 673, check 253, parity ok, proof ALL PROOFS CHECK;
+  conflito só no `casca.html` gerado).
+- Pré-merge R3 fechou em `a8ebb7b` sobre `dccd53c` (merge
+  `4484b97`; npm 595/595, fidelidade 673, check 254, parity ok,
+  proof ALL PROOFS CHECK; 20 PNGs de `capturas-prova-b11r3par/`
+  blob-idênticos a `8f59fc7`; conflito só no `casca.html` gerado).
+- Pré-merge Capturas-editor fechou em `144fc97` sobre `dccd53c`
+  (merge `2b48b6b`; npm 592/592, fidelidade 673, check 253,
+  parity ok, proof ALL PROOFS CHECK; conflito só no
+  `casca.html` gerado; notas editor P1/P2 ressuscitadas a
+  deduplicar no merge final).
+- Pré-merge Capturas-porte fechou em `09f5201` sobre `dccd53c`
+  (merge `ae7b046` + RESULTADO; npm 592/592, fidelidade 673,
+  check 252, parity ok, proof ALL PROOFS CHECK; conflito só no
+  `casca.html` gerado, `--ours` + regeneração, 2 passagens).
+- Pré-merge Biblioteca lançado como subagente sobre `dccd53c`
+  (worktree `biblioteca-pre` no HD, df interno 26.557.216 KiB
+  antes do lançamento, npm verde, sem cargo).
+MARCO: merge GGB-03 `dccd53c` — npm test 592/592, fidelidade
+673, check 251, parity ok (3 verificadores), proof ALL PROOFS
+CHECK, tear 200/200; cargo real exit 0 (208 passed, 1 ignored;
+log `/tmp/ggb03-merge-cargo.log`); bundle assinado exit 0
+(`.app` + `.dmg`, notarização pulada sem APPLE_ID/
+APPLE_PASSWORD/APPLE_TEAM_ID; log `/tmp/ggb03-merge-bundle.log`);
+test:janela completa 9/10 sobre snapshot MD5
+`b4d47abf0e1ab134e21d2c167dcd6eec` conferido antes/depois
+inalterado — `casca-curso` media 22/desvio 0, a assinatura do
+flake [~] janela-interferencia-entre-casos já registrado com
+dono (sequência completa fotografou mesa vazia/tema escuro);
+casca-livre+casca-curso verdes 2/2 isolados via SUMMA_TESTE_SO
+no mesmo snapshot (media 254/desvio 12 no casca-curso); sem
+loop de rerun da sequência completa. test:atualizador exit 0
+(3/3 PASS). Contagem mecânica: 45 [x] / 9 [~] / 0 [ ]. CI
+deste push no commit seguinte.
