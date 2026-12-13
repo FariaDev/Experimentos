@@ -1673,7 +1673,15 @@ são trabalho da B.11:
     `tauri/RESULTADO-B11-MEDIABOX-N37.md`). Merge do orquestrador
     (2026-12-12): prova pareada verde dos dois lados (MediaBox A4 e
     4 páginas, mesma matéria sintética) sobre a implementação D2/D3
-    já aceita; sub-item vira `[x]`.
+    já aceita; sub-item vira `[x]`. Adendo F6 (13/12): par
+    visual do menu da sessão livre aberto dos dois lados nos
+    dois temas, em estados iguais (material semeado aberto,
+    tutor ligado) — `Montar PDF` / `Adicionar à matéria…` /
+    `Criar matéria` nos dois lados
+    (`capturas/par-f6-material-menu-{claro,escuro}.png`,
+    `RESULTADO-B11-F6-MATERIAL-MENU.md`); `[x]` mantido com o
+    par (o D2D3 original provou por sonda+arquivo, sem menu
+    aberto).
     Linux (Rust A4): quatro saves de campo (Livre e matéria,
     claro e escuro) sem janela de impressão visível. Na mesma
     semente sintética, WebKitGTK e Electron fizeram 4 folhas A4
