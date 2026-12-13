@@ -2907,3 +2907,12 @@ runtime sem prova) e nº 36 (Alt Win/Linux não executado)
 herdadas com donos no RESULTADO do pré-merge. Contagem
 mecânica: 45 [x] / 9 [~] / 0 [ ]. CI deste push no commit
 seguinte.
+- CI `49053252688` (head `d1f8f4b`, push
+  `a39745b..d1f8f4b`): success ×3 (linux/windows/macos),
+  `ALL PROOFS CHECK` conferido 1× por job no log. Menus P2
+  FECHADO. Julgamento do próximo merge (Ambitus): o item
+  `[~] Capturar a janela do Xournal++ e conferir` SEGUE `[~]`
+  — a leitura de tinta contra OpenCode real não foi provada
+  em campo em nenhuma camada (ponte/GUI/reprep2 só com
+  produtor fake/sintético e sessão do tutor embutido); dono:
+  verificação com OpenCode real.
