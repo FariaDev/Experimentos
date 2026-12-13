@@ -5342,6 +5342,102 @@ async function sondarProvaHistPar() {
   }
 }
 
+/* B.11 par visual R3 (backup/share): sonda que clica os botões REAIS do
+   painel de backup byte-fiel (#mesa-backup-panel), na ordem dos fluxos
+   visíveis que a R3 portou — painel, criar backup, listar versões,
+   verificar, prévia de restauração, aplicar (confirmação nativa no
+   meio), compartilhar, exportar matéria, importar com prévia e
+   confirmar. Cada etapa é confirmada no DOM (região viva do painel),
+   registrada como `etapa <nome> pronta` e seguida de pausa de 10 s
+   para o roteiro externo fotografar a janela antes do próximo clique;
+   nos dois momentos em que um diálogo NATIVO do sistema bloqueia o
+   fluxo (confirmação de restaurar e pickers de importar), registra
+   `confirmando restaurar` / `importar-clicando` ANTES do clique para o
+   roteiro externo dirigir o diálogo. Guarda dura: sem a matéria
+   sintética visível, não clica nada. Só roda com
+   SUMMA_NATIVO_LADO_PROVA=backuppar; em produção, nada. */
+async function sondarProvaBackupPar() {
+  registrarReal('sondaBackupPar', 'início');
+  try {
+    await esperarSonda(() => (document.body?.innerText || '').includes('Estudo (B.1)'), 45000);
+    const materiaVisivel = (document.body?.innerText || '').includes('Estudo (B.1)');
+    registrarReal('sondaBackupPar', `guarda sintetica visivel=${materiaVisivel ? 'sim' : 'NÃO'}`);
+    if (!materiaVisivel) return;
+    const dormirSonda = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms));
+    const PAUSA_ETAPA_MS = 10000;
+    const dialogo = () => document.querySelector('#mesa-backup-panel');
+    const textoVivo = () => [...document.querySelectorAll('[data-bkp-live]')]
+      .map((el) => el.textContent || '').join(' ');
+    /**
+     * @param {string} nome @param {() => unknown} condicao
+     * @param {number} [limiteMs]
+     */
+    const etapa = async (nome, condicao, limiteMs = 90000) => {
+      const ok = await esperarSonda(condicao, limiteMs);
+      registrarReal('sondaBackupPar', `etapa ${nome} pronta ok=${ok ? 'sim' : 'NÃO'} vivo=${JSON.stringify(textoVivo().trim().slice(0, 120))}`);
+      if (!ok) throw new Error(`etapa ${nome} não confirmou no DOM`);
+      await dormirSonda(PAUSA_ETAPA_MS);
+    };
+    /**
+     * @param {string} seletor @param {string} rotulo
+     * @returns {Promise<boolean>}
+     */
+    const clicar = async (seletor, rotulo) => {
+      const achou = await esperarSonda(() => document.querySelector(seletor), 30000);
+      const alvo = document.querySelector(seletor);
+      if (!achou || !alvo) {
+        registrarReal('sondaBackupPar', `erro: alvo ausente ${rotulo} (${seletor})`);
+        return false;
+      }
+      alvo.click();
+      registrarReal('sondaBackupPar', `clicou ${rotulo}`);
+      return true;
+    };
+    /* Abre o painel pelo caminho público: menu Estudar → Backup. */
+    if (!await clicar('#study-menu .nav-trigger', 'menu Estudar')) return;
+    const itemBackup = await esperarSonda(() => [...document.querySelectorAll('#study-menu .nav-pop button')]
+      .find((b) => (b.textContent || '').trim() === 'Backup'), 15000)
+      ? [...document.querySelectorAll('#study-menu .nav-pop button')].find((b) => (b.textContent || '').trim() === 'Backup') : null;
+    if (!itemBackup) { registrarReal('sondaBackupPar', 'erro: item Backup do menu Estudar ausente'); return; }
+    itemBackup.click();
+    registrarReal('sondaBackupPar', 'clicou item Backup do menu Estudar');
+    await etapa('painel', () => dialogo()?.open === true
+      && String((/** @type {HTMLInputElement | null} */ (document.querySelector('#mesa-bkp-dest')))?.value || '').length > 0);
+    if (!await clicar('[data-bkp-act="rodar"]', 'Criar backup agora')) return;
+    await etapa('criado', () => textoVivo().includes('Backup concluído'));
+    if (!await clicar('[data-bkp-nav="restaurar"]', 'nav Restaurar')) return;
+    await etapa('restaurar', () => document.querySelector('[data-bkp-act="verificar"]') !== null);
+    if (!await clicar('[data-bkp-act="verificar"]', 'Verificar versão')) return;
+    await etapa('verificado', () => textoVivo().includes('Versão íntegra'));
+    if (!await clicar('[data-bkp-act="previa"]', 'Prévia da restauração')) return;
+    await etapa('previa', () => {
+      const caixa = document.querySelector('[data-bkp-preview]');
+      return caixa !== null && !caixa.classList.contains('mesa-bkp-hidden')
+        && document.querySelector('[data-bkp-act="aplicar"]') !== null;
+    });
+    /* O clique em aplicar abre a confirmação NATIVA (casca_confirmar),
+       que bloqueia até o roteiro externo clicar nela. */
+    registrarReal('sondaBackupPar', 'confirmando restaurar (diálogo nativo a seguir)');
+    if (!await clicar('[data-bkp-act="aplicar"]', 'Restaurar agora')) return;
+    await etapa('aplicado', () => textoVivo().includes('Restaurado:'), 180000);
+    if (!await clicar('[data-bkp-nav="compartilhar"]', 'nav Compartilhar')) return;
+    await etapa('compartilhar', () => document.querySelector('#mesa-bkp-share-dest') !== null);
+    if (!await clicar('[data-bkp-act="exportar"]', 'Exportar matéria')) return;
+    await etapa('exportado', () => textoVivo().includes('Arquivo pronto:'));
+    /* Importar abre dois pickers NATIVOS (arquivo .mesa-materia, depois
+       pasta de destino); o roteiro externo os dirige por gestos. */
+    registrarReal('sondaBackupPar', 'importar-clicando (pickers nativos a seguir)');
+    if (!await clicar('[data-bkp-act="importar"]', 'Importar matéria')) return;
+    await etapa('importar-previa', () => textoVivo().includes('Prévia pronta')
+      && document.querySelector('[data-bkp-import]:not([hidden])') !== null, 180000);
+    if (!await clicar('[data-bkp-act="importar-confirmar"]', 'Importar matéria (confirmação)')) return;
+    await etapa('importado', () => /Importad[ao] em/.test(textoVivo()), 180000);
+    registrarReal('sondaBackupPar', 'fim');
+  } catch (erroBackup) {
+    registrarReal('sondaBackupPar', `erro: ${erroBackup instanceof Error ? erroBackup.message : String(erroBackup)}`);
+  }
+}
+
 void (async () => {
   try {
     /* A env da sonda vale para o processo inteiro: na janela solta
@@ -5368,6 +5464,7 @@ void (async () => {
     else if (modo === 'notapar') await sondarProvaNotaPar(false);
     else if (modo === 'openimagepar') await sondarProvaOpenImagePar();
     else if (modo === 'attachpar' || modo === 'attachparimg') await sondarProvaAttachPar(modo);
+    else if (modo === 'backuppar') await sondarProvaBackupPar();
     else if (modo === 'd2d3') await sondarProvaD2D3();
     else if (modo) await sondarProvaLateral(modo);
   } catch { /* sem a costura: nada */ }
