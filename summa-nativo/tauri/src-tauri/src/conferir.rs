@@ -531,7 +531,7 @@ mod nativo_win {
         use super::*;
         use std::sync::mpsc;
         use std::time::{Duration, Instant};
-        use windows::Win32::Foundation::{COLORREF, RECT, WPARAM};
+        use windows::Win32::Foundation::{COLORREF, LRESULT, RECT, WPARAM};
         use windows::Win32::Graphics::Gdi::{
             BeginPaint, CreateSolidBrush, EndPaint, FillRect, HDC, PAINTSTRUCT,
         };
@@ -541,7 +541,7 @@ mod nativo_win {
             MSG, SW_SHOW, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASS_STYLES, WNDCLASSEXW, WM_CLOSE,
             WM_PAINT, WM_PRINT, WS_OVERLAPPEDWINDOW,
         };
-        use windows::core::{w, LRESULT};
+        use windows::core::w;
 
         /// Vermelho da janela de prova (COLORREF 0x00BBGGRR: RGB 200,30,30).
         const VERMELHO: COLORREF = COLORREF(0x001e1ec8);
