@@ -3685,3 +3685,9 @@ no commit seguinte.
   bundle alinhado ao piso do Duet (24.414.063 KiB = 25 GB
   decimais; o valor antigo 26.214.400 era 25 GiB). Detalhe em
   `tauri/RESULTADO-B11-F3-B7-TAMANHO.md`.
+- CI `49124154838` (head `2d3108c`): success ×3 — macos
+  `151111975894`, windows `151111976116`, linux `151111976270` —
+  `ALL PROOFS CHECK` conferido 1× por job no log. F3 FECHADO
+  (fatia `a85d5f2`, merge `7e4d3e0`) e GeoGebra aceite FECHADO
+  (docs `ba29469`): o flip PB offline `[x]` entra neste mesmo
+  head verde; commit deste registro vai no push seguinte.
