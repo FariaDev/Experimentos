@@ -2860,6 +2860,10 @@ deste push no commit seguinte.
   mantém o handler vivo por refcount COM até completar); o
   erro de abertura do stream vira envio pelo canal. O bloco
   Windows só compila no CI Windows — a prova é o próximo CI.
+  Terceira correção commitada em `297c285` (cargo local exit 0,
+  208 passed) e pushada: `4d73e12..297c285`. CI `49050639859`
+  success ×3 (windows/linux/macos), `ALL PROOFS CHECK`
+  conferido 1× por job no log. GGB-03 FECHADO.
 - Pré-merge GeoGebra pixels fechou em `6222491` sobre
   `124b351` (merge `1ddf355`; npm 592/592, fidelidade 673,
   check 251, parity ok, proof ALL PROOFS CHECK; PARIDADE em
