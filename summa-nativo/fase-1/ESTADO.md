@@ -3417,3 +3417,20 @@ no commit seguinte.
   success ×3 (linux `150970692173`, windows `150970692421`,
   macos `150970692432`), `ALL PROOFS CHECK` 1× por job. Rust A3
   FECHADO (fatia `1ac7ed3`, merge `d191f3d`).
+- Fatia Rust A1 (Conferir só no macOS, honesto) em worktree própria
+  `rust-a1-conferir` (branch `t3/rust-a1-conferir`, tip `d9c47ce`),
+  mesclada em `6c13acf`: `capturar_disponivel()` = `cfg!(macos)` (menu
+  e atalho somem juntos fora do Mac); `ERRO_PLATAFORMA`/`_EN` sem
+  prometer Windows (divergência deliberada comentada; locales fiéis
+  intocados, fidelidade 673). Captura Windows (helper GDI como
+  `capture-win.cjs`) fica fatia futura dentro do `[~]` Conferir já
+  existente — sem flip de caixa. Suíte local completa do merge
+  verde: npm 683/683, fidelidade 673, check 283, parity ok, proof
+  ALL PROOFS CHECK, tear 200/200; cargo 270 passed/1 ignored;
+  bundle exit 0; test:janela 10/10 sobre snapshot no HD externo,
+  MD5 `41173a20…` igual antes/depois; test:atualizador 3/3.
+  Contagem inalterada: 45 [x]/9 [~]/0 [ ].
+- CI `49080709552` (head `6c13acf`): success ×3 (macos
+  `150974862923`, linux `150974863080`, windows `150974863101`),
+  `ALL PROOFS CHECK` 1× por job no log. Rust A1 FECHADO (fatia
+  `d9c47ce`, merge `6c13acf`).
