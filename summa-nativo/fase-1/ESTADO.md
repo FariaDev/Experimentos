@@ -3901,3 +3901,12 @@ no commit seguinte.
   só a máscara. Prova no cofre Windows segue pendente, com teste
   real opt-in e dono registrados na PARIDADE. Suíte local e limites
   em `tauri/RESULTADO-B11-RUST-A3-KEYRING.md`.
+- Adendo ao MARCO disco (13/12): medido no destino, os 217
+  subdirs `iso-*` ocupam 51.333.848 KiB no HD (eram clones
+  APFS no disco interno — o `du` de lá lia ≈291.848 KiB por
+  extents compartilhados; a cópia para o HD materializou os
+  dados). Os demais itens conferem com a medida da origem
+  (playwright 600.036, gh 337.756, electron 236.296;
+  summa-nativo-tauri 67.992 no destino). HD livre segue com
+  300.184.244 KiB; a cópia é recriável e pode sair da pasta
+  `recuperado-2026-12-13` quando o piso voltar.
