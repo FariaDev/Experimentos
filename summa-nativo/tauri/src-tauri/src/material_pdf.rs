@@ -1,11 +1,9 @@
 //! Geração do PDF do material da aba Livre (B.11 D2): a janela Electron
 //! oculta do fiel imprimia com `printToPDF` (`desk/material-pdf.cjs`);
 //! aqui uma janela escondida do porte carrega a página de impressão fiel
-//! (`material-print.html`, que usa o mesmo `template.mjs` do renderer) e o
-//! página alta paginada por recorte (`re W n`) do stream único nos cortes
-//! do documento. No Windows o mesmo fluxo imprime pelo `PrintToPdf` do
-//! WebView2 (que pagina pelo `@page`); no Linux o comando ainda recusa
-//! com nome claro (sem motor de PDF silencioso ligado).
+//! (`material-print.html`, que usa o mesmo `template.mjs` do renderer).
+//! No macOS a página alta é paginada por recorte (`re W n`) do stream
+//! único; no Windows o WebView2 e no Linux o WebKitGTK imprimem a PDF.
 
 use serde_json::Value;
 use std::time::Duration;
@@ -1186,14 +1184,8 @@ mod nativo {
 #[cfg(target_os = "macos")]
 pub use nativo::gerar;
 
-/// O mesmo fluxo no Windows (achado Rust A4 da revisão): os textos vêm
-/// do `eval_with_callback` do Tauri e o PDF sai do `PrintToPdf` do
-/// WebView2 (`ICoreWebView2_7`), que pagina pelo `@page` da página de
-/// impressão — A4 e margens 18/16/20 mm explícitos nos ajustes, como o
-/// `printToPDF` fiel (`preferCSSPageSize` com as margens do `@page`).
-/// O PDF vai a arquivo temporário, é lido e apagado aqui dentro.
-#[cfg(windows)]
-mod nativo_win {
+#[cfg(any(windows, target_os = "linux"))]
+mod nativo_impresso {
     use super::*;
     use std::sync::mpsc;
     use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
@@ -1278,6 +1270,7 @@ mod nativo_win {
 
     /// O PDF do documento via `PrintToPdf` a arquivo temporário (lido e
     /// apagado ao fim, sucesso ou erro).
+    #[cfg(windows)]
     fn criar_pdf(janela: &tauri::WebviewWindow) -> Result<Vec<u8>, String> {
         use webview2_com::{Microsoft::Web::WebView2::Win32::*, *};
         use windows::core::{HSTRING, Interface as _};
@@ -1376,14 +1369,100 @@ mod nativo_win {
         Ok(bytes)
     }
 
+    #[cfg(target_os = "linux")]
+    fn criar_pdf(janela: &tauri::WebviewWindow) -> Result<Vec<u8>, String> {
+        use std::sync::Arc;
+        use webkit2gtk::glib;
+
+        let pasta = Arc::new(tempfile::Builder::new().prefix("summa-material-").tempdir()
+            .map_err(|erro| format!("casca_material_gerar_pdf: não abriu a pasta temporária ({erro})."))?);
+        let caminho = pasta.path().join("material.pdf");
+        let uri = glib::filename_to_uri(&caminho, None)
+            .map_err(|erro| format!("casca_material_gerar_pdf: não abriu a URI do PDF ({erro})."))?;
+        let (tx, rx) = mpsc::channel();
+        janela.with_webview(move |pv| imprimir_linux(&pv.inner(), uri.as_str(), pasta, tx))
+            .map_err(|erro| format!("casca_material_gerar_pdf: a janela de impressão não atendeu ({erro})."))?;
+        let _pasta = rx.recv_timeout(ESPERA_PDF).map_err(|_| {
+            "casca_material_gerar_pdf: o WebKitGTK não devolveu o PDF a tempo.".to_string()
+        })??;
+        let bytes = ler_pdf_linux(&caminho)?;
+        eprintln!("[casca-material-pdf] bytes={}", bytes.len());
+        Ok(bytes)
+    }
+
+    #[cfg(target_os = "linux")]
+    fn imprimir_linux(
+        webview: &webkit2gtk::WebView,
+        uri: &str,
+        pasta: std::sync::Arc<tempfile::TempDir>,
+        tx: mpsc::Sender<Result<std::sync::Arc<tempfile::TempDir>, String>>,
+    ) {
+        use std::{cell::RefCell, rc::Rc};
+        use webkit2gtk::{glib, PrintOperation, PrintOperationExt};
+
+        let ajustes = gtk::PrintSettings::new();
+        ajustes.set_printer(glib::dgettext(Some("gtk30"), "Print to File").as_str());
+        ajustes.set(gtk::PRINT_SETTINGS_OUTPUT_URI, Some(uri));
+        ajustes.set(gtk::PRINT_SETTINGS_OUTPUT_FILE_FORMAT, Some("pdf"));
+
+        let folha = gtk::PageSetup::new();
+        folha.set_paper_size(&gtk::PaperSize::new(Some(gtk::PAPER_NAME_A4)));
+        folha.set_top_margin(18.0, gtk::Unit::Mm);
+        folha.set_bottom_margin(20.0, gtk::Unit::Mm);
+        folha.set_left_margin(16.0, gtk::Unit::Mm);
+        folha.set_right_margin(16.0, gtk::Unit::Mm);
+
+        let operacao = PrintOperation::new(webview);
+        operacao.set_print_settings(&ajustes);
+        operacao.set_page_setup(&folha);
+        let erro = Rc::new(RefCell::new(None));
+        let erro_da_impressao = Rc::clone(&erro);
+        operacao.connect_failed(move |_, causa| {
+            erro_da_impressao.replace(Some(format!(
+                "casca_material_gerar_pdf: o WebKitGTK recusou gerar o PDF ({causa})."
+            )));
+        });
+        // O WebKitGTK emite finished mesmo após failed.
+        operacao.connect_finished(move |_| {
+            let _ = tx.send(erro.take().map_or_else(|| Ok(pasta.clone()), Err));
+        });
+        operacao.print();
+    }
+
+    #[cfg(target_os = "linux")]
+    fn ler_pdf_linux(caminho: &std::path::Path) -> Result<Vec<u8>, String> {
+        let bytes = std::fs::read(caminho).map_err(|erro| {
+            format!("casca_material_gerar_pdf: o PDF temporário não foi lido ({erro}).")
+        })?;
+        if !bytes.starts_with(b"%PDF-") {
+            return Err(format!(
+                "casca_material_gerar_pdf: recebido PDF de {} bytes sem a assinatura %PDF-; \
+                 esperado um PDF válido do WebKitGTK.",
+                bytes.len()
+            ));
+        }
+        Ok(bytes)
+    }
+
+    #[cfg(all(test, target_os = "linux"))]
+    #[test]
+    fn pdf_linux_exige_a_assinatura_do_arquivo() {
+        let pasta = tempfile::tempdir().unwrap();
+        let caminho = pasta.path().join("material.pdf");
+        assert!(ler_pdf_linux(&caminho).unwrap_err().contains("não foi lido"));
+        std::fs::write(&caminho, b"").unwrap();
+        assert!(ler_pdf_linux(&caminho).unwrap_err().contains("sem a assinatura %PDF-"));
+        std::fs::write(&caminho, b"%PDF-1.4\n").unwrap();
+        assert_eq!(ler_pdf_linux(&caminho).unwrap(), b"%PDF-1.4\n");
+    }
+
     fn fechar(app: &AppHandle) {
         if let Some(janela) = app.get_webview_window(ROTULO_JANELA) {
             let _ = janela.close();
         }
     }
 
-    /// O fluxo completo no Windows: janela escondida -> página pronta ->
-    /// render -> `PrintToPdf` (ou o bloqueio que a página reportou).
+    /// Janela escondida -> página pronta -> render -> PDF silencioso.
     pub fn gerar(app: &AppHandle, carga: Value) -> Result<Value, String> {
         if app.get_webview_window(ROTULO_JANELA).is_some() {
             return Err(
@@ -1465,20 +1544,20 @@ pub async fn casca_material_gerar_pdf(
             .await
             .map_err(|erro| format!("casca_material_gerar_pdf: a geração foi interrompida: {erro}"))?
     }
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     {
         /* Mesmo custo do macOS: `gerar` bloqueia em canais enquanto a
            thread principal atende o `with_webview`. */
-        tauri::async_runtime::spawn_blocking(move || nativo_win::gerar(&app, carga))
+        tauri::async_runtime::spawn_blocking(move || nativo_impresso::gerar(&app, carga))
             .await
             .map_err(|erro| format!("casca_material_gerar_pdf: a geração foi interrompida: {erro}"))?
     }
-    #[cfg(all(not(target_os = "macos"), not(windows)))]
+    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
     {
         let _ = &app;
         let _ = carga;
         Err("casca_material_gerar_pdf: a geração de PDF ainda não tem motor silencioso \
-             nesta plataforma (Linux); recebido pedido de geração."
+             nesta plataforma; recebido pedido de geração."
             .to_string())
     }
 }
@@ -1570,4 +1649,3 @@ mod testes {
         assert!(erro.contains(&MAXIMO_CARACTERES.to_string()), "{erro}");
     }
 }
-

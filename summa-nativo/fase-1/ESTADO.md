@@ -3792,3 +3792,32 @@ no commit seguinte.
   1 ignorado e as mesmas 13 falhas da base (nenhuma nova);
   o CI Windows compila o app, mas não roda `cargo test`.
   `test:janela` e `test:atualizador` exigem macOS.
+- MARCO de campo Rust A4 Linux: fatia `t3/rust-a4-material-linux`
+  sobre `e7f49f3`, Ubuntu 22.04.5, WebKitGTK 2.50.4, display
+  `:0`. O WebKitGTK imprime a janela escondida a PDF temporário
+  sem diálogo com A4 e margens 18/16/20 mm. O shim não usa mais
+  o comprimento do Markdown para limitar os bytes do PDF:
+  o teto de saída é 64 MiB, como na gravação Rust.
+  Com dados sintéticos isolados, o gesto de salvar na Livre e
+  em matéria (rascunho sintético injetado no evento da UI,
+  sessão aberta direto na matéria) gravou 94.970 bytes nas
+  quatro combinações de escopo/tema; nenhuma janela nova
+  mapeada. A fiel 1.5.3 isolada imprimiu a mesma semente com
+  107.949 bytes. `pdfinfo` confirmou quatro folhas por PDF:
+  595×842 pt no porte, 594,96×841,92 pt na fiel. A separação
+  dos parágrafos por página foi 15/31/48/60 no porte contra
+  15/32/49/60 na fiel; a extração de texto do WebKitGTK
+  devolveu “re exão” para “reflexão”. Não é paridade pixel a
+  pixel. Os PDFs, PNGs antes/depois e quadros lado a lado
+  (`par-pdf-material-linux.png`, `par-pdf-material-linux-curso.png`)
+  estão em `/home/ubuntu/evidence/`.
+  Limitação preexistente observada: depois de trocar da Livre
+  para a matéria no mesmo processo, a guarda de sessão Livre
+  ainda recusa o save; abrir direto na matéria evita a guarda.
+  Suíte local: npm 683 passaram/1 pulado, fidelidade 673,
+  check 284, parity 3, `ALL PROOFS CHECK`, tear 200/200.
+  Cargo: 270 passaram; a falha de `sobre` (GNU `echo --version`
+  imprime a versão, não o argumento) foi reproduzida na base.
+  Os harnesses `test:janela` e `test:atualizador` exigem
+  artefatos macOS ausentes; nenhuma chave de atualização foi
+  usada. CI ×3 e revisão ainda pendentes.

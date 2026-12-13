@@ -1640,6 +1640,15 @@ são trabalho da B.11:
     (2026-12-12): prova pareada verde dos dois lados (MediaBox A4 e
     4 páginas, mesma matéria sintética) sobre a implementação D2/D3
     já aceita; sub-item vira `[x]`.
+    Linux (Rust A4): quatro saves de campo (Livre e matéria,
+    claro e escuro) sem janela de impressão visível. Na mesma
+    semente sintética, WebKitGTK e Electron fizeram 4 folhas A4
+    (595×842 pt contra 594,96×841,92 pt). WebKitGTK quebra a
+    segunda e a terceira página um parágrafo antes e o texto
+    extraído perde a ligatura em “reflexão”; os 60 parágrafos
+    constam e as páginas renderizadas não estão vazias. A
+    equivalência exata entre motores segue `[~]`, com a
+    orquestradora; ver prova no ESTADO.
   - Correção da fatia curta (`tauri/RESULTADO-B11-FATIA-CURTA.md` §1):
     a causa do cabeçalho era texto/lógica do porte, não semente — o
     `connect` servia a loja fake (`Conversa N`,

@@ -223,13 +223,21 @@ test('D2: bloqueios da geração (MATH, OVERFLOW, bytes) recusam sem gravar nem 
   assert.equal(overflow.disco.arquivosLoja.size, 0);
 
   const gigante = montarD2D3({
-    sobrescreverDeps: {gerarPdf: async () => ({ok: true, pdfBase64: b64De('%PDF-' + 'x'.repeat(64))})},
+    sobrescreverDeps: {gerarPdf: async () => ({ok: false, codigo: 'TOO_BIG'})},
   });
   await assert.rejects(
     gigante.materiais.salvarMaterial({title: 'Aula', markdown: 'oi'}),
     (erro) => erro.code === 'TOO_BIG',
   );
   assert.equal(gigante.disco.arquivosLoja.size, 0);
+});
+
+test('D2: um PDF válido pode ocupar mais que quatro vezes o Markdown', async () => {
+  const {materiais, disco} = montarD2D3();
+  const salvo = await materiais.salvarMaterial({title: 'Aula', markdown: 'oi'});
+  assert.equal(salvo.saved, true);
+  assert.ok(salvo.material.bytes > 8);
+  assert.equal(disco.arquivosLoja.get(salvo.material.path).toString(), PDF_AULA);
 });
 
 test('D2: salvar na matéria grava em Materiais da Mesa, registra no estado e numera o repetido', async () => {
@@ -387,4 +395,3 @@ test('D3: recuperação desfaz diário em applying e conclui diário em committi
   assert.equal(cometendo.sessoes.buscar('s1').promotion.status, 'promoted');
   assert.equal(cometendo.disco.adotado.cursoId, 'curso-novo-1');
 });
-
