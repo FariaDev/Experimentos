@@ -37,8 +37,9 @@ do par, o `[x]` não se sustenta (regra da F1: corrigir o harness
 ou baixar com dono). Dono: orquestradora. Fatia futura nomeada:
 corrigir a sonda `prova` em GUI (o `generate` que silencia) e
 recapturar só o lado porte nos dois temas; a fiel já está no
-tamanho certo e não precisa de nova captura. Contagem após a
-mudança: 43 `[x]` / 11 `[~]` / 0 `[ ]`.
+tamanho certo e não precisa de nova captura. A contagem do
+script fica 44 `[x]` / 10 `[~]` / 0 `[ ]` — o sub-item em
+negrito sempre esteve fora da conta (achado F10 da revisão).
 
 ## Disco
 
