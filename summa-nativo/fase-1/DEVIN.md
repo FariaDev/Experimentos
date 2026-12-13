@@ -55,7 +55,7 @@ Regras que valem para qualquer mudança:
   13/12** — item `[x]`), sondas honestas + guarda, Rust A2 (pending), A3
   (cofre, metade honesta), A1 (provisório, ver abaixo), A5
   (impressão multiplataforma), A4 (PDF do material no Windows
-  por compilação de CI; Linux segue erro nomeado), F1 e F2 da
+  por compilação de CI; campo Linux na fatia do item 6), F1 e F2 da
   revisão de paridade (F2 fechou pelo `[~]` honesto do B8#10).
 - **capturar-Windows mesclada** (PrintWindow nativo em Rust,
   texto e disponibilidade fiéis restaurados). A **prova de
@@ -216,10 +216,10 @@ Ordem = ordem sugerida de ataque. "Falta/prova" diz o que fecha o item.
    integração Node do fake está verde (`casca-prova-b11.test.mjs`
    3/3). Destrava a recaptura do porte no B8#10 (a fiel já está
    recapturada a 2200×1336). Dono: orquestradora.
-6. **Material PDF no Linux** (Rust A4): hoje erro nomeado
-   preciso; falta o caminho de motor silencioso do WebKitGTK
-   (a fiel usa o Chromium do Electron). Compilação sozinha não
-   fecha: precisa de campo Linux.
+6. **Material PDF no Linux** (Rust A4) **[~]**: WebKitGTK
+   imprime em A4 sem diálogo; campo Linux comprovado na Livre e
+   numa matéria, nos dois temas. Ver ESTADO e PARIDADE para as
+   diferenças de motor e a validação de merge pendente.
 7. **Keyring do SO no Windows/Linux** (Rust A3): fora do macOS o
    cofre devolve `readable: false` honesto; falta a integração
    com o cofre do sistema nesses dois SOs.
@@ -458,4 +458,3 @@ deixe a prova campo registrada aqui quando ele executar.
   fatia antes de mexer nela.
 - `summa-nativo/comum/pesado.sh` — trava de comando pesado do
   Mac compartilhado (ver seção 3).
-
