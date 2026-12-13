@@ -20,7 +20,12 @@ import {homedir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {ErroNomeadoCaptura, VIEWPORT_PADRAO, dimensoesPng} from './captura-cdp.mjs';
-import {ambienteIsolado, criarBaseIsolada} from './isolamento-captura.mjs';
+import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+
+/* Marcador da matéria sintética semeada no runtime isolado (revisão
+   Testes A2): sem ele na fonte da página, o driver pode ter lançado o
+   porte sobre os dados reais — aborta antes de qualquer screenshot. */
+const MARCADOR_SINTETICO = 'Curso Sintético WebDriver';
 
 const USO_WEBDRIVER = 'uso: capturar-tauri-webdriver.mjs --binario <app> --saida PNG '
   + '[--largura N --altura N --porta 4444 --driver <tauri-driver>]';
@@ -124,8 +129,22 @@ async function principal(argv) {
   }
   const driver = localizarTauriDriver(argumentos.driver);
   const iso = criarBaseIsolada('capturar-tauri-webdriver');
+  const pastaCurso = path.join(iso.runtimeDir, 'curso-webdriver');
+  mkdirSync(pastaCurso, {recursive: true});
+  writeFileSync(path.join(iso.runtimeDir, 'config.json'), `${JSON.stringify({
+    vaultPath: '', runtimePath: iso.runtimeDir, piPath: '', claudePath: '', xournalPath: '',
+    opencodePath: '', courses: [{id: 'curso-webdriver', name: MARCADOR_SINTETICO, path: pastaCurso, color: '#graphite'}],
+    hiddenCourses: [],
+  })}\n`);
+  writeFileSync(path.join(iso.runtimeDir, 'estado.json'), `${JSON.stringify({
+    theme: 'light', chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3',
+  })}\n`);
+  conferirSementeSintetica(iso.runtimeDir, MARCADOR_SINTETICO);
   const filho = spawn(driver, ['--port', String(argumentos.porta)], {
-    env: ambienteIsolado(iso, {}),
+    env: ambienteIsolado(iso, {
+      SUMMA_NATIVO_CASCA: '1',
+      SUMMA_NATIVO_CASCA_DIR: iso.runtimeDir,
+    }),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let saidaDriver = '';
@@ -170,7 +189,26 @@ async function principal(argv) {
     } catch (erro) {
       console.error(`AVISO: window/rect recusado (${erro.message}); seguindo com o tamanho padrão da janela`);
     }
-    await new Promise((resolve) => setTimeout(resolve, 3000));
+    /* Guarda verificável (A2): sonda a fonte da página até o marcador
+       sintético aparecer; sem ele, nada é capturado. Substitui o sleep
+       fixo de 3 s (pintura confirmada pelo conteúdo, não pelo relógio). */
+    const limiteGuarda = Date.now() + 30000;
+    for (;;) {
+      let fonte = '';
+      try {
+        fonte = String(await chamarDriver(argumentos.porta, 'GET', `/session/${sessaoId}/source`) ?? '');
+      } catch { /* página ainda não servindo a fonte; segue sondando */ }
+      if (fonte.includes(MARCADOR_SINTETICO)) break;
+      if (Date.now() > limiteGuarda) {
+        try {
+          exigirMateriaSintetica(fonte, MARCADOR_SINTETICO);
+        } catch (erro) {
+          throw new ErroNomeadoCaptura('ERRO_ISOLAMENTO_WEBDRIVER',
+            `${erro instanceof Error ? erro.message : String(erro)}; runtime isolado: ${iso.runtimeDir}`);
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
     const base64 = await chamarDriver(argumentos.porta, 'POST', `/session/${sessaoId}/screenshot`, {});
     if (typeof base64 !== 'string' || base64.length === 0) {
       throw new ErroNomeadoCaptura('ERRO_SCREENSHOT_VAZIO', 'screenshot sem base64; esperado PNG em base64');

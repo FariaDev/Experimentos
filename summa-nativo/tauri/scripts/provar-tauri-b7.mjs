@@ -6,10 +6,10 @@
    Uso: node scripts/provar-tauri-b7.mjs <cenario> [args...]
    Cenários: virgem <tema> | preparar | livros <tema> | plano <tema> | tinta <tema> */
 import {spawn, execFile} from 'node:child_process';
-import {mkdirSync} from 'node:fs';
+import {mkdirSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ambienteIsolado, criarBaseIsolada} from './isolamento-captura.mjs';
+import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const cenario = process.argv[2] || 'virgem';
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
@@ -17,7 +17,26 @@ const BASE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casc
 const BINARIO = path.join(BASE, 'SummaTauriB7.app/Contents/MacOS/summa-nativo-tauri');
 const SAIDA = BASE;
 const iso = criarBaseIsolada('provar-tauri-b7');
-const DIR_VIRGEM = path.join(BASE, 'virgem');
+/* Runtime SOB a iso desta execução (revisão Testes M5): os cenários que
+   pressupõem o setup completo semeiam a sua config sintética (antes: a
+   pasta fixa acumulava o estado do `preparar` entre corridas). */
+const DIR_VIRGEM = path.join(iso.runtimeDir, 'virgem');
+const MARCADOR_B7 = 'Cálculo ILucas';
+
+/** Semeia a config sintética dos cenários pós-setup e confere o marcador. */
+function semearConfigB7() {
+  mkdirSync(path.join(DIR_VIRGEM, 'curso-b7'), {recursive: true});
+  writeFileSync(path.join(DIR_VIRGEM, 'config.json'), `${JSON.stringify({
+    vaultPath: '', runtimePath: DIR_VIRGEM, piPath: '', claudePath: '', xournalPath: '', opencodePath: '',
+    courses: [{id: 'curso-b7', name: MARCADOR_B7, path: path.join(DIR_VIRGEM, 'curso-b7'), color: '#graphite'}],
+    hiddenCourses: [],
+  })}\n`);
+  writeFileSync(path.join(DIR_VIRGEM, 'estado.json'), `${JSON.stringify({
+    theme: 'light', chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3',
+  })}\n`);
+  conferirSementeSintetica(DIR_VIRGEM, MARCADOR_B7);
+  console.log(`runtime isolado: ${DIR_VIRGEM}`);
+}
 const PASTA_DADOS = path.join(DIR_VIRGEM, 'dados');
 
 mkdirSync(PASTA_DADOS, {recursive: true});
@@ -145,6 +164,7 @@ if (cenario === 'virgem') {
     await fotografar(filho.pid, path.join(SAIDA, 'tauri-b7-setup-12-criado.png'));
   } finally { await derrubar(filho); }
 } else if (cenario === 'livros' || cenario === 'plano') {
+  semearConfigB7();
   const tema = temaDe(process.argv[3]);
   const cliqueAba = cenario === 'livros' ? ['0.367', '0.069'] : ['0.442', '0.069'];
   const {filho} = await subir({SUMMA_NATIVO_TEMA: tema});
@@ -154,6 +174,7 @@ if (cenario === 'virgem') {
     await fotografar(filho.pid, path.join(SAIDA, `tauri-b7-${cenario}-${tema}.png`));
   } finally { await derrubar(filho); }
 } else if (cenario === 'tinta') {
+  semearConfigB7();
   const tema = temaDe(process.argv[3]);
   // Boot 1: abre o livro sintético, anota pelo diálogo (⌘⇧N → Nova anotação →
   // digitar → Salvar anotação) e fotografa a lista já com a nota nova.
@@ -186,6 +207,7 @@ if (cenario === 'virgem') {
     await fotografar(boot2.filho.pid, path.join(SAIDA, `tauri-b7-tinta-reaberta-${tema}.png`));
   } finally { await derrubar(boot2.filho); }
 } else if (cenario === 'caderno') {
+  semearConfigB7();
   const tema = temaDe(process.argv[3]);
   const {filho} = await subir({SUMMA_NATIVO_TEMA: tema});
   try {

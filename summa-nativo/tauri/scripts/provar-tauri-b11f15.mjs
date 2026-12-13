@@ -284,6 +284,10 @@ async function abrirMenu(fracoes, rotulo) {
   return payload;
 }
 
+/* Desfechos != ok viram exit 1 (revisão Shim 2.2): método/entrada efetivos
+   são marcos próprios — o fallback (Ctrl+=, p.2) nunca absolve a falha do
+   gesto principal (Cmd+=, p.12). */
+const falhas = [];
 try {
   const limiteJanela = Date.now() + 45000;
   let geo = '';
@@ -322,6 +326,7 @@ try {
     () => gestos(filho.pid, 'cmd', TECLA_IGUAL), 'zoom-tecla-ok', 'zoom-tecla FALHOU', 20000, 3000);
   let metodoTecla = 'cmd';
   if (desfechoTecla !== 'ok') {
+    falhas.push('zoom-tecla: gesto principal Cmd+= falhou (fallback Ctrl+= não é sinônimo)');
     console.log(`zoom-tecla via ⌘= : ${desfechoTecla}; tentando Ctrl+=`);
     limparMarcos(['zoom-tecla-ok', 'zoom-tecla FALHOU']);
     desfechoTecla = await tentarAteMarco(
@@ -337,6 +342,7 @@ try {
       () => gestos(filho.pid, metodoTecla === 'cmd' ? 'cmd' : 'ctrlkey', TECLA_MENOS),
       'zoom-tecla-volta-ok', 'zoom-tecla-volta FALHOU', 35000, 3000);
     console.log(`gesto zoom-tecla volta: ${volta}`);
+    if (volta !== 'ok') falhas.push('zoom-tecla: volta ao 100% falhou');
   }
 
   // Gesto 2: zoom por Ctrl+roda sobre o palco. No macOS o wheel1 positivo
@@ -348,6 +354,7 @@ try {
     () => gestos(filho.pid, 'ctrlscroll', ...fracViewport, '120', 'wait', '300'),
     'zoom-roda-ok', 'zoom-roda FALHOU', 35000, 3000);
   console.log(`gesto zoom-roda (Ctrl+roda): ${desfechoRoda}`);
+  if (desfechoRoda !== 'ok') falhas.push('zoom-roda: roda não ampliou');
   if (desfechoRoda === 'ok') {
     await esperar(1500);
     await fotografarJanela(filho.pid, path.join(CAPTURAS, `tauri-${tema}-zoom-roda.png`));
@@ -356,12 +363,13 @@ try {
       () => gestos(filho.pid, 'ctrlscroll', ...fracViewport, '-120'),
       'zoom-roda-volta-ok', 'zoom-roda-volta FALHOU', 35000, 3000);
     console.log(`gesto zoom-roda volta: ${voltaRoda}`);
+    if (voltaRoda !== 'ok') falhas.push('zoom-roda: volta ao 100% falhou');
   }
 
   if (process.env.B11F15_SO_ZOOM === '1') {
     console.log('so-zoom: encerrando depois dos gestos de zoom');
-    fecharApp(filho);
-    process.exit(0);
+    await derrubar();
+    process.exit(falhas.length ? 1 : 0);
   }
 
   let menuParaSumario = null;
@@ -370,12 +378,14 @@ try {
   // os retângulos da 1ª (mesmo leiaute) e reabre para o sumário.
   const menu1 = await abrirMenu(fracMore, 'menu-rects');
   console.log(`menu-rects(1): ${menu1 ? 'ok' : 'NÃO'}`);
+  if (!menu1?.invert) falhas.push('menu-rects(1): retângulos do menu ausentes');
   if (menu1?.invert) {
     limparMarcos(['escura-ok', 'escura FALHOU']);
     const desfechoEscura = await tentarAteMarco(
       () => clicar(fracaoDe(menu1.invert, menu1.innerW, menu1.innerH)),
       'escura-ok', 'escura FALHOU', 50000, 2500);
     console.log(`gesto escura (menu): ${desfechoEscura}`);
+    if (desfechoEscura !== 'ok') falhas.push('página escura: clique não confirmou');
     if (desfechoEscura === 'ok') {
       await esperar(1200);
       await fotografarJanela(filho.pid, path.join(CAPTURAS, `tauri-${tema}-escura.png`));
@@ -394,6 +404,7 @@ try {
         () => clicar(fracaoDe(menu1.invert, menu1.innerW, menu1.innerH)),
         'escura-volta-ok', 'escura-volta FALHOU', 50000, 2500);
       console.log(`gesto escura volta: ${desfechoVolta}`);
+      if (desfechoVolta !== 'ok') falhas.push('página escura: volta ao claro falhou (fallback menu-rects2 não é sinônimo)');
       if (desfechoVolta === 'ok') {
         await clicar(fracMore); await esperar(300);
         menuParaSumario = await esperarPayload('menu-rects2', 30000);
@@ -403,6 +414,7 @@ try {
 
   // Gesto 4: sumário — o menu já está aberto da volta (menu-rects2);
   // clique em Sumário e favoritos e na entrada da página 12.
+  if (!menuParaSumario?.nav) falhas.push('menu-rects(2): retângulos do menu ausentes para o sumário');
   if (!menuParaSumario?.nav) {
     // A escura falhou antes da volta: abre o menu para a sonda publicar os
     // retângulos da vez do sumário (menu-rects2) e segue a prova.
@@ -419,6 +431,7 @@ try {
       sumario = await esperarPayload('sumario-rects', 2500);
     }
     console.log(`sumario-rects: ${sumario ? JSON.stringify(sumario.entradas?.map((e) => `${e.titulo}#${e.pagina}`)) : 'NÃO'}`);
+    if (!sumario) falhas.push('sumário: popover não abriu (sem sumario-rects)');
     if (sumario) {
       await esperar(800);
       await fotografarJanela(filho.pid, path.join(CAPTURAS, `tauri-${tema}-sumario-painel.png`));
@@ -446,11 +459,12 @@ try {
           }
           console.log('diag entrada p.12 dx=16 clicada 3x');
         }
-        fecharApp(filho);
-        process.exit(0);
+        await derrubar();
+        process.exit(falhas.length ? 1 : 0);
       }
       const entrada12 = sumario.entradas?.find((e) => e.pagina === '12' && e.centro);
       const entrada2 = sumario.entradas?.find((e) => e.pagina === '2' && e.centro);
+      if (!entrada12) falhas.push('sumário: entrada principal p.12 ausente do outline');
       if (entrada12 || entrada2) {
         // `centro` da sonda é o retângulo (x,y,w,h) e fracaoDe usa o canto
         // dele. Com a janela em x=-420, os pontos dx=0 (tela x=14, beirada
@@ -463,14 +477,19 @@ try {
         if (entrada12) for (const dx of [16, 60, 120, 220]) tentativas.push({ entrada: entrada12, dx, rotulo: `p.12 dx=${dx}` });
         if (entrada2) for (const dx of [16, 120, 220]) tentativas.push({ entrada: entrada2, dx, rotulo: `p.2 dx=${dx}` });
         let desfechoSumario = 'timeout';
+        let vencedoraSumario = null;
         for (const tentativa of tentativas) {
           desfechoSumario = await tentarAteMarco(
             () => clicar(fracaoDe({ ...tentativa.entrada.centro, x: tentativa.entrada.centro.x + tentativa.dx }, sumario.innerW, sumario.innerH)),
             'sumario-ok', 'sumario FALHOU', 9000, 2500);
           console.log(`sumario tentativa ${tentativa.rotulo}: ${desfechoSumario}`);
-          if (desfechoSumario === 'ok') break;
+          if (desfechoSumario === 'ok') { vencedoraSumario = tentativa.rotulo; break; }
         }
         console.log(`gesto sumario (clique em entrada do outline): ${desfechoSumario}`);
+        if (desfechoSumario !== 'ok') falhas.push('sumário: clique na entrada não confirmou');
+        if (desfechoSumario === 'ok' && vencedoraSumario?.startsWith('p.2')) {
+          falhas.push('sumário: principal p.12 falhou; salto provado só pela entrada p.2 (marco próprio, não sinônimo)');
+        }
         if (desfechoSumario === 'ok') {
           await esperar(1500);
           await fotografarJanela(filho.pid, path.join(CAPTURAS, `tauri-${tema}-sumario-depois.png`));
@@ -481,11 +500,13 @@ try {
     limparMarcos(['girar-ok', 'girar FALHOU']);
     const menu3Loop = await abrirMenu(fracaoDe(menuSumario.more, menuSumario.innerW, menuSumario.innerH), 'menu-rects3');
     console.log(`menu-rects(3): ${menu3Loop ? 'ok' : 'NÃO'}; menu1=${menu1 ? 'ok' : '—'}`);
+    if (!menu3Loop?.rotate) falhas.push('menu-rects(3): retângulo de Girar ausente');
     if (menu3Loop?.rotate) {
       const desfechoGirar = await tentarAteMarco(
         () => clicar(fracaoDe(menu3Loop.rotate, menu3Loop.innerW, menu3Loop.innerH)),
         'girar-ok', 'girar FALHOU', 50000, 2500);
       console.log(`gesto girar (menu): ${desfechoGirar}`);
+      if (desfechoGirar !== 'ok') falhas.push('girar: clique no item não confirmou');
       if (desfechoGirar === 'ok') {
         await esperar(1500);
         await fotografarJanela(filho.pid, path.join(CAPTURAS, `tauri-${tema}-girar.png`));
@@ -498,4 +519,8 @@ try {
     .filter((l) => /sondaLeitor15|SUMMA_CASCA.*leitor/i.test(l));
   console.log(`--- log filtrado (${linhas.length} linhas) ---`);
   for (const linha of linhas.slice(-40)) console.log(linha);
+}
+if (falhas.length) {
+  console.log(`FALHOU (${falhas.length}): ${falhas.join('; ')}`);
+  process.exit(1);
 }

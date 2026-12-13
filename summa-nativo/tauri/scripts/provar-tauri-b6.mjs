@@ -5,10 +5,10 @@
    Uso: node scripts/provar-tauri-b6.mjs <cenario> [args...]
    Cenários: virgem | virgem-completa | config | dialogo | cofre   */
 import {spawn, execFile} from 'node:child_process';
-import {mkdirSync, existsSync, copyFileSync} from 'node:fs';
+import {mkdirSync, existsSync, copyFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ambienteIsolado, criarBaseIsolada} from './isolamento-captura.mjs';
+import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const cenario = process.argv[2] || 'virgem';
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
@@ -16,8 +16,10 @@ const BASE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casc
 const BINARIO = path.join(BASE, 'SummaTauriB6.app/Contents/MacOS/summa-nativo-tauri');
 const SAIDA = BASE;
 const iso = criarBaseIsolada('provar-tauri-b6');
-const DIR_VIRGEM = path.join(BASE, 'virgem');
-const DIR_CONFIG = path.join(BASE, 'virgem'); // o setup completa a mesma pasta
+/* Runtime SOB a iso desta execução (revisão Testes M5): nada de pasta
+   fixa compartilhada acumulando estado entre corridas. */
+const DIR_VIRGEM = path.join(iso.runtimeDir, 'virgem');
+const MARCADOR_B6 = 'Cálculo ILucas';
 const PASTA_DADOS = path.join(DIR_VIRGEM, 'dados');
 const PDF_SINTETICO = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b2-prova/sintetico-1000.pdf');
 
@@ -140,6 +142,19 @@ if (cenario === 'virgem') {
   } finally { await derrubar(filho); }
 } else if (cenario === 'config') {
   const tema = process.argv[3] === 'escuro' ? 'escuro' : 'claro';
+  // O cenário pressupõe o setup completo: semeia a config sintética na
+  // iso (antes: reaproveitava a pasta fixa completada pelo virgem-completa).
+  mkdirSync(path.join(DIR_VIRGEM, 'curso-b6'), {recursive: true});
+  writeFileSync(path.join(DIR_VIRGEM, 'config.json'), `${JSON.stringify({
+    vaultPath: '', runtimePath: DIR_VIRGEM, piPath: '', claudePath: '', xournalPath: '', opencodePath: '',
+    courses: [{id: 'curso-b6', name: MARCADOR_B6, path: path.join(DIR_VIRGEM, 'curso-b6'), color: '#graphite'}],
+    hiddenCourses: [],
+  })}\n`);
+  writeFileSync(path.join(DIR_VIRGEM, 'estado.json'), `${JSON.stringify({
+    theme: tema === 'escuro' ? 'dark' : 'light', chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3',
+  })}\n`);
+  conferirSementeSintetica(DIR_VIRGEM, MARCADOR_B6);
+  console.log(`runtime isolado: ${DIR_VIRGEM}`);
   const {filho} = await subir({SUMMA_NATIVO_TEMA: tema});
   try {
     await fotografar(filho.pid, path.join(SAIDA, `tauri-main-${tema}.png`));

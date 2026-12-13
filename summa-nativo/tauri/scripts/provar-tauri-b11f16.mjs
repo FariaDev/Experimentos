@@ -150,6 +150,8 @@ async function esperarMarco(padrao, limiteMs = 90000) {
   return false;
 }
 
+/* Auditoria parcial ou diálogo ausente vira exit 1 (revisão Shim 2.3). */
+const falhas = [];
 try {
   const limiteJanela = Date.now() + 45000;
   let geo = '';
@@ -182,6 +184,7 @@ try {
     await dirigirTabs(filho.pid, 10, 300);
     await esperar(1200);
   }
+  if (contarFocos16() < 30) falhas.push(`auditoria parcial: ${contarFocos16()} paradas de foco (< 30)`);
   const destinoAx = path.join(CAPTURAS, `tauri-${tema}-ax.txt`);
   try {
     const ax = await execFileP('swift', [path.join(RAIZ_SCRIPTS, 'ax-arvore.swift'), String(filho.pid), '500'], {timeout: 90000});
@@ -191,10 +194,12 @@ try {
     const detalhe = erro && typeof erro === 'object' && 'stderr' in erro ? String(erro.stderr).trim() : String(erro);
     writeFileSync(destinoAx, `AX FALHOU: ${detalhe}\n`);
     console.log(`ax FALHOU: ${detalhe.split('\n')[0]}`);
+    falhas.push('AX (acessibilidade) falhou ao enumerar os elementos');
   }
 
   const dialogo = await esperarMarco(/sondaA11y16.+pronta-tab-dialogo/, 90000);
   console.log(`dialogo de configurações aberto pela sonda: ${dialogo ? 'sim' : 'NÃO (timeout)'}`);
+  if (!dialogo) falhas.push('diálogo de configurações não abriu (pronta-tab-dialogo ausente)');
   await esperar(1200);
   await fotografarJanela(filho.pid, path.join(CAPTURAS, `tauri-${tema}-dialogo.png`));
   if (dialogo) {
@@ -210,4 +215,8 @@ try {
   writeFileSync(destinoLog, `${linhas.join('\n')}\n`);
   console.log(`--- sondaA11y16 (${linhas.length} linhas em ${destinoLog}) ---`);
   for (const linha of linhas) console.log(linha);
+}
+if (falhas.length) {
+  console.log(`FALHOU (${falhas.length}): ${falhas.join('; ')}`);
+  process.exit(1);
 }

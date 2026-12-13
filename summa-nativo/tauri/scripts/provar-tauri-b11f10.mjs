@@ -115,11 +115,15 @@ async function derrubar() {
   }
 }
 
+/* Marcos ausentes viram exit 1 (revisão Testes A1): sem isto o harness
+   fecha 0 sem foto nem erro quando o app está quebrado. */
+const falhas = [];
 try {
   console.log(`subiu pid=${filho.pid} cenário=${cenario} tema=${tema}`);
   if (cenario === 'passividade2') {
     const aviso = await esperarMarco('passividade2 aviso-sim');
     console.log('marco aviso-sim:', aviso);
+    if (!aviso) falhas.push('passividade2 aviso-sim ausente');
     if (aviso) await fotografarJanela(filho.pid, path.join(CAPTURAS, `casca-b11f10-passividade2-aviso-${tema}.png`));
     /* Manipulação de fixture: avança o mtime do .xopp sintético +60 s. */
     const futuro = new Date(Date.now() + 60000);
@@ -127,15 +131,18 @@ try {
     console.log(`mtime do caderno sintético avançado para ${futuro.toISOString()}`);
     const semAviso = await esperarMarco('passividade2 aviso-nao', 240000);
     console.log('marco aviso-nao:', semAviso);
+    if (!semAviso) falhas.push('passividade2 aviso-nao ausente');
     await esperar(700);
     if (semAviso) await fotografarJanela(filho.pid, path.join(CAPTURAS, `casca-b11f10-passividade2-semaviso-${tema}.png`));
   } else {
     const travada = await esperarMarco('rodada travada-recusada');
     console.log('marco travada-recusada:', travada);
+    if (!travada) falhas.push('rodada travada-recusada ausente');
     await esperar(500);
     if (travada) await fotografarJanela(filho.pid, path.join(CAPTURAS, `casca-b11f10-rodada-travada-${tema}.png`));
     const livre = await esperarMarco('rodada destravada-enviada');
     console.log('marco destravada-enviada:', livre);
+    if (!livre) falhas.push('rodada destravada-enviada ausente');
     await esperar(700);
     if (livre) await fotografarJanela(filho.pid, path.join(CAPTURAS, `casca-b11f10-rodada-livre-${tema}.png`));
   }
@@ -149,3 +156,7 @@ try {
   await derrubar();
 }
 console.log('processo encerrado; runtime preservado em', runtime);
+if (falhas.length) {
+  console.log(`FALHOU (${falhas.length}): ${falhas.join('; ')}`);
+  process.exit(1);
+}

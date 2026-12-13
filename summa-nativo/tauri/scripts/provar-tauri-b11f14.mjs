@@ -158,6 +158,9 @@ async function clicarItemDeMenu(pid) {
   return `cliques em Estudar (${MENU_ESTUDAR.x},${MENU_ESTUDAR.y}) e no item (${MENU_ITEM_GGB.x},${MENU_ITEM_GGB.y}); foto ${fotoMenu}`;
 }
 
+/* Desfechos ≠ ok viram exit 1 (revisão Shim 2.1): atalho/menu quebrados
+   não podem fechar 0 como prova verde. */
+const falhas = [];
 try {
   const limiteJanela = Date.now() + 45000;
   let geo = '';
@@ -180,6 +183,7 @@ try {
   console.log(`gesto cmdshift 5: ${String(gesto.stdout || gesto.stderr || '').trim().split('\n')[0]}`);
   const atalhoOk = await esperarMarco(/atalho-ok/, 60000);
   console.log(`atalho ⌘⇧G gerou a captura: ${atalhoOk ? 'sim' : 'NÃO'}`);
+  if (!atalhoOk) falhas.push('atalho ⌘⇧G sem captura (atalho-ok ausente)');
   // Fatia 14B: foto própria do gesto do atalho (1 bolha), logo após o marco.
   if (atalhoOk) {
     await esperar(1200);
@@ -189,6 +193,7 @@ try {
   // Gesto 2: o clique real no item de menu Estudar > Conferir GeoGebra.
   const prontaMenu = await esperarMarco(/pronta-menu/, 60000);
   console.log(`sonda pronta para o menu: ${prontaMenu ? 'sim' : 'NÃO'}`);
+  if (!prontaMenu) falhas.push('sonda não pronta para o menu (pronta-menu ausente)');
   if (prontaMenu) {
     let cliqueMenu = '';
     try {
@@ -199,6 +204,7 @@ try {
     console.log(`clique no item de menu: ${cliqueMenu || '<sem saída>'}`);
     const menuOk = await esperarMarco(/menu-ok/, 60000);
     console.log(`item de menu gerou a captura: ${menuOk ? 'sim' : 'NÃO'}`);
+    if (!menuOk) falhas.push('item de menu sem captura (menu-ok ausente)');
   }
   await esperarMarco(/sondaGgb14.+fim/, 30000);
   await esperar(1500);
@@ -218,6 +224,7 @@ try {
       console.log(`png-sonda ${rotulo}: ${destino} bytes=${Buffer.byteLength(b64, 'base64')}`);
     } catch (erro) {
       console.log(`png-sonda ${rotulo} FALHOU: ${erro instanceof Error ? erro.message : String(erro)} (origem ${origem})`);
+      falhas.push(`png-sonda ${rotulo} falhou`);
     }
   }
 } finally {
@@ -226,4 +233,8 @@ try {
     .filter((l) => /sondaGgb14|ggbShot|casca-menu|ggbPronto|ggbComando/i.test(l));
   console.log(`--- log filtrado (${linhas.length} linhas) ---`);
   for (const linha of linhas.slice(-40)) console.log(linha);
+}
+if (falhas.length) {
+  console.log(`FALHOU (${falhas.length}): ${falhas.join('; ')}`);
+  process.exit(1);
 }

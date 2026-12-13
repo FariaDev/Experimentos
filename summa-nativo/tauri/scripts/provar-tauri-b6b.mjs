@@ -6,14 +6,27 @@ import {spawn, execFile} from 'node:child_process';
 import {mkdirSync, existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {homedir} from 'node:os';
-import {ambienteIsolado, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const PROVA = join(homedir(), 'Library/Caches/summa-nativo/casca-b6-prova');
 const APP = join(PROVA, 'SummaTauriB6.app/Contents/MacOS/summa-nativo-tauri');
-const DIR = join(PROVA, 'virgem');
 const iso = criarBaseIsolada('provar-tauri-b6b');
+/* Runtime SOB a iso desta execução (revisão Testes M5), semeado abaixo:
+   antes era a pasta fixa compartilhada com b6/b7. */
+const DIR = join(iso.runtimeDir, 'virgem');
+const MARCADOR_B6B = 'Cálculo ILucas';
 const GESTOS = join(process.cwd(), 'scripts/gestos.swift');
-mkdirSync(DIR, {recursive: true});
+mkdirSync(join(DIR, 'curso-b6b'), {recursive: true});
+writeFileSync(join(DIR, 'config.json'), `${JSON.stringify({
+  vaultPath: '', runtimePath: DIR, piPath: '', claudePath: '', xournalPath: '', opencodePath: '',
+  courses: [{id: 'curso-b6b', name: MARCADOR_B6B, path: join(DIR, 'curso-b6b'), color: '#graphite'}],
+  hiddenCourses: [],
+})}\n`);
+writeFileSync(join(DIR, 'estado.json'), `${JSON.stringify({
+  theme: 'light', chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3',
+})}\n`);
+conferirSementeSintetica(DIR, MARCADOR_B6B);
+console.log('runtime isolado:', DIR);
 
 function foto(nome) {
   const caminho = join(PROVA, nome);
@@ -53,15 +66,13 @@ const pid = proc.pid;
 try {
   await new Promise((res, rej) => execFile('swiftc', ['-O', GESTOS, '-o', BIN_GESTOS], (e, _s, se) => e ? rej(new Error(se)) : res()));
   console.log('gestos compilado');
-  // O console do release nem sempre volta pelo stdout; espera fixa + ativação
-  // do app a cada gesto (há outras sessões na mesma tela).
-  await dormir(9000);
-  for (let volta = 0; volta < 60; volta++) {
+  // Espera por sondagem (não sleep fixo): a config semeada já está no
+  // disco; o poll confirma a leitura dela e a guarda exige o marcador.
+  await esperar(() => {
     const cfg = join(DIR, 'config.json');
-    if (existsSync(cfg) && readFileSync(cfg, 'utf8').includes(DIR)) break;
-    await dormir(500);
-  }
-  exigirMateriaSintetica(existsSync(join(DIR, 'config.json')) ? readFileSync(join(DIR, 'config.json'), 'utf8') : '', DIR);
+    return existsSync(cfg) && readFileSync(cfg, 'utf8').includes(MARCADOR_B6B);
+  }, 30000, 'config.json semeada legível');
+  exigirMateriaSintetica(readFileSync(join(DIR, 'config.json'), 'utf8'), MARCADOR_B6B);
   await gestos(pid, 'wait', '1000');
   await gestos(pid, 'cmd', '43', 'wait', '2500'); // ⌘, abre Configurações
   await foto('tauri-b6b-01-config.png');
