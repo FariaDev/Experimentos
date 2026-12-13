@@ -3073,3 +3073,22 @@ CI deste push no commit seguinte.
   `150907267736`, windows `150907267981`, macos
   `150907267997`), `ALL PROOFS CHECK` conferido 1× por
   job no log. Editor P1 FECHADO (merge `2111a36`).
+MARCO: merge Editor P2 `8dbc1fa` (pré-merge `2c54796` sobre
+`bce955d`; conflitos resolvidos em união conferida: PARIDADE
+com as três notas P1/P1-R2/P2 e contagem 45/9/0, estudo-shim
+em 6 hunks, shim-boot com o portão do leitor da P2, `casca.html`
+`--ours` + regen idempotente CSP `tm6i/T9r…`) — portão do
+leitor fecha na metade P2 (`chaveLeitorPdf` NFC exata +
+`garantirPdfLeitor`, mesma mensagem fiel); o
+`caminhoLeitorNormalizado` da P1 sai (0 usos; a P1 delegou a
+exatidão do portão à P2-15 no recheck R2). DECISÃOs P2
+(achado 10 leniente, achado 16 teto 8 MiB) aceitas como estão,
+com dono "revisão seguinte" — nenhum flip, PARIDADE só notas.
+Suíte local completa verde: npm test 655/655, fidelidade 673,
+check 266, parity ok (3 verificadores), proof ALL PROOFS
+CHECK, tear 200/200; cargo real exit 0 (251 passed, 1
+ignored); bundle assinado exit 0 (`.app` + `.dmg`);
+test:janela 10/10 COMPLETA sobre snapshot da `.app`, MD5
+`b905b93c…` conferido antes/depois inalterado;
+test:atualizador 3/3 PASS. Contagem mecânica: 45 [x] /
+9 [~] / 0 [ ]. CI deste push no commit seguinte.
