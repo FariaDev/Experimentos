@@ -1637,6 +1637,18 @@ async function dadosMesaCorrente() {
   return enriquecerB7(await metodosConfig.construirDadosIniciais());
 }
 
+/** @param {any} dados */
+async function restaurarPendentesDaMesa(dados) {
+  try {
+    dados.pending = await invoke('casca_pending_ler', {dirCasca: configCasca?.dir || '', sessao: sessaoB7()});
+    registrarReal('pendingInit', `itens=${dados.pending?.items?.length || 0} anexos=${dados.pending?.attachments?.length || 0}`);
+  } catch (erro) {
+    registrarChamada('pendingInit', `falha ao ler a bandeja guardada: ${erro}`);
+  }
+  await conjuntoXopp.autorizarPendentes(dados.pending);
+  return dados;
+}
+
 /** O retrato da matéria guardado ao entrar na Livre (o porte tem uma). @type {any} */
 let cursoAntesDoLivre = null;
 const CAMPOS_SNAPSHOT_CURSO19 = ['pdfs', 'pdfRotations', 'study', 'draft', 'referenceVisible', 'chatWidth', 'calcHeight', 'pdfSplit', 'ggbBase64', 'session'];
@@ -3331,15 +3343,7 @@ const deskReal = {
       }
       /* B.9: a bandeja/fila guardadas em disco entram no boot, como o
          `pending: readPending` do initialData fiel. */
-      try {
-        dados.pending = await invoke('casca_pending_ler', {dirCasca: configCasca?.dir || '', sessao: sessaoB7()});
-        registrarReal('pendingInit', `itens=${dados.pending?.items?.length || 0} anexos=${dados.pending?.attachments?.length || 0}`);
-      } catch (erro) {
-        registrarChamada('pendingInit', `falha ao ler a bandeja guardada: ${erro}`);
-      }
-      /* B.11 fatia 13 (B4): os cadernos da bandeja guardada voltam à
-         lista viva, como o `authorizePendingNotebooks` do `initialData`. */
-      await conjuntoXopp.autorizarPendentes(dados.pending);
+      await restaurarPendentesDaMesa(dados);
       /* B.11 Ambitus (D27): o evento fiel que liga o botão Conferir dispara
          aqui com o valor real da config e o link corrente da ponte; cada
          virada do link republica o mesmo payload (a `aoMudarLink` da ponte). */
@@ -3853,7 +3857,7 @@ const deskReal = {
       ...abertos.slice(1),
     ];
     await livreSessoes.persistirSessao(snapshotEstadoLivre());
-    return dadosMesaCorrente();
+    return restaurarPendentesDaMesa(await dadosMesaCorrente());
   },
   freeRename: async (/** @type {any} */ titulo) => {
     await livreSessoes.renomear(titulo);

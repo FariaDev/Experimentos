@@ -177,6 +177,7 @@ test('B9#3: boot sem matérias entrega uma sessão Livre que permite abrir PDF s
   const importado = '/sintetico/livre/origem.pdf';
   const pdf = Buffer.from('%PDF-1.4\n% prova sintética');
   let estadoJson = null;
+  const bandejas = new Map();
   globalThis.window = globalThis;
   globalThis.location = new URL('http://tauri.localhost/?lang=pt-BR');
   globalThis.__TAURI_INTERNALS__ = {
@@ -184,6 +185,12 @@ test('B9#3: boot sem matérias entrega uma sessão Livre que permite abrir PDF s
       chamadas.push([comando, args]);
       if (comando === 'casca_config') return {dir: '/sintetico', virgem: !estadoJson, estadoJson};
       if (comando === 'casca_gravar_estado') estadoJson = args.estadoJson;
+      if (comando === 'casca_tray_gravar') {
+        const bandeja = {attachments: args.images, pdfs: args.pdfs, notebooks: args.notebooks, items: []};
+        bandejas.set(args.sessao, bandeja);
+        return bandeja;
+      }
+      if (comando === 'casca_pending_ler') return bandejas.get(args.sessao);
       if (comando === 'casca_config_ler') return {existe: false, config: null, vault_existe: false};
       if (comando === 'casca_escolher') return {caminho: origem};
       if (comando === 'ler_pdf' && args.caminho === origem) return pdf.toString('base64');
@@ -199,11 +206,16 @@ test('B9#3: boot sem matérias entrega uma sessão Livre que permite abrir PDF s
   assert.equal(inicial.courseId, 'mesa-free');
   assert.match(inicial.session, /^free-session:/);
   assert.equal(inicial.state.courseId, inicial.courseId);
+  assert.equal(inicial.pending, undefined);
+  const anexos = [{path: '/sintetico/anexo.pdf', name: 'anexo.pdf', pages: 1}];
+  const bandeja = await desk.traySave({pdfs: anexos});
   const aberto = await desk.freeOpenPdf();
   assert.ok(chamadas.some(([comando, args]) => comando === 'casca_escolher' && args.tipo === 'pdf'));
   assert.equal(aberto.session, inicial.session);
   assert.equal(aberto.workspace.materials[0].path, importado);
   assert.equal(aberto.state.pdfs[0].path, importado);
+  assert.deepEqual(aberto.pending, bandeja);
+  assert.deepEqual(aberto.pending.pdfs, anexos);
   assert.equal(JSON.parse(estadoJson).free.sessions[inicial.workspace.sessionId].pdfs[0].path, importado);
 
   const draft = 'Novo rascunho ainda não enviado';
