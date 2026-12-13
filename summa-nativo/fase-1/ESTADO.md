@@ -3096,3 +3096,19 @@ test:atualizador 3/3 PASS. Contagem mecânica: 45 [x] /
   `150912212131`, macos `150912212420`, linux
   `150912212468`), `ALL PROOFS CHECK` conferido 1× por
   job no log. Editor P2 FECHADO (merge `8dbc1fa`).
+MARCO: merge R3 `cd8e851` (pré-merge 3 `bec9f91` sobre
+`8dbc1fa`; merge limpo nesta base, `casca.html` regenerado
+idempotente CSP `NVUtDmBT…`; uniões conferidas nos dois
+sentidos — `shim-boot.mjs` com `backuppar` do R3 e
+fimpar/notapar/histpar + portão do leitor da P2, allowlist de
+`lib.rs`/`janela.rs` terminando em `backuppar` com os comandos
+do estudo da P1/P2, PARIDADE só notas, nenhuma caixa tocada;
+20 PNGs de `capturas-prova-b11r3par/` byte-idênticos aos blobs
+de `8f59fc7`) — npm test 658/658, fidelidade 673, check 269,
+parity ok (3 verificadores), proof ALL PROOFS CHECK, tear
+200/200; cargo real exit 0 (251 passed, 1 ignored); bundle
+assinado exit 0 (`.app` + `.dmg`); test:janela 10/10 COMPLETA
+sobre snapshot da `.app`, MD5 `38eed46e…` conferido
+antes/depois inalterado; test:atualizador 3/3 PASS. Nenhuma
+caixa tocada. Contagem mecânica: 45 [x] / 9 [~] / 0 [ ].
+CI deste push no commit seguinte.
