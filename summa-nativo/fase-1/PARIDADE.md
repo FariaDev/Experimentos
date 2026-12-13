@@ -34,6 +34,17 @@ resto 58).
 - [x] Setup de primeira abertura FUNCIONAL (B.6): runtime virgem
   isolado dos dois lados, criar matéria persiste no estado; par em
   `tauri/capturas/setup-par-virgem.png` (ver `tauri/RESULTADO-B6.md`).
+  **Par refeito na F4** (revisão de paridade, 2026-12-13,
+  `tauri/RESULTADO-B11-F4-SETUP-VIRGEM.md`): o par antigo tinha
+  temas/idiomas trocados (escuro-en × claro-pt) e tamanhos diferentes;
+  novo par mesmo-tamanho 1200×700 (acima do breakpoint que empilha
+  hero+card a ≤1100px), pt-BR dos dois lados e tema clicado no seletor
+  do assistente nos dois temas — `setup-par-virgem.png` e
+  `setup-par-virgem-escuro.png` (+ individuais
+  `setup-{153,tauri}-virgem-{claro,escuro}.png`); as fotos antigas
+  saíram do repo (ficam no histórico). Resíduo: o título da janela do
+  porte ("Summa") × fiel ("Summa — Livre") segue no item de título
+  [~] logo abaixo.
 - [~] Título e barra de janela do SO: título "Summa — <matéria>"
   sincronizado na B.6 (provado nas capturas dos dois temas); geometria
   fiel fechada na B.9 no macOS; a barra escura própria da 1.5.3 segue
@@ -839,7 +850,9 @@ resto 58).
   grava/conflita/persiste remap (B.6); menu nativo com os accelerators
   remapeados fechado na B.9 (re-sincroniza a cada `setKeymap`).
 - [x] Setup de primeira abertura funcional (criar matéria/curso)
-  (B.6, runtime virgem dos dois lados).
+  (B.6, runtime virgem dos dois lados). Par visual refeito na F4 com
+  mesmo tamanho/tema/idioma nos dois temas — ver a nota do item do
+  Setup acima e `RESULTADO-B11-F4-SETUP-VIRGEM.md`.
 - [~] Acessibilidade: foco, leitores, contraste (o que a 1.5.3 tem) —
   a seção da tela é funcional sobre preferências reais (B.6);
   exercitada na B.9 (⌘K/menu por teclado provados) e na B.10 (Tab

@@ -12,7 +12,8 @@ import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './iso
 
 const cenario = process.argv[2] || 'virgem';
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
-const BASE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b6-prova');
+/* B6_BASE: base fora do cache interno (padrão F2). */
+const BASE = process.env.B6_BASE || path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b6-prova');
 const BINARIO = path.join(BASE, 'SummaTauriB6.app/Contents/MacOS/summa-nativo-tauri');
 const SAIDA = BASE;
 const iso = criarBaseIsolada('provar-tauri-b6');
@@ -22,6 +23,11 @@ const DIR_VIRGEM = path.join(iso.runtimeDir, 'virgem');
 const MARCADOR_B6 = 'Cálculo ILucas';
 const PASTA_DADOS = path.join(DIR_VIRGEM, 'dados');
 const PDF_SINTETICO = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b2-prova/sintetico-1000.pdf');
+
+/** @param {string | undefined} bruto @returns {'claro' | 'escuro'} */
+function temaDe(bruto) {
+  return bruto === 'escuro' ? 'escuro' : 'claro';
+}
 
 mkdirSync(PASTA_DADOS, {recursive: true});
 const pdfNaPasta = path.join(PASTA_DADOS, 'sintetico-1000.pdf');
@@ -77,8 +83,12 @@ function esperar(ms) {
 async function subir(extras) {
   const dir = extras.SUMMA_NATIVO_CASCA_DIR || DIR_VIRGEM;
   mkdirSync(dir, {recursive: true});
-  const filho = spawn(BINARIO, [], {
-    env: ambienteIsolado(iso, {SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: dir, ...extras}),
+  // ARGV_LANGUAGES: locale do SO forçado por processo (-AppleLanguages,
+  // precedente R5MENU) — chave de controle do harness, não vai ao env.
+  const {ARGV_LANGUAGES, ...envExtras} = extras;
+  const argv = ARGV_LANGUAGES ? ['-AppleLanguages', `(${ARGV_LANGUAGES})`] : [];
+  const filho = spawn(BINARIO, argv, {
+    env: ambienteIsolado(iso, {SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: dir, ...envExtras}),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   filho.stderr.on('data', (pedaco) => process.stderr.write(`[casca] ${pedaco}`));
@@ -106,8 +116,25 @@ async function derrubar(filho) {
 }
 
 if (cenario === 'virgem') {
-  const {filho} = await subir({SUMMA_NATIVO_CASCA_VIRGEM: '1', SUMMA_NATIVO_TEMA: 'claro'});
+  const tema = temaDe(process.argv[3]);
+  // Bounds 1200x700 do par (espelho janela-limites.json, mecanismo F1):
+  // a janela do porte nasce no mesmo tamanho lógico da fiel. 1200 (e não
+  // 1100) porque o first-run.css empilha hero+card em coluna a <=1100px
+  // (medido na F4: a 1100 o porte perdia a coluna do hero).
+  writeFileSync(path.join(DIR_VIRGEM, 'janela-limites.json'), `${JSON.stringify({x: 40, y: 50, width: 1200, height: 700})}\n`);
+  // Idioma do par via semente de estado: a resolução da shim lê
+  // `uiLanguage` do estado antes do navigator.language (o -AppleLanguages
+  // do WKWebView não moveu a língua no virgem — medido na F4).
+  writeFileSync(path.join(DIR_VIRGEM, 'estado.json'), `${JSON.stringify({uiLanguage: 'pt-BR'})}\n`);
+  const {filho} = await subir({SUMMA_NATIVO_CASCA_VIRGEM: '1', SUMMA_NATIVO_TEMA: tema, ARGV_LANGUAGES: 'pt-BR', LANG: 'pt_BR.UTF-8'});
   try {
+    // Espera maior: o assistente (hero + card) monta lazy após a casca.
+    await gestos(filho.pid, 'wait', '5000');
+    // Tema do par por clique no seletor do assistente (frações medidas na
+    // foto 1200x700 da F4): o virgem nasce em "Sistema" e o par exige
+    // claro/escuro explícitos dos dois lados.
+    const fracaoTema = tema === 'escuro' ? ['0.525', '0.513'] : ['0.476', '0.513'];
+    await gestos(filho.pid, 'click', fracaoTema[0], fracaoTema[1], 'wait', '1500');
     await fotografar(filho.pid, path.join(SAIDA, 'tauri-virgem-inicio.png'));
   } finally { await derrubar(filho); }
 } else if (cenario === 'virgem-completa') {
