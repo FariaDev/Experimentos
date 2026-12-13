@@ -3691,3 +3691,27 @@ no commit seguinte.
   (fatia `a85d5f2`, merge `7e4d3e0`) e GeoGebra aceite FECHADO
   (docs `ba29469`): o flip PB offline `[x]` entra neste mesmo
   head verde; commit deste registro vai no push seguinte.
+- MARCO F4 (13/12): par do setup virgem refeito mesmo
+  tamanho/tema/idioma nos dois temas (achado F4 da revisão de
+  paridade: o par antigo era escuro-en × claro-pt em tamanhos
+  diferentes) — fatia `5bfe366` em worktree própria no HD, merge
+  `c05018d` sem conflito. Novo par 1200×700 dos dois lados (a
+  ≤1100px o first-run.css empilha hero+card e o porte perdia a
+  coluna do hero — medido), pt-BR por locale forçado na fiel e
+  semente `uiLanguage` no porte, tema clicado no seletor do
+  assistente dos dois lados (scripts `capturar-153-virgem.mjs`
+  novo e cenário `virgem` do `provar-tauri-b6.mjs`). No caminho,
+  o ícone da marca da barra estava quebrado no bundle (só existia
+  `integral-light-graphite-128.png` e nada copiava assets para o
+  publicDir; no escuro faltava o variante `dark-graphite`):
+  variantes copiados byte-idênticos da fiel + cópia para
+  `public/assets/` no prebuild — ƒ visível nos dois temas.
+  Resíduo: título "Summa" × "Summa — Livre" segue no item de
+  título [~]. Nenhuma caixa muda: contagem 45 [x]/10 [~]/0 [ ].
+  Suíte local completa do merge verde: npm 683/683, fidelidade
+  673, check 284, parity ok, proof ALL PROOFS CHECK, tear
+  200/200; cargo 272 passed/1 ignored; bundle exit 0;
+  test:janela 10/10, MD5 `1ee9b238…` igual antes/depois;
+  test:atualizador 3/3. Detalhe em
+  `tauri/RESULTADO-B11-F4-SETUP-VIRGEM.md`. CI ×3 e FECHADO
+  pendentes do push.
