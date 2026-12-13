@@ -868,7 +868,13 @@ resto 58).
 - [x] Setup de primeira abertura funcional (criar matéria/curso)
   (B.6, runtime virgem dos dois lados). Par visual refeito na F4 com
   mesmo tamanho/tema/idioma nos dois temas — ver a nota do item do
-  Setup acima e `RESULTADO-B11-F4-SETUP-VIRGEM.md`.
+  Setup acima e `RESULTADO-B11-F4-SETUP-VIRGEM.md`. Par a
+  1100×700 acrescentado (13/12): fiel e porte com o mesmo frame
+  e o mesmo viewport (1100×668 @2x), os dois empilham igual;
+  diff de conteúdo 0,14% nos dois temas
+  (`capturas/par-setup1100-{claro,escuro}.png`,
+  `RESULTADO-B11-PAR1100-SETUP.md`) — `[x]` mantido com os dois
+  pares (1200 da F4 + 1100 desta fatia).
 - [~] Acessibilidade: foco, leitores, contraste (o que a 1.5.3 tem) —
   a seção da tela é funcional sobre preferências reais (B.6);
   exercitada na B.9 (⌘K/menu por teclado provados) e na B.10 (Tab
