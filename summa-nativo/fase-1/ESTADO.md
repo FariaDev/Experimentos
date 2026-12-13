@@ -3644,3 +3644,44 @@ no commit seguinte.
   Windows segue `[~]` com dono Devin, com o passo exato no
   DEVIN.md. Este commit de ESTADO vai no push do merge seguinte
   (F3).
+- MARCO GeoGebra motor ACEITO (13/12/2026 11:49 BRT): decisão do
+  Lucas, palavras dele: “Aceito a diferença” — os 9.892 px nos
+  traços da grade e dos eixos, com delta máximo 3/255, iguais
+  nos dois temas e com 0 pixels fortes no fundo, contam como
+  diferença de motor aceita. Item PB offline GeoGebra volta
+  `[~]`→`[x]` sem nova captura (previsão do
+  `RESULTADO-B11-GEOGEBRA-PIXELS.md`), registrado na seção
+  Decisões da PARIDADE; DEVIN.md atualizado (status §2, item 8
+  da §6, passo 6 da §7). Commit de documentação sobre o merge
+  da F3, sem reescrita de histórico. Contagem após o flip:
+  45 [x] / 10 [~] / 0 [ ] (`contar-paridade.sh`).
+- MARCO F3 paridade (revisão F3 alta): fatia em worktree própria
+  `f3-b7-tamanho` (branch `t3/f3-b7-tamanho`, commit `a85d5f2`),
+  mesclada em `7e4d3e0`, inline (disco < 27 GiB, sem
+  subagente): pares Livros/Plano recapturados em 2200×1400
+  (bounds 1100×700 dos dois lados, mecanismo da F1) nos dois
+  temas, conferidos olhando; fiel rodada do fonte ref153 (a
+  cópia empacotada sumiu e `/Applications` é a 1.5.2). Tela de
+  Estatísticas fotografada dos dois lados nos dois temas pela
+  primeira vez, mas o resumo do porte diverge da fiel na mesma
+  semente (estado do bloco, rótulo `curso-b1`, Tentativas 4×0,
+  seção final) — estatísticas vira sub-item `[~]` dono
+  orquestradora (fatia futura: `studyStatsSummary` fiel ao
+  host); contagem 44/11/0 antes do flip GeoGebra acima.
+  Resíduo do par de Livros: último dígito do placeholder do
+  arXiv corta no porte (string byte-idêntica nos locales;
+  métrica de fonte do WebKit — prova no RESULTADO). Limite
+  herdado: cenário `tinta` do porte não abre o livro em
+  1100×700 (`pdf-notes.json` não semeado; fora do escopo F3).
+  Suíte local completa do merge verde: npm 683/683, fidelidade
+  673, check 283, parity ok, proof ALL PROOFS CHECK, tear
+  200/200; cargo 272 passed/1 ignored; bundle exit 0;
+  test:janela — 1ª corrida 9/10 (`casca-curso`: `janela.swift`
+  vazio após 4 tentativas, ambiental), rerun 10/10, MD5
+  `55351b00…` igual antes/depois; test:atualizador 3/3.
+  Disco: limpeza só pela lista PODE em 13/12 — df antes
+  26.149.744 KiB, depois 26.129.184 KiB (o `~/.npm/_cacache`
+  nem existia; `~/.cargo/registry` tinha 4 KiB) — e portão do
+  bundle alinhado ao piso do Duet (24.414.063 KiB = 25 GB
+  decimais; o valor antigo 26.214.400 era 25 GiB). Detalhe em
+  `tauri/RESULTADO-B11-F3-B7-TAMANHO.md`.
