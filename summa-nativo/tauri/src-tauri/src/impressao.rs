@@ -70,34 +70,50 @@ pub async fn casca_mesa_imprimir(
     #[cfg(target_os = "macos")]
     return capturar(app, &svg, largura, altura).await;
     #[cfg(not(target_os = "macos"))]
-    {
-        let _ = (app, &svg, largura, altura);
-        Err("casca_mesa_imprimir: a captura nativa do WKWebView só existe no \
-             macOS; recebido outro sistema."
-            .to_string())
-    }
+    return capturar_wl(app, &svg, largura, altura).await;
 }
 
-/// Abre a janela escondida do tamanho do alvo, fotografia e fecha.
-#[cfg(target_os = "macos")]
-async fn capturar(
+/// A página embrulho virando URL `data:` (o caminho Windows/Linux carrega
+/// a página pela URL da janela; percent-encode conservador: só o
+/// não-reservado fica literal, o resto vira %XX sobre os bytes UTF-8).
+#[cfg(any(not(target_os = "macos"), test))]
+fn url_da_pagina(pagina: &str) -> String {
+    let mut url = String::with_capacity(pagina.len() * 2 + 32);
+    url.push_str("data:text/html;charset=utf-8,");
+    for byte in pagina.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                url.push(byte as char)
+            }
+            _ => url.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    url
+}
+
+/// Valida o PNG e devolve o base64 sem prefixo (o `screenshot.data` fiel).
+fn png_para_base64(bytes: &[u8]) -> Result<String, String> {
+    crate::conferir::validar_png(bytes, "a impressão não produziu um PNG válido.")?;
+    Ok(crate::base64_codificar(bytes))
+}
+
+/// Abre a janela escondida do tamanho do alvo com a URL dada (neutro:
+/// o macOS carrega a página depois via WKWebView; Windows/Linux já
+/// nascem na página `data:`).
+async fn abrir_janela_escondida(
     app: tauri::AppHandle,
-    svg: &str,
     largura: u32,
     altura: u32,
-) -> Result<String, String> {
+    url: tauri::WebviewUrl,
+) -> Result<tauri::WebviewWindow, String> {
     use std::sync::mpsc;
-    use tauri::{WebviewUrl, WebviewWindowBuilder};
+    use tauri::WebviewWindowBuilder;
 
     let (tx_janela, rx_janela) =
         mpsc::channel::<Result<tauri::WebviewWindow, String>>();
     let app_para_janela = app.clone();
     app.run_on_main_thread(move || {
-        let resultado = WebviewWindowBuilder::new(
-            &app_para_janela,
-            ROTULO_JANELA,
-            WebviewUrl::App("about:blank".into()),
-        )
+        let resultado = WebviewWindowBuilder::new(&app_para_janela, ROTULO_JANELA, url)
         .title("Impressão da mesa")
         .inner_size(largura as f64, altura as f64)
         .decorations(false)
@@ -113,15 +129,70 @@ async fn capturar(
     .map_err(|erro| {
         format!("casca_mesa_imprimir: a main thread recusou criar a janela ({erro}).")
     })?;
-    let janela = rx_janela
+    rx_janela
         .recv_timeout(Duration::from_secs(15))
         .map_err(|_| {
             "casca_mesa_imprimir: a janela escondida não abriu em 15 s.".to_string()
-        })??;
+        })?
+}
+
+/// Abre a janela escondida, fotografia e fecha (macOS).
+#[cfg(target_os = "macos")]
+async fn capturar(
+    app: tauri::AppHandle,
+    svg: &str,
+    largura: u32,
+    altura: u32,
+) -> Result<String, String> {
+    let janela = abrir_janela_escondida(
+        app,
+        largura,
+        altura,
+        tauri::WebviewUrl::App("about:blank".into()),
+    )
+    .await?;
     // A janela fecha em qualquer saída daqui em diante.
     let resultado = capturar_com_janela(&janela, svg, largura, altura).await;
     let _ = janela.close();
     resultado
+}
+
+/// O mesmo caminho fora do macOS (achado Rust A5): a página vai como URL
+/// `data:` e o snapshot reusa o da vista do GeoGebra (`capturePage` fiel:
+/// CapturePreview no Windows, WebKitGTK no Linux) em vez de erro.
+#[cfg(not(target_os = "macos"))]
+async fn capturar_wl(
+    app: tauri::AppHandle,
+    svg: &str,
+    largura: u32,
+    altura: u32,
+) -> Result<String, String> {
+    let pagina = pagina_para_snapshot(svg, largura, altura);
+    let url: tauri::Url = url_da_pagina(&pagina).parse().map_err(|e| {
+        format!("casca_mesa_imprimir: a página da impressão não virou URL ({e}).")
+    })?;
+    let janela =
+        abrir_janela_escondida(app, largura, altura, tauri::WebviewUrl::External(url)).await?;
+    let resultado = capturar_com_janela_wl(&janela).await;
+    let _ = janela.close();
+    resultado
+}
+
+/// Espera a pintura da página local e tira o snapshot da plataforma.
+#[cfg(not(target_os = "macos"))]
+async fn capturar_com_janela_wl(
+    janela: &tauri::WebviewWindow,
+) -> Result<String, String> {
+    /* Sem `isLoading` portável: a página é `data:` local (sem rede), então
+       a espera de pintura é fixa com folga — a decodificação do SVG em
+       `<img>` é o único trabalho assíncrono. O sleep bloqueia o executor
+       em fatias, custo já aceito no caminho macOS desta captura rara. */
+    std::thread::sleep(Duration::from_millis(800));
+    #[cfg(windows)]
+    let bytes = crate::vista::capturar_snapshot_windows(janela).await?;
+    #[cfg(target_os = "linux")]
+    let bytes = crate::vista::capturar_snapshot_linux(janela)?;
+    png_para_base64(&bytes)
 }
 
 /// Carrega a página embrulho, espera pintar e tira o snapshot.
@@ -210,8 +281,7 @@ async fn capturar_com_janela(
         .map_err(|_| {
             "casca_mesa_imprimir: o snapshot não voltou em 15 s.".to_string()
         })??;
-    crate::conferir::validar_png(&bytes, "a impressão não produziu um PNG válido.")?;
-    Ok(crate::base64_codificar(&bytes))
+    png_para_base64(&bytes)
 }
 
 /// Converte a imagem do snapshot (e o erro, quando há) em bytes de PNG;
@@ -263,7 +333,7 @@ pub(crate) fn imagem_para_png_bytes(
 
 #[cfg(test)]
 mod test_impressao {
-    use super::{pagina_para_snapshot, validar};
+    use super::{pagina_para_snapshot, url_da_pagina, validar};
 
     #[test]
     fn validar_aceita_os_dois_começos_e_rejeita_o_resto() {
@@ -275,6 +345,17 @@ mod test_impressao {
         assert!(validar("<svg></svg>", 0, 400).is_err());
         assert!(validar("<svg></svg>", 560, 4097).is_err());
         assert!(validar("<svg></svg>", 4096, 4096).is_ok());
+    }
+
+    #[test]
+    fn url_da_pagina_escapa_o_que_quebraria_a_url() {
+        let url = url_da_pagina("<svg a='#ç'><rect/></svg>");
+        assert!(url.starts_with("data:text/html;charset=utf-8,"), "{url}");
+        assert!(url.contains("%3Csv"), "o < vira %3C: {url}");
+        assert!(url.contains("%23"), "o # vira %23 (não vira fragmento): {url}");
+        assert!(url.contains("%C3%A7"), "o ç (UTF-8) vira %C3%A7: {url}");
+        assert!(!url.contains('<') && !url.contains('#'), "nada de literal perigoso: {url}");
+        assert!(url.contains("svg"), "texto comum fica legível: {url}");
     }
 
     #[test]
