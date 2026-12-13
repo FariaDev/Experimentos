@@ -3032,3 +3032,19 @@ registrado. CI deste push no commit seguinte.
   `150899125204`), `ALL PROOFS CHECK` conferido 1× por
   job no log. P2-fixes FECHADO (merge `ab9451a` + regen
   `39b8883`); D1–D5 aceitas como estão, nenhum flip.
+MARCO: merge D29 `c56a77b` (pré-merge `4b0ae1a` sobre
+`dccd53c`; conflitos em união conferida: `casca.html`
+`--ours` + regen idempotente CSP `SCwjCXqM…`, `lib.rs`
+comandos ambitus + sobre, gerador com os dois lados na
+lista de módulos e na regex de imports, `shim-boot`
+imports dos dois lados e retrato com `ponteAmbitus.linked()`
++ `usesSystemNode: false` do D29/#148) — npm test 631/631,
+fidelidade 673, check 263, parity ok (3 verificadores),
+proof ALL PROOFS CHECK, tear 200/200; cargo real exit 0
+(243 passed, 1 ignored); bundle assinado exit 0 (`.app` +
+`.dmg`); test:janela 10/10 COMPLETA sobre snapshot da
+`.app`, MD5 `97af4e36…` conferido antes/depois inalterado;
+test:atualizador exit 0 (3/3 PASS). PARIDADE só notas;
+item do atualizador/substituição segue `[~]` (sem prova de
+campo nos três sistemas). Contagem mecânica: 45 [x] /
+9 [~] / 0 [ ]. CI deste push no commit seguinte.
