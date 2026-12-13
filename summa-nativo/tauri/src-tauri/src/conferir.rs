@@ -19,19 +19,26 @@ use tauri::State;
 pub const ERRO_PERMISSAO: &str = "Autorize Gravação de Tela para a Summa em Ajustes > Privacidade e Segurança > Gravação de Tela. Depois reabra o aplicativo.";
 pub const ERRO_NAO_PNG: &str = "A captura não produziu uma imagem PNG válida.";
 pub const ERRO_LISTA: &str = "Não foi possível listar as janelas abertas.";
-/* Divergência deliberada do catálogo fiel (achado Rust A1): o texto fiel
-   promete Windows, mas o porte ainda não captura no Windows — a mensagem
-   não pode prometer a plataforma em que ela mesma aparece. */
-pub const ERRO_PLATAFORMA: &str = "Conferir está disponível no macOS.";
+/* Texto fiel restaurado quando a captura Windows foi portada (fatia
+   capturar-Windows): o porte agora captura dos dois lados, como a 1.5.3. */
+pub const ERRO_PLATAFORMA: &str = "Conferir está disponível no macOS e no Windows.";
 pub const ERRO_JANELA_SUMIU: &str = "Essa janela não está mais aberta. Atualize a lista e escolha de novo.";
+/// `err.capture.minimized` / `err.capture.renderFail` / `err.capture.openFirst`
+/// do catálogo fiel (`{app}` interpolado na hora, como o `uiMsg` fiel).
+pub const ERRO_MINIMIZADA: &str = "A janela do {app} parece minimizada — restaure-a e tente de novo.";
+pub const ERRO_RENDER: &str = "Não foi possível capturar {app}: a janela não desenhou o próprio conteúdo. Nenhum pixel da tela foi capturado. Restaure ou reabra a janela e tente de novo.";
+pub const ERRO_ABRIR_PRIMEIRO: &str = "Abra o {app} primeiro: a janela dele não foi encontrada para a captura.";
 /// Adendo B5#7: os mesmos textos no catálogo EN fiel (`en.json`,
 /// `err.capture.*`/`err.conferir.*`) — com a interface em inglês, o erro
 /// do Conferir sai em inglês, como na 1.5.3.
 pub const ERRO_PERMISSAO_EN: &str = "Allow Screen Recording for Summa in System Settings > Privacy & Security > Screen Recording. Then reopen the app.";
 pub const ERRO_NAO_PNG_EN: &str = "The capture did not produce a valid PNG image.";
 pub const ERRO_LISTA_EN: &str = "Could not list the open windows.";
-pub const ERRO_PLATAFORMA_EN: &str = "Check is available on macOS.";
+pub const ERRO_PLATAFORMA_EN: &str = "Check is available on macOS and Windows.";
 pub const ERRO_JANELA_SUMIU_EN: &str = "That window is no longer open. Refresh the list and pick again.";
+pub const ERRO_MINIMIZADA_EN: &str = "The {app} window looks minimized — restore it and try again.";
+pub const ERRO_RENDER_EN: &str = "Could not capture {app}: the window did not draw its contents. No screen pixels were captured. Restore or reopen the window and try again.";
+pub const ERRO_ABRIR_PRIMEIRO_EN: &str = "Open {app} first — its window was not found to capture.";
 pub const ACELERADOR_GLOBAL: &str = "CommandOrControl+Shift+C";
 
 /// Os textos de erro do Conferir no idioma da interface guardada
@@ -44,6 +51,10 @@ pub struct TextosConferir {
     pub lista: &'static str,
     pub plataforma: &'static str,
     pub janela_sumiu: &'static str,
+    /// Com `{app}` para interpolar (só o caminho Windows os usa).
+    pub minimizada: &'static str,
+    pub render: &'static str,
+    pub abrir_primeiro: &'static str,
 }
 
 impl TextosConferir {
@@ -55,6 +66,9 @@ impl TextosConferir {
                 lista: ERRO_LISTA_EN,
                 plataforma: ERRO_PLATAFORMA_EN,
                 janela_sumiu: ERRO_JANELA_SUMIU_EN,
+                minimizada: ERRO_MINIMIZADA_EN,
+                render: ERRO_RENDER_EN,
+                abrir_primeiro: ERRO_ABRIR_PRIMEIRO_EN,
             }
         } else {
             TextosConferir {
@@ -63,6 +77,9 @@ impl TextosConferir {
                 lista: ERRO_LISTA,
                 plataforma: ERRO_PLATAFORMA,
                 janela_sumiu: ERRO_JANELA_SUMIU,
+                minimizada: ERRO_MINIMIZADA,
+                render: ERRO_RENDER,
+                abrir_primeiro: ERRO_ABRIR_PRIMEIRO,
             }
         }
     }
@@ -77,15 +94,12 @@ pub fn textos_salvos() -> TextosConferir {
     TextosConferir::do_idioma(Some(crate::idioma_resolvido_do_processo()))
 }
 
-/// A captura de janela existe nesta plataforma. No macOS o porte tem o
-/// mundo próprio abaixo (ScreenCaptureKit). No Windows AINDA NÃO há
-/// captura (falta o helper GDI como o `capture-win.cjs` fiel — lacuna
-/// registrada no item [~] Conferir da PARIDADE, fatia futura): até lá a
-/// disponibilidade é só macOS, para menu e atalho global sumirem juntos
-/// em vez de habilitarem um caminho que sempre erra (achado Rust A1;
-/// na fiel disponibilidade e captura andam juntas, `boot-host.mts:238`).
+/// A captura de janela existe nesta plataforma, como o
+/// `windowCaptureAvailable` fiel (`boot-host.mts:239`): macOS e
+/// Windows têm captura de verdade (ScreenCaptureKit / PrintWindow
+/// abaixo); o resto, não. Disponibilidade e captura andam juntas.
 pub fn capturar_disponivel() -> bool {
-    cfg!(target_os = "macos")
+    cfg!(any(target_os = "macos", target_os = "windows"))
 }
 
 /// O registro do atalho global só vale com os três simultâneos: a chave
@@ -127,6 +141,77 @@ pub struct ListaMundo {
     pub windows: Vec<JanelaBruta>,
 }
 
+/// CRC32 IEEE dos chunks PNG (bit a bit, sem tabela: PNG de janela é
+/// pequeno e o custo é irrelevante perto da captura).
+fn crc32_png(dados: &[u8]) -> u32 {
+    let mut crc = 0xffff_ffffu32;
+    for &byte in dados {
+        crc ^= byte as u32;
+        for _ in 0..8 {
+            crc = if crc & 1 == 1 {
+                (crc >> 1) ^ 0xedb8_8320
+            } else {
+                crc >> 1
+            };
+        }
+    }
+    !crc
+}
+
+fn adler32(dados: &[u8]) -> u32 {
+    let (mut a, mut b) = (1u32, 0u32);
+    for &byte in dados {
+        a = (a + byte as u32) % 65521;
+        b = (b + a) % 65521;
+    }
+    (b << 16) | a
+}
+
+/// Codifica RGBA em PNG válido (profundidade 8, sem filtro, blocos
+/// DEFLATE armazenados — zlib `78 01`). Sem crate nova: a captura do
+/// Windows precisava de um encoder e o grafo não tinha um direto.
+pub fn png_codificar(rgba: &[u8], largura: u32, altura: u32) -> Vec<u8> {
+    fn bloco(saida: &mut Vec<u8>, tipo: &[u8; 4], dados: &[u8]) {
+        saida.extend_from_slice(&(dados.len() as u32).to_be_bytes());
+        saida.extend_from_slice(tipo);
+        saida.extend_from_slice(dados);
+        let mut crc_dados = Vec::with_capacity(4 + dados.len());
+        crc_dados.extend_from_slice(tipo);
+        crc_dados.extend_from_slice(dados);
+        saida.extend_from_slice(&crc32_png(&crc_dados).to_be_bytes());
+    }
+    let mut bruto = Vec::with_capacity((largura as usize * 4 + 1) * altura as usize);
+    for linha in rgba.chunks_exact(largura as usize * 4) {
+        bruto.push(0);
+        bruto.extend_from_slice(linha);
+    }
+    let mut zlib = vec![0x78, 0x01];
+    let mut pos = 0;
+    loop {
+        let fim = (pos + 65535).min(bruto.len());
+        let bloco = &bruto[pos..fim];
+        zlib.push(u8::from(fim == bruto.len()));
+        let n = bloco.len() as u16;
+        zlib.extend_from_slice(&n.to_le_bytes());
+        zlib.extend_from_slice(&(!n).to_le_bytes());
+        zlib.extend_from_slice(bloco);
+        pos = fim;
+        if pos >= bruto.len() {
+            break;
+        }
+    }
+    zlib.extend_from_slice(&adler32(&bruto).to_be_bytes());
+    let mut png = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+    let mut ihdr = Vec::with_capacity(13);
+    ihdr.extend_from_slice(&largura.to_be_bytes());
+    ihdr.extend_from_slice(&altura.to_be_bytes());
+    ihdr.extend_from_slice(&[8, 6, 0, 0, 0]);
+    bloco(&mut png, b"IHDR", &ihdr);
+    bloco(&mut png, b"IDAT", &zlib);
+    bloco(&mut png, b"IEND", &[]);
+    png
+}
+
 /// PNG de verdade: ao menos 100 bytes e a assinatura `\x89PNG` — a mesma
 /// guarda que o host fiel aplicava ao arquivo do `screencapture`.
 pub fn validar_png(bytes: &[u8], nao_png: &str) -> Result<(), String> {
@@ -150,7 +235,11 @@ pub fn casca_capturar_listar() -> Result<ListaMundo, String> {
     {
         mundo::listar(&textos)
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "windows")]
+    {
+        nativo_win::listar(&textos)
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {
         Err(textos.plataforma.to_string())
     }
@@ -177,7 +266,19 @@ pub async fn casca_capturar_janela(
             crate::base64_codificar(&bytes)
         ))
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "windows")]
+    {
+        let textos = textos_salvos();
+        let bytes = tauri::async_runtime::spawn_blocking(move || nativo_win::capturar(id, textos))
+            .await
+            .map_err(|erro| format!("casca_capturar_janela: a captura foi cancelada: {erro}"))??;
+        validar_png(&bytes, textos.nao_png)?;
+        Ok(format!(
+            "data:image/png;base64,{}",
+            crate::base64_codificar(&bytes)
+        ))
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {
         let _ = (app, id);
         Err(textos_salvos().plataforma.to_string())
@@ -193,6 +294,235 @@ fn escala_da_janela(app: &tauri::AppHandle) -> f64 {
         .and_then(|janela| janela.scale_factor().ok())
         .filter(|escala| *escala > 0.0)
         .unwrap_or(2.0)
+}
+
+/// Captura do Windows, porte do `capture-win.cjs` fiel: listar os
+/// processos com janela (EnumWindows visíveis com título; `id` é o
+/// PID, como no listing do PowerShell fiel) e renderizar a janela
+/// principal do PID com `PrintWindow(PW_RENDERFULLCONTENT)` — sem
+/// ler pixels da tela. DPI-aware como o script fiel (o retângulo
+/// bate com os pixels físicos). Os erros seguem as situações do
+/// script: sem janela → abrir primeiro (processo vivo) ou janela
+/// sumiu (processo morto); minimizada → o texto do catálogo com o
+/// nome do processo; `PrintWindow` recusou → render do catálogo.
+#[cfg(target_os = "windows")]
+mod nativo_win {
+    use super::{png_codificar, JanelaBruta, LimitesJanela, ListaMundo, TextosConferir};
+    use std::sync::OnceLock;
+    use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT};
+    use windows::Win32::Graphics::Gdi::{
+        CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDIBits,
+        SelectObject, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS,
+    };
+    use windows::Win32::Storage::Xps::{PrintWindow, PRINT_WINDOW_FLAGS};
+    use windows::Win32::System::Threading::{
+        OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
+        PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
+        GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetProcessDPIAware,
+    };
+    use windows_core::BOOL;
+
+    struct Achada {
+        hwnd: HWND,
+        pid: u32,
+        titulo: String,
+        rect: RECT,
+    }
+
+    fn dpi_uma_vez() {
+        static FEITO: OnceLock<()> = OnceLock::new();
+        FEITO.get_or_init(|| {
+            let _ = unsafe { SetProcessDPIAware() };
+        });
+    }
+
+    fn texto_da_janela(hwnd: HWND) -> String {
+        unsafe {
+            let n = GetWindowTextLengthW(hwnd);
+            if n <= 0 {
+                return String::new();
+            }
+            let mut buf = vec![0u16; n as usize + 1];
+            let copiados = GetWindowTextW(hwnd, &mut buf);
+            if copiados <= 0 {
+                return String::new();
+            }
+            String::from_utf16_lossy(&buf[..copiados as usize])
+        }
+    }
+
+    unsafe extern "system" fn coletar(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        let coleta = unsafe { &mut *(lparam.0 as *mut Vec<Achada>) };
+        if unsafe { IsWindowVisible(hwnd).as_bool() } {
+            let mut pid = 0u32;
+            unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+            let mut rect = RECT::default();
+            if unsafe { GetWindowRect(hwnd, &mut rect) }.is_ok() {
+                coleta.push(Achada {
+                    hwnd,
+                    pid,
+                    titulo: texto_da_janela(hwnd),
+                    rect,
+                });
+            }
+        }
+        BOOL(1)
+    }
+
+    fn enumerar() -> Result<Vec<Achada>, ()> {
+        dpi_uma_vez();
+        let mut achadas: Vec<Achada> = Vec::new();
+        let ponteiro = LPARAM(&mut achadas as *mut Vec<Achada> as isize);
+        unsafe { EnumWindows(Some(coletar), ponteiro) }.map_err(|_| ())?;
+        Ok(achadas)
+    }
+
+    fn nome_processo(pid: u32) -> String {
+        let Ok(handle) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else {
+            return String::new();
+        };
+        let mut buf = vec![0u16; 1024];
+        let mut tamanho = buf.len() as u32;
+        let ok = unsafe {
+            QueryFullProcessImageNameW(
+                handle,
+                PROCESS_NAME_WIN32,
+                windows_core::PWSTR(buf.as_mut_ptr()),
+                &mut tamanho,
+            )
+            .is_ok()
+        };
+        let _ = unsafe { CloseHandle(handle) };
+        if !ok {
+            return String::new();
+        }
+        let caminho = String::from_utf16_lossy(&buf[..tamanho as usize]);
+        let base = caminho.rsplit(['\\', '/']).next().unwrap_or(&caminho);
+        base.strip_suffix(".exe")
+            .map(str::to_owned)
+            .unwrap_or_else(|| base.to_owned())
+    }
+
+    fn processo_vivo(pid: u32) -> bool {
+        match OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) {
+            Ok(handle) => {
+                let _ = unsafe { CloseHandle(handle) };
+                true
+            }
+            Err(_) => false,
+        }
+    }
+
+    fn rotulo(pid: u32) -> String {
+        let nome = nome_processo(pid);
+        if nome.is_empty() {
+            format!("processo {pid}")
+        } else {
+            nome
+        }
+    }
+
+    /// Renderiza o HWND com PrintWindow e devolve os pixels RGBA.
+    fn renderizar(hwnd: HWND, largura: i32, altura: i32) -> Option<Vec<u8>> {
+        let (w, h) = (largura as usize, altura as usize);
+        unsafe {
+            let dc = CreateCompatibleDC(None);
+            if dc.is_invalid() {
+                return None;
+            }
+            let bitmap = CreateCompatibleBitmap(dc, largura, altura);
+            if bitmap.is_invalid() {
+                let _ = DeleteDC(dc);
+                return None;
+            }
+            let previo = SelectObject(dc, bitmap.into());
+            /* PW_RENDERFULLCONTENT (2): desenha o conteúdo inteiro da
+               janela, não só a parte visível — o mesmo flag do script. */
+            let imprimiu = PrintWindow(hwnd, dc, PRINT_WINDOW_FLAGS(2)).as_bool();
+            let mut bmi = BITMAPINFO::default();
+            bmi.bmiHeader = BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: largura,
+                biHeight: -altura,
+                biPlanes: 1,
+                biBitCount: 32,
+                ..Default::default()
+            };
+            let mut pixels = vec![0u8; w * h * 4];
+            let linhas = if imprimiu {
+                GetDIBits(
+                    dc,
+                    bitmap,
+                    0,
+                    altura as u32,
+                    Some(pixels.as_mut_ptr() as *mut core::ffi::c_void),
+                    &mut bmi,
+                    DIB_RGB_COLORS,
+                )
+            } else {
+                0
+            };
+            SelectObject(dc, previo);
+            DeleteObject(bitmap.into());
+            DeleteDC(dc);
+            if linhas == 0 {
+                return None;
+            }
+            for pixel in pixels.chunks_exact_mut(4) {
+                pixel.swap(0, 2);
+            }
+            Some(pixels)
+        }
+    }
+
+    pub fn listar(textos: &TextosConferir) -> Result<ListaMundo, String> {
+        let achadas = enumerar().map_err(|_| textos.lista.to_string())?;
+        Ok(ListaMundo {
+            permission: true,
+            windows: achadas
+                .into_iter()
+                .filter(|a| !a.titulo.is_empty())
+                .map(|a| JanelaBruta {
+                    id: a.pid,
+                    app: nome_processo(a.pid),
+                    title: a.titulo,
+                    bounds: LimitesJanela {
+                        x: a.rect.left as f64,
+                        y: a.rect.top as f64,
+                        width: (a.rect.right - a.rect.left) as f64,
+                        height: (a.rect.bottom - a.rect.top) as f64,
+                    },
+                })
+                .collect(),
+        })
+    }
+
+    pub fn capturar(pid: u32, textos: TextosConferir) -> Result<Vec<u8>, String> {
+        let nome = rotulo(pid);
+        let achadas = enumerar().map_err(|_| textos.render.replace("{app}", &nome))?;
+        let alvo = achadas
+            .iter()
+            .filter(|a| a.pid == pid)
+            .max_by_key(|a| (a.rect.right - a.rect.left) * (a.rect.bottom - a.rect.top));
+        let Some(alvo) = alvo else {
+            return Err(if processo_vivo(pid) {
+                textos.abrir_primeiro.replace("{app}", &nome)
+            } else {
+                textos.janela_sumiu.to_string()
+            });
+        };
+        let largura = alvo.rect.right - alvo.rect.left;
+        let altura = alvo.rect.bottom - alvo.rect.top;
+        if unsafe { IsIconic(alvo.hwnd).as_bool() } || largura <= 0 || altura <= 0 {
+            return Err(textos.minimizada.replace("{app}", &nome));
+        }
+        let rgba = renderizar(alvo.hwnd, largura, altura)
+            .ok_or_else(|| textos.render.replace("{app}", &nome))?;
+        Ok(png_codificar(&rgba, largura as u32, altura as u32))
+    }
 }
 
 /// Estado do atalho global ⌘⇧C (`desk/conferir-global-shortcut.cjs`):
@@ -342,17 +672,19 @@ pub(crate) mod atalho_win;
 #[cfg(test)]
 mod test_conferir {
     use super::{
-        capturar_disponivel, deve_registrar_global, validar_png, EstadoConferirGlobal, ERRO_PLATAFORMA_EN,
+        capturar_disponivel, deve_registrar_global, png_codificar, validar_png, EstadoConferirGlobal,
         StatusGlobal, TextosConferir, ACELERADOR_GLOBAL, ERRO_NAO_PNG, ERRO_NAO_PNG_EN,
-        ERRO_PERMISSAO_EN,
+        ERRO_PERMISSAO_EN, ERRO_PLATAFORMA_EN,
     };
 
-    /// A disponibilidade só vale onde há captura de verdade (achado
-    /// Rust A1): hoje só macOS. No Windows o item de menu nasce
-    /// desabilitado e o global não registra até a fatia capturar-Windows.
+    /// P0-1: a disponibilidade espelha o `windowCaptureAvailable` fiel —
+    /// macOS e Windows têm captura de verdade; o resto, não.
     #[test]
-    fn disponivel_so_no_macos() {
-        assert_eq!(capturar_disponivel(), cfg!(target_os = "macos"));
+    fn disponivel_no_macos_e_no_windows() {
+        assert_eq!(
+            capturar_disponivel(),
+            cfg!(any(target_os = "macos", target_os = "windows"))
+        );
     }
 
     /// P1-1: o global só registra com chave ligada, captura e flag
@@ -399,13 +731,36 @@ mod test_conferir {
         assert_eq!(en.permissao, ERRO_PERMISSAO_EN);
         assert_eq!(en.nao_png, ERRO_NAO_PNG_EN);
         assert!(en.janela_sumiu.contains("no longer open"), "{}", en.janela_sumiu);
-        /* A1: o texto não promete Windows enquanto o porte não captura lá. */
+        /* O texto do catálogo fiel voltou com a captura Windows portada. */
         assert_eq!(en.plataforma, ERRO_PLATAFORMA_EN);
-        assert!(!en.plataforma.contains("Windows"), "{}", en.plataforma);
+        assert!(en.plataforma.contains("macOS and Windows"), "{}", en.plataforma);
+        assert!(en.minimizada.contains("{app}"), "{}", en.minimizada);
         let pt = TextosConferir::do_idioma(Some("pt-BR"));
+        assert!(pt.plataforma.contains("macOS e no Windows"), "{}", pt.plataforma);
         assert!(pt.permissao.contains("Gravação de Tela"), "{}", pt.permissao);
         assert_eq!(TextosConferir::do_idioma(None), pt);
         assert_eq!(TextosConferir::do_idioma(Some("es")), pt);
+    }
+
+    /// PNG dourado: 1×1 vermelho opaco, byte a byte (zlib stored gerado
+    /// por Python `zlib.compress(..., 0)` — o encoder tem de casar).
+    #[test]
+    fn png_um_pixel_vermelho_confere_o_dourado() {
+        fn de_hex(texto: &str) -> Vec<u8> {
+            (0..texto.len())
+                .step_by(2)
+                .map(|i| u8::from_str_radix(&texto[i..i + 2], 16).unwrap())
+                .collect()
+        }
+        let png = png_codificar(&[255, 0, 0, 255], 1, 1);
+        assert_eq!(
+            png,
+            de_hex(concat!(
+                "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489",
+                "00000010494441547801010500faff00ff0000ff050001fffa5c88d1",
+                "0000000049454e44ae426082"
+            ))
+        );
     }
 
     #[test]
