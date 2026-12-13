@@ -3048,3 +3048,7 @@ test:atualizador exit 0 (3/3 PASS). PARIDADE só notas;
 item do atualizador/substituição segue `[~]` (sem prova de
 campo nos três sistemas). Contagem mecânica: 45 [x] /
 9 [~] / 0 [ ]. CI deste push no commit seguinte.
+- CI `49058210608` (head `67c5678`): success ×3 (macos
+  `150903328640`, windows `150903328758`, linux
+  `150903328777`), `ALL PROOFS CHECK` conferido 1× por
+  job no log. D29 FECHADO (merge `c56a77b`).
