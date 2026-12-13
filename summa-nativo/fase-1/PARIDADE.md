@@ -1577,7 +1577,8 @@ são trabalho da B.11:
   legenda do shim (DECISÃO B.11 nº 19). Prova em Windows Server 2022
   e Linux KWin/X11: pares 1100×700 nos dois temas, menu, arrasto,
   minimizar, maximizar, restaurar e fechar. A aparência dos botões
-  e do popup não é idêntica à da 1.5.3; Wayland não foi provado.
+  e do popup não é idêntica à da 1.5.3; Wayland não foi provado
+  (dono: **Lucas** — Wayland, outros DPIs e 2 monitores).
   [Prova e limites](../tauri/RESULTADO-barra-janela.md).
   Restauração com dois monitores segue no B9#2, com Lucas.
 - B9#5 `notify` fora do macOS e clique-para-focar com banner
@@ -1689,8 +1690,13 @@ são trabalho da B.11:
     segunda e a terceira página um parágrafo antes e o texto
     extraído perde a ligatura em “reflexão”; os 60 parágrafos
     constam e as páginas renderizadas não estão vazias. A
-    equivalência exata entre motores segue `[~]`, com a
-    orquestradora; ver prova no ESTADO.
+    equivalência exata entre motores segue `[~]`, dono:
+    **Devin** (prova no Linux dele) — correção de CSS de
+    impressão (orphans/widows Linux) pronta na branch
+    `t3/item6-pdf-linux-quebras`, sem merge até a prova;
+    passo exato no ESTADO (13/12) e no `DEVIN.md` §7. Quebras
+    diferentes são deslocamento de layout (DECISÃO DO DUET):
+    igualando com prova vira `[x]`; sem igualar, [~] e decisão.
   - Correção da fatia curta (`tauri/RESULTADO-B11-FATIA-CURTA.md` §1):
     a causa do cabeçalho era texto/lógica do porte, não semente — o
     `connect` servia a loja fake (`Conversa N`,

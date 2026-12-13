@@ -3985,3 +3985,54 @@ fora da fatia; o CI Windows não roda `cargo test`.
   success ×3 no head `18bb664` (linux 151264360318, windows
   151264360667, macos 151264360671), ALL PROOFS CHECK 1×/job.
   Fila de rebuild esgotada; próximo: F6.
+- MARCO F6 FECHADO (13/12): merge `b73130d` + adendo PARIDADE
+  `b3e2668`, sobre o remoto do Devin (PR #4, barra de janela);
+  suíte refeita na árvore mesclada (head `8f0d840`): npm
+  693/693, fidelidade 673, check 287, parity 3, proof ok, tear
+  200/200, cargo 275 passed/1 ignored, build assinado,
+  test:janela 10/10 (MD5 igual), test:atualizador 3/3;
+  paridade 46 [x] / 9 [~] / 0 [ ] (PR #4 virou um item).
+  Par do menu de material gerado/promotion aberto dos dois
+  lados, estados iguais, 2 temas
+  (`par-f6-material-menu-{claro,escuro}.png`); diff de conteúdo
+  0,56% claro / 0,22% escuro. CI run 49175364235 success ×3 no
+  head `8f0d840` (windows 151275513782, linux 151275514037,
+  macos 151275514087), ALL PROOFS CHECK 1×/job.
+- Item 6 (PDF do Material no Linux, quebras de página):
+  DECISÃO DO DUET (13/12): tentar igualar às quebras da 1.5.3
+  por CSS de impressão Linux (orphans/widows); igualando com
+  prova vira `[x]`; ligadura e rodapé corrido seguem o critério
+  de motor se as quebras igualarem. A prova é no Linux
+  (WebKitGTK; este Mac não tem): o CI Linux usa xvfb só para
+  capturas exploratórias, sem cargo test nem impressão — prova
+  de CI não tentada. Correção pronta em branch própria
+  `t3/item6-pdf-linux-quebras` (NÃO mesclada); item segue
+  `[~]` com dono **Devin** (prova), orquestradora na decisão se
+  não igualar.
+  Passo de prova do Devin (máquina dele, display :0, como na
+  prova A4 de campo):
+  1. `git checkout t3/item6-pdf-linux-quebras` (worktree própria)
+     e `bash scripts/build-macos-assinado.sh` — no Linux o
+     script/build compila o binário (bundle só macOS; o binário
+     Linux sai do `tauri build --no-bundle` equivalente do CI).
+  2. Gerar o PDF do porte com a MESMA semente sintética de 60
+     parágrafos da prova A4, pela sonda do app isolado
+     (`SUMMA_NATIVO_LADO_PROVA=d2d3` via
+     `provar-tauri-b11d2d3.mjs`) e conferir com
+     `pdftotext -layout` por página: contagem cumulativa de
+     parágrafos por folha (meta fiel: 15/32/49/60).
+  3. Gerar o PDF da fiel com o mesmo material
+     (`scripts/sondar-fiel-material-pdf.cjs`, printToPDF A4) e
+     repetir a contagem.
+  4. Se os dois lados derem 15/32/49/60: quebras igualadas —
+     reportar de volta para o merge virar `[x]` (ligadura/rodapé
+     seguem como motor). Se não igualar: reportar contagem por
+     folha dos dois lados e qual parágrafo mudou de página —
+     volta como DECISÃO PARA O DUET, sem nova tentativa cega.
+- Auditoria dos itens do Devin no PARIDADE (13/12, pedido do
+  Duet): item 9 Conferir `[~]` certo (captura Windows provada
+  em campo; envio a provedor real em aberto); item 7 cofre
+  Windows `[~]` certo (sem prova de campo Windows no
+  RESULTADO-A3; Linux provado em D-Bus isolada); item 10
+  barra `[x]` com prova Win/Linux (Wayland/DPI e 2 monitores:
+  dono Lucas, explicitado no B9#3).
