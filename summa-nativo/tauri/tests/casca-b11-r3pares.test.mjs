@@ -11,7 +11,7 @@ import test from 'node:test';
 
 test('sonda backuppar: Rust aceita o modo, shim despacha e o artefato carrega a sonda', () => {
   const janelaRs = fs.readFileSync(new URL('../src-tauri/src/janela.rs', import.meta.url), 'utf8');
-  assert.match(janelaRs, /\| "backuppar"\)/, 'lado_prova_de aceita backuppar');
+  assert.match(janelaRs, /\| "backuppar"( \| "minipend")?( \| "quadropend")?\)/, 'lado_prova_de aceita backuppar');
   const shim = fs.readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
   assert.match(shim, /modo === 'backuppar'/, 'o dispatch chama a sonda');
   assert.match(shim, /sondarProvaBackupPar/, 'a sonda existe no shim');
