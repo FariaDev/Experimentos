@@ -3917,16 +3917,23 @@ no commit seguinte.
   F5 → Livros → par 1100, uma fatia por merge.
 
 MARCO: Título e barra de janela (item 10 + B9#3), fatia
-`t3/barra-janela-win-linux` (provas em `f2fc44c` e `0449224`;
-CI ×3 no head final: run ID **PENDENTE**, sem merge). Windows Server
-2022 e Linux KWin/X11: 16 PNGs de 1100×700, claro e escuro, com
+`t3/barra-janela-win-linux` (provas em `f2fc44c` e `0449224`).
+Windows Server 2022 e Linux KWin/X11: 16 PNGs de 1100×700, claro e escuro, com
 menu, arrasto e controles exercitados. `Summa — Livre` confirmado
 na primeira abertura; no Windows, fechar pelo overlay funcionou
 também no assistente após a correção de `inert`. B9#2 (segundo
 monitor) segue pendente com Lucas; Wayland não foi testado.
 [Resultados e limites](../tauri/RESULTADO-barra-janela.md).
 
-§4 no Linux: Node 689 passaram/1 pulado, fidelidade 673,
+CI ×3 da revisão de código `8a8bbf2`:
+[run 49166437348](https://github.com/FariaDev/Experimentos/actions/runs/49166437348),
+com Devin Review verde. Saída da etapa Provas Bend em cada job:
+
+- [Linux](https://github.com/FariaDev/Experimentos/actions/runs/49166437348/job/151246967512): `2026-12-13T21:32:10.2619191Z ALL PROOFS CHECK`
+- [Windows](https://github.com/FariaDev/Experimentos/actions/runs/49166437348/job/151246967484): `2026-12-13T21:32:04.4090620Z ALL PROOFS CHECK`
+- [macOS](https://github.com/FariaDev/Experimentos/actions/runs/49166437348/job/151246967260): `2026-12-13T21:32:08.7493120Z ALL PROOFS CHECK`
+
+§4 no Linux: Node 690 passaram/1 pulado, fidelidade 673,
 sintaxe 285, paridade 3, `ALL PROOFS CHECK`, Tear 200/200,
 Rust 273 passaram/2 ignorados. `test:janela` e
 `test:atualizador` pararam no preflight por artefatos macOS
