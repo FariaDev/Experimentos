@@ -3588,3 +3588,59 @@ no commit seguinte.
   1× por job conferido. F2 FECHADO (fatia `cd7a821`, merge
   `28e12a5`) — fechamento pelo `[~]` honesto do B8#10; a
   recaptura do porte fica na fatia futura da sonda `prova`.
+- MARCO capturar-Windows (merge `f90364d`): branch
+  `t3/capturar-windows` com CI `49106921715` verde ×3 (compilação
+  Windows/Linux provada); suíte local do merge verde: npm 683/683,
+  fidelidade 673, check 283, parity ok, proof ALL PROOFS CHECK,
+  tear 200/200, cargo 272 passed/1 ignored, bundle fresco MD5
+  `ce51794a…`, janela 10/10 com MD5 igual antes/depois,
+  atualizador 3/3. Prova de captura real no Windows tentada no job
+  windows do CI em três medições: janela do Notepad preta após 15 s;
+  janela própria sem o vermelho esperado — diagnóstico
+  `wm_print=0` com `PrintWindow=true`; flags 1 e 2 idênticas
+  (84× `PrintWindow=true` nos dois). Limitação do runner (não pinta
+  via `PrintWindow`), não do código. Fallback pela decisão do Duet:
+  o teste de captura real fica preservado como `#[ignore]` com o
+  comando exato para a máquina Windows do Devin (`cargo test
+  captura_real_janela_do_sistema -- --ignored --nocapture` em
+  `src-tauri`), o passo saiu do workflow, a produção mantém a flag
+  fiel 2 (PW_RENDERFULLCONTENT, igual ao `capture-win.cjs` da
+  1.5.3), DEVIN.md/PARIDADE/RESULTADO atualizados; `[~]` Conferir no
+  Windows aberto com dono Devin. CI do head `2a2ee7f` (run
+  `49118413068`): macos `151093915523` success, windows
+  `151093915727` success, linux falha ambiental do flaky abaixo.
+- Flaky do phone/Linux confirmado, contagem 2: run `49118413068`,
+  job linux `151093915750` falhou com `ERR_MODULE_NOT_FOUND` de
+  `@tauri-apps/api/core.js` em `casca-b11-phone.test.mjs` — mesmo
+  padrão da 1ª ocorrência (run `49101557716`, tentativa 1). Causa:
+  `npm ci` ocasionalmente incompleto no runner;
+  `casca-real/node_modules` é gitignored e não versionado, então o
+  teste resolve `@tauri-apps/api` pelo `node_modules` pai, que
+  estava sem o `core.js`. Com a contagem 2, a fatia de fix foi
+  aplicada no workflow (commit `ea6b5c7`): o passo `npm ci`
+  verifica `node_modules/@tauri-apps/api/core.js`, reinstala uma
+  vez se faltar e fecha com `test -f`.
+- Correção do piso do `tmutil` (Duet, revisão 09:25 BRT): o piso é
+  25 GB decimais = 24.414.063 KiB livres. Desvio registrado:
+  `tmutil thinlocalsnapshots` foi rodado acima desse piso durante a
+  limpeza da F2 (26.123.460 → 26.500.816 KiB e 26.153.204 →
+  26.438.072 KiB, já registrados acima) e em limpezas anteriores na
+  faixa de 26,0–26,2M KiB. Daqui em diante: `tmutil` só abaixo de
+  24.414.063 KiB; entre o piso e o portão de disco do bundle
+  (26.214.400 KiB), só limpeza pela lista PODE; nenhum subagente
+  abaixo de 27 GiB (28.311.896 KiB). Disco agora: 26.220.124 KiB —
+  acima do portão do bundle por margem mínima, abaixo de 27 GiB
+  (sem subagentes; F3 será inline).
+- CI final `49120099881` (head `28f4979`): success ×3 — linux
+  `151099214286`, windows `151099214466`, macos `151099214551` —
+  `ALL PROOFS CHECK` conferido 1× por job no log. A tentativa
+  anterior (`49119409008`, head `ea6b5c7`) falhou só no Windows: o
+  bloco bash de verificação do `core.js` quebrou no PowerShell do
+  runner (`ParserError` no passo `npm ci`); corrigido com
+  `shell: bash` explícito no passo (commit `28f4979`).
+  capturar-Windows FECHADO (merge `f90364d`; fatia
+  `t3/capturar-windows`): compilação Windows/Linux provada no CI,
+  produção com a flag fiel 2; a prova de captura real em máquina
+  Windows segue `[~]` com dono Devin, com o passo exato no
+  DEVIN.md. Este commit de ESTADO vai no push do merge seguinte
+  (F3).
