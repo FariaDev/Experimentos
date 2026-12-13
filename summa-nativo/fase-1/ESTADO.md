@@ -2966,3 +2966,28 @@ foi esse erro de snapshot, não regressão — snapshot é a
   porte; teste de recusa por modo `skip` no Windows.
   Local: arquivo 5/5, suíte 613/613. CI refeito no commit
   do fix.
+- INCIDENTE DE ISOLAMENTO (prep Capturas-pendentes) [~]
+  (dono: Lucas — só ele fecha): na 1ª captura do diálogo do
+  fiel, SEM `--user-data-dir`, o Electron leu o userData
+  real; um Return salvou `Mesa — Alemão — 2026-12-12
+  05.55.md` (59 bytes, só cabeçalho) no vault real
+  `/Users/would/Documents/Obsidian Vault/Summa/` e o boot
+  reescreveu `desk.json`/`study-stats.json` do runtime
+  real. Arquivo exportado e as 2 fotos com matéria real
+  foram apagados na hora; os dois jsons NÃO foram
+  restaurados (decisão do Duet 23:25 BRT: nada restaurar —
+  o Lucas, já avisado, decide). Divulgação completa no
+  MARCO do merge Capturas-pendentes. Guarda atual:
+  `captura-cdp.mjs` aborta lançamento sem `--user-data-dir`
+  temporário, e os scripts de captura/prova importam
+  `isolamento-captura.mjs` (12+ arquivos conferidos).
+- CI `49055553979` (head `6c323f9`, push
+  `73e819b..6c323f9`): success ×3 (linux
+  `150894624064`, windows `150894624073`, macos
+  `150894623789`), `ALL PROOFS CHECK` conferido 1× por
+  job no log. Ambitus FECHADO (merge `0f3f85b` + fixes
+  `73e819b`/`6c323f9`); item Conferir segue `[~]` (sem
+  prova de campo contra OpenCode real). Revisão sábado:
+  4 subagentes somente leitura lançados (Rust, Shim,
+  Testes, Paridade) em worktrees próprias no HD sobre
+  `6c323f9`; achados viram fila de fatias.
