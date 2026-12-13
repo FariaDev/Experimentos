@@ -19,6 +19,13 @@
     break-inside: avoid;
   }
   [data-margens-no-fluxo] .pdf-doc .pdf-run-foot .pdf-run-r { display: none }
+  /* Quebras do WebKitGTK: a prova de campo no Linux (item 6 do
+     DEVIN.md §6) quebrou as folhas 2-3 um parágrafo antes da fiel
+     (15/31/48/60 × 15/32/49/60); orphans/widows 1 libera a
+     fragmentação que o motor segura, igualando a saída à da fiel
+     sem tocar no conteúdo. Prova pendente no Linux (passo no
+     ESTADO); macOS/Windows não setam data-margens-no-fluxo. */
+  [data-margens-no-fluxo] .pdf-doc p { orphans: 1; widows: 1; }
 }
 </style>
 </head>

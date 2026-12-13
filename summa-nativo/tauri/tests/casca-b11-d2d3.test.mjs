@@ -37,6 +37,7 @@ test('D2 Linux: página de impressão mantém as linhas correntes sem o número 
   assert.match(rust, /#\[cfg\(target_os = "linux"\)\]\s+let script = .*dataset\.margensNoFluxo/);
   assert.match(html, /@media print\s*\{\s*\[data-margens-no-fluxo\] \.pdf-doc \.pdf-run-head,\s*\[data-margens-no-fluxo\] \.pdf-doc :is\(\[data-model="lista"\], \[data-model="formulario"\]\) \.pdf-run-foot\s*\{\s*display: flex/);
   assert.match(html, /\[data-margens-no-fluxo\] \.pdf-doc \.pdf-run-foot \.pdf-run-r\s*\{\s*display: none/);
+  assert.match(html, /\[data-margens-no-fluxo\] \.pdf-doc p\s*\{\s*orphans: 1; widows: 1; \}/);
 });
 
 /** O disco falso dos dois fluxos: config/desk isolados, diário, palco/pasta. */
