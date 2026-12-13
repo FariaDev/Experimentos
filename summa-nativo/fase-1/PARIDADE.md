@@ -1581,7 +1581,16 @@ são trabalho da B.11:
   geometria `68,49,1192,763` → `0,29,1280,803` e fotos nos dois
   temas conferidas (`tauri/capturas/casca-b11f4-fullscreen-{claro,escuro}.png`,
   DECISÃO B.11 nº 20). Par do lado fiel não produzido nesta
-  fatia.
+  fatia. Adendo F5 (13/12): par fiel × porte nos dois temas
+  produzido (`tauri/capturas/par-fullscreen-{claro,escuro}.png`,
+  menu Visualizar aberto dos dois lados em
+  `par-fullscreen-menu-{claro,escuro}.png` — os dois "Tela cheia"
+  (`🌐F` e `⌃⌘F`) no macOS, item novo do porte em `menu.rs`);
+  geometria idêntica `0,29,1280,803` dos dois lados e temas,
+  mesmas caixas; resíduo do painel direito é estado de semente
+  (tutor desligado no porte × ligado na fiel), rastreado no item
+  do tutor desligado — `[x]` mantido com o par
+  (`RESULTADO-B11-F5-FULLSCREEN.md`).
 - Sidechat/passividade — **[x]** (fatia 5 da B.11): hosts
   `sidechat-*`/`passivity-*` refeitos nos shims do porte com os
   núcleos Bend espelhados em JS puro, detach em segunda janela

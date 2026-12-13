@@ -371,7 +371,7 @@ fn instalar_menu_interno(
             Some(rotulo(pedido, "menu.role.selectAll", "Selecionar tudo")),
         )?);
 
-    let visual = SubmenuBuilder::new(app, rotulo(pedido, "menu.view", "Visualizar"))
+    let mut visual = SubmenuBuilder::new(app, rotulo(pedido, "menu.view", "Visualizar"))
         .item(&item("menu:command-palette", rotulo(pedido, "menu.palette", "Buscar ações…"), true)?)
         .item(&PredefinedMenuItem::separator(app)?)
         .item(&item("menu:reload", rotulo(pedido, "menu.role.reload", "Recarregar"), true)?)
@@ -379,6 +379,18 @@ fn instalar_menu_interno(
             app,
             Some(rotulo(pedido, "menu.role.togglefullscreen", "Tela cheia")),
         )?);
+    if cfg!(target_os = "macos") {
+        /* F5: no macOS a fiel mostra DOIS "Tela cheia" (o 🌐F do papel e
+           o ⌃⌘F) — medido na captura do menu 1.5.3. O segundo é item
+           custom com o accelerator fixo do papel; o clique alterna a
+           tela cheia em tratar_clique. Fora do macOS a fiel tem um só. */
+        let tela_cheia = MenuItemBuilder::new(rotulo(pedido, "menu.role.togglefullscreen", "Tela cheia"))
+            .id("menu:fullscreen")
+            .accelerator("Ctrl+Cmd+F")
+            .enabled(true)
+            .build(app)?;
+        visual = visual.item(&tela_cheia);
+    }
 
     let app_menu = app_menu.build()?;
     let editar = editar.build()?;
@@ -450,6 +462,14 @@ pub fn tratar_clique(app: &tauri::AppHandle, id: &str) {
         if let Some(janela) = app.get_webview_window("principal") {
             let _ = janela.eval("location.reload()");
             eprintln!("[casca-menu] recarregar via=eval");
+        }
+        return;
+    }
+    if id == "menu:fullscreen" {
+        if let Some(janela) = app.get_webview_window("principal") {
+            let atual = janela.is_fullscreen().unwrap_or(false);
+            let _ = janela.set_fullscreen(!atual);
+            eprintln!("[casca-menu] tela cheia alternada para {}", !atual);
         }
         return;
     }
@@ -665,5 +685,21 @@ mod testes_menu {
             assert!(evento_de(id).is_some(), "{id}");
         }
         assert_eq!(evento_de("menu:reload"), None);
+        assert_eq!(evento_de("menu:fullscreen"), None);
+    }
+
+    #[test]
+    fn visualizar_tem_dois_tela_cheia_no_macos() {
+        /* F5: a fiel no macOS mostra dois "Tela cheia" no Visualizar
+           (🌐F do papel + ⌃⌘F); o segundo é o item custom
+           menu:fullscreen DEPOIS do PredefinedMenuItem::fullscreen. */
+        let fonte = include_str!("menu.rs");
+        let papel = fonte
+            .find("PredefinedMenuItem::fullscreen")
+            .expect("item de papel fullscreen presente");
+        let custom = fonte
+            .find("\"menu:fullscreen\"")
+            .expect("item custom menu:fullscreen presente");
+        assert!(papel < custom, "fullscreen custom depois do papel");
     }
 }

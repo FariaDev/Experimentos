@@ -117,11 +117,11 @@ async function derrubar(filho) {
 
 if (cenario === 'virgem') {
   const tema = temaDe(process.argv[3]);
-  // Bounds 1200x700 do par (espelho janela-limites.json, mecanismo F1):
-  // a janela do porte nasce no mesmo tamanho lógico da fiel. 1200 (e não
-  // 1100) porque o first-run.css empilha hero+card em coluna a <=1100px
-  // (medido na F4: a 1100 o porte perdia a coluna do hero).
-  writeFileSync(path.join(DIR_VIRGEM, 'janela-limites.json'), `${JSON.stringify({x: 40, y: 50, width: 1200, height: 700})}\n`);
+  // Bounds do par (espelho janela-limites.json, mecanismo F1): a janela
+  // do porte nasce no mesmo tamanho lógico da fiel. Padrão 1200x700
+  // (SUMMA_B6_LARGURA muda para o par a 1100x700 da fatia de viewport).
+  const larguraPar = Number(process.env.SUMMA_B6_LARGURA || 1200);
+  writeFileSync(path.join(DIR_VIRGEM, 'janela-limites.json'), `${JSON.stringify({x: 40, y: 50, width: larguraPar, height: 700})}\n`);
   // Idioma do par via semente de estado: a resolução da shim lê
   // `uiLanguage` do estado antes do navigator.language (o -AppleLanguages
   // do WKWebView não moveu a língua no virgem — medido na F4).
