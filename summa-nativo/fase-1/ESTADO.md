@@ -3180,3 +3180,7 @@ da `.app` no HD externo, MD5 `217d09b1…` conferido antes/depois
 inalterado; test:atualizador 3/3 PASS. Nenhuma caixa tocada.
 Contagem mecânica: 45 [x] / 9 [~] / 0 [ ]. CI deste push no
 commit seguinte.
+- CI `49066496827` (head `4268c58`): success ×3 (windows
+  `150929941582`, macos `150929941765`, linux
+  `150929941788`), `ALL PROOFS CHECK` conferido 1× por
+  job no log. Capturas-porte FECHADO (merge `58c13a2`).
