@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NVUtDmBT8esCLRfX6J044RNHoIx3kQyjioKo04YSJEE=' 'wasm-unsafe-eval' 'sha256-NVUtDmBT8esCLRfX6J044RNHoIx3kQyjioKo04YSJEE=' 'sha256-NVUtDmBT8esCLRfX6J044RNHoIx3kQyjioKo04YSJEE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2mpHemi8uSMM4qub2IRxjGbsKF+ABmw896NhwcncYvc=' 'wasm-unsafe-eval' 'sha256-2mpHemi8uSMM4qub2IRxjGbsKF+ABmw896NhwcncYvc=' 'sha256-2mpHemi8uSMM4qub2IRxjGbsKF+ABmw896NhwcncYvc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -24768,6 +24768,30 @@ async function sondarProvaLateral(modo) {
         registrarReal('sondaLeitorSel', `${rotulo} ${i + 1}/${total} ${texto.slice(i * 100, (i + 1) * 100)}`);
       }
     };
+    /* Capturas editor B.11: com o painel vazio (boot virgem), publica o
+       retângulo do seletor do leitor para o harness clicar nele e na
+       opção "Abrir PDF…" — o fluxo abrir→anotar dos achados P0/P1/P2,
+       sem painel pré-aberto. Só leitura; quem já abre com PDF pula
+       esta fase sozinho (canvas presente) e nada muda. */
+    const seletorSel = () => document.querySelector('.pdf-panel .pdf-select');
+    await esperarSonda(
+      () => !!seletorSel() || !!document.querySelector('.pdf-panel canvas'), 25000);
+    const vaziaSel = !!seletorSel() && !document.querySelector('.pdf-panel canvas');
+    if (vaziaSel) {
+      const botaoAbrirSel = () => [...document.querySelectorAll('.pdf-panel button')]
+        .find((b) => (b.textContent || '').trim() === 'Abrir');
+      /* O idioma salvo pode assentar depois do primeiro paint (botão
+         nasce "Open" e vira "Abrir") e outro painel pode ter canvas
+         antes do botão nascer: esperar só o botão (60 s), senão o
+         harness recebe abrir=null de forma intermitente. */
+      await esperarSonda(() => !!botaoAbrirSel(), 60000);
+      publicarSel('sel-vazia', {
+        innerW: window.innerWidth, innerH: window.innerHeight,
+        seletor: centroSel(seletorSel()), abrir: centroSel(botaoAbrirSel()),
+        numeroPaineis: document.querySelectorAll('.pdf-panel').length,
+      });
+      registrarReal('sondaLeitorSel', 'vazia-ok');
+    }
     const zoomSel = () => painelSel()?.querySelector('.zoom-label')?.textContent?.trim() ?? '';
     const linhaSel = () => {
       const pagina = painelSel()?.querySelector('.pdf-page');
