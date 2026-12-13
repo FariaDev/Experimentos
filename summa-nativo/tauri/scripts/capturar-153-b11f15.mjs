@@ -20,7 +20,7 @@ const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ_PORT = path.dirname(RAIZ_SCRIPTS);
 const BASE_PROVA = '/tmp/summa-b11f15-prova';
-const BASE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/b11f15-prova');
+const BASE = process.env.B11F15_BASE || path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/b11f15-prova');
 const REF_DESK = path.join(BASE, 'ref153');
 const APP_ROOT = path.join(BASE_PROVA, `ref153app-${tema}`);
 const RUNTIME = path.join(APP_ROOT, 'runtime');
@@ -86,16 +86,25 @@ writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify({
   courses: [{id: 'curso-b1', name: 'Cálculo ILucas', path: pastaCurso, color: '#graphite'}],
   hiddenCourses: [],
 })}\n`);
-writeFileSync(path.join(RUNTIME, 'estado.json'), `${JSON.stringify({
+/* Bounds 1100x700, os mesmos do lado porte (precedente da fatia
+   janela): 1600 de largura era grampeado pela tela (`placeWindow`
+   recorta na borda do display; medido 2460 px em vez de 3200 na
+   recaptura F1). A fiel 1.5.3 lê `desk.json` (não `estado.json`) —
+   os dois recebem a mesma semente. */
+const boundsLeitor = {x: 40, y: 50, width: 1100, height: 700};
+const sementeLeitor = {
   theme: tema === 'escuro' ? 'dark' : 'light',
   chatWidth: 390, pdfSplit: 0.5,
   passivityNotice: true,
+  bounds: boundsLeitor,
   pdfs: [{
     path: pdfPath, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false,
     cursoId: 'curso-b1',
   }],
   releaseNotesSeen: '1.5.3',
-})}\n`);
+};
+writeFileSync(path.join(RUNTIME, 'estado.json'), `${JSON.stringify(sementeLeitor)}\n`);
+writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify(sementeLeitor)}\n`);
 
 const ambiente153 = ambienteIsolado(iso, {
     LEARNING_DESK_RUNTIME: RUNTIME,
