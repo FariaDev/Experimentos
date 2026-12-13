@@ -688,6 +688,14 @@ export function criarMetodosTutor(deps) {
       return loja.sessions.map(descritorPublico);
     },
     newSession: async (/** @type {any} */ opcoes) => {
+      /* O portão fiel (session-library-host.cjs:103): motor fora de
+         `visibleEngines()` recusa nomeando o valor, nunca vira opencode
+         em silêncio. No porte só 'opencode' é visível (fatia 19). */
+      if (opcoes?.engine != null && opcoes.engine !== 'opencode') {
+        throw new Error(
+          `new-session: recebido engine ${JSON.stringify(opcoes.engine)}; esperado "opencode" ou null.`,
+        );
+      }
       if (!tutorLigado()) {
         registrarChamada('newSession', 'tutor desligado');
         throw new Error(TEXTO_OPENCODE_AUSENTE);
