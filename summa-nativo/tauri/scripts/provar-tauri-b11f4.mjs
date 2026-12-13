@@ -24,15 +24,17 @@ if (cenario !== 'banner' && cenario !== 'fsmenubar' && cenario !== 'fullscreen')
   throw new Error(`uso: provar-tauri-b11f4.mjs <banner|fsmenubar|fullscreen> <claro|escuro>; recebido ${cenario}`);
 }
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
-const BASE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b11f4-prova');
+/* SUMMA_B11F4_BASE/BUNDLE/VIRGEM: base fora do cache interno (padrão
+   B6_BASE/B7_BASE das fatias F3/F4) — disco interno no piso. */
+const BASE = process.env.SUMMA_B11F4_BASE || path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b11f4-prova');
 const SAIDA = path.join(BASE, `${cenario}-${tema}`);
 const APP_NOVO = path.join(BASE, 'SummaTauriB11F4.app');
-const BUNDLE = path.join(
+const BUNDLE = process.env.SUMMA_B11F4_BUNDLE || path.join(
   process.env.HOME || '', 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos',
   'Summa Nativo Tauri.app',
 );
 const BIN = path.join(process.env.SUMMA_B11F4_APP || APP_NOVO, 'Contents/MacOS/summa-nativo-tauri');
-const VIRGEM = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b7-prova/virgem');
+const VIRGEM = process.env.SUMMA_B11F4_VIRGEM || path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b7-prova/virgem');
 const PDF_SINTETICO = path.join(BASE, 'leitura-teste.pdf');
 
 /** @param {number} ms @returns {Promise<void>} */
@@ -101,7 +103,9 @@ const ambiente = ambienteIsolado(iso, {
   SUMMA_NATIVO_CASCA: '1',
   SUMMA_NATIVO_CASCA_DIR: runtime,
   SUMMA_NATIVO_TEMA: tema,
-  SUMMA_NATIVO_CASCA_PDF: PDF_SINTETICO,
+  // SUMMA_B11F4_SEM_PDF=1: sem o PDF sintético o boot vai para a aba
+  // padrão da semente (par F5 com a fiel na estante de Livros).
+  ...(process.env.SUMMA_B11F4_SEM_PDF ? {} : {SUMMA_NATIVO_CASCA_PDF: PDF_SINTETICO}),
 });
 if (cenario === 'banner') {
   ambiente.SUMMA_NATIVO_NOTIFICAR_PROVA = 'Resumo da matéria pronto para revisar.';
@@ -161,11 +165,31 @@ try {
     if (!Number.isFinite(vx) || !Number.isFinite(vy) || !Number.isFinite(ix) || !Number.isFinite(iy)) {
       throw new Error('fullscreen exige COORD_VISUALIZAR=x,y e COORD_ITEM=x,y (pontos lógicos)');
     }
-    await gestos(filho.pid, 'wait', '400', 'clickabs', String(vx), String(vy), 'wait', '700');
-    await fotografarTela(path.join(SAIDA, `casca-b11f4-menu-aberto-${tema}.png`));
-    await gestos(filho.pid, 'clickabs', String(ix), String(iy), 'wait', '2000');
-    const geoFs = await geometriaJanela(filho.pid).catch(() => '(sem janela)');
-    console.log(`geometria fullscreen: ${geoFs}`);
+    // COORD_LIVROS=x,y (pontos lógicos absolutos na janela em
+    // 40,50,1100,700): abre a estante antes do menu (par F5 com a
+    // fiel, que clica a aba por CDP). Reativa antes de cada clique
+    // pelo foco HID.
+    // A sequência aba→menu→item repete até 3× conferindo a geometria
+    // (clique de menu perdido sem isso vira salto silencioso — medido
+    // na F5: tentativas isoladas falharam sem engatar).
+    let geoFs = '';
+    for (let tentativa = 1; tentativa <= 3; tentativa++) {
+      await gestos(filho.pid, 'activate', 'wait', '400');
+      if (process.env.COORD_LIVROS) {
+        // dragativado no mesmo ponto: sintetiza o clique completo no
+        // WKWebView (o `click`/`clickabs` deixam a aba só com hover —
+        // medido na F5, mesmo achado da fatia 15).
+        const [lx, ly] = process.env.COORD_LIVROS.split(',');
+        await gestos(filho.pid, 'dragativado', lx, ly, lx, ly, 'wait', '3000');
+      }
+      await gestos(filho.pid, 'activate', 'wait', '300', 'clickabs', String(vx), String(vy), 'wait', '900');
+      await fotografarTela(path.join(SAIDA, `casca-b11f4-menu-aberto-${tema}.png`));
+      await gestos(filho.pid, 'clickabs', String(ix), String(iy), 'wait', '2000');
+      geoFs = await geometriaJanela(filho.pid).catch(() => '(sem janela)');
+      console.log(`geometria fullscreen (tentativa ${tentativa}): ${geoFs}`);
+      if (!/,1100,700$/.test(geoFs)) break;
+    }
+    if (/,1100,700$/.test(geoFs)) throw new Error(`fullscreen não engatou em 3 tentativas (geometria seguiu 1100x700): ${geoFs}`);
     await fotografarTela(path.join(SAIDA, `casca-b11f4-tela-fullscreen-${tema}.png`));
     await fotografarJanela(filho.pid, path.join(SAIDA, `casca-b11f4-fullscreen-${tema}.png`));
   }
