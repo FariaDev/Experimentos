@@ -58,8 +58,9 @@ Na base `734bbb4`, o toast já aparecia com a Summa minimizada e o
 Chrome em primeiro plano, e o clique no corpo restaurava a Summa.
 O controle de supressão falhava: com a Summa em primeiro plano
 (`GetForegroundWindow` = HWND da Summa), o porte registrava
-`prova entregou=true`. No Windows, o `is_focused` do Tao compara
-com `GetActiveWindow` e dava falso com o foco no WebView2. Agora,
+`prova entregou=true`. No Windows, o `is_focused` do Tao exige que
+a janela esteja ativa e tenha foco direto. Com o foco no WebView2,
+a janela principal pode perder esse foco sem sair do primeiro plano. Agora,
 só no Windows, `mostrar` compara o HWND da janela com
 `GetForegroundWindow`. Linux e macOS seguem com `is_focused`.
 O teste `foco_no_windows_eh_o_primeiro_plano` cobre a comparação.

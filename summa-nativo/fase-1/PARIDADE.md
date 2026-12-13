@@ -854,10 +854,11 @@ resto 58).
   concedida) — o identificador do bundle real segue negado neste
   Mac (`tccutil reset` código 70; DECISÃO B.11 nº 18). Entrega
   pelo plugin e clique-para-focar provados em Linux/X11 com
-  dunst, na fiel e no porte, claro e escuro
+  dunst na fiel e no porte, e em desktop Windows no porte,
+  claro e escuro
   ([prova e limites](../tauri/RESULTADO-B11-NOTIFY-WIN-LINUX.md)).
-  Faltam a prova do toast e clique em Windows (Devin/máquina
-  com tela) e a permissão do bundle macOS real (Lucas).
+  Faltam a prova com o instalador Windows (NSIS/MSI) e a
+  permissão do bundle macOS real (Lucas).
 - [x] Tela de configurações inteira (aparência, leitura, layout,
   acessibilidade, atalhos, provedores) funcional sobre dados reais
   isolados (B.6; `tauri/capturas/config-par-*`).
@@ -1587,10 +1588,11 @@ são trabalho da B.11:
   dois temas por sondagem curta
   (`tauri/capturas/casca-b11f4-banner-{claro,escuro}.png`), da
   cópia com identidade nova concedida; entrega e clique no
-  banner provados em Linux/X11 com dunst
+  banner provados em Linux/X11 com dunst e em desktop Windows
+  com o binário sem instalador
   ([prova e limites](../tauri/RESULTADO-B11-NOTIFY-WIN-LINUX.md)).
-  Faltam Windows em desktop interativo (Devin) e a permissão
-  para o bundle real no macOS (Lucas, DECISÃO B.11 nº 18) —
+  Faltam o teste com o instalador Windows (NSIS/MSI) e a
+  permissão para o bundle real no macOS (Lucas, DECISÃO B.11 nº 18) —
   não fecha só com teste ou CI.
 - B9#8 fullscreen fotografado — **[x]** (fatia 4): entrou pelo
   item de menu nativo "Tela cheia" clicado por coordenada (o

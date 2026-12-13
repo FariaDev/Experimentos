@@ -41,8 +41,8 @@ pub fn mostrar(app: &tauri::AppHandle, bruto: &str) -> Result<bool, String> {
     entregar(app, &corpo)
 }
 
-/// No Windows o `is_focused` do Tao (via `GetActiveWindow`) dá falso com a
-/// Summa em primeiro plano e o foco no WebView2: lá vale `GetForegroundWindow`.
+/// No Windows o Tao exige foco na janela principal, que pode estar em
+/// primeiro plano mesmo com o foco no WebView2.
 #[cfg(target_os = "windows")]
 fn janela_em_foco(janela: &tauri::WebviewWindow) -> bool {
     janela.hwnd().is_ok_and(em_primeiro_plano)
