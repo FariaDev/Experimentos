@@ -543,6 +543,9 @@ mod nativo_win {
         };
         use windows::core::w;
 
+        static PINTURAS_PAINT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        static PINTURAS_PRINT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
         /// Vermelho da janela de prova (COLORREF 0x00BBGGRR: RGB 200,30,30).
         const VERMELHO: COLORREF = COLORREF(0x001e1ec8);
 
@@ -555,6 +558,7 @@ mod nativo_win {
             unsafe {
                 match msg {
                     WM_PAINT => {
+                        PINTURAS_PAINT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                         let mut ps = PAINTSTRUCT::default();
                         let dc = BeginPaint(hwnd, &mut ps);
                         let mut rect = RECT::default();
@@ -566,13 +570,17 @@ mod nativo_win {
                         LRESULT(0)
                     }
                     WM_PRINT => {
+                        PINTURAS_PRINT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                         let dc = HDC(wparam.0 as *mut core::ffi::c_void);
                         let mut rect = RECT::default();
                         let _ = GetClientRect(hwnd, &mut rect);
                         let pincel = CreateSolidBrush(VERMELHO);
                         FillRect(dc, &rect, pincel);
                         DeleteObject(pincel.into());
-                        DefWindowProcW(hwnd, msg, wparam, lparam)
+                        /* Sem DefWindowProcW: ele reenvia ERASE/PAINT ao
+                           mesmo DC e apagaria o preenchimento. Quem recebe
+                           WM_PRINT desenha no DC e responde 0. */
+                        LRESULT(0)
                     }
                     _ => DefWindowProcW(hwnd, msg, wparam, lparam),
                 }
@@ -672,6 +680,11 @@ mod nativo_win {
                 }
                 std::thread::sleep(Duration::from_millis(300));
             }
+            eprintln!(
+                "captura_real diag: wm_paint={} wm_print={}",
+                PINTURAS_PAINT.load(std::sync::atomic::Ordering::SeqCst),
+                PINTURAS_PRINT.load(std::sync::atomic::Ordering::SeqCst)
+            );
             let rgba = rgba.expect("PrintWindow tinha de renderizar o vermelho da janela em 15 s");
             eprintln!(
                 "captura_real: retangulo={largura}x{altura} amostra_rgba={:?}",
