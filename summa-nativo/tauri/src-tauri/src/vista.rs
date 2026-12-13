@@ -458,33 +458,49 @@ async fn capturar_snapshot_windows(
     use windows::Win32::{
         Foundation::HGLOBAL, System::Com::StructuredStorage::CreateStreamOnHGlobal,
     };
-    let stream = unsafe { CreateStreamOnHGlobal(HGLOBAL(std::ptr::null_mut()), true) }
-        .map_err(|erro| format!("vista: o stream da captura não abriu ({erro})."))?;
     // `Result` qualificado: o glob do webview2_com sombreia o `Result`
     // padrão com o alias deles de 1 parâmetro (`webview2_com::Result<T>`,
     // CI Windows 49047668851/49048666510, E0107 no turbofish).
     let (tx_foto, rx_foto) =
         std::sync::mpsc::channel::<std::result::Result<Vec<u8>, String>>();
-    let stream_no_handler = stream.clone();
     let tx_no_handler = tx_foto.clone();
-    let handler = CapturePreviewCompletedHandler::create(Box::new(
-        move |erro: windows::core::Result<()>| {
-            let resultado = erro
-                .map_err(|erro| format!("vista: a captura do WebView2 falhou ({erro})."))
-                .and_then(|()| ler_stream_todo(&stream_no_handler));
-            let _ = tx_no_handler.send(resultado);
-            Ok(())
-        },
-    ));
-    let stream_para_captura = stream.clone();
+    // O stream e o handler nascem DENTRO do `with_webview`: o `IStream`
+    // não é `Send` (`NonNull<c_void>` dentro do `IUnknown`) e o closure
+    // do `with_webview` exige `Send` (CI Windows 49049621870, E0277).
+    // O `CapturePreview` registra o handler no WebView2, que o mantém
+    // vivo por refcount até completar — criá-lo aqui dentro não o
+    // encurta.
     janela
         .with_webview(move |pv| {
+            let stream = match unsafe {
+                CreateStreamOnHGlobal(HGLOBAL(std::ptr::null_mut()), true)
+            } {
+                Ok(stream) => stream,
+                Err(erro) => {
+                    let _ = tx_foto.send(Err(format!(
+                        "vista: o stream da captura não abriu ({erro})."
+                    )));
+                    return;
+                }
+            };
+            let stream_no_handler = stream.clone();
+            let handler = CapturePreviewCompletedHandler::create(Box::new(
+                move |erro: windows::core::Result<()>| {
+                    let resultado = erro
+                        .map_err(|erro| {
+                            format!("vista: a captura do WebView2 falhou ({erro}).")
+                        })
+                        .and_then(|()| ler_stream_todo(&stream_no_handler));
+                    let _ = tx_no_handler.send(resultado);
+                    Ok(())
+                },
+            ));
             let webview = unsafe { pv.controller().CoreWebView2() };
             let iniciada = webview.and_then(|webview| {
                 unsafe {
                     webview.CapturePreview(
                         COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG,
-                        &stream_para_captura,
+                        &stream,
                         &handler,
                     )
                 }

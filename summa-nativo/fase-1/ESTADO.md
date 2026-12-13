@@ -2849,3 +2849,20 @@ deste push no commit seguinte.
   `com.apple.TimeMachine.2026-12-12-212904.local`) →
   27.007.072 KiB livres. Com a margem recomposta, lanço o
   pré-merge do GeoGebra pixels.
+- Segunda correção do Windows commitada em `4d73e12`
+  (`Result` qualificado; cargo local exit 0, 208 passed) e
+  pushada: `124b351..4d73e12`. CI `49049621870`: Linux e macOS
+  SUCCESS de novo; Windows FAILURE com erro novo e único —
+  E0277 `Send`: o closure do `with_webview` (`FnOnce + Send`)
+  capturava o `IStream`, que não é `Send` (`NonNull<c_void>`
+  no `IUnknown`). Terceira correção: stream e handler nascem
+  dentro do closure do `with_webview` (o `CapturePreview`
+  mantém o handler vivo por refcount COM até completar); o
+  erro de abertura do stream vira envio pelo canal. O bloco
+  Windows só compila no CI Windows — a prova é o próximo CI.
+- Pré-merge GeoGebra pixels fechou em `6222491` sobre
+  `124b351` (merge `1ddf355`; npm 592/592, fidelidade 673,
+  check 251, parity ok, proof ALL PROOFS CHECK; PARIDADE em
+  união sem caixa alterada; `4d73e12` fora da base, entra na
+  árvore na união do merge). Com ele, TODAS as fatias da fila
+  têm pré-merge npm verde pronto; nenhum subagente em execução.
