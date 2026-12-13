@@ -1,0 +1,22 @@
+frente=export tema=escuro modo=nativo
+guarda sintética visível na mesa: sim
+sondaExportPend item clicado: sim
+janelas do pid com o diálogo aberto: 65729 69,49,1191,763 | 65736 480,339,370,182
+clique Ignore do aviso de crash pendente (0.395,0.482; inerte no painel se ausente)
+clique Salvar em 0.605,0.577 (+Return reserva); arquivos em exported/: ["Mesa — Estudo (B.1) — 2026-12-12 07.42.md"]
+sondaExportPend toast logado: sim
+cabeça do arquivo gravado: # Summa — Estudo (B.1) |  | Exportado em 2026-12-12T10:42:42.468Z | 
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaExportPend \"início da sonda de exportar\"","ts":1797072162464}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaExportPend \"guarda sintetica visivel=sim\"","ts":1797072162464}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaExportPend \"item exportar=visível\"","ts":1797072162465}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.exportChat \"conversa exportada pelo diálogo de salvar (casca_exportar_chat)\"","ts":1797072162466}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaExportPend \"item clicado (diálogo pode abrir)\"","ts":1797072162466}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaExportPend \"toast=\\\"Sessão exportada: Mesa — Estudo (B.1) — 2026-12-12 07.42.md\\\"\"","ts":1797072170192}
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaExportPend "início da sonda de exportar"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaExportPend "guarda sintetica visivel=sim"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaExportPend "item exportar=visível"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.exportChat "conversa exportada pelo diálogo de salvar (casca_exportar_chat)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaExportPend "item clicado (diálogo pode abrir)"
+[casca-exportar] via=nativo caminho=/tmp/summa-b11porte-prova/casca-export-escuro/casca/exported/Mesa — Estudo (B.1) — 2026-12-12 07.42.md
+[casca-exportar] revelado no Finder: /tmp/summa-b11porte-prova/casca-export-escuro/casca/exported/Mesa — Estudo (B.1) — 2026-12-12 07.42.md
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaExportPend "toast=\"Sessão exportada: Mesa — Estudo (B.1) — 2026-12-12 07.42.md\""

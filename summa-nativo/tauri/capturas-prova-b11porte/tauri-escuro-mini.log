@@ -1,0 +1,19 @@
+frente=mini tema=escuro modo=nativo
+guarda sintética visível na mesa: sim
+sondaMiniPend mini ligada logada: sim
+sondaMiniPend mini desligada logada: sim
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.connect \"fake local B.8 (sessão/modelos/medidor pelo HTTP do fake)\"","ts":1797071951166}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaMiniPend \"início da sonda do mini\"","ts":1797071951434}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaMiniPend \"guarda sintetica visivel=sim\"","ts":1797071951434}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaMiniPend \"item mini=visível\"","ts":1797071951436}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaMiniPend \"mini ligada inner=360x448 ligada=sim\"","ts":1797071951642}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaMiniPend \"mini desligada inner=1191x731 desligada=sim\"","ts":1797071986845}
+sandbox_extension_issue_file_to_process failed for /tmp/summa-b11porte-prova/casca-mini-escuro/SummaTauriB11Porte.app: 1 (Operation not permitted)
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.connect "fake local B.8 (sessão/modelos/medidor pelo HTTP do fake)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaMiniPend "início da sonda do mini"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaMiniPend "guarda sintetica visivel=sim"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaMiniPend "item mini=visível"
+[casca-mini] modo mini ligado (360×480)
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaMiniPend "mini ligada inner=360x448 ligada=sim"
+[casca-mini] modo mini desligado
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaMiniPend "mini desligada inner=1191x731 desligada=sim"

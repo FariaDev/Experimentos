@@ -1,0 +1,23 @@
+frente=quadro tema=claro modo=nativo
+guarda sintética visível na mesa: sim
+sondaQuadroPend livre após clique: sim
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.connect \"fake local B.8 (sessão/modelos/medidor pelo HTTP do fake)\"","ts":1797071890158}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaQuadroPend \"início da sonda do quadro\"","ts":1797071890423}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaQuadroPend \"guarda sintetica visivel=sim\"","ts":1797071890424}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaQuadroPend \"publicada id=act-0c09a3af6b6185bf v=1 titulo=Busca linear\"","ts":1797071890444}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaQuadroPend \"card botao quadro=ausente\"","ts":1797071890444}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaQuadroPend \"card ausente: host direto + aba Livre\"","ts":1797071890444}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.quadroOpenFromCourse \"act-0c09a3af6b6185bf\"","ts":1797071890444}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaQuadroPend \"sessao nova no menu: Conversa 307:38Nenhuma m\"","ts":1797071890660}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.connect \"fake local B.8 (sessão/modelos/medidor pelo HTTP do fake)\"","ts":1797071892715}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.sondaQuadroPend \"livre apos clique inner=1191x731 pecaVisivel=sim abas=1 pecaHidden=false body=dense study-tools-ready\"","ts":1797071893173}
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.connect "fake local B.8 (sessão/modelos/medidor pelo HTTP do fake)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaQuadroPend "início da sonda do quadro"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaQuadroPend "guarda sintetica visivel=sim"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaQuadroPend "publicada id=act-0c09a3af6b6185bf v=1 titulo=Busca linear"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaQuadroPend "card botao quadro=ausente"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaQuadroPend "card ausente: host direto + aba Livre"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.quadroOpenFromCourse "act-0c09a3af6b6185bf"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaQuadroPend "sessao nova no menu: Conversa 307:38Nenhuma m"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.connect "fake local B.8 (sessão/modelos/medidor pelo HTTP do fake)"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaQuadroPend "livre apos clique inner=1191x731 pecaVisivel=sim abas=1 pecaHidden=false body=dense study-tools-ready"
