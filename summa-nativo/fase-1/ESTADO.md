@@ -3374,3 +3374,26 @@ no commit seguinte.
   `ALL PROOFS CHECK` conferido 1× por job no log. Fatia sondas
   honestas FECHADO (commit direto `edee87c` — a última nesse
   formato; daqui em diante, worktree própria no HD por fatia).
+- Fatia Rust A2 (`pending`) em worktree própria `rust-a2-pending`
+  (branch `t3/rust-a2-pending`, tip `65b451f`), mesclada em
+  `5bc7710`: `gravar_loja` escreve+renomeia e SÓ ENTÃO entra na
+  dedupe; `firmar` propaga erro nomeado; comandos devolvem o erro
+  em vez de `Ok` sempre. Regressão
+  `falha_de_escrita_retorna_erro_e_a_firma_seguinte_refaz`: FAILED
+  no código antigo (devolvia `Ok(…)` na escrita impossível), verde
+  com a correção. Suíte local completa do merge verde: npm
+  681/681, fidelidade 673, check 282, parity ok, proof ALL PROOFS
+  CHECK, tear 200/200; cargo 269 passed/1 ignored; bundle assinado
+  exit 0; test:janela 10/10 sobre snapshot no HD externo, MD5
+  `1db49efc…` igual antes/depois; test:atualizador 3/3. Disco:
+  antes do bundle, 26.095.392 KiB (abaixo do piso de 26.214.400);
+  limpeza só dos nossos caches (`~/.npm/_cacache` e
+  `~/.cargo/registry/{cache,src,index}`, regeneráveis com rede;
+  `atualizador-teste-chaves`/`-work` PRESERVADOS e conferidos) +
+  `tmutil thinlocalsnapshots / 100 4` interno duas vezes (a
+  segunda liberou os blocos recém-apagados presos nos snapshots
+  locais) → 26.703.640 KiB. Contagem inalterada: 45 [x]/9 [~]/0 [ ].
+- CI `49078062573` (head `5bc7710`): success ×3 (macos
+  `150966551935`, linux `150966551911`, windows `150966551748`),
+  `ALL PROOFS CHECK` conferido 1× por job no log. Rust A2 FECHADO
+  (fatia `65b451f`, merge `5bc7710`).
