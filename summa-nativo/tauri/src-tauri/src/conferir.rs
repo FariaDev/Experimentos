@@ -19,7 +19,10 @@ use tauri::State;
 pub const ERRO_PERMISSAO: &str = "Autorize Gravação de Tela para a Summa em Ajustes > Privacidade e Segurança > Gravação de Tela. Depois reabra o aplicativo.";
 pub const ERRO_NAO_PNG: &str = "A captura não produziu uma imagem PNG válida.";
 pub const ERRO_LISTA: &str = "Não foi possível listar as janelas abertas.";
-pub const ERRO_PLATAFORMA: &str = "Conferir está disponível no macOS e no Windows.";
+/* Divergência deliberada do catálogo fiel (achado Rust A1): o texto fiel
+   promete Windows, mas o porte ainda não captura no Windows — a mensagem
+   não pode prometer a plataforma em que ela mesma aparece. */
+pub const ERRO_PLATAFORMA: &str = "Conferir está disponível no macOS.";
 pub const ERRO_JANELA_SUMIU: &str = "Essa janela não está mais aberta. Atualize a lista e escolha de novo.";
 /// Adendo B5#7: os mesmos textos no catálogo EN fiel (`en.json`,
 /// `err.capture.*`/`err.conferir.*`) — com a interface em inglês, o erro
@@ -27,7 +30,7 @@ pub const ERRO_JANELA_SUMIU: &str = "Essa janela não está mais aberta. Atualiz
 pub const ERRO_PERMISSAO_EN: &str = "Allow Screen Recording for Summa in System Settings > Privacy & Security > Screen Recording. Then reopen the app.";
 pub const ERRO_NAO_PNG_EN: &str = "The capture did not produce a valid PNG image.";
 pub const ERRO_LISTA_EN: &str = "Could not list the open windows.";
-pub const ERRO_PLATAFORMA_EN: &str = "Check is available on macOS and Windows.";
+pub const ERRO_PLATAFORMA_EN: &str = "Check is available on macOS.";
 pub const ERRO_JANELA_SUMIU_EN: &str = "That window is no longer open. Refresh the list and pick again.";
 pub const ACELERADOR_GLOBAL: &str = "CommandOrControl+Shift+C";
 
@@ -74,12 +77,15 @@ pub fn textos_salvos() -> TextosConferir {
     TextosConferir::do_idioma(Some(crate::idioma_resolvido_do_processo()))
 }
 
-/// A captura de janela existe nesta plataforma, como o
-/// `windowCaptureAvailable` fiel (`boot-host.mts:238`): sempre no
-/// Windows; no macOS o porte tem o mundo próprio abaixo (sem helper
-/// `visual-check/windows` para procurar). Fora dos dois, não há captura.
+/// A captura de janela existe nesta plataforma. No macOS o porte tem o
+/// mundo próprio abaixo (ScreenCaptureKit). No Windows AINDA NÃO há
+/// captura (falta o helper GDI como o `capture-win.cjs` fiel — lacuna
+/// registrada no item [~] Conferir da PARIDADE, fatia futura): até lá a
+/// disponibilidade é só macOS, para menu e atalho global sumirem juntos
+/// em vez de habilitarem um caminho que sempre erra (achado Rust A1;
+/// na fiel disponibilidade e captura andam juntas, `boot-host.mts:238`).
 pub fn capturar_disponivel() -> bool {
-    cfg!(any(target_os = "macos", target_os = "windows"))
+    cfg!(target_os = "macos")
 }
 
 /// O registro do atalho global só vale com os três simultâneos: a chave
@@ -336,19 +342,17 @@ pub(crate) mod atalho_win;
 #[cfg(test)]
 mod test_conferir {
     use super::{
-        capturar_disponivel, deve_registrar_global, validar_png, EstadoConferirGlobal,
+        capturar_disponivel, deve_registrar_global, validar_png, EstadoConferirGlobal, ERRO_PLATAFORMA_EN,
         StatusGlobal, TextosConferir, ACELERADOR_GLOBAL, ERRO_NAO_PNG, ERRO_NAO_PNG_EN,
         ERRO_PERMISSAO_EN,
     };
 
-    /// P0-1: a disponibilidade espelha o `windowCaptureAvailable` fiel —
-    /// macOS e Windows têm captura; o resto, não.
+    /// A disponibilidade só vale onde há captura de verdade (achado
+    /// Rust A1): hoje só macOS. No Windows o item de menu nasce
+    /// desabilitado e o global não registra até a fatia capturar-Windows.
     #[test]
-    fn disponivel_no_macos_e_no_windows() {
-        assert_eq!(
-            capturar_disponivel(),
-            cfg!(any(target_os = "macos", target_os = "windows"))
-        );
+    fn disponivel_so_no_macos() {
+        assert_eq!(capturar_disponivel(), cfg!(target_os = "macos"));
     }
 
     /// P1-1: o global só registra com chave ligada, captura e flag
@@ -395,7 +399,9 @@ mod test_conferir {
         assert_eq!(en.permissao, ERRO_PERMISSAO_EN);
         assert_eq!(en.nao_png, ERRO_NAO_PNG_EN);
         assert!(en.janela_sumiu.contains("no longer open"), "{}", en.janela_sumiu);
-        assert!(en.plataforma.contains("macOS and Windows"), "{}", en.plataforma);
+        /* A1: o texto não promete Windows enquanto o porte não captura lá. */
+        assert_eq!(en.plataforma, ERRO_PLATAFORMA_EN);
+        assert!(!en.plataforma.contains("Windows"), "{}", en.plataforma);
         let pt = TextosConferir::do_idioma(Some("pt-BR"));
         assert!(pt.permissao.contains("Gravação de Tela"), "{}", pt.permissao);
         assert_eq!(TextosConferir::do_idioma(None), pt);
