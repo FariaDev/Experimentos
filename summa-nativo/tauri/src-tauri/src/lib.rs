@@ -1382,6 +1382,8 @@ pub fn run() {
             janela::casca_exportar_chat,
             estudo::casca_estudo_ler,
             estudo::casca_estudo_gravar,
+            estudo::casca_estudo_quarentenar,
+            estudo::casca_curso_pdfs_listar,
             livre::casca_free_material_gravar,
             livre::casca_free_material_apagar,
             livre::casca_curso_material_gravar,

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-yLwqTU3bUzxd86s42aEQGNdFF5fGwsUOWpwC3q3rS30=' 'wasm-unsafe-eval' 'sha256-yLwqTU3bUzxd86s42aEQGNdFF5fGwsUOWpwC3q3rS30=' 'sha256-yLwqTU3bUzxd86s42aEQGNdFF5fGwsUOWpwC3q3rS30='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Qh19nwpoDbTdcm6uORa5D87KbKuK/Xp2My0hthoEw0w=' 'wasm-unsafe-eval' 'sha256-Qh19nwpoDbTdcm6uORa5D87KbKuK/Xp2My0hthoEw0w=' 'sha256-Qh19nwpoDbTdcm6uORa5D87KbKuK/Xp2My0hthoEw0w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -8558,12 +8558,38 @@ function criarMetodosEstudo(deps) {
     }
   }
 
+  /* Leitura da loja de anotações espelhando o `readStore` fiel
+     (annotations.cjs): JSON ilegível (ou leitura recusada pelo teto do
+     Rust) marca `corrupt` — a cópia de segurança sai no persistir, como
+     o `backupCorrupt` do `persistScope` fiel; JSON válido que não é
+     objeto vira loja vazia sem marca, e arquivo ausente idem. */
   async function lerNotasStore() {
-    const bruto = await lerStore('pdf-notes.json', null);
-    return {store: bruto && ehObjetoB7(bruto) ? bruto : {}, corrupt: bruto !== null && !ehObjetoB7(bruto)};
+    let texto;
+    try {
+      texto = await invoke('casca_estudo_ler', {nome: 'pdf-notes.json'});
+    } catch {
+      return {store: {}, corrupt: true};
+    }
+    if (texto == null) return {store: {}, corrupt: false};
+    try {
+      const valor = JSON.parse(texto);
+      return {store: ehObjetoB7(valor) ? valor : {}, corrupt: false};
+    } catch {
+      return {store: {}, corrupt: true};
+    }
   }
 
-  async function persistirNotas(key, shaped, raw) {
+  /* Quarentena de loja ilegível (o `backupCorrupt` fiel): o comando Rust
+     renomeia para `pdf-notes.corrupt-<carimbo>.json` antes de qualquer
+     gravação por cima (persistir e a semente sob a costura). Falha é
+     engolida como lá — a gravação seguinte decide. */
+  async function quarentenarLojaCorrompida() {
+    const carimbo = new Date(agora()).toISOString().replace(/[:.]/g, '-').replace(/Z$/, '');
+    await invoke('casca_estudo_quarentenar', {nome: 'pdf-notes.json', carimbo}).catch(() => null);
+  }
+
+  async function persistirNotas(key, shaped, raw, corrupt = false) {
+    if (corrupt) await quarentenarLojaCorrompida();
     const store = {...raw};
     if (shaped.length) store[key] = shaped;
     else delete store[key];
@@ -8607,7 +8633,13 @@ function criarMetodosEstudo(deps) {
     return scopeOf({courseId: curso.id, conversationId: sessao.conversationId});
   }
 
-  async function semearNotas(store, key) {
+  /* Semente sintética só sob a costura de prova (`sementeDeProva` do
+     boot: tutor fake ou medir ligados): runtime comum nasce vazio,
+     como a fiel — ninguém vê anotação que não escreveu. */
+  const sementeDeProvaAtiva = () => deps.sementeDeProva?.() === true;
+
+  async function semearNotas(store, key, corrupt = false) {
+    if (!sementeDeProvaAtiva()) return;
     if (store[key]) return;
     const pdf = deps.pdfPartida?.() || '';
     const item = normalizarNota({
@@ -8617,6 +8649,9 @@ function criarMetodosEstudo(deps) {
       ref: {name: pdf.split('/').pop() || 'sintetico.pdf', page: 2, path: pdf, rel: ''},
     });
     if (item) {
+      /* A semente grava sobre o arquivo como qualquer persistir: loja
+         corrompida é quarentenada antes, nunca sobrescrita em silêncio. */
+      if (corrupt) await quarentenarLojaCorrompida();
       store[key] = [item];
       await gravarStore('pdf-notes.json', store);
     }
@@ -8624,14 +8659,14 @@ function criarMetodosEstudo(deps) {
 
   async function studyNotesRead(_payload) {
     const key = await escopoAtual();
-    const {store} = await lerNotasStore();
-    if (!store[key]) await semearNotas(store, key);
+    const {store, corrupt} = await lerNotasStore();
+    if (!store[key]) await semearNotas(store, key, corrupt);
     return {items: normalizarListaNotas(store[key]), scope: key};
   }
 
   async function studyNotesSave(payload = {}) {
     const key = await escopoAtual();
-    const {store} = await lerNotasStore();
+    const {store, corrupt} = await lerNotasStore();
     const atual = normalizarListaNotas(store[key]);
     const mode = payload.mode === 'edit' ? 'edit' : payload.mode === 'remove' ? 'remove' : 'add';
     const source = normalizarNota(payload.item);
@@ -8639,19 +8674,11 @@ function criarMetodosEstudo(deps) {
     const target = keyRaw ? normalizarChaveNota(keyRaw) : source;
     if (mode !== 'remove' && !source) throw new Error(MSG.annotEmpty);
     if (mode !== 'remove' && source) {
-      // O host injeta o escopo corrente (pdf-notes.mjs): sem painel de PDF
-      // aberto, o diálogo manda ref.path vazio e o material corrente é o
-      // primeiro caminho real autorizado — ou o livro sintético semeado.
+      /* A ref salva como veio: anotação sem caminho é válida e nasce
+         vazia (`isAuthorizedRef` fiel devolve true para alvo vazio) —
+         sem painel aberto, nada de apontar para o primeiro material
+         da lista, que a pessoa não escolheu. */
       const autorizados = deps.caminhosAutorizados?.() || [];
-      if (!source.ref.path) {
-        const material = autorizados.find((p) => typeof p === 'string' && p.includes('/')) || autorizados[0] || '';
-        if (material) {
-          source.ref = {
-            ...source.ref, path: material,
-            name: source.ref.name || (material.startsWith('livro:') ? 'sintetico.pdf' : material.split('/').pop() || ''),
-          };
-        }
-      }
       const anterior = mode === 'edit' && target ? atual.find((one) => one.id === target.id) : null;
       const mudou = !anterior || resolverCaminho(anterior.ref.path || '') !== resolverCaminho(source.ref.path || '');
       if (mudou) assertAutorizado(source, autorizados);
@@ -8673,7 +8700,7 @@ function criarMetodosEstudo(deps) {
       shaped = shapedNotas(coreArray(annotCore.addItem(lista, itemCore(fresh))), atual, fresh);
     }
     if (JSON.stringify(shaped) === JSON.stringify(atual)) return {items: atual, scope: key};
-    await persistirNotas(key, shaped, store);
+    await persistirNotas(key, shaped, store, corrupt);
     const retorno = {items: shaped, scope: key};
     if (mode === 'remove' && removida) {
       const token = undoStore.issue(key, {item: removida, index: atual.findIndex((one) => one.id === removida.id)});
@@ -8689,12 +8716,12 @@ function criarMetodosEstudo(deps) {
     const decisao = undoStore.take(key, token);
     if (!decisao.ok) return {ok: false, reason: decisao.reason, items: [], scope: key};
     const {item, index} = decisao.payload;
-    const {store} = await lerNotasStore();
+    const {store, corrupt} = await lerNotasStore();
     const atual = normalizarListaNotas(store[key]);
     if (atual.some((one) => one.id === item.id)) return {ok: false, reason: 'duplicate', items: atual, scope: key};
     const pos = Math.max(0, Math.min(Number(index) || 0, atual.length));
     const proxima = [...atual.slice(0, pos), item, ...atual.slice(pos)].slice(0, anot.maxItems);
-    await persistirNotas(key, proxima, store);
+    await persistirNotas(key, proxima, store, corrupt);
     return {ok: true, items: proxima, scope: key};
   }
 
@@ -10000,6 +10027,10 @@ function criarMetodosEstudo(deps) {
   async function semearNotasCurso() {
     const lista = await invoke('casca_curso_notas_listar').catch(() => []);
     if (lista?.length) return lista;
+    /* Caderno virgem é vazio como na fiel (`listCourseNotes` só lista
+       arquivos reais): a semente sintética só sai sob a costura de
+       prova, nunca no runtime comum. */
+    if (!sementeDeProvaAtiva()) return lista;
     const base = deps.cursoAtual?.() || {};
     const pasta = base.pastaCurso || '';
     const tituloPasta = pasta.split('/').filter(Boolean).pop() || 'Curso';
@@ -18925,6 +18956,28 @@ function nomeDoPdf(caminho) {
   return caminho.split(/[/\\]/).at(-1) || caminho;
 }
 
+/** Pasta pai de um caminho de arquivo ('' quando não há pai separável). @param {string} caminho @returns {string} */
+function pastaPaiDoPdf(caminho) {
+  const corte = caminho.lastIndexOf('/');
+  return corte > 0 ? caminho.slice(0, corte) : '';
+}
+
+/* Normalização léxica de segmentos — a mesma do `resolverCaminho` das
+   anotações (estudo-shim): o portão do `readPDF` compara os dois lados
+   por ela, sem realpath (canonicalização é o achado 15/P2). */
+/** @param {unknown} bruto @returns {string} */
+function caminhoLeitorNormalizado(bruto) {
+  const texto = String(bruto || '');
+  const absoluto = texto.startsWith('/');
+  const partes = [];
+  for (const seg of texto.split('/')) {
+    if (!seg || seg === '.') continue;
+    if (seg === '..') partes.pop();
+    else partes.push(seg);
+  }
+  return (absoluto ? '/' : '') + partes.join('/');
+}
+
 /* Config da casca lida uma vez (B.2/B.3): pasta isolada, estado salvo, PDF
    de partida, o `medir` do contrato e o tutor fake. `init`/`getConfig` e as
    chamadas reais leem deste cache; sem config (teste Node), trate como vazia. */
@@ -19490,6 +19543,64 @@ function reiniciarConcessoesLeitor() {
     .map((/** @type {any} */ painel) => (typeof painel === 'string' ? painel : painel?.path))
     .filter((/** @type {any} */ caminho) => typeof caminho === 'string' && caminho);
   concessoesLeitor.reiniciar({biblioteca, restaurados});
+}
+
+/* Biblioteca da matéria (achado 5/P1 da revisão do editor): a fiel varre
+   a pasta do curso (`courseLibrary` + `withPdfFolders`, ordenada por
+   nome) e concede a lista inteira como biblioteca. No porte o curso é
+   o sintético único: a pasta varrida é a do curso quando houver, senão
+   a pai do PDF configurado; a varredura (recursiva, teto e dedupe por
+   canônico) mora no Rust (`casca_curso_pdfs_listar`), como o `scanFiles`
+   fiel. Sem varredura (comando ausente/falha), vale o recorte antigo —
+   o PDF configurado sozinho — para o boot nunca cair por isso. */
+async function bibliotecaDoCurso() {
+  const pdfConfigurado = typeof configCasca?.pdf === 'string' && configCasca.pdf ? configCasca.pdf : null;
+  const pasta = cursoAtualB7().pastaCurso || (pdfConfigurado ? pastaPaiDoPdf(pdfConfigurado) : '');
+  /** @type {Array<{name: string, path: string, folder: string}>} */
+  const achados = [];
+  if (pasta) {
+    try {
+      const resposta = await invoke('casca_curso_pdfs_listar', {pasta});
+      if (Array.isArray(resposta)) {
+        for (const item of resposta) {
+          if (typeof item?.path === 'string' && item.path) {
+            achados.push({
+              name: typeof item.name === 'string' && item.name ? item.name : nomeDoPdf(item.path),
+              path: item.path,
+              folder: typeof item.folder === 'string' ? item.folder : '',
+            });
+          }
+        }
+      }
+    } catch (erro) {
+      registrarChamada('courseLibrary', `varredura da pasta ${pasta} falhou: ${erro}`);
+    }
+  }
+  /* A varredura devolve caminho canônico (realpath); o configurado pode
+     vir por alias (no macOS, `/tmp` é link para `/private/tmp`). A dedupe
+     é por canônico, como o `courseLibrary` fiel — senão o mesmo arquivo
+     entra duas vezes na biblioteca, uma por forma de caminho. */
+  let pdfConfiguradoCanonico = null;
+  if (pdfConfigurado) {
+    try {
+      const real = await invoke('casca_caminho_real', {caminho: pdfConfigurado});
+      if (typeof real === 'string' && real) pdfConfiguradoCanonico = real;
+    } catch { /* sem o comando, vale a comparação crua */ }
+  }
+  const configuradoNaLista = pdfConfigurado
+    ? achados.find((item) => item.path === pdfConfigurado || item.path === pdfConfiguradoCanonico)
+    : undefined;
+  if (pdfConfigurado && !configuradoNaLista) {
+    achados.push({name: nomeDoPdf(pdfConfigurado), path: pdfConfigurado, folder: ''});
+  }
+  achados.sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path));
+  const caminhoPreferido = configuradoNaLista?.path
+    ?? (pdfConfigurado || achados[0]?.path || null);
+  return {
+    library: achados,
+    preferred: [caminhoPreferido, null],
+    caminhos: achados.map((item) => item.path),
+  };
 }
 
 /** O estudo que o digest copia: o título sai do campo do exercício, como no host fiel. */
@@ -20399,6 +20510,10 @@ function obterEstudoB7() {
     textoSemDicas: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en'
       ? 'No hints until you submit' : 'Sem dicas até você entregar'),
     cursoAtual: cursoAtualB7,
+    /* Sementes sintéticas (anotação e notas do Caderno) só sob a costura
+       de prova — as mesmas variáveis que ligam o harness (tutor fake e
+       medir, config do Rust); no boot comum a lista nasce vazia. */
+    sementeDeProva: () => configCasca?.tutorFake === true || configCasca?.medir === true,
     sessaoAtual: () => ({sessionId: sessaoB7(), conversationId: sessaoB7()}),
     planoAtual: () => estadoEmMemoria.studyPlan || {tasks: [], notes: '', exams: [], examDismissedOn: ''},
     pdfPartida: () => configCasca?.pdf || '',
@@ -21652,6 +21767,23 @@ const deskReal = {
       registrarReal('bootPdfSplit', String(estadoEmMemoria.pdfSplit));
       aplicarGlobalConferirSalvo();
       const dados = await enriquecerB7(await metodosConfig.construirDadosIniciais());
+      /* Achado 5/P1: o `initialData` fiel já nasce com a biblioteca varrida
+         da pasta (`courseLibrary` no boot) e o conjunto concedido. Fora
+         da Livre (lá a biblioteca do leitor é vazia, como no host fiel);
+         falha de varredura mantém o recorte dos dados iniciais. */
+      if (estadoEmMemoria.courseId !== ID_LIVRE && estadoEmMemoria.activeCourseId !== ID_LIVRE) {
+        try {
+          const biblioteca = await bibliotecaDoCurso();
+          if (biblioteca.library.length) {
+            dados.library = biblioteca.library;
+            dados.preferred = biblioteca.preferred;
+            concessoesLeitor.concederBiblioteca(biblioteca.caminhos);
+            registrarBibliotecaRetomada({library: biblioteca.library});
+          }
+        } catch (erro) {
+          registrarChamada('init', `biblioteca varrida falhou: ${erro}`);
+        }
+      }
       /* B.9: a bandeja/fila guardadas em disco entram no boot, como o
          `pending: readPending` do initialData fiel. */
       try {
@@ -21686,6 +21818,24 @@ const deskReal = {
      aqui — o pdf.js recebe Uint8Array, o mesmo tipo que o IPC da Summa entrega. */
   readPDF: async (/** @type {string} */ caminho) => {
     registrarReal('readPDF', caminho);
+    /* Portão do leitor (achado 2/P1): o `read-pdf` fiel passa pelo
+       `validPdf` — só caminho do conjunto concedido lê (`err.pdf.pick`
+       fora dele). O conjunto é o mesmo das anotações: painéis do
+       estado + livros/config B.7 + concessões vivas do leitor. O
+       `ler_pdf` do tutor NÃO passa por aqui: o executor dele autoriza
+       antes, no resolvedor Rust (`casca_pdf_resolver`, bases próprias). */
+    const alvoPdf = caminhoLeitorNormalizado(caminho);
+    const autorizadosPdf = [
+      ...((Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [])
+        .map((/** @type {{path?: string}} */ p) => p?.path).filter(Boolean)),
+      ...caminhosAutorizadosB7(),
+      ...concessoesLeitor.autorizados(),
+    ];
+    if (!alvoPdf || !autorizadosPdf.some((p) => caminhoLeitorNormalizado(p) === alvoPdf)) {
+      throw new Error(idioma === 'en'
+        ? 'Choose a PDF from the library or the file picker.'
+        : 'Escolha um PDF pela biblioteca ou pelo seletor.');
+    }
     const base64 = /** @type {string} */ (await invoke('ler_pdf', {caminho}));
     const binario = atob(base64);
     const bytes = new Uint8Array(binario.length);
@@ -21716,17 +21866,24 @@ const deskReal = {
     return await invoke('casca_rotulos_save', {caminho: pedido.path, offset: pedido.offset ?? null});
   },
   courseLibrary: async () => {
-    const pdf = configCasca?.pdf ?? null;
-    /* P0 do editor: a biblioteca concede como biblioteca (`addLibrary`
-       do `course-library` fiel); no porte o recorte é o PDF configurado
-       (a varredura da pasta é o achado 5 da revisão, fora daqui). */
-    if (pdf) concessoesLeitor.concederBiblioteca([pdf]);
-    registrarBibliotecaRetomada({library: pdf ? [{path: pdf}] : []});
-    registrarReal('courseLibrary', pdf ?? 'sem pdf configurado');
+    /* Na Livre o host fiel devolve biblioteca vazia e nada concede
+       (`course-library` do pdf-host: curso livre ou sem curso). */
+    if (estadoEmMemoria.courseId === ID_LIVRE) {
+      registrarReal('courseLibrary', 'Livre: biblioteca vazia');
+      return {courseId: ID_LIVRE, library: [], preferred: []};
+    }
+    /* Achado 5/P1: varredura `.pdf` da pasta do curso (Rust), lista
+       inteira concedida como biblioteca (`addLibrary` do
+       `course-library` fiel) — o botão de atualizar do renderer relê
+       a pasta a cada foco, como na fiel. */
+    const biblioteca = await bibliotecaDoCurso();
+    if (biblioteca.caminhos.length) concessoesLeitor.concederBiblioteca(biblioteca.caminhos);
+    registrarBibliotecaRetomada({library: biblioteca.library});
+    registrarReal('courseLibrary', `${biblioteca.caminhos.length} pdf(s) na pasta do curso`);
     return {
       courseId: 'curso-b1',
-      library: pdf ? [{name: nomeDoPdf(pdf), path: pdf, folder: ''}] : [],
-      preferred: pdf ? [pdf, null] : [null, null],
+      library: biblioteca.library,
+      preferred: biblioteca.preferred,
     };
   },
   revealCourseFolder: async () => {
@@ -21898,6 +22055,11 @@ const deskReal = {
     registrarReal('attachChatPDF', `${concedido?.path || caminho} (${paginas} páginas)`);
     return {name: concedido?.name || nome, path: concedido?.path || caminho, pages: paginas};
   },
+  /* Interruptor de tinta (achado 7/P1 + S1): sem a ponte do Ambitus no
+     porte (DECISÃO D27), vale o contrato fiel do `ambitus-bridge-wiring`:
+     desligado, o status devolve `reason: null`; ligar sem modelo recusa
+     com `no-model`, a chave que o markup traduz
+     (`settings.ambitusInk.noModel`) — nunca a recusa muda do stub. */
   ambitusInkStatus: async () => {
     registrarChamada('ambitusInkStatus', 'ponte Ambitus fora do porte (DECISÃO D27); desligado fiel');
     return {enabled: false, reason: null};
