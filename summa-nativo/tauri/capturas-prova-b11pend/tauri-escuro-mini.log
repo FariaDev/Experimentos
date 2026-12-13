@@ -1,0 +1,7 @@
+frente=mini tema=escuro
+boot connect real: sim
+STUB desk.miniMode no log: sim
+{"area":"casca","level":"info","msg":"SUMMA_CASCA REAL desk.connect \"fake local B.8 (sessão/modelos/medidor pelo HTTP do fake)\"","ts":1797066430119}
+{"area":"casca","level":"info","msg":"SUMMA_CASCA STUB desk.miniMode {\"on\":true}","ts":1797066436309}
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.connect "fake local B.8 (sessão/modelos/medidor pelo HTTP do fake)"
+[summa-nativo-tauri] SUMMA_CASCA STUB desk.miniMode {"on":true}
