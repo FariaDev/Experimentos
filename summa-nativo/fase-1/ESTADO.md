@@ -3027,3 +3027,8 @@ registrado. CI deste push no commit seguinte.
   da 1.5.3 no escopo passa pela guarda de isolamento; sem
   guarda só harnesses do porte (b6/b7/webdriver), já como
   achados A2/M5.
+- CI `49056916847` (head `b4ce795`): success ×3 (linux
+  `150899124949`, macos `150899125170`, windows
+  `150899125204`), `ALL PROOFS CHECK` conferido 1× por
+  job no log. P2-fixes FECHADO (merge `ab9451a` + regen
+  `39b8883`); D1–D5 aceitas como estão, nenhum flip.
