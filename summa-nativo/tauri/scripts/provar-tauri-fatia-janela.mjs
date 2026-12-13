@@ -228,24 +228,36 @@ async function esperarMarco(padrao, limiteMs = 90000) {
 }
 
 /* Coordenadas do menu nativo medidas nesta máquina (barra do SO,
-   retina 2x, foto em capturas-prova-b11f14): título "Estudar" e o item
-   "Conferir GeoGebra" logo abaixo, segundo item do submenu. O clique
-   vai por CGEvent (o osascript não tem autorização de acessibilidade
-   para o node aqui — medido: "Not authorized to send Apple events"). */
+   retina 2x, foto em capturas-prova-b11f14): título do submenu de
+   estudo e o item "Conferir GeoGebra" logo abaixo, segundo item do
+   submenu (o primeiro é o Conferir do Xournal++ quando ligado).
+   Remedido na fatia pixels (12/12): a barra de menus do porte está
+   em inglês ("Study", centro medido em x≈288pt por projeção de
+   colunas da foto da barra) e o item é o 2º do dropdown — centro
+   y≈60pt (barra de ~24pt + 1,5 item), não 74 (caía no 3º item,
+   "Alternar tutor", sem gerar bolha). O clique vai por CGEvent
+   (o osascript não tem autorização de acessibilidade para o node
+   aqui — medido: "Not authorized to send Apple events"). */
 const MENU_ESTUDAR = {x: 292, y: 12};
-const MENU_ITEM_GGB = {x: 365, y: 74};
+const MENU_ITEM_GGB = {x: 365, y: 60};
 
-/** Clica Estudar > Conferir GeoGebra na barra de menus do SO (coords reais). */
+/** Aciona Estudo > Conferir GeoGebra na barra de menus do SO pelo
+    item real do menu (AXPress, scripts/clicar-menu-ax.swift): o
+    clique CGEvent por coordenadas deixou de abrir menu algum nesta
+    máquina (medido na fatia pixels, no porte e no T3 Code; a foto
+    menu-so guardada é a evidência do dropdown que não abria).
+    Aceita os títulos em pt/en (a barra do porte está em inglês). */
 async function clicarItemDeMenu(pid) {
-  const gestos = path.join(RAIZ_SCRIPTS, 'gestos.swift');
-  await execFileP('swift', [gestos, String(pid), 'clickabs', String(MENU_ESTUDAR.x), String(MENU_ESTUDAR.y)], {timeout: 30000});
-  await esperar(700);
+  await execFileP('swift', [path.join(RAIZ_SCRIPTS, 'ativar-app.swift'), String(pid)]).catch(() => null);
+  await esperar(800);
   const fotoMenu = path.join(CAPTURAS, `tauri-${tema}-menu.png`);
   try {
     await execFileP('screencapture', ['-x', '-o', `-R${MENU_ESTUDAR.x - 10},28,420,240`, fotoMenu]);
   } catch { /* evidência opcional */ }
-  await execFileP('swift', [gestos, String(pid), 'clickabs', String(MENU_ITEM_GGB.x), String(MENU_ITEM_GGB.y)], {timeout: 30000});
-  return `cliques em Estudar (${MENU_ESTUDAR.x},${MENU_ESTUDAR.y}) e no item (${MENU_ITEM_GGB.x},${MENU_ITEM_GGB.y}); foto ${fotoMenu}`;
+  const {stdout, stderr} = await execFileP('swift', [
+    path.join(RAIZ_SCRIPTS, 'clicar-menu-ax.swift'), String(pid), 'Estudar|Study', 'GeoGebra',
+  ], {timeout: 30000});
+  return `AXPress Estudo>GeoGebra: ${String(stdout).trim() || String(stderr).trim()}; foto ${fotoMenu}`;
 }
 
 try {
@@ -282,15 +294,20 @@ try {
   console.log(`sonda pronta para o menu: ${prontaMenu ? 'sim' : 'NÃO'}`);
   if (prontaMenu) {
     await esperarAssentamentoJanela(filho.pid, 'menu');
-    let cliqueMenu = '';
-    try {
-      cliqueMenu = await clicarItemDeMenu(filho.pid);
-    } catch (erro) {
-      cliqueMenu = `erro: ${erro instanceof Error ? erro.message : String(erro)}`;
+    // Até 2 tentativas de clique (a intermitência por foco disputado
+    // entra no log por tentativa, como no lado fiel).
+    for (let tentativa = 1; tentativa <= 2; tentativa++) {
+      let cliqueMenu = '';
+      try {
+        cliqueMenu = await clicarItemDeMenu(filho.pid);
+      } catch (erro) {
+        cliqueMenu = `erro: ${erro instanceof Error ? erro.message : String(erro)}`;
+      }
+      console.log(`clique no item de menu (tentativa ${tentativa}): ${cliqueMenu || '<sem saída>'}`);
+      const menuOk = await esperarMarco(/menu-ok/, 60000);
+      console.log(`item de menu (tentativa ${tentativa}) gerou a captura: ${menuOk ? 'sim' : 'NÃO'}`);
+      if (menuOk) break;
     }
-    console.log(`clique no item de menu: ${cliqueMenu || '<sem saída>'}`);
-    const menuOk = await esperarMarco(/menu-ok/, 60000);
-    console.log(`item de menu gerou a captura: ${menuOk ? 'sim' : 'NÃO'}`);
   }
   await esperarMarco(/sondaGgb14.+fim/, 30000);
   await esperar(1500);
