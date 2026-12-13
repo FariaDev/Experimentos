@@ -3556,3 +3556,35 @@ no commit seguinte.
   `ALL PROOFS CHECK` conferido 1× por job no log. F1 FECHADO
   (fatia `89c20a6`+`a326a6e`, merge `64843e9`). Este commit de
   ESTADO vai no push do merge seguinte.
+- MARCO F2 paridade (revisão F2 alta): fatia feita pela
+  orquestradora em worktree própria `f2-prova-tamanho` (disco
+  < 27 GiB, sem subagente; branch `t3/f2-prova-tamanho`, commit
+  `cd7a821` + ajuste de contagem `4215e74`), mesclada em
+  `28e12a5`: bounds 1100×700 dos dois lados nos scripts b11f6
+  (base por `B11F6_BASE` no HD). Fiel recapturada nos dois temas
+  (rodada completa exit 0, 6 fotos 2200×1336; a foto por
+  `screencapture -l` falhou na máquina — `janela.swift` sem
+  janela on-screen do Electron — ficou o CDP). Porte NÃO
+  recapturou: a sonda `prova` trava no `generate` em GUI nos
+  dois temas (log silencia após o generate; integração Node
+  `casca-prova-b11` verde 3/3) — regressão de sonda em GUI
+  posterior à fatia 6, fatia futura nomeada no RESULTADO com
+  recorte da barra já pronto no script. Sub-item B8#10 volta
+  `[x]`→`[~]`, dono orquestradora; contagem do script 44/10/0
+  (sub-item em negrito fora da conta, F10). Suíte local completa
+  do merge verde: npm 683/683, fidelidade 673, check 283, parity
+  ok, proof ALL PROOFS CHECK, tear 200/200; cargo 271/1 ignored
+  (CARGO_HOME no HD após a limpeza do registry interno); bundle
+  exit 0; test:janela 10/10 sobre `snap-f2`, MD5 `f011860d…`
+  igual; test:atualizador 3/3. Disco: recaptura derrubou a
+  26.123.460 KiB → tmutil interno → 26.500.816; antes do push
+  26.153.204 → tmutil → 26.438.072 (registrados).
+- CI `49101557716` (head `4215e74`): tentativa 1 vermelha só no
+  Linux (`casca-b11-phone.test.mjs` ERR_MODULE_NOT_FOUND de
+  `@tauri-apps/api/core.js` no runner — ambiental, sem relação
+  com o diff; macos/windows verdes). Re-run dos jobs falhados
+  (tentativa 2): success ×3 (linux `151043382150`, windows
+  `151043383548`, macos `151043384106`), `ALL PROOFS CHECK`
+  1× por job conferido. F2 FECHADO (fatia `cd7a821`, merge
+  `28e12a5`) — fechamento pelo `[~]` honesto do B8#10; a
+  recaptura do porte fica na fatia futura da sonda `prova`.
