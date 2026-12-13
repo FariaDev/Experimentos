@@ -3092,3 +3092,7 @@ test:janela 10/10 COMPLETA sobre snapshot da `.app`, MD5
 `b905b93c…` conferido antes/depois inalterado;
 test:atualizador 3/3 PASS. Contagem mecânica: 45 [x] /
 9 [~] / 0 [ ]. CI deste push no commit seguinte.
+- CI `49060968032` (head `5e22d1c`): success ×3 (windows
+  `150912212131`, macos `150912212420`, linux
+  `150912212468`), `ALL PROOFS CHECK` conferido 1× por
+  job no log. Editor P2 FECHADO (merge `8dbc1fa`).
