@@ -3136,3 +3136,20 @@ seguinte.
   success ×3 (macos `150921601446`, windows `150921603415`,
   linux `150921603766`), `ALL PROOFS CHECK` conferido 1× por
   job no log. Docs FECHADO (merge `cb26de7`).
+MARCO: merge Capturas-editor `4bff948` (pré-merge 2 `2379e8b`
+sobre `5e22d1c`; conflito único no `casca.html` gerado — `--ours` +
+regen idempotente CSP `2mpHemi8…`; uniões conferidas sem remoção
+nos dois sentidos: PARIDADE só a nota capturas-editor datada,
+`shim-boot.mjs` com `sel-vazia` ×1 sobre o portão da P2 e o
+`backuppar` do R3) — npm test 658/658, fidelidade 673, check 271,
+parity ok (3 verificadores), proof ALL PROOFS CHECK, tear
+200/200; cargo real exit 0 (251 passed, 1 ignored); bundle
+assinado exit 0 (`.app` + `.dmg`); test:janela 10/10 COMPLETA
+sobre snapshot da `.app` (snapshot movido ao HD externo por
+disco apertado), MD5 `9d58ed33…` conferido antes/depois
+inalterado; test:atualizador 3/3 PASS. Nenhuma caixa tocada.
+Contagem mecânica: 45 [x] / 9 [~] / 0 [ ]. Disco interno caiu
+abaixo do piso durante o merge (26.184.896 KiB livres):
+caches nossos limpos sem efeito e
+`tmutil thinlocalsnapshots / 100 4` → 26.661.204 KiB,
+registrado. CI deste push no commit seguinte.
