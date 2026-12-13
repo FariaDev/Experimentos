@@ -3153,3 +3153,7 @@ abaixo do piso durante o merge (26.184.896 KiB livres):
 caches nossos limpos sem efeito e
 `tmutil thinlocalsnapshots / 100 4` → 26.661.204 KiB,
 registrado. CI deste push no commit seguinte.
+- CI `49065145418` (head `226f54c`): success ×3 (linux
+  `150925598740`, macos `150925599086`, windows
+  `150925599114`), `ALL PROOFS CHECK` conferido 1× por
+  job no log. Capturas-editor FECHADO (merge `4bff948`).
