@@ -3713,5 +3713,9 @@ no commit seguinte.
   200/200; cargo 272 passed/1 ignored; bundle exit 0;
   test:janela 10/10, MD5 `1ee9b238…` igual antes/depois;
   test:atualizador 3/3. Detalhe em
-  `tauri/RESULTADO-B11-F4-SETUP-VIRGEM.md`. CI ×3 e FECHADO
-  pendentes do push.
+  `tauri/RESULTADO-B11-F4-SETUP-VIRGEM.md`.
+- CI `49130794574` (head `9b6b9ff`): success ×3 — linux
+  `151133150662`, windows `151133150874`, macos `151133150936` —
+  `ALL PROOFS CHECK` conferido 1× por job no log. **F4 FECHADO**
+  (fatia `5bfe366`, merge `c05018d`); este registro vai no push
+  seguinte.
