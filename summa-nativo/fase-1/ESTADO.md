@@ -3256,3 +3256,7 @@ no HD externo, MD5 `d5fea5bf…` conferido antes/depois
 inalterado; test:atualizador 3/3 PASS. Nenhuma caixa
 tocada. Contagem mecânica: 45 [x] / 9 [~] / 0 [ ]. CI
 deste push no commit seguinte.
+- CI `49071403750` (head `29242bb`): success ×3 (windows
+  `150945595456`, macos `150945595639`, linux
+  `150945595693`), `ALL PROOFS CHECK` conferido 1× por job
+  no log. Nº36 FECHADO (merge `c44e629`).
