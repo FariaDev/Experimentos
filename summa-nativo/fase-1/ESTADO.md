@@ -3915,6 +3915,32 @@ no commit seguinte.
   por 188.216 KiB). O tmutil liberou 5.362.892 KiB sobre os
   23.137.220 KiB do MARCO anterior. Fila destravada:
   F5 → Livros → par 1100, uma fatia por merge.
+
+MARCO: Título e barra de janela (item 10 + B9#3), fatia
+`t3/barra-janela-win-linux` (provas em `f2fc44c` e `0449224`).
+Windows Server 2022 e Linux KWin/X11: 16 PNGs de 1100×700, claro e escuro, com
+menu, arrasto e controles exercitados. `Summa — Livre` confirmado
+na primeira abertura; no Windows, fechar pelo overlay funcionou
+também no assistente após a correção de `inert`. B9#2 (segundo
+monitor) segue pendente com Lucas; Wayland não foi testado.
+[Resultados e limites](../tauri/RESULTADO-barra-janela.md).
+
+CI ×3 da revisão de código `a4d531f`:
+[run 49170367974](https://github.com/FariaDev/Experimentos/actions/runs/49170367974),
+com Devin Review verde. Somente o job macOS foi reexecutado (tentativa 2).
+Saída da etapa Provas Bend dos jobs que passaram:
+
+- [Linux](https://github.com/FariaDev/Experimentos/actions/runs/49170367974/job/151259513972): `2026-12-13T22:09:09.7859982Z ALL PROOFS CHECK`
+- [Windows](https://github.com/FariaDev/Experimentos/actions/runs/49170367974/job/151259513752): `2026-12-13T22:09:07.6110358Z ALL PROOFS CHECK`
+- [macOS](https://github.com/FariaDev/Experimentos/actions/runs/49170367974/job/151261876566): `2026-12-13T22:15:39.2723080Z ALL PROOFS CHECK`
+
+§4 no Linux: Node 692 passaram/1 pulado, fidelidade 673,
+sintaxe 287, paridade 3, `ALL PROOFS CHECK`, Tear 200/200,
+Rust 274 passaram/2 ignorados. `test:janela` e
+`test:atualizador` pararam no preflight por artefatos macOS
+ausentes. No Windows, o Rust de `d01c6f0` já tinha 13 falhas
+fora da fatia; o CI Windows não roda `cargo test`.
+
 - MARCO F5 FECHADO (13/12): merge `8845b3d` + adendo PARIDADE
   `fa30daa`. Menu Visualizar com dois "Tela cheia" no macOS
   (`🌐F` do papel + `⌃⌘F` custom, fiel 1.5.3) e par fiel × porte

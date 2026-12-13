@@ -235,6 +235,18 @@ test('fabrica virgem: needsSetup ate salvar cofre, e o save persiste no disco fa
   assert.equal(relido.needsSetup, false);
 });
 
+test('B9#3: antes de criar a primeira matéria, o título vem da Livre no idioma da UI', async () => {
+  for (const [uiLanguage, nomeLivre] of [['pt-BR', 'Livre'], ['en', 'Free']]) {
+    const {deps} = depsFalsosMetodos({lerEstado: () => ({uiLanguage})});
+    const dados = await criarMetodosConfig(deps).construirDadosIniciais();
+    assert.equal(dados.needsSetup, true);
+    assert.equal(dados.course, nomeLivre);
+    assert.equal(dados.courseId, 'mesa-free');
+    assert.deepEqual(dados.workspace, {kind: 'free', id: 'mesa-free'});
+    assert.equal(dados.session, '');
+  }
+});
+
 test('fabrica: executavel so muda pelo seletor (keepSaved fiel)', async () => {
   const {deps, disco} = depsFalsosMetodos();
   const fabrica = criarMetodosConfig(deps);
