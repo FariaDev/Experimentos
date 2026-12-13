@@ -3778,3 +3778,32 @@ no commit seguinte.
   Escuro ≈0,36/0,49, medidas na foto 1100; env
   `SUMMA_B6_LARGURA` já no script) e manter o par a 1200.
   O item do Setup continua `[x]` com os dois pares.
+- FILA DE REBUILD+CAPTURAS (13/12, disco < piso — rodar quando
+  df ≥ 24.414.063 KiB, nesta ordem, uma fatia por merge com
+  suíte completa + CI ×3 aguardado em primeiro plano):
+  1. **F5 fullscreen** (código pronto em `t3/f5-fullscreen`,
+     worktree `f5-fullscreen`: par fiel em
+     `f5-cache/153-fullscreen-{claro,escuro}.png` já capturado
+     em estado de boot, geometria 0,29,1280,803 nos dois lados;
+     menu Visualizar com dois "Tela cheia" no código, testes
+     verdes): rebuild do bundle → recalibrar `COORD_ITEM` do
+     porte para a linha ⌃⌘F (foto menu-aberto; estimativa
+     inicial 375,133) → recapturar porte claro/escuro →
+     composites + `RESULTADO-B11-F5-FULLSCREEN.md` + nota no
+     B9#8 → suíte do merge → merge → CI ×3 → FECHADO.
+  2. **Livros placeholder** (código pronto em
+     `t3/f-livros-arxiv`, commit `9f11bea`: override
+     padding-left:4px/letter-spacing:-0.25px só no shim,
+     casca.html regenerado, teste estático 2/2, npm 685/685):
+     rebuild do bundle → par B.7 livros claro/escuro →
+     medir a string (crop: último dígito visível dos dois
+     lados, ~192,5px CSS, nenhum outro deslocamento no painel)
+     → se igual, Livros volta a `[x]` → suíte → merge → CI ×3.
+  3. **Par 1100 do Setup** (diagnóstico (b) acima): frações de
+     tema por largura no `provar-tauri-b6.mjs` (1100: Claro
+     ≈0,30/0,49, Escuro ≈0,36/0,49) + env de largura no
+     `capturar-153-virgem.mjs` → recapturar virgem 1100×700
+     claro/escuro dos dois lados → composites ao lado dos de
+     1200 → suíte → merge → CI ×3.
+  Depois: F6 (material gerado/promoção com menus abertos nos
+  dois lados, estados iguais).
