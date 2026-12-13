@@ -3112,3 +3112,7 @@ sobre snapshot da `.app`, MD5 `38eed46e…` conferido
 antes/depois inalterado; test:atualizador 3/3 PASS. Nenhuma
 caixa tocada. Contagem mecânica: 45 [x] / 9 [~] / 0 [ ].
 CI deste push no commit seguinte.
+- CI `49062147309` (head `29e1240`): success ×3 (linux
+  `150916006975`, macos `150916007197`, windows
+  `150916007203`), `ALL PROOFS CHECK` conferido 1× por
+  job no log. R3 FECHADO (merge `cd8e851`).
