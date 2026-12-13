@@ -38,14 +38,14 @@ Regras que valem para qualquer mudança:
   Fatia nova nasce em branch própria (`t3/<nome>`) e é mesclada
   depois — nunca commit direto na branch principal da fase.
 
-## 2. Estado atual (13/12, manhã BRT)
+## 2. Estado atual (13/12, tarde BRT)
 
 - Repo público: `FariaDev/Experimentos`, branch
-  `summa-nativo/fase-1`. Último CI verde da branch:
-  run `49101557716` (tentativa 2; a 1 foi falha ambiental do
-  runner Linux, registrada no ESTADO).
+  `summa-nativo/fase-1`. Último CI verde da branch: run
+  `49175364235` (×3 no head `8f0d840`, `ALL PROOFS CHECK`
+  1×/job — F6).
 - Contagem do script (`summa-nativo/comum/contar-paridade.sh`):
-  **44 `[x]` / 10 `[~]` / 0 `[ ]`** (só itens de topo; sub-itens
+  **46 `[x]` / 9 `[~]` / 0 `[ ]`** (só itens de topo; sub-itens
   em negrito ficam fora da conta — achado aberto F10).
 - Mesclado e fechado (resumo; detalhes e run ids no ESTADO):
   capturas de followup, GGB-03/04, isolamento do harness de
@@ -53,10 +53,19 @@ Regras que valem para qualquer mudança:
   Capturas-editor/porte/pendentes, Biblioteca, Nº36, D23,
   GeoGebra pixels (veredito de motor **aceito pelo Lucas em
   13/12** — item `[x]`), sondas honestas + guarda, Rust A2 (pending), A3
-  (cofre, metade honesta), A1 (provisório, ver abaixo), A5
-  (impressão multiplataforma), A4 (PDF do material no Windows
-  por compilação de CI; campo Linux na fatia do item 6), F1 e F2 da
-  revisão de paridade (F2 fechou pelo `[~]` honesto do B8#10).
+  (cofre; Linux provado, campo Windows pendente — item 7 da
+  seção 6), A1 (texto fiel restaurado; Conferir no Windows
+  `[~]` dono Devin — item 9 da seção 6), A5
+  (impressão multiplataforma), A4 (PDF do material: Windows por
+  compilação de CI, campo Linux na fatia do item 6), F1–F6 da
+  revisão de paridade (F3: Livros `[x]` pelo override medido,
+  estatísticas segue `[~]` dono orquestradora; F4: par 1200 +
+  par 1100; F5: par fullscreen + dois "Tela cheia"; F6: par do
+  menu de material aberto dos dois lados). Da sua fila, já
+  mesclados: PR #1 (item 9, captura Windows), PR #2 (item 6,
+  PDF no Linux), PR #3 (item 7, cofre Win/Linux), PR #4 (item
+  10, barra/título Win/Linux) — estados conferidos item a item
+  na seção 6.
 - **capturar-Windows mesclada** (PrintWindow nativo em Rust,
   texto e disponibilidade fiéis restaurados). A **prova de
   campo** da captura no Windows ficou pendente para a máquina
@@ -67,8 +76,8 @@ Regras que valem para qualquer mudança:
 - Revisões de sábado (somente leitura, 82 achados): Shim (25),
   Testes (19), Rust (21), Paridade (17). Os textos completos
   ficaram em branches locais do orquestrador
-  (`RESULTADO-REVISAO-*.md`, não mesclados); o apêndice da seção 8
-  lista o que resta, por severidade.
+  (`RESULTADO-REVISAO-*.md`, não mesclados); a seção 6 lista o
+  que resta, por severidade.
 
 ## 3. Clonar, instalar e compilar
 
@@ -195,19 +204,20 @@ Ordem = ordem sugerida de ataque. "Falta/prova" diz o que fecha o item.
 
 ### Da revisão de paridade (altos restantes)
 
-1. **F3 — Livros e Plano** `[x]` apoiados no par B.7 de tamanhos
-   diferentes (2384×1526 × 2464×1600); estatísticas sem fotografia.
-   Falta: par mesmo-tamanho de leitura/índice de Livros e do
-   Plano + foto da tela de estatísticas nos dois temas, ou
-   destacar estatísticas como sub-item `[~]`.
-2. **F4 — Setup virgem** `[x]` duplicado, com "par" de temas/
-   idiomas trocados (escuro-en × claro-pt). Falta: par correto
-   (mesmo tema/idioma dos dois lados) ou baixar com dono.
-3. **F5 — Fullscreen B9#8** `[x]` sem par fiel (admitido no item).
-   Falta: captura fiel do fullscreen no mesmo tamanho lógico.
-4. **F6 — Material gerado/promoção** `[x]` sem menus abertos nos
-   dois lados e com estados diferentes no par. Falta: recaptura
-   com os menus abertos, mesmos estados dos dois lados.
+1. **F3 — Livros e Plano** FECHADO em 13/12 (par B.7 refeito em
+   2200×1400 dos dois lados; Livros `[x]` pelo override medido
+   do placeholder). Resta só: **estatísticas sem fotografia**
+   `[~]`, dono orquestradora — falta foto da tela nos dois
+   temas ou manter `[~]` com dono.
+2. **F4 — Setup virgem** FECHADO em 13/12 (par mesmo-tamanho/
+   tema/idioma refeito a 1200×700 e acrescentado o par a
+   1100×700; os dois lados empilham igual).
+3. **F5 — Fullscreen B9#8** FECHADO em 13/12 (par fiel × porte
+   nos dois temas, geometria `0,29,1280,803` dos dois lados;
+   menu Visualizar com os dois "Tela cheia" no macOS).
+4. **F6 — Material gerado/promoção** FECHADO em 13/12 (par do
+   menu da sessão livre aberto dos dois lados, estados iguais,
+   nos dois temas).
 
 ### Sonda e motores (fatias futuras nomeadas)
 
@@ -216,13 +226,21 @@ Ordem = ordem sugerida de ataque. "Falta/prova" diz o que fecha o item.
    integração Node do fake está verde (`casca-prova-b11.test.mjs`
    3/3). Destrava a recaptura do porte no B8#10 (a fiel já está
    recapturada a 2200×1336). Dono: orquestradora.
-6. **Material PDF no Linux** (Rust A4) **[~]**: WebKitGTK
-   imprime em A4 sem diálogo; campo Linux comprovado na Livre e
-   numa matéria, nos dois temas. Ver ESTADO e PARIDADE para as
-   diferenças de motor e a validação de merge pendente.
-7. **Keyring do SO no Windows/Linux** (Rust A3): fora do macOS o
-   cofre devolve `readable: false` honesto; falta a integração
-   com o cofre do sistema nesses dois SOs.
+6. **Material PDF no Linux** (Rust A4) **[~]**, dono: **Devin**
+   (prova no Linux dele): WebKitGTK imprime em A4 sem diálogo;
+   as quebras das folhas 2–3 saem um parágrafo antes da fiel
+   (15/31/48/60 × 15/32/49/60), a ligadura “fl” some e o rodapé
+   sai corrido. Correção de CSS (`orphans/widows: 1` Linux)
+   pronta na branch `t3/item6-pdf-linux-quebras` (`a7f0336`),
+   sem merge até a prova da seção 7. Quebras diferentes são
+   deslocamento de layout: igualando com prova vira `[x]`;
+   ligadura/rodapé seguem como motor se as quebras igualarem.
+7. **Keyring do SO no Windows/Linux** (Rust A3): integração
+   feita (Credential Manager / GNOME Keyring) e compilação
+   verde no CI; Linux provado em sessão D-Bus isolada. Resta a
+   prova de campo no Windows (teste real com
+   `SUMMA_TESTE_COFRE_REAL=1`, ver o RESULTADO-A3 e a seção 7)
+   — sub-item `[~]`, dono orquestradora/máquina Windows.
 
 ### Itens `[~]` da PARIDADE (com o que falta)
 
@@ -368,53 +386,134 @@ do A3 seguem como itens 6–7 acima):
   divergindo no lock envenenado; `casca_abrir_pdf` traduzindo
   qualquer erro de diálogo em "cancelado".
 
-## 7. Itens que só o Lucas fecha (passo exato)
+## 7. Provas de campo nas máquinas da nuvem (passo exato)
 
-Estes dependem da máquina/conta/decisão dele. Não feche por
-conta própria; prepare o terreno (build, artefato, evidência) e
-deixe a prova campo registrada aqui quando ele executar.
+Desde 13/12/2026 estes itens **não precisam mais do Lucas em
+pessoa**: as suas máquinas na nuvem (macOS, Windows e Linux com
+tela) provam tudo abaixo, menos os dois itens marcados
+“SÓ O LUCAS” no fim. Registre cada prova com SO/versão, run/
+commit e evidência (foto/log) no `ESTADO.md`; o que passar vira
+`[x]` no PARIDADE, o que falhar vira `[~]` com dono e o passo
+que faltou.
 
-1. **Instalação real Windows/Linux** (item 16):
-   baixar os artefatos do job `instaladores (windows|linux)` do
-   CI (NSIS/MSI; deb/AppImage/rpm) numa máquina/VM limpa →
-   instalar → abrir o app → smoke mínimo: abrir um curso,
-   abrir um PDF, fechar. Registrar SO/versão e qualquer falha
-   de ícone/atalho/desinstalação.
-2. **Segundo monitor** (item 11): ligar o segundo monitor →
-   abrir o app, mover a janela entre monitores, fechar e
-   reabrir (a posição/tamanho têm de restaurar no monitor
-   certo, interno/externo) → fotografar nos dois temas se
-   possível. É a prova de campo do B9#2 e da geometria.
-3. **Notificação do bundle real** (item 12): instalar o bundle
-   macOS assinado → conceder Notificações à identidade real do
-   bundle em Ajustes → disparar uma notificação com o app fora
-   de foco (ex.: fim de turno do tutor com outra janela na
-   frente) → clicar o banner (o clique tem de focar a janela).
-   Na máquina do orquestrador a permissão dessa identidade foi
-   negada (`tccutil reset` código 70, DECISÃO B.11 nº 18) — por
-   isso a prova existente é da cópia com identidade nova.
-4. **Atualizador de produção** (item 15): o Lucas fornece o
-   endpoint HTTPS de updates, a chave privada de produção
-   (fora de qualquer repo, sempre) e publica a release
-   assinada; o build de produção aponta para o endpoint
-   (substituindo os placeholders `.invalid` de
-   `tauri.updater.conf.json`) e o fluxo
-   check→download→install→relaunch é verificado a partir do
-   build assim configurado. **Nunca** commitar a chave privada;
-   o que está no repo hoje é só a chave pública de teste no
-   config de teste.
-5. **Leitor de tela real** (item 13): passar VoiceOver (macOS)
-   pela janela principal, pela lateral solta e por um modal,
-   nos dois temas; comparar rótulos/ordem com a 1.5.3.
-6. **Veredito GeoGebra** (item 8): já aceito pelo Lucas em
-   13/12/2026 — nada a decidir; o item PB offline está `[x]`.
+1. **Instalação real Windows/Linux** (item 16) — VM limpa:
+   - Baixar os artefatos do job `instaladores
+     (windows|linux)` do CI do head a provar:
+     `gh run download <run-id> --dir artifacts` (ou pela UI do
+     Actions). Windows: `.exe` NSIS e `.msi`; Linux: `.deb`,
+     `.AppImage`, `.rpm`.
+   - Numa VM limpa (Windows 11 sem o app; Ubuntu 22.04+ sem o
+     app): instalar com duplo clique/`dpkg -i`, abrir pelo
+     menu/atalho criado, smoke mínimo — abrir um curso, abrir
+     um PDF, trocar de tema, fechar — e desinstalar.
+   - Aceite: instala, abre, usa e desinstala limpo nos dois
+     SOs, sem erro de DLL/dependência e sem resíduo de ícone
+     quebrado. Registrar SO/versão e qualquer falha.
+2. **Segundo monitor com display virtual** (item 11/B9#2) —
+   se a VM suportar dois displays (headless virtual, QEMU/VNC
+   com 2 saídas ou equivalente):
+   - Abrir o app no monitor 1, mover a janela para o 2, fechar
+     e reabrir: a janela tem de restaurar no monitor 2, com o
+     mesmo tamanho (interno/externo não trocam a lógica).
+   - Fotografar nos dois temas se possível.
+   - Aceite: restaura no monitor certo, sem janela perdida fora
+     da tela. Se a VM não suportar 2º display, registrar a
+     limitação como evidência e deixar o resto com o Lucas
+     (Wayland/outros DPIs/2 monitores reais são dele — B9#3).
+3. **Notificação do bundle instalado** (item 12) — macOS da
+   nuvem:
+   - Instalar o bundle macOS assinado do CI; em Ajustes →
+     Notificações, conceder permissão à identidade **desse**
+     bundle instalado (não à cópia de teste).
+   - Com outra janela na frente, disparar uma notificação do
+     app (ex.: fim de turno do tutor) e clicar o banner.
+   - Aceite: o banner aparece e o clique foca a janela do app.
+     (Na máquina do orquestrador essa permissão foi negada —
+     DECISÃO B.11 nº 18; na nuvem, conceda pela Ajustes.)
+4. **Leitor de tela real** (item 13):
+   - macOS: VoiceOver (`⌘F5`) pela janela principal, pela
+     lateral solta e por um modal, nos dois temas.
+   - Windows: NVDA pelo app instalado, mesmos alvos e temas.
+   - Linux: Orca (GNOME) pelo app instalado, mesmos alvos.
+   - Comparar rótulos e ordem de navegação com a 1.5.3.
+   - Aceite: navegação completa sem área muda nem rótulo
+     errado; qualquer divergência vira item `[~]` com o trecho
+     e o leitor usado.
+5. **Prova do item 6 no Linux** (PDF do Material, quebras):
+   - `git checkout t3/item6-pdf-linux-quebras` numa worktree
+     própria; compilar o binário Linux (o bundle `.app` é só
+     macOS; no Linux use o `cargo build`/equivalente do job
+     `instaladores (linux)` do CI).
+   - Gerar o PDF do porte com a mesma semente sintética de 60
+     parágrafos da prova A4, pela sonda do app isolado
+     (`SUMMA_NATIVO_LADO_PROVA=d2d3` via
+     `scripts/provar-tauri-b11d2d3.mjs`); gerar o PDF da fiel
+     com o mesmo material (`scripts/sondar-fiel-material-pdf.cjs`,
+     printToPDF A4).
+   - Contar parágrafos por folha dos dois lados:
+     `pdftotext -layout <pdf> - | <seu contador por página>`
+     (meta fiel: cumulativo 15/32/49/60).
+   - Aceite: porte = 15/32/49/60 → reportar de volta para o
+     merge virar `[x]` (ligadura “fl” e rodapé corrido seguem
+     como diferença de motor). Diferente → reportar a contagem
+     por folha dos dois lados e qual parágrafo mudou de folha;
+     não tentar novo ajuste cego (volta como decisão).
+
+SÓ O LUCAS (não transferir; preparar o terreno e parar):
+
+6. **Atualizador de produção** (item 15): endpoint HTTPS real,
+   chave privada de produção (fora de qualquer repo, sempre) e
+   publicação da release assinada são dele. O build de
+   produção aponta para o endpoint substituindo os
+   placeholders `.invalid` de `tauri.updater.conf.json`.
+   **Nunca** commitar a chave privada; no repo só a chave
+   pública de teste no config de teste.
 7. **Dados reais tocados por incidente (12/12):** uma captura
    antiga rodou fora do isolamento e reescreveu arquivos
    sintéticos-equivalentes no perfil real. Decisão registrada:
    **não restaurar nada** sem o Lucas — não toque nos dados
    reais dele; fecha só com ele.
+8. **Veredito GeoGebra** (item 8): já aceito pelo Lucas em
+   13/12/2026 — nada a fazer; o item PB offline está `[x]`.
 
-## 8. Restrições (valem para qualquer agente/máquina)
+## 8. Roteiro do Lucas — teste manual final (antes de publicar)
+
+Rode no build candidato instalado (não no `cargo run`), perfil
+novo ou limpo. Passe = tudo sem crash nem perda de dados;
+anote qualquer desvio com foto curta.
+
+1. Instalar o `.dmg` e abrir o app: o assistente de
+   boas-vindas aparece em pt-BR, tema claro selecionável.
+2. Começar e criar uma matéria/curso de teste; o nome aparece
+   na aba e persiste ao reabrir.
+3. Abrir um PDF na matéria (arrastar ou Abrir): páginas
+   renderizam, rolar e trocar de página funcionam.
+4. Trocar o tema claro↔escuro: a interface inteira acompanha
+   sem reiniciar.
+5. Passar pelas abas Caderno, GeoGebra, Livros e Plano: nenhuma
+   tela branca nem travamento.
+6. No Caderno, inserir uma questão pelo teclado e salvar;
+   reabrir a matéria e conferir que ela está lá.
+7. Buscar (campo Buscar / ⌘K) por um termo conhecido: acha o
+   item certo; `Esc` fecha.
+8. Na sessão livre, mandar uma pergunta ao tutor e receber a
+   resposta; salvar o material e gerar o PDF pelo menu
+   (“Montar PDF”): o PDF abre fora do app, legível, sem texto
+   cortado.
+9. Abrir o PDF do material: 4 folhas A4, título e parágrafos
+   inteiros em todas.
+10. Minimizar e restaurar; entrar em tela cheia (botão verde ou
+    Visualizar → Tela cheia) e sair: sem cortes nem barras
+    duplicadas.
+11. Fechar o app e reabrir: matéria, tema e posição/tamanho da
+    janela restauram como estavam.
+12. Com o app em segundo plano, disparar uma notificação (fim
+    de turno do tutor): o banner aparece; clicar nele foca a
+    janela.
+13. VoiceOver rápido (`⌘F5`): navegar título → abas → campo de
+    busca ouvindo rótulos coerentes, sem zona muda.
+
+## 9. Restrições (valem para qualquer agente/máquina)
 
 - Trabalhar **só** no repo `FariaDev/Experimentos` (branch
   `summa-nativo/fase-1` e branches `t3/*` dela).
@@ -437,7 +536,7 @@ deixe a prova campo registrada aqui quando ele executar.
   leia o resultado e registre run id + `ALL PROOFS CHECK` por
   job no `ESTADO.md` (linha `MARCO:` por entrega).
 
-## 9. Mapa rápido do repo
+## 10. Mapa rápido do repo
 
 - `summa-nativo/fase-1/PARIDADE.md` — itens `[x]/[~]/[ ]` com a
   prova de cada um (fonte da verdade de paridade).
