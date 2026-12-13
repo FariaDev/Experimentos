@@ -3719,3 +3719,15 @@ no commit seguinte.
   `ALL PROOFS CHECK` conferido 1× por job no log. **F4 FECHADO**
   (fatia `5bfe366`, merge `c05018d`); este registro vai no push
   seguinte.
+- MARCO DEVIN §5 (13/12): frase velha do passo 6 da seção 5
+  corrigida — o caso GeoGebra foi aceito pelo Lucas em 13/12
+  como diferença de traços e fica como exemplo do método (era
+  `[~]`). Só documentação, commit seguinte; texto integral do
+  DEVIN em `a75d410` já repassado ao Lucas pelo Duet. Disco:
+  24.170.852 KiB livres, abaixo do piso de 24.414.063 KiB —
+  limpeza só pela lista PODE (`~/.npm/_cacache`, 2,5 MB) não
+  bastou; `tmutil thinlocalsnapshots` aguardando o Lucas rodar
+  com sudo (comando entregue pelo Duet). Trabalho pesado parado
+  até o df voltar acima do piso; F5 segue com o menu Visualizar
+  corrigido no código (testes verdes), faltando o rebuild do
+  bundle para recapturar o porte.
