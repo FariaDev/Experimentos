@@ -2952,3 +2952,17 @@ foi esse erro de snapshot, não regressão — snapshot é a
   seguem `unref'd`, são de fundo); arquivo isolado 10/10
   ×3 corridas, suíte 613/613 com 0 cancelled. CI refeito
   no commit do fix.
+- CI `49054892200` (head `73e819b`): linux+macos success
+  (fix do `unref` confirmado); windows failure — 1 fail no
+  npm: `fake-ambitus-cliente.test.mjs:120` esperava
+  `links=[true]` e achou `[]` após 10 s. Causa: o cliente
+  fake do porte exigia modo `0600` do arquivo da ponte; no
+  Windows o Node reporta `0666` para arquivo gravável, o
+  roteiro morria em `ERRO_PONTE_MODO` (erro engolido pelo
+  catch do teste) e o poll nunca acontecia. A fiel trata
+  igual: host registra `no Windows o modo não vale`
+  (`ambitus-bridge-host.cjs:74`) e o fake da fiel nem checa
+  modo. Fix: checagem de modo só fora do win32 no fake do
+  porte; teste de recusa por modo `skip` no Windows.
+  Local: arquivo 5/5, suíte 613/613. CI refeito no commit
+  do fix.

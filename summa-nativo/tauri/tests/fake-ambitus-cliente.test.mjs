@@ -84,7 +84,7 @@ test('png sintético do cliente é PNG RGBA válido e achata sobre branco', asyn
   assert.notEqual(achatado, png, 'RGBA semitransparente compõe sobre branco (bytes novos)');
 });
 
-test('identidade da ponte: modo diferente de 0600 é recusado com erro nomeado', () => {
+test('identidade da ponte: modo diferente de 0600 é recusado com erro nomeado', {skip: process.platform === 'win32' ? 'modo POSIX não vale no Windows (Node reporta 0666)' : false}, () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'fake-ambitus-'));
   try {
     const ponte = path.join(dir, 'ambitus-bridge.json');

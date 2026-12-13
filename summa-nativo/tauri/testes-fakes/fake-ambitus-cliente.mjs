@@ -110,7 +110,10 @@ export function lerIdentidadePonteAmbitusFake(caminhoPonte) {
       `ponte=${caminhoPonte}; esperado ambitus-bridge.json escrito pelo host (ouvinte fora do ar?)`);
   }
   const modo = statSync(caminhoPonte).mode & 0o777;
-  if (modo !== 0o600) {
+  /* No Windows o modo POSIX não vale (o host da fiel registra o mesmo:
+     `catch { /* no Windows o modo não vale *\/ }` — e o Node reporta 0666
+     para qualquer arquivo gravável; exigir 0600 ali recusaria sempre. */
+  if (process.platform !== 'win32' && modo !== 0o600) {
     throw new ErroClienteAmbitusFake('ERRO_PONTE_MODO',
       `modo=${modo.toString(8)} em ${caminhoPonte}; esperado 600`);
   }
