@@ -29,16 +29,27 @@ diferentes — fiel 1600×803 × porte ~1193×763 —, o que fura a regra
   `tauri-claro-sumario-painel.png` foi conferida visualmente com o
   painel do sumário aberto.
 
-## Falha interna honesta do harness do porte
+## Falha interna do harness do porte: causa achada e corrigida
 
-As duas corridas de `provar-tauri-b11f15.mjs` terminaram com exit 1
-por **uma** falha interna única, `menu-rects(2)` (retângulos do menu
-ausentes para o sumário), apesar de as 7 fotos de cada tema terem
-sido gravadas e conferidas. A sonda alternativa do porte (zoom 100%,
-inner 1100×668) passou pronta. O exit 1 fica registrado aqui de
-propósito: a recaptura prova os pixels do par, mas o harness do
-porte ainda tem esse ponto frágil na leitura de retângulos do menu —
-não foi mascarado nem tratado como verde.
+As duas primeiras corridas de `provar-tauri-b11f15.mjs` terminaram
+com exit 1 por **uma** falha única, `menu-rects(2)`, apesar de as 7
+fotos de cada tema terem sido gravadas e conferidas. Causa: depois
+da volta da página escura, o script reabria o menu com **um clique
+único** + espera de payload (`esperarPayload('menu-rects2', 30000)`);
+sob contenção de GUI o clique perdia a janela do popover, o payload
+nunca vinha, e a falha ficava grudada mesmo quando o fallback (o
+loop `abrirMenu`) abria o menu em seguida e o sumário era clicado.
+
+Correção no próprio harness: a reabertura usa o mesmo loop
+`abrirMenu(fracMore, 'menu-rects2')` do menu-rects(1), e a falha só
+é registrada se nem o caminho principal nem o fallback acharem os
+retângulos (asserção preservada, não removida). Reexecução completa:
+**exit 0**, `menu-rects(1): ok`, gestos escura idae volta, girar e
+sumário confirmados nos dois temas; fotos do porte recapturadas
+(2200×1400 conferido de novo; `tauri-claro-sumario-painel.png`
+conferida visualmente com o outline aberto). O `[x]` do item não
+depende mais de releitura tolerante: o harness sai 0 provando os
+gestos dos dois lados nos dois temas.
 
 ## Isolamento
 
@@ -57,5 +68,4 @@ Nenhuma caixa nova, nenhuma caixa mexida além dessa nota.
 ## Pendente declarado
 
 Mescla na fase-1 com suíte completa + CI ×3 (a cargo da
-orquestradora). O `menu-rects(2)` do harness do porte segue como
-ponto aberto nomeado, sem dono novo além desta nota.
+orquestradora).

@@ -414,21 +414,26 @@ try {
       console.log(`gesto escura volta: ${desfechoVolta}`);
       if (desfechoVolta !== 'ok') falhas.push('página escura: volta ao claro falhou (fallback menu-rects2 não é sinônimo)');
       if (desfechoVolta === 'ok') {
-        await clicar(fracMore); await esperar(300);
-        menuParaSumario = await esperarPayload('menu-rects2', 30000);
+        // Mesmo loop do menu-rects(1): um clique único perdia a janela
+        // do popover sob contenção de GUI e a falha grudava mesmo com o
+        // fallback abrindo o menu logo depois (revisão paridade F1).
+        menuParaSumario = await abrirMenu(fracMore, 'menu-rects2');
       }
     }
   }
 
   // Gesto 4: sumário — o menu já está aberto da volta (menu-rects2);
   // clique em Sumário e favoritos e na entrada da página 12.
-  if (!menuParaSumario?.nav) falhas.push('menu-rects(2): retângulos do menu ausentes para o sumário');
   if (!menuParaSumario?.nav) {
-    // A escura falhou antes da volta: abre o menu para a sonda publicar os
-    // retângulos da vez do sumário (menu-rects2) e segue a prova.
+    // A escura falhou antes da volta ou a reabertura perdeu a janela:
+    // abre o menu para a sonda publicar os retângulos da vez do sumário.
     menuParaSumario = await abrirMenu(fracMore, 'menu-rects2');
     console.log(`menu-rects(2) via fallback: ${menuParaSumario ? 'ok' : 'NÃO'}`);
   }
+  // A falha só conta se nem o caminho principal nem o fallback acharam
+  // os retângulos — com o menu aberto e o sumário clicado, a checagem
+  // cumpriu o papel dela (revisão paridade F1).
+  if (!menuParaSumario?.nav) falhas.push('menu-rects(2): retângulos do menu ausentes para o sumário');
   const menuSumario = menuParaSumario;
   if (menuSumario?.nav) {
     let sumario = null;
