@@ -1351,3 +1351,21 @@ resposta dele.
   npm 551 pass sem falhas, fidelidade 673 ok. Detalhe fiel × antes ×
   depois com arquivo:linha em `tauri/RESULTADO-B11-R2P2.md`; esta nota
   não muda contagem — quem julga caixa é o orquestrador no merge.
+- Nº 27 — B.11 revisor P2-fixes, repreparo 2 (2026-12-12, branch
+  `t3/b11-revisor-p2fixes-reprep2` sobre `d6a2642`): transplante dos 5 P2
+  de código da revisão somente-leitura da mainline já preparados em
+  `t3/b11-revisor-p2-fixes-prep` (`f30da13`), um commit por item
+  (`4c793b4` teto UTF-16 do PDF, `1839487` Markdown só-espaços no trim
+  fiel, `6bc97b5` retry de rename no Windows na escrita atômica,
+  `1a0beed` normalize fiel na fusão do restore, `8570f7b` fase 2 do
+  restore com a fase 1 falha), cada um com teste nomeado
+  vermelho→verde provado no oráculo v1.5.3 na prep. Suítes deste
+  repreparo: npm 592 pass sem falhas, fidelidade 673 ok, check de
+  sintaxe ok em 251 arquivos; cargo pendente por congestionamento da
+  trava pesada (a prova é a suíte do merge — detalhe no RESULTADO).
+  Mapa antigo→novo, conflitos (nenhum) e decisões D1–D5 herdadas da
+  prep, pendentes de julgamento no merge, em
+  `tauri/RESULTADO-B11-REVISOR-P2FIXES-REPREP2.md` (o detalhe fiel ×
+  antes × depois da prep, transplantado, está em
+  `tauri/RESULTADO-B11-REVISOR-P2FIXES.md`); esta nota não muda
+  contagem nem vira caixa — quem julga caixa é o orquestrador no merge.

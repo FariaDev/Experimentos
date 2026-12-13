@@ -190,7 +190,7 @@ pub fn gravar_atomico(caminho: &Path, texto: &str, maximo: usize) -> Result<u64,
     let temporario = caminho.with_extension(format!("tmp-{}-{nonce}", std::process::id()));
     fs::write(&temporario, texto)
         .map_err(|e| format!("não foi possível gravar {}: {e}", caminho.display()))?;
-    fs::rename(&temporario, caminho).map_err(|e| {
+    crate::config::renomear_com_retry(&temporario, caminho).map_err(|e| {
         let _ = fs::remove_file(&temporario);
         format!("não foi possível gravar {}: {e}", caminho.display())
     })?;

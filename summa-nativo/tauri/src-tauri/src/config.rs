@@ -13,7 +13,7 @@ use serde_json::Value;
 use std::cmp::Ordering;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Teto do `config.json`/`bookmarks.json` gravados pelo shim (1 MB).
 const MAX_JSON_BYTES: usize = 1_000_000;
@@ -60,9 +60,62 @@ pub fn gravar_atomico(caminho: &Path, bytes: &[u8]) -> Result<(), String> {
     resultado
 }
 
+/// Tentativas do rename no Windows antes de desistir, e espera base entre
+/// elas (a fiel repete até 8× esperando 50ms × tentativa,
+/// `renameWithWindowsRetry` em `json-file.cjs:96-110`).
+const RENAME_WINDOWS_TENTATIVAS: u32 = 8;
+const RENAME_WINDOWS_ESPERA_MS: u64 = 50;
+
+/// Erro transitório de rename no Windows: antivírus/indexador segurando o
+/// arquivo vira `PermissionDenied` (o `EPERM`/`EACCES` do Node) ou os
+/// códigos `ERROR_ACCESS_DENIED` (5), `ERROR_SHARING_VIOLATION` (32) e
+/// `ERROR_LOCK_VIOLATION` (33) — os `EACCES`/`EBUSY` fiéis.
+fn erro_rename_transitorio_windows(erro: &std::io::Error) -> bool {
+    erro.kind() == std::io::ErrorKind::PermissionDenied
+        || matches!(erro.raw_os_error(), Some(5 | 32 | 33))
+}
+
+/// Renomeia com o retry do Windows da fiel (`json-file.cjs:96-110`): fora
+/// do Windows, ou com erro permanente, o erro sobe na primeira tentativa.
+pub(crate) fn renomear_com_retry(de: &Path, para: &Path) -> Result<(), std::io::Error> {
+    renomear_com_retry_costura(
+        de,
+        para,
+        cfg!(target_os = "windows"),
+        &|a, b| std::fs::rename(a, b),
+        &|d| std::thread::sleep(d),
+    )
+}
+
+fn renomear_com_retry_costura(
+    de: &Path,
+    para: &Path,
+    eh_windows: bool,
+    renomear: &dyn Fn(&Path, &Path) -> Result<(), std::io::Error>,
+    esperar: &dyn Fn(Duration),
+) -> Result<(), std::io::Error> {
+    let mut tentativa: u32 = 0;
+    loop {
+        tentativa += 1;
+        match renomear(de, para) {
+            Ok(()) => return Ok(()),
+            Err(erro) => {
+                let repete = eh_windows
+                    && erro_rename_transitorio_windows(&erro)
+                    && tentativa < RENAME_WINDOWS_TENTATIVAS;
+                if !repete {
+                    return Err(erro);
+                }
+                esperar(Duration::from_millis(RENAME_WINDOWS_ESPERA_MS * u64::from(tentativa)));
+            }
+        }
+    }
+}
+
 /// O miolo de `gravar_atomico`: escreve o temporário vizinho, descarrega e
-/// renomeia por cima do destino, descarregando a pasta em seguida (onde a
-/// plataforma permite — o `fsyncDirBestEffort` fiel).
+/// renomeia por cima do destino (com o retry do Windows da fiel),
+/// descarregando a pasta em seguida (onde a plataforma permite — o
+/// `fsyncDirBestEffort` fiel).
 fn gravar_temporario(temporario: &Path, caminho: &Path, bytes: &[u8]) -> Result<(), String> {
     let mut arquivo = std::fs::OpenOptions::new()
         .write(true)
@@ -92,7 +145,7 @@ fn gravar_temporario(temporario: &Path, caminho: &Path, bytes: &[u8]) -> Result<
         )
     })?;
     drop(arquivo);
-    std::fs::rename(temporario, caminho).map_err(|e| {
+    renomear_com_retry(temporario, caminho).map_err(|e| {
         format!(
             "gravar_atomico: recebido temporário {:?}; esperado rename para {:?}: {e}",
             temporario.display(),
@@ -556,6 +609,80 @@ mod testes {
         assert!(ultimo == payload_a || ultimo == payload_b, "conteúdo final inteiro");
         assert!(sobras_temporarias(&dir).is_empty(), "sem temporário sobrando");
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn renomear_com_retry_repete_no_windows_ate_passar_com_esperas_crescentes() {
+        // Espelha o `renameWithWindowsRetry` fiel (`json-file.cjs:96-110`)
+        // com as deps injetáveis: EBUSY três vezes e passa na quarta.
+        use std::cell::{Cell, RefCell};
+        let tentativas = Cell::new(0usize);
+        let esperas: RefCell<Vec<Duration>> = RefCell::new(Vec::new());
+        let renomear = |_de: &Path, _para: &Path| -> Result<(), std::io::Error> {
+            let n = tentativas.get() + 1;
+            tentativas.set(n);
+            if n < 4 {
+                Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "simulado"))
+            } else {
+                Ok(())
+            }
+        };
+        renomear_com_retry_costura(
+            Path::new("de"),
+            Path::new("para"),
+            true,
+            &renomear,
+            &|d| esperas.borrow_mut().push(d),
+        )
+        .expect("rename passa após as repetições");
+        assert_eq!(tentativas.get(), 4, "três falhas transitórias + sucesso");
+        assert_eq!(
+            esperas.borrow().as_slice(),
+            [Duration::from_millis(50), Duration::from_millis(100), Duration::from_millis(150)],
+            "espera fiel de 50ms x tentativa"
+        );
+    }
+
+    #[test]
+    fn renomear_com_retry_desiste_na_oitava_tentativa_no_windows() {
+        use std::cell::{Cell, RefCell};
+        let tentativas = Cell::new(0usize);
+        let esperas: RefCell<Vec<Duration>> = RefCell::new(Vec::new());
+        let renomear = |_de: &Path, _para: &Path| -> Result<(), std::io::Error> {
+            tentativas.set(tentativas.get() + 1);
+            Err(std::io::Error::from_raw_os_error(32))
+        };
+        let erro = renomear_com_retry_costura(
+            Path::new("de"),
+            Path::new("para"),
+            true,
+            &renomear,
+            &|d| esperas.borrow_mut().push(d),
+        )
+        .unwrap_err();
+        assert_eq!(tentativas.get(), 8, "teto fiel de 8 tentativas");
+        assert_eq!(esperas.borrow().len(), 7, "sete esperas entre oito tentativas");
+        assert_eq!(erro.raw_os_error(), Some(32), "o erro final é o da última tentativa: {erro}");
+    }
+
+    #[test]
+    fn renomear_com_retry_nao_repete_fora_do_windows_nem_erro_permanente() {
+        use std::cell::Cell;
+        let tentativas = Cell::new(0usize);
+        let renomear = |_de: &Path, _para: &Path| -> Result<(), std::io::Error> {
+            tentativas.set(tentativas.get() + 1);
+            Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "simulado"))
+        };
+        let _ = renomear_com_retry_costura(Path::new("de"), Path::new("para"), false, &renomear, &|_| {});
+        assert_eq!(tentativas.get(), 1, "fora do Windows o erro sobe na hora, como na fiel");
+
+        let tentativas2 = Cell::new(0usize);
+        let renomear2 = |_de: &Path, _para: &Path| -> Result<(), std::io::Error> {
+            tentativas2.set(tentativas2.get() + 1);
+            Err(std::io::Error::new(std::io::ErrorKind::NotFound, "simulado"))
+        };
+        let _ = renomear_com_retry_costura(Path::new("de"), Path::new("para"), true, &renomear2, &|_| {});
+        assert_eq!(tentativas2.get(), 1, "erro permanente não repete nem no Windows");
     }
 
     #[test]

@@ -13,7 +13,8 @@ use std::time::Duration;
 /// Mesa: as duas podem existir sem colidir).
 pub const ROTULO_JANELA: &str = "summa-material-impressao";
 /// Teto de caracteres do Markdown do material (o do host fiel:
-/// `core.maxDraftChars()` em `material-pdf.cjs:64`).
+/// `core.maxDraftChars()` em `material-pdf.cjs:64`, comparado contra
+/// `markdown.length` — unidades UTF-16, não escalares Unicode).
 pub const MAXIMO_CARACTERES: usize = 262_144;
 /// Teto de bytes do Markdown do material (o fiel: 4x o teto de caracteres,
 /// `material-pdf.cjs:65`).
@@ -77,16 +78,21 @@ pub fn traduzir_resultado(texto: &str) -> Result<Value, String> {
 }
 
 /// Valida o pedido antes de abrir janela: Markdown presente e dentro dos
-/// dois tetos fiéis (`material-pdf.cjs:193-195`) — caracteres contados em
-/// caracteres e bytes em bytes, cada um com o seu limite na mensagem.
+/// dois tetos fiéis (`material-pdf.cjs:192-195`) — só espaços (o `trim` da
+/// fiel, que também apara U+FEFF) recusa como vazio antes dos tetos; o teto
+/// de caracteres conta unidades UTF-16 como o `markdown.length` fiel e o de
+/// bytes conta bytes UTF-8, cada um com o seu limite na mensagem.
 pub fn validar_pedido(markdown: &str) -> Result<(), String> {
-    if markdown.is_empty() {
+    if markdown
+        .trim_matches(|c: char| c.is_whitespace() || c == '\u{FEFF}')
+        .is_empty()
+    {
         return Err(
             "casca_material_gerar_pdf: recebido Markdown vazio; esperado conteúdo não vazio."
                 .to_string(),
         );
     }
-    let caracteres = markdown.chars().count();
+    let caracteres = markdown.encode_utf16().count();
     if caracteres > MAXIMO_CARACTERES {
         return Err(format!(
             "casca_material_gerar_pdf: recebido Markdown de {caracteres} caracteres; esperado no máximo {MAXIMO_CARACTERES}."
@@ -1278,11 +1284,39 @@ mod testes {
         let recebidos = format!("{} caracteres", MAXIMO_CARACTERES + 1);
         assert!(erro.contains(&recebidos), "{erro}");
         assert!(erro.contains(&MAXIMO_CARACTERES.to_string()), "{erro}");
-        // No teto de bytes exato (4 bytes por caractere astral) ainda
-        // cabe: a regra fiel recusa bytes ACIMA de 1048576, não no teto.
+        // Astral: a fiel conta `markdown.length` (unidades UTF-16,
+        // `material-pdf.cjs:193`); 262144 emojis são 524288 unidades e a
+        // fiel recusa pelo teto de caracteres, embora os bytes fechem.
         let astral = "\u{1F600}".repeat(MAXIMO_CARACTERES);
         assert_eq!(astral.len(), MAXIMO_CARACTERES * 4);
-        assert!(validar_pedido(&astral).is_ok(), "bytes no teto exato aceitos");
+        let erro_astral = validar_pedido(&astral).unwrap_err();
+        assert!(
+            erro_astral.contains(&format!("{} caracteres", MAXIMO_CARACTERES * 2)),
+            "fiel recusa pelo teto UTF-16: {erro_astral}"
+        );
+    }
+
+    #[test]
+    fn validar_pedido_recusa_markdown_so_com_espacos_como_o_trim_fiel() {
+        // Fiel: `markdown.trim() === ''` recusa (`material-pdf.cjs:192`) —
+        // só espaços/nova linha ou só BOM (o `trim` JS apara U+FEFF) é vazio.
+        assert!(validar_pedido("   \n\t ").is_err(), "só espaços recusa");
+        assert!(validar_pedido("\u{FEFF}").is_err(), "só BOM recusa, como o trim JS");
+        assert!(validar_pedido(" \u{00A0} ").is_err(), "só NBSP recusa");
+        assert!(validar_pedido("  conteúdo  ").is_ok(), "espaço nas pontas com conteúdo passa");
+    }
+
+    #[test]
+    fn validar_pedido_conta_utf16_como_o_length_fiel() {
+        // Fronteira UTF-16 da fiel (`material-pdf.cjs:193`): 131072 emojis
+        // são 262144 unidades (teto exato, aceitos); um a mais recusa com
+        // o recebido em unidades, na mensagem.
+        let no_teto = "\u{1F600}".repeat(MAXIMO_CARACTERES / 2);
+        assert!(validar_pedido(&no_teto).is_ok(), "262144 unidades UTF-16 cabem");
+        let acima = "\u{1F600}".repeat(MAXIMO_CARACTERES / 2 + 1);
+        let erro = validar_pedido(&acima).unwrap_err();
+        assert!(erro.contains("262146 caracteres"), "{erro}");
+        assert!(erro.contains(&MAXIMO_CARACTERES.to_string()), "{erro}");
     }
 }
 
