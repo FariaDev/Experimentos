@@ -131,11 +131,15 @@ HTML do porte não são idênticos.
 | Escuro, barra | 26 965 | 23 654 |
 | Escuro, menu | 31 790 | 25 209 |
 
-**Limites:** a fiel retornou `spawn EFTYPE` ao tentar executar o fake
-OpenCode `.mjs` diretamente. O porte executou o fake via Node e mostrou
-um contador no Caderno e o nome do curso abreviado na faixa; o
-título nativo não foi truncado. As capturas comprovam os
-gestos, não paridade pixel a pixel da tela. Não foram testados outros
+**Diferenças fora desta fatia:** a fiel mostra «O tutor não atendeu.»
+e `spawn EFTYPE` ao tentar executar o fake OpenCode `.mjs` diretamente;
+o porte executa o fake via Node e mostra «Conversa 1». No cabeçalho da
+Mesa, o porte também mostra o selo `1` em **Caderno** e trunca o nome
+do curso, mas o título nativo permanece completo. Esta fatia não muda
+o painel de conversa nem o layout das abas; as capturas comprovam os
+gestos, não paridade pixel a pixel da tela.
+
+**Limites:** não foram testados outros
 DPIs, restauração entre monitores, tutor real, Ambitus ou atualizador.
 O log do porte já registrava que a ponte Ambitus não subiu porque
 `/dev/urandom` não está disponível no Windows.
@@ -148,7 +152,9 @@ arquivos, sintaxe 285 arquivos, três verificadores de paridade, Tear
 teve 256 aprovados, 13 falhas e 2 ignorados; os cinco testes de
 `barra_titulo` passaram. As falhas foram em outros módulos, incluindo
 dependências de `/dev/urandom`, caminhos POSIX e a fixture de socket
-HTTP (`WouldBlock`). Os harnesses de janela e atualização que exigem
+HTTP (`WouldBlock`). As 13 falhas são preexistentes à correção
+do assistente e ficam fora desta fatia; o CI Windows não executa
+`cargo test`. Os harnesses de janela e atualização que exigem
 Swift/`.app` não foram rodados neste Windows.
 
 ### Reprodução no Windows

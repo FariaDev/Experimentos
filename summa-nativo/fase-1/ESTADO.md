@@ -3910,3 +3910,20 @@ no commit seguinte.
   summa-nativo-tauri 67.992 no destino). HD livre segue com
   300.184.244 KiB; a cópia é recriável e pode sair da pasta
   `recuperado-2026-12-13` quando o piso voltar.
+
+MARCO: Título e barra de janela (item 10 + B9#3), fatia
+`t3/barra-janela-win-linux` (provas em `f2fc44c` e `0449224`;
+CI ×3 no head final: run ID **PENDENTE**, sem merge). Windows Server
+2022 e Linux KWin/X11: 16 PNGs de 1100×700, claro e escuro, com
+menu, arrasto e controles exercitados. `Summa — Livre` confirmado
+na primeira abertura; no Windows, fechar pelo overlay funcionou
+também no assistente após a correção de `inert`. B9#2 (segundo
+monitor) segue pendente com Lucas; Wayland não foi testado.
+[Resultados e limites](../tauri/RESULTADO-barra-janela.md).
+
+§4 no Linux: Node 689 passaram/1 pulado, fidelidade 673,
+sintaxe 285, paridade 3, `ALL PROOFS CHECK`, Tear 200/200,
+Rust 273 passaram/2 ignorados. `test:janela` e
+`test:atualizador` pararam no preflight por artefatos macOS
+ausentes. No Windows, o Rust de `d01c6f0` já tinha 13 falhas
+fora da fatia; o CI Windows não roda `cargo test`.

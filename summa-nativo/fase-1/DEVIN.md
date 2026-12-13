@@ -249,14 +249,15 @@ Ordem = ordem sugerida de ataque. "Falta/prova" diz o que fecha o item.
    cole as linhas `captura_real diag:` do log na issue/fatia —
    elas dizem se o `WM_PRINT` chegou. Com a prova verde, o
    `[~]` Conferir no Windows fecha só pelo envio acima.
-10. **Título e barra de janela do SO** `[~]`: título provado;
-    a barra escura própria da 1.5.3 fora do Mac segue com a
-    barra do sistema do Tauri (DECISÃO B.9 nº 3). Falta: prova
-    campo Win/Linux da barra/overlay.
+10. **Título e barra de janela do SO** `[x]`: prova de campo
+    do overlay em Windows e Linux/X11, nos dois temas, com menu,
+    arrasto, controles e título nativo (incluindo `Summa — Livre`
+    na primeira abertura). Evidências e limites em
+    [RESULTADO-barra-janela.md](../tauri/RESULTADO-barra-janela.md).
 11. **Geometria de janela (B.9)** `[~]` + **B9#2 multimonitor**
-    `[~]` + **B9#3 overlay de barra Win/Linux** `[~]`: decisão e
-    código prontos e testados; falta prova com 2 monitores e
-    GUI Windows/Linux (CI prova compilação, não GUI).
+    `[~]` + **B9#3 overlay de barra Win/Linux** `[x]`: overlay
+    provado em GUI no item 10; falta prova de restauração com
+    dois monitores para B9#2/geometria.
     Dono: verificação final (Lucas/máquina com tela).
 12. **`notify` fora do macOS + clique-para-focar (B9#5)** `[~]` e
     item `notify` `[~]`: banner macOS fotografado da cópia com
@@ -383,7 +384,7 @@ deixe a prova campo registrada aqui quando ele executar.
    abrir o app, mover a janela entre monitores, fechar e
    reabrir (a posição/tamanho têm de restaurar no monitor
    certo, interno/externo) → fotografar nos dois temas se
-   possível. É a prova de campo do B9#2/B9#3 e da geometria.
+   possível. É a prova de campo do B9#2 e da geometria.
 3. **Notificação do bundle real** (item 12): instalar o bundle
    macOS assinado → conceder Notificações à identidade real do
    bundle em Ajustes → disparar uma notificação com o app fora
