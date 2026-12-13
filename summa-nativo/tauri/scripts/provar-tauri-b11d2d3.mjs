@@ -56,6 +56,16 @@ async function fotografarJanela(pid, destino) {
   console.log(`foto-janela: ${destino}`);
 }
 
+/** @param {number} pid @param {...string} operacoes @returns {Promise<void>} */
+function gestos(pid, ...operacoes) {
+  return new Promise((resolve, reject) => {
+    execFile('swift', [path.join(RAIZ_SCRIPTS, 'gestos.swift'), String(pid), ...operacoes], (erro, _saida, stderr) => {
+      if (erro) reject(new Error(`gestos falhou: ${stderr}`));
+      else resolve();
+    });
+  });
+}
+
 /** O desk.log do runtime isolado (linhas SUMMA_CASCA do shim). */
 function lerDeskLog() {
   try {
@@ -120,7 +130,7 @@ writeFileSync(path.join(runtime, 'config.json'), `${JSON.stringify({
 })}\n`);
 const agora = new Date().toISOString();
 writeFileSync(path.join(runtime, 'estado.json'), `${JSON.stringify({
-  theme: tema === 'escuro' ? 'dark' : 'light',
+  theme: tema === 'escuro' ? 'dark' : 'light', uiLanguage: 'pt-BR',
   chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3',
   bounds: {x: 69, y: 49, width: 1191, height: 763},
   courseId: 'mesa-free', activeCourseId: 'mesa-free', activeSession: 'tutor/ses_local_s1',
@@ -198,7 +208,14 @@ try {
     }
     console.log(`boot livre real: ${bootLivre ? 'sim' : 'NÃO (timeout)'}`);
     await esperar(7000);
-    await fotografarJanela(filho.pid, path.join(CAPTURAS, `tauri-${tema}-livre.png`));
+    if (process.env.SUMMA_B11D2D3_MENU === '1') {
+      /* F6: abre o menu ••• da barra da sessão livre (mesma fração da
+         foto fiel 153-*-livre.png) e fotografa com ele aberto. */
+      await gestos(filho.pid, 'activate', 'wait', '400', 'click', '0.055', '0.185', 'wait', '2500', 'click', '0.638', '0.12', 'wait', '1800');
+      await fotografarJanela(filho.pid, path.join(CAPTURAS, `tauri-${tema}-livre-menu.png`));
+    } else {
+      await fotografarJanela(filho.pid, path.join(CAPTURAS, `tauri-${tema}-livre.png`));
+    }
   } else {
     const limiteSonda = Date.now() + 180000;
     let fimSonda = false;

@@ -250,7 +250,23 @@ try {
   linhas19.push(`ativa=${estado?.ativa ?? '-'} titulo=${estado?.titulo ?? '-'}`);
   const geo = await geometriaJanela(filho.pid);
   console.log(`janela: ${geo}`);
-  await fotografarJanela(filho.pid, path.join(CAPTURAS, `153-${tema}-livre.png`));
+  if (process.env.SUMMA_B11D2D3_MENU === '1') {
+    /* F6: abre o menu ••• da barra da sessão livre (Montar PDF /
+       Adicionar à matéria / Criar matéria) e fotografa com ele aberto. */
+    const candidatos = await avaliar(ws, 805, `(() => [...document.querySelectorAll('button')]
+      .map((b) => { const r = b.getBoundingClientRect();
+        return {rotulo: ((b.getAttribute('aria-label') || '') + '|' + (b.title || '') + '|' + (b.textContent || '')).trim().slice(0, 40),
+          x: Math.round(r.x), y: Math.round(r.y)}; })
+      .filter((c) => /•••|…|mais|opç/i.test(c.rotulo) && c.y < 200 && c.x < 1620))()`) ?? [];
+    console.log(`candidatos ••• da sessão: ${JSON.stringify(candidatos)}`);
+    await avaliar(ws, 806, `(() => { const b = document.querySelector('button[aria-label="Mais opções da sessão"]');
+      if (!b) return '(Mais opções da sessão não achado)';
+      b.click(); return 'clicado'; })()`);
+    await esperar(1500);
+    await fotografarJanela(filho.pid, path.join(CAPTURAS, `153-${tema}-livre-menu.png`));
+  } else {
+    await fotografarJanela(filho.pid, path.join(CAPTURAS, `153-${tema}-livre.png`));
+  }
 } finally {
   const destinoLog = path.join(CAPTURAS, `153-${tema}-livre.log`);
   writeFileSync(destinoLog, `${linhas19.join('\n')}\n`);
