@@ -25,6 +25,15 @@ function criarMundo() {
     switch (comando) {
       case 'casca_estudo_ler': return estudo.get(args.nome) ?? null;
       case 'casca_estudo_gravar': estudo.set(args.nome, args.texto); return null;
+      /* Fake nomeado da quarentena Rust: renomeia no Map com o carimbo. */
+      case 'casca_estudo_quarentenar': {
+        const bruto = estudo.get(args.nome);
+        if (bruto == null) return null;
+        const bak = args.nome.replace(/\.json$/, `.corrupt-${args.carimbo}.json`);
+        estudo.set(bak, bruto);
+        estudo.delete(args.nome);
+        return bak;
+      }
       case 'casca_livros_listar': return [...new Set([...livros.keys()].map((k) => k.split('/')[0]))];
       case 'casca_livro_ler': return livros.get(`${args.id}/${args.nome}`) ?? null;
       case 'casca_livro_gravar': livros.set(`${args.id}/${args.nome}`, args.base64); return null;
@@ -249,7 +258,9 @@ test('tinta: caminho fora da lista autorizada é recusado com o valor recebido',
 
 /* ---- Caderno de revisão e agenda ---- */
 
-test('tinta: salvar sem painel (ref.path vazio) injeta o material autorizado do host e persiste', async () => {
+test('tinta: salvar sem painel (ref.path vazio) salva com a ref vazia, como na 1.5.3, mesmo com autorizados', async () => {
+  /* Achado 4/P1 do editor: a fiel salva a ref como veio (`isAuthorizedRef`
+     true para alvo vazio); o porte injetava o primeiro autorizado. */
   const mundo = criarMundo();
   const estudo = criarMetodosEstudo(depsEstudo(mundo));
   const salvo = await estudo.metodos.studyNotesSave({
@@ -257,8 +268,8 @@ test('tinta: salvar sem painel (ref.path vazio) injeta o material autorizado do 
     item: {ref: {name: '', page: 1, path: ''}, quote: '', note: 'Nota sem painel aberto.', kind: 'note'},
   });
   assert.equal(salvo.items.length, 1);
-  assert.equal(salvo.items[0].ref.path, '/iso/livro.pdf');
-  assert.equal(salvo.items[0].ref.name, 'livro.pdf');
+  assert.equal(salvo.items[0].ref.path, '');
+  assert.equal(salvo.items[0].ref.name, '');
   const relido = await estudo.metodos.studyNotesRead({});
   assert.deepEqual(relido.items.map((i) => i.note), ['Nota sem painel aberto.']);
 });
@@ -358,9 +369,13 @@ test('busca: acha o texto do livro e resolve o destino', async () => {
 
 /* ---- Notas do curso ---- */
 
-test('notas do curso: listar semeado, ler, gravar com revisão e conflito nomeado', async () => {
+test('notas do curso: virgem lista vazio; criada à mão, ler, gravar com revisão e conflito nomeado', async () => {
+  /* Achado 3/P1 do editor: sem a costura de prova, o Caderno virgem é
+     vazio como na fiel — a lista só ganha a nota criada de verdade. */
   const mundo = criarMundo();
   const estudo = criarMetodosEstudo(depsEstudo(mundo));
+  assert.deepEqual(await estudo.metodos.courseNotesList(), []);
+  await mundo.invoke('casca_curso_notas_criar', {rel: 'Notas/Aula 1.md', conteudo: '# Aula 1\n\nFunções contínuas.\n'});
   const lista = await estudo.metodos.courseNotesList();
   assert.ok(lista.length >= 1);
   const primeira = await estudo.metodos.courseNotesRead(lista[0].rel);

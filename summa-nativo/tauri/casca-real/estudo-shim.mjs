@@ -272,12 +272,38 @@ function criarMetodosEstudo(deps) {
     }
   }
 
+  /* Leitura da loja de anotações espelhando o `readStore` fiel
+     (annotations.cjs): JSON ilegível (ou leitura recusada pelo teto do
+     Rust) marca `corrupt` — a cópia de segurança sai no persistir, como
+     o `backupCorrupt` do `persistScope` fiel; JSON válido que não é
+     objeto vira loja vazia sem marca, e arquivo ausente idem. */
   async function lerNotasStore() {
-    const bruto = await lerStore('pdf-notes.json', null);
-    return {store: bruto && ehObjetoB7(bruto) ? bruto : {}, corrupt: bruto !== null && !ehObjetoB7(bruto)};
+    let texto;
+    try {
+      texto = await invoke('casca_estudo_ler', {nome: 'pdf-notes.json'});
+    } catch {
+      return {store: {}, corrupt: true};
+    }
+    if (texto == null) return {store: {}, corrupt: false};
+    try {
+      const valor = JSON.parse(texto);
+      return {store: ehObjetoB7(valor) ? valor : {}, corrupt: false};
+    } catch {
+      return {store: {}, corrupt: true};
+    }
   }
 
-  async function persistirNotas(key, shaped, raw) {
+  /* Quarentena de loja ilegível (o `backupCorrupt` fiel): o comando Rust
+     renomeia para `pdf-notes.corrupt-<carimbo>.json` antes de qualquer
+     gravação por cima (persistir e a semente sob a costura). Falha é
+     engolida como lá — a gravação seguinte decide. */
+  async function quarentenarLojaCorrompida() {
+    const carimbo = new Date(agora()).toISOString().replace(/[:.]/g, '-').replace(/Z$/, '');
+    await invoke('casca_estudo_quarentenar', {nome: 'pdf-notes.json', carimbo}).catch(() => null);
+  }
+
+  async function persistirNotas(key, shaped, raw, corrupt = false) {
+    if (corrupt) await quarentenarLojaCorrompida();
     const store = {...raw};
     if (shaped.length) store[key] = shaped;
     else delete store[key];
@@ -321,7 +347,13 @@ function criarMetodosEstudo(deps) {
     return scopeOf({courseId: curso.id, conversationId: sessao.conversationId});
   }
 
-  async function semearNotas(store, key) {
+  /* Semente sintética só sob a costura de prova (`sementeDeProva` do
+     boot: tutor fake ou medir ligados): runtime comum nasce vazio,
+     como a fiel — ninguém vê anotação que não escreveu. */
+  const sementeDeProvaAtiva = () => deps.sementeDeProva?.() === true;
+
+  async function semearNotas(store, key, corrupt = false) {
+    if (!sementeDeProvaAtiva()) return;
     if (store[key]) return;
     const pdf = deps.pdfPartida?.() || '';
     const item = normalizarNota({
@@ -331,6 +363,9 @@ function criarMetodosEstudo(deps) {
       ref: {name: pdf.split('/').pop() || 'sintetico.pdf', page: 2, path: pdf, rel: ''},
     });
     if (item) {
+      /* A semente grava sobre o arquivo como qualquer persistir: loja
+         corrompida é quarentenada antes, nunca sobrescrita em silêncio. */
+      if (corrupt) await quarentenarLojaCorrompida();
       store[key] = [item];
       await gravarStore('pdf-notes.json', store);
     }
@@ -338,14 +373,14 @@ function criarMetodosEstudo(deps) {
 
   async function studyNotesRead(_payload) {
     const key = await escopoAtual();
-    const {store} = await lerNotasStore();
-    if (!store[key]) await semearNotas(store, key);
+    const {store, corrupt} = await lerNotasStore();
+    if (!store[key]) await semearNotas(store, key, corrupt);
     return {items: normalizarListaNotas(store[key]), scope: key};
   }
 
   async function studyNotesSave(payload = {}) {
     const key = await escopoAtual();
-    const {store} = await lerNotasStore();
+    const {store, corrupt} = await lerNotasStore();
     const atual = normalizarListaNotas(store[key]);
     const mode = payload.mode === 'edit' ? 'edit' : payload.mode === 'remove' ? 'remove' : 'add';
     const source = normalizarNota(payload.item);
@@ -353,19 +388,11 @@ function criarMetodosEstudo(deps) {
     const target = keyRaw ? normalizarChaveNota(keyRaw) : source;
     if (mode !== 'remove' && !source) throw new Error(MSG.annotEmpty);
     if (mode !== 'remove' && source) {
-      // O host injeta o escopo corrente (pdf-notes.mjs): sem painel de PDF
-      // aberto, o diálogo manda ref.path vazio e o material corrente é o
-      // primeiro caminho real autorizado — ou o livro sintético semeado.
+      /* A ref salva como veio: anotação sem caminho é válida e nasce
+         vazia (`isAuthorizedRef` fiel devolve true para alvo vazio) —
+         sem painel aberto, nada de apontar para o primeiro material
+         da lista, que a pessoa não escolheu. */
       const autorizados = deps.caminhosAutorizados?.() || [];
-      if (!source.ref.path) {
-        const material = autorizados.find((p) => typeof p === 'string' && p.includes('/')) || autorizados[0] || '';
-        if (material) {
-          source.ref = {
-            ...source.ref, path: material,
-            name: source.ref.name || (material.startsWith('livro:') ? 'sintetico.pdf' : material.split('/').pop() || ''),
-          };
-        }
-      }
       const anterior = mode === 'edit' && target ? atual.find((one) => one.id === target.id) : null;
       const mudou = !anterior || resolverCaminho(anterior.ref.path || '') !== resolverCaminho(source.ref.path || '');
       if (mudou) assertAutorizado(source, autorizados);
@@ -387,7 +414,7 @@ function criarMetodosEstudo(deps) {
       shaped = shapedNotas(coreArray(annotCore.addItem(lista, itemCore(fresh))), atual, fresh);
     }
     if (JSON.stringify(shaped) === JSON.stringify(atual)) return {items: atual, scope: key};
-    await persistirNotas(key, shaped, store);
+    await persistirNotas(key, shaped, store, corrupt);
     const retorno = {items: shaped, scope: key};
     if (mode === 'remove' && removida) {
       const token = undoStore.issue(key, {item: removida, index: atual.findIndex((one) => one.id === removida.id)});
@@ -403,12 +430,12 @@ function criarMetodosEstudo(deps) {
     const decisao = undoStore.take(key, token);
     if (!decisao.ok) return {ok: false, reason: decisao.reason, items: [], scope: key};
     const {item, index} = decisao.payload;
-    const {store} = await lerNotasStore();
+    const {store, corrupt} = await lerNotasStore();
     const atual = normalizarListaNotas(store[key]);
     if (atual.some((one) => one.id === item.id)) return {ok: false, reason: 'duplicate', items: atual, scope: key};
     const pos = Math.max(0, Math.min(Number(index) || 0, atual.length));
     const proxima = [...atual.slice(0, pos), item, ...atual.slice(pos)].slice(0, anot.maxItems);
-    await persistirNotas(key, proxima, store);
+    await persistirNotas(key, proxima, store, corrupt);
     return {ok: true, items: proxima, scope: key};
   }
 
@@ -1714,6 +1741,10 @@ function criarMetodosEstudo(deps) {
   async function semearNotasCurso() {
     const lista = await invoke('casca_curso_notas_listar').catch(() => []);
     if (lista?.length) return lista;
+    /* Caderno virgem é vazio como na fiel (`listCourseNotes` só lista
+       arquivos reais): a semente sintética só sai sob a costura de
+       prova, nunca no runtime comum. */
+    if (!sementeDeProvaAtiva()) return lista;
     const base = deps.cursoAtual?.() || {};
     const pasta = base.pastaCurso || '';
     const tituloPasta = pasta.split('/').filter(Boolean).pop() || 'Curso';

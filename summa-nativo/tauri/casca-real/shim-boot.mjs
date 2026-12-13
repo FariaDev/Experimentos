@@ -121,6 +121,28 @@ function nomeDoPdf(caminho) {
   return caminho.split(/[/\\]/).at(-1) || caminho;
 }
 
+/** Pasta pai de um caminho de arquivo ('' quando não há pai separável). @param {string} caminho @returns {string} */
+function pastaPaiDoPdf(caminho) {
+  const corte = caminho.lastIndexOf('/');
+  return corte > 0 ? caminho.slice(0, corte) : '';
+}
+
+/* Normalização léxica de segmentos — a mesma do `resolverCaminho` das
+   anotações (estudo-shim): o portão do `readPDF` compara os dois lados
+   por ela, sem realpath (canonicalização é o achado 15/P2). */
+/** @param {unknown} bruto @returns {string} */
+function caminhoLeitorNormalizado(bruto) {
+  const texto = String(bruto || '');
+  const absoluto = texto.startsWith('/');
+  const partes = [];
+  for (const seg of texto.split('/')) {
+    if (!seg || seg === '.') continue;
+    if (seg === '..') partes.pop();
+    else partes.push(seg);
+  }
+  return (absoluto ? '/' : '') + partes.join('/');
+}
+
 /* Config da casca lida uma vez (B.2/B.3): pasta isolada, estado salvo, PDF
    de partida, o `medir` do contrato e o tutor fake. `init`/`getConfig` e as
    chamadas reais leem deste cache; sem config (teste Node), trate como vazia. */
@@ -692,6 +714,64 @@ function reiniciarConcessoesLeitor() {
     .map((/** @type {any} */ painel) => (typeof painel === 'string' ? painel : painel?.path))
     .filter((/** @type {any} */ caminho) => typeof caminho === 'string' && caminho);
   concessoesLeitor.reiniciar({biblioteca, restaurados});
+}
+
+/* Biblioteca da matéria (achado 5/P1 da revisão do editor): a fiel varre
+   a pasta do curso (`courseLibrary` + `withPdfFolders`, ordenada por
+   nome) e concede a lista inteira como biblioteca. No porte o curso é
+   o sintético único: a pasta varrida é a do curso quando houver, senão
+   a pai do PDF configurado; a varredura (recursiva, teto e dedupe por
+   canônico) mora no Rust (`casca_curso_pdfs_listar`), como o `scanFiles`
+   fiel. Sem varredura (comando ausente/falha), vale o recorte antigo —
+   o PDF configurado sozinho — para o boot nunca cair por isso. */
+async function bibliotecaDoCurso() {
+  const pdfConfigurado = typeof configCasca?.pdf === 'string' && configCasca.pdf ? configCasca.pdf : null;
+  const pasta = cursoAtualB7().pastaCurso || (pdfConfigurado ? pastaPaiDoPdf(pdfConfigurado) : '');
+  /** @type {Array<{name: string, path: string, folder: string}>} */
+  const achados = [];
+  if (pasta) {
+    try {
+      const resposta = await invoke('casca_curso_pdfs_listar', {pasta});
+      if (Array.isArray(resposta)) {
+        for (const item of resposta) {
+          if (typeof item?.path === 'string' && item.path) {
+            achados.push({
+              name: typeof item.name === 'string' && item.name ? item.name : nomeDoPdf(item.path),
+              path: item.path,
+              folder: typeof item.folder === 'string' ? item.folder : '',
+            });
+          }
+        }
+      }
+    } catch (erro) {
+      registrarChamada('courseLibrary', `varredura da pasta ${pasta} falhou: ${erro}`);
+    }
+  }
+  /* A varredura devolve caminho canônico (realpath); o configurado pode
+     vir por alias (no macOS, `/tmp` é link para `/private/tmp`). A dedupe
+     é por canônico, como o `courseLibrary` fiel — senão o mesmo arquivo
+     entra duas vezes na biblioteca, uma por forma de caminho. */
+  let pdfConfiguradoCanonico = null;
+  if (pdfConfigurado) {
+    try {
+      const real = await invoke('casca_caminho_real', {caminho: pdfConfigurado});
+      if (typeof real === 'string' && real) pdfConfiguradoCanonico = real;
+    } catch { /* sem o comando, vale a comparação crua */ }
+  }
+  const configuradoNaLista = pdfConfigurado
+    ? achados.find((item) => item.path === pdfConfigurado || item.path === pdfConfiguradoCanonico)
+    : undefined;
+  if (pdfConfigurado && !configuradoNaLista) {
+    achados.push({name: nomeDoPdf(pdfConfigurado), path: pdfConfigurado, folder: ''});
+  }
+  achados.sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path));
+  const caminhoPreferido = configuradoNaLista?.path
+    ?? (pdfConfigurado || achados[0]?.path || null);
+  return {
+    library: achados,
+    preferred: [caminhoPreferido, null],
+    caminhos: achados.map((item) => item.path),
+  };
 }
 
 /** O estudo que o digest copia: o título sai do campo do exercício, como no host fiel. */
@@ -1788,6 +1868,10 @@ function obterEstudoB7() {
     textoSemDicas: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en'
       ? 'No hints until you submit' : 'Sem dicas até você entregar'),
     cursoAtual: cursoAtualB7,
+    /* Sementes sintéticas (anotação e notas do Caderno) só sob a costura
+       de prova — as mesmas variáveis que ligam o harness (tutor fake e
+       medir, config do Rust); no boot comum a lista nasce vazia. */
+    sementeDeProva: () => configCasca?.tutorFake === true || configCasca?.medir === true,
     sessaoAtual: () => ({sessionId: sessaoB7(), conversationId: sessaoB7()}),
     planoAtual: () => estadoEmMemoria.studyPlan || {tasks: [], notes: '', exams: [], examDismissedOn: ''},
     pdfPartida: () => configCasca?.pdf || '',
@@ -3124,6 +3208,23 @@ const deskReal = {
       registrarReal('bootPdfSplit', String(estadoEmMemoria.pdfSplit));
       aplicarGlobalConferirSalvo();
       const dados = await enriquecerB7(await metodosConfig.construirDadosIniciais());
+      /* Achado 5/P1: o `initialData` fiel já nasce com a biblioteca varrida
+         da pasta (`courseLibrary` no boot) e o conjunto concedido. Fora
+         da Livre (lá a biblioteca do leitor é vazia, como no host fiel);
+         falha de varredura mantém o recorte dos dados iniciais. */
+      if (estadoEmMemoria.courseId !== ID_LIVRE && estadoEmMemoria.activeCourseId !== ID_LIVRE) {
+        try {
+          const biblioteca = await bibliotecaDoCurso();
+          if (biblioteca.library.length) {
+            dados.library = biblioteca.library;
+            dados.preferred = biblioteca.preferred;
+            concessoesLeitor.concederBiblioteca(biblioteca.caminhos);
+            registrarBibliotecaRetomada({library: biblioteca.library});
+          }
+        } catch (erro) {
+          registrarChamada('init', `biblioteca varrida falhou: ${erro}`);
+        }
+      }
       /* B.9: a bandeja/fila guardadas em disco entram no boot, como o
          `pending: readPending` do initialData fiel. */
       try {
@@ -3158,6 +3259,24 @@ const deskReal = {
      aqui — o pdf.js recebe Uint8Array, o mesmo tipo que o IPC da Summa entrega. */
   readPDF: async (/** @type {string} */ caminho) => {
     registrarReal('readPDF', caminho);
+    /* Portão do leitor (achado 2/P1): o `read-pdf` fiel passa pelo
+       `validPdf` — só caminho do conjunto concedido lê (`err.pdf.pick`
+       fora dele). O conjunto é o mesmo das anotações: painéis do
+       estado + livros/config B.7 + concessões vivas do leitor. O
+       `ler_pdf` do tutor NÃO passa por aqui: o executor dele autoriza
+       antes, no resolvedor Rust (`casca_pdf_resolver`, bases próprias). */
+    const alvoPdf = caminhoLeitorNormalizado(caminho);
+    const autorizadosPdf = [
+      ...((Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [])
+        .map((/** @type {{path?: string}} */ p) => p?.path).filter(Boolean)),
+      ...caminhosAutorizadosB7(),
+      ...concessoesLeitor.autorizados(),
+    ];
+    if (!alvoPdf || !autorizadosPdf.some((p) => caminhoLeitorNormalizado(p) === alvoPdf)) {
+      throw new Error(idioma === 'en'
+        ? 'Choose a PDF from the library or the file picker.'
+        : 'Escolha um PDF pela biblioteca ou pelo seletor.');
+    }
     const base64 = /** @type {string} */ (await invoke('ler_pdf', {caminho}));
     const binario = atob(base64);
     const bytes = new Uint8Array(binario.length);
@@ -3188,17 +3307,24 @@ const deskReal = {
     return await invoke('casca_rotulos_save', {caminho: pedido.path, offset: pedido.offset ?? null});
   },
   courseLibrary: async () => {
-    const pdf = configCasca?.pdf ?? null;
-    /* P0 do editor: a biblioteca concede como biblioteca (`addLibrary`
-       do `course-library` fiel); no porte o recorte é o PDF configurado
-       (a varredura da pasta é o achado 5 da revisão, fora daqui). */
-    if (pdf) concessoesLeitor.concederBiblioteca([pdf]);
-    registrarBibliotecaRetomada({library: pdf ? [{path: pdf}] : []});
-    registrarReal('courseLibrary', pdf ?? 'sem pdf configurado');
+    /* Na Livre o host fiel devolve biblioteca vazia e nada concede
+       (`course-library` do pdf-host: curso livre ou sem curso). */
+    if (estadoEmMemoria.courseId === ID_LIVRE) {
+      registrarReal('courseLibrary', 'Livre: biblioteca vazia');
+      return {courseId: ID_LIVRE, library: [], preferred: []};
+    }
+    /* Achado 5/P1: varredura `.pdf` da pasta do curso (Rust), lista
+       inteira concedida como biblioteca (`addLibrary` do
+       `course-library` fiel) — o botão de atualizar do renderer relê
+       a pasta a cada foco, como na fiel. */
+    const biblioteca = await bibliotecaDoCurso();
+    if (biblioteca.caminhos.length) concessoesLeitor.concederBiblioteca(biblioteca.caminhos);
+    registrarBibliotecaRetomada({library: biblioteca.library});
+    registrarReal('courseLibrary', `${biblioteca.caminhos.length} pdf(s) na pasta do curso`);
     return {
       courseId: 'curso-b1',
-      library: pdf ? [{name: nomeDoPdf(pdf), path: pdf, folder: ''}] : [],
-      preferred: pdf ? [pdf, null] : [null, null],
+      library: biblioteca.library,
+      preferred: biblioteca.preferred,
     };
   },
   revealCourseFolder: async () => {
@@ -3370,6 +3496,11 @@ const deskReal = {
     registrarReal('attachChatPDF', `${concedido?.path || caminho} (${paginas} páginas)`);
     return {name: concedido?.name || nome, path: concedido?.path || caminho, pages: paginas};
   },
+  /* Interruptor de tinta (achado 7/P1 + S1): sem a ponte do Ambitus no
+     porte (DECISÃO D27), vale o contrato fiel do `ambitus-bridge-wiring`:
+     desligado, o status devolve `reason: null`; ligar sem modelo recusa
+     com `no-model`, a chave que o markup traduz
+     (`settings.ambitusInk.noModel`) — nunca a recusa muda do stub. */
   ambitusInkStatus: async () => {
     const status = await ponteAmbitus.inkStatus();
     registrarReal('ambitusInkStatus', `enabled=${status.enabled} reason=${status.reason}`);

@@ -548,6 +548,34 @@ resto 58).
   abrir→anotar nos dois temas segue pendente — dono: fatia de
   capturas/sonda GUI da B.11; a marca deste comportamento é do
   orquestrador no merge.
+- **Nota editor P1 repreparo 2 (2026-12-12, sobre `d6a2642`; mesma
+  revisão, achados 2–7, sem caixa própria):**
+  o `readPDF` do leitor agora passa pelo conjunto concedido (caminho
+  nunca aberto recusa `err.pdf.pick` antes do `ler_pdf`; o tutor segue
+  pelo resolvedor próprio), runtime virgem nasce sem a anotação e as
+  notas sintéticas (semente só sob a costura de prova), salvar sem
+  painel grava a ref vazia sem injetar material, `courseLibrary` e o
+  `initialData` varrem os `.pdf` da pasta do curso concedendo a lista,
+  loja `pdf-notes.json` corrompida vira
+  `pdf-notes.corrupt-<carimbo>.json` antes de regravar, e o
+  interruptor de tinta recusar o ligar com `reason: no-model`
+  traduzível (status desligado com `reason: null`, fiel) —
+  regressões no boot real e no Rust
+  (`tauri/tests/casca-b11-editor-p1.test.mjs`,
+  `tauri/RESULTADO-B11-EDITOR-P1.md`). Par visual abrir→anotar nos
+  dois temas segue pendente — dono: fatia de capturas/sonda GUI da
+  B.11; a marca é do orquestrador no merge.
+- **Nota editor P1 recheck R2 repreparo 2 (2026-12-12, sobre
+  `d6a2642`; achados 2–6 refeitos por leitura direta, sem caixa
+  própria):** portão do `readPDF`, sementes
+  só sob a costura e ref vazia ao salvar conformes na prep P1;
+  corrigidos a duplicata do PDF configurado por alias de caminho
+  canônico na biblioteca varrida, o `courseLibrary` que varria e
+  concedia na Livre, a semente que sobrescrevia a loja corrompida sem
+  quarentena e o quarentenar Rust que só renomeava arquivo regular —
+  residuais (exatidão do portão, rótulos, teto/link da loja) são
+  DECISÃOs com dono nas fatias P2-15/P2-9/P2-16
+  (`tauri/RESULTADO-B11-EDITOR-P1-RECHECK-R2.md`).
 - [x] Atividades e peças (activity-*), cards de estudo (B.7;
   persistência isolada real; medição de preview e criação via
   tutor nas DECISÃOs B.7 nº 3 e nº 6 — fechadas pela B.8:
