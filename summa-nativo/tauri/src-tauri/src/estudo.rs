@@ -1513,9 +1513,16 @@ mod testes {
         std::fs::create_dir_all(&pasta_estudo).unwrap();
         let alvo = pasta_estudo.join("alvo.json");
         std::fs::write(&alvo, "{}").unwrap();
+        #[cfg(unix)]
         std::os::unix::fs::symlink(&alvo, pasta_estudo.join("pdf-notes.json")).unwrap();
+        #[cfg(not(unix))]
+        {
+            let _ = std::fs::remove_dir_all(&dir);
+            return;
+        }
         let erro = ler_estudo(&dir, "pdf-notes.json").unwrap_err();
         assert!(erro.contains("link simbólico"), "erro: {erro}");
+        #[cfg(unix)]
         std::os::unix::fs::symlink(&alvo, pasta_estudo.join("review.json")).unwrap();
         assert_eq!(ler_estudo(&dir, "review.json").unwrap(), Some("{}".to_string()));
         let _ = std::fs::remove_dir_all(&dir);
