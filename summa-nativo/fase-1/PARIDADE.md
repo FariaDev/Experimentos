@@ -587,6 +587,11 @@ resto 58).
   vivo na B.5 nos dois temas e apps (botão fixo, popover, ⌘⇧C na
   janela e global, escolha em Configurações); envio a provedor real
   não exercitado (transporte com imagem provado contra o fake na B.3).
+  Dono: orquestradora — fatia `capturar-Windows` na fila logo após
+  a F2 (decisão do Duet 13/12: o A1 fica provisório, sem virar
+  divergência aceita; ao fechar a fatia, o texto volta a ser o
+  fiel "Conferir está disponível no macOS e no Windows." e a
+  disponibilidade idem).
 - **Nota menus-Conferir (revisão menus/i18n P0-1/P1-1/P1-4/P1-7, sem
   caixa própria):** no Windows o item Conferir nasce desabilitado e o
   atalho global não registra (captura Windows ainda sem helper GDI —

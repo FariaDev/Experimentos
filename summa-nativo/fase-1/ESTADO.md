@@ -3509,6 +3509,29 @@ no commit seguinte.
   código e no `[~]` Conferir (fatia futura capturar-Windows).
   Alternativa: reverter texto+disponibilidade fiéis mantendo o
   caminho que sempre erra fora do Mac. Aguarda o Duet.
+  RESOLUÇÃO (Duet 07:25 BRT, 13/12): não aceita como diferença.
+  A captura no Windows não é impossível, só falta portar. O A1
+  fica como estado provisório, [~] Conferir aberto com dono
+  orquestradora (fora da lista do Lucas); fatia
+  `capturar-Windows` entra na fila logo depois da F2, portando
+  o `capture-win.cjs` da 1.5.3. Ao fechar, texto e
+  disponibilidade voltam aos fiéis.
+- Disco 13/12 (Duet 07:25 BRT): limpeza só pela lista PODE
+  (`~/.npm/_cacache` 124.416 KiB + `~/.cargo/registry/{cache,src,index}`
+  333.308 KiB apagados); df antes 26.238.660 KiB → depois
+  26.237.520 KiB (os blocos ficam presos nos snapshots locais;
+  `tmutil` não usado — só vale abaixo de 25 GB livres e estamos
+  acima). Como segue < 27 GiB, a F2 é feita pela orquestradora
+  em worktree própria no HD, sem subagente.
+- GeoGebra pixels, número faltante (Duet 07:25 BRT): o grupo a
+  mais de 1 px de traço/glifo dos dois lados (raio1-nenhum) tem
+  9.892 px (15,0% dos diferentes) nos dois temas — 9.415 no
+  painel + 477 fora dele; terços: esquerda 9.461, meio 3,
+  direita 428. Delta máximo = 3 (todos na faixa 1–8; fortes >32
+  = 0, como já registrado). Medido com o classificador da fatia
+  (`analisar-export-geogebra.py` confere 9.892/fortes 0 no par
+  claro r1) sobre os pares r1 dos dois temas. Levado ao Lucas
+  pelo Duet; item segue [~] dono Lucas.
 - MARCO F1 paridade (revisão F1 alta): fatia em worktree própria
   `f1-leitor-tamanho` (branch `t3/f1-leitor-tamanho`, commits
   `89c20a6` + fix do harness `a326a6e`), mesclada em `64843e9`:
