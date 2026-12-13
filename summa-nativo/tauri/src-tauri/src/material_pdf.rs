@@ -1325,13 +1325,16 @@ mod nativo_win {
                         format!("casca_material_gerar_pdf: este WebView2 não expõe a impressão a PDF ({erro}).")
                     })?;
                 let handler = PrintToPdfCompletedHandler::create(Box::new(
-                    move |erro: windows::core::HRESULT, sucesso: bool| {
-                        let _ = tx_handler.send(if erro.is_ok() && sucesso {
-                            Ok(())
-                        } else {
-                            Err(format!(
+                    move |resultado: windows::core::Result<()>, sucesso: bool| {
+                        let _ = tx_handler.send(match resultado {
+                            Ok(()) if sucesso => Ok(()),
+                            Ok(()) => Err(
+                                "casca_material_gerar_pdf: o WebView2 terminou sem gerar o PDF."
+                                    .to_string(),
+                            ),
+                            Err(erro) => Err(format!(
                                 "casca_material_gerar_pdf: o WebView2 recusou gerar o PDF ({erro})."
-                            ))
+                            )),
                         });
                         Ok(())
                     },
