@@ -3344,11 +3344,27 @@ no commit seguinte.
   menções a pubkey; a troca de pubkey foi só no commit `56957b0`
   e só em `tauri.updater-teste.conf.json` (1 linha); a conf de
   produção `tauri.updater.conf.json` está intocada desde
-  `2cf05c3` (B.10). LIMPEZA DE DISCO NUNCA PODE APAGAR
-  `~/Library/Caches/summa-nativo/atualizador-teste-chaves/` nem
-  `atualizador-teste-work/` — foi a limpeza leve abaixo do piso
-  que os apagou por engano no merge do GeoGebra; em limpeza,
-  excluí-los sempre (restaurar = RESULTADO-ATUALIZADOR §6).
+  `2cf05c3` (B.10).
+- Listas de limpeza de disco (Duet 05:25 BRT, 13/12) — a limpeza
+  só apaga o que está na lista PODE; fora dela, nada:
+  PODE apagar (regenerável com rede):
+  `~/.npm/_cacache`; `~/.cargo/registry/cache`;
+  `~/.cargo/registry/src`; `~/.cargo/registry/index`.
+  NUNCA apagar (irreversível ou caro de refazer):
+  `~/Library/Caches/summa-nativo/atualizador-teste-chaves/`
+  (chave privada de teste, fora do repo);
+  `~/Library/Caches/summa-nativo/atualizador-teste-work/` (fixture
+  do atualizador) — foi a limpeza leve abaixo do piso que os
+  apagou por engano no merge do GeoGebra; restaurar =
+  RESULTADO-ATUALIZADOR §6;
+  `/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153` (cópia da
+  fiel 1.5.3 das recapturas — a limpeza de cache a apagou uma vez
+  e ela precisou ser recriada via `git archive`);
+  `/Volumes/Hd 1tb/summa-slices/snap-*` (snapshots `.app` dos
+  testes de janela); qualquer `capturas-prova-*` (prova visual
+  versionada); `/Volumes/Hd 1tb/summa-nativo-target-tauri`
+  (target compartilhado — `~/Library/Caches/summa-nativo/target-tauri`
+  é symlink para ele: apagar pelo symlink apaga o alvo).
 - Veredito de motor do GeoGebra pixels vs o resíduo aceito em
   12/12 (pergunta do Duet 03:25 BRT): é quantificação NOVA, não
   o mesmo resíduo de 1 pt das fileiras 3–4 do Álgebra aceito em
@@ -3365,6 +3381,10 @@ no commit seguinte.
   prova; se o Duet exigir medição direta de caixa de texto fora
   do painel (hoje inferida da constância + classe de borda), o
   item volta a [~] fechado só pelo Lucas.
+  Adendo 13/12 (Duet 05:25 BRT): ele não aceitou ainda — os
+  números da prova foram colados na resposta da orquestradora;
+  até o aceite, o item PB offline do GeoGebra volta a [~] no
+  PARIDADE (dono Duet/Lucas; contagem 44 [x]/10 [~]/0 [ ]).
 - P2-fixes e D29 (pergunta do Duet 03:25 BRT): FECHADOS antes
   desta janela — P2-fixes merge `ab9451a` (+ regen `39b8883`),
   CI `49056916847` success ×3; D29 merge `c56a77b`, CI
@@ -3456,3 +3476,36 @@ no commit seguinte.
   `150979125482`, windows `150979125732`, macos `150979125809`),
   `ALL PROOFS CHECK` 1× por job no log. Rust A5 FECHADO (fatia
   `d0b7290`, merge `c335bb8`).
+- Fatia Rust A4 (material gerado em PDF fora do macOS) em worktree
+  própria `rust-a4-material` (branch `t3/rust-a4-material`, tips
+  `4ad850d` + fix `0605c1e`), mesclada em `cd75e13`: novo
+  `mod nativo_win` em `material_pdf.rs` — `PrintToPdf`/
+  `ICoreWebView2_7` (webview2-com 0.39) escreve o PDF em arquivo
+  temporário, ajustes A4 210×297mm e margens 18/16/20mm; handler
+  usa `Result` (fix E0631 `0605c1e`, provado pelo CI da branch
+  `49083974648` success ×3). Linux segue erro nomeado preciso
+  (motor silencioso WebKitGTK = fatia futura, dono orquestradora);
+  caminho macOS intocado. Escopo parcial honesto: Windows
+  compilado e provado por CI, campo Win/Linux não exercitado.
+  Suíte local completa do merge verde: npm 683/683, fidelidade
+  673, check 283, parity ok, proof ALL PROOFS CHECK, tear 200/200;
+  cargo 271 passed/1 ignored; bundle exit 0; test:janela 10/10
+  sobre snapshot `snap-a4` no HD externo, MD5 `f19f880f…` igual
+  antes/depois; test:atualizador 3/3. Contagem pós-GeoGebra [~]:
+  44 [x]/10 [~]/0 [ ].
+- CI `49085929071` (head `cd75e13`): success ×3 (macos
+  `150991239001`, linux `150991239220`, windows `150991239278`),
+  `ALL PROOFS CHECK` conferido 1× por job no log. Rust A4 FECHADO
+  (fatia `4ad850d`+`0605c1e`, merge `cd75e13`) — parcial Windows/
+  compilação; Linux = fatia futura nomeada.
+- DECISÃO PARA O DUET reenviada 13/12 (pendência A1): a 1.5.3
+  captura no Windows de verdade (`boot-host.mts:239`:
+  `process.platform==='win32'` → disponível, helper
+  `capture-win.cjs`; texto do catálogo `locales/pt-BR.json:750`
+  "Conferir está disponível no macOS e no Windows."). O porte
+  trocou para "Conferir está disponível no macOS." e
+  `capturar_disponivel()` só macOS porque ainda não tem captura
+  Windows — é divergência deliberada de paridade, registrada no
+  código e no `[~]` Conferir (fatia futura capturar-Windows).
+  Alternativa: reverter texto+disponibilidade fiéis mantendo o
+  caminho que sempre erra fora do Mac. Aguarda o Duet.

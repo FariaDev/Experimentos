@@ -487,7 +487,7 @@ resto 58).
   `tauri/RESULTADO-B11-GGB05.md`). Subresource de elemento
   (`<script>`/`<link>` criado pelo applet) não é interceptável em JS;
   sem sonda em WKWebView nesta fatia, nenhuma caixa muda por esta nota.
-- [x] PB offline `mesa-ggb://` e snapshot/figuras (mesmo regime da 1.5.3).
+- [~] PB offline `mesa-ggb://` e snapshot/figuras (mesmo regime da 1.5.3).
   Offline e snapshot provados na B.4 nos dois modos; figuras via
   `ggbShot` provadas em WKWebView real dos dois lados na B.11 fatia 14
   (imagem da figura A/B/reta medida dentro do WKWebView no porte e
@@ -566,6 +566,13 @@ resto 58).
   menu — também no T3 Code); fiel menu×atalho = 0 px cobre a
   independência de gesto. Fotos de janela 2200×1400 (1100×700
   @2x), não 2382×1526 (tamanho da fatia de 1191×763).
+  13/12: o Duet não aceitou ainda o veredito de motor desta nota
+  (o piso constante fora do painel não parece ser só borda de
+  glifo); os números da prova foram colados na resposta da
+  orquestradora. Até o aceite dele, o item volta a `[~]`, que só
+  o Lucas fecha; o aceite volta a `[x]` sem nova captura. Dono:
+  Duet/Lucas. (Reverte o "item `[x]` como diferença de motor
+  aceita" acima.)
 
 ## Conferir (parte Conferir)
 
