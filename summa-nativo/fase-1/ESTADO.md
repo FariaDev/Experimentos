@@ -3820,4 +3820,18 @@ no commit seguinte.
   imprime a versão, não o argumento) foi reproduzida na base.
   Os harnesses `test:janela` e `test:atualizador` exigem
   artefatos macOS ausentes; nenhuma chave de atualização foi
-  usada. CI ×3 e revisão ainda pendentes.
+  usada.
+- MARCO CI Rust A4 Linux: no head de código `4b3eb0e7746ada2d5c46d585002f4f22fd4a5085`,
+  run `49152418761` success ×3. `ALL PROOFS CHECK` conferido
+  1× por job: macOS `151202118825`, Windows `151202119061`,
+  Linux `151202119109`. Devin Review verde no mesmo head.
+  O ajuste da revisão preserva os textos correntes no fluxo
+  do PDF Linux: `pdftotext` encontrou os marcadores do rodapé
+  Lista e do capítulo Apostila que faltavam antes. No Linux,
+  esses textos saem uma vez, sem numeração de página nas
+  margens, não como as caixas repetidas da fiel.
+  O run anterior `49151723091` falhou em Windows no teste
+  `casca-b11-r1-resume` (`ERR_MODULE_NOT_FOUND` em
+  `casca-real/node_modules/@tauri-apps/api/core.js`); o job
+  passou no novo head, sem alteração na instalação ou nos
+  testes de retomada.
