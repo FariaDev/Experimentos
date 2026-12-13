@@ -14,7 +14,7 @@ import {createRequire} from 'node:module';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {ambienteIsolado, argumentosElectronIsolados, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 /** O caminho do fake do OpenCode do repositório (nada de cache alheio). */
 function ambiente_fake_path() {
@@ -126,12 +126,19 @@ async function avaliar(ws, idInicial, expressao) {
   return res?.result?.value ?? null;
 }
 
-/** Abre um alvo CDP (página principal ou do applet) pelo trecho da URL. */
-async function abrirAlvo(trecho, limiteMs = 60000) {
+/** Abre um alvo CDP (página principal ou do applet) pelo trecho da URL.
+    Teto de 480 s (era 60 s): na fatia pixels o boot frio no HD externo
+    passou de 180 s medido — `sample` do Electron mostrou a thread
+    principal em `uv_fs_read`/`read()` síncrono carregando módulos do
+    disco externo disputado, minutos de leitura fria. */
+async function abrirAlvo(trecho, limiteMs = 480000) {
   const limite = Date.now() + limiteMs;
   for (;;) {
     try {
-      const lista = await (await fetch(`http://127.0.0.1:${PORTA}/json/list`)).json();
+      // Timeout por tentativa: sem ele um fetch pendurado no CDP que
+      // aceita e não responde nunca volta — o teto acima não valia.
+      const resp = await fetch(`http://127.0.0.1:${PORTA}/json/list`, {signal: AbortSignal.timeout(5000)});
+      const lista = await resp.json();
       const alvo = lista.find((/** @type {any} */ a) => String(a.url || '').includes(trecho));
       if (alvo?.webSocketDebuggerUrl) {
         const ws = new WebSocket(alvo.webSocketDebuggerUrl);
@@ -150,7 +157,8 @@ async function abrirAlvo(trecho, limiteMs = 60000) {
 /** Clique de mouse real (CDP Input) no centro do elemento avaliado. */
 async function clicarElemento(ws, seletor) {
   let ret = null;
-  const limite = Date.now() + 30000;
+  // 180 s (era 30 s): mesmo boot frio lento da fatia pixels.
+  const limite = Date.now() + 180000;
   while (Date.now() < limite && !ret) {
     ret = await avaliar(ws, 640, `(() => { const el = document.querySelector(${JSON.stringify(seletor)}); if (!el) return null; const r = el.getBoundingClientRect(); return r.width > 0 ? {x: r.x + r.width / 2, y: r.y + r.height / 2} : null; })()`);
     if (!ret) await esperar(400);
@@ -165,6 +173,10 @@ ajustarPinDaCopia();
 mkdirSync(BASE, {recursive: true});
 mkdirSync(CAPTURAS, {recursive: true});
 semearRuntime();
+/* Guarda da matéria sintética ANTES do lançamento (fatia pixels,
+   transplante reprep2): sem o marcador "Cálculo ILucas" na semente,
+   aborta sem fotografar nada. A guarda de DOM pós-boot segue abaixo. */
+conferirSementeSintetica(RUNTIME, 'Cálculo ILucas');
 const fakeLog = path.join(BASE, `fake153-ggb14-${tema}.log`);
 /* ELECTRON_RUN_AS_NODE=1 vem do ambiente do harness e faria o
    Electron rodar como node puro (o `protocol` fiel some): fora do filho. */
@@ -185,8 +197,17 @@ const log = [];
 filho.stderr.on('data', (pedaco) => log.push(String(pedaco)));
 filho.stdout.on('data', (pedaco) => log.push(String(pedaco)));
 
-/** Encerra o processo da prova (SIGTERM, depois SIGKILL). */
+/** Encerra o processo da prova (SIGTERM, depois SIGKILL). O filho
+    é o cli.js do Electron, que sobe o binário Electron como filho:
+    matar só o cli.js orfana o Electron (medido na fatia pixels),
+    então os filhos diretos vão junto antes. */
 async function derrubar() {
+  try {
+    const {stdout} = await execFileP('pgrep', ['-P', String(filho.pid)]);
+    for (const pid of String(stdout).split('\n').map(Number).filter((n) => n > 0)) {
+      try { process.kill(pid, 'SIGTERM'); } catch { /* já saiu */ }
+    }
+  } catch { /* sem filhos */ }
   try { filho.kill('SIGTERM'); } catch { /* já saiu */ }
   await esperar(900);
   if (filho.exitCode === null && filho.signalCode === null) {
