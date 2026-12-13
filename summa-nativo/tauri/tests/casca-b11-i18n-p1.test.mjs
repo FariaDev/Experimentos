@@ -179,7 +179,7 @@ test('P1-5 sonda: executável usa o título do catálogo no idioma da interface 
 /* ---- Confirmações de chave (P1-6) e guarda/rechecagem (P2-12) ---- */
 
 /**
- * @param {{idioma?: string, confirmar?: any, mascarasStatus?: string[]}} [opcoes]
+ * @param {{idioma?: string, confirmar?: any, mascarasStatus?: string[], falharRemocao?: boolean}} [opcoes]
  */
 function montarProvedoresI18nP1(opcoes = {}) {
   /** @type {Array<{titulo: string, mensagem: string, confirmar: string, cancelar?: string}>} */
@@ -195,7 +195,11 @@ function montarProvedoresI18nP1(opcoes = {}) {
         const masked = mascaras.length > 1 ? (mascaras.shift() || '') : (mascaras[0] || '••••');
         return {saved: true, readable: true, masked};
       }
-      if (comando === 'casca_cofre_apagar') { comandosCofre.push(comando); return true; }
+      if (comando === 'casca_cofre_apagar') {
+        comandosCofre.push(comando);
+        if (opcoes.falharRemocao) throw Error('cofre bloqueado');
+        return true;
+      }
       if (comando === 'casca_auth_info') return {exists: true, display: '~/.local/share/opencode/auth.json'};
       if (comando === 'casca_auth_usar') { comandosCofre.push(comando); return {ok: true, masked: 'sk-••••wxyz'}; }
       if (comando === 'casca_opencode_detectado') return '';
@@ -244,6 +248,13 @@ test('P1-6 sonda: remover a chave pede pelo catálogo EN e PT, com Cancelar loca
     assert.equal(resultado.ok, true, `remoção ${lingua}`);
     assert.deepEqual(f.comandosCofre, ['casca_cofre_apagar']);
   }
+});
+
+test('remover chave não altera o modelo nem sinaliza sucesso quando o cofre recusa', async () => {
+  const f = montarProvedoresI18nP1({falharRemocao: true});
+  assert.deepEqual(await f.metodos.opencodeKeyRemove(), {ok: false, outcome: 'vault', message: 'err.opencode.keyUnreadable'});
+  assert.equal(f.estadoDe().opencodeModel, 'modelo-pago');
+  assert.deepEqual(f.comandosCofre, ['casca_cofre_apagar']);
 });
 
 test('P1-6 sonda: usar a chave do arquivo pede pelo catálogo EN e PT, com Cancelar localizado', async () => {

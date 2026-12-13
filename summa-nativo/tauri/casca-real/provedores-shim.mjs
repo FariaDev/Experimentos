@@ -7,7 +7,7 @@
    pelos mesmos caminhos `/api/integration…`; desligado, o estado é o do
    host fiel sem binário (missing) ou com binário sem servidor
    (unreachable — subir o OpenCode real é dono da etapa do tutor/servidor,
-   ver RESULTADO-B6). A chave mora no Keychain pelo Rust (`cofre.rs`) e
+   ver RESULTADO-B6). A chave mora no cofre do sistema pelo Rust (`cofre.rs`) e
    nunca volta ao renderer: só a máscara do núcleo sai daqui. */
 import {normalizeAttempt, normalizeAttemptStatus, providerView} from './src/opencode-providers-state.mjs';
 
@@ -315,7 +315,12 @@ export function criarMetodosProvedores(deps) {
       if (await mascaraGuardadaAgora() !== mascaraMostrada) {
         return {ok: false, outcome: 'cancelled', message: MENSAGENS_DESFECHO.cancelled};
       }
-      const apagou = await invoke('casca_cofre_apagar').catch(() => false);
+      let apagou;
+      try {
+        apagou = await invoke('casca_cofre_apagar');
+      } catch {
+        return {ok: false, outcome: 'vault', message: MENSAGENS_DESFECHO.unreadable};
+      }
       candidata = '';
       await deps.aplicarEstado({opencodeModel: ''});
       const relink = await deps.relinkTutor().catch(() => ({relinked: false}));
