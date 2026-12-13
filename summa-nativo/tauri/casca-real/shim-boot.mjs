@@ -6046,6 +6046,8 @@ function aplicarOverlayCaption(/** @type {any} */ overlay) {
     };
   }
   if (typeof document === 'undefined') return;
+  const fallback = document.querySelector('#app-menu-button[data-shim-menu]');
+  if (fallback && document.querySelector('#app-menu-button') !== fallback) fallback.remove();
   const caixa = document.querySelector('#summa-caption-controls');
   if (!caixa) return;
   caixa.style.height = `${overlayCaptionAtual.height}px`;
@@ -6078,6 +6080,7 @@ function garantirBotaoMenuBarra() {
   if (!navegacao) return;
   const botao = document.createElement('button');
   botao.id = 'app-menu-button';
+  botao.setAttribute('data-shim-menu', '');
   botao.type = 'button';
   botao.title = rotulosBarraPropria().menu;
   botao.setAttribute('aria-label', rotulosBarraPropria().menu);

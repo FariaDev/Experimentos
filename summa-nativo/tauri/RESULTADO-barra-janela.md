@@ -1,0 +1,156 @@
+# Título e barra de janela do SO — B9#3
+
+Comparação entre a fiel Electron v1.5.3 e o porte Tauri em uma janela
+lógica de 1100×700, nos dois temas, com o mesmo curso sintético vazio.
+O título é lido da janela do SO; não aparece como texto no overlay.
+
+## Linux — prova de campo
+
+Ubuntu 22.04.5 LTS x86_64, WebKitGTK 2.50.4, GTK 3.24.33,
+Plasma/KWin 5.24.7 em X11 (display `:0`, monitor virtual VNC 2560×1920,
+escala 1×). Não cobre Wayland nem restauração em segundo monitor.
+
+Lançamentos, a partir de `tauri/` (uma janela por vez):
+
+```sh
+export DISPLAY=:0 XAUTHORITY="$HOME/.Xauthority"
+dbus-run-session -- node scripts/prova-barra-janela.mjs fiel claro "$DESK_153"
+dbus-run-session -- node scripts/prova-barra-janela.mjs porte claro "$SUMMA_BIN"
+```
+
+Repetir com `escuro`. Os cliques e o arrasto foram feitos com
+`xdotool`; `wmctrl -lpG` associou janela, PID e retângulo, e
+`xprop` mediu os estados maximizado/minimizado. Os PNGs mostram
+a janela antes do gesto e o mesmo retângulo de tela com ≡ aberto.
+
+No porte antes da correção, a faixa não moveu a janela com o
+mesmo arrasto que a movia na fiel. O log registrou
+`Command plugin:window|start_dragging not allowed by ACL`.
+A permissão agora se limita à janela principal no Win/Linux
+(arrasto e duplo clique da faixa). Também havia dois botões ≡:
+o shim criava o fallback antes de o renderer fiel criar o dele.
+Ao sincronizar o overlay, o shim agora remove o fallback se o
+botão do renderer já estiver presente. As capturas finais mostram
+um único botão ≡.
+
+O resíduo da F4 era da **primeira abertura**, não da troca para
+Livre. Em perfil isolado sem matéria (`virgem`, 1200×700), a
+fiel publicou `Summa — Livre`, e o porte, `Summa` antes da
+correção. O payload de configuração sem matérias agora informa
+o workspace Livre — como o boot da fiel — sem criar sessão
+durante o assistente.
+
+Nos quatro lançamentos com curso, o SO mostrou
+`Summa — Curso sintético B9` e, após clique em **Livre**,
+`Summa — Livre`. No perfil virgem após a correção, o porte
+também mostrou `Summa — Livre`. Nos dois temas, o menu abriu,
+o arrasto moveu a janela de (80,80) para (170,158) na fiel e
+para (185,170) no porte, minimizar marcou `HIDDEN`, maximizar
+marcou `MAXIMIZED_VERT/HORZ`, e restaurar voltou à posição
+pós-arrasto e a 1100×700. Clicar no botão fechar terminou os
+processos com código 0.
+
+Os oito PNGs estão em [capturas-prova-barra-janela/](capturas-prova-barra-janela/).
+Todos medem 1100×700 px. O porte registrou altura de 43 px:
+fundo/símbolos `#ffffff/#161616` no claro e
+`#161616/#f4f4f4` no escuro. A comparação visual não é
+pixel a pixel: a fiel usa os círculos nativos do Electron/GTK
+nos controles; o porte usa a legenda HTML, sem círculos.
+No escuro o popup é claro em ambos; a largura e as margens
+do menu nativo diferem entre os toolkits.
+
+| Par | Fiel (bytes) | Porte (bytes) |
+| --- | ---: | ---: |
+| Claro, barra | 39 651 | 36 464 |
+| Claro, menu | 43 109 | 40 029 |
+| Escuro, barra | 39 594 | 16 020 |
+| Escuro, menu | 42 733 | 39 368 |
+
+## Windows — pendente
+
+Executar em um desktop Windows interativo (MSVC e WebView2 instalados),
+de preferência a 100% de escala. No PowerShell, a partir da raiz de
+`Experimentos`, com a tag `v1.5.3` disponível num clone somente leitura
+de `FariaDev/summa` ao lado do repo:
+
+```powershell
+$summa = (Resolve-Path ../summa).Path
+$base = Join-Path (Split-Path $PWD.Path) "barra-fiel-v153"
+$archive = "$base.tar"
+git -C $summa archive --output=$archive v1.5.3 desk
+New-Item -ItemType Directory -Path $base
+tar -xf $archive -C $base
+$desk = Join-Path $base 'desk'
+npm.cmd --prefix $desk ci
+node (Join-Path $desk 'node_modules/electron/install.js')
+Set-Location summa-nativo/tauri
+npm.cmd ci
+npm.cmd run tauri build -- --no-bundle
+$porte = (Resolve-Path ./src-tauri/target/release/summa-nativo-tauri.exe).Path
+```
+
+Rodar uma linha por vez; terminar cada processo fechando a janela pelo
+controle da faixa (se a janela não responder, registrar a falha antes
+de encerrar o processo):
+
+```powershell
+node scripts/prova-barra-janela.mjs fiel claro $desk
+node scripts/prova-barra-janela.mjs porte claro $porte
+node scripts/prova-barra-janela.mjs fiel escuro $desk
+node scripts/prova-barra-janela.mjs porte escuro $porte
+```
+
+Para o resíduo F4, repita um par com `virgem` depois do último
+argumento. Aguarde o assistente e leia apenas `MainWindowTitle`
+(esperado `Summa — Livre`); não fotografe nesse cenário sem curso.
+
+Em outro PowerShell, leia o PID impresso pelo script:
+
+```powershell
+$summaPid = [int](Read-Host 'PID impresso pelo script')
+Get-Process -Id $summaPid | Select-Object Id, MainWindowTitle, MainWindowHandle
+```
+
+Para medir posição/tamanho e confirmar minimizar/maximizar/restaurar
+sem inferir o resultado pela aparência, execute uma vez no mesmo shell:
+
+```powershell
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class BarraB9 {
+  [StructLayout(LayoutKind.Sequential)] public struct Rect { public int L, T, R, B; }
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect rect);
+  [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr window);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr window);
+}
+'@
+function Estado-Barra {
+  $r = New-Object 'BarraB9+Rect'
+  if (-not [BarraB9]::GetWindowRect($hwnd, [ref]$r)) { throw 'Janela ausente' }
+  [pscustomobject]@{
+    X = $r.L; Y = $r.T; Largura = $r.R - $r.L; Altura = $r.B - $r.T
+    Maximizada = [BarraB9]::IsZoomed($hwnd); Minimizada = [BarraB9]::IsIconic($hwnd)
+  }
+}
+$hwnd = (Get-Process -Id $summaPid).MainWindowHandle
+Estado-Barra
+```
+
+Atualize `$summaPid` e `$hwnd` a cada lançamento; não repita o
+`Add-Type` na mesma sessão.
+
+1. Antes de qualquer foto, exija `Curso sintético B9` no título nativo
+   desse PID. Com a moldura do SO ausente, capture apenas a janela.
+2. Clique em ≡; capture o menu aberto no mesmo recorte. Dispense o
+   menu com Esc; arraste um trecho vazio da faixa e compare o
+   canto superior esquerdo em `Estado-Barra` antes e depois do gesto.
+3. Clique em **Livre** e leia novamente `MainWindowTitle`, no mesmo
+   PID. Registre o texto exato. Execute minimizar (reative pela barra
+   de tarefas), maximizar, restaurar e fechar pelos botões da faixa.
+4. Grave os PNGs em `capturas-prova-barra-janela/` como
+   `windows-{fiel,porte}-{claro,escuro}[-menu].png`. Compare dimensões
+   e bytes; registre versão do Windows, escala, os títulos observados
+   e quais gestos funcionaram. Não use dados reais, nem a chave real
+   de assinatura. A prova de segundo monitor não faz parte destes
+   passos.

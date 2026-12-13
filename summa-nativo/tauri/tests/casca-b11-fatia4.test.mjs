@@ -2,9 +2,59 @@
 // palpite síncrono por plataforma, `titleBarOverlay`/`titleBarMenu`
 // fiéis sobre os comandos `casca_barra_*` e o modo confirmado pelo Rust.
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 
 import {palpiteModoBarra} from '../casca-real/apoio-shim.mjs';
+
+test('B9#3: sincronizar o overlay conserva só o botão do renderer, se presente', () => {
+  const shim = readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
+  const funcao = (nome) => {
+    const trecho = shim.match(new RegExp(`function ${nome}\\([^)]*\\) \\{[\\s\\S]*?\\n\\}`));
+    assert.ok(trecho, `função ${nome} não encontrada`);
+    return trecho[0];
+  };
+  const ligar = new Function('document', `
+    const rotulosBarraPropria = () => ({menu: 'Menu'});
+    ${funcao('garantirBotaoMenuBarra')}
+    ${funcao('aplicarOverlayCaption')}
+    let overlayCaptionAtual = {};
+    return {garantirBotaoMenuBarra, aplicarOverlayCaption};
+  `);
+  for (const rendererInstala of [true, false]) {
+    const botoes = [];
+    const doc = {
+      querySelector: seletor => ({
+        '#app-menu-button': botoes[0],
+        '#app-menu-button[data-shim-menu]': botoes.find(botao => botao.fallback),
+        'header .header-nav': {prepend: botao => botoes.unshift(botao)},
+      })[seletor],
+      createElement: () => ({
+        setAttribute(nome) { if (nome === 'data-shim-menu') this.fallback = true; },
+        addEventListener() {},
+        remove() { botoes.splice(botoes.indexOf(this), 1); },
+      }),
+    };
+    const {garantirBotaoMenuBarra, aplicarOverlayCaption} = ligar(doc);
+    garantirBotaoMenuBarra();
+    const fallback = botoes[0];
+    const fiel = {id: 'app-menu-button'};
+    if (rendererInstala) botoes.unshift(fiel);
+    aplicarOverlayCaption({color: '#ffffff', symbolColor: '#161616', height: 43});
+    assert.deepEqual(botoes, [rendererInstala ? fiel : fallback]);
+  }
+});
+
+test('B9#3: os gestos nativos da faixa são permitidos só na janela principal Win/Linux', () => {
+  const acl = JSON.parse(readFileSync(new URL('../src-tauri/capabilities/barra-titulo.json', import.meta.url), 'utf8'));
+  assert.deepEqual(acl.windows, ['principal']);
+  assert.deepEqual(acl.platforms, ['linux', 'windows']);
+  assert.deepEqual(acl.permissions, [
+    'core:window:allow-start-dragging',
+    'core:window:allow-internal-toggle-maximize',
+  ]);
+  assert.equal(acl.remote, undefined);
+});
 
 test('palpite de barra: Mac é system, Windows e Linux são overlay', () => {
   assert.equal(palpiteModoBarra('MacIntel'), 'system');

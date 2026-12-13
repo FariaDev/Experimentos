@@ -204,7 +204,7 @@ export function criarMetodosConfig(deps) {
     const visiveis = cursosVisiveisConfig(cfg);
     const estado = {...estadoBase};
     const ativoSalvo = typeof estado.activeCourseId === 'string' ? estado.activeCourseId : '';
-    const ehLivre = ativoSalvo === ID_LIVRE_METODOS;
+    const ehLivre = ativoSalvo === ID_LIVRE_METODOS || cfg.courses.length === 0;
     const cursoAtivo = ehLivre
       ? null
       : (cfg.courses.find((/** @type {any} */ curso) => curso.id === ativoSalvo) || visiveis[0] || cfg.courses[0] || null);
@@ -235,10 +235,11 @@ export function criarMetodosConfig(deps) {
       ];
     }
     const fatos = deps.fatosTutor();
+    const language = idiomaResolvido(estado);
     const dados = {
       needsSetup: precisaDeSetupConfig(cfg, vaultExiste),
       courseId: ehLivre ? ID_LIVRE_METODOS : (cursoAtivo?.id || ''),
-      course: cursoAtivo?.name || '',
+      course: ehLivre ? (language.ui === 'en' ? 'Free' : 'Livre') : (cursoAtivo?.name || ''),
       courses: cfg.courses.map((/** @type {any} */ curso) => ({
         kind: 'course', id: curso.id, name: curso.name, path: curso.path, color: curso.color || '#graphite',
       })),
@@ -264,7 +265,7 @@ export function criarMetodosConfig(deps) {
       captureAvailable: deps.capturarAtiva() || deps.ambitusLigado?.() === true,
       windowCaptureAvailable: deps.capturarAtiva(), ambitusLinked: deps.ambitusLigado?.() === true,
       platform: 'darwin',
-      language: idiomaResolvido(estado),
+      language,
       deskVersion: '1.5.3 (casca B.1)', releaseVersion: '1.5.3', usesSystemNode: false, /* D29/#148: bundle sem Node do sistema */
     };
     /* B.11 fatia 19: a aba Livre (B.6) tinha o workspace vazio aqui; a
