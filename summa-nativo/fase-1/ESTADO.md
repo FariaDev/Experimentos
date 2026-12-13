@@ -3915,3 +3915,17 @@ no commit seguinte.
   por 188.216 KiB). O tmutil liberou 5.362.892 KiB sobre os
   23.137.220 KiB do MARCO anterior. Fila destravada:
   F5 → Livros → par 1100, uma fatia por merge.
+- MARCO F5 FECHADO (13/12): merge `8845b3d` + adendo PARIDADE
+  `fa30daa`. Menu Visualizar com dois "Tela cheia" no macOS
+  (`🌐F` do papel + `⌃⌘F` custom, fiel 1.5.3) e par fiel × porte
+  fullscreen nos dois temas, geometria `0,29,1280,803` dos dois
+  lados (`par-fullscreen-{claro,escuro}.png` +
+  `par-fullscreen-menu-*`); resíduo do painel direito é estado
+  de semente (tutor), rastreado no item próprio. Suíte do merge:
+  npm 686/686, fidelidade 673, check 285, parity 3, proof ok,
+  tear 200/200, cargo 275 passed/1 ignored, build assinado,
+  test:janela 10/10 (MD5 do snapshot igual antes/depois),
+  test:atualizador 3/3; paridade 44 [x] / 11 [~] / 0 [ ].
+  CI run 49167739871 success ×3 no head `fa30daa`
+  (windows 151251099676, linux 151251099959, macos
+  151251099961), ALL PROOFS CHECK 1×/job.
