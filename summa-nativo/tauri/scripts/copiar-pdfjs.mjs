@@ -34,4 +34,13 @@ if (!fs.existsSync(moduloPdfjs)) {
 }
 fs.mkdirSync(path.join(RAIZ, 'public', 'pdfjs-dist', 'build'), {recursive: true});
 fs.cpSync(moduloPdfjs, path.join(RAIZ, 'public', 'pdfjs-dist', 'build', 'pdf.mjs'));
-console.log('copiar-pdfjs: cmaps, standard_fonts e wasm em public/pdfjs-dist/; worker em public/pdfjs-worker/; pdf.mjs em public/pdfjs-dist/build/');
+/* F4: o ícone da marca da barra do assistente (setup-markup: assets/
+   app-icon/...) só existe sob casca-real/assets/; sem esta cópia o
+   publicDir não o leva ao dist e ele quebra no bundle (medido: `?`
+   azul no lugar do ƒ na captura virgem do porte). */
+const iconeOrigem = path.join(RAIZ, 'casca-real', 'assets', 'app-icon');
+if (!fs.existsSync(iconeOrigem)) {
+  throw new Error(`copiar-pdfjs: app-icon não existe em casca-real/assets/app-icon (${iconeOrigem}); esperado o asset versionado da casca.`);
+}
+fs.cpSync(iconeOrigem, path.join(RAIZ, 'public', 'assets', 'app-icon'), {recursive: true});
+console.log('copiar-pdfjs: cmaps, standard_fonts e wasm em public/pdfjs-dist/; worker em public/pdfjs-worker/; pdf.mjs em public/pdfjs-dist/build/; app-icon em public/assets/app-icon/');
