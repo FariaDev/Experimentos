@@ -100,45 +100,72 @@ function criarMateriaisLivres(sessoes, deps) {
       const escopo = sessoes.capturarEscopo(registro.id);
       const escolhido = await deps.escolherPdf();
       if (!escolhido) return {cancelled: true};
-      sessoes.assertEscopo(escopo);
-      const corrente = sessoes.buscar(registro.id);
-      if (!corrente || corrente.id !== registro.id) throw new ErroLivre('STALE', 'A sessão Livre mudou; o PDF não foi importado.');
-      sessoes.assertAberto(corrente);
-      /** @type {Uint8Array} */
-      let bytes;
-      try {
-        bytes = await deps.lerBytesPdf(escolhido);
-      } catch {
-        throw new ErroLivre('BAD_SOURCE', 'PDF não pôde ser lido');
-      }
-      if (!bytes || bytes.length === 0) throw new ErroLivre('BAD_PDF', 'PDF vazio');
-      if (bytes.length > MAX_BYTES_MATERIAL_LIVRE) throw new ErroLivre('TOO_BIG', 'PDF acima do teto');
-      if (!temAssinaturaPdf(bytes)) throw new ErroLivre('BAD_PDF', 'arquivo não parece um PDF');
-      const digest = await deps.sha256Hex(bytes);
-      sessoes.assertEscopo(escopo);
-      if (!RE_SHA256_LIVRE.test(digest)) throw new ErroLivre('VERIFY', 'cópia do PDF não confere com o original');
-      const baseNome = String(escolhido).split(/[/\\]/).at(-1) || '';
-      const stem = stemSeguroLivre(baseNome.replace(/\.pdf$/i, ''));
-      const gravado = await gravarComNomeCandidato(registro.id, stem, bytes);
-      try {
-        sessoes.assertEscopo(escopo);
-      } catch (erro) {
-        await deps.apagarMaterial(gravado.path).catch(() => false);
-        throw erro;
-      }
-      const entrada = {
-        id: `m_${String(deps.novoId()).replace(/[^a-zA-Z0-9]/g, '').slice(0, 16)}`,
-        name: gravado.name,
-        path: gravado.path,
-        kind: 'imported',
-        bytes: gravado.bytes,
-        sha256: digest.toLowerCase(),
-        addedAt: deps.agoraIso(),
-      };
-      const atualizado = await registrarMaterialImportado(corrente, entrada, escopo);
-      deps.registrarReal('livre.importarPdf', `${entrada.name} bytes=${entrada.bytes}`);
-      return {material: entrada, path: entrada.path, name: entrada.name, workspace: atualizado};
+      return importarComEscopo(registro, escopo, escolhido);
     });
+  }
+
+  /**
+   * O ramo Livre do `open-dropped-pdf` fiel (pdf-drop-host.cjs:27): o
+   * PDF solto sobre a mesa é importado como material da sessão — sem
+   * diálogo — em vez de virar leitor avulso. O foco no painel é do
+   * chamador (boot), como o `focusFreeMaterial` do host fiel.
+   * @param {unknown} caminho @returns {Promise<Record<string, any>>}
+   */
+  async function importarPdfSoltado(caminho) {
+    return sessoes.comMutacao('open-dropped-pdf', async () => {
+      const registro = sessoes.registroAtivoOuErro();
+      sessoes.assertAberto(registro);
+      if (typeof caminho !== 'string' || !caminho) {
+        throw new ErroLivre('BAD_SOURCE', `caminho do PDF solto inválido: recebido ${JSON.stringify(caminho)}; esperado string não vazia.`);
+      }
+      if (registro.materials.length >= tetoMateriaisLivre()) {
+        throw new ErroLivre('TOO_MANY', 'limite de materiais da sessão atingido');
+      }
+      const escopo = sessoes.capturarEscopo(registro.id);
+      return importarComEscopo(registro, escopo, caminho);
+    });
+  }
+
+  /** O núcleo comum do diálogo e do soltar: leitura verificada, cópia gerenciada e registro. */
+  async function importarComEscopo(registro, escopo, escolhido) {
+    sessoes.assertEscopo(escopo);
+    const corrente = sessoes.buscar(registro.id);
+    if (!corrente || corrente.id !== registro.id) throw new ErroLivre('STALE', 'A sessão Livre mudou; o PDF não foi importado.');
+    sessoes.assertAberto(corrente);
+    /** @type {Uint8Array} */
+    let bytes;
+    try {
+      bytes = await deps.lerBytesPdf(escolhido);
+    } catch {
+      throw new ErroLivre('BAD_SOURCE', 'PDF não pôde ser lido');
+    }
+    if (!bytes || bytes.length === 0) throw new ErroLivre('BAD_PDF', 'PDF vazio');
+    if (bytes.length > MAX_BYTES_MATERIAL_LIVRE) throw new ErroLivre('TOO_BIG', 'PDF acima do teto');
+    if (!temAssinaturaPdf(bytes)) throw new ErroLivre('BAD_PDF', 'arquivo não parece um PDF');
+    const digest = await deps.sha256Hex(bytes);
+    sessoes.assertEscopo(escopo);
+    if (!RE_SHA256_LIVRE.test(digest)) throw new ErroLivre('VERIFY', 'cópia do PDF não confere com o original');
+    const baseNome = String(escolhido).split(/[/\\]/).at(-1) || '';
+    const stem = stemSeguroLivre(baseNome.replace(/\.pdf$/i, ''));
+    const gravado = await gravarComNomeCandidato(registro.id, stem, bytes);
+    try {
+      sessoes.assertEscopo(escopo);
+    } catch (erro) {
+      await deps.apagarMaterial(gravado.path).catch(() => false);
+      throw erro;
+    }
+    const entrada = {
+      id: `m_${String(deps.novoId()).replace(/[^a-zA-Z0-9]/g, '').slice(0, 16)}`,
+      name: gravado.name,
+      path: gravado.path,
+      kind: 'imported',
+      bytes: gravado.bytes,
+      sha256: digest.toLowerCase(),
+      addedAt: deps.agoraIso(),
+    };
+    const atualizado = await registrarMaterialImportado(corrente, entrada, escopo);
+    deps.registrarReal('livre.importarPdf', `${entrada.name} bytes=${entrada.bytes}`);
+    return {material: entrada, path: entrada.path, name: entrada.name, workspace: atualizado};
   }
 
   /**
@@ -584,7 +611,7 @@ function criarMateriaisLivres(sessoes, deps) {
     return recuperados;
   }
 
-  return {importarPdf, salvarMaterial, salvarMaterialCurso, promover, adicionarMaterialCurso, recuperarPromocoes};
+  return {importarPdf, importarPdfSoltado, salvarMaterial, salvarMaterialCurso, promover, adicionarMaterialCurso, recuperarPromocoes};
 }
 
 export {criarMateriaisLivres};

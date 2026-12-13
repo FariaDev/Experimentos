@@ -1545,9 +1545,18 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
 
 /** Os campos de layout da sessão/mesa corrente, para persistir a livre. */
 function snapshotEstadoLivre() {
+  const registroAtivo = livreSessoes.ativo();
+  const quadroVivo = estadoEmMemoria.quadro && typeof estadoEmMemoria.quadro === 'object'
+    ? estadoEmMemoria.quadro[`free:${registroAtivo?.id || ''}`] : null;
   return {
     draft: typeof estadoEmMemoria.draft === 'string' ? estadoEmMemoria.draft : '',
-    nativePath: livreSessoes.ativo()?.nativePath || '',
+    nativePath: registroAtivo?.nativePath || '',
+    /* Prévia do descritor corrente (o `previewFile` fiel lê o arquivo
+       da conversa; aqui a fonte é o descritor do tutor fake) e a peça
+       aberta lembrada do quadro (o `quadro[free:<id>].open` fiel). */
+    preview: registroAtivo && sessaoAtualVar.path === registroAtivo.nativePath
+      && typeof sessaoAtualVar.preview === 'string' ? sessaoAtualVar.preview : '',
+    quadroOpen: typeof quadroVivo?.open === 'string' ? quadroVivo.open : '',
     pdfs: estadoEmMemoria.pdfs, pdfRotations: estadoEmMemoria.pdfRotations,
     study: estadoEmMemoria.study, referenceVisible: estadoEmMemoria.referenceVisible,
     chatWidth: estadoEmMemoria.chatWidth, calcHeight: estadoEmMemoria.calcHeight,
@@ -3156,13 +3165,23 @@ async function autorizadasBiblioteca() {
   }
   const nomeAbaLivre = idioma === 'en' ? 'Free' : 'Livre';
   const nativoAtivo = livreSessoes.ativo()?.nativePath || '';
+  /* A prévia fiel da conversa livre nasce do arquivo da sessão
+     (`previewFile`); aqui o equivalente é o descritor da loja do tutor,
+     que guarda a primeira fala — o layout do índice pode ainda não ter
+     sido persistido desde o primeiro turno. */
+  const previaPorCaminho = new Map();
+  for (const descricao of Array.isArray(lojaTutor?.sessions) ? lojaTutor.sessions : []) {
+    if (typeof descricao?.path === 'string' && typeof descricao?.preview === 'string' && descricao.preview) {
+      previaPorCaminho.set(descricao.path, descricao.preview);
+    }
+  }
   for (const item of livreSessoes.indice()) {
     if (item.promoted) continue;
     adicionar({
       session: typeof item.path === 'string' ? item.path : '',
       courseId: ID_LIVRE, courseName: nomeAbaLivre,
       engine: typeof item.engine === 'string' && item.engine ? item.engine : 'opencode',
-      preview: typeof item.preview === 'string' ? item.preview : '',
+      preview: typeof item.preview === 'string' && item.preview ? item.preview : (previaPorCaminho.get(item.path) || ''),
       title: typeof item.label === 'string' ? item.label : '',
       at: Number(item.started) || 0, started: Number(item.started) || 0,
       current: cursoCorrente === ID_LIVRE && item.path === nativoAtivo,
@@ -3542,7 +3561,13 @@ const deskReal = {
     registrarReal('resumeClear', String(apagou));
     return apagou;
   },
-  openDroppedPDF: async (/** @type {any} */ arquivo, /** @type {any} */ _indice) => {
+  openDroppedPDF: async (/** @type {any} */ arquivo, /** @type {any} */ indicePainel) => {
+    /* O portão do painel fiel (pdf-drop-host.cjs:39): índice fora dos
+       leitores configurados recusa antes de tocar o arquivo. */
+    const totalPaineis = Math.max(2, Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs.length : 2);
+    if (!Number.isInteger(indicePainel) || indicePainel < 0 || indicePainel >= totalPaineis) {
+      throw new Error('Leitor inválido.');
+    }
     const caminho = arquivo?.caminhoTauri
       || (arquivo?.name ? tomarCaminhoPendente(arquivo.name) : null)
       || (pendenteSolto && pendenteSolto.name === arquivo?.name ? pendenteSolto.path : null);
@@ -3552,11 +3577,30 @@ const deskReal = {
       throw new Error('Solte um arquivo PDF local neste leitor.');
     }
     const validado = await invoke('casca_pdf_soltado_validar', {caminho});
-    /* P0 do editor: o solto no leitor concede como avulso no ato
-       (`addSingle` do `open-dropped-pdf` fiel, fora do Livre). */
+    const caminhoValidado = validado?.path || caminho;
+    /* Ramo Livre fiel (pdf-drop-host.cjs:43 + free-host.cjs:39): soltar
+       na mesa livre importa o PDF como material gerenciado da sessão,
+       foca no painel pedido e devolve o `initialData`; fora do Livre,
+       concede como avulso no ato (P0 do editor). */
+    if (estadoEmMemoria.courseId === ID_LIVRE) {
+      const importado = await livreMateriais.importarPdfSoltado(caminhoValidado);
+      const paineis = Array.isArray(estadoEmMemoria.pdfs) ? [...estadoEmMemoria.pdfs] : [];
+      paineis[indicePainel] = {path: importado.path, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, minimized: false};
+      estadoEmMemoria.pdfs = paineis;
+      if (indicePainel === 0) {
+        const registroAtivo = livreSessoes.ativo();
+        if (registroAtivo) {
+          const quadroAtual = estadoEmMemoria.quadro && typeof estadoEmMemoria.quadro === 'object' ? estadoEmMemoria.quadro : {};
+          estadoEmMemoria.quadro = {...quadroAtual, [`free:${registroAtivo.id}`]: {...(quadroAtual[`free:${registroAtivo.id}`] || {}), open: ''}};
+        }
+      }
+      await livreSessoes.persistirSessao(snapshotEstadoLivre());
+      registrarReal('openDroppedPDF', `livre ${importado.path}`);
+      return {name: importado.name, path: importado.path, data: await dadosMesaCorrente()};
+    }
     if (typeof validado?.path === 'string' && validado.path) concessoesLeitor.concederAvulso(validado.path);
-    registrarReal('openDroppedPDF', String(validado?.path || caminho));
-    return {name: validado?.name || arquivo?.name || '', path: validado?.path || caminho};
+    registrarReal('openDroppedPDF', String(caminhoValidado));
+    return {name: validado?.name || arquivo?.name || '', path: caminhoValidado};
   },
   /* R4 (revisão geral B.11): o `attachChatPDF` fiel inteiro — validar
      no Rust, contar com o pdf.js da casca e só então conceder nesta
@@ -3889,7 +3933,13 @@ novoCaminhoTutorApoio = deskReal.newSession;
     return dadosMesaCorrente();
   };
   deskReal.openSession = async (/** @type {any} */ arquivo) => {
-    if (estadoEmMemoria.courseId !== ID_LIVRE) return openSessionAntes19(arquivo);
+    if (estadoEmMemoria.courseId !== ID_LIVRE) {
+      /* Escopo fiel (`open-session` confere a sessão na matéria viva):
+         conversa livre não abre pela mesa de matéria, e vice-versa o
+         embrulho abaixo já recusa caminho fora da loja livre. */
+      if (livreSessoes.registrarPorToken(arquivo)) throw new Error('Conversa não encontrada.');
+      return openSessionAntes19(arquivo);
+    }
     await livreSessoes.esperarMutacao();
     const registroToken = livreSessoes.registrarPorToken(arquivo);
     if (!registroToken) throw new Error('Conversa não encontrada.');
@@ -3923,6 +3973,40 @@ novoCaminhoTutorApoio = deskReal.newSession;
     const registro = livreSessoes.ativo();
     if (!registro?.nativePath) return carga;
     return {...carga, session: registro.nativePath, sessions: livreSessoes.indice()};
+  };
+  /* O `conversation-list` fiel serve `courseSessions()` — sessões da
+     matéria viva, ou o índice livre na mesa livre
+     (`conversationList`, sidechat-host.cjs:124). O apoio devolve a loja
+     inteira do tutor fake, que mistura as duas mesas porque a Livre
+     aloca lá o caminho nativo: sem este embrulho o seletor da matéria
+     listava conversa livre e o da Livre listava conversa da matéria. */
+  const conversationsAntes19 = deskReal.conversations;
+  deskReal.conversations = async () => {
+    if (estadoEmMemoria.courseId === ID_LIVRE) {
+      /** @type {Map<string, string>} */
+      const previas = new Map();
+      try {
+        const texto = await invoke('casca_estudo_ler', {nome: 'tutor-sessoes.json'});
+        const lojaTutor = typeof texto === 'string' && texto ? JSON.parse(texto) : null;
+        for (const descricao of Array.isArray(lojaTutor?.sessions) ? lojaTutor.sessions : []) {
+          if (typeof descricao?.path === 'string' && typeof descricao?.preview === 'string' && descricao.preview) {
+            previas.set(descricao.path, descricao.preview);
+          }
+        }
+      } catch { /* loja ausente: a prévia do layout basta */ }
+      return livreSessoes.indice().map((/** @type {any} */ linha) => ({
+        id: linha.path, path: linha.path,
+        title: linha.label, label: linha.label,
+        preview: (linha.preview || previas.get(linha.path) || '').slice(0, 200),
+        at: linha.started, started: linha.started,
+        engine: linha.engine === 'claude' || linha.engine === 'pi' ? linha.engine : 'opencode',
+        sessionId: linha.sessionId,
+      }));
+    }
+    const todas = await conversationsAntes19();
+    if (!Array.isArray(todas)) return todas;
+    const caminhosLivres = new Set(livreSessoes.listar().map((/** @type {any} */ registro) => registro.nativePath).filter(Boolean));
+    return todas.filter((/** @type {any} */ item) => !caminhosLivres.has(item?.path));
   };
 }
 

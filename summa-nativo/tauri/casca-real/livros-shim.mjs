@@ -12,10 +12,11 @@
    comandos Rust da lista fechada (`casca_livro_*`), e o texto do tutor via
    `coletarTutor` (o transporte fake da B.3 — DECISÃO B.7 nº 1).
 
-   O índice de um PDF arbitrário (o `indexar` da 1.5.3) fica fora do recorte:
-   importar escolhe o arquivo e devolve o erro nomeado em vez de inventar um
-   índice (DECISÃO B.7 nº 2). O livro sintético semeado na primeira listagem
-   é o caminho funcional da prova. */
+   O índice de um PDF arbitrário (o `indexar` da 1.5.3) é real: importar
+   indexa os bytes via `deps.indexar` (no boot, o `ajudantes.indexarLivro`
+   do renderer) e só devolve o erro nomeado quando o indexador não está
+   ligado. O livro sintético semeado na primeira listagem é o caminho
+   funcional da prova. */
 
 /** @type {any} */
 const FRASES = [

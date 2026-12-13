@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-qP84xNyOQdF1fC2ERgA0I0oXoNi1IbR2sz9Jk734GMI=' 'wasm-unsafe-eval' 'sha256-qP84xNyOQdF1fC2ERgA0I0oXoNi1IbR2sz9Jk734GMI=' 'sha256-qP84xNyOQdF1fC2ERgA0I0oXoNi1IbR2sz9Jk734GMI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-pjL7mhjLlTgbX1VOyh3DGvCWe/2ZSnLIhG+Ik3bauoY=' 'wasm-unsafe-eval' 'sha256-pjL7mhjLlTgbX1VOyh3DGvCWe/2ZSnLIhG+Ik3bauoY=' 'sha256-pjL7mhjLlTgbX1VOyh3DGvCWe/2ZSnLIhG+Ik3bauoY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -7240,10 +7240,11 @@ const TEXTOS_ROTEIRO_EN = {"rodar":"Play","pausar":"Pause","anterior":"Previous 
    comandos Rust da lista fechada (`casca_livro_*`), e o texto do tutor via
    `coletarTutor` (o transporte fake da B.3 — DECISÃO B.7 nº 1).
 
-   O índice de um PDF arbitrário (o `indexar` da 1.5.3) fica fora do recorte:
-   importar escolhe o arquivo e devolve o erro nomeado em vez de inventar um
-   índice (DECISÃO B.7 nº 2). O livro sintético semeado na primeira listagem
-   é o caminho funcional da prova. */
+   O índice de um PDF arbitrário (o `indexar` da 1.5.3) é real: importar
+   indexa os bytes via `deps.indexar` (no boot, o `ajudantes.indexarLivro`
+   do renderer) e só devolve o erro nomeado quando o indexador não está
+   ligado. O livro sintético semeado na primeira listagem é o caminho
+   funcional da prova. */
 
 /** @type {any} */
 const FRASES = [
@@ -13909,6 +13910,13 @@ function criarSessoesLivres(deps) {
       [registro.id]: {
         ...entradaAnterior,
         nativePath: registro.nativePath || nativo || '',
+        /* Prévia e peça lembrada do quadro (o `previewFile` e o
+           `quadro[free:<id>].open` fiéis): sem texto novo, o anterior
+           fica — quem chama entrega a prévia do descritor do tutor. */
+        preview: typeof entradaCorrente.preview === 'string' && entradaCorrente.preview
+          ? entradaCorrente.preview : (entradaAnterior.preview || ''),
+        quadroOpen: typeof entradaCorrente.quadroOpen === 'string'
+          ? entradaCorrente.quadroOpen : (entradaAnterior.quadroOpen || ''),
         engine: entradaCorrente.engine || entradaAnterior.engine || 'opencode',
         draft: rascunho,
         pdfs: Array.isArray(entradaCorrente.pdfs) ? entradaCorrente.pdfs : [],
@@ -13927,8 +13935,9 @@ function criarSessoesLivres(deps) {
   }
 
   /**
-   * O `freeSessionList` fiel (free-session-host.cjs:157) sem prévia de
-   * arquivo: o índice das abas de conversa, recentes primeiro.
+   * O `freeSessionList` fiel (free-session-host.cjs:157): o índice das
+   * abas de conversa, recentes primeiro; a prévia é a do layout gravado
+   * no persist (`previewFile` fiel, do descritor do tutor no porte).
    * @returns {Record<string, any>[]}
    */
   function indice() {
@@ -13941,7 +13950,7 @@ function criarSessoesLivres(deps) {
       linhas.push({
         path: registro.nativePath,
         started: Date.parse(registro.createdAt) || Date.parse(registro.updatedAt) || 0,
-        preview: '',
+        preview: (layouts[registro.id] && typeof layouts[registro.id].preview === 'string' ? layouts[registro.id].preview : ''),
         engine: (layouts[registro.id] && layouts[registro.id].engine) || 'opencode',
         label: (registro.title === padrao ? rotuloPadrao : registro.title) || rotuloPadrao,
         promoted: promovido,
@@ -13980,12 +13989,15 @@ function criarSessoesLivres(deps) {
   /**
    * O payload do workspace ativo para o `initialData` (o
    * `freeWorkspacePayload` fiel): o `quadroOpen` é o id da peça aberta na
-   * aba do quadro da sessão, que o boot lê do estado (`free:<id>.open`).
+   * aba do quadro da sessão, que o boot lê do estado (`free:<id>.open`);
+   * sem o argumento vivo, vale o lembrado persistido no layout.
    * @param {unknown} [quadroAberto] @returns {Record<string, any>}
    */
-  function payloadAtivo(quadroAberto = '') {
-    const quadroOpen = typeof quadroAberto === 'string' ? quadroAberto : '';
+  function payloadAtivo(quadroAberto) {
     const registro = ativo();
+    const lembrado = registro && layouts[registro.id] && typeof layouts[registro.id].quadroOpen === 'string'
+      ? layouts[registro.id].quadroOpen : '';
+    const quadroOpen = typeof quadroAberto === 'string' ? quadroAberto : lembrado;
     if (!registro) {
       return {kind: 'free', id: ID_LIVRE, sessionId: '', title: tituloPadraoLivre(), materials: [], promotedCourseId: '', quadroOpen};
     }
@@ -14127,45 +14139,72 @@ function criarMateriaisLivres(sessoes, deps) {
       const escopo = sessoes.capturarEscopo(registro.id);
       const escolhido = await deps.escolherPdf();
       if (!escolhido) return {cancelled: true};
-      sessoes.assertEscopo(escopo);
-      const corrente = sessoes.buscar(registro.id);
-      if (!corrente || corrente.id !== registro.id) throw new ErroLivre('STALE', 'A sessão Livre mudou; o PDF não foi importado.');
-      sessoes.assertAberto(corrente);
-      /** @type {Uint8Array} */
-      let bytes;
-      try {
-        bytes = await deps.lerBytesPdf(escolhido);
-      } catch {
-        throw new ErroLivre('BAD_SOURCE', 'PDF não pôde ser lido');
-      }
-      if (!bytes || bytes.length === 0) throw new ErroLivre('BAD_PDF', 'PDF vazio');
-      if (bytes.length > MAX_BYTES_MATERIAL_LIVRE) throw new ErroLivre('TOO_BIG', 'PDF acima do teto');
-      if (!temAssinaturaPdf(bytes)) throw new ErroLivre('BAD_PDF', 'arquivo não parece um PDF');
-      const digest = await deps.sha256Hex(bytes);
-      sessoes.assertEscopo(escopo);
-      if (!RE_SHA256_LIVRE.test(digest)) throw new ErroLivre('VERIFY', 'cópia do PDF não confere com o original');
-      const baseNome = String(escolhido).split(/[/\\]/).at(-1) || '';
-      const stem = stemSeguroLivre(baseNome.replace(/\.pdf$/i, ''));
-      const gravado = await gravarComNomeCandidato(registro.id, stem, bytes);
-      try {
-        sessoes.assertEscopo(escopo);
-      } catch (erro) {
-        await deps.apagarMaterial(gravado.path).catch(() => false);
-        throw erro;
-      }
-      const entrada = {
-        id: `m_${String(deps.novoId()).replace(/[^a-zA-Z0-9]/g, '').slice(0, 16)}`,
-        name: gravado.name,
-        path: gravado.path,
-        kind: 'imported',
-        bytes: gravado.bytes,
-        sha256: digest.toLowerCase(),
-        addedAt: deps.agoraIso(),
-      };
-      const atualizado = await registrarMaterialImportado(corrente, entrada, escopo);
-      deps.registrarReal('livre.importarPdf', `${entrada.name} bytes=${entrada.bytes}`);
-      return {material: entrada, path: entrada.path, name: entrada.name, workspace: atualizado};
+      return importarComEscopo(registro, escopo, escolhido);
     });
+  }
+
+  /**
+   * O ramo Livre do `open-dropped-pdf` fiel (pdf-drop-host.cjs:27): o
+   * PDF solto sobre a mesa é importado como material da sessão — sem
+   * diálogo — em vez de virar leitor avulso. O foco no painel é do
+   * chamador (boot), como o `focusFreeMaterial` do host fiel.
+   * @param {unknown} caminho @returns {Promise<Record<string, any>>}
+   */
+  async function importarPdfSoltado(caminho) {
+    return sessoes.comMutacao('open-dropped-pdf', async () => {
+      const registro = sessoes.registroAtivoOuErro();
+      sessoes.assertAberto(registro);
+      if (typeof caminho !== 'string' || !caminho) {
+        throw new ErroLivre('BAD_SOURCE', `caminho do PDF solto inválido: recebido ${JSON.stringify(caminho)}; esperado string não vazia.`);
+      }
+      if (registro.materials.length >= tetoMateriaisLivre()) {
+        throw new ErroLivre('TOO_MANY', 'limite de materiais da sessão atingido');
+      }
+      const escopo = sessoes.capturarEscopo(registro.id);
+      return importarComEscopo(registro, escopo, caminho);
+    });
+  }
+
+  /** O núcleo comum do diálogo e do soltar: leitura verificada, cópia gerenciada e registro. */
+  async function importarComEscopo(registro, escopo, escolhido) {
+    sessoes.assertEscopo(escopo);
+    const corrente = sessoes.buscar(registro.id);
+    if (!corrente || corrente.id !== registro.id) throw new ErroLivre('STALE', 'A sessão Livre mudou; o PDF não foi importado.');
+    sessoes.assertAberto(corrente);
+    /** @type {Uint8Array} */
+    let bytes;
+    try {
+      bytes = await deps.lerBytesPdf(escolhido);
+    } catch {
+      throw new ErroLivre('BAD_SOURCE', 'PDF não pôde ser lido');
+    }
+    if (!bytes || bytes.length === 0) throw new ErroLivre('BAD_PDF', 'PDF vazio');
+    if (bytes.length > MAX_BYTES_MATERIAL_LIVRE) throw new ErroLivre('TOO_BIG', 'PDF acima do teto');
+    if (!temAssinaturaPdf(bytes)) throw new ErroLivre('BAD_PDF', 'arquivo não parece um PDF');
+    const digest = await deps.sha256Hex(bytes);
+    sessoes.assertEscopo(escopo);
+    if (!RE_SHA256_LIVRE.test(digest)) throw new ErroLivre('VERIFY', 'cópia do PDF não confere com o original');
+    const baseNome = String(escolhido).split(/[/\\]/).at(-1) || '';
+    const stem = stemSeguroLivre(baseNome.replace(/\.pdf$/i, ''));
+    const gravado = await gravarComNomeCandidato(registro.id, stem, bytes);
+    try {
+      sessoes.assertEscopo(escopo);
+    } catch (erro) {
+      await deps.apagarMaterial(gravado.path).catch(() => false);
+      throw erro;
+    }
+    const entrada = {
+      id: `m_${String(deps.novoId()).replace(/[^a-zA-Z0-9]/g, '').slice(0, 16)}`,
+      name: gravado.name,
+      path: gravado.path,
+      kind: 'imported',
+      bytes: gravado.bytes,
+      sha256: digest.toLowerCase(),
+      addedAt: deps.agoraIso(),
+    };
+    const atualizado = await registrarMaterialImportado(corrente, entrada, escopo);
+    deps.registrarReal('livre.importarPdf', `${entrada.name} bytes=${entrada.bytes}`);
+    return {material: entrada, path: entrada.path, name: entrada.name, workspace: atualizado};
   }
 
   /**
@@ -14611,7 +14650,7 @@ function criarMateriaisLivres(sessoes, deps) {
     return recuperados;
   }
 
-  return {importarPdf, salvarMaterial, salvarMaterialCurso, promover, adicionarMaterialCurso, recuperarPromocoes};
+  return {importarPdf, importarPdfSoltado, salvarMaterial, salvarMaterialCurso, promover, adicionarMaterialCurso, recuperarPromocoes};
 }
 
 {criarMateriaisLivres};
@@ -17996,6 +18035,14 @@ function criarMetodosTutor(deps) {
       return loja.sessions.map(descritorPublico);
     },
     newSession: async (/** @type {any} */ opcoes) => {
+      /* O portão fiel (session-library-host.cjs:103): motor fora de
+         `visibleEngines()` recusa nomeando o valor, nunca vira opencode
+         em silêncio. No porte só 'opencode' é visível (fatia 19). */
+      if (opcoes?.engine != null && opcoes.engine !== 'opencode') {
+        throw new Error(
+          `new-session: recebido engine ${JSON.stringify(opcoes.engine)}; esperado "opencode" ou null.`,
+        );
+      }
       if (!tutorLigado()) {
         registrarChamada('newSession', 'tutor desligado');
         throw new Error(TEXTO_OPENCODE_AUSENTE);
@@ -21742,9 +21789,18 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
 
 /** Os campos de layout da sessão/mesa corrente, para persistir a livre. */
 function snapshotEstadoLivre() {
+  const registroAtivo = livreSessoes.ativo();
+  const quadroVivo = estadoEmMemoria.quadro && typeof estadoEmMemoria.quadro === 'object'
+    ? estadoEmMemoria.quadro[`free:${registroAtivo?.id || ''}`] : null;
   return {
     draft: typeof estadoEmMemoria.draft === 'string' ? estadoEmMemoria.draft : '',
-    nativePath: livreSessoes.ativo()?.nativePath || '',
+    nativePath: registroAtivo?.nativePath || '',
+    /* Prévia do descritor corrente (o `previewFile` fiel lê o arquivo
+       da conversa; aqui a fonte é o descritor do tutor fake) e a peça
+       aberta lembrada do quadro (o `quadro[free:<id>].open` fiel). */
+    preview: registroAtivo && sessaoAtualVar.path === registroAtivo.nativePath
+      && typeof sessaoAtualVar.preview === 'string' ? sessaoAtualVar.preview : '',
+    quadroOpen: typeof quadroVivo?.open === 'string' ? quadroVivo.open : '',
     pdfs: estadoEmMemoria.pdfs, pdfRotations: estadoEmMemoria.pdfRotations,
     study: estadoEmMemoria.study, referenceVisible: estadoEmMemoria.referenceVisible,
     chatWidth: estadoEmMemoria.chatWidth, calcHeight: estadoEmMemoria.calcHeight,
@@ -23353,13 +23409,23 @@ async function autorizadasBiblioteca() {
   }
   const nomeAbaLivre = idioma === 'en' ? 'Free' : 'Livre';
   const nativoAtivo = livreSessoes.ativo()?.nativePath || '';
+  /* A prévia fiel da conversa livre nasce do arquivo da sessão
+     (`previewFile`); aqui o equivalente é o descritor da loja do tutor,
+     que guarda a primeira fala — o layout do índice pode ainda não ter
+     sido persistido desde o primeiro turno. */
+  const previaPorCaminho = new Map();
+  for (const descricao of Array.isArray(lojaTutor?.sessions) ? lojaTutor.sessions : []) {
+    if (typeof descricao?.path === 'string' && typeof descricao?.preview === 'string' && descricao.preview) {
+      previaPorCaminho.set(descricao.path, descricao.preview);
+    }
+  }
   for (const item of livreSessoes.indice()) {
     if (item.promoted) continue;
     adicionar({
       session: typeof item.path === 'string' ? item.path : '',
       courseId: ID_LIVRE, courseName: nomeAbaLivre,
       engine: typeof item.engine === 'string' && item.engine ? item.engine : 'opencode',
-      preview: typeof item.preview === 'string' ? item.preview : '',
+      preview: typeof item.preview === 'string' && item.preview ? item.preview : (previaPorCaminho.get(item.path) || ''),
       title: typeof item.label === 'string' ? item.label : '',
       at: Number(item.started) || 0, started: Number(item.started) || 0,
       current: cursoCorrente === ID_LIVRE && item.path === nativoAtivo,
@@ -23739,7 +23805,13 @@ const deskReal = {
     registrarReal('resumeClear', String(apagou));
     return apagou;
   },
-  openDroppedPDF: async (/** @type {any} */ arquivo, /** @type {any} */ _indice) => {
+  openDroppedPDF: async (/** @type {any} */ arquivo, /** @type {any} */ indicePainel) => {
+    /* O portão do painel fiel (pdf-drop-host.cjs:39): índice fora dos
+       leitores configurados recusa antes de tocar o arquivo. */
+    const totalPaineis = Math.max(2, Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs.length : 2);
+    if (!Number.isInteger(indicePainel) || indicePainel < 0 || indicePainel >= totalPaineis) {
+      throw new Error('Leitor inválido.');
+    }
     const caminho = arquivo?.caminhoTauri
       || (arquivo?.name ? tomarCaminhoPendente(arquivo.name) : null)
       || (pendenteSolto && pendenteSolto.name === arquivo?.name ? pendenteSolto.path : null);
@@ -23749,11 +23821,30 @@ const deskReal = {
       throw new Error('Solte um arquivo PDF local neste leitor.');
     }
     const validado = await invoke('casca_pdf_soltado_validar', {caminho});
-    /* P0 do editor: o solto no leitor concede como avulso no ato
-       (`addSingle` do `open-dropped-pdf` fiel, fora do Livre). */
+    const caminhoValidado = validado?.path || caminho;
+    /* Ramo Livre fiel (pdf-drop-host.cjs:43 + free-host.cjs:39): soltar
+       na mesa livre importa o PDF como material gerenciado da sessão,
+       foca no painel pedido e devolve o `initialData`; fora do Livre,
+       concede como avulso no ato (P0 do editor). */
+    if (estadoEmMemoria.courseId === ID_LIVRE) {
+      const importado = await livreMateriais.importarPdfSoltado(caminhoValidado);
+      const paineis = Array.isArray(estadoEmMemoria.pdfs) ? [...estadoEmMemoria.pdfs] : [];
+      paineis[indicePainel] = {path: importado.path, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, minimized: false};
+      estadoEmMemoria.pdfs = paineis;
+      if (indicePainel === 0) {
+        const registroAtivo = livreSessoes.ativo();
+        if (registroAtivo) {
+          const quadroAtual = estadoEmMemoria.quadro && typeof estadoEmMemoria.quadro === 'object' ? estadoEmMemoria.quadro : {};
+          estadoEmMemoria.quadro = {...quadroAtual, [`free:${registroAtivo.id}`]: {...(quadroAtual[`free:${registroAtivo.id}`] || {}), open: ''}};
+        }
+      }
+      await livreSessoes.persistirSessao(snapshotEstadoLivre());
+      registrarReal('openDroppedPDF', `livre ${importado.path}`);
+      return {name: importado.name, path: importado.path, data: await dadosMesaCorrente()};
+    }
     if (typeof validado?.path === 'string' && validado.path) concessoesLeitor.concederAvulso(validado.path);
-    registrarReal('openDroppedPDF', String(validado?.path || caminho));
-    return {name: validado?.name || arquivo?.name || '', path: validado?.path || caminho};
+    registrarReal('openDroppedPDF', String(caminhoValidado));
+    return {name: validado?.name || arquivo?.name || '', path: caminhoValidado};
   },
   /* R4 (revisão geral B.11): o `attachChatPDF` fiel inteiro — validar
      no Rust, contar com o pdf.js da casca e só então conceder nesta
@@ -24086,7 +24177,13 @@ novoCaminhoTutorApoio = deskReal.newSession;
     return dadosMesaCorrente();
   };
   deskReal.openSession = async (/** @type {any} */ arquivo) => {
-    if (estadoEmMemoria.courseId !== ID_LIVRE) return openSessionAntes19(arquivo);
+    if (estadoEmMemoria.courseId !== ID_LIVRE) {
+      /* Escopo fiel (`open-session` confere a sessão na matéria viva):
+         conversa livre não abre pela mesa de matéria, e vice-versa o
+         embrulho abaixo já recusa caminho fora da loja livre. */
+      if (livreSessoes.registrarPorToken(arquivo)) throw new Error('Conversa não encontrada.');
+      return openSessionAntes19(arquivo);
+    }
     await livreSessoes.esperarMutacao();
     const registroToken = livreSessoes.registrarPorToken(arquivo);
     if (!registroToken) throw new Error('Conversa não encontrada.');
@@ -24120,6 +24217,40 @@ novoCaminhoTutorApoio = deskReal.newSession;
     const registro = livreSessoes.ativo();
     if (!registro?.nativePath) return carga;
     return {...carga, session: registro.nativePath, sessions: livreSessoes.indice()};
+  };
+  /* O `conversation-list` fiel serve `courseSessions()` — sessões da
+     matéria viva, ou o índice livre na mesa livre
+     (`conversationList`, sidechat-host.cjs:124). O apoio devolve a loja
+     inteira do tutor fake, que mistura as duas mesas porque a Livre
+     aloca lá o caminho nativo: sem este embrulho o seletor da matéria
+     listava conversa livre e o da Livre listava conversa da matéria. */
+  const conversationsAntes19 = deskReal.conversations;
+  deskReal.conversations = async () => {
+    if (estadoEmMemoria.courseId === ID_LIVRE) {
+      /** @type {Map<string, string>} */
+      const previas = new Map();
+      try {
+        const texto = await invoke('casca_estudo_ler', {nome: 'tutor-sessoes.json'});
+        const lojaTutor = typeof texto === 'string' && texto ? JSON.parse(texto) : null;
+        for (const descricao of Array.isArray(lojaTutor?.sessions) ? lojaTutor.sessions : []) {
+          if (typeof descricao?.path === 'string' && typeof descricao?.preview === 'string' && descricao.preview) {
+            previas.set(descricao.path, descricao.preview);
+          }
+        }
+      } catch { /* loja ausente: a prévia do layout basta */ }
+      return livreSessoes.indice().map((/** @type {any} */ linha) => ({
+        id: linha.path, path: linha.path,
+        title: linha.label, label: linha.label,
+        preview: (linha.preview || previas.get(linha.path) || '').slice(0, 200),
+        at: linha.started, started: linha.started,
+        engine: linha.engine === 'claude' || linha.engine === 'pi' ? linha.engine : 'opencode',
+        sessionId: linha.sessionId,
+      }));
+    }
+    const todas = await conversationsAntes19();
+    if (!Array.isArray(todas)) return todas;
+    const caminhosLivres = new Set(livreSessoes.listar().map((/** @type {any} */ registro) => registro.nativePath).filter(Boolean));
+    return todas.filter((/** @type {any} */ item) => !caminhosLivres.has(item?.path));
   };
 }
 
