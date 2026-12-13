@@ -1464,7 +1464,8 @@ são trabalho da B.11:
   transplante de `e20515e` sobre `d6a2642` como `392c4fc`, sem recaptura
   e sem mudança de caixa — o item segue `[~]` até decisão do orquestrador
   no merge.
-  B8#10 captura da prova — **[x]** (fatias 2 e 6): sessão nova com
+  B8#10 captura da prova — **[~]** (fatias 2 e 6; volta de `[x]` na
+  revisão de paridade F2, 13/12 — ver nota no fim do sub-item): sessão nova com
   `roundExamId` abre a rodada escopada (`eligible + start` fiel),
   `generate` pergunta ao tutor isolado em estágios, `capture` registra
   a página (teto de 4) e `submit`/`grade` corrigem; prova de integração:
@@ -1476,6 +1477,16 @@ são trabalho da B.11:
   `tauri/RESULTADO-B11-FATIA6.md`. Os fakes moram no repo desde a
   fatia 9 (`tauri/testes-fakes/`, com `SUMMA_NATIVO_FAKE_OPENCODE`
   por cima do default; ver `tauri/RESULTADO-B11-FATIA9.md`).
+  Nota F2 (13/12): o par original media 2384×1462 (fiel) ×
+  2476×1618 (porte) — tamanhos diferentes não sustentam `[x]`.
+  A fiel foi recapturada nos dois temas com bounds 1100×700
+  (2200×1336, rodada completa exit 0); o porte não recapturou:
+  a sonda `prova` trava no `generate` em GUI nos dois temas
+  (integração Node do fake verde 3/3; regressão de sonda em GUI
+  posterior à fatia 6). Sub-item volta a `[~]`, dono:
+  orquestradora — fatia futura corrige a sonda `prova` e
+  recaptura só o porte; detalhe em
+  `tauri/RESULTADO-B11-F2-PROVA-TAMANHO.md`.
 - B9#2 multimonitor interno/externo fino — **[~]** (fatia 4):
   decisão fiel implementada com a sonda `CGDisplayIsBuiltin` no
   macOS (`interno=None` + fallback fiel fora dele), matriz em

@@ -18,7 +18,9 @@ import url from 'node:url';
 import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const RAIZ_PORT = path.dirname(path.dirname(url.fileURLToPath(import.meta.url)));
-const BASE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b11f6-prova');
+/* B11F6_BASE: base (ref153 + runtime) fora do cache interno — a cópia
+   interna sumiu na limpeza e o disco interno está no piso (F2). */
+const BASE = process.env.B11F6_BASE || path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b11f6-prova');
 const FONTE = path.join(BASE, 'ref153');
 const CAPTURAS = path.join(RAIZ_PORT, 'capturas');
 const tema = (process.argv[2] || '').trim().toLowerCase();
@@ -100,6 +102,10 @@ function preparar() {
       },
     },
     theme: tema === 'escuro' ? 'dark' : 'light',
+    /* Bounds 1100x700, os mesmos do lado porte (revisão de paridade
+       F2: o par original media 2384x1462 fiel x 2476x1618 porte). A
+       fiel lê `desk.json`; `estado.json` vai em espelho, como na F1. */
+    bounds: {x: 40, y: 50, width: 1100, height: 700},
     uiLanguage: 'pt-BR',
     /* Sem isto o modal "Novidades" da primeira abertura cobre a mesa. */
     releaseNotesSeen: '1.5.3',
@@ -107,6 +113,7 @@ function preparar() {
     pdfs: [],
   };
   fs.writeFileSync(path.join(RUNTIME, 'desk.json'), JSON.stringify(desk));
+  fs.writeFileSync(path.join(RUNTIME, 'estado.json'), `${JSON.stringify({bounds: desk.bounds})}\n`);
   /* Sem config.json a 1.5.3 entra na primeira abertura (needsSetup ou nenhuma
      matéria de verdade cobre a mesa); a semente declara a matéria sintética
      curso-b1, como no par da fatia 5. */
@@ -187,6 +194,12 @@ async function clicarPorCoordenada(ws, rotulo, expressaoAlvo) {
   registrar(`clique por coordenada em "${rotulo}" @ (${centro.x.toFixed(0)}, ${centro.y.toFixed(0)})`);
 }
 
+/* Foto do viewport por CDP (2200x1336 com bounds 1100x700: sem os
+   32pt da barra da janela). O lado porte fotografa a janela inteira
+   e recorta esses 64 px — par do F2 com o mesmo tamanho dos dois
+   lados, no método que a corrida fiel já provava. (screencapture -l
+   pela janela do pid falhou nesta máquina: janela.swift não achou
+   janela on-screen do Electron.) */
 /** @param {any} ws @param {string} arquivo */
 async function fotografarViewport(ws, arquivo) {
   const captura = await enviar(ws, Math.floor(Math.random() * 1e9), 'Page.captureScreenshot', {format: 'png', fromSurface: true});
