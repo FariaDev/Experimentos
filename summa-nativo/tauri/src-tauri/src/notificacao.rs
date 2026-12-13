@@ -8,6 +8,8 @@
 //! (`tap`) foca a janela pelo `on_action` do plugin — o mesmo `click`
 //! fiel (`desk-notify-host.cjs:45`).
 
+#[cfg(target_os = "linux")]
+use gtk::prelude::GtkWindowExt;
 use tauri::Manager;
 
 /// O corpo como o host fiel o aceita: uma linha, até 200 caracteres, não
@@ -121,10 +123,24 @@ fn entregar(app: &tauri::AppHandle, corpo: &str) -> Result<bool, String> {
 static APP_NOTIFICACAO: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
 
 fn focar_janela_principal() {
-    use tauri::Manager;
     let Some(app) = APP_NOTIFICACAO.get() else { return };
+    let Some(janela) = app.get_webview_window("principal") else { return };
     eprintln!("[casca-notify] clique na notificação; focando a janela");
-    if let Some(janela) = app.get_webview_window("principal") {
+
+    #[cfg(target_os = "linux")]
+    {
+        // O Tao ignora set_focus enquanto o GTK ainda informa "minimizada".
+        let janela_gtk = janela.clone();
+        let resultado = janela.run_on_main_thread(move || match janela_gtk.gtk_window() {
+            Ok(gtk) => gtk.present(),
+            Err(erro) => eprintln!("[casca-notify] janela GTK indisponível: {erro}"),
+        });
+        if let Err(erro) = resultado {
+            eprintln!("[casca-notify] foco não agendado: {erro}");
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
         let _ = janela.unminimize();
         let _ = janela.show();
         let _ = janela.set_focus();
