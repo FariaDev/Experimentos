@@ -2916,3 +2916,27 @@ seguinte.
   em campo em nenhuma camada (ponte/GUI/reprep2 só com
   produtor fake/sintético e sessão do tutor embutido); dono:
   verificação com OpenCode real.
+MARCO: merge Ambitus `0f3f85b` (pré-merge `4eb34f0` sobre
+`558a391`; conflito único no `casca.html` gerado — `--ours` +
+regeneração idempotente, CSP `r5VHU75Z…`; uniões conferidas:
+`lib.rs` com vista/GGB-04/menu + `mod ambitus` e comandos
+`casca_ambitus_*`, shim-boot com `ponteAmbitus` + zoom de
+menu + sondas do followup, PARIDADE só notas) — npm test
+613/613, fidelidade 673, check 261, parity ok (3
+verificadores), proof ALL PROOFS CHECK, tear 200/200; cargo
+real exit 0 (222 passed, 1 ignored); bundle assinado exit 0
+(`.app` + `.dmg` 10,89 MiB, notarização pulada sem
+APPLE_ID/APPLE_PASSWORD/APPLE_TEAM_ID); test:janela 10/10
+COMPLETA sobre snapshot da `.app` (binário em
+`Contents/MacOS`), MD5 `6c1a0e6e…` conferido antes/depois
+inalterado; test:atualizador exit 0 (3/3 PASS). Item
+`[~] Capturar a janela do Xournal++ e conferir` SEGUE `[~]`
+pelo julgamento registrado acima — nenhum flip; par GUI
+claro/escuro do Ambitus é com cliente sintético. Contagem
+mecânica: 45 [x] / 9 [~] / 0 [ ]. CI deste push no commit
+seguinte. Nota de método (janela): snapshot NÃO pode ser o
+binário solto — fora de um bundle, o modo casca real aborta
+no `UNUserNotificationCenter` (`notificacao::instalar_foco`,
+`bundleProxyForCurrentProcess is nil`); a 1ª corrida 8/10
+foi esse erro de snapshot, não regressão — snapshot é a
+`.app` inteira via `SUMMA_TESTE_BIN`.
