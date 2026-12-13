@@ -1,11 +1,8 @@
 // @ts-check
-/* Harness de janela do app Tauri empacotado (Etapa A.2): sobe o .app
-   release por processo, dirige por env (contrato de REGRAS.md +
-   SUMMA_NATIVO_DEBUG=1 para o espelho de estado), lê eventos do stdout e
-   retratos de estado do stderr, e prova a pintura com capturas da janela
-   e estatísticas de pixel. Sem driver no macOS — ver TENTATIVA-DRIVER.md
-   e README.md desta pasta. Um comando: npm run test:janela (a partir de
-   summa-nativo/tauri/). Sai 0 só se todos os casos passarem. */
+/* Harness de janela do app Tauri empacotado (Etapa A.2): sobe o .app por
+   processo, dirige por env (REGRAS.md + SUMMA_NATIVO_DEBUG=1), lê eventos
+   do stdout e retratos do stderr e prova a pintura por pixel. Sem driver
+   no macOS (TENTATIVA-DRIVER.md). `npm run test:janela`; sai 0 só se todos passarem. */
 
 import {spawn, execFile} from 'node:child_process';
 import {existsSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
@@ -26,27 +23,20 @@ const JANELA_SWIFT = join(DIR_TAURI, 'scripts', 'janela.swift');
 const ATIVAR_SWIFT = join(DIR_TAURI, 'scripts', 'ativar-app.swift');
 const PIXEL_SWIFT = join(DIR_TESTES, 'pixel.swift');
 
-/* Regiões da captura da janela (frações da imagem) para o pixel.swift:
-   a barra do app fica logo abaixo da titlebar e vale para o tema
-   (calibrado nas capturas: media 254 no claro × 32 no escuro);
-   página/chat/geogebra são as grandes áreas da fatia. */
+/* Regiões (frações da imagem) para o pixel.swift: a barra logo abaixo da
+   titlebar vale para o tema (254 claro × 32 escuro); as demais são as fatias. */
 const REGIOES = {
   barra: 'barra:0.30,0.045,0.40,0.055',
   pagina: 'pagina:0.05,0.18,0.50,0.65',
   chat: 'chat:0.70,0.16,0.27,0.65',
   geogebra: 'geogebra:0.69,0.14,0.28,0.70',
-  /* B.11 fatia 19: centro da mesa da casca (leitores vazios/área do
-     material); calibrada na primeira rodada verde (desvio observado
-     registrado no retorno do caso). */
+  /* B.11 fatia 19: centro da mesa da casca; calibrada na rodada verde. */
   livre: 'livre:0.35,0.20,0.30,0.55',
 };
 
-/** Semeia o runtime isolado de um caso casca (padrão das provas das
-    fatias B.11: config.json + estado.json do tema). Os bounds são forçados
-    em 1191×763 lógicos (2382×1526 px em retina) — o padrão de abertura dos
-    dois lados — porque a semente antiga de 1600×1020 nascia cortada pela
-    área útil desta tela (1600×803) e quebrava a comparabilidade do par
-    (fatias seguintes, Nº3).
+/** Semeia o runtime isolado de um caso casca (config.json + estado.json do tema).
+    Bounds forçados em 1191×763 lógicos (2382×1526 retina) — padrão dos dois
+    lados — porque 1600×1020 nascia cortado pela área útil (1600×803).
     @param {string} dir @param {string} temaEnv */
 function semearCascaJanela(dir, temaEnv) {
   rmSync(dir, {recursive: true, force: true});
@@ -82,6 +72,21 @@ function afirmar(condicao, recebido, esperado) {
 /** @returns {Promise<void>} */
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/* B.11 janela-isolamento (merge GGB-04, 8/10 só em sequência): sondar até
+   ESRCH no pid e no grupo antes do próximo lançamento; erro legível no prazo. */
+/** @param {number|undefined} pid @param {number} prazoMs @param {string} rotulo @returns {Promise<void>} */
+async function aguardarProcessoMorto(pid, prazoMs, rotulo) {
+  if (pid === undefined) return;
+  /** @param {number} alvo @returns {boolean} */
+  const existe = (alvo) => { try { process.kill(alvo, 0); return true; } catch (erro) { return (/** @type {{code?: string}} */ (erro))?.code === 'EPERM'; } };
+  const fim = Date.now() + prazoMs;
+  for (;;) {
+    if (!existe(pid) && !existe(-pid)) return;
+    if (Date.now() >= fim) throw new FalhaCaso(`recebido pid/grupo ${pid} vivo após ${(prazoMs / 1000).toFixed(0)} s (${rotulo}); esperado ESRCH (kill(pid,0) falhando) antes do próximo lançamento`);
+    await dormir(200);
+  }
+}
+
 /**
  * @param {string} cmd @param {string[]} args @param {number} timeoutMs
  * @returns {Promise<{stdout: string, stderr: string}>}
@@ -105,9 +110,8 @@ class SessaoApp {
   constructor(envExtra, args = ['--pdf', PDF]) {
     this.inicioMs = Date.now();
     this.eventos = [];
-    /* B.11 fatia 19: linhas SUMMA_CASCA do stderr (o registrar_log do
-       shim da casca) — o espelho SUMMA_TESTE_ESTADO só existe na fatia,
-       então o boot da casca se prova por esta linha + pixel. */
+    /* B.11 fatia 19: linhas SUMMA_CASCA do stderr — sem espelho na fatia,
+       o boot da casca se prova por esta linha + pixel. */
     this.casacaLinhas = [];
     /** @type {{estado?: string, pagina?: string, contador?: string, tema?: string, chatFormulas?: number, chatTrechoFinal?: boolean, ggbPronto?: boolean|null}|null} */
     this.retrato = null;
@@ -119,9 +123,8 @@ class SessaoApp {
     if (envExtra.SUMMA_NATIVO_CASCA_DIR) {
       semearCascaJanela(envExtra.SUMMA_NATIVO_CASCA_DIR, envExtra.SUMMA_NATIVO_TEMA ?? '');
     }
-    /* R16: a casca real é o default do binário; os casos da fatia (calço)
-       pedem o opt-out `=0` e uma pasta tmp, nunca a pasta de produção.
-       União com a guarda de isolamento: ambienteIsolado por baixo. */
+    /* R16: casca real é o default; fatia pede opt-out `=0` e pasta tmp.
+       União com a guarda: ambienteIsolado por baixo. */
     const env = ambienteIsolado(iso, {
       SUMMA_NATIVO_MEDIR: '1',
       SUMMA_NATIVO_DEBUG: '1',
@@ -164,26 +167,18 @@ class SessaoApp {
     });
     this.filho.on('exit', () => { this.morto = true; });
   }
-
   /** @param {string} nome @returns {boolean} */
   temEvento(nome) { return this.eventos.some((e) => e.evento === nome); }
-
   /** @param {string} trecho @returns {boolean} */
   temLinhaCasca(trecho) { return this.casacaLinhas.some((l) => l.includes(trecho)); }
-
   /** @param {string} nome @returns {number|undefined} */
   epochEvento(nome) {
     const ev = this.eventos.find((e) => e.evento === nome);
     return ev ? Number(ev.epoch_ms) : undefined;
   }
 
-  /**
-   * Espera, sondando o observável, até o predicado valer ou o prazo cair.
-   * A falha carrega o último retrato e os eventos recebidos.
-   * @template T
-   * @param {(s: SessaoApp) => T} pred @param {number} timeoutMs @param {string} esperado
-   * @returns {Promise<T>}
-   */
+  /** Espera sondando até o predicado valer ou o prazo cair; a falha carrega retrato e eventos.
+   * @template T @param {(s: SessaoApp) => T} pred @param {number} timeoutMs @param {string} esperado @returns {Promise<T>} */
   async aguardar(pred, timeoutMs, esperado) {
     const fim = Date.now() + timeoutMs;
     for (;;) {
@@ -239,13 +234,37 @@ class SessaoApp {
     }
     return mapa;
   }
-
+  /* B.11 janela-isolamento: a foto ~1,3 s após o boot pegava a mesa ainda
+     uniforme em sequência; sondar a região livre até ela pintar. */
+  /** @param {string} nomeCaso @returns {Promise<void>} */
+  async aguardarMesaPintada(nomeCaso) {
+    const fim = Date.now() + 30000;
+    let ultimoDesvio = -1;
+    let ultimoErro = '';
+    for (;;) {
+      if (this.morto) throw new FalhaCaso(`processo morreu (pid ${this.pid}) antes da mesa pintar; esperado desvio > 3 na região livre`);
+      try {
+        const px = await this.pixels(await this.fotografar(`${nomeCaso}-sonda`), ['livre']);
+        ultimoDesvio = px.get('livre')?.desvio ?? -1;
+        if (ultimoDesvio > 3) return;
+      } catch (erro) { ultimoErro = erro instanceof Error ? erro.message : String(erro); }
+      if (Date.now() >= fim) throw new FalhaCaso(`recebido livre desvio=${ultimoDesvio}${ultimoErro ? `; última sonda: ${ultimoErro}` : ''} após 30 s; esperado desvio > 3 antes da foto definitiva de ${nomeCaso}`);
+      await dormir(500);
+    }
+  }
   async matar() {
-    if (!this.pid || this.morto) return;
-    try { process.kill(-this.pid, 'SIGTERM'); } catch { try { this.filho.kill('SIGTERM'); } catch { /* já foi */ } }
-    await dormir(1500);
-    try { process.kill(-this.pid, 'SIGKILL'); } catch { /* já foi */ }
-    await dormir(400);
+    if (!this.pid) return;
+    /** @param {'SIGTERM'|'SIGKILL'} sinal */
+    const sinalizar = (sinal) => {
+      try { process.kill(-this.pid, sinal); }
+      catch { try { this.filho.kill(sinal); } catch { /* já foi */ } }
+    };
+    sinalizar('SIGTERM');
+    try { await aguardarProcessoMorto(this.pid, 3000, 'após SIGTERM'); return; }
+    catch { /* segue vivo: escala */ }
+    sinalizar('SIGKILL');
+    try { await aguardarProcessoMorto(this.pid, 5000, 'após SIGKILL'); }
+    catch { /* vivo ainda: o portão pré-lançamento acusa antes de subir o próximo caso */ }
   }
 }
 
@@ -344,9 +363,7 @@ const CASOS = [
     },
   },
   {
-    /* B.11 fatia 19: boot da casca direto na aba Livre
-       (SUMMA_NATIVO_CASCA_LIVRE=1, DECISÃO D1 da fatia). Sem --pdf:
-       a casca parte da loja livre, não de um material de partida.
+    /* B.11 fatia 19: boot na aba Livre (CASCA_LIVRE=1, D1), sem --pdf.
        Prova: linha REAL do boot livre no stderr + mesa pintada. */
     nome: 'casca-livre',
     env: {
@@ -358,6 +375,7 @@ const CASOS = [
     correr: async (s) => {
       await s.aguardar((x) => x.temLinhaCasca('REAL desk.livre.boot') ? x.casacaLinhas : null, 60000, 'linha SUMMA_CASCA REAL desk.livre.boot no stderr (boot da aba Livre)');
       const linha = s.casacaLinhas.find((l) => l.includes('REAL desk.livre.boot')) ?? '';
+      await s.aguardarMesaPintada('casca-livre');
       const foto = await s.fotografar('casca-livre');
       const px = await s.pixels(foto, ['livre', 'barra']);
       const m = px.get('livre');
@@ -368,8 +386,7 @@ const CASOS = [
     },
   },
   {
-    /* Contraste do boot em curso (mesma semente, sem a env livre):
-       nenhuma linha livre.boot pode aparecer. */
+    /* Contraste em curso (mesma semente, sem env livre): sem linha livre.boot. */
     nome: 'casca-curso',
     env: {
       SUMMA_NATIVO_CASCA: '1',
@@ -380,6 +397,7 @@ const CASOS = [
     correr: async (s) => {
       await s.aguardar((x) => x.casacaLinhas.some((l) => /REAL desk\./.test(l)) ? x.casacaLinhas : null, 60000, 'alguma linha SUMMA_CASCA REAL desk.* no stderr (boot da casca em curso)');
       afirmar(!s.temLinhaCasca('livre.boot'), s.casacaLinhas.filter((l) => l.includes('livre')).length, 'sem boot livre no modo curso (0 linhas livre.boot)');
+      await s.aguardarMesaPintada('casca-curso');
       const foto = await s.fotografar('casca-curso');
       const px = await s.pixels(foto, ['livre', 'barra']);
       const m = px.get('livre');
@@ -436,10 +454,21 @@ async function principal() {
   let passaram = 0;
   const falhas = [];
   const inicioTotal = Date.now();
+  /** @type {number|undefined} */ let pidAnterior;
   for (const caso of CASOS) {
     if (!casos.includes(caso)) continue;
     const inicio = Date.now();
+    /* B.11 janela-isolamento: portão pré-lançamento — sem ESRCH do caso
+       anterior, este caso nem sobe (falha legível, nenhuma foto alheia). */
+    try { await aguardarProcessoMorto(pidAnterior, 10000, `antes de ${caso.nome}`); }
+    catch (erro) {
+      const msg = erro instanceof Error ? erro.message : String(erro);
+      falhas.push(`${caso.nome}: ${msg}`);
+      console.log(`✗ ${caso.nome} (${((Date.now() - inicio) / 1000).toFixed(1)} s): ${msg}`);
+      continue;
+    }
     const sessao = new SessaoApp(caso.env, caso.args);
+    pidAnterior = sessao.pid;
     let detalhe = '';
     try {
       afirmar(sessao.pid !== undefined, sessao.pid, 'pid do app empacotado');
