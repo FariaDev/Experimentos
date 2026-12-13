@@ -3434,3 +3434,25 @@ no commit seguinte.
   `150974862923`, linux `150974863080`, windows `150974863101`),
   `ALL PROOFS CHECK` 1× por job no log. Rust A1 FECHADO (fatia
   `d9c47ce`, merge `6c13acf`).
+- Fatia Rust A5 (impressão da Mesa multiplataforma) em worktree
+  própria `rust-a5-impressao` (branch `t3/rust-a5-impressao`, tip
+  `d0b7290`), mesclada em `c335bb8`: janela escondida virou
+  `abrir_janela_escondida` (neutra, URL por parâmetro; macOS segue em
+  `about:blank` + WKWebView, intocado); fora do macOS, `capturar_wl`
+  carrega a página como URL `data:` (`url_da_pagina`, percent-encode
+  testado — pegou um intervalo `0..=z` meu na 1ª corrida, corrigido)
+  e tira o snapshot reusando `capturar_snapshot_windows`/
+  `capturar_snapshot_linux` da vista (agora `pub(crate)`). O erro
+  "só existe no macOS" sumiu. Limites declarados no RESULTADO:
+  compilação Win/Linux provada pelo CI; comportamento em campo nessas
+  plataformas não exercitado (espera de pintura fixa de 800 ms fora
+  do macOS; janela escondida no WebKitGTK) — sem `[x]` novo por isto.
+  Suíte local completa do merge verde: npm 683/683, fidelidade 673,
+  check 283, parity ok, proof ALL PROOFS CHECK, tear 200/200;
+  cargo 271 passed/1 ignored; bundle exit 0; test:janela 10/10
+  sobre snapshot no HD externo, MD5 `d5424f79…` igual antes/depois;
+  test:atualizador 3/3. Contagem inalterada: 45 [x]/9 [~]/0 [ ].
+- CI `49082068584` (head `c335bb8`): success ×3 (linux
+  `150979125482`, windows `150979125732`, macos `150979125809`),
+  `ALL PROOFS CHECK` 1× por job no log. Rust A5 FECHADO (fatia
+  `d0b7290`, merge `c335bb8`).
