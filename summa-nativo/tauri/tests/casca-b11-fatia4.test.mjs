@@ -176,12 +176,14 @@ test('B9#3: boot sem matérias entrega uma sessão Livre que permite abrir PDF s
   const origem = '/sintetico/origem.pdf';
   const importado = '/sintetico/livre/origem.pdf';
   const pdf = Buffer.from('%PDF-1.4\n% prova sintética');
+  let estadoJson = null;
   globalThis.window = globalThis;
   globalThis.location = new URL('http://tauri.localhost/?lang=pt-BR');
   globalThis.__TAURI_INTERNALS__ = {
     invoke: async (comando, args) => {
       chamadas.push([comando, args]);
-      if (comando === 'casca_config') return {dir: '/sintetico', virgem: true, estadoJson: null};
+      if (comando === 'casca_config') return {dir: '/sintetico', virgem: !estadoJson, estadoJson};
+      if (comando === 'casca_gravar_estado') estadoJson = args.estadoJson;
       if (comando === 'casca_config_ler') return {existe: false, config: null, vault_existe: false};
       if (comando === 'casca_escolher') return {caminho: origem};
       if (comando === 'ler_pdf' && args.caminho === origem) return pdf.toString('base64');
@@ -202,4 +204,15 @@ test('B9#3: boot sem matérias entrega uma sessão Livre que permite abrir PDF s
   assert.equal(aberto.session, inicial.session);
   assert.equal(aberto.workspace.materials[0].path, importado);
   assert.equal(aberto.state.pdfs[0].path, importado);
+  assert.equal(JSON.parse(estadoJson).free.sessions[inicial.workspace.sessionId].pdfs[0].path, importado);
+
+  const draft = 'Novo rascunho ainda não enviado';
+  await desk.save({draft, pdfs: [{...aberto.state.pdfs[0], page: 4, scrollY: 320}]});
+  await import('../casca-real/shim-boot.mjs?b9reabrirLivre');
+  const reaberto = await globalThis.window.desk.init();
+  assert.equal(reaberto.session, inicial.session);
+  assert.equal(reaberto.state.draft, draft);
+  assert.equal(reaberto.state.pdfs[0].path, importado);
+  assert.equal(reaberto.state.pdfs[0].page, 4);
+  assert.equal(reaberto.state.pdfs[0].scrollY, 320);
 });

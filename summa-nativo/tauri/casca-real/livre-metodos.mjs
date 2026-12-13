@@ -299,9 +299,9 @@ function criarSessoesLivres(deps) {
    * O `persistFreeSession` fiel (free-session-host.cjs:135): rascunho e
    * caminho vão ao registro (STALE relê e segue), o resto fica no layout.
    * @param {Record<string, any>} entradaCorrente
-   * @returns {Promise<Record<string, any> | null>}
+   * @returns {Record<string, any> | null}
    */
-  async function persistirSessao(entradaCorrente) {
+  function atualizarSessao(entradaCorrente) {
     const atual = ativo();
     if (!atual) return null;
     let registro = atual;
@@ -344,7 +344,13 @@ function criarSessoesLivres(deps) {
       },
     };
     ativoId = registro.id;
-    await persistir();
+    return registro;
+  }
+
+  /** @param {Record<string, any>} entradaCorrente */
+  async function persistirSessao(entradaCorrente) {
+    const registro = atualizarSessao(entradaCorrente);
+    if (registro) await persistir();
     return registro;
   }
 
@@ -450,7 +456,7 @@ function criarSessoesLivres(deps) {
     restaurar, brutoEstado, persistir, listar, buscar, ativo, gravarRegistro,
     capturarEscopo, escopoAtual, assertEscopo, assertAberto, mutacaoAtiva,
     esperarMutacao, comMutacao, garantirCaminho, criarRegistro, garantirAtivo,
-    registrarPorToken, hidratar, persistirSessao, indice, payloadAtivo,
+    registrarPorToken, hidratar, atualizarSessao, persistirSessao, indice, payloadAtivo,
     ligadasDe, vincularSessao, registroAtivoOuErro, renomear,
   };
 }

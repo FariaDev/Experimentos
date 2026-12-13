@@ -3496,6 +3496,7 @@ const deskReal = {
     };
   },
   save: async (/** @type {any} */ estado) => {
+    if (estadoEmMemoria.courseId === ID_LIVRE && livreSessoes.mutacaoAtiva()) await livreSessoes.esperarMutacao();
     const ggbGuardado = estadoEmMemoria.ggbBase64;
     const freeGuardado19 = estadoEmMemoria.free;
     const antesDoSave = estadoEmMemoria;
@@ -3513,6 +3514,9 @@ const deskReal = {
        antes de persistir. */
     Object.assign(estadoEmMemoria, normalizarLayoutAoGravar(antesDoSave, estado));
     estadoEmMemoria.study = await conjuntoXopp.cercearNaoAutorizado(estadoEmMemoria.study || {});
+    if (estadoEmMemoria.courseId === ID_LIVRE && livreSessoes.atualizarSessao(snapshotEstadoLivre())) {
+      estadoEmMemoria.free = livreSessoes.brutoEstado();
+    }
     /* B.10 + R10: o save espera a escrita de verdade e conta a falha no
        watchdog compartilhado — o mesmo contador das escritas vizinhas
        (patch, loja de sessões, sidechat solto), espelho do
@@ -3848,6 +3852,7 @@ const deskReal = {
       {path: resultado.path, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, minimized: false},
       ...abertos.slice(1),
     ];
+    await livreSessoes.persistirSessao(snapshotEstadoLivre());
     return dadosMesaCorrente();
   },
   freeRename: async (/** @type {any} */ titulo) => {
