@@ -46,6 +46,7 @@ import {ARQUIVO_ROTULOS, criarBiblioteca} from './biblioteca-shim.mjs';
 /* R7 (revisão geral B.11, #81): a confirmação do link externo do applet —
    o host do `link-confirm-host.cjs` fiel sobre os ouvintes deste boot. */
 import {criarConfirmacaoDeLink} from './link-confirm-shim.mjs';
+import {criarMetodosPhone} from './phone-shim.mjs';
 /* R6 (revisão geral B.11): o modo mini real (mini-shim.mjs, espelho do
    canal `mini-mode` fiel sobre o comando `casca_mini_modo` do Rust). */
 import {criarMiniMode} from './mini-shim.mjs';
@@ -3938,6 +3939,8 @@ deskReal.onReviewProposalCancel = registrarOuvinteReal('onReviewProposalCancel')
    por `linkConfirmRespond` ao host acima. Sem `allowSender` como na fiel:
    no porte só a janela da Mesa responde, e id desconhecido é `stale`. */
 deskReal.onLinkConfirm = registrarOuvinteReal('onLinkConfirm');
+
+
 deskReal.linkConfirmRespond = async (/** @type {any} */ carga) => {
   const resposta = confirmacaoLink.responder(carga);
   registrarReal('linkConfirmRespond', `id=${String(carga?.id || '')} ok=${carga?.ok === true} -> ${resposta.ok === true ? 'respondido' : `stale (${String(carga?.id || '')})`}`);
@@ -4241,6 +4244,29 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
 }
 window.__deskChamadasBoot = chamadas;
 window.__deskOuvintesBoot = ouvintes;
+/* B.11 phone (DECISÃO D23): a Foto do celular é real — `phoneStart/
+   phoneStop/phoneStatus` chamam os comandos `casca_phone_*` do Rust (o
+   servidor HTTP de `src/phone.rs`) e o `phone-event` deles chega ao
+   `onPhoneEvent` do renderer. O look (idioma, tema, acento) é lido na
+   hora do start e compõe a página servida; e carregar a casca derruba a
+   recepção que seguia no ar (o `did-start-loading` fiel), menos na
+   lateral, que nunca toca o host. */
+const metodosPhone = criarMetodosPhone({
+  invoke,
+  registrarReal,
+  ehLateral: () => chamadoraEhLateral,
+  lookAtual: () => ({
+    lang: idioma,
+    tema: String(estadoEmMemoria.theme ?? 'auto'),
+    acento: String(estadoEmMemoria.accent ?? 'graphite'),
+  }),
+});
+deskReal.phoneStart = metodosPhone.phoneStart;
+deskReal.phoneStop = metodosPhone.phoneStop;
+deskReal.phoneStatus = metodosPhone.phoneStatus;
+deskReal.onPhoneEvent = registrarOuvinteReal('onPhoneEvent');
+escutarEventoTauri('phone-event', (carga) => dispararOuvintes('onPhoneEvent', carga));
+metodosPhone.pararNoBoot();
 console.info('[casca-b1] shim window.desk instalado (mínimo de boot)');
 
 /* ----- B.11 fatia 5: sonda de prova do lateral/passividade -----
@@ -5438,6 +5464,50 @@ async function sondarProvaBackupPar() {
   }
 }
 
+/* B.11 D23 capturas: sonda do popover do celular (par fiel×porte da Foto
+   do celular). Clica o botão REAL `#phone-photo` ao lado do Anexar; o
+   renderer byte-fiel abre `#phone-pop` e chama `phoneStart` no shim,
+   que sobe o servidor Rust e pinta o QR. Guarda dura: sem a matéria
+   sintética visível, aborta sem clicar. O popover fica aberto para o
+   script fotografar a janela; a URL lida do `#phone-address` é a que o
+   script abre no navegador (a página do telefone). Só roda com
+   SUMMA_NATIVO_LADO_PROVA=phonepop; em produção, nada. */
+async function sondarProvaPhonePop() {
+  registrarReal('sondaPhonePop', 'início');
+  try {
+    await esperarSonda(() => (document.body?.innerText || '').includes('Estudo (B.1)'), 30000);
+    const materiaVisivel = (document.body?.innerText || '').includes('Estudo (B.1)');
+    registrarReal('sondaPhonePop', `guarda sintetica visivel=${materiaVisivel ? 'sim' : 'NÃO'}`);
+    if (!materiaVisivel) return;
+    const botao = await esperarSonda(() => {
+      const el = /** @type {HTMLButtonElement|null} */ (document.querySelector('#phone-photo'));
+      return el && !el.hidden ? el : false;
+    }, 30000) ? /** @type {HTMLButtonElement|null} */ (document.querySelector('#phone-photo')) : null;
+    if (!botao) { registrarReal('sondaPhonePop', 'erro: #phone-photo não apareceu'); return; }
+    /* Assenta o boot antes do clique: o evento de boot
+       `desk-conversation-changed` fecha o popover
+       (`closePhonePop` → stop) se chegar logo após o clique — medido
+       nesta fatia (phoneStart waiting e phoneStop 58 ms depois). Um
+       humano clica com o app assentado; a sonda espera e, se o
+       popover fechar no boot, abre de novo (o botão é alternância). */
+    await new Promise((resolver) => setTimeout(resolver, 2500));
+    let qrOk = false;
+    for (let tentativa = 1; tentativa <= 3 && !qrOk; tentativa++) {
+      botao.click();
+      qrOk = await esperarSonda(() => document.querySelector('#phone-qr svg'), 8000);
+      if (!qrOk) {
+        const estadoTentativa = (document.querySelector('#phone-state')?.textContent || '').trim();
+        registrarReal('sondaPhonePop', `tentativa ${tentativa} sem QR estado=${JSON.stringify(estadoTentativa)}`);
+      }
+    }
+    const estado = (document.querySelector('#phone-state')?.textContent || '').trim();
+    const endereco = (document.querySelector('#phone-address')?.textContent || '').trim();
+    registrarReal('sondaPhonePop', `popover qr=${qrOk ? 'sim' : 'NÃO'} estado=${JSON.stringify(estado)} url=${endereco}`);
+  } catch (erroPop) {
+    registrarReal('sondaPhonePop', `erro: ${erroPop instanceof Error ? erroPop.message : String(erroPop)}`);
+  }
+}
+
 void (async () => {
   try {
     /* A env da sonda vale para o processo inteiro: na janela solta
@@ -5458,6 +5528,7 @@ void (async () => {
     }
     registrarReal('sondaDispatch', `modo=${JSON.stringify(modo)} respondeu=${respondeu}`);
     if (modo === 'exportpend') await sondarProvaExportPend();
+    else if (modo === 'phonepop') await sondarProvaPhonePop();
     else if (modo === 'fimpar') await sondarProvaFimPar();
     else if (modo === 'histpar') await sondarProvaHistPar();
     else if (modo === 'notaguard') await sondarProvaNotaPar(true);

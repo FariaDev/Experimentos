@@ -36,6 +36,7 @@ mod notificacao;
 mod promocao;
 mod promocao_diario;
 mod pending;
+mod phone;
 mod retomada;
 mod sobre;
 mod tutor;
@@ -1437,6 +1438,12 @@ pub fn run() {
             }
         })
         .setup(|app| {
+            use tauri::Manager as _;
+            // B.11 phone (DECISÃO D23): o host de celular publica os
+            // eventos `phone-event` na janela principal (o `send` da fiel).
+            app.manage(std::sync::Arc::new(phone::PhoneEstado::producao(
+                app.handle().clone(),
+            )));
             // B.9: geometria fiel do placeWindow + menu nativo inicial
             // (P2-4: já no idioma resolvido, sem flash PT; o shim
             // sincroniza mapa/rótulos no boot).
@@ -1516,6 +1523,9 @@ pub fn run() {
             config::casca_opencode_detectado,
             janela::casca_titulo,
             janela::casca_ggb_capturar_vista,
+            phone::casca_phone_start,
+            phone::casca_phone_stop,
+            phone::casca_phone_status,
             janela::casca_xopp_mtime,
             janela::casca_xopp_canonico,
             janela::casca_lado_prova,
@@ -1965,6 +1975,7 @@ mod test_costuras_inertes {
             "attachpar",
             "attachparimg",
             "backuppar",
+            "phonepop",
         ] {
             assert_eq!(lado_prova_de(Some(modo.to_string())), modo);
         }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NVUtDmBT8esCLRfX6J044RNHoIx3kQyjioKo04YSJEE=' 'wasm-unsafe-eval' 'sha256-NVUtDmBT8esCLRfX6J044RNHoIx3kQyjioKo04YSJEE=' 'sha256-NVUtDmBT8esCLRfX6J044RNHoIx3kQyjioKo04YSJEE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-suZ6senMI8kBm/XtluByHMfT8/sdjiC1kvKPU8rCD/U=' 'wasm-unsafe-eval' 'sha256-suZ6senMI8kBm/XtluByHMfT8/sdjiC1kvKPU8rCD/U=' 'sha256-suZ6senMI8kBm/XtluByHMfT8/sdjiC1kvKPU8rCD/U='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -4133,6 +4133,74 @@ function criarConfirmacaoDeLink({disparar, novoId = () => crypto.randomUUID()}) 
   }
 
   return {confirmar, responder, cancelarTudo, pendentes};
+}
+
+/* B.11 phone (DECISÃO D23 da R12-followup: NÃO arquivar — a Foto do celular
+   é função da 1.5.3 e o porte 1:1 precisa dela): os quatro métodos do
+   preload fiel (`desk/preload.cjs:554-555`) sobre os comandos
+   `casca_phone_*` do Rust (`src-tauri/src/phone.rs`, que sobe o servidor
+   HTTP real, serve a página do QR code e recebe as fotos).
+   `phoneStart({address})` valida o endereço como o preload fiel
+   (não-string vira vazio; texto acima de 64 caracteres rejeita com o
+   valor recebido e o formato esperado) e leva junto o idioma/tema/acento
+   correntes, que compõem o look da página. Os eventos `{status}` e
+   `{photo}` chegam pelo canal `phone-event` do Tauri, publicado só na
+   janela principal — como o `send` da fiel, que nunca mandava para a
+   solta. Por isso a lateral não comanda o host: start/stop nela rejeitam
+   com erro nomeado, e o stop de boot (o equivalente ao
+   `did-start-loading` fiel, que derrubava a recepção num reload) é
+   pulado nela. */
+
+/**
+ * @param {{invoke: (comando: string, args?: any) => Promise<any>, registrarReal: (metodo: string, detalhe: string) => void, ehLateral: () => boolean, lookAtual: () => {lang: string, tema: string, acento: string}}} deps
+ */
+function criarMetodosPhone({invoke, registrarReal, ehLateral, lookAtual}) {
+  const erroLateral = (/** @type {string} */ metodo) =>
+    new Error(`A janela lateral não comanda a Foto do celular: recebido ${metodo} na janela solta; esperado o popover da janela principal.`);
+
+  const phoneStart = async (/** @type {any} */ pedido) => {
+    const bruto = pedido?.address;
+    let address = '';
+    if (typeof bruto === 'string') {
+      if (bruto.length > 64) {
+        throw new Error(`Endereço do celular inválido: recebido ${JSON.stringify(bruto.slice(0, 80))} com ${bruto.length} caracteres; esperado texto de até 64 caracteres (o endereço da interface escolhida).`);
+      }
+      address = bruto;
+    }
+    if (ehLateral()) throw erroLateral('phoneStart({address})');
+    const {lang, tema, acento} = lookAtual();
+    const status = await invoke('casca_phone_start', {address, lang, tema, acento});
+    registrarReal('phoneStart', `${String(status?.state ?? 'sem state')} ${String(status?.url ?? '')}`);
+    return status;
+  };
+
+  const phoneStop = async () => {
+    if (ehLateral()) throw erroLateral('phoneStop()');
+    const status = await invoke('casca_phone_stop');
+    registrarReal('phoneStop', `${String(status?.state ?? 'sem state')}`);
+    return status;
+  };
+
+  const phoneStatus = async () => {
+    const status = await invoke('casca_phone_status');
+    registrarReal('phoneStatus', `${String(status?.state ?? 'sem state')}`);
+    return status;
+  };
+
+  /* O `did-start-loading` fiel (`desk/main.cjs:188`): carregar a casca de
+     novo derruba a recepção que seguia no ar (num reload o processo Rust
+     continua, então quem derruba é este stop de boot, silencioso). */
+  const pararNoBoot = () => {
+    if (ehLateral()) {
+      registrarReal('phoneBootStop', 'pulado na janela lateral');
+      return false;
+    }
+    invoke('casca_phone_stop')?.catch?.(() => {});
+    registrarReal('phoneBootStop', 'casca_phone_stop no boot');
+    return true;
+  };
+
+  return {phoneStart, phoneStop, phoneStatus, pararNoBoot};
 }
 
 /* Conferir (B.5): o host da captura de janela no shim — o lugar de
@@ -24135,6 +24203,8 @@ deskReal.onReviewProposalCancel = registrarOuvinteReal('onReviewProposalCancel')
    por `linkConfirmRespond` ao host acima. Sem `allowSender` como na fiel:
    no porte só a janela da Mesa responde, e id desconhecido é `stale`. */
 deskReal.onLinkConfirm = registrarOuvinteReal('onLinkConfirm');
+
+
 deskReal.linkConfirmRespond = async (/** @type {any} */ carga) => {
   const resposta = confirmacaoLink.responder(carga);
   registrarReal('linkConfirmRespond', `id=${String(carga?.id || '')} ok=${carga?.ok === true} -> ${resposta.ok === true ? 'respondido' : `stale (${String(carga?.id || '')})`}`);
@@ -24438,6 +24508,29 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' &
 }
 window.__deskChamadasBoot = chamadas;
 window.__deskOuvintesBoot = ouvintes;
+/* B.11 phone (DECISÃO D23): a Foto do celular é real — `phoneStart/
+   phoneStop/phoneStatus` chamam os comandos `casca_phone_*` do Rust (o
+   servidor HTTP de `src/phone.rs`) e o `phone-event` deles chega ao
+   `onPhoneEvent` do renderer. O look (idioma, tema, acento) é lido na
+   hora do start e compõe a página servida; e carregar a casca derruba a
+   recepção que seguia no ar (o `did-start-loading` fiel), menos na
+   lateral, que nunca toca o host. */
+const metodosPhone = criarMetodosPhone({
+  invoke,
+  registrarReal,
+  ehLateral: () => chamadoraEhLateral,
+  lookAtual: () => ({
+    lang: idioma,
+    tema: String(estadoEmMemoria.theme ?? 'auto'),
+    acento: String(estadoEmMemoria.accent ?? 'graphite'),
+  }),
+});
+deskReal.phoneStart = metodosPhone.phoneStart;
+deskReal.phoneStop = metodosPhone.phoneStop;
+deskReal.phoneStatus = metodosPhone.phoneStatus;
+deskReal.onPhoneEvent = registrarOuvinteReal('onPhoneEvent');
+escutarEventoTauri('phone-event', (carga) => dispararOuvintes('onPhoneEvent', carga));
+metodosPhone.pararNoBoot();
 console.info('[casca-b1] shim window.desk instalado (mínimo de boot)');
 
 /* ----- B.11 fatia 5: sonda de prova do lateral/passividade -----
@@ -25635,6 +25728,50 @@ async function sondarProvaBackupPar() {
   }
 }
 
+/* B.11 D23 capturas: sonda do popover do celular (par fiel×porte da Foto
+   do celular). Clica o botão REAL `#phone-photo` ao lado do Anexar; o
+   renderer byte-fiel abre `#phone-pop` e chama `phoneStart` no shim,
+   que sobe o servidor Rust e pinta o QR. Guarda dura: sem a matéria
+   sintética visível, aborta sem clicar. O popover fica aberto para o
+   script fotografar a janela; a URL lida do `#phone-address` é a que o
+   script abre no navegador (a página do telefone). Só roda com
+   SUMMA_NATIVO_LADO_PROVA=phonepop; em produção, nada. */
+async function sondarProvaPhonePop() {
+  registrarReal('sondaPhonePop', 'início');
+  try {
+    await esperarSonda(() => (document.body?.innerText || '').includes('Estudo (B.1)'), 30000);
+    const materiaVisivel = (document.body?.innerText || '').includes('Estudo (B.1)');
+    registrarReal('sondaPhonePop', `guarda sintetica visivel=${materiaVisivel ? 'sim' : 'NÃO'}`);
+    if (!materiaVisivel) return;
+    const botao = await esperarSonda(() => {
+      const el = /** @type {HTMLButtonElement|null} */ (document.querySelector('#phone-photo'));
+      return el && !el.hidden ? el : false;
+    }, 30000) ? /** @type {HTMLButtonElement|null} */ (document.querySelector('#phone-photo')) : null;
+    if (!botao) { registrarReal('sondaPhonePop', 'erro: #phone-photo não apareceu'); return; }
+    /* Assenta o boot antes do clique: o evento de boot
+       `desk-conversation-changed` fecha o popover
+       (`closePhonePop` → stop) se chegar logo após o clique — medido
+       nesta fatia (phoneStart waiting e phoneStop 58 ms depois). Um
+       humano clica com o app assentado; a sonda espera e, se o
+       popover fechar no boot, abre de novo (o botão é alternância). */
+    await new Promise((resolver) => setTimeout(resolver, 2500));
+    let qrOk = false;
+    for (let tentativa = 1; tentativa <= 3 && !qrOk; tentativa++) {
+      botao.click();
+      qrOk = await esperarSonda(() => document.querySelector('#phone-qr svg'), 8000);
+      if (!qrOk) {
+        const estadoTentativa = (document.querySelector('#phone-state')?.textContent || '').trim();
+        registrarReal('sondaPhonePop', `tentativa ${tentativa} sem QR estado=${JSON.stringify(estadoTentativa)}`);
+      }
+    }
+    const estado = (document.querySelector('#phone-state')?.textContent || '').trim();
+    const endereco = (document.querySelector('#phone-address')?.textContent || '').trim();
+    registrarReal('sondaPhonePop', `popover qr=${qrOk ? 'sim' : 'NÃO'} estado=${JSON.stringify(estado)} url=${endereco}`);
+  } catch (erroPop) {
+    registrarReal('sondaPhonePop', `erro: ${erroPop instanceof Error ? erroPop.message : String(erroPop)}`);
+  }
+}
+
 void (async () => {
   try {
     /* A env da sonda vale para o processo inteiro: na janela solta
@@ -25655,6 +25792,7 @@ void (async () => {
     }
     registrarReal('sondaDispatch', `modo=${JSON.stringify(modo)} respondeu=${respondeu}`);
     if (modo === 'exportpend') await sondarProvaExportPend();
+    else if (modo === 'phonepop') await sondarProvaPhonePop();
     else if (modo === 'fimpar') await sondarProvaFimPar();
     else if (modo === 'histpar') await sondarProvaHistPar();
     else if (modo === 'notaguard') await sondarProvaNotaPar(true);
