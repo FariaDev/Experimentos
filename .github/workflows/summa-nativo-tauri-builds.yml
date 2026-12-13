@@ -198,6 +198,15 @@ jobs:
         working-directory: summa-nativo/tauri
         run: ./scripts/verificar-macos.sh
 
+      # Prova de campo da captura do Conferir no Windows: o teste abre o
+      # Bloco de Notas, lista/captura a janela pelo caminho nativo e
+      # confere o PNG (assinatura, dimensões, pixels não todos pretos).
+      - name: Prova de captura do Conferir (Windows real)
+        if: runner.os == 'Windows'
+        working-directory: summa-nativo/tauri/src-tauri
+        shell: bash
+        run: cargo test captura_real_janela_do_sistema -- --nocapture
+
       - name: Build Windows (NSIS + MSI)
         if: runner.os == 'Windows'
         working-directory: summa-nativo/tauri

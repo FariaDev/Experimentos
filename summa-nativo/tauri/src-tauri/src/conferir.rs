@@ -525,6 +525,67 @@ mod nativo_win {
             .ok_or_else(|| textos.render.replace("{app}", &nome))?;
         Ok(png_codificar(&rgba, largura as u32, altura as u32))
     }
+
+    #[cfg(test)]
+    mod testes {
+        use super::*;
+        use std::process::Command;
+        use std::time::{Duration, Instant};
+
+        /// Prova de campo (roda no CI Windows): abre uma janela de
+        /// verdade (Bloco de Notas), lista pelo caminho nativo e captura
+        /// com PrintWindow — PNG com assinatura, dimensões do retângulo
+        /// e pixels que não são todos pretos. Sem isto, "captura no
+        /// Windows" seria só compilação (decisão do Duet, 09:25 BRT).
+        #[test]
+        fn captura_real_janela_do_sistema() {
+            let mut filho = Command::new("notepad.exe")
+                .spawn()
+                .expect("notepad.exe deve existir no runner Windows");
+            let pid = filho.id();
+            let limite = Instant::now() + Duration::from_secs(30);
+            let mut janela = None;
+            while Instant::now() < limite {
+                janela = enumerar()
+                    .unwrap_or_default()
+                    .into_iter()
+                    .find(|a| {
+                        a.pid == pid
+                            && !a.titulo.is_empty()
+                            && a.rect.right - a.rect.left > 50
+                            && a.rect.bottom - a.rect.top > 50
+                    });
+                if janela.is_some() {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(250));
+            }
+            let janela = janela.expect("janela do Bloco de Notas não apareceu em 30 s");
+            let textos = TextosConferir::do_idioma(Some("pt-BR"));
+            let lista = listar(&textos).expect("listar pelo caminho nativo não pode falhar");
+            assert!(
+                lista.windows.iter().any(|j| j.id == pid),
+                "o pid {pid} tinha de estar na lista nativa"
+            );
+            let (largura, altura) = (
+                (janela.rect.right - janela.rect.left) as u32,
+                (janela.rect.bottom - janela.rect.top) as u32,
+            );
+            let rgba = renderizar(janela.hwnd, largura as i32, altura as i32)
+                .expect("PrintWindow tinha de renderizar a janela");
+            assert!(
+                rgba.chunks_exact(4).any(|p| p[0] != 0 || p[1] != 0 || p[2] != 0),
+                "pixels renderizados não podem ser todos pretos"
+            );
+            let png = capturar(pid, textos).expect("capturar pelo pid tinha de devolver PNG");
+            assert_eq!(&png[0..8], b"\x89PNG\r\n\x1a\n");
+            let ihdr_largura = u32::from_be_bytes(png[16..20].try_into().unwrap());
+            let ihdr_altura = u32::from_be_bytes(png[20..24].try_into().unwrap());
+            assert_eq!((ihdr_largura, ihdr_altura), (largura, altura));
+            let _ = filho.kill();
+            let _ = filho.wait();
+        }
+    }
 }
 
 /// Estado do atalho global ⌘⇧C (`desk/conferir-global-shortcut.cjs`):
