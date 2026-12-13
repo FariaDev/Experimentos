@@ -37,6 +37,7 @@ mod promocao_diario;
 mod pending;
 mod retomada;
 mod tutor;
+mod vista;
 
 use serde::Serialize;
 use std::io::Write;

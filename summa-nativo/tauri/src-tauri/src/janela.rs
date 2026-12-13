@@ -644,9 +644,12 @@ pub fn casca_titulo(app: AppHandle, janela: tauri::Window, titulo: String) -> Re
 
 /// Rasteriza o recorte CSS da janela principal como PNG (data URL):
 /// o `capturePage` da vista do applet no host fiel, que entregava a
-/// página inteira do quadro GeoGebra (painel Álgebra incluído). No
-/// macOS usa o ScreenCaptureKit do Conferir (a própria janela, sem
-/// moldura nem cursor); fora dele, erro nomeado — o chamador cai no
+/// página inteira do quadro GeoGebra (painel Álgebra incluído) sem
+/// permissão nenhuma. Primeiro o snapshot da própria webview
+/// (`vista.rs`: takeSnapshot/CapturePreview/WebKitGTK, sem WindowServer
+/// nem pedido de Gravação de Tela); se ele falhar, a reserva
+/// ScreenCaptureKit do Conferir — só com a permissão já concedida,
+/// nunca pedindo — e, por fim, erro nomeado para o chamador cair no
 /// canvas do applet. Retângulo inválido é recusado com o recebido e
 /// o esperado.
 #[tauri::command]
@@ -657,11 +660,18 @@ pub async fn casca_ggb_capturar_vista(
     width: f64,
     height: f64,
     viewport_height: f64,
+    viewport_width: f64,
 ) -> Result<String, String> {
     let (x, y, width, height) = retangulo_da_vista_valido(x, y, width, height)?;
     if !viewport_height.is_finite() || viewport_height <= 0.0 {
         return Err(format!(
             "casca_ggb_capturar_vista: recebido viewportHeight={viewport_height}; esperado número finito maior que zero (window.innerHeight do renderer)."
+        ));
+    }
+    if !viewport_width.is_finite() || viewport_width <= 0.0 {
+        return Err(format!(
+            "casca_ggb_capturar_vista: recebido viewportWidth={viewport_width}; esperado número finito maior que zero (window.innerWidth do renderer). \
+             A largura deriva o zoom do snapshot sem o inset da barra de título transparente."
         ));
     }
     let janela = janela_principal(&app)?;
@@ -687,14 +697,86 @@ pub async fn casca_ggb_capturar_vista(
     // medida na prova, são 32 pt; as geometrias do Tauri e do AppKit
     // não enxergam o inset (moldura, conteúdo e webview iguais).
     let recorte = (x, y, width, height);
-    eprintln!("[ggb-vista] rect-css={x:.0},{y:.0} {width:.0}x{height:.0} viewport={viewport_height:.0} outer={} inner={} escala={escala:.2}", tamanho.height, conteudo.height);
-    let bytes = tauri::async_runtime::spawn_blocking(move || {
-        capturar_recorte_da_vista(escala, largura_logica, altura_logica, viewport_height, recorte)
-    })
+    let conteudo_logico = (
+        conteudo.width as f64 / escala,
+        conteudo.height as f64 / escala,
+    );
+    eprintln!("[ggb-vista] rect-css={x:.0},{y:.0} {width:.0}x{height:.0} viewport={viewport_height:.0}x{viewport_width:.0} outer={} inner={} escala={escala:.2}", tamanho.height, conteudo.height);
+    // GGB-03: primeiro o snapshot da própria webview, sem permissão
+    // (o `capturePage` fiel); a reserva ScreenCaptureKit só entra com
+    // a permissão já concedida e nunca pede a do sistema.
+    let bytes = match crate::vista::capturar_snapshot_vista(
+        &janela,
+        recorte,
+        viewport_width,
+        conteudo_logico,
+    )
     .await
-    .map_err(|erro| format!("casca_ggb_capturar_vista: a tarefa de captura falhou: {erro}"))??;
+    {
+        Ok(bytes) => bytes,
+        Err(erro_snapshot) => {
+            eprintln!("[ggb-vista] snapshot falhou: {erro_snapshot}");
+            capturar_via_sck_se_autorizado(
+                escala,
+                largura_logica,
+                altura_logica,
+                viewport_height,
+                recorte,
+            )
+            .await
+            .map_err(|erro_sck| {
+                format!(
+                    "casca_ggb_capturar_vista: snapshot falhou ({erro_snapshot}); \
+                     reserva ScreenCaptureKit: {erro_sck}"
+                )
+            })?
+        }
+    };
     crate::conferir::validar_png(&bytes, "casca_ggb_capturar_vista: a captura não virou PNG válido")?;
     Ok(format!("data:image/png;base64,{}", crate::base64_codificar(&bytes)))
+}
+
+/// A reserva ScreenCaptureKit do shot (GGB-03): no macOS, só com a
+/// permissão já concedida (sem pedir — o `capturePage` fiel não pedia
+/// e o snapshot é o caminho normal); fora dele, erro nomeado para o
+/// chamador cair no canvas do applet.
+async fn capturar_via_sck_se_autorizado(
+    escala: f64,
+    largura_logica: f64,
+    altura_logica: f64,
+    viewport_height: f64,
+    recorte: (f64, f64, f64, f64),
+) -> Result<Vec<u8>, String> {
+    #[cfg(target_os = "macos")]
+    {
+        if !crate::conferir::mundo::permissao_ja_concedida() {
+            return Err(
+                "sem permissão de Gravação de Tela já concedida; esperado o snapshot \
+                 da webview ou o canvas do applet."
+                    .to_string(),
+            );
+        }
+        tauri::async_runtime::spawn_blocking(move || {
+            capturar_recorte_da_vista(
+                escala,
+                largura_logica,
+                altura_logica,
+                viewport_height,
+                recorte,
+            )
+        })
+        .await
+        .map_err(|erro| {
+            format!("casca_ggb_capturar_vista: a tarefa de captura falhou: {erro}")
+        })?
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (escala, largura_logica, altura_logica, viewport_height, recorte);
+        Err("reserva ScreenCaptureKit só existe no macOS; esperado o snapshot da \
+             webview ou o canvas do applet."
+            .to_string())
+    }
 }
 
 /// O retângulo CSS da vista (x/y/width/height) como o chamador mandou,
@@ -740,7 +822,7 @@ fn capturar_recorte_da_vista(
     _altura_viewport_logica: f64,
     _recorte: (f64, f64, f64, f64),
 ) -> Result<Vec<u8>, String> {
-    Err("casca_ggb_capturar_vista: captura da vista inteira só implementada no macOS; esperado o canvas do applet como reserva.".to_string())
+    Err("casca_ggb_capturar_vista: a reserva ScreenCaptureKit só existe no macOS; esperado o snapshot da webview ou o canvas do applet.".to_string())
 }
 
 /// Valida a escala pedida (uma das cinco da acessibilidade).

@@ -192,7 +192,7 @@ async fn capturar_com_janela(
             let bloco = block2::RcBlock::new(
                 move |imagem: *mut objc2_app_kit::NSImage,
                       erro: *mut objc2_foundation::NSError| {
-                    let _ = tx_foto.send(imagem_para_png_bytes(imagem, erro));
+                    let _ = tx_foto.send(imagem_para_png_bytes(imagem, erro, "casca_mesa_imprimir"));
                 },
             );
             unsafe {
@@ -214,11 +214,13 @@ async fn capturar_com_janela(
     Ok(crate::base64_codificar(&bytes))
 }
 
-/// Converte a imagem do snapshot (e o erro, quando há) em bytes de PNG.
+/// Converte a imagem do snapshot (e o erro, quando há) em bytes de PNG;
+/// `rotulo` nomeia o chamador nos erros (impressão ou vista do GeoGebra).
 #[cfg(target_os = "macos")]
-fn imagem_para_png_bytes(
+pub(crate) fn imagem_para_png_bytes(
     imagem: *mut objc2_app_kit::NSImage,
     erro: *mut objc2_foundation::NSError,
+    rotulo: &str,
 ) -> Result<Vec<u8>, String> {
     use objc2::rc::Retained;
     use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep};
@@ -227,35 +229,33 @@ fn imagem_para_png_bytes(
     if !erro.is_null() {
         let erro_ref: &objc2_foundation::NSError = unsafe { &*erro };
         return Err(format!(
-            "casca_mesa_imprimir: o snapshot falhou ({}).",
+            "{rotulo}: o snapshot falhou ({}).",
             erro_ref.localizedDescription()
         ));
     }
     if imagem.is_null() {
-        return Err(
-            "casca_mesa_imprimir: o snapshot voltou sem imagem nem erro.".to_string(),
-        );
+        return Err(format!(
+            "{rotulo}: o snapshot voltou sem imagem nem erro."
+        ));
     }
     // O bloco recebe a imagem com posse ambígua; retenho a minha cópia.
     let retida: Retained<objc2_app_kit::NSImage> = unsafe {
         let ponteiro: *mut objc2_app_kit::NSImage = objc2::msg_send![imagem, retain];
         Retained::from_raw(ponteiro)
     }
-    .ok_or_else(|| {
-        "casca_mesa_imprimir: o snapshot devolveu imagem nula ao reter.".to_string()
-    })?;
+    .ok_or_else(|| format!("{rotulo}: o snapshot devolveu imagem nula ao reter."))?;
     let tiff = retida.TIFFRepresentation().ok_or_else(|| {
-        "casca_mesa_imprimir: o snapshot não virou TIFF para conversão.".to_string()
+        format!("{rotulo}: o snapshot não virou TIFF para conversão.")
     })?;
     let rep = NSBitmapImageRep::imageRepWithData(&tiff).ok_or_else(|| {
-        "casca_mesa_imprimir: o TIFF do snapshot não abriu como bitmap.".to_string()
+        format!("{rotulo}: o TIFF do snapshot não abriu como bitmap.")
     })?;
     let propriedades =
         NSDictionary::<objc2_app_kit::NSBitmapImageRepPropertyKey, objc2::runtime::AnyObject>::new();
     let dados = unsafe {
         rep.representationUsingType_properties(NSBitmapImageFileType::PNG, &propriedades)
     }
-    .ok_or_else(|| "casca_mesa_imprimir: o snapshot não virou PNG.".to_string())?;
+    .ok_or_else(|| format!("{rotulo}: o snapshot não virou PNG."))?;
     let tamanho = dados.length();
     let ponteiro: *const u8 = unsafe { objc2::msg_send![&*dados, bytes] };
     Ok(unsafe { std::slice::from_raw_parts(ponteiro, tamanho) }.to_vec())
