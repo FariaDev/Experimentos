@@ -186,6 +186,7 @@ test('R3: backupRun cria pelo Rust, poda, grava status e versiona no git; falha 
 test('R3: verify passa o id ao Rust e activeCourse resolve pela lista, com fallback Livre', async () => {
   const verificado = await backup.metodos.backupVerify('snap-20260101');
   assert.equal(verificado.okay, true);
+  assert.equal(verificado.ok, true, 'o painel lê result.ok (contrato fiel); sem o mapeamento, íntegra virava "Versão com problema:" vazia');
   assert.equal(verificado.snapshotId, 'snap-20260101');
   assert.ok(chamadas.some(([c, a]) => c === 'casca_copia_conferir' && a.versaoId === 'snap-20260101'));
   const ativo = await backup.metodos.backupActiveCourse();
