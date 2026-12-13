@@ -199,7 +199,7 @@ test('BIB-P1-3: soltar PDF na mesa Livre importa, foca no painel pedido e devolv
     /Leitor inválido\./,
   );
   const solto = await desk.openDroppedPDF({name: 'Aula Solta.pdf', caminhoTauri: '/origem/Aula Solta.pdf'}, 1);
-  assert.match(solto.path, /\/free\/[^/]+\/materials\/Aula Solta\.pdf$/, 'a cópia gerenciada, não o original');
+  assert.match(solto.path, /[\\/]free[\\/][^\\/]+[\\/]materials[\\/]Aula Solta\.pdf$/, 'a cópia gerenciada, não o original');
   assert.equal(solto.name, 'Aula Solta.pdf');
   assert.ok(solto.data, 'o ramo Livre devolve o initialData, como o host fiel');
   assert.equal(solto.data.workspace.materials.length, 1, 'o solto entrou nos materiais da sessão');

@@ -3229,3 +3229,10 @@ presente e verde); bundle assinado exit 0; test:janela
 test:atualizador 3/3 PASS. Nenhuma caixa tocada. Contagem
 mecânica: 45 [x] / 9 [~] / 0 [ ]. CI deste push no commit
 seguinte.
+- CI `49069209667`: linux/macos success (`ALL PROOFS
+  CHECK` 1×/job); windows falhou 1 teste — `casca-b11-
+  biblioteca-restante` BIB-P1-3: a regex da asserção exigia
+  `/` e o fake monta o caminho com `path.join`, que no
+  Windows devolve `\`. Corrigido só o teste (regex aceita
+  `[\\/]`; prova: antiga `false`/nova `true` num caminho
+  Windows, BIB 6/6 local). Biblioteca ainda não FECHADO.
