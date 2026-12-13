@@ -649,7 +649,7 @@ resto 58).
 
 ## Livros, estudo e revisão (parte resto/estudo)
 
-- [~] Aba Livros: estante, leitura, índice de exercícios/figuras
+- [x] Aba Livros: estante, leitura, índice de exercícios/figuras
   (B.7; livro sintético no isolado, pares
   `tauri/capturas/*-b7-livros-*` recapturados na F3 em 2200×1400 —
   bounds 1100×700 dos dois lados — nos dois temas). **Baixado de
@@ -663,6 +663,14 @@ resto 58).
   campo e o último dígito some. Dono: orquestradora; correção
   sem tocar o CSS da 1.5.3 (override de padding/letter-spacing
   só no shim) — diagnóstico e plano no ESTADO de 13/12.
+  **Correção e volta a [x] (13/12, DECISÃO DO DUET run 82):**
+  override `padding-left:4px; letter-spacing:-0.25px` só no shim
+  do porte (CSS da 1.5.3 intocado) + par B.7 recapturado nos dois
+  temas (`par-livros-{claro,escuro}.png`): a string inteira
+  `1706.03762` visível dos dois lados nos dois temas, mesma
+  caixa e nenhum outro deslocamento no painel — tinta 188,0 CSS
+  na fiel × 180,5 CSS no porte, margens 3,5/3,5 × 3,0/6,5 CSS
+  (`RESULTADO-B11-LIVROS-ARXIV.md`).
 - [x] Plano de estudo, revisões agendadas (B.7; par do Plano
   recapturado na F3 em 2200×1400 nos dois temas, fundo Caderno
   igual dos dois lados).
