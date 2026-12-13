@@ -3312,3 +3312,8 @@ chaves de teste, pubkey atualizada em
 0.1.0/0.1.1 refeitos e preservados; atualizador 3/3 PASS.
 Contagem mecânica: 45 [x] / 9 [~] / 0 [ ]. CI deste push
 no commit seguinte.
+- CI `49074794836` (head `56957b0`): success ×3 (macos
+  `150956202591`, linux `150956202727`, windows
+  `150956202741`), `ALL PROOFS CHECK` conferido 1× por job
+  no log. GeoGebra pixels FECHADO (merge `cd126aa` + pubkey
+  de teste regenerada `56957b0`).
