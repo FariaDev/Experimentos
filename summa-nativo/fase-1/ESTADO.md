@@ -3260,3 +3260,22 @@ deste push no commit seguinte.
   `150945595456`, macos `150945595639`, linux
   `150945595693`), `ALL PROOFS CHECK` conferido 1× por job
   no log. Nº36 FECHADO (merge `c44e629`).
+MARCO: merge D23 `379125e` (pré-merge 2 `1bd572a` sobre
+`aeff152`) — conflitos de união resolvidos à mão e conferidos
+nos dois sentidos: `janela.rs`/`lib.rs` com `phonepop` ao fim
+da allowlist mantendo `minipend`/`quadropend`/`backuppar`;
+`gerar-shim-casca.mjs` com `menu-alt-shim` + `phone-shim`
+(array e regex superconjuntos); regexes de 6 testes com
+`( | "phonepop")?` opcional ao fim, preservando os grupos da
+base; `casca.html` por `--ours` + regeneração idempotente
+CSP `TyaI0Ypf…`; `shim-boot.mjs` guarda `sondarProvaPhonePop`
+e `sondarProvaBackupPar`. Suíte local completa verde: npm
+test 677/677, fidelidade 673, check 281, parity ok, proof
+ALL PROOFS CHECK, tear 200/200; cargo real exit 0 (268
+passed, 1 ignored); bundle assinado exit 0; test:janela
+10/10 COMPLETA sobre snapshot da `.app` no HD externo, MD5
+`f7912ca…` conferido antes/depois inalterado;
+test:atualizador 3/3 PASS. Nenhuma caixa tocada. Contagem
+mecânica: 45 [x] / 9 [~] / 0 [ ]. CI deste push no commit
+seguinte. Disco interno 26.266.612 KiB, quase no piso de
+26.214.400 KiB: nenhum subagente lançado.
