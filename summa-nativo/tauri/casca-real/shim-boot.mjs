@@ -6119,6 +6119,9 @@ function instalarBotoesCaption() {
     caixa.appendChild(botao);
   }
   document.body.appendChild(caixa);
+  new MutationObserver(() => {
+    if (caixa.inert) caixa.inert = false;
+  }).observe(caixa, {attributeFilter: ['inert']});
   aplicarOverlayCaption(null);
   return true;
 }

@@ -76,7 +76,82 @@ de linha para verificar o mesmo corte de espaços. A suíte local
 O [CI Linux da base](https://github.com/FariaDev/Experimentos/actions/runs/49159587567/job/151225075482)
 passou, mas não executa `cargo test`.
 
-## Windows — pendente
+## Windows — prova de campo
+
+Windows Server 2022 Standard x64 (10.0.20348.5622), WebView2
+159.0.4402.55, monitor único de 1600×1200 (área útil 1600×1160),
+96 DPI (100%). Build MSVC com `npm run tauri build -- --no-bundle`.
+Todos os lançamentos usaram perfis isolados e dados sintéticos.
+
+Nos quatro lançamentos com curso, o HWND principal publicou
+`Summa — Curso sintético B9` e, depois de um clique em **Livre**,
+`Summa — Livre`. O par `virgem` no claro também publicou
+`Summa — Livre` ao abrir o assistente, sem trocar de aba nem criar
+curso; esse cenário não foi fotografado.
+
+Antes da correção, no porte `virgem`, clicar em fechar não encerrava
+o app e os três controles estavam ausentes da árvore de acessibilidade
+do Windows. Ao abrir o assistente, o renderer marca os filhos da Mesa
+como `inert`, incluindo o overlay que o shim acrescentou ao corpo.
+O shim agora remove `inert` somente do overlay. Depois do rebuild,
+os três nomes reapareceram na árvore de acessibilidade e o clique em
+fechar encerrou o assistente com código 0, mantendo o título
+`Summa — Livre` até o fechamento.
+
+Em cada tema e versão, um clique em ≡ abriu o popup, Esc o dispensou
+e um arrasto com deslocamento de ponteiro de 105×90 px moveu a janela.
+O botão minimizar marcou `IsIconic=true` no HWND original; o clique
+no ícone da barra de tarefas trouxe a janela de volta. Maximizar
+marcou `IsZoomed=true`, com área cliente de 1600×1160; restaurar
+marcou `IsZoomed=false` e devolveu posição e tamanho pós-arrasto.
+Fechar pela faixa terminou os quatro processos com código 0.
+
+| Tema e versão | Canto Win32 antes → depois | Canto cliente antes → depois |
+| --- | --- | --- |
+| Claro, fiel | (72,80) → (156,152) | (80,80) → (164,152) |
+| Escuro, fiel | (72,80) → (156,152) | (80,80) → (164,152) |
+| Claro, porte | (80,80) → (185,170) | (88,80) → (193,170) |
+| Escuro, porte | (80,80) → (185,170) | (88,80) → (193,170) |
+
+`GetWindowRect` inclui as margens invisíveis de redimensionamento
+(1116×708 px); os oito [PNGs](capturas-prova-barra-janela/) usam a
+área cliente de 1100×700 px, no mesmo recorte antes e depois de abrir
+o menu. Todos foram inspecionados visualmente. Ambos mostram um só ≡
+e três controles sem uma faixa de título separada. A faixa tem fundo
+`#ffffff` no claro e `#161616` no escuro; o porte registrou símbolos
+`#161616` / `#f4f4f4` e altura de 43 px. O popup é claro nos dois
+temas, com cantos arredondados e mais espaçamento na fiel, retangular
+e mais compacto no porte. Os botões nativos do Electron e os botões
+HTML do porte não são idênticos.
+
+| Par | Fiel (bytes) | Porte (bytes) |
+| --- | ---: | ---: |
+| Claro, barra | 26 948 | 23 522 |
+| Claro, menu | 33 118 | 25 213 |
+| Escuro, barra | 26 965 | 23 654 |
+| Escuro, menu | 31 790 | 25 209 |
+
+**Limites:** a fiel retornou `spawn EFTYPE` ao tentar executar o fake
+OpenCode `.mjs` diretamente. O porte executou o fake via Node e mostrou
+um contador no Caderno e o nome do curso abreviado na faixa; o
+título nativo não foi truncado. As capturas comprovam os
+gestos, não paridade pixel a pixel da tela. Não foram testados outros
+DPIs, restauração entre monitores, tutor real, Ambitus ou atualizador.
+O log do porte já registrava que a ponte Ambitus não subiu porque
+`/dev/urandom` não está disponível no Windows.
+
+**Suítes locais:** Node 685 aprovados (5 ignorados), incluindo a
+regressão do overlay durante o assistente, fidelidade 673
+arquivos, sintaxe 285 arquivos, três verificadores de paridade, Tear
+200/200 e `ALL PROOFS CHECK` (77 módulos, 75 artefatos). Em Rust,
+`cargo test --release` na árvore de código inalterada (`d01c6f0`)
+teve 256 aprovados, 13 falhas e 2 ignorados; os cinco testes de
+`barra_titulo` passaram. As falhas foram em outros módulos, incluindo
+dependências de `/dev/urandom`, caminhos POSIX e a fixture de socket
+HTTP (`WouldBlock`). Os harnesses de janela e atualização que exigem
+Swift/`.app` não foram rodados neste Windows.
+
+### Reprodução no Windows
 
 Executar em um desktop Windows interativo (MSVC e WebView2 instalados),
 de preferência a 100% de escala. No PowerShell, a partir da raiz de
@@ -147,8 +222,10 @@ $hwnd = (Get-Process -Id $summaPid).MainWindowHandle
 Estado-Barra
 ```
 
-Atualize `$summaPid` e `$hwnd` a cada lançamento; não repita o
-`Add-Type` na mesma sessão.
+Atualize `$summaPid` e `$hwnd` a cada lançamento, mas mantenha o
+HWND original durante a minimização: no porte, `MainWindowHandle`
+pode passar a apontar para uma janela auxiliar sem título. Não
+repita o `Add-Type` na mesma sessão.
 
 1. Antes de qualquer foto, exija `Curso sintético B9` no título nativo
    desse PID. Com a moldura do SO ausente, capture apenas a janela.

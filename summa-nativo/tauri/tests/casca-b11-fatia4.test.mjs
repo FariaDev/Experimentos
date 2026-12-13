@@ -56,6 +56,53 @@ test('B9#3: os gestos nativos da faixa são permitidos só na janela principal W
   assert.equal(acl.remote, undefined);
 });
 
+test('B9#3: o assistente desativa a Mesa, mas o botão de fechar continua acessível', () => {
+  const shim = readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
+  const setup = readFileSync(new URL('../casca-real/src/setup/first-run.mjs', import.meta.url), 'utf8');
+  const instalar = shim.match(/function instalarBotoesCaption\(\) \{[\s\S]*?\n\}/)?.[0];
+  const bench = setup.match(/function bench\(on\)\{[\s\S]*?\n\}/)?.[0];
+  assert.ok(instalar && bench);
+  const mesa = {id: 'mesa', inert: false};
+  const chamadas = [];
+  const notificacoes = [];
+  const filhos = [mesa, {id: 'setup', inert: false}];
+  const doc = {
+    body: {children: filhos, appendChild: el => filhos.push(el)},
+    querySelector: () => null,
+    createElement: () => ({
+      inert: false, style: {}, children: [],
+      appendChild(el) { this.children.push(el); },
+      setAttribute() {},
+      addEventListener(_, ouvinte) { this.clicar = ouvinte; },
+    }),
+  };
+  const acoplar = new Function('document', 'notificacoes', 'invoke', `
+    class MutationObserver {
+      constructor(callback) { this.callback = callback; }
+      observe(target, options) { notificacoes.push({target, options, callback: this.callback}); }
+    }
+    const rotulosBarraPropria = () => ({});
+    const aplicarOverlayCaption = () => {};
+    let benched = [];
+    ${instalar}
+    ${bench}
+    return {instalarBotoesCaption, bench};
+  `);
+  const {instalarBotoesCaption, bench: benchFiel} = acoplar(doc, notificacoes, async (...args) => {
+    chamadas.push(args);
+  });
+  assert.equal(instalarBotoesCaption(), true);
+  const caption = filhos.at(-1);
+  benchFiel(true);
+  for (const {target, options, callback} of notificacoes) {
+    if (target === caption && options.attributeFilter.includes('inert')) callback();
+  }
+  assert.equal(mesa.inert, true);
+  assert.equal(caption.inert, false);
+  caption.children.at(-1).clicar();
+  assert.deepEqual(chamadas, [['casca_janela_controle', {acao: 'fechar'}]]);
+});
+
 test('palpite de barra: Mac é system, Windows e Linux são overlay', () => {
   assert.equal(palpiteModoBarra('MacIntel'), 'system');
   assert.equal(palpiteModoBarra('MacPPC'), 'system');
