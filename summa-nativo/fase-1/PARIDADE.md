@@ -96,6 +96,12 @@ resto 58).
   Repreparo 2 sobre `d6a2642` (`tauri/RESULTADO-B11-MENUS-P2-REPREP2.md`):
   mesmos P2 transplantados, suíte verde na árvore mesclada; nenhuma
   caixa mudou por esta nota.
+  N36 (menu Alt, `tauri/RESULTADO-B11-N36-ALT.md`): no Windows/Linux a
+  barra do menu agora nasce escondida e alterna com Alt, como o
+  `autoHideMenuBar` da 1.5.3 (decisão pura + `hide_menu`/`show_menu` no
+  Rust, `keydown` do shim); o par de GUI Win/Linux **não** foi fotografado
+  — o comportamento visual segue `[~]` com dono verificação final
+  Win/Linux (GUI), sem mudar a caixa deste item.
 - [~] Geometria de janela do SO (B.9): posição/tamanho/restauração
   fiéis provados no macOS (semeado = aberto); decisão fina de
   monitor (interno/externo, sonda `CGDisplayIsBuiltin`) e overlay

@@ -73,6 +73,9 @@ import {achatarPngSobreBrancoAmb} from './ambitus-png.mjs';
    produtor real (atualizador-componentes-shim.mjs + comandos casca_* de
    sobre.rs) — antes, o stub mudo `async () => ({})` deixou o painel vazio. */
 import {criarComponentesAtualizador} from './atualizador-componentes-shim.mjs';
+/* B.11 N36: o Alt que alterna a barra do menu fora do macOS (o shim só
+   escuta o keydown; quem decide/aplica é o Rust, casca_menu_alternar). */
+import {instalarMenuAlt} from './menu-alt-shim.mjs';
 
 const parametros = new URLSearchParams(location.search);
 /* R5 (idioma virgem): sem idioma salvo, a fiel resolve do locale do sistema
@@ -4111,6 +4114,9 @@ escutarEventoTauri('casca-pdf-soltado', (carga) => { void tratarPdfSoltado(carga
 /* Menu nativo inicial já sincronizado no boot (o Rust instalou o padrão;
    aqui entram mapa vazio, rótulos do idioma e a flag da config). */
 void sincronizarMenuNativo();
+/* B.11 N36: Alt alterna a barra do menu no Windows/Linux (a decisão e o
+   hide/show moram no Rust; aqui só o keydown sem repetição). */
+instalarMenuAlt({invocar: invoke, alvo: window, registrarReal, registrarChamada});
 /* B.10: com `SUMMA_NATIVO_CASCA_ROLAR=1`, o harness dirige o scroll real
    do leitor a partir daqui (o destino B.2 nº 7, lado testes). */
 void dirigirRolagemCasca();
