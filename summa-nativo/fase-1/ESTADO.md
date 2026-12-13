@@ -3116,3 +3116,16 @@ CI deste push no commit seguinte.
   `150916006975`, macos `150916007197`, windows
   `150916007203`), `ALL PROOFS CHECK` conferido 1× por
   job no log. R3 FECHADO (merge `cd8e851`).
+MARCO: merge Docs `cb26de7` (pré-merge 3 `f194876` sobre
+`8dbc1fa`; merge limpo, só 4 `.md` novos byte-idênticos ao tip
+`c489c62` — RESULTADO do pré-merge, RESULTADO do repreparo 2 e
+as duas revisões; `casca.html` intocado, gerador idempotente
+CSP `NVUtDmBT…`; `ESTADO.md`/`PARIDADE.md` sem toque) — npm
+test 658/658, fidelidade 673, check 269, parity ok (3
+verificadores), proof ALL PROOFS CHECK, tear 200/200; cargo
+real exit 0 (251 passed, 1 ignored); bundle assinado exit 0
+(`.app` + `.dmg`); test:janela 10/10 COMPLETA sobre snapshot
+da `.app`, MD5 `4964baba…` conferido antes/depois inalterado;
+test:atualizador 3/3 PASS. Nenhuma caixa tocada. Contagem
+mecânica: 45 [x] / 9 [~] / 0 [ ]. CI deste push no commit
+seguinte.
