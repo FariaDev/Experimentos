@@ -429,6 +429,10 @@ mod nativo_win {
 
     /// Renderiza o HWND com PrintWindow e devolve os pixels RGBA.
     fn renderizar(hwnd: HWND, largura: i32, altura: i32) -> Option<Vec<u8>> {
+        renderizar_com(hwnd, largura, altura, 2)
+    }
+
+    fn renderizar_com(hwnd: HWND, largura: i32, altura: i32, flags: u32) -> Option<Vec<u8>> {
         let (w, h) = (largura as usize, altura as usize);
         unsafe {
             let dc = CreateCompatibleDC(None);
@@ -450,7 +454,7 @@ mod nativo_win {
             );
             /* PW_RENDERFULLCONTENT (2): desenha o conteúdo inteiro da
                janela, não só a parte visível — o mesmo flag do script. */
-            let imprimiu = PrintWindow(hwnd, dc, PRINT_WINDOW_FLAGS(2)).as_bool();
+            let imprimiu = PrintWindow(hwnd, dc, PRINT_WINDOW_FLAGS(flags)).as_bool();
             #[cfg(test)]
             eprintln!(
                 "renderizar diag: printwindow={imprimiu} erro={:?}",
@@ -682,12 +686,29 @@ mod nativo_win {
             /* A janela pode ser enumerada antes da primeira pintura:
                sonda até o vermelho aparecer. */
             let mut rgba = None;
+            let mut flag1_ok = false;
             let limite_render = Instant::now() + Duration::from_secs(15);
             while Instant::now() < limite_render {
                 if let Some(pixels) = renderizar(janela.hwnd, largura as i32, altura as i32) {
                     if pixels.chunks_exact(4).any(|p| p[0] > 150 && p[1] < 80 && p[2] < 80) {
                         rgba = Some(pixels);
                         break;
+                    }
+                }
+                /* Sonda do caminho clássico (PW_CLIENTONLY=1): o
+                   PW_RENDERFULLCONTENT do runner devolve true sem
+                   desenhar nem enviar WM_PRINT (medido); se a flag 1
+                   pintar, o log desta corrida mostra. */
+                if !flag1_ok {
+                    if let Some(pixels) =
+                        renderizar_com(janela.hwnd, largura as i32, altura as i32, 1)
+                    {
+                        flag1_ok = pixels
+                            .chunks_exact(4)
+                            .any(|p| p[0] > 150 && p[1] < 80 && p[2] < 80);
+                        if flag1_ok {
+                            eprintln!("captura_real diag: flag1 (PW_CLIENTONLY) pintou o vermelho");
+                        }
                     }
                 }
                 std::thread::sleep(Duration::from_millis(300));
