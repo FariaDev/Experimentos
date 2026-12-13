@@ -3925,17 +3925,18 @@ também no assistente após a correção de `inert`. B9#2 (segundo
 monitor) segue pendente com Lucas; Wayland não foi testado.
 [Resultados e limites](../tauri/RESULTADO-barra-janela.md).
 
-CI ×3 da revisão de código `8a8bbf2`:
-[run 49166437348](https://github.com/FariaDev/Experimentos/actions/runs/49166437348),
-com Devin Review verde. Saída da etapa Provas Bend em cada job:
+CI ×3 da revisão de código `a4d531f`:
+[run 49170367974](https://github.com/FariaDev/Experimentos/actions/runs/49170367974),
+com Devin Review verde. Somente o job macOS foi reexecutado (tentativa 2).
+Saída da etapa Provas Bend dos jobs que passaram:
 
-- [Linux](https://github.com/FariaDev/Experimentos/actions/runs/49166437348/job/151246967512): `2026-12-13T21:32:10.2619191Z ALL PROOFS CHECK`
-- [Windows](https://github.com/FariaDev/Experimentos/actions/runs/49166437348/job/151246967484): `2026-12-13T21:32:04.4090620Z ALL PROOFS CHECK`
-- [macOS](https://github.com/FariaDev/Experimentos/actions/runs/49166437348/job/151246967260): `2026-12-13T21:32:08.7493120Z ALL PROOFS CHECK`
+- [Linux](https://github.com/FariaDev/Experimentos/actions/runs/49170367974/job/151259513972): `2026-12-13T22:09:09.7859982Z ALL PROOFS CHECK`
+- [Windows](https://github.com/FariaDev/Experimentos/actions/runs/49170367974/job/151259513752): `2026-12-13T22:09:07.6110358Z ALL PROOFS CHECK`
+- [macOS](https://github.com/FariaDev/Experimentos/actions/runs/49170367974/job/151261876566): `2026-12-13T22:15:39.2723080Z ALL PROOFS CHECK`
 
-§4 no Linux: Node 690 passaram/1 pulado, fidelidade 673,
-sintaxe 285, paridade 3, `ALL PROOFS CHECK`, Tear 200/200,
-Rust 273 passaram/2 ignorados. `test:janela` e
+§4 no Linux: Node 692 passaram/1 pulado, fidelidade 673,
+sintaxe 287, paridade 3, `ALL PROOFS CHECK`, Tear 200/200,
+Rust 274 passaram/2 ignorados. `test:janela` e
 `test:atualizador` pararam no preflight por artefatos macOS
 ausentes. No Windows, o Rust de `d01c6f0` já tinha 13 falhas
 fora da fatia; o CI Windows não roda `cargo test`.
@@ -3954,3 +3955,17 @@ fora da fatia; o CI Windows não roda `cargo test`.
   CI run 49167739871 success ×3 no head `fa30daa`
   (windows 151251099676, linux 151251099959, macos
   151251099961), ALL PROOFS CHECK 1×/job.
+- MARCO Livros FECHADO (13/12): merge `3a3cbd3` (override
+  `9f11bea` + prova visual `ad2a58f`; `casca.html` regenerado
+  pelo gerador no conflito, idempotente) + PARIDADE `79eb9c4`.
+  Placeholder do arXiv com a string inteira dos dois lados nos
+  dois temas (tinta 188,0 CSS fiel × 180,5 CSS porte, mesma
+  caixa, nenhum outro deslocamento no painel) — Livros volta a
+  `[x]` pela DECISÃO DO DUET (run 82); números em
+  `RESULTADO-B11-LIVROS-ARXIV.md`. Suíte do merge: npm 688/688,
+  fidelidade 673, check 286, parity 3, proof ok, tear 200/200,
+  cargo 275 passed/1 ignored, build assinado, test:janela
+  10/10 (MD5 igual), test:atualizador 3/3; paridade
+  45 [x] / 10 [~] / 0 [ ]. CI run 49170195123 success ×3 no
+  head `79eb9c4` (windows 151258948494, macos 151258948841,
+  linux 151258948904), ALL PROOFS CHECK 1×/job.
