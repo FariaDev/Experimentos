@@ -3236,3 +3236,8 @@ seguinte.
   Windows devolve `\`. Corrigido só o teste (regex aceita
   `[\\/]`; prova: antiga `false`/nova `true` num caminho
   Windows, BIB 6/6 local). Biblioteca ainda não FECHADO.
+- CI `49069855734` (head `92786e3`, fix da regex): success
+  ×3 (windows `150940636612`, macos `150940636848`, linux
+  `150940636850`), `ALL PROOFS CHECK` conferido 1× por job
+  no log. Biblioteca FECHADO (merge `3035bd3` + fix
+  `92786e3`).
