@@ -3910,3 +3910,8 @@ no commit seguinte.
   summa-nativo-tauri 67.992 no destino). HD livre segue com
   300.184.244 KiB; a cópia é recriável e pode sair da pasta
   `recuperado-2026-12-13` quando o piso voltar.
+- MARCO disco (13/12): Lucas rodou o tmutil. df medido:
+  28.500.112 KiB livres (≥ piso 24.414.063 KiB e ≥ 27 GiB
+  por 188.216 KiB). O tmutil liberou 5.362.892 KiB sobre os
+  23.137.220 KiB do MARCO anterior. Fila destravada:
+  F5 → Livros → par 1100, uma fatia por merge.
