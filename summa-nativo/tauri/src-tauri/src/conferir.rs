@@ -571,11 +571,23 @@ mod nativo_win {
                 (janela.rect.right - janela.rect.left) as u32,
                 (janela.rect.bottom - janela.rect.top) as u32,
             );
-            let rgba = renderizar(janela.hwnd, largura as i32, altura as i32)
-                .expect("PrintWindow tinha de renderizar a janela");
-            assert!(
-                rgba.chunks_exact(4).any(|p| p[0] != 0 || p[1] != 0 || p[2] != 0),
-                "pixels renderizados não podem ser todos pretos"
+            /* A janela pode aparecer antes da primeira pintura (bitmap
+               preto na 1ª leitura no runner): sonda até pintar. */
+            let mut rgba = None;
+            let limite_render = Instant::now() + Duration::from_secs(15);
+            while Instant::now() < limite_render {
+                if let Some(pixels) = renderizar(janela.hwnd, largura as i32, altura as i32) {
+                    if pixels.chunks_exact(4).any(|p| p[0] != 0 || p[1] != 0 || p[2] != 0) {
+                        rgba = Some(pixels);
+                        break;
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(300));
+            }
+            let rgba = rgba.expect("PrintWindow tinha de renderizar pixels não pretos em 15 s");
+            eprintln!(
+                "captura_real: retangulo={largura}x{altura} amostra_rgba={:?}",
+                &rgba[0..16.min(rgba.len())]
             );
             let png = capturar(pid, textos).expect("capturar pelo pid tinha de devolver PNG");
             assert_eq!(&png[0..8], b"\x89PNG\r\n\x1a\n");
