@@ -2547,3 +2547,127 @@ da árvore mesclada e a contagem mecânica:
   para fechar o RESULTADO), Capturas-porte, Capturas-pendentes
   e Biblioteca reprep2. D23 capturas (herdado) produzindo os
   PNGs do porte em `t3-6a5f00c1`.
+- Capturas-editor reprep2 fechou em `099bfec` (npm 592, fidelidade
+  673, check 253; cargo pendente declarado para a suíte do merge —
+  o cargo da fatia morreu com a sessão sem saída, a trava seguiu
+  com a Biblioteca). Capturas-pendentes reprep2 fechou em
+  `00243c1` (transplante `392c4fc` sobre `d6a2642`, stat idêntico
+  à prep `e20515e`; npm 592/673/253; cargo pendente declarado, sem
+  toque em Rust). Conflito do `exportpend` PRESERVADO, não resolvido:
+  o bloco inline da prep em `shim-boot.mjs:4550` é sombreado pelo
+  despachante da mainline (`exportpend → sondarProvaExportPend()`,
+  `:4927`) e segue inalcançável; colisão dos dois `quadropend`
+  (esta fatia × Capturas-porte) fica para a união no merge. O
+  incidente de isolamento da prep (leitura do userData real,
+  exportado e fotos apagados, `desk.json`/`study-stats.json` reais
+  reescritos sem restauração) será divulgado no MARCO do merge
+  desta fatia; restauração segue decisão do Lucas via Duet.
+- Merge GGB-04 em curso na worktree da fase-1: merge commit
+  `4ea8828`; parte npm verde (test 592/592, fidelidade 673, check
+  251, parity 3 ok, proof ALL PROOFS CHECK, tear 200/200); cargo
+  enfileirado pela trava com saída em `/tmp/ggb04-merge-cargo.log`;
+  faltam bundle, `test:janela`, `test:atualizador`, push e CI.
+- Lançada como subagente (delegate_task, nunca thread de topo) a
+  reprep2 do Nº36 sobre `d6a2642` (prep `59b0230`), worktree
+  `/Volumes/Hd 1tb/summa-slices/n36-reprep2`, df interno
+  26.465.092 KiB livres antes do lançamento (acima do piso).
+  Docs reprep2 já existia (`4bdb5c8`, só documentos) — nada a
+  lançar ali. Agentes no Mac: orquestradora, antiga em espera,
+  D23 (herdado), Capturas-porte, Biblioteca e Nº36 = 6.
+- Biblioteca reprep2 fechou em `c27ba7f` sobre `d6a2642` (só a
+  vencedora `c40aa35`; npm 598/598, fidelidade 673, check 252;
+  cargo REAL pela trava exit 0 — 191 passed, 1 ignored, com
+  `chat_library_simbolica_recusa`; BIB-1..4 seguem para julgamento
+  no merge). Conflito só no `casca.html` gerado, regenerado.
+- Lançadas como subagentes (delegate_task, worktrees no HD, df
+  26.423.280 KiB antes): Editor P2 reprep2 (transplante de
+  `bc0cdb6`/`62fd0b1`/`20c14f6` sobre `d6a2642`; merge só depois
+  da P1, 2 DECISÃOs herdadas para julgamento) e R3 reprep2
+  (transplante de `1670fab`/`885aa86`/`72f85e6` + incorporação dos
+  20 PNGs recapturados da worktree da recaptura, só leitura lá).
+  Agentes no Mac: 7 (orquestradora, antiga, D23 herdado,
+  Capturas-porte fechando, Nº36, Editor P2, R3).
+- Capturas-porte reprep2 fechou em `b0ef815` sobre `d6a2642`
+  (9 commits transplantados + `ac544c6` só-testes; npm 592/592,
+  fidelidade 673, check 252; cargo pendente declarado — tentativa
+  única pela trava sem adquirir em >5 min, wrapper morto). Blobs
+  dos 10 PNGs + 6 logs idênticos à prep `b0994b1`. Limites: o
+  `exportpend` inline da fatia segue inalcançável (sonda da
+  mainline responde); quadro provado só pelo fallback da sonda.
+  Todas as repreps da fila estão lançadas ou prontas para merge;
+  restam em execução D23 (herdado), Nº36, Editor P2 e R3.
+- R3 reprep2 fechou em `8f59fc7` sobre `d6a2642`: transplante de
+  `1670fab`/`885aa86`/`72f85e6` + 20 PNGs recapturados incorporados
+  (contagem conferida) + ajuste próprio `76ef134` no followpar
+  exigido pela base nova. npm 595/595, fidelidade 673, check 254.
+  União em `shim-boot.mjs` (backuppar + fimpar/notapar/histpar),
+  `janela.rs`/`lib.rs` (backuppar ao fim da allowlist) — toca Rust,
+  cargo fica para a suíte do merge. Nenhuma caixa alterada.
+- Nº36 reprep2 fechou em `90141ae` sobre `d6a2642` (transplante
+  `85b4258` de `59b0230` + RESULTADO commitado; npm 598/598,
+  fidelidade 673, check 253, teste N36 6/6; cargo pendente
+  declarado). Conflito só no `casca.html` (CSP), regenerado.
+  Seguem em execução: Editor P2 reprep2 e o D23 herdado.
+- A antiga encerrou o run final (ordinal 148, 23:54:39Z): MARCO
+  das capturas D23 entregue por ela — par fiel×porte nos dois
+  temas em 2382×1526, QR legível, página do telefone aberta nos
+  dois lados; commits `6508a8e` e `f5cfa94`, npm test 569/569,
+  fidelidade 673; limites: loopback, sem celular físico, rótulo
+  da sessão difere; sem virar caixa; "nenhum merge foi iniciado
+  aqui após a passagem". Thread dela completed, não arquivada,
+  nada rodando lá. Lançada a reprep2 do D23 como subagente
+  (transplante de `c361f3c`/`6508a8e`/`f5cfa94` sobre `d6a2642`,
+  worktree no HD, df 26.336.812 KiB antes).
+- Editor P2 reprep2 fechou em `d257290` sobre `d6a2642`
+  (`bc0cdb6→35bdba5`, `62fd0b1→97d8af7`, `20c14f6→859f8bf`;
+  npm 603/603, fidelidade 673, check 252; cargo pendente
+  declarado). Conflitos só no `casca.html` gerado, regenerado.
+  Merge continua só depois do Editor P1, com as 2 DECISÃOs
+  herdadas para julgamento. Todas as repreps da fila prontas;
+  em execução só o D23 reprep2.
+- Merge GGB-04 (`4ea8828`): npm verde (592/592, fidelidade 673,
+  check 251, parity ok, proof ALL PROOFS CHECK, tear 200/200),
+  cargo REAL exit 0 (202 passed, 1 ignored), bundle assinado
+  exit 0 (`.app`+`.dmg`; o 1º bundle travou em deadlock meu —
+  wrapper externo + trava interna do script na linha 81 —
+  encerrada só a minha sessão e relançado sem wrapper),
+  `test:atualizador` exit 0. `test:janela` 8/10 em TRÊS corridas
+  (a 3ª sobre snapshot MD5-conferido `2b01483d…`, inalterado):
+  `casca-livre`/`casca-curso` com mesa uniforme (media 22,
+  desvio 0). Fotos inspecionadas: casca pintada mas em tema
+  escuro e mesa vazia — os casos fotografam ~1,3 s após a linha
+  de boot, sem esperar a pintura da mesa. Diff do merge NÃO toca
+  `casca.html`/shim-boot (só `ggb.html`, `ggb_consentimento.rs`,
+  `ggb_pack.rs`, `lib.rs`), o que favorece flake de timing sob
+  a compilação pesada do cargo do D23 reprep2 (mesma assinatura
+  do precedente do followup, que fechou 10/10 na repetição).
+  Discriminação pendente: repetir a janela sem compilação
+  concorrente; se repetir 8/10, investigar como regressão.
+- D23 reprep2 fechou em `6b680eb` sobre `d6a2642` (prep
+  `c361f3c` + capturas `6508a8e`/`f5cfa94`; npm 599/599,
+  fidelidade 673, check 255; cargo REAL 204 passed, 0 failed,
+  1 ignored — 14/14 do `phone`). União `sondarProvaPhonePop`
+  no shim-boot e `phonepop` ao fim da allowlist; PARIDADE com
+  nota datada sem virar caixa. Todas as repreps da fila prontas
+  para merge; nenhum subagente em execução neste momento.
+- Janela do GGB-04: sonda manual `/tmp/probe-casca.mjs` (mesma
+  semente/env do caso, binário snapshot) PASSA na foto precoce
+  (mesa 255/desvio 7, barra 252) sob a compilação do D23; e os
+  dois casos passam 2/2 isolados pelo harness via
+  `SUMMA_TESTE_SO=casca-livre,casca-curso` (mesa 254/desvio
+  10-12, barra 252/246). A falha 8/10 só ocorre na sequência
+  completa (4 corridas) — interferência entre casos do harness,
+  não regressão do binário nem do merge. Corrida completa final
+  em curso sobre o snapshot.
+MARCO: merge GGB-04 `4ea8828` — npm test 592/592, fidelidade
+673, check 251, parity ok (3 verificadores), proof ALL PROOFS
+CHECK, tear 200/200; cargo real exit 0 (202 passed, 1 ignored);
+bundle assinado exit 0 (.app + .dmg, notarização pulada sem
+APPLE_ID/APPLE_PASSWORD/APPLE_TEAM_ID); test:janela 10/10 sobre
+snapshot MD5 `2b01483d…` conferido antes/depois (a sequência
+completa deu 8/10 em 4 corridas por interferência entre casos
+do harness — fotos casca em tema escuro/janela de outro caso;
+casca-livre+casca-curso verdes 2/2 isolados via SUMMA_TESTE_SO
+e pela sonda manual; applet carrega igual nos dois modos,
+ggbPronto=true); test:atualizador exit 0. Contagem mecânica:
+45 [x] / 9 [~] / 0 [ ]. CI deste push no commit seguinte.
