@@ -2870,3 +2870,17 @@ deste push no commit seguinte.
   união sem caixa alterada; `4d73e12` fora da base, entra na
   árvore na união do merge). Com ele, TODAS as fatias da fila
   têm pré-merge npm verde pronto; nenhum subagente em execução.
+MARCO: merge isolamento do harness `e82f214` (fatia `344d6f9`
+limpa, `ort`) — npm test 592/592, fidelidade 673, check 251,
+parity ok (3 verificadores), proof ALL PROOFS CHECK, tear
+200/200; cargo real exit 0 (208 passed, 1 ignored); bundle
+assinado exit 0 (`.app` + `.dmg`, notarização pulada sem
+APPLE_ID/APPLE_PASSWORD/APPLE_TEAM_ID); test:janela 10/10
+COMPLETA sobre snapshot MD5 `398091b8bfd218c3fb772685d53e77b9`
+conferido antes/depois inalterado (casca-livre media 255/
+desvio 7; casca-curso media 254/desvio 12) — a correção do
+harness segura a sequência sem `SUMMA_TESTE_SO`; o flake [~]
+janela-interferencia-entre-casos segue registrado com dono
+até acumular corridas seguidas. test:atualizador exit 0 (3/3
+PASS). Contagem mecânica: 45 [x] / 9 [~] / 0 [ ]. CI deste
+push no commit seguinte.
