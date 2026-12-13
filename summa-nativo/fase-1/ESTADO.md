@@ -3211,3 +3211,21 @@ seguinte.
   `150934170754`, macos `150934170929`, windows
   `150934171013`), `ALL PROOFS CHECK` conferido 1× por
   job no log. Capturas-pendentes FECHADO (merge `13c2f8a`).
+MARCO: merge Biblioteca `3035bd3` (pré-merge 2 `86bb00f` sobre
+`4a361b2`; só a vencedora `c27ba7f`, nunca a perdedora
+`27e330b`) — conflito único em `casca.html` resolvido por
+`--ours` + regeneração idempotente CSP `pjL7mhjL…`;
+`estudo.rs` auto-mesclado com os dois bloqueios de symlink
+`chat-library.json` e os seus testes, diff sem remoções
+contra a base; `PARIDADE.md`/`shim-boot.mjs` auto-mesclados
+como união, zero linhas removidas; BIB-1..4 só registrados,
+sem julgamento desta orquestradora. Suíte local completa
+verde: npm test 664/664, fidelidade 673, check 275, parity
+ok, proof ALL PROOFS CHECK, tear 200/200; cargo real exit 0
+(252 passed, 1 ignored; `chat_library_simbolica_recusa`
+presente e verde); bundle assinado exit 0; test:janela
+10/10 COMPLETA sobre snapshot da `.app` no HD externo, MD5
+`84658c0…` conferido antes/depois inalterado;
+test:atualizador 3/3 PASS. Nenhuma caixa tocada. Contagem
+mecânica: 45 [x] / 9 [~] / 0 [ ]. CI deste push no commit
+seguinte.
