@@ -40,6 +40,10 @@ globalThis.__TAURI_INTERNALS__ = {
       case 'ler_xopp': return GZ_CADERNO.toString('base64');
       case 'casca_caderno_exportar': return 'UE5HLUZPEFRVUkE=';
       case 'casca_pdf_resolver': return null;
+      /* D23 real: o fake devolve os snapshots fiéis desligado/erro do host. */
+      case 'casca_phone_start': return {state: 'error', count: 0, seen: false, url: '', address: '', candidates: [], qr: null};
+      case 'casca_phone_stop':
+      case 'casca_phone_status': return {state: 'off', count: 0, seen: false, url: '', address: '', candidates: [], qr: null};
       default: return undefined;
     }
   },
@@ -120,12 +124,14 @@ test('readNotebookPage: página real do caderno autorizado devolve {image}', asy
 });
 
 test('phone: start/stop/status devolvem o snapshot fiel desligado/erro, logados', async () => {
+  /* Rebase D23: o stub virou o host real da Foto do celular
+     (`phone-shim.mjs` sobre `casca_phone_*`) — snapshot fiel, log REAL. */
   const base = {count: 0, seen: false, url: '', address: '', candidates: [], qr: null};
   assert.deepEqual(await desk.phoneStart({}), {...base, state: 'error'});
   assert.deepEqual(await desk.phoneStop(), {...base, state: 'off'});
   assert.deepEqual(await desk.phoneStatus(), {...base, state: 'off'});
-  assert.ok(logTem('STUB desk.phoneStart'));
-  assert.ok(logTem('STUB desk.phoneStop'));
+  assert.ok(logTem('REAL desk.phoneStart'));
+  assert.ok(logTem('REAL desk.phoneStop'));
 });
 
 test('openXournal: abre o alvo resolvido via comando Rust; falha vira launchFailed fiel', async () => {
@@ -175,8 +181,9 @@ test('quadroOpenFromCourse (R9 real): id inválido rejeita no texto fiel; peça 
 
 test('ouvintes sem produtor: registrar loga STUB nomeado em cada canal (nunca silêncio)', () => {
   /* `onLinkConfirm` saiu da lista no rebase: é REAL desde a R7 (dispara no
-     clique do applet), não mais um ouvinte sem produtor. */
-  for (const canal of ['onPhoneEvent', 'onAmbitusPage', 'onAmbitusPageThumb', 'onTutorMaterial']) {
+     clique do applet), não mais um ouvinte sem produtor. `onPhoneEvent`
+     saiu no rebase D23: é REAL (canal `phone-event` do host do celular). */
+  for (const canal of ['onAmbitusPage', 'onAmbitusPageThumb', 'onTutorMaterial']) {
     const antes = globalThis.window.__deskChamadasBoot.length;
     const cancelar = desk[canal](() => {});
     const novas = globalThis.window.__deskChamadasBoot.slice(antes).join('\n');
