@@ -108,6 +108,8 @@ export function criarMetodosConfig(deps) {
     return promessaConfigCarregada;
   }
 
+  const configSemMaterias = () => configGuardada?.courses.length === 0;
+
   async function carregarConfigUmaVez() {
     if (carregada) return modo;
     carregada = true;
@@ -204,7 +206,7 @@ export function criarMetodosConfig(deps) {
     const visiveis = cursosVisiveisConfig(cfg);
     const estado = {...estadoBase};
     const ativoSalvo = typeof estado.activeCourseId === 'string' ? estado.activeCourseId : '';
-    const ehLivre = ativoSalvo === ID_LIVRE_METODOS || cfg.courses.length === 0;
+    const ehLivre = ativoSalvo === ID_LIVRE_METODOS || configSemMaterias();
     const cursoAtivo = ehLivre
       ? null
       : (cfg.courses.find((/** @type {any} */ curso) => curso.id === ativoSalvo) || visiveis[0] || cfg.courses[0] || null);
@@ -607,5 +609,5 @@ export function criarMetodosConfig(deps) {
   /* A guardada sync (null antes da carga ou no legado): o espelho do
      `live.config` fiel que o menu nativo lê (`desk-menu.cjs:78`). */
   const configGuardadaAtual = () => configGuardada;
-  return {metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual};
+  return {metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias};
 }

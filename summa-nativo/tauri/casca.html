@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-WR693VJ1qXYayzcQ35NFsyWDnNEo2+tqLP0Zh5YTRYc=' 'wasm-unsafe-eval' 'sha256-WR693VJ1qXYayzcQ35NFsyWDnNEo2+tqLP0Zh5YTRYc=' 'sha256-WR693VJ1qXYayzcQ35NFsyWDnNEo2+tqLP0Zh5YTRYc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q9gnPWd2mVohIqif1UHZK047tybV6+X0GI0p702+N8c=' 'wasm-unsafe-eval' 'sha256-q9gnPWd2mVohIqif1UHZK047tybV6+X0GI0p702+N8c=' 'sha256-q9gnPWd2mVohIqif1UHZK047tybV6+X0GI0p702+N8c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -5529,6 +5529,8 @@ function criarMetodosConfig(deps) {
     return promessaConfigCarregada;
   }
 
+  const configSemMaterias = () => configGuardada?.courses.length === 0;
+
   async function carregarConfigUmaVez() {
     if (carregada) return modo;
     carregada = true;
@@ -5625,7 +5627,7 @@ function criarMetodosConfig(deps) {
     const visiveis = cursosVisiveisConfig(cfg);
     const estado = {...estadoBase};
     const ativoSalvo = typeof estado.activeCourseId === 'string' ? estado.activeCourseId : '';
-    const ehLivre = ativoSalvo === ID_LIVRE_METODOS || cfg.courses.length === 0;
+    const ehLivre = ativoSalvo === ID_LIVRE_METODOS || configSemMaterias();
     const cursoAtivo = ehLivre
       ? null
       : (cfg.courses.find((/** @type {any} */ curso) => curso.id === ativoSalvo) || visiveis[0] || cfg.courses[0] || null);
@@ -6028,7 +6030,7 @@ function criarMetodosConfig(deps) {
   /* A guardada sync (null antes da carga ou no legado): o espelho do
      `live.config` fiel que o menu nativo lê (`desk-menu.cjs:78`). */
   const configGuardadaAtual = () => configGuardada;
-  return {metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual};
+  return {metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias};
 }
 
 /* Provedores e chave do Zen (B.6): o lugar de `desk/opencode-host.cjs`
@@ -23616,9 +23618,8 @@ const deskReal = {
          sonda `bootPdfSplit` prova a semente de produção (plano §6). */
       Object.assign(estadoEmMemoria, normalizarLayoutCarregado(estadoEmMemoria));
       estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
-      /* B.11 fatia 19: a loja livre restaura do `free` salvo e, se a mesa
-         salva (ou a costura `SUMMA_NATIVO_CASCA_LIVRE=1` de prova) é a
-         Livre, a sessão garantida hidrata o estado antes dos dados. */
+      /* A Livre precisa de sessão antes de entregar os dados, inclusive
+         quando não há matérias e o assistente cobre a Mesa. */
       livreSessoes.restaurar(estadoEmMemoria.free || {});
       /* B.11 D3: diários de promoção abertos de um crash anterior são
          recuperados antes dos dados (o `recover` fiel) — restaurar ou
@@ -23629,7 +23630,8 @@ const deskReal = {
       } catch (erroRecuperacao) {
         registrarChamada('livre.recuperarPromocoes', `falha ao recuperar diários: ${erroRecuperacao}`);
       }
-      if (configCasca?.livre === true || estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE) {
+      await metodosConfig.carregarConfig();
+      if (configCasca?.livre === true || estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE || metodosConfig.configSemMaterias()) {
         const registroBootLivre = await livreSessoes.garantirAtivo();
         await aplicarHidratacaoLivre(registroBootLivre);
         registrarReal('livre.boot', `${registroBootLivre.id} ${registroBootLivre.nativePath}`);
@@ -24176,7 +24178,7 @@ const deskReal = {
       {path: resultado.path, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, minimized: false},
       ...abertos.slice(1),
     ];
-    return {path: resultado.path, name: resultado.name};
+    return dadosMesaCorrente();
   },
   freeRename: async (/** @type {any} */ titulo) => {
     await livreSessoes.renomear(titulo);

@@ -36,9 +36,10 @@ um único botão ≡.
 O resíduo da F4 era da **primeira abertura**, não da troca para
 Livre. Em perfil isolado sem matéria (`virgem`, 1200×700), a
 fiel publicou `Summa — Livre`, e o porte, `Summa` antes da
-correção. O payload de configuração sem matérias agora informa
-o workspace Livre — como o boot da fiel — sem criar sessão
-durante o assistente.
+correção. Sem matérias, o porte agora inicia e hidrata uma sessão
+Livre por trás do assistente, como a fiel. Assim, **Estudar sem
+matéria → Abrir PDF** pode importar o arquivo e devolver a Mesa
+atualizada sem trocar de aba.
 
 Nos quatro lançamentos com curso, o SO mostrou
 `Summa — Curso sintético B9` e, após clique em **Livre**,

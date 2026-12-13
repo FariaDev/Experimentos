@@ -3288,9 +3288,8 @@ const deskReal = {
          sonda `bootPdfSplit` prova a semente de produção (plano §6). */
       Object.assign(estadoEmMemoria, normalizarLayoutCarregado(estadoEmMemoria));
       estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
-      /* B.11 fatia 19: a loja livre restaura do `free` salvo e, se a mesa
-         salva (ou a costura `SUMMA_NATIVO_CASCA_LIVRE=1` de prova) é a
-         Livre, a sessão garantida hidrata o estado antes dos dados. */
+      /* A Livre precisa de sessão antes de entregar os dados, inclusive
+         quando não há matérias e o assistente cobre a Mesa. */
       livreSessoes.restaurar(estadoEmMemoria.free || {});
       /* B.11 D3: diários de promoção abertos de um crash anterior são
          recuperados antes dos dados (o `recover` fiel) — restaurar ou
@@ -3301,7 +3300,8 @@ const deskReal = {
       } catch (erroRecuperacao) {
         registrarChamada('livre.recuperarPromocoes', `falha ao recuperar diários: ${erroRecuperacao}`);
       }
-      if (configCasca?.livre === true || estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE) {
+      await metodosConfig.carregarConfig();
+      if (configCasca?.livre === true || estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE || metodosConfig.configSemMaterias()) {
         const registroBootLivre = await livreSessoes.garantirAtivo();
         await aplicarHidratacaoLivre(registroBootLivre);
         registrarReal('livre.boot', `${registroBootLivre.id} ${registroBootLivre.nativePath}`);
@@ -3848,7 +3848,7 @@ const deskReal = {
       {path: resultado.path, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, minimized: false},
       ...abertos.slice(1),
     ];
-    return {path: resultado.path, name: resultado.name};
+    return dadosMesaCorrente();
   },
   freeRename: async (/** @type {any} */ titulo) => {
     await livreSessoes.renomear(titulo);

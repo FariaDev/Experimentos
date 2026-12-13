@@ -170,3 +170,36 @@ test('shim: overlay inválido propaga a recusa do Rust sem pintar', async () => 
     /cor inválida/,
   );
 });
+
+test('B9#3: boot sem matérias entrega uma sessão Livre que permite abrir PDF sem trocar de aba', async () => {
+  const chamadas = [];
+  const origem = '/sintetico/origem.pdf';
+  const importado = '/sintetico/livre/origem.pdf';
+  const pdf = Buffer.from('%PDF-1.4\n% prova sintética');
+  globalThis.window = globalThis;
+  globalThis.location = new URL('http://tauri.localhost/?lang=pt-BR');
+  globalThis.__TAURI_INTERNALS__ = {
+    invoke: async (comando, args) => {
+      chamadas.push([comando, args]);
+      if (comando === 'casca_config') return {dir: '/sintetico', virgem: true, estadoJson: null};
+      if (comando === 'casca_config_ler') return {existe: false, config: null, vault_existe: false};
+      if (comando === 'casca_escolher') return {caminho: origem};
+      if (comando === 'ler_pdf' && args.caminho === origem) return pdf.toString('base64');
+      if (comando === 'casca_free_material_gravar') return {path: importado, bytes: pdf.length};
+      return undefined;
+    },
+  };
+  await import('../casca-real/shim-boot.mjs?b9primeiraLivre');
+  const desk = globalThis.window.desk;
+  const inicial = await desk.init();
+  assert.equal(inicial.needsSetup, true);
+  assert.equal(inicial.course, 'Livre');
+  assert.equal(inicial.courseId, 'mesa-free');
+  assert.match(inicial.session, /^free-session:/);
+  assert.equal(inicial.state.courseId, inicial.courseId);
+  const aberto = await desk.freeOpenPdf();
+  assert.ok(chamadas.some(([comando, args]) => comando === 'casca_escolher' && args.tipo === 'pdf'));
+  assert.equal(aberto.session, inicial.session);
+  assert.equal(aberto.workspace.materials[0].path, importado);
+  assert.equal(aberto.state.pdfs[0].path, importado);
+});
