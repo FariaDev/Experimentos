@@ -626,7 +626,7 @@ mod test_sobre {
     #[test]
     fn rodar_versao_com_prazo_le_a_saida_aparada() {
         assert_eq!(
-            rodar_versao_com_prazo("/bin/echo", &["--version"], 3000, 4096),
+            rodar_versao_com_prazo("/usr/bin/printf", &[" %s \n", "--version"], 3000, 4096),
             "--version"
         );
     }

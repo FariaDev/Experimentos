@@ -42,14 +42,14 @@ resto 58).
   do assistente nos dois temas — `setup-par-virgem.png` e
   `setup-par-virgem-escuro.png` (+ individuais
   `setup-{153,tauri}-virgem-{claro,escuro}.png`); as fotos antigas
-  saíram do repo (ficam no histórico). Resíduo: o título da janela do
-  porte ("Summa") × fiel ("Summa — Livre") segue no item de título
-  [~] logo abaixo.
-- [~] Título e barra de janela do SO: título "Summa — <matéria>"
-  sincronizado na B.6 (provado nas capturas dos dois temas); geometria
-  fiel fechada na B.9 no macOS; a barra escura própria da 1.5.3 segue
-  diferença da parte final fora do Mac (DECISÃO B.9 nº 3), com a
-  barra do sistema do Tauri por enquanto.
+  saíram do repo (ficam no histórico). O resíduo do título inicial
+  ("Summa" × "Summa — Livre") foi resolvido na prova de barra abaixo.
+- [x] Título e barra de janela do SO: título "Summa — <matéria>"
+  sincronizado na B.6; "Summa — Livre" confirmado ao abrir o
+  assistente e ao trocar para Livre. Overlay Win/Linux (B9#3)
+  exercitado nos dois temas, com menu, arrasto e controles reais.
+  Evidências e diferenças de aparência em
+  [RESULTADO-barra-janela.md](../tauri/RESULTADO-barra-janela.md).
 - [x] Novidades por versão (B.9): modal real dos dois lados, claro e
   escuro (`releaseNotesSeen` sem semente forjada no shim).
 - [x] Menu nativo do SO e atalhos (B.9): menu completo com accelerators
@@ -1573,13 +1573,13 @@ são trabalho da B.11:
   (`fichas=[(Some(true), true, 48, 29)]`); sem segundo monitor
   neste Mac — dono: **verificação final (Lucas/máquina)**
   (DECISÃO B.11 nº 17).
-- B9#3 overlay de barra Win/Linux como na 1.5.3 — **[~]** (fatia
-  4): sem decorações + legenda do shim (`barra_titulo.rs` +
-  comandos `casca_barra_*`), decisão/validação em teste (Rust +
-  npm); nenhum GUI Win/Linux aqui e os caminhos
-  `#[cfg(not(macos))]` não compilam neste Mac — o build do CI no
-  push prova a compilação, não o GUI (DECISÃO B.11 nº 19). Dono:
-  **verificação final (Lucas/máquina)** — não fecha só com CI.
+- B9#3 overlay de barra Win/Linux — **[x]**: sem decorações +
+  legenda do shim (DECISÃO B.11 nº 19). Prova em Windows Server 2022
+  e Linux KWin/X11: pares 1100×700 nos dois temas, menu, arrasto,
+  minimizar, maximizar, restaurar e fechar. A aparência dos botões
+  e do popup não é idêntica à da 1.5.3; Wayland não foi provado.
+  [Prova e limites](../tauri/RESULTADO-barra-janela.md).
+  Restauração com dois monitores segue no B9#2, com Lucas.
 - B9#5 `notify` fora do macOS e clique-para-focar com banner
   fotografado — **[~]** (fatia 4): banner macOS fotografado nos
   dois temas por sondagem curta

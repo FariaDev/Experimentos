@@ -251,11 +251,19 @@ function registrarGravacaoOk() {
   }
 }
 
+function gravarEstadoDaMesa() {
+  const estado = estadoEmMemoria;
+  const livre = estado.free;
+  const copiaAtiva = estado.courseId === ID_LIVRE && livre?.sessions?.[livre.activeId]?.ggbBase64;
+  const salvo = copiaAtiva && copiaAtiva === estado.ggbBase64 ? {...estado, ggbBase64: undefined} : estado;
+  return invoke('casca_gravar_estado', {estadoJson: JSON.stringify(salvo)});
+}
+
 /** Persiste `estadoEmMemoria` pelo watchdog do R10; nunca lança.
  *  @param {string} origem nome logado da escrita */
 async function gravarEstadoComAviso(origem) {
   try {
-    await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
+    await gravarEstadoDaMesa();
     registrarGravacaoOk();
   } catch (erro) {
     registrarFalhaGravacao(origem, erro);
@@ -879,7 +887,7 @@ const passividadeLateral = criarPassividade({
   },
   gravarDispensacoes: async (dispensacoes) => {
     estadoEmMemoria = {...estadoEmMemoria, passivityDismissals: dispensacoes};
-    await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
+    await gravarEstadoDaMesa();
   },
   /* DECISÃO B.11 nº 27: o mtime real do caderno do estado, pelo stat
      somente leitura `casca_xopp_mtime`; só caminhos autorizados passam. */
@@ -1066,7 +1074,7 @@ const {quadroGuardado: _quadroGuardadoB4, ...metodosGgbQuadro} = criarMetodosGgb
     const anterior = estadoEmMemoria.ggbBase64;
     estadoEmMemoria.ggbBase64 = b64;
     try {
-      await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
+      await gravarEstadoDaMesa();
       return true;
     } catch {
       estadoEmMemoria.ggbBase64 = anterior;
@@ -1249,7 +1257,7 @@ const metodosConferir = criarMetodosConferir({
     const anterior = estadoEmMemoria.conferirApp;
     estadoEmMemoria.conferirApp = escolha;
     try {
-      await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
+      await gravarEstadoDaMesa();
     } catch (erro) {
       estadoEmMemoria.conferirApp = anterior;
       throw erro;
@@ -1263,7 +1271,7 @@ const metodosConferir = criarMetodosConferir({
     const anterior = estadoEmMemoria.conferirGlobal;
     estadoEmMemoria.conferirGlobal = ligado;
     try {
-      await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
+      await gravarEstadoDaMesa();
     } catch (erro) {
       estadoEmMemoria.conferirGlobal = anterior;
       throw erro;
@@ -1384,7 +1392,7 @@ function bytesParaBase64(bytes) {
 /** Persiste o estado corrente no disco isolado, logando a falha sem lançar. */
 async function gravarEstadoImediato19() {
   try {
-    await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
+    await gravarEstadoDaMesa();
   } catch (erro) {
     registrarChamada('livre.gravarEstado', `falha ao gravar o estado: ${erro}`);
   }
@@ -1393,7 +1401,7 @@ async function gravarEstadoImediato19() {
 const livreSessoes = criarSessoesLivres({
   gravarEstado: async (/** @type {any} */ bruto) => {
     estadoEmMemoria = {...estadoEmMemoria, free: bruto};
-    await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
+    await gravarEstadoDaMesa();
   },
   agoraIso: () => new Date().toISOString(),
   novoId: () => crypto.randomUUID(),
@@ -1492,7 +1500,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   gravarDesk: async (/** @type {any} */ desk) => {
     /* O `free` vivo é da loja de sessões; o desk gravado aqui não o regride. */
     estadoEmMemoria = {...desk, free: estadoEmMemoria.free};
-    await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)});
+    await gravarEstadoDaMesa();
   },
   limparRascunhoCurso: async (/** @type {any} */ draftId) => {
     if (draftId && estadoEmMemoria.pdfDraft && estadoEmMemoria.pdfDraft.id === draftId) {
@@ -1650,6 +1658,18 @@ async function aplicarHidratacaoLivre(registro) {
 /** Os dados iniciais da mesa corrente, enriquecidos como no init. */
 async function dadosMesaCorrente() {
   return enriquecerB7(await metodosConfig.construirDadosIniciais());
+}
+
+/** @param {any} dados */
+async function restaurarPendentesDaMesa(dados) {
+  try {
+    dados.pending = await invoke('casca_pending_ler', {dirCasca: configCasca?.dir || '', sessao: sessaoB7()});
+    registrarReal('pendingInit', `itens=${dados.pending?.items?.length || 0} anexos=${dados.pending?.attachments?.length || 0}`);
+  } catch (erro) {
+    registrarChamada('pendingInit', `falha ao ler a bandeja guardada: ${erro}`);
+  }
+  await conjuntoXopp.autorizarPendentes(dados.pending);
+  return dados;
 }
 
 /** O retrato da matéria guardado ao entrar na Livre (o porte tem uma). @type {any} */
@@ -3303,9 +3323,8 @@ const deskReal = {
          sonda `bootPdfSplit` prova a semente de produção (plano §6). */
       Object.assign(estadoEmMemoria, normalizarLayoutCarregado(estadoEmMemoria));
       estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
-      /* B.11 fatia 19: a loja livre restaura do `free` salvo e, se a mesa
-         salva (ou a costura `SUMMA_NATIVO_CASCA_LIVRE=1` de prova) é a
-         Livre, a sessão garantida hidrata o estado antes dos dados. */
+      /* A Livre precisa de sessão antes de entregar os dados, inclusive
+         quando não há matérias e o assistente cobre a Mesa. */
       livreSessoes.restaurar(estadoEmMemoria.free || {});
       /* B.11 D3: diários de promoção abertos de um crash anterior são
          recuperados antes dos dados (o `recover` fiel) — restaurar ou
@@ -3316,7 +3335,8 @@ const deskReal = {
       } catch (erroRecuperacao) {
         registrarChamada('livre.recuperarPromocoes', `falha ao recuperar diários: ${erroRecuperacao}`);
       }
-      if (configCasca?.livre === true || estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE) {
+      await metodosConfig.carregarConfig();
+      if (configCasca?.livre === true || estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE || metodosConfig.configSemMaterias()) {
         const registroBootLivre = await livreSessoes.garantirAtivo();
         await aplicarHidratacaoLivre(registroBootLivre);
         registrarReal('livre.boot', `${registroBootLivre.id} ${registroBootLivre.nativePath}`);
@@ -3347,15 +3367,7 @@ const deskReal = {
       }
       /* B.9: a bandeja/fila guardadas em disco entram no boot, como o
          `pending: readPending` do initialData fiel. */
-      try {
-        dados.pending = await invoke('casca_pending_ler', {dirCasca: configCasca?.dir || '', sessao: sessaoB7()});
-        registrarReal('pendingInit', `itens=${dados.pending?.items?.length || 0} anexos=${dados.pending?.attachments?.length || 0}`);
-      } catch (erro) {
-        registrarChamada('pendingInit', `falha ao ler a bandeja guardada: ${erro}`);
-      }
-      /* B.11 fatia 13 (B4): os cadernos da bandeja guardada voltam à
-         lista viva, como o `authorizePendingNotebooks` do `initialData`. */
-      await conjuntoXopp.autorizarPendentes(dados.pending);
+      await restaurarPendentesDaMesa(dados);
       /* B.11 Ambitus (D27): o evento fiel que liga o botão Conferir dispara
          aqui com o valor real da config e o link corrente da ponte; cada
          virada do link republica o mesmo payload (a `aoMudarLink` da ponte). */
@@ -3512,6 +3524,7 @@ const deskReal = {
     };
   },
   save: async (/** @type {any} */ estado) => {
+    if (estadoEmMemoria.courseId === ID_LIVRE && livreSessoes.mutacaoAtiva()) await livreSessoes.esperarMutacao();
     const ggbGuardado = estadoEmMemoria.ggbBase64;
     const freeGuardado19 = estadoEmMemoria.free;
     const antesDoSave = estadoEmMemoria;
@@ -3529,6 +3542,9 @@ const deskReal = {
        antes de persistir. */
     Object.assign(estadoEmMemoria, normalizarLayoutAoGravar(antesDoSave, estado));
     estadoEmMemoria.study = await conjuntoXopp.cercearNaoAutorizado(estadoEmMemoria.study || {});
+    if (estadoEmMemoria.courseId === ID_LIVRE && livreSessoes.atualizarSessao(snapshotEstadoLivre())) {
+      estadoEmMemoria.free = livreSessoes.brutoEstado();
+    }
     /* B.10 + R10: o save espera a escrita de verdade e conta a falha no
        watchdog compartilhado — o mesmo contador das escritas vizinhas
        (patch, loja de sessões, sidechat solto), espelho do
@@ -3864,7 +3880,8 @@ const deskReal = {
       {path: resultado.path, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, minimized: false},
       ...abertos.slice(1),
     ];
-    return {path: resultado.path, name: resultado.name};
+    await livreSessoes.persistirSessao(snapshotEstadoLivre());
+    return restaurarPendentesDaMesa(await dadosMesaCorrente());
   },
   freeRename: async (/** @type {any} */ titulo) => {
     await livreSessoes.renomear(titulo);
@@ -4257,7 +4274,15 @@ function backupPreguicoso() {
           const lido = await invoke('casca_config');
           if (lido?.estadoJson) {
             const salvo = JSON.parse(lido.estadoJson);
-            if (salvo && typeof salvo === 'object') estadoEmMemoria = {...estadoSintetico(), ...salvo};
+            if (salvo && typeof salvo === 'object') {
+              estadoEmMemoria = {...estadoSintetico(), ...salvo};
+              if (salvo.courseId === ID_LIVRE && salvo.ggbBase64 === undefined) {
+                livreSessoes.restaurar(salvo.free);
+                const ativo = livreSessoes.ativo();
+                const construcao = ativo && salvo.free?.sessions?.[ativo.id]?.ggbBase64;
+                if (typeof construcao === 'string') estadoEmMemoria.ggbBase64 = construcao;
+              }
+            }
           }
         } catch {
           /* estado em memória fica como estava */
@@ -4284,7 +4309,7 @@ function backupPreguicoso() {
             /* anotações ficam só na pasta importada */
           }
         }
-        await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(estadoEmMemoria)}).catch(() => {});
+        await gravarEstadoDaMesa().catch(() => {});
         return {courses: estadoEmMemoria.courses, state: estadoEmMemoria};
       },
     });
@@ -6062,6 +6087,8 @@ function aplicarOverlayCaption(/** @type {any} */ overlay) {
     };
   }
   if (typeof document === 'undefined') return;
+  const fallback = document.querySelector('#app-menu-button[data-shim-menu]');
+  if (fallback && document.querySelector('#app-menu-button') !== fallback) fallback.remove();
   const caixa = document.querySelector('#summa-caption-controls');
   if (!caixa) return;
   caixa.style.height = `${overlayCaptionAtual.height}px`;
@@ -6094,6 +6121,7 @@ function garantirBotaoMenuBarra() {
   if (!navegacao) return;
   const botao = document.createElement('button');
   botao.id = 'app-menu-button';
+  botao.setAttribute('data-shim-menu', '');
   botao.type = 'button';
   botao.title = rotulosBarraPropria().menu;
   botao.setAttribute('aria-label', rotulosBarraPropria().menu);
@@ -6132,6 +6160,9 @@ function instalarBotoesCaption() {
     caixa.appendChild(botao);
   }
   document.body.appendChild(caixa);
+  new MutationObserver(() => {
+    if (caixa.inert) caixa.inert = false;
+  }).observe(caixa, {attributeFilter: ['inert']});
   aplicarOverlayCaption(null);
   return true;
 }
