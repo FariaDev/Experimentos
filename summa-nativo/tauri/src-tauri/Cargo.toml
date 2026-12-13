@@ -75,6 +75,7 @@ objc2-app-kit = "0.3"
 # fora do macOS — CapturePreview do WebView2 (Windows) e snapshot do
 # WebKitGTK (Linux); os dois já no grafo via wry/tauri (mesmas versões).
 [target.'cfg(target_os = "windows")'.dependencies]
+keyring = { version = "3.6", default-features = false, features = ["windows-native"] }
 webview2-com = "0.39"
 windows = { version = "0.62", features = [
     "Win32_Foundation",
@@ -87,6 +88,7 @@ windows = { version = "0.62", features = [
 ] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+dbus-secret-service = { version = "4.1", features = ["crypto-rust", "vendored"] }
 webkit2gtk = { version = "3", features = ["v2_38"] }
 gtk = "0.19"
 tempfile = "3"

@@ -1,5 +1,5 @@
-//! O cofre da chave do Zen (B.6): a chave do OpenCode guardada no Keychain
-//! do macOS (nunca em claro no disco, nunca devolvida ao renderer — só a
+//! O cofre da chave do Zen (B.6): a chave do OpenCode guardada no cofre do
+//! sistema (nunca em claro no disco, nunca devolvida ao renderer — só a
 //! máscara do núcleo `freemodels` sai daqui), fechando a DECISÃO B.3 nº 14
 //! no que ela pediu: guardar, ler para testar, apagar; o `save`/`test`/
 //! `remove` do host fiel têm o mesmo contrato.
@@ -9,8 +9,6 @@
 //! runtime de prova tem o seu item, e o remover apaga o dele.
 
 use serde::Serialize;
-use std::io::{Read, Write};
-use std::net::TcpStream;
 use std::time::Duration;
 
 /// Estado que a tela lê (`opencode-status` fiel, sem a chave):
@@ -51,7 +49,7 @@ pub fn desfecho(status: i64) -> &'static str {
     }
 }
 
-/// Serviço do item no Keychain: derivado da pasta isolada (fnv1a), para
+/// Serviço do item no cofre: derivado da pasta isolada (fnv1a), para
 /// cada prova guardar a sua chave sem tocar a de outra.
 fn servico(dir: &str) -> String {
     let mut hash: u32 = 0x811c_9dc5;
@@ -63,6 +61,14 @@ fn servico(dir: &str) -> String {
 }
 
 const CONTA: &str = "opencode-zen-key";
+
+#[cfg(target_os = "linux")]
+#[path = "cofre/linux.rs"]
+mod chaveiro;
+
+#[cfg(target_os = "windows")]
+#[path = "cofre/windows.rs"]
+mod chaveiro;
 
 #[cfg(target_os = "macos")]
 mod chaveiro {
@@ -235,40 +241,44 @@ mod chaveiro {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 fn cofre_gravar(dir: &str, chave: &str) -> Result<(), String> {
     chaveiro::gravar(&servico(dir), chave)
 }
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 fn cofre_gravar(_dir: &str, _chave: &str) -> Result<(), String> {
     Err("cofre indisponível nesta plataforma".into())
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 fn cofre_ler(dir: &str) -> Result<Option<String>, String> {
     chaveiro::ler(&servico(dir))
 }
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 fn cofre_ler(_dir: &str) -> Result<Option<String>, String> {
     Err("cofre indisponível nesta plataforma".into())
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 fn cofre_apagar(dir: &str) -> Result<bool, String> {
     chaveiro::apagar(&servico(dir))
 }
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 fn cofre_apagar(_dir: &str) -> Result<bool, String> {
     Err("cofre indisponível nesta plataforma".into())
 }
 
-#[cfg(target_os = "macos")]
-fn cofre_existe(dir: &str) -> Result<bool, String> {
-    chaveiro::existe(&servico(dir))
-}
-#[cfg(not(target_os = "macos"))]
-fn cofre_existe(_dir: &str) -> Result<bool, String> {
-    Err("cofre indisponível nesta plataforma".into())
+fn status_do_cofre(dir: &str) -> CofreStatus {
+    #[cfg(target_os = "linux")]
+    return match chaveiro::estado_do_item(&servico(dir)) {
+        Ok(Some(readable)) => CofreStatus { readable, ..status_de_existe(Ok(true)) },
+        Ok(None) => status_de_existe(Ok(false)),
+        Err(erro) => status_de_existe(Err(erro)),
+    };
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    return status_de_existe(chaveiro::existe(&servico(dir)));
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+    status_de_existe(Err("cofre indisponível nesta plataforma".into()))
 }
 
 fn dir_da_casca(estado: &tauri::State<'_, crate::EstadoConfig>) -> String {
@@ -277,8 +287,8 @@ fn dir_da_casca(estado: &tauri::State<'_, crate::EstadoConfig>) -> String {
 
 /// Monta o status a partir da consulta ao cofre. O ramo de erro devolve
 /// readable:false como a fiel (desk/opencode-key-store.cjs:162,166):
-/// readable:true só existe com a chave decifrada em mãos — fingir true
-/// sem chave faz a tela suprimir o prompt de configuração (achado A3).
+/// fingir readable:true sem chave faz a tela suprimir o prompt de
+/// configuração (achado A3).
 fn status_de_existe(resultado: Result<bool, String>) -> CofreStatus {
     match resultado {
         Ok(true) => CofreStatus {
@@ -292,12 +302,21 @@ fn status_de_existe(resultado: Result<bool, String>) -> CofreStatus {
 }
 
 #[tauri::command]
-pub fn casca_cofre_status(estado: tauri::State<'_, crate::EstadoConfig>) -> CofreStatus {
-    status_de_existe(cofre_existe(&dir_da_casca(&estado)))
+pub async fn casca_cofre_status(estado: tauri::State<'_, crate::EstadoConfig>) -> Result<CofreStatus, String> {
+    let dir = dir_da_casca(&estado);
+    no_cofre(move || Ok(status_do_cofre(&dir))).await
+}
+
+async fn no_cofre<T: Send + 'static>(
+    operacao: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(operacao)
+        .await
+        .map_err(|_| "falha na operação do cofre".to_string())?
 }
 
 #[tauri::command]
-pub fn casca_cofre_gravar(
+pub async fn casca_cofre_gravar(
     estado: tauri::State<'_, crate::EstadoConfig>,
     chave: String,
 ) -> Result<String, String> {
@@ -307,45 +326,46 @@ pub fn casca_cofre_gravar(
             chave.len()
         ));
     }
-    let limpa = chave.trim();
-    cofre_gravar(&dir_da_casca(&estado), limpa)?;
-    Ok(mascara(limpa))
+    let dir = dir_da_casca(&estado);
+    no_cofre(move || {
+        let limpa = chave.trim();
+        cofre_gravar(&dir, limpa)?;
+        Ok(mascara(limpa))
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn casca_cofre_apagar(estado: tauri::State<'_, crate::EstadoConfig>) -> Result<bool, String> {
-    cofre_apagar(&dir_da_casca(&estado))
+pub async fn casca_cofre_apagar(estado: tauri::State<'_, crate::EstadoConfig>) -> Result<bool, String> {
+    let dir = dir_da_casca(&estado);
+    no_cofre(move || cofre_apagar(&dir)).await
 }
 
-/// Sonda HTTP crua ao Zen falso de prova (`SUMMA_NATIVO_CASCA_ZEN_FAKE_URL`):
-/// `GET /inference/v1/models` com a chave como Bearer, sem TLS novo. Sem a
-/// variável, devolve o marcador que o shim traduz para a rede real.
-fn sondar_zen(chave: &str) -> Result<i64, String> {
-    let base = std::env::var("SUMMA_NATIVO_CASCA_ZEN_FAKE_URL")
-        .ok()
-        .filter(|v| !v.trim().is_empty())
-        .ok_or_else(|| "SEM_TRANSPORTE".to_string())?;
-    let resto = base.strip_prefix("http://").unwrap_or(&base);
-    let (host, porta) = match resto.rsplit_once(':') {
-        Some((h, p)) => (h.to_string(), p.parse::<u16>().map_err(|_| "SEM_TRANSPORTE".to_string())?),
-        None => ("127.0.0.1".to_string(), 80),
-    };
-    let mut fluxo = TcpStream::connect((host.as_str(), porta))
-        .map_err(|e| format!("sondar_zen: {e}"))?;
-    fluxo.set_read_timeout(Some(Duration::from_secs(8))).ok();
-    let pedido = format!(
-        "GET /inference/v1/models HTTP/1.1\r\nHost: {host}:{porta}\r\nAuthorization: [REDACTED] {chave}\r\nAccept: application/json\r\nConnection: close\r\n\r\n"
-    );
-    fluxo.write_all(pedido.as_bytes()).map_err(|e| format!("sondar_zen: {e}"))?;
-    let mut cru = Vec::new();
-    fluxo.read_to_end(&mut cru).map_err(|e| format!("sondar_zen: {e}"))?;
-    let texto = String::from_utf8_lossy(&cru);
-    let status: i64 = texto
-        .split_whitespace()
-        .nth(1)
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(0);
-    Ok(status)
+async fn sondar_zen(chave: &str) -> Option<i64> {
+    let fake = std::env::var("SUMMA_NATIVO_CASCA_ZEN_FAKE_URL").ok();
+    sondar_zen_em(&url_modelos_zen(fake.as_deref()), chave).await
+}
+
+fn url_modelos_zen(fake: Option<&str>) -> String {
+    let base = fake.map(str::trim).filter(|v| !v.is_empty()).unwrap_or("https://opencode.ai");
+    format!("{}/inference/v1/models", base.trim_end_matches('/'))
+}
+
+async fn sondar_zen_em(url: &str, chave: &str) -> Option<i64> {
+    crate::garantir_provedor_rustls();
+    let cliente = reqwest::Client::builder()
+        .timeout(Duration::from_secs(8))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .ok()?;
+    let resposta = cliente
+        .get(url)
+        .bearer_auth(chave)
+        .header(reqwest::header::ACCEPT, "application/json")
+        .send()
+        .await
+        .ok()?;
+    Some(i64::from(resposta.status().as_u16()))
 }
 
 /// O desfecho de uma sondagem com a máscara já no contrato do renderer.
@@ -356,16 +376,21 @@ pub struct CofreTeste {
 }
 
 /// Testa a chave digitada (ou a guardada, sem argumento) e devolve o
-/// desfecho do núcleo; `SEM_TRANSPORTE` pede a sondagem real do shim.
+/// desfecho do núcleo, sem devolver a chave ao renderer.
 #[tauri::command]
-pub fn casca_cofre_testar(
+pub async fn casca_cofre_testar(
     estado: tauri::State<'_, crate::EstadoConfig>,
     chave: Option<String>,
 ) -> Result<CofreTeste, String> {
+    let dir = dir_da_casca(&estado);
+    testar_chave(dir, chave).await
+}
+
+async fn testar_chave(dir: String, chave: Option<String>) -> Result<CofreTeste, String> {
     let digitada = chave.map(|c| c.trim().to_string()).filter(|c| !c.is_empty());
     let resolvida = match digitada {
         Some(c) => c,
-        None => match cofre_ler(&dir_da_casca(&estado))? {
+        None => match no_cofre(move || cofre_ler(&dir)).await? {
             Some(c) => c,
             None => return Ok(CofreTeste { outcome: "shape".into(), masked: mascara("") }),
         },
@@ -374,11 +399,8 @@ pub fn casca_cofre_testar(
     if !chave_valida(&resolvida) {
         return Ok(CofreTeste { outcome: "shape".into(), masked: mascara_resolvida });
     }
-    match sondar_zen(&resolvida) {
-        Ok(status) => Ok(CofreTeste { outcome: desfecho(status).into(), masked: mascara_resolvida }),
-        Err(marcador) if marcador == "SEM_TRANSPORTE" => Err(marcador),
-        Err(_) => Ok(CofreTeste { outcome: "network".into(), masked: mascara_resolvida }),
-    }
+    let outcome = sondar_zen(&resolvida).await.map(desfecho).unwrap_or("network");
+    Ok(CofreTeste { outcome: outcome.into(), masked: mascara_resolvida })
 }
 
 /// O `auth.json` do OpenCode desta máquina (o `authFile` fiel): sob
@@ -447,12 +469,16 @@ fn uso_falha(outcome: &str) -> AuthUso {
     }
 }
 
-/// Usa a chave do `auth.json`: lê, testa (sem transporte real sem o Zen de
-/// prova — ver RESULTADO-B6) e guarda no cofre, tudo no Rust; a chave não
+/// Usa a chave do `auth.json`: lê, testa e guarda no cofre, tudo no Rust; a chave não
 /// sai daqui, nem para o shim.
 #[tauri::command]
-pub fn casca_auth_usar(estado: tauri::State<'_, crate::EstadoConfig>) -> AuthUso {
-    let texto = match std::fs::read_to_string(caminho_auth()) {
+pub async fn casca_auth_usar(estado: tauri::State<'_, crate::EstadoConfig>) -> Result<AuthUso, String> {
+    let dir = dir_da_casca(&estado);
+    Ok(usar_auth(dir).await)
+}
+
+async fn usar_auth(dir: String) -> AuthUso {
+    let texto = match no_cofre(|| std::fs::read_to_string(caminho_auth()).map_err(|e| e.to_string())).await {
         Ok(t) => t,
         Err(_) => return uso_falha("authFile"),
     };
@@ -475,11 +501,7 @@ pub fn casca_auth_usar(estado: tauri::State<'_, crate::EstadoConfig>) -> AuthUso
         return uso_falha("shape");
     }
     let mascara_chave = mascara(&chave);
-    let outcome = match sondar_zen(&chave) {
-        Ok(status) => desfecho(status),
-        Err(marcador) if marcador == "SEM_TRANSPORTE" => "network",
-        Err(_) => "network",
-    };
+    let outcome = sondar_zen(&chave).await.map(desfecho).unwrap_or("network");
     if outcome != "ok" {
         return AuthUso {
             ok: false,
@@ -488,7 +510,7 @@ pub fn casca_auth_usar(estado: tauri::State<'_, crate::EstadoConfig>) -> AuthUso
             masked: mascara_chave,
         };
     }
-    match cofre_gravar(&dir_da_casca(&estado), &chave) {
+    match no_cofre(move || cofre_gravar(&dir, &chave)).await {
         Ok(()) => AuthUso {
             ok: true,
             outcome: "ok".to_string(),
@@ -531,6 +553,42 @@ mod testes_cofre {
     }
 
     #[test]
+    fn cofre_sonda_zen_usa_https_sem_o_fake() {
+        for fake in [None, Some(" ")] {
+            assert_eq!(url_modelos_zen(fake), "https://opencode.ai/inference/v1/models");
+        }
+    }
+
+    #[test]
+    fn cofre_sonda_zen_envia_o_bearer() {
+        use std::io::{BufRead, Write};
+        let servidor = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", servidor.local_addr().unwrap());
+        let fake = std::thread::spawn(move || {
+            let (mut conexao, _) = servidor.accept().unwrap();
+            conexao.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+            let cabecalhos = std::io::BufReader::new(&conexao)
+                .lines()
+                .map(Result::unwrap)
+                .take_while(|linha| !linha.is_empty())
+                .collect::<Vec<_>>();
+            let resposta = if cabecalhos[0] == "GET /inference/v1/models HTTP/1.1"
+                && cabecalhos.iter().filter_map(|linha| linha.split_once(':')).any(|(nome, valor)| {
+                    nome.eq_ignore_ascii_case("Authorization") && valor.trim() == "Bearer chave-sintetica"
+                })
+            {
+                "200 OK"
+            } else {
+                "401 Unauthorized"
+            };
+            write!(conexao, "HTTP/1.1 {resposta}\r\nContent-Length: 0\r\n\r\n").unwrap();
+        });
+        let url = url_modelos_zen(Some(&base));
+        assert_eq!(tauri::async_runtime::block_on(sondar_zen_em(&url, "chave-sintetica")), Some(200));
+        fake.join().unwrap();
+    }
+
+    #[test]
     fn status_erro_nao_finge_chave_legivel() {
         let erro = status_de_existe(Err("cofre indisponível nesta plataforma".into()));
         assert!(
@@ -541,6 +599,40 @@ mod testes_cofre {
         assert!(salvo.saved && salvo.readable && !salvo.masked.is_empty(), "com chave: {salvo:?}");
         let vazio = status_de_existe(Ok(false));
         assert!(!vazio.saved && !vazio.readable && vazio.masked.is_empty(), "sem chave: {vazio:?}");
+    }
+
+    #[test]
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[ignore = "toca o cofre do sistema; ligar com SUMMA_TESTE_COFRE_REAL=1"]
+    fn cofre_real_grava_substitui_le_apaga() {
+        assert_eq!(std::env::var("SUMMA_TESTE_COFRE_REAL").as_deref(), Ok("1"));
+        let mut nonce = [0_u8; 16];
+        getrandom::fill(&mut nonce).expect("nonce para o serviço de teste");
+        let dir = format!("cofre-a3-teste-{nonce:?}");
+        let outro = format!("{dir}-outro");
+        let chave = "sk-teste-a3-0123456789abcd";
+        let nova_chave = "sk-teste-a3-0123456789wxyz";
+        assert_eq!(cofre_ler(&dir).expect("item ausente"), None);
+        assert!(!status_do_cofre(&dir).saved);
+        assert!(!cofre_apagar(&dir).expect("apagar item ausente"));
+
+        let resultado = std::panic::catch_unwind(|| {
+            cofre_gravar(&dir, chave).expect("gravar chave sintética");
+            assert!(cofre_ler(&dir).expect("ler item").as_deref() == Some(chave));
+            assert_eq!(cofre_ler(&outro).expect("item de outro runtime"), None);
+            let salvo = status_do_cofre(&dir);
+            assert!(salvo.saved && salvo.readable && salvo.masked == "••••");
+            cofre_gravar(&dir, nova_chave).expect("substituir item");
+            assert!(cofre_ler(&dir).expect("ler item substituído").as_deref() == Some(nova_chave));
+            assert!(cofre_apagar(&dir).expect("apagar item"));
+            assert_eq!(cofre_ler(&dir).expect("confirmar remoção"), None);
+            assert!(!status_do_cofre(&dir).saved);
+            println!("cofre_real: ausência, gravação, leitura, isolamento, substituição e remoção comprovados");
+        });
+        if let Err(falha) = resultado {
+            let _ = cofre_apagar(&dir);
+            std::panic::resume_unwind(falha);
+        }
     }
 
     /// Prova real do FFI do Keychain (B.6, fecha a DECISÃO B.3 nº 14):
