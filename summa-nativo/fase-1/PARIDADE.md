@@ -611,14 +611,13 @@ resto 58).
   disponibilidade idem).
   Nota 13/12: fatia `capturar-Windows` mesclada — `PrintWindow`
   nativo em Rust (EnumWindows + PW_RENDERFULLCONTENT, flag
-  fiel), texto e disponibilidade fiéis restaurados. A prova de
-  campo no Windows segue pendente: o `PrintWindow` do runner
-  do CI devolve `true` sem pintar nem enviar `WM_PRINT`
-  (medido em 3 tentativas, nos dois flags e em duas janelas);
-  o teste de campo virou `#[ignore]` com o comando exato no
-  `DEVIN.md` (item 9) — dono da prova de campo: Devin, numa
-  máquina Windows com tela. Detalhe em
-  `tauri/RESULTADO-B11-CAPTURAR-WINDOWS.md`.
+  fiel), texto e disponibilidade fiéis restaurados. Prova de
+  campo Windows concluída pelo Devin: o teste do item 9 do
+  `DEVIN.md` passou no desktop interativo após corrigir a
+  criação do bitmap (DC da tela, não DC de memória). Logs
+  antes/depois em `tauri/RESULTADO-B11-CAPTURAR-WINDOWS.md`.
+  Conferir segue `[~]` pelo envio ponta a ponta a provedor real
+  com a biblioteca do porte; dona: orquestradora.
 - **Nota menus-Conferir (revisão menus/i18n P0-1/P1-1/P1-4/P1-7, sem
   caixa própria):** no Windows o item Conferir nasce desabilitado e o
   atalho global não registra (captura Windows ainda sem helper GDI —

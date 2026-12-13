@@ -3778,3 +3778,17 @@ no commit seguinte.
   Escuro ≈0,36/0,49, medidas na foto 1100; env
   `SUMMA_B6_LARGURA` já no script) e manter o par a 1200.
   O item do Setup continua `[x]` com os dois pares.
+- MARCO prova de campo da captura Windows (13/12): fatia
+  `t3/prova-captura-windows` sobre `02d3910`. No desktop
+  interativo do Windows Server 2022 (`20348.5622`, Rust MSVC
+  1.100.1), o teste ignorado de captura falhou antes e passou
+  com `captura_real: retangulo=400x300` depois de criar o
+  bitmap a partir do DC da tela. Logs em
+  `tauri/RESULTADO-B11-CAPTURAR-WINDOWS.md`. Lacuna da captura
+  Windows fechada; Conferir segue `[~]` pelo envio ponta a
+  ponta a provedor real. Suíte Windows: npm 678 passaram/5
+  pulados, fidelidade 673, check 284, parity 3, Bend
+  `ALL PROOFS CHECK`, tear 200/200. Cargo: 254 passaram,
+  1 ignorado e as mesmas 13 falhas da base (nenhuma nova);
+  o CI Windows compila o app, mas não roda `cargo test`.
+  `test:janela` e `test:atualizador` exigem macOS.
