@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-r5VHU75ZCY3cpEpuMWsliFzC43yOJ1fjk3WKN1Is5AE=' 'wasm-unsafe-eval' 'sha256-r5VHU75ZCY3cpEpuMWsliFzC43yOJ1fjk3WKN1Is5AE=' 'sha256-r5VHU75ZCY3cpEpuMWsliFzC43yOJ1fjk3WKN1Is5AE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-DvXIz0IZPXiqO//wFggIzboSuMCbnBN7M6ehvonsyns=' 'wasm-unsafe-eval' 'sha256-DvXIz0IZPXiqO//wFggIzboSuMCbnBN7M6ehvonsyns=' 'sha256-DvXIz0IZPXiqO//wFggIzboSuMCbnBN7M6ehvonsyns='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -19276,11 +19276,13 @@ function criarBrokerPaginaAmbitus({holdMs = 25000, answerMs = 5000, graceMs = 30
   /** @param {{resolve: (outcome: any) => void}} entrada */
   function entregar(entrada) {
     const id = newId();
+    /* Sem unref: este timer resolve a promise de quem aguarda o pedido;
+       unref'd, um consumidor Node com só este handle pendente vê o loop
+       esvaziar e a promise nunca assentar (cancelado no CI). */
     const timer = setTimeout(() => {
       pendentes.delete(id);
       entrada.resolve({ok: false, reason: 'timeout'});
     }, answerMs);
-    timer.unref?.();
     pendentes.set(id, {resolve: entrada.resolve, timer});
     terminarPoll(200, {pedido: id});
   }
@@ -19312,12 +19314,12 @@ function criarBrokerPaginaAmbitus({holdMs = 25000, answerMs = 5000, graceMs = 30
     return new Promise((resolve) => {
       if (!estaConectado()) { resolve({ok: false, reason: 'not-connected'}); return; }
       if (atual) { entregar({resolve}); return; }
+      /* Sem unref pelo mesmo motivo do timer de `entregar`: resolve a promise. */
       const entrada = {resolve, timer: setTimeout(() => {
         const at = querendo.indexOf(entrada);
         if (at >= 0) querendo.splice(at, 1);
         resolve({ok: false, reason: 'not-connected'});
       }, waitPollMs)};
-      entrada.timer.unref?.();
       querendo.push(entrada);
     });
   }
