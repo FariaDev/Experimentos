@@ -94,6 +94,7 @@ jobs:
 
       - name: npm ci
         working-directory: summa-nativo/tauri
+        shell: bash
         run: |
           npm ci
           # Flaky de instalação do runner (2 ocorrências Linux,
