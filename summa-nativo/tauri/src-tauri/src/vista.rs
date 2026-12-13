@@ -460,9 +460,11 @@ async fn capturar_snapshot_windows(
     };
     let stream = unsafe { CreateStreamOnHGlobal(HGLOBAL(std::ptr::null_mut()), true) }
         .map_err(|erro| format!("vista: o stream da captura não abriu ({erro})."))?;
-    // Qualificado: o glob do webview2_com sombreia `mpsc` (CI Windows
-    // 49047668851, E0107 no alias de 1 parâmetro deles).
-    let (tx_foto, rx_foto) = std::sync::mpsc::channel::<Result<Vec<u8>, String>>();
+    // `Result` qualificado: o glob do webview2_com sombreia o `Result`
+    // padrão com o alias deles de 1 parâmetro (`webview2_com::Result<T>`,
+    // CI Windows 49047668851/49048666510, E0107 no turbofish).
+    let (tx_foto, rx_foto) =
+        std::sync::mpsc::channel::<std::result::Result<Vec<u8>, String>>();
     let stream_no_handler = stream.clone();
     let tx_no_handler = tx_foto.clone();
     let handler = CapturePreviewCompletedHandler::create(Box::new(

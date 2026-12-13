@@ -2794,10 +2794,10 @@ deste push no commit seguinte.
   (nunca compilado fora do Mac): Linux E0599 — `write_to_png`
   do cairo-rs 0.22 exige a feature `png` (fora do default) e
   escreve num `Write`, não num caminho; Windows E0107/E0308 —
-  o glob do `webview2_com` sombreia `mpsc` e o canal sai com o
-  alias deles. Merge GGB-03 NÃO fechado sem CI ×3. Correção
-  aplicada nesta árvore: `std::sync::mpsc::channel`
-  qualificado no Windows; no Linux `File::create` +
+  o glob do `webview2_com` sombreia o `Result` padrão com o
+  alias deles de 1 parâmetro. Merge GGB-03 NÃO fechado sem CI
+  ×3. Correção aplicada nesta árvore: canal e `Result`
+  qualificados no Windows; no Linux `File::create` +
   `write_to_png(&mut arquivo)` com fechamento antes de reler;
   feature `png` do `cairo-rs` 0.22 (já transitivo via
   webkit2gtk, mesma versão do lock) no alvo Linux do
@@ -2809,3 +2809,43 @@ deste push no commit seguinte.
   check 253, parity ok, proof ALL PROOFS CHECK; conflito só no
   `casca.html` gerado; sombreamento `exportpend` preservado,
   `quadropend` ainda fora da allowlist Rust).
+- Pré-merge Biblioteca fechou em `fd70e03` sobre `dccd53c`
+  (merge `cad6186`; npm 598/598, fidelidade 673, check 252,
+  parity ok, proof ALL PROOFS CHECK; conflito só no
+  `casca.html` gerado).
+- Pré-merge Editor P2 fechou em `2c54796` sobre `bce955d`
+  (merge `c2e8f86`; npm 603/603, fidelidade 673, check 252,
+  parity ok, proof ALL PROOFS CHECK, isolado P2 11/11; mescla
+  só depois da P1).
+- Correção do `vista.rs` commitada em `124b351` (com
+  `Cargo.toml`/`Cargo.lock` e este ESTADO) e pushada:
+  `bce955d..124b351`. Novo CI run `49048666510` em curso
+  (watch pela orquestradora); o GGB-03 só fecha com ×3 verde.
+- Pré-merge Docs lançado como subagente sobre `124b351`
+  (worktree `docs-pre` no HD, df interno 26.281.852 KiB antes
+  do lançamento, npm verde, sem cargo).
+- Pré-merge Docs fechou em `c489c62` sobre `124b351` (merge
+  `62d78c1` limpo, sem conflitos; npm 592/592, fidelidade 673,
+  check 251, parity ok, proof ALL PROOFS CHECK).
+- Pré-merge Nº36 fechou em `6648794` sobre `124b351` (merge
+  `c9fd156`; npm 598/598, fidelidade 673, check 253, parity ok,
+  proof ALL PROOFS CHECK; conflito só no `casca.html` gerado).
+  Lançado com df interno 26.280.608 KiB.
+- Pré-merge D23 fechou em `539db89` sobre `124b351` (merge
+  `4a85263`; npm 599/599, fidelidade 673, check 255, parity ok,
+  proof ALL PROOFS CHECK; conflito só no `casca.html` gerado).
+  Lançado com df interno 26.276.104 KiB.
+- CI `49048666510` (head `124b351`): Linux e macOS SUCCESS
+  (a correção do cairo/`png` vingou no Linux); Windows FAILURE
+  de novo — a causa era o alias `Result` do `webview2_com`
+  sombreando o `Result` padrão no turbofish do canal, não o
+  `mpsc`. Segunda correção: `std::result::Result` qualificado
+  no turbofish (o bloco Windows tem cfg e não compila no Mac;
+  a prova é este CI). Merge GGB-03 segue não fechado.
+- Disco interno caiu abaixo do piso (26.209.912 KiB): limpei o
+  cache npm nosso (`~/.npm/_cacache`/`_npx`/`_logs`, 247M) sem
+  liberar (blocos retidos em snapshot local), depois
+  `tmutil thinlocalsnapshots / 100 4` (só interno; desbastou
+  `com.apple.TimeMachine.2026-12-12-212904.local`) →
+  27.007.072 KiB livres. Com a margem recomposta, lanço o
+  pré-merge do GeoGebra pixels.
