@@ -3397,3 +3397,23 @@ no commit seguinte.
   `150966551935`, linux `150966551911`, windows `150966551748`),
   `ALL PROOFS CHECK` conferido 1× por job no log. Rust A2 FECHADO
   (fatia `65b451f`, merge `5bc7710`).
+- Fatia Rust A3 (status do cofre) em worktree própria
+  `rust-a3-cofre` (branch `t3/rust-a3-cofre`, tip `1ac7ed3`),
+  mesclada em `d191f3d`: ramo `Err` de `casca_cofre_status` devolve
+  `readable:false` como a fiel (a montagem virou a função pura
+  `status_de_existe`, testada nos três ramos; prova por mutação:
+  `readable:true` volta FAILED). Keyring do SO no Windows/Linux
+  fica registrado como fatia futura no RESULTADO (dono:
+  orquestradora). Suíte local completa do merge verde: npm
+  681/681, fidelidade 673, check 282, parity ok, proof ALL PROOFS
+  CHECK, tear 200/200; cargo 270 passed/1 ignored; bundle exit 0;
+  test:janela 10/10 sobre snapshot no HD externo, MD5
+  `124985a3…` igual antes/depois; test:atualizador 3/3. Disco:
+  antes do bundle 26.060.056 KiB (abaixo do piso); limpeza só dos
+  nossos caches de download (`~/.cargo/registry/*`, `~/.npm/_cacache`,
+  regeneráveis com rede) + `tmutil thinlocalsnapshots / 100 4`
+  interno → 27.739.172 KiB; fixture `atualizador-teste-*`
+  preservada e conferida. CI `49079380821` (head `d191f3d`):
+  success ×3 (linux `150970692173`, windows `150970692421`,
+  macos `150970692432`), `ALL PROOFS CHECK` 1× por job. Rust A3
+  FECHADO (fatia `1ac7ed3`, merge `d191f3d`).
