@@ -268,6 +268,7 @@ pub async fn casca_capturar_janela(
     }
     #[cfg(target_os = "windows")]
     {
+        let _ = &app;
         let textos = textos_salvos();
         let bytes = tauri::async_runtime::spawn_blocking(move || nativo_win::capturar(id, textos))
             .await
@@ -323,7 +324,7 @@ mod nativo_win {
         EnumWindows, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
         GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetProcessDPIAware,
     };
-    use windows_core::BOOL;
+    use windows::core::BOOL;
 
     struct Achada {
         hwnd: HWND,
@@ -381,7 +382,7 @@ mod nativo_win {
     }
 
     fn nome_processo(pid: u32) -> String {
-        let Ok(handle) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else {
+        let Ok(handle) = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) } else {
             return String::new();
         };
         let mut buf = vec![0u16; 1024];
@@ -390,7 +391,7 @@ mod nativo_win {
             QueryFullProcessImageNameW(
                 handle,
                 PROCESS_NAME_WIN32,
-                windows_core::PWSTR(buf.as_mut_ptr()),
+                windows::core::PWSTR(buf.as_mut_ptr()),
                 &mut tamanho,
             )
             .is_ok()
@@ -407,7 +408,7 @@ mod nativo_win {
     }
 
     fn processo_vivo(pid: u32) -> bool {
-        match OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) {
+        match unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) } {
             Ok(handle) => {
                 let _ = unsafe { CloseHandle(handle) };
                 true
