@@ -3317,3 +3317,60 @@ no commit seguinte.
   `150956202741`), `ALL PROOFS CHECK` conferido 1× por job
   no log. GeoGebra pixels FECHADO (merge `cd126aa` + pubkey
   de teste regenerada `56957b0`).
+- Fatia "sondas honestas + guarda" (`edee87c`, direto na fase-1 —
+  REGRA NOVA do Duet 03:25 BRT: daqui em diante fatia nova só em
+  worktree própria no HD via subagente, mesclada depois, nunca
+  commitada direto): Testes A1/A2/M5 + Shim 2.1/2.2/2.3.
+  f10/f14/f15/f16 acumulam desfechos e saem 1 com a lista (f15:
+  principal Cmd+=/p.12 falho não é absolvido pelo fallback;
+  `fecharApp` indefinido → `derrubar`); webdriver confere a
+  semente no disco e exige o marcador na fonte da página antes
+  do screenshot (`ERRO_ISOLAMENTO_WEBDRIVER` sem marcador, nenhum
+  PNG); b6/b7/b6b com runtime sob a iso da execução e config
+  sintética semeada+conferida (dependência cruzada
+  `preparar`→`livros`/`config` quebrada). Regressão nova
+  `casca-sondas-honestas.test.mjs`: 4/4 no código novo, 0/4 no
+  antigo. Suíte local completa verde: npm test 681/681,
+  fidelidade 673, check 282, parity ok, proof ALL PROOFS CHECK,
+  tear 200/200; cargo real (pesado.sh) 268 passed/1 ignored;
+  bundle assinado exit 0; test:janela 10/10 sobre snapshot no
+  HD externo, MD5 `c8d96c07…` igual antes/depois;
+  test:atualizador 3/3. Contagem inalterada: 45 [x]/9 [~]/0 [ ].
+- Fixture do atualizador (confirmação pedida pelo Duet 03:25 BRT,
+  com saída de comando): a chave privada de teste NOVA vive FORA
+  do repo em `~/Library/Caches/summa-nativo/atualizador-teste-chaves/atualizador-teste.key`
+  (+ `.key.pub`); `git ls-files` não lista nenhuma chave/`.key`/
+  `.pem`/segredo; o diff do push `56957b0..edee87c` tem ZERO
+  menções a pubkey; a troca de pubkey foi só no commit `56957b0`
+  e só em `tauri.updater-teste.conf.json` (1 linha); a conf de
+  produção `tauri.updater.conf.json` está intocada desde
+  `2cf05c3` (B.10). LIMPEZA DE DISCO NUNCA PODE APAGAR
+  `~/Library/Caches/summa-nativo/atualizador-teste-chaves/` nem
+  `atualizador-teste-work/` — foi a limpeza leve abaixo do piso
+  que os apagou por engano no merge do GeoGebra; em limpeza,
+  excluí-los sempre (restaurar = RESULTADO-ATUALIZADOR §6).
+- Veredito de motor do GeoGebra pixels vs o resíduo aceito em
+  12/12 (pergunta do Duet 03:25 BRT): é quantificação NOVA, não
+  o mesmo resíduo de 1 pt das fileiras 3–4 do Álgebra aceito em
+  12/12 — o piso constante de 26.858 px FORA do painel
+  (grade/rótulos/reta) e as duas variantes de altura de fileira
+  são achados desta fatia; a deriva de fileira é do mesmo
+  mecanismo (métrica de fonte do pack, presente também na fiel:
+  fiel×fiel 0,956% só no painel; porte×porte 0,000%). Prova do
+  critério do Lucas no `RESULTADO-B11-GEOGEBRA-PIXELS.md`:
+  zero pixel forte (delta >32) longe de traço/glifo dos dois
+  lados em todos os pares; mesmos objetos/textos/quebras do
+  Álgebra; separadores medidos nos dois temas; piso de 26.858 px
+  idêntico em r1/r2/claro/escuro. Aceitação mantida sob essa
+  prova; se o Duet exigir medição direta de caixa de texto fora
+  do painel (hoje inferida da constância + classe de borda), o
+  item volta a [~] fechado só pelo Lucas.
+- P2-fixes e D29 (pergunta do Duet 03:25 BRT): FECHADOS antes
+  desta janela — P2-fixes merge `ab9451a` (+ regen `39b8883`),
+  CI `49056916847` success ×3; D29 merge `c56a77b`, CI
+  `49058210608` success ×3 (heads conferidos via gh).
+- CI `49075780107` (head `edee87c`): success ×3 (macos
+  `150959352636`, linux `150959352336`, windows `150959352657`),
+  `ALL PROOFS CHECK` conferido 1× por job no log. Fatia sondas
+  honestas FECHADO (commit direto `edee87c` — a última nesse
+  formato; daqui em diante, worktree própria no HD por fatia).
