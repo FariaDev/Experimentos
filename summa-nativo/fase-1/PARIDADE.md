@@ -650,6 +650,44 @@ resto 58).
   daqui é instalar e abrir o `.deb`/AppImage numa VM local gratuita
   se houver disco, mais o build no CI; sem máquina Win/Linux local,
   o resto fica com o dono: **Lucas** (revisão do Duet 08:25 UTC).
+- Nota 2026-12-12 (atualizador-componentes, D29 — `RESULTADO-B11-UPDATER-COMPONENTES.md`;
+  caixa segue `[~]`, nenhum flip): o stub provisório do `desk.components`
+  saiu com dono e prova — produtor 1:1 do `components.cjs` fiel portado
+  (`atualizador-componentes-shim.mjs` + comandos `casca_*` em `sobre.rs`:
+  OpenCode do PATH, Xournal++ do alvo da config com última sob clique/cache
+  de 24 h; sem linha de Node no bundle pela regra #148 do instalador).
+  Renderer fiel intacto; 14 testes novos nos dois idiomas + `shim-boot`
+  inteiro; suíte 473/473, fidelidade 673, cargo 129+1. Endpoint/chave reais
+  e default-on seguem com o Lucas (D29.7) e o par visual do Sobre é da
+  verificação — por isso o item fica `[~]`: esta nota só tira o
+  `components` da lista de stubs do D29, sem fechar o atualizador.
+- Nota 2026-12-12 (recheck da D29 — `RESULTADO-B11-D29-RECHECK.md`; caixa
+  segue `[~]`, nenhum flip): conferidos 17 pontos fiel×porte (ordem do
+  núcleo, Mesa filtrada fora, consumo no `#about-dialog`, OpenCode do
+  PATH, Xournal++ sob clique/cache de 24 h, sem Node no bundle):
+  15 CONFORME e 2 CORRIGIDO com teste de regressão (costura que rejeita
+  não derruba mais o painel; `tag_name` da API sem `v` aceito como na
+  fiel). Retry único da API, plist binário e dedup de GETs viraram
+  DECISÃOs R1–R3 do recheck. Suíte 476/476, fidelidade 673, cargo 132+1.
+  Endpoint/chave/default-on seguem com o Lucas (D29.7).
+- Nota 2026-12-12 (decisões do recheck D29 — `RESULTADO-B11-D29-DECISOES.md`;
+  caixa segue `[~]`, nenhum flip): R1/R2/R3 implementadas com teste nomeado
+  vermelho→verde — retry único da reserva da API (408/429/502/503/504,
+  `Retry-After` em segundos e data HTTP, teto de 3 s, espelho do
+  `defaultFetchJson` fiel), plist binário aceito ao ler o `Info.plist` do
+  bundle (a fiel aceita via PlistBuddy/plutil, provado em fixture lida pelas
+  duas ferramentas reais; leitor `bplist00` próprio, XML intacto) e dedup do
+  GET da API em voo no coletor (espelho do `sharedFetchJson` fiel). Suíte
+  477/477, fidelidade 673, cargo 139+1. Endpoint/chave/default-on seguem com
+  o Lucas (D29.7) e o par visual do Sobre é da verificação — por isso o item
+  fica `[~]`.
+- Nota 2026-12-12 (repreparo 2 da D29 — `RESULTADO-B11-D29-REPREP2.md`; caixa
+  segue `[~]`, nenhum flip): os 5 commits da fatia (atualizador, recheck e
+  decisões R1–R3) foram transplantados da prep sobre a mainline `d6a2642` —
+  união base+fatia no `shim-boot`/`casca.html` (regenerado pelo gerador) e o
+  teste R12 do `components` alinhado ao produtor real. Suíte do repreparo:
+  npm 610/610, fidelidade 673, check 253; cargo com pendência declarada no
+  RESULTADO do repreparo (a prova é a suíte do merge).
 
 ## Decisões de diferença (preencher ao usar)
 

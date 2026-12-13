@@ -264,7 +264,7 @@ export function criarMetodosConfig(deps) {
       captureAvailable: deps.capturarAtiva(), windowCaptureAvailable: deps.capturarAtiva(), ambitusLinked: false,
       platform: 'darwin',
       language: idiomaResolvido(estado),
-      deskVersion: '1.5.3 (casca B.1)', releaseVersion: '1.5.3', usesSystemNode: true,
+      deskVersion: '1.5.3 (casca B.1)', releaseVersion: '1.5.3', usesSystemNode: false, /* D29/#148: bundle sem Node do sistema */
     };
     /* B.11 fatia 19: a aba Livre (B.6) tinha o workspace vazio aqui; a
        fábrica do shim injeta o payload da sessão, a Livre encabeçando as
