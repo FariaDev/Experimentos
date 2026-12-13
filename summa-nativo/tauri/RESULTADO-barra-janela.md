@@ -66,6 +66,16 @@ do menu nativo diferem entre os toolkits.
 | Escuro, barra | 39 594 | 16 020 |
 | Escuro, menu | 42 733 | 39 368 |
 
+**Suíte Rust no Linux:** em `summa-nativo/fase-1` (`af326bd`),
+o teste `rodar_versao_com_prazo_le_a_saida_aparada` falhou porque
+`/bin/echo --version` imprime o banner do GNU coreutils. O caminho
+é absoluto; não é uma diferença de `PATH`. O teste, restrito a Unix
+por `#[cfg(unix)]`, agora usa `/usr/bin/printf` com espaços e quebra
+de linha para verificar o mesmo corte de espaços. A suíte local
+`cargo test --release` registrou 273 aprovados, 0 falhas e 2 ignorados.
+O [CI Linux da base](https://github.com/FariaDev/Experimentos/actions/runs/49159587567/job/151225075482)
+passou, mas não executa `cargo test`.
+
 ## Windows — pendente
 
 Executar em um desktop Windows interativo (MSVC e WebView2 instalados),
