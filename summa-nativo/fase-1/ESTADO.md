@@ -3864,6 +3864,32 @@ no commit seguinte.
   `casca-real/node_modules/@tauri-apps/api/core.js`); o job
   passou no novo head, sem alteração na instalação ou nos
   testes de retomada.
+- MARCO disco (13/12, ok do Lucas "Pode mandar" via Duet):
+  Lucas fora de casa, sem tmutil hoje. df antes
+  23.218.072 KiB; faltavam ~1,20M KiB para o piso
+  24.414.063 KiB. Movidos para o HD externo
+  (`/Volumes/Hd 1tb/summa-slices/recuperado-2026-12-13/`,
+  nada apagado, tudo recriável ou recolocável no lugar):
+  `~/.cache/gh` 337.756 KiB; `~/Library/Caches/ms-playwright`
+  600.036 KiB; `~/Library/Caches/summa-nativo-tauri`
+  34.284 KiB; `~/Library/Caches/electron` 236.296 KiB;
+  de `~/Library/Caches/summa-nativo`, 217 subdirs
+  `iso-*`/`casca-b6-prova` ≈291.848 KiB. Total ≈1.500.220 KiB.
+  Ficaram no lugar, intocados: `atualizador-teste-chaves`
+  (8 KiB) e `atualizador-teste-work` (129.080 KiB) na lista
+  NUNCA da limpeza; `target-tauri` é symlink para o HD
+  (0 KiB internos). Não tocado: dados do Lucas (uv, apps),
+  Summa real, outros projetos, Time Machine.
+  df depois: 23.162.512 KiB — NÃO subiu: os blocos liberados
+  estão presos em snapshots locais do Time Machine
+  (com.apple.TimeMachine.2026-12-13-*, listados sem sudo;
+  `diskutil apfs list`: container 23,7 GB não alocados).
+  O piso só se destrava com o tmutil do Lucas (sudo) ou com
+  autorização para forçar a purga; sem isso, trabalho leve e
+  fila F5 → Livros → par 1100 preparada e parada no portão.
+  DECISÃO PARA O DUET: Lucas roda
+  `sudo tmutil thinlocalsnapshots / 999999999999 4`
+  quando puder, ou autoriza outro caminho sem sudo.
 - MARCO Rust A3 (cofre do SO), fatia `t3/rust-a3-keyring`: o
   Credential Manager no Windows e o Secret Service no Linux guardam
   a chave do Zen sem fallback em disco; Keychain macOS mantido.
@@ -3875,3 +3901,12 @@ no commit seguinte.
   só a máscara. Prova no cofre Windows segue pendente, com teste
   real opt-in e dono registrados na PARIDADE. Suíte local e limites
   em `tauri/RESULTADO-B11-RUST-A3-KEYRING.md`.
+- Adendo ao MARCO disco (13/12): medido no destino, os 217
+  subdirs `iso-*` ocupam 51.333.848 KiB no HD (eram clones
+  APFS no disco interno — o `du` de lá lia ≈291.848 KiB por
+  extents compartilhados; a cópia para o HD materializou os
+  dados). Os demais itens conferem com a medida da origem
+  (playwright 600.036, gh 337.756, electron 236.296;
+  summa-nativo-tauri 67.992 no destino). HD livre segue com
+  300.184.244 KiB; a cópia é recriável e pode sair da pasta
+  `recuperado-2026-12-13` quando o piso voltar.
