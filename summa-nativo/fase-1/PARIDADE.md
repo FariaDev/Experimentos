@@ -83,6 +83,19 @@ resto 58).
   suíte completa verde na árvore mesclada (npm 551/551, cargo 166/0/1);
   os limites acima seguem com os donos deles (título/barra no item
   próprio; accelerator no mapa B.9 deste item).
+  P2 da revisão de área (`tauri/RESULTADO-B11-MENUS-I18N-P2.md`, sem
+  mudar esta caixa): ordem Recortar/Copiar do Editar, `CmdOrCtrl+R` do
+  Recarregar, tecla multibyte, teto de 40 na ordem de envio + erro no
+  shim, menu inicial e textos do Conferir já no idioma resolvido,
+  `?lang=` da lateral e título dela pelo documento, flush no Sair pelo
+  menu e zoom de janela sem painel corrigidos com teste nomeado;
+  ordem `[cancelar, confirmar]` do diálogo destrutivo executada pelo
+  rótulo (DECISÃO nº 33) com prova em cargo — o Enter/Esc em runtime
+  segue sem prova (DECISÃO nº 35); Alt no Win/Linux não executado
+  (DECISÃO nº 36). Nenhuma captura nova nesta fatia.
+  Repreparo 2 sobre `d6a2642` (`tauri/RESULTADO-B11-MENUS-P2-REPREP2.md`):
+  mesmos P2 transplantados, suíte verde na árvore mesclada; nenhuma
+  caixa mudou por esta nota.
 - [~] Geometria de janela do SO (B.9): posição/tamanho/restauração
   fiéis provados no macOS (semeado = aberto); decisão fina de
   monitor (interno/externo, sonda `CGDisplayIsBuiltin`) e overlay

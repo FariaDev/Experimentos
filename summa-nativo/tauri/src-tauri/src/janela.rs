@@ -137,6 +137,13 @@ pub fn casca_sidechat_sempre_topo(app: AppHandle, ligado: bool) -> Result<bool, 
 /// Rótulo da janela desanexada do chat lateral (o nome fixo fiel).
 pub const ROTULO_LATERAL: &str = "mesa-sidechat";
 
+/// A URL da casca na lateral, já no idioma resolvido (P2-5): sem o
+/// `?lang=`, o virgem em sistema `en` pintava os fallbacks PT na janela
+/// solta (o redirect da principal já montava o parâmetro).
+fn url_da_lateral(idioma: &str) -> String {
+    format!("casca.html?lang={idioma}")
+}
+
 /// Solta o chat lateral numa janela Tauri própria (B.11 fatia 5): o
 /// `window.open` fiel não cria janela no WKWebView do Tauri (medido na
 /// prova da fatia: o clique de soltar não abria nada), então o shim abre
@@ -194,12 +201,15 @@ pub fn casca_sidechat_soltar(
     let colocada = geometria::resolver_lateral(&areas, primario, preferida, guardados);
     let largura = colocada.width;
     let altura = colocada.height;
+    /* Sem `.title(...)` fixo (P2-14): a 1.5.3 não titulava a filha — o
+       título era o do documento, que o shim publica já localizado
+       (`publicarTituloLateralSoltado`). O `?lang=` (P2-5) faz o
+       `i18n-pending` valer também na lateral virgem em sistema `en`. */
     let mut construtor = tauri::webview::WebviewWindowBuilder::new(
         &app,
         ROTULO_LATERAL,
-        tauri::WebviewUrl::App("casca.html".into()),
+        tauri::WebviewUrl::App(url_da_lateral(crate::idioma_resolvido_do_processo()).into()),
     )
-    .title("Chat lateral")
     .inner_size(largura, altura)
     .min_inner_size(240.0, 240.0);
     if let (Some(pos_x), Some(pos_y)) = (colocada.x, colocada.y) {
@@ -1001,17 +1011,40 @@ pub async fn casca_confirmar(
             return Ok(resposta == "sim");
         }
     }
-    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
-    let botoes = MessageDialogButtons::OkCancelCustom(confirmar, cancelar.unwrap_or_else(|| "Cancelar".to_string()));
-    let clicado = app
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult};
+    /* Ordem fiel (P2-13, DECISÃO B.11 nº 33 executada): [cancelar,
+       confirmar] — na fiel o primeiro botão é o padrão (`defaultId: 0`)
+       e o cancelamento, então Enter cancela em vez de confirmar. O
+       resultado vem pelo rótulo clicado (`blocking_show_with_result`),
+       não pela posição: clique no confirmar é `Some(texto_confirmar)`,
+       clique no cancelar e fechar/Esc sem botão são o resto — nunca
+       confirmam. Os dois textos iguais não ocorrem nos chamadores
+       (o ramo toma o confirmar pela igualdade, como o `response` fiel
+       tomava pelo índice). */
+    let texto_cancelar = cancelar.unwrap_or_else(|| "Cancelar".to_string());
+    let botoes = MessageDialogButtons::OkCancelCustom(texto_cancelar, confirmar.clone());
+    let resultado = app
         .dialog()
         .message(mensagem)
         .title(titulo)
         .kind(MessageDialogKind::Warning)
         .buttons(botoes)
-        .blocking_show();
-    eprintln!("[casca-confirmar] via=nativo confirmado={clicado}");
-    Ok(clicado)
+        .blocking_show_with_result();
+    let rotulo = match &resultado {
+        MessageDialogResult::Custom(texto) => Some(texto.as_str()),
+        _ => None,
+    };
+    let confirmado = interpretar_clique_confirmacao(rotulo, &confirmar);
+    eprintln!("[casca-confirmar] via=nativo rotulo={rotulo:?} confirmado={confirmado}");
+    Ok(confirmado)
+}
+
+/// Diz se o clique do diálogo destrutivo foi o botão de confirmar, pelo
+/// rótulo (P2-13): só o rótulo de confirmar confirma; o de cancelar, o
+/// Esc/fechar sem botão e o diálogo recusa­do valem como cancelamento —
+/// a direção segura, como o `response === 1` fiel. Pura para a matriz.
+fn interpretar_clique_confirmacao(rotulo: Option<&str>, texto_confirmar: &str) -> bool {
+    rotulo == Some(texto_confirmar)
 }
 
 /// O desfecho da exportação da conversa, no contrato que o renderer fiel
@@ -1225,6 +1258,35 @@ pub fn casca_pdf_soltado_validar(caminho: String) -> Result<SoltoValidado, Strin
 #[cfg(test)]
 mod testes_janela {
     use super::*;
+
+    #[test]
+    fn clique_no_confirmar_e_o_unico_que_confirma() {
+        /* P2-13: pelo rótulo, a direção segura — cancelar, Esc/fechar sem
+           botão (`None`) nunca confirmam. */
+        assert!(interpretar_clique_confirmacao(Some("Remover"), "Remover"));
+        assert!(!interpretar_clique_confirmacao(Some("Cancelar"), "Remover"));
+        assert!(!interpretar_clique_confirmacao(None, "Remover"));
+        assert!(!interpretar_clique_confirmacao(Some("Remover "), "Remover"));
+    }
+
+    #[test]
+    fn botoes_do_confirmar_nascem_cancelar_primeiro() {
+        /* P2-13 (DECISÃO nº 33 executada): a ordem fiel [cancelar,
+           confirmar] no código que monta o diálogo. */
+        let fonte = include_str!("janela.rs");
+        let inicio = fonte.find("OkCancelCustom(texto_cancelar, confirmar.clone())");
+        assert!(inicio.is_some(), "OkCancelCustom(cancelar, confirmar) presente");
+    }
+
+    #[test]
+    fn lateral_nasce_com_lang_e_sem_titulo_fixo() {
+        /* P2-5/P2-14: a lateral abre com o `?lang=` resolvido e sem o
+           título PT fixo — o título é o do documento, localizado. */
+        assert_eq!(url_da_lateral("en"), "casca.html?lang=en");
+        assert_eq!(url_da_lateral("pt-BR"), "casca.html?lang=pt-BR");
+        let fonte = include_str!("janela.rs");
+        assert!(!fonte.contains(".title(\"Chat lateral\")"), "sem título PT fixo na lateral");
+    }
 
     #[test]
     fn comando_de_titulo_e_zoom_respeita_a_janela_chamadora() {

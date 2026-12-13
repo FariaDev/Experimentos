@@ -25,7 +25,9 @@ const MODS_ACCEL: [&str; 11] = [
 /// Diz se um accelerator do Electron é aceitável (o `validAccelerator` fiel):
 /// até 3 modificadores conhecidos, sem repetir, e uma tecla válida.
 pub fn accelerator_valido(valor: &str) -> bool {
-    if valor.is_empty() || valor.len() > 40 {
+    /* O comprimento fiel conta caracteres (o `length` JS), não bytes: um
+       accelerator com tecla multibyte como `CmdOrCtrl+ç` vale (P2-8). */
+    if valor.is_empty() || valor.chars().count() > 40 {
         return false;
     }
     let partes: Vec<&str> = valor.split('+').collect();
@@ -49,7 +51,9 @@ pub fn accelerator_valido(valor: &str) -> bool {
 }
 
 fn tecla_valida(tecla: &str) -> bool {
-    if tecla.len() == 1 {
+    /* Um caractere, não um byte (P2-8): a regex fiel aceita qualquer
+       caractere não-espaço que não seja `+` (`desk-menu.cjs:19`). */
+    if tecla.chars().count() == 1 {
         return !tecla.chars().next().is_some_and(|c| c.is_whitespace()) && tecla != "+";
     }
     match tecla {
@@ -66,9 +70,13 @@ fn tecla_valida(tecla: &str) -> bool {
 }
 
 /// Limpa o mapa vindo do renderer (o `normalizeKeymap` fiel): só ids do menu,
-/// accelerator válido ou `null` (sem atalho), até 40 chaves.
+/// accelerator válido ou `null` (sem atalho), até 40 chaves. O mapa chega
+/// como objeto JSON com a ordem de envio do shim (feature `preserve_order`
+/// do serde_json): o corte em 40 segue a ordem de inserção, como o
+/// `Object.entries` fiel (P2-9) — antes era `HashMap`, cuja ordem de hash
+/// escolhia quais chaves caíam na borda.
 pub fn normalizar_mapa_menu(
-    bruto: &HashMap<String, Option<String>>,
+    bruto: &serde_json::Map<String, serde_json::Value>,
 ) -> HashMap<String, Option<String>> {
     let mut limpo = HashMap::new();
     for (id, valor) in bruto.iter().take(40) {
@@ -76,10 +84,10 @@ pub fn normalizar_mapa_menu(
             continue;
         }
         match valor {
-            None => {
+            serde_json::Value::Null => {
                 limpo.insert(id.clone(), None);
             }
-            Some(texto) if accelerator_valido(texto) => {
+            serde_json::Value::String(texto) if accelerator_valido(texto) => {
                 limpo.insert(id.clone(), Some(texto.clone()));
             }
             _ => {}
@@ -93,7 +101,8 @@ pub fn normalizar_mapa_menu(
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PedidoMenu {
-    pub mapa: HashMap<String, Option<String>>,
+    /* Objeto JSON na ordem de envio (ver `normalizar_mapa_menu`, P2-9). */
+    pub mapa: serde_json::Map<String, serde_json::Value>,
     pub rotulos: HashMap<String, String>,
     pub conferir: bool,
     pub capturar_disponivel: bool,
@@ -104,8 +113,83 @@ fn rotulo<'a>(pedido: &'a PedidoMenu, chave: &str, padrao: &'a str) -> &'a str {
     pedido.rotulos.get(chave).map(|s| s.as_str()).unwrap_or(padrao)
 }
 
+/// Accelerator do Recarregar (P2-2): o papel `reload` do Electron nasce com
+/// `CmdOrCtrl+R` e não é remapeável (fora do `MENU_ACCEL` fiel), então é
+/// fixo como na 1.5.3 — antes o item custom nascia sem accelerator nenhum.
+pub const ACCEL_RECARREGAR: &str = "CmdOrCtrl+R";
+
+/* Rótulos do menu inicial nos dois idiomas (P2-4): o menu nasce já no
+   idioma resolvido em vez dos fallbacks PT, como o `buildMenu` fiel no
+   boot. As tabelas espelham `ROTULOS_MENU_PT/EN` do shim e são conferidas
+   contra os catálogos em `testes_menu::rotulos_iniciais_iguam_os_catalogos`. */
+pub const ROTULOS_MENU_PT_RUST: [(&str, &str); 23] = [
+    ("menu.aboutApp", "Sobre a Summa"),
+    ("menu.settingsItem", "Configurações…"),
+    ("menu.role.quit", "Sair da Summa"),
+    ("menu.edit", "Editar"),
+    ("menu.role.undo", "Desfazer"),
+    ("menu.role.redo", "Refazer"),
+    ("menu.role.cut", "Recortar"),
+    ("menu.role.copy", "Copiar"),
+    ("menu.role.paste", "Colar"),
+    ("menu.role.selectAll", "Selecionar tudo"),
+    ("chrome.study", "Estudar"),
+    ("menu.check", "Conferir {app}"),
+    ("menu.checkGeogebra", "Conferir GeoGebra"),
+    ("menu.toggleTutor", "Alternar tutor"),
+    ("menu.stop", "Parar"),
+    ("menu.view", "Visualizar"),
+    ("menu.palette", "Buscar ações…"),
+    ("menu.role.reload", "Recarregar"),
+    ("menu.role.togglefullscreen", "Tela cheia"),
+    ("menu.window", "Janela"),
+    ("menu.help", "Ajuda"),
+    ("menu.guide", "Guia da Summa"),
+    ("menu.about", "Sobre"),
+];
+
+pub const ROTULOS_MENU_EN_RUST: [(&str, &str); 23] = [
+    ("menu.aboutApp", "About Summa"),
+    ("menu.settingsItem", "Settings…"),
+    ("menu.role.quit", "Quit Summa"),
+    ("menu.edit", "Edit"),
+    ("menu.role.undo", "Undo"),
+    ("menu.role.redo", "Redo"),
+    ("menu.role.cut", "Cut"),
+    ("menu.role.copy", "Copy"),
+    ("menu.role.paste", "Paste"),
+    ("menu.role.selectAll", "Select All"),
+    ("chrome.study", "Study"),
+    ("menu.check", "Check {app}"),
+    ("menu.checkGeogebra", "Check GeoGebra"),
+    ("menu.toggleTutor", "Toggle tutor"),
+    ("menu.stop", "Stop"),
+    ("menu.view", "View"),
+    ("menu.palette", "Search actions…"),
+    ("menu.role.reload", "Reload"),
+    ("menu.role.togglefullscreen", "Toggle Full Screen"),
+    ("menu.window", "Window"),
+    ("menu.help", "Help"),
+    ("menu.guide", "Summa guide"),
+    ("menu.about", "About"),
+];
+
+/// Os rótulos do menu inicial no idioma resolvido (`en` escolhe o EN; o
+/// resto fica no PT, a mesma regra dos textos do Conferir).
+pub fn rotulos_do_idioma(idioma: &str) -> HashMap<String, String> {
+    let tabela: &[(&str, &str); 23] = if idioma == "en" {
+        &ROTULOS_MENU_EN_RUST
+    } else {
+        &ROTULOS_MENU_PT_RUST
+    };
+    tabela.iter().map(|(chave, texto)| ((*chave).to_string(), (*texto).to_string())).collect()
+}
+
 /// Accelerator efetivo de um id: o remapeado quando presente, senão o padrão.
 fn accel_de(mapa: &HashMap<String, Option<String>>, id: &str) -> Option<String> {
+    if id == "reload" {
+        return Some(ACCEL_RECARREGAR.to_string());
+    }
     if let Some(remap) = mapa.get(id) {
         return remap.clone();
     }
@@ -173,8 +257,9 @@ fn instalar_menu_interno(
         .item(&PredefinedMenuItem::undo(app, Some(rotulo(pedido, "menu.role.undo", "Desfazer")))?)
         .item(&PredefinedMenuItem::redo(app, Some(rotulo(pedido, "menu.role.redo", "Refazer")))?)
         .item(&separador)
-        .item(&PredefinedMenuItem::copy(app, Some(rotulo(pedido, "menu.role.copy", "Copiar")))?)
+        /* Ordem fiel do Editar: Recortar, Copiar, Colar (P2-1). */
         .item(&PredefinedMenuItem::cut(app, Some(rotulo(pedido, "menu.role.cut", "Recortar")))?)
+        .item(&PredefinedMenuItem::copy(app, Some(rotulo(pedido, "menu.role.copy", "Copiar")))?)
         .item(&PredefinedMenuItem::paste(app, Some(rotulo(pedido, "menu.role.paste", "Colar")))?)
         .item(&PredefinedMenuItem::select_all(
             app,
@@ -275,8 +360,18 @@ pub fn casca_menu_atualizar(app: tauri::AppHandle, pedido: PedidoMenu) -> Result
 mod testes_menu {
     use super::*;
 
-    fn mapa(de: &[(&str, Option<&str>)]) -> HashMap<String, Option<String>> {
-        de.iter().map(|(k, v)| (k.to_string(), v.map(|s| s.to_string()))).collect()
+    fn mapa(de: &[(&str, Option<&str>)]) -> serde_json::Map<String, serde_json::Value> {
+        de.iter()
+            .map(|(k, v)| {
+                (
+                    k.to_string(),
+                    match v {
+                        Some(texto) => serde_json::Value::String(texto.to_string()),
+                        None => serde_json::Value::Null,
+                    },
+                )
+            })
+            .collect()
     }
 
     #[test]
@@ -324,6 +419,77 @@ mod testes_menu {
                 assert!(accelerator_valido(a), "{id}: {a}");
             }
         }
+    }
+
+    #[test]
+    fn tecla_multibyte_conta_caractere_nao_byte() {
+        /* P2-8: a regex fiel aceita um caractere não-ASCII como tecla. */
+        assert!(accelerator_valido("CmdOrCtrl+ç"), "ç vale");
+        assert!(accelerator_valido("CmdOrCtrl+€"), "€ vale");
+        assert!(accelerator_valido("CmdOrCtrl+α"), "α vale");
+        assert!(accelerator_valido("ç"), "tecla sozinha multibyte vale");
+        assert!(!accelerator_valido("CmdOrCtrl+ "), "espaço não vale");
+    }
+
+    #[test]
+    fn teto_de_quarenta_segue_a_ordem_de_envio() {
+        /* P2-9: o corte em 40 segue a ordem do objeto, como o
+           `Object.entries` fiel — não a ordem de hash. */
+        let texto_atras = {
+            let mut partes: Vec<String> = (0..40).map(|n| format!("\"k{n:02}\":\"F1\"")).collect();
+            partes.push("\"help\":\"F2\"".to_string());
+            format!("{{{}}}", partes.join(","))
+        };
+        let atras: serde_json::Map<String, serde_json::Value> =
+            serde_json::from_str(&texto_atras).unwrap();
+        assert!(normalizar_mapa_menu(&atras).is_empty(), "a 41ª chave cai fora do teto");
+        let texto_frente = {
+            let mut partes = vec!["\"help\":\"F2\"".to_string()];
+            partes.extend((0..44).map(|n| format!("\"k{n:02}\":\"F1\"")));
+            format!("{{{}}}", partes.join(","))
+        };
+        let frente: serde_json::Map<String, serde_json::Value> =
+            serde_json::from_str(&texto_frente).unwrap();
+        let limpo = normalizar_mapa_menu(&frente);
+        assert_eq!(limpo.get("help").cloned().flatten().as_deref(), Some("F2"));
+    }
+
+    #[test]
+    fn recarregar_tem_accelerator_fixo_do_papel() {
+        /* P2-2: `reload` fora do mapa remapeável, `CmdOrCtrl+R` fixo. */
+        assert_eq!(accel_de(&HashMap::new(), "reload").as_deref(), Some("CmdOrCtrl+R"));
+        let limpo = normalizar_mapa_menu(&mapa(&[("reload", Some("F5"))]));
+        assert!(!limpo.contains_key("reload"), "reload não é remapeável, como na fiel");
+        assert_eq!(accel_de(&limpo, "reload").as_deref(), Some("CmdOrCtrl+R"));
+    }
+
+    #[test]
+    fn rotulos_iniciais_iguam_os_catalogos() {
+        /* P2-4: as tabelas do menu inicial são os textos do catálogo 1.5.3. */
+        for (idioma, arquivo, tabela) in [
+            ("pt-BR", "pt-BR.json", &ROTULOS_MENU_PT_RUST),
+            ("en", "en.json", &ROTULOS_MENU_EN_RUST),
+        ] {
+            let caminho = concat!(env!("CARGO_MANIFEST_DIR"), "/../casca-real/src/locales/");
+            let texto = std::fs::read_to_string(format!("{caminho}{arquivo}"))
+                .unwrap_or_else(|e| panic!("ler {arquivo}: {e}"));
+            let catalogo: serde_json::Value = serde_json::from_str(&texto).unwrap();
+            for (chave, esperado) in tabela.iter() {
+                assert_eq!(catalogo.get(*chave).and_then(|v| v.as_str()), Some(*esperado), "{idioma}:{chave}");
+            }
+        }
+        assert_eq!(rotulos_do_idioma("en").get("menu.edit").map(|s| s.as_str()), Some("Edit"));
+        assert_eq!(rotulos_do_idioma("pt-BR").get("menu.edit").map(|s| s.as_str()), Some("Editar"));
+        assert_eq!(rotulos_do_idioma("fr").get("menu.edit").map(|s| s.as_str()), Some("Editar"));
+    }
+
+    #[test]
+    fn menu_editar_recorta_antes_de_copiar() {
+        /* P2-1: a ordem Recortar/Copiar do Editar fiel (cut,copy,paste). */
+        let fonte = include_str!("menu.rs");
+        let recortar = fonte.find("PredefinedMenuItem::cut").expect("item cut presente");
+        let copiar = fonte.find("PredefinedMenuItem::copy").expect("item copy presente");
+        assert!(recortar < copiar, "cut antes de copy no menu Editar");
     }
 
     #[test]

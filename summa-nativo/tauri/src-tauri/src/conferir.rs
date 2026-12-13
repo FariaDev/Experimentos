@@ -68,7 +68,10 @@ impl TextosConferir {
 /// Os textos no idioma guardado no estado isolado (lido na hora: a
 /// troca de idioma na casca vale já para a próxima captura).
 pub fn textos_salvos() -> TextosConferir {
-    TextosConferir::do_idioma(crate::idioma_salvo_do_estado().as_deref())
+    /* P2-6: o idioma resolvido (salvo > sistema), como o `ui()` do host
+       fiel — antes só o salvo, e o virgem em sistema `en` lia os erros
+       do Conferir em PT. */
+    TextosConferir::do_idioma(Some(crate::idioma_resolvido_do_processo()))
 }
 
 /// A captura de janela existe nesta plataforma, como o
