@@ -26,9 +26,10 @@ cd "$DIR_TAURI"
 
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/Library/Caches/summa-nativo/target-tauri}"
 
-# Disco: REGRAS.md manda parar abaixo de 25 GB livres (valor em KiB).
+# Disco: parar abaixo de 25 GB decimais livres (piso do Duet, 13/12:
+# 24.414.063 KiB; o valor antigo 26.214.400 era 25 GiB, acima do piso).
 livre_kib=$(df -k / | awk 'NR==2 {print $4}')
-minimo_kib=26214400
+minimo_kib=24414063
 if [ "$livre_kib" -lt "$minimo_kib" ]; then
   echo "erro: disco com ${livre_kib} KiB livres em /, esperado >= ${minimo_kib} KiB (25 GB)" >&2
   exit 1
