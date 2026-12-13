@@ -2884,3 +2884,8 @@ janela-interferencia-entre-casos segue registrado com dono
 até acumular corridas seguidas. test:atualizador exit 0 (3/3
 PASS). Contagem mecânica: 45 [x] / 9 [~] / 0 [ ]. CI deste
 push no commit seguinte.
+- CI `49051744450` (head `a39745b`, push
+  `297c285..a39745b`): success ×3 (linux/windows/macos),
+  `ALL PROOFS CHECK` conferido 1× por job no log. Isolamento
+  do harness FECHADO. Push seguinte carrega este registro
+  junto do merge dos Menus.
