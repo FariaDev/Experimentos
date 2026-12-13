@@ -37,6 +37,7 @@ mod promocao;
 mod promocao_diario;
 mod pending;
 mod retomada;
+mod sobre;
 mod tutor;
 mod vista;
 
@@ -724,7 +725,7 @@ fn bases_arxiv_de(base: Option<String>) -> (String, String) {
     }
 }
 
-fn garantir_provedor_rustls() {
+pub(crate) fn garantir_provedor_rustls() {
     static PROVEDOR: std::sync::Once = std::sync::Once::new();
     PROVEDOR.call_once(|| {
         if rustls::crypto::CryptoProvider::get_default().is_none() {
@@ -1577,7 +1578,11 @@ pub fn run() {
             pacote::casca_pacote_importar,
             ambitus::casca_ambitus_responder,
             ambitus::casca_ambitus_identidade,
-            ambitus::casca_ambitus_pronto
+            ambitus::casca_ambitus_pronto,
+            sobre::casca_xournal_versao,
+            sobre::casca_opencode_fatos,
+            sobre::casca_xournal_ultima_pagina,
+            sobre::casca_xournal_ultima_json
         ])
         .build(tauri::generate_context!())
         .expect("erro ao construir o app Tauri")

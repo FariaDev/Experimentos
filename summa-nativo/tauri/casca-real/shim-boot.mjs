@@ -69,6 +69,10 @@ import {criarBackupShim} from './backup-shim.mjs';
    RESULTADO-B11-AMBITUS.md (dono transferência). */
 import {criarPonteAmbitus} from './ambitus-shim.mjs';
 import {achatarPngSobreBrancoAmb} from './ambitus-png.mjs';
+/* D29 (R12-followup): as linhas do painel "Componentes" do Sobre pelo
+   produtor real (atualizador-componentes-shim.mjs + comandos casca_* de
+   sobre.rs) — antes, o stub mudo `async () => ({})` deixou o painel vazio. */
+import {criarComponentesAtualizador} from './atualizador-componentes-shim.mjs';
 
 const parametros = new URLSearchParams(location.search);
 /* R5 (idioma virgem): sem idioma salvo, a fiel resolve do locale do sistema
@@ -472,7 +476,7 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
        boot e o tutor GUARDADO do estado (`follow` incluso), com
        `chosen` quando há uma UI salva (language-host.cjs:43,49). */
     platform: 'darwin', language: {ui: idioma, tutor: normalizarIdiomaTutor(estado.tutorLanguage), chosen: idiomaSalvoNormalizado(estado.uiLanguage) !== ''},
-    deskVersion: '1.5.3 (casca B.1)', releaseVersion: '1.5.3', usesSystemNode: true,
+    deskVersion: '1.5.3 (casca B.1)', releaseVersion: '1.5.3', usesSystemNode: false, /* D29/#148: bundle sem Node do sistema */
   };
   /* B.11 fatia 19: com a aba Livre ativa, o initialData vira o do host
      fiel — a Livre encabeça as matérias (`allCourses`), o workspace é o
@@ -3049,6 +3053,34 @@ function snapshotPhoneDesligado() {
   return {state: 'off', count: 0, seen: false, url: '', address: '', candidates: [], qr: null};
 }
 
+/* D29: o produtor das linhas do Sobre. O cache da última do Xournal++
+   mora no localStorage da webview (mesma forma e TTL de 24 h do
+   update.json fiel; sem localStorage — harness Node — vale a memória da
+   sessão). `systemNode: false` é a regra #148 da fiel para o bundle: o
+   atualizador do porte é o plugin Tauri, sem Node do sistema para medir. */
+const CHAVE_CACHE_COMPONENTES = 'summa-componentes-cache';
+/** @type {{xournal?: {version: string, at: number}}} */
+let cacheComponentesEmMemoria = {};
+try {
+  const guardado = typeof localStorage !== 'undefined' ? localStorage.getItem(CHAVE_CACHE_COMPONENTES) : null;
+  if (guardado) cacheComponentesEmMemoria = JSON.parse(guardado);
+} catch { cacheComponentesEmMemoria = {}; }
+const componentesAtualizador = criarComponentesAtualizador({
+  invoke, registrarReal,
+  fatos: async () => ({
+    idioma: String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR',
+    config: {xournalPath: await xournalPathExecutor12()},
+    cache: cacheComponentesEmMemoria,
+    gravarUltima: (/** @type {string} */ versao, /** @type {number} */ at) => {
+      cacheComponentesEmMemoria = {...cacheComponentesEmMemoria, xournal: {version: versao, at}};
+      try {
+        if (typeof localStorage !== 'undefined') localStorage.setItem(CHAVE_CACHE_COMPONENTES, JSON.stringify(cacheComponentesEmMemoria));
+      } catch { /* sem persistência: o cache da sessão segue valendo */ }
+    },
+    systemNode: false, platform: 'darwin',
+  }),
+});
+
 const deskReal = {
   initialLanguage: idioma,
   tempoEnabled: false,
@@ -3180,7 +3212,7 @@ const deskReal = {
       captureAvailable: configCasca?.capturarDisponivel === true || ponteAmbitus.linked(),
       windowCaptureAvailable: configCasca?.capturarDisponivel === true,
       ambitusLinked: ponteAmbitus.linked(), platform: 'darwin',
-      needsSetup: false, deskVersion: dados.deskVersion, usesSystemNode: true,
+      needsSetup: false, deskVersion: dados.deskVersion, usesSystemNode: false, /* D29/#148: bundle sem Node do sistema */
       engine: 'opencode', detectedOpenCode: '', session: '', sessions: [],
     };
     if (!tutorLigado()) return base;
@@ -3459,10 +3491,8 @@ const deskReal = {
     registrarReal('onCard', 'ouvindo (B.7)');
     return typeof fn === 'function' ? obterCartaoB7().assinarCartao(fn) : () => {};
   },
-  components: async () => {
-    registrarChamada('components', 'linhas do Sobre fora do porte (DECISÃO D29, dono: fatia do atualizador)');
-    return {rows: []};
-  },
+  /* D29: o produtor real das linhas (antes o stub mudo devolvia `{}`). */
+  components: componentesAtualizador.components,
   /* Followup R12: stubs sem dono viram método nomeado logado (nunca o
      Proxy silencioso) — openXournal real e phone* no estado fiel sem o
      host (DECISÃO). linkConfirmRespond (R7) e quadroOpenFromCourse (R9)
