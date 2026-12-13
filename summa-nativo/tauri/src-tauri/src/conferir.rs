@@ -312,8 +312,8 @@ mod nativo_win {
     use std::sync::OnceLock;
     use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT};
     use windows::Win32::Graphics::Gdi::{
-        CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDIBits,
-        SelectObject, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS,
+        CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits,
+        ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS,
     };
     use windows::Win32::Storage::Xps::{PrintWindow, PRINT_WINDOW_FLAGS};
     use windows::Win32::System::Threading::{
@@ -435,13 +435,18 @@ mod nativo_win {
     fn renderizar_com(hwnd: HWND, largura: i32, altura: i32, flags: u32) -> Option<Vec<u8>> {
         let (w, h) = (largura as usize, altura as usize);
         unsafe {
-            let dc = CreateCompatibleDC(None);
-            if dc.is_invalid() {
+            let tela = GetDC(None);
+            if tela.is_invalid() {
                 return None;
             }
-            let bitmap = CreateCompatibleBitmap(dc, largura, altura);
+            let bitmap = CreateCompatibleBitmap(tela, largura, altura);
+            let _ = ReleaseDC(None, tela);
             if bitmap.is_invalid() {
-                let _ = DeleteDC(dc);
+                return None;
+            }
+            let dc = CreateCompatibleDC(None);
+            if dc.is_invalid() {
+                let _ = DeleteObject(bitmap.into());
                 return None;
             }
             let previo = SelectObject(dc, bitmap.into());
@@ -995,4 +1000,3 @@ mod test_conferir {
         assert!(estado.status().enabled);
     }
 }
-

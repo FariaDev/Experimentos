@@ -64,19 +64,60 @@ tentativas sobre o mesmo código de produção:
    (`PW_RENDERFULLCONTENT`=2 e `PW_CLIENTONLY`=1 sondados);
    `wm_print=0` nos dois.
 
-Conclusão: no runner do GitHub, o `PrintWindow` devolve `true`
-sem desenhar no bitmap nem enviar `WM_PRINT` (superfície de
-composição vazia na sessão do runner) — limitação do ambiente,
-não do pipeline (EnumWindows/listar funcionam; o mesmo
-`PrintWindow` com a flag fiel 2 é o que o script fiel usa no
-desktop). Fallback aplicado conforme a decisão: o teste de
-campo virou `#[ignore]` com o comando exato
+Hipótese registrada na época: limitação da composição do runner,
+pois `PrintWindow` devolvia `true` sem vermelho no bitmap nem
+`WM_PRINT`. A prova de campo abaixo verificou um defeito no
+pipeline; não reavaliou a composição do runner. Conforme a decisão,
+o teste de campo virou `#[ignore]` com o comando exato
 (`cargo test captura_real_janela_do_sistema -- --ignored --nocapture`),
 o passo saiu do workflow, e a prova de campo no Windows ficou
 com **dono Devin** (máquina Windows com tela), passo registrado
 no `DEVIN.md` (item 9) e no `[~]` Conferir da PARIDADE. A
 produção mantém a flag fiel (PW_RENDERFULLCONTENT) — no desktop
 real é o caminho do `capture-win.cjs`.
+
+## Adendo 13/12 — prova de campo no desktop Windows (Devin)
+
+Windows Server 2022 Standard, build `20348.5622`, console interativo
+(sessão 1), Rust estável `rustc 1.100.1 (20ddd0171 2026-11-25)`,
+alvo `x86_64-pc-windows-msvc`. Base testada:
+`02d39106c655b1559ee35b9efdd880a797b8a4b5`. Mesma máquina e
+comando nos dois lados, em `src-tauri`:
+`cargo test captura_real_janela_do_sistema -- --ignored --nocapture`.
+
+Antes (base sem alterações; exit 101):
+
+```text
+captura_real diag: wm_paint=87 wm_print=0
+PrintWindow tinha de renderizar o vermelho da janela em 15 s
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 267 filtered out; finished in 15.29s
+```
+
+Causa: `CreateCompatibleBitmap` usava o DC de memória recém-criado,
+que começa com um bitmap monocromático. Numa sonda com janela
+vermelha visível no desktop ativo, `PrintWindow` retornou `true`
+nos dois casos: com o bitmap criado a partir do DC de memória, o
+centro ficou preto; com o bitmap criado a partir do DC da tela,
+o centro teve o vermelho esperado (`RGB C81E1E`). Não houve
+`WM_PRINT` em nenhum dos dois casos; sua ausência não implica falta
+de pixels. A correção cria o bitmap a partir do DC da tela
+(`GetDC(None)`, liberado com `ReleaseDC`) e o seleciona no DC de
+memória para a captura. A flag de produção continua sendo 2.
+
+Depois (base + correção; exit 0):
+
+```text
+captura_real diag: wm_paint=2 wm_print=0
+captura_real: retangulo=400x300 amostra_rgba=[0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255]
+test conferir::nativo_win::testes::captura_real_janela_do_sistema ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 267 filtered out; finished in 0.13s
+```
+
+A amostra do log são os quatro primeiros pixels, não a amostra
+do vermelho: o teste só chega a essa linha depois de encontrar
+vermelho no buffer; depois, confere assinatura e dimensões do PNG
+capturado pelo PID. Isso fecha a lacuna de captura nativa no
+Windows, não a de envio ponta a ponta a provedor real.
 
 ## Fora do escopo
 

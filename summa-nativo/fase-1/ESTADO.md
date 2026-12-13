@@ -3807,3 +3807,60 @@ no commit seguinte.
      1200 → suíte → merge → CI ×3.
   Depois: F6 (material gerado/promoção com menus abertos nos
   dois lados, estados iguais).
+- MARCO prova de campo da captura Windows (13/12): fatia
+  `t3/prova-captura-windows` sobre `02d3910`. No desktop
+  interativo do Windows Server 2022 (`20348.5622`, Rust MSVC
+  1.100.1), o teste ignorado de captura falhou antes e passou
+  com `captura_real: retangulo=400x300` depois de criar o
+  bitmap a partir do DC da tela. Logs em
+  `tauri/RESULTADO-B11-CAPTURAR-WINDOWS.md`. Lacuna da captura
+  Windows fechada; Conferir segue `[~]` pelo envio ponta a
+  ponta a provedor real. Suíte Windows: npm 678 passaram/5
+  pulados, fidelidade 673, check 284, parity 3, Bend
+  `ALL PROOFS CHECK`, tear 200/200. Cargo: 254 passaram,
+  1 ignorado e as mesmas 13 falhas da base (nenhuma nova);
+  o CI Windows compila o app, mas não roda `cargo test`.
+  `test:janela` e `test:atualizador` exigem macOS.
+- MARCO de campo Rust A4 Linux: fatia `t3/rust-a4-material-linux`
+  sobre `e7f49f3`, Ubuntu 22.04.5, WebKitGTK 2.50.4, display
+  `:0`. O WebKitGTK imprime a janela escondida a PDF temporário
+  sem diálogo com A4 e margens 18/16/20 mm. O shim não usa mais
+  o comprimento do Markdown para limitar os bytes do PDF:
+  o teto de saída é 64 MiB, como na gravação Rust.
+  Com dados sintéticos isolados, o gesto de salvar na Livre e
+  em matéria (rascunho sintético injetado no evento da UI,
+  sessão aberta direto na matéria) gravou 94.970 bytes nas
+  quatro combinações de escopo/tema; nenhuma janela nova
+  mapeada. A fiel 1.5.3 isolada imprimiu a mesma semente com
+  107.949 bytes. `pdfinfo` confirmou quatro folhas por PDF:
+  595×842 pt no porte, 594,96×841,92 pt na fiel. A separação
+  dos parágrafos por página foi 15/31/48/60 no porte contra
+  15/32/49/60 na fiel; a extração de texto do WebKitGTK
+  devolveu “re exão” para “reflexão”. Não é paridade pixel a
+  pixel. Os PDFs, PNGs antes/depois e quadros lado a lado
+  (`par-pdf-material-linux.png`, `par-pdf-material-linux-curso.png`)
+  estão em `/home/ubuntu/evidence/`.
+  Limitação preexistente observada: depois de trocar da Livre
+  para a matéria no mesmo processo, a guarda de sessão Livre
+  ainda recusa o save; abrir direto na matéria evita a guarda.
+  Suíte local: npm 683 passaram/1 pulado, fidelidade 673,
+  check 284, parity 3, `ALL PROOFS CHECK`, tear 200/200.
+  Cargo: 270 passaram; a falha de `sobre` (GNU `echo --version`
+  imprime a versão, não o argumento) foi reproduzida na base.
+  Os harnesses `test:janela` e `test:atualizador` exigem
+  artefatos macOS ausentes; nenhuma chave de atualização foi
+  usada.
+- MARCO CI Rust A4 Linux: no head de código `4b3eb0e7746ada2d5c46d585002f4f22fd4a5085`,
+  run `49152418761` success ×3. `ALL PROOFS CHECK` conferido
+  1× por job: macOS `151202118825`, Windows `151202119061`,
+  Linux `151202119109`. Devin Review verde no mesmo head.
+  O ajuste da revisão preserva os textos correntes no fluxo
+  do PDF Linux: `pdftotext` encontrou os marcadores do rodapé
+  Lista e do capítulo Apostila que faltavam antes. No Linux,
+  esses textos saem uma vez, sem numeração de página nas
+  margens, não como as caixas repetidas da fiel.
+  O run anterior `49151723091` falhou em Windows no teste
+  `casca-b11-r1-resume` (`ERR_MODULE_NOT_FOUND` em
+  `casca-real/node_modules/@tauri-apps/api/core.js`); o job
+  passou no novo head, sem alteração na instalação ou nos
+  testes de retomada.

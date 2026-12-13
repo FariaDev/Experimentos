@@ -9,6 +9,18 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'none'; connect-src 'none'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <title>Summa</title>
 <style id="model-page-style"></style>
+<style>
+/* WebKitGTK ignora as caixas de margem de @page. Mantém o texto
+   corrente no fluxo, sem imprimir o número fictício da prévia. */
+@media print {
+  [data-margens-no-fluxo] .pdf-doc .pdf-run-head,
+  [data-margens-no-fluxo] .pdf-doc :is([data-model="lista"], [data-model="formulario"]) .pdf-run-foot {
+    display: flex;
+    break-inside: avoid;
+  }
+  [data-margens-no-fluxo] .pdf-doc .pdf-run-foot .pdf-run-r { display: none }
+}
+</style>
 </head>
 <body>
 <main id="doc" class="doc pdf-doc"></main>

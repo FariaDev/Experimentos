@@ -221,7 +221,7 @@ function criarMateriaisLivres(sessoes, deps) {
 
   /**
    * Gera os bytes do PDF pela janela escondida do porte e aplica as
-   * conferências fiéis de saída (assinatura, teto de bytes do Markdown).
+   * conferências de saída (assinatura e teto de bytes da loja Rust).
    * @param {{title: string, markdown: string, model: any, options: any, context: string}} pedido
    * @returns {Promise<{bytes: Uint8Array, modelo: any, opcoes: any}>}
    */
@@ -234,8 +234,8 @@ function criarMateriaisLivres(sessoes, deps) {
       lancarFalhaGeracao(relatorio);
     }
     const bytes = decodificarBase64(relatorio.pdfBase64);
-    if (bytes.length > pedido.markdown.length * 4) {
-      throw new ErroLivre('TOO_BIG', `conteúdo do PDF acima do teto: recebido ${bytes.length} bytes; o teto é ${pedido.markdown.length * 4} bytes.`);
+    if (bytes.length > MAX_BYTES_MATERIAL_LIVRE) {
+      throw new ErroLivre('TOO_BIG', `conteúdo do PDF acima do teto: recebido ${bytes.length} bytes; o teto é ${MAX_BYTES_MATERIAL_LIVRE} bytes.`);
     }
     if (!temAssinaturaPdf(bytes)) throw new ErroLivre('BAD_PDF', 'o PDF gerado não confere');
     return {bytes, modelo: relatorio.modelo ?? pedido.model, opcoes: relatorio.opcoes ?? pedido.options};
