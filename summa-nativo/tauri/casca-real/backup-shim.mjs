@@ -255,7 +255,10 @@ export function criarBackupShim(deps) {
   async function verificar(snapshotId) {
     const destino = await destinoGuardado();
     const relatorio = await invoke('casca_copia_conferir', {destino, versaoId: String(snapshotId)});
-    return {...relatorio, snapshotId: String(snapshotId)};
+    /* O painel lê `result.ok` (contrato fiel); o Rust devolve `okay`.
+       Sem o mapeamento, versão íntegra caía no ramo "Versão com
+       problema:" com a lista vazia (achado do par visual B.11 R3). */
+    return {...relatorio, ok: relatorio?.okay === true, snapshotId: String(snapshotId)};
   }
 
   /** @param {any} snapshotId */
