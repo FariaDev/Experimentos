@@ -1661,6 +1661,14 @@ async function dadosMesaCorrente() {
 }
 
 /** @param {any} dados */
+function entregarBibliotecaDoCurso(dados) {
+  if (dados?.courseId !== ID_LIVRE && Array.isArray(dados?.library)) {
+    concessoesLeitor.concederBiblioteca(dados.library.map((/** @type {any} */ item) => item?.path));
+  }
+  return dados;
+}
+
+/** @param {any} dados */
 async function restaurarPendentesDaMesa(dados) {
   try {
     dados.pending = await invoke('casca_pending_ler', {dirCasca: configCasca?.dir || '', sessao: sessaoB7()});
@@ -1712,7 +1720,7 @@ async function trocarCursoLivre(idBruto) {
   if (!estaLivre) {
     const dados = await metodosConfig.metodos.switchCourse(id);
     reiniciarConcessoesLeitor();
-    return dados;
+    return entregarBibliotecaDoCurso(dados);
   }
   await livreSessoes.persistirSessao(snapshotEstadoLivre());
   const salvo = cursoAntesDoLivre;
@@ -1734,7 +1742,7 @@ async function trocarCursoLivre(idBruto) {
   await gravarEstadoImediato19();
   reiniciarConcessoesLeitor();
   registrarReal('switchCourse', id);
-  return dadosMesaCorrente();
+  return entregarBibliotecaDoCurso(await dadosMesaCorrente());
 }
 
 const metodosConfig = criarMetodosConfig({
