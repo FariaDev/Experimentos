@@ -5,6 +5,7 @@
 // aqui mora a orquestração JS: ordem das fases, rollback e recuperação.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 
 import {criarSessoesLivres} from '../casca-real/livre-metodos.mjs';
@@ -28,6 +29,15 @@ const shaDe = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const b64De = (texto) => Buffer.from(texto, 'utf8').toString('base64');
 const PDF_AULA = '%PDF-1.7 aula de óptica sintética';
 const MD_AULA = '# Óptica geométrica\n\nConteúdo sintético da aula de física usado para gerar o PDF.';
+
+test('D2 Linux: página de impressão mantém as linhas correntes sem o número fictício', () => {
+  const ler = (relativo) => readFileSync(new URL(relativo, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const rust = ler('../src-tauri/src/material_pdf.rs');
+  const html = ler('../material-print.html');
+  assert.match(rust, /#\[cfg\(target_os = "linux"\)\]\s+let script = .*dataset\.margensNoFluxo/);
+  assert.match(html, /@media print\s*\{\s*\[data-margens-no-fluxo\] \.pdf-doc \.pdf-run-head,\s*\[data-margens-no-fluxo\] \.pdf-doc :is\(\[data-model="lista"\], \[data-model="formulario"\]\) \.pdf-run-foot\s*\{\s*display: flex/);
+  assert.match(html, /\[data-margens-no-fluxo\] \.pdf-doc \.pdf-run-foot \.pdf-run-r\s*\{\s*display: none/);
+});
 
 /** O disco falso dos dois fluxos: config/desk isolados, diário, palco/pasta. */
 function discoFalsoD2D3() {

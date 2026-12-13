@@ -1247,7 +1247,10 @@ mod nativo_impresso {
     /// Dispara o render (sem esperar: o resultado volta em
     /// `window.__summaMaterialResultado`).
     fn disparar_render(janela: &tauri::WebviewWindow, carga: &Value) {
-        let _ = janela.eval(script_gerar(carga));
+        let script = script_gerar(carga);
+        #[cfg(target_os = "linux")]
+        let script = format!("document.documentElement.dataset.margensNoFluxo = '';{script}");
+        let _ = janela.eval(script);
     }
 
     /// Busca o resultado do render até a página publicá-lo.
