@@ -382,8 +382,9 @@ mod nativo_win {
     }
 
     fn nome_processo(pid: u32) -> String {
-        let Ok(handle) = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) } else {
-            return String::new();
+        let handle = match unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) } {
+            Ok(handle) => handle,
+            Err(_) => return String::new(),
         };
         let mut buf = vec![0u16; 1024];
         let mut tamanho = buf.len() as u32;
