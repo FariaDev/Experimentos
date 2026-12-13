@@ -1162,6 +1162,35 @@ Regra (b) do Duet: item só sai de `[~]` para `[x]` quando provado.
   quatro textos do catálogo (`err.capture.*`, `err.conferir.*`) com
   par EN fiel selecionado pelo `uiLanguage`, testes Rust e JS nos
   dois idiomas (RESULTADO-B10-FINAL, adendo B5#7).
+- **Foto do celular (phone)** (B.11 phone, DECISÃO D23 — NÃO arquivar):
+  o host real entrou no porte (servidor Rust, página do QR code, upload
+  com limpeza e tetos da Bend; testes HTTP nos dois lados do contrato).
+  Não há item numerado de celular nesta lista — segue sem checkbox
+  próprio; falta a prova visual (popover com o QR + página aberta no
+  celular) — dono = **verificação visual das fatias de prova**
+  (RESULTADO-B11-PHONE).
+  Preparação para merge sobre a `932f5a9` (2026-12-12, branch
+  `t3/summa-nativo-d23-host-celular`): os 3 commits da D23 (tip
+  `1512a2c` na origem) foram reproduzidos por união sobre o tip atual
+  da fase-1 (`casca.html` pelo `--ours` + regeneração com a união de
+  módulos do gerador; `lib.rs`/`Cargo`/`PARIDADE` por união; detalhe
+  no §7 do RESULTADO). Como está: a D23 **não foi arquivada pelo
+  Duet** — o host HTTP/QR do celular é função da 1.5.3 e precisa de
+  fatia própria, que é esta; e esta preparação **não fecha caixa
+  visual**: sem o par de capturas (popover com QR + página aberta no
+  celular, fiel × porte nos dois temas) segue sem checkbox e sem
+  `[x]`, com o mesmo dono acima.
+  Prova visual feita em 2026-12-12 (fatia B.11-D23-CAPTURAS, branch
+  `t3/b11-d23-capturas-host-celular` sobre a `c361f3c`): par fiel
+  1.5.3 isolada × porte nos dois temas, popover com QR + página do
+  telefone aberta, 2382×1526 dos dois lados, só janela do app
+  (`tauri/capturas-prova-b11d23phone/`:
+  `153-{claro,escuro}-phone-{popover,pagina}.png` ×
+  `tauri-{claro,escuro}-phone-{popover,pagina}.png`; fluxo
+  arquivo:linha dos dois lados, saídas reais dos testes e limites
+  honestos em `tauri/RESULTADO-B11-D23-CAPTURAS.md`).
+  **Proponho fechar este item na revisão do Duet** (criar a caixa já
+  marcada) — esta nota não o fecha nem vira caixa nenhuma.
 
 ## B.11 — fechamento de paridade (revisão do Duet, 08:25 UTC)
 

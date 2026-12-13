@@ -1,0 +1,1108 @@
+//! Foto do celular (B.11 phone, DECISÃO D23 da R12-followup: NÃO arquivar —
+//! é função da 1.5.3 e o porte 1:1 precisa dela). Porte fiel do host de
+//! `desk/phone-host.cjs` + `src/generated/phonedrop.core.js` da 1.5.3:
+//! servidor HTTP na rede local que serve a página do QR code e recebe as
+//! fotos, com token por sessão, tetos da Bend e desligamento por ociosidade.
+//!
+//! Contratos (fiel × porte): `desk/phone-host.cjs:139-146` é o snapshot
+//! (`{state,count,seen,url,address,candidates,qr}`) que o renderer lê;
+//! `:147/:189` são os eventos `phone-event` (`{status}` / `{photo}`);
+//! `:76-77` as rotas (`GET /<token>`, `POST /<token>/photo`); o preload é
+//! `desk/preload.cjs:554-555` (`phoneStart/phoneStop/phoneStatus/
+//! onPhoneEvent`), ligado no `casca-real/phone-shim.mjs`.
+
+mod imagem;
+mod pagina;
+mod qr;
+pub mod rede;
+
+use std::collections::HashSet;
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+use serde_json::{json, Value};
+use tauri::{AppHandle, Emitter};
+
+/// Tetos da Bend (`phonedrop.core.js:95-106`): por foto, por sessão e a
+/// ociosidade que desliga a recepção.
+const MAX_FOTO_BYTES: usize = 15_728_640; // 15 MiB
+const MAX_FOTOS: u32 = 12;
+const MAX_SESSAO_BYTES: u64 = 104_857_600; // 100 MiB
+const IDLE_MS: u64 = 600_000; // 10 minutos
+const TIMEOUT_CABECALHO: Duration = Duration::from_secs(15);
+const TIMEOUT_CORPO: Duration = Duration::from_secs(120);
+const TETO_CABECALHOS: usize = 65_536;
+const TETO_CORPO_DESCARTE: u64 = 4 * MAX_FOTO_BYTES as u64;
+
+/// Estado da recepção (`Flow` da Bend, `phonedrop.core.js:107-129`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Fluxo {
+    Off,
+    Waiting,
+    Received(u32),
+    Stopped(u32),
+    Expired(u32),
+    NetError,
+}
+
+/// O que pode acontecer com a recepção (`Ev` da Bend, `phonedrop.core.js:118`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EventoFluxo {
+    Start,
+    Photo,
+    Stop,
+    Idle,
+    Falha,
+}
+
+impl Fluxo {
+    fn running(self) -> bool {
+        matches!(self, Fluxo::Waiting | Fluxo::Received(_))
+    }
+    fn received(self) -> u32 {
+        match self {
+            Fluxo::Received(n) => n,
+            _ => 0,
+        }
+    }
+    fn state_str(self) -> &'static str {
+        match self {
+            Fluxo::Off => "off",
+            Fluxo::Waiting => "waiting",
+            Fluxo::Received(_) => "received",
+            Fluxo::Stopped(_) => "stopped",
+            Fluxo::Expired(_) => "expired",
+            Fluxo::NetError => "error",
+        }
+    }
+    fn count(self) -> u32 {
+        match self {
+            Fluxo::Received(n) | Fluxo::Stopped(n) | Fluxo::Expired(n) => n,
+            _ => 0,
+        }
+    }
+    /// A transição da Bend (`step`, `phonedrop.core.js:119-129`).
+    fn step(self, ev: EventoFluxo) -> Fluxo {
+        use EventoFluxo::*;
+        match ev {
+            Start => Fluxo::Waiting,
+            Falha if !self.running() => Fluxo::NetError,
+            Photo if self.running() => Fluxo::Received(self.received() + 1),
+            Stop if self.running() => Fluxo::Stopped(self.received()),
+            Idle if self.running() => Fluxo::Expired(self.received()),
+            _ => self,
+        }
+    }
+}
+
+struct InternoPhone {
+    flow: Fluxo,
+    seen: bool,
+    address: String,
+    port: u16,
+    candidates: Vec<rede::CandidatoPhone>,
+    token: Option<String>,
+    photos: u32,
+    total: u64,
+    photo_ids: HashSet<String>,
+    lang: String,
+    tema: String,
+    acento: String,
+    geracao: u64,
+    ultimo_pedido: Instant,
+    rodando: bool,
+}
+
+impl InternoPhone {
+    fn url(&self) -> String {
+        match &self.token {
+            Some(token) if self.port > 0 && !self.address.is_empty() => {
+                format!("http://{}:{}/{}", self.address, self.port, token)
+            }
+            _ => String::new(),
+        }
+    }
+    fn snapshot(&self) -> Value {
+        let url = self.url();
+        let matriz = if url.is_empty() {
+            None
+        } else {
+            match qr::qr_matrix(&url) {
+                Ok(m) => Some(json!({
+                    "size": m.size, "version": m.version, "mask": m.mask, "rows": m.rows,
+                })),
+                Err(erro) => {
+                    eprintln!("[phone] QR code do endereço não foi gerado: {erro}");
+                    None
+                }
+            }
+        };
+        json!({
+            "state": self.flow.state_str(),
+            "count": self.flow.count(),
+            "seen": self.seen,
+            "url": url,
+            "address": self.address,
+            "candidates": self.candidates,
+            "qr": matriz,
+        })
+    }
+    /// `close()` fiel: derruba servidor e token sem tocar o fluxo nem a
+    /// lista de candidatos (o popover pode reabrir sem reler a rede).
+    fn fechar_servidor(&mut self) {
+        self.rodando = false;
+        self.token = None;
+        self.port = 0;
+        self.address.clear();
+    }
+}
+
+/// Estado do host, gerenciado pelo Tauri e compartilhado com as threads do
+/// servidor HTTP. `emitir` publica os eventos `phone-event` (produção:
+/// `emit_to` na janela principal, como o `send` da fiel; testes: captura).
+pub struct PhoneEstado {
+    interno: Mutex<InternoPhone>,
+    emitir: Arc<dyn Fn(&str, Value) + Send + Sync>,
+    idle_ms: u64,
+    token_fixo: Option<String>,
+    candidatos_fixos: Option<Vec<rede::CandidatoPhone>>,
+}
+
+impl PhoneEstado {
+    pub fn producao(app: AppHandle) -> Self {
+        let emitir: Arc<dyn Fn(&str, Value) + Send + Sync> = Arc::new(move |canal, carga| {
+            if app.emit_to("principal", canal, carga.clone()).is_err() {
+                let _ = app.emit(canal, carga);
+            }
+        });
+        Self::montar(emitir, IDLE_MS, None, None)
+    }
+
+    fn montar(
+        emitir: Arc<dyn Fn(&str, Value) + Send + Sync>,
+        idle_ms: u64,
+        token_fixo: Option<String>,
+        candidatos_fixos: Option<Vec<rede::CandidatoPhone>>,
+    ) -> Self {
+        Self {
+            interno: Mutex::new(InternoPhone {
+                flow: Fluxo::Off,
+                seen: false,
+                address: String::new(),
+                port: 0,
+                candidates: Vec::new(),
+                token: None,
+                photos: 0,
+                total: 0,
+                photo_ids: HashSet::new(),
+                lang: "pt-BR".to_string(),
+                tema: "auto".to_string(),
+                acento: "graphite".to_string(),
+                geracao: 0,
+                ultimo_pedido: Instant::now(),
+                rodando: false,
+            }),
+            emitir,
+            idle_ms,
+            token_fixo,
+            candidatos_fixos,
+        }
+    }
+
+    /// Snapshot para o renderer (`status()` fiel): nunca emite evento.
+    pub fn status(&self) -> Value {
+        self.interno.lock().expect("lock do phone").snapshot()
+    }
+
+    /// Aplica a transição da Bend e publica o `{status}` (`emitState` fiel).
+    fn passo(&self, ev: EventoFluxo) {
+        let snapshot = {
+            let mut interno = self.interno.lock().expect("lock do phone");
+            interno.flow = interno.flow.step(ev);
+            interno.snapshot()
+        };
+        (self.emitir)("phone-event", json!({ "status": snapshot }));
+    }
+
+    pub fn start(
+        self: &Arc<Self>,
+        pedido_address: &str,
+        lang: Option<&str>,
+        tema: Option<&str>,
+        acento: Option<&str>,
+    ) -> Value {
+        // `close()` fiel (`phone-host.cjs:228`): derruba a sessão anterior
+        // sem emitir; a sessão nova zera contagem, foto reenviada e `seen`.
+        let candidatos = self.candidatos_da_rede();
+        let wanted = if pedido_address.is_empty() {
+            candidatos.first().cloned()
+        } else {
+            candidatos
+                .iter()
+                .find(|c| c.address == pedido_address)
+                .cloned()
+        };
+        {
+            let mut interno = self.interno.lock().expect("lock do phone");
+            interno.fechar_servidor();
+            interno.candidates = candidatos;
+            interno.photos = 0;
+            interno.total = 0;
+            interno.photo_ids.clear();
+            interno.seen = false;
+            if let Some(valor) = lang {
+                if valor == "en" || valor == "pt-BR" {
+                    interno.lang = valor.to_string();
+                }
+            }
+            if let Some(valor) = tema {
+                interno.tema = valor.to_string();
+            }
+            if let Some(valor) = acento {
+                interno.acento = valor.to_string();
+            }
+        }
+        let Some(alvo) = wanted else {
+            self.passo(EventoFluxo::Falha);
+            return self.status();
+        };
+        let token = self
+            .token_fixo
+            .clone()
+            .unwrap_or_else(|| segredo_base64url(18));
+        let listener = match TcpListener::bind((alvo.address.as_str(), 0)) {
+            Ok(listener) => listener,
+            Err(erro) => {
+                eprintln!(
+                    "[phone] não deu para escutar em {} (porta livre): {erro}",
+                    alvo.address
+                );
+                self.passo(EventoFluxo::Falha);
+                return self.status();
+            }
+        };
+        let _ = listener.set_nonblocking(true);
+        let port = listener.local_addr().map(|a| a.port()).unwrap_or(0);
+        let geracao = {
+            let mut interno = self.interno.lock().expect("lock do phone");
+            interno.address = alvo.address.clone();
+            interno.port = port;
+            interno.token = Some(token);
+            interno.geracao += 1;
+            interno.rodando = true;
+            interno.ultimo_pedido = Instant::now();
+            interno.geracao
+        };
+        self.subir_threads(listener, geracao);
+        self.passo(EventoFluxo::Start);
+        self.status()
+    }
+
+    /// `stop(reason)` fiel: com a recepção no ar, derruba e publica o novo
+    /// estado; já desligado, devolve o snapshot sem evento (idempotente).
+    pub fn stop(self: &Arc<Self>, por_idle: bool) -> Value {
+        let estava_no_ar = {
+            let mut interno = self.interno.lock().expect("lock do phone");
+            let no_ar = interno.flow.running();
+            interno.fechar_servidor();
+            no_ar
+        };
+        if estava_no_ar {
+            self.passo(if por_idle {
+                EventoFluxo::Idle
+            } else {
+                EventoFluxo::Stop
+            });
+        }
+        self.status()
+    }
+
+    fn candidatos_da_rede(&self) -> Vec<rede::CandidatoPhone> {
+        if let Some(fixos) = &self.candidatos_fixos {
+            return fixos.clone();
+        }
+        // Costura de prova dos testes externos (a fiel usa
+        // `LEARNING_DESK_PHONE_HOST` em TEST_MODE): sem a variável, os
+        // candidatos são os reais da máquina.
+        if let Ok(forcado) = std::env::var("SUMMA_NATIVO_PHONE_HOST") {
+            if !forcado.trim().is_empty() {
+                return vec![rede::CandidatoPhone {
+                    name: "test".to_string(),
+                    address: forcado.trim().to_string(),
+                }];
+            }
+        }
+        rede::candidatos_lan()
+    }
+
+    fn subir_threads(self: &Arc<Self>, listener: TcpListener, geracao: u64) {
+        let aceitadora = self.clone();
+        std::thread::spawn(move || {
+            loop {
+                let viva = {
+                    let interno = aceitadora.interno.lock().expect("lock do phone");
+                    interno.rodando && interno.geracao == geracao
+                };
+                if !viva {
+                    break;
+                }
+                match listener.accept() {
+                    Ok((stream, _)) => {
+                        let dona = aceitadora.clone();
+                        std::thread::spawn(move || atender_conexao(dona, stream, geracao));
+                    }
+                    Err(ref erro) if erro.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(Duration::from_millis(20));
+                    }
+                    Err(_) => std::thread::sleep(Duration::from_millis(20)),
+                }
+            }
+        });
+        let vigilante = self.clone();
+        std::thread::spawn(move || loop {
+            std::thread::sleep(Duration::from_millis(200));
+            let ocioso = {
+                let interno = vigilante.interno.lock().expect("lock do phone");
+                if !interno.rodando || interno.geracao != geracao {
+                    return;
+                }
+                interno.ultimo_pedido.elapsed() >= Duration::from_millis(vigilante.idle_ms)
+            };
+            if ocioso {
+                vigilante.stop(true);
+                return;
+            }
+        });
+    }
+
+    fn tocar_idle(&self) {
+        let mut interno = self.interno.lock().expect("lock do phone");
+        interno.ultimo_pedido = Instant::now();
+    }
+
+    fn look_atual(&self) -> (String, String, String) {
+        let interno = self.interno.lock().expect("lock do phone");
+        (interno.lang.clone(), interno.tema.clone(), interno.acento.clone())
+    }
+
+    fn css_da_pagina(&self) -> (String, String) {
+        let (_, tema, acento) = self.look_atual();
+        let look = match pagina::phone_look_css(&tema, &acento) {
+            Ok(css) => css,
+            Err(erro) => {
+                eprintln!("[phone] look da página do celular falhou ({erro}); servida sem o look");
+                String::new()
+            }
+        };
+        let cast = match pagina::phone_cast_css() {
+            Ok(css) => css,
+            Err(erro) => {
+                eprintln!("[phone] layout da página do celular falhou ({erro}); servida sem o cast");
+                String::new()
+            }
+        };
+        (look, cast)
+    }
+}
+
+/* ---------- servidor HTTP (o `HttpServer` fiel, em std) ---------- */
+
+#[derive(PartialEq, Eq)]
+enum Rota {
+    Pagina,
+    Foto,
+    Outra,
+}
+
+fn segredo_base64url(bytes: usize) -> String {
+    let mut buffer = vec![0u8; bytes];
+    getrandom::fill(&mut buffer).expect("getrandom do sistema operacional");
+    URL_SAFE_NO_PAD.encode(buffer)
+}
+
+/// Igualdade em tempo constante para o token do caminho (o `tokenOk` fiel
+/// compara com XOR acumulado; comprimento diferente também não casa).
+fn token_confere(esperado: &str, recebido: &str) -> bool {
+    let (a, b) = (esperado.as_bytes(), recebido.as_bytes());
+    let mut diff = (a.len() ^ b.len()) as u32;
+    for i in 0..a.len().min(b.len()) {
+        diff |= (a[i] ^ b[i]) as u32;
+    }
+    diff == 0
+}
+
+/// O `photoIdOk` fiel (`/^[A-Za-z0-9_-]{8,64}$/`).
+fn photo_id_ok(id: &str) -> bool {
+    (8..=64).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+fn responder(
+    stream: &mut TcpStream,
+    status: u16,
+    content_type: &str,
+    corpo: &[u8],
+    csp: Option<&str>,
+) {
+    let frase = match status {
+        200 => "OK",
+        201 => "Created",
+        404 => "Not Found",
+        413 => "Payload Too Large",
+        415 => "Unsupported Media Type",
+        _ => "Status",
+    };
+    let mut cabeca = format!(
+        "HTTP/1.1 {status} {frase}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferer-Policy: no-referrer\r\nConnection: close\r\n",
+        corpo.len()
+    );
+    if let Some(csp) = csp {
+        cabeca.push_str(&format!("Content-Security-Policy: {csp}\r\n"));
+    }
+    cabeca.push_str("\r\n");
+    let _ = stream.write_all(cabeca.as_bytes());
+    let _ = stream.write_all(corpo);
+    let _ = stream.flush();
+}
+
+struct PedidoHttp {
+    metodo: String,
+    segmentos: Vec<String>,
+    /// `None` sem Content-Length: o corpo vale até a conexão fechar,
+    /// como no `collectBody` fiel.
+    content_length: Option<usize>,
+    photo_id: Option<String>,
+    resto: Vec<u8>,
+}
+
+/// Lê a linha de pedido e os cabeçalhos (com teto), guardando o que já
+/// veio do corpo no mesmo pacote.
+fn ler_cabecalhos(stream: &mut TcpStream) -> Option<PedidoHttp> {
+    let _ = stream.set_read_timeout(Some(TIMEOUT_CABECALHO));
+    let mut buffer: Vec<u8> = Vec::new();
+    let mut bloco = [0u8; 8192];
+    let fim = loop {
+        if let Some(pos) = encontrar(&buffer, b"\r\n\r\n") {
+            break pos + 4;
+        }
+        if let Some(pos) = encontrar(&buffer, b"\n\n") {
+            break pos + 2;
+        }
+        if buffer.len() > TETO_CABECALHOS {
+            return None;
+        }
+        match stream.read(&mut bloco) {
+            Ok(0) | Err(_) => return None,
+            Ok(n) => buffer.extend_from_slice(&bloco[..n]),
+        }
+    };
+    let texto = String::from_utf8_lossy(&buffer[..fim]).into_owned();
+    let mut linhas = texto.lines();
+    let linha_pedido = linhas.next()?;
+    let mut partes = linha_pedido.split_whitespace();
+    let metodo = partes.next()?.to_string();
+    let alvo = partes.next()?.to_string();
+    let path = alvo.split('?').next().unwrap_or("");
+    let segmentos: Vec<String> = path
+        .split('/')
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string())
+        .collect();
+    let mut content_length: Option<usize> = None;
+    let mut photo_id = None;
+    for linha in linhas {
+        let Some((nome, valor)) = linha.split_once(':') else {
+            continue;
+        };
+        let valor = valor.trim();
+        match nome.trim().to_lowercase().as_str() {
+            "content-length" => content_length = valor.parse().ok(),
+            "x-mesa-photo-id" => photo_id = Some(valor.to_string()),
+            _ => {}
+        }
+    }
+    Some(PedidoHttp {
+        metodo,
+        segmentos,
+        content_length,
+        photo_id,
+        resto: buffer[fim..].to_vec(),
+    })
+}
+
+fn encontrar(buffer: &[u8], padrao: &[u8]) -> Option<usize> {
+    buffer.windows(padrao.len()).position(|janela| janela == padrao)
+}
+
+fn json_negado() -> Value {
+    json!({ "ok": false })
+}
+
+/// Atende uma conexão: o `onRequest` fiel (`phone-host.cjs:76-205`) —
+/// portão do token, página com nonce, upload com veredicto da Bend.
+fn atender_conexao(estado: Arc<PhoneEstado>, mut stream: TcpStream, _geracao: u64) {
+    let _ = stream.set_nodelay(true);
+    // No macOS o socket aceito herda o O_NONBLOCK do listener; sem isto a
+    // leitura do corpo voltaria WouldBlock e encerraria a foto no meio.
+    let _ = stream.set_nonblocking(false);
+    let Some(pedido) = ler_cabecalhos(&mut stream) else {
+        return;
+    };
+    let rota = if pedido.segmentos.len() == 1 && pedido.metodo == "GET" {
+        Rota::Pagina
+    } else if pedido.segmentos.len() == 2 && pedido.metodo == "POST" && pedido.segmentos[1] == "photo" {
+        Rota::Foto
+    } else {
+        Rota::Outra
+    };
+    let primeiro = pedido.segmentos.first().cloned().unwrap_or_default();
+    let aberta = {
+        let interno = estado.interno.lock().expect("lock do phone");
+        interno.rodando
+            && interno
+                .token
+                .as_deref()
+                .is_some_and(|token| token_confere(token, &primeiro))
+    };
+    let (lang, _, _) = estado.look_atual();
+    if !aberta {
+        if rota == Rota::Pagina {
+            let (look, cast) = estado.css_da_pagina();
+            let nonce = crate::base64_codificar(&segredo_bytes(12));
+            let corpo = pagina::pagina_vencida_html(&lang, &nonce, &look, &cast);
+            let csp = format!(
+                "default-src 'none'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'"
+            );
+            responder(&mut stream, 404, "text/html; charset=utf-8", corpo.as_bytes(), Some(&csp));
+        } else {
+            responder(&mut stream, 404, "application/json", json_negado().to_string().as_bytes(), None);
+        }
+        return;
+    }
+    estado.tocar_idle();
+    match rota {
+        Rota::Pagina => {
+            let marcou_seen = {
+                let mut interno = estado.interno.lock().expect("lock do phone");
+                if interno.seen {
+                    false
+                } else {
+                    interno.seen = true;
+                    true
+                }
+            };
+            if marcou_seen {
+                let snapshot = estado.status();
+                (estado.emitir)("phone-event", json!({ "status": snapshot }));
+            }
+            let (look, cast) = estado.css_da_pagina();
+            let nonce = crate::base64_codificar(&segredo_bytes(12));
+            let corpo = pagina::pagina_phone_html(
+                &lang,
+                &nonce,
+                (MAX_FOTO_BYTES / 1048576) as u64,
+                &look,
+                &cast,
+            );
+            let csp = format!(
+                "default-src 'none'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'"
+            );
+            responder(&mut stream, 200, "text/html; charset=utf-8", corpo.as_bytes(), Some(&csp));
+        }
+        Rota::Foto => atender_upload(&estado, &mut stream, pedido),
+        Rota::Outra => {
+            responder(&mut stream, 404, "application/json", json_negado().to_string().as_bytes(), None);
+        }
+    }
+}
+
+fn segredo_bytes(bytes: usize) -> Vec<u8> {
+    let mut buffer = vec![0u8; bytes];
+    getrandom::fill(&mut buffer).expect("getrandom do sistema operacional");
+    buffer
+}
+
+/// Lê o corpo da foto: guarda até o teto da foto, escoa o resto até o fim
+/// declarado e desiste (fecha sem responder) acima de 4x o teto - o
+/// `collectBody` fiel (`phone-host.cjs:57-73`). Devolve
+/// `(guardado, total, transbordou)`; `None` quando passa do teto de descarte.
+fn ler_corpo(stream: &mut TcpStream, pedido: &PedidoHttp) -> Option<(Vec<u8>, u64, bool)> {
+    let _ = stream.set_read_timeout(Some(TIMEOUT_CORPO));
+    let alvo = pedido.content_length.map(|n| n as u64).unwrap_or(u64::MAX);
+    let mut guardado: Vec<u8> = Vec::with_capacity(
+        pedido
+            .content_length
+            .unwrap_or(0)
+            .min(MAX_FOTO_BYTES),
+    );
+    let mut total: u64 = 0;
+    let mut pendentes = pedido.resto.clone();
+    let mut bloco = [0u8; 65536];
+    while total < alvo {
+        let cabem = (MAX_FOTO_BYTES as u64).saturating_sub(guardado.len() as u64) as usize;
+        if !pendentes.is_empty() {
+            let n = pendentes.len().min((alvo - total) as usize);
+            guardado.extend_from_slice(&pendentes[..n.min(cabem)]);
+            total += n as u64;
+            pendentes.drain(..n);
+            continue;
+        }
+        let limite = ((alvo - total) as usize).min(bloco.len());
+        match stream.read(&mut bloco[..limite]) {
+            Ok(0) => break,
+            Ok(n) => {
+                guardado.extend_from_slice(&bloco[..n.min(cabem)]);
+                total += n as u64;
+            }
+            Err(_) => break,
+        }
+    }
+    // Corpo sem Content-Length confiável (cliente fechou antes): vale o
+    // que chegou, como no `data`/`end` do servidor fiel.
+    if total > TETO_CORPO_DESCARTE {
+        return None;
+    }
+    let transbordou = total > MAX_FOTO_BYTES as u64;
+    Some((guardado, total, transbordou))
+}
+
+/// A rota `POST /<token>/photo` (o ramo de upload fiel,
+/// `phone-host.cjs:163-196`): reenvio mesmo id devolve 200 sem duplicar; o
+/// veredicto da Bend decide 201/413/415; a foto limpa sai no evento antes
+/// do `{status}` de `received`.
+fn atender_upload(estado: &PhoneEstado, stream: &mut TcpStream, pedido: PedidoHttp) {
+    let Some((guardado, _total, transbordou)) = ler_corpo(stream, &pedido) else {
+        return; // acima de 4x o teto: fecha sem responder, como o `destroy` fiel
+    };
+    let id_valido = pedido
+        .photo_id
+        .as_deref()
+        .is_some_and(photo_id_ok);
+    if id_valido {
+        let ja_veio = {
+            let interno = estado.interno.lock().expect("lock do phone");
+            pedido
+                .photo_id
+                .as_deref()
+                .is_some_and(|id| interno.photo_ids.contains(id))
+        };
+        if ja_veio {
+            let count = estado.interno.lock().expect("lock do phone").photos;
+            responder(
+                stream,
+                200,
+                "application/json",
+                json!({ "ok": true, "count": count }).to_string().as_bytes(),
+                None,
+            );
+            return;
+        }
+    }
+    let kind = imagem::sniff_foto(&guardado);
+    let limpo: Option<(Vec<u8>, u8)> = match kind {
+        Some(tipo) if !transbordou => match imagem::clean_foto(&guardado, tipo) {
+            Ok(limpo) => Some(limpo),
+            Err(erro) => {
+                eprintln!("[phone] foto recusada (imagem malformada): {erro}");
+                None
+            }
+        },
+        Some(_) => Some((guardado.clone(), 1)),
+        None => None,
+    };
+    // O `photo` da Bend (`phonedrop.core.js:177-196`): o portão já passou,
+    // então `Gone` não acontece aqui; transbordo é `TooLarge` direto.
+    let recusa: Option<(u16, &str)> = if transbordou {
+        Some((413, "size"))
+    } else if limpo.is_none() || guardado.is_empty() {
+        Some((415, "type"))
+    } else if guardado.len() > MAX_FOTO_BYTES {
+        Some((413, "size"))
+    } else {
+        let cheio = {
+            let interno = estado.interno.lock().expect("lock do phone");
+            interno.flow.received() >= MAX_FOTOS
+                || interno.total + guardado.len() as u64 > MAX_SESSAO_BYTES
+        };
+        if cheio {
+            Some((413, "full"))
+        } else {
+            None
+        }
+    };
+    if let Some((status, reason)) = recusa {
+        responder(
+            stream,
+            status,
+            "application/json",
+            json!({ "ok": false, "reason": reason }).to_string().as_bytes(),
+            None,
+        );
+        return;
+    }
+    let (bytes_limpos, orientacao) = limpo.expect("aceita sempre tem foto limpa");
+    let tipo = kind.expect("aceita sempre tem tipo reconhecido");
+    let numero = {
+        let mut interno = estado.interno.lock().expect("lock do phone");
+        interno.photos += 1;
+        interno.total += guardado.len() as u64;
+        if id_valido {
+            if let Some(id) = &pedido.photo_id {
+                interno.photo_ids.insert(id.clone());
+            }
+        }
+        interno.photos
+    };
+    let (lang, _, _) = estado.look_atual();
+    let nome = pagina::texto_com(
+        &lang,
+        "phone.photoName",
+        &[("n", &numero.to_string())],
+    );
+    (estado.emitir)(
+        "phone-event",
+        json!({ "photo": {
+            "bytes": bytes_limpos,
+            "mimeType": tipo.mime(),
+            "name": nome,
+            "orientation": orientacao,
+        }}),
+    );
+    let snapshot = {
+        let mut interno = estado.interno.lock().expect("lock do phone");
+        interno.flow = interno.flow.step(EventoFluxo::Photo);
+        interno.snapshot()
+    };
+    (estado.emitir)("phone-event", json!({ "status": snapshot }));
+    responder(
+        stream,
+        201,
+        "application/json",
+        json!({ "ok": true, "count": numero }).to_string().as_bytes(),
+        None,
+    );
+}
+
+/* ---------- comandos para o renderer (o preload fiel) ---------- */
+
+#[tauri::command]
+pub fn casca_phone_start(
+    estado: tauri::State<'_, Arc<PhoneEstado>>,
+    address: Option<String>,
+    lang: Option<String>,
+    tema: Option<String>,
+    acento: Option<String>,
+) -> Value {
+    estado.start(
+        address.as_deref().unwrap_or(""),
+        lang.as_deref(),
+        tema.as_deref(),
+        acento.as_deref(),
+    )
+}
+
+#[tauri::command]
+pub fn casca_phone_stop(estado: tauri::State<'_, Arc<PhoneEstado>>) -> Value {
+    estado.stop(false)
+}
+
+#[tauri::command]
+pub fn casca_phone_status(estado: tauri::State<'_, Arc<PhoneEstado>>) -> Value {
+    estado.status()
+}
+
+#[cfg(test)]
+mod test_integracao_http {
+    use super::{rede, PhoneEstado};
+    use serde_json::{json, Value};
+    use std::io::{Read, Write};
+    use std::net::TcpStream;
+    use std::sync::{Arc, Mutex};
+    use std::time::Duration;
+
+    const TOKEN_TESTE: &str = "token-de-teste-123456";
+
+    /// Estado com o canal `phone-event` capturado num vetor nomeado.
+    fn estado_de_teste(
+        idle_ms: u64,
+        token_fixo: Option<&str>,
+    ) -> (Arc<PhoneEstado>, Arc<Mutex<Vec<Value>>>) {
+        let eventos: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));
+        let captura = eventos.clone();
+        let emitir: Arc<dyn Fn(&str, Value) + Send + Sync> =
+            Arc::new(move |_canal, carga| captura.lock().unwrap().push(carga));
+        let estado = PhoneEstado::montar(
+            emitir,
+            idle_ms,
+            token_fixo.map(|t| t.to_string()),
+            Some(vec![rede::CandidatoPhone {
+                name: "test".to_string(),
+                address: "127.0.0.1".to_string(),
+            }]),
+        );
+        (Arc::new(estado), eventos)
+    }
+
+    fn porta_do_status(status: &Value) -> u16 {
+        let url = status["url"].as_str().unwrap_or("");
+        url.rsplit(':')
+            .next()
+            .and_then(|r| r.split('/').next())
+            .and_then(|p| p.parse().ok())
+            .expect("status ligado tem porta na url")
+    }
+
+    /// Cliente HTTP sintético sobre TCP real: manda o pedido cru e lê a
+    /// resposta inteira (o servidor fecha a conexão, como o fiel).
+    fn http_cru(porta: u16, pedido: &str) -> (u16, String, Vec<u8>) {
+        let mut stream = TcpStream::connect(("127.0.0.1", porta)).expect("conectar no host");
+        stream
+            .set_read_timeout(Some(Duration::from_secs(10)))
+            .unwrap();
+        stream.write_all(pedido.as_bytes()).unwrap();
+        let mut resposta = Vec::new();
+        let _ = stream.read_to_end(&mut resposta);
+        let texto = String::from_utf8_lossy(&resposta).into_owned();
+        let status: u16 = texto
+            .split_whitespace()
+            .nth(1)
+            .and_then(|n| n.parse().ok())
+            .unwrap_or(0);
+        let corpo = resposta
+            .windows(4)
+            .position(|w| w == b"\r\n\r\n")
+            .map(|p| resposta[p + 4..].to_vec())
+            .unwrap_or_default();
+        (status, texto, corpo)
+    }
+
+    fn get(porta: u16, caminho: &str) -> (u16, String, Vec<u8>) {
+        http_cru(
+            porta,
+            &format!("GET {caminho} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"),
+        )
+    }
+
+    fn post_foto(porta: u16, caminho: &str, corpo: &[u8], photo_id: Option<&str>) -> (u16, String, Vec<u8>) {
+        let mut pedido = format!(
+            "POST {caminho} HTTP/1.1\r\nHost: x\r\nContent-Type: application/octet-stream\r\nContent-Length: {}\r\nConnection: close\r\n",
+            corpo.len()
+        );
+        if let Some(id) = photo_id {
+            pedido.push_str(&format!("X-Mesa-Photo-Id: {id}\r\n"));
+        }
+        pedido.push_str("\r\n");
+        let mut stream = TcpStream::connect(("127.0.0.1", porta)).expect("conectar no host");
+        stream.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+        stream.write_all(pedido.as_bytes()).unwrap();
+        stream.write_all(corpo).unwrap();
+        let mut resposta = Vec::new();
+        let _ = stream.read_to_end(&mut resposta);
+        let texto = String::from_utf8_lossy(&resposta).into_owned();
+        let status: u16 = texto
+            .split_whitespace()
+            .nth(1)
+            .and_then(|n| n.parse().ok())
+            .unwrap_or(0);
+        let corpo_resp = resposta
+            .windows(4)
+            .position(|w| w == b"\r\n\r\n")
+            .map(|p| resposta[p + 4..].to_vec())
+            .unwrap_or_default();
+        (status, texto, corpo_resp)
+    }
+
+    /// JPEG sintético mínimo válido para o cleaner: SOI, APP0, SOS, dados, EOI.
+    fn jpeg_sintetico() -> Vec<u8> {
+        let mut v = vec![0xff, 0xd8];
+        let seg = |v: &mut Vec<u8>, marker: u8, body: &[u8]| {
+            v.extend_from_slice(&[0xff, marker]);
+            v.extend_from_slice(&u16::to_be_bytes((body.len() + 2) as u16));
+            v.extend_from_slice(body);
+        };
+        seg(&mut v, 0xe0, b"JFIF\0");
+        seg(&mut v, 0xda, &[1, 2, 3, 4]);
+        v.extend_from_slice(&[9, 9, 9, 0xff, 0xd9]);
+        v
+    }
+
+    #[test]
+    fn pagina_rotas_e_portao_do_token() {
+        let (estado, eventos) = estado_de_teste(600_000, Some(TOKEN_TESTE));
+        assert_eq!(estado.status()["state"], "off");
+        let ligado = estado.start("", Some("pt-BR"), Some("dark"), Some("graphite"));
+        assert_eq!(ligado["state"], "waiting");
+        // Porta de 5 dígitos + token de 20 caracteres fecha na versão 4.
+        assert_eq!(ligado["qr"]["size"], 33);
+        assert_eq!(ligado["candidates"][0]["address"], "127.0.0.1");
+        let porta = porta_do_status(&ligado);
+
+        let (status, cabecas, corpo) = get(porta, &format!("/{TOKEN_TESTE}"));
+        assert_eq!(status, 200);
+        assert!(cabecas.contains("Cache-Control: no-store"));
+        assert!(cabecas.contains("Content-Security-Policy:"));
+        assert!(cabecas.contains("nonce-"), "CSP com nonce: {cabecas}");
+        let html = String::from_utf8_lossy(&corpo).into_owned();
+        assert!(html.contains("Foto para a Summa"), "página pt-BR");
+        // Primeira visita marca `seen` e publica o status.
+        let depois = estado.status();
+        assert_eq!(depois["seen"], true);
+        assert!(eventos.lock().unwrap().iter().any(|e| e["status"]["seen"] == true));
+
+        let (status, _, corpo) = get(porta, "/token-errado");
+        assert_eq!(status, 404);
+        assert!(
+            String::from_utf8_lossy(&corpo).contains("parou de receber fotos"),
+            "página vencida"
+        );
+        let (status, _, corpo) = get(porta, "/");
+        assert_eq!(status, 404);
+        assert_eq!(
+            serde_json::from_slice::<Value>(&corpo).unwrap(),
+            json!({ "ok": false })
+        );
+        let (status, _, _) = get(porta, &format!("/{TOKEN_TESTE}/photo"));
+        assert_eq!(status, 404, "GET na rota da foto não é página");
+        estado.stop(false);
+    }
+
+    #[test]
+    fn upload_jpeg_limpo_e_eventos_na_ordem_fiel() {
+        let (estado, eventos) = estado_de_teste(600_000, Some(TOKEN_TESTE));
+        let ligado = estado.start("", Some("en"), Some("auto"), Some("violet"));
+        let porta = porta_do_status(&ligado);
+        let foto = jpeg_sintetico();
+        let (status, _, corpo) =
+            post_foto(porta, &format!("/{TOKEN_TESTE}/photo"), &foto, Some("foto-id-1234"));
+        assert_eq!(status, 201);
+        assert_eq!(
+            serde_json::from_slice::<Value>(&corpo).unwrap(),
+            json!({ "ok": true, "count": 1 })
+        );
+        let eventos = eventos.lock().unwrap();
+        let com_foto = eventos.iter().find(|e| e.get("photo").is_some()).expect("evento de foto");
+        assert_eq!(com_foto["photo"]["mimeType"], "image/jpeg");
+        assert_eq!(com_foto["photo"]["name"], "phone photo 1");
+        assert_eq!(com_foto["photo"]["orientation"], 1);
+        let bytes = com_foto["photo"]["bytes"].as_array().unwrap();
+        assert_eq!(bytes[0], 0xff);
+        assert_eq!(bytes[1], 0xd8);
+        // Depois do evento da foto vem o {status} received.
+        let pos_foto = eventos.iter().position(|e| e.get("photo").is_some()).unwrap();
+        assert_eq!(eventos[pos_foto + 1]["status"]["state"], "received");
+        assert_eq!(eventos[pos_foto + 1]["status"]["count"], 1);
+    }
+
+    #[test]
+    fn upload_recusa_tipo_tamanho_e_repetido() {
+        let (estado, _) = estado_de_teste(600_000, Some(TOKEN_TESTE));
+        let ligado = estado.start("", Some("pt-BR"), Some("dark"), Some("graphite"));
+        let porta = porta_do_status(&ligado);
+        let caminho = format!("/{TOKEN_TESTE}/photo");
+
+        let (status, _, corpo) = post_foto(porta, &caminho, b"isso nao e uma foto de verdade", None);
+        assert_eq!(status, 415);
+        assert_eq!(
+            serde_json::from_slice::<Value>(&corpo).unwrap(),
+            json!({ "ok": false, "reason": "type" })
+        );
+
+        let mut grande = jpeg_sintetico();
+        grande.resize(super::MAX_FOTO_BYTES + 1, 0);
+        let (status, _, corpo) = post_foto(porta, &caminho, &grande, None);
+        assert_eq!(status, 413);
+        assert_eq!(
+            serde_json::from_slice::<Value>(&corpo).unwrap(),
+            json!({ "ok": false, "reason": "size" })
+        );
+
+        let foto = jpeg_sintetico();
+        let (status, _, _) = post_foto(porta, &caminho, &foto, Some("repetido-01"));
+        assert_eq!(status, 201);
+        let (status, _, corpo) = post_foto(porta, &caminho, &foto, Some("repetido-01"));
+        assert_eq!(status, 200, "mesmo photo-id é reenvio");
+        assert_eq!(
+            serde_json::from_slice::<Value>(&corpo).unwrap(),
+            json!({ "ok": true, "count": 1 })
+        );
+        assert_eq!(estado.status()["count"], 1);
+    }
+
+    #[test]
+    fn sessao_cheia_recusa_a_decima_terceira() {
+        let (estado, _) = estado_de_teste(600_000, Some(TOKEN_TESTE));
+        let ligado = estado.start("", Some("pt-BR"), Some("dark"), Some("graphite"));
+        let porta = porta_do_status(&ligado);
+        let caminho = format!("/{TOKEN_TESTE}/photo");
+        let foto = jpeg_sintetico();
+        for i in 0..12 {
+            let (status, _, _) = post_foto(porta, &caminho, &foto, Some(&format!("foto-num-{i:02}")));
+            assert_eq!(status, 201, "foto {i}");
+        }
+        let (status, _, corpo) = post_foto(porta, &caminho, &foto, Some("foto-num-13"));
+        assert_eq!(status, 413);
+        assert_eq!(
+            serde_json::from_slice::<Value>(&corpo).unwrap(),
+            json!({ "ok": false, "reason": "full" })
+        );
+        assert_eq!(estado.status()["count"], 12);
+    }
+
+    #[test]
+    fn duplo_start_troca_o_token_e_stop_desliga() {
+        let (estado, _) = estado_de_teste(600_000, None);
+        let primeiro = estado.start("", Some("pt-BR"), Some("dark"), Some("graphite"));
+        let porta1 = porta_do_status(&primeiro);
+        let token1 = primeiro["url"].as_str().unwrap().rsplit('/').next().unwrap().to_string();
+        let (status, _, _) = get(porta1, &format!("/{token1}"));
+        assert_eq!(status, 200);
+
+        let segundo = estado.start("", Some("pt-BR"), Some("dark"), Some("graphite"));
+        assert_eq!(segundo["state"], "waiting");
+        let porta2 = porta_do_status(&segundo);
+        let token2 = segundo["url"].as_str().unwrap().rsplit('/').next().unwrap().to_string();
+        assert_ne!(token1, token2, "cada start gera token novo");
+        let (status, _, _) = get(porta2, &format!("/{token1}"));
+        assert_eq!(status, 404, "token velho não abre mais");
+
+        let parado = estado.stop(false);
+        assert_eq!(parado["state"], "stopped");
+        assert_eq!(parado["url"], "");
+        assert_eq!(parado["qr"], Value::Null);
+        // Stop de novo: idempotente, sem erro e sem mudar o estado.
+        let de_novo = estado.stop(false);
+        assert_eq!(de_novo["state"], "stopped");
+        assert_eq!(estado.status()["state"], "stopped");
+        // A porta fecha (a thread aceitadora percebe em até ~20 ms).
+        std::thread::sleep(Duration::from_millis(150));
+        assert!(
+            TcpStream::connect(("127.0.0.1", porta2)).is_err(),
+            "depois do stop a porta não aceita mais"
+        );
+    }
+
+    #[test]
+    fn stop_sem_estar_ligado_mantem_off_sem_evento() {
+        let (estado, eventos) = estado_de_teste(600_000, Some(TOKEN_TESTE));
+        let status = estado.stop(false);
+        assert_eq!(status["state"], "off");
+        assert_eq!(status["url"], "");
+        assert!(eventos.lock().unwrap().is_empty(), "stop desligado não emite");
+    }
+
+    #[test]
+    fn ociosidade_desliga_como_expirado() {
+        let (estado, _) = estado_de_teste(300, Some(TOKEN_TESTE));
+        let ligado = estado.start("", Some("pt-BR"), Some("dark"), Some("graphite"));
+        assert_eq!(ligado["state"], "waiting");
+        std::thread::sleep(Duration::from_millis(900));
+        assert_eq!(estado.status()["state"], "expired");
+        assert_eq!(estado.status()["url"], "");
+    }
+}
+
