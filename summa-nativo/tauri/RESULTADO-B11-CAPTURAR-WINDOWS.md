@@ -46,6 +46,38 @@ fiéis.
   exercitado (B.3, já registrado), agora também pela ausência de
   campo Win/Linux; dono orquestradora.
 
+## Adendo 13/12 — prova de campo no CI Windows: limitação do runner
+
+Decisão do Duet (09:25 BRT): compilação não prova captura; era
+preciso um teste real no job Windows do CI (listar/capturar
+nativos + PNG conferido, com log). O que foi medido lá, em três
+tentativas sobre o mesmo código de produção:
+
+1. Alvo Bloco de Notas: janela encontrada e listada; bitmap
+   preto por 15 s de sonda (pixels não-pretos nunca apareceram).
+2. Alvo janela própria pintada de vermelho (thread com message
+   loop): `wm_paint=46 wm_print=0` — a janela pinta na tela,
+   mas o `PrintWindow` nunca entrega `WM_PRINT`.
+3. Diagnóstico no `renderizar`: DC/bitmap/select válidos e
+   `PrintWindow=true` em todas as sondas (84×, erro residual
+   `WIN32_ERROR(6)` é lixo de chamada anterior), nos dois flags
+   (`PW_RENDERFULLCONTENT`=2 e `PW_CLIENTONLY`=1 sondados);
+   `wm_print=0` nos dois.
+
+Conclusão: no runner do GitHub, o `PrintWindow` devolve `true`
+sem desenhar no bitmap nem enviar `WM_PRINT` (superfície de
+composição vazia na sessão do runner) — limitação do ambiente,
+não do pipeline (EnumWindows/listar funcionam; o mesmo
+`PrintWindow` com a flag fiel 2 é o que o script fiel usa no
+desktop). Fallback aplicado conforme a decisão: o teste de
+campo virou `#[ignore]` com o comando exato
+(`cargo test captura_real_janela_do_sistema -- --ignored --nocapture`),
+o passo saiu do workflow, e a prova de campo no Windows ficou
+com **dono Devin** (máquina Windows com tela), passo registrado
+no `DEVIN.md` (item 9) e no `[~]` Conferir da PARIDADE. A
+produção mantém a flag fiel (PW_RENDERFULLCONTENT) — no desktop
+real é o caminho do `capture-win.cjs`.
+
 ## Fora do escopo
 
 - Linux segue erro de plataforma nomeado (a fiel também não

@@ -57,12 +57,13 @@ Regras que valem para qualquer mudança:
   (impressão multiplataforma), A4 (PDF do material no Windows
   por compilação de CI; Linux segue erro nomeado), F1 e F2 da
   revisão de paridade (F2 fechou pelo `[~]` honesto do B8#10).
-- **Em voo no momento deste documento:** fatia
-  `capturar-Windows` na branch `t3/capturar-windows` (porta o
-  `capture-win.cjs` fiel: listar/capturar por `PrintWindow`
-  nativo em Rust; restaura o texto fiel "Conferir está disponível
-  no macOS e no Windows." e a disponibilidade nos dois sistemas).
-  Ao mesclar, este parágrafo vira histórico — confira o ESTADO.
+- **capturar-Windows mesclada** (PrintWindow nativo em Rust,
+  texto e disponibilidade fiéis restaurados). A **prova de
+  campo** da captura no Windows ficou pendente para a máquina
+  do Devin: no runner do CI o `PrintWindow` devolve `true` sem
+  pintar nem enviar `WM_PRINT` (medido em 3 tentativas —
+  detalhe no `RESULTADO-B11-CAPTURAR-WINDOWS.md`). Passo exato
+  no item 9 da seção 6.
 - Revisões de sábado (somente leitura, 82 achados): Shim (25),
   Testes (19), Rust (21), Paridade (17). Os textos completos
   ficaram em branches locais do orquestrador
@@ -234,7 +235,19 @@ Ordem = ordem sugerida de ataque. "Falta/prova" diz o que fecha o item.
    anexação provadas ao vivo; envio a provedor real nunca
    exercitado (transporte provado contra fake na B.3). Falta:
    um envio real de ponta a ponta com a biblioteca do porte.
-   (Disponibilidade/texto: ver capturar-Windows, seção 2.)
+   (Disponibilidade/texto fiéis já restaurados pela fatia
+   capturar-Windows.)
+   **Prova de campo Windows (dono: Devin, máquina Windows com
+   tela):** em `summa-nativo/tauri/src-tauri`, rode
+   `cargo test captura_real_janela_do_sistema -- --ignored --nocapture`.
+   O teste ignorado cria uma janela própria pintada de
+   vermelho, lista pelo caminho nativo, captura com
+   `PrintWindow` e confere PNG (assinatura, dimensões do
+   retângulo, vermelho presente); o log tem de mostrar
+   `captura_real: retangulo=...` e o teste verde. Se falhar,
+   cole as linhas `captura_real diag:` do log na issue/fatia —
+   elas dizem se o `WM_PRINT` chegou. Com a prova verde, o
+   `[~]` Conferir no Windows fecha só pelo envio acima.
 10. **Título e barra de janela do SO** `[~]`: título provado;
     a barra escura própria da 1.5.3 fora do Mac segue com a
     barra do sistema do Tauri (DECISÃO B.9 nº 3). Falta: prova

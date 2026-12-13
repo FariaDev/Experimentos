@@ -445,21 +445,9 @@ mod nativo_win {
                 return None;
             }
             let previo = SelectObject(dc, bitmap.into());
-            #[cfg(test)]
-            eprintln!(
-                "renderizar diag: dc={:?} bitmap_nulo={} select_nulo={}",
-                dc.0,
-                bitmap.0.is_null(),
-                previo.0.is_null()
-            );
             /* PW_RENDERFULLCONTENT (2): desenha o conteúdo inteiro da
                janela, não só a parte visível — o mesmo flag do script. */
             let imprimiu = PrintWindow(hwnd, dc, PRINT_WINDOW_FLAGS(flags)).as_bool();
-            #[cfg(test)]
-            eprintln!(
-                "renderizar diag: printwindow={imprimiu} erro={:?}",
-                windows::Win32::Foundation::GetLastError()
-            );
             let mut bmi = BITMAPINFO::default();
             bmi.bmiHeader = BITMAPINFOHEADER {
                 biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
@@ -613,6 +601,7 @@ mod nativo_win {
         /// (medido em duas tentativas de CI); o pipeline exercitado
         /// (EnumWindows → PrintWindow → GetDIBits → PNG) é o mesmo.
         #[test]
+        #[ignore = "requer desktop Windows real: no runner do CI o PrintWindow devolve true sem pintar nem enviar WM_PRINT (medido jun/2026, ver RESULTADO-B11-CAPTURAR-WINDOWS.md); rodar com --ignored --nocapture numa maquina Windows com tela"]
         fn captura_real_janela_do_sistema() {
             let (tx, rx) = mpsc::channel::<usize>();
             std::thread::spawn(move || {

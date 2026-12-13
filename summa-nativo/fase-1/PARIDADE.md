@@ -592,6 +592,16 @@ resto 58).
   divergência aceita; ao fechar a fatia, o texto volta a ser o
   fiel "Conferir está disponível no macOS e no Windows." e a
   disponibilidade idem).
+  Nota 13/12: fatia `capturar-Windows` mesclada — `PrintWindow`
+  nativo em Rust (EnumWindows + PW_RENDERFULLCONTENT, flag
+  fiel), texto e disponibilidade fiéis restaurados. A prova de
+  campo no Windows segue pendente: o `PrintWindow` do runner
+  do CI devolve `true` sem pintar nem enviar `WM_PRINT`
+  (medido em 3 tentativas, nos dois flags e em duas janelas);
+  o teste de campo virou `#[ignore]` com o comando exato no
+  `DEVIN.md` (item 9) — dono da prova de campo: Devin, numa
+  máquina Windows com tela. Detalhe em
+  `tauri/RESULTADO-B11-CAPTURAR-WINDOWS.md`.
 - **Nota menus-Conferir (revisão menus/i18n P0-1/P1-1/P1-4/P1-7, sem
   caixa própria):** no Windows o item Conferir nasce desabilitado e o
   atalho global não registra (captura Windows ainda sem helper GDI —
