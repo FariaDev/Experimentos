@@ -94,7 +94,18 @@ jobs:
 
       - name: npm ci
         working-directory: summa-nativo/tauri
-        run: npm ci
+        run: |
+          npm ci
+          # Flaky de instalação do runner (2 ocorrências Linux,
+          # run 49101557716 e 49118413068): o @tauri-apps/api aparecia
+          # sem o core.js e o casca-b11-phone quebrava com
+          # ERR_MODULE_NOT_FOUND. Se faltar, reinstala uma vez.
+          if [ ! -f node_modules/@tauri-apps/api/core.js ]; then
+            echo "npm ci incompleto: @tauri-apps/api/core.js ausente; reinstalando"
+            rm -rf node_modules
+            npm ci
+          fi
+          test -f node_modules/@tauri-apps/api/core.js
 
       - name: Testes npm (suíte Node nos três sistemas)
         working-directory: summa-nativo/tauri
