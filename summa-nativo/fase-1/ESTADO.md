@@ -3929,3 +3929,17 @@ no commit seguinte.
   CI run 49167739871 success ×3 no head `fa30daa`
   (windows 151251099676, linux 151251099959, macos
   151251099961), ALL PROOFS CHECK 1×/job.
+- MARCO Livros FECHADO (13/12): merge `3a3cbd3` (override
+  `9f11bea` + prova visual `ad2a58f`; `casca.html` regenerado
+  pelo gerador no conflito, idempotente) + PARIDADE `79eb9c4`.
+  Placeholder do arXiv com a string inteira dos dois lados nos
+  dois temas (tinta 188,0 CSS fiel × 180,5 CSS porte, mesma
+  caixa, nenhum outro deslocamento no painel) — Livros volta a
+  `[x]` pela DECISÃO DO DUET (run 82); números em
+  `RESULTADO-B11-LIVROS-ARXIV.md`. Suíte do merge: npm 688/688,
+  fidelidade 673, check 286, parity 3, proof ok, tear 200/200,
+  cargo 275 passed/1 ignored, build assinado, test:janela
+  10/10 (MD5 igual), test:atualizador 3/3; paridade
+  45 [x] / 10 [~] / 0 [ ]. CI run 49170195123 success ×3 no
+  head `79eb9c4` (windows 151258948494, macos 151258948841,
+  linux 151258948904), ALL PROOFS CHECK 1×/job.
