@@ -177,6 +177,7 @@ test('B9#3: boot sem matérias entrega uma sessão Livre que permite abrir PDF s
   const importado = '/sintetico/livre/origem.pdf';
   const pdf = Buffer.from('%PDF-1.4\n% prova sintética');
   let estadoJson = null;
+  let estadoDoBackup = null;
   const bandejas = new Map();
   globalThis.window = globalThis;
   globalThis.location = new URL('http://tauri.localhost/?lang=pt-BR');
@@ -194,6 +195,14 @@ test('B9#3: boot sem matérias entrega uma sessão Livre que permite abrir PDF s
         return bandeja;
       }
       if (comando === 'casca_pending_ler') return bandejas.get(args.sessao);
+      if (comando === 'casca_copia_config_ler') return {destination: '/sintetico/backup'};
+      if (comando === 'casca_copia_guardar_destino') return args.alvo;
+      if (comando === 'casca_copia_preparar') return {planId: args.planId, materials: []};
+      if (comando === 'casca_confirmar') return true;
+      if (comando === 'casca_copia_aplicar') {
+        estadoJson = estadoDoBackup;
+        return {applied: true};
+      }
       if (comando === 'casca_config_ler') return {existe: false, config: null, vault_existe: false};
       if (comando === 'casca_escolher') return {caminho: origem};
       if (comando === 'ler_pdf' && args.caminho === origem) return pdf.toString('base64');
@@ -248,4 +257,13 @@ test('B9#3: boot sem matérias entrega uma sessão Livre que permite abrir PDF s
   assert.equal(persistido.ggbBase64, undefined);
   assert.equal(persistido.free.sessions[ativo].ggbBase64, construcaoAtiva);
   assert.equal(persistido.free.sessions.anterior.ggbBase64, construcaoAnterior);
+
+  const construcaoRestaurada = 'CCCC'.repeat(90_000);
+  persistido.free.sessions[ativo].ggbBase64 = construcaoRestaurada;
+  estadoDoBackup = JSON.stringify(persistido);
+  const previa = await deskComConstrucoes.backupRestorePreview('snap-sintetico');
+  const restaurado = await deskComConstrucoes.backupRestoreApply(previa.planId);
+  assert.equal(restaurado.data.state.ggbBase64, construcaoRestaurada);
+  await deskComConstrucoes.save({draft: 'Salvo depois de restaurar'});
+  assert.equal(JSON.parse(estadoJson).free.sessions[ativo].ggbBase64, construcaoRestaurada);
 });

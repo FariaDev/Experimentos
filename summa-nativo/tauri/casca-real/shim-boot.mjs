@@ -259,7 +259,6 @@ function gravarEstadoDaMesa() {
   return invoke('casca_gravar_estado', {estadoJson: JSON.stringify(salvo)});
 }
 
-
 /** Persiste `estadoEmMemoria` pelo watchdog do R10; nunca lança.
  *  @param {string} origem nome logado da escrita */
 async function gravarEstadoComAviso(origem) {
@@ -4259,7 +4258,15 @@ function backupPreguicoso() {
           const lido = await invoke('casca_config');
           if (lido?.estadoJson) {
             const salvo = JSON.parse(lido.estadoJson);
-            if (salvo && typeof salvo === 'object') estadoEmMemoria = {...estadoSintetico(), ...salvo};
+            if (salvo && typeof salvo === 'object') {
+              estadoEmMemoria = {...estadoSintetico(), ...salvo};
+              if (salvo.courseId === ID_LIVRE && salvo.ggbBase64 === undefined) {
+                livreSessoes.restaurar(salvo.free);
+                const ativo = livreSessoes.ativo();
+                const construcao = ativo && salvo.free?.sessions?.[ativo.id]?.ggbBase64;
+                if (typeof construcao === 'string') estadoEmMemoria.ggbBase64 = construcao;
+              }
+            }
           }
         } catch {
           /* estado em memória fica como estava */
