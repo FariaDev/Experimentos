@@ -103,6 +103,14 @@ writeFileSync(path.join(runtime, 'estado.json'), `${JSON.stringify({
   theme: tema === 'escuro' ? 'dark' : 'light',
   chatWidth: 390, pdfSplit: 0.5,
   passivityNotice: true,
+  /* O portão do leitor (P1/P2) só lê PDF do conjunto concedido
+     (estado/contas B.7/concessões): sem este `pdfs` a sonda morre no
+     "Choose a PDF..." — a semente fiel já trazia o seu. */
+  pdfs: [{
+    path: path.join(PASTA_CURSO, 'material', 'livro-outline.pdf'),
+    page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false,
+    cursoId: 'curso-b1',
+  }],
   releaseNotesSeen: '1.5.3',
 })}\n`);
 // Janela deslocada para x=-420: na posição 120,29 os cliques HID nos
@@ -110,7 +118,7 @@ writeFileSync(path.join(runtime, 'estado.json'), `${JSON.stringify({
 // (UserNotificationCenter/Wacom) e nunca chegam ao WKWebView — medido
 // (diag20/21: zona morta no centro da tela; deslocada, o clique pega).
 // A captura -l pega a janela inteira mesmo fora da tela.
-writeFileSync(path.join(runtime, 'janela-limites.json'), `${JSON.stringify({x: Number(process.env.B11F15_SEED_X ?? -420), y: 29, width: 1600, height: 803})}\n`);
+writeFileSync(path.join(runtime, 'janela-limites.json'), `${JSON.stringify({x: Number(process.env.B11F15_SEED_X ?? -420), y: 29, width: 1100, height: 700})}\n`);
 
 const homeIso = path.join(BASE, 'home');
 rmSync(homeIso, {recursive: true, force: true});

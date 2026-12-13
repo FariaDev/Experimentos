@@ -154,6 +154,12 @@ resto 58).
   (1.5.3 isolada × porte Tauri) nos dois temas com capturas
   antes/depois (B.11 fatia 15; `tauri/capturas-prova-b11f15/`,
   `tauri/RESULTADO-B11-FATIA15.md`).
+  Nota (revisão da paridade, 13/12): o par original da fatia 15 media
+  1600×803 (fiel) × ~1193×763 (porte) em tamanho lógico; as 28 fotos
+  foram recapturadas dos dois lados e dos dois temas com a mesma
+  janela lógica de 1100×700 (2200×1400 px, `@2x`), semente sintética
+  idêntica dos dois lados (o porte concede o PDF pela semente, como a
+  fiel). Detalhe em `tauri/RESULTADO-B11-F1-LEITOR-TAMANHO.md`.
 - [x] Seleção de texto e tinta: comportamento provado dos dois lados
   (1.5.3 isolada × porte Tauri) nos dois temas — arrastar seleciona,
   "Citar" leva o trecho ao composer do tutor e o envio cria a bolha;
