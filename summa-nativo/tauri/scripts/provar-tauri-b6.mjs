@@ -131,9 +131,13 @@ if (cenario === 'virgem') {
     // Espera maior: o assistente (hero + card) monta lazy após a casca.
     await gestos(filho.pid, 'wait', '5000');
     // Tema do par por clique no seletor do assistente (frações medidas na
-    // foto 1200x700 da F4): o virgem nasce em "Sistema" e o par exige
-    // claro/escuro explícitos dos dois lados.
-    const fracaoTema = tema === 'escuro' ? ['0.525', '0.513'] : ['0.476', '0.513'];
+    // foto 1200x700 da F4; a 1100x700 o seletor sobe para ~0,49 e os
+    // cartões ficam em ~0,30/0,36 — par 1100 da fatia de viewport): o
+    // virgem nasce em "Sistema" e o par exige claro/escuro explícitos
+    // dos dois lados.
+    const fracaoTema = larguraPar === 1100
+      ? (tema === 'escuro' ? ['0.36', '0.49'] : ['0.30', '0.49'])
+      : (tema === 'escuro' ? ['0.525', '0.513'] : ['0.476', '0.513']);
     await gestos(filho.pid, 'click', fracaoTema[0], fracaoTema[1], 'wait', '1500');
     await fotografar(filho.pid, path.join(SAIDA, 'tauri-virgem-inicio.png'));
   } finally { await derrubar(filho); }
