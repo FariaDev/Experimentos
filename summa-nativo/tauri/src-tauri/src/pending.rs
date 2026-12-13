@@ -408,25 +408,34 @@ fn ler_loja(dir: &str) -> HashMap<String, Entrada> {
 static ULTIMA_CARGA: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
 static TOCADAS: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 
-fn gravar_loja(dir: &str, loja: &HashMap<String, Entrada>) {
+fn gravar_loja(dir: &str, loja: &HashMap<String, Entrada>) -> Result<(), String> {
     let mut mapa = Map::new();
     for (chave, entrada) in loja {
         mapa.insert(chave.clone(), entrada.como_json());
     }
     let carga = Value::Object(mapa).to_string();
     {
-        let mut ultima = ULTIMA_CARGA.lock().unwrap_or_else(|e| e.into_inner());
-        let mapa = ultima.get_or_insert_with(HashMap::new);
-        if mapa.get(dir).map(|s| s.as_str()) == Some(carga.as_str()) {
-            return;
+        let ultima = ULTIMA_CARGA.lock().unwrap_or_else(|e| e.into_inner());
+        if ultima.as_ref().and_then(|m| m.get(dir)).map(|s| s.as_str()) == Some(carga.as_str()) {
+            return Ok(());
         }
-        mapa.insert(dir.to_string(), carga.clone());
     }
     let caminho = caminho_de(dir);
     let temporario = format!("{caminho}.tmp");
-    if std::fs::write(&temporario, &carga).is_ok() {
-        let _ = std::fs::rename(&temporario, &caminho);
-    }
+    let erro_escrita = |e: std::io::Error| {
+        format!(
+            "pending_gravar: recebido dir {dir:?} com {} bytes; esperado escrita aceita em {temporario:?}: {e}",
+            carga.len()
+        )
+    };
+    std::fs::write(&temporario, &carga).map_err(erro_escrita)?;
+    std::fs::rename(&temporario, &caminho).map_err(erro_escrita)?;
+    /* Só depois de gravar de verdade a carga entra na dedupe: se a falha
+       fosse marcada como gravada, a firma seguinte (idêntica) seria
+       suprimida e a bandeja/fila sumiria no restart sem nenhum erro. */
+    let mut ultima = ULTIMA_CARGA.lock().unwrap_or_else(|e| e.into_inner());
+    ultima.get_or_insert_with(HashMap::new).insert(dir.to_string(), carga);
+    Ok(())
 }
 
 fn podar(loja: &mut HashMap<String, Entrada>, sessao: &str) {
@@ -546,7 +555,7 @@ fn foi_tocada(sessao: &str) -> bool {
         .is_some_and(|s| s.contains(sessao))
 }
 
-fn firmar(dir: &str, sessao: &str, ajuste: Ajuste, held: Option<bool>) -> ResultadoPending {
+fn firmar(dir: &str, sessao: &str, ajuste: Ajuste, held: Option<bool>) -> Result<ResultadoPending, String> {
     let mut loja = ler_loja(dir);
     let held_final = held.unwrap_or_else(|| loja.get(sessao).is_some_and(|e| e.held));
     let mut entrada = ajuste.entrada;
@@ -557,9 +566,9 @@ fn firmar(dir: &str, sessao: &str, ajuste: Ajuste, held: Option<bool>) -> Result
         loja.insert(sessao.to_string(), entrada.clone());
     }
     podar(&mut loja, sessao);
-    gravar_loja(dir, &loja);
+    gravar_loja(dir, &loja)?;
     marcar_tocada(sessao);
-    ResultadoPending {
+    Ok(ResultadoPending {
         items: entrada.items,
         attachments: entrada.attachments,
         pdfs: entrada.pdfs,
@@ -569,7 +578,7 @@ fn firmar(dir: &str, sessao: &str, ajuste: Ajuste, held: Option<bool>) -> Result
         tray_dropped: ajuste.tray_dropped,
         pdfs_dropped: ajuste.pdfs_dropped,
         notebooks_dropped: ajuste.notebooks_dropped,
-    }
+    })
 }
 
 /// O que está guardado para a conversa (o `readPending` fiel; nunca escreve).
@@ -630,7 +639,7 @@ pub fn casca_tray_gravar(
         normalizar_pdfs(&pdfs_brutos),
         normalizar_cadernos(&cadernos_brutos),
     );
-    Ok(firmar(&dir_casca, &sessao, ajuste, None))
+    firmar(&dir_casca, &sessao, ajuste, None)
 }
 
 #[tauri::command]
@@ -650,7 +659,7 @@ pub fn casca_fila_gravar(
         atual.pdfs,
         atual.notebooks,
     );
-    Ok(firmar(&dir_casca, &sessao, ajuste, held))
+    firmar(&dir_casca, &sessao, ajuste, held)
 }
 
 #[cfg(test)]
@@ -676,6 +685,27 @@ mod testes_pending {
         assert_eq!(relido.attachments.len(), 1);
         assert_eq!(relido.pdfs[0]["pages"], json!(12));
         assert!(relido.live);
+    }
+
+    #[test]
+    fn falha_de_escrita_retorna_erro_e_a_firma_seguinte_refaz() {
+        // Dir impossível: o pai é um arquivo, então o tmp não escreve.
+        let base = dir_teste("falha-pai");
+        let ocupado = std::path::Path::new(&base).join("ocupado");
+        std::fs::write(&ocupado, b"x").unwrap();
+        let dir_ruim = ocupado.to_string_lossy().into_owned();
+        let imagem = json!([{"dataUrl": "data:image/png;base64,aGVsbG8=", "mimeType": "image/png", "name": "a.png"}]);
+        let erro = super::casca_tray_gravar(dir_ruim.clone(), "s".into(), imagem.clone(), None, None);
+        assert!(erro.is_err(), "escrita impossível tem de virar Err nomeado: {erro:?}");
+        // O mesmo dir vira pasta real e a MESMA carga é firmada de novo:
+        // a dedupe não pode suprimir a escrita — a falha anterior não foi
+        // marcada como gravada.
+        std::fs::remove_file(&ocupado).unwrap();
+        std::fs::create_dir_all(&ocupado).unwrap();
+        let salvo = super::casca_tray_gravar(dir_ruim.clone(), "s".into(), imagem, None, None).unwrap();
+        assert_eq!(salvo.attachments.len(), 1);
+        let relido = ler(&dir_ruim, "s");
+        assert_eq!(relido.attachments.len(), 1, "a segunda firma tem de ter gravado de verdade");
     }
 
     #[test]
