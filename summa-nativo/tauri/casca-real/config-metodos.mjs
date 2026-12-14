@@ -113,6 +113,38 @@ export function criarMetodosConfig(deps) {
 
   const configSemMaterias = () => configGuardada?.courses.length === 0;
 
+  function cursoAtivoConfig(estado = deps.lerEstado()) {
+    const id = estado.activeCourseId;
+    if (!configGuardada || id === ID_LIVRE_METODOS) return null;
+    return configGuardada.courses.find((/** @type {any} */ curso) => curso.id === id)
+      || cursosVisiveisConfig(configGuardada)[0] || configGuardada.courses[0] || null;
+  }
+
+  /** @param {string} pasta */
+  async function bibliotecaCursoConfig(pasta) {
+    /** @type {any[]} */
+    let library = [];
+    if (pasta) {
+      try {
+        const achados = await deps.invoke('casca_listar_pdfs', {dir: pasta});
+        if (Array.isArray(achados)) {
+          library = achados
+            .filter((item) => item && typeof item.path === 'string')
+            .map((item) => ({name: String(item.name || ''), path: item.path, folder: String(item.folder || '')}));
+        }
+      } catch {
+        library = [];
+      }
+    }
+    const usados = new Set();
+    const paineis = configGuardada?.desk.panels;
+    const preferred = [
+      escolherPdfPreferidoMetodos(library, paineis?.[0], usados),
+      escolherPdfPreferidoMetodos(library, paineis?.[1], usados),
+    ];
+    return {library, preferred};
+  }
+
   async function carregarConfigUmaVez() {
     /** @type {any} */
     let lida = null;
@@ -188,20 +220,12 @@ export function criarMetodosConfig(deps) {
   const tituloDoExecutavel = (/** @type {'xournal' | 'opencode'} */ tipo) =>
     TITULOS_EXECUTAVEL_METODOS[idiomaResolvido(deps.lerEstado()).ui][tipo];
 
-  function cursoAtivoConfig() {
-    if (!configGuardada || configSemMaterias()) return null;
-    const {activeCourseId} = deps.lerEstado();
-    if (activeCourseId === ID_LIVRE_METODOS) return null;
-    return configGuardada.courses.find((/** @type {any} */ curso) => curso.id === activeCourseId)
-      || cursosVisiveisConfig(configGuardada)[0] || configGuardada.courses[0] || null;
-  }
-
   async function pastaMateriaAtiva() {
     await carregarConfig();
     const estado = deps.lerEstado();
     if (estado.activeCourseId === ID_LIVRE_METODOS || configSemMaterias()) return '';
     if (modo === 'legado') return estado.courseId === ID_LIVRE_METODOS ? '' : deps.dirCasca();
-    return cursoAtivoConfig()?.path || '';
+    return cursoAtivoConfig(estado)?.path || '';
   }
 
   /** Monta os dados iniciais da config real (B.6) ou cai no legado injetado. */
@@ -224,26 +248,8 @@ export function criarMetodosConfig(deps) {
     const estado = {...estadoBase};
     const ativoSalvo = typeof estado.activeCourseId === 'string' ? estado.activeCourseId : '';
     const ehLivre = ativoSalvo === ID_LIVRE_METODOS || configSemMaterias();
-    const cursoAtivo = cursoAtivoConfig();
-    /** @type {any[]} */
-    let biblioteca = [];
-    if (cursoAtivo?.path) {
-      try {
-        const achados = await deps.invoke('casca_listar_pdfs', {dir: cursoAtivo.path});
-        if (Array.isArray(achados)) {
-          biblioteca = achados
-            .filter((item) => item && typeof item.path === 'string')
-            .map((item) => ({name: String(item.name || ''), path: item.path, folder: String(item.folder || '')}));
-        }
-      } catch {
-        biblioteca = [];
-      }
-    }
-    const usados = new Set();
-    const preferred = [
-      escolherPdfPreferidoMetodos(biblioteca, cfg.desk.panels?.[0], usados),
-      escolherPdfPreferidoMetodos(biblioteca, cfg.desk.panels?.[1], usados),
-    ];
+    const cursoAtivo = cursoAtivoConfig(estado);
+    const {library: biblioteca, preferred} = await bibliotecaCursoConfig(cursoAtivo?.path || '');
     const pdfsSalvos = Array.isArray(estado.pdfs) ? estado.pdfs : [];
     if (biblioteca[0] && !pdfsSalvos[0]?.path) {
       estado.pdfs = [
@@ -648,5 +654,5 @@ export function criarMetodosConfig(deps) {
      `live.config` fiel que o menu nativo lê (`desk-menu.cjs:78`). */
   const configGuardadaAtual = () => configGuardada;
   const adotarConfigPromovida = (/** @type {any} */ config) => { configGuardada = normalizarConfig(config, {}); };
-  return {metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias, cursoAtivoConfig, pastaMateriaAtiva, adotarConfigPromovida};
+  return {metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias, cursoAtivoConfig, bibliotecaCursoConfig, pastaMateriaAtiva, adotarConfigPromovida};
 }
