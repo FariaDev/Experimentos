@@ -1338,6 +1338,24 @@ function aplicarEstiloPlaceholderPadrao() {
   registrarReal('placeholderPadrao', 'override da cor padrão do placeholder aplicado');
 }
 
+/** Setas do spinner do campo "p." da anotação (varredura G2, 14/12):
+ *  a fiel não tem regra para este campo — o diálogo é apendado ao
+ *  `body` (`pdf-notes.mjs`), fora de `.pdf-printed`, onde mora a
+ *  regra fiel do outro número (`pdf-reader-qol.css`) — e o Chromium
+ *  não pinta o spin-button, mas o WebKit pinta dentro do campo. Só
+ *  os pseudo-elementos, com a declaração da própria fiel
+ *  (`-webkit-appearance:none;margin:0`): o `appearance` do campo
+ *  segue `auto`, como no despejo dos dois lados, e a caixa não muda. */
+function aplicarEstiloSpinnerPagina() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-spinner-pagina')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-spinner-pagina';
+  estilo.textContent = '#study-note-page::-webkit-inner-spin-button,#study-note-page::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}';
+  document.head.appendChild(estilo);
+  registrarReal('spinnerPagina', 'spinner do campo p. suprimido no WebKit (override aplicado)');
+}
+
 /* ---- Config/i18n, atalhos e provedores (B.6): fábricas em
    config-metodos.mjs, atalhos-shim.mjs e provedores-shim.mjs. O estado e o
    idioma moram aqui; `dadosIniciais` segue como o caminho legado B.1–B.5
@@ -3386,6 +3404,7 @@ const deskReal = {
       aplicarGlobalConferirSalvo();
       aplicarEstiloPlaceholderArxiv();
       aplicarEstiloPlaceholderPadrao();
+      aplicarEstiloSpinnerPagina();
       const dados = await enriquecerB7(await metodosConfig.construirDadosIniciais());
       /* Achado 5/P1: o `initialData` fiel já nasce com a biblioteca varrida
          da pasta (`courseLibrary` no boot) e o conjunto concedido. Fora
