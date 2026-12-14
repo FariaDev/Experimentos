@@ -37,6 +37,8 @@ mod mesa;
 mod midia;
 mod midia_registro;
 mod migracao;
+mod migracao_coleta;
+mod migracao_reescrita;
 mod notificacao;
 mod processo;
 mod promocao;
@@ -163,26 +165,34 @@ pub(crate) fn dir_legado_de(
     dir_casca_com_nome(None, casa, appdata, xdg_config, so, PASTA_DE_DADOS_153)
 }
 
-/// Pasta da casca: `SUMMA_NATIVO_CASCA_DIR` ou a pasta própria do porte.
-/// Criada se não existir. Getter puro: a migração da primeira abertura
-/// roda uma única vez em `migrar_pasta_propria_uma_vez`, não aqui.
-fn dir_casca() -> String {
-    let dir = dir_casca_de(
+/// Pasta da casca sem criar nada em disco: para os usos anteriores à
+/// migração da primeira abertura (que roda no setup; falha não pode
+/// deixar a pasta do porte criada no caminho).
+pub(crate) fn dir_casca_sem_criar() -> String {
+    dir_casca_de(
         std::env::var("SUMMA_NATIVO_CASCA_DIR").ok(),
         std::env::var("HOME").ok(),
         std::env::var("APPDATA").ok(),
         std::env::var("XDG_CONFIG_HOME").ok(),
         std::env::consts::OS,
-    );
+    )
+}
+
+/// Pasta da casca: `SUMMA_NATIVO_CASCA_DIR` ou a pasta própria do porte.
+/// Criada se não existir. Getter puro: a migração da primeira abertura
+/// roda uma única vez no setup (`migrar_pasta_propria_uma_vez`), não aqui.
+fn dir_casca() -> String {
+    let dir = dir_casca_sem_criar();
     let _ = std::fs::create_dir_all(&dir);
     dir
 }
 
-/// Migração da primeira abertura, uma vez só, antes de qualquer uso da
-/// pasta: com `SUMMA_NATIVO_CASCA_DIR` definida ela nunca roda. Falha
+/// Migração da primeira abertura, uma vez só, no início do setup
+/// (antes de qualquer uso da pasta): com `SUMMA_NATIVO_CASCA_DIR`
+/// definida ela nunca roda. Falha mostra diálogo nativo ao aluno e
 /// encerra o app sem criar a pasta do porte, para não abrir vazio e
 /// nunca mais migrar.
-fn migrar_pasta_propria_uma_vez() {
+fn migrar_pasta_propria_uma_vez(app: &tauri::AppHandle) {
     if std::env::var("SUMMA_NATIVO_CASCA_DIR").is_ok_and(|v| !v.trim().is_empty()) {
         return;
     }
@@ -201,9 +211,35 @@ fn migrar_pasta_propria_uma_vez() {
         Ok(_) => {}
         Err(erro) => {
             eprintln!("Summa Nativo: a migração dos dados da Summa 1.5.3 falhou e nada foi copiado. {erro}");
+            mostrar_falha_migracao(app, &erro);
             std::process::exit(1);
         }
     }
+}
+
+/// Diálogo nativo da falha de migração: o que houve e o que fazer,
+/// no idioma resolvido do processo, sem jargão. Bloqueante de
+/// propósito — sem o OK do aluno o processo sai em seguida.
+fn mostrar_falha_migracao(app: &tauri::AppHandle, detalhe: &str) {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+    let em_ingles = idioma_resolvido_do_processo().starts_with("en");
+    let (titulo, mensagem) = if em_ingles {
+        ("Summa Nativo — your data could not be copied",
+         format!("We could not copy your data from Summa 1.5.3. Nothing was deleted: \
+                  your old folder is exactly as it was. Please close Summa 1.5.3 if it is open, \
+                  check that there is free disk space, and open this app again.\n\n{detalhe}"))
+    } else {
+        ("Summa Nativo — seus dados não foram copiados",
+         format!("Não conseguimos copiar seus dados da Summa 1.5.3. Nada foi apagado: \
+                  sua pasta antiga continua como estava. Feche a Summa 1.5.3 se ela estiver aberta, \
+                  confira se há espaço em disco e abra este app de novo.\n\n{detalhe}"))
+    };
+    let _ = app.dialog()
+        .message(mensagem)
+        .title(titulo)
+        .kind(MessageDialogKind::Error)
+        .buttons(MessageDialogButtons::Ok)
+        .blocking_show();
 }
 
 struct EstadoConfig(Mutex<ConfigInicial>);
@@ -263,7 +299,7 @@ fn ler_config_inicial() -> ConfigInicial {
         versao_app: String::new(),
         debug: std::env::var("SUMMA_NATIVO_DEBUG").as_deref() == Ok("1"),
         casca_real: casca_real_ligada(),
-        casca_dir: dir_casca(),
+        casca_dir: dir_casca_sem_criar(),
         idioma_salvo: idioma_salvo_do_estado(),
         idioma_resolvido: idioma_resolvido_do_processo().to_string(),
     }
@@ -1455,9 +1491,9 @@ pub fn run() {
     if let Some(oferta) = ggb_consentimento::oferta_dos_argumentos(argumentos.iter().map(|a| a.as_str())) {
         std::process::exit(ggb_consentimento::executar_oferta_terminal(&oferta));
     }
-    // Primeira abertura: cópia única da 1.5.3 para a pasta própria,
-    // antes de qualquer `dir_casca()`; falha sai sem criar o destino.
-    migrar_pasta_propria_uma_vez();
+    // A migração da primeira abertura roda no início do setup (com o
+    // AppHandle para o diálogo de falha); antes daqui nenhum caminho
+    // cria a pasta do porte (`dir_casca_sem_criar`).
     let construtor = tauri::Builder::default();
     // Plugin updater: produção (B.10, overlay `tauri.updater.conf.json`)
     // e teste (A.4, overlay de teste) pela feature `atualizador`; o build
@@ -1470,7 +1506,7 @@ pub fn run() {
     #[cfg(not(target_os = "macos"))]
     let construtor = construtor.plugin(tauri_plugin_notification::init());
     let raiz_pack = ggb::diretorio_do_pack();
-    let raiz_estudo = std::path::PathBuf::from(dir_casca());
+    let raiz_estudo = std::path::PathBuf::from(dir_casca_sem_criar());
     /* Isolamento por base (fix-isolamento): com SUMMA_NATIVO_CASCA_DIR
        definida, a janela principal (que nasce da config) precisa do
        perfil próprio ANTES de ser criada — por isso o contexto é
@@ -1604,6 +1640,10 @@ pub fn run() {
             }
         })
         .setup(|app| {
+            // Primeira abertura: cópia única da 1.5.3 para a pasta
+            // própria, antes de qualquer uso dela; falha mostra
+            // diálogo e encerra sem criar o destino.
+            migrar_pasta_propria_uma_vez(app.handle());
             use tauri::Manager as _;
             // B.11 phone (DECISÃO D23): o host de celular publica os
             // eventos `phone-event` na janela principal (o `send` da fiel).

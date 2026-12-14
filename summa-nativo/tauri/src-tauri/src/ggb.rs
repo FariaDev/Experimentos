@@ -42,7 +42,7 @@ pub fn diretorio_do_pack_de(env_pack: Option<String>, raiz_casca: &Path) -> Path
 pub fn diretorio_do_pack() -> PathBuf {
     diretorio_do_pack_de(
         std::env::var("SUMMA_NATIVO_GGB_PACK").ok(),
-        &PathBuf::from(crate::dir_casca()),
+        &PathBuf::from(crate::dir_casca_sem_criar()),
     )
 }
 

@@ -31,3 +31,27 @@ Lacunas:
 - Ponta a ponta com o binário real não rodou nesta fatia (CI dos 3 SOs roda o cargo test completo com HOME temporário e sem `SUMMA_NATIVO_CASCA_DIR` nos testes Rust da migração).
 - Pastas copiadas sem leitor no porte hoje (`conversations`, `sidechats`, `activities` etc.) ficam preservadas na cópia para quando o leitor existir.
 - 2026-12-14: merge de `ebc7034` (t3/guardas-ci, `crate::caminho::canonico`): conflito só no teste de pasta do `lib.rs`, resolvido mantendo a forma `PathBuf` do merge com o nome novo `Summa Nativo` (e os asserts do legado em `PathBuf`). Pós-merge: `cargo test migracao` 7/7, `pasta_sem_env` 1/1, `guardas-ci` Node 26/26. A migração não usa `canonicalize` direto (comparação por componente de texto do caminho).
+
+## Revisão 1 (4024f37 reprovada) — correções
+
+- Trava do SO (`File::try_lock`), esquecida não prende mais; erros de leitura da origem abortam com caminho; links recriados sem seguir (externo igual, interno reescrito) e abortam se o SO não deixar criar; só `update.lock` do runtime é ignorado; JSON reescrito só o do app e sem troca copia os bytes originais; reescrita exige caminho absoluto (`\` só no Windows) e compara grafia dada e canônica; colisão: runtime vence, menos `config.json`/`config.*` da raiz; `fs::copy` em fluxo com permissão e data preservadas; origem conferida de novo após copiar (mudou → repete uma vez, depois erro pedindo fechar a Summa); `electron/` (raiz e runtime) e `opencode/` fora; `config.json` ilegível é erro; Mesa sem config/runtime é app novo.
+- Falha mostra diálogo nativo (pt/en pelo idioma do processo) antes de sair; ignorados e JSON ilegível vão para o `desk.log` da cópia.
+- `runtimePath` diferente da pasta da casca é recusado em `casca_config_gravar` com o texto fiel (pt/en); salvar sem mexer (payload com a própria pasta) e vazio continuam passando.
+- E2E com binário real em `tests/migracao-pasta-e2e.test.mjs` (passo no CI após o build, HOME temporário e sem `SUMMA_NATIVO_CASCA_DIR` via `semCascaDir` do isolamento): copia, shims de estudo/livros leem da cópia, MD5 da origem igual, 2ª abertura não recopia. Inventário dos testes Rust compara SHA-256, tamanho, data, permissão e alvo de link.
+- Vermelho da revisão: 7 testes novos falharam no código de 4024f37 (6 passaram). Verde: `cargo test migracao` 14/14; E2E local com binário debug desta árvore 1/1.
+
+## O que o aluno tem na 1.5.3 e (ainda) não vê no porte
+
+Copiado e preservado na cópia, mas sem leitor no porte hoje:
+
+| Na 1.5.3 | Recurso da tela |
+|---|---|
+| `conversations/pi-*.jsonl` e conversas Claude | histórico do Chat do tutor |
+| `sidechats/` | chat lateral (janela desanexada) |
+| `activities/` | ponte de atividades/painel de presença |
+| `pi-ui.jsonl`, `opened-links.jsonl` | rastro de UI/links abertos |
+| `exported/` | exportações feitas (PDF/chat) |
+| `update.json` | estado do atualizador da fiel |
+| `desk.log` (histórico) | log de diagnóstico (o porte anexa o seu) |
+| `opencode-workspaces/`, `opencode-config/` na raiz da cópia | o porte procura workspaces em `<casca>/runtime/`; nada é lido da raiz copiada |
+| `radicais/` | exercícios de radicais (tela de estudo) |

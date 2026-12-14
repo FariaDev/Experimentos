@@ -271,6 +271,18 @@ jobs:
           export XDG_DATA_HOME="$TEST_HOME/.local/share"
           cargo test --locked --release --features tauri/custom-protocol
 
+      # E2E da migração para pasta própria: app do build, HOME
+      # temporário e sem SUMMA_NATIVO_CASCA_DIR (a cópia só roda assim).
+      - name: Migração pasta própria E2E (sintético)
+        working-directory: summa-nativo/tauri
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ] && command -v xvfb-run >/dev/null; then
+            E2E_MIGRACAO_EXIGIR=1 xvfb-run -a node --test tests/migracao-pasta-e2e.test.mjs
+          else
+            E2E_MIGRACAO_EXIGIR=1 node --test tests/migracao-pasta-e2e.test.mjs
+          fi
+
       - name: Conferir retrato dos dados reais (depois dos testes)
         if: always()
         working-directory: summa-nativo/tauri

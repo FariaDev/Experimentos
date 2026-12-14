@@ -25,20 +25,33 @@ fn gravar(raiz: &Path, rel: &str, bytes: &[u8]) {
     std::fs::write(&alvo, bytes).unwrap();
 }
 
-/// MD5 de toda a árvore (antes/depois): prova de origem intacta.
-fn inventario_md5(raiz: &Path) -> BTreeMap<String, u64> {
-    fn andar(dir: &Path, base: &Path, mapa: &mut BTreeMap<String, u64>) {
-        for entrada in std::fs::read_dir(dir).unwrap().flatten() {
+/// Inventário completo da árvore (antes/depois): SHA-256, tamanho,
+/// data, permissão (unix) e alvo do link — prova de origem intacta.
+fn inventario_md5(raiz: &Path) -> BTreeMap<String, String> {
+    fn andar(dir: &Path, base: &Path, mapa: &mut BTreeMap<String, String>) {
+        for entrada in std::fs::read_dir(dir).unwrap() {
+            let entrada = entrada.unwrap();
             let caminho = entrada.path();
             let meta = std::fs::symlink_metadata(&caminho).unwrap();
-            let rel = caminho.strip_prefix(base).unwrap().to_string_lossy().into_owned();
-            if meta.file_type().is_dir() {
+            let rel = caminho.strip_prefix(base).unwrap().to_string_lossy().replace('\\', "/");
+            if meta.file_type().is_symlink() {
+                let alvo = std::fs::read_link(&caminho).unwrap().to_string_lossy().into_owned();
+                mapa.insert(rel, format!("link:{alvo}"));
+            } else if meta.file_type().is_dir() {
                 andar(&caminho, base, mapa);
             } else if meta.file_type().is_file() {
+                #[cfg(unix)]
+                let modo = {
+                    use std::os::unix::fs::PermissionsExt;
+                    format!(":{}", meta.permissions().mode())
+                };
+                #[cfg(not(unix))]
+                let modo = String::new();
+                let mtime = meta.modified().ok()
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map(|d| d.as_secs()).unwrap_or(0);
                 let bytes = std::fs::read(&caminho).unwrap();
-                let mut resto: u64 = 0;
-                for b in md5_fake(&bytes) { resto = resto.wrapping_mul(131).wrapping_add(b as u64); }
-                mapa.insert(rel, resto.wrapping_add(bytes.len() as u64));
+                mapa.insert(rel, format!("{}:{}:{mtime}{modo}", sha256_hex(&bytes), bytes.len()));
             }
         }
     }
@@ -46,8 +59,6 @@ fn inventario_md5(raiz: &Path) -> BTreeMap<String, u64> {
     if raiz.exists() { andar(raiz, raiz, &mut mapa); }
     mapa
 }
-
-fn md5_fake(bytes: &[u8]) -> Vec<u8> { Sha256::digest(bytes).to_vec() }
 
 const ID_LIVRO: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
@@ -83,8 +94,38 @@ fn semear(base: &Path, runtime_fora: bool) -> (PathBuf, PathBuf, PathBuf) {
     gravar(&runtime, "cofre/cofre.txt", b"cofre sintetico\n");
     gravar(&mesa, "compile-cache/cache.bin", b"nao copiar\n");
     gravar(&mesa, "electron/perfil/Local Storage/leveldb.log", b"perfil nao copiar\n");
+    // electron/ e opencode/ dentro do runtime também não copiam.
+    gravar(&runtime, "electron/perfil/x.log", b"perfil do runtime nao copiar\n");
+    gravar(&runtime, "opencode/9.9/bin/opencode", b"binario baixado nao copiar\n");
+    // Trava conhecida do app (runtime/update.lock) não copia; .lock do aluno copia.
+    gravar(&runtime, "update.lock", b"trava do app\n");
+    gravar(&runtime, "learning/Courses/calc-sintetico/Cargo.lock", b"# lock do aluno\n");
+    // JSON do aluno com formatação própria e número grande: bytes intactos.
+    gravar(&runtime, "learning/Courses/calc-sintetico/dados-aluno.json",
+        b"{ \"grande\" : 1234567890123456789,  \"texto\":\"a/b relativo\" }\n");
+    // JSON do app sem caminho a trocar: bytes intactos.
+    gravar(&runtime, "update.json", b"{ \"versao\" : \"9.9\" }\n");
+    // Executável com data antiga (permissão + data precisam atravessar).
+    gravar(&runtime, "ferramenta/run.sh", b"#!/bin/sh\necho sintetica\n");
     #[cfg(unix)]
-    std::os::unix::fs::symlink(runtime.join("desk.json"), runtime.join("link-desk.json")).unwrap();
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let exe = runtime.join("ferramenta/run.sh");
+        std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let antiga = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_200_000_000);
+        let arq = std::fs::File::options().write(true).open(&exe).unwrap();
+        arq.set_times(std::fs::FileTimes::new().set_modified(antiga)).unwrap();
+    }
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(runtime.join("desk.json"), runtime.join("link-desk.json")).unwrap();
+        // Links típicos de matéria: para fora do runtime e para dentro dele.
+        let fontes = base.join("fontes-externas");
+        std::fs::create_dir_all(&fontes).unwrap();
+        std::os::unix::fs::symlink(&fontes, runtime.join("learning/Courses/calc-sintetico/Sources")).unwrap();
+        std::os::unix::fs::symlink(runtime.join("learning/Courses/calc-sintetico/nota.md"),
+            runtime.join("learning/Courses/calc-sintetico/_state.md")).unwrap();
+    }
     (mesa, runtime, destino)
 }
 
@@ -101,8 +142,36 @@ fn duas_formas_copiam_e_leitores_reais_leem_da_copia() {
         assert_eq!(inventario_md5(&mesa), antes_mesa, "raiz de Mesa intocada (fora={fora})");
         if !antes_rt.is_empty() { assert_eq!(inventario_md5(&runtime), antes_rt, "runtime externo intocado"); }
         assert!(!destino.join("compile-cache").exists(), "compile-cache nao copia");
-        assert!(!destino.join("electron").exists(), "perfil Chromium nao copia");
-        assert!(!destino.join("link-desk.json").exists(), "simbolico nao segue nem copia");
+        assert!(!destino.join("electron").exists(), "perfil Chromium (raiz e runtime) nao copia");
+        assert!(!destino.join("opencode").exists(), "opencode baixado nao copia");
+        assert!(!destino.join("update.lock").exists(), "trava do app nao copia");
+        assert!(destino.join("learning/Courses/calc-sintetico/Cargo.lock").is_file(), ".lock do aluno copia");
+        // Links recriados sem seguir: externo igual, interno reescrito.
+        #[cfg(unix)]
+        {
+            let link_desk = destino.join("link-desk.json");
+            assert!(std::fs::symlink_metadata(&link_desk).unwrap().file_type().is_symlink(), "link da raiz recriado");
+            assert_eq!(std::fs::read_link(&link_desk).unwrap(), destino.join("estado.json"));
+            let sources = destino.join("learning/Courses/calc-sintetico/Sources");
+            assert_eq!(std::fs::read_link(&sources).unwrap(), tmp.path().join("fontes-externas"));
+            let state = destino.join("learning/Courses/calc-sintetico/_state.md");
+            assert_eq!(std::fs::read_link(&state).unwrap(),
+                destino.join("learning/Courses/calc-sintetico/nota.md"));
+        }
+        // JSON sem caminho trocado: bytes originais (aluno e app).
+        assert_eq!(std::fs::read(destino.join("learning/Courses/calc-sintetico/dados-aluno.json")).unwrap(),
+            b"{ \"grande\" : 1234567890123456789,  \"texto\":\"a/b relativo\" }\n");
+        assert_eq!(std::fs::read(destino.join("update.json")).unwrap(), b"{ \"versao\" : \"9.9\" }\n");
+        // Permissão de execução e data atravessam a cópia.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let exe = destino.join("ferramenta/run.sh");
+            assert_eq!(std::fs::metadata(&exe).unwrap().permissions().mode() & 0o777, 0o755);
+            let mtime = std::fs::metadata(&exe).unwrap().modified().unwrap()
+                .duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+            assert_eq!(mtime, 1_200_000_000);
+        }
 
         // runtimePath neutralizado na cópia; caminho externo fica igual.
         let cfg: serde_json::Value = serde_json::from_str(
@@ -218,4 +287,102 @@ fn duas_aberturas_simultaneas_nao_se_atropelam() {
     let r1 = h.join().unwrap().unwrap();
     assert_eq!(r1.copiados.len() + r2.copiados.len() > 0, true, "uma das duas copiou");
     assert!(destino.join("estado.json").is_file());
+}
+
+#[test]
+fn trava_de_abertura_morta_nao_prende_a_proxima() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (mesa, _r, destino) = semear(tmp.path(), false);
+    // Queda no meio deixou o arquivo da trava para trás (processo morto).
+    gravar(tmp.path(), "Summa Nativo.migracao.lock", b"morta\n");
+    migrar_para_pasta_propria(&destino, &mesa).unwrap();
+    assert!(destino.join("estado.json").is_file(), "migracao anda com trava velha esquecida");
+}
+
+#[test]
+fn config_ilegivel_e_erro_sem_criar_destino() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (mesa, _r, destino) = semear(tmp.path(), false);
+    std::fs::write(mesa.join("config.json"), b"isto nao e json{").unwrap();
+    let erro = migrar_para_pasta_propria(&destino, &mesa).unwrap_err();
+    assert!(erro.contains("config.json"), "erro cita o config: {erro}");
+    assert!(!destino.exists());
+}
+
+#[test]
+fn mesa_so_com_compile_cache_e_app_novo() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mesa = tmp.path().join("Mesa de Estudos");
+    gravar(&mesa, "compile-cache/cache.bin", b"so cache\n");
+    let destino = tmp.path().join("Summa Nativo");
+    let res = migrar_para_pasta_propria(&destino, &mesa).unwrap();
+    assert!(res.copiados.is_empty());
+    assert!(!destino.exists(), "sem dados da 1.5.3, nada e criado");
+}
+
+#[test]
+fn colisao_estado_velho_perde_para_desk_do_runtime() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (mesa, runtime, destino) = semear(tmp.path(), false);
+    gravar(&mesa, "estado.json", br#"{"velho":true}"#);
+    gravar(&mesa, "config.json.bak", b"bak da raiz\n");
+    gravar(&runtime, "config.json.bak", b"bak do runtime\n");
+    migrar_para_pasta_propria(&destino, &mesa).unwrap();
+    let estado = std::fs::read_to_string(destino.join("estado.json")).unwrap();
+    assert!(estado.contains("theme"), "desk.json do runtime vence estado.json velho: {estado}");
+    assert_eq!(std::fs::read(destino.join("config.json.bak")).unwrap(), b"bak da raiz\n",
+        "config.* da raiz vence o runtime");
+}
+
+#[cfg(unix)]
+#[test]
+fn origem_ilegivel_aborta_sem_criar_destino() {
+    use std::os::unix::fs::PermissionsExt;
+    let tmp = tempfile::tempdir().unwrap();
+    let (mesa, runtime, destino) = semear(tmp.path(), false);
+    let escondida = runtime.join("escondida");
+    gravar(&escondida, "segredo.txt", b"x\n");
+    std::fs::set_permissions(&escondida, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let res = migrar_para_pasta_propria(&destino, &mesa);
+    std::fs::set_permissions(&escondida, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let erro = res.unwrap_err();
+    assert!(erro.contains("escondida"), "erro cita o caminho: {erro}");
+    assert!(!destino.exists(), "copia incompleta nao vira destino");
+}
+
+#[cfg(not(windows))]
+#[test]
+fn texto_com_barra_invertida_so_napi_nao_e_caminho_no_unix() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (mesa, runtime, destino) = semear(tmp.path(), false);
+    let falsa = format!("{}\\runtime\\desk.json", mesa.to_string_lossy());
+    gravar(&runtime, "update.json",
+        format!(r#"{{"texto":"{falsa}"}}"#).replace('\\', "\\\\").as_bytes());
+    migrar_para_pasta_propria(&destino, &mesa).unwrap();
+    let lido = std::fs::read_to_string(destino.join("update.json")).unwrap();
+    assert!(lido.contains(&falsa.replace('\\', "\\\\")), "texto nao vira caminho: {lido}");
+}
+
+#[test]
+fn salvar_runtime_diferente_da_casca_e_recusado() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("Summa Nativo");
+    std::fs::create_dir_all(&dir).unwrap();
+    let dir_txt = dir.to_string_lossy().into_owned();
+    // Sem mexer (payload manda a própria pasta da casca) e vazio: passa.
+    let intacto = serde_json::json!({"runtimePath": dir_txt});
+    assert!(crate::config::erro_runtime_diferente(&intacto, &dir_txt, false).is_none());
+    let vazio = serde_json::json!({"runtimePath": ""});
+    assert!(crate::config::erro_runtime_diferente(&vazio, &dir_txt, false).is_none());
+    let ausente = serde_json::json!({});
+    assert!(crate::config::erro_runtime_diferente(&ausente, &dir_txt, false).is_none());
+    // Outro caminho: recusa com o texto da fiel, em pt e em en.
+    let outro = tmp.path().join("outro-lugar");
+    let mudado = serde_json::json!({"runtimePath": outro.to_string_lossy()});
+    assert_eq!(
+        crate::config::erro_runtime_diferente(&mudado, &dir_txt, false).unwrap(),
+        "A pasta de dados em uso não pode mudar agora. Reabra o aplicativo depois de alterar o runtime.");
+    assert_eq!(
+        crate::config::erro_runtime_diferente(&mudado, &dir_txt, true).unwrap(),
+        "The data folder in use cannot change right now. Reopen the app after changing the runtime.");
 }
