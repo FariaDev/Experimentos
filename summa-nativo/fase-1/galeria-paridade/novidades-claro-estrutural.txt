@@ -1,0 +1,4 @@
+fiel: /Volumes/Hd 1tb/summa-slices/g4-sistema-base/g4-novidades-claro-fiel.json (locale pt-BR, 196 linhas)
+porte: /Volumes/Hd 1tb/summa-slices/g4-sistema-base/g4-novidades-claro-porte.json (locale pt-BR, 202 linhas)
+falhas: 0
+avisos de métrica: 0

@@ -1,0 +1,8 @@
+fiel: /Volumes/Hd 1tb/summa-slices/g4-sistema-base/g4-setup-virgem-escuro-fiel.json (locale pt-BR, 215 linhas)
+porte: /Volumes/Hd 1tb/summa-slices/g4-sistema-base/g4-setup-virgem-escuro-porte.json (locale pt-BR, 217 linhas)
+falhas: 4
+ESTILO body>section:nth-of-type(1)>div:nth-of-type(2)>section:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(1) background-color: fiel=oklab(0.924934 0.0000422001 0.000018537 / 0.11) porte=oklab(0.92494 0 0 / 0.11)
+ESTILO body>section:nth-of-type(1)>div:nth-of-type(2)>section:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>button:nth-of-type(1) background-color: fiel=oklab(0.924934 0.0000422001 0.000018537 / 0.11) porte=oklab(0.92494 0 0 / 0.11)
+SOBRA-NO-PORTE body>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>svg:nth-of-type(1)>defs:nth-of-type(1)>mask:nth-of-type(1)>path:nth-of-type(1) <path> ""
+SOBRA-NO-PORTE body>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>svg:nth-of-type(1)>defs:nth-of-type(1)>clippath:nth-of-type(1)>rect:nth-of-type(1) <rect> ""
+avisos de métrica: 0

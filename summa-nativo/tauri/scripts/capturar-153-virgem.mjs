@@ -9,10 +9,11 @@
    do locale forçado e do clique, como um primeiro uso real.
    Uso: node scripts/capturar-153-virgem.mjs <claro|escuro> <destino.png> */
 import {spawn, execFile, execFileSync} from 'node:child_process';
-import {mkdirSync, writeFileSync, existsSync, rmSync} from 'node:fs';
+import {mkdirSync, readFileSync, writeFileSync, existsSync, rmSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada} from './isolamento-captura.mjs';
+import {extrairFonteDespejo} from './estrutural.mjs';
 
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
 const destino = process.argv[3];
@@ -186,6 +187,28 @@ try {
   });
   console.log(`janela: ${geo}`);
   if (!new RegExp(`,${LARGURA_VIRGEM},700$`).test(geo)) console.log(`AVISO: geometria fora de ${LARGURA_VIRGEM}x700: ${geo}`);
+
+  /* Despejo estrutural opt-in (varredura G4, análogo ao b6): mesma
+     fonte do porte, via CDP; locale ≠ pt recusa o par (exit ≠ 0). */
+  if (process.env.ESTRUTURA_SAIDA) {
+    const fonteShim = readFileSync(path.join(RAIZ_SCRIPTS, '..', 'casca-real', 'shim-boot.mjs'), 'utf8');
+    const despejo = await cdp.avaliar(`(${extrairFonteDespejo(fonteShim)})()`);
+    if (!String(despejo?.locale || '').startsWith('pt')) {
+      throw new Error(`locale da fiel ≠ pt-BR (recebido: ${JSON.stringify(despejo?.locale)}; esperado: pt*; despejo recusado)`);
+    }
+    const textos = (despejo?.linhas || []).map((l) => l.texto || '').join('\n');
+    if (!textos.includes('Boas-vindas')) {
+      throw new Error(`UI da fiel não está no assistente virgem (locale do motor: ${JSON.stringify(despejo?.locale)}; esperado: texto "Boas-vindas" no despejo)`);
+    }
+    writeFileSync(process.env.ESTRUTURA_SAIDA, `${JSON.stringify(despejo, null, 2)}\n`);
+    console.log(`estrutura salva: ${process.env.ESTRUTURA_SAIDA} (${despejo?.linhas?.length} linhas, locale ${despejo?.locale})`);
+  }
+
+  /* Foco travado da varredura (G4 cromo): ativa a janela no ato da
+     foto dos dois lados, para o cromo nativo ser comparável. */
+  await new Promise((resolve) => {
+    execFile('swift', [path.join(RAIZ_SCRIPTS, 'ativar-app.swift'), String(filho.pid)], () => resolve(undefined));
+  });
   await execFile('screencapture', ['-x', '-o', '-l', wid, destino]);
   console.log(`captura salva: ${destino} (tema ${tema})`);
 } finally {

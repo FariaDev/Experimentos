@@ -54,6 +54,11 @@ function geometriaJanela(pid) {
  */
 async function fotografar(pid, destino) {
   const [wid] = (await geometriaJanela(pid)).split(/\s+/);
+  /* Foco no ato da foto (G4 cromo): ativar DEPOIS de resolver a
+     janela, para a compilação do swift não abrir brecha de foco. */
+  await new Promise((resolve) => {
+    execFile('swift', [path.join(RAIZ, 'ativar-app.swift'), String(pid)], () => resolve(undefined));
+  });
   await new Promise((resolve, reject) => {
     execFile('screencapture', ['-x', '-o', '-l', wid, destino], (erro) => (erro ? reject(erro) : resolve()));
   });
@@ -136,7 +141,10 @@ if (cenario === 'virgem') {
   const {filho} = await subir({SUMMA_NATIVO_CASCA_VIRGEM: '1', SUMMA_NATIVO_TEMA: tema, ARGV_LANGUAGES: 'pt-BR', LANG: 'pt_BR.UTF-8'});
   try {
     // Espera maior: o assistente (hero + card) monta lazy após a casca.
-    await gestos(filho.pid, 'wait', '5000');
+    // 1,5 s (G4): com 5 s a sonda `estrutura` despejava antes do clique
+    // do tema (despejo em "Sistema", foto já clicada) — medido na
+    // varredura; o assistente já montou quando o subir retorna.
+    await gestos(filho.pid, 'wait', '1500', 'activate');
     // Tema do par por clique no seletor do assistente (frações medidas na
     // foto 1200x700 da F4; a 1100x700 o seletor sobe para ~0,49 e os
     // cartões ficam em ~0,30/0,36 — par 1100 da fatia de viewport): o
@@ -147,6 +155,19 @@ if (cenario === 'virgem') {
       : (tema === 'escuro' ? ['0.525', '0.513'] : ['0.476', '0.513']);
     await gestos(filho.pid, 'click', fracaoTema[0], fracaoTema[1], 'wait', '1500');
     await fotografar(filho.pid, path.join(SAIDA, 'tauri-virgem-inicio.png'));
+    /* Sonda estrutura (varredura G4, análogo ao cenário config): a foto
+       sai antes do despejo; esperar o fim no desk.log antes de derrubar. */
+    if (process.env.SUMMA_NATIVO_LADO_PROVA === 'estrutura') {
+      const caminhoLog = path.join(DIR_VIRGEM, 'desk.log');
+      const fimLog = Date.now() + 60000;
+      let wrote = false;
+      while (Date.now() < fimLog && !wrote) {
+        try { wrote = /desk\.estrutura \\"fim\\"/.test(readFileSync(caminhoLog, 'utf8')); } catch { /* log ainda não existe */ }
+        if (!wrote) await esperar(500);
+      }
+      console.log(`sonda estrutura no desk.log: ${wrote ? 'fim' : 'NAO concluída em 60 s'}`);
+      if (!wrote) throw new Error('sonda estrutura do virgem não concluiu (despejo recusado)');
+    }
   } finally { await derrubar(filho); }
 } else if (cenario === 'virgem-completa') {
   const {filho} = await subir({

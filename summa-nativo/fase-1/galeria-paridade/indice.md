@@ -30,15 +30,53 @@ com o relatório do diff estrutural.
 | tutor (lateral) | claro | **pendente** — painel lateral em posição/largura diversa no par antigo e nome da matéria da semente divergente nos scripts; sonda de envio corrigida (repetição até ocupar), recaptura alinhada no grupo tutor. |
 | tutor (lateral) | escuro | **INVÁLIDO** — estados diferentes (fiel com resposta do fake sobre o PDF; porte com lateral vazio). |
 
-## Cromo nativo (fora do DOM, lista à parte)
+## Grupo G4 — sistema, diálogos e cromo (14/12, base fad602b)
 
-- Barra de título: nas fotos antigas a fiel aparece escura em
-  temas claros (configurações/estatísticas/mesa/editor) e clara
-  em leitor-claro/curso-escuro; o porte aparece claro. Hipótese:
-  foco da janela × tema nativo no instante da captura
-  (Electron com aparência própria × WKWebView seguindo o
-  sistema). Travar foco/tema na recaptura e comparar aqui;
-  `[~]` dono thread.
+Mesma semente dos dois lados, locale pt-BR com recusa de `≠pt`,
+mesmo tamanho/tema e foco travado no ato da foto. Escopos
+estruturais declarados em
+[RESULTADO-VARREDURA-G4](../../tauri/RESULTADO-VARREDURA-G4.md)
+(config: diálogo 8; backup/novidades: diálogo 16; virgem: só o
+assistente; paleta escura: escopo por lado no cabeçalho do txt).
+
+| tela | fotos | ver-nota | estrutural |
+|---|---|---|---|
+| setup-virgem<br>(wizard 1200x700, semeado virgem) | [claro fiel](setup-virgem-claro-fiel.png)·[porte](setup-virgem-claro-porte.png)·[diff](setup-virgem-claro-diff.png)<br>[escuro fiel](setup-virgem-escuro-fiel.png)·[porte](setup-virgem-escuro-porte.png)·[diff](setup-virgem-escuro-diff.png) | [RES-G4-setup](../../tauri/RESULTADO-VARREDURA-G4.md) IGUAL c/ ressalvas | [claro](setup-virgem-claro-estrutural.txt) 5<br>[escuro](setup-virgem-escuro-estrutural.txt) 4 |
+| config-leitores | [claro fiel](config-leitores-claro-fiel.png)·[porte](config-leitores-claro-porte.png)·[diff](config-leitores-claro-diff.png)<br>[escuro fiel](config-leitores-escuro-fiel.png)·[porte](config-leitores-escuro-porte.png)·[diff](config-leitores-escuro-diff.png) | [RES-G4-leitores](../../tauri/RESULTADO-VARREDURA-G4.md) IGUAL-C | [claro](config-leitores-claro-estrutural.txt) 45<br>[escuro](config-leitores-escuro-estrutural.txt) 45 |
+| config-abas | [claro fiel](config-abas-claro-fiel.png)·[porte](config-abas-claro-porte.png)·[diff](config-abas-claro-diff.png)<br>[escuro fiel](config-abas-escuro-fiel.png)·[porte](config-abas-escuro-porte.png)·[diff](config-abas-escuro-diff.png) | [RES-G4-abas](../../tauri/RESULTADO-VARREDURA-G4.md) IGUAL-C | [claro](config-abas-claro-estrutural.txt) 22<br>[escuro](config-abas-escuro-estrutural.txt) 22 |
+| config-recursos | [claro fiel](config-recursos-claro-fiel.png)·[porte](config-recursos-claro-porte.png)·[diff](config-recursos-claro-diff.png)<br>[escuro fiel](config-recursos-escuro-fiel.png)·[porte](config-recursos-escuro-porte.png)·[diff](config-recursos-escuro-diff.png) | [RES-G4-recursos](../../tauri/RESULTADO-VARREDURA-G4.md) IGUAL-C | [claro](config-recursos-claro-estrutural.txt) 64<br>[escuro](config-recursos-escuro-estrutural.txt) 64 |
+| config-aparencia | [claro fiel](config-aparencia-claro-fiel.png)·[porte](config-aparencia-claro-porte.png)·[diff](config-aparencia-claro-diff.png)<br>[escuro fiel](config-aparencia-escuro-fiel.png)·[porte](config-aparencia-escuro-porte.png)·[diff](config-aparencia-escuro-diff.png) | [RES-G4-aparencia](../../tauri/RESULTADO-VARREDURA-G4.md) DIFERENTE (densidade default) | [claro](config-aparencia-claro-estrutural.txt) 111<br>[escuro](config-aparencia-escuro-estrutural.txt) 111 |
+| config-pastas | [claro fiel](config-pastas-claro-fiel.png)·[porte](config-pastas-claro-porte.png)·[diff](config-pastas-claro-diff.png)<br>[escuro fiel](config-pastas-escuro-fiel.png)·[porte](config-pastas-escuro-porte.png)·[diff](config-pastas-escuro-diff.png) | [RES-G4-pastas](../../tauri/RESULTADO-VARREDURA-G4.md) DIFERENTE | [claro](config-pastas-claro-estrutural.txt) 87<br>[escuro](config-pastas-escuro-estrutural.txt) 83 |
+| paleta ⌘K | [claro fiel](paleta-claro-fiel.png)·[porte](paleta-claro-porte.png)·[diff](paleta-claro-diff.png)<br>[escuro fiel](paleta-escuro-fiel.png)·[porte](paleta-escuro-porte.png)·[diff](paleta-escuro-diff.png) | [RES-G4-paleta](../../tauri/RESULTADO-VARREDURA-G4.md) DIFERENTE | [claro](paleta-claro-estrutural.txt) 65<br>[escuro](paleta-escuro-estrutural.txt) 87 |
+| backup | [claro fiel](backup-claro-fiel.png)·[porte](backup-claro-porte.png)·[diff](backup-claro-diff.png)<br>[escuro fiel](backup-escuro-fiel.png)·[porte](backup-escuro-porte.png) (sem painel no porte) | [RES-G4-backup](../../tauri/RESULTADO-VARREDURA-G4.md) claro IGUAL-C c/ ressalvas; escuro INVÁLIDO (limite) | [claro](backup-claro-estrutural.txt) 22<br>escuro — limite, txt só na base |
+| novidades | [claro fiel](novidades-claro-fiel.png)·[porte](novidades-claro-porte.png)·[diff](novidades-claro-diff.png)<br>[escuro fiel](novidades-escuro-fiel.png)·[porte](novidades-escuro-porte.png)·[diff](novidades-escuro-diff.png) | [RES-G4-novidades](../../tauri/RESULTADO-VARREDURA-G4.md) IGUAL | [claro](novidades-claro-estrutural.txt) 0<br>[escuro](novidades-escuro-estrutural.txt) 0 |
+| sobre/atualização | — (não alcançado) | [RES-G4-sobre](../../tauri/RESULTADO-VARREDURA-G4.md) LIMITE (menu Ajuda não abre por AX) | — |
+
+## Cromo nativo (fora do DOM, lista à parte) — medido no G4 (14/12)
+
+- **Fundo da barra de título por pixel** (ponto 1000,30 das fotos):
+  fiel **45,45,45 sempre** (claro, escuro, ativa, inativa e com o
+  sistema trocado para Light no ato); porte **claro 255,255,255
+  no par ativo/inativo (184–218 nas capturas da sessão) e escuro
+  22,22,22**.
+- **Não é foco:** ativa × inativa na mesma sessão (Finder ativo),
+  o fundo não muda em nenhum lado (45→45; 255→255) — só o peso
+  dos discos do semáforo e do texto do título muda. Nenhuma
+  captura chegou a disco colorido (app frontmost não se obtém a
+  partir do processo do agente nesta sessão).
+- **Porte segue o tema do app; fiel não segue o tema do app:**
+  na mesma sessão e no mesmo sistema Dark, a fiel pinta a barra
+  escura nos dois temas e o porte pinta claro no tema claro. A
+  troca do sistema para Light no ato (conferida e restaurada
+  para Dark) não mudou a barra de nenhum lado — o toggle não
+  isolou sistema × forçado nesta sessão; a assimetria fica
+  provada pelo par na mesma sessão. Detalhe e tabela completa:
+  [RESULTADO-VARREDURA-G4 — Cromo](../../tauri/RESULTADO-VARREDURA-G4.md).
+- Faixas do topo (64 px) de cada condição:
+  [claro ativo fiel](cromo-claro-ativo-fiel.png)·[porte](cromo-claro-ativo-porte.png) —
+  [claro inativo fiel](cromo-claro-inativo-fiel.png)·[porte](cromo-claro-inativo-porte.png) —
+  [escuro c/ sistema Light fiel](cromo-escuro-sistema-claro-fiel.png)·[porte](cromo-escuro-sistema-claro-porte.png).
+- Fora da lista de defeitos de tela (veredito próprio no fechamento).
 
 ## Correções já feitas nesta rodada
 
