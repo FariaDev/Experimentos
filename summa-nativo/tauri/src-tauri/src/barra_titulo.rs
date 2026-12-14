@@ -11,6 +11,13 @@
 //! o Tauri não tem essa API, então os três botões são DOM do shim
 //! (desenhados com a cor/altura do overlay) e a janela perde as
 //! decorações do SO — o arrasto é o `data-tauri-drag-region` na faixa.
+//!
+//! No macOS a faixa é a do sistema nos dois lados, mas com cor
+//! oposta: na fiel 1.5.3 ela é escura (45,45,45) no tema claro e no
+//! escuro, ativa ou inativa (medido na varredura G4); no porte ela
+//! seguia o tema web. A correção trava a faixa da janela principal
+//! em escura (`aplicar_barra_escura_mac`), sem tocar o tema do
+//! conteúdo.
 
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -56,6 +63,28 @@ pub fn usa_overlay(plataforma: &str, sistema: bool) -> bool {
         return false;
     }
     !sistema
+}
+
+/// O fundo da faixa de título do macOS na fiel 1.5.3: 45,45,45 nos
+/// dois temas web, ativa e inativa (varredura G4 em
+/// `RESULTADO-VARREDURA-G4.md`, seção "Cromo nativo"; `#2d2d2d`).
+/// É ele que o porte pinta como fundo da janela principal no macOS.
+pub const COR_BARRA_MACOS_ESCURA: (u8, u8, u8) = (45, 45, 45);
+
+/// Diz se a faixa do sistema vai travada escura nesta plataforma:
+/// só no macOS, onde a janela principal usa a moldura do SO (nunca o
+/// overlay). Nos outros sistemas a decisão segue `usa_overlay`.
+pub fn barra_escura_fixa(plataforma: &str) -> bool {
+    matches!(plataforma, "macos" | "darwin")
+}
+
+/// A altura que a moldura soma ao conteúdo, em pixels físicos
+/// (externa − interna, nunca negativa): com a faixa opaca do macOS
+/// a moldura cresce esta altura sobre o conteúdo, e quem recebe
+/// bounds de moldura mas chama `set_size` (conteúdo) desconta a
+/// delta para a janela cair no tamanho da moldura pedida.
+pub fn altura_extra_da_moldura(externa: u32, interna: u32) -> u32 {
+    externa.saturating_sub(interna)
 }
 
 /// A decisão pela plataforma e pelo ambiente correntes.
@@ -116,10 +145,71 @@ fn janela_principal(app: &tauri::AppHandle) -> Option<tauri::WebviewWindow> {
     app.get_webview_window("principal")
 }
 
+/// Trava a faixa da janela principal em escura no macOS: estilo
+/// `Transparent` do Tauri (o conteúdo sai de baixo da faixa e o
+/// fundo da janela é quem aparece nela), fundo da janela em
+/// `COR_BARRA_MACOS_ESCURA` e aparência `DarkAqua` só na `NSWindow`
+/// (título e discos como na faixa escura da fiel). O tema do
+/// conteúdo web não muda. Fora do macOS, nada acontece.
+#[cfg(target_os = "macos")]
+fn aplicar_barra_escura_mac(app: &tauri::AppHandle) {
+    let Some(janela) = janela_principal(app) else {
+        eprintln!("[casca-barra] mac sem janela principal; faixa escura nao aplicada");
+        return;
+    };
+    /* Síncrono no `setup` (main thread), ANTES do `colocar_janela`:
+       tirar o `FullSizeContentView` na hora faz a delta da moldura
+       já existir quando a colocação desconta a faixa do tamanho —
+       pelo caminho assíncrono do runtime a moldura crescia 32 pt
+       depois da colocação (medido na fatia). */
+    fixar_aparencia_escura(&janela);
+    let (vermelho, verde, azul) = COR_BARRA_MACOS_ESCURA;
+    let fundo = tauri::window::Color(vermelho, verde, azul, 255);
+    if let Err(erro) = janela.set_background_color(Some(fundo)) {
+        eprintln!("[casca-barra] mac fundo da janela recusado: {erro}");
+    }
+    eprintln!("[casca-barra] mac faixa escura 45,45,45 DarkAqua na janela principal");
+}
+
+/// Fora do macOS não há faixa do sistema para travar (o overlay
+/// próprio é quem vale), então a trava é um no-op.
+#[cfg(not(target_os = "macos"))]
+fn aplicar_barra_escura_mac(_app: &tauri::AppHandle) {}
+
+/// Opaca a faixa e pina `NSAppearanceNameDarkAqua` na `NSWindow`
+/// da principal: sai o `FullSizeContentView` (o conteúdo deixa de
+/// ficar sob a faixa, como no estilo `Transparent` do Tauri) e a
+/// aparência é só da janela — não do app nem da página.
+#[cfg(target_os = "macos")]
+fn fixar_aparencia_escura(janela: &tauri::WebviewWindow) {
+    use objc2_app_kit::NSAppearanceCustomization;
+    let Ok(ponteiro) = janela.ns_window() else {
+        eprintln!("[casca-barra] mac sem NSWindow para a aparencia escura");
+        return;
+    };
+    let ns_window: &objc2_app_kit::NSWindow =
+        unsafe { &*ponteiro.cast::<objc2_app_kit::NSWindow>() };
+    let mut mascara = ns_window.styleMask();
+    mascara &= !objc2_app_kit::NSWindowStyleMask::FullSizeContentView;
+    ns_window.setStyleMask(mascara);
+    ns_window.setTitlebarAppearsTransparent(true);
+    let nome = unsafe { objc2_app_kit::NSAppearanceNameDarkAqua };
+    let Some(aparencia) = objc2_app_kit::NSAppearance::appearanceNamed(nome) else {
+        eprintln!("[casca-barra] mac NSAppearanceNameDarkAqua indisponivel");
+        return;
+    };
+    ns_window.setAppearance(Some(&aparencia));
+}
+
 /// Desliga as decorações do SO quando a barra própria vale (o
-/// `titleBarStyle: 'hidden'` fiel); no macOS e com a do sistema, nada
+/// `titleBarStyle: 'hidden'` fiel); no macOS trava a faixa do
+/// sistema em escura e com `SUMMA_SYSTEM_TITLEBAR=1` fora dele nada
 /// muda. Chamado no `setup` da casca real, antes da primeira pintura.
 pub fn aplicar_decoracoes(app: &tauri::AppHandle) {
+    if barra_escura_fixa(std::env::consts::OS) {
+        aplicar_barra_escura_mac(app);
+        return;
+    }
     if !usa_overlay_agora() {
         eprintln!("[casca-barra] modo=system (barra do SO mantida)");
         return;
@@ -276,6 +366,25 @@ mod testes_barra_titulo {
         assert!(!usa_overlay("macos", false));
         assert!(!usa_overlay("linux", true));
         assert!(!usa_overlay("windows", true));
+    }
+
+    #[test]
+    fn faixa_escura_fixa_so_no_macos_e_cor_45() {
+        // Medido na fiel (G4): fundo 45,45,45 nos dois temas web.
+        assert!(barra_escura_fixa("macos"));
+        assert!(barra_escura_fixa("darwin"));
+        assert!(!barra_escura_fixa("windows"));
+        assert!(!barra_escura_fixa("win32"));
+        assert!(!barra_escura_fixa("linux"));
+        assert_eq!(COR_BARRA_MACOS_ESCURA, (45, 45, 45));
+    }
+
+    #[test]
+    fn altura_extra_da_moldura_e_a_diferenca_sem_negativo() {
+        // 795pt de moldura × 763pt de conteúdo a 2× = 64 px de faixa.
+        assert_eq!(altura_extra_da_moldura(1590, 1526), 64);
+        assert_eq!(altura_extra_da_moldura(1526, 1526), 0);
+        assert_eq!(altura_extra_da_moldura(1526, 1590), 0);
     }
 
     #[test]
