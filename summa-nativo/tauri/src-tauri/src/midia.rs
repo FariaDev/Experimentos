@@ -256,9 +256,7 @@ const CODIGO_IMAGEM_NAO_ENCONTRADA: &str = "IMAGEM_NAO_ENCONTRADA";
 const CODIGO_IMAGEM_SVG: &str = "IMAGEM_SVG";
 
 /// Abre `caminho` no aplicativo padrão do sistema, como o
-/// `shell.openPath` fiel: `/usr/bin/open` no macOS (o padrão de
-/// `desklog.rs`/`estudo.rs`), `cmd /C start` no Windows e `xdg-open` nos
-/// demais. Falha de lançamento ou de saída vira erro com o recebido e o
+/// `shell.openPath` fiel. Falha de abertura vira erro com o recebido e o
 /// esperado — o texto que o toast do chamador mostra. A costura
 /// `SUMMA_NATIVO_CASCA_MIDIA_SEM_ABRIR=1` só registra (a das provas, como
 /// a do log em `desklog.rs`): nenhum app é lançado.
@@ -267,33 +265,11 @@ fn abrir_com_aplicativo_padrao(caminho: &Path) -> Result<(), String> {
         eprintln!("[casca-midia] imagem aberta (costura sem abrir) caminho={}", caminho.display());
         return Ok(());
     }
-    #[cfg(target_os = "macos")]
-    let (programa, argumentos): (&str, Vec<std::ffi::OsString>) =
-        ("/usr/bin/open", vec![caminho.as_os_str().to_os_string()]);
-    #[cfg(target_os = "windows")]
-    let (programa, argumentos): (&str, Vec<std::ffi::OsString>) = (
-        "cmd",
-        vec![
-            std::ffi::OsString::from("/C"),
-            std::ffi::OsString::from("start"),
-            std::ffi::OsString::from(""),
-            caminho.as_os_str().to_os_string(),
-        ],
-    );
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    let (programa, argumentos): (&str, Vec<std::ffi::OsString>) =
-        ("xdg-open", vec![caminho.as_os_str().to_os_string()]);
-    let mut comando = std::process::Command::new(programa);
-    comando.args(&argumentos);
-    match comando.status() {
-        Ok(saida) if saida.success() => Ok(()),
-        Ok(saida) => Err(format!(
-            "open-image: recebido caminho {caminho:?}; esperado abertura no aplicativo padrão do sistema: programa {programa} saiu com {saida}."
-        )),
-        Err(erro) => Err(format!(
-            "open-image: recebido caminho {caminho:?}; esperado abertura no aplicativo padrão do sistema: {programa} falhou ao lançar: {erro}."
-        )),
-    }
+    crate::abrir_so::abrir_caminho(caminho).map_err(|erro| {
+        format!(
+            "open-image: recebido caminho {caminho:?}; esperado abertura no aplicativo padrão do sistema: {erro}."
+        )
+    })
 }
 
 /// O canal `open-image` fiel (`desk/pdf-host.cjs:95`): resolve como o

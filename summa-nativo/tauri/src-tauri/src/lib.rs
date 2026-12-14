@@ -5,6 +5,7 @@
 //! guardar a configuração de partida (`--pdf`, `SUMMA_NATIVO_*`) e imprimir
 //! os eventos do contrato de medição no stdout. Todo o renderer é webview.
 
+mod abrir_so;
 mod ambitus;
 mod barra_titulo;
 mod chatpdf;

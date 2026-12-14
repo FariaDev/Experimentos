@@ -238,6 +238,11 @@ jobs:
         working-directory: summa-nativo/tauri
         run: npx tauri build --bundles ${{ matrix.bundles }}
 
+      - name: Regressao da abertura nativa (Rust)
+        working-directory: summa-nativo/tauri/src-tauri
+        run: |
+          cargo test --locked --release --features tauri/custom-protocol --lib abrir_so:: -- --nocapture
+
       - name: Artefatos macOS
         if: runner.os == 'macOS'
         uses: actions/upload-artifact@v4

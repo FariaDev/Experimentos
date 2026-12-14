@@ -220,6 +220,14 @@ export function criarMetodosConfig(deps) {
   const tituloDoExecutavel = (/** @type {'xournal' | 'opencode'} */ tipo) =>
     TITULOS_EXECUTAVEL_METODOS[idiomaResolvido(deps.lerEstado()).ui][tipo];
 
+  async function pastaMateriaAtiva() {
+    await carregarConfig();
+    const estado = deps.lerEstado();
+    if (estado.activeCourseId === ID_LIVRE_METODOS || configSemMaterias()) return '';
+    if (modo === 'legado') return estado.courseId === ID_LIVRE_METODOS ? '' : deps.dirCasca();
+    return cursoAtivoConfig(estado)?.path || '';
+  }
+
   /** Monta os dados iniciais da config real (B.6) ou cai no legado injetado. */
   async function construirDadosIniciais() {
     const estadoBase = deps.lerEstado();
@@ -646,5 +654,5 @@ export function criarMetodosConfig(deps) {
      `live.config` fiel que o menu nativo lê (`desk-menu.cjs:78`). */
   const configGuardadaAtual = () => configGuardada;
   const adotarConfigPromovida = (/** @type {any} */ config) => { configGuardada = normalizarConfig(config, {}); };
-  return {metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias, cursoAtivoConfig, bibliotecaCursoConfig, adotarConfigPromovida};
+  return {metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias, cursoAtivoConfig, bibliotecaCursoConfig, pastaMateriaAtiva, adotarConfigPromovida};
 }

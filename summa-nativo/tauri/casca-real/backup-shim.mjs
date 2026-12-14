@@ -48,8 +48,10 @@ export function criarBackupShim(deps) {
   const cursoAtivoId = deps.cursoAtivoId || (() => null);
   const cursos = deps.cursos || (() => []);
   const ocupado = deps.ocupado || (() => false);
-  const estatisticaSimples = deps.estatisticaSimples
-    || (async (caminho) => invoke('casca_stat_simples', {caminho}).catch(() => null));
+  const estatisticaSimples = deps.estatisticaSimples || (async (caminho) => {
+    const info = await invoke('casca_stat_simples', {caminho}).catch(() => null);
+    return info ? {tamanho: info.tamanho, mtime_ms: info.mtimeMs, eh_arquivo: info.ehArquivo} : null;
+  });
   const recarregarAposRestaurar = deps.recarregarAposRestaurar || (async () => null);
   const adotarMaterial = deps.adotarMaterial || (async (resultado) => resultado);
 

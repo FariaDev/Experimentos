@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-4OczTHzbUmGQVlohrR9bQvCLPsEGmzKXpCc/67yTdW8=' 'wasm-unsafe-eval' 'sha256-4OczTHzbUmGQVlohrR9bQvCLPsEGmzKXpCc/67yTdW8=' 'sha256-4OczTHzbUmGQVlohrR9bQvCLPsEGmzKXpCc/67yTdW8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wT7zMREEC11bZ4Eide9c9onJuDiYRhymulpDWonydwk=' 'wasm-unsafe-eval' 'sha256-wT7zMREEC11bZ4Eide9c9onJuDiYRhymulpDWonydwk=' 'sha256-wT7zMREEC11bZ4Eide9c9onJuDiYRhymulpDWonydwk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -1744,8 +1744,10 @@ function criarBackupShim(deps) {
   const cursoAtivoId = deps.cursoAtivoId || (() => null);
   const cursos = deps.cursos || (() => []);
   const ocupado = deps.ocupado || (() => false);
-  const estatisticaSimples = deps.estatisticaSimples
-    || (async (caminho) => invoke('casca_stat_simples', {caminho}).catch(() => null));
+  const estatisticaSimples = deps.estatisticaSimples || (async (caminho) => {
+    const info = await invoke('casca_stat_simples', {caminho}).catch(() => null);
+    return info ? {tamanho: info.tamanho, mtime_ms: info.mtimeMs, eh_arquivo: info.ehArquivo} : null;
+  });
   const recarregarAposRestaurar = deps.recarregarAposRestaurar || (async () => null);
   const adotarMaterial = deps.adotarMaterial || (async (resultado) => resultado);
 
@@ -5664,6 +5666,14 @@ function criarMetodosConfig(deps) {
   const tituloDoExecutavel = (/** @type {'xournal' | 'opencode'} */ tipo) =>
     TITULOS_EXECUTAVEL_METODOS[idiomaResolvido(deps.lerEstado()).ui][tipo];
 
+  async function pastaMateriaAtiva() {
+    await carregarConfig();
+    const estado = deps.lerEstado();
+    if (estado.activeCourseId === ID_LIVRE_METODOS || configSemMaterias()) return '';
+    if (modo === 'legado') return estado.courseId === ID_LIVRE_METODOS ? '' : deps.dirCasca();
+    return cursoAtivoConfig(estado)?.path || '';
+  }
+
   /** Monta os dados iniciais da config real (B.6) ou cai no legado injetado. */
   async function construirDadosIniciais() {
     const estadoBase = deps.lerEstado();
@@ -6090,7 +6100,7 @@ function criarMetodosConfig(deps) {
      `live.config` fiel que o menu nativo lê (`desk-menu.cjs:78`). */
   const configGuardadaAtual = () => configGuardada;
   const adotarConfigPromovida = (/** @type {any} */ config) => { configGuardada = normalizarConfig(config, {}); };
-  return {metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias, cursoAtivoConfig, bibliotecaCursoConfig, adotarConfigPromovida};
+  return {metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias, cursoAtivoConfig, bibliotecaCursoConfig, pastaMateriaAtiva, adotarConfigPromovida};
 }
 
 /* Provedores e chave do Zen (B.6): o lugar de `desk/opencode-host.cjs`
@@ -24116,11 +24126,9 @@ const deskReal = {
     return entregarBibliotecaDoCurso(dados);
   },
   /* A fiel abre a pasta da matéria (`shell.openPath`, pdf-host.cjs) e o
-     renderer mostra o erro em toast; o porte abre pelo Rust
-     (`/usr/bin/open`) — sem pasta configurada, o `err.pdf.noFolder`
-     fiel; pasta que sumiu, o erro nomeado do comando (achado 12/P2). */
+     renderer mostra o erro em toast. */
   revealCourseFolder: async () => {
-    const pasta = String(configCasca?.dir || '');
+    const pasta = await metodosConfig.pastaMateriaAtiva();
     if (!pasta) {
       throw new Error(idioma === 'en'
         ? 'This course has no PDF folder.'
