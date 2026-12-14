@@ -98,6 +98,8 @@ globalThis.__TAURI_INTERNALS__ = {
       };
     }
     if (comando.startsWith('casca_curso_') && ASSINATURAS.has(comando)) return notaRust(comando, args);
+    if (comando === 'casca_livros_listar') return ['a'.repeat(64)];
+    if (comando === 'casca_livro_ler' && args.nome === 'indice.json') return btoa(JSON.stringify({blocos: []}));
     if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
     if (comando === 'casca_retomada_ler') return null;
     if (comando === 'casca_estudo_ler') return null;
@@ -179,6 +181,27 @@ test('preferências de passividade e busca na web recebem o booleano do renderer
   assert.equal(estadoGravado().webSearch, true);
   await desk.webSearchPreference(false);
   assert.equal(estadoGravado().webSearch, false);
+});
+
+test('Abrir resultado Markdown retorna dados da matéria e abre a nota no Caderno', async () => {
+  const rel = 'Notas/Topologia.md';
+  notas.set(rel, {conteudo: 'Uma esfera topológica sintética.', rev: 1});
+  const eventos = [];
+  const despacho = globalThis.dispatchEvent;
+  globalThis.dispatchEvent = (evento) => { eventos.push(evento); return true; };
+  try {
+    const {hits} = await desk.studySearch({query: 'esfera topológica'});
+    const hit = hits.find((/** @type {any} */ item) => item.id.startsWith('nc:'));
+    assert.ok(hit);
+    const {destination, data} = await desk.studySearchOpen({id: hit.id});
+    assert.equal(data.courseId, COURSE_ID);
+    assert.equal(destination.rel, rel);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(eventos.find((evento) => evento.type === 'desk-open-notebook-note')?.detail, rel);
+  } finally {
+    globalThis.dispatchEvent = despacho;
+    notas.delete(rel);
+  }
 });
 
 test('depois de promover Livre, escopo das notas é a matéria nova, não a matéria em cache', async () => {

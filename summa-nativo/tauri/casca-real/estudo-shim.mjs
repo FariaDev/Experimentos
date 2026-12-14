@@ -1165,8 +1165,9 @@ function criarMetodosEstudo(deps) {
        destino e devolve os dados da conversa de destino (conversa/caderno). */
     const destino = id?.destino || id;
     const resolvido = await studySearchResolve({id: destino?.id || String(id?.id || '')});
-    if (resolvido.ok === false) return resolvido;
-    const dados = deps.dadosIniciais ? deps.dadosIniciais(resolvido) : null;
+    if (resolvido.ok === false) throw new Error(resolvido.error);
+    const dados = await deps.dadosIniciais?.(resolvido);
+    if (resolvido.kind === 'curso') deps.abrirNotaDoCaderno?.(resolvido);
     return {destination: resolvido, data: dados};
   }
 
@@ -1177,7 +1178,7 @@ function criarMetodosEstudo(deps) {
       if (ref.rel) {
         const lida = await courseNotesRead(ref).catch(() => null);
         if (!lida) return {ok: false, error: MSG.searchNoteMissing};
-        return {ok: true, kind: 'curso', rel: lida.rel, title: lida.title, page: 0, name: lida.title};
+        return {ok: true, kind: 'curso', courseId: ref.courseId, rel: lida.rel, title: lida.title, page: 0, name: lida.title};
       }
       if (ref.id && ref.quote !== undefined && ref.question === undefined) {
         return {ok: true, kind: 'note', id: ref.id, page: ref.page, name: ref.name, path: ref.path, quote: ref.quote, note: ref.note, noteKind: ref.noteKind};

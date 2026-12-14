@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-etqS4wNeHHs5km3q3B3kCeKa2s1flz0cD8Bnjqjto8c=' 'wasm-unsafe-eval' 'sha256-etqS4wNeHHs5km3q3B3kCeKa2s1flz0cD8Bnjqjto8c=' 'sha256-etqS4wNeHHs5km3q3B3kCeKa2s1flz0cD8Bnjqjto8c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-qWzICDWRncBe4ODYya63fbF1HINP7VQFYx7LzYWeRmw=' 'wasm-unsafe-eval' 'sha256-qWzICDWRncBe4ODYya63fbF1HINP7VQFYx7LzYWeRmw=' 'sha256-qWzICDWRncBe4ODYya63fbF1HINP7VQFYx7LzYWeRmw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -9604,8 +9604,9 @@ function criarMetodosEstudo(deps) {
        destino e devolve os dados da conversa de destino (conversa/caderno). */
     const destino = id?.destino || id;
     const resolvido = await studySearchResolve({id: destino?.id || String(id?.id || '')});
-    if (resolvido.ok === false) return resolvido;
-    const dados = deps.dadosIniciais ? deps.dadosIniciais(resolvido) : null;
+    if (resolvido.ok === false) throw new Error(resolvido.error);
+    const dados = await deps.dadosIniciais?.(resolvido);
+    if (resolvido.kind === 'curso') deps.abrirNotaDoCaderno?.(resolvido);
     return {destination: resolvido, data: dados};
   }
 
@@ -9616,7 +9617,7 @@ function criarMetodosEstudo(deps) {
       if (ref.rel) {
         const lida = await courseNotesRead(ref).catch(() => null);
         if (!lida) return {ok: false, error: MSG.searchNoteMissing};
-        return {ok: true, kind: 'curso', rel: lida.rel, title: lida.title, page: 0, name: lida.title};
+        return {ok: true, kind: 'curso', courseId: ref.courseId, rel: lida.rel, title: lida.title, page: 0, name: lida.title};
       }
       if (ref.id && ref.quote !== undefined && ref.question === undefined) {
         return {ok: true, kind: 'note', id: ref.id, page: ref.page, name: ref.name, path: ref.path, quote: ref.quote, note: ref.note, noteKind: ref.noteKind};
@@ -22519,7 +22520,12 @@ function obterEstudoB7() {
       }
       return blocos;
     },
-    dadosIniciais: () => null,
+    dadosIniciais: dadosMesaCorrente,
+    abrirNotaDoCaderno: (/** @type {any} */ {courseId, rel}) => {
+      setTimeout(() => {
+        if (cursoNotasAtual() === courseId) window.dispatchEvent(new CustomEvent('desk-open-notebook-note', {detail: rel}));
+      }, 0);
+    },
     abrirPdf: async () => { registrarReal('examRound.abrirPdf', 'pdf de partida sintético'); },
     /* B8#10: captura a janela da Summa (página do simulado aberta nela);
        permissão negada ou janela ausente vira o erro nomeado do host. */

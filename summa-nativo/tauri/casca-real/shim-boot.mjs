@@ -2076,7 +2076,12 @@ function obterEstudoB7() {
       }
       return blocos;
     },
-    dadosIniciais: () => null,
+    dadosIniciais: dadosMesaCorrente,
+    abrirNotaDoCaderno: (/** @type {any} */ {courseId, rel}) => {
+      setTimeout(() => {
+        if (cursoNotasAtual() === courseId) window.dispatchEvent(new CustomEvent('desk-open-notebook-note', {detail: rel}));
+      }, 0);
+    },
     abrirPdf: async () => { registrarReal('examRound.abrirPdf', 'pdf de partida sintético'); },
     /* B8#10: captura a janela da Summa (página do simulado aberta nela);
        permissão negada ou janela ausente vira o erro nomeado do host. */
