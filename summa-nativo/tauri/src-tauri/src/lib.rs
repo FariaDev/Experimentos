@@ -33,7 +33,6 @@ mod mesa;
 mod midia;
 mod midia_registro;
 mod notificacao;
-#[cfg(all(test, windows))]
 mod processo;
 mod promocao;
 mod promocao_diario;

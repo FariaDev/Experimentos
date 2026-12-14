@@ -1,6 +1,12 @@
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
 use std::process::Command;
+#[cfg(windows)]
+use windows::Win32::System::Threading::CREATE_NO_WINDOW;
 
 pub(crate) fn sem_console(comando: &mut Command) -> &mut Command {
+    #[cfg(windows)]
+    comando.creation_flags(CREATE_NO_WINDOW.0);
     comando
 }
 
@@ -25,7 +31,11 @@ mod testes {
 
         let exe = std::env::current_exe().expect("binário de teste");
         let saida = sem_console(&mut Command::new(exe))
-            .args(["--exact", "processo::testes::processo_sem_console_no_windows", "--nocapture"])
+            .args([
+                "--exact",
+                "processo::testes::processo_sem_console_no_windows",
+                "--nocapture",
+            ])
             .env(SONDA, "1")
             .output()
             .expect("executar sonda de console");

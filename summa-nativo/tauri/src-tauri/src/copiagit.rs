@@ -68,7 +68,7 @@ fn rodar_git(args: &[String], git_dir: Option<&Path>, work_tree: Option<&Path>, 
         .stderr(Stdio::piped())
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_ASKPASS", "");
-    let mut filho = match comando.spawn() {
+    let mut filho = match crate::processo::sem_console(&mut comando).spawn() {
         Ok(f) => f,
         Err(e) => {
             return SaidaGit {
