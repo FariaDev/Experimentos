@@ -244,8 +244,9 @@ fechado/aberto e, nas bordas dos três ciclos, registrar VO+F4,
 
 ## Windows — NVDA
 
-**[~] A lateral solta da instalação NSIS ficou em branco nos dois
-temas.** Windows Server 2022 x64 (20348.5622), NVDA 2026.3.2 e
+**[~] Lateral solta confirmada no reteste; título inicial a
+reprovar.** Na primeira prova, a lateral do NSIS ficou em branco
+nos dois temas. Windows Server 2022 x64 (20348.5622), NVDA 2026.3.2 e
 WebView2 159.0.4402.55; porte do
 [CI 49199455153](https://github.com/FariaDev/Experimentos/actions/runs/49199455153)
 (`bfbe5e8`), comparado à fiel Electron v1.5.3.
@@ -282,14 +283,30 @@ instalador antigo. O comando agora roda como IPC assíncrono, como
 recomenda o Tauri, com teste que exige esse contrato. Nenhuma
 mudança de protocolo, permissões, CSP ou renderer vendorizado.
 
-**Reprova no NSIS novo:** em lançamento limpo, soltar a lateral nos
-dois temas com NVDA e verificar que o chat sai da principal, a filha
-fica com o título “Chat lateral”, o compositor recebe o foco antes
-de Tab e o NVDA percorre as ações e o compositor. Voltar à Mesa,
-soltar novamente e fechar pelo ×; confirmar que o chat volta à
-principal. Repetir uma vez sem NVDA para separar abertura do WebView
-e fala. Se ainda ficar em branco, coletar se o invoke retorna e
-se a navegação termina com o bootstrap da casca.
+**Reteste no NSIS [49203912248](https://github.com/FariaDev/Experimentos/actions/runs/49203912248)
+(`5dcc2f7`).** A janela branca persistente não voltou. Em ambos os
+temas, a lateral saiu da principal, carregou “Chat lateral” e pôde
+voltar à Mesa e ser solta novamente. NVDA percorreu as ações e o
+compositor; o reteste prova que Tab chega ao compositor, não que
+ele receba o foco inicial. No claro, o mesmo ciclo funcionou sem
+NVDA. [Fala no claro](capturas-leitores-de-tela/windows/5dcc2f7/claro-nvda.txt)
+· [Fala no escuro](capturas-leitores-de-tela/windows/5dcc2f7/escuro-nvda.txt).
+
+O NVDA ainda anunciou brevemente “Tauri App” durante a abertura,
+antes de a casca publicar o título do painel. A janela agora
+nasce com “Chat lateral” ou “Side chat”, usando o mesmo idioma
+resolvido da sua URL e o mesmo rótulo que o shim usa quando ainda
+não tem texto do painel. O shim continua publicando o título
+definitivo. A configuração já identifica o produto como “Summa
+Nativo Tauri” e a janela principal como “Summa”; as demais
+janelas da casca já recebem título explícito.
+
+**Reprova do título:** instalar o NSIS novo e capturar desde a
+ativação de “Soltar em outra janela”, sem esperar NVDA+T. Conferir
+que o primeiro título anunciado já é “Chat lateral” no claro e
+no escuro e “Side chat” com a interface em inglês, sem “Tauri
+App”. Antes de Tab, verificar também se o compositor recebeu
+foco; depois, percorrer as ações e devolver a lateral à Mesa.
 
 ## Suíte local — `test:janela`
 
