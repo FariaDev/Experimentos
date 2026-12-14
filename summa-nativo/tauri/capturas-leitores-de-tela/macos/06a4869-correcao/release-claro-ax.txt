@@ -1,0 +1,123 @@
+
+### Soltura 1: VO+F4 antes de Tab
+AXFocusedUIElement
+  AXAttributeNames includes AXExpanded = false
+  AXRole = AXTextArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = text entry area
+  AXTitle = Mensagem no chat lateral
+  AXDescription = Mensagem no chat lateral
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = sidechat-prompt
+  AXExpanded = 0
+  AXFocused = 1
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[1]
+  AXAttributeNames includes AXExpanded = false
+  AXRole = AXGroup
+  AXSubrole = AXLandmarkRegion
+  AXRoleDescription = region
+  AXTitle = Chat lateral
+  AXDescription = Chat lateral
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = sidechat
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[2]
+  AXAttributeNames includes AXExpanded = false
+  AXRole = AXWebArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = HTML content
+  AXTitle =
+  AXDescription = Chat lateral
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 1
+  AXHasPopup = 0
+  AXPopupValue = false
+
+### Reacoplado: compositor na janela principal
+AXFocusedUIElement
+  AXAttributeNames includes AXExpanded = false
+  AXRole = AXTextArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = text entry area
+  AXTitle = Mensagem no chat lateral
+  AXDescription = Mensagem no chat lateral
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = sidechat-prompt
+  AXExpanded = 0
+  AXFocused = 1
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[1]
+  AXAttributeNames includes AXExpanded = false
+  AXRole = AXGroup
+  AXSubrole = AXLandmarkRegion
+  AXRoleDescription = region
+  AXTitle = Chat lateral
+  AXDescription = Chat lateral
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = sidechat
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[2]
+  AXAttributeNames includes AXExpanded = false
+  AXRole = AXGroup
+  AXSubrole = AXLandmarkRegion
+  AXRoleDescription = region
+  AXTitle = Referências de estudo
+  AXDescription = Referências de estudo
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = references
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+
+### Soltura 2: VO+F4 antes de Tab
+AXFocusedUIElement
+  AXAttributeNames includes AXExpanded = false
+  AXRole = AXTextArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = text entry area
+  AXTitle = Mensagem no chat lateral
+  AXDescription = Mensagem no chat lateral
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = sidechat-prompt
+  AXExpanded = 0
+  AXFocused = 1
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[1]
+  AXAttributeNames includes AXExpanded = false
+  AXRole = AXGroup
+  AXSubrole = AXLandmarkRegion
+  AXRoleDescription = region
+  AXTitle = Chat lateral
+  AXDescription = Chat lateral
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = sidechat
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[2]
+  AXAttributeNames includes AXExpanded = false
+  AXRole = AXWebArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = HTML content
+  AXTitle =
+  AXDescription = Chat lateral
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 1
+  AXHasPopup = 0
+  AXPopupValue = false

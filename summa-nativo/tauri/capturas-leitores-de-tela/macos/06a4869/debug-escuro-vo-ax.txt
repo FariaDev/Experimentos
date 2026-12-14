@@ -1,0 +1,260 @@
+w1	Summa Nativo Tauri Summa — Curso sintético B9 window Summa — Curso sintético B9 web content has keyboard focus | You are currently on web content. To enter the web area, press Control-Option-Shift-Down Arrow. |
+t1	link Pular para o tutor | You are currently on a link, inside of web content. To click this link, press Control-Option-Space. To exit this web area, press Control-Option-Shift-Up Arrow. |
+t1	Curso sintético B9 menu pop up button banner | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t1	Nova matéria (abre as Configurações) button Matérias tab group | You are currently on a button. To click this button, press Control-Option-Space. |
+t1	Plano · agora: Fazer o exercício 1.2 (f(3)) dialog pop up button banner | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t1	Estudar menu pop up button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t1	Buscar ações dialog pop up button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t1	Configurações menu pop up button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t1	Referências de estudo region Enunciado region | You are currently on a region. |
+t1	Nenhum material Documento de Enunciado pop up button Enunciado region | You are currently on a pop up button. To display a list of options, press Control-Option-Space. |
+t1	Mais opções de Enunciado collapsed button | You are currently on a button. To click this button, press Control-Option-Space. |
+t1	Abrir button Leitor de Curso sintético B9 article | You are currently on a button. To click this button, press Control-Option-Space. |
+t1	Pasta button | You are currently on a button. To click this button, press Control-Option-Space. |
+t1	Pedir ao tutor button | You are currently on a button. To click this button, press Control-Option-Space. |
+t1	Mostrar Formulário & apoio button Referências de estudo region | You are currently on a button. To click this button, press Control-Option-Space. |
+t1	vertical splitter Redimensionar o tutor main | You are currently on a vertical splitter. To start interacting with the splitter, press Control-Option-Shift-Down Arrow. |
+t1	Sessão: Conversa 1. Abrir a lista de sessões da matéria dialog pop up button complementary | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t1	Chat lateral toggle button | You are currently on a toggle button. To select or deselect this checkbox, press Control-Option-Space. |
+a1	Mensagem no chat lateral Pergunte no lateral… text entry area Chat lateral region | You are currently on a text area. |
+b1	Atualizar contexto button | You are currently on a button. To click this button, press Control-Option-Space. |
+b1	Fora da sessão principal image | You are currently on an image. To begin interacting with the contents of this image, press Control-Option-Shift-Down Arrow. |
+b1	Fechar o chat lateral button | You are currently on a button. To click this button, press Control-Option-Space. |
+b1	Mais opções do chat lateral menu pop up button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+1797223301432 Soltura 1 — abrir menu
+a1	Mais opções do chat lateral menu pop up button |
+r1	Fechar o chat lateral button | You are currently on a button. To click this button, press Control-Option-Space. |
+r2	menu Mais opções do chat lateral | You are currently in a menu. |
+d1	[sem mudança em last phrase; anterior = ]
+r1	Ver o contexto copiado collapsed button (1 of 2) | You are currently on a button. To choose this menu item, press Control-Option-Space. To close this menu, press Escape. |
+r2	Soltar em outra janela menu item (2 of 2) | You are currently on a menu item. To choose this menu item, press Control-Option-Space. To close this menu, press Escape. |
+1797223308553 Soltura 1 — VO+Espaço (antes de Tab)
+1797223308643 Soltura 1 — primeira consulta AX (antes de Tab)
+AXFocusedUIElement error=-25212 trusted=true
+1797223308694 Soltura 1 — VO+F4 (antes de Tab)
+f1	Now in Chat lateral window no action available web content | Summa — Curso sintético B9 web content has keyboard focus | You are currently on web content. To enter the web area, press Control-Option-Shift-Down Arrow. |
+1797223310002 Soltura 1 — AX após VO+F4 (antes de Tab)
+AXFocusedUIElement
+  AXAttributeNames includes AXExpanded = false
+  AXRole = AXWebArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = HTML content
+  AXTitle =
+  AXDescription = Chat lateral
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[1]
+  AXAttributeNames includes AXExpanded = false
+  AXRole = AXScrollArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = scroll area
+  AXTitle =
+  AXDescription =
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[2]
+  AXAttributeNames includes AXExpanded = false
+  AXRole = AXGroup
+  AXSubrole = <error -25212>
+  AXRoleDescription = group
+  AXTitle = <error -25212>
+  AXDescription = <error -25212>
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = <error -25212>
+  AXExpanded = <error -25212>
+  AXFocused = 0
+  AXHasPopup = <error -25212>
+  AXPopupValue = <error -25212>
+1797223313989 Soltura 1 — AX após a série de ~5 s (antes de Tab)
+AXFocusedUIElement
+  AXAttributeNames includes AXExpanded = false
+  AXRole = AXWebArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = HTML content
+  AXTitle =
+  AXDescription = Chat lateral
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[1]
+  AXAttributeNames includes AXExpanded = false
+  AXRole = AXScrollArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = scroll area
+  AXTitle =
+  AXDescription =
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[2]
+  AXAttributeNames includes AXExpanded = false
+  AXRole = AXGroup
+  AXSubrole = <error -25212>
+  AXRoleDescription = group
+  AXTitle = <error -25212>
+  AXDescription = <error -25212>
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = <error -25212>
+  AXExpanded = <error -25212>
+  AXFocused = 0
+  AXHasPopup = <error -25212>
+  AXPopupValue = <error -25212>
+f1	[sem mudança em last phrase; anterior = ]
+w1	Chat lateral window 2 windows |
+1797223316424 Reacoplar
+t1	Chat lateral novo button Chat lateral region | You are currently on a button. To click this button, press Control-Option-Space. |
+t1	Mais opções do chat lateral menu pop up button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t1	Trazer de volta à Mesa button | You are currently on a button. To click this button, press Control-Option-Space. |
+a1	Pergunte no lateral… Now in Summa — Curso sintético B9 window Mensagem no chat lateral text entry area | Pergunte sem mexer na sessão principal. | You are currently on a text area. |
+f1	Mensagem no chat lateral text entry area has keyboard focus |
+AXFocusedUIElement
+  AXAttributeNames includes AXExpanded = false
+  AXRole = AXTextArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = text entry area
+  AXTitle = Mensagem no chat lateral
+  AXDescription = Mensagem no chat lateral
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = sidechat-prompt
+  AXExpanded = 0
+  AXFocused = 1
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[1]
+  AXAttributeNames includes AXExpanded = false
+  AXRole = AXGroup
+  AXSubrole = AXLandmarkRegion
+  AXRoleDescription = region
+  AXTitle = Chat lateral
+  AXDescription = Chat lateral
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = sidechat
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[2]
+  AXAttributeNames includes AXExpanded = false
+  AXRole = AXGroup
+  AXSubrole = AXLandmarkRegion
+  AXRoleDescription = region
+  AXTitle = Referências de estudo
+  AXDescription = Referências de estudo
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = references
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+b1	Atualizar contexto button | You are currently on a button. To click this button, press Control-Option-Space. |
+b1	Fora da sessão principal image | You are currently on an image. To begin interacting with the contents of this image, press Control-Option-Shift-Down Arrow. |
+b1	Fechar o chat lateral button | You are currently on a button. To click this button, press Control-Option-Space. |
+b1	Mais opções do chat lateral menu pop up button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+1797223327934 Soltura 2 — abrir menu
+a1	Mais opções do chat lateral menu pop up button |
+r1	Fechar o chat lateral button | You are currently on a button. To click this button, press Control-Option-Space. |
+r2	menu Mais opções do chat lateral | You are currently in a menu. |
+d1	[sem mudança em last phrase; anterior = ]
+r1	Ver o contexto copiado collapsed button (1 of 2) | You are currently on a button. To choose this menu item, press Control-Option-Space. To close this menu, press Escape. |
+r2	Soltar em outra janela menu item (2 of 2) | You are currently on a menu item. To choose this menu item, press Control-Option-Space. To close this menu, press Escape. |
+1797223335100 Soltura 2 — VO+Espaço (antes de Tab)
+1797223335185 Soltura 2 — primeira consulta AX (antes de Tab)
+AXFocusedUIElement error=-25212 trusted=true
+1797223335246 Soltura 2 — VO+F4 (antes de Tab)
+f1	Now in Chat lateral window no action available web content | Summa — Curso sintético B9 web content has keyboard focus | You are currently on web content. To enter the web area, press Control-Option-Shift-Down Arrow. |
+1797223336523 Soltura 2 — AX após VO+F4 (antes de Tab)
+AXFocusedUIElement
+  AXAttributeNames includes AXExpanded = false
+  AXRole = AXWebArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = HTML content
+  AXTitle =
+  AXDescription = Chat lateral
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[1]
+  AXAttributeNames includes AXExpanded = false
+  AXRole = AXScrollArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = scroll area
+  AXTitle =
+  AXDescription =
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[2]
+  AXAttributeNames includes AXExpanded = false
+  AXRole = AXGroup
+  AXSubrole = <error -25212>
+  AXRoleDescription = group
+  AXTitle = <error -25212>
+  AXDescription = <error -25212>
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = <error -25212>
+  AXExpanded = <error -25212>
+  AXFocused = 0
+  AXHasPopup = <error -25212>
+  AXPopupValue = <error -25212>
+1797223340526 Soltura 2 — AX após a série de ~5 s (antes de Tab)
+AXFocusedUIElement
+  AXAttributeNames includes AXExpanded = false
+  AXRole = AXWebArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = HTML content
+  AXTitle =
+  AXDescription = Chat lateral
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[1]
+  AXAttributeNames includes AXExpanded = false
+  AXRole = AXScrollArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = scroll area
+  AXTitle =
+  AXDescription =
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[2]
+  AXAttributeNames includes AXExpanded = false
+  AXRole = AXGroup
+  AXSubrole = <error -25212>
+  AXRoleDescription = group
+  AXTitle = <error -25212>
+  AXDescription = <error -25212>
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = <error -25212>
+  AXExpanded = <error -25212>
+  AXFocused = 0
+  AXHasPopup = <error -25212>
+  AXPopupValue = <error -25212>
+f1	[sem mudança em last phrase; anterior = ]
+w1	Chat lateral window 2 windows |

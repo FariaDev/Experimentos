@@ -1561,6 +1561,7 @@ pub fn run() {
             janela::casca_lado_prova,
             janela::casca_sidechat_sempre_topo,
             janela::casca_sidechat_soltar,
+            janela::casca_sidechat_focar_webview,
             janela::casca_sidechat_fechar,
             janela::casca_zoom,
             janela::casca_badge,

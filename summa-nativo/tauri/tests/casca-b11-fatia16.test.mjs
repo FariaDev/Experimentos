@@ -196,7 +196,7 @@ describe('anel de foco nos dois temas e dois acentos', () => {
 /** Extrai uma função do shim pelo nome e a devolve executável com os
     nomes livres ligados aos valores de teste (o corpo é o real). */
 function funcaoDoShim(nome, ligacoes) {
-  const re = new RegExp(`function ${nome}\\([^)]*\\) \\{[\\s\\S]*?\\n\\}`);
+  const re = new RegExp(`(?:async )?function ${nome}\\([^)]*\\) \\{[\\s\\S]*?\\n\\}`);
   const achado = shimBoot.match(re);
   assert.ok(achado, `função ${nome} não encontrada no shim-boot`);
   const nomes = Object.keys(ligacoes);
@@ -218,6 +218,206 @@ describe('costuras do porte achadas na auditoria', () => {
     assert.match(shimBoot, /chamadoraEhLateral\) return;/);
     assert.match(shimBoot, /publicarTituloLateralSoltado\(\);\n  \};/);
     assert.match(shimBoot, /invoke\('casca_titulo', \{titulo\}\)/);
+  });
+
+  test('a janela lateral foca o compositor após pintar, sem roubar foco do painel', () => {
+    const focar = funcaoDoShim('focarCompositorLateralSoltado', {});
+    const chamadas = [];
+    const botaoDoPainel = {};
+    let compositor = null;
+    const painel = {
+      contains: (el) => el === botaoDoPainel,
+      querySelector: (seletor) => seletor === 'textarea#sidechat-prompt' ? compositor : null,
+    };
+    const doc = {
+      activeElement: {},
+      hasFocus: () => true,
+      querySelector: (seletor) => seletor === '#sidechat' ? painel : null,
+    };
+    const janela = new EventTarget();
+    focar(doc, janela);
+    assert.deepEqual(chamadas, []);
+    compositor = {focus: (opcoes) => chamadas.push(opcoes)};
+    focar(doc, janela);
+    doc.activeElement = botaoDoPainel;
+    focar(doc, janela);
+    assert.deepEqual(chamadas, [{preventScroll: true}]);
+    assert.match(shimBoot, /pintar\(\);\s+if \(!compositor.offsetParent\) return;\s+layout.disconnect\(\);\s+void iniciarFocoLateralSoltada\(doc, janela, pintar\)/);
+    assert.ok(cascaHtml.includes('focarAoMontarCompositorLateral(document, window, pintarSozinho);'));
+  });
+
+  test('a lateral espera o layout, não a sessão, e recupera o foco após mover o painel', () => {
+    const chamadas = [];
+    const body = {};
+    const apoio = {};
+    const painel = {parentElement: apoio, querySelector: (seletor) => {
+      assert.equal(seletor, 'textarea#sidechat-prompt');
+      return compositor;
+    }};
+    const compositor = {parentElement: painel, offsetParent: null};
+    let montou = false;
+    let avisarMudanca;
+    let avisarLayout;
+    const doc = Object.assign(new EventTarget(), {
+      body, activeElement: body, hasFocus: () => true,
+      querySelector: (seletor) => {
+        assert.equal(seletor, '#sidechat');
+        return montou ? painel : null;
+      },
+    });
+    const janela = new EventTarget();
+    const focarCompositor = (documento) => {
+      assert.equal(painel.parentElement, body);
+      documento.activeElement = compositor;
+      documento.dispatchEvent(new Event('focusin'));
+    };
+    const focar = funcaoDoShim('focarAoMontarCompositorLateral', {
+      MutationObserver: class {
+        constructor(avisar) { avisarMudanca = avisar; }
+        observe(alvo, opcoes) {
+          assert.equal(alvo, body);
+          assert.deepEqual(opcoes, {childList: true, subtree: true});
+        }
+      },
+      ResizeObserver: class {
+        constructor(avisar) { avisarLayout = avisar; }
+        observe(alvo) { assert.equal(alvo, compositor); }
+        disconnect() { chamadas.push('layout'); }
+      },
+      iniciarFocoLateralSoltada: (documento, alvo) => {
+        chamadas.push([documento, alvo]);
+        focarCompositor(documento);
+      },
+      focarCompositorLateralSoltado: (documento) => {
+        chamadas.push('refocou');
+        focarCompositor(documento);
+      },
+    });
+    const bootLateral = shimBoot.slice(shimBoot.indexOf('if (ehLateralSoltado && typeof document'));
+    assert.match(bootLateral, /focarAoMontarCompositorLateral\(document, window, pintarSozinho\);[\s\S]*?await esperarSonda\(\(\) => sessaoAtualVar.path !== DESCRITOR_TUTOR, 20000\)/);
+    focar(doc, janela, () => {
+      painel.parentElement = body;
+      chamadas.push('pintou');
+    });
+    assert.deepEqual(chamadas, []);
+    montou = true;
+    avisarMudanca([{removedNodes: []}]);
+    assert.deepEqual(chamadas, ['pintou']);
+    avisarLayout();
+    assert.deepEqual(chamadas, ['pintou', 'pintou']);
+    assert.equal(doc.activeElement, body);
+    painel.parentElement = apoio;
+    compositor.offsetParent = painel;
+    avisarLayout();
+    assert.deepEqual(chamadas, ['pintou', 'pintou', 'pintou', 'layout', [doc, janela]]);
+    assert.equal(doc.activeElement, compositor);
+
+    doc.activeElement = body;
+    avisarMudanca([{removedNodes: [{}]}]);
+    assert.equal(doc.activeElement, body);
+    painel.parentElement = apoio;
+    avisarMudanca([{removedNodes: [painel]}, {removedNodes: [painel]}]);
+    assert.equal(doc.activeElement, compositor);
+    assert.deepEqual(chamadas.slice(5), ['pintou', 'refocou']);
+
+    const gradeAnterior = {};
+    painel.parentElement = gradeAnterior;
+    doc.dispatchEvent(new Event('focusin'));
+    doc.activeElement = body;
+    painel.parentElement = apoio;
+    avisarMudanca([{removedNodes: [gradeAnterior]}]);
+    assert.equal(doc.activeElement, compositor);
+    assert.deepEqual(chamadas.slice(7), ['pintou', 'refocou']);
+
+    const outroControle = {};
+    doc.activeElement = outroControle;
+    doc.dispatchEvent(new Event('focusin'));
+    avisarMudanca([{removedNodes: [painel]}]);
+    doc.activeElement = body;
+    avisarMudanca([{removedNodes: [painel]}]);
+    assert.equal(doc.activeElement, body);
+    assert.equal(chamadas.length, 9);
+  });
+
+  test('a lateral espera o foco do documento e não refoca a cada reativação', () => {
+    const focar = funcaoDoShim('focarCompositorLateralSoltado', {});
+    const janela = new EventTarget();
+    const chamadas = [];
+    const compositor = {focus: (opcoes) => chamadas.push(opcoes)};
+    const moverFocoNoPainel = {};
+    const painel = {
+      contains: (el) => el === moverFocoNoPainel,
+      querySelector: () => compositor,
+    };
+    let temFoco = false;
+    const doc = {activeElement: {}, hasFocus: () => temFoco, querySelector: () => painel};
+    focar(doc, janela);
+    assert.deepEqual(chamadas, []);
+    temFoco = true;
+    janela.dispatchEvent(new Event('focus'));
+    janela.dispatchEvent(new Event('focus'));
+    assert.deepEqual(chamadas, [{preventScroll: true}]);
+
+    temFoco = false;
+    focar(doc, janela);
+    doc.activeElement = moverFocoNoPainel;
+    temFoco = true;
+    janela.dispatchEvent(new Event('focus'));
+    assert.deepEqual(chamadas, [{preventScroll: true}]);
+  });
+
+  test('a lateral renova o foco do compositor só após a tentativa nativa', () => {
+    const focar = funcaoDoShim('focarCompositorLateralSoltado', {});
+    const ordem = [];
+    const compositor = {blur: () => ordem.push('blur'), focus: () => ordem.push('focus')};
+    const botao = {};
+    const painel = {contains: (el) => el === compositor || el === botao, querySelector: () => compositor};
+    const janela = new EventTarget();
+    let temFoco = false;
+    const doc = {activeElement: compositor, hasFocus: () => temFoco, querySelector: () => painel};
+    focar(doc, janela, true);
+    assert.deepEqual(ordem, []);
+    temFoco = true;
+    janela.dispatchEvent(new Event('focus'));
+    assert.deepEqual(ordem, ['blur', 'focus']);
+    focar(doc, janela);
+    doc.activeElement = botao;
+    focar(doc, janela, true);
+    janela.dispatchEvent(new Event('focus'));
+    assert.deepEqual(ordem, ['blur', 'focus']);
+  });
+
+  test('a lateral pede foco à webview em qualquer plataforma antes de renovar o foco DOM', async () => {
+    const ordem = [];
+    const janela = new EventTarget();
+    let emFoco = false;
+    let responder;
+    const doc = {hasFocus: () => emFoco};
+    const iniciar = funcaoDoShim('iniciarFocoLateralSoltada', {
+      invoke: (comando) => {
+        ordem.push(comando);
+        return new Promise((resolve) => { responder = resolve; });
+      },
+      focarCompositorLateralSoltado: (documento, alvo, renovar) => {
+        assert.equal(documento, doc);
+        assert.equal(alvo, janela);
+        ordem.push(renovar);
+      },
+    });
+    const comando = 'casca_sidechat_focar_webview';
+    const iniciada = iniciar(doc, janela);
+    assert.deepEqual(ordem, [comando]);
+    responder(false);
+    await iniciada;
+    assert.deepEqual(ordem, [comando]);
+    emFoco = true;
+    janela.dispatchEvent(new Event('focus'));
+    assert.deepEqual(ordem, [comando, comando]);
+    responder(true);
+    await Promise.resolve();
+    await Promise.resolve();
+    janela.dispatchEvent(new Event('focus'));
+    assert.deepEqual(ordem, [comando, comando, true]);
   });
 
   test('rótulos da barra própria (minimizar/maximizar/fechar/menu) seguem o idioma', () => {

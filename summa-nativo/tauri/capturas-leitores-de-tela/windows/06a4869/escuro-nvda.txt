@@ -1,0 +1,51 @@
+NVDA 2026.3.2 | NSIS 06a4869 | escuro
+Comandos internos da fala omitidos. O log completo não contém “Tauri App” nem Tab simples.
+
+--- 04:38:11.755 solta 1 ---
+04:38:11.894 Speaking ['Referências de estudo', 'region']
+04:38:11.900 Speaking ['Chat lateral', 'region']
+04:38:11.921 Speaking ['Mensagem no chat lateral', 'edit', 'multi line', 'Pergunte no lateral…', 'blank']
+04:38:12.169 Speaking ['Mais opções do chat lateral', 'menu button', 'collapsed', 'subMenu', 'Mais opções']
+04:38:12.619 Speaking ['menu']
+04:38:12.785 Speaking ['Chat lateral']
+
+--- 04:38:13.041 NVDA+Tab 1 ---
+04:38:13.052 Input: kb(desktop):NVDA+tab
+04:38:13.291 Speaking ['document', 'busy']
+04:38:13.377 Speaking ['unknown']
+04:38:13.495 Speaking ['unknown']
+04:38:13.611 Speaking ['Pergunte sem mexer na sessão principal.  ']
+04:38:13.686 Speaking ['Chat lateral']
+04:38:13.708 Speaking ['Chat lateral', 'region', 'heading', 'level 3', 'Chat lateral']
+04:38:13.727 Speaking ['heading', 'level 3', 'OpenCode']
+04:38:13.736 Speaking ['heading', 'level 3', 'graphic', 'Sempre por cima ligado']
+04:38:13.753 Speaking ['button', 'Chat lateral novo']
+04:38:13.763 Speaking ['menu button', 'collapsed', 'subMenu', 'Mais opções do chat lateral']
+04:38:13.783 Speaking ['button', 'Trazer de volta à Mesa']
+04:38:13.791 Speaking ['button', 'Fechar o chat lateral']
+04:38:13.796 Speaking ['clickable', 'Pergunte sem mexer na sessão principal.']
+
+--- 04:38:13.922 retorno ---
+04:38:14.180 Speaking ['Summa — Curso sintético B9']
+04:38:14.190 Speaking ['Summa — Curso sintético B9']
+04:38:14.203 Speaking ['Summa — Curso sintético B9', 'document', '￼']
+04:38:14.361 Speaking ['main landmark']
+04:38:14.368 Speaking ['Referências de estudo', 'region']
+04:38:14.377 Speaking ['Chat lateral', 'region']
+04:38:14.397 Speaking ['Mensagem no chat lateral', 'edit', 'multi line', 'Pergunte no lateral…', 'blank']
+04:38:14.864 Input: kb(desktop):NVDA+t
+04:38:14.870 Speaking ['Summa — Curso sintético B9']
+
+--- 04:38:15.141 solta 2 ---
+04:38:15.278 Speaking ['Mais opções do chat lateral', 'menu button', 'expanded', 'subMenu']
+04:38:15.299 Speaking ['Mais opções do chat lateral', 'menu']
+04:38:15.613 Speaking ['Chat lateral']
+04:38:16.163 Speaking ['Summa']
+
+--- 04:38:16.323 NVDA+Tab 2 ---
+04:38:16.326 Input: kb(desktop):NVDA+tab
+04:38:16.483 Speaking ['same page', 'link', 'Pular para o tutor']
+04:38:16.498 Speaking ['Chat lateral', 'document', 'focused', 'read only']
+04:38:16.686 Speaking ['Pergunte sem mexer na sessão principal.  ']
+
+--- 04:38:17.203 fim ---

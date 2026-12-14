@@ -147,13 +147,22 @@ fn url_da_lateral(idioma: &str) -> String {
     format!("casca.html?lang={idioma}")
 }
 
+fn titulo_inicial_da_lateral(idioma: &str) -> &'static str {
+    if idioma == "en" {
+        "Side chat"
+    } else {
+        "Chat lateral"
+    }
+}
+
 /// Solta o chat lateral numa janela Tauri própria (B.11 fatia 5): o
 /// `window.open` fiel não cria janela no WKWebView do Tauri (medido na
 /// prova da fatia: o clique de soltar não abria nada), então o shim abre
 /// esta janela com a própria casca e, nela, esconde tudo menos o painel
 /// lateral. Idempotente: janela viva é mostrada e focada.
+/// No Windows, o WebView2 não pode criar a filha dentro do IPC síncrono.
 #[tauri::command]
-pub fn casca_sidechat_soltar(
+pub async fn casca_sidechat_soltar(
     app: AppHandle,
     largura: Option<f64>,
     altura: Option<f64>,
@@ -204,15 +213,15 @@ pub fn casca_sidechat_soltar(
     let colocada = geometria::resolver_lateral(&areas, primario, preferida, guardados);
     let largura = colocada.width;
     let altura = colocada.height;
-    /* Sem `.title(...)` fixo (P2-14): a 1.5.3 não titulava a filha — o
-       título era o do documento, que o shim publica já localizado
-       (`publicarTituloLateralSoltado`). O `?lang=` (P2-5) faz o
-       `i18n-pending` valer também na lateral virgem em sistema `en`. */
+    /* O NVDA pode anunciar a janela antes de o shim publicar o título
+       do painel. Antecipar o fallback do documento no mesmo idioma. */
+    let idioma = crate::idioma_resolvido_do_processo();
     let mut construtor = tauri::webview::WebviewWindowBuilder::new(
         &app,
         ROTULO_LATERAL,
-        tauri::WebviewUrl::App(url_da_lateral(crate::idioma_resolvido_do_processo()).into()),
+        tauri::WebviewUrl::App(url_da_lateral(idioma).into()),
     )
+    .title(titulo_inicial_da_lateral(idioma))
     .inner_size(largura, altura)
     .min_inner_size(240.0, 240.0);
     if let (Some(pos_x), Some(pos_y)) = (colocada.x, colocada.y) {
@@ -236,7 +245,37 @@ pub fn casca_sidechat_soltar(
             }
         }
     }
+    #[cfg(target_os = "macos")]
+    let _ = janela_solta.set_focus();
     Ok(true)
+}
+
+#[tauri::command]
+pub async fn casca_sidechat_focar_webview(janela: tauri::WebviewWindow) -> Result<bool, String> {
+    if janela.label() != ROTULO_LATERAL {
+        return Ok(false);
+    }
+    let (tx, mut rx) = tauri::async_runtime::channel(1);
+    let lateral = janela.clone();
+    janela
+        .run_on_main_thread(move || {
+            let focou =
+                lateral_em_primeiro_plano(&lateral) && lateral.as_ref().set_focus().is_ok();
+            let _ = tx.try_send(focou);
+        })
+        .map_err(|e| format!("casca_sidechat_focar_webview: {e}"))?;
+    Ok(rx.recv().await.unwrap_or(false))
+}
+
+#[cfg(target_os = "windows")]
+fn lateral_em_primeiro_plano(janela: &tauri::WebviewWindow) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+    janela.hwnd().is_ok_and(|hwnd| hwnd == unsafe { GetForegroundWindow() })
+}
+
+#[cfg(not(target_os = "windows"))]
+fn lateral_em_primeiro_plano(janela: &tauri::WebviewWindow) -> bool {
+    janela.is_focused().unwrap_or(false)
 }
 
 /// Fecha a janela lateral desanexada, se houver (o "Trazer de volta").
@@ -1265,12 +1304,35 @@ mod testes_janela {
 
     #[test]
     fn lateral_nasce_com_lang_e_sem_titulo_fixo() {
-        /* P2-5/P2-14: a lateral abre com o `?lang=` resolvido e sem o
-           título PT fixo — o título é o do documento, localizado. */
+        /* P2-5/P2-14: a lateral abre com o `?lang=` resolvido e sem
+           título PT fixo. */
         assert_eq!(url_da_lateral("en"), "casca.html?lang=en");
         assert_eq!(url_da_lateral("pt-BR"), "casca.html?lang=pt-BR");
         let fonte = include_str!("janela.rs");
         assert!(!fonte.contains(".title(\"Chat lateral\")"), "sem título PT fixo na lateral");
+    }
+
+    #[test]
+    fn lateral_nasce_com_titulo_localizado_antes_do_bootstrap() {
+        assert_eq!(titulo_inicial_da_lateral("pt-BR"), "Chat lateral");
+        assert_eq!(titulo_inicial_da_lateral("en"), "Side chat");
+        let fonte = include_str!("janela.rs");
+        let (_, comando) = fonte.split_once("pub async fn casca_sidechat_soltar(").unwrap();
+        let (construtor, _) = comando.split_once(".build()").unwrap();
+        assert!(construtor.contains("let idioma = crate::idioma_resolvido_do_processo();"));
+        assert!(construtor.contains("url_da_lateral(idioma)"));
+        assert!(construtor.contains(".title(titulo_inicial_da_lateral(idioma))"));
+    }
+
+    #[test]
+    fn comando_de_soltar_lateral_e_assincrono_para_webview2() {
+        fn exige_async<Fut>(
+            _: impl Fn(AppHandle, Option<f64>, Option<f64>, Option<f64>, Option<f64>) -> Fut,
+        ) where
+            Fut: std::future::Future<Output = Result<bool, String>>,
+        {
+        }
+        exige_async(casca_sidechat_soltar);
     }
 
     #[test]

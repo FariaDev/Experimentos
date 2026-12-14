@@ -1,0 +1,50 @@
+--- a/summa-nativo/tauri/src-tauri/src/sonda-foco.js
++++ b/summa-nativo/tauri/src-tauri/src/sonda-foco.js
+@@ -1,18 +1,45 @@
+ (() => {
+   const started = Date.now();
+   const rows = [];
++  let prompt;
++  let ancestors = [];
++  let state;
+   function sample(kind, extra = {}) {
+     const el = document.activeElement;
++    const tracked = prompt ? {
++      connected: prompt.isConnected,
++      sameById: prompt === document.getElementById('sidechat-prompt'),
++      active: prompt === el,
++    } : null;
+     rows.push({ms: Date.now() - started, kind, id: el?.id || null,
+-      tag: el?.tagName ?? null, hasFocus: document.hasFocus(), ...extra});
++      tag: el?.tagName ?? null, hasFocus: document.hasFocus(), tracked, ...extra});
+   }
+   window.__sondaFoco = sample;
+   for (const kind of ['focus', 'blur']) {
+     window.addEventListener(kind, event => {
+       if (event.target === window) sample('window:' + kind);
+-      if (event.target?.id === 'sidechat-prompt') sample('prompt:' + kind);
++      if (event.target?.id === 'sidechat-prompt') {
++        if (kind === 'focus') {
++          prompt = event.target;
++          ancestors = [];
++          for (let node = prompt; node; node = node.parentElement) ancestors.push(node);
++        }
++        sample('prompt:' + kind);
++      }
+     }, true);
+   }
++  window.addEventListener('focusout', event => {
++    if (event.target?.id === 'sidechat-prompt') sample('prompt:focusout');
++  }, true);
++  new MutationObserver(records => {
++    if (!prompt) return;
++    const removed = records.flatMap(record => [...record.removedNodes])
++      .filter(node => ancestors.includes(node))
++      .map(node => node.id || node.nodeName);
++    const next = [prompt.isConnected, prompt === document.getElementById('sidechat-prompt'), prompt === document.activeElement].join(',');
++    if (next !== state || removed.length) sample('mutation', {removed});
++    state = next;
++  }).observe(document, {childList: true, subtree: true});
+   sample('init');
+   window.addEventListener('DOMContentLoaded', () => sample('DOMContentLoaded'), {once: true});
+   const timer = setInterval(() => sample('poll'), 100);
