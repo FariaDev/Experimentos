@@ -209,18 +209,6 @@ mod nativo {
         });
     }
 
-    /// TEMPORÁRIO (fatia pdf-escala, remover no commit final): prefixo JS
-    /// da variante de experimento `SUMMA_PDF_ESCALA_VARIANTE` (Linux).
-    #[cfg(target_os = "linux")]
-    fn prefixo_experimento_pdf_escala() -> String {
-        match std::env::var("SUMMA_PDF_ESCALA_VARIANTE").as_deref() {
-            Ok("fonte1064" | "fonte1064-hintnone") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-size:10.64pt}}';document.head.appendChild(st);".to_string(),
-            Ok("plex") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-family:\"IBM Plex Sans\",sans-serif}}';document.head.appendChild(st);".to_string(),
-            Ok("fonte825") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-size:8.25pt}}';document.head.appendChild(st);".to_string(),
-            _ => String::new(),
-        }
-    }
-
     /// Busca o resultado do render até a página publicá-lo.
     fn esperar_resultado(janela: &tauri::WebviewWindow) -> Result<String, String> {
         let inicio = std::time::Instant::now();
@@ -1264,6 +1252,18 @@ mod nativo_impresso {
         #[cfg(target_os = "linux")]
         let script = format!("document.documentElement.dataset.margensNoFluxo = '';{}{script}", prefixo_experimento_pdf_escala());
         let _ = janela.eval(script);
+    }
+
+    /// TEMPORÁRIO (fatia pdf-escala, remover no commit final): prefixo JS
+    /// da variante de experimento `SUMMA_PDF_ESCALA_VARIANTE` (Linux).
+    #[cfg(target_os = "linux")]
+    fn prefixo_experimento_pdf_escala() -> String {
+        match std::env::var("SUMMA_PDF_ESCALA_VARIANTE").as_deref() {
+            Ok("fonte1064" | "fonte1064-hintnone") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-size:10.64pt}}';document.head.appendChild(st);".to_string(),
+            Ok("plex") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-family:\"IBM Plex Sans\",sans-serif}}';document.head.appendChild(st);".to_string(),
+            Ok("fonte825") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-size:8.25pt}}';document.head.appendChild(st);".to_string(),
+            _ => String::new(),
+        }
     }
 
     /// Busca o resultado do render até a página publicá-lo.
