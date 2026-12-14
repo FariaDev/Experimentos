@@ -151,6 +151,42 @@ test('ggbShot sem a dependência da vista usa o canvas direto', async () => {
   restaurar();
 });
 
+test('fechar após o flush persiste os bounds mesmo sem save do renderer', () => {
+  const lib = LER('src-tauri/src/lib.rs');
+  const fechar = lib.slice(lib.indexOf('fn casca_fechar_janela('), lib.indexOf('fn info_pdf('));
+  const persistir = fechar.match(/if let Some\(limites\) = limites_atuais_da_janela\(&app\)[\s\S]*?geometria::gravar_bounds_no_estado\(&dir_casca\(\), limites\)/);
+  assert.ok(persistir, 'o fechamento lê e grava os bounds atuais sem depender do save da UI');
+  assert.ok(persistir.index < fechar.indexOf('if SAINDO_PELO_MENU.load'), 'vale também ao sair pelo menu');
+});
+
+test('a geometria persistida usa posição externa e tamanho interno, como a restauração', () => {
+  const lib = LER('src-tauri/src/lib.rs');
+  const leitura = lib.match(/fn limites_logicos_da_janela\([^\n]+\n([\s\S]*?)\n\}/)?.[1];
+  assert.match(leitura ?? '', /janela\.outer_position\(\)/);
+  assert.match(leitura ?? '', /janela\.inner_size\(\)/);
+  assert.doesNotMatch(leitura, /janela\.outer_size\(\)/);
+  assert.ok(lib.includes('limites_logicos_da_janela(&janela)'));
+  assert.ok(lib.includes('let Some(atuais) = limites_logicos_da_janela(janela)'));
+});
+
+test('estados transitórios não substituem os últimos bounds normais', () => {
+  const lib = LER('src-tauri/src/lib.rs');
+  const guarda = lib.match(/fn janela_em_estado_transitorio\([^\n]+\n([\s\S]*?)\n\}/)?.[1] ?? '';
+  for (const estado of ['minimized', 'maximized', 'fullscreen']) {
+    assert.ok(guarda.includes(`janela.is_${estado}()`), estado);
+  }
+  const atual = lib.slice(lib.indexOf('fn limites_atuais_da_janela('), lib.indexOf('fn limites_logicos_da_janela('));
+  assert.match(atual, /if janela_em_estado_transitorio\(&janela\) \{\s*return [^;]+;/);
+  assert.match(lib, /if !casca_real_ligada\(\) \|\| janela_em_estado_transitorio\(janela\)/);
+  assert.match(lib, /limites_atuais_da_janela\(&app\)\.or_else\(\|\| geometria::bounds_do_estado\(&anterior\)\)/);
+});
+
+test('fechar em estado transitório restaura os últimos bounds do espelho normal', () => {
+  const lib = LER('src-tauri/src/lib.rs');
+  const atual = lib.slice(lib.indexOf('fn limites_atuais_da_janela('), lib.indexOf('fn limites_logicos_da_janela('));
+  assert.match(atual, /if janela_em_estado_transitorio\(&janela\) \{\s*return geometria::ler_guardados\(&dir_casca\(\)\);/);
+});
+
 test('contratos da fatia: estado, comando registrado e recorte da própria janela', () => {
   const geometria = LER('src-tauri/src/geometria.rs');
   assert.ok(geometria.includes('pub fn ler_guardados_do_estado'), 'bounds lidos do estado.json');
