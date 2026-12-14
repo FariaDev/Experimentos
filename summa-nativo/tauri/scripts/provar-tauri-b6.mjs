@@ -5,7 +5,7 @@
    Uso: node scripts/provar-tauri-b6.mjs <cenario> [args...]
    Cenários: virgem | virgem-completa | config | dialogo | cofre   */
 import {spawn, execFile} from 'node:child_process';
-import {mkdirSync, existsSync, copyFileSync, writeFileSync} from 'node:fs';
+import {cpSync, mkdirSync, readFileSync, existsSync, copyFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
@@ -88,6 +88,11 @@ async function subir(extras) {
   // ARGV_LANGUAGES: locale do SO forçado por processo (-AppleLanguages,
   // precedente R5MENU) — chave de controle do harness, não vai ao env.
   const {ARGV_LANGUAGES, ...envExtras} = extras;
+  /* Sonda de prova opt-in do harness (ex.: estrutura da varredura):
+     repassa a env do chamador sem tocar os cenários existentes. */
+  if (process.env.SUMMA_NATIVO_LADO_PROVA) {
+    envExtras.SUMMA_NATIVO_LADO_PROVA = process.env.SUMMA_NATIVO_LADO_PROVA;
+  }
   const argv = ARGV_LANGUAGES ? ['-AppleLanguages', `(${ARGV_LANGUAGES})`] : [];
   const filho = spawn(BINARIO, argv, {
     env: ambienteIsolado(iso, {SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: dir, ...envExtras}),
@@ -177,6 +182,23 @@ if (cenario === 'virgem') {
   const tema = process.argv[3] === 'escuro' ? 'escuro' : 'claro';
   // O cenário pressupõe o setup completo: semeia a config sintética na
   // iso (antes: reaproveitava a pasta fixa completada pelo virgem-completa).
+  // Varredura estrutural: B6_SEED_ORIGEM copia o runtime semeado da fiel
+  // (mesma semente dos dois lados) em vez da semente mínima do cenário.
+  if (process.env.B6_SEED_ORIGEM) {
+    cpSync(process.env.B6_SEED_ORIGEM, DIR_VIRGEM, {recursive: true});
+    /* A fiel guarda tema/idioma no desk.json; a casca lê o estado.json.
+       Sem o espelho, o porte nasce sem idioma salvo e sai em inglês
+       mesmo com a semente da fiel (medido na varredura, 14/12). */
+    const deskSeed = path.join(DIR_VIRGEM, 'desk.json');
+    if (existsSync(deskSeed)) {
+      const desk = JSON.parse(readFileSync(deskSeed, 'utf8'));
+      writeFileSync(path.join(DIR_VIRGEM, 'estado.json'), `${JSON.stringify({
+        ...desk,
+        theme: typeof desk.theme === 'string' ? desk.theme : (tema === 'escuro' ? 'dark' : 'light'),
+        uiLanguage: typeof desk.uiLanguage === 'string' ? desk.uiLanguage : 'pt-BR',
+      })}\n`);
+    }
+  } else {
   mkdirSync(path.join(DIR_VIRGEM, 'curso-b6'), {recursive: true});
   writeFileSync(path.join(DIR_VIRGEM, 'config.json'), `${JSON.stringify({
     vaultPath: '', runtimePath: DIR_VIRGEM, piPath: '', claudePath: '', xournalPath: '', opencodePath: '',
@@ -185,14 +207,35 @@ if (cenario === 'virgem') {
   })}\n`);
   writeFileSync(path.join(DIR_VIRGEM, 'estado.json'), `${JSON.stringify({
     theme: tema === 'escuro' ? 'dark' : 'light', chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3',
+    /* Locale travado (paridade de captura): sem uiLanguage, o WKWebView
+       segue o LANG do processo (C.UTF-8 do shell de prova -> en-US) e a
+       casca sai em inglês, enquanto o Electron segue as AppleLanguages
+       do macOS -> pt-BR. A semente manda na resolução (como na F4). */
+    uiLanguage: 'pt-BR',
   })}\n`);
+  }
   conferirSementeSintetica(DIR_VIRGEM, MARCADOR_B6);
   console.log(`runtime isolado: ${DIR_VIRGEM}`);
-  const {filho} = await subir({SUMMA_NATIVO_TEMA: tema});
+  const {filho} = await subir({
+    SUMMA_NATIVO_TEMA: tema, ARGV_LANGUAGES: 'pt-BR', LANG: 'pt_BR.UTF-8', LC_ALL: 'pt_BR.UTF-8',
+  });
   try {
     await fotografar(filho.pid, path.join(SAIDA, `tauri-main-${tema}.png`));
     await gestos(filho.pid, 'cmd', '43', 'wait', '1800');
     await fotografar(filho.pid, path.join(SAIDA, `tauri-config-${tema}.png`));
+    /* Sonda estrutura: o despejo sai depois da foto (quieto de DOM);
+       esperar o fim no desk.log antes de derrubar, senão o SIGKILL
+       corta a sonda no meio. */
+    if (process.env.SUMMA_NATIVO_LADO_PROVA === 'estrutura') {
+      const caminhoLog = path.join(DIR_VIRGEM, 'desk.log');
+      const fimLog = Date.now() + 45000;
+      let wrote = false;
+      while (Date.now() < fimLog && !wrote) {
+        try { wrote = /desk\.estrutura \\"fim\\"/.test(readFileSync(caminhoLog, 'utf8')); } catch { /* log ainda não existe */ }
+        if (!wrote) await esperar(500);
+      }
+      console.log(`sonda estrutura no desk.log: ${wrote ? 'fim' : 'NAO concluída em 45 s'}`);
+    }
   } finally { await derrubar(filho); }
 } else {
   throw new Error(`cenário desconhecido: ${cenario}`);

@@ -1,0 +1,169 @@
+// @ts-check
+/* Comparação estrutural da varredura de paridade: extrai a fonte do
+   despejo (`despejarEstrutura`, entre marcadores no shim-boot — a mesma
+   função roda no porte pela sonda `estrutura` e na fiel via CDP),
+   normaliza o que é base/relógio da captura e compara os dois despejos
+   registro a registro: texto, atributos, presença e estilos exatos;
+   caixa com tolerância de 1 px; métrica de fonte só como aviso quando
+   texto e caixa do pai são iguais. Sem lançamento de app aqui — quem
+   sobe cada lado é o script de captura da tela (fiel via CDP, porte
+   pela sonda), e este módulo só lê os despejos. */
+
+const INICIO = '/* INICIO-ESTRUTURAL */';
+const FIM = '/* FIM-ESTRUTURAL */';
+
+/**
+ * Extrai a fonte autônoma do despejo de entre os marcadores do shim.
+ * @param {string} fonteShim texto integral de casca-real/shim-boot.mjs
+ * @returns {string} fonte da função, pronta para avaliar na fiel via CDP
+ */
+export function extrairFonteDespejo(fonteShim) {
+  const inicio = fonteShim.indexOf(INICIO);
+  const fim = fonteShim.indexOf(FIM);
+  if (inicio < 0 || fim <= inicio) {
+    throw new Error(
+      `marcadores do despejo estrutural ausentes ou fora de ordem no shim (recebido: inicio=${inicio}, fim=${fim}; esperado: ${INICIO} antes de ${FIM})`,
+    );
+  }
+  return fonteShim.slice(inicio + INICIO.length, fim).trim();
+}
+
+/**
+ * Relógio e durações ao vivo não são paridade: viram um token só.
+ * @param {string} texto @returns {string}
+ */
+function apagarRelogio(texto) {
+  return texto
+    .replace(/\b\d{1,2}\s*h\s*\d{0,2}\s*min\b/g, '<DURACAO>')
+    .replace(/\b\d{1,2}:\d{2}(:\d{2})?\b/g, '<HORA>');
+}
+
+/**
+ * @param {string} texto @returns {string}
+ */
+function normalizarTexto(texto) {
+  return apagarRelogio(texto.replace(/\s+/g, ' ').trim());
+}
+
+/**
+ * Normaliza um despejo para comparação: caminhos das bases isoladas
+ * (diferentes por desenho entre os lados) viram `<BASE>`, relógio sai,
+ * família de fonte perde aspas e caixa.
+ * @param {Array<object>} linhas @param {string[]} bases raízes a apagar
+ * @returns {Array<Record<string, unknown>>}
+ */
+export function normalizarColecao(linhas, bases) {
+  const apagarBases = (/** @type {string} */ valor) => {
+    let saida = valor;
+    for (const base of bases) if (base) saida = saida.split(base).join('<BASE>');
+    return saida;
+  };
+  return linhas.map((linha) => {
+    const registro = /** @type {Record<string, unknown>} */ (linha);
+    /** @type {Record<string, string>} */
+    const attrs = {};
+    for (const [nome, valor] of Object.entries(/** @type {Record<string, string>} */ (registro.attrs || {}))) {
+      attrs[nome] = apagarBases(String(valor));
+    }
+    /** @type {Record<string, string>} */
+    const estilo = {};
+    for (const [nome, valor] of Object.entries(/** @type {Record<string, string>} */ (registro.estilo || {}))) {
+      estilo[nome] = nome === 'font-family'
+        ? String(valor).replace(/["']/g, '').replace(/\s+/g, ' ').trim().toLowerCase()
+        : String(valor);
+    }
+    return {
+      caminho: String(registro.caminho || ''),
+      tag: String(registro.tag || ''),
+      texto: normalizarTexto(apagarBases(String(registro.texto || ''))),
+      attrs,
+      rect: /** @type {number[]} */ (registro.rect || []).map((n) => Math.round(Number(n))),
+      estilo,
+    };
+  });
+}
+
+/**
+ * @param {number[]} a @param {number[]} b @param {number} tolerancia
+ * @returns {boolean}
+ */
+function caixaIgual(a, b, tolerancia) {
+  return a.length === b.length && a.every((valor, i) => Math.abs(valor - b[i]) <= tolerancia);
+}
+
+/**
+ * Recorta um despejo à subárvore de um caminho (ex.: o diálogo da
+ * tela): o fundo pode divergir por mecânica de semente fora do escopo
+ * do par, e o recorte deixa isso explícito em vez de escondido.
+ * @param {Array<Record<string, unknown>>} linhas @param {string} prefixo
+ * @returns {Array<Record<string, unknown>>}
+ */
+export function filtrarEscopo(linhas, prefixo) {
+  if (!prefixo) return linhas;
+  return linhas.filter((linha) => {
+    const caminho = String(linha.caminho || '');
+    return caminho === prefixo || caminho.startsWith(`${prefixo}>`);
+  });
+}
+
+/**
+ * Compara dois despejos já normalizados, por caminho DOM.
+ * @param {Array<Record<string, unknown>>} fiel
+ * @param {Array<Record<string, unknown>>} porte
+ * @param {{toleranciaPx?: number}} [opcoes]
+ * @returns {{falhas: string[], avisos: string[]}}
+ */
+export function compararEstruturas(fiel, porte, opcoes = {}) {
+  const tolerancia = opcoes.toleranciaPx ?? 1;
+  const porCaminho = (/** @type {Array<Record<string, unknown>>} */ colecao) =>
+    new Map(colecao.map((linha) => [String(linha.caminho), linha]));
+  const mapaFiel = porCaminho(fiel);
+  const mapaPorte = porCaminho(porte);
+  /** @type {string[]} */
+  const falhas = [];
+  /** @type {string[]} */
+  const avisos = [];
+  for (const [caminho, registroFiel] of mapaFiel) {
+    const registroPorte = mapaPorte.get(caminho);
+    if (!registroPorte) {
+      falhas.push(`FALTA-NO-PORTE ${caminho} <${registroFiel.tag}> "${String(registroFiel.texto || '').slice(0, 60)}"`);
+      continue;
+    }
+    if (registroFiel.texto !== registroPorte.texto) {
+      falhas.push(`TEXTO ${caminho}: fiel="${String(registroFiel.texto).slice(0, 80)}" porte="${String(registroPorte.texto).slice(0, 80)}"`);
+    }
+    const attrsFiel = /** @type {Record<string, string>} */ (registroFiel.attrs);
+    const attrsPorte = /** @type {Record<string, string>} */ (registroPorte.attrs);
+    for (const nome of new Set([...Object.keys(attrsFiel), ...Object.keys(attrsPorte)])) {
+      if (attrsFiel[nome] !== attrsPorte[nome]) {
+        falhas.push(`ATTR ${caminho} ${nome}: fiel=${JSON.stringify(attrsFiel[nome] ?? null)} porte=${JSON.stringify(attrsPorte[nome] ?? null)}`);
+      }
+    }
+    if (!caixaIgual(/** @type {number[]} */ (registroFiel.rect), /** @type {number[]} */ (registroPorte.rect), tolerancia)) {
+      falhas.push(`CAIXA ${caminho}: fiel=${JSON.stringify(registroFiel.rect)} porte=${JSON.stringify(registroPorte.rect)}`);
+    }
+    const pai = caminho.slice(0, caminho.lastIndexOf('>'));
+    const paiFiel = mapaFiel.get(pai);
+    const paiPorte = mapaPorte.get(pai);
+    const paiIgual = paiFiel && paiPorte
+      && caixaIgual(/** @type {number[]} */ (paiFiel.rect), /** @type {number[]} */ (paiPorte.rect), tolerancia);
+    const estiloFiel = /** @type {Record<string, string>} */ (registroFiel.estilo);
+    const estiloPorte = /** @type {Record<string, string>} */ (registroPorte.estilo);
+    for (const nome of new Set([...Object.keys(estiloFiel), ...Object.keys(estiloPorte)])) {
+      if (estiloFiel[nome] === estiloPorte[nome]) continue;
+      const metricaDeFonte = nome === 'font-size' || nome === 'font-family';
+      if (metricaDeFonte && registroFiel.texto === registroPorte.texto && paiIgual) {
+        avisos.push(`METRICA ${caminho} ${nome}: fiel=${estiloFiel[nome]} porte=${estiloPorte[nome]} (texto e caixa do pai iguais)`);
+      } else {
+        falhas.push(`ESTILO ${caminho} ${nome}: fiel=${estiloFiel[nome]} porte=${estiloPorte[nome]}`);
+      }
+    }
+  }
+  for (const caminho of mapaPorte.keys()) {
+    if (!mapaFiel.has(caminho)) {
+      const registro = mapaPorte.get(caminho);
+      falhas.push(`SOBRA-NO-PORTE ${caminho} <${registro.tag}> "${String(registro.texto || '').slice(0, 60)}"`);
+    }
+  }
+  return {falhas, avisos};
+}

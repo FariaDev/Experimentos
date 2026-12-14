@@ -1,0 +1,11 @@
+fiel: /Volumes/Hd 1tb/summa-slices/b6-base-varredura/estrutural-config-claro-fiel.json (locale pt-BR, 404 linhas)
+porte: /Volumes/Hd 1tb/summa-slices/b6-base-varredura/estrutural-config-claro-porte.json (locale pt-BR, 183 linhas)
+falhas: 7
+CAIXA body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(1): fiel=[379,24,720,144] porte=[379,24,720,142]
+CAIXA body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2): fiel=[379,88,720,30] porte=[379,86,720,30]
+CAIXA body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1): fiel=[379,88,170,30] porte=[379,86,170,30]
+CAIXA body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(2): fiel=[555,88,416,30] porte=[555,86,416,30]
+CAIXA body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>button:nth-of-type(1): fiel=[977,88,88,30] porte=[977,86,88,30]
+CAIXA body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>button:nth-of-type(2): fiel=[1071,89,28,28] porte=[1071,87,28,28]
+CAIXA body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(1)>button:nth-of-type(1): fiel=[369,126,143,30] porte=[369,124,143,30]
+avisos de métrica: 0

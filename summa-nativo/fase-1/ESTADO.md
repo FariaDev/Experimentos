@@ -4447,3 +4447,60 @@ apenas pela prova com o instalador Windows (NSIS/MSI) (dono: Lucas).
   livro difere (caixas iguais).
 
 MARCO galeria v1 (14/12): `summa-nativo/fase-1/galeria-paridade/` no remoto (`6346624`): 14 pares fiel/porte/diff ≤1400 px + `indice.md` (AE e veredito lido dos diffs). Suíte local: npm 701/701, fidelidade 673, check 290, parity/proof/tear verdes, cargo 277/1 ignored. CI run `49203346534` ×3 verde no head, `ALL PROOFS CHECK` 1×/job. Diferenças de layout: mesa, editor, tutor claro; tutor escuro = par inválido (estados diferentes, recapturar). Só antialias: curso, estatísticas, configurações. Leitor: só a capa difere (caixas iguais).
+
+## Retomada (14/12 ~03:21)
+
+- Runs 97, 98 e 99 caíram por 503 do Muse, sem progresso além
+  do já gravado na worktree `varredura2` (sonda `estrutura` com
+  canal nas guardadas, diff estrutural com testes, locale do
+  cenário config do b6 travado, despejos da fiel claro/escuro
+  com locale en-US ainda não travado).
+- Ponto de retomada (mensagem do Duet das 02:05): locale
+  travado em pt-BR nos dois lados com o script de despejo
+  saindo com erro se locale ≠ pt-BR; depois recaptura dos
+  pares apontados; depois galeria nova com o índice refeito
+  pelo diff estrutural. Sem veredito de par até isso fechar.
+
+## Prova de locale do produto via LaunchServices (14/12 ~04:00)
+
+Abertura pelo `open` (LaunchServices), user-data temporário em
+/tmp, semente sem `uiLanguage` nos dois casos, despejo DOM pela
+sonda `estrutura`:
+
+- Caso A (LANG=C.UTF-8 do launchd, AppleLanguages en-BR > pt-BR):
+  porte `navigator.language=en-GB`, UI em inglês ("Skip to the
+  tutor", "Notebook"). Fiel medida por CDP nas mesmas condições:
+  navigator en-US, languages [en-US, en-BR, pt-BR] →
+  `app.getLocale()` en → virgem em inglês nos dois. Paridade ok.
+- Caso B (LANG=C.UTF-8 herdado + AppleLanguages pt-BR > en):
+  ANTES da correção: navigator pt-BR mas UI INGLESA — bug do
+  porte (o payload não expunha `systemLocale` e o Rust lia o
+  `NSLocale.currentLocale`/AppleLocale em vez das línguas
+  preferidas que o `app.getLocale()` da fiel lê). DEPOIS:
+  `primeiro_locale_preferido` (NSLocale.preferredLanguages) +
+  `ConfigCasca.systemLocale` + `desk.systemLocale()` no shim →
+  UI em pt-BR ("Pular para o tutor", "Caderno"). AppleLanguages
+  restaurado para (en-BR, pt-BR) após o caso B.
+- Correção é do produto (vale para o Lucas no Mac dele): vale o
+  idioma salvo quando existe; sem ele, as línguas preferidas do
+  SO decidem nos dois motores.
+
+## Varredura — diffs estruturais e inválidos (14/12)
+
+- Configurações (diálogo, escopo travado, pt-BR dos dois lados):
+  textos/atributos/cores iguais; restam 7 CAIXA de 2 px na seção
+  Matérias nos dois temas (linhas 2 px acima na fiel) e a cor do
+  placeholder, CORRIGIDA no shim (rgb(117,117,117) padrão;
+  regras fiéis `var(--faint)` mais específicas preservadas).
+  [~] CAIXA 2 px Matérias — dono: thread (fatia de correção).
+- Pares invalidados pela revisão das 02:05 (estado diferente,
+  recaptura travada na continuação): curso-escuro (Notas,
+  Sessão, Plano, tutor), mesa-claro (contagens, Próximos,
+  Sessão, tutor), editor-claro (fundo: leitor × estante),
+  estatisticas-claro (relógio 3h31×3h30, tooltip Fechar, marker
+  Contando agora quadrado×redondo a confirmar por crop).
+- [~] Editor: campo número "p." com setas de spinner no porte
+  (WebKit) e nenhuma na fiel — dono: thread.
+- [~] Cromo nativo (barra de título): fiel escura em temas
+  claros × porte clara — foco/tema nativo no momento da captura;
+  travar na recaptura e comparar na lista à parte.

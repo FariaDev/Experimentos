@@ -19,7 +19,7 @@ const shim = fs.readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.
 test('followpar: lado_prova_de aceita fimpar/histpar/notaguard/notapar antes do openimagepar', () => {
   assert.match(
     janelaRs,
-    /\| "fimpar" \| "histpar" \| "notaguard" \| "notapar" \| "openimagepar"( \| "attachpar")?( \| "attachparimg")?( \| "backuppar")?( \| "minipend")?( \| "quadropend")?( \| "phonepop")?\)/,
+    /\| "fimpar" \| "histpar" \| "notaguard" \| "notapar" \| "openimagepar"( \| "attachpar")?( \| "attachparimg")?( \| "backuppar")?( \| "minipend")?( \| "quadropend")?( \| "phonepop")?( \| "estrutura")?\)/,
     'os quatro modos entram na allowlist fechada do Rust',
   );
 });

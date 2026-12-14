@@ -6,11 +6,12 @@
    disparar ⌘, (o atalho real do renderer) e fotografar a janela.
    Uso: node scripts/capturar-153-b6.mjs <claro|escuro> <pt|en> <destino.png> [textoDaSecao] */
 import {spawn, execFile} from 'node:child_process';
-import {mkdirSync, writeFileSync, existsSync, copyFileSync} from 'node:fs';
+import {mkdirSync, readFileSync, writeFileSync, existsSync, copyFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {extrairFonteDespejo} from './estrutural.mjs';
 
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
 const idioma = process.argv[3] === 'en' ? 'en' : 'pt';
@@ -155,8 +156,12 @@ function capturarJanela(pid, destinoPng) {
 semearRuntime();
 const ambiente = ambienteIsolado(iso, {
   LEARNING_DESK_RUNTIME: RUNTIME,
+  /* Estado travado da varredura: com LANG do shell (C.UTF-8) o
+     navigator da fiel sai en-US; o par só vale com locale pt-BR. */
+  ...(idioma === 'pt' ? {LANG: 'pt_BR.UTF-8', LC_ALL: 'pt_BR.UTF-8'} : {}),
 });
-const filho = spawn(BINARIO, [REF_DESK, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0'], {cwd: REF_DESK, env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+const filho = spawn(BINARIO, [REF_DESK, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0',
+  ...(idioma === 'pt' ? ['--lang=pt-BR'] : [])], {cwd: REF_DESK, env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 let saidaDevtools = '';
 filho.stderr.on('data', (pedaco) => { saidaDevtools += String(pedaco); });
 
@@ -243,6 +248,25 @@ try {
     })()`);
     console.log(`seção "${secaoTexto}" clicada: ${clicou}`);
     await new Promise((r) => setTimeout(r, 1200));
+  }
+
+  /* Despejo estrutural opt-in (varredura): mesma fonte do porte, via
+     CDP; com idioma pt a asserção de locale falha o par se não for pt. */
+  if (process.env.ESTRUTURA_SAIDA) {
+    const fonteShim = readFileSync(path.join(RAIZ_SCRIPTS, '..', 'casca-real', 'shim-boot.mjs'), 'utf8');
+    const despejo = await cdp.avaliar(`(${extrairFonteDespejo(fonteShim)})()`);
+    /* Trava de estado: locale ≠ pt-BR reprova o par (exit ≠ 0), mesmo
+       com a UI em português pela semente — sem locale travado não há
+       veredito (revisão das 02:05). */
+    if (idioma === 'pt' && !String(despejo?.locale || '').startsWith('pt')) {
+      throw new Error(`locale da fiel ≠ pt-BR (recebido: ${JSON.stringify(despejo?.locale)}; esperado: pt*; despejo recusado)`);
+    }
+    const textos = (despejo?.linhas || []).map((/** @type {{texto?: string}} */ l) => l.texto || '').join('\n');
+    if (idioma === 'pt' && !textos.includes('Configurações')) {
+      throw new Error(`UI da fiel não está em pt-BR (locale do motor: ${JSON.stringify(despejo?.locale)}; esperado: texto "Configurações" no despejo)`);
+    }
+    writeFileSync(process.env.ESTRUTURA_SAIDA, `${JSON.stringify(despejo, null, 2)}\n`);
+    console.log(`estrutura salva: ${process.env.ESTRUTURA_SAIDA} (${despejo?.linhas?.length} linhas, locale ${despejo?.locale})`);
   }
 
   if (!filho.pid) throw new Error('processo do Electron sem pid');

@@ -233,10 +233,20 @@ pub(crate) fn resolver_idioma_ui(salvo: Option<&str>, locale_sistema: &str) -> &
     }
 }
 
+/// A primeira língua preferida não vazia do SO (o `app.getLocale()` fiel
+/// lê a lista de preferidas, não o locale único): sem ela, o fallback.
+fn primeiro_locale_preferido(preferidas: &[String], fallback: &str) -> String {
+    preferidas
+        .iter()
+        .find(|v| !v.trim().is_empty())
+        .cloned()
+        .unwrap_or_else(|| fallback.to_string())
+}
+
 /// O locale do sistema do processo (o `systemLocale` fiel:
-/// `LEARNING_DESK_LOCALE` manda, senão o locale do SO). No macOS sai do
-/// `NSLocale` do Foundation (sem subprocesso); nas outras plataformas, do
-/// ambiente de locale da sessão.
+/// `LEARNING_DESK_LOCALE` manda, senão o locale do SO). No macOS sai da
+/// primeira língua preferida do Foundation (sem subprocesso); nas outras
+/// plataformas, do ambiente de locale da sessão.
 fn locale_sistema_do_processo() -> String {
     if let Ok(valor) = std::env::var("LEARNING_DESK_LOCALE") {
         if !valor.trim().is_empty() {
@@ -246,9 +256,14 @@ fn locale_sistema_do_processo() -> String {
     #[cfg(target_os = "macos")]
     {
         use objc2_foundation::NSLocale;
+        let preferidas: Vec<String> = NSLocale::preferredLanguages()
+            .iter()
+            .map(|idioma| idioma.to_string())
+            .collect();
         let identificador = NSLocale::currentLocale().localeIdentifier().to_string();
-        if !identificador.trim().is_empty() {
-            return identificador;
+        let escolhido = primeiro_locale_preferido(&preferidas, &identificador);
+        if !escolhido.trim().is_empty() {
+            return escolhido;
         }
     }
     for nome in ["LC_ALL", "LC_MESSAGES", "LANG"] {
@@ -278,6 +293,9 @@ pub(crate) fn idioma_resolvido_do_processo() -> &'static str {
 pub struct ConfigCasca {
     pub dir: String,
     pub estado_json: Option<String>,
+    /// O `systemLocale` do processo para a casca (a mesma resolução do
+    /// `app.getLocale()` fiel; varredura de locale, 14/12).
+    pub system_locale: String,
     pub pdf: Option<String>,
     pub medir: bool,
     /// B.3: tutor fake só com `SUMMA_NATIVO_TUTOR_FAKE=1`; binário anunciado
@@ -320,6 +338,7 @@ fn casca_config() -> ConfigCasca {
     ConfigCasca {
         dir,
         estado_json,
+        system_locale: locale_sistema_do_processo(),
         pdf: pdf_da_casca(),
         medir: std::env::var("SUMMA_NATIVO_MEDIR").as_deref() == Ok("1"),
         tutor_fake: tutor::tutor_fake_ligado(),
@@ -1687,7 +1706,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod test_idioma_e_saida {
-    use super::{resolver_idioma_ui, saida_precisa_de_flush};
+    use super::{primeiro_locale_preferido, resolver_idioma_ui, saida_precisa_de_flush};
 
     #[test]
     fn idioma_resolve_salvo_manda_e_virgem_segue_o_sistema() {
@@ -1700,6 +1719,17 @@ mod test_idioma_e_saida {
         assert_eq!(resolver_idioma_ui(None, "fr-FR"), "en");
         assert_eq!(resolver_idioma_ui(Some("fr"), "pt-BR"), "pt-BR");
         assert_eq!(resolver_idioma_ui(None, ""), "en");
+    }
+
+    #[test]
+    fn locale_preferido_e_a_primeira_lingua_da_lista() {
+        /* Caso B da varredura (14/12): AppleLanguages pt-BR primeiro
+           com LANG=C — o sistema resolve pt-BR (o `app.getLocale()`). */
+        assert_eq!(primeiro_locale_preferido(&["pt-BR".to_string(), "en".to_string()], "en_US"), "pt-BR");
+        assert_eq!(primeiro_locale_preferido(&["en-BR".to_string(), "pt-BR".to_string()], "en_US"), "en-BR");
+        assert_eq!(primeiro_locale_preferido(&[], "en_US"), "en_US");
+        assert_eq!(primeiro_locale_preferido(&["  ".to_string()], "pt_BR"), "pt_BR");
+        assert_eq!(resolver_idioma_ui(None, &primeiro_locale_preferido(&["pt-BR".to_string()], "en_US")), "pt-BR");
     }
 
     #[test]
@@ -1990,6 +2020,7 @@ mod test_costuras_inertes {
             "minipend",
             "quadropend",
             "phonepop",
+            "estrutura",
         ] {
             assert_eq!(lado_prova_de(Some(modo.to_string())), modo);
         }

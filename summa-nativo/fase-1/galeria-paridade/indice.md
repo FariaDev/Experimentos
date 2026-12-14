@@ -1,36 +1,59 @@
-# Galeria de paridade — varredura de tela inteira (primeiros 14 pares)
+# Galeria de paridade — varredura de tela inteira (14 pares, índice refeito)
 
-Pares fiel (1.5.3) × porte (Tauri) com a mesma semente sintética,
-reduzidos para 1400×891 (o de lado pode ter esticada <1% para a
-tela comum do diff). `*-diff.png` = diferença absoluta ×4.
-Métrica AE = pixels diferentes no tamanho da galeria
-(1.247.400 px). Gerada por
-`summa-nativo/tauri/scripts/gerar-galeria-paridade.sh`
-(requer ImageMagick). Vereditos lidos dos diffs em 14/12.
+Método (obrigatório desde 14/12): nenhum veredito sai da métrica
+AE. Cada par passa pela comparação estrutural (despejo DOM dos dois
+lados: texto, atributos, presença, estilos computados, caixa com
+tolerância de 1 px), com o estado travado antes da captura
+(mesma semente, locale pt-BR forçado nos dois lados — o despejo
+recusa locale ≠ pt-BR com exit ≠ 0 — mesmo tamanho, tema, rota e
+modo do tutor; relógio só entra como segunda camada de pixel).
+"Só antialias" exige lista de diferenças visíveis vazia. Par com
+estado diferente é INVÁLIDO e é recapturado antes de qualquer
+veredito. Arquivos por par: `<tela>-<tema>-{fiel,porte,diff}.png`
+(difusão ×4, 1400×891); onde há, `<tela>-<tema>-estrutural.txt`
+com o relatório do diff estrutural.
 
-| tela | tema | AE % | resultado |
-|---|---|---:|---|
-| mesa (Caderno) | claro | 3,22% | **diferença de layout** — linhas da lista de revisão deslocadas alguns px nos dois lados |
-| mesa (Caderno) | escuro | 1,14% | **diferença de layout** — idem |
-| curso (cartão) | claro | 0,65% | só antialias provado |
-| curso (cartão) | escuro | 2,87% | só antialias provado |
-| leitor (estante) | claro | 0,29% | diferença localizada — capa do livro renderiza diversa (caixas iguais) |
-| leitor (estante) | escuro | 2,88% | diferença localizada — capa do livro (caixas iguais) |
-| editor (anotação) | claro | 5,49% | **diferença de layout** — posição da página/diálogo de anotação diversa entre os lados |
-| editor (anotação) | escuro | 8,57% | **diferença de layout** — idem |
-| estatísticas | claro | 9,65% | só antialias provado (+ valores ao vivo: 3 h 30×31 min, tooltip "Fechar" na fiel; barras e caixas iguais) |
-| estatísticas | escuro | 2,09% | só antialias provado (+ ao vivo, idem) |
-| configurações | claro | 3,02% | só antialias provado (caminhos da pasta de semente diferem por desenho) |
-| configurações | escuro | 0,77% | só antialias provado (idem) |
-| tutor (lateral) | claro | 3,11% | **diferença de layout** — painel lateral em posição/largura diversa; nome da matéria da semente difere nos scripts antigos |
-| tutor (lateral) | escuro | 27,75% | **estados diferentes** — par inválido (fiel com resposta do fake sobre o PDF; porte com lateral vazio): recapturar alinhado |
+| tela | tema | estado |
+|---|---|---|
+| mesa (Caderno) | claro | **INVÁLIDO** — estados diferentes (Caderno 2×1, Revisão 2×1, "1 de 2"×"1 de 1", Próximos, Sessão, tutor automático×desligado). Recaptura travada pendente (grupo mesa). |
+| mesa (Caderno) | escuro | **INVÁLIDO/pendente** — mesmo par-base da recaptura; sem despejo travado ainda. |
+| curso (cartão) | claro | **pendente** — sem despejo travado; recaptura no grupo mesa. |
+| curso (cartão) | escuro | **INVÁLIDO** — Notas 0×2, "Sessão de 11/12, 08:11"×"Sessão", Plano sem "agora"×com "agora", tutor automático×desligado, título sem "— p. 1"×com. |
+| leitor (estante) | claro | **pendente** — estrutural pendente; placeholder do arXiv: cor medida na irmã configurações (fiel rgb(117) × porte rgb(169) antes do override, corrigido no shim) e corte a rever na recaptura; capa a rever. |
+| leitor (estante) | escuro | **pendente** — idem. |
+| editor (anotação) | claro | **INVÁLIDO** — fundos diferentes (fiel no leitor PDF p.1/12; porte na estante). Diferença real: campo "p." com setas de spinner no porte (WebKit), nenhuma na fiel → `[~]` dono thread. |
+| editor (anotação) | escuro | **INVÁLIDO** — posição da página/diálogo diversa no par antigo; recaptura travada pendente. |
+| estatísticas | claro | **INVÁLIDO** — relógio não travado (3 h 31×3 h 30; dom 31×30), tutor automático×"Tutor sem resposta", tooltip "Fechar" só na fiel, "1 min neste bloco"×"menos de 1 min", marcador "Contando agora" quadrado×redondo a confirmar por crop. |
+| estatísticas | escuro | **pendente** — sem despejo travado; recaptura no grupo mesa. |
+| configurações | claro | **estrutural travado (diálogo)**: textos, atributos e cores iguais nos dois lados (pt-BR forçado); restam 7 CAIXA de 2 px na seção Matérias (linhas 2 px acima no porte) → `[~]` dono thread. Fundo fora do escopo (semente de PDF/novidades). Relatório: `configuracoes-claro-estrutural.txt`. |
+| configurações | escuro | **estrutural travado (diálogo)**: idem, 7 CAIXA de 2 px. Relatório: `configuracoes-escuro-estrutural.txt`. |
+| tutor (lateral) | claro | **pendente** — painel lateral em posição/largura diversa no par antigo e nome da matéria da semente divergente nos scripts; sonda de envio corrigida (repetição até ocupar), recaptura alinhada no grupo tutor. |
+| tutor (lateral) | escuro | **INVÁLIDO** — estados diferentes (fiel com resposta do fake sobre o PDF; porte com lateral vazio). |
 
-Arquivos por par: `<tela>-<tema>-fiel.png`, `<tela>-<tema>-porte.png`,
-`<tela>-<tema>-diff.png` nesta pasta. Fontes integrais em
-`summa-nativo/tauri/capturas/` (mesa/editor/configurações
-recapturados em 13–14/12 para esta varredura; demais pares das
-fatias B.7/B.11, mesma semente sintética e mesmo tamanho lógico).
+## Cromo nativo (fora do DOM, lista à parte)
 
-As diferenças de layout viram itens `[~]` com dono no ESTADO e
-são corrigidas uma por fatia, na continuação da varredura
-(inventário completo de telas/estados a partir do código da fiel).
+- Barra de título: nas fotos antigas a fiel aparece escura em
+  temas claros (configurações/estatísticas/mesa/editor) e clara
+  em leitor-claro/curso-escuro; o porte aparece claro. Hipótese:
+  foco da janela × tema nativo no instante da captura
+  (Electron com aparência própria × WKWebView seguindo o
+  sistema). Travar foco/tema na recaptura e comparar aqui;
+  `[~]` dono thread.
+
+## Correções já feitas nesta rodada
+
+- Locale do produto (caso B via LaunchServices): sem idioma
+  salvo e com AppleLanguages pt-BR primeiro, o porte saía em
+  inglês (payload sem `systemLocale` + Rust lendo o
+  AppleLocale); corrigido com as línguas preferidas no Rust e
+  `desk.systemLocale()` no shim — UI em pt-BR confirmada por
+  despejo. Caso A (en-BR primeiro) sai em inglês dos dois lados.
+- Cor padrão do placeholder: override no shim para
+  rgb(117,117,117) (medido na fiel nos dois temas); as regras
+  fiéis `var(--faint)`, mais específicas, não mudam.
+- Sonda do lateral: clique de envio repetido até o turno ocupar
+  (a pergunta ficava digitada sem enviar).
+
+As recapturas travadas dos pares inválidos/pendentes seguem nos
+grupos da varredura completa (mesa/curso, leitor/editor, tutor,
+sistema), cada um com despejo estrutural publicado aqui.

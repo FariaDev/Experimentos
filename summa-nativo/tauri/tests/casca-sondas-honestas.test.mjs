@@ -39,6 +39,18 @@ test('webdriver: semente conferida antes da sessão e marcador exigido antes do 
   assert.doesNotMatch(fonte, /setTimeout\(resolve, 3000\)/, 'o sleep fixo de 3 s sai; a espera é por sondagem');
 });
 
+test('sonda do lateral: clique de envio repetido até o turno ocupar', () => {
+  const fonte = ler('casca-real/shim-boot.mjs');
+  const idxPreenche = fonte.indexOf("preencherCampoSonda(caixa, 'o que é limite?')");
+  const idxEnvio = fonte.indexOf('envio tentativas=');
+  const idxLiquidado = fonte.indexOf("'turno do lateral liquidado'");
+  assert.ok(idxPreenche >= 0 && idxEnvio > idxPreenche, 'o envio é sondado depois de preencher');
+  assert.ok(idxLiquidado > idxEnvio, 'a liquidação só vem depois do envio confirmado');
+  assert.match(fonte, /while \(enviosLateral < 8\)/, 'máximo de 8 cliques, sem laço infinito');
+  assert.match(fonte, /lateral\.tradutorOcupado\(\) \|\| !textoCaixa\(\)\.includes\('o que é limite\?'\)/, 'sai quando ocupa ou a caixa esvazia');
+  assert.doesNotMatch(fonte, /document\.querySelector\('#sidechat-send'\)\?\.click\(\);\n  \/\* Sonda de DOM/, 'o clique único de 300 ms não volta');
+});
+
 test('b6/b7/b6b: runtime sob a iso, nunca na pasta fixa casca-bN-prova/virgem', () => {
   for (const nome of ['provar-tauri-b6', 'provar-tauri-b7', 'provar-tauri-b6b']) {
     const fonte = ler(`scripts/${nome}.mjs`);

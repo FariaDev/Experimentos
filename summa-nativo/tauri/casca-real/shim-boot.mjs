@@ -1315,6 +1315,21 @@ function aplicarEstiloPlaceholderArxiv() {
   registrarReal('livrosPlaceholderArxiv', 'override padding/letter-spacing do campo arXiv aplicado');
 }
 
+/** Cor padrão do placeholder (varredura estrutural, 14/12): onde a
+ *  fiel não tem regra `::placeholder`, o Chromium pinta rgb(117,117,117)
+ *  nos dois temas e o WebKit, rgb(169,169,169) — medido nos despejos
+ *  das configurações e do leitor. A regra genérica do shim perde para
+ *  as regras fiéis mais específicas (`var(--faint)`), que já batem. */
+function aplicarEstiloPlaceholderPadrao() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-placeholder-padrao')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-placeholder-padrao';
+  estilo.textContent = 'input::placeholder,textarea::placeholder{color:rgb(117,117,117);opacity:1}';
+  document.head.appendChild(estilo);
+  registrarReal('placeholderPadrao', 'override da cor padrão do placeholder aplicado');
+}
+
 /* ---- Config/i18n, atalhos e provedores (B.6): fábricas em
    config-metodos.mjs, atalhos-shim.mjs e provedores-shim.mjs. O estado e o
    idioma moram aqui; `dadosIniciais` segue como o caminho legado B.1–B.5
@@ -1497,6 +1512,11 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     await invoke('casca_config_gravar', {configJson: JSON.stringify(config)});
   },
   lerDesk: () => JSON.parse(JSON.stringify(estadoEmMemoria)),
+  /* O `systemLocale` fiel (main.cjs:329): LEARNING_DESK_LOCALE ou o
+     locale do SO resolvido no Rust (`casca_config.systemLocale`);
+     sem ele o renderer caía em inglês mesmo com navigator pt-BR
+     (caso B da varredura, 14/12). */
+  systemLocale: () => configCasca?.systemLocale || localeSistema,
   gravarDesk: async (/** @type {any} */ desk) => {
     /* O `free` vivo é da loja de sessões; o desk gravado aqui não o regride. */
     estadoEmMemoria = {...desk, free: estadoEmMemoria.free};
@@ -3355,6 +3375,7 @@ const deskReal = {
       registrarReal('bootPdfSplit', String(estadoEmMemoria.pdfSplit));
       aplicarGlobalConferirSalvo();
       aplicarEstiloPlaceholderArxiv();
+      aplicarEstiloPlaceholderPadrao();
       const dados = await enriquecerB7(await metodosConfig.construirDadosIniciais());
       /* Achado 5/P1: o `initialData` fiel já nasce com a biblioteca varrida
          da pasta (`courseLibrary` no boot) e o conjunto concedido. Fora
@@ -4455,6 +4476,132 @@ async function esperarTurnoSonda(ocupado) {
   await esperarSonda(() => !ocupado(), 30000);
 }
 
+/* INICIO-ESTRUTURAL */
+/**
+ * Despejo estrutural determinístico da página (varredura de paridade):
+ * um registro por elemento visível, em ordem de documento, com caminho
+ * DOM, texto próprio, atributos de acessibilidade, caixa arredondada e
+ * estilos computados relevantes. Autônoma de propósito: a mesma fonte,
+ * extraída entre os marcadores, roda na fiel via CDP (ver scripts).
+ * @returns {{locale: string, linhas: Array<object>}}
+ */
+function despejarEstrutura() {
+  const propriedades = [
+    'color', 'background-color', 'border-top-color', 'border-top-width',
+    'border-top-style', 'font-family', 'font-size', 'font-weight',
+    'display', 'visibility', 'opacity', 'appearance',
+  ];
+  /**
+   * @param {Element} el @returns {string}
+   */
+  const caminhoDe = (el) => {
+    /** @type {string[]} */
+    const partes = [];
+    let no = el;
+    while (no && no.tagName !== 'BODY' && partes.length < 14) {
+      let indice = 1;
+      let irmao = no.previousElementSibling;
+      while (irmao) {
+        if (irmao.tagName === no.tagName) indice += 1;
+        irmao = irmao.previousElementSibling;
+      }
+      partes.unshift(`${no.tagName.toLowerCase()}:nth-of-type(${indice})`);
+      no = no.parentElement;
+    }
+    return ['body', ...partes].join('>');
+  };
+  /**
+   * @param {Element} el @returns {string}
+   */
+  const textoProprio = (el) => {
+    let texto = '';
+    for (const no of el.childNodes) {
+      if (no.nodeType === 3) texto += no.nodeValue || '';
+    }
+    return texto.replace(/\s+/g, ' ').trim().slice(0, 120);
+  };
+  /** @type {object[]} */
+  const linhas = [];
+  /** @type {Element[]} */
+  const pilha = [document.body];
+  while (pilha.length && linhas.length < 4000) {
+    const el = /** @type {Element} */ (pilha.pop());
+    const computado = getComputedStyle(el);
+    const filhos = [...el.children];
+    for (let i = filhos.length - 1; i >= 0; i--) pilha.push(filhos[i]);
+    if (computado.display === 'none' || computado.visibility === 'hidden' || computado.opacity === '0') continue;
+    const caixa = el.getBoundingClientRect();
+    if (caixa.width <= 0 || caixa.height <= 0) continue;
+    /** @type {Record<string, string>} */
+    const atributos = {};
+    for (const nome of ['role', 'aria-label', 'title', 'placeholder', 'alt']) {
+      const valor = el.getAttribute(nome);
+      if (valor !== null) atributos[nome] = valor;
+    }
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+      atributos.value = el.value.slice(0, 200);
+    }
+    /** @type {Record<string, string>} */
+    const estilo = {};
+    for (const propriedade of propriedades) estilo[propriedade] = computado.getPropertyValue(propriedade);
+    if ('placeholder' in atributos) {
+      estilo['::placeholder-color'] = getComputedStyle(el, '::placeholder').color;
+    }
+    linhas.push({
+      caminho: caminhoDe(el),
+      tag: el.tagName.toLowerCase(),
+      texto: textoProprio(el),
+      attrs: atributos,
+      rect: [caixa.x, caixa.y, caixa.width, caixa.height].map((n) => Math.round(n)),
+      estilo,
+    });
+  }
+  return {locale: navigator.language || '', linhas};
+}
+/* FIM-ESTRUTURAL */
+
+/**
+ * Sonda da varredura: espera a tela dos gestos do harness montar por
+ * inteira (DOM quieto por 2,5 s, mínimo de 10 s de boot — menos que
+ * isso o fundo ainda monta atrás de diálogos) e despeja a estrutura.
+ * @returns {Promise<void>}
+ */
+async function sondarProvaEstrutura() {
+  registrarReal('estrutura', `inicio locale=${navigator.language}`);
+  const inicio = Date.now();
+  let ultimaMutacao = Date.now();
+  const observador = new MutationObserver(() => { ultimaMutacao = Date.now(); });
+  observador.observe(document.body, {childList: true, subtree: true, attributes: true, characterData: true});
+  while (Date.now() - inicio < 90000) {
+    if (Date.now() - inicio >= 10000 && Date.now() - ultimaMutacao >= 2500) break;
+    await new Promise((resolver) => setTimeout(resolver, 250));
+  }
+  observador.disconnect();
+  const despejo = despejarEstrutura();
+  registrarReal('estrutura', `locale=${despejo.locale} linhas=${despejo.linhas.length}`);
+  /* Canal principal: uma gravação só via construções guardadas
+     (arquivo no runtime isolado). O desk.log rotaciona no meio de
+     despejos grandes e perde o começo — os pedaços base64 abaixo são
+     só a reserva quando essa gravação recusa (ex.: teto de tamanho). */
+  try {
+    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(despejo))));
+    await invoke('casca_ggb_guardados_gravar', {
+      chave: 'sonda-estrutura',
+      itens: [{origin: 'student', b64, at: Date.now()}],
+    });
+    registrarReal('estrutura', `gravado b64=${b64.length}`);
+  } catch (erro) {
+    registrarReal('estrutura', `gravar FALHOU ${String(erro).slice(0, 80)}`);
+    despejo.linhas.forEach((linha, indice) => {
+      const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(linha))));
+      for (let pedaco = 0; pedaco * 140 < b64.length; pedaco += 1) {
+        registrarReal('estruturaB64', `${indice}:${pedaco}:${b64.slice(pedaco * 140, pedaco * 140 + 140)}`);
+      }
+    });
+  }
+  registrarReal('estrutura', 'fim');
+}
+
 async function sondarProvaLateral(modo) {
   registrarReal('sondaLado', `modo=${modo}`);
   /* A sonda clica na largada do boot, quando a sessão principal ainda é o
@@ -5396,8 +5543,24 @@ async function sondarProvaLateral(modo) {
   }
   if (!caixa) { registrarChamada('sondaLado', 'caixa do lateral não montou'); return; }
   preencherCampoSonda(caixa, 'o que é limite?');
-  await new Promise((resolver) => setTimeout(resolver, 300));
-  document.querySelector('#sidechat-send')?.click();
+  /* O clique único pode cair antes de o apoio ficar pronto
+     (supportState.ready) e ser ignorado em silêncio — a pergunta fica
+     digitada e o turno nunca ocupa (visto na varredura, 14/12).
+     Repetir o clique até o turno ocupar ou a caixa esvaziar. */
+  const textoCaixa = () => ('value' in caixa
+    ? String(/** @type {HTMLTextAreaElement} */ (caixa).value || '')
+    : String(caixa.textContent || ''));
+  let enviosLateral = 0;
+  while (enviosLateral < 8) {
+    enviosLateral += 1;
+    document.querySelector('#sidechat-send')?.click();
+    const saiu = await esperarSonda(
+      () => lateral.tradutorOcupado() || !textoCaixa().includes('o que é limite?'),
+      1000,
+    );
+    if (saiu) break;
+  }
+  registrarReal('sondaLado', `envio tentativas=${enviosLateral}`);
   /* Sonda de DOM da B.11 fatia 8 ANTES da espera do turno: o chip nasce
      no renderEngine da abertura e não muda com a resposta; medir aqui
      garante a linha mesmo se a espera estourar. */
@@ -5840,6 +6003,7 @@ void (async () => {
     else if (modo === 'attachpar' || modo === 'attachparimg') await sondarProvaAttachPar(modo);
     else if (modo === 'backuppar') await sondarProvaBackupPar();
     else if (modo === 'd2d3') await sondarProvaD2D3();
+    else if (modo === 'estrutura') await sondarProvaEstrutura();
     else if (modo) await sondarProvaLateral(modo);
   } catch { /* sem a costura: nada */ }
 })();
