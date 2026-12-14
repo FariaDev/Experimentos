@@ -337,7 +337,7 @@ impl EstadoMini {
         janela: &tauri::WebviewWindow,
         dir: &str,
     ) -> Result<(), String> {
-        match limites_logicos_mini(janela) {
+        match crate::limites_logicos_da_janela(&janela.as_ref().window()) {
             Some(bounds) => gravar_mini(dir, Some(bounds), None),
             None => Ok(()),
         }
@@ -361,24 +361,6 @@ impl EstadoMini {
             let _ = self.lembrar_bounds(janela, dir);
         }
     }
-}
-
-/// Os limites lógicos (DIP) atuais da janela, `None` sem leitura válida
-/// (o `asBounds(win.getBounds())` fiel: tamanho positivo e tudo finito).
-fn limites_logicos_mini(janela: &tauri::WebviewWindow) -> Option<geometria::Limites> {
-    let posicao = janela.outer_position().ok()?;
-    let tamanho = janela.outer_size().ok()?;
-    let escala = janela.scale_factor().unwrap_or(1.0);
-    if !escala.is_finite() || escala <= 0.0 {
-        return None;
-    }
-    let limites = geometria::Limites {
-        x: posicao.x as f64 / escala,
-        y: posicao.y as f64 / escala,
-        width: tamanho.width as f64 / escala,
-        height: tamanho.height as f64 / escala,
-    };
-    (limites.width > 0.0 && limites.height > 0.0).then_some(limites)
 }
 
 /// O mínimo fora do mini por janela: a config da principal (900×650) e
@@ -462,9 +444,9 @@ fn entrar_no_mini(
             format!("casca_mini_modo: recebido pedido de ligar na janela {rotulo} maximizada; esperado desmaximizar: {e}")
         })?;
     }
-    let Some(bounds) = limites_logicos_mini(alvo) else {
+    let Some(bounds) = crate::limites_logicos_da_janela(&alvo.as_ref().window()) else {
         return Err(format!(
-            "Modo mini: a janela não tem limites válidos (recebido posição/tamanho ilegíveis da janela {rotulo}; esperado outer_position/outer_size legíveis com tamanho positivo)."
+            "Modo mini: a janela não tem limites válidos (recebido posição/tamanho ilegíveis da janela {rotulo}; esperado outer_position/inner_size legíveis com tamanho positivo)."
         ));
     };
     let (areas, primaria) = areas_e_primaria(app);
