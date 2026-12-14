@@ -5913,15 +5913,29 @@ async function iniciarFocoLateralSoltada(doc, janela) {
 
 /** @param {Document} doc @param {Window} janela @param {() => void} pintar */
 function focarAoMontarCompositorLateral(doc, janela, pintar) {
-  const focarSeMontado = () => {
-    if (!doc.querySelector('#sidechat textarea#sidechat-prompt')) return;
-    observador.disconnect();
+  let iniciou = false;
+  let ultimoFoco = doc.activeElement;
+  doc.addEventListener('focusin', () => { ultimoFoco = doc.activeElement; });
+  doc.addEventListener('focusout', (evento) => {
+    if (evento.relatedTarget) ultimoFoco = evento.relatedTarget;
+  });
+  const aposMontagemOuMovimento = (/** @type {MutationRecord[]} */ mudancas) => {
+    const painel = doc.querySelector('#sidechat');
+    const compositor = painel?.querySelector('textarea#sidechat-prompt');
+    if (!compositor) return;
+    if (!iniciou) {
+      iniciou = true;
+      pintar();
+      void iniciarFocoLateralSoltada(doc, janela);
+      return;
+    }
+    const painelMovido = mudancas.some(({removedNodes}) => Array.from(removedNodes).includes(painel));
+    if (!painelMovido || ultimoFoco !== compositor || !doc.hasFocus() || doc.activeElement !== doc.body) return;
     pintar();
-    void iniciarFocoLateralSoltada(doc, janela);
+    if (doc.activeElement === doc.body) focarCompositorLateralSoltado(doc, janela);
   };
-  const observador = new MutationObserver(focarSeMontado);
-  observador.observe(doc.body, {childList: true, subtree: true});
-  focarSeMontado();
+  new MutationObserver(aposMontagemOuMovimento).observe(doc.body, {childList: true, subtree: true});
+  aposMontagemOuMovimento([]);
 }
 
 async function soltarLateralPorte() {

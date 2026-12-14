@@ -288,8 +288,20 @@ nativa atesta o pedido, não a mudança de foco na API AX.
 O título “Chat lateral”, o reacoplamento e a nova soltura
 funcionaram. Apesar da tentativa de foco nativo na webview, o
 foco inicial continuou no `AXWebArea` raiz em 4/4 solturas.
-O foco da lateral no DOM e o primeiro respondente do AppKit
-ainda precisam ser medidos na mesma linha do tempo.
+
+A [sonda macOS de `f063341`](capturas-leitores-de-tela/macos/f063341-sonda/README.md)
+registrou foco no compositor em +657 ms, seguido de duas
+remoções do painel `#sidechat` em +663 ms, já com `BODY` ativo.
+O textarea era o mesmo nó; a janela continuava chave, com a
+WKWebView como primeiro respondente e `document.hasFocus()`
+verdadeiro. No Electron, o campo apareceu ativo nas 50 amostras
+de cada soltura. A sonda não registrou quem fez cada remoção.
+O renderer pode recolocar o painel no apoio (`placeFullSidechat`,
+`attachPanels` e `ensureSlot`); a casca o retira de lá e o move
+de volta para o corpo (`pintarSozinho`). A casca agora devolve o
+foco depois de assentar o painel, só se o mesmo compositor tinha
+foco e a movimentação deixou o corpo ativo. Não refoca outro
+controle nem repete o pedido de foco nativo.
 
 **Próxima prova:** nos dois temas, soltar a lateral pelo
 teclado com VoiceOver e, antes de Tab, usar VO+F4 para confirmar
