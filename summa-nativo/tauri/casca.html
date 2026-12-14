@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0CSSme0aTiyb4JJEOTZDKS6xwmIQ6ARS7bPJ9B4uGEg=' 'wasm-unsafe-eval' 'sha256-0CSSme0aTiyb4JJEOTZDKS6xwmIQ6ARS7bPJ9B4uGEg=' 'sha256-0CSSme0aTiyb4JJEOTZDKS6xwmIQ6ARS7bPJ9B4uGEg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-qICGvxfSN3Vc7aBhN1a8z6ed8UDQl4BVnRWrUCmfFIA=' 'wasm-unsafe-eval' 'sha256-qICGvxfSN3Vc7aBhN1a8z6ed8UDQl4BVnRWrUCmfFIA=' 'sha256-qICGvxfSN3Vc7aBhN1a8z6ed8UDQl4BVnRWrUCmfFIA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -5484,7 +5484,6 @@ function escolherPdfPreferidoMetodos(biblioteca, painel, usados) {
 function criarMetodosConfig(deps) {
   /** @type {'legado' | 'config' | null} */
   let modo = null;
-  let carregada = false;
   /** @type {Record<string, any> | null} */
   let configGuardada = null;
   let vaultExiste = false;
@@ -5522,9 +5521,9 @@ function criarMetodosConfig(deps) {
    *  leitura em vez de reler o disco ou sair com a guardada vazia. */
   let promessaConfigCarregada = null;
 
-  /** Carrega o `config.json` isolado uma vez (o fake dos testes Node devolve
-   *  `undefined` e cai no legado, como as provas B.1–B.5). */
-  function carregarConfig() {
+  /** Carrega o `config.json` isolado e compartilha a leitura entre quem chama. */
+  function carregarConfig(reler = false) {
+    if (reler) promessaConfigCarregada = carregarConfigUmaVez();
     promessaConfigCarregada ??= carregarConfigUmaVez();
     return promessaConfigCarregada;
   }
@@ -5532,8 +5531,6 @@ function criarMetodosConfig(deps) {
   const configSemMaterias = () => configGuardada?.courses.length === 0;
 
   async function carregarConfigUmaVez() {
-    if (carregada) return modo;
-    carregada = true;
     /** @type {any} */
     let lida = null;
     try {
@@ -5545,7 +5542,7 @@ function criarMetodosConfig(deps) {
     const formaValida = !!lida && typeof lida === 'object' && ('config' in lida || 'existe' in lida);
     if (!formaValida) {
       deps.registrarChamada('configModo', `legado (lida=${JSON.stringify(lida)?.slice(0, 120)})`);
-      modo = 'legado';
+      modo ??= 'legado';
       return modo;
     }
     deps.registrarReal('configModo', 'config');
@@ -24752,8 +24749,10 @@ function backupPreguicoso() {
             const salvo = JSON.parse(lido.estadoJson);
             if (salvo && typeof salvo === 'object') {
               estadoEmMemoria = {...estadoSintetico(), ...salvo};
-              if (salvo.courseId === ID_LIVRE && salvo.ggbBase64 === undefined) {
-                livreSessoes.restaurar(salvo.free);
+              const cursoSalvo = salvo.courseId || salvo.activeCourseId;
+              if (cursoSalvo) estadoEmMemoria.courseId = estadoEmMemoria.activeCourseId = cursoSalvo;
+              livreSessoes.restaurar(estadoEmMemoria.free);
+              if (cursoSalvo === ID_LIVRE && salvo.ggbBase64 === undefined) {
                 const ativo = livreSessoes.ativo();
                 const construcao = ativo && salvo.free?.sessions?.[ativo.id]?.ggbBase64;
                 if (typeof construcao === 'string') estadoEmMemoria.ggbBase64 = construcao;
@@ -24763,7 +24762,10 @@ function backupPreguicoso() {
         } catch {
           /* estado em memória fica como estava */
         }
-        return {courses: estadoEmMemoria.courses, state: estadoEmMemoria};
+        await metodosConfig.carregarConfig(true);
+        reiniciarConcessoesLeitor();
+        const dados = entregarBibliotecaDoCurso(await dadosMesaCorrente());
+        return restaurarPendentesDaMesa(dados);
       },
       adotarMaterial: async (resultado) => {
         const curso = resultado.course;

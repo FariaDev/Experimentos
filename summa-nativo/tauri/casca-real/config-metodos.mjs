@@ -63,7 +63,6 @@ export function escolherPdfPreferidoMetodos(biblioteca, painel, usados) {
 export function criarMetodosConfig(deps) {
   /** @type {'legado' | 'config' | null} */
   let modo = null;
-  let carregada = false;
   /** @type {Record<string, any> | null} */
   let configGuardada = null;
   let vaultExiste = false;
@@ -101,9 +100,9 @@ export function criarMetodosConfig(deps) {
    *  leitura em vez de reler o disco ou sair com a guardada vazia. */
   let promessaConfigCarregada = null;
 
-  /** Carrega o `config.json` isolado uma vez (o fake dos testes Node devolve
-   *  `undefined` e cai no legado, como as provas B.1–B.5). */
-  function carregarConfig() {
+  /** Carrega o `config.json` isolado e compartilha a leitura entre quem chama. */
+  function carregarConfig(reler = false) {
+    if (reler) promessaConfigCarregada = carregarConfigUmaVez();
     promessaConfigCarregada ??= carregarConfigUmaVez();
     return promessaConfigCarregada;
   }
@@ -111,8 +110,6 @@ export function criarMetodosConfig(deps) {
   const configSemMaterias = () => configGuardada?.courses.length === 0;
 
   async function carregarConfigUmaVez() {
-    if (carregada) return modo;
-    carregada = true;
     /** @type {any} */
     let lida = null;
     try {
@@ -124,7 +121,7 @@ export function criarMetodosConfig(deps) {
     const formaValida = !!lida && typeof lida === 'object' && ('config' in lida || 'existe' in lida);
     if (!formaValida) {
       deps.registrarChamada('configModo', `legado (lida=${JSON.stringify(lida)?.slice(0, 120)})`);
-      modo = 'legado';
+      modo ??= 'legado';
       return modo;
     }
     deps.registrarReal('configModo', 'config');
