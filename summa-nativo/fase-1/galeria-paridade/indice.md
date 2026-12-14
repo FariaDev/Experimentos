@@ -27,8 +27,8 @@ com o relatório do diff estrutural.
 | estatísticas | escuro | **pendente** — sem despejo travado; recaptura no grupo mesa. |
 | configurações | claro | **estrutural travado (diálogo)**: textos, atributos e cores iguais nos dois lados (pt-BR forçado); restam 7 CAIXA de 2 px na seção Matérias (linhas 2 px acima no porte) → `[~]` dono thread. Fundo fora do escopo (semente de PDF/novidades). Relatório: `configuracoes-claro-estrutural.txt`. |
 | configurações | escuro | **estrutural travado (diálogo)**: idem, 7 CAIXA de 2 px. Relatório: `configuracoes-escuro-estrutural.txt`. |
-| tutor (lateral) | claro | **pendente** — painel lateral em posição/largura diversa no par antigo e nome da matéria da semente divergente nos scripts; sonda de envio corrigida (repetição até ocupar), recaptura alinhada no grupo tutor. |
-| tutor (lateral) | escuro | **INVÁLIDO** — estados diferentes (fiel com resposta do fake sobre o PDF; porte com lateral vazio). |
+| tutor (lateral) | claro | **estrutural travado (painel)**: painel na mesma posição/largura ([401,44,399,687]), textos iguais e chip OpenCode presente dos dois lados; restam 55 falhas — caixas verticais das bolhas (bolha do usuário 8 px mais alta na fiel), placeholder do shim sobre a regra fiel (rgb(100)×rgb(117)) e referência `leitura-teste.pdf p. 1` no rodapé do porte → `[~]` dono thread. Fundo fora do escopo (PDF aberto×nenhum material, selo do Caderno, `Sessão de…`×`Conversa 1`). Relatório: `tutor-claro-estrutural.txt`. |
+| tutor (lateral) | escuro | **estrutural travado (painel)**: idem (55 falhas; placeholder rgb(168)×rgb(117)). Relatório: `tutor-escuro-estrutural.txt`. |
 
 ## Cromo nativo (fora do DOM, lista à parte)
 

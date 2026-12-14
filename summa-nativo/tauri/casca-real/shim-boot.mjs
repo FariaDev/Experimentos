@@ -5542,25 +5542,32 @@ async function sondarProvaLateral(modo) {
       ? document.querySelector('#sidechat-prompt') : null;
   }
   if (!caixa) { registrarChamada('sondaLado', 'caixa do lateral não montou'); return; }
-  preencherCampoSonda(caixa, 'o que é limite?');
   /* O clique único pode cair antes de o apoio ficar pronto
      (supportState.ready) e ser ignorado em silêncio — a pergunta fica
      digitada e o turno nunca ocupa (visto na varredura, 14/12).
-     Repetir o clique até o turno ocupar ou a caixa esvaziar. */
-  const textoCaixa = () => ('value' in caixa
-    ? String(/** @type {HTMLTextAreaElement} */ (caixa).value || '')
-    : String(caixa.textContent || ''));
+     Repetir até o turno ocupar, re-preenchendo a caixa a cada volta:
+     um clique pode esvaziar a caixa e ainda assim não ocupar (a troca
+     de sessão do connect re-escopa o lateral no meio do envio e o
+     turno se perde — medido na varredura G3, 14/12, mensagens=0). */
+  /**
+   * Lê o texto da caixa corrente (o nó pode ser remontado na troca de
+   * sessão; a referência antiga esvaziaria em silêncio).
+   * @param {Element} campo @returns {string}
+   */
+  const textoCaixa = (campo) => ('value' in campo
+    ? String(/** @type {HTMLTextAreaElement} */ (campo).value || '')
+    : String(campo.textContent || ''));
   let enviosLateral = 0;
-  while (enviosLateral < 8) {
+  while (enviosLateral < 12 && !lateral.tradutorOcupado()) {
     enviosLateral += 1;
+    caixa = document.querySelector('#sidechat-prompt') || caixa;
+    if (!textoCaixa(caixa).includes('o que é limite?')) {
+      preencherCampoSonda(caixa, 'o que é limite?');
+    }
     document.querySelector('#sidechat-send')?.click();
-    const saiu = await esperarSonda(
-      () => lateral.tradutorOcupado() || !textoCaixa().includes('o que é limite?'),
-      1000,
-    );
-    if (saiu) break;
+    await esperarSonda(() => lateral.tradutorOcupado(), 3000);
   }
-  registrarReal('sondaLado', `envio tentativas=${enviosLateral}`);
+  registrarReal('sondaLado', `envio tentativas=${enviosLateral} ocupado=${lateral.tradutorOcupado()}`);
   /* Sonda de DOM da B.11 fatia 8 ANTES da espera do turno: o chip nasce
      no renderEngine da abertura e não muda com a resposta; medir aqui
      garante a linha mesmo se a espera estourar. */
