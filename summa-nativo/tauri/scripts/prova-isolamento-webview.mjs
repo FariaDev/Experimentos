@@ -14,7 +14,7 @@ import {homedir, tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-import {
+import {lancarAppIsolado, 
   ambienteIsolado, caminhoArmazenamentoWebview, conferirSementeSintetica,
   criarBaseIsolada, encerrarCapturaIsolada,
 } from './isolamento-captura.mjs';
@@ -95,7 +95,7 @@ class SubidaWebview {
       SUMMA_NATIVO_TUTOR_FAKE: '1',
       SUMMA_NATIVO_FAKE_OPENCODE: path.join(RAIZ_PORT, 'testes-fakes', 'fake-opencode.mjs'),
     });
-    this.filho = spawn(BIN, [], {env, detached: true, stdio: ['ignore', 'pipe', 'pipe']});
+    this.filho = lancarAppIsolado(iso, BIN, [], {env, detached: true, stdio: ['ignore', 'pipe', 'pipe']});
     this.pid = this.filho.pid ?? -1;
     this.buffer = '';
     /** @type {string[]} */

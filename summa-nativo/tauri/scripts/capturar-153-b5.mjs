@@ -10,7 +10,7 @@ import {mkdirSync, writeFileSync, existsSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
 const destino = process.argv[3];
@@ -163,7 +163,7 @@ semearRuntime();
 const ambiente = ambienteIsolado(iso, {
   LEARNING_DESK_RUNTIME: RUNTIME,
 });
-const filho = spawn(BINARIO, [...argumentosElectronIsolados(iso), '--remote-debugging-port=0'], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+const filho = lancarAppIsolado(iso, BINARIO, [...argumentosElectronIsolados(iso), '--remote-debugging-port=0'], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 let saidaDevtools = '';
 filho.stderr.on('data', (pedaco) => { saidaDevtools += String(pedaco); });
 

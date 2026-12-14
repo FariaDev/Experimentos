@@ -17,7 +17,7 @@ import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-import {
+import {lancarAppIsolado, 
   ambienteIsolado, conferirSementeSintetica, criarBaseIsolada,
 } from './isolamento-captura.mjs';
 
@@ -125,7 +125,7 @@ const binario = path.join(appCopia, 'Contents/MacOS/summa-nativo-tauri');
 mkdirSync(CAPTURAS, {recursive: true});
 const fakeOpencode = process.env.SUMMA_NATIVO_FAKE_OPENCODE
   || path.join(RAIZ_PORT, 'testes-fakes', 'fake-opencode.mjs');
-const filho = spawn(binario, [], {
+const filho = lancarAppIsolado(iso, binario, [], {
   env: ambienteIsolado(iso, {
     SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: runtime,
     SUMMA_NATIVO_TUTOR_FAKE: '1', SUMMA_NATIVO_TEMA: tema,
@@ -164,7 +164,7 @@ try {
   console.log(`ponte do porte: ${caminhoPonte} modo=${(statSync(caminhoPonte).mode & 0o777).toString(8)}`);
   await esperar(8000);
 
-  ambitus = spawn(AMBITUS_BIN, [], {
+  ambitus = lancarAppIsolado(isoAmbitus, AMBITUS_BIN, [`--user-data-dir=${isoAmbitus.userDataDir}`], {
     env: ambienteIsolado(isoAmbitus, {LEARNING_DESK_RUNTIME: path.join(runtime, 'runtime')}),
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],

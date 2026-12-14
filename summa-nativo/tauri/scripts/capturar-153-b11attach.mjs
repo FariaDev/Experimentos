@@ -20,7 +20,7 @@ import {homedir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
-import {
+import {lancarAppIsolado, 
   ambienteIsolado, argumentosElectronIsolados, conferirSementeSintetica,
   criarBaseIsolada, exigirMateriaSintetica,
 } from './isolamento-captura.mjs';
@@ -211,7 +211,7 @@ async function fotografarTema(tema, iso, paths) {
     PATH: process.env.PATH || '/usr/bin:/bin:/usr/local/bin',
   });
   delete env.LEARNING_DESK_RUNTIME;
-  const filho = spawn(electron, [FONTE, ...argumentosElectronIsolados(iso), `--remote-debugging-port=${porta}`, '--lang=pt-BR'],
+  const filho = lancarAppIsolado(iso, electron, [FONTE, ...argumentosElectronIsolados(iso), `--remote-debugging-port=${porta}`, '--lang=pt-BR'],
     {env, stdio: ['ignore', 'pipe', 'pipe']});
   let logErr = '';
   filho.stderr.on('data', (/** @type {Buffer} */ c) => { logErr += String(c); });

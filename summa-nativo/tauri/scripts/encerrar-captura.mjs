@@ -13,7 +13,7 @@
 
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {existsSync, readFileSync, rmSync} from 'node:fs';
+import {existsSync, readFileSync, realpathSync, rmSync} from 'node:fs';
 import {homedir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -28,15 +28,115 @@ export class ErroEncerramentoCaptura extends Error {
 }
 
 /**
+ * As pastas de dados REAIS do usuário (porte e fiel), por plataforma:
+ * espelho de `dir_casca_de`/`PASTA_DE_DADOS` no Rust (`lib.rs`) mais o
+ * userData default da fiel — macOS
+ * `Library/Application Support/<pasta>`, Windows `%APPDATA%/<pasta>`
+ * (reserva `AppData/Roaming` sob a casa), demais
+ * `<XDG_CONFIG_HOME|~/.config>/<pasta>`, com <pasta> sendo `Summa` e
+ * `Mesa de Estudos`. É a lista que o validador de ambiente recusa e a
+ * que o retrato fotografa por `lstat`.
+ * @param {{casaReal?: string, plataforma?: string, appdata?: string,
+ *          xdgConfig?: string, incluirRuntimeDoConfig?: boolean}} [opcoes]
+ * @returns {string[]}
+ */
+export function caminhosDeDadosReais(opcoes = {}) {
+  const base = pastaBaseDeDados(opcoes);
+  const caminhos = ['Summa', 'Mesa de Estudos'].map((pasta) => path.join(base, pasta));
+  if (opcoes.incluirRuntimeDoConfig) {
+    const runtime = pastaRuntimeDoConfigReal(opcoes);
+    if (runtime !== null && !caminhos.includes(runtime)) caminhos.push(runtime);
+  }
+  return caminhos;
+}
+
+/**
+ * A pasta-base dos dados reais (`Application Support`, `%APPDATA%` ou
+ * `<XDG_CONFIG_HOME|~/.config>`), sem a pasta do app.
+ * @param {{casaReal?: string, plataforma?: string, appdata?: string,
+ *          xdgConfig?: string}} [opcoes]
+ * @returns {string}
+ */
+function pastaBaseDeDados(opcoes = {}) {
+  const plataforma = opcoes.plataforma ?? process.platform;
+  const casa = opcoes.casaReal ?? homedir();
+  if (plataforma === 'darwin') return path.join(casa, 'Library', 'Application Support');
+  if (plataforma === 'win32') {
+    return opcoes.appdata && opcoes.appdata !== ''
+      ? opcoes.appdata : path.join(casa, 'AppData', 'Roaming');
+  }
+  return opcoes.xdgConfig && opcoes.xdgConfig !== ''
+    ? opcoes.xdgConfig : path.join(casa, '.config');
+}
+
+/**
+ * A pasta de dados do usuário apontada por `runtimePath` no
+ * `config.json` real de "Mesa de Estudos" (na 1.5.3, desk.json,
+ * review.json, study-stats.json, livros/ e free/ moram nela — pode
+ * estar em qualquer lugar do disco). Lê só essa chave; o caminho
+ * nunca vai para mensagens. Sem config ou sem a chave: null (valem
+ * só as pastas fixas). Chave presente apontando para pasta
+ * inexistente, ou config ilegível: erro claro — seguir sem esse
+ * caminho seria validar/fotografar uma lista furada.
+ * @param {{casaReal?: string, plataforma?: string, appdata?: string,
+ *          xdgConfig?: string}} [opcoes]
+ * @returns {string|null}
+ */
+export function pastaRuntimeDoConfigReal(opcoes = {}) {
+  const pastaMesa = path.join(pastaBaseDeDados(opcoes), 'Mesa de Estudos');
+  const caminhoConfig = path.join(pastaMesa, 'config.json');
+  if (!existsSync(caminhoConfig)) return null;
+  /** @type {unknown} */
+  let config;
+  try {
+    config = JSON.parse(readFileSync(caminhoConfig, 'utf8'));
+  } catch {
+    throw new ErroEncerramentoCaptura('ERRO_CONFIG_RUNTIME',
+      'config.json real ilegível (JSON inválido); esperado JSON com a chave runtimePath legível — recusando seguir sem saber a pasta de dados real');
+  }
+  const runtimePath = /** @type {{runtimePath?: unknown}|null} */ (config)?.runtimePath;
+  if (typeof runtimePath !== 'string' || runtimePath.trim() === '') return null;
+  const resolvido = path.resolve(pastaMesa, runtimePath.trim());
+  if (!existsSync(resolvido)) {
+    throw new ErroEncerramentoCaptura('ERRO_CONFIG_RUNTIME',
+      'runtimePath do config.json real aponta para pasta inexistente; esperado pasta existente — recusando validar/fotografar sem esse caminho');
+  }
+  return resolvido;
+}
+
+/**
+ * Caminho absoluto com os symlinks resolvidos no trecho que existe
+ * em disco; o restante é lexical (como `path.resolve`). Um caminho
+ * que chega à pasta real por symlink resolve para ela e cai na
+ * comparação do validador.
+ * @param {string} caminho @returns {string}
+ */
+export function caminhoRealResolvido(caminho) {
+  let atual = path.resolve(caminho);
+  /** @type {string[]} */
+  const resto = [];
+  while (!existsSync(atual)) {
+    const pai = path.dirname(atual);
+    if (pai === atual) break;
+    resto.unshift(path.basename(atual));
+    atual = pai;
+  }
+  let resolvido = atual;
+  try { resolvido = realpathSync(atual); } catch { resolvido = atual; }
+  return resto.length > 0 ? path.join(resolvido, ...resto) : resolvido;
+}
+
+/**
  * @typedef {{base: string, userDataDir: string, homeIso: string,
  *            tmpDir: string, runtimeDir: string}} BaseIsoladaLimpeza
  * @typedef {{plataforma?: string, casa?: string, bundleId?: string,
  *            localAppData?: string}} OpcoesCaminhoWebview
  * @typedef {{pid: number, comando: string, arquivos: string[]}} ProcessoServe
- * @typedef {{raizes?: string[], casaReal?: string,
+ * @typedef {{raizes?: string[], casaReal?: string, plataforma?: string,
  *            listarProcessos?: (raizes: string[]) => ProcessoServe[],
  *            matar?: (pid: number, sinal: string) => void,
  *            tetoMs?: number}} OpcoesEncerrarServe
+ * @typedef {{sobreviventes: ProcessoServe[], verificavel: boolean}} VerificacaoServes
  * @typedef {{raizes?: string[], casaReal?: string, plataforma?: string,
  *            casa?: string, bundleId?: string, localAppData?: string,
  *            listarProcessos?: (raizes: string[]) => ProcessoServe[],
@@ -297,6 +397,85 @@ export function encerrarOpencodeServeDaBaseSincrono(raizes, opcoes = {}) {
 }
 
 /**
+ * Coleta com declaração de capacidade: sem `lsof`/`ps` no PATH não há
+ * como identificar o serve pela base — o chamador declara a lacuna em
+ * vez de fingir que conferiu.
+ * @param {string[]} raizes
+ * @returns {{processos: ProcessoServe[], verificavel: boolean}}
+ */
+function coletarProcessosComVerificacao(raizes) {
+  for (const ferramenta of ['lsof', 'ps']) {
+    const sondagem = spawnSync(ferramenta, ferramenta === 'lsof' ? ['-v'] : ['-o', 'command=', '-p', '1'],
+      {encoding: 'utf8', timeout: 10000});
+    if (sondagem.error) return {processos: [], verificavel: false};
+  }
+  return {processos: coletarProcessosDaBase(raizes), verificavel: true};
+}
+
+/**
+ * A base (raiz da prova) a que um processo serve pertence: a raiz
+ * sob a qual está o banco aberto dele. Sem casamento, a raiz crua
+ * (o erro nomeia onde procurou).
+ * @param {ProcessoServe} processo @param {string[]} raizes @returns {string}
+ */
+function baseDoProcessoServe(processo, raizes) {
+  for (const raiz of raizes) {
+    const absoluta = path.resolve(raiz);
+    if (processo.arquivos.some((arquivo) => {
+      const arquivoAbs = path.resolve(arquivo);
+      return arquivoAbs === absoluta || arquivoAbs.startsWith(absoluta + path.sep);
+    })) return absoluta;
+  }
+  return raizes[0] ?? '(sem base)';
+}
+
+/**
+ * Os `opencode serve` DESTA base que ainda vivem agora. No Windows
+ * não há `lsof` e o filho não anuncia o PID ao roteiro (o porte lê só
+ * a porta no stdout dele): identificação pela base não é verificável
+ * — `verificavel: false` declara a lacuna; serve alheio (`--service`,
+ * banco real, outra base) nunca conta como sobrevivente.
+ * @param {string[]} raizes @param {OpcoesEncerrarServe} [opcoes]
+ * @returns {VerificacaoServes}
+ */
+export function servesSobreviventesDaBase(raizes, opcoes = {}) {
+  if (!Array.isArray(raizes) || raizes.length === 0) return {sobreviventes: [], verificavel: true};
+  const plataforma = opcoes.plataforma ?? process.platform;
+  /** @type {{processos: ProcessoServe[], verificavel: boolean}} */
+  let coletados;
+  if (opcoes.listarProcessos) {
+    coletados = {processos: opcoes.listarProcessos(raizes), verificavel: true};
+  } else if (plataforma === 'win32') {
+    return {sobreviventes: [], verificavel: false};
+  } else {
+    coletados = coletarProcessosComVerificacao(raizes);
+  }
+  if (!coletados.verificavel) return {sobreviventes: [], verificavel: false};
+  return {
+    sobreviventes: coletados.processos.filter((p) =>
+      ehOpencodeServeDaBase(p, {raizes, casaReal: opcoes.casaReal})),
+    verificavel: true,
+  };
+}
+
+/**
+ * Guarda pós-limpeza: sobrou serve da base, o roteiro reprova com o
+ * PID e a base na mensagem (o gancho de saída traduz isto em código
+ * de saída diferente de zero). Lacuna declarada (Windows/sem lsof)
+ * não reprova — devolve `verificavel: false` para o chamador avisar.
+ * @param {string[]} raizes @param {OpcoesEncerrarServe} [opcoes]
+ * @returns {VerificacaoServes}
+ */
+export function exigirSemServeSobrevivente(raizes, opcoes = {}) {
+  const verificacao = servesSobreviventesDaBase(raizes, opcoes);
+  if (verificacao.sobreviventes.length === 0) return verificacao;
+  const detalhe = verificacao.sobreviventes
+    .map((p) => `pid=${p.pid} base=${baseDoProcessoServe(p, raizes)}`).join('; ');
+  throw new ErroEncerramentoCaptura('ERRO_SERVE_SOBREVIVENTE',
+    `${detalhe}; esperado nenhum opencode serve da base após a limpeza — o roteiro tem de sair com código diferente de zero`);
+}
+
+/**
  * A mesma limpeza, assíncrona (para o `finally` do roteiro):
  * SIGTERM nos serves da base, espera o teto, SIGKILL nos teimosos.
  * @param {string[]} raizes @param {OpcoesEncerrarServe} [opcoes]
@@ -334,7 +513,7 @@ function alvosDaLimpeza(iso, dirsCasca, opcoes) {
  * @param {BaseIsoladaLimpeza|null} iso
  * @param {string|string[]} [dirsCasca]
  * @param {OpcoesEncerrarCaptura} [opcoes]
- * @returns {{opencodeEncerrados: number[], armazenamentosApagados: string[]}}
+ * @returns {{opencodeEncerrados: number[], armazenamentosApagados: string[], serveNaoVerificavel: string[]}}
  */
 export function encerrarCapturaIsoladaSincrono(iso, dirsCasca, opcoes = {}) {
   const alvos = alvosDaLimpeza(iso, dirsCasca, opcoes);
@@ -346,7 +525,15 @@ export function encerrarCapturaIsoladaSincrono(iso, dirsCasca, opcoes = {}) {
     const resultado = apagarArmazenamentoWebview(dir, opcoes);
     if (resultado?.apagado) armazenamentosApagados.push(resultado.caminho);
   }
-  return {opencodeEncerrados, armazenamentosApagados};
+  /* Pós-limpeza: serve sobrevivente da base lança (gancho de saída
+     traduz em código ≠ 0 com PID e base); lacuna de plataforma avisa
+     no stderr em vez de passar em silêncio. */
+  const verificacao = exigirSemServeSobrevivente(alvos.raizes, opcoes);
+  const serveNaoVerificavel = verificacao.verificavel ? [] : [...alvos.raizes];
+  if (serveNaoVerificavel.length > 0) {
+    console.error(`AVISO_SERVE_NAO_VERIFICAVEL: sem lsof/ps para identificar o opencode serve pela base; sobrevivência não conferida em: ${serveNaoVerificavel.join(', ')}`);
+  }
+  return {opencodeEncerrados, armazenamentosApagados, serveNaoVerificavel};
 }
 
 /**
@@ -356,7 +543,7 @@ export function encerrarCapturaIsoladaSincrono(iso, dirsCasca, opcoes = {}) {
  * @param {BaseIsoladaLimpeza|null} iso
  * @param {string|string[]} [dirsCasca]
  * @param {OpcoesEncerrarCaptura} [opcoes]
- * @returns {Promise<{opencodeEncerrados: number[], armazenamentosApagados: string[]}>}
+ * @returns {Promise<{opencodeEncerrados: number[], armazenamentosApagados: string[], serveNaoVerificavel: string[]}>}
  */
 export async function encerrarCapturaIsolada(iso, dirsCasca, opcoes = {}) {
   const alvos = alvosDaLimpeza(iso, dirsCasca, opcoes);
@@ -368,5 +555,12 @@ export async function encerrarCapturaIsolada(iso, dirsCasca, opcoes = {}) {
     const resultado = apagarArmazenamentoWebview(dir, opcoes);
     if (resultado?.apagado) armazenamentosApagados.push(resultado.caminho);
   }
-  return {opencodeEncerrados, armazenamentosApagados};
+  /* Mesma guarda pós-limpeza da versão síncrona: sobrevivente lança
+     (no `finally` do roteiro, isto sai com código ≠ 0). */
+  const verificacao = exigirSemServeSobrevivente(alvos.raizes, opcoes);
+  const serveNaoVerificavel = verificacao.verificavel ? [] : [...alvos.raizes];
+  if (serveNaoVerificavel.length > 0) {
+    console.error(`AVISO_SERVE_NAO_VERIFICAVEL: sem lsof/ps para identificar o opencode serve pela base; sobrevivência não conferida em: ${serveNaoVerificavel.join(', ')}`);
+  }
+  return {opencodeEncerrados, armazenamentosApagados, serveNaoVerificavel};
 }

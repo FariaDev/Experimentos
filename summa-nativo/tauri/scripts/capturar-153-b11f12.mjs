@@ -15,7 +15,7 @@ import {createRequire} from 'node:module';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
@@ -167,7 +167,7 @@ const ambiente = ambienteIsolado(iso, {
   LEARNING_DESK_OPENCODE_BASE: 'http://127.0.0.1:9',
   FAKE_OPENCODE_LOG: path.join(BASE, `fake153-b11f12-${tema}.log`),
 });
-const filho = spawn(BINARIO, [FONTE, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0'], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+const filho = lancarAppIsolado(iso, BINARIO, [FONTE, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0'], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 let saidaDevtools = '';
 const despejo = (pedaco) => { saidaDevtools += String(pedaco); };
 filho.stderr.on('data', despejo);

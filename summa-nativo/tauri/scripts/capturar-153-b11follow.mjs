@@ -16,7 +16,7 @@ import {deflateSync} from 'node:zlib';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
 const [fluxo, temaArg, foto1, foto2] = process.argv.slice(2);
@@ -261,7 +261,7 @@ if (fluxo === 'historico') {
   writeFileSync(caminhoSeed, JSON.stringify(sementeServidor()));
 }
 mkdirSync(path.join(BASE, 'tmp'), {recursive: true});
-const filho = spawn(BIN_ELECTRON, [
+const filho = lancarAppIsolado(iso, BIN_ELECTRON, [
   FONTE, ...argumentosElectronIsolados(iso), `--remote-debugging-port=${PORTA}`, '--no-sandbox', '--lang=pt-BR',
 ], {
   env: ambienteIsolado(iso, {

@@ -12,7 +12,7 @@ import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-import {
+import {lancarAppIsolado, 
   argumentosElectronIsolados, ambienteIsolado, conferirSementeSintetica,
   criarBaseIsolada, exigirMateriaSintetica,
 } from './isolamento-captura.mjs';
@@ -105,7 +105,7 @@ const ambiente = ambienteIsolado(iso, {
   FAKE_OPENCODE_REPLY: TEXTO_TINTA_FAKE,
   SUMMA_NATIVO_TEMA: tema,
 });
-const filho = spawn(binario, [
+const filho = lancarAppIsolado(iso, binario, [
   ...argumentosElectronIsolados(iso),
   '--lang=pt-BR', '--remote-debugging-port=0',
   '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-sandbox', '--no-sandbox',

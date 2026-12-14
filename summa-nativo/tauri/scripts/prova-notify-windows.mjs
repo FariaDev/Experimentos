@@ -5,7 +5,7 @@ import path from 'node:path';
 import {createInterface} from 'node:readline';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
-import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const [tema, entrada, destino, controle] = process.argv.slice(2);
 if (process.platform !== 'win32' || !['claro', 'escuro'].includes(tema) || !entrada || !destino
@@ -79,7 +79,7 @@ const env = ambienteIsolado(iso, {
   FAKE_OPENCODE_LOG: path.join(runtime, 'fake-serve.jsonl'),
   SUMMA_NATIVO_NOTIFICAR_PROVA: msg,
 }, {ambienteBase});
-const app = spawn(exe, [], {cwd: path.dirname(exe), env, stdio: ['ignore', 'pipe', 'pipe']});
+const app = lancarAppIsolado(iso, exe, [], {cwd: path.dirname(exe), env, stdio: ['ignore', 'pipe', 'pipe']});
 let falhaSpawn;
 app.on('error', (erro) => { falhaSpawn = erro; });
 const log = createWriteStream(path.join(base, `${chave}-app.log`));

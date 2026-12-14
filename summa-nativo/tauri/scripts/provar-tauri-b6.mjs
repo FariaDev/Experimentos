@@ -8,7 +8,7 @@ import {spawn, execFile} from 'node:child_process';
 import {cpSync, mkdirSync, readFileSync, existsSync, copyFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const cenario = process.argv[2] || 'virgem';
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
@@ -99,7 +99,7 @@ async function subir(extras) {
     envExtras.SUMMA_NATIVO_LADO_PROVA = process.env.SUMMA_NATIVO_LADO_PROVA;
   }
   const argv = ARGV_LANGUAGES ? ['-AppleLanguages', `(${ARGV_LANGUAGES})`] : [];
-  const filho = spawn(BINARIO, argv, {
+  const filho = lancarAppIsolado(iso, BINARIO, argv, {
     env: ambienteIsolado(iso, {SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: dir, ...envExtras}),
     stdio: ['ignore', 'pipe', 'pipe'],
   });

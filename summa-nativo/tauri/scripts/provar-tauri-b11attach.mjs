@@ -21,7 +21,7 @@ import {homedir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
-import {
+import {lancarAppIsolado, 
   ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica,
 } from './isolamento-captura.mjs';
 import {escreverSementeMesaLimpa} from './semente-mesa-limpa.mjs';
@@ -180,7 +180,7 @@ async function fotografarTema(bin, tema, iso, paths) {
     SUMMA_NATIVO_FAKE_OPENCODE: FAKE,
     PATH: process.env.PATH || '/usr/bin:/bin:/usr/local/bin',
   });
-  const filho = spawn(bin, [], {env, stdio: ['ignore', 'pipe', 'pipe']});
+  const filho = lancarAppIsolado(iso, bin, [], {env, stdio: ['ignore', 'pipe', 'pipe']});
   let log = '';
   filho.stdout.on('data', (/** @type {Buffer} */ c) => { log += String(c); });
   filho.stderr.on('data', (/** @type {Buffer} */ c) => { log += String(c); });

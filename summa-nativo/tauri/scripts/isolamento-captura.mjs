@@ -13,17 +13,24 @@
    confere com exigirMateriaSintetica que o DOM/log lido mostra a
    matéria SINTÉTICA semeada; sem o marcador, aborta. */
 
-import {existsSync, mkdirSync, mkdtempSync, readFileSync} from 'node:fs';
+import {execFileSync, spawn} from 'node:child_process';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, writeSync} from 'node:fs';
 import {homedir, tmpdir} from 'node:os';
 import path from 'node:path';
 
-import {encerrarCapturaIsoladaSincrono} from './encerrar-captura.mjs';
+import {
+  ErroEncerramentoCaptura, caminhoRealResolvido, caminhosDeDadosReais,
+  encerrarCapturaIsoladaSincrono,
+} from './encerrar-captura.mjs';
 
 export {
   ErroEncerramentoCaptura, apagarArmazenamentoWebview,
-  caminhoArmazenamentoWebview, ehOpencodeServeDaBase, encerrarCapturaIsolada,
+  caminhoArmazenamentoWebview, caminhoRealResolvido, caminhosDeDadosReais,
+  ehOpencodeServeDaBase, encerrarCapturaIsolada,
   encerrarCapturaIsoladaSincrono, encerrarOpencodeServeDaBase,
-  encerrarOpencodeServeDaBaseSincrono, identificadorArmazenamentoWebview,
+  encerrarOpencodeServeDaBaseSincrono, exigirSemServeSobrevivente,
+  identificadorArmazenamentoWebview, pastaRuntimeDoConfigReal,
+  servesSobreviventesDaBase,
   uuidDoIdentificador,
 } from './encerrar-captura.mjs';
 
@@ -79,7 +86,17 @@ function registroDaBase(iso) {
         try {
           encerrarCapturaIsoladaSincrono(null, [...registroBase.dirsCasca],
             {raizes: [...registroBase.raizes]});
-        } catch { /* a saída nunca falha por causa da limpeza */ }
+        } catch (erro) {
+          /* Sobrevivente do serve da base NÃO é engolido: stderr com
+             PID e base e código de saída diferente de zero. O resto
+             da limpeza segue silencioso (a saída nunca falha por
+             causa dela). */
+          if (erro instanceof ErroEncerramentoCaptura
+            && erro.codigo === 'ERRO_SERVE_SOBREVIVENTE') {
+            try { writeSync(2, `${erro.message}\n`); } catch { /* sem stderr, vale o código */ }
+            process.exitCode = 1;
+          }
+        }
       }
     });
   }
@@ -149,6 +166,17 @@ export function criarBaseIsolada(rotulo, baseInformada = null) {
   let base;
   if (baseInformada) {
     base = path.resolve(baseInformada);
+    /* Base informada é o lugar de onde o app lê/escreve: nas pastas
+       de dados reais (incl. o runtimePath do config real), nem a
+       base do módulo pode morar. */
+    const proibidos = caminhosDeDadosReais({incluirRuntimeDoConfig: true})
+      .map((caminho) => caminhoRealResolvido(caminho));
+    const baseReal = caminhoRealResolvido(base);
+    if (proibidos.some((proibido) => baseReal === proibido
+      || baseReal.startsWith(proibido + path.sep))) {
+      throw new ErroIsolamentoCaptura('ERRO_ISOLAMENTO',
+        `base=${JSON.stringify(base)}; esperado base temporária fora das pastas de dados reais (Application Support/APPDATA/.config e o runtimePath do config real)`);
+    }
   } else {
     const raiz = raizCacheIsolamento();
     mkdirSync(raiz, {recursive: true});
@@ -166,6 +194,7 @@ export function criarBaseIsolada(rotulo, baseInformada = null) {
   mkdirSync(isolada.tmpDir, {recursive: true});
   mkdirSync(isolada.runtimeDir, {recursive: true});
   mkdirSync(path.join(base, 'xdg-data'), {recursive: true});
+  mkdirSync(path.join(base, 'xdg-config'), {recursive: true});
   /* A base nasce registrada para a limpeza ao sair (acima). */
   registroDaBase(isolada);
   return isolada;
@@ -222,6 +251,9 @@ export function ambienteIsolado(iso, extra = {}, opcoes = {}) {
   ambiente.TEMP = iso.tmpDir;
   ambiente.TMP = iso.tmpDir;
   ambiente.XDG_DATA_HOME = path.join(iso.base, 'xdg-data');
+  /* XDG_CONFIG_HOME herdado apontaria para o ~/.config real (config
+     global do opencode que o porte lê): isolado como o HOME. */
+  ambiente.XDG_CONFIG_HOME = path.join(iso.base, 'xdg-config');
   if (!ambiente.SUMMA_NATIVO_CASCA_DIR) ambiente.SUMMA_NATIVO_CASCA_DIR = iso.runtimeDir;
   /* Pacote GeoGebra compartilhado (só-leitura) no cache real: sem
      isto o HOME isolado esconde o pack que o porte descobre por
@@ -244,7 +276,7 @@ export function ambienteIsolado(iso, extra = {}, opcoes = {}) {
      finais (raízes do banco do serve) e a pasta da casca final
      (armazenamento webview a apagar), venham do padrão ou do extra. */
   const registro = registroDaBase(iso);
-  for (const raiz of [ambiente.HOME, ambiente.XDG_DATA_HOME, ambiente.USERPROFILE]) {
+  for (const raiz of [ambiente.HOME, ambiente.XDG_DATA_HOME, ambiente.XDG_CONFIG_HOME, ambiente.USERPROFILE]) {
     if (typeof raiz === 'string' && raiz !== '') registro.raizes.add(path.resolve(raiz));
   }
   if (typeof ambiente.SUMMA_NATIVO_CASCA_DIR === 'string'
@@ -318,11 +350,257 @@ export function problemasDeIsolamentoDeRoteiro(textoDoRoteiro) {
   const texto = typeof textoDoRoteiro === 'string' ? textoDoRoteiro : '';
   /** @type {string[]} */
   const problemas = [];
-  if (!/from\s+['"]\.\/isolamento-captura\.mjs['"]/.test(texto)) {
-    problemas.push('sem import de ./isolamento-captura.mjs');
+  if (!/from\s+['"][^'"]*isolamento-captura\.mjs['"]/.test(texto)) {
+    problemas.push('sem import do isolamento-captura.mjs');
   }
   if (!/criarBaseIsolada\s*\(/.test(texto)) {
     problemas.push('sem criarBaseIsolada( (isolamento e limpeza comuns)');
   }
+  /* Lançamento por spawn-family cru mirando o app por fora da função
+     comum que valida o ambiente em tempo de execução. Heurística
+     simples (vale para o texto do roteiro); a varredura completa de
+     todos os arquivos versionados é a guarda em
+     tests/guardas-ci.test.mjs. */
+  const lancamentoCru = [...texto.matchAll(/\b(?:spawn|spawnSync|exec|execFile|execFileSync|fork)\s*\(\s*([^\n,;]{0,160})/g)]
+    .some((achado) => /(Electron|electron|BINARIO|BIN_ELECTRON|ELECTRON_BIN|\bBIN\b|binario|TauriDriver|tauri-driver|SUMMA_TESTE_BIN|summa-nativo-tauri)/.test(achado[1] ?? ''));
+  if (lancamentoCru) {
+    problemas.push('lançamento de app fora de lancarAppIsolado/executarAppIsoladoSincrono');
+  }
   return problemas;
+}
+
+/**
+ * @typedef {{casaReal?: string, plataforma?: string, appdata?: string,
+ *            xdgConfig?: string, caminhosProibidos?: string[],
+ *            incluirRuntimeDoConfig?: boolean,
+ *            exigirCascaDir?: boolean,
+ *            exigirUserDataDir?: boolean}} OpcoesValidarLancamento
+ * @typedef {{env?: Record<string, string>,
+ *            envExtra?: Record<string, string|undefined>,
+ *            exigirUserDataDir?: boolean, exigirCascaDir?: boolean,
+ *            plataforma?: string, casaReal?: string,
+ *            caminhosProibidos?: string[], appdata?: string,
+ *            xdgConfig?: string}} OpcoesLancarIsolado
+ */
+
+/**
+ * O candidato está na pasta de dados real ou sob ela, já resolvido
+ * por symlink (um atalho para o real também reprova).
+ * @param {string} caminho @param {string[]} proibidosResolvidos @returns {boolean}
+ */
+function estaNosDadosReais(caminho, proibidosResolvidos) {
+  const real = caminhoRealResolvido(caminho);
+  return proibidosResolvidos.some((proibido) => real === proibido
+    || real.startsWith(proibido + path.sep));
+}
+
+/**
+ * O candidato está sob `raiz` (resolvidos por symlink dos dois lados).
+ * @param {string} caminho @param {string} raiz @returns {boolean}
+ */
+function estaSobRaiz(caminho, raiz) {
+  const alvo = caminhoRealResolvido(caminho);
+  const base = caminhoRealResolvido(raiz);
+  return alvo === base || alvo.startsWith(base + path.sep);
+}
+
+/**
+ * Valida em tempo de execução o ambiente de UM lançamento do app
+ * contra a base isolada: HOME/TMPDIR temporários, pasta da casca
+ * temporária (é dela que sai o identificador do armazenamento
+ * webview), nada de `ELECTRON_RUN_AS_NODE`, e nenhuma variável de
+ * caminho apontando para as pastas de dados reais — Application
+ * Support/Summa, Application Support/Mesa de Estudos, %APPDATA%
+ * (Windows), ~/.config (Linux) e o `runtimePath` do config.json
+ * real — nem chegando lá por symlink. Valor recebido e formato
+ * esperado vão na mensagem. É a guarda que `lancarAppIsolado` chama;
+ * chamá-la à mão também vale (o erro nomeado é o mesmo).
+ * @param {BaseIsolada} iso
+ * @param {Record<string, string|undefined>} ambiente
+ * @param {string[]} [args]
+ * @param {OpcoesValidarLancamento} [opcoes]
+ * @returns {true}
+ */
+export function validarAmbienteDeLancamento(iso, ambiente, args = [], opcoes = {}) {
+  if (!iso || typeof iso.base !== 'string' || iso.base === ''
+    || typeof iso.homeIso !== 'string' || iso.homeIso === ''
+    || typeof iso.tmpDir !== 'string' || iso.tmpDir === '') {
+    throw new ErroIsolamentoCaptura('ERRO_ISOLAMENTO',
+      `base isolada inválida: ${JSON.stringify(iso)}; esperado {base, homeIso, tmpDir} de criarBaseIsolada`);
+  }
+  if (!ambiente || typeof ambiente !== 'object') {
+    throw new ErroIsolamentoCaptura('ERRO_USO',
+      `ambiente=${JSON.stringify(ambiente)}; esperado objeto de ambiente de ambienteIsolado(iso, ...)`);
+  }
+  const plataforma = opcoes.plataforma ?? process.platform;
+  const casaReal = opcoes.casaReal ?? homedir();
+  const proibidos = (opcoes.caminhosProibidos
+    ?? caminhosDeDadosReais({casaReal, plataforma, appdata: opcoes.appdata, xdgConfig: opcoes.xdgConfig,
+      incluirRuntimeDoConfig: opcoes.incluirRuntimeDoConfig ?? true}))
+    .map((caminho) => caminhoRealResolvido(caminho));
+  /** @param {string} nome @param {unknown} valor @param {string} esperado */
+  const recusar = (nome, valor, esperado) => {
+    throw new ErroIsolamentoCaptura('ERRO_ISOLAMENTO',
+      `${nome}=${JSON.stringify(valor)}; esperado ${esperado}`);
+  };
+  const registro = registroDaBase(iso);
+  /** @param {string} valor */
+  const registrado = (valor) => [...registro.raizes].some((raiz) => path.resolve(raiz) === path.resolve(valor));
+  /** @param {string} valor */
+  const sobABase = (valor) => estaSobRaiz(valor, iso.base);
+
+  if ('ELECTRON_RUN_AS_NODE' in ambiente && ambiente.ELECTRON_RUN_AS_NODE !== undefined) {
+    recusar('ELECTRON_RUN_AS_NODE', ambiente.ELECTRON_RUN_AS_NODE,
+      'ausente do ambiente do lançamento (ambienteIsolado o remove)');
+  }
+  for (const nome of ['HOME', 'TMPDIR', 'TEMP', 'TMP', 'SUMMA_NATIVO_CASCA_DIR',
+    'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'APPDATA', 'LOCALAPPDATA', 'USERPROFILE',
+    'LEARNING_DESK_RUNTIME']) {
+    const valor = ambiente[nome];
+    if (typeof valor === 'string' && valor !== '' && estaNosDadosReais(valor, proibidos)) {
+      recusar(nome, valor,
+        `caminho temporário fora das pastas de dados reais (${proibidos.join(', ')})`);
+    }
+  }
+  const casa = ambiente.HOME;
+  if (typeof casa !== 'string' || casa === '') {
+    recusar('HOME', casa, `HOME temporário da base isolada (ex.: ${iso.homeIso})`);
+  }
+  if (caminhoRealResolvido(/** @type {string} */ (casa)) === caminhoRealResolvido(casaReal)) {
+    recusar('HOME', casa, 'HOME temporário da base isolada, nunca a casa real');
+  }
+  if (!(sobABase(/** @type {string} */ (casa)) || registrado(/** @type {string} */ (casa)))) {
+    recusar('HOME', casa, `HOME sob a base isolada ${iso.base} (ou raiz registrada da prova)`);
+  }
+  const tmp = ambiente.TMPDIR;
+  if (typeof tmp !== 'string' || tmp === '') {
+    recusar('TMPDIR', tmp, `TMPDIR temporário da base isolada (ex.: ${iso.tmpDir})`);
+  }
+  if (path.resolve(/** @type {string} */ (tmp)) !== path.resolve(iso.tmpDir)
+    && !sobABase(/** @type {string} */ (tmp))) {
+    recusar('TMPDIR', tmp, `TMPDIR igual à pasta temporária da base (${iso.tmpDir}) ou sob ${iso.base}`);
+  }
+  for (const nome of ['TEMP', 'TMP']) {
+    const valor = ambiente[nome];
+    if (typeof valor === 'string' && valor !== '' && !sobABase(valor)) {
+      recusar(nome, valor, `pasta temporária sob a base isolada ${iso.base}`);
+    }
+  }
+  if (opcoes.exigirCascaDir !== false) {
+    const casca = ambiente.SUMMA_NATIVO_CASCA_DIR;
+    if (typeof casca !== 'string' || casca.trim() === '') {
+      recusar('SUMMA_NATIVO_CASCA_DIR', casca,
+        `pasta temporária da casca sob a base isolada ${iso.base} (o identificador do armazenamento webview sai dela)`);
+    }
+    const cacheDoProjeto = path.join(casaReal, 'Library', 'Caches', 'summa-nativo');
+    const cascaRegistrada = [...registro.dirsCasca]
+      .some((dir) => path.resolve(dir) === path.resolve(/** @type {string} */ (casca)));
+    if (!(sobABase(/** @type {string} */ (casca)) || cascaRegistrada
+      || estaSobRaiz(/** @type {string} */ (casca), tmpdir())
+      || estaSobRaiz(/** @type {string} */ (casca), cacheDoProjeto))) {
+      recusarPastaDaCasca(casca, iso, cacheDoProjeto);
+    }
+  }
+  if (plataforma === 'win32') {
+    for (const nome of ['APPDATA', 'LOCALAPPDATA', 'USERPROFILE']) {
+      const valor = ambiente[nome];
+      if (typeof valor === 'string' && valor !== ''
+        && !(sobABase(valor) || registrado(valor))) {
+        recusar(nome, valor, `caminho sob a base isolada ${iso.base} no Windows`);
+      }
+    }
+  }
+  const listaArgs = Array.isArray(args) ? args.map(String) : [];
+  const achadoUserData = listaArgs.find((arg) => arg.startsWith('--user-data-dir='));
+  const userData = achadoUserData?.slice('--user-data-dir='.length) ?? null;
+  if (userData !== null && userData !== '' && estaNosDadosReais(userData, proibidos)) {
+    recusar('--user-data-dir', userData,
+      `userData temporário fora das pastas de dados reais (${proibidos.join(', ')})`);
+  }
+  if (userData !== null && userData !== ''
+    && !(sobABase(userData) || estaSobRaiz(userData, tmpdir())
+      || estaSobRaiz(userData, path.join(casaReal, 'Library', 'Caches', 'summa-nativo')))) {
+    recusar('--user-data-dir', userData, `userData temporário sob a base isolada ${iso.base}`);
+  }
+  if (opcoes.exigirUserDataDir && (userData === null || userData === '')) {
+    recusar('args', listaArgs,
+      '--user-data-dir=<temporário> de argumentosElectronIsolados(iso) no lançamento do Electron');
+  }
+  return true;
+}
+
+/**
+ * Recusa nomeada da pasta da casca fora dos lugares temporários
+ * aceitos (mensagem com valor e formato esperado).
+ * @param {string} casca @param {BaseIsolada} iso @param {string} cacheDoProjeto
+ * @returns {never}
+ */
+function recusarPastaDaCasca(casca, iso, cacheDoProjeto) {
+  throw new ErroIsolamentoCaptura('ERRO_ISOLAMENTO',
+    `SUMMA_NATIVO_CASCA_DIR=${JSON.stringify(casca)}; esperado pasta temporária sob a base isolada ${iso.base}, na pasta temporária do sistema, no cache do projeto (${cacheDoProjeto}) ou registrada pela prova`);
+}
+
+/**
+ * O comando/args têm cara de Electron (fiel ou cli.js dele)? Decide
+ * se o lançamento exige `--user-data-dir` temporário explícito.
+ * @param {string} comando @param {string[]} args @returns {boolean}
+ */
+function pareceLancamentoElectron(comando, args) {
+  const texto = `${comando} ${args.join(' ')}`;
+  return /Electron\.app|electron\.exe|electron\/cli\.js|(?:^|\/)electron(?:$|[\s/])|\/electron$/.test(texto);
+}
+
+/**
+ * Monta o ambiente do lançamento: o `env` informado (validado
+ * abaixo) ou o de `ambienteIsolado(iso, envExtra)`.
+ * @param {BaseIsolada} iso @param {string} comando @param {string[]} args
+ * @param {OpcoesLancarIsolado} opcoes
+ * @returns {{ambiente: Record<string, string>, resto: Record<string, unknown>}}
+ */
+function ambienteDoLancamento(iso, comando, args, opcoes) {
+  const {env, envExtra, exigirUserDataDir, exigirCascaDir, plataforma, casaReal,
+    caminhosProibidos, appdata, xdgConfig, ...resto} = opcoes;
+  const ambiente = env ?? ambienteIsolado(iso, envExtra ?? {});
+  validarAmbienteDeLancamento(iso, ambiente, args, {
+    plataforma, casaReal, caminhosProibidos, appdata, xdgConfig, exigirCascaDir,
+    exigirUserDataDir: exigirUserDataDir ?? pareceLancamentoElectron(comando, args),
+  });
+  return {ambiente, resto};
+}
+
+/**
+ * Função ÚNICA de lançamento do app (fiel, porte, driver WebDriver):
+ * valida o ambiente isolado em tempo de execução e só então spawna.
+ * Lançar por `spawn` cru é o que a guarda proíbe — o env errado
+ * (userData real, HOME real, casca real) reprova aqui, antes do
+ * processo nascer. `env` (já montado por ambienteIsolado) ou
+ * `envExtra` (monta aqui); o resto das opções vai para o spawn.
+ * @param {BaseIsolada} iso @param {string} comando @param {string[]} [args]
+ * @param {OpcoesLancarIsolado & Record<string, unknown>} [opcoes]
+ * @returns {import('node:child_process').ChildProcess}
+ */
+export function lancarAppIsolado(iso, comando, args = [], opcoes = {}) {
+  if (typeof comando !== 'string' || comando === '') {
+    throw new ErroIsolamentoCaptura('ERRO_USO',
+      `comando=${JSON.stringify(comando)}; esperado caminho do binário do app (Electron, porte ou driver)`);
+  }
+  const {ambiente, resto} = ambienteDoLancamento(iso, comando, args, opcoes);
+  return spawn(comando, args, {...resto, env: ambiente});
+}
+
+/**
+ * A mesma função única, síncrona (harness do Electron via
+ * execFileSync): valida e executa, devolvendo o stdout como o
+ * `execFileSync` cru devolveria.
+ * @param {BaseIsolada} iso @param {string} comando @param {string[]} [args]
+ * @param {OpcoesLancarIsolado & Record<string, unknown>} [opcoes]
+ * @returns {unknown}
+ */
+export function executarAppIsoladoSincrono(iso, comando, args = [], opcoes = {}) {
+  if (typeof comando !== 'string' || comando === '') {
+    throw new ErroIsolamentoCaptura('ERRO_USO',
+      `comando=${JSON.stringify(comando)}; esperado caminho do binário do app (Electron, porte ou driver)`);
+  }
+  const {ambiente, resto} = ambienteDoLancamento(iso, comando, args, opcoes);
+  return execFileSync(comando, args, {...resto, env: ambiente});
 }

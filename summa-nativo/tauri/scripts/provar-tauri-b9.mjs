@@ -16,7 +16,7 @@ import {spawn, execFile} from 'node:child_process';
 import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const cenario = process.argv[2] || 'novidades';
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
@@ -97,7 +97,7 @@ async function subir(extras) {
   const dir = extras.SUMMA_NATIVO_CASCA_DIR || prepararCaso('padrao');
   mkdirSync(dir, {recursive: true});
   conferirSementeSintetica(dir, 'releaseNotesSeen');
-const filho = spawn(BINARIO, [], {
+const filho = lancarAppIsolado(iso, BINARIO, [], {
     env: ambienteIsolado(iso, {SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: dir, ...extras}),
     stdio: ['ignore', 'pipe', 'pipe'],
   });

@@ -14,7 +14,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {escreverSementeRevisao, sementeRevisao} from './semente-b11f3.mjs';
-import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 import {extrairFonteDespejo} from './estrutural.mjs';
 
 const execFileP = promisify(execFile);
@@ -190,7 +190,7 @@ const ambiente = ambienteIsolado(iso, {
   LEARNING_DESK_OPENCODE: FAKE_OPENCODE,
   LEARNING_DESK_OPENCODE_BASE: 'http://127.0.0.1:9',
 });
-const filho = spawn(BINARIO, [FONTE, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0', '--lang=pt-BR'], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+const filho = lancarAppIsolado(iso, BINARIO, [FONTE, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0', '--lang=pt-BR'], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 let saidaDevtools = '';
 const despejo = (pedaco) => { saidaDevtools += String(pedaco); };
 filho.stderr.on('data', despejo);

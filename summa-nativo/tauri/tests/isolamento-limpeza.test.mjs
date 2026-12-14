@@ -191,8 +191,9 @@ test('problemasDeIsolamentoDeRoteiro reprova roteiro novo sem o módulo comum', 
     "spawn('/caminho/Summa.app/Contents/MacOS/Electron', []);",
   ].join('\n');
   assert.deepEqual(problemasDeIsolamentoDeRoteiro(novoSemModulo), [
-    'sem import de ./isolamento-captura.mjs',
+    'sem import do isolamento-captura.mjs',
     'sem criarBaseIsolada( (isolamento e limpeza comuns)',
+    'lançamento de app fora de lancarAppIsolado/executarAppIsoladoSincrono',
   ]);
   const comModulo = [
     "import {criarBaseIsolada} from './isolamento-captura.mjs';",

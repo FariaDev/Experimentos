@@ -16,7 +16,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfComOutline} from './gerar-pdf-outline-b11f15.mjs';
-import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const RAIZ_PORT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CAPTURAS = path.join(RAIZ_PORT, 'capturas-prova-b11sel');
@@ -272,7 +272,7 @@ function lancarPorte() {
   const deslocamento = tamanhoLog();
   coletor.ultimos.clear(); coletor.buffers.clear();
   conferirSementeSintetica(RUNTIME, 'Curso B11 Sel');
-const filho = spawn(BIN, [], {
+const filho = lancarAppIsolado(iso, BIN, [], {
     detached: true,
     env: ambienteIsolado(iso, {
       SUMMA_NATIVO_CASCA: '1',

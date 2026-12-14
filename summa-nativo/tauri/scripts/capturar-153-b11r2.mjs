@@ -13,7 +13,7 @@ import {createRequire} from 'node:module';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
@@ -169,7 +169,7 @@ mkdirSync(CAPTURAS, {recursive: true});
 semearRuntime();
 const ambiente153 = ambienteIsolado(iso, {});
 mkdirSync(path.join(BASE, 'tmp'), {recursive: true});
-const filho = spawn(BIN_ELECTRON, [
+const filho = lancarAppIsolado(iso, BIN_ELECTRON, [
   FONTE, ...argumentosElectronIsolados(iso), `--remote-debugging-port=${PORTA}`, '--no-sandbox', '--lang=pt-BR',
 ], {
   env: ambienteIsolado(iso, {

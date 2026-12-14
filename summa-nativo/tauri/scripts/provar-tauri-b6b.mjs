@@ -6,7 +6,7 @@ import {spawn, execFile} from 'node:child_process';
 import {mkdirSync, existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {homedir} from 'node:os';
-import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const PROVA = join(homedir(), 'Library/Caches/summa-nativo/casca-b6-prova');
 const APP = join(PROVA, 'SummaTauriB6.app/Contents/MacOS/summa-nativo-tauri');
@@ -57,7 +57,7 @@ const env = ambienteIsolado(iso, {SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DI
 delete env.SUMMA_NATIVO_CASCA_VIRGEM;
 delete env.SUMMA_NATIVO_CASCA_ESCOLHA;
 delete env.SUMMA_NATIVO_CASCA_CONFIRMAR;
-const proc = spawn(APP, [], {env, stdio: ['ignore', 'pipe', 'pipe']});
+const proc = lancarAppIsolado(iso, APP, [], {env, stdio: ['ignore', 'pipe', 'pipe']});
 const linhas = [];
 proc.stdout.on('data', (d) => linhas.push(String(d)));
 proc.stderr.on('data', (d) => linhas.push(String(d)));

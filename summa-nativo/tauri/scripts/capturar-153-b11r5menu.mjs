@@ -22,7 +22,7 @@ import {fileURLToPath} from 'node:url';
 
 import {ClienteCdp, dimensoesPng} from './captura-cdp.mjs';
 import {gerarPdfComOutline} from './gerar-pdf-outline-b11f15.mjs';
-import {ambienteIsolado, argumentosElectronIsolados, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const RAIZ_PORT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
@@ -110,7 +110,7 @@ function lancarFiel() {
   env.SUMMA_DESK_SUPPRESS_FIRST_RUN = '1';
   /* -AppleLanguages (en-US): a preferência de idioma por-processo do
      macOS; é o que o Chromium lê para app.getLocale(). */
-  const filho = spawn(ELECTRON_BIN, [REF_DESK, '-AppleLanguages', '(en-US)',
+  const filho = lancarAppIsolado(iso, ELECTRON_BIN, [REF_DESK, '-AppleLanguages', '(en-US)',
     ...argumentosElectronIsolados(iso), `--remote-debugging-port=${PORTA_CDP}`], {
     detached: true, env, stdio: ['ignore', 'pipe', 'pipe'],
   });

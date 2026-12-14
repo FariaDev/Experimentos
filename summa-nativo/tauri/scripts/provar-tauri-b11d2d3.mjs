@@ -12,7 +12,7 @@ import {cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSy
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
@@ -158,7 +158,7 @@ rmSync(homeIso, {recursive: true, force: true});
 mkdirSync(homeIso, {recursive: true});
 mkdirSync(path.join(BASE, 'tmp'), {recursive: true});
 conferirSementeSintetica(runtime, 'Cálculo ILucas');
-const filho = spawn(BIN, [], {
+const filho = lancarAppIsolado(iso, BIN, [], {
   env: ambienteIsolado(iso, {
     SUMMA_NATIVO_CASCA: '1',
     SUMMA_NATIVO_CASCA_LIVRE: '1',

@@ -14,7 +14,7 @@ import {createRequire} from 'node:module';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 /** O caminho do fake do OpenCode do repositório (nada de cache alheio). */
 function ambiente_fake_path() {
@@ -191,7 +191,7 @@ const fakeLog = path.join(BASE, `fake153-a11y16-${tema}.log`);
    Electron rodar como node puro: fora do filho (fatia 14). */
 const ambiente153 = ambienteIsolado(iso, {});
 mkdirSync(path.join(BASE, 'tmp'), {recursive: true});
-const filho = spawn(BIN_ELECTRON, [
+const filho = lancarAppIsolado(iso, BIN_ELECTRON, [
   FONTE, ...argumentosElectronIsolados(iso), `--remote-debugging-port=${PORTA}`, '--no-sandbox', '--lang=pt-BR',
 ], {
   env: ambienteIsolado(iso, {

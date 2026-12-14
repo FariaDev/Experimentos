@@ -13,7 +13,7 @@
 import {spawn, spawnSync} from 'node:child_process';
 import {join} from 'node:path';
 
-import {ErroIsolamentoCaptura, ambienteIsolado, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {ambienteIsolado, exigirMateriaSintetica, lancarAppIsolado} from './isolamento-captura.mjs';
 
 /** @typedef {{largura: number, altura: number, dsf: number}} ViewportCaptura */
 /** @typedef {{tema: string, desk: string|null, saida: string|null, largura: number, altura: number, dsf: number, base: string|null}} ArgumentosCaptura */
@@ -246,18 +246,17 @@ export async function derrubarArvore(filho, plataforma = process.platform) {
  * janela (janela.swift + screencapture) para CDP puro.
  * @param {{binario: string, argsApp: string[], cwd: string,
  *          ambiente: Record<string, string>, condicaoBoot: string,
+ *          baseIsolada: {base: string, userDataDir: string, homeIso: string,
+ *            tmpDir: string, runtimeDir: string},
  *          expressaoCliqueBoot?: string, viewport: ViewportCaptura,
  *          marcadorSintetico?: string, timeoutBootMs?: number}} opcoes
  * @returns {Promise<Buffer>}
  */
 export async function capturarViaCdp(opcoes) {
-  /* Guarda dura (incidente de 12/12): sem --user-data-dir temporário
-     o Electron pode ler o userData real — aborta antes do spawn. */
-  if (!(opcoes.argsApp ?? []).some((arg) => String(arg).startsWith('--user-data-dir='))) {
-    throw new ErroIsolamentoCaptura('ERRO_ISOLAMENTO',
-      `argsApp=${JSON.stringify(opcoes.argsApp ?? [])}; esperado --user-data-dir temporário de argumentosElectronIsolados(criarBaseIsolada(...))`);
-  }
-  const filho = spawn(opcoes.binario, opcoes.argsApp, {
+  /* Lançamento pela função única: valida o ambiente isolado (HOME/
+     TMPDIR temporários e --user-data-dir temporário obrigatório —
+     incidente de 12/12) antes de o Electron nascer. */
+  const filho = lancarAppIsolado(opcoes.baseIsolada, opcoes.binario, opcoes.argsApp, {
     cwd: opcoes.cwd, env: opcoes.ambiente, detached: process.platform !== 'win32',
     stdio: ['ignore', 'pipe', 'pipe'],
   });

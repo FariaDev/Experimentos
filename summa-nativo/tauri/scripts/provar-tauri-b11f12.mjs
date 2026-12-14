@@ -11,7 +11,7 @@ import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
@@ -74,7 +74,7 @@ const ambiente = ambienteIsolado(iso, {
 mkdirSync(homeIso, {recursive: true});
 mkdirSync(ambiente.TMPDIR, {recursive: true});
 conferirSementeSintetica(runtime, 'Cálculo ILucas');
-const filho = spawn(BIN, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+const filho = lancarAppIsolado(iso, BIN, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 /* Sem drenar os pipes o buffer do SO enche e o app bloqueia na escrita. */
 filho.stderr.on('data', () => {});
 filho.stdout.on('data', () => {});
@@ -113,7 +113,7 @@ try {
     console.log(`tentativa ${tentativa + 1}: marco=${marco}`);
     if (!marco) {
       await derrubar();
-      const deNovo = spawn(BIN, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+      const deNovo = lancarAppIsolado(iso, BIN, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
       deNovo.stderr.on('data', () => {});
       deNovo.stdout.on('data', () => {});
       filho.pid = deNovo.pid;

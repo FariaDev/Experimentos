@@ -1,6 +1,7 @@
 // @ts-check
 /* Uma rodada no app do contrato (GPUI/Tauri): ver nucleo (medir-nucleo.mjs). */
 import {spawn} from 'node:child_process';
+import {mkdirSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
@@ -23,10 +24,17 @@ export async function rodarRodadaGenerica(ctx) {
   const topCpu = await topCpuForaDoAlvo();
   const tSpawn = Date.now();
   const rodada = novaRodadaBase(ctx.indice, ctx.papel, tSpawn, [...os.loadavg()], topCpu);
+  /* HOME/TMPDIR/XDG temporários próprios: rodada nunca toca a casa
+     nem os dados reais (a casca_dir em tmp já existia; o HOME herdado
+     vazava o armazenamento webview real no macOS). */
+  const baseMedida = path.join(os.tmpdir(), 'summa-nativo-medidas-cascarun');
+  for (const sub of ['home', 'tmp', 'xdg-data', 'xdg-config']) {
+    mkdirSync(path.join(baseMedida, sub), {recursive: true});
+  }
   const filho = spawn(ctx.exe, ['--pdf', ctx.pdfPath], {
     /* R16: o default do binário é a casca real; a rodada do contrato
        pede o calço (`=0`) e uma pasta tmp, nunca a de produção. */
-    env: {...process.env, SUMMA_NATIVO_MEDIR: '1', SUMMA_NATIVO_CASCA: '0', SUMMA_NATIVO_CASCA_DIR: path.join(os.tmpdir(), 'summa-nativo-medidas-cascarun'), ...(ctx.rolar ? {SUMMA_NATIVO_ROLAR: '1'} : {}), ...(ctx.envExtra ?? {})},
+    env: {...process.env, HOME: path.join(baseMedida, 'home'), TMPDIR: path.join(baseMedida, 'tmp'), XDG_DATA_HOME: path.join(baseMedida, 'xdg-data'), XDG_CONFIG_HOME: path.join(baseMedida, 'xdg-config'), SUMMA_NATIVO_MEDIR: '1', SUMMA_NATIVO_CASCA: '0', SUMMA_NATIVO_CASCA_DIR: baseMedida, ...(ctx.rolar ? {SUMMA_NATIVO_ROLAR: '1'} : {}), ...(ctx.envExtra ?? {})},
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   /** @type {EventoContrato[]} */

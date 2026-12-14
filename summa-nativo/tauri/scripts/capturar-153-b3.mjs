@@ -12,7 +12,7 @@ import {copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync} from '
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
 const destinoMeio = process.argv[3];
@@ -172,7 +172,7 @@ const ambiente = ambienteIsolado(iso, {
 });
 
 console.log(`[capturar-153] tema=${tema} runtime=${RUNTIME}`);
-const filho = spawn(BINARIO, [COPIA, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0'], {
+const filho = lancarAppIsolado(iso, BINARIO, [COPIA, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0'], {
   env: ambiente, stdio: ['ignore', 'pipe', 'pipe'], detached: true,
 });
 let saida = '';

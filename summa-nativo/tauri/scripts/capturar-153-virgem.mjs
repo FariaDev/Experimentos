@@ -12,7 +12,7 @@ import {spawn, execFile, execFileSync} from 'node:child_process';
 import {mkdirSync, readFileSync, writeFileSync, existsSync, rmSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada} from './isolamento-captura.mjs';
 import {extrairFonteDespejo} from './estrutural.mjs';
 
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
@@ -46,7 +46,7 @@ const ambiente = ambienteIsolado(iso, {
 // O harness pode exportar ELECTRON_RUN_AS_NODE=1; com ele o Electron roda
 // como Node puro e o main quebra (medido na fatia 15).
 delete ambiente.ELECTRON_RUN_AS_NODE;
-const filho = spawn(BINARIO, [REF_DESK, '-AppleLanguages', '(pt-BR)', ...argumentosElectronIsolados(iso), '--remote-debugging-port=0'], {cwd: REF_DESK, env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+const filho = lancarAppIsolado(iso, BINARIO, [REF_DESK, '-AppleLanguages', '(pt-BR)', ...argumentosElectronIsolados(iso), '--remote-debugging-port=0'], {cwd: REF_DESK, env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 let saidaDevtools = '';
 filho.stderr.on('data', (pedaco) => { saidaDevtools += String(pedaco); });
 

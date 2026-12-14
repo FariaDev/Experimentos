@@ -13,7 +13,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfComOutline} from './gerar-pdf-outline-b11f15.mjs';
-import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
@@ -119,7 +119,7 @@ const ambiente153 = ambienteIsolado(iso, {
 // O harness exporta ELECTRON_RUN_AS_NODE=1; com ele o binário roda como
 // Node puro e main.cjs quebra (medido na fatia 15).
 delete ambiente153.ELECTRON_RUN_AS_NODE;
-const filho = spawn(electronBin, [
+const filho = lancarAppIsolado(iso, electronBin, [
   REF_DESK, ...argumentosElectronIsolados(iso), `--remote-debugging-port=${PORT_DEBUG}`,
   '--noerrdialogs', '--disable-gpu-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader',
 ], {

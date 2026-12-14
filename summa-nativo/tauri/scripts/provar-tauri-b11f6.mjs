@@ -10,7 +10,7 @@ import {execFileSync, spawn} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import url from 'node:url';
-import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const RAIZ_PORT = path.dirname(path.dirname(url.fileURLToPath(import.meta.url)));
 /* B11F6_BASE: base fora do cache interno (disco interno no piso; F2). */
@@ -137,7 +137,7 @@ async function main() {
   });
   registrar(`porte b11f6: tema=${tema} binário=${binario} runtime=${C} portaTutor=${porta}`);
   conferirSementeSintetica(C, 'Estudo (B.1)');
-const filho = spawn(binario, [], {env, stdio: ['ignore', 'pipe', 'pipe']});
+const filho = lancarAppIsolado(iso, binario, [], {env, stdio: ['ignore', 'pipe', 'pipe']});
   let saidaProcesso = '';
   filho.stdout.on('data', (/** @type {Buffer} */ d) => { saidaProcesso += d.toString(); });
   filho.stderr.on('data', (/** @type {Buffer} */ d) => { saidaProcesso += d.toString(); });

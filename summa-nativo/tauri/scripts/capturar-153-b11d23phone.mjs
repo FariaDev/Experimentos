@@ -28,7 +28,7 @@ import {networkInterfaces} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
-import {
+import {lancarAppIsolado, 
   ambienteIsolado, argumentosElectronIsolados, conferirSementeSintetica,
   criarBaseIsolada, exigirMateriaSintetica,
 } from './isolamento-captura.mjs';
@@ -304,7 +304,7 @@ async function fotografarTema(fonte, tema, fase, iso, paths) {
     ...(fase === 'pagina' ? {DESK_TEST: '1', LEARNING_DESK_PHONE_HOST: '127.0.0.1'} : {}),
   });
   delete env.LEARNING_DESK_RUNTIME;
-  const filho = spawn(electron, [fonte, ...argumentosElectronIsolados(iso), `--remote-debugging-port=${porta}`],
+  const filho = lancarAppIsolado(iso, electron, [fonte, ...argumentosElectronIsolados(iso), `--remote-debugging-port=${porta}`],
     {env, stdio: ['ignore', 'pipe', 'pipe']});
   let logErr = '';
   filho.stderr.on('data', (/** @type {Buffer} */ c) => { logErr += String(c); });

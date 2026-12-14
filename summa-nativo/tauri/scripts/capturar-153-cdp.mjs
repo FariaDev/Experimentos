@@ -106,6 +106,7 @@ async function principal(argv) {
     ],
     cwd: desk,
     ambiente,
+    baseIsolada: iso,
     condicaoBoot: `!![...document.querySelectorAll('button, .aba')].find((el) => (el.innerText || el.textContent || '').includes('Caderno'))`,
     expressaoCliqueBoot: `(() => {
       const b = [...document.querySelectorAll('button')].find((x) => (x.innerText || '').trim() === 'Entendi' && x.offsetParent !== null);

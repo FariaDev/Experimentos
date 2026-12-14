@@ -11,7 +11,7 @@ import {spawn, execFile} from 'node:child_process';
 import {mkdirSync, existsSync, cpSync, rmSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const cenario = process.argv[2] || 'explorar';
 const tema = process.argv[3] === 'escuro' ? 'escuro' : 'claro';
@@ -87,7 +87,7 @@ function esperar(ms) {
 async function subir(extras) {
   const dir = extras.SUMMA_NATIVO_CASCA_DIR || DIR_SEED;
   if (!extras.SUMMA_NATIVO_CASCA_VIRGEM) conferirSementeSintetica(dir, 'Estudo (B.1)');
-const filho = spawn(BINARIO, [], {
+const filho = lancarAppIsolado(iso, BINARIO, [], {
     env: ambienteIsolado(iso, {SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: dir, ...extras}),
     stdio: ['ignore', 'pipe', 'pipe'],
   });

@@ -19,7 +19,7 @@ import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
-import {
+import {lancarAppIsolado, 
   ambienteIsolado, argumentosElectronIsolados, conferirSementeSintetica,
   criarBaseIsolada, exigirMateriaSintetica,
 } from './isolamento-captura.mjs';
@@ -71,7 +71,7 @@ function medirPdf(caminho) {
 async function rodarFiel() {
   const iso = criarBaseIsolada('mediabox-n37-fiel');
   console.log(`[fiel] base isolada ${iso.base}`);
-  const filho = spawn(BIN_ELECTRON, [SCRIPT_FIEL, ...argumentosElectronIsolados(iso)], {
+  const filho = lancarAppIsolado(iso, BIN_ELECTRON, [SCRIPT_FIEL, ...argumentosElectronIsolados(iso)], {
     env: ambienteIsolado(iso, {SUMMA_N37_DESK: FONTE, SUMMA_N37_OUT: PDF_FIEL}),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -141,7 +141,7 @@ async function rodarPorte() {
   const paiEscolhido = path.join(BASE_PORTE, 'pai-escolhido');
   mkdirSync(paiEscolhido, {recursive: true});
   console.log(`[porte] base isolada ${iso.base}; runtime ${RUNTIME}`);
-  const filho = spawn(BIN_PORTE, [], {
+  const filho = lancarAppIsolado(iso, BIN_PORTE, [], {
     env: ambienteIsolado(iso, {
       SUMMA_NATIVO_CASCA: '1',
       SUMMA_NATIVO_CASCA_LIVRE: '1',

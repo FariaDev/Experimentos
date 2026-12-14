@@ -14,7 +14,7 @@ import {createRequire} from 'node:module';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 /** O caminho do fake do OpenCode do repositório (nada de cache alheio). */
 function ambiente_fake_path() {
@@ -165,7 +165,7 @@ const fakeLog = path.join(BASE, `fake153-ggb14-${tema}.log`);
 /* ELECTRON_RUN_AS_NODE=1 vem do ambiente do harness e faria o
    Electron rodar como node puro (o `protocol` fiel some): fora do filho. */
 const ambiente153 = ambienteIsolado(iso, {});
-const filho = spawn(process.execPath, [
+const filho = lancarAppIsolado(iso, process.execPath, [
   path.join(FONTE, 'node_modules/electron/cli.js'), FONTE, ...argumentosElectronIsolados(iso),
   `--remote-debugging-port=${PORTA}`, '--no-sandbox', '--lang=pt-BR',
 ], {

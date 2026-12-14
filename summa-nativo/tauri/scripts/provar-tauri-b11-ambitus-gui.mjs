@@ -16,7 +16,7 @@ import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-import {
+import {lancarAppIsolado, 
   ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica,
 } from './isolamento-captura.mjs';
 
@@ -148,7 +148,7 @@ const ambiente = ambienteIsolado(iso, {
   FAKE_OPENCODE_LOG: path.join(runtime, 'fake-serve.jsonl'),
   FAKE_OPENCODE_REPLY: TEXTO_TINTA_FAKE,
 });
-const filho = spawn(binario, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+const filho = lancarAppIsolado(iso, binario, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 const saidaProcesso = [];
 filho.stdout.on('data', (pedaco) => saidaProcesso.push(String(pedaco)));
 filho.stderr.on('data', (pedaco) => saidaProcesso.push(String(pedaco)));

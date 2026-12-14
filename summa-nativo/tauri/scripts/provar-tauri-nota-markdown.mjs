@@ -19,7 +19,7 @@ import {fileURLToPath} from 'node:url';
 
 import {ErroNomeadoCaptura, dimensoesPng} from './captura-cdp.mjs';
 import {localizarTauriDriver} from './capturar-tauri-webdriver.mjs';
-import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 import {DESCRITOR_TUTOR, SESSAO_TUTOR} from '../casca-real/tutor-fake.mjs';
 
 const MARCADOR_SINTETICO = 'Curso Sintético Notas';
@@ -112,7 +112,7 @@ async function principal(argv) {
   const iso = criarBaseIsolada(`provar-tauri-nota-markdown-${args.tema}`);
   const notaDaMateria = semearRuntime(iso.runtimeDir, args.tema);
   mkdirSync(args.saida, {recursive: true});
-  const filho = spawn(localizarTauriDriver(null), ['--port', String(args.porta)], {
+  const filho = lancarAppIsolado(iso, localizarTauriDriver(null), ['--port', String(args.porta)], {
     env: ambienteIsolado(iso, {
       SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: iso.runtimeDir, SUMMA_NATIVO_TEMA: args.tema,
       SUMMA_NATIVO_TUTOR_FAKE: '1', LANG: 'pt_BR.UTF-8', LANGUAGE: 'pt_BR',

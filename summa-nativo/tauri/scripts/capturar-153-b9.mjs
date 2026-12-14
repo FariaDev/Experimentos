@@ -15,7 +15,7 @@ import {existsSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica, conferirSementeSintetica} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica, conferirSementeSintetica} from './isolamento-captura.mjs';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ_PORT = path.dirname(RAIZ);
@@ -122,7 +122,7 @@ const env = ambienteIsolado(iso, {
 delete env.ELECTRON_RUN_AS_NODE;
 
 conferirSementeSintetica(RUNTIME, 'Estudo (B.9)');
-const filho = spawn(BINARIO, [
+const filho = lancarAppIsolado(iso, BINARIO, [
   `--remote-debugging-port=${porta}`,
   ...argumentosElectronIsolados(iso),
   '.',

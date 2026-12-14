@@ -2,7 +2,7 @@ import {spawn} from 'node:child_process';
 import {existsSync, mkdirSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {
+import {lancarAppIsolado, 
   ambienteIsolado, argumentosElectronIsolados, conferirSementeSintetica, criarBaseIsolada,
 } from './isolamento-captura.mjs';
 
@@ -64,7 +64,7 @@ const env = ambienteIsolado(iso, {
   FAKE_OPENCODE_LOG: path.join(runtime, 'fake-serve.jsonl'),
 }, {ambienteBase});
 const args = lado === 'fiel' ? [alvo, ...argumentosElectronIsolados(iso)] : [];
-const filho = spawn(binario, args, {cwd: lado === 'fiel' ? alvo : path.dirname(binario), env, stdio: 'inherit'});
+const filho = lancarAppIsolado(iso, binario, args, {cwd: lado === 'fiel' ? alvo : path.dirname(binario), env, stdio: 'inherit'});
 console.log(`pid=${filho.pid} lado=${lado} tema=${tema} cenário=${cenario}`);
 console.log(cenario === 'curso'
   ? `Antes de fotografar, confira "${marcador}" no título nativo da janela desse PID.`

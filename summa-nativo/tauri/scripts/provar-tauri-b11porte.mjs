@@ -27,7 +27,7 @@ import {spawn, execFile} from 'node:child_process';
 import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {promisify} from 'node:util';
 import path from 'node:path';
-import {criarBaseIsolada, registrarDirCascaDaProva, registrarRaizDaProva} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, criarBaseIsolada, registrarDirCascaDaProva, registrarRaizDaProva} from './isolamento-captura.mjs';
 import {fileURLToPath} from 'node:url';
 
 const execFileP = promisify(execFile);
@@ -213,10 +213,7 @@ const homeIso = path.join(BASE, 'home');
 rmSync(homeIso, {recursive: true, force: true});
 mkdirSync(homeIso, {recursive: true});
 mkdirSync(path.join(BASE, 'tmp'), {recursive: true});
-const ambienteSpawn = {
-  ...process.env,
-  HOME: homeIso,
-  TMPDIR: path.join(BASE, 'tmp'),
+const ambienteSpawn = ambienteIsolado(iso, {
   SUMMA_NATIVO_CASCA: '1',
   SUMMA_NATIVO_CASCA_DIR: runtime,
   SUMMA_NATIVO_TEMA: tema,
@@ -226,12 +223,12 @@ const ambienteSpawn = {
   CORES_FORCADAS: tema === 'escuro'
     ? 'fundo:#1f1d1a;superficie:#33302a;'
     : 'fundo:#f7f4ec;superficie:#ffffff;',
-};
+});
 if (USAR_COSTURA) ambienteSpawn.SUMMA_NATIVO_CASCA_ESCOLHA = caminhoCostura;
 /* Export: relógio fixo no instante da captura fiel (05:57 BRT) para o
    nome datado do arquivo e o toast casarem com o par fiel. */
 if (frente === 'export') ambienteSpawn.SUMMA_NATIVO_RELOGIO_FIXO_MS = '1797065820000';
-const filho = spawn(BIN, [], {env: ambienteSpawn, stdio: ['ignore', 'pipe', 'pipe']});
+const filho = lancarAppIsolado(iso, BIN, [], {env: ambienteSpawn, stdio: ['ignore', 'pipe', 'pipe']});
 const log = [];
 filho.stderr.on('data', (pedaco) => log.push(String(pedaco)));
 filho.stdout.on('data', (pedaco) => log.push(String(pedaco)));

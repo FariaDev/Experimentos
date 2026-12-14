@@ -10,7 +10,7 @@ import {homedir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from '../scripts/isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from '../scripts/isolamento-captura.mjs';
 
 const DIR_TESTES = dirname(fileURLToPath(import.meta.url));
 const DIR_TAURI = resolve(DIR_TESTES, '..');
@@ -132,7 +132,7 @@ class SessaoApp {
       SUMMA_NATIVO_CASCA_DIR: join(SAIDA, 'fatia-run'),
       ...envExtra,
     });
-    this.filho = spawn(BIN, args, {env, detached: true, stdio: ['ignore', 'pipe', 'pipe']});
+    this.filho = lancarAppIsolado(iso, BIN, args, {env, detached: true, stdio: ['ignore', 'pipe', 'pipe']});
     this.pid = this.filho.pid;
     this.filho.stdout.setEncoding('utf8');
     this.filho.stderr.setEncoding('utf8');

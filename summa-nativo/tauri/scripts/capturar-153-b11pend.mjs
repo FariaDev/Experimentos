@@ -14,7 +14,7 @@ import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeF
 import {createRequire} from 'node:module';
 import {promisify} from 'node:util';
 import path from 'node:path';
-import {criarBaseIsolada, registrarRaizDaProva} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, criarBaseIsolada, registrarRaizDaProva} from './isolamento-captura.mjs';
 import {fileURLToPath} from 'node:url';
 
 const execFileP = promisify(execFile);
@@ -206,20 +206,16 @@ mkdirSync(BASE, {recursive: true});
 mkdirSync(CAPTURAS, {recursive: true});
 const dialogoExport = frente === 'export';
 const semente = await semear(dialogoExport);
-const ambiente = {...process.env, HOME: HOME_ISO, TMPDIR: path.join(BASE, 'tmp')};
-delete ambiente.ELECTRON_RUN_AS_NODE;
-delete ambiente.LEARNING_DESK_RUNTIME;
-mkdirSync(path.join(BASE, 'tmp'), {recursive: true});
-const envSpawn = {
-  ...ambiente,
+const envSpawn = ambienteIsolado(iso, {
   LEARNING_DESK_DIR: FONTE,
   LEARNING_DESK_OPENCODE: ambiente_fake_path(),
   SUMMA_NO_REDIRECT: '1',
-};
-if (!dialogoExport) envSpawn.LEARNING_DESK_RUNTIME = RUNTIME;
-const argsElectron = [FONTE, `--remote-debugging-port=${PORTA}`, '--no-sandbox', '--lang=pt-BR'];
-if (dialogoExport) argsElectron.push(`--user-data-dir=${path.join(BASE, 'userdata')}`);
-const filho = spawn(BIN_ELECTRON, argsElectron, {
+  ...(dialogoExport ? {} : {LEARNING_DESK_RUNTIME: RUNTIME}),
+});
+/* userData temporário SEMPRE (não só no modo diálogo): sem a flag o
+   Electron lê o userData real no macOS (incidente de 12/12). */
+const argsElectron = [FONTE, `--user-data-dir=${path.join(BASE, 'userdata')}`, `--remote-debugging-port=${PORTA}`, '--no-sandbox', '--lang=pt-BR'];
+const filho = lancarAppIsolado(iso, BIN_ELECTRON, argsElectron, {
   env: envSpawn, stdio: ['ignore', 'pipe', 'pipe'],
 });
 const log = [];

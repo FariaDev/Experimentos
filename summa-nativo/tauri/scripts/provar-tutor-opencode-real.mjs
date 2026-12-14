@@ -7,7 +7,7 @@ import {createServer} from 'node:http';
 import path from 'node:path';
 import {setTimeout as esperarMs} from 'node:timers/promises';
 
-import {ambienteIsolado, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 import {localizarTauriDriver} from './capturar-tauri-webdriver.mjs';
 
 const CURSO = 'Curso sintético — tutor real';
@@ -194,8 +194,8 @@ const env = ambienteDaProva(iso, path.resolve(opencode), `http://127.0.0.1:${end
 const manual = argv.includes('--manual') || process.platform === 'darwin';
 const porta = Number(valor('--porta') || 4444);
 const wd = webdriver(porta);
-const filho = manual ? spawn(path.resolve(binario), [], {env, stdio: 'inherit'}) :
-  spawn(localizarTauriDriver(null), ['--port', String(porta), ...(valor('--native-driver') ? ['--native-driver', valor('--native-driver')] : [])],
+const filho = manual ? lancarAppIsolado(iso, path.resolve(binario), [], {env, stdio: 'inherit'}) :
+  lancarAppIsolado(iso, localizarTauriDriver(null), ['--port', String(porta), ...(valor('--native-driver') ? ['--native-driver', valor('--native-driver')] : [])],
     {env, stdio: 'inherit', windowsHide: true});
 let sessao = '';
 try {

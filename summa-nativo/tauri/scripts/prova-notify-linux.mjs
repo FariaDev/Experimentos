@@ -4,7 +4,7 @@ import {createWriteStream, mkdirSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
-import {
+import {lancarAppIsolado, 
   ambienteIsolado, argumentosElectronIsolados, conferirSementeSintetica, criarBaseIsolada,
 } from './isolamento-captura.mjs';
 
@@ -53,7 +53,7 @@ const port = 9383;
 const exe = fiel ? path.join(alvo, 'node_modules/electron/dist/electron') : alvo;
 const args = fiel ? [alvo, ...argumentosElectronIsolados(iso),
   `--remote-debugging-port=${port}`, '--no-sandbox', '--lang=pt-BR'] : [];
-const app = spawn(exe, args, {cwd: fiel ? alvo : path.dirname(exe), env,
+const app = lancarAppIsolado(iso, exe, args, {cwd: fiel ? alvo : path.dirname(exe), env,
   stdio: ['ignore', 'pipe', 'pipe']});
 let falhaSpawn;
 app.on('error', (erro) => { falhaSpawn = erro; });

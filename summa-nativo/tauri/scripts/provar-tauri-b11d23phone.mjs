@@ -26,7 +26,7 @@ import {networkInterfaces} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
-import {
+import {lancarAppIsolado, 
   ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica,
 } from './isolamento-captura.mjs';
 import {escreverSementeMesaLimpa} from './semente-mesa-limpa.mjs';
@@ -255,7 +255,7 @@ async function fotografarTema(bin, tema, fase, iso, paths, lan) {
     const buf = readFileSync(caminhoDeskLog);
     return buf.length > inicioDeskLog ? buf.subarray(inicioDeskLog).toString('utf8') : '';
   };
-  const filho = spawn(bin, [], {env, stdio: ['ignore', 'pipe', 'pipe']});
+  const filho = lancarAppIsolado(iso, bin, [], {env, stdio: ['ignore', 'pipe', 'pipe']});
   let log = '';
   filho.stdout.on('data', (/** @type {Buffer} */ c) => { log += String(c); });
   filho.stderr.on('data', (/** @type {Buffer} */ c) => { log += String(c); });

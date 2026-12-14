@@ -17,7 +17,7 @@ import {homedir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-import {ambienteIsolado, criarBaseIsolada} from '../scripts/isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, criarBaseIsolada} from '../scripts/isolamento-captura.mjs';
 
 const DIR_TESTE = dirname(fileURLToPath(import.meta.url));
 const PORTA = Number(process.env.SUMMA_ATUALIZADOR_PORTA ?? 18765);
@@ -137,7 +137,7 @@ class SessaoAtualizador {
       SUMMA_NATIVO_ATUALIZADOR: '1',
       SUMMA_NATIVO_ATUALIZAR_INSTALAR: instalar ? '1' : '0',
     });
-    this.filho = spawn(binario, [], {env, detached: true, stdio: ['ignore', 'pipe', 'pipe']});
+    this.filho = lancarAppIsolado(iso, binario, [], {env, detached: true, stdio: ['ignore', 'pipe', 'pipe']});
     this.pidInicial = this.filho.pid;
     this.filho.stdout.setEncoding('utf8');
     this.filho.stderr.setEncoding('utf8');

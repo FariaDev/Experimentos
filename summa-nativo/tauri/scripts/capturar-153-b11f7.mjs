@@ -31,7 +31,7 @@ import url from 'node:url';
 import {promisify} from 'node:util';
 
 import {gerarPdfSintetico} from './gerar-pdf-sintetico.mjs';
-import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
 const RAIZ_PORT = path.dirname(path.dirname(url.fileURLToPath(import.meta.url)));
@@ -256,7 +256,7 @@ async function main() {
   delete env.SUMMA_NATIVO_TEMA_CLARO;
   delete env.SUMMA_NATIVO_TEMA_ESCURO;
   registrar(`fiel 1.5.3 b11f7: tema=${tema} runtime=${RUNTIME} porta=${porta}`);
-  const filho = spawn(electron, [FONTE, ...argumentosElectronIsolados(iso), `--remote-debugging-port=${porta}`], {env, detached: true, stdio: ['ignore', 'pipe', 'pipe']});
+  const filho = lancarAppIsolado(iso, electron, [FONTE, ...argumentosElectronIsolados(iso), `--remote-debugging-port=${porta}`], {env, detached: true, stdio: ['ignore', 'pipe', 'pipe']});
   let saidaProcesso = '';
   filho.stdout?.on('data', (/** @type {Buffer} */ d) => { saidaProcesso += d.toString(); });
   filho.stderr?.on('data', (/** @type {Buffer} */ d) => { saidaProcesso += d.toString(); });

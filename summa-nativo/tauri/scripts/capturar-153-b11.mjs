@@ -13,7 +13,7 @@ import {existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:f
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ_PORT = path.dirname(RAIZ_SCRIPTS);
@@ -204,7 +204,7 @@ if (cenario === 'imagem') {
   }]);
 }
 
-const filho = spawn(BINARIO, [
+const filho = lancarAppIsolado(iso, BINARIO, [
   `--remote-debugging-port=${porta}`,
   ...argumentosElectronIsolados(iso),
   '.',

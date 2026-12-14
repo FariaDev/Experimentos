@@ -360,7 +360,10 @@ export async function rodarRodadaSummaPublicada(ctx) {
   const tSpawn = Date.now();
   const rodada = novaRodadaBase(ctx.indice, ctx.papel, tSpawn, [...os.loadavg()], topCpu);
   const unthrottled = ['--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'];
-  const filho = spawn(binario, [`--remote-debugging-port=${porta}`, ...unthrottled], {env, stdio: ['ignore', 'pipe', 'pipe']});
+  /* --user-data-dir temporário explícito: no macOS o Electron ignora
+     o HOME isolado para userData e leria o real (incidente de 12/12). */
+  fs.mkdirSync(path.join(runtime.raiz, 'user-data'), {recursive: true});
+  const filho = spawn(binario, [`--user-data-dir=${path.join(runtime.raiz, 'user-data')}`, `--remote-debugging-port=${porta}`, ...unthrottled], {env, stdio: ['ignore', 'pipe', 'pipe']});
   let saiu = false;
   filho.once('error', () => { saiu = true; });
   filho.once('exit', () => { saiu = true; });

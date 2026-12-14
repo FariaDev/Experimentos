@@ -19,7 +19,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfSintetico} from './gerar-pdf-sintetico.mjs';
-import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
 const cenario = process.argv[2];
@@ -167,7 +167,7 @@ conferirSementeSintetica(runtime, 'Cálculo ILucas');
    no b6) — sem isto o navigator sai en-GB do sistema e o despejo é
    recusado na decodificação, mesmo com a UI em pt-BR pela semente. */
 const argvFilho = ladoProva === 'estrutura' ? ['-AppleLanguages', '(pt-BR)'] : [];
-const filho = spawn(BIN, argvFilho, {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+const filho = lancarAppIsolado(iso, BIN, argvFilho, {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 const log = [];
 filho.stderr.on('data', (pedaco) => log.push(String(pedaco)));
 filho.stdout.on('data', (pedaco) => log.push(String(pedaco)));

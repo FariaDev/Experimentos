@@ -21,7 +21,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfComOutline} from './gerar-pdf-outline-b11f15.mjs';
-import {criarBaseIsolada, registrarRaizDaProva} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, registrarRaizDaProva} from './isolamento-captura.mjs';
 
 const RAIZ_PORT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CAPTURAS = path.join(RAIZ_PORT, 'capturas-prova-b11editor');
@@ -215,22 +215,21 @@ const EXPRESSAO_ESTADO = `(() => {
 })()`;
 
 function lancarFiel() {
-  const env = {...process.env, HOME: HOME_PROVA};
-  delete env.ELECTRON_RUN_AS_NODE;
-  delete env.LEARNING_DESK_RUNTIME;
-  env.LEARNING_DESK_RUNTIME = RUNTIME;
-  env.LEARNING_DESK_DIR = REF_DESK;
-  env.LEARNING_DESK_OPENCODE = FAKE;
-  env.SUMMA_NATIVO_RUNTIME = RUNTIME;
-  env.SUMMA_NATIVO_FAKE_OPENCODE = FAKE;
-  env.SUMMA_NATIVO_TUTOR_FAKE = '1';
-  env.FAKE_OPENCODE_LOG = path.join(RUNTIME, 'fake-serve.jsonl');
-  env.SUMMA_DESK_SUPPRESS_FIRST_RUN = '1';
+  const env = ambienteIsolado(iso, {
+    LEARNING_DESK_RUNTIME: RUNTIME,
+    LEARNING_DESK_DIR: REF_DESK,
+    LEARNING_DESK_OPENCODE: FAKE,
+    SUMMA_NATIVO_RUNTIME: RUNTIME,
+    SUMMA_NATIVO_FAKE_OPENCODE: FAKE,
+    SUMMA_NATIVO_TUTOR_FAKE: '1',
+    FAKE_OPENCODE_LOG: path.join(RUNTIME, 'fake-serve.jsonl'),
+    SUMMA_DESK_SUPPRESS_FIRST_RUN: '1',
+  });
   /* Recaptura B.11: o idioma virgem da fiel vem do locale do sistema
      (en nesta máquina) e o do porte é pt-BR por default — o par saía
      com seed de idioma diferente dos dois lados. --lang=pt-BR alinha
      a semente fiel à do porte (só harness; o produto não muda). */
-  const filho = spawn(ELECTRON_BIN, [REF_DESK, '--lang=pt-BR', `--remote-debugging-port=${PORTA_CDP}`], {
+  const filho = lancarAppIsolado(iso, ELECTRON_BIN, [REF_DESK, ...argumentosElectronIsolados(iso), '--lang=pt-BR', `--remote-debugging-port=${PORTA_CDP}`], {
     detached: true, env, stdio: ['ignore', 'pipe', 'pipe'],
   });
   filho.stdout.on('data', (d) => process.stdout.write(`[153] ${d}`));

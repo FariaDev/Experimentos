@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import url from 'node:url';
-import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const RAIZ_PORT = path.dirname(path.dirname(url.fileURLToPath(import.meta.url)));
 /* B11F6_BASE: base (ref153 + runtime) fora do cache interno — a cópia
@@ -224,7 +224,7 @@ async function main() {
   delete env.SUMMA_NATIVO_TEMA_CLARO;
   delete env.SUMMA_NATIVO_TEMA_ESCURO;
   registrar(`fiel 1.5.3 b11f6: tema=${tema} runtime=${RUNTIME} porta=${porta} (DESK_TEST=1, fixture de captura)`);
-  const filho = spawn(electron, [FONTE, ...argumentosElectronIsolados(iso), `--remote-debugging-port=${porta}`, '--use-mock-keychain'], {
+  const filho = lancarAppIsolado(iso, electron, [FONTE, ...argumentosElectronIsolados(iso), `--remote-debugging-port=${porta}`, '--use-mock-keychain'], {
     env, detached: true, stdio: ['ignore', 'pipe', 'pipe'],
   });
   let saidaProcesso = '';

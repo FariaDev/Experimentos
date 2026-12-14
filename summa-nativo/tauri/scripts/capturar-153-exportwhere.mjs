@@ -22,7 +22,7 @@ import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeF
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
-import {
+import {lancarAppIsolado, 
   ambienteIsolado, argumentosElectronIsolados, conferirSementeSintetica,
   criarBaseIsolada, exigirMateriaSintetica,
 } from './isolamento-captura.mjs';
@@ -219,7 +219,7 @@ async function fotografarTema(fonte, tema, iso, paths) {
     PATH: process.env.PATH || '/usr/bin:/bin:/usr/local/bin',
   });
   delete env.LEARNING_DESK_RUNTIME;
-  const filho = spawn(electron, [fonte, ...argumentosElectronIsolados(iso), `--remote-debugging-port=${porta}`],
+  const filho = lancarAppIsolado(iso, electron, [fonte, ...argumentosElectronIsolados(iso), `--remote-debugging-port=${porta}`],
     {env, stdio: ['ignore', 'pipe', 'pipe']});
   let logErr = '';
   filho.stderr.on('data', (/** @type {Buffer} */ c) => { logErr += String(c); });

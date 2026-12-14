@@ -16,7 +16,7 @@ import {execFileSync} from 'node:child_process';
 import {existsSync, mkdirSync, readdirSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada} from './isolamento-captura.mjs';
+import {executarAppIsoladoSincrono, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const RAIZ_TAURI = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const CACHE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo');
@@ -159,5 +159,5 @@ app.whenReady().then(async () => {
 const caminhoHarness = path.join(BASE, 'harness.cjs');
 writeFileSync(caminhoHarness, harness);
 const ambienteHarness = ambienteIsolado(iso, {});
-execFileSync(binarioElectron, [...argumentosElectronIsolados(iso), caminhoHarness], {env: ambienteHarness, stdio: 'inherit'});
+executarAppIsoladoSincrono(iso, binarioElectron, [...argumentosElectronIsolados(iso), caminhoHarness], {env: ambienteHarness, stdio: 'inherit'});
 console.log('harness 1.5.3 encerrado; pasta isolada em', BASE);

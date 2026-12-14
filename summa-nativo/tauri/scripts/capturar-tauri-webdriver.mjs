@@ -20,7 +20,7 @@ import {homedir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {ErroNomeadoCaptura, VIEWPORT_PADRAO, dimensoesPng} from './captura-cdp.mjs';
-import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 /* Marcador da matéria sintética semeada no runtime isolado (revisão
    Testes A2): sem ele na fonte da página, o driver pode ter lançado o
@@ -140,7 +140,7 @@ async function principal(argv) {
     theme: 'light', chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3',
   })}\n`);
   conferirSementeSintetica(iso.runtimeDir, MARCADOR_SINTETICO);
-  const filho = spawn(driver, ['--port', String(argumentos.porta)], {
+  const filho = lancarAppIsolado(iso, driver, ['--port', String(argumentos.porta)], {
     env: ambienteIsolado(iso, {
       SUMMA_NATIVO_CASCA: '1',
       SUMMA_NATIVO_CASCA_DIR: iso.runtimeDir,

@@ -15,7 +15,7 @@ import {spawn} from 'node:child_process';
 import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const RAIZ_TAURI = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
@@ -118,7 +118,7 @@ const caminhoLog = path.join(runtime, 'desk.log');
 /* Log limpo por corrida: o marco é da sonda DESTA subida, não de uma manual. */
 try { unlinkSync(caminhoLog); } catch { /* ainda não existe */ }
 conferirSementeSintetica(runtime, 'Cálculo ILucas');
-const filho = spawn(BIN, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+const filho = lancarAppIsolado(iso, BIN, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 /* Fatia curta: ativa em laço enquanto a sonda imprime a prévia — com a
    janela oculta a impressão trava e o marco nunca chega; uma ativação só
    no início também não basta (outra janela pode tomar o foco depois). O

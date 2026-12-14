@@ -16,7 +16,7 @@ import {fileURLToPath} from 'node:url';
 
 import {ErroNomeadoCaptura} from './captura-cdp.mjs';
 import {localizarTauriDriver} from './capturar-tauri-webdriver.mjs';
-import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const MARCADOR_SINTETICO = 'Curso Sintético Anotações';
 const ID_SEMEADA = 'nota-semeada-b7';
@@ -86,7 +86,7 @@ async function principal(argv) {
   const iso = criarBaseIsolada('provar-tauri-anotacao-remover');
   semearRuntime(iso.runtimeDir);
   mkdirSync(args.saida, {recursive: true});
-  const filho = spawn(localizarTauriDriver(null), ['--port', String(args.porta)], {
+  const filho = lancarAppIsolado(iso, localizarTauriDriver(null), ['--port', String(args.porta)], {
     env: ambienteIsolado(iso, {
       SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: iso.runtimeDir, SUMMA_NATIVO_TEMA: 'claro',
       SUMMA_NATIVO_TUTOR_FAKE: '1', LANG: 'pt_BR.UTF-8', LANGUAGE: 'pt_BR',

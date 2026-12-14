@@ -27,7 +27,7 @@ import {fileURLToPath} from 'node:url';
 
 import {dimensoesPng} from './captura-cdp.mjs';
 import {gerarPdfComOutline} from './gerar-pdf-outline-b11f15.mjs';
-import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const RAIZ_PORT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
@@ -159,7 +159,7 @@ function lancarPorte() {
      navigator.language daí) + LANG; nenhum ?lang= é injetado pelo
      roteiro — o binário só o adiciona com idioma salvo, e a semente é
      virgem. */
-  const filho = spawn(BIN, ['-AppleLanguages', '(en-US)'], {
+  const filho = lancarAppIsolado(iso, BIN, ['-AppleLanguages', '(en-US)'], {
     detached: true,
     env: ambienteIsolado(iso, {
       SUMMA_NATIVO_CASCA: '1',

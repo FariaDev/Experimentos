@@ -19,7 +19,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfComOutline} from './gerar-pdf-outline-b11f15.mjs';
-import {ambienteIsolado, argumentosElectronIsolados, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
+import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const RAIZ_PORT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
@@ -105,7 +105,7 @@ function lancarFiel() {
   env.SUMMA_NATIVO_TUTOR_FAKE = '1';
   env.FAKE_OPENCODE_LOG = path.join(RUNTIME, 'fake-serve.jsonl');
   env.SUMMA_DESK_SUPPRESS_FIRST_RUN = '1';
-  const filho = spawn(ELECTRON_BIN, [REF_DESK, ...argumentosElectronIsolados(iso), `--lang=${LANG}`, `--remote-debugging-port=${PORTA_CDP}`], {
+  const filho = lancarAppIsolado(iso, ELECTRON_BIN, [REF_DESK, ...argumentosElectronIsolados(iso), `--lang=${LANG}`, `--remote-debugging-port=${PORTA_CDP}`], {
     detached: true, env, stdio: ['ignore', 'pipe', 'pipe'],
   });
   filho.stdout.on('data', (d) => process.stdout.write(`[153] ${d}`));
