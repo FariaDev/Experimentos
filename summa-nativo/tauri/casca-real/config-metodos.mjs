@@ -111,6 +111,38 @@ export function criarMetodosConfig(deps) {
 
   const configSemMaterias = () => configGuardada?.courses.length === 0;
 
+  function cursoAtivoConfig(estado = deps.lerEstado()) {
+    const id = estado.activeCourseId;
+    if (!configGuardada || id === ID_LIVRE_METODOS) return null;
+    return configGuardada.courses.find((/** @type {any} */ curso) => curso.id === id)
+      || cursosVisiveisConfig(configGuardada)[0] || configGuardada.courses[0] || null;
+  }
+
+  /** @param {string} pasta */
+  async function bibliotecaCursoConfig(pasta) {
+    /** @type {any[]} */
+    let library = [];
+    if (pasta) {
+      try {
+        const achados = await deps.invoke('casca_listar_pdfs', {dir: pasta});
+        if (Array.isArray(achados)) {
+          library = achados
+            .filter((item) => item && typeof item.path === 'string')
+            .map((item) => ({name: String(item.name || ''), path: item.path, folder: String(item.folder || '')}));
+        }
+      } catch {
+        library = [];
+      }
+    }
+    const usados = new Set();
+    const paineis = configGuardada?.desk.panels;
+    const preferred = [
+      escolherPdfPreferidoMetodos(library, paineis?.[0], usados),
+      escolherPdfPreferidoMetodos(library, paineis?.[1], usados),
+    ];
+    return {library, preferred};
+  }
+
   async function carregarConfigUmaVez() {
     /** @type {any} */
     let lida = null;
@@ -206,28 +238,8 @@ export function criarMetodosConfig(deps) {
     const estado = {...estadoBase};
     const ativoSalvo = typeof estado.activeCourseId === 'string' ? estado.activeCourseId : '';
     const ehLivre = ativoSalvo === ID_LIVRE_METODOS || configSemMaterias();
-    const cursoAtivo = ehLivre
-      ? null
-      : (cfg.courses.find((/** @type {any} */ curso) => curso.id === ativoSalvo) || visiveis[0] || cfg.courses[0] || null);
-    /** @type {any[]} */
-    let biblioteca = [];
-    if (cursoAtivo?.path) {
-      try {
-        const achados = await deps.invoke('casca_listar_pdfs', {dir: cursoAtivo.path});
-        if (Array.isArray(achados)) {
-          biblioteca = achados
-            .filter((item) => item && typeof item.path === 'string')
-            .map((item) => ({name: String(item.name || ''), path: item.path, folder: String(item.folder || '')}));
-        }
-      } catch {
-        biblioteca = [];
-      }
-    }
-    const usados = new Set();
-    const preferred = [
-      escolherPdfPreferidoMetodos(biblioteca, cfg.desk.panels?.[0], usados),
-      escolherPdfPreferidoMetodos(biblioteca, cfg.desk.panels?.[1], usados),
-    ];
+    const cursoAtivo = cursoAtivoConfig(estado);
+    const {library: biblioteca, preferred} = await bibliotecaCursoConfig(cursoAtivo?.path || '');
     const pdfsSalvos = Array.isArray(estado.pdfs) ? estado.pdfs : [];
     if (biblioteca[0] && !pdfsSalvos[0]?.path) {
       estado.pdfs = [
@@ -387,7 +399,8 @@ export function criarMetodosConfig(deps) {
       deps.registrarReal('switchCourse', String(id || ''));
       await carregarConfig();
       if (modo === 'legado') return deps.dadosLegados(deps.lerEstado());
-      await deps.aplicarEstado({activeCourseId: String(id || '')});
+      const courseId = String(id || '');
+      await deps.aplicarEstado({courseId, activeCourseId: courseId});
       return construirDadosIniciais();
     },
     languageGet: async () => idiomaResolvido(deps.lerEstado()),
@@ -629,5 +642,5 @@ export function criarMetodosConfig(deps) {
   /* A guardada sync (null antes da carga ou no legado): o espelho do
      `live.config` fiel que o menu nativo lê (`desk-menu.cjs:78`). */
   const configGuardadaAtual = () => configGuardada;
-  return {metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias};
+  return {metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias, cursoAtivoConfig, bibliotecaCursoConfig};
 }

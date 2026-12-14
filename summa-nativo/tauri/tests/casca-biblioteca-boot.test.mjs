@@ -1,0 +1,83 @@
+// @ts-check
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+const pasta = String.raw`C:\Sintetico\Calculo`;
+const aula = {name: 'Aula.pdf', path: pasta + String.raw`\Aula.pdf`, folder: ''};
+const anexo = {name: 'Tabela.pdf', path: pasta + String.raw`\Apoio\Tabela.pdf`, folder: 'Apoio'};
+const comandos = [];
+let modo = 'curso';
+
+globalThis.window = globalThis;
+globalThis.location = {search: '', href: 'tauri://localhost/casca.html'};
+globalThis.__TAURI_INTERNALS__ = {
+  invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
+    comandos.push([comando, args]);
+    switch (comando) {
+      case 'casca_config':
+        return {dir: '/iso', pdf: modo === 'curso' ? null : aula.path, estadoJson: JSON.stringify(
+          modo === 'legado' ? {} : {activeCourseId: 'calc-win'},
+        )};
+      case 'casca_config_ler':
+        if (modo === 'legado') return;
+        return {existe: true, vault_existe: true, config: {
+          courses: [
+            {id: 'outra-materia', name: 'Outra matéria', path: String.raw`C:\Sintetico\Outra`},
+            {id: 'calc-win', name: 'Cálculo sintético', path: pasta},
+          ],
+        }};
+      case 'casca_listar_pdfs':
+        return modo === 'curso' && args.dir === pasta ? [aula, anexo] : [];
+      case 'casca_curso_pdfs_listar':
+        return args.pasta === pasta ? [aula, anexo] : [];
+      case 'ler_pdf':
+        assert.ok([aula.path, anexo.path].includes(args.caminho));
+        return 'JVBERg==';
+    }
+  },
+};
+
+await import('../casca-real/shim-boot.mjs');
+const desk = globalThis.window.desk;
+
+test('boot concede os PDFs da matéria ativa antes de salvar ou selecionar um arquivo', async () => {
+  const dados = await desk.init();
+  assert.equal(dados.courseId, 'calc-win');
+  assert.equal(dados.state.pdfs[0].path, aula.path);
+  assert.deepEqual(dados.library, [aula, anexo]);
+  assert.deepEqual(dados.preferred, [aula.path, anexo.path]);
+  const pdf = new TextEncoder().encode('%PDF');
+  assert.deepEqual(await desk.readPDF(dados.state.pdfs[0].path), pdf);
+  assert.deepEqual(await desk.readPDF(anexo.path), pdf);
+  await assert.rejects(desk.readPDF(pasta + String.raw`\NaoListado.pdf`), /biblioteca|library/);
+});
+
+test('atualizar a biblioteca usa o ID e a pasta da matéria ativa', async () => {
+  comandos.length = 0;
+  assert.deepEqual(await desk.courseLibrary(), {
+    courseId: 'calc-win', library: [aula, anexo], preferred: [aula.path, anexo.path],
+  });
+  assert.deepEqual(
+    comandos.filter(([comando]) => ['casca_listar_pdfs', 'casca_curso_pdfs_listar'].includes(comando)),
+    [['casca_listar_pdfs', {dir: pasta}]],
+  );
+});
+
+test('sem matéria configurada, a pasta de um PDF de partida Windows é varrida', async () => {
+  modo = 'legado';
+  comandos.length = 0;
+  await import('../casca-real/shim-boot.mjs?legado');
+  const dados = await globalThis.window.desk.init();
+  assert.deepEqual(dados.library, [aula, anexo]);
+  assert.ok(comandos.some(([comando, args]) => comando === 'casca_curso_pdfs_listar' && args.pasta === pasta));
+});
+
+test('o PDF de partida explícito continua abrindo quando a matéria não tem PDFs', async () => {
+  modo = 'curso-vazio';
+  await import('../casca-real/shim-boot.mjs?curso-vazio');
+  const desk = globalThis.window.desk;
+  const dados = await desk.init();
+  assert.equal(dados.courseId, 'calc-win');
+  assert.equal(dados.preferred[0], aula.path);
+  assert.deepEqual(await desk.readPDF(dados.preferred[0]), new TextEncoder().encode('%PDF'));
+});
