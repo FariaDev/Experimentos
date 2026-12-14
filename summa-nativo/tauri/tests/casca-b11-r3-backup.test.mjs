@@ -301,7 +301,8 @@ globalThis.__TAURI_INTERNALS__ = {
     }
     if (comando === 'casca_confirmar') return false;
     if (comando === 'casca_stat_simples') {
-      return String(args.caminho).endsWith('.mesa-materia') ? INFO_ARQUIVO : INFO_PASTA;
+      const info = String(args.caminho).endsWith('.mesa-materia') ? INFO_ARQUIVO : INFO_PASTA;
+      return {tamanho: info.tamanho, mtimeMs: info.mtime_ms, ehArquivo: info.eh_arquivo};
     }
     if (comando === 'casca_copia_recuperar') return [];
     if (comando === 'casca_copia_atividade') return 0;
@@ -373,3 +374,24 @@ test('R3: window.desk.backupRun sem destino configurado rejeita com o texto fiel
   }
 });
 
+test('R3: backupOpenFolder abre o destino com o stat serializado pelo Rust', async () => {
+  const pasta = '/tmp/pasta-desk-r3';
+  const abertas = [];
+  const comandoOriginal = globalThis.__TAURI_INTERNALS__.invoke;
+  globalThis.__TAURI_INTERNALS__.invoke = async (comando, args) => {
+    if (comando === 'casca_stat_simples' && args.caminho === pasta) {
+      return {tamanho: 0, mtimeMs: 0, ehArquivo: false};
+    }
+    if (comando === 'casca_abrir_pasta') {
+      abertas.push(args.caminho);
+      return '';
+    }
+    return comandoOriginal(comando, args);
+  };
+  try {
+    assert.equal(await desk.backupOpenFolder(pasta), '');
+    assert.deepEqual(abertas, [pasta]);
+  } finally {
+    globalThis.__TAURI_INTERNALS__.invoke = comandoOriginal;
+  }
+});
