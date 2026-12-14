@@ -1,0 +1,131 @@
+
+### Janela principal: abrir Chat lateral pelo teclado
+w1	Summa Nativo Tauri Summa — Curso sintético B9 window Summa — Curso sintético B9 web content has keyboard focus | Summa — Curso sintético B9 window 1 window | You are currently on web content. To enter the web area, press Control-Option-Shift-Down Arrow. |
+t1	link Pular para o tutor | You are currently on a link, inside of web content. To click this link, press Control-Option-Space. To exit this web area, press Control-Option-Shift-Up Arrow. |
+t2	Curso sintético B9 menu pop up button banner | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t3	Nova matéria (abre as Configurações) button Matérias tab group | You are currently on a button. To click this button, press Control-Option-Space. |
+t4	Plano · agora: Fazer o exercício 1.2 (f(3)) dialog pop up button banner | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t5	Estudar menu pop up button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t6	Buscar ações dialog pop up button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t7	Configurações menu pop up button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t8	Referências de estudo region Enunciado region | You are currently on a region. |
+t9	Nenhum material Documento de Enunciado pop up button Enunciado region | You are currently on a pop up button. To display a list of options, press Control-Option-Space. |
+t10	Mais opções de Enunciado collapsed button | You are currently on a button. To click this button, press Control-Option-Space. |
+t11	Abrir button Leitor de Curso sintético B9 article | You are currently on a button. To click this button, press Control-Option-Space. |
+t12	Pasta button | You are currently on a button. To click this button, press Control-Option-Space. |
+t13	Pedir ao tutor button | You are currently on a button. To click this button, press Control-Option-Space. |
+t14	Mostrar Formulário & apoio button Referências de estudo region | You are currently on a button. To click this button, press Control-Option-Space. |
+t15	vertical splitter Redimensionar o tutor main | You are currently on a vertical splitter. To start interacting with the splitter, press Control-Option-Shift-Down Arrow. |
+t16	Sessão: Conversa 1. Abrir a lista de sessões da matéria dialog pop up button complementary | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t17	Chat lateral toggle button | You are currently on a toggle button. To select or deselect this checkbox, press Control-Option-Space. |
+t18	Nova sessão pop up button | You are currently on a pop up button. To display a list of options, press Control-Option-Space. |
+t19	Mais opções do tutor menu pop up button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t20	horizontal splitter Altura da caixa de mensagem | You are currently on a horizontal splitter. To start interacting with the splitter, press Control-Option-Shift-Down Arrow. |
+t21	Mensagem para o tutor Pergunte… list box pop up text entry area Pergunte…
+ Insertion at beginning of text. Mensagem para o tutor list box pop up group | You are currently on a text area. |
+t22	Anexar menu pop up button complementary | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t23	Referências selected toggle button | You are currently on a toggle button. To select or deselect this checkbox, press Control-Option-Space. |
+t24	Enviar mensagem button | You are currently on a button. To click this button, press Control-Option-Space. |
+t25	Tutor ligado: automático. Trocar modelo e esforço. dialog pop up button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t26	Expressão matemática sqrt(16) + sin(pi/2) edit text Calculadora group | You are currently on a text field. To enter text in this field, type. |
+t27	Calcular button | You are currently on a button. To click this button, press Control-Option-Space. |
+t28	Expandir calculadora collapsed button | You are currently on a button. To click this button, press Control-Option-Space. |
+
+### Principal: depois de Expandir calculadora
+t1	[sem mudança em last phrase; anterior = You are currently on a button. To click this button, press Control-Option-Space.]
+f1	Summa — Curso sintético B9 web content has keyboard focus |
+t1	link Pular para o tutor | You are currently on a link, inside of web content. To click this link, press Control-Option-Space. To exit this web area, press Control-Option-Shift-Up Arrow. |
+
+### Principal: voltar ao compositor do tutor
+b1	[sem mudança em last phrase; anterior = You are currently on a link, inside of web content. To click this link, press Control-Option-Space. To exit this web area, press Control-Option-Shift-Up Arrow.]
+b2	Expandir calculadora collapsed button Calculadora group | You are currently on a button. To click this button, press Control-Option-Space. |
+b3	Calcular button | You are currently on a button. To click this button, press Control-Option-Space. |
+b4	Expressão matemática sqrt(16) + sin(pi/2) edit text | You are currently on a text field. To enter text in this field, type. |
+b5	Tutor ligado: automático. Trocar modelo e esforço. dialog pop up button complementary | You are currently on a button. To display a list of options, press Control-Option-Space. |
+b6	Enviar mensagem button | You are currently on a button. To click this button, press Control-Option-Space. |
+b7	Referências selected toggle button | You are currently on a toggle button. To select or deselect this checkbox, press Control-Option-Space. |
+b8	Anexar menu pop up button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+b9	Mensagem para o tutor Pergunte… list box pop up text entry area Pergunte…
+ Insertion at beginning of text. Mensagem para o tutor list box pop up group | You are currently on a text area. |
+
+### Configurações: abrir com Cmd+, e percorrer a aba Matérias
+q1	Configurações Buscar web dialog Buscar search text field Seções das configurações navigation | You are currently on a text field. To enter text in this field, type. |
+f1	Buscar search text field has keyboard focus |
+t1	Matérias current page button | You are currently on a button. To click this button, press Control-Option-Space. |
+t2	Leitores button | You are currently on a button. To click this button, press Control-Option-Space. |
+t3	Abas button | You are currently on a button. To click this button, press Control-Option-Space. |
+t4	Recursos da mesa button | You are currently on a button. To click this button, press Control-Option-Space. |
+t5	Aparência e avisos button | You are currently on a button. To click this button, press Control-Option-Space. |
+t6	Pastas e programas button | You are currently on a button. To click this button, press Control-Option-Space. |
+t7	Curso sintético B9 contents selected Nome da matéria edit text Matérias region | You are currently on a text field. To enter text in this field, type. |
+t8	[pasta sintética] contents selected Pasta dos PDFs da matéria edit text | You are currently on a text field. To enter text in this field, type. |
+t9	Escolher… button | You are currently on a button. To click this button, press Control-Option-Space. |
+t10	Remover button | You are currently on a button. To click this button, press Control-Option-Space. |
+t11	Adicionar matéria button | You are currently on a button. To click this button, press Control-Option-Space. |
+t12	Cancelar button | You are currently on a button, inside of a web dialog. To click this button, press Control-Option-Space. To exit this group, press Control-Option-Shift-Up Arrow. |
+t13	Salvar button | You are currently on a button, inside of a web dialog. To click this button, press Control-Option-Space. To exit this group, press Control-Option-Shift-Up Arrow. |
+
+### Configurações: após Salvar (Tab e Shift+Tab)
+t1	[sem mudança em last phrase; anterior = You are currently on a button, inside of a web dialog. To click this button, press Control-Option-Space. To exit this group, press Control-Option-Shift-Up Arrow.]
+f1	Summa — Curso sintético B9 web content has keyboard focus |
+t1	[sem mudança em last phrase; anterior = Summa — Curso sintético B9 web content has keyboard focus]
+f1	Seções das configurações and 3 more items form has keyboard focus |
+t1	Buscar search text field Seções das configurações navigation | You are currently on a text field. To enter text in this field, type. |
+f1	Buscar search text field has keyboard focus |
+b1	[sem mudança em last phrase; anterior = Buscar search text field has keyboard focus]
+f1	Seções das configurações and 3 more items form has keyboard focus |
+b1	[sem mudança em last phrase; anterior = Seções das configurações and 3 more items form has keyboard focus]
+f1	Summa — Curso sintético B9 web content has keyboard focus |
+b1	Salvar button | You are currently on a button, inside of a web dialog. To click this button, press Control-Option-Space. To exit this group, press Control-Option-Shift-Up Arrow. |
+e1	Mensagem para o tutor Pergunte… list box pop up text entry area Pergunte…
+ Insertion at beginning of text. Mensagem para o tutor list box pop up group | You are currently on a text area. |
+f1	Pergunte…
+ Mensagem para o tutor list box pop up text entry area has keyboard focus Insertion at beginning of text. |
+
+### Principal: abrir Chat lateral
+b1	horizontal splitter Altura da caixa de mensagem complementary | You are currently on a horizontal splitter. To start interacting with the splitter, press Control-Option-Shift-Down Arrow. |
+b1	Mais opções do tutor menu pop up button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+b1	Nova sessão pop up button | You are currently on a pop up button. To display a list of options, press Control-Option-Space. |
+b1	Chat lateral toggle button | You are currently on a toggle button. To select or deselect this checkbox, press Control-Option-Space. |
+a1	Mensagem no chat lateral Pergunte no lateral… text entry area Chat lateral region | You are currently on a text area. |
+b1	Atualizar contexto button | You are currently on a button. To click this button, press Control-Option-Space. |
+b2	Fora da sessão principal image | You are currently on an image. To begin interacting with the contents of this image, press Control-Option-Shift-Down Arrow. |
+b3	Fechar o chat lateral button | You are currently on a button. To click this button, press Control-Option-Space. |
+b4	Mais opções do chat lateral menu pop up button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+
+### Primeira soltura: Mais opções → Soltar em outra janela → VO+F4
+a1	Mais opções do chat lateral menu pop up button |
+r1	Fechar o chat lateral button | You are currently on a button. To click this button, press Control-Option-Space. |
+r2	menu Mais opções do chat lateral | You are currently in a menu. |
+d1	[sem mudança em last phrase; anterior = ]
+r1	Ver o contexto copiado collapsed button (1 of 2) | You are currently on a button. To choose this menu item, press Control-Option-Space. To close this menu, press Escape. |
+r2	Soltar em outra janela menu item (2 of 2) | You are currently on a menu item. To choose this menu item, press Control-Option-Space. To close this menu, press Escape. |
+a1	Now in Chat lateral window | Mensagem no chat lateral Pergunte no lateral… text entry area |
+f1	Mensagem no chat lateral text entry area has keyboard focus | You are currently on a text area. |
+w1	Chat lateral window 2 windows |
+Chat lateral
+
+### Trazer de volta à Mesa: confirmar janela principal e foco
+b1	Atualizar contexto button | You are currently on a button. To click this button, press Control-Option-Space. |
+b1	Fora da sessão principal image | You are currently on an image. To begin interacting with the contents of this image, press Control-Option-Shift-Down Arrow. |
+b1	Fechar o chat lateral button | You are currently on a button. To click this button, press Control-Option-Space. |
+b1	Trazer de volta à Mesa button | You are currently on a button. To click this button, press Control-Option-Space. |
+a1	Pergunte no lateral… Now in Summa — Curso sintético B9 window Mensagem no chat lateral text entry area | Pergunte sem mexer na sessão principal. | You are currently on a text area. |
+f1	Mensagem no chat lateral text entry area has keyboard focus |
+w1	Summa — Curso sintético B9 window 1 window |
+b1	Atualizar contexto button | You are currently on a button. To click this button, press Control-Option-Space. |
+b1	Fora da sessão principal image | You are currently on an image. To begin interacting with the contents of this image, press Control-Option-Shift-Down Arrow. |
+b1	Fechar o chat lateral button | You are currently on a button. To click this button, press Control-Option-Space. |
+b1	Mais opções do chat lateral menu pop up button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+
+### Segunda soltura: Mais opções → Soltar em outra janela → VO+F4
+a1	Mais opções do chat lateral menu pop up button |
+r1	Fechar o chat lateral button | You are currently on a button. To click this button, press Control-Option-Space. |
+r2	menu Mais opções do chat lateral | You are currently in a menu. |
+d1	[sem mudança em last phrase; anterior = ]
+r1	Ver o contexto copiado collapsed button (1 of 2) | You are currently on a button. To choose this menu item, press Control-Option-Space. To close this menu, press Escape. |
+r2	Soltar em outra janela menu item (2 of 2) | You are currently on a menu item. To choose this menu item, press Control-Option-Space. To close this menu, press Escape. |
+a1	Pergunte no lateral… Now in Chat lateral window Mensagem no chat lateral text entry area |
+f1	Mensagem no chat lateral text entry area has keyboard focus |
+w1	Chat lateral window 2 windows |
+Chat lateral

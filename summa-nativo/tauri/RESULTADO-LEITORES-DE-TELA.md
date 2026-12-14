@@ -320,17 +320,24 @@ nova pintura → foco, o bundle local otimizado anunciou o
 compositor em 4/4, antes de Tab, e passou `test:janela` 10/10.
 A integração mantém o foco independente da espera pela sessão,
 observa o layout do próprio textarea e cobre a remoção de um
-ancestral do painel durante a recarga da matéria. O bundle de CI
-integrado ainda precisa de reteste com VoiceOver; o reteste com
-NVDA está na seção Windows abaixo.
+ancestral do painel durante a recarga da matéria.
 
-**Próxima prova:** nos dois temas, soltar a lateral pelo
-teclado com VoiceOver e, antes de Tab, usar VO+F4 para confirmar
-“Mensagem no chat lateral”; digitar e apagar texto sintético para
-confirmar o destino. Conferir Tab/Shift+Tab, voltar à Mesa e soltar
-novamente. Para as divergências ainda abertas, conferir a fala de
-fechado/aberto e, nas bordas dos três ciclos, registrar VO+F4,
-`document.activeElement` e o estado/papel AX nativo quando disponível.
+**Reteste no [bundle de CI `310e32b`](capturas-leitores-de-tela/macos/310e32b/README.md):**
+VO+F4, antes de qualquer Tab, anunciou “Mensagem no chat lateral
+text entry area has keyboard focus” em **4/4 solturas** (primeira e
+segunda nos dois temas). A API nativa confirmou `AXTextArea`
+com `AXDOMIdentifier=sidechat-prompt` e `AXFocused=1`. O título
+foi “Chat lateral” nas quatro solturas; o retorno à Mesa devolveu o
+foco ao campo reacoplado nos dois temas.
+[Painel de Legendas](capturas-leitores-de-tela/macos/310e32b/claro-detach-2.png).
+
+A principal e o modal não ganharam paradas de Tab. Escape no
+modal devolveu o foco a “Mensagem para o tutor”. As paradas
+silenciosas e a falta do anúncio de “collapsed” nos pop-ups já
+registrados permanecem. No escuro, “Nova sessão” foi anunciado
+como “collapsed button” em vez de “pop up button”; o nome
+“Anexar” foi falado em Shift+Tab, não no avanço, sem mudança
+na ordem do foco.
 
 ## Windows — NVDA
 
@@ -467,6 +474,11 @@ No checkout `06a4869`, a
 [reprova dos gates](capturas-leitores-de-tela/macos/06a4869/README.md#suítes-no-macos)
 registrou `10/10 casos passaram em 50.3 s` e
 `RESULTADO: 3/3 PASS` com chave descartável de teste.
+
+Em `310e32b`, a [reprova final](capturas-leitores-de-tela/macos/310e32b/README.md#suítes)
+registrou `10/10 casos passaram em 60.1 s` no bundle instalado
+do CI e `RESULTADO: 3/3 PASS` em pacotes locais do mesmo
+commit com chave descartável de teste.
 
 ## Roteiro: VoiceOver e NVDA
 
