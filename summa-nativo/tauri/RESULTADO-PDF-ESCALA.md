@@ -116,3 +116,19 @@
   `break-after` e fonte 10,64 + agrupamento DOM título+parágrafo
   seguinte em bloco `break-inside: avoid` (o wrap, se funcionar,
   vai para `material-print.mjs` só no caminho Linux).
+- 2026-12-14 — Rodadas R6/R7: reforço de `break-after`, wrap DOM
+  (intervalo) e wrap precoce com outline (MutationObserver) e
+  variante tabela — todos idênticos: título sozinho persiste no
+  WebKitGTK 2.50.4 do CI (`2.50.4-0ubuntu0.22.04.1` no log). Sem
+  evidência de que o wrap tenha rodado/ser honrado na impressão.
+- 2026-12-14 — Condição do Duet registrada: fonte 10,64 pt só no
+  Linux é número mágico por SO enquanto a causa do fator não for
+  provada. Rodada R8 de causa: (1) `hintnone` de verdade — o crash
+  da R3 era tipo errado (`gtk-xft-hinting` espera gint, o código
+  passou boolean e o processo morreu com panic); (2) troca de
+  fonte (IBM Plex Sans) para separar escala global de métrica da
+  STIX; (3) fonte 8,25 pt para discriminar degrau (ceil) de escala;
+  (4) log temporário de GtkSettings (dpi/hint*/antialias) e da
+  resolução da tela no CI. Também corrigida a forma do
+  `let script` em `disparar_render` (helper), que tinha quebrado o
+  teste `D2 Linux` do CI completo nos 3 sistemas.

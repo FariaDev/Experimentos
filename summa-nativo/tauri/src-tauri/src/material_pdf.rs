@@ -209,6 +209,18 @@ mod nativo {
         });
     }
 
+    /// TEMPORÁRIO (fatia pdf-escala, remover no commit final): prefixo JS
+    /// da variante de experimento `SUMMA_PDF_ESCALA_VARIANTE` (Linux).
+    #[cfg(target_os = "linux")]
+    fn prefixo_experimento_pdf_escala() -> String {
+        match std::env::var("SUMMA_PDF_ESCALA_VARIANTE").as_deref() {
+            Ok("fonte1064" | "fonte1064-hintnone") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-size:10.64pt}}';document.head.appendChild(st);".to_string(),
+            Ok("plex") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-family:\"IBM Plex Sans\",sans-serif}}';document.head.appendChild(st);".to_string(),
+            Ok("fonte825") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-size:8.25pt}}';document.head.appendChild(st);".to_string(),
+            _ => String::new(),
+        }
+    }
+
     /// Busca o resultado do render até a página publicá-lo.
     fn esperar_resultado(janela: &tauri::WebviewWindow) -> Result<String, String> {
         let inicio = std::time::Instant::now();
@@ -1250,24 +1262,7 @@ mod nativo_impresso {
     fn disparar_render(janela: &tauri::WebviewWindow, carga: &Value) {
         let script = script_gerar(carga);
         #[cfg(target_os = "linux")]
-        let script = {
-            /* TEMPORÁRIO (fatia pdf-escala, remover no commit final):
-               variante de experimento via SUMMA_PDF_ESCALA_VARIANTE injeta
-               um <style> extra antes do render. */
-            let prefixo = match std::env::var("SUMMA_PDF_ESCALA_VARIANTE").as_deref() {
-                Ok("css-lineage15") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{line-height:1.5}}';document.head.appendChild(st);",
-                Ok("css-fonte1065") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-size:10.65pt}}';document.head.appendChild(st);",
-                Ok("f975" | "f975-hintslight") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-size:10.725pt}}';document.head.appendChild(st);",
-                Ok("f985-hintslight") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-size:10.835pt}}';document.head.appendChild(st);",
-                Ok("fonte1064" | "fonte1064-hintslight") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-size:10.64pt}}';document.head.appendChild(st);",
-                Ok("fonte1064-h2keep") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-size:10.64pt}[data-margens-no-fluxo] .pdf-doc :is(h1,h2,h3,h4,h5,h6){break-after:avoid;page-break-after:avoid;break-inside:avoid}}';document.head.appendChild(st);",
-                Ok("fonte1064-wrap") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-size:10.64pt}.pdf-keep{break-inside:avoid;page-break-inside:avoid}}';document.head.appendChild(st);setInterval(()=>{if(!window.__summaMaterialResultado||document.querySelector('.pdf-keep'))return;document.querySelectorAll('.pdf-doc :is(h1,h2,h3,h4,h5,h6)').forEach(h=>{const n=h.nextElementSibling;if(!n)return;const w=document.createElement('div');w.className='pdf-keep';h.parentNode.insertBefore(w,h);w.appendChild(h);w.appendChild(n);});},20);",
-                Ok("fonte1064-wrap2") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-size:10.64pt}.pdf-keep{break-inside:avoid;page-break-inside:avoid;outline:3px solid red}}';document.head.appendChild(st);new MutationObserver(()=>{document.querySelectorAll('.pdf-doc :is(h1,h2,h3,h4,h5,h6)').forEach(h=>{if(h.parentNode.classList.contains('pdf-keep'))return;const n=h.nextElementSibling;if(!n)return;const w=document.createElement('div');w.className='pdf-keep';h.parentNode.insertBefore(w,h);w.appendChild(h);w.appendChild(n);});}).observe(document.getElementById('doc'),{childList:true,subtree:true});",
-                Ok("fonte1064-wraptable") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-size:10.64pt}.pdf-keep{display:table;width:100%}.pdf-keep>*{display:table-row}}';document.head.appendChild(st);new MutationObserver(()=>{document.querySelectorAll('.pdf-doc :is(h1,h2,h3,h4,h5,h6)').forEach(h=>{if(h.parentNode.classList.contains('pdf-keep'))return;const n=h.nextElementSibling;if(!n)return;const w=document.createElement('div');w.className='pdf-keep';h.parentNode.insertBefore(w,h);w.appendChild(h);w.appendChild(n);});}).observe(document.getElementById('doc'),{childList:true,subtree:true});",
-                _ => "",
-            };
-            format!("document.documentElement.dataset.margensNoFluxo = '';{prefixo}{script}")
-        };
+        let script = format!("document.documentElement.dataset.margensNoFluxo = '';{}{script}", prefixo_experimento_pdf_escala());
         let _ = janela.eval(script);
     }
 
@@ -1424,13 +1419,13 @@ mod nativo_impresso {
         /* TEMPORÁRIO (fatia pdf-escala, remover no commit final):
            variantes de experimento via SUMMA_PDF_ESCALA_VARIANTE. */
         match std::env::var("SUMMA_PDF_ESCALA_VARIANTE").as_deref() {
-            Ok(variante @ ("hintnone" | "hintslight" | "dpi96" | "f975-hintslight" | "f985-hintslight" | "fonte1064-hintslight")) => {
+            Ok(variante @ ("hintnone" | "hintslight" | "dpi96" | "f975-hintslight" | "f985-hintslight" | "fonte1064-hintslight" | "fonte1064-hintnone")) => {
                 use gtk::glib::object::ObjectExt;
                 if let Some(config) = gtk::Settings::default() {
                     match variante {
-                        "hintnone" => {
+                        "hintnone" | "fonte1064-hintnone" => {
                             config.set_property("gtk-xft-hintstyle", "hintnone");
-                            config.set_property("gtk-xft-hinting", false);
+                            config.set_property("gtk-xft-hinting", 0);
                         }
                         "hintslight" | "f975-hintslight" | "f985-hintslight" | "fonte1064-hintslight" => config.set_property("gtk-xft-hintstyle", "hintslight"),
                         _ => config.set_property("gtk-xft-dpi", 96 * 1024),
@@ -1454,6 +1449,17 @@ mod nativo_impresso {
         folha.set_left_margin(16.0, gtk::Unit::Mm);
         folha.set_right_margin(16.0, gtk::Unit::Mm);
 
+        /* TEMPORÁRIO (fatia pdf-escala): estado das configs no CI. */
+        if let Some(config) = gtk::Settings::default() {
+            use gtk::glib::object::ObjectExt as _;
+            eprintln!("[pdf-escala] xft-dpi={:?} hintstyle={:?} hinting={:?} antialias={:?} rgba={:?} screen-dpi={:?}",
+                config.property::<i32>("gtk-xft-dpi"),
+                config.property::<String>("gtk-xft-hintstyle"),
+                config.property::<i32>("gtk-xft-hinting"),
+                config.property::<i32>("gtk-xft-antialias"),
+                config.property::<String>("gtk-xft-rgba"),
+                gtk::gdk::Screen::default().map(|s| s.resolution()));
+        }
         let operacao = PrintOperation::new(webview);
         operacao.set_print_settings(&ajustes);
         operacao.set_page_setup(&folha);
