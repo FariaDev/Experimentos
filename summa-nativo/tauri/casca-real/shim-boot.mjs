@@ -1581,6 +1581,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     return {config: `${dir}/config.json`, desk: `${dir}/estado.json`, descritor: ''};
   },
   adotarPromocao: async (/** @type {any} */ alvo) => {
+    metodosConfig.adotarConfigPromovida(alvo.configAtualizada);
     cursoAntesDoLivre = null;
     estadoEmMemoria = {
       ...estadoEmMemoria,

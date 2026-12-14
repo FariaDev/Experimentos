@@ -37,6 +37,10 @@ const ASSINATURAS = paramsTextoDoRust();
 const comandos = [];
 /** @type {Map<string, {conteudo: string, rev: number}>} */
 const notas = new Map();
+let configNoDisco = {
+  vaultPath: '/tmp/casca-notas-args',
+  courses: [{id: COURSE_ID, name: 'Matéria existente', path: '/tmp/casca-notas-args/existente'}],
+};
 
 /** Fake nomeado do lado Rust das notas do curso (`ler_nota`/`gravar_nota`/`criar_nota`).
     @param {string} comando @param {any} args */
@@ -77,7 +81,20 @@ globalThis.__TAURI_INTERNALS__ = {
       return {
         dir: '/tmp/casca-notas-args', medir: false, tutorFake: true, tutorBinario: '',
         capturarDisponivel: true, pdf: '/iso/prova.pdf',
-        estadoJson: JSON.stringify({pdfs: [], courseId: COURSE_ID, session: 'sessao-notas-args'}),
+        estadoJson: JSON.stringify({pdfs: [], courseId: COURSE_ID, activeCourseId: COURSE_ID, session: 'sessao-notas-args'}),
+      };
+    }
+    if (comando === 'casca_config_ler') return {existe: true, config: configNoDisco, vault_existe: true};
+    if (comando === 'casca_config_gravar') {
+      configNoDisco = JSON.parse(args.configJson);
+      return {ok: true};
+    }
+    if (comando === 'casca_escolher') return {caminho: '/tmp/casca-notas-args'};
+    if (comando === 'casca_livre_promover_preparar') {
+      return {
+        status: 'prepared', token: args.token, at: '', materiais: [],
+        folderName: 'nova', folderPath: '/tmp/casca-notas-args/nova',
+        parentDir: args.parentDir, stagingPath: '/tmp/casca-notas-args/palco',
       };
     }
     if (comando.startsWith('casca_curso_') && ASSINATURAS.has(comando)) return notaRust(comando, args);
@@ -162,4 +179,16 @@ test('preferências de passividade e busca na web recebem o booleano do renderer
   assert.equal(estadoGravado().webSearch, true);
   await desk.webSearchPreference(false);
   assert.equal(estadoGravado().webSearch, false);
+});
+
+test('depois de promover Livre, escopo das notas é a matéria nova, não a matéria em cache', async () => {
+  await desk.switchCourse('mesa-free');
+  const resultado = await desk.freePromote({name: 'Matéria nova'});
+  assert.equal(resultado.created, true);
+  const id = resultado.course.id;
+  assert.notEqual(id, COURSE_ID);
+  assert.ok(configNoDisco.courses.some((curso) => curso.id === id));
+  assert.equal(resultado.data.courseId, id);
+  await desk.courseNotesList(id);
+  assert.deepEqual(ultimo('casca_curso_notas_listar'), {courseId: id});
 });
