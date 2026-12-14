@@ -231,17 +231,46 @@ describe('costuras do porte achadas na auditoria', () => {
     };
     const doc = {
       activeElement: {},
+      hasFocus: () => true,
       querySelector: (seletor) => seletor === '#sidechat' ? painel : null,
     };
-    focar(doc);
+    const janela = new EventTarget();
+    focar(doc, janela);
     assert.deepEqual(chamadas, []);
     compositor = {focus: (opcoes) => chamadas.push(opcoes)};
-    focar(doc);
+    focar(doc, janela);
     doc.activeElement = botaoDoPainel;
-    focar(doc);
+    focar(doc, janela);
     assert.deepEqual(chamadas, [{preventScroll: true}]);
-    assert.match(shimBoot, /pintarSozinho\(\);\s+focarCompositorLateralSoltado\(document\);\s+new MutationObserver\(pintarSozinho\)/);
-    assert.ok(cascaHtml.includes('focarCompositorLateralSoltado(document);'));
+    assert.match(shimBoot, /pintarSozinho\(\);\s+focarCompositorLateralSoltado\(document, window\);\s+new MutationObserver\(pintarSozinho\)/);
+    assert.ok(cascaHtml.includes('focarCompositorLateralSoltado(document, window);'));
+  });
+
+  test('a lateral espera o foco do documento e não refoca a cada reativação', () => {
+    const focar = funcaoDoShim('focarCompositorLateralSoltado', {});
+    const janela = new EventTarget();
+    const chamadas = [];
+    const compositor = {focus: (opcoes) => chamadas.push(opcoes)};
+    const moverFocoNoPainel = {};
+    const painel = {
+      contains: (el) => el === moverFocoNoPainel,
+      querySelector: () => compositor,
+    };
+    let temFoco = false;
+    const doc = {activeElement: {}, hasFocus: () => temFoco, querySelector: () => painel};
+    focar(doc, janela);
+    assert.deepEqual(chamadas, []);
+    temFoco = true;
+    janela.dispatchEvent(new Event('focus'));
+    janela.dispatchEvent(new Event('focus'));
+    assert.deepEqual(chamadas, [{preventScroll: true}]);
+
+    temFoco = false;
+    focar(doc, janela);
+    doc.activeElement = moverFocoNoPainel;
+    temFoco = true;
+    janela.dispatchEvent(new Event('focus'));
+    assert.deepEqual(chamadas, [{preventScroll: true}]);
   });
 
   test('rótulos da barra própria (minimizar/maximizar/fechar/menu) seguem o idioma', () => {

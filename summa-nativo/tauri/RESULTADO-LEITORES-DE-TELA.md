@@ -234,6 +234,33 @@ foram percorridos sem região inteira muda nem rótulo trocado.
 | **Principal:** Configurações, seletor de matéria, Plano, Estudar, Sessão e menus do tutor não anunciaram “collapsed”. | Os botões mantêm `aria-haspopup` e `aria-expanded="false"` no HTML compartilhado; no menu de navegação, `nav-menus.mjs` alterna o estado na abertura e no fechamento. O VoiceOver disse “menu pop up button” nos dois motores, mas só disse “collapsed” na fiel. Isso aponta para a exposição ou anúncio de estado em WKWebView versus Chromium, não para um atributo ausente. Não se mediu a árvore AX nativa em ambos os motores para separar os dois elos. Sem alteração de ARIA. |
 | **Volta do ciclo de Tab:** uma parada após Expandir calculadora, uma entre Anexar e Chat lateral novo, e duas entre Salvar e Buscar. | VO+F4 identificou o conteúdo web raiz na principal e, no modal, o conteúdo web e o formulário, nas duas direções. O modal da 1.5.3 e do porte é o mesmo `<dialog>` aberto via `showModal()`; o formulário não tem `tabindex` e nenhum controle atrás do modal recebeu foco. Isso aponta para a navegação de borda do WebKit/VoiceOver, não para um botão oculto identificado. A parada na lateral ocorre na mesma posição do ciclo, mas não foi identificada com VO+F4. Sem interceptar Tab na casca. |
 
+**Reteste do [CI 49203912248](https://github.com/FariaDev/Experimentos/actions/runs/49203912248)
+(`5dcc2f7`).** [Registros de fala e da API AX](capturas-leitores-de-tela/macos/5dcc2f7/README.md).
+
+- **Foco inicial:** 4/4 solturas (duas por tema) terminaram com
+  “Chat lateral web content has keyboard focus” antes de Tab.
+  A API nativa apontou para o `AXWebArea`, não para o compositor.
+  Tab chegou ao campo; ao voltar à Mesa, VO+F4 identificou o
+  compositor já docado. O foco após a pintura não bastou. A
+  hipótese é que ele rodava antes da ativação da janela; não se
+  mediu a ordem dos eventos DOM/nativos nesse bundle. Agora a
+  casca pede foco nativo da filha no macOS e, após pintar, espera
+  o foco do documento antes de focar o compositor. A tentativa
+  não toma foco de um controle já focado no painel.
+- **Estado recolhido:** WKWebView não lista `AXExpanded` em
+  `settings-trigger`; Chromium lista o atributo com valor `0`
+  (recolhido), e o VoiceOver o anuncia. A consulta direta de
+  atributo retornou `0` mesmo no porte, mas isso não equivale à
+  exposição pela API. A diferença existe na árvore AX antes da
+  fala. Sem contorno de ARIA.
+- **Paradas de Tab:** a API nativa identificou `AXWebArea` na
+  principal e na lateral solta. No modal, identificou
+  `AXWebArea` → `AXGroup` com subpapel `AXApplicationDialog`
+  (`settings-dialog`), em ordem inversa com Shift+Tab. Isso
+  corresponde ao ciclo observado no WebKitGTK, não a controles
+  ocultos nem só ao cursor virtual do VoiceOver. Sem interceptar
+  Tab na casca.
+
 **Reprova no bundle novo:** nos dois temas, soltar a lateral pelo
 teclado com VoiceOver e, antes de Tab, usar VO+F4 para confirmar
 “Mensagem no chat lateral”; digitar e apagar texto sintético para
@@ -323,8 +350,14 @@ com `SUMMA_NATIVO_FAKE_OPENCODE` apontado para o caminho absoluto
 de `testes-fakes/fake-opencode.mjs` no checkout local, apareceu
 `SUMMA_CASCA REAL desk.livre.boot` e o caso avançou até
 `spawn swift ENOENT` na sonda de pintura. O boot da Livre foi
-verificado; a prova de pintura e a suíte completa ainda exigem
-macOS.
+verificado; a prova de pintura e a suíte completa exigem macOS.
+
+No macOS, no checkout `5dcc2f7`, a
+[reprova dos gates macOS](capturas-leitores-de-tela/macos/5dcc2f7/README.md#suítes-locais-no-checkout-5dcc2f7)
+registrou `10/10 casos passaram em 49.8 s` em `test:janela`
+com o fake local, e `RESULTADO: 3/3 PASS` em `test:atualizador`
+com chave descartável de teste, sem a chave de produção. Esses
+resultados são do checkout indicado, não do bundle corrigido depois.
 
 ## Roteiro: VoiceOver e NVDA
 

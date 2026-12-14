@@ -5882,12 +5882,17 @@ function publicarTituloLateralSoltado() {
   }
 }
 
-/** @param {Document} doc */
-function focarCompositorLateralSoltado(doc) {
+/** @param {Document} doc @param {Window} janela */
+function focarCompositorLateralSoltado(doc, janela) {
   const painel = doc.querySelector('#sidechat');
   if (!painel || painel.contains(doc.activeElement)) return;
   const compositor = /** @type {HTMLTextAreaElement | null} */ (painel.querySelector('textarea#sidechat-prompt'));
-  compositor?.focus({preventScroll: true});
+  if (!compositor) return;
+  if (!doc.hasFocus()) {
+    janela.addEventListener('focus', () => focarCompositorLateralSoltado(doc, janela), {once: true});
+    return;
+  }
+  compositor.focus({preventScroll: true});
 }
 
 async function soltarLateralPorte() {
@@ -5997,7 +6002,7 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
       await esperarSonda(() => document.querySelector('#sidechat-prompt'), 2000);
     }
     pintarSozinho();
-    focarCompositorLateralSoltado(document);
+    focarCompositorLateralSoltado(document, window);
     new MutationObserver(pintarSozinho).observe(document.body, {childList: true, attributes: true, subtree: true});
     const ciclo = setInterval(pintarSozinho, 1000);
     ciclo.unref?.();

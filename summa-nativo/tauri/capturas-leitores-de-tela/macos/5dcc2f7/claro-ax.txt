@@ -1,0 +1,393 @@
+### Lateral acoplada / Mais opções, menu aberto na tela
+AXFocusedUIElement
+  AXRole = AXPopUpButton
+  AXSubrole = <error -25212>
+  AXRoleDescription = pop up button
+  AXTitle = Mais opções do chat lateral
+  AXDescription = Mais opções do chat lateral
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = sidechat-more
+  AXExpanded = 0
+  AXFocused = 1
+  AXHasPopup = 1
+  AXPopupValue = menu
+
+### Primeira soltura: antes de Tab
+AXFocusedUIElement
+  AXRole = AXWebArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = HTML content
+  AXTitle =
+  AXDescription = Chat lateral
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[1]
+  AXRole = AXScrollArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = scroll area
+  AXTitle =
+  AXDescription =
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[2]
+  AXRole = AXGroup
+  AXSubrole = <error -25212>
+  AXRoleDescription = group
+  AXTitle = <error -25212>
+  AXDescription = <error -25212>
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = <error -25212>
+  AXExpanded = <error -25212>
+  AXFocused = 0
+  AXHasPopup = <error -25212>
+  AXPopupValue = <error -25212>
+
+### Segunda soltura: antes de Tab
+AXFocusedUIElement
+  AXRole = AXWebArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = HTML content
+  AXTitle =
+  AXDescription = Chat lateral
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[1]
+  AXRole = AXScrollArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = scroll area
+  AXTitle =
+  AXDescription =
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[2]
+  AXRole = AXGroup
+  AXSubrole = <error -25212>
+  AXRoleDescription = group
+  AXTitle = <error -25212>
+  AXDescription = <error -25212>
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = <error -25212>
+  AXExpanded = <error -25212>
+  AXFocused = 0
+  AXHasPopup = <error -25212>
+  AXPopupValue = <error -25212>
+
+### Lateral / Anexar, fechado
+AXFocusedUIElement
+  AXRole = AXPopUpButton
+  AXSubrole = <error -25212>
+  AXRoleDescription = pop up button
+  AXTitle = Anexar
+  AXDescription = Anexar
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = sidechat-attach
+  AXExpanded = 0
+  AXFocused = 1
+  AXHasPopup = 1
+  AXPopupValue = menu
+AXParent[1]
+  AXRole = AXGroup
+  AXSubrole = AXLandmarkRegion
+  AXRoleDescription = region
+  AXTitle = Chat lateral
+  AXDescription = Chat lateral
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = sidechat
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[2]
+  AXRole = AXWebArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = HTML content
+  AXTitle =
+  AXDescription = Chat lateral
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 1
+  AXHasPopup = 0
+  AXPopupValue = false
+
+### Lateral / parada entre Anexar e Chat lateral novo
+AXFocusedUIElement
+  AXRole = AXWebArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = HTML content
+  AXTitle =
+  AXDescription = Chat lateral
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[1]
+  AXRole = AXScrollArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = scroll area
+  AXTitle =
+  AXDescription =
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[2]
+  AXRole = AXGroup
+  AXSubrole = <error -25212>
+  AXRoleDescription = group
+  AXTitle = <error -25212>
+  AXDescription = <error -25212>
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = <error -25212>
+  AXExpanded = <error -25212>
+  AXFocused = 0
+  AXHasPopup = <error -25212>
+  AXPopupValue = <error -25212>
+
+### Modal / Salvar
+AXFocusedUIElement
+  AXRole = AXButton
+  AXSubrole = <error -25212>
+  AXRoleDescription = button
+  AXTitle = Salvar
+  AXDescription =
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = settings-save
+  AXExpanded = 0
+  AXFocused = 1
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[1]
+  AXRole = AXGroup
+  AXSubrole = AXLandmarkForm
+  AXRoleDescription = form
+  AXTitle =
+  AXDescription =
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = settings-form
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[2]
+  AXRole = AXGroup
+  AXSubrole = AXApplicationDialog
+  AXRoleDescription = web dialog
+  AXTitle = Configurações
+  AXDescription = Configurações
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = settings-dialog
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+
+### Modal / primeira parada após Salvar
+AXFocusedUIElement
+  AXRole = AXWebArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = HTML content
+  AXTitle =
+  AXDescription = Summa — Curso sintético B9
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[1]
+  AXRole = AXScrollArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = scroll area
+  AXTitle =
+  AXDescription =
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[2]
+  AXRole = AXGroup
+  AXSubrole = <error -25212>
+  AXRoleDescription = group
+  AXTitle = <error -25212>
+  AXDescription = <error -25212>
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = <error -25212>
+  AXExpanded = <error -25212>
+  AXFocused = 0
+  AXHasPopup = <error -25212>
+  AXPopupValue = <error -25212>
+
+### Modal / segunda parada após Salvar
+AXFocusedUIElement
+  AXRole = AXGroup
+  AXSubrole = AXApplicationDialog
+  AXRoleDescription = web dialog
+  AXTitle = Configurações
+  AXDescription = Configurações
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = settings-dialog
+  AXExpanded = 0
+  AXFocused = 1
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[1]
+  AXRole = AXWebArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = HTML content
+  AXTitle =
+  AXDescription = Summa — Curso sintético B9
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 1
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[2]
+  AXRole = AXScrollArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = scroll area
+  AXTitle =
+  AXDescription =
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 1
+  AXHasPopup = 0
+  AXPopupValue = false
+
+### Modal / primeira parada voltando de Buscar
+AXFocusedUIElement
+  AXRole = AXGroup
+  AXSubrole = AXApplicationDialog
+  AXRoleDescription = web dialog
+  AXTitle = Configurações
+  AXDescription = Configurações
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = settings-dialog
+  AXExpanded = 0
+  AXFocused = 1
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[1]
+  AXRole = AXWebArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = HTML content
+  AXTitle =
+  AXDescription = Summa — Curso sintético B9
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 1
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[2]
+  AXRole = AXScrollArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = scroll area
+  AXTitle =
+  AXDescription =
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 1
+  AXHasPopup = 0
+  AXPopupValue = false
+
+### Modal / segunda parada voltando de Buscar
+AXFocusedUIElement
+  AXRole = AXWebArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = HTML content
+  AXTitle =
+  AXDescription = Summa — Curso sintético B9
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[1]
+  AXRole = AXScrollArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = scroll area
+  AXTitle =
+  AXDescription =
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[2]
+  AXRole = AXGroup
+  AXSubrole = <error -25212>
+  AXRoleDescription = group
+  AXTitle = <error -25212>
+  AXDescription = <error -25212>
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = <error -25212>
+  AXExpanded = <error -25212>
+  AXFocused = 0
+  AXHasPopup = <error -25212>
+  AXPopupValue = <error -25212>
+
+### Principal / parada entre Expandir calculadora e Pular para o tutor
+AXFocusedUIElement
+  AXRole = AXWebArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = HTML content
+  AXTitle =
+  AXDescription = Summa — Curso sintético B9
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[1]
+  AXRole = AXScrollArea
+  AXSubrole = <error -25212>
+  AXRoleDescription = scroll area
+  AXTitle =
+  AXDescription =
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[2]
+  AXRole = AXGroup
+  AXSubrole = <error -25212>
+  AXRoleDescription = group
+  AXTitle = <error -25212>
+  AXDescription = <error -25212>
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = <error -25212>
+  AXExpanded = <error -25212>
+  AXFocused = 0
+  AXHasPopup = <error -25212>
+  AXPopupValue = <error -25212>

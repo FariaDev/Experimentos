@@ -245,6 +245,8 @@ pub async fn casca_sidechat_soltar(
             }
         }
     }
+    #[cfg(target_os = "macos")]
+    let _ = janela_solta.set_focus();
     Ok(true)
 }
 
