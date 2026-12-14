@@ -343,9 +343,10 @@ function criarMetodosEstudo(deps) {
     await invoke('casca_estudo_quarentenar', {nome: 'pdf-notes.json', carimbo}).catch(() => null);
   }
 
-  async function persistirNotas(key, shaped, raw, corrupt = false) {
+  async function persistirNotas(key, shaped, raw, corrupt = false, legado = null) {
     if (corrupt) await quarentenarLojaCorrompida();
     const store = {...raw};
+    if (legado) delete store[legado];
     if (shaped.length) store[key] = shaped;
     else delete store[key];
     const keys = Object.keys(store);
@@ -388,6 +389,13 @@ function criarMetodosEstudo(deps) {
     return scopeOf({courseId: curso.id, conversationId: sessao.conversationId});
   }
 
+  function notasDoEscopo(store, key) {
+    const idLegado = deps.chaveLegadaCurso?.(deps.cursoAtual?.()?.id);
+    const candidato = idLegado ? scopeOf({courseId: idLegado}) : null;
+    const legado = !Object.hasOwn(store, key) && candidato && Object.hasOwn(store, candidato) ? candidato : null;
+    return {items: normalizarListaNotas(store[legado ?? key]), legado};
+  }
+
   /* Semente sintética só sob a costura de prova (`sementeDeProva` do
      boot: tutor fake ou medir ligados): runtime comum nasce vazio,
      como a fiel — ninguém vê anotação que não escreveu. Substrato da
@@ -419,15 +427,15 @@ function criarMetodosEstudo(deps) {
     const key = await escopoAtual();
     escopoCapturado = key;
     const {store, corrupt} = await lerNotasStore();
-    if (!store[key]) await semearNotas(store, key, corrupt);
-    return {items: normalizarListaNotas(store[key]), scope: key};
+    if (!store[key] && !notasDoEscopo(store, key).legado) await semearNotas(store, key, corrupt);
+    return {items: notasDoEscopo(store, key).items, scope: key};
   }
 
   async function studyNotesSave(payload = {}) {
     const key = await escopoAtual();
     conferirEscopoCapturado(key, 'salvar');
     const {store, corrupt} = await lerNotasStore();
-    const atual = normalizarListaNotas(store[key]);
+    const {items: atual, legado} = notasDoEscopo(store, key);
     const mode = payload.mode === 'edit' ? 'edit' : payload.mode === 'remove' ? 'remove' : 'add';
     const source = normalizarNota(payload.item);
     const keyRaw = payload.key ?? (payload.id ? {id: String(payload.id)} : null);
@@ -460,7 +468,7 @@ function criarMetodosEstudo(deps) {
       shaped = shapedNotas(coreArray(annotCore.addItem(lista, itemCore(fresh))), atual, fresh);
     }
     if (JSON.stringify(shaped) === JSON.stringify(atual)) return {items: atual, scope: key};
-    await persistirNotas(key, shaped, store, corrupt);
+    await persistirNotas(key, shaped, store, corrupt, legado);
     const retorno = {items: shaped, scope: key};
     if (mode === 'remove' && removida) {
       const token = undoStore.issue(key, {item: removida, index: atual.findIndex((one) => one.id === removida.id)});
@@ -1078,7 +1086,7 @@ function criarMetodosEstudo(deps) {
     /* Anotações do leitor. */
     const key = await escopoAtual();
     const {store} = await lerNotasStore();
-    for (const item of normalizarListaNotas(store[key])) {
+    for (const item of notasDoEscopo(store, key).items) {
       docs.push({
         prefixo: 'nt', source: 'nota', kind: 'note', courseId: curso.id || '', courseName: curso.name || '',
         title: item.quote || item.note, text: `${item.quote}\n${item.note}`, page: item.ref.page,
@@ -1737,10 +1745,9 @@ function criarMetodosEstudo(deps) {
 
   /* Registro por [curso, sessão] como no host fiel (`exam-rounds.json`
      escopado); o formato B.7 (registro único) migra na leitura. */
-  function chaveRodada() {
-    const curso = deps.cursoAtual?.() || {};
+  function chaveRodada(cursoId = deps.cursoAtual?.()?.id || '') {
     const sessao = deps.sessaoAtual?.() || {};
-    return sha1Hex(JSON.stringify([curso.id || '', sessao.sessionId || sessao.conversationId || ''])).slice(0, 16);
+    return sha1Hex(JSON.stringify([cursoId, sessao.sessionId || sessao.conversationId || ''])).slice(0, 16);
   }
 
   async function lerMapaRodadas() {
@@ -1752,7 +1759,8 @@ function criarMetodosEstudo(deps) {
 
   async function lerRodada() {
     const mapa = await lerMapaRodadas();
-    return mapa[chaveRodada()] ?? mapa[''] ?? null;
+    const legado = deps.chaveLegadaCurso?.(deps.cursoAtual?.()?.id);
+    return mapa[chaveRodada()] ?? (legado ? mapa[chaveRodada(legado)] : null) ?? mapa[''] ?? null;
   }
 
   async function gravarRodada(registro) {
@@ -1910,7 +1918,7 @@ function criarMetodosEstudo(deps) {
 
   /* ---- notas do curso: porta de course-notes.cjs ---- */
 
-  const cursoNotasId = () => deps.cursoNotasId?.() ?? deps.cursoAtual?.()?.id;
+  const cursoNotasId = () => deps.cursoAtual?.()?.id;
 
   function validarCursoNotas(courseId) {
     if (typeof courseId !== 'string' || !courseId || courseId === ID_LIVRE_ESTUDO || courseId !== cursoNotasId()) {
