@@ -1,0 +1,148 @@
+// @ts-check
+/* Nota Markdown do Caderno (TASK-253): o renderer herdado da 1.5.3 chama
+   `courseNotesRead({courseId, rel})`, `courseNotesWrite({...pedido, content,
+   mtime, revision})`, `courseNotesReveal(pedido)` e
+   `openExternal({kind: 'course-note', ...pedido})` — o preload fiel repassa o
+   pedido inteiro. O Rust (`estudo.rs`) recebe `rel: String`; mandar o objeto
+   dava "invalid args `rel` for command `casca_curso_notas_ler`: invalid type:
+   map, expected a string" e o editor ficava vazio. O fake abaixo confere os
+   argumentos pela assinatura lida do próprio `estudo.rs`, com o texto de erro
+   do Tauri, e a semente sintética de prova cria as notas. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+import {nucleos, ajudantes} from '../casca-real/nucleos-casca.mjs';
+
+const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const COURSE_ID = 'curso-sintetico';
+
+/** Parâmetros `String` de cada `#[tauri::command] fn casca_curso_*` do `estudo.rs`.
+    @returns {Map<string, string[]>} */
+function paramsTextoDoRust() {
+  const fonte = readFileSync(path.join(RAIZ, 'src-tauri/src/estudo.rs'), 'utf8');
+  /** @type {Map<string, string[]>} */
+  const assinaturas = new Map();
+  for (const m of fonte.matchAll(/#\[tauri::command\]\s*pub fn (casca_curso_\w+)\s*\(([^)]*)\)/g)) {
+    const textos = [...m[2].matchAll(/(\w+)\s*:\s*String\b/g)].map((p) => p[1]);
+    assinaturas.set(m[1], textos);
+  }
+  return assinaturas;
+}
+
+const ASSINATURAS = paramsTextoDoRust();
+/** @type {Array<[string, any]>} */
+const comandos = [];
+/** @type {Map<string, {conteudo: string, rev: number}>} */
+const notas = new Map();
+
+/** Fake nomeado do lado Rust das notas do curso (`ler_nota`/`gravar_nota`/`criar_nota`).
+    @param {string} comando @param {any} args */
+function notaRust(comando, args) {
+  for (const nome of ASSINATURAS.get(comando) || []) {
+    if (typeof args[nome] !== 'string') {
+      const tipo = args[nome] && typeof args[nome] === 'object' ? 'map' : typeof args[nome];
+      throw new Error(`invalid args \`${nome}\` for command \`${comando}\`: invalid type: ${tipo}, expected a string`);
+    }
+  }
+  const nota = notas.get(args.rel);
+  const saida = (/** @type {string} */ rel) => ({
+    rel, title: rel.split('/').pop()?.replace(/\.md$/, ''), path: `/isolado/${rel}`, displayPath: rel,
+    content: notas.get(rel)?.conteudo, mtime: 1, revision: String(notas.get(rel)?.rev),
+  });
+  switch (comando) {
+    case 'casca_curso_notas_listar': return [...notas.keys()].map((rel) => ({rel, title: rel, mtime: 1}));
+    case 'casca_curso_notas_criar': notas.set(args.rel, {conteudo: args.conteudo, rev: 1}); return saida(args.rel);
+    case 'casca_curso_notas_ler': if (!nota) throw new Error(`NOTA_CAMINHO ${args.rel}`); return saida(args.rel);
+    case 'casca_curso_notas_gravar':
+      if (!nota) throw new Error(`NOTA_CAMINHO ${args.rel}`);
+      if (args.revisao !== String(nota.rev)) throw new Error('NOTA_MUDOU');
+      notas.set(args.rel, {conteudo: args.conteudo, rev: nota.rev + 1});
+      return saida(args.rel);
+    default: return undefined;
+  }
+}
+
+globalThis.__summaB7 = {nucleos, ajudantes};
+globalThis.window = globalThis;
+globalThis.location = /** @type {any} */ ({search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'});
+globalThis.__TAURI__ = {event: {listen: async () => () => {}}};
+globalThis.__TAURI_INTERNALS__ = {
+  invoke: async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
+    comandos.push([comando, args]);
+    if (comando === 'casca_config') {
+      return {
+        dir: '/tmp/casca-notas-args', medir: false, tutorFake: true, tutorBinario: '',
+        capturarDisponivel: true, pdf: '/iso/prova.pdf',
+        estadoJson: JSON.stringify({pdfs: [], courseId: COURSE_ID, session: 'sessao-notas-args'}),
+      };
+    }
+    if (comando.startsWith('casca_curso_') && ASSINATURAS.has(comando)) return notaRust(comando, args);
+    if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
+    if (comando === 'casca_retomada_ler') return null;
+    if (comando === 'casca_estudo_ler') return null;
+    if (comando === 'casca_chat_pdf_concedidos') return [];
+    return undefined;
+  },
+};
+
+await import('../casca-real/shim-boot.mjs');
+const desk = /** @type {any} */ (globalThis.window).desk;
+
+/** Os argumentos do último `comando` invocado. @param {string} comando */
+const ultimo = (comando) => comandos.filter(([c]) => c === comando).at(-1)?.[1];
+
+test('a assinatura lida do estudo.rs tem `rel: String` nos comandos das notas', () => {
+  for (const comando of ['casca_curso_notas_ler', 'casca_curso_notas_gravar', 'casca_curso_revelar', 'casca_curso_abrir_obsidian']) {
+    assert.ok(ASSINATURAS.get(comando)?.includes('rel'), `${comando} sem rel: String no estudo.rs`);
+  }
+});
+
+test('nota da semente sintética abre pelo pedido fiel {courseId, rel} com o texto', async () => {
+  await desk.init();
+  const lista = await desk.courseNotesList(COURSE_ID);
+  assert.deepEqual(lista.map((/** @type {any} */ n) => n.rel), ['Notas/Aula 1 — funções.md', 'Notas/Aula 2 — derivadas.md']);
+  const nota = await desk.courseNotesRead({courseId: COURSE_ID, rel: lista[0].rel});
+  assert.match(nota.content, /Funções contínuas, limites e o teorema do valor intermediário/);
+  assert.equal(nota.displayPath, lista[0].rel);
+  assert.deepEqual(ultimo('casca_curso_notas_ler'), {rel: lista[0].rel});
+});
+
+test('Salvar grava pelo pedido fiel e o conflito continua nomeado', async () => {
+  const pedido = {courseId: COURSE_ID, rel: 'Notas/Aula 2 — derivadas.md'};
+  const lida = await desk.courseNotesRead(pedido);
+  const salva = await desk.courseNotesWrite({...pedido, content: `${lida.content}\nRevisar a regra da cadeia.\n`, mtime: lida.mtime, revision: lida.revision});
+  assert.equal(salva.rel, pedido.rel);
+  assert.match((await desk.courseNotesRead(pedido)).content, /Revisar a regra da cadeia\./);
+  await assert.rejects(desk.courseNotesWrite({...pedido, content: 'velha', mtime: lida.mtime, revision: lida.revision}), /note\.error\.changed/);
+});
+
+test('revelar e "Abrir" no Obsidian mandam só o rel em texto ao Rust', async () => {
+  const pedido = {courseId: COURSE_ID, rel: 'Notas/Aula 1 — funções.md'};
+  await desk.courseNotesReveal(pedido);
+  assert.deepEqual(ultimo('casca_curso_revelar'), {rel: pedido.rel});
+  await desk.openExternal({kind: 'course-note', ...pedido});
+  assert.deepEqual(ultimo('casca_curso_abrir_obsidian'), {rel: pedido.rel});
+});
+
+test('pedido sem rel falha com o valor recebido e o formato esperado', async () => {
+  await assert.rejects(desk.courseNotesRead({courseId: COURSE_ID}), /esperado \{courseId, rel: string\}/);
+});
+
+/* Mesma família de incompatibilidade (auditoria TASK-253): o renderer fiel
+   manda o booleano cru e o host da 1.5.3 grava `enabled !== false` /
+   `enabled === true`; o shim lia `payload.notice`/`payload.enabled` e
+   gravava sempre `false`. */
+test('preferências de passividade e busca na web recebem o booleano do renderer fiel', async () => {
+  const estadoGravado = () => JSON.parse(ultimo('casca_gravar_estado').estadoJson);
+  await desk.passivityPreference(true);
+  assert.equal(estadoGravado().passivityNotice, true);
+  await desk.passivityPreference(false);
+  assert.equal(estadoGravado().passivityNotice, false);
+  await desk.webSearchPreference(true);
+  assert.equal(estadoGravado().webSearch, true);
+  await desk.webSearchPreference(false);
+  assert.equal(estadoGravado().webSearch, false);
+});

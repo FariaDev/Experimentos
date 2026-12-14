@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-zHYWtyfbAe/z+g80mmQbE5g5fE9WGj2Xj729ABMGQPY=' 'wasm-unsafe-eval' 'sha256-zHYWtyfbAe/z+g80mmQbE5g5fE9WGj2Xj729ABMGQPY=' 'sha256-zHYWtyfbAe/z+g80mmQbE5g5fE9WGj2Xj729ABMGQPY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-yNNb10AYuT3R9yGgMCkyZ9BCpzC+RHgSUv1Met7ip8M=' 'wasm-unsafe-eval' 'sha256-yNNb10AYuT3R9yGgMCkyZ9BCpzC+RHgSUv1Met7ip8M=' 'sha256-yNNb10AYuT3R9yGgMCkyZ9BCpzC+RHgSUv1Met7ip8M='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -5850,13 +5850,17 @@ function criarMetodosConfig(deps) {
       await deps.aplicarEstado({layoutPresets: resultado.store});
       return resultado.store;
     },
-    passivityPreference: async (/** @type {any} */ payload) => {
-      deps.registrarReal('passivityPreference', payload?.notice === true ? 'avisa' : 'silencioso');
-      await deps.aplicarEstado({passivityNotice: payload?.notice === true});
+    /* O renderer fiel manda o booleano cru (`passivityPreference(enabled)`),
+       e o host da 1.5.3 grava `enabled !== false` / `enabled === true`. */
+    passivityPreference: async (/** @type {unknown} */ enabled) => {
+      const avisa = enabled !== false;
+      deps.registrarReal('passivityPreference', avisa ? 'avisa' : 'silencioso');
+      await deps.aplicarEstado({passivityNotice: avisa});
     },
-    webSearchPreference: async (/** @type {any} */ payload) => {
-      deps.registrarReal('webSearchPreference', payload?.enabled === true ? 'ligado' : 'desligado');
-      await deps.aplicarEstado({webSearch: payload?.enabled === true});
+    webSearchPreference: async (/** @type {unknown} */ enabled) => {
+      const ligado = enabled === true;
+      deps.registrarReal('webSearchPreference', ligado ? 'ligado' : 'desligado');
+      await deps.aplicarEstado({webSearch: ligado});
     },
     bookmarksSave: async (/** @type {any} */ payload) => {
       deps.registrarReal('bookmarksSave', String(payload?.mode || ''));
@@ -5983,6 +5987,15 @@ function criarMetodosConfig(deps) {
       } catch { /* o selo é decorativo */ }
     },
     openExternal: async (/** @type {any} */ alvo) => {
+      /* O "Abrir" do Caderno manda `{kind: 'course-note', courseId, rel}`
+         (o `openCourseNote` do open-external-host fiel), não uma URL. */
+      if (alvo?.kind === 'course-note') {
+        const rel = typeof alvo.rel === 'string' ? alvo.rel : '';
+        if (!rel) throw new Error(`course-note: recebido ${String(JSON.stringify(alvo)).slice(0, 80)}; esperado {kind, courseId, rel: string}`);
+        deps.registrarReal('openExternal', `course-note ${rel}`);
+        await deps.invoke('casca_curso_abrir_obsidian', {rel});
+        return;
+      }
       const url = typeof alvo === 'string' ? alvo : String(alvo?.url || '');
       deps.registrarReal('openExternal', url);
       if (!/^https?:\/\//i.test(url) && !/^mailto:/i.test(url)) {
@@ -8378,7 +8391,9 @@ function criarMetodosLivros(deps) {
     livrosQuizDispensar,
     livrosProvaAbrir,
     livrosProvaConcluir,
-    livrosTutorAbrir: (id, _leitura, opcoes) => livrosTutorAbrir(id, _leitura, opcoes),
+    /* O preload fiel chama `livrosTutorAbrir(id, options)`: sem este
+       ajuste, o `{fresh: true}` caía em `_leitura` e era ignorado. */
+    livrosTutorAbrir: (id, opcoes) => livrosTutorAbrir(id, null, opcoes),
     livrosTutorEnviar,
     livrosTutorParar,
     livrosTutorSelecao,
@@ -10288,22 +10303,38 @@ function criarMetodosEstudo(deps) {
     return invoke('casca_curso_notas_listar').catch(() => []);
   }
 
+  /** `rel` do pedido do renderer (`{courseId, rel}`); erro nomeado se faltar.
+      @param {unknown} request @returns {string}
+      @example relDoPedido({courseId: 'c1', rel: 'Notas/Aula 1.md'}) // 'Notas/Aula 1.md' */
+  function relDoPedido(request) {
+    const rel = /** @type {{rel?: unknown}|null} */ (request)?.rel;
+    if (typeof rel !== 'string' || !rel) {
+      throw new Error(`course-notes: recebido ${String(JSON.stringify(request)).slice(0, 80)}; esperado {courseId, rel: string}`);
+    }
+    return rel;
+  }
+
   async function courseNotesList() {
     const lista = await semearNotasCurso();
     return (lista || []).map((n) => ({rel: n.rel, title: n.title, mtime: n.mtime}));
   }
 
-  async function courseNotesRead(rel) {
-    const nota = await invoke('casca_curso_notas_ler', {rel});
+  /* O preload da 1.5.3 repassa o pedido inteiro (`{courseId, rel, ...}`)
+     aos canais `course-notes-*`; o Rust espera só o `rel` em texto. */
+  async function courseNotesRead(request) {
+    const nota = await invoke('casca_curso_notas_ler', {rel: relDoPedido(request)});
     return {
       title: nota.title, rel: nota.rel, path: nota.path, displayPath: nota.displayPath,
       content: nota.content, mtime: nota.mtime, revision: nota.revision,
     };
   }
 
-  async function courseNotesWrite(rel, conteudo, mtime, revision) {
+  async function courseNotesWrite(request) {
+    const {content, mtime, revision} = request || {};
     try {
-      const nota = await invoke('casca_curso_notas_gravar', {rel, conteudo, mtime: mtime ?? null, revisao: revision ?? null});
+      const nota = await invoke('casca_curso_notas_gravar', {
+        rel: relDoPedido(request), conteudo: String(content ?? ''), mtime: mtime ?? null, revisao: revision ?? null,
+      });
       return {title: nota.title, rel: nota.rel, mtime: nota.mtime, revision: nota.revision};
     } catch (e) {
       const msg = String(e?.message || e);
@@ -10314,8 +10345,8 @@ function criarMetodosEstudo(deps) {
     }
   }
 
-  async function courseNotesReveal(rel) {
-    await invoke('casca_curso_revelar', {rel});
+  async function courseNotesReveal(request) {
+    await invoke('casca_curso_revelar', {rel: relDoPedido(request)});
     return undefined;
   }
 
@@ -10323,8 +10354,8 @@ function criarMetodosEstudo(deps) {
     return invoke('casca_curso_obsidian').catch(() => false);
   }
 
-  async function courseNotesOpenObsidian(rel) {
-    await invoke('casca_curso_abrir_obsidian', {rel});
+  async function courseNotesOpenObsidian(request) {
+    await invoke('casca_curso_abrir_obsidian', {rel: relDoPedido(request)});
     return undefined;
   }
 

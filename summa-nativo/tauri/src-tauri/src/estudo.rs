@@ -877,22 +877,28 @@ pub fn casca_curso_obsidian() -> bool {
         || Path::new(&format!("{casa}/Applications/Obsidian.app")).exists()
 }
 
-/// Abre a nota no Obsidian pelo protocolo (`obsidian://open?path=…`), como o
-/// host da 1.5.3.
+/// Abre a nota no Obsidian pelo protocolo (`obsidian://open?path=…`) e, sem
+/// ele, no app padrão, como o `open` do course-notes-host da 1.5.3 (#584).
 #[tauri::command]
 pub fn casca_curso_abrir_obsidian(rel: String) -> Result<(), String> {
-    if !casca_curso_obsidian() {
-        return Err("obsidian ausente: recebido pedido de abertura; esperado o app Obsidian instalado.".to_string());
-    }
     let caminho = caminho_nota(&dir_casca(), &rel)?;
-    let url = format!(
-        "obsidian://open?path={}",
-        url_codar(&caminho.to_string_lossy())
-    );
-    std::process::Command::new("/usr/bin/open")
-        .arg(&url)
+    let alvo = if casca_curso_obsidian() {
+        format!(
+            "obsidian://open?path={}",
+            url_codar(&caminho.to_string_lossy())
+        )
+    } else {
+        caminho.to_string_lossy().into_owned()
+    };
+    let status = std::process::Command::new("/usr/bin/open")
+        .arg(&alvo)
         .status()
-        .map_err(|e| format!("casca_curso_abrir_obsidian: abrir o Obsidian falhou: {e}"))?;
+        .map_err(|e| format!("casca_curso_abrir_obsidian: abrir a nota falhou: {e}"))?;
+    if !status.success() {
+        return Err(format!(
+            "casca_curso_abrir_obsidian: abrir {rel:?} saiu com {status}; esperado sucesso do /usr/bin/open."
+        ));
+    }
     Ok(())
 }
 

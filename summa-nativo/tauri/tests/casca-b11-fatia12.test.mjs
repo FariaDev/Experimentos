@@ -386,8 +386,17 @@ test('fatia12 nº 10 (livro): página de respostas abre com tentativa registrada
 test('fatia12 nº 10 (livro): abrir o tutor registra a sessão BOOK_ONLY', async () => {
   const mundo = criarMundoLivro();
   assert.equal(mundo.bookOnly(), '');
-  await mundo.livrosMetodos.metodos.livrosTutorAbrir(mundo.id, null, {});
+  await mundo.livrosMetodos.metodos.livrosTutorAbrir(mundo.id, {});
   assert.equal(mundo.bookOnly(), mundo.id);
+});
+
+test('TASK-253: livrosTutorAbrir(id, {fresh: true}) do renderer fiel recomeça a conversa', async () => {
+  const mundo = criarMundoLivro();
+  const tutorId = () => JSON.parse(Buffer.from(mundo.livros.get(`${mundo.id}/tutor.json`), 'base64').toString('utf8')).id;
+  await mundo.livrosMetodos.metodos.livrosTutorAbrir(mundo.id);
+  assert.equal(tutorId(), 'tutor-1', 'abrir sem opções retoma a conversa salva');
+  await mundo.livrosMetodos.metodos.livrosTutorAbrir(mundo.id, {fresh: true});
+  assert.notEqual(tutorId(), 'tutor-1', 'antes: o {fresh: true} caía em _leitura e era ignorado');
 });
 
 test('fatia12 nº 7: documento de análise embute lib, roteiro literal e postMessage', () => {

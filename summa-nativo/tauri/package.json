@@ -18,7 +18,8 @@
     "test:proof": "node scripts/verificar-provas-bend.mjs",
     "test:parity": "node tests/parity.mjs",
     "test:tear": "tear test tests/tear-lateral.tear.ts --runs 200",
-    "check": "node scripts/verificar-sintaxe.mjs"
+    "check": "node scripts/verificar-sintaxe.mjs",
+    "prova:nota-markdown": "node scripts/provar-tauri-nota-markdown.mjs"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",
