@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-i3jWGbkHx9mL3JHQXdoruFdYu+o3io0PKGQhRwD8H6k=' 'wasm-unsafe-eval' 'sha256-i3jWGbkHx9mL3JHQXdoruFdYu+o3io0PKGQhRwD8H6k=' 'sha256-i3jWGbkHx9mL3JHQXdoruFdYu+o3io0PKGQhRwD8H6k='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Y7c8ExUakI67Nx7aPmduWmy3wBScnIfciUPS2DxfqoE=' 'wasm-unsafe-eval' 'sha256-Y7c8ExUakI67Nx7aPmduWmy3wBScnIfciUPS2DxfqoE=' 'sha256-Y7c8ExUakI67Nx7aPmduWmy3wBScnIfciUPS2DxfqoE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -17991,6 +17991,7 @@ function partesDeImagem(payload) {
  *   usoTutor: () => Promise<any>, metaTutor: (m: Array<Record<string, any>>) => Record<string, unknown>,
  *   tradutorTutor: any, emitirParaRenderer: (evento: Record<string, unknown>) => void,
  *   geracaoServe?: () => number,
+ *   tutorReal?: () => boolean,
  *   invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
  *   tutorBinario: () => string, dirCasca: () => string,
  *   instrucoesFatos?: () => Record<string, unknown>,
@@ -18070,25 +18071,38 @@ function criarMetodosTutor(deps) {
     return String(p?.description ?? p?.title ?? '').trim();
   }
 
+  async function novaDescricao(loja) {
+    const label = `Conversa ${loja.counter + 1}`;
+    let id = `ses_local_${loja.counter + 1}`;
+    if (deps.tutorReal?.()) {
+      const criada = await tutorHttp('POST', '/api/session', {title: label, location: {directory: deps.dirCasca()}});
+      id = criada.payload?.data?.id ?? criada.payload?.id ?? '';
+      if (criada.status < 200 || criada.status >= 300 || typeof id !== 'string' || !/^ses[A-Za-z0-9_-]{1,80}$/.test(id)) {
+        throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
+      }
+    }
+    loja.counter += 1;
+    return {id, path: `tutor/${id}`, label, preview: '', started: Date.now(),
+      engine: 'opencode', origin: 'mesa', model: '', instruida: false};
+  }
+
   /** Garante a sessão corrente no servidor e a devolve com as mensagens. */
   async function sessaoCorrenteCompleta() {
     const loja = await lerLojaSessoes();
     let descricao = loja.sessions.find((/** @type {any} */ s) => s.id === loja.current);
+    const criadaNoServe = !descricao && deps.tutorReal?.();
     if (!descricao) {
-      loja.counter += 1;
-      descricao = {
-        id: `ses_local_${loja.counter}`, path: `tutor/ses_local_${loja.counter}`,
-        label: `Conversa ${loja.counter}`, preview: '', started: Date.now(),
-        engine: 'opencode', origin: 'mesa', model: '', instruida: false,
-      };
+      descricao = await novaDescricao(loja);
       loja.sessions.push(descricao);
       loja.current = descricao.id;
       await gravarLojaSessoes(loja);
     }
-    const criada = await tutorHttp('POST', '/api/session', {
-      id: descricao.id, location: {directory: deps.dirCasca()},
-    });
-    if (criada.status !== 200) throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
+    if (!criadaNoServe) {
+      const criada = await tutorHttp('POST', '/api/session', {
+        id: descricao.id, location: {directory: deps.dirCasca()},
+      });
+      if (criada.status !== 200) throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
+    }
     deps.trocarSessaoAtual(descritorPublico(descricao));
     return {loja, descricao};
   }
@@ -18352,16 +18366,11 @@ function criarMetodosTutor(deps) {
         registrarChamada('newSession', 'tutor desligado');
         throw new Error(TEXTO_OPENCODE_AUSENTE);
       }
-      registrarReal('newSession', 'sessão nova na loja + POST /api/session do fake');
+      registrarReal('newSession', 'sessão nova na loja + POST /api/session');
       await garantirTutor();
       const loja = await lerLojaSessoes();
       const anterior = loja.sessions.find((/** @type {any} */ s) => s.id === loja.current);
-      loja.counter += 1;
-      const descricao = {
-        id: `ses_local_${loja.counter}`, path: `tutor/ses_local_${loja.counter}`,
-        label: `Conversa ${loja.counter}`, preview: '', started: Date.now(),
-        engine: 'opencode', origin: 'mesa', model: '', instruida: false,
-      };
+      const descricao = await novaDescricao(loja);
       loja.sessions.push(descricao);
       loja.current = descricao.id;
       /* `carryFrom`: o resumo da conversa anterior entra como instrução da
@@ -18385,7 +18394,9 @@ function criarMetodosTutor(deps) {
          o erro sobe e o renderer mantém a sessão anterior na tela. */
       const rodadaId = opcoes && typeof opcoes === 'object' && typeof opcoes.roundExamId === 'string' ? opcoes.roundExamId : '';
       if (rodadaId && typeof deps.abrirRodadaProva === 'function') await deps.abrirRodadaProva(rodadaId);
-      await tutorHttp('POST', '/api/session', {id: descricao.id, location: {directory: deps.dirCasca()}});
+      if (!deps.tutorReal?.()) {
+        await tutorHttp('POST', '/api/session', {id: descricao.id, location: {directory: deps.dirCasca()}});
+      }
       if (descricao.digest) {
         await tutorHttp('PUT', `/api/experimental/session/${encodeURIComponent(descricao.id)}/instructions/entries/a-carry`, {value: descricao.digest}).catch(() => null);
         descricao.instruida = true;
@@ -24219,7 +24230,11 @@ const deskReal = {
     }
     registrarReal('settings', change && Object.keys(change).length ? Object.keys(change) : '(refresh)');
     await garantirTutor();
-    await tutorHttp('POST', '/api/session', {id: sessaoAtualVar.id}).catch(() => null);
+    if (configCasca?.tutorReal === true && sessaoAtualVar.id === SESSAO_TUTOR) {
+      await deskReal.connect();
+    } else {
+      await tutorHttp('POST', '/api/session', {id: sessaoAtualVar.id}).catch(() => null);
+    }
     const modelos0 = await lerCatalogoTutor();
     const atual = await selecaoCorrenteTutor(modelos0);
     const mudanca = change && typeof change === 'object' ? change : {};
@@ -24432,6 +24447,7 @@ const deskReal = {
   ...criarMetodosTutor({
     tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
     geracaoServe: () => geracaoDoServe,
+    tutorReal: () => configCasca?.tutorReal === true,
     /* R8-followup: o payload de abertura markeriza as imagens e popula o
        `history-media.json` no Rust, como o `markerize` fiel do connect. */
     markerizarHistorico,

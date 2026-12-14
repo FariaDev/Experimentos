@@ -359,6 +359,7 @@ function partesDeImagem(payload) {
  *   usoTutor: () => Promise<any>, metaTutor: (m: Array<Record<string, any>>) => Record<string, unknown>,
  *   tradutorTutor: any, emitirParaRenderer: (evento: Record<string, unknown>) => void,
  *   geracaoServe?: () => number,
+ *   tutorReal?: () => boolean,
  *   invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
  *   tutorBinario: () => string, dirCasca: () => string,
  *   instrucoesFatos?: () => Record<string, unknown>,
@@ -438,25 +439,38 @@ export function criarMetodosTutor(deps) {
     return String(p?.description ?? p?.title ?? '').trim();
   }
 
+  async function novaDescricao(loja) {
+    const label = `Conversa ${loja.counter + 1}`;
+    let id = `ses_local_${loja.counter + 1}`;
+    if (deps.tutorReal?.()) {
+      const criada = await tutorHttp('POST', '/api/session', {title: label, location: {directory: deps.dirCasca()}});
+      id = criada.payload?.data?.id ?? criada.payload?.id ?? '';
+      if (criada.status < 200 || criada.status >= 300 || typeof id !== 'string' || !/^ses[A-Za-z0-9_-]{1,80}$/.test(id)) {
+        throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
+      }
+    }
+    loja.counter += 1;
+    return {id, path: `tutor/${id}`, label, preview: '', started: Date.now(),
+      engine: 'opencode', origin: 'mesa', model: '', instruida: false};
+  }
+
   /** Garante a sessão corrente no servidor e a devolve com as mensagens. */
   async function sessaoCorrenteCompleta() {
     const loja = await lerLojaSessoes();
     let descricao = loja.sessions.find((/** @type {any} */ s) => s.id === loja.current);
+    const criadaNoServe = !descricao && deps.tutorReal?.();
     if (!descricao) {
-      loja.counter += 1;
-      descricao = {
-        id: `ses_local_${loja.counter}`, path: `tutor/ses_local_${loja.counter}`,
-        label: `Conversa ${loja.counter}`, preview: '', started: Date.now(),
-        engine: 'opencode', origin: 'mesa', model: '', instruida: false,
-      };
+      descricao = await novaDescricao(loja);
       loja.sessions.push(descricao);
       loja.current = descricao.id;
       await gravarLojaSessoes(loja);
     }
-    const criada = await tutorHttp('POST', '/api/session', {
-      id: descricao.id, location: {directory: deps.dirCasca()},
-    });
-    if (criada.status !== 200) throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
+    if (!criadaNoServe) {
+      const criada = await tutorHttp('POST', '/api/session', {
+        id: descricao.id, location: {directory: deps.dirCasca()},
+      });
+      if (criada.status !== 200) throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
+    }
     deps.trocarSessaoAtual(descritorPublico(descricao));
     return {loja, descricao};
   }
@@ -720,16 +734,11 @@ export function criarMetodosTutor(deps) {
         registrarChamada('newSession', 'tutor desligado');
         throw new Error(TEXTO_OPENCODE_AUSENTE);
       }
-      registrarReal('newSession', 'sessão nova na loja + POST /api/session do fake');
+      registrarReal('newSession', 'sessão nova na loja + POST /api/session');
       await garantirTutor();
       const loja = await lerLojaSessoes();
       const anterior = loja.sessions.find((/** @type {any} */ s) => s.id === loja.current);
-      loja.counter += 1;
-      const descricao = {
-        id: `ses_local_${loja.counter}`, path: `tutor/ses_local_${loja.counter}`,
-        label: `Conversa ${loja.counter}`, preview: '', started: Date.now(),
-        engine: 'opencode', origin: 'mesa', model: '', instruida: false,
-      };
+      const descricao = await novaDescricao(loja);
       loja.sessions.push(descricao);
       loja.current = descricao.id;
       /* `carryFrom`: o resumo da conversa anterior entra como instrução da
@@ -753,7 +762,9 @@ export function criarMetodosTutor(deps) {
          o erro sobe e o renderer mantém a sessão anterior na tela. */
       const rodadaId = opcoes && typeof opcoes === 'object' && typeof opcoes.roundExamId === 'string' ? opcoes.roundExamId : '';
       if (rodadaId && typeof deps.abrirRodadaProva === 'function') await deps.abrirRodadaProva(rodadaId);
-      await tutorHttp('POST', '/api/session', {id: descricao.id, location: {directory: deps.dirCasca()}});
+      if (!deps.tutorReal?.()) {
+        await tutorHttp('POST', '/api/session', {id: descricao.id, location: {directory: deps.dirCasca()}});
+      }
       if (descricao.digest) {
         await tutorHttp('PUT', `/api/experimental/session/${encodeURIComponent(descricao.id)}/instructions/entries/a-carry`, {value: descricao.digest}).catch(() => null);
         descricao.instruida = true;

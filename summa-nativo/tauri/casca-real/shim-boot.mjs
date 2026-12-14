@@ -3615,7 +3615,11 @@ const deskReal = {
     }
     registrarReal('settings', change && Object.keys(change).length ? Object.keys(change) : '(refresh)');
     await garantirTutor();
-    await tutorHttp('POST', '/api/session', {id: sessaoAtualVar.id}).catch(() => null);
+    if (configCasca?.tutorReal === true && sessaoAtualVar.id === SESSAO_TUTOR) {
+      await deskReal.connect();
+    } else {
+      await tutorHttp('POST', '/api/session', {id: sessaoAtualVar.id}).catch(() => null);
+    }
     const modelos0 = await lerCatalogoTutor();
     const atual = await selecaoCorrenteTutor(modelos0);
     const mudanca = change && typeof change === 'object' ? change : {};
@@ -3828,6 +3832,7 @@ const deskReal = {
   ...criarMetodosTutor({
     tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
     geracaoServe: () => geracaoDoServe,
+    tutorReal: () => configCasca?.tutorReal === true,
     /* R8-followup: o payload de abertura markeriza as imagens e popula o
        `history-media.json` no Rust, como o `markerize` fiel do connect. */
     markerizarHistorico,

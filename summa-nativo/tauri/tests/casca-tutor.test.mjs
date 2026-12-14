@@ -314,6 +314,9 @@ test('settings troca o modelo no servidor e relê catálogo e níveis', async ()
 
 test('tutor real sem o fake sobe para listar provedores, envia id e modelo nativos e permite abortar', async () => {
   const invokeFake = globalThis.__TAURI_INTERNALS__.invoke;
+  let lojaReal = null;
+  const criacoes = [];
+  const primeiraSessao = 'ses_abc0123456PrimeiraSessao';
   globalThis.__TAURI_INTERNALS__.invoke = async (comando, args) => {
     if (comando === 'casca_config') {
       return {dir: '/tmp/casca-teste-tutor-real', estadoJson: null, medir: false,
@@ -321,6 +324,14 @@ test('tutor real sem o fake sobe para listar provedores, envia id e modelo nativ
     }
     if (comando === 'casca_tutor_http' && args.rota === '/api/model') {
       return {status: 200, payload: {data: [{id: 'modelo-local', providerID: 'openai', name: 'Local'}]}};
+    }
+    if (comando === 'casca_estudo_ler' && args.nome === 'tutor-sessoes.json') return lojaReal;
+    if (comando === 'casca_estudo_gravar' && args.nome === 'tutor-sessoes.json') { lojaReal = args.texto; return null; }
+    if (comando === 'casca_tutor_http' && args.rota === '/api/session' && args.metodo === 'POST') {
+      const pedido = JSON.parse(args.corpo);
+      if (!pedido.id) criacoes.push(pedido);
+      return {status: pedido.id === 'ses_sumnativo-b3' ? 400 : 200,
+        payload: {data: {id: pedido.id || (criacoes.length === 1 ? primeiraSessao : 'ses_abc0123456SegundaSessao')}}};
     }
     return invokeFake(comando, args);
   };
@@ -336,14 +347,19 @@ test('tutor real sem o fake sobe para listar provedores, envia id e modelo nativ
     assert.ok(chamadas.findIndex(([c]) => c === 'casca_tutor_subir') <
       chamadas.findIndex(([, a]) => a?.rota === '/api/integration'));
     await real.settings({model: 'openai/modelo-local'});
+    assert.equal(JSON.parse(lojaReal).current, primeiraSessao);
     const comecoPrompt = comandosTutor.length;
     assert.equal((await real.prompt({attemptId: 'tentativa-ui', text: 'Teste sintético', model: 'modelo-local'})).streaming, true);
     const prompt = comandosTutor.slice(comecoPrompt).find(([c, a]) => c === 'casca_tutor_http' && a.rota.endsWith('/prompt'));
     const corpo = JSON.parse(prompt[1].corpo);
+    assert.equal(prompt[1].rota, `/api/session/${primeiraSessao}/prompt`);
     assert.match(corpo.id, /^msg_[a-f0-9]{12}[A-Za-z0-9]{14}$/);
     assert.equal(corpo.model, 'openai/modelo-local');
     await real.abort('tentativa-ui');
     assert.ok(comandosTutor.slice(comecoPrompt).some(([, a]) => a?.metodo === 'POST' && a.rota.endsWith('/interrupt')));
+    const nova = await real.newSession();
+    assert.equal(nova.session, 'tutor/ses_abc0123456SegundaSessao');
+    assert.deepEqual(criacoes.map((pedido) => pedido.title), ['Conversa 1', 'Conversa 2']);
   } finally {
     globalThis.__TAURI_INTERNALS__.invoke = invokeFake;
   }
