@@ -321,7 +321,8 @@ compositor em 4/4, antes de Tab, e passou `test:janela` 10/10.
 A integração mantém o foco independente da espera pela sessão,
 observa o layout do próprio textarea e cobre a remoção de um
 ancestral do painel durante a recarga da matéria. O bundle de CI
-integrado ainda precisa de reteste com VoiceOver e NVDA.
+integrado ainda precisa de reteste com VoiceOver; o reteste com
+NVDA está na seção Windows abaixo.
 
 **Próxima prova:** nos dois temas, soltar a lateral pelo
 teclado com VoiceOver e, antes de Tab, usar VO+F4 para confirmar
@@ -333,9 +334,10 @@ fechado/aberto e, nas bordas dos três ciclos, registrar VO+F4,
 
 ## Windows — NVDA
 
-**[~] Lateral solta e título inicial confirmados; foco inicial
-divergente.** Na primeira prova, a lateral do NSIS ficou em branco
-nos dois temas. Windows Server 2022 x64 (20348.5622), NVDA 2026.3.2 e
+**[~] Lateral solta e título inicial confirmados; foco no
+compositor confirmado, mas mais tarde que na fiel.** Na primeira
+prova, a lateral do NSIS ficou em branco nos dois temas.
+Windows Server 2022 x64 (20348.5622), NVDA 2026.3.2 e
 WebView2 159.0.4402.55; porte do
 [CI 49199455153](https://github.com/FariaDev/Experimentos/actions/runs/49199455153)
 (`bfbe5e8`), comparado à fiel Electron v1.5.3.
@@ -419,8 +421,17 @@ da inicialização. No [NSIS `06a4869`](capturas-leitores-de-tela/windows/RESULT
 o título, o retorno e a nova soltura funcionaram, mas o NVDA+Tab
 não confirmou foco no compositor em nenhuma das quatro tentativas
 (1,18–1,30 s após iniciar a soltura). A fiel confirmou o campo
-nas quatro tentativas com o mesmo intervalo. O novo reteste
+nas quatro tentativas com o mesmo intervalo. Esse reteste
 não fez consulta tardia.
+
+**Reteste no [NSIS `310e32b`](capturas-leitores-de-tela/windows/RESULTADO-WINDOWS.md#reteste-de-foco-em-dois-tempos-nsis-de-310e32b):**
+título “Chat lateral”, retorno e nova soltura funcionaram nos
+dois temas. O NVDA confirmou o foco no compositor até ~3 s em
+4/4 solturas, mas não a ~1,2 s, quando a fiel Electron já o confirmava.
+As consultas foram feitas com NVDA+Tab, sem Tab simples nem
+clique no campo. O porte inicializa uma nova janela WebView2 com o
+renderer inteiro; a fiel adota o painel já montado. As consultas do
+NVDA não permitem atribuir o atraso a uma etapa específica.
 
 ## Suíte local — `test:janela`
 
