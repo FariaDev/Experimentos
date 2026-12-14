@@ -14,7 +14,9 @@ import {
 import {normalizarLayoutCarregado} from './estado-shim.mjs';
 
 /**
- * @typedef {import('./config-shim.mjs').DepsConfig} DepsMetodosConfig
+ * @typedef {import('./config-shim.mjs').DepsConfig & {
+ *   abrirNotaCurso?: (pedido: {courseId: string, rel: string}) => Promise<unknown>
+ * }} DepsMetodosConfig
  */
 const ID_LIVRE_METODOS = 'mesa-free';
 const IDIOMAS_METODOS = ['pt-BR', 'en'];
@@ -584,7 +586,8 @@ export function criarMetodosConfig(deps) {
         const rel = typeof alvo.rel === 'string' ? alvo.rel : '';
         if (!rel) throw new Error(`course-note: recebido ${String(JSON.stringify(alvo)).slice(0, 80)}; esperado {kind, courseId, rel: string}`);
         deps.registrarReal('openExternal', `course-note ${rel}`);
-        await deps.invoke('casca_curso_abrir_obsidian', {rel});
+        if (!deps.abrirNotaCurso) throw new Error('note.error.badPath');
+        await deps.abrirNotaCurso(alvo);
         return;
       }
       const url = typeof alvo === 'string' ? alvo : String(alvo?.url || '');
@@ -642,5 +645,6 @@ export function criarMetodosConfig(deps) {
   /* A guardada sync (null antes da carga ou no legado): o espelho do
      `live.config` fiel que o menu nativo lê (`desk-menu.cjs:78`). */
   const configGuardadaAtual = () => configGuardada;
-  return {metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias, cursoAtivoConfig, bibliotecaCursoConfig};
+  const adotarConfigPromovida = (/** @type {any} */ config) => { configGuardada = normalizarConfig(config, {}); };
+  return {metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias, cursoAtivoConfig, bibliotecaCursoConfig, adotarConfigPromovida};
 }

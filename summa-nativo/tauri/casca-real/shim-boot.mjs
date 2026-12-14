@@ -1602,6 +1602,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     return {config: `${dir}/config.json`, desk: `${dir}/estado.json`, descritor: ''};
   },
   adotarPromocao: async (/** @type {any} */ alvo) => {
+    metodosConfig.adotarConfigPromovida(alvo.configAtualizada);
     cursoAntesDoLivre = null;
     estadoEmMemoria = {
       ...estadoEmMemoria,
@@ -1790,6 +1791,7 @@ async function trocarCursoLivre(idBruto) {
 }
 
 const metodosConfig = criarMetodosConfig({
+  abrirNotaCurso: (alvo) => obterEstudoB7().metodos.courseNotesOpenObsidian(alvo),
   invoke, registrarReal, registrarChamada,
   dirCasca: () => configCasca?.dir || '',
   lerConfigCasca: () => lerConfigCasca(),
@@ -1966,6 +1968,9 @@ function sessaoB7() {
 
 /** @returns {{id: string, name: string, pastaCurso: string}} */
 function cursoAtualB7() {
+  if (estadoEmMemoria.activeCourseId === ID_LIVRE || metodosConfig.configSemMaterias()) {
+    return {id: ID_LIVRE, name: idioma === 'en' ? 'Free' : 'Livre', pastaCurso: ''};
+  }
   const curso = metodosConfig.cursoAtivoConfig();
   if (curso) return {id: curso.id, name: curso.name, pastaCurso: curso.path};
   const id = typeof estadoEmMemoria?.courseId === 'string' && estadoEmMemoria.courseId ? estadoEmMemoria.courseId : 'curso-b1';
@@ -1977,7 +1982,6 @@ function cursoAtualB7() {
 function chaveLegadaCurso(id) {
   return id === estadoEmMemoria.cursoDonoDoEstudoLegado ? 'curso-b1' : null;
 }
-
 /* R1 (revisão geral B.11): o registro do "Encerrar por hoje" — o Rust guarda
    em `resume.json` isolado (`retomada.rs`) com a forma do núcleo e o filtro
    do host fiel; aqui mora a autorização da casca (páginas só da biblioteca
@@ -2054,7 +2058,7 @@ function obterEstudoB7() {
       : {salvar: 'A sessão mudou; reabra as anotações antes de salvar.', desfazer: 'A sessão mudou; reabra as anotações antes de desfazer.'}),
     cursoAtual: cursoAtualB7,
     chaveLegadaCurso,
-    /* Sementes sintéticas (anotação e notas do Caderno) só sob a costura
+    /* Sementes sintéticas de anotação só sob a costura
        de prova — as mesmas variáveis que ligam o harness (tutor fake e
        medir, config do Rust); no boot comum a lista nasce vazia. */
     sementeDeProva: () => configCasca?.tutorFake === true || configCasca?.medir === true,
@@ -2097,7 +2101,12 @@ function obterEstudoB7() {
       }
       return blocos;
     },
-    dadosIniciais: () => null,
+    dadosIniciais: dadosMesaCorrente,
+    abrirNotaDoCaderno: (/** @type {any} */ {courseId, rel}) => {
+      setTimeout(() => {
+        if (cursoAtualB7().id === courseId) window.dispatchEvent(new CustomEvent('desk-open-notebook-note', {detail: rel}));
+      }, 0);
+    },
     abrirPdf: async () => { registrarReal('examRound.abrirPdf', 'pdf de partida sintético'); },
     /* B8#10: captura a janela da Summa (página do simulado aberta nela);
        permissão negada ou janela ausente vira o erro nomeado do host. */
@@ -3012,10 +3021,12 @@ function obterCartaoB7() {
       if (tituloRuim(limpo)) throw erroTitulo();
       const stem = stemNotaTitulo(limpo, maxTitulo);
       if (!stem || tituloRuim(stem)) throw erroTitulo();
+      const {id: courseId} = cursoAtualB7();
+      const freeSessionId = courseId === ID_LIVRE ? livreSessoes.ativo()?.id : undefined;
       for (let tentativa = 0; tentativa < 500; tentativa += 1) {
         const rel = tentativa === 0 ? `Notas/${stem}.md` : `Notas/${stem}-${tentativa + 1}.md`;
         try {
-          return await invoke('casca_curso_notas_criar', {rel, conteudo: texto});
+          return await invoke('casca_curso_notas_criar', {courseId, freeSessionId, rel, conteudo: texto});
         } catch (erro) {
           const mensagem = String(/** @type {any} */ (erro)?.message || erro);
           if (mensagem.includes('NOTA_EXISTE')) continue;
@@ -3299,13 +3310,14 @@ const biblioteca = criarBiblioteca({
     await invoke('casca_estudo_gravar', {nome: ARQUIVO_ROTULOS, texto});
   },
   abrirEntrada: async (alvo) => {
-    const ativo = metodosConfig.cursoAtivoConfig();
-    const corrente = ativo?.id || String(estadoEmMemoria.courseId || 'curso-b1');
+    const corrente = cursoAtualB7().id;
     const cfg = metodosConfig.configGuardadaAtual();
     let destino = alvo.courseId;
     if (destino === 'curso-b1' && cfg && !cfg.courses.some((curso) => curso.id === destino)) {
       // A loja legada de conversas não guarda a matéria de cada sessão.
-      destino = ativo?.id || metodosConfig.cursoAtivoConfig({activeCourseId: cursoAntesDoLivre?.courseId})?.id || destino;
+      destino = corrente === ID_LIVRE
+        ? metodosConfig.cursoAtivoConfig({activeCourseId: cursoAntesDoLivre?.courseId})?.id || destino
+        : corrente;
     }
     if (destino !== corrente) await deskReal.switchCourse(destino);
     return await deskReal.openSession(alvo.session);
@@ -3789,6 +3801,8 @@ const deskReal = {
     lembrarTurnoAluno: (/** @type {string} */ conversaId, /** @type {string} */ texto, /** @type {boolean} */ revisavel) => {
       lojaTurnosAluno.lembrar(conversaId, texto, {revisaoPossivel: revisavel});
     },
+    cursoDoPrompt: () => cursoAtualB7().id,
+    registrarPromptAceito: (prompt) => obterEstudoB7().registrarPromptAceito(prompt),
     abrirRodadaProva: async (examId) => { await obterEstudoB7().abrirRodada(examId); },
     capasDeSessao: (descritor) => {
       const cartao = obterCartaoB7();
