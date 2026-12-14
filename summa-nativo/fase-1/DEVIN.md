@@ -459,21 +459,39 @@ que faltou.
      por folha dos dois lados e qual parágrafo mudou de folha;
      não tentar novo ajuste cego (volta como decisão).
 
+6. **Mesma pasta de dados da 1.5.3** (item A da migração) —
+   Windows e Linux da nuvem:
+   - O porte usa a mesma pasta da 1.5.3 por desenho
+     (`Mesa de Estudos` sob `%APPDATA%` no Windows e sob
+     `XDG_CONFIG_HOME`/`.config` no Linux; provado em teste
+     Rust dos 3 SOs). Confirmar em campo: instalar o porte,
+     abrir uma vez e conferir que `config.json` foi criado
+     em `%APPDATA%\Mesa de Estudos\config.json` (Windows) ou
+     `$XDG_CONFIG_HOME/Mesa de Estudos/config.json` (Linux);
+     semear uma matéria sintética, fechar, e reabrir
+     conferindo que ela continua lá (mesma pasta, sem
+     cópia). Nunca apontar para dados reais do Lucas nestas
+     máquinas.
+   - Aceite: os dois SOs criam/usam exatamente essas pastas
+     e a matéria persiste entre aberturas. Pasta diferente
+     → reportar o caminho observado dos dois lados (porte e
+     1.5.3) sem tentar corrigir por conta própria.
+
 SÓ O LUCAS (não transferir; preparar o terreno e parar):
 
-6. **Atualizador de produção** (item 15): endpoint HTTPS real,
+7. **Atualizador de produção** (item 15): endpoint HTTPS real,
    chave privada de produção (fora de qualquer repo, sempre) e
    publicação da release assinada são dele. O build de
    produção aponta para o endpoint substituindo os
    placeholders `.invalid` de `tauri.updater.conf.json`.
    **Nunca** commitar a chave privada; no repo só a chave
    pública de teste no config de teste.
-7. **Dados reais tocados por incidente (12/12):** uma captura
+8. **Dados reais tocados por incidente (12/12):** uma captura
    antiga rodou fora do isolamento e reescreveu arquivos
    sintéticos-equivalentes no perfil real. Decisão registrada:
    **não restaurar nada** sem o Lucas — não toque nos dados
    reais dele; fecha só com ele.
-8. **Veredito GeoGebra** (item 8): já aceito pelo Lucas em
+9. **Veredito GeoGebra** (item 8): já aceito pelo Lucas em
    13/12/2026 — nada a fazer; o item PB offline está `[x]`.
 
 ## 8. Roteiro do Lucas — teste manual final (antes de publicar)
