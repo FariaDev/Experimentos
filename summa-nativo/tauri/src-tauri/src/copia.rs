@@ -62,7 +62,7 @@ pub fn realpath_tolerante(alvo: &Path) -> PathBuf {
     let mut atual: PathBuf = alvo.to_path_buf();
     let mut cauda: Vec<std::ffi::OsString> = Vec::new();
     loop {
-        match fs::canonicalize(&atual) {
+        match crate::caminho::canonico(&atual) {
             Ok(real) => {
                 let mut saida = real;
                 for parte in cauda {

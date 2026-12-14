@@ -225,7 +225,7 @@ pub fn listar_pdfs_curso(pasta: &Path) -> Result<Vec<PdfBiblioteca>, String> {
     if !pasta.is_absolute() {
         return Err(format!("casca_curso_pdfs_listar: recebido {pasta:?}; esperado {formato}."));
     }
-    let raiz = std::fs::canonicalize(pasta)
+    let raiz = crate::caminho::canonico(pasta)
         .map_err(|e| format!("casca_curso_pdfs_listar: recebido {pasta:?} ({e}); esperado {formato}."))?;
     if !raiz.is_dir() {
         return Err(format!("casca_curso_pdfs_listar: recebido {pasta:?}; esperado {formato}."));
@@ -259,7 +259,7 @@ pub fn listar_pdfs_curso(pasta: &Path) -> Result<Vec<PdfBiblioteca>, String> {
                         .ends_with(".pdf")
                 })
             {
-                let Ok(canonico) = std::fs::canonicalize(&caminho) else {
+                let Ok(canonico) = crate::caminho::canonico(&caminho) else {
                     continue;
                 };
                 if !arquivos_vistos.insert(canonico.clone()) {
@@ -289,7 +289,7 @@ pub fn listar_pdfs_curso(pasta: &Path) -> Result<Vec<PdfBiblioteca>, String> {
             }
         }
         for sub in subpastas.into_iter().rev() {
-            if let Ok(canonico) = std::fs::canonicalize(&sub) {
+            if let Ok(canonico) = crate::caminho::canonico(&sub) {
                 if pastas_vistas.insert(canonico.clone()) {
                     pilha.push((canonico, profundidade + 1));
                 }
@@ -1124,7 +1124,7 @@ pub fn casca_pdf_resolver(
         return Err(pdf_recusa(&caminho));
     }
     let limpo = pdf_sem_decoracao(&caminho);
-    let canonico = |p: &str| std::fs::canonicalize(p).ok();
+    let canonico = |p: &str| crate::caminho::canonico(p).ok();
     let mut chaves: Vec<PathBuf> = Vec::new();
     let mut pastas: Vec<PathBuf> = Vec::new();
     for entrada in exatos.iter().chain(biblioteca.iter()) {
@@ -1247,7 +1247,7 @@ fn url_codar(texto: &str) -> String {
 /// Caminho canônico ou `None` (a comparação da lista conhecida no executor).
 #[tauri::command]
 pub fn casca_caminho_real(caminho: String) -> Option<String> {
-    std::fs::canonicalize(&caminho)
+    crate::caminho::canonico(&caminho)
         .ok()
         .map(|p| p.to_string_lossy().into_owned())
 }
@@ -1280,7 +1280,7 @@ pub fn casca_stat_simples(caminho: String) -> Option<StatSimples> {
 /// Lê o `.xopp` (base64), como o `ler_pdf`: canonicaliza e confere o regular.
 #[tauri::command]
 pub fn ler_xopp(caminho: String) -> Result<String, String> {
-    let real = std::fs::canonicalize(&caminho).map_err(|erro| {
+    let real = crate::caminho::canonico(&caminho).map_err(|erro| {
         format!("ler_xopp: recebido caminho {caminho:?}; esperado um .xopp existente ({erro}).")
     })?;
     let info = std::fs::metadata(&real).map_err(|erro| format!("ler_xopp: {erro}"))?;
@@ -1873,7 +1873,7 @@ mod testes {
         let do_cap = achados.iter().find(|a| a.name == "c.pdf").unwrap();
         assert_eq!(do_cap.folder, "Cap 1");
         assert_eq!(achados[0].folder, "");
-        assert!(do_cap.path.ends_with("Cap 1/c.pdf"), "{}", do_cap.path);
+        assert!(Path::new(&do_cap.path).ends_with("Cap 1/c.pdf"), "{}", do_cap.path);
         let relativa = listar_pdfs_curso(Path::new("relativa")).unwrap_err();
         assert!(relativa.contains("pasta absoluta"), "{relativa}");
         let sumida = listar_pdfs_curso(&dir.join("nao-existe")).unwrap_err();

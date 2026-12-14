@@ -105,8 +105,8 @@ pub fn resolver_pacote(raiz: &Path, relativo: &str) -> Option<PathBuf> {
     {
         return None;
     }
-    let raiz_real = raiz.canonicalize().ok()?;
-    let candidato = raiz_real.join(&decodificado).canonicalize().ok()?;
+    let raiz_real = crate::caminho::canonico(&raiz).ok()?;
+    let candidato = crate::caminho::canonico(raiz_real.join(&decodificado)).ok()?;
     candidato.starts_with(&raiz_real).then_some(candidato)
 }
 
@@ -201,21 +201,10 @@ fn esquema_e_host(bruta: &str) -> Option<(String, String)> {
     Some((esquema, host.to_ascii_lowercase()))
 }
 
-/// O caminho de um `file:` (o `fileURLToPath` do host): host vazio ou
-/// `localhost` só; o resto é o caminho, ainda codificado em `%XX`.
-fn caminho_de_file(bruta: &str) -> Option<String> {
-    let resto = bruta.split_once(':')?.1;
-    let caminho = if let Some(autoridade) = resto.strip_prefix("//") {
-        let fim = autoridade.find('/').unwrap_or(autoridade.len());
-        let host = &autoridade[..fim];
-        if !host.is_empty() && host != "localhost" {
-            return None;
-        }
-        &autoridade[fim..]
-    } else {
-        resto
-    };
-    decodificar_percentual(caminho)
+/// O caminho de um `file:` local (o `fileURLToPath` do host), também com letra
+/// de unidade no Windows; com host de rede, `None`.
+fn caminho_de_file(bruta: &str) -> Option<PathBuf> {
+    tauri::Url::parse(bruta).ok()?.to_file_path().ok()
 }
 
 /// O pedido pode sair da sessão online? (o `ggbOnlineAllowed` fiel):
@@ -239,8 +228,8 @@ pub fn ggb_online_permitido(bruta: &str, pasta_app: &Path) -> bool {
                 return false;
             };
             let (Ok(arquivo), Ok(base)) = (
-                PathBuf::from(caminho).canonicalize(),
-                pasta_app.canonicalize(),
+                crate::caminho::canonico(caminho),
+                crate::caminho::canonico(&pasta_app),
             ) else {
                 return false;
             };
@@ -501,7 +490,7 @@ mod test_ggb {
     fn guarda_online_so_geogebra_e_o_app() {
         let pasta = pasta_teste("rede-online");
         std::fs::write(pasta.join("ggb.html"), "<html></html>").unwrap();
-        let dentro = format!("file://{}/ggb.html", pasta.display());
+        let dentro = tauri::Url::from_file_path(pasta.join("ggb.html")).unwrap().to_string();
         for (bruta, esperado) in [
             ("https://www.geogebra.org/apps/deployggb.js", true),
             ("https://cdn.geogebra.org/x.js", true),

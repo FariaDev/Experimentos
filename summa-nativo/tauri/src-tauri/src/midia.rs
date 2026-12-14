@@ -205,7 +205,7 @@ fn candidatos_imagem(entrada: &str, base: &Path, raizes: &[PathBuf]) -> Vec<Path
 /// mime da extensão. Sem os bytes — quem lê é `ler_imagem`, quem só abre
 /// no sistema é `abrir_imagem`.
 fn candidato_legivel(candidato: &Path, base: &Path) -> Option<(PathBuf, &'static str)> {
-    let real = candidato.canonicalize().ok()?;
+    let real = crate::caminho::canonico(&candidato).ok()?;
     if !sob_a_raiz(&real, base) {
         return None;
     }
@@ -223,7 +223,7 @@ fn candidato_legivel(candidato: &Path, base: &Path) -> Option<(PathBuf, &'static
 /// Os candidatos aprovados do `readableImage` fiel sobre a pasta isolada,
 /// na ordem dos candidatos (sem ler os bytes).
 fn imagens_legiveis(dir: &Path, entrada: &str) -> Vec<(PathBuf, &'static str)> {
-    let Ok(base) = dir.canonicalize() else { return Vec::new() };
+    let Ok(base) = crate::caminho::canonico(&dir) else { return Vec::new() };
     let pai = dir.parent().map(Path::to_path_buf).unwrap_or_else(|| dir.to_path_buf());
     let raizes = [pai, dir.to_path_buf()];
     candidatos_imagem(entrada, dir, &raizes)
@@ -584,7 +584,8 @@ mod testes_midia {
         ] {
             let erro = abrir_imagem(&dir, entrada).unwrap_err();
             assert!(erro.starts_with("IMAGEM_NAO_ENCONTRADA:"), "entrada {entrada}: {erro}");
-            assert!(erro.contains(entrada), "entrada {entrada} nomeada: {erro}");
+            // O erro cita o caminho como texto entre aspas: `\\` no Windows.
+            assert!(erro.contains(&format!("{entrada:?}")), "entrada {entrada} nomeada: {erro}");
         }
         let _ = std::fs::remove_dir_all(&dir);
     }

@@ -177,7 +177,7 @@ pub fn validar(caminho: &str) -> Result<ChatPdfAnexado, String> {
 /// O realpath do caminho exato (o `resolve(…, {exact})` fiel): sem
 /// canonicalizar, a recusa do `resolveTutorPdf`.
 fn real_exato(caminho: &str) -> Result<String, String> {
-    match std::fs::canonicalize(caminho) {
+    match crate::caminho::canonico(caminho) {
         Ok(real) if real
             .extension()
             .is_some_and(|x| x.eq_ignore_ascii_case("pdf")) =>
@@ -312,11 +312,11 @@ pub fn anexar(dir: &Path, sessao: &str, caminho: &str) -> Result<ChatPdfAnexado,
 /// string exata ou o mesmo realpath (a forma NFC/NFD da fiel vira a
 /// canonicalização dos dois lados, como no resolver do porte).
 fn entrada_concedida<'a>(caminho: &str, concedidos: &'a [String]) -> Option<&'a String> {
-    let canonico = std::fs::canonicalize(caminho).ok();
+    let canonico = crate::caminho::canonico(caminho).ok();
     concedidos.iter().find(|entry| {
         entry.as_str() == caminho
             || (canonico.is_some()
-                && std::fs::canonicalize(entry).ok().as_ref() == canonico.as_ref())
+                && crate::caminho::canonico(entry).ok().as_ref() == canonico.as_ref())
     })
 }
 
@@ -433,7 +433,7 @@ mod testes_chatpdf {
         assert_eq!(validado.path, caminho);
         assert!(concedidos(&dir, "sessao-a").is_empty(), "validar não concede");
         let anexado = anexar(&dir, "sessao-a", &caminho).unwrap();
-        let real = std::fs::canonicalize(&arquivo).unwrap().to_string_lossy().into_owned();
+        let real = crate::caminho::canonico(&arquivo).unwrap().to_string_lossy().into_owned();
         assert_eq!(anexado.name, "Aula.pdf");
         assert_eq!(anexado.path, real);
         assert_eq!(concedidos(&dir, "sessao-a"), vec![real.clone()]);
