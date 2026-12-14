@@ -111,7 +111,8 @@ test('trava de locale: fiel e porte recusam despejo com locale ≠ pt-BR', () =>
   const shim = ler('casca-real/shim-boot.mjs');
   assert.match(shim, /::placeholder-color/, 'a cor do placeholder entra no despejo (leitor)');
   assert.match(shim, /shim-placeholder-padrao/, 'o override da cor padrão do placeholder está no shim');
-  assert.match(shim, /input::placeholder,textarea::placeholder\{color:rgb\(117,117,117\);opacity:1\}/, 'a cor é a medida na fiel nos dois temas');
+  assert.match(shim, /input::placeholder\{color:rgb\(117,117,117\);opacity:1\}/, 'a cor é a medida na fiel nos dois temas');
+  assert.doesNotMatch(shim, /textarea::placeholder\{color:rgb\(117,117,117\)/, 'textarea fica fora: a regra fiel var(--faint) manda (G2/G3)');
   assert.match(shim, /systemLocale: \(\) => configCasca\?\.systemLocale \|\| localeSistema/, 'a casca expõe o systemLocale do Rust ao renderer');
   assert.match(ler('src-tauri/src/lib.rs'), /preferredLanguages\(\)/, 'o Rust lê as línguas preferidas do SO (caso B)');
 });

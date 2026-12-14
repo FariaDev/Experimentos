@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-N2vbI8kocNOPEuBBDbIFi+rmfsQw4JwRk2OIevnTzIg=' 'wasm-unsafe-eval' 'sha256-N2vbI8kocNOPEuBBDbIFi+rmfsQw4JwRk2OIevnTzIg=' 'sha256-N2vbI8kocNOPEuBBDbIFi+rmfsQw4JwRk2OIevnTzIg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-z1dlOxLrbUNgBv9c5wVmLyn1spViFBao94JW423rR24=' 'wasm-unsafe-eval' 'sha256-z1dlOxLrbUNgBv9c5wVmLyn1spViFBao94JW423rR24=' 'sha256-z1dlOxLrbUNgBv9c5wVmLyn1spViFBao94JW423rR24='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -21728,17 +21728,20 @@ function aplicarEstiloPlaceholderArxiv() {
   registrarReal('livrosPlaceholderArxiv', 'override padding/letter-spacing do campo arXiv aplicado');
 }
 
-/** Cor padrão do placeholder (varredura estrutural, 14/12): onde a
- *  fiel não tem regra `::placeholder`, o Chromium pinta rgb(117,117,117)
- *  nos dois temas e o WebKit, rgb(169,169,169) — medido nos despejos
- *  das configurações e do leitor. A regra genérica do shim perde para
- *  as regras fiéis mais específicas (`var(--faint)`), que já batem. */
+/** Cor padrão do placeholder dos campos (varredura estrutural,
+ *  14/12): onde a fiel não tem regra `::placeholder`, o Chromium pinta
+ *  rgb(117,117,117) nos dois temas e o WebKit, rgb(169,169,169) —
+ *  medido nos despejos das configurações e do leitor. Só `input`:
+ *  os `textarea` fiéis (composer, anotações) têm regra própria
+ *  `var(--faint)` de especificidade igual, e a regra genérica do
+ *  shim, por vir depois no `<head>`, vencia e pintava 117 onde a
+ *  fiel pinta 100/168 (medido em G2/G3, 14/12). */
 function aplicarEstiloPlaceholderPadrao() {
   if (typeof document === 'undefined' || !document.head) return;
   if (document.getElementById('shim-placeholder-padrao')) return;
   const estilo = document.createElement('style');
   estilo.id = 'shim-placeholder-padrao';
-  estilo.textContent = 'input::placeholder,textarea::placeholder{color:rgb(117,117,117);opacity:1}';
+  estilo.textContent = 'input::placeholder{color:rgb(117,117,117);opacity:1}';
   document.head.appendChild(estilo);
   registrarReal('placeholderPadrao', 'override da cor padrão do placeholder aplicado');
 }
