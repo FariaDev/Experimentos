@@ -12,19 +12,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {ligarNodeModulesDaCasca} from './apoio-node-modules.mjs';
 import {criarMetodosMidia} from '../casca-real/midia-shim.mjs';
 
-/* O renderer importa `../node_modules/...` (resolvido pelo alias do Vite
-   no build); em Node o teste liga o `node_modules` do tauri/ sob
-   casca-real/ só se ele não existir, e desfaz no fim (o padrão do R8). */
-const DIR_TAURI = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const LINK_NODE_MODULES = path.join(DIR_TAURI, 'casca-real', 'node_modules');
-let linkCriado = false;
-if (!fs.existsSync(LINK_NODE_MODULES)) {
-  fs.symlinkSync(path.join(DIR_TAURI, 'node_modules'), LINK_NODE_MODULES, 'dir');
-  linkCriado = true;
-}
+/* O renderer importa `../node_modules/...` (alias do Vite no build). */
+ligarNodeModulesDaCasca();
 
 /* ---- Fixture nomeada: raiz isolada + PNG/SVG sintéticos ---- */
 
@@ -240,5 +232,4 @@ test('sonda openimagepar: Rust aceita o modo, shim despacha e o artefato carrega
 test('openImage: fixture encerrada limpa a raiz isolada', () => {
   fs.rmSync(RAIZ, {recursive: true, force: true});
   assert.equal(fs.existsSync(RAIZ), false);
-  if (linkCriado) fs.rmSync(LINK_NODE_MODULES, {force: true});
 });
