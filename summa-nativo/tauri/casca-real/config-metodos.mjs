@@ -186,6 +186,20 @@ export function criarMetodosConfig(deps) {
   const tituloDoExecutavel = (/** @type {'xournal' | 'opencode'} */ tipo) =>
     TITULOS_EXECUTAVEL_METODOS[idiomaResolvido(deps.lerEstado()).ui][tipo];
 
+  function materiaAtiva(/** @type {Record<string, any>} */ cfg, /** @type {Record<string, any>} */ estado, /** @type {any[]} */ visiveis) {
+    return cfg.courses.find((/** @type {any} */ curso) => curso.id === estado.activeCourseId)
+      || visiveis[0] || cfg.courses[0] || null;
+  }
+
+  async function pastaMateriaAtiva() {
+    await carregarConfig();
+    const estado = deps.lerEstado();
+    if (estado.activeCourseId === ID_LIVRE_METODOS || configSemMaterias()) return '';
+    if (modo === 'legado') return estado.courseId === ID_LIVRE_METODOS ? '' : deps.dirCasca();
+    const cfg = /** @type {Record<string, any>} */ (configGuardada);
+    return materiaAtiva(cfg, estado, cursosVisiveisConfig(cfg))?.path || '';
+  }
+
   /** Monta os dados iniciais da config real (B.6) ou cai no legado injetado. */
   async function construirDadosIniciais() {
     const estadoBase = deps.lerEstado();
@@ -206,9 +220,7 @@ export function criarMetodosConfig(deps) {
     const estado = {...estadoBase};
     const ativoSalvo = typeof estado.activeCourseId === 'string' ? estado.activeCourseId : '';
     const ehLivre = ativoSalvo === ID_LIVRE_METODOS || configSemMaterias();
-    const cursoAtivo = ehLivre
-      ? null
-      : (cfg.courses.find((/** @type {any} */ curso) => curso.id === ativoSalvo) || visiveis[0] || cfg.courses[0] || null);
+    const cursoAtivo = ehLivre ? null : materiaAtiva(cfg, estado, visiveis);
     /** @type {any[]} */
     let biblioteca = [];
     if (cursoAtivo?.path) {
@@ -629,5 +641,5 @@ export function criarMetodosConfig(deps) {
   /* A guardada sync (null antes da carga ou no legado): o espelho do
      `live.config` fiel que o menu nativo lê (`desk-menu.cjs:78`). */
   const configGuardadaAtual = () => configGuardada;
-  return {metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias};
+  return {metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias, pastaMateriaAtiva};
 }

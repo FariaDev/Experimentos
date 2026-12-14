@@ -3484,11 +3484,9 @@ const deskReal = {
     };
   },
   /* A fiel abre a pasta da matéria (`shell.openPath`, pdf-host.cjs) e o
-     renderer mostra o erro em toast; o porte abre pelo Rust
-     (`/usr/bin/open`) — sem pasta configurada, o `err.pdf.noFolder`
-     fiel; pasta que sumiu, o erro nomeado do comando (achado 12/P2). */
+     renderer mostra o erro em toast. */
   revealCourseFolder: async () => {
-    const pasta = String(configCasca?.dir || '');
+    const pasta = await metodosConfig.pastaMateriaAtiva();
     if (!pasta) {
       throw new Error(idioma === 'en'
         ? 'This course has no PDF folder.'

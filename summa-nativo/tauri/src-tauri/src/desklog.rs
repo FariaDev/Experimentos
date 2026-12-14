@@ -89,7 +89,7 @@ pub struct ResultadoLog {
 }
 
 /// O `open-log` fiel: junta `desk.log.1` + `desk.log` na versão legível ao
-/// lado e abre no editor padrão do SO (`open`, como o `shell.openPath`).
+/// lado e abre no editor padrão do SO, como o `shell.openPath`.
 /// `SUMMA_NATIVO_CASCA_LOG_SEM_ABRIR=1` só grava (costura das provas).
 #[tauri::command]
 pub fn casca_abrir_log(dir_casca: String) -> Result<ResultadoLog, String> {
@@ -105,10 +105,9 @@ pub fn casca_abrir_log(dir_casca: String) -> Result<ResultadoLog, String> {
         eprintln!("[casca-log] legivel gravado sem abrir caminho={legivel}");
         return Ok(ResultadoLog { ok: true, caminho: legivel });
     }
-    std::process::Command::new("/usr/bin/open")
-        .arg(&legivel)
-        .spawn()
-        .map_err(|e| format!("casca_abrir_log: recebido caminho {legivel:?}; esperado `open` aceitando: {e}"))?;
+    crate::abrir_so::abrir_caminho(std::path::Path::new(&legivel)).map_err(|e| {
+        format!("casca_abrir_log: recebido caminho {legivel:?}; esperado abertura no editor padrão: {e}")
+    })?;
     eprintln!("[casca-log] legivel aberto caminho={legivel}");
     Ok(ResultadoLog { ok: true, caminho: legivel })
 }
@@ -124,25 +123,16 @@ pub fn casca_abrir_caminho(caminho: String) -> Result<(), String> {
             "casca_abrir_caminho: recebido {caminho:?}; esperado caminho não vazio para abrir"
         ));
     }
-    #[cfg(target_os = "macos")]
-    let resultado = std::process::Command::new("/usr/bin/open")
-        .arg(&caminho)
-        .spawn();
     #[cfg(target_os = "linux")]
-    let resultado = std::process::Command::new(&caminho).spawn();
-    #[cfg(target_os = "windows")]
-    let resultado = std::process::Command::new("cmd")
-        .args(["/C", "start", "", &caminho])
-        .spawn();
-    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
-    let resultado: Result<std::process::Child, std::io::Error> = Err(std::io::Error::new(
-        std::io::ErrorKind::Unsupported,
-        "plataforma sem abertura externa",
-    ));
+    let resultado = std::process::Command::new(&caminho)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string());
+    #[cfg(not(target_os = "linux"))]
+    let resultado = crate::abrir_so::abrir_caminho(std::path::Path::new(&caminho));
     resultado.map_err(|e| {
         format!("casca_abrir_caminho: recebido caminho {caminho:?}; esperado abertura aceita pelo sistema: {e}")
-    })?;
-    Ok(())
+    })
 }
 
 #[cfg(test)]

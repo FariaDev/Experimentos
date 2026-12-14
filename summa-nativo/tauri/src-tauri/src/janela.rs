@@ -905,11 +905,8 @@ pub fn casca_abrir_externo(url: String) -> Result<(), String> {
             "casca_abrir_externo: recebido url {url:?}; esperado url http(s) ou mailto de até 2048 caracteres."
         ));
     }
-    std::process::Command::new("/usr/bin/open")
-        .arg(&url)
-        .spawn()
-        .map_err(|e| format!("casca_abrir_externo: recebido url {url:?}; esperado `open` aceitando: {e}"))?;
-    Ok(())
+    crate::abrir_so::abrir_url(&url)
+        .map_err(|e| format!("casca_abrir_externo: recebido url {url:?}; esperado abertura pelo sistema: {e}"))
 }
 
 /// O resultado de um diálogo de arquivo: o caminho escolhido (ou `null` ao
@@ -1081,25 +1078,11 @@ pub struct ResultadoExportacao {
     pub file: Option<String>,
 }
 
-/// Revela o arquivo salvo no gerenciador, como o `shell.showItemInFolder`
-/// fiel. No macOS é o `open -R`; nas outras plataformas fica sem revelação
-/// (o retorno ao renderer segue o mesmo) — limite registrado no
-/// RESULTADO-B11-EXPORTCHAT.md.
+/// Revela o arquivo salvo no gerenciador, como o `shell.showItemInFolder` fiel.
 fn revelar_exportacao(caminho: &Path) {
-    #[cfg(target_os = "macos")]
-    {
-        match std::process::Command::new("/usr/bin/open")
-            .arg("-R")
-            .arg(caminho)
-            .spawn()
-        {
-            Ok(_) => eprintln!("[casca-exportar] revelado no Finder: {}", caminho.display()),
-            Err(e) => eprintln!("[casca-exportar] revelar {} falhou: {e}", caminho.display()),
-        }
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = caminho;
+    match crate::abrir_so::revelar(caminho) {
+        Ok(()) => eprintln!("[casca-exportar] revelado: {}", caminho.display()),
+        Err(e) => eprintln!("[casca-exportar] revelar {} falhou: {e}", caminho.display()),
     }
 }
 
@@ -1196,7 +1179,7 @@ pub async fn casca_exportar_chat(
     })
 }
 
-/// Abre uma pasta no Finder (o `backup-open-folder` fiel via
+/// Abre uma pasta no gerenciador (o `backup-open-folder` fiel via
 /// `shell.openPath`, que devolve `""` no sucesso). Só caminho absoluto de
 /// pasta existente; a costura `SUMMA_NATIVO_CASCA_SEM_ABRIR=1` pula o
 /// `open` nos harnesses, como em `casca_abrir_log`.
@@ -1212,10 +1195,8 @@ pub fn casca_abrir_pasta(caminho: String) -> Result<String, String> {
         eprintln!("[casca-abrir-pasta] sem abrir caminho={caminho}");
         return Ok(String::new());
     }
-    std::process::Command::new("/usr/bin/open")
-        .arg(alvo)
-        .spawn()
-        .map_err(|e| format!("casca_abrir_pasta: recebido caminho {caminho:?}; esperado `open` aceitando: {e}"))?;
+    crate::abrir_so::abrir_caminho(alvo)
+        .map_err(|e| format!("casca_abrir_pasta: recebido caminho {caminho:?}; esperado abertura pelo sistema: {e}"))?;
     eprintln!("[casca-abrir-pasta] aberto caminho={caminho}");
     Ok(String::new())
 }

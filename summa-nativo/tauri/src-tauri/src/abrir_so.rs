@@ -1,0 +1,257 @@
+use std::ffi::OsStr;
+use std::path::Path;
+
+pub fn abrir_caminho(caminho: &Path) -> Result<(), String> {
+    #[cfg(windows)]
+    return windows::abrir(&windows::caminho_shell(caminho));
+    #[cfg(not(windows))]
+    abrir_caminho_unix(caminho, false)
+}
+
+pub fn abrir_url(url: &str) -> Result<(), String> {
+    #[cfg(windows)]
+    return windows::abrir(OsStr::new(url));
+    #[cfg(not(windows))]
+    executar(comando_unix(OsStr::new(url), false))
+}
+
+pub fn revelar(caminho: &Path) -> Result<(), String> {
+    #[cfg(windows)]
+    return windows::revelar(caminho);
+    #[cfg(not(windows))]
+    abrir_caminho_unix(caminho, true)
+}
+
+#[cfg(not(windows))]
+fn abrir_caminho_unix(caminho: &Path, revelar: bool) -> Result<(), String> {
+    let caminho = std::path::absolute(caminho).map_err(|e| e.to_string())?;
+    executar(comando_unix(caminho.as_os_str(), revelar))
+}
+
+#[cfg(not(windows))]
+fn comando_unix(alvo: &OsStr, revelar: bool) -> std::process::Command {
+    if cfg!(target_os = "macos") {
+        let mut comando = std::process::Command::new("/usr/bin/open");
+        if revelar {
+            comando.arg("-R");
+        }
+        comando.args([OsStr::new("--"), alvo]);
+        comando
+    } else {
+        let mut comando = std::process::Command::new("xdg-open");
+        let alvo = if revelar {
+            Path::new(alvo)
+                .parent()
+                .filter(|pai| !pai.as_os_str().is_empty())
+                .unwrap_or_else(|| Path::new("."))
+                .as_os_str()
+        } else {
+            alvo
+        };
+        comando.arg(alvo);
+        comando
+    }
+}
+
+#[cfg(not(windows))]
+fn executar(mut comando: std::process::Command) -> Result<(), String> {
+    let programa = comando.get_program().to_string_lossy().into_owned();
+    let status = comando
+        .status()
+        .map_err(|e| format!("{programa} falhou ao lançar: {e}"))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("{programa} saiu com {status}"))
+    }
+}
+
+pub fn obsidian_disponivel() -> bool {
+    #[cfg(windows)]
+    return windows::obsidian_disponivel();
+    #[cfg(target_os = "macos")]
+    return Path::new("/Applications/Obsidian.app").is_dir()
+        || std::env::var_os("HOME")
+            .is_some_and(|casa| Path::new(&casa).join("Applications/Obsidian.app").is_dir());
+    #[cfg(not(any(windows, target_os = "macos")))]
+    std::process::Command::new("xdg-mime")
+        .args(["query", "default", "x-scheme-handler/obsidian"])
+        .output()
+        .is_ok_and(|saida| {
+            saida.status.success() && !String::from_utf8_lossy(&saida.stdout).trim().is_empty()
+        })
+}
+
+#[cfg(windows)]
+mod windows {
+    use std::ffi::{OsStr, OsString};
+    use std::os::windows::ffi::OsStrExt;
+    use std::path::{Component, Path, Prefix};
+    use std::ptr;
+    use windows::core::{w, PCWSTR};
+    use windows::Win32::Foundation::RPC_E_CHANGED_MODE;
+    use windows::Win32::System::Com::{
+        CoInitializeEx, CoTaskMemFree, CoUninitialize, COINIT_APARTMENTTHREADED,
+    };
+    use windows::Win32::UI::Shell::{
+        AssocQueryStringW, SHOpenFolderAndSelectItems, SHParseDisplayName, ShellExecuteW,
+        ASSOCF_IS_PROTOCOL, ASSOCSTR_EXECUTABLE,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+    fn utf16(alvo: &OsStr) -> Result<Vec<u16>, String> {
+        let mut texto: Vec<_> = alvo.encode_wide().collect();
+        if texto.contains(&0) {
+            return Err("caminho ou URL contém um caractere NUL".into());
+        }
+        texto.push(0);
+        Ok(texto)
+    }
+
+    pub(super) fn caminho_shell(caminho: &Path) -> OsString {
+        let mut partes = caminho.components();
+        let Some(Component::Prefix(prefixo)) = partes.next() else {
+            return caminho.as_os_str().to_owned();
+        };
+        let mut normal = match prefixo.kind() {
+            Prefix::VerbatimDisk(disco) => OsString::from(format!("{}:", char::from(disco))),
+            Prefix::VerbatimUNC(servidor, compartilhamento) => {
+                let mut unc = OsString::from(r"\\");
+                unc.push(servidor);
+                unc.push(r"\");
+                unc.push(compartilhamento);
+                unc
+            }
+            _ => return caminho.as_os_str().to_owned(),
+        };
+        normal.push(r"\");
+        for (i, parte) in partes
+            .filter(|parte| *parte != Component::RootDir)
+            .enumerate()
+        {
+            if i > 0 {
+                normal.push(r"\");
+            }
+            normal.push(parte.as_os_str());
+        }
+        normal
+    }
+
+    pub(super) fn abrir(alvo: &OsStr) -> Result<(), String> {
+        let alvo = utf16(alvo)?;
+        let retorno = com_apartamento(|| unsafe {
+            ShellExecuteW(
+                None,
+                w!("open"),
+                PCWSTR(alvo.as_ptr()),
+                PCWSTR::null(),
+                PCWSTR::null(),
+                SW_SHOWNORMAL,
+            )
+        })?;
+        let codigo = retorno.0 as isize;
+        if codigo > 32 {
+            Ok(())
+        } else {
+            Err(format!(
+                "ShellExecuteW recusou a abertura (código {codigo})"
+            ))
+        }
+    }
+
+    pub(super) fn revelar(caminho: &Path) -> Result<(), String> {
+        let alvo = utf16(&caminho_shell(caminho))?;
+        com_apartamento(|| unsafe {
+            let mut item = ptr::null_mut();
+            let resultado = SHParseDisplayName(PCWSTR(alvo.as_ptr()), None, &mut item, 0, None)
+                .and_then(|()| SHOpenFolderAndSelectItems(item, None, 0));
+            CoTaskMemFree(Some(item.cast()));
+            resultado
+        })?
+        .map_err(|e| format!("Explorer não revelou o item: {e}"))
+    }
+
+    fn com_apartamento<T>(operacao: impl FnOnce() -> T) -> Result<T, String> {
+        let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        if com != RPC_E_CHANGED_MODE {
+            com.ok()
+                .map_err(|e| format!("inicialização do shell do Windows falhou: {e}"))?;
+        }
+        let resultado = operacao();
+        if com.is_ok() {
+            unsafe { CoUninitialize() };
+        }
+        Ok(resultado)
+    }
+
+    pub(super) fn obsidian_disponivel() -> bool {
+        let mut tamanho = 0;
+        let consulta = unsafe {
+            AssocQueryStringW(
+                ASSOCF_IS_PROTOCOL,
+                ASSOCSTR_EXECUTABLE,
+                w!("obsidian"),
+                PCWSTR::null(),
+                None,
+                &mut tamanho,
+            )
+        };
+        consulta.is_ok() && tamanho > 1
+    }
+
+    #[cfg(test)]
+    mod testes {
+        use super::*;
+
+        #[test]
+        fn caminhos_canonicos_chegam_ao_shell_sem_prefixo_verbatim() {
+            for (origem, esperado) in [
+                (
+                    r"\\?\C:\Notas\Álgebra & cálculo.md",
+                    r"C:\Notas\Álgebra & cálculo.md",
+                ),
+                (
+                    r"\\?\UNC\servidor\pasta\nota.md",
+                    r"\\servidor\pasta\nota.md",
+                ),
+            ] {
+                assert_eq!(caminho_shell(Path::new(origem)), OsStr::new(esperado));
+            }
+        }
+    }
+}
+
+#[cfg(all(test, not(windows)))]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn abertura_e_revelacao_usam_o_alvo_correto_sem_shell() {
+        let arquivo = OsStr::new("/curso sintético/Notas/Álgebra & cálculo.md");
+        let url = OsStr::new("https://example.org/?a=1&b=2");
+        let (programa, abrir, externo, revelar) = if cfg!(target_os = "macos") {
+            (
+                "/usr/bin/open",
+                vec![OsStr::new("--"), arquivo],
+                vec![OsStr::new("--"), url],
+                vec![OsStr::new("-R"), OsStr::new("--"), arquivo],
+            )
+        } else {
+            (
+                "xdg-open",
+                vec![arquivo],
+                vec![url],
+                vec![OsStr::new("/curso sintético/Notas")],
+            )
+        };
+        for (alvo, selecionar, argumentos) in [
+            (arquivo, false, abrir),
+            (url, false, externo),
+            (arquivo, true, revelar),
+        ] {
+            let comando = comando_unix(alvo, selecionar);
+            assert_eq!(comando.get_program(), programa);
+            assert_eq!(comando.get_args().collect::<Vec<_>>(), argumentos);
+        }
+    }
+}

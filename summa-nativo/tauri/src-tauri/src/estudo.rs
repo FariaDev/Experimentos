@@ -819,16 +819,12 @@ pub fn casca_curso_notas_gravar(
     gravar_nota(&dir_casca(), &rel, &conteudo, mtime, revisao)
 }
 
-/// Revela a nota no Finder (`open -R`): o gesto real do botão de caminho.
+/// Revela a nota no gerenciador de arquivos do sistema.
 #[tauri::command]
 pub fn casca_curso_revelar(rel: String) -> Result<(), String> {
     let caminho = caminho_nota(&dir_casca(), &rel)?;
-    std::process::Command::new("/usr/bin/open")
-        .arg("-R")
-        .arg(&caminho)
-        .status()
-        .map_err(|e| format!("casca_curso_revelar: abrir o Finder falhou: {e}"))?;
-    Ok(())
+    crate::abrir_so::revelar(&caminho)
+        .map_err(|e| format!("casca_curso_revelar: revelar {rel:?} falhou: {e}"))
 }
 
 /// Valida a pasta da matéria para o reveal (achado 12/P2): string não
@@ -849,32 +845,21 @@ pub fn pasta_abrir_validar(pasta: &str) -> Result<String, String> {
     Ok(limpo.to_string())
 }
 
-/// Abre a pasta da matéria no gerenciador (`/usr/bin/open`), como o
+/// Abre a pasta da matéria no gerenciador, como o
 /// `shell.openPath` do `course-reveal-folder` fiel (pdf-host.cjs).
 #[tauri::command]
 pub fn casca_curso_pasta_abrir(pasta: String) -> Result<(), String> {
     let pasta = pasta_abrir_validar(&pasta)?;
-    let status = std::process::Command::new("/usr/bin/open")
-        .arg(&pasta)
-        .status()
-        .map_err(|e| {
-            format!(
-                "casca_curso_pasta_abrir: abrir {pasta:?} falhou: {e}; esperado abrir a pasta no gerenciador."
-            )
-        })?;
-    if !status.success() {
-        return Err(format!(
-            "casca_curso_pasta_abrir: abrir {pasta:?} saiu com {status}; esperado sucesso do /usr/bin/open."
-        ));
-    }
-    Ok(())
+    crate::abrir_so::abrir_caminho(Path::new(&pasta)).map_err(|e| {
+        format!(
+            "casca_curso_pasta_abrir: abrir {pasta:?} falhou: {e}; esperado abrir a pasta no gerenciador."
+        )
+    })
 }
 
 #[tauri::command]
 pub fn casca_curso_obsidian() -> bool {
-    let casa = std::env::var("HOME").unwrap_or_default();
-    Path::new("/Applications/Obsidian.app").exists()
-        || Path::new(&format!("{casa}/Applications/Obsidian.app")).exists()
+    crate::abrir_so::obsidian_disponivel()
 }
 
 /// Abre a nota no Obsidian pelo protocolo (`obsidian://open?path=…`) e, sem
@@ -882,24 +867,17 @@ pub fn casca_curso_obsidian() -> bool {
 #[tauri::command]
 pub fn casca_curso_abrir_obsidian(rel: String) -> Result<(), String> {
     let caminho = caminho_nota(&dir_casca(), &rel)?;
-    let alvo = if casca_curso_obsidian() {
-        format!(
+    if casca_curso_obsidian()
+        && crate::abrir_so::abrir_url(&format!(
             "obsidian://open?path={}",
             url_codar(&caminho.to_string_lossy())
-        )
-    } else {
-        caminho.to_string_lossy().into_owned()
-    };
-    let status = std::process::Command::new("/usr/bin/open")
-        .arg(&alvo)
-        .status()
-        .map_err(|e| format!("casca_curso_abrir_obsidian: abrir a nota falhou: {e}"))?;
-    if !status.success() {
-        return Err(format!(
-            "casca_curso_abrir_obsidian: abrir {rel:?} saiu com {status}; esperado sucesso do /usr/bin/open."
-        ));
+        ))
+        .is_ok()
+    {
+        return Ok(());
     }
-    Ok(())
+    crate::abrir_so::abrir_caminho(&caminho)
+        .map_err(|e| format!("casca_curso_abrir_obsidian: abrir {rel:?} falhou: {e}"))
 }
 
 /// Cria nota nova sem sobrescrever (o `createCourseNote` da 1.5.3): nome
