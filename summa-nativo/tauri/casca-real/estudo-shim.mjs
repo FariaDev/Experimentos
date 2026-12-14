@@ -133,6 +133,10 @@ const MSG = {
   searchUnknown: 'Resultado não reconhecido.',
   searchUnauthorized: 'O resultado saiu da biblioteca autorizada.',
   searchNoteMissing: 'Anotação não encontrada.',
+  searchNotebookHidden: {
+    en: 'The Notebook tab is hidden. Show it in Settings to open this note.',
+    'pt-BR': 'A aba Caderno está oculta. Mostre-a nos Ajustes para abrir esta nota.',
+  },
   examUnavailable: 'Esta rodada não está disponível.',
   examCaptureUnavailable: 'A rodada precisa de uma captura. Conecte o Ambitus.',
   examCaptureMissing: 'Capture o simulado preenchido com Conferir antes de entregar.',
@@ -1169,9 +1173,8 @@ function criarMetodosEstudo(deps) {
     const dados = await deps.dadosIniciais?.(resolvido);
     if (resolvido.kind === 'curso') {
       if (dados?.config?.desk?.notebookTab === false) {
-        throw new Error(dados.language === 'en'
-          ? 'The Notebook tab is hidden. Show it in Settings to open this note.'
-          : 'A aba Caderno está oculta. Mostre-a nos Ajustes para abrir esta nota.');
+        const idioma = dados.language?.ui === 'en' ? 'en' : 'pt-BR';
+        throw new Error(MSG.searchNotebookHidden[idioma]);
       }
       deps.abrirNotaDoCaderno?.(resolvido);
     }
