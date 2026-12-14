@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-CPTGmBRnArgzqVlXBr6bZrKlpFukdAd2aqDFdX84cOo=' 'wasm-unsafe-eval' 'sha256-CPTGmBRnArgzqVlXBr6bZrKlpFukdAd2aqDFdX84cOo=' 'sha256-CPTGmBRnArgzqVlXBr6bZrKlpFukdAd2aqDFdX84cOo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-4OczTHzbUmGQVlohrR9bQvCLPsEGmzKXpCc/67yTdW8=' 'wasm-unsafe-eval' 'sha256-4OczTHzbUmGQVlohrR9bQvCLPsEGmzKXpCc/67yTdW8=' 'sha256-4OczTHzbUmGQVlohrR9bQvCLPsEGmzKXpCc/67yTdW8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -7634,6 +7634,14 @@ function criarMetodosLivros(deps) {
     return {id, ...preparar(base)};
   }
 
+  /* Porta de `indiceRemontado` (leitura-host.cjs): o índice refeito entra
+     com título, operações e (se a origem era títulos) o sumário do anterior. */
+  function indiceRemontado(anterior, gerado) {
+    const sumario = anterior.origemSumario === 'titulos'
+      ? {secoes: anterior.secoes, origemSumario: anterior.origemSumario} : null;
+    return ajudantes.derivarSecoes({...gerado, ...sumario, titulo: anterior.titulo, operacoes: anterior.operacoes});
+  }
+
   async function lerLeituraDoLivro(livro) {
     const dados = await lerJsonLivro(livro.id, 'leitura.json', null);
     return dados?.revisao === livro.base.leituraBase?.revisao ? dados : (livro.base.leituraBase || null);
@@ -7721,12 +7729,30 @@ function criarMetodosLivros(deps) {
     return {livros, pendente: confirmacaoPendente()};
   }
 
+  /* Porta do ramo de versão do `abrir` fiel (leitura-host.cjs:129-132 +
+     `guardarIndice` :76-85): índice de versão antiga é refeito dos bytes,
+     o ponto lido é remapeado e o índice novo é gravado antes de abrir. */
+  async function regenerarIndiceSeAntigo(id, livro, bytes) {
+    if (typeof deps.indexar !== 'function' || !(livro.base.versao < ajudantes.VERSAO_INDICE)) return livro;
+    const {indice: gerado} = await deps.indexar(bytes, () => {});
+    const novo = {id, ...preparar(indiceRemontado(livro.base, gerado))};
+    const leituraAntiga = normalizarLeitura(await lerLeituraDoLivro(livro), livro.total, livro.passos);
+    const {pagina, passo} = ajudantes.remapearPonto(leituraAntiga.leuAte, livro.indice.blocos, novo.indice.blocos);
+    const leituraBase = {...leituraAntiga, leuAte: {pagina, passo}, revisao: uuid()};
+    novo.base = {...novo.base, leituraBase};
+    novo.indice = {...novo.indice, leituraBase};
+    await gravarJsonLivro(id, 'indice.json', novo.base);
+    return novo;
+  }
+
   async function livrosAbrir(id) {
-    const livro = await prepararLivro(id);
+    let livro = await prepararLivro(id);
     const pdfB64 = await invoke('casca_livro_ler', {id, nome: 'livro.pdf'});
     if (!pdfB64) throw new Error('livros: PDF não encontrado');
+    const bytes = bytesDeB64(pdfB64);
+    livro = await regenerarIndiceSeAntigo(id, livro, bytes);
     const leitura = normalizarLeitura(await lerLeituraDoLivro(livro), livro.total, livro.passos);
-    return {pdf: bytesDeB64(pdfB64), indice: livro.indice, leitura};
+    return {pdf: bytes, indice: livro.indice, leitura};
   }
 
   async function livrosSalvarLeitura(id, leitura) {
