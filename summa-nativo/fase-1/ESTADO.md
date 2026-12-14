@@ -4272,3 +4272,12 @@ Atualizar itens 12 e 16 do PARIDADE/ESTADO nessa hora.
   na pasta comum — preferência/efêmero, não dado de estudo)
   e o passo de campo Win/Linux no DEVIN.md §7. Lista PODE
   segue esgotada; item 6 segue sem mesclar.
+- Item B (passagem da atualização): mapa da fiel lido em
+  `update-host.cjs` (454 linhas, updater próprio: modos
+  instalador Windows/AppImage/macOS dmg + `nativeSwitch` com
+  alvo exe/dmg/appimage via `update-switch-target`) e
+  `about-update.mjs`/`installer-switch.mjs`. A fatia B tem
+  terreno: reaproveitar o switch-target/zip para o artefato
+  Tauri ou aviso de troca manual. Reconhecimento da origem
+  1.5.3 no porte casa com o item A (mesma pasta "Mesa de
+  Estudos" + versões já registradas no boot).
