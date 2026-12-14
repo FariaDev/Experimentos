@@ -8,6 +8,8 @@
 //! (`tap`) foca a janela pelo `on_action` do plugin — o mesmo `click`
 //! fiel (`desk-notify-host.cjs:45`).
 
+#[cfg(target_os = "linux")]
+use gtk::prelude::GtkWindowExt;
 use tauri::Manager;
 
 /// O corpo como o host fiel o aceita: uma linha, até 200 caracteres, não
@@ -32,11 +34,28 @@ pub fn mostrar(app: &tauri::AppHandle, bruto: &str) -> Result<bool, String> {
         .get_webview_window("principal")
         .ok_or_else(|| "notify: nenhuma janela principal; esperado a janela aberta.".to_string())?;
     let forcar = std::env::var("SUMMA_NATIVO_NOTIFICAR_FORCAR").as_deref() == Ok("1");
-    if !forcar && janela.is_focused().unwrap_or(false) {
+    if !forcar && janela_em_foco(&janela) {
         eprintln!("[casca-notify] suprimida: janela em foco");
         return Ok(false);
     }
     entregar(app, &corpo)
+}
+
+/// No Windows o Tao exige foco na janela principal, que pode estar em
+/// primeiro plano mesmo com o foco no WebView2.
+#[cfg(target_os = "windows")]
+fn janela_em_foco(janela: &tauri::WebviewWindow) -> bool {
+    janela.hwnd().is_ok_and(em_primeiro_plano)
+}
+
+#[cfg(target_os = "windows")]
+fn em_primeiro_plano(hwnd: windows::Win32::Foundation::HWND) -> bool {
+    hwnd == unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn janela_em_foco(janela: &tauri::WebviewWindow) -> bool {
+    janela.is_focused().unwrap_or(false)
 }
 
 /// A via de entrega desta plataforma: a própria no macOS, o plugin
@@ -121,10 +140,24 @@ fn entregar(app: &tauri::AppHandle, corpo: &str) -> Result<bool, String> {
 static APP_NOTIFICACAO: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
 
 fn focar_janela_principal() {
-    use tauri::Manager;
     let Some(app) = APP_NOTIFICACAO.get() else { return };
+    let Some(janela) = app.get_webview_window("principal") else { return };
     eprintln!("[casca-notify] clique na notificação; focando a janela");
-    if let Some(janela) = app.get_webview_window("principal") {
+
+    #[cfg(target_os = "linux")]
+    {
+        // O Tao ignora set_focus enquanto o GTK ainda informa "minimizada".
+        let janela_gtk = janela.clone();
+        let resultado = janela.run_on_main_thread(move || match janela_gtk.gtk_window() {
+            Ok(gtk) => gtk.present(),
+            Err(erro) => eprintln!("[casca-notify] janela GTK indisponível: {erro}"),
+        });
+        if let Err(erro) = resultado {
+            eprintln!("[casca-notify] foco não agendado: {erro}");
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
         let _ = janela.unminimize();
         let _ = janela.show();
         let _ = janela.set_focus();
@@ -240,6 +273,38 @@ mod testes_notificacao {
     fn via_de_entrega_eh_a_do_so() {
         // macOS: UNUserNotificationCenter próprio; resto: plugin.
         assert_eq!(via_plugin(), !cfg!(target_os = "macos"));
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn foco_no_windows_eh_o_primeiro_plano() {
+        use windows::core::w;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DestroyWindow, GetForegroundWindow, WINDOW_EX_STYLE, WS_OVERLAPPEDWINDOW,
+        };
+        let frente = unsafe { GetForegroundWindow() };
+        if !frente.is_invalid() {
+            assert!(em_primeiro_plano(frente));
+        }
+        let oculta = unsafe {
+            CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                w!("STATIC"),
+                w!("prova-foco"),
+                WS_OVERLAPPEDWINDOW,
+                0,
+                0,
+                10,
+                10,
+                None,
+                None,
+                None,
+                None,
+            )
+        }
+        .expect("janela de teste");
+        assert!(!em_primeiro_plano(oculta));
+        unsafe { DestroyWindow(oculta) }.expect("destruir janela de teste");
     }
 
     #[test]
