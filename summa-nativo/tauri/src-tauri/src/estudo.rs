@@ -883,7 +883,10 @@ pub fn casca_curso_obsidian() -> bool {
 pub fn casca_curso_abrir_obsidian(rel: String) -> Result<(), String> {
     let caminho = caminho_nota(&dir_casca(), &rel)?;
     let alvo = if casca_curso_obsidian() {
-        format!("obsidian://open?path={}", url_codar(&caminho.to_string_lossy()))
+        format!(
+            "obsidian://open?path={}",
+            url_codar(&caminho.to_string_lossy())
+        )
     } else {
         caminho.to_string_lossy().into_owned()
     };
