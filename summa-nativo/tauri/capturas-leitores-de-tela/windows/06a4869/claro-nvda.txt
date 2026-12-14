@@ -1,0 +1,43 @@
+NVDA 2026.3.2 | NSIS 06a4869 | claro
+Comandos internos da fala omitidos. O log completo não contém “Tauri App” nem Tab simples.
+
+--- 04:37:43.553 solta 1 ---
+04:37:43.562 Speaking ['complementary landmark', 'Chat lateral (aberto)', 'toggle button', 'pressed', 'Fechar o chat lateral']
+04:37:43.601 Speaking ['Pergunte sem mexer na sessão principal.  ']
+04:37:43.759 Speaking ['Referências de estudo', 'region']
+04:37:43.766 Speaking ['Chat lateral', 'region']
+04:37:43.785 Speaking ['Mensagem no chat lateral', 'edit', 'multi line', 'Pergunte no lateral…', 'blank']
+04:37:44.186 Speaking ['Mais opções do chat lateral', 'menu button', 'collapsed', 'subMenu', 'Mais opções']
+04:37:44.379 Speaking ['menu']
+04:37:44.823 Speaking ['Chat lateral']
+
+--- 04:37:44.845 NVDA+Tab 1 ---
+04:37:44.856 Input: kb(desktop):NVDA+tab
+04:37:45.222 Speaking ['Chat lateral', 'document', 'read only']
+04:37:45.234 Speaking ['Pergunte sem mexer na sessão principal.  ']
+04:37:45.247 Speaking ['Chat lateral']
+04:37:45.395 Speaking ['Chat lateral', 'region']
+04:37:45.445 Speaking ['Mensagem no chat lateral', 'edit', 'multi line', 'Pergunte no lateral…', 'blank']
+
+--- 04:37:45.723 retorno ---
+04:37:46.010 Speaking ['Summa — Curso sintético B9']
+04:37:46.021 Speaking ['Summa — Curso sintético B9']
+04:37:46.035 Speaking ['Summa — Curso sintético B9', 'document', '￼']
+04:37:46.195 Speaking ['main landmark']
+04:37:46.202 Speaking ['Referências de estudo', 'region']
+04:37:46.209 Speaking ['Chat lateral', 'region']
+04:37:46.227 Speaking ['Mensagem no chat lateral', 'edit', 'multi line', 'Pergunte no lateral…', 'blank']
+04:37:46.654 Input: kb(desktop):NVDA+t
+04:37:46.661 Speaking ['Summa — Curso sintético B9']
+
+--- 04:37:46.936 solta 2 ---
+04:37:47.102 Speaking ['Mais opções do chat lateral', 'menu button', 'expanded', 'subMenu']
+04:37:47.125 Speaking ['Mais opções do chat lateral', 'menu']
+04:37:47.429 Speaking ['Chat lateral']
+
+--- 04:37:48.128 NVDA+Tab 2 ---
+04:37:48.130 Input: kb(desktop):NVDA+tab
+04:37:48.162 Speaking ['Summa']
+04:37:48.353 Speaking ['Chat lateral', 'document', 'focused', 'read only']
+
+--- 04:37:48.995 fim ---
