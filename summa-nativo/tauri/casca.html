@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-j2aZCCYXxE4jgYQWTli6rIlf4BRumHU4ugwM2Bx7YBQ=' 'wasm-unsafe-eval' 'sha256-j2aZCCYXxE4jgYQWTli6rIlf4BRumHU4ugwM2Bx7YBQ=' 'sha256-j2aZCCYXxE4jgYQWTli6rIlf4BRumHU4ugwM2Bx7YBQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-4BTM80ErmHXAkUtsuJCNSITawD6PbwkC35QNpKaeyWg=' 'wasm-unsafe-eval' 'sha256-4BTM80ErmHXAkUtsuJCNSITawD6PbwkC35QNpKaeyWg=' 'sha256-4BTM80ErmHXAkUtsuJCNSITawD6PbwkC35QNpKaeyWg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -7746,20 +7746,25 @@ function criarMetodosLivros(deps) {
     return {livros, pendente: confirmacaoPendente()};
   }
 
-  /* Porta do ramo de versão do `abrir` fiel (leitura-host.cjs:129-132 +
-     `guardarIndice` :76-85): índice de versão antiga é refeito dos bytes,
+  /* Porta de `guardarIndice` (leitura-host.cjs da 1.5.3): grava o índice novo
+     com o ponto lido remapeado para os blocos dele. */
+  async function guardarIndice(livro, base) {
+    const novo = {id: livro.id, ...preparar(base)};
+    const leitura = normalizarLeitura(await lerLeituraDoLivro(livro), livro.total, livro.passos);
+    const {pagina, passo} = ajudantes.remapearPonto(leitura.leuAte, livro.indice.blocos, novo.indice.blocos);
+    const leituraBase = {...leitura, leuAte: {pagina, passo}, revisao: uuid()};
+    novo.base = {...novo.base, leituraBase};
+    novo.indice = {...novo.indice, leituraBase};
+    await gravarJsonLivro(livro.id, 'indice.json', novo.base);
+    return novo;
+  }
+
+  /* Porta do ramo de versão do `abrir` fiel (leitura-host.cjs:129-132): índice de versão antiga é refeito dos bytes,
      o ponto lido é remapeado e o índice novo é gravado antes de abrir. */
   async function regenerarIndiceSeAntigo(id, livro, bytes) {
     if (typeof deps.indexar !== 'function' || !(livro.base.versao < ajudantes.VERSAO_INDICE)) return livro;
     const {indice: gerado} = await deps.indexar(bytes, () => {});
-    const novo = {id, ...preparar(indiceRemontado(livro.base, gerado))};
-    const leituraAntiga = normalizarLeitura(await lerLeituraDoLivro(livro), livro.total, livro.passos);
-    const {pagina, passo} = ajudantes.remapearPonto(leituraAntiga.leuAte, livro.indice.blocos, novo.indice.blocos);
-    const leituraBase = {...leituraAntiga, leuAte: {pagina, passo}, revisao: uuid()};
-    novo.base = {...novo.base, leituraBase};
-    novo.indice = {...novo.indice, leituraBase};
-    await gravarJsonLivro(id, 'indice.json', novo.base);
-    return novo;
+    return guardarIndice(livro, indiceRemontado(livro.base, gerado));
   }
 
   async function livrosAbrir(id) {
@@ -7774,16 +7779,25 @@ function criarMetodosLivros(deps) {
 
   /* A fiel grava de forma síncrona; aqui ler e gravar têm esperas no meio e
      o leitor não aguarda o salvamento anterior. A fila por livro evita que
-     dois salvamentos partam do mesmo ponto e apaguem o mais avançado. */
+     dois salvamentos partam do mesmo ponto e apaguem o mais avançado; a
+     correção de blocos entra na mesma fila porque remapeia esse ponto. */
   /** @type {Map<string, Promise<unknown>>} */
   const filaDeLeitura = new Map();
+  /** @param {string} id @param {() => Promise<any>} gravacao @returns {Promise<any>} */
+  function enfileirarNoLivro(id, gravacao) {
+    const vez = (filaDeLeitura.get(id) ?? Promise.resolve()).catch(() => {}).then(gravacao);
+    filaDeLeitura.set(id, vez);
+    return vez;
+  }
+
   /** @param {string} id @param {any} leitura @returns {Promise<any>} */
   function livrosSalvarLeitura(id, leitura) {
-    const salvamento = (filaDeLeitura.get(id) ?? Promise.resolve())
-      .catch(() => {})
-      .then(() => salvarLeituraDoLivro(id, leitura));
-    filaDeLeitura.set(id, salvamento);
-    return salvamento;
+    return enfileirarNoLivro(id, () => salvarLeituraDoLivro(id, leitura));
+  }
+
+  /** @param {string} id @param {any} operacoes @returns {Promise<{indice: any, leitura: any}>} */
+  function livrosCorrigirBlocos(id, operacoes) {
+    return enfileirarNoLivro(id, () => corrigirBlocosDoLivro(id, operacoes));
   }
 
   /* Porta de `salvar` (leitura-host.cjs da 1.5.3): o ponto máximo é o maior
@@ -7818,18 +7832,31 @@ function criarMetodosLivros(deps) {
         : op.tipo === 'separar' && op.alvos.length === 1 && Number.isFinite(op.linha));
   }
 
-  async function livrosCorrigirBlocos(id, operacoes) {
+  /* Porta de `corrigir` (leitura-host.cjs da 1.5.3): uma operação inválida ou
+     sem bloco recusa o pedido inteiro, antes de gravar. */
+  async function corrigirBlocosDoLivro(id, operacoes) {
     const livro = await prepararLivro(id);
-    const ops = Array.isArray(operacoes) ? operacoes.filter((op) => operacaoValida(op, op?.pagina)) : [];
-    if (!ops.length) return {ok: false};
-    const base = {...livro.base, operacoes: [...(livro.base.operacoes || []), ...ops]};
-    const novo = preparar(base);
-    const leituraAntiga = normalizarLeitura(await lerLeituraDoLivro(livro), livro.total, livro.passos);
-    const {pagina, passo} = ajudantes.remapearPonto(leituraAntiga.leuAte, livro.indice.blocos, novo.indice.blocos);
-    const leituraBase = {...leituraAntiga, leuAte: {pagina, passo}, revisao: uuid()};
-    novo.base = {...novo.base, leituraBase};
-    await gravarJsonLivro(id, 'indice.json', novo.base);
-    return {ok: true, blocos: novo.indice.blocos, leituraBase};
+    const pagina = operacoes?.[0]?.pagina;
+    if (!Array.isArray(operacoes) || !Number.isSafeInteger(pagina) || pagina < 1 || pagina > livro.total) {
+      throw new Error('livros: correção inválida');
+    }
+    let blocos = livro.indice.blocos.filter((b) => b.pagina === pagina);
+    const limpas = [];
+    for (const op of operacoes) {
+      if (!operacaoValida(op, pagina)) throw new Error('livros: correção inválida');
+      const limpa = {
+        pagina, tipo: op.tipo, alvos: op.alvos.map(({tipo, caixa}) => ({tipo, caixa})),
+        ...(op.tipo === 'separar' ? {linha: op.linha} : {}),
+      };
+      const ajustados = ajudantes.ajustarBlocos(blocos, limpa);
+      if (ajustados === blocos) throw new Error('livros: bloco não encontrado');
+      limpas.push(limpa);
+      blocos = ajustados;
+    }
+    const novo = await guardarIndice(livro, {
+      ...livro.base, operacoes: [...(livro.base.operacoes || []), ...limpas],
+    });
+    return {indice: novo.indice, leitura: normalizarLeitura(novo.base.leituraBase, novo.total, novo.passos)};
   }
 
   /* ---- marcas do leitor: porta fiel de marcas-host.mts (#346) ----
