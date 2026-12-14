@@ -54,21 +54,73 @@ moldura GTK e ao menu nativo, mas falha ao entrar na árvore web:
 Portanto, nas quatro repetições o silêncio não foi só demora na fala:
 o processo que atendia a árvore web abortou antes de responder.
 
-Num core de uma corrida anterior do porte, o GDB mostrou
-`SIGABRT → abort → libwebkit2gtk-4.1.so.0 → GIO` (GTK
-`3.24.33-1ubuntu2.2`, WebKitGTK `2.50.4-0ubuntu0.22.04.1`,
-build ID `5453dc26598bc698bee8376a0266f979a653dac7`, pyatspi
-`2.38.2-1`). Sem símbolos de depuração, a desmontagem liga o ponto
-de aborto à checagem de índice no caminho que conta caracteres UTF-8
-e extrai a substring. Isso é consistente com o acesso a
-`mapping[offset]` em `UTF16OffsetToUTF8`, chamado por
-[`textAtOffset`](https://github.com/WebKit/WebKit/blob/webkitgtk-2.50.4/Source/WebCore/accessibility/atspi/AccessibilityObjectTextAtspi.cpp).
-Não determinei o valor do índice nem qual posição do DOM o produziu.
-Os bugs WebKit [#278980](https://bugs.webkit.org/show_bug.cgi?id=278980)
-(mesma conversão, outra chamada) e
-[#323431](https://bugs.webkit.org/show_bug.cgi?id=323431)
-(`GetTextAtOffset`, intervalo invertido em vez da checagem de índice
-observada aqui) são relacionados, não duplicatas confirmadas.
+Num core de uma corrida anterior do porte, o GDB com o ddeb correspondente
+(`libwebkit2gtk-4.1-0-dbgsym 2.50.4-0ubuntu0.22.04.1`) mostrou a cadeia
+simbolizada:
+
+```
+SIGABRT
+WTF::CrashOnOverflow::crash()
+WTF::Vector<unsigned int, 128>::at(unsigned long)
+UTF16OffsetToUTF8()
+WebCore::AccessibilityObjectAtspi::textAtOffset(...)
+AccessibilityObjectTextAtspi.cpp:114 (handler AT-SPI)
+```
+
+Os frames relevantes são as linhas 257 e 482 de
+`AccessibilityObjectTextAtspi.cpp`; o processo é
+`/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/WebKitWebProcess 4 17 21`.
+O runtime é GTK `3.24.33-1ubuntu2.2`, WebKitGTK
+`2.50.4-0ubuntu0.22.04.1`, build ID
+`5453dc26598bc698bee8376a0266f979a653dac7`, pyatspi
+`2.38.2-1`, Orca `42.0-1ubuntu2` e AT-SPI `2.44.0-3`.
+Isso confirma o aborto dentro da conversão de offsets de texto da ponte
+AT-SPI do WebKit, não em Rust, Tauri ou na casca. O core otimizado não
+conservou o valor do índice inválido nem permitiu atribuí-lo a um nó
+DOM específico.
+
+O histórico upstream descreve a mesma classe causal em
+[WebKit #318228](https://bugs.webkit.org/show_bug.cgi?id=318228):
+com `user-select:none`, `VisiblePosition` podia ignorar texto que
+continuava exposto pela árvore AT-SPI, desalinhando o texto UTF-16 da
+conversão UTF-8 e levando a `mapping[offset]`. O fix upstream é o
+commit
+[`7902ef28ba5376e186e22936f4f814046830b417`](https://github.com/WebKit/WebKit/commit/7902ef28ba5376e186e22936f4f814046830b417).
+Esse commit está na tag `webkitgtk-2.54.0`, mas não em
+`webkitgtk-2.52.6`. Não confirmei um pacote Ubuntu 22.04 com o
+backport. A tentativa de comparar binários Debian em contêiner não foi
+válida: o AppArmor impediu a conexão ao barramento de acessibilidade
+do desktop. Ainda não foi demonstrado que o fix resolve este caso.
+
+### Redução do DOM real
+
+Capturei `document.documentElement.outerHTML` e as folhas de estilo
+renderizadas do WebView Tauri por avaliação JavaScript, sem dados de
+curso real, e os replayei em um controle GTK3/WebKitGTK fora da casca.
+O trecho real continha os controles adjacentes **Estudar → Buscar ações →
+Configurações**, o ícone SVG, `title`, `aria-label`,
+`aria-haspopup`, `aria-expanded`, `aria-controls`, o menu oculto e
+as regras CSS da página. A reprodução standalone também abortou o
+`WebKitWebProcess` ao Orca inferir o rótulo de Configurações nos
+recortes `full`, `header`, `actions`, `pair`, `single`,
+`select-header`, `select-palette`, `no-title`, `no-label`,
+`no-controls`, `no-expanded` e `no-kbd`. Nos recortes
+`select`, `select-settings`, `no-haspopup`, `no-icon` e
+`no-settings-pop`, o processo permaneceu vivo durante a verificação
+registrada. Só em `no-haspopup` houve confirmação de que o Orca chegou
+ao gatilho, anunciou “Configurações collapsed push button” e continuou
+para “Abrir arquivo”; nas outras quatro corridas não houve confirmação
+de que o Orca chegou ao gatilho. Em `no-icon`, o registrador AT-SPI
+caiu durante o percurso.
+
+No menor recorte que abortou (`single-0`, PID 38404, sinal 6 no
+Apport), não havia Estudar, Buscar ações nem o conteúdo do curso:
+restaram o gatilho com seu SVG e menu oculto, a estrutura do cabeçalho
+e as folhas de estilo originais, mais um botão de controle “Abrir
+arquivo”. Não havia scripts da página, inclusive a troca de `title`
+no foco. Isso não isola a regra CSS ou o nó que produz o índice
+inválido; forçar seleção apenas no cabeçalho não evitou o aborto, e os
+controles simples com `aria-haspopup` não reproduziram a falha.
 
 Para testar sem a casca, executei dois controles GTK3 com a mesma
 biblioteca WebKitGTK. Botões simples com `aria-haspopup` passaram.
@@ -102,16 +154,23 @@ corrida escura da lateral, sem perda do percurso nem do dump nessa
 corrida. Não há evidência de que o silêncio inicial da lateral fosse
 o mesmo aborto de WebKit reproduzido na principal.
 
-**Contorno e próximo passo (dono: Devin, porte Linux).** Num lançamento
-novo, `Ctrl+,` abre Configurações sem passar pelo gatilho com Tab.
+### Contorno proposto (não implementado)
+
+Num lançamento novo, `Ctrl+,` abre Configurações sem passar pelo
+gatilho com Tab.
 Confirmei a árvore do modal e a fala de Busca e das seções nos dois
 temas; abrir direto com o ponteiro também funcionou. Isso não repara a
 árvore após o aborto nem permite aceitar a navegação da principal.
 Para quem precisa do percurso de teclado completo, usar a fiel até
-revalidar com WebKitGTK/Orca atuais em GNOME. Não alterei a casca:
-o ponto de aborto está na biblioteca e o timeout da mesma consulta
-ocorreu sem a casca. GNOME/Wayland, versões mais recentes, AT adicional
-e gravação de áudio não foram verificados.
+revalidar com WebKitGTK 2.54.0 ou posterior e Orca. Se for necessário
+suportar o runtime afetado, testar na casca Linux, sem editar o
+renderer vendorizado, a remoção de `aria-haspopup` só no gatilho de
+Configurações e só nas versões comprovadamente afetadas. É o contorno
+mais localizado observado, mas perde o anúncio de que o botão abre um
+menu. Antes de adotar, repetir no app instalado e verificar anúncio,
+abertura e retorno de foco do menu nos dois temas. Nada foi
+implementado. GNOME/Wayland, outros leitores e gravação de áudio não
+foram verificados.
 
 Para reproduzir no Plasma/X11, instalar `orca at-spi2-core
 speech-dispatcher speech-dispatcher-espeak-ng`, herdar o D-Bus e o
