@@ -176,9 +176,15 @@ test('estados transitórios não substituem os últimos bounds normais', () => {
     assert.ok(guarda.includes(`janela.is_${estado}()`), estado);
   }
   const atual = lib.slice(lib.indexOf('fn limites_atuais_da_janela('), lib.indexOf('fn limites_logicos_da_janela('));
-  assert.match(atual, /if janela_em_estado_transitorio\(&janela\) \{\s*return None;/);
+  assert.match(atual, /if janela_em_estado_transitorio\(&janela\) \{\s*return [^;]+;/);
   assert.match(lib, /if !casca_real_ligada\(\) \|\| janela_em_estado_transitorio\(janela\)/);
   assert.match(lib, /limites_atuais_da_janela\(&app\)\.or_else\(\|\| geometria::bounds_do_estado\(&anterior\)\)/);
+});
+
+test('fechar em estado transitório restaura os últimos bounds do espelho normal', () => {
+  const lib = LER('src-tauri/src/lib.rs');
+  const atual = lib.slice(lib.indexOf('fn limites_atuais_da_janela('), lib.indexOf('fn limites_logicos_da_janela('));
+  assert.match(atual, /if janela_em_estado_transitorio\(&janela\) \{\s*return geometria::ler_guardados\(&dir_casca\(\)\);/);
 });
 
 test('contratos da fatia: estado, comando registrado e recorte da própria janela', () => {

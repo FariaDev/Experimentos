@@ -568,7 +568,7 @@ fn limites_atuais_da_janela(app: &tauri::AppHandle) -> Option<geometria::Limites
     }
     let janela = app.get_webview_window("principal")?.as_ref().window();
     if janela_em_estado_transitorio(&janela) {
-        return None;
+        return geometria::ler_guardados(&dir_casca());
     }
     /* Com o mini ligado, os bounds do save são os normais fotografados
        (o `windowBounds()` fiel), nunca os do mini encolhido. */
@@ -2060,4 +2060,3 @@ mod test_costuras_inertes {
         );
     }
 }
-
