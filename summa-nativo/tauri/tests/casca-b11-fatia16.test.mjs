@@ -242,21 +242,22 @@ describe('costuras do porte achadas na auditoria', () => {
     doc.activeElement = botaoDoPainel;
     focar(doc, janela);
     assert.deepEqual(chamadas, [{preventScroll: true}]);
-    assert.match(shimBoot, /pintar\(\);\s+void iniciarFocoLateralSoltada\(doc, janela\)/);
+    assert.match(shimBoot, /pintar\(\);\s+if \(!compositor.offsetParent\) return;\s+layout.disconnect\(\);\s+void iniciarFocoLateralSoltada\(doc, janela, pintar\)/);
     assert.ok(cascaHtml.includes('focarAoMontarCompositorLateral(document, window, pintarSozinho);'));
   });
 
-  test('a lateral foca na montagem sem esperar a sessão e preserva o foco após mover o painel', () => {
+  test('a lateral espera o layout, não a sessão, e recupera o foco após mover o painel', () => {
     const chamadas = [];
     const body = {};
-    const compositor = {};
     const apoio = {};
     const painel = {parentElement: apoio, querySelector: (seletor) => {
       assert.equal(seletor, 'textarea#sidechat-prompt');
       return compositor;
     }};
+    const compositor = {parentElement: painel, offsetParent: null};
     let montou = false;
     let avisarMudanca;
+    let avisarLayout;
     const doc = Object.assign(new EventTarget(), {
       body, activeElement: body, hasFocus: () => true,
       querySelector: (seletor) => {
@@ -278,6 +279,11 @@ describe('costuras do porte achadas na auditoria', () => {
           assert.deepEqual(opcoes, {childList: true, subtree: true});
         }
       },
+      ResizeObserver: class {
+        constructor(avisar) { avisarLayout = avisar; }
+        observe(alvo) { assert.equal(alvo, compositor); }
+        disconnect() { chamadas.push('layout'); }
+      },
       iniciarFocoLateralSoltada: (documento, alvo) => {
         chamadas.push([documento, alvo]);
         focarCompositor(documento);
@@ -296,7 +302,14 @@ describe('costuras do porte achadas na auditoria', () => {
     assert.deepEqual(chamadas, []);
     montou = true;
     avisarMudanca([{removedNodes: []}]);
-    assert.deepEqual(chamadas, ['pintou', [doc, janela]]);
+    assert.deepEqual(chamadas, ['pintou']);
+    avisarLayout();
+    assert.deepEqual(chamadas, ['pintou', 'pintou']);
+    assert.equal(doc.activeElement, body);
+    painel.parentElement = apoio;
+    compositor.offsetParent = painel;
+    avisarLayout();
+    assert.deepEqual(chamadas, ['pintou', 'pintou', 'pintou', 'layout', [doc, janela]]);
     assert.equal(doc.activeElement, compositor);
 
     doc.activeElement = body;
@@ -305,7 +318,16 @@ describe('costuras do porte achadas na auditoria', () => {
     painel.parentElement = apoio;
     avisarMudanca([{removedNodes: [painel]}, {removedNodes: [painel]}]);
     assert.equal(doc.activeElement, compositor);
-    assert.deepEqual(chamadas.slice(2), ['pintou', 'refocou']);
+    assert.deepEqual(chamadas.slice(5), ['pintou', 'refocou']);
+
+    const gradeAnterior = {};
+    painel.parentElement = gradeAnterior;
+    doc.dispatchEvent(new Event('focusin'));
+    doc.activeElement = body;
+    painel.parentElement = apoio;
+    avisarMudanca([{removedNodes: [gradeAnterior]}]);
+    assert.equal(doc.activeElement, compositor);
+    assert.deepEqual(chamadas.slice(7), ['pintou', 'refocou']);
 
     const outroControle = {};
     doc.activeElement = outroControle;
@@ -314,7 +336,7 @@ describe('costuras do porte achadas na auditoria', () => {
     doc.activeElement = body;
     avisarMudanca([{removedNodes: [painel]}]);
     assert.equal(doc.activeElement, body);
-    assert.equal(chamadas.length, 4);
+    assert.equal(chamadas.length, 9);
   });
 
   test('a lateral espera o foco do documento e não refoca a cada reativação', () => {

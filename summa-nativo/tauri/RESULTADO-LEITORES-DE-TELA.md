@@ -303,6 +303,26 @@ foco depois de assentar o painel, só se o mesmo compositor tinha
 foco e a movimentação deixou o corpo ativo. Não refoca outro
 controle nem repete o pedido de foco nativo.
 
+**Reteste do [CI 49212555210](https://github.com/FariaDev/Experimentos/actions/runs/49212555210)
+(`06a4869`).** [VoiceOver, API AX e sonda DOM/AppKit](capturas-leitores-de-tela/macos/06a4869/README.md).
+O foco inicial voltou a falhar nas quatro solturas. Na sonda do
+build de depuração, desta vez não houve evento de foco no
+compositor: `activeElement` ficou em `BODY` desde
+`DOMContentLoaded` até o fim da coleta (~5,2 s). A janela
+continuou chave, a WKWebView continuou como primeiro respondente
+e `document.hasFocus()` permaneceu verdadeiro.
+
+**Correção provada no bundle local do Mac:** a
+[sonda e o reteste](capturas-leitores-de-tela/macos/06a4869-correcao/README.md)
+mostraram que, na base, `focus()` encontrou o textarea conectado
+e habilitado, mas sem `offsetParent`. Com pintura → layout →
+nova pintura → foco, o bundle local otimizado anunciou o
+compositor em 4/4, antes de Tab, e passou `test:janela` 10/10.
+A integração mantém o foco independente da espera pela sessão,
+observa o layout do próprio textarea e cobre a remoção de um
+ancestral do painel durante a recarga da matéria. O bundle de CI
+integrado ainda precisa de reteste com VoiceOver e NVDA.
+
 **Próxima prova:** nos dois temas, soltar a lateral pelo
 teclado com VoiceOver e, antes de Tab, usar VO+F4 para confirmar
 “Mensagem no chat lateral”; digitar e apagar texto sintético para
@@ -395,8 +415,12 @@ A espera pela sessão do tutor (até 20 s) acontecia antes do
 pedido de foco, mesmo quando o compositor já existia. A casca
 agora pinta e pede foco assim que o compositor é montado,
 sem esperar a sessão; a espera original segue no restante
-da inicialização. A confirmação pelo VoiceOver e pelo NVDA no
-novo bundle continua pendente.
+da inicialização. No [NSIS `06a4869`](capturas-leitores-de-tela/windows/RESULTADO-WINDOWS.md#reteste-do-foco-no-porte-nsis-de-06a4869),
+o título, o retorno e a nova soltura funcionaram, mas o NVDA+Tab
+não confirmou foco no compositor em nenhuma das quatro tentativas
+(1,18–1,30 s após iniciar a soltura). A fiel confirmou o campo
+nas quatro tentativas com o mesmo intervalo. O novo reteste
+não fez consulta tardia.
 
 ## Suíte local — `test:janela`
 
@@ -428,6 +452,10 @@ No checkout `f063341`, a
 [reprova dos gates](capturas-leitores-de-tela/macos/f063341/README.md#suítes-de-teste-no-macos)
 registrou `10/10 casos passaram em 50.7 s` com o fake local e
 `RESULTADO: 3/3 PASS` com uma nova chave descartável de teste.
+No checkout `06a4869`, a
+[reprova dos gates](capturas-leitores-de-tela/macos/06a4869/README.md#suítes-no-macos)
+registrou `10/10 casos passaram em 50.3 s` e
+`RESULTADO: 3/3 PASS` com chave descartável de teste.
 
 ## Roteiro: VoiceOver e NVDA
 
