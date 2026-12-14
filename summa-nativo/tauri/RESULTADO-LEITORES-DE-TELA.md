@@ -261,6 +261,28 @@ foram percorridos sem região inteira muda nem rótulo trocado.
   ocultos nem só ao cursor virtual do VoiceOver. Sem interceptar
   Tab na casca.
 
+**Reteste do [CI 49206698509](https://github.com/FariaDev/Experimentos/actions/runs/49206698509)
+(`8047e43`).** [Fala, API AX e capturas](capturas-leitores-de-tela/macos/8047e43/README.md).
+A janela ficou ativa e teve o título “Chat lateral” em 4/4
+tentativas; reacoplar restaurou o foco no compositor em 2/2.
+Mesmo assim, o foco inicial da janela solta continuou no
+`AXWebArea` em 4/4, inclusive após esperar sem pressionar Tab
+na segunda tentativa clara. Ativar a janela e esperar foco do
+documento não bastaram. A hipótese de primeiro respondente do
+AppKit não foi medida nesse bundle; a API AX não prova onde
+estava o foco no DOM.
+
+**Última tentativa na casca (três SOs):** a janela filha pede
+`Webview::set_focus` na thread principal se já estiver em
+primeiro plano. No Wry, isso chama `makeFirstResponder` sobre a
+WKWebView, `MoveFocus` no WebView2 ou `grab_focus` no WebKitGTK.
+Se o documento ainda não tem foco e o pedido não foi enviado,
+a casca tenta de novo no primeiro evento de foco do documento.
+Ao voltar do comando, se o documento tem foco, a casca renova
+o foco do compositor (`blur` + `focus` se ele já estiver ativo)
+sem substituir o foco de outro controle do painel. A chamada
+nativa atesta o pedido, não a mudança de foco na API AX.
+
 **Reprova no bundle novo:** nos dois temas, soltar a lateral pelo
 teclado com VoiceOver e, antes de Tab, usar VO+F4 para confirmar
 “Mensagem no chat lateral”; digitar e apagar texto sintético para
@@ -271,8 +293,8 @@ fechado/aberto e, nas bordas dos três ciclos, registrar VO+F4,
 
 ## Windows — NVDA
 
-**[~] Lateral solta confirmada no reteste; título inicial a
-reprovar.** Na primeira prova, a lateral do NSIS ficou em branco
+**[~] Lateral solta e título inicial confirmados; foco inicial
+divergente.** Na primeira prova, a lateral do NSIS ficou em branco
 nos dois temas. Windows Server 2022 x64 (20348.5622), NVDA 2026.3.2 e
 WebView2 159.0.4402.55; porte do
 [CI 49199455153](https://github.com/FariaDev/Experimentos/actions/runs/49199455153)
@@ -328,12 +350,15 @@ definitivo. A configuração já identifica o produto como “Summa
 Nativo Tauri” e a janela principal como “Summa”; as demais
 janelas da casca já recebem título explícito.
 
-**Reprova do título:** instalar o NSIS novo e capturar desde a
-ativação de “Soltar em outra janela”, sem esperar NVDA+T. Conferir
-que o primeiro título anunciado já é “Chat lateral” no claro e
-no escuro e “Side chat” com a interface em inglês, sem “Tauri
-App”. Antes de Tab, verificar também se o compositor recebeu
-foco; depois, percorrer as ações e devolver a lateral à Mesa.
+**Reteste no NSIS `8047e43`:** “Chat lateral” foi o primeiro título
+anunciado nas quatro solturas (dois temas), sem “Tauri App”.
+Retorno e nova soltura funcionaram nos dois temas com NVDA e
+no claro também sem NVDA. Após a janela estabilizar, NVDA+Tab
+anunciou “Chat lateral, document, focused, read only” em 4/4,
+não o compositor. [Logs e capturas](capturas-leitores-de-tela/windows/RESULTADO-WINDOWS.md#reteste-do-anúncio-de-abertura-e-do-foco-nsis-de-8047e43).
+O novo NSIS precisa repetir essa consulta antes do primeiro Tab,
+depois percorrer as ações e devolver a lateral à Mesa. O anúncio
+em inglês não foi medido.
 
 ## Suíte local — `test:janela`
 
@@ -356,8 +381,11 @@ No macOS, no checkout `5dcc2f7`, a
 [reprova dos gates macOS](capturas-leitores-de-tela/macos/5dcc2f7/README.md#suítes-locais-no-checkout-5dcc2f7)
 registrou `10/10 casos passaram em 49.8 s` em `test:janela`
 com o fake local, e `RESULTADO: 3/3 PASS` em `test:atualizador`
-com chave descartável de teste, sem a chave de produção. Esses
-resultados são do checkout indicado, não do bundle corrigido depois.
+com chave descartável de teste, sem a chave de produção.
+No checkout `8047e43`, os mesmos gates foram repetidos:
+[relatório do Mac](capturas-leitores-de-tela/macos/8047e43/README.md#suítes-de-teste-no-macos),
+`10/10 casos passaram em 51.1 s` com o fake local e
+`RESULTADO: 3/3 PASS` novamente com chave descartável.
 
 ## Roteiro: VoiceOver e NVDA
 

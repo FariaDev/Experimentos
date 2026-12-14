@@ -250,6 +250,34 @@ pub async fn casca_sidechat_soltar(
     Ok(true)
 }
 
+#[tauri::command]
+pub async fn casca_sidechat_focar_webview(janela: tauri::WebviewWindow) -> Result<bool, String> {
+    if janela.label() != ROTULO_LATERAL {
+        return Ok(false);
+    }
+    let (tx, mut rx) = tauri::async_runtime::channel(1);
+    let lateral = janela.clone();
+    janela
+        .run_on_main_thread(move || {
+            let focou =
+                lateral_em_primeiro_plano(&lateral) && lateral.as_ref().set_focus().is_ok();
+            let _ = tx.try_send(focou);
+        })
+        .map_err(|e| format!("casca_sidechat_focar_webview: {e}"))?;
+    Ok(rx.recv().await.unwrap_or(false))
+}
+
+#[cfg(target_os = "windows")]
+fn lateral_em_primeiro_plano(janela: &tauri::WebviewWindow) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+    janela.hwnd().is_ok_and(|hwnd| hwnd == unsafe { GetForegroundWindow() })
+}
+
+#[cfg(not(target_os = "windows"))]
+fn lateral_em_primeiro_plano(janela: &tauri::WebviewWindow) -> bool {
+    janela.is_focused().unwrap_or(false)
+}
+
 /// Fecha a janela lateral desanexada, se houver (o "Trazer de volta").
 #[tauri::command]
 pub fn casca_sidechat_fechar(app: AppHandle) -> Result<bool, String> {

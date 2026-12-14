@@ -5883,16 +5883,32 @@ function publicarTituloLateralSoltado() {
 }
 
 /** @param {Document} doc @param {Window} janela */
-function focarCompositorLateralSoltado(doc, janela) {
+function focarCompositorLateralSoltado(doc, janela, renovar = false) {
   const painel = doc.querySelector('#sidechat');
-  if (!painel || painel.contains(doc.activeElement)) return;
+  if (!painel) return;
   const compositor = /** @type {HTMLTextAreaElement | null} */ (painel.querySelector('textarea#sidechat-prompt'));
-  if (!compositor) return;
+  const ativo = doc.activeElement;
+  if (!compositor || (painel.contains(ativo) && !(renovar && ativo === compositor))) return;
   if (!doc.hasFocus()) {
-    janela.addEventListener('focus', () => focarCompositorLateralSoltado(doc, janela), {once: true});
+    janela.addEventListener('focus', () => focarCompositorLateralSoltado(doc, janela, renovar), {once: true});
     return;
   }
+  if (renovar && ativo === compositor) compositor.blur();
   compositor.focus({preventScroll: true});
+}
+
+/** @param {Document} doc @param {Window} janela */
+async function iniciarFocoLateralSoltada(doc, janela) {
+  const focarWebview = () => invoke('casca_sidechat_focar_webview', {}).catch(() => false);
+  const renovou = await focarWebview();
+  if (!renovou && !doc.hasFocus()) {
+    janela.addEventListener('focus', async () => {
+      const renovou = await focarWebview();
+      focarCompositorLateralSoltado(doc, janela, renovou === true);
+    }, {once: true});
+    return;
+  }
+  focarCompositorLateralSoltado(doc, janela, renovou === true);
 }
 
 async function soltarLateralPorte() {
@@ -6002,7 +6018,7 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
       await esperarSonda(() => document.querySelector('#sidechat-prompt'), 2000);
     }
     pintarSozinho();
-    focarCompositorLateralSoltado(document, window);
+    void iniciarFocoLateralSoltada(document, window);
     new MutationObserver(pintarSozinho).observe(document.body, {childList: true, attributes: true, subtree: true});
     const ciclo = setInterval(pintarSozinho, 1000);
     ciclo.unref?.();
