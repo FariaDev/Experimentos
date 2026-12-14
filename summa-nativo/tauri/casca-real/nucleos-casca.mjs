@@ -22,6 +22,7 @@ import tutornotesCore from './src/generated/tutornotes.core.js';
 import undoviewCore from './src/generated/undoview.core.js';
 import activityviewCore from './src/generated/activityview.core.js';
 import {ajustarBlocos, indiceCorrigido, remapearPonto} from './src/livros/blocos-ajustes.mjs';
+import {VERSAO_INDICE} from './src/livros/indice-versao.mjs';
 import {eSecaoSemProva, abreCapitulo, derivarSecoes} from './src/livros/secao-capitulo.mjs';
 import {localDoLivro, turnoDoLivro, falaDoLivro} from './src/livros/tutor-contexto.mjs';
 import {normalizarRespostaDoQuiz, extrairObjeto, QuizDoModeloError} from './src/livros/quiz-resposta.mts';
@@ -82,6 +83,7 @@ const ajudantes = {
   ajustarBlocos,
   indiceCorrigido,
   remapearPonto,
+  VERSAO_INDICE,
   eSecaoSemProva,
   abreCapitulo,
   derivarSecoes,

@@ -10,23 +10,28 @@ barra de passo (fatia irmã `t3/fix-editor-passo`) e o placeholder de
 textarea (fatias irmãs próprias) — intocadas aqui.
 
 **Veredito: não há divergência de produto independente no scroll nem na
-montagem dos overlays.** A montagem é a mesma nos dois lados (renderer
+montagem dos overlays — a montagem é a mesma nos dois lados (renderer
 byte-idêntico, provado abaixo); scroll e overlays divergem como
-consequência direta do índice que cada host entrega na abertura —
-fiel regenera o índice, porte mantém o da semente — o que muda o passo
-inicial (6 × 0) e, por ele, o `scrollIntoView` e a visibilidade dos
-véus/marcador no despejo. A correção é a regeneração no `livrosAbrir`
-do porte, que é o cerne da fatia irmã do passo; por fronteira desta
-fatia ("não tocar no passo da barra"), **nenhum código de produto foi
-alterado aqui**. Fica a causa completa por item, com arquivo/linha dos
-dois lados, a correção esperada na irmã e a pendência de recaptura
-pós-merge declarada.
+consequência direta do índice que cada host entrega na abertura.**
+A divergência real é uma só: falta no `livrosAbrir` do porte o ramo
+`versao < VERSAO_INDICE` que a fiel tem e que regenera o índice dos
+bytes ao abrir. Sem ele, o porte mantém o índice da semente (versão 2,
+página 1 com corpo) e abre no passo 0/2; a fiel regenera (versão 7,
+página 1 em linhas curtas = capa) e abre no passo 6/6. O passo muda o
+`scrollIntoView`, a opacidade dos véus e a visibilidade do acento no
+despejo — os três sintomas desta fatia. **Correção implementada
+nesta fatia**: espelho do ramo fiel em `livros-shim.mjs` (com
+`VERSAO_INDICE` publicado em `nucleos-casca.mjs`), `casca.html`
+regenerado pelo gerador e teste novo em `tests/` que falha sem o fix.
+Recaptura do par editor segue pendência declarada (build via
+`pesado.sh`/trava não executados aqui).
 
 ## Progresso
 
 - 14/12 — mapeados despejo G2, renderer do leitor e hosts dos dois lados; cadeia scroll/overlays provada por números do índice.
 - 14/12 — `npm ci --cache .npm-cache` (45 pacotes), `npm test` 729/729, `verify:fidelidade` 673 ok, `check` sintaxe ok em 301 arquivos (base sem alteração).
-- 14/12 — este RESULTADO; recaptura adiada para pós-merge da irmã (sem fix aqui, recapturar só reproduziria o mesmo despejo).
+- 14/12 — este RESULTADO (diagnóstico completo por item, linhas dos dois lados).
+- 14/12 — fix implementado: ramo `versao < VERSAO_INDICE` em `livrosAbrir` (espelho de `leitura-host.cjs:129-132` + `guardarIndice`), `VERSAO_INDICE` em `ajudantes`, `casca.html` pelo gerador, teste novo `casca-livros-regenerar-indice` (falha sem o fix, provado via stash); suíte 732/732, fidelidade 673, sintaxe 302.
 
 ## Item 1 — scroll de abertura do canvas (y −228 × +112)
 
@@ -125,74 +130,90 @@ overlays") fica sem objeto: a marcação já é a mesma.
   porte é que não o tem — para um livro real com índice velho, o porte
   hoje abre com o índice velho sem regenerar.
 
-## Divergência real de produto — e por que não foi corrigida aqui
+## Divergência real de produto — corrigida nesta fatia
 
-Real: falta no `livros-shim.mjs` do porte o ramo
-`versao < VERSAO_INDICE` do `abrir()` fiel. Consequência neste par:
-índice velho mantido → total da seção 2 (×6) e piso de capa 0 (×6) →
-passo, scroll e overlays divergem em cascata. É também a correção do
-passo inicial/total (proposta 5 do G2), ou seja, o miolo da fatia irmã
-`fix-editor-passo`, que já existe em branch própria sobre a mesma base
-`19e4a07` (conferido em 14/12: limpa, sem commits). Implementá-la aqui
-duplicaria a fatia irmã e colidiria no mesmo `livrosAbrir` no merge.
+Era: falta no `livros-shim.mjs` do porte o ramo `versao < VERSAO_INDICE`
+do `abrir()` fiel. Consequência neste par: índice velho mantido →
+total da seção 2 (×6) e piso de capa 0 (×6) → passo, scroll e overlays
+divergem em cascata. É também a correção do passo inicial/total
+(proposta 5 do G2) — a fatia irmã `fix-editor-passo` persegue o mesmo
+sintoma; se ela implementar o mesmo ramo, o merge deve ficar com uma
+cópia só (espelhos semânticos um do outro).
 
-Correção esperada (molde fiel → porte, para a irmã aplicar):
+Implementado (molde fiel → porte):
 
-- em `livrosAbrir` (`livros-shim.mjs:402`), após `prepararLivro` e com
-  os bytes já lidos (:404), se `livro.base.versao < VERSAO_INDICE`:
-  `deps.indexar(bytes, ()=>{})` (já existe e é usado na importação,
-  :1046-1047), remontar preservando sumário de títulos/título/operacoes
-  como `indiceRemontado` (fiel `leitura-host.cjs:87-91`), remapear
-  `leuAte` e persistir — o molde de persistência já existe no porte em
-  `livrosCorrigirBlocos` (:427-439). `VERSAO_INDICE` já está no espelho
-  (`casca-real/src/livros/indice-versao.mjs:4` = 7) e o indexador já
-  emite essa versão (`indice-livro.mjs:38`), então o ramo converge num
-  aberto só.
-- teste em `tests/` na mesma fatia: abrir livro com `indice.json`
-  `versao<7` chama `deps.indexar`, persiste a versão nova e devolve
-  leitura normalizada sobre o índice regenerado (hoje esse teste
-  falharia: o indexador nunca é chamado na abertura).
+- `casca-real/livros-shim.mjs`: `regenerarIndiceSeAntigo` chamado por
+  `livrosAbrir` com os bytes já lidos — guarda `deps.indexar` +
+  `livro.base.versao < ajudantes.VERSAO_INDICE` (a mesma guarda
+  `indexar && versao < VERSAO_INDICE` do fiel), `deps.indexar(bytes)`
+  (o indexador real, já usado na importação :1046-1047), remontagem
+  por `indiceRemontado` (porta de `leitura-host.cjs:87-91`: sumário de
+  títulos, título e operações do anterior), remapeamento do `leuAte`
+  e gravação — persistência espelhada de `guardarIndice` (:76-85),
+  com o molde já existente em `livrosCorrigirBlocos`. Em seguida
+  `livrosAbrir` normaliza a leitura sobre o índice novo, como o fiel.
+- `casca-real/nucleos-casca.mjs`: `VERSAO_INDICE` importado do renderer
+  (`src/livros/indice-versao.mjs:4` = 7, fonte única) e publicado em
+  `ajudantes`. O indexador já emite essa versão
+  (`indice-livro.mjs:38`), então o ramo converge num aberto só.
+- `casca.html`: regenerado só pelo gerador (`gerar-shim-casca.mjs`,
+  hash CSP atualizado nos 3 lugares).
+- `tests/casca-livros-regenerar-indice.test.mjs` (novo, 3 casos):
+  versão antiga regenera dos bytes, grava a versão nova e abre no
+  passo 6 (página refeita é capa); versão atual não chama o indexador;
+  sem indexador, abre com o gravado. Provado falho sem o fix: com o
+  ramo guardado via `git stash`, o 1º caso quebra em
+  `indexador.chamadas() 0 !== 1`; com o fix, 3/3.
 
 Alternativa só de fixture (semente já em `versao:7` com 6 passos)
 verdearia o par, mas deixaria o produto sem a regeneração fiel para
-livros reais antigos — não recomendada como única correção.
+livros reais antigos — descartada.
 
 ## Mudança desta fatia
 
-Nenhum arquivo de produto. Só este RESULTADO. Arquivos da fiel
-intocados (leitura apenas); `casca.html` não regenerado (nenhum módulo
-do shim mudou); `casca_curso_notas_ler`, `casca_barra_menu` e
-`popup_menu_at` intocados; ESTADO/PARIDADE/galeria intocados.
+- `casca-real/livros-shim.mjs` — ramo de regeneração em `livrosAbrir` (+30 linhas).
+- `casca-real/nucleos-casca.mjs` — `VERSAO_INDICE` em `ajudantes` (+2 linhas).
+- `casca.html` — só pelo gerador.
+- `tests/casca-livros-regenerar-indice.test.mjs` — novo.
+- Este RESULTADO.
 
-## Prova rodada (base `19e4a07`, sem alteração de código)
+Arquivos da fiel intocados (leitura apenas); renderer vendorizado
+intocado (`verify:fidelidade` 673); `casca_curso_notas_ler`,
+`casca_barra_menu` e `popup_menu_at` intocados; ESTADO/PARIDADE/galeria
+intocados. A barra de passo em si (`leitor.mjs`) não foi tocada: seus
+números passam a alinhar porque o host entrega o índice regenerado —
+se a irmã trocar o mesmo ramo no merge, dedupe esperado (acima).
+
+## Prova rodada (base `19e4a07` + fix)
 
 - `npm ci --cache .npm-cache` — 45 pacotes (não havia `node_modules`).
-- `npm test` — 729 testes, 729 pass, 0 fail.
+- `npm test` — 732 testes, 732 pass, 0 fail (729 da base + 3 novos).
 - `npm run verify:fidelidade` — ok, 673 arquivos conferem com
   `desk/src` v1.5.3, nenhum byte divergiu.
-- `npm run check` — sintaxe ok em 301 arquivos.
+- `npm run check` — sintaxe ok em 302 arquivos.
+- Teste novo sem o fix (via `git stash` do shim): falha em
+  `indexador.chamadas() 0 !== 1`; com o fix, 3/3.
 - Conferência direta: sha256 de `leitura-pagina.mjs` idêntico fiel ×
   espelho; `leitor.mjs`/`leitor.css` sem diff; contagens de blocos da
   semente × runtime da fiel medidas nos JSON do G2 (2×221 × 6×≤66).
 
 ## Pendências
 
-- **Recaptura do par editor travado (dois temas): pendência de merge.**
-  Só faz sentido após a irmã pousar a regeneração: aí passo 6/6 nos
-  dois lados deve zerar as 2 CAIXA de canvas e os FALTA/SOBRA de
-  overlays (restando barra/placeholder das fatias próprias). Disco em
-  14/12: 301.856.464 KiB livres em `/Volumes/Hd 1tb` (acima do mínimo
-  de 28.311.896 KiB); trava/build via `comum/pesado.sh` a conferir no
-  momento da recaptura.
-- **Teste de regressão da regeneração**: junto da correção, na irmã
-  (asserções no item da divergência real, acima). Nesta fatia, sem
-  correção de produto, não há teste novo que falhe sem ela.
+- **Recaptura do par editor travado (dois temas): pendência declarada.**
+  Com o fix, passo 6/6 nos dois lados deve zerar as 2 CAIXA de canvas e
+  os FALTA/SOBRA de overlays (restando barra/placeholder das fatias
+  próprias). Não executada aqui: exige rebuild do bundle via
+  `comum/pesado.sh` com trava livre (não verificada nesta sessão) e
+  `CARGO_HOME` isolado. Disco em 14/12: 301.856.464 KiB livres em
+  `/Volumes/Hd 1tb` (acima do mínimo de 28.311.896 KiB); falta só a
+  trava/build.
 
 ## Limites
 
-- Não rodei o app nem recapturei: toda a cadeia foi provada por código
-  (linhas dos dois lados), pelos JSON do despejo G2 e pelos índices em
-  disco — sem execução do par. O comportamento do `scrollIntoView`
+- Não rodei o app nem recapturei: a cadeia do host (regeneração →
+  passo) foi provada pelo teste novo e por código (linhas dos dois
+  lados, JSON do despejo G2, índices em disco); a cadeia visual
+  (scrollIntoView → caixa final) segue sem execução do par. O comportamento do `scrollIntoView`
   suave no WKWebView do porte sob passo>0 não foi exercido aqui; na
   recaptura, uma caixa intermediária pode ser só animação em curso
   (o harness `editorpar` já repete até o despejo casar com a foto).
