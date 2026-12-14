@@ -462,8 +462,10 @@ export function criarMetodosConfig(deps) {
       try {
         const sugestao = /** @type {any} */ (await deps.invoke('casca_primeira_defaults'));
         if (sugestao && typeof sugestao.dataFolder === 'string') {
+          const obsidianVault = String(sugestao.obsidianVault || '');
           pastasEntregues.add(sugestao.dataFolder);
-          return {dataFolder: sugestao.dataFolder, obsidianVault: String(sugestao.obsidianVault || '')};
+          if (obsidianVault) pastasEntregues.add(obsidianVault);
+          return {dataFolder: sugestao.dataFolder, obsidianVault};
         }
       } catch { /* o fallback de baixo cobre o fake dos testes */ }
       const fallback = {dataFolder: `${deps.dirCasca()}/Documents/Summa`, obsidianVault: ''};
