@@ -839,6 +839,7 @@ function criarMetodosEstudo(deps) {
   }
 
   async function semearRevisao() {
+    if (!sementeDeProvaAtiva()) return;
     const curso = deps.cursoAtual?.() || {};
     if (!curso.id || ehCursoLivreEstudo(curso.id)) return;
     const existentes = await lerItensReview(curso.id);
@@ -1379,6 +1380,7 @@ function criarMetodosEstudo(deps) {
   }
 
   async function semearStats(store) {
+    if (!sementeDeProvaAtiva()) return store;
     if (Object.keys(store.activity).length || store.prompts.length) return store;
     const curso = deps.cursoAtual?.() || {};
     const cid = curso.id || 'curso-b1';

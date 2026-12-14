@@ -95,9 +95,10 @@ const PLANO = {
   examDismissedOn: '',
 };
 
-function depsEstudo(mundo) {
+function depsEstudo(mundo, sementeDeProva = false) {
   return {
     invoke: mundo.invoke, nucleos, ajudantes,
+    sementeDeProva: () => sementeDeProva,
     agora: () => AGORA,
     cursoAtual: () => CURSO,
     sessaoAtual: () => ({sessionId: 'sessao-teste', conversationId: 'sessao-teste'}),
@@ -127,6 +128,7 @@ function depsEstudo(mundo) {
 function depsLivros(mundo, extras = {}) {
   return {
     invoke: mundo.invoke, nucleos, ajudantes,
+    sementeDeProva: () => true,
     coletarTutor: async (pedido) => {
       if (String(pedido?.text || '').length > 80) {
         return JSON.stringify({
@@ -155,6 +157,28 @@ test('sha256HexTexto confere o vetor "abc"', () => {
 });
 
 /* ---- Livros ---- */
+
+test('runtime limpo com matéria não semeia dados sem a flag de prova', async (t) => {
+  await t.test('estante vazia', async () => {
+    const mundo = criarMundo();
+    const livros = criarMetodosLivros(depsLivros(mundo, {sementeDeProva: () => false}));
+    assert.deepEqual((await livros.metodos.livrosListar()).livros, []);
+    assert.equal(mundo.livros.size, 0);
+  });
+  await t.test('revisão vazia', async () => {
+    const mundo = criarMundo();
+    const estudo = criarMetodosEstudo(depsEstudo(mundo));
+    assert.deepEqual((await estudo.metodos.studyReviewToday()).items, []);
+    assert.deepEqual(await estudo.lerItensReview(CURSO.id), []);
+  });
+  await t.test('estatísticas zeradas', async () => {
+    const mundo = criarMundo();
+    const estudo = criarMetodosEstudo(depsEstudo(mundo));
+    const {totals} = await estudo.metodos.studyStatsSummary({period: '7'});
+    assert.deepEqual([totals.seconds, totals.sessions, totals.attempts], [0, 0, 0]);
+    assert.equal(mundo.estudo.size, 0);
+  });
+});
 
 test('livros: semente sintética entra na estante com capa e progresso', async () => {
   const mundo = criarMundo();
@@ -292,7 +316,7 @@ test('tinta: sem material autorizado, salvar sem caminho salva com ref vazia, co
 
 test('revisão: item semeado entra na fila, graduar agenda a próxima data', async () => {
   const mundo = criarMundo();
-  const estudo = criarMetodosEstudo(depsEstudo(mundo));
+  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
   const hoje = await estudo.metodos.studyReviewToday();
   assert.ok(hoje.items.length >= 1);
   const primeiro = hoje.items[0];
@@ -343,7 +367,7 @@ test('revisão: salvar item novo e remover com desfazer', async () => {
 
 test('estatísticas: resumo semeado tem série de 7 dias, totais e cursos', async () => {
   const mundo = criarMundo();
-  const estudo = criarMetodosEstudo(depsEstudo(mundo));
+  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
   const resumo = await estudo.metodos.studyStatsSummary({period: '7'});
   assert.equal(resumo.series.length, 7);
   assert.ok(resumo.totals.seconds > 0);
@@ -360,7 +384,7 @@ test('estatísticas: resumo semeado tem série de 7 dias, totais e cursos', asyn
 
 test('estatísticas: tentativas contam só attempt 1, agrupadas pelo exercício (≥2)', async () => {
   const mundo = criarMundo();
-  const estudo = criarMetodosEstudo(depsEstudo(mundo));
+  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
   await estudo.metodos.studyStatsSummary({period: '7'}); // semeia a loja
   const bruto = JSON.parse(mundo.estudo.get('study-stats.json'));
   const dia = bruto.prompts[0].day;
@@ -403,7 +427,7 @@ test('estatísticas: batimento liga o cronômetro do curso; pausa do usuário se
 
 test('busca: acha o texto do livro e resolve o destino', async () => {
   const mundo = criarMundo();
-  const estudo = criarMetodosEstudo(depsEstudo(mundo));
+  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
   await estudo.metodos.studyStatsSummary({period: '7'}); // semeia notas de curso via corpus? não: força revisão
   await estudo.metodos.studyReviewToday();
   const resultado = await estudo.metodos.studySearch({query: 'funções contínuas', limit: 10});

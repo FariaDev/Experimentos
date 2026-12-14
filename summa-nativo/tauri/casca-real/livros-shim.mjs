@@ -365,7 +365,7 @@ function criarMetodosLivros(deps) {
   let pendente = null;
   async function garantirLivroSemeado() {
     const ids = await invoke('casca_livros_listar');
-    if (ids.length) return ids;
+    if (ids.length || deps.sementeDeProva?.() !== true) return ids;
     semeando = semeando || (async () => {
       const pdfB64 = await invoke('casca_livro_pdf_sintetico');
       const bytes = bytesDeB64(pdfB64);
