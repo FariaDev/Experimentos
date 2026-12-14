@@ -3,9 +3,10 @@
    shim entre marcadores (a mesma roda na fiel via CDP), a sonda
    `estrutura` está na allowlist e no despacho antes do lateral, o
    comparador reprova texto/atributo/presença/cor e tolera só 1 px de
-   caixa (métrica de fonte vira aviso com texto e pai iguais), e o
+   caixa (métrica de fonte vira aviso com texto e pai iguais), o
    cenário config do b6 trava pt-BR na semente (causa do inglês da
-   galeria v1, 14/12). */
+   galeria v1, 14/12) e o override do spinner do campo "p." fica só
+   nos pseudo-elementos (G2, 14/12). */
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
@@ -115,6 +116,17 @@ test('trava de locale: fiel e porte recusam despejo com locale ≠ pt-BR', () =>
   assert.doesNotMatch(shim, /textarea::placeholder\{color:rgb\(117,117,117\)/, 'textarea fica fora: a regra fiel var(--faint) manda (G2/G3)');
   assert.match(shim, /systemLocale: \(\) => configCasca\?\.systemLocale \|\| localeSistema/, 'a casca expõe o systemLocale do Rust ao renderer');
   assert.match(ler('src-tauri/src/lib.rs'), /preferredLanguages\(\)/, 'o Rust lê as línguas preferidas do SO (caso B)');
+});
+
+test('spinner do campo "p.": override só nos pseudo-elementos do #study-note-page', () => {
+  const shim = ler('casca-real/shim-boot.mjs');
+  assert.match(shim, /#study-note-page::-webkit-inner-spin-button,#study-note-page::-webkit-outer-spin-button\{-webkit-appearance:none;margin:0\}/, 'a regra suprime os pseudo-elementos com a declaração da fiel');
+  assert.match(shim, /aplicarEstiloSpinnerPagina\(\);/, 'o boot aplica o override do spinner');
+  assert.doesNotMatch(shim, /#study-note-page\{/, 'o appearance do campo segue auto (sem regra no elemento)');
+  const fielNotas = ler('casca-real/src/pdf/pdf-notes.mjs');
+  assert.match(fielNotas, /id: 'study-note-page', type: 'number'/, 'o campo fiel é input number');
+  const fielQol = ler('casca-real/src/pdf/pdf-reader-qol.css');
+  assert.match(fielQol, /::-webkit-inner-spin-button\{-webkit-appearance:none;margin:0\}/, 'a fiel usa a mesma declaração no outro número');
 });
 
 test('b6 config: locale pt-BR travado na semente e no spawn', () => {

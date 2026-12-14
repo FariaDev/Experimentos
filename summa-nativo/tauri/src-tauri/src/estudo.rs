@@ -1403,7 +1403,7 @@ pub fn casca_caderno_exportar(
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_else(|| binario.clone());
         let saida = dir.join("page.png");
-        let mut filho = Command::new(&binario)
+        let mut filho = crate::processo::sem_console(&mut Command::new(&binario))
             .args([
                 copia.to_string_lossy().into_owned(),
                 "-n".to_string(),

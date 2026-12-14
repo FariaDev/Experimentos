@@ -131,7 +131,7 @@ pub fn casca_tutor_subir(estado: State<'_, EstadoTutorFake>) -> Result<String, S
             comando.env(&chave, &valor);
         }
     }
-    let mut filho = comando
+    let mut filho = crate::processo::sem_console(&mut comando)
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
         .spawn()
