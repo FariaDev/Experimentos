@@ -4219,3 +4219,32 @@ restauram a paridade; confirmar contra a 1.5.3 no merge e,
 se algum dos três também ocorrer na fiel no mesmo SO, vai
 para "Correções para depois" como DECISÃO PARA O DUET.
 Atualizar itens 12 e 16 do PARIDADE/ESTADO nessa hora.
+
+## Estatísticas (F3) + PR #6 integrados — retomada pendente de disco (13/12 ~22:40)
+
+- Merge local `3cab138` (não pushado): `e27d049` (PR #6 do
+  Devin, já no remoto) + fatia `8cd5e05`. Conflito só no
+  `casca.html` gerado, resolvido por regeneração (união
+  conferida: concessões do PR #6 + batimento/estatísticas).
+  Regra de defeitos do PR #6 conferida contra a 1.5.3:
+  Documents nativo (`app.getPath('documents')` em
+  `main.cjs:245`), cofre sugerido da primeira abertura e
+  concessões do leitor são mecanismos do porte — as três
+  correções restauram a paridade, nenhuma quebra (sem
+  DECISÃO). Itens 12/16 do PARIDADE seguem como o PR #6 os
+  deixou.
+- Suíte na árvore mesclada até aqui: npm 697/697, fidelidade
+  673, check, parity, proof, tear, cargo 276 passed/1 ignored.
+  PARIDADE: 47 [x] / 8 [~] / 0 [ ].
+- BLOQUEIO de disco: interno em 24.393.884 KiB (13/12 ~22:40),
+  abaixo do piso 24.414.063 KiB e caindo; lista PODE esgotada
+  (npm/cargo já limpos e re-checados). Faltam bundle assinado,
+  `test:janela` (MD5) e `test:atualizador` locais + push + CI
+  ×3. Retomada exata quando df ≥ 24.414.063 KiB: build-macos-
+  assinado (CARGO_HOME no HD), janela com SUMMA_TESTE_BIN +
+  MD5, atualizador, push, CI ×3 no head, MARCO do
+  Estatísticas + itens 12/16. Próxima fatia depois: S1/c3
+  (diagnóstico pronto: testes `revisor_p2_*` em
+  `restauracao.rs`, c3 já afirma "não stale não remapeia";
+  falta a prova por mutação), depois A (migração de dados) e
+  B (PASSAGEM-ATUALIZACAO.md), aprovados pelo Lucas em 13/12.
