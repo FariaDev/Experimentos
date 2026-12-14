@@ -25,6 +25,7 @@ mod ggb;
 mod ggb_consentimento;
 mod ggb_pack;
 mod impressao;
+mod isolamento_webview;
 mod janela;
 mod zipmin;
 mod livre;
@@ -1395,6 +1396,12 @@ pub fn run() {
     let construtor = construtor.plugin(tauri_plugin_notification::init());
     let raiz_pack = ggb::diretorio_do_pack();
     let raiz_estudo = std::path::PathBuf::from(dir_casca());
+    /* Isolamento por base (fix-isolamento): com SUMMA_NATIVO_CASCA_DIR
+       definida, a janela principal (que nasce da config) precisa do
+       perfil próprio ANTES de ser criada — por isso o contexto é
+       montado aqui e ajustado em memória, nunca o tauri.conf.json. */
+    let mut contexto = tauri::generate_context!();
+    isolamento_webview::preparar_janela_principal(&mut contexto);
     construtor
         // Antes do plugin de diálogo: o init script dele trocaria o
         // `confirm` síncrono da página por uma Promise (dialogo_pagina.rs).
@@ -1613,6 +1620,7 @@ pub fn run() {
             janela::casca_xopp_mtime,
             janela::casca_xopp_canonico,
             janela::casca_lado_prova,
+            janela::casca_storage_prova,
             janela::casca_sidechat_sempre_topo,
             janela::casca_sidechat_soltar,
             janela::casca_sidechat_focar_webview,
@@ -1723,7 +1731,7 @@ pub fn run() {
             sobre::casca_xournal_ultima_pagina,
             sobre::casca_xournal_ultima_json
         ])
-        .build(tauri::generate_context!())
+        .build(contexto)
         .expect("erro ao construir o app Tauri")
         .run(|app_handle, evento| {
             /* P2-10: o Sair/⌘Q do menu passa pelo `ExitRequested`, não pelo

@@ -51,6 +51,42 @@ pub fn lado_prova_de(valor: Option<String>) -> String {
     }
 }
 
+/// A sonda de persistência do fix-isolamento: o valor de
+/// `SUMMA_NATIVO_STORAGE_PROVA` (`ler <chave>`, `soltarler <chave>`
+/// ou `gravar <chave> <valor>`), ou vazio fora de prova. O shim da
+/// casca executa a operação no `localStorage` da própria janela e
+/// publica o resultado no log — é como a prova do app real lê e
+/// escreve a chave sem driver. Só os dois verbos e chave/valor de
+/// um token passam; qualquer outra coisa vale vazio. Pura para o
+/// teste de costura inerte.
+#[tauri::command]
+pub fn casca_storage_prova() -> String {
+    storage_prova_de(std::env::var("SUMMA_NATIVO_STORAGE_PROVA").ok())
+}
+
+/// Um valor já lido da env de sonda: `ler <chave>`, `soltarler <chave>` ou
+/// `gravar <chave> <valor>`, com chave e valor de um token só
+/// (sem espaço nem quebra de linha).
+pub fn storage_prova_de(valor: Option<String>) -> String {
+    let valor = valor.unwrap_or_default();
+    let mut partes = valor.split_whitespace();
+    let verbo = partes.next().unwrap_or("");
+    let chave = partes.next().unwrap_or("");
+    let eh_token = |t: &str| !t.is_empty() && t.len() <= 200 && !t.contains('"');
+    match verbo {
+        "ler" | "soltarler" if eh_token(chave) && partes.next().is_none() => {
+            format!("{verbo} {chave}")
+        }
+        "gravar" if eh_token(chave) => match partes.next() {
+            Some(valor2) if eh_token(valor2) && partes.next().is_none() => {
+                format!("gravar {chave} {valor2}")
+            }
+            _ => String::new(),
+        },
+        _ => String::new(),
+    }
+}
+
 /// O `mtime` (ms desde a época, como o `mtimeMs` do host fiel) de um
 /// arquivo `.xopp`: espelho do `notebookMtime` de `passivity-host.cjs`
 /// (extensão `.xopp` e arquivo regular; qualquer falha vale `null`).
@@ -227,6 +263,9 @@ pub async fn casca_sidechat_soltar(
     if let (Some(pos_x), Some(pos_y)) = (colocada.x, colocada.y) {
         construtor = construtor.position(pos_x, pos_y);
     }
+    /* Mesmo perfil da principal na base isolada (fix-isolamento):
+       a lateral vê o mesmo localStorage; sem a base, intacta. */
+    let construtor = crate::isolamento_webview::aplicar(construtor);
     let janela_solta = construtor.build().map_err(|e| {
         format!(
             "casca_sidechat_soltar: recebido largura={largura} altura={altura}; esperado janela lateral nova: {e}"
@@ -1586,5 +1625,30 @@ mod testes_revisor_janela {
         assert_eq!(rotulo_filtro_materia(Some("  ")), "Matéria da Summa");
         assert!(dialogo_permite_criar_pasta("pasta-criar"));
         assert!(!dialogo_permite_criar_pasta("pasta"));
+    }
+
+    #[test]
+    fn storage_prova_aceita_so_ler_e_gravar_de_um_token() {
+        /* Fix-isolamento: a sonda do localStorage é inerte fora dos
+           dois verbos com chave/valor de um token. */
+        assert_eq!(storage_prova_de(None), "");
+        assert_eq!(storage_prova_de(Some(String::new())), "");
+        assert_eq!(
+            storage_prova_de(Some("ler chave-prova".to_string())),
+            "ler chave-prova"
+        );
+        assert_eq!(
+            storage_prova_de(Some("gravar chave-prova valor-1".to_string())),
+            "gravar chave-prova valor-1"
+        );
+        assert_eq!(
+            storage_prova_de(Some("soltarler chave-prova".to_string())),
+            "soltarler chave-prova"
+        );
+        assert_eq!(storage_prova_de(Some("apagar chave".to_string())), "");
+        assert_eq!(storage_prova_de(Some("ler".to_string())), "");
+        assert_eq!(storage_prova_de(Some("ler chave extra".to_string())), "");
+        assert_eq!(storage_prova_de(Some("gravar chave".to_string())), "");
+        assert_eq!(storage_prova_de(Some("gravar chave v1 v2".to_string())), "");
     }
 }

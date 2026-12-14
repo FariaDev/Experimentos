@@ -993,11 +993,12 @@ mod nativo {
                     .to_string(),
             );
         }
-        let janela = WebviewWindowBuilder::new(
+        /* Mesmo perfil da principal na base isolada (fix-isolamento). */
+        let janela = crate::isolamento_webview::aplicar(WebviewWindowBuilder::new(
             app,
             ROTULO_JANELA,
             WebviewUrl::App("material-print.html".into()),
-        )
+        ))
         .visible(false)
         .title("Summa — material")
         .inner_size(LARGURA_FOLHA_PX, ALTURA_JANELA_PX)
@@ -1473,11 +1474,12 @@ mod nativo_impresso {
                     .to_string(),
             );
         }
-        let janela = WebviewWindowBuilder::new(
+        /* Mesmo perfil da principal na base isolada (fix-isolamento). */
+        let janela = crate::isolamento_webview::aplicar(WebviewWindowBuilder::new(
             app,
             ROTULO_JANELA,
             WebviewUrl::App("material-print.html".into()),
-        )
+        ))
         .visible(false)
         .title("Summa — material")
         .inner_size(LARGURA_FOLHA_PX, ALTURA_JANELA_PX)

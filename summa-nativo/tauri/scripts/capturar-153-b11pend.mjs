@@ -14,6 +14,7 @@ import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeF
 import {createRequire} from 'node:module';
 import {promisify} from 'node:util';
 import path from 'node:path';
+import {criarBaseIsolada, registrarRaizDaProva} from './isolamento-captura.mjs';
 import {fileURLToPath} from 'node:url';
 
 const execFileP = promisify(execFile);
@@ -30,6 +31,10 @@ const FONTE = path.join(BASE_PROVA, 'ref153');
 const BASE = path.join(BASE_PROVA, `153-${frente}-${tema}`);
 const RUNTIME = path.join(BASE, 'runtime');
 const HOME_ISO = path.join(BASE, 'home');
+/* Base comum (fix-isolamento): registra a raiz para o gancho de
+   saída encerrar o `opencode serve` do banco desta prova. */
+const iso = criarBaseIsolada('capturar-153-b11pend', BASE);
+registrarRaizDaProva(iso, BASE);
 const VAULT = path.join(BASE, 'vault-sintetico');
 const CAPTURAS = path.join(RAIZ_PORT, 'capturas-prova-b11pend');
 const PORTA = 9410 + (tema === 'escuro' ? 10 : 0) + {export: 0, mini: 1, quadro: 2}[frente];
