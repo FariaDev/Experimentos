@@ -615,10 +615,31 @@ fn limites_atuais_da_janela(app: &tauri::AppHandle) -> Option<geometria::Limites
     limites_logicos_da_janela(&janela)
 }
 
-/// Mesmo espaço de `set_position` (moldura) e `set_size` (conteúdo).
+/// A altura física que a moldura soma ao conteúdo nesta janela:
+/// a faixa opaca do macOS (`barra_titulo::barra_escura_fixa`), ou 0
+/// fora dela. Quem recebe bounds de moldura e chama `set_size`
+/// (conteúdo) desconta esta delta para a moldura cair no tamanho
+/// pedido.
+pub(crate) fn delta_da_moldura(janela: &tauri::WebviewWindow) -> u32 {
+    if !barra_titulo::barra_escura_fixa(std::env::consts::OS) {
+        return 0;
+    }
+    let externa = janela.outer_size().map(|t| t.height).unwrap_or(0);
+    let interna = janela.inner_size().map(|t| t.height).unwrap_or(0);
+    barra_titulo::altura_extra_da_moldura(externa, interna)
+}
+
+/// Mesmo espaço de `set_position` (moldura) e `set_size` (conteúdo),
+/// com uma exceção: com a faixa opaca do macOS a altura devolvida é
+/// a da moldura (o `getBounds` fiel), porque o conteúdo volta a ser
+/// menor que a moldura — sem a faixa, os dois eram o mesmo tamanho.
 fn limites_logicos_da_janela(janela: &tauri::Window) -> Option<geometria::Limites> {
     let posicao = janela.outer_position().ok()?;
-    let tamanho = janela.inner_size().ok()?;
+    let tamanho = if barra_titulo::barra_escura_fixa(std::env::consts::OS) {
+        janela.outer_size().ok()?
+    } else {
+        janela.inner_size().ok()?
+    };
     let escala = janela.scale_factor().unwrap_or(1.0);
     if !escala.is_finite() || escala <= 0.0 || tamanho.width == 0 || tamanho.height == 0 {
         return None;
@@ -1073,10 +1094,25 @@ fn colocar_janela(app: &tauri::AppHandle, dir_casca: &str) {
         (posto.x * escala) as i32,
         (posto.y * escala) as i32,
     ));
+    /* Os bounds são de moldura (o `getBounds` fiel); com a faixa
+       opaca do macOS o `set_size` (conteúdo) desconta a faixa para
+       a moldura cair nos bounds pedidos. Na abertura, a primeira
+       passada no tamanho cheio força a divisão moldura/conteúdo
+       (medido: logo após o estilo `Transparent`, externa e interna
+       ainda liam o mesmo tamanho; só após um `set_size` a interna
+       passa a excluir a faixa). */
+    let altura_posted = (posto.height * escala) as u32;
     let _ = janela.set_size(tauri::PhysicalSize::new(
         (posto.width * escala) as u32,
-        (posto.height * escala) as u32,
+        altura_posted,
     ));
+    let altura_interna = altura_posted.saturating_sub(delta_da_moldura(&janela));
+    if altura_interna != altura_posted {
+        let _ = janela.set_size(tauri::PhysicalSize::new(
+            (posto.width * escala) as u32,
+            altura_interna,
+        ));
+    }
     eprintln!(
         "[casca-janela] colocada x={} y={} w={} h={} guardados={} fonte={fonte}",
         posto.x as i32,

@@ -499,9 +499,13 @@ fn entrar_no_mini(
     .map_err(|e| {
         format!("casca_mini_modo: recebido pedido de ligar na janela {rotulo}; esperado mínimo 300×360 aceito: {e}")
     })?;
+    /* `colocada` é de moldura; com a faixa opaca do macOS o
+       `set_size` (conteúdo) desconta a delta da moldura. */
+    let altura_interna = ((colocada.height * escala) as u32)
+        .saturating_sub(crate::delta_da_moldura(alvo));
     alvo.set_size(tauri::PhysicalSize::new(
         (colocada.width * escala) as u32,
-        (colocada.height * escala) as u32,
+        altura_interna,
     ))
     .map_err(|e| {
         format!("casca_mini_modo: recebido pedido de ligar na janela {rotulo} com tamanho {}×{}; esperado tamanho aceito: {e}", colocada.width as i32, colocada.height as i32)
@@ -551,9 +555,13 @@ fn sair_do_mini(
     alvo.set_always_on_top(antes.sempre_topo).map_err(|e| {
         format!("casca_mini_modo: recebido pedido de desligar na janela {rotulo}; esperado restaurar sempre-no-topo={}: {e}", antes.sempre_topo)
     })?;
+    /* `restaurados` é de moldura (a foto de antes); com a faixa
+       opaca do macOS o `set_size` (conteúdo) desconta a delta. */
+    let altura_interna = ((restaurados.height * escala) as u32)
+        .saturating_sub(crate::delta_da_moldura(alvo));
     alvo.set_size(tauri::PhysicalSize::new(
         (restaurados.width * escala) as u32,
-        (restaurados.height * escala) as u32,
+        altura_interna,
     ))
     .map_err(|e| {
         format!("casca_mini_modo: recebido pedido de desligar na janela {rotulo} com tamanho {}×{}; esperado tamanho aceito: {e}", restaurados.width as i32, restaurados.height as i32)
