@@ -1,10 +1,12 @@
 # Segundo monitor virtual — item 11 / B9#2
 
-Prova de campo de 14/12/2026 no head `e27d049`: Ubuntu 22.04.5 LTS
+Prova de campo de 14/12/2026: Ubuntu 22.04.5 LTS
 x86_64, Openbox/X11, Xvnc 1.12.0, GTK 3.24.33 e WebKitGTK 2.50.4.
-Binário Tauri release de `npm run tauri build -- --no-bundle`, MD5
-`dea77806db406800132e27132ebd7951`; fiel v1.5.3, `c9f15cf`,
-Electron 45.6.1, extraída somente para leitura.
+Binários Tauri release gerados com `npm run tauri build -- --no-bundle`:
+base `e27d049` (MD5 `dea77806db406800132e27132ebd7951`) e correção
+desta fatia (SHA-256
+`6810100522e2249722f020ceb96822cb17bb9994842e9ac2b6ebd2b69bef51dc`).
+Fiel v1.5.3, `c9f15cf`, Electron 45.6.1, extraída somente para leitura.
 
 ## O que foi exercitado
 
@@ -31,9 +33,10 @@ xwininfo -id "$WID"
 
 Feche pelo × da barra, espere o processo sair normalmente e reabra.
 Meça o novo ID com `xwininfo`. Após fechar novamente, desligue a
-segunda saída e faça mais uma reabertura. Os quatro ensaios usaram
+segunda saída e faça mais uma reabertura. Todos os ensaios usaram
 `isolamento-captura.mjs`, HOME e runtime próprios, o marcador
 “Curso sintético B9” conferido no disco e no título, e nenhum dado real.
+Não edite os arquivos do perfil entre o fechamento e a reabertura.
 
 ## Medidas e capturas
 
@@ -42,22 +45,28 @@ e escuro:
 
 | App | Inicial (monitor 1) | Movida (monitor 2) | Reaberta (monitor 2 ligado) | Reaberta (monitor 2 desligado) |
 | --- | --- | --- | --- | --- |
-| Tauri | (120,100) 1100×700 | (1800,140) 1120×720 | (1620,20) 1100×700, monitor 2 | (20,20) 1100×700, monitor 1 |
+| Tauri base | (120,100) 1100×700 | (1800,140) 1120×720 | (1620,20) 1100×700, monitor 2 | (20,20) 1100×700, monitor 1 |
+| Tauri corrigido | (120,100) 1100×700 | (1800,140) 1120×720 | **(1800,140) 1120×720, monitor 2** | **(20,20) 1120×720, monitor 1** |
 | Electron 1.5.3 | (120,100) 1100×700 | (1800,140) 1120×720 | (120,100) 1100×700, monitor 1 | (120,100) 1100×700, monitor 1 |
 
-As capturas mostram as duas saídas, à esquerda e à direita, sem
-recorte ou redimensionamento (3200×1000):
+Capturas sem recorte nem redimensionamento: as duas saídas lado
+a lado (3200×1000), ou só a primária após desligar a segunda (1600×1000).
 
-| App | Claro | Escuro |
-| --- | --- | --- |
-| Tauri | [antes de fechar](capturas-prova-monitor-virtual/porte-claro-antes.png) → [reaberta](capturas-prova-monitor-virtual/porte-claro-reaberta.png) | [antes de fechar](capturas-prova-monitor-virtual/porte-escuro-antes.png) → [reaberta](capturas-prova-monitor-virtual/porte-escuro-reaberta.png) |
-| Electron | [antes de fechar](capturas-prova-monitor-virtual/fiel-claro-antes.png) → [reaberta](capturas-prova-monitor-virtual/fiel-claro-reaberta.png) | [antes de fechar](capturas-prova-monitor-virtual/fiel-escuro-antes.png) → [reaberta](capturas-prova-monitor-virtual/fiel-escuro-reaberta.png) |
+| Tema | Antes: base reaberta | Depois: corrigido reaberto | Corrigido sem monitor 2 |
+| --- | --- | --- | --- |
+| Claro | [base](capturas-prova-monitor-virtual/base-claro-reaberta.png) | [corrigido](capturas-prova-monitor-virtual/corrigido-claro-reaberta.png) | [primária](capturas-prova-monitor-virtual/corrigido-claro-desconectado.png) |
+| Escuro | [base](capturas-prova-monitor-virtual/base-escuro-reaberta.png) | [corrigido](capturas-prova-monitor-virtual/corrigido-escuro-reaberta.png) | [primária](capturas-prova-monitor-virtual/corrigido-escuro-desconectado.png) |
 
-## Diagnóstico e controle
+As [capturas da 1.5.3 na rodada inicial](https://github.com/FariaDev/Experimentos/tree/a82ae3b5ac42dd79e8a0371890cc20e6a2415694/summa-nativo/tauri/capturas-prova-monitor-virtual)
+ficam no histórico.
 
-O porte detectou as duas saídas e selecionou corretamente a segunda
-(`alvo=Some(1)`). Ao fechar, o espelho `janela-limites.json` tinha a
-geometria nova; `estado.json` ainda tinha os bounds iniciais:
+## Causa e correção
+
+Na base, o host atualizava o espelho `janela-limites.json` ao mover ou
+redimensionar. O flush chegava à UI, mas, sem save de layout pendente,
+não disparava nova gravação. Na reabertura, `colocar_janela` dava
+prioridade a `estado.json`, que ainda tinha os bounds iniciais, e
+aplicava o offset de 20 px com o tamanho antigo na segunda saída:
 
 ```text
 bounds salvos: {"x":120,"y":100,"width":1100,"height":700}
@@ -66,26 +75,29 @@ espelho salvos: {"x":1800.0,"y":140.0,"width":1120.0,"height":720.0}
 [casca-janela] colocada x=1620 y=20 w=1100 h=700 guardados=true fonte=estado
 ```
 
-`guardar_limites_atualizados` grava o espelho quando a janela se move
-ou muda de tamanho. Neste fechamento o flush chegou à UI, mas não
-houve um novo save de layout; o flush do renderer só dispara um novo
-save quando há um debounce pendente. No boot, `colocar_janela` dá
-prioridade a `estado.json`. O retângulo antigo não é visível no
-monitor escolhido, então o porte aplica o offset de 20 px com o
-tamanho antigo.
+O fechamento normal agora grava os bounds lógicos em `estado.json`
+depois do flush e antes de destruir a janela ou sair pelo menu, sem
+depender de um save da UI. A escrita atômica preserva as outras chaves
+do estado e não altera a política de colocação no boot. Logs do
+binário corrigido, iguais nos dois temas:
 
-Controle separado, não contado como aprovação: no claro, após fechar,
-copiamos só os bounds medidos do espelho para o `estado.json`
-sintético. O mesmo binário voltou exatamente para (1800,140),
-1120×720; com a saída 2 desligada, voltou para (20,20), 1120×720.
-Isso descarta a hipótese de que o WM ou o tamanho da área útil
-impediam a restauração exata. Na fiel, o `desk.json` ficou com os
-bounds iniciais; a causa da seleção do monitor na fiel não foi isolada.
+```text
+bounds salvos: {"x":1800,"y":140,"width":1120,"height":720}
+[casca-janela] colocada x=1800 y=140 w=1120 h=720 guardados=true fonte=estado
+[casca-janela] colocada x=20 y=20 w=1120 h=720 guardados=true fonte=estado
+```
 
-**Veredito:** o porte reabre na saída correta e não perde a janela
-fora da tela, mas não mantém a posição e o tamanho movidos. O aceite
-completo segue `[~]`. A fiel também não passa no mesmo cenário; não
-foi feita alteração de produção. Cabe ao Lucas decidir se corrigir
-a retenção da geometria nesta fase pode divergir da fiel. O ensaio
-não cobre Wayland, diferentes DPIs, Windows, CoreGraphics ou monitores
-físicos; não altera o resultado anterior do overlay B9#3.
+O roteiro de campo falhou na base e passou nos dois temas no binário
+corrigido, sem editar o perfil entre partidas. O teste Node de
+fechamento também falhou antes da correção e passou depois. A
+regressão Rust verifica a leitura dos bounds novos e a preservação
+do layout no disco. Para rodá-la de `summa-nativo/tauri/`:
+
+```sh
+cargo test --release --manifest-path src-tauri/Cargo.toml fechamento_atualiza_bounds_obsoletos_sem_regravar_o_layout_da_ui
+```
+
+**Veredito:** B9#2 `[x]` no Linux/X11 com dois displays virtuais.
+A retenção é uma correção deliberada de falha também observada na
+1.5.3. Não foram ensaiados Wayland, outros DPIs, monitores físicos
+ou multimonitor no Windows/macOS. Não altera o resultado do B9#3.

@@ -4229,6 +4229,14 @@ a 1100×700; a fiel reabriu no monitor 1 a 1100×700. O porte guardou
 os bounds novos no espelho, mas restaurou a partir dos antigos no
 estado. Com os bounds atuais no estado (controle explícito), a
 restauração foi exata, e sem a segunda saída voltou à primária.
-Aceite completo `[~]`, dono Lucas para decidir a correção diante
-da falha também observada na fiel. Sem mudança no app.
-[Medidas, log e fotos](../tauri/RESULTADO-SEGUNDO-MONITOR.md).
+
+Correção na mesma fatia: mesmo sem save do renderer no flush,
+o host grava os bounds atuais no estado antes de fechar. A
+regressão falhou na base e passou após a correção. No binário
+release corrigido, nos dois temas, o porte reabriu em
+(1800,140) a 1120×720 e, sem a segunda saída, em (20,20) a
+1120×720, totalmente visível na primária. B9#2 `[x]` para
+Linux/X11 virtual. A divergência da 1.5.3 é deliberada.
+Wayland, outros DPIs, monitores físicos e Windows/macOS com
+dois monitores não foram ensaiados (dono: Lucas).
+[Medidas, logs e fotos antes/depois](../tauri/RESULTADO-SEGUNDO-MONITOR.md).

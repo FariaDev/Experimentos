@@ -378,6 +378,11 @@ static SAIDA_FORCADA: std::sync::atomic::AtomicBool =
 fn casca_fechar_janela(app: tauri::AppHandle) -> Result<(), String> {
     use tauri::Manager;
     FECHANDO_APOS_FLUSH.store(true, std::sync::atomic::Ordering::SeqCst);
+    if let Some(limites) = limites_atuais_da_janela(&app) {
+        if let Err(erro) = geometria::gravar_bounds_no_estado(&dir_casca(), limites) {
+            eprintln!("[casca-janela] não gravou os bounds no fechamento: {erro}");
+        }
+    }
     if SAINDO_PELO_MENU.load(std::sync::atomic::Ordering::SeqCst) {
         eprintln!("[casca-janela] flush concluído; saindo pelo menu");
         app.exit(0);

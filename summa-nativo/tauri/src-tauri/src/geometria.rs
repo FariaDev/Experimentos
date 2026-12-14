@@ -212,6 +212,17 @@ pub fn mesclar_bounds_no_estado(texto: &str, limites: Limites) -> Result<String,
     Ok(valor.to_string())
 }
 
+pub fn gravar_bounds_no_estado(dir: &str, limites: Limites) -> Result<(), String> {
+    let caminho = std::path::Path::new(dir).join("estado.json");
+    let texto = match std::fs::read_to_string(&caminho) {
+        Ok(texto) => texto,
+        Err(erro) if erro.kind() == std::io::ErrorKind::NotFound => "{}".to_string(),
+        Err(erro) => return Err(format!("leitura de estado.json: {erro}")),
+    };
+    let texto = mesclar_bounds_no_estado(&texto, limites)?;
+    crate::config::gravar_atomico(&caminho, texto.as_bytes())
+}
+
 /// Lê os limites guardados; arquivo ausente ou torto vale "nenhum".
 pub fn ler_guardados(dir: &str) -> Option<Limites> {
     let texto = std::fs::read_to_string(format!("{dir}/janela-limites.json")).ok()?;
@@ -619,6 +630,22 @@ mod testes_geometria {
         let erro = mesclar_bounds_no_estado("[1,2,3]", lim(0.0, 0.0, 900.0, 650.0)).unwrap_err();
         assert!(erro.contains("não é objeto"), "erro nomeia o recebido: {erro}");
         assert!(mesclar_bounds_no_estado("nao-json", lim(0.0, 0.0, 900.0, 650.0)).is_err());
+    }
+
+    #[test]
+    fn fechamento_atualiza_bounds_obsoletos_sem_regravar_o_layout_da_ui() {
+        let pasta = tempfile::tempdir().unwrap();
+        let dir = pasta.path().to_str().unwrap();
+        let caminho = pasta.path().join("estado.json");
+        let movidos = lim(1800.0, 140.0, 1120.0, 720.0);
+        std::fs::write(&caminho, r#"{"theme":"dark","bounds":{"x":120,"y":100,"width":1100,"height":700}}"#).unwrap();
+
+        gravar_bounds_no_estado(dir, movidos).unwrap();
+
+        assert_eq!(ler_guardados_do_estado(dir), Some(movidos));
+        let estado: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(caminho).unwrap()).unwrap();
+        assert_eq!(estado["theme"], "dark");
     }
 
     #[test]

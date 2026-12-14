@@ -118,7 +118,7 @@ resto 58).
   monitor (interno/externo, sonda `CGDisplayIsBuiltin`) e overlay
   de barra fora do Mac implementados na B.11 fatia 4
   (`tauri/RESULTADO-B11-FATIA4.md`, DECISÃOs B.11 nº 17 e nº 19) —
-  falta a prova com 2 monitores e o GUI Win/Linux (dono:
+  falta a prova com monitores físicos e o GUI multimonitor Win/macOS (dono:
   verificação final (Lucas/máquina); o build do CI prova a
   compilação, não o GUI). Ponto novo do Duet (20:25 UTC): o tamanho
   inicial da janela difere — porte abre no tamanho estático da
@@ -137,10 +137,12 @@ resto 58).
   restaura visíveis como estão, senão clamp com offset 20,20 na
   arquitetura de `placeWindow`, e persiste os bounds atuais a cada
   gravação do estado (o `deskPayload` fiel); pares recapturados com
-  1100×700 lógicos dos dois lados (fonte `estado`). A prova com
-  duas saídas virtuais no Linux/X11 manteve a janela na saída
-  correta, mas não restaurou os bounds movidos. Segue `[~]`:
-  [medidas e fotos](../tauri/RESULTADO-SEGUNDO-MONITOR.md).
+  1100×700 lógicos dos dois lados (fonte `estado`). Após corrigir
+  a gravação dos bounds ao fechar, a
+  [prova com duas saídas virtuais no Linux/X11](../tauri/RESULTADO-SEGUNDO-MONITOR.md)
+  confirmou a restauração exata e o retorno visível à primária ao
+  desligar a segunda saída. É uma correção deliberada de falha
+  também presente na 1.5.3; o item geral continua `[~]`.
   **Modo mini (B.11 R6, 2026-12-12):** `casca_mini_modo` porta o host
   fiel (360×480 no canto, mínimo 300×360, pino persistido, restauração
   fotografada — `tauri/RESULTADO-B11-R6.md`). Par fiel×porte capturado
@@ -1195,8 +1197,9 @@ B.6 — config/i18n (diferenças nomeadas no `RESULTADO-B6.md`):
    aberto); na B.11 fatia 4 entraram a decisão fina de monitor
    (sonda `CGDisplayIsBuiltin`, DECISÃO B.11 nº 17) e o overlay de
    barra fora do Mac (sem decorações + legenda do shim, DECISÃO
-   B.11 nº 19) — falta a prova com 2 monitores e o GUI/build
-   Win/Linux do CI (o título já fechou na B.6).
+   B.11 nº 19). Restauração comprovada com duas saídas virtuais
+   no Linux/X11 (B9#2); faltam outros ambientes de multimonitor
+   (o título já fechou na B.6).
 4. Gravar chave pela tela de provedores → parte **chat/produção**
    (login do serve real do adapter; cofre em si fechou na B.6).
 5. Arrasto de PDF sem caminho de `File` → mesmo item da B.2 nº 3,
@@ -1574,13 +1577,14 @@ são trabalho da B.11:
   orquestradora — fatia futura corrige a sonda `prova` e
   recaptura só o porte; detalhe em
   `tauri/RESULTADO-B11-F2-PROVA-TAMANHO.md`.
-- B9#2 multimonitor interno/externo fino — **[~]**:
-  a [prova virtual Linux/X11](../tauri/RESULTADO-SEGUNDO-MONITOR.md)
-  confirmou o fallback pelo não-primário e o resgate na primária
-  sem a segunda saída. No fechar/reabrir, não manteve posição nem
-  tamanho; a v1.5.3 também não passou. Dono: **Lucas**, decisão
-  de paridade sobre a retenção dos bounds e prova com monitores
-  físicos. `CGDisplayIsBuiltin` (DECISÃO B.11 nº 17) segue provado
+- B9#2 multimonitor interno/externo fino — **[x] no Linux/X11 virtual**:
+  a [prova nos dois temas](../tauri/RESULTADO-SEGUNDO-MONITOR.md)
+  confirmou a restauração exata na segunda saída e o retorno
+  visível à primária quando a segunda foi desligada. A 1.5.3 falha
+  no mesmo cenário; a divergência é uma correção deliberada.
+  Monitores físicos, outros DPIs, Wayland e multimonitor no
+  Windows/macOS continuam sem prova (dono: **Lucas**).
+  `CGDisplayIsBuiltin` (DECISÃO B.11 nº 17) segue provado
   apenas em um monitor macOS e pela matriz Rust.
 - B9#3 overlay de barra Win/Linux — **[x]**: sem decorações +
   legenda do shim (DECISÃO B.11 nº 19). Prova em Windows Server 2022
