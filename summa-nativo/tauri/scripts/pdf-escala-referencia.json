@@ -61,5 +61,7 @@
     }
   },
   "larguraPalavraReferenciaPt": 30.79,
-  "notaLargura": "larguraUtilPt segue medida e reportada, mas a conferência horizontal usa a largura direta da palavra de referência (Óptica, 60 ocorrências): fimX de linha ragged varia com a quebra de palavras e não mede a caixa de conteúdo."
+  "notaLargura": "larguraUtilPt segue medida e reportada, mas a conferência horizontal usa a largura direta da palavra de referência (Óptica, 60 ocorrências): fimX de linha ragged varia com a quebra de palavras e não mede a caixa de conteúdo.",
+  "toleranciaPitchRelativa": 0.03,
+  "notaPitch": "Pitch interno tolera 3%: na fiel ele varia por classe (17,25/17,06/17,08 pt, conforme os glifos da primeira linha) e o porte macOS pré-existente já desvia -2,1% na classe de 2 linhas (16,88). Passo (soma de pitch+margens) segue a 2%."
 }

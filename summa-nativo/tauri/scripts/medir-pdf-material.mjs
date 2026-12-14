@@ -237,7 +237,7 @@ export function conferirContraReferencia(medicao, referencia) {
     violacoes.push(`marcadores duplicados: ${duplicadosMedidos.join(',')} (aceitos: ${duplicadosAceitos.join(',')})`);
   }
   compararTolRelativa(violacoes, 'passo', medicao.passosPorLinhasPt, referencia.passosPorLinhasPt, referencia.toleranciaPassoRelativa);
-  compararTolRelativa(violacoes, 'pitch interno', medicao.pitchInternoPorLinhasPt, referencia.pitchInternoPorLinhasPt, referencia.toleranciaPassoRelativa);
+  compararTolRelativa(violacoes, 'pitch interno', medicao.pitchInternoPorLinhasPt, referencia.pitchInternoPorLinhasPt, referencia.toleranciaPitchRelativa ?? referencia.toleranciaPassoRelativa);
   compararTolAbsoluta(violacoes, 'inicio X', medicao.inicioXMedianoPt, referencia.inicioXMedianoPt, referencia.toleranciaInicioXPt);
   if (referencia.larguraPalavraReferenciaPt !== undefined) {
     compararTolRelativa(violacoes, 'palavra de referencia', {ref: medicao.larguraPalavraReferenciaPt},

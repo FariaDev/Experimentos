@@ -90,3 +90,19 @@
   "Óptica" (medida, reportada; `larguraUtilPt` segue no JSON).
   Rodada R4: fator de fonte 0,975 (10,725 pt) sozinho e combinado
   com hintslight, e 0,985 com hintslight.
+- 2026-12-14 — Rodada R4 (`49422368236`): fonte 10,725 pt (fator
+  0,975) sozinha e com hintslight mexeu nos glifos ("Óptica"
+  32,73/32,06 pt) mas o pitch ficou 17,62 pt e a quebra 15/31/48 —
+  enquanto 10,65 pt (R3) deu pitch 16,82 e quebra certa. Leitura:
+  o pitch impresso anda em degrau — produto fonte×entrelinha de
+  17,05 pt (22,73 px) e de 16,62 pt (22,16 px) imprimem 17,62 pt;
+  16,5 pt (22,0 px) imprime 16,82 pt — consistente com teto
+  (ceil) da altura de linha em pixel inteiro no layout de
+  impressão do WebKitGTK (23 px → 17,25 pt + ~0,37 pt de topo de
+  glifo; 22 px → 16,5 + ~0,32). Conferido recomputando o pitch
+  direto dos PDFs, fora do medidor. Rodada R5: fator derivado da
+  razão medida 17,05/17,62 = 0,9676 → fonte 10,64 pt (produto
+  16,49 pt = 21,99 px, abaixo do degrau), sozinho e com
+  hintslight, mais repetição de 10,65 pt. Tolerância do pitch
+  interno separada em 3% (a fiel varia 1,1% entre classes; o porte
+  macOS pré-existente já desvia −2,1% na classe de 2 linhas).

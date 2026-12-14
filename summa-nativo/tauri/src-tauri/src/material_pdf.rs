@@ -1259,6 +1259,7 @@ mod nativo_impresso {
                 Ok("css-fonte1065") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-size:10.65pt}}';document.head.appendChild(st);",
                 Ok("f975" | "f975-hintslight") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-size:10.725pt}}';document.head.appendChild(st);",
                 Ok("f985-hintslight") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-size:10.835pt}}';document.head.appendChild(st);",
+                Ok("fonte1064" | "fonte1064-hintslight") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-size:10.64pt}}';document.head.appendChild(st);",
                 _ => "",
             };
             format!("document.documentElement.dataset.margensNoFluxo = '';{prefixo}{script}")
@@ -1419,7 +1420,7 @@ mod nativo_impresso {
         /* TEMPORÁRIO (fatia pdf-escala, remover no commit final):
            variantes de experimento via SUMMA_PDF_ESCALA_VARIANTE. */
         match std::env::var("SUMMA_PDF_ESCALA_VARIANTE").as_deref() {
-            Ok(variante @ ("hintnone" | "hintslight" | "dpi96" | "f975-hintslight" | "f985-hintslight")) => {
+            Ok(variante @ ("hintnone" | "hintslight" | "dpi96" | "f975-hintslight" | "f985-hintslight" | "fonte1064-hintslight")) => {
                 use gtk::glib::object::ObjectExt;
                 if let Some(config) = gtk::Settings::default() {
                     match variante {
@@ -1427,7 +1428,7 @@ mod nativo_impresso {
                             config.set_property("gtk-xft-hintstyle", "hintnone");
                             config.set_property("gtk-xft-hinting", false);
                         }
-                        "hintslight" | "f975-hintslight" | "f985-hintslight" => config.set_property("gtk-xft-hintstyle", "hintslight"),
+                        "hintslight" | "f975-hintslight" | "f985-hintslight" | "fonte1064-hintslight" => config.set_property("gtk-xft-hintstyle", "hintslight"),
                         _ => config.set_property("gtk-xft-dpi", 96 * 1024),
                     }
                 }
