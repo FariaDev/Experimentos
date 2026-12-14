@@ -433,12 +433,41 @@ function criarMetodosLivros(deps) {
     return {pdf: bytes, indice: livro.indice, leitura};
   }
 
-  async function livrosSalvarLeitura(id, leitura) {
+  /* A fiel grava de forma síncrona; aqui ler e gravar têm esperas no meio e
+     o leitor não aguarda o salvamento anterior. A fila por livro evita que
+     dois salvamentos partam do mesmo ponto e apaguem o mais avançado. */
+  /** @type {Map<string, Promise<unknown>>} */
+  const filaDeLeitura = new Map();
+  /** @param {string} id @param {any} leitura @returns {Promise<any>} */
+  function livrosSalvarLeitura(id, leitura) {
+    const salvamento = (filaDeLeitura.get(id) ?? Promise.resolve())
+      .catch(() => {})
+      .then(() => salvarLeituraDoLivro(id, leitura));
+    filaDeLeitura.set(id, salvamento);
+    return salvamento;
+  }
+
+  /* Porta de `salvar` (leitura-host.cjs da 1.5.3): o ponto máximo é o maior
+     entre o gravado e o exibido (`pontoDoChip`+`avancar` do núcleo gerado);
+     o leitor manda só {pagina, passo, ...}, nunca `leuAte` — gravar a
+     leitura recebida direto fazia voltar de 8/3 para 1/0 ao salvar na página 5. */
+  async function salvarLeituraDoLivro(id, leitura) {
     const livro = await prepararLivro(id);
-    const item = normalizarLeitura(leitura, livro.total, livro.passos);
-    const dados = {...item, revisao: livro.base.leituraBase?.revisao};
-    await gravarJsonLivro(id, 'leitura.json', dados);
-    return {ok: true, item};
+    const anterior = normalizarLeitura(await lerLeituraDoLivro(livro), livro.total, livro.passos);
+    const novo = normalizarLeitura(leitura, livro.total, livro.passos);
+    const exibido = livrosCore.pontoDoChip({
+      pagina: novo.pagina,
+      passo: numeroClamp(leitura?.passo, 0, livro.passos.get(novo.pagina) || 0),
+    });
+    const leuAte = exibido.passo ? livrosCore.avancar(anterior.leuAte, exibido) : anterior.leuAte;
+    const item = {
+      pagina: novo.pagina,
+      leuAte: {pagina: leuAte.pagina, passo: leuAte.passo},
+      inverter: novo.inverter, largura: novo.largura, zoom: novo.zoom,
+      texto: novo.texto, ativa: novo.ativa,
+    };
+    await gravarJsonLivro(id, 'leitura.json', {...item, revisao: livro.base.leituraBase?.revisao});
+    return item;
   }
 
   function operacaoValida(op, pagina) {
@@ -666,7 +695,10 @@ function criarMetodosLivros(deps) {
           atualizacao = {status: 'notebookFull'};
         }
       }
-      await gravarJsonLivro(id, arquivo, {...todos, [exercicioId]: estado});
+      /* Relê na gravação, como a fiel (`readJson(file)` no atomicWrite):
+         outro exercício concluído durante o tutor não é apagado do arquivo. */
+      const atuais = (await lerJsonLivro(id, arquivo, {})) || {};
+      await gravarJsonLivro(id, arquivo, {...atuais, [exercicioId]: estado});
       return retornar(atualizacao.status, atualizacao.review ? {review: atualizacao.review} : {});
     } finally {
       exerciciosPendentes.delete(chave);
