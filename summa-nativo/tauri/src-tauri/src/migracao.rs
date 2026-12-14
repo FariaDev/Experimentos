@@ -53,7 +53,7 @@ fn copiar_se_ausente(
         resultado.ignorados.push(rotulo.to_string());
         return;
     };
-    match crate::config::gravar_atomico(destino, &bytes) {
+    match crate::config::gravar_atomico_privado(destino, &bytes) {
         Ok(()) => resultado.copiados.push(rotulo.to_string()),
         Err(_) => resultado.ignorados.push(rotulo.to_string()),
     }
