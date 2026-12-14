@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5isHQloYTjZzhhD91VnADDqqKVk2vUiuKqHXBI/4jNw=' 'wasm-unsafe-eval' 'sha256-5isHQloYTjZzhhD91VnADDqqKVk2vUiuKqHXBI/4jNw=' 'sha256-5isHQloYTjZzhhD91VnADDqqKVk2vUiuKqHXBI/4jNw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-beP8cDBIlCCB6kAsudXCon6Ti8Bo8RLJiOzk0PET+q4=' 'wasm-unsafe-eval' 'sha256-beP8cDBIlCCB6kAsudXCon6Ti8Bo8RLJiOzk0PET+q4=' 'sha256-beP8cDBIlCCB6kAsudXCon6Ti8Bo8RLJiOzk0PET+q4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -4971,6 +4971,7 @@ function criarMetodosAtalhos(deps) {
  *   fatosTutor: () => {ligado: boolean, binario: string},
  *   capturarAtiva: () => boolean,
  *   ambitusLigado?: () => boolean,
+ *   plataforma?: () => string,
  *   dirCasca: () => string,
  *   restaurarEstudoXopp?: (estudo: any) => Promise<any>,
  *   aoEscolherXopp?: (caminho: string) => Promise<unknown>,
@@ -4983,6 +4984,28 @@ function criarMetodosAtalhos(deps) {
    vale como "pt-BR"/"en" exatos; sem salvo, o locale do sistema decide —
    português (pt/PT/Pt/pT) vira pt-BR, qualquer outro locale (inclusive o
    vazio) vira en. A ordem é salvo > sistema, como no `resolveUi` fiel. */
+
+/**
+ * Resolve a plataforma no formato `process.platform` do Electron/Node
+ * (`darwin`, `win32`, `linux`), priorizando `casca_config().platform` do Rust
+ * com fallback para `navigator.platform` quando ausente.
+ * @param {unknown} doRust
+ * @param {unknown} [doNavigator]
+ * @returns {string}
+ */
+function resolverPlataforma(doRust, doNavigator = '') {
+  const rust = typeof doRust === 'string' ? doRust.trim() : '';
+  if (rust) {
+    if (rust === 'macos') return 'darwin';
+    if (rust === 'windows') return 'win32';
+    return rust;
+  }
+  const nav = typeof doNavigator === 'string' ? doNavigator : '';
+  if (/win/i.test(nav)) return 'win32';
+  if (/linux/i.test(nav)) return 'linux';
+  if (/mac/i.test(nav)) return 'darwin';
+  return 'darwin';
+}
 
 /** @param {unknown} valor @returns {'' | 'pt-BR' | 'en'} o `storedUi` fiel */
 function idiomaSalvoNormalizado(valor) {
@@ -5672,6 +5695,7 @@ function criarMetodosConfig(deps) {
     }
     const fatos = deps.fatosTutor();
     const language = idiomaResolvido(estado);
+    const plataforma = typeof deps.plataforma === 'function' ? deps.plataforma() : 'darwin';
     const dados = {
       needsSetup: precisaDeSetupConfig(cfg, vaultExiste),
       courseId: ehLivre ? ID_LIVRE_METODOS : (cursoAtivo?.id || ''),
@@ -5691,7 +5715,7 @@ function criarMetodosConfig(deps) {
         piPath: cfg.piPath, claudePath: cfg.claudePath,
         xournalPath: cfg.xournalPath, opencodePath: cfg.opencodePath,
         courses: cfg.courses, hiddenCourses: cfg.hiddenCourses,
-        desk: cfg.desk, platform: 'darwin',
+        desk: cfg.desk, platform: plataforma,
       },
       engine: 'opencode',
       detectedOpenCode: fatos.ligado ? fatos.binario : (cfg.opencodePath || ''),
@@ -5700,7 +5724,7 @@ function criarMetodosConfig(deps) {
       pdfDraft: null, pdfModel: null, messages: [], cards: [], pending: null, resume: null, review: [],
       captureAvailable: deps.capturarAtiva() || deps.ambitusLigado?.() === true,
       windowCaptureAvailable: deps.capturarAtiva(), ambitusLinked: deps.ambitusLigado?.() === true,
-      platform: 'darwin',
+      platform: plataforma,
       language,
       deskVersion: '1.5.3 (casca B.1)', releaseVersion: '1.5.3', usesSystemNode: false, /* D29/#148: bundle sem Node do sistema */
     };
@@ -6412,26 +6436,27 @@ function criarMetodosProvedores(deps) {
     /* ---- provedores e login (o `createOpenCodeProvidersHost` fiel) ---- */
     opencodeProviders: async () => {
       const binario = await binarioAnunciado();
+      const platform = typeof deps.plataforma === 'function' ? deps.plataforma() : 'darwin';
       if (!binario) {
         registrarReal('opencodeProviders', 'missing: nenhum opencode achado');
-        return {state: 'missing', binary: '', platform: 'darwin'};
+        return {state: 'missing', binary: '', platform};
       }
       if (!tutorLigado()) {
         /* DECISÃO operacional B.6: com binário real e sem serve subido pela
            casca, a lista honesta é unreachable (o host fiel subiria o
            servidor; quem sobe é a etapa do tutor/servidor). */
         registrarChamada('opencodeProviders', `unreachable: binário ${binario} sem serve da casca`);
-        return {state: 'unreachable', binary: binario, platform: 'darwin'};
+        return {state: 'unreachable', binary: binario, platform};
       }
       registrarReal('opencodeProviders', 'GET /api/integration do serve');
       try {
         const resposta = await tutorHttp('GET', '/api/integration');
         if (resposta.status !== 200) {
-          return {state: falhaPorStatusProvedores(resposta.status) === 'notFound' ? 'old' : falhaPorStatusProvedores(resposta.status), binary: binario, platform: 'darwin'};
+          return {state: falhaPorStatusProvedores(resposta.status) === 'notFound' ? 'old' : falhaPorStatusProvedores(resposta.status), binary: binario, platform};
         }
-        return {state: 'ready', ...providerView(resposta.payload), binary: binario, platform: 'darwin'};
+        return {state: 'ready', ...providerView(resposta.payload), binary: binario, platform};
       } catch {
-        return {state: 'unreachable', binary: binario, platform: 'darwin'};
+        return {state: 'unreachable', binary: binario, platform};
       }
     },
     opencodeProviderLoginStart: async (/** @type {any} */ pedido) => {
@@ -18340,12 +18365,13 @@ function criarMetodosTutor(deps) {
       if (!tutorLigado()) return stubNomeado('opencodeProviders')();
       registrarReal('opencodeProviders', 'GET /api/integration do fake');
       const binario = deps.tutorBinario();
+      const platform = typeof deps.plataforma === 'function' ? deps.plataforma() : 'darwin';
       try {
         const resposta = await tutorHttp('GET', '/api/integration');
         if (resposta.status !== 200) throw Error(`HTTP ${resposta.status}`);
-        return {state: 'ready', ...providerView(resposta.payload), binary: binario, platform: 'darwin'};
+        return {state: 'ready', ...providerView(resposta.payload), binary: binario, platform};
       } catch {
-        return {state: 'unreachable', providers: [], others: [], binary: binario, platform: 'darwin'};
+        return {state: 'unreachable', providers: [], others: [], binary: binario, platform};
       }
     },
     tutorWarm: async () => {
@@ -20632,8 +20658,13 @@ function garantirPdfLeitor(caminho) {
 /* Config da casca lida uma vez (B.2/B.3): pasta isolada, estado salvo, PDF
    de partida, o `medir` do contrato e o tutor fake. `init`/`getConfig` e as
    chamadas reais leem deste cache; sem config (teste Node), trate como vazia. */
-/** @type {{dir: string, estadoJson: string | null, pdf: string | null, medir: boolean, tutorFake?: boolean, tutorBinario?: string, ggbPack?: boolean, ggbComando?: string | null, capturarDisponivel?: boolean, livre?: boolean} | null} */
+/** @type {{dir: string, estadoJson: string | null, platform?: string, pdf: string | null, medir: boolean, tutorFake?: boolean, tutorBinario?: string, ggbPack?: boolean, ggbComando?: string | null, capturarDisponivel?: boolean, livre?: boolean} | null} */
 let configCasca = null;
+
+/** Plataforma real do SO no formato Node/Electron (`darwin`, `win32`, `linux`). */
+function plataformaAtual() {
+  return resolverPlataforma(configCasca?.platform, globalThis.navigator?.platform || '');
+}
 /** @type {Promise<any> | null} */
 let promessaConfigCasca = null;
 
@@ -21003,7 +21034,7 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
       endDay: true, studyContext: true,
       panels: [{label: 'Enunciado'}, {label: 'Formulário & apoio', toggle: 'Formulário'}],
     },
-    platform: 'darwin',
+    platform: plataformaAtual(),
   };
   const estado = estadoSalvo ?? estadoSintetico();
   /* B.11 fatia 13 (ESTADO-CRU): o layout sai normalizado como no
@@ -21045,7 +21076,7 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
     /* O payload `language` fiel também no ramo legado do boot: a UI de
        boot e o tutor GUARDADO do estado (`follow` incluso), com
        `chosen` quando há uma UI salva (language-host.cjs:43,49). */
-    platform: 'darwin', language: {ui: idioma, tutor: normalizarIdiomaTutor(estado.tutorLanguage), chosen: idiomaSalvoNormalizado(estado.uiLanguage) !== ''},
+    platform: plataformaAtual(), language: {ui: idioma, tutor: normalizarIdiomaTutor(estado.tutorLanguage), chosen: idiomaSalvoNormalizado(estado.uiLanguage) !== ''},
     deskVersion: '1.5.3 (casca B.1)', releaseVersion: '1.5.3', usesSystemNode: false, /* D29/#148: bundle sem Node do sistema */
   };
   /* B.11 fatia 19: com a aba Livre ativa, o initialData vira o do host
@@ -22270,6 +22301,7 @@ const metodosConfig = criarMetodosConfig({
   fatosTutor: () => fatosDoTutor(),
   capturarAtiva: () => configCasca?.capturarDisponivel === true,
   ambitusLigado: () => ponteAmbitus.linked(),
+  plataforma: plataformaAtual,
   aoSalvarConfig: () => { void sincronizarMenuNativo(); void reaplicarGlobalConferir(); },
   // B.11 (B9#3): o overlay aceito pinta os botões da barra própria.
   aplicarOverlayBarra: (/** @type {any} */ overlay) => aplicarOverlayCaption(overlay),
@@ -22367,6 +22399,7 @@ const metodosProvedoresB6 = criarMetodosProvedores({
   invoke, registrarReal, registrarChamada,
   tutorLigado, tutorHttp,
   tutorBinario: () => String(configCasca?.tutorBinario || ''),
+  plataforma: plataformaAtual,
   lerEstado: () => estadoEmMemoria,
   aplicarEstado: aplicarPatchEstado,
   /* O mesmo religamento real do idioma (tutor-relink.cjs fiel): a
@@ -23809,7 +23842,7 @@ const componentesAtualizador = criarComponentesAtualizador({
         if (typeof localStorage !== 'undefined') localStorage.setItem(CHAVE_CACHE_COMPONENTES, JSON.stringify(cacheComponentesEmMemoria));
       } catch { /* sem persistência: o cache da sessão segue valendo */ }
     },
-    systemNode: false, platform: 'darwin',
+    systemNode: false, platform: plataformaAtual(),
   }),
 });
 
@@ -23984,7 +24017,7 @@ const deskReal = {
       config: dados.config, visibleCourses: dados.courses,
       captureAvailable: configCasca?.capturarDisponivel === true || ponteAmbitus.linked(),
       windowCaptureAvailable: configCasca?.capturarDisponivel === true,
-      ambitusLinked: ponteAmbitus.linked(), platform: 'darwin',
+      ambitusLinked: ponteAmbitus.linked(), platform: plataformaAtual(),
       needsSetup: false, deskVersion: dados.deskVersion, usesSystemNode: false, /* D29/#148: bundle sem Node do sistema */
       engine: 'opencode', detectedOpenCode: '', session: '', sessions: [],
     };
@@ -24235,6 +24268,7 @@ const deskReal = {
       return typeof cartao?.cardList === 'function' ? cartao.cardList(descritor) : [];
     },
     tutorBinario: () => String(configCasca?.tutorBinario || ''),
+    plataforma: plataformaAtual,
     dirCasca: () => configCasca?.dir || '',
     /* B.11 fatia 5: os fatos de passividade que fecham o prompt principal. */
     fatosPassividade: (redo) => passividadeLateral.fatosPassividade(redo),
@@ -24306,7 +24340,7 @@ const deskReal = {
      já são reais na mainline e delegam abaixo/fora deste bloco. */
   openXournal: async () => {
     const configurado = await xournalPathExecutor12();
-    const ehMac = /mac/i.test(globalThis.navigator?.platform || '');
+    const ehMac = plataformaAtual() === 'darwin';
     const alvo = configurado || (ehMac ? '/Applications/Xournal++.app' : '');
     if (!alvo) throw new Error('Indique o caminho do Xournal++ em Configurações.');
     try {
