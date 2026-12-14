@@ -35,6 +35,7 @@ mod mesa;
 mod midia;
 mod midia_registro;
 mod notificacao;
+mod processo;
 mod promocao;
 mod promocao_diario;
 mod pending;
