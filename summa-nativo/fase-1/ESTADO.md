@@ -4656,3 +4656,31 @@ Em andamento: livros (`t3/fix-livros-progresso` 3313394, CI 49400081495) e guard
   [Contagem](../tauri/capturas-prova-b11d2d3/item6-linux/contagem.log) ·
   [Comparativo visual dos fins das folhas 2 e 3 (fiel à esquerda, porte à direita)](../tauri/capturas-prova-b11d2d3/item6-linux/comparacao-quebras.png) ·
   [Capturas das quatro folhas de cada PDF](../tauri/capturas-prova-b11d2d3/item6-linux/).
+
+## Correção das quebras do PDF Livre no Linux — §7.5
+
+- Mesma matéria sintética e VM da reprova. Em ambos os motores o
+  parágrafo tem `11pt/1.55`, margem vertical de ~8,07 px e
+  `orphans/widows: 3` antes de imprimir; a STIX Two Text
+  embutida carrega nos dois (CDP confirma seu uso na fiel;
+  `pdffonts` lista subconjuntos Type 3 sem nome nos dois PDFs).
+  Com `pdftotext -bbox-layout`, o passo vertical de parágrafos
+  de duas linhas sai ~40,1 pt na fiel e 41,65 pt no WebKitGTK:
+  a diferença se acumula até não caber mais um parágrafo.
+  A regra de órfãs/viúvas em `a7f0336` não mudou a saída;
+  reduzir a escala GTK também mudou o recuo e duplicou
+  conteúdo na quebra, então foi descartado.
+- `6bfa369` reduz apenas a entrelinha herdada do PDF Livre
+  para `1.48` em `@media print`, sob o atributo que o
+  Rust só define no Linux. Sem alterar fontes, margens A4,
+  regras de quebra ou a entrelinha própria dos modelos nomeados.
+  O passo impresso passa a 40,05 pt e as duas exportações no
+  Linux fecham em **15/32/49/60** (15, 17, 17, 11).
+  macOS e Windows não recebem o seletor; as contagens de
+  parágrafos nesses sistemas não foram medidas nesta prova.
+- `npm run tauri build -- --debug --no-bundle`, sonda real
+  `d2d3` isolada sob Xvfb, `pdftotext -layout` e
+  `pdftoppm -r 96 -png`.
+  [Contagem](../tauri/capturas-prova-b11d2d3/item6-linux/corrigido/contagem.log) ·
+  [Comparativo dos fins das folhas 2 e 3 (fiel à esquerda)](../tauri/capturas-prova-b11d2d3/item6-linux/corrigido/comparacao-quebras.png) ·
+  [Capturas das quatro folhas de ambos os lados](../tauri/capturas-prova-b11d2d3/item6-linux/corrigido/).
