@@ -237,6 +237,7 @@ export function criarMetodosConfig(deps) {
     }
     const fatos = deps.fatosTutor();
     const language = idiomaResolvido(estado);
+    const plataforma = typeof deps.plataforma === 'function' ? deps.plataforma() : 'darwin';
     const dados = {
       needsSetup: precisaDeSetupConfig(cfg, vaultExiste),
       courseId: ehLivre ? ID_LIVRE_METODOS : (cursoAtivo?.id || ''),
@@ -256,7 +257,7 @@ export function criarMetodosConfig(deps) {
         piPath: cfg.piPath, claudePath: cfg.claudePath,
         xournalPath: cfg.xournalPath, opencodePath: cfg.opencodePath,
         courses: cfg.courses, hiddenCourses: cfg.hiddenCourses,
-        desk: cfg.desk, platform: 'darwin',
+        desk: cfg.desk, platform: plataforma,
       },
       engine: 'opencode',
       detectedOpenCode: fatos.ligado ? fatos.binario : (cfg.opencodePath || ''),
@@ -265,7 +266,7 @@ export function criarMetodosConfig(deps) {
       pdfDraft: null, pdfModel: null, messages: [], cards: [], pending: null, resume: null, review: [],
       captureAvailable: deps.capturarAtiva() || deps.ambitusLigado?.() === true,
       windowCaptureAvailable: deps.capturarAtiva(), ambitusLinked: deps.ambitusLigado?.() === true,
-      platform: 'darwin',
+      platform: plataforma,
       language,
       deskVersion: '1.5.3 (casca B.1)', releaseVersion: '1.5.3', usesSystemNode: false, /* D29/#148: bundle sem Node do sistema */
     };

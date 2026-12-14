@@ -26,7 +26,7 @@ import {criarMetodosGgbQuadro} from './ggb-quadro.mjs';
 import {appDoRotuloConferir, assinarMenuCheckConferir, criarMetodosConferir} from './conferir-shim.mjs';
 import {criarMetodosAtalhos, intencaoZoomJanela} from './atalhos-shim.mjs';
 import {criarMetodosConfig} from './config-metodos.mjs';
-import {idiomaDoLocaleSistema, idiomaSalvoNormalizado, normalizarIdiomaTutor} from './config-shim.mjs';
+import {idiomaDoLocaleSistema, idiomaSalvoNormalizado, normalizarIdiomaTutor, resolverPlataforma} from './config-shim.mjs';
 import {criarMetodosProvedores} from './provedores-shim.mjs';
 import {criarMetodosLivros} from './livros-shim.mjs';
 import {criarMetodosEstudo} from './estudo-shim.mjs';
@@ -169,8 +169,13 @@ function garantirPdfLeitor(caminho) {
 /* Config da casca lida uma vez (B.2/B.3): pasta isolada, estado salvo, PDF
    de partida, o `medir` do contrato e o tutor fake. `init`/`getConfig` e as
    chamadas reais leem deste cache; sem config (teste Node), trate como vazia. */
-/** @type {{dir: string, estadoJson: string | null, pdf: string | null, medir: boolean, tutorFake?: boolean, tutorBinario?: string, ggbPack?: boolean, ggbComando?: string | null, capturarDisponivel?: boolean, livre?: boolean} | null} */
+/** @type {{dir: string, estadoJson: string | null, platform?: string, pdf: string | null, medir: boolean, tutorFake?: boolean, tutorBinario?: string, ggbPack?: boolean, ggbComando?: string | null, capturarDisponivel?: boolean, livre?: boolean} | null} */
 let configCasca = null;
+
+/** Plataforma real do SO no formato Node/Electron (`darwin`, `win32`, `linux`). */
+function plataformaAtual() {
+  return resolverPlataforma(configCasca?.platform, globalThis.navigator?.platform || '');
+}
 /** @type {Promise<any> | null} */
 let promessaConfigCasca = null;
 
@@ -540,7 +545,7 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
       endDay: true, studyContext: true,
       panels: [{label: 'Enunciado'}, {label: 'Formulário & apoio', toggle: 'Formulário'}],
     },
-    platform: 'darwin',
+    platform: plataformaAtual(),
   };
   const estado = estadoSalvo ?? estadoSintetico();
   /* B.11 fatia 13 (ESTADO-CRU): o layout sai normalizado como no
@@ -582,7 +587,7 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
     /* O payload `language` fiel também no ramo legado do boot: a UI de
        boot e o tutor GUARDADO do estado (`follow` incluso), com
        `chosen` quando há uma UI salva (language-host.cjs:43,49). */
-    platform: 'darwin', language: {ui: idioma, tutor: normalizarIdiomaTutor(estado.tutorLanguage), chosen: idiomaSalvoNormalizado(estado.uiLanguage) !== ''},
+    platform: plataformaAtual(), language: {ui: idioma, tutor: normalizarIdiomaTutor(estado.tutorLanguage), chosen: idiomaSalvoNormalizado(estado.uiLanguage) !== ''},
     deskVersion: '1.5.3 (casca B.1)', releaseVersion: '1.5.3', usesSystemNode: false, /* D29/#148: bundle sem Node do sistema */
   };
   /* B.11 fatia 19: com a aba Livre ativa, o initialData vira o do host
@@ -1807,6 +1812,7 @@ const metodosConfig = criarMetodosConfig({
   fatosTutor: () => fatosDoTutor(),
   capturarAtiva: () => configCasca?.capturarDisponivel === true,
   ambitusLigado: () => ponteAmbitus.linked(),
+  plataforma: plataformaAtual,
   aoSalvarConfig: () => { void sincronizarMenuNativo(); void reaplicarGlobalConferir(); },
   // B.11 (B9#3): o overlay aceito pinta os botões da barra própria.
   aplicarOverlayBarra: (/** @type {any} */ overlay) => aplicarOverlayCaption(overlay),
@@ -1904,6 +1910,7 @@ const metodosProvedoresB6 = criarMetodosProvedores({
   invoke, registrarReal, registrarChamada,
   tutorLigado, tutorHttp,
   tutorBinario: () => String(configCasca?.tutorBinario || ''),
+  plataforma: plataformaAtual,
   lerEstado: () => estadoEmMemoria,
   aplicarEstado: aplicarPatchEstado,
   /* O mesmo religamento real do idioma (tutor-relink.cjs fiel): a
@@ -3346,7 +3353,7 @@ const componentesAtualizador = criarComponentesAtualizador({
         if (typeof localStorage !== 'undefined') localStorage.setItem(CHAVE_CACHE_COMPONENTES, JSON.stringify(cacheComponentesEmMemoria));
       } catch { /* sem persistência: o cache da sessão segue valendo */ }
     },
-    systemNode: false, platform: 'darwin',
+    systemNode: false, platform: plataformaAtual(),
   }),
 });
 
@@ -3523,7 +3530,7 @@ const deskReal = {
       config: dados.config, visibleCourses: dados.courses,
       captureAvailable: configCasca?.capturarDisponivel === true || ponteAmbitus.linked(),
       windowCaptureAvailable: configCasca?.capturarDisponivel === true,
-      ambitusLinked: ponteAmbitus.linked(), platform: 'darwin',
+      ambitusLinked: ponteAmbitus.linked(), platform: plataformaAtual(),
       needsSetup: false, deskVersion: dados.deskVersion, usesSystemNode: false, /* D29/#148: bundle sem Node do sistema */
       engine: 'opencode', detectedOpenCode: '', session: '', sessions: [],
     };
@@ -3774,6 +3781,7 @@ const deskReal = {
       return typeof cartao?.cardList === 'function' ? cartao.cardList(descritor) : [];
     },
     tutorBinario: () => String(configCasca?.tutorBinario || ''),
+    plataforma: plataformaAtual,
     dirCasca: () => configCasca?.dir || '',
     /* B.11 fatia 5: os fatos de passividade que fecham o prompt principal. */
     fatosPassividade: (redo) => passividadeLateral.fatosPassividade(redo),
@@ -3845,7 +3853,7 @@ const deskReal = {
      já são reais na mainline e delegam abaixo/fora deste bloco. */
   openXournal: async () => {
     const configurado = await xournalPathExecutor12();
-    const ehMac = /mac/i.test(globalThis.navigator?.platform || '');
+    const ehMac = plataformaAtual() === 'darwin';
     const alvo = configurado || (ehMac ? '/Applications/Xournal++.app' : '');
     if (!alvo) throw new Error('Indique o caminho do Xournal++ em Configurações.');
     try {

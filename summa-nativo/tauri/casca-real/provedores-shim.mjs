@@ -345,26 +345,27 @@ export function criarMetodosProvedores(deps) {
     /* ---- provedores e login (o `createOpenCodeProvidersHost` fiel) ---- */
     opencodeProviders: async () => {
       const binario = await binarioAnunciado();
+      const platform = typeof deps.plataforma === 'function' ? deps.plataforma() : 'darwin';
       if (!binario) {
         registrarReal('opencodeProviders', 'missing: nenhum opencode achado');
-        return {state: 'missing', binary: '', platform: 'darwin'};
+        return {state: 'missing', binary: '', platform};
       }
       if (!tutorLigado()) {
         /* DECISÃO operacional B.6: com binário real e sem serve subido pela
            casca, a lista honesta é unreachable (o host fiel subiria o
            servidor; quem sobe é a etapa do tutor/servidor). */
         registrarChamada('opencodeProviders', `unreachable: binário ${binario} sem serve da casca`);
-        return {state: 'unreachable', binary: binario, platform: 'darwin'};
+        return {state: 'unreachable', binary: binario, platform};
       }
       registrarReal('opencodeProviders', 'GET /api/integration do serve');
       try {
         const resposta = await tutorHttp('GET', '/api/integration');
         if (resposta.status !== 200) {
-          return {state: falhaPorStatusProvedores(resposta.status) === 'notFound' ? 'old' : falhaPorStatusProvedores(resposta.status), binary: binario, platform: 'darwin'};
+          return {state: falhaPorStatusProvedores(resposta.status) === 'notFound' ? 'old' : falhaPorStatusProvedores(resposta.status), binary: binario, platform};
         }
-        return {state: 'ready', ...providerView(resposta.payload), binary: binario, platform: 'darwin'};
+        return {state: 'ready', ...providerView(resposta.payload), binary: binario, platform};
       } catch {
-        return {state: 'unreachable', binary: binario, platform: 'darwin'};
+        return {state: 'unreachable', binary: binario, platform};
       }
     },
     opencodeProviderLoginStart: async (/** @type {any} */ pedido) => {
