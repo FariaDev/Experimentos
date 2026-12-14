@@ -282,8 +282,8 @@ export function criarMetodosConfig(deps) {
         desk: cfg.desk, platform: plataforma,
       },
       engine: 'opencode',
-      detectedOpenCode: fatos.ligado ? fatos.binario : (cfg.opencodePath || ''),
-      detectedOpenCodeOldVersion: '', visibleEngines: null,
+      detectedOpenCode: fatos.versaoAntiga ? '' : (fatos.ligado ? fatos.binario : (cfg.opencodePath || '')),
+      detectedOpenCodeOldVersion: fatos.versaoAntiga || '', visibleEngines: null,
       session: '', sessions: [], capabilities: null, conversationStatus: null,
       pdfDraft: null, pdfModel: null, messages: [], cards: [], pending: null, resume: null, review: [],
       captureAvailable: deps.capturarAtiva() || deps.ambitusLigado?.() === true,
@@ -399,11 +399,12 @@ export function criarMetodosConfig(deps) {
         deps.registrarChamada('saveConfigFalha', String(erro));
         throw erro;
       }
+      const mudouOpenCode = normalizada.opencodePath !== configGuardada?.opencodePath;
       configGuardada = normalizada;
       await atualizarVaultExiste();
       deps.registrarReal('saveConfig', 'config.json isolado gravado');
       // B.9: o menu nativo guarda a flag do Conferir e o nome do app.
-      if (typeof deps.aoSalvarConfig === 'function') deps.aoSalvarConfig(normalizada);
+      if (typeof deps.aoSalvarConfig === 'function') await deps.aoSalvarConfig(normalizada, mudouOpenCode);
       return construirDadosIniciais();
     },
     switchCourse: async (/** @type {any} */ id) => {

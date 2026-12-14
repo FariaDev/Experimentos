@@ -43,6 +43,8 @@ mod phone;
 mod retomada;
 mod sobre;
 mod tutor;
+mod opencode_config;
+mod opencode_processo;
 mod vista;
 
 use serde::Serialize;
@@ -313,10 +315,11 @@ pub struct ConfigCasca {
     pub system_locale: String,
     pub pdf: Option<String>,
     pub medir: bool,
-    /// B.3: tutor fake só com `SUMMA_NATIVO_TUTOR_FAKE=1`; binário anunciado
-    /// (vazio desligado, boot B.1/B.2 intacto).
+    /// O fake é um modo explícito do harness, não um pré-requisito do tutor.
     pub tutor_fake: bool,
     pub tutor_binario: String,
+    pub tutor_real: bool,
+    pub tutor_versao_antiga: Option<String>,
     /// B.4: pacote offline do GeoGebra presente no cache isolado (versão e
     /// hash conferidos); sem ele, o applet é o da web, como na 1.5.3.
     pub ggb_pack: bool,
@@ -346,10 +349,18 @@ pub struct ConfigCasca {
 }
 
 #[tauri::command]
-fn casca_config() -> ConfigCasca {
+async fn casca_config() -> Result<ConfigCasca, String> {
+    tauri::async_runtime::spawn_blocking(ler_config_casca).await.map_err(|e| e.to_string())
+}
+
+fn ler_config_casca() -> ConfigCasca {
     let dir = dir_casca();
     let estado_json = std::fs::read_to_string(format!("{dir}/estado.json")).ok();
     let pack_dir = ggb::diretorio_do_pack();
+    let tutor_fake = tutor::tutor_fake_ligado();
+    let tutor_binario = tutor::binario_detectado(&dir);
+    let tutor_versao_antiga = (!tutor_fake && !tutor_binario.is_empty())
+        .then(|| opencode_processo::versao_antiga(std::path::Path::new(&tutor_binario))).flatten();
     ConfigCasca {
         dir,
         estado_json,
@@ -357,8 +368,10 @@ fn casca_config() -> ConfigCasca {
         system_locale: locale_sistema_do_processo(),
         pdf: pdf_da_casca(),
         medir: std::env::var("SUMMA_NATIVO_MEDIR").as_deref() == Ok("1"),
-        tutor_fake: tutor::tutor_fake_ligado(),
-        tutor_binario: tutor::binario_detectado(),
+        tutor_fake,
+        tutor_real: !tutor_fake && !tutor_binario.is_empty() && tutor_versao_antiga.is_none(),
+        tutor_binario,
+        tutor_versao_antiga,
         ggb_pack: ggb::pack_instalado(&pack_dir),
         ggb_pack_dir: pack_dir.to_string_lossy().into_owned(),
         ggb_comando: std::env::var("SUMMA_NATIVO_GGB_COMANDO")
@@ -1411,7 +1424,7 @@ pub fn run() {
             estudo::responder_atividade(&raiz_estudo, pedido)
         })
         .manage(EstadoConfig(Mutex::new(ler_config_inicial())))
-        .manage(tutor::EstadoTutorFake::novo())
+        .manage(tutor::EstadoTutor::novo())
         .manage(mesa::EstadoMesa::novo())
         .manage(conferir::EstadoConferirGlobal::novo())
         .manage(std::sync::Arc::new(janela::EstadoMini::novo()))
@@ -1727,6 +1740,10 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("erro ao construir o app Tauri")
         .run(|app_handle, evento| {
+            if matches!(evento, tauri::RunEvent::Exit) {
+                use tauri::Manager;
+                let _ = app_handle.state::<tutor::EstadoTutor>().parar();
+            }
             /* P2-10: o Sair/⌘Q do menu passa pelo `ExitRequested`, não pelo
                `CloseRequested` da janela — sem este braço, sair pelo menu
                pulava o flush dos saves pendentes que o `before-quit`
@@ -2150,7 +2167,7 @@ mod test_costuras_inertes {
 
 #[cfg(test)]
 mod test_plataforma {
-    use super::{casca_config, plataforma_node};
+    use super::{ler_config_casca, plataforma_node};
 
     #[test]
     fn traduz_os_para_process_platform_e_expoe_no_casca_config() {
@@ -2159,7 +2176,7 @@ mod test_plataforma {
         assert_eq!(plataforma_node("linux"), "linux");
         assert_eq!(plataforma_node("freebsd"), "freebsd");
         assert_eq!(
-            casca_config().platform,
+            ler_config_casca().platform,
             plataforma_node(std::env::consts::OS)
         );
     }

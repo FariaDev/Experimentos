@@ -171,7 +171,7 @@ function garantirPdfLeitor(caminho) {
 /* Config da casca lida uma vez (B.2/B.3): pasta isolada, estado salvo, PDF
    de partida, o `medir` do contrato e o tutor fake. `init`/`getConfig` e as
    chamadas reais leem deste cache; sem config (teste Node), trate como vazia. */
-/** @type {{dir: string, estadoJson: string | null, platform?: string, pdf: string | null, medir: boolean, tutorFake?: boolean, tutorBinario?: string, ggbPack?: boolean, ggbComando?: string | null, capturarDisponivel?: boolean, livre?: boolean} | null} */
+/** @type {{dir: string, estadoJson: string | null, platform?: string, pdf: string | null, medir: boolean, tutorFake?: boolean, tutorReal?: boolean, tutorBinario?: string, tutorVersaoAntiga?: string | null, ggbPack?: boolean, ggbComando?: string | null, capturarDisponivel?: boolean, livre?: boolean} | null} */
 let configCasca = null;
 
 /** Plataforma real do SO no formato Node/Electron (`darwin`, `win32`, `linux`). */
@@ -538,7 +538,7 @@ function sanitizarLeitorRestaurado(estado) {
   estado.pdfRotations = sanitizarRotacoesPdf(estado.pdfRotations);
 }
 
-function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: false, binario: ''}) {
+function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: false, binario: '', versaoAntiga: ''}) {
   const curso = {kind: 'course', id: 'curso-b1', name: 'Estudo (B.1)', path: '', color: '#graphite'};
   const config = {
     vaultPath: '', courses: [curso],
@@ -577,7 +577,7 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
     capabilities: tutor ? capacidadesTutor(true) : null,
     conversationStatus: tutor ? {uncertain: false, invalid: false} : null,
     detectedOpenCode: tutor ? fatosTutor.binario : '',
-    detectedOpenCodeOldVersion: '', visibleEngines: tutor ? ['opencode'] : null,
+    detectedOpenCodeOldVersion: fatosTutor.versaoAntiga, visibleEngines: tutor ? ['opencode'] : null,
     messages: [], cards: [], pending: null, resume: null, bookmarks: [], review: [],
     config, preferred: pdfPartida ? [pdfPartida, null] : [null, null], needsSetup: false,
     // B.11 Ambitus (D27): a captura de janela existe no macOS pelo mundo
@@ -620,16 +620,17 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
 /** @type {Record<string, unknown>} */
 let estadoEmMemoria = estadoSintetico();
 
-/* ---- Tutor fake (B.3): fiação desk.* sobre o transporte do Rust ---- */
+/* ---- Tutor: fiação desk.* sobre o transporte do Rust ---- */
 
-/** @returns {boolean} o tutor fake está ligado nesta sessão (config do Rust) */
+/** @returns {boolean} há um tutor disponível nesta sessão (config do Rust) */
 function tutorLigado() {
-  return configCasca?.tutorFake === true;
+  return configCasca?.tutorReal === true || configCasca?.tutorFake === true;
 }
 
-/** @returns {{ligado: boolean, binario: string}} fatos do tutor para o init */
+/** @returns {{ligado: boolean, binario: string, versaoAntiga: string}} fatos do tutor para o init */
 function fatosDoTutor() {
-  return {ligado: tutorLigado(), binario: String(configCasca?.tutorBinario || '')};
+  return {ligado: tutorLigado(), binario: String(configCasca?.tutorBinario || ''),
+    versaoAntiga: configCasca?.tutorVersaoAntiga || ''};
 }
 
 /** A sessão corrente do tutor (B.8: a loja `tutor-sessoes.json` manda; o
@@ -727,10 +728,16 @@ const transporteTutor = criarTransporteTutor({
 /** A ponte do tutor já subiu nesta sessão (e não foi derrubada pelo
  *  religamento): o `bridge` do host fiel. */
 let ponteTutorSubida = false;
+let baseDoServe = '';
+let geracaoDoServe = 0;
 
 /** Sobe a ponte marcando-a como subida (o embrulho acima). */
 async function garantirTutor() {
-  await transporteTutor.garantirTutor();
+  const base = await transporteTutor.garantirTutor();
+  if (base !== baseDoServe) {
+    baseDoServe = base;
+    geracaoDoServe += 1;
+  }
   ponteTutorSubida = true;
 }
 
@@ -745,17 +752,38 @@ const relinkTutorPonte = criarReligadorPonteTutor({
   gravarEstado: async () => { await gravarEstadoComAviso('relinkTutor'); },
   pararPonte: async () => {
     await invoke('casca_tutor_parar');
+    baseDoServe = '';
     ponteTutorSubida = false;
     tradutorTutor.fecharSse();
   },
 });
 
+let ultimoMsDaMensagem = 0;
+let contadorMensagemNoMs = 0;
+
+/** @param {unknown} id @returns {string} */
+function idMensagemDoServe(id) {
+  if (typeof id === 'string' && /^msg_[a-zA-Z0-9_-]{1,80}$/.test(id)) return id;
+  const ms = Math.max(Date.now(), ultimoMsDaMensagem);
+  contadorMensagemNoMs = ms > ultimoMsDaMensagem ? 1 : Math.min(contadorMensagemNoMs + 1, 0xfff);
+  ultimoMsDaMensagem = ms;
+  const horario = (ms.toString(16) + contadorMensagemNoMs.toString(16).padStart(3, '0')).slice(-12);
+  const alfabeto = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+  const sufixo = Array.from(crypto.getRandomValues(new Uint8Array(14)), b => alfabeto[b % alfabeto.length]).join('');
+  return `msg_${horario}${sufixo}`;
+}
+
 /**
- * Um pedido ao servidor falso pelo transporte do Rust.
+ * Um pedido ao servidor local pelo transporte do Rust.
  * @param {string} metodo @param {string} rota @param {unknown} [corpo]
  * @returns {Promise<{status: number, payload: any}>}
  */
 async function tutorHttp(metodo, rota, corpo) {
+  if (configCasca?.tutorReal === true && metodo === 'POST'
+    && /^\/api\/session\/[^/]+\/(prompt|compact)$/.test(rota) && corpo && typeof corpo === 'object') {
+    const dados = /** @type {Record<string, unknown>} */ (corpo);
+    corpo = {...dados, id: idMensagemDoServe(dados.id)};
+  }
   return await invoke('casca_tutor_http', {
     metodo, rota, corpo: corpo === undefined ? null : JSON.stringify(corpo),
   });
@@ -945,6 +973,7 @@ lateral = criarLateral({
 
 /** @returns {Promise<Array<Record<string, any>>>} catálogo anotado do servidor */
 async function lerCatalogoTutor() {
+  if (configCasca?.tutorReal === true) await garantirTutor();
   const resposta = await tutorHttp('GET', '/api/model');
   catalogoCruTutor = resposta.payload;
   return anotarModelos(catalogoDoServe(resposta.payload));
@@ -1813,7 +1842,16 @@ const metodosConfig = criarMetodosConfig({
   capturarAtiva: () => configCasca?.capturarDisponivel === true,
   ambitusLigado: () => ponteAmbitus.linked(),
   plataforma: plataformaAtual,
-  aoSalvarConfig: () => { void sincronizarMenuNativo(); void reaplicarGlobalConferir(); },
+  aoSalvarConfig: async (_config, mudouOpenCode) => {
+    void sincronizarMenuNativo();
+    void reaplicarGlobalConferir();
+    if (!mudouOpenCode || configCasca?.tutorFake) return;
+    const lido = await invoke('casca_config').catch(() => null);
+    if (!lido || !configCasca) return;
+    const mudouBinario = lido.tutorBinario !== configCasca.tutorBinario;
+    Object.assign(configCasca, lido);
+    if (mudouBinario) await relinkTutorPonte();
+  },
   // B.11 (B9#3): o overlay aceito pinta os botões da barra própria.
   aplicarOverlayBarra: (/** @type {any} */ overlay) => aplicarOverlayCaption(overlay),
   // B.11 fatia 13 (B1/B4): o restore do config limpa/autoriza o estudo e
@@ -1909,7 +1947,11 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 const metodosProvedoresB6 = criarMetodosProvedores({
   invoke, registrarReal, registrarChamada,
   tutorLigado, tutorHttp,
+  garantirTutor: async () => {
+    if (configCasca?.tutorReal === true) await garantirTutor();
+  },
   tutorBinario: () => String(configCasca?.tutorBinario || ''),
+  tutorVersaoAntiga: () => configCasca?.tutorVersaoAntiga || '',
   plataforma: plataformaAtual,
   lerEstado: () => estadoEmMemoria,
   aplicarEstado: aplicarPatchEstado,
@@ -1919,6 +1961,7 @@ const metodosProvedoresB6 = criarMetodosProvedores({
   idioma: () => idiomaResolvidoDaCasca(),
   confirmar: confirmarNativoB6,
   binarioConfigurado: () => {
+    if (configCasca?.tutorReal === true) return '';
     const configurado = estadoEmMemoria.configOpencodePath;
     return typeof configurado === 'string' ? configurado : '';
   },
@@ -1936,7 +1979,7 @@ const metodosProvedoresB6 = criarMetodosProvedores({
 /** Texto novo do tutor fake: posta a pergunta e lê a última resposta. */
 async function coletarTextoTutor(pergunta) {
   if (!tutorLigado()) {
-    throw new Error(`coletarTutor: recebido pedido sem tutor ligado; esperado tutor fake ligado (SUMMA_NATIVO_TUTOR_FAKE=1).`);
+    throw new Error(TEXTO_OPENCODE_AUSENTE);
   }
   await garantirTutor();
   await tutorHttp('POST', '/api/session', {id: SESSAO_TUTOR}).catch(() => null);
@@ -3574,7 +3617,11 @@ const deskReal = {
     }
     registrarReal('settings', change && Object.keys(change).length ? Object.keys(change) : '(refresh)');
     await garantirTutor();
-    await tutorHttp('POST', '/api/session', {id: sessaoAtualVar.id}).catch(() => null);
+    if (configCasca?.tutorReal === true && sessaoAtualVar.id === SESSAO_TUTOR) {
+      await deskReal.connect();
+    } else {
+      await tutorHttp('POST', '/api/session', {id: sessaoAtualVar.id}).catch(() => null);
+    }
     const modelos0 = await lerCatalogoTutor();
     const atual = await selecaoCorrenteTutor(modelos0);
     const mudanca = change && typeof change === 'object' ? change : {};
@@ -3786,6 +3833,8 @@ const deskReal = {
   /* Tutor real sobre o fake (B.3): métodos em apoio-shim.mjs. */
   ...criarMetodosTutor({
     tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
+    geracaoServe: () => geracaoDoServe,
+    tutorReal: () => configCasca?.tutorReal === true,
     /* R8-followup: o payload de abertura markeriza as imagens e popula o
        `history-media.json` no Rust, como o `markerize` fiel do connect. */
     markerizarHistorico,

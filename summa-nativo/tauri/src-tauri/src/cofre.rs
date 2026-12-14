@@ -282,6 +282,14 @@ fn status_do_cofre(dir: &str) -> CofreStatus {
     status_de_existe(Err("cofre indisponível nesta plataforma".into()))
 }
 
+pub(crate) fn chave_para_serve(dir: &str) -> Result<Option<String>, String> {
+    if !status_do_cofre(dir).saved {
+        return Ok(None);
+    }
+    cofre_ler(dir).ok().flatten().map(Some)
+        .ok_or_else(|| "Não foi possível ler a chave OpenCode salva no cofre.".to_string())
+}
+
 fn dir_da_casca(estado: &tauri::State<'_, crate::EstadoConfig>) -> String {
     estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default()
 }

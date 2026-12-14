@@ -53,6 +53,17 @@ test('tradutor: execução falhada vira desk_error não fatal + agent_settled is
   assert.equal(eventos.at(-1).isError, true);
 });
 
+test('tradutor: falha do passo antes de execution.interrupted não vira erro no chat', () => {
+  const eventos = [];
+  const tradutor = criarTradutorTutor({emitir: (e) => eventos.push(e), conversationId: 'c'});
+  tradutor.abrirTurno('msg_u3');
+  tradutor.receberSse('session.step.failed', {sessionID: 'ses_1'});
+  tradutor.receberSse('session.execution.interrupted', {sessionID: 'ses_1'});
+  assert.deepEqual(eventos.map((e) => e.type), ['agent_start', 'agent_settled']);
+  assert.equal(eventos.at(-1).cancelled, true);
+  assert.equal(eventos.at(-1).isError, false);
+});
+
 test('catálogo do serve: sanitiza como o host real e anota o grátis do Zen', () => {
   const modelos = anotarModelos(catalogoDoServe({data: [
     {id: 'deepseek-v4.1-flash-free', providerID: 'opencode', name: 'DeepSeek V4.1 Flash Free', capabilities: {input: ['text', 'image']}, variants: [{id: 'low'}, {id: 'high'}], cost: [{input: 0, output: 0}], limit: {context: 200000}},
@@ -299,4 +310,187 @@ test('settings troca o modelo no servidor e relê catálogo e níveis', async ()
   assert.ok(resultado.models.length === 2);
   const post = comandosTutor.slice(antes).find(([c, a]) => c === 'casca_tutor_http' && a.metodo === 'POST' && a.rota.endsWith('/model'));
   assert.equal(JSON.parse(post[1].corpo).model.id, 'gpt-5.5');
+});
+
+test('tutor real sem o fake sobe para listar provedores, envia id e modelo nativos e permite abortar', async () => {
+  const invokeFake = globalThis.__TAURI_INTERNALS__.invoke;
+  let lojaReal = null;
+  const criacoes = [];
+  const primeiraSessao = 'ses_abc0123456PrimeiraSessao';
+  globalThis.__TAURI_INTERNALS__.invoke = async (comando, args) => {
+    if (comando === 'casca_config') {
+      return {dir: '/tmp/casca-teste-tutor-real', estadoJson: null, medir: false,
+        tutorFake: false, tutorReal: true, tutorBinario: '/real/opencode'};
+    }
+    if (comando === 'casca_tutor_http' && args.rota === '/api/model') {
+      return {status: 200, payload: {data: [{id: 'modelo-local', providerID: 'openai', name: 'Local'}]}};
+    }
+    if (comando === 'casca_estudo_ler' && args.nome === 'tutor-sessoes.json') return lojaReal;
+    if (comando === 'casca_estudo_gravar' && args.nome === 'tutor-sessoes.json') { lojaReal = args.texto; return null; }
+    if (comando === 'casca_tutor_http' && args.rota === '/api/session' && args.metodo === 'POST') {
+      const pedido = JSON.parse(args.corpo);
+      if (!pedido.id) criacoes.push(pedido);
+      return {status: pedido.id === 'ses_sumnativo-b3' ? 400 : 200,
+        payload: {data: {id: pedido.id || (criacoes.length === 1 ? primeiraSessao : 'ses_abc0123456SegundaSessao')}}};
+    }
+    return invokeFake(comando, args);
+  };
+  const inicio = comandosTutor.length;
+  try {
+    await import('../casca-real/shim-boot.mjs?real');
+    const real = globalThis.window.desk;
+    await real.init();
+    const provedores = await real.opencodeProviders();
+    assert.equal(provedores.binary, '/real/opencode');
+    assert.equal(provedores.state, 'ready');
+    const chamadas = comandosTutor.slice(inicio);
+    assert.ok(chamadas.findIndex(([c]) => c === 'casca_tutor_subir') <
+      chamadas.findIndex(([, a]) => a?.rota === '/api/integration'));
+    await real.settings({model: 'openai/modelo-local'});
+    assert.equal(JSON.parse(lojaReal).current, primeiraSessao);
+    const comecoPrompt = comandosTutor.length;
+    assert.equal((await real.prompt({attemptId: 'tentativa-ui', text: 'Teste sintético', model: 'modelo-local'})).streaming, true);
+    const prompt = comandosTutor.slice(comecoPrompt).find(([c, a]) => c === 'casca_tutor_http' && a.rota.endsWith('/prompt'));
+    const corpo = JSON.parse(prompt[1].corpo);
+    assert.equal(prompt[1].rota, `/api/session/${primeiraSessao}/prompt`);
+    assert.match(corpo.id, /^msg_[a-f0-9]{12}[A-Za-z0-9]{14}$/);
+    assert.equal(corpo.model, 'openai/modelo-local');
+    await real.abort('tentativa-ui');
+    assert.ok(comandosTutor.slice(comecoPrompt).some(([, a]) => a?.metodo === 'POST' && a.rota.endsWith('/interrupt')));
+    const nova = await real.newSession();
+    assert.equal(nova.session, 'tutor/ses_abc0123456SegundaSessao');
+    assert.deepEqual(criacoes.map((pedido) => pedido.title), ['Conversa 1', 'Conversa 2']);
+  } finally {
+    globalThis.__TAURI_INTERNALS__.invoke = invokeFake;
+  }
+});
+
+test('tutor real não envia turno nem troca de conversa antes de gravar a sessão nova', async () => {
+  const anterior = globalThis.__TAURI_INTERNALS__.invoke;
+  let gravacaoFalha = true;
+  let loja = '';
+  let criacoes = 0;
+  const prompts = [];
+  globalThis.__TAURI_INTERNALS__.invoke = async (comando, args) => {
+    if (comando === 'casca_config') return {dir: '/casca', estadoJson: null, pdf: null, medir: false,
+      tutorFake: false, tutorReal: true, tutorBinario: '/real/opencode'};
+    if (comando === 'casca_estudo_ler' && args.nome === 'tutor-sessoes.json') return loja;
+    if (comando === 'casca_estudo_gravar' && args.nome === 'tutor-sessoes.json') {
+      if (gravacaoFalha) throw Error('disco cheio de mentira');
+      loja = args.texto;
+      return null;
+    }
+    if (comando === 'casca_tutor_http' && args.metodo === 'POST') {
+      if (args.rota === '/api/session') {
+        return {status: 200, payload: {data: {id: JSON.parse(args.corpo).id || `ses_servidor${++criacoes}`}}};
+      }
+      if (args.rota.endsWith('/prompt')) prompts.push(args.rota);
+    }
+    return anterior(comando, args);
+  };
+  try {
+    await import('../casca-real/shim-boot.mjs?real-falha-indice');
+    const real = globalThis.window.desk;
+    await real.init();
+    const erro = /Não foi possível salvar a nova conversa/;
+    await assert.rejects(real.prompt({text: 'não enviar'}), erro);
+    await assert.rejects(real.newSession(), erro);
+    assert.deepEqual(prompts, []);
+    assert.equal(loja, '');
+    gravacaoFalha = false;
+    assert.equal((await real.prompt({text: 'agora enviar'})).streaming, true);
+    assert.equal(JSON.parse(loja).current, 'ses_servidor3');
+    assert.deepEqual(prompts, ['/api/session/ses_servidor3/prompt']);
+  } finally {
+    globalThis.__TAURI_INTERNALS__.invoke = anterior;
+  }
+});
+
+test('login com ponte ociosa registra o MCP Mesa de novo no próximo turno', async () => {
+  const anterior = globalThis.__TAURI_INTERNALS__.invoke;
+  const eventosAnteriores = globalThis.__TAURI__;
+  const eventos = new Map();
+  globalThis.__TAURI__ = {event: {listen: async (nome, fn) => { eventos.set(nome, fn); }}};
+  let porta = 54321;
+  const registros = [];
+  globalThis.__TAURI_INTERNALS__.invoke = async (comando, args) => {
+    if (comando === 'casca_tutor_subir') return `http://127.0.0.1:${porta}`;
+    if (comando === 'casca_tutor_parar') { porta++; return; }
+    if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
+    if (comando === 'casca_tutor_http') {
+      if (args.rota.startsWith('/api/experimental/mcp/mesa')) registros.push(porta);
+      if (args.rota.startsWith('/api/mcp?')) return {status: 200, payload: {data: [{name: 'mesa', status: 'connected'}]}};
+      if (args.rota.endsWith('/connect/key')) return {status: 204, payload: null};
+    }
+    return anterior(comando, args);
+  };
+  try {
+    await import('../casca-real/shim-boot.mjs?relink-mcp');
+    const app = globalThis.window.desk;
+    await app.init();
+    for (const text of ['primeiro', 'segundo']) {
+      await app.prompt({text});
+      eventos.get('casca-tutor-sse')({payload: {type: 'session.execution.succeeded', data: {}}});
+    }
+    assert.deepEqual(registros, [54321]);
+    assert.equal((await app.opencodeProviderLoginStart({integrationID: 'openai', key: 'teste'})).relinked, true);
+    await app.prompt({text: 'depois do login'});
+    assert.deepEqual(registros, [54321, 54322]);
+  } finally {
+    globalThis.__TAURI_INTERNALS__.invoke = anterior;
+    globalThis.__TAURI__ = eventosAnteriores;
+  }
+});
+
+test('salvar o OpenCode escolhido no setup habilita o tutor sem reiniciar', async () => {
+  const anterior = globalThis.__TAURI_INTERNALS__.invoke;
+  const escolhido = '/instalacao/opencode';
+  let config = {vaultPath: '/vault', opencodePath: '', courses: []};
+  globalThis.__TAURI_INTERNALS__.invoke = async (comando, args) => {
+    if (comando === 'casca_config') return {dir: '/casca', estadoJson: null, pdf: null, medir: false,
+      tutorReal: Boolean(config.opencodePath), tutorBinario: config.opencodePath};
+    if (comando === 'casca_config_ler') return {existe: true, config};
+    if (comando === 'casca_config_gravar') { config = JSON.parse(args.configJson); return config; }
+    if (comando === 'casca_escolher') return {caminho: escolhido, nativo: false};
+    return anterior(comando, args);
+  };
+  try {
+    await import('../casca-real/shim-boot.mjs?setup-opencode');
+    const app = globalThis.window.desk;
+    const antes = await app.init();
+    assert.equal(antes.detectedOpenCode, '');
+    assert.equal((await app.opencodeProviders()).state, 'missing');
+    assert.equal(await app.pickExecutable('opencode'), escolhido);
+    const salvo = await app.saveConfig({...antes.config, opencodePath: escolhido});
+    assert.equal(salvo.detectedOpenCode, escolhido);
+    assert.equal((await app.opencodeProviders()).state, 'ready');
+  } finally {
+    globalThis.__TAURI_INTERNALS__.invoke = anterior;
+  }
+});
+
+test('OpenCode 1.x aparece como antigo no setup e nos provedores, sem iniciar o tutor', async () => {
+  const anterior = globalThis.__TAURI_INTERNALS__.invoke;
+  const binario = '/real/opencode';
+  const inicio = comandosTutor.length;
+  globalThis.__TAURI_INTERNALS__.invoke = async (comando, args) => {
+    if (comando === 'casca_config') return {dir: '/casca', estadoJson: null, pdf: null, medir: false,
+      tutorFake: false, tutorReal: false, tutorBinario: binario, tutorVersaoAntiga: '1.19.5'};
+    if (comando === 'casca_config_ler') return {existe: true, config: {opencodePath: binario, courses: []}};
+    return anterior(comando, args);
+  };
+  try {
+    await import('../casca-real/shim-boot.mjs?opencode-antigo');
+    const app = globalThis.window.desk;
+    const dados = await app.init();
+    assert.equal(dados.detectedOpenCode, '');
+    assert.equal(dados.detectedOpenCodeOldVersion, '1.19.5');
+    const provedores = await app.opencodeProviders();
+    assert.equal(provedores.state, 'old');
+    assert.equal(provedores.version, '1.19.5');
+    assert.equal((await app.prompt({text: 'teste'})).sent, false);
+    assert.ok(!comandosTutor.slice(inicio).some(([c]) => c === 'casca_tutor_subir'));
+  } finally {
+    globalThis.__TAURI_INTERNALS__.invoke = anterior;
+  }
 });

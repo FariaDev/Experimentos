@@ -358,6 +358,8 @@ function partesDeImagem(payload) {
  *   estadoTutor: (m: Array<Record<string, any>>) => Record<string, unknown>,
  *   usoTutor: () => Promise<any>, metaTutor: (m: Array<Record<string, any>>) => Record<string, unknown>,
  *   tradutorTutor: any, emitirParaRenderer: (evento: Record<string, unknown>) => void,
+ *   geracaoServe?: () => number,
+ *   tutorReal?: () => boolean,
  *   invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
  *   tutorBinario: () => string, dirCasca: () => string,
  *   instrucoesFatos?: () => Record<string, unknown>,
@@ -391,7 +393,7 @@ export function criarMetodosTutor(deps) {
   let ultimoTurno = null;
   /** @type {Map<string, string>} chave do contexto já enviado, por sessão */
   const contextosEnviados = new Map();
-  let mcpRegistrado = false;
+  let mcpRegistradoNaGeracao = -1;
 
   /** A loja das sessões do tutor na pasta da casca (`tutor-sessoes.json`). */
   async function lerLojaSessoes() {
@@ -413,12 +415,21 @@ export function criarMetodosTutor(deps) {
     try {
       await invoke('casca_estudo_gravar', {nome: 'tutor-sessoes.json', texto: JSON.stringify(loja)});
       if (typeof deps.registrarGravacaoOk === 'function') deps.registrarGravacaoOk();
+      return true;
     } catch (erro) {
       if (typeof deps.registrarFalhaGravacao === 'function') {
         deps.registrarFalhaGravacao('tutorSessoes.gravar', erro);
       } else {
         registrarChamada('tutorSessoes.gravar', `falha ao gravar tutor-sessoes.json: ${erro}`);
       }
+      return false;
+    }
+  }
+
+  async function gravarNovaSessao(/** @type {any} */ loja) {
+    const gravou = await gravarLojaSessoes(loja);
+    if (!gravou && deps.tutorReal?.()) {
+      throw Error('Não foi possível salvar a nova conversa do tutor. Tente novamente.');
     }
   }
 
@@ -437,25 +448,38 @@ export function criarMetodosTutor(deps) {
     return String(p?.description ?? p?.title ?? '').trim();
   }
 
+  async function novaDescricao(loja) {
+    const label = `Conversa ${loja.counter + 1}`;
+    let id = `ses_local_${loja.counter + 1}`;
+    if (deps.tutorReal?.()) {
+      const criada = await tutorHttp('POST', '/api/session', {title: label, location: {directory: deps.dirCasca()}});
+      id = criada.payload?.data?.id ?? criada.payload?.id ?? '';
+      if (criada.status < 200 || criada.status >= 300 || typeof id !== 'string' || !/^ses[A-Za-z0-9_-]{1,80}$/.test(id)) {
+        throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
+      }
+    }
+    loja.counter += 1;
+    return {id, path: `tutor/${id}`, label, preview: '', started: Date.now(),
+      engine: 'opencode', origin: 'mesa', model: '', instruida: false};
+  }
+
   /** Garante a sessão corrente no servidor e a devolve com as mensagens. */
   async function sessaoCorrenteCompleta() {
     const loja = await lerLojaSessoes();
     let descricao = loja.sessions.find((/** @type {any} */ s) => s.id === loja.current);
+    const criadaNoServe = !descricao && deps.tutorReal?.();
     if (!descricao) {
-      loja.counter += 1;
-      descricao = {
-        id: `ses_local_${loja.counter}`, path: `tutor/ses_local_${loja.counter}`,
-        label: `Conversa ${loja.counter}`, preview: '', started: Date.now(),
-        engine: 'opencode', origin: 'mesa', model: '', instruida: false,
-      };
+      descricao = await novaDescricao(loja);
       loja.sessions.push(descricao);
       loja.current = descricao.id;
-      await gravarLojaSessoes(loja);
+      await gravarNovaSessao(loja);
     }
-    const criada = await tutorHttp('POST', '/api/session', {
-      id: descricao.id, location: {directory: deps.dirCasca()},
-    });
-    if (criada.status !== 200) throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
+    if (!criadaNoServe) {
+      const criada = await tutorHttp('POST', '/api/session', {
+        id: descricao.id, location: {directory: deps.dirCasca()},
+      });
+      if (criada.status !== 200) throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
+    }
     deps.trocarSessaoAtual(descritorPublico(descricao));
     return {loja, descricao};
   }
@@ -508,7 +532,8 @@ export function criarMetodosTutor(deps) {
 
   /** Registra o MCP `mesa` na pasta da conversa e espera `connected`. */
   async function registrarMcpMesa() {
-    if (mcpRegistrado) return;
+    const geracao = deps.geracaoServe?.() ?? 0;
+    if (mcpRegistradoNaGeracao === geracao) return;
     try {
       const registro = await invoke('casca_mesa_registro', {});
       const local = `?location[directory]=${encodeURIComponent(registro.cwd)}`;
@@ -518,12 +543,14 @@ export function criarMetodosTutor(deps) {
       for (let tentativa = 0; tentativa < 40; tentativa += 1) {
         const estado = await tutorHttp('GET', `/api/mcp${local}`).catch(() => null);
         const mesa = Array.isArray(estado?.payload?.data) ? estado.payload.data.find((/** @type {any} */ item) => item?.name === 'mesa') : null;
-        if (mesa?.status === 'connected' || mesa?.status === 'ready') break;
+        if (mesa?.status === 'connected' || mesa?.status === 'ready') {
+          mcpRegistradoNaGeracao = geracao;
+          registrarReal('mcpMesa', 'MCP mesa registrado no envio e conectado');
+          return;
+        }
         if (mesa?.status === 'failed' || mesa?.status === 'error') break;
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
-      mcpRegistrado = true;
-      registrarReal('mcpMesa', 'MCP mesa registrado no envio e conectado');
     } catch (erro) {
       registrarChamada('mcpMesa', `registro do MCP mesa falhou: ${erro}`);
     }
@@ -550,9 +577,9 @@ export function criarMetodosTutor(deps) {
         registrarChamada('connect', 'tutor desligado');
         throw new Error(TEXTO_OPENCODE_AUSENTE);
       }
-      registrarReal('connect', 'fake local B.8 (sessão/modelos/medidor pelo HTTP do fake)');
+      registrarReal('connect', 'sessão, modelos e medidor pelo OpenCode local');
       await garantirTutor();
-      registrarReal('onEvent', 'ouvintes do turno sobre o SSE do fake');
+      registrarReal('onEvent', 'ouvintes do turno sobre o SSE do OpenCode');
       return cargaDaSessao();
     },
     connectCancel: async () => {
@@ -630,7 +657,10 @@ export function criarMetodosTutor(deps) {
       registrarReal('prompt', `${texto.slice(0, 60)} [imagens=${imagens.length} refs=${contexto.bloco ? 1 : 0} pdfs=${pdfs ? 1 : 0}]`);
       const modelos = await lerCatalogoTutor().catch(() => []);
       const selecao = await selecaoCorrenteTutor(modelos).catch(() => null);
-      const modelo = payload?.model && typeof payload.model === 'string' ? payload.model : selecao && typeof selecao.id === 'string' ? selecao.id : '';
+      const pedidoModelo = typeof payload?.model === 'string' ? payload.model : '';
+      const escolhido = (!pedidoModelo || pedidoModelo === selecao?.id)
+        ? selecao : modelos.find((m) => m.id === pedidoModelo);
+      const modelo = escolhido?.id && escolhido?.provider ? `${escolhido.provider}/${escolhido.id}` : pedidoModelo;
       tradutorTutor.aguardarAceite();
       /** @type {Record<string, unknown>} */
       const corpo = {
@@ -713,16 +743,11 @@ export function criarMetodosTutor(deps) {
         registrarChamada('newSession', 'tutor desligado');
         throw new Error(TEXTO_OPENCODE_AUSENTE);
       }
-      registrarReal('newSession', 'sessão nova na loja + POST /api/session do fake');
+      registrarReal('newSession', 'sessão nova na loja + POST /api/session');
       await garantirTutor();
       const loja = await lerLojaSessoes();
       const anterior = loja.sessions.find((/** @type {any} */ s) => s.id === loja.current);
-      loja.counter += 1;
-      const descricao = {
-        id: `ses_local_${loja.counter}`, path: `tutor/ses_local_${loja.counter}`,
-        label: `Conversa ${loja.counter}`, preview: '', started: Date.now(),
-        engine: 'opencode', origin: 'mesa', model: '', instruida: false,
-      };
+      const descricao = await novaDescricao(loja);
       loja.sessions.push(descricao);
       loja.current = descricao.id;
       /* `carryFrom`: o resumo da conversa anterior entra como instrução da
@@ -739,14 +764,16 @@ export function criarMetodosTutor(deps) {
           descricao.digest = `[Transcrição da conversa anterior]\n${transcricao}`;
         }
       }
-      await gravarLojaSessoes(loja);
+      await gravarNovaSessao(loja);
       deps.trocarSessaoAtual(descritorPublico(descricao));
       /* B8#10: sessão nova com `roundExamId` abre a rodada da prova na
          sessão recém-criada (o `rounds.start` do host fiel); inelegível,
          o erro sobe e o renderer mantém a sessão anterior na tela. */
       const rodadaId = opcoes && typeof opcoes === 'object' && typeof opcoes.roundExamId === 'string' ? opcoes.roundExamId : '';
       if (rodadaId && typeof deps.abrirRodadaProva === 'function') await deps.abrirRodadaProva(rodadaId);
-      await tutorHttp('POST', '/api/session', {id: descricao.id, location: {directory: deps.dirCasca()}});
+      if (!deps.tutorReal?.()) {
+        await tutorHttp('POST', '/api/session', {id: descricao.id, location: {directory: deps.dirCasca()}});
+      }
       if (descricao.digest) {
         await tutorHttp('PUT', `/api/experimental/session/${encodeURIComponent(descricao.id)}/instructions/entries/a-carry`, {value: descricao.digest}).catch(() => null);
         descricao.instruida = true;
@@ -856,7 +883,7 @@ export function criarMetodosTutor(deps) {
     },
     abort: async (/** @type {any} */ _attemptId) => {
       if (!tutorLigado()) return stubNomeado('abort')();
-      registrarReal('abort', 'POST interrupt do fake (o cancelamento do renderer limpa pedidos pendentes)');
+      registrarReal('abort', 'POST interrupt (o cancelamento do renderer limpa pedidos pendentes)');
       await garantirTutor().catch(() => {});
       const atual = await deps.sessaoAtualTutor().catch(() => null);
       const serverId = atual?.id || ultimoTurno?.serverId || '';
@@ -984,7 +1011,7 @@ export function criarMetodosTutor(deps) {
  *   registrarReal?: (n: string, d: unknown) => void,
  *   aoPedidoMesa?: (pedido: any) => void,
  *   escutaEvento?: (canal: string, tratar: (carga: any) => void) => boolean}} deps a fiação
- * @returns {{garantirTutor: () => Promise<void>}} o transporte já montado
+ * @returns {{garantirTutor: () => Promise<string>}} o transporte já montado
  */
 export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, registrarReal = () => {}, aoPedidoMesa = () => {}, escutaEvento, rotaSse, aoSseFim}) {
   let escutando = false;
@@ -1022,11 +1049,12 @@ export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, r
   }
 
   return {
-    /** Sobe o fake (idempotente no Rust), escuta o SSE e abre o fluxo. */
+    /** Sobe o servidor (idempotente no Rust), escuta o SSE e abre o fluxo. */
     async garantirTutor() {
-      await invoke('casca_tutor_subir');
+      const base = await invoke('casca_tutor_subir');
       escutarEventosSse();
       await invoke('casca_tutor_sse_abrir');
+      return base;
     },
   };
 }
