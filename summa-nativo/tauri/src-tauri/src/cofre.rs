@@ -9,6 +9,7 @@
 //! runtime de prova tem o seu item, e o remover apaga o dele.
 
 use serde::Serialize;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Estado que a tela lê (`opencode-status` fiel, sem a chave):
@@ -405,23 +406,26 @@ async fn testar_chave(dir: String, chave: Option<String>) -> Result<CofreTeste, 
 
 /// O `auth.json` do OpenCode desta máquina (o `authFile` fiel): sob
 /// `XDG_DATA_HOME/opencode` ou `~/.local/share/opencode`.
-fn caminho_auth() -> std::path::PathBuf {
-    if let Some(xdg) = std::env::var("XDG_DATA_HOME").ok().filter(|v| !v.is_empty()) {
-        return std::path::Path::new(&xdg).join("opencode/auth.json");
-    }
-    let casa = std::env::var("HOME").unwrap_or_else(|_| "/tmp".to_string());
-    std::path::Path::new(&casa).join(".local/share/opencode/auth.json")
+fn caminho_auth() -> Option<PathBuf> {
+    let dados = match std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()) {
+        Some(xdg) => PathBuf::from(xdg),
+        None => std::env::home_dir()
+            .filter(|casa| !casa.as_os_str().is_empty())?
+            .join(".local")
+            .join("share"),
+    };
+    Some(dados.join("opencode").join("auth.json"))
 }
 
-/// O caminho como a tela mostra (o `displayPath` fiel: o `HOME` vira `~`).
-fn caminho_auth_tela(caminho: &std::path::Path) -> String {
-    let texto = caminho.to_string_lossy().into_owned();
-    match std::env::var("HOME") {
-        Ok(casa) if !casa.is_empty() && texto.starts_with(&casa) => {
-            format!("~{}", &texto[casa.len()..])
+/// O caminho como a tela mostra (o `displayPath` fiel: a pasta pessoal vira `~`).
+fn caminho_auth_tela(caminho: &Path) -> String {
+    let texto = caminho.to_string_lossy();
+    if let Some(casa) = std::env::home_dir().filter(|casa| !casa.as_os_str().is_empty()) {
+        if let Some(relativo) = texto.strip_prefix(casa.to_string_lossy().as_ref()) {
+            return format!("~{relativo}");
         }
-        _ => texto,
     }
+    texto.into_owned()
 }
 
 /// O que a tela lê sobre o `auth.json`: existe?, e o caminho para mostrar.
@@ -433,8 +437,16 @@ pub struct AuthInfo {
 
 #[tauri::command]
 pub fn casca_auth_info() -> AuthInfo {
-    let caminho = caminho_auth();
-    AuthInfo { exists: caminho.is_file(), display: caminho_auth_tela(&caminho) }
+    match caminho_auth() {
+        Some(caminho) => AuthInfo {
+            exists: caminho.is_file(),
+            display: caminho_auth_tela(&caminho),
+        },
+        None => AuthInfo {
+            exists: false,
+            display: String::new(),
+        },
+    }
 }
 
 /// O desfecho de usar o auth.json, já com a chave do catálogo.
@@ -478,10 +490,14 @@ pub async fn casca_auth_usar(estado: tauri::State<'_, crate::EstadoConfig>) -> R
 }
 
 async fn usar_auth(dir: String) -> AuthUso {
-    let texto = match no_cofre(|| std::fs::read_to_string(caminho_auth()).map_err(|e| e.to_string())).await {
-        Ok(t) => t,
-        Err(_) => return uso_falha("authFile"),
+    let Some(caminho) = caminho_auth() else {
+        return uso_falha("authFile");
     };
+    let texto =
+        match no_cofre(move || std::fs::read_to_string(caminho).map_err(|e| e.to_string())).await {
+            Ok(t) => t,
+            Err(_) => return uso_falha("authFile"),
+        };
     let dados: serde_json::Value = match serde_json::from_str(&texto) {
         Ok(v) => v,
         Err(_) => return uso_falha("authFile"),
@@ -528,6 +544,80 @@ async fn usar_auth(dir: String) -> AuthUso {
 #[cfg(test)]
 mod testes_cofre {
     use super::*;
+
+    fn processo_do_teste(nome: &str) -> std::process::Command {
+        let (_, modulo) = module_path!().split_once("::").unwrap();
+        let mut filho = std::process::Command::new(std::env::current_exe().unwrap());
+        filho.args(["--exact", &format!("{modulo}::{nome}")]);
+        filho.env_remove("HOME").env_remove("XDG_DATA_HOME");
+        filho
+    }
+
+    #[test]
+    fn auth_info_perfil_sintetico() {
+        const PERFIL: &str = "SUMMA_TESTE_AUTH_PERFIL";
+        if let Some(perfil) = std::env::var_os(PERFIL) {
+            let perfil = PathBuf::from(perfil);
+            let pasta = if std::env::var_os("XDG_DATA_HOME").is_some() {
+                perfil.join("xdg-data")
+            } else {
+                perfil.join(".local").join("share")
+            };
+            let arquivo = pasta.join("opencode").join("auth.json");
+            let info = casca_auth_info();
+            assert!(info.exists, "{info:?}");
+            let relativo = arquivo.strip_prefix(perfil).unwrap();
+            assert_eq!(
+                info.display,
+                format!("~{}{}", std::path::MAIN_SEPARATOR, relativo.display())
+            );
+            return;
+        }
+
+        let perfil = tempfile::tempdir().unwrap();
+        let xdg = perfil.path().join("xdg-data");
+        for base in [perfil.path().join(".local").join("share"), xdg.clone()] {
+            let pasta = base.join("opencode");
+            std::fs::create_dir_all(&pasta).unwrap();
+            std::fs::write(pasta.join("auth.json"), "{}").unwrap();
+        }
+        for xdg_definido in [false, true] {
+            let mut filho = processo_do_teste("auth_info_perfil_sintetico");
+            filho.env(PERFIL, perfil.path());
+            filho.env(
+                if cfg!(windows) { "USERPROFILE" } else { "HOME" },
+                perfil.path(),
+            );
+            if xdg_definido {
+                filho.env("XDG_DATA_HOME", &xdg);
+            }
+            assert!(filho.status().unwrap().success());
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn auth_usa_home_do_sistema_quando_home_nao_esta_definido() {
+        const FILHO: &str = "SUMMA_TESTE_AUTH_SEM_HOME";
+        if std::env::var_os(FILHO).is_some() {
+            let casa = std::env::home_dir().expect("usuário do teste tem casa no sistema");
+            let esperado = casa
+                .join(".local")
+                .join("share")
+                .join("opencode")
+                .join("auth.json");
+            assert!(
+                caminho_auth() == Some(esperado),
+                "não usou a casa do sistema"
+            );
+            return;
+        }
+        let status = processo_do_teste("auth_usa_home_do_sistema_quando_home_nao_esta_definido")
+            .env(FILHO, "1")
+            .status()
+            .unwrap();
+        assert!(status.success());
+    }
 
     #[test]
     fn mascara_espelha_o_nucleo() {
