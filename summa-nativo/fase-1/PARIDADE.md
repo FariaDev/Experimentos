@@ -216,7 +216,14 @@ resto 58).
   `{sent:false}` fiel; par visual do desligado segue da fatia de capturas.
   **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
 
-- [x] Host OpenCode (processo, providers/modelos, cancelamento) (B.3:
+- [~] Host OpenCode (processo, providers/modelos, cancelamento)
+  **Baixado para [~] em 14/12 (decisão do Duet, 13:49):** o porte só
+  sobe o fake (`casca_tutor_subir` exige `SUMMA_NATIVO_TUTOR_FAKE=1` e
+  roda `fake-opencode.mjs` com Node); no app instalado o chat e o login
+  dos provedores não funcionam. Falta iniciar o `opencode serve` real
+  como a 1.5.3, com o fake só nos testes. O comportamento real dos
+  provedores em Configurações › Pastas depende deste item. Dono: Devin.
+  Histórico (B.3:
   transporte HTTP/SSE loopback no Rust + tradução no shim; B.8 pôs a
   reconexão do SSE e a ponte MCP `mesa` no Rust e exercitou o
   cancelamento/interrupção em GUI dos dois lados. Cofre de chave real
@@ -678,6 +685,12 @@ resto 58).
   na fiel × 180,5 CSS no porte, margens 3,5/3,5 × 3,0/6,5 CSS
   (`RESULTADO-B11-LIVROS-ARXIV.md`).
   **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
+  **Perda de dados achada em 14/12 (revisão do `145ff89`):**
+  `livrosSalvarLeitura` apaga o ponto mais avançado. O leitor envia só
+  `{pagina, passo}`; a 1.5.3 (`leitura-host.cjs`, `salvar`) junta ao
+  `leuAte` gravado e o porte volta a página 1. Medido: página 8/passo 3
+  vira 1/0 ao salvar na página 5. Afeta também as marcas, que só aceitam
+  trecho já lido. Correção antes de usar dados migrados. Dono: thread.
 
 - [~] Plano de estudo, revisões agendadas (B.7; par do Plano
   recapturado na F3 em 2200×1400 nos dois temas, fundo Caderno
