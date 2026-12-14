@@ -673,12 +673,20 @@ fn pasta_raiz_nota(dir_casca: &str, course_id: &str, free_session_id: Option<&st
     let erro = || format!("NOTA_CAMINHO: recebido curso {course_id:?}; esperado pasta existente da matéria ou da sessão Livre.");
     let raiz = if course_id == CURSO_LIVRE {
         let sessao = free_session_id.filter(|id| crate::livre::sessao_id_valido(id)).ok_or_else(erro)?;
-        let livre = Path::new(dir_casca).join("free");
-        let meta = std::fs::symlink_metadata(&livre).map_err(|_| erro())?;
-        if !meta.is_dir() {
+        let runtime = Path::new(dir_casca);
+        if !runtime.is_absolute() || !runtime.is_dir() {
             return Err(erro());
         }
-        livre.join(sessao)
+        let livre = runtime.join("free");
+        let workspace = livre.join(sessao.trim());
+        for pasta in [&livre, &workspace] {
+            match std::fs::symlink_metadata(pasta) {
+                Ok(meta) if meta.is_dir() => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                _ => return Err(erro()),
+            }
+        }
+        return Ok(workspace);
     } else {
         if course_id.is_empty() || free_session_id.is_some() {
             return Err(erro());
@@ -1737,6 +1745,18 @@ mod testes {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[test]
+    fn primeira_nota_livre_cria_workspace_sem_pdf() {
+        let dir = dir_teste("nota-livre-virgem");
+        let workspace = dir.join("free").join("sessao-nova");
+        assert!(!dir.join("free").exists());
+        let raiz = pasta_raiz_nota(dir.to_str().unwrap(), CURSO_LIVRE, Some("sessao-nova")).unwrap();
+        assert_eq!(raiz, workspace);
+        let nota = criar_nota(&raiz, "Notas/Primeira.md", "# Primeira nota").unwrap();
+        assert_eq!(nota.path.as_deref().map(Path::new), Some(workspace.join("Notas").join("Primeira.md").as_path()));
+        assert_eq!(std::fs::read_to_string(workspace.join("Notas").join("Primeira.md")).unwrap(), "# Primeira nota");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn doc_atividade_grava_e_recusa_id_ruim() {
