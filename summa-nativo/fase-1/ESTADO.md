@@ -4643,3 +4643,51 @@ MARCO progresso dos livros + PR #29 (14/12, head `0956690`): salvar uma página 
 O retrato dos dados reais só olhava Application Support; agora inclui a pasta do `runtimePath`.
 **PDF Linux (PR #28): recomendado não mesclar**, decisão pendente. O 1.48 deixa o título "Parte 2" sozinho no pé da folha 1. O porte imprime ~3,7% maior na vertical e 5–8% na horizontal, logo não é só entrelinha nem a fatia de altura de linha. Proposta: fatia com PDF gerado e medido no CI.
 A fazer (achados do Devin no #29): `pacote.rs` exporta `review.json`/`pdf-notes.json` da raiz em vez de `estudo/`; `estudo-shim.mjs` trunca os prompts mais novos em vez dos mais antigos e ignora contagens legadas (a verificar contra a 1.5.3).
+
+## Reprova do item 6 no commit `a7f0336` (Linux) — §7.5
+
+- Ubuntu 22.04.5 x86-64, WebKitGTK 2.50.4, Xvfb. Porte
+  compilado de `a7f0336` com `npm run tauri build -- --debug --no-bundle`
+  (regra `orphans: 1; widows: 1` presente no HTML empacotado).
+  PDFs gerados em perfis isolados com a semente sintética de
+  60 parágrafos: sonda `d2d3` no Tauri e
+  `scripts/sondar-fiel-material-pdf.cjs` na 1.5.3 (Electron 45.6.1).
+- `pdftotext -layout`: quatro folhas A4 em ambos. O porte
+  fecha em **15/31/48/60** (15, 16, 17, 12 parágrafos);
+  a 1.5.3, em **15/32/49/60** (15, 17, 17, 11).
+  Os 60 marcadores aparecem em ordem, sem repetição. O §32
+  vai da folha 2 para a 3 e o §49 da 3 para a 4.
+- **Alvo não atingido; segue `[~]` para decisão do orquestrador.**
+  Os quatro PNGs do porte são idênticos aos da execução em
+  `b9a0681`, que retirou a regra de CSS.
+  [Contagem](../tauri/capturas-prova-b11d2d3/item6-linux/contagem.log) ·
+  [Comparativo visual dos fins das folhas 2 e 3 (fiel à esquerda, porte à direita)](../tauri/capturas-prova-b11d2d3/item6-linux/comparacao-quebras.png) ·
+  [Capturas das quatro folhas de cada PDF](../tauri/capturas-prova-b11d2d3/item6-linux/).
+
+## Correção das quebras do PDF Livre no Linux — §7.5
+
+- Mesma matéria sintética e VM da reprova. Em ambos os motores o
+  parágrafo tem `11pt/1.55`, margem vertical de ~8,07 px e
+  `orphans/widows: 3` antes de imprimir; a STIX Two Text
+  embutida carrega nos dois (CDP confirma seu uso na fiel;
+  `pdffonts` lista subconjuntos Type 3 sem nome nos dois PDFs).
+  Com `pdftotext -bbox-layout`, o passo vertical de parágrafos
+  de duas linhas sai ~40,1 pt na fiel e 41,65 pt no WebKitGTK:
+  a diferença se acumula até não caber mais um parágrafo.
+  A regra de órfãs/viúvas em `a7f0336` não mudou a saída;
+  reduzir a escala GTK também mudou o recuo e duplicou
+  conteúdo na quebra, então foi descartado.
+- `6bfa369` reduz apenas a entrelinha herdada do PDF Livre
+  para `1.48` em `@media print`, sob o atributo que o
+  Rust só define no Linux. Sem alterar fontes, margens A4,
+  regras de quebra ou a entrelinha própria dos modelos nomeados.
+  O passo impresso passa a 40,05 pt e as duas exportações no
+  Linux fecham em **15/32/49/60** (15, 17, 17, 11).
+  macOS e Windows não recebem o seletor; as contagens de
+  parágrafos nesses sistemas não foram medidas nesta prova.
+- `npm run tauri build -- --debug --no-bundle`, sonda real
+  `d2d3` isolada sob Xvfb, `pdftotext -layout` e
+  `pdftoppm -r 96 -png`.
+  [Contagem](../tauri/capturas-prova-b11d2d3/item6-linux/corrigido/contagem.log) ·
+  [Comparativo dos fins das folhas 2 e 3 (fiel à esquerda)](../tauri/capturas-prova-b11d2d3/item6-linux/corrigido/comparacao-quebras.png) ·
+  [Capturas das quatro folhas de ambos os lados](../tauri/capturas-prova-b11d2d3/item6-linux/corrigido/).

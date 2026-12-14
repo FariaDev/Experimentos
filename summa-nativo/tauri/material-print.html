@@ -19,6 +19,9 @@
     break-inside: avoid;
   }
   [data-margens-no-fluxo] .pdf-doc .pdf-run-foot .pdf-run-r { display: none }
+  /* A entrelinha impressa do WebKitGTK é maior que a do Chromium
+     no modelo Livre, mesmo com o mesmo valor CSS (item 6). */
+  [data-margens-no-fluxo] .pdf-doc { line-height: 1.48 }
 }
 </style>
 </head>
