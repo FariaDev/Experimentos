@@ -1115,7 +1115,9 @@ function criarMetodosLivros(deps) {
     livrosQuizDispensar,
     livrosProvaAbrir,
     livrosProvaConcluir,
-    livrosTutorAbrir: (id, _leitura, opcoes) => livrosTutorAbrir(id, _leitura, opcoes),
+    /* O preload fiel chama `livrosTutorAbrir(id, options)`: sem este
+       ajuste, o `{fresh: true}` caía em `_leitura` e era ignorado. */
+    livrosTutorAbrir: (id, opcoes) => livrosTutorAbrir(id, null, opcoes),
     livrosTutorEnviar,
     livrosTutorParar,
     livrosTutorSelecao,
