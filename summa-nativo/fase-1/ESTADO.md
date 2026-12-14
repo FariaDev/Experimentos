@@ -4326,6 +4326,47 @@ Wayland, outros DPIs, monitores físicos e Windows/macOS com
 dois monitores não foram ensaiados (dono: Lucas).
 [Medidas, logs e fotos antes/depois](../tauri/RESULTADO-SEGUNDO-MONITOR.md).
 
+## MARCO Estatísticas + limpeza autorizada (13/12 ~23:50 BRT)
+
+- Estatísticas FECHADO: merge `3cab138` sobre o PR #6 +
+  merge do remoto PR #7 (`96d517c`) + fix dev-dep `fc31f1b`;
+  push `fc31f1b`, CI `49198085940` ×3 verde,
+  `ALL PROOFS CHECK` 1×/job. Suíte local final: npm 701/701,
+  fidelidade 673, check/parity/proof/tear, cargo 277/1
+  ignored, bundle assinado 23:19, janela 10/10 MD5 igual
+  (`151c394f…`), atualizador 3/3. PARIDADE 47 [x] / 8 [~].
+  Defeito do PR #7 achado e corrigido aqui: teste de
+  geometria usava `tempfile` sem dev-dependency (no Linux já
+  era dep de produção) — cargo test vermelho no macOS antes
+  do fix.
+- Claude (app já fechado, sem quit): apagados só
+  `vm_bundles/claudevm.bundle` (11 GB), `Cache` (1,0 GB),
+  `claude-code` (386 MB), `claude-code-vm` (384 MB) e
+  `Shared Dictionary` (69 MB). Intactos: `scratch-workspaces`,
+  `Partitions`, sessões, `IndexedDB`, `Local Storage`.
+  df antes/depois dessa etapa: 27.099.284 → 40.986.828 KiB
+  (+13.887.544 KiB liberados).
+- Worktrees: inventário um a um (143 registradas: limpa +
+  `git cherry` sem `+` contra o remoto = candidata).
+  Removidas 125 com `git worktree remove` (sem `--force`),
+  0 falhas, `git worktree prune` depois; branches mantidas.
+  `~/.t3/worktrees/Experimentos`: 15 GB → 797 MB.
+  Mantidas de propósito: protegidas (fase-1 no HD, esta
+  thread, `estatisticas-resumo`, `passagem-atualizacao`,
+  `item6-pdf-linux-quebras`, repo principal) e 12
+  mescladas-mas-sujas (não commitadas): `b11-r3capturas-
+  recaptura`, `geogebra-export-pixel-evidence`,
+  `b11-biblioteca-pre2`, `b11-capturas-pendentes-pre2`,
+  `b11-d23-pre2`, `f3-b7-tamanho`, `f4-setup-virgem`,
+  `f6-material-menu`, `b11-janela-isolamento`,
+  `b11-janela-iso-pre`, `b11-n36-pre2`, `rust-a5-impressao`.
+  Lista completa das 125 em `/tmp/wt-removidas.txt` (sessão).
+  df da etapa: 40.352.740 → 40.284.200 KiB (a maioria das
+  candidatas morava no HD externo; o ganho interno veio do
+  Claude). Clones `iso-*` e `recuperado-2026-12-13` intactos.
+- CloudStorage (só leitura): 16 GB, tudo Google Drive
+  (`lucasfaria947@gmail.com`), dentro só `Movies` (16 GB).
+  Nada tocado ali.
 ## Prova de campo da notificação do bundle instalado no macOS — 14/12/2026
 
 Passo 3 da seção 7, base `f80ee87`, CI run `49195346450` (artefato
@@ -4410,3 +4451,60 @@ só esse job foi repetido, sem alteração no código. Os gates
 macOS passaram em `06a4869` (janela 10/10, atualizador 3/3 com
 chave descartável); não foram repetidos no artefato de
 `310e32b`.
+
+## Itens A/B: entregáveis escritos em fatia própria (13/12 ~23:40)
+
+- Item B: `PASSAGEM-ATUALIZACAO.md` + patch
+  `passagem-atualizacao-electron-para-tauri.patch` na branch
+  `t3/passagem-atualizacao` (worktree `passagem-atualizacao`).
+  Opção recomendada: ponte pela troca de instalador que já
+  existe na 1.5.3 — patch de 5 arquivos (nomes de asset Tauri
+  em `updater-signature.cjs`, `.app` dentro do dmg em
+  `installer-switch.cjs`, asserts/fake de teste), gerado
+  sobre cópias exatas da 1.5.3 e conferido com
+  `git apply --check` limpo. Release Tauri precisa publicar
+  manifesto+assinatura Ed25519 no formato atual (chave real
+  fica com o Lucas). Modo zip segue como limite registrado
+  (opção B manual para esses usuários).
+- Item A: mesma pasta provada por leitura —
+  `dir_casca_de` (`lib.rs:106`, testes dos 3 SOs em
+  `lib.rs:2016`) espelha `defaultUserDataDirectory`
+  (`Mesa de Estudos` sob os mesmos bases por SO). Logo não
+  há cópia de migração a implementar para os dados de estudo
+  (config/estado/lojas vivem nessa pasta nos dois apps). O
+  resíduo é só `localStorage` do renderer (densidade +
+  rascunhos do sidechat): preferência/efêmero no perfil do
+  WKWebView, recomeça vazio — registrado, sem dado de estudo
+  envolvido. Passo de campo Win/Linux adicionado no
+  DEVIN.md §7 (novo item 6; SÓ O LUCAS renumerado 7–9).
+- df em 13/12 ~23:30: 24.277.396 KiB — segue abaixo do piso;
+  retomada do Estatísticas (bundle/janela/atualizador/push/
+  CI) continua sendo o próximo passo pesado, nesta branch
+  mergeando depois dela.
+
+## MARCO docs (item B) + galeria v1 da varredura (14/12 ~00:20)
+
+- Fatia de documentação `5427f1f` mesclada (`f517166`):
+  PASSAGEM-ATUALIZACAO + patch conferido. Push sem CI por
+  filtro de paths (só `summa-nativo/tauri/**` dispara);
+  workflow disparado à mão: run `49201347333` ×3 verde no
+  head `f517166`, `ALL PROOFS CHECK` 1×/job. Suíte completa
+  local na árvore mesclada (npm 701, cargo 277, bundle,
+  janela 10/10 MD5 `94ab0808…`, atualizador 3/3).
+- Varredura de paridade (fatia `t3/varredura-paridade`):
+  galeria v1 em `summa-nativo/fase-1/galeria-paridade/`
+  (14 pares × fiel/porte/diff, ≤1400 px, índice com AE e
+  veredito lido dos diffs). Mesa/editor/configurações
+  recapturados com os scripts atuais (tamanhos antigos
+  divergiam); `capturar-153-b6.mjs` corrigido para rodar a
+  fiel do ref153 como o B7 (a cópia Summa153.app não existe
+  mais) e semente B6 do porte alinhada à fiel
+  ("Estudo (B.1)").
+- Diferenças de layout achadas (viram fatias próprias):
+  mesa (linhas da lista deslocadas), editor (posição da
+  página/diálogo), tutor claro (painel lateral diverso);
+  tutor escuro é par inválido (estados diferentes) —
+  recapturar alinhado na continuação. Leitor: só a capa do
+  livro difere (caixas iguais).
+
+MARCO galeria v1 (14/12): `summa-nativo/fase-1/galeria-paridade/` no remoto (`6346624`): 14 pares fiel/porte/diff ≤1400 px + `indice.md` (AE e veredito lido dos diffs). Suíte local: npm 701/701, fidelidade 673, check 290, parity/proof/tear verdes, cargo 277/1 ignored. CI run `49203346534` ×3 verde no head, `ALL PROOFS CHECK` 1×/job. Diferenças de layout: mesa, editor, tutor claro; tutor escuro = par inválido (estados diferentes, recapturar). Só antialias: curso, estatísticas, configurações. Leitor: só a capa difere (caixas iguais).

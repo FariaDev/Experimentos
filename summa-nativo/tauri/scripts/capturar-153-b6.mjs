@@ -18,17 +18,17 @@ const destino = process.argv[4];
 const secaoTexto = process.argv[5] || '';
 if (!destino) throw new Error('uso: capturar-153-b6.mjs <claro|escuro> <pt|en> <destino.png> [textoDaSecao]');
 
-const BASE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b6-prova');
-const APP = path.join(BASE, 'Summa153.app');
-const BINARIO = path.join(APP, 'Contents/MacOS/Electron');
+const BASE = process.env.B6_BASE || path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b6-prova');
+/* Varredura: fiel rodada do fonte ref153 (Electron próprio, como
+   capturar-153-b7), não da cópia Summa153.app que não existe mais. */
+const REF_DESK = process.env.SUMMA153_REF_DESK || '/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153';
+const BINARIO = path.join(REF_DESK, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
 const RUNTIME = path.join(BASE, `runtime153-b6-${tema}-${idioma}`);
 const iso = criarBaseIsolada('capturar-153-b6');
 const PDF_ORIGEM = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b2-prova/sintetico-1000.pdf');
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 
-if (!existsSync(BINARIO)) {
-  throw new Error(`cópia isolada da 1.5.3 não achada em ${BINARIO}; ditto de /tmp/summa-nativo-base/Summa.app antes.`);
-}
+if (!existsSync(BINARIO)) throw new Error(`Electron da fiel 1.5.3 não achado em ${BINARIO} (ref153 sem node_modules? instale antes)`);
 
 function semearRuntime() {
   const pastaCurso = path.join(RUNTIME, 'Estudo (B.1)');
@@ -51,7 +51,7 @@ function semearRuntime() {
     ]}},
   };
   writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify(config, null, 2)}\n`);
-  const conversations = createRequire(path.join(APP, 'Contents/Resources/app/package.json'))('./src/agents/conversations.cjs');
+  const conversations = createRequire(path.join(REF_DESK, 'package.json'))('./src/agents/conversations.cjs');
   const sessao = conversations.createNativeConversation({runtime: RUNTIME, courseId: cursoId, engine: 'opencode'});
   const desk = {
     courseId: cursoId, session: sessao,
@@ -156,7 +156,7 @@ semearRuntime();
 const ambiente = ambienteIsolado(iso, {
   LEARNING_DESK_RUNTIME: RUNTIME,
 });
-const filho = spawn(BINARIO, [...argumentosElectronIsolados(iso), '--remote-debugging-port=0'], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+const filho = spawn(BINARIO, [REF_DESK, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0'], {cwd: REF_DESK, env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 let saidaDevtools = '';
 filho.stderr.on('data', (pedaco) => { saidaDevtools += String(pedaco); });
 
