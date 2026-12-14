@@ -372,7 +372,19 @@ pub fn casca_listar_pdfs(dir: String) -> Result<Vec<EntradaPdf>, String> {
             "casca_listar_pdfs: recebido dir {dir:?}; esperado uma pasta existente."
         ));
     }
-    Ok(listar_pdfs(raiz))
+    let mut pdfs = listar_pdfs(raiz);
+    for pdf in &mut pdfs {
+        pdf.folder = Path::new(&pdf.folder)
+            .strip_prefix(raiz)
+            .map(|pasta| {
+                pasta.components()
+                    .map(|componente| componente.as_os_str().to_string_lossy())
+                    .collect::<Vec<_>>()
+                    .join("/")
+            })
+            .unwrap_or_default();
+    }
+    Ok(pdfs)
 }
 
 /// O resumo de uma pasta solta/escolhida na primeira abertura (o
@@ -573,6 +585,23 @@ mod testes {
         ));
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn biblioteca_da_materia_devolve_subpastas_relativas() {
+        let dir = dir_temporario("biblioteca");
+        let apoio = dir.join("Apoio").join("Tabelas");
+        std::fs::create_dir_all(&apoio).unwrap();
+        std::fs::write(dir.join("Aula.pdf"), b"%PDF").unwrap();
+        std::fs::write(apoio.join("Tabela.pdf"), b"%PDF").unwrap();
+
+        let pdfs = casca_listar_pdfs(dir.to_string_lossy().into_owned()).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(pdfs.len(), 2);
+        assert_eq!(pdfs[0].name, "Aula.pdf");
+        assert_eq!(pdfs[0].folder, "");
+        assert_eq!(pdfs[1].name, "Tabela.pdf");
+        assert_eq!(pdfs[1].folder, "Apoio/Tabelas");
     }
 
     #[test]
