@@ -109,7 +109,7 @@ test('P1-3: runtime virgem lê anotações vazias e não grava semente na loja',
 });
 
 test('P1-3: Caderno virgem lista vazio e nenhuma nota é criada sem costura de prova', async () => {
-  const lista = await desk.courseNotesList({});
+  const lista = await desk.courseNotesList('curso-b1');
   assert.deepEqual(lista, [], 'antes: criava Aula 1/Aula 2 de verdade na pasta isolada');
   assert.equal(notasCursoFake.size, 0);
   assert.ok(!comandos.some(([c]) => c === 'casca_curso_notas_criar'));

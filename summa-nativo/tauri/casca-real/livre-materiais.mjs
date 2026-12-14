@@ -380,7 +380,8 @@ function criarMateriaisLivres(sessoes, deps) {
     const config = (await deps.lerConfigJson()) || {};
     const atuais = (Array.isArray(config.courses) ? config.courses : [])
       .filter((/** @type {any} */ curso) => curso && curso.id !== alvo.cursoId && curso.id !== ID_LIVRE);
-    await deps.gravarConfigJson({...config, courses: [...atuais, {id: alvo.cursoId, name: alvo.nome, path: alvo.path}]});
+    const configAtualizada = {...config, courses: [...atuais, {id: alvo.cursoId, name: alvo.nome, path: alvo.path}]};
+    await deps.gravarConfigJson(configAtualizada);
     const desk = await deps.lerDesk();
     await deps.gravarDesk({
       ...desk,
@@ -389,6 +390,7 @@ function criarMateriaisLivres(sessoes, deps) {
       activeSession: alvo.sessaoToken || desk.activeSession || '',
       courseStates: {...(desk.courseStates || {}), [alvo.cursoId]: alvo.courseState || {}},
     });
+    return configAtualizada;
   }
 
   /**
@@ -478,7 +480,7 @@ function criarMateriaisLivres(sessoes, deps) {
       await deps.abrirDiario({token, arquivos, registro: registroDiario});
       try {
         await deps.marcarDiario(token, 'applying');
-        await aplicarConfigEDeskPromocao({
+        const configAtualizada = await aplicarConfigEDeskPromocao({
           cursoId, nome, path: plano.folderPath, courseState,
           sessaoToken: registro.nativePath || '',
         });
@@ -495,7 +497,7 @@ function criarMateriaisLivres(sessoes, deps) {
         await sessoes.persistir();
         await deps.marcarDiario(token, 'committed');
         await deps.concluirDiario(token);
-        await deps.adotarPromocao({cursoId, cursoNome: nome, courseState, sessaoToken: registro.nativePath || ''});
+        await deps.adotarPromocao({cursoId, cursoNome: nome, courseState, sessaoToken: registro.nativePath || '', configAtualizada});
         deps.registrarReal('livre.promover', `${nome} -> ${plano.folderPath}`);
         return {created: true, course: {id: cursoId, name: nome}, data: await deps.dadosCorrentes()};
       } catch (erro) {
@@ -583,7 +585,7 @@ function criarMateriaisLivres(sessoes, deps) {
           recuperados += 1;
           continue;
         }
-        await aplicarConfigEDeskPromocao({
+        const configAtualizada = await aplicarConfigEDeskPromocao({
           cursoId: executado.courseId, nome: executado.courseName || plano.folderName || 'Matéria',
           path: plano.folderPath, courseState: executado.courseState || {},
           sessaoToken: executado.nativePath || '',
@@ -603,7 +605,7 @@ function criarMateriaisLivres(sessoes, deps) {
         await deps.concluirDiario(token);
         await deps.adotarPromocao({
           cursoId: executado.courseId, cursoNome: executado.courseName || plano.folderName,
-          courseState: executado.courseState || {}, sessaoToken: executado.nativePath || '',
+          courseState: executado.courseState || {}, sessaoToken: executado.nativePath || '', configAtualizada,
         });
       }
       recuperados += 1;

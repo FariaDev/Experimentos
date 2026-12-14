@@ -3,7 +3,7 @@
    porte, por tauri-driver (Linux/WebKitGTK ou Windows/WebView2; o macOS não
    tem servidor WebDriver). Runtime, HOME e TMPDIR isolados
    (isolamento-captura.mjs) e só a semente sintética de prova
-   (SUMMA_NATIVO_TUTOR_FAKE=1 liga `semearNotasCurso`).
+   (SUMMA_NATIVO_TUTOR_FAKE=1).
    Fluxo, como na 1.5.3: aba Caderno → Notas → nota "Aula 1" → o texto aparece
    na leitura com "Editar" → Editar abre o editor com o texto, "Salvar" e a
    ajuda de atalhos → Salvar grava no arquivo e volta à leitura.
@@ -12,17 +12,24 @@
    Linux: xvfb-run -a node scripts/provar-tauri-nota-markdown.mjs ... */
 
 import {spawn} from 'node:child_process';
-import {mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {ErroNomeadoCaptura, dimensoesPng} from './captura-cdp.mjs';
 import {localizarTauriDriver} from './capturar-tauri-webdriver.mjs';
 import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
+import {DESCRITOR_TUTOR, SESSAO_TUTOR} from '../casca-real/tutor-fake.mjs';
 
 const MARCADOR_SINTETICO = 'Curso Sintético Notas';
+const TITULO_DA_SEMENTE = 'Aula 1 — nota da matéria';
 const TEXTO_DA_SEMENTE = 'Funções contínuas, limites e o teorema do valor intermediário.';
 const LINHA_NOVA = 'Linha nova gravada pela prova de janela.';
+const TITULO_NOVO = 'Nota nova: síntese';
+const NOME_NOVO = 'Nota nova- síntese.md';
+const CONTEUDO_NOVO = '# Nova nota sintética\n\nResumo para a prova de janela.\n';
+const CARTAO = 'card-11111111-2222-4333-8444-555555555555';
 
 /** @param {string[]} argv @returns {{binario: string, tema: string, saida: string, porta: number}} */
 export function analisarArgumentosNota(argv) {
@@ -43,7 +50,10 @@ export function analisarArgumentosNota(argv) {
 /** Semeia o runtime isolado com a matéria sintética e o tema. @param {string} dir @param {string} tema */
 function semearRuntime(dir, tema) {
   const pastaCurso = path.join(dir, 'curso-notas');
-  mkdirSync(pastaCurso, {recursive: true});
+  const pastaNotas = path.join(pastaCurso, 'Notas');
+  mkdirSync(pastaNotas, {recursive: true});
+  const nota = path.join(pastaNotas, `${TITULO_DA_SEMENTE}.md`);
+  writeFileSync(nota, `# ${TITULO_DA_SEMENTE}\n\n${TEXTO_DA_SEMENTE}\n`);
   writeFileSync(path.join(dir, 'config.json'), `${JSON.stringify({
     vaultPath: '', runtimePath: dir, piPath: '', claudePath: '', xournalPath: '', opencodePath: '',
     courses: [{id: 'curso-notas', name: MARCADOR_SINTETICO, path: pastaCurso, color: '#graphite'}], hiddenCourses: [],
@@ -52,13 +62,21 @@ function semearRuntime(dir, tema) {
     theme: tema === 'escuro' ? 'dark' : 'light', chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3',
   })}\n`);
   conferirSementeSintetica(dir, MARCADOR_SINTETICO);
-}
-
-/** Arquivos `.md` sob `raiz` (a nota gravada de verdade pelo Rust). @param {string} raiz @returns {string[]} */
-function notasNoDisco(raiz) {
-  return readdirSync(raiz, {recursive: true, withFileTypes: true})
-    .filter((e) => e.isFile() && e.name.endsWith('.md'))
-    .map((e) => path.join(e.parentPath, e.name));
+  const estudo = path.join(dir, 'estudo');
+  mkdirSync(estudo, {recursive: true});
+  const sessao = {id: SESSAO_TUTOR, path: DESCRITOR_TUTOR, label: 'Conversa sintética de notas', engine: 'opencode', started: Date.now()};
+  writeFileSync(path.join(estudo, 'tutor-sessoes.json'), JSON.stringify({
+    counter: 1, current: sessao.id, sessions: [sessao], selecao: null, resumos: {},
+  }));
+  const cartao = {
+    schemaVersion: 1, id: CARTAO, kind: 'note', session: sessao.path, createdAt: sessao.started,
+    state: {$: 'NoteStatus.Pending'}, title: TITULO_NOVO, content: CONTEUDO_NOVO,
+  };
+  const chave = createHash('sha256').update(sessao.path).digest('hex').slice(0, 40);
+  writeFileSync(path.join(estudo, 'cards.json'), JSON.stringify({
+    sessions: {[chave]: {session: sessao.path, cards: [cartao]}},
+  }));
+  return nota;
 }
 
 /** Cliente WebDriver mínimo (fetch do Node 22). @param {number} porta */
@@ -92,7 +110,7 @@ async function esperar(condicao, oQue, ms = 20000) {
 async function principal(argv) {
   const args = analisarArgumentosNota(argv);
   const iso = criarBaseIsolada(`provar-tauri-nota-markdown-${args.tema}`);
-  semearRuntime(iso.runtimeDir, args.tema);
+  const notaDaMateria = semearRuntime(iso.runtimeDir, args.tema);
   mkdirSync(args.saida, {recursive: true});
   const filho = spawn(localizarTauriDriver(null), ['--port', String(args.porta)], {
     env: ambienteIsolado(iso, {
@@ -129,9 +147,11 @@ async function principal(argv) {
     await esperar(() => js(`const aba=[...document.querySelectorAll('header button, header [role=tab]')]
       .find((el) => el.textContent.trim().startsWith('Caderno'));if(!aba)return false;aba.click();return true;`), 'aba Caderno');
     await esperar(() => clicar('.notebook-segment button:nth-child(2)'), 'segmento Notas');
+    await esperar(() => js(`return !!document.querySelector('#notebook-notes:not([hidden]) .notebook-notes-row');`), 'lista de notas montada', 8000).catch(() => null);
+    relatorio.capturas.push(await fotografar('lista'));
     await esperar(() => js(`const linha=[...document.querySelectorAll('.notebook-notes-row')]
-      .find((el) => el.textContent.includes('Aula 1'));if(!linha)return false;linha.click();return true;`), 'nota "Aula 1" da semente na lista');
-    relatorio.etapas.push('nota selecionada');
+      .find((el) => el.textContent.includes(arguments[0]));if(!linha)return false;linha.click();return true;`, [TITULO_DA_SEMENTE]), 'nota da matéria na lista', 8000);
+    relatorio.etapas.push('nota da matéria selecionada');
     try {
       await esperar(async () => (await texto('.notebook-note-markdown')).includes(TEXTO_DA_SEMENTE), 'texto da nota na leitura', 8000);
     } finally {
@@ -152,9 +172,19 @@ async function principal(argv) {
     await js(`const f=document.querySelector('.notebook-note-editor');f.value+=arguments[0];f.dispatchEvent(new Event('input',{bubbles:true}));`, [`\n${LINHA_NOVA}\n`]);
     await clicar('.notebook-note-done');
     await esperar(async () => (await texto('.notebook-note-markdown')).includes(LINHA_NOVA), 'leitura com a linha salva');
-    const gravada = notasNoDisco(iso.base).find((f) => readFileSync(f, 'utf8').includes(LINHA_NOVA));
-    if (!gravada) throw new ErroNomeadoCaptura('ERRO_GRAVACAO', `nenhuma .md em ${iso.base} com a linha nova`);
-    relatorio.etapas.push(`Salvar gravou ${path.relative(iso.base, gravada)} e voltou à leitura`);
+    if (!readFileSync(notaDaMateria, 'utf8').includes(LINHA_NOVA)) throw new ErroNomeadoCaptura('ERRO_GRAVACAO', `linha nova ausente em ${notaDaMateria}`);
+    relatorio.etapas.push(`Salvar gravou ${notaDaMateria} e voltou à leitura`);
+    await js(`return window.desk.noteCardSave({id: arguments[0]});`, [CARTAO]);
+    const notaNova = path.join(path.dirname(notaDaMateria), NOME_NOVO);
+    if (readFileSync(notaNova, 'utf8') !== CONTEUDO_NOVO || existsSync(path.join(iso.runtimeDir, 'Notas'))) {
+      throw new ErroNomeadoCaptura('ERRO_CRIACAO', `esperado conteúdo sintético em ${notaNova} e nenhuma pasta Notas no runtime`);
+    }
+    relatorio.etapas.push(`Guardar no cartão criou ${notaNova}; não criou Notas no runtime`);
+    await clicar('.notebook-segment button:first-child');
+    await clicar('.notebook-segment button:nth-child(2)');
+    await esperar(() => js(`return [...document.querySelectorAll('.notebook-notes-row')]
+      .some((el) => el.textContent.includes(arguments[0]));`, [path.parse(NOME_NOVO).name]), 'nota nova na lista');
+    relatorio.capturas.push(await fotografar('nova-nota'));
     relatorio.ok = true;
   } catch (erro) {
     relatorio.erro = erro instanceof Error ? erro.message : String(erro);

@@ -419,22 +419,22 @@ test('notas do curso: virgem lista vazio; criada à mão, ler, gravar com revis�
      vazio como na fiel — a lista só ganha a nota criada de verdade. */
   const mundo = criarMundo();
   const estudo = criarMetodosEstudo(depsEstudo(mundo));
-  assert.deepEqual(await estudo.metodos.courseNotesList(), []);
-  await mundo.invoke('casca_curso_notas_criar', {rel: 'Notas/Aula 1.md', conteudo: '# Aula 1\n\nFunções contínuas.\n'});
-  const lista = await estudo.metodos.courseNotesList();
+  assert.deepEqual(await estudo.metodos.courseNotesList(CURSO.id), []);
+  await mundo.invoke('casca_curso_notas_criar', {courseId: CURSO.id, rel: 'Notas/Aula 1.md', conteudo: '# Aula 1\n\nFunções contínuas.\n'});
+  const lista = await estudo.metodos.courseNotesList(CURSO.id);
   assert.ok(lista.length >= 1);
-  const primeira = await estudo.metodos.courseNotesRead({courseId: 'c1', rel: lista[0].rel});
+  const primeira = await estudo.metodos.courseNotesRead({courseId: CURSO.id, rel: lista[0].rel});
   assert.match(primeira.content, /./);
   const gravada = await estudo.metodos.courseNotesWrite({
-    courseId: 'c1', rel: primeira.rel, content: `${primeira.content}\nNota nova B.7.\n`,
+    courseId: CURSO.id, rel: primeira.rel, content: `${primeira.content}\nNota nova B.7.\n`,
     mtime: primeira.mtime, revision: primeira.revision,
   });
   assert.ok(gravada.revision > primeira.revision);
   await assert.rejects(
-    estudo.metodos.courseNotesWrite({courseId: 'c1', rel: primeira.rel, content: 'velha', mtime: primeira.mtime, revision: primeira.revision}),
+    estudo.metodos.courseNotesWrite({courseId: CURSO.id, rel: primeira.rel, content: 'velha', mtime: primeira.mtime, revision: primeira.revision}),
     /note\.error\.changed/,
   );
-  const revelado = await estudo.metodos.courseNotesReveal({courseId: 'c1', rel: primeira.rel});
+  const revelado = await estudo.metodos.courseNotesReveal({courseId: CURSO.id, rel: primeira.rel});
   assert.equal(revelado, undefined);
   assert.deepEqual(mundo.reveladas, [primeira.rel]);
 });
