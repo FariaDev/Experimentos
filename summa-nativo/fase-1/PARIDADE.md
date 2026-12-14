@@ -1730,12 +1730,12 @@ são trabalho da B.11:
     extraído perde a ligatura em “reflexão”; os 60 parágrafos
     constam e as páginas renderizadas não estão vazias. A
     equivalência exata entre motores segue `[~]`, dono:
-    **Devin** (prova no Linux dele) — correção de CSS de
-    impressão (orphans/widows Linux) pronta na branch
-    `t3/item6-pdf-linux-quebras`, sem merge até a prova;
-    passo exato no ESTADO (13/12) e no `DEVIN.md` §7. Quebras
-    diferentes são deslocamento de layout (DECISÃO DO DUET):
-    igualando com prova vira `[x]`; sem igualar, [~] e decisão.
+    **Duet** (decisão após a prova Linux do Devin). A tentativa
+    de CSS (orphans/widows) não mudou as quebras: os parágrafos
+    32 e 49 continuam na folha seguinte em relação à fiel.
+    [Resultado da prova](../tauri/RESULTADO-ITEM6-PDF-LINUX-QUEBRAS.md).
+    Quebras diferentes são deslocamento de layout; só vira
+    `[x]` ao igualar com prova.
   - Correção da fatia curta (`tauri/RESULTADO-B11-FATIA-CURTA.md` §1):
     a causa do cabeçalho era texto/lógica do porte, não semente — o
     `connect` servia a loja fake (`Conversa N`,
