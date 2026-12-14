@@ -4036,3 +4036,40 @@ fora da fatia; o CI Windows não roda `cargo test`.
   RESULTADO-A3; Linux provado em D-Bus isolada); item 10
   barra `[x]` com prova Win/Linux (Wayland/DPI e 2 monitores:
   dono Lucas, explicitado no B9#3).
+- INVENTÁRIO [~] DONO THREAD (13/12, pedido do Duet 21:21):
+  df medido 25.319.168 KiB (≥ piso 24.414.063, < 27 GiB —
+  sem subagentes). Fechando um por vez, com prova:
+  1. **exportpend sombreado** — o despachante
+     (`shim-boot.mjs:5857`) roteia `exportpend` a
+     `sondarProvaExportPend()`; o bloco inline em
+     `sondarProvaLateral` (≈5235) é inalcançável. Fechar =
+     remover o morto + testes verdes (comportamento visível
+     não muda).
+  2. **Estatísticas (F3)** `[~]` — fotos dos dois lados já
+     existem, mas o resumo diverge na mesma semente (bloco
+     “Pausado” × “Contando agora”, rótulo da matéria, barra).
+     Fechar = corrigir o resumo + par refeito nos dois temas.
+  3. **S1 stale:true/c3** — nomear os 2 testes cujas fixtures
+     viraram `stale:true` e provar a cobertura do caso c3
+     (“grupo não decidido e não stale não é remapeado”) com
+     teste que falha sem a correção.
+  4. **B8#10** `[~]` — sonda `prova` do porte trava no
+     `generate` em GUI (fiel já recapturada 2200×1336).
+     Fechar = destravar a sonda + recapturar só o porte nos
+     dois temas no mesmo tamanho.
+  Bloqueados nesta máquina (seguem `[~]`, dono registrado):
+  5. **Conferir — envio a provedor real** (dono orquestradora):
+     exige provedor real do usuário; transporte provado contra
+     fake nomeado. Não fecha sem conta/serve real.
+  6. **Cofre real no Windows** (dono orquestradora/máquina
+     Windows): exige sessão Windows com
+     `SUMMA_TESTE_COFRE_REAL=1`; candidato a entrar na lista
+     do Devin (máquinas na nuvem) — linguagem do §7 não o
+     incluía, fica para decisão do Duet se deve transferir.
+  7. **Flake de import no CI** (família r1-resume/Editor P1):
+     contagem 2 — run 48997691073 (Linux, crash de import,
+     rerun verde) e run 49151723091 (Windows,
+     `ERR_MODULE_NOT_FOUND` em `@tauri-apps/api`); mitigação
+     `ea6b5c7` (npm ci) aceita pelo Duet em 13/12. Segue `[~]`
+     de observação, dono verificação final: terceira
+     ocorrência vira fatia de instalação no runner.
