@@ -133,11 +133,11 @@ pub fn casca_free_material_gravar(
 
 fn apagar_material(dir: &Path, caminho: &str) -> Result<bool, String> {
     let raiz_livre = dir.join("free");
-    let raiz_canonica = std::fs::canonicalize(&raiz_livre).map_err(|e| {
+    let raiz_canonica = crate::caminho::canonico(&raiz_livre).map_err(|e| {
         format!("casca_free_material_apagar: recebido caminho {caminho:?}; esperado material dentro de {} ({e}).", raiz_livre.display())
     })?;
     let alvo = Path::new(caminho);
-    let canonico = std::fs::canonicalize(alvo).map_err(|e| {
+    let canonico = crate::caminho::canonico(alvo).map_err(|e| {
         format!("casca_free_material_apagar: recebido caminho {caminho:?}; esperado arquivo existente na área livre ({e}).")
     })?;
     let pai = canonico.parent().ok_or_else(|| {
@@ -178,7 +178,7 @@ pub(crate) fn dir_materiais_do_curso(dir_curso: &str) -> Result<PathBuf, String>
             "casca_curso_material: recebido dirCurso {dir_curso:?}; esperado caminho absoluto da pasta do curso."
         ));
     }
-    let curso = std::fs::canonicalize(raiz).map_err(|e| {
+    let curso = crate::caminho::canonico(raiz).map_err(|e| {
         format!("casca_curso_material: recebido dirCurso {dir_curso:?}; esperado pasta de curso existente: {e}")
     })?;
     if !curso.is_dir() {
@@ -192,7 +192,7 @@ pub(crate) fn dir_materiais_do_curso(dir_curso: &str) -> Result<PathBuf, String>
             "casca_curso_material: recebido {} que não é pasta comum; esperado <curso>/Materiais da Mesa como pasta.",
             materiais.display()
         )),
-        Ok(_) => Ok(std::fs::canonicalize(&materiais).map_err(|e| {
+        Ok(_) => Ok(crate::caminho::canonico(&materiais).map_err(|e| {
             format!("casca_curso_material: Materiais da Mesa não resolve: {e}")
         })?),
         Err(_) => {
@@ -284,7 +284,7 @@ pub fn casca_curso_material_gravar(
 #[tauri::command]
 pub fn casca_curso_material_apagar(dir_curso: String, caminho: String) -> Result<bool, String> {
     let dir = dir_materiais_do_curso(&dir_curso)?;
-    let canonico = std::fs::canonicalize(Path::new(&caminho)).map_err(|e| {
+    let canonico = crate::caminho::canonico(Path::new(&caminho)).map_err(|e| {
         format!("casca_curso_material_apagar: recebido caminho {caminho:?}; esperado arquivo existente em {} ({e}).", dir.display())
     })?;
     let dentro = canonico.parent() == Some(dir.as_path())
@@ -349,7 +349,7 @@ mod testes {
             b64(pdf),
         )
         .unwrap();
-        assert!(gravado.caminho.ends_with("Materiais da Mesa/Aula.pdf"), "{}", gravado.caminho);
+        assert!(Path::new(&gravado.caminho).ends_with("Materiais da Mesa/Aula.pdf"), "{}", gravado.caminho);
         assert_eq!(gravado.bytes, pdf.len());
         assert_eq!(gravado.sha256, crate::estudo::sha256_hex(pdf).unwrap());
         // Mesmo nome recusa; apagar fora da pasta do curso também.

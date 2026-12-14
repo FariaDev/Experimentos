@@ -759,6 +759,8 @@ mod test_sobre {
             while servidas < total {
                 match listener.accept() {
                     Ok((mut fluxo, _)) => {
+                        // No macOS o soquete aceito herda o modo não-bloqueante.
+                        fluxo.set_nonblocking(false).expect("conexão bloqueante");
                         let mut pedido = [0u8; 4096];
                         let _ = fluxo.read(&mut pedido).expect("ler pedido da fixture");
                         contador.fetch_add(1, Ordering::SeqCst);

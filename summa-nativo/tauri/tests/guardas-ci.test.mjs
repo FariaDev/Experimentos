@@ -959,6 +959,13 @@ test('varredura real: webview secundária sempre com perfil isolado; teste Rust 
   assert.deepEqual(problemasDirCasca, []);
 });
 
+test('varredura real: caminho canônico só por caminho.rs (no Windows o std devolve \\\\?\\C:)', () => {
+  const crus = arquivosRastreados('summa-nativo/tauri/src-tauri/src', /\.rs$/)
+    .filter((arquivo) => !arquivo.endsWith('/caminho.rs'))
+    .filter((arquivo) => /\bcanonicalize\s*\(/.test(readFileSync(path.join(RAIZ_REPO, arquivo), 'utf8')));
+  assert.deepEqual(crus, [], 'use crate::caminho::canonico');
+});
+
 test('workflow roda cargo test completo e o retrato dos dados reais nos três sistemas', () => {
   const texto = readFileSync(
     path.join(RAIZ_REPO, '.github/workflows/summa-nativo-tauri-builds.yml'), 'utf8');
