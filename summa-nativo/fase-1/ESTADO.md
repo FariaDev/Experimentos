@@ -4420,3 +4420,28 @@ apenas pela prova com o instalador Windows (NSIS/MSI) (dono: Lucas).
   retomada do Estatísticas (bundle/janela/atualizador/push/
   CI) continua sendo o próximo passo pesado, nesta branch
   mergeando depois dela.
+
+## MARCO docs (item B) + galeria v1 da varredura (14/12 ~00:20)
+
+- Fatia de documentação `5427f1f` mesclada (`f517166`):
+  PASSAGEM-ATUALIZACAO + patch conferido. Push sem CI por
+  filtro de paths (só `summa-nativo/tauri/**` dispara);
+  workflow disparado à mão: run `49201347333` ×3 verde no
+  head `f517166`, `ALL PROOFS CHECK` 1×/job. Suíte completa
+  local na árvore mesclada (npm 701, cargo 277, bundle,
+  janela 10/10 MD5 `94ab0808…`, atualizador 3/3).
+- Varredura de paridade (fatia `t3/varredura-paridade`):
+  galeria v1 em `summa-nativo/fase-1/galeria-paridade/`
+  (14 pares × fiel/porte/diff, ≤1400 px, índice com AE e
+  veredito lido dos diffs). Mesa/editor/configurações
+  recapturados com os scripts atuais (tamanhos antigos
+  divergiam); `capturar-153-b6.mjs` corrigido para rodar a
+  fiel do ref153 como o B7 (a cópia Summa153.app não existe
+  mais) e semente B6 do porte alinhada à fiel
+  ("Estudo (B.1)").
+- Diferenças de layout achadas (viram fatias próprias):
+  mesa (linhas da lista deslocadas), editor (posição da
+  página/diálogo), tutor claro (painel lateral diverso);
+  tutor escuro é par inválido (estados diferentes) —
+  recapturar alinhado na continuação. Leitor: só a capa do
+  livro difere (caixas iguais).

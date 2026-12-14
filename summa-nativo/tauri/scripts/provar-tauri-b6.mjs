@@ -20,7 +20,9 @@ const iso = criarBaseIsolada('provar-tauri-b6');
 /* Runtime SOB a iso desta execução (revisão Testes M5): nada de pasta
    fixa compartilhada acumulando estado entre corridas. */
 const DIR_VIRGEM = path.join(iso.runtimeDir, 'virgem');
-const MARCADOR_B6 = 'Cálculo ILucas';
+/* Varredura: mesmo nome da semente da fiel B6 ('Estudo (B.1)') para o
+   par de configurações comparar a mesma matéria dos dois lados. */
+const MARCADOR_B6 = 'Estudo (B.1)';
 const PASTA_DADOS = path.join(DIR_VIRGEM, 'dados');
 const PDF_SINTETICO = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b2-prova/sintetico-1000.pdf');
 
