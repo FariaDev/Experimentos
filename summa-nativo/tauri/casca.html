@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-FD3mHGypq3NRqsHK7zqVZmwS3YFLZnlib4bL7CzWyoY=' 'wasm-unsafe-eval' 'sha256-FD3mHGypq3NRqsHK7zqVZmwS3YFLZnlib4bL7CzWyoY=' 'sha256-FD3mHGypq3NRqsHK7zqVZmwS3YFLZnlib4bL7CzWyoY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-7hxCaph4SAdQXo8CqIb0ohT4YjvRVAVHENR32eVOLDU=' 'wasm-unsafe-eval' 'sha256-7hxCaph4SAdQXo8CqIb0ohT4YjvRVAVHENR32eVOLDU=' 'sha256-7hxCaph4SAdQXo8CqIb0ohT4YjvRVAVHENR32eVOLDU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -8785,9 +8785,10 @@ function criarMetodosEstudo(deps) {
     await invoke('casca_estudo_quarentenar', {nome: 'pdf-notes.json', carimbo}).catch(() => null);
   }
 
-  async function persistirNotas(key, shaped, raw, corrupt = false) {
+  async function persistirNotas(key, shaped, raw, corrupt = false, legado = null) {
     if (corrupt) await quarentenarLojaCorrompida();
     const store = {...raw};
+    if (legado) delete store[legado];
     if (shaped.length) store[key] = shaped;
     else delete store[key];
     const keys = Object.keys(store);
@@ -8830,6 +8831,13 @@ function criarMetodosEstudo(deps) {
     return scopeOf({courseId: curso.id, conversationId: sessao.conversationId});
   }
 
+  function notasDoEscopo(store, key) {
+    const idLegado = deps.chaveLegadaCurso?.(deps.cursoAtual?.()?.id);
+    const candidato = idLegado ? scopeOf({courseId: idLegado}) : null;
+    const legado = !Object.hasOwn(store, key) && candidato && Object.hasOwn(store, candidato) ? candidato : null;
+    return {items: normalizarListaNotas(store[legado ?? key]), legado};
+  }
+
   /* Semente sintética só sob a costura de prova (`sementeDeProva` do
      boot: tutor fake ou medir ligados): runtime comum nasce vazio,
      como a fiel — ninguém vê anotação que não escreveu. Substrato da
@@ -8861,15 +8869,15 @@ function criarMetodosEstudo(deps) {
     const key = await escopoAtual();
     escopoCapturado = key;
     const {store, corrupt} = await lerNotasStore();
-    if (!store[key]) await semearNotas(store, key, corrupt);
-    return {items: normalizarListaNotas(store[key]), scope: key};
+    if (!store[key] && !notasDoEscopo(store, key).legado) await semearNotas(store, key, corrupt);
+    return {items: notasDoEscopo(store, key).items, scope: key};
   }
 
   async function studyNotesSave(payload = {}) {
     const key = await escopoAtual();
     conferirEscopoCapturado(key, 'salvar');
     const {store, corrupt} = await lerNotasStore();
-    const atual = normalizarListaNotas(store[key]);
+    const {items: atual, legado} = notasDoEscopo(store, key);
     const mode = payload.mode === 'edit' ? 'edit' : payload.mode === 'remove' ? 'remove' : 'add';
     const source = normalizarNota(payload.item);
     const keyRaw = payload.key ?? (payload.id ? {id: String(payload.id)} : null);
@@ -8902,7 +8910,7 @@ function criarMetodosEstudo(deps) {
       shaped = shapedNotas(coreArray(annotCore.addItem(lista, itemCore(fresh))), atual, fresh);
     }
     if (JSON.stringify(shaped) === JSON.stringify(atual)) return {items: atual, scope: key};
-    await persistirNotas(key, shaped, store, corrupt);
+    await persistirNotas(key, shaped, store, corrupt, legado);
     const retorno = {items: shaped, scope: key};
     if (mode === 'remove' && removida) {
       const token = undoStore.issue(key, {item: removida, index: atual.findIndex((one) => one.id === removida.id)});
@@ -9519,7 +9527,7 @@ function criarMetodosEstudo(deps) {
     /* Anotações do leitor. */
     const key = await escopoAtual();
     const {store} = await lerNotasStore();
-    for (const item of normalizarListaNotas(store[key])) {
+    for (const item of notasDoEscopo(store, key).items) {
       docs.push({
         prefixo: 'nt', source: 'nota', kind: 'note', courseId: curso.id || '', courseName: curso.name || '',
         title: item.quote || item.note, text: `${item.quote}\n${item.note}`, page: item.ref.page,
@@ -10129,10 +10137,9 @@ function criarMetodosEstudo(deps) {
 
   /* Registro por [curso, sessão] como no host fiel (`exam-rounds.json`
      escopado); o formato B.7 (registro único) migra na leitura. */
-  function chaveRodada() {
-    const curso = deps.cursoAtual?.() || {};
+  function chaveRodada(cursoId = deps.cursoAtual?.()?.id || '') {
     const sessao = deps.sessaoAtual?.() || {};
-    return sha1Hex(JSON.stringify([curso.id || '', sessao.sessionId || sessao.conversationId || ''])).slice(0, 16);
+    return sha1Hex(JSON.stringify([cursoId, sessao.sessionId || sessao.conversationId || ''])).slice(0, 16);
   }
 
   async function lerMapaRodadas() {
@@ -10144,7 +10151,8 @@ function criarMetodosEstudo(deps) {
 
   async function lerRodada() {
     const mapa = await lerMapaRodadas();
-    return mapa[chaveRodada()] ?? mapa[''] ?? null;
+    const legado = deps.chaveLegadaCurso?.(deps.cursoAtual?.()?.id);
+    return mapa[chaveRodada()] ?? (legado ? mapa[chaveRodada(legado)] : null) ?? mapa[''] ?? null;
   }
 
   async function gravarRodada(registro) {
@@ -22171,7 +22179,7 @@ function snapshotCursoAtual19() {
   /** @type {Record<string, any>} */
   const retrato = {};
   for (const campo of CAMPOS_SNAPSHOT_CURSO19) retrato[campo] = estadoEmMemoria[campo];
-  retrato.courseId = idCursoCorrente();
+  retrato.courseId = cursoAtualB7().id;
   return retrato;
 }
 
@@ -22400,16 +22408,18 @@ function sessaoB7() {
   return tutorLigado() ? sessaoAtualVar.path : (typeof estadoEmMemoria.session === 'string' && estadoEmMemoria.session ? estadoEmMemoria.session : 'sessao-b7');
 }
 
-function idCursoCorrente() {
-  return metodosConfig.cursoAtivoConfig()?.id || String(estadoEmMemoria.activeCourseId || estadoEmMemoria.courseId || 'curso-b1');
-}
-
-/** O ID do estudo continua sendo a chave dos registros já gravados pelo porte. @returns {{id: string, name: string, pastaCurso: string}} */
+/** @returns {{id: string, name: string, pastaCurso: string}} */
 function cursoAtualB7() {
   const curso = metodosConfig.cursoAtivoConfig();
+  if (curso) return {id: curso.id, name: curso.name, pastaCurso: curso.path};
   const id = typeof estadoEmMemoria?.courseId === 'string' && estadoEmMemoria.courseId ? estadoEmMemoria.courseId : 'curso-b1';
   const name = typeof estadoEmMemoria?.courseName === 'string' && estadoEmMemoria.courseName ? estadoEmMemoria.courseName : 'Estudo (B.1)';
-  return {id, name, pastaCurso: curso?.path || ''};
+  return {id, name, pastaCurso: ''};
+}
+
+/** @param {string} id */
+function chaveLegadaCurso(id) {
+  return id === estadoEmMemoria.cursoDonoDoEstudoLegado ? 'curso-b1' : null;
 }
 
 /* R1 (revisão geral B.11): o registro do "Encerrar por hoje" — o Rust guarda
@@ -22425,7 +22435,7 @@ function registrarBibliotecaRetomada(dados) {
   const caminhos = (Array.isArray(dados?.library) ? dados.library : [])
     .map((/** @type {any} */ item) => (typeof item?.path === 'string' ? item.path : ''))
     .filter(Boolean);
-  if (caminhos.length) bibliotecaCorrenteRetomada = [...new Set(caminhos)];
+  if (Array.isArray(dados?.library)) bibliotecaCorrenteRetomada = [...new Set(caminhos)];
 }
 
 function bibliotecaParaRetomada() {
@@ -22436,7 +22446,11 @@ function bibliotecaParaRetomada() {
 async function lerResumeDoPayload(dados) {
   if (dados?.courseId === ID_LIVRE || estadoEmMemoria.courseId === ID_LIVRE) return null;
   registrarBibliotecaRetomada(dados);
-  const bruto = await invoke('casca_retomada_ler', {dirCasca: configCasca?.dir || '', cursoId: cursoAtualB7().id});
+  const cursoId = cursoAtualB7().id;
+  const dirCasca = configCasca?.dir || '';
+  const legado = chaveLegadaCurso(cursoId);
+  const bruto = await invoke('casca_retomada_ler', {dirCasca, cursoId})
+    ?? (legado ? await invoke('casca_retomada_ler', {dirCasca, cursoId: legado}) : null);
   if (!bruto || typeof bruto !== 'object') return null;
   const permitidos = new Set(bibliotecaParaRetomada());
   const pages = (Array.isArray(bruto.pages) ? bruto.pages : [])
@@ -22483,6 +22497,7 @@ function obterEstudoB7() {
       ? {salvar: 'The session changed; reopen the notes before saving.', desfazer: 'The session changed; reopen the notes before undoing.'}
       : {salvar: 'A sessão mudou; reabra as anotações antes de salvar.', desfazer: 'A sessão mudou; reabra as anotações antes de desfazer.'}),
     cursoAtual: cursoAtualB7,
+    chaveLegadaCurso,
     /* Sementes sintéticas (anotação e notas do Caderno) só sob a costura
        de prova — as mesmas variáveis que ligam o harness (tutor fake e
        medir, config do Rust); no boot comum a lista nasce vazia. */
@@ -23841,6 +23856,14 @@ const deskReal = {
         const registroBootLivre = await livreSessoes.garantirAtivo();
         await aplicarHidratacaoLivre(registroBootLivre);
         registrarReal('livre.boot', `${registroBootLivre.id} ${registroBootLivre.nativePath}`);
+      } else {
+        const cursoConfigurado = metodosConfig.cursoAtivoConfig();
+        if (cursoConfigurado && cursoConfigurado.id !== 'curso-b1' && !estadoEmMemoria.cursoDonoDoEstudoLegado
+          && !metodosConfig.configGuardadaAtual()?.courses.some((curso) => curso.id === 'curso-b1')) {
+          // O balde antigo não distingue matérias: pertence à matéria resolvida no primeiro boot.
+          estadoEmMemoria.cursoDonoDoEstudoLegado = cursoConfigurado.id;
+          await gravarEstadoComAviso('estudoLegado');
+        }
       }
       /* P0 do editor: o `reset` fiel do `initialData` — a biblioteca volta
          como biblioteca e o painel restaurado fora dela, como avulso. */
@@ -23933,9 +23956,8 @@ const deskReal = {
        `course-library` fiel) — o botão de atualizar do renderer relê
        a pasta a cada foco, como na fiel. */
     const curso = cursoAtualB7();
-    const courseId = metodosConfig.cursoAtivoConfig()?.id || curso.id;
     const biblioteca = await bibliotecaDoCurso(curso);
-    const dados = {courseId, ...biblioteca};
+    const dados = {courseId: curso.id, ...biblioteca};
     registrarBibliotecaRetomada(dados);
     registrarReal('courseLibrary', `${dados.library.length} pdf(s) na pasta do curso`);
     return entregarBibliotecaDoCurso(dados);
@@ -24082,9 +24104,13 @@ const deskReal = {
     return salvo;
   },
   resumeClear: async () => {
-    const apagou = await invoke('casca_retomada_limpar', {dirCasca: configCasca?.dir || '', cursoId: cursoAtualB7().id});
+    const cursoId = cursoAtualB7().id;
+    const dirCasca = configCasca?.dir || '';
+    const legado = chaveLegadaCurso(cursoId);
+    const apagouLegado = legado && await invoke('casca_retomada_limpar', {dirCasca, cursoId: legado});
+    const apagou = await invoke('casca_retomada_limpar', {dirCasca, cursoId});
     registrarReal('resumeClear', String(apagou));
-    return apagou;
+    return apagou || Boolean(apagouLegado);
   },
   openDroppedPDF: async (/** @type {any} */ arquivo, /** @type {any} */ indicePainel) => {
     /* O portão do painel fiel (pdf-drop-host.cjs:39): índice fora dos

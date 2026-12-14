@@ -1,11 +1,15 @@
 // @ts-check
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {sha1Hex} from '../casca-real/estudo-shim.mjs';
+import {nucleos, ajudantes} from '../casca-real/nucleos-casca.mjs';
 
 const pasta = String.raw`C:\Sintetico\Calculo`;
 const aula = {name: 'Aula.pdf', path: pasta + String.raw`\Aula.pdf`, folder: ''};
 const anexo = {name: 'Tabela.pdf', path: pasta + String.raw`\Apoio\Tabela.pdf`, folder: 'Apoio'};
 const retomada = {stopped: 'Aula sintética', next: 'Revisar a lista', pages: [{path: aula.path, page: 1}]};
+const retomadas = new Map([['curso-b1', retomada]]);
+const lojasEstudo = new Map();
 const comandos = [];
 let modo = 'curso';
 const materias = [
@@ -14,6 +18,7 @@ const materias = [
 ];
 
 globalThis.window = globalThis;
+globalThis.__summaB7 = {nucleos, ajudantes};
 globalThis.location = {search: '', href: 'tauri://localhost/casca.html'};
 globalThis.__TAURI_INTERNALS__ = {
   invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
@@ -36,11 +41,19 @@ globalThis.__TAURI_INTERNALS__ = {
       case 'casca_curso_pdfs_listar':
         return args.pasta === pasta ? [aula, anexo] : [];
       case 'casca_retomada_ler':
-        return args.cursoId === 'curso-b1' ? retomada : null;
+        return retomadas.get(args.cursoId) ?? null;
+      case 'casca_retomada_gravar':
+        retomadas.set(args.cursoId, args.registro);
+        return args.registro;
+      case 'casca_retomada_limpar':
+        return retomadas.delete(args.cursoId);
       case 'casca_estudo_ler':
         if (modo === 'chat' && args.nome === 'tutor-sessoes.json') {
           return JSON.stringify({sessions: [{path: 'tutor/ses_sintetica', preview: 'Conversa sintética'}]});
         }
+        return lojasEstudo.get(args.nome) ?? null;
+      case 'casca_estudo_gravar':
+        lojasEstudo.set(args.nome, args.texto);
         return null;
       case 'ler_pdf':
         assert.ok([aula.path, anexo.path].includes(args.caminho));
@@ -82,6 +95,7 @@ test('a biblioteca usa a matéria real sem mudar as chaves do estudo já salvo p
   assert.deepEqual(dados.resume?.pages, retomada.pages);
   const trocada = await desk.switchCourse('outra-materia');
   assert.equal(trocada.courseId, 'outra-materia');
+  assert.equal(trocada.resume, null);
   const voltada = await desk.switchCourse('calc-win');
   assert.equal(voltada.resume?.stopped, retomada.stopped);
 });
@@ -131,4 +145,44 @@ test('voltar da Livre restaura o rascunho e a página da matéria resolvida no b
   const voltada = await desk.switchCourse(inicial.courseId);
   assert.equal(voltada.state.draft, inicial.state.draft);
   assert.equal(voltada.state.pdfs[0].page, inicial.state.pdfs[0].page);
+});
+
+test('cada matéria guarda a própria retomada após a troca direta', async () => {
+  modo = 'curso';
+  await import('../casca-real/shim-boot.mjs?retomada');
+  const desk = globalThis.window.desk;
+  assert.equal((await desk.init()).resume?.stopped, retomada.stopped);
+  const primeira = {...retomada, stopped: 'Fim da aula de cálculo'};
+  const segunda = {...retomada, stopped: 'Fim da outra aula', pages: []};
+  await desk.endDaySave({record: primeira});
+  const outra = await desk.switchCourse('outra-materia');
+  await desk.endDaySave({record: segunda});
+  assert.deepEqual(retomadas.get('calc-win'), primeira);
+  assert.deepEqual(retomadas.get('outra-materia'), segunda);
+  assert.equal(outra.resume, null);
+  assert.equal((await desk.switchCourse('calc-win')).resume?.stopped, primeira.stopped);
+  await desk.resumeClear();
+  assert.equal((await desk.switchCourse('outra-materia')).resume?.stopped, segunda.stopped);
+  assert.equal((await desk.switchCourse('calc-win')).resume, null);
+});
+
+test('as anotações e rodadas legadas só aparecem na matéria associada', async () => {
+  modo = 'curso';
+  const nota = {id: 'n-legada', kind: 'note', note: 'Anotação sintética', ref: {path: aula.path, page: 1}};
+  const escopo = nucleos.studyannotations.scopeOf(false, 'curso-b1', '');
+  const chaveRodada = sha1Hex(JSON.stringify(['curso-b1', 'sessao-b7'])).slice(0, 16);
+  lojasEstudo.set('pdf-notes.json', JSON.stringify({[escopo]: [nota]}));
+  lojasEstudo.set('exam-rounds.json', JSON.stringify({[chaveRodada]: {phase: 'Tentando', exam: {name: 'Prova sintética'}}}));
+  await import('../casca-real/shim-boot.mjs?estudo-legado');
+  const desk = globalThis.window.desk;
+  await desk.init();
+  assert.equal((await desk.studyNotesRead({})).items[0]?.id, nota.id);
+  assert.equal((await desk.examRound('view'))?.exam.name, 'Prova sintética');
+  await desk.switchCourse('outra-materia');
+  assert.deepEqual((await desk.studyNotesRead({})).items, []);
+  assert.equal(await desk.examRound('view'), null);
+  await desk.switchCourse('calc-win');
+  await desk.studyNotesRead({});
+  assert.deepEqual((await desk.studyNotesSave({mode: 'remove', key: nota})).items, []);
+  assert.deepEqual((await desk.studyNotesRead({})).items, []);
 });

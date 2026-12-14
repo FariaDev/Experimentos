@@ -1710,7 +1710,7 @@ function snapshotCursoAtual19() {
   /** @type {Record<string, any>} */
   const retrato = {};
   for (const campo of CAMPOS_SNAPSHOT_CURSO19) retrato[campo] = estadoEmMemoria[campo];
-  retrato.courseId = idCursoCorrente();
+  retrato.courseId = cursoAtualB7().id;
   return retrato;
 }
 
@@ -1939,16 +1939,18 @@ function sessaoB7() {
   return tutorLigado() ? sessaoAtualVar.path : (typeof estadoEmMemoria.session === 'string' && estadoEmMemoria.session ? estadoEmMemoria.session : 'sessao-b7');
 }
 
-function idCursoCorrente() {
-  return metodosConfig.cursoAtivoConfig()?.id || String(estadoEmMemoria.activeCourseId || estadoEmMemoria.courseId || 'curso-b1');
-}
-
-/** O ID do estudo continua sendo a chave dos registros já gravados pelo porte. @returns {{id: string, name: string, pastaCurso: string}} */
+/** @returns {{id: string, name: string, pastaCurso: string}} */
 function cursoAtualB7() {
   const curso = metodosConfig.cursoAtivoConfig();
+  if (curso) return {id: curso.id, name: curso.name, pastaCurso: curso.path};
   const id = typeof estadoEmMemoria?.courseId === 'string' && estadoEmMemoria.courseId ? estadoEmMemoria.courseId : 'curso-b1';
   const name = typeof estadoEmMemoria?.courseName === 'string' && estadoEmMemoria.courseName ? estadoEmMemoria.courseName : 'Estudo (B.1)';
-  return {id, name, pastaCurso: curso?.path || ''};
+  return {id, name, pastaCurso: ''};
+}
+
+/** @param {string} id */
+function chaveLegadaCurso(id) {
+  return id === estadoEmMemoria.cursoDonoDoEstudoLegado ? 'curso-b1' : null;
 }
 
 /* R1 (revisão geral B.11): o registro do "Encerrar por hoje" — o Rust guarda
@@ -1964,7 +1966,7 @@ function registrarBibliotecaRetomada(dados) {
   const caminhos = (Array.isArray(dados?.library) ? dados.library : [])
     .map((/** @type {any} */ item) => (typeof item?.path === 'string' ? item.path : ''))
     .filter(Boolean);
-  if (caminhos.length) bibliotecaCorrenteRetomada = [...new Set(caminhos)];
+  if (Array.isArray(dados?.library)) bibliotecaCorrenteRetomada = [...new Set(caminhos)];
 }
 
 function bibliotecaParaRetomada() {
@@ -1975,7 +1977,11 @@ function bibliotecaParaRetomada() {
 async function lerResumeDoPayload(dados) {
   if (dados?.courseId === ID_LIVRE || estadoEmMemoria.courseId === ID_LIVRE) return null;
   registrarBibliotecaRetomada(dados);
-  const bruto = await invoke('casca_retomada_ler', {dirCasca: configCasca?.dir || '', cursoId: cursoAtualB7().id});
+  const cursoId = cursoAtualB7().id;
+  const dirCasca = configCasca?.dir || '';
+  const legado = chaveLegadaCurso(cursoId);
+  const bruto = await invoke('casca_retomada_ler', {dirCasca, cursoId})
+    ?? (legado ? await invoke('casca_retomada_ler', {dirCasca, cursoId: legado}) : null);
   if (!bruto || typeof bruto !== 'object') return null;
   const permitidos = new Set(bibliotecaParaRetomada());
   const pages = (Array.isArray(bruto.pages) ? bruto.pages : [])
@@ -2022,6 +2028,7 @@ function obterEstudoB7() {
       ? {salvar: 'The session changed; reopen the notes before saving.', desfazer: 'The session changed; reopen the notes before undoing.'}
       : {salvar: 'A sessão mudou; reabra as anotações antes de salvar.', desfazer: 'A sessão mudou; reabra as anotações antes de desfazer.'}),
     cursoAtual: cursoAtualB7,
+    chaveLegadaCurso,
     /* Sementes sintéticas (anotação e notas do Caderno) só sob a costura
        de prova — as mesmas variáveis que ligam o harness (tutor fake e
        medir, config do Rust); no boot comum a lista nasce vazia. */
@@ -3380,6 +3387,14 @@ const deskReal = {
         const registroBootLivre = await livreSessoes.garantirAtivo();
         await aplicarHidratacaoLivre(registroBootLivre);
         registrarReal('livre.boot', `${registroBootLivre.id} ${registroBootLivre.nativePath}`);
+      } else {
+        const cursoConfigurado = metodosConfig.cursoAtivoConfig();
+        if (cursoConfigurado && cursoConfigurado.id !== 'curso-b1' && !estadoEmMemoria.cursoDonoDoEstudoLegado
+          && !metodosConfig.configGuardadaAtual()?.courses.some((curso) => curso.id === 'curso-b1')) {
+          // O balde antigo não distingue matérias: pertence à matéria resolvida no primeiro boot.
+          estadoEmMemoria.cursoDonoDoEstudoLegado = cursoConfigurado.id;
+          await gravarEstadoComAviso('estudoLegado');
+        }
       }
       /* P0 do editor: o `reset` fiel do `initialData` — a biblioteca volta
          como biblioteca e o painel restaurado fora dela, como avulso. */
@@ -3472,9 +3487,8 @@ const deskReal = {
        `course-library` fiel) — o botão de atualizar do renderer relê
        a pasta a cada foco, como na fiel. */
     const curso = cursoAtualB7();
-    const courseId = metodosConfig.cursoAtivoConfig()?.id || curso.id;
     const biblioteca = await bibliotecaDoCurso(curso);
-    const dados = {courseId, ...biblioteca};
+    const dados = {courseId: curso.id, ...biblioteca};
     registrarBibliotecaRetomada(dados);
     registrarReal('courseLibrary', `${dados.library.length} pdf(s) na pasta do curso`);
     return entregarBibliotecaDoCurso(dados);
@@ -3621,9 +3635,13 @@ const deskReal = {
     return salvo;
   },
   resumeClear: async () => {
-    const apagou = await invoke('casca_retomada_limpar', {dirCasca: configCasca?.dir || '', cursoId: cursoAtualB7().id});
+    const cursoId = cursoAtualB7().id;
+    const dirCasca = configCasca?.dir || '';
+    const legado = chaveLegadaCurso(cursoId);
+    const apagouLegado = legado && await invoke('casca_retomada_limpar', {dirCasca, cursoId: legado});
+    const apagou = await invoke('casca_retomada_limpar', {dirCasca, cursoId});
     registrarReal('resumeClear', String(apagou));
-    return apagou;
+    return apagou || Boolean(apagouLegado);
   },
   openDroppedPDF: async (/** @type {any} */ arquivo, /** @type {any} */ indicePainel) => {
     /* O portão do painel fiel (pdf-drop-host.cjs:39): índice fora dos
