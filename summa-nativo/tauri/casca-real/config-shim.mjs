@@ -31,6 +31,7 @@
  *   fatosTutor: () => {ligado: boolean, binario: string},
  *   capturarAtiva: () => boolean,
  *   ambitusLigado?: () => boolean,
+ *   plataforma?: () => string,
  *   dirCasca: () => string,
  *   restaurarEstudoXopp?: (estudo: any) => Promise<any>,
  *   aoEscolherXopp?: (caminho: string) => Promise<unknown>,
@@ -43,6 +44,28 @@
    vale como "pt-BR"/"en" exatos; sem salvo, o locale do sistema decide —
    português (pt/PT/Pt/pT) vira pt-BR, qualquer outro locale (inclusive o
    vazio) vira en. A ordem é salvo > sistema, como no `resolveUi` fiel. */
+
+/**
+ * Resolve a plataforma no formato `process.platform` do Electron/Node
+ * (`darwin`, `win32`, `linux`), priorizando `casca_config().platform` do Rust
+ * com fallback para `navigator.platform` quando ausente.
+ * @param {unknown} doRust
+ * @param {unknown} [doNavigator]
+ * @returns {string}
+ */
+export function resolverPlataforma(doRust, doNavigator = '') {
+  const rust = typeof doRust === 'string' ? doRust.trim() : '';
+  if (rust) {
+    if (rust === 'macos') return 'darwin';
+    if (rust === 'windows') return 'win32';
+    return rust;
+  }
+  const nav = typeof doNavigator === 'string' ? doNavigator : '';
+  if (/win/i.test(nav)) return 'win32';
+  if (/linux/i.test(nav)) return 'linux';
+  if (/mac/i.test(nav)) return 'darwin';
+  return 'darwin';
+}
 
 /** @param {unknown} valor @returns {'' | 'pt-BR' | 'en'} o `storedUi` fiel */
 export function idiomaSalvoNormalizado(valor) {

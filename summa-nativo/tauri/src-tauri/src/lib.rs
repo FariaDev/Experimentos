@@ -286,6 +286,16 @@ pub(crate) fn idioma_resolvido_do_processo() -> &'static str {
     )
 }
 
+/// Traduz `std::env::consts::OS` para o nome `process.platform` do Node/Electron
+/// (`darwin`, `win32`, `linux`).
+pub fn plataforma_node(os: &str) -> &str {
+    match os {
+        "macos" => "darwin",
+        "windows" => "win32",
+        outro => outro,
+    }
+}
+
 /// Lê a config isolada da casca (B.1): pasta + `estado.json` se existir.
 /// B.2: mais o PDF de partida (`pdf_da_casca`) e o `medir` do contrato.
 #[derive(Debug, Serialize)]
@@ -293,6 +303,8 @@ pub(crate) fn idioma_resolvido_do_processo() -> &'static str {
 pub struct ConfigCasca {
     pub dir: String,
     pub estado_json: Option<String>,
+    /// Plataforma real do SO no formato Node/Electron (`darwin`, `win32`, `linux`).
+    pub platform: String,
     /// O `systemLocale` do processo para a casca (a mesma resolução do
     /// `app.getLocale()` fiel; varredura de locale, 14/12).
     pub system_locale: String,
@@ -338,6 +350,7 @@ fn casca_config() -> ConfigCasca {
     ConfigCasca {
         dir,
         estado_json,
+        platform: plataforma_node(std::env::consts::OS).to_string(),
         system_locale: locale_sistema_do_processo(),
         pdf: pdf_da_casca(),
         medir: std::env::var("SUMMA_NATIVO_MEDIR").as_deref() == Ok("1"),
@@ -2089,6 +2102,23 @@ mod test_costuras_inertes {
         assert_eq!(
             dir_casca_de(None, None, None, None, "macos"),
             "/tmp/Library/Application Support/Mesa de Estudos"
+        );
+    }
+}
+
+#[cfg(test)]
+mod test_plataforma {
+    use super::{casca_config, plataforma_node};
+
+    #[test]
+    fn traduz_os_para_process_platform_e_expoe_no_casca_config() {
+        assert_eq!(plataforma_node("macos"), "darwin");
+        assert_eq!(plataforma_node("windows"), "win32");
+        assert_eq!(plataforma_node("linux"), "linux");
+        assert_eq!(plataforma_node("freebsd"), "freebsd");
+        assert_eq!(
+            casca_config().platform,
+            plataforma_node(std::env::consts::OS)
         );
     }
 }
