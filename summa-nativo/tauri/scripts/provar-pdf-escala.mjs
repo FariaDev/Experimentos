@@ -6,13 +6,14 @@
    it with medir-pdf-material.mjs. Nothing touches real data.
    Uso: node scripts/provar-pdf-escala.mjs --binario <binário>
           [--saida <dir>] [--ref <referencia.json>] [--png] */
-import {spawn, execFileSync} from 'node:child_process';
+import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, copyFileSync} from 'node:fs';
+import {existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, lancarAppIsolado} from './isolamento-captura.mjs';
 import {analisarBbox, analisarMedicao, bboxDoPdf, conferirContraReferencia} from './medir-pdf-material.mjs';
 
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
@@ -81,29 +82,21 @@ async function main() {
   if (!existsSync(opcoes.binario)) {
     throw new Error(`provar-pdf-escala: binário ${opcoes.binario} não existe; esperado o porte compilado antes.`);
   }
-  const base = mkdtempSync(path.join(tmpdir(), 'summa-pdf-escala-'));
-  const runtime = path.join(base, 'casca');
-  const homeIso = path.join(base, 'home');
-  const tmpIso = path.join(base, 'tmp');
-  mkdirSync(homeIso, {recursive: true});
-  mkdirSync(tmpIso, {recursive: true});
+  const iso = criarBaseIsolada('provar-pdf-escala');
+  const runtime = iso.runtimeDir;
   mkdirSync(opcoes.saida, {recursive: true});
   const dirMateriais = semearRuntime(runtime);
-  const ambiente = {
-    ...process.env,
-    HOME: homeIso, TMPDIR: tmpIso,
-    APPDATA: path.join(homeIso, 'AppData', 'Roaming'),
-    LOCALAPPDATA: path.join(homeIso, 'AppData', 'Local'),
-    USERPROFILE: homeIso,
-    XDG_CONFIG_HOME: path.join(homeIso, '.config'),
-    XDG_DATA_HOME: path.join(homeIso, '.local', 'share'),
-    XDG_RUNTIME_DIR: tmpIso,
-    SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_LIVRE: '1', SUMMA_NATIVO_CASCA_DIR: runtime,
-    SUMMA_NATIVO_TEMA: 'claro', SUMMA_NATIVO_TUTOR_FAKE: '1',
-    SUMMA_NATIVO_LADO_PROVA: 'pdfescala',
-  };
-  console.log(`[pdf-escala] binario=${opcoes.binario} base=${base}`);
-  const filho = spawn(opcoes.binario, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+  conferirSementeSintetica(runtime, 'Cálculo ILucas');
+  console.log(`[pdf-escala] binario=${opcoes.binario} base=${iso.base}`);
+  const filho = lancarAppIsolado(iso, opcoes.binario, [], {
+    env: ambienteIsolado(iso, {
+      SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_LIVRE: '1', SUMMA_NATIVO_CASCA_DIR: runtime,
+      SUMMA_NATIVO_TEMA: 'claro', SUMMA_NATIVO_TUTOR_FAKE: '1',
+      SUMMA_NATIVO_LADO_PROVA: 'pdfescala',
+      XDG_RUNTIME_DIR: iso.tmpDir,
+    }),
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
   const linhasLog = [];
   filho.stdout.on('data', (pedaco) => linhasLog.push(String(pedaco)));
   filho.stderr.on('data', (pedaco) => linhasLog.push(String(pedaco)));
@@ -125,7 +118,7 @@ async function main() {
     const pdfGerado = path.join(dirMateriais, 'Aula de óptica.pdf');
     if (!fim || !existsSync(pdfGerado)) {
       console.log(`--- cauda do log (${linhasLog.join('').slice(-1500)}) ---`);
-      throw new Error(`provar-pdf-escala: PDF não gerado (fim=${fim}, pdf=${existsSync(pdfGerado)}); base isolada ${base}`);
+      throw new Error(`provar-pdf-escala: PDF não gerado (fim=${fim}, pdf=${existsSync(pdfGerado)}); base isolada ${iso.base}`);
     }
     const destino = path.join(opcoes.saida, 'porte-pdf-escala.pdf');
     copyFileSync(pdfGerado, destino);
@@ -148,7 +141,7 @@ async function main() {
     try { filho.kill('SIGTERM'); } catch { /* já saiu */ }
     await esperar(600);
     if (filho.exitCode === null) { try { filho.kill('SIGKILL'); } catch { /* já saiu */ } }
-    rmSync(base, {recursive: true, force: true});
+    /* A limpeza da base é a comum (gancho de isolamento-captura). */
   }
   process.exit(codigoSaida);
 }

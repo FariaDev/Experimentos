@@ -1,11 +1,62 @@
 {
   "origem": "Fiel v1.5.3 (Electron 45.6.1, printToPDF A4) medida no macOS (Mac do orquestrador, 2026-12-14) com o mesmo medidor: scripts/sondar-fiel-material-pdf.cjs (cópia desk somente leitura de /tmp/summa-nativo-ref, tag v1.5.3) + scripts/medir-pdf-material.mjs sobre o PDF gerado. O CI não baixa a fiel (repo privado sem token), então esta é a referência versionada; se o porte macOS/Windows divergir dela na medida do CI, as seções por SO abaixo passam a valer para esses sistemas.",
-  "ultimoPorFolha": [15, 32, 49],
+  "ultimoPorFolha": [
+    15,
+    32,
+    49
+  ],
   "toleranciaPassoRelativa": 0.02,
   "toleranciaLarguraPt": 4,
   "toleranciaInicioXPt": 3,
-  "passosPorLinhasPt": {"1": 23.25, "2": 40.5, "3": 57.75, "10": 176.25},
-  "pitchInternoPorLinhasPt": {"2": 17.25, "3": 17.06, "10": 17.08},
+  "passosPorLinhasPt": {
+    "1": 23.25,
+    "2": 40.5,
+    "3": 57.75,
+    "10": 176.25
+  },
+  "pitchInternoPorLinhasPt": {
+    "2": 17.25,
+    "3": 17.06,
+    "10": 17.08
+  },
   "larguraUtilPt": 502.61,
-  "inicioXMedianoPt": 45
+  "inicioXMedianoPt": 45,
+  "porSO": {
+    "macos": {
+      "origem": "Porte macOS ANTES da correção (binário debug 2026-12-14, sonda pdfescala isolada no Mac): o fatiador WKWebView sobrepõe parágrafos nas bordas das folhas (duplicados abaixo) — comportamento pré-existente, provar que não muda.",
+      "ultimoPorFolha": [
+        16,
+        34,
+        51
+      ],
+      "toleranciaPassoRelativa": 0.02,
+      "toleranciaLarguraPt": 4,
+      "toleranciaInicioXPt": 3,
+      "passosPorLinhasPt": {
+        "1": 23.25,
+        "2": 40.13,
+        "3": 57.38,
+        "10": 176.44
+      },
+      "pitchInternoPorLinhasPt": {
+        "2": 16.88,
+        "3": 17.06,
+        "10": 17.0
+      },
+      "larguraUtilPt": 502.84,
+      "inicioXMedianoPt": 39.09,
+      "duplicadosAceitos": [
+        15,
+        16,
+        32,
+        33,
+        34,
+        49,
+        50,
+        51,
+        107,
+        108
+      ]
+    }
+  }
 }

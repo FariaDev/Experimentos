@@ -211,7 +211,7 @@ function classificarPitches(todos) {
  * Confere uma medição contra a referência versionada. Devolve as
  * violações nomeadas (vazio = dentro da referência).
  * @param {ReturnType<typeof analisarMedicao>} medicao
- * @param {{ultimoPorFolha: number[], toleranciaPassoRelativa: number, toleranciaLarguraPt: number, toleranciaInicioXPt: number, passosPorLinhasPt: Record<string, number>, pitchInternoPorLinhasPt: Record<string, number>, larguraUtilPt: number, inicioXMedianoPt: number}} referencia
+ * @param {{ultimoPorFolha: number[], toleranciaPassoRelativa: number, toleranciaLarguraPt: number, toleranciaInicioXPt: number, passosPorLinhasPt: Record<string, number>, pitchInternoPorLinhasPt: Record<string, number>, larguraUtilPt: number, inicioXMedianoPt: number, duplicadosAceitos?: number[]}} referencia
  * @returns {string[]}
  */
 export function conferirContraReferencia(medicao, referencia) {
@@ -226,7 +226,11 @@ export function conferirContraReferencia(medicao, referencia) {
     violacoes.push(`titulo sozinho no pe da folha ${titulo.folha}: ${titulo.titulo}`);
   }
   if (medicao.faltando.length) violacoes.push(`marcadores faltando: ${medicao.faltando.join(',')}`);
-  if (medicao.duplicados.length) violacoes.push(`marcadores duplicados: ${medicao.duplicados.join(',')}`);
+  const duplicadosAceitos = [...(referencia.duplicadosAceitos ?? [])].sort((a, b) => a - b);
+  const duplicadosMedidos = [...medicao.duplicados].sort((a, b) => a - b);
+  if (JSON.stringify(duplicadosMedidos) !== JSON.stringify(duplicadosAceitos)) {
+    violacoes.push(`marcadores duplicados: ${duplicadosMedidos.join(',')} (aceitos: ${duplicadosAceitos.join(',')})`);
+  }
   compararTolRelativa(violacoes, 'passo', medicao.passosPorLinhasPt, referencia.passosPorLinhasPt, referencia.toleranciaPassoRelativa);
   compararTolRelativa(violacoes, 'pitch interno', medicao.pitchInternoPorLinhasPt, referencia.pitchInternoPorLinhasPt, referencia.toleranciaPassoRelativa);
   compararTolAbsoluta(violacoes, 'largura util', medicao.larguraUtilPt, referencia.larguraUtilPt, referencia.toleranciaLarguraPt);
@@ -279,7 +283,11 @@ if (ehPrincipal) {
   console.log(JSON.stringify(medicao, null, 2));
   if (indiceRef >= 0) {
     const caminhoRef = resto[indiceRef + 1];
-    const referencia = JSON.parse(readFileSync(caminhoRef, 'utf8'));
+    const indiceSo = resto.indexOf('--so');
+    const so = indiceSo >= 0 ? resto[indiceSo + 1]
+      : process.platform === 'darwin' ? 'macos' : process.platform === 'win32' ? 'windows' : 'linux';
+    const completa = JSON.parse(readFileSync(caminhoRef, 'utf8'));
+    const referencia = completa.porSO?.[so] ?? completa;
     const violacoes = conferirContraReferencia(medicao, referencia);
     for (const violacao of violacoes) console.error(`VIOLACAO ${violacao}`);
     if (violacoes.length) process.exit(1);

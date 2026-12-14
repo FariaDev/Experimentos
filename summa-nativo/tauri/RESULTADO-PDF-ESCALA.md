@@ -31,3 +31,24 @@
 - 2026-12-14 — Disco do Mac: 13 GiB livres em `/` (abaixo dos 25 GiB das
   regras): builds pesados só no CI; no Mac só testes da fatia e a medida
   da fiel (Electron em `/tmp`, já preparada).
+- 2026-12-14 — CI de `d4ce773` reprovou por três motivos da fatia, todos
+  corrigidos: (1) `pdfescala` fora da whitelist de `janela.rs`
+  (`lado_prova_de`) — acrescentado no fim da lista, com as regexes dos
+  testes JS que prendem o fim da lista ajustadas; provado no Mac:
+  build debug pela trava + `.app` montado em `/tmp`, sonda isolada
+  chegou ao fim (`sondaPdfEscala fim`, PDF de 5 folhas medido).
+  (2) Runner com `spawn` cru — reescrito com `criarBaseIsolada` +
+  `lancarAppIsolado` + `ambienteIsolado` de `isolamento-captura.mjs`
+  (limpeza comum pelo gancho de saída), sem exceção. (3) Guarda de
+  workflow: `test -x "$BIN"` era falso positivo — conferência de
+  arquivo e texto de `echo` não contam mais; `test -x "$BIN" && "$BIN"`
+  continua reprovando, com casos verde e vermelho em
+  `tests/guardas-ci.test.mjs` (54/54 após `npm ci` local).
+- 2026-12-14 — Porte macOS ANTES (mesma sonda, Mac): quebra
+  16/34/51 com parágrafos duplicados nas bordas das folhas
+  (15,16,32,33,34,49,50,51,107,108 — conferido no PNG: a folha 1
+  termina no meio do §17 e a 2 começa na 2ª linha do §15). É o
+  comportamento pré-existente do fatiador WKWebView, não desta fatia:
+  virou a referência `porSO.macos` versionada (o medidor aceita
+  `duplicadosAceitos` por SO); o Linux usa a referência da fiel no
+  topo do JSON. Passos macOS: 40,13 (2 linhas) vs 40,50 da fiel.
