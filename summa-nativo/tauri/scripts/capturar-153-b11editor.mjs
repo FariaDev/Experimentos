@@ -21,6 +21,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfComOutline} from './gerar-pdf-outline-b11f15.mjs';
+import {criarBaseIsolada, registrarRaizDaProva} from './isolamento-captura.mjs';
 
 const RAIZ_PORT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CAPTURAS = path.join(RAIZ_PORT, 'capturas-prova-b11editor');
@@ -38,6 +39,10 @@ const TEMA_NOME = TEMA === 'escuro' ? 'dark' : 'light';
 const APP_ROOT = path.join(BASE, `app-${TEMA}`);
 const RUNTIME = path.join(APP_ROOT, 'runtime');
 const HOME_PROVA = path.join(APP_ROOT, 'home');
+/* Base comum (fix-isolamento): registra a raiz para o gancho de
+   saída encerrar o `opencode serve` do banco desta prova. */
+const iso = criarBaseIsolada('capturar-153-b11editor', APP_ROOT);
+registrarRaizDaProva(iso, APP_ROOT);
 /* PDF sintético FORA da pasta da matéria: abrir pelo diálogo neste
    caminho é o avulso do fluxo P0 (concessão no ato, sem biblioteca). */
 const PDF_AULA = path.join(RUNTIME, 'avulso/livro-outline.pdf');

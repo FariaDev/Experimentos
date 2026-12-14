@@ -17,6 +17,16 @@ import {existsSync, mkdirSync, mkdtempSync, readFileSync} from 'node:fs';
 import {homedir, tmpdir} from 'node:os';
 import path from 'node:path';
 
+import {encerrarCapturaIsoladaSincrono} from './encerrar-captura.mjs';
+
+export {
+  ErroEncerramentoCaptura, apagarArmazenamentoWebview,
+  caminhoArmazenamentoWebview, ehOpencodeServeDaBase, encerrarCapturaIsolada,
+  encerrarCapturaIsoladaSincrono, encerrarOpencodeServeDaBase,
+  encerrarOpencodeServeDaBaseSincrono, identificadorArmazenamentoWebview,
+  uuidDoIdentificador,
+} from './encerrar-captura.mjs';
+
 /**
  * @typedef {{base: string, userDataDir: string, homeIso: string,
  *            tmpDir: string, runtimeDir: string}} BaseIsolada
@@ -29,6 +39,81 @@ export class ErroIsolamentoCaptura extends Error {
     super(`${codigo}: ${detalhe}`);
     this.codigo = codigo;
   }
+}
+
+/* Limpeza ao sair (fix-isolamento): toda base criada por
+   criarBaseIsolada fica registrada com as raízes e as pastas da
+   casca que o ambiente efetivamente usou (ambienteIsolado e os
+   registrar* abaixo atualizam o conjunto); um único gancho de
+   `exit` encerra os `opencode serve` da base e apaga o
+   armazenamento webview DELA — no fim normal, no erro e no
+   processo morto à força pelo próprio roteiro. Roteiro que
+   prefere o controle explícito chama encerrarCapturaIsolada no
+   finally (idem-potente com o gancho). */
+/** @type {Map<object, {raizes: Set<string>, dirsCasca: Set<string>}>} */
+const registrosDasBases = new Map();
+let ganchoDeSaidaInstalado = false;
+
+/**
+ * O registro de limpeza da base (cria ao primeiro uso, com as
+ * pastas do próprio objeto) e garante o gancho único de saída.
+ * @param {BaseIsolada} iso
+ * @returns {{raizes: Set<string>, dirsCasca: Set<string>}}
+ */
+function registroDaBase(iso) {
+  let registro = registrosDasBases.get(iso);
+  if (!registro) {
+    registro = {raizes: new Set(), dirsCasca: new Set()};
+    registrosDasBases.set(iso, registro);
+    for (const dir of [iso.base, iso.homeIso, iso.userDataDir, iso.tmpDir]) {
+      if (typeof dir === 'string' && dir !== '') registro.raizes.add(path.resolve(dir));
+    }
+    if (typeof iso.runtimeDir === 'string' && iso.runtimeDir !== '') {
+      registro.dirsCasca.add(iso.runtimeDir);
+    }
+  }
+  if (!ganchoDeSaidaInstalado) {
+    ganchoDeSaidaInstalado = true;
+    process.on('exit', () => {
+      for (const registroBase of registrosDasBases.values()) {
+        try {
+          encerrarCapturaIsoladaSincrono(null, [...registroBase.dirsCasca],
+            {raizes: [...registroBase.raizes]});
+        } catch { /* a saída nunca falha por causa da limpeza */ }
+      }
+    });
+  }
+  return registro;
+}
+
+/**
+ * Registra uma raiz extra da prova (o HOME próprio do roteiro
+ * legado, fora da base do módulo) para o gancho de saída varrer
+ * também ela atrás do banco do `opencode serve`.
+ * @param {BaseIsolada} iso @param {string} raiz @returns {true}
+ */
+export function registrarRaizDaProva(iso, raiz) {
+  if (!iso || typeof iso !== 'object' || typeof raiz !== 'string' || raiz.trim() === '') {
+    throw new ErroIsolamentoCaptura('ERRO_USO',
+      `raiz=${JSON.stringify(raiz)}; esperado caminho não vazio da raiz da prova, com a base de criarBaseIsolada`);
+  }
+  registroDaBase(iso).raizes.add(path.resolve(raiz));
+  return true;
+}
+
+/**
+ * Registra a pasta da casca efetiva do roteiro (a semente que ele
+ * passa em SUMMA_NATIVO_CASCA_DIR por fora de ambienteIsolado)
+ * para o gancho de saída apagar o armazenamento webview DELA.
+ * @param {BaseIsolada} iso @param {string} dirCasca @returns {true}
+ */
+export function registrarDirCascaDaProva(iso, dirCasca) {
+  if (!iso || typeof iso !== 'object' || typeof dirCasca !== 'string' || dirCasca.trim() === '') {
+    throw new ErroIsolamentoCaptura('ERRO_USO',
+      `dirCasca=${JSON.stringify(dirCasca)}; esperado caminho não vazio da pasta da casca da prova`);
+  }
+  registroDaBase(iso).dirsCasca.add(dirCasca);
+  return true;
 }
 
 /**
@@ -81,6 +166,8 @@ export function criarBaseIsolada(rotulo, baseInformada = null) {
   mkdirSync(isolada.tmpDir, {recursive: true});
   mkdirSync(isolada.runtimeDir, {recursive: true});
   mkdirSync(path.join(base, 'xdg-data'), {recursive: true});
+  /* A base nasce registrada para a limpeza ao sair (acima). */
+  registroDaBase(isolada);
   return isolada;
 }
 
@@ -153,6 +240,17 @@ export function ambienteIsolado(iso, extra = {}, opcoes = {}) {
     ambiente.LOCALAPPDATA = path.join(iso.base, 'local');
     ambiente.USERPROFILE = iso.homeIso;
   }
+  /* O ambiente efetivo é o que a limpeza ao sair varre: HOME/XDG
+     finais (raízes do banco do serve) e a pasta da casca final
+     (armazenamento webview a apagar), venham do padrão ou do extra. */
+  const registro = registroDaBase(iso);
+  for (const raiz of [ambiente.HOME, ambiente.XDG_DATA_HOME, ambiente.USERPROFILE]) {
+    if (typeof raiz === 'string' && raiz !== '') registro.raizes.add(path.resolve(raiz));
+  }
+  if (typeof ambiente.SUMMA_NATIVO_CASCA_DIR === 'string'
+    && ambiente.SUMMA_NATIVO_CASCA_DIR !== '') {
+    registro.dirsCasca.add(ambiente.SUMMA_NATIVO_CASCA_DIR);
+  }
   return ambiente;
 }
 
@@ -202,4 +300,29 @@ export function conferirSementeSintetica(dirRuntime, marcador) {
     if (existsSync(caminho)) partes.push(readFileSync(caminho, 'utf8'));
   }
   return exigirMateriaSintetica(partes.join('\n'), marcador);
+}
+
+/**
+ * Os problemas de isolamento de um texto de roteiro, pela trava
+ * anti-regressão (fix-isolamento): roteiro que lança o porte ou a
+ * fiel tem de importar o módulo comum E criar a base por ele —
+ * criarBaseIsolada é o ponto único que isola (base + ambiente) e
+ * agenda a limpeza ao sair (armazenamento webview da base e
+ * `opencode serve` dela). Lista vazia = aprovado. Pura: o teste
+ * varre os arquivos reais e prova a reprovação num texto sintético
+ * de roteiro novo sem o módulo.
+ * @param {string|null|undefined} textoDoRoteiro
+ * @returns {string[]}
+ */
+export function problemasDeIsolamentoDeRoteiro(textoDoRoteiro) {
+  const texto = typeof textoDoRoteiro === 'string' ? textoDoRoteiro : '';
+  /** @type {string[]} */
+  const problemas = [];
+  if (!/from\s+['"]\.\/isolamento-captura\.mjs['"]/.test(texto)) {
+    problemas.push('sem import de ./isolamento-captura.mjs');
+  }
+  if (!/criarBaseIsolada\s*\(/.test(texto)) {
+    problemas.push('sem criarBaseIsolada( (isolamento e limpeza comuns)');
+  }
+  return problemas;
 }

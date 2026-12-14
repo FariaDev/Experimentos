@@ -113,13 +113,17 @@ async fn abrir_janela_escondida(
         mpsc::channel::<Result<tauri::WebviewWindow, String>>();
     let app_para_janela = app.clone();
     app.run_on_main_thread(move || {
-        let resultado = WebviewWindowBuilder::new(&app_para_janela, ROTULO_JANELA, url)
-        .title("Impressão da mesa")
-        .inner_size(largura as f64, altura as f64)
-        .decorations(false)
-        .resizable(false)
-        .visible(false)
-        .shadow(false)
+        /* Mesmo perfil da principal na base isolada (fix-isolamento). */
+        let construtor = crate::isolamento_webview::aplicar(
+            WebviewWindowBuilder::new(&app_para_janela, ROTULO_JANELA, url)
+                .title("Impressão da mesa")
+                .inner_size(largura as f64, altura as f64)
+                .decorations(false)
+                .resizable(false)
+                .visible(false)
+                .shadow(false),
+        );
+        let resultado = construtor
         .build()
         .map_err(|erro| {
             format!("casca_mesa_imprimir: a janela escondida não abriu ({erro}).")

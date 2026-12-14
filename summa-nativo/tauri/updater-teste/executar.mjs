@@ -230,7 +230,7 @@ async function esperarCondicao(sessao, tetoMs, predicado, esperado) {
 /**
  * Roda um caso: escreve o latest.json da vez, copia o .app 0.1.0, sobe,
  * afirma com o predicado do caso e limpa processo e cópia ao fim.
- * @param {{nome: string, versaoLatest: string, assinatura: string, instalar: boolean, tetoMs: number, verificar: (s: SessaoAtualizador, binario: string, copiaApp: string, pedidosAntes: number) => Promise<string>}} caso
+ * @param {{nome: string, versaoLatest: string, assinatura: string, instalar: boolean, tetoMs: number, verificar: (s: SessaoAtualizador, binario: string, copiaApp: string, pedidosAntes: number, tetoMs: number) => Promise<string>}} caso
  */
 async function executarCaso(caso) {
   const servido = join(WORK, 'servido');
@@ -248,7 +248,7 @@ async function executarCaso(caso) {
   const pedidosAntes = pedidosServidor.length;
   const sessao = new SessaoAtualizador(binario, caso.instalar);
   try {
-    const detalhe = await caso.verificar(sessao, binario, copiaApp, pedidosAntes);
+    const detalhe = await caso.verificar(sessao, binario, copiaApp, pedidosAntes, caso.tetoMs);
     writeFileSync(join(SAIDA, `${caso.nome}.log`),
       `--- stdout\n${sessao.stdoutBruto}\n--- stderr\n${sessao.linhasStderr.join('\n')}\n`);
     return detalhe;
@@ -322,12 +322,17 @@ async function main() {
       assinatura: assinaturaReal,
       instalar: true,
       tetoMs: 45000,
-      verificar: async (/** @type {SessaoAtualizador} */ s, /** @type {string} */ _b, /** @type {string} */ copiaApp) => {
+      verificar: async (/** @type {SessaoAtualizador} */ s, /** @type {string} */ _b, /** @type {string} */ copiaApp, /** @type {number} */ _pedidos, /** @type {number} */ tetoMs) => {
         await esperarCondicao(s, 45000, (x) =>
           (x.retrato?.atualizador ?? '') === 'sem-update versao_atual=0.1.0' &&
           x.retrato?.versaoApp === '0.1.0',
           'sem-update na 0.1.0');
         afirmar(!s.linhasAtualizador.some((l) => l.includes('[atualizador] baixando')), s.linhasAtualizador, 'nenhum download');
+        /* O estado do atualizador pode chegar antes do evento de
+           pintura (2 falhas em 5 corridas): espera-se o evento
+           dentro do mesmo teto do caso antes de afirmar. */
+        await esperarCondicao(s, tetoMs, (x) => x.contarEventos('primeira_pintura') >= 1,
+          'primeira_pintura');
         afirmar(s.contarEventos('primeira_pintura') >= 1, s.eventos, 'primeira_pintura');
         afirmar((await versaoDaCopia(copiaApp)) === '0.1.0', s.retrato, 'plist segue 0.1.0');
         return 'latest 0.1.0 = atual: sem download, app utilizável';
@@ -339,12 +344,17 @@ async function main() {
       assinatura: assinaturaCorrompida,
       instalar: true,
       tetoMs: 60000,
-      verificar: async (/** @type {SessaoAtualizador} */ s, /** @type {string} */ _b, /** @type {string} */ copiaApp) => {
+      verificar: async (/** @type {SessaoAtualizador} */ s, /** @type {string} */ _b, /** @type {string} */ copiaApp, /** @type {number} */ _pedidos, /** @type {number} */ tetoMs) => {
         await esperarCondicao(s, 60000, (x) =>
           (x.retrato?.atualizador ?? '').startsWith('erro instalar_atualizacao'),
           'erro de instalação recusada no espelho');
         afirmar(s.linhasAtualizador.some((l) => l.includes('[atualizador] baixando')), s.linhasAtualizador, 'download tentado');
         afirmar(s.retrato?.versaoApp === '0.1.0', s.retrato, 'segue na 0.1.0');
+        /* O estado do atualizador pode chegar antes do evento de
+           pintura (2 falhas em 5 corridas): espera-se o evento
+           dentro do mesmo teto do caso antes de afirmar. */
+        await esperarCondicao(s, tetoMs, (x) => x.contarEventos('primeira_pintura') >= 1,
+          'primeira_pintura');
         afirmar(s.contarEventos('primeira_pintura') >= 1, s.eventos, 'primeira_pintura (app utilizável)');
         afirmar((await versaoDaCopia(copiaApp)) === '0.1.0', s.retrato, 'plist segue 0.1.0');
         return `recusado: ${s.retrato?.atualizador}`;

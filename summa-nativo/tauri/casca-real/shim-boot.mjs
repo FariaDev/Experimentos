@@ -6093,6 +6093,49 @@ async function sondarProvaPhonePop() {
   }
 }
 
+/* Sonda de persistência do fix-isolamento: com
+   SUMMA_NATIVO_STORAGE_PROVA (`ler|gravar <chave> [<valor>]`, já
+   validada no Rust), executa a operação no localStorage DESTA
+   janela — principal ou lateral solta — e publica o resultado.
+   É a leitura que a prova do app real usa para mostrar que cada
+   base tem o seu armazenamento e que a lateral vê o da principal.
+   Sem a env, um invoke e nada mais. */
+void (async () => {
+  try {
+    let spec = '';
+    let respondeu = false;
+    for (let tentativa = 0; tentativa < 40 && !respondeu; tentativa++) {
+      try {
+        const lido = await invoke('casca_storage_prova');
+        respondeu = true;
+        if (typeof lido === 'string') spec = lido;
+      } catch { /* internals ainda subindo */ }
+      if (!respondeu) await new Promise((resolver) => setTimeout(resolver, 500));
+    }
+    if (!spec) return;
+    const [verbo, chave, valorGravar] = spec.split(' ');
+    /** @type {string|null} */
+    let valor = null;
+    try {
+      if (verbo === 'gravar') localStorage.setItem(chave, valorGravar ?? '');
+      valor = localStorage.getItem(chave);
+    } catch (erro) {
+      registrarReal('storageProva', `erro: ${erro instanceof Error ? erro.message : String(erro)}`);
+      return;
+    }
+    const rotulo = (/** @type {any} */ (globalThis)).__TAURI_INTERNALS__?.metadata?.currentWindow?.label ?? 'desconhecida';
+    registrarReal('storageProva',
+      `janela=${rotulo} verbo=${verbo} chave=${chave} valor=${JSON.stringify(valor)}`);
+    /* `soltarler`: a principal abre a janela lateral pelo mesmo
+       caminho do clique de soltar (`soltarLateralPorte`), e a
+       lateral, ao nascer, roda esta sonda de novo e lê a chave no
+       próprio armazenamento — a prova de que compartilham a base. */
+    if (verbo === 'soltarler' && rotulo !== 'mesa-sidechat') {
+      await soltarLateralPorte().catch(() => {});
+    }
+  } catch { /* sem a costura: nada */ }
+})();
+
 void (async () => {
   try {
     /* A env da sonda vale para o processo inteiro: na janela solta
