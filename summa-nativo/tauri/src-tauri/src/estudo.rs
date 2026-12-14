@@ -15,7 +15,7 @@ use std::time::UNIX_EPOCH;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::config::gravar_atomico;
+use crate::config::{gravar_atomico, gravar_atomico_privado};
 
 /// Arquivos JSON do estudo (pasta `estudo/` da pasta isolada). Lista fechada:
 /// nome fora daqui é recusado com o valor recebido e o esperado.
@@ -565,7 +565,7 @@ pub fn casca_livro_pdf_sintetico() -> String {
     crate::base64_codificar(&pdf_livro_sintetico())
 }
 
-/* ---- Notas do Caderno (Markdown em `Notas/` da pasta isolada) ---- */
+/* ---- Notas do Caderno (Markdown em `Notas/` da matéria) ---- */
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -667,6 +667,47 @@ fn mtime_ms(meta: &std::fs::Metadata) -> f64 {
         .unwrap_or(0.0)
 }
 
+const CURSO_LIVRE: &str = "mesa-free";
+
+fn pasta_raiz_nota(dir_casca: &str, course_id: &str, free_session_id: Option<&str>) -> Result<PathBuf, String> {
+    let erro = || format!("NOTA_CAMINHO: recebido curso {course_id:?}; esperado pasta existente da matéria ou da sessão Livre.");
+    let raiz = if course_id == CURSO_LIVRE {
+        let sessao = free_session_id.filter(|id| crate::livre::sessao_id_valido(id)).ok_or_else(erro)?;
+        let runtime = Path::new(dir_casca);
+        if !runtime.is_absolute() || !runtime.is_dir() {
+            return Err(erro());
+        }
+        let livre = runtime.join("free");
+        let workspace = livre.join(sessao.trim());
+        for pasta in [&livre, &workspace] {
+            match std::fs::symlink_metadata(pasta) {
+                Ok(meta) if meta.is_dir() => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                _ => return Err(erro()),
+            }
+        }
+        return Ok(workspace);
+    } else {
+        if course_id.is_empty() || free_session_id.is_some() {
+            return Err(erro());
+        }
+        PathBuf::from(crate::config::pasta_curso_do_dir(dir_casca, course_id).ok_or_else(erro)?)
+    };
+    if !raiz.is_absolute() || !std::fs::symlink_metadata(&raiz).is_ok_and(|meta| meta.is_dir()) {
+        return Err(erro());
+    }
+    Ok(raiz)
+}
+
+fn pasta_notas(raiz: &Path) -> Result<PathBuf, String> {
+    let pasta = raiz.join("Notas");
+    match std::fs::symlink_metadata(&pasta) {
+        Ok(meta) if meta.is_dir() => Ok(pasta),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(pasta),
+        _ => Err("NOTA_CAMINHO: esperado Notas como pasta comum, sem link.".to_string()),
+    }
+}
+
 /// Valida `rel` do Caderno: sempre `Notas/<nome>.md` direto, sem link.
 fn caminho_nota(dir: &Path, rel: &str) -> Result<PathBuf, String> {
     let erro = || {
@@ -680,19 +721,14 @@ fn caminho_nota(dir: &Path, rel: &str) -> Result<PathBuf, String> {
     if nome.is_empty()
         || nome.contains('/')
         || nome.contains('\\')
+        || nome.contains(':')
         || nome.contains("..")
         || !nome.ends_with(".md")
         || nome.chars().any(|c| c.is_control())
     {
         return Err(erro());
     }
-    let pasta = dir.join("Notas");
-    if let Ok(meta) = std::fs::symlink_metadata(&pasta) {
-        if meta.file_type().is_symlink() {
-            return Err(erro());
-        }
-    }
-    let arquivo = pasta.join(nome);
+    let arquivo = pasta_notas(dir)?.join(nome);
     if let Ok(meta) = std::fs::symlink_metadata(&arquivo) {
         if meta.file_type().is_symlink() || !meta.is_file() {
             return Err(erro());
@@ -702,8 +738,9 @@ fn caminho_nota(dir: &Path, rel: &str) -> Result<PathBuf, String> {
 }
 
 pub fn listar_notas(dir: &Path) -> Vec<NotaCurso> {
-    let pasta = dir.join("Notas");
-    let Ok(entradas) = std::fs::read_dir(&pasta) else {
+    let Ok(entradas) = pasta_notas(dir).and_then(|pasta| {
+        std::fs::read_dir(pasta).map_err(|e| e.to_string())
+    }) else {
         return Vec::new();
     };
     let mut notas: Vec<NotaCurso> = entradas
@@ -713,13 +750,14 @@ pub fn listar_notas(dir: &Path) -> Vec<NotaCurso> {
             if !nome.ends_with(".md") || nome.starts_with('.') {
                 return None;
             }
-            let meta = std::fs::symlink_metadata(entrada.path()).ok()?;
-            if meta.file_type().is_symlink() || !meta.is_file() || meta.len() > (MAX_NOTA_CHARS * 4) as u64 {
+            let rel = format!("Notas/{nome}");
+            let meta = std::fs::symlink_metadata(caminho_nota(dir, &rel).ok()?).ok()?;
+            if !meta.is_file() || meta.len() > (MAX_NOTA_CHARS * 4) as u64 {
                 return None;
             }
             let titulo = nome.trim_end_matches(".md").to_string();
             Some(NotaCurso {
-                rel: format!("Notas/{nome}"),
+                rel,
                 title: titulo,
                 content: None,
                 path: None,
@@ -784,7 +822,7 @@ pub fn gravar_nota(
             "NOTA_MUDOU: {rel:?} mudou desde a leitura; esperado reler antes de gravar."
         ));
     }
-    gravar_atomico(&caminho, conteudo.as_bytes())
+    gravar_atomico_privado(&caminho, conteudo.as_bytes())
         .map_err(|e| format!("NOTA_CAMINHO: escrita de {rel:?} falhou: {e}"))?;
     let meta = std::fs::metadata(&caminho)
         .map_err(|e| format!("NOTA_CAMINHO: leitura de {rel:?} falhou: {e}"))?;
@@ -800,29 +838,30 @@ pub fn gravar_nota(
 }
 
 #[tauri::command]
-pub fn casca_curso_notas_listar() -> Vec<NotaCurso> {
-    listar_notas(&dir_casca())
+pub fn casca_curso_notas_listar(course_id: String) -> Result<Vec<NotaCurso>, String> {
+    Ok(listar_notas(&pasta_raiz_nota(&crate::dir_casca(), &course_id, None)?))
 }
 
 #[tauri::command]
-pub fn casca_curso_notas_ler(rel: String) -> Result<NotaCurso, String> {
-    ler_nota(&dir_casca(), &rel)
+pub fn casca_curso_notas_ler(course_id: String, rel: String) -> Result<NotaCurso, String> {
+    ler_nota(&pasta_raiz_nota(&crate::dir_casca(), &course_id, None)?, &rel)
 }
 
 #[tauri::command]
 pub fn casca_curso_notas_gravar(
+    course_id: String,
     rel: String,
     conteudo: String,
     mtime: Option<f64>,
     revisao: Option<String>,
 ) -> Result<NotaCurso, String> {
-    gravar_nota(&dir_casca(), &rel, &conteudo, mtime, revisao)
+    gravar_nota(&pasta_raiz_nota(&crate::dir_casca(), &course_id, None)?, &rel, &conteudo, mtime, revisao)
 }
 
 /// Revela a nota no gerenciador de arquivos do sistema.
 #[tauri::command]
-pub fn casca_curso_revelar(rel: String) -> Result<(), String> {
-    let caminho = caminho_nota(&dir_casca(), &rel)?;
+pub fn casca_curso_revelar(course_id: String, rel: String) -> Result<(), String> {
+    let caminho = caminho_nota(&pasta_raiz_nota(&crate::dir_casca(), &course_id, None)?, &rel)?;
     crate::abrir_so::revelar(&caminho)
         .map_err(|e| format!("casca_curso_revelar: revelar {rel:?} falhou: {e}"))
 }
@@ -865,8 +904,8 @@ pub fn casca_curso_obsidian() -> bool {
 /// Abre a nota no Obsidian pelo protocolo (`obsidian://open?path=…`) e, sem
 /// ele, no app padrão, como o `open` do course-notes-host da 1.5.3 (#584).
 #[tauri::command]
-pub fn casca_curso_abrir_obsidian(rel: String) -> Result<(), String> {
-    let caminho = caminho_nota(&dir_casca(), &rel)?;
+pub fn casca_curso_abrir_obsidian(course_id: String, rel: String) -> Result<(), String> {
+    let caminho = caminho_nota(&pasta_raiz_nota(&crate::dir_casca(), &course_id, None)?, &rel)?;
     if casca_curso_obsidian()
         && crate::abrir_so::abrir_url(&format!(
             "obsidian://open?path={}",
@@ -928,8 +967,14 @@ pub fn criar_nota(dir: &Path, rel: &str, conteudo: &str) -> Result<NotaCurso, St
 }
 
 #[tauri::command]
-pub fn casca_curso_notas_criar(rel: String, conteudo: String) -> Result<NotaCurso, String> {
-    criar_nota(&dir_casca(), &rel, &conteudo)
+pub fn casca_curso_notas_criar(
+    course_id: String,
+    free_session_id: Option<String>,
+    rel: String,
+    conteudo: String,
+) -> Result<NotaCurso, String> {
+    let raiz = pasta_raiz_nota(&crate::dir_casca(), &course_id, free_session_id.as_deref())?;
+    criar_nota(&raiz, &rel, &conteudo)
 }
 
 /* ---- Documento da atividade (`mesa-activity://`) ---- */
@@ -1611,7 +1656,7 @@ mod testes {
         let dir = dir_teste("nota");
         let criada = criar_nota(&dir, "Notas/Aula 1.md", "# Aula 1\n\nTexto.\n").unwrap();
         assert_eq!(criada.title, "Aula 1");
-        assert!(criada.path.as_deref().unwrap_or("").ends_with("Notas/Aula 1.md"));
+        assert_eq!(criada.path.as_deref().map(Path::new), Some(dir.join("Notas").join("Aula 1.md").as_path()));
         let existe = criar_nota(&dir, "Notas/Aula 1.md", "# Outra\n").unwrap_err();
         assert!(existe.contains("NOTA_EXISTE"), "{existe}");
         let lida = ler_nota(&dir, "Notas/Aula 1.md").unwrap();
@@ -1623,6 +1668,71 @@ mod testes {
         assert_eq!(listar_notas(&dir).len(), 1);
         let travessia = ler_nota(&dir, "Notas/../config.json").unwrap_err();
         assert!(travessia.contains("NOTA_CAMINHO"), "{travessia}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn notas_usam_a_pasta_configurada_sem_misturar_materias_ou_livre() {
+        let dir = dir_teste("notas-por-materia");
+        let calculo = dir.join("Cálculo sintético");
+        let algebra = dir.join("Álgebra sintética");
+        let livre = dir.join("free").join("sessao-notas");
+        for pasta in [&calculo, &algebra, &livre] {
+            std::fs::create_dir_all(pasta).unwrap();
+        }
+        std::fs::write(dir.join("config.json"), serde_json::json!({
+            "courses": [
+                {"id": "calculo", "path": calculo},
+                {"id": "algebra", "path": algebra}
+            ]
+        }).to_string()).unwrap();
+        let rel = "Notas/Aula 1.md";
+        criar_nota(&dir, rel, "# Legado").unwrap();
+        criar_nota(&calculo, rel, "# Limites").unwrap();
+        criar_nota(&algebra, rel, "# Matrizes").unwrap();
+        let runtime = dir.to_str().unwrap();
+        let raiz = pasta_raiz_nota(runtime, "calculo", None).unwrap();
+        assert_eq!(listar_notas(&raiz)[0].rel, rel);
+        let lida = ler_nota(&raiz, rel).unwrap();
+        assert_eq!(lida.content.as_deref(), Some("# Limites"));
+        gravar_nota(&raiz, rel, "# Limites editados", None, lida.revision).unwrap();
+        assert_eq!(std::fs::read_to_string(calculo.join("Notas").join("Aula 1.md")).unwrap(), "# Limites editados");
+        assert_eq!(ler_nota(&algebra, rel).unwrap().content.as_deref(), Some("# Matrizes"));
+        assert_eq!(ler_nota(&dir, rel).unwrap().content.as_deref(), Some("# Legado"));
+        let nova = criar_nota(&raiz, "Notas/Nova.md", "# Nova").unwrap();
+        assert_eq!(nova.path.as_deref().map(Path::new), Some(calculo.join("Notas").join("Nova.md").as_path()));
+        assert!(caminho_nota(&raiz, "Notas/C:fora.md").is_err());
+        assert!(pasta_raiz_nota(runtime, "desconhecida", None).is_err());
+        assert!(pasta_raiz_nota(runtime, CURSO_LIVRE, None).is_err());
+        assert!(pasta_raiz_nota(runtime, CURSO_LIVRE, Some("../Álgebra sintética")).is_err());
+        assert_eq!(pasta_raiz_nota(runtime, CURSO_LIVRE, Some("sessao-notas")).unwrap(), livre);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn gravar_nota_mantem_a_nota_privada_como_na_153() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = dir_teste("nota-privada");
+        let rel = "Notas/Privada.md";
+        let nota = criar_nota(&dir, rel, "# Privada").unwrap();
+        let caminho = dir.join(rel);
+        assert_eq!(std::fs::metadata(&caminho).unwrap().permissions().mode() & 0o777, 0o600);
+        gravar_nota(&dir, rel, "# Editada", None, nota.revision).unwrap();
+        assert_eq!(std::fs::metadata(&caminho).unwrap().permissions().mode() & 0o777, 0o600);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn primeira_nota_livre_cria_workspace_sem_pdf() {
+        let dir = dir_teste("nota-livre-virgem");
+        let workspace = dir.join("free").join("sessao-nova");
+        assert!(!dir.join("free").exists());
+        let raiz = pasta_raiz_nota(dir.to_str().unwrap(), CURSO_LIVRE, Some("sessao-nova")).unwrap();
+        assert_eq!(raiz, workspace);
+        let nota = criar_nota(&raiz, "Notas/Primeira.md", "# Primeira nota").unwrap();
+        assert_eq!(nota.path.as_deref().map(Path::new), Some(workspace.join("Notas").join("Primeira.md").as_path()));
+        assert_eq!(std::fs::read_to_string(workspace.join("Notas").join("Primeira.md")).unwrap(), "# Primeira nota");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
