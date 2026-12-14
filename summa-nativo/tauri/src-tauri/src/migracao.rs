@@ -281,7 +281,10 @@ mod testes {
             Some("/tmp/xdg-sintetico".into()),
             "linux",
         );
-        assert_eq!(linux, "/tmp/xdg-sintetico/Mesa de Estudos");
+        assert_eq!(
+            PathBuf::from(&linux),
+            PathBuf::from("/tmp/xdg-sintetico").join("Mesa de Estudos")
+        );
 
         let mac = crate::dir_casca_de(
             None,
@@ -290,7 +293,12 @@ mod testes {
             None,
             "macos",
         );
-        assert_eq!(mac, "/Users/sintetico/Library/Application Support/Mesa de Estudos");
+        assert_eq!(
+            PathBuf::from(&mac),
+            PathBuf::from("/Users/sintetico")
+                .join("Library/Application Support")
+                .join("Mesa de Estudos")
+        );
 
         // Monta o caminho real do SO atual dentro do tempdir e roda a migracao.
         let base_str = base.to_string_lossy().into_owned();
