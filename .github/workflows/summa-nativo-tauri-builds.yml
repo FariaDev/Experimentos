@@ -128,6 +128,13 @@ jobs:
           node scripts/comparar-capturas.mjs fixtures-capturas/dif-a.png fixtures-capturas/dif-b.png --heatmap heatmap-fixture.png
           node --test tests/comparar-capturas.test.mjs
 
+      # Item A (DEVIN.md §7.6): prova automática de migração de userData 1.5.3
+      # nos três SOs com dados sintéticos, MD5 antes/depois da origem e caso
+      # de falha esperada (`todo`) para `casca-real/livros-shim.mjs:436`.
+      - name: Migração userData 1.5.3 (Node, sintético + falha esperada livros-shim:436)
+        working-directory: summa-nativo/tauri
+        run: node --test tests/migracao-userdata-153.test.mjs
+
       # B.11 fatia 18: os testes de modelo do tear rodam no Bun (o `tear
       # test` precisa dele no PATH mesmo em projeto Node); as propriedades
       # PBT já correram dentro do `npm test` acima, sem Bun. O binário do
@@ -242,6 +249,11 @@ jobs:
         working-directory: summa-nativo/tauri/src-tauri
         run: |
           cargo test --locked --release --features tauri/custom-protocol --lib abrir_so:: -- --nocapture
+
+      - name: Migração userData 1.5.3 (Rust, cópia sem tocar origem nos três SOs)
+        working-directory: summa-nativo/tauri/src-tauri
+        run: |
+          cargo test --locked --release --features tauri/custom-protocol --lib migracao:: -- --nocapture
 
       - name: Artefatos macOS
         if: runner.os == 'macOS'
