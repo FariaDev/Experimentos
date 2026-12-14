@@ -15,16 +15,16 @@ com o relatório do diff estrutural.
 
 | tela | tema | estado |
 |---|---|---|
-| mesa (Caderno) | claro | **INVÁLIDO** — estados diferentes (Caderno 2×1, Revisão 2×1, "1 de 2"×"1 de 1", Próximos, Sessão, tutor automático×desligado). Recaptura travada pendente (grupo mesa). |
-| mesa (Caderno) | escuro | **INVÁLIDO/pendente** — mesmo par-base da recaptura; sem despejo travado ainda. |
-| curso (cartão) | claro | **pendente** — sem despejo travado; recaptura no grupo mesa. |
-| curso (cartão) | escuro | **INVÁLIDO** — Notas 0×2, "Sessão de 11/12, 08:11"×"Sessão", Plano sem "agora"×com "agora", tutor automático×desligado, título sem "— p. 1"×com. |
+| mesa (Caderno) | claro | **[~] estrutural travado (recorte do Caderno)** — estado igual nos dois lados (Revisão 1, Notas 2, tutor automático, pt-BR forçado); recorte com 12 CAIXA (linhas "Próximos" 1–4 px mais compactas no porte). Fundo diverge (título da sessão, estado do botão do lateral, cor do placeholder do composer — grupo tutor). Relatório: `mesa-claro-estrutural.txt`. |
+| mesa (Caderno) | escuro | **[~] estrutural travado (recorte do Caderno)** — idem claro: 12 CAIXA nas linhas "Próximos"; fundo do tutor fora do recorte. Relatório: `mesa-escuro-estrutural.txt`. |
+| curso (cartão) | claro | **[~] estrutural travado (recorte do Caderno)** — estado igual nos dois lados (Revisão 2, Notas 2, Plano com "agora", tutor automático, pt-BR forçado); recorte com 12 CAIXA (linhas "Próximos"). Relatório: `curso-claro-estrutural.txt`. |
+| curso (cartão) | escuro | **[~] estrutural travado (recorte do Caderno)** — idem claro: 12 CAIXA nas linhas "Próximos"; Notas, Plano e título travados dos dois lados. Relatório: `curso-escuro-estrutural.txt`. |
 | leitor (estante) | claro | **pendente** — estrutural pendente; placeholder do arXiv: cor medida na irmã configurações (fiel rgb(117) × porte rgb(169) antes do override, corrigido no shim) e corte a rever na recaptura; capa a rever. |
 | leitor (estante) | escuro | **pendente** — idem. |
 | editor (anotação) | claro | **INVÁLIDO** — fundos diferentes (fiel no leitor PDF p.1/12; porte na estante). Diferença real: campo "p." com setas de spinner no porte (WebKit), nenhuma na fiel → `[~]` dono thread. |
 | editor (anotação) | escuro | **INVÁLIDO** — posição da página/diálogo diversa no par antigo; recaptura travada pendente. |
-| estatísticas | claro | **INVÁLIDO** — relógio não travado (3 h 31×3 h 30; dom 31×30), tutor automático×"Tutor sem resposta", tooltip "Fechar" só na fiel, "1 min neste bloco"×"menos de 1 min", marcador "Contando agora" quadrado×redondo a confirmar por crop. |
-| estatísticas | escuro | **pendente** — sem despejo travado; recaptura no grupo mesa. |
+| estatísticas | claro | **[~] estrutural travado (diálogo)** — relógio travado dos dois lados (3 h 30 min, "menos de 1 min neste bloco", seg `<1`, dom 30, tutor automático); recorte com 7 CAIXA de 1–3 px. Visível: marcador do "Contando agora" redondo no porte × quadrado na fiel; anel de foco no × só no porte. Relatório: `estatisticas-claro-estrutural.txt`. |
+| estatísticas | escuro | **[~] estrutural travado (diálogo)** — idem claro: 9 falhas no recorte (as 7 CAIXA + tooltip "Fechar" só na fiel: `title` e div ausentes no porte). Relatório: `estatisticas-escuro-estrutural.txt`. |
 | configurações | claro | **estrutural travado (diálogo)**: textos, atributos e cores iguais nos dois lados (pt-BR forçado); restam 7 CAIXA de 2 px na seção Matérias (linhas 2 px acima no porte) → `[~]` dono thread. Fundo fora do escopo (semente de PDF/novidades). Relatório: `configuracoes-claro-estrutural.txt`. |
 | configurações | escuro | **estrutural travado (diálogo)**: idem, 7 CAIXA de 2 px. Relatório: `configuracoes-escuro-estrutural.txt`. |
 | tutor (lateral) | claro | **pendente** — painel lateral em posição/largura diversa no par antigo e nome da matéria da semente divergente nos scripts; sonda de envio corrigida (repetição até ocupar), recaptura alinhada no grupo tutor. |

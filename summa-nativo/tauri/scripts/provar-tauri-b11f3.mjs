@@ -5,7 +5,7 @@
    montagem por títulos → Confirmar → livro na estante).
    Uso: node scripts/provar-tauri-b11f3.mjs <caderno|importar> <claro|escuro> */
 import {spawn, execFile} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -21,7 +21,8 @@ if (cenario !== 'caderno' && cenario !== 'importar') {
   throw new Error(`uso: provar-tauri-b11f3.mjs <caderno|importar> <claro|escuro>; recebido ${cenario}`);
 }
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
-const BASE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b11f3-prova');
+/* B11F3_BASE: base externa (varredura G1 sob /Volumes/Hd 1tb/summa-slices/). */
+const BASE = process.env.B11F3_BASE || path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b11f3-prova');
 const SAIDA = path.join(BASE, `casca-b11f3-${tema}`);
 const APP_NOVO = path.join(BASE, 'SummaTauriB11F3.app');
 const BUNDLE = path.join(
@@ -29,7 +30,7 @@ const BUNDLE = path.join(
   'Summa Nativo Tauri.app',
 );
 const BIN = path.join(APP_NOVO, 'Contents/MacOS/summa-nativo-tauri');
-const VIRGEM = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b7-prova/virgem');
+const VIRGEM = process.env.B11F3_VIRGEM || process.env.B7_SEED_DIR || path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b7-prova/virgem');
 const PDF_IMPORTAR = path.join(BASE, 'importado-teste.pdf');
 
 /* Frações de clique calibradas nas fotos (ajustadas vendo estante-antes). */
@@ -78,21 +79,46 @@ const semente = sementeRevisao();
 const runtime = path.join(BASE, `casca-${tema}`);
 const iso = criarBaseIsolada('provar-tauri-b11f3');
 rmSync(runtime, {recursive: true, force: true});
-cpSync(VIRGEM, runtime, {recursive: true});
+/* Semente mínima do curso (varredura G1): copiar a virgem inteira da b7
+   arrastava estado de outras provas (plano de outro dia, Notas, PDF
+   aberto) e o par nascia com estados diferentes. Só livros/ vem da
+   virgem (mesmos bytes dos dois lados); o resto é semeado aqui, igual
+   ao runtime da fiel. */
+mkdirSync(path.join(runtime, 'curso-b11f3'), {recursive: true});
+if (existsSync(path.join(VIRGEM, 'livros'))) cpSync(path.join(VIRGEM, 'livros'), path.join(runtime, 'livros'), {recursive: true});
+writeFileSync(path.join(runtime, 'config.json'), `${JSON.stringify({
+  vaultPath: '', runtimePath: runtime, piPath: '', claudePath: '', xournalPath: '', opencodePath: '',
+  courses: [{id: 'curso-b1', name: 'Cálculo ILucas', path: path.join(runtime, 'curso-b11f3'), color: '#graphite'}],
+  hiddenCourses: [],
+})}\n`);
+writeFileSync(path.join(runtime, 'estado.json'), `${JSON.stringify({
+  theme: tema === 'escuro' ? 'dark' : 'light', chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3',
+  uiLanguage: 'pt-BR', courseId: 'curso-b1', courseName: 'Cálculo ILucas',
+})}\n`);
+writeFileSync(path.join(runtime, 'janela-limites.json'), `${JSON.stringify({x: 40, y: 50, width: 1100, height: 700})}\n`);
 escreverSementeRevisao(path.join(runtime, 'estudo'), semente);
+writeFileSync(path.join(runtime, 'estudo', 'pdf-notes.json'), '{}\n');
 console.log(`semente B7a: hoje=${semente.hoje} vencendoHoje=${semente.vencendoHoje}`);
 
 const homeIso = path.join(BASE, `home-${tema}`);
+const ESTRUTURA = process.env.SUMMA_NATIVO_LADO_PROVA === 'estrutura';
 const ambiente = ambienteIsolado(iso, {
   SUMMA_NATIVO_CASCA: '1',
   SUMMA_NATIVO_CASCA_DIR: runtime,
   SUMMA_NATIVO_TEMA: tema,
-  SUMMA_NATIVO_CASCA_PDF: PDF_IMPORTAR,
+  /* PDF de partida só no importar: no caderno ele vazava para o título
+     ("— p. 1") e para o rodapé "Vai junto …" do composer (varredura G1). */
+  ...(cenario === 'importar' ? {SUMMA_NATIVO_CASCA_PDF: PDF_IMPORTAR} : {}),
+  /* Varredura G1: sonda de estrutura + tutor fake + locale pt-BR. */
+  ...(ESTRUTURA ? {
+    SUMMA_NATIVO_LADO_PROVA: 'estrutura', SUMMA_NATIVO_TUTOR_FAKE: '1',
+    LANG: 'pt_BR.UTF-8', LC_ALL: 'pt_BR.UTF-8',
+  } : {}),
 });
 mkdirSync(homeIso, {recursive: true});
 mkdirSync(ambiente.TMPDIR, {recursive: true});
 conferirSementeSintetica(path.join(runtime, 'estudo'), 'O que o teorema garante?');
-const filho = spawn(BIN, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+const filho = spawn(BIN, ESTRUTURA ? ['-AppleLanguages', '(pt-BR)'] : [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 const log = [];
 filho.stderr.on('data', (pedaco) => log.push(String(pedaco)));
 filho.stdout.on('data', (pedaco) => log.push(String(pedaco)));
@@ -105,6 +131,19 @@ async function tocar(...operacoes) {
 async function derrubar() {
   try { filho.kill('SIGKILL'); } catch { /* já saiu */ }
   await esperar(400);
+}
+
+/* Sonda de estrutura: esperar o "fim" no desk.log antes do SIGKILL (padrão b6/b7). */
+async function esperarEstrutura() {
+  if (!ESTRUTURA) return;
+  const caminhoLog = path.join(runtime, 'desk.log');
+  const fimLog = Date.now() + 90000;
+  let escreveu = false;
+  while (Date.now() < fimLog && !escreveu) {
+    try { escreveu = /desk\.estrutura \\"fim\\"/.test(readFileSync(caminhoLog, 'utf8')); } catch { /* log ainda não existe */ }
+    if (!escreveu) await esperar(500);
+  }
+  console.log(`sonda estrutura no desk.log: ${escreveu ? 'fim' : 'NAO concluída em 90 s'}`);
 }
 
 try {
@@ -121,7 +160,9 @@ try {
 
   if (cenario === 'caderno') {
     await tocar('click', '0.227', '0.070', 'wait', '3000');
+    if (ESTRUTURA) await tocar('wait', '8000');
     await fotografar(filho.pid, path.join(SAIDA, `casca-b11f3-caderno-${tema}.png`));
+    await esperarEstrutura();
   } else {
     await tocar('click', '0.410', '0.070', 'wait', '2500');
     await fotografar(filho.pid, path.join(SAIDA, `casca-b11f3-estante-antes-${tema}.png`));

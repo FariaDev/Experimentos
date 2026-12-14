@@ -7,7 +7,7 @@
    Cenários: virgem <tema> | preparar | livros <tema> | plano <tema> | tinta <tema>
    | estatisticas <tema> */
 import {spawn, execFile} from 'node:child_process';
-import {mkdirSync, writeFileSync} from 'node:fs';
+import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
@@ -103,8 +103,19 @@ function esperar(ms) {
 async function subir(extras) {
   const dir = extras.SUMMA_NATIVO_CASCA_DIR || DIR_VIRGEM;
   mkdirSync(dir, {recursive: true});
-  const filho = spawn(BINARIO, [], {
-    env: ambienteIsolado(iso, {SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: dir, ...extras}),
+  /* Varredura G1: com a sonda de estrutura, locale pt-BR por argv
+     (-AppleLanguages, padrão b6) e tutor fake ligado dos dois lados. */
+  const {ARGV_LANGUAGES, ...envExtras} = extras;
+  if (process.env.SUMMA_NATIVO_LADO_PROVA === 'estrutura') {
+    envExtras.SUMMA_NATIVO_LADO_PROVA = 'estrutura';
+    envExtras.SUMMA_NATIVO_TUTOR_FAKE = '1';
+    envExtras.LANG = 'pt_BR.UTF-8';
+    envExtras.LC_ALL = 'pt_BR.UTF-8';
+  }
+  const argvIdioma = ARGV_LANGUAGES ? ['-AppleLanguages', `(${ARGV_LANGUAGES})`]
+    : (process.env.SUMMA_NATIVO_LADO_PROVA === 'estrutura' ? ['-AppleLanguages', '(pt-BR)'] : []);
+  const filho = spawn(BINARIO, argvIdioma, {
+    env: ambienteIsolado(iso, {SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: dir, ...envExtras}),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   filho.stderr.on('data', (pedaco) => process.stderr.write(`[casca] ${pedaco}`));
@@ -120,6 +131,22 @@ async function subir(extras) {
   }
   await esperar(3500);
   return {filho, dir};
+}
+
+/* Sonda de estrutura (varredura): o despejo sai quando o DOM aquieta
+   (mín. 10 s da sonda); esperar o "fim" no desk.log antes do SIGKILL,
+   senão a foto/saída cortam a sonda no meio (padrão b6). */
+/** @param {string} dir @returns {Promise<void>} */
+async function esperarEstrutura(dir) {
+  if (process.env.SUMMA_NATIVO_LADO_PROVA !== 'estrutura') return;
+  const caminhoLog = path.join(dir, 'desk.log');
+  const fimLog = Date.now() + 90000;
+  let escreveu = false;
+  while (Date.now() < fimLog && !escreveu) {
+    try { escreveu = /desk\.estrutura \\"fim\\"/.test(readFileSync(caminhoLog, 'utf8')); } catch { /* log ainda não existe */ }
+    if (!escreveu) await esperar(500);
+  }
+  console.log(`sonda estrutura no desk.log: ${escreveu ? 'fim' : 'NAO concluída em 90 s'}`);
 }
 
 /**
@@ -228,26 +255,53 @@ if (cenario === 'virgem') {
 } else if (cenario === 'caderno') {
   semearConfigB7();
   const tema = temaDe(process.argv[3]);
-  const {filho} = await subir({SUMMA_NATIVO_TEMA: tema});
+  const {filho, dir} = await subir({SUMMA_NATIVO_TEMA: tema});
   try {
     await gestos(filho.pid, 'click', '0.243', '0.075', 'wait', '3000');
+    /* Com sonda: esperar a montagem do Caderno aquietar antes da foto,
+       para foto e despejo mostrarem a mesma tela (mínimo da sonda: 10 s). */
+    if (process.env.SUMMA_NATIVO_LADO_PROVA === 'estrutura') {
+      await gestos(filho.pid, 'wait', '8000');
+    }
     await fotografar(filho.pid, path.join(SAIDA, `tauri-b7-caderno-${tema}.png`));
+    await esperarEstrutura(dir);
   } finally { await derrubar(filho); }
 } else if (cenario === 'estatisticas') {
   semearConfigB7();
   const tema = temaDe(process.argv[3]);
-  const {filho} = await subir({SUMMA_NATIVO_TEMA: tema});
+  const {filho, dir} = await subir({SUMMA_NATIVO_TEMA: tema});
   try {
     // Paleta ⌘K → 'Estatísticas' (study.stats) → Enter abre o painel flutuante.
     // Mesmo fluxo da fiel até o painel: Caderno → Plano (fundo) → paleta ⌘K.
     /* Espera prévia ao ⌘K: o batimento de estudo (15 s) precisa ter
        ligado o cronômetro antes de o painel abrir e ler o resumo —
-       na fiel a sonda de janela dá esse tempo (F3); aqui o wait. */
-    await gestos(filho.pid, 'click', '0.243', '0.075', 'wait', '2500', 'click', '0.560', '0.075', 'wait', '21000');
+       na fiel a sonda de janela dá esse tempo (F3); aqui o wait. Na
+       varredura G1 a fiel abriu o painel ainda em "menos de 1 min
+       neste bloco" (bloco começa no Plano), então o wait original já
+       trava o cronômetro dos dois lados abaixo de 1 min. */
+    if (process.env.SUMMA_NATIVO_LADO_PROVA === 'estrutura') {
+      /* Com sonda: o wait puro aquieta o DOM e o despejo sai na tela do
+         Plano, antes do ⌘K (medido na G1: dump de 268 linhas = plano).
+         Alternar Livros↔Caderno a cada 0,9 s remonta a vista (mutação
+         observada) e mantém a sonda acordada até a paleta abrir o
+         diálogo; no fim volta ao Caderno e abre o Plano como no fluxo
+         original. Um gesto só, com activate entre ciclos: cada invocação
+         do gestos.swift reativa a janela e quem ativou por último fica
+         com os eventos HID. */
+      const ops = ['click', '0.243', '0.075', 'wait', '2500'];
+      for (let ciclo = 0; ciclo < 8; ciclo += 1) {
+        ops.push('activate', 'click', '0.459', '0.075', 'wait', '900', 'click', '0.243', '0.075', 'wait', '900');
+      }
+      ops.push('activate', 'click', '0.560', '0.075', 'wait', '1500');
+      await gestos(filho.pid, ...ops);
+    } else {
+      await gestos(filho.pid, 'click', '0.243', '0.075', 'wait', '2500', 'click', '0.560', '0.075', 'wait', '21000');
+    }
     // 'Estat' sem acento: o typekey perde o 'í' e a paleta não casa
     // 'Estatsticas' (medido na F3); o prefixo acha o comando study.stats.
     await gestos(filho.pid, 'cmd', '40', 'wait', '1500', 'typekey', 'Estat', 'wait', '1200', 'key', 'return', 'wait', '3000', 'moveabs', '800', '500', 'wait', '400');
     await fotografar(filho.pid, path.join(SAIDA, `tauri-b7-estatisticas-${tema}.png`));
+    await esperarEstrutura(dir);
   } finally { await derrubar(filho); }
 } else {
   throw new Error(`cenário desconhecido: ${cenario} (implementados: virgem, preparar, livros, plano, tinta, estatisticas)`);
