@@ -7,7 +7,7 @@
    importação real (mesmos bytes, mesmo índice, mesma capa).
    Uso: node scripts/capturar-153-b11f3.mjs <caderno|estante> <claro|escuro> */
 import {spawn, execFile} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {promisify} from 'node:util';
 import path from 'node:path';
@@ -15,6 +15,7 @@ import {fileURLToPath} from 'node:url';
 
 import {escreverSementeRevisao, sementeRevisao} from './semente-b11f3.mjs';
 import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {extrairFonteDespejo} from './estrutural.mjs';
 
 const execFileP = promisify(execFile);
 const cenario = process.argv[2];
@@ -23,8 +24,11 @@ if (cenario !== 'caderno' && cenario !== 'estante') {
   throw new Error(`uso: capturar-153-b11f3.mjs <caderno|estante> <claro|escuro>; recebido ${cenario}`);
 }
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
-const BASE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b11f3-prova');
-const FONTE = path.join(BASE, 'ref153');
+/* B11F3_BASE/SUMMA153_REF_DESK: bases externas (varredura G1 roda sob
+   /Volumes/Hd 1tb/summa-slices/ e lê a fiel de f1-ref153-base). */
+const BASE = process.env.B11F3_BASE || path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b11f3-prova');
+const FONTE = process.env.SUMMA153_REF_DESK || path.join(BASE, 'ref153');
+const FAKE_OPENCODE = process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ_SCRIPTS, '..', 'testes-fakes', 'fake-opencode.mjs');
 const BINARIO = path.join(FONTE, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
 const RUNTIME = path.join(BASE, `runtime153-b11f3-${tema}`);
 const iso = criarBaseIsolada('capturar-153-b11f3');
@@ -39,6 +43,25 @@ if (!existsSync(path.join(LIVROS_PORTE, 'a506f3df923b353771836190c32450cdde3b63f
   throw new Error(`livros do porte ausentes em ${LIVROS_PORTE}; rode provar-tauri-b11f3.mjs importar claro antes`);
 }
 
+/* Plano sintético idêntico ao semeado na casca Tauri (estudo-shim
+   planoSemeado): sem ele a fiel saía com "Plano" seco e o porte com
+   "Plano · agora: …" — estado diferente, par inválido (varredura G1). */
+function planoSemeado() {
+  const d = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return {
+    tasks: [
+      {id: 'tarefa-b7-1', text: 'Ler o capítulo 1 do livro sintético', done: true, pdf: '', page: 1},
+      {id: 'tarefa-b7-2', text: 'Fazer o exercício 1.2 (f(3))', done: false, pdf: '', page: 3},
+      {id: 'tarefa-b7-3', text: 'Revisar limites e continuidade', done: false, pdf: '', page: 2},
+    ],
+    notes: 'Plano sintético da prova B.7.',
+    exams: [{id: 'prova-b7-1', date: `${d.getFullYear()}-${mm}-${dd}`, name: 'Simulado sintético B.7'}],
+    examDismissedOn: '',
+  };
+}
+
 function semearRuntime() {
   rmSync(RUNTIME, {recursive: true, force: true});
   const pastaCurso = path.join(RUNTIME, 'curso-b11f3');
@@ -49,7 +72,22 @@ function semearRuntime() {
   cpSync(LIVROS_PORTE, path.join(RUNTIME, 'livros'), {recursive: true});
   const semente = sementeRevisao();
   escreverSementeRevisao(RUNTIME, semente);
-  writeFileSync(path.join(RUNTIME, 'pdf-notes.json'), '{}\n');
+  /* Mesma semente de notas dos dois lados: o que a corrida do porte
+     semeou sob o tutor fake (pdf-notes + Notas/*.md do curso) é copiado
+     para a fiel; sem corrida do porte antes, nasce vazio dos dois lados. */
+  const cascaPorte = path.join(BASE, `casca-${tema}`);
+  const pdfNotesPorte = path.join(cascaPorte, 'estudo', 'pdf-notes.json');
+  if (existsSync(pdfNotesPorte)) cpSync(pdfNotesPorte, path.join(RUNTIME, 'pdf-notes.json'));
+  else writeFileSync(path.join(RUNTIME, 'pdf-notes.json'), '{}\n');
+  /* A semente de Notas do porte mora na raiz da casca (`Notas/*.md`,
+     medida na G1) — e, se um dia morar na pasta do curso, vale também. */
+  for (const notasPorte of [path.join(cascaPorte, 'Notas'), path.join(cascaPorte, 'curso-b11f3', 'Notas')]) {
+    if (!existsSync(notasPorte)) continue;
+    mkdirSync(path.join(pastaCurso, 'Notas'), {recursive: true});
+    for (const nome of readdirSync(notasPorte)) {
+      if (nome.endsWith('.md')) cpSync(path.join(notasPorte, nome), path.join(pastaCurso, 'Notas', nome));
+    }
+  }
   console.log(`semente B7a: hoje=${semente.hoje} vencendoHoje=${semente.vencendoHoje}`);
   const config = {
     vaultPath: RUNTIME,
@@ -64,9 +102,16 @@ function semearRuntime() {
   const sessao = conversations.createNativeConversation({runtime: RUNTIME, courseId: CURSO_ID, engine: 'opencode'});
   const desk = {
     courseId: CURSO_ID, session: sessao,
-    courseStates: {[CURSO_ID]: {session: sessao, sessions: [{path: sessao}]}},
+    studyPlan: planoSemeado(),
+    courseStates: {[CURSO_ID]: {session: sessao, sessions: [{path: sessao}], studyPlan: planoSemeado(), state: {studyPlan: planoSemeado()}}},
     theme: tema === 'escuro' ? 'dark' : 'light',
     uiLanguage: 'pt-BR',
+    /* Bounds 1100x700 (mesmo mecanismo da F1/b7): o par exige o mesmo
+       tamanho de janela dos dois lados. */
+    bounds: {x: 40, y: 50, width: 1100, height: 700},
+    /* Sem isto o diálogo de Novidades montava por cima do par (medido
+       na G1 escura: despejo de 417 linhas com o diálogo aberto). */
+    releaseNotesSeen: '1.5.3',
     pdfs: [],
   };
   writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify(desk, null, 2)}\n`);
@@ -139,8 +184,13 @@ async function capturarJanela(pid, destinoPng) {
 semearRuntime();
 const ambiente = ambienteIsolado(iso, {
   LEARNING_DESK_RUNTIME: RUNTIME,
+  /* Varredura G1: locale pt-BR forçado e tutor fake dos dois lados. */
+  LANG: 'pt_BR.UTF-8',
+  LC_ALL: 'pt_BR.UTF-8',
+  LEARNING_DESK_OPENCODE: FAKE_OPENCODE,
+  LEARNING_DESK_OPENCODE_BASE: 'http://127.0.0.1:9',
 });
-const filho = spawn(BINARIO, [FONTE, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0'], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+const filho = spawn(BINARIO, [FONTE, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0', '--lang=pt-BR'], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 let saidaDevtools = '';
 const despejo = (pedaco) => { saidaDevtools += String(pedaco); };
 filho.stderr.on('data', despejo);
@@ -149,6 +199,19 @@ filho.stdout.on('data', despejo);
 async function derrubar() {
   try { filho.kill('SIGKILL'); } catch { /* já saiu */ }
   await execFileP('pkill', ['-f', 'casca-b11f3-prova/ref153']).catch(() => null);
+}
+
+/* Despejo estrutural opt-in (varredura G1, análogo ao b6). */
+async function despejarSePedido(cdpAlvo) {
+  if (!process.env.ESTRUTURA_SAIDA) return;
+  const fonteShim = readFileSync(path.join(RAIZ_SCRIPTS, '..', 'casca-real', 'shim-boot.mjs'), 'utf8');
+  const despejo = await cdpAlvo.avaliar(`(${extrairFonteDespejo(fonteShim)})()`);
+  if (!String(despejo?.locale || '').startsWith('pt')) {
+    throw new Error(`locale da fiel ≠ pt-BR (recebido: ${JSON.stringify(despejo?.locale)}; esperado: pt*; despejo recusado)`);
+  }
+  mkdirSync(path.dirname(process.env.ESTRUTURA_SAIDA), {recursive: true});
+  writeFileSync(process.env.ESTRUTURA_SAIDA, `${JSON.stringify(despejo, null, 2)}\n`);
+  console.log(`estrutura salva: ${process.env.ESTRUTURA_SAIDA} (${despejo?.linhas?.length} linhas, locale ${despejo?.locale})`);
 }
 
 try {
@@ -251,6 +314,7 @@ try {
         console.log(`text na tela: ${String(corpo).replace(/\n/g, ' | ')}`);
       });
     await new Promise((r) => setTimeout(r, 1800));
+    await despejarSePedido(cdp);
     await capturarJanela(filho.pid, path.join(BASE, `153-b11f3-caderno-${tema}.png`));
   } else {
     const lista = await cdp.avaliar(`window.desk?.livrosListar?.().then((r) => ({

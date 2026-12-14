@@ -29,6 +29,7 @@ const RUNTIME = path.join(BASE, `runtime153-b7-${tema}`);
 const iso = criarBaseIsolada('capturar-153-b7');
 const PROVA_TAURI = path.join(BASE, 'virgem');
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
+const FAKE_OPENCODE = process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ_SCRIPTS, '..', 'testes-fakes', 'fake-opencode.mjs');
 const CURSO_ID = 'curso-b1';
 
 if (!existsSync(BINARIO)) throw new Error(`Electron da fiel 1.5.3 não achado em ${BINARIO} (ref153 sem node_modules? instale antes)`);
@@ -69,8 +70,11 @@ function semearRuntime() {
   }
   const pastaNotas = path.join(PROVA_TAURI, 'Notas');
   if (existsSync(pastaNotas)) {
+    /* Varredura G1: o host fiel lista `<curso>/Notas/*.md` — copiar para
+       a raiz do curso fazia a fiel mostrar Notas 0 com o porte em 2. */
+    mkdirSync(path.join(pastaCurso, 'Notas'), {recursive: true});
     for (const nome of readdirSync(pastaNotas)) {
-      if (nome.endsWith('.md')) cpSync(path.join(pastaNotas, nome), path.join(pastaCurso, nome));
+      if (nome.endsWith('.md')) cpSync(path.join(pastaNotas, nome), path.join(pastaCurso, 'Notas', nome));
     }
   }
   const config = {
@@ -203,10 +207,13 @@ const ambiente = ambienteIsolado(iso, {
   LEARNING_DESK_RUNTIME: RUNTIME,
   LEARNING_DESK_DIR: REF_DESK,
   SUMMA_DESK_SUPPRESS_FIRST_RUN: '1',
-  /* Estado travado da varredura: locale pt-BR forçado (como no b6);
-     o despejo recusa locale ≠ pt-BR. */
+  /* Varredura G1: locale pt-BR forçado e tutor fake determinístico dos
+     dois lados (mesmo padrão da b11f5 fiel) — sem isto a fiel sai com
+     navigator en-US e o tutor no modo que o binário real ditar. */
   LANG: 'pt_BR.UTF-8',
   LC_ALL: 'pt_BR.UTF-8',
+  LEARNING_DESK_OPENCODE: FAKE_OPENCODE,
+  LEARNING_DESK_OPENCODE_BASE: 'http://127.0.0.1:9',
 });
 // O harness pode exportar ELECTRON_RUN_AS_NODE=1; com ele o Electron roda
 // como Node puro e o main quebra (medido na fatia 15).
@@ -227,9 +234,29 @@ async function derrubar() {
   await new Promise((r) => setTimeout(r, 500));
 }
 
+/* Despejo estrutural opt-in (varredura G1, análogo ao b6): mesma fonte
+   do porte entre marcadores, via CDP; ESTRUTURA_TELA escolhe a tela do
+   fluxo (caderno|estatisticas) e locale ≠ pt reprova o par com erro. */
+async function despejarSePedido(cdp, tela) {
+  if (!process.env.ESTRUTURA_SAIDA) return;
+  if (process.env.ESTRUTURA_TELA && process.env.ESTRUTURA_TELA !== tela) return;
+  /* %TELA% no destino despeja cada tela do fluxo no seu arquivo (uma
+     corrida só para os pares mesa+estatísticas da varredura). */
+  const destino = process.env.ESTRUTURA_SAIDA.replaceAll('%TELA%', tela);
+  const fonteShim = readFileSync(path.join(RAIZ_SCRIPTS, '..', 'casca-real', 'shim-boot.mjs'), 'utf8');
+  const despejo = await cdp.avaliar(`(${extrairFonteDespejo(fonteShim)})()`);
+  if (!String(despejo?.locale || '').startsWith('pt')) {
+    throw new Error(`locale da fiel ≠ pt-BR (recebido: ${JSON.stringify(despejo?.locale)}; esperado: pt*; despejo recusado)`);
+  }
+  mkdirSync(path.dirname(destino), {recursive: true});
+  writeFileSync(destino, `${JSON.stringify(despejo, null, 2)}\n`);
+  console.log(`estrutura salva: ${destino} (${despejo?.linhas?.length} linhas, locale ${despejo?.locale})`);
+}
+
 /** Espera 1.2 s e fotografa a tela pedida. */
 async function fotografa(cdp, pid, tela) {
   await new Promise((r) => setTimeout(r, 1600));
+  await despejarSePedido(cdp, tela);
   const destino = path.join(BASE, `153-b7-${tela}-${tema}.png`);
   if (!pid) throw new Error('processo do Electron sem pid');
   await capturarJanela(pid, destino);

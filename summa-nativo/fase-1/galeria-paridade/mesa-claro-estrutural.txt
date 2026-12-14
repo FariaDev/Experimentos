@@ -1,0 +1,16 @@
+fiel: /Volumes/Hd 1tb/summa-slices/varredura-g1-mesa-base/b7/estrutural-mesa-claro-fiel.json (locale pt-BR, 184 linhas)
+porte: /Volumes/Hd 1tb/summa-slices/varredura-g1-mesa-base/b7/estrutural-mesa-claro-porte.json (locale pt-BR, 184 linhas)
+falhas: 12
+CAIXA body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(4)>aside:nth-of-type(1)>div:nth-of-type(2): fiel=[469,124,240,217] porte=[469,124,240,213]
+CAIXA body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(4)>aside:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2): fiel=[469,199,240,134] porte=[469,198,240,131]
+CAIXA body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(4)>aside:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>button:nth-of-type(1): fiel=[469,231,240,51] porte=[469,229,240,50]
+CAIXA body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(4)>aside:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>button:nth-of-type(1)>span:nth-of-type(1): fiel=[481,239,216,17] porte=[481,237,216,17]
+CAIXA body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(4)>aside:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>button:nth-of-type(1)>span:nth-of-type(2): fiel=[481,258,216,16] porte=[481,256,216,15]
+CAIXA body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(4)>aside:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>button:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1): fiel=[481,258,167,16] porte=[481,256,167,15]
+CAIXA body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(4)>aside:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>button:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(2): fiel=[654,258,43,16] porte=[654,256,43,15]
+CAIXA body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(4)>aside:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>button:nth-of-type(2): fiel=[469,282,240,51] porte=[469,279,240,50]
+CAIXA body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(4)>aside:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>button:nth-of-type(2)>span:nth-of-type(1): fiel=[481,290,216,17] porte=[481,287,216,17]
+CAIXA body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(4)>aside:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>button:nth-of-type(2)>span:nth-of-type(2): fiel=[481,309,216,16] porte=[481,306,216,15]
+CAIXA body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(4)>aside:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>button:nth-of-type(2)>span:nth-of-type(2)>span:nth-of-type(1): fiel=[481,309,158,16] porte=[481,306,158,15]
+CAIXA body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(4)>aside:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>button:nth-of-type(2)>span:nth-of-type(2)>span:nth-of-type(2): fiel=[645,309,52,16] porte=[645,306,52,15]
+avisos de métrica: 0

@@ -1,0 +1,13 @@
+fiel: /Volumes/Hd 1tb/summa-slices/varredura-g1-mesa-base/b7/estrutural-estatisticas-escuro-fiel.json (locale pt-BR, 359 linhas)
+porte: /Volumes/Hd 1tb/summa-slices/varredura-g1-mesa-base/b7/estrutural-estatisticas-escuro-porte-renorm.json (locale pt-BR, 345 linhas)
+falhas: 9
+CAIXA body>dialog:nth-of-type(17): fiel=[210,31,680,607] porte=[210,32,680,604]
+CAIXA body>dialog:nth-of-type(17)>form:nth-of-type(1): fiel=[211,32,678,605] porte=[211,33,678,602]
+ATTR body>dialog:nth-of-type(17)>form:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(1) title: fiel=null porte="Fechar"
+CAIXA body>dialog:nth-of-type(17)>form:nth-of-type(1)>div:nth-of-type(2): fiel=[211,84,678,501] porte=[211,85,678,498]
+CAIXA body>dialog:nth-of-type(17)>form:nth-of-type(1)>div:nth-of-type(2)>table:nth-of-type(1): fiel=[235,428,630,56] porte=[235,428,630,54]
+CAIXA body>dialog:nth-of-type(17)>form:nth-of-type(1)>div:nth-of-type(2)>section:nth-of-type(1): fiel=[235,504,630,17] porte=[235,502,630,17]
+CAIXA body>dialog:nth-of-type(17)>form:nth-of-type(1)>div:nth-of-type(2)>section:nth-of-type(1)>p:nth-of-type(1): fiel=[235,504,630,17] porte=[235,502,630,17]
+CAIXA body>dialog:nth-of-type(17)>form:nth-of-type(1)>div:nth-of-type(2)>details:nth-of-type(1)>summary:nth-of-type(1)>span:nth-of-type(2)>svg:nth-of-type(1)>path:nth-of-type(1): fiel=[855,551,7,4] porte=[855,549,7,4]
+FALTA-NO-PORTE body>dialog:nth-of-type(17)>div:nth-of-type(1) <div> "Fechar"
+avisos de métrica: 0
