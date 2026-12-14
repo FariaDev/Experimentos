@@ -1,0 +1,34 @@
+w1	Chat lateral window 2 windows |
+f1	Mensagem no chat lateral text entry area has keyboard focus |
+b1	Atualizar contexto button | Recopiar os trechos recentes da sessão principal, os PDFs abertos e a questão ativa para o contexto do chat lateral You are currently on a button. To click this button, press Control-Option-Space. |
+b2	Fora da sessão principal image | You are currently on an image. To begin interacting with the contents of this image, press Control-Option-Shift-Down Arrow. |
+b3	Fechar o chat lateral button | You are currently on a button. To click this button, press Control-Option-Space. |
+b4	Trazer de volta à Mesa button | You are currently on a button. To click this button, press Control-Option-Space. |
+b5	Mais opções do chat lateral menu pop up collapsed button | Mais opções You are currently on a button. To display a list of options, press Control-Option-Space. |
+b6	Chat lateral novo button | Chat lateral novo (o atual fica guardado) You are currently on a button. To click this button, press Control-Option-Space. |
+r1	Mais opções do chat lateral menu pop up collapsed button | Mais opções You are currently on a button. To display a list of options, press Control-Option-Space. |
+r2	Trazer de volta à Mesa button | You are currently on a button. To click this button, press Control-Option-Space. |
+r3	Fechar o chat lateral button | You are currently on a button. To click this button, press Control-Option-Space. |
+r4	Pergunte sem mexer na sessão principal. | You are currently on a selectable text. |
+r5	Fora da sessão principal image | You are currently on an image. To begin interacting with the contents of this image, press Control-Option-Shift-Down Arrow. |
+r6	Só aqui | You are currently on a selectable text. |
+r7	Atualizar contexto button | Recopiar os trechos recentes da sessão principal, os PDFs abertos e a questão ativa para o contexto do chat lateral You are currently on a button. To click this button, press Control-Option-Space. |
+r8	Mensagem no chat lateral Pergunte no lateral… text entry area | You are currently on a text area. |
+r9	Anexar menu pop up collapsed button | Anexar (⌘V) You are currently on a button. To display a list of options, press Control-Option-Space. |
+r10	Enviar mensagem dimmed button | You are currently on a button. This item is dimmed. |
+r11	end of Chat lateral region | You are currently on a region, inside of web content.  To exit this web area, press Control-Option-Shift-Up Arrow. |
+r12	[sem mudança em last phrase; anterior = ]
+r13	[sem mudança em last phrase; anterior = ]
+t1	Chat lateral novo button Chat lateral region | Chat lateral novo (o atual fica guardado) You are currently on a button. To click this button, press Control-Option-Space. |
+t2	Mais opções do chat lateral menu pop up collapsed button | Mais opções You are currently on a button. To display a list of options, press Control-Option-Space. |
+t3	Trazer de volta à Mesa button | You are currently on a button. To click this button, press Control-Option-Space. |
+t4	Fechar o chat lateral button | You are currently on a button. To click this button, press Control-Option-Space. |
+t5	Fora da sessão principal image | You are currently on an image. To begin interacting with the contents of this image, press Control-Option-Shift-Down Arrow. |
+t6	Atualizar contexto button | Recopiar os trechos recentes da sessão principal, os PDFs abertos e a questão ativa para o contexto do chat lateral You are currently on a button. To click this button, press Control-Option-Space. |
+t7	Mensagem no chat lateral Pergunte no lateral… text entry area | You are currently on a text area. |
+t8	Anexar menu pop up collapsed button | Anexar (⌘V) You are currently on a button. To display a list of options, press Control-Option-Space. |
+t9	Chat lateral novo button | Chat lateral novo (o atual fica guardado) You are currently on a button. To click this button, press Control-Option-Space. |
+t10	Mais opções do chat lateral menu pop up collapsed button | Mais opções You are currently on a button. To display a list of options, press Control-Option-Space. |
+b1	Chat lateral novo button | Chat lateral novo (o atual fica guardado) You are currently on a button. To click this button, press Control-Option-Space. |
+b2	Anexar menu pop up collapsed button | Anexar (⌘V) You are currently on a button. To display a list of options, press Control-Option-Space. |
+b3	Mensagem no chat lateral Pergunte no lateral… text entry area | You are currently on a text area. |
