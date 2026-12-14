@@ -127,6 +127,18 @@ fn pedido_http(metodo: &str, caminho: &str, token: &str, content_type: &str, cor
 }
 
 #[test]
+fn hex_aleatorio_tem_32_digitos_minusculos_e_muda_a_cada_chamada() {
+    let gerar = || hex_de(&aleatorios(16).expect("bytes aleatórios do sistema operacional"));
+    let primeiro = gerar();
+    let segundo = gerar();
+    for id in [&primeiro, &segundo] {
+        assert_eq!(id.len(), 32);
+        assert!(id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
+    }
+    assert_ne!(primeiro, segundo);
+}
+
+#[test]
 fn arquivo_da_ponte_tem_identidade_e_modo_0600() {
     let mundo = subir_mundo_fake("arquivo");
     let arquivo = mundo.dir.join("runtime").join(NOME_ARQUIVO_PONTE);
