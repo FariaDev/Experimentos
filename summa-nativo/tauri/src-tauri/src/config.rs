@@ -33,6 +33,14 @@ static TEMPORARIO_CONTADOR: std::sync::atomic::AtomicU64 =
 /// (escrita + fsync) e renomeia; quem lê o destino nunca vê o arquivo
 /// pela metade. Falha no meio limpa o temporário e preserva o destino.
 pub fn gravar_atomico(caminho: &Path, bytes: &[u8]) -> Result<(), String> {
+    gravar_atomico_com_privacidade(caminho, bytes, false)
+}
+
+pub(crate) fn gravar_atomico_privado(caminho: &Path, bytes: &[u8]) -> Result<(), String> {
+    gravar_atomico_com_privacidade(caminho, bytes, true)
+}
+
+fn gravar_atomico_com_privacidade(caminho: &Path, bytes: &[u8], privado: bool) -> Result<(), String> {
     if let Some(pai) = caminho.parent() {
         if !pai.as_os_str().is_empty() {
             std::fs::create_dir_all(pai).map_err(|e| {
@@ -54,7 +62,7 @@ pub fn gravar_atomico(caminho: &Path, bytes: &[u8]) -> Result<(), String> {
         caminho.display(),
         std::process::id()
     ));
-    let resultado = gravar_temporario(&temporario, caminho, bytes);
+    let resultado = gravar_temporario(&temporario, caminho, bytes, privado);
     if resultado.is_err() {
         let _ = std::fs::remove_file(&temporario);
     }
@@ -117,10 +125,15 @@ fn renomear_com_retry_costura(
 /// renomeia por cima do destino (com o retry do Windows da fiel),
 /// descarregando a pasta em seguida (onde a plataforma permite — o
 /// `fsyncDirBestEffort` fiel).
-fn gravar_temporario(temporario: &Path, caminho: &Path, bytes: &[u8]) -> Result<(), String> {
-    let mut arquivo = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
+fn gravar_temporario(temporario: &Path, caminho: &Path, bytes: &[u8], _privado: bool) -> Result<(), String> {
+    let mut opcoes = std::fs::OpenOptions::new();
+    opcoes.write(true).create_new(true);
+    #[cfg(unix)]
+    if _privado {
+        use std::os::unix::fs::OpenOptionsExt;
+        opcoes.mode(0o600);
+    }
+    let mut arquivo = opcoes
         .open(temporario)
         .map_err(|e| {
             format!(
@@ -192,6 +205,13 @@ fn validar_json_objeto(texto: &str, comando: &str) -> Result<Value, String> {
 /// `configDir` e aqui mora no `SUMMA_NATIVO_CASCA_DIR`, nunca o real).
 fn caminho_config(dir: &str) -> std::path::PathBuf {
     Path::new(dir).join("config.json")
+}
+
+pub(crate) fn pasta_curso_do_dir(dir: &str, course_id: &str) -> Option<String> {
+    let config = ler_json_objeto(&caminho_config(dir))?;
+    let curso = config.get("courses")?.as_array()?.iter()
+        .find(|curso| curso.get("id").and_then(Value::as_str) == Some(course_id))?;
+    Some(curso.get("path")?.as_str()?.trim().to_string())
 }
 
 /// O `vaultPath` do `config.json` isolado de `dir`, quando é texto não
