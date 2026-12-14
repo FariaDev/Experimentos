@@ -1,0 +1,304 @@
+NVDA 2026.3.2 | fiel-claro
+Trechos em ordem: gestos de teclado e saída de fala do NVDA. Comandos internos da fala omitidos.
+
+--- 02:59:13.686 principal ---
+02:59:13.829 Speaking ['Enunciado', 'Documento de Enunciado', 'combo box', 'collapsed', 'Enunciado · Nenhum material', 'Nenhum material', 'Mais opções de Enunciado', 'button', 'collapsed', 'Mais opções', 'Solte um PDF aqui', 'Abrir', 'button', 'Pasta', 'button', 'Pedir ao tutor']
+02:59:14.043 Input: kb(desktop):NVDA+t
+02:59:14.051 Speaking ['Summa — Curso sintético B9']
+02:59:14.267 Input: kb(desktop):control+numpad7
+02:59:14.490 Input: kb(desktop):tab
+02:59:14.569 Speaking ['Documento de Enunciado', 'combo box', 'Nenhum material', 'collapsed', ]
+02:59:14.720 Input: kb(desktop):tab
+02:59:14.792 Speaking ['Enunciado · Nenhum material']
+02:59:14.871 Speaking ['Mais opções de Enunciado', 'button', 'collapsed']
+02:59:14.931 Input: kb(desktop):tab
+02:59:14.957 Speaking ['Mais opções']
+02:59:15.060 Speaking ['Abrir', 'button']
+02:59:15.149 Input: kb(desktop):tab
+02:59:15.241 Speaking ['Pasta', 'button']
+02:59:15.366 Input: kb(desktop):tab
+02:59:15.450 Speaking ['Pedir ao tutor', 'button']
+02:59:15.588 Input: kb(desktop):tab
+02:59:15.669 Speaking ['Mostrar Formulário & apoio', 'button']
+02:59:15.804 Input: kb(desktop):tab
+02:59:15.855 Speaking ['Mostrar Formulário & apoio']
+02:59:15.891 Speaking ['390', 'Redimensionar o tutor', 'separator']
+02:59:16.023 Input: kb(desktop):tab
+02:59:16.110 Speaking ['Arraste para redimensionar o tutor']
+02:59:16.180 Speaking ['complementary landmark', 'Sessão: Sessão de 14/12, 02:57. Abrir a lista de sessões da matéria', 'button', 'collapsed', 'opens dialog']
+02:59:16.239 Input: kb(desktop):tab
+02:59:16.301 Speaking ['Sessões da matéria']
+02:59:16.371 Speaking ['Chat lateral', 'toggle button', 'not pressed']
+02:59:16.458 Input: kb(desktop):tab
+02:59:16.510 Speaking ['Abrir o chat lateral']
+02:59:16.559 Speaking ['Nova sessão', 'button', 'collapsed']
+02:59:16.679 Input: kb(desktop):tab
+02:59:16.719 Speaking ['Nova sessão']
+02:59:16.796 Speaking ['Mais opções do tutor', 'menu button', 'collapsed', 'subMenu']
+02:59:16.901 Input: kb(desktop):tab
+02:59:16.931 Speaking ['Mais opções']
+02:59:17.003 Speaking ['72', 'Altura da caixa de mensagem', 'separator']
+02:59:17.115 Input: kb(desktop):tab
+02:59:17.280 Speaking ['Mensagem para o tutor', 'edit', 'has auto complete', 'multi line', 'blank']
+02:59:17.333 Input: kb(desktop):tab
+02:59:17.459 Speaking ['Anexar', 'menu button', 'collapsed', 'subMenu']
+02:59:17.552 Input: kb(desktop):tab
+02:59:17.654 Speaking ['Anexar (Ctrl+V)']
+02:59:17.734 Speaking ['Conferir Xournal++', 'button']
+02:59:17.783 Input: kb(desktop):tab
+02:59:17.823 Speaking ['Anexar a captura do Xournal++ à mensagem (Ctrl+⇧C)']
+02:59:17.890 Speaking ['Referências', 'toggle button', 'pressed']
+02:59:17.990 Input: kb(desktop):tab
+02:59:18.018 Speaking ['Incluir PDFs na mensagem']
+02:59:18.091 Speaking ['Enviar mensagem', 'button']
+02:59:18.208 Input: kb(desktop):tab
+02:59:18.325 Speaking ['Tutor ligado: automático. Trocar modelo e esforço.', 'button', 'collapsed', 'opens dialog']
+02:59:18.431 Input: kb(desktop):tab
+02:59:18.529 Speaking ['Calculadora', 'grouping', ]
+02:59:18.539 Speaking ['form landmark', ]
+02:59:18.560 Speaking ['Expressão matemática', 'edit', 'sqrt(16) + sin(pi/2)', 'blank']
+02:59:18.648 Input: kb(desktop):tab
+02:59:18.737 Speaking ['Calcular', 'button']
+02:59:18.868 Input: kb(desktop):tab
+02:59:18.987 Speaking ['Expandir calculadora', 'button', 'collapsed']
+02:59:19.083 Input: kb(desktop):tab
+02:59:19.126 Speaking ['Expandir calculadora']
+02:59:19.138 Speaking ['Pular para o tutor', 'same page', 'link']
+02:59:19.302 Input: kb(desktop):tab
+02:59:19.361 Speaking ['banner landmark', 'Menu da Summa', 'button']
+02:59:19.522 Input: kb(desktop):tab
+02:59:19.587 Speaking ['Menu da Summa']
+02:59:19.626 Speaking ['Curso sintético B9', 'menu button', 'collapsed', 'subMenu']
+02:59:19.753 Input: kb(desktop):tab
+02:59:19.781 Speaking ['Trocar de matéria']
+02:59:19.845 Speaking ['Nova matéria (abre as Configurações)', 'button']
+02:59:19.960 Input: kb(desktop):tab
+02:59:19.982 Speaking ['Nova matéria (abre as Configurações)']
+02:59:20.035 Speaking ['Plano', 'button', 'collapsed', 'opens dialog']
+02:59:20.179 Input: kb(desktop):tab
+02:59:20.233 Speaking ['Estudar', 'menu button', 'collapsed', 'subMenu']
+02:59:20.398 Input: kb(desktop):tab
+02:59:20.469 Speaking ['Buscar ações', 'button', 'opens dialog']
+02:59:20.615 Input: kb(desktop):tab
+02:59:20.643 Speaking ['Buscar uma ação pelo nome']
+02:59:20.699 Speaking ['Configurações', 'menu button', 'collapsed', 'subMenu']
+02:59:20.833 Input: kb(desktop):tab
+02:59:20.861 Speaking ['Configurações']
+02:59:20.924 Speaking ['main landmark', 'Referências de estudo', 'region', 'Enunciado', 'region', 'Enunciado', 'Documento de Enunciado', 'combo box', 'collapsed', 'Enunciado · Nenhum material', 'Nenhum material', 'Mais opções de Enunciado', 'button', 'collapsed', 'Mais opções', 'Solte um PDF aqui', 'Abrir', 'button', 'Pasta', 'button', 'Pedir ao tutor']
+02:59:21.053 Input: kb(desktop):tab
+02:59:21.130 Speaking ['Documento de Enunciado', 'combo box', 'Nenhum material', 'collapsed', ]
+02:59:21.272 Input: kb(desktop):shift+tab
+02:59:21.307 Speaking ['Enunciado · Nenhum material']
+02:59:21.353 Speaking ['Enunciado', 'Documento de Enunciado', 'combo box', 'collapsed', 'Enunciado · Nenhum material', 'Nenhum material', 'Mais opções de Enunciado', 'button', 'collapsed', 'Mais opções', 'Solte um PDF aqui', 'Abrir', 'button', 'Pasta', 'button', 'Pedir ao tutor']
+02:59:21.490 Input: kb(desktop):shift+tab
+02:59:21.562 Speaking ['banner landmark', 'Configurações', 'menu button', 'collapsed', 'subMenu']
+02:59:21.710 Input: kb(desktop):shift+tab
+02:59:21.751 Speaking ['Configurações']
+02:59:21.800 Speaking ['Buscar ações', 'button', 'opens dialog']
+02:59:21.928 Input: kb(desktop):control+numpad7
+02:59:22.148 Input: kb(desktop):b
+02:59:22.157 Speaking ['Configurações', 'menu button', 'collapsed', 'subMenu']
+02:59:22.378 Input: kb(desktop):b
+02:59:22.386 Speaking ['main landmark', 'Referências de estudo', 'region', 'Enunciado', 'region', 'Mais opções de Enunciado', 'button', 'collapsed', 'Mais opções']
+02:59:22.585 Input: kb(desktop):b
+02:59:22.593 Speaking ['Abrir', 'button']
+02:59:22.803 Input: kb(desktop):f
+02:59:22.822 Speaking ['Pasta', 'button']
+02:59:23.024 Input: kb(desktop):d
+02:59:23.032 Speaking ['complementary landmark', 'Sessão: Sessão de 14/12, 02:57. Abrir a lista de sessões da matéria', 'button', 'collapsed', 'opens dialog', 'Sessões da matéria']
+
+--- 02:59:23.368 barra ---
+02:59:23.481 Speaking ['Buscar uma ação pelo nome']
+02:59:23.528 Speaking ['banner landmark', 'Menu da Summa', 'button']
+02:59:23.644 Input: kb(desktop):escape
+02:59:23.853 Input: kb(desktop):NVDA+t
+02:59:23.862 Speaking ['Summa — Curso sintético B9']
+02:59:24.072 Input: kb(desktop):control+numpad7
+02:59:24.290 Input: kb(desktop):tab
+02:59:24.330 Speaking ['Menu da Summa']
+02:59:24.393 Speaking ['Curso sintético B9', 'menu button', 'collapsed', 'subMenu']
+02:59:24.506 Input: kb(desktop):tab
+02:59:24.557 Speaking ['Trocar de matéria']
+02:59:24.618 Speaking ['Nova matéria (abre as Configurações)', 'button']
+02:59:24.723 Input: kb(desktop):tab
+02:59:24.766 Speaking ['Nova matéria (abre as Configurações)']
+02:59:24.809 Speaking ['Plano', 'button', 'collapsed', 'opens dialog']
+02:59:24.948 Input: kb(desktop):shift+tab
+02:59:25.054 Speaking ['Nova matéria (abre as Configurações)', 'button']
+02:59:25.165 Input: kb(desktop):shift+tab
+02:59:25.235 Speaking ['Nova matéria (abre as Configurações)']
+02:59:25.282 Speaking ['Curso sintético B9', 'menu button', 'collapsed', 'subMenu']
+02:59:25.383 Input: kb(desktop):shift+tab
+02:59:25.444 Speaking ['Trocar de matéria']
+02:59:25.503 Speaking ['Menu da Summa', 'button']
+02:59:25.602 Input: kb(desktop):shift+tab
+02:59:25.646 Speaking ['Menu da Summa']
+02:59:25.655 Speaking ['Pular para o tutor', 'same page', 'link']
+02:59:25.822 Input: kb(desktop):shift+tab
+02:59:26.023 Speaking ['main landmark', 'complementary landmark', 'Calculadora', 'grouping', 'Expandir calculadora', 'button', 'collapsed']
+02:59:26.039 Input: kb(desktop):shift+tab
+02:59:26.078 Speaking ['Expandir calculadora']
+02:59:26.136 Speaking ['section', 'Calcular', 'button']
+02:59:26.257 Input: kb(desktop):shift+tab
+02:59:26.325 Speaking ['Expressão matemática', 'edit', 'sqrt(16) + sin(pi/2)', 'blank']
+02:59:26.477 Input: kb(desktop):NVDA+numLockNumpad8
+02:59:26.507 Speaking ['8', ]
+02:59:26.696 Input: kb(desktop):NVDA+numLockNumpad6
+02:59:26.771 Speaking ['6', ]
+02:59:26.920 Input: kb(desktop):NVDA+numLockNumpad6
+02:59:26.983 Speaking ['6', ]
+02:59:27.136 Input: kb(desktop):NVDA+numLockNumpad6
+02:59:27.158 Speaking ['6', ]
+
+--- 02:59:27.382 lateral abrir ---
+02:59:27.647 Speaking ['Chat lateral (aberto)', 'toggle button', 'pressed', 'Fechar o chat lateral']
+02:59:27.657 Speaking ['Pergunte sem mexer na sessão principal.  ']
+02:59:27.831 Speaking ['Referências de estudo', 'region', ]
+02:59:27.838 Speaking ['Chat lateral', 'region', ]
+02:59:27.856 Speaking ['Mensagem no chat lateral', 'edit', 'multi line', 'Pergunte no lateral…', 'Portuguese (not supported)', 'blank']
+02:59:31.055 Speaking ['Mais opções do chat lateral', 'menu button', 'expanded', 'subMenu']
+02:59:31.115 Speaking ['Mais opções do chat lateral', 'menu', ]
+02:59:34.780 Speaking ['Chat lateral', 'window', ]
+02:59:34.790 Speaking ['Chat lateral', 'document', ]
+02:59:34.798 Speaking ['Chat lateral', 'region', ]
+02:59:34.818 Speaking ['Chat lateral', 'window', ]
+02:59:34.825 Speaking ['Chat lateral', 'document', ]
+02:59:34.833 Speaking ['Chat lateral', 'region', ]
+02:59:34.857 Speaking ['Mensagem no chat lateral', 'edit', 'multi line', 'Pergunte no lateral…', 'blank']
+
+--- 02:59:46.653 lateral solta ---
+02:59:46.730 Input: kb(desktop):NVDA+t
+02:59:46.738 Speaking ['Chat lateral']
+02:59:46.972 Input: kb(desktop):tab
+02:59:47.050 Speaking ['Anexar', 'menu button', 'collapsed', 'subMenu', 'Anexar (Ctrl+V)']
+02:59:47.195 Input: kb(desktop):tab
+02:59:47.264 Speaking ['Chat lateral novo', 'button', 'Chat lateral novo (o atual fica guardado)']
+02:59:47.412 Input: kb(desktop):tab
+02:59:47.459 Speaking ['Mais opções do chat lateral', 'menu button', 'collapsed', 'subMenu', 'Mais opções']
+02:59:47.631 Input: kb(desktop):tab
+02:59:47.685 Speaking ['Trazer de volta à Mesa', 'button']
+02:59:47.863 Input: kb(desktop):tab
+02:59:47.910 Speaking ['Fechar o chat lateral', 'button']
+02:59:48.085 Input: kb(desktop):tab
+02:59:48.154 Speaking ['Fora da sessão principal', 'graphic']
+02:59:48.302 Input: kb(desktop):tab
+02:59:48.369 Speaking ['Atualizar contexto', 'button', 'Recopiar os trechos recentes da sessão principal, os PDFs abertos e a questão ativa para o contexto do chat lateral']
+02:59:48.535 Input: kb(desktop):tab
+02:59:48.637 Speaking ['Mensagem no chat lateral', 'edit', 'multi line', 'Pergunte no lateral…', 'blank']
+02:59:48.743 Input: kb(desktop):tab
+02:59:48.816 Speaking ['Anexar', 'menu button', 'collapsed', 'subMenu', 'Anexar (Ctrl+V)']
+02:59:48.958 Input: kb(desktop):tab
+02:59:49.025 Speaking ['Chat lateral novo', 'button', 'Chat lateral novo (o atual fica guardado)']
+02:59:49.180 Input: kb(desktop):tab
+02:59:49.227 Speaking ['Mais opções do chat lateral', 'menu button', 'collapsed', 'subMenu', 'Mais opções']
+02:59:49.400 Input: kb(desktop):shift+tab
+02:59:49.439 Speaking ['Chat lateral novo', 'button', 'Chat lateral novo (o atual fica guardado)']
+02:59:49.621 Input: kb(desktop):shift+tab
+02:59:49.722 Speaking ['Anexar', 'menu button', 'collapsed', 'subMenu', 'Anexar (Ctrl+V)']
+02:59:49.836 Input: kb(desktop):shift+tab
+02:59:49.909 Speaking ['Mensagem no chat lateral', 'edit', 'multi line', 'Pergunte no lateral…', 'blank']
+02:59:50.057 Input: kb(desktop):shift+tab
+02:59:50.137 Speaking ['Atualizar contexto', 'button', 'Recopiar os trechos recentes da sessão principal, os PDFs abertos e a questão ativa para o contexto do chat lateral']
+02:59:50.563 Input: kb(desktop):control+numpad7
+02:59:50.774 Input: kb(desktop):b
+02:59:50.784 Speaking ['Anexar', 'menu button', 'collapsed', 'subMenu', 'Anexar (Ctrl+V)']
+02:59:50.992 Input: kb(desktop):b
+02:59:50.998 Speaking ['Enviar mensagem', 'button', 'unavailable']
+02:59:51.210 Input: kb(desktop):f
+02:59:51.215 Speaking ['no next form field']
+
+--- 02:59:51.551 intervalo omitido ---
+
+--- 03:00:21.102 modal correto ---
+03:00:21.334 Speaking ['Summa — Curso sintético B9', 'document', '￼']
+03:00:21.498 Input: kb(desktop):tab
+03:00:21.530 Speaking ['Configurações', 'dialog', ]
+03:00:21.540 Speaking ['form landmark', ]
+03:00:21.547 Speaking ['Seções das configurações', 'navigation landmark', ]
+03:00:21.668 Speaking ['Configurações', 'dialog', ]
+03:00:21.674 Speaking ['form landmark', ]
+03:00:21.679 Speaking ['Seções das configurações', 'navigation landmark', ]
+03:00:21.701 Speaking ['Buscar', 'edit', 'Buscar', 'blank']
+03:00:21.719 Input: kb(desktop):tab
+03:00:21.816 Speaking ['Matérias', 'button', 'current page']
+03:00:21.874 Speaking ['Leitores', 'button']
+03:00:21.928 Input: kb(desktop):tab
+03:00:22.014 Speaking ['Abas', 'button']
+03:00:22.152 Input: kb(desktop):tab
+03:00:22.215 Speaking ['Recursos da mesa', 'button']
+03:00:22.364 Input: kb(desktop):tab
+03:00:22.425 Speaking ['Aparência e avisos', 'button']
+03:00:22.584 Input: kb(desktop):tab
+03:00:22.640 Speaking ['Pastas e programas', 'button']
+03:00:22.816 Input: kb(desktop):tab
+03:00:22.989 Speaking ['Matérias', 'region', ]
+03:00:23.003 Speaking ['Nome da matéria', 'edit', 'selected Curso sintético B9']
+03:00:23.036 Input: kb(desktop):tab
+03:00:23.144 Speaking ['Pasta dos PDFs da matéria', 'edit', '[caminho local omitido]']
+03:00:23.256 Input: kb(desktop):tab
+03:00:23.315 Speaking ['[caminho local omitido]']
+03:00:23.369 Speaking ['Escolher…', 'button']
+03:00:23.476 Input: kb(desktop):tab
+03:00:23.579 Speaking ['Remover', 'button']
+03:00:23.693 Input: kb(desktop):tab
+03:00:23.727 Speaking ['Remover não apaga PDFs nem sessões.']
+03:00:23.776 Speaking ['Adicionar matéria', 'button']
+03:00:23.914 Input: kb(desktop):tab
+03:00:23.956 Speaking ['Cancelar', 'button']
+03:00:24.130 Input: kb(desktop):tab
+03:00:24.186 Speaking ['Salvar', 'button']
+03:00:24.349 Input: kb(desktop):tab
+03:00:24.444 Speaking ['Seções das configurações', 'navigation landmark', ]
+03:00:24.466 Speaking ['Buscar', 'edit', 'Buscar', 'blank']
+03:00:24.567 Input: kb(desktop):tab
+03:00:24.652 Speaking ['Matérias', 'button', 'current page']
+03:00:24.789 Input: kb(desktop):tab
+03:00:24.849 Speaking ['Leitores', 'button']
+03:00:25.019 Input: kb(desktop):tab
+03:00:25.112 Speaking ['Abas', 'button']
+03:00:25.245 Input: kb(desktop):tab
+03:00:25.331 Speaking ['Recursos da mesa', 'button']
+03:00:25.460 Input: kb(desktop):tab
+03:00:25.543 Speaking ['Aparência e avisos', 'button']
+03:00:25.678 Input: kb(desktop):tab
+03:00:25.759 Speaking ['Pastas e programas', 'button']
+03:00:25.900 Input: kb(desktop):tab
+03:00:26.059 Speaking ['Matérias', 'region', ]
+03:00:26.073 Speaking ['Nome da matéria', 'edit', 'selected Curso sintético B9']
+03:00:26.115 Input: kb(desktop):tab
+03:00:26.235 Speaking ['Pasta dos PDFs da matéria', 'edit', '[caminho local omitido]']
+03:00:26.333 Input: kb(desktop):tab
+03:00:26.374 Speaking ['[caminho local omitido]']
+03:00:26.430 Speaking ['Escolher…', 'button']
+03:00:26.553 Input: kb(desktop):tab
+03:00:26.682 Speaking ['Remover', 'button']
+03:00:26.774 Input: kb(desktop):tab
+03:00:26.816 Speaking ['Remover não apaga PDFs nem sessões.']
+03:00:26.867 Speaking ['Adicionar matéria', 'button']
+03:00:26.991 Input: kb(desktop):tab
+03:00:27.050 Speaking ['Cancelar', 'button']
+03:00:27.211 Input: kb(desktop):tab
+03:00:27.257 Speaking ['Salvar', 'button']
+03:00:27.428 Input: kb(desktop):tab
+03:00:27.483 Speaking ['Summa — Curso sintético B9', 'document', '￼']
+03:00:27.649 Input: kb(desktop):shift+tab
+03:00:27.687 Speaking ['Configurações', 'dialog', ]
+03:00:27.693 Speaking ['button', 'Salvar']
+03:00:27.760 Speaking ['Configurações', 'dialog', ]
+03:00:27.768 Speaking ['form landmark', ]
+03:00:27.775 Speaking ['Seções das configurações', 'navigation landmark', ]
+03:00:27.794 Speaking ['Buscar', 'edit', 'Buscar', 'blank']
+03:00:27.870 Input: kb(desktop):shift+tab
+03:00:27.875 Speaking ['Summa — Curso sintético B9', 'document', '￼']
+03:00:27.958 Speaking ['Salvar', 'button']
+03:00:28.014 Speaking ['Cancelar', 'button']
+03:00:28.083 Input: kb(desktop):shift+tab
+03:00:28.181 Speaking ['Matérias', 'region', 'Adicionar matéria', 'button']
+03:00:28.318 Input: kb(desktop):shift+tab
+03:00:28.479 Speaking ['clickable', 'Remover', 'button']
+
+--- 03:00:28.864 modal retorno ---
+03:00:28.865 Input: kb(desktop):escape
+03:00:28.990 Speaking ['Summa — Curso sintético B9', 'document', '￼']
+
+--- 03:00:29.314 fim correto ---

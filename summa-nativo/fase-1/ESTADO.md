@@ -4391,6 +4391,67 @@ necessária. DECISÃO B.11 nº 18 fechada; `notify` / B9#5 segue `[~]`
 apenas pela prova com o instalador Windows (NSIS/MSI) (dono: Lucas).
 [Detalhes, logs e fotos](../tauri/RESULTADO-NOTIFY-MACOS-BUNDLE.md).
 
+## Prova de campo dos leitores de tela — 14/12/2026
+
+Passo 4 da seção 7, B.11 item 13. Ubuntu 22.04.5 LTS, Plasma/X11,
+Orca `42.0-1ubuntu2`; porte instalado pelo `.deb` do
+[CI 49198085940](https://github.com/FariaDev/Experimentos/actions/runs/49198085940)
+(`fc31f1b`), comparado à fiel Electron v1.5.3 com o mesmo curso
+sintético, no claro e no escuro.
+
+**Linux [~].** A barra própria, o modal e a lateral solta foram
+percorridos com Orca nos dois temas; o silêncio inicial da lateral no
+claro não se repetiu (3 claras e 2 escuras). O compositor da lateral
+e campos do modal foram anunciados como `embedded`, não `entry`.
+Na principal, ao alcançar Configurações, 4/4 lançamentos limpos do
+porte perderam a árvore web, enquanto a fiel seguiu. O backtrace
+simbolizado de `WebKitGTK 2.50.4-0ubuntu0.22.04.1` mostrou
+`SIGABRT` na conversão de offsets de texto AT-SPI
+(`textAtOffset` → `UTF16OffsetToUTF8`). O DOM real reduzido também
+abortou fora do Tauri. WebKitGTK 2.54.0 contém a correção upstream de
+um caso relacionado; falta revalidar este percurso no runtime novo.
+
+Não foi aplicada alteração na casca. A remoção de `aria-haspopup`
+só do gatilho e restrita às versões afetadas fica como proposta,
+com perda do anúncio de que o botão abre um menu.
+[Resultados, backtrace e evidências](../tauri/RESULTADO-LEITORES-DE-TELA.md).
+
+**macOS [~].** VoiceOver nos dois temas confirmou nomes e percurso,
+mas a lateral solta não focava o compositor, os pop-ups não
+anunciavam “collapsed” e havia paradas extras no ciclo de Tab.
+A ausência de `AXExpanded` na lista de atributos e as paradas extras
+de Tab aparecem na API AX do WKWebView. Título e reacoplamento
+passaram em `8047e43`, mas o foco inicial ainda não chegou ao
+compositor (0/4 em `06a4869`). A sonda encontrou o textarea sem
+`offsetParent` no momento do foco. Com pintura, espera pelo layout
+e nova pintura antes do foco, o bundle otimizado local anunciou
+o compositor antes de Tab em 4/4. Reteste no CI de `310e32b` pendente.
+
+**Windows [~].** NVDA no NSIS percorreu a principal e o modal sem
+área muda e anunciou os controles da barra própria. A lateral
+solta ficou em branco em ambos os temas no primeiro NSIS. No
+reteste de `5dcc2f7`, a janela abriu e NVDA percorreu o chat nos
+dois temas; restou o anúncio transitório “Tauri App”. A janela
+agora nasce com título localizado: em `8047e43`, “Chat lateral”
+foi anunciado em 4/4 solturas, sem “Tauri App”. Retorno e nova
+soltura funcionaram, inclusive sem NVDA. Em `06a4869`, o foco
+inicial no compositor foi 0/4 no NSIS, contra 4/4 na fiel.
+Reteste no NSIS de `310e32b` pendente.
+
+MARCO: `5dcc2f7`, [CI 49203912248](https://github.com/FariaDev/Experimentos/actions/runs/49203912248)
+verde em macOS, Linux e Windows. Nesse checkout, os gates macOS
+`test:janela` (10/10, fake local) e `test:atualizador` (3/3,
+chave descartável de teste) também passaram.
+Ambos os gates repetiram o resultado no checkout `8047e43`.
+
+MARCO: `310e32b`, [CI 49216214846](https://github.com/FariaDev/Experimentos/actions/runs/49216214846)
+verde nos três sistemas. Na primeira tentativa, o job Windows
+falhou com `ERR_MODULE_NOT_FOUND` para `@tauri-apps/api/core.js`;
+só esse job foi repetido, sem alteração no código. Os gates
+macOS passaram em `06a4869` (janela 10/10, atualizador 3/3 com
+chave descartável); não foram repetidos no artefato de
+`310e32b`.
+
 ## Itens A/B: entregáveis escritos em fatia própria (13/12 ~23:40)
 
 - Item B: `PASSAGEM-ATUALIZACAO.md` + patch

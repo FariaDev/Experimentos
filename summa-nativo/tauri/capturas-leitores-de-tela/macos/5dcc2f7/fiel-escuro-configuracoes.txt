@@ -1,0 +1,47 @@
+w1	Summa — Curso sintético B9 window 1 window 1 system dialog |
+t1	link Pular para o tutor | You are currently on a link, inside of web content. To click this link, press Control-Option-Space. To exit this web area, press Control-Option-Shift-Up Arrow. |
+t2	Curso sintético B9 menu pop up collapsed button banner | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t3	Nova matéria (abre as Configurações) button Matérias tab group | You are currently on a button. To click this button, press Control-Option-Space. |
+t4	Plano dialog pop up collapsed button banner | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t5	Estudar menu pop up collapsed button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t6	Buscar ações dialog pop up button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t7	Configurações menu pop up collapsed button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+AXFocusedUIElement
+  AXAttributeNames includes AXExpanded = true
+  AXRole = AXPopUpButton
+  AXSubrole = <error -25212>
+  AXRoleDescription = pop up button
+  AXTitle = Configurações
+  AXDescription = Configurações
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = settings-trigger
+  AXExpanded = 0
+  AXFocused = 1
+  AXHasPopup = 1
+  AXPopupValue = menu
+AXParent[1]
+  AXAttributeNames includes AXExpanded = false
+  AXRole = AXGroup
+  AXSubrole = <error -25212>
+  AXRoleDescription = group
+  AXTitle =
+  AXDescription =
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier = settings-menu
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false
+AXParent[2]
+  AXAttributeNames includes AXExpanded = false
+  AXRole = AXGroup
+  AXSubrole = AXLandmarkBanner
+  AXRoleDescription = banner
+  AXTitle =
+  AXDescription =
+  AXIdentifier = <error -25212>
+  AXDOMIdentifier =
+  AXExpanded = 0
+  AXFocused = 0
+  AXHasPopup = 0
+  AXPopupValue = false

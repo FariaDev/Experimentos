@@ -1,0 +1,60 @@
+NVDA 2026.3.2 | NSIS 8047e43 | claro
+Comandos internos da fala omitidos. O log completo não contém “Tauri App” nem Tab simples.
+
+--- 03:54:15.768 solta 1 ---
+03:54:15.926 Speaking ['Mais opções do chat lateral', 'menu button', 'expanded', 'subMenu']
+03:54:16.005 Speaking ['Mais opções do chat lateral', 'menu']
+03:54:16.152 Speaking ['Chat lateral']
+03:54:16.231 Speaking ['Chat lateral']
+03:54:16.238 Speaking ['Chat lateral', 'region', 'heading', 'level 3', 'Chat lateral']
+03:54:16.256 Speaking ['heading', 'level 3', 'OpenCode']
+03:54:16.261 Speaking ['heading', 'level 3', 'graphic', 'Sempre por cima ligado']
+03:54:16.273 Speaking ['button', 'Chat lateral novo']
+03:54:16.281 Speaking ['menu button', 'collapsed', 'subMenu', 'Mais opções do chat lateral']
+03:54:16.304 Speaking ['button', 'Trazer de volta à Mesa']
+03:54:16.311 Speaking ['button', 'Fechar o chat lateral']
+03:54:16.316 Speaking ['clickable', 'Pergunte sem mexer na sessão principal.']
+
+--- 03:54:17.027 NVDA+Tab 1 ---
+03:54:17.037 Input: kb(desktop):NVDA+tab
+03:54:17.050 Speaking ['Chat lateral', 'document', 'focused', 'read only']
+
+--- 03:54:18.767 NVDA+Tab estabilizado 1 ---
+03:54:18.771 Input: kb(desktop):NVDA+tab
+03:54:18.782 Speaking ['Chat lateral', 'document', 'focused', 'read only']
+
+--- 03:54:42.225 retorno ---
+03:54:43.462 Speaking ['Summa — Curso sintético B9']
+03:54:43.473 Speaking ['Summa — Curso sintético B9']
+03:54:43.487 Speaking ['Summa — Curso sintético B9', 'document', '￼']
+03:54:43.595 Speaking ['main landmark']
+03:54:43.601 Speaking ['Referências de estudo', 'region']
+03:54:43.608 Speaking ['Chat lateral', 'region']
+03:54:43.627 Speaking ['Mensagem no chat lateral', 'edit', 'multi line', 'Pergunte no lateral…', 'blank']
+03:54:44.210 Input: kb(desktop):NVDA+t
+03:54:44.219 Speaking ['Summa — Curso sintético B9']
+
+--- 03:54:44.555 solta 2 ---
+03:54:44.674 Speaking ['Mais opções do chat lateral', 'menu button', 'expanded', 'subMenu']
+03:54:44.723 Speaking ['Mais opções do chat lateral', 'menu']
+03:54:45.171 Speaking ['Chat lateral']
+
+--- 03:54:45.730 NVDA+Tab 2 ---
+03:54:45.732 Input: kb(desktop):NVDA+tab
+03:54:46.062 Speaking ['Summa — Curso sintético B9', 'document', 'focused', 'read only']
+03:54:46.086 Speaking ['Summa — Curso sintético B9']
+03:54:46.311 Speaking ['same page', 'link', 'Pular para o tutor']
+03:54:46.317 Speaking ['Pergunte sem mexer na sessão principal.  ']
+03:54:46.340 Speaking ['Chat lateral', 'region', 'heading', 'level 3', 'de']
+03:54:46.351 Speaking ['heading', 'level 3', 'graphic', 'Sempre por cima ligado']
+03:54:46.360 Speaking ['button', 'Chat lateral novo']
+03:54:46.389 Speaking ['menu button', 'collapsed', 'subMenu', 'Mais opções do chat lateral']
+03:54:46.396 Speaking ['button', 'Trazer de volta à Mesa']
+03:54:46.417 Speaking ['button', 'Fechar o chat lateral']
+03:54:46.421 Speaking ['clickable', 'Pergunte sem mexer na sessão principal.']
+
+--- 03:54:47.470 NVDA+Tab estabilizado 2 ---
+03:54:47.473 Input: kb(desktop):NVDA+tab
+03:54:47.485 Speaking ['Chat lateral', 'document', 'focused', 'read only']
+
+--- 03:54:48.245 fim ---
