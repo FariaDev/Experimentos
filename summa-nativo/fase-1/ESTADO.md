@@ -4631,3 +4631,24 @@ Regras que valem (resumo): subagente so com log de progresso e worktree propria 
 
 MARCO suite sobre `0315578` (PRs #26 e #24 do Devin) (14/12 ~18:00): npm 759/759, fidelidade, check, parity, proof (`ALL PROOFS CHECK`), tear 200/200, cargo 296/1 ignored, bundle assinado, `test:janela` 10/10 em 48.8 s com cópia do bundle desta árvore (md5 a73caab431cbd3994c7e1029dd9568e1), `test:atualizador` 3/3 (pacote de 13/12; instável, correção na fatia de isolamento), dados reais 2620 arquivos iguais antes/depois. CI 49382953045 verde nos 3 sistemas no mesmo commit. `df -k /` ao fim: 38.057.280 KiB. PARIDADE 41 [x] / 14 [~] / 0 [ ]. Em andamento: fix-isolamento (único subagente). Pedidos prontos em `/Volumes/Hd 1tb/summa-slices/orq3/pedido-*.md`.
 Altura de linha: `line-height: normal` mede 24/16 no Chromium e 23/15 no WebKit (Matérias, medido). Mesmo padrão em Próximos e na estante; provável nas estatísticas. Abas/Recursos (+7 px por linha no porte), legendas de Leitores e balões do tutor têm outra causa.
+||||||| parent of c1de3b5 (docs: registrar reprova do PDF do Material no Linux)
+
+## Reprova do item 6 no commit `a7f0336` (Linux) — §7.5
+
+- Ubuntu 22.04.5 x86-64, WebKitGTK 2.50.4, Xvfb. Porte
+  compilado de `a7f0336` com `npm run tauri build -- --debug --no-bundle`
+  (regra `orphans: 1; widows: 1` presente no HTML empacotado).
+  PDFs gerados em perfis isolados com a semente sintética de
+  60 parágrafos: sonda `d2d3` no Tauri e
+  `scripts/sondar-fiel-material-pdf.cjs` na 1.5.3 (Electron 45.6.1).
+- `pdftotext -layout`: quatro folhas A4 em ambos. O porte
+  fecha em **15/31/48/60** (15, 16, 17, 12 parágrafos);
+  a 1.5.3, em **15/32/49/60** (15, 17, 17, 11).
+  Os 60 marcadores aparecem em ordem, sem repetição. O §32
+  vai da folha 2 para a 3 e o §49 da 3 para a 4.
+- **Alvo não atingido; segue `[~]` para decisão do orquestrador.**
+  Os quatro PNGs do porte são idênticos aos da execução em
+  `b9a0681`, que retirou a regra de CSS.
+  [Contagem](../tauri/capturas-prova-b11d2d3/item6-linux/contagem.log) ·
+  [Comparativo visual dos fins das folhas 2 e 3 (fiel à esquerda, porte à direita)](../tauri/capturas-prova-b11d2d3/item6-linux/comparacao-quebras.png) ·
+  [Capturas das quatro folhas de cada PDF](../tauri/capturas-prova-b11d2d3/item6-linux/).
