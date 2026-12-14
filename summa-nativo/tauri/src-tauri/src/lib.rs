@@ -100,22 +100,28 @@ pub struct ConfigInicial {
     pub idioma_resolvido: String,
 }
 
-/// Nome da pasta de dados de produção (o `LEGACY_DATA_FOLDER` fiel de
-/// `desk/user-data.cjs`): o app continua chamando `Mesa de Estudos`
-/// para quem já usa a Summa Electron abrir com tudo no lugar.
-const PASTA_DE_DADOS: &str = "Mesa de Estudos";
+/// Nome da pasta própria de dados do porte, ao lado da antiga nos
+/// três sistemas — a 1.5.3 segue dona de `Mesa de Estudos` e o porte
+/// só grava na cópia (ver `migracao.rs`).
+const PASTA_DE_DADOS: &str = "Summa Nativo";
 
-/// A pasta de dados efetiva: `SUMMA_NATIVO_CASCA_DIR` (não vazia) manda;
-/// sem ela, a pasta de produção da plataforma — a mesma conta de
-/// `defaultUserDataDirectory` da 1.5.3 (macOS `Library/Application
-/// Support`, Windows `%APPDATA%`, demais `XDG_CONFIG_HOME` ou `.config`).
-/// Pura para provar os dois defaults sem tocar no ambiente do processo.
-pub(crate) fn dir_casca_de(
+/// Nome da pasta de dados da 1.5.3 (o `LEGACY_DATA_FOLDER` fiel de
+/// `desk/user-data.cjs`): origem da cópia da primeira abertura.
+const PASTA_DE_DADOS_153: &str = "Mesa de Estudos";
+
+/// A pasta de dados com o nome dado: `SUMMA_NATIVO_CASCA_DIR` (não
+/// vazia) manda quando `env_dir` vem; sem ela, a base de produção da
+/// plataforma — a mesma conta de `defaultUserDataDirectory` da 1.5.3
+/// (macOS `Library/Application Support`, Windows `%APPDATA%`, demais
+/// `XDG_CONFIG_HOME` ou `.config`). Pura para provar os dois defaults
+/// sem tocar no ambiente do processo.
+fn dir_casca_com_nome(
     env_dir: Option<String>,
     casa: Option<String>,
     appdata: Option<String>,
     xdg_config: Option<String>,
     so: &str,
+    nome_pasta: &str,
 ) -> String {
     if let Some(dir) = env_dir.filter(|v| !v.trim().is_empty()) {
         return dir;
@@ -132,11 +138,33 @@ pub(crate) fn dir_casca_de(
             .map(std::path::PathBuf::from)
             .unwrap_or_else(|| std::path::PathBuf::from(casa).join(".config")),
     };
-    base.join(PASTA_DE_DADOS).to_string_lossy().into_owned()
+    base.join(nome_pasta).to_string_lossy().into_owned()
 }
 
-/// Pasta da casca: `SUMMA_NATIVO_CASCA_DIR` ou a pasta de produção.
-/// Criada se não existir.
+/// Pasta própria do porte (`Summa Nativo`); a env manda quando presente.
+pub(crate) fn dir_casca_de(
+    env_dir: Option<String>,
+    casa: Option<String>,
+    appdata: Option<String>,
+    xdg_config: Option<String>,
+    so: &str,
+) -> String {
+    dir_casca_com_nome(env_dir, casa, appdata, xdg_config, so, PASTA_DE_DADOS)
+}
+
+/// Pasta efetiva da 1.5.3 (`Mesa de Estudos`), mesma base da própria.
+pub(crate) fn dir_legado_de(
+    casa: Option<String>,
+    appdata: Option<String>,
+    xdg_config: Option<String>,
+    so: &str,
+) -> String {
+    dir_casca_com_nome(None, casa, appdata, xdg_config, so, PASTA_DE_DADOS_153)
+}
+
+/// Pasta da casca: `SUMMA_NATIVO_CASCA_DIR` ou a pasta própria do porte.
+/// Criada se não existir. Getter puro: a migração da primeira abertura
+/// roda uma única vez em `migrar_pasta_propria_uma_vez`, não aqui.
 fn dir_casca() -> String {
     let dir = dir_casca_de(
         std::env::var("SUMMA_NATIVO_CASCA_DIR").ok(),
@@ -146,8 +174,35 @@ fn dir_casca() -> String {
         std::env::consts::OS,
     );
     let _ = std::fs::create_dir_all(&dir);
-    let _ = migracao::migrar_userdata_153(std::path::Path::new(&dir));
     dir
+}
+
+/// Migração da primeira abertura, uma vez só, antes de qualquer uso da
+/// pasta: com `SUMMA_NATIVO_CASCA_DIR` definida ela nunca roda. Falha
+/// encerra o app sem criar a pasta do porte, para não abrir vazio e
+/// nunca mais migrar.
+fn migrar_pasta_propria_uma_vez() {
+    if std::env::var("SUMMA_NATIVO_CASCA_DIR").is_ok_and(|v| !v.trim().is_empty()) {
+        return;
+    }
+    let (casa, appdata, xdg) = (
+        std::env::var("HOME").ok(),
+        std::env::var("APPDATA").ok(),
+        std::env::var("XDG_CONFIG_HOME").ok(),
+    );
+    let destino = dir_casca_de(None, casa.clone(), appdata.clone(), xdg.clone(), std::env::consts::OS);
+    let origem = dir_legado_de(casa, appdata, xdg, std::env::consts::OS);
+    match migracao::migrar_para_pasta_propria(
+        std::path::Path::new(&destino), std::path::Path::new(&origem)) {
+        Ok(res) if !res.copiados.is_empty() => eprintln!(
+            "[summa-nativo] migração da primeira abertura: {} arquivos copiados de {} para {}",
+            res.copiados.len(), origem, destino),
+        Ok(_) => {}
+        Err(erro) => {
+            eprintln!("Summa Nativo: a migração dos dados da Summa 1.5.3 falhou e nada foi copiado. {erro}");
+            std::process::exit(1);
+        }
+    }
 }
 
 struct EstadoConfig(Mutex<ConfigInicial>);
@@ -1399,6 +1454,9 @@ pub fn run() {
     if let Some(oferta) = ggb_consentimento::oferta_dos_argumentos(argumentos.iter().map(|a| a.as_str())) {
         std::process::exit(ggb_consentimento::executar_oferta_terminal(&oferta));
     }
+    // Primeira abertura: cópia única da 1.5.3 para a pasta própria,
+    // antes de qualquer `dir_casca()`; falha sai sem criar o destino.
+    migrar_pasta_propria_uma_vez();
     let construtor = tauri::Builder::default();
     // Plugin updater: produção (B.10, overlay `tauri.updater.conf.json`)
     // e teste (A.4, overlay de teste) pela feature `atualizador`; o build
@@ -2002,7 +2060,7 @@ mod test_arxiv {
 #[cfg(test)]
 mod test_costuras_inertes {
     use super::{
-        bases_arxiv_de, casca_real_ligada_de, dir_casca_de, pdf_dos_argumentos_de,
+        bases_arxiv_de, casca_real_ligada_de, dir_casca_de, dir_legado_de, pdf_dos_argumentos_de,
         resolver_pdf_casca, virgem_de,
     };
     use crate::janela::lado_prova_de;
@@ -2132,25 +2190,26 @@ mod test_costuras_inertes {
         assert!(!virgem_de(Some("0".to_string())));
     }
 
-    /// R16: sem `SUMMA_NATIVO_CASCA_DIR`, a pasta é a de produção fiel
-    /// (`Mesa de Estudos`) em cada plataforma; a env manda quando presente.
+    /// R16 + pasta própria: sem `SUMMA_NATIVO_CASCA_DIR`, a pasta do
+    /// porte é `Summa Nativo` em cada plataforma e a da 1.5.3 segue
+    /// `Mesa de Estudos` na mesma base; a env manda quando presente.
     #[test]
-    fn pasta_sem_env_e_a_de_producao_fiel() {
+    fn pasta_sem_env_e_a_propria_ao_lado_da_153() {
         let casa = || Some("/Users/ana".to_string());
         assert_eq!(
             dir_casca_de(None, casa(), None, None, "macos"),
-            "/Users/ana/Library/Application Support/Mesa de Estudos"
+            "/Users/ana/Library/Application Support/Summa Nativo"
         );
         assert_eq!(
             dir_casca_de(None, casa(), None, Some("/xdg".to_string()), "linux"),
-            "/xdg/Mesa de Estudos"
+            "/xdg/Summa Nativo"
         );
         assert_eq!(
             dir_casca_de(None, casa(), None, None, "linux"),
-            "/Users/ana/.config/Mesa de Estudos"
+            "/Users/ana/.config/Summa Nativo"
         );
         let win = dir_casca_de(None, Some("C:\\Users\\ana".to_string()), None, None, "windows");
-        assert!(win.ends_with("Mesa de Estudos"), "windows sem APPDATA: {win}");
+        assert!(win.ends_with("Summa Nativo"), "windows sem APPDATA: {win}");
         assert!(win.contains("AppData"), "windows sem APPDATA: {win}");
         let win_app = dir_casca_de(
             None,
@@ -2166,11 +2225,19 @@ mod test_costuras_inertes {
         );
         assert_eq!(
             dir_casca_de(Some("   ".to_string()), casa(), None, None, "macos"),
-            "/Users/ana/Library/Application Support/Mesa de Estudos"
+            "/Users/ana/Library/Application Support/Summa Nativo"
         );
         assert_eq!(
             dir_casca_de(None, None, None, None, "macos"),
-            "/tmp/Library/Application Support/Mesa de Estudos"
+            "/tmp/Library/Application Support/Summa Nativo"
+        );
+        assert_eq!(
+            dir_legado_de(casa(), None, None, "macos"),
+            "/Users/ana/Library/Application Support/Mesa de Estudos"
+        );
+        assert_eq!(
+            dir_legado_de(casa(), None, Some("/xdg".to_string()), "linux"),
+            "/xdg/Mesa de Estudos"
         );
     }
 }
