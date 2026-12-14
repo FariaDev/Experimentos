@@ -553,11 +553,21 @@ fn casca_rotulos_save(caminho: String, offset: Option<i64>) -> Result<RotulosReg
     Ok(RotulosRegistro { offset: aplicado })
 }
 
+fn janela_em_estado_transitorio(janela: &tauri::Window) -> bool {
+    janela.is_minimized().unwrap_or(false)
+        || janela.is_maximized().unwrap_or(false)
+        || janela.is_fullscreen().unwrap_or(false)
+}
+
 /// Os bounds lógicos atuais da janela principal (o `win.getBounds()`
 /// fiel), quando a casca real está ligada e a janela existe.
 fn limites_atuais_da_janela(app: &tauri::AppHandle) -> Option<geometria::Limites> {
     use tauri::Manager;
     if !casca_real_ligada() {
+        return None;
+    }
+    let janela = app.get_webview_window("principal")?.as_ref().window();
+    if janela_em_estado_transitorio(&janela) {
         return None;
     }
     /* Com o mini ligado, os bounds do save são os normais fotografados
@@ -567,8 +577,7 @@ fn limites_atuais_da_janela(app: &tauri::AppHandle) -> Option<geometria::Limites
             return Some(normais);
         }
     }
-    let janela = app.get_webview_window("principal")?;
-    limites_logicos_da_janela(&janela.as_ref().window())
+    limites_logicos_da_janela(&janela)
 }
 
 /// Mesmo espaço de `set_position` (moldura) e `set_size` (conteúdo).
@@ -607,7 +616,8 @@ fn casca_gravar_estado(app: tauri::AppHandle, estado_json: String) -> Result<(),
         ));
     }
     let dir = dir_casca();
-    let texto = match limites_atuais_da_janela(&app) {
+    let anterior = std::fs::read_to_string(format!("{dir}/estado.json")).unwrap_or_default();
+    let texto = match limites_atuais_da_janela(&app).or_else(|| geometria::bounds_do_estado(&anterior)) {
         Some(limites) => geometria::mesclar_bounds_no_estado(&estado_json, limites)
             .unwrap_or_else(|_| estado_json.clone()),
         None => estado_json,
@@ -615,7 +625,6 @@ fn casca_gravar_estado(app: tauri::AppHandle, estado_json: String) -> Result<(),
     /* Os campos mini moram no estado do host, não no save do renderer
        (como no fiel, onde o `persist()` do main os carrega): o que já
        está em disco volta por cima do texto recém-salvo. */
-    let anterior = std::fs::read_to_string(format!("{dir}/estado.json")).unwrap_or_default();
     let (mini_bounds, mini_topo) = geometria::mini_do_estado(&anterior);
     let texto = match (mini_bounds, mini_topo) {
         (None, None) => texto,
@@ -1046,7 +1055,7 @@ fn colocar_janela(app: &tauri::AppHandle, dir_casca: &str) {
 /// Guarda os limites atuais quando mudam (o `state.bounds` que o main
 /// fiel gravava no `save`): arquivo `janela-limites.json` da casca.
 fn guardar_limites_atualizados(janela: &tauri::Window) {
-    if !casca_real_ligada() {
+    if !casca_real_ligada() || janela_em_estado_transitorio(janela) {
         return;
     }
     let Some(atuais) = limites_logicos_da_janela(janela) else { return };

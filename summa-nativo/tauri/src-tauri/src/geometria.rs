@@ -183,7 +183,11 @@ pub fn limites_do_valor(valor: &serde_json::Value) -> Option<Limites> {
 /// "nenhum".
 pub fn ler_guardados_do_estado(dir: &str) -> Option<Limites> {
     let texto = std::fs::read_to_string(format!("{dir}/estado.json")).ok()?;
-    let valor: serde_json::Value = serde_json::from_str(&texto).ok()?;
+    bounds_do_estado(&texto)
+}
+
+pub fn bounds_do_estado(texto: &str) -> Option<Limites> {
+    let valor: serde_json::Value = serde_json::from_str(texto).ok()?;
     limites_do_valor(valor.get("bounds")?)
 }
 
