@@ -281,11 +281,14 @@ Ordem = ordem sugerida de ataque. "Falta/prova" diz o que fecha o item.
     físicos e multimonitor no Windows/macOS seguem sem prova
     (dono: Lucas). [Prova de campo](../tauri/RESULTADO-SEGUNDO-MONITOR.md).
 12. **`notify` fora do macOS + clique-para-focar (B9#5)** `[~]` e
-    item `notify` `[~]`: banner macOS fotografado da cópia com
-    identidade nova; a identidade real do bundle teve a
-    permissão negada na máquina do orquestrador (DECISÃO
-    B.11 nº 18). Falta: entrega real Win/Linux pelo plugin +
-    permissão da identidade real (ver seção 7).
+    item `notify` `[~]`: macOS provado no bundle instalado do CI
+    (`dev.fariaexperiments.summa-nativo-tauri`, permissão em
+    Ajustes → Notificações, banner + clique-para-focar nos dois
+    temas e supressão em foco — DECISÃO B.11 nº 18 fechada;
+    [prova macOS](../tauri/RESULTADO-NOTIFY-MACOS-BUNDLE.md));
+    Linux/X11 e Windows (`--no-bundle`) provados em
+    [RESULTADO-B11-NOTIFY-WIN-LINUX.md](../tauri/RESULTADO-B11-NOTIFY-WIN-LINUX.md).
+    Falta só a prova no Windows instalado (NSIS/MSI) (dono: Lucas).
 13. **Acessibilidade** `[~]`: DOM/CSS/Tab/contraste iguais à
     fiel; falta leitor de tela real (VoiceOver) e a barra
     própria Win/Linux (mesma prova do item 11).

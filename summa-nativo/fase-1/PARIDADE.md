@@ -851,17 +851,18 @@ resto 58).
   chamadores existentes tratam o erro (toast na troca, silêncio no refresh).
 - [~] `notify`: entrega real pelo UNUserNotificationCenter só fora
   de foco (B.9) e clique-para-focar compilado (B.10, DECISÃO D5);
-  banner macOS fotografado nos dois temas na B.11 fatia 4 por
-  sondagem curta (`tauri/capturas/casca-b11f4-banner-{claro,escuro}.png`),
-  mas da cópia com identidade nova (`...-tauri-banner`
-  concedida) — o identificador do bundle real segue negado neste
-  Mac (`tccutil reset` código 70; DECISÃO B.11 nº 18). Entrega
-  pelo plugin e clique-para-focar provados em Linux/X11 com
-  dunst na fiel e no porte, e em desktop Windows no porte,
-  claro e escuro
-  ([prova e limites](../tauri/RESULTADO-B11-NOTIFY-WIN-LINUX.md)).
-  Faltam a prova com o instalador Windows (NSIS/MSI) e a
-  permissão do bundle macOS real (Lucas).
+  no macOS, prova de campo fechada no bundle instalado do CI
+  (`dev.fariaexperiments.summa-nativo-tauri`, run `49195346450`,
+  macOS 26.6.2 arm64) com permissão concedida em Ajustes →
+  Notificações, banner + clique-para-focar em claro e escuro e
+  supressão com a janela em foco sem `SUMMA_NATIVO_NOTIFICAR_FORCAR`
+  ([prova macOS](../tauri/RESULTADO-NOTIFY-MACOS-BUNDLE.md),
+  `tauri/capturas-notify-macos/`; DECISÃO B.11 nº 18 fechada).
+  Entrega pelo plugin e clique-para-focar provados em Linux/X11 com
+  dunst na fiel e no porte, e em desktop Windows no porte
+  (`--no-bundle`), claro e escuro
+  ([prova Win/Linux](../tauri/RESULTADO-B11-NOTIFY-WIN-LINUX.md)).
+  Falta só a prova com o instalador Windows (NSIS/MSI) (dono: Lucas).
 - [x] Tela de configurações inteira (aparência, leitura, layout,
   acessibilidade, atalhos, provedores) funcional sobre dados reais
   isolados (B.6; `tauri/capturas/config-par-*`).
@@ -1184,13 +1185,13 @@ B.6 — config/i18n (diferenças nomeadas no `RESULTADO-B6.md`):
 2. `notify`/`openLog` stub → **aberto**: `openLog` fechado pela B.9
    (legível provado em disco + testes de `desklog.rs`); `notify`
    real no Rust, clique-para-focar compilado na B.10 (DECISÃO D5);
-   na B.11 fatia 4 o **banner macOS foi fotografado nos dois temas**
-   (sondagem curta; cópia com identidade nova concedida — o bundle
-   real segue negado neste Mac, DECISÃO B.11 nº 18) e a entrega
-   fora do macOS + clique-para-focar entraram pelo plugin de
-   notificação (DECISÃO B.10-D4), com prova de campo Linux/X11.
-   Faltam a prova de campo Windows (Devin) e a concessão ao
-   bundle macOS real (Lucas).
+   prova de campo macOS fechada no bundle instalado do CI
+   (`dev.fariaexperiments.summa-nativo-tauri`, run `49195346450`,
+   DECISÃO B.11 nº 18 fechada: banner + clique-para-focar nos dois
+   temas e supressão em foco); fora do macOS, entrega pelo plugin e
+   clique-para-focar provados em Linux/X11 (fiel e porte) e Windows
+   (`--no-bundle`). Falta só a prova com o instalador Windows
+   (NSIS/MSI) (Lucas).
 3. Geometria de janela e barra própria da 1.5.3 → **parcial na
    B.9**: geometria/restauração fiéis no macOS provadas (semeado =
    aberto); na B.11 fatia 4 entraram a decisão fina de monitor
@@ -1594,16 +1595,18 @@ são trabalho da B.11:
   [Prova e limites](../tauri/RESULTADO-barra-janela.md).
   Restauração com dois monitores é tratada no B9#2 acima.
 - B9#5 `notify` fora do macOS e clique-para-focar com banner
-  fotografado — **[~]** (fatia 4): banner macOS fotografado nos
-  dois temas por sondagem curta
-  (`tauri/capturas/casca-b11f4-banner-{claro,escuro}.png`), da
-  cópia com identidade nova concedida; entrega e clique no
-  banner provados em Linux/X11 com dunst e em desktop Windows
-  com o binário sem instalador
-  ([prova e limites](../tauri/RESULTADO-B11-NOTIFY-WIN-LINUX.md)).
-  Faltam o teste com o instalador Windows (NSIS/MSI) e a
-  permissão para o bundle real no macOS (Lucas, DECISÃO B.11 nº 18) —
-  não fecha só com teste ou CI.
+  fotografado — **[~]** (macOS bundle real + Linux/X11 + Windows
+  `--no-bundle` provados): no macOS, prova de campo fechada no
+  bundle instalado do CI (`dev.fariaexperiments.summa-nativo-tauri`,
+  run `49195346450`) com permissão em Ajustes → Notificações,
+  banner + clique-para-focar em claro/escuro e supressão em foco
+  ([prova macOS](../tauri/RESULTADO-NOTIFY-MACOS-BUNDLE.md);
+  DECISÃO B.11 nº 18 fechada). Entrega e clique no banner provados
+  em Linux/X11 com dunst e em desktop Windows com o binário sem
+  instalador
+  ([prova Win/Linux](../tauri/RESULTADO-B11-NOTIFY-WIN-LINUX.md)).
+  Falta só o teste com o instalador Windows (NSIS/MSI) (dono: Lucas)
+  — não fecha só com teste ou CI.
 - B9#8 fullscreen fotografado — **[x]** (fatia 4): entrou pelo
   item de menu nativo "Tela cheia" clicado por coordenada (o
   caminho que substitui ⌃⌘F e o clique no verde da B.10);
