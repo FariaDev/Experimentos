@@ -215,3 +215,25 @@ test('depois de promover Livre, escopo das notas é a matéria nova, não a mat�
   await desk.courseNotesList(id);
   assert.deepEqual(ultimo('casca_curso_notas_listar'), {courseId: id});
 });
+
+test('Abrir resultado Markdown recusa enquanto a aba Caderno estiver oculta', async () => {
+  const salvo = configNoDisco;
+  const rel = 'Notas/Topologia.md';
+  const eventos = [];
+  const despacho = globalThis.dispatchEvent;
+  globalThis.dispatchEvent = (evento) => { eventos.push(evento); return true; };
+  notas.set(rel, {conteudo: 'Uma esfera topológica sintética.', rev: 1});
+  try {
+    await desk.saveConfig({...salvo, desk: {...salvo.desk, notebookTab: false}});
+    const {hits} = await desk.studySearch({query: 'esfera topológica'});
+    const hit = hits.find((/** @type {any} */ item) => item.id.startsWith('nc:'));
+    assert.ok(hit);
+    await assert.rejects(desk.studySearchOpen({id: hit.id}), /aba Caderno está oculta/);
+  } finally {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    globalThis.dispatchEvent = despacho;
+    notas.delete(rel);
+    await desk.saveConfig(salvo);
+  }
+  assert.ok(eventos.every((evento) => evento.type !== 'desk-open-notebook-note'));
+});

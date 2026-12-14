@@ -1167,7 +1167,14 @@ function criarMetodosEstudo(deps) {
     const resolvido = await studySearchResolve({id: destino?.id || String(id?.id || '')});
     if (resolvido.ok === false) throw new Error(resolvido.error);
     const dados = await deps.dadosIniciais?.(resolvido);
-    if (resolvido.kind === 'curso') deps.abrirNotaDoCaderno?.(resolvido);
+    if (resolvido.kind === 'curso') {
+      if (dados?.config?.desk?.notebookTab === false) {
+        throw new Error(dados.language === 'en'
+          ? 'The Notebook tab is hidden. Show it in Settings to open this note.'
+          : 'A aba Caderno está oculta. Mostre-a nos Ajustes para abrir esta nota.');
+      }
+      deps.abrirNotaDoCaderno?.(resolvido);
+    }
     return {destination: resolvido, data: dados};
   }
 
