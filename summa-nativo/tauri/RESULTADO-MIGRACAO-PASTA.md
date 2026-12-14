@@ -30,3 +30,4 @@ Não copiado: `compile-cache/`, `electron/` (perfil do Chromium; localStorage gu
 Lacunas:
 - Ponta a ponta com o binário real não rodou nesta fatia (CI dos 3 SOs roda o cargo test completo com HOME temporário e sem `SUMMA_NATIVO_CASCA_DIR` nos testes Rust da migração).
 - Pastas copiadas sem leitor no porte hoje (`conversations`, `sidechats`, `activities` etc.) ficam preservadas na cópia para quando o leitor existir.
+- 2026-12-14: merge de `ebc7034` (t3/guardas-ci, `crate::caminho::canonico`): conflito só no teste de pasta do `lib.rs`, resolvido mantendo a forma `PathBuf` do merge com o nome novo `Summa Nativo` (e os asserts do legado em `PathBuf`). Pós-merge: `cargo test migracao` 7/7, `pasta_sem_env` 1/1, `guardas-ci` Node 26/26. A migração não usa `canonicalize` direto (comparação por componente de texto do caminho).

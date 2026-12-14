@@ -8,6 +8,7 @@
 mod abrir_so;
 mod ambitus;
 mod barra_titulo;
+mod caminho;
 mod chatpdf;
 mod copia;
 mod copia_auxiliar;
@@ -813,7 +814,7 @@ fn ler_pdf(caminho: String) -> Result<String, String> {
             "ler_pdf: recebido {caminho:?}; esperado {formato}."
         ));
     }
-    let canonico = std::fs::canonicalize(&caminho).map_err(|erro| {
+    let canonico = crate::caminho::canonico(&caminho).map_err(|erro| {
         format!("ler_pdf: recebido {caminho:?} ({erro}); esperado {formato}.")
     })?;
     if !canonico.is_file() {
@@ -2195,18 +2196,20 @@ mod test_costuras_inertes {
     /// `Mesa de Estudos` na mesma base; a env manda quando presente.
     #[test]
     fn pasta_sem_env_e_a_propria_ao_lado_da_153() {
+        // `PathBuf`, não texto: no Windows as barras `/` e `\\` se equivalem.
+        use std::path::PathBuf;
         let casa = || Some("/Users/ana".to_string());
         assert_eq!(
-            dir_casca_de(None, casa(), None, None, "macos"),
-            "/Users/ana/Library/Application Support/Summa Nativo"
+            PathBuf::from(dir_casca_de(None, casa(), None, None, "macos")),
+            PathBuf::from("/Users/ana/Library/Application Support/Summa Nativo")
         );
         assert_eq!(
-            dir_casca_de(None, casa(), None, Some("/xdg".to_string()), "linux"),
-            "/xdg/Summa Nativo"
+            PathBuf::from(dir_casca_de(None, casa(), None, Some("/xdg".to_string()), "linux")),
+            PathBuf::from("/xdg/Summa Nativo")
         );
         assert_eq!(
-            dir_casca_de(None, casa(), None, None, "linux"),
-            "/Users/ana/.config/Summa Nativo"
+            PathBuf::from(dir_casca_de(None, casa(), None, None, "linux")),
+            PathBuf::from("/Users/ana/.config/Summa Nativo")
         );
         let win = dir_casca_de(None, Some("C:\\Users\\ana".to_string()), None, None, "windows");
         assert!(win.ends_with("Summa Nativo"), "windows sem APPDATA: {win}");
@@ -2220,24 +2223,24 @@ mod test_costuras_inertes {
         );
         assert!(win_app.starts_with("D:"), "APPDATA presente manda: {win_app}");
         assert_eq!(
-            dir_casca_de(Some("/tmp/prova".to_string()), casa(), None, None, "macos"),
-            "/tmp/prova"
+            PathBuf::from(dir_casca_de(Some("/tmp/prova".to_string()), casa(), None, None, "macos")),
+            PathBuf::from("/tmp/prova")
         );
         assert_eq!(
-            dir_casca_de(Some("   ".to_string()), casa(), None, None, "macos"),
-            "/Users/ana/Library/Application Support/Summa Nativo"
+            PathBuf::from(dir_casca_de(Some("   ".to_string()), casa(), None, None, "macos")),
+            PathBuf::from("/Users/ana/Library/Application Support/Summa Nativo")
         );
         assert_eq!(
-            dir_casca_de(None, None, None, None, "macos"),
-            "/tmp/Library/Application Support/Summa Nativo"
+            PathBuf::from(dir_casca_de(None, None, None, None, "macos")),
+            PathBuf::from("/tmp/Library/Application Support/Summa Nativo")
         );
         assert_eq!(
-            dir_legado_de(casa(), None, None, "macos"),
-            "/Users/ana/Library/Application Support/Mesa de Estudos"
+            PathBuf::from(dir_legado_de(casa(), None, None, "macos")),
+            PathBuf::from("/Users/ana/Library/Application Support/Mesa de Estudos")
         );
         assert_eq!(
-            dir_legado_de(casa(), None, Some("/xdg".to_string()), "linux"),
-            "/xdg/Mesa de Estudos"
+            PathBuf::from(dir_legado_de(casa(), None, Some("/xdg".to_string()), "linux")),
+            PathBuf::from("/xdg/Mesa de Estudos")
         );
     }
 }

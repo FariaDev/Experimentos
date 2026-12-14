@@ -1983,8 +1983,8 @@ mod testes_revisor_restauracao {
         fs::create_dir_all(&destino2).unwrap();
         fs::create_dir_all(&destino3).unwrap();
         let config_texto = format!(
-            "{{\"courses\":[{{\"id\":\"c1\",\"name\":\"Um\",\"path\":\"/velho1/curso-c1\"}},{{\"id\":\"c2\",\"name\":\"Dois\",\"path\":\"/velho2/curso-c2\"}},{{\"id\":\"c3\",\"name\":\"Três\",\"path\":\"{}\"}}]}}",
-            caminho3
+            "{{\"courses\":[{{\"id\":\"c1\",\"name\":\"Um\",\"path\":\"/velho1/curso-c1\"}},{{\"id\":\"c2\",\"name\":\"Dois\",\"path\":\"/velho2/curso-c2\"}},{{\"id\":\"c3\",\"name\":\"Três\",\"path\":{}}}]}}",
+            serde_json::to_string(&caminho3).unwrap()
         );
         gravar_texto(&runtime.join("config.json"), &config_texto);
         let staging = staging_dir(&runtime, plan_id);
