@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-w6VC5VfJS1NSi/GMRmJaBFjnk5xlwkK07LSf9aJQtZ4=' 'wasm-unsafe-eval' 'sha256-w6VC5VfJS1NSi/GMRmJaBFjnk5xlwkK07LSf9aJQtZ4=' 'sha256-w6VC5VfJS1NSi/GMRmJaBFjnk5xlwkK07LSf9aJQtZ4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-4OczTHzbUmGQVlohrR9bQvCLPsEGmzKXpCc/67yTdW8=' 'wasm-unsafe-eval' 'sha256-4OczTHzbUmGQVlohrR9bQvCLPsEGmzKXpCc/67yTdW8=' 'sha256-4OczTHzbUmGQVlohrR9bQvCLPsEGmzKXpCc/67yTdW8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -7695,7 +7695,7 @@ function criarMetodosLivros(deps) {
   let pendente = null;
   async function garantirLivroSemeado() {
     const ids = await invoke('casca_livros_listar');
-    if (ids.length) return ids;
+    if (ids.length || deps.sementeDeProva?.() !== true) return ids;
     semeando = semeando || (async () => {
       const pdfB64 = await invoke('casca_livro_pdf_sintetico');
       const bytes = bytesDeB64(pdfB64);
@@ -9352,6 +9352,7 @@ function criarMetodosEstudo(deps) {
   }
 
   async function semearRevisao() {
+    if (!sementeDeProvaAtiva()) return;
     const curso = deps.cursoAtual?.() || {};
     if (!curso.id || ehCursoLivreEstudo(curso.id)) return;
     const existentes = await lerItensReview(curso.id);
@@ -9899,6 +9900,7 @@ function criarMetodosEstudo(deps) {
   }
 
   async function semearStats(store) {
+    if (!sementeDeProvaAtiva()) return store;
     if (Object.keys(store.activity).length || store.prompts.length) return store;
     const curso = deps.cursoAtual?.() || {};
     const cid = curso.id || 'curso-b1';
@@ -22621,6 +22623,10 @@ let estudoB7 = null;
 let livrosB7 = null;
 let cartaoB7 = null;
 
+function sementeDeProvaB7() {
+  return configCasca?.tutorFake === true || configCasca?.medir === true;
+}
+
 function obterEstudoB7() {
   if (estudoB7) return estudoB7;
   const {nucleos, ajudantes} = nucleosB7();
@@ -22638,10 +22644,7 @@ function obterEstudoB7() {
       : {salvar: 'A sessão mudou; reabra as anotações antes de salvar.', desfazer: 'A sessão mudou; reabra as anotações antes de desfazer.'}),
     cursoAtual: cursoAtualB7,
     chaveLegadaCurso,
-    /* Sementes sintéticas de anotação só sob a costura
-       de prova — as mesmas variáveis que ligam o harness (tutor fake e
-       medir, config do Rust); no boot comum a lista nasce vazia. */
-    sementeDeProva: () => configCasca?.tutorFake === true || configCasca?.medir === true,
+    sementeDeProva: sementeDeProvaB7,
     sessaoAtual: () => ({sessionId: sessaoB7(), conversationId: sessaoB7()}),
     planoAtual: () => estadoEmMemoria.studyPlan || {tasks: [], notes: '', exams: [], examDismissedOn: ''},
     pdfPartida: () => configCasca?.pdf || '',
@@ -22712,6 +22715,7 @@ function obterLivrosB7() {
   const {nucleos, ajudantes} = nucleosB7();
   livrosB7 = criarMetodosLivros({
     invoke, nucleos, ajudantes,
+    sementeDeProva: sementeDeProvaB7,
     coletarTutor: async (pedido) => coletarTextoTutor(String(pedido?.text || pedido?.texto || '')),
     enviarTextoTutor: async (turno) => coletarTextoTutor(String(turno?.text || turno?.texto || '')),
     pararTutor: async () => { registrarChamada('livrosTutorParar', 'fake B.3 sem cancelamento de turno'); },

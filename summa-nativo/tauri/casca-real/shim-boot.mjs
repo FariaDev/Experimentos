@@ -2041,6 +2041,10 @@ let estudoB7 = null;
 let livrosB7 = null;
 let cartaoB7 = null;
 
+function sementeDeProvaB7() {
+  return configCasca?.tutorFake === true || configCasca?.medir === true;
+}
+
 function obterEstudoB7() {
   if (estudoB7) return estudoB7;
   const {nucleos, ajudantes} = nucleosB7();
@@ -2058,10 +2062,7 @@ function obterEstudoB7() {
       : {salvar: 'A sessão mudou; reabra as anotações antes de salvar.', desfazer: 'A sessão mudou; reabra as anotações antes de desfazer.'}),
     cursoAtual: cursoAtualB7,
     chaveLegadaCurso,
-    /* Sementes sintéticas de anotação só sob a costura
-       de prova — as mesmas variáveis que ligam o harness (tutor fake e
-       medir, config do Rust); no boot comum a lista nasce vazia. */
-    sementeDeProva: () => configCasca?.tutorFake === true || configCasca?.medir === true,
+    sementeDeProva: sementeDeProvaB7,
     sessaoAtual: () => ({sessionId: sessaoB7(), conversationId: sessaoB7()}),
     planoAtual: () => estadoEmMemoria.studyPlan || {tasks: [], notes: '', exams: [], examDismissedOn: ''},
     pdfPartida: () => configCasca?.pdf || '',
@@ -2132,6 +2133,7 @@ function obterLivrosB7() {
   const {nucleos, ajudantes} = nucleosB7();
   livrosB7 = criarMetodosLivros({
     invoke, nucleos, ajudantes,
+    sementeDeProva: sementeDeProvaB7,
     coletarTutor: async (pedido) => coletarTextoTutor(String(pedido?.text || pedido?.texto || '')),
     enviarTextoTutor: async (turno) => coletarTextoTutor(String(turno?.text || turno?.texto || '')),
     pararTutor: async () => { registrarChamada('livrosTutorParar', 'fake B.3 sem cancelamento de turno'); },
