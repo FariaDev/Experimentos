@@ -101,8 +101,11 @@ async function principal(argv) {
   let sessao = null;
   /** @param {string} corpo @param {unknown[]} [argumentos] */
   const js = (corpo, argumentos = []) => chamar('POST', `/session/${sessao}/execute/sync`, {script: corpo, args: argumentos});
-  /* A tela inteira do Xvfb: o painel nativo fica fora da webview. */
+  /* A tela inteira do Xvfb: o painel nativo fica fora da webview. Só depois
+     de a página mostrar o marcador sintético (política do isolamento). */
+  let isolamentoConferido = false;
   const fotografarTela = (/** @type {string} */ nome) => {
+    if (!isolamentoConferido) return;
     const destino = path.join(args.saida, `${nome}.png`);
     const r = spawnSync('import', ['-window', 'root', destino], {stdio: 'ignore'});
     if (r.status === 0) relatorio.capturas.push(destino);
@@ -121,6 +124,7 @@ async function principal(argv) {
     await chamar('POST', `/session/${sessao}/window/rect`, {width: 1191, height: 763, x: 0, y: 0}).catch(() => null);
     await esperar(async () => String(await chamar('GET', `/session/${sessao}/source`)).includes(MARCADOR_SINTETICO),
       `marcador sintético ${JSON.stringify(MARCADOR_SINTETICO)} na página (isolamento)`, 30000);
+    isolamentoConferido = true;
     await esperar(() => js(`document.getElementById('palette-field')?.click();return !!document.querySelector('.palette-input');`), 'paleta aberta');
     await esperar(() => js(`const item=[...document.querySelectorAll('.palette-item')].find((el)=>el.textContent.trim().startsWith('Anotações'));
       if(!item)return false;item.click();return true;`), 'ação "Anotações" na paleta');
