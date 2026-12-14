@@ -206,6 +206,13 @@ function localizarLancamentos(texto) {
  */
 export const EXCECOES_DE_LANCAMENTO = [
   {
+    /* Só apareceu depois do commit 66d733d: `git ls-files` não via o
+       arquivo enquanto ele não era versionado. */
+    arquivo: 'summa-nativo/tauri/tests/guardas-ci.test.mjs',
+    motivo: 'os lançamentos aqui são textos de exemplo que o próprio teste analisa; nenhum é executado',
+    padrao: /const ROTEIRO_SEM_TRAVA = \[/,
+  },
+  {
     arquivo: 'summa-nativo/tauri/scripts/captura-cdp.mjs',
     motivo: 'casca comum de captura CDP: lança via lancarAppIsolado com a base do chamador (opcoes.baseIsolada); quem chama criarBaseIsolada é o chamador',
     padrao: /lancarAppIsolado\(opcoes\.baseIsolada/,
