@@ -384,3 +384,30 @@ test('login com ponte ociosa registra o MCP Mesa de novo no próximo turno', asy
     globalThis.__TAURI__ = eventosAnteriores;
   }
 });
+
+test('salvar o OpenCode escolhido no setup habilita o tutor sem reiniciar', async () => {
+  const anterior = globalThis.__TAURI_INTERNALS__.invoke;
+  const escolhido = '/instalacao/opencode';
+  let config = {vaultPath: '/vault', opencodePath: '', courses: []};
+  globalThis.__TAURI_INTERNALS__.invoke = async (comando, args) => {
+    if (comando === 'casca_config') return {dir: '/casca', estadoJson: null, pdf: null, medir: false,
+      tutorReal: Boolean(config.opencodePath), tutorBinario: config.opencodePath};
+    if (comando === 'casca_config_ler') return {existe: true, config};
+    if (comando === 'casca_config_gravar') { config = JSON.parse(args.configJson); return config; }
+    if (comando === 'casca_escolher') return {caminho: escolhido, nativo: false};
+    return anterior(comando, args);
+  };
+  try {
+    await import('../casca-real/shim-boot.mjs?setup-opencode');
+    const app = globalThis.window.desk;
+    const antes = await app.init();
+    assert.equal(antes.detectedOpenCode, '');
+    assert.equal((await app.opencodeProviders()).state, 'missing');
+    assert.equal(await app.pickExecutable('opencode'), escolhido);
+    const salvo = await app.saveConfig({...antes.config, opencodePath: escolhido});
+    assert.equal(salvo.detectedOpenCode, escolhido);
+    assert.equal((await app.opencodeProviders()).state, 'ready');
+  } finally {
+    globalThis.__TAURI_INTERNALS__.invoke = anterior;
+  }
+});

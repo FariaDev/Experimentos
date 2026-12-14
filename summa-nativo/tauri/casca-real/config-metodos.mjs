@@ -399,11 +399,12 @@ export function criarMetodosConfig(deps) {
         deps.registrarChamada('saveConfigFalha', String(erro));
         throw erro;
       }
+      const mudouOpenCode = normalizada.opencodePath !== configGuardada?.opencodePath;
       configGuardada = normalizada;
       await atualizarVaultExiste();
       deps.registrarReal('saveConfig', 'config.json isolado gravado');
       // B.9: o menu nativo guarda a flag do Conferir e o nome do app.
-      if (typeof deps.aoSalvarConfig === 'function') deps.aoSalvarConfig(normalizada);
+      if (typeof deps.aoSalvarConfig === 'function') await deps.aoSalvarConfig(normalizada, mudouOpenCode);
       return construirDadosIniciais();
     },
     switchCourse: async (/** @type {any} */ id) => {

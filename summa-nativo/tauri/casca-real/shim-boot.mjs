@@ -1841,7 +1841,16 @@ const metodosConfig = criarMetodosConfig({
   capturarAtiva: () => configCasca?.capturarDisponivel === true,
   ambitusLigado: () => ponteAmbitus.linked(),
   plataforma: plataformaAtual,
-  aoSalvarConfig: () => { void sincronizarMenuNativo(); void reaplicarGlobalConferir(); },
+  aoSalvarConfig: async (_config, mudouOpenCode) => {
+    void sincronizarMenuNativo();
+    void reaplicarGlobalConferir();
+    if (!mudouOpenCode || configCasca?.tutorFake) return;
+    const lido = await invoke('casca_config').catch(() => null);
+    if (!lido || !configCasca) return;
+    const mudouBinario = lido.tutorBinario !== configCasca.tutorBinario;
+    Object.assign(configCasca, lido);
+    if (mudouBinario) await relinkTutorPonte();
+  },
   // B.11 (B9#3): o overlay aceito pinta os botões da barra própria.
   aplicarOverlayBarra: (/** @type {any} */ overlay) => aplicarOverlayCaption(overlay),
   // B.11 fatia 13 (B1/B4): o restore do config limpa/autoriza o estudo e

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-zAPBLDPr06KD1N0kYe6fvTnjB99AzWz2et3+brFr9G8=' 'wasm-unsafe-eval' 'sha256-zAPBLDPr06KD1N0kYe6fvTnjB99AzWz2et3+brFr9G8=' 'sha256-zAPBLDPr06KD1N0kYe6fvTnjB99AzWz2et3+brFr9G8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-i3jWGbkHx9mL3JHQXdoruFdYu+o3io0PKGQhRwD8H6k=' 'wasm-unsafe-eval' 'sha256-i3jWGbkHx9mL3JHQXdoruFdYu+o3io0PKGQhRwD8H6k=' 'sha256-i3jWGbkHx9mL3JHQXdoruFdYu+o3io0PKGQhRwD8H6k='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -4963,7 +4963,7 @@ function criarMetodosAtalhos(deps) {
  *   definirIdioma: (novo: string) => void,
  *   idiomaSistema?: () => string,
  *   aoTrocarIdioma?: (resolvido: {ui: string, tutor: string}) => void,
- *   aoSalvarConfig?: (config: any) => void,
+ *   aoSalvarConfig?: (config: any, mudouOpenCode: boolean) => void | Promise<void>,
  *   tutorLigado: () => boolean,
  *   relinkTutor: () => Promise<{relinked: boolean, busy?: boolean}>,
  *   dadosLegados: (estado: Record<string, any>) => Promise<any>,
@@ -5845,11 +5845,12 @@ function criarMetodosConfig(deps) {
         deps.registrarChamada('saveConfigFalha', String(erro));
         throw erro;
       }
+      const mudouOpenCode = normalizada.opencodePath !== configGuardada?.opencodePath;
       configGuardada = normalizada;
       await atualizarVaultExiste();
       deps.registrarReal('saveConfig', 'config.json isolado gravado');
       // B.9: o menu nativo guarda a flag do Conferir e o nome do app.
-      if (typeof deps.aoSalvarConfig === 'function') deps.aoSalvarConfig(normalizada);
+      if (typeof deps.aoSalvarConfig === 'function') await deps.aoSalvarConfig(normalizada, mudouOpenCode);
       return construirDadosIniciais();
     },
     switchCourse: async (/** @type {any} */ id) => {
@@ -22444,7 +22445,16 @@ const metodosConfig = criarMetodosConfig({
   capturarAtiva: () => configCasca?.capturarDisponivel === true,
   ambitusLigado: () => ponteAmbitus.linked(),
   plataforma: plataformaAtual,
-  aoSalvarConfig: () => { void sincronizarMenuNativo(); void reaplicarGlobalConferir(); },
+  aoSalvarConfig: async (_config, mudouOpenCode) => {
+    void sincronizarMenuNativo();
+    void reaplicarGlobalConferir();
+    if (!mudouOpenCode || configCasca?.tutorFake) return;
+    const lido = await invoke('casca_config').catch(() => null);
+    if (!lido || !configCasca) return;
+    const mudouBinario = lido.tutorBinario !== configCasca.tutorBinario;
+    Object.assign(configCasca, lido);
+    if (mudouBinario) await relinkTutorPonte();
+  },
   // B.11 (B9#3): o overlay aceito pinta os botões da barra própria.
   aplicarOverlayBarra: (/** @type {any} */ overlay) => aplicarOverlayCaption(overlay),
   // B.11 fatia 13 (B1/B4): o restore do config limpa/autoriza o estudo e

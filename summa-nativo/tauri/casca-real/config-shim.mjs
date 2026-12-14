@@ -23,7 +23,7 @@
  *   definirIdioma: (novo: string) => void,
  *   idiomaSistema?: () => string,
  *   aoTrocarIdioma?: (resolvido: {ui: string, tutor: string}) => void,
- *   aoSalvarConfig?: (config: any) => void,
+ *   aoSalvarConfig?: (config: any, mudouOpenCode: boolean) => void | Promise<void>,
  *   tutorLigado: () => boolean,
  *   relinkTutor: () => Promise<{relinked: boolean, busy?: boolean}>,
  *   dadosLegados: (estado: Record<string, any>) => Promise<any>,
