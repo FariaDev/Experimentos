@@ -61,6 +61,6 @@ test('lib.rs registra a guarda antes do tauri-plugin-dialog (init scripts rodam 
 
 test(`o init copiado aqui é o do tauri-plugin-dialog travado (${VERSAO_DO_PLUGIN})`, () => {
   const lock = ler('Cargo.lock');
-  assert.match(lock, new RegExp(`name = "tauri-plugin-dialog"\\nversion = "${VERSAO_DO_PLUGIN.replaceAll('.', '\\.')}"`),
+  assert.match(lock, new RegExp(`name = "tauri-plugin-dialog"\\r?\\nversion = "${VERSAO_DO_PLUGIN.replaceAll('.', '\\.')}"`),
     'tauri-plugin-dialog mudou: atualize INIT_DO_PLUGIN com o src/init-iife.js da nova versão');
 });
