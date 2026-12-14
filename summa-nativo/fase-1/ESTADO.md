@@ -4508,3 +4508,13 @@ chave descartável); não foram repetidos no artefato de
   livro difere (caixas iguais).
 
 MARCO galeria v1 (14/12): `summa-nativo/fase-1/galeria-paridade/` no remoto (`6346624`): 14 pares fiel/porte/diff ≤1400 px + `indice.md` (AE e veredito lido dos diffs). Suíte local: npm 701/701, fidelidade 673, check 290, parity/proof/tear verdes, cargo 277/1 ignored. CI run `49203346534` ×3 verde no head, `ALL PROOFS CHECK` 1×/job. Diferenças de layout: mesa, editor, tutor claro; tutor escuro = par inválido (estados diferentes, recapturar). Só antialias: curso, estatísticas, configurações. Leitor: só a capa difere (caixas iguais).
+
+## Prova de campo das quebras do PDF do Material no Linux — §7.5
+
+Ubuntu 22.04.5 / WebKitGTK 2.50.4: fiel 1.5.3
+**15/32/49/60**; porte base `9ea1e68` e candidato `7cb596a`
+(claro e escuro no candidato) **15/31/48/60**. O §32 vai da
+folha 2 para a 3 e o §49 da 3 para a 4. Os PNGs das quatro
+folhas da base e do candidato são iguais pixel a pixel; a
+tentativa de CSS não resolve. Segue `[~]` para decisão do Duet,
+sem outro ajuste. [Resultado, evidência e suíte Linux](../tauri/RESULTADO-ITEM6-PDF-LINUX-QUEBRAS.md).
