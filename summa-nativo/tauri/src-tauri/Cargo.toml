@@ -96,3 +96,9 @@ tempfile = "3"
 # da feature `png` do cairo-rs já transitivo do webkit2gtk (mesma versão
 # do lock; sem crate nova — CI Linux 49047668851 E0599 sem a feature).
 cairo-rs = { version = "0.22", features = ["png"] }
+
+# Testes em todas as plataformas (geometria.rs do PR #7 usa
+# `tempfile::tempdir()`; no Linux o crate também é dependência
+# de produção, na seção por SO acima).
+[dev-dependencies]
+tempfile = "3"
