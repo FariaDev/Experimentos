@@ -1210,6 +1210,16 @@ function criarMetodosEstudo(deps) {
     return Number.isSafeInteger(n) && n > 0 ? n : 0;
   };
   const chaveStats = (v) => textoStats(v, 200);
+  const MAX_PROMPTS_STATS = 5000;
+  const MAX_SEEN_STABLE_STATS = 2000;
+  let filaStats = Promise.resolve();
+
+  /** @template T @param {() => Promise<T>} operacao @returns {Promise<T>} */
+  function enfileirarStats(operacao) {
+    const resultado = filaStats.then(operacao);
+    filaStats = resultado.then(() => {}, () => {});
+    return resultado;
+  }
 
   function bucketVazio() { return {seconds: 0, sessions: 0}; }
   function bucketUsoVazio() {
@@ -1301,7 +1311,7 @@ function criarMetodosEstudo(deps) {
           courseId: chaveStats(raw.courseId), engine: textoStats(raw.engine), model: textoStats(raw.model),
           ...tentativaLimpa(raw),
         });
-        if (store.prompts.length >= 5000) break;
+        if (store.prompts.length >= MAX_PROMPTS_STATS) break;
       }
     }
     if (ehObjetoB7(bruto.meta)) {
@@ -1331,7 +1341,7 @@ function criarMetodosEstudo(deps) {
       }
       if (Array.isArray(bruto.meta.seen)) store.meta.seen = bruto.meta.seen.map((v) => textoStats(v, 200)).filter(Boolean).slice(-2000);
       if (Array.isArray(bruto.meta.seenStable)) {
-        store.meta.seenStable = bruto.meta.seenStable.filter((v) => typeof v === 'string' && /^[a-f0-9]{16}$/.test(v)).slice(-2000);
+        store.meta.seenStable = bruto.meta.seenStable.filter((v) => typeof v === 'string' && /^[a-f0-9]{16}$/.test(v)).slice(-MAX_SEEN_STABLE_STATS);
       }
     }
     return store;
@@ -1344,6 +1354,28 @@ function criarMetodosEstudo(deps) {
 
   async function gravarStoreStats(store) {
     await gravarStore('study-stats.json', store);
+  }
+
+  async function registrarPromptAceito(prompt) {
+    const at = agora();
+    await enfileirarStats(async () => {
+      const store = await lerStoreStats();
+      const id = textoStats(prompt.id);
+      const marca = sha1Hex(id).slice(0, 16);
+      if (store.meta.seen.includes(id) || store.meta.seenStable.includes(marca)
+        || store.prompts.some((registro) => registro.id === id)) return;
+      store.meta.activeAt = Math.max(store.meta.activeAt, at);
+      store.prompts.push({
+        id, day: diaLocalDe(at), courseId: chaveStats(prompt.courseId),
+        engine: textoStats(prompt.engine), model: textoStats(prompt.model),
+        ...(prompt.attempt === 1 ? {attempt: 1} : {}),
+        ...(prompt.exercise ? {exercise: textoStats(prompt.exercise, 120)} : {}),
+      });
+      store.prompts = store.prompts.slice(-MAX_PROMPTS_STATS);
+      store.meta.seenStable.push(marca);
+      store.meta.seenStable = store.meta.seenStable.slice(-MAX_SEEN_STABLE_STATS);
+      await gravarStoreStats(store);
+    });
   }
 
   async function semearStats(store) {
@@ -1377,8 +1409,7 @@ function criarMetodosEstudo(deps) {
   }
 
   async function studyStatsSummary(payload = {}) {
-    let store = await lerStoreStats();
-    store = await semearStats(store);
+    const store = await enfileirarStats(async () => semearStats(await lerStoreStats()));
     const at = agora();
     const hoje = diaLocalDe(at);
     const brutoPeriodo = payload.period;
@@ -1630,6 +1661,10 @@ function criarMetodosEstudo(deps) {
   }
 
   async function studyStatsControl(payload = {}) {
+    return enfileirarStats(() => controlarStats(payload));
+  }
+
+  async function controlarStats(payload) {
     const store = await lerStoreStats();
     const acao = payload.action || payload.kind;
     const curso = deps.cursoAtual?.() || {};
@@ -1639,15 +1674,21 @@ function criarMetodosEstudo(deps) {
   }
 
   async function studyStatsReset() {
-    const store = storeStatsVazio();
-    store.meta.resetAt = Math.floor(agora() / 1000);
-    await gravarStoreStats(store);
+    await enfileirarStats(async () => {
+      const store = storeStatsVazio();
+      store.meta.resetAt = Math.floor(agora() / 1000);
+      await gravarStoreStats(store);
+    });
     return studyStatsSummary({});
   }
 
   async function studyStatsEvent(payload = {}) {
     const kind = payload.kind;
     if (kind !== 'activity') return {ok: true};
+    return enfileirarStats(() => registrarAtividadeStats(payload));
+  }
+
+  async function registrarAtividadeStats(payload) {
     const store = await lerStoreStats();
     const curso = deps.cursoAtual?.() || {};
     const cid = chaveStats(payload.courseId || curso.id);
@@ -2018,6 +2059,7 @@ function criarMetodosEstudo(deps) {
       void stubNomeado;
     },
     planoSemeado,
+    registrarPromptAceito,
     salvarItemReview: (courseId, item) => reviewSaveOp({courseId, mode: 'add', item}),
     /* B.11 fatia 11: o host de revisão (`revisao-shim.mjs`) normaliza a
        resposta do diálogo com a mesma regra do `normalizeOne` fiel antes
