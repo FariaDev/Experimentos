@@ -25,16 +25,18 @@ const iso = criarBaseIsolada('provar-tauri-b7');
    B7_SEED_DIR: aponta este runtime para a semente persistente que a fiel
    copia (BASE/virgem) — gera as lojas uma vez para os dois lados (F3). */
 const DIR_VIRGEM = process.env.B7_SEED_DIR || path.join(iso.runtimeDir, 'virgem');
-/* Mesmo nome da semente da fiel ('Estudo (B.1)'): o título da janela entra
-   no par e tem de ser idêntico dos dois lados. */
+/* Mesmo nome e id da semente da fiel ('Estudo (B.1)' / 'curso-b1'): o
+   título da janela e o rótulo da matéria nas Estatísticas entram no
+   par e têm de ser idênticos dos dois lados. */
 const MARCADOR_B7 = 'Estudo (B.1)';
+const CURSO_ID_B7 = 'curso-b1';
 
 /** Semeia a config sintética dos cenários pós-setup e confere o marcador. */
 function semearConfigB7() {
-  mkdirSync(path.join(DIR_VIRGEM, 'curso-b7'), {recursive: true});
+  mkdirSync(path.join(DIR_VIRGEM, CURSO_ID_B7), {recursive: true});
   writeFileSync(path.join(DIR_VIRGEM, 'config.json'), `${JSON.stringify({
     vaultPath: '', runtimePath: DIR_VIRGEM, piPath: '', claudePath: '', xournalPath: '', opencodePath: '',
-    courses: [{id: 'curso-b7', name: MARCADOR_B7, path: path.join(DIR_VIRGEM, 'curso-b7'), color: '#graphite'}],
+    courses: [{id: CURSO_ID_B7, name: MARCADOR_B7, path: path.join(DIR_VIRGEM, CURSO_ID_B7), color: '#graphite'}],
     hiddenCourses: [],
   })}\n`);
   writeFileSync(path.join(DIR_VIRGEM, 'estado.json'), `${JSON.stringify({
@@ -238,10 +240,13 @@ if (cenario === 'virgem') {
   try {
     // Paleta ⌘K → 'Estatísticas' (study.stats) → Enter abre o painel flutuante.
     // Mesmo fluxo da fiel até o painel: Caderno → Plano (fundo) → paleta ⌘K.
-    await gestos(filho.pid, 'click', '0.243', '0.075', 'wait', '2500', 'click', '0.560', '0.075', 'wait', '2500');
+    /* Espera prévia ao ⌘K: o batimento de estudo (15 s) precisa ter
+       ligado o cronômetro antes de o painel abrir e ler o resumo —
+       na fiel a sonda de janela dá esse tempo (F3); aqui o wait. */
+    await gestos(filho.pid, 'click', '0.243', '0.075', 'wait', '2500', 'click', '0.560', '0.075', 'wait', '21000');
     // 'Estat' sem acento: o typekey perde o 'í' e a paleta não casa
     // 'Estatsticas' (medido na F3); o prefixo acha o comando study.stats.
-    await gestos(filho.pid, 'cmd', '40', 'wait', '1500', 'typekey', 'Estat', 'wait', '1200', 'key', 'return', 'wait', '3000');
+    await gestos(filho.pid, 'cmd', '40', 'wait', '1500', 'typekey', 'Estat', 'wait', '1200', 'key', 'return', 'wait', '3000', 'moveabs', '800', '500', 'wait', '400');
     await fotografar(filho.pid, path.join(SAIDA, `tauri-b7-estatisticas-${tema}.png`));
   } finally { await derrubar(filho); }
 } else {

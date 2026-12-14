@@ -6031,6 +6031,19 @@ if (typeof setInterval !== 'undefined') {
   varreduraTopo.unref?.();
 }
 
+/* Batimento do cronômetro de estudo (host fiel: `createStudyHeartbeat`
+   a cada 15 s com a janela à vista → `services.beat` →
+   `followCourse`/`recordActivity`). Sem ele a sessão nunca ligava
+   sozinha e as Estatísticas ficavam em "Pausado" para sempre. */
+if (typeof setInterval !== 'undefined') {
+  const batimentoEstudo = setInterval(() => {
+    if (typeof document === 'undefined' || document.visibilityState !== 'visible' || document.hidden) return;
+    void obterEstudoB7().metodos.studyStatsEvent({kind: 'activity', visible: true}).catch(() => {});
+  }, 15000);
+  batimentoEstudo.unref?.();
+  registrarReal('studyHeartbeat', 'batimento de estudo a cada 15 s com a janela visível');
+}
+
 /* Caminhos do pdf.js na casca (B.2), em apoio-shim.mjs. */
 instalarReescritaPdfjs(registrarReal);
 
