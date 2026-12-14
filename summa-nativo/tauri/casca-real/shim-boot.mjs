@@ -5882,6 +5882,14 @@ function publicarTituloLateralSoltado() {
   }
 }
 
+/** @param {Document} doc */
+function focarCompositorLateralSoltado(doc) {
+  const painel = doc.querySelector('#sidechat');
+  if (!painel || painel.contains(doc.activeElement)) return;
+  const compositor = /** @type {HTMLTextAreaElement | null} */ (painel.querySelector('textarea#sidechat-prompt'));
+  compositor?.focus({preventScroll: true});
+}
+
 async function soltarLateralPorte() {
   const limites = (estadoEmMemoria.sidechatDetachedBounds && typeof estadoEmMemoria.sidechatDetachedBounds === 'object')
     ? estadoEmMemoria.sidechatDetachedBounds : {};
@@ -5989,6 +5997,7 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
       await esperarSonda(() => document.querySelector('#sidechat-prompt'), 2000);
     }
     pintarSozinho();
+    focarCompositorLateralSoltado(document);
     new MutationObserver(pintarSozinho).observe(document.body, {childList: true, attributes: true, subtree: true});
     const ciclo = setInterval(pintarSozinho, 1000);
     ciclo.unref?.();

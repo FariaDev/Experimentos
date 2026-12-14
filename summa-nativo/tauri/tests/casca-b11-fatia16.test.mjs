@@ -220,6 +220,30 @@ describe('costuras do porte achadas na auditoria', () => {
     assert.match(shimBoot, /invoke\('casca_titulo', \{titulo\}\)/);
   });
 
+  test('a janela lateral foca o compositor após pintar, sem roubar foco do painel', () => {
+    const focar = funcaoDoShim('focarCompositorLateralSoltado', {});
+    const chamadas = [];
+    const botaoDoPainel = {};
+    let compositor = null;
+    const painel = {
+      contains: (el) => el === botaoDoPainel,
+      querySelector: (seletor) => seletor === 'textarea#sidechat-prompt' ? compositor : null,
+    };
+    const doc = {
+      activeElement: {},
+      querySelector: (seletor) => seletor === '#sidechat' ? painel : null,
+    };
+    focar(doc);
+    assert.deepEqual(chamadas, []);
+    compositor = {focus: (opcoes) => chamadas.push(opcoes)};
+    focar(doc);
+    doc.activeElement = botaoDoPainel;
+    focar(doc);
+    assert.deepEqual(chamadas, [{preventScroll: true}]);
+    assert.match(shimBoot, /pintarSozinho\(\);\s+focarCompositorLateralSoltado\(document\);\s+new MutationObserver\(pintarSozinho\)/);
+    assert.ok(cascaHtml.includes('focarCompositorLateralSoltado(document);'));
+  });
+
   test('rótulos da barra própria (minimizar/maximizar/fechar/menu) seguem o idioma', () => {
     const rotulos = funcaoDoShim('rotulosBarraPropria', {});
     const bind = (/** @type {unknown} */ estado, /** @type {string} */ idioma) => {

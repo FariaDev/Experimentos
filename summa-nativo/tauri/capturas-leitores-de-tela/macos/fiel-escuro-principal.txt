@@ -1,0 +1,54 @@
+w1	Summa — Curso sintético B9 window 1 window |
+t1	link Pular para o tutor | You are currently on a link, inside of web content. To click this link, press Control-Option-Space. To exit this web area, press Control-Option-Shift-Up Arrow. |
+t2	Curso sintético B9 menu pop up collapsed button banner | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t3	Nova matéria (abre as Configurações) button Matérias tab group | You are currently on a button. To click this button, press Control-Option-Space. |
+t4	Plano dialog pop up collapsed button banner | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t5	Estudar menu pop up collapsed button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t6	Buscar ações dialog pop up button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t7	Configurações menu pop up collapsed button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t8	Referências de estudo region Enunciado region | You are currently on a region. |
+t9	Nenhum material Documento de Enunciado menu pop up collapsed button Enunciado region | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t10	Mais opções de Enunciado collapsed button | You are currently on a button. To click this button, press Control-Option-Space. |
+t11	Abrir button Leitor de Curso sintético B9 article | You are currently on a button. To click this button, press Control-Option-Space. |
+t12	Pasta button | You are currently on a button. To click this button, press Control-Option-Space. |
+t13	Pedir ao tutor button | You are currently on a button. To click this button, press Control-Option-Space. |
+t14	Mostrar Formulário & apoio button Referências de estudo region | You are currently on a button. To click this button, press Control-Option-Space. |
+t15	vertical splitter Redimensionar o tutor main | You are currently on a vertical splitter. To start interacting with the splitter, press Control-Option-Shift-Down Arrow. |
+t16	Sessão: Sessão de 13/12, 18:59. Abrir a lista de sessões da matéria dialog pop up collapsed button complementary | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t17	Chat lateral toggle button | You are currently on a toggle button. To select or deselect this checkbox, press Control-Option-Space. |
+t18	Nova sessão collapsed button | You are currently on a button. To click this button, press Control-Option-Space. |
+t19	Mais opções do tutor menu pop up collapsed button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t20	horizontal splitter Altura da caixa de mensagem | You are currently on a horizontal splitter. To start interacting with the splitter, press Control-Option-Shift-Down Arrow. |
+t21	Mensagem para o tutor Pergunte… list box pop up text entry area
+ Insertion at beginning of text. Mensagem para o tutor list box pop up group | You are currently on a text area. |
+t22	Anexar menu pop up collapsed button complementary | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t23	Referências selected toggle button | You are currently on a toggle button. To select or deselect this checkbox, press Control-Option-Space. |
+t24	Enviar mensagem button | You are currently on a button. To click this button, press Control-Option-Space. |
+t25	Tutor ligado: automático. Trocar modelo e esforço. dialog pop up collapsed button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t26	Expressão matemática sqrt(16) + sin(pi/2) edit text Calculadora group | You are currently on a text field. To enter text in this field, type. |
+t27	Calcular button | You are currently on a button. To click this button, press Control-Option-Space. |
+t28	Expandir calculadora collapsed button | You are currently on a button. To click this button, press Control-Option-Space. |
+t29	link Pular para o tutor | You are currently on a link, inside of web content. To click this link, press Control-Option-Space. To exit this web area, press Control-Option-Shift-Up Arrow. |
+f1	Pular para o tutor link has keyboard focus |
+t1	Curso sintético B9 menu pop up collapsed button banner | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t2	Nova matéria (abre as Configurações) button Matérias tab group | You are currently on a button. To click this button, press Control-Option-Space. |
+t3	Plano dialog pop up collapsed button banner | You are currently on a button. To display a list of options, press Control-Option-Space. |
+t4	Estudar menu pop up collapsed button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+b1	Plano dialog pop up collapsed button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+b2	Nova matéria (abre as Configurações) button Matérias tab group | You are currently on a button. To click this button, press Control-Option-Space. |
+b3	Curso sintético B9 menu pop up collapsed button banner | You are currently on a button. To display a list of options, press Control-Option-Space. |
+r1	Matérias tab group | You are currently in a tab group. |
+r2	Livre tab, 1 of 4 | You are currently on a tab, 1 of 4. To select this option, press Control-Option-Space. |
+r3	Nova matéria (abre as Configurações) button | You are currently on a button. To click this button, press Control-Option-Space. |
+r4	Abrir o Caderno de revisão tab, 2 of 4 | You are currently on a tab, 2 of 4. To select this option, press Control-Option-Space. |
+r5	GeoGebra tab, 3 of 4 | You are currently on a tab, 3 of 4. To select this option, press Control-Option-Space. |
+r6	Livros tab, 4 of 4 | You are currently on a tab, 4 of 4. To select this option, press Control-Option-Space. |
+r7	end of Matérias tab group | You are currently on a tab group. |
+r8	Plano dialog pop up collapsed button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+r9	Estudar menu pop up collapsed button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+r10	Buscar ações dialog pop up button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+r11	Configurações menu pop up collapsed button | You are currently on a button. To display a list of options, press Control-Option-Space. |
+r12	end of banner | You are currently on a banner, inside of web content.  To exit this web area, press Control-Option-Shift-Up Arrow. |
+r13	main | You are currently on a main, inside of web content. |
+r14	Referências de estudo region | You are currently in a region. |
+r15	Enunciado region | You are currently in a region. |

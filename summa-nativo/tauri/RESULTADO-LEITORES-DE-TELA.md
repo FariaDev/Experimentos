@@ -191,7 +191,27 @@ log, não apenas eventos da árvore AT-SPI.
 
 ## macOS — VoiceOver
 
-Resultado pendente.
+**[~] Paridade parcial.** VoiceOver 10 (993) no macOS 26.6.2
+(25G83), arm64, WKWebView 21624.5.1.11.3. Porte instalado do
+[CI 49198085940](https://github.com/FariaDev/Experimentos/actions/runs/49198085940)
+(`fc31f1b`), comparado à fiel v1.5.3 (Electron 45.6.1) com o mesmo
+curso sintético nos dois temas. Principal, lateral solta e modal
+foram percorridos sem região inteira muda nem rótulo trocado.
+[Ambiente, transcrições e capturas dos dois temas](capturas-leitores-de-tela/macos/README.md).
+
+| Divergência no porte instalado | Diagnóstico e decisão |
+| --- | --- |
+| **Lateral solta:** VO+F4 anunciou “nothing has keyboard focus”; a fiel focou “Mensagem no chat lateral”. | A janela nova já expunha seu conteúdo ao VoiceOver e Tab chegava ao compositor. A 1.5.3 foca explicitamente janela **e** compositor em `detachSidechat()`; o porte abre outra janela Tauri, pinta o painel no shim e não reproduzia a segunda operação. A casca agora foca o compositor após a pintura inicial se o foco ainda não está no painel. Falta verificar a entrega do foco ao VoiceOver no bundle corrigido. |
+| **Principal:** Configurações, seletor de matéria, Plano, Estudar, Sessão e menus do tutor não anunciaram “collapsed”. | Os botões mantêm `aria-haspopup` e `aria-expanded="false"` no HTML compartilhado; no menu de navegação, `nav-menus.mjs` alterna o estado na abertura e no fechamento. O VoiceOver disse “menu pop up button” nos dois motores, mas só disse “collapsed” na fiel. Isso aponta para a exposição ou anúncio de estado em WKWebView versus Chromium, não para um atributo ausente. Não se mediu a árvore AX nativa em ambos os motores para separar os dois elos. Sem alteração de ARIA. |
+| **Volta do ciclo de Tab:** uma parada após Expandir calculadora, uma entre Anexar e Chat lateral novo, e duas entre Salvar e Buscar. | VO+F4 identificou o conteúdo web raiz na principal e, no modal, o conteúdo web e o formulário, nas duas direções. O modal da 1.5.3 e do porte é o mesmo `<dialog>` aberto via `showModal()`; o formulário não tem `tabindex` e nenhum controle atrás do modal recebeu foco. Isso aponta para a navegação de borda do WebKit/VoiceOver, não para um botão oculto identificado. A parada na lateral ocorre na mesma posição do ciclo, mas não foi identificada com VO+F4. Sem interceptar Tab na casca. |
+
+**Reprova no bundle novo:** nos dois temas, soltar a lateral pelo
+teclado com VoiceOver e, antes de Tab, usar VO+F4 para confirmar
+“Mensagem no chat lateral”; digitar e apagar texto sintético para
+confirmar o destino. Conferir Tab/Shift+Tab, voltar à Mesa e soltar
+novamente. Para as divergências ainda abertas, conferir a fala de
+fechado/aberto e, nas bordas dos três ciclos, registrar VO+F4,
+`document.activeElement` e o estado/papel AX nativo quando disponível.
 
 ## Windows — NVDA
 
