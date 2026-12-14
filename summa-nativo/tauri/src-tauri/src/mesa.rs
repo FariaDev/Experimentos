@@ -6,6 +6,7 @@
 //! O arquivo da ponte (`{port, token}`) é o mesmo formato do host real.
 
 use std::collections::HashMap;
+use std::ffi::OsStr;
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -84,42 +85,38 @@ impl EstadoMesa {
     }
 }
 
-/// Token da ponte: 16 bytes do `/dev/urandom` em hex (o dono é loopback).
-fn token_da_ponte() -> String {
-    if let Ok(mut arquivo) = std::fs::File::open("/dev/urandom") {
-        let mut bytes = [0u8; 16];
-        if arquivo.read_exact(&mut bytes).is_ok() {
-            return bytes.iter().map(|b| format!("{b:02x}")).collect();
-        }
-    }
-    let agora = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
-    format!("{:032x}", agora ^ ((std::process::id() as u128) << 64))
+/// Token da ponte: 16 bytes aleatórios do sistema em hex.
+fn token_da_ponte() -> Result<String, getrandom::Error> {
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes)?;
+    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 
 /// O `node` do PATH (o comando que sobe o MCP no registro); `None` sem Node.
 fn encontrar_node() -> Option<String> {
-    let caminho = std::env::var("PATH").unwrap_or_default();
-    for dir in caminho.split(':') {
-        if dir.trim().is_empty() {
-            continue;
+    encontrar_node_no_path(&std::env::var_os("PATH")?)
+}
+
+fn encontrar_node_no_path(caminho: &OsStr) -> Option<String> {
+    let executavel = if cfg!(windows) { "node.exe" } else { "node" };
+    std::env::split_paths(caminho).find_map(|dir| {
+        if dir.as_os_str().is_empty() {
+            return None;
         }
-        let candidato = format!("{}/node", dir.trim_end_matches('/'));
+        let candidato = dir.join(executavel);
+        let meta = std::fs::metadata(&candidato).ok()?;
+        if !meta.is_file() {
+            return None;
+        }
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            if let Ok(meta) = std::fs::metadata(&candidato) {
-                if meta.is_file() && meta.permissions().mode() & 0o111 != 0 {
-                    return Some(candidato);
-                }
-                continue;
+            if meta.permissions().mode() & 0o111 == 0 {
+                return None;
             }
         }
-        #[cfg(not(unix))]
-        if std::path::Path::new(&candidato).is_file() {
-            return Some(candidato);
-        }
-    }
-    None
+        candidato.into_os_string().into_string().ok()
+    })
 }
 
 /// Registra o pedido e devolve o receptor da resposta da janela.
@@ -349,7 +346,9 @@ pub fn casca_mesa_registro(
     {
         let mut interno = estado.travar()?;
         if !interno.iniciado {
-            let token = token_da_ponte();
+            let token = token_da_ponte().map_err(|e| {
+                format!("casca_mesa_registro: falha ao gerar token da ponte ({e}); esperado acesso à fonte aleatória do sistema.")
+            })?;
             let ouvinte = TcpListener::bind("127.0.0.1:0").map_err(|e| {
                 format!("casca_mesa_registro: recebido pedido de ponte loopback ({e}); esperado porta livre em 127.0.0.1.")
             })?;
@@ -494,8 +493,32 @@ mod test_mesa {
     }
 
     #[test]
+    fn encontra_node_no_path_com_varias_entradas() {
+        let pasta = tempfile::tempdir().unwrap();
+        let ausente = pasta.path().join("sem executável");
+        let com_node = pasta.path().join("com executável");
+        std::fs::create_dir(&com_node).unwrap();
+        let node = com_node.join(if cfg!(windows) { "node.exe" } else { "node" });
+        std::fs::write(&node, []).unwrap();
+        #[cfg(unix)]
+        let caminho = {
+            use std::os::unix::{ffi::OsStrExt, fs::PermissionsExt};
+            std::fs::set_permissions(&node, std::fs::Permissions::from_mode(0o755)).unwrap();
+            let nao_utf8 = std::path::Path::new(std::ffi::OsStr::from_bytes(b"sem-\xff"));
+            std::env::join_paths([nao_utf8, &ausente, &com_node]).unwrap()
+        };
+        #[cfg(not(unix))]
+        let caminho = std::env::join_paths([&ausente, &com_node]).unwrap();
+
+        assert_eq!(
+            encontrar_node_no_path(&caminho).as_deref(),
+            Some(node.to_str().unwrap())
+        );
+    }
+
+    #[test]
     fn token_tem_32_hex_e_node_existe_nesta_maquina() {
-        let token = token_da_ponte();
+        let token = token_da_ponte().unwrap();
         assert_eq!(token.len(), 32);
         assert!(token.chars().all(|c| c.is_ascii_hexdigit()));
         assert!(encontrar_node().is_some(), "PATH sem node; esperado Node para o MCP");
