@@ -274,9 +274,11 @@ Ordem = ordem sugerida de ataque. "Falta/prova" diz o que fecha o item.
     [RESULTADO-barra-janela.md](../tauri/RESULTADO-barra-janela.md).
 11. **Geometria de janela (B.9)** `[~]` + **B9#2 multimonitor**
     `[~]` + **B9#3 overlay de barra Win/Linux** `[x]`: overlay
-    provado em GUI no item 10; falta prova de restauração com
-    dois monitores para B9#2/geometria.
-    Dono: verificação final (Lucas/máquina com tela).
+    provado em GUI no item 10. No Linux/X11 com duas saídas
+    virtuais, o porte voltou à segunda saída sem restaurar a
+    posição e o tamanho movidos; a 1.5.3 também não passou.
+    Dono: Lucas, decisão de paridade e verificação com monitores
+    físicos. [Prova de campo](../tauri/RESULTADO-SEGUNDO-MONITOR.md).
 12. **`notify` fora do macOS + clique-para-focar (B9#5)** `[~]` e
     item `notify` `[~]`: banner macOS fotografado da cópia com
     identidade nova; a identidade real do bundle teve a

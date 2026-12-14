@@ -4219,3 +4219,16 @@ restauram a paridade; confirmar contra a 1.5.3 no merge e,
 se algum dos três também ocorrer na fiel no mesmo SO, vai
 para "Correções para depois" como DECISÃO PARA O DUET.
 Atualizar itens 12 e 16 do PARIDADE/ESTADO nessa hora.
+
+## Prova de campo do segundo monitor virtual — 14/12/2026
+
+Passo 2 da seção 7, base `e27d049`, Ubuntu 22.04.5 LTS/X11 com
+duas saídas Xvnc a 96 DPI. Nos dois temas, depois de mover para
+(1800,140) a 1120×720 e fechar pelo ×, o porte reabriu no monitor 2
+a 1100×700; a fiel reabriu no monitor 1 a 1100×700. O porte guardou
+os bounds novos no espelho, mas restaurou a partir dos antigos no
+estado. Com os bounds atuais no estado (controle explícito), a
+restauração foi exata, e sem a segunda saída voltou à primária.
+Aceite completo `[~]`, dono Lucas para decidir a correção diante
+da falha também observada na fiel. Sem mudança no app.
+[Medidas, log e fotos](../tauri/RESULTADO-SEGUNDO-MONITOR.md).

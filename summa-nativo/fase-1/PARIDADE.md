@@ -137,8 +137,10 @@ resto 58).
   restaura visíveis como estão, senão clamp com offset 20,20 na
   arquitetura de `placeWindow`, e persiste os bounds atuais a cada
   gravação do estado (o `deskPayload` fiel); pares recapturados com
-  1100×700 lógicos dos dois lados (fonte `estado`). Restam a prova
-  com 2 monitores e o GUI Win/Linux, por isso o item segue `[~]`.
+  1100×700 lógicos dos dois lados (fonte `estado`). A prova com
+  duas saídas virtuais no Linux/X11 manteve a janela na saída
+  correta, mas não restaurou os bounds movidos. Segue `[~]`:
+  [medidas e fotos](../tauri/RESULTADO-SEGUNDO-MONITOR.md).
   **Modo mini (B.11 R6, 2026-12-12):** `casca_mini_modo` porta o host
   fiel (360×480 no canto, mínimo 300×360, pino persistido, restauração
   fotografada — `tauri/RESULTADO-B11-R6.md`). Par fiel×porte capturado
@@ -146,7 +148,7 @@ resto 58).
   `tauri/RESULTADO-B11-CAPTURAS-PORTE.md` §3): mini ligada 720×960
   pixel-idêntica ao fiel e desligada restaurada à tela cheia —
   DECISÃO nº 2 da fatia = SIM idêntico. O item segue `[~]` só pelos
-  restos acima (2 monitores, GUI Win/Linux), sem caixa nova.
+  limites da restauração acima, sem caixa nova.
 
 ## Leitor de PDF (B.2 em diante)
 
@@ -1572,13 +1574,14 @@ são trabalho da B.11:
   orquestradora — fatia futura corrige a sonda `prova` e
   recaptura só o porte; detalhe em
   `tauri/RESULTADO-B11-F2-PROVA-TAMANHO.md`.
-- B9#2 multimonitor interno/externo fino — **[~]** (fatia 4):
-  decisão fiel implementada com a sonda `CGDisplayIsBuiltin` no
-  macOS (`interno=None` + fallback fiel fora dele), matriz em
-  teste Rust e sonda lida ao vivo num monitor
-  (`fichas=[(Some(true), true, 48, 29)]`); sem segundo monitor
-  neste Mac — dono: **verificação final (Lucas/máquina)**
-  (DECISÃO B.11 nº 17).
+- B9#2 multimonitor interno/externo fino — **[~]**:
+  a [prova virtual Linux/X11](../tauri/RESULTADO-SEGUNDO-MONITOR.md)
+  confirmou o fallback pelo não-primário e o resgate na primária
+  sem a segunda saída. No fechar/reabrir, não manteve posição nem
+  tamanho; a v1.5.3 também não passou. Dono: **Lucas**, decisão
+  de paridade sobre a retenção dos bounds e prova com monitores
+  físicos. `CGDisplayIsBuiltin` (DECISÃO B.11 nº 17) segue provado
+  apenas em um monitor macOS e pela matriz Rust.
 - B9#3 overlay de barra Win/Linux — **[x]**: sem decorações +
   legenda do shim (DECISÃO B.11 nº 19). Prova em Windows Server 2022
   e Linux KWin/X11: pares 1100×700 nos dois temas, menu, arrasto,
@@ -1586,7 +1589,7 @@ são trabalho da B.11:
   e do popup não é idêntica à da 1.5.3; Wayland não foi provado
   (dono: **Lucas** — Wayland, outros DPIs e 2 monitores).
   [Prova e limites](../tauri/RESULTADO-barra-janela.md).
-  Restauração com dois monitores segue no B9#2, com Lucas.
+  Restauração com dois monitores é tratada no B9#2 acima.
 - B9#5 `notify` fora do macOS e clique-para-focar com banner
   fotografado — **[~]** (fatia 4): banner macOS fotografado nos
   dois temas por sondagem curta
