@@ -283,7 +283,15 @@ o foco do compositor (`blur` + `focus` se ele já estiver ativo)
 sem substituir o foco de outro controle do painel. A chamada
 nativa atesta o pedido, não a mudança de foco na API AX.
 
-**Reprova no bundle novo:** nos dois temas, soltar a lateral pelo
+**Reteste do [CI 49209354728](https://github.com/FariaDev/Experimentos/actions/runs/49209354728)
+(`f063341`).** [Fala, API AX e capturas](capturas-leitores-de-tela/macos/f063341/README.md).
+O título “Chat lateral”, o reacoplamento e a nova soltura
+funcionaram. Apesar da tentativa de foco nativo na webview, o
+foco inicial continuou no `AXWebArea` raiz em 4/4 solturas.
+O foco da lateral no DOM e o primeiro respondente do AppKit
+ainda precisam ser medidos na mesma linha do tempo.
+
+**Próxima prova:** nos dois temas, soltar a lateral pelo
 teclado com VoiceOver e, antes de Tab, usar VO+F4 para confirmar
 “Mensagem no chat lateral”; digitar e apagar texto sintético para
 confirmar o destino. Conferir Tab/Shift+Tab, voltar à Mesa e soltar
@@ -359,9 +367,24 @@ não o compositor. [Logs e capturas](capturas-leitores-de-tela/windows/RESULTADO
 Na [fiel Electron v1.5.3](capturas-leitores-de-tela/windows/RESULTADO-WINDOWS.md#referência-de-foco-automático-electron-fiel-v153),
 com o mesmo Windows e NVDA, a mesma consulta antes de Tab anunciou
 “Mensagem no chat lateral, edit, focused, multi line” em 4/4.
-O novo NSIS precisa repetir essa consulta antes do primeiro Tab,
-depois percorrer as ações e devolver a lateral à Mesa. O anúncio
-em inglês não foi medido.
+O anúncio em inglês não foi medido.
+
+**Reteste no NSIS `f063341`:** título “Chat lateral”, retorno e
+nova soltura funcionaram. A primeira consulta NVDA+Tab, cerca
+de 1,2–1,3 s após iniciar a soltura, nunca confirmou foco no
+compositor (0/4). Na segunda soltura do escuro, uma consulta
+cerca de 17 s depois da primeira encontrou o compositor focado,
+sem Tab simples nem clique nele. O intervalo entre consultas
+não estabelece quando o foco mudou. A divergência inicial
+permanece.
+[Logs e capturas](capturas-leitores-de-tela/windows/RESULTADO-WINDOWS.md#reteste-do-foco-no-porte-nsis-de-f063341).
+
+A espera pela sessão do tutor (até 20 s) acontecia antes do
+pedido de foco, mesmo quando o compositor já existia. A casca
+agora pinta e pede foco assim que o compositor é montado,
+sem esperar a sessão; a espera original segue no restante
+da inicialização. A confirmação pelo VoiceOver e pelo NVDA no
+novo bundle continua pendente.
 
 ## Suíte local — `test:janela`
 
@@ -389,6 +412,10 @@ No checkout `8047e43`, os mesmos gates foram repetidos:
 [relatório do Mac](capturas-leitores-de-tela/macos/8047e43/README.md#suítes-de-teste-no-macos),
 `10/10 casos passaram em 51.1 s` com o fake local e
 `RESULTADO: 3/3 PASS` novamente com chave descartável.
+No checkout `f063341`, a
+[reprova dos gates](capturas-leitores-de-tela/macos/f063341/README.md#suítes-de-teste-no-macos)
+registrou `10/10 casos passaram em 50.7 s` com o fake local e
+`RESULTADO: 3/3 PASS` com uma nova chave descartável de teste.
 
 ## Roteiro: VoiceOver e NVDA
 

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-PBz6a78aXlqeI9pB1Rpkt/t92GCek8IZ+2MwFiV1L+U=' 'wasm-unsafe-eval' 'sha256-PBz6a78aXlqeI9pB1Rpkt/t92GCek8IZ+2MwFiV1L+U=' 'sha256-PBz6a78aXlqeI9pB1Rpkt/t92GCek8IZ+2MwFiV1L+U='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YJ7opEG9AomdJcf12+NBEA9oZhWXVhN6fOhawsxY1tI=' 'wasm-unsafe-eval' 'sha256-YJ7opEG9AomdJcf12+NBEA9oZhWXVhN6fOhawsxY1tI=' 'sha256-YJ7opEG9AomdJcf12+NBEA9oZhWXVhN6fOhawsxY1tI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -26324,6 +26324,19 @@ async function iniciarFocoLateralSoltada(doc, janela) {
   focarCompositorLateralSoltado(doc, janela, renovou === true);
 }
 
+/** @param {Document} doc @param {Window} janela @param {() => void} pintar */
+function focarAoMontarCompositorLateral(doc, janela, pintar) {
+  const focarSeMontado = () => {
+    if (!doc.querySelector('#sidechat textarea#sidechat-prompt')) return;
+    observador.disconnect();
+    pintar();
+    void iniciarFocoLateralSoltada(doc, janela);
+  };
+  const observador = new MutationObserver(focarSeMontado);
+  observador.observe(doc.body, {childList: true, subtree: true});
+  focarSeMontado();
+}
+
 async function soltarLateralPorte() {
   const limites = (estadoEmMemoria.sidechatDetachedBounds && typeof estadoEmMemoria.sidechatDetachedBounds === 'object')
     ? estadoEmMemoria.sidechatDetachedBounds : {};
@@ -26422,6 +26435,7 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
     const estilo = document.createElement('style');
     estilo.textContent = 'html,body{height:100%}body{margin:0}#sidechat{height:100%}';
     document.head.appendChild(estilo);
+    focarAoMontarCompositorLateral(document, window, pintarSozinho);
     /* Abre o painel como a fiel o entrega solto: montado e focável. */
     await esperarSonda(() => document.querySelector('#sidechat-toggle'), 20000);
     await esperarSonda(() => sessaoAtualVar.path !== DESCRITOR_TUTOR, 20000);
@@ -26431,7 +26445,6 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
       await esperarSonda(() => document.querySelector('#sidechat-prompt'), 2000);
     }
     pintarSozinho();
-    void iniciarFocoLateralSoltada(document, window);
     new MutationObserver(pintarSozinho).observe(document.body, {childList: true, attributes: true, subtree: true});
     const ciclo = setInterval(pintarSozinho, 1000);
     ciclo.unref?.();

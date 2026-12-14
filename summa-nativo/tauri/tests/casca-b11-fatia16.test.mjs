@@ -242,8 +242,39 @@ describe('costuras do porte achadas na auditoria', () => {
     doc.activeElement = botaoDoPainel;
     focar(doc, janela);
     assert.deepEqual(chamadas, [{preventScroll: true}]);
-    assert.match(shimBoot, /pintarSozinho\(\);\s+void iniciarFocoLateralSoltada\(document, window\);\s+new MutationObserver\(pintarSozinho\)/);
-    assert.ok(cascaHtml.includes('iniciarFocoLateralSoltada(document, window);'));
+    assert.match(shimBoot, /pintar\(\);\s+void iniciarFocoLateralSoltada\(doc, janela\)/);
+    assert.ok(cascaHtml.includes('focarAoMontarCompositorLateral(document, window, pintarSozinho);'));
+  });
+
+  test('a lateral foca na montagem do compositor, sem esperar a sessão do tutor', () => {
+    const chamadas = [];
+    const body = {};
+    let montou = false;
+    let avisarMontagem;
+    const doc = {body, querySelector: (seletor) => {
+      assert.equal(seletor, '#sidechat textarea#sidechat-prompt');
+      return montou ? {} : null;
+    }};
+    const janela = new EventTarget();
+    const focar = funcaoDoShim('focarAoMontarCompositorLateral', {
+      MutationObserver: class {
+        constructor(avisar) { avisarMontagem = avisar; }
+        observe(alvo, opcoes) {
+          assert.equal(alvo, body);
+          assert.deepEqual(opcoes, {childList: true, subtree: true});
+        }
+        disconnect() { avisarMontagem = undefined; }
+      },
+      iniciarFocoLateralSoltada: (...args) => chamadas.push(args),
+    });
+    const bootLateral = shimBoot.slice(shimBoot.indexOf('if (ehLateralSoltado && typeof document'));
+    assert.match(bootLateral, /focarAoMontarCompositorLateral\(document, window, pintarSozinho\);[\s\S]*?await esperarSonda\(\(\) => sessaoAtualVar.path !== DESCRITOR_TUTOR, 20000\)/);
+    focar(doc, janela, () => chamadas.push('pintou'));
+    assert.deepEqual(chamadas, []);
+    montou = true;
+    avisarMontagem();
+    assert.deepEqual(chamadas, ['pintou', [doc, janela]]);
+    assert.equal(avisarMontagem, undefined);
   });
 
   test('a lateral espera o foco do documento e não refoca a cada reativação', () => {
