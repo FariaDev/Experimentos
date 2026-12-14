@@ -4518,3 +4518,23 @@ folha 2 para a 3 e o §49 da 3 para a 4. Os PNGs das quatro
 folhas da base e do candidato são iguais pixel a pixel; a
 tentativa de CSS não resolve. Segue `[~]` para decisão do Duet,
 sem outro ajuste. [Resultado, evidência e suíte Linux](../tauri/RESULTADO-ITEM6-PDF-LINUX-QUEBRAS.md).
+
+## Reprova do item 6 no commit `a7f0336` (Linux) — §7.5
+
+- Ubuntu 22.04.5 x86-64, WebKitGTK 2.50.4, Xvfb. Porte
+  compilado de `a7f0336` com `npm run tauri build -- --debug --no-bundle`
+  (regra `orphans: 1; widows: 1` presente no HTML empacotado).
+  PDFs gerados em perfis isolados com a semente sintética de
+  60 parágrafos: sonda `d2d3` no Tauri e
+  `scripts/sondar-fiel-material-pdf.cjs` na 1.5.3 (Electron 45.6.1).
+- `pdftotext -layout`: quatro folhas A4 em ambos. O porte
+  fecha em **15/31/48/60** (15, 16, 17, 12 parágrafos);
+  a 1.5.3, em **15/32/49/60** (15, 17, 17, 11).
+  Os 60 marcadores aparecem em ordem, sem repetição. O §32
+  vai da folha 2 para a 3 e o §49 da 3 para a 4.
+- **Alvo não atingido; segue `[~]` para decisão do orquestrador.**
+  Os quatro PNGs do porte são idênticos aos da execução em
+  `b9a0681`, que retirou a regra de CSS.
+  [Contagem](../tauri/capturas-prova-b11d2d3/item6-linux/contagem.log) ·
+  [Comparativo visual dos fins das folhas 2 e 3 (fiel à esquerda, porte à direita)](../tauri/capturas-prova-b11d2d3/item6-linux/comparacao-quebras.png) ·
+  [Capturas das quatro folhas de cada PDF](../tauri/capturas-prova-b11d2d3/item6-linux/).
