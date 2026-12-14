@@ -73,7 +73,8 @@ jobs:
             librsvg2-dev \
             libxdo-dev \
             libssl-dev \
-            patchelf
+            patchelf \
+            poppler-utils
 
       - name: Node
         uses: actions/setup-node@v4
@@ -276,6 +277,46 @@ jobs:
           export XDG_CONFIG_HOME="$TEST_HOME/.config"
           export XDG_DATA_HOME="$TEST_HOME/.local/share"
           cargo test --locked --release --features tauri/custom-protocol
+
+      # Fatia pdf-escala: o PDF DE VERDADE do material (sonda pdfescala
+      # isolada) medido contra a referência 1.5.3 versionada
+      # (scripts/pdf-escala-referencia.json). Reprova quebra diferente,
+      # título sozinho no pé, marcador faltando/duplicado e escala fora
+      # da tolerância — no Linux, reprova o código anterior à correção.
+      - name: Medidor PDF do material (pdf-escala)
+        working-directory: summa-nativo/tauri
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            command -v pdftotext >/dev/null || brew install poppler
+          elif [ "$RUNNER_OS" = "Windows" ]; then
+            command -v pdftotext >/dev/null || choco install poppler -y --no-progress
+            if ! command -v pdftotext >/dev/null; then
+              POP=$(dirname "$(find /c/ProgramData/chocolatey -name pdftotext.exe 2>/dev/null | head -1)")
+              [ -n "$POP" ] && export PATH="$POP:$PATH"
+            fi
+          fi
+          command -v pdftotext || { echo "BLOQUEIO: pdftotext (poppler) indisponivel neste runner"; exit 1; }
+          ALVO="$GITHUB_WORKSPACE/summa-nativo/tauri/src-tauri/target/release"
+          PRE=""
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            BIN="$ALVO/summa-nativo-tauri"
+            command -v xvfb-run >/dev/null && PRE="xvfb-run -a"
+          elif [ "$RUNNER_OS" = "Windows" ]; then
+            BIN="$ALVO/summa-nativo-tauri.exe"
+          else
+            BIN="$ALVO/bundle/macos/Summa Nativo Tauri.app/Contents/MacOS/summa-nativo-tauri"
+          fi
+          test -x "$BIN" || { echo "BLOQUEIO: binario do porte ausente em $BIN"; exit 1; }
+          $PRE node scripts/provar-pdf-escala.mjs --binario "$BIN" --saida "pdf-escala-medicao/${{ matrix.label }}" --ref scripts/pdf-escala-referencia.json --png
+
+      - name: Artefato medicao pdf-escala
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pdf-escala-medicao-${{ matrix.label }}
+          path: summa-nativo/tauri/pdf-escala-medicao/
+          if-no-files-found: warn
 
       - name: Conferir retrato dos dados reais (depois dos testes)
         if: always()

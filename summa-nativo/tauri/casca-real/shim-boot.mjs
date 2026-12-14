@@ -5737,6 +5737,43 @@ async function sondarProvaD2D3() {
   registrarReal('sondaD2D3', 'fim');
 }
 
+/* Fatia pdf-escala: a MESMA matéria dos 60 parágrafos da sonda d2d3
+   (intacta, mesmas quebras em jogo) seguida de calibração de linhas:
+   3 parágrafos por classe alvo (1, 2, 3 e 10 linhas), numerados de
+   101 em diante. O medidor scripts/medir-pdf-material.mjs classifica
+   cada parágrafo pelo número de linhas REAL no PDF. Sem
+   SUMMA_NATIVO_LADO_PROVA=pdfescala nada disto roda. */
+async function sondarProvaPdfEscala() {
+  registrarReal('sondaPdfEscala', 'início');
+  const pronto = await esperarSonda(() => livreSessoes.ativo() !== null, 45000);
+  registrarReal('sondaPdfEscala', `sessão livre ativa: ${pronto ? 'sim' : 'NÃO'}`);
+  if (!pronto) return;
+  const desk = /** @type {any} */ (window).desk;
+  const paragrafo = 'Óptica geométrica estuda a propagação retilínea da luz, a reflexão em espelhos planos e esféricos e a refração em lentes, com diagramas de raios que mostram a formação de imagens reais e virtuais.';
+  /** @type {string[]} */
+  const partes = ['# Aula de prova: óptica geométrica', ''];
+  for (let i = 1; i <= 60; i++) {
+    if (i % 15 === 1) partes.push(`## Parte ${Math.ceil(i / 15)}`, '');
+    partes.push(`${paragrafo} (${i})`, '');
+  }
+  partes.push('## Calibração de linhas', '');
+  const alvos = [[1, 6], [2, 20], [3, 32], [10, 148]];
+  let numero = 100;
+  for (const [, palavras] of alvos) {
+    for (let repeticao = 0; repeticao < 3; repeticao++) {
+      numero++;
+      partes.push(`${Array(palavras).fill('óptica').join(' ')} (${numero})`, '');
+    }
+  }
+  try {
+    const salvo = await desk.freeSaveMaterial({markdown: partes.join('\n'), title: 'Aula de óptica'});
+    registrarReal('sondaPdfEscala', `ok material=${salvo.material?.name} bytes=${salvo.material?.bytes}`);
+  } catch (erro) {
+    registrarReal('sondaPdfEscala', `ERRO ${erro instanceof Error ? erro.message : String(erro)}`);
+  }
+  registrarReal('sondaPdfEscala', 'fim');
+}
+
 /* B.11 export-where: sonda do diálogo de exportar (par fiel×porte da
    DECISÃO nº 1 das capturas-porte). Clica o item real Exportar do menu
    ⋯; com o diálogo nativo de salvar aberto o toast só vem depois do
@@ -6165,6 +6202,7 @@ void (async () => {
     else if (modo === 'attachpar' || modo === 'attachparimg') await sondarProvaAttachPar(modo);
     else if (modo === 'backuppar') await sondarProvaBackupPar();
     else if (modo === 'd2d3') await sondarProvaD2D3();
+    else if (modo === 'pdfescala') await sondarProvaPdfEscala();
     else if (modo === 'estrutura') await sondarProvaEstrutura();
     else if (modo) await sondarProvaLateral(modo);
   } catch { /* sem a costura: nada */ }

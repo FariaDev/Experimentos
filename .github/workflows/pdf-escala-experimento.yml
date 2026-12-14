@@ -1,0 +1,92 @@
+# TEMPORARIO (fatia pdf-escala): compila o porte no Linux e mede o PDF
+# do material com o medidor versionado, para testar hipoteses de escala.
+# Remover no commit final da fatia; a prova permanente fica no passo
+# "Medidor PDF do material" do workflow principal.
+name: pdf-escala-experimento
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["t3/pdf-escala"]
+    paths:
+      - "summa-nativo/tauri/**"
+      - ".github/workflows/pdf-escala-experimento.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  medir-linux:
+    name: medir pdf (linux)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/summa-nativo/tauri/src-tauri/target
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dependencias Linux (WebKitGTK/GTK + poppler + xvfb)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libxdo-dev \
+            libssl-dev \
+            patchelf \
+            poppler-utils \
+            xvfb
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: summa-nativo/tauri/package-lock.json
+
+      - name: Rust (toolchain estavel padrao do runner)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache do target Rust
+        uses: actions/cache@v4
+        with:
+          path: summa-nativo/tauri/src-tauri/target
+          key: ubuntu-22.04-pdf-escala-${{ hashFiles('summa-nativo/tauri/src-tauri/Cargo.lock') }}
+          restore-keys: |
+            ubuntu-22.04-pdf-escala-
+
+      - name: npm ci
+        working-directory: summa-nativo/tauri
+        shell: bash
+        run: |
+          npm ci
+          if [ ! -f node_modules/@tauri-apps/api/core.js ]; then
+            echo "npm ci incompleto: @tauri-apps/api/core.js ausente; reinstala uma vez."
+            rm -rf node_modules
+            npm ci
+          fi
+          test -f node_modules/@tauri-apps/api/core.js
+
+      - name: Build debug sem bundle (binario para medir)
+        working-directory: summa-nativo/tauri
+        run: npx tauri build --debug --no-bundle
+
+      - name: Medir o PDF do material (sonda pdfescala isolada)
+        working-directory: summa-nativo/tauri
+        shell: bash
+        run: |
+          BIN="$GITHUB_WORKSPACE/summa-nativo/tauri/src-tauri/target/debug/summa-nativo-tauri"
+          test -x "$BIN"
+          xvfb-run -a node scripts/provar-pdf-escala.mjs --binario "$BIN" --saida pdf-escala-saida --png
+          echo "--- medicao ---" >> "$GITHUB_STEP_SUMMARY"
+          cat pdf-escala-saida/medicao-porte.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Artefato da medicao (PDF + JSON + PNGs)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pdf-escala-linux-${{ github.run_id }}
+          path: summa-nativo/tauri/pdf-escala-saida/
+          if-no-files-found: warn

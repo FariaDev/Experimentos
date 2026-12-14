@@ -19,6 +19,19 @@ for (let i = 1; i <= 60; i++) {
   if (i % 15 === 1) partes.push(`## Parte ${Math.ceil(i / 15)}`, '');
   partes.push(`${paragrafo} (${i})`, '');
 }
+/* Mesma calibração da sonda pdfescala do porte (shim-boot.mjs):
+   3 parágrafos por classe alvo (1, 2, 3 e 10 linhas), 101 em diante. */
+partes.push('## Calibração de linhas', '');
+{
+  const alvos = [[1, 6], [2, 20], [3, 32], [10, 148]];
+  let numero = 100;
+  for (const [, palavras] of alvos) {
+    for (let repeticao = 0; repeticao < 3; repeticao++) {
+      numero++;
+      partes.push(`${Array(palavras).fill('óptica').join(' ')} (${numero})`, '');
+    }
+  }
+}
 const markdown = partes.join('\n');
 
 app.whenReady().then(async () => {

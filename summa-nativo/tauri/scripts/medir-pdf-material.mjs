@@ -1,0 +1,288 @@
+// @ts-check
+/* Medidor do PDF do material (fatia pdf-escala): lê o PDF DE VERDADE
+   com `pdftotext -bbox-layout` (poppler) e mede, por folha: último
+   parágrafo numerado, título sozinho no pé, posição x de início,
+   largura útil do texto e passo vertical de parágrafos por número
+   de linhas; e no documento: marcadores faltando ou duplicados.
+   Uso: node scripts/medir-pdf-material.mjs <pdf> [--ref <referencia.json>]
+   Sem --ref imprime a medição JSON; com --ref falha (exit 1) com as
+   violações nomeadas. As funções puras são testadas em
+   tests/medir-pdf-material.test.mjs. */
+import {execFileSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+/** @typedef {{texto: string, xMin: number, yMin: number, xMax: number, yMax: number}} PalavraPdf */
+/** @typedef {{pagina: number, largura: number, altura: number, palavras: PalavraPdf[]}} PaginaPdf */
+/** @typedef {{numero: number, pagina: number, linhas: number, topo: number, inicioX: number, fimXSemUltimaLinha: number | null, pitchInterno: number | null}} ParagrafoNumerado */
+
+const MARCADOR = /^\((\d{1,3})\)$/;
+const TITULO_PARTE = /^Parte \d+$/;
+
+/** @param {string} xml @returns {PaginaPdf[]} */
+export function analisarBbox(xml) {
+  const paginas = [];
+  const padraoPagina = /<page width="([\d.]+)" height="([\d.]+)">([\s\S]*?)<\/page>/g;
+  let casamento;
+  while ((casamento = padraoPagina.exec(xml)) !== null) {
+    const palavras = [];
+    const padraoPalavra = /<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)<\/word>/g;
+    let palavra;
+    while ((palavra = padraoPalavra.exec(casamento[3])) !== null) {
+      palavras.push({
+        texto: palavra[5],
+        xMin: Number(palavra[1]), yMin: Number(palavra[2]),
+        xMax: Number(palavra[3]), yMax: Number(palavra[4]),
+      });
+    }
+    paginas.push({
+      pagina: paginas.length + 1,
+      largura: Number(casamento[1]), altura: Number(casamento[2]),
+      palavras,
+    });
+  }
+  return paginas;
+}
+
+/** Agrupa palavras em linhas por proximidade vertical (centro a < metade da altura). @param {PalavraPdf[]} palavras @returns {PalavraPdf[][]} */
+export function agruparLinhas(palavras) {
+  const ordenadas = [...palavras].sort((a, b) => a.yMin - b.yMin || a.xMin - b.xMin);
+  /** @type {PalavraPdf[][]} */
+  const linhas = [];
+  for (const palavra of ordenadas) {
+    const centro = (palavra.yMin + palavra.yMax) / 2;
+    const ultima = linhas[linhas.length - 1];
+    if (ultima) {
+      const topo = Math.min(...ultima.map((p) => p.yMin));
+      const base = Math.max(...ultima.map((p) => p.yMax));
+      if (centro >= topo - 1 && centro <= base + 1) {
+        ultima.push(palavra);
+        ultima.sort((a, b) => a.xMin - b.xMin);
+        continue;
+      }
+    }
+    linhas.push([palavra]);
+  }
+  return linhas;
+}
+
+/** @param {number[]} valores @returns {number | null} */
+export function mediana(valores) {
+  if (!valores.length) return null;
+  const ordenados = [...valores].sort((a, b) => a - b);
+  const meio = Math.floor(ordenados.length / 2);
+  return ordenados.length % 2 ? ordenados[meio] : (ordenados[meio - 1] + ordenados[meio]) / 2;
+}
+
+/** @param {number} valor @returns {number} */
+const arredondar2 = (valor) => Math.round(valor * 100) / 100;
+
+/**
+ * Segmenta cada folha em parágrafos numerados pelo marcador `(n)`:
+ * o segmento vai do fim do marcador anterior até o próximo marcador.
+ * @param {PaginaPdf} pagina @returns {ParagrafoNumerado[]}
+ */
+export function paragrafosDaFolha(pagina) {
+  const linhas = agruparLinhas(pagina.palavras);
+  /** @type {ParagrafoNumerado[]} */
+  const paragrafos = [];
+  /** @type {PalavraPdf[][]} */
+  let linhasDoSegmento = [];
+  for (const linha of linhas) {
+    const achou = linha.map((p) => MARCADOR.exec(p.texto)).find(Boolean);
+    if (achou) {
+      paragrafos.push(montarParagrafo(Number(achou[1]), pagina.pagina, [...linhasDoSegmento, linha]));
+      linhasDoSegmento = [];
+    } else {
+      linhasDoSegmento.push(linha);
+    }
+  }
+  return paragrafos;
+}
+
+const ROTULOS_TITULO = new Set(['Calibração de linhas']);
+
+/** @param {PalavraPdf[]} linha @returns {boolean} */
+function ehLinhaDeTitulo(linha) {
+  const texto = linha.map((p) => p.texto).join(' ');
+  return TITULO_PARTE.test(texto) || ROTULOS_TITULO.has(texto) || texto.startsWith('Aula de prova');
+}
+
+/** @param {number} numero @param {number} pagina @param {PalavraPdf[][]} linhas @returns {ParagrafoNumerado} */
+function montarParagrafo(numeroOriginal, pagina, linhasOriginal) {
+  const numero = numeroOriginal;
+  const linhas = linhasOriginal.filter((linha) => !ehLinhaDeTitulo(linha));
+  const topos = linhas.map((linha) => Math.min(...linha.map((p) => p.yMin)));
+  const pitch = linhas.length > 1
+    ? (topos[linhas.length - 1] - topos[0]) / (linhas.length - 1)
+    : null;
+  const finsSemUltima = linhas.slice(0, -1).map((linha) => Math.max(...linha.map((p) => p.xMax)));
+  return {
+    numero, pagina, linhas: linhas.length,
+    topo: topos[0] ?? 0,
+    inicioX: linhas[0] ? Math.min(...linhas[0].map((p) => p.xMin)) : 0,
+    fimXSemUltimaLinha: finsSemUltima.length ? Math.max(...finsSemUltima) : null,
+    pitchInterno: pitch,
+  };
+}
+
+/** @param {PaginaPdf[]} paginas @param {number[]} esperados */
+export function analisarMedicao(paginas, esperados) {
+  const todos = paginas.flatMap(paragrafosDaFolha);
+  const contagem = new Map();
+  for (const paragrafo of todos) contagem.set(paragrafo.numero, (contagem.get(paragrafo.numero) || 0) + 1);
+  const faltando = esperados.filter((n) => !contagem.has(n));
+  const duplicados = esperados.filter((n) => (contagem.get(n) || 0) > 1);
+  const ultimoPorFolha = paginas.map((pagina) => {
+    const numeros = todos.filter((p) => p.pagina === pagina.pagina).map((p) => p.numero);
+    return numeros.length ? Math.max(...numeros) : null;
+  });
+  const titulosSozinhos = [];
+  paginas.forEach((pagina, indice) => {
+    const linhas = agruparLinhas(pagina.palavras);
+    const ultima = linhas[linhas.length - 1];
+    if (!ultima) return;
+    const texto = ultima.map((p) => p.texto).join(' ');
+    if (TITULO_PARTE.test(texto) || texto === 'Calibração de linhas') {
+      titulosSozinhos.push({folha: indice + 1, titulo: texto});
+    }
+  });
+  const passosPorLinhas = classificarPassos(todos);
+  const pitchesPorLinhas = classificarPitches(todos);
+  const inicioX = mediana(todos.map((p) => p.inicioX));
+  const fimX = mediana(todos.map((p) => p.fimXSemUltimaLinha).filter((v) => v !== null));
+  return {
+    folhas: paginas.length,
+    paginaLarguraPt: paginas[0]?.largura ?? null,
+    paginaAlturaPt: paginas[0]?.altura ?? null,
+    ultimoPorFolha,
+    titulosSozinhosNoPe: titulosSozinhos,
+    faltando, duplicados,
+    inicioXMedianoPt: inicioX === null ? null : arredondar2(inicioX),
+    fimXMedianoPt: fimX === null ? null : arredondar2(fimX),
+    larguraUtilPt: inicioX === null || fimX === null ? null : arredondar2(fimX - inicioX),
+    passosPorLinhasPt: passosPorLinhas,
+    pitchInternoPorLinhasPt: pitchesPorLinhas,
+  };
+}
+
+/** @param {ParagrafoNumerado[]} todos @returns {Record<string, number | null>} */
+function classificarPassos(todos) {
+  /** @type {Map<number, number[]>} */
+  const grupos = new Map();
+  for (let i = 0; i < todos.length - 1; i++) {
+    const atual = todos[i];
+    const proximo = todos[i + 1];
+    if (atual.pagina !== proximo.pagina) continue;
+    const lista = grupos.get(atual.linhas) || [];
+    lista.push(proximo.topo - atual.topo);
+    grupos.set(atual.linhas, lista);
+  }
+  /** @type {Record<string, number | null>} */
+  const saida = {};
+  for (const [linhas, passos] of grupos) {
+    const valor = mediana(passos);
+    saida[String(linhas)] = valor === null ? null : arredondar2(valor);
+  }
+  return saida;
+}
+
+/** @param {ParagrafoNumerado[]} todos @returns {Record<string, number | null>} */
+function classificarPitches(todos) {
+  /** @type {Map<number, number[]>} */
+  const grupos = new Map();
+  for (const paragrafo of todos) {
+    if (paragrafo.pitchInterno === null) continue;
+    const lista = grupos.get(paragrafo.linhas) || [];
+    lista.push(paragrafo.pitchInterno);
+    grupos.set(paragrafo.linhas, lista);
+  }
+  /** @type {Record<string, number | null>} */
+  const saida = {};
+  for (const [linhas, valores] of grupos) {
+    const valor = mediana(valores);
+    saida[String(linhas)] = valor === null ? null : arredondar2(valor);
+  }
+  return saida;
+}
+
+/**
+ * Confere uma medição contra a referência versionada. Devolve as
+ * violações nomeadas (vazio = dentro da referência).
+ * @param {ReturnType<typeof analisarMedicao>} medicao
+ * @param {{ultimoPorFolha: number[], toleranciaPassoRelativa: number, toleranciaLarguraPt: number, toleranciaInicioXPt: number, passosPorLinhasPt: Record<string, number>, pitchInternoPorLinhasPt: Record<string, number>, larguraUtilPt: number, inicioXMedianoPt: number}} referencia
+ * @returns {string[]}
+ */
+export function conferirContraReferencia(medicao, referencia) {
+  const violacoes = [];
+  const esperado = referencia.ultimoPorFolha;
+  for (let i = 0; i < esperado.length; i++) {
+    if (medicao.ultimoPorFolha[i] !== esperado[i]) {
+      violacoes.push(`quebra folha ${i + 1}: ultimo=${medicao.ultimoPorFolha[i]} esperado=${esperado[i]}`);
+    }
+  }
+  for (const titulo of medicao.titulosSozinhosNoPe) {
+    violacoes.push(`titulo sozinho no pe da folha ${titulo.folha}: ${titulo.titulo}`);
+  }
+  if (medicao.faltando.length) violacoes.push(`marcadores faltando: ${medicao.faltando.join(',')}`);
+  if (medicao.duplicados.length) violacoes.push(`marcadores duplicados: ${medicao.duplicados.join(',')}`);
+  compararTolRelativa(violacoes, 'passo', medicao.passosPorLinhasPt, referencia.passosPorLinhasPt, referencia.toleranciaPassoRelativa);
+  compararTolRelativa(violacoes, 'pitch interno', medicao.pitchInternoPorLinhasPt, referencia.pitchInternoPorLinhasPt, referencia.toleranciaPassoRelativa);
+  compararTolAbsoluta(violacoes, 'largura util', medicao.larguraUtilPt, referencia.larguraUtilPt, referencia.toleranciaLarguraPt);
+  compararTolAbsoluta(violacoes, 'inicio X', medicao.inicioXMedianoPt, referencia.inicioXMedianoPt, referencia.toleranciaInicioXPt);
+  return violacoes;
+}
+
+/** @param {string[]} violacoes @param {string} rotulo @param {Record<string, number | null>} medido @param {Record<string, number>} esperado @param {number} tolerancia */
+function compararTolRelativa(violacoes, rotulo, medido, esperado, tolerancia) {
+  for (const [classe, referencia] of Object.entries(esperado)) {
+    const valor = medido[classe];
+    if (valor === null || valor === undefined) {
+      violacoes.push(`${rotulo} ${classe} linhas: ausente (esperado ~${referencia} pt)`);
+      continue;
+    }
+    const desvio = Math.abs(valor - referencia) / referencia;
+    if (desvio > tolerancia) {
+      violacoes.push(`${rotulo} ${classe} linhas: ${valor} pt vs ~${referencia} pt (desvio ${(desvio * 100).toFixed(2)}% > ${(tolerancia * 100).toFixed(1)}%)`);
+    }
+  }
+}
+
+/** @param {string[]} violacoes @param {string} rotulo @param {number | null} medido @param {number} esperado @param {number} toleranciaPt */
+function compararTolAbsoluta(violacoes, rotulo, medido, esperado, toleranciaPt) {
+  if (medido === null) {
+    violacoes.push(`${rotulo}: ausente (esperado ~${esperado} pt)`);
+    return;
+  }
+  if (Math.abs(medido - esperado) > toleranciaPt) {
+    violacoes.push(`${rotulo}: ${medido} pt vs ~${esperado} pt (desvio > ${toleranciaPt} pt)`);
+  }
+}
+
+/** @param {string} caminhoPdf @returns {string} */
+export function bboxDoPdf(caminhoPdf) {
+  return execFileSync('pdftotext', ['-bbox-layout', '-enc', 'UTF-8', caminhoPdf, '-'], {encoding: 'utf8', maxBuffer: 64 * 1024 * 1024});
+}
+
+const ehPrincipal = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (ehPrincipal) {
+  const [, , pdf, ...resto] = process.argv;
+  if (!pdf) {
+    console.error('medir-pdf-material: recebido nenhum PDF; esperado node scripts/medir-pdf-material.mjs <pdf> [--ref <referencia.json>]');
+    process.exit(2);
+  }
+  const indiceRef = resto.indexOf('--ref');
+  const esperados = Array.from({length: 60}, (_, i) => i + 1)
+    .concat(Array.from({length: 12}, (_, i) => 101 + i));
+  const medicao = analisarMedicao(analisarBbox(bboxDoPdf(pdf)), esperados);
+  console.log(JSON.stringify(medicao, null, 2));
+  if (indiceRef >= 0) {
+    const caminhoRef = resto[indiceRef + 1];
+    const referencia = JSON.parse(readFileSync(caminhoRef, 'utf8'));
+    const violacoes = conferirContraReferencia(medicao, referencia);
+    for (const violacao of violacoes) console.error(`VIOLACAO ${violacao}`);
+    if (violacoes.length) process.exit(1);
+    console.error('MEDICAO OK dentro da referência');
+  }
+}

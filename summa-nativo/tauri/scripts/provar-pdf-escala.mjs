@@ -1,0 +1,159 @@
+// @ts-check
+/* Runner da fatia pdf-escala: launches the porte binary isolated
+   (HOME, TMPDIR, XDG and runtime in a temp dir, synthetic seed of
+   the d2d3 proof) with SUMMA_NATIVO_LADO_PROVA=pdfescala, waits for
+   the probe to finish, copies the generated PDF out and measures
+   it with medir-pdf-material.mjs. Nothing touches real data.
+   Uso: node scripts/provar-pdf-escala.mjs --binario <binário>
+          [--saida <dir>] [--ref <referencia.json>] [--png] */
+import {spawn, execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, copyFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+import {analisarBbox, analisarMedicao, bboxDoPdf, conferirContraReferencia} from './medir-pdf-material.mjs';
+
+const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
+const RAIZ_PORT = path.dirname(RAIZ_SCRIPTS);
+
+/** @param {string[]} argv @returns {{binario: string, saida: string, ref: string | null, png: boolean}} */
+function lerArgumentos(argv) {
+  const pegar = (nome, padrao) => {
+    const indice = argv.indexOf(nome);
+    return indice >= 0 && argv[indice + 1] ? argv[indice + 1] : padrao;
+  };
+  const binario = pegar('--binario', process.env.SUMMA_PDF_ESCALA_BIN || '');
+  if (!binario) {
+    throw new Error('provar-pdf-escala: recebido nenhum --binario; esperado o binário do porte compilado (tauri build --no-bundle) ou SUMMA_PDF_ESCALA_BIN.');
+  }
+  return {
+    binario,
+    saida: pegar('--saida', path.join(tmpdir(), 'summa-pdf-escala-saida')),
+    ref: pegar('--ref', ''),
+    png: argv.includes('--png'),
+  };
+}
+
+/** @param {number} ms @returns {Promise<void>} */
+const esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function semearRuntime(runtime) {
+  const pastaCurso = path.join(runtime, 'curso-b1');
+  const dirMateriais = path.join(runtime, 'free', 's1', 'materials');
+  mkdirSync(path.join(pastaCurso, 'material'), {recursive: true});
+  mkdirSync(dirMateriais, {recursive: true});
+  const bytesBase = Buffer.from('%PDF-1.7 aula-base sintética da prova pdf-escala\n');
+  writeFileSync(path.join(dirMateriais, 'Aula-base.pdf'), bytesBase);
+  const shaAulaBase = createHash('sha256').update(bytesBase).digest('hex');
+  writeFileSync(path.join(runtime, 'config.json'), `${JSON.stringify({
+    vaultPath: '', runtimePath: runtime, piPath: '', claudePath: '', xournalPath: '',
+    opencodePath: '', courses: [{id: 'curso-b1', name: 'Cálculo ILucas', path: pastaCurso, color: '#graphite'}],
+    hiddenCourses: [],
+  })}\n`);
+  const agora = new Date().toISOString();
+  writeFileSync(path.join(runtime, 'estado.json'), `${JSON.stringify({
+    theme: 'light', uiLanguage: 'pt-BR', chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3',
+    bounds: {x: 69, y: 49, width: 1191, height: 763},
+    courseId: 'mesa-free', activeCourseId: 'mesa-free', activeSession: 'tutor/ses_local_s1',
+    courseStates: {'mesa-free': {}}, pdfs: [],
+    free: {
+      activeId: 's1', sessions: {},
+      workspaces: {
+        s1: {
+          version: 2, id: 's1', title: 'Sessão livre', draft: '', nativePath: 'tutor/ses_local_s1',
+          materials: [{
+            id: 'materials/Aula-base.pdf', name: 'Aula-base.pdf',
+            path: path.join(dirMateriais, 'Aula-base.pdf'), kind: 'generated',
+            bytes: bytesBase.length, sha256: shaAulaBase, addedAt: agora,
+          }],
+          promotion: null, rev: 1, createdAt: agora, updatedAt: agora,
+        },
+      },
+    },
+  })}\n`);
+  return dirMateriais;
+}
+
+async function main() {
+  const opcoes = lerArgumentos(process.argv.slice(2));
+  if (!existsSync(opcoes.binario)) {
+    throw new Error(`provar-pdf-escala: binário ${opcoes.binario} não existe; esperado o porte compilado antes.`);
+  }
+  const base = mkdtempSync(path.join(tmpdir(), 'summa-pdf-escala-'));
+  const runtime = path.join(base, 'casca');
+  const homeIso = path.join(base, 'home');
+  const tmpIso = path.join(base, 'tmp');
+  mkdirSync(homeIso, {recursive: true});
+  mkdirSync(tmpIso, {recursive: true});
+  mkdirSync(opcoes.saida, {recursive: true});
+  const dirMateriais = semearRuntime(runtime);
+  const ambiente = {
+    ...process.env,
+    HOME: homeIso, TMPDIR: tmpIso,
+    APPDATA: path.join(homeIso, 'AppData', 'Roaming'),
+    LOCALAPPDATA: path.join(homeIso, 'AppData', 'Local'),
+    USERPROFILE: homeIso,
+    XDG_CONFIG_HOME: path.join(homeIso, '.config'),
+    XDG_DATA_HOME: path.join(homeIso, '.local', 'share'),
+    XDG_RUNTIME_DIR: tmpIso,
+    SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_LIVRE: '1', SUMMA_NATIVO_CASCA_DIR: runtime,
+    SUMMA_NATIVO_TEMA: 'claro', SUMMA_NATIVO_TUTOR_FAKE: '1',
+    SUMMA_NATIVO_LADO_PROVA: 'pdfescala',
+  };
+  console.log(`[pdf-escala] binario=${opcoes.binario} base=${base}`);
+  const filho = spawn(opcoes.binario, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+  const linhasLog = [];
+  filho.stdout.on('data', (pedaco) => linhasLog.push(String(pedaco)));
+  filho.stderr.on('data', (pedaco) => linhasLog.push(String(pedaco)));
+  const lerDeskLog = () => {
+    try { return readFileSync(path.join(runtime, 'desk.log'), 'utf8'); } catch { return ''; }
+  };
+  let codigoSaida = 1;
+  try {
+    const limite = Date.now() + 240000;
+    let fim = false;
+    while (Date.now() < limite) {
+      const texto = `${lerDeskLog()}\n${linhasLog.join('')}`;
+      if (/sondaPdfEscala/.test(texto) && /sondaPdfEscala.*fim/.test(texto)) { fim = true; break; }
+      if (filho.exitCode !== null) break;
+      await esperar(500);
+    }
+    console.log(`[pdf-escala] sonda terminou: ${fim ? 'sim' : 'NÃO (timeout/saída)'}`);
+    await esperar(1500);
+    const pdfGerado = path.join(dirMateriais, 'Aula de óptica.pdf');
+    if (!fim || !existsSync(pdfGerado)) {
+      console.log(`--- cauda do log (${linhasLog.join('').slice(-1500)}) ---`);
+      throw new Error(`provar-pdf-escala: PDF não gerado (fim=${fim}, pdf=${existsSync(pdfGerado)}); base isolada ${base}`);
+    }
+    const destino = path.join(opcoes.saida, 'porte-pdf-escala.pdf');
+    copyFileSync(pdfGerado, destino);
+    const esperados = Array.from({length: 60}, (_, i) => i + 1).concat(Array.from({length: 12}, (_, i) => 101 + i));
+    const medicao = analisarMedicao(analisarBbox(bboxDoPdf(destino)), esperados);
+    writeFileSync(path.join(opcoes.saida, 'medicao-porte.json'), `${JSON.stringify(medicao, null, 2)}\n`);
+    console.log(JSON.stringify(medicao, null, 2));
+    if (opcoes.png) {
+      execFileSync('pdftoppm', ['-png', '-r', '72', destino, path.join(opcoes.saida, 'folha')], {stdio: 'inherit'});
+    }
+    codigoSaida = 0;
+    if (opcoes.ref) {
+      const referencia = JSON.parse(readFileSync(opcoes.ref, 'utf8'));
+      const violacoes = conferirContraReferencia(medicao, referencia);
+      for (const violacao of violacoes) console.error(`VIOLACAO ${violacao}`);
+      if (violacoes.length) codigoSaida = 1;
+      else console.log('[pdf-escala] dentro da referência');
+    }
+  } finally {
+    try { filho.kill('SIGTERM'); } catch { /* já saiu */ }
+    await esperar(600);
+    if (filho.exitCode === null) { try { filho.kill('SIGKILL'); } catch { /* já saiu */ } }
+    rmSync(base, {recursive: true, force: true});
+  }
+  process.exit(codigoSaida);
+}
+
+main().catch((erro) => {
+  console.error(`provar-pdf-escala ERRO ${erro instanceof Error ? erro.message : String(erro)}`);
+  process.exit(2);
+});
