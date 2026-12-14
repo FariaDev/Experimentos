@@ -17,6 +17,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfComOutline} from './gerar-pdf-outline-b11f15.mjs';
+import {criarBaseIsolada, registrarDirCascaDaProva, registrarRaizDaProva} from './isolamento-captura.mjs';
 
 const RAIZ_PORT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CAPTURAS = path.join(RAIZ_PORT, 'capturas-prova-b11editor');
@@ -38,6 +39,12 @@ const RUNTIME = path.join(PROVA, `tauri-${TEMA}`, 'casca');
 /* PDF sintético fora da matéria, devolvido pela costura de diálogo. */
 const PDF_AULA = path.join(RUNTIME, 'avulso/livro-outline.pdf');
 const HOME_PROVA = path.join(PROVA, `home-tauri-${TEMA}`);
+/* Base comum (fix-isolamento): raiz + pasta da casca registradas
+   para o gancho de saída encerrar o serve e apagar o
+   armazenamento webview desta prova. */
+const iso = criarBaseIsolada('provar-tauri-b11editor', PROVA);
+registrarRaizDaProva(iso, PROVA);
+registrarDirCascaDaProva(iso, RUNTIME);
 const DESK_LOG = path.join(RUNTIME, 'desk.log');
 const OBSERVACAO = 'rever o teorema desta pagina';
 const ORIGEM = '(livro-outline.pdf, p. 1)';

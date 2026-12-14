@@ -27,6 +27,7 @@ import {spawn, execFile} from 'node:child_process';
 import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {promisify} from 'node:util';
 import path from 'node:path';
+import {criarBaseIsolada, registrarDirCascaDaProva, registrarRaizDaProva} from './isolamento-captura.mjs';
 import {fileURLToPath} from 'node:url';
 
 const execFileP = promisify(execFile);
@@ -46,6 +47,12 @@ const BUNDLE = path.join(BASE_PROVA, 'bundle-meu.app');
 const APP_NOVO = path.join(BASE, 'SummaTauriB11Porte.app');
 const BIN = path.join(APP_NOVO, 'Contents/MacOS/summa-nativo-tauri');
 const runtime = path.join(BASE, 'casca');
+/* Base comum (fix-isolamento): raiz + pasta da casca registradas
+   para o gancho de saída encerrar o serve e apagar o
+   armazenamento webview desta prova. */
+const iso = criarBaseIsolada('provar-tauri-b11porte', BASE);
+registrarRaizDaProva(iso, BASE);
+registrarDirCascaDaProva(iso, runtime);
 /* `started` e `label` (só a data, formato do host fiel) alinhados à
    sessão fiel: o cabeçalho deriva "Sessão de 12/12, 05:57" nos dois
    lados (session-labels.mjs: sem assunto, usa a data de `started`). */
