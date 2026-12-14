@@ -4036,3 +4036,82 @@ fora da fatia; o CI Windows não roda `cargo test`.
   RESULTADO-A3; Linux provado em D-Bus isolada); item 10
   barra `[x]` com prova Win/Linux (Wayland/DPI e 2 monitores:
   dono Lucas, explicitado no B9#3).
+- MARCO item 16 / §7.1 — instalação real Win/Linux (14/12/2026,
+  **aceite de campo concluído nos SOs abaixo**). O
+  [run original 49178863417](https://github.com/FariaDev/Experimentos/actions/runs/49178863417)
+  (`58addefea01dd8903846f9695f666089874e54d1`) passou no CI nos
+  três SOs, mas o `.deb` e a AppImage feitos em Ubuntu 24.04
+  não abriram no Ubuntu 22.04.5 (glibc 2.35): faltava
+  `GLIBC_2.38` (também reportou a referência fraca `GLIBC_2.39`).
+  Instalar o WebKitGTK 4.1 resolveu a dependência do `.deb`,
+  não a incompatibilidade do executável. O RPM original instalou,
+  abriu e foi removido no Fedora 43 em contêiner. O CI passou a
+  compilar no Ubuntu 22.04, com cache Rust separado por imagem Linux.
+  - **SHA-256 Linux do run original 49178863417:**
+    - `.deb`: `30d8b624239c696fef9cd22759b4d763a179600200b8116f1282865d9c3662f1`
+    - AppImage: `f1c289a722602359f77626cd4c616a74970304f5c268ad8f2e6cb31d15f9554a`
+    - RPM: `afa057cab8127f72118aaca13c61615c2f54e0d08f3122dceab317841751fa13`
+  - **Windows original — Server 2022 21H2, build 20348.5622.**
+    NSIS e MSI instalaram, abriram pelo menu Iniciar, exibiram
+    curso/PDF, trocaram de tema, fecharam e desinstalaram sem
+    deixar atalhos ou entradas inválidos. O teste precisou trocar
+    a sugestão inválida de Notas (`/tmp/Documents/Summa`) e abrir
+    o PDF pelo seletor nativo após a recusa da abertura automática.
+    As duas desinstalações preservaram os dados em
+    `%LOCALAPPDATA%\dev.fariaexperiments.summa-nativo-tauri` e
+    `%APPDATA%\Mesa de Estudos`. SHA-256 NSIS
+    `e06b7998dd5172e0edce907dee42e222eef6340fe3e52310707f9713befe5c9d`;
+    MSI `d758c6d2b295a398684c5913f40e979fcac676a475a5c98b726310b0250e84a7`.
+  - **Correções do app.** A troca de curso agora concede os PDFs
+    da biblioteca antes da leitura inicial (o reset limpava as
+    concessões sem incluir a biblioteca do curso novo; regressão
+    vermelho→verde). A sugestão de Notas usa Documentos nativo
+    via Tauri, preserva o cofre configurado e não depende de
+    `HOME` no Windows; teste Rust cobre o caminho e a criação.
+  - **Head provado em campo:** [run 49181388686](https://github.com/FariaDev/Experimentos/actions/runs/49181388686)
+    (`workflow_dispatch`, `cc400cdd0480fc0e0733c7812dbce1a882b15cee`),
+    CI verde ×3, `ALL PROOFS CHECK` 1× por job. Artefatos
+    `summa-nativo-tauri-linux` e `summa-nativo-tauri-windows`.
+    - **`.deb` — Ubuntu 22.04.5 LTS x86-64, KDE/Plasma X11:**
+      pacote anterior purgado, perfil novo; `dpkg -i` sem erro
+      (WebKitGTK 4.1 e GTK 3 já presentes); abriu pelo menu KDE,
+      criou curso com Notas em `Documents/Summa`, abriu o primeiro
+      PDF automaticamente, trocou para tema escuro, fechou e
+      foi purgado sem binário, lançador ou ícone.
+    - **AppImage — mesmo Ubuntu, outro perfil novo:** executou
+      pelo Dolphin sem alterar o pacote, montou via FUSE, repetiu
+      o smoke de Notas/PDF/tema, fechou e desmontou. Cópia de
+      execução removida, sem lançador. Os dados sintéticos do
+      `.deb` e da AppImage permaneceram nos perfis após a remoção.
+    - **RPM — Fedora 43 x86-64, contêiner novo com X11:**
+      DNF instalou e resolveu dependências, todas as bibliotecas
+      foram encontradas, a tela inicial abriu pelo executável.
+      Remoção sem pacote, binário, lançador ou ícone. Menu do
+      desktop Fedora e persistência de dados de curso no RPM
+      não exercitados nesse teste de instalação/lançamento.
+    - **Windows v2 — Server 2022 21H2, build 20348.5622:**
+      NSIS e MSI passaram com os SHA-256 abaixo conferidos.
+      Ambos instalaram, abriram pelo menu Iniciar, criaram curso
+      sem mudar Notas (`C:\Users\Administrator\Documents\Summa`),
+      abriram o primeiro PDF automaticamente, trocaram para o tema
+      escuro e fecharam. A desinstalação removeu o app e as entradas
+      instaladas; preservou `%LOCALAPPDATA%\dev.fariaexperiments.summa-nativo-tauri`,
+      `%APPDATA%\Mesa de Estudos` e `%USERPROFILE%\Documents\Summa`.
+      Windows 11 estava indisponível; a prova Windows é em Server 2022.
+  - **SHA-256 do run 49181388686** (os dois instaladores Windows
+    mudaram em relação ao run original):
+    - `.deb`: `8bd673c47abdabfcf0cbbc9cc09b0daeb597e40c6ba36587fc3fd68fd94b5e4e`
+    - AppImage: `6eeacb14a460766ac94ace733fb5512703b79618d8e273ec6bb90b20621e336e`
+    - RPM: `8d99d6c8a47ea20ed1794dccea538618df78dd641dbc97ada8fa776384cb7290`
+    - NSIS: `18eebb8eceb85b1ef18d8e32e22ac2d19399fedc535af2bda442edf260ba840d`
+    - MSI: `2301db216923e7f013b6023e6bee32f9a3c09321e57b765106510d3bdfa7e977`
+  - **Evidência do run 49181388686:**
+    [capturas por formato](../tauri/capturas/instalacao-real/49181388686/)
+    — [Notas com caminho padrão](../tauri/capturas/instalacao-real/49181388686/v2-03b-nsis-wizard-ready.png),
+    [menu KDE do .deb](../tauri/capturas/instalacao-real/49181388686/deb-02-menu-entry.png),
+    [PDF na AppImage](../tauri/capturas/instalacao-real/49181388686/appimage-05-course-pdf.png)
+    e [instalação/remoção do RPM](../tauri/capturas/instalacao-real/49181388686/rpm-01-install-03-uninstall-fedora.png).
+  - **Follow-up — OpenCode:** com UI em inglês, o aviso de
+    OpenCode ausente sai em português. `err.opencode.notFound`
+    já tem tradução inglesa; usar o idioma da UI nos handlers
+    do shim que retornam `TEXTO_OPENCODE_AUSENTE`.

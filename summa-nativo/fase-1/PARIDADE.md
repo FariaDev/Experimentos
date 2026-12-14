@@ -913,10 +913,13 @@ resto 58).
   `{rows:[]}` logado (followup R12, DECISÃO D29) — dono: esta fatia do
   atualizador (derivar as rows do `components.cjs` fiel); visível sim
   (ausência das linhas no Sobre).
-- [~] Instaladores Windows/Linux verificados além do CI: verificável
-  daqui é instalar e abrir o `.deb`/AppImage numa VM local gratuita
-  se houver disco, mais o build no CI; sem máquina Win/Linux local,
-  o resto fica com o dono: **Lucas** (revisão do Duet 08:25 UTC).
+- [x] Instaladores Windows/Linux além do CI (item 16 / §7.1):
+  `.deb`/AppImage provados no Ubuntu 22.04.5 e RPM instalado,
+  executado e removido em contêiner Fedora 43 (menu Fedora não
+  testado). NSIS/MSI provados no Windows Server 2022 21H2
+  (build 20348.5622; Windows 11 indisponível) no mesmo run
+  49181388686. Runs, hashes e evidência no ESTADO; aviso do
+  OpenCode em português com UI em inglês segue como follow-up.
 - Nota 2026-12-12 (atualizador-componentes, D29 — `RESULTADO-B11-UPDATER-COMPONENTES.md`;
   caixa segue `[~]`, nenhum flip): o stub provisório do `desk.components`
   saiu com dono e prova — produtor 1:1 do `components.cjs` fiel portado
