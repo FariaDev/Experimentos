@@ -319,6 +319,7 @@ pub struct ConfigCasca {
     pub tutor_fake: bool,
     pub tutor_binario: String,
     pub tutor_real: bool,
+    pub tutor_versao_antiga: Option<String>,
     /// B.4: pacote offline do GeoGebra presente no cache isolado (versão e
     /// hash conferidos); sem ele, o applet é o da web, como na 1.5.3.
     pub ggb_pack: bool,
@@ -358,6 +359,8 @@ fn ler_config_casca() -> ConfigCasca {
     let pack_dir = ggb::diretorio_do_pack();
     let tutor_fake = tutor::tutor_fake_ligado();
     let tutor_binario = tutor::binario_detectado(&dir);
+    let tutor_versao_antiga = (!tutor_fake && !tutor_binario.is_empty())
+        .then(|| opencode_processo::versao_antiga(std::path::Path::new(&tutor_binario))).flatten();
     ConfigCasca {
         dir,
         estado_json,
@@ -366,8 +369,9 @@ fn ler_config_casca() -> ConfigCasca {
         pdf: pdf_da_casca(),
         medir: std::env::var("SUMMA_NATIVO_MEDIR").as_deref() == Ok("1"),
         tutor_fake,
-        tutor_real: !tutor_fake && !tutor_binario.is_empty(),
+        tutor_real: !tutor_fake && !tutor_binario.is_empty() && tutor_versao_antiga.is_none(),
         tutor_binario,
+        tutor_versao_antiga,
         ggb_pack: ggb::pack_instalado(&pack_dir),
         ggb_pack_dir: pack_dir.to_string_lossy().into_owned(),
         ggb_comando: std::env::var("SUMMA_NATIVO_GGB_COMANDO")

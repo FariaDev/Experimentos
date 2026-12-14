@@ -28,7 +28,7 @@
  *   relinkTutor: () => Promise<{relinked: boolean, busy?: boolean}>,
  *   dadosLegados: (estado: Record<string, any>) => Promise<any>,
  *   comMetaTutor: (dados: any) => Promise<any>,
- *   fatosTutor: () => {ligado: boolean, binario: string},
+ *   fatosTutor: () => {ligado: boolean, binario: string, versaoAntiga?: string},
  *   capturarAtiva: () => boolean,
  *   ambitusLigado?: () => boolean,
  *   plataforma?: () => string,

@@ -20,6 +20,7 @@ import {normalizeAttempt, normalizeAttemptStatus, providerView} from './src/open
  *   garantirTutor?: () => Promise<void>,
  *   tutorHttp: (metodo: string, rota: string, corpo?: unknown) => Promise<{status: number, payload: any}>,
  *   tutorBinario: () => string,
+ *   tutorVersaoAntiga?: () => string,
  *   lerEstado: () => Record<string, any>,
  *   aplicarEstado: (patch: Record<string, unknown>) => Promise<void>,
  *   relinkTutor: () => Promise<{relinked: boolean, busy?: boolean}>,
@@ -345,8 +346,10 @@ export function criarMetodosProvedores(deps) {
     },
     /* ---- provedores e login (o `createOpenCodeProvidersHost` fiel) ---- */
     opencodeProviders: async () => {
-      const binario = await binarioAnunciado();
       const platform = typeof deps.plataforma === 'function' ? deps.plataforma() : 'darwin';
+      const version = deps.tutorVersaoAntiga?.();
+      if (version) return {state: 'old', binary: deps.tutorBinario(), version, platform};
+      const binario = await binarioAnunciado();
       if (!binario) {
         registrarReal('opencodeProviders', 'missing: nenhum opencode achado');
         return {state: 'missing', binary: '', platform};
@@ -374,7 +377,7 @@ export function criarMetodosProvedores(deps) {
       const corpo = pedido && typeof pedido === 'object' ? pedido : {};
       const id = String(corpo.integrationID || '');
       registrarReal('opencodeProviderLoginStart', id);
-      if (!tutorLigado()) return {ok: false, outcome: 'missing'};
+      if (!tutorLigado()) return {ok: false, outcome: deps.tutorVersaoAntiga?.() ? 'old' : 'missing'};
       try {
         await deps.garantirTutor?.();
         if (corpo.key !== undefined) {

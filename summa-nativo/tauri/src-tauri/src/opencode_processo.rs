@@ -207,6 +207,33 @@ pub(crate) fn senha_nova() -> Result<String, String> {
     Ok(URL_SAFE_NO_PAD.encode(bytes))
 }
 
+fn versao_na_linha(linha: &str) -> Option<(u32, &str)> {
+    for token in linha.split(|c: char| !c.is_ascii_digit() && c != '.') {
+        let token = token.trim_start_matches('.');
+        let mut partes = token.split('.');
+        let (Some(principal), Some(secundaria), Some(correcao)) = (partes.next(), partes.next(), partes.next()) else { continue };
+        let Ok(major) = principal.parse::<u32>() else { continue };
+        if secundaria.is_empty() || correcao.is_empty() { continue }
+        let tamanho = principal.len() + secundaria.len() + correcao.len() + 2;
+        return Some((major, &token[..tamanho]));
+    }
+    None
+}
+
+pub(crate) fn versao_antiga(binario: &Path) -> Option<String> {
+    let mut comando = Command::new(binario);
+    comando.arg("--version").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    let mut filho = FilhoServe::subir(&mut comando).ok()?;
+    let linhas = drenar_stdout(&mut filho);
+    let limite = Instant::now() + Duration::from_secs(3);
+    while let Ok(linha) = linhas.recv_timeout(limite.checked_duration_since(Instant::now())?) {
+        if let Some((major, versao)) = versao_na_linha(&linha) {
+            return (major < 2).then(|| versao.to_owned());
+        }
+    }
+    None
+}
+
 pub(crate) fn iniciar(dir: &Path, fake: Option<&str>) -> Result<(FilhoServe, String, String), String> {
     let senha = senha_nova()?;
     let mut comando = match fake {
@@ -217,6 +244,9 @@ pub(crate) fn iniciar(dir: &Path, fake: Option<&str>) -> Result<(FilhoServe, Str
         }
         None => {
             let caminho = detectar(dir).ok_or("O OpenCode não está instalado.")?;
+            if let Some(versao) = versao_antiga(&caminho) {
+                return Err(format!("OpenCode {versao} não é compatível. Atualize para a 2: opencode upgrade --major"));
+            }
             let mut comando = Command::new(caminho);
             let workspace = raiz_runtime(dir, &arquivo_config(dir)).join("opencode-workspaces");
             std::fs::create_dir_all(&workspace).map_err(|e| format!("Não foi possível preparar o workspace do OpenCode: {e}"))?;
@@ -244,6 +274,13 @@ pub(crate) fn iniciar(dir: &Path, fake: Option<&str>) -> Result<(FilhoServe, Str
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn exige_api_v2_se_a_versao_for_reconhecida() {
+        assert_eq!(versao_na_linha("opencode v1.19.5-beta"), Some((1, "1.19.5")));
+        assert_eq!(versao_na_linha("2.4.6"), Some((2, "2.4.6")));
+        assert_eq!(versao_na_linha("versão desconhecida"), None);
+    }
 
     #[test]
     fn descoberta_prioriza_env_config_runtime_e_instaladores_do_sistema() {

@@ -427,3 +427,29 @@ test('salvar o OpenCode escolhido no setup habilita o tutor sem reiniciar', asyn
     globalThis.__TAURI_INTERNALS__.invoke = anterior;
   }
 });
+
+test('OpenCode 1.x aparece como antigo no setup e nos provedores, sem iniciar o tutor', async () => {
+  const anterior = globalThis.__TAURI_INTERNALS__.invoke;
+  const binario = '/real/opencode';
+  const inicio = comandosTutor.length;
+  globalThis.__TAURI_INTERNALS__.invoke = async (comando, args) => {
+    if (comando === 'casca_config') return {dir: '/casca', estadoJson: null, pdf: null, medir: false,
+      tutorFake: false, tutorReal: false, tutorBinario: binario, tutorVersaoAntiga: '1.19.5'};
+    if (comando === 'casca_config_ler') return {existe: true, config: {opencodePath: binario, courses: []}};
+    return anterior(comando, args);
+  };
+  try {
+    await import('../casca-real/shim-boot.mjs?opencode-antigo');
+    const app = globalThis.window.desk;
+    const dados = await app.init();
+    assert.equal(dados.detectedOpenCode, '');
+    assert.equal(dados.detectedOpenCodeOldVersion, '1.19.5');
+    const provedores = await app.opencodeProviders();
+    assert.equal(provedores.state, 'old');
+    assert.equal(provedores.version, '1.19.5');
+    assert.equal((await app.prompt({text: 'teste'})).sent, false);
+    assert.ok(!comandosTutor.slice(inicio).some(([c]) => c === 'casca_tutor_subir'));
+  } finally {
+    globalThis.__TAURI_INTERNALS__.invoke = anterior;
+  }
+});

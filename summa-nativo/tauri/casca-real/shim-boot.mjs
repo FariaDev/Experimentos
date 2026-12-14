@@ -171,7 +171,7 @@ function garantirPdfLeitor(caminho) {
 /* Config da casca lida uma vez (B.2/B.3): pasta isolada, estado salvo, PDF
    de partida, o `medir` do contrato e o tutor fake. `init`/`getConfig` e as
    chamadas reais leem deste cache; sem config (teste Node), trate como vazia. */
-/** @type {{dir: string, estadoJson: string | null, platform?: string, pdf: string | null, medir: boolean, tutorFake?: boolean, tutorReal?: boolean, tutorBinario?: string, ggbPack?: boolean, ggbComando?: string | null, capturarDisponivel?: boolean, livre?: boolean} | null} */
+/** @type {{dir: string, estadoJson: string | null, platform?: string, pdf: string | null, medir: boolean, tutorFake?: boolean, tutorReal?: boolean, tutorBinario?: string, tutorVersaoAntiga?: string | null, ggbPack?: boolean, ggbComando?: string | null, capturarDisponivel?: boolean, livre?: boolean} | null} */
 let configCasca = null;
 
 /** Plataforma real do SO no formato Node/Electron (`darwin`, `win32`, `linux`). */
@@ -538,7 +538,7 @@ function sanitizarLeitorRestaurado(estado) {
   estado.pdfRotations = sanitizarRotacoesPdf(estado.pdfRotations);
 }
 
-function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: false, binario: ''}) {
+function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: false, binario: '', versaoAntiga: ''}) {
   const curso = {kind: 'course', id: 'curso-b1', name: 'Estudo (B.1)', path: '', color: '#graphite'};
   const config = {
     vaultPath: '', courses: [curso],
@@ -577,7 +577,7 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
     capabilities: tutor ? capacidadesTutor(true) : null,
     conversationStatus: tutor ? {uncertain: false, invalid: false} : null,
     detectedOpenCode: tutor ? fatosTutor.binario : '',
-    detectedOpenCodeOldVersion: '', visibleEngines: tutor ? ['opencode'] : null,
+    detectedOpenCodeOldVersion: fatosTutor.versaoAntiga, visibleEngines: tutor ? ['opencode'] : null,
     messages: [], cards: [], pending: null, resume: null, bookmarks: [], review: [],
     config, preferred: pdfPartida ? [pdfPartida, null] : [null, null], needsSetup: false,
     // B.11 Ambitus (D27): a captura de janela existe no macOS pelo mundo
@@ -627,9 +627,10 @@ function tutorLigado() {
   return configCasca?.tutorReal === true || configCasca?.tutorFake === true;
 }
 
-/** @returns {{ligado: boolean, binario: string}} fatos do tutor para o init */
+/** @returns {{ligado: boolean, binario: string, versaoAntiga: string}} fatos do tutor para o init */
 function fatosDoTutor() {
-  return {ligado: tutorLigado(), binario: String(configCasca?.tutorBinario || '')};
+  return {ligado: tutorLigado(), binario: String(configCasca?.tutorBinario || ''),
+    versaoAntiga: configCasca?.tutorVersaoAntiga || ''};
 }
 
 /** A sessão corrente do tutor (B.8: a loja `tutor-sessoes.json` manda; o
@@ -1950,6 +1951,7 @@ const metodosProvedoresB6 = criarMetodosProvedores({
     if (configCasca?.tutorReal === true) await garantirTutor();
   },
   tutorBinario: () => String(configCasca?.tutorBinario || ''),
+  tutorVersaoAntiga: () => configCasca?.tutorVersaoAntiga || '',
   plataforma: plataformaAtual,
   lerEstado: () => estadoEmMemoria,
   aplicarEstado: aplicarPatchEstado,
