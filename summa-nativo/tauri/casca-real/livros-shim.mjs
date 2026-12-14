@@ -407,20 +407,25 @@ function criarMetodosLivros(deps) {
     return {livros, pendente: confirmacaoPendente()};
   }
 
-  /* Porta do ramo de versão do `abrir` fiel (leitura-host.cjs:129-132 +
-     `guardarIndice` :76-85): índice de versão antiga é refeito dos bytes,
+  /* Porta de `guardarIndice` (leitura-host.cjs da 1.5.3): grava o índice novo
+     com o ponto lido remapeado para os blocos dele. */
+  async function guardarIndice(livro, base) {
+    const novo = {id: livro.id, ...preparar(base)};
+    const leitura = normalizarLeitura(await lerLeituraDoLivro(livro), livro.total, livro.passos);
+    const {pagina, passo} = ajudantes.remapearPonto(leitura.leuAte, livro.indice.blocos, novo.indice.blocos);
+    const leituraBase = {...leitura, leuAte: {pagina, passo}, revisao: uuid()};
+    novo.base = {...novo.base, leituraBase};
+    novo.indice = {...novo.indice, leituraBase};
+    await gravarJsonLivro(livro.id, 'indice.json', novo.base);
+    return novo;
+  }
+
+  /* Porta do ramo de versão do `abrir` fiel (leitura-host.cjs:129-132): índice de versão antiga é refeito dos bytes,
      o ponto lido é remapeado e o índice novo é gravado antes de abrir. */
   async function regenerarIndiceSeAntigo(id, livro, bytes) {
     if (typeof deps.indexar !== 'function' || !(livro.base.versao < ajudantes.VERSAO_INDICE)) return livro;
     const {indice: gerado} = await deps.indexar(bytes, () => {});
-    const novo = {id, ...preparar(indiceRemontado(livro.base, gerado))};
-    const leituraAntiga = normalizarLeitura(await lerLeituraDoLivro(livro), livro.total, livro.passos);
-    const {pagina, passo} = ajudantes.remapearPonto(leituraAntiga.leuAte, livro.indice.blocos, novo.indice.blocos);
-    const leituraBase = {...leituraAntiga, leuAte: {pagina, passo}, revisao: uuid()};
-    novo.base = {...novo.base, leituraBase};
-    novo.indice = {...novo.indice, leituraBase};
-    await gravarJsonLivro(id, 'indice.json', novo.base);
-    return novo;
+    return guardarIndice(livro, indiceRemontado(livro.base, gerado));
   }
 
   async function livrosAbrir(id) {
@@ -435,16 +440,25 @@ function criarMetodosLivros(deps) {
 
   /* A fiel grava de forma síncrona; aqui ler e gravar têm esperas no meio e
      o leitor não aguarda o salvamento anterior. A fila por livro evita que
-     dois salvamentos partam do mesmo ponto e apaguem o mais avançado. */
+     dois salvamentos partam do mesmo ponto e apaguem o mais avançado; a
+     correção de blocos entra na mesma fila porque remapeia esse ponto. */
   /** @type {Map<string, Promise<unknown>>} */
   const filaDeLeitura = new Map();
+  /** @param {string} id @param {() => Promise<any>} gravacao @returns {Promise<any>} */
+  function enfileirarNoLivro(id, gravacao) {
+    const vez = (filaDeLeitura.get(id) ?? Promise.resolve()).catch(() => {}).then(gravacao);
+    filaDeLeitura.set(id, vez);
+    return vez;
+  }
+
   /** @param {string} id @param {any} leitura @returns {Promise<any>} */
   function livrosSalvarLeitura(id, leitura) {
-    const salvamento = (filaDeLeitura.get(id) ?? Promise.resolve())
-      .catch(() => {})
-      .then(() => salvarLeituraDoLivro(id, leitura));
-    filaDeLeitura.set(id, salvamento);
-    return salvamento;
+    return enfileirarNoLivro(id, () => salvarLeituraDoLivro(id, leitura));
+  }
+
+  /** @param {string} id @param {any} operacoes @returns {Promise<{indice: any, leitura: any}>} */
+  function livrosCorrigirBlocos(id, operacoes) {
+    return enfileirarNoLivro(id, () => corrigirBlocosDoLivro(id, operacoes));
   }
 
   /* Porta de `salvar` (leitura-host.cjs da 1.5.3): o ponto máximo é o maior
@@ -479,18 +493,31 @@ function criarMetodosLivros(deps) {
         : op.tipo === 'separar' && op.alvos.length === 1 && Number.isFinite(op.linha));
   }
 
-  async function livrosCorrigirBlocos(id, operacoes) {
+  /* Porta de `corrigir` (leitura-host.cjs da 1.5.3): uma operação inválida ou
+     sem bloco recusa o pedido inteiro, antes de gravar. */
+  async function corrigirBlocosDoLivro(id, operacoes) {
     const livro = await prepararLivro(id);
-    const ops = Array.isArray(operacoes) ? operacoes.filter((op) => operacaoValida(op, op?.pagina)) : [];
-    if (!ops.length) return {ok: false};
-    const base = {...livro.base, operacoes: [...(livro.base.operacoes || []), ...ops]};
-    const novo = preparar(base);
-    const leituraAntiga = normalizarLeitura(await lerLeituraDoLivro(livro), livro.total, livro.passos);
-    const {pagina, passo} = ajudantes.remapearPonto(leituraAntiga.leuAte, livro.indice.blocos, novo.indice.blocos);
-    const leituraBase = {...leituraAntiga, leuAte: {pagina, passo}, revisao: uuid()};
-    novo.base = {...novo.base, leituraBase};
-    await gravarJsonLivro(id, 'indice.json', novo.base);
-    return {ok: true, blocos: novo.indice.blocos, leituraBase};
+    const pagina = operacoes?.[0]?.pagina;
+    if (!Array.isArray(operacoes) || !Number.isSafeInteger(pagina) || pagina < 1 || pagina > livro.total) {
+      throw new Error('livros: correção inválida');
+    }
+    let blocos = livro.indice.blocos.filter((b) => b.pagina === pagina);
+    const limpas = [];
+    for (const op of operacoes) {
+      if (!operacaoValida(op, pagina)) throw new Error('livros: correção inválida');
+      const limpa = {
+        pagina, tipo: op.tipo, alvos: op.alvos.map(({tipo, caixa}) => ({tipo, caixa})),
+        ...(op.tipo === 'separar' ? {linha: op.linha} : {}),
+      };
+      const ajustados = ajudantes.ajustarBlocos(blocos, limpa);
+      if (ajustados === blocos) throw new Error('livros: bloco não encontrado');
+      limpas.push(limpa);
+      blocos = ajustados;
+    }
+    const novo = await guardarIndice(livro, {
+      ...livro.base, operacoes: [...(livro.base.operacoes || []), ...limpas],
+    });
+    return {indice: novo.indice, leitura: normalizarLeitura(novo.base.leituraBase, novo.total, novo.passos)};
   }
 
   /* ---- marcas do leitor: porta fiel de marcas-host.mts (#346) ----
