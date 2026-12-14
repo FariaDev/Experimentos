@@ -4631,7 +4631,6 @@ Regras que valem (resumo): subagente so com log de progresso e worktree propria 
 
 MARCO suite sobre `0315578` (PRs #26 e #24 do Devin) (14/12 ~18:00): npm 759/759, fidelidade, check, parity, proof (`ALL PROOFS CHECK`), tear 200/200, cargo 296/1 ignored, bundle assinado, `test:janela` 10/10 em 48.8 s com cópia do bundle desta árvore (md5 a73caab431cbd3994c7e1029dd9568e1), `test:atualizador` 3/3 (pacote de 13/12; instável, correção na fatia de isolamento), dados reais 2620 arquivos iguais antes/depois. CI 49382953045 verde nos 3 sistemas no mesmo commit. `df -k /` ao fim: 38.057.280 KiB. PARIDADE 41 [x] / 14 [~] / 0 [ ]. Em andamento: fix-isolamento (único subagente). Pedidos prontos em `/Volumes/Hd 1tb/summa-slices/orq3/pedido-*.md`.
 Altura de linha: `line-height: normal` mede 24/16 no Chromium e 23/15 no WebKit (Matérias, medido). Mesmo padrão em Próximos e na estante; provável nas estatísticas. Abas/Recursos (+7 px por linha no porte), legendas de Leitores e balões do tutor têm outra causa.
-||||||| parent of c1de3b5 (docs: registrar reprova do PDF do Material no Linux)
 
 ## Reprova do item 6 no commit `a7f0336` (Linux) — §7.5
 
