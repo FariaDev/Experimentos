@@ -4574,3 +4574,6 @@ folha 2 para a 3 e o §49 da 3 para a 4. Os PNGs das quatro
 folhas da base e do candidato são iguais pixel a pixel; a
 tentativa de CSS não resolve. Segue `[~]` para decisão do Duet,
 sem outro ajuste. [Resultado, evidência e suíte Linux](../tauri/RESULTADO-ITEM6-PDF-LINUX-QUEBRAS.md).
+
+MARCO varredura estrutural (14/12 ~04:10): comparador DOM no CI + trava de locale pt-BR dos dois lados (exit≠0 se ≠pt) + prova LaunchServices A/B (caso B era bug do porte, corrigido: preferredLanguages + systemLocale) + placeholder padrão 117 medido/corrigido + sonda do lateral com repetição de envio. Par de configurações recapturado travado nos dois temas: textos/cores iguais no diálogo, restam 7 CAIXA de 2px ([~] dono thread). Índice refeito: nenhum "só antialias" sem estrutural; mesa/curso/editor/estatísticas/tutor INVÁLIDOS ou pendentes com listas. Commits 97feb70 + merge a7584dd (remoto PRs #9–#11) + fad602b; suíte npm 715/715, cargo 280/1 ignored, janela 10/10 MD5 igual, atualizador 3/3; CI run 49232751627 ×3 verde no head fad602b, ALL PROOFS CHECK 1×/job. PARIDADE 48 [x] / 7 [~] / 0 [ ].
+Subagentes da varredura (4, Ember, worktrees próprias no HD, base fad602b): G1 mesa/curso/estatísticas, G2 leitor/editor, G3 tutor/chat, G4 sistema/diálogos+cromo nativo. Só capturam/comparam/propõem; merge um por vez pela orquestradora.
