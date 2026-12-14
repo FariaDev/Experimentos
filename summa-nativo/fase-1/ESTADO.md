@@ -4290,3 +4290,18 @@ Atualizar itens 12 e 16 do PARIDADE/ESTADO nessa hora.
   `switchTarget` sai de `nativeSwitch.switchTarget
   ({platform, arch})` com origem gateada por
   `update-origin.cjs`. Mapa suficiente para a fatia B.
+- S1/c3 PROVA POR MUTAÇÃO (13/12 ~23:15): os 2 testes das
+  fixtures `stale:true` (commit `caa6f4f`) são
+  `revisor_p1_restore_config_preserva_executaveis_salvos_e_tira_pi_path`
+  e `revisor_p2_config_externa_so_remapeia_grupos_decididos`,
+  ambos em `src-tauri/src/restauracao.rs`. Mutação temporária
+  em `restauracao.rs:1490` (remover `&& stale` de
+  `remapear_textos`): o teste do c3 FALHOU no assert "grupo
+  não stale NÃO remapeia no auto" (path do c3 virou
+  `.../courses/c3`), exit 101. Restaurado o arquivo
+  (`git checkout`, árvore limpa): mesmo teste verde
+  (1 passed, 276 filtered). O caso "grupo não decidido e
+  não stale não é remapeado" está provado dos dois lados.
+  Item 3 da lista de fechamento: sai da fila como provado,
+  junto do push do merge pendente. df após a prova:
+  24.296.380 KiB (temp de teste interno; segue abaixo do piso).
