@@ -194,6 +194,13 @@ fn caminho_config(dir: &str) -> std::path::PathBuf {
     Path::new(dir).join("config.json")
 }
 
+pub(crate) fn pasta_curso_do_dir(dir: &str, course_id: &str) -> Option<String> {
+    let config = ler_json_objeto(&caminho_config(dir))?;
+    let curso = config.get("courses")?.as_array()?.iter()
+        .find(|curso| curso.get("id").and_then(Value::as_str) == Some(course_id))?;
+    Some(curso.get("path")?.as_str()?.trim().to_string())
+}
+
 /// O `vaultPath` do `config.json` isolado de `dir`, quando é texto não
 /// vazio. Espelha o `live.config.vaultPath` fiel que o host de exportar
 /// lê (`desk/chat-export-host.cjs:69`); a existência em disco é conferida

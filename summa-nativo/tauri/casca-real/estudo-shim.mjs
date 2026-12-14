@@ -1058,15 +1058,15 @@ function criarMetodosEstudo(deps) {
         });
       }
     }
-    /* Notas do Caderno (Markdown isolado). */
-    const notas = await invoke('casca_curso_notas_listar').catch(() => []);
+    const courseId = cursoNotasId();
+    const notas = await courseNotesList(courseId).catch(() => []);
     for (const nota of notas || []) {
-      const lida = await invoke('casca_curso_notas_ler', {rel: nota.rel}).catch(() => null);
+      const lida = await courseNotesRead({courseId, rel: nota.rel}).catch(() => null);
       if (lida?.content) {
         docs.push({
-          prefixo: 'nc', source: 'nota', kind: 'note', courseId: curso.id || '', courseName: curso.name || '',
+          prefixo: 'nc', source: 'nota', kind: 'note', courseId, courseName: curso.name || '',
           title: lida.title, text: lida.content, page: 0, when: Math.floor(lida.mtime || 0), fileName: `${lida.title}.md`,
-          openable: true, ref: {rel: lida.rel},
+          openable: true, ref: {courseId, rel: lida.rel},
         });
       }
     }
@@ -1175,7 +1175,7 @@ function criarMetodosEstudo(deps) {
     if (refsBusca.has(id)) {
       const ref = refsBusca.get(id);
       if (ref.rel) {
-        const lida = await invoke('casca_curso_notas_ler', {rel: ref.rel}).catch(() => null);
+        const lida = await courseNotesRead(ref).catch(() => null);
         if (!lida) return {ok: false, error: MSG.searchNoteMissing};
         return {ok: true, kind: 'curso', rel: lida.rel, title: lida.title, page: 0, name: lida.title};
       }
@@ -1856,44 +1856,31 @@ function criarMetodosEstudo(deps) {
 
   /* ---- notas do curso: porta de course-notes.cjs ---- */
 
-  async function semearNotasCurso() {
-    const lista = await invoke('casca_curso_notas_listar').catch(() => []);
-    if (lista?.length) return lista;
-    /* Caderno virgem é vazio como na fiel (`listCourseNotes` só lista
-       arquivos reais): a semente sintética só sai sob a costura de
-       prova, nunca no runtime comum. */
-    if (!sementeDeProvaAtiva()) return lista;
-    const base = deps.cursoAtual?.() || {};
-    const pasta = base.pastaCurso || '';
-    const tituloPasta = pasta.split('/').filter(Boolean).pop() || 'Curso';
-    const criar = async (titulo, conteudo) => {
-      await invoke('casca_curso_notas_criar', {rel: `Notas/${titulo}.md`, conteudo}).catch(() => null);
-    };
-    await criar('Aula 1 — funções', `# ${tituloPasta}\n\nFunções contínuas, limites e o teorema do valor intermediário.\n\n- Rever o enunciado.\n- Fazer os exercícios 1.2 e 2.1 do livro sintético.\n`);
-    await criar('Aula 2 — derivadas', `# Derivadas\n\nRegra da cadeia e derivada de x^2.\n\nDificuldade: identificar a composta.\n`);
-    return invoke('casca_curso_notas_listar').catch(() => []);
+  const cursoNotasId = () => deps.cursoNotasId?.() ?? deps.cursoAtual?.()?.id;
+
+  function validarCursoNotas(courseId) {
+    if (typeof courseId !== 'string' || !courseId || courseId === ID_LIVRE_ESTUDO || courseId !== cursoNotasId()) {
+      throw new Error('note.error.badPath');
+    }
+    return courseId;
   }
 
-  /** `rel` do pedido do renderer (`{courseId, rel}`); erro nomeado se faltar.
-      @param {unknown} request @returns {string}
-      @example relDoPedido({courseId: 'c1', rel: 'Notas/Aula 1.md'}) // 'Notas/Aula 1.md' */
-  function relDoPedido(request) {
-    const rel = /** @type {{rel?: unknown}|null} */ (request)?.rel;
+  /** @param {unknown} request */
+  function escopoDoPedido(request) {
+    const {courseId, rel} = /** @type {{courseId?: unknown, rel?: unknown}|null} */ (request) || {};
     if (typeof rel !== 'string' || !rel) {
       throw new Error(`course-notes: recebido ${String(JSON.stringify(request)).slice(0, 80)}; esperado {courseId, rel: string}`);
     }
-    return rel;
+    return {courseId: validarCursoNotas(courseId), rel};
   }
 
-  async function courseNotesList() {
-    const lista = await semearNotasCurso();
+  async function courseNotesList(courseId) {
+    const lista = await invoke('casca_curso_notas_listar', {courseId: validarCursoNotas(courseId)});
     return (lista || []).map((n) => ({rel: n.rel, title: n.title, mtime: n.mtime}));
   }
 
-  /* O preload da 1.5.3 repassa o pedido inteiro (`{courseId, rel, ...}`)
-     aos canais `course-notes-*`; o Rust espera só o `rel` em texto. */
   async function courseNotesRead(request) {
-    const nota = await invoke('casca_curso_notas_ler', {rel: relDoPedido(request)});
+    const nota = await invoke('casca_curso_notas_ler', escopoDoPedido(request));
     return {
       title: nota.title, rel: nota.rel, path: nota.path, displayPath: nota.displayPath,
       content: nota.content, mtime: nota.mtime, revision: nota.revision,
@@ -1904,7 +1891,7 @@ function criarMetodosEstudo(deps) {
     const {content, mtime, revision} = request || {};
     try {
       const nota = await invoke('casca_curso_notas_gravar', {
-        rel: relDoPedido(request), conteudo: String(content ?? ''), mtime: mtime ?? null, revisao: revision ?? null,
+        ...escopoDoPedido(request), conteudo: String(content ?? ''), mtime: mtime ?? null, revisao: revision ?? null,
       });
       return {title: nota.title, rel: nota.rel, mtime: nota.mtime, revision: nota.revision};
     } catch (e) {
@@ -1917,7 +1904,7 @@ function criarMetodosEstudo(deps) {
   }
 
   async function courseNotesReveal(request) {
-    await invoke('casca_curso_revelar', {rel: relDoPedido(request)});
+    await invoke('casca_curso_revelar', escopoDoPedido(request));
     return undefined;
   }
 
@@ -1926,7 +1913,7 @@ function criarMetodosEstudo(deps) {
   }
 
   async function courseNotesOpenObsidian(request) {
-    await invoke('casca_curso_abrir_obsidian', {rel: relDoPedido(request)});
+    await invoke('casca_curso_abrir_obsidian', escopoDoPedido(request));
     return undefined;
   }
 

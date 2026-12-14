@@ -7,7 +7,7 @@
    dava "invalid args `rel` for command `casca_curso_notas_ler`: invalid type:
    map, expected a string" e o editor ficava vazio. O fake abaixo confere os
    argumentos pela assinatura lida do próprio `estudo.rs`, com o texto de erro
-   do Tauri, e a semente sintética de prova cria as notas. */
+   do Tauri. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -42,8 +42,9 @@ const notas = new Map();
     @param {string} comando @param {any} args */
 function notaRust(comando, args) {
   for (const nome of ASSINATURAS.get(comando) || []) {
-    if (typeof args[nome] !== 'string') {
-      const tipo = args[nome] && typeof args[nome] === 'object' ? 'map' : typeof args[nome];
+    const chave = nome.replace(/_([a-z])/g, (_, letra) => letra.toUpperCase());
+    if (typeof args[chave] !== 'string') {
+      const tipo = args[chave] && typeof args[chave] === 'object' ? 'map' : typeof args[chave];
       throw new Error(`invalid args \`${nome}\` for command \`${comando}\`: invalid type: ${tipo}, expected a string`);
     }
   }
@@ -100,35 +101,51 @@ test('a assinatura lida do estudo.rs tem `rel: String` nos comandos das notas', 
   }
 });
 
-test('nota da semente sintética abre pelo pedido fiel {courseId, rel} com o texto', async () => {
+test('lista vazia com tutor fake não cria notas no disco e passa o id da matéria', async () => {
   await desk.init();
+  assert.deepEqual(await desk.courseNotesList(COURSE_ID), []);
+  assert.deepEqual(ultimo('casca_curso_notas_listar'), {courseId: COURSE_ID});
+  assert.equal(ultimo('casca_curso_notas_criar'), undefined);
+});
+
+test('nota existente abre pelo pedido fiel {courseId, rel} com o texto', async () => {
+  notas.set('Notas/Aula 1 — funções.md', {conteudo: 'Funções contínuas, limites e o teorema do valor intermediário.', rev: 1});
+  notas.set('Notas/Aula 2 — derivadas.md', {conteudo: 'Regra da cadeia e derivada de x^2.', rev: 1});
   const lista = await desk.courseNotesList(COURSE_ID);
   assert.deepEqual(lista.map((/** @type {any} */ n) => n.rel), ['Notas/Aula 1 — funções.md', 'Notas/Aula 2 — derivadas.md']);
   const nota = await desk.courseNotesRead({courseId: COURSE_ID, rel: lista[0].rel});
   assert.match(nota.content, /Funções contínuas, limites e o teorema do valor intermediário/);
   assert.equal(nota.displayPath, lista[0].rel);
-  assert.deepEqual(ultimo('casca_curso_notas_ler'), {rel: lista[0].rel});
+  assert.deepEqual(ultimo('casca_curso_notas_ler'), {courseId: COURSE_ID, rel: lista[0].rel});
 });
 
 test('Salvar grava pelo pedido fiel e o conflito continua nomeado', async () => {
   const pedido = {courseId: COURSE_ID, rel: 'Notas/Aula 2 — derivadas.md'};
   const lida = await desk.courseNotesRead(pedido);
   const salva = await desk.courseNotesWrite({...pedido, content: `${lida.content}\nRevisar a regra da cadeia.\n`, mtime: lida.mtime, revision: lida.revision});
+  assert.equal(ultimo('casca_curso_notas_gravar').courseId, COURSE_ID);
   assert.equal(salva.rel, pedido.rel);
   assert.match((await desk.courseNotesRead(pedido)).content, /Revisar a regra da cadeia\./);
   await assert.rejects(desk.courseNotesWrite({...pedido, content: 'velha', mtime: lida.mtime, revision: lida.revision}), /note\.error\.changed/);
 });
 
-test('revelar e "Abrir" no Obsidian mandam só o rel em texto ao Rust', async () => {
+test('revelar e "Abrir" no Obsidian mandam o rel em texto e o id ao Rust', async () => {
   const pedido = {courseId: COURSE_ID, rel: 'Notas/Aula 1 — funções.md'};
   await desk.courseNotesReveal(pedido);
-  assert.deepEqual(ultimo('casca_curso_revelar'), {rel: pedido.rel});
+  assert.deepEqual(ultimo('casca_curso_revelar'), pedido);
   await desk.openExternal({kind: 'course-note', ...pedido});
-  assert.deepEqual(ultimo('casca_curso_abrir_obsidian'), {rel: pedido.rel});
+  assert.deepEqual(ultimo('casca_curso_abrir_obsidian'), pedido);
 });
 
 test('pedido sem rel falha com o valor recebido e o formato esperado', async () => {
   await assert.rejects(desk.courseNotesRead({courseId: COURSE_ID}), /esperado \{courseId, rel: string\}/);
+});
+
+test('pedidos de outra matéria ou da Livre não chegam ao disco', async () => {
+  const antes = comandos.length;
+  await assert.rejects(desk.courseNotesList('mesa-free'), /note\.error\.badPath/);
+  await assert.rejects(desk.courseNotesRead({courseId: 'outra', rel: 'Notas/Aula 1 — funções.md'}), /note\.error\.badPath/);
+  assert.ok(comandos.slice(antes).every(([c]) => !c.startsWith('casca_curso_notas_')));
 });
 
 /* Mesma família de incompatibilidade (auditoria TASK-253): o renderer fiel

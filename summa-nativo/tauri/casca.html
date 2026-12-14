@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0CSSme0aTiyb4JJEOTZDKS6xwmIQ6ARS7bPJ9B4uGEg=' 'wasm-unsafe-eval' 'sha256-0CSSme0aTiyb4JJEOTZDKS6xwmIQ6ARS7bPJ9B4uGEg=' 'sha256-0CSSme0aTiyb4JJEOTZDKS6xwmIQ6ARS7bPJ9B4uGEg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-MTGVF/hjMnINOhhdeZCnfQFsCKjk58ZFye2X4Hp+CwQ=' 'wasm-unsafe-eval' 'sha256-MTGVF/hjMnINOhhdeZCnfQFsCKjk58ZFye2X4Hp+CwQ=' 'sha256-MTGVF/hjMnINOhhdeZCnfQFsCKjk58ZFye2X4Hp+CwQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -5435,7 +5435,9 @@ function modificarLojaPresetsConfig(deps, lojaBruta, pedido) {
    `config-shim.mjs`; aqui só o estado da caixa e a fiação. */
 
 /**
- * @typedef {import('./config-shim.mjs').DepsConfig} DepsMetodosConfig
+ * @typedef {import('./config-shim.mjs').DepsConfig & {
+ *   abrirNotaCurso?: (pedido: {courseId: string, rel: string}) => Promise<unknown>
+ * }} DepsMetodosConfig
  */
 const ID_LIVRE_METODOS = 'mesa-free';
 const IDIOMAS_METODOS = ['pt-BR', 'en'];
@@ -5608,6 +5610,14 @@ function criarMetodosConfig(deps) {
   const tituloDoExecutavel = (/** @type {'xournal' | 'opencode'} */ tipo) =>
     TITULOS_EXECUTAVEL_METODOS[idiomaResolvido(deps.lerEstado()).ui][tipo];
 
+  function cursoAtivoConfig() {
+    if (!configGuardada || configSemMaterias()) return null;
+    const {activeCourseId} = deps.lerEstado();
+    if (activeCourseId === ID_LIVRE_METODOS) return null;
+    return configGuardada.courses.find((/** @type {any} */ curso) => curso.id === activeCourseId)
+      || cursosVisiveisConfig(configGuardada)[0] || configGuardada.courses[0] || null;
+  }
+
   /** Monta os dados iniciais da config real (B.6) ou cai no legado injetado. */
   async function construirDadosIniciais() {
     const estadoBase = deps.lerEstado();
@@ -5628,9 +5638,7 @@ function criarMetodosConfig(deps) {
     const estado = {...estadoBase};
     const ativoSalvo = typeof estado.activeCourseId === 'string' ? estado.activeCourseId : '';
     const ehLivre = ativoSalvo === ID_LIVRE_METODOS || configSemMaterias();
-    const cursoAtivo = ehLivre
-      ? null
-      : (cfg.courses.find((/** @type {any} */ curso) => curso.id === ativoSalvo) || visiveis[0] || cfg.courses[0] || null);
+    const cursoAtivo = cursoAtivoConfig();
     /** @type {any[]} */
     let biblioteca = [];
     if (cursoAtivo?.path) {
@@ -5993,7 +6001,8 @@ function criarMetodosConfig(deps) {
         const rel = typeof alvo.rel === 'string' ? alvo.rel : '';
         if (!rel) throw new Error(`course-note: recebido ${String(JSON.stringify(alvo)).slice(0, 80)}; esperado {kind, courseId, rel: string}`);
         deps.registrarReal('openExternal', `course-note ${rel}`);
-        await deps.invoke('casca_curso_abrir_obsidian', {rel});
+        if (!deps.abrirNotaCurso) throw new Error('note.error.badPath');
+        await deps.abrirNotaCurso(alvo);
         return;
       }
       const url = typeof alvo === 'string' ? alvo : String(alvo?.url || '');
@@ -6045,7 +6054,7 @@ function criarMetodosConfig(deps) {
   /* A guardada sync (null antes da carga ou no legado): o espelho do
      `live.config` fiel que o menu nativo lê (`desk-menu.cjs:78`). */
   const configGuardadaAtual = () => configGuardada;
-  return {metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias};
+  return {metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias, cursoAtivoConfig};
 }
 
 /* Provedores e chave do Zen (B.6): o lugar de `desk/opencode-host.cjs`
@@ -9487,15 +9496,15 @@ function criarMetodosEstudo(deps) {
         });
       }
     }
-    /* Notas do Caderno (Markdown isolado). */
-    const notas = await invoke('casca_curso_notas_listar').catch(() => []);
+    const courseId = cursoNotasId();
+    const notas = await courseNotesList(courseId).catch(() => []);
     for (const nota of notas || []) {
-      const lida = await invoke('casca_curso_notas_ler', {rel: nota.rel}).catch(() => null);
+      const lida = await courseNotesRead({courseId, rel: nota.rel}).catch(() => null);
       if (lida?.content) {
         docs.push({
-          prefixo: 'nc', source: 'nota', kind: 'note', courseId: curso.id || '', courseName: curso.name || '',
+          prefixo: 'nc', source: 'nota', kind: 'note', courseId, courseName: curso.name || '',
           title: lida.title, text: lida.content, page: 0, when: Math.floor(lida.mtime || 0), fileName: `${lida.title}.md`,
-          openable: true, ref: {rel: lida.rel},
+          openable: true, ref: {courseId, rel: lida.rel},
         });
       }
     }
@@ -9604,7 +9613,7 @@ function criarMetodosEstudo(deps) {
     if (refsBusca.has(id)) {
       const ref = refsBusca.get(id);
       if (ref.rel) {
-        const lida = await invoke('casca_curso_notas_ler', {rel: ref.rel}).catch(() => null);
+        const lida = await courseNotesRead(ref).catch(() => null);
         if (!lida) return {ok: false, error: MSG.searchNoteMissing};
         return {ok: true, kind: 'curso', rel: lida.rel, title: lida.title, page: 0, name: lida.title};
       }
@@ -10285,44 +10294,31 @@ function criarMetodosEstudo(deps) {
 
   /* ---- notas do curso: porta de course-notes.cjs ---- */
 
-  async function semearNotasCurso() {
-    const lista = await invoke('casca_curso_notas_listar').catch(() => []);
-    if (lista?.length) return lista;
-    /* Caderno virgem é vazio como na fiel (`listCourseNotes` só lista
-       arquivos reais): a semente sintética só sai sob a costura de
-       prova, nunca no runtime comum. */
-    if (!sementeDeProvaAtiva()) return lista;
-    const base = deps.cursoAtual?.() || {};
-    const pasta = base.pastaCurso || '';
-    const tituloPasta = pasta.split('/').filter(Boolean).pop() || 'Curso';
-    const criar = async (titulo, conteudo) => {
-      await invoke('casca_curso_notas_criar', {rel: `Notas/${titulo}.md`, conteudo}).catch(() => null);
-    };
-    await criar('Aula 1 — funções', `# ${tituloPasta}\n\nFunções contínuas, limites e o teorema do valor intermediário.\n\n- Rever o enunciado.\n- Fazer os exercícios 1.2 e 2.1 do livro sintético.\n`);
-    await criar('Aula 2 — derivadas', `# Derivadas\n\nRegra da cadeia e derivada de x^2.\n\nDificuldade: identificar a composta.\n`);
-    return invoke('casca_curso_notas_listar').catch(() => []);
+  const cursoNotasId = () => deps.cursoNotasId?.() ?? deps.cursoAtual?.()?.id;
+
+  function validarCursoNotas(courseId) {
+    if (typeof courseId !== 'string' || !courseId || courseId === ID_LIVRE_ESTUDO || courseId !== cursoNotasId()) {
+      throw new Error('note.error.badPath');
+    }
+    return courseId;
   }
 
-  /** `rel` do pedido do renderer (`{courseId, rel}`); erro nomeado se faltar.
-      @param {unknown} request @returns {string}
-      @example relDoPedido({courseId: 'c1', rel: 'Notas/Aula 1.md'}) // 'Notas/Aula 1.md' */
-  function relDoPedido(request) {
-    const rel = /** @type {{rel?: unknown}|null} */ (request)?.rel;
+  /** @param {unknown} request */
+  function escopoDoPedido(request) {
+    const {courseId, rel} = /** @type {{courseId?: unknown, rel?: unknown}|null} */ (request) || {};
     if (typeof rel !== 'string' || !rel) {
       throw new Error(`course-notes: recebido ${String(JSON.stringify(request)).slice(0, 80)}; esperado {courseId, rel: string}`);
     }
-    return rel;
+    return {courseId: validarCursoNotas(courseId), rel};
   }
 
-  async function courseNotesList() {
-    const lista = await semearNotasCurso();
+  async function courseNotesList(courseId) {
+    const lista = await invoke('casca_curso_notas_listar', {courseId: validarCursoNotas(courseId)});
     return (lista || []).map((n) => ({rel: n.rel, title: n.title, mtime: n.mtime}));
   }
 
-  /* O preload da 1.5.3 repassa o pedido inteiro (`{courseId, rel, ...}`)
-     aos canais `course-notes-*`; o Rust espera só o `rel` em texto. */
   async function courseNotesRead(request) {
-    const nota = await invoke('casca_curso_notas_ler', {rel: relDoPedido(request)});
+    const nota = await invoke('casca_curso_notas_ler', escopoDoPedido(request));
     return {
       title: nota.title, rel: nota.rel, path: nota.path, displayPath: nota.displayPath,
       content: nota.content, mtime: nota.mtime, revision: nota.revision,
@@ -10333,7 +10329,7 @@ function criarMetodosEstudo(deps) {
     const {content, mtime, revision} = request || {};
     try {
       const nota = await invoke('casca_curso_notas_gravar', {
-        rel: relDoPedido(request), conteudo: String(content ?? ''), mtime: mtime ?? null, revisao: revision ?? null,
+        ...escopoDoPedido(request), conteudo: String(content ?? ''), mtime: mtime ?? null, revisao: revision ?? null,
       });
       return {title: nota.title, rel: nota.rel, mtime: nota.mtime, revision: nota.revision};
     } catch (e) {
@@ -10346,7 +10342,7 @@ function criarMetodosEstudo(deps) {
   }
 
   async function courseNotesReveal(request) {
-    await invoke('casca_curso_revelar', {rel: relDoPedido(request)});
+    await invoke('casca_curso_revelar', escopoDoPedido(request));
     return undefined;
   }
 
@@ -10355,7 +10351,7 @@ function criarMetodosEstudo(deps) {
   }
 
   async function courseNotesOpenObsidian(request) {
-    await invoke('casca_curso_abrir_obsidian', {rel: relDoPedido(request)});
+    await invoke('casca_curso_abrir_obsidian', escopoDoPedido(request));
     return undefined;
   }
 
@@ -22213,6 +22209,7 @@ async function trocarCursoLivre(idBruto) {
 }
 
 const metodosConfig = criarMetodosConfig({
+  abrirNotaCurso: (alvo) => obterEstudoB7().metodos.courseNotesOpenObsidian(alvo),
   invoke, registrarReal, registrarChamada,
   dirCasca: () => configCasca?.dir || '',
   lerConfigCasca: () => lerConfigCasca(),
@@ -22398,6 +22395,11 @@ function cursoAtualB7() {
   return {id, name, pastaCurso: ''};
 }
 
+function cursoNotasAtual() {
+  if (estadoEmMemoria.activeCourseId === ID_LIVRE || metodosConfig.configSemMaterias()) return ID_LIVRE;
+  return metodosConfig.cursoAtivoConfig()?.id || cursoAtualB7().id;
+}
+
 /* R1 (revisão geral B.11): o registro do "Encerrar por hoje" — o Rust guarda
    em `resume.json` isolado (`retomada.rs`) com a forma do núcleo e o filtro
    do host fiel; aqui mora a autorização da casca (páginas só da biblioteca
@@ -22469,7 +22471,8 @@ function obterEstudoB7() {
       ? {salvar: 'The session changed; reopen the notes before saving.', desfazer: 'The session changed; reopen the notes before undoing.'}
       : {salvar: 'A sessão mudou; reabra as anotações antes de salvar.', desfazer: 'A sessão mudou; reabra as anotações antes de desfazer.'}),
     cursoAtual: cursoAtualB7,
-    /* Sementes sintéticas (anotação e notas do Caderno) só sob a costura
+    cursoNotasId: cursoNotasAtual,
+    /* Sementes sintéticas de anotação só sob a costura
        de prova — as mesmas variáveis que ligam o harness (tutor fake e
        medir, config do Rust); no boot comum a lista nasce vazia. */
     sementeDeProva: () => configCasca?.tutorFake === true || configCasca?.medir === true,
@@ -23427,10 +23430,12 @@ function obterCartaoB7() {
       if (tituloRuim(limpo)) throw erroTitulo();
       const stem = stemNotaTitulo(limpo, maxTitulo);
       if (!stem || tituloRuim(stem)) throw erroTitulo();
+      const courseId = cursoNotasAtual();
+      const freeSessionId = courseId === ID_LIVRE ? livreSessoes.ativo()?.id : undefined;
       for (let tentativa = 0; tentativa < 500; tentativa += 1) {
         const rel = tentativa === 0 ? `Notas/${stem}.md` : `Notas/${stem}-${tentativa + 1}.md`;
         try {
-          return await invoke('casca_curso_notas_criar', {rel, conteudo: texto});
+          return await invoke('casca_curso_notas_criar', {courseId, freeSessionId, rel, conteudo: texto});
         } catch (erro) {
           const mensagem = String(/** @type {any} */ (erro)?.message || erro);
           if (mensagem.includes('NOTA_EXISTE')) continue;

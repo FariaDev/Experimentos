@@ -1769,6 +1769,7 @@ async function trocarCursoLivre(idBruto) {
 }
 
 const metodosConfig = criarMetodosConfig({
+  abrirNotaCurso: (alvo) => obterEstudoB7().metodos.courseNotesOpenObsidian(alvo),
   invoke, registrarReal, registrarChamada,
   dirCasca: () => configCasca?.dir || '',
   lerConfigCasca: () => lerConfigCasca(),
@@ -1954,6 +1955,11 @@ function cursoAtualB7() {
   return {id, name, pastaCurso: ''};
 }
 
+function cursoNotasAtual() {
+  if (estadoEmMemoria.activeCourseId === ID_LIVRE || metodosConfig.configSemMaterias()) return ID_LIVRE;
+  return metodosConfig.cursoAtivoConfig()?.id || cursoAtualB7().id;
+}
+
 /* R1 (revisão geral B.11): o registro do "Encerrar por hoje" — o Rust guarda
    em `resume.json` isolado (`retomada.rs`) com a forma do núcleo e o filtro
    do host fiel; aqui mora a autorização da casca (páginas só da biblioteca
@@ -2025,7 +2031,8 @@ function obterEstudoB7() {
       ? {salvar: 'The session changed; reopen the notes before saving.', desfazer: 'The session changed; reopen the notes before undoing.'}
       : {salvar: 'A sessão mudou; reabra as anotações antes de salvar.', desfazer: 'A sessão mudou; reabra as anotações antes de desfazer.'}),
     cursoAtual: cursoAtualB7,
-    /* Sementes sintéticas (anotação e notas do Caderno) só sob a costura
+    cursoNotasId: cursoNotasAtual,
+    /* Sementes sintéticas de anotação só sob a costura
        de prova — as mesmas variáveis que ligam o harness (tutor fake e
        medir, config do Rust); no boot comum a lista nasce vazia. */
     sementeDeProva: () => configCasca?.tutorFake === true || configCasca?.medir === true,
@@ -2983,10 +2990,12 @@ function obterCartaoB7() {
       if (tituloRuim(limpo)) throw erroTitulo();
       const stem = stemNotaTitulo(limpo, maxTitulo);
       if (!stem || tituloRuim(stem)) throw erroTitulo();
+      const courseId = cursoNotasAtual();
+      const freeSessionId = courseId === ID_LIVRE ? livreSessoes.ativo()?.id : undefined;
       for (let tentativa = 0; tentativa < 500; tentativa += 1) {
         const rel = tentativa === 0 ? `Notas/${stem}.md` : `Notas/${stem}-${tentativa + 1}.md`;
         try {
-          return await invoke('casca_curso_notas_criar', {rel, conteudo: texto});
+          return await invoke('casca_curso_notas_criar', {courseId, freeSessionId, rel, conteudo: texto});
         } catch (erro) {
           const mensagem = String(/** @type {any} */ (erro)?.message || erro);
           if (mensagem.includes('NOTA_EXISTE')) continue;
