@@ -4367,3 +4367,26 @@ dois monitores não foram ensaiados (dono: Lucas).
 - CloudStorage (só leitura): 16 GB, tudo Google Drive
   (`lucasfaria947@gmail.com`), dentro só `Movies` (16 GB).
   Nada tocado ali.
+## Prova de campo da notificação do bundle instalado no macOS — 14/12/2026
+
+Passo 3 da seção 7, base `f80ee87`, CI run `49195346450` (artefato
+`Summa Nativo Tauri_0.1.0_aarch64.dmg`, SHA-256
+`6ad7bdc6a5e3218e5352f1de9beb0f2439048a228dcf373f5cc871c61ab9b696`),
+macOS 26.6.2 (build `25G83`) arm64. Instalado em
+`/Applications/Summa Nativo Tauri.app` com `CFBundleIdentifier` real
+`dev.fariaexperiments.summa-nativo-tauri` e `codesign --verify --deep --strict`
+verde (`valid on disk`, `satisfies its Designated Requirement`). Permissão
+concedida em Ajustes → Notificações para o bundle instalado (sem cópia
+renomeada) e `SUMMA_NATIVO_NOTIFICAR_FORCAR` ausente.
+
+Nos dois temas (`claro` e `escuro`), com o Finder em primeiro plano, o
+banner nativo ("Summa" / "Resumo da matéria pronto para revisar.")
+apareceu no canto superior direito (`prova entregou=true`,
+`entregue ao centro de notificações`) e o clique real no banner registrou
+`clique na notificação; focando a janela`, trazendo `Summa Nativo Tauri`
+à frente (`Finder` → `Summa Nativo Tauri` em `NSWorkspace.frontmostApplication`).
+No controle em foco, a entrega foi suprimida (`suprimida: janela em foco`,
+`prova entregou=false`, sem banner). Nenhuma mudança de código foi
+necessária. DECISÃO B.11 nº 18 fechada; `notify` / B9#5 segue `[~]`
+apenas pela prova com o instalador Windows (NSIS/MSI) (dono: Lucas).
+[Detalhes, logs e fotos](../tauri/RESULTADO-NOTIFY-MACOS-BUNDLE.md).
