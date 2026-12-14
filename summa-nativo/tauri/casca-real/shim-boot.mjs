@@ -1315,17 +1315,20 @@ function aplicarEstiloPlaceholderArxiv() {
   registrarReal('livrosPlaceholderArxiv', 'override padding/letter-spacing do campo arXiv aplicado');
 }
 
-/** Cor padrão do placeholder (varredura estrutural, 14/12): onde a
- *  fiel não tem regra `::placeholder`, o Chromium pinta rgb(117,117,117)
- *  nos dois temas e o WebKit, rgb(169,169,169) — medido nos despejos
- *  das configurações e do leitor. A regra genérica do shim perde para
- *  as regras fiéis mais específicas (`var(--faint)`), que já batem. */
+/** Cor padrão do placeholder dos campos (varredura estrutural,
+ *  14/12): onde a fiel não tem regra `::placeholder`, o Chromium pinta
+ *  rgb(117,117,117) nos dois temas e o WebKit, rgb(169,169,169) —
+ *  medido nos despejos das configurações e do leitor. Só `input`:
+ *  os `textarea` fiéis (composer, anotações) têm regra própria
+ *  `var(--faint)` de especificidade igual, e a regra genérica do
+ *  shim, por vir depois no `<head>`, vencia e pintava 117 onde a
+ *  fiel pinta 100/168 (medido em G2/G3, 14/12). */
 function aplicarEstiloPlaceholderPadrao() {
   if (typeof document === 'undefined' || !document.head) return;
   if (document.getElementById('shim-placeholder-padrao')) return;
   const estilo = document.createElement('style');
   estilo.id = 'shim-placeholder-padrao';
-  estilo.textContent = 'input::placeholder,textarea::placeholder{color:rgb(117,117,117);opacity:1}';
+  estilo.textContent = 'input::placeholder{color:rgb(117,117,117);opacity:1}';
   document.head.appendChild(estilo);
   registrarReal('placeholderPadrao', 'override da cor padrão do placeholder aplicado');
 }
