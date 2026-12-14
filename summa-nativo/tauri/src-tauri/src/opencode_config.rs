@@ -66,7 +66,13 @@ fn config_pessoal(mut config: Value) -> Value {
 fn jsonc(texto: &str) -> Option<Value> {
     let mut chars = texto.chars().peekable();
     let mut limpo = String::new();
+    let mut virgula = false;
     while let Some(c) = chars.next() {
+        let comentario = c == '/' && matches!(chars.peek(), Some('/' | '*'));
+        if virgula && !c.is_whitespace() && !comentario {
+            if !matches!(c, '}' | ']') { limpo.push(','); }
+            virgula = false;
+        }
         match (c, chars.peek()) {
             ('"', _) => {
                 limpo.push(c);
@@ -84,13 +90,11 @@ fn jsonc(texto: &str) -> Option<Value> {
                 }
                 limpo.push(' ');
             }
-            (',' , _) => {
-                while chars.next_if(|c| c.is_whitespace()).is_some() {}
-                if !matches!(chars.peek(), Some('}' | ']')) { limpo.push(c); }
-            }
+            (',', _) => virgula = true,
             _ => limpo.push(c),
         }
     }
+    if virgula { limpo.push(','); }
     serde_json::from_str(limpo.trim_start_matches('\u{feff}')).ok()
 }
 
@@ -155,6 +159,15 @@ pub(crate) fn configurar(comando: &mut Command, dir: &Path) -> Result<(), String
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn aceita_comentario_entre_virgula_final_e_fechamento() {
+        let config = jsonc(r#"{"provider":{"local":{"whitelist":["modelo", /* final */],}}, // outro
+            "model":"local/modelo", // final
+        }"#).unwrap();
+        assert_eq!(config["provider"]["local"]["whitelist"], json!(["modelo"]));
+        assert_eq!(config["model"], "local/modelo");
+    }
 
     #[test]
     fn config_so_herda_catalogo_conexao_e_modelo_sem_reabrir_ferramentas() {
