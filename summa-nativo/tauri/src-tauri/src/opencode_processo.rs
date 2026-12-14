@@ -1,0 +1,280 @@
+use std::ffi::OsStr;
+use std::io::{BufRead, BufReader};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+use serde_json::Value;
+
+const ARGS: [&str; 5] = ["serve", "--hostname", "127.0.0.1", "--port", "0"];
+const VERSOES: &str = include_str!("../../casca-real/src/tested-versions.json");
+
+fn raiz_runtime(dir: &Path, config: &Value) -> PathBuf {
+    std::env::var_os("LEARNING_DESK_RUNTIME")
+        .filter(|valor| !valor.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| config["runtimePath"].as_str().filter(|p| !p.is_empty()).map(PathBuf::from))
+        .unwrap_or_else(|| dir.join("runtime"))
+}
+
+fn caminho_absoluto(caminho: &OsStr, home: &Path) -> Option<PathBuf> {
+    if caminho.is_empty() {
+        return None;
+    }
+    let caminho = Path::new(caminho);
+    match caminho.strip_prefix("~") {
+        Ok(relativo) => Some(home.join(relativo)),
+        Err(_) => std::path::absolute(caminho).ok(),
+    }
+}
+
+fn candidatos(
+    sobrescrito: &OsStr, configurado: &OsStr, runtime: &Path, home: &Path, windows: bool,
+) -> Vec<PathBuf> {
+    let versoes: Value = serde_json::from_str(VERSOES).expect("versões testadas da Summa");
+    let nome = if windows { "opencode.exe" } else { "opencode" };
+    let mut caminhos: Vec<_> = [sobrescrito, configurado]
+        .into_iter().filter_map(|p| caminho_absoluto(p, home)).collect();
+    caminhos.push(runtime.join("opencode").join(versoes["opencode"].as_str().unwrap()).join("bin").join(nome));
+    if windows {
+        caminhos.extend([home.join("AppData/Local/Programs/opencode/opencode.exe"),
+            home.join(".opencode/bin/opencode.exe")]);
+    }
+    caminhos.extend([home.join(".opencode/bin/opencode"), home.join(".local/bin/opencode")]);
+    if !windows {
+        caminhos.extend([PathBuf::from("/opt/homebrew/bin/opencode"), PathBuf::from("/usr/local/bin/opencode")]);
+    }
+    caminhos
+}
+
+fn arquivo_config(dir: &Path) -> Value {
+    std::fs::read(dir.join("config.json")).ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or(Value::Null)
+}
+
+pub(crate) fn detectar(dir: &Path) -> Option<PathBuf> {
+    let config = arquivo_config(dir);
+    let home = std::env::home_dir().unwrap_or_default();
+    let runtime = raiz_runtime(dir, &config);
+    candidatos(
+        &std::env::var_os("LEARNING_DESK_OPENCODE").unwrap_or_default(),
+        OsStr::new(config["opencodePath"].as_str().unwrap_or_default()),
+        &runtime, &home, cfg!(windows),
+    ).into_iter().find(|p| p.is_file()).or_else(buscar_na_plataforma)
+}
+
+#[cfg(windows)]
+fn buscar_na_plataforma() -> Option<PathBuf> {
+    let pathext = std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into());
+    for pasta in std::env::split_paths(&std::env::var_os("PATH")?) {
+        for ext in pathext.to_ascii_lowercase().split(';') {
+            if matches!(ext, ".exe" | ".cmd" | ".bat" | ".com") {
+                let candidato = pasta.join(format!("opencode{ext}"));
+                if candidato.is_file() {
+                    return std::path::absolute(candidato).ok();
+                }
+            }
+        }
+    }
+    None
+}
+
+#[cfg(unix)]
+fn executavel(p: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+}
+
+#[cfg(unix)]
+fn buscar_na_plataforma() -> Option<PathBuf> {
+    let shell = [
+        std::env::var_os("SHELL").unwrap_or_default(), "/bin/zsh".into(),
+        "/bin/bash".into(), "/bin/sh".into(),
+    ].into_iter().find(|p| executavel(Path::new(p)))?;
+    let mut comando = Command::new(shell);
+    comando.args(["-ilc", "printf '\\n__MESA_OPENCODE__%s__MESA_OPENCODE__\\n' \"$(command -v opencode 2>/dev/null)\""])
+        .stdin(Stdio::null()).stderr(Stdio::null()).stdout(Stdio::piped());
+    let mut shell = FilhoServe::subir(&mut comando).ok()?;
+    let linhas = drenar_stdout(&mut shell);
+    let limite = Instant::now() + Duration::from_secs(3);
+    while let Ok(linha) = linhas.recv_timeout(limite.saturating_duration_since(Instant::now())) {
+        let Some(caminho) = linha.strip_prefix("__MESA_OPENCODE__")
+            .and_then(|p| p.strip_suffix("__MESA_OPENCODE__")) else { continue };
+        let caminho = PathBuf::from(caminho.trim());
+        return (caminho.is_absolute() && executavel(&caminho)).then_some(caminho);
+    }
+    None
+}
+
+pub(crate) struct FilhoServe(Child);
+
+impl FilhoServe {
+    fn subir(comando: &mut Command) -> std::io::Result<Self> {
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            comando.process_group(0);
+        }
+        crate::processo::sem_console(comando).spawn().map(Self)
+    }
+
+    pub(crate) fn vivo(&mut self) -> bool {
+        matches!(self.0.try_wait(), Ok(None))
+    }
+}
+
+#[cfg(unix)]
+fn sinal_grupo(pid: u32, sinal: i32) {
+    extern "C" {
+        fn kill(pid: i32, sig: i32) -> i32;
+    }
+    if let Ok(pid) = i32::try_from(pid) {
+        if pid > 1 {
+            // O grupo foi criado no spawn e o filho ainda não foi recolhido.
+            unsafe { kill(-pid, sinal) };
+        }
+    }
+}
+
+#[cfg(windows)]
+fn encerrar_arvore(pid: u32) {
+    let mut comando = Command::new("taskkill.exe");
+    comando.args(["/PID", &pid.to_string(), "/T", "/F"])
+        .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    if let Ok(mut processo) = crate::processo::sem_console(&mut comando).spawn() {
+        if !esperar_saida(&mut processo, Duration::from_secs(1)) {
+            let _ = processo.kill();
+            let _ = processo.wait();
+        }
+    }
+}
+
+fn esperar_saida(filho: &mut Child, prazo: Duration) -> bool {
+    let limite = Instant::now() + prazo;
+    loop {
+        if matches!(filho.try_wait(), Ok(Some(_))) {
+            return true;
+        }
+        if Instant::now() >= limite {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+impl Drop for FilhoServe {
+    fn drop(&mut self) {
+        if !self.vivo() {
+            return;
+        }
+        #[cfg(unix)]
+        {
+            sinal_grupo(self.0.id(), 15);
+            if esperar_saida(&mut self.0, Duration::from_secs(2)) {
+                return;
+            }
+            sinal_grupo(self.0.id(), 9);
+        }
+        #[cfg(windows)]
+        encerrar_arvore(self.0.id());
+        let _ = self.0.kill();
+        esperar_saida(&mut self.0, Duration::from_millis(500));
+    }
+}
+
+fn drenar_stdout(filho: &mut FilhoServe) -> mpsc::Receiver<String> {
+    let stdout = filho.0.stdout.take().expect("stdout piped");
+    let (tx, rx) = mpsc::sync_channel(16);
+    std::thread::spawn(move || {
+        for linha in BufReader::new(stdout).split(b'\n').map_while(Result::ok) {
+            let _ = tx.try_send(String::from_utf8_lossy(&linha).into_owned());
+        }
+    });
+    rx
+}
+
+fn base_anunciada(linha: &str) -> Option<String> {
+    let (_, base) = linha.split_once("listening on http://127.0.0.1:")?;
+    let porta: u16 = base.split_whitespace().next()?.parse().ok()?;
+    (porta > 0).then(|| format!("http://127.0.0.1:{porta}"))
+}
+
+pub(crate) fn senha_nova() -> Result<String, String> {
+    let mut bytes = [0; 32];
+    getrandom::fill(&mut bytes).map_err(|_| "Não foi possível gerar a senha do servidor OpenCode.")?;
+    Ok(URL_SAFE_NO_PAD.encode(bytes))
+}
+
+pub(crate) fn iniciar(dir: &Path, fake: Option<&str>) -> Result<(FilhoServe, String, String), String> {
+    let senha = senha_nova()?;
+    let mut comando = match fake {
+        Some(script) => {
+            let mut comando = Command::new("node");
+            comando.arg(script);
+            comando
+        }
+        None => {
+            let caminho = detectar(dir).ok_or("O OpenCode não está instalado.")?;
+            let mut comando = Command::new(caminho);
+            let workspace = raiz_runtime(dir, &arquivo_config(dir)).join("opencode-workspaces");
+            std::fs::create_dir_all(&workspace).map_err(|e| format!("Não foi possível preparar o workspace do OpenCode: {e}"))?;
+            comando.current_dir(workspace);
+            super::opencode_config::configurar(&mut comando, dir)?;
+            comando
+        }
+    };
+    comando.args(ARGS).env_remove("OPENCODE_SERVER_PASSWORD").env("OPENCODE_PASSWORD", &senha)
+        .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    let mut filho = FilhoServe::subir(&mut comando)
+        .map_err(|e| format!("Não foi possível iniciar o OpenCode: {e}"))?;
+    let linhas = drenar_stdout(&mut filho);
+    let limite = Instant::now() + Duration::from_secs(30);
+    let base = loop {
+        match linhas.recv_timeout(limite.saturating_duration_since(Instant::now())) {
+            Ok(linha) => if let Some(base) = base_anunciada(&linha) { break base },
+            Err(mpsc::RecvTimeoutError::Disconnected) => return Err("O OpenCode fechou antes de anunciar a porta.".into()),
+            Err(mpsc::RecvTimeoutError::Timeout) => return Err("O OpenCode não anunciou a porta em 30 s.".into()),
+        }
+    };
+    Ok((filho, base, senha))
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn descoberta_prioriza_env_config_runtime_e_instaladores_do_sistema() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().join("pessoa");
+        let runtime = dir.path().join("runtime");
+        let caminhos = candidatos(OsStr::new("~/env"), OsStr::new("~/cfg"), &runtime, &home, true);
+        assert_eq!(&caminhos[..2], &[home.join("env"), home.join("cfg")]);
+        assert!(caminhos[2].starts_with(runtime.join("opencode")));
+        assert!(caminhos[2].ends_with("bin/opencode.exe"));
+        assert_eq!(caminhos[3], home.join("AppData/Local/Programs/opencode/opencode.exe"));
+        let posix = candidatos(OsStr::new(""), OsStr::new(""), &runtime, &home, false);
+        assert!(posix[0].ends_with("bin/opencode"));
+        assert_eq!(&posix[1..3], &[home.join(".opencode/bin/opencode"), home.join(".local/bin/opencode")]);
+    }
+
+    #[test]
+    fn serve_so_aceita_anuncio_do_loopback_e_usa_porta_dinamica() {
+        assert_eq!(ARGS, ["serve", "--hostname", "127.0.0.1", "--port", "0"]);
+        assert_eq!(base_anunciada("server listening on http://127.0.0.1:54123").as_deref(), Some("http://127.0.0.1:54123"));
+        for linha in ["debug http://127.0.0.1:12", "server listening on http://0.0.0.0:12",
+            "server listening on http://127.0.0.1:65536", "server listening on http://127.0.0.1:0"] {
+            assert_eq!(base_anunciada(linha), None);
+        }
+    }
+
+    #[test]
+    fn senha_do_serve_aleatoria_de_32_bytes() {
+        let a = senha_nova().unwrap();
+        let b = senha_nova().unwrap();
+        assert_eq!(URL_SAFE_NO_PAD.decode(&a).unwrap().len(), 32);
+        assert_ne!(a, b);
+    }
+}

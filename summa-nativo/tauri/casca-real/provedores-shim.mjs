@@ -17,6 +17,7 @@ import {normalizeAttempt, normalizeAttemptStatus, providerView} from './src/open
  *   registrarReal: (metodo: string, detalhe?: unknown) => void,
  *   registrarChamada: (metodo: string, detalhe?: unknown) => void,
  *   tutorLigado: () => boolean,
+ *   garantirTutor?: () => Promise<void>,
  *   tutorHttp: (metodo: string, rota: string, corpo?: unknown) => Promise<{status: number, payload: any}>,
  *   tutorBinario: () => string,
  *   lerEstado: () => Record<string, any>,
@@ -359,6 +360,7 @@ export function criarMetodosProvedores(deps) {
       }
       registrarReal('opencodeProviders', 'GET /api/integration do serve');
       try {
+        await deps.garantirTutor?.();
         const resposta = await tutorHttp('GET', '/api/integration');
         if (resposta.status !== 200) {
           return {state: falhaPorStatusProvedores(resposta.status) === 'notFound' ? 'old' : falhaPorStatusProvedores(resposta.status), binary: binario, platform};
@@ -374,6 +376,7 @@ export function criarMetodosProvedores(deps) {
       registrarReal('opencodeProviderLoginStart', id);
       if (!tutorLigado()) return {ok: false, outcome: 'missing'};
       try {
+        await deps.garantirTutor?.();
         if (corpo.key !== undefined) {
           const chave = String(corpo.key || '');
           if (!chave || chave.length > 400) return {ok: false, outcome: 'rejected'};

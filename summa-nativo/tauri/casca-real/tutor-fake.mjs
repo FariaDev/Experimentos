@@ -621,7 +621,8 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
     if (tipo === 'session.compaction.failed') return compactacaoFalhou();
     if (tipo === 'session.execution.succeeded') return liquidar({});
     if (tipo === 'session.execution.interrupted') return liquidar({cancelled: true});
-    if (tipo === 'session.execution.failed' || tipo === 'session.error' || tipo === 'session.step.failed') {
+    if (tipo === 'session.step.failed') return;
+    if (tipo === 'session.execution.failed' || tipo === 'session.error') {
       if (aberto) {
         emitirPi({
           type: 'desk_error',
@@ -806,4 +807,3 @@ export function converterHistoricoTutor(payload) {
   }
   return saida;
 }
-

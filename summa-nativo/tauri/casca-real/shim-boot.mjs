@@ -171,7 +171,7 @@ function garantirPdfLeitor(caminho) {
 /* Config da casca lida uma vez (B.2/B.3): pasta isolada, estado salvo, PDF
    de partida, o `medir` do contrato e o tutor fake. `init`/`getConfig` e as
    chamadas reais leem deste cache; sem config (teste Node), trate como vazia. */
-/** @type {{dir: string, estadoJson: string | null, platform?: string, pdf: string | null, medir: boolean, tutorFake?: boolean, tutorBinario?: string, ggbPack?: boolean, ggbComando?: string | null, capturarDisponivel?: boolean, livre?: boolean} | null} */
+/** @type {{dir: string, estadoJson: string | null, platform?: string, pdf: string | null, medir: boolean, tutorFake?: boolean, tutorReal?: boolean, tutorBinario?: string, ggbPack?: boolean, ggbComando?: string | null, capturarDisponivel?: boolean, livre?: boolean} | null} */
 let configCasca = null;
 
 /** Plataforma real do SO no formato Node/Electron (`darwin`, `win32`, `linux`). */
@@ -620,11 +620,11 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
 /** @type {Record<string, unknown>} */
 let estadoEmMemoria = estadoSintetico();
 
-/* ---- Tutor fake (B.3): fiação desk.* sobre o transporte do Rust ---- */
+/* ---- Tutor: fiação desk.* sobre o transporte do Rust ---- */
 
-/** @returns {boolean} o tutor fake está ligado nesta sessão (config do Rust) */
+/** @returns {boolean} há um tutor disponível nesta sessão (config do Rust) */
 function tutorLigado() {
-  return configCasca?.tutorFake === true;
+  return configCasca?.tutorReal === true || configCasca?.tutorFake === true;
 }
 
 /** @returns {{ligado: boolean, binario: string}} fatos do tutor para o init */
@@ -750,12 +750,32 @@ const relinkTutorPonte = criarReligadorPonteTutor({
   },
 });
 
+let ultimoMsDaMensagem = 0;
+let contadorMensagemNoMs = 0;
+
+/** @param {unknown} id @returns {string} */
+function idMensagemDoServe(id) {
+  if (typeof id === 'string' && /^msg_[a-zA-Z0-9_-]{1,80}$/.test(id)) return id;
+  const ms = Math.max(Date.now(), ultimoMsDaMensagem);
+  contadorMensagemNoMs = ms > ultimoMsDaMensagem ? 1 : Math.min(contadorMensagemNoMs + 1, 0xfff);
+  ultimoMsDaMensagem = ms;
+  const horario = (ms.toString(16) + contadorMensagemNoMs.toString(16).padStart(3, '0')).slice(-12);
+  const alfabeto = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+  const sufixo = Array.from(crypto.getRandomValues(new Uint8Array(14)), b => alfabeto[b % alfabeto.length]).join('');
+  return `msg_${horario}${sufixo}`;
+}
+
 /**
- * Um pedido ao servidor falso pelo transporte do Rust.
+ * Um pedido ao servidor local pelo transporte do Rust.
  * @param {string} metodo @param {string} rota @param {unknown} [corpo]
  * @returns {Promise<{status: number, payload: any}>}
  */
 async function tutorHttp(metodo, rota, corpo) {
+  if (configCasca?.tutorReal === true && metodo === 'POST'
+    && /^\/api\/session\/[^/]+\/(prompt|compact)$/.test(rota) && corpo && typeof corpo === 'object') {
+    const dados = /** @type {Record<string, unknown>} */ (corpo);
+    corpo = {...dados, id: idMensagemDoServe(dados.id)};
+  }
   return await invoke('casca_tutor_http', {
     metodo, rota, corpo: corpo === undefined ? null : JSON.stringify(corpo),
   });
@@ -945,6 +965,7 @@ lateral = criarLateral({
 
 /** @returns {Promise<Array<Record<string, any>>>} catálogo anotado do servidor */
 async function lerCatalogoTutor() {
+  if (configCasca?.tutorReal === true) await garantirTutor();
   const resposta = await tutorHttp('GET', '/api/model');
   catalogoCruTutor = resposta.payload;
   return anotarModelos(catalogoDoServe(resposta.payload));
@@ -1909,6 +1930,9 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 const metodosProvedoresB6 = criarMetodosProvedores({
   invoke, registrarReal, registrarChamada,
   tutorLigado, tutorHttp,
+  garantirTutor: async () => {
+    if (configCasca?.tutorReal === true) await garantirTutor();
+  },
   tutorBinario: () => String(configCasca?.tutorBinario || ''),
   plataforma: plataformaAtual,
   lerEstado: () => estadoEmMemoria,
@@ -1919,6 +1943,7 @@ const metodosProvedoresB6 = criarMetodosProvedores({
   idioma: () => idiomaResolvidoDaCasca(),
   confirmar: confirmarNativoB6,
   binarioConfigurado: () => {
+    if (configCasca?.tutorReal === true) return '';
     const configurado = estadoEmMemoria.configOpencodePath;
     return typeof configurado === 'string' ? configurado : '';
   },
@@ -1936,7 +1961,7 @@ const metodosProvedoresB6 = criarMetodosProvedores({
 /** Texto novo do tutor fake: posta a pergunta e lê a última resposta. */
 async function coletarTextoTutor(pergunta) {
   if (!tutorLigado()) {
-    throw new Error(`coletarTutor: recebido pedido sem tutor ligado; esperado tutor fake ligado (SUMMA_NATIVO_TUTOR_FAKE=1).`);
+    throw new Error(TEXTO_OPENCODE_AUSENTE);
   }
   await garantirTutor();
   await tutorHttp('POST', '/api/session', {id: SESSAO_TUTOR}).catch(() => null);

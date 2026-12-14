@@ -53,6 +53,17 @@ test('tradutor: execução falhada vira desk_error não fatal + agent_settled is
   assert.equal(eventos.at(-1).isError, true);
 });
 
+test('tradutor: falha do passo antes de execution.interrupted não vira erro no chat', () => {
+  const eventos = [];
+  const tradutor = criarTradutorTutor({emitir: (e) => eventos.push(e), conversationId: 'c'});
+  tradutor.abrirTurno('msg_u3');
+  tradutor.receberSse('session.step.failed', {sessionID: 'ses_1'});
+  tradutor.receberSse('session.execution.interrupted', {sessionID: 'ses_1'});
+  assert.deepEqual(eventos.map((e) => e.type), ['agent_start', 'agent_settled']);
+  assert.equal(eventos.at(-1).cancelled, true);
+  assert.equal(eventos.at(-1).isError, false);
+});
+
 test('catálogo do serve: sanitiza como o host real e anota o grátis do Zen', () => {
   const modelos = anotarModelos(catalogoDoServe({data: [
     {id: 'deepseek-v4.1-flash-free', providerID: 'opencode', name: 'DeepSeek V4.1 Flash Free', capabilities: {input: ['text', 'image']}, variants: [{id: 'low'}, {id: 'high'}], cost: [{input: 0, output: 0}], limit: {context: 200000}},
@@ -299,4 +310,41 @@ test('settings troca o modelo no servidor e relê catálogo e níveis', async ()
   assert.ok(resultado.models.length === 2);
   const post = comandosTutor.slice(antes).find(([c, a]) => c === 'casca_tutor_http' && a.metodo === 'POST' && a.rota.endsWith('/model'));
   assert.equal(JSON.parse(post[1].corpo).model.id, 'gpt-5.5');
+});
+
+test('tutor real sem o fake sobe para listar provedores, envia id e modelo nativos e permite abortar', async () => {
+  const invokeFake = globalThis.__TAURI_INTERNALS__.invoke;
+  globalThis.__TAURI_INTERNALS__.invoke = async (comando, args) => {
+    if (comando === 'casca_config') {
+      return {dir: '/tmp/casca-teste-tutor-real', estadoJson: null, medir: false,
+        tutorFake: false, tutorReal: true, tutorBinario: '/real/opencode'};
+    }
+    if (comando === 'casca_tutor_http' && args.rota === '/api/model') {
+      return {status: 200, payload: {data: [{id: 'modelo-local', providerID: 'openai', name: 'Local'}]}};
+    }
+    return invokeFake(comando, args);
+  };
+  const inicio = comandosTutor.length;
+  try {
+    await import('../casca-real/shim-boot.mjs?real');
+    const real = globalThis.window.desk;
+    await real.init();
+    const provedores = await real.opencodeProviders();
+    assert.equal(provedores.binary, '/real/opencode');
+    assert.equal(provedores.state, 'ready');
+    const chamadas = comandosTutor.slice(inicio);
+    assert.ok(chamadas.findIndex(([c]) => c === 'casca_tutor_subir') <
+      chamadas.findIndex(([, a]) => a?.rota === '/api/integration'));
+    await real.settings({model: 'openai/modelo-local'});
+    const comecoPrompt = comandosTutor.length;
+    assert.equal((await real.prompt({attemptId: 'tentativa-ui', text: 'Teste sintético', model: 'modelo-local'})).streaming, true);
+    const prompt = comandosTutor.slice(comecoPrompt).find(([c, a]) => c === 'casca_tutor_http' && a.rota.endsWith('/prompt'));
+    const corpo = JSON.parse(prompt[1].corpo);
+    assert.match(corpo.id, /^msg_[a-f0-9]{12}[A-Za-z0-9]{14}$/);
+    assert.equal(corpo.model, 'openai/modelo-local');
+    await real.abort('tentativa-ui');
+    assert.ok(comandosTutor.slice(comecoPrompt).some(([, a]) => a?.metodo === 'POST' && a.rota.endsWith('/interrupt')));
+  } finally {
+    globalThis.__TAURI_INTERNALS__.invoke = invokeFake;
+  }
 });

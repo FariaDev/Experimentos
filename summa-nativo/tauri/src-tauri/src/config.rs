@@ -532,41 +532,15 @@ pub fn casca_primeira_defaults(
     Ok(sugestoes_primeira(ler_json_objeto(&caminho_config(&dir)).as_ref(), &documentos))
 }
 
-/// O `opencode` achado no caminho desta máquina (o fato `detectedOpenCode`
-/// sem servidor: a casca B.6 não sobe o OpenCode real — ver RESULTADO-B6).
+/// A mesma descoberta que será usada pelo `opencode serve`.
 pub fn opencode_no_caminho() -> String {
-    let mut dirs: Vec<std::path::PathBuf> = Vec::new();
-    if let Ok(path_env) = std::env::var("PATH") {
-        dirs.extend(std::env::split_paths(&path_env));
-    }
-    if let Ok(casa) = std::env::var("HOME") {
-        dirs.push(Path::new(&casa).join(".opencode/bin"));
-    }
-    dirs.push(Path::new("/opt/homebrew/bin").to_path_buf());
-    dirs.push(Path::new("/usr/local/bin").to_path_buf());
-    for dir in dirs {
-        let candidato = dir.join("opencode");
-        if candidato.is_file() {
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                if std::fs::metadata(&candidato)
-                    .map(|m| m.permissions().mode() & 0o111 != 0)
-                    .unwrap_or(false)
-                {
-                    return candidato.to_string_lossy().into_owned();
-                }
-            }
-            #[cfg(not(unix))]
-            return candidato.to_string_lossy().into_owned();
-        }
-    }
-    String::new()
+    crate::opencode_processo::detectar(Path::new(&crate::dir_casca()))
+        .map(|caminho| caminho.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
 #[tauri::command]
-pub fn casca_opencode_detectado() -> String {
-    opencode_no_caminho()
+pub async fn casca_opencode_detectado() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(opencode_no_caminho).await.map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

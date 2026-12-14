@@ -550,9 +550,9 @@ export function criarMetodosTutor(deps) {
         registrarChamada('connect', 'tutor desligado');
         throw new Error(TEXTO_OPENCODE_AUSENTE);
       }
-      registrarReal('connect', 'fake local B.8 (sessão/modelos/medidor pelo HTTP do fake)');
+      registrarReal('connect', 'sessão, modelos e medidor pelo OpenCode local');
       await garantirTutor();
-      registrarReal('onEvent', 'ouvintes do turno sobre o SSE do fake');
+      registrarReal('onEvent', 'ouvintes do turno sobre o SSE do OpenCode');
       return cargaDaSessao();
     },
     connectCancel: async () => {
@@ -630,7 +630,10 @@ export function criarMetodosTutor(deps) {
       registrarReal('prompt', `${texto.slice(0, 60)} [imagens=${imagens.length} refs=${contexto.bloco ? 1 : 0} pdfs=${pdfs ? 1 : 0}]`);
       const modelos = await lerCatalogoTutor().catch(() => []);
       const selecao = await selecaoCorrenteTutor(modelos).catch(() => null);
-      const modelo = payload?.model && typeof payload.model === 'string' ? payload.model : selecao && typeof selecao.id === 'string' ? selecao.id : '';
+      const pedidoModelo = typeof payload?.model === 'string' ? payload.model : '';
+      const escolhido = (!pedidoModelo || pedidoModelo === selecao?.id)
+        ? selecao : modelos.find((m) => m.id === pedidoModelo);
+      const modelo = escolhido?.id && escolhido?.provider ? `${escolhido.provider}/${escolhido.id}` : pedidoModelo;
       tradutorTutor.aguardarAceite();
       /** @type {Record<string, unknown>} */
       const corpo = {
@@ -856,7 +859,7 @@ export function criarMetodosTutor(deps) {
     },
     abort: async (/** @type {any} */ _attemptId) => {
       if (!tutorLigado()) return stubNomeado('abort')();
-      registrarReal('abort', 'POST interrupt do fake (o cancelamento do renderer limpa pedidos pendentes)');
+      registrarReal('abort', 'POST interrupt (o cancelamento do renderer limpa pedidos pendentes)');
       await garantirTutor().catch(() => {});
       const atual = await deps.sessaoAtualTutor().catch(() => null);
       const serverId = atual?.id || ultimoTurno?.serverId || '';
@@ -1022,7 +1025,7 @@ export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, r
   }
 
   return {
-    /** Sobe o fake (idempotente no Rust), escuta o SSE e abre o fluxo. */
+    /** Sobe o servidor (idempotente no Rust), escuta o SSE e abre o fluxo. */
     async garantirTutor() {
       await invoke('casca_tutor_subir');
       escutarEventosSse();

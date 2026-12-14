@@ -1,18 +1,14 @@
-//! Transporte do tutor da casca (B.3): sobe o `opencode serve` falso local
-//! (o mesmo `fake-opencode.mjs` dos testes da Summa) e fala o protocolo do
-//! host real — HTTP Basic + SSE `/api/event` — por TCP loopback, sem rede
-//! externa nem dependência nova. A tradução SSE→renderer mora no shim
-//! (`tutor-fake.mjs`, DECISÃO B.8 nº 1: o transporte e a reconexão ficaram
-//! aqui; a tradução de quadros segue em JS isolado e testável em Node).
-//! Senha só a do fake isolado, nunca lida de config.
+//! Transporte local do OpenCode: HTTP Basic e eventos SSE por loopback.
 
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
-use std::process::{Child, Command, Stdio};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager};
+
+use crate::opencode_processo::{self, FilhoServe};
 
 /// Evento Tauri com cada quadro SSE já decodificado (`{type, data}`).
 pub const EVENTO_SSE: &str = "casca-tutor-sse";
@@ -20,19 +16,12 @@ pub const EVENTO_SSE: &str = "casca-tutor-sse";
 pub const EVENTO_SSE_FIM: &str = "casca-tutor-sse-fim";
 /// Evento Tauri quando UMA conexão SSE cai e o laço vai reconectar (B.8).
 pub const EVENTO_SSE_QUEDA: &str = "casca-tutor-sse-queda";
-/// Senha do fake isolado (nunca a do usuário; o fake só existe local).
-const SENHA_FAKE: &str = "summa-nativo-b3";
 
-/// O tutor falso só liga com `SUMMA_NATIVO_TUTOR_FAKE=1` — sem ela, a casca
-/// segue exatamente como B.1/B.2 (tutor desligado, nada sobe).
 pub fn tutor_fake_ligado() -> bool {
     std::env::var("SUMMA_NATIVO_TUTOR_FAKE").as_deref() == Ok("1")
 }
 
-/// Caminho do executável falso: `SUMMA_NATIVO_FAKE_OPENCODE` ou o fake
-/// do repo em `testes-fakes/` (resolvido no build pelo
-/// `CARGO_MANIFEST_DIR`, que aponta para `src-tauri/`).
-pub fn caminho_fake() -> String {
+fn caminho_fake() -> String {
     std::env::var("SUMMA_NATIVO_FAKE_OPENCODE")
         .ok()
         .filter(|v| !v.trim().is_empty())
@@ -41,166 +30,93 @@ pub fn caminho_fake() -> String {
         })
 }
 
-/// O que o boot/connect anunciam como binário achado (o `detectedOpenCode`):
-/// o caminho do fake quando ligado; vazio desligado (o caminho B.1/B.2).
-pub fn binario_detectado() -> String {
+pub fn binario_detectado(dir: &str) -> String {
     if tutor_fake_ligado() {
         caminho_fake()
     } else {
-        String::new()
+        opencode_processo::detectar(Path::new(dir))
+            .map(|caminho| caminho.to_string_lossy().into_owned())
+            .unwrap_or_default()
     }
 }
 
-struct InternoTutor {
-    filho: Option<Child>,
-    base_url: Option<String>,
-    sse_parar: Arc<AtomicBool>,
-    sse_handle: Option<std::thread::JoinHandle<()>>,
+struct ServidorTutor {
+    filho: FilhoServe,
+    base: String,
+    senha: String,
 }
 
-/// Estado do fake: processo, base loopback e o fluxo SSE corrente.
-pub struct EstadoTutorFake(pub Mutex<InternoTutor>);
+struct SseTutor {
+    parar: Arc<AtomicBool>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
 
-impl EstadoTutorFake {
+impl Drop for SseTutor {
+    fn drop(&mut self) {
+        self.parar.store(true, Ordering::SeqCst);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+#[derive(Default)]
+struct InternoTutor {
+    servidor: Option<ServidorTutor>,
+    sse: Option<SseTutor>,
+}
+
+pub struct EstadoTutor(Mutex<InternoTutor>);
+
+impl EstadoTutor {
     pub fn novo() -> Self {
-        EstadoTutorFake(Mutex::new(InternoTutor {
-            filho: None,
-            base_url: None,
-            sse_parar: Arc::new(AtomicBool::new(false)),
-            sse_handle: None,
-        }))
+        Self(Mutex::new(InternoTutor::default()))
     }
 
     fn travar(&self) -> Result<std::sync::MutexGuard<'_, InternoTutor>, String> {
-        self.0
-            .lock()
-            .map_err(|_| "casca_tutor: trava envenenada; esperado estado íntegro.".to_string())
+        self.0.lock().map_err(|_| "Estado do servidor OpenCode indisponível.".to_string())
     }
 
-    /// Base loopback corrente, sem segurar a trava durante o I/O.
     fn base_e_senha(&self) -> Result<(String, String), String> {
-        let interno = self.travar()?;
-        interno.base_url.clone()
-            .ok_or_else(|| "casca_tutor_http: recebido pedido sem servidor; esperado `casca_tutor_subir` concluído antes (SUMMA_NATIVO_TUTOR_FAKE=1).".to_string())
-            .map(|url| (url, SENHA_FAKE.to_string()))
+        self.travar()?.servidor.as_ref()
+            .map(|servidor| (servidor.base.clone(), servidor.senha.clone()))
+            .ok_or_else(|| "O servidor OpenCode não foi iniciado.".to_string())
+    }
+
+    fn subir(&self) -> Result<String, String> {
+        let mut interno = self.travar()?;
+        if let Some(servidor) = &mut interno.servidor {
+            if servidor.filho.vivo() {
+                return Ok(servidor.base.clone());
+            }
+        }
+        interno.sse = None;
+        interno.servidor = None;
+        let fake = tutor_fake_ligado().then(caminho_fake);
+        let dir = crate::dir_casca();
+        let (filho, base, senha) = opencode_processo::iniciar(Path::new(&dir), fake.as_deref())?;
+        interno.servidor = Some(ServidorTutor { filho, base: base.clone(), senha });
+        Ok(base)
+    }
+
+    pub fn parar(&self) -> Result<(), String> {
+        let mut interno = self.travar()?;
+        interno.sse = None;
+        interno.servidor = None;
+        Ok(())
     }
 }
 
-/// Sobe o fake (uma vez) e devolve a base loopback. O anúncio de subida é a
-/// linha `server listening on http://127.0.0.1:<porta>` do modo executável —
-/// o mesmo sinal que o dono do serve real espera do binário. O processo é
-/// filho do app e o fake se encerra sozinho quando o pai morre (vigia de
-/// ppid do próprio fake); `casca_tutor_parar` derruba na hora.
 #[tauri::command]
-pub fn casca_tutor_subir(estado: State<'_, EstadoTutorFake>) -> Result<String, String> {
-    if !tutor_fake_ligado() {
-        return Err(
-            "casca_tutor_subir: recebido pedido com o fake desligado; esperado \
-             SUMMA_NATIVO_TUTOR_FAKE=1 no ambiente."
-                .to_string(),
-        );
-    }
-    {
-        let mut interno = estado.travar()?;
-        let url_atual = interno.base_url.clone();
-        if let Some(url) = url_atual {
-            let vivo = interno
-                .filho
-                .as_mut()
-                .map(|f| f.try_wait().map(|s| s.is_none()).unwrap_or(false))
-                .unwrap_or(false);
-            if vivo {
-                return Ok(url);
-            }
-            interno.base_url = None;
-            interno.filho = None;
-        }
-    }
-    let caminho = caminho_fake();
-    let mut comando = Command::new("node");
-    comando
-        .arg(&caminho)
-        .args(["serve", "--hostname", "127.0.0.1", "--port", "0"])
-        .env("OPENCODE_PASSWORD", SENHA_FAKE);
-    /* B.8: os modos determinísticos do fake (`FAKE_OPENCODE_*`: roteiro de
-       ferramentas, chamada MCP, chaos, compactação manual) são os MESMOS
-       dos dois lados da comparação; o processo herda o ambiente do dono da
-       prova e os repassa ao filho. Nada além do prefixo do fake vaza. */
-    for (chave, valor) in std::env::vars() {
-        if chave.starts_with("FAKE_OPENCODE_") {
-            comando.env(&chave, &valor);
-        }
-    }
-    let mut filho = crate::processo::sem_console(&mut comando)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::inherit())
-        .spawn()
-        .map_err(|e| {
-            format!(
-                "casca_tutor_subir: recebido caminho {caminho:?} e `node` no PATH ({e}); \
-                 esperado o fake-opencode.mjs executável com Node disponível."
-            )
-        })?;
-    let stdout = filho.stdout.take().expect("stdout piped do fake");
-    let (tx, rx) = std::sync::mpsc::channel::<String>();
-    std::thread::spawn(move || {
-        let leitor = BufReader::new(stdout);
-        for linha in leitor.lines() {
-            if tx.send(linha.unwrap_or_default()).is_err() {
-                break;
-            }
-        }
-    });
-    let mut achada = String::new();
-    let limite = std::time::Instant::now() + Duration::from_secs(20);
-    while std::time::Instant::now() < limite {
-        match rx.recv_timeout(Duration::from_millis(500)) {
-            Ok(linha) => {
-                if let Some(at) = linha.find("http://127.0.0.1:") {
-                    achada = linha[at..].split_whitespace().next().unwrap_or("").to_string();
-                    break;
-                }
-            }
-            Err(_) => {
-                if let Ok(Some(_)) = filho.try_wait() {
-                    break;
-                }
-            }
-        }
-    }
-    if achada.is_empty() {
-        let _ = filho.kill();
-        return Err(format!(
-            "casca_tutor_subir: recebido nenhum anúncio de subida do fake {caminho:?} em 20 s; \
-             esperado a linha `server listening on http://127.0.0.1:<porta>`."
-        ));
-    }
-    let mut interno = estado.travar()?;
-    interno.filho = Some(filho);
-    interno.base_url = Some(achada.clone());
-    Ok(achada)
+pub async fn casca_tutor_subir(app: AppHandle) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || app.state::<EstadoTutor>().subir())
+        .await.map_err(|e| e.to_string())?
 }
 
-/// Derruba o fake e o fluxo SSE (provas e limpeza; o app também encerra o
-/// filho ao sair, pela vigia de ppid do fake).
 #[tauri::command]
-pub fn casca_tutor_parar(estado: State<'_, EstadoTutorFake>) -> Result<(), String> {
-    let (handle, parar) = {
-        let mut interno = estado.travar()?;
-        interno.sse_parar.store(true, Ordering::SeqCst);
-        (interno.sse_handle.take(), interno.sse_parar.clone())
-    };
-    let _ = parar;
-    if let Some(h) = handle {
-        let _ = h.join();
-    }
-    let mut interno = estado.travar()?;
-    interno.base_url = None;
-    if let Some(mut filho) = interno.filho.take() {
-        let _ = filho.kill();
-        let _ = filho.wait();
-    }
-    Ok(())
+pub async fn casca_tutor_parar(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || app.state::<EstadoTutor>().parar())
+        .await.map_err(|e| e.to_string())?
 }
 
 /// Base loopback `http://127.0.0.1:<porta>` (ou `localhost`) → `(host, porta)`.
@@ -244,15 +160,14 @@ fn decodificar_prefixo_chunked(buffer: &[u8]) -> Result<(Vec<u8>, usize), String
             break;
         }
         let inicio_dados = fim_linha;
-        let fim_dados = inicio_dados + tamanho;
-        if buffer.len() < fim_dados + 1 {
-            break;
-        }
+        let Some(fim_dados) = inicio_dados.checked_add(tamanho) else { break };
+        let fim_chunk = match buffer.get(fim_dados..) {
+            Some(b) if b.starts_with(b"\r\n") => fim_dados + 2,
+            Some(b) if b.starts_with(b"\n") => fim_dados + 1,
+            _ => break,
+        };
         saida.extend_from_slice(&buffer[inicio_dados..fim_dados]);
-        at = fim_dados + if buffer.get(fim_dados) == Some(&b'\r') { 2 } else { 1 };
-        if at > buffer.len() {
-            at = buffer.len();
-        }
+        at = fim_chunk;
     }
     Ok((saida, at))
 }
@@ -299,7 +214,7 @@ fn pedido_http(
     corpo: Option<&str>,
 ) -> Result<RespostaHttp, String> {
     let (host, porta) = analisar_base_loopback(base)?;
-    if !rota.starts_with('/') || rota.contains("://") {
+    if !rota.starts_with('/') || rota.contains("://") || rota.bytes().any(|b| b.is_ascii_control() || b == b' ') {
         return Err(format!("casca_tutor_http: recebido rota {rota:?}; esperado caminho começando com `/` (ex.: `/api/model`), sem esquema."));
     }
     let endereco = (host.as_str(), porta).to_socket_addrs()
@@ -307,7 +222,7 @@ fn pedido_http(
         .next()
         .ok_or_else(|| format!("casca_tutor_http: recebido {base:?}; esperado host loopback resolvível."))?;
     let mut fluxo = TcpStream::connect_timeout(&endereco, Duration::from_secs(10)).map_err(|e| {
-        format!("casca_tutor_http: recebido {metodo} {rota} ({e}); esperado o fake respondendo em {base}.")
+        format!("casca_tutor_http: recebido {metodo} {rota} ({e}); esperado o OpenCode respondendo em {base}.")
     })?;
     fluxo.set_read_timeout(Some(Duration::from_secs(30))).ok();
     fluxo.set_write_timeout(Some(Duration::from_secs(10))).ok();
@@ -327,26 +242,15 @@ fn pedido_http(
     }
     fluxo.write_all(pedido.as_bytes()).map_err(|e| format!("casca_tutor_http: recebido {metodo} {rota} ({e}); esperado escrita no loopback aceita."))?;
     let mut cru = Vec::new();
-    fluxo.read_to_end(&mut cru).map_err(|e| format!("casca_tutor_http: recebido {metodo} {rota} ({e}); esperado resposta completa do fake."))?;
-    let texto = String::from_utf8_lossy(&cru).into_owned();
-    let (cabeca, corpo_txt) = match texto.split_once("\r\n\r\n") {
-        Some((c, b)) => (c, b),
-        None => match texto.split_once("\n\n") {
-            Some((c, b)) => (c, b),
-            None => (texto.as_str(), ""),
-        },
-    };
-    let status: u16 = cabeca
-        .lines()
-        .next()
-        .and_then(|l| l.split_whitespace().nth(1))
-        .and_then(|n| n.parse().ok())
-        .ok_or_else(|| format!("casca_tutor_http: recebido resposta {texto:?}; esperado linha de status HTTP."))?;
+    fluxo.read_to_end(&mut cru).map_err(|e| format!("casca_tutor_http: recebido {metodo} {rota} ({e}); esperado resposta completa do OpenCode."))?;
+    let (cabeca, corpo) = separar_cabeca(&cru)
+        .ok_or("casca_tutor_http: resposta sem cabeçalho HTTP.")?;
+    let status = status_http(&cabeca).ok_or("casca_tutor_http: resposta sem status HTTP.")?;
     let corpo_final = if cabeca.to_lowercase().contains("transfer-encoding: chunked") {
-        let (decodificado, _) = decodificar_prefixo_chunked(corpo_txt.as_bytes())?;
+        let (decodificado, _) = decodificar_prefixo_chunked(corpo)?;
         String::from_utf8_lossy(&decodificado).into_owned()
     } else {
-        corpo_txt.to_string()
+        String::from_utf8_lossy(corpo).into_owned()
     };
     Ok(RespostaHttp { status, texto: corpo_final })
 }
@@ -360,8 +264,8 @@ pub struct RespostaTutorHttp {
 }
 
 #[tauri::command]
-pub fn casca_tutor_http(
-    estado: State<'_, EstadoTutorFake>,
+pub async fn casca_tutor_http(
+    app: AppHandle,
     metodo: String,
     rota: String,
     corpo: Option<String>,
@@ -369,8 +273,10 @@ pub fn casca_tutor_http(
     if !["GET", "POST", "PUT", "PATCH", "DELETE"].contains(&metodo.as_str()) {
         return Err(format!("casca_tutor_http: recebido método {metodo:?}; esperado um de GET, POST, PUT, PATCH, DELETE."));
     }
-    let (base, senha) = estado.base_e_senha()?;
-    let resposta = pedido_http(&base, &senha, &metodo, &rota, corpo.as_deref())?;
+    let resposta = tauri::async_runtime::spawn_blocking(move || {
+        let (base, senha) = app.state::<EstadoTutor>().base_e_senha()?;
+        pedido_http(&base, &senha, &metodo, &rota, corpo.as_deref())
+    }).await.map_err(|e| e.to_string())??;
     let payload = if resposta.texto.trim().is_empty() {
         None
     } else {
@@ -385,36 +291,40 @@ pub fn casca_tutor_http(
 /// queda, espera com recuo crescente e reabre; o evento de fim só sai no
 /// fechamento pedido.
 #[tauri::command]
-pub fn casca_tutor_sse_abrir(app: AppHandle, estado: State<'_, EstadoTutorFake>) -> Result<(), String> {
-    {
+pub async fn casca_tutor_sse_abrir(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let estado = app.state::<EstadoTutor>();
         let mut interno = estado.travar()?;
-        if let Some(h) = &interno.sse_handle {
-            if !h.is_finished() {
-                return Ok(());
-            }
-            interno.sse_handle = None;
+        if interno.sse.is_some() {
+            return Ok(());
         }
-        interno.sse_parar.store(false, Ordering::SeqCst);
-    }
-    let (base, senha) = estado.base_e_senha()?;
-    let parar = { estado.travar()?.sse_parar.clone() };
-    let handle = std::thread::spawn(move || rodar_sse(app, base, senha, parar));
-    estado.travar()?.sse_handle = Some(handle);
-    Ok(())
+        let servidor = interno.servidor.as_ref().ok_or("O servidor OpenCode não foi iniciado.")?;
+        let (base, senha) = (servidor.base.clone(), servidor.senha.clone());
+        let parar = Arc::new(AtomicBool::new(false));
+        let sinal = parar.clone();
+        let emissor = app.clone();
+        let thread = std::thread::spawn(move || rodar_sse(emissor, base, senha, sinal));
+        interno.sse = Some(SseTutor { parar, thread: Some(thread) });
+        Ok(())
+    }).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-pub fn casca_tutor_sse_fechar(estado: State<'_, EstadoTutorFake>) -> Result<(), String> {
-    let (handle, parar) = {
-        let mut interno = estado.travar()?;
-        interno.sse_parar.store(true, Ordering::SeqCst);
-        (interno.sse_handle.take(), interno.sse_parar.clone())
-    };
-    let _ = parar;
-    if let Some(h) = handle {
-        let _ = h.join();
-    }
-    Ok(())
+pub async fn casca_tutor_sse_fechar(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<EstadoTutor>().travar()?.sse = None;
+        Ok(())
+    }).await.map_err(|e| e.to_string())?
+}
+
+fn separar_cabeca(resposta: &[u8]) -> Option<(String, &[u8])> {
+    let (pos, separador) = [b"\r\n\r\n".as_slice(), b"\n\n"].into_iter()
+        .find_map(|sep| resposta.windows(sep.len()).position(|p| p == sep).map(|pos| (pos, sep.len())))?;
+    Some((String::from_utf8_lossy(&resposta[..pos]).into_owned(), &resposta[pos + separador..]))
+}
+
+fn status_http(cabeca: &str) -> Option<u16> {
+    cabeca.lines().next()?.split_whitespace().nth(1)?.parse().ok()
 }
 
 /// Uma conexão SSE até cair ou ser parada. Devolve `true` quando a conexão
@@ -446,8 +356,8 @@ fn rodar_uma_conexao_sse(
         return false;
     }
     let mut cru: Vec<u8> = Vec::new();
-    let mut texto: String = String::new();
-    let mut cabeca_lida = false;
+    let mut texto = Vec::new();
+    let mut chunked = None;
     let mut buf = [0u8; 8192];
     while !parar.load(Ordering::SeqCst) {
         match fluxo.read(&mut buf) {
@@ -456,33 +366,30 @@ fn rodar_uma_conexao_sse(
             Err(e) if e.kind() == std::io::ErrorKind::WouldBlock || e.kind() == std::io::ErrorKind::TimedOut => continue,
             Err(_) => break,
         }
-        if !cabeca_lida {
-            let txt = String::from_utf8_lossy(&cru).into_owned();
-            if let Some(at) = txt.find("\r\n\r\n") {
-                cru = txt[at + 4..].to_string().into_bytes();
-                cabeca_lida = true;
-            } else { continue; }
+        if chunked.is_none() {
+            let Some((cabeca, corpo)) = separar_cabeca(&cru) else { continue };
+            if status_http(&cabeca) != Some(200) {
+                return false;
+            }
+            chunked = Some(cabeca.to_lowercase().contains("transfer-encoding: chunked"));
+            cru = corpo.to_vec();
         }
-        let (decodificado, consumido) = match decodificar_prefixo_chunked(&cru) {
-            Ok(v) => v,
-            Err(_) => break,
-        };
-        if consumido > 0 {
-            cru.drain(..consumido.min(cru.len()));
+        if chunked == Some(true) {
+            let Ok((decodificado, consumido)) = decodificar_prefixo_chunked(&cru) else { break };
+            cru.drain(..consumido);
+            texto.extend(decodificado);
+        } else {
+            texto.append(&mut cru);
         }
-        if decodificado.is_empty() {
-            continue;
-        }
-        texto.push_str(&String::from_utf8_lossy(&decodificado).replace("\r\n", "\n"));
-        while let Some(at) = texto.find("\n\n") {
-            let bloco = texto[..at].to_string();
-            texto.drain(..at + 2);
+        while let Some((bloco, resto)) = separar_cabeca(&texto) {
+            let consumido = texto.len() - resto.len();
+            texto.drain(..consumido);
             if let Some(quadro) = parsear_bloque_sse(&bloco) {
                 emitir(quadro);
             }
         }
     }
-    cabeca_lida
+    chunked.is_some()
 }
 
 /// Recuo da reconexão: 250 ms dobrando até 2 s (o `reconnectDelay` do leitor).

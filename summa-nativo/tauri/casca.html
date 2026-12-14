@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wT7zMREEC11bZ4Eide9c9onJuDiYRhymulpDWonydwk=' 'wasm-unsafe-eval' 'sha256-wT7zMREEC11bZ4Eide9c9onJuDiYRhymulpDWonydwk=' 'sha256-wT7zMREEC11bZ4Eide9c9onJuDiYRhymulpDWonydwk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-qTrDefKHJjaBhB5Kp/vPTSI2cN9FIh1Cr7yEKVg6dMM=' 'wasm-unsafe-eval' 'sha256-qTrDefKHJjaBhB5Kp/vPTSI2cN9FIh1Cr7yEKVg6dMM=' 'sha256-qTrDefKHJjaBhB5Kp/vPTSI2cN9FIh1Cr7yEKVg6dMM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -3090,7 +3090,8 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
     if (tipo === 'session.compaction.failed') return compactacaoFalhou();
     if (tipo === 'session.execution.succeeded') return liquidar({});
     if (tipo === 'session.execution.interrupted') return liquidar({cancelled: true});
-    if (tipo === 'session.execution.failed' || tipo === 'session.error' || tipo === 'session.step.failed') {
+    if (tipo === 'session.step.failed') return;
+    if (tipo === 'session.execution.failed' || tipo === 'session.error') {
       if (aberto) {
         emitirPi({
           type: 'desk_error',
@@ -3275,7 +3276,6 @@ function converterHistoricoTutor(payload) {
   }
   return saida;
 }
-
 
 /* GeoGebra da casca (Etapa B.4): a ponte por postMessage com a página do
    applet (`public/ggb.html`), o quadro guardado do tutor (porte das regras
@@ -6120,6 +6120,7 @@ function criarMetodosConfig(deps) {
  *   registrarReal: (metodo: string, detalhe?: unknown) => void,
  *   registrarChamada: (metodo: string, detalhe?: unknown) => void,
  *   tutorLigado: () => boolean,
+ *   garantirTutor?: () => Promise<void>,
  *   tutorHttp: (metodo: string, rota: string, corpo?: unknown) => Promise<{status: number, payload: any}>,
  *   tutorBinario: () => string,
  *   lerEstado: () => Record<string, any>,
@@ -6462,6 +6463,7 @@ function criarMetodosProvedores(deps) {
       }
       registrarReal('opencodeProviders', 'GET /api/integration do serve');
       try {
+        await deps.garantirTutor?.();
         const resposta = await tutorHttp('GET', '/api/integration');
         if (resposta.status !== 200) {
           return {state: falhaPorStatusProvedores(resposta.status) === 'notFound' ? 'old' : falhaPorStatusProvedores(resposta.status), binary: binario, platform};
@@ -6477,6 +6479,7 @@ function criarMetodosProvedores(deps) {
       registrarReal('opencodeProviderLoginStart', id);
       if (!tutorLigado()) return {ok: false, outcome: 'missing'};
       try {
+        await deps.garantirTutor?.();
         if (corpo.key !== undefined) {
           const chave = String(corpo.key || '');
           if (!chave || chave.length > 400) return {ok: false, outcome: 'rejected'};
@@ -18178,9 +18181,9 @@ function criarMetodosTutor(deps) {
         registrarChamada('connect', 'tutor desligado');
         throw new Error(TEXTO_OPENCODE_AUSENTE);
       }
-      registrarReal('connect', 'fake local B.8 (sessão/modelos/medidor pelo HTTP do fake)');
+      registrarReal('connect', 'sessão, modelos e medidor pelo OpenCode local');
       await garantirTutor();
-      registrarReal('onEvent', 'ouvintes do turno sobre o SSE do fake');
+      registrarReal('onEvent', 'ouvintes do turno sobre o SSE do OpenCode');
       return cargaDaSessao();
     },
     connectCancel: async () => {
@@ -18258,7 +18261,10 @@ function criarMetodosTutor(deps) {
       registrarReal('prompt', `${texto.slice(0, 60)} [imagens=${imagens.length} refs=${contexto.bloco ? 1 : 0} pdfs=${pdfs ? 1 : 0}]`);
       const modelos = await lerCatalogoTutor().catch(() => []);
       const selecao = await selecaoCorrenteTutor(modelos).catch(() => null);
-      const modelo = payload?.model && typeof payload.model === 'string' ? payload.model : selecao && typeof selecao.id === 'string' ? selecao.id : '';
+      const pedidoModelo = typeof payload?.model === 'string' ? payload.model : '';
+      const escolhido = (!pedidoModelo || pedidoModelo === selecao?.id)
+        ? selecao : modelos.find((m) => m.id === pedidoModelo);
+      const modelo = escolhido?.id && escolhido?.provider ? `${escolhido.provider}/${escolhido.id}` : pedidoModelo;
       tradutorTutor.aguardarAceite();
       /** @type {Record<string, unknown>} */
       const corpo = {
@@ -18484,7 +18490,7 @@ function criarMetodosTutor(deps) {
     },
     abort: async (/** @type {any} */ _attemptId) => {
       if (!tutorLigado()) return stubNomeado('abort')();
-      registrarReal('abort', 'POST interrupt do fake (o cancelamento do renderer limpa pedidos pendentes)');
+      registrarReal('abort', 'POST interrupt (o cancelamento do renderer limpa pedidos pendentes)');
       await garantirTutor().catch(() => {});
       const atual = await deps.sessaoAtualTutor().catch(() => null);
       const serverId = atual?.id || ultimoTurno?.serverId || '';
@@ -18650,7 +18656,7 @@ function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, registra
   }
 
   return {
-    /** Sobe o fake (idempotente no Rust), escuta o SSE e abre o fluxo. */
+    /** Sobe o servidor (idempotente no Rust), escuta o SSE e abre o fluxo. */
     async garantirTutor() {
       await invoke('casca_tutor_subir');
       escutarEventosSse();
@@ -20763,7 +20769,7 @@ function garantirPdfLeitor(caminho) {
 /* Config da casca lida uma vez (B.2/B.3): pasta isolada, estado salvo, PDF
    de partida, o `medir` do contrato e o tutor fake. `init`/`getConfig` e as
    chamadas reais leem deste cache; sem config (teste Node), trate como vazia. */
-/** @type {{dir: string, estadoJson: string | null, platform?: string, pdf: string | null, medir: boolean, tutorFake?: boolean, tutorBinario?: string, ggbPack?: boolean, ggbComando?: string | null, capturarDisponivel?: boolean, livre?: boolean} | null} */
+/** @type {{dir: string, estadoJson: string | null, platform?: string, pdf: string | null, medir: boolean, tutorFake?: boolean, tutorReal?: boolean, tutorBinario?: string, ggbPack?: boolean, ggbComando?: string | null, capturarDisponivel?: boolean, livre?: boolean} | null} */
 let configCasca = null;
 
 /** Plataforma real do SO no formato Node/Electron (`darwin`, `win32`, `linux`). */
@@ -21212,11 +21218,11 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
 /** @type {Record<string, unknown>} */
 let estadoEmMemoria = estadoSintetico();
 
-/* ---- Tutor fake (B.3): fiação desk.* sobre o transporte do Rust ---- */
+/* ---- Tutor: fiação desk.* sobre o transporte do Rust ---- */
 
-/** @returns {boolean} o tutor fake está ligado nesta sessão (config do Rust) */
+/** @returns {boolean} há um tutor disponível nesta sessão (config do Rust) */
 function tutorLigado() {
-  return configCasca?.tutorFake === true;
+  return configCasca?.tutorReal === true || configCasca?.tutorFake === true;
 }
 
 /** @returns {{ligado: boolean, binario: string}} fatos do tutor para o init */
@@ -21342,12 +21348,32 @@ const relinkTutorPonte = criarReligadorPonteTutor({
   },
 });
 
+let ultimoMsDaMensagem = 0;
+let contadorMensagemNoMs = 0;
+
+/** @param {unknown} id @returns {string} */
+function idMensagemDoServe(id) {
+  if (typeof id === 'string' && /^msg_[a-zA-Z0-9_-]{1,80}$/.test(id)) return id;
+  const ms = Math.max(Date.now(), ultimoMsDaMensagem);
+  contadorMensagemNoMs = ms > ultimoMsDaMensagem ? 1 : Math.min(contadorMensagemNoMs + 1, 0xfff);
+  ultimoMsDaMensagem = ms;
+  const horario = (ms.toString(16) + contadorMensagemNoMs.toString(16).padStart(3, '0')).slice(-12);
+  const alfabeto = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+  const sufixo = Array.from(crypto.getRandomValues(new Uint8Array(14)), b => alfabeto[b % alfabeto.length]).join('');
+  return `msg_${horario}${sufixo}`;
+}
+
 /**
- * Um pedido ao servidor falso pelo transporte do Rust.
+ * Um pedido ao servidor local pelo transporte do Rust.
  * @param {string} metodo @param {string} rota @param {unknown} [corpo]
  * @returns {Promise<{status: number, payload: any}>}
  */
 async function tutorHttp(metodo, rota, corpo) {
+  if (configCasca?.tutorReal === true && metodo === 'POST'
+    && /^\/api\/session\/[^/]+\/(prompt|compact)$/.test(rota) && corpo && typeof corpo === 'object') {
+    const dados = /** @type {Record<string, unknown>} */ (corpo);
+    corpo = {...dados, id: idMensagemDoServe(dados.id)};
+  }
   return await invoke('casca_tutor_http', {
     metodo, rota, corpo: corpo === undefined ? null : JSON.stringify(corpo),
   });
@@ -21537,6 +21563,7 @@ lateral = criarLateral({
 
 /** @returns {Promise<Array<Record<string, any>>>} catálogo anotado do servidor */
 async function lerCatalogoTutor() {
+  if (configCasca?.tutorReal === true) await garantirTutor();
   const resposta = await tutorHttp('GET', '/api/model');
   catalogoCruTutor = resposta.payload;
   return anotarModelos(catalogoDoServe(resposta.payload));
@@ -22501,6 +22528,9 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 const metodosProvedoresB6 = criarMetodosProvedores({
   invoke, registrarReal, registrarChamada,
   tutorLigado, tutorHttp,
+  garantirTutor: async () => {
+    if (configCasca?.tutorReal === true) await garantirTutor();
+  },
   tutorBinario: () => String(configCasca?.tutorBinario || ''),
   plataforma: plataformaAtual,
   lerEstado: () => estadoEmMemoria,
@@ -22511,6 +22541,7 @@ const metodosProvedoresB6 = criarMetodosProvedores({
   idioma: () => idiomaResolvidoDaCasca(),
   confirmar: confirmarNativoB6,
   binarioConfigurado: () => {
+    if (configCasca?.tutorReal === true) return '';
     const configurado = estadoEmMemoria.configOpencodePath;
     return typeof configurado === 'string' ? configurado : '';
   },
@@ -22528,7 +22559,7 @@ const metodosProvedoresB6 = criarMetodosProvedores({
 /** Texto novo do tutor fake: posta a pergunta e lê a última resposta. */
 async function coletarTextoTutor(pergunta) {
   if (!tutorLigado()) {
-    throw new Error(`coletarTutor: recebido pedido sem tutor ligado; esperado tutor fake ligado (SUMMA_NATIVO_TUTOR_FAKE=1).`);
+    throw new Error(TEXTO_OPENCODE_AUSENTE);
   }
   await garantirTutor();
   await tutorHttp('POST', '/api/session', {id: SESSAO_TUTOR}).catch(() => null);
