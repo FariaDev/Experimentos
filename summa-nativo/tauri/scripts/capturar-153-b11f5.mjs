@@ -9,12 +9,13 @@
    Preparar a fonte uma vez (ditto + npm ci + electron install.js), depois:
    Uso: node scripts/capturar-153-b11f5.mjs <lado|detach|passividade> <claro|escuro> */
 import {spawn, execFile} from 'node:child_process';
-import {existsSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {extrairFonteDespejo} from './estrutural.mjs';
 
 const execFileP = promisify(execFile);
 const cenario = process.argv[2];
@@ -69,6 +70,15 @@ function semearRuntime() {
     theme: tema === 'escuro' ? 'dark' : 'light',
     uiLanguage: 'pt-BR',
     passivityNotice: true,
+    /* Varredura G3: mesmo layout da semente do porte (virgem B.7) —
+       sem isto o painel lateral nasce em largura diversa por semente,
+       não por produto. Bounds e releaseNotesSeen travam o tamanho da
+       janela (1190×763, o default medido) e fecham o diálogo de
+       Novidades que a semente crua abria sobre a foto. */
+    chatWidth: 390,
+    pdfSplit: 0.5,
+    releaseNotesSeen: '1.5.3',
+    bounds: {x: 40, y: 50, width: 1190, height: 763},
     pdfs: [],
   };
   writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify(desk, null, 2)}\n`);
@@ -151,8 +161,12 @@ const ambiente = ambienteIsolado(iso, {
   LEARNING_DESK_OPENCODE: FAKE,
   LEARNING_DESK_OPENCODE_BASE: 'http://127.0.0.1:9',
   FAKE_OPENCODE_LOG: path.join(BASE, `fake153-b11f5-${tema}.log`),
+  /* Varredura G3 (como no b6): sob LANG=C o navigator da fiel sai
+     en-US e o despejo é recusado — locale travado pt-BR no spawn. */
+  LANG: 'pt_BR.UTF-8',
+  LC_ALL: 'pt_BR.UTF-8',
 });
-const filho = spawn(BINARIO, [FONTE, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0'], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+const filho = spawn(BINARIO, [FONTE, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0', '--lang=pt-BR'], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 let saidaDevtools = '';
 const despejo = (pedaco) => { saidaDevtools += String(pedaco); };
 filho.stderr.on('data', despejo);
@@ -161,6 +175,22 @@ filho.stdout.on('data', despejo);
 async function derrubar() {
   try { filho.kill('SIGKILL'); } catch { /* já saiu */ }
   await execFileP('pkill', ['-f', 'casca-b11f5-prova/ref153']).catch(() => null);
+}
+
+/* Despejo estrutural opt-in da varredura G3 (análogo ao b6): mesma
+   fonte do porte, via CDP, depois do turno liquidado e antes da foto;
+   locale ≠ pt-BR recusa o despejo com erro (exit ≠ 0). */
+/** @param {ClienteCdp} cdp @returns {Promise<void>} */
+async function despejarEstruturaSePedido(cdp) {
+  const saida = process.env.ESTRUTURA_SAIDA;
+  if (!saida) return;
+  const fonteShim = readFileSync(path.join(RAIZ_PORT, 'casca-real', 'shim-boot.mjs'), 'utf8');
+  const despejo = await cdp.avaliar(`(${extrairFonteDespejo(fonteShim)})()`);
+  if (!String(despejo?.locale || '').startsWith('pt')) {
+    throw new Error(`locale da fiel ≠ pt-BR (recebido: ${JSON.stringify(despejo?.locale)}; esperado: pt*; despejo recusado)`);
+  }
+  writeFileSync(saida, `${JSON.stringify(despejo, null, 2)}\n`);
+  console.log(`estrutura salva: ${saida} (${despejo?.linhas?.length} linhas, locale ${despejo?.locale})`);
 }
 
 try {
@@ -282,6 +312,7 @@ try {
       .catch(() => 'NÃO apareceu em 30 s');
     console.log(`aviso de passividade: ${aviso}`);
     await new Promise((r) => setTimeout(r, 1200));
+    await despejarEstruturaSePedido(cdp);
     await capturarJanela(filho.pid, path.join(BASE, `153-b11f5-passividade-${tema}.png`));
   } else {
     const alternador = await cdp.avaliar(`(() => {
@@ -309,6 +340,7 @@ try {
     })()`, 45000).then(() => 'sim').catch(() => 'não em 45 s');
     console.log(`turno do lateral liquidou: ${liquidou}`);
     await new Promise((r) => setTimeout(r, 1500));
+    await despejarEstruturaSePedido(cdp);
     if (cenario === 'detach') {
       const soltar = await cdp.avaliar(`(() => {
         const b = document.querySelector('#sidechat-detach');

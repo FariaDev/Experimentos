@@ -7,6 +7,10 @@
      a foto da tela inteira, que pega a janela lateral onde ela nascer.
    - passividade <tema>: =passividade envia quatro "e agora?" curtos na
      conversa principal (sem tentar resolver); a foto mostra o aviso.
+   Varredura G3: com SUMMA_NATIVO_LADO_PROVA=estrutura no ambiente do
+   chamador e SUMMA_B11F5_RUNTIME_ORIGEM=<runtime liquidado>, o script
+   relança sobre a conversa já liquidada só para a sonda despejar a
+   estrutura (a foto sai antes do despejo, como no b6).
    Uso: node scripts/provar-tauri-b11f5.mjs <lado|detach|passividade> <claro|escuro> */
 import {spawn, execFile} from 'node:child_process';
 import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
@@ -83,9 +87,22 @@ writeFileSync(PDF_SINTETICO, gerarPdfSintetico());
 
 const runtime = path.join(BASE, `casca-${cenario}-${tema}`);
 const iso = criarBaseIsolada('provar-tauri-b11f5');
-rmSync(runtime, {recursive: true, force: true});
-if (existsSync(VIRGEM)) cpSync(VIRGEM, runtime, {recursive: true});
-else mkdirSync(runtime, {recursive: true});
+/* Varredura G3: repasse análogo ao b6 — quem chama pode pedir a sonda
+   `estrutura` (despejo do porte) em vez do cenário; e a fase do despejo
+   relança sobre o runtime liquidado da fase anterior
+   (SUMMA_B11F5_RUNTIME_ORIGEM), nunca sobre semente nova. */
+const ladoProva = process.env.SUMMA_NATIVO_LADO_PROVA || cenario;
+const runtimeOrigem = process.env.SUMMA_B11F5_RUNTIME_ORIGEM || '';
+if (runtimeOrigem && path.resolve(runtimeOrigem) === path.resolve(runtime)) {
+  /* Reuso no lugar (a fase anterior liquidou neste mesmo runtime):
+     só o log da sonda recomeça, sem apagar a conversa guardada. */
+  writeFileSync(path.join(runtime, 'desk.log'), '');
+} else {
+  rmSync(runtime, {recursive: true, force: true});
+  if (runtimeOrigem && existsSync(runtimeOrigem)) cpSync(runtimeOrigem, runtime, {recursive: true});
+  else if (existsSync(VIRGEM)) cpSync(VIRGEM, runtime, {recursive: true});
+  else mkdirSync(runtime, {recursive: true});
+}
 /* A passividade só dispara com um estudo em curso: semente do título. */
 {
   const caminhoEstado = path.join(runtime, 'estado.json');
@@ -94,6 +111,37 @@ else mkdirSync(runtime, {recursive: true});
   /* Na fiel, `passivityNotice` é a chave LIGADO/DESLIGADO do aviso
      (`!== false`): precisa estar ligada para o aviso poder aparecer. */
   estado.passivityNotice = true;
+  if (!runtimeOrigem) {
+    /* Varredura G3: só o travamento da semente — caminhos do virgem
+       apontam para a base da B.7 e a janela dele é 1100×700, menor que
+       a da fiel (1190×763 medido); o resto do virgem fica como está
+       (livro, plano e sessões são o fundo que o escopo estrutural
+       declara fora do par, como no par de configurações). */
+    estado.bounds = {x: 40, y: 50, width: 1190, height: 763};
+    writeFileSync(path.join(runtime, 'janela-limites.json'),
+      `${JSON.stringify({x: 40, y: 50, width: 1190, height: 763})}\n`);
+    const caminhoConfig = path.join(runtime, 'config.json');
+    const config = JSON.parse(readFileSync(caminhoConfig, 'utf8'));
+    config.runtimePath = runtime;
+    for (const curso of config.courses || []) {
+      curso.path = path.join(runtime, 'curso-b1');
+      curso.folder = curso.path;
+    }
+    writeFileSync(caminhoConfig, `${JSON.stringify(config, null, 2)}\n`);
+    /* Sessão do tutor já estável na semente: sem ela o connect cria a
+       sessão no meio do clique de envio da sonda, o lateral é
+       re-escopado e o turno se perde (medido na varredura, 14/12:
+       mensagens=0 com a caixa esvaziada). Formato = o que a própria
+       casca grava em estudo/tutor-sessoes.json ao conectar. */
+    writeFileSync(path.join(runtime, 'estudo', 'tutor-sessoes.json'), `${JSON.stringify({
+      counter: 1, current: 'ses_local_1',
+      sessions: [{
+        id: 'ses_local_1', path: 'tutor/ses_local_1', label: 'Conversa 1', preview: '',
+        started: 1797000000000, engine: 'opencode', origin: 'mesa', model: '', instruida: false,
+      }],
+      selecao: null, resumos: {},
+    })}\n`);
+  }
   writeFileSync(caminhoEstado, `${JSON.stringify(estado)}\n`);
 }
 
@@ -104,7 +152,9 @@ const ambiente = ambienteIsolado(iso, {
   SUMMA_NATIVO_TEMA: tema,
   SUMMA_NATIVO_CASCA_PDF: PDF_SINTETICO,
   SUMMA_NATIVO_TUTOR_FAKE: '1',
-  SUMMA_NATIVO_LADO_PROVA: cenario,
+  SUMMA_NATIVO_LADO_PROVA: ladoProva,
+  LANG: 'pt_BR.UTF-8',
+  LC_ALL: 'pt_BR.UTF-8',
   /* O Rust lê esta env ou o fake do repo em testes-fakes/; com o HOME
      isolado da prova, fixamos o do repo para o tutor subir. */
   SUMMA_NATIVO_FAKE_OPENCODE: process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ_PORT, 'testes-fakes', 'fake-opencode.mjs'),
@@ -113,7 +163,11 @@ const ambiente = ambienteIsolado(iso, {
 mkdirSync(homeIso, {recursive: true});
 mkdirSync(ambiente.TMPDIR, {recursive: true});
 conferirSementeSintetica(runtime, 'Cálculo ILucas');
-const filho = spawn(BIN, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+/* Fase do despejo: locale do WebKit travado em pt-BR por argv (como
+   no b6) — sem isto o navigator sai en-GB do sistema e o despejo é
+   recusado na decodificação, mesmo com a UI em pt-BR pela semente. */
+const argvFilho = ladoProva === 'estrutura' ? ['-AppleLanguages', '(pt-BR)'] : [];
+const filho = spawn(BIN, argvFilho, {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 const log = [];
 filho.stderr.on('data', (pedaco) => log.push(String(pedaco)));
 filho.stdout.on('data', (pedaco) => log.push(String(pedaco)));
@@ -154,7 +208,12 @@ async function esperarLiquidaçao() {
         const descritores = Object.values(loja.descriptors || {});
         const pronto = descritores.some((/** @type {any} */ d) => Array.isArray(d.messages) && d.messages.length >= 2);
         const soltado = cenario !== 'detach' || /clique de soltar/.test(`${lerDeskLog()}\n${log.join('')}`);
-        if (pronto && soltado) return true;
+        /* A loja grava a resposta antes de o renderer pintar o fim do
+           streaming (foto com "respondendo…"/Parar, medida na G3):
+           a foto só sai quando a sonda loga o turno liquidado. */
+        const liquidado = ladoProva === 'estrutura'
+          || /turno do lateral liquidado/.test(`${lerDeskLog()}\n${log.join('')}`);
+        if (pronto && soltado && liquidado) return true;
       } catch { /* loja ainda não gravada */ }
     }
     await esperar(500);
@@ -196,6 +255,17 @@ try {
       console.log(`lateral ${d.id}: mensagens=${d.messages?.length} entrega=${d.delivery?.status} modelo=${d.model}`);
     }
   } catch { /* sem loja: a foto e o log contam */ }
+  /* Sonda estrutura (b6): o despejo sai depois da foto; esperar o fim
+     no desk.log antes de derrubar, senão o SIGTERM corta a sonda. */
+  if (ladoProva === 'estrutura') {
+    const fimLog = Date.now() + 90000;
+    let wrote = false;
+    while (Date.now() < fimLog && !wrote) {
+      try { wrote = /desk\.estrutura \\?"fim\\?"/.test(readFileSync(path.join(runtime, 'desk.log'), 'utf8')); } catch { /* log ainda não existe */ }
+      if (!wrote) await esperar(500);
+    }
+    console.log(`sonda estrutura no desk.log: ${wrote ? 'fim' : 'NAO concluída em 90 s'}`);
+  }
 } finally {
   await derrubar();
   const linhas = `${lerDeskLog()}\n${log.join('')}`.split('\n')
