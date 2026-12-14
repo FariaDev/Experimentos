@@ -312,6 +312,14 @@ function criarMetodosLivros(deps) {
     return {id, ...preparar(base)};
   }
 
+  /* Porta de `indiceRemontado` (leitura-host.cjs): o índice refeito entra
+     com título, operações e (se a origem era títulos) o sumário do anterior. */
+  function indiceRemontado(anterior, gerado) {
+    const sumario = anterior.origemSumario === 'titulos'
+      ? {secoes: anterior.secoes, origemSumario: anterior.origemSumario} : null;
+    return ajudantes.derivarSecoes({...gerado, ...sumario, titulo: anterior.titulo, operacoes: anterior.operacoes});
+  }
+
   async function lerLeituraDoLivro(livro) {
     const dados = await lerJsonLivro(livro.id, 'leitura.json', null);
     return dados?.revisao === livro.base.leituraBase?.revisao ? dados : (livro.base.leituraBase || null);
@@ -399,12 +407,30 @@ function criarMetodosLivros(deps) {
     return {livros, pendente: confirmacaoPendente()};
   }
 
+  /* Porta do ramo de versão do `abrir` fiel (leitura-host.cjs:129-132 +
+     `guardarIndice` :76-85): índice de versão antiga é refeito dos bytes,
+     o ponto lido é remapeado e o índice novo é gravado antes de abrir. */
+  async function regenerarIndiceSeAntigo(id, livro, bytes) {
+    if (typeof deps.indexar !== 'function' || !(livro.base.versao < ajudantes.VERSAO_INDICE)) return livro;
+    const {indice: gerado} = await deps.indexar(bytes, () => {});
+    const novo = {id, ...preparar(indiceRemontado(livro.base, gerado))};
+    const leituraAntiga = normalizarLeitura(await lerLeituraDoLivro(livro), livro.total, livro.passos);
+    const {pagina, passo} = ajudantes.remapearPonto(leituraAntiga.leuAte, livro.indice.blocos, novo.indice.blocos);
+    const leituraBase = {...leituraAntiga, leuAte: {pagina, passo}, revisao: uuid()};
+    novo.base = {...novo.base, leituraBase};
+    novo.indice = {...novo.indice, leituraBase};
+    await gravarJsonLivro(id, 'indice.json', novo.base);
+    return novo;
+  }
+
   async function livrosAbrir(id) {
-    const livro = await prepararLivro(id);
+    let livro = await prepararLivro(id);
     const pdfB64 = await invoke('casca_livro_ler', {id, nome: 'livro.pdf'});
     if (!pdfB64) throw new Error('livros: PDF não encontrado');
+    const bytes = bytesDeB64(pdfB64);
+    livro = await regenerarIndiceSeAntigo(id, livro, bytes);
     const leitura = normalizarLeitura(await lerLeituraDoLivro(livro), livro.total, livro.passos);
-    return {pdf: bytesDeB64(pdfB64), indice: livro.indice, leitura};
+    return {pdf: bytes, indice: livro.indice, leitura};
   }
 
   async function livrosSalvarLeitura(id, leitura) {
