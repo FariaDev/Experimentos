@@ -63,3 +63,12 @@
   sobe 3,3% e o horizontal ~10%) nem margem: é o hinting/avanços do
   WebKitGTK. Rodada R2: `text-rendering: geometricPrecision` só na
   impressão Linux.
+- 2026-12-14 — Rodada R2 (`49420988751`): `geometricPrecision` não
+  mudou NENHUM número (medição idêntica à baseline, glifos idênticos):
+  a regra é ignorada pela impressão do WebKitGTK. Rodada R3 (várias
+  hipóteses num run só, switches temporários por env em
+  `material_pdf.rs`, removidos no commit final): baseline, hinting
+  GTK none/slight, `gtk-xft-dpi` 96, escala GTK 97%, CSS
+  `line-height:1.5` e CSS `font-size:10.65pt` (estas duas últimas
+  separam efeito: se o pitch segue o line-height/font-size, o desvio
+  é de layout; se não, é dos glifos).

@@ -1250,7 +1250,17 @@ mod nativo_impresso {
     fn disparar_render(janela: &tauri::WebviewWindow, carga: &Value) {
         let script = script_gerar(carga);
         #[cfg(target_os = "linux")]
-        let script = format!("document.documentElement.dataset.margensNoFluxo = '';{script}");
+        let script = {
+            /* TEMPORÁRIO (fatia pdf-escala, remover no commit final):
+               variante de experimento via SUMMA_PDF_ESCALA_VARIANTE injeta
+               um <style> extra antes do render. */
+            let prefixo = match std::env::var("SUMMA_PDF_ESCALA_VARIANTE").as_deref() {
+                Ok("css-lineage15") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{line-height:1.5}}';document.head.appendChild(st);",
+                Ok("css-fonte1065") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-size:10.65pt}}';document.head.appendChild(st);",
+                _ => "",
+            };
+            format!("document.documentElement.dataset.margensNoFluxo = '';{prefixo}{script}")
+        };
         let _ = janela.eval(script);
     }
 
@@ -1404,7 +1414,28 @@ mod nativo_impresso {
         use std::{cell::RefCell, rc::Rc};
         use webkit2gtk::{glib, PrintOperation, PrintOperationExt};
 
+        /* TEMPORÁRIO (fatia pdf-escala, remover no commit final):
+           variantes de experimento via SUMMA_PDF_ESCALA_VARIANTE. */
+        match std::env::var("SUMMA_PDF_ESCALA_VARIANTE").as_deref() {
+            Ok(variante @ ("hintnone" | "hintslight" | "dpi96")) => {
+                use gtk::prelude::SettingsExt;
+                if let Some(config) = gtk::Settings::default() {
+                    match variante {
+                        "hintnone" => {
+                            config.set_property("gtk-xft-hintstyle", "hintnone");
+                            config.set_property("gtk-xft-hinting", false);
+                        }
+                        "hintslight" => config.set_property("gtk-xft-hintstyle", "hintslight"),
+                        _ => config.set_property("gtk-xft-dpi", 96 * 1024),
+                    }
+                }
+            }
+            _ => {}
+        }
         let ajustes = gtk::PrintSettings::new();
+        if std::env::var("SUMMA_PDF_ESCALA_VARIANTE").as_deref() == Ok("scale97") {
+            ajustes.set(gtk::PRINT_SETTINGS_SCALE, Some("97"));
+        }
         ajustes.set_printer(glib::dgettext(Some("gtk30"), "Print to File").as_str());
         ajustes.set(gtk::PRINT_SETTINGS_OUTPUT_URI, Some(uri));
         ajustes.set(gtk::PRINT_SETTINGS_OUTPUT_FILE_FORMAT, Some("pdf"));
