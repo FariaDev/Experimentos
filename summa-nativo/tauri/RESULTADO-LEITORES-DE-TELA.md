@@ -189,6 +189,35 @@ sintético B9” no título antes de capturar. Usar os gestos do roteiro
 abaixo e filtrar `SPEECH OUTPUT` e `SPEECH DISPATCHER: Speaking` do
 log, não apenas eventos da árvore AT-SPI.
 
+### Volta do ciclo de Tab — WebKitGTK × Chromium
+
+No mesmo porte instalado (`fc31f1b`), com WebKitGTK
+`2.50.4-0ubuntu0.22.04.1`, e na fiel Electron v1.5.3, a automação
+enviou Tab real via X11 e registrou `document.activeElement` e
+`document.hasFocus()` a cada tecla. A janela nativa reteve o foco
+X11 em todo o percurso. Os traços abaixo foram iguais nos dois
+temas. O Orca ficou pausado para evitar o abort descrito acima;
+esta sonda mede foco do teclado, não fala.
+
+| Borda do ciclo | Porte (WebKitGTK), um passo por seta | Fiel (Chromium) |
+| --- | --- | --- |
+| Principal | Expandir calculadora (`#calc-toggle`) → Minimizar → Maximizar ou restaurar → Fechar → `BODY` sem foco no documento → Pular para o tutor | Expandir calculadora → Pular para o tutor |
+| Lateral solta | Anexar (`#sidechat-attach`) → `BODY` sem foco no documento → Chat lateral novo (`#sidechat-new`) | Anexar → Chat lateral novo |
+| Modal Configurações | Salvar (`#settings-save`) → `BODY` sem foco no documento → `dialog#settings-dialog` → Buscar (`#settings-search`) | Salvar → Buscar |
+
+Na lateral e no modal, Shift+Tab repetiu a mesma sequência em
+ordem inversa. Nas linhas com `BODY`, `document.hasFocus()` era
+`false`; no diálogo, era `true`. Nenhum desses nós tinha
+`tabindex` explícito, estava oculto, tinha dimensão zero ou
+apresentava conteúdo que excedesse sua área de rolagem.
+As quatro paradas batem com o sintoma observado no VoiceOver:
+o WebKitGTK deixa o foco sair do documento na volta do ciclo e,
+no modal, passa pelo diálogo antes de retomar os controles. A
+barra própria desloca a primeira parada no Linux para depois de
+Fechar. Não se mediu o DOM do WKWebView neste ensaio, portanto não
+se presume que os nós reportados pelo VoiceOver sejam idênticos.
+Não será adicionada interceptação de Tab na casca.
+
 ## macOS — VoiceOver
 
 **[~] Paridade parcial.** VoiceOver 10 (993) no macOS 26.6.2
@@ -261,6 +290,24 @@ soltar novamente e fechar pelo ×; confirmar que o chat volta à
 principal. Repetir uma vez sem NVDA para separar abertura do WebView
 e fala. Se ainda ficar em branco, coletar se o invoke retorna e
 se a navegação termina com o bootstrap da casca.
+
+## Suíte local — `test:janela`
+
+O [harness de janela](testes-janela/README.md) prova a pintura do
+`.app` de release no macOS/WKWebView, com Swift e
+`screencapture` em sessão gráfica. No Linux, `spawn swift ENOENT`
+é esperado; não se pulam as capturas para declarar a suíte verde.
+
+Na repetição isolada com `SUMMA_TESTE_SO=casca-livre` no Linux, o
+snapshot do CI voltou a registrar `após 60 s sem linha SUMMA_CASCA
+REAL desk.livre.boot`. O `desk.log` mostrou a falha ao iniciar o
+OpenCode falso no caminho do runner embutido no binário. Repetindo
+com `SUMMA_NATIVO_FAKE_OPENCODE` apontado para o caminho absoluto
+de `testes-fakes/fake-opencode.mjs` no checkout local, apareceu
+`SUMMA_CASCA REAL desk.livre.boot` e o caso avançou até
+`spawn swift ENOENT` na sonda de pintura. O boot da Livre foi
+verificado; a prova de pintura e a suíte completa ainda exigem
+macOS.
 
 ## Roteiro: VoiceOver e NVDA
 
