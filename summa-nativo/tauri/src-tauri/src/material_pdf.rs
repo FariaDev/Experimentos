@@ -1418,7 +1418,7 @@ mod nativo_impresso {
            variantes de experimento via SUMMA_PDF_ESCALA_VARIANTE. */
         match std::env::var("SUMMA_PDF_ESCALA_VARIANTE").as_deref() {
             Ok(variante @ ("hintnone" | "hintslight" | "dpi96")) => {
-                use gtk::prelude::SettingsExt;
+                use gtk::glib::object::ObjectExt;
                 if let Some(config) = gtk::Settings::default() {
                     match variante {
                         "hintnone" => {
