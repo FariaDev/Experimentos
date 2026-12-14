@@ -4325,3 +4325,45 @@ Linux/X11 virtual. A divergência da 1.5.3 é deliberada.
 Wayland, outros DPIs, monitores físicos e Windows/macOS com
 dois monitores não foram ensaiados (dono: Lucas).
 [Medidas, logs e fotos antes/depois](../tauri/RESULTADO-SEGUNDO-MONITOR.md).
+
+## MARCO Estatísticas + limpeza autorizada (13/12 ~23:50 BRT)
+
+- Estatísticas FECHADO: merge `3cab138` sobre o PR #6 +
+  merge do remoto PR #7 (`96d517c`) + fix dev-dep `fc31f1b`;
+  push `fc31f1b`, CI `49198085940` ×3 verde,
+  `ALL PROOFS CHECK` 1×/job. Suíte local final: npm 701/701,
+  fidelidade 673, check/parity/proof/tear, cargo 277/1
+  ignored, bundle assinado 23:19, janela 10/10 MD5 igual
+  (`151c394f…`), atualizador 3/3. PARIDADE 47 [x] / 8 [~].
+  Defeito do PR #7 achado e corrigido aqui: teste de
+  geometria usava `tempfile` sem dev-dependency (no Linux já
+  era dep de produção) — cargo test vermelho no macOS antes
+  do fix.
+- Claude (app já fechado, sem quit): apagados só
+  `vm_bundles/claudevm.bundle` (11 GB), `Cache` (1,0 GB),
+  `claude-code` (386 MB), `claude-code-vm` (384 MB) e
+  `Shared Dictionary` (69 MB). Intactos: `scratch-workspaces`,
+  `Partitions`, sessões, `IndexedDB`, `Local Storage`.
+  df antes/depois dessa etapa: 27.099.284 → 40.986.828 KiB
+  (+13.887.544 KiB liberados).
+- Worktrees: inventário um a um (143 registradas: limpa +
+  `git cherry` sem `+` contra o remoto = candidata).
+  Removidas 125 com `git worktree remove` (sem `--force`),
+  0 falhas, `git worktree prune` depois; branches mantidas.
+  `~/.t3/worktrees/Experimentos`: 15 GB → 797 MB.
+  Mantidas de propósito: protegidas (fase-1 no HD, esta
+  thread, `estatisticas-resumo`, `passagem-atualizacao`,
+  `item6-pdf-linux-quebras`, repo principal) e 12
+  mescladas-mas-sujas (não commitadas): `b11-r3capturas-
+  recaptura`, `geogebra-export-pixel-evidence`,
+  `b11-biblioteca-pre2`, `b11-capturas-pendentes-pre2`,
+  `b11-d23-pre2`, `f3-b7-tamanho`, `f4-setup-virgem`,
+  `f6-material-menu`, `b11-janela-isolamento`,
+  `b11-janela-iso-pre`, `b11-n36-pre2`, `rust-a5-impressao`.
+  Lista completa das 125 em `/tmp/wt-removidas.txt` (sessão).
+  df da etapa: 40.352.740 → 40.284.200 KiB (a maioria das
+  candidatas morava no HD externo; o ganho interno veio do
+  Claude). Clones `iso-*` e `recuperado-2026-12-13` intactos.
+- CloudStorage (só leitura): 16 GB, tudo Google Drive
+  (`lucasfaria947@gmail.com`), dentro só `Movies` (16 GB).
+  Nada tocado ali.
