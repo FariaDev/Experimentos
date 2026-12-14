@@ -56,14 +56,15 @@ fn comando_unix(alvo: &OsStr, revelar: bool) -> std::process::Command {
 #[cfg(not(windows))]
 fn executar(mut comando: std::process::Command) -> Result<(), String> {
     let programa = comando.get_program().to_string_lossy().into_owned();
-    let status = comando
-        .status()
+    let mut filho = comando
+        .spawn()
         .map_err(|e| format!("{programa} falhou ao lançar: {e}"))?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(format!("{programa} saiu com {status}"))
-    }
+    std::thread::spawn(move || match filho.wait() {
+        Ok(status) if status.success() => {}
+        Ok(status) => eprintln!("{programa} saiu com {status}"),
+        Err(e) => eprintln!("{programa}: espera pelo processo falhou: {e}"),
+    });
+    Ok(())
 }
 
 pub fn obsidian_disponivel() -> bool {
@@ -224,6 +225,28 @@ mod windows {
 #[cfg(all(test, not(windows)))]
 mod testes {
     use super::*;
+    use std::os::fd::OwnedFd;
+    use std::os::unix::net::UnixStream;
+    use std::process::{Command, Stdio};
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    #[test]
+    fn abertura_retorna_antes_do_processo_encerrar() {
+        let (leitura, escrita) = UnixStream::pair().unwrap();
+        let mut comando = Command::new("/bin/cat");
+        comando.stdin(Stdio::from(OwnedFd::from(leitura)));
+        let (envia, recebe) = mpsc::channel();
+        let chamada = std::thread::spawn(move || envia.send(executar(comando)).unwrap());
+
+        let resultado = recebe.recv_timeout(Duration::from_secs(5));
+        drop(escrita);
+        chamada.join().unwrap();
+        assert_eq!(
+            resultado.expect("abertura esperou o processo encerrar"),
+            Ok(())
+        );
+    }
 
     #[test]
     fn abertura_e_revelacao_usam_o_alvo_correto_sem_shell() {
