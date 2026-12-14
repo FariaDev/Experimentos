@@ -5926,7 +5926,12 @@ function focarAoMontarCompositorLateral(doc, janela, pintar) {
     if (!iniciou) {
       iniciou = true;
       pintar();
-      void iniciarFocoLateralSoltada(doc, janela);
+      const layout = new ResizeObserver(() => {
+        layout.disconnect();
+        pintar();
+        void iniciarFocoLateralSoltada(doc, janela);
+      });
+      layout.observe(painel);
       return;
     }
     const painelMovido = mudancas.some(({removedNodes}) => Array.from(removedNodes).includes(painel));
@@ -6036,7 +6041,6 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
     const estilo = document.createElement('style');
     estilo.textContent = 'html,body{height:100%}body{margin:0}#sidechat{height:100%}';
     document.head.appendChild(estilo);
-    focarAoMontarCompositorLateral(document, window, pintarSozinho);
     /* Abre o painel como a fiel o entrega solto: montado e focável. */
     await esperarSonda(() => document.querySelector('#sidechat-toggle'), 20000);
     await esperarSonda(() => sessaoAtualVar.path !== DESCRITOR_TUTOR, 20000);
@@ -6045,7 +6049,7 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
       document.querySelector('#sidechat-toggle')?.click();
       await esperarSonda(() => document.querySelector('#sidechat-prompt'), 2000);
     }
-    pintarSozinho();
+    focarAoMontarCompositorLateral(document, window, pintarSozinho);
     new MutationObserver(pintarSozinho).observe(document.body, {childList: true, attributes: true, subtree: true});
     const ciclo = setInterval(pintarSozinho, 1000);
     ciclo.unref?.();

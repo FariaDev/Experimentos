@@ -246,7 +246,7 @@ describe('costuras do porte achadas na auditoria', () => {
     assert.ok(cascaHtml.includes('focarAoMontarCompositorLateral(document, window, pintarSozinho);'));
   });
 
-  test('a lateral foca na montagem sem esperar a sessão e preserva o foco após mover o painel', () => {
+  test('a lateral foca após montar o painel na sessão e preserva o foco após movê-lo', () => {
     const chamadas = [];
     const body = {};
     const compositor = {};
@@ -257,6 +257,7 @@ describe('costuras do porte achadas na auditoria', () => {
     }};
     let montou = false;
     let avisarMudanca;
+    let avisarLayout;
     const doc = Object.assign(new EventTarget(), {
       body, activeElement: body, hasFocus: () => true,
       querySelector: (seletor) => {
@@ -278,6 +279,11 @@ describe('costuras do porte achadas na auditoria', () => {
           assert.deepEqual(opcoes, {childList: true, subtree: true});
         }
       },
+      ResizeObserver: class {
+        constructor(avisar) { avisarLayout = avisar; }
+        observe(alvo) { assert.equal(alvo, painel); }
+        disconnect() { chamadas.push('layout'); }
+      },
       iniciarFocoLateralSoltada: (documento, alvo) => {
         chamadas.push([documento, alvo]);
         focarCompositor(documento);
@@ -288,7 +294,7 @@ describe('costuras do porte achadas na auditoria', () => {
       },
     });
     const bootLateral = shimBoot.slice(shimBoot.indexOf('if (ehLateralSoltado && typeof document'));
-    assert.match(bootLateral, /focarAoMontarCompositorLateral\(document, window, pintarSozinho\);[\s\S]*?await esperarSonda\(\(\) => sessaoAtualVar.path !== DESCRITOR_TUTOR, 20000\)/);
+    assert.match(bootLateral, /await esperarSonda\(\(\) => sessaoAtualVar.path !== DESCRITOR_TUTOR, 20000\);[\s\S]*?await esperarSonda\(\(\) => document.querySelector\('#sidechat-prompt'\), 2000\);\s*}\s*focarAoMontarCompositorLateral\(document, window, pintarSozinho\);/);
     focar(doc, janela, () => {
       painel.parentElement = body;
       chamadas.push('pintou');
@@ -296,7 +302,12 @@ describe('costuras do porte achadas na auditoria', () => {
     assert.deepEqual(chamadas, []);
     montou = true;
     avisarMudanca([{removedNodes: []}]);
-    assert.deepEqual(chamadas, ['pintou', [doc, janela]]);
+    assert.deepEqual(chamadas, ['pintou']);
+    assert.equal(doc.activeElement, body);
+    painel.parentElement = apoio;
+    avisarMudanca([{removedNodes: [painel]}]);
+    avisarLayout();
+    assert.deepEqual(chamadas, ['pintou', 'layout', 'pintou', [doc, janela]]);
     assert.equal(doc.activeElement, compositor);
 
     doc.activeElement = body;
@@ -305,7 +316,7 @@ describe('costuras do porte achadas na auditoria', () => {
     painel.parentElement = apoio;
     avisarMudanca([{removedNodes: [painel]}, {removedNodes: [painel]}]);
     assert.equal(doc.activeElement, compositor);
-    assert.deepEqual(chamadas.slice(2), ['pintou', 'refocou']);
+    assert.deepEqual(chamadas.slice(4), ['pintou', 'refocou']);
 
     const outroControle = {};
     doc.activeElement = outroControle;
@@ -314,7 +325,7 @@ describe('costuras do porte achadas na auditoria', () => {
     doc.activeElement = body;
     avisarMudanca([{removedNodes: [painel]}]);
     assert.equal(doc.activeElement, body);
-    assert.equal(chamadas.length, 4);
+    assert.equal(chamadas.length, 6);
   });
 
   test('a lateral espera o foco do documento e não refoca a cada reativação', () => {
