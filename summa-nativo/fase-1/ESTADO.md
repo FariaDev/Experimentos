@@ -4281,3 +4281,12 @@ Atualizar itens 12 e 16 do PARIDADE/ESTADO nessa hora.
   Tauri ou aviso de troca manual. Reconhecimento da origem
   1.5.3 no porte casa com o item A (mesma pasta "Mesa de
   Estudos" + versões já registradas no boot).
+- df re-medido em 13/12 ~23:05: 24.354.036 KiB (ainda abaixo
+  do piso 24.414.063 KiB; retomada do Estatísticas segue
+  pendente de disco, sequência exata registrada acima).
+- Item B (complemento): a checagem da fiel lê
+  `releases/latest` do GitHub (`updater-check.cjs`, via
+  `updater.cjs`) e exige versão anunciada mais nova; o
+  `switchTarget` sai de `nativeSwitch.switchTarget
+  ({platform, arch})` com origem gateada por
+  `update-origin.cjs`. Mapa suficiente para a fatia B.
