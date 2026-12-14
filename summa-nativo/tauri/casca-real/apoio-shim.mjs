@@ -827,12 +827,13 @@ export function criarMetodosTutor(deps) {
       if (!tutorLigado()) return stubNomeado('opencodeProviders')();
       registrarReal('opencodeProviders', 'GET /api/integration do fake');
       const binario = deps.tutorBinario();
+      const platform = typeof deps.plataforma === 'function' ? deps.plataforma() : 'darwin';
       try {
         const resposta = await tutorHttp('GET', '/api/integration');
         if (resposta.status !== 200) throw Error(`HTTP ${resposta.status}`);
-        return {state: 'ready', ...providerView(resposta.payload), binary: binario, platform: 'darwin'};
+        return {state: 'ready', ...providerView(resposta.payload), binary: binario, platform};
       } catch {
-        return {state: 'unreachable', providers: [], others: [], binary: binario, platform: 'darwin'};
+        return {state: 'unreachable', providers: [], others: [], binary: binario, platform};
       }
     },
     tutorWarm: async () => {
