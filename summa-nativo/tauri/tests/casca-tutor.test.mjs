@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
+import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {
   anotarModelos, capacidadesTutor, catalogoDoServe, criarTradutorTutor, usoDeContexto,
 } from '../casca-real/tutor-fake.mjs';
@@ -161,11 +162,14 @@ test('turno de verdade contra o fake servindo: prompt aceito, deltas KaTeX e set
 /* ---- O caminho desk.* do shim com o fake ligado (invoke fakeado) ---- */
 
 const comandosTutor = [];
+const estudo = new Map();
+let recusarPrompt = false;
 const MODELOS_HTTP = {data: [
   {id: 'deepseek-v4.1-flash-free', providerID: 'opencode', name: 'DeepSeek V4.1 Flash Free', capabilities: {input: ['text', 'image']}, variants: [{id: 'low'}, {id: 'high'}], cost: [{input: 0, output: 0}], limit: {context: 200000}},
   {id: 'gpt-5.5', providerID: 'opencode', name: 'GPT 5.5', capabilities: {input: ['text', 'image']}, variants: [{id: 'high'}], cost: [{input: 1.25, output: 10}], limit: {context: 400000}},
 ]};
 globalThis.window = globalThis;
+globalThis.__summaB7 = {ajudantes, nucleos};
 globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
 globalThis.__TAURI_INTERNALS__ = {
   invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
@@ -174,6 +178,11 @@ globalThis.__TAURI_INTERNALS__ = {
       return {dir: '/tmp/casca-teste-b3', estadoJson: null, pdf: null, medir: false, tutorFake: true, tutorBinario: '/fake/opencode'};
     }
     if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
+    if (comando === 'casca_estudo_ler') return estudo.get(args.nome) ?? null;
+    if (comando === 'casca_estudo_gravar') {
+      estudo.set(args.nome, args.texto);
+      return null;
+    }
     if (comando === 'casca_tutor_http') {
       const {metodo, rota} = args;
       if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: 'ses_sumnativo-b3'}}};
@@ -189,6 +198,7 @@ globalThis.__TAURI_INTERNALS__ = {
       if (metodo === 'GET' && rota === '/api/command') return {status: 200, payload: {data: [{name: 'init', description: 'guia'}]}};
       if (metodo === 'GET' && rota.includes('/message?')) return {status: 200, payload: {data: []}};
       if (metodo === 'POST' && rota.endsWith('/prompt')) {
+        if (recusarPrompt) return {status: 503, payload: null};
         return {status: 200, payload: {data: {type: 'user', id: args.corpo ? JSON.parse(args.corpo).id : 'msg_x'}}};
       }
       if (metodo === 'POST' && rota.endsWith('/model')) return {status: 204, payload: null};
@@ -235,6 +245,37 @@ test('prompt aceito abre o turno no ouvinte onEvent e devolve streaming', async 
   const http = comandosTutor.find(([c, a]) => c === 'casca_tutor_http' && a.rota.endsWith('/prompt'));
   assert.ok(JSON.parse(http[1].corpo).text.includes('Explique.')); // B.8: texto vai dentro do prompt montado
   assert.ok(JSON.parse(http[1].corpo).text.includes('/tmp/x.pdf')); // B.8: refs do PDF entram de verdade no prompt
+});
+
+test('estatísticas da matéria contam só o prompt aceito e não guardam seu texto', async () => {
+  const filtro = {period: 'all', courseId: 'curso-b1'};
+  const antes = (await desk.studyStatsSummary(filtro)).totals.prompts;
+  const prompt = {
+    text: 'Pergunta sintética privada.', attemptId: 'pergunta-stats', model: 'opencode/deepseek-v4.1-flash-free',
+    images: [{capturedAt: 1, exercise: '  Lista 2 · Q3  '}],
+  };
+
+  recusarPrompt = true;
+  try {
+    assert.equal((await desk.prompt(prompt)).sent, false);
+    assert.equal((await desk.studyStatsSummary(filtro)).totals.prompts, antes);
+  } finally {
+    recusarPrompt = false;
+  }
+
+  assert.equal((await desk.prompt(prompt)).streaming, true);
+  assert.equal((await desk.studyStatsSummary(filtro)).totals.prompts, antes + 1);
+  const persistido = estudo.get('study-stats.json');
+  const registro = JSON.parse(persistido).prompts.at(-1);
+  assert.equal(registro.courseId, filtro.courseId);
+  assert.equal(registro.engine, 'opencode');
+  assert.equal(registro.model, prompt.model);
+  assert.equal(registro.attempt, 1);
+  assert.equal(registro.exercise, 'Lista 2 · Q3');
+  assert.ok(!persistido.includes(prompt.text));
+
+  assert.equal((await desk.prompt(prompt)).streaming, true);
+  assert.equal((await desk.studyStatsSummary(filtro)).totals.prompts, antes + 1);
 });
 
 test('status e provedores têm formato completo (nunca undefined para o renderer)', async () => {
