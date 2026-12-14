@@ -4248,3 +4248,27 @@ Atualizar itens 12 e 16 do PARIDADE/ESTADO nessa hora.
   `restauracao.rs`, c3 já afirma "não stale não remapeia";
   falta a prova por mutação), depois A (migração de dados) e
   B (PASSAGEM-ATUALIZACAO.md), aprovados pelo Lucas em 13/12.
+
+## Preparos leves com disco abaixo do piso (13/12 ~22:50)
+
+- S1/c3: ponto de mutação localizado em
+  `restauracao.rs:1490` (`materiais != "keep" && stale`); sem
+  o `&& stale`, o grupo c3 (origem existe, auto) vira decidido
+  e o assert "grupo não stale NÃO remapeia no auto"
+  (`revisor_p2_config_externa_so_remapeia_grupos_decididos`)
+  falha — é a prova por mutação a rodar quando o disco
+  permitir (cargo test dirigido + restaurar + verde). Os 2
+  testes das fixtures stale:true são os `revisor_p2_*` de
+  `restauracao.rs` (fixture c1/c2/c3), do commit `caa6f4f`.
+- Item A (migração): leitura lado a lado mostra que o porte
+  já usa a MESMA pasta da 1.5.3 — `dir_casca_de`
+  (`lib.rs:106`, base por SO + "Mesa de Estudos") espelha
+  `defaultUserDataDirectory`/`LEGACY_DATA_FOLDER` do
+  `user-data.cjs` fiel, com testes Rust dos 3 SOs
+  (`lib.rs:2016`). Resta na fatia A: provar com dados
+  sintéticos em pasta temporária (guarda de isolamento),
+  tratar o resíduo de `localStorage` do renderer (densidade
+  + rascunhos do sidechat vivem no perfil do WKWebView, não
+  na pasta comum — preferência/efêmero, não dado de estudo)
+  e o passo de campo Win/Linux no DEVIN.md §7. Lista PODE
+  segue esgotada; item 6 segue sem mesclar.
