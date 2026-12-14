@@ -15,7 +15,7 @@ pt-BR, 1100 × 700 na principal, sem PDF carregado.
 | Superfície | Fiel 1.5.3 | Porte Tauri | Evidência (claro / escuro) |
 | --- | --- | --- | --- |
 | Principal | Orca passou por título/abas, Busca, leitor, tutor e compositor. | Anunciou título, Menu da Summa, matéria, Plano, Estudar e Buscar ações. Ao avançar por Tab de Buscar ações a Configurações, houve foco na tela, mas o anúncio faltou e os Tabs seguintes só ecoaram a tecla. Isso ocorreu nos dois temas. Em percurso reverso separado, o Orca anunciou controles do tutor e da calculadora. | Fiel: [claro](capturas-prova-leitores/linux/fiel-claro-principal.png) / [escuro](capturas-prova-leitores/linux/fiel-escuro-principal.png). Porte: [claro](capturas-prova-leitores/linux/porte-claro-principal.png) / [escuro](capturas-prova-leitores/linux/porte-escuro-principal.png); [foco sem anúncio](capturas-prova-leitores/linux/porte-claro-foco-configuracoes.png). |
-| Lateral solta | Título, ações e compositor anunciados nos dois temas. | Título final “Chat lateral” (antes, “Tauri App frame”), ações e compositor anunciados no escuro. No claro, o percurso falou o título, “Chat lateral novo” e “Mais opções”, sem completar o restante depois de 18 Tabs. Em relação à fiel, “Mensagem no chat lateral” foi anunciada como `embedded`, não `entry`. | Fiel: [claro](capturas-prova-leitores/linux/fiel-claro-lateral.png) / [escuro](capturas-prova-leitores/linux/fiel-escuro-lateral.png). Porte: [claro](capturas-prova-leitores/linux/porte-claro-lateral.png) / [escuro](capturas-prova-leitores/linux/porte-escuro-lateral.png). |
+| Lateral solta | Título, ações e compositor anunciados nos dois temas. | Título final “Chat lateral” (antes, “Tauri App frame”), ações e compositor anunciados nos dois temas nas repetições. O silêncio da primeira corrida clara não se repetiu. “Mensagem no chat lateral” ainda foi anunciada como `embedded`, não `entry`. | Fiel: [claro](capturas-prova-leitores/linux/fiel-claro-lateral.png) / [escuro](capturas-prova-leitores/linux/fiel-escuro-lateral.png). Porte: [claro](capturas-prova-leitores/linux/porte-claro-lateral.png) / [escuro](capturas-prova-leitores/linux/porte-escuro-lateral.png). |
 | Modal Configurações | Título, Busca, seções, campos e ações anunciados. | Título e sequência de rótulos correspondem; ambos os temas passaram de Salvar novamente para Buscar sem sair do modal e Escape fechou. O Orca chamou Buscar, Nome da matéria e Pasta dos PDFs de `embedded`, em vez de `entry`. | Fiel: [claro](capturas-prova-leitores/linux/fiel-claro-modal.png) / [escuro](capturas-prova-leitores/linux/fiel-escuro-modal.png). Porte: [claro](capturas-prova-leitores/linux/porte-claro-modal.png) / [escuro](capturas-prova-leitores/linux/porte-escuro-modal.png). |
 | Barra própria | “Menu da Summa” foi anunciado; não ouvi os três botões de janela no ciclo de Tab/Shift+Tab comparado. | “Menu da Summa” foi anunciado ao avançar. Shift+Tab no início do ciclo anunciou “Fechar” → “Maximizar ou restaurar” → “Minimizar”; Tab percorreu na ordem inversa. Os três nomes aparecem nos dois temas. Não acionei os botões de janela nesta prova. | [Transcrição](capturas-prova-leitores/linux/orca-fala.txt), seções `barra` e `principal`. |
 
@@ -26,20 +26,92 @@ tecla e o caminho temporário da semente. As capturas mostram o estado
 da janela, não a fala. Usei o Orca de fato no display, com
 `Orca+KP_Enter`, `B`/Shift+B, Tab/Shift+Tab e Escape conforme a superfície.
 
-**Diagnóstico e próximo passo (dono: Devin, porte Linux).**
-O controle GTK nativo falou e a fiel completou os percursos na mesma
-sessão Plasma. Um WebKitGTK independente com botões `aria-haspopup`
-também anunciou Busca, Configurações e o botão seguinte. No porte,
-o problema aparece após o foco em Configurações no percurso de
-teclado; o log do Orca mostra `getTextAtOffset` na inferência de rótulo
-do script WebKitGtk e `atspi_error: Did not receive a reply`. Abrir
-Configurações diretamente com o ponteiro, em novo lançamento, falou
-o gatilho e permitiu percorrer o modal. Isso não isola se a origem é
-WebKitGTK, Orca ou a interação com a casca; não apliquei um contorno
-sem causa verificada. Repetir o percurso de teclado com Orca/WebKitGTK
-atuais em GNOME e reduzir o caso usando o mesmo DOM/estado de foco,
-sem desativar a acessibilidade. GNOME/Wayland, AT adicional e áudio
-gravado não foram verificados.
+### Diagnóstico — janela principal
+
+Quatro lançamentos do porte instalado, cada um com processo e HOME
+isolado novos, na ordem **escuro → claro → escuro → claro**. Na mesma
+sessão Orca, executei `Orca+KP_Enter`, B/Shift+B e 24 Tabs. Nas quatro
+corridas, depois de “Buscar ações”, o Orca recebeu o foco de
+“Configurações” (`combo box`) mas não o anunciou. A fiel clara com os
+mesmos gestos anunciou “Configurações collapsed push button” e seguiu.
+O controle GTK nativo também falou na mesma sessão.
+
+| Porte (ordem de lançamento) | Orca: início da inferência | Apport: PID do WebKitWebProcess abortado | Dump após o silêncio |
+| --- | --- | --- | --- |
+| 1 — escuro | 02:48:20.633683 | 27746, 02:48:20, sinal 6 | 32 nós, 0,01 s |
+| 2 — claro | 02:48:33.136615 | 28204, 02:48:33, sinal 6 | 32 nós, 0,01 s |
+| 3 — escuro | 02:48:45.625593 | 28673, 02:48:45, sinal 6 | 32 nós, 0,01 s |
+| 4 — claro | 02:48:58.118802 | 29068, 02:48:58, sinal 6 | 32 nós, 0,02 s |
+
+Em 4/4, a inferência de rótulo do Orca 42 (`WebKitGtk.speech_generator`
+→ `label_inference.inferFromTextLeft`) consulta o texto da linha via
+`Atspi.Text.get_text_at_offset` e recebe
+`atspi_error: Message recipient disconnected from message bus without replying (1)`.
+Cada PID da tabela é o filho WebKit identificado antes dos Tabs; o
+processo Tauri ainda estava aberto. O dump `python3-pyatspi` chega à
+moldura GTK e ao menu nativo, mas falha ao entrar na árvore web:
+`The name org.webkit.app-….Sandboxed.WebProcess-… was not provided by any .service files (1)`.
+Portanto, nas quatro repetições o silêncio não foi só demora na fala:
+o processo que atendia a árvore web abortou antes de responder.
+
+Num core de uma corrida anterior do porte, o GDB mostrou
+`SIGABRT → abort → libwebkit2gtk-4.1.so.0 → GIO` (GTK
+`3.24.33-1ubuntu2.2`, WebKitGTK `2.50.4-0ubuntu0.22.04.1`,
+build ID `5453dc26598bc698bee8376a0266f979a653dac7`, pyatspi
+`2.38.2-1`). Sem símbolos de depuração, a desmontagem liga o ponto
+de aborto à checagem de índice no caminho que conta caracteres UTF-8
+e extrai a substring. Isso é consistente com o acesso a
+`mapping[offset]` em `UTF16OffsetToUTF8`, chamado por
+[`textAtOffset`](https://github.com/WebKit/WebKit/blob/webkitgtk-2.50.4/Source/WebCore/accessibility/atspi/AccessibilityObjectTextAtspi.cpp).
+Não determinei o valor do índice nem qual posição do DOM o produziu.
+Os bugs WebKit [#278980](https://bugs.webkit.org/show_bug.cgi?id=278980)
+(mesma conversão, outra chamada) e
+[#323431](https://bugs.webkit.org/show_bug.cgi?id=323431)
+(`GetTextAtOffset`, intervalo invertido em vez da checagem de índice
+observada aqui) são relacionados, não duplicatas confirmadas.
+
+Para testar sem a casca, executei dois controles GTK3 com a mesma
+biblioteca WebKitGTK. Botões simples com `aria-haspopup` passaram.
+Um cabeçalho reduzido com o mesmo trecho Estudar → Buscar ações →
+Configurações (grupos flex, menus ocultos, ícone, rótulo ARIA e troca de
+`title` no foco) reproduziu a falta de anúncio em Configurações e
+`Did not receive a reply` na mesma consulta do Orca. Nesse controle o
+WebKitWebProcess ainda existia; não equiparo esse timeout ao aborto
+do porte. O controle não usa Tauri, `shim-boot.mjs`, janela lateral nem
+overlay próprio. No porte e nos filhos não encontrei `WEBKIT_DISABLE_*`,
+`GTK_A11Y`, `NO_AT_BRIDGE`, `GTK_MODULES`, `AT_SPI_BUS_ADDRESS` ou
+`GDK_BACKEND` definidos. Herdavam `DISPLAY` e `DBUS_SESSION_BUS_ADDRESS`;
+`org.a11y.Bus.GetAddress` respondia e `toolkit-accessibility` era
+`true`. Nenhuma desativação da ponte encontrada na casca.
+
+### Diagnóstico — lateral solta
+
+Cinco outros lançamentos limpos na ordem **escuro → claro → escuro →
+claro → claro**, destacando e ativando a janela “Chat lateral” antes de
+repetir os 24 Tabs. Em **3/3 claras e 2/2 escuras**, o Orca anunciou
+ações, compositor e Anexar, sem exceção AT-SPI no percurso. O dump
+retornou 148 nós em 0,11–0,19 s, com os dois documentos web, incluindo
+`embedded: 'Mensagem no chat lateral'`. Na fiel clara, a árvore da
+lateral e a fala mostram `entry`. O rótulo coincide; o papel, não.
+
+Na corrida clara original, o Apport registrou `SIGABRT` de
+`at-spi2-registryd` às 02:42:43, durante os Tabs, e em seguida o Orca
+registrou `The application no longer exists (0)` ainda recebendo foco
+do compositor. Houve outro aborto do registrador no fim da segunda
+corrida escura da lateral, sem perda do percurso nem do dump nessa
+corrida. Não há evidência de que o silêncio inicial da lateral fosse
+o mesmo aborto de WebKit reproduzido na principal.
+
+**Contorno e próximo passo (dono: Devin, porte Linux).** Num lançamento
+novo, `Ctrl+,` abre Configurações sem passar pelo gatilho com Tab.
+Confirmei a árvore do modal e a fala de Busca e das seções nos dois
+temas; abrir direto com o ponteiro também funcionou. Isso não repara a
+árvore após o aborto nem permite aceitar a navegação da principal.
+Para quem precisa do percurso de teclado completo, usar a fiel até
+revalidar com WebKitGTK/Orca atuais em GNOME. Não alterei a casca:
+o ponto de aborto está na biblioteca e o timeout da mesma consulta
+ocorreu sem a casca. GNOME/Wayland, versões mais recentes, AT adicional
+e gravação de áudio não foram verificados.
 
 Para reproduzir no Plasma/X11, instalar `orca at-spi2-core
 speech-dispatcher speech-dispatcher-espeak-ng`, herdar o D-Bus e o
