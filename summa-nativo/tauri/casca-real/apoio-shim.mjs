@@ -367,6 +367,8 @@ function partesDeImagem(payload) {
  *   registrarGravacaoOk?: () => void,
  *   turnoRevisavel?: () => boolean,
  *   lembrarTurnoAluno?: (conversaId: string, texto: string, revisavel: boolean) => void,
+ *   cursoDoPrompt?: () => string,
+ *   registrarPromptAceito?: (prompt: {id: string, courseId: string, engine: string, model: string, attempt?: number, exercise?: string}) => Promise<void>,
  *   recusaRodada?: () => string | Promise<string>,
  *   autorizarPdfsChat?: (pdfs: any[]) => Promise<{pdfs: any[], ignorados: string[]}>,
  *   lerResume?: () => Promise<any>,
@@ -584,6 +586,7 @@ export function criarMetodosTutor(deps) {
          estiver aberta quando a resposta voltar. */
       const conversaDoTurno = String(descricao.path || '');
       const turnoRevisavel = typeof deps.turnoRevisavel === 'function' ? deps.turnoRevisavel() !== false : true;
+      const courseId = deps.cursoDoPrompt?.() || '';
       /* MCP `mesa` registrado no envio (antes do primeiro turno da pasta) e
          prompt base no canal de instruções da sessão — os dois canais que a
          1.5.3 abre antes de entregar. Falha de instrução cai no prefixo: o
@@ -660,6 +663,16 @@ export function criarMetodosTutor(deps) {
         await gravarLojaSessoes(loja);
       }
       tradutorTutor.abrirTurno(String(item.id || corpo.id));
+      if (deps.registrarPromptAceito) {
+        const capturas = (Array.isArray(payload?.images) ? payload.images : [])
+          .filter((/** @type {any} */ imagem) => imagem && typeof imagem === 'object' && Number(imagem.capturedAt) > 0);
+        const exercise = capturas.map((/** @type {any} */ imagem) => imagem.exercise)
+          .find((/** @type {any} */ valor) => typeof valor === 'string' && valor.trim());
+        await deps.registrarPromptAceito({
+          id: String(item.id || corpo.id), courseId, engine: 'opencode', model: String(corpo.model || ''),
+          ...(capturas.length ? {attempt: 1, exercise} : {}),
+        }).catch((erro) => registrarChamada('studyStatsPrompt', String(erro)));
+      }
       if (payload?.steer === true) {
         /* `steerNow` do adaptador: o envio com `delivery:'steer'` já entrou
            como mensagem do turno; o interrupt com resume é o "enviar agora". */

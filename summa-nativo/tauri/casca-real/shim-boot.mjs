@@ -3773,6 +3773,8 @@ const deskReal = {
     lembrarTurnoAluno: (/** @type {string} */ conversaId, /** @type {string} */ texto, /** @type {boolean} */ revisavel) => {
       lojaTurnosAluno.lembrar(conversaId, texto, {revisaoPossivel: revisavel});
     },
+    cursoDoPrompt: () => cursoAtualB7().id,
+    registrarPromptAceito: (prompt) => obterEstudoB7().registrarPromptAceito(prompt),
     abrirRodadaProva: async (examId) => { await obterEstudoB7().abrirRodada(examId); },
     capasDeSessao: (descritor) => {
       const cartao = obterCartaoB7();
