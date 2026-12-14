@@ -152,8 +152,9 @@ fn url_da_lateral(idioma: &str) -> String {
 /// prova da fatia: o clique de soltar não abria nada), então o shim abre
 /// esta janela com a própria casca e, nela, esconde tudo menos o painel
 /// lateral. Idempotente: janela viva é mostrada e focada.
+/// No Windows, o WebView2 não pode criar a filha dentro do IPC síncrono.
 #[tauri::command]
-pub fn casca_sidechat_soltar(
+pub async fn casca_sidechat_soltar(
     app: AppHandle,
     largura: Option<f64>,
     altura: Option<f64>,
@@ -1271,6 +1272,17 @@ mod testes_janela {
         assert_eq!(url_da_lateral("pt-BR"), "casca.html?lang=pt-BR");
         let fonte = include_str!("janela.rs");
         assert!(!fonte.contains(".title(\"Chat lateral\")"), "sem título PT fixo na lateral");
+    }
+
+    #[test]
+    fn comando_de_soltar_lateral_e_assincrono_para_webview2() {
+        fn exige_async<Fut>(
+            _: impl Fn(AppHandle, Option<f64>, Option<f64>, Option<f64>, Option<f64>) -> Fut,
+        ) where
+            Fut: std::future::Future<Output = Result<bool, String>>,
+        {
+        }
+        exige_async(casca_sidechat_soltar);
     }
 
     #[test]

@@ -215,7 +215,52 @@ fechado/aberto e, nas bordas dos três ciclos, registrar VO+F4,
 
 ## Windows — NVDA
 
-Resultado pendente.
+**[~] A lateral solta da instalação NSIS ficou em branco nos dois
+temas.** Windows Server 2022 x64 (20348.5622), NVDA 2026.3.2 e
+WebView2 159.0.4402.55; porte do
+[CI 49199455153](https://github.com/FariaDev/Experimentos/actions/runs/49199455153)
+(`bfbe5e8`), comparado à fiel Electron v1.5.3.
+[Visualizador de Fala, capturas e percurso](capturas-leitores-de-tela/windows/RESULTADO-WINDOWS.md).
+
+- Na principal, NVDA anunciou Configurações após Buscar ações, sem
+  o silêncio do Orca. Anunciou também “Minimizar”, “Maximizar ou
+  restaurar” e “Fechar” da barra própria nos dois temas.
+- No modal, Salvar voltou a Buscar. Escape fechou e não devolveu o
+  foco ao botão que abriu o diálogo em nenhum dos apps; o primeiro
+  Tab depois de fechar alcançou Minimizar no porte, devido à barra
+  própria, e “Pular para o tutor” na fiel.
+- Ao soltar o chat no porte, NVDA anunciou “Tauri App”: a janela
+  nativa tinha menu, mas nenhum conteúdo ou controle; o chat
+  continuou docado. A fiel abriu “Chat lateral”, com o compositor
+  focado. As provas B.11 fatias 5/13/16 não estabeleciam o
+  funcionamento da lateral no instalador Windows; a fatia 5
+  excluía explicitamente GUI Win/Linux.
+
+**Diagnóstico e correção.** Na versão testada o clique interceptado
+pela casca invocava `casca_sidechat_soltar`, um comando síncrono que
+esperava `WebviewWindowBuilder::build()` antes de recolher o painel
+docado. O [Tauri 2.13.0 documenta bloqueio no Windows](https://docs.rs/tauri/2.13.0/tauri/webview/struct.WebviewWindowBuilder.html#method.new)
+ao criar WebViews em IPC síncrono ([Wry #583](https://github.com/tauri-apps/wry/issues/583)).
+A janela nativa apareceu, mas nem o bootstrap da filha (que
+publica o título) nem a continuação na principal ficaram visíveis,
+como seria esperado nesse bloqueio. O código usa a URL de app
+resolvida pelo Tauri e a capability padrão já inclui
+`mesa-sidechat`; o menu herdado e o título inicial não explicam
+o chat ainda docado. A causa é a hipótese principal amparada pelo
+caminho executado e pelo defeito documentado; não houve trace do
+WebView2 para distinguir bloqueio de falha de carregamento no
+instalador antigo. O comando agora roda como IPC assíncrono, como
+recomenda o Tauri, com teste que exige esse contrato. Nenhuma
+mudança de protocolo, permissões, CSP ou renderer vendorizado.
+
+**Reprova no NSIS novo:** em lançamento limpo, soltar a lateral nos
+dois temas com NVDA e verificar que o chat sai da principal, a filha
+fica com o título “Chat lateral”, o compositor recebe o foco antes
+de Tab e o NVDA percorre as ações e o compositor. Voltar à Mesa,
+soltar novamente e fechar pelo ×; confirmar que o chat volta à
+principal. Repetir uma vez sem NVDA para separar abertura do WebView
+e fala. Se ainda ficar em branco, coletar se o invoke retorna e
+se a navegação termina com o bootstrap da casca.
 
 ## Roteiro: VoiceOver e NVDA
 
