@@ -892,8 +892,30 @@ resto 58).
   AX da principal e da lateral solta com os mesmos nomes;
   corrigidos título/zoom por janela chamadora (Rust) e título da
   lateral + rótulos da barra própria no idioma da UI (shim).
-  Leitor de tela real (VoiceOver) e barra própria Win/Linux seguem
-  para a verificação final (Lucas/máquina); o item continua [~].
+  Prova de campo (§7, passo 4): com Orca 42 no Linux, o porte
+  instalado anunciou a barra própria e percorreu o modal e a lateral
+  solta nos dois temas; campos editáveis foram anunciados como
+  `embedded`, não `entry` como na fiel. Na janela principal,
+  4/4 lançamentos limpos abortaram no WebKitGTK 2.50.4 ao chegar a
+  Configurações; a fiel 1.5.3 seguiu. A conversão de offsets AT-SPI
+  abortou dentro do WebKit, e o DOM real reproduziu a queda sem Tauri.
+  O contorno versionado na casca Linux é só uma proposta, não
+  implementada. No macOS, VoiceOver não anunciou o estado recolhido
+  dos pop-ups e houve paradas extras no ciclo de Tab, com
+  diferenças registradas na API AX. Em `06a4869`, o compositor
+  da lateral solta recebeu foco inicial em 0/4 tentativas.
+  A casca passou a esperar o layout do textarea após reinserir
+  o painel antes de focar; VoiceOver confirmou 4/4 no bundle
+  otimizado local. Reteste no bundle de CI de `310e32b` pendente.
+  No NSIS Windows, NVDA percorreu principal, modal e barra própria;
+  a lateral solta ficou em branco no primeiro NSIS e funcionou no
+  reteste de `5dcc2f7` após tornar a criação assíncrona. A casca
+  agora cria a lateral com título localizado; NVDA anunciou “Chat
+  lateral” sem “Tauri App” nas quatro solturas de `8047e43`.
+  Em `06a4869`, NVDA confirmou o foco inicial no compositor em
+  0/4 no porte e 4/4 na fiel. Reteste no NSIS de `310e32b`
+  pendente. O item continua [~].
+  [Resultados e evidências](../tauri/RESULTADO-LEITORES-DE-TELA.md).
 
 ## Atualizador e instaladores (parte final)
 
