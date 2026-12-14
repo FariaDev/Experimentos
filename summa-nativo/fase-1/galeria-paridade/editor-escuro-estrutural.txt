@@ -1,0 +1,22 @@
+fiel: /Volumes/Hd 1tb/summa-slices/varredura-g2-base/fiel-editor-escuro.json (locale pt-BR, 125 linhas)
+porte: /Volumes/Hd 1tb/summa-slices/varredura-g2-base/porte-editor-escuro.json (locale pt-BR, 125 linhas)
+falhas: 18
+CAIXA body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1): fiel=[64,-228,620,877] porte=[64,112,620,877]
+CAIXA body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>canvas:nth-of-type(1): fiel=[64,-228,620,877] porte=[64,112,620,877]
+FALTA-NO-PORTE body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>span:nth-of-type(1) <span> ""
+CAIXA body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>section:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>span:nth-of-type(1): fiel=[121,633,82,6] porte=[121,633,73,6]
+FALTA-NO-PORTE body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>section:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>span:nth-of-type(1)>i:nth-of-type(1) <i> ""
+CAIXA body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>section:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>span:nth-of-type(2): fiel=[206,634,82,4] porte=[197,634,73,4]
+CAIXA body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>section:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>span:nth-of-type(3): fiel=[292,634,163,4] porte=[274,634,181,4]
+TEXTO body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>section:nth-of-type(1)>div:nth-of-type(3)>span:nth-of-type(1): fiel="6 / 6" porte="0 / 2"
+ATTR body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>section:nth-of-type(1)>div:nth-of-type(3)>span:nth-of-type(1) title: fiel="Passo 6 de 6 nesta seção" porte="Passo 0 de 2 nesta seção"
+ATTR body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>section:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(2) title: fiel="Este passo não tem texto para guardar." porte="Avance um passo para liberar."
+TEXTO body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>section:nth-of-type(1)>div:nth-of-type(3)>span:nth-of-type(2): fiel="Este passo não tem texto para guardar." porte="Avance um passo para liberar."
+ATTR body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>section:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(3) title: fiel="" porte="Avance um passo para liberar."
+ESTILO body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>section:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(3) opacity: fiel=1 porte=0.45
+TEXTO body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>section:nth-of-type(1)>div:nth-of-type(3)>span:nth-of-type(3): fiel="" porte="Avance um passo para liberar."
+ESTILO body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>aside:nth-of-type(1)>form:nth-of-type(1)>textarea:nth-of-type(1) ::placeholder-color: fiel=rgb(168, 168, 168) porte=rgb(117, 117, 117)
+ESTILO body>dialog:nth-of-type(16)>form:nth-of-type(1)>div:nth-of-type(4)>textarea:nth-of-type(2) ::placeholder-color: fiel=rgb(168, 168, 168) porte=rgb(117, 117, 117)
+SOBRA-NO-PORTE body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1) <div> ""
+SOBRA-NO-PORTE body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(2) <div> ""
+avisos de métrica: 0

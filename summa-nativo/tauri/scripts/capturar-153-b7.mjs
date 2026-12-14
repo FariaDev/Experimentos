@@ -8,12 +8,13 @@
    CDP clica nas abas reais (Livros → leitor → Caderno → Plano) e fotografa.
    Uso: node scripts/capturar-153-b7.mjs <claro|escuro> */
 import {spawn, execFile, execFileSync} from 'node:child_process';
-import {mkdirSync, writeFileSync, existsSync, cpSync, rmSync, readdirSync} from 'node:fs';
+import {mkdirSync, readFileSync, writeFileSync, existsSync, cpSync, rmSync, readdirSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {extrairFonteDespejo} from './estrutural.mjs';
 
 const execFileP = promisify(execFile);
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
@@ -202,11 +203,15 @@ const ambiente = ambienteIsolado(iso, {
   LEARNING_DESK_RUNTIME: RUNTIME,
   LEARNING_DESK_DIR: REF_DESK,
   SUMMA_DESK_SUPPRESS_FIRST_RUN: '1',
+  /* Estado travado da varredura: locale pt-BR forçado (como no b6);
+     o despejo recusa locale ≠ pt-BR. */
+  LANG: 'pt_BR.UTF-8',
+  LC_ALL: 'pt_BR.UTF-8',
 });
 // O harness pode exportar ELECTRON_RUN_AS_NODE=1; com ele o Electron roda
 // como Node puro e o main quebra (medido na fatia 15).
 delete ambiente.ELECTRON_RUN_AS_NODE;
-const filho = spawn(BINARIO, [REF_DESK, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0'], {cwd: REF_DESK, env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+const filho = spawn(BINARIO, [REF_DESK, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0', '--lang=pt-BR'], {cwd: REF_DESK, env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 let saidaDevtools = '';
 filho.stderr.on('data', (pedaco) => { saidaDevtools += String(pedaco); });
 
@@ -231,6 +236,25 @@ async function fotografa(cdp, pid, tela) {
   console.log(`captura salva: ${destino} (tema ${tema})`);
   const corpo = await cdp.avaliar(`document.body.innerText.slice(0, 400)`).catch(() => '');
   console.log(`  texto: ${String(corpo).replace(/\n/g, ' | ')}`);
+}
+
+/* Despejo estrutural opt-in da varredura (análogo ao b6): mesma fonte
+   do porte entre marcadores, via CDP, no instante da foto. Recusa
+   locale ≠ pt-BR e estado que não é o do par (exit ≠ 0 do script). */
+async function despejarEstruturaSePedido(cdp, variavel, trechoEsperado) {
+  const destino = process.env[variavel];
+  if (!destino) return;
+  const fonteShim = readFileSync(path.join(RAIZ_SCRIPTS, '..', 'casca-real', 'shim-boot.mjs'), 'utf8');
+  const despejo = await cdp.avaliar(`(${extrairFonteDespejo(fonteShim)})()`);
+  if (!String(despejo?.locale || '').startsWith('pt')) {
+    throw new Error(`locale da fiel ≠ pt-BR (recebido: ${JSON.stringify(despejo?.locale)}; esperado: pt*; despejo recusado)`);
+  }
+  const textos = (despejo?.linhas || []).map((/** @type {{texto?: string}} */ l) => l.texto || '').join('\n');
+  if (!textos.includes(trechoEsperado)) {
+    throw new Error(`estado do par não atingido na fiel (esperado: texto ${JSON.stringify(trechoEsperado)} no despejo; recebido: sem o trecho)`);
+  }
+  writeFileSync(destino, `${JSON.stringify(despejo, null, 2)}\n`);
+  console.log(`estrutura salva: ${destino} (${despejo?.linhas?.length} linhas, locale ${despejo?.locale})`);
 }
 
 /** Espera a condição; se estourar, despeja o texto da tela e segue (diagnóstico). */
@@ -317,16 +341,43 @@ try {
   await clicarTexto(cdp, 'Livros');
   await esperarTela(cdp, 'estante de livros', `document.body.innerText.includes('Adicionar livro')`, 20000);
   await fotografa(cdp, filho.pid, 'livros');
+  await despejarEstruturaSePedido(cdp, 'ESTRUTURA_SAIDA_LIVROS', 'Paper do arXiv');
 
   // 2) Leitor do livro sintético + diálogo de anotações (⌘⇧N do renderer).
+  /* Varredura: o fundo do par editor é a página PINTADA — ativar a
+     janela ANTES de abrir o livro (HID de verdade + Page.bringToFront
+     + emulação de foco) e esperar pixels escuros no canvas visível
+     logo após abrir. Espera longa cruzava o batimento de estudo
+     (~15 s) e o app trocava a tela no meio (medido na G2). */
+  await new Promise((resolve) => {
+    execFile('swift', [path.join(RAIZ_SCRIPTS, 'gestos.swift'), String(filho.pid), 'activate', 'wait', '800'], () => resolve());
+  });
+  await cdp.enviar('Page.bringToFront').catch(() => null);
+  await cdp.enviar('Emulation.setFocusEmulationEnabled', {enabled: true}).catch(() => null);
   const abriu = await clicarTexto(cdp, 'Começar').catch(() => false)
     || await clicarTexto(cdp, 'Continuar').catch(() => false);
   if (!abriu) throw new Error('CDP: botão do livro (Começar/Continuar) não achado na estante');
   await esperarTela(cdp, 'leitor aberto', `document.body.innerText.includes('Leitura ativa')`, 30000);
+  console.log(`  diag canvases: ${await cdp.avaliar(`JSON.stringify([...document.querySelectorAll('canvas')].map((c) => ({w: c.width, h: c.height, cw: c.clientWidth, ch: c.clientHeight, vis: document.visibilityState, foco: document.hasFocus()})))`).catch(() => '(sem diag)')}`);
+  await new Promise((resolve) => {
+    execFile('swift', [path.join(RAIZ_SCRIPTS, 'gestos.swift'), String(filho.pid), 'click', '0.35', '0.45', 'wait', '600'], () => resolve());
+  });
+  await esperarTela(cdp, 'página do PDF pintada', `(() => {
+    const c = [...document.querySelectorAll('canvas')].find((el) => el.clientWidth > 100);
+    if (!c) return false;
+    try {
+      const ctx = c.getContext('2d');
+      const dados = ctx.getImageData(0, 0, c.width, c.height).data;
+      let escuros = 0;
+      for (let i = 0; i < dados.length; i += 4000) { if (dados[i] < 80) escuros += 1; }
+      return escuros > 20;
+    } catch { return false; }
+  })()`, 10000);
   await cdp.avaliar(`document.dispatchEvent(new KeyboardEvent('keydown', {key: 'N', code: 'KeyN', metaKey: true, shiftKey: true, bubbles: true, cancelable: true}))`);
   await esperarTela(cdp, 'diálogo de anotações aberto',
     `(() => { const d = document.querySelector('dialog.study-notes-dialog'); return d && d.open; })()`, 20000);
   await fotografa(cdp, filho.pid, 'tinta');
+  await despejarEstruturaSePedido(cdp, 'ESTRUTURA_SAIDA_TINTA', 'Anotações do material');
   await cdp.avaliar(`document.querySelector('#study-notes-close')?.click()`).catch(() => {});
   await new Promise((r) => setTimeout(r, 900));
 
