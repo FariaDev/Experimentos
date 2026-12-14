@@ -106,3 +106,13 @@
   hintslight, mais repetição de 10,65 pt. Tolerância do pitch
   interno separada em 3% (a fiel varia 1,1% entre classes; o porte
   macOS pré-existente já desvia −2,1% na classe de 2 linhas).
+- 2026-12-14 — Rodada R5 (`49422898930`): fonte 10,64 pt (e a repetida
+  10,65 pt) certa em tudo (quebra 15/32/49, passos −0,1% a −1,5%,
+  pitch −1,4% a −2,5%, "Óptica" +0,9%), MENOS o título: "Parte 2"
+  sozinho no pé da folha 1 (conferido no PNG `folha-1.png` da
+  variante) — o `break-after: avoid` do template não segura o
+  título no WebKitGTK do CI (ubuntu-22.04). hintslight junto piorou
+  os glifos (31,79 pt): fora. Rodada R6: fonte 10,64 + reforço de
+  `break-after` e fonte 10,64 + agrupamento DOM título+parágrafo
+  seguinte em bloco `break-inside: avoid` (o wrap, se funcionar,
+  vai para `material-print.mjs` só no caminho Linux).

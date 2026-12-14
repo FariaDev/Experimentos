@@ -79,12 +79,13 @@ jobs:
         run: |
           BIN="$GITHUB_WORKSPACE/summa-nativo/tauri/src-tauri/target/debug/summa-nativo-tauri"
           test -x "$BIN"
-          for V in baseline fonte1064 fonte1064-hintslight css-fonte1065; do
+          dpkg -s libwebkit2gtk-4.1-0 2>/dev/null | grep "^Version" || true
+          for V in fonte1064 fonte1064-h2keep fonte1064-wrap; do
             echo "===== variante $V ====="
             SUMMA_PDF_ESCALA_VARIANTE="$V" xvfb-run -a node scripts/provar-pdf-escala.mjs --binario "$BIN" --saida "pdf-escala-saida/$V" --png || echo "VARIANTE $V FALHOU (log acima)"
           done
           echo "--- medicoes por variante ---" >> "$GITHUB_STEP_SUMMARY"
-          for V in baseline fonte1064 fonte1064-hintslight css-fonte1065; do
+          for V in fonte1064 fonte1064-h2keep fonte1064-wrap; do
             echo "### $V" >> "$GITHUB_STEP_SUMMARY"
             cat "pdf-escala-saida/$V/medicao-porte.json" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "(sem medicao)" >> "$GITHUB_STEP_SUMMARY"
           done

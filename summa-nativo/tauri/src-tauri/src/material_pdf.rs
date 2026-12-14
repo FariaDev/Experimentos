@@ -1260,6 +1260,8 @@ mod nativo_impresso {
                 Ok("f975" | "f975-hintslight") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-size:10.725pt}}';document.head.appendChild(st);",
                 Ok("f985-hintslight") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-size:10.835pt}}';document.head.appendChild(st);",
                 Ok("fonte1064" | "fonte1064-hintslight") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-size:10.64pt}}';document.head.appendChild(st);",
+                Ok("fonte1064-h2keep") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-size:10.64pt}[data-margens-no-fluxo] .pdf-doc :is(h1,h2,h3,h4,h5,h6){break-after:avoid;page-break-after:avoid;break-inside:avoid}}';document.head.appendChild(st);",
+                Ok("fonte1064-wrap") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-size:10.64pt}.pdf-keep{break-inside:avoid;page-break-inside:avoid}}';document.head.appendChild(st);setInterval(()=>{if(!window.__summaMaterialResultado||document.querySelector('.pdf-keep'))return;document.querySelectorAll('.pdf-doc :is(h1,h2,h3,h4,h5,h6)').forEach(h=>{const n=h.nextElementSibling;if(!n)return;const w=document.createElement('div');w.className='pdf-keep';h.parentNode.insertBefore(w,h);w.appendChild(h);w.appendChild(n);});},20);",
                 _ => "",
             };
             format!("document.documentElement.dataset.margensNoFluxo = '';{prefixo}{script}")
