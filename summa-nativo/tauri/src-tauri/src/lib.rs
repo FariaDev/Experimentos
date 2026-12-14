@@ -34,6 +34,7 @@ mod material_pdf;
 mod mesa;
 mod midia;
 mod midia_registro;
+mod migracao;
 mod notificacao;
 mod processo;
 mod promocao;
@@ -108,7 +109,7 @@ const PASTA_DE_DADOS: &str = "Mesa de Estudos";
 /// `defaultUserDataDirectory` da 1.5.3 (macOS `Library/Application
 /// Support`, Windows `%APPDATA%`, demais `XDG_CONFIG_HOME` ou `.config`).
 /// Pura para provar os dois defaults sem tocar no ambiente do processo.
-fn dir_casca_de(
+pub(crate) fn dir_casca_de(
     env_dir: Option<String>,
     casa: Option<String>,
     appdata: Option<String>,
@@ -144,6 +145,7 @@ fn dir_casca() -> String {
         std::env::consts::OS,
     );
     let _ = std::fs::create_dir_all(&dir);
+    let _ = migracao::migrar_userdata_153(std::path::Path::new(&dir));
     dir
 }
 
