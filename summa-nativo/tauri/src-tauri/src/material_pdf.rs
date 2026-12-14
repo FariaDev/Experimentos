@@ -1453,11 +1453,11 @@ mod nativo_impresso {
         if let Some(config) = gtk::Settings::default() {
             use gtk::glib::object::ObjectExt as _;
             eprintln!("[pdf-escala] xft-dpi={:?} hintstyle={:?} hinting={:?} antialias={:?} rgba={:?} screen-dpi={:?}",
-                config.property::<i32>("gtk-xft-dpi"),
-                config.property::<String>("gtk-xft-hintstyle"),
-                config.property::<i32>("gtk-xft-hinting"),
-                config.property::<i32>("gtk-xft-antialias"),
-                config.property::<String>("gtk-xft-rgba"),
+                config.try_property::<i32>("gtk-xft-dpi").ok(),
+                config.try_property::<String>("gtk-xft-hintstyle").ok(),
+                config.try_property::<i32>("gtk-xft-hinting").ok(),
+                config.try_property::<i32>("gtk-xft-antialias").ok(),
+                config.try_property::<String>("gtk-xft-rgba").ok(),
                 gtk::gdk::Screen::default().map(|s| s.resolution()));
         }
         let operacao = PrintOperation::new(webview);
