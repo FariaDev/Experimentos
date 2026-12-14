@@ -8,6 +8,7 @@
    galeria v1, 14/12) e o override do spinner do campo "p." fica só
    nos pseudo-elementos (G2, 14/12). */
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {test} from 'node:test';
@@ -17,6 +18,17 @@ import {compararEstruturas, extrairFonteDespejo, filtrarEscopo, normalizarColeca
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ler = (/** @type {string} */ rel) => readFileSync(join(RAIZ, rel), 'utf8');
+
+test('o CSP permite executar o shim embutido antes do renderer', () => {
+  const html = ler('casca.html').replace(/\r\n?/g, '\n');
+  const bloco = html.match(/<script>(\n\/\* Shim da casca embutido[\s\S]*?\n)<\/script>/)?.[1];
+  const politica = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1];
+  assert.ok(bloco && politica);
+  const hash = createHash('sha256').update(bloco).digest('base64');
+  const scripts = politica.split(';').map((diretiva) => diretiva.trim().split(/\s+/))
+    .find(([nome]) => nome === 'script-src');
+  assert.ok(scripts?.includes(`'sha256-${hash}'`), `script-src não permite o shim: sha256-${hash}`);
+});
 
 test('a fonte do despejo está entre marcadores e não chama a costura', () => {
   const shim = ler('casca-real/shim-boot.mjs');
