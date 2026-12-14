@@ -4390,3 +4390,33 @@ No controle em foco, a entrega foi suprimida (`suprimida: janela em foco`,
 necessária. DECISÃO B.11 nº 18 fechada; `notify` / B9#5 segue `[~]`
 apenas pela prova com o instalador Windows (NSIS/MSI) (dono: Lucas).
 [Detalhes, logs e fotos](../tauri/RESULTADO-NOTIFY-MACOS-BUNDLE.md).
+
+## Itens A/B: entregáveis escritos em fatia própria (13/12 ~23:40)
+
+- Item B: `PASSAGEM-ATUALIZACAO.md` + patch
+  `passagem-atualizacao-electron-para-tauri.patch` na branch
+  `t3/passagem-atualizacao` (worktree `passagem-atualizacao`).
+  Opção recomendada: ponte pela troca de instalador que já
+  existe na 1.5.3 — patch de 5 arquivos (nomes de asset Tauri
+  em `updater-signature.cjs`, `.app` dentro do dmg em
+  `installer-switch.cjs`, asserts/fake de teste), gerado
+  sobre cópias exatas da 1.5.3 e conferido com
+  `git apply --check` limpo. Release Tauri precisa publicar
+  manifesto+assinatura Ed25519 no formato atual (chave real
+  fica com o Lucas). Modo zip segue como limite registrado
+  (opção B manual para esses usuários).
+- Item A: mesma pasta provada por leitura —
+  `dir_casca_de` (`lib.rs:106`, testes dos 3 SOs em
+  `lib.rs:2016`) espelha `defaultUserDataDirectory`
+  (`Mesa de Estudos` sob os mesmos bases por SO). Logo não
+  há cópia de migração a implementar para os dados de estudo
+  (config/estado/lojas vivem nessa pasta nos dois apps). O
+  resíduo é só `localStorage` do renderer (densidade +
+  rascunhos do sidechat): preferência/efêmero no perfil do
+  WKWebView, recomeça vazio — registrado, sem dado de estudo
+  envolvido. Passo de campo Win/Linux adicionado no
+  DEVIN.md §7 (novo item 6; SÓ O LUCAS renumerado 7–9).
+- df em 13/12 ~23:30: 24.277.396 KiB — segue abaixo do piso;
+  retomada do Estatísticas (bundle/janela/atualizador/push/
+  CI) continua sendo o próximo passo pesado, nesta branch
+  mergeando depois dela.

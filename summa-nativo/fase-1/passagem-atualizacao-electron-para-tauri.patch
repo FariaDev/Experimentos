@@ -1,0 +1,108 @@
+diff --git a/installer-switch.cjs b/installer-switch.cjs
+index 9972cf1..fbf4d87 100644
+--- a/installer-switch.cjs
++++ b/installer-switch.cjs
+@@ -97,7 +97,7 @@ async function switchMacos(ctx){
+   ctx.keepPaths();
+   fs.mkdirSync(destination);
+   ctx.created=destination;
+-  await run('ditto',[path.join(mount,'Summa.app'),destination]);
++  await run('ditto',[path.join(mount,'Summa Nativo Tauri.app'),destination]);
+  }finally{
+   try{if(mounted){await run('hdiutil',['detach',mount]);mounted=false;}}
+   finally{if(!mounted)fs.rmSync(mount,{recursive:true,force:true});}
+diff --git a/tests/fake-macos-dmg-update.mjs b/tests/fake-macos-dmg-update.mjs
+index a89ce7d..a294709 100644
+--- a/tests/fake-macos-dmg-update.mjs
++++ b/tests/fake-macos-dmg-update.mjs
+@@ -29,14 +29,14 @@ export function fakeDmgCommands({dir,version='1.4.1',markerKind='macos-dmg',mark
+   calls.push([cmd,...args]);
+   if(fail&&path.basename(cmd)===fail)throw Error(`falhou ${fail}`);
+   if(path.basename(cmd)==='hdiutil'&&args[0]==='attach'){
+-   const payload=path.join(args[args.indexOf('-mountpoint')+1],'Summa.app','Contents','Resources','app');
++   const payload=path.join(args[args.indexOf('-mountpoint')+1],'Summa Nativo Tauri.app','Contents','Resources','app');
+    fs.mkdirSync(payload,{recursive:true});
+    fs.writeFileSync(path.join(payload,'package.json'),JSON.stringify({version:packageVersion}));
+    fs.writeFileSync(path.join(payload,'release-install.json'),JSON.stringify({kind:markerKind,version:markerVersion}));
+   }
+   if(path.basename(cmd)==='hdiutil'&&args[0]==='detach'){
+    if(fs.existsSync(path.join(dir,'ready')))throw Error('detach depois de ready');
+-   fs.rmSync(path.join(args.at(-1),'Summa.app'),{recursive:true,force:true});
++   fs.rmSync(path.join(args.at(-1),'Summa Nativo Tauri.app'),{recursive:true,force:true});
+   }
+   if(path.basename(cmd)==='ditto'){
+    if(fs.existsSync(path.join(dir,'ready')))throw Error('ready antes da cópia');
+diff --git a/tests/updater-signature.test.mjs b/tests/updater-signature.test.mjs
+index 5460547..9165011 100644
+--- a/tests/updater-signature.test.mjs
++++ b/tests/updater-signature.test.mjs
+@@ -21,7 +21,7 @@ test('AppImage e DMG coexistem no mesmo manifesto assinado e nas URLs', async ()
+   const manifest = signature.verifySignedManifest({manifestBytes: release.manifestBytes, signatureBytes: release.signatureBytes, publicKey: release.publicKey});
+   assert.deepEqual(await release.fetchBuffer(release.urls.appImage), appImage);
+   assert.deepEqual(await release.fetchBuffer(release.urls.dmg), dmg);
+-  assert.equal(release.urls.dmg, `https://github.com/FariaDev/summa/releases/download/v${release.version}/Summa-${release.version}.dmg`);
++  assert.equal(release.urls.dmg, `https://github.com/FariaDev/summa/releases/download/v${release.version}/Summa Nativo Tauri_${release.version}_aarch64.dmg`);
+   assert.equal(signature.assertAppImageDeclared(manifest).appImageBytes, appImage.length);
+   assert.equal(signature.assertDmgDeclared(manifest).dmgBytes, dmg.length);
+   signature.assertDmgMatches({bytes: dmg.length, sha256: crypto.createHash('sha256').update(dmg).digest('hex')}, signature.assertDmgDeclared(manifest));
+@@ -35,9 +35,9 @@ test('AppImage e DMG coexistem no mesmo manifesto assinado e nas URLs', async ()
+ test('AppImage: nome, URL, assinatura, tamanho e hash', async () => {
+   const appImage = Buffer.from('AppImage de teste');
+   const release = makeSignedRelease({appImage});
+-  assert.equal(signature.appImageAssetName('v1.4.0'), 'Summa-1.4.0-x86_64.AppImage');
++  assert.equal(signature.appImageAssetName('v1.4.0'), 'Summa Nativo Tauri_1.4.0_amd64.AppImage');
+   assert.throws(() => signature.appImageAssetName(''), /semver/);
+-  assert.equal(release.urls.appImage, `https://github.com/FariaDev/summa/releases/download/v${release.version}/Summa-${release.version}-x86_64.AppImage`);
++  assert.equal(release.urls.appImage, `https://github.com/FariaDev/summa/releases/download/v${release.version}/Summa Nativo Tauri_${release.version}_amd64.AppImage`);
+   assert.deepEqual(await release.fetchBuffer(release.urls.appImage), appImage);
+   const manifest = signature.verifySignedManifest({manifestBytes: release.manifestBytes, signatureBytes: release.signatureBytes, publicKey: release.publicKey});
+   const declared = signature.assertAppImageDeclared(manifest);
+diff --git a/tests/windows-installer-update.test.mjs b/tests/windows-installer-update.test.mjs
+index deeca88..679532d 100644
+--- a/tests/windows-installer-update.test.mjs
++++ b/tests/windows-installer-update.test.mjs
+@@ -46,9 +46,9 @@ test('#119: o instalador que confere com o manifesto fica pronto para abrir',asy
+  const release=makeSignedRelease({version:'1.4.1',installer:INSTALLER});
+  const {dir,run}=prepare(release);
+  const {file}=await run;
+- assert.equal(path.basename(file),'Summa-Setup-1.4.1.exe');
++ assert.equal(path.basename(file),'Summa Nativo Tauri_1.4.1_x64-setup.exe');
+  assert.deepEqual(fs.readFileSync(file),INSTALLER);
+- assert.deepEqual(fs.readdirSync(dir),['Summa-Setup-1.4.1.exe'],'nada de .part para trás');
++ assert.deepEqual(fs.readdirSync(dir),['Summa Nativo Tauri_1.4.1_x64-setup.exe'],'nada de .part para trás');
+ });
+ 
+ test('#119: instalador adulterado é recusado e apagado antes de abrir',async()=>{
+diff --git a/updater-signature.cjs b/updater-signature.cjs
+index 2b09de4..fd1cb1b 100644
+--- a/updater-signature.cjs
++++ b/updater-signature.cjs
+@@ -41,23 +41,23 @@ function normalizeVersion(value){
+  * Nome do instalador do Windows publicado na Release (#119).
+  * @param {string} version versão estável, com ou sem `v`
+  * @returns {string}
+- * @example installerAssetName('v1.4.0') // 'Summa-Setup-1.4.0.exe'
++ * @example installerAssetName('v1.4.0') // 'Summa Nativo Tauri_1.4.0_x64-setup.exe'
+  */
+ function installerAssetName(version){
+- return `Summa-Setup-${normalizeVersion(version)}.exe`;
++ return `Summa Nativo Tauri_${normalizeVersion(version)}_x64-setup.exe`;
+ }
+ 
+ /** Nome da imagem macOS da release. @param {string} version @returns {string} @example dmgAssetName('1.4.0') */
+-function dmgAssetName(version){return `Summa-${normalizeVersion(version)}.dmg`;}
++function dmgAssetName(version){return `Summa Nativo Tauri_${normalizeVersion(version)}_aarch64.dmg`;}
+ 
+ /**
+  * Nome do AppImage do Linux publicado na Release (#119).
+  * @param {string} version versão estável, com ou sem `v`
+  * @returns {string}
+- * @example appImageAssetName('v1.4.0') // 'Summa-1.4.0-x86_64.AppImage'
++ * @example appImageAssetName('v1.4.0') // 'Summa Nativo Tauri_1.4.0_amd64.AppImage'
+  */
+ function appImageAssetName(version){
+- return `Summa-${normalizeVersion(version)}-x86_64.AppImage`;
++ return `Summa Nativo Tauri_${normalizeVersion(version)}_amd64.AppImage`;
+ }
+ 
+ /**
