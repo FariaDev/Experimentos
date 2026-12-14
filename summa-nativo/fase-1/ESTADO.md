@@ -4073,3 +4073,70 @@ fora da fatia; o CI Windows não roda `cargo test`.
      `ea6b5c7` (npm ci) aceita pelo Duet em 13/12. Segue `[~]`
      de observação, dono verificação final: terceira
      ocorrência vira fatia de instalação no runner.
+
+## MARCO exportpend (13/12 ~21:50 BRT) — FECHADO
+
+- Merge `157087c` (fast-forward de `818b25b`): removido o ramo
+  inline morto de `sondarProvaLateral` em `shim-boot.mjs` (o
+  despachante já roteava `exportpend` a `sondarProvaExportPend()`,
+  comportamento visível inalterado); `casca.html` regenerado;
+  teste anti-sombreamento em `casca-b11-exportwhere.test.mjs`
+  (um só despachante; falha na base com 2 ramos). Item 1 da
+  lista de fechamento acima: sai da fila.
+- Suíte na árvore mesclada: npm 693/693, fidelidade 673, check,
+  parity, proof, tear, cargo 275 passed/1 ignored, bundle
+  assinado, janela 10/10 com MD5 igual antes/depois
+  (`acbd1687…`), atualizador 3/3.
+- CI run `49187471931` no head `157087c`: linux/windows/macos
+  success ×3, `ALL PROOFS CHECK` 1× por job.
+- Disco interno medido: 24.596.176 KiB (≥ piso 24.414.063 KiB,
+  < 27 GiB: sem subagentes; trabalho inline segue).
+
+## Estatísticas (F3): diagnóstico fechado em 13/12
+
+O resumo do porte diverge da fiel na mesma semente por três
+causas (lidas frente a frente: porte `estudo-shim.mjs` × fiel
+`statistics.cjs`/`stats-attempts.cjs`/`services.cjs` do ref153):
+
+1. **Tentativas**: o porte conta `prompt.attempt` truthy
+   (qualquer valor) agrupado por `question`, sem filtro ≥2.
+   A fiel (`summarizeAttempts`) conta só `attempt === 1`,
+   agrupa por exercício da captura, filtra ≥2 e limita a 3.
+   A semente do porte (`semearStats`) grava `attempt` como o
+   texto da resposta do aluno — formato que a própria
+   normalização do porte descarta, mas a semente contorna a
+   normalização e o resumo conta.
+2. **Timer**: a fiel liga/retoma o cronômetro da matéria
+   corrente no batimento de atividade (`followCourse` em
+   `services.cjs`, chamado pelo `beat` do host). O porte
+   nunca liga: `studyStatsEvent` ignora o estado e o timer
+   fica pausado para sempre na foto.
+3. **Rótulo da matéria**: a semente fiel usa id `curso-b1`
+   nomeado “Estudo (B.1)” (`capturar-153-b7.mjs`); a semente
+   do porte registra a matéria com outro id e o fallback
+   `curso-b1` do `semearStats` não casa com o cadastro —
+   o renderer (o mesmo vendored) mostra o id cru.
+
+Fatia seguinte (worktree própria, inline): semântica de
+tentativas fiel + `followCourse` no evento de atividade do
+porte + semente fiel na forma (prompts `attempt: 1`) e id
+`curso-b1` no cadastro da semente do porte; recapturar o par
+nos dois temas; `[x]` só se igual.
+
+## PR #6 do Devin (instalação real) — integração pendente
+
+O Devin mergeou o PR #5 (notify, `58addef`, já integrado em
+`818b25b`). O PR #6 (branch `t3/instalacao-real`: NSIS/MSI/
+deb/AppImage/rpm + glibc Ubuntu 22.04 `c939b14`, primeiro PDF
+ao criar curso `c939b14`, pasta de Notes via Documents nativo
+`cc400cd`, cofre Obsidian sugerido autorizado `ce22270`)
+ainda não entrou na fase-1 no remoto (13/12 ~21:45). Quando
+entrar: integrar sem reescrever histórico, suíte completa +
+CI ×3, e conferir a regra de defeitos — leitura prévia dos
+diffs indica bugs só do porte (fallback `/tmp` sem `HOME`,
+concessões do leitor zeradas na troca de curso, pasta
+sugerida fora das entregues), ou seja, correções que
+restauram a paridade; confirmar contra a 1.5.3 no merge e,
+se algum dos três também ocorrer na fiel no mesmo SO, vai
+para "Correções para depois" como DECISÃO PARA O DUET.
+Atualizar itens 12 e 16 do PARIDADE/ESTADO nessa hora.
