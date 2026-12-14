@@ -415,12 +415,21 @@ export function criarMetodosTutor(deps) {
     try {
       await invoke('casca_estudo_gravar', {nome: 'tutor-sessoes.json', texto: JSON.stringify(loja)});
       if (typeof deps.registrarGravacaoOk === 'function') deps.registrarGravacaoOk();
+      return true;
     } catch (erro) {
       if (typeof deps.registrarFalhaGravacao === 'function') {
         deps.registrarFalhaGravacao('tutorSessoes.gravar', erro);
       } else {
         registrarChamada('tutorSessoes.gravar', `falha ao gravar tutor-sessoes.json: ${erro}`);
       }
+      return false;
+    }
+  }
+
+  async function gravarNovaSessao(/** @type {any} */ loja) {
+    const gravou = await gravarLojaSessoes(loja);
+    if (!gravou && deps.tutorReal?.()) {
+      throw Error('Não foi possível salvar a nova conversa do tutor. Tente novamente.');
     }
   }
 
@@ -463,7 +472,7 @@ export function criarMetodosTutor(deps) {
       descricao = await novaDescricao(loja);
       loja.sessions.push(descricao);
       loja.current = descricao.id;
-      await gravarLojaSessoes(loja);
+      await gravarNovaSessao(loja);
     }
     if (!criadaNoServe) {
       const criada = await tutorHttp('POST', '/api/session', {
@@ -755,7 +764,7 @@ export function criarMetodosTutor(deps) {
           descricao.digest = `[Transcrição da conversa anterior]\n${transcricao}`;
         }
       }
-      await gravarLojaSessoes(loja);
+      await gravarNovaSessao(loja);
       deps.trocarSessaoAtual(descritorPublico(descricao));
       /* B8#10: sessão nova com `roundExamId` abre a rodada da prova na
          sessão recém-criada (o `rounds.start` do host fiel); inelegível,

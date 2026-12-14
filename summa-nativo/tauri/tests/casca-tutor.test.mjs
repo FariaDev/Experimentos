@@ -365,6 +365,47 @@ test('tutor real sem o fake sobe para listar provedores, envia id e modelo nativ
   }
 });
 
+test('tutor real não envia turno nem troca de conversa antes de gravar a sessão nova', async () => {
+  const anterior = globalThis.__TAURI_INTERNALS__.invoke;
+  let gravacaoFalha = true;
+  let loja = '';
+  let criacoes = 0;
+  const prompts = [];
+  globalThis.__TAURI_INTERNALS__.invoke = async (comando, args) => {
+    if (comando === 'casca_config') return {dir: '/casca', estadoJson: null, pdf: null, medir: false,
+      tutorFake: false, tutorReal: true, tutorBinario: '/real/opencode'};
+    if (comando === 'casca_estudo_ler' && args.nome === 'tutor-sessoes.json') return loja;
+    if (comando === 'casca_estudo_gravar' && args.nome === 'tutor-sessoes.json') {
+      if (gravacaoFalha) throw Error('disco cheio de mentira');
+      loja = args.texto;
+      return null;
+    }
+    if (comando === 'casca_tutor_http' && args.metodo === 'POST') {
+      if (args.rota === '/api/session') {
+        return {status: 200, payload: {data: {id: JSON.parse(args.corpo).id || `ses_servidor${++criacoes}`}}};
+      }
+      if (args.rota.endsWith('/prompt')) prompts.push(args.rota);
+    }
+    return anterior(comando, args);
+  };
+  try {
+    await import('../casca-real/shim-boot.mjs?real-falha-indice');
+    const real = globalThis.window.desk;
+    await real.init();
+    const erro = /Não foi possível salvar a nova conversa/;
+    await assert.rejects(real.prompt({text: 'não enviar'}), erro);
+    await assert.rejects(real.newSession(), erro);
+    assert.deepEqual(prompts, []);
+    assert.equal(loja, '');
+    gravacaoFalha = false;
+    assert.equal((await real.prompt({text: 'agora enviar'})).streaming, true);
+    assert.equal(JSON.parse(loja).current, 'ses_servidor3');
+    assert.deepEqual(prompts, ['/api/session/ses_servidor3/prompt']);
+  } finally {
+    globalThis.__TAURI_INTERNALS__.invoke = anterior;
+  }
+});
+
 test('login com ponte ociosa registra o MCP Mesa de novo no próximo turno', async () => {
   const anterior = globalThis.__TAURI_INTERNALS__.invoke;
   const eventosAnteriores = globalThis.__TAURI__;
