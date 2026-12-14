@@ -60,3 +60,17 @@ test('save grava o estado na pasta isolada via comando casca', async () => {
   await desk.save({theme: 'light'});
   assert.ok(comandos.some(([c]) => c === 'casca_gravar_estado'));
 });
+
+test('só a janela principal instala o batimento de estudo', async (t) => {
+  assert.ok(globalThis.window.__deskChamadasBoot.some(linha => linha.startsWith('REAL desk.studyHeartbeat ')));
+
+  const intervalos = t.mock.method(globalThis, 'setInterval', () => ({unref() {}}));
+  const internals = globalThis.__TAURI_INTERNALS__;
+  globalThis.__TAURI_INTERNALS__ = {...internals, metadata: {currentWindow: {label: 'mesa-sidechat'}}};
+  try {
+    await import('../casca-real/shim-boot.mjs?janela-lateral');
+    assert.ok(!intervalos.mock.calls.some(({arguments: [, atraso]}) => atraso === 15000));
+  } finally {
+    globalThis.__TAURI_INTERNALS__ = internals;
+  }
+});
