@@ -52,3 +52,14 @@
   virou a referência `porSO.macos` versionada (o medidor aceita
   `duplicadosAceitos` por SO); o Linux usa a referência da fiel no
   topo do JSON. Passos macOS: 40,13 (2 linhas) vs 40,50 da fiel.
+- 2026-12-14 — Linux ANTES (CI experimento `49420150646`, artefato
+  baixado): quebra 15/31/48, pitch interno 17,62 pt nas três classes
+  (fiel ~17,1 pt: +3,3%), passos 24,03/41,65/59,27/182,61 pt
+  (+3,4%/+2,8%/+2,6%/+3,6%), início X 45,35 pt (= 16 mm, igual à
+  fiel: sem margem dupla), largura útil 496,06 pt. Largura dos mesmos
+  glifos: "Óptica" 33,67 pt no Linux contra 30,79 pt na fiel e no
+  porte macOS (+9,4%); "óptica" +10,4%. Mesma STIX Two Text embutida
+  nos três PDFs (`pdffonts`). Logo não é escala uniforme (o vertical
+  sobe 3,3% e o horizontal ~10%) nem margem: é o hinting/avanços do
+  WebKitGTK. Rodada R2: `text-rendering: geometricPrecision` só na
+  impressão Linux.

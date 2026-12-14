@@ -19,6 +19,11 @@
     break-inside: avoid;
   }
   [data-margens-no-fluxo] .pdf-doc .pdf-run-foot .pdf-run-r { display: none }
+  /* Rodada R2 (fatia pdf-escala): o WebKitGTK imprime com hinting
+     cheio — avanços ~10% maiores e pitch ~3,3% maior que o Chromium
+     com a mesma fonte. geometricPrecision pede avanços fracionários
+     sem hinting, como o motor da fiel. */
+  [data-margens-no-fluxo] .pdf-doc { text-rendering: geometricPrecision }
 }
 </style>
 </head>
