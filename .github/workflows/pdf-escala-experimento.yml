@@ -79,12 +79,12 @@ jobs:
         run: |
           BIN="$GITHUB_WORKSPACE/summa-nativo/tauri/src-tauri/target/debug/summa-nativo-tauri"
           test -x "$BIN"
-          for V in baseline hintnone hintslight dpi96 scale97 css-lineage15 css-fonte1065; do
+          for V in baseline f975 f975-hintslight f985-hintslight; do
             echo "===== variante $V ====="
             SUMMA_PDF_ESCALA_VARIANTE="$V" xvfb-run -a node scripts/provar-pdf-escala.mjs --binario "$BIN" --saida "pdf-escala-saida/$V" --png || echo "VARIANTE $V FALHOU (log acima)"
           done
           echo "--- medicoes por variante ---" >> "$GITHUB_STEP_SUMMARY"
-          for V in baseline hintnone hintslight dpi96 scale97 css-lineage15 css-fonte1065; do
+          for V in baseline f975 f975-hintslight f985-hintslight; do
             echo "### $V" >> "$GITHUB_STEP_SUMMARY"
             cat "pdf-escala-saida/$V/medicao-porte.json" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "(sem medicao)" >> "$GITHUB_STEP_SUMMARY"
           done

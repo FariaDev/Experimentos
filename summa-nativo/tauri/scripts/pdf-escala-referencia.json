@@ -56,7 +56,10 @@
         51,
         107,
         108
-      ]
+      ],
+      "larguraPalavraReferenciaPt": 30.8
     }
-  }
+  },
+  "larguraPalavraReferenciaPt": 30.79,
+  "notaLargura": "larguraUtilPt segue medida e reportada, mas a conferência horizontal usa a largura direta da palavra de referência (Óptica, 60 ocorrências): fimX de linha ragged varia com a quebra de palavras e não mede a caixa de conteúdo."
 }

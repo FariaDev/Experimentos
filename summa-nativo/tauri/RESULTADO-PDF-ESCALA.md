@@ -72,3 +72,21 @@
   `line-height:1.5` e CSS `font-size:10.65pt` (estas duas últimas
   separam efeito: se o pitch segue o line-height/font-size, o desvio
   é de layout; se não, é dos glifos).
+- 2026-12-14 — Rodada R3 (`49421772474`, matriz; a primeira tentativa
+  `8809df3` morreu no compile por trait, corrigido em `1c9c38a`):
+  baseline = ANTES acima. `hintslight` (GTK): "Óptica" 32,87 pt,
+  vertical intacto. `hintnone`: o app morreu ao aplicar (sem
+  medição). `gtk-xft-dpi` 96: nada. Escala GTK 97%: pitch 17,10 e
+  passo 40,43 certos, mas quebra 15/32/**50** e duplicado [50] —
+  reproduz o descarte anterior ("reduzir a escala mudou o recuo e
+  duplicou"): escala é o alavanca errada. CSS `line-height:1.5`:
+  quebra 15/32/49 certa, pitch 16,82, glifos intactos (+9,4%).
+  CSS `font-size:10.65pt`: quebra certa, pitch 16,82, "Óptica"
+  31,09 pt (+1,0%). Modelo: fonte efetiva ~3,3% maior no WebKitGTK
+  (pitch 17,62 = 17,05 teórico × 1,033) mais avanços com hinting
+  (~+6,5% no horizontal). A largura útil por fimX de linha ragged
+  mostrou-se proxy frágil (varia com a quebra, não com a caixa):
+  a conferência horizontal passou a usar a largura direta de
+  "Óptica" (medida, reportada; `larguraUtilPt` segue no JSON).
+  Rodada R4: fator de fonte 0,975 (10,725 pt) sozinho e combinado
+  com hintslight, e 0,985 com hintslight.

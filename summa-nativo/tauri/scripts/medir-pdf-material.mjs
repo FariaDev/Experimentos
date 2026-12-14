@@ -150,6 +150,10 @@ export function analisarMedicao(paginas, esperados) {
   });
   const passosPorLinhas = classificarPassos(todos);
   const pitchesPorLinhas = classificarPitches(todos);
+  const palavraReferencia = mediana(
+    paginas.flatMap((pagina) => pagina.palavras)
+      .filter((palavra) => palavra.texto === 'Óptica')
+      .map((palavra) => palavra.xMax - palavra.xMin));
   const inicioX = mediana(todos.map((p) => p.inicioX));
   const fimX = mediana(todos.map((p) => p.fimXSemUltimaLinha).filter((v) => v !== null));
   return {
@@ -162,6 +166,7 @@ export function analisarMedicao(paginas, esperados) {
     inicioXMedianoPt: inicioX === null ? null : arredondar2(inicioX),
     fimXMedianoPt: fimX === null ? null : arredondar2(fimX),
     larguraUtilPt: inicioX === null || fimX === null ? null : arredondar2(fimX - inicioX),
+    larguraPalavraReferenciaPt: palavraReferencia === null ? null : arredondar2(palavraReferencia),
     passosPorLinhasPt: passosPorLinhas,
     pitchInternoPorLinhasPt: pitchesPorLinhas,
   };
@@ -233,8 +238,11 @@ export function conferirContraReferencia(medicao, referencia) {
   }
   compararTolRelativa(violacoes, 'passo', medicao.passosPorLinhasPt, referencia.passosPorLinhasPt, referencia.toleranciaPassoRelativa);
   compararTolRelativa(violacoes, 'pitch interno', medicao.pitchInternoPorLinhasPt, referencia.pitchInternoPorLinhasPt, referencia.toleranciaPassoRelativa);
-  compararTolAbsoluta(violacoes, 'largura util', medicao.larguraUtilPt, referencia.larguraUtilPt, referencia.toleranciaLarguraPt);
   compararTolAbsoluta(violacoes, 'inicio X', medicao.inicioXMedianoPt, referencia.inicioXMedianoPt, referencia.toleranciaInicioXPt);
+  if (referencia.larguraPalavraReferenciaPt !== undefined) {
+    compararTolRelativa(violacoes, 'palavra de referencia', {ref: medicao.larguraPalavraReferenciaPt},
+      {ref: referencia.larguraPalavraReferenciaPt}, referencia.toleranciaPassoRelativa);
+  }
   return violacoes;
 }
 
