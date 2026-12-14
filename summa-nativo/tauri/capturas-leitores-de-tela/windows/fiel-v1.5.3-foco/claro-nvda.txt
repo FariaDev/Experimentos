@@ -1,0 +1,48 @@
+NVDA 2026.3.2 | Electron fiel v1.5.3 | claro
+Comandos internos da fala omitidos. O log completo não contém Tab simples.
+
+--- 03:58:27.826 solta 1 ---
+03:58:28.449 Speaking ['Chat lateral', 'window']
+03:58:28.469 Speaking ['Chat lateral', 'document']
+03:58:28.476 Speaking ['Chat lateral', 'region']
+03:58:28.490 Speaking ['Chat lateral', 'window']
+03:58:28.497 Speaking ['Chat lateral', 'document']
+03:58:28.505 Speaking ['Chat lateral', 'region']
+03:58:28.535 Speaking ['Mensagem no chat lateral', 'edit', 'multi line', 'Pergunte no lateral…', 'blank']
+
+--- 03:58:29.092 NVDA+Tab 1 ---
+03:58:29.118 Input: kb(desktop):NVDA+tab
+03:58:29.141 Speaking ['Mensagem no chat lateral', 'edit', 'focused', 'multi line', 'Pergunte no lateral…', 'blank']
+03:58:30.112 Speaking ['Chat lateral', 'document', '￼']
+
+--- 03:58:51.958 retorno ---
+03:58:52.286 Speaking ['Summa — Curso sintético B9', 'window']
+03:58:52.295 Speaking ['Summa — Curso sintético B9', 'document']
+03:58:52.317 Speaking ['main landmark']
+03:58:52.325 Speaking ['Referências de estudo', 'region']
+03:58:52.332 Speaking ['Chat lateral', 'region']
+03:58:52.355 Speaking ['Summa — Curso sintético B9', 'window']
+03:58:52.362 Speaking ['Summa — Curso sintético B9', 'document']
+03:58:52.377 Speaking ['main landmark']
+03:58:52.382 Speaking ['Referências de estudo', 'region']
+03:58:52.388 Speaking ['Chat lateral', 'region']
+03:58:52.411 Speaking ['Mensagem no chat lateral', 'edit', 'multi line', 'Pergunte no lateral…', 'blank']
+03:58:53.008 Input: kb(desktop):NVDA+t
+03:58:53.015 Speaking ['Summa — Curso sintético B9']
+
+--- 03:58:53.359 solta 2 ---
+03:58:53.512 Speaking ['Mais opções do chat lateral', 'menu button', 'expanded', 'subMenu']
+03:58:53.538 Speaking ['Mais opções do chat lateral', 'menu']
+03:58:53.931 Speaking ['Chat lateral', 'window']
+03:58:53.939 Speaking ['Chat lateral', 'document']
+03:58:53.950 Speaking ['Chat lateral', 'region']
+03:58:53.963 Speaking ['Chat lateral', 'window']
+03:58:53.975 Speaking ['Chat lateral', 'document']
+03:58:53.987 Speaking ['Chat lateral', 'region']
+03:58:54.006 Speaking ['Mensagem no chat lateral', 'edit', 'multi line', 'Pergunte no lateral…', 'blank']
+
+--- 03:58:54.530 NVDA+Tab 2 ---
+03:58:54.534 Input: kb(desktop):NVDA+tab
+03:58:54.550 Speaking ['Mensagem no chat lateral', 'edit', 'focused', 'multi line', 'Pergunte no lateral…', 'blank']
+
+--- 03:58:55.467 fim ---

@@ -70,3 +70,14 @@ NSIS do run [49206698509](https://github.com/FariaDev/Experimentos/actions/runs/
 O anúncio transitório “Tauri App” não apareceu em nenhum dos quatro logs completos (dois ciclos por tema). “Chat lateral” foi anunciado ao abrir, antes de NVDA+Tab.
 
 O foco automático no compositor não foi observado. A primeira consulta com NVDA+Tab anunciou um documento focado, por vezes ainda identificado como “Summa — Curso sintético B9” ou “Summa”. Na repetição após a janela estabilizar, NVDA+Tab anunciou “Chat lateral, document, focused, read only” na primeira e na segunda soltura, nos dois temas. Não houve Tab simples nem clique dentro do compositor antes das consultas. Anúncios espontâneos do campo durante transições não foram contados como resposta a NVDA+Tab.
+
+## Referência de foco automático: Electron fiel v1.5.3
+
+Tag `v1.5.3` (`4ff6c30692485c715875035b96467270b3e2a683`), Electron 45.6.1, Windows Server 2022 (20348.5622), NVDA 2026.3.2 AMD64 e mesmo lançador isolado com o curso sintético B9.
+
+| Tema | Primeira soltura | Retorno à Mesa | Segunda soltura |
+|---|---|---|---|
+| Claro | “Chat lateral, window” na abertura; NVDA+Tab confirmou foco no compositor. [abertura](fiel-v1.5.3-foco/claro-solta-1-abertura.png), [foco](fiel-v1.5.3-foco/claro-solta-1-foco.png) | A lateral voltou à principal; NVDA+T anunciou “Summa — Curso sintético B9”. [PNG](fiel-v1.5.3-foco/claro-retorno.png) | Mesmo título e foco. [abertura](fiel-v1.5.3-foco/claro-solta-2-abertura.png), [foco](fiel-v1.5.3-foco/claro-solta-2-foco.png) · [Log](fiel-v1.5.3-foco/claro-nvda.txt) |
+| Escuro | “Chat lateral, window” na abertura; NVDA+Tab confirmou foco no compositor. [abertura](fiel-v1.5.3-foco/escuro-solta-1-abertura.png), [foco](fiel-v1.5.3-foco/escuro-solta-1-foco.png) | A lateral voltou à principal; NVDA+T anunciou “Summa — Curso sintético B9”. [PNG](fiel-v1.5.3-foco/escuro-retorno.png) | Mesmo título e foco. [abertura](fiel-v1.5.3-foco/escuro-solta-2-abertura.png), [foco](fiel-v1.5.3-foco/escuro-solta-2-foco.png) · [Log](fiel-v1.5.3-foco/escuro-nvda.txt) |
+
+Nas quatro solturas, sem Tab simples nem clique no campo, NVDA+Tab respondeu “Mensagem no chat lateral”, `edit`, `focused`, `multi line`, “Pergunte no lateral…” e `blank`. Ao contrário da fiel, o porte `8047e43` já anunciava “Chat lateral” na abertura, mas NVDA+Tab reportava foco no documento, não no compositor.

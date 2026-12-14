@@ -356,6 +356,9 @@ Retorno e nova soltura funcionaram nos dois temas com NVDA e
 no claro também sem NVDA. Após a janela estabilizar, NVDA+Tab
 anunciou “Chat lateral, document, focused, read only” em 4/4,
 não o compositor. [Logs e capturas](capturas-leitores-de-tela/windows/RESULTADO-WINDOWS.md#reteste-do-anúncio-de-abertura-e-do-foco-nsis-de-8047e43).
+Na [fiel Electron v1.5.3](capturas-leitores-de-tela/windows/RESULTADO-WINDOWS.md#referência-de-foco-automático-electron-fiel-v153),
+com o mesmo Windows e NVDA, a mesma consulta antes de Tab anunciou
+“Mensagem no chat lateral, edit, focused, multi line” em 4/4.
 O novo NSIS precisa repetir essa consulta antes do primeiro Tab,
 depois percorrer as ações e devolver a lateral à Mesa. O anúncio
 em inglês não foi medido.
