@@ -5,6 +5,7 @@ import test from 'node:test';
 const pasta = String.raw`C:\Sintetico\Calculo`;
 const aula = {name: 'Aula.pdf', path: pasta + String.raw`\Aula.pdf`, folder: ''};
 const anexo = {name: 'Tabela.pdf', path: pasta + String.raw`\Apoio\Tabela.pdf`, folder: 'Apoio'};
+const retomada = {stopped: 'Aula sintética', next: 'Revisar a lista', pages: [{path: aula.path, page: 1}]};
 const comandos = [];
 let modo = 'curso';
 
@@ -30,6 +31,8 @@ globalThis.__TAURI_INTERNALS__ = {
         return modo === 'curso' && args.dir === pasta ? [aula, anexo] : [];
       case 'casca_curso_pdfs_listar':
         return args.pasta === pasta ? [aula, anexo] : [];
+      case 'casca_retomada_ler':
+        return args.cursoId === 'curso-b1' ? retomada : null;
       case 'ler_pdf':
         assert.ok([aula.path, anexo.path].includes(args.caminho));
         return 'JVBERg==';
@@ -61,6 +64,17 @@ test('atualizar a biblioteca usa o ID e a pasta da matéria ativa', async () => 
     comandos.filter(([comando]) => ['casca_listar_pdfs', 'casca_curso_pdfs_listar'].includes(comando)),
     [['casca_listar_pdfs', {dir: pasta}]],
   );
+});
+
+test('a biblioteca usa a matéria real sem mudar as chaves do estudo já salvo pelo porte', async () => {
+  const dados = await desk.init();
+  assert.equal(dados.courseId, 'calc-win');
+  assert.equal(dados.resume?.stopped, retomada.stopped);
+  assert.deepEqual(dados.resume?.pages, retomada.pages);
+  const trocada = await desk.switchCourse('outra-materia');
+  assert.equal(trocada.courseId, 'outra-materia');
+  const voltada = await desk.switchCourse('calc-win');
+  assert.equal(voltada.resume?.stopped, retomada.stopped);
 });
 
 test('sem matéria configurada, a pasta de um PDF de partida Windows é varrida', async () => {

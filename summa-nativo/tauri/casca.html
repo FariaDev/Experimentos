@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-QeZ5sRPDjMPJ4v5ZLu0z9fdNQdv+g4IUu+/KPHEyXm0=' 'wasm-unsafe-eval' 'sha256-QeZ5sRPDjMPJ4v5ZLu0z9fdNQdv+g4IUu+/KPHEyXm0=' 'sha256-QeZ5sRPDjMPJ4v5ZLu0z9fdNQdv+g4IUu+/KPHEyXm0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-1rwdIs5RhcgZNQHMBksXDNyzsQ9cyUgPwLQYN6PJiGs=' 'wasm-unsafe-eval' 'sha256-1rwdIs5RhcgZNQHMBksXDNyzsQ9cyUgPwLQYN6PJiGs=' 'sha256-1rwdIs5RhcgZNQHMBksXDNyzsQ9cyUgPwLQYN6PJiGs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -5820,8 +5820,7 @@ function criarMetodosConfig(deps) {
       deps.registrarReal('switchCourse', String(id || ''));
       await carregarConfig();
       if (modo === 'legado') return deps.dadosLegados(deps.lerEstado());
-      const courseId = String(id || '');
-      await deps.aplicarEstado({courseId, activeCourseId: courseId});
+      await deps.aplicarEstado({activeCourseId: String(id || '')});
       return construirDadosIniciais();
     },
     languageGet: async () => idiomaResolvido(deps.lerEstado()),
@@ -22401,13 +22400,12 @@ function sessaoB7() {
   return tutorLigado() ? sessaoAtualVar.path : (typeof estadoEmMemoria.session === 'string' && estadoEmMemoria.session ? estadoEmMemoria.session : 'sessao-b7');
 }
 
-/** @returns {{id: string, name: string, pastaCurso: string}} */
+/** O ID do estudo continua sendo a chave dos registros já gravados pelo porte. @returns {{id: string, name: string, pastaCurso: string}} */
 function cursoAtualB7() {
   const curso = metodosConfig.cursoAtivoConfig();
-  if (curso) return {id: curso.id, name: curso.name, pastaCurso: curso.path};
   const id = typeof estadoEmMemoria?.courseId === 'string' && estadoEmMemoria.courseId ? estadoEmMemoria.courseId : 'curso-b1';
   const name = typeof estadoEmMemoria?.courseName === 'string' && estadoEmMemoria.courseName ? estadoEmMemoria.courseName : 'Estudo (B.1)';
-  return {id, name, pastaCurso: ''};
+  return {id, name, pastaCurso: curso?.path || ''};
 }
 
 /* R1 (revisão geral B.11): o registro do "Encerrar por hoje" — o Rust guarda
@@ -23798,9 +23796,10 @@ const deskReal = {
       if (lido.estadoJson) {
         const salvo = JSON.parse(lido.estadoJson);
         if (salvo && typeof salvo === 'object') {
-          const ativo = salvo.activeCourseId || salvo.courseId;
           estadoEmMemoria = {...estadoSintetico(), ...salvo};
-          if (typeof ativo === 'string' && ativo) estadoEmMemoria.courseId = estadoEmMemoria.activeCourseId = ativo;
+          if (!salvo.activeCourseId && typeof salvo.courseId === 'string' && salvo.courseId) {
+            estadoEmMemoria.activeCourseId = salvo.courseId;
+          }
         }
         /* O tema da URL (captura claro/escuro) vence o estado salvo. */
         if (temaParam === 'claro' || temaParam === 'escuro') estadoEmMemoria.theme = temaEstado;
@@ -23831,9 +23830,6 @@ const deskReal = {
         const registroBootLivre = await livreSessoes.garantirAtivo();
         await aplicarHidratacaoLivre(registroBootLivre);
         registrarReal('livre.boot', `${registroBootLivre.id} ${registroBootLivre.nativePath}`);
-      } else {
-        const curso = metodosConfig.cursoAtivoConfig();
-        if (curso) estadoEmMemoria.courseId = estadoEmMemoria.activeCourseId = curso.id;
       }
       /* P0 do editor: o `reset` fiel do `initialData` — a biblioteca volta
          como biblioteca e o painel restaurado fora dela, como avulso. */
@@ -23926,8 +23922,9 @@ const deskReal = {
        `course-library` fiel) — o botão de atualizar do renderer relê
        a pasta a cada foco, como na fiel. */
     const curso = cursoAtualB7();
+    const courseId = metodosConfig.cursoAtivoConfig()?.id || curso.id;
     const biblioteca = await bibliotecaDoCurso(curso);
-    const dados = {courseId: curso.id, ...biblioteca};
+    const dados = {courseId, ...biblioteca};
     registrarBibliotecaRetomada(dados);
     registrarReal('courseLibrary', `${dados.library.length} pdf(s) na pasta do curso`);
     return entregarBibliotecaDoCurso(dados);

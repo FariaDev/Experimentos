@@ -399,8 +399,7 @@ export function criarMetodosConfig(deps) {
       deps.registrarReal('switchCourse', String(id || ''));
       await carregarConfig();
       if (modo === 'legado') return deps.dadosLegados(deps.lerEstado());
-      const courseId = String(id || '');
-      await deps.aplicarEstado({courseId, activeCourseId: courseId});
+      await deps.aplicarEstado({activeCourseId: String(id || '')});
       return construirDadosIniciais();
     },
     languageGet: async () => idiomaResolvido(deps.lerEstado()),

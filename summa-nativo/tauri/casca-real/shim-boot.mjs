@@ -1939,13 +1939,12 @@ function sessaoB7() {
   return tutorLigado() ? sessaoAtualVar.path : (typeof estadoEmMemoria.session === 'string' && estadoEmMemoria.session ? estadoEmMemoria.session : 'sessao-b7');
 }
 
-/** @returns {{id: string, name: string, pastaCurso: string}} */
+/** O ID do estudo continua sendo a chave dos registros já gravados pelo porte. @returns {{id: string, name: string, pastaCurso: string}} */
 function cursoAtualB7() {
   const curso = metodosConfig.cursoAtivoConfig();
-  if (curso) return {id: curso.id, name: curso.name, pastaCurso: curso.path};
   const id = typeof estadoEmMemoria?.courseId === 'string' && estadoEmMemoria.courseId ? estadoEmMemoria.courseId : 'curso-b1';
   const name = typeof estadoEmMemoria?.courseName === 'string' && estadoEmMemoria.courseName ? estadoEmMemoria.courseName : 'Estudo (B.1)';
-  return {id, name, pastaCurso: ''};
+  return {id, name, pastaCurso: curso?.path || ''};
 }
 
 /* R1 (revisão geral B.11): o registro do "Encerrar por hoje" — o Rust guarda
@@ -3336,9 +3335,10 @@ const deskReal = {
       if (lido.estadoJson) {
         const salvo = JSON.parse(lido.estadoJson);
         if (salvo && typeof salvo === 'object') {
-          const ativo = salvo.activeCourseId || salvo.courseId;
           estadoEmMemoria = {...estadoSintetico(), ...salvo};
-          if (typeof ativo === 'string' && ativo) estadoEmMemoria.courseId = estadoEmMemoria.activeCourseId = ativo;
+          if (!salvo.activeCourseId && typeof salvo.courseId === 'string' && salvo.courseId) {
+            estadoEmMemoria.activeCourseId = salvo.courseId;
+          }
         }
         /* O tema da URL (captura claro/escuro) vence o estado salvo. */
         if (temaParam === 'claro' || temaParam === 'escuro') estadoEmMemoria.theme = temaEstado;
@@ -3369,9 +3369,6 @@ const deskReal = {
         const registroBootLivre = await livreSessoes.garantirAtivo();
         await aplicarHidratacaoLivre(registroBootLivre);
         registrarReal('livre.boot', `${registroBootLivre.id} ${registroBootLivre.nativePath}`);
-      } else {
-        const curso = metodosConfig.cursoAtivoConfig();
-        if (curso) estadoEmMemoria.courseId = estadoEmMemoria.activeCourseId = curso.id;
       }
       /* P0 do editor: o `reset` fiel do `initialData` — a biblioteca volta
          como biblioteca e o painel restaurado fora dela, como avulso. */
@@ -3464,8 +3461,9 @@ const deskReal = {
        `course-library` fiel) — o botão de atualizar do renderer relê
        a pasta a cada foco, como na fiel. */
     const curso = cursoAtualB7();
+    const courseId = metodosConfig.cursoAtivoConfig()?.id || curso.id;
     const biblioteca = await bibliotecaDoCurso(curso);
-    const dados = {courseId: curso.id, ...biblioteca};
+    const dados = {courseId, ...biblioteca};
     registrarBibliotecaRetomada(dados);
     registrarReal('courseLibrary', `${dados.library.length} pdf(s) na pasta do curso`);
     return entregarBibliotecaDoCurso(dados);
