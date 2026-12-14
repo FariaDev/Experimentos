@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-qTrDefKHJjaBhB5Kp/vPTSI2cN9FIh1Cr7yEKVg6dMM=' 'wasm-unsafe-eval' 'sha256-qTrDefKHJjaBhB5Kp/vPTSI2cN9FIh1Cr7yEKVg6dMM=' 'sha256-qTrDefKHJjaBhB5Kp/vPTSI2cN9FIh1Cr7yEKVg6dMM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-zAPBLDPr06KD1N0kYe6fvTnjB99AzWz2et3+brFr9G8=' 'wasm-unsafe-eval' 'sha256-zAPBLDPr06KD1N0kYe6fvTnjB99AzWz2et3+brFr9G8=' 'sha256-zAPBLDPr06KD1N0kYe6fvTnjB99AzWz2et3+brFr9G8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -17989,6 +17989,7 @@ function partesDeImagem(payload) {
  *   estadoTutor: (m: Array<Record<string, any>>) => Record<string, unknown>,
  *   usoTutor: () => Promise<any>, metaTutor: (m: Array<Record<string, any>>) => Record<string, unknown>,
  *   tradutorTutor: any, emitirParaRenderer: (evento: Record<string, unknown>) => void,
+ *   geracaoServe?: () => number,
  *   invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
  *   tutorBinario: () => string, dirCasca: () => string,
  *   instrucoesFatos?: () => Record<string, unknown>,
@@ -18022,7 +18023,7 @@ function criarMetodosTutor(deps) {
   let ultimoTurno = null;
   /** @type {Map<string, string>} chave do contexto já enviado, por sessão */
   const contextosEnviados = new Map();
-  let mcpRegistrado = false;
+  let mcpRegistradoNaGeracao = -1;
 
   /** A loja das sessões do tutor na pasta da casca (`tutor-sessoes.json`). */
   async function lerLojaSessoes() {
@@ -18139,7 +18140,8 @@ function criarMetodosTutor(deps) {
 
   /** Registra o MCP `mesa` na pasta da conversa e espera `connected`. */
   async function registrarMcpMesa() {
-    if (mcpRegistrado) return;
+    const geracao = deps.geracaoServe?.() ?? 0;
+    if (mcpRegistradoNaGeracao === geracao) return;
     try {
       const registro = await invoke('casca_mesa_registro', {});
       const local = `?location[directory]=${encodeURIComponent(registro.cwd)}`;
@@ -18149,12 +18151,14 @@ function criarMetodosTutor(deps) {
       for (let tentativa = 0; tentativa < 40; tentativa += 1) {
         const estado = await tutorHttp('GET', `/api/mcp${local}`).catch(() => null);
         const mesa = Array.isArray(estado?.payload?.data) ? estado.payload.data.find((/** @type {any} */ item) => item?.name === 'mesa') : null;
-        if (mesa?.status === 'connected' || mesa?.status === 'ready') break;
+        if (mesa?.status === 'connected' || mesa?.status === 'ready') {
+          mcpRegistradoNaGeracao = geracao;
+          registrarReal('mcpMesa', 'MCP mesa registrado no envio e conectado');
+          return;
+        }
         if (mesa?.status === 'failed' || mesa?.status === 'error') break;
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
-      mcpRegistrado = true;
-      registrarReal('mcpMesa', 'MCP mesa registrado no envio e conectado');
     } catch (erro) {
       registrarChamada('mcpMesa', `registro do MCP mesa falhou: ${erro}`);
     }
@@ -18618,7 +18622,7 @@ function criarMetodosTutor(deps) {
  *   registrarReal?: (n: string, d: unknown) => void,
  *   aoPedidoMesa?: (pedido: any) => void,
  *   escutaEvento?: (canal: string, tratar: (carga: any) => void) => boolean}} deps a fiação
- * @returns {{garantirTutor: () => Promise<void>}} o transporte já montado
+ * @returns {{garantirTutor: () => Promise<string>}} o transporte já montado
  */
 function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, registrarReal = () => {}, aoPedidoMesa = () => {}, escutaEvento, rotaSse, aoSseFim}) {
   let escutando = false;
@@ -18658,9 +18662,10 @@ function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, registra
   return {
     /** Sobe o servidor (idempotente no Rust), escuta o SSE e abre o fluxo. */
     async garantirTutor() {
-      await invoke('casca_tutor_subir');
+      const base = await invoke('casca_tutor_subir');
       escutarEventosSse();
       await invoke('casca_tutor_sse_abrir');
+      return base;
     },
   };
 }
@@ -21325,10 +21330,16 @@ const transporteTutor = criarTransporteTutor({
 /** A ponte do tutor já subiu nesta sessão (e não foi derrubada pelo
  *  religamento): o `bridge` do host fiel. */
 let ponteTutorSubida = false;
+let baseDoServe = '';
+let geracaoDoServe = 0;
 
 /** Sobe a ponte marcando-a como subida (o embrulho acima). */
 async function garantirTutor() {
-  await transporteTutor.garantirTutor();
+  const base = await transporteTutor.garantirTutor();
+  if (base !== baseDoServe) {
+    baseDoServe = base;
+    geracaoDoServe += 1;
+  }
   ponteTutorSubida = true;
 }
 
@@ -21343,6 +21354,7 @@ const relinkTutorPonte = criarReligadorPonteTutor({
   gravarEstado: async () => { await gravarEstadoComAviso('relinkTutor'); },
   pararPonte: async () => {
     await invoke('casca_tutor_parar');
+    baseDoServe = '';
     ponteTutorSubida = false;
     tradutorTutor.fecharSse();
   },
@@ -24409,6 +24421,7 @@ const deskReal = {
   /* Tutor real sobre o fake (B.3): métodos em apoio-shim.mjs. */
   ...criarMetodosTutor({
     tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
+    geracaoServe: () => geracaoDoServe,
     /* R8-followup: o payload de abertura markeriza as imagens e popula o
        `history-media.json` no Rust, como o `markerize` fiel do connect. */
     markerizarHistorico,

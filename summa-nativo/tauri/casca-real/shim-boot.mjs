@@ -727,10 +727,16 @@ const transporteTutor = criarTransporteTutor({
 /** A ponte do tutor já subiu nesta sessão (e não foi derrubada pelo
  *  religamento): o `bridge` do host fiel. */
 let ponteTutorSubida = false;
+let baseDoServe = '';
+let geracaoDoServe = 0;
 
 /** Sobe a ponte marcando-a como subida (o embrulho acima). */
 async function garantirTutor() {
-  await transporteTutor.garantirTutor();
+  const base = await transporteTutor.garantirTutor();
+  if (base !== baseDoServe) {
+    baseDoServe = base;
+    geracaoDoServe += 1;
+  }
   ponteTutorSubida = true;
 }
 
@@ -745,6 +751,7 @@ const relinkTutorPonte = criarReligadorPonteTutor({
   gravarEstado: async () => { await gravarEstadoComAviso('relinkTutor'); },
   pararPonte: async () => {
     await invoke('casca_tutor_parar');
+    baseDoServe = '';
     ponteTutorSubida = false;
     tradutorTutor.fecharSse();
   },
@@ -3811,6 +3818,7 @@ const deskReal = {
   /* Tutor real sobre o fake (B.3): métodos em apoio-shim.mjs. */
   ...criarMetodosTutor({
     tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
+    geracaoServe: () => geracaoDoServe,
     /* R8-followup: o payload de abertura markeriza as imagens e popula o
        `history-media.json` no Rust, como o `markerize` fiel do connect. */
     markerizarHistorico,

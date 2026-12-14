@@ -348,3 +348,39 @@ test('tutor real sem o fake sobe para listar provedores, envia id e modelo nativ
     globalThis.__TAURI_INTERNALS__.invoke = invokeFake;
   }
 });
+
+test('login com ponte ociosa registra o MCP Mesa de novo no próximo turno', async () => {
+  const anterior = globalThis.__TAURI_INTERNALS__.invoke;
+  const eventosAnteriores = globalThis.__TAURI__;
+  const eventos = new Map();
+  globalThis.__TAURI__ = {event: {listen: async (nome, fn) => { eventos.set(nome, fn); }}};
+  let porta = 54321;
+  const registros = [];
+  globalThis.__TAURI_INTERNALS__.invoke = async (comando, args) => {
+    if (comando === 'casca_tutor_subir') return `http://127.0.0.1:${porta}`;
+    if (comando === 'casca_tutor_parar') { porta++; return; }
+    if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
+    if (comando === 'casca_tutor_http') {
+      if (args.rota.startsWith('/api/experimental/mcp/mesa')) registros.push(porta);
+      if (args.rota.startsWith('/api/mcp?')) return {status: 200, payload: {data: [{name: 'mesa', status: 'connected'}]}};
+      if (args.rota.endsWith('/connect/key')) return {status: 204, payload: null};
+    }
+    return anterior(comando, args);
+  };
+  try {
+    await import('../casca-real/shim-boot.mjs?relink-mcp');
+    const app = globalThis.window.desk;
+    await app.init();
+    for (const text of ['primeiro', 'segundo']) {
+      await app.prompt({text});
+      eventos.get('casca-tutor-sse')({payload: {type: 'session.execution.succeeded', data: {}}});
+    }
+    assert.deepEqual(registros, [54321]);
+    assert.equal((await app.opencodeProviderLoginStart({integrationID: 'openai', key: 'teste'})).relinked, true);
+    await app.prompt({text: 'depois do login'});
+    assert.deepEqual(registros, [54321, 54322]);
+  } finally {
+    globalThis.__TAURI_INTERNALS__.invoke = anterior;
+    globalThis.__TAURI__ = eventosAnteriores;
+  }
+});

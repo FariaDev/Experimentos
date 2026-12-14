@@ -358,6 +358,7 @@ function partesDeImagem(payload) {
  *   estadoTutor: (m: Array<Record<string, any>>) => Record<string, unknown>,
  *   usoTutor: () => Promise<any>, metaTutor: (m: Array<Record<string, any>>) => Record<string, unknown>,
  *   tradutorTutor: any, emitirParaRenderer: (evento: Record<string, unknown>) => void,
+ *   geracaoServe?: () => number,
  *   invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
  *   tutorBinario: () => string, dirCasca: () => string,
  *   instrucoesFatos?: () => Record<string, unknown>,
@@ -391,7 +392,7 @@ export function criarMetodosTutor(deps) {
   let ultimoTurno = null;
   /** @type {Map<string, string>} chave do contexto já enviado, por sessão */
   const contextosEnviados = new Map();
-  let mcpRegistrado = false;
+  let mcpRegistradoNaGeracao = -1;
 
   /** A loja das sessões do tutor na pasta da casca (`tutor-sessoes.json`). */
   async function lerLojaSessoes() {
@@ -508,7 +509,8 @@ export function criarMetodosTutor(deps) {
 
   /** Registra o MCP `mesa` na pasta da conversa e espera `connected`. */
   async function registrarMcpMesa() {
-    if (mcpRegistrado) return;
+    const geracao = deps.geracaoServe?.() ?? 0;
+    if (mcpRegistradoNaGeracao === geracao) return;
     try {
       const registro = await invoke('casca_mesa_registro', {});
       const local = `?location[directory]=${encodeURIComponent(registro.cwd)}`;
@@ -518,12 +520,14 @@ export function criarMetodosTutor(deps) {
       for (let tentativa = 0; tentativa < 40; tentativa += 1) {
         const estado = await tutorHttp('GET', `/api/mcp${local}`).catch(() => null);
         const mesa = Array.isArray(estado?.payload?.data) ? estado.payload.data.find((/** @type {any} */ item) => item?.name === 'mesa') : null;
-        if (mesa?.status === 'connected' || mesa?.status === 'ready') break;
+        if (mesa?.status === 'connected' || mesa?.status === 'ready') {
+          mcpRegistradoNaGeracao = geracao;
+          registrarReal('mcpMesa', 'MCP mesa registrado no envio e conectado');
+          return;
+        }
         if (mesa?.status === 'failed' || mesa?.status === 'error') break;
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
-      mcpRegistrado = true;
-      registrarReal('mcpMesa', 'MCP mesa registrado no envio e conectado');
     } catch (erro) {
       registrarChamada('mcpMesa', `registro do MCP mesa falhou: ${erro}`);
     }
@@ -987,7 +991,7 @@ export function criarMetodosTutor(deps) {
  *   registrarReal?: (n: string, d: unknown) => void,
  *   aoPedidoMesa?: (pedido: any) => void,
  *   escutaEvento?: (canal: string, tratar: (carga: any) => void) => boolean}} deps a fiação
- * @returns {{garantirTutor: () => Promise<void>}} o transporte já montado
+ * @returns {{garantirTutor: () => Promise<string>}} o transporte já montado
  */
 export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, registrarReal = () => {}, aoPedidoMesa = () => {}, escutaEvento, rotaSse, aoSseFim}) {
   let escutando = false;
@@ -1027,9 +1031,10 @@ export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, r
   return {
     /** Sobe o servidor (idempotente no Rust), escuta o SSE e abre o fluxo. */
     async garantirTutor() {
-      await invoke('casca_tutor_subir');
+      const base = await invoke('casca_tutor_subir');
       escutarEventosSse();
       await invoke('casca_tutor_sse_abrir');
+      return base;
     },
   };
 }
