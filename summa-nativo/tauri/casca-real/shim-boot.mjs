@@ -1710,7 +1710,7 @@ function snapshotCursoAtual19() {
   /** @type {Record<string, any>} */
   const retrato = {};
   for (const campo of CAMPOS_SNAPSHOT_CURSO19) retrato[campo] = estadoEmMemoria[campo];
-  retrato.courseId = String(estadoEmMemoria.activeCourseId || estadoEmMemoria.courseId || 'curso-b1');
+  retrato.courseId = idCursoCorrente();
   return retrato;
 }
 
@@ -1937,6 +1937,10 @@ async function coletarTextoTutor(pergunta) {
 
 function sessaoB7() {
   return tutorLigado() ? sessaoAtualVar.path : (typeof estadoEmMemoria.session === 'string' && estadoEmMemoria.session ? estadoEmMemoria.session : 'sessao-b7');
+}
+
+function idCursoCorrente() {
+  return metodosConfig.cursoAtivoConfig()?.id || String(estadoEmMemoria.activeCourseId || estadoEmMemoria.courseId || 'curso-b1');
 }
 
 /** O ID do estudo continua sendo a chave dos registros já gravados pelo porte. @returns {{id: string, name: string, pastaCurso: string}} */

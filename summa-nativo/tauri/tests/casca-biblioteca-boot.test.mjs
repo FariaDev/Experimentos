@@ -8,6 +8,10 @@ const anexo = {name: 'Tabela.pdf', path: pasta + String.raw`\Apoio\Tabela.pdf`, 
 const retomada = {stopped: 'Aula sintética', next: 'Revisar a lista', pages: [{path: aula.path, page: 1}]};
 const comandos = [];
 let modo = 'curso';
+const materias = [
+  {id: 'outra-materia', name: 'Outra matéria', path: String.raw`C:\Sintetico\Outra`},
+  {id: 'calc-win', name: 'Cálculo sintético', path: pasta},
+];
 
 globalThis.window = globalThis;
 globalThis.location = {search: '', href: 'tauri://localhost/casca.html'};
@@ -17,15 +21,15 @@ globalThis.__TAURI_INTERNALS__ = {
     switch (comando) {
       case 'casca_config':
         return {dir: '/iso', pdf: modo === 'curso' ? null : aula.path, estadoJson: JSON.stringify(
-          modo === 'legado' ? {} : {activeCourseId: 'calc-win', ...(modo === 'chat' && {courseId: 'calc-win'})},
+          modo === 'legado' ? {} : modo === 'livre' ? {
+            activeCourseId: 'id-obsoleto', draft: 'Rascunho sintético',
+            pdfs: [{path: aula.path, page: 12}],
+          } : {activeCourseId: 'calc-win', ...(modo === 'chat' && {courseId: 'calc-win'})},
         )};
       case 'casca_config_ler':
         if (modo === 'legado') return;
         return {existe: true, vault_existe: true, config: {
-          courses: [
-            {id: 'outra-materia', name: 'Outra matéria', path: String.raw`C:\Sintetico\Outra`},
-            {id: 'calc-win', name: 'Cálculo sintético', path: pasta},
-          ],
+          courses: modo === 'livre' ? [...materias].reverse() : materias,
         }};
       case 'casca_listar_pdfs':
         return modo === 'curso' && args.dir === pasta ? [aula, anexo] : [];
@@ -113,4 +117,18 @@ test('abrir conversa da biblioteca legada não troca a matéria ativa pelo ID si
   assert.equal((await desk.courseLibrary()).courseId, 'calc-win');
   assert.ok(!comandos.some(([comando, args]) => comando === 'casca_gravar_estado'
     && JSON.parse(args.estadoJson).activeCourseId !== 'calc-win'));
+});
+
+test('voltar da Livre restaura o rascunho e a página da matéria resolvida no boot', async () => {
+  modo = 'livre';
+  await import('../casca-real/shim-boot.mjs?livre');
+  const desk = globalThis.window.desk;
+  const inicial = await desk.init();
+  assert.equal(inicial.courseId, 'calc-win');
+  assert.equal(inicial.state.draft, 'Rascunho sintético');
+  assert.equal(inicial.state.pdfs[0].page, 12);
+  assert.equal((await desk.switchCourse('mesa-free')).courseId, 'mesa-free');
+  const voltada = await desk.switchCourse(inicial.courseId);
+  assert.equal(voltada.state.draft, inicial.state.draft);
+  assert.equal(voltada.state.pdfs[0].page, inicial.state.pdfs[0].page);
 });
