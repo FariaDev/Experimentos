@@ -205,7 +205,9 @@ export function ehOpencodeServeDaBase(processo, alvos) {
   if (!/\bopencode\b/.test(comando) || !/\bserve\b/.test(comando)) return false;
   if (comando.includes('--service')) return false;
   const casaReal = alvos.casaReal ?? homedir();
-  const compartilhoReal = path.join(casaReal, '.local', 'share');
+  /* Resolvido como os arquivos abaixo: no Windows o `path.join` não
+     traz a letra do disco e a guarda do banco real não casava. */
+  const compartilhoReal = path.resolve(casaReal, '.local', 'share');
   const raizes = alvos.raizes.filter((r) => typeof r === 'string' && r !== '')
     .map((r) => path.resolve(r));
   return arquivos.some((arquivo) => {
