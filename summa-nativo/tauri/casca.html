@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-grr94znsBxvZMQvHh7/kfOEK1gPGqNpvs2UcTFewack=' 'wasm-unsafe-eval' 'sha256-grr94znsBxvZMQvHh7/kfOEK1gPGqNpvs2UcTFewack=' 'sha256-grr94znsBxvZMQvHh7/kfOEK1gPGqNpvs2UcTFewack='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-WPHHrvQQw8+LV9KBDGj4H2IlnTa2GZPhuC/ELFkl/+8=' 'wasm-unsafe-eval' 'sha256-WPHHrvQQw8+LV9KBDGj4H2IlnTa2GZPhuC/ELFkl/+8=' 'sha256-WPHHrvQQw8+LV9KBDGj4H2IlnTa2GZPhuC/ELFkl/+8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -5523,6 +5523,8 @@ function criarMetodosConfig(deps) {
   /** Promessa da carga única da config: quem chama junto espera a mesma
    *  leitura em vez de reler o disco ou sair com a guardada vazia. */
   let promessaConfigCarregada = null;
+  /** Impede segundo `casca_barra_menu` enquanto o popup nativo ainda está aberto. */
+  let menuBarraEmVoo = false;
 
   /** Carrega o `config.json` isolado uma vez (o fake dos testes Node devolve
    *  `undefined` e cai no legado, como as provas B.1–B.5). */
@@ -6034,13 +6036,19 @@ function criarMetodosConfig(deps) {
     },
     // O ≡ da faixa própria (B.11, B9#3): o menu do app abre na posição.
     titleBarMenu: async (/** @type {any} */ posicao) => {
-      const x = Number(posicao?.x);
-      const y = Number(posicao?.y);
-      deps.registrarReal('titleBarMenu', `${x},${y}`);
-      return deps.invoke('casca_barra_menu', {
-        x: Number.isFinite(x) ? x : 0,
-        y: Number.isFinite(y) ? y : 0,
-      });
+      if (menuBarraEmVoo) return {ok: false};
+      menuBarraEmVoo = true;
+      try {
+        const x = Number(posicao?.x);
+        const y = Number(posicao?.y);
+        deps.registrarReal('titleBarMenu', `${x},${y}`);
+        return await deps.invoke('casca_barra_menu', {
+          x: Number.isFinite(x) ? x : 0,
+          y: Number.isFinite(y) ? y : 0,
+        });
+      } finally {
+        menuBarraEmVoo = false;
+      }
     },
     // "Ver o log" real (B.9): o Rust escreve a versão legível do desk.log e
     // abre no editor padrão, como o open-log fiel.
