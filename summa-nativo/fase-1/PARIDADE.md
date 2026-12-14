@@ -206,7 +206,7 @@ resto 58).
 ## Chat do tutor e OpenCode (parte chat)
 
 - [x] Fatia: streaming markdown + KaTeX inline/bloco nos dois temas.
-- [x] Tutor real sobre a casca: ligar/desligar, sessão, streaming (B.3:
+- [~] Tutor real sobre a casca: ligar/desligar, sessão, streaming (B.3:
   `connect`/`prompt` reais sobre o fake determinístico nos dois lados;
   B.8 completou sessão/histórico e o SSE inteiro — ver
   `tauri/RESULTADO-B8.md`. O fake segue regra do experimento
@@ -214,6 +214,8 @@ resto 58).
   Desligado (followup R12, DECISÃO D21): `connect`/`newSession`/
   `openSession`/`settings` lançam o texto fiel e `prompt` responde
   `{sent:false}` fiel; par visual do desligado segue da fatia de capturas.
+  **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
+
 - [x] Host OpenCode (processo, providers/modelos, cancelamento) (B.3:
   transporte HTTP/SSE loopback no Rust + tradução no shim; B.8 pôs a
   reconexão do SSE e a ponte MCP `mesa` no Rust e exercitou o
@@ -653,7 +655,7 @@ resto 58).
 
 ## Livros, estudo e revisão (parte resto/estudo)
 
-- [x] Aba Livros: estante, leitura, índice de exercícios/figuras
+- [~] Aba Livros: estante, leitura, índice de exercícios/figuras
   (B.7; livro sintético no isolado, pares
   `tauri/capturas/*-b7-livros-*` recapturados na F3 em 2200×1400 —
   bounds 1100×700 dos dois lados — nos dois temas). **Baixado de
@@ -675,10 +677,14 @@ resto 58).
   caixa e nenhum outro deslocamento no painel — tinta 188,0 CSS
   na fiel × 180,5 CSS no porte, margens 3,5/3,5 × 3,0/6,5 CSS
   (`RESULTADO-B11-LIVROS-ARXIV.md`).
-- [x] Plano de estudo, revisões agendadas (B.7; par do Plano
+  **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
+
+- [~] Plano de estudo, revisões agendadas (B.7; par do Plano
   recapturado na F3 em 2200×1400 nos dois temas, fundo Caderno
   igual dos dois lados).
-- [x] Estatísticas de estudo: resumo portado do host fiel
+  **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
+
+- [~] Estatísticas de estudo: resumo portado do host fiel
   (tentativas `summarizeAttempts`, `control`/`followCourse` do
   cronômetro, `timerOf`) + batimento de estudo a cada 15 s no
   shim; par recapturado nos dois temas em 13/12
@@ -763,6 +769,8 @@ resto 58).
   frescas e limites em
   `tauri/RESULTADO-B11-CAPTURAS-EDITOR-REPREP2.md`; nenhuma caixa
   virada aqui.
+  **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
+
 - [x] Atividades e peças (activity-*), cards de estudo (B.7;
   persistência isolada real; medição de preview e criação via
   tutor nas DECISÃOs B.7 nº 3 e nº 6 — fechadas pela B.8:
@@ -771,7 +779,7 @@ resto 58).
   fechou na B.11 fatia 12 (`tauri/RESULTADO-B11-FATIA12.md`).
   Captura da página da prova para gerar itens (B.7 nº 4): DECISÃO
   B.8 nº 10, dono parte chat/prova.
-- [x] Caderno e anotações de curso (B.7; inclui a tinta do leitor,
+- [~] Caderno e anotações de curso (B.7; inclui a tinta do leitor,
   `studyNotesRead`/`Save`, com reabertura provada após matar o
   processo).
   Followup R12 (DECISÃO D22): `readNotebookPage` real sobre o parser do
@@ -840,6 +848,8 @@ resto 58).
   retomado (roteiros prontos). npm test 565/565, fidelidade 673 ok.
   A virada desta nota segue do orquestrador no merge.
 
+  **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
+
 ## Configuração, i18n, temas e atalhos (parte config)
 
 - [x] Boot pt-BR e tema claro/escuro (recorte B.1).
@@ -863,9 +873,11 @@ resto 58).
   (`--no-bundle`), claro e escuro
   ([prova Win/Linux](../tauri/RESULTADO-B11-NOTIFY-WIN-LINUX.md)).
   Falta só a prova com o instalador Windows (NSIS/MSI) (dono: Lucas).
-- [x] Tela de configurações inteira (aparência, leitura, layout,
+- [~] Tela de configurações inteira (aparência, leitura, layout,
   acessibilidade, atalhos, provedores) funcional sobre dados reais
   isolados (B.6; `tauri/capturas/config-par-*`).
+  **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
+
 - [x] Inglês completo (en.json) com troca de idioma em tela provada
   pt→en→pt, sem chave crua (B.6).
 - [x] Atalhos de teclado iguais aos da 1.5.3: ⌘, e ⌘/ provados, editor
