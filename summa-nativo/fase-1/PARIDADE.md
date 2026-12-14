@@ -690,7 +690,9 @@ resto 58).
   `{pagina, passo}`; a 1.5.3 (`leitura-host.cjs`, `salvar`) junta ao
   `leuAte` gravado e o porte volta a página 1. Medido: página 8/passo 3
   vira 1/0 ao salvar na página 5. Afeta também as marcas, que só aceitam
-  trecho já lido. Correção antes de usar dados migrados. Dono: thread.
+  trecho já lido. **Corrigido em `0956690`** (fila por livro, prova no app
+  real e caso do #29). Resta aqui: `livrosCorrigirBlocos` devolve formato
+  diferente da 1.5.3 e o layout acima. Dono: thread.
 
 - [~] Plano de estudo, revisões agendadas (B.7; par do Plano
   recapturado na F3 em 2200×1400 nos dois temas, fundo Caderno
