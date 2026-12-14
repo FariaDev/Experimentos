@@ -429,13 +429,17 @@ export function criarMetodosConfig(deps) {
       await deps.aplicarEstado({layoutPresets: resultado.store});
       return resultado.store;
     },
-    passivityPreference: async (/** @type {any} */ payload) => {
-      deps.registrarReal('passivityPreference', payload?.notice === true ? 'avisa' : 'silencioso');
-      await deps.aplicarEstado({passivityNotice: payload?.notice === true});
+    /* O renderer fiel manda o booleano cru (`passivityPreference(enabled)`),
+       e o host da 1.5.3 grava `enabled !== false` / `enabled === true`. */
+    passivityPreference: async (/** @type {unknown} */ enabled) => {
+      const avisa = enabled !== false;
+      deps.registrarReal('passivityPreference', avisa ? 'avisa' : 'silencioso');
+      await deps.aplicarEstado({passivityNotice: avisa});
     },
-    webSearchPreference: async (/** @type {any} */ payload) => {
-      deps.registrarReal('webSearchPreference', payload?.enabled === true ? 'ligado' : 'desligado');
-      await deps.aplicarEstado({webSearch: payload?.enabled === true});
+    webSearchPreference: async (/** @type {unknown} */ enabled) => {
+      const ligado = enabled === true;
+      deps.registrarReal('webSearchPreference', ligado ? 'ligado' : 'desligado');
+      await deps.aplicarEstado({webSearch: ligado});
     },
     bookmarksSave: async (/** @type {any} */ payload) => {
       deps.registrarReal('bookmarksSave', String(payload?.mode || ''));
@@ -562,6 +566,15 @@ export function criarMetodosConfig(deps) {
       } catch { /* o selo é decorativo */ }
     },
     openExternal: async (/** @type {any} */ alvo) => {
+      /* O "Abrir" do Caderno manda `{kind: 'course-note', courseId, rel}`
+         (o `openCourseNote` do open-external-host fiel), não uma URL. */
+      if (alvo?.kind === 'course-note') {
+        const rel = typeof alvo.rel === 'string' ? alvo.rel : '';
+        if (!rel) throw new Error(`course-note: recebido ${String(JSON.stringify(alvo)).slice(0, 80)}; esperado {kind, courseId, rel: string}`);
+        deps.registrarReal('openExternal', `course-note ${rel}`);
+        await deps.invoke('casca_curso_abrir_obsidian', {rel});
+        return;
+      }
       const url = typeof alvo === 'string' ? alvo : String(alvo?.url || '');
       deps.registrarReal('openExternal', url);
       if (!/^https?:\/\//i.test(url) && !/^mailto:/i.test(url)) {
