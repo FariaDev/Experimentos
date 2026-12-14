@@ -33,7 +33,8 @@ mod macos {
     use objc2_foundation::NSString;
 
     /// Acrescenta ao delegado de UI da webview os painéis de `alert` e
-    /// `confirm` que ele não tem; um método que o wry já implemente fica.
+    /// `confirm` que ele não tem (um método que o wry já implemente fica) e o
+    /// reatribui à webview.
     pub fn instalar_paineis(webview: *mut AnyObject) {
         if webview.is_null() {
             return;
@@ -58,6 +59,11 @@ mod macos {
                 std::mem::transmute::<_, Imp>(confirmacao),
                 c"v@:@@@@?".as_ptr(),
             );
+            // O WebKit guarda ao receber o delegado quais seletores ele
+            // responde; reatribuir faz ele ver os métodos novos. O wry
+            // mantém o delegado vivo, então o `nil` intermediário é seguro.
+            let _: () = msg_send![webview, setUIDelegate: std::ptr::null_mut::<AnyObject>()];
+            let _: () = msg_send![webview, setUIDelegate: delegado];
         }
     }
 
