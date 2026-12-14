@@ -311,7 +311,7 @@ export function ehOpencodeServeDaBase(processo, alvos) {
   const raizes = alvos.raizes.filter((r) => typeof r === 'string' && r !== '')
     .map((r) => path.resolve(r));
   return arquivos.some((arquivo) => {
-    if (!/(^|\/)opencode\/opencode\.db(-wal|-shm)?$/.test(arquivo)) return false;
+    if (!/(^|[\\/])opencode[\\/]opencode\.db(-wal|-shm)?$/.test(arquivo)) return false;
     const absoluto = path.resolve(arquivo);
     if (absoluto === compartilhoReal || absoluto.startsWith(compartilhoReal + path.sep)) {
       return false;
