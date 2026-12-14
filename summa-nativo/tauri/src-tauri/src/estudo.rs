@@ -890,10 +890,15 @@ pub fn casca_curso_abrir_obsidian(rel: String) -> Result<(), String> {
     } else {
         caminho.to_string_lossy().into_owned()
     };
-    std::process::Command::new("/usr/bin/open")
+    let status = std::process::Command::new("/usr/bin/open")
         .arg(&alvo)
         .status()
         .map_err(|e| format!("casca_curso_abrir_obsidian: abrir a nota falhou: {e}"))?;
+    if !status.success() {
+        return Err(format!(
+            "casca_curso_abrir_obsidian: abrir {rel:?} saiu com {status}; esperado sucesso do /usr/bin/open."
+        ));
+    }
     Ok(())
 }
 
