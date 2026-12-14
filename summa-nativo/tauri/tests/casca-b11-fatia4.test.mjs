@@ -153,6 +153,43 @@ test('shim: titleBarMode inicial existe e overlay/menu chamam o Rust fiel', asyn
   assert.ok(chamadas.some(([comando]) => comando === 'casca_barra_modo'));
 });
 
+test('shim: titleBarMenu ignora chamada reentrante enquanto o popup ainda está em voo', async () => {
+  const chamadas = [];
+  /** @type {(valor: {ok: boolean}) => void} */
+  let liberarPrimeiro = () => {};
+  let vez = 0;
+  globalThis.window = globalThis;
+  globalThis.location = new URL('http://tauri.localhost/');
+  globalThis.__TAURI_INTERNALS__ = {
+    invoke: async (comando, args) => {
+      chamadas.push([comando, args]);
+      if (comando === 'casca_barra_modo') return 'overlay';
+      if (comando === 'casca_barra_menu') {
+        vez += 1;
+        if (vez === 1) {
+          return new Promise((resolve) => { liberarPrimeiro = resolve; });
+        }
+        return {ok: true};
+      }
+      return undefined;
+    },
+  };
+  await import('../casca-real/shim-boot.mjs?b11fatia4-reentrada');
+  const desk = globalThis.window.desk;
+
+  const primeiro = desk.titleBarMenu({x: 12, y: 36});
+  const segundo = await desk.titleBarMenu({x: 12, y: 36});
+  assert.deepEqual(segundo, {ok: false});
+  assert.equal(chamadas.filter(([c]) => c === 'casca_barra_menu').length, 1);
+
+  liberarPrimeiro({ok: true});
+  assert.deepEqual(await primeiro, {ok: true});
+
+  const terceiro = await desk.titleBarMenu({x: 14, y: 38});
+  assert.deepEqual(terceiro, {ok: true});
+  assert.equal(chamadas.filter(([c]) => c === 'casca_barra_menu').length, 2);
+});
+
 test('shim: overlay inválido propaga a recusa do Rust sem pintar', async () => {
   globalThis.__TAURI_INTERNALS__ = {
     invoke: async (comando) => {
