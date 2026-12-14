@@ -1228,13 +1228,20 @@ function criarMetodosEstudo(deps) {
       models: Array.isArray(raw.models) ? raw.models.map((v) => textoStats(v)).filter(Boolean).slice(0, 20) : [],
     };
   }
+  /* Tentativa do Conferir (`stats-attempts.cjs` fiel): só `attempt: 1`
+     (ou `true`) com o exercício aparado até 120 conta; o resto fica com
+     a forma de revisão que `resumirTentativas` lê. */
   function tentativaLimpa(raw) {
-    return {
+    const base = {
       question: textoStats(raw?.question, 4000),
-      attempt: textoStats(raw?.attempt, 4000),
       correct: raw?.correct === true,
       errorKind: typeof raw?.errorKind === 'string' ? raw.errorKind.slice(0, 120) : '',
     };
+    if (raw?.attempt === 1 || raw?.attempt === true) {
+      const exercise = typeof raw.exercise === 'string' ? raw.exercise.trim().slice(0, 120) : '';
+      return {...base, attempt: 1, ...(exercise ? {exercise} : {})};
+    }
+    return {...base, attempt: textoStats(raw?.attempt, 4000)};
   }
   function resumirTentativas(prompts) {
     const porCurso = {};
@@ -1353,18 +1360,16 @@ function criarMetodosEstudo(deps) {
         engine: 'opencode', model: 'fake-opencode', engines: ['opencode'], models: ['fake-opencode'],
       }};
     }
-    const tentativas = [
-      {question: 'Derivada de x^2?', attempt: '2x', correct: true, errorKind: ''},
-      {question: 'Teorema em [a, b]?', attempt: 'f(c) = 0', correct: true, errorKind: ''},
-      {question: 'Matriz diagonalizável?', attempt: 'autovalores distintos', correct: false, errorKind: 'misconception'},
-      {question: 'Valor de f(3) para f(x)=x^2?', attempt: '9', correct: true, errorKind: ''},
-    ];
-    tentativas.forEach((t, i) => {
+    /* Prompts na forma da fiel (`recordPrompt`): pergunta aceita com
+       captura do Conferir (`attempt: 1`), sem exercício — o resumo
+       conta o total e a seção de exercícios fica vazia, como na fiel
+       com a mesma semente. */
+    for (let i = 0; i < 4; i++) {
       store.prompts.push({
         id: `semente-b7-${i}`, day: diaLocalDe(hojeMs - i * diaMs), courseId: cid,
-        engine: 'opencode', model: 'fake-opencode', ...t,
+        engine: 'opencode', model: 'fake-opencode', attempt: 1,
       });
-    });
+    }
     store.meta.createdAt = Math.floor((hojeMs - 6 * diaMs) / 1000);
     store.meta.activeAt = Math.floor(hojeMs / 1000);
     await gravarStoreStats(store);
@@ -1403,6 +1408,7 @@ function criarMetodosEstudo(deps) {
     let promptsTotal = 0;
     const tentativas = [];
     const porCursoTent = new Map();
+    const porExercicioTent = new Map();
     for (const prompt of store.prompts) {
       if (!naJanela(prompt.day)) continue;
       if (filtro && prompt.courseId !== filtro) continue;
@@ -1410,9 +1416,18 @@ function criarMetodosEstudo(deps) {
       tocar(prompt.day);
       promptsPorDia.set(prompt.day, (promptsPorDia.get(prompt.day) || 0) + 1);
       promptsPorCurso.set(prompt.courseId, (promptsPorCurso.get(prompt.courseId) || 0) + 1);
-      if (prompt.attempt) {
+      /* Tentativas (`summarizeAttempts` fiel): só `attempt === 1`;
+         exercício só quando a captura o nomeou. */
+      if (prompt.attempt === 1) {
         tentativas.push(prompt);
         porCursoTent.set(prompt.courseId, (porCursoTent.get(prompt.courseId) || 0) + 1);
+        const exercise = typeof prompt.exercise === 'string' ? prompt.exercise.trim() : '';
+        if (exercise) {
+          const chave = `${prompt.courseId}\u0000${exercise}`;
+          const entrada = porExercicioTent.get(chave) || {courseId: prompt.courseId, exercise, attempts: 0};
+          entrada.attempts += 1;
+          porExercicioTent.set(chave, entrada);
+        }
       }
     }
     let usoCore = statsCore.usageEmpty();
@@ -1459,13 +1474,12 @@ function criarMetodosEstudo(deps) {
     }), {seconds: 0, sessions: 0, prompts: 0});
     totais.prompts = promptsTotal;
     totais.attempts = tentativas.length;
-    const porExercicio = new Map();
-    for (const prompt of tentativas) {
-      const chave = prompt.question || '';
-      if (!chave) continue;
-      porExercicio.set(chave, (porExercicio.get(chave) || 0) + 1);
-    }
-    const exercicios = [...porExercicio.entries()].map(([exercise, attempts]) => ({exercise, attempts}));
+    /* Exercícios com 2+ tentativas, do mais tentado ao menos (topo 3),
+       como `summarizeAttempts` da fiel. */
+    const exercicios = [...porExercicioTent.values()]
+      .filter((entrada) => entrada.attempts >= 2)
+      .sort((a, b) => (b.attempts - a.attempts) || a.exercise.localeCompare(b.exercise))
+      .slice(0, 3);
     const segundosPorCurso = new Map();
     for (const [diaBruto, cursos] of Object.entries(store.activity)) {
       if (!naJanela(Number(diaBruto))) continue;
@@ -1506,10 +1520,19 @@ function criarMetodosEstudo(deps) {
         }
       }
     } catch { /* agenda ausente: bloco zerado, como no host sem Caderno */ }
-    const timer = {...store.meta.timer};
-    if (timer.running && timer.startedAt) {
-      timer.elapsedSeconds = Math.max(0, Math.floor((at - timer.startedAt) / 1000)) + (timer.seconds || 0);
-    }
+    /* `timerOf` fiel: o rótulo é a duração dos segundos já contados. */
+    const timerBruto = store.meta.timer;
+    const timerSegundos = inteiroStats(timerBruto.seconds);
+    const timer = {
+      running: timerBruto.running === true,
+      idle: timerBruto.idle === true,
+      held: timerBruto.held === true,
+      courseId: timerBruto.courseId || '',
+      startedAt: inteiroStats(timerBruto.startedAt),
+      seconds: timerSegundos,
+      label: textoBend(statsCore.durationLabel(wholeNat(timerSegundos))),
+      lastSession: timerBruto.lastSession ? {...timerBruto.lastSession} : null,
+    };
     return {
       period: nomePeriodo,
       periodLabel: textoBend(statsCore.periodTitle(periodoCore)),
@@ -1544,26 +1567,73 @@ function criarMetodosEstudo(deps) {
     };
   }
 
+  /* `control` fiel (`statistics.cjs`): começar/continuar zeram o
+     `held`; pausar/parar pelo usuário (`by: 'user'`) o ligam. O tempo
+     da sessão é o dos batimentos contados, nunca o relógio de parede. */
+  function aplicarControlTimer(store, acao, courseIdBruto, porUsuario) {
+    const at = agora();
+    const timer = store.meta.timer;
+    const courseId = chaveStats(courseIdBruto) || timer.courseId || '';
+    if (acao === 'start' || acao === 'resume') timer.held = false;
+    if ((acao === 'pause' || acao === 'stop') && porUsuario) timer.held = true;
+    const bater = (cid) => { if (cid) store.meta.beats[cid] = at; };
+    switch (acao) {
+      case 'start':
+        timer.running = true; timer.idle = false; timer.courseId = courseId;
+        timer.startedAt = at; timer.seconds = 0; bater(courseId);
+        break;
+      case 'resume':
+        timer.running = true; timer.idle = false;
+        if (!timer.startedAt) timer.startedAt = at;
+        bater(timer.courseId || courseId);
+        break;
+      case 'pause':
+        timer.running = false; timer.idle = false; bater(timer.courseId || courseId);
+        break;
+      case 'idle':
+        timer.running = false; timer.idle = true; bater(timer.courseId || courseId);
+        break;
+      case 'stop': {
+        timer.running = false; timer.idle = false;
+        const segundos = inteiroStats(timer.seconds);
+        if (timer.courseId && statsCore.qualifiesSession(wholeNat(segundos))) {
+          const dia = diaLocalDe(at);
+          const chaveDia = String(dia);
+          if (!ehObjetoB7(store.activity[chaveDia])) store.activity[chaveDia] = {};
+          const balde = store.activity[chaveDia][timer.courseId] || bucketVazio();
+          store.activity[chaveDia][timer.courseId] = {seconds: balde.seconds, sessions: balde.sessions + 1};
+          timer.lastSession = {seconds: segundos, at, courseId: timer.courseId, day: dia};
+        }
+        timer.seconds = 0; timer.startedAt = 0; bater(timer.courseId);
+        break;
+      }
+      default:
+        break;
+    }
+    store.meta.activeAt = Math.max(inteiroStats(store.meta.activeAt), at);
+    return timer;
+  }
+
+  /* `followCourse` fiel (`services.cjs`): com a janela à vista numa
+     matéria, a sessão dela liga ou continua; trocar de matéria fecha
+     a sessão da anterior. A pausa do aluno (`held`) segura tudo. */
+  function seguirCurso(store, cid, visivel) {
+    const timer = store.meta.timer;
+    if (timer.running && timer.courseId !== cid) {
+      aplicarControlTimer(store, 'stop', timer.courseId, false);
+    }
+    if (timer.running || timer.held || visivel === false) return;
+    const curso = deps.cursoAtual?.() || {};
+    if (!cid || cid !== chaveStats(curso.id)) return;
+    const acao = timer.startedAt && timer.courseId === cid ? 'resume' : 'start';
+    aplicarControlTimer(store, acao, cid, false);
+  }
+
   async function studyStatsControl(payload = {}) {
     const store = await lerStoreStats();
     const acao = payload.action || payload.kind;
     const curso = deps.cursoAtual?.() || {};
-    const timer = store.meta.timer;
-    if (acao === 'start') {
-      timer.running = true;
-      timer.courseId = chaveStats(payload.courseId || curso.id);
-      timer.startedAt = agora();
-    } else if (acao === 'stop') {
-      if (timer.running && timer.startedAt) {
-        const segundos = Math.max(0, Math.floor((agora() - timer.startedAt) / 1000));
-        timer.seconds += segundos;
-        timer.lastSession = {
-          seconds: segundos, at: agora(), courseId: timer.courseId, day: diaLocalDe(agora()),
-        };
-      }
-      timer.running = false;
-      timer.startedAt = 0;
-    }
+    const timer = aplicarControlTimer(store, acao, payload.courseId || curso.id, true);
     await gravarStoreStats(store);
     return {...timer};
   }
@@ -1582,10 +1652,14 @@ function criarMetodosEstudo(deps) {
     const curso = deps.cursoAtual?.() || {};
     const cid = chaveStats(payload.courseId || curso.id);
     if (!cid) return {ok: true};
+    /* O batimento primeiro acompanha o curso (`followCourse` fiel);
+       tempo só conta com a sessão rodando (`recordActivity` fiel). */
+    seguirCurso(store, cid, payload.visible !== false);
     const at = agora();
     const dia = diaLocalDe(at);
     const ultimo = store.meta.beats[cid] || 0;
-    const delta = ultimo ? Math.min(Math.max(0, Math.floor((at - ultimo) / 1000)), 300) : 0;
+    const delta = store.meta.timer.running && ultimo
+      ? Math.min(Math.max(0, Math.floor((at - ultimo) / 1000)), 300) : 0;
     store.meta.beats[cid] = at;
     if (store.meta.boot?.id !== BOOT_ESTUDO.id) store.meta.boot = {...BOOT_ESTUDO};
     if (delta > 0) {
@@ -1593,6 +1667,7 @@ function criarMetodosEstudo(deps) {
       if (!ehObjetoB7(store.activity[chaveDia])) store.activity[chaveDia] = {};
       const balde = store.activity[chaveDia][cid] || bucketVazio();
       store.activity[chaveDia][cid] = {seconds: balde.seconds + delta, sessions: balde.sessions};
+      store.meta.timer.seconds = inteiroStats(store.meta.timer.seconds) + delta;
     }
     await gravarStoreStats(store);
     return {ok: true};

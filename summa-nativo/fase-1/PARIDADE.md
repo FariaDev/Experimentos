@@ -674,15 +674,14 @@ resto 58).
 - [x] Plano de estudo, revisões agendadas (B.7; par do Plano
   recapturado na F3 em 2200×1400 nos dois temas, fundo Caderno
   igual dos dois lados).
-- [~] Estatísticas de estudo (dono: orquestradora, fatia futura):
-  tela fotografada dos dois lados nos dois temas na F3 (pares
-  `tauri/capturas/*-b7-estatisticas-*`), mas o resumo do porte
-  diverge do da fiel na mesma semente: estado do bloco (porte
-  “Pausado · nada está sendo contado” × fiel “Contando agora”,
-  barra dom 30×31), rótulo da matéria (`curso-b1` × nome),
-  Tentativas (4×0) e seção final (“Exercícios com mais
-  tentativas” × “Uso do tutor no período”). Falta:
-  `studyStatsSummary` do porte calcular como o host fiel.
+- [x] Estatísticas de estudo: resumo portado do host fiel
+  (tentativas `summarizeAttempts`, `control`/`followCourse` do
+  cronômetro, `timerOf`) + batimento de estudo a cada 15 s no
+  shim; par recapturado nos dois temas em 13/12
+  `RESULTADO-B11-F3-ESTATISTICAS.md` — idêntico exceto o
+  acúmulo ao vivo do cronômetro durante as capturas
+  sequenciais (Δ de 1 min nos totais/dom, documentado no
+  RESULTADO).
 - **Nota editor P0 (revisão da área do editor/tinta, sem caixa
   própria):** PDF aberto por diálogo/drop no porte só era
   autorizável depois do save do painel entrar em `state.pdfs`
