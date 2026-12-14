@@ -7,10 +7,8 @@
    2. Os shims reais do porte (estudo-shim.mjs e livros-shim.mjs) leem os
       dados migrados em disco (notas de PDF, revisão, agenda, estatísticas,
       biblioteca de chats, livro com leitura.json e marcas.json).
-   3. Caso de falha esperada (`todo`) para o bug conhecido em
-      `casca-real/livros-shim.mjs:436`, onde `livrosSalvarLeitura` zera
-      `leuAte` para `{pagina: 1, passo: 0}` e impede marcas em trechos já
-      lidos — não corrigido aqui porque o orquestrador vai corrigir. */
+   3. O progresso migrado sobrevive a salvar uma página anterior: `leuAte` e
+      as marcas em trechos já lidos continuam (era a falha esperada do #29). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -311,9 +309,6 @@ test('migração 1.5.3 copia dados sintéticos preservando MD5 da origem e mante
 
 test(
   'progresso dos livros migrados preserva leuAte e marcas ao salvar página anterior',
-  {
-    todo: 'bug conhecido em casca-real/livros-shim.mjs:436: livrosSalvarLeitura nao mescla o leuAte gravado (zera para pagina 1/passo 0) e bloqueia livrosMarcar em trechos ja lidos; orquestrador vai corrigir',
-  },
   async (t) => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'summa-migracao-153-bug-'));
     t.after(() => fs.rm(dir, {recursive: true, force: true}));

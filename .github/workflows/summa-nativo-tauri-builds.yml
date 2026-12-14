@@ -129,9 +129,8 @@ jobs:
           node --test tests/comparar-capturas.test.mjs
 
       # Item A (DEVIN.md §7.6): prova automática de migração de userData 1.5.3
-      # nos três SOs com dados sintéticos, MD5 antes/depois da origem e caso
-      # de falha esperada (`todo`) para `casca-real/livros-shim.mjs:436`.
-      - name: Migração userData 1.5.3 (Node, sintético + falha esperada livros-shim:436)
+      # nos três SOs com dados sintéticos e MD5 antes/depois da origem.
+      - name: Migração userData 1.5.3 (Node, sintético)
         working-directory: summa-nativo/tauri
         run: node --test tests/migracao-userdata-153.test.mjs
 
