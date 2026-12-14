@@ -3263,8 +3263,15 @@ const biblioteca = criarBiblioteca({
     await invoke('casca_estudo_gravar', {nome: ARQUIVO_ROTULOS, texto});
   },
   abrirEntrada: async (alvo) => {
-    const corrente = String(estadoEmMemoria.courseId || 'curso-b1');
-    if (alvo.courseId !== corrente) await deskReal.switchCourse(alvo.courseId);
+    const ativo = metodosConfig.cursoAtivoConfig();
+    const corrente = ativo?.id || String(estadoEmMemoria.courseId || 'curso-b1');
+    const cfg = metodosConfig.configGuardadaAtual();
+    let destino = alvo.courseId;
+    if (destino === 'curso-b1' && cfg && !cfg.courses.some((curso) => curso.id === destino)) {
+      // A loja legada de conversas não guarda a matéria de cada sessão.
+      destino = ativo?.id || metodosConfig.cursoAtivoConfig({activeCourseId: cursoAntesDoLivre?.courseId})?.id || destino;
+    }
+    if (destino !== corrente) await deskReal.switchCourse(destino);
     return await deskReal.openSession(alvo.session);
   },
   idioma: () => idioma,

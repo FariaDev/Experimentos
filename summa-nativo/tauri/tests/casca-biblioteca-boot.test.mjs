@@ -17,7 +17,7 @@ globalThis.__TAURI_INTERNALS__ = {
     switch (comando) {
       case 'casca_config':
         return {dir: '/iso', pdf: modo === 'curso' ? null : aula.path, estadoJson: JSON.stringify(
-          modo === 'legado' ? {} : {activeCourseId: 'calc-win'},
+          modo === 'legado' ? {} : {activeCourseId: 'calc-win', ...(modo === 'chat' && {courseId: 'calc-win'})},
         )};
       case 'casca_config_ler':
         if (modo === 'legado') return;
@@ -33,6 +33,11 @@ globalThis.__TAURI_INTERNALS__ = {
         return args.pasta === pasta ? [aula, anexo] : [];
       case 'casca_retomada_ler':
         return args.cursoId === 'curso-b1' ? retomada : null;
+      case 'casca_estudo_ler':
+        if (modo === 'chat' && args.nome === 'tutor-sessoes.json') {
+          return JSON.stringify({sessions: [{path: 'tutor/ses_sintetica', preview: 'Conversa sintética'}]});
+        }
+        return null;
       case 'ler_pdf':
         assert.ok([aula.path, anexo.path].includes(args.caminho));
         return 'JVBERg==';
@@ -94,4 +99,18 @@ test('o PDF de partida explícito continua abrindo quando a matéria não tem PD
   assert.equal(dados.courseId, 'calc-win');
   assert.equal(dados.preferred[0], aula.path);
   assert.deepEqual(await desk.readPDF(dados.preferred[0]), new TextEncoder().encode('%PDF'));
+});
+
+test('abrir conversa da biblioteca legada não troca a matéria ativa pelo ID sintético', async () => {
+  modo = 'chat';
+  await import('../casca-real/shim-boot.mjs?chat');
+  const desk = globalThis.window.desk;
+  assert.equal((await desk.init()).courseId, 'calc-win');
+  const [chat] = await desk.libraryChats();
+  assert.ok(chat);
+  comandos.length = 0;
+  await assert.rejects(desk.libraryChatOpen(chat.id), /OpenCode/);
+  assert.equal((await desk.courseLibrary()).courseId, 'calc-win');
+  assert.ok(!comandos.some(([comando, args]) => comando === 'casca_gravar_estado'
+    && JSON.parse(args.estadoJson).activeCourseId !== 'calc-win'));
 });
