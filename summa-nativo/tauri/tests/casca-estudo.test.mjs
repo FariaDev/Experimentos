@@ -244,6 +244,20 @@ test('livros: salvar na página 5 conserva leuAte 8/3, grava a página atual e d
   assert.deepEqual(reaberto.leitura?.leuAte, {pagina: 8, passo: 3});
 });
 
+test('livros: dois salvamentos ao mesmo tempo não perdem o ponto mais avançado', async () => {
+  const mundo = criarMundo();
+  const livros = criarMetodosLivros(depsLivros(mundo));
+  const {livros: [resumo]} = await livros.metodos.livrosListar();
+  await semearPaginaOitoPassoTres(mundo, livros, resumo.id);
+  await Promise.all([
+    livros.metodos.livrosSalvarLeitura(resumo.id, {pagina: 8, passo: 3}),
+    livros.metodos.livrosSalvarLeitura(resumo.id, {pagina: 5, passo: 1}),
+  ]);
+  const gravado = lerLeituraJsonBruta(mundo, resumo.id);
+  assert.equal(gravado.pagina, 5);
+  assert.deepEqual(gravado.leuAte, {pagina: 8, passo: 3});
+});
+
 test('livros: salvar além do ponto avança; só zoom, inverter, largura ou texto não muda leuAte', async () => {
   const mundo = criarMundo();
   const livros = criarMetodosLivros(depsLivros(mundo));

@@ -433,11 +433,25 @@ function criarMetodosLivros(deps) {
     return {pdf: bytes, indice: livro.indice, leitura};
   }
 
+  /* A fiel grava de forma síncrona; aqui ler e gravar têm esperas no meio e
+     o leitor não aguarda o salvamento anterior. A fila por livro evita que
+     dois salvamentos partam do mesmo ponto e apaguem o mais avançado. */
+  /** @type {Map<string, Promise<unknown>>} */
+  const filaDeLeitura = new Map();
+  /** @param {string} id @param {any} leitura @returns {Promise<any>} */
+  function livrosSalvarLeitura(id, leitura) {
+    const salvamento = (filaDeLeitura.get(id) ?? Promise.resolve())
+      .catch(() => {})
+      .then(() => salvarLeituraDoLivro(id, leitura));
+    filaDeLeitura.set(id, salvamento);
+    return salvamento;
+  }
+
   /* Porta de `salvar` (leitura-host.cjs da 1.5.3): o ponto máximo é o maior
      entre o gravado e o exibido (`pontoDoChip`+`avancar` do núcleo gerado);
      o leitor manda só {pagina, passo, ...}, nunca `leuAte` — gravar a
      leitura recebida direto fazia voltar de 8/3 para 1/0 ao salvar na página 5. */
-  async function livrosSalvarLeitura(id, leitura) {
+  async function salvarLeituraDoLivro(id, leitura) {
     const livro = await prepararLivro(id);
     const anterior = normalizarLeitura(await lerLeituraDoLivro(livro), livro.total, livro.passos);
     const novo = normalizarLeitura(leitura, livro.total, livro.passos);
