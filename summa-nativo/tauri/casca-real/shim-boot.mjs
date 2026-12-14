@@ -4327,8 +4327,10 @@ function backupPreguicoso() {
             const salvo = JSON.parse(lido.estadoJson);
             if (salvo && typeof salvo === 'object') {
               estadoEmMemoria = {...estadoSintetico(), ...salvo};
-              if (salvo.courseId === ID_LIVRE && salvo.ggbBase64 === undefined) {
-                livreSessoes.restaurar(salvo.free);
+              const cursoSalvo = salvo.courseId || salvo.activeCourseId;
+              if (cursoSalvo) estadoEmMemoria.courseId = estadoEmMemoria.activeCourseId = cursoSalvo;
+              livreSessoes.restaurar(estadoEmMemoria.free);
+              if (cursoSalvo === ID_LIVRE && salvo.ggbBase64 === undefined) {
                 const ativo = livreSessoes.ativo();
                 const construcao = ativo && salvo.free?.sessions?.[ativo.id]?.ggbBase64;
                 if (typeof construcao === 'string') estadoEmMemoria.ggbBase64 = construcao;
@@ -4338,7 +4340,10 @@ function backupPreguicoso() {
         } catch {
           /* estado em memória fica como estava */
         }
-        return {courses: estadoEmMemoria.courses, state: estadoEmMemoria};
+        await metodosConfig.carregarConfig(true);
+        reiniciarConcessoesLeitor();
+        const dados = entregarBibliotecaDoCurso(await dadosMesaCorrente());
+        return restaurarPendentesDaMesa(dados);
       },
       adotarMaterial: async (resultado) => {
         const curso = resultado.course;

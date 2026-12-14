@@ -181,6 +181,9 @@ pub fn casca_menu_alternar(
     }
     let rotulo = janela.label().to_string();
     let atual = visivel_guardado(&rotulo);
+    if crate::barra_titulo::menu_popup_aberto() {
+        return Ok(atual);
+    }
     let proximo = proximo_menu_visivel(atual, &tecla, std::env::consts::OS);
     if proximo == atual {
         return Ok(atual);
@@ -478,11 +481,45 @@ pub fn tratar_clique(app: &tauri::AppHandle, id: &str) {
     let _ = app.emit_to("principal", evento, ());
 }
 
+/// Pedido de `casca_menu_atualizar` adiado enquanto `casca_barra_menu`
+/// mantém o popup aberto (no Linux, `app.set_menu` chamaria
+/// `remove_for_gtk_window` no `muda::Menu` ainda emprestado pelo popup).
+static ATUALIZACAO_PENDENTE: Mutex<Option<PedidoMenu>> = Mutex::new(None);
+
+fn guardar_atualizacao_pendente_em(fila: &Mutex<Option<PedidoMenu>>, pedido: PedidoMenu) {
+    if let Ok(mut guardado) = fila.lock() {
+        *guardado = Some(pedido);
+    }
+}
+
+fn tomar_atualizacao_pendente_em(fila: &Mutex<Option<PedidoMenu>>) -> Option<PedidoMenu> {
+    fila.lock().ok().and_then(|mut guardado| guardado.take())
+}
+
+/// Instala o último `PedidoMenu` adiado durante um popup, se houver.
+pub fn aplicar_atualizacao_pendente(app: &tauri::AppHandle) {
+    let Some(pedido) = tomar_atualizacao_pendente_em(&ATUALIZACAO_PENDENTE) else {
+        return;
+    };
+    match instalar_menu(app, &pedido) {
+        Ok(aplicados) => eprintln!(
+            "[casca-menu] atualização pendente aplicada accelerators={aplicados} conferir={}",
+            pedido.conferir
+        ),
+        Err(erro) => eprintln!("[casca-menu] atualização pendente falhou: {erro}"),
+    }
+}
+
 /// Atualiza o menu nativo (chamado pelo shim no boot, a cada `setKeymap`,
 /// save de config e troca de idioma — R5, o `onChange: buildMenu` fiel):
 /// mapa remapeado + rótulos do idioma corrente.
 #[tauri::command]
 pub fn casca_menu_atualizar(app: tauri::AppHandle, pedido: PedidoMenu) -> Result<usize, String> {
+    if crate::barra_titulo::menu_popup_aberto() {
+        guardar_atualizacao_pendente_em(&ATUALIZACAO_PENDENTE, pedido);
+        eprintln!("[casca-menu] atualização adiada enquanto o popup do menu está aberto");
+        return Ok(0);
+    }
     let aplicados = instalar_menu(&app, &pedido)?;
     eprintln!("[casca-menu] atualizado accelerators={aplicados} conferir={}", pedido.conferir);
     Ok(aplicados)
@@ -701,5 +738,35 @@ mod testes_menu {
             .find("\"menu:fullscreen\"")
             .expect("item custom menu:fullscreen presente");
         assert!(papel < custom, "fullscreen custom depois do papel");
+    }
+
+    #[test]
+    fn atualizacao_pendente_guarda_o_ultimo_pedido_e_drena_uma_vez() {
+        let fila: Mutex<Option<PedidoMenu>> = Mutex::new(None);
+        assert!(tomar_atualizacao_pendente_em(&fila).is_none());
+        guardar_atualizacao_pendente_em(
+            &fila,
+            PedidoMenu {
+                mapa: serde_json::Map::new(),
+                rotulos: HashMap::new(),
+                conferir: false,
+                capturar_disponivel: false,
+                conferir_app: None,
+            },
+        );
+        guardar_atualizacao_pendente_em(
+            &fila,
+            PedidoMenu {
+                mapa: serde_json::Map::new(),
+                rotulos: HashMap::new(),
+                conferir: true,
+                capturar_disponivel: true,
+                conferir_app: Some("Xournal++".to_string()),
+            },
+        );
+        let drenado = tomar_atualizacao_pendente_em(&fila).expect("pedido pendente");
+        assert!(drenado.conferir);
+        assert_eq!(drenado.conferir_app.as_deref(), Some("Xournal++"));
+        assert!(tomar_atualizacao_pendente_em(&fila).is_none());
     }
 }

@@ -19,6 +19,7 @@ mod conferir;
 mod config;
 mod estudo;
 mod desklog;
+mod dialogo_pagina;
 mod geometria;
 mod ggb;
 mod ggb_consentimento;
@@ -33,6 +34,7 @@ mod mesa;
 mod midia;
 mod midia_registro;
 mod notificacao;
+mod processo;
 mod promocao;
 mod promocao_diario;
 mod pending;
@@ -1345,6 +1347,9 @@ pub fn run() {
     let raiz_pack = ggb::diretorio_do_pack();
     let raiz_estudo = std::path::PathBuf::from(dir_casca());
     construtor
+        // Antes do plugin de diálogo: o init script dele trocaria o
+        // `confirm` síncrono da página por uma Promise (dialogo_pagina.rs).
+        .plugin(dialogo_pagina::init())
         .plugin(tauri_plugin_dialog::init())
         // Atalho global do Conferir no Windows (P0-1): o registro é só do
         // Rust (`conferir/atalho_win.rs`), sem comando JS nem capability.

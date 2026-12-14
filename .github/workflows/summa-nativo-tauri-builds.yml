@@ -228,6 +228,11 @@ jobs:
           [ -n "$WINDOWS_CERTIFICATE_THUMBPRINT" ] || unset WINDOWS_CERTIFICATE_THUMBPRINT
           npx tauri build --bundles ${{ matrix.bundles }}
 
+      - name: Regressao do subprocesso sem console no Windows
+        if: runner.os == 'Windows'
+        working-directory: summa-nativo/tauri/src-tauri
+        run: cargo test --release --lib processo::testes::processo_sem_console_no_windows -- --exact --nocapture
+
       - name: Build Linux (deb + AppImage + rpm)
         if: runner.os == 'Linux'
         working-directory: summa-nativo/tauri

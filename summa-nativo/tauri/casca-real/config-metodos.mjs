@@ -63,7 +63,6 @@ export function escolherPdfPreferidoMetodos(biblioteca, painel, usados) {
 export function criarMetodosConfig(deps) {
   /** @type {'legado' | 'config' | null} */
   let modo = null;
-  let carregada = false;
   /** @type {Record<string, any> | null} */
   let configGuardada = null;
   let vaultExiste = false;
@@ -100,10 +99,12 @@ export function criarMetodosConfig(deps) {
   /** Promessa da carga única da config: quem chama junto espera a mesma
    *  leitura em vez de reler o disco ou sair com a guardada vazia. */
   let promessaConfigCarregada = null;
+  /** Impede segundo `casca_barra_menu` enquanto o popup nativo ainda está aberto. */
+  let menuBarraEmVoo = false;
 
-  /** Carrega o `config.json` isolado uma vez (o fake dos testes Node devolve
-   *  `undefined` e cai no legado, como as provas B.1–B.5). */
-  function carregarConfig() {
+  /** Carrega o `config.json` isolado e compartilha a leitura entre quem chama. */
+  function carregarConfig(reler = false) {
+    if (reler) promessaConfigCarregada = carregarConfigUmaVez();
     promessaConfigCarregada ??= carregarConfigUmaVez();
     return promessaConfigCarregada;
   }
@@ -111,8 +112,6 @@ export function criarMetodosConfig(deps) {
   const configSemMaterias = () => configGuardada?.courses.length === 0;
 
   async function carregarConfigUmaVez() {
-    if (carregada) return modo;
-    carregada = true;
     /** @type {any} */
     let lida = null;
     try {
@@ -124,7 +123,7 @@ export function criarMetodosConfig(deps) {
     const formaValida = !!lida && typeof lida === 'object' && ('config' in lida || 'existe' in lida);
     if (!formaValida) {
       deps.registrarChamada('configModo', `legado (lida=${JSON.stringify(lida)?.slice(0, 120)})`);
-      modo = 'legado';
+      modo ??= 'legado';
       return modo;
     }
     deps.registrarReal('configModo', 'config');
@@ -604,13 +603,19 @@ export function criarMetodosConfig(deps) {
     },
     // O ≡ da faixa própria (B.11, B9#3): o menu do app abre na posição.
     titleBarMenu: async (/** @type {any} */ posicao) => {
-      const x = Number(posicao?.x);
-      const y = Number(posicao?.y);
-      deps.registrarReal('titleBarMenu', `${x},${y}`);
-      return deps.invoke('casca_barra_menu', {
-        x: Number.isFinite(x) ? x : 0,
-        y: Number.isFinite(y) ? y : 0,
-      });
+      if (menuBarraEmVoo) return {ok: false};
+      menuBarraEmVoo = true;
+      try {
+        const x = Number(posicao?.x);
+        const y = Number(posicao?.y);
+        deps.registrarReal('titleBarMenu', `${x},${y}`);
+        return await deps.invoke('casca_barra_menu', {
+          x: Number.isFinite(x) ? x : 0,
+          y: Number.isFinite(y) ? y : 0,
+        });
+      } finally {
+        menuBarraEmVoo = false;
+      }
     },
     // "Ver o log" real (B.9): o Rust escreve a versão legível do desk.log e
     // abre no editor padrão, como o open-log fiel.
