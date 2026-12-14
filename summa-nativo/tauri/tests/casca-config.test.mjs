@@ -289,6 +289,21 @@ test('fabrica: firstRunPrepare rejeita pasta nao entregue pelo seletor', async (
   await assert.rejects(() => fabrica.metodos.firstRunPrepare('/etc/qualquer'), /pelo seletor/);
 });
 
+test('fabrica: firstRunPrepare aceita o cofre Obsidian sugerido sem abrir o seletor', async () => {
+  const dataFolder = 'C:\\Users\\Administrator\\Documents\\Summa';
+  const obsidianVault = 'C:\\Users\\Administrator\\Documents\\Obsidian Vault';
+  const {deps, chamadasInvoke} = depsFalsosMetodos();
+  const invoke = deps.invoke;
+  deps.invoke = async (comando, args) => comando === 'casca_primeira_defaults'
+    ? {dataFolder, obsidianVault}
+    : invoke(comando, args);
+  const fabrica = criarMetodosConfig(deps);
+  const sugestao = await fabrica.metodos.firstRunDefaults();
+  assert.deepEqual(sugestao, {dataFolder, obsidianVault});
+  assert.equal(await fabrica.metodos.firstRunPrepare(sugestao.obsidianVault), obsidianVault);
+  assert.deepEqual(chamadasInvoke, [['casca_primeira_preparar', {folder: obsidianVault}]]);
+});
+
 test('fabrica: favoritos salvam na loja do curso e voltam no getConfig', async () => {
   const {deps} = depsFalsosMetodos();
   const fabrica = criarMetodosConfig(deps);

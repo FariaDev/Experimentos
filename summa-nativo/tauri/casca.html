@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-qaVKuje3/nUXqU1CdpB3atGkLd5BGlTCslwXkxrOisk=' 'wasm-unsafe-eval' 'sha256-qaVKuje3/nUXqU1CdpB3atGkLd5BGlTCslwXkxrOisk=' 'sha256-qaVKuje3/nUXqU1CdpB3atGkLd5BGlTCslwXkxrOisk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-tOquX/5N9N4e3aLX5ISTBxEjL7nmAGfYov9aT2Jz2XA=' 'wasm-unsafe-eval' 'sha256-tOquX/5N9N4e3aLX5ISTBxEjL7nmAGfYov9aT2Jz2XA=' 'sha256-tOquX/5N9N4e3aLX5ISTBxEjL7nmAGfYov9aT2Jz2XA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -5883,8 +5883,10 @@ function criarMetodosConfig(deps) {
       try {
         const sugestao = /** @type {any} */ (await deps.invoke('casca_primeira_defaults'));
         if (sugestao && typeof sugestao.dataFolder === 'string') {
+          const obsidianVault = String(sugestao.obsidianVault || '');
           pastasEntregues.add(sugestao.dataFolder);
-          return {dataFolder: sugestao.dataFolder, obsidianVault: String(sugestao.obsidianVault || '')};
+          if (obsidianVault) pastasEntregues.add(obsidianVault);
+          return {dataFolder: sugestao.dataFolder, obsidianVault};
         }
       } catch { /* o fallback de baixo cobre o fake dos testes */ }
       const fallback = {dataFolder: `${deps.dirCasca()}/Documents/Summa`, obsidianVault: ''};
@@ -21997,6 +21999,14 @@ async function dadosMesaCorrente() {
 }
 
 /** @param {any} dados */
+function entregarBibliotecaDoCurso(dados) {
+  if (dados?.courseId !== ID_LIVRE && Array.isArray(dados?.library)) {
+    concessoesLeitor.concederBiblioteca(dados.library.map((/** @type {any} */ item) => item?.path));
+  }
+  return dados;
+}
+
+/** @param {any} dados */
 async function restaurarPendentesDaMesa(dados) {
   try {
     dados.pending = await invoke('casca_pending_ler', {dirCasca: configCasca?.dir || '', sessao: sessaoB7()});
@@ -22048,7 +22058,7 @@ async function trocarCursoLivre(idBruto) {
   if (!estaLivre) {
     const dados = await metodosConfig.metodos.switchCourse(id);
     reiniciarConcessoesLeitor();
-    return dados;
+    return entregarBibliotecaDoCurso(dados);
   }
   await livreSessoes.persistirSessao(snapshotEstadoLivre());
   const salvo = cursoAntesDoLivre;
@@ -22070,7 +22080,7 @@ async function trocarCursoLivre(idBruto) {
   await gravarEstadoImediato19();
   reiniciarConcessoesLeitor();
   registrarReal('switchCourse', id);
-  return dadosMesaCorrente();
+  return entregarBibliotecaDoCurso(await dadosMesaCorrente());
 }
 
 const metodosConfig = criarMetodosConfig({

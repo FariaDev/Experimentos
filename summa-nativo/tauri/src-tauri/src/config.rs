@@ -14,6 +14,7 @@ use std::cmp::Ordering;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tauri::{AppHandle, Manager};
 
 /// Teto do `config.json`/`bookmarks.json` gravados pelo shim (1 MB).
 const MAX_JSON_BYTES: usize = 1_000_000;
@@ -460,7 +461,7 @@ pub fn casca_primeira_preparar(folder: String) -> Result<String, String> {
 }
 
 /// Sugestões da primeira abertura (`first-run-defaults` fiel): a pasta de
-/// dados configurada ou `~/Documents/Summa` sob o `HOME` vigente, e o cofre
+/// dados configurada ou `Summa` nos Documentos do usuário, e o cofre
 /// do Obsidian quando ele existe.
 #[derive(Debug, Serialize)]
 pub struct SugestoesPrimeira {
@@ -470,16 +471,14 @@ pub struct SugestoesPrimeira {
     pub obsidian_vault: String,
 }
 
-pub fn sugestoes_primeira(config: Option<&Value>) -> SugestoesPrimeira {
-    let casa = std::env::var("HOME").unwrap_or_else(|_| "/tmp".to_string());
+fn sugestoes_primeira(config: Option<&Value>, documentos: &Path) -> SugestoesPrimeira {
     let configurada = config
         .and_then(|c| c.get("vaultPath"))
         .and_then(|v| v.as_str())
         .filter(|s| !s.trim().is_empty())
         .map(|s| s.to_string());
-    let data_folder = configurada.unwrap_or_else(|| format!("{casa}/Documents/Summa"));
-    let caminho_cofre = format!("{casa}/Documents/Obsidian Vault");
-    let cofre = Path::new(&caminho_cofre);
+    let data_folder = configurada.unwrap_or_else(|| documentos.join("Summa").to_string_lossy().into_owned());
+    let cofre = documentos.join("Obsidian Vault");
     SugestoesPrimeira {
         data_folder,
         obsidian_vault: if cofre.is_dir() { cofre.to_string_lossy().into_owned() } else { String::new() },
@@ -488,10 +487,17 @@ pub fn sugestoes_primeira(config: Option<&Value>) -> SugestoesPrimeira {
 
 #[tauri::command]
 pub fn casca_primeira_defaults(
+    app: AppHandle,
     estado: tauri::State<'_, crate::EstadoConfig>,
-) -> SugestoesPrimeira {
+) -> Result<SugestoesPrimeira, String> {
     let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
-    sugestoes_primeira(ler_json_objeto(&caminho_config(&dir)).as_ref())
+    let caminhos = app.path();
+    let documentos = caminhos
+        .document_dir()
+        .or_else(|_| caminhos.home_dir().map(|casa| casa.join("Documents")))
+        .or_else(|_| caminhos.app_config_dir())
+        .map_err(|e| e.to_string())?;
+    Ok(sugestoes_primeira(ler_json_objeto(&caminho_config(&dir)).as_ref(), &documentos))
 }
 
 /// O `opencode` achado no caminho desta máquina (o fato `detectedOpenCode`
@@ -547,6 +553,24 @@ mod testes {
         ));
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn primeira_abertura_usa_documentos_nativos_e_preserva_cofre_configurado() {
+        let documentos = dir_temporario("documentos");
+        let padrao = sugestoes_primeira(None, &documentos);
+        assert_eq!(Path::new(&padrao.data_folder), documentos.join("Summa"));
+        assert!(padrao.obsidian_vault.is_empty());
+        preparar_pasta(&padrao.data_folder).unwrap();
+
+        let obsidian = documentos.join("Obsidian Vault");
+        std::fs::create_dir(&obsidian).unwrap();
+        let personalizado = documentos.join("Minhas notas");
+        let config = serde_json::json!({ "vaultPath": personalizado });
+        let sugestoes = sugestoes_primeira(Some(&config), &documentos);
+        assert_eq!(Path::new(&sugestoes.data_folder), personalizado);
+        assert_eq!(Path::new(&sugestoes.obsidian_vault), obsidian);
+        std::fs::remove_dir_all(documentos).unwrap();
     }
 
     fn sobras_temporarias(dir: &Path) -> Vec<String> {
