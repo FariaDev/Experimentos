@@ -568,10 +568,15 @@ fn limites_atuais_da_janela(app: &tauri::AppHandle) -> Option<geometria::Limites
         }
     }
     let janela = app.get_webview_window("principal")?;
+    limites_logicos_da_janela(&janela.as_ref().window())
+}
+
+/// Mesmo espaço de `set_position` (moldura) e `set_size` (conteúdo).
+fn limites_logicos_da_janela(janela: &tauri::Window) -> Option<geometria::Limites> {
     let posicao = janela.outer_position().ok()?;
-    let tamanho = janela.outer_size().ok()?;
+    let tamanho = janela.inner_size().ok()?;
     let escala = janela.scale_factor().unwrap_or(1.0);
-    if !escala.is_finite() || escala <= 0.0 {
+    if !escala.is_finite() || escala <= 0.0 || tamanho.width == 0 || tamanho.height == 0 {
         return None;
     }
     Some(geometria::Limites {
@@ -1044,16 +1049,8 @@ fn guardar_limites_atualizados(janela: &tauri::Window) {
     if !casca_real_ligada() {
         return;
     }
+    let Some(atuais) = limites_logicos_da_janela(janela) else { return };
     let dir = dir_casca();
-    let Ok(posicao) = janela.outer_position() else { return };
-    let Ok(tamanho) = janela.outer_size() else { return };
-    let escala = janela.scale_factor().unwrap_or(1.0);
-    let atuais = geometria::Limites {
-        x: posicao.x as f64 / escala,
-        y: posicao.y as f64 / escala,
-        width: tamanho.width as f64 / escala,
-        height: tamanho.height as f64 / escala,
-    };
     if geometria::ler_guardados(&dir).is_none_or(|g| {
         (g.x - atuais.x).abs() > 0.5
             || (g.y - atuais.y).abs() > 0.5

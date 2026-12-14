@@ -159,6 +159,16 @@ test('fechar após o flush persiste os bounds mesmo sem save do renderer', () =>
   assert.ok(persistir.index < fechar.indexOf('if SAINDO_PELO_MENU.load'), 'vale também ao sair pelo menu');
 });
 
+test('a geometria persistida usa posição externa e tamanho interno, como a restauração', () => {
+  const lib = LER('src-tauri/src/lib.rs');
+  const leitura = lib.match(/fn limites_logicos_da_janela\([^\n]+\n([\s\S]*?)\n\}/)?.[1];
+  assert.match(leitura ?? '', /janela\.outer_position\(\)/);
+  assert.match(leitura ?? '', /janela\.inner_size\(\)/);
+  assert.doesNotMatch(leitura, /janela\.outer_size\(\)/);
+  assert.ok(lib.includes('limites_logicos_da_janela(&janela.as_ref().window())'));
+  assert.ok(lib.includes('let Some(atuais) = limites_logicos_da_janela(janela)'));
+});
+
 test('contratos da fatia: estado, comando registrado e recorte da própria janela', () => {
   const geometria = LER('src-tauri/src/geometria.rs');
   assert.ok(geometria.includes('pub fn ler_guardados_do_estado'), 'bounds lidos do estado.json');
