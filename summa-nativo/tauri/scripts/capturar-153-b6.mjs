@@ -5,7 +5,7 @@
    tema/idioma pela semente), CDP para fechar o modal de novidades,
    disparar ⌘, (o atalho real do renderer) e fotografar a janela.
    Uso: node scripts/capturar-153-b6.mjs <claro|escuro> <pt|en> <destino.png> [textoDaSecao] */
-import {spawn, execFile} from 'node:child_process';
+import {spawn, execFile, execFileSync} from 'node:child_process';
 import {mkdirSync, readFileSync, writeFileSync, existsSync, copyFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
@@ -148,9 +148,24 @@ function idDaJanela(pid) {
  * @param {number} pid @param {string} destinoPng @returns {Promise<void>}
  */
 function capturarJanela(pid, destinoPng) {
-  return idDaJanela(pid).then((wid) => new Promise((resolve, reject) => {
-    execFile('screencapture', ['-x', '-o', '-l', wid, destinoPng], (erro) => (erro ? reject(erro) : resolve()));
-  }));
+  return idDaJanela(pid).then(async (wid) => {
+    /* Foco no ato da foto (G4 cromo): ativar DEPOIS de resolver a
+       janela, para a compilação do swift não abrir brecha de foco.
+       G4_FOCO=inativo ativa o Finder em vez do alvo (medição de
+       cromo: a mesma janela sem foco, na mesma sessão). */
+    let pidFoco = pid;
+    if (process.env.G4_FOCO === 'inativo') {
+      try {
+        pidFoco = Number(String(execFileSync('pgrep', ['-x', 'Finder'], {encoding: 'utf8'})).trim().split(/\s+/)[0]) || pid;
+      } catch { /* Finder não achado: fica o alvo */ }
+    }
+    await new Promise((resolve) => {
+      execFile('swift', [path.join(RAIZ_SCRIPTS, 'ativar-app.swift'), String(pidFoco)], () => resolve(undefined));
+    });
+    return new Promise((resolve, reject) => {
+      execFile('screencapture', ['-x', '-o', '-l', wid, destinoPng], (erro) => (erro ? reject(erro) : resolve(undefined)));
+    });
+  });
 }
 
 semearRuntime();
@@ -248,6 +263,11 @@ try {
     })()`);
     console.log(`seção "${secaoTexto}" clicada: ${clicou}`);
     await new Promise((r) => setTimeout(r, 1200));
+    /* Foco travado (G4): o clique via CDP deixa o botão da seção com
+       :focus-visible no Chromium (anel visível que o WebKit não pinta
+       para clique de mouse); devolver o foco à busca, como no porte
+       clicado por gestos, para a foto não ganhar um anel de harness. */
+    await cdp.avaliar(`document.querySelector('#settings-dialog .settings-search input')?.focus()`).catch(() => false);
   }
 
   /* Despejo estrutural opt-in (varredura): mesma fonte do porte, via

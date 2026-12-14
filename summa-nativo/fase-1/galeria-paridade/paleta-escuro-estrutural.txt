@@ -1,0 +1,91 @@
+fiel: /Volumes/Hd 1tb/summa-slices/g4-sistema-base/g4-paleta-escuro-fiel.json (locale pt-BR, 387 linhas) escopo=body>div:nth-of-type(4)
+porte: /Volumes/Hd 1tb/summa-slices/g4-sistema-base/g4-paleta-escuro-porte.json (locale pt-BR, 391 linhas) escopo=body>div:nth-of-type(5)
+falhas: 87
+ATTR body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3) title: fiel="Espere a resposta terminar." porte=null
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3) color: fiel=rgb(168, 168, 168) porte=rgb(244, 244, 244)
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3) border-top-color: fiel=rgb(168, 168, 168) porte=rgb(244, 244, 244)
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3) opacity: fiel=0.72 porte=1
+CAIXA body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>span:nth-of-type(2): fiel=[357,216,359,17] porte=[357,215,464,17]
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>span:nth-of-type(2) color: fiel=rgb(168, 168, 168) porte=rgb(244, 244, 244)
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>span:nth-of-type(2) border-top-color: fiel=rgb(168, 168, 168) porte=rgb(244, 244, 244)
+FALTA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>span:nth-of-type(3) <span> "Espere a resposta terminar."
+ATTR body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(4) title: fiel="Espere a resposta terminar." porte=null
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(4) color: fiel=rgb(168, 168, 168) porte=rgb(244, 244, 244)
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(4) border-top-color: fiel=rgb(168, 168, 168) porte=rgb(244, 244, 244)
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(4) opacity: fiel=0.72 porte=1
+CAIXA body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(4)>span:nth-of-type(2): fiel=[357,250,359,17] porte=[357,249,502,17]
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(4)>span:nth-of-type(2) color: fiel=rgb(168, 168, 168) porte=rgb(244, 244, 244)
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(4)>span:nth-of-type(2) border-top-color: fiel=rgb(168, 168, 168) porte=rgb(244, 244, 244)
+FALTA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(4)>span:nth-of-type(3) <span> "Espere a resposta terminar."
+ATTR body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(16) title: fiel="Espere a resposta terminar." porte=null
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(16) color: fiel=rgb(168, 168, 168) porte=rgb(244, 244, 244)
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(16) border-top-color: fiel=rgb(168, 168, 168) porte=rgb(244, 244, 244)
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(16) opacity: fiel=0.72 porte=1
+CAIXA body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(16)>span:nth-of-type(2): fiel=[357,658,359,17] porte=[357,657,502,17]
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(16)>span:nth-of-type(2) color: fiel=rgb(168, 168, 168) porte=rgb(244, 244, 244)
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(16)>span:nth-of-type(2) border-top-color: fiel=rgb(168, 168, 168) porte=rgb(244, 244, 244)
+FALTA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(16)>span:nth-of-type(3) <span> "Espere a resposta terminar."
+ATTR body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(29) title: fiel="Espere a resposta terminar." porte=null
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(29) color: fiel=rgb(168, 168, 168) porte=rgb(244, 244, 244)
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(29) border-top-color: fiel=rgb(168, 168, 168) porte=rgb(244, 244, 244)
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(29) opacity: fiel=0.72 porte=1
+CAIXA body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(29)>span:nth-of-type(2): fiel=[357,1100,359,17] porte=[357,1099,502,17]
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(29)>span:nth-of-type(2) color: fiel=rgb(168, 168, 168) porte=rgb(244, 244, 244)
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(29)>span:nth-of-type(2) border-top-color: fiel=rgb(168, 168, 168) porte=rgb(244, 244, 244)
+FALTA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(29)>span:nth-of-type(3) <span> "Espere a resposta terminar."
+TEXTO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(36): fiel="Matérias" porte="Layouts"
+ATTR body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(37) title: fiel="Espere a resposta terminar." porte=null
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(37) color: fiel=rgb(168, 168, 168) porte=rgb(244, 244, 244)
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(37) border-top-color: fiel=rgb(168, 168, 168) porte=rgb(244, 244, 244)
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(37) opacity: fiel=0.72 porte=1
+CAIXA body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(37)>span:nth-of-type(1)>svg:nth-of-type(1)>path:nth-of-type(1): fiel=[339,1369,4,8] porte=[335,1374,12,4]
+TEXTO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(37)>span:nth-of-type(2): fiel="Matéria: Livre" porte="Guardar layout atual…"
+CAIXA body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(37)>span:nth-of-type(2): fiel=[357,1365,359,17] porte=[357,1363,502,17]
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(37)>span:nth-of-type(2) color: fiel=rgb(168, 168, 168) porte=rgb(244, 244, 244)
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(37)>span:nth-of-type(2) border-top-color: fiel=rgb(168, 168, 168) porte=rgb(244, 244, 244)
+FALTA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(37)>span:nth-of-type(3) <span> "Espere a resposta terminar."
+TEXTO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(38): fiel="Layouts" porte=""
+ATTR body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(38) role: fiel="presentation" porte="option"
+CAIXA body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(38): fiel=[323,1390,546,27] porte=[323,1389,546,34]
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(38) color: fiel=rgb(198, 198, 198) porte=rgb(244, 244, 244)
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(38) border-top-color: fiel=rgb(198, 198, 198) porte=rgb(244, 244, 244)
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(38) font-size: fiel=11px porte=13px
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(38) font-weight: fiel=600 porte=400
+ESTILO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(38) display: fiel=block porte=flex
+CAIXA body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(39): fiel=[323,1417,546,34] porte=[323,1423,546,34]
+CAIXA body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(39)>span:nth-of-type(1): fiel=[333,1426,16,16] porte=[333,1432,16,16]
+CAIXA body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(39)>span:nth-of-type(1)>svg:nth-of-type(1): fiel=[333,1426,16,16] porte=[333,1432,16,16]
+FALTA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(39)>span:nth-of-type(1)>svg:nth-of-type(1)>path:nth-of-type(1) <path> ""
+FALTA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(39)>span:nth-of-type(1)>svg:nth-of-type(1)>path:nth-of-type(2) <path> ""
+TEXTO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(39)>span:nth-of-type(2): fiel="Guardar layout atual…" porte="Layout: Exercícios"
+CAIXA body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(39)>span:nth-of-type(2): fiel=[357,1425,502,17] porte=[357,1431,338,17]
+CAIXA body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(40): fiel=[323,1451,546,34] porte=[323,1457,546,34]
+CAIXA body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(40)>span:nth-of-type(1): fiel=[333,1460,16,16] porte=[333,1466,16,16]
+CAIXA body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(40)>span:nth-of-type(1)>svg:nth-of-type(1): fiel=[333,1460,16,16] porte=[333,1466,16,16]
+CAIXA body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(40)>span:nth-of-type(1)>svg:nth-of-type(1)>rect:nth-of-type(1): fiel=[335,1462,12,12] porte=[335,1468,12,12]
+TEXTO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(40)>span:nth-of-type(2): fiel="Layout: Leitura" porte="Layout: Comparar"
+CAIXA body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(40)>span:nth-of-type(2): fiel=[357,1459,338,17] porte=[357,1465,257,17]
+TEXTO body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(40)>span:nth-of-type(3): fiel="Tutor 420 · Calc 220 · PDF 50%" porte="Tutor 330 · Calc 220 · PDF 50% · tutor recolhido"
+CAIXA body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(40)>span:nth-of-type(3): fiel=[703,1460,156,15] porte=[621,1467,237,14]
+FALTA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(41) <div> ""
+FALTA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(41)>span:nth-of-type(1) <span> ""
+FALTA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(41)>span:nth-of-type(1)>svg:nth-of-type(1) <svg> ""
+FALTA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(41)>span:nth-of-type(1)>svg:nth-of-type(1)>rect:nth-of-type(1) <rect> ""
+FALTA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(41)>span:nth-of-type(2) <span> "Layout: Exercícios"
+FALTA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(41)>span:nth-of-type(3) <span> "Tutor 360 · Calc 420 · PDF 50%"
+FALTA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(42) <div> ""
+FALTA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(42)>span:nth-of-type(1) <span> ""
+FALTA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(42)>span:nth-of-type(1)>svg:nth-of-type(1) <svg> ""
+FALTA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(42)>span:nth-of-type(1)>svg:nth-of-type(1)>rect:nth-of-type(1) <rect> ""
+FALTA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(42)>span:nth-of-type(2) <span> "Layout: Comparar"
+FALTA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(42)>span:nth-of-type(3) <span> "Tutor 330 · Calc 220 · PDF 50% · tutor recolhido"
+SOBRA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>kbd:nth-of-type(1) <kbd> "⌘J"
+SOBRA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(37)>span:nth-of-type(1)>svg:nth-of-type(1)>path:nth-of-type(2) <path> ""
+SOBRA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(38)>span:nth-of-type(1) <span> ""
+SOBRA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(38)>span:nth-of-type(1)>svg:nth-of-type(1) <svg> ""
+SOBRA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(38)>span:nth-of-type(1)>svg:nth-of-type(1)>rect:nth-of-type(1) <rect> ""
+SOBRA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(38)>span:nth-of-type(2) <span> "Layout: Leitura"
+SOBRA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(38)>span:nth-of-type(3) <span> "Tutor 420 · Calc 220 · PDF 50%"
+SOBRA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(39)>span:nth-of-type(1)>svg:nth-of-type(1)>rect:nth-of-type(1) <rect> ""
+SOBRA-NO-PORTE body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(39)>span:nth-of-type(3) <span> "Tutor 360 · Calc 420 · PDF 50%"
+avisos de métrica: 0

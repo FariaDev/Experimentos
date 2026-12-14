@@ -1,0 +1,4 @@
+fiel: /Volumes/Hd 1tb/summa-slices/g4-sistema-base/g4-novidades-escuro-fiel.json (locale pt-BR, 188 linhas)
+porte: /Volumes/Hd 1tb/summa-slices/g4-sistema-base/g4-novidades-escuro-porte.json (locale pt-BR, 202 linhas)
+falhas: 0
+avisos de métrica: 0
