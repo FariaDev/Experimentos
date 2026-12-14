@@ -13,6 +13,7 @@
 //! decorações do SO — o arrasto é o `data-tauri-drag-region` na faixa.
 
 use serde::Serialize;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::Manager;
 
@@ -163,12 +164,53 @@ pub fn casca_barra_overlay(
     Ok(ValorBarra { ok: true })
 }
 
+/// Impede reentrada no `popup_menu_at` enquanto um popup já está aberto:
+/// no Linux, `muda::Menu::show_context_menu_for_gtk_window` segura
+/// `RefCell<PlatformMenu>::borrow_mut()` durante o loop
+/// `gtk::main_iteration()`, então qualquer segunda entrada no mesmo
+/// `Menu` (outro clique no ≡, tecla Alt ou `app.set_menu`) dispara
+/// panic `RefCell already borrowed` no trampoline FFI do WebKitGTK e
+/// aborta o processo.
+static MENU_POPUP_ABERTO: AtomicBool = AtomicBool::new(false);
+
+struct GuardaMenuPopup {
+    flag: &'static AtomicBool,
+}
+
+impl GuardaMenuPopup {
+    fn tentar_entrar() -> Option<Self> {
+        Self::tentar_entrar_em(&MENU_POPUP_ABERTO)
+    }
+
+    fn tentar_entrar_em(flag: &'static AtomicBool) -> Option<Self> {
+        flag.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .ok()
+            .map(|_| Self { flag })
+    }
+}
+
+impl Drop for GuardaMenuPopup {
+    fn drop(&mut self) {
+        self.flag.store(false, Ordering::Release);
+    }
+}
+
+/// Diz se `casca_barra_menu` está dentro do loop modal de popup.
+pub fn menu_popup_aberto() -> bool {
+    MENU_POPUP_ABERTO.load(Ordering::Acquire)
+}
+
 /// `title-bar-menu` fiel: abre o menu do app na posição do ≡ (CSS px
-/// da viewport, relativos ao canto da janela). Sem menu ou sem
-/// janela, `{ok:false}`; as coordenadas são arredondadas e presas em
-/// zero, como o `popup` fiel (`title-bar-host.cjs:71`).
+/// da viewport, relativos ao canto da janela). Sem menu, sem janela ou
+/// com outro popup já aberto, `{ok:false}`; as coordenadas são
+/// arredondadas e presas em zero, como o `popup` fiel
+/// (`title-bar-host.cjs:71`).
 #[tauri::command]
 pub fn casca_barra_menu(app: tauri::AppHandle, x: f64, y: f64) -> Result<ValorBarra, String> {
+    let Some(guarda) = GuardaMenuPopup::tentar_entrar() else {
+        eprintln!("[casca-barra] menu já aberto; abertura reentrante ignorada");
+        return Ok(ValorBarra { ok: false });
+    };
     let Some(janela) = janela_principal(&app) else {
         return Ok(ValorBarra { ok: false });
     };
@@ -179,9 +221,12 @@ pub fn casca_barra_menu(app: tauri::AppHandle, x: f64, y: f64) -> Result<ValorBa
         x.round().max(0.0),
         y.round().max(0.0),
     ));
-    janela
+    let resultado = janela
         .popup_menu_at(&menu, posicao)
-        .map_err(|erro| format!("casca_barra_menu: o menu recusou abrir em ({x}, {y}): {erro}"))?;
+        .map_err(|erro| format!("casca_barra_menu: o menu recusou abrir em ({x}, {y}): {erro}"));
+    drop(guarda);
+    crate::menu::aplicar_atualizacao_pendente(&app);
+    resultado?;
     eprintln!("[casca-barra] menu aberto em x={} y={}", x.round(), y.round());
     Ok(ValorBarra { ok: true })
 }
@@ -272,5 +317,31 @@ mod testes_barra_titulo {
         let padrao = overlay_padrao();
         assert_eq!((padrao.color.as_str(), padrao.symbol_color.as_str(), padrao.height), ("#f7f7f7", "#1f1f1f", 44));
         assert_eq!(overlay_atual(), padrao);
+    }
+
+    #[test]
+    fn guarda_popup_bloqueia_reentrada_e_libera_ao_sair() {
+        static FLAG: AtomicBool = AtomicBool::new(false);
+        let primeira = GuardaMenuPopup::tentar_entrar_em(&FLAG);
+        assert!(primeira.is_some());
+        assert!(FLAG.load(Ordering::Acquire));
+        assert!(GuardaMenuPopup::tentar_entrar_em(&FLAG).is_none());
+        drop(primeira);
+        assert!(!FLAG.load(Ordering::Acquire));
+        assert!(GuardaMenuPopup::tentar_entrar_em(&FLAG).is_some());
+        assert!(!FLAG.load(Ordering::Acquire));
+    }
+
+    #[test]
+    fn guarda_popup_libera_mesmo_em_unwind() {
+        static FLAG: AtomicBool = AtomicBool::new(false);
+        let res = std::panic::catch_unwind(|| {
+            let _guarda = GuardaMenuPopup::tentar_entrar_em(&FLAG).unwrap();
+            assert!(FLAG.load(Ordering::Acquire));
+            panic!("falha simulada dentro do popup");
+        });
+        assert!(res.is_err());
+        assert!(!FLAG.load(Ordering::Acquire));
+        assert!(GuardaMenuPopup::tentar_entrar_em(&FLAG).is_some());
     }
 }

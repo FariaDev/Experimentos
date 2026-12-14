@@ -97,13 +97,11 @@ impl TransporteAmbitus {
 type EmissorAmbitus = Arc<dyn Fn(PedidoEventoAmbitus) + Send + Sync>;
 type EmissorAbortAmbitus = Arc<dyn Fn(&str) + Send + Sync>;
 
-/// Aleatórios de `/dev/urandom` (a fonte do `crypto.randomBytes` fiel).
+/// Bytes aleatórios do sistema operacional, como `crypto.randomBytes`.
 fn aleatorios(n: usize) -> Result<Vec<u8>, String> {
     let mut buf = vec![0u8; n];
-    let mut arq = std::fs::File::open("/dev/urandom")
-        .map_err(|e| format!("ambitus: /dev/urandom indisponível: {e}"))?;
-    arq.read_exact(&mut buf)
-        .map_err(|e| format!("ambitus: leitura de /dev/urandom falhou: {e}"))?;
+    getrandom::fill(&mut buf)
+        .map_err(|e| format!("ambitus: geração de bytes aleatórios falhou: {e}"))?;
     Ok(buf)
 }
 
