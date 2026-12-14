@@ -2,8 +2,9 @@
 
 **Não igualou.** O CSS de `a7f0336` (`orphans: 1; widows: 1` na
 impressão Linux) não alterou nenhuma das quatro páginas renderizadas
-em relação à base. O sub-item Linux segue `[~]`; não houve outro
-ajuste de CSS. A diferença volta para decisão do Duet.
+em relação à base. A regra e o teste que só conferia sua presença
+foram retirados da fatia porque a regra não teve efeito. O sub-item
+Linux segue `[~]`, sem outro ajuste de CSS, para decisão do Duet.
 
 ## Prova
 
