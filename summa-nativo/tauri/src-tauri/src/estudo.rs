@@ -15,7 +15,7 @@ use std::time::UNIX_EPOCH;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::config::gravar_atomico;
+use crate::config::{gravar_atomico, gravar_atomico_privado};
 
 /// Arquivos JSON do estudo (pasta `estudo/` da pasta isolada). Lista fechada:
 /// nome fora daqui é recusado com o valor recebido e o esperado.
@@ -814,7 +814,7 @@ pub fn gravar_nota(
             "NOTA_MUDOU: {rel:?} mudou desde a leitura; esperado reler antes de gravar."
         ));
     }
-    gravar_atomico(&caminho, conteudo.as_bytes())
+    gravar_atomico_privado(&caminho, conteudo.as_bytes())
         .map_err(|e| format!("NOTA_CAMINHO: escrita de {rel:?} falhou: {e}"))?;
     let meta = std::fs::metadata(&caminho)
         .map_err(|e| format!("NOTA_CAMINHO: leitura de {rel:?} falhou: {e}"))?;
@@ -1722,6 +1722,21 @@ mod testes {
         assert_eq!(pasta_raiz_nota(runtime, CURSO_LIVRE, Some("sessao-notas")).unwrap(), livre);
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[cfg(unix)]
+    #[test]
+    fn gravar_nota_mantem_a_nota_privada_como_na_153() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = dir_teste("nota-privada");
+        let rel = "Notas/Privada.md";
+        let nota = criar_nota(&dir, rel, "# Privada").unwrap();
+        let caminho = dir.join(rel);
+        assert_eq!(std::fs::metadata(&caminho).unwrap().permissions().mode() & 0o777, 0o600);
+        gravar_nota(&dir, rel, "# Editada", None, nota.revision).unwrap();
+        assert_eq!(std::fs::metadata(&caminho).unwrap().permissions().mode() & 0o777, 0o600);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
 
     #[test]
     fn doc_atividade_grava_e_recusa_id_ruim() {
