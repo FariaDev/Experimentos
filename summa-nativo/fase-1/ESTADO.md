@@ -4445,3 +4445,5 @@ apenas pela prova com o instalador Windows (NSIS/MSI) (dono: Lucas).
   tutor escuro é par inválido (estados diferentes) —
   recapturar alinhado na continuação. Leitor: só a capa do
   livro difere (caixas iguais).
+
+MARCO galeria v1 (14/12): `summa-nativo/fase-1/galeria-paridade/` no remoto (`6346624`): 14 pares fiel/porte/diff ≤1400 px + `indice.md` (AE e veredito lido dos diffs). Suíte local: npm 701/701, fidelidade 673, check 290, parity/proof/tear verdes, cargo 277/1 ignored. CI run `49203346534` ×3 verde no head, `ALL PROOFS CHECK` 1×/job. Diferenças de layout: mesa, editor, tutor claro; tutor escuro = par inválido (estados diferentes, recapturar). Só antialias: curso, estatísticas, configurações. Leitor: só a capa difere (caixas iguais).
