@@ -1,0 +1,40 @@
+f1	Pergunte…
+ Mensagem para o tutor list box pop up text entry area has keyboard focus Insertion at beginning of text.
+q1	Configurações Buscar web dialog Buscar search text field Seções das configurações navigation | You are currently on a text field. To enter text in this field, type.
+f1	Buscar search text field has keyboard focus
+t1	Matérias current page button | You are currently on a button. To click this button, press Control-Option-Space.
+t2	Leitores button | You are currently on a button. To click this button, press Control-Option-Space.
+t3	Abas button | You are currently on a button. To click this button, press Control-Option-Space.
+t4	Recursos da mesa button | You are currently on a button. To click this button, press Control-Option-Space.
+t5	Aparência e avisos button | You are currently on a button. To click this button, press Control-Option-Space.
+t6	Pastas e programas button | You are currently on a button. To click this button, press Control-Option-Space.
+t7	Curso sintético B9 contents selected Nome da matéria edit text Matérias region | You are currently on a text field. To enter text in this field, type.
+t8	[pasta sintética] contents selected Pasta dos PDFs da matéria edit text | You are currently on a text field. To enter text in this field, type.
+f1	[pasta sintética] Pasta dos PDFs da matéria edit text has keyboard focus contents selected
+t1	Escolher… button | You are currently on a button. To click this button, press Control-Option-Space.
+t2	Remover button | You are currently on a button. To click this button, press Control-Option-Space.
+t3	Adicionar matéria button | You are currently on a button. To click this button, press Control-Option-Space.
+t4	Cancelar button | You are currently on a button, inside of a web dialog. To click this button, press Control-Option-Space. To exit this group, press Control-Option-Shift-Up Arrow.
+t5	Salvar button | You are currently on a button, inside of a web dialog. To click this button, press Control-Option-Space. To exit this group, press Control-Option-Shift-Up Arrow.
+t6	[sem mudança em last phrase; anterior = You are currently on a button, inside of a web dialog. To click this button, press Control-Option-Space. To exit this group, press Control-Option-Shift-Up Arrow.]
+f1	Summa — Curso sintético B9 web content has keyboard focus
+t1	[sem mudança em last phrase; anterior = Summa — Curso sintético B9 web content has keyboard focus]
+f1	Seções das configurações and 3 more items form has keyboard focus
+t1	Buscar search text field Seções das configurações navigation | You are currently on a text field. To enter text in this field, type.
+f1	Buscar search text field has keyboard focus
+b1	[sem mudança em last phrase; anterior = Buscar search text field has keyboard focus]
+f1	Seções das configurações and 3 more items form has keyboard focus
+b1	[sem mudança em last phrase; anterior = Seções das configurações and 3 more items form has keyboard focus]
+f1	Summa — Curso sintético B9 web content has keyboard focus
+b1	Salvar button | You are currently on a button, inside of a web dialog. To click this button, press Control-Option-Space. To exit this group, press Control-Option-Shift-Up Arrow.
+f1	Salvar button has keyboard focus
+r1	Salvar button
+r2	[sem mudança em last phrase; anterior = Salvar button]
+r3	[sem mudança em last phrase; anterior = Salvar button]
+r4	[sem mudança em last phrase; anterior = Salvar button]
+r5	[sem mudança em last phrase; anterior = Salvar button]
+r6	[sem mudança em last phrase; anterior = Salvar button]
+e1	Mensagem para o tutor Pergunte… list box pop up text entry area Pergunte…
+ Insertion at beginning of text. Mensagem para o tutor list box pop up group | You are currently on a text area.
+f1	Pergunte…
+ Mensagem para o tutor list box pop up text entry area has keyboard focus Insertion at beginning of text.

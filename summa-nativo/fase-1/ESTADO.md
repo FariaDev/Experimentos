@@ -4036,3 +4036,475 @@ fora da fatia; o CI Windows não roda `cargo test`.
   RESULTADO-A3; Linux provado em D-Bus isolada); item 10
   barra `[x]` com prova Win/Linux (Wayland/DPI e 2 monitores:
   dono Lucas, explicitado no B9#3).
+- MARCO item 16 / §7.1 — instalação real Win/Linux (14/12/2026,
+  **aceite de campo concluído nos SOs abaixo**). O
+  [run original 49178863417](https://github.com/FariaDev/Experimentos/actions/runs/49178863417)
+  (`58addefea01dd8903846f9695f666089874e54d1`) passou no CI nos
+  três SOs, mas o `.deb` e a AppImage feitos em Ubuntu 24.04
+  não abriram no Ubuntu 22.04.5 (glibc 2.35): faltava
+  `GLIBC_2.38` (também reportou a referência fraca `GLIBC_2.39`).
+  Instalar o WebKitGTK 4.1 resolveu a dependência do `.deb`,
+  não a incompatibilidade do executável. O RPM original instalou,
+  abriu e foi removido no Fedora 43 em contêiner. O CI passou a
+  compilar no Ubuntu 22.04, com cache Rust separado por imagem Linux.
+  - **SHA-256 Linux do run original 49178863417:**
+    - `.deb`: `30d8b624239c696fef9cd22759b4d763a179600200b8116f1282865d9c3662f1`
+    - AppImage: `f1c289a722602359f77626cd4c616a74970304f5c268ad8f2e6cb31d15f9554a`
+    - RPM: `afa057cab8127f72118aaca13c61615c2f54e0d08f3122dceab317841751fa13`
+  - **Windows original — Server 2022 21H2, build 20348.5622.**
+    NSIS e MSI instalaram, abriram pelo menu Iniciar, exibiram
+    curso/PDF, trocaram de tema, fecharam e desinstalaram sem
+    deixar atalhos ou entradas inválidos. O teste precisou trocar
+    a sugestão inválida de Notas (`/tmp/Documents/Summa`) e abrir
+    o PDF pelo seletor nativo após a recusa da abertura automática.
+    As duas desinstalações preservaram os dados em
+    `%LOCALAPPDATA%\dev.fariaexperiments.summa-nativo-tauri` e
+    `%APPDATA%\Mesa de Estudos`. SHA-256 NSIS
+    `e06b7998dd5172e0edce907dee42e222eef6340fe3e52310707f9713befe5c9d`;
+    MSI `d758c6d2b295a398684c5913f40e979fcac676a475a5c98b726310b0250e84a7`.
+  - **Correções do app.** A troca de curso agora concede os PDFs
+    da biblioteca antes da leitura inicial (o reset limpava as
+    concessões sem incluir a biblioteca do curso novo; regressão
+    vermelho→verde). A sugestão de Notas usa Documentos nativo
+    via Tauri, preserva o cofre configurado e não depende de
+    `HOME` no Windows; teste Rust cobre o caminho e a criação.
+  - **Head provado em campo:** [run 49181388686](https://github.com/FariaDev/Experimentos/actions/runs/49181388686)
+    (`workflow_dispatch`, `cc400cdd0480fc0e0733c7812dbce1a882b15cee`),
+    CI verde ×3, `ALL PROOFS CHECK` 1× por job. Artefatos
+    `summa-nativo-tauri-linux` e `summa-nativo-tauri-windows`.
+    - **`.deb` — Ubuntu 22.04.5 LTS x86-64, KDE/Plasma X11:**
+      pacote anterior purgado, perfil novo; `dpkg -i` sem erro
+      (WebKitGTK 4.1 e GTK 3 já presentes); abriu pelo menu KDE,
+      criou curso com Notas em `Documents/Summa`, abriu o primeiro
+      PDF automaticamente, trocou para tema escuro, fechou e
+      foi purgado sem binário, lançador ou ícone.
+    - **AppImage — mesmo Ubuntu, outro perfil novo:** executou
+      pelo Dolphin sem alterar o pacote, montou via FUSE, repetiu
+      o smoke de Notas/PDF/tema, fechou e desmontou. Cópia de
+      execução removida, sem lançador. Os dados sintéticos do
+      `.deb` e da AppImage permaneceram nos perfis após a remoção.
+    - **RPM — Fedora 43 x86-64, contêiner novo com X11:**
+      DNF instalou e resolveu dependências, todas as bibliotecas
+      foram encontradas, a tela inicial abriu pelo executável.
+      Remoção sem pacote, binário, lançador ou ícone. Menu do
+      desktop Fedora e persistência de dados de curso no RPM
+      não exercitados nesse teste de instalação/lançamento.
+    - **Windows v2 — Server 2022 21H2, build 20348.5622:**
+      NSIS e MSI passaram com os SHA-256 abaixo conferidos.
+      Ambos instalaram, abriram pelo menu Iniciar, criaram curso
+      sem mudar Notas (`C:\Users\Administrator\Documents\Summa`),
+      abriram o primeiro PDF automaticamente, trocaram para o tema
+      escuro e fecharam. A desinstalação removeu o app e as entradas
+      instaladas; preservou `%LOCALAPPDATA%\dev.fariaexperiments.summa-nativo-tauri`,
+      `%APPDATA%\Mesa de Estudos` e `%USERPROFILE%\Documents\Summa`.
+      Windows 11 estava indisponível; a prova Windows é em Server 2022.
+  - **SHA-256 do run 49181388686** (os dois instaladores Windows
+    mudaram em relação ao run original):
+    - `.deb`: `8bd673c47abdabfcf0cbbc9cc09b0daeb597e40c6ba36587fc3fd68fd94b5e4e`
+    - AppImage: `6eeacb14a460766ac94ace733fb5512703b79618d8e273ec6bb90b20621e336e`
+    - RPM: `8d99d6c8a47ea20ed1794dccea538618df78dd641dbc97ada8fa776384cb7290`
+    - NSIS: `18eebb8eceb85b1ef18d8e32e22ac2d19399fedc535af2bda442edf260ba840d`
+    - MSI: `2301db216923e7f013b6023e6bee32f9a3c09321e57b765106510d3bdfa7e977`
+  - **Evidência do run 49181388686:**
+    [capturas por formato](../tauri/capturas/instalacao-real/49181388686/)
+    — [Notas com caminho padrão](../tauri/capturas/instalacao-real/49181388686/v2-03b-nsis-wizard-ready.png),
+    [menu KDE do .deb](../tauri/capturas/instalacao-real/49181388686/deb-02-menu-entry.png),
+    [PDF na AppImage](../tauri/capturas/instalacao-real/49181388686/appimage-05-course-pdf.png)
+    e [instalação/remoção do RPM](../tauri/capturas/instalacao-real/49181388686/rpm-01-install-03-uninstall-fedora.png).
+  - **Follow-up — OpenCode:** com UI em inglês, o aviso de
+    OpenCode ausente sai em português. `err.opencode.notFound`
+    já tem tradução inglesa; usar o idioma da UI nos handlers
+    do shim que retornam `TEXTO_OPENCODE_AUSENTE`.
+- INVENTÁRIO [~] DONO THREAD (13/12, pedido do Duet 21:21):
+  df medido 25.319.168 KiB (≥ piso 24.414.063, < 27 GiB —
+  sem subagentes). Fechando um por vez, com prova:
+  1. **exportpend sombreado** — o despachante
+     (`shim-boot.mjs:5857`) roteia `exportpend` a
+     `sondarProvaExportPend()`; o bloco inline em
+     `sondarProvaLateral` (≈5235) é inalcançável. Fechar =
+     remover o morto + testes verdes (comportamento visível
+     não muda).
+  2. **Estatísticas (F3)** `[~]` — fotos dos dois lados já
+     existem, mas o resumo diverge na mesma semente (bloco
+     “Pausado” × “Contando agora”, rótulo da matéria, barra).
+     Fechar = corrigir o resumo + par refeito nos dois temas.
+  3. **S1 stale:true/c3** — nomear os 2 testes cujas fixtures
+     viraram `stale:true` e provar a cobertura do caso c3
+     (“grupo não decidido e não stale não é remapeado”) com
+     teste que falha sem a correção.
+  4. **B8#10** `[~]` — sonda `prova` do porte trava no
+     `generate` em GUI (fiel já recapturada 2200×1336).
+     Fechar = destravar a sonda + recapturar só o porte nos
+     dois temas no mesmo tamanho.
+  Bloqueados nesta máquina (seguem `[~]`, dono registrado):
+  5. **Conferir — envio a provedor real** (dono orquestradora):
+     exige provedor real do usuário; transporte provado contra
+     fake nomeado. Não fecha sem conta/serve real.
+  6. **Cofre real no Windows** (dono orquestradora/máquina
+     Windows): exige sessão Windows com
+     `SUMMA_TESTE_COFRE_REAL=1`; candidato a entrar na lista
+     do Devin (máquinas na nuvem) — linguagem do §7 não o
+     incluía, fica para decisão do Duet se deve transferir.
+  7. **Flake de import no CI** (família r1-resume/Editor P1):
+     contagem 2 — run 48997691073 (Linux, crash de import,
+     rerun verde) e run 49151723091 (Windows,
+     `ERR_MODULE_NOT_FOUND` em `@tauri-apps/api`); mitigação
+     `ea6b5c7` (npm ci) aceita pelo Duet em 13/12. Segue `[~]`
+     de observação, dono verificação final: terceira
+     ocorrência vira fatia de instalação no runner.
+
+## MARCO exportpend (13/12 ~21:50 BRT) — FECHADO
+
+- Merge `157087c` (fast-forward de `818b25b`): removido o ramo
+  inline morto de `sondarProvaLateral` em `shim-boot.mjs` (o
+  despachante já roteava `exportpend` a `sondarProvaExportPend()`,
+  comportamento visível inalterado); `casca.html` regenerado;
+  teste anti-sombreamento em `casca-b11-exportwhere.test.mjs`
+  (um só despachante; falha na base com 2 ramos). Item 1 da
+  lista de fechamento acima: sai da fila.
+- Suíte na árvore mesclada: npm 693/693, fidelidade 673, check,
+  parity, proof, tear, cargo 275 passed/1 ignored, bundle
+  assinado, janela 10/10 com MD5 igual antes/depois
+  (`acbd1687…`), atualizador 3/3.
+- CI run `49187471931` no head `157087c`: linux/windows/macos
+  success ×3, `ALL PROOFS CHECK` 1× por job.
+- Disco interno medido: 24.596.176 KiB (≥ piso 24.414.063 KiB,
+  < 27 GiB: sem subagentes; trabalho inline segue).
+
+## Estatísticas (F3): diagnóstico fechado em 13/12
+
+O resumo do porte diverge da fiel na mesma semente por três
+causas (lidas frente a frente: porte `estudo-shim.mjs` × fiel
+`statistics.cjs`/`stats-attempts.cjs`/`services.cjs` do ref153):
+
+1. **Tentativas**: o porte conta `prompt.attempt` truthy
+   (qualquer valor) agrupado por `question`, sem filtro ≥2.
+   A fiel (`summarizeAttempts`) conta só `attempt === 1`,
+   agrupa por exercício da captura, filtra ≥2 e limita a 3.
+   A semente do porte (`semearStats`) grava `attempt` como o
+   texto da resposta do aluno — formato que a própria
+   normalização do porte descarta, mas a semente contorna a
+   normalização e o resumo conta.
+2. **Timer**: a fiel liga/retoma o cronômetro da matéria
+   corrente no batimento de atividade (`followCourse` em
+   `services.cjs`, chamado pelo `beat` do host). O porte
+   nunca liga: `studyStatsEvent` ignora o estado e o timer
+   fica pausado para sempre na foto.
+3. **Rótulo da matéria**: a semente fiel usa id `curso-b1`
+   nomeado “Estudo (B.1)” (`capturar-153-b7.mjs`); a semente
+   do porte registra a matéria com outro id e o fallback
+   `curso-b1` do `semearStats` não casa com o cadastro —
+   o renderer (o mesmo vendored) mostra o id cru.
+
+Fatia seguinte (worktree própria, inline): semântica de
+tentativas fiel + `followCourse` no evento de atividade do
+porte + semente fiel na forma (prompts `attempt: 1`) e id
+`curso-b1` no cadastro da semente do porte; recapturar o par
+nos dois temas; `[x]` só se igual.
+
+## PR #6 do Devin (instalação real) — integração pendente
+
+O Devin mergeou o PR #5 (notify, `58addef`, já integrado em
+`818b25b`). O PR #6 (branch `t3/instalacao-real`: NSIS/MSI/
+deb/AppImage/rpm + glibc Ubuntu 22.04 `c939b14`, primeiro PDF
+ao criar curso `c939b14`, pasta de Notes via Documents nativo
+`cc400cd`, cofre Obsidian sugerido autorizado `ce22270`)
+ainda não entrou na fase-1 no remoto (13/12 ~21:45). Quando
+entrar: integrar sem reescrever histórico, suíte completa +
+CI ×3, e conferir a regra de defeitos — leitura prévia dos
+diffs indica bugs só do porte (fallback `/tmp` sem `HOME`,
+concessões do leitor zeradas na troca de curso, pasta
+sugerida fora das entregues), ou seja, correções que
+restauram a paridade; confirmar contra a 1.5.3 no merge e,
+se algum dos três também ocorrer na fiel no mesmo SO, vai
+para "Correções para depois" como DECISÃO PARA O DUET.
+Atualizar itens 12 e 16 do PARIDADE/ESTADO nessa hora.
+
+## Estatísticas (F3) + PR #6 integrados — retomada pendente de disco (13/12 ~22:40)
+
+- Merge local `3cab138` (não pushado): `e27d049` (PR #6 do
+  Devin, já no remoto) + fatia `8cd5e05`. Conflito só no
+  `casca.html` gerado, resolvido por regeneração (união
+  conferida: concessões do PR #6 + batimento/estatísticas).
+  Regra de defeitos do PR #6 conferida contra a 1.5.3:
+  Documents nativo (`app.getPath('documents')` em
+  `main.cjs:245`), cofre sugerido da primeira abertura e
+  concessões do leitor são mecanismos do porte — as três
+  correções restauram a paridade, nenhuma quebra (sem
+  DECISÃO). Itens 12/16 do PARIDADE seguem como o PR #6 os
+  deixou.
+- Suíte na árvore mesclada até aqui: npm 697/697, fidelidade
+  673, check, parity, proof, tear, cargo 276 passed/1 ignored.
+  PARIDADE: 47 [x] / 8 [~] / 0 [ ].
+- BLOQUEIO de disco: interno em 24.393.884 KiB (13/12 ~22:40),
+  abaixo do piso 24.414.063 KiB e caindo; lista PODE esgotada
+  (npm/cargo já limpos e re-checados). Faltam bundle assinado,
+  `test:janela` (MD5) e `test:atualizador` locais + push + CI
+  ×3. Retomada exata quando df ≥ 24.414.063 KiB: build-macos-
+  assinado (CARGO_HOME no HD), janela com SUMMA_TESTE_BIN +
+  MD5, atualizador, push, CI ×3 no head, MARCO do
+  Estatísticas + itens 12/16. Próxima fatia depois: S1/c3
+  (diagnóstico pronto: testes `revisor_p2_*` em
+  `restauracao.rs`, c3 já afirma "não stale não remapeia";
+  falta a prova por mutação), depois A (migração de dados) e
+  B (PASSAGEM-ATUALIZACAO.md), aprovados pelo Lucas em 13/12.
+
+## Preparos leves com disco abaixo do piso (13/12 ~22:50)
+
+- S1/c3: ponto de mutação localizado em
+  `restauracao.rs:1490` (`materiais != "keep" && stale`); sem
+  o `&& stale`, o grupo c3 (origem existe, auto) vira decidido
+  e o assert "grupo não stale NÃO remapeia no auto"
+  (`revisor_p2_config_externa_so_remapeia_grupos_decididos`)
+  falha — é a prova por mutação a rodar quando o disco
+  permitir (cargo test dirigido + restaurar + verde). Os 2
+  testes das fixtures stale:true são os `revisor_p2_*` de
+  `restauracao.rs` (fixture c1/c2/c3), do commit `caa6f4f`.
+- Item A (migração): leitura lado a lado mostra que o porte
+  já usa a MESMA pasta da 1.5.3 — `dir_casca_de`
+  (`lib.rs:106`, base por SO + "Mesa de Estudos") espelha
+  `defaultUserDataDirectory`/`LEGACY_DATA_FOLDER` do
+  `user-data.cjs` fiel, com testes Rust dos 3 SOs
+  (`lib.rs:2016`). Resta na fatia A: provar com dados
+  sintéticos em pasta temporária (guarda de isolamento),
+  tratar o resíduo de `localStorage` do renderer (densidade
+  + rascunhos do sidechat vivem no perfil do WKWebView, não
+  na pasta comum — preferência/efêmero, não dado de estudo)
+  e o passo de campo Win/Linux no DEVIN.md §7. Lista PODE
+  segue esgotada; item 6 segue sem mesclar.
+- Item B (passagem da atualização): mapa da fiel lido em
+  `update-host.cjs` (454 linhas, updater próprio: modos
+  instalador Windows/AppImage/macOS dmg + `nativeSwitch` com
+  alvo exe/dmg/appimage via `update-switch-target`) e
+  `about-update.mjs`/`installer-switch.mjs`. A fatia B tem
+  terreno: reaproveitar o switch-target/zip para o artefato
+  Tauri ou aviso de troca manual. Reconhecimento da origem
+  1.5.3 no porte casa com o item A (mesma pasta "Mesa de
+  Estudos" + versões já registradas no boot).
+- df re-medido em 13/12 ~23:05: 24.354.036 KiB (ainda abaixo
+  do piso 24.414.063 KiB; retomada do Estatísticas segue
+  pendente de disco, sequência exata registrada acima).
+- Item B (complemento): a checagem da fiel lê
+  `releases/latest` do GitHub (`updater-check.cjs`, via
+  `updater.cjs`) e exige versão anunciada mais nova; o
+  `switchTarget` sai de `nativeSwitch.switchTarget
+  ({platform, arch})` com origem gateada por
+  `update-origin.cjs`. Mapa suficiente para a fatia B.
+- S1/c3 PROVA POR MUTAÇÃO (13/12 ~23:15): os 2 testes das
+  fixtures `stale:true` (commit `caa6f4f`) são
+  `revisor_p1_restore_config_preserva_executaveis_salvos_e_tira_pi_path`
+  e `revisor_p2_config_externa_so_remapeia_grupos_decididos`,
+  ambos em `src-tauri/src/restauracao.rs`. Mutação temporária
+  em `restauracao.rs:1490` (remover `&& stale` de
+  `remapear_textos`): o teste do c3 FALHOU no assert "grupo
+  não stale NÃO remapeia no auto" (path do c3 virou
+  `.../courses/c3`), exit 101. Restaurado o arquivo
+  (`git checkout`, árvore limpa): mesmo teste verde
+  (1 passed, 276 filtered). O caso "grupo não decidido e
+  não stale não é remapeado" está provado dos dois lados.
+  Item 3 da lista de fechamento: sai da fila como provado,
+  junto do push do merge pendente. df após a prova:
+  24.296.380 KiB (temp de teste interno; segue abaixo do piso).
+## Prova de campo do segundo monitor virtual — 14/12/2026
+
+Passo 2 da seção 7, base `e27d049`, Ubuntu 22.04.5 LTS/X11 com
+duas saídas Xvnc a 96 DPI. Nos dois temas, depois de mover para
+(1800,140) a 1120×720 e fechar pelo ×, o porte reabriu no monitor 2
+a 1100×700; a fiel reabriu no monitor 1 a 1100×700. O porte guardou
+os bounds novos no espelho, mas restaurou a partir dos antigos no
+estado. Com os bounds atuais no estado (controle explícito), a
+restauração foi exata, e sem a segunda saída voltou à primária.
+
+Correção na mesma fatia: mesmo sem save do renderer no flush,
+o host grava os bounds atuais no estado antes de fechar. A
+regressão falhou na base e passou após a correção. No binário
+release corrigido, nos dois temas, o porte reabriu em
+(1800,140) a 1120×720 e, sem a segunda saída, em (20,20) a
+1120×720, totalmente visível na primária. B9#2 `[x]` para
+Linux/X11 virtual. A divergência da 1.5.3 é deliberada.
+Wayland, outros DPIs, monitores físicos e Windows/macOS com
+dois monitores não foram ensaiados (dono: Lucas).
+[Medidas, logs e fotos antes/depois](../tauri/RESULTADO-SEGUNDO-MONITOR.md).
+
+## MARCO Estatísticas + limpeza autorizada (13/12 ~23:50 BRT)
+
+- Estatísticas FECHADO: merge `3cab138` sobre o PR #6 +
+  merge do remoto PR #7 (`96d517c`) + fix dev-dep `fc31f1b`;
+  push `fc31f1b`, CI `49198085940` ×3 verde,
+  `ALL PROOFS CHECK` 1×/job. Suíte local final: npm 701/701,
+  fidelidade 673, check/parity/proof/tear, cargo 277/1
+  ignored, bundle assinado 23:19, janela 10/10 MD5 igual
+  (`151c394f…`), atualizador 3/3. PARIDADE 47 [x] / 8 [~].
+  Defeito do PR #7 achado e corrigido aqui: teste de
+  geometria usava `tempfile` sem dev-dependency (no Linux já
+  era dep de produção) — cargo test vermelho no macOS antes
+  do fix.
+- Claude (app já fechado, sem quit): apagados só
+  `vm_bundles/claudevm.bundle` (11 GB), `Cache` (1,0 GB),
+  `claude-code` (386 MB), `claude-code-vm` (384 MB) e
+  `Shared Dictionary` (69 MB). Intactos: `scratch-workspaces`,
+  `Partitions`, sessões, `IndexedDB`, `Local Storage`.
+  df antes/depois dessa etapa: 27.099.284 → 40.986.828 KiB
+  (+13.887.544 KiB liberados).
+- Worktrees: inventário um a um (143 registradas: limpa +
+  `git cherry` sem `+` contra o remoto = candidata).
+  Removidas 125 com `git worktree remove` (sem `--force`),
+  0 falhas, `git worktree prune` depois; branches mantidas.
+  `~/.t3/worktrees/Experimentos`: 15 GB → 797 MB.
+  Mantidas de propósito: protegidas (fase-1 no HD, esta
+  thread, `estatisticas-resumo`, `passagem-atualizacao`,
+  `item6-pdf-linux-quebras`, repo principal) e 12
+  mescladas-mas-sujas (não commitadas): `b11-r3capturas-
+  recaptura`, `geogebra-export-pixel-evidence`,
+  `b11-biblioteca-pre2`, `b11-capturas-pendentes-pre2`,
+  `b11-d23-pre2`, `f3-b7-tamanho`, `f4-setup-virgem`,
+  `f6-material-menu`, `b11-janela-isolamento`,
+  `b11-janela-iso-pre`, `b11-n36-pre2`, `rust-a5-impressao`.
+  Lista completa das 125 em `/tmp/wt-removidas.txt` (sessão).
+  df da etapa: 40.352.740 → 40.284.200 KiB (a maioria das
+  candidatas morava no HD externo; o ganho interno veio do
+  Claude). Clones `iso-*` e `recuperado-2026-12-13` intactos.
+- CloudStorage (só leitura): 16 GB, tudo Google Drive
+  (`lucasfaria947@gmail.com`), dentro só `Movies` (16 GB).
+  Nada tocado ali.
+## Prova de campo da notificação do bundle instalado no macOS — 14/12/2026
+
+Passo 3 da seção 7, base `f80ee87`, CI run `49195346450` (artefato
+`Summa Nativo Tauri_0.1.0_aarch64.dmg`, SHA-256
+`6ad7bdc6a5e3218e5352f1de9beb0f2439048a228dcf373f5cc871c61ab9b696`),
+macOS 26.6.2 (build `25G83`) arm64. Instalado em
+`/Applications/Summa Nativo Tauri.app` com `CFBundleIdentifier` real
+`dev.fariaexperiments.summa-nativo-tauri` e `codesign --verify --deep --strict`
+verde (`valid on disk`, `satisfies its Designated Requirement`). Permissão
+concedida em Ajustes → Notificações para o bundle instalado (sem cópia
+renomeada) e `SUMMA_NATIVO_NOTIFICAR_FORCAR` ausente.
+
+Nos dois temas (`claro` e `escuro`), com o Finder em primeiro plano, o
+banner nativo ("Summa" / "Resumo da matéria pronto para revisar.")
+apareceu no canto superior direito (`prova entregou=true`,
+`entregue ao centro de notificações`) e o clique real no banner registrou
+`clique na notificação; focando a janela`, trazendo `Summa Nativo Tauri`
+à frente (`Finder` → `Summa Nativo Tauri` em `NSWorkspace.frontmostApplication`).
+No controle em foco, a entrega foi suprimida (`suprimida: janela em foco`,
+`prova entregou=false`, sem banner). Nenhuma mudança de código foi
+necessária. DECISÃO B.11 nº 18 fechada; `notify` / B9#5 segue `[~]`
+apenas pela prova com o instalador Windows (NSIS/MSI) (dono: Lucas).
+[Detalhes, logs e fotos](../tauri/RESULTADO-NOTIFY-MACOS-BUNDLE.md).
+
+## Prova de campo dos leitores de tela — 14/12/2026
+
+Passo 4 da seção 7, B.11 item 13. Ubuntu 22.04.5 LTS, Plasma/X11,
+Orca `42.0-1ubuntu2`; porte instalado pelo `.deb` do
+[CI 49198085940](https://github.com/FariaDev/Experimentos/actions/runs/49198085940)
+(`fc31f1b`), comparado à fiel Electron v1.5.3 com o mesmo curso
+sintético, no claro e no escuro.
+
+**Linux [~].** A barra própria, o modal e a lateral solta foram
+percorridos com Orca nos dois temas; o silêncio inicial da lateral no
+claro não se repetiu (3 claras e 2 escuras). O compositor da lateral
+e campos do modal foram anunciados como `embedded`, não `entry`.
+Na principal, ao alcançar Configurações, 4/4 lançamentos limpos do
+porte perderam a árvore web, enquanto a fiel seguiu. O backtrace
+simbolizado de `WebKitGTK 2.50.4-0ubuntu0.22.04.1` mostrou
+`SIGABRT` na conversão de offsets de texto AT-SPI
+(`textAtOffset` → `UTF16OffsetToUTF8`). O DOM real reduzido também
+abortou fora do Tauri. WebKitGTK 2.54.0 contém a correção upstream de
+um caso relacionado; falta revalidar este percurso no runtime novo.
+
+Não foi aplicada alteração na casca. A remoção de `aria-haspopup`
+só do gatilho e restrita às versões afetadas fica como proposta,
+com perda do anúncio de que o botão abre um menu.
+[Resultados, backtrace e evidências](../tauri/RESULTADO-LEITORES-DE-TELA.md).
+
+**macOS [~].** VoiceOver nos dois temas confirmou nomes e percurso,
+mas a lateral solta não focava o compositor, os pop-ups não
+anunciavam “collapsed” e havia paradas extras no ciclo de Tab.
+A ausência de `AXExpanded` na lista de atributos e as paradas extras
+de Tab aparecem na API AX do WKWebView. Título e reacoplamento
+passaram em `8047e43`, mas o foco inicial ainda não chegou ao
+compositor (0/4 em `06a4869`). A sonda encontrou o textarea sem
+`offsetParent` no momento do foco. Com pintura, espera pelo layout
+e nova pintura antes do foco, o bundle otimizado local anunciou
+o compositor antes de Tab em 4/4. Reteste no CI de `310e32b` pendente.
+
+**Windows [~].** NVDA no NSIS percorreu a principal e o modal sem
+área muda e anunciou os controles da barra própria. A lateral
+solta ficou em branco em ambos os temas no primeiro NSIS. No
+reteste de `5dcc2f7`, a janela abriu e NVDA percorreu o chat nos
+dois temas; restou o anúncio transitório “Tauri App”. A janela
+agora nasce com título localizado: em `8047e43`, “Chat lateral”
+foi anunciado em 4/4 solturas, sem “Tauri App”. Retorno e nova
+soltura funcionaram, inclusive sem NVDA. Em `06a4869`, o foco
+inicial no compositor foi 0/4 no NSIS, contra 4/4 na fiel.
+Reteste no NSIS de `310e32b` pendente.
+
+MARCO: `5dcc2f7`, [CI 49203912248](https://github.com/FariaDev/Experimentos/actions/runs/49203912248)
+verde em macOS, Linux e Windows. Nesse checkout, os gates macOS
+`test:janela` (10/10, fake local) e `test:atualizador` (3/3,
+chave descartável de teste) também passaram.
+Ambos os gates repetiram o resultado no checkout `8047e43`.
+
+MARCO: `310e32b`, [CI 49216214846](https://github.com/FariaDev/Experimentos/actions/runs/49216214846)
+verde nos três sistemas. Na primeira tentativa, o job Windows
+falhou com `ERR_MODULE_NOT_FOUND` para `@tauri-apps/api/core.js`;
+só esse job foi repetido, sem alteração no código. Os gates
+macOS passaram em `06a4869` (janela 10/10, atualizador 3/3 com
+chave descartável); não foram repetidos no artefato de
+`310e32b`.
+
+## Itens A/B: entregáveis escritos em fatia própria (13/12 ~23:40)
+
+- Item B: `PASSAGEM-ATUALIZACAO.md` + patch
+  `passagem-atualizacao-electron-para-tauri.patch` na branch
+  `t3/passagem-atualizacao` (worktree `passagem-atualizacao`).
+  Opção recomendada: ponte pela troca de instalador que já
+  existe na 1.5.3 — patch de 5 arquivos (nomes de asset Tauri
+  em `updater-signature.cjs`, `.app` dentro do dmg em
+  `installer-switch.cjs`, asserts/fake de teste), gerado
+  sobre cópias exatas da 1.5.3 e conferido com
+  `git apply --check` limpo. Release Tauri precisa publicar
+  manifesto+assinatura Ed25519 no formato atual (chave real
+  fica com o Lucas). Modo zip segue como limite registrado
+  (opção B manual para esses usuários).
+- Item A: mesma pasta provada por leitura —
+  `dir_casca_de` (`lib.rs:106`, testes dos 3 SOs em
+  `lib.rs:2016`) espelha `defaultUserDataDirectory`
+  (`Mesa de Estudos` sob os mesmos bases por SO). Logo não
+  há cópia de migração a implementar para os dados de estudo
+  (config/estado/lojas vivem nessa pasta nos dois apps). O
+  resíduo é só `localStorage` do renderer (densidade +
+  rascunhos do sidechat): preferência/efêmero no perfil do
+  WKWebView, recomeça vazio — registrado, sem dado de estudo
+  envolvido. Passo de campo Win/Linux adicionado no
+  DEVIN.md §7 (novo item 6; SÓ O LUCAS renumerado 7–9).
+- df em 13/12 ~23:30: 24.277.396 KiB — segue abaixo do piso;
+  retomada do Estatísticas (bundle/janela/atualizador/push/
+  CI) continua sendo o próximo passo pesado, nesta branch
+  mergeando depois dela.
+
+## MARCO docs (item B) + galeria v1 da varredura (14/12 ~00:20)
+
+- Fatia de documentação `5427f1f` mesclada (`f517166`):
+  PASSAGEM-ATUALIZACAO + patch conferido. Push sem CI por
+  filtro de paths (só `summa-nativo/tauri/**` dispara);
+  workflow disparado à mão: run `49201347333` ×3 verde no
+  head `f517166`, `ALL PROOFS CHECK` 1×/job. Suíte completa
+  local na árvore mesclada (npm 701, cargo 277, bundle,
+  janela 10/10 MD5 `94ab0808…`, atualizador 3/3).
+- Varredura de paridade (fatia `t3/varredura-paridade`):
+  galeria v1 em `summa-nativo/fase-1/galeria-paridade/`
+  (14 pares × fiel/porte/diff, ≤1400 px, índice com AE e
+  veredito lido dos diffs). Mesa/editor/configurações
+  recapturados com os scripts atuais (tamanhos antigos
+  divergiam); `capturar-153-b6.mjs` corrigido para rodar a
+  fiel do ref153 como o B7 (a cópia Summa153.app não existe
+  mais) e semente B6 do porte alinhada à fiel
+  ("Estudo (B.1)").
+- Diferenças de layout achadas (viram fatias próprias):
+  mesa (linhas da lista deslocadas), editor (posição da
+  página/diálogo), tutor claro (painel lateral diverso);
+  tutor escuro é par inválido (estados diferentes) —
+  recapturar alinhado na continuação. Leitor: só a capa do
+  livro difere (caixas iguais).
+
+MARCO galeria v1 (14/12): `summa-nativo/fase-1/galeria-paridade/` no remoto (`6346624`): 14 pares fiel/porte/diff ≤1400 px + `indice.md` (AE e veredito lido dos diffs). Suíte local: npm 701/701, fidelidade 673, check 290, parity/proof/tear verdes, cargo 277/1 ignored. CI run `49203346534` ×3 verde no head, `ALL PROOFS CHECK` 1×/job. Diferenças de layout: mesa, editor, tutor claro; tutor escuro = par inválido (estados diferentes, recapturar). Só antialias: curso, estatísticas, configurações. Leitor: só a capa difere (caixas iguais).

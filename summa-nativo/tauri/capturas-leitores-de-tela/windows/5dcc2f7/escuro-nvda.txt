@@ -1,0 +1,164 @@
+NVDA 2026.3.2 | NSIS 5dcc2f7 | escuro
+Excertos de fala e gestos do NVDA em ordem; comandos internos da fala omitidos.
+
+--- 03:26:02.410 primeira soltura ---
+03:26:02.463 Speaking ['Summa — Curso sintético B9', 'document']
+03:26:02.472 Speaking ['same page', 'link', 'Portuguese (not supported)', 'Pular para o tutor']
+03:26:02.906 Speaking ['main landmark']
+03:26:02.915 Speaking ['Referências de estudo', 'region']
+03:26:02.922 Speaking ['Chat lateral', 'region']
+03:26:02.939 Speaking ['Mensagem no chat lateral', 'edit', 'multi line', 'Pergunte no lateral…', 'blank']
+03:26:03.190 Speaking ['Pergunte sem mexer na sessão principal.  ']
+03:26:03.214 Speaking ['Tauri App']
+03:26:03.896 Speaking ['Summa']
+03:26:04.075 Speaking ['same page', 'link', 'Pular para o tutor']
+03:26:04.347 Speaking ['banner landmark', 'button', 'Menu da Summa']
+03:26:04.384 Speaking ['Pergunte sem mexer na sessão principal.  ']
+03:26:04.390 Speaking ['Chat lateral', 'region', 'heading', 'level 3', 'graphic', 'cima ligado']
+03:26:04.416 Speaking ['button', 'Chat lateral novo']
+03:26:04.438 Speaking ['menu button', 'collapsed', 'subMenu', 'Mais opções do chat lateral']
+03:26:04.446 Speaking ['button', 'Trazer de volta à Mesa']
+03:26:04.465 Speaking ['button', 'Fechar o chat lateral']
+03:26:04.471 Speaking ['clickable', 'Pergunte sem mexer na sessão principal.']
+03:26:04.925 Input: kb(desktop):NVDA+t
+03:26:04.931 Speaking ['Chat lateral']
+03:26:05.170 Input: kb(desktop):tab
+03:26:05.249 Speaking ['Chat lateral', 'region', 'Chat lateral novo', 'button']
+03:26:05.380 Input: kb(desktop):tab
+03:26:05.427 Speaking ['Chat lateral novo (o atual fica guardado)']
+03:26:05.460 Speaking ['Mais opções do chat lateral', 'menu button', 'collapsed', 'subMenu']
+03:26:05.598 Input: kb(desktop):tab
+03:26:05.650 Speaking ['Mais opções']
+03:26:05.684 Speaking ['Trazer de volta à Mesa', 'button']
+03:26:05.817 Input: kb(desktop):tab
+03:26:05.857 Speaking ['Trazer de volta à Mesa']
+03:26:05.895 Speaking ['Fechar o chat lateral', 'button']
+03:26:06.037 Input: kb(desktop):tab
+03:26:06.066 Speaking ['Fechar o chat lateral']
+03:26:06.135 Speaking ['Fora da sessão principal', 'graphic']
+03:26:06.256 Input: kb(desktop):tab
+03:26:06.284 Speaking ['Fora da sessão principal']
+03:26:06.342 Speaking ['Atualizar contexto', 'button']
+03:26:06.486 Input: kb(desktop):tab
+03:26:06.536 Speaking ['Recopiar os trechos recentes da sessão principal, os PDFs abertos e a questão ativa para o contexto do chat lateral']
+03:26:06.583 Speaking ['Mensagem no chat lateral', 'edit', 'multi line', 'Pergunte no lateral…', 'blank']
+03:26:06.692 Input: kb(desktop):tab
+03:26:06.781 Speaking ['Anexar', 'menu button', 'collapsed', 'subMenu']
+03:26:06.914 Input: kb(desktop):tab
+03:26:06.989 Speaking ['Anexar (Ctrl+V)']
+03:26:07.132 Input: kb(desktop):tab
+03:26:07.193 Speaking ['Chat lateral novo', 'button']
+03:26:07.350 Input: kb(desktop):tab
+03:26:07.377 Speaking ['Chat lateral novo (o atual fica guardado)']
+03:26:07.416 Speaking ['Mais opções do chat lateral', 'menu button', 'collapsed', 'subMenu']
+03:26:07.568 Input: kb(desktop):tab
+03:26:07.605 Speaking ['Mais opções']
+03:26:07.639 Speaking ['Trazer de volta à Mesa', 'button']
+03:26:07.798 Input: kb(desktop):tab
+03:26:07.835 Speaking ['Trazer de volta à Mesa']
+03:26:07.871 Speaking ['Fechar o chat lateral', 'button']
+03:26:08.009 Input: kb(desktop):shift+tab
+03:26:08.040 Speaking ['Fechar o chat lateral']
+03:26:08.089 Speaking ['Trazer de volta à Mesa', 'button']
+03:26:08.225 Input: kb(desktop):shift+tab
+03:26:08.255 Speaking ['Trazer de volta à Mesa']
+03:26:08.299 Speaking ['Mais opções do chat lateral', 'menu button', 'collapsed', 'subMenu']
+03:26:08.445 Input: kb(desktop):shift+tab
+03:26:08.497 Speaking ['Mais opções']
+03:26:08.526 Speaking ['Chat lateral novo', 'button']
+03:26:08.662 Input: kb(desktop):shift+tab
+03:26:08.773 Speaking ['Chat lateral novo (o atual fica guardado)']
+03:26:08.891 Input: kb(desktop):shift+tab
+03:26:09.002 Speaking ['Anexar', 'menu button', 'collapsed', 'subMenu']
+03:26:09.119 Input: kb(desktop):control+home
+03:26:09.126 Speaking ['heading', 'level 3', 'Chat lateral']
+03:26:09.334 Input: kb(desktop):b
+03:26:09.341 Speaking ['Chat lateral novo', 'button', 'Chat lateral novo (o atual fica guardado)']
+03:26:09.555 Input: kb(desktop):b
+03:26:09.562 Speaking ['Mais opções do chat lateral', 'menu button', 'collapsed', 'subMenu', 'Mais opções']
+03:26:09.783 Input: kb(desktop):f
+03:26:09.809 Speaking ['Trazer de volta à Mesa', 'button']
+
+--- 03:26:10.116 retorno ---
+03:26:27.251 Speaking ['Anexar (Ctrl+V)']
+03:26:38.295 Speaking ['button']
+03:26:38.397 Speaking ['Summa — Curso sintético B9']
+03:26:38.406 Speaking ['Summa — Curso sintético B9']
+03:26:38.421 Speaking ['Summa — Curso sintético B9', 'document', '￼']
+03:26:38.539 Speaking ['main landmark']
+03:26:38.546 Speaking ['Referências de estudo', 'region']
+03:26:38.554 Speaking ['Chat lateral', 'region']
+03:26:38.574 Speaking ['Mensagem no chat lateral', 'edit', 'multi line', 'Pergunte no lateral…', 'blank']
+03:26:39.271 Input: kb(desktop):NVDA+t
+03:26:39.278 Speaking ['Summa — Curso sintético B9']
+
+--- 03:26:39.629 segunda soltura ---
+03:26:39.822 Speaking ['Mais opções do chat lateral', 'menu button', 'expanded', 'subMenu']
+03:26:39.848 Speaking ['Mais opções do chat lateral', 'menu']
+03:26:40.266 Speaking ['Tauri App']
+03:26:40.885 Speaking ['Summa — Curso sintético B9']
+03:26:41.147 Speaking ['main landmark', 'complementary landmark', 'button', 'collapsed', 'opens dialog', 'essão: abrir a lista de sessões da matéria']
+03:26:41.167 Speaking ['Pergunte sem mexer na sessão principal.  ']
+03:26:41.173 Speaking ['Pergunte sem mexer na sessão principal.  ']
+03:26:41.221 Speaking ['banner landmark', 'tab', 'os']
+03:26:41.227 Speaking ['Chat lateral', 'region', 'clickable', 'ergunte sem mexer na sessão principal.']
+03:26:41.836 Input: kb(desktop):NVDA+t
+03:26:41.843 Speaking ['Chat lateral']
+03:26:42.073 Input: kb(desktop):tab
+03:26:42.150 Speaking ['Chat lateral', 'region', 'Chat lateral novo', 'button']
+03:26:42.285 Input: kb(desktop):tab
+03:26:42.317 Speaking ['Chat lateral novo (o atual fica guardado)']
+03:26:42.376 Speaking ['Mais opções do chat lateral', 'menu button', 'collapsed', 'subMenu']
+03:26:42.504 Input: kb(desktop):tab
+03:26:42.557 Speaking ['Mais opções']
+03:26:42.590 Speaking ['Trazer de volta à Mesa', 'button']
+03:26:42.723 Input: kb(desktop):tab
+03:26:42.757 Speaking ['Trazer de volta à Mesa']
+03:26:42.796 Speaking ['Fechar o chat lateral', 'button']
+03:26:42.942 Input: kb(desktop):tab
+03:26:42.980 Speaking ['Fechar o chat lateral']
+03:26:43.023 Speaking ['Fora da sessão principal', 'graphic']
+03:26:43.161 Input: kb(desktop):tab
+03:26:43.195 Speaking ['Fora da sessão principal']
+03:26:43.252 Speaking ['Atualizar contexto', 'button']
+03:26:43.392 Input: kb(desktop):tab
+03:26:43.432 Speaking ['Recopiar os trechos recentes da sessão principal, os PDFs abertos e a questão ativa para o contexto do chat lateral']
+03:26:43.474 Speaking ['Mensagem no chat lateral', 'edit', 'multi line', 'Pergunte no lateral…', 'blank']
+03:26:43.613 Input: kb(desktop):tab
+03:26:43.682 Speaking ['Anexar', 'menu button', 'collapsed', 'subMenu']
+03:26:43.833 Input: kb(desktop):tab
+03:26:43.872 Speaking ['Anexar (Ctrl+V)']
+03:26:44.051 Input: kb(desktop):tab
+03:26:44.126 Speaking ['Chat lateral novo', 'button']
+03:26:44.270 Input: kb(desktop):tab
+03:26:44.306 Speaking ['Chat lateral novo (o atual fica guardado)']
+03:26:44.338 Speaking ['Mais opções do chat lateral', 'menu button', 'collapsed', 'subMenu']
+03:26:44.490 Input: kb(desktop):tab
+03:26:44.523 Speaking ['Mais opções']
+03:26:44.549 Speaking ['Trazer de volta à Mesa', 'button']
+03:26:44.707 Input: kb(desktop):tab
+03:26:44.734 Speaking ['Trazer de volta à Mesa']
+03:26:44.767 Speaking ['Fechar o chat lateral', 'button']
+03:26:44.942 Input: kb(desktop):shift+tab
+03:26:44.982 Speaking ['Fechar o chat lateral']
+03:26:45.021 Speaking ['Trazer de volta à Mesa', 'button']
+03:26:45.164 Input: kb(desktop):shift+tab
+03:26:45.217 Speaking ['Trazer de volta à Mesa']
+03:26:45.251 Speaking ['Mais opções do chat lateral', 'menu button', 'collapsed', 'subMenu']
+03:26:45.384 Input: kb(desktop):shift+tab
+03:26:45.420 Speaking ['Mais opções']
+03:26:45.451 Speaking ['Chat lateral novo', 'button']
+03:26:45.604 Input: kb(desktop):shift+tab
+03:26:45.661 Speaking ['Chat lateral novo (o atual fica guardado)']
+03:26:45.819 Input: kb(desktop):shift+tab
+03:26:45.887 Speaking ['Anexar', 'menu button', 'collapsed', 'subMenu']
+03:26:46.036 Input: kb(desktop):control+home
+03:26:46.043 Speaking ['heading', 'level 3', 'Chat lateral']
+03:26:46.255 Input: kb(desktop):b
+03:26:46.263 Speaking ['Chat lateral novo', 'button', 'Chat lateral novo (o atual fica guardado)']
+03:26:46.471 Input: kb(desktop):b
+03:26:46.479 Speaking ['Mais opções do chat lateral', 'menu button', 'collapsed', 'subMenu', 'Mais opções']
+03:26:46.692 Input: kb(desktop):f
+03:26:46.711 Speaking ['Trazer de volta à Mesa', 'button']
+
+--- 03:26:46.966 fim ---

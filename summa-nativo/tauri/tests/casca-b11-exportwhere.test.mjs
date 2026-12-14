@@ -66,4 +66,10 @@ test('a sonda exportpend está na allowlist Rust e no artefato da casca', () => 
   const cascaHtml = fs.readFileSync(new URL('../casca.html', import.meta.url), 'utf8');
   assert.match(cascaHtml, /sondaExportPend/, 'bloco embutido carrega a sonda de exportar');
   assert.match(cascaHtml, /guarda sintetica visivel=/, 'sonda guarda a matéria sintética antes de clicar');
+  /* Sem sombreamento: o despachante roteia exportpend à função
+     dedicada; um segundo ramo inline em sondarProvaLateral seria
+     código morto (foi o caso até 13/12). */
+  const shim = fs.readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
+  assert.equal((shim.match(/modo === 'exportpend'/g) || []).length, 1, 'exportpend tem um só despachante');
+  assert.match(shim, /if \(modo === 'exportpend'\) await sondarProvaExportPend\(\);/, 'despachante chama sondarProvaExportPend');
 });

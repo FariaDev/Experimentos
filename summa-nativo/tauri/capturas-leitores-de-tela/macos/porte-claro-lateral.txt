@@ -1,0 +1,25 @@
+w1	Chat lateral window 2 windows
+f1	nothing has keyboard focus
+d1	In Chat lateral web content Chat lateral region
+r1	heading level 3 Chat lateral OpenCode Sempre por cima ligado image 3 items | You are currently on a heading level 3.
+r2	Chat lateral novo button | You are currently on a button. To click this button, press Control-Option-Space.
+r3	Mais opções do chat lateral menu pop up button | You are currently on a button. To display a list of options, press Control-Option-Space.
+r4	Trazer de volta à Mesa button | You are currently on a button. To click this button, press Control-Option-Space.
+r5	Fechar o chat lateral button | You are currently on a button. To click this button, press Control-Option-Space.
+r6	Pergunte sem mexer na sessão principal. | You are currently on a selectable text.
+r7	Fora da sessão principal image | You are currently on an image. To begin interacting with the contents of this image, press Control-Option-Shift-Down Arrow.
+r8	Só aqui | You are currently on a selectable text.
+t1	Atualizar contexto button | You are currently on a button. To click this button, press Control-Option-Space.
+t2	Mensagem no chat lateral Pergunte no lateral… text entry area | You are currently on a text area.
+t3	Anexar menu pop up button | You are currently on a button. To display a list of options, press Control-Option-Space.
+t4	[sem mudança em last phrase; anterior = You are currently on a button. To display a list of options, press Control-Option-Space.]
+t5	Chat lateral novo button | You are currently on a button. To click this button, press Control-Option-Space.
+t6	Mais opções do chat lateral menu pop up button | You are currently on a button. To display a list of options, press Control-Option-Space.
+t7	Trazer de volta à Mesa button | You are currently on a button. To click this button, press Control-Option-Space.
+t8	Fechar o chat lateral button | You are currently on a button. To click this button, press Control-Option-Space.
+t9	Fora da sessão principal image | You are currently on an image. To begin interacting with the contents of this image, press Control-Option-Shift-Down Arrow.
+t10	Atualizar contexto button | You are currently on a button. To click this button, press Control-Option-Space.
+t11	Mensagem no chat lateral Pergunte no lateral… text entry area | You are currently on a text area.
+b1	Atualizar contexto button | You are currently on a button. To click this button, press Control-Option-Space.
+b2	Fora da sessão principal image | You are currently on an image. To begin interacting with the contents of this image, press Control-Option-Shift-Down Arrow.
+b3	Fechar o chat lateral button | You are currently on a button. To click this button, press Control-Option-Space.

@@ -352,6 +352,51 @@ test('estatísticas: resumo semeado tem série de 7 dias, totais e cursos', asyn
   /* Segunda leitura já não semeia de novo: os totais são estáveis. */
   const deNovo = await estudo.metodos.studyStatsSummary({period: '7'});
   assert.equal(deNovo.totals.seconds, resumo.totals.seconds);
+  /* Semente na forma da fiel: 4 perguntas com captura (`attempt: 1`)
+     contam no total, sem exercício nomeado a seção fica vazia. */
+  assert.equal(resumo.totals.attempts, 4);
+  assert.deepEqual(resumo.attempts, []);
+});
+
+test('estatísticas: tentativas contam só attempt 1, agrupadas pelo exercício (≥2)', async () => {
+  const mundo = criarMundo();
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
+  await estudo.metodos.studyStatsSummary({period: '7'}); // semeia a loja
+  const bruto = JSON.parse(mundo.estudo.get('study-stats.json'));
+  const dia = bruto.prompts[0].day;
+  const base = {day: dia, courseId: 'curso-b1', engine: 'opencode', model: 'fake-opencode'};
+  bruto.prompts = [
+    {...base, id: 't1', attempt: 1, exercise: 'Lista 1 · Q5'},
+    {...base, id: 't2', attempt: true, exercise: '  Lista 1 · Q5  '},
+    {...base, id: 't3', attempt: 1, exercise: 'Lista 2 · Q1'},
+    /* Forma de revisão (resposta do aluno): não é tentativa do Conferir. */
+    {...base, id: 't4', attempt: '2x', question: 'Derivada de x^2?', correct: true},
+  ];
+  mundo.estudo.set('study-stats.json', JSON.stringify(bruto));
+  const resumo = await estudo.metodos.studyStatsSummary({period: '7'});
+  assert.equal(resumo.totals.attempts, 3);
+  assert.deepEqual(resumo.attempts, [{courseId: 'curso-b1', exercise: 'Lista 1 · Q5', attempts: 2}]);
+  assert.equal(resumo.courses.find((c) => c.courseId === 'curso-b1').attempts, 3);
+});
+
+test('estatísticas: batimento liga o cronômetro do curso; pausa do usuário segura (held)', async () => {
+  const mundo = criarMundo();
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
+  await estudo.metodos.studyStatsSummary({period: '7'});
+  await estudo.metodos.studyStatsEvent({kind: 'activity'});
+  let resumo = await estudo.metodos.studyStatsSummary({period: '7'});
+  assert.equal(resumo.timer.running, true);
+  assert.equal(resumo.timer.courseId, 'curso-b1');
+  assert.equal(typeof resumo.timer.label, 'string');
+  await estudo.metodos.studyStatsControl({action: 'pause'});
+  await estudo.metodos.studyStatsEvent({kind: 'activity'});
+  resumo = await estudo.metodos.studyStatsSummary({period: '7'});
+  assert.equal(resumo.timer.running, false);
+  assert.equal(resumo.timer.held, true);
+  await estudo.metodos.studyStatsControl({action: 'resume'});
+  resumo = await estudo.metodos.studyStatsSummary({period: '7'});
+  assert.equal(resumo.timer.running, true);
+  assert.equal(resumo.timer.held, false);
 });
 
 /* ---- Busca ---- */

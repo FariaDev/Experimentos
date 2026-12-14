@@ -1,0 +1,106 @@
+NVDA 2026.3.2 | porte-claro-final
+Trechos em ordem: gestos de teclado e saída de fala do NVDA. Comandos internos da fala omitidos.
+
+--- 03:08:06.111 modal correto ---
+03:08:06.200 Input: kb(desktop):NVDA+t
+03:08:06.207 Speaking ['Summa — Curso sintético B9']
+03:08:06.445 Input: kb(desktop):tab
+03:08:06.518 Speaking ['Matérias', 'button', 'current page']
+03:08:06.666 Input: kb(desktop):tab
+03:08:06.715 Speaking ['Leitores', 'button']
+03:08:06.882 Input: kb(desktop):tab
+03:08:06.938 Speaking ['Abas', 'button']
+03:08:07.113 Input: kb(desktop):tab
+03:08:07.154 Speaking ['Recursos da mesa', 'button']
+03:08:07.320 Input: kb(desktop):tab
+03:08:07.371 Speaking ['Aparência e avisos', 'button']
+03:08:07.539 Input: kb(desktop):tab
+03:08:07.582 Speaking ['Pastas e programas', 'button']
+03:08:07.759 Input: kb(desktop):tab
+03:08:07.893 Speaking ['Matérias', 'region', ]
+03:08:07.912 Speaking ['Nome da matéria', 'edit', 'selected Curso sintético B9']
+03:08:07.986 Input: kb(desktop):tab
+03:08:08.123 Speaking ['Pasta dos PDFs da matéria', 'edit', '[caminho local omitido]']
+03:08:08.196 Input: kb(desktop):tab
+03:08:08.246 Speaking ['[caminho local omitido]']
+03:08:08.306 Speaking ['Escolher…', 'button']
+03:08:08.413 Input: kb(desktop):tab
+03:08:08.532 Speaking ['Remover', 'button']
+03:08:08.634 Input: kb(desktop):tab
+03:08:08.657 Speaking ['Remover não apaga PDFs nem sessões.']
+03:08:08.705 Speaking ['Adicionar matéria', 'button']
+03:08:08.852 Input: kb(desktop):tab
+03:08:08.911 Speaking ['Cancelar', 'button']
+03:08:09.070 Input: kb(desktop):tab
+03:08:09.115 Speaking ['Salvar', 'button']
+03:08:09.288 Input: kb(desktop):tab
+03:08:09.424 Speaking ['Summa — Curso sintético B9', 'document', '￼']
+03:08:09.510 Input: kb(desktop):tab
+03:08:09.586 Speaking ['Configurações', 'dialog', ]
+03:08:09.594 Speaking ['button', 'Salvar']
+03:08:09.663 Speaking ['Configurações', 'dialog', ]
+03:08:09.674 Speaking ['form landmark', ]
+03:08:09.683 Speaking ['Seções das configurações', 'navigation landmark', ]
+03:08:09.702 Speaking ['Buscar', 'edit', 'Buscar', 'blank']
+03:08:09.724 Input: kb(desktop):tab
+03:08:09.766 Speaking ['Matérias', 'button', 'current page']
+03:08:09.821 Speaking ['Leitores', 'button']
+03:08:09.946 Input: kb(desktop):tab
+03:08:10.010 Speaking ['Abas', 'button']
+03:08:10.164 Input: kb(desktop):tab
+03:08:10.226 Speaking ['Recursos da mesa', 'button']
+03:08:10.393 Input: kb(desktop):tab
+03:08:10.448 Speaking ['Aparência e avisos', 'button']
+03:08:10.602 Input: kb(desktop):tab
+03:08:10.650 Speaking ['Pastas e programas', 'button']
+03:08:10.818 Input: kb(desktop):tab
+03:08:10.957 Speaking ['Matérias', 'region', ]
+03:08:10.972 Speaking ['Nome da matéria', 'edit', 'selected Curso sintético B9']
+03:08:11.039 Input: kb(desktop):tab
+03:08:11.143 Speaking ['Pasta dos PDFs da matéria', 'edit', '[caminho local omitido]']
+03:08:11.254 Input: kb(desktop):tab
+03:08:11.303 Speaking ['[caminho local omitido]']
+03:08:11.356 Speaking ['Escolher…', 'button']
+03:08:11.478 Input: kb(desktop):tab
+03:08:11.615 Speaking ['Remover', 'button']
+03:08:11.695 Input: kb(desktop):tab
+03:08:11.719 Speaking ['Remover não apaga PDFs nem sessões.']
+03:08:11.769 Speaking ['Adicionar matéria', 'button']
+03:08:11.915 Input: kb(desktop):tab
+03:08:11.970 Speaking ['Cancelar', 'button']
+03:08:12.131 Input: kb(desktop):tab
+03:08:12.180 Speaking ['Salvar', 'button']
+03:08:12.352 Input: kb(desktop):tab
+03:08:12.480 Speaking ['Summa — Curso sintético B9', 'document', '￼']
+03:08:12.572 Input: kb(desktop):shift+tab
+03:08:12.718 Speaking ['Configurações', 'dialog', ]
+03:08:12.723 Speaking ['button', 'Salvar']
+03:08:12.785 Speaking ['Configurações', 'dialog', ]
+03:08:12.794 Input: kb(desktop):shift+tab
+03:08:12.798 Speaking ['form landmark', ]
+03:08:12.806 Speaking ['Seções das configurações', 'navigation landmark', ]
+03:08:12.831 Speaking ['Buscar', 'edit', 'Buscar', 'blank']
+03:08:12.922 Speaking ['Salvar', 'button']
+03:08:12.970 Speaking ['Cancelar', 'button']
+03:08:13.010 Input: kb(desktop):shift+tab
+03:08:13.078 Speaking ['Matérias', 'region', 'Adicionar matéria', 'button']
+03:08:13.228 Input: kb(desktop):shift+tab
+03:08:13.332 Speaking ['clickable', 'Remover', 'button']
+03:08:13.444 Input: kb(desktop):b
+03:08:13.451 Speaking ['Adicionar matéria', 'button']
+03:08:13.664 Input: kb(desktop):f
+03:08:13.680 Speaking ['Cancelar', 'button']
+
+--- 03:08:14.050 modal retorno ---
+03:08:14.056 Input: kb(desktop):escape
+03:08:14.136 Speaking ['Summa — Curso sintético B9', 'document', 'selected ￼']
+03:08:14.273 Input: kb(desktop):tab
+03:08:14.345 Speaking ['Minimizar', 'button']
+03:08:14.492 Input: kb(desktop):shift+tab
+03:08:14.551 Speaking ['Minimizar']
+03:08:14.609 Speaking ['main landmark', 'complementary landmark', 'Calculadora', 'grouping', 'Expandir calculadora', 'button', 'collapsed']
+03:08:14.714 Input: kb(desktop):shift+tab
+03:08:14.744 Speaking ['Expandir calculadora']
+03:08:14.819 Speaking ['section', 'Calcular', 'button']
+
+--- 03:08:14.927 fim correto ---

@@ -1,0 +1,124 @@
+diff --git a/summa-nativo/tauri/src-tauri/src/janela.rs b/summa-nativo/tauri/src-tauri/src/janela.rs
+index c490ab7..c610262 100644
+--- a/summa-nativo/tauri/src-tauri/src/janela.rs
++++ b/summa-nativo/tauri/src-tauri/src/janela.rs
+@@ -224,6 +224,10 @@ pub async fn casca_sidechat_soltar(
+     .title(titulo_inicial_da_lateral(idioma))
+     .inner_size(largura, altura)
+     .min_inner_size(240.0, 240.0);
++    #[cfg(target_os = "macos")]
++    {
++        construtor = construtor.initialization_script(include_str!("sonda-foco.js"));
++    }
+     if let (Some(pos_x), Some(pos_y)) = (colocada.x, colocada.y) {
+         construtor = construtor.position(pos_x, pos_y);
+     }
+@@ -247,9 +251,53 @@ pub async fn casca_sidechat_soltar(
+     }
+     #[cfg(target_os = "macos")]
+     let _ = janela_solta.set_focus();
++    #[cfg(target_os = "macos")]
++    {
++        let janela = janela_solta.clone();
++        let inicio = std::time::Instant::now();
++        sonda_foco_nativo(&janela, "after-window-set-focus");
++        tauri::async_runtime::spawn_blocking(move || {
++            for ms in [50, 150, 300, 500, 750, 1000, 1500, 2000, 3000, 4000, 5000, 5500] {
++                std::thread::sleep(std::time::Duration::from_millis(ms).saturating_sub(inicio.elapsed()));
++                sonda_foco_nativo(&janela, "poll");
++            }
++        });
++    }
+     Ok(true)
+ }
+ 
++#[cfg(target_os = "macos")]
++fn sonda_foco_nativo(janela: &tauri::WebviewWindow, fase: &'static str) {
++    use objc2::{class, msg_send, runtime::AnyObject};
++    let _ = janela.with_webview(move |webview| unsafe {
++        let view = &*webview.inner().cast::<AnyObject>();
++        let window = &*webview.ns_window().cast::<AnyObject>();
++        let key: bool = msg_send![window, isKeyWindow];
++        let responder: *mut AnyObject = msg_send![window, firstResponder];
++        let mut nome = "nil";
++        let mut relacao = "other";
++        if let Some(responder) = responder.as_ref() {
++            nome = responder.class().name().to_str().unwrap_or("?");
++            let is_view: bool = msg_send![responder, isKindOfClass: class!(NSView)];
++            if std::ptr::eq(responder, view) {
++                relacao = "webview";
++            } else if is_view {
++                let desc: bool = msg_send![responder, isDescendantOf: view];
++                if desc { relacao = "webview-descendant"; }
++            }
++        }
++        eprintln!("SONDA_NATIVE {} {} key={} firstResponder={} relation={}",
++            std::time::UNIX_EPOCH.elapsed().unwrap().as_millis(), fase, key, nome, relacao);
++    });
++}
++
++#[tauri::command]
++pub fn sonda_foco_dom(janela: tauri::WebviewWindow, dados: serde_json::Value) {
++    if janela.label() == ROTULO_LATERAL {
++        eprintln!("SONDA_DOM {dados}");
++    }
++}
++
+ #[tauri::command]
+ pub async fn casca_sidechat_focar_webview(janela: tauri::WebviewWindow) -> Result<bool, String> {
+     if janela.label() != ROTULO_LATERAL {
+@@ -259,8 +307,12 @@ pub async fn casca_sidechat_focar_webview(janela: tauri::WebviewWindow) -> Resul
+     let lateral = janela.clone();
+     janela
+         .run_on_main_thread(move || {
++            #[cfg(target_os = "macos")]
++            sonda_foco_nativo(&lateral, "before-webview-set-focus");
+             let focou =
+                 lateral_em_primeiro_plano(&lateral) && lateral.as_ref().set_focus().is_ok();
++            #[cfg(target_os = "macos")]
++            sonda_foco_nativo(&lateral, if focou { "after-webview-set-focus-ok" } else { "after-webview-set-focus-false" });
+             let _ = tx.try_send(focou);
+         })
+         .map_err(|e| format!("casca_sidechat_focar_webview: {e}"))?;
+diff --git a/summa-nativo/tauri/src-tauri/src/lib.rs b/summa-nativo/tauri/src-tauri/src/lib.rs
+index 43be325..91ad77e 100644
+--- a/summa-nativo/tauri/src-tauri/src/lib.rs
++++ b/summa-nativo/tauri/src-tauri/src/lib.rs
+@@ -1543,6 +1543,7 @@ pub fn run() {
+             janela::casca_sidechat_sempre_topo,
+             janela::casca_sidechat_soltar,
+             janela::casca_sidechat_focar_webview,
++            janela::sonda_foco_dom,
+             janela::casca_sidechat_fechar,
+             janela::casca_zoom,
+             janela::casca_badge,
+diff --git a/summa-nativo/tauri/src-tauri/src/sonda-foco.js b/summa-nativo/tauri/src-tauri/src/sonda-foco.js
+new file mode 100644
+index 0000000..6986eaf
+--- /dev/null
++++ b/summa-nativo/tauri/src-tauri/src/sonda-foco.js
+@@ -0,0 +1,24 @@
++(() => {
++  const started = Date.now();
++  const rows = [];
++  function sample(kind, extra = {}) {
++    const el = document.activeElement;
++    rows.push({ms: Date.now() - started, kind, id: el?.id || null,
++      tag: el?.tagName ?? null, hasFocus: document.hasFocus(), ...extra});
++  }
++  window.__sondaFoco = sample;
++  for (const kind of ['focus', 'blur']) {
++    window.addEventListener(kind, event => {
++      if (event.target === window) sample('window:' + kind);
++      if (event.target?.id === 'sidechat-prompt') sample('prompt:' + kind);
++    }, true);
++  }
++  sample('init');
++  window.addEventListener('DOMContentLoaded', () => sample('DOMContentLoaded'), {once: true});
++  const timer = setInterval(() => sample('poll'), 100);
++  setTimeout(() => {
++    clearInterval(timer);
++    sample('final');
++    window.__TAURI_INTERNALS__.invoke('sonda_foco_dom', {dados: {started, rows}});
++  }, 5200);
++})();

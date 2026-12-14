@@ -1661,6 +1661,14 @@ async function dadosMesaCorrente() {
 }
 
 /** @param {any} dados */
+function entregarBibliotecaDoCurso(dados) {
+  if (dados?.courseId !== ID_LIVRE && Array.isArray(dados?.library)) {
+    concessoesLeitor.concederBiblioteca(dados.library.map((/** @type {any} */ item) => item?.path));
+  }
+  return dados;
+}
+
+/** @param {any} dados */
 async function restaurarPendentesDaMesa(dados) {
   try {
     dados.pending = await invoke('casca_pending_ler', {dirCasca: configCasca?.dir || '', sessao: sessaoB7()});
@@ -1712,7 +1720,7 @@ async function trocarCursoLivre(idBruto) {
   if (!estaLivre) {
     const dados = await metodosConfig.metodos.switchCourse(id);
     reiniciarConcessoesLeitor();
-    return dados;
+    return entregarBibliotecaDoCurso(dados);
   }
   await livreSessoes.persistirSessao(snapshotEstadoLivre());
   const salvo = cursoAntesDoLivre;
@@ -1734,7 +1742,7 @@ async function trocarCursoLivre(idBruto) {
   await gravarEstadoImediato19();
   reiniciarConcessoesLeitor();
   registrarReal('switchCourse', id);
-  return dadosMesaCorrente();
+  return entregarBibliotecaDoCurso(await dadosMesaCorrente());
 }
 
 const metodosConfig = criarMetodosConfig({
@@ -5232,38 +5240,6 @@ async function sondarProvaLateral(modo) {
     }
     return;
   }
-  if (modo === 'exportpend') {
-    /* B.11 capturas porte (exportChat mesclado em 9f24987): exportar a
-       conversa pelo item real do ⋯. Com o diálogo nativo de salvar o
-       toast só vem depois do Salvar externo (a sonda espera até 90 s);
-       pela costura de prova ele vem na hora. A sonda só clica o botão
-       real e registra o toast que o renderer mostra. */
-    registrarReal('sondaExportPend', 'início da sonda de exportar');
-    try {
-      /* Guarda dura (incidente da fatia irmã): sem a matéria sintética
-         visível na mesa semeada, aborta antes de clicar/fotografar. */
-      const materiaVisivel = (document.body?.innerText || '').includes('Estudo (B.1)');
-      registrarReal('sondaExportPend', `guarda sintetica visivel=${materiaVisivel ? 'sim' : 'NÃO'}`);
-      if (!materiaVisivel) throw new Error('guarda de isolamento: matéria sintética Estudo (B.1) não visível — abortando sem clicar');
-      const mais = await esperarSonda(() => document.querySelector('#chat-more'), 30000)
-        ? document.querySelector('#chat-more') : null;
-      if (!mais) throw new Error('#chat-more não apareceu');
-      mais.click();
-      const acharItem = () => [...document.querySelectorAll('#chat-more-pop button')]
-        .find((b) => /export/i.test(b.textContent || ''));
-      const item = await esperarSonda(() => acharItem(), 15000) ? acharItem() : null;
-      registrarReal('sondaExportPend', `item exportar=${item ? 'visível' : 'ausente'}`);
-      if (!item) throw new Error('item Exportar não apareceu no ⋯');
-      item.click();
-      registrarReal('sondaExportPend', 'item clicado (diálogo pode abrir)');
-      await esperarSonda(() => (document.querySelector('#toast')?.textContent || '').trim().length > 0, 90000);
-      const toast = (document.querySelector('#toast')?.textContent || '').trim().slice(0, 220);
-      registrarReal('sondaExportPend', `toast=${JSON.stringify(toast)}`);
-    } catch (erroExport) {
-      registrarReal('sondaExportPend', `erro: ${erroExport instanceof Error ? erroExport.message : String(erroExport)}`);
-    }
-    return;
-  }
   if (modo === 'minipend') {
     /* B.11 capturas porte (R6 mesclado em 47e31a9): liga o mini pelo
        item real do ⋯ (`#chat-mini-menu`, o mesmo caminho da captura
@@ -5906,6 +5882,78 @@ function publicarTituloLateralSoltado() {
   }
 }
 
+/** @param {Document} doc @param {Window} janela @param {boolean} renovar @param {() => void} [pintar] */
+function focarCompositorLateralSoltado(doc, janela, renovar = false, pintar) {
+  const painel = doc.querySelector('#sidechat');
+  if (!painel) return;
+  const compositor = /** @type {HTMLTextAreaElement | null} */ (painel.querySelector('textarea#sidechat-prompt'));
+  const ativo = doc.activeElement;
+  if (!compositor || (painel.contains(ativo) && !(renovar && ativo === compositor))) return;
+  if (!doc.hasFocus()) {
+    janela.addEventListener('focus', () => focarCompositorLateralSoltado(doc, janela, renovar, pintar), {once: true});
+    return;
+  }
+  pintar?.();
+  if (renovar && doc.activeElement === compositor) compositor.blur();
+  compositor.focus({preventScroll: true});
+}
+
+/** @param {Document} doc @param {Window} janela @param {() => void} [pintar] */
+async function iniciarFocoLateralSoltada(doc, janela, pintar) {
+  const focarWebview = () => invoke('casca_sidechat_focar_webview', {}).catch(() => false);
+  const renovou = await focarWebview();
+  if (!renovou && !doc.hasFocus()) {
+    janela.addEventListener('focus', async () => {
+      const renovou = await focarWebview();
+      focarCompositorLateralSoltado(doc, janela, renovou === true, pintar);
+    }, {once: true});
+    return;
+  }
+  focarCompositorLateralSoltado(doc, janela, renovou === true, pintar);
+}
+
+/** @param {Document} doc @param {Window} janela @param {() => void} pintar */
+function focarAoMontarCompositorLateral(doc, janela, pintar) {
+  let iniciou = false;
+  let ultimoFoco = doc.activeElement;
+  let ancestrais = [];
+  const guardarFoco = () => {
+    ultimoFoco = doc.activeElement;
+    ancestrais = [];
+    for (let no = ultimoFoco; no; no = no.parentElement) ancestrais.push(no);
+  };
+  doc.addEventListener('focusin', guardarFoco);
+  guardarFoco();
+  doc.addEventListener('focusout', (evento) => {
+    if (evento.relatedTarget) ultimoFoco = evento.relatedTarget;
+  });
+  const aposMontagemOuMovimento = (/** @type {MutationRecord[]} */ mudancas) => {
+    const painel = doc.querySelector('#sidechat');
+    const compositor = painel?.querySelector('textarea#sidechat-prompt');
+    if (!compositor) return;
+    if (!iniciou) {
+      iniciou = true;
+      pintar();
+      const layout = new ResizeObserver(() => {
+        pintar();
+        if (!compositor.offsetParent) return;
+        layout.disconnect();
+        void iniciarFocoLateralSoltada(doc, janela, pintar);
+      });
+      layout.observe(compositor);
+      return;
+    }
+    if (ultimoFoco !== compositor || !doc.hasFocus() || doc.activeElement !== doc.body) return;
+    const painelMovido = mudancas.some(({removedNodes}) => Array.from(removedNodes).some((no) =>
+      no === painel || ancestrais.includes(no)));
+    if (!painelMovido) return;
+    pintar();
+    if (doc.activeElement === doc.body && compositor.offsetParent) focarCompositorLateralSoltado(doc, janela);
+  };
+  new MutationObserver(aposMontagemOuMovimento).observe(doc.body, {childList: true, subtree: true});
+  aposMontagemOuMovimento([]);
+}
+
 async function soltarLateralPorte() {
   const limites = (estadoEmMemoria.sidechatDetachedBounds && typeof estadoEmMemoria.sidechatDetachedBounds === 'object')
     ? estadoEmMemoria.sidechatDetachedBounds : {};
@@ -6004,6 +6052,7 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
     const estilo = document.createElement('style');
     estilo.textContent = 'html,body{height:100%}body{margin:0}#sidechat{height:100%}';
     document.head.appendChild(estilo);
+    focarAoMontarCompositorLateral(document, window, pintarSozinho);
     /* Abre o painel como a fiel o entrega solto: montado e focável. */
     await esperarSonda(() => document.querySelector('#sidechat-toggle'), 20000);
     await esperarSonda(() => sessaoAtualVar.path !== DESCRITOR_TUTOR, 20000);
@@ -6061,6 +6110,19 @@ if (typeof setInterval !== 'undefined') {
     void invoke('casca_sidechat_sempre_topo', {ligado: chave === 'true'}).catch(() => {});
   }, 1000);
   varreduraTopo.unref?.();
+}
+
+/* Batimento do cronômetro de estudo (host fiel: `createStudyHeartbeat`
+   a cada 15 s com a janela à vista → `services.beat` →
+   `followCourse`/`recordActivity`). Sem ele a sessão nunca ligava
+   sozinha e as Estatísticas ficavam em "Pausado" para sempre. */
+if (typeof setInterval !== 'undefined') {
+  const batimentoEstudo = setInterval(() => {
+    if (typeof document === 'undefined' || document.visibilityState !== 'visible' || document.hidden) return;
+    void obterEstudoB7().metodos.studyStatsEvent({kind: 'activity', visible: true}).catch(() => {});
+  }, 15000);
+  batimentoEstudo.unref?.();
+  registrarReal('studyHeartbeat', 'batimento de estudo a cada 15 s com a janela visível');
 }
 
 /* Caminhos do pdf.js na casca (B.2), em apoio-shim.mjs. */

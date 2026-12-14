@@ -48,7 +48,8 @@ jobs:
           - os: windows-latest
             label: windows
             bundles: nsis msi
-          - os: ubuntu-24.04
+          # Build on the oldest Ubuntu release supported by the installer smoke.
+          - os: ubuntu-22.04
             label: linux
             bundles: deb appimage rpm
     env:
@@ -88,9 +89,10 @@ jobs:
         uses: actions/cache@v4
         with:
           path: summa-nativo/tauri/src-tauri/target
-          key: ${{ runner.os }}-tauri-${{ hashFiles('summa-nativo/tauri/src-tauri/Cargo.lock') }}
+          # Não reutilizar objetos Linux compilados contra outra glibc.
+          key: ${{ runner.os == 'Linux' && matrix.os || runner.os }}-tauri-${{ hashFiles('summa-nativo/tauri/src-tauri/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-tauri-
+            ${{ runner.os == 'Linux' && matrix.os || runner.os }}-tauri-
 
       - name: npm ci
         working-directory: summa-nativo/tauri

@@ -118,7 +118,7 @@ resto 58).
   monitor (interno/externo, sonda `CGDisplayIsBuiltin`) e overlay
   de barra fora do Mac implementados na B.11 fatia 4
   (`tauri/RESULTADO-B11-FATIA4.md`, DECISÃOs B.11 nº 17 e nº 19) —
-  falta a prova com 2 monitores e o GUI Win/Linux (dono:
+  falta a prova com monitores físicos e o GUI multimonitor Win/macOS (dono:
   verificação final (Lucas/máquina); o build do CI prova a
   compilação, não o GUI). Ponto novo do Duet (20:25 UTC): o tamanho
   inicial da janela difere — porte abre no tamanho estático da
@@ -137,8 +137,12 @@ resto 58).
   restaura visíveis como estão, senão clamp com offset 20,20 na
   arquitetura de `placeWindow`, e persiste os bounds atuais a cada
   gravação do estado (o `deskPayload` fiel); pares recapturados com
-  1100×700 lógicos dos dois lados (fonte `estado`). Restam a prova
-  com 2 monitores e o GUI Win/Linux, por isso o item segue `[~]`.
+  1100×700 lógicos dos dois lados (fonte `estado`). Após corrigir
+  a gravação dos bounds ao fechar, a
+  [prova com duas saídas virtuais no Linux/X11](../tauri/RESULTADO-SEGUNDO-MONITOR.md)
+  confirmou a restauração exata e o retorno visível à primária ao
+  desligar a segunda saída. É uma correção deliberada de falha
+  também presente na 1.5.3; o item geral continua `[~]`.
   **Modo mini (B.11 R6, 2026-12-12):** `casca_mini_modo` porta o host
   fiel (360×480 no canto, mínimo 300×360, pino persistido, restauração
   fotografada — `tauri/RESULTADO-B11-R6.md`). Par fiel×porte capturado
@@ -146,7 +150,7 @@ resto 58).
   `tauri/RESULTADO-B11-CAPTURAS-PORTE.md` §3): mini ligada 720×960
   pixel-idêntica ao fiel e desligada restaurada à tela cheia —
   DECISÃO nº 2 da fatia = SIM idêntico. O item segue `[~]` só pelos
-  restos acima (2 monitores, GUI Win/Linux), sem caixa nova.
+  limites da restauração acima, sem caixa nova.
 
 ## Leitor de PDF (B.2 em diante)
 
@@ -674,15 +678,14 @@ resto 58).
 - [x] Plano de estudo, revisões agendadas (B.7; par do Plano
   recapturado na F3 em 2200×1400 nos dois temas, fundo Caderno
   igual dos dois lados).
-- [~] Estatísticas de estudo (dono: orquestradora, fatia futura):
-  tela fotografada dos dois lados nos dois temas na F3 (pares
-  `tauri/capturas/*-b7-estatisticas-*`), mas o resumo do porte
-  diverge do da fiel na mesma semente: estado do bloco (porte
-  “Pausado · nada está sendo contado” × fiel “Contando agora”,
-  barra dom 30×31), rótulo da matéria (`curso-b1` × nome),
-  Tentativas (4×0) e seção final (“Exercícios com mais
-  tentativas” × “Uso do tutor no período”). Falta:
-  `studyStatsSummary` do porte calcular como o host fiel.
+- [x] Estatísticas de estudo: resumo portado do host fiel
+  (tentativas `summarizeAttempts`, `control`/`followCourse` do
+  cronômetro, `timerOf`) + batimento de estudo a cada 15 s no
+  shim; par recapturado nos dois temas em 13/12
+  `RESULTADO-B11-F3-ESTATISTICAS.md` — idêntico exceto o
+  acúmulo ao vivo do cronômetro durante as capturas
+  sequenciais (Δ de 1 min nos totais/dom, documentado no
+  RESULTADO).
 - **Nota editor P0 (revisão da área do editor/tinta, sem caixa
   própria):** PDF aberto por diálogo/drop no porte só era
   autorizável depois do save do painel entrar em `state.pdfs`
@@ -848,15 +851,18 @@ resto 58).
   chamadores existentes tratam o erro (toast na troca, silêncio no refresh).
 - [~] `notify`: entrega real pelo UNUserNotificationCenter só fora
   de foco (B.9) e clique-para-focar compilado (B.10, DECISÃO D5);
-  banner macOS fotografado nos dois temas na B.11 fatia 4 por
-  sondagem curta (`tauri/capturas/casca-b11f4-banner-{claro,escuro}.png`),
-  mas da cópia com identidade nova (`...-tauri-banner`
-  concedida) — o identificador do bundle real segue negado neste
-  Mac (`tccutil reset` código 70; DECISÃO B.11 nº 18). Entrega
-  fora do macOS pelo plugin de notificação + clique-para-focar
-  implementada e testada por código; o build Win/Linux é a prova
-  pendente (CI no push). Dono = **verificação final
-  (Lucas/máquina)**.
+  no macOS, prova de campo fechada no bundle instalado do CI
+  (`dev.fariaexperiments.summa-nativo-tauri`, run `49195346450`,
+  macOS 26.6.2 arm64) com permissão concedida em Ajustes →
+  Notificações, banner + clique-para-focar em claro e escuro e
+  supressão com a janela em foco sem `SUMMA_NATIVO_NOTIFICAR_FORCAR`
+  ([prova macOS](../tauri/RESULTADO-NOTIFY-MACOS-BUNDLE.md),
+  `tauri/capturas-notify-macos/`; DECISÃO B.11 nº 18 fechada).
+  Entrega pelo plugin e clique-para-focar provados em Linux/X11 com
+  dunst na fiel e no porte, e em desktop Windows no porte
+  (`--no-bundle`), claro e escuro
+  ([prova Win/Linux](../tauri/RESULTADO-B11-NOTIFY-WIN-LINUX.md)).
+  Falta só a prova com o instalador Windows (NSIS/MSI) (dono: Lucas).
 - [x] Tela de configurações inteira (aparência, leitura, layout,
   acessibilidade, atalhos, provedores) funcional sobre dados reais
   isolados (B.6; `tauri/capturas/config-par-*`).
@@ -886,8 +892,30 @@ resto 58).
   AX da principal e da lateral solta com os mesmos nomes;
   corrigidos título/zoom por janela chamadora (Rust) e título da
   lateral + rótulos da barra própria no idioma da UI (shim).
-  Leitor de tela real (VoiceOver) e barra própria Win/Linux seguem
-  para a verificação final (Lucas/máquina); o item continua [~].
+  Prova de campo (§7, passo 4): com Orca 42 no Linux, o porte
+  instalado anunciou a barra própria e percorreu o modal e a lateral
+  solta nos dois temas; campos editáveis foram anunciados como
+  `embedded`, não `entry` como na fiel. Na janela principal,
+  4/4 lançamentos limpos abortaram no WebKitGTK 2.50.4 ao chegar a
+  Configurações; a fiel 1.5.3 seguiu. A conversão de offsets AT-SPI
+  abortou dentro do WebKit, e o DOM real reproduziu a queda sem Tauri.
+  O contorno versionado na casca Linux é só uma proposta, não
+  implementada. No macOS, VoiceOver não anunciou o estado recolhido
+  dos pop-ups e houve paradas extras no ciclo de Tab, com
+  diferenças registradas na API AX. Em `06a4869`, o compositor
+  da lateral solta recebeu foco inicial em 0/4 tentativas.
+  A casca passou a esperar o layout do textarea após reinserir
+  o painel antes de focar; VoiceOver confirmou 4/4 no bundle
+  otimizado local. Reteste no bundle de CI de `310e32b` pendente.
+  No NSIS Windows, NVDA percorreu principal, modal e barra própria;
+  a lateral solta ficou em branco no primeiro NSIS e funcionou no
+  reteste de `5dcc2f7` após tornar a criação assíncrona. A casca
+  agora cria a lateral com título localizado; NVDA anunciou “Chat
+  lateral” sem “Tauri App” nas quatro solturas de `8047e43`.
+  Em `06a4869`, NVDA confirmou o foco inicial no compositor em
+  0/4 no porte e 4/4 na fiel. Reteste no NSIS de `310e32b`
+  pendente. O item continua [~].
+  [Resultados e evidências](../tauri/RESULTADO-LEITORES-DE-TELA.md).
 
 ## Atualizador e instaladores (parte final)
 
@@ -911,10 +939,13 @@ resto 58).
   `{rows:[]}` logado (followup R12, DECISÃO D29) — dono: esta fatia do
   atualizador (derivar as rows do `components.cjs` fiel); visível sim
   (ausência das linhas no Sobre).
-- [~] Instaladores Windows/Linux verificados além do CI: verificável
-  daqui é instalar e abrir o `.deb`/AppImage numa VM local gratuita
-  se houver disco, mais o build no CI; sem máquina Win/Linux local,
-  o resto fica com o dono: **Lucas** (revisão do Duet 08:25 UTC).
+- [x] Instaladores Windows/Linux além do CI (item 16 / §7.1):
+  `.deb`/AppImage provados no Ubuntu 22.04.5 e RPM instalado,
+  executado e removido em contêiner Fedora 43 (menu Fedora não
+  testado). NSIS/MSI provados no Windows Server 2022 21H2
+  (build 20348.5622; Windows 11 indisponível) no mesmo run
+  49181388686. Runs, hashes e evidência no ESTADO; aviso do
+  OpenCode em português com UI em inglês segue como follow-up.
 - Nota 2026-12-12 (atualizador-componentes, D29 — `RESULTADO-B11-UPDATER-COMPONENTES.md`;
   caixa segue `[~]`, nenhum flip): o stub provisório do `desk.components`
   saiu com dono e prova — produtor 1:1 do `components.cjs` fiel portado
@@ -1176,19 +1207,21 @@ B.6 — config/i18n (diferenças nomeadas no `RESULTADO-B6.md`):
 2. `notify`/`openLog` stub → **aberto**: `openLog` fechado pela B.9
    (legível provado em disco + testes de `desklog.rs`); `notify`
    real no Rust, clique-para-focar compilado na B.10 (DECISÃO D5);
-   na B.11 fatia 4 o **banner macOS foi fotografado nos dois temas**
-   (sondagem curta; cópia com identidade nova concedida — o bundle
-   real segue negado neste Mac, DECISÃO B.11 nº 18) e a entrega
-   fora do macOS + clique-para-focar entraram pelo plugin de
-   notificação (DECISÃO B.10-D4): prova pendente = build Win/Linux
-   do CI no push e a concessão ao bundle real (verificação final).
+   prova de campo macOS fechada no bundle instalado do CI
+   (`dev.fariaexperiments.summa-nativo-tauri`, run `49195346450`,
+   DECISÃO B.11 nº 18 fechada: banner + clique-para-focar nos dois
+   temas e supressão em foco); fora do macOS, entrega pelo plugin e
+   clique-para-focar provados em Linux/X11 (fiel e porte) e Windows
+   (`--no-bundle`). Falta só a prova com o instalador Windows
+   (NSIS/MSI) (Lucas).
 3. Geometria de janela e barra própria da 1.5.3 → **parcial na
    B.9**: geometria/restauração fiéis no macOS provadas (semeado =
    aberto); na B.11 fatia 4 entraram a decisão fina de monitor
    (sonda `CGDisplayIsBuiltin`, DECISÃO B.11 nº 17) e o overlay de
    barra fora do Mac (sem decorações + legenda do shim, DECISÃO
-   B.11 nº 19) — falta a prova com 2 monitores e o GUI/build
-   Win/Linux do CI (o título já fechou na B.6).
+   B.11 nº 19). Restauração comprovada com duas saídas virtuais
+   no Linux/X11 (B9#2); faltam outros ambientes de multimonitor
+   (o título já fechou na B.6).
 4. Gravar chave pela tela de provedores → parte **chat/produção**
    (login do serve real do adapter; cofre em si fechou na B.6).
 5. Arrasto de PDF sem caminho de `File` → mesmo item da B.2 nº 3,
@@ -1566,13 +1599,15 @@ são trabalho da B.11:
   orquestradora — fatia futura corrige a sonda `prova` e
   recaptura só o porte; detalhe em
   `tauri/RESULTADO-B11-F2-PROVA-TAMANHO.md`.
-- B9#2 multimonitor interno/externo fino — **[~]** (fatia 4):
-  decisão fiel implementada com a sonda `CGDisplayIsBuiltin` no
-  macOS (`interno=None` + fallback fiel fora dele), matriz em
-  teste Rust e sonda lida ao vivo num monitor
-  (`fichas=[(Some(true), true, 48, 29)]`); sem segundo monitor
-  neste Mac — dono: **verificação final (Lucas/máquina)**
-  (DECISÃO B.11 nº 17).
+- B9#2 multimonitor interno/externo fino — **[x] no Linux/X11 virtual**:
+  a [prova nos dois temas](../tauri/RESULTADO-SEGUNDO-MONITOR.md)
+  confirmou a restauração exata na segunda saída e o retorno
+  visível à primária quando a segunda foi desligada. A 1.5.3 falha
+  no mesmo cenário; a divergência é uma correção deliberada.
+  Monitores físicos, outros DPIs, Wayland e multimonitor no
+  Windows/macOS continuam sem prova (dono: **Lucas**).
+  `CGDisplayIsBuiltin` (DECISÃO B.11 nº 17) segue provado
+  apenas em um monitor macOS e pela matriz Rust.
 - B9#3 overlay de barra Win/Linux — **[x]**: sem decorações +
   legenda do shim (DECISÃO B.11 nº 19). Prova em Windows Server 2022
   e Linux KWin/X11: pares 1100×700 nos dois temas, menu, arrasto,
@@ -1580,15 +1615,19 @@ são trabalho da B.11:
   e do popup não é idêntica à da 1.5.3; Wayland não foi provado
   (dono: **Lucas** — Wayland, outros DPIs e 2 monitores).
   [Prova e limites](../tauri/RESULTADO-barra-janela.md).
-  Restauração com dois monitores segue no B9#2, com Lucas.
+  Restauração com dois monitores é tratada no B9#2 acima.
 - B9#5 `notify` fora do macOS e clique-para-focar com banner
-  fotografado — **[~]** (fatia 4): banner macOS fotografado nos
-  dois temas por sondagem curta
-  (`tauri/capturas/casca-b11f4-banner-{claro,escuro}.png`), da
-  cópia com identidade nova concedida; entrega Win/Linux pelo
-  plugin + clique-para-focar por código/teste, build do CI
-  pendente; o bundle real segue com permissão negada neste Mac
-  (DECISÃO B.11 nº 18). Dono: **verificação final (Lucas/máquina)**
+  fotografado — **[~]** (macOS bundle real + Linux/X11 + Windows
+  `--no-bundle` provados): no macOS, prova de campo fechada no
+  bundle instalado do CI (`dev.fariaexperiments.summa-nativo-tauri`,
+  run `49195346450`) com permissão em Ajustes → Notificações,
+  banner + clique-para-focar em claro/escuro e supressão em foco
+  ([prova macOS](../tauri/RESULTADO-NOTIFY-MACOS-BUNDLE.md);
+  DECISÃO B.11 nº 18 fechada). Entrega e clique no banner provados
+  em Linux/X11 com dunst e em desktop Windows com o binário sem
+  instalador
+  ([prova Win/Linux](../tauri/RESULTADO-B11-NOTIFY-WIN-LINUX.md)).
+  Falta só o teste com o instalador Windows (NSIS/MSI) (dono: Lucas)
   — não fecha só com teste ou CI.
 - B9#8 fullscreen fotografado — **[x]** (fatia 4): entrou pelo
   item de menu nativo "Tela cheia" clicado por coordenada (o
