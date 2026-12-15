@@ -19,7 +19,7 @@ import {criarPassividade} from './passividade-shim.mjs';
 import {ID_LIVRE} from './livre-shim.mjs';
 import {criarSessoesLivres} from './livre-metodos.mjs';
 import {criarMateriaisLivres} from './livre-materiais.mjs';
-import {normalizarLayoutAoGravar, normalizarLayoutCarregado} from './estado-shim.mjs';
+import {normalizarDensidadeSalva, normalizarLayoutAoGravar, normalizarLayoutCarregado} from './estado-shim.mjs';
 import {criarConjuntoXopp} from './xopp-shim.mjs';
 import {criarConcessoesLeitor} from './pdf-grants-shim.mjs';
 import {criarMetodosGgbQuadro} from './ggb-quadro.mjs';
@@ -96,6 +96,25 @@ const localeSistema = langParametro === 'en' || langParametro === 'pt-BR'
 let idioma = idiomaDoLocaleSistema(localeSistema);
 const temaParam = parametros.get('tema');
 const temaEstado = temaParam === 'escuro' ? 'dark' : temaParam === 'claro' ? 'light' : 'auto';
+
+/* Densidade no boot (config-g4-layout): sem preferência válida salva, o
+   porte nasce em "Padrão" como a fiel — o `density.mjs` do renderer lê
+   este `localStorage` e canoniza "compacta" só quando ela está salva.
+   O store da WKWebView é persistente por bundle id e escapa do HOME
+   temporário da captura isolada, então o default precisa estar
+   explícito aqui, antes do módulo do renderer ler a chave. A escolha
+   salva válida ("padrao"/"compacta") manda e fica intacta; ausente ou
+   inválida, grava o default. Sem `localStorage` (harness Node), nada
+   muda: o renderer cai no mesmo default fiel. */
+const CHAVE_DENSIDADE_BOOT = 'mesa.density';
+if (typeof localStorage !== 'undefined') {
+  try {
+    const densidadeSalvaBoot = localStorage.getItem(CHAVE_DENSIDADE_BOOT);
+    if (densidadeSalvaBoot !== 'padrao' && densidadeSalvaBoot !== 'compacta') {
+      localStorage.setItem(CHAVE_DENSIDADE_BOOT, normalizarDensidadeSalva(densidadeSalvaBoot));
+    }
+  } catch { /* `localStorage` indisponível: o renderer usa o default fiel. */ }
+}
 
 /** @type {string[]} */
 const chamadas = [];
@@ -1545,6 +1564,42 @@ function aplicarEstiloEstatisticasLineHeight() {
   estilo.textContent = '.study-stats-head h2{line-height:20px}.study-stats-support{line-height:16px}.study-stats-timer p{line-height:16px}.study-stats-courses th:first-child{line-height:16px}.study-stats-usage summary{line-height:16px}.study-stats-usage p{line-height:16px}.study-stats-dialog .study-stats-dot{border-radius:2px}';
   document.head.appendChild(estilo);
   registrarReal('estatisticasLineHeight', 'override das Estatísticas aplicado (line-height 20px/16px, raio do marcador 2px)');
+}
+
+/** Diálogo de Configurações, seções Abas/Mesa/Avisos/Pastas/Leitores
+ *  (varredura G4 + recaptura isolada, 14–15/12): sem `line-height`
+ *  declarado, o normal do WebKit mede 1px menos por linha que o
+ *  Chromium da fiel — h3 das seções (18px: 24×23), títulos de linha
+ *  (14px: 19×18), rótulos de grupo, `.fine` e textos de 12px dos
+ *  Leitores (16×15) e o conteúdo do chip de prévia (11px: 15×14) —
+ *  somando dy de −11 em Leitores e a deriva residual das demais
+ *  seções. O `legend` dos Leitores, além disso, ocupa a largura
+ *  toda do fieldset no WebKit (720px) contra o rect ao texto da
+ *  fiel. Fixados os valores medidos na fiel, escopados por seção do
+ *  diálogo (Matérias segue com a regra própria); a deriva de ~8px
+ *  por linha dessa varredura era a densidade herdada pelo porte
+ *  (ver o seed de `mesa.density` no boot), não esta regra. Segunda
+ *  rodada medida na recaptura desta fatia: o rótulo do acento (14px
+ *  com classe de grupo na Aparência) e as linhas de provedores de
+ *  Pastas (nome 13px: 17×15 medido; sub/status/marca 11px: 15×14;
+ *  resumo do "Outro serviço" 12px: 16×15 na linha) seguem o mesmo
+ *  delta, e o `.fine` que virou `.set-desc` (lh 1.4 da fiel: 17×16)
+ *  fica fora da regra de 16px (`:not(.set-desc)`). Com a seção
+ *  rolando, o corpo reserva 11px de barra no Chromium e 13px no
+ *  WebKit (medido: seção em x=374×373 no corpo de 902px) — 1px de
+ *  deriva, dentro da tolerância de 1px do comparador; quando a
+ *  janela da fiel abre 1px mais larga (1191×1190), os controles
+ *  ancorados à direita somam os dois e fecham em dx=2 (lacuna do
+ *  RESULTADO desta fatia; `::-webkit-scrollbar{width}` foi testado
+ *  e não teve efeito na WKWebView). */
+function aplicarEstiloConfigLineHeight() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-config-line-height')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-config-line-height';
+  estilo.textContent = '#settings-sec-abas .set-head h3,#settings-sec-mesa .set-head h3,#settings-sec-avisos .set-head h3,#settings-sec-pastas .set-head h3,#settings-sec-leitores .set-head h3{line-height:24px}#settings-sec-abas .set-text>span:first-child,#settings-sec-mesa .set-text>span:first-child,#settings-sec-avisos .set-text>span:first-child,#settings-sec-pastas .set-text>span:first-child{line-height:18.5px}#settings-sec-pastas .cfg-conferir-label{line-height:18.5px}#settings-sec-pastas .set-text{line-height:18.5px}#settings-sec-abas .set-group-label,#settings-sec-mesa .set-group-label,#settings-sec-avisos .set-group-label,#settings-sec-pastas .set-group-label{line-height:16px}#settings-sec-avisos #accent-mode>.set-group-label{line-height:18.5px}#settings-sec-mesa .fine:not(.set-desc),#settings-sec-pastas .fine:not(.set-desc){line-height:16px}#settings-sec-pastas .op-others summary{line-height:16px}#settings-sec-pastas .op-name{line-height:17px}#settings-sec-pastas .op-sub,#settings-sec-pastas .op-status,#settings-sec-pastas .provider-mono{line-height:14.6px}#cfg-layout .set-sec>legend{line-height:16px;width:fit-content}#cfg-layout .cfg-layout-panel>label,#cfg-layout .cfg-layout-prefer-title{line-height:16px}#cfg-layout .fine{line-height:16px}#cfg-layout .cfg-layout-preview-toggle{line-height:14.6px}#settings-dialog .settings-hint{line-height:16px}';
+  document.head.appendChild(estilo);
+  registrarReal('configLineHeight', 'override de line-height das Configurações aplicado (24px/18.5px/16px, legend fit-content)');
 }
 
 /* ---- Config/i18n, atalhos e provedores (B.6): fábricas em
@@ -3707,6 +3762,7 @@ const deskReal = {
       aplicarEstiloProximosLineHeight();
       aplicarEstiloLeitorLineHeight();
       aplicarEstiloEstatisticasLineHeight();
+      aplicarEstiloConfigLineHeight();
       const dados = await enriquecerB7(await metodosConfig.construirDadosIniciais());
       if (dados.courseId !== ID_LIVRE && estadoEmMemoria.courseId !== ID_LIVRE) {
         const biblioteca = await bibliotecaDoCurso(cursoAtualB7(), dados);
