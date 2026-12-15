@@ -186,3 +186,10 @@
   (`scripts/medir-pdf-material-bbox.py`), que reproduz a medição da
   fiel via poppler número a número (conferido localmente), e o
   workflow instala `pdfminer.six` no Windows.
+- 2026-12-15 — CI `49430656668`: Linux e macOS verdes por completo.
+  Windows passou do `cargo test` e mediu igual à fiel número a
+  número (15/32/49; passos 23,24/40,48/57,72/176,17; pitch
+  17,24/17,05/17,08; "Óptica" 30,77 pt) — falhou só depois, no
+  `pdftoppm` dos PNGs extras (ausente no Windows). PNG vira
+  opcional no runner (falha nomeada, medição já escrita) e o
+  workflow temporário de experimento é removido neste commit.

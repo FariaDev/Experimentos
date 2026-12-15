@@ -127,7 +127,13 @@ async function main() {
     writeFileSync(path.join(opcoes.saida, 'medicao-porte.json'), `${JSON.stringify(medicao, null, 2)}\n`);
     console.log(JSON.stringify(medicao, null, 2));
     if (opcoes.png) {
-      execFileSync('pdftoppm', ['-png', '-r', '72', destino, path.join(opcoes.saida, 'folha')], {stdio: 'inherit'});
+      try {
+        execFileSync('pdftoppm', ['-png', '-r', '72', destino, path.join(opcoes.saida, 'folha')], {stdio: 'inherit'});
+      } catch (erro) {
+        /* PNG é evidência extra: no Windows o pacote de poppler não traz
+           pdftoppm; a medição JSON acima já foi escrita e conferida. */
+        console.error(`[pdf-escala] AVISO sem PNGs: pdftoppm indisponível (${erro instanceof Error ? erro.message : String(erro)})`);
+      }
     }
     codigoSaida = 0;
     if (opcoes.ref) {
