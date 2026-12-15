@@ -1,0 +1,95 @@
+# Ajudante do prova-instalador-windows.mjs: um comando por linha (TAB),
+# responde "ok<TAB>resultado" ou "erro<TAB>mensagem <HRESULT>".
+# Comandos: aumid <atalho.lnk> | toast <aumid> <titulo> <corpo> | sessao
+[Console]::InputEncoding = [Text.Encoding]::UTF8
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+
+[ComImport, Guid("00021401-0000-0000-C000-000000000046")]
+public class AtalhoShellLink { }
+
+[ComImport, Guid("0000010b-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IAtalhoPersistFile {
+  void GetClassID(out Guid pClassID);
+  [PreserveSig] int IsDirty();
+  void Load([MarshalAs(UnmanagedType.LPWStr)] string pszFileName, uint dwMode);
+  void Save([MarshalAs(UnmanagedType.LPWStr)] string pszFileName, [MarshalAs(UnmanagedType.Bool)] bool fRemember);
+  void SaveCompleted([MarshalAs(UnmanagedType.LPWStr)] string pszFileName);
+  void GetCurFile([MarshalAs(UnmanagedType.LPWStr)] out string ppszFileName);
+}
+
+[StructLayout(LayoutKind.Sequential, Pack = 4)]
+public struct PropriedadeChave { public Guid fmtid; public uint pid; }
+
+[StructLayout(LayoutKind.Sequential)]
+public struct PropValor {
+  public ushort vt;
+  public ushort wReserved1;
+  public ushort wReserved2;
+  public ushort wReserved3;
+  public IntPtr p;
+}
+
+[ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IAtalhoPropertyStore {
+  void GetCount(out uint cProps);
+  void GetAt(uint iProp, out PropriedadeChave pkey);
+  void GetValue(ref PropriedadeChave key, out PropValor pv);
+  void SetValue(ref PropriedadeChave key, ref PropValor pv);
+  void Commit();
+}
+
+public static class LeitorAumid {
+  [DllImport("ole32.dll")] static extern int PropVariantClear(ref PropValor pv);
+
+  // System.AppUserModel.ID (fmtid 9F4C2855-..., pid 5) do atalho; "" se o
+  // instalador não gravou a propriedade (vt != VT_LPWSTR).
+  public static string Ler(string caminho) {
+    var link = (IAtalhoPersistFile)new AtalhoShellLink();
+    link.Load(caminho, 0);
+    var store = (IAtalhoPropertyStore)link;
+    var key = new PropriedadeChave();
+    key.fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");
+    key.pid = 5;
+    PropValor valor;
+    store.GetValue(ref key, out valor);
+    try {
+      return valor.vt == 31 ? Marshal.PtrToStringUni(valor.p) : "";
+    } finally {
+      PropVariantClear(ref valor);
+    }
+  }
+}
+'@
+function Comando-Toast([string]$aumid, [string]$titulo, [string]$corpo) {
+  $null = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+  $null = [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom, ContentType = WindowsRuntime]
+  $xmlTxt = "<toast><visual><binding template=""ToastText02""><text id=""1"">$titulo</text><text id=""2"">$corpo</text></binding></visual></toast>"
+  $xml = [Windows.Data.Xml.Dom.XmlDocument]::new()
+  $xml.LoadXml($xmlTxt)
+  $toast = [Windows.UI.Notifications.ToastNotification]::new($xml)
+  $notificador = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($aumid)
+  $notificador.Show($toast)
+  return "aceito"
+}
+while ($null -ne ($linha = [Console]::In.ReadLine())) {
+  $c = $linha -split "`t"
+  try {
+    $r = switch ($c[0]) {
+      'aumid' { [LeitorAumid]::Ler($c[1]) }
+      'toast' { Comando-Toast $c[1] $c[2] $c[3] }
+      'sessao' {
+        $sessaoId = (Get-Process -Id $PID).SessionId
+        $explorer = if (Get-Process -Name explorer -ErrorAction SilentlyContinue) { 'presente' } else { 'ausente' }
+        "sessaoId=$sessaoId explorer=$explorer usuario=$env:USERNAME"
+      }
+      default { throw "comando desconhecido: $($c[0])" }
+    }
+    [Console]::Out.WriteLine("ok`t$r")
+  } catch {
+    [Console]::Out.WriteLine("erro`t$($_.Exception.Message) 0x$('{0:X8}' -f $_.Exception.HResult)")
+  }
+  [Console]::Out.Flush()
+}

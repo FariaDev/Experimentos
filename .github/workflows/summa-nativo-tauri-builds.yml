@@ -241,6 +241,27 @@ jobs:
           [ -n "$WINDOWS_CERTIFICATE_THUMBPRINT" ] || unset WINDOWS_CERTIFICATE_THUMBPRINT
           npx tauri build --bundles ${{ matrix.bundles }}
 
+      # Fatia notificacoes-instalador-win: instala NSIS e MSI recém-gerados
+      # no runner descartável, confere o AppUserModelID do atalho do menu
+      # Iniciar contra o da fiel 1.5.3 (WINDOWS_APP_ID) e prova uma
+      # notificação de teste pelo app instalado (sonda NOTIFICAR_PROVA) e
+      # pelo WinRT direto (scripts/prova-instalador-windows.*). O log vira
+      # artefato; graças ao resumo do passo, o bloqueio fica visível sem
+      # depender de procurar no log completo.
+      - name: Prova instalador Windows (atalho/AUMID + notificação)
+        if: runner.os == 'Windows'
+        working-directory: summa-nativo/tauri
+        shell: bash
+        run: node scripts/prova-instalador-windows.mjs
+
+      - name: Artefato prova instalador Windows (log)
+        if: ${{ always() && runner.os == 'Windows' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: prova-instalador-windows
+          path: summa-nativo/tauri/prova-instalador-windows.log
+          if-no-files-found: warn
+
       - name: Build Linux (deb + AppImage + rpm)
         if: runner.os == 'Linux'
         working-directory: summa-nativo/tauri
