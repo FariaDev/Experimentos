@@ -19,7 +19,11 @@ const REGRA_MATERIAS = '#settings-sec-materias .set-head h3{line-height:24px}#se
 test('override de line-height das Matérias existe no shim com escopo exato', () => {
   assert.ok(shim.includes("document.getElementById('shim-materias-line-height')"), 'guarda de idempotência presente');
   assert.ok(shim.includes(REGRA_MATERIAS), 'regra escopada à seção Matérias com line-height 24px/16px presente no shim');
-  assert.equal(shim.split('line-height:24px').length - 1, 1, 'line-height:24px aparece só na regra das Matérias');
+  /* Fatia config-g4-layout: o mesmo 24px medido (normal de 18px)
+     passou a valer também nos h3 das outras seções de
+     Configurações, cada um com seu escopo; nas Matérias conta a
+     regra completa, uma vez só. */
+  assert.equal(shim.split(REGRA_MATERIAS).length - 1, 1, 'a regra completa das Matérias aparece uma vez só');
   /* Fatia altura-linha: o mesmo 16px medido (normal de 12px) passou a
      valer também em Próximos, Leitor e Estatísticas, cada um com seu
      escopo; nas Matérias conta a regra completa, uma vez só. */

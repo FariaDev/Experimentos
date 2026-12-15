@@ -1,0 +1,4 @@
+fiel: /tmp/config-g4-layout-base/fiel-config-abas-claro.json (locale pt-BR, 1290 linhas)
+porte: /tmp/config-g4-layout-base/porte-config-abas-claro.json (locale pt-BR, 1291 linhas)
+falhas: 0
+avisos de métrica: 0

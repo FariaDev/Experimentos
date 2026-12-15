@@ -1,0 +1,4 @@
+fiel: /tmp/config-g4-layout-base/fiel-config-pastas-claro.json (locale pt-BR, 1326 linhas)
+porte: /tmp/config-g4-layout-base/porte-config-pastas-claro.json (locale pt-BR, 1327 linhas)
+falhas: 0
+avisos de métrica: 0
