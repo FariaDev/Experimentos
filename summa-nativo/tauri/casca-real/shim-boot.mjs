@@ -1547,6 +1547,68 @@ function aplicarEstiloEstatisticasLineHeight() {
   registrarReal('estatisticasLineHeight', 'override das Estatísticas aplicado (line-height 20px/16px, raio do marcador 2px)');
 }
 
+/** Paleta ⌘K (recaptura isolada, 15/12): sem `line-height`
+ *  declarado, o `normal` de 11px mede 15px no Chromium e 14px no
+ *  WebKit — seção da lista 27px (8+15+4) × 26px, `.palette-when`
+ *  15×14, kbd 17×16 (borda 1px + linha) e hint 34×33 — e o de
+ *  14px mede 19×18 (input 39×38: padding 9px + borda 1px em cada
+ *  lado). Cada seção 1px mais baixa empilha dy −1/−2 nas linhas
+ *  seguintes da lista (109 CAIXA por tema nos despejos travados,
+ *  texto idêntico). Fixados os valores medidos na fiel, só nas
+ *  classes `.palette-*`; o span do rótulo (13px) mede 17px dos
+ *  dois lados e fica fora. */
+function aplicarEstiloPaletaLineHeight() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-paleta-line-height')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-paleta-line-height';
+  estilo.textContent = '.palette-section{line-height:15px}.palette-item kbd{line-height:15px}.palette-when{line-height:15px}.palette-hint{line-height:15px}.palette-input{line-height:19px}';
+  document.head.appendChild(estilo);
+  registrarReal('paletaLineHeight', 'override de line-height da paleta aplicado (15px/19px)');
+}
+
+/** Largura das linhas da paleta (recaptura isolada, 15/12): com
+ *  viewport igual nos dois lados (1191×731) e diálogo igual
+ *  (560px), as linhas medem 535px na fiel × 533px no porte — a
+ *  `.palette-list` (`overflow:auto; scrollbar-width:thin`)
+ *  reserva 9px de respiro da barra no Chromium e 11px na
+ *  WKWebView, e as linhas preenchem a caixa de conteúdo
+ *  (558 − borda 2 − padding 12 − respiro). Sem transbordo
+ *  (lista filtrada curta) nenhum dos dois reserva respiro, então
+ *  a compensação de 2px vale só enquanto `scrollHeight` passa de
+ *  `clientHeight`: padding direito da lista 6px→4px. */
+function ajustarLarguraListaPaleta(lista) {
+  if (!lista) return;
+  const desejado = lista.scrollHeight > lista.clientHeight ? '4px' : '';
+  if (lista.style.paddingRight !== desejado) lista.style.paddingRight = desejado;
+}
+
+/** Liga o ajuste de largura quando a lista da paleta surge no DOM
+ *  (a paleta é montada ao abrir) e o mantém a cada mudança de
+ *  conteúdo ou de tamanho dela (abrir, filtrar, redimensionar);
+ *  a guarda de valor igual em `ajustarLarguraListaPaleta`
+ *  impede laço com os próprios observadores. */
+function aplicarAjusteLarguraPaleta() {
+  if (typeof document === 'undefined' || !document.body) return;
+  if (document.body.dataset.shimPaletaLargura) return;
+  document.body.dataset.shimPaletaLargura = '1';
+  const ligarListaPaleta = (/** @type {HTMLElement} */ lista) => {
+    if (!lista || lista.dataset.shimPaletaLista) return;
+    lista.dataset.shimPaletaLista = '1';
+    ajustarLarguraListaPaleta(lista);
+    new MutationObserver(() => ajustarLarguraListaPaleta(lista)).observe(lista, {
+      childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'],
+    });
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => ajustarLarguraListaPaleta(lista)).observe(lista);
+    }
+  };
+  const procurarListaPaleta = () => document.querySelectorAll('.palette-list').forEach(ligarListaPaleta);
+  procurarListaPaleta();
+  new MutationObserver(procurarListaPaleta).observe(document.body, {childList: true, subtree: true});
+  registrarReal('paletaLargura', 'ajuste de largura da lista da paleta ligado (respiro 11px WebKit × 9px Chromium)');
+}
+
 /** Selo do motor no cabeçalho do chat lateral (varredura G3, 14/12;
  *  fatia tutor-bolhas-g3): o selo `OpenCode` mede 66px na fiel ×
  *  68px no porte, nos dois temas — mesma IBM Plex Mono 12px e
@@ -3728,6 +3790,8 @@ const deskReal = {
       aplicarEstiloProximosLineHeight();
       aplicarEstiloLeitorLineHeight();
       aplicarEstiloEstatisticasLineHeight();
+      aplicarEstiloPaletaLineHeight();
+      aplicarAjusteLarguraPaleta();
       aplicarEstiloTutorBolhas();
       const dados = await enriquecerB7(await metodosConfig.construirDadosIniciais());
       if (dados.courseId !== ID_LIVRE && estadoEmMemoria.courseId !== ID_LIVRE) {
