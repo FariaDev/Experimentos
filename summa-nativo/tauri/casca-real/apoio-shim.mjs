@@ -505,7 +505,7 @@ export function criarMetodosTutor(deps) {
   /** Publica o prompt base no canal de instruções da sessão (`mesa`, `mesa.1`…). */
   async function publicarInstrucoes(serverId) {
     const base = `/api/experimental/session/${encodeURIComponent(serverId)}/instructions/entries`;
-    const fatos = typeof deps.instrucoesFatos === 'function' ? deps.instrucoesFatos() : {};
+    const fatos = typeof deps.instrucoesFatos === 'function' ? await deps.instrucoesFatos(serverId) : {};
     const texto = await montarInstrucoesTutor({invoke, ...fatos});
     textoInstrucoesCompleto = texto;
     /** @type {string[]} */

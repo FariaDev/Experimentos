@@ -1,0 +1,4 @@
+fiel: capturas-recaptura-config-final/fiel-config-abas-escuro.json (locale pt-BR, 1290 linhas)
+porte: capturas-recaptura-config-final/porte-config-abas-escuro.json (locale pt-BR, 1291 linhas)
+falhas: 0
+avisos de métrica: 0

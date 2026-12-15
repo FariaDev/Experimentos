@@ -1,0 +1,4 @@
+fiel: capturas-recaptura-config-final/fiel-config-recursos-escuro.json (locale pt-BR, 1318 linhas)
+porte: capturas-recaptura-config-final/porte-config-recursos-escuro.json (locale pt-BR, 1319 linhas)
+falhas: 0
+avisos de métrica: 0

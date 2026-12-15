@@ -1,0 +1,32 @@
+{
+  "fatia": "comparador-caixa",
+  "data": "2026-12-15",
+  "base": "ceb6e1e",
+  "branch": "t3/comparador-caixa",
+  "bundle": {
+    "origem": "$HOME/Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa.app",
+    "binario_md5": "9cf822f9bd8748ad295414148197a4f3",
+    "construido": "2026-12-15 via scripts/build-macos-assinado.sh (comum/pesado.sh)",
+    "copia": "$HOME/Library/Caches/summa-nativo/casca-comparador-caixa-prova/SummaTauriB6.app e SummaTauriB7.app (nunca /Applications)"
+  },
+  "backup": {
+    "antes_recaptura_isolada": {"claro": {"CAIXA": 21}, "escuro": {"CAIXA": 21}},
+    "depois": {
+      "claro": {"recorte": {"falhas": 0, "CAIXA": 0, "TEXTO": 0, "ATTR": 0, "ESTILO": 0, "FALTA": 0, "SOBRA": 0, "ERROVISIVEL": 0, "avisos": 0}},
+      "escuro": {"recorte": {"falhas": 0, "CAIXA": 0, "TEXTO": 0, "ATTR": 0, "ESTILO": 0, "FALTA": 0, "SOBRA": 0, "ERROVISIVEL": 0, "avisos": 0}}
+    },
+    "relatorios": ["backup-claro-estrutural.txt", "backup-escuro-estrutural.txt"]
+  },
+  "alca": {
+    "metodo": "capturas-comparador-caixa/perfil-alca.py nos PNGs nativos 2200x1400; soma=(dx+dy) px de dispositivo ao canto interno, zona de 2px da borda excluida",
+    "fiel_plano": {"claro": {"bandas_dev_px": [[13, 15], [20, 22]]}, "escuro": {"bandas_dev_px": [[11, 13], [18, 20]]}},
+    "porte_depois_plano": {"claro": {"bandas_dev_px": [[12, 14], [19, 21]]}, "escuro": {"bandas_dev_px": [[12, 14], [19, 21]]}},
+    "porte_depois_editorpar": {"escuro": {"bandas_dev_px": [[13, 15], [20, 22]]}, "claro": {"bandas_dev_px": [[15, 17], [22, 24]], "nota": "canto manual +-2px (borda dupla do foco)"}},
+    "porte_antes": "recaptura-isolada v1: envelope 5-38 dev px (editorpar); plano: listra continua ate o canto + blob no canto"
+  },
+  "gates": {
+    "testes_fatia_e_adjacentes": "94 pass, 0 fail (casca-estrutural, casca-config, casca-shim, casca-shim-bloco, guardas-ci, casca-b11-r3-backup, casca-materias-2px)",
+    "check": "check: sintaxe ok em 333 arquivos.",
+    "fidelidade": "verify:fidelidade: ok — 673 arquivos conferem com desk/src v1.5.3"
+  }
+}

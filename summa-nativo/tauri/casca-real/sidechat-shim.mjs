@@ -319,7 +319,7 @@ export function criarLateral(deps) {
       if (!loja.mapping[ctx.path] || loja.mapping[ctx.path] === adotado.id) loja.mapping[ctx.path] = adotado.id;
       await gravarLoja();
     }
-    deps.registrarReal('sidechatLegadoRetomada', `lateral ${adotado.id} adotado da 1.5.3 (ses ${ses}) na loja própria`);
+    deps.registrarReal('sidechatLegadoRetomada', `lateral ${adotado.id} adotado da 1.5.3 (${ses ? `ses ${ses}` : 'sem ses_ no descritor; id cunhado no canal'}) na loja própria`);
     return adotado;
   }
 
@@ -484,11 +484,14 @@ export function criarLateral(deps) {
       ativar(viva);
       return viva;
     }
-    /* Retomável (decisão A): a primeira resolução adota na loja própria e a
-       entrada nasce sobre a cópia — envio/modelo/rascunho persistem nela,
-       nunca no arquivo legado. */
+    /* Retomável (decisão A + retomada-legado-restante): a primeira resolução
+       adota na loja própria e a entrada nasce sobre a cópia —
+       envio/modelo/rascunho persistem nela, nunca no arquivo legado. O
+       campo `retomadaLegada` só existe quando o leitor resolveu um registro
+       nativo opencode válido (estabelecido ou não); sem `ses_` nele, o
+       `garantirCanal` cunha o id próprio da cópia. */
     const retomavel = descritor.legado === true && descritor.engine === 'opencode'
-      && typeof descritor.retomadaLegada?.nativeSessionId === 'string' && !!descritor.retomadaLegada.nativeSessionId;
+      && !!descritor.retomadaLegada;
     const descritorResolvido = retomavel ? await adotarLateralLegado(descritor) : descritor;
     await recuperarDescritor(descritorResolvido);
     const entrada = novaEntrada(descritorResolvido);
@@ -852,10 +855,9 @@ export function criarLateral(deps) {
         const legadoId = historicos.mapping[ctx.path] || '';
         const legado = legadoId ? historicos.descriptors[legadoId] : undefined;
         if (legado && escopoConfere(legado.mainSession, ctx.path, legado.courseId, ctx.courseId)) {
-          const retomavel = legado.engine === 'opencode'
-            && typeof legado.retomadaLegada?.nativeSessionId === 'string' && !!legado.retomadaLegada.nativeSessionId;
+          const retomavel = legado.engine === 'opencode' && !!legado.retomadaLegada;
           deps.registrarReal('sidechatOpen', retomavel
-            ? `lateral legado ${legado.id} retomado (${legado.retomadaLegada.nativeSessionId})`
+            ? `lateral legado ${legado.id} retomado (${legado.retomadaLegada.nativeSessionId || 'sem ses_ no descritor'})`
             : `lateral legado ${legado.id} em leitura`);
           return payloadPara(await resolverEntrada({id: legado.id}));
         }

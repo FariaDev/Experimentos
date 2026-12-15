@@ -115,7 +115,7 @@ export function instrucoesCompletasTutor({profile = [], transcript = '', review 
  * Monta as instruções com o perfil resolvido no Rust (`casca_tutor_perfil`,
  * espelho de `resolveTutorContract`): curso → vault → templates embutidos.
  * Sem `invoke` (testes de Node), o perfil pode vir pronto em `perfil`.
- * @param {{invoke?: (c: string, a?: Record<string, unknown>) => Promise<any>, tutorLanguage?: string, writingApp?: string, webSearch?: boolean, courseId?: string, courseDir?: string, vaultPath?: string, perfil?: Array<{name: string, text: string}>}} fatos
+ * @param {{invoke?: (c: string, a?: Record<string, unknown>) => Promise<any>, tutorLanguage?: string, writingApp?: string, webSearch?: boolean, courseId?: string, courseDir?: string, vaultPath?: string, transcript?: string, perfil?: Array<{name: string, text: string}>}} fatos
  * @returns {Promise<string>}
  */
 export async function montarInstrucoesTutor(fatos) {
@@ -129,7 +129,7 @@ export async function montarInstrucoesTutor(fatos) {
   }
   return instrucoesCompletasTutor({
     profile: Array.isArray(perfil) ? perfil : [],
-    transcript: '',
+    transcript: typeof fatos.transcript === 'string' ? fatos.transcript : '',
     review: fatos.courseId !== 'mesa-free',
     web: fatos.webSearch === true,
     tutorLanguage: String(fatos.tutorLanguage || 'follow'),

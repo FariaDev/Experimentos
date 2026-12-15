@@ -47,6 +47,7 @@ import {ARQUIVO_ROTULOS, criarBiblioteca} from './biblioteca-shim.mjs';
    copiados para `Summa Nativo/`): host sobre `casca_legado_*` + parsers. */
 import {criarLeitorLegado} from './leitor-host.mjs';
 import {PREFIXO_LEGADO, ehRetomavelLegada, mesclarHistoricoRetomada, rotuloDeSessaoLegada} from './leitor-legado.mjs';
+import {transcricaoImportada} from './backup-regras.mjs';
 /* R7 (revisão geral B.11, #81): a confirmação do link externo do applet —
    o host do `link-confirm-host.cjs` fiel sobre os ouvintes deste boot. */
 import {criarConfirmacaoDeLink} from './link-confirm-shim.mjs';
@@ -1442,23 +1443,113 @@ function aplicarEstiloCheckboxPlano() {
   registrarReal('checkboxPlano', 'override da checkbox do Plano aplicado (caixa 14px, raio 2px)');
 }
 
+/** Geometria do diálogo de Backup (comparador-caixa, 15/12; despejos
+ *  fiel×porte de `capturas-recaptura-isolada/backup-*-estrutura.json`):
+ *  21 CAIXA por tema, duas causas medidas nos rects. (1) Altura −2:
+ *  o rótulo "Pasta de backup" (`.mesa-bkp-field>span`, 12px sem
+ *  line-height) e o `strong` do quadro de status (12px) medem
+ *  16px de linha na fiel e 15px no WebKit — o mesmo `normal` de
+ *  12px da fatia altura-linha; os dois line-boxes encurtam a
+ *  seção, o corpo e o diálogo, e o dy +1 é a recentralização.
+ *  (2) Largura +12: a coluna de conteúdo mede 303px na fiel
+ *  (input no piso `min-width:180px` + gap 8 + botão 115) e 315px
+ *  no porte (input a 192px na largura máxima da fileira). Fixar
+ *  só a base flexível do input em 180px não bastou (recaptura
+ *  clara desta fatia: o WebKit seguiu medindo 192px na largura
+ *  máxima com o contêiner indefinido) — o teto é a própria
+ *  largura medida na fiel, 303px, escopado à seção de Backup:
+ *  a fileira volta ao piso `min-width:180px` já declarado e a
+ *  coluna não passa do que a fiel pinta neste diálogo. */
+function aplicarEstiloBackupGeometria() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-backup-geometria')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-backup-geometria';
+  estilo.textContent = '.mesa-bkp-sec[data-bkp-sec="backup"] .mesa-bkp-field>span{line-height:16px}'
+    + '.mesa-bkp-sec[data-bkp-sec="backup"] .mesa-bkp-status strong{line-height:16px}'
+    + '.mesa-bkp-sec[data-bkp-sec="backup"]{max-width:303px}';
+  document.head.appendChild(estilo);
+  registrarReal('backupGeometria', 'override de geometria do Backup aplicado (line-height 16px; coluna 303px da fiel)');
+}
+
 /** Alça de redimensionar do textarea (revisão de campo, 14/12;
- *  medido 15/12): nos dois motores a alça são dois traços diagonais
- *  cinza `rgb(141,141,141)` (= `--border-strong` claro) encostados
- *  no canto; no WebKit os traços começam ~5px mais longe do canto e
- *  são mais compridos (perfil de pixels da foto da anotação). O
- *  override redesenha os traços da fiel no canto do
- *  `::-webkit-resizer`, com a cor do token nos dois temas.
- *  `resize:none` não renderiza o pseudo — sem efeito onde a fiel
- *  também não pinta alça. */
+ *  medido 15/12, refeito na fatia comparador-caixa): na fiel são
+ *  dois traços diagonais de 1px na cor `--border-strong`, curtos
+ *  e recuados do canto interno — perfil de pixels nativo
+ *  (`capturas-comparador-caixa/perfil-alca.py`) sobre
+ *  `fiel-plano-claro/escuro.png`: somas (dx+dy) ao canto interno
+ *  de 13–15 e 20–22 px de dispositivo no claro (11–13 e 18–20 no
+ *  escuro), pontas a ~3 px de dispositivo (1,5px CSS) das bordas
+ *  interna direita/inferior; ou seja, em px CSS, traço perto do
+ *  canto com pontas (1,5; 5,5)–(5,5; 1,5) e traço de fora com
+ *  pontas (1,5; 9)–(9; 1,5). O redesenho anterior (`repeating-
+ *  linear-gradient` em peça 9×9 encostada) pintava listra
+ *  contínua até o canto (perfil do porte: somas até 38 px de
+ *  dispositivo). Cada traço vira uma faixa de 1px (`135deg`,
+ *  perpendicular à direção dos traços) recortada na própria
+ *  caixa quadrada — 4×4 e 7,5×7,5, ambas com o canto recuado
+ *  1,5px da direita/inferior do pseudo —, sem repetir listra
+ *  nem encostar no canto. `resize:none` não renderiza o pseudo
+ *  — sem efeito onde a fiel também não pinta alça. */
 function aplicarEstiloAlcaTextarea() {
   if (typeof document === 'undefined' || !document.head) return;
   if (document.getElementById('shim-alca-textarea')) return;
   const estilo = document.createElement('style');
   estilo.id = 'shim-alca-textarea';
-  estilo.textContent = 'textarea::-webkit-resizer{background-color:transparent;background-image:repeating-linear-gradient(135deg,var(--border-strong) 0 1px,transparent 1px 5px);background-repeat:no-repeat;background-size:9px 9px;background-position:right bottom}';
+  estilo.textContent = 'textarea::-webkit-resizer{background-color:transparent;'
+    + 'background-image:linear-gradient(135deg,transparent calc(50% - .5px),var(--border-strong) calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px)),linear-gradient(135deg,transparent calc(50% - .5px),var(--border-strong) calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px));'
+    + 'background-repeat:no-repeat;background-size:7.5px 7.5px,4px 4px;'
+    + 'background-position:right 1.5px bottom 1.5px,right 1.5px bottom 1.5px}';
   document.head.appendChild(estilo);
-  registrarReal('alcaTextarea', 'override da alça de redimensionar aplicado (traços no canto)');
+  registrarReal('alcaTextarea', 'override da alça de redimensionar aplicado (dois traços recuados do canto)');
+}
+
+/** Checkbox das linhas do Backup (`.mesa-bkp-check`: "Incluir sessões"
+ *  do Compartilhar e as opções da prévia da restauração; medido
+ *  15/12 nas fotos da prévia do r3par dos dois lados, nos dois
+ *  temas): sem regra de appearance no autor (só
+ *  `.mesa-bkp-check input{accent-color:var(--primary)}`), o Chromium
+ *  pinta caixa quadrada de 13px — recuo de 1px na 1ª linha do arco
+ *  (≈ raio 2px), borda rgb(118,118,118) claro / rgb(133,133,133)
+ *  escuro, interior branco/#3B3B3B — e o WebKit pinta squircle
+ *  (recuo de 2,5px na 1ª linha, borda rgb(62,62,62) no claro).
+ *  Mesma causa e mesmos valores medidos da checkbox do Plano;
+ *  `--primary` é `var(--accent-fill)` (o token do `accent-color`
+ *  do autor), então a marcada reutiliza o preenchimento e a marca
+ *  daquela correção, escalados da caixa de 14px para 13px.
+ *  O `appearance` computado diverge da fiel (`none` × `auto`) —
+ *  é o custo de desligar a pintura nativa do WebKit. */
+function aplicarEstiloCheckboxBackup() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-checkbox-backup')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-checkbox-backup';
+  estilo.textContent = '#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;width:13px;height:13px;min-width:0;min-height:0;padding:0;box-sizing:border-box;flex:none;margin:0;border:1px solid light-dark(rgb(118,118,118),rgb(133,133,133));border-radius:2px;background:var(--raised)}'
+    + '#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]:checked{background:var(--accent-fill);border-color:var(--accent-fill)}'
+    + '#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]:checked::after{content:"";position:absolute;left:4px;top:1px;width:3px;height:7px;border-right:2px solid light-dark(rgb(255,255,255),rgb(38,38,38));border-bottom:2px solid light-dark(rgb(255,255,255),rgb(38,38,38));transform:rotate(45deg)}'
+    + '#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]:focus-visible{outline:2px solid var(--accent-fill);outline-offset:1px}';
+  document.head.appendChild(estilo);
+  registrarReal('checkboxBackup', 'override da checkbox do Backup aplicado (caixa 13px, raio 2px)');
+}
+
+/** Campo de pasta do Backup (`.mesa-bkp-row` de texto: destino,
+ *  destino do Git e do Compartilhar; medido 15/12 nos despejos
+ *  travados dos dois temas): a fiel fecha em 180px — o
+ *  `min-width:180px` do autor — e o porte em 192px, alargando a
+ *  seção em 12px (o botão seguinte desloca junto). O tamanho
+ *  intrínseco do input no WebKit passa do piso e alarga a
+ *  contribuição da linha; o teto de 180px fecha essa
+ *  contribuição no valor da fiel (a base flex de 180px, sozinha,
+ *  não moveu a medida). Abaixo de 640px o painel vira coluna e
+ *  a seção estica: lá o crescimento da fiel fica intacto. */
+function aplicarEstiloCampoPastaBackup() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-campo-pasta-backup')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-campo-pasta-backup';
+  estilo.textContent = '@media (min-width:640px){#mesa-backup-panel .mesa-bkp-row input[type=text],#mesa-backup-panel .mesa-bkp-row input[type=url]{max-width:180px}}';
+  document.head.appendChild(estilo);
+  registrarReal('campoPastaBackup', 'override do teto do campo de pasta do Backup aplicado (180px)');
 }
 
 
@@ -1545,6 +1636,68 @@ function aplicarEstiloEstatisticasLineHeight() {
   estilo.textContent = '.study-stats-head h2{line-height:20px}.study-stats-support{line-height:16px}.study-stats-timer p{line-height:16px}.study-stats-courses th:first-child{line-height:16px}.study-stats-usage summary{line-height:16px}.study-stats-usage p{line-height:16px}.study-stats-dialog .study-stats-dot{border-radius:2px}';
   document.head.appendChild(estilo);
   registrarReal('estatisticasLineHeight', 'override das Estatísticas aplicado (line-height 20px/16px, raio do marcador 2px)');
+}
+
+/** Paleta ⌘K (recaptura isolada, 15/12): sem `line-height`
+ *  declarado, o `normal` de 11px mede 15px no Chromium e 14px no
+ *  WebKit — seção da lista 27px (8+15+4) × 26px, `.palette-when`
+ *  15×14, kbd 17×16 (borda 1px + linha) e hint 34×33 — e o de
+ *  14px mede 19×18 (input 39×38: padding 9px + borda 1px em cada
+ *  lado). Cada seção 1px mais baixa empilha dy −1/−2 nas linhas
+ *  seguintes da lista (109 CAIXA por tema nos despejos travados,
+ *  texto idêntico). Fixados os valores medidos na fiel, só nas
+ *  classes `.palette-*`; o span do rótulo (13px) mede 17px dos
+ *  dois lados e fica fora. */
+function aplicarEstiloPaletaLineHeight() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-paleta-line-height')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-paleta-line-height';
+  estilo.textContent = '.palette-section{line-height:15px}.palette-item kbd{line-height:15px}.palette-when{line-height:15px}.palette-hint{line-height:15px}.palette-input{line-height:19px}';
+  document.head.appendChild(estilo);
+  registrarReal('paletaLineHeight', 'override de line-height da paleta aplicado (15px/19px)');
+}
+
+/** Largura das linhas da paleta (recaptura isolada, 15/12): com
+ *  viewport igual nos dois lados (1191×731) e diálogo igual
+ *  (560px), as linhas medem 535px na fiel × 533px no porte — a
+ *  `.palette-list` (`overflow:auto; scrollbar-width:thin`)
+ *  reserva 9px de respiro da barra no Chromium e 11px na
+ *  WKWebView, e as linhas preenchem a caixa de conteúdo
+ *  (558 − borda 2 − padding 12 − respiro). Sem transbordo
+ *  (lista filtrada curta) nenhum dos dois reserva respiro, então
+ *  a compensação de 2px vale só enquanto `scrollHeight` passa de
+ *  `clientHeight`: padding direito da lista 6px→4px. */
+function ajustarLarguraListaPaleta(lista) {
+  if (!lista) return;
+  const desejado = lista.scrollHeight > lista.clientHeight ? '4px' : '';
+  if (lista.style.paddingRight !== desejado) lista.style.paddingRight = desejado;
+}
+
+/** Liga o ajuste de largura quando a lista da paleta surge no DOM
+ *  (a paleta é montada ao abrir) e o mantém a cada mudança de
+ *  conteúdo ou de tamanho dela (abrir, filtrar, redimensionar);
+ *  a guarda de valor igual em `ajustarLarguraListaPaleta`
+ *  impede laço com os próprios observadores. */
+function aplicarAjusteLarguraPaleta() {
+  if (typeof document === 'undefined' || !document.body) return;
+  if (document.body.dataset.shimPaletaLargura) return;
+  document.body.dataset.shimPaletaLargura = '1';
+  const ligarListaPaleta = (/** @type {HTMLElement} */ lista) => {
+    if (!lista || lista.dataset.shimPaletaLista) return;
+    lista.dataset.shimPaletaLista = '1';
+    ajustarLarguraListaPaleta(lista);
+    new MutationObserver(() => ajustarLarguraListaPaleta(lista)).observe(lista, {
+      childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'],
+    });
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => ajustarLarguraListaPaleta(lista)).observe(lista);
+    }
+  };
+  const procurarListaPaleta = () => document.querySelectorAll('.palette-list').forEach(ligarListaPaleta);
+  procurarListaPaleta();
+  new MutationObserver(procurarListaPaleta).observe(document.body, {childList: true, subtree: true});
+  registrarReal('paletaLargura', 'ajuste de largura da lista da paleta ligado (respiro 11px WebKit × 9px Chromium)');
 }
 
 /** Diálogo de Configurações, seções Abas/Mesa/Avisos/Pastas/Leitores
@@ -3590,10 +3743,12 @@ async function autorizadasBiblioteca() {
      corrente sempre entram. */
   if (leitorLegado) {
     for (const linha of await leitorLegado.listarConversas()) {
-      /* Retomada: `ses_` já adotado vira linha da loja própria (acima) — a
-         linha legada some para a conversa não duplicar na biblioteca. */
-      if (linha.nativeSessionId && Array.isArray(lojaTutor?.sessions)
-        && lojaTutor.sessions.some((/** @type {any} */ s) => s?.id === linha.nativeSessionId)) {
+      /* Retomada: `ses_` já adotado (ou a raiz legada, quando o descritor
+         não tinha `ses_`) vira linha da loja própria (acima) — a linha
+         legada some para a conversa não duplicar na biblioteca. */
+      if (Array.isArray(lojaTutor?.sessions)
+        && lojaTutor.sessions.some((/** @type {any} */ s) => (linha.nativeSessionId && s?.id === linha.nativeSessionId)
+          || s?.legadoRaiz === linha.session)) {
         continue;
       }
       const conhecido = linha.courseId === ID_LIVRE || nomesCursos.has(linha.courseId)
@@ -3758,12 +3913,17 @@ const deskReal = {
       aplicarEstiloPlaceholderArxiv();
       aplicarEstiloPlaceholderPadrao();
       aplicarEstiloSpinnerPagina();
+      aplicarEstiloBackupGeometria();
       aplicarEstiloCheckboxPlano();
       aplicarEstiloAlcaTextarea();
+      aplicarEstiloCheckboxBackup();
+      aplicarEstiloCampoPastaBackup();
       aplicarEstiloMateriasLineHeight();
       aplicarEstiloProximosLineHeight();
       aplicarEstiloLeitorLineHeight();
       aplicarEstiloEstatisticasLineHeight();
+      aplicarEstiloPaletaLineHeight();
+      aplicarAjusteLarguraPaleta();
       aplicarEstiloConfigLineHeight();
       aplicarEstiloTutorBolhas();
       const dados = await enriquecerB7(await metodosConfig.construirDadosIniciais());
@@ -4174,14 +4334,25 @@ const deskReal = {
     /* B.11 (B8#4): fatos para o texto integral das instruções — idioma do
        tutor, programa do Conferir e busca do estado em memória; o perfil é
        resolvido no Rust (`casca_tutor_perfil`). */
-    instrucoesFatos: () => ({
-      tutorLanguage: String(estadoEmMemoria?.tutorLanguage || 'follow'),
-      writingApp: String(estadoEmMemoria?.conferirApp?.app || ''),
-      webSearch: estadoEmMemoria?.webSearch === true,
-      courseId: String(estadoEmMemoria?.courseId || 'curso-b1'),
-      courseDir: '',
-      vaultPath: '',
-    }),
+    instrucoesFatos: async (/** @type {string} */ sessaoId) => {
+      let transcript = '';
+      try {
+        const loja = await lerLojaTutorRetomada();
+        const alvo = sessaoId
+          ? loja.sessions.find((/** @type {any} */ s) => s?.id === sessaoId)
+          : loja.sessions.find((/** @type {any} */ s) => s?.id === loja.current);
+        if (alvo && typeof alvo.importedTranscript === 'string') transcript = alvo.importedTranscript;
+      } catch { /* sem loja: instruções seguem sem transcript, como sessão própria */ }
+      return {
+        tutorLanguage: String(estadoEmMemoria?.tutorLanguage || 'follow'),
+        writingApp: String(estadoEmMemoria?.conferirApp?.app || ''),
+        webSearch: estadoEmMemoria?.webSearch === true,
+        courseId: String(estadoEmMemoria?.courseId || 'curso-b1'),
+        courseDir: '',
+        vaultPath: '',
+        transcript,
+      };
+    },
   }),
   /* GeoGebra real (B.4): métodos em ggb-quadro.mjs. */
   ...metodosGgbQuadro,
@@ -4469,15 +4640,16 @@ novoCaminhoTutorApoio = deskReal.newSession;
 /* Leitor legado da 1.5.3: as conversas copiadas para `conversations/` entram
    na biblioteca e no seletor de histórico e abrem em leitura (mensagens do
    descritor/Pi, anexos resolvidos), como as sessões de motor antigo da
-   fiel. Retomada (fatia retomada-legada): a conversa `opencode` com
-   `nativeEstablished: true` continua de verdade, como na fiel — o `ses_`
-   do descritor é adotado na loja própria (`tutor-sessoes.json`), a sessão é
-   garantida no servidor do porte (`GET` → `POST {id}` se ele não a conhece,
-   o `admitSession` fiel) e o turno vai pelo tutor real/fake de sempre;
-   o histórico mescla retrato×servidor pela regra fiel (ver
+   fiel. Retomada (fatias retomada-legada + retomada-legado-restante): a
+   conversa `opencode` continua de verdade, estabelecida ou não, como na
+   fiel — o `ses_` do descritor é adotado na loja própria
+   (`tutor-sessoes.json`) ou, sem ele, um id próprio é cunhado nela; a
+   sessão é garantida no servidor do porte (`GET` → `POST {id}` se ele não
+   a conhece, o `admitSession` fiel) e o turno vai pelo tutor real/fake de
+   sempre; o histórico mescla retrato×servidor pela regra fiel (ver
    `mesclarHistoricoRetomada`). O arquivo legado nunca é escrito: o retrato
    vive na loja própria como `mensagensLegadas` da entrada adotada.
-   Pi/Claude/não-estabelecida seguem somente leitura, como na fiel. */
+   Pi/Claude seguem somente leitura, como na fiel. */
 leitorLegado = criarLeitorLegado({invoke, registrar: registrarReal});
 
 /** Teto do `casca_estudo_gravar` (cupado no Rust): retrato maior que ele
@@ -4530,10 +4702,17 @@ async function gravarLojaTutorRetomada(loja, entrada) {
 async function adotarConversaLegadaOpencode(token, dados) {
   const loja = await lerLojaTutorRetomada();
   const ses = String(dados.nativeSessionId || '');
-  let entrada = loja.sessions.find((/** @type {any} */ s) => s?.id === ses) || null;
+  /* Sem `ses_` no descritor (o `null` fiel), a raiz legada é a chave: a
+     reabertura encontra a entrada já cunhada em vez de cunhar outra. */
+  let entrada = (ses ? loja.sessions.find((/** @type {any} */ s) => s?.id === ses) : null)
+    || loja.sessions.find((/** @type {any} */ s) => s?.legadoRaiz === token) || null;
   if (!entrada) {
+    /* Id cunhado no padrão das sessões próprias (o servidor fiel cunharia o
+       dele no POST sem id; aqui o `POST {id}` do porte garante o mesmo). */
+    if (!ses) loja.counter = Number(loja.counter) + 1;
+    const idAdotado = ses || `ses_local_${loja.counter}`;
     entrada = {
-      id: ses, path: `tutor/${ses}`,
+      id: idAdotado, path: `tutor/${idAdotado}`,
       label: String(dados.preview || 'Conversa legada'), preview: String(dados.preview || ''),
       started: Number(dados.started) || Date.now(),
       engine: 'opencode', origin: 'mesa', model: String(dados.model || ''),
@@ -4550,7 +4729,25 @@ async function adotarConversaLegadaOpencode(token, dados) {
     }
     if (!entrada.preview && dados.preview) entrada.preview = String(dados.preview);
   }
-  loja.current = ses;
+  /* Fiel `prepareNative` (`tutor-engine-host.cjs:232-235`): o transcript
+     importado é carimbado uma vez ao retomar opencode NÃO estabelecido com
+     mensagens (ou preservado do descritor, quando já existe), e entra no
+     prompt do tutor como o `record.importedTranscript` de `:243`. O
+     descritor legado nunca é escrito; vive na entrada da loja própria. */
+  if (!entrada.importedTranscript) {
+    const baseMensagens = Array.isArray(dados.mensagensBase) ? dados.mensagensBase : [];
+    const transcricaoLegada = typeof dados.importedTranscript === 'string' && dados.importedTranscript ? dados.importedTranscript : '';
+    if (transcricaoLegada) {
+      entrada.importedTranscript = transcricaoLegada;
+      if (Number.isInteger(dados.importedPrefixLength) && dados.importedPrefixLength > 0) {
+        entrada.importedPrefixLength = dados.importedPrefixLength;
+      }
+    } else if (dados.nativeEstablished !== true && baseMensagens.length) {
+      entrada.importedTranscript = transcricaoImportada(baseMensagens);
+      entrada.importedPrefixLength = baseMensagens.length;
+    }
+  }
+  loja.current = entrada.id;
   await gravarLojaTutorRetomada(loja, entrada);
   return entrada;
 }
@@ -4633,11 +4830,14 @@ async function abrirLegado(token, courseIdHint = '') {
   }
   lateral.suspender();
   const retomavel = ehRetomavelLegada(dados);
-  const sesLegado = retomavel ? String(dados.nativeSessionId || '') : '';
+  /* O id vivo é o da entrada adotada: o `ses_` do descritor quando ele
+     existe, ou o cunhado na loja própria quando o descritor não tinha. */
+  let sesLegado = '';
   if (retomavel) {
     /* Adoção + sessão corrente do tutor: daqui em diante a conversa é uma
        sessão do porte (loja, `current`, tradutor), com o retrato legado. */
     const entrada = await adotarConversaLegadaOpencode(token, dados);
+    sesLegado = String(entrada.id || '');
     trocarSessaoAtual({
       id: entrada.id, path: entrada.path, label: entrada.label, title: entrada.label,
       preview: entrada.preview, at: entrada.started, started: entrada.started,
@@ -4677,10 +4877,14 @@ async function abrirLegado(token, courseIdHint = '') {
     const escopo = estadoEmMemoria.courseId === ID_LIVRE
       ? ID_LIVRE : String(estadoEmMemoria.courseId || 'curso-b1');
     /* Legado já adotado na retomada sai da loja do porte: a linha legada
-       some para a conversa não aparecer duas vezes no seletor. */
+       some para a conversa não aparecer duas vezes no seletor. Sem `ses_`
+       no descritor, a raiz legada da entrada adotada é quem casa. */
     const adotados = new Set((lista || []).map((/** @type {any} */ item) => item?.id).filter(Boolean));
+    const raizesAdotadas = new Set((await lerLojaTutorRetomada()).sessions
+      .map((/** @type {any} */ s) => s?.legadoRaiz).filter(Boolean));
     const legadas = (await leitorLegado.listarConversas())
-      .filter((linha) => !(linha.nativeSessionId && adotados.has(linha.nativeSessionId)))
+      .filter((linha) => !(linha.nativeSessionId && adotados.has(linha.nativeSessionId))
+        && !raizesAdotadas.has(linha.session))
       .filter((linha) => linha.courseId === escopo
         || (escopo === 'curso-b1' && linha.courseId === 'curso-b1'))
       .map((linha) => ({
