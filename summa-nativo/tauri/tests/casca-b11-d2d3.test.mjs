@@ -47,7 +47,7 @@ test('D2 Linux: página de impressão mantém as linhas correntes sem o número 
      template; o comportamento (caixas em pt) é provado pelo
      medidor no CI nos 3 SOs. */
   assert.match(html, /\[data-margens-no-fluxo\] \.pdf-doc h1\s*\{\s*font-size: 18\.72pt\s*\}/);
-  assert.match(html, /\[data-margens-no-fluxo\] \.pdf-doc h2\s*\{\s*font-size: 13\.57pt\s*\}/);
+  assert.match(html, /\[data-margens-no-fluxo\] \.pdf-doc h2\s*\{\s*font-size: 13\.43pt\s*\}/);
   assert.match(html, /\[data-margens-no-fluxo\] \.pdf-doc h3\s*\{\s*font-size: 11\.7pt\s*\}/);
   assert.match(html, /\[data-margens-no-fluxo\] \.pdf-keep\s*\{\s*break-inside: avoid/);
   const imprimir = ler('../casca-real/material-print.mjs');
