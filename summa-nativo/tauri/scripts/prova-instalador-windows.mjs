@@ -8,13 +8,13 @@
 // processo (main.cjs:73) e do atalho que o instalador fiel cria
 // (windows-install.cjs).
 import {spawn, spawnSync} from 'node:child_process';
-import {appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync} from 'node:fs';
-import os from 'node:os';
+import {appendFileSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {createInterface} from 'node:readline';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
 import assert from 'node:assert/strict';
+import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, lancarAppIsolado} from './isolamento-captura.mjs';
 
 export const AUMID_FIEL = 'br.com.fariadev.mesa-de-estudos';
 const RAIZ_TAURI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -118,8 +118,7 @@ function desinstalarMsi(msi) {
   rodarSilencioso('msiexec.exe', ['/x', msi, '/qn', '/norestart'], 300000);
 }
 
-function semearBaseIsolada(base) {
-  const runtime = path.join(base, 'runtime');
+function semearRuntimeIsolado(runtime, marcador) {
   const cursoId = 'curso-instalador';
   const curso = path.join(runtime, cursoId);
   mkdirSync(curso, {recursive: true});
@@ -129,17 +128,22 @@ function semearBaseIsolada(base) {
     theme: 'light', uiLanguage: 'pt-BR', releaseNotesSeen: '1.5.3', passivityNotice: true};
   const gravar = (nome, valor) => writeFileSync(path.join(runtime, `${nome}.json`), JSON.stringify(valor));
   gravar('config', {vaultPath: runtime, runtimePath: runtime, opencodePath: fake,
-    courses: [{id: cursoId, name: 'Curso sintético instalador', path: curso, color: '#4a4a4a'}]});
+    courses: [{id: cursoId, name: marcador, path: curso, color: '#4a4a4a'}]});
   gravar('desk', estado);
   gravar('estado', estado);
   gravar('janela-limites', estado.bounds);
   return runtime;
 }
 
-function ambienteProva(runtime, base) {
+async function lancarEProvarNotificacao(exeInstalado, rotulo) {
+  const iso = criarBaseIsolada(`instalador-win-${rotulo}`);
+  const runtime = iso.runtimeDir;
+  const marcador = 'Curso sintético instalador';
+  semearRuntimeIsolado(runtime, marcador);
+  conferirSementeSintetica(runtime, marcador);
   const ambienteBase = Object.fromEntries(Object.entries(process.env)
     .filter(([nome]) => !/^(LEARNING_DESK_|SUMMA_|WEBVIEW2_)/i.test(nome)));
-  return {...ambienteBase,
+  const env = ambienteIsolado(iso, {
     LEARNING_DESK_RUNTIME: runtime,
     LEARNING_DESK_OPENCODE: path.join(RAIZ_TAURI, 'testes-fakes', 'fake-opencode.mjs'),
     LEARNING_DESK_LOCALE: 'pt-BR',
@@ -147,16 +151,11 @@ function ambienteProva(runtime, base) {
     SUMMA_NATIVO_CASCA: '1',
     SUMMA_NATIVO_CASCA_DIR: runtime,
     SUMMA_NATIVO_TEMA: 'claro',
-    WEBVIEW2_USER_DATA_FOLDER: path.join(base, 'webview2-user-data'),
+    WEBVIEW2_USER_DATA_FOLDER: iso.userDataDir,
     SUMMA_NATIVO_NOTIFICAR_PROVA: MSG_PROVA,
-    SUMMA_NATIVO_NOTIFICAR_FORCAR: '1'};
-}
-
-async function lancarEProvarNotificacao(exeInstalado, rotulo) {
-  const base = mkdtempSync(path.join(os.tmpdir(), 'summa-instalador-win-'));
-  const runtime = semearBaseIsolada(base);
-  const env = ambienteProva(runtime, base);
-  const filho = spawn(exeInstalado, [], {cwd: path.dirname(exeInstalado), env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: false});
+    SUMMA_NATIVO_NOTIFICAR_FORCAR: '1',
+  }, {ambienteBase});
+  const filho = lancarAppIsolado(iso, exeInstalado, [], {cwd: path.dirname(exeInstalado), env, stdio: ['ignore', 'pipe', 'pipe']});
   let logs = '';
   let falhaSpawn;
   filho.on('error', (erro) => { falhaSpawn = erro; });
@@ -173,7 +172,7 @@ async function lancarEProvarNotificacao(exeInstalado, rotulo) {
   const trecho = logs.split(/\r?\n/).filter((l) => l.includes('[casca-notify]')).join(' | ').slice(-500);
   spawnSync('taskkill', ['/F', '/T', '/PID', String(filho.pid)], {stdio: 'ignore'});
   await delay(600);
-  rmSync(base, {recursive: true, force: true});
+  // A base isolada é registrada por criarBaseIsolada para limpeza ao sair.
   registrar(`PROVA|instalador=${rotulo}|lancamento=app instalado pid=${filho.pid} entregou=${entregou} erroSpawn=${falhaSpawn ? falhaSpawn.message : ''} exit=${filho.exitCode} logNotify=${trecho || '(sem linha casca-notify)'}`);
   return entregou;
 }
