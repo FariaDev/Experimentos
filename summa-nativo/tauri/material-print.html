@@ -31,6 +31,20 @@
      material-print.mjs): o `break-after: avoid` do template não é
      honrado pela fragmentação de impressão do WebKitGTK. */
   [data-margens-no-fluxo] .pdf-doc { font-size: 10.64pt }
+  /* Fatia pdf-linux-titulos: os títulos têm font-size fixo em pt
+     (20/14,5/12,5 pt) e não herdam os 10,64 pt do corpo. Medido no
+     PDF real (scripts/medir-pdf-material.mjs): h1 230,07×24,36 pt
+     e h2 "Parte" 42,25×21,00 pt no Linux contra 217,54×22,80 pt e
+     39,54×19,65 pt na fiel — escala impressa ×1,068 nas alturas
+     dos dois e na largura do h2. O inverso da escala medida
+     (1/1,0685 ≈ 0,9358) sobre os tamanhos do template dá
+     18,72/13,57/11,70 pt. A especificidade vence o template
+     (0,1,1) e perde para os modelos (.pdf-model, 0,3,1), que
+     seguem como estavam; macOS/Windows não recebem o atributo.
+     Medido antes/depois nos 3 SOs no CI (RESULTADO). */
+  [data-margens-no-fluxo] .pdf-doc h1 { font-size: 18.72pt }
+  [data-margens-no-fluxo] .pdf-doc h2 { font-size: 13.57pt }
+  [data-margens-no-fluxo] .pdf-doc h3 { font-size: 11.7pt }
   [data-margens-no-fluxo] .pdf-keep { break-inside: avoid; page-break-inside: avoid }
 }
 </style>
