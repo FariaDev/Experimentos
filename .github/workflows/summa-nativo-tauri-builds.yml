@@ -32,10 +32,74 @@ on:
 
 permissions:
   contents: read
+  # O job leve da fase-1 lê runs/jobs do próprio repo via gh api.
+  actions: read
+
+# Ritmo (Duet 15/12 16:32): runs superados de branch t3/* são
+# cancelados; runs de summa-nativo/fase-1 NUNCA são cancelados (cada
+# run de fase-1 cai num grupo próprio por run_id, sem fila que
+# substitua run anterior).
+concurrency:
+  group: ${{ startsWith(github.ref, 'refs/heads/t3/') && format('{0}-{1}', github.workflow, github.ref) || format('{0}-{1}-run-{2}', github.workflow, github.ref, github.run_id) }}
+  cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/t3/') }}
 
 jobs:
+  # Atalho seguro da fase-1: quando o SHA exato já rodou a suíte
+  # inteira verde nos 3 SOs numa branch t3/* (caso típico do merge
+  # --ff-only, em que a fase-1 recebe o mesmo SHA da branch), não
+  # repete build/testes: este job leve confere via gh api os 3 jobs
+  # verdes daquele SHA exato e registra a prova. Se o SHA não tiver
+  # essa prova, a matriz instaladores roda inteira como hoje.
+  confirmar-verificado-em-t3:
+    name: confirmar SHA já verificado em t3/*
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      pular: ${{ steps.conferir.outputs.pular }}
+    steps:
+      - name: Conferir run verde nos 3 SOs no SHA exato (gh api)
+        id: conferir
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          pular=false
+          # Só na fase-1 (push) o atalho se aplica; nas demais refs o
+          # job termina em ~2 s dizendo pular=false e a matriz roda.
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/summa-nativo/fase-1" ]; then
+            # Só runs deste workflow, no SHA exato, em branch t3/*,
+            # concluídos com sucesso.
+            runs=$(gh api --paginate "repos/$GH_REPO/actions/workflows/summa-nativo-tauri-builds.yml/runs?head_sha=$SHA&per_page=100" \
+              --jq '.workflow_runs[]
+                | select(.head_sha == "'"$SHA"'")
+                | select(.head_branch != null and (.head_branch | startswith("t3/")))
+                | select(.status == "completed" and .conclusion == "success")
+                | .id')
+            for rid in $runs; do
+              ok=$(gh api "repos/$GH_REPO/actions/runs/$rid/jobs?per_page=100" \
+                --jq '[.jobs[] | select(.conclusion == "success") | .name | select(test("^instaladores \\((macos|windows|linux)\\)$"))] | unique | length')
+              if [ "$ok" = "3" ]; then
+                echo "SHA $SHA já verificado verde nos 3 SOs na branch t3/* (run $rid); suíte pesada pulada."
+                pular=true
+                break
+              fi
+            done
+            if [ "$pular" != "true" ]; then
+              echo "SHA $SHA sem run verde nos 3 SOs em t3/*; suíte completa será executada."
+            fi
+          else
+            echo "Ref $GITHUB_REF / evento $GITHUB_EVENT_NAME: atalho da fase-1 não se aplica; suíte completa."
+          fi
+          echo "pular=$pular" >> "$GITHUB_OUTPUT"
+
   instaladores:
     name: instaladores (${{ matrix.label }})
+    needs: confirmar-verificado-em-t3
+    # Roda sempre, exceto com a prova positiva do SHA exato em t3/*.
+    if: ${{ needs.confirmar-verificado-em-t3.outputs.pular != 'true' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -80,25 +144,41 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: npm
-          cache-dependency-path: summa-nativo/tauri/package-lock.json
 
       - name: Rust (toolchain estavel padrao do runner)
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Cache do target Rust
-        uses: actions/cache@v4
+      # Cache Rust/cargo (Swatinem/rust-cache): registry/git do cargo
+      # + target por SO/plataforma. Salvar só na fase-1 (e nesta branch
+      # de prova do workflow): branches t3/* efêmeras deixavam 49
+      # caches / 11,6 GB (> cota 10 GB) e a evicção LRU derrubava o
+      # cache da fase-1 (build macOS frio 769–947 s vs quente 271 s).
+      - name: Cache Rust (cargo + target)
+        uses: Swatinem/rust-cache@v2
         with:
-          path: summa-nativo/tauri/src-tauri/target
+          workspaces: summa-nativo/tauri/src-tauri -> target
           # Não reutilizar objetos Linux compilados contra outra glibc.
-          key: ${{ runner.os == 'Linux' && matrix.os || runner.os }}-tauri-${{ hashFiles('summa-nativo/tauri/src-tauri/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os == 'Linux' && matrix.os || runner.os }}-tauri-
+          key: ${{ runner.os == 'Linux' && matrix.os || runner.os }}-tauri
+          cache-bin: "false"
+          save-if: ${{ github.ref == 'refs/heads/summa-nativo/fase-1' || github.ref == 'refs/heads/t3/ci-rapido' }}
+
+      - name: Restaurar cache de node_modules
+        id: node-modules-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: summa-nativo/tauri/node_modules
+          key: ${{ runner.os == 'Linux' && matrix.os || runner.os }}-node-modules-${{ hashFiles('summa-nativo/tauri/package-lock.json') }}
 
       - name: npm ci
         working-directory: summa-nativo/tauri
         shell: bash
+        env:
+          NODE_MODULES_CACHE_HIT: ${{ steps.node-modules-cache.outputs.cache-hit }}
         run: |
+          if [ "$NODE_MODULES_CACHE_HIT" = "true" ] && [ -f node_modules/@tauri-apps/api/core.js ]; then
+            echo "node_modules restaurado do cache (npm ci pulado)"
+            exit 0
+          fi
           npm ci
           # Flaky de instalação do runner (2 ocorrências Linux,
           # run 49101557716 e 49118413068): o @tauri-apps/api aparecia
@@ -110,6 +190,13 @@ jobs:
             npm ci
           fi
           test -f node_modules/@tauri-apps/api/core.js
+
+      - name: Salvar cache de node_modules
+        if: steps.node-modules-cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/summa-nativo/fase-1' || github.ref == 'refs/heads/t3/ci-rapido')
+        uses: actions/cache/save@v4
+        with:
+          path: summa-nativo/tauri/node_modules
+          key: ${{ steps.node-modules-cache.outputs.cache-primary-key }}
 
       # Guarda (b): no CI não há dados reais — semeia sentinelas
       # sintéticas nas pastas de dados do runner (só CI=true, só onde
