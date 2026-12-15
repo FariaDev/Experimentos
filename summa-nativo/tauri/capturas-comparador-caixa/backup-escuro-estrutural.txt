@@ -1,0 +1,10 @@
+fiel: capturas-comparador-caixa/fiel-backup-escuro-estrutura.json (locale pt-BR, 1264 linhas)
+porte: capturas-comparador-caixa/porte-backup-escuro-estrutura.json (locale pt-BR, 1265 linhas)
+bases normalizadas: /Users/would/Library/Caches/summa-nativo/casca-comparador-caixa-prova/runtime153-g4-escuro-backup | /Users/would/Library/Caches/summa-nativo/iso-provar-tauri-g4-N76jlA/runtime/virgem
+recorte: fiel=body>dialog:nth-of-type(16) porte=body>dialog:nth-of-type(16) (prefixo removido)
+CHEIO: falhas=2835 avisos=80 [CAIXA=822 ESTILO=2010 ATTR=1 TEXTO=1 SOBRA-NO-PORTE=1]
+RECORTADO: falhas=0 avisos=0 [(nenhuma)]
+--- falhas do recorte ---
+avisos de métrica do recorte: 0
+--- falhas do cheio (resumo por classe; lista completa via estrutural-comparar.mjs) ---
+classes do cheio: CAIXA=822 ESTILO=2010 ATTR=1 TEXTO=1 SOBRA-NO-PORTE=1

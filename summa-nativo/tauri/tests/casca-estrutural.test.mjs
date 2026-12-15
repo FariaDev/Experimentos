@@ -303,11 +303,23 @@ test('checkbox do Plano: override escopado repõe caixa 14px de raio 2px da fiel
   assert.doesNotMatch(shim, /(^|\n)input\[type=checkbox\]\{[^}]*appearance:none/, 'sem regra genérica: o escopo é a linha do Plano');
 });
 
-test('alça de redimensionar: resizer do textarea redesenhado no canto como na fiel', () => {
+test('alça de redimensionar: dois traços curtos recuados do canto, como na fiel', () => {
   const shim = ler('casca-real/shim-boot.mjs');
-  assert.match(shim, /textarea::-webkit-resizer\{[^}]*repeating-linear-gradient/, 'os traços diagonais saem do CSS, no canto');
+  assert.match(shim, /textarea::-webkit-resizer\{background-color:transparent;'\s*\+ 'background-image:linear-gradient\(135deg/, 'cada traço é uma faixa diagonal própria, sem listra repetida');
+  assert.doesNotMatch(shim, /textarea::-webkit-resizer\{[^}]*repeating-linear-gradient/, 'sem repeating-linear-gradient: a listra contínua até o canto era o resíduo do porte');
+  assert.match(shim, /background-size:7\.5px 7\.5px,4px 4px/, 'caixas dos dois traços medidos na fiel (pontas a 1,5 e 9px / 1,5 e 5,5px do canto interno)');
+  assert.match(shim, /background-position:right 1\.5px bottom 1\.5px,right 1\.5px bottom 1\.5px/, 'os dois traços recuados 1,5px das bordas interna direita/inferior');
   assert.match(shim, /var\(--border-strong\)/, 'a cor do traço é o token da borda dos dois temas');
   assert.match(shim, /aplicarEstiloAlcaTextarea\(\);/, 'o boot aplica o override da alça');
+});
+
+test('backup: geometria escopada à seção (line-height 16px medida; coluna 303px da fiel)', () => {
+  const shim = ler('casca-real/shim-boot.mjs');
+  assert.match(shim, /\.mesa-bkp-sec\[data-bkp-sec="backup"\] \.mesa-bkp-field>span\{line-height:16px\}/, 'rótulo de 12px com a linha de 16px medida na fiel (porte pintava 15px)');
+  assert.match(shim, /\.mesa-bkp-sec\[data-bkp-sec="backup"\] \.mesa-bkp-status strong\{line-height:16px\}/, 'strong de 12px do status com os mesmos 16px medidos');
+  assert.match(shim, /\.mesa-bkp-sec\[data-bkp-sec="backup"\]\{max-width:303px\}/, 'teto da coluna = largura 303px medida na fiel (porte media 315px; flex-basis no input não bastou)');
+  assert.match(shim, /aplicarEstiloBackupGeometria\(\);/, 'o boot aplica o override de geometria do Backup');
+  assert.doesNotMatch(shim, /(?<!data-bkp-sec="backup"\]) \.mesa-bkp-field>span\{line-height/, 'sem regra genérica no rótulo: o escopo é a seção de Backup');
 });
 
 test('b6 config: locale pt-BR travado na semente e no spawn', () => {

@@ -1,0 +1,4 @@
+fiel: capturas-recaptura-config-final/fiel-config-pastas-escuro.json (locale pt-BR, 1326 linhas)
+porte: capturas-recaptura-config-final/porte-config-pastas-escuro.json (locale pt-BR, 1327 linhas)
+falhas: 0
+avisos de métrica: 0
