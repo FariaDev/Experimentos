@@ -73,7 +73,7 @@ fn gravar_atomico(caminho: &Path, bytes: &[u8], comando: &str) -> Result<(), Str
 /// Lê e confere o `journal.json` de um token.
 fn ler_journal(dir: &Path, comando: &str) -> Result<Value, String> {
     let caminho = dir.join("journal.json");
-    let texto = std::fs::read_to_string(&caminho).map_err(|e| {
+    let texto = crate::config::ler_texto_com_retry(&caminho).map_err(|e| {
         format!("{comando}: journal {} não lê: {e}", caminho.display())
     })?;
     let valor: Value = serde_json::from_str(&texto).map_err(|e| {
