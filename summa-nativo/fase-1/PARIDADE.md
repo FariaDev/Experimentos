@@ -1005,10 +1005,16 @@ resto 58).
   Tauri em produção: pronto para ligar na B.10; o ligar de verdade
   depende do endpoint HTTPS, da chave de produção e da release do
   Lucas — dono: **Lucas** (revisão do Duet 08:25 UTC).
-- [~] `components` do Sobre (linhas de versão): fora do porte; stub nomeado
-  `{rows:[]}` logado (followup R12, DECISÃO D29) — dono: esta fatia do
-  atualizador (derivar as rows do `components.cjs` fiel); visível sim
-  (ausência das linhas no Sobre).
+- [~] `components` do Sobre (linhas de versão): produtor portado do
+  `components.cjs` fiel (`atualizador-componentes-shim.mjs` + comandos
+  `casca_*` em `sobre.rs`, DECISÃO D29 e recheck R1–R3; `sobre-componentes`
+  `f12c71b`, CI `49636863977` verde nos 3 SOs, `RESULTADO-SOBRE-COMPONENTES.md`),
+  **sem stub** — rows `opencode`/`xournal` no bundle (Node fora pela regra
+  #148), última do Xournal++ só sob clique/cache 24 h, provado por testes de
+  contrato/integração (10 novos + 18 existentes + `sobre::` Rust 14/14). O
+  `[~]` restante é só o atualizador da Mesa em produção (endpoint/chave/
+  default-on do Lucas, D29.7) e o par visual do diálogo Sobre na verificação
+  final — dono: Lucas/verificação.
 - [x] Instaladores Windows/Linux além do CI (item 16 / §7.1):
   `.deb`/AppImage provados no Ubuntu 22.04.5 e RPM instalado,
   executado e removido em contêiner Fedora 43 (menu Fedora não
