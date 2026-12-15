@@ -193,6 +193,12 @@ com teste novo em `migracao_testes.rs`/`migracao-pasta-e2e.test.mjs`:
   (`origem_alterada_reprova_mudanca_durante_a_coleta`); o fluxo de
   retentativa 1× foi revisado por leitura, sem teste concorrente
   determinístico (lacuna declarada).
+- **Comparação de caminhos nos testes Rust no Windows:** os asserts de
+  `config.json` e de `pdf-notes.json` comparavam texto com `/` fixo, mas o
+  caminho reescrito sai com separador nativo (`\`) no Windows; passaram a
+  comparar `Path`/`PathBuf` (e o `pdf-notes.json` é interpretado em vez de
+  `contains`). CI `49434917733` reprovou só nesses dois asserts de teste no
+  Windows (macOS e Linux verdes, E2E verde nos dois).
 
 Vermelho/verde medidos: no código de 4024f37 a revisão 1 registrou 7 falhas
 comportamentais novas (32 s, trava velha); no código de 8b9321f os 14 testes

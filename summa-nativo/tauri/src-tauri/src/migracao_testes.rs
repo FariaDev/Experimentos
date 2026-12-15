@@ -181,10 +181,10 @@ fn duas_formas_copiam_e_leitores_reais_leem_da_copia() {
         let externo = cfg["courses"][1]["path"].as_str().unwrap();
         assert!(externo.contains("materia-externa"), "curso externo intacto: {externo}");
         let curso_rt = cfg["courses"][0]["path"].as_str().unwrap();
-        assert_eq!(curso_rt, destino.join("learning/Courses/calc-sintetico").to_string_lossy(),
+        assert_eq!(Path::new(curso_rt), destino.join("learning/Courses/calc-sintetico"),
             "curso do runtime reescrito para a copia");
         let vault = cfg["vaultPath"].as_str().unwrap();
-        assert_eq!(vault, destino.join("cofre").to_string_lossy(), "cofre dentro do runtime reescrito");
+        assert_eq!(Path::new(vault), destino.join("cofre"), "cofre dentro do runtime reescrito");
 
         // Leitores reais do porte.
         let bounds = crate::geometria::ler_guardados_do_estado(&destino.to_string_lossy()).unwrap();
@@ -195,8 +195,10 @@ fn duas_formas_copiam_e_leitores_reais_leem_da_copia() {
         assert_eq!(crate::estudo::listar_livros(&destino), vec![ID_LIVRO.to_string()]);
         assert!(crate::estudo::ler_livro(&destino, ID_LIVRO, "leitura.json").unwrap().is_some());
         // Caminho absoluto dentro do runtime, dentro de JSON, reescrito.
-        let notas = std::fs::read_to_string(destino.join("estudo/pdf-notes.json")).unwrap();
-        assert!(notas.contains(&destino.join(&format!("livros/{ID_LIVRO}/livro.pdf")).to_string_lossy().into_owned()),
+        let notas: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(destino.join("estudo/pdf-notes.json")).unwrap()).unwrap();
+        let pdf_nota = notas["items"][0]["pdf"].as_str().unwrap();
+        assert_eq!(Path::new(pdf_nota), destino.join(&format!("livros/{ID_LIVRO}/livro.pdf")),
             "PDF da nota reescrito: {notas}");
         assert!(!res.copiados.is_empty());
         let _ = sha256_hex(b"sintetico");
@@ -214,7 +216,7 @@ fn gravar_pelo_porte_muda_so_a_copia() {
     crate::estudo::gravar_livro(&destino, ID_LIVRO, "leitura.json", "eyJwYWdpbmEiOjJ9").unwrap();
     // Nota em matéria que morava no runtime (curso reescrito no config).
     let pasta = crate::config::pasta_curso_do_dir(&destino.to_string_lossy(), "calc-sintetico").unwrap();
-    assert_eq!(pasta, destino.join("learning/Courses/calc-sintetico").to_string_lossy());
+    assert_eq!(PathBuf::from(&pasta), destino.join("learning/Courses/calc-sintetico"));
     gravar(Path::new(&pasta), "Notas/nota-nova.md", b"antes\n");
     let lida = crate::estudo::ler_nota(Path::new(&pasta), "Notas/nota-nova.md").unwrap();
     crate::estudo::gravar_nota(Path::new(&pasta), "Notas/nota-nova.md", "conteudo novo\n",
@@ -416,8 +418,8 @@ fn origem_por_link_canonico_nao_duplica_runtime() {
     assert!(destino.join("estado.json").is_file(), "desk.json mapeado para estado.json");
     let copiado: serde_json::Value = serde_json::from_slice(
         &std::fs::read(destino.join("config.json")).unwrap()).unwrap();
-    assert_eq!(copiado["courses"][0]["path"].as_str().unwrap(),
-        destino.join("learning/Courses/calc-sintetico").to_string_lossy());
+    assert_eq!(Path::new(copiado["courses"][0]["path"].as_str().unwrap()),
+        destino.join("learning/Courses/calc-sintetico"));
 }
 
 #[test]
