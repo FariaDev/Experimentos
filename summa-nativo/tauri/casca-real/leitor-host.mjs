@@ -9,7 +9,7 @@
 
 import {
   PREFIXO_LEGADO, PREVISAO_INDISPONIVEL, RE_DESCRITOR_LEGADO, RE_ID_LATERAL_LEGADO, RE_PI_LEGADO,
-  analisarConversaPi, analisarDescritorLateral, analisarDescritorNativo, ehObjetoLegado,
+  analisarConversaPi, analisarDescritorLateral, analisarDescritorNativo, ehObjetoLegado, ehRetomavelLateralLegado,
   baseDeRelativo, montarAtividadesLegadas, normalizarMensagensLegadas, relativoDeToken, textoLegado, tokenDeRelativo,
 } from './leitor-legado.mjs';
 
@@ -268,7 +268,23 @@ function criarLeitorLegado(deps) {
           };
           descritor.mainSession = reescrever(textoLegado(descritor.mainSession));
           if (ehObjetoLegado(descritor.context)) descritor.context.mainSession = descritor.mainSession;
-          descriptors[id] = {...descritor, legado: true};
+          /* O `ses_` do lateral mora no descritor nativo do `nativePath`
+             (o `resume` do `connectSide` fiel): resolvê-lo aqui decide a
+             retomada na fronteira — o shim só consome o campo pronto. */
+          /** @type {{nativeSessionId: string, model: string, token: string} | null} */
+          let retomadaLegada = null;
+          const baseNativo = baseDeRelativo(textoLegado(descritor.nativePath).replace(/\\/g, '/'));
+          if (RE_DESCRITOR_LEGADO.test(baseNativo)) {
+            const relNativo = `conversations/${baseNativo}`;
+            const registroNativo = analisarDescritorNativo(await lerTexto(relNativo), relNativo);
+            if (registroNativo && ehRetomavelLateralLegado(descritor, registroNativo)) {
+              retomadaLegada = {
+                nativeSessionId: textoLegado(registroNativo.nativeSessionId),
+                model: textoLegado(registroNativo.model), token: tokenDeRelativo(relNativo),
+              };
+            }
+          }
+          descriptors[id] = {...descritor, legado: true, ...(retomadaLegada ? {retomadaLegada} : {})};
         }
         return {mapping, descriptors};
       })();
