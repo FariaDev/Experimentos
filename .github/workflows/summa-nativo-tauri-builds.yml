@@ -313,7 +313,7 @@ jobs:
           elif [ "$RUNNER_OS" = "Windows" ]; then
             BIN="$ALVO/summa-nativo-tauri.exe"
           else
-            BIN="$ALVO/bundle/macos/Summa Nativo Tauri.app/Contents/MacOS/summa-nativo-tauri"
+            BIN="$ALVO/bundle/macos/Summa.app/Contents/MacOS/summa-nativo-tauri"
           fi
           test -x "$BIN" || { echo "BLOQUEIO: binario do porte ausente em $BIN"; exit 1; }
           $PRE node scripts/provar-pdf-escala.mjs --binario "$BIN" --saida "pdf-escala-medicao/${{ matrix.label }}" --ref scripts/pdf-escala-referencia.json --png

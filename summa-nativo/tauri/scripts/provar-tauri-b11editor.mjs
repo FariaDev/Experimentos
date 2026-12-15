@@ -26,7 +26,7 @@ const ITEM_DESLOC_Y = Number(process.env.EDITOR_ITEM_DESLOC_Y || 25);
 const DIAG = process.env.EDITOR_DIAG === '1';
 const APP_ORIGEM = path.join(
   process.env.HOME || '', 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos',
-  'Summa Nativo Tauri.app',
+  'Summa.app',
 );
 const APP_NOVO = path.join(PROVA, 'SummaTauriB11Editor.app');
 const BIN = path.join(APP_NOVO, 'Contents/MacOS/summa-nativo-tauri');

@@ -61,7 +61,7 @@ function mundoFake(janelas, escolhaInicial = null) {
 
 test('captureReady sem escolha captura a janela do Xournal++ da frente', async () => {
   const {chamadas, metodos} = mundoFake([
-    janela({id: 1, app: 'Summa Nativo Tauri', title: 'Estudo'}),
+    janela({id: 1, app: 'Summa', title: 'Estudo'}),
     janela({id: 2, app: 'Xournal++', title: 'Caderno - Xournal++'}),
     janela({id: 3, app: 'Finder', title: 'Pasta'}),
   ]);
@@ -208,7 +208,7 @@ test('a decisão do shim é a decisão do Bend nos mesmos casos', () => {
     [[janela({id: 1, app: 'Xournal++'}), janela({id: 2, app: 'Finder'})], {app: 'Finder', key: 'finder'}],
     [[janela({id: 1, app: 'Xournal++'})], {app: 'Finder', key: 'finder'}],
     [[janela({id: 1, app: 'Window Server'}), janela({id: 2, app: 'Xournal++'})], null],
-    [[janela({id: 1, app: 'Summa Nativo Tauri'}), janela({id: 2, app: 'Xournal++'})], null],
+    [[janela({id: 1, app: 'Summa'}), janela({id: 2, app: 'Xournal++'})], null],
     [[janela({id: 1, app: 'Xournal++', largura: 50, altura: 50}), janela({id: 2, app: 'Finder'})], null],
     [[janela({id: 1, app: 'Xournal++'})], {app: 'Xournal++', key: 'xournal++'}],
     [[janela({id: 1, app: 'Notification Center'}), janela({id: 2, app: 'Blocos'})], {app: 'Blocos', key: 'blocos'}],

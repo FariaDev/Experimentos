@@ -22,7 +22,7 @@ const CAPTURAS = path.join(RAIZ_PORT, 'capturas-prova-b11f12');
 const APP_NOVO = path.join(BASE, 'SummaTauriB11F12.app');
 const BUNDLE = path.join(
   process.env.HOME || '', 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos',
-  'Summa Nativo Tauri.app',
+  'Summa.app',
 );
 const BIN = path.join(APP_NOVO, 'Contents/MacOS/summa-nativo-tauri');
 const TEMPLATE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b11f8-prova/casca-lado-claro');

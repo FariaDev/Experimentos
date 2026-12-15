@@ -29,7 +29,7 @@ const CAPTURAS = path.join(RAIZ_PORT, 'capturas-prova-b11-ambitus-gui');
 const AMBITUS_BIN = '/Applications/Ambitus.app/Contents/MacOS/Ambitus';
 const BUNDLE = process.env.SUMMA_AMBITUS_BUNDLE || path.join(
   process.env.HOME || '', 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos',
-  'Summa Nativo Tauri.app',
+  'Summa.app',
 );
 const MARCADOR = 'Curso Sintetico Ambitus B11';
 const TEXTO_TINTA_FAKE = 'texto da tinta sintética B11';
