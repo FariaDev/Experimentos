@@ -1,0 +1,16 @@
+fiel: capturas-webkit-controls/antes-fiel-backup-claro-estrutura.json (locale pt-BR, 1264 linhas)
+porte: capturas-webkit-controls/depois-porte-backup-claro-estrutura.json (locale pt-BR, 1265 linhas)
+bases normalizadas: /Users/would/Library/Caches/summa-nativo/casca-webkit-prova/runtime153-g4-claro-backup | /Users/would/Library/Caches/summa-nativo/iso-provar-tauri-g4-45DyIT/runtime/virgem
+recorte: fiel=body>dialog:nth-of-type(16) porte=body>dialog:nth-of-type(16) (prefixo removido)
+CHEIO: falhas=2841 avisos=80 [CAIXA=828 ESTILO=2010 ATTR=1 TEXTO=1 SOBRA-NO-PORTE=1]
+RECORTADO: falhas=6 avisos=0 [CAIXA=6]
+--- falhas do recorte ---
+CAIXA raiz: fiel=[235,91,720,550] porte=[235,92,720,548]
+CAIXA >form:nth-of-type(1): fiel=[236,92,718,548] porte=[236,93,718,546]
+CAIXA >form:nth-of-type(1)>div:nth-of-type(2): fiel=[236,145,718,443] porte=[236,146,718,441]
+CAIXA >form:nth-of-type(1)>div:nth-of-type(2)>nav:nth-of-type(1): fiel=[256,161,148,411] porte=[256,162,148,409]
+CAIXA >form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1): fiel=[420,161,303,411] porte=[420,162,303,409]
+CAIXA >form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(1): fiel=[420,161,303,411] porte=[420,162,303,409]
+avisos de métrica do recorte: 0
+--- falhas do cheio (resumo por classe; lista completa via estrutural-comparar.mjs) ---
+classes do cheio: CAIXA=828 ESTILO=2010 ATTR=1 TEXTO=1 SOBRA-NO-PORTE=1

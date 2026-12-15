@@ -47,6 +47,7 @@ import {ARQUIVO_ROTULOS, criarBiblioteca} from './biblioteca-shim.mjs';
    copiados para `Summa Nativo/`): host sobre `casca_legado_*` + parsers. */
 import {criarLeitorLegado} from './leitor-host.mjs';
 import {PREFIXO_LEGADO, ehRetomavelLegada, mesclarHistoricoRetomada, rotuloDeSessaoLegada} from './leitor-legado.mjs';
+import {transcricaoImportada} from './backup-regras.mjs';
 /* R7 (revisão geral B.11, #81): a confirmação do link externo do applet —
    o host do `link-confirm-host.cjs` fiel sobre os ouvintes deste boot. */
 import {criarConfirmacaoDeLink} from './link-confirm-shim.mjs';
@@ -1501,6 +1502,54 @@ function aplicarEstiloAlcaTextarea() {
     + 'background-position:right 1.5px bottom 1.5px,right 1.5px bottom 1.5px}';
   document.head.appendChild(estilo);
   registrarReal('alcaTextarea', 'override da alça de redimensionar aplicado (dois traços recuados do canto)');
+}
+
+/** Checkbox das linhas do Backup (`.mesa-bkp-check`: "Incluir sessões"
+ *  do Compartilhar e as opções da prévia da restauração; medido
+ *  15/12 nas fotos da prévia do r3par dos dois lados, nos dois
+ *  temas): sem regra de appearance no autor (só
+ *  `.mesa-bkp-check input{accent-color:var(--primary)}`), o Chromium
+ *  pinta caixa quadrada de 13px — recuo de 1px na 1ª linha do arco
+ *  (≈ raio 2px), borda rgb(118,118,118) claro / rgb(133,133,133)
+ *  escuro, interior branco/#3B3B3B — e o WebKit pinta squircle
+ *  (recuo de 2,5px na 1ª linha, borda rgb(62,62,62) no claro).
+ *  Mesma causa e mesmos valores medidos da checkbox do Plano;
+ *  `--primary` é `var(--accent-fill)` (o token do `accent-color`
+ *  do autor), então a marcada reutiliza o preenchimento e a marca
+ *  daquela correção, escalados da caixa de 14px para 13px.
+ *  O `appearance` computado diverge da fiel (`none` × `auto`) —
+ *  é o custo de desligar a pintura nativa do WebKit. */
+function aplicarEstiloCheckboxBackup() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-checkbox-backup')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-checkbox-backup';
+  estilo.textContent = '#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;width:13px;height:13px;min-width:0;min-height:0;padding:0;box-sizing:border-box;flex:none;margin:0;border:1px solid light-dark(rgb(118,118,118),rgb(133,133,133));border-radius:2px;background:var(--raised)}'
+    + '#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]:checked{background:var(--accent-fill);border-color:var(--accent-fill)}'
+    + '#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]:checked::after{content:"";position:absolute;left:4px;top:1px;width:3px;height:7px;border-right:2px solid light-dark(rgb(255,255,255),rgb(38,38,38));border-bottom:2px solid light-dark(rgb(255,255,255),rgb(38,38,38));transform:rotate(45deg)}'
+    + '#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]:focus-visible{outline:2px solid var(--accent-fill);outline-offset:1px}';
+  document.head.appendChild(estilo);
+  registrarReal('checkboxBackup', 'override da checkbox do Backup aplicado (caixa 13px, raio 2px)');
+}
+
+/** Campo de pasta do Backup (`.mesa-bkp-row` de texto: destino,
+ *  destino do Git e do Compartilhar; medido 15/12 nos despejos
+ *  travados dos dois temas): a fiel fecha em 180px — o
+ *  `min-width:180px` do autor — e o porte em 192px, alargando a
+ *  seção em 12px (o botão seguinte desloca junto). O tamanho
+ *  intrínseco do input no WebKit passa do piso e alarga a
+ *  contribuição da linha; o teto de 180px fecha essa
+ *  contribuição no valor da fiel (a base flex de 180px, sozinha,
+ *  não moveu a medida). Abaixo de 640px o painel vira coluna e
+ *  a seção estica: lá o crescimento da fiel fica intacto. */
+function aplicarEstiloCampoPastaBackup() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-campo-pasta-backup')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-campo-pasta-backup';
+  estilo.textContent = '@media (min-width:640px){#mesa-backup-panel .mesa-bkp-row input[type=text],#mesa-backup-panel .mesa-bkp-row input[type=url]{max-width:180px}}';
+  document.head.appendChild(estilo);
+  registrarReal('campoPastaBackup', 'override do teto do campo de pasta do Backup aplicado (180px)');
 }
 
 
@@ -3694,10 +3743,12 @@ async function autorizadasBiblioteca() {
      corrente sempre entram. */
   if (leitorLegado) {
     for (const linha of await leitorLegado.listarConversas()) {
-      /* Retomada: `ses_` já adotado vira linha da loja própria (acima) — a
-         linha legada some para a conversa não duplicar na biblioteca. */
-      if (linha.nativeSessionId && Array.isArray(lojaTutor?.sessions)
-        && lojaTutor.sessions.some((/** @type {any} */ s) => s?.id === linha.nativeSessionId)) {
+      /* Retomada: `ses_` já adotado (ou a raiz legada, quando o descritor
+         não tinha `ses_`) vira linha da loja própria (acima) — a linha
+         legada some para a conversa não duplicar na biblioteca. */
+      if (Array.isArray(lojaTutor?.sessions)
+        && lojaTutor.sessions.some((/** @type {any} */ s) => (linha.nativeSessionId && s?.id === linha.nativeSessionId)
+          || s?.legadoRaiz === linha.session)) {
         continue;
       }
       const conhecido = linha.courseId === ID_LIVRE || nomesCursos.has(linha.courseId)
@@ -3865,6 +3916,8 @@ const deskReal = {
       aplicarEstiloBackupGeometria();
       aplicarEstiloCheckboxPlano();
       aplicarEstiloAlcaTextarea();
+      aplicarEstiloCheckboxBackup();
+      aplicarEstiloCampoPastaBackup();
       aplicarEstiloMateriasLineHeight();
       aplicarEstiloProximosLineHeight();
       aplicarEstiloLeitorLineHeight();
@@ -4281,14 +4334,25 @@ const deskReal = {
     /* B.11 (B8#4): fatos para o texto integral das instruções — idioma do
        tutor, programa do Conferir e busca do estado em memória; o perfil é
        resolvido no Rust (`casca_tutor_perfil`). */
-    instrucoesFatos: () => ({
-      tutorLanguage: String(estadoEmMemoria?.tutorLanguage || 'follow'),
-      writingApp: String(estadoEmMemoria?.conferirApp?.app || ''),
-      webSearch: estadoEmMemoria?.webSearch === true,
-      courseId: String(estadoEmMemoria?.courseId || 'curso-b1'),
-      courseDir: '',
-      vaultPath: '',
-    }),
+    instrucoesFatos: async (/** @type {string} */ sessaoId) => {
+      let transcript = '';
+      try {
+        const loja = await lerLojaTutorRetomada();
+        const alvo = sessaoId
+          ? loja.sessions.find((/** @type {any} */ s) => s?.id === sessaoId)
+          : loja.sessions.find((/** @type {any} */ s) => s?.id === loja.current);
+        if (alvo && typeof alvo.importedTranscript === 'string') transcript = alvo.importedTranscript;
+      } catch { /* sem loja: instruções seguem sem transcript, como sessão própria */ }
+      return {
+        tutorLanguage: String(estadoEmMemoria?.tutorLanguage || 'follow'),
+        writingApp: String(estadoEmMemoria?.conferirApp?.app || ''),
+        webSearch: estadoEmMemoria?.webSearch === true,
+        courseId: String(estadoEmMemoria?.courseId || 'curso-b1'),
+        courseDir: '',
+        vaultPath: '',
+        transcript,
+      };
+    },
   }),
   /* GeoGebra real (B.4): métodos em ggb-quadro.mjs. */
   ...metodosGgbQuadro,
@@ -4576,15 +4640,16 @@ novoCaminhoTutorApoio = deskReal.newSession;
 /* Leitor legado da 1.5.3: as conversas copiadas para `conversations/` entram
    na biblioteca e no seletor de histórico e abrem em leitura (mensagens do
    descritor/Pi, anexos resolvidos), como as sessões de motor antigo da
-   fiel. Retomada (fatia retomada-legada): a conversa `opencode` com
-   `nativeEstablished: true` continua de verdade, como na fiel — o `ses_`
-   do descritor é adotado na loja própria (`tutor-sessoes.json`), a sessão é
-   garantida no servidor do porte (`GET` → `POST {id}` se ele não a conhece,
-   o `admitSession` fiel) e o turno vai pelo tutor real/fake de sempre;
-   o histórico mescla retrato×servidor pela regra fiel (ver
+   fiel. Retomada (fatias retomada-legada + retomada-legado-restante): a
+   conversa `opencode` continua de verdade, estabelecida ou não, como na
+   fiel — o `ses_` do descritor é adotado na loja própria
+   (`tutor-sessoes.json`) ou, sem ele, um id próprio é cunhado nela; a
+   sessão é garantida no servidor do porte (`GET` → `POST {id}` se ele não
+   a conhece, o `admitSession` fiel) e o turno vai pelo tutor real/fake de
+   sempre; o histórico mescla retrato×servidor pela regra fiel (ver
    `mesclarHistoricoRetomada`). O arquivo legado nunca é escrito: o retrato
    vive na loja própria como `mensagensLegadas` da entrada adotada.
-   Pi/Claude/não-estabelecida seguem somente leitura, como na fiel. */
+   Pi/Claude seguem somente leitura, como na fiel. */
 leitorLegado = criarLeitorLegado({invoke, registrar: registrarReal});
 
 /** Teto do `casca_estudo_gravar` (cupado no Rust): retrato maior que ele
@@ -4637,10 +4702,17 @@ async function gravarLojaTutorRetomada(loja, entrada) {
 async function adotarConversaLegadaOpencode(token, dados) {
   const loja = await lerLojaTutorRetomada();
   const ses = String(dados.nativeSessionId || '');
-  let entrada = loja.sessions.find((/** @type {any} */ s) => s?.id === ses) || null;
+  /* Sem `ses_` no descritor (o `null` fiel), a raiz legada é a chave: a
+     reabertura encontra a entrada já cunhada em vez de cunhar outra. */
+  let entrada = (ses ? loja.sessions.find((/** @type {any} */ s) => s?.id === ses) : null)
+    || loja.sessions.find((/** @type {any} */ s) => s?.legadoRaiz === token) || null;
   if (!entrada) {
+    /* Id cunhado no padrão das sessões próprias (o servidor fiel cunharia o
+       dele no POST sem id; aqui o `POST {id}` do porte garante o mesmo). */
+    if (!ses) loja.counter = Number(loja.counter) + 1;
+    const idAdotado = ses || `ses_local_${loja.counter}`;
     entrada = {
-      id: ses, path: `tutor/${ses}`,
+      id: idAdotado, path: `tutor/${idAdotado}`,
       label: String(dados.preview || 'Conversa legada'), preview: String(dados.preview || ''),
       started: Number(dados.started) || Date.now(),
       engine: 'opencode', origin: 'mesa', model: String(dados.model || ''),
@@ -4657,7 +4729,25 @@ async function adotarConversaLegadaOpencode(token, dados) {
     }
     if (!entrada.preview && dados.preview) entrada.preview = String(dados.preview);
   }
-  loja.current = ses;
+  /* Fiel `prepareNative` (`tutor-engine-host.cjs:232-235`): o transcript
+     importado é carimbado uma vez ao retomar opencode NÃO estabelecido com
+     mensagens (ou preservado do descritor, quando já existe), e entra no
+     prompt do tutor como o `record.importedTranscript` de `:243`. O
+     descritor legado nunca é escrito; vive na entrada da loja própria. */
+  if (!entrada.importedTranscript) {
+    const baseMensagens = Array.isArray(dados.mensagensBase) ? dados.mensagensBase : [];
+    const transcricaoLegada = typeof dados.importedTranscript === 'string' && dados.importedTranscript ? dados.importedTranscript : '';
+    if (transcricaoLegada) {
+      entrada.importedTranscript = transcricaoLegada;
+      if (Number.isInteger(dados.importedPrefixLength) && dados.importedPrefixLength > 0) {
+        entrada.importedPrefixLength = dados.importedPrefixLength;
+      }
+    } else if (dados.nativeEstablished !== true && baseMensagens.length) {
+      entrada.importedTranscript = transcricaoImportada(baseMensagens);
+      entrada.importedPrefixLength = baseMensagens.length;
+    }
+  }
+  loja.current = entrada.id;
   await gravarLojaTutorRetomada(loja, entrada);
   return entrada;
 }
@@ -4740,11 +4830,14 @@ async function abrirLegado(token, courseIdHint = '') {
   }
   lateral.suspender();
   const retomavel = ehRetomavelLegada(dados);
-  const sesLegado = retomavel ? String(dados.nativeSessionId || '') : '';
+  /* O id vivo é o da entrada adotada: o `ses_` do descritor quando ele
+     existe, ou o cunhado na loja própria quando o descritor não tinha. */
+  let sesLegado = '';
   if (retomavel) {
     /* Adoção + sessão corrente do tutor: daqui em diante a conversa é uma
        sessão do porte (loja, `current`, tradutor), com o retrato legado. */
     const entrada = await adotarConversaLegadaOpencode(token, dados);
+    sesLegado = String(entrada.id || '');
     trocarSessaoAtual({
       id: entrada.id, path: entrada.path, label: entrada.label, title: entrada.label,
       preview: entrada.preview, at: entrada.started, started: entrada.started,
@@ -4784,10 +4877,14 @@ async function abrirLegado(token, courseIdHint = '') {
     const escopo = estadoEmMemoria.courseId === ID_LIVRE
       ? ID_LIVRE : String(estadoEmMemoria.courseId || 'curso-b1');
     /* Legado já adotado na retomada sai da loja do porte: a linha legada
-       some para a conversa não aparecer duas vezes no seletor. */
+       some para a conversa não aparecer duas vezes no seletor. Sem `ses_`
+       no descritor, a raiz legada da entrada adotada é quem casa. */
     const adotados = new Set((lista || []).map((/** @type {any} */ item) => item?.id).filter(Boolean));
+    const raizesAdotadas = new Set((await lerLojaTutorRetomada()).sessions
+      .map((/** @type {any} */ s) => s?.legadoRaiz).filter(Boolean));
     const legadas = (await leitorLegado.listarConversas())
-      .filter((linha) => !(linha.nativeSessionId && adotados.has(linha.nativeSessionId)))
+      .filter((linha) => !(linha.nativeSessionId && adotados.has(linha.nativeSessionId))
+        && !raizesAdotadas.has(linha.session))
       .filter((linha) => linha.courseId === escopo
         || (escopo === 'curso-b1' && linha.courseId === 'curso-b1'))
       .map((linha) => ({

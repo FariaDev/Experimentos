@@ -130,7 +130,7 @@ fn ler_loja(dir: &Path) -> Map<String, Value> {
     if meta.len() as usize > MAX_STORED_BYTES {
         return Map::new();
     }
-    let Ok(texto) = std::fs::read_to_string(&caminho) else {
+    let Ok(texto) = crate::config::ler_texto_com_retry(&caminho) else {
         return Map::new();
     };
     let Ok(bruto) = serde_json::from_str::<Value>(&texto) else {

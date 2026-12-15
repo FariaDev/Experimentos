@@ -182,7 +182,7 @@ pub fn limites_do_valor(valor: &serde_json::Value) -> Option<Limites> {
 /// mesma semente valer dos dois lados. Estado ausente ou torto vale
 /// "nenhum".
 pub fn ler_guardados_do_estado(dir: &str) -> Option<Limites> {
-    let texto = std::fs::read_to_string(format!("{dir}/estado.json")).ok()?;
+    let texto = crate::config::ler_texto_com_retry(std::path::Path::new(&format!("{dir}/estado.json"))).ok()?;
     bounds_do_estado(&texto)
 }
 
@@ -218,7 +218,7 @@ pub fn mesclar_bounds_no_estado(texto: &str, limites: Limites) -> Result<String,
 
 pub fn gravar_bounds_no_estado(dir: &str, limites: Limites) -> Result<(), String> {
     let caminho = std::path::Path::new(dir).join("estado.json");
-    let texto = match std::fs::read_to_string(&caminho) {
+    let texto = match crate::config::ler_texto_com_retry(&caminho) {
         Ok(texto) => texto,
         Err(erro) if erro.kind() == std::io::ErrorKind::NotFound => "{}".to_string(),
         Err(erro) => return Err(format!("leitura de estado.json: {erro}")),
@@ -229,7 +229,7 @@ pub fn gravar_bounds_no_estado(dir: &str, limites: Limites) -> Result<(), String
 
 /// Lê os limites guardados; arquivo ausente ou torto vale "nenhum".
 pub fn ler_guardados(dir: &str) -> Option<Limites> {
-    let texto = std::fs::read_to_string(format!("{dir}/janela-limites.json")).ok()?;
+    let texto = crate::config::ler_texto_com_retry(std::path::Path::new(&format!("{dir}/janela-limites.json"))).ok()?;
     let g: LimitesGuardados = serde_json::from_str(&texto).ok()?;
     if g.width > 0.0 && g.height > 0.0 && g.x.is_finite() && g.y.is_finite() {
         Some(g.para_limites())

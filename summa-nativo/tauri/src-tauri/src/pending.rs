@@ -386,7 +386,7 @@ fn ler_loja(dir: &str) -> HashMap<String, Entrada> {
     if meta.len() as usize > MAX_STORED_BYTES {
         return HashMap::new();
     }
-    let Ok(texto) = std::fs::read_to_string(&caminho) else { return HashMap::new() };
+    let Ok(texto) = crate::config::ler_texto_com_retry(std::path::Path::new(&caminho)) else { return HashMap::new() };
     let Ok(bruto) = serde_json::from_str::<Value>(&texto) else { return HashMap::new() };
     let Some(obj) = bruto.as_object() else { return HashMap::new() };
     let mut out = HashMap::new();

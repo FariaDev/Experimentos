@@ -310,7 +310,7 @@ fn erro_id(recebido: &str) -> String {
 /// na forma do `HistoryMediaEntry` fiel). Arquivo ausente ou quebrado
 /// vale como registro vazio — quem chama recusa o id como fora do registro.
 fn registro_historico(dir: &Path) -> serde_json::Map<String, serde_json::Value> {
-    let texto = std::fs::read_to_string(dir.join("history-media.json")).unwrap_or_default();
+    let texto = crate::config::ler_texto_com_retry(&dir.join("history-media.json")).unwrap_or_default();
     serde_json::from_str::<serde_json::Value>(&texto)
         .ok()
         .and_then(|v| v.as_object().cloned())
