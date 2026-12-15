@@ -154,6 +154,7 @@ resto 58).
 
 ## Leitor de PDF (B.2 em diante)
 
+- [~] PDF Linux: títulos com caixa ~6,8% maiores que na 1.5.3 por arredondamento do WebKitGTK; quebras e escala do corpo iguais (medido com `pdftotext -bbox` em PDFs reais: h2 "Parte" fiel 39,54×19,65 pt × porte Linux 42,25×21,00 pt, +6,9% em largura e altura; h1 "Aula de prova: óptica geométrica" fiel 217,54×22,80 pt × porte 230,07×24,36 pt, +5,8% × +6,8%). A hipótese anterior de "~3,3% menores" (a fonte 10,64 pt do corpo reduziria os títulos) não confere: h1/h2 têm `font-size` fixo em pt no template (20 pt / 14,5 pt) e não herdam o corpo. Dono: Lucas.
 - [x] Fatia fase 0/A.1: PDF sintético 1000 pp., numeração impressa,
   salto impressa 700 → física 710, busca com contador Bend, orçamento
   de memória 20 Mpx (leitor próprio da fatia, não o da casca real).
@@ -708,6 +709,11 @@ resto 58).
   acúmulo ao vivo do cronômetro durante as capturas
   sequenciais (Δ de 1 min nos totais/dom, documentado no
   RESULTADO).
+  **Revisão 15/12 (Duet):** o par de Estatísticas com acúmulo ao vivo do
+  cronômetro ("2 min" × "menos de 1 min") é INVÁLIDO pelo método (relógio
+  congelado é obrigatório). Não marcar `[x]` até a recaptura nos dois temas
+  com relógio congelado igual nos dois lados; fatia `harness-relogio` na
+  fila antes do leitor de conversas.
 - **Nota editor P0 (revisão da área do editor/tinta, sem caixa
   própria):** PDF aberto por diálogo/drop no porte só era
   autorizável depois do save do painel entrar em `state.pdfs`
@@ -1859,3 +1865,17 @@ resposta dele.
 ## Nota 2026-12-14 23:25 BRT (Duet) — histórico de conversas
 
 Novo `[~]` no Chat do tutor: "histórico de conversas/sidechats/activities da 1.5.3 não exibido no porte", dono **orquestradora**; é lacuna de paridade, não diferença aceita, e fecha antes do 1:1. Decisão A do Duet: a migração para `Summa Nativo` copia e preserva esses dados, e a fatia "leitor de conversas e histórico do tutor" fica na fila logo depois da fatia de altura de linha. Contagem mecânica por checkboxes (qualquer indentação): **41 `[x]`, 15 `[~]`, 0 `[ ]`**.
+
+## Nota 2026-12-15 02:10 BRT — PDF Linux (títulos) e Estatísticas
+
+- Novo `[~]` no Leitor de PDF: títulos impressos no Linux com caixa ~6,8%
+  maiores que na 1.5.3 por arredondamento do WebKitGTK (medida por
+  `pdftotext -bbox` em PDFs reais — h2 "Parte" 39,54×19,65 pt na fiel ×
+  42,25×21,00 pt no porte; h1 217,54×22,80 × 230,07×24,36 pt); a
+  afirmação anterior de "~3,3% menores" não confere (títulos não herdam a
+  fonte 10,64 pt do corpo). Dono: Lucas. Quebras e escala do corpo iguais.
+- Estatísticas: par de altura-linha inválido por relógio divergente; não
+  marcar `[x]`; recaptura com relógio congelado na fila antes do leitor de
+  conversas.
+- Contagem mecânica por checkboxes (qualquer indentação): **41 `[x]`, 16
+  `[~]`, 0 `[ ]`**.
