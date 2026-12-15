@@ -171,6 +171,29 @@ function Comando-Toast([string]$aumid, [string]$titulo, [string]$corpo) {
   $notificador.Show($toast)
   return "aceito"
 }
+function Comando-MsiCa([string]$caminhoMsi) {
+  $installer = New-Object -ComObject WindowsInstaller.Installer
+  $db = $installer.OpenDatabase($caminhoMsi, 0)
+  $saida = @()
+  $consultas = @(
+    "SELECT ``Action``, ``Target`` FROM ``CustomAction`` WHERE ``Action`` LIKE '%Aumid%'",
+    "SELECT ``Action``, ``Condition`` FROM ``InstallExecuteSequence`` WHERE ``Action`` LIKE '%Aumid%'"
+  )
+  foreach ($sql in $consultas) {
+    try {
+      $view = $db.OpenView($sql)
+      $view.Execute()
+      while ($rec = $view.Fetch()) {
+        $saida += "$($rec.StringData(1))=$($rec.StringData(2))"
+      }
+      $view.Close()
+    } catch {
+      $saida += "erro-sql[$sql]: $($_.Exception.Message)"
+    }
+  }
+  if ($saida.Count -eq 0) { return '(nenhuma linha)' }
+  return ($saida -join ' | ')
+}
 function Comando-Alvo([string]$caminho) {
   $shell = New-Object -ComObject WScript.Shell
   return $shell.CreateShortcut($caminho).TargetPath
@@ -199,6 +222,7 @@ while ($null -ne ($linha = [Console]::In.ReadLine())) {
       'diag' { [LojaAtalho]::Diagnostico($c[1]) }
       'autoteste' { Comando-Autoteste }
       'alvo' { Comando-Alvo $c[1] }
+      'msi-ca' { Comando-MsiCa $c[1] }
       'toast' { Comando-Toast $c[1] $c[2] $c[3] }
       'sessao' {
         $sessaoId = (Get-Process -Id $PID).SessionId

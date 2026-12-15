@@ -217,6 +217,13 @@ async function provarUmInstalador(rotulo, caminhoInstalador, win) {
         if (alvo && existsSync(alvo)) exeInstalado = alvo;
       } catch { /* cai para o exe descoberto por varredura */ }
     }
+    if (rotulo === 'msi') {
+      try {
+        registrar(`PROVA|instalador=msi|tabelasMsi=${await win('msi-ca', caminhoInstalador)}`);
+      } catch (erro) {
+        registrar(`PROVA|instalador=msi|tabelasMsi=erro: ${erro.message}`);
+      }
+    }
     if (rotulo === 'msi' && existsSync(logMsiVerbosO)) {
       const linhasCa = readFileSync(logMsiVerbosO, 'utf8').split(/\r?\n/)
         .filter((l) => l.includes('DefinirAumidAtalhoSumma'))
