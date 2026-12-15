@@ -8,8 +8,10 @@
    galeria v1, 14/12) e o override do spinner do campo "p." fica só
    nos pseudo-elementos (G2, 14/12). */
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
@@ -139,6 +141,173 @@ test('spinner do campo "p.": override só nos pseudo-elementos do #study-note-pa
   assert.match(fielNotas, /id: 'study-note-page', type: 'number'/, 'o campo fiel é input number');
   const fielQol = ler('casca-real/src/pdf/pdf-reader-qol.css');
   assert.match(fielQol, /::-webkit-inner-spin-button\{-webkit-appearance:none;margin:0\}/, 'a fiel usa a mesma declaração no outro número');
+});
+
+test('ERROVISIVEL: toast do casca_curso_notas_ler só no porte reprova; sem ele passa', () => {
+  const base = [{
+    caminho: 'body>div:nth-of-type(1)>div:nth-of-type(2)', tag: 'div', texto: '',
+    attrs: {}, rect: [10, 10, 200, 40], estilo: {},
+  }];
+  const toast = 'invalid args `rel` for command `casca_curso_notas_ler`: invalid type: map, expected a string';
+  const porteComToast = JSON.parse(JSON.stringify(base));
+  porteComToast[0].texto = toast;
+  const comToast = compararEstruturas(base, porteComToast);
+  assert.ok(
+    comToast.falhas.some((f) => f.startsWith('ERROVISIVEL ') && f.includes('casca_curso_notas_ler')),
+    `o toast só no porte vira ERROVISIVEL (falhas: ${comToast.falhas.join(' | ')})`,
+  );
+  assert.deepEqual(compararEstruturas(base, JSON.parse(JSON.stringify(base))).falhas, [], 'sem o toast, o par passa');
+  const fielComToast = JSON.parse(JSON.stringify(base));
+  fielComToast[0].texto = toast;
+  assert.ok(
+    !compararEstruturas(fielComToast, porteComToast).falhas.some((f) => f.startsWith('ERROVISIVEL ')),
+    'texto de erro igual nos dois lados não é ERROVISIVEL',
+  );
+  const porteComum = JSON.parse(JSON.stringify(base));
+  porteComum[0].texto = 'Notas 2';
+  assert.ok(
+    !compararEstruturas(base, porteComum).falhas.some((f) => f.startsWith('ERROVISIVEL ')),
+    'texto comum sem padrão de erro não é ERROVISIVEL',
+  );
+});
+
+test('raios longhands no despejo e raio diferente gera ESTILO', () => {
+  const fonte = extrairFonteDespejo(ler('casca-real/shim-boot.mjs'));
+  for (const raio of [
+    'border-top-left-radius', 'border-top-right-radius',
+    'border-bottom-left-radius', 'border-bottom-right-radius',
+  ]) {
+    assert.ok(fonte.includes(`'${raio}'`), `o despejo extrai ${raio}`);
+  }
+  const base = [{
+    caminho: 'body>div:nth-of-type(1)>input:nth-of-type(1)', tag: 'input', texto: '',
+    attrs: {}, rect: [10, 10, 100, 30],
+    estilo: {
+      'border-top-left-radius': '8px', 'border-top-right-radius': '8px',
+      'border-bottom-left-radius': '8px', 'border-bottom-right-radius': '8px',
+    },
+  }];
+  const porte = JSON.parse(JSON.stringify(base));
+  porte[0].estilo['border-top-left-radius'] = '12px';
+  assert.match(
+    compararEstruturas(base, porte).falhas[0],
+    /^ESTILO .* border-top-left-radius: fiel=8px porte=12px/,
+  );
+});
+
+/** Despejo compacto sintético no formato novo (tabelas + linhas posicionais). */
+function despejoCompactoSintetico() {
+  return {
+    locale: 'pt-BR',
+    propriedades: ['color', 'border-top-left-radius', '::placeholder-color'],
+    estilos: [
+      ['rgb(1, 1, 1)', '8px', ''],
+      ['rgb(1, 1, 1)', '12px', 'rgb(9, 9, 9)'],
+    ],
+    tags: ['body', 'div', 'input'],
+    linhas: [
+      [-1, 0, 1, '', {}, [0, 0, 100, 100], 0],
+      [0, 1, 1, '', {}, [0, 0, 50, 50], 0],
+      [1, 2, 3, '', {placeholder: 'Buscar'}, [0, 0, 10, 10], 1],
+    ],
+  };
+}
+
+test('compacto: normalizar expande pai/tag/nth e tabelas; vazio de placeholder some', () => {
+  const normalizadas = normalizarColecao(despejoCompactoSintetico(), []);
+  assert.deepEqual(normalizadas.map((l) => l.caminho), [
+    'body',
+    'body>div:nth-of-type(1)',
+    'body>div:nth-of-type(1)>input:nth-of-type(3)',
+  ]);
+  assert.deepEqual(normalizadas.map((l) => l.tag), ['body', 'div', 'input']);
+  assert.equal(normalizadas[0].estilo['border-top-left-radius'], '8px');
+  assert.ok(!('::placeholder-color' in normalizadas[1].estilo), 'sem placeholder, a chave não entra (como no formato legado)');
+  assert.equal(normalizadas[2].estilo['::placeholder-color'], 'rgb(9, 9, 9)');
+  const legado = [
+    {caminho: 'body', tag: 'body', texto: '', attrs: {}, rect: [0, 0, 100, 100], estilo: {color: 'rgb(1, 1, 1)', 'border-top-left-radius': '8px'}},
+    {caminho: 'body>div:nth-of-type(1)', tag: 'div', texto: '', attrs: {}, rect: [0, 0, 50, 50], estilo: {color: 'rgb(1, 1, 1)', 'border-top-left-radius': '8px'}},
+    {caminho: 'body>div:nth-of-type(1)>input:nth-of-type(3)', tag: 'input', texto: '', attrs: {placeholder: 'Buscar'}, rect: [0, 0, 10, 10], estilo: {color: 'rgb(1, 1, 1)', 'border-top-left-radius': '12px', '::placeholder-color': 'rgb(9, 9, 9)'}},
+  ];
+  assert.deepEqual(compararEstruturas(normalizarColecao(legado, []), normalizadas).falhas, [],
+    'compacto expandido compara igual ao legado equivalente (mesma semântica)');
+  const fonte = extrairFonteDespejo(ler('casca-real/shim-boot.mjs'));
+  assert.match(fonte, /const estilos = \[\]/, 'o despejo interna os estilos repetidos');
+  assert.match(fonte, /linhas\.push\(\[/, 'a linha compacta é posicional');
+});
+
+test('compacto: despejo do tamanho de Configurações cabe no teto KEPT_MAX_B64', () => {
+  /* 1500 linhas com valores reais de estilo (família longa, cores) e
+     caminhos de verdade: o formato legado passava de 1,1M em base64
+     (medido no despejo real, 15/12); o compacto tem de caber em 400.000. */
+  const propriedades = [
+    'color', 'background-color', 'border-top-color', 'border-top-width', 'border-top-style',
+    'font-family', 'font-size', 'font-weight', 'display', 'visibility', 'opacity', 'appearance',
+    'border-top-left-radius', 'border-top-right-radius', 'border-bottom-left-radius',
+    'border-bottom-right-radius', '::placeholder-color',
+  ];
+  const estilos = [[
+    'rgb(25, 25, 25)', 'rgba(0, 0, 0, 0)', 'rgb(141, 141, 141)', '1px', 'solid',
+    '"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif', '14px', '400',
+    'block', 'visible', '1', 'auto', '4px', '4px', '4px', '4px', '',
+  ]];
+  const tags = ['body', 'div', 'span', 'button', 'input'];
+  const linhas = [[-1, 0, 1, '', {}, [0, 0, 1190, 731], 0]];
+  for (let i = 1; i < 1500; i += 1) {
+    linhas.push([0, 1 + (i % 4), i, i % 3 ? '' : 'texto da linha', i % 17 ? {} : {title: 'rótulo'}, [10, 10 + i, 100, 20], 0]);
+  }
+  const compacto = {locale: 'pt-BR', propriedades, estilos, tags, linhas};
+  const b64 = Buffer.from(JSON.stringify(compacto), 'utf8').toString('base64');
+  assert.ok(b64.length <= 400000, `base64 ${b64.length} estourou o teto de 400000 do canal guardado`);
+});
+
+test('decodificador: kept-json e fallback em fluxo único expandem igual ao compacto', () => {
+  const compacto = despejoCompactoSintetico();
+  const esperado = normalizarColecao(compacto, []);
+  const dir = mkdtempSync(join(tmpdir(), 'estrutural-teste-'));
+  try {
+    const b64 = Buffer.from(JSON.stringify(compacto), 'utf8').toString('base64');
+    const kept = join(dir, 'sonda-estrutura.kept.json');
+    writeFileSync(kept, JSON.stringify([{origin: 'student', b64, at: 1}]));
+    const saidaKept = join(dir, 'kept.json');
+    const rodaKept = spawnSync('node', [join(RAIZ, 'scripts/estrutural-do-log.mjs'), kept, saidaKept], {encoding: 'utf8'});
+    assert.equal(rodaKept.status, 0, `kept decodifica (stderr: ${rodaKept.stderr})`);
+    assert.deepEqual(normalizarColecao(JSON.parse(readFileSync(saidaKept, 'utf8')), []), esperado);
+    const log = join(dir, 'desk.log');
+    const pedacos = [];
+    for (let p = 0; p * 140 < b64.length; p += 1) pedacos.push(`estruturaB64 "0:${p}:${b64.slice(p * 140, p * 140 + 140)}"`);
+    writeFileSync(log, `desk.estrutura "locale=pt-BR linhas=${compacto.linhas.length}"\n${pedacos.join('\n')}\n`);
+    const saidaLog = join(dir, 'log.json');
+    const rodaLog = spawnSync('node', [join(RAIZ, 'scripts/estrutural-do-log.mjs'), log, saidaLog], {encoding: 'utf8'});
+    assert.equal(rodaLog.status, 0, `fallback decodifica (stderr: ${rodaLog.stderr})`);
+    assert.deepEqual(normalizarColecao(JSON.parse(readFileSync(saidaLog, 'utf8')), []), esperado);
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
+});
+
+test('spinner do Backup: override só nos pseudo-elementos dos campos numéricos', () => {
+  const shim = ler('casca-real/shim-boot.mjs');
+  assert.match(shim, /\.mesa-bkp input\[type="number"\]::-webkit-inner-spin-button/);
+  assert.match(shim, /\.mesa-bkp input\[type="number"\]::-webkit-outer-spin-button/);
+  assert.doesNotMatch(shim, /\.mesa-bkp input\[type="number"\]\{[^}]*appearance/, 'o appearance do campo segue auto; só os pseudo somem');
+});
+
+test('checkbox do Plano: override escopado repõe caixa 14px de raio 2px da fiel', () => {
+  const shim = ler('casca-real/shim-boot.mjs');
+  assert.match(shim, /\.study-plan-row>input\[type=checkbox\]\{[^}]*appearance:none/, 'appearance none escopado na linha do Plano');
+  assert.match(shim, /\.study-plan-row>input\[type=checkbox\]\{[^}]*border-radius:2px/, 'raio 2px medido na fiel (porte pintava ~6px)');
+  assert.match(shim, /input\[type=checkbox\]:checked\{[^}]*var\(--accent-fill\)/, 'marcada com o preenchimento do acento');
+  assert.match(shim, /input\[type=checkbox\]:checked::after\{/, 'a marca da fiel é redesenhada, não a do UA');
+  assert.match(shim, /aplicarEstiloCheckboxPlano\(\);/, 'o boot aplica o override da checkbox');
+  assert.doesNotMatch(shim, /(^|\n)input\[type=checkbox\]\{[^}]*appearance:none/, 'sem regra genérica: o escopo é a linha do Plano');
+});
+
+test('alça de redimensionar: resizer do textarea redesenhado no canto como na fiel', () => {
+  const shim = ler('casca-real/shim-boot.mjs');
+  assert.match(shim, /textarea::-webkit-resizer\{[^}]*repeating-linear-gradient/, 'os traços diagonais saem do CSS, no canto');
+  assert.match(shim, /var\(--border-strong\)/, 'a cor do traço é o token da borda dos dois temas');
+  assert.match(shim, /aplicarEstiloAlcaTextarea\(\);/, 'o boot aplica o override da alça');
 });
 
 test('b6 config: locale pt-BR travado na semente e no spawn', () => {

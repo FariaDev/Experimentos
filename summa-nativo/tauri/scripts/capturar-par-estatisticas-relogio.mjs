@@ -21,7 +21,7 @@ import {promisify} from 'node:util';
 import {fileURLToPath} from 'node:url';
 
 import {ClienteCdp, derrubarArvore} from './captura-cdp.mjs';
-import {extrairFonteDespejo, filtrarEscopo} from './estrutural.mjs';
+import {expandirDespejo, extrairFonteDespejo, filtrarEscopo} from './estrutural.mjs';
 import {
   ambienteIsolado, argumentosElectronIsolados, conferirSementeSintetica,
   criarBaseIsolada, exigirMateriaSintetica, lancarAppIsolado,
@@ -555,8 +555,8 @@ function escreverRenormPorte(fiel, porte) {
 
 /** Compara escopado no diálogo e confere os textos de tempo dos dois lados. */
 async function compararPar(temaAtual, baseFiel, basePorte) {
-  const fiel = JSON.parse(readFileSync(CAMINHO_FIEL, 'utf8'));
-  const porte = JSON.parse(readFileSync(CAMINHO_RENORM, 'utf8'));
+  const fiel = expandirDespejo(JSON.parse(readFileSync(CAMINHO_FIEL, 'utf8')));
+  const porte = expandirDespejo(JSON.parse(readFileSync(CAMINHO_RENORM, 'utf8')));
   const escopo = caminhoDoDialogo(fiel.linhas);
   let saidaComparador = '';
   let codigoComparador = 0;
@@ -585,8 +585,8 @@ async function compararPar(temaAtual, baseFiel, basePorte) {
 mkdirSync(SAIDA, {recursive: true});
 const ladoFiel = await capturarFiel();
 const ladoPorte = await capturarPorte();
-const despejoFiel = JSON.parse(readFileSync(CAMINHO_FIEL, 'utf8'));
-const despejoPorte = JSON.parse(readFileSync(CAMINHO_PORTE, 'utf8'));
+const despejoFiel = expandirDespejo(JSON.parse(readFileSync(CAMINHO_FIEL, 'utf8')));
+const despejoPorte = expandirDespejo(JSON.parse(readFileSync(CAMINHO_PORTE, 'utf8')));
 escreverRenormPorte(despejoFiel, despejoPorte);
 const {iguais} = await compararPar(tema, ladoFiel.runtime, ladoPorte.casca);
 if (!iguais) {

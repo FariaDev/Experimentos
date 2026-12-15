@@ -13,7 +13,7 @@ import {mkdirSync, readFileSync, writeFileSync, existsSync, rmSync} from 'node:f
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada} from './isolamento-captura.mjs';
-import {extrairFonteDespejo} from './estrutural.mjs';
+import {expandirDespejo, extrairFonteDespejo} from './estrutural.mjs';
 
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
 const destino = process.argv[3];
@@ -196,7 +196,7 @@ try {
     if (!String(despejo?.locale || '').startsWith('pt')) {
       throw new Error(`locale da fiel ≠ pt-BR (recebido: ${JSON.stringify(despejo?.locale)}; esperado: pt*; despejo recusado)`);
     }
-    const textos = (despejo?.linhas || []).map((l) => l.texto || '').join('\n');
+    const textos = expandirDespejo(despejo).linhas.map((l) => String(l.texto || '')).join('\n');
     if (!textos.includes('Boas-vindas')) {
       throw new Error(`UI da fiel não está no assistente virgem (locale do motor: ${JSON.stringify(despejo?.locale)}; esperado: texto "Boas-vindas" no despejo)`);
     }

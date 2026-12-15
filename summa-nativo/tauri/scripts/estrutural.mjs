@@ -45,14 +45,85 @@ function normalizarTexto(texto) {
   return apagarRelogio(texto.replace(/\s+/g, ' ').trim());
 }
 
+/* ERROVISIVEL: erro de comando/IPC ou de JS vazado como texto visível
+   no porte é bug funcional, não diferença visual — o toast do bug
+   `casca_curso_notas_ler` ("invalid args ... expected a string") abriu
+   a nota Markdown vazia e passou como TEXTO/SOBRA genéricos. Cada
+   padrão nomeia uma família desse vazamento: desserialização de args
+   do comando, TypeError de JS, fetch/IPC caído, e `invoke` junto de
+   erro/falha (sozinho, "invoke" aparece em texto legítimo). Texto
+   igual nos dois lados nunca reprova aqui: pode ser texto da fiel. */
+const PADROES_ERRO_VISIVEL = [
+  /invalid args/i,
+  /expected a string/i,
+  /TypeError/,
+  /failed to fetch/i,
+  /invoke[^.]*\b(erros?|errors?|falh\w*)/i,
+  /\b(erros?|errors?|falh\w*)[^.]*invoke\b/i,
+];
+
+/**
+ * @param {string} texto @returns {boolean}
+ */
+function textoEhErroVisivel(texto) {
+  return PADROES_ERRO_VISIVEL.some((padrao) => padrao.test(texto));
+}
+
+/**
+ * Expande um despejo para o formato legado de linhas completas. Aceita
+ * o formato legado (`{linhas: [registros]}` ou o array puro) e o
+ * compacto (tabelas `propriedades`/`estilos`/`tags` + linhas
+ * posicionais `[pai, tag, nth, texto, attrs, rect, estilo]`), cuja
+ * reconstrução de `caminho` segue a cadeia de pais — a mesma função
+ * dos dois lados produz os mesmos caminhos, sem o teto de 14 níveis
+ * do `caminhoDe` legado. Valor vazio de estilo some da expansão: é o
+ * `::placeholder-color` ausente, que no legado nem entrava no registro.
+ * @param {{locale?: string, linhas?: unknown, propriedades?: string[], estilos?: string[][], tags?: string[]}|unknown[]|null|undefined} despejo
+ * @returns {{locale: string, linhas: Array<Record<string, unknown>>}}
+ */
+export function expandirDespejo(despejo) {
+  if (Array.isArray(despejo)) {
+    return {locale: '', linhas: /** @type {Array<Record<string, unknown>>} */ (despejo)};
+  }
+  const bruto = /** @type {{locale?: string, linhas?: unknown, propriedades?: string[], estilos?: string[][], tags?: string[]}|null|undefined} */ (despejo);
+  const linhasBrutas = Array.isArray(bruto?.linhas) ? bruto.linhas : [];
+  if (!linhasBrutas.length || !Array.isArray(linhasBrutas[0])) {
+    return {
+      locale: String(bruto?.locale || ''),
+      linhas: /** @type {Array<Record<string, unknown>>} */ (linhasBrutas),
+    };
+  }
+  const propriedades = bruto?.propriedades || [];
+  const estilos = bruto?.estilos || [];
+  const tags = bruto?.tags || [];
+  /** @type {string[]} */
+  const caminhos = [];
+  const linhas = linhasBrutas.map((bruta) => {
+    const [pai, indiceTag, nth, texto, attrs, rect, indiceEstilo] = /** @type {[number, number, number, string, object, number[], number]} */ (bruta);
+    const tag = String(tags[indiceTag] || '');
+    const caminho = pai < 0 ? 'body' : `${caminhos[pai]}>${tag}:nth-of-type(${nth})`;
+    caminhos.push(caminho);
+    /** @type {Record<string, string>} */
+    const estilo = {};
+    const valores = estilos[indiceEstilo] || [];
+    propriedades.forEach((nome, i) => {
+      if (valores[i] !== '') estilo[nome] = String(valores[i] ?? '');
+    });
+    return {caminho, tag, texto, attrs, rect, estilo};
+  });
+  return {locale: String(bruto?.locale || ''), linhas};
+}
+
 /**
  * Normaliza um despejo para comparação: caminhos das bases isoladas
  * (diferentes por desenho entre os lados) viram `<BASE>`, relógio sai,
- * família de fonte perde aspas e caixa.
- * @param {Array<object>} linhas @param {string[]} bases raízes a apagar
+ * família de fonte perde aspas e caixa. Aceita o legado (array de
+ * registros) e o despejo inteiro (legado ou compacto — expande antes).
+ * @param {Array<object>|object} colecao @param {string[]} bases raízes a apagar
  * @returns {Array<Record<string, unknown>>}
  */
-export function normalizarColecao(linhas, bases) {
+export function normalizarColecao(colecao, bases) {
+  const linhas = Array.isArray(colecao) ? colecao : expandirDespejo(colecao).linhas;
   const apagarBases = (/** @type {string} */ valor) => {
     let saida = valor;
     for (const base of bases) if (base) saida = saida.split(base).join('<BASE>');
@@ -158,6 +229,20 @@ export function compararEstruturas(fiel, porte, opcoes = {}) {
         falhas.push(`ESTILO ${caminho} ${nome}: fiel=${estiloFiel[nome]} porte=${estiloPorte[nome]}`);
       }
     }
+  }
+  /* ERROVISIVEL: texto de erro visível só no porte (normalizado fora
+     do lado fiel) reprova o par com nome próprio, mesmo quando o
+     caminho nem existe na fiel. Um aviso por texto distinto. */
+  const textosFiel = new Set(
+    [...mapaFiel.values()].map((registro) => normalizarTexto(String(registro.texto || ''))),
+  );
+  const errosJaCitados = new Set();
+  for (const [caminho, registroPorte] of mapaPorte) {
+    const texto = normalizarTexto(String(registroPorte.texto || ''));
+    if (!texto || textosFiel.has(texto) || errosJaCitados.has(texto)) continue;
+    if (!textoEhErroVisivel(texto)) continue;
+    errosJaCitados.add(texto);
+    falhas.push(`ERROVISIVEL ${caminho}: "${texto.slice(0, 80)}"`);
   }
   for (const caminho of mapaPorte.keys()) {
     if (!mapaFiel.has(caminho)) {
