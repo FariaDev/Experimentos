@@ -115,7 +115,8 @@ trava e copiado para base própria (nunca `/Applications`).
 
 ## Entrega
 
-Commit local da fatia na branch (sem push, sem trailer);
-hash final conferido no `git log` da branch. Limpeza: nenhum
+Commit local da fatia na branch (sem push, sem trailer):
+`6c136dc` (código, testes, artefatos e este RESULTADO).
+Limpeza: nenhum
 processo meu vivo (apps das capturas encerrados pelos
 harnesses); bases temporárias próprias removidas.
