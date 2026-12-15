@@ -295,6 +295,9 @@ jobs:
               POP=$(dirname "$(find /c/ProgramData/chocolatey -name pdftotext.exe 2>/dev/null | head -1)")
               [ -n "$POP" ] && export PATH="$POP:$PATH"
             fi
+            # O pdftotext do Chocolatey é o do Xpdf (sem -bbox-layout):
+            # o medidor cai para o extrator pdfminer (scripts/medir-pdf-material-bbox.py).
+            python -m pip install pdfminer.six
           fi
           command -v pdftotext || { echo "BLOQUEIO: pdftotext (poppler) indisponivel neste runner"; exit 1; }
           ALVO="$GITHUB_WORKSPACE/summa-nativo/tauri/src-tauri/target/release"

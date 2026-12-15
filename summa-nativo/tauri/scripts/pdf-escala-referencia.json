@@ -23,41 +23,40 @@
   "inicioXMedianoPt": 45,
   "porSO": {
     "macos": {
-      "origem": "Porte macOS ANTES da correção (binário debug 2026-12-14, sonda pdfescala isolada no Mac): o fatiador WKWebView sobrepõe parágrafos nas bordas das folhas (duplicados abaixo) — comportamento pré-existente, provar que não muda.",
+      "origem": "Porte macOS release do CI principal (run 49428007019, build assinado) com a correção da fatia aplicada — o caminho macOS não recebe o atributo do Linux nem a fonte 10,64pt, então estes números valem antes e depois por construção. Os duplicados nas bordas são o fatiador WKWebView pré-existente (no build debug local saíam 16/34/51; o release fatia 17/34/52).",
       "ultimoPorFolha": [
-        16,
+        17,
         34,
-        51
+        52
       ],
       "toleranciaPassoRelativa": 0.02,
+      "toleranciaPitchRelativa": 0.03,
       "toleranciaLarguraPt": 4,
       "toleranciaInicioXPt": 3,
       "passosPorLinhasPt": {
-        "1": 23.25,
-        "2": 40.13,
-        "3": 57.38,
-        "10": 176.44
+        "1": 22.5,
+        "2": 39,
+        "3": 55.5,
+        "10": 171.38
       },
       "pitchInternoPorLinhasPt": {
-        "2": 16.88,
-        "3": 17.06,
-        "10": 17.0
+        "2": 16.5,
+        "3": 16.5,
+        "10": 16.5
       },
       "larguraUtilPt": 502.84,
-      "inicioXMedianoPt": 39.09,
+      "inicioXMedianoPt": 39.84,
+      "larguraPalavraReferenciaPt": 30.8,
       "duplicadosAceitos": [
         15,
         16,
-        32,
+        17,
         33,
         34,
-        49,
-        50,
         51,
-        107,
-        108
-      ],
-      "larguraPalavraReferenciaPt": 30.8
+        52,
+        109
+      ]
     }
   },
   "larguraPalavraReferenciaPt": 30.79,

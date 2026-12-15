@@ -272,9 +272,38 @@ function compararTolAbsoluta(violacoes, rotulo, medido, esperado, toleranciaPt) 
   }
 }
 
-/** @param {string} caminhoPdf @returns {string} */
-export function bboxDoPdf(caminhoPdf) {
-  return execFileSync('pdftotext', ['-bbox-layout', '-enc', 'UTF-8', caminhoPdf, '-'], {encoding: 'utf8', maxBuffer: 64 * 1024 * 1024});
+/**
+ * Converte a saída do extrator pdfminer (scripts/medir-pdf-material-bbox.py)
+ * para as páginas do medidor. O pdftotext do Chocolatey é o do Xpdf (sem
+ * -bbox-layout); no Windows o medidor cai para este caminho.
+ * @param {{paginas: {largura: number, altura: number, palavras: PalavraPdf[]}[]}} dados
+ * @returns {PaginaPdf[]}
+ */
+export function paginasDoJsonBbox(dados) {
+  return dados.paginas.map((pagina, indice) => ({
+    pagina: indice + 1, largura: pagina.largura, altura: pagina.altura,
+    palavras: pagina.palavras,
+  }));
+}
+
+/** @param {string} caminhoPdf @returns {PaginaPdf[]} */
+export function paginasDoPdf(caminhoPdf) {
+  if (!process.env.SUMMA_MEDIR_SEM_PDFTOTEXT) {
+    try {
+      const xml = execFileSync('pdftotext', ['-bbox-layout', '-enc', 'UTF-8', caminhoPdf, '-'], {encoding: 'utf8', maxBuffer: 64 * 1024 * 1024});
+      return analisarBbox(xml);
+    } catch { /* sem poppler (ex.: pdftotext do Xpdf): cai para o pdfminer */ }
+  }
+  const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'medir-pdf-material-bbox.py');
+  const candidatos = process.platform === 'win32' ? ['python', 'py', 'python3'] : ['python3', 'python'];
+  let ultimoErro = null;
+  for (const candidato of candidatos) {
+    try {
+      const saida = execFileSync(candidato, [script, caminhoPdf], {encoding: 'utf8', maxBuffer: 64 * 1024 * 1024});
+      return paginasDoJsonBbox(JSON.parse(saida));
+    } catch (erro) { ultimoErro = erro; }
+  }
+  throw new Error(`medir-pdf-material: sem extrator de bbox para ${caminhoPdf} (pdftotext do poppler falhou e pdfminer indisponível: ${ultimoErro instanceof Error ? ultimoErro.message : String(ultimoErro)})`);
 }
 
 const ehPrincipal = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
@@ -287,7 +316,7 @@ if (ehPrincipal) {
   const indiceRef = resto.indexOf('--ref');
   const esperados = Array.from({length: 60}, (_, i) => i + 1)
     .concat(Array.from({length: 12}, (_, i) => 101 + i));
-  const medicao = analisarMedicao(analisarBbox(bboxDoPdf(pdf)), esperados);
+  const medicao = analisarMedicao(paginasDoPdf(pdf), esperados);
   console.log(JSON.stringify(medicao, null, 2));
   if (indiceRef >= 0) {
     const caminhoRef = resto[indiceRef + 1];

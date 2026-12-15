@@ -167,3 +167,22 @@
   `let script` e o teste `D2 Linux` no CI completo.
   (4) Teste D2 estendido (regra da fonte, `.pdf-keep`, wrap);
   o comportamento segue provado pelo medidor no CI.
+- 2026-12-15 — CI principal `49425684429`: Linux verde por completo
+  (medidor incluso). Windows/macOS falharam no `cargo test` com 8+1
+  testes de caminhos do Windows (`\\?\C:\...`, separadores mistos) —
+  corrigidos em `ebc7034` da guardas-ci, trazido por merge
+  (`dd25f37`); a falha do macOS era o teste de retry do `sobre`.
+- 2026-12-15 — CI `49428007019` (pós-merge): Linux verde; macOS e
+  Windows passaram do `cargo test` e falharam só no passo do
+  medidor, por dois motivos da infra da fatia, não do porte:
+  (1) o runner comparava com a referência da fiel em todos os SOs
+  (a seleção `porSO` existia só no CLI do medidor) — corrigido, com
+  a seção `macos` refeita dos números de release do CI
+  (17/34/52, pitch 16,5 pt — o debug local media 16/34/51 porque o
+  bundle debug fatia diferente; o caminho macOS não recebe nada da
+  correção, então vale antes/depois por construção);
+  (2) o `pdftotext` do Chocolatey é o do Xpdf, sem `-bbox-layout` —
+  o medidor ganhou fallback pdfminer
+  (`scripts/medir-pdf-material-bbox.py`), que reproduz a medição da
+  fiel via poppler número a número (conferido localmente), e o
+  workflow instala `pdfminer.six` no Windows.

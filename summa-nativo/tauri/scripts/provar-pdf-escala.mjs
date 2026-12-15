@@ -14,7 +14,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, lancarAppIsolado} from './isolamento-captura.mjs';
-import {analisarBbox, analisarMedicao, bboxDoPdf, conferirContraReferencia} from './medir-pdf-material.mjs';
+import {analisarMedicao, conferirContraReferencia, paginasDoPdf} from './medir-pdf-material.mjs';
 
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ_PORT = path.dirname(RAIZ_SCRIPTS);
@@ -123,7 +123,7 @@ async function main() {
     const destino = path.join(opcoes.saida, 'porte-pdf-escala.pdf');
     copyFileSync(pdfGerado, destino);
     const esperados = Array.from({length: 60}, (_, i) => i + 1).concat(Array.from({length: 12}, (_, i) => 101 + i));
-    const medicao = analisarMedicao(analisarBbox(bboxDoPdf(destino)), esperados);
+    const medicao = analisarMedicao(paginasDoPdf(destino), esperados);
     writeFileSync(path.join(opcoes.saida, 'medicao-porte.json'), `${JSON.stringify(medicao, null, 2)}\n`);
     console.log(JSON.stringify(medicao, null, 2));
     if (opcoes.png) {
@@ -131,7 +131,9 @@ async function main() {
     }
     codigoSaida = 0;
     if (opcoes.ref) {
-      const referencia = JSON.parse(readFileSync(opcoes.ref, 'utf8'));
+      const completa = JSON.parse(readFileSync(opcoes.ref, 'utf8'));
+      const so = process.platform === 'darwin' ? 'macos' : process.platform === 'win32' ? 'windows' : 'linux';
+      const referencia = completa.porSO?.[so] ?? completa;
       const violacoes = conferirContraReferencia(medicao, referencia);
       for (const violacao of violacoes) console.error(`VIOLACAO ${violacao}`);
       if (violacoes.length) codigoSaida = 1;
