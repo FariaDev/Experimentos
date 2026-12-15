@@ -79,7 +79,7 @@ const RENAME_WINDOWS_ESPERA_MS: u64 = 50;
 /// arquivo vira `PermissionDenied` (o `EPERM`/`EACCES` do Node) ou os
 /// códigos `ERROR_ACCESS_DENIED` (5), `ERROR_SHARING_VIOLATION` (32) e
 /// `ERROR_LOCK_VIOLATION` (33) — os `EACCES`/`EBUSY` fiéis.
-fn erro_rename_transitorio_windows(erro: &std::io::Error) -> bool {
+fn erro_transitorio_windows(erro: &std::io::Error) -> bool {
     erro.kind() == std::io::ErrorKind::PermissionDenied
         || matches!(erro.raw_os_error(), Some(5 | 32 | 33))
 }
@@ -110,7 +110,7 @@ fn renomear_com_retry_costura(
             Ok(()) => return Ok(()),
             Err(erro) => {
                 let repete = eh_windows
-                    && erro_rename_transitorio_windows(&erro)
+                    && erro_transitorio_windows(&erro)
                     && tentativa < RENAME_WINDOWS_TENTATIVAS;
                 if !repete {
                     return Err(erro);
@@ -119,6 +119,63 @@ fn renomear_com_retry_costura(
             }
         }
     }
+}
+
+/// Tentativas e espera base da leitura com retry no Windows: os mesmos
+/// tetos do rename fiel (`json-file.cjs:83-85`), porque é o mesmo
+/// culpado — antivírus/indexador segurando o arquivo durante a troca
+/// atômica, agora pegando o leitor em vez do escritor (visto na CI do
+/// Windows: `Access is denied` em `read_to_string` durante o rename).
+const LEITURA_WINDOWS_TENTATIVAS: u32 = 8;
+const LEITURA_WINDOWS_ESPERA_MS: u64 = 50;
+
+/// Lê repetindo só o erro transitório do Windows (`PermissionDenied` /
+/// 5, 32, 33), com espera crescente de 50ms × tentativa até o teto.
+/// Fora do Windows, ou com erro permanente (`NotFound`, UTF-8 inválido),
+/// o erro sobe na primeira tentativa; esgotadas as tentativas, sobe o
+/// erro real da última — nunca um conteúdo vazio/default, que o
+/// chamador poderia regravar por cima do arquivo bom.
+pub(crate) fn ler_com_retry_costura<T>(
+    eh_windows: bool,
+    ler: &dyn Fn() -> Result<T, std::io::Error>,
+    dormir: &dyn Fn(Duration),
+) -> Result<T, std::io::Error> {
+    let mut tentativa: u32 = 0;
+    loop {
+        tentativa += 1;
+        match ler() {
+            Ok(valor) => return Ok(valor),
+            Err(erro) => {
+                let repete = eh_windows
+                    && erro_transitorio_windows(&erro)
+                    && tentativa < LEITURA_WINDOWS_TENTATIVAS;
+                if !repete {
+                    return Err(erro);
+                }
+                dormir(Duration::from_millis(LEITURA_WINDOWS_ESPERA_MS * u64::from(tentativa)));
+            }
+        }
+    }
+}
+
+/// Bytes de `caminho` com o retry de leitura do Windows (ver
+/// `ler_com_retry_costura`).
+pub(crate) fn ler_bytes_com_retry(caminho: &Path) -> Result<Vec<u8>, std::io::Error> {
+    ler_com_retry_costura(
+        cfg!(target_os = "windows"),
+        &|| std::fs::read(caminho),
+        &|d| std::thread::sleep(d),
+    )
+}
+
+/// Texto de `caminho` com o retry de leitura do Windows (ver
+/// `ler_com_retry_costura`).
+pub(crate) fn ler_texto_com_retry(caminho: &Path) -> Result<String, std::io::Error> {
+    ler_com_retry_costura(
+        cfg!(target_os = "windows"),
+        &|| std::fs::read_to_string(caminho),
+        &|d| std::thread::sleep(d),
+    )
 }
 
 /// O miolo de `gravar_atomico`: escreve o temporário vizinho, descarrega e
@@ -176,7 +233,7 @@ fn gravar_temporario(temporario: &Path, caminho: &Path, bytes: &[u8], _privado: 
 
 /// Lê um JSON de objeto de `caminho`; ausente ou inválido vale `None`.
 fn ler_json_objeto(caminho: &Path) -> Option<Value> {
-    let texto = std::fs::read_to_string(caminho).ok()?;
+    let texto = ler_texto_com_retry(caminho).ok()?;
     serde_json::from_str::<Value>(&texto)
         .ok()
         .filter(|v| v.is_object())
@@ -657,7 +714,7 @@ mod testes {
         std::thread::scope(|escopo| {
             let leitor = escopo.spawn(|| {
                 while !parar.load(AtomicOrdering::Relaxed) {
-                    let texto = std::fs::read_to_string(&alvo).expect("estado legível");
+                    let texto = ler_texto_com_retry(&alvo).expect("estado legível");
                     assert!(
                         texto == payload_a || texto == payload_b,
                         "leitura rasgada: {} bytes vistos",
@@ -689,7 +746,7 @@ mod testes {
             }
         });
         assert!(leituras.load(AtomicOrdering::Relaxed) > 0, "leitor observou escritas");
-        let ultimo = std::fs::read_to_string(&alvo).unwrap();
+        let ultimo = ler_texto_com_retry(&alvo).unwrap();
         assert!(ultimo == payload_a || ultimo == payload_b, "conteúdo final inteiro");
         assert!(sobras_temporarias(&dir).is_empty(), "sem temporário sobrando");
         std::fs::remove_dir_all(&dir).ok();
@@ -767,6 +824,78 @@ mod testes {
         };
         let _ = renomear_com_retry_costura(Path::new("de"), Path::new("para"), true, &renomear2, &|_| {});
         assert_eq!(tentativas2.get(), 1, "erro permanente não repete nem no Windows");
+    }
+
+    #[test]
+    fn ler_com_retry_repete_no_windows_ate_passar_com_esperas_crescentes() {
+        // Espelha o retry de leitura do Windows: AccessDenied (erro 5)
+        // transitório duas vezes e o conteúdo chega na terceira.
+        use std::cell::{Cell, RefCell};
+        let tentativas = Cell::new(0usize);
+        let esperas: RefCell<Vec<Duration>> = RefCell::new(Vec::new());
+        let ler = || -> Result<String, std::io::Error> {
+            let n = tentativas.get() + 1;
+            tentativas.set(n);
+            if n < 3 {
+                Err(std::io::Error::from_raw_os_error(5))
+            } else {
+                Ok("conteudo".to_string())
+            }
+        };
+        let texto = ler_com_retry_costura(true, &ler, &|d| esperas.borrow_mut().push(d))
+            .expect("leitura passa após o transitório");
+        assert_eq!(texto, "conteudo");
+        assert_eq!(tentativas.get(), 3, "duas falhas transitórias + sucesso");
+        assert_eq!(
+            esperas.borrow().as_slice(),
+            [Duration::from_millis(50), Duration::from_millis(100)],
+            "espera de 50ms x tentativa, como no rename fiel"
+        );
+    }
+
+    #[test]
+    fn ler_com_retry_esgotado_devolve_o_erro_real_nao_vazio() {
+        // Esgotadas as tentativas, o erro real sobe: nunca um conteúdo
+        // vazio/default que o chamador regrave por cima do arquivo bom.
+        use std::cell::{Cell, RefCell};
+        let tentativas = Cell::new(0usize);
+        let esperas: RefCell<Vec<Duration>> = RefCell::new(Vec::new());
+        let ler = || -> Result<String, std::io::Error> {
+            tentativas.set(tentativas.get() + 1);
+            Err(std::io::Error::from_raw_os_error(32))
+        };
+        let erro = ler_com_retry_costura(true, &ler, &|d| esperas.borrow_mut().push(d)).unwrap_err();
+        assert_eq!(tentativas.get(), 8, "teto de 8 tentativas, como o rename");
+        assert_eq!(esperas.borrow().len(), 7, "sete esperas entre oito tentativas");
+        assert_eq!(erro.raw_os_error(), Some(32), "o erro final é o da última tentativa: {erro}");
+    }
+
+    #[test]
+    fn ler_com_retry_nao_repete_fora_do_windows_nem_erro_permanente() {
+        use std::cell::Cell;
+        let tentativas = Cell::new(0usize);
+        let ler = || -> Result<String, std::io::Error> {
+            tentativas.set(tentativas.get() + 1);
+            Err(std::io::Error::from_raw_os_error(5))
+        };
+        let _ = ler_com_retry_costura(false, &ler, &|_| {});
+        assert_eq!(tentativas.get(), 1, "fora do Windows o erro sobe na hora");
+
+        let tentativas2 = Cell::new(0usize);
+        let ler2 = || -> Result<String, std::io::Error> {
+            tentativas2.set(tentativas2.get() + 1);
+            Err(std::io::Error::new(std::io::ErrorKind::NotFound, "simulado"))
+        };
+        let _ = ler_com_retry_costura(true, &ler2, &|_| {});
+        assert_eq!(tentativas2.get(), 1, "NotFound não repete: arquivo ausente é resposta, não transitório");
+
+        let tentativas3 = Cell::new(0usize);
+        let ler3 = || -> Result<Vec<u8>, std::io::Error> {
+            tentativas3.set(tentativas3.get() + 1);
+            Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "simulado"))
+        };
+        let _ = ler_com_retry_costura(true, &ler3, &|_| {});
+        assert_eq!(tentativas3.get(), 1, "erro permanente não repete nem no Windows");
     }
 
     #[test]
