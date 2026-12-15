@@ -312,7 +312,7 @@ pub(crate) fn idioma_salvo_do_estado() -> Option<String> {
     /* Leitura pura: este getter roda na construção do estado inicial, antes
        da migração; não pode criar a pasta do porte (nem no caminho de falha
        do diálogo). */
-    let texto = std::fs::read_to_string(format!("{}/estado.json", dir_casca_sem_criar())).ok()?;
+    let texto = config::ler_texto_com_retry(&std::path::Path::new(&format!("{}/estado.json", dir_casca_sem_criar()))).ok()?;
     let valor: serde_json::Value = serde_json::from_str(&texto).ok()?;
     let idioma = valor.get("uiLanguage").and_then(|v| v.as_str())?;
     matches!(idioma, "pt-BR" | "en").then(|| idioma.to_string())
@@ -454,7 +454,7 @@ async fn casca_config() -> Result<ConfigCasca, String> {
 
 fn ler_config_casca() -> ConfigCasca {
     let dir = dir_casca();
-    let estado_json = std::fs::read_to_string(format!("{dir}/estado.json")).ok();
+    let estado_json = config::ler_texto_com_retry(std::path::Path::new(&format!("{dir}/estado.json"))).ok();
     let pack_dir = ggb::diretorio_do_pack();
     let tutor_fake = tutor::tutor_fake_ligado();
     let tutor_binario = tutor::binario_detectado(&dir);
@@ -607,7 +607,7 @@ fn caminho_rotulos_em(dir: &std::path::Path) -> std::path::PathBuf {
 /// limpo; ilegível ou não-objeto é vazio MARCADO para o salvar
 /// quarentenar o arquivo antes de escrever por cima.
 fn mapa_rotulos_de(dir: &std::path::Path) -> (serde_json::Map<String, serde_json::Value>, bool) {
-    let texto = match std::fs::read_to_string(caminho_rotulos_em(dir)) {
+    let texto = match config::ler_texto_com_retry(&caminho_rotulos_em(dir)) {
         Ok(texto) => texto,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return (serde_json::Map::new(), false),
         Err(_) => return (serde_json::Map::new(), true),
@@ -784,7 +784,20 @@ fn casca_gravar_estado(app: tauri::AppHandle, estado_json: String) -> Result<(),
         ));
     }
     let dir = dir_casca();
-    let anterior = std::fs::read_to_string(format!("{dir}/estado.json")).unwrap_or_default();
+    let caminho_estado = format!("{dir}/estado.json");
+    /* O estado anterior alimenta bounds/mini fundidos no save: erro de
+       leitura que não seja "ainda não existe" (NotFound) recusa o save
+       em vez de fingir estado vazio — senão o transitório do Windows
+       apagava mini/bounds ao regravar. */
+    let anterior = match config::ler_texto_com_retry(std::path::Path::new(&caminho_estado)) {
+        Ok(texto) => texto,
+        Err(erro) if erro.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(erro) => {
+            return Err(format!(
+                "casca_gravar_estado: recebido dir {dir:?}; esperado ler o estado anterior em {caminho_estado:?} antes de gravar: {erro}"
+            ));
+        }
+    };
     let texto = match limites_atuais_da_janela(&app).or_else(|| geometria::bounds_do_estado(&anterior)) {
         Some(limites) => geometria::mesclar_bounds_no_estado(&estado_json, limites)
             .unwrap_or_else(|_| estado_json.clone()),
@@ -799,7 +812,7 @@ fn casca_gravar_estado(app: tauri::AppHandle, estado_json: String) -> Result<(),
         _ => geometria::mesclar_mini_no_estado(&texto, mini_bounds, mini_topo)
             .unwrap_or(texto),
     };
-    crate::config::gravar_atomico(std::path::Path::new(&format!("{dir}/estado.json")), texto.as_bytes())
+    crate::config::gravar_atomico(std::path::Path::new(&caminho_estado), texto.as_bytes())
         .map_err(|e| format!("casca_gravar_estado: escrita falhou: {e}"))
 }
 

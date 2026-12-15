@@ -214,7 +214,7 @@ resto 58).
 
 - [x] histórico de conversas/sidechats/activities da 1.5.3 exibido no porte — fechado por `leitor-conversas` (`8502332`, CI `49499163816` x3, Mac verde; fatia mesclada em `summa-nativo/fase-1` em 15/12): lê `conversations/`, `sidechats/` e `activities/` em memória e funde nas listas/lateral/atividades; dados preservados na pasta própria `Summa Nativo` (Decisão A do Duet). Dono: orquestradora (fechado).
 - [x] retomar conversa legada da 1.5.3 — **opencode estabelecido** — dono: porte (fechado). Só `opencode` com descritor nativo `nativeEstablished: true` e `ses_` válido retoma: conversa principal (`retomada-legada`, `3ef1ca2`, CI `49517909387` x3) e chat lateral (`retomada-sidechat-legado`, `83912ef`, CI `49538994632` x3, Mac verde) adotam o `ses_` nas lojas próprias (`tutor-sessoes.json`/`sidechats.json`), garantem a sessão no servidor (`GET` → `POST` mesmo id) e seguem o turno pelo tutor normal; **arquivos legados intocados byte a byte** (SHA-256 nos testes e sonda HTTP real isolada); a 1.5.3 reaberta vê o cache pré-adoção (migração unidirecional, Decisão A do Duet 15/12 05:21 BRT). Limites declarados no ESTADO (retrato > 8 MiB de `tutor-sessoes.json`, turno ponta a ponta no app compilado, retrato inicial = cache do lateral). Conforme decisão do Duet (15/12 09:21 BRT), este `[~]` fecha **só** para opencode estabelecido.
-- [~] retomar conversa legada da 1.5.3 — **pi / claude / opencode não estabelecido** — dono: Lucas/Duet. Decisão do Duet (15/12 09:21 BRT): esses laterais/conversas legadas **continuam `[~]` somente leitura** no porte (o envio é recusado nomeadamente; nenhuma escrita em arquivo legado); só `opencode` com `nativeEstablished: true` e `ses_` válido retoma, como escrito acima.
+- [x] retomar conversa legada da 1.5.3 — **pi / claude / opencode não estabelecido** — dono: thread (fechado 15/12, Duet 17:25). Pi/claude seguem **somente leitura por paridade** com a fiel (`tutor-bridge-host.cjs:60-62` lança `legacyReadOnly` fora do opencode; `createEngine` do lateral só conhece opencode em `sidechat-host.cjs:95-98`), já batia. **OpenCode não estabelecido retoma** principal e lateral (`resume: record.nativeEstablished` em `opencode-tutor-host.cjs:147,194` + `admitSession` em `opencode-adapter.cjs:193-211`), com `ses_` do descritor ou id cunhado na loja própria (`ses_local_N`/`ses_side_N`), arquivos legados intocados byte a byte (`retomada-legado-restante`: `76fca73`, `2b685f6`, sync `f484864`, CI `49645674984` verde 3 SOs em `1687aa1`, Mac `orq3/suite-retomada-legado-restante-1687aa1.log` verde md5 `b8f0583f9d3fa12de16b8c483a5612cd`, 10/10 56,3 s, atualizador 3/3, reais iguais; 88/88 testes, check 336/337, fidelidade 673). **Transcript importado** (decisão Duet 17:25 — seguir a 1.5.3): a fiel carimba `importedTranscript` ao retomar não estabelecida com mensagens (`tutor-engine-host.cjs:232-235`) e o injeta no prompt (`:243`; `desk-prompts.cjs:161-169,182-185`); o porte carimba na loja própria (nunca no legado) e publica no canal de instruções, provado por teste vermelho→verde (88/88; PUT do canal com a cerca e neutralização). Lacunas herdadas no RESULTADO (retrato > 8 MiB, delivery/marcas de turno, migração unidirecional no lateral; transcript de pacote/handoff em sessão própria fora desta fatia).
 - [x] Fatia: streaming markdown + KaTeX inline/bloco nos dois temas.
 - [~] Tutor real sobre a casca: ligar/desligar, sessão, streaming (B.3:
   `connect`/`prompt` reais sobre o fake determinístico nos dois lados;
@@ -904,6 +904,21 @@ resto 58).
   Desligado (followup R12, DECISÃO D21): `settings` recusa com o texto
   fiel "O OpenCode não está instalado." (antes: `{}` silencioso); os
   chamadores existentes tratam o erro (toast na troca, silêncio no refresh).
+  **Correção de perda de dados — leitura no Windows (estado-windows-leitura,
+  mesclada em `0f1f762`, OK Duet 19:10):** divergência deliberada do porte
+  registrada como correção de perda de dados: no Windows, a leitura de
+  arquivos gravados por `gravar_atomico` repete até 8× com espera
+  50 ms × tentativa só em `PermissionDenied`/`ERROR_ACCESS_DENIED` (5),
+  sharing/lock violation (32/33) e devolve o erro real ao esgotar (nunca
+  vazio) — `ler_com_retry_costura` em `config.rs:138`; a fiel não tem retry
+  de leitura (`json-file.cjs:19-25` `readJson` colapsa ausente/corrompido/
+  EACCES/EBUSY em `null`) e só repete o rename (`renameWithWindowsRetry`,
+  `json-file.cjs:100-111`). O retry evita que um transitório do rename atômico
+  vire vazio/default e regrave por cima; dois pontos reais de perda foram
+  corrigidos (`janela.rs gravar_mini` e `lib.rs casca_gravar_estado`, que só
+  tratam `NotFound` como vazio legítimo e recusam o save em outro erro).
+  Evidência `RESULTADO-ESTADO-WINDOWS-LEITURA.md`, CI `49660400846` verde 3
+  SOs, Mac verde.
 - [~] `notify`: entrega real pelo UNUserNotificationCenter só fora
   de foco (B.9) e clique-para-focar compilado (B.10, DECISÃO D5);
   no macOS, prova de campo fechada no bundle instalado do CI
