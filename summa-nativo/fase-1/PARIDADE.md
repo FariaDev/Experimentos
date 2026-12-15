@@ -918,10 +918,23 @@ resto 58).
   (`--no-bundle`), claro e escuro
   ([prova Win/Linux](../tauri/RESULTADO-B11-NOTIFY-WIN-LINUX.md)).
   Falta só a prova com o instalador Windows (NSIS/MSI) (dono: Lucas).
-- [~] Tela de configurações inteira (aparência, leitura, layout,
+- [x] Tela de configurações inteira (aparência, leitura, layout,
   acessibilidade, atalhos, provedores) funcional sobre dados reais
   isolados (B.6; `tauri/capturas/config-par-*`).
-  **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
+  **Baixado para [~] em 14/12 (varredura estrutural) e fechado em
+  15/12 (condição do Duet 15:25 cumprida):** `config-g4-layout` +
+  `paleta-caixa` + `comparador-caixa` mesclados; recaptura final no
+  head `9358a8a` (paleta + comparador + recaptura-config-final) com
+  bundle próprio md5 `c61684858a367ee38aeb859ed6f925ce`, semente
+  sintética pt-BR "Estudo (B.1)", densidade Padrão sem seed: 5 seções
+  (Leitores, Abas, Recursos, Aparência, Pastas) × 2 temas = **10
+  pares com viewport casado (1190/1191 × 731), 0 falhas e 0 CAIXA
+  acima de 1 px**; 4 avisos METRICA (2/tema em Leitores, grafia de
+  `font-size`); artefatos em `orq3/recaptura-config-head-9358a8a/`
+  (`resumo.json`, dumps, PNGs) e números na passagem do ESTADO 15/12
+  17:20. O residual de dx 1–2 px com barra de rolagem (overlay do
+  WKWebView × barra fixa do Chromium) segue como `[~]` à parte para
+  decisão (fatia `config-scroll-dx`). Dono: thread.
 
 - [x] Inglês completo (en.json) com troca de idioma em tela provada
   pt→en→pt, sem chave crua (B.6).

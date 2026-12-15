@@ -1,0 +1,56 @@
+capturas-comparador-caixa/fiel-plano-claro.png: borda inf y=923 dir x=1897 fundo=(255, 255, 255)
+  traco_px=67 Manhattan min=13 max=22
+  cinzas: [(102, 21), (140, 19), (186, 15), (179, 4), (217, 4)]
+  banda soma 13..15 (CSS 6.5..7.5): dx 3..11 dy 3..11 n=23
+  banda soma 20..22 (CSS 10.0..11.0): dx 3..18 dy 3..18 n=44
+---
+capturas-comparador-caixa/fiel-plano-escuro.png: borda inf y=923 dir x=1897 fundo=(22, 22, 22)
+  traco_px=53 Manhattan min=11 max=20
+  cinzas: [(162, 17), (121, 15), (127, 15), (84, 2), (57, 2)]
+  banda soma 11..13 (CSS 5.5..6.5): dx 3..8 dy 3..9 n=16
+  banda soma 18..20 (CSS 9.0..10.0): dx 3..15 dy 3..16 n=37
+---
+capturas-comparador-caixa/porte-plano-claro.png: borda inf y=921 dir x=1899 fundo=(255, 255, 255)
+  traco_px=65 Manhattan min=12 max=21
+  cinzas: [(141, 48), (140, 17)]
+  banda soma 12..14 (CSS 6.0..7.0): dx 4..11 dy 2..9 n=22
+  banda soma 19..21 (CSS 9.5..10.5): dx 4..18 dy 2..16 n=43
+---
+capturas-comparador-caixa/porte-plano-escuro.png: borda inf y=921 dir x=1899 fundo=(22, 22, 22)
+  traco_px=65 Manhattan min=12 max=21
+  cinzas: [(138, 48), (137, 17)]
+  banda soma 12..14 (CSS 6.0..7.0): dx 4..11 dy 2..9 n=22
+  banda soma 19..21 (CSS 9.5..10.5): dx 4..18 dy 2..16 n=43
+---
+capturas-comparador-caixa/porte-editorpar-claro.png: borda inf y=1019 dir x=1557 fundo=(255, 255, 255)
+  traco_px=70 Manhattan min=4 max=24
+  cinzas: [(141, 46), (140, 20), (153, 1), (220, 1), (189, 1)]
+  banda soma 4..7 (CSS 2.0..3.5): dx 2..5 dy 2..3 n=5
+  banda soma 15..17 (CSS 7.5..8.5): dx 4..11 dy 5..12 n=22
+  banda soma 22..24 (CSS 11.0..12.0): dx 4..18 dy 5..19 n=43
+---
+capturas-comparador-caixa/porte-editorpar-escuro.png: borda inf y=1018 dir x=1556 fundo=(22, 22, 22)
+  traco_px=65 Manhattan min=13 max=22
+  cinzas: [(138, 45), (137, 20)]
+  banda soma 13..15 (CSS 6.5..7.5): dx 3..10 dy 4..11 n=22
+  banda soma 20..22 (CSS 10.0..11.0): dx 3..17 dy 4..18 n=43
+---
+capturas-recaptura-isolada/porte-plano-claro.png: borda inf y=921 dir x=1886 fundo=(255, 255, 255)
+  traco_px=1112 Manhattan min=8 max=128
+  cinzas: [(196, 952), (141, 147), (140, 8), (142, 2), (155, 1)]
+  banda soma 8..128 (CSS 4.0..64.0): dx 6..69 dy 2..69 n=1112
+---
+capturas-recaptura-isolada/porte-editorpar-claro.png: borda inf y=926 dir x=1554 fundo=(255, 255, 255)
+  traco_px=37 Manhattan min=4 max=34
+  cinzas: [(141, 26), (140, 11)]
+  banda soma 4..6 (CSS 2.0..3.0): dx 2..4 dy 2..4 n=6
+  banda soma 19..20 (CSS 9.5..10.0): dx 2..15 dy 4..18 n=28
+  banda soma 33..34 (CSS 16.5..17.0): dx 14..15 dy 18..19 n=3
+---
+capturas-recaptura-isolada/porte-editorpar-escuro.png: borda inf y=926 dir x=1556 fundo=(22, 22, 22)
+  traco_px=48 Manhattan min=4 max=36
+  cinzas: [(138, 29), (137, 17), (90, 1), (135, 1)]
+  banda soma 4..8 (CSS 2.0..4.0): dx 2..6 dy 2..6 n=14
+  banda soma 21..22 (CSS 10.5..11.0): dx 2..17 dy 4..19 n=31
+  banda soma 35..36 (CSS 17.5..18.0): dx 16..17 dy 18..19 n=3
+---

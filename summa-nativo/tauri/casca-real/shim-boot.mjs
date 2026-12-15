@@ -1443,23 +1443,65 @@ function aplicarEstiloCheckboxPlano() {
   registrarReal('checkboxPlano', 'override da checkbox do Plano aplicado (caixa 14px, raio 2px)');
 }
 
+/** Geometria do diálogo de Backup (comparador-caixa, 15/12; despejos
+ *  fiel×porte de `capturas-recaptura-isolada/backup-*-estrutura.json`):
+ *  21 CAIXA por tema, duas causas medidas nos rects. (1) Altura −2:
+ *  o rótulo "Pasta de backup" (`.mesa-bkp-field>span`, 12px sem
+ *  line-height) e o `strong` do quadro de status (12px) medem
+ *  16px de linha na fiel e 15px no WebKit — o mesmo `normal` de
+ *  12px da fatia altura-linha; os dois line-boxes encurtam a
+ *  seção, o corpo e o diálogo, e o dy +1 é a recentralização.
+ *  (2) Largura +12: a coluna de conteúdo mede 303px na fiel
+ *  (input no piso `min-width:180px` + gap 8 + botão 115) e 315px
+ *  no porte (input a 192px na largura máxima da fileira). Fixar
+ *  só a base flexível do input em 180px não bastou (recaptura
+ *  clara desta fatia: o WebKit seguiu medindo 192px na largura
+ *  máxima com o contêiner indefinido) — o teto é a própria
+ *  largura medida na fiel, 303px, escopado à seção de Backup:
+ *  a fileira volta ao piso `min-width:180px` já declarado e a
+ *  coluna não passa do que a fiel pinta neste diálogo. */
+function aplicarEstiloBackupGeometria() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-backup-geometria')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-backup-geometria';
+  estilo.textContent = '.mesa-bkp-sec[data-bkp-sec="backup"] .mesa-bkp-field>span{line-height:16px}'
+    + '.mesa-bkp-sec[data-bkp-sec="backup"] .mesa-bkp-status strong{line-height:16px}'
+    + '.mesa-bkp-sec[data-bkp-sec="backup"]{max-width:303px}';
+  document.head.appendChild(estilo);
+  registrarReal('backupGeometria', 'override de geometria do Backup aplicado (line-height 16px; coluna 303px da fiel)');
+}
+
 /** Alça de redimensionar do textarea (revisão de campo, 14/12;
- *  medido 15/12): nos dois motores a alça são dois traços diagonais
- *  cinza `rgb(141,141,141)` (= `--border-strong` claro) encostados
- *  no canto; no WebKit os traços começam ~5px mais longe do canto e
- *  são mais compridos (perfil de pixels da foto da anotação). O
- *  override redesenha os traços da fiel no canto do
- *  `::-webkit-resizer`, com a cor do token nos dois temas.
- *  `resize:none` não renderiza o pseudo — sem efeito onde a fiel
- *  também não pinta alça. */
+ *  medido 15/12, refeito na fatia comparador-caixa): na fiel são
+ *  dois traços diagonais de 1px na cor `--border-strong`, curtos
+ *  e recuados do canto interno — perfil de pixels nativo
+ *  (`capturas-comparador-caixa/perfil-alca.py`) sobre
+ *  `fiel-plano-claro/escuro.png`: somas (dx+dy) ao canto interno
+ *  de 13–15 e 20–22 px de dispositivo no claro (11–13 e 18–20 no
+ *  escuro), pontas a ~3 px de dispositivo (1,5px CSS) das bordas
+ *  interna direita/inferior; ou seja, em px CSS, traço perto do
+ *  canto com pontas (1,5; 5,5)–(5,5; 1,5) e traço de fora com
+ *  pontas (1,5; 9)–(9; 1,5). O redesenho anterior (`repeating-
+ *  linear-gradient` em peça 9×9 encostada) pintava listra
+ *  contínua até o canto (perfil do porte: somas até 38 px de
+ *  dispositivo). Cada traço vira uma faixa de 1px (`135deg`,
+ *  perpendicular à direção dos traços) recortada na própria
+ *  caixa quadrada — 4×4 e 7,5×7,5, ambas com o canto recuado
+ *  1,5px da direita/inferior do pseudo —, sem repetir listra
+ *  nem encostar no canto. `resize:none` não renderiza o pseudo
+ *  — sem efeito onde a fiel também não pinta alça. */
 function aplicarEstiloAlcaTextarea() {
   if (typeof document === 'undefined' || !document.head) return;
   if (document.getElementById('shim-alca-textarea')) return;
   const estilo = document.createElement('style');
   estilo.id = 'shim-alca-textarea';
-  estilo.textContent = 'textarea::-webkit-resizer{background-color:transparent;background-image:repeating-linear-gradient(135deg,var(--border-strong) 0 1px,transparent 1px 5px);background-repeat:no-repeat;background-size:9px 9px;background-position:right bottom}';
+  estilo.textContent = 'textarea::-webkit-resizer{background-color:transparent;'
+    + 'background-image:linear-gradient(135deg,transparent calc(50% - .5px),var(--border-strong) calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px)),linear-gradient(135deg,transparent calc(50% - .5px),var(--border-strong) calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px));'
+    + 'background-repeat:no-repeat;background-size:7.5px 7.5px,4px 4px;'
+    + 'background-position:right 1.5px bottom 1.5px,right 1.5px bottom 1.5px}';
   document.head.appendChild(estilo);
-  registrarReal('alcaTextarea', 'override da alça de redimensionar aplicado (traços no canto)');
+  registrarReal('alcaTextarea', 'override da alça de redimensionar aplicado (dois traços recuados do canto)');
 }
 
 
@@ -1546,6 +1588,68 @@ function aplicarEstiloEstatisticasLineHeight() {
   estilo.textContent = '.study-stats-head h2{line-height:20px}.study-stats-support{line-height:16px}.study-stats-timer p{line-height:16px}.study-stats-courses th:first-child{line-height:16px}.study-stats-usage summary{line-height:16px}.study-stats-usage p{line-height:16px}.study-stats-dialog .study-stats-dot{border-radius:2px}';
   document.head.appendChild(estilo);
   registrarReal('estatisticasLineHeight', 'override das Estatísticas aplicado (line-height 20px/16px, raio do marcador 2px)');
+}
+
+/** Paleta ⌘K (recaptura isolada, 15/12): sem `line-height`
+ *  declarado, o `normal` de 11px mede 15px no Chromium e 14px no
+ *  WebKit — seção da lista 27px (8+15+4) × 26px, `.palette-when`
+ *  15×14, kbd 17×16 (borda 1px + linha) e hint 34×33 — e o de
+ *  14px mede 19×18 (input 39×38: padding 9px + borda 1px em cada
+ *  lado). Cada seção 1px mais baixa empilha dy −1/−2 nas linhas
+ *  seguintes da lista (109 CAIXA por tema nos despejos travados,
+ *  texto idêntico). Fixados os valores medidos na fiel, só nas
+ *  classes `.palette-*`; o span do rótulo (13px) mede 17px dos
+ *  dois lados e fica fora. */
+function aplicarEstiloPaletaLineHeight() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-paleta-line-height')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-paleta-line-height';
+  estilo.textContent = '.palette-section{line-height:15px}.palette-item kbd{line-height:15px}.palette-when{line-height:15px}.palette-hint{line-height:15px}.palette-input{line-height:19px}';
+  document.head.appendChild(estilo);
+  registrarReal('paletaLineHeight', 'override de line-height da paleta aplicado (15px/19px)');
+}
+
+/** Largura das linhas da paleta (recaptura isolada, 15/12): com
+ *  viewport igual nos dois lados (1191×731) e diálogo igual
+ *  (560px), as linhas medem 535px na fiel × 533px no porte — a
+ *  `.palette-list` (`overflow:auto; scrollbar-width:thin`)
+ *  reserva 9px de respiro da barra no Chromium e 11px na
+ *  WKWebView, e as linhas preenchem a caixa de conteúdo
+ *  (558 − borda 2 − padding 12 − respiro). Sem transbordo
+ *  (lista filtrada curta) nenhum dos dois reserva respiro, então
+ *  a compensação de 2px vale só enquanto `scrollHeight` passa de
+ *  `clientHeight`: padding direito da lista 6px→4px. */
+function ajustarLarguraListaPaleta(lista) {
+  if (!lista) return;
+  const desejado = lista.scrollHeight > lista.clientHeight ? '4px' : '';
+  if (lista.style.paddingRight !== desejado) lista.style.paddingRight = desejado;
+}
+
+/** Liga o ajuste de largura quando a lista da paleta surge no DOM
+ *  (a paleta é montada ao abrir) e o mantém a cada mudança de
+ *  conteúdo ou de tamanho dela (abrir, filtrar, redimensionar);
+ *  a guarda de valor igual em `ajustarLarguraListaPaleta`
+ *  impede laço com os próprios observadores. */
+function aplicarAjusteLarguraPaleta() {
+  if (typeof document === 'undefined' || !document.body) return;
+  if (document.body.dataset.shimPaletaLargura) return;
+  document.body.dataset.shimPaletaLargura = '1';
+  const ligarListaPaleta = (/** @type {HTMLElement} */ lista) => {
+    if (!lista || lista.dataset.shimPaletaLista) return;
+    lista.dataset.shimPaletaLista = '1';
+    ajustarLarguraListaPaleta(lista);
+    new MutationObserver(() => ajustarLarguraListaPaleta(lista)).observe(lista, {
+      childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'],
+    });
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => ajustarLarguraListaPaleta(lista)).observe(lista);
+    }
+  };
+  const procurarListaPaleta = () => document.querySelectorAll('.palette-list').forEach(ligarListaPaleta);
+  procurarListaPaleta();
+  new MutationObserver(procurarListaPaleta).observe(document.body, {childList: true, subtree: true});
+  registrarReal('paletaLargura', 'ajuste de largura da lista da paleta ligado (respiro 11px WebKit × 9px Chromium)');
 }
 
 /** Diálogo de Configurações, seções Abas/Mesa/Avisos/Pastas/Leitores
@@ -3761,12 +3865,15 @@ const deskReal = {
       aplicarEstiloPlaceholderArxiv();
       aplicarEstiloPlaceholderPadrao();
       aplicarEstiloSpinnerPagina();
+      aplicarEstiloBackupGeometria();
       aplicarEstiloCheckboxPlano();
       aplicarEstiloAlcaTextarea();
       aplicarEstiloMateriasLineHeight();
       aplicarEstiloProximosLineHeight();
       aplicarEstiloLeitorLineHeight();
       aplicarEstiloEstatisticasLineHeight();
+      aplicarEstiloPaletaLineHeight();
+      aplicarAjusteLarguraPaleta();
       aplicarEstiloConfigLineHeight();
       aplicarEstiloTutorBolhas();
       const dados = await enriquecerB7(await metodosConfig.construirDadosIniciais());
