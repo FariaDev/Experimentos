@@ -1,0 +1,5 @@
+fiel: /Volumes/Hd 1tb/summa-slices/harness-relogio/summa-nativo/tauri/capturas-prova-estatisticas-relogio/estatisticas-escuro-fiel.json (locale pt-BR, 262 linhas)
+porte: /Volumes/Hd 1tb/summa-slices/harness-relogio/summa-nativo/tauri/capturas-prova-estatisticas-relogio/estatisticas-escuro-porte-renorm.json (locale pt-BR, 346 linhas)
+falhas: 1
+CAIXA body>dialog:nth-of-type(16)>div:nth-of-type(1): fiel=[848,80,50,24] porte=[834,80,50,24]
+avisos de métrica: 0

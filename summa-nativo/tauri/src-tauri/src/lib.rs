@@ -1739,6 +1739,7 @@ pub fn run() {
             janela::casca_xopp_mtime,
             janela::casca_xopp_canonico,
             janela::casca_lado_prova,
+            janela::casca_relogio_prova,
             janela::casca_storage_prova,
             janela::casca_sidechat_sempre_topo,
             janela::casca_sidechat_soltar,

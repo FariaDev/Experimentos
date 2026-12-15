@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-bIRIkHIqHUR3T3Gqs44ceNMbMpwwlAYXCI/DWKqbfbQ=' 'wasm-unsafe-eval' 'sha256-bIRIkHIqHUR3T3Gqs44ceNMbMpwwlAYXCI/DWKqbfbQ=' 'sha256-bIRIkHIqHUR3T3Gqs44ceNMbMpwwlAYXCI/DWKqbfbQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ru5HxQNavEl1Rx9zuaYY0ey9WFzI6VQTT2MtN+YIVIQ=' 'wasm-unsafe-eval' 'sha256-ru5HxQNavEl1Rx9zuaYY0ey9WFzI6VQTT2MtN+YIVIQ=' 'sha256-ru5HxQNavEl1Rx9zuaYY0ey9WFzI6VQTT2MtN+YIVIQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -21889,6 +21889,15 @@ function garantirPdfLeitor(caminho) {
 /** @type {{dir: string, estadoJson: string | null, platform?: string, pdf: string | null, medir: boolean, tutorFake?: boolean, tutorReal?: boolean, tutorBinario?: string, tutorVersaoAntiga?: string | null, ggbPack?: boolean, ggbComando?: string | null, capturarDisponivel?: boolean, livre?: boolean} | null} */
 let configCasca = null;
 
+/* Relógio congelado da prova de captura (harness-relogio): só com
+   `SUMMA_NATIVO_RELOGIO_PROVA` no ambiente (o Rust responde em
+   `casca_relogio_prova`, validado lá) o `agora` do estudo devolve
+   sempre esse instante; sem a env, `null` e o relógio real manda —
+   em produção a costura é inerte. Só o estudo lê: as sondas seguem
+   no relógio real (os waits delas dependem dele). */
+/** @type {number | null} */
+let relogioProvaMs = null;
+
 /** Plataforma real do SO no formato Node/Electron (`darwin`, `win32`, `linux`). */
 function plataformaAtual() {
   return resolverPlataforma(configCasca?.platform, globalThis.navigator?.platform || '');
@@ -23894,7 +23903,7 @@ function obterEstudoB7() {
   const {nucleos, ajudantes} = nucleosB7();
   estudoB7 = criarMetodosEstudo({
     invoke, nucleos, ajudantes,
-    agora: () => Date.now(),
+    agora: () => relogioProvaMs ?? Date.now(),
     /* DECISÃO B.11 nº 28: o texto da recusa sai no idioma da UI
        (`exam.round.noHints` dos locales fiéis). */
     textoSemDicas: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en'
@@ -28115,6 +28124,27 @@ void (async () => {
     if (verbo === 'soltarler' && rotulo !== 'mesa-sidechat') {
       await soltarLateralPorte().catch(() => {});
     }
+  } catch { /* sem a costura: nada */ }
+})();
+
+void (async () => {
+  try {
+    /* Relógio congelado da prova (harness-relogio): lê a env validada
+       pelo Rust uma vez no boot; resolveu (com ou sem instante) é
+       resposta final — repetir só enquanto os internals lançarem,
+       como a sonda abaixo. */
+    let respondeu = false;
+    for (let tentativa = 0; tentativa < 40 && !respondeu; tentativa++) {
+      try {
+        const lido = await invoke('casca_relogio_prova');
+        respondeu = true;
+        if (typeof lido === 'number' && Number.isSafeInteger(lido) && lido > 0) {
+          relogioProvaMs = lido;
+        }
+      } catch { /* internals ainda subindo */ }
+      if (!respondeu) await new Promise((resolver) => setTimeout(resolver, 500));
+    }
+    registrarReal('relogioProva', `congelado=${relogioProvaMs === null ? 'inativo' : relogioProvaMs}`);
   } catch { /* sem a costura: nada */ }
 })();
 
