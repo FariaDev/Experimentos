@@ -1233,7 +1233,11 @@ function criarMetodosEstudo(deps) {
   /* Teto de prompts da fiel (`statistics.cjs:51`): a leitura guarda os
      primeiros 20000 do array e a gravação mantém os últimos 20000. */
   const MAX_PROMPTS_STATS = 20000;
-  const MAX_SEEN_STABLE_STATS = 2000;
+  /* Tetos de dedupe da fiel (`statistics.cjs:49-50,55`): `seen` 4000,
+     `seenStable` 8000 e rótulos de uso `engines`/`models` 8 por balde. */
+  const MAX_SEEN_STATS = 4000;
+  const MAX_SEEN_STABLE_STATS = 8000;
+  const MAX_LABELS_STATS = 8;
   let filaStats = Promise.resolve();
 
   /** @template T @param {() => Promise<T>} operacao @returns {Promise<T>} */
@@ -1264,8 +1268,8 @@ function criarMetodosEstudo(deps) {
     return {
       input: contagemUso(raw.input), output: contagemUso(raw.output), cache: contagemUso(raw.cache),
       engine: textoStats(raw.engine), model: textoStats(raw.model),
-      engines: Array.isArray(raw.engines) ? raw.engines.map((v) => textoStats(v)).filter(Boolean).slice(0, 20) : [],
-      models: Array.isArray(raw.models) ? raw.models.map((v) => textoStats(v)).filter(Boolean).slice(0, 20) : [],
+      engines: Array.isArray(raw.engines) ? raw.engines.map((v) => textoStats(v)).filter(Boolean).slice(0, MAX_LABELS_STATS) : [],
+      models: Array.isArray(raw.models) ? raw.models.map((v) => textoStats(v)).filter(Boolean).slice(0, MAX_LABELS_STATS) : [],
     };
   }
   /* Tentativa do Conferir (`stats-attempts.cjs` fiel): só `attempt: 1`
@@ -1369,7 +1373,7 @@ function criarMetodosEstudo(deps) {
           } : null,
         };
       }
-      if (Array.isArray(bruto.meta.seen)) store.meta.seen = bruto.meta.seen.map((v) => textoStats(v, 200)).filter(Boolean).slice(-2000);
+      if (Array.isArray(bruto.meta.seen)) store.meta.seen = bruto.meta.seen.map((v) => textoStats(v, 200)).filter(Boolean).slice(-MAX_SEEN_STATS);
       if (Array.isArray(bruto.meta.seenStable)) {
         store.meta.seenStable = bruto.meta.seenStable.filter((v) => typeof v === 'string' && /^[a-f0-9]{16}$/.test(v)).slice(-MAX_SEEN_STABLE_STATS);
       }
@@ -1383,6 +1387,19 @@ function criarMetodosEstudo(deps) {
   }
 
   async function gravarStoreStats(store) {
+    /* Poda de escrita da fiel (`writeStore`, `statistics.cjs:241-255`),
+       uma vez só: JSON acima de 4 MiB poda `prompts` para os últimos
+       10000 (`MAX_PROMPTS/2`); se o JSON compacto ainda passar do teto,
+       `seenStable`/`seen` caem para as metades (4000/2000). Agregados e
+       `meta` ficam, como lá. */
+    const texto = `${JSON.stringify(store, null, 1)}\n`;
+    if (new TextEncoder().encode(texto).length > MAX_STORE_BYTES) {
+      store.prompts = store.prompts.slice(-Math.floor(MAX_PROMPTS_STATS / 2));
+      if (new TextEncoder().encode(JSON.stringify(store)).length > MAX_STORE_BYTES) {
+        store.meta.seenStable = store.meta.seenStable.slice(-Math.floor(MAX_SEEN_STABLE_STATS / 2));
+        store.meta.seen = store.meta.seen.slice(-Math.floor(MAX_SEEN_STATS / 2));
+      }
+    }
     await gravarStore('study-stats.json', store);
   }
 
@@ -1706,8 +1723,16 @@ function criarMetodosEstudo(deps) {
 
   async function studyStatsReset() {
     await enfileirarStats(async () => {
+      /* Reset da fiel (`statistics.cjs:764-777`): apaga as estatísticas,
+         mas preserva `createdAt`, `activeAt` e o dedupe cortado nos
+         tetos — evento repetido da fila não ressuscita o apagado. */
+      const anterior = await lerStoreStats();
       const store = storeStatsVazio();
+      store.meta.createdAt = anterior.meta.createdAt || Math.floor(agora() / 1000);
       store.meta.resetAt = Math.floor(agora() / 1000);
+      store.meta.activeAt = Math.max(anterior.meta.activeAt, store.meta.resetAt);
+      store.meta.seen = anterior.meta.seen.slice(-MAX_SEEN_STATS);
+      store.meta.seenStable = anterior.meta.seenStable.slice(-MAX_SEEN_STABLE_STATS);
       await gravarStoreStats(store);
     });
     return studyStatsSummary({});
