@@ -310,6 +310,18 @@ export function criarMetodosConfig(deps) {
         dados.course = livre.courseName;
       }
     }
+    /* `allCourses` fiel (course-state-host.cjs:140): o payload encabeça
+       sempre com a Livre — é ela que a paleta (⌘K) lista quando a ativa é
+       uma matéria real (o catálogo pula só a ativa); sem isto, uma
+       matéria só esvaziava a seção Matérias nos dois temas. Com a Livre
+       ativa ela já entrou pelo `livrePayload` acima; aqui só repõe
+       quando faltou. `visibleCourses`/`config.courses` seguem só reais. */
+    if (!dados.courses.some((/** @type {any} */ curso) => curso?.id === ID_LIVRE_METODOS)) {
+      dados.courses = [
+        {kind: 'free', id: ID_LIVRE_METODOS, name: language.ui === 'en' ? 'Free' : 'Livre', path: ''},
+        ...dados.courses,
+      ];
+    }
     return deps.comMetaTutor(await hidratarResume(dados));
   }
 

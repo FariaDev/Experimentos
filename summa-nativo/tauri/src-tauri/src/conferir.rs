@@ -98,8 +98,23 @@ pub fn textos_salvos() -> TextosConferir {
 /// `windowCaptureAvailable` fiel (`boot-host.mts:239`): macOS e
 /// Windows têm captura de verdade (ScreenCaptureKit / PrintWindow
 /// abaixo); o resto, não. Disponibilidade e captura andam juntas.
+/// A costura `SUMMA_NATIVO_CAPTURA_FIXTURE` espelha a
+/// `LEARNING_DESK_CAPTURE_FIXTURE` da fiel para o harness poder
+/// anunciar o mesmo estado da árvore comparada; sem a env, o
+/// comportamento é o de plataforma, como antes.
 pub fn capturar_disponivel() -> bool {
-    cfg!(any(target_os = "macos", target_os = "windows"))
+    capturar_disponivel_de(std::env::var("SUMMA_NATIVO_CAPTURA_FIXTURE").ok().as_deref())
+}
+
+/// O valor anunciado pela costura de fixture: `"0"` força
+/// indisponível, `"1"` força disponível; qualquer outro valor (ou a
+/// ausência dela) vale a plataforma.
+pub fn capturar_disponivel_de(fixture: Option<&str>) -> bool {
+    match fixture {
+        Some("0") => false,
+        Some("1") => true,
+        _ => cfg!(any(target_os = "macos", target_os = "windows")),
+    }
 }
 
 /// O registro do atalho global só vale com os três simultâneos: a chave
@@ -874,9 +889,9 @@ pub(crate) mod atalho_win;
 #[cfg(test)]
 mod test_conferir {
     use super::{
-        capturar_disponivel, deve_registrar_global, png_codificar, validar_png, EstadoConferirGlobal,
-        StatusGlobal, TextosConferir, ACELERADOR_GLOBAL, ERRO_NAO_PNG, ERRO_NAO_PNG_EN,
-        ERRO_PERMISSAO_EN, ERRO_PLATAFORMA_EN,
+        capturar_disponivel_de, deve_registrar_global, png_codificar, validar_png,
+        EstadoConferirGlobal, StatusGlobal, TextosConferir, ACELERADOR_GLOBAL, ERRO_NAO_PNG,
+        ERRO_NAO_PNG_EN, ERRO_PERMISSAO_EN, ERRO_PLATAFORMA_EN,
     };
 
     /// P0-1: a disponibilidade espelha o `windowCaptureAvailable` fiel —
@@ -884,7 +899,24 @@ mod test_conferir {
     #[test]
     fn disponivel_no_macos_e_no_windows() {
         assert_eq!(
-            capturar_disponivel(),
+            capturar_disponivel_de(None),
+            cfg!(any(target_os = "macos", target_os = "windows"))
+        );
+    }
+
+    /// Fix-pastas-fixture: a costura força o estado anunciado pelo
+    /// harness ("0" indisponível, "1" disponível); valor estranho ou
+    /// ausente volta à plataforma.
+    #[test]
+    fn fixture_forca_o_estado_anunciado() {
+        assert!(!capturar_disponivel_de(Some("0")));
+        assert!(capturar_disponivel_de(Some("1")));
+        assert_eq!(
+            capturar_disponivel_de(Some("sim")),
+            cfg!(any(target_os = "macos", target_os = "windows"))
+        );
+        assert_eq!(
+            capturar_disponivel_de(None),
             cfg!(any(target_os = "macos", target_os = "windows"))
         );
     }
