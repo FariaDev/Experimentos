@@ -1,0 +1,10 @@
+fiel: capturas-paleta-caixa/fiel-paleta-escuro-estrutura.json (locale pt-BR, 1476 linhas)
+porte: capturas-paleta-caixa/porte-paleta-escuro-estrutura.json (locale pt-BR, 1477 linhas)
+bases normalizadas: /Users/would/Library/Caches/summa-nativo/casca-paleta-caixa-prova/runtime153-g4-escuro-paleta | /Users/would/Library/Caches/summa-nativo/iso-provar-tauri-g4-8vnzWy/runtime/virgem
+recorte: fiel=body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1) porte=body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1) (prefixo removido)
+CHEIO: falhas=2141 avisos=80 [CAIXA=128 ESTILO=2010 ATTR=1 TEXTO=1 SOBRA-NO-PORTE=1]
+RECORTADO: falhas=0 avisos=0 [(nenhuma)]
+--- falhas do recorte ---
+avisos de métrica do recorte: 0
+--- falhas do cheio (resumo por classe; lista completa via estrutural-comparar.mjs) ---
+classes do cheio: CAIXA=128 ESTILO=2010 ATTR=1 TEXTO=1 SOBRA-NO-PORTE=1

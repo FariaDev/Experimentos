@@ -371,6 +371,12 @@ function criarMetodosLivros(deps) {
   let importando = false;
   /** @type {{id:string,bytes:Uint8Array,indice:any,capa:string|null}|null} */
   let pendente = null;
+  /* Livros abertos nesta sessão (porta do `abertos` de leitura-host.cjs):
+     `corrigir` fiel só age sobre livro aberto via `abrir`; sem isso lança
+     'livros: livro não aberto'. O porte relê o índice do disco a cada
+     chamada, então o conjunto guarda só quem abriu, não o conteúdo. */
+  /** @type {Set<string>} */
+  const livrosAbertos = new Set();
   async function garantirLivroSemeado() {
     const ids = await invoke('casca_livros_listar');
     if (ids.length || deps.sementeDeProva?.() !== true) return ids;
@@ -434,6 +440,7 @@ function criarMetodosLivros(deps) {
     if (!pdfB64) throw new Error('livros: PDF não encontrado');
     const bytes = bytesDeB64(pdfB64);
     livro = await regenerarIndiceSeAntigo(id, livro, bytes);
+    livrosAbertos.add(id);
     const leitura = normalizarLeitura(await lerLeituraDoLivro(livro), livro.total, livro.passos);
     return {pdf: bytes, indice: livro.indice, leitura};
   }
@@ -493,9 +500,10 @@ function criarMetodosLivros(deps) {
         : op.tipo === 'separar' && op.alvos.length === 1 && Number.isFinite(op.linha));
   }
 
-  /* Porta de `corrigir` (leitura-host.cjs da 1.5.3): uma operação inválida ou
-     sem bloco recusa o pedido inteiro, antes de gravar. */
+  /* Porta de `corrigir` (leitura-host.cjs da 1.5.3): exige livro aberto;
+     uma operação inválida ou sem bloco recusa o pedido inteiro, antes de gravar. */
   async function corrigirBlocosDoLivro(id, operacoes) {
+    if (!livrosAbertos.has(id)) throw new Error('livros: livro não aberto');
     const livro = await prepararLivro(id);
     const pagina = operacoes?.[0]?.pagina;
     if (!Array.isArray(operacoes) || !Number.isSafeInteger(pagina) || pagina < 1 || pagina > livro.total) {
