@@ -43,6 +43,10 @@ import {criarHostRevisao, criarLojaTurnosAluno} from './revisao-shim.mjs';
 /* R2 (revisão geral B.11): a biblioteca de conversas — três métodos sobre
    a loja de sessões do tutor e o índice livre (biblioteca-shim.mjs). */
 import {ARQUIVO_ROTULOS, criarBiblioteca} from './biblioteca-shim.mjs';
+/* Leitor legado da 1.5.3 (`conversations/`, `sidechats/`, `activities/`
+   copiados para `Summa Nativo/`): host sobre `casca_legado_*` + parsers. */
+import {criarLeitorLegado} from './leitor-host.mjs';
+import {PREFIXO_LEGADO, rotuloDeSessaoLegada} from './leitor-legado.mjs';
 /* R7 (revisão geral B.11, #81): a confirmação do link externo do applet —
    o host do `link-confirm-host.cjs` fiel sobre os ouvintes deste boot. */
 import {criarConfirmacaoDeLink} from './link-confirm-shim.mjs';
@@ -934,12 +938,23 @@ const passividadeLateral = criarPassividade({
   registrarReal, registrarChamada,
 });
 
+/* Escopo da conversa legada aberta (leitor da 1.5.3, fim deste boot): o
+   lateral e os cartões leem a sessão principal por aqui quando ela é
+   legada — token `legado:...` e matéria do descritor. Nasce null e toda
+   abertura/troca do porte limpa. */
+let leitorLegado = null;
+/** @type {{token: string, courseId: string, engine: string} | null} */
+let escopoLegadoVar = null;
+
 lateral = criarLateral({
   invoke, tutorHttp, garantirTutor, tutorLigado, registrarReal, registrarChamada, stubNomeado,
   dirCasca: () => String(configCasca?.dir || ''),
-  sessaoPrincipal: () => ({
-    id: sessaoAtualVar.id, path: String(sessaoAtualVar.path || DESCRITOR_TUTOR), courseId: 'curso-b1',
-  }),
+  sessaoPrincipal: () => (escopoLegadoVar
+    ? {id: escopoLegadoVar.token, path: escopoLegadoVar.token, courseId: escopoLegadoVar.courseId}
+    : {id: sessaoAtualVar.id, path: String(sessaoAtualVar.path || DESCRITOR_TUTOR), courseId: 'curso-b1'}),
+  lerLateralLegado: () => (leitorLegado
+    ? leitorLegado.listarLateral()
+    : Promise.resolve({mapping: {}, descriptors: {}})),
   historicoPrincipal: async (serverId) => {
     const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?limit=100`);
     return converterHistoricoTutor(resposta.payload);
@@ -3106,7 +3121,12 @@ function obterCartaoB7() {
   cartaoB7 = criarMetodosCartaoAtividades({
     invoke, nucleos, ajudantes,
     agora: () => Date.now(),
-    sessaoAtual: () => ({sessionId: sessaoB7(), conversationId: sessaoB7()}),
+    sessaoAtual: () => (escopoLegadoVar
+      ? {sessionId: escopoLegadoVar.token, conversationId: escopoLegadoVar.token}
+      : {sessionId: sessaoB7(), conversationId: sessaoB7()}),
+    lerAtividadesLegadas: () => (leitorLegado
+      ? leitorLegado.listarAtividades()
+      : Promise.resolve({items: [], states: {}})),
     cursoAtual: () => ({id: 'curso-b1', name: 'Estudo (B.1)'}),
     sessaoCartaoForcada: () => sessaoCartaoForcada,
     enviarTextoTutor: async (texto, sessao) => {
@@ -3417,6 +3437,34 @@ async function autorizadasBiblioteca() {
       current: cursoCorrente === ID_LIVRE && item.path === nativoAtivo,
     });
   }
+  /* Histórico da 1.5.3 (`conversations/` legado): as mesmas autorizadas do
+     host fiel, com a matéria do descritor (ou do registro migrado para
+     Pi/corrompido). Matéria fora da config viva não entra, como lá
+     (`live.courses` manda); a sintética `curso-b1` do porte e a matéria
+     corrente sempre entram. */
+  if (leitorLegado) {
+    const cfgBiblioteca = metodosConfig.configGuardadaAtual();
+    /** @type {Map<string, string>} */
+    const nomesCursos = new Map();
+    for (const curso of Array.isArray(cfgBiblioteca?.courses) ? cfgBiblioteca.courses : []) {
+      if (curso?.id) nomesCursos.set(String(curso.id), String(curso.name || curso.id));
+    }
+    for (const linha of await leitorLegado.listarConversas()) {
+      const conhecido = linha.courseId === ID_LIVRE || nomesCursos.has(linha.courseId)
+        || linha.courseId === cursoCorrente || linha.courseId === 'curso-b1';
+      if (!conhecido) {
+        registrarChamada('bibliotecaLegado', `${linha.rel}: matéria ${linha.courseId} fora da config — pulada`);
+        continue;
+      }
+      adicionar({
+        session: linha.session, courseId: linha.courseId,
+        courseName: linha.courseId === ID_LIVRE ? nomeAbaLivre : (nomesCursos.get(linha.courseId) || nomeCurso),
+        engine: linha.engine, preview: linha.preview, title: '',
+        at: linha.at, started: linha.started, current: false,
+        ...(linha.model ? {model: linha.model} : {}),
+      });
+    }
+  }
   return autorizadas;
 }
 
@@ -3430,6 +3478,9 @@ const biblioteca = criarBiblioteca({
     await invoke('casca_estudo_gravar', {nome: ARQUIVO_ROTULOS, texto});
   },
   abrirEntrada: async (alvo) => {
+    if (typeof alvo.session === 'string' && alvo.session.startsWith(PREFIXO_LEGADO)) {
+      return abrirLegado(alvo.session, alvo.courseId);
+    }
     const corrente = cursoAtualB7().id;
     const cfg = metodosConfig.configGuardadaAtual();
     let destino = alvo.courseId;
@@ -4260,6 +4311,110 @@ novoCaminhoTutorApoio = deskReal.newSession;
     const caminhosLivres = new Set(livreSessoes.listar().map((/** @type {any} */ registro) => registro.nativePath).filter(Boolean));
     return todas.filter((/** @type {any} */ item) => !caminhosLivres.has(item?.path));
   };
+}
+
+/* Leitor legado da 1.5.3: as conversas copiadas para `conversations/` entram
+   na biblioteca e no seletor de histórico e abrem em leitura (mensagens do
+   descritor/Pi, anexos resolvidos), como as sessões de motor antigo da
+   fiel. DECISÃO: o porte não retoma a sessão nativa do servidor da 1.5.3
+   (fake tutor não fala com `ses_`/`claude` legados) — abrir não troca a
+   sessão do tutor nem marca `current` na loja; enviar é recusado nomeado. */
+leitorLegado = criarLeitorLegado({invoke, registrar: registrarReal});
+
+/** @param {string} token @param {{engine: string, messages: Record<string, any>[], invalid: boolean, uncertain: boolean}} dados
+ * @param {Record<string, any>[]} sessions @returns {Record<string, any>} a carga do renderer */
+function montarCargaLegada(token, dados, sessions) {
+  return {
+    state: {draft: '', study: {title: '', xopp: ''}},
+    models: [], levels: [],
+    session: token, sessions, messages: dados.messages, cards: [],
+    captureAvailable: false, contextUsage: null, resume: null, pending: null,
+    engine: dados.engine, capabilities: null,
+    conversationStatus: {uncertain: dados.uncertain, invalid: dados.invalid},
+    detectedOpenCode: '', detectedOpenCodeOldVersion: '', visibleEngines: ['opencode'],
+  };
+}
+
+/** @param {string} token @param {string} [courseIdHint] @returns {Promise<Record<string, any>>} */
+async function abrirLegado(token, courseIdHint = '') {
+  if (!leitorLegado) throw new Error(`Conversa legada indisponível: ${token}`);
+  const dados = await leitorLegado.abrirConversa(token);
+  const destino = dados.courseId || courseIdHint;
+  if (destino && destino !== cursoAtualB7().id) {
+    try { await deskReal.switchCourse(destino); } catch (erro) {
+      registrarChamada('abrirLegado', `troca para ${destino} falhou: ${erro}`);
+    }
+  }
+  lateral.suspender();
+  escopoLegadoVar = {token, courseId: destino || cursoAtualB7().id, engine: dados.engine};
+  const sessions = await deskReal.conversations().catch(() => []);
+  registrarReal('abrirLegado', `${token} (${dados.engine}, ${dados.messages.length} mensagens, somente leitura)`);
+  return montarCargaLegada(token, dados, Array.isArray(sessions) ? sessions : []);
+}
+
+/* O seletor de histórico funde as linhas legadas do escopo vivo (matéria
+   corrente ou Livre), ordenadas por início como o `courseSessions` fiel. */
+{
+  const conversationsAntesLegado = deskReal.conversations;
+  deskReal.conversations = async () => {
+    const lista = await conversationsAntesLegado();
+    if (!leitorLegado || !Array.isArray(lista)) return lista;
+    const escopo = estadoEmMemoria.courseId === ID_LIVRE
+      ? ID_LIVRE : String(estadoEmMemoria.courseId || 'curso-b1');
+    const legadas = (await leitorLegado.listarConversas())
+      .filter((linha) => linha.courseId === escopo
+        || (escopo === 'curso-b1' && linha.courseId === 'curso-b1'))
+      .map((linha) => ({
+        id: linha.session, path: linha.session,
+        title: linha.preview, label: rotuloDeSessaoLegada(linha),
+        preview: linha.preview.slice(0, 200), at: linha.at, started: linha.started,
+        engine: linha.engine, ...(linha.model ? {model: linha.model} : {}),
+      }));
+    return [...lista, ...legadas].sort(
+      (/** @type {any} */ a, /** @type {any} */ b) => (Number(b.started) || 0) - (Number(a.started) || 0));
+  };
+}
+
+/* Abertura/troca do porte limpa o escopo legado; token legado abre direto,
+   sem passar pelo tutor. `connect` em escopo legado devolve a mesma carga
+   em leitura (o renderer chama connect após abrir e não pode religar a
+   sessão do porte por cima do histórico legado). */
+{
+  const openSessionAntesLegado = deskReal.openSession;
+  deskReal.openSession = async (/** @type {any} */ arquivo) => {
+    if (typeof arquivo === 'string' && arquivo.startsWith(PREFIXO_LEGADO)) return abrirLegado(arquivo);
+    escopoLegadoVar = null;
+    return openSessionAntesLegado(arquivo);
+  };
+  const newSessionAntesLegado = deskReal.newSession;
+  deskReal.newSession = async (/** @type {any} */ opcoes) => {
+    escopoLegadoVar = null;
+    return newSessionAntesLegado(opcoes);
+  };
+  const switchCourseAntesLegado = deskReal.switchCourse;
+  deskReal.switchCourse = async (/** @type {any} */ destino) => {
+    escopoLegadoVar = null;
+    return switchCourseAntesLegado(destino);
+  };
+  const connectAntesLegado = deskReal.connect;
+  deskReal.connect = async () => {
+    if (escopoLegadoVar && leitorLegado) {
+      const dados = await leitorLegado.abrirConversa(escopoLegadoVar.token);
+      const sessions = await deskReal.conversations().catch(() => []);
+      return montarCargaLegada(escopoLegadoVar.token, dados, Array.isArray(sessions) ? sessions : []);
+    }
+    return connectAntesLegado();
+  };
+  if (typeof deskReal.prompt === 'function') {
+    const promptAntesLegado = deskReal.prompt;
+    deskReal.prompt = async (/** @type {any} */ carga) => {
+      if (escopoLegadoVar) {
+        registrarChamada('promptLegado', `${escopoLegadoVar.token}: envio recusado em conversa legada`);
+        throw new Error('Conversa legada somente leitura: abra uma conversa nova para continuar.');
+      }
+      return promptAntesLegado(carga);
+    };
+  }
 }
 
 /* B.11 fatia 11 (#9): os canais do diálogo no `desk` do renderer fiel

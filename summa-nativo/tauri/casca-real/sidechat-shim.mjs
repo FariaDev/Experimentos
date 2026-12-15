@@ -214,7 +214,8 @@ export function refsLimpasLateral(raw, t) {
  *   xoppPermitido: (xopp: string) => boolean, idioma: () => string,
  *   modeloPrincipal: () => string | null, tradutorPrincipalOcupado: () => boolean,
  *   cartao: () => any, definirSessaoCartaoForcada: (sessao: string | null) => void,
- *   recusaRodada?: () => string | null | Promise<string | null>, agora?: () => number, uuid?: () => string}} deps a fiação do shim
+ *   recusaRodada?: () => string | null | Promise<string | null>, agora?: () => number, uuid?: () => string,
+ *   lerLateralLegado?: () => Promise<{mapping: Record<string, string>, descriptors: Record<string, any>}>}} deps a fiação do shim
  * @returns {Record<string, any>} o host do lateral para o shim montar
  */
 export function criarLateral(deps) {
@@ -229,6 +230,27 @@ export function criarLateral(deps) {
   };
   /** @type {{mapping: Record<string, string>, descriptors: Record<string, any>, counter: number} | null} */
   let loja = null;
+  /* Laterais históricos da 1.5.3 (`sidechats/` legado), lidos uma vez pelo
+     leitor e mantidos FORA da loja do porte: exibem em leitura (payload da
+     leitura fiel) e nunca são gravados em `sidechats.json` — salvar um
+     descritor legado recusaria aqui em vez de virar cópia silenciosa. */
+  /** @type {{mapping: Record<string, string>, descriptors: Record<string, any>} | null} */
+  let legados = null;
+
+  async function carregarLegados() {
+    if (legados) return legados;
+    legados = {mapping: {}, descriptors: {}};
+    if (typeof deps.lerLateralLegado !== 'function') return legados;
+    try {
+      const lido = await deps.lerLateralLegado();
+      if (ehObjetoLateral(lido?.descriptors)) legados.descriptors = lido.descriptors;
+      if (ehObjetoLateral(lido?.mapping)) legados.mapping = lido.mapping;
+    } catch (erro) {
+      deps.registrarChamada('sidechatLegado', `laterais legados não lidos: ${erro}`);
+    }
+    return legados;
+  }
+
   /** @type {Map<string, any>} entradas vivas por id do lateral */
   const entradas = new Map();
   const sessoesProntas = new Set();
@@ -261,6 +283,9 @@ export function criarLateral(deps) {
 
   /** @param {any} descritor */
   async function salvarDescritor(descritor) {
+    /* Descritor legado é somente-leitura: gravar a loja do porte com ele
+       viraria cópia própria silenciosa (e o arquivo legado intocado). */
+    if (descritor.legado === true) return;
     descritor.updatedAt = agora();
     if (loja) loja.descriptors[descritor.id] = descritor;
     await gravarLoja();
@@ -408,13 +433,19 @@ export function criarLateral(deps) {
     const id = typeof input === 'string' ? input : input?.id;
     if (typeof id !== 'string' || !ID_LATERAL_RE.test(id)) throw Error('Chat lateral inválido.');
     await carregarLoja();
-    const descritor = loja?.descriptors[id];
+    let descritor = loja?.descriptors[id];
+    if (!descritor) {
+      /* Histórico da 1.5.3: o mesmo payload de leitura, sem canal — motor
+         antigo (pi/claude) abre só para leitura também aqui. */
+      const historicos = await carregarLegados();
+      descritor = historicos.descriptors[id];
+    }
     if (!descritor) throw Error(t('err.sidechat.notFound'));
     const ctx = deps.sessaoPrincipal();
     if (!escopoConfere(descritor.mainSession, ctx.path, descritor.courseId, ctx.courseId)) {
       throw Error(t('err.sidechat.wrongSession'));
     }
-    if (descritor.engine !== 'opencode') throw Error(t('err.sidechat.engineChanged'));
+    if (descritor.legado !== true && descritor.engine !== 'opencode') throw Error(t('err.sidechat.engineChanged'));
     const viva = entradas.get(id);
     if (viva && viva.descriptor.mainSession === descritor.mainSession) {
       if (!viva.channelReady) await recuperarDescritor(viva.descriptor);
@@ -561,7 +592,7 @@ export function criarLateral(deps) {
     const descritor = entrada.descriptor;
     return {
       id: descritor.id,
-      engine: 'opencode',
+      engine: typeof descritor.engine === 'string' && descritor.engine ? descritor.engine : 'opencode',
       model: typeof descritor.model === 'string' && descritor.model ? descritor.model : null,
       messages: mensagensVisiveis(descritor),
       draft: typeof descritor.draft === 'string' ? descritor.draft : '',
@@ -757,16 +788,27 @@ export function criarLateral(deps) {
 
   const metodos = {
     sidechatOpen: async (input = {}) => {
-      /* Desligado (S1, DECISÃO D21): o painel abre vazio e logado; o payload
-         local fiel (descritor do store) fica para a fatia do lateral desligado. */
-      if (!deps.tutorLigado()) {
-        deps.registrarChamada('sidechatOpen', 'tutor desligado: painel vazio');
-        return {};
-      }
       if (!ehObjetoLateral(input)) throw Error('Pedido inválido.');
       if (input.fresh !== undefined && typeof input.fresh !== 'boolean') throw Error('Pedido inválido.');
       refsLimpasLateral(input.refs, t);
       const ctx = deps.sessaoPrincipal();
+      /* Lateral histórico da conversa legada aberta: o painel mostra o
+         descritor da 1.5.3 em leitura mesmo desligado (a leitura fiel do
+         store é local); conversa nova continua atrás do portão do tutor. */
+      if (input.fresh !== true) {
+        const historicos = await carregarLegados();
+        const legadoId = historicos.mapping[ctx.path] || '';
+        const legado = legadoId ? historicos.descriptors[legadoId] : undefined;
+        if (legado && escopoConfere(legado.mainSession, ctx.path, legado.courseId, ctx.courseId)) {
+          deps.registrarReal('sidechatOpen', `lateral legado ${legado.id} em leitura`);
+          return payloadPara(await resolverEntrada({id: legado.id}));
+        }
+      }
+      /* Desligado (S1, DECISÃO D21): o painel abre vazio e logado. */
+      if (!deps.tutorLigado()) {
+        deps.registrarChamada('sidechatOpen', 'tutor desligado: painel vazio');
+        return {};
+      }
       await carregarLoja();
       if (input.fresh !== true && loja) {
         const existente = loja.descriptors[loja.mapping[ctx.path] || ''];
@@ -795,7 +837,18 @@ export function criarLateral(deps) {
       return payloadPara(entrada);
     },
     sidechatRead: async (input = {}) => {
-      if (!deps.tutorLigado()) return deps.stubNomeado('sidechatRead')(input);
+      if (!deps.tutorLigado()) {
+        /* Leitura histórica é local (store da fiel): descritor legado abre
+           em leitura desligado; o resto segue o stub nomeado de sempre. */
+        const historicos = await carregarLegados();
+        const idLido = typeof input === 'string' ? input : input?.id;
+        const idsDoIndice = new Set(Object.values(historicos.mapping));
+        if (typeof idLido === 'string' && (historicos.descriptors[idLido] || idsDoIndice.has(idLido))) {
+          /* No índice mas sem descritor válido: o resolver diz não-encontrado. */
+          return payloadPara(await resolverEntrada(input));
+        }
+        return deps.stubNomeado('sidechatRead')(input);
+      }
       deps.registrarReal('sidechatRead', 'leitura do lateral sem tocar o motor');
       return payloadPara(await resolverEntrada(input));
     },
@@ -805,6 +858,9 @@ export function criarLateral(deps) {
         return {sent: false, retryable: true, error: TEXTO_OPENCODE_AUSENTE};
       }
       const entrada = await resolverEntrada(input);
+      if (entrada.descriptor.legado === true) {
+        return {sent: false, retryable: false, error: 'Chat lateral legado somente leitura: abra uma conversa nova para continuar.'};
+      }
       const recusa = typeof deps.recusaRodada === 'function' ? await deps.recusaRodada() : null;
       if (recusa) return {sent: false, retryable: false, error: recusa};
       return enviarInterno(entrada, input);
@@ -842,6 +898,7 @@ export function criarLateral(deps) {
     sidechatSave: async (input = {}) => {
       if (!deps.tutorLigado()) return deps.stubNomeado('sidechatSave')(input);
       const entrada = await resolverEntrada(input);
+      if (entrada.descriptor.legado === true) throw Error('Chat lateral legado somente leitura.');
       if (typeof input.draft !== 'string') throw Error('Rascunho inválido.');
       entrada.descriptor.draft = input.draft.slice(0, MAX_RASCUNHO);
       await salvarDescritor(entrada.descriptor);
@@ -850,6 +907,7 @@ export function criarLateral(deps) {
     sidechatSetModel: async (input = {}) => {
       if (!deps.tutorLigado()) return deps.stubNomeado('sidechatSetModel')(input);
       const entrada = await resolverEntrada(input);
+      if (entrada.descriptor.legado === true) throw Error('Chat lateral legado somente leitura.');
       /** @type {string} */
       let modelo = '';
       if (typeof input.model === 'string') modelo = umaLinhaLateral(input.model).slice(0, 128);
@@ -870,6 +928,7 @@ export function criarLateral(deps) {
     sidechatContext: async (input = {}) => {
       if (!deps.tutorLigado()) return deps.stubNomeado('sidechatContext')(input);
       const entrada = await resolverEntrada(input);
+      if (entrada.descriptor.legado === true) throw Error('Chat lateral legado somente leitura.');
       entrada.descriptor.context = await snapshotOuFalha(input.refs);
       await salvarDescritor(entrada.descriptor);
       deps.registrarReal('sidechatContext', 'contexto do lateral renovado pela ação explícita');

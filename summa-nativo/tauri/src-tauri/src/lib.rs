@@ -20,6 +20,7 @@ mod cofre;
 mod conferir;
 mod config;
 mod estudo;
+mod legado;
 mod desklog;
 mod dialogo_pagina;
 mod geometria;
@@ -1758,6 +1759,9 @@ pub fn run() {
             estudo::casca_estudo_ler,
             estudo::casca_estudo_gravar,
             estudo::casca_estudo_quarentenar,
+            legado::casca_legado_listar,
+            legado::casca_legado_ler,
+            legado::casca_legado_ler_base64,
             estudo::casca_curso_pdfs_listar,
             livre::casca_free_material_gravar,
             livre::casca_free_material_apagar,
