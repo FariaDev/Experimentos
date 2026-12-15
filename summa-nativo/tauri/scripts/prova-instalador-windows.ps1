@@ -45,7 +45,8 @@ public static class LeitorAumid {
   [DllImport("ole32.dll")] static extern int PropVariantClear(ref PropValor pv);
 
   // System.AppUserModel.ID (fmtid 9F4C2855-..., pid 5) do atalho; "" se o
-  // instalador não gravou a propriedade (vt != VT_LPWSTR).
+  // instalador não gravou a propriedade. O template NSIS do Tauri grava
+  // VT_BSTR (8, SysAllocString) e o MSI grava VT_LPWSTR (31): os dois valem.
   public static string Ler(string caminho) {
     var link = (IAtalhoPersistFile)new AtalhoShellLink();
     link.Load(caminho, 0);
@@ -56,10 +57,38 @@ public static class LeitorAumid {
     PropValor valor;
     store.GetValue(ref key, out valor);
     try {
-      return valor.vt == 31 ? Marshal.PtrToStringUni(valor.p) : "";
+      return (valor.vt == 31 || valor.vt == 8) ? Marshal.PtrToStringUni(valor.p) : "";
     } finally {
       PropVariantClear(ref valor);
     }
+  }
+
+  // Diagnóstico do IPropertyStore inteiro (quantas propriedades e o vt/
+  // valor das primeiras), para o log separar "propriedade ausente" de
+  // "leitor não entendeu o tipo" sem precisar de outra ida ao runner.
+  public static string Diagnostico(string caminho) {
+    var link = (IAtalhoPersistFile)new AtalhoShellLink();
+    link.Load(caminho, 0);
+    var store = (IAtalhoPropertyStore)link;
+    uint total;
+    store.GetCount(out total);
+    var partes = new System.Collections.Generic.List<string>();
+    partes.Add("props=" + total);
+    uint limite = total < 16 ? total : 16;
+    for (uint i = 0; i < limite; i++) {
+      PropriedadeChave key;
+      store.GetAt(i, out key);
+      PropValor valor;
+      store.GetValue(ref key, out valor);
+      string texto = "";
+      try {
+        if (valor.vt == 31 || valor.vt == 8) texto = Marshal.PtrToStringUni(valor.p);
+      } finally {
+        PropVariantClear(ref valor);
+      }
+      partes.Add(key.fmtid.ToString("B") + "/" + key.pid + " vt=" + valor.vt + " '" + texto + "'");
+    }
+    return string.Join(" ", partes);
   }
 }
 '@
@@ -79,6 +108,7 @@ while ($null -ne ($linha = [Console]::In.ReadLine())) {
   try {
     $r = switch ($c[0]) {
       'aumid' { [LeitorAumid]::Ler($c[1]) }
+      'diag' { [LeitorAumid]::Diagnostico($c[1]) }
       'toast' { Comando-Toast $c[1] $c[2] $c[3] }
       'sessao' {
         $sessaoId = (Get-Process -Id $PID).SessionId

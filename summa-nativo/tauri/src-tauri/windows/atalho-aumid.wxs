@@ -9,7 +9,7 @@
   <Fragment>
     <CustomAction Id="DefinirAumidAtalhoSumma"
                   Directory="INSTALLDIR"
-                  ExeCommand="powershell.exe -NoProfile -ExecutionPolicy Bypass -Command &quot;Get-ChildItem -Path '[INSTALLDIR]' -Recurse -Filter definir-aumid-atalho.ps1 | Select-Object -First 1 | ForEach-Object { &amp; $_.FullName }&quot;"
+                  ExeCommand="powershell.exe -NoProfile -ExecutionPolicy Bypass -Command &quot;Get-ChildItem -Path '[INSTALLDIR]' -Recurse -Filter definir-aumid-atalho.ps1 | Select-Object -First 1 | ForEach-Object { &amp; $_.FullName | Out-File -FilePath '[INSTALLDIR]definir-aumid.log' -Encoding utf8 -Force }&quot;"
                   Execute="deferred"
                   Impersonate="no"
                   Return="ignore" />

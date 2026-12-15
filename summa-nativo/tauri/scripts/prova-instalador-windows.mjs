@@ -8,7 +8,7 @@
 // processo (main.cjs:73) e do atalho que o instalador fiel cria
 // (windows-install.cjs).
 import {spawn, spawnSync} from 'node:child_process';
-import {appendFileSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync} from 'node:fs';
+import {appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {createInterface} from 'node:readline';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -201,6 +201,17 @@ async function provarUmInstalador(rotulo, caminhoInstalador, win) {
     const atalho = acharAtalho();
     const aumidAntes = atalho ? await win('aumid', atalho) : '';
     registrar(`PROVA|instalador=${rotulo}|arquivo=${caminhoInstalador}|exe=${exeInstalado}|atalho=${atalho || '(nenhum)'}|aumidInstalador=${aumidAntes || '(vazio)'}|aumidFiel=${AUMID_FIEL}`);
+    let diag = '(sem atalho)';
+    if (atalho) {
+      try { diag = await win('diag', atalho); } catch (erro) { diag = `erro: ${erro.message}`; }
+    }
+    registrar(`PROVA|instalador=${rotulo}|diagAtalho=${diag}`);
+    const logDefinir = path.join(path.dirname(exeInstalado), 'definir-aumid.log');
+    if (existsSync(logDefinir)) {
+      registrar(`PROVA|instalador=${rotulo}|logDefinirAumid=${readFileSync(logDefinir, 'utf8').replace(/\s+/g, ' ').slice(0, 400)}`);
+    } else {
+      registrar(`PROVA|instalador=${rotulo}|logDefinirAumid=(ausente em ${logDefinir})`);
+    }
     const entregou = await lancarEProvarNotificacao(exeInstalado, rotulo);
     const atalhoDepois = acharAtalho();
     const aumidDepois = atalhoDepois ? await win('aumid', atalhoDepois) : '';
