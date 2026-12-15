@@ -46,7 +46,7 @@ import {ARQUIVO_ROTULOS, criarBiblioteca} from './biblioteca-shim.mjs';
 /* Leitor legado da 1.5.3 (`conversations/`, `sidechats/`, `activities/`
    copiados para `Summa Nativo/`): host sobre `casca_legado_*` + parsers. */
 import {criarLeitorLegado} from './leitor-host.mjs';
-import {PREFIXO_LEGADO, rotuloDeSessaoLegada} from './leitor-legado.mjs';
+import {PREFIXO_LEGADO, ehRetomavelLegada, mesclarHistoricoRetomada, rotuloDeSessaoLegada} from './leitor-legado.mjs';
 /* R7 (revisão geral B.11, #81): a confirmação do link externo do applet —
    o host do `link-confirm-host.cjs` fiel sobre os ouvintes deste boot. */
 import {criarConfirmacaoDeLink} from './link-confirm-shim.mjs';
@@ -943,8 +943,11 @@ const passividadeLateral = criarPassividade({
    legada — token `legado:...` e matéria do descritor. Nasce null e toda
    abertura/troca do porte limpa. */
 let leitorLegado = null;
-/** @type {{token: string, courseId: string, engine: string} | null} */
+/** @type {{token: string, courseId: string, engine: string, retomavel?: boolean, nativeSessionId?: string} | null} */
 let escopoLegadoVar = null;
+/* O `connect` do tutor antes do embrulho legado (retomada): preenchido no
+   bloco do fim do boot; `abrirLegado` só roda depois dele. */
+let connectNormalTutor = null;
 
 lateral = criarLateral({
   invoke, tutorHttp, garantirTutor, tutorLigado, registrarReal, registrarChamada, stubNomeado,
@@ -3450,6 +3453,12 @@ async function autorizadasBiblioteca() {
       if (curso?.id) nomesCursos.set(String(curso.id), String(curso.name || curso.id));
     }
     for (const linha of await leitorLegado.listarConversas()) {
+      /* Retomada: `ses_` já adotado vira linha da loja própria (acima) — a
+         linha legada some para a conversa não duplicar na biblioteca. */
+      if (linha.nativeSessionId && Array.isArray(lojaTutor?.sessions)
+        && lojaTutor.sessions.some((/** @type {any} */ s) => s?.id === linha.nativeSessionId)) {
+        continue;
+      }
       const conhecido = linha.courseId === ID_LIVRE || nomesCursos.has(linha.courseId)
         || linha.courseId === cursoCorrente || linha.courseId === 'curso-b1';
       if (!conhecido) {
@@ -4316,18 +4325,149 @@ novoCaminhoTutorApoio = deskReal.newSession;
 /* Leitor legado da 1.5.3: as conversas copiadas para `conversations/` entram
    na biblioteca e no seletor de histórico e abrem em leitura (mensagens do
    descritor/Pi, anexos resolvidos), como as sessões de motor antigo da
-   fiel. DECISÃO: o porte não retoma a sessão nativa do servidor da 1.5.3
-   (fake tutor não fala com `ses_`/`claude` legados) — abrir não troca a
-   sessão do tutor nem marca `current` na loja; enviar é recusado nomeado. */
+   fiel. Retomada (fatia retomada-legada): a conversa `opencode` com
+   `nativeEstablished: true` continua de verdade, como na fiel — o `ses_`
+   do descritor é adotado na loja própria (`tutor-sessoes.json`), a sessão é
+   garantida no servidor do porte (`GET` → `POST {id}` se ele não a conhece,
+   o `admitSession` fiel) e o turno vai pelo tutor real/fake de sempre;
+   o histórico mescla retrato×servidor pela regra fiel (ver
+   `mesclarHistoricoRetomada`). O arquivo legado nunca é escrito: o retrato
+   vive na loja própria como `mensagensLegadas` da entrada adotada.
+   Pi/Claude/não-estabelecida seguem somente leitura, como na fiel. */
 leitorLegado = criarLeitorLegado({invoke, registrar: registrarReal});
 
+/** Teto do `casca_estudo_gravar` (cupado no Rust): retrato maior que ele
+ *  não persiste — a adoção segue sem retrato e o log nomeia a perda. */
+const MAX_LOJA_TUTOR_BYTES = 8 * 1024 * 1024;
+
+/** @returns {Promise<{counter: number, current: string, sessions: any[], selecao: any, resumos: Record<string, any>}>} a loja de sessões do tutor */
+async function lerLojaTutorRetomada() {
+  try {
+    const texto = await invoke('casca_estudo_ler', {nome: 'tutor-sessoes.json'});
+    if (typeof texto === 'string' && texto) {
+      const valor = JSON.parse(texto);
+      if (valor && typeof valor === 'object' && Array.isArray(valor.sessions)) {
+        return {selecao: null, resumos: {}, counter: 0, current: '', ...valor};
+      }
+    }
+  } catch { /* loja ausente: a adoção nasce com o formato padrão do apoio */ }
+  return {counter: 0, current: '', sessions: [], selecao: null, resumos: {}};
+}
+
+/**
+ * Grava a loja da retomada; retrato que estoura o teto do `casca_estudo_gravar`
+ * sai da cópia gravada (nomeado no log) em vez de derrubar a loja inteira.
+ * @param {any} loja @param {any} [entrada] entrada adotada (dona do retrato)
+ * @returns {Promise<boolean>}
+ */
+async function gravarLojaTutorRetomada(loja, entrada) {
+  let texto = JSON.stringify(loja);
+  if (new TextEncoder().encode(texto).length > MAX_LOJA_TUTOR_BYTES) {
+    if (entrada) delete entrada.mensagensLegadas;
+    texto = JSON.stringify(loja);
+    registrarChamada('retomadaLegada', `retrato de ${String(entrada?.id || '?')} não persistido: tutor-sessoes.json excederia ${MAX_LOJA_TUTOR_BYTES} bytes`);
+  }
+  try {
+    await invoke('casca_estudo_gravar', {nome: 'tutor-sessoes.json', texto});
+    return true;
+  } catch (erro) {
+    registrarChamada('retomadaLegadaGravar', `tutor-sessoes.json não gravado: ${erro}`);
+    return false;
+  }
+}
+
+/**
+ * Adota o `ses_` legado na loja própria (uma entrada só, `current` nele), com
+ * as mensagens resolvidas do descritor como retrato inicial. Idempotente:
+ * reabrir não duplica nem apaga turnos já mesclados no retrato.
+ * @param {string} token @param {Record<string, any>} dados o `abrirConversa` do leitor
+ * @returns {Promise<any>} a entrada da loja
+ */
+async function adotarConversaLegadaOpencode(token, dados) {
+  const loja = await lerLojaTutorRetomada();
+  const ses = String(dados.nativeSessionId || '');
+  let entrada = loja.sessions.find((/** @type {any} */ s) => s?.id === ses) || null;
+  if (!entrada) {
+    entrada = {
+      id: ses, path: `tutor/${ses}`,
+      label: String(dados.preview || 'Conversa legada'), preview: String(dados.preview || ''),
+      started: Number(dados.started) || Date.now(),
+      engine: 'opencode', origin: 'mesa', model: String(dados.model || ''),
+      instruida: false, legadoRaiz: token,
+      mensagensLegadas: Array.isArray(dados.messages) ? dados.messages : [],
+    };
+    loja.sessions.push(entrada);
+  } else {
+    entrada.legadoRaiz = token;
+    if (!Array.isArray(entrada.mensagensLegadas) || !entrada.mensagensLegadas.length) {
+      entrada.mensagensLegadas = Array.isArray(dados.messages) ? dados.messages : [];
+    }
+    if (!entrada.preview && dados.preview) entrada.preview = String(dados.preview);
+  }
+  loja.current = ses;
+  await gravarLojaTutorRetomada(loja, entrada);
+  return entrada;
+}
+
+/**
+ * Garante o `ses_` no servidor do porte, como o `admitSession` fiel: achou →
+ * reaproveita; não achou → `POST /api/session` com o mesmo id (o servidor
+ * novo recria a sessão vazia com esse id).
+ * @param {string} ses @returns {Promise<boolean>}
+ */
+async function garantirSessaoLegadaNoServidor(ses) {
+  try {
+    await garantirTutor();
+    const achada = await tutorHttp('GET', `/api/session/${encodeURIComponent(ses)}`);
+    if (achada.status >= 200 && achada.status < 300) {
+      registrarReal('retomadaLegada', `${ses} já está no servidor do porte`);
+      return true;
+    }
+    registrarReal('retomadaLegada', `${ses} ausente no servidor (HTTP ${achada.status}); recriando com o mesmo id`);
+    const criada = await tutorHttp('POST', '/api/session', {id: ses, location: {directory: String(configCasca?.dir || '')}});
+    if (criada.status >= 200 && criada.status < 300) return true;
+    registrarChamada('retomadaLegada', `${ses} não recriado no servidor (HTTP ${criada.status})`);
+    return false;
+  } catch (erro) {
+    registrarChamada('retomadaLegada', `${ses} não garantido no servidor: ${erro}`);
+    return false;
+  }
+}
+
+/**
+ * Troca as mensagens da carga normal da sessão adotada pela mescla
+ * retrato×servidor e persiste a mescla de volta na entrada adotada (é o
+ * `onMessages` fiel escrevendo o descritor, aqui na loja própria).
+ * @param {Record<string, any>} carga a carga do `connect` normal
+ * @param {string} token token legado (retrato de reserva, relido do disco)
+ * @param {string} ses o `ses_` adotado
+ * @returns {Promise<Record<string, any>[]>} as mensagens da tela
+ */
+async function mesclarCargaRetomada(carga, token, ses) {
+  const doServidor = Array.isArray(carga?.messages) ? carga.messages : [];
+  const loja = await lerLojaTutorRetomada();
+  const entrada = loja.sessions.find((/** @type {any} */ s) => s?.id === ses) || null;
+  let retrato = Array.isArray(entrada?.mensagensLegadas) && entrada.mensagensLegadas.length
+    ? entrada.mensagensLegadas : null;
+  if (!retrato && leitorLegado) {
+    try { retrato = (await leitorLegado.abrirConversa(token)).messages; } catch { retrato = []; }
+  }
+  const mesclado = mesclarHistoricoRetomada(retrato || [], doServidor);
+  if (entrada && JSON.stringify(mesclado) !== JSON.stringify(entrada.mensagensLegadas || [])) {
+    entrada.mensagensLegadas = mesclado;
+    await gravarLojaTutorRetomada(loja, entrada);
+  }
+  return mesclado;
+}
+
 /** @param {string} token @param {{engine: string, messages: Record<string, any>[], invalid: boolean, uncertain: boolean}} dados
- * @param {Record<string, any>[]} sessions @returns {Record<string, any>} a carga do renderer */
-function montarCargaLegada(token, dados, sessions) {
+ * @param {Record<string, any>[]} sessions @param {string} [sessaoOverride] sessão do payload quando a conversa foi adotada (`tutor/<ses>`) em vez do token legado
+ * @returns {Record<string, any>} a carga do renderer */
+function montarCargaLegada(token, dados, sessions, sessaoOverride) {
   return {
     state: {draft: '', study: {title: '', xopp: ''}},
     models: [], levels: [],
-    session: token, sessions, messages: dados.messages, cards: [],
+    session: sessaoOverride || token, sessions, messages: dados.messages, cards: [],
     captureAvailable: false, contextUsage: null, resume: null, pending: null,
     engine: dados.engine, capabilities: null,
     conversationStatus: {uncertain: dados.uncertain, invalid: dados.invalid},
@@ -4346,10 +4486,39 @@ async function abrirLegado(token, courseIdHint = '') {
     }
   }
   lateral.suspender();
-  escopoLegadoVar = {token, courseId: destino || cursoAtualB7().id, engine: dados.engine};
+  const retomavel = ehRetomavelLegada(dados);
+  const sesLegado = retomavel ? String(dados.nativeSessionId || '') : '';
+  if (retomavel) {
+    /* Adoção + sessão corrente do tutor: daqui em diante a conversa é uma
+       sessão do porte (loja, `current`, tradutor), com o retrato legado. */
+    const entrada = await adotarConversaLegadaOpencode(token, dados);
+    trocarSessaoAtual({
+      id: entrada.id, path: entrada.path, label: entrada.label, title: entrada.label,
+      preview: entrada.preview, at: entrada.started, started: entrada.started,
+      engine: 'opencode', origin: 'mesa', model: entrada.model || '',
+    });
+    if (tutorLigado()) await garantirSessaoLegadaNoServidor(sesLegado);
+  }
+  escopoLegadoVar = {
+    token, courseId: destino || cursoAtualB7().id, engine: dados.engine,
+    ...(retomavel ? {retomavel: true, nativeSessionId: sesLegado} : {}),
+  };
+  if (retomavel && tutorLigado() && connectNormalTutor) {
+    try {
+      const carga = await connectNormalTutor();
+      carga.messages = await mesclarCargaRetomada(carga, token, sesLegado);
+      registrarReal('abrirLegado', `${token} retomada no tutor (${sesLegado}, ${carga.messages.length} mensagens)`);
+      return carga;
+    } catch (erro) {
+      registrarChamada('abrirLegadoRetomada', `${token}: carga do tutor falhou (${erro}); mostrando o retrato legado`);
+    }
+  }
   const sessions = await deskReal.conversations().catch(() => []);
-  registrarReal('abrirLegado', `${token} (${dados.engine}, ${dados.messages.length} mensagens, somente leitura)`);
-  return montarCargaLegada(token, dados, Array.isArray(sessions) ? sessions : []);
+  registrarReal('abrirLegado', retomavel
+    ? `${token} (${dados.engine}, ${dados.messages.length} mensagens, retomada adotada; tutor desligado ou carga indisponível)`
+    : `${token} (${dados.engine}, ${dados.messages.length} mensagens, somente leitura)`);
+  return montarCargaLegada(token, dados, Array.isArray(sessions) ? sessions : [],
+    retomavel ? `tutor/${sesLegado}` : undefined);
 }
 
 /* O seletor de histórico funde as linhas legadas do escopo vivo (matéria
@@ -4361,7 +4530,11 @@ async function abrirLegado(token, courseIdHint = '') {
     if (!leitorLegado || !Array.isArray(lista)) return lista;
     const escopo = estadoEmMemoria.courseId === ID_LIVRE
       ? ID_LIVRE : String(estadoEmMemoria.courseId || 'curso-b1');
+    /* Legado já adotado na retomada sai da loja do porte: a linha legada
+       some para a conversa não aparecer duas vezes no seletor. */
+    const adotados = new Set((lista || []).map((/** @type {any} */ item) => item?.id).filter(Boolean));
     const legadas = (await leitorLegado.listarConversas())
+      .filter((linha) => !(linha.nativeSessionId && adotados.has(linha.nativeSessionId)))
       .filter((linha) => linha.courseId === escopo
         || (escopo === 'curso-b1' && linha.courseId === 'curso-b1'))
       .map((linha) => ({
@@ -4375,10 +4548,12 @@ async function abrirLegado(token, courseIdHint = '') {
   };
 }
 
-/* Abertura/troca do porte limpa o escopo legado; token legado abre direto,
-   sem passar pelo tutor. `connect` em escopo legado devolve a mesma carga
-   em leitura (o renderer chama connect após abrir e não pode religar a
-   sessão do porte por cima do histórico legado). */
+/* Abertura/troca do porte limpa o escopo legado; token legado abre direto.
+   `connect` em escopo legado SOMENTE LEITURA devolve a mesma carga em
+   leitura (o renderer chama connect após abrir e não pode religar a sessão
+   do porte por cima do histórico legado); em escopo retomável, o connect é
+   o normal da sessão adotada com as mensagens mescladas — o turno seguinte
+   e o streaming são os do tutor de sempre, na conversa corrente adotada. */
 {
   const openSessionAntesLegado = deskReal.openSession;
   deskReal.openSession = async (/** @type {any} */ arquivo) => {
@@ -4397,20 +4572,30 @@ async function abrirLegado(token, courseIdHint = '') {
     return switchCourseAntesLegado(destino);
   };
   const connectAntesLegado = deskReal.connect;
+  connectNormalTutor = connectAntesLegado;
   deskReal.connect = async () => {
+    if (escopoLegadoVar?.retomavel && tutorLigado()) {
+      const carga = await connectAntesLegado();
+      carga.messages = await mesclarCargaRetomada(carga, escopoLegadoVar.token, String(escopoLegadoVar.nativeSessionId || ''));
+      return carga;
+    }
     if (escopoLegadoVar && leitorLegado) {
       const dados = await leitorLegado.abrirConversa(escopoLegadoVar.token);
       const sessions = await deskReal.conversations().catch(() => []);
-      return montarCargaLegada(escopoLegadoVar.token, dados, Array.isArray(sessions) ? sessions : []);
+      return montarCargaLegada(escopoLegadoVar.token, dados, Array.isArray(sessions) ? sessions : [],
+        escopoLegadoVar.retomavel ? `tutor/${escopoLegadoVar.nativeSessionId || ''}` : undefined);
     }
     return connectAntesLegado();
   };
   if (typeof deskReal.prompt === 'function') {
     const promptAntesLegado = deskReal.prompt;
     deskReal.prompt = async (/** @type {any} */ carga) => {
-      if (escopoLegadoVar) {
+      if (escopoLegadoVar && !escopoLegadoVar.retomavel) {
         registrarChamada('promptLegado', `${escopoLegadoVar.token}: envio recusado em conversa legada`);
         throw new Error('Conversa legada somente leitura: abra uma conversa nova para continuar.');
+      }
+      if (escopoLegadoVar?.retomavel) {
+        registrarReal('promptLegadoRetomado', `${escopoLegadoVar.token} -> ${String(escopoLegadoVar.nativeSessionId || '')} pelo tutor`);
       }
       return promptAntesLegado(carga);
     };
