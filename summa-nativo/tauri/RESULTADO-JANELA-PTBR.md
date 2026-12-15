@@ -119,7 +119,7 @@ Em `summa-nativo/tauri/testes-janela/executar.mjs`:
 
 ## Commit e disco
 
-- Commit local do código+harness: HASH_CODIGO (branch `t3/janela-ptbr`,
+- Commit local do código+harness: `3b6d9c411063221e41f4098d0f16dd674eafaa4e` (branch `t3/janela-ptbr`,
   sem trailer, sem push). Este RESULTADO entra no commit de registro
   seguinte; o hash final da branch vai na resposta ao orquestrador.
 - Disco livre final em `/`: 58.444.416 KiB (`df -k /`, 19% usado).
