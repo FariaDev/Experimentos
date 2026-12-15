@@ -199,6 +199,19 @@ com teste novo em `migracao_testes.rs`/`migracao-pasta-e2e.test.mjs`:
   comparar `Path`/`PathBuf` (e o `pdf-notes.json` é interpretado em vez de
   `contains`). CI `49434917733` reprovou só nesses dois asserts de teste no
   Windows (macOS e Linux verdes, E2E verde nos dois).
+- **E2E dentro do `npm test` em runner sem display:** com o target em cache,
+  o `npm test` do Linux encontrou o binário release antes do build e tentou
+  abrir o app sem display (`Failed to initialize GTK`), reprovando o CI
+  `49437416756` (macOS e Windows verdes, E2E verde nos dois). Agora o E2E
+  só roda com `E2E_MIGRACAO_EXIGIR=1` (passo do CI depois do build, com
+  `xvfb-run` no Linux) ou com `SUMMA_NATIVO_BINARIO_E2E` explícito; no
+  `npm test` comum fica `skipped` declarando o motivo.
+- **Cobertura Node dos shims trazida de volta:** `tests/migracao-pasta-shims.test.mjs`
+  roda em `npm test` sem binário/GUI e prova os shims reais de estudo e
+  livros lendo `estudo/`, `livros/<id>/` e `free/` da cópia no layout do
+  porte, inclusive `marcas.json`, salvar página anterior preservando o
+  `leuAte` e marcar trecho depois de revisitar página lida. O E2E também
+  passou a conferir marcas e a preservação do `leuAte` na cópia real.
 
 Vermelho/verde medidos: no código de 4024f37 a revisão 1 registrou 7 falhas
 comportamentais novas (32 s, trava velha); no código de 8b9321f os 14 testes
@@ -209,14 +222,21 @@ compilação do código antigo; o vermelho é por construção: o config só com
 `dir_casca()`, links relativos ficavam com `desk.json`, e a raiz por link
 duplicava a subárvore `runtime/`). Verde medido no commit final:
 `cargo test --locked --release --features tauri/custom-protocol migracao`
-19/19; `node --test tests/guardas-ci.test.mjs` 26/26; `node
-scripts/verificar-sintaxe.mjs` ok em 314 arquivos.
+19/19; `node --test tests/guardas-ci.test.mjs tests/migracao-pasta-shims.test.mjs`
+27/27; `node scripts/verificar-sintaxe.mjs` ok em 315 arquivos.
+
+CI da branch: `49434917733` (macOS e Linux verdes com E2E verde; Windows
+reprovou só dois asserts de texto com `/` nos testes, corrigidos);
+`49437416756` (macOS e Windows verdes com cargo test completo e E2E verde
+no Windows; Linux reprovou o `npm test` porque o E2E sem gating tentou abrir
+binário cacheado sem display, corrigido). O run final é o do commit desta
+revisão.
 
 ## Lacunas
 
-- E2E nos 3 SOs só rodou localmente no macOS (com binário debug desta
-  árvore antes da revisão 2); a prova Linux/Windows é o CI da branch, no
-  passo "Migração pasta própria E2E".
+- E2E nos 3 SOs: verde no CI da branch nos três (Linux/macOS em
+  `49434917733`, Windows em `49437416756`); a prova local de macOS com o
+  bundle release desta árvore final é a parte do Mac desta entrega.
 - Diálogo nativo de falha não exercitado em tela (headless); caminho de
   erro coberto pelos testes de `migrar_para_pasta_propria` e pelo teste de
   não criação da pasta.

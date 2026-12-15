@@ -243,11 +243,24 @@ async function abrirEEsperarCopia(iso, binario, destino) {
 
 test('E2E: binário copia a 1.5.3 sintética para Summa Nativo e os shims leem da cópia', async (t) => {
   const binario = acharBinario();
+  const exigir = process.env.E2E_MIGRACAO_EXIGIR === '1';
   if (!binario) {
-    if (process.env.E2E_MIGRACAO_EXIGIR === '1') {
+    if (exigir) {
       assert.fail('binário do porte não encontrado nos caminhos usuais (build antes?)');
     }
     t.skip('binário do porte não construído localmente; o CI roda depois do build');
+    return;
+  }
+  /* No `npm test` comum (antes do build) um target em cache pode ter o
+     binário; não lança app dentro da suíte Node: o passo E2E do CI (e o
+     uso local explícito) pede a execução. */
+  if (!exigir && process.env.SUMMA_NATIVO_BINARIO_E2E === undefined) {
+    t.skip('E2E só roda com E2E_MIGRACAO_EXIGIR=1 ou SUMMA_NATIVO_BINARIO_E2E (passo após o build)');
+    return;
+  }
+  if (process.platform === 'linux' && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) {
+    if (exigir) assert.fail('Linux sem display: rode sob xvfb-run -a');
+    t.skip('Linux sem display; o CI roda o E2E sob xvfb-run');
     return;
   }
   const iso = criarBaseIsolada('migracao-pasta-e2e');
@@ -290,6 +303,14 @@ test('E2E: binário copia a 1.5.3 sintética para Summa Nativo e os shims leem d
   assert.equal(lista[0].titulo, 'Livro Sintetico E2E');
   const aberto = await livros.metodos.livrosAbrir(ID_LIVRO);
   assert.deepEqual(aberto.leitura.leuAte, {pagina: 8, passo: 3});
+  const marcas = await livros.metodos.livrosMarcas(ID_LIVRO);
+  assert.deepEqual(marcas.paginas, [{pagina: 5}]);
+  assert.equal(marcas.trechos.length, 1);
+  assert.equal(marcas.trechos[0].nota, 'Rever antes da prova');
+  // Salvar uma página anterior não apaga o leuAte migrado.
+  await livros.metodos.livrosSalvarLeitura(ID_LIVRO, {pagina: 5, passo: 1});
+  const reaberto = await livros.metodos.livrosAbrir(ID_LIVRO);
+  assert.deepEqual(reaberto.leitura.leuAte, {pagina: 8, passo: 3});
 
   // Segunda abertura não recopia nem sobrescreve o que o porte gravou.
   fs.writeFileSync(path.join(destino, 'estudo/review.json'), '{"marcado":"pelo porte"}');
