@@ -88,7 +88,13 @@ resto 58).
   (a caixa não muda nesta fatia). Limites registrados no RESULTADO:
   título do app da barra (Electron × Summa Nativo Tauri), accelerator
   do Check Xournal++ (⇧⌘C × ⌘J, mapa B.9) e diferenças de conteúdo
-  semeado na janela além do menu.
+  semeado na janela além do menu. **Fechamento 15/12 (nome-app,
+  mesclado em `62c31b5`, CI `49567118645` x3, Mac verde):** o bundle
+  e o menu do macOS agora mostram **Summa** (`productName: "Summa"`,
+  `.app`→`Summa.app`, Info.plist CFBundleName/DisplayName = Summa,
+  AX `menubar[1] titulo=Summa`), e a pasta de dados continua
+  **Summa Nativo** (fixa no código, teste Rust/e2e; nunca a
+  `Mesa de Estudos` da 1.5.3).
   **Fechamento no merge (2026-12-12, orquestrador):** a pendência do
   par do porte mesmo-tamanho está resolvida — merge `bbef6d6` com
   suíte completa verde na árvore mesclada (npm 551/551, cargo 166/0/1);
