@@ -241,7 +241,7 @@ async function executarCaso(caso) {
   const dirCaso = join(WORK, 'casos', caso.nome);
   rmSync(dirCaso, {recursive: true, force: true});
   mkdirSync(dirCaso, {recursive: true});
-  const copiaApp = join(dirCaso, 'Summa Nativo Tauri.app');
+  const copiaApp = join(dirCaso, 'Summa.app');
   cpSync(APP_010, copiaApp, {recursive: true});
   const binario = join(copiaApp, 'Contents', 'MacOS', 'summa-nativo-tauri');
 

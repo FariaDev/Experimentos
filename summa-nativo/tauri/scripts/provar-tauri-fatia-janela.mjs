@@ -29,7 +29,7 @@ const APP_NOVO = path.join(BASE, 'SummaTauriB11F14.app');
 // reconstruem por cima entre o build e a prova (medido nesta sessão).
 const BUNDLE = process.env.SUMMA_B11F14_BUNDLE || path.join(
   process.env.HOME || '', 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos',
-  'Summa Nativo Tauri.app',
+  'Summa.app',
 );
 const BIN = path.join(APP_NOVO, 'Contents/MacOS/summa-nativo-tauri');
 const PACK = path.join(BASE_PROVA, 'pack938');

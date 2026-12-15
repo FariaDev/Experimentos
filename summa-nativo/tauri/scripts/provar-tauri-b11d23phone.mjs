@@ -41,7 +41,7 @@ const argTema = process.argv[2] || 'ambos';
    este módulo (teste da extração da URL) não pode sair com exit nem
    depender da rede — o node --test entra com argv próprio. */
 const BUNDLE_APP = process.env.SUMMA_D23_BUNDLE_APP
-  || path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa Nativo Tauri.app');
+  || path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa.app');
 const CURSO_ID = 'curso-b1';
 const NOME_CURSO = 'Estudo (B.1)';
 const FAKE = path.join(RAIZ, 'testes-fakes/fake-opencode.mjs');

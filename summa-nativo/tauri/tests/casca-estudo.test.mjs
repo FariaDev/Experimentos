@@ -608,6 +608,82 @@ test('estatísticas: tentativas contam só attempt 1, agrupadas pelo exercício 
   assert.equal(resumo.courses.find((c) => c.courseId === 'curso-b1').attempts, 3);
 });
 
+/* Fatia pacote-estudo: o teto de prompts da fiel é 20000
+   (`statistics.cjs:51`) — 6000 prompts gravados contam todos. */
+test('estatísticas: arquivo com 6000 prompts conta todos (teto 20000 da fiel)', async () => {
+  const mundo = criarMundo();
+  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
+  await estudo.metodos.studyStatsSummary({period: '7'}); // semeia a loja
+  const bruto = JSON.parse(mundo.estudo.get('study-stats.json'));
+  const dia = bruto.prompts[0].day;
+  bruto.prompts = Array.from({length: 6000}, (_, i) => ({
+    id: `p${i}`, day: dia, courseId: 'curso-b1', engine: 'opencode', model: 'fake-opencode',
+  }));
+  mundo.estudo.set('study-stats.json', JSON.stringify(bruto));
+  const resumo = await estudo.metodos.studyStatsSummary({period: '7'});
+  assert.equal(resumo.totals.prompts, 6000);
+});
+
+/* Fatia pacote-estudo: com 6000 gravados, registrar pergunta nova não pode
+   apagar os mais antigos (o `slice(-MAX_PROMPTS)` fiel usa 20000). */
+test('estatísticas: prompt novo com 6000 gravados preserva os antigos e entra', async () => {
+  const mundo = criarMundo();
+  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
+  await estudo.metodos.studyStatsSummary({period: '7'}); // semeia a loja
+  const bruto = JSON.parse(mundo.estudo.get('study-stats.json'));
+  const dia = bruto.prompts[0].day;
+  bruto.prompts = Array.from({length: 6000}, (_, i) => ({
+    id: `p${i}`, day: dia, courseId: 'curso-b1', engine: 'opencode', model: 'fake-opencode',
+  }));
+  mundo.estudo.set('study-stats.json', JSON.stringify(bruto));
+  await estudo.registrarPromptAceito({id: 'nova-pergunta', courseId: 'curso-b1', engine: 'opencode', model: 'fake-opencode'});
+  const gravado = JSON.parse(mundo.estudo.get('study-stats.json'));
+  assert.equal(gravado.prompts.length, 6001);
+  assert.equal(gravado.prompts[0].id, 'p0');
+  assert.equal(gravado.prompts.at(-1).id, 'nova-pergunta');
+});
+
+/* Fatia pacote-estudo: arquivo acima do teto — a leitura fiel guarda os
+   PRIMEIROS 20000 da ordem do array (`break` em `readStore`), como o porte. */
+test('estatísticas: leitura acima de 20000 guarda os primeiros 20000 do arquivo', async () => {
+  const mundo = criarMundo();
+  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
+  await estudo.metodos.studyStatsSummary({period: '7'}); // semeia a loja
+  const bruto = JSON.parse(mundo.estudo.get('study-stats.json'));
+  const dia = bruto.prompts[0].day;
+  bruto.prompts = Array.from({length: 20001}, (_, i) => ({
+    id: `p${i}`, day: dia, courseId: 'curso-b1', engine: 'opencode', model: 'fake-opencode',
+  }));
+  mundo.estudo.set('study-stats.json', JSON.stringify(bruto));
+  await estudo.metodos.studyStatsEvent({kind: 'activity'}); // regrava a loja normalizada
+  const gravado = JSON.parse(mundo.estudo.get('study-stats.json'));
+  assert.equal(gravado.prompts.length, 20000);
+  assert.equal(gravado.prompts[0].id, 'p0');
+  assert.equal(gravado.prompts.at(-1).id, 'p19999');
+});
+
+/* Fatia pacote-estudo: balde de uso no formato da fiel
+   (`{input:{available,count},...}`, `normalizeCount` em statistics.cjs)
+   não pode zerar as contagens legadas/migradas. */
+test('estatísticas: contagens de uso no formato {available,count} da fiel somam', async () => {
+  const mundo = criarMundo();
+  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
+  await estudo.metodos.studyStatsSummary({period: '7'}); // semeia a loja
+  const bruto = JSON.parse(mundo.estudo.get('study-stats.json'));
+  const dia = bruto.prompts[0].day;
+  bruto.usage = {[dia]: {'curso-b1': {
+    input: {available: true, count: 10},
+    output: {available: true, count: 4},
+    cache: {available: false, count: 0},
+    engine: 'pi', model: 'modelo-m', engines: ['pi'], models: ['modelo-m'],
+  }}};
+  mundo.estudo.set('study-stats.json', JSON.stringify(bruto));
+  const resumo = await estudo.metodos.studyStatsSummary({period: '7'});
+  assert.deepEqual(resumo.usage, {input: 10, output: 4, cache: 0});
+  assert.deepEqual(resumo.engines, ['pi']);
+  assert.deepEqual(resumo.models, ['modelo-m']);
+});
+
 test('estatísticas: batimento liga o cronômetro do curso; pausa do usuário segura (held)', async () => {
   const mundo = criarMundo();
   const estudo = criarMetodosEstudo(depsEstudo(mundo));
