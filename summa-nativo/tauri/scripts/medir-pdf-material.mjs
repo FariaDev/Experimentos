@@ -256,7 +256,8 @@ function compararTolRelativa(violacoes, rotulo, medido, esperado, tolerancia) {
     }
     const desvio = Math.abs(valor - referencia) / referencia;
     if (desvio > tolerancia) {
-      violacoes.push(`${rotulo} ${classe} linhas: ${valor} pt vs ~${referencia} pt (desvio ${(desvio * 100).toFixed(2)}% > ${(tolerancia * 100).toFixed(1)}%)`);
+      const onde = classe === 'ref' ? '' : ` ${classe} linhas`;
+      violacoes.push(`${rotulo}${onde}: ${valor} pt vs ~${referencia} pt (desvio ${(desvio * 100).toFixed(2)}% > ${(tolerancia * 100).toFixed(1)}%)`);
     }
   }
 }

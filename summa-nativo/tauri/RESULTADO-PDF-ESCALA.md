@@ -193,3 +193,77 @@
   `pdftoppm` dos PNGs extras (ausente no Windows). PNG vira
   opcional no runner (falha nomeada, medição já escrita) e o
   workflow temporário de experimento é removido neste commit.
+- 2026-12-15 — **CI principal `49433806314` VERDE nos 3 sistemas**
+  (com o passo permanente "Medidor PDF do material" em cada job;
+  macOS 11m57, Windows 13m32, Linux 6m05). Experimento removido.
+  No código anterior ao conserto, o mesmo medidor reprova o Linux
+  (exit 1: quebra 32/49, passos +2,6% a +3,6%, pitch +3,2/+3,3%,
+  palavra +9,35%) — conferido localmente sobre o PDF baseline.
+
+## Números finais (pt; medidor sobre o PDF de verdade)
+
+| | Último por folha (1–3) | Passo 1/2/3/10 linhas | Pitch 2/3/10 | "Óptica" | Início X |
+|---|---|---|---|---|---|
+| Fiel 1.5.3 (Mac, Electron) | 15/32/49 | 23,25 / 40,50 / 57,75 / 176,25 | 17,25 / 17,06 / 17,08 | 30,79 | 45 |
+| Linux antes | 15/31/48 | 24,03 / 41,65 / 59,27 / 182,61 | 17,62 / 17,62 / 17,62 | 33,67 | 45,35 |
+| Linux depois | 15/32/49 | 23,23 / 40,04 / 56,86 / 174,20 | 16,82 / 16,82 / 16,82 | 31,08 | 45,35 |
+| Windows (antes = depois) | 15/32/49 | 23,24 / 40,48 / 57,72 / 176,17 | 17,24 / 17,05 / 17,08 | 30,77 | 45 |
+| macOS (antes = depois) | 17/34/52 | 22,50 / 39,00 / 55,50 / 171,38 | 16,50 / 16,50 / 16,50 | 30,80 | 39,84 |
+
+Sem título sozinho no pé, sem marcador faltando/duplicado no Linux
+e no Windows (antes e depois). No macOS os duplicados nas bordas
+(15,16,17,33,34,51,52,109) são o fatiador WKWebView pré-existente —
+a correção é toda atrás do atributo que só o Rust Linux define,
+então macOS/Windows não mudam por construção, e o CI os mede
+contra as seções próprias/fiel. PNG das 4 folhas do Linux depois:
+[capturas-prova-b11d2d3/pdf-escala/linux-4folhas-depois.png](capturas-prova-b11d2d3/pdf-escala/linux-4folhas-depois.png)
+(folha 1 termina no §15; folha 2 abre com "Parte 2").
+
+## Causa (provada por eliminação, rodadas R1–R8)
+
+1. Vertical: o pitch é o mesmo (17,62 pt) trocando a fonte (STIX →
+   IBM Plex Sans) e anda em degraus de pixel inteiro (17,62 pt para
+   produto fonte×entrelinha de 22,73 px e de 22,16 px; 16,82 pt para
+   22,0 px; 13,62 pt para 17,05 px a 8,25 pt — o degrau prevê
+   13,5+topo, a escala global uniforme preveria 13,22 pt). O layout
+   de impressão do WebKitGTK arredonda a altura de linha para cima
+   em pixel (grade de 96 dpi). Nem `geometricPrecision` (ignorado),
+   nem DPI do GTK (96 já era o padrão), nem escala de página
+   (97% corrige o pitch mas erra a folha 3 e duplica na quebra —
+   reproduz o descarte anterior) são a alavanca.
+2. Horizontal: avanços arredondados para inteiro no mesmo caminho
+   (+6,8% mesmo com hinting none/slight do GTK; o `hintnone` da R3
+   morreu por tipo errado e refeito na R8 deu o mesmo 32,87 pt).
+3. Título: `break-after: avoid` não é honrado pela fragmentação de
+   impressão do WebKitGTK 2.50.4; o agrupamento precoce do título
+   com o bloco seguinte (R7) resolve, o tardio (R6) não chega.
+
+Correção (só caminho Linux): fonte 10,64 pt = 22/1,55 px, o maior
+tamanho cuja entrelinha não passa do degrau de 22 px (pitch cai
+para o degrau de 22 px, −1,5% vs fiel; avanços a +0,9%), e o wrap
+título+bloco em `material-print.mjs`. Não é constante ajustada ao
+caso dos 60: é o teto do degrau, e o medidor reprova qualquer
+desvio de quebra/escala/título em qualquer matéria futura.
+
+## Lacunas
+
+- A fiel só foi medida no Mac (CI não baixa o repo privado): o
+  Windows do porte casa com ela número a número, então a
+  referência única serve para Linux/Windows; se a fiel por SO
+  divergir, as seções `porSO` absorvem.
+- A fonte 10,64 pt também reduz os títulos impressos no Linux em
+  3,3% (o medidor não mede glifo de título; conferido visualmente
+  nas folhas). Um WebKitGTK futuro sem o arredondamento deixaria a
+  fonte 3,3% menor — o medidor reprova e a derivação acima permite
+  recalibrar.
+- `larguraUtilPt` (fimX de linha irregular) sai 476,67 pt no Linux
+  contra 502,61 pt da fiel: é proxy do fim de linha ragged, não da
+  caixa (início X e margens batem; PNG confere) — segue reportada,
+  fora da conferência; a largura conferida é a da palavra de
+  referência.
+- Título seguido de bloco maior que uma folha e títulos
+  encadeados não são cobertos pela semente; outros modelos
+  (lista/formulário com rodapé no fluxo) não foram medidos.
+- O passo do medidor usa `pdftotext` do poppler no Linux/macOS e
+  pdfminer no Windows (o Chocolatey só traz o pdftotext do Xpdf);
+  os dois backends reproduzem a mesma medição na fiel.
