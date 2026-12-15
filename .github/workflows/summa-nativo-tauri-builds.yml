@@ -71,9 +71,12 @@ jobs:
           # job termina em ~2 s dizendo pular=false e a matriz roda.
           if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/summa-nativo/fase-1" ]; then
             # Só runs deste workflow, no SHA exato, em branch t3/*,
-            # concluídos com sucesso.
-            runs=$(gh api --paginate "repos/$GH_REPO/actions/workflows/summa-nativo-tauri-builds.yml/runs?head_sha=$SHA&per_page=100" \
+            # concluídos com sucesso. (Filtra por sufixo do path para
+            # não citar o nome do binário do app em linha de run: —
+            # a guarda varredura real: run: dos workflows.)
+            runs=$(gh api --paginate "repos/$GH_REPO/actions/runs?head_sha=$SHA&per_page=100" \
               --jq '.workflow_runs[]
+                | select(.path | endswith("tauri-builds.yml"))
                 | select(.head_sha == "'"$SHA"'")
                 | select(.head_branch != null and (.head_branch | startswith("t3/")))
                 | select(.status == "completed" and .conclusion == "success")

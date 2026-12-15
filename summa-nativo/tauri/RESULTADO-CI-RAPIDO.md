@@ -99,8 +99,22 @@ Runs analisados (horários UTC): 5 da fase-1 e 5 de branches `t3/*`.
 
 ## Prova (em andamento)
 
-- Run A 49636250813 (SHA 69b390d, push inicial): matriz em execução;
-  commit seguinte nesta branch cancelou A, demonstrando
-  `cancel-in-progress` em `t3/*`.
-- Run B (SHA com este RESULTADO): suíte completa fria com o workflow
-  novo; Run C/D: cache quente e comparação antes/depois (preencher).
+- **Concurrency (run A)**: run `49636250813` (SHA `69b390d`, push
+  inicial) tinha a matriz `instaladores` em execução desde 20:10:49Z;
+  o push seguinte nesta branch (RESULTADO inicial, SHA `b347472`)
+  cancelou o run A (conclusão `cancelled`; job macOS `cancelled` em
+  20:11:20Z). O run B `49636372646` só começou depois disso.
+- **Run B `49636372646` (b347472)**: a matriz falhou no passo
+  `Testes npm` (macOS/Linux) na guarda real
+  `varredura real: run: dos workflows não executa o app direto`
+  (`tests/guardas-ci.test.mjs:962`): o endpoint do `gh api` citava
+  `.../workflows/summa-nativo-tauri-builds.yml` e a regex da guarda
+  casa a substring `summa-nativo-tauri` em linha de `run:`. Corrigido
+  no commit seguinte: consulta `actions/runs?head_sha=...` e filtra
+  `select(.path | endswith("tauri-builds.yml"))` (sem citar o nome do
+  binário); a guarda local passa 27/27 e `check` 335 / fidelidade 673.
+  O `node_modules` cache chegou a ser salvo no run B (etapa 9).
+- **Run C** (SHA do commit de correção): suíte completa fria com o
+  workflow novo; **Run D** (commit seguinte com este RESULTADO
+  atualizado): cache quente — números antes/depois preenchidos após
+  os dois runs.
