@@ -684,6 +684,141 @@ test('estatísticas: contagens de uso no formato {available,count} da fiel somam
   assert.deepEqual(resumo.models, ['modelo-m']);
 });
 
+/* Fatia estudo-gaps: tetos de dedupe da fiel (`statistics.cjs:49-50`):
+   `seen` 4000 e `seenStable` 8000, cortando os mais antigos na leitura. */
+test('estatísticas: leitura corta seen em 4000 e seenStable em 8000 (últimos)', async () => {
+  const mundo = criarMundo();
+  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
+  await estudo.metodos.studyStatsSummary({period: '7'}); // semeia a loja
+  const bruto = JSON.parse(mundo.estudo.get('study-stats.json'));
+  const marca = (i) => i.toString(16).padStart(16, '0');
+  bruto.meta.seen = Array.from({length: 4500}, (_, i) => `v${i}`);
+  bruto.meta.seenStable = Array.from({length: 8500}, (_, i) => marca(i));
+  mundo.estudo.set('study-stats.json', JSON.stringify(bruto));
+  await estudo.metodos.studyStatsEvent({kind: 'activity'}); // regrava a loja normalizada
+  const gravado = JSON.parse(mundo.estudo.get('study-stats.json'));
+  assert.equal(gravado.meta.seen.length, 4000);
+  assert.equal(gravado.meta.seen[0], 'v500');
+  assert.equal(gravado.meta.seen.at(-1), 'v4499');
+  assert.equal(gravado.meta.seenStable.length, 8000);
+  assert.equal(gravado.meta.seenStable[0], marca(500));
+  assert.equal(gravado.meta.seenStable.at(-1), marca(8499));
+});
+
+/* Fatia estudo-gaps: a gravação de prompt aceito corta `seenStable` nos
+   últimos 8000 (`addStableSeen` fiel, `statistics.cjs:284-285`). */
+test('estatísticas: prompt novo com 8000 seenStable mantém 8000 e entra no fim', async () => {
+  const mundo = criarMundo();
+  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
+  await estudo.metodos.studyStatsSummary({period: '7'}); // semeia a loja
+  const bruto = JSON.parse(mundo.estudo.get('study-stats.json'));
+  const marca = (i) => i.toString(16).padStart(16, '0');
+  bruto.meta.seenStable = Array.from({length: 8000}, (_, i) => marca(i));
+  mundo.estudo.set('study-stats.json', JSON.stringify(bruto));
+  await estudo.registrarPromptAceito({id: 'nova-pergunta', courseId: 'curso-b1', engine: 'opencode', model: 'fake-opencode'});
+  const gravado = JSON.parse(mundo.estudo.get('study-stats.json'));
+  assert.equal(gravado.meta.seenStable.length, 8000);
+  assert.equal(gravado.meta.seenStable[0], marca(1));
+  assert.equal(gravado.meta.seenStable.at(-1), sha1Hex('nova-pergunta').slice(0, 16));
+});
+
+/* Fatia estudo-gaps: o reset da fiel preserva o dedupe cortado nos tetos
+   (`statistics.cjs:773-774`) em vez de apagá-lo junto com as estatísticas. */
+test('estatísticas: reset preserva seen/seenStable nos tetos da fiel', async () => {
+  const mundo = criarMundo();
+  /* Sem semente: o resumo devolvido pelo reset não ressemeia a loja. */
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
+  const marca = (i) => i.toString(16).padStart(16, '0');
+  mundo.estudo.set('study-stats.json', JSON.stringify({
+    activity: {}, prompts: [{id: 'p0', day: 1, courseId: 'curso-b1'}], usage: {},
+    meta: {
+      createdAt: 123456789,
+      seen: Array.from({length: 4500}, (_, i) => `v${i}`),
+      seenStable: Array.from({length: 8500}, (_, i) => marca(i)),
+    },
+  }));
+  await estudo.metodos.studyStatsReset();
+  const gravado = JSON.parse(mundo.estudo.get('study-stats.json'));
+  assert.equal(gravado.meta.seen.length, 4000);
+  assert.equal(gravado.meta.seen[0], 'v500');
+  assert.equal(gravado.meta.seenStable.length, 8000);
+  assert.equal(gravado.meta.seenStable[0], marca(500));
+  assert.equal(gravado.meta.createdAt, 123456789);
+  assert.ok(gravado.meta.resetAt > 0);
+});
+
+/* Fatia estudo-gaps: rótulos `engines`/`models` da fiel cortam em 8
+   (`MAX_LABELS`, `statistics.cjs:55,134`) na leitura do arquivo migrado. */
+test('estatísticas: engines/models do arquivo cortam em 8 na leitura', async () => {
+  const mundo = criarMundo();
+  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
+  await estudo.metodos.studyStatsSummary({period: '7'}); // semeia a loja
+  const bruto = JSON.parse(mundo.estudo.get('study-stats.json'));
+  const dia = bruto.prompts[0].day;
+  bruto.usage = {[dia]: {'curso-b1': {
+    input: 10, output: 4, cache: 0, engine: 'e0', model: 'm0',
+    engines: Array.from({length: 12}, (_, i) => `e${i}`),
+    models: Array.from({length: 12}, (_, i) => `m${i}`),
+  }}};
+  mundo.estudo.set('study-stats.json', JSON.stringify(bruto));
+  await estudo.metodos.studyStatsEvent({kind: 'activity'}); // regrava a loja normalizada
+  const gravado = JSON.parse(mundo.estudo.get('study-stats.json'));
+  const balde = gravado.usage[dia]['curso-b1'];
+  assert.deepEqual(balde.engines, ['e0', 'e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7']);
+  assert.deepEqual(balde.models, ['m0', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7']);
+});
+
+/* Fatia estudo-gaps: poda de escrita da fiel (`writeStore`,
+   `statistics.cjs:241-255`): JSON > 4 MiB -> prompts nos últimos 10000;
+   se o compacto ainda passa, seen/seenStable nas metades (2000/4000). */
+test('estatísticas: escrita >4MiB poda prompts para os últimos 10000', async () => {
+  const mundo = criarMundo();
+  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
+  await estudo.metodos.studyStatsSummary({period: '7'}); // semeia a loja
+  const bruto = JSON.parse(mundo.estudo.get('study-stats.json'));
+  const dia = bruto.prompts[0].day;
+  const marca = (i) => i.toString(16).padStart(16, '0');
+  bruto.prompts = Array.from({length: 20000}, (_, i) => ({
+    id: `p${i}`, day: dia, courseId: 'curso-b1', engine: 'opencode', model: 'fake-opencode',
+    question: 'q'.repeat(120),
+  }));
+  bruto.meta.seen = Array.from({length: 3000}, (_, i) => `v${i}`);
+  bruto.meta.seenStable = Array.from({length: 5000}, (_, i) => marca(i));
+  mundo.estudo.set('study-stats.json', JSON.stringify(bruto));
+  await estudo.registrarPromptAceito({id: 'nova-pergunta', courseId: 'curso-b1', engine: 'opencode', model: 'fake-opencode'});
+  const gravado = JSON.parse(mundo.estudo.get('study-stats.json'));
+  assert.equal(gravado.prompts.length, 10000);
+  assert.equal(gravado.prompts[0].id, 'p10001');
+  assert.equal(gravado.prompts.at(-1).id, 'nova-pergunta');
+  /* Depois da poda de prompts o compacto cabe: dedupe fica intocado. */
+  assert.equal(gravado.meta.seen.length, 3000);
+  assert.equal(gravado.meta.seenStable.length, 5001);
+});
+
+test('estatísticas: escrita ainda >4MiB após prompts corta seen/seenStable ao meio', async () => {
+  const mundo = criarMundo();
+  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
+  await estudo.metodos.studyStatsSummary({period: '7'}); // semeia a loja
+  const bruto = JSON.parse(mundo.estudo.get('study-stats.json'));
+  const dia = bruto.prompts[0].day;
+  const marca = (i) => i.toString(16).padStart(16, '0');
+  bruto.prompts = Array.from({length: 20000}, (_, i) => ({
+    id: `p${i}`, day: dia, courseId: 'curso-b1', engine: 'opencode', model: 'fake-opencode',
+    question: 'q'.repeat(400),
+  }));
+  bruto.meta.seen = Array.from({length: 4000}, (_, i) => `v${i}`);
+  bruto.meta.seenStable = Array.from({length: 8000}, (_, i) => marca(i));
+  mundo.estudo.set('study-stats.json', JSON.stringify(bruto));
+  await estudo.registrarPromptAceito({id: 'nova-pergunta', courseId: 'curso-b1', engine: 'opencode', model: 'fake-opencode'});
+  const gravado = JSON.parse(mundo.estudo.get('study-stats.json'));
+  assert.equal(gravado.prompts.length, 10000);
+  assert.equal(gravado.meta.seen.length, 2000);
+  assert.equal(gravado.meta.seen[0], 'v2000');
+  /* 8000 + marca do prompt novo cortam em 8000 (sai o 1º), depois na metade. */
+  assert.equal(gravado.meta.seenStable.length, 4000);
+  assert.equal(gravado.meta.seenStable[0], marca(4001));
+});
+
 test('estatísticas: batimento liga o cronômetro do curso; pausa do usuário segura (held)', async () => {
   const mundo = criarMundo();
   const estudo = criarMetodosEstudo(depsEstudo(mundo));

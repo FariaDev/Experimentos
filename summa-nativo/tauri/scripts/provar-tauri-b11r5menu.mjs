@@ -35,7 +35,7 @@ const CAPTURAS = path.join(RAIZ_PORT, 'capturas-prova-b11r5menu');
 const PROVA = '/tmp/summa-b11r5menu-prova';
 const APP_ORIGEM = path.join(
   process.env.HOME || '', 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos',
-  'Summa Nativo Tauri.app',
+  'Summa.app',
 );
 const APP_NOVO = path.join(PROVA, 'SummaTauriR5Menu.app');
 const BIN = path.join(APP_NOVO, 'Contents/MacOS/summa-nativo-tauri');

@@ -24,7 +24,7 @@ export CARGO_TARGET_DIR=$HOME/Library/Caches/summa-nativo/target-tauri
 
 # medição (eventos JSON no stdout):
 SUMMA_NATIVO_MEDIR=1 SUMMA_NATIVO_ROLAR=1 \
-  "$CARGO_TARGET_DIR/release/bundle/macos/Summa Nativo Tauri.app/Contents/MacOS/summa-nativo-tauri" \
+  "$CARGO_TARGET_DIR/release/bundle/macos/Summa.app/Contents/MacOS/summa-nativo-tauri" \
   --pdf /tmp/summa-nativo-1000.pdf
 ```
 
