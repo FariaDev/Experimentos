@@ -1,0 +1,21 @@
+{
+  "fatia": "paleta-caixa",
+  "data": "2026-12-15",
+  "base": "ceb6e1e",
+  "branch": "t3/paleta-caixa",
+  "bundle": {
+    "origem": "$HOME/Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa.app",
+    "binario_md5": "1db63de5feca20c08bcc506af2922bc8",
+    "construido": "2026-12-15 14:12 -03 via scripts/build-macos-assinado.sh (comum/pesado.sh)",
+    "copia": "$HOME/Library/Caches/summa-nativo/casca-paleta-caixa-prova/SummaTauriB6.app (nunca /Applications)"
+  },
+  "metodo": "estado travado pt-BR (locale conferido nos despejos), semente sintetica Estudo (B.1); fiel capturar-153-g4 paleta + porte provar-tauri-g4 paleta com B6_SEED_ORIGEM=runtime153-g4-<tema>-paleta; recorte por lado com prefixo body>div:nth-of-type(4)>div:nth-of-type(1)>div:nth-of-type(1) removido (comparar-recaptura.mjs); viewport 1191x731 dos dois lados (body dos despejos), sem trava nova de janela",
+  "causas": {
+    "dy": "line-height normal de 11px mede 15px no Chromium e 14px no WebKit (secao 27x26, kbd 17x16, when 15x14, hint 34x33); 14px mede 19x18 (input 39x38). Tres secoes 1px mais baixas empilham dy -1 e depois -2 nas linhas.",
+    "largura": ".palette-list{overflow:auto;scrollbar-width:thin} reserva respiro de barra de 9px no Chromium e 11px na WKWebView; as linhas preenchem a caixa de conteudo (558 - borda 2 - padding 12 - respiro = 535x533). Dialogo 560 e lista 558 iguais; viewport igual."
+  },
+  "pares": {
+    "paleta-claro": {"recorte": {"CAIXA": 0, "TEXTO": 0, "ATTR": 0, "ESTILO": 0, "FALTA-NO-PORTE": 0, "SOBRA-NO-PORTE": 0, "ERROVISIVEL": 0, "avisos": 0}, "antes_recaptura_isolada": {"CAIXA": 109}},
+    "paleta-escuro": {"recorte": {"CAIXA": 0, "TEXTO": 0, "ATTR": 0, "ESTILO": 0, "FALTA-NO-PORTE": 0, "SOBRA-NO-PORTE": 0, "ERROVISIVEL": 0, "avisos": 0}, "antes_recaptura_isolada": {"CAIXA": 109}}
+  }
+}
