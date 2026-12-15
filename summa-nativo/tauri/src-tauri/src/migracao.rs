@@ -151,13 +151,22 @@ fn copiar_arquivo(
             "ler {} da pasta da Summa 1.5.3; esperado arquivo legível: {e}", entrada.origem.display()))?;
         return match serde_json::from_slice::<Value>(&bytes) {
             Ok(mut valor) => {
+                let mut neutralizou_runtime = false;
                 if rotulo == "config.json" {
                     if let Some(obj) = valor.as_object_mut() {
+                        neutralizou_runtime = match obj.get("runtimePath") {
+                            None => false,
+                            Some(Value::String(s)) if s.is_empty() => false,
+                            Some(_) => true,
+                        };
                         obj.insert("runtimePath".to_string(), Value::String(String::new()));
                     }
                 }
                 let trocas = crate::migracao_reescrita::reescrever_valor(&mut valor, raizes, destino);
-                if trocas == 0 {
+                /* `neutralizou_runtime` força regravar o config mesmo sem
+                   outra troca: copiar os bytes originais deixaria o
+                   `runtimePath` antigo apontando para a pasta da 1.5.3. */
+                if trocas == 0 && !neutralizou_runtime {
                     copiar_fluxo(entrada, alvo)
                 } else {
                     let novos = serde_json::to_vec(&valor).map_err(|e| format!(
@@ -208,9 +217,21 @@ fn alvo_do_link_na_copia(
 ) -> PathBuf {
     let alvo = entrada.alvo_link.as_ref().unwrap();
     let texto = alvo.to_string_lossy();
-    reescrever_caminho(&texto, raizes, destino)
-        .map(PathBuf::from)
-        .unwrap_or_else(|| alvo.clone())
+    if let Some(novo) = reescrever_caminho(&texto, raizes, destino) {
+        return PathBuf::from(novo);
+    }
+    /* Link relativo: resolve contra a pasta do link na origem; se o alvo
+       cair dentro da origem, aponta para o caminho reescrito no destino.
+       Fora da origem (ou se a resolução não casar), mantém o alvo relativo. */
+    if !crate::migracao_reescrita::eh_caminho_absoluto(&texto) {
+        if let Some(pai) = entrada.origem.parent() {
+            let resolvido = pai.join(alvo);
+            if let Some(novo) = reescrever_caminho(&resolvido.to_string_lossy(), raizes, destino) {
+                return PathBuf::from(novo);
+            }
+        }
+    }
+    alvo.clone()
 }
 
 #[cfg(unix)]

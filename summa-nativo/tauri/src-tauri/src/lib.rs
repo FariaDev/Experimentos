@@ -308,7 +308,10 @@ fn ler_config_inicial() -> ConfigInicial {
 /// O `uiLanguage` do `estado.json` isolado, quando é um idioma conhecido
 /// (`pt-BR`/`en`); qualquer outra coisa vale como não guardado.
 pub(crate) fn idioma_salvo_do_estado() -> Option<String> {
-    let texto = std::fs::read_to_string(format!("{}/estado.json", dir_casca())).ok()?;
+    /* Leitura pura: este getter roda na construção do estado inicial, antes
+       da migração; não pode criar a pasta do porte (nem no caminho de falha
+       do diálogo). */
+    let texto = std::fs::read_to_string(format!("{}/estado.json", dir_casca_sem_criar())).ok()?;
     let valor: serde_json::Value = serde_json::from_str(&texto).ok()?;
     let idioma = valor.get("uiLanguage").and_then(|v| v.as_str())?;
     matches!(idioma, "pt-BR" | "en").then(|| idioma.to_string())

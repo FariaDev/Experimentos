@@ -1,8 +1,9 @@
 //! Provas da migração para a pasta própria (`Summa Nativo`): semente
 //! sintética com o layout real da 1.5.3, nas duas formas de runtime
 //! (`config.runtimePath` para fora de Application Support e o padrão
-//! `Mesa de Estudos/runtime`). Origem intocada (MD5 de tudo), leitores
-//! reais do porte lendo da cópia e escrita do porte tocando só a cópia.
+//! `Mesa de Estudos/runtime`). Origem intocada (SHA-256, tamanho, data,
+//! permissão e alvo de link de tudo), leitores reais do porte lendo da
+//! cópia e escrita do porte tocando só a cópia.
 
 use super::*;
 use sha2::{Digest, Sha256};
@@ -27,7 +28,7 @@ fn gravar(raiz: &Path, rel: &str, bytes: &[u8]) {
 
 /// Inventário completo da árvore (antes/depois): SHA-256, tamanho,
 /// data, permissão (unix) e alvo do link — prova de origem intacta.
-fn inventario_md5(raiz: &Path) -> BTreeMap<String, String> {
+fn inventario_sha256(raiz: &Path) -> BTreeMap<String, String> {
     fn andar(dir: &Path, base: &Path, mapa: &mut BTreeMap<String, String>) {
         for entrada in std::fs::read_dir(dir).unwrap() {
             let entrada = entrada.unwrap();
@@ -134,13 +135,13 @@ fn duas_formas_copiam_e_leitores_reais_leem_da_copia() {
     for fora in [false, true] {
         let tmp = tempfile::tempdir().unwrap();
         let (mesa, runtime, destino) = semear(tmp.path(), fora);
-        let antes_mesa = inventario_md5(&mesa);
-        let antes_rt = if runtime != mesa.join("runtime") { inventario_md5(&runtime) } else { BTreeMap::new() };
+        let antes_mesa = inventario_sha256(&mesa);
+        let antes_rt = if runtime != mesa.join("runtime") { inventario_sha256(&runtime) } else { BTreeMap::new() };
 
         let res = migrar_para_pasta_propria(&destino, &mesa).unwrap_or_else(|e| panic!("forma fora={fora}: {e}"));
 
-        assert_eq!(inventario_md5(&mesa), antes_mesa, "raiz de Mesa intocada (fora={fora})");
-        if !antes_rt.is_empty() { assert_eq!(inventario_md5(&runtime), antes_rt, "runtime externo intocado"); }
+        assert_eq!(inventario_sha256(&mesa), antes_mesa, "raiz de Mesa intocada (fora={fora})");
+        if !antes_rt.is_empty() { assert_eq!(inventario_sha256(&runtime), antes_rt, "runtime externo intocado"); }
         assert!(!destino.join("compile-cache").exists(), "compile-cache nao copia");
         assert!(!destino.join("electron").exists(), "perfil Chromium (raiz e runtime) nao copia");
         assert!(!destino.join("opencode").exists(), "opencode baixado nao copia");
@@ -207,7 +208,7 @@ fn gravar_pelo_porte_muda_so_a_copia() {
     let tmp = tempfile::tempdir().unwrap();
     let (mesa, _runtime, destino) = semear(tmp.path(), false);
     migrar_para_pasta_propria(&destino, &mesa).unwrap();
-    let antes = inventario_md5(&mesa);
+    let antes = inventario_sha256(&mesa);
 
     crate::estudo::gravar_estudo(&destino, "review.json", r#"{"version":1,"items":[]}"#).unwrap();
     crate::estudo::gravar_livro(&destino, ID_LIVRO, "leitura.json", "eyJwYWdpbmEiOjJ9").unwrap();
@@ -224,7 +225,7 @@ fn gravar_pelo_porte_muda_so_a_copia() {
     crate::estudo::gravar_nota(&destino.join("free/livre-sintetico"), "Notas/livre.md", "livre\n",
         Some(lida_livre.mtime), lida_livre.revision.clone()).unwrap();
 
-    assert_eq!(inventario_md5(&mesa), antes, "origem 1.5.3 intacta apos escritas do porte");
+    assert_eq!(inventario_sha256(&mesa), antes, "origem 1.5.3 intacta apos escritas do porte");
     assert!(destino.join("learning/Courses/calc-sintetico/Notas/nota-nova.md").is_file());
     assert!(destino.join("free/livre-sintetico/Notas/livre.md").is_file());
 }
@@ -361,6 +362,112 @@ fn texto_com_barra_invertida_so_napi_nao_e_caminho_no_unix() {
     migrar_para_pasta_propria(&destino, &mesa).unwrap();
     let lido = std::fs::read_to_string(destino.join("update.json")).unwrap();
     assert!(lido.contains(&falsa.replace('\\', "\\\\")), "texto nao vira caminho: {lido}");
+}
+
+#[test]
+fn config_so_com_runtime_path_neutraliza_na_copia() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mesa = tmp.path().join("Mesa de Estudos");
+    let runtime = tmp.path().join("runtime-fora");
+    let destino = tmp.path().join("Summa Nativo");
+    gravar(&mesa, "config.json",
+        format!(r#"{{"runtimePath":"{}","vaultPath":"","courses":[]}}"#, json_esc(&runtime)).as_bytes());
+    gravar(&runtime, "desk.json", br#"{"theme":"dark"}"#);
+    migrar_para_pasta_propria(&destino, &mesa).unwrap();
+    let cfg: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(destino.join("config.json")).unwrap()).unwrap();
+    assert_eq!(cfg["runtimePath"], "",
+        "runtimePath neutralizado mesmo sem outra troca de caminho no config");
+}
+
+#[cfg(unix)]
+#[test]
+fn links_relativos_internos_sao_reescritos_para_o_mapa_do_porte() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (mesa, runtime, destino) = semear(tmp.path(), false);
+    std::os::unix::fs::symlink("desk.json", runtime.join("link-rel-desk.json")).unwrap();
+    let curso = runtime.join("learning/Courses/calc-sintetico");
+    std::os::unix::fs::symlink("../../../desk.json", curso.join("link-rel-curso")).unwrap();
+    std::os::unix::fs::symlink("../../fontes-externas", runtime.join("link-rel-externo")).unwrap();
+    migrar_para_pasta_propria(&destino, &mesa).unwrap();
+    assert_eq!(std::fs::read_link(destino.join("link-rel-desk.json")).unwrap(),
+        destino.join("estado.json"), "link relativo interno reescrito");
+    assert_eq!(std::fs::read_link(destino.join("learning/Courses/calc-sintetico/link-rel-curso")).unwrap(),
+        destino.join("estado.json"), "link relativo com .. interno reescrito");
+    assert_eq!(std::fs::read_link(destino.join("link-rel-externo")).unwrap(),
+        PathBuf::from("../../fontes-externas"), "link relativo externo mantem o alvo");
+}
+
+#[cfg(unix)]
+#[test]
+fn origem_por_link_canonico_nao_duplica_runtime() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (mesa_real, runtime_real, destino) = semear(tmp.path(), false);
+    let mesa_link = tmp.path().join("mesa-por-link");
+    std::os::unix::fs::symlink(&mesa_real, &mesa_link).unwrap();
+    // Config aponta o runtime pela grafia real, enquanto a Mesa chega por link.
+    let texto = std::fs::read_to_string(mesa_real.join("config.json")).unwrap();
+    let mut cfg: serde_json::Value = serde_json::from_str(&texto).unwrap();
+    cfg["runtimePath"] = serde_json::Value::String(runtime_real.to_string_lossy().into_owned());
+    std::fs::write(mesa_real.join("config.json"), serde_json::to_vec(&cfg).unwrap()).unwrap();
+    migrar_para_pasta_propria(&destino, &mesa_link).unwrap();
+    assert!(!destino.join("runtime").exists(),
+        "subarvore do runtime nao duplica como runtime/... quando a origem vem por link");
+    assert!(destino.join("estado.json").is_file(), "desk.json mapeado para estado.json");
+    let copiado: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(destino.join("config.json")).unwrap()).unwrap();
+    assert_eq!(copiado["courses"][0]["path"].as_str().unwrap(),
+        destino.join("learning/Courses/calc-sintetico").to_string_lossy());
+}
+
+#[test]
+fn origem_alterada_reprova_mudanca_durante_a_coleta() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (mesa, runtime, _destino) = semear(tmp.path(), true);
+    let coleta = crate::migracao_coleta::coletar(&mesa, &runtime).unwrap();
+    assert!(crate::migracao_coleta::origem_alterada(&coleta.entradas).is_none());
+    std::fs::write(runtime.join("desk.json"), br#"{"theme":"light","mudou":true}"#).unwrap();
+    assert!(crate::migracao_coleta::origem_alterada(&coleta.entradas).is_some(),
+        "mudanca na origem durante a copia precisa ser detectada");
+}
+
+#[test]
+fn idioma_salvo_do_estado_nao_cria_pasta_do_porte() {
+    if std::env::var("SUMMA_TESTE_FILHO_IDIOMA").as_deref() == Ok("1") {
+        assert!(crate::idioma_salvo_do_estado().is_none());
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let exe = std::env::current_exe().unwrap();
+    let saida = std::process::Command::new(exe)
+        .arg("idioma_salvo_do_estado_nao_cria_pasta_do_porte")
+        .arg("--nocapture")
+        .env("SUMMA_TESTE_FILHO_IDIOMA", "1")
+        .env("HOME", tmp.path())
+        .env("USERPROFILE", tmp.path())
+        .env("XDG_CONFIG_HOME", tmp.path().join("xdg-config"))
+        .env("APPDATA", tmp.path().join("roaming"))
+        .env_remove("SUMMA_NATIVO_CASCA_DIR")
+        .output()
+        .unwrap();
+    assert!(saida.status.success(), "filho: {}\n{}",
+        String::from_utf8_lossy(&saida.stdout), String::from_utf8_lossy(&saida.stderr));
+    let mut achou = Vec::new();
+    fn andar(dir: &Path, achou: &mut Vec<PathBuf>) {
+        if let Ok(leitura) = std::fs::read_dir(dir) {
+            for item in leitura.flatten() {
+                let caminho = item.path();
+                if item.file_name() == std::ffi::OsStr::new("Summa Nativo") {
+                    achou.push(caminho.clone());
+                }
+                if item.file_type().map(|t| t.is_dir()).unwrap_or(false) {
+                    andar(&caminho, achou);
+                }
+            }
+        }
+    }
+    andar(tmp.path(), &mut achou);
+    assert!(achou.is_empty(), "idioma_salvo_do_estado criou a pasta do porte: {achou:?}");
 }
 
 #[test]

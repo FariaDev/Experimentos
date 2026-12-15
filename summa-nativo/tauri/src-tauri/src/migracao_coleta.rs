@@ -85,8 +85,10 @@ fn caminhar(
             let nome = entrada.file_name().to_string_lossy().into_owned();
             if rel_base.as_os_str().is_empty() && ignorar_topo.contains(&nome.as_str()) {
                 ignorados.push(rotulo);
-            } else if pular == Some(caminho.as_path()) {
-                // Subárvore do runtime dentro de Mesa: coletada à parte.
+            } else if pular.is_some_and(|p| p == caminho.as_path()
+                || crate::migracao_reescrita::mesmo_caminho(p, &caminho)) {
+                // Subárvore do runtime dentro de Mesa: coletada à parte
+                // (inclusive quando uma das grafias é link, ex.: /var).
             } else {
                 pastas.push(rel.clone());
                 caminhar(&caminho, &rel, &[], pular, entradas, pastas, ignorados)?;
@@ -144,7 +146,11 @@ pub fn coletar(mesa: &Path, runtime: &Path) -> Result<Coleta, String> {
         return Ok(Coleta { entradas, pastas, ignorados });
     }
     let (mut da_mesa, mut pastas_mesa, mut ignorados) = (Vec::new(), Vec::new(), Vec::new());
-    let pular = if runtime.starts_with(mesa) { Some(runtime.to_path_buf()) } else { None };
+    let runtime_dentro_mesa = runtime.starts_with(mesa)
+        || crate::caminho::canonico(runtime).ok()
+            .zip(crate::caminho::canonico(mesa).ok())
+            .is_some_and(|(r, m)| r.starts_with(&m));
+    let pular = if runtime_dentro_mesa { Some(runtime.to_path_buf()) } else { None };
     caminhar(mesa, Path::new(""), IGNORAR_RAIZ_MESA, pular.as_deref(),
         &mut da_mesa, &mut pastas_mesa, &mut ignorados)?;
     let (mut crus, mut pastas_rt) = (Vec::new(), Vec::new());

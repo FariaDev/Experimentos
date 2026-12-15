@@ -46,7 +46,7 @@ fn componentes_de(texto: &str) -> Vec<String> {
 
 /// Só caminho absoluto entra na reescrita: texto comum com barras
 /// (ex.: `"a/b relativo"`) nunca é confundido com caminho.
-fn eh_caminho_absoluto(texto: &str) -> bool {
+pub fn eh_caminho_absoluto(texto: &str) -> bool {
     #[cfg(windows)]
     {
         let t = texto.trim_start();
@@ -76,12 +76,30 @@ fn mapear_componentes_runtime(resto: &[String]) -> Vec<String> {
     resto.to_vec()
 }
 
+/// Resolve `.` e `..` por componente, sem tocar no disco.
+fn normalizar_componentes(partes: &[String]) -> Vec<String> {
+    let mut saida: Vec<String> = Vec::new();
+    for parte in partes {
+        match parte.as_str() {
+            "." => {}
+            ".." => {
+                let topo = saida.last().map(String::as_str).unwrap_or("");
+                if !saida.is_empty() && !(cfg!(windows) && topo.len() == 2 && topo.ends_with(':')) {
+                    saida.pop();
+                }
+            }
+            _ => saida.push(parte.clone()),
+        }
+    }
+    saida
+}
+
 /// Reescreve `valor` se for caminho absoluto sob a origem; senão `None`.
 pub fn reescrever_caminho(
     valor: &str, raizes: &RaizesReescrita, destino: &Path,
 ) -> Option<String> {
     if !eh_caminho_absoluto(valor) { return None; }
-    let comps = componentes_de(valor);
+    let comps = normalizar_componentes(&componentes_de(valor));
     if comps.len() < 2 { return None; }
     let grupos: [(&Vec<Vec<String>>, bool); 2] = [(&raizes.runtime, true), (&raizes.mesa, false)];
     for (variantes, eh_runtime) in grupos {
@@ -147,8 +165,17 @@ pub fn eh_json_do_app(destino_rel: &Path) -> bool {
     }
 }
 
-/// Compara dois caminhos por componente (grafia canônica quando dá).
+/// Compara dois caminhos: primeiro pela grafia canônica (`/var` ×
+/// `/private/var`), quando os dois existem; senão por componente.
 pub fn mesmo_caminho(a: &Path, b: &Path) -> bool {
+    if let (Ok(ca), Ok(cb)) = (crate::caminho::canonico(a), crate::caminho::canonico(b)) {
+        let iguais = if cfg!(windows) {
+            ca.to_string_lossy().eq_ignore_ascii_case(&cb.to_string_lossy())
+        } else {
+            ca == cb
+        };
+        if iguais { return true; }
+    }
     let (ca, cb) = (componentes_de(&a.to_string_lossy()), componentes_de(&b.to_string_lossy()));
     ca.len() == cb.len() && ca.iter().zip(&cb).all(|(x, y)| componente_igual(x, y))
 }

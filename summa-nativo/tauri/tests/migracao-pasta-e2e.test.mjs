@@ -3,9 +3,10 @@
    verdade: semente sintética da 1.5.3 sob HOME temporário (sem
    SUMMA_NATIVO_CASCA_DIR), 1ª abertura copia para `Summa Nativo`,
    os shims reais do porte leem revisão/notas/livros da cópia, a
-   origem fica igual por MD5 e a 2ª abertura não recopia. No CI roda
-   depois do build nos 3 sistemas (E2E_MIGRACAO_EXIGIR=1);
-   local sem binário construído, pula declarando o motivo. */
+   origem fica igual por SHA-256/tamanho/data/permissão/link e a 2ª
+   abertura não recopia. No CI roda depois do build nos 3 sistemas
+   (E2E_MIGRACAO_EXIGIR=1); local sem binário construído, pula
+   declarando o motivo. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -42,15 +43,16 @@ function acharBinario() {
 }
 
 /** @param {string} caminho @returns {string} */
-function md5Arquivo(caminho) {
-  return crypto.createHash('md5').update(fs.readFileSync(caminho)).digest('hex');
+function sha256Arquivo(caminho) {
+  return crypto.createHash('sha256').update(fs.readFileSync(caminho)).digest('hex');
 }
 
 /**
- * Inventário MD5 de toda a árvore (links pelo alvo, sem seguir).
+ * Inventário SHA-256 de toda a árvore (links pelo alvo, sem seguir):
+ * conteúdo, tamanho, data (segundos), permissão (fora do Windows) e alvo.
  * @param {string} raiz @returns {Record<string, string>}
  */
-function inventarioMd5(raiz) {
+function inventarioSha256(raiz) {
   /** @type {Record<string, string>} */
   const mapa = {};
   /** @param {string} dir */
@@ -61,7 +63,11 @@ function inventarioMd5(raiz) {
       const st = fs.lstatSync(caminho);
       if (st.isSymbolicLink()) mapa[rel] = `link:${fs.readlinkSync(caminho)}`;
       else if (st.isDirectory()) andar(caminho);
-      else if (st.isFile()) mapa[rel] = md5Arquivo(caminho);
+      else if (st.isFile()) {
+        const mtime = Math.floor(st.mtimeMs / 1000);
+        const modo = process.platform === 'win32' ? '' : `:${(st.mode & 0o777).toString(8)}`;
+        mapa[rel] = `${sha256Arquivo(caminho)}:${st.size}:${mtime}${modo}`;
+      }
     }
   };
   andar(raiz);
@@ -70,10 +76,22 @@ function inventarioMd5(raiz) {
 
 /**
  * Semeia a 1.5.3 sintética sob a casa falsa; devolve os caminhos.
- * @param {string} casaFalsa
+ * A base segue o MESMO ambiente do filho (`ambienteIsolado` com
+ * `semCascaDir`): no Linux `XDG_CONFIG_HOME` e no Windows `APPDATA`
+ * apontam para a base isolada, não para `homeIso/.config` ou
+ * `homeIso/AppData/Roaming`.
+ * @param {ReturnType<typeof criarBaseIsolada>} iso
  */
-function semear153(casaFalsa) {
-  const mesa = caminhosDeDadosReais({casaReal: casaFalsa, plataforma: process.platform})
+function semear153(iso) {
+  const casaFalsa = iso.homeIso;
+  const ambiente = ambienteIsolado(iso, {}, {semCascaDir: true});
+  const opcoes = {
+    casaReal: casaFalsa,
+    plataforma: process.platform,
+    appdata: process.platform === 'win32' ? ambiente.APPDATA : undefined,
+    xdgConfig: process.platform === 'linux' ? ambiente.XDG_CONFIG_HOME : undefined,
+  };
+  const mesa = caminhosDeDadosReais(opcoes)
     .find((p) => p.endsWith(`Mesa de Estudos`));
   assert.ok(mesa, 'pasta Mesa de Estudos da casa falsa localizada');
   const runtime = path.join(mesa, 'runtime');
@@ -121,6 +139,12 @@ function semear153(casaFalsa) {
     {version: 1, id: 'livre-sintetico', title: 'Sessao livre sintetica'});
   gravar('learning/Courses/calc-sintetico/nota.md', '# Nota sintetica\n');
   gravar('learning/Courses/calc-sintetico/Cargo.lock', '# lock do aluno\n');
+  // Executável com permissão e data antigas: a cópia precisa preservar.
+  gravar('ferramenta/run.sh', '#!/bin/sh\necho sintetica\n');
+  const executavel = path.join(runtime, 'ferramenta/run.sh');
+  try { fs.chmodSync(executavel, 0o755); } catch { /* Windows: permissão POSIX não se aplica */ }
+  const antiga = new Date(1_200_000_000_000);
+  fs.utimesSync(executavel, antiga, antiga);
   gravar('opencode/9.9/bin/opencode', 'nao copiar\n');
   gravar('update.lock', 'trava do app\n');
   fs.mkdirSync(path.join(runtime, 'electron/perfil'), {recursive: true});
@@ -132,7 +156,7 @@ function semear153(casaFalsa) {
     fs.symlinkSync(fontes, path.join(runtime, 'learning/Courses/calc-sintetico/Sources'),
       process.platform === 'win32' ? 'junction' : 'dir');
   } catch { /* sem permissão de link nesta máquina: o resto da prova vale */ }
-  const destino = caminhosDeDadosReais({casaReal: casaFalsa, plataforma: process.platform})
+  const destino = caminhosDeDadosReais(opcoes)
     .find((p) => p.endsWith('Summa Nativo'));
   assert.ok(destino, 'pasta Summa Nativo da casa falsa localizada');
   return {mesa, runtime, destino};
@@ -228,18 +252,26 @@ test('E2E: binário copia a 1.5.3 sintética para Summa Nativo e os shims leem d
   }
   const iso = criarBaseIsolada('migracao-pasta-e2e');
   t.after(() => fs.rmSync(iso.base, {recursive: true, force: true}));
-  const {mesa, destino} = semear153(iso.homeIso);
-  const md5Antes = inventarioMd5(mesa);
+  const {mesa, destino} = semear153(iso);
+  const antes = inventarioSha256(mesa);
 
   assert.equal(await abrirEEsperarCopia(iso, binario, destino), true,
     'primeira abertura copiou para Summa Nativo');
-  assert.deepEqual(inventarioMd5(mesa), md5Antes, 'origem 1.5.3 intacta por MD5');
+  assert.deepEqual(inventarioSha256(mesa), antes, 'origem 1.5.3 intacta por SHA-256/tamanho/data/permissão/link');
   assert.equal(fs.existsSync(path.join(destino, 'electron')), false, 'electron/ não copiado');
   assert.equal(fs.existsSync(path.join(destino, 'opencode')), false, 'opencode/ não copiado');
   assert.equal(fs.existsSync(path.join(destino, 'update.lock')), false, 'trava do app não copiada');
   assert.equal(
     fs.existsSync(path.join(destino, 'learning/Courses/calc-sintetico/Cargo.lock')), true,
     '.lock do aluno copiado');
+  const configCopia = JSON.parse(fs.readFileSync(path.join(destino, 'config.json'), 'utf8'));
+  assert.equal(configCopia.runtimePath, '', 'runtimePath neutralizado na cópia');
+  const executavelCopia = path.join(destino, 'ferramenta/run.sh');
+  if (process.platform !== 'win32') {
+    assert.equal(fs.statSync(executavelCopia).mode & 0o777, 0o755, 'permissão de execução preservada');
+  }
+  assert.equal(Math.floor(fs.statSync(executavelCopia).mtimeMs / 1000), 1_200_000_000,
+    'data de modificação preservada');
 
   const invoke = criarInvokeDisco(destino);
   const estudo = criarMetodosEstudo({
@@ -264,5 +296,5 @@ test('E2E: binário copia a 1.5.3 sintética para Summa Nativo e os shims leem d
   await abrirEEsperarCopia(iso, binario, destino);
   assert.equal(fs.readFileSync(path.join(destino, 'estudo/review.json'), 'utf8'),
     '{"marcado":"pelo porte"}');
-  assert.deepEqual(inventarioMd5(mesa), md5Antes, 'origem segue intacta após a segunda abertura');
+  assert.deepEqual(inventarioSha256(mesa), antes, 'origem segue intacta após a segunda abertura');
 });
