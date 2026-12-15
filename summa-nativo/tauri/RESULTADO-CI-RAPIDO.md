@@ -129,9 +129,34 @@ Runs analisados (horários UTC): 5 da fase-1 e 5 de branches `t3/*`.
   (816–1030 s; mediana ~897 s), o run C frio fica na mesma faixa —
   **sem ganho prometido em branch nova**, como Duet pediu para
   medir e declarar.
-- **Run D** (commit seguinte com este RESULTADO atualizado): mesmo
-  ref `t3/ci-rapido`, cache Rust quente do run C → mede o ganho real
-  do cache (números após terminar).
+- **Run D `49642138919` (cd00d9b, cache quente no mesmo ref)**:
+  **verde 3 SOs**, total 870 s (fila 2/2/3 s). Swatinem full match nos
+  3 SOs (`Restored from cache key ... full match: true`); node_modules
+  restaurado; post-save do Rust pulado (0 s, cache-hit exato).
+  - Linux **383 s** (vs 538 s no C; build 153 s vs 318 s).
+  - Windows **641 s** (vs 743 s; build 300 s vs 380 s).
+  - macOS **860 s** (vs 881 s; cargo release `Finished` em 2m50 vs
+    5m26 e 90 vs 350 crates compilados no log, cargo test 182 vs
+    209 s; o passo de build/bundle total ficou 489 vs 463 s por
+    variação do runner/bundle — os 4 runs estavam concorrendo na
+    janela — então o total do macOS caiu só 21 s).
+  Leitura honesta: o cache quente no mesmo ref corta de forma clara
+  Linux (−29%) e Windows (−14%); no macOS o compile do Rust caiu
+  muito mas o runner/bundle desta janela absorveu parte; runs
+  concorrentes deixam o wall time ruidoso. Mais importante: sem o
+  atalho da fase-1, todo ff-only ainda pagava uma suíte inteira fria
+  em `t3/*` (e outra na fase-1): é aí que está o ganho estrutural.
+- **Run E `49646153138` (1b0991f, branch NOVA `t3/ci-rapido-nova`
+  criada com o workflow novo; primeiro run de uma `t3/*` nova)**:
+  **verde 3 SOs**, total 728 s (fila 2/2/4 s); Linux 615 s (build
+  391 s), Windows 705 s (build 396 s), macOS 717 s (build 391 s +
+  cargo test 141 s). `node_modules` **miss** (`npm ci` 11 s) e cache
+  Rust **miss** (build frio) — confirma que branch `t3/*` nova NÃO
+  herda cache da fase-1 nem de outras branches. O total ficou abaixo
+  dos runs frios antigos (816–1030 s) por variação normal dos
+  runners, **não** por cache; nenhum ganho de cache é prometido para
+  branch nova. A branch `t3/ci-rapido-nova` é só de prova (não
+  mesclar).
 - **Escopo honesto do cache (Duet 17:25)**: o cache do Actions é
   lido por branch; só a branch padrão do repo é compartilhada entre
   branches. `main`/branch padrão **não foram tocadas**. Logo, uma
