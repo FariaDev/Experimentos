@@ -327,6 +327,7 @@ test('livros: o ponto continua depois de corrigir blocos e da regeneração do �
   const {livros: [resumo]} = await livros.metodos.livrosListar();
   const indiceBase = await semearPaginaOitoPassoTres(mundo, livros, resumo.id);
   await livros.metodos.livrosSalvarLeitura(resumo.id, {pagina: 8, passo: 3});
+  await livros.metodos.livrosAbrir(resumo.id);
   await livros.metodos.livrosCorrigirBlocos(resumo.id, [{
     pagina: 5, tipo: 'tirar', alvos: [{tipo: 'figura', caixa: [120, 120, 200, 90]}],
   }]);
@@ -371,12 +372,39 @@ test('livros: corrigir blocos devolve o índice corrigido e a leitura, como a 1.
   assert.deepEqual(reaberto.leitura, salvo.leitura);
 });
 
+/* Contrato fiel (leitura-host.cjs corrigir): sem `abrir` antes, a correção
+   lança 'livros: livro não aberto' — mesmo com operações válidas ou id
+   inexistente — e não grava o índice. */
+test('livros: corrigir blocos sem abrir o livro recusa como a 1.5.3 e não grava', async () => {
+  const mundo = criarMundo();
+  const livros = criarMetodosLivros(depsLivros(mundo));
+  const {livros: [resumo]} = await livros.metodos.livrosListar();
+  await semearPaginaOitoPassoTres(mundo, livros, resumo.id);
+  const operacao = [{
+    pagina: 5, tipo: 'tirar', alvos: [{tipo: 'figura', caixa: [120, 120, 200, 90]}],
+  }];
+  const gravado = mundo.livros.get(`${resumo.id}/indice.json`);
+  await assert.rejects(
+    livros.metodos.livrosCorrigirBlocos(resumo.id, operacao),
+    /livros: livro não aberto/,
+  );
+  assert.equal(mundo.livros.get(`${resumo.id}/indice.json`), gravado);
+  await assert.rejects(
+    livros.metodos.livrosCorrigirBlocos('f'.repeat(64), operacao),
+    /livros: livro não aberto/,
+  );
+  await livros.metodos.livrosAbrir(resumo.id);
+  const salvo = await livros.metodos.livrosCorrigirBlocos(resumo.id, operacao);
+  assert.equal(salvo.indice.blocos.some((b) => b.pagina === 5 && b.tipo === 'figura'), false);
+});
+
 test('livros: correção inválida ou sem efeito é recusada por inteiro e não grava nada', async () => {
   const mundo = criarMundo();
   const livros = criarMetodosLivros(depsLivros(mundo));
   const {livros: [resumo]} = await livros.metodos.livrosListar();
   const caixaAusente = [1, 2, 3, 4];
   const boa = {pagina: 5, tipo: 'tirar', alvos: [{tipo: 'figura', caixa: [120, 120, 200, 90]}]};
+  await livros.metodos.livrosAbrir(resumo.id);
   const gravado = mundo.livros.get(`${resumo.id}/indice.json`);
   for (const [operacoes, erro] of [
     [[], /correção inválida/],
@@ -396,6 +424,7 @@ test('livros: salvar a leitura durante a correção não volta o ponto lido', as
   const livros = criarMetodosLivros(depsLivros(mundo));
   const {livros: [resumo]} = await livros.metodos.livrosListar();
   await semearPaginaOitoPassoTres(mundo, livros, resumo.id);
+  await livros.metodos.livrosAbrir(resumo.id);
   await Promise.all([
     livros.metodos.livrosSalvarLeitura(resumo.id, {pagina: 8, passo: 3}),
     livros.metodos.livrosCorrigirBlocos(resumo.id, [{

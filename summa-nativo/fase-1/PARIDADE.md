@@ -918,10 +918,23 @@ resto 58).
   (`--no-bundle`), claro e escuro
   ([prova Win/Linux](../tauri/RESULTADO-B11-NOTIFY-WIN-LINUX.md)).
   Falta só a prova com o instalador Windows (NSIS/MSI) (dono: Lucas).
-- [~] Tela de configurações inteira (aparência, leitura, layout,
+- [x] Tela de configurações inteira (aparência, leitura, layout,
   acessibilidade, atalhos, provedores) funcional sobre dados reais
   isolados (B.6; `tauri/capturas/config-par-*`).
-  **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
+  **Baixado para [~] em 14/12 (varredura estrutural) e fechado em
+  15/12 (condição do Duet 15:25 cumprida):** `config-g4-layout` +
+  `paleta-caixa` + `comparador-caixa` mesclados; recaptura final no
+  head `9358a8a` (paleta + comparador + recaptura-config-final) com
+  bundle próprio md5 `c61684858a367ee38aeb859ed6f925ce`, semente
+  sintética pt-BR "Estudo (B.1)", densidade Padrão sem seed: 5 seções
+  (Leitores, Abas, Recursos, Aparência, Pastas) × 2 temas = **10
+  pares com viewport casado (1190/1191 × 731), 0 falhas e 0 CAIXA
+  acima de 1 px**; 4 avisos METRICA (2/tema em Leitores, grafia de
+  `font-size`); artefatos em `orq3/recaptura-config-head-9358a8a/`
+  (`resumo.json`, dumps, PNGs) e números na passagem do ESTADO 15/12
+  17:20. O residual de dx 1–2 px com barra de rolagem (overlay do
+  WKWebView × barra fixa do Chromium) segue como `[~]` à parte para
+  decisão (fatia `config-scroll-dx`). Dono: thread.
 
 - [x] Inglês completo (en.json) com troca de idioma em tela provada
   pt→en→pt, sem chave crua (B.6).
@@ -992,10 +1005,16 @@ resto 58).
   Tauri em produção: pronto para ligar na B.10; o ligar de verdade
   depende do endpoint HTTPS, da chave de produção e da release do
   Lucas — dono: **Lucas** (revisão do Duet 08:25 UTC).
-- [~] `components` do Sobre (linhas de versão): fora do porte; stub nomeado
-  `{rows:[]}` logado (followup R12, DECISÃO D29) — dono: esta fatia do
-  atualizador (derivar as rows do `components.cjs` fiel); visível sim
-  (ausência das linhas no Sobre).
+- [~] `components` do Sobre (linhas de versão): produtor portado do
+  `components.cjs` fiel (`atualizador-componentes-shim.mjs` + comandos
+  `casca_*` em `sobre.rs`, DECISÃO D29 e recheck R1–R3; `sobre-componentes`
+  `f12c71b`, CI `49636863977` verde nos 3 SOs, `RESULTADO-SOBRE-COMPONENTES.md`),
+  **sem stub** — rows `opencode`/`xournal` no bundle (Node fora pela regra
+  #148), última do Xournal++ só sob clique/cache 24 h, provado por testes de
+  contrato/integração (10 novos + 18 existentes + `sobre::` Rust 14/14). O
+  `[~]` restante é só o atualizador da Mesa em produção (endpoint/chave/
+  default-on do Lucas, D29.7) e o par visual do diálogo Sobre na verificação
+  final — dono: Lucas/verificação.
 - [x] Instaladores Windows/Linux além do CI (item 16 / §7.1):
   `.deb`/AppImage provados no Ubuntu 22.04.5 e RPM instalado,
   executado e removido em contêiner Fedora 43 (menu Fedora não

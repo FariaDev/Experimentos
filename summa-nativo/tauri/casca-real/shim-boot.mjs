@@ -1503,6 +1503,54 @@ function aplicarEstiloAlcaTextarea() {
   registrarReal('alcaTextarea', 'override da alça de redimensionar aplicado (dois traços recuados do canto)');
 }
 
+/** Checkbox das linhas do Backup (`.mesa-bkp-check`: "Incluir sessões"
+ *  do Compartilhar e as opções da prévia da restauração; medido
+ *  15/12 nas fotos da prévia do r3par dos dois lados, nos dois
+ *  temas): sem regra de appearance no autor (só
+ *  `.mesa-bkp-check input{accent-color:var(--primary)}`), o Chromium
+ *  pinta caixa quadrada de 13px — recuo de 1px na 1ª linha do arco
+ *  (≈ raio 2px), borda rgb(118,118,118) claro / rgb(133,133,133)
+ *  escuro, interior branco/#3B3B3B — e o WebKit pinta squircle
+ *  (recuo de 2,5px na 1ª linha, borda rgb(62,62,62) no claro).
+ *  Mesma causa e mesmos valores medidos da checkbox do Plano;
+ *  `--primary` é `var(--accent-fill)` (o token do `accent-color`
+ *  do autor), então a marcada reutiliza o preenchimento e a marca
+ *  daquela correção, escalados da caixa de 14px para 13px.
+ *  O `appearance` computado diverge da fiel (`none` × `auto`) —
+ *  é o custo de desligar a pintura nativa do WebKit. */
+function aplicarEstiloCheckboxBackup() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-checkbox-backup')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-checkbox-backup';
+  estilo.textContent = '#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;width:13px;height:13px;min-width:0;min-height:0;padding:0;box-sizing:border-box;flex:none;margin:0;border:1px solid light-dark(rgb(118,118,118),rgb(133,133,133));border-radius:2px;background:var(--raised)}'
+    + '#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]:checked{background:var(--accent-fill);border-color:var(--accent-fill)}'
+    + '#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]:checked::after{content:"";position:absolute;left:4px;top:1px;width:3px;height:7px;border-right:2px solid light-dark(rgb(255,255,255),rgb(38,38,38));border-bottom:2px solid light-dark(rgb(255,255,255),rgb(38,38,38));transform:rotate(45deg)}'
+    + '#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]:focus-visible{outline:2px solid var(--accent-fill);outline-offset:1px}';
+  document.head.appendChild(estilo);
+  registrarReal('checkboxBackup', 'override da checkbox do Backup aplicado (caixa 13px, raio 2px)');
+}
+
+/** Campo de pasta do Backup (`.mesa-bkp-row` de texto: destino,
+ *  destino do Git e do Compartilhar; medido 15/12 nos despejos
+ *  travados dos dois temas): a fiel fecha em 180px — o
+ *  `min-width:180px` do autor — e o porte em 192px, alargando a
+ *  seção em 12px (o botão seguinte desloca junto). O tamanho
+ *  intrínseco do input no WebKit passa do piso e alarga a
+ *  contribuição da linha; o teto de 180px fecha essa
+ *  contribuição no valor da fiel (a base flex de 180px, sozinha,
+ *  não moveu a medida). Abaixo de 640px o painel vira coluna e
+ *  a seção estica: lá o crescimento da fiel fica intacto. */
+function aplicarEstiloCampoPastaBackup() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-campo-pasta-backup')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-campo-pasta-backup';
+  estilo.textContent = '@media (min-width:640px){#mesa-backup-panel .mesa-bkp-row input[type=text],#mesa-backup-panel .mesa-bkp-row input[type=url]{max-width:180px}}';
+  document.head.appendChild(estilo);
+  registrarReal('campoPastaBackup', 'override do teto do campo de pasta do Backup aplicado (180px)');
+}
+
 
 /** Linhas da seção Matérias (varredura de paridade, 14/12): a fiel
  *  não fixa altura de linha no título da seção (18px) nem nos
@@ -3918,6 +3966,8 @@ const deskReal = {
       aplicarEstiloBackupGeometria();
       aplicarEstiloCheckboxPlano();
       aplicarEstiloAlcaTextarea();
+      aplicarEstiloCheckboxBackup();
+      aplicarEstiloCampoPastaBackup();
       aplicarEstiloMateriasLineHeight();
       aplicarEstiloProximosLineHeight();
       aplicarEstiloLeitorLineHeight();
