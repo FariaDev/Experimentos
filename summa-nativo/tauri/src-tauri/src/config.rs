@@ -246,6 +246,38 @@ pub fn casca_config_ler(estado: tauri::State<'_, crate::EstadoConfig>) -> Config
     ConfigLida { existe: config.is_some(), config, vault_existe }
 }
 
+/// Recusa de `runtimePath` diferente da pasta da casca, como a fiel
+/// (`err.runtime.cannotChange` de `boot-ipc-host.mts`): o payload
+/// inicial manda `cfg.runtimePath || dirCasca()`, então salvar sem
+/// mexer chega igual à pasta da casca e continua funcionando; valor
+/// vazio também passa. Devolve o texto do erro (pt/en) ou `None`.
+pub(crate) fn erro_runtime_diferente(valor: &Value, dir_casca: &str, em_ingles: bool) -> Option<String> {
+    let recebido = valor.get("runtimePath").and_then(Value::as_str).unwrap_or("");
+    if recebido.is_empty() { return None; }
+    fn resolver(texto: &str) -> PathBuf {
+        let caminho = Path::new(texto);
+        let absoluto = if caminho.is_absolute() {
+            caminho.to_path_buf()
+        } else {
+            std::env::current_dir().unwrap_or_default().join(caminho)
+        };
+        crate::caminho::canonico(&absoluto).unwrap_or(absoluto)
+    }
+    let (a, b) = (resolver(recebido), resolver(dir_casca));
+    let iguais = if cfg!(windows) {
+        a.to_string_lossy().eq_ignore_ascii_case(&b.to_string_lossy())
+    } else {
+        a == b
+    };
+    if iguais {
+        None
+    } else if em_ingles {
+        Some("The data folder in use cannot change right now. Reopen the app after changing the runtime.".to_string())
+    } else {
+        Some("A pasta de dados em uso não pode mudar agora. Reabra o aplicativo depois de alterar o runtime.".to_string())
+    }
+}
+
 /// Grava o `config.json` isolado (atômico) e devolve o objeto gravado;
 /// a normalização dos campos é do shim, como o `normalize` do host fiel
 /// espelhava o núcleo Bend.
@@ -255,6 +287,11 @@ pub fn casca_config_gravar(
     config_json: String,
 ) -> Result<Value, String> {
     let valor = validar_json_objeto(&config_json, "casca_config_gravar")?;
+    let dir_recusa = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
+    if let Some(erro) = erro_runtime_diferente(
+        &valor, &dir_recusa, crate::idioma_resolvido_do_processo().starts_with("en")) {
+        return Err(erro);
+    }
     let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
     let texto = serde_json::to_string_pretty(&valor).unwrap_or_default();
     gravar_atomico(&caminho_config(&dir), texto.as_bytes())?;

@@ -37,6 +37,8 @@ mod mesa;
 mod midia;
 mod midia_registro;
 mod migracao;
+mod migracao_coleta;
+mod migracao_reescrita;
 mod notificacao;
 mod processo;
 mod promocao;
@@ -101,22 +103,28 @@ pub struct ConfigInicial {
     pub idioma_resolvido: String,
 }
 
-/// Nome da pasta de dados de produção (o `LEGACY_DATA_FOLDER` fiel de
-/// `desk/user-data.cjs`): o app continua chamando `Mesa de Estudos`
-/// para quem já usa a Summa Electron abrir com tudo no lugar.
-const PASTA_DE_DADOS: &str = "Mesa de Estudos";
+/// Nome da pasta própria de dados do porte, ao lado da antiga nos
+/// três sistemas — a 1.5.3 segue dona de `Mesa de Estudos` e o porte
+/// só grava na cópia (ver `migracao.rs`).
+const PASTA_DE_DADOS: &str = "Summa Nativo";
 
-/// A pasta de dados efetiva: `SUMMA_NATIVO_CASCA_DIR` (não vazia) manda;
-/// sem ela, a pasta de produção da plataforma — a mesma conta de
-/// `defaultUserDataDirectory` da 1.5.3 (macOS `Library/Application
-/// Support`, Windows `%APPDATA%`, demais `XDG_CONFIG_HOME` ou `.config`).
-/// Pura para provar os dois defaults sem tocar no ambiente do processo.
-pub(crate) fn dir_casca_de(
+/// Nome da pasta de dados da 1.5.3 (o `LEGACY_DATA_FOLDER` fiel de
+/// `desk/user-data.cjs`): origem da cópia da primeira abertura.
+const PASTA_DE_DADOS_153: &str = "Mesa de Estudos";
+
+/// A pasta de dados com o nome dado: `SUMMA_NATIVO_CASCA_DIR` (não
+/// vazia) manda quando `env_dir` vem; sem ela, a base de produção da
+/// plataforma — a mesma conta de `defaultUserDataDirectory` da 1.5.3
+/// (macOS `Library/Application Support`, Windows `%APPDATA%`, demais
+/// `XDG_CONFIG_HOME` ou `.config`). Pura para provar os dois defaults
+/// sem tocar no ambiente do processo.
+fn dir_casca_com_nome(
     env_dir: Option<String>,
     casa: Option<String>,
     appdata: Option<String>,
     xdg_config: Option<String>,
     so: &str,
+    nome_pasta: &str,
 ) -> String {
     if let Some(dir) = env_dir.filter(|v| !v.trim().is_empty()) {
         return dir;
@@ -133,22 +141,105 @@ pub(crate) fn dir_casca_de(
             .map(std::path::PathBuf::from)
             .unwrap_or_else(|| std::path::PathBuf::from(casa).join(".config")),
     };
-    base.join(PASTA_DE_DADOS).to_string_lossy().into_owned()
+    base.join(nome_pasta).to_string_lossy().into_owned()
 }
 
-/// Pasta da casca: `SUMMA_NATIVO_CASCA_DIR` ou a pasta de produção.
-/// Criada se não existir.
-fn dir_casca() -> String {
-    let dir = dir_casca_de(
+/// Pasta própria do porte (`Summa Nativo`); a env manda quando presente.
+pub(crate) fn dir_casca_de(
+    env_dir: Option<String>,
+    casa: Option<String>,
+    appdata: Option<String>,
+    xdg_config: Option<String>,
+    so: &str,
+) -> String {
+    dir_casca_com_nome(env_dir, casa, appdata, xdg_config, so, PASTA_DE_DADOS)
+}
+
+/// Pasta efetiva da 1.5.3 (`Mesa de Estudos`), mesma base da própria.
+pub(crate) fn dir_legado_de(
+    casa: Option<String>,
+    appdata: Option<String>,
+    xdg_config: Option<String>,
+    so: &str,
+) -> String {
+    dir_casca_com_nome(None, casa, appdata, xdg_config, so, PASTA_DE_DADOS_153)
+}
+
+/// Pasta da casca sem criar nada em disco: para os usos anteriores à
+/// migração da primeira abertura (que roda no setup; falha não pode
+/// deixar a pasta do porte criada no caminho).
+pub(crate) fn dir_casca_sem_criar() -> String {
+    dir_casca_de(
         std::env::var("SUMMA_NATIVO_CASCA_DIR").ok(),
         std::env::var("HOME").ok(),
         std::env::var("APPDATA").ok(),
         std::env::var("XDG_CONFIG_HOME").ok(),
         std::env::consts::OS,
-    );
+    )
+}
+
+/// Pasta da casca: `SUMMA_NATIVO_CASCA_DIR` ou a pasta própria do porte.
+/// Criada se não existir. Getter puro: a migração da primeira abertura
+/// roda uma única vez no setup (`migrar_pasta_propria_uma_vez`), não aqui.
+fn dir_casca() -> String {
+    let dir = dir_casca_sem_criar();
     let _ = std::fs::create_dir_all(&dir);
-    let _ = migracao::migrar_userdata_153(std::path::Path::new(&dir));
     dir
+}
+
+/// Migração da primeira abertura, uma vez só, no início do setup
+/// (antes de qualquer uso da pasta): com `SUMMA_NATIVO_CASCA_DIR`
+/// definida ela nunca roda. Falha mostra diálogo nativo ao aluno e
+/// encerra o app sem criar a pasta do porte, para não abrir vazio e
+/// nunca mais migrar.
+fn migrar_pasta_propria_uma_vez(app: &tauri::AppHandle) {
+    if std::env::var("SUMMA_NATIVO_CASCA_DIR").is_ok_and(|v| !v.trim().is_empty()) {
+        return;
+    }
+    let (casa, appdata, xdg) = (
+        std::env::var("HOME").ok(),
+        std::env::var("APPDATA").ok(),
+        std::env::var("XDG_CONFIG_HOME").ok(),
+    );
+    let destino = dir_casca_de(None, casa.clone(), appdata.clone(), xdg.clone(), std::env::consts::OS);
+    let origem = dir_legado_de(casa, appdata, xdg, std::env::consts::OS);
+    match migracao::migrar_para_pasta_propria(
+        std::path::Path::new(&destino), std::path::Path::new(&origem)) {
+        Ok(res) if !res.copiados.is_empty() => eprintln!(
+            "[summa-nativo] migração da primeira abertura: {} arquivos copiados de {} para {}",
+            res.copiados.len(), origem, destino),
+        Ok(_) => {}
+        Err(erro) => {
+            eprintln!("Summa Nativo: a migração dos dados da Summa 1.5.3 falhou e nada foi copiado. {erro}");
+            mostrar_falha_migracao(app, &erro);
+            std::process::exit(1);
+        }
+    }
+}
+
+/// Diálogo nativo da falha de migração: o que houve e o que fazer,
+/// no idioma resolvido do processo, sem jargão. Bloqueante de
+/// propósito — sem o OK do aluno o processo sai em seguida.
+fn mostrar_falha_migracao(app: &tauri::AppHandle, detalhe: &str) {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+    let em_ingles = idioma_resolvido_do_processo().starts_with("en");
+    let (titulo, mensagem) = if em_ingles {
+        ("Summa Nativo — your data could not be copied",
+         format!("We could not copy your data from Summa 1.5.3. Nothing was deleted: \
+                  your old folder is exactly as it was. Please close Summa 1.5.3 if it is open, \
+                  check that there is free disk space, and open this app again.\n\n{detalhe}"))
+    } else {
+        ("Summa Nativo — seus dados não foram copiados",
+         format!("Não conseguimos copiar seus dados da Summa 1.5.3. Nada foi apagado: \
+                  sua pasta antiga continua como estava. Feche a Summa 1.5.3 se ela estiver aberta, \
+                  confira se há espaço em disco e abra este app de novo.\n\n{detalhe}"))
+    };
+    let _ = app.dialog()
+        .message(mensagem)
+        .title(titulo)
+        .kind(MessageDialogKind::Error)
+        .buttons(MessageDialogButtons::Ok)
+        .blocking_show();
 }
 
 struct EstadoConfig(Mutex<ConfigInicial>);
@@ -208,7 +299,7 @@ fn ler_config_inicial() -> ConfigInicial {
         versao_app: String::new(),
         debug: std::env::var("SUMMA_NATIVO_DEBUG").as_deref() == Ok("1"),
         casca_real: casca_real_ligada(),
-        casca_dir: dir_casca(),
+        casca_dir: dir_casca_sem_criar(),
         idioma_salvo: idioma_salvo_do_estado(),
         idioma_resolvido: idioma_resolvido_do_processo().to_string(),
     }
@@ -217,7 +308,10 @@ fn ler_config_inicial() -> ConfigInicial {
 /// O `uiLanguage` do `estado.json` isolado, quando é um idioma conhecido
 /// (`pt-BR`/`en`); qualquer outra coisa vale como não guardado.
 pub(crate) fn idioma_salvo_do_estado() -> Option<String> {
-    let texto = std::fs::read_to_string(format!("{}/estado.json", dir_casca())).ok()?;
+    /* Leitura pura: este getter roda na construção do estado inicial, antes
+       da migração; não pode criar a pasta do porte (nem no caminho de falha
+       do diálogo). */
+    let texto = std::fs::read_to_string(format!("{}/estado.json", dir_casca_sem_criar())).ok()?;
     let valor: serde_json::Value = serde_json::from_str(&texto).ok()?;
     let idioma = valor.get("uiLanguage").and_then(|v| v.as_str())?;
     matches!(idioma, "pt-BR" | "en").then(|| idioma.to_string())
@@ -1400,6 +1494,9 @@ pub fn run() {
     if let Some(oferta) = ggb_consentimento::oferta_dos_argumentos(argumentos.iter().map(|a| a.as_str())) {
         std::process::exit(ggb_consentimento::executar_oferta_terminal(&oferta));
     }
+    // A migração da primeira abertura roda no início do setup (com o
+    // AppHandle para o diálogo de falha); antes daqui nenhum caminho
+    // cria a pasta do porte (`dir_casca_sem_criar`).
     let construtor = tauri::Builder::default();
     // Plugin updater: produção (B.10, overlay `tauri.updater.conf.json`)
     // e teste (A.4, overlay de teste) pela feature `atualizador`; o build
@@ -1412,7 +1509,7 @@ pub fn run() {
     #[cfg(not(target_os = "macos"))]
     let construtor = construtor.plugin(tauri_plugin_notification::init());
     let raiz_pack = ggb::diretorio_do_pack();
-    let raiz_estudo = std::path::PathBuf::from(dir_casca());
+    let raiz_estudo = std::path::PathBuf::from(dir_casca_sem_criar());
     /* Isolamento por base (fix-isolamento): com SUMMA_NATIVO_CASCA_DIR
        definida, a janela principal (que nasce da config) precisa do
        perfil próprio ANTES de ser criada — por isso o contexto é
@@ -1546,6 +1643,10 @@ pub fn run() {
             }
         })
         .setup(|app| {
+            // Primeira abertura: cópia única da 1.5.3 para a pasta
+            // própria, antes de qualquer uso dela; falha mostra
+            // diálogo e encerra sem criar o destino.
+            migrar_pasta_propria_uma_vez(app.handle());
             use tauri::Manager as _;
             // B.11 phone (DECISÃO D23): o host de celular publica os
             // eventos `phone-event` na janela principal (o `send` da fiel).
@@ -2003,7 +2104,7 @@ mod test_arxiv {
 #[cfg(test)]
 mod test_costuras_inertes {
     use super::{
-        bases_arxiv_de, casca_real_ligada_de, dir_casca_de, pdf_dos_argumentos_de,
+        bases_arxiv_de, casca_real_ligada_de, dir_casca_de, dir_legado_de, pdf_dos_argumentos_de,
         resolver_pdf_casca, virgem_de,
     };
     use crate::janela::lado_prova_de;
@@ -2133,27 +2234,28 @@ mod test_costuras_inertes {
         assert!(!virgem_de(Some("0".to_string())));
     }
 
-    /// R16: sem `SUMMA_NATIVO_CASCA_DIR`, a pasta é a de produção fiel
-    /// (`Mesa de Estudos`) em cada plataforma; a env manda quando presente.
+    /// R16 + pasta própria: sem `SUMMA_NATIVO_CASCA_DIR`, a pasta do
+    /// porte é `Summa Nativo` em cada plataforma e a da 1.5.3 segue
+    /// `Mesa de Estudos` na mesma base; a env manda quando presente.
     #[test]
-    fn pasta_sem_env_e_a_de_producao_fiel() {
+    fn pasta_sem_env_e_a_propria_ao_lado_da_153() {
         // `PathBuf`, não texto: no Windows as barras `/` e `\\` se equivalem.
         use std::path::PathBuf;
         let casa = || Some("/Users/ana".to_string());
         assert_eq!(
             PathBuf::from(dir_casca_de(None, casa(), None, None, "macos")),
-            PathBuf::from("/Users/ana/Library/Application Support/Mesa de Estudos")
+            PathBuf::from("/Users/ana/Library/Application Support/Summa Nativo")
         );
         assert_eq!(
             PathBuf::from(dir_casca_de(None, casa(), None, Some("/xdg".to_string()), "linux")),
-            PathBuf::from("/xdg/Mesa de Estudos")
+            PathBuf::from("/xdg/Summa Nativo")
         );
         assert_eq!(
             PathBuf::from(dir_casca_de(None, casa(), None, None, "linux")),
-            PathBuf::from("/Users/ana/.config/Mesa de Estudos")
+            PathBuf::from("/Users/ana/.config/Summa Nativo")
         );
         let win = dir_casca_de(None, Some("C:\\Users\\ana".to_string()), None, None, "windows");
-        assert!(win.ends_with("Mesa de Estudos"), "windows sem APPDATA: {win}");
+        assert!(win.ends_with("Summa Nativo"), "windows sem APPDATA: {win}");
         assert!(win.contains("AppData"), "windows sem APPDATA: {win}");
         let win_app = dir_casca_de(
             None,
@@ -2169,11 +2271,19 @@ mod test_costuras_inertes {
         );
         assert_eq!(
             PathBuf::from(dir_casca_de(Some("   ".to_string()), casa(), None, None, "macos")),
-            PathBuf::from("/Users/ana/Library/Application Support/Mesa de Estudos")
+            PathBuf::from("/Users/ana/Library/Application Support/Summa Nativo")
         );
         assert_eq!(
             PathBuf::from(dir_casca_de(None, None, None, None, "macos")),
-            PathBuf::from("/tmp/Library/Application Support/Mesa de Estudos")
+            PathBuf::from("/tmp/Library/Application Support/Summa Nativo")
+        );
+        assert_eq!(
+            PathBuf::from(dir_legado_de(casa(), None, None, "macos")),
+            PathBuf::from("/Users/ana/Library/Application Support/Mesa de Estudos")
+        );
+        assert_eq!(
+            PathBuf::from(dir_legado_de(casa(), None, Some("/xdg".to_string()), "linux")),
+            PathBuf::from("/xdg/Mesa de Estudos")
         );
     }
 }
