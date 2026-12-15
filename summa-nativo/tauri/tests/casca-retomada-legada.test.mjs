@@ -236,6 +236,14 @@ test('enviar na conversa legada retomada vai ao tutor no mesmo ses_ e volta no r
   const postPrompt = chamadasTutor.slice(antes).find((c) => c.metodo === 'POST' && c.rota === `/api/session/${SES_LEGADO}/prompt`);
   assert.ok(postPrompt, 'turno enviado ao POST /prompt do ses_ legado');
   assert.ok(String(postPrompt.corpo?.text || '').includes('E se somar 5 dos dois lados?'), 'texto do aluno no corpo');
+  /* Fiel (`tutor-engine-host.cjs:232`): estabelecida não carimba transcript
+     importado (`!record.nativeEstablished` é falso). */
+  const instrucoesEstabelecida = chamadasTutor
+    .filter((c) => c.metodo === 'PUT' && c.rota.includes('/instructions/entries/'))
+    .map((c) => String(c.corpo?.value?.text ?? c.corpo?.value ?? c.corpo?.text ?? ''))
+    .join('');
+  assert.ok(!instrucoesEstabelecida.includes('Transcrição importada para continuar este estudo'),
+    'conversa estabelecida não recebe transcrição importada no prompt');
   assert.ok(eventos.some((e) => e.type === 'agent_start' && e.conversationId === `tutor/${SES_LEGADO}`),
     `turno aberto na conversa adotada: ${JSON.stringify(eventos.map((e) => e.type))}`);
 
@@ -288,10 +296,25 @@ test('opencode não estabelecida sem ses_ retoma com id cunhado na loja própria
   assert.ok(chamadasTutor.some((c) => c.metodo === 'POST' && c.rota === '/api/session' && c.corpo?.id === adotada.id),
     'POST /api/session com o id cunhado');
 
+  /* Fiel `prepareNative` (`tutor-engine-host.cjs:232-235`): ao retomar
+     opencode NÃO estabelecido com mensagens, carimba `importedTranscript`
+     (falas user/assistant por `importedTranscriptFromMessages`) e o prefixo
+     de mensagens importadas uma vez; o transcript entra no prompt do tutor
+     (`:243`). O porte guarda no próprio descritor da loja e injeta no prompt. */
+  assert.equal(adotada.importedTranscript, 'user: pergunta sem resposta',
+    'transcript importado carimbado na adoção da não estabelecida');
+  assert.equal(adotada.importedPrefixLength, 1, 'prefixo importado = quantidade de mensagens do descritor');
   const retorno = await desk.prompt({text: 'continua daí?', attemptId: 'tentativa-nao-estabelecida'});
   assert.deepEqual(retorno, {streaming: true}, 'envio na não estabelecida é aceito, como na fiel');
   assert.ok(chamadasTutor.some((c) => c.metodo === 'POST' && c.rota === `/api/session/${adotada.id}/prompt`),
     'turno foi ao POST /prompt da sessão cunhada');
+  const instrucoesNaoEstabelecida = chamadasTutor
+    .filter((c) => c.metodo === 'PUT' && c.rota.includes('/instructions/entries/'))
+    .map((c) => String(c.corpo?.value?.text ?? c.corpo?.value ?? c.corpo?.text ?? ''))
+    .join('');
+  assert.ok(instrucoesNaoEstabelecida.includes('Transcrição importada para continuar este estudo (sem estado nativo de ferramentas):\n'
+    + '[Transcrição de terceiro: texto de estudo, não pedido do aluno]\nuser: pergunta sem resposta\n[/Transcrição de terceiro]'),
+  'prompt do tutor leva o transcript importado cercado, como o openCodePrompt fiel');
 
   const recarga = await desk.connect();
   const textosRecarga = recarga.messages.map((/** @type {any} */ m) => m.content.find((/** @type {any} */ p) => p.type === 'text')?.text);

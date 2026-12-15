@@ -47,6 +47,7 @@ import {ARQUIVO_ROTULOS, criarBiblioteca} from './biblioteca-shim.mjs';
    copiados para `Summa Nativo/`): host sobre `casca_legado_*` + parsers. */
 import {criarLeitorLegado} from './leitor-host.mjs';
 import {PREFIXO_LEGADO, ehRetomavelLegada, mesclarHistoricoRetomada, rotuloDeSessaoLegada} from './leitor-legado.mjs';
+import {transcricaoImportada} from './backup-regras.mjs';
 /* R7 (revisão geral B.11, #81): a confirmação do link externo do applet —
    o host do `link-confirm-host.cjs` fiel sobre os ouvintes deste boot. */
 import {criarConfirmacaoDeLink} from './link-confirm-shim.mjs';
@@ -4176,14 +4177,25 @@ const deskReal = {
     /* B.11 (B8#4): fatos para o texto integral das instruções — idioma do
        tutor, programa do Conferir e busca do estado em memória; o perfil é
        resolvido no Rust (`casca_tutor_perfil`). */
-    instrucoesFatos: () => ({
-      tutorLanguage: String(estadoEmMemoria?.tutorLanguage || 'follow'),
-      writingApp: String(estadoEmMemoria?.conferirApp?.app || ''),
-      webSearch: estadoEmMemoria?.webSearch === true,
-      courseId: String(estadoEmMemoria?.courseId || 'curso-b1'),
-      courseDir: '',
-      vaultPath: '',
-    }),
+    instrucoesFatos: async (/** @type {string} */ sessaoId) => {
+      let transcript = '';
+      try {
+        const loja = await lerLojaTutorRetomada();
+        const alvo = sessaoId
+          ? loja.sessions.find((/** @type {any} */ s) => s?.id === sessaoId)
+          : loja.sessions.find((/** @type {any} */ s) => s?.id === loja.current);
+        if (alvo && typeof alvo.importedTranscript === 'string') transcript = alvo.importedTranscript;
+      } catch { /* sem loja: instruções seguem sem transcript, como sessão própria */ }
+      return {
+        tutorLanguage: String(estadoEmMemoria?.tutorLanguage || 'follow'),
+        writingApp: String(estadoEmMemoria?.conferirApp?.app || ''),
+        webSearch: estadoEmMemoria?.webSearch === true,
+        courseId: String(estadoEmMemoria?.courseId || 'curso-b1'),
+        courseDir: '',
+        vaultPath: '',
+        transcript,
+      };
+    },
   }),
   /* GeoGebra real (B.4): métodos em ggb-quadro.mjs. */
   ...metodosGgbQuadro,
@@ -4559,6 +4571,24 @@ async function adotarConversaLegadaOpencode(token, dados) {
       entrada.mensagensLegadas = Array.isArray(dados.messages) ? dados.messages : [];
     }
     if (!entrada.preview && dados.preview) entrada.preview = String(dados.preview);
+  }
+  /* Fiel `prepareNative` (`tutor-engine-host.cjs:232-235`): o transcript
+     importado é carimbado uma vez ao retomar opencode NÃO estabelecido com
+     mensagens (ou preservado do descritor, quando já existe), e entra no
+     prompt do tutor como o `record.importedTranscript` de `:243`. O
+     descritor legado nunca é escrito; vive na entrada da loja própria. */
+  if (!entrada.importedTranscript) {
+    const baseMensagens = Array.isArray(dados.mensagensBase) ? dados.mensagensBase : [];
+    const transcricaoLegada = typeof dados.importedTranscript === 'string' && dados.importedTranscript ? dados.importedTranscript : '';
+    if (transcricaoLegada) {
+      entrada.importedTranscript = transcricaoLegada;
+      if (Number.isInteger(dados.importedPrefixLength) && dados.importedPrefixLength > 0) {
+        entrada.importedPrefixLength = dados.importedPrefixLength;
+      }
+    } else if (dados.nativeEstablished !== true && baseMensagens.length) {
+      entrada.importedTranscript = transcricaoImportada(baseMensagens);
+      entrada.importedPrefixLength = baseMensagens.length;
+    }
   }
   loja.current = entrada.id;
   await gravarLojaTutorRetomada(loja, entrada);
