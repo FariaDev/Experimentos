@@ -110,7 +110,7 @@ fn pai_conferido(parent_dir: &str, comando: &str) -> Result<PathBuf, String> {
             "{comando}: recebido parentDir {parent_dir:?}; esperado caminho absoluto de uma pasta existente."
         ));
     }
-    let canonico = std::fs::canonicalize(bruto).map_err(|e| {
+    let canonico = crate::caminho::canonico(bruto).map_err(|e| {
         format!("{comando}: recebido parentDir {parent_dir:?}; esperado pasta existente: {e}")
     })?;
     if !canonico.is_dir() {
@@ -162,10 +162,10 @@ fn ler_material_conferido(
         ));
     }
     let caminho = caminho_material(dir_casca, sessao_id, &material.name)?;
-    let canonico = std::fs::canonicalize(&caminho).map_err(|e| {
+    let canonico = crate::caminho::canonico(&caminho).map_err(|e| {
         format!("{comando}: material {} não lê: {e}", caminho.display())
     })?;
-    let esperado_pai = std::fs::canonicalize(
+    let esperado_pai = crate::caminho::canonico(
         dir_casca.join("free").join(sessao_id).join("materials"),
     )
     .map_err(|e| format!("{comando}: pasta de materiais não resolve: {e}"))?;

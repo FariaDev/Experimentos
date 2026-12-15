@@ -41,7 +41,7 @@ fn caminho_absoluto_lexical(caminho: &str, cwd: &Path) -> String {
     let mut resolvido = PathBuf::new();
     for componente in absoluto.components() {
         match componente {
-            Component::RootDir => resolvido.push("/"),
+            Component::RootDir => resolvido.push(std::path::MAIN_SEPARATOR_STR),
             Component::Prefix(prefixo) => resolvido.push(prefixo.as_os_str()),
             Component::CurDir => {}
             Component::ParentDir => {
@@ -191,13 +191,18 @@ mod test_isolamento_webview {
         );
     }
 
+    /// O caminho com o separador do sistema (o `path.resolve` do Node faz igual).
+    fn nativo(caminho: &str) -> String {
+        caminho.replace('/', std::path::MAIN_SEPARATOR_STR)
+    }
+
     #[test]
     fn caminho_relativo_vira_absoluto_lexical() {
         let cwd = Path::new("/tmp/raiz");
-        assert_eq!(caminho_absoluto_lexical("casca", cwd), "/tmp/raiz/casca");
-        assert_eq!(caminho_absoluto_lexical("./casca/../outra", cwd), "/tmp/raiz/outra");
-        assert_eq!(caminho_absoluto_lexical("/abs/./x/../y", cwd), "/abs/y");
-        assert_eq!(caminho_absoluto_lexical("/abs/", cwd), "/abs");
+        assert_eq!(caminho_absoluto_lexical("casca", cwd), nativo("/tmp/raiz/casca"));
+        assert_eq!(caminho_absoluto_lexical("./casca/../outra", cwd), nativo("/tmp/raiz/outra"));
+        assert_eq!(caminho_absoluto_lexical("/abs/./x/../y", cwd), nativo("/abs/y"));
+        assert_eq!(caminho_absoluto_lexical("/abs/", cwd), nativo("/abs"));
     }
 
     #[test]
@@ -208,11 +213,11 @@ mod test_isolamento_webview {
         assert_eq!(identificador_da_base_de(Some("   ".to_string()), cwd), None);
         assert_eq!(
             identificador_da_base_de(Some("/tmp/base-a".to_string()), cwd),
-            Some(identificador_armazenamento("/tmp/base-a"))
+            Some(identificador_armazenamento(&nativo("/tmp/base-a")))
         );
         assert_eq!(
             identificador_da_base_de(Some("base-a".to_string()), cwd),
-            Some(identificador_armazenamento("/tmp/raiz/base-a"))
+            Some(identificador_armazenamento(&nativo("/tmp/raiz/base-a")))
         );
     }
 

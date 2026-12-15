@@ -135,7 +135,7 @@ pub fn canonico_de_xopp(caminho: &str) -> Option<String> {
     {
         return None;
     }
-    let canonico = std::fs::canonicalize(caminho).ok()?;
+    let canonico = crate::caminho::canonico(caminho).ok()?;
     if !canonico.is_file() {
         return None;
     }
@@ -1462,7 +1462,7 @@ mod testes_janela {
         std::fs::write(&arq, b"conteudo-sintetico").unwrap();
         /* Presente: o canônico é o `canonicalize` do SO, como o
            `realpath` fiel; espaços ao redor são aparados. */
-        let esperado = std::fs::canonicalize(&arq).unwrap().to_string_lossy().into_owned();
+        let esperado = crate::caminho::canonico(&arq).unwrap().to_string_lossy().into_owned();
         assert_eq!(canonico_de_xopp(&format!("  {}  ", arq.to_string_lossy())), Some(esperado.clone()));
         /* Ausente, extensão errada e diretório `.xopp` (o ramo
            `!is_file` do irmão `mtime_de_arquivo` também): `None`. */
