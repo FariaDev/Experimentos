@@ -17,7 +17,7 @@ const DIR_TAURI = resolve(DIR_TESTES, '..');
 const SAIDA = process.env.SUMMA_TESTE_SAIDA ?? join(DIR_TESTES, 'saida');
 const iso = criarBaseIsolada('testes-janela');
 const BIN = process.env.SUMMA_TESTE_BIN ??
-  join(homedir(), 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa Nativo Tauri.app/Contents/MacOS/summa-nativo-tauri');
+  join(homedir(), 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa.app/Contents/MacOS/summa-nativo-tauri');
 const PDF = process.env.SUMMA_TESTE_PDF ?? '/tmp/summa-nativo-1000.pdf';
 const JANELA_SWIFT = join(DIR_TAURI, 'scripts', 'janela.swift');
 const ATIVAR_SWIFT = join(DIR_TAURI, 'scripts', 'ativar-app.swift');

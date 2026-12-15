@@ -21,7 +21,7 @@ import {lancarAppIsolado,
 
 const RAIZ_PORT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BIN = process.env.SUMMA_TESTE_BIN
-  ?? path.join(homedir(), 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa Nativo Tauri.app/Contents/MacOS/summa-nativo-tauri');
+  ?? path.join(homedir(), 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa.app/Contents/MacOS/summa-nativo-tauri');
 const CHAVE = 'summa-isolamento-prova-8f3c';
 const VALOR_A = 'valor-da-base-A-7f3c9a';
 const iso = criarBaseIsolada('prova-isolamento-webview');

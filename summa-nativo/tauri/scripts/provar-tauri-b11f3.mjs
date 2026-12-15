@@ -27,7 +27,7 @@ const SAIDA = path.join(BASE, `casca-b11f3-${tema}`);
 const APP_NOVO = path.join(BASE, 'SummaTauriB11F3.app');
 const BUNDLE = path.join(
   process.env.HOME || '', 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos',
-  'Summa Nativo Tauri.app',
+  'Summa.app',
 );
 const BIN = path.join(APP_NOVO, 'Contents/MacOS/summa-nativo-tauri');
 const VIRGEM = process.env.B11F3_VIRGEM || process.env.B7_SEED_DIR || path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b7-prova/virgem');

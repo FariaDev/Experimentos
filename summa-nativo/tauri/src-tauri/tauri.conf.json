@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Summa Nativo Tauri",
+  "productName": "Summa",
   "version": "0.1.0",
   "identifier": "dev.fariaexperiments.summa-nativo-tauri",
   "build": {
