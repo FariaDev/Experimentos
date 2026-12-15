@@ -5198,3 +5198,8 @@ Sobre entregue (aguardando OK) / OpenCode real (rodando) → A notificacoes (rod
 - **`opencode-real`**: OK de merge da evidência + DECISÃO das divergências (após CI verde).
 - **`janela-multimonitor-virtual`** (agente D, rodando agora): worktree com `geometria.rs`/`lib.rs` e testes multimonitor em andamento; item 1 segue `[~]` até Lucas.
 - Fila seguinte: Aba Livros (#7) → Tutor real tela inteira → Plano inteiro → Caderno/anotações → Host telefone phone* (D23) → Xournal++ ponta a ponta / Acessibilidade bundle CI. Agentes ativos ao fim: `janela-multimonitor-virtual` (1 Ember; `opencode-real` concluiu).
+
+### Adendo — 15/12/2026 19:01 BRT
+- **`opencode-real`**: CI `49654306599` **verde 3 SOs** em `b3ed820` (scripts de prova/capturas sanitizadas/RESULTADO; sem mudança de produto). Comitê de divergências (`[~]`/DECISÃO) no RESULTADO; pronto para MARCO/OK.
+- **`janela-multimonitor-virtual`** (fatia D, agente concluiu): commits locais `18a256f` (código: escala do monitor alvo no boot, sem monitor alvo não fixa (0,0), bounds zerados/NaN falsy como JS, espelho `janela-limites.json` com tamanho finito, `bounds_para_salvar` pura) + `c5db53f` (RESULTADO), worktree limpa, sem push. Vermelho E0425 → verde: `geometria` 35 passed (9 testes novos multimonitor), `janela` 24, JS 35/35+22/22, check 337, fidelidade 673. Item 1 segue `[~]` até teste físico do Lucas (lacunas: evento `display-removed` sem equivalente Tauri, DPI mini/lateral, moldura lógica multi-escala). Próximo passo desta fatia: sync com fase-1, push, CI + Mac e MARCO (após a resposta do Duet aos OKs/pendências).
+- **Nenhum CI/build/suíte próprio rodando ao fim desta passagem**; agentes ativos: nenhum (D e opencode-real concluíram).
