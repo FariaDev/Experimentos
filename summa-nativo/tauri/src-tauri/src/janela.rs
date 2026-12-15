@@ -51,6 +51,33 @@ pub fn lado_prova_de(valor: Option<String>) -> String {
     }
 }
 
+/// O relógio congelado da prova de captura (harness-relogio): o valor
+/// de `SUMMA_NATIVO_RELOGIO_PROVA` (ms desde a época, decimal), ou
+/// `None` fora de prova. Com ele, o `agora` do estudo no shim devolve
+/// sempre esse instante — os dois lados do par de Estatísticas
+/// calculam o mesmo resumo em vez de acumularem tempo vivo. Sem a
+/// env (ou com valor inválido), `None`: o relógio real manda, como em
+/// produção. Pura para o teste de costura inerte.
+#[tauri::command]
+pub fn casca_relogio_prova() -> Option<i64> {
+    relogio_prova_de(std::env::var("SUMMA_NATIVO_RELOGIO_PROVA").ok())
+}
+
+/// Um valor já lido da env de relógio: só decimal de dígitos com
+/// magnitude de instante plausível (2001–2286 em ms) passa; ausente,
+/// vazio ou qualquer outra coisa vale `None`.
+pub fn relogio_prova_de(valor: Option<String>) -> Option<i64> {
+    let texto = valor.unwrap_or_default();
+    let texto = texto.trim();
+    if texto.is_empty() || !texto.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    match texto.parse::<i64>() {
+        Ok(ms) if (1_000_000_000_000..=9_999_999_999_999).contains(&ms) => Some(ms),
+        _ => None,
+    }
+}
+
 /// A sonda de persistência do fix-isolamento: o valor de
 /// `SUMMA_NATIVO_STORAGE_PROVA` (`ler <chave>`, `soltarler <chave>`
 /// ou `gravar <chave> <valor>`), ou vazio fora de prova. O shim da
@@ -1319,6 +1346,21 @@ mod testes_janela {
         assert!(!interpretar_clique_confirmacao(Some("Cancelar"), "Remover"));
         assert!(!interpretar_clique_confirmacao(None, "Remover"));
         assert!(!interpretar_clique_confirmacao(Some("Remover "), "Remover"));
+    }
+
+    #[test]
+    fn relogio_prova_so_aceita_instante_decimal_plausivel() {
+        /* Costura inerte do harness-relogio: sem env ou com lixo o
+           relógio real manda (`None`); só ms decimal plausível
+           congela o `agora` do estudo no shim. */
+        assert_eq!(relogio_prova_de(Some("1734188400000".to_string())), Some(1734188400000));
+        assert_eq!(relogio_prova_de(Some(" 1797311706522 ".to_string())), Some(1797311706522));
+        assert_eq!(relogio_prova_de(None), None);
+        assert_eq!(relogio_prova_de(Some(String::new())), None);
+        assert_eq!(relogio_prova_de(Some("abc".to_string())), None);
+        assert_eq!(relogio_prova_de(Some("-1797311706522".to_string())), None);
+        assert_eq!(relogio_prova_de(Some("1797311706522.5".to_string())), None);
+        assert_eq!(relogio_prova_de(Some("123".to_string())), None);
     }
 
     #[test]

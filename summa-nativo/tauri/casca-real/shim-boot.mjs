@@ -174,6 +174,15 @@ function garantirPdfLeitor(caminho) {
 /** @type {{dir: string, estadoJson: string | null, platform?: string, pdf: string | null, medir: boolean, tutorFake?: boolean, tutorReal?: boolean, tutorBinario?: string, tutorVersaoAntiga?: string | null, ggbPack?: boolean, ggbComando?: string | null, capturarDisponivel?: boolean, livre?: boolean} | null} */
 let configCasca = null;
 
+/* Relógio congelado da prova de captura (harness-relogio): só com
+   `SUMMA_NATIVO_RELOGIO_PROVA` no ambiente (o Rust responde em
+   `casca_relogio_prova`, validado lá) o `agora` do estudo devolve
+   sempre esse instante; sem a env, `null` e o relógio real manda —
+   em produção a costura é inerte. Só o estudo lê: as sondas seguem
+   no relógio real (os waits delas dependem dele). */
+/** @type {number | null} */
+let relogioProvaMs = null;
+
 /** Plataforma real do SO no formato Node/Electron (`darwin`, `win32`, `linux`). */
 function plataformaAtual() {
   return resolverPlataforma(configCasca?.platform, globalThis.navigator?.platform || '');
@@ -2168,7 +2177,7 @@ function obterEstudoB7() {
   const {nucleos, ajudantes} = nucleosB7();
   estudoB7 = criarMetodosEstudo({
     invoke, nucleos, ajudantes,
-    agora: () => Date.now(),
+    agora: () => relogioProvaMs ?? Date.now(),
     /* DECISÃO B.11 nº 28: o texto da recusa sai no idioma da UI
        (`exam.round.noHints` dos locales fiéis). */
     textoSemDicas: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en'
@@ -6249,6 +6258,27 @@ void (async () => {
     if (verbo === 'soltarler' && rotulo !== 'mesa-sidechat') {
       await soltarLateralPorte().catch(() => {});
     }
+  } catch { /* sem a costura: nada */ }
+})();
+
+void (async () => {
+  try {
+    /* Relógio congelado da prova (harness-relogio): lê a env validada
+       pelo Rust uma vez no boot; resolveu (com ou sem instante) é
+       resposta final — repetir só enquanto os internals lançarem,
+       como a sonda abaixo. */
+    let respondeu = false;
+    for (let tentativa = 0; tentativa < 40 && !respondeu; tentativa++) {
+      try {
+        const lido = await invoke('casca_relogio_prova');
+        respondeu = true;
+        if (typeof lido === 'number' && Number.isSafeInteger(lido) && lido > 0) {
+          relogioProvaMs = lido;
+        }
+      } catch { /* internals ainda subindo */ }
+      if (!respondeu) await new Promise((resolver) => setTimeout(resolver, 500));
+    }
+    registrarReal('relogioProva', `congelado=${relogioProvaMs === null ? 'inativo' : relogioProvaMs}`);
   } catch { /* sem a costura: nada */ }
 })();
 
