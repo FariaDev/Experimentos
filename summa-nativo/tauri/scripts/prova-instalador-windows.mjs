@@ -199,6 +199,14 @@ async function provarUmInstalador(rotulo, caminhoInstalador, win) {
     if (rotulo === 'nsis') instalarNsis(caminhoInstalador); else instalarMsi(caminhoInstalador);
     exeInstalado = await esperarAte(() => acharExeInstalado(), 60000, `exe instalado (${rotulo}) não apareceu`);
     const atalho = acharAtalho();
+    if (atalho) {
+      // O alvo do atalho é a verdade do instalador em teste (sobra de um
+      // instalador anterior na mesma pasta não vale como prova do outro).
+      try {
+        const alvo = await win('alvo', atalho);
+        if (alvo && existsSync(alvo)) exeInstalado = alvo;
+      } catch { /* cai para o exe descoberto por varredura */ }
+    }
     const aumidAntes = atalho ? await win('aumid', atalho) : '';
     registrar(`PROVA|instalador=${rotulo}|arquivo=${caminhoInstalador}|exe=${exeInstalado}|atalho=${atalho || '(nenhum)'}|aumidInstalador=${aumidAntes || '(vazio)'}|aumidFiel=${AUMID_FIEL}`);
     let diag = '(sem atalho)';

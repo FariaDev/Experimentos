@@ -171,6 +171,10 @@ function Comando-Toast([string]$aumid, [string]$titulo, [string]$corpo) {
   $notificador.Show($toast)
   return "aceito"
 }
+function Comando-Alvo([string]$caminho) {
+  $shell = New-Object -ComObject WScript.Shell
+  return $shell.CreateShortcut($caminho).TargetPath
+}
 function Comando-Autoteste {
   $lnk = Join-Path $env:TEMP 'prova-autoteste-summa.lnk'
   try {
@@ -194,6 +198,7 @@ while ($null -ne ($linha = [Console]::In.ReadLine())) {
       'aumid' { [LojaAtalho]::Ler($c[1]) }
       'diag' { [LojaAtalho]::Diagnostico($c[1]) }
       'autoteste' { Comando-Autoteste }
+      'alvo' { Comando-Alvo $c[1] }
       'toast' { Comando-Toast $c[1] $c[2] $c[3] }
       'sessao' {
         $sessaoId = (Get-Process -Id $PID).SessionId

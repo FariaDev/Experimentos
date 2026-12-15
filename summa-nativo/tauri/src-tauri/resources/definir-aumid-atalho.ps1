@@ -90,11 +90,21 @@ public static class GravadorAumid {
 }
 '@
 
+# Varredura recursiva: o MSI põe o atalho em Programs\Summa\Summa.lnk
+# (subpasta do produto) e o NSIS em Programs\Summa.lnk — caminho fixo
+# perderia um dos dois (medido na run 49624657291).
+$pastas = @()
+if ($env:APPDATA) { $pastas += Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs' }
+if ($env:ProgramData) { $pastas += Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs' }
+if ($env:USERPROFILE) { $pastas += Join-Path $env:USERPROFILE 'Desktop' }
+if ($env:PUBLIC) { $pastas += Join-Path $env:PUBLIC 'Desktop' }
 $atalhos = @()
-if ($env:APPDATA) { $atalhos += Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Summa.lnk' }
-if ($env:ProgramData) { $atalhos += Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Summa.lnk' }
-if ($env:USERPROFILE) { $atalhos += Join-Path $env:USERPROFILE 'Desktop\Summa.lnk' }
-if ($env:PUBLIC) { $atalhos += Join-Path $env:PUBLIC 'Desktop\Summa.lnk' }
+foreach ($pasta in $pastas) {
+  if (-not (Test-Path -LiteralPath $pasta)) { continue }
+  $atalhos += Get-ChildItem -LiteralPath $pasta -Filter 'Summa.lnk' -Recurse -ErrorAction SilentlyContinue |
+    ForEach-Object { $_.FullName }
+}
+$atalhos = $atalhos | Select-Object -Unique
 
 foreach ($atalho in $atalhos) {
   if (-not (Test-Path -LiteralPath $atalho)) { continue }
