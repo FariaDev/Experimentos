@@ -226,6 +226,8 @@ function criarLeitorLegado(deps) {
         invalid: false, uncertain: ehObjetoLegado(registro.delivery) && registro.delivery.status === 'uncertain',
         nativeSessionId: typeof registro.nativeSessionId === 'string' ? registro.nativeSessionId : '',
         nativeEstablished: registro.nativeEstablished === true,
+        importedTranscript: typeof registro.importedTranscript === 'string' ? registro.importedTranscript : '',
+        importedPrefixLength: Number.isInteger(registro.importedPrefixLength) ? registro.importedPrefixLength : 0,
         model: textoLegado(registro.model), started: Number(registro.started) || 0,
         preview: textoLegado(registro.preview), mensagensBase,
       };
