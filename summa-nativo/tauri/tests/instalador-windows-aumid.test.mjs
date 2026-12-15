@@ -52,6 +52,18 @@ test('hook NSIS e fragmento WiX chamam o script do recurso após criar os atalho
     'atalho-aumid.wxs tem de agendar a CustomAction que roda definir-aumid-atalho.ps1');
 });
 
+test('runtime Windows garante o atalho do Iniciar com o AUMID fiel na abertura (opção A)', () => {
+  const fonte = ler('src-tauri/src/notificacao.rs');
+  assert.ok(fonte.includes(`pub const AUMID_FIEL: &str = "${AUMID_FIEL}"`),
+    'notificacao.rs tem de definir AUMID_FIEL com o WINDOWS_APP_ID da fiel');
+  assert.ok(fonte.includes('pub fn garantir_atalho_iniciar()'),
+    'notificacao.rs tem de ter garantir_atalho_iniciar (equivalente ao ensureStartMenuShortcut fiel)');
+  assert.ok(fonte.includes('garantir_atalho_iniciar();'),
+    'instalar_foco tem de chamar garantir_atalho_iniciar na abertura');
+  assert.ok(fonte.includes('caminho_atalho_iniciar') && fonte.includes('Summa.lnk'),
+    'notificacao.rs tem de montar o caminho %APPDATA%\\...\\Programs\\Summa.lnk da fiel');
+});
+
 test('prova do CI compara com o mesmo AUMID fiel e o workflow roda o passo no Windows', async () => {
   const {AUMID_FIEL: aumidDaProva} = await import('../scripts/prova-instalador-windows.mjs');
   assert.equal(aumidDaProva, AUMID_FIEL,

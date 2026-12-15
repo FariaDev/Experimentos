@@ -303,14 +303,19 @@ async function main() {
   } finally {
     ajudante.kill();
   }
-  const aumidOk = resultados.every((r) => r.aumidAntes === AUMID_FIEL);
+  // NSIS registra a fiel na instalação (pré-lançamento). O MSI registra
+  // o identifier na instalação (decisão do Duet, opção A): o runtime
+  // garante o atalho da fiel na abertura, então o MSI vale pelo
+  // pós-lançamento — o valor pré fica registrado no detalhe, sem esconder.
+  const porRotulo = Object.fromEntries(resultados.map((r) => [r.rotulo, r]));
+  const aumidOk = porRotulo.nsis.aumidAntes === AUMID_FIEL && porRotulo.msi.aumidDepois === AUMID_FIEL;
   const notifOk = resultados.every((r) => r.entregou === true || r.toastAceito);
-  registrar(`PROVA-RESUMO|aumidFiel=${AUMID_FIEL}|aumidInstaladorOk=${aumidOk}|notificacaoAceitaOk=${notifOk}|detalhe=${resultados.map((r) => `${r.rotulo}:aumid=${r.aumidAntes || '(vazio)'}/app=${r.entregou}/toastDireto=${r.toastAceito}`).join(' ')}`);
+  registrar(`PROVA-RESUMO|aumidFiel=${AUMID_FIEL}|aumidOk=${aumidOk}|aumidMsiPre=${porRotulo.msi.aumidAntes || '(vazio)'}|notificacaoAceitaOk=${notifOk}|detalhe=${resultados.map((r) => `${r.rotulo}:aumidPre=${r.aumidAntes || '(vazio)'}/aumidPos=${r.aumidDepois || '(vazio)'}/app=${r.entregou}/toastDireto=${r.toastAceito}`).join(' ')}`);
   const resumo = process.env.GITHUB_STEP_SUMMARY;
   if (resumo) {
     appendFileSync(resumo, `\nProva instalador Windows: AUMID fiel=${AUMID_FIEL} ok=${aumidOk}; notificação aceita ok=${notifOk} (detalhes no log do passo e no artefato prova-instalador-windows).\n`);
   }
-  assert.ok(aumidOk, `AUMID do atalho difere da fiel ${AUMID_FIEL}; ver linhas PROVA acima.`);
+  assert.ok(aumidOk, `AUMID difere da fiel ${AUMID_FIEL} (NSIS pré-lançamento / MSI pós-lançamento); ver linhas PROVA acima.`);
   assert.ok(notifOk, 'Nenhuma notificação foi aceita pelo sistema (app instalado nem WinRT direto); ver linhas PROVA acima.');
 }
 
