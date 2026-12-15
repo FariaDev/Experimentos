@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-e4/DxfgvYsn7zMP3JhcMYxrY134theeYaCmVLn6tvnA=' 'wasm-unsafe-eval' 'sha256-e4/DxfgvYsn7zMP3JhcMYxrY134theeYaCmVLn6tvnA=' 'sha256-e4/DxfgvYsn7zMP3JhcMYxrY134theeYaCmVLn6tvnA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-b5ySCGumDd5UlP4nM0swbnFzml7LbaPdKtI/FWX34NE=' 'wasm-unsafe-eval' 'sha256-b5ySCGumDd5UlP4nM0swbnFzml7LbaPdKtI/FWX34NE=' 'sha256-b5ySCGumDd5UlP4nM0swbnFzml7LbaPdKtI/FWX34NE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -9822,7 +9822,11 @@ function criarMetodosEstudo(deps) {
   /* Teto de prompts da fiel (`statistics.cjs:51`): a leitura guarda os
      primeiros 20000 do array e a gravação mantém os últimos 20000. */
   const MAX_PROMPTS_STATS = 20000;
-  const MAX_SEEN_STABLE_STATS = 2000;
+  /* Tetos de dedupe da fiel (`statistics.cjs:49-50,55`): `seen` 4000,
+     `seenStable` 8000 e rótulos de uso `engines`/`models` 8 por balde. */
+  const MAX_SEEN_STATS = 4000;
+  const MAX_SEEN_STABLE_STATS = 8000;
+  const MAX_LABELS_STATS = 8;
   let filaStats = Promise.resolve();
 
   /** @template T @param {() => Promise<T>} operacao @returns {Promise<T>} */
@@ -9853,8 +9857,8 @@ function criarMetodosEstudo(deps) {
     return {
       input: contagemUso(raw.input), output: contagemUso(raw.output), cache: contagemUso(raw.cache),
       engine: textoStats(raw.engine), model: textoStats(raw.model),
-      engines: Array.isArray(raw.engines) ? raw.engines.map((v) => textoStats(v)).filter(Boolean).slice(0, 20) : [],
-      models: Array.isArray(raw.models) ? raw.models.map((v) => textoStats(v)).filter(Boolean).slice(0, 20) : [],
+      engines: Array.isArray(raw.engines) ? raw.engines.map((v) => textoStats(v)).filter(Boolean).slice(0, MAX_LABELS_STATS) : [],
+      models: Array.isArray(raw.models) ? raw.models.map((v) => textoStats(v)).filter(Boolean).slice(0, MAX_LABELS_STATS) : [],
     };
   }
   /* Tentativa do Conferir (`stats-attempts.cjs` fiel): só `attempt: 1`
@@ -9958,7 +9962,7 @@ function criarMetodosEstudo(deps) {
           } : null,
         };
       }
-      if (Array.isArray(bruto.meta.seen)) store.meta.seen = bruto.meta.seen.map((v) => textoStats(v, 200)).filter(Boolean).slice(-2000);
+      if (Array.isArray(bruto.meta.seen)) store.meta.seen = bruto.meta.seen.map((v) => textoStats(v, 200)).filter(Boolean).slice(-MAX_SEEN_STATS);
       if (Array.isArray(bruto.meta.seenStable)) {
         store.meta.seenStable = bruto.meta.seenStable.filter((v) => typeof v === 'string' && /^[a-f0-9]{16}$/.test(v)).slice(-MAX_SEEN_STABLE_STATS);
       }
@@ -9972,6 +9976,19 @@ function criarMetodosEstudo(deps) {
   }
 
   async function gravarStoreStats(store) {
+    /* Poda de escrita da fiel (`writeStore`, `statistics.cjs:241-255`),
+       uma vez só: JSON acima de 4 MiB poda `prompts` para os últimos
+       10000 (`MAX_PROMPTS/2`); se o JSON compacto ainda passar do teto,
+       `seenStable`/`seen` caem para as metades (4000/2000). Agregados e
+       `meta` ficam, como lá. */
+    const texto = `${JSON.stringify(store, null, 1)}\n`;
+    if (new TextEncoder().encode(texto).length > MAX_STORE_BYTES) {
+      store.prompts = store.prompts.slice(-Math.floor(MAX_PROMPTS_STATS / 2));
+      if (new TextEncoder().encode(JSON.stringify(store)).length > MAX_STORE_BYTES) {
+        store.meta.seenStable = store.meta.seenStable.slice(-Math.floor(MAX_SEEN_STABLE_STATS / 2));
+        store.meta.seen = store.meta.seen.slice(-Math.floor(MAX_SEEN_STATS / 2));
+      }
+    }
     await gravarStore('study-stats.json', store);
   }
 
@@ -10295,8 +10312,16 @@ function criarMetodosEstudo(deps) {
 
   async function studyStatsReset() {
     await enfileirarStats(async () => {
+      /* Reset da fiel (`statistics.cjs:764-777`): apaga as estatísticas,
+         mas preserva `createdAt`, `activeAt` e o dedupe cortado nos
+         tetos — evento repetido da fila não ressuscita o apagado. */
+      const anterior = await lerStoreStats();
       const store = storeStatsVazio();
+      store.meta.createdAt = anterior.meta.createdAt || Math.floor(agora() / 1000);
       store.meta.resetAt = Math.floor(agora() / 1000);
+      store.meta.activeAt = Math.max(anterior.meta.activeAt, store.meta.resetAt);
+      store.meta.seen = anterior.meta.seen.slice(-MAX_SEEN_STATS);
+      store.meta.seenStable = anterior.meta.seenStable.slice(-MAX_SEEN_STABLE_STATS);
       await gravarStoreStats(store);
     });
     return studyStatsSummary({});

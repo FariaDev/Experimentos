@@ -56,8 +56,8 @@ const CAMINHO_RELATORIO = path.join(SAIDA, `estatisticas-${tema}-estrutural.txt`
 function binarioPorte() {
   const candidatos = [
     process.env.SUMMA_PORTE_BIN,
-    path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-relogio-prova/Summa Nativo Tauri.app/Contents/MacOS/summa-nativo-tauri'),
-    path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa Nativo Tauri.app/Contents/MacOS/summa-nativo-tauri'),
+    path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-relogio-prova/Summa.app/Contents/MacOS/summa-nativo-tauri'),
+    path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa.app/Contents/MacOS/summa-nativo-tauri'),
   ].filter(Boolean);
   const achado = candidatos.find((c) => existsSync(c));
   if (!achado) {

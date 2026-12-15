@@ -31,9 +31,9 @@ function acharBinario() {
   const nome = `summa-nativo-tauri${EXE}`;
   const candidatos = [
     path.join(RAIZ_TAURI, 'src-tauri/target/release', nome),
-    path.join(RAIZ_TAURI, 'src-tauri/target/release/bundle/macos/Summa Nativo Tauri.app/Contents/MacOS', nome),
+    path.join(RAIZ_TAURI, 'src-tauri/target/release/bundle/macos/Summa.app/Contents/MacOS', nome),
     path.join(RAIZ_TAURI, 'src-tauri/target/debug', nome),
-    path.join(RAIZ_TAURI, 'src-tauri/target/debug/bundle/macos/Summa Nativo Tauri.app/Contents/MacOS', nome),
+    path.join(RAIZ_TAURI, 'src-tauri/target/debug/bundle/macos/Summa.app/Contents/MacOS', nome),
   ];
   const extra = process.env.CARGO_TARGET_DIR;
   if (extra) {
