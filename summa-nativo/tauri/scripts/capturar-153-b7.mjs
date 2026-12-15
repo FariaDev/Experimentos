@@ -14,7 +14,7 @@ import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
-import {extrairFonteDespejo} from './estrutural.mjs';
+import {expandirDespejo, extrairFonteDespejo} from './estrutural.mjs';
 
 const execFileP = promisify(execFile);
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
@@ -276,7 +276,7 @@ async function despejarEstruturaSePedido(cdp, variavel, trechoEsperado) {
   if (!String(despejo?.locale || '').startsWith('pt')) {
     throw new Error(`locale da fiel ≠ pt-BR (recebido: ${JSON.stringify(despejo?.locale)}; esperado: pt*; despejo recusado)`);
   }
-  const textos = (despejo?.linhas || []).map((/** @type {{texto?: string}} */ l) => l.texto || '').join('\n');
+  const textos = expandirDespejo(despejo).linhas.map((l) => String(l.texto || '')).join('\n');
   if (!textos.includes(trechoEsperado)) {
     throw new Error(`estado do par não atingido na fiel (esperado: texto ${JSON.stringify(trechoEsperado)} no despejo; recebido: sem o trecho)`);
   }

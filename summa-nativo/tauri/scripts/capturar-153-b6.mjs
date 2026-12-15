@@ -11,7 +11,7 @@ import {createRequire} from 'node:module';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
-import {extrairFonteDespejo} from './estrutural.mjs';
+import {expandirDespejo, extrairFonteDespejo} from './estrutural.mjs';
 
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
 const idioma = process.argv[3] === 'en' ? 'en' : 'pt';
@@ -189,7 +189,10 @@ async function derrubar() {
 
 try {
   const wsDevtools = await new Promise((resolve, reject) => {
-    const limite = Date.now() + 45000;
+    /* 180 s (comparador-erro-raio, 14/12): com a máquina disputada o boot
+       da fiel do volume externo passou de 100 s até anunciar a porta
+       (medido em sonda manual isolada); 45 s recusava par válido. */
+    const limite = Date.now() + 180000;
     const sondar = setInterval(() => {
       const achado = /DevTools listening on (ws:\/\/\S+)/.exec(saidaDevtools);
       if (achado) { clearInterval(sondar); resolve(achado[1]); return; }
@@ -205,7 +208,8 @@ try {
   }
 
   const alvoPrincipal = await (async () => {
-    const limite = Date.now() + 45000;
+    /* 180 s: mesma contenção de disco do poll da porta (comparador-erro-raio). */
+    const limite = Date.now() + 180000;
     for (;;) {
       const lista = await listarAlvos().catch(() => []);
       const achado = lista.find((t) => t.type === 'page' && /Summa/.test(t.title || ''));
@@ -217,11 +221,11 @@ try {
   console.log(`alvo principal: ${alvoPrincipal.title}`);
   const cdp = new ClienteCdp(alvoPrincipal.webSocketDebuggerUrl);
   await cdp.conectar();
-  await cdp.esperar('matéria sintética da semente', `document.body && document.body.textContent.includes('Estudo (B.1)')`, 45000).catch(() => null);
+  await cdp.esperar('matéria sintética da semente', `document.body && document.body.textContent.includes('Estudo (B.1)')`, 180000).catch(() => null);
   exigirMateriaSintetica(String(await cdp.avaliar(`document.body ? document.body.textContent : ''`).catch(() => '') ?? ''), 'Estudo (B.1)');
 
   await cdp.esperar('casca pronta com o diálogo de configurações',
-    `(() => !!document.querySelector('#settings-dialog'))()`, 45000);
+    `(() => !!document.querySelector('#settings-dialog'))()`, 180000);
   console.log(`título: ${await cdp.avaliar(`document.title`)}`);
   console.log(`texto da casca: ${(await cdp.avaliar(`document.body.innerText.slice(0, 160)`).catch(() => '')).replace(/\n/g, ' | ')}`);
 
@@ -281,7 +285,7 @@ try {
     if (idioma === 'pt' && !String(despejo?.locale || '').startsWith('pt')) {
       throw new Error(`locale da fiel ≠ pt-BR (recebido: ${JSON.stringify(despejo?.locale)}; esperado: pt*; despejo recusado)`);
     }
-    const textos = (despejo?.linhas || []).map((/** @type {{texto?: string}} */ l) => l.texto || '').join('\n');
+    const textos = expandirDespejo(despejo).linhas.map((l) => String(l.texto || '')).join('\n');
     if (idioma === 'pt' && !textos.includes('Configurações')) {
       throw new Error(`UI da fiel não está em pt-BR (locale do motor: ${JSON.stringify(despejo?.locale)}; esperado: texto "Configurações" no despejo)`);
     }

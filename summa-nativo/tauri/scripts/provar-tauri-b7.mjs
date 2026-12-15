@@ -15,6 +15,7 @@ import {mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
+import {expandirDespejo} from './estrutural.mjs';
 
 const cenario = process.argv[2] || 'virgem';
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
@@ -391,7 +392,7 @@ if (cenario === 'virgem') {
       try {
         const itens = JSON.parse(readFileSync(kept, 'utf8'));
         const despejo = JSON.parse(Buffer.from(String(itens?.[0]?.b64 || ''), 'base64').toString('utf8'));
-        const textos = (despejo.linhas || []).map((/** @type {{texto?: string}} */ l) => l.texto || '').join('\n');
+        const textos = expandirDespejo(despejo).linhas.map((l) => String(l.texto || '')).join('\n');
         dialogoNoDespejo = textos.includes('Anotações do material') && textos.includes('Nova anotação')
           && textos.includes('Leitura ativa') && textos.includes('p. 1 / 12');
       } catch { /* sem despejo legível: conta como tentativa perdida */ }

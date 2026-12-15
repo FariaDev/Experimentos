@@ -1387,10 +1387,61 @@ function aplicarEstiloSpinnerPagina() {
   if (document.getElementById('shim-spinner-pagina')) return;
   const estilo = document.createElement('style');
   estilo.id = 'shim-spinner-pagina';
-  estilo.textContent = '#study-note-page::-webkit-inner-spin-button,#study-note-page::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}';
+  /* Backup (15/12): os campos numéricos 24/30/10 do diálogo de backup
+     seguem o mesmo padrão — na fiel (Chromium) nenhuma seta aparece
+     (foto da galeria, 14/12) e o WebKit pinta o stepper dentro do
+     campo. Mesma declaração da fiel, só nos pseudo-elementos. */
+  estilo.textContent = '#study-note-page::-webkit-inner-spin-button,#study-note-page::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}'
+    + '.mesa-bkp input[type="number"]::-webkit-inner-spin-button,.mesa-bkp input[type="number"]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}';
   document.head.appendChild(estilo);
   registrarReal('spinnerPagina', 'spinner do campo p. suprimido no WebKit (override aplicado)');
 }
+
+/** Checkbox das linhas do Plano (revisão de campo, 14/12; medido
+ *  15/12): a caixa de 14px sai quadrada na fiel (raio pintado ≈2px,
+ *  recuo de 1px na 1ª linha do arco) e squircle no WebKit (raio
+ *  pintado ≈6px com `appearance:auto`). O override repõe a pintura
+ *  da fiel sem inventar medida: caixa e margem ficam as do autor
+ *  (`.study-plan-row>input[type=checkbox]`), o interior desmarcado é
+ *  `--raised` (branco/#3B3B3B medidos), a borda é o cinza medido na
+ *  fiel (#767676 claro / #858585 escuro, `light-dark`), a marcada é
+ *  `--accent-fill` (rgb(48,48,48) / #E6E6E6 medidos) com a marca
+ *  redesenhada em branco/preto conforme o tema. O `appearance`
+ *  computado diverge da fiel (`none` × `auto`) — é o custo de
+ *  desligar a pintura nativa do WebKit; o raio computado segue o da
+ *  fiel pintada (2px), não um token novo. */
+function aplicarEstiloCheckboxPlano() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-checkbox-plano')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-checkbox-plano';
+  estilo.textContent = '.study-plan-row>input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;border:1px solid light-dark(rgb(118,118,118),rgb(133,133,133));border-radius:2px;background:var(--raised)}'
+    + '.study-plan-row>input[type=checkbox]:checked{background:var(--accent-fill);border-color:var(--accent-fill)}'
+    + '.study-plan-row>input[type=checkbox]:checked::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border-right:2px solid light-dark(rgb(255,255,255),rgb(38,38,38));border-bottom:2px solid light-dark(rgb(255,255,255),rgb(38,38,38));transform:rotate(45deg)}'
+    + '.study-plan-row>input[type=checkbox]:focus-visible{outline:2px solid var(--accent-fill);outline-offset:1px}';
+  document.head.appendChild(estilo);
+  registrarReal('checkboxPlano', 'override da checkbox do Plano aplicado (caixa 14px, raio 2px)');
+}
+
+/** Alça de redimensionar do textarea (revisão de campo, 14/12;
+ *  medido 15/12): nos dois motores a alça são dois traços diagonais
+ *  cinza `rgb(141,141,141)` (= `--border-strong` claro) encostados
+ *  no canto; no WebKit os traços começam ~5px mais longe do canto e
+ *  são mais compridos (perfil de pixels da foto da anotação). O
+ *  override redesenha os traços da fiel no canto do
+ *  `::-webkit-resizer`, com a cor do token nos dois temas.
+ *  `resize:none` não renderiza o pseudo — sem efeito onde a fiel
+ *  também não pinta alça. */
+function aplicarEstiloAlcaTextarea() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-alca-textarea')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-alca-textarea';
+  estilo.textContent = 'textarea::-webkit-resizer{background-color:transparent;background-image:repeating-linear-gradient(135deg,var(--border-strong) 0 1px,transparent 1px 5px);background-repeat:no-repeat;background-size:9px 9px;background-position:right bottom}';
+  document.head.appendChild(estilo);
+  registrarReal('alcaTextarea', 'override da alça de redimensionar aplicado (traços no canto)');
+}
+
 
 /** Linhas da seção Matérias (varredura de paridade, 14/12): a fiel
  *  não fixa altura de linha no título da seção (18px) nem nos
@@ -3570,6 +3621,8 @@ const deskReal = {
       aplicarEstiloPlaceholderArxiv();
       aplicarEstiloPlaceholderPadrao();
       aplicarEstiloSpinnerPagina();
+      aplicarEstiloCheckboxPlano();
+      aplicarEstiloAlcaTextarea();
       aplicarEstiloMateriasLineHeight();
       aplicarEstiloProximosLineHeight();
       aplicarEstiloLeitorLineHeight();
@@ -4683,33 +4736,24 @@ async function esperarTurnoSonda(ocupado) {
  * DOM, texto próprio, atributos de acessibilidade, caixa arredondada e
  * estilos computados relevantes. Autônoma de propósito: a mesma fonte,
  * extraída entre os marcadores, roda na fiel via CDP (ver scripts).
- * @returns {{locale: string, linhas: Array<object>}}
+ * Formato compacto (comparador-erro-raio-2, 15/12): o despejo cheio de
+ * Configurações passava de 1,1M em base64 no formato de objetos (teto
+ * do canal guardado: 400.000) — estilos repetidos vão para a tabela
+ * `estilos` (99 únicos em 1496 linhas), tags para `tags`, e cada linha
+ * é posicional `[pai, tag, nth, texto, attrs, rect, estilo]`: o
+ * caminho se reconstrói pela cadeia de pais, sem repetir os prefixos.
+ * Nenhum campo computado se perde (`expandirDespejo` no comparador).
+ * @returns {{locale: string, propriedades: string[], estilos: string[][], tags: string[], linhas: Array<Array<unknown>>}}
  */
 function despejarEstrutura() {
   const propriedades = [
     'color', 'background-color', 'border-top-color', 'border-top-width',
     'border-top-style', 'font-family', 'font-size', 'font-weight',
     'display', 'visibility', 'opacity', 'appearance',
+    'border-top-left-radius', 'border-top-right-radius',
+    'border-bottom-left-radius', 'border-bottom-right-radius',
+    '::placeholder-color',
   ];
-  /**
-   * @param {Element} el @returns {string}
-   */
-  const caminhoDe = (el) => {
-    /** @type {string[]} */
-    const partes = [];
-    let no = el;
-    while (no && no.tagName !== 'BODY' && partes.length < 14) {
-      let indice = 1;
-      let irmao = no.previousElementSibling;
-      while (irmao) {
-        if (irmao.tagName === no.tagName) indice += 1;
-        irmao = irmao.previousElementSibling;
-      }
-      partes.unshift(`${no.tagName.toLowerCase()}:nth-of-type(${indice})`);
-      no = no.parentElement;
-    }
-    return ['body', ...partes].join('>');
-  };
   /**
    * @param {Element} el @returns {string}
    */
@@ -4720,8 +4764,39 @@ function despejarEstrutura() {
     }
     return texto.replace(/\s+/g, ' ').trim().slice(0, 120);
   };
-  /** @type {object[]} */
+  /** @type {string[]} */
+  const tags = [];
+  /** @type {Map<string, number>} */
+  const indiceTags = new Map();
+  /**
+   * @param {string} tag @returns {number}
+   */
+  const indiceDeTag = (tag) => {
+    if (!indiceTags.has(tag)) {
+      indiceTags.set(tag, tags.length);
+      tags.push(tag);
+    }
+    return /** @type {number} */ (indiceTags.get(tag));
+  };
+  /** @type {string[][]} */
+  const estilos = [];
+  /** @type {Map<string, number>} */
+  const indiceEstilos = new Map();
+  /**
+   * @param {string[]} valores @returns {number}
+   */
+  const indiceDeEstilo = (valores) => {
+    const chave = JSON.stringify(valores);
+    if (!indiceEstilos.has(chave)) {
+      indiceEstilos.set(chave, estilos.length);
+      estilos.push(valores);
+    }
+    return /** @type {number} */ (indiceEstilos.get(chave));
+  };
+  /** @type {Array<Array<unknown>>} */
   const linhas = [];
+  /** @type {Map<Element, number>} */
+  const linhaPorElemento = new Map();
   /** @type {Element[]} */
   const pilha = [document.body];
   while (pilha.length && linhas.length < 4000) {
@@ -4741,22 +4816,32 @@ function despejarEstrutura() {
     if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
       atributos.value = el.value.slice(0, 200);
     }
-    /** @type {Record<string, string>} */
-    const estilo = {};
-    for (const propriedade of propriedades) estilo[propriedade] = computado.getPropertyValue(propriedade);
-    if ('placeholder' in atributos) {
-      estilo['::placeholder-color'] = getComputedStyle(el, '::placeholder').color;
+    const valores = propriedades.map((propriedade) => (
+      propriedade === '::placeholder-color'
+        ? ('placeholder' in atributos ? getComputedStyle(el, '::placeholder').color : '')
+        : computado.getPropertyValue(propriedade)
+    ));
+    let pai = -1;
+    for (let ancestral = el.parentElement; ancestral; ancestral = ancestral.parentElement) {
+      const indicePai = linhaPorElemento.get(ancestral);
+      if (indicePai !== undefined) { pai = indicePai; break; }
     }
-    linhas.push({
-      caminho: caminhoDe(el),
-      tag: el.tagName.toLowerCase(),
-      texto: textoProprio(el),
-      attrs: atributos,
-      rect: [caixa.x, caixa.y, caixa.width, caixa.height].map((n) => Math.round(n)),
-      estilo,
-    });
+    let nth = 1;
+    for (let irmao = el.previousElementSibling; irmao; irmao = irmao.previousElementSibling) {
+      if (irmao.tagName === el.tagName) nth += 1;
+    }
+    linhaPorElemento.set(el, linhas.length);
+    linhas.push([
+      pai,
+      indiceDeTag(el.tagName.toLowerCase()),
+      nth,
+      textoProprio(el),
+      atributos,
+      [caixa.x, caixa.y, caixa.width, caixa.height].map((n) => Math.round(n)),
+      indiceDeEstilo(valores),
+    ]);
   }
-  return {locale: navigator.language || '', linhas};
+  return {locale: navigator.language || '', propriedades, estilos, tags, linhas};
 }
 /* FIM-ESTRUTURAL */
 
@@ -4792,12 +4877,13 @@ async function sondarProvaEstrutura() {
     registrarReal('estrutura', `gravado b64=${b64.length}`);
   } catch (erro) {
     registrarReal('estrutura', `gravar FALHOU ${String(erro).slice(0, 80)}`);
-    despejo.linhas.forEach((linha, indice) => {
-      const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(linha))));
-      for (let pedaco = 0; pedaco * 140 < b64.length; pedaco += 1) {
-        registrarReal('estruturaB64', `${indice}:${pedaco}:${b64.slice(pedaco * 140, pedaco * 140 + 140)}`);
-      }
-    });
+    /* Reserva em fluxo único (15/12): o despejo compacto inteiro em
+       pedaços do índice 0 — o formato por linha perdeu a cabeça na
+       rotação do desk.log e não carrega as tabelas do compacto. */
+    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(despejo))));
+    for (let pedaco = 0; pedaco * 140 < b64.length; pedaco += 1) {
+      registrarReal('estruturaB64', `0:${pedaco}:${b64.slice(pedaco * 140, pedaco * 140 + 140)}`);
+    }
   }
   registrarReal('estrutura', 'fim');
 }
