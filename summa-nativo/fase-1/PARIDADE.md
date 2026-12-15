@@ -702,7 +702,7 @@ resto 58).
   igual dos dois lados).
   **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
 
-- [~] Estatísticas de estudo: resumo portado do host fiel
+- [x] Estatísticas de estudo: resumo portado do host fiel
   (tentativas `summarizeAttempts`, `control`/`followCourse` do
   cronômetro, `timerOf`) + batimento de estudo a cada 15 s no
   shim; par recapturado nos dois temas em 13/12
@@ -721,6 +721,15 @@ resto 58).
   "Contando agora" quadrado×redondo); fatia `estatisticas-restantes` na
   fila para fechar essas e recapturar com o par fixo. Estatísticas segue
   `[~]` (não marcar `[x]`).
+  **Fechamento 15/12 (Duet):** `estatisticas-restantes` mesclada em
+  `26ed01e` (CI `49504206790` verde nos 3 SOs, após o CI da branch
+  `49502031571` verde em `26ed01e`; Mac verde em `74ab443`): par válido
+  com relógio congelado e **estrutural 0 falhas nos dois temas** (claro e
+  escuro, PNGs 2200×1400 lidos); marcador "Contando agora" quadrado de
+  cantos 2 px como a fiel; `title="Fechar"` e caixa do × iguais. O
+  tooltip nativo desenhado pelo motor ao passar o ponteiro (mesmo texto,
+  posição do próprio motor) fica na lista de **cromo nativo** separada,
+  não é diferença de paridade da página. Item marcado `[x]`.
 - **Nota editor P0 (revisão da área do editor/tinta, sem caixa
   própria):** PDF aberto por diálogo/drop no porte só era
   autorizável depois do save do painel entrar em `state.pdfs`
@@ -1895,5 +1904,17 @@ Novo `[~]` no Chat do tutor: "histórico de conversas/sidechats/activities da 1.
 - Estatísticas segue `[~]` com as diferenças restantes listadas (tooltip,
   `title="Fechar"`, caixa do ×, marcador redondo); fatia
   `estatisticas-restantes` na fila.
-- Contagem mecânica por checkboxes (qualquer indentação): **41 `[x]`, 17
-  `[~]`, 0 `[ ]`**.
+- Contagem mecânica por checkboxes (qualquer indentação): **42 `[x]`, 16
+  `[~]`, 0 `[ ]`** (Estatísticas `[~]→[x]` em 15/12 após `estatisticas-restantes`).
+
+## Cromo nativo (fora da paridade da página)
+
+Diferenças de pintura/comportamento do próprio SO ou do motor (mesmo
+conteúdo, mesma semântica; não são diferença de paridade da página):
+
+- Tooltip nativo de `title` desenhado pelo motor ao passar o ponteiro
+  sobre barras/× das Estatísticas (Chromium × WebKit): o texto é o mesmo
+  do `title`; a caixa e a posição são do motor de cada lado. O par de
+  Estatísticas (`26ed01e`) prova os dois lados no mesmo estado sem
+  tooltip aberto; com hover real cada motor desenha o seu. Registrado
+  pelo Duet (15/12) como cromo nativo, não diferença de paridade.

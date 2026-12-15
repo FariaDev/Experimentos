@@ -1,0 +1,282 @@
+// @ts-check
+/* O leitor legado sobre o transporte: lista `conversations/`, `sidechats/`
+   e `activities/` pelos comandos somente-leitura `casca_legado_*` do Rust,
+   valida/normaliza com os parsers puros de `leitor-legado.mjs` e resolve
+   anexos por referência (ausente vira marcador, como o `resolveMessages`
+   fiel). Varreduras são memorizadas: o legado é somente-leitura e nada
+   muda embaixo durante a sessão. Falha de transporte vira lista vazia
+   logada — o porte sem pasta legada abre normal. */
+
+import {
+  PREFIXO_LEGADO, PREVISAO_INDISPONIVEL, RE_DESCRITOR_LEGADO, RE_ID_LATERAL_LEGADO, RE_PI_LEGADO,
+  analisarConversaPi, analisarDescritorLateral, analisarDescritorNativo, ehObjetoLegado,
+  baseDeRelativo, montarAtividadesLegadas, normalizarMensagensLegadas, relativoDeToken, textoLegado, tokenDeRelativo,
+} from './leitor-legado.mjs';
+
+/**
+ * @typedef {{session: string, rel: string, courseId: string, engine: string, preview: string,
+ *   started: number, at: number, model: string, invalid: boolean}} LinhaLegada
+ */
+
+/**
+ * O leitor sobre `invoke`: lista arquivos legados, valida, resolve anexos.
+ * Varredura de conversas é memorizada (legado é somente-leitura; nada muda
+ * embaixo durante a sessão). Falha de transporte vira lista vazia logada —
+ * o porte sem pasta legada abre normal.
+ * @param {{invoke: (comando: string, args?: Record<string, unknown>) => Promise<any>,
+ *   registrar?: (nome: string, detalhe: unknown) => void}} deps
+ * @returns {{listarConversas: () => Promise<LinhaLegada[]>,
+ *   abrirConversa: (token: string) => Promise<{engine: string, courseId: string, messages: Record<string, any>[], invalid: boolean, uncertain: boolean}>,
+ *   listarLateral: () => Promise<{mapping: Record<string, string>, descriptors: Record<string, Record<string, any>>}>,
+ *   listarAtividades: () => Promise<{items: Record<string, any>[], states: Record<string, any>}>}}
+ */
+function criarLeitorLegado(deps) {
+  /** @type {Promise<LinhaLegada[]> | null} */
+  let varreduraConversas = null;
+  /** @type {Promise<{mapping: Record<string, string>, descriptors: Record<string, Record<string, any>>}> | null} */
+  let varreduraLateral = null;
+
+  /** @param {string} rel @returns {Promise<string | null>} */
+  async function lerTexto(rel) {
+    try {
+      const texto = await deps.invoke('casca_legado_ler', {relativo: rel});
+      return typeof texto === 'string' ? texto : null;
+    } catch (erro) {
+      deps.registrar?.('leitorLegadoLer', `${rel} ilegível: ${erro}`);
+      return null;
+    }
+  }
+
+  /** @param {string} pasta @returns {Promise<string[]>} */
+  async function listarPasta(pasta) {
+    try {
+      const lista = await deps.invoke('casca_legado_listar', {pasta});
+      return Array.isArray(lista) ? lista.filter((r) => typeof r === 'string') : [];
+    } catch (erro) {
+      deps.registrar?.('leitorLegadoListar', `${pasta} ilegível: ${erro}`);
+      return [];
+    }
+  }
+
+  /**
+   * Registro migrado (`estado.json` do porte): basename do arquivo →
+   * matéria/início. É a mesma fonte que o host fiel usa (`courseStates`)
+   * para associar sessões Pi (sem courseId no arquivo) e conhecer
+   * descritores corrompidos.
+   * @returns {Promise<Map<string, {courseId: string, started: number}>>}
+   */
+  async function registroDeCursos() {
+    const mapa = new Map();
+    const texto = await lerTexto('estado.json');
+    if (!texto) return mapa;
+    /** @type {any} */
+    let estado;
+    try { estado = JSON.parse(texto); } catch { return mapa; }
+    if (!ehObjetoLegado(estado) || !ehObjetoLegado(estado.courseStates)) return mapa;
+    for (const [courseId, curso] of Object.entries(estado.courseStates)) {
+      if (!ehObjetoLegado(curso) || !Array.isArray(curso.sessions)) continue;
+      for (const sessao of curso.sessions) {
+        if (!ehObjetoLegado(sessao) || typeof sessao.path !== 'string' || !sessao.path) continue;
+        const base = sessao.path.replace(/\\/g, '/').split('/').pop() || '';
+        if (base && !mapa.has(base)) {
+          mapa.set(base, {courseId, started: Number(sessao.started) || 0});
+        }
+      }
+    }
+    return mapa;
+  }
+
+  /** @returns {Promise<LinhaLegada[]>} */
+  async function varrerConversas() {
+    const [rels, registro] = await Promise.all([listarPasta('conversations'), registroDeCursos()]);
+    /** @type {LinhaLegada[]} */
+    const linhas = [];
+    for (const rel of rels) {
+      if (rel.split('/').length !== 2) continue;
+      const base = baseDeRelativo(rel);
+      const nativo = RE_DESCRITOR_LEGADO.exec(base);
+      if (nativo) {
+        const registroNativo = analisarDescritorNativo(await lerTexto(rel), rel);
+        if (registroNativo) {
+          linhas.push({
+            session: tokenDeRelativo(rel), rel, courseId: registroNativo.courseId,
+            engine: nativo[1], preview: textoLegado(registroNativo.preview),
+            started: Number(registroNativo.started) || 0, at: Number(registroNativo.started) || 0,
+            model: textoLegado(registroNativo.model), invalid: false,
+          });
+        } else {
+          const conhecido = registro.get(base);
+          if (conhecido) {
+            linhas.push({
+              session: tokenDeRelativo(rel), rel, courseId: conhecido.courseId,
+              engine: nativo[1], preview: PREVISAO_INDISPONIVEL,
+              started: conhecido.started, at: conhecido.started, model: '', invalid: true,
+            });
+          } else {
+            deps.registrar?.('leitorLegadoConv', `${rel} corrompido sem registro: pulado`);
+          }
+        }
+        continue;
+      }
+      if (RE_PI_LEGADO.test(base)) {
+        const conhecido = registro.get(base);
+        if (!conhecido) {
+          deps.registrar?.('leitorLegadoConv', `${rel} sem matéria no registro: pulado`);
+          continue;
+        }
+        const pi = analisarConversaPi(await lerTexto(rel));
+        const started = pi.started || conhecido.started;
+        linhas.push({
+          session: tokenDeRelativo(rel), rel, courseId: conhecido.courseId, engine: 'pi',
+          preview: pi.preview, started, at: started, model: '', invalid: false,
+        });
+      }
+    }
+    deps.registrar?.('leitorLegadoListar', `${linhas.length} conversa(s) legada(s)`);
+    return linhas;
+  }
+
+  /**
+   * Resolve anexos por referência (`resolveMessages` fiel): anexo lido vira
+   * `data` base64; ausente/ilegível vira o marcador de texto.
+   * @param {Record<string, any>[]} mensagens @param {string} rel do descritor
+   * @returns {Promise<Record<string, any>[]>}
+   */
+  async function resolverAnexos(mensagens, rel) {
+    const idConversa = baseDeRelativo(rel).replace(/\.json$/, '');
+    const saida = [];
+    for (const mensagem of mensagens) {
+      if (!Array.isArray(mensagem.content)) { saida.push(mensagem); continue; }
+      /** @type {Record<string, any>[]} */
+      const content = [];
+      for (const parte of mensagem.content) {
+        if (!ehObjetoLegado(parte) || parte.type !== 'image' || typeof parte.data === 'string' && parte.data
+          || typeof parte.attachment !== 'string' || !parte.attachment) {
+          content.push(parte);
+          continue;
+        }
+        const relAnexo = `conversations/attachments/${idConversa}/${parte.attachment}`;
+        /** @type {string | null} */
+        let base64 = null;
+        try {
+          const lido = await deps.invoke('casca_legado_ler_base64', {relativo: relAnexo});
+          base64 = typeof lido === 'string' && lido ? lido : null;
+        } catch { base64 = null; }
+        if (base64) {
+          content.push({
+            type: 'image', data: base64,
+            mimeType: textoLegado(parte.mimeType) || 'image/png',
+            ...(typeof parte.source === 'string' && parte.source ? {source: parte.source} : {}),
+          });
+        } else {
+          content.push({type: 'text', text: TEXTO_IMAGEM_AUSENTE});
+        }
+      }
+      saida.push({...mensagem, content});
+    }
+    return saida;
+  }
+
+  /** @returns {Promise<LinhaLegada[]>} */
+  const listarConversas = () => {
+    if (!varreduraConversas) varreduraConversas = varrerConversas();
+    return varreduraConversas;
+  };
+
+  return {
+    listarConversas,
+    abrirConversa: async (token) => {
+      const rel = relativoDeToken(token);
+      const base = baseDeRelativo(rel);
+      const nativo = RE_DESCRITOR_LEGADO.exec(base);
+      if (rel.split('/').length !== 2 || (!nativo && !RE_PI_LEGADO.test(base))) {
+        throw new Error(`Conversa legada inválida: recebido token ${JSON.stringify(token)}; esperado "${PREFIXO_LEGADO}conversations/<arquivo>".`);
+      }
+      if (RE_PI_LEGADO.test(base)) {
+        const rows = await listarConversas();
+        const linha = rows.find((r) => r.rel === rel);
+        const pi = analisarConversaPi(await lerTexto(rel));
+        return {engine: 'pi', courseId: linha?.courseId || '', messages: pi.messages, invalid: false, uncertain: false};
+      }
+      const registro = analisarDescritorNativo(await lerTexto(rel), rel);
+      if (!registro) {
+        const rows = await listarConversas();
+        const linha = rows.find((r) => r.rel === rel);
+        return {
+          engine: nativo[1], courseId: linha?.courseId || '', messages: [],
+          invalid: true, uncertain: false,
+        };
+      }
+      const mensagens = await resolverAnexos(normalizarMensagensLegadas(registro.messages || []), rel);
+      return {
+        engine: nativo[1], courseId: textoLegado(registro.courseId), messages: mensagens,
+        invalid: false, uncertain: ehObjetoLegado(registro.delivery) && registro.delivery.status === 'uncertain',
+      };
+    },
+    listarLateral: () => {
+      if (varreduraLateral) return varreduraLateral;
+      varreduraLateral = (async () => {
+        const rels = await listarPasta('sidechats');
+        /** @type {Record<string, string>} */
+        const mapping = {};
+        const textoIndice = rels.includes('sidechats/index.json') ? await lerTexto('sidechats/index.json') : null;
+        if (textoIndice) {
+          try {
+            const indice = JSON.parse(textoIndice);
+            if (ehObjetoLegado(indice) && ehObjetoLegado(indice.mapping)) {
+              for (const [sessao, id] of Object.entries(indice.mapping)) {
+                if (typeof id === 'string' && RE_ID_LATERAL_LEGADO.test(id)) {
+                  const base = sessao.replace(/\\/g, '/').split('/').pop() || '';
+                  const chave = RE_DESCRITOR_LEGADO.test(base) || RE_PI_LEGADO.test(base) ? tokenDeRelativo(`conversations/${base}`) : sessao;
+                  mapping[chave] = id;
+                }
+              }
+            }
+          } catch { deps.registrar?.('leitorLegadoLateral', 'sidechats/index.json ilegível: pulado'); }
+        }
+        /** @type {Record<string, Record<string, any>>} */
+        const descriptors = {};
+        for (const rel of rels) {
+          const base = baseDeRelativo(rel);
+          if (rel.split('/').length !== 2 || !/^sc-[0-9a-f-]{36}\.json$/.test(base)) continue;
+          const id = base.slice(0, -'.json'.length);
+          const descritor = analisarDescritorLateral(await lerTexto(rel), id);
+          if (!descritor) {
+            deps.registrar?.('leitorLegadoLateral', `${rel} corrompido: pulado`);
+            continue;
+          }
+          const reescrever = (/** @type {string} */ caminho) => {
+            const b = caminho.replace(/\\/g, '/').split('/').pop() || '';
+            return RE_DESCRITOR_LEGADO.test(b) || RE_PI_LEGADO.test(b) ? tokenDeRelativo(`conversations/${b}`) : caminho;
+          };
+          descritor.mainSession = reescrever(textoLegado(descritor.mainSession));
+          if (ehObjetoLegado(descritor.context)) descritor.context.mainSession = descritor.mainSession;
+          descriptors[id] = {...descritor, legado: true};
+        }
+        return {mapping, descriptors};
+      })();
+      return varreduraLateral;
+    },
+    listarAtividades: async () => {
+      const rels = await listarPasta('activities');
+      /** @type {Map<string, string>} */
+      const arquivos = new Map();
+      for (const rel of rels) {
+        if (!/^activities\/[^/]+\/(index\.json|state\.json)$/.test(rel)
+          && !/^activities\/[^/]+\/docs\/[^/]+\.json$/.test(rel)) continue;
+        const texto = await lerTexto(rel);
+        if (texto !== null) arquivos.set(rel, texto);
+      }
+      /** @type {Map<string, string>} */
+      const tokenPorUuid = new Map();
+      for (const linha of await listarConversas()) {
+        const casa = RE_DESCRITOR_LEGADO.exec(baseDeRelativo(linha.rel));
+        if (casa) tokenPorUuid.set(casa[2].toLowerCase(), linha.rel);
+      }
+      return montarAtividadesLegadas(arquivos, tokenPorUuid);
+    },
+  };
+}
+
+
+export {criarLeitorLegado};

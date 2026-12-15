@@ -1,8 +1,4 @@
-fiel: /Volumes/Hd 1tb/summa-slices/harness-relogio/summa-nativo/tauri/capturas-prova-estatisticas-relogio/estatisticas-claro-fiel.json (locale pt-BR, 262 linhas)
-porte: /Volumes/Hd 1tb/summa-slices/harness-relogio/summa-nativo/tauri/capturas-prova-estatisticas-relogio/estatisticas-claro-porte-renorm.json (locale pt-BR, 346 linhas)
-falhas: 4
-ATTR body>dialog:nth-of-type(16)>form:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(1) title: fiel="Fechar" porte=null
-ATTR body>dialog:nth-of-type(16)>form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(5)>div:nth-of-type(5)>div:nth-of-type(1) title: fiel=null porte="sáb (12/12) · 20 min"
-TEXTO body>dialog:nth-of-type(16)>div:nth-of-type(1): fiel="sáb (12/12) · 20 min" porte="Fechar"
-CAIXA body>dialog:nth-of-type(16)>div:nth-of-type(1): fiel=[582,308,117,24] porte=[834,80,50,24]
+fiel: /Volumes/Hd 1tb/summa-slices/estatisticas-restantes/summa-nativo/tauri/capturas-prova-estatisticas-relogio/estatisticas-claro-fiel.json (locale pt-BR, 261 linhas)
+porte: /Volumes/Hd 1tb/summa-slices/estatisticas-restantes/summa-nativo/tauri/capturas-prova-estatisticas-relogio/estatisticas-claro-porte-renorm.json (locale pt-BR, 261 linhas)
+falhas: 0
 avisos de métrica: 0

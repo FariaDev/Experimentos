@@ -267,3 +267,18 @@ desvio de quebra/escala/título em qualquer matéria futura.
 - O passo do medidor usa `pdftotext` do poppler no Linux/macOS e
   pdfminer no Windows (o Chocolatey só traz o pdftotext do Xpdf);
   os dois backends reproduzem a mesma medição na fiel.
+
+## Correção pós-merge (15/12/2026 — revisão da orquestradora/Duet)
+
+- A frase anterior de que "a fonte 10,64 pt também reduz os títulos
+  impressos no Linux em 3,3%" **não confere**: h1/h2 do template têm
+  `font-size` fixo em pt (20 pt e 14,5 pt) e não herdam os 10,64 pt do
+  corpo. Medido por `pdftotext -bbox` em PDFs reais (fiel do Mac gerada
+  pelo `sondar-fiel-material-pdf.cjs`, 124.229 B × Linux depois no
+  artefato do CI `49449847532`): h2 "Parte" fiel **39,54×19,65 pt** ×
+  porte Linux **42,25×21,00 pt** (+6,9% largura e altura); h1 "Aula de
+  prova: óptica geométrica" fiel **217,54×22,80 pt** × porte
+  **230,07×24,36 pt** (+5,8% × +6,8%). Os títulos saem ~6,8% maiores
+  no porte, não menores — por arredondamento do WebKitGTK. Registrado
+  como `[~]` para o Lucas na PARIDADE ("PDF Linux: títulos com caixa
+  ~6,8% maiores..."). Quebras e escala do corpo seguem iguais à fiel.
