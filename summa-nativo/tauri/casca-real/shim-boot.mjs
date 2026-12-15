@@ -1674,9 +1674,9 @@ function aplicarAjusteLarguraPaleta() {
  *  WebKit (medido: seção em x=374×373 no corpo de 902px) — 1px de
  *  deriva, dentro da tolerância de 1px do comparador; quando a
  *  janela da fiel abre 1px mais larga (1191×1190), os controles
- *  ancorados à direita somam os dois e fecham em dx=2 (lacuna do
- *  RESULTADO desta fatia; `::-webkit-scrollbar{width}` foi testado
- *  e não teve efeito na WKWebView). */
+ *  ancorados à direita somam os dois e fecham em dx=2. A causa e a
+ *  compensação condicional moram em `ajustarLarguraCorpoConfig`
+ *  (fatia config-scroll-dx). */
 function aplicarEstiloConfigLineHeight() {
   if (typeof document === 'undefined' || !document.head) return;
   if (document.getElementById('shim-config-line-height')) return;
@@ -1685,6 +1685,59 @@ function aplicarEstiloConfigLineHeight() {
   estilo.textContent = '#settings-sec-abas .set-head h3,#settings-sec-mesa .set-head h3,#settings-sec-avisos .set-head h3,#settings-sec-pastas .set-head h3,#settings-sec-leitores .set-head h3{line-height:24px}#settings-sec-abas .set-text>span:first-child,#settings-sec-mesa .set-text>span:first-child,#settings-sec-avisos .set-text>span:first-child,#settings-sec-pastas .set-text>span:first-child{line-height:18.5px}#settings-sec-pastas .cfg-conferir-label{line-height:18.5px}#settings-sec-pastas .set-text{line-height:18.5px}#settings-sec-abas .set-group-label,#settings-sec-mesa .set-group-label,#settings-sec-avisos .set-group-label,#settings-sec-pastas .set-group-label{line-height:16px}#settings-sec-avisos #accent-mode>.set-group-label{line-height:18.5px}#settings-sec-mesa .fine:not(.set-desc),#settings-sec-pastas .fine:not(.set-desc){line-height:16px}#settings-sec-pastas .op-others summary{line-height:16px}#settings-sec-pastas .op-name{line-height:17px}#settings-sec-pastas .op-sub,#settings-sec-pastas .op-status,#settings-sec-pastas .provider-mono{line-height:14.6px}#cfg-layout .set-sec>legend{line-height:16px;width:fit-content}#cfg-layout .cfg-layout-panel>label,#cfg-layout .cfg-layout-prefer-title{line-height:16px}#cfg-layout .fine{line-height:16px}#cfg-layout .cfg-layout-preview-toggle{line-height:14.6px}#settings-dialog .settings-hint{line-height:16px}';
   document.head.appendChild(estilo);
   registrarReal('configLineHeight', 'override de line-height das Configurações aplicado (24px/18.5px/16px, legend fit-content)');
+}
+
+/** Largura do corpo rolável das Configurações (fatia
+ *  config-scroll-dx, 15/12): com a seção rolando, o respiro da
+ *  barra clássica difere por motor — medido na config-g4-layout,
+ *  11px no Chromium da fiel × 13px na WKWebView — e a seção de
+ *  720px, centrada por margem automática, desloca metade do delta;
+ *  somado ao jitter de 1px do viewport interno entre corridas, os
+ *  controles ancorados à direita fechavam em dx=2. No regime
+ *  overlay os dois motores reservam 0 (recaptura-config-final e
+ *  sonda CDP desta fatia, nas 6 seções). Nenhum CSS iguala a
+ *  largura nativa: `::-webkit-scrollbar{width}` escopado ao corpo
+ *  e `scrollbar-gutter:stable` foram inertes na WKWebView no A/B
+ *  desta fatia (respiro 0 com e sem a regra, despejos medidos).
+ *  Resta a compensação condicional ao transbordo, como a paleta:
+ *  padding direito 48px − (respiro medido no elemento − 11px da
+ *  fiel), só enquanto `scrollHeight` passa de `clientHeight` e o
+ *  respiro é o clássico (>0) — em overlay nada muda. */
+function ajustarLarguraCorpoConfig(corpo) {
+  if (!corpo) return;
+  const transborda = corpo.scrollHeight > corpo.clientHeight;
+  const respiro = corpo.offsetWidth - corpo.clientWidth;
+  const desejado = transborda && respiro > 0 ? `${48 - (respiro - 11)}px` : '';
+  if (corpo.style.paddingRight !== desejado) corpo.style.paddingRight = desejado;
+}
+
+/** Liga o ajuste de largura quando o corpo das Configurações surge
+ *  no DOM e o mantém a cada mudança de conteúdo ou de tamanho dele
+ *  (abrir o diálogo, trocar de seção, redimensionar); a guarda de
+ *  valor igual em `ajustarLarguraCorpoConfig` impede laço com os
+ *  próprios observadores. */
+function aplicarAjusteLarguraCorpoConfig() {
+  if (typeof document === 'undefined' || !document.body) return;
+  if (document.body.dataset.shimConfigLargura) return;
+  document.body.dataset.shimConfigLargura = '1';
+  const ligarCorpoConfig = (/** @type {HTMLElement} */ corpo) => {
+    if (!corpo || corpo.dataset.shimConfigCorpo) return;
+    corpo.dataset.shimConfigCorpo = '1';
+    ajustarLarguraCorpoConfig(corpo);
+    new MutationObserver(() => ajustarLarguraCorpoConfig(corpo)).observe(corpo, {
+      childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'],
+    });
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => ajustarLarguraCorpoConfig(corpo)).observe(corpo);
+    }
+  };
+  const procurarCorpoConfig = () => {
+    const corpo = document.querySelector('#settings-dialog .settings-body');
+    if (corpo) ligarCorpoConfig(corpo);
+  };
+  procurarCorpoConfig();
+  new MutationObserver(procurarCorpoConfig).observe(document.body, {childList: true, subtree: true});
+  registrarReal('configLargura', 'ajuste de largura do corpo de Configurações ligado (respiro clássico 11px da fiel)');
 }
 
 /** Selo do motor no cabeçalho do chat lateral (varredura G3, 14/12;
@@ -3872,6 +3925,7 @@ const deskReal = {
       aplicarEstiloPaletaLineHeight();
       aplicarAjusteLarguraPaleta();
       aplicarEstiloConfigLineHeight();
+      aplicarAjusteLarguraCorpoConfig();
       aplicarEstiloTutorBolhas();
       const dados = await enriquecerB7(await metodosConfig.construirDadosIniciais());
       if (dados.courseId !== ID_LIVRE && estadoEmMemoria.courseId !== ID_LIVRE) {
