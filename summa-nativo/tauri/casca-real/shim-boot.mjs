@@ -3590,10 +3590,12 @@ async function autorizadasBiblioteca() {
      corrente sempre entram. */
   if (leitorLegado) {
     for (const linha of await leitorLegado.listarConversas()) {
-      /* Retomada: `ses_` já adotado vira linha da loja própria (acima) — a
-         linha legada some para a conversa não duplicar na biblioteca. */
-      if (linha.nativeSessionId && Array.isArray(lojaTutor?.sessions)
-        && lojaTutor.sessions.some((/** @type {any} */ s) => s?.id === linha.nativeSessionId)) {
+      /* Retomada: `ses_` já adotado (ou a raiz legada, quando o descritor
+         não tinha `ses_`) vira linha da loja própria (acima) — a linha
+         legada some para a conversa não duplicar na biblioteca. */
+      if (Array.isArray(lojaTutor?.sessions)
+        && lojaTutor.sessions.some((/** @type {any} */ s) => (linha.nativeSessionId && s?.id === linha.nativeSessionId)
+          || s?.legadoRaiz === linha.session)) {
         continue;
       }
       const conhecido = linha.courseId === ID_LIVRE || nomesCursos.has(linha.courseId)
@@ -4469,15 +4471,16 @@ novoCaminhoTutorApoio = deskReal.newSession;
 /* Leitor legado da 1.5.3: as conversas copiadas para `conversations/` entram
    na biblioteca e no seletor de histórico e abrem em leitura (mensagens do
    descritor/Pi, anexos resolvidos), como as sessões de motor antigo da
-   fiel. Retomada (fatia retomada-legada): a conversa `opencode` com
-   `nativeEstablished: true` continua de verdade, como na fiel — o `ses_`
-   do descritor é adotado na loja própria (`tutor-sessoes.json`), a sessão é
-   garantida no servidor do porte (`GET` → `POST {id}` se ele não a conhece,
-   o `admitSession` fiel) e o turno vai pelo tutor real/fake de sempre;
-   o histórico mescla retrato×servidor pela regra fiel (ver
+   fiel. Retomada (fatias retomada-legada + retomada-legado-restante): a
+   conversa `opencode` continua de verdade, estabelecida ou não, como na
+   fiel — o `ses_` do descritor é adotado na loja própria
+   (`tutor-sessoes.json`) ou, sem ele, um id próprio é cunhado nela; a
+   sessão é garantida no servidor do porte (`GET` → `POST {id}` se ele não
+   a conhece, o `admitSession` fiel) e o turno vai pelo tutor real/fake de
+   sempre; o histórico mescla retrato×servidor pela regra fiel (ver
    `mesclarHistoricoRetomada`). O arquivo legado nunca é escrito: o retrato
    vive na loja própria como `mensagensLegadas` da entrada adotada.
-   Pi/Claude/não-estabelecida seguem somente leitura, como na fiel. */
+   Pi/Claude seguem somente leitura, como na fiel. */
 leitorLegado = criarLeitorLegado({invoke, registrar: registrarReal});
 
 /** Teto do `casca_estudo_gravar` (cupado no Rust): retrato maior que ele
@@ -4530,10 +4533,17 @@ async function gravarLojaTutorRetomada(loja, entrada) {
 async function adotarConversaLegadaOpencode(token, dados) {
   const loja = await lerLojaTutorRetomada();
   const ses = String(dados.nativeSessionId || '');
-  let entrada = loja.sessions.find((/** @type {any} */ s) => s?.id === ses) || null;
+  /* Sem `ses_` no descritor (o `null` fiel), a raiz legada é a chave: a
+     reabertura encontra a entrada já cunhada em vez de cunhar outra. */
+  let entrada = (ses ? loja.sessions.find((/** @type {any} */ s) => s?.id === ses) : null)
+    || loja.sessions.find((/** @type {any} */ s) => s?.legadoRaiz === token) || null;
   if (!entrada) {
+    /* Id cunhado no padrão das sessões próprias (o servidor fiel cunharia o
+       dele no POST sem id; aqui o `POST {id}` do porte garante o mesmo). */
+    if (!ses) loja.counter = Number(loja.counter) + 1;
+    const idAdotado = ses || `ses_local_${loja.counter}`;
     entrada = {
-      id: ses, path: `tutor/${ses}`,
+      id: idAdotado, path: `tutor/${idAdotado}`,
       label: String(dados.preview || 'Conversa legada'), preview: String(dados.preview || ''),
       started: Number(dados.started) || Date.now(),
       engine: 'opencode', origin: 'mesa', model: String(dados.model || ''),
@@ -4550,7 +4560,7 @@ async function adotarConversaLegadaOpencode(token, dados) {
     }
     if (!entrada.preview && dados.preview) entrada.preview = String(dados.preview);
   }
-  loja.current = ses;
+  loja.current = entrada.id;
   await gravarLojaTutorRetomada(loja, entrada);
   return entrada;
 }
@@ -4633,11 +4643,14 @@ async function abrirLegado(token, courseIdHint = '') {
   }
   lateral.suspender();
   const retomavel = ehRetomavelLegada(dados);
-  const sesLegado = retomavel ? String(dados.nativeSessionId || '') : '';
+  /* O id vivo é o da entrada adotada: o `ses_` do descritor quando ele
+     existe, ou o cunhado na loja própria quando o descritor não tinha. */
+  let sesLegado = '';
   if (retomavel) {
     /* Adoção + sessão corrente do tutor: daqui em diante a conversa é uma
        sessão do porte (loja, `current`, tradutor), com o retrato legado. */
     const entrada = await adotarConversaLegadaOpencode(token, dados);
+    sesLegado = String(entrada.id || '');
     trocarSessaoAtual({
       id: entrada.id, path: entrada.path, label: entrada.label, title: entrada.label,
       preview: entrada.preview, at: entrada.started, started: entrada.started,
@@ -4677,10 +4690,14 @@ async function abrirLegado(token, courseIdHint = '') {
     const escopo = estadoEmMemoria.courseId === ID_LIVRE
       ? ID_LIVRE : String(estadoEmMemoria.courseId || 'curso-b1');
     /* Legado já adotado na retomada sai da loja do porte: a linha legada
-       some para a conversa não aparecer duas vezes no seletor. */
+       some para a conversa não aparecer duas vezes no seletor. Sem `ses_`
+       no descritor, a raiz legada da entrada adotada é quem casa. */
     const adotados = new Set((lista || []).map((/** @type {any} */ item) => item?.id).filter(Boolean));
+    const raizesAdotadas = new Set((await lerLojaTutorRetomada()).sessions
+      .map((/** @type {any} */ s) => s?.legadoRaiz).filter(Boolean));
     const legadas = (await leitorLegado.listarConversas())
-      .filter((linha) => !(linha.nativeSessionId && adotados.has(linha.nativeSessionId)))
+      .filter((linha) => !(linha.nativeSessionId && adotados.has(linha.nativeSessionId))
+        && !raizesAdotadas.has(linha.session))
       .filter((linha) => linha.courseId === escopo
         || (escopo === 'curso-b1' && linha.courseId === 'curso-b1'))
       .map((linha) => ({

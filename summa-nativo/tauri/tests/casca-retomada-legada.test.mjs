@@ -6,12 +6,17 @@
    mesmo `ses_` no servidor (`GET` → `POST {id}` se o servidor não o conhece,
    `admitSession` de `opencode-adapter.cjs`), o turno vai pelo `opencode
    serve` real e o histórico mescla descritor×servidor sem apagar o antigo.
-   Este teste sobe o shim-boot real com o tutor fake ligado sobre um invoke
-   fake (FS legado sintético + servidor OpenCode fake com estado) e prova:
-   abrir legado retomável → enviar prompt → turno aceito no mesmo `ses_` →
-   recarregar e ver antigo+novo uma vez só, com o arquivo legado intacto e
-   a sessão própria do porte preservada. Claude/Pi/não-estabelecida seguem
-   somente leitura. Falha sem a retomada (prompt recusado como leitura). */
+   A fiel retoma também o opencode NÃO estabelecido (`resume: false` do
+   adaptador): com `ses_` válido o `POST {id}` o adota/recria, sem `ses_`
+   (`nativeSessionId: null`) o servidor cunha um novo — só Pi/Claude abrem
+   somente leitura (`tutor-bridge-host.cjs` lança `legacyReadOnly` fora do
+   opencode). Este teste sobe o shim-boot real com o tutor fake ligado
+   sobre um invoke fake (FS legado sintético + servidor OpenCode fake com
+   estado) e prova: abrir legado retomável → enviar prompt → turno aceito
+   no mesmo `ses_` → recarregar e ver antigo+novo uma vez só, com o arquivo
+   legado intacto e a sessão própria do porte preservada; a não
+   estabelecida sem `ses_` retoma com id cunhado na loja própria. Claude
+   segue somente leitura. Falha sem a retomada (prompt recusado leitura). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -62,10 +67,15 @@ const fala = (/** @type {string} */ papel, /** @type {string} */ texto, /** @typ
   role: papel, ...(id ? {id, uuid: id} : {}), content: [{type: 'text', text: texto}],
 });
 
-test('retomada: só opencode estabelecida com ses_ válido é retomável', () => {
+test('retomada: opencode válido retoma estabelecido ou não; pi/claude não', () => {
   assert.equal(ehRetomavelLegada({engine: 'opencode', nativeEstablished: true, nativeSessionId: SES_LEGADO, invalid: false}), true);
-  assert.equal(ehRetomavelLegada({engine: 'opencode', nativeEstablished: false, nativeSessionId: SES_LEGADO, invalid: false}), false);
-  assert.equal(ehRetomavelLegada({engine: 'opencode', nativeEstablished: true, nativeSessionId: null, invalid: false}), false);
+  /* Fiel: `resume: false` pula o GET e o POST adota/recria o mesmo `ses_`. */
+  assert.equal(ehRetomavelLegada({engine: 'opencode', nativeEstablished: false, nativeSessionId: SES_LEGADO, invalid: false}), true);
+  /* Sem `ses_` o servidor cunha um novo no POST (ramo `!this.sessionId`). */
+  assert.equal(ehRetomavelLegada({engine: 'opencode', nativeEstablished: false, nativeSessionId: null, invalid: false}), true);
+  /* O leitor projeta o `null` do descritor como '' (leitor-host abrirConversa). */
+  assert.equal(ehRetomavelLegada({engine: 'opencode', nativeEstablished: false, nativeSessionId: '', invalid: false}), true);
+  /* `ses_` fora do formato nem passa na validação fiel do descritor. */
   assert.equal(ehRetomavelLegada({engine: 'opencode', nativeEstablished: true, nativeSessionId: 'uuid-sem-ses', invalid: false}), false);
   assert.equal(ehRetomavelLegada({engine: 'claude', nativeEstablished: true, nativeSessionId: U_CLAUDE, invalid: false}), false);
   assert.equal(ehRetomavelLegada({engine: 'pi', nativeEstablished: true, nativeSessionId: SES_LEGADO, invalid: false}), false);
@@ -265,9 +275,43 @@ test('persistência: adoção única na loja do porte, sessão própria intacta,
   assert.equal(adotadas[0].courseId, 'calculo-legado-real', 'entrada adotada guarda o curso real do descritor');
 });
 
-test('opencode não estabelecida e claude legados seguem somente leitura', async () => {
-  await desk.openSession(`legado:${arquivoNaoEstabelecida}`);
-  await assert.rejects(desk.prompt({text: 'continua?'}), /somente leitura/i);
+test('opencode não estabelecida sem ses_ retoma com id cunhado na loja própria', async () => {
+  const token = `legado:${arquivoNaoEstabelecida}`;
+  const carga = await desk.openSession(token);
+  const loja = JSON.parse(estudoVirtual.get('tutor-sessoes.json') || '{}');
+  const adotada = (loja.sessions || []).find((/** @type {any} */ s) => s.legadoRaiz === token);
+  assert.ok(adotada, `não estabelecida adotada pela raiz legada: ${JSON.stringify(loja.sessions)}`);
+  assert.match(String(adotada.id), /^ses_local_\d+$/, 'id cunhado no padrão das sessões próprias');
+  assert.equal(carga.session, `tutor/${adotada.id}`);
+  assert.deepEqual(carga.messages.map((/** @type {any} */ m) => m.content[0].text), ['pergunta sem resposta']);
+  assert.ok(servidorSessoes.has(adotada.id), 'sessão cunhada garantida no servidor (POST {id})');
+  assert.ok(chamadasTutor.some((c) => c.metodo === 'POST' && c.rota === '/api/session' && c.corpo?.id === adotada.id),
+    'POST /api/session com o id cunhado');
+
+  const retorno = await desk.prompt({text: 'continua daí?', attemptId: 'tentativa-nao-estabelecida'});
+  assert.deepEqual(retorno, {streaming: true}, 'envio na não estabelecida é aceito, como na fiel');
+  assert.ok(chamadasTutor.some((c) => c.metodo === 'POST' && c.rota === `/api/session/${adotada.id}/prompt`),
+    'turno foi ao POST /prompt da sessão cunhada');
+
+  const recarga = await desk.connect();
+  const textosRecarga = recarga.messages.map((/** @type {any} */ m) => m.content.find((/** @type {any} */ p) => p.type === 'text')?.text);
+  assert.equal(textosRecarga.length, 3, `retrato antigo + turno novo, sem duplicar: ${JSON.stringify(textosRecarga)}`);
+  assert.equal(textosRecarga[0], 'pergunta sem resposta');
+  assert.ok(String(textosRecarga[1]).includes('continua daí?'), 'fala nova do aluno persistida');
+  assert.equal(textosRecarga[2], 'Resposta do tutor retomado.');
+
+  /* Listas sem duplicar também sem `ses_` no descritor: a raiz legada casa. */
+  const seletor = await desk.conversations();
+  const doLegado = seletor.filter((/** @type {any} */ l) => String(l.path || l.id || '').includes(adotada.id)
+    || String(l.path || l.id || '').includes(U_NAO_ESTABELECIDA));
+  assert.equal(doLegado.length, 1, `seletor sem duplicar: ${JSON.stringify(seletor.map((l) => l.path))}`);
+  const biblioteca = await desk.libraryChats();
+  const bibLegado = biblioteca.filter((/** @type {any} */ l) => l.title === 'Rascunho sem servidor' || String(l.session || '').includes(adotada.id));
+  assert.equal(bibLegado.length, 1, `biblioteca sem duplicar: ${JSON.stringify(biblioteca.map((l) => [l.title, l.session]))}`);
+  assert.deepEqual(legadoVirtual, legadoCopia, 'arquivo legado byte a byte intacto');
+});
+
+test('claude legado segue somente leitura', async () => {
   await desk.openSession(`legado:${arquivoClaude}`);
   await assert.rejects(desk.prompt({text: 'continua?'}), /somente leitura/i);
   assert.deepEqual(legadoVirtual, legadoCopia, 'leituras não tocaram o legado');
