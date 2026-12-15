@@ -51,17 +51,63 @@ O desenho segue o precedente: loja própria como fonte viva (`tutor-sessoes.json
 - Prova da fiel executada: 2 testes nomeados de `tests/opencode-adapter.test.mjs` da 1.5.3 verdes sem escrever na árvore (marcador temporal conferido); sonda HTTP no serve real v2.5.1 acima. `tests/legacy-session-ui.mjs` (Electron) foi lido, não executado — exige lançamento da fiel.
 - Isolamento: nenhum dado real em teste/sonda (FS virtual, servidor fake em memória, HOME temporário apagado); nenhum processo iniciado ficou vivo; symlink de `node_modules` emprestado removido antes dos commits.
 
+## 2ª parte — transcript importado (DECISÃO do Duet 17:25: seguir a 1.5.3)
+
+A fiel **injeta** `importedTranscript`: ao retomar opencode NÃO estabelecido com
+mensagens, `prepareNative` (`tutor-engine-host.cjs:232-235`) carimba uma vez
+`importedTranscript = importedTranscriptFromMessages(record.messages)` e
+`importedPrefixLength = record.messages.length` no descritor; `prepareOpenCode`
+(`:243`) passa `transcript: record.importedTranscript || ''` ao `openCodePrompt`,
+que o acrescenta ao fim com a cerca `Transcrição importada para continuar este
+estudo (sem estado nativo de ferramentas):` + `[Transcrição de terceiro...]` e
+neutraliza o fechamento (`desk-prompts.cjs:161-169,182-185`). Estabelecida não
+carimba (`!record.nativeEstablished`); o lateral não usa transcript (nenhuma
+leitura em `sidechat-*.cjs` da fiel).
+
+Porte (mesma branch, commit `2b685f6`, sync `54c218b`):
+- `leitor-host.mjs`: `abrirConversa` projeta `importedTranscript` e
+  `importedPrefixLength` do descritor legado quando presentes.
+- `shim-boot.mjs`: `adotarConversaLegadaOpencode` carimba na entrada da loja
+  própria (nunca no descritor legado) o transcript existente do legado ou, se
+  `!nativeEstablished` e há mensagens, `transcricaoImportada(mensagensBase)`
+  (espelho de `importedTranscriptFromMessages` já existente em `backup-regras.mjs`)
+  e `importedPrefixLength`; `instrucoesFatos(sessaoId)` devolve o
+  `transcript` da entrada da loja da sessão.
+- `apoio-shim.mjs`: `publicarInstrucoes` aguarda `instrucoesFatos(serverId)`;
+  `instrucoes-tutor.mjs`: `montarInstrucoesTutor` passa `transcript` a
+  `instrucoesCompletasTutor` (que já tinha os marcadores/cerca fiéis).
+- `casca.html` regenerado pelo gerador (`sha256-QrV50wsFoGoxUhHD9CIy77G1Hucp24cVB2Bjf4QM8JA=`, 3×).
+- Vermelho real (testes antes da correção): `casca-retomada-legada` falhou em
+  `transcript importado carimbado na adoção da não estabelecida` (actual
+  `undefined` × expected `'user: pergunta sem resposta'`) e `casca-tutor-b11`
+  falhou em `montarInstrucoesTutor` não carregar `transcript`; 15 pass / 2 fail.
+- Verde: `casca-retomada-legada` + `casca-retomada-sidechat-legado` +
+  `casca-tutor-b11` + `casca-leitor-conversas` + `casca-paleta-caixa` +
+  `casca-estrutural` + `guardas-ci` = **88/88**; `check` 336; `fidelidade` 673,
+  nenhum byte divergiu. O teste de integração prova o corpo do `PUT
+  .../instructions/entries/mesa` da não estabelecida com o transcript cercado
+  (`user: pergunta sem resposta`) e que a estabelecida não recebe o bloco.
+
+## Lacunas restantes
+
+- Herdadas das fatias anteriores, sem mudança aqui: retrato acima do teto de
+  8 MiB da loja própria não persiste (log nomeado; a carga relê o descritor);
+  `delivery: uncertain`/marcas de turno do descritor legado não são projetadas
+  na retomada; no lateral, a fiel grava nos dois descritores legados e o porte
+  só na loja própria (migração unidirecional, arquivos legados nunca escritos).
+- O turno ponta a ponta no app Tauri compilado não foi rodado (nenhum `.rs`
+  mudou; o caminho JS é o mesmo do tutor/lateral próprios já provados, coberto
+  pelo fake com estado e pela sonda HTTP real).
+- `importedTranscript` de pacote/handoff em sessão própria (outro caminho da
+  fiel) fica fora desta fatia; aqui só o legado retomado.
+
 ## Commits locais (sem push, sem trailer)
 
-- Implementação: `76fca73` — "retomada-legado-restante: opencode legado não estabelecido retoma na principal e no lateral".
-- Este registro: commit documental seguinte, na mesma branch `t3/retomada-legado-restante` (o hash dele vai no relatório final da sessão, como nas fatias anteriores).
-- Disco no fim: `df -k /` = 53.456.844 KiB disponíveis (21% usado) na hora do commit de implementação.
-
-## Lacunas e DECISÃO PARA O DUET
-
-- **DECISÃO PARA O DUET — transcript importado da fiel:** ao retomar um opencode não estabelecido com mensagens, a fiel carimba `importedTranscript` uma vez (`tutor-engine-host.cjs:232-235`) e o inclui no prompt do tutor, para o modelo ver o histórico numa sessão recém-criada no servidor. O porte (precedente da fatia `retomada-legada`, mantido aqui) preserva o histórico visível no retrato/mescla, mas não injeta o transcript no prompt — numa sessão recriada vazia no servidor do porte, o modelo parte sem o contexto antigo. Injetar exigiria tocar a montagem do prompt do apoio (blast maior); fica como decisão/fatia própria se o Duet quiser paridade total também no contexto do modelo.
-- Herdadas das fatias anteriores, sem mudança aqui: retrato acima do teto de 8 MiB da loja própria não persiste (log nomeado; a carga relê o descritor); `delivery: uncertain`/marcas de turno do descritor legado não são projetadas na retomada; no lateral, a fiel grava nos dois descritores legados e o porte só na loja própria (migração unidirecional, arquivos legados nunca escritos).
-- O turno ponta a ponta no app Tauri compilado não foi rodado (nenhum `.rs` mudou; o caminho JS é o mesmo do tutor/lateral próprios já provados, coberto pelo fake com estado e pela sonda HTTP real).
+- Implementação original: `76fca73`; este resultado original: `07b976c`.
+- 2ª parte (importedTranscript): `2b685f6` (código/testes/casca.html) +
+  `54c218b` (sync com a fase-1 `bd87713`/`f12c71b`, conflito só em
+  `casca.html` resolvido restaurando a da fase-1 e rodando o gerador) + commit
+  documental seguinte. Disco: ~50 GB livres em `/`.
 
 ## Recomendação para a PARIDADE (item 2) — sem editar o arquivo
 
