@@ -114,7 +114,34 @@ Runs analisados (horários UTC): 5 da fase-1 e 5 de branches `t3/*`.
   `select(.path | endswith("tauri-builds.yml"))` (sem citar o nome do
   binário); a guarda local passa 27/27 e `check` 335 / fidelidade 673.
   O `node_modules` cache chegou a ser salvo no run B (etapa 9).
-- **Run C** (SHA do commit de correção): suíte completa fria com o
-  workflow novo; **Run D** (commit seguinte com este RESULTADO
-  atualizado): cache quente — números antes/depois preenchidos após
-  os dois runs.
+- **Run C `49637937312` (ab1686a, correção da guarda)**: **verde 3
+  SOs**, suíte completa, primeiro run bem-sucedido no ref
+  `t3/ci-rapido`. Números (por job, gh api): total 920 s; fila
+  linux/windows 3 s, macos 16 s; **macOS 881 s** (build 463 s +
+  cargo test 209 s + testes npm 33 s + save Rust 30 s);
+  **Windows 743 s** (build 380 s + cargo test 47 s + npm 25 s);
+  **Linux 538 s** (build 318 s + deps 33 s + cargo test 23 s + npm
+  19 s). O cache de `node_modules` foi restaurado do run B
+  (npm ci pulado, ~1 s); o cache Rust do Swatinem **não existia no
+  ref** (run B falhou antes do build) → build frio como esperado,
+  mais ~23–25 s de download/restauração do Swatinem e 12–34 s de
+  post-save por SO. Comparado aos runs frios de branch antes
+  (816–1030 s; mediana ~897 s), o run C frio fica na mesma faixa —
+  **sem ganho prometido em branch nova**, como Duet pediu para
+  medir e declarar.
+- **Run D** (commit seguinte com este RESULTADO atualizado): mesmo
+  ref `t3/ci-rapido`, cache Rust quente do run C → mede o ganho real
+  do cache (números após terminar).
+- **Escopo honesto do cache (Duet 17:25)**: o cache do Actions é
+  lido por branch; só a branch padrão do repo é compartilhada entre
+  branches. `main`/branch padrão **não foram tocadas**. Logo, uma
+  `t3/*` nova **não** lê o cache da fase-1: continua fria no primeiro
+  run; o ganho do cache vale para runs repetidos no mesmo ref
+  (fase-1 em runs completos após um primeiro verde; pushes
+  sucessivos na mesma branch). O primeiro run de uma `t3/*` nova
+  depois desta mudança será medido no run E (branch nova apontando
+  para o SHA do run D) e relatado sem prometer ganho inexistente.
+- **Limpeza de caches**: os 34 caches apagados eram **só** deste
+  repositório (`FariaDev/Experimentos`), refs `t3/*` já mescladas
+  nesta janela; nenhum cache de outro repositório foi tocado e a
+  branch padrão/`main` não foi alterada.
