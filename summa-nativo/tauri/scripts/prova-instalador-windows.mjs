@@ -51,8 +51,14 @@ function pastasInstalacao() {
   return candidates;
 }
 
-export function acharExeInstalado() {
-  for (const pasta of pastasInstalacao()) {
+export function acharExeInstalado(rotulo = 'nsis') {
+  // MSI do Tauri instala em ProgramFiles\Summa (per-machine) e o atalho
+  // dele é advertised (alvo vazio no WScript); sem isto a sobra do NSIS
+  // em Local\Summa venceria a varredura na fase MSI.
+  const pastas = rotulo === 'msi'
+    ? [...pastasInstalacao()].sort((a, b) => Number(b.includes('Program Files')) - Number(a.includes('Program Files')))
+    : pastasInstalacao();
+  for (const pasta of pastas) {
     if (!existsSync(pasta)) continue;
     const exes = readdirSync(pasta).filter((nome) => nome.toLowerCase().endsWith('.exe')
       && !nome.toLowerCase().startsWith('uninstall'));
@@ -110,8 +116,8 @@ function desinstalarNsis(exeInstalado) {
   rodarSilencioso(desinstalador, ['/S'], 180000);
 }
 
-function instalarMsi(msi) {
-  rodarSilencioso('msiexec.exe', ['/i', msi, '/qn', '/norestart', 'REBOOT=ReallySuppress'], 300000);
+function instalarMsi(msi, logVerbosO) {
+  rodarSilencioso('msiexec.exe', ['/i', msi, '/qn', '/norestart', 'REBOOT=ReallySuppress', '/l*vx', logVerbosO], 300000);
 }
 
 function desinstalarMsi(msi) {
@@ -195,17 +201,27 @@ function criarAjudante() {
 
 async function provarUmInstalador(rotulo, caminhoInstalador, win) {
   let exeInstalado = null;
+  const logMsiVerbosO = path.join(RAIZ_TAURI, 'prova-msi-install.log');
   try {
-    if (rotulo === 'nsis') instalarNsis(caminhoInstalador); else instalarMsi(caminhoInstalador);
-    exeInstalado = await esperarAte(() => acharExeInstalado(), 60000, `exe instalado (${rotulo}) não apareceu`);
+    if (rotulo === 'nsis') instalarNsis(caminhoInstalador); else instalarMsi(caminhoInstalador, logMsiVerbosO);
+    exeInstalado = await esperarAte(() => acharExeInstalado(rotulo), 60000, `exe instalado (${rotulo}) não apareceu`);
     const atalho = acharAtalho();
     if (atalho) {
       // O alvo do atalho é a verdade do instalador em teste (sobra de um
       // instalador anterior na mesma pasta não vale como prova do outro).
+      // O atalho MSI é advertised: o alvo volta vazio e valem a preferência
+      // por Program Files em acharExeInstalado(rotulo) e o log verboso.
       try {
         const alvo = await win('alvo', atalho);
+        registrar(`PROVA|instalador=${rotulo}|alvoAtalho=${alvo || '(vazio)'}`);
         if (alvo && existsSync(alvo)) exeInstalado = alvo;
       } catch { /* cai para o exe descoberto por varredura */ }
+    }
+    if (rotulo === 'msi' && existsSync(logMsiVerbosO)) {
+      const linhasCa = readFileSync(logMsiVerbosO, 'utf8').split(/\r?\n/)
+        .filter((l) => l.includes('DefinirAumidAtalhoSumma'))
+        .map((l) => l.trim().slice(0, 240)).slice(0, 6).join(' | ');
+      registrar(`PROVA|instalador=msi|logVerbosOca=${linhasCa || '(sem linha da CustomAction)'}`);
     }
     const aumidAntes = atalho ? await win('aumid', atalho) : '';
     registrar(`PROVA|instalador=${rotulo}|arquivo=${caminhoInstalador}|exe=${exeInstalado}|atalho=${atalho || '(nenhum)'}|aumidInstalador=${aumidAntes || '(vazio)'}|aumidFiel=${AUMID_FIEL}`);
@@ -214,12 +230,13 @@ async function provarUmInstalador(rotulo, caminhoInstalador, win) {
       try { diag = await win('diag', atalho); } catch (erro) { diag = `erro: ${erro.message}`; }
     }
     registrar(`PROVA|instalador=${rotulo}|diagAtalho=${diag}`);
-    const logDefinir = path.join(path.dirname(exeInstalado), 'definir-aumid.log');
-    if (existsSync(logDefinir)) {
-      registrar(`PROVA|instalador=${rotulo}|logDefinirAumid=${readFileSync(logDefinir, 'utf8').replace(/\s+/g, ' ').slice(0, 400)}`);
-    } else {
-      registrar(`PROVA|instalador=${rotulo}|logDefinirAumid=(ausente em ${logDefinir})`);
-    }
+    const candidatosLog = [path.dirname(exeInstalado)];
+    for (const pasta of pastasInstalacao()) if (!candidatosLog.includes(pasta)) candidatosLog.push(pasta);
+    const achadosLog = candidatosLog
+      .map((pasta) => path.join(pasta, 'definir-aumid.log'))
+      .filter((caminho) => existsSync(caminho))
+      .map((caminho) => `${caminho}=[${readFileSync(caminho, 'utf8').replace(/\s+/g, ' ').slice(0, 300)}]`);
+    registrar(`PROVA|instalador=${rotulo}|logDefinirAumid=${achadosLog.join(' ') || `(ausente; procurado em ${candidatosLog.join('; ')})`}`);
     const entregou = await lancarEProvarNotificacao(exeInstalado, rotulo);
     const atalhoDepois = acharAtalho();
     const aumidDepois = atalhoDepois ? await win('aumid', atalhoDepois) : '';
