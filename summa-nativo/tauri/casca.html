@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-cmwOqxfLez2Yup/wWDzjjMsSFRzMPBS/mP8ZCunWtJk=' 'wasm-unsafe-eval' 'sha256-cmwOqxfLez2Yup/wWDzjjMsSFRzMPBS/mP8ZCunWtJk=' 'sha256-cmwOqxfLez2Yup/wWDzjjMsSFRzMPBS/mP8ZCunWtJk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-M9CjbjdaSp6O54gxaIpLFaEnjxZj8PqlRhUph325780=' 'wasm-unsafe-eval' 'sha256-M9CjbjdaSp6O54gxaIpLFaEnjxZj8PqlRhUph325780=' 'sha256-M9CjbjdaSp6O54gxaIpLFaEnjxZj8PqlRhUph325780='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -10872,7 +10872,8 @@ const SPEC_CONTADOR_B7 = {
  *   cursoAtual?: () => ({id?: string} | undefined),
  *   enviarTextoTutor?: (texto: string) => Promise<any>,
  *   gravarNotaCurso?: (titulo: string, conteudo: string) => Promise<{title: string, rel: string, path: string}>,
- *   temaAtual?: () => string}} deps
+ *   temaAtual?: () => string,
+ *   lerAtividadesLegadas?: () => Promise<{items: Record<string, any>[], states: Record<string, any>}>}} deps
  */
 function criarMetodosCartaoAtividades(deps) {
   /* Preguiçoso: a fábrica pode nascer na semente do boot, antes de o ESM
@@ -10968,8 +10969,54 @@ function criarMetodosCartaoAtividades(deps) {
     return store;
   }
 
+  /* Atividades históricas da 1.5.3 (`activities/` legado), fundidas em
+     memória na leitura: a loja própria manda (mesmo id+versão fica a do
+     porte) e o estado próprio manda por chave. A fusão não grava nada;
+     uma gravação posterior da loja copia as legadas para `activities.json`
+     (import idempotente pela mesma deduplicação), sem tocar nos arquivos
+     legados. Spec legado fora do contrato do porte é pulada, não inventada. */
+  /** @type {{items: Record<string, any>[], states: Record<string, any>} | null} */
+  let legadasEmCache = null;
+
   async function lerAtividades() {
-    return normalizarStoreAtividades(await lerStoreCartao('activities.json', null));
+    const store = normalizarStoreAtividades(await lerStoreCartao('activities.json', null));
+    if (typeof deps.lerAtividadesLegadas !== 'function') return store;
+    if (!legadasEmCache) {
+      try {
+        const lidas = await deps.lerAtividadesLegadas();
+        legadasEmCache = {
+          items: Array.isArray(lidas?.items) ? lidas.items : [],
+          states: ehObjetoCartao(lidas?.states) ? lidas.states : {},
+        };
+      } catch {
+        legadasEmCache = {items: [], states: {}};
+      }
+    }
+    for (const item of legadasEmCache.items) {
+      if (!ehObjetoCartao(item) || typeof item.id !== 'string' || !item.id) continue;
+      if (store.items.some((proprio) => proprio.id === item.id && proprio.version === item.version)) continue;
+      /** @type {any} */
+      let spec;
+      try { spec = normalizarSpecAtividade(item.spec); } catch { continue; }
+      store.items.push({
+        id: item.id,
+        version: Number.isInteger(item.version) && item.version >= 1 ? item.version : 1,
+        hash: typeof item.hash === 'string' ? item.hash : '',
+        conversationId: typeof item.conversationId === 'string' ? item.conversationId : '',
+        generation: Number.isInteger(item.generation) ? item.generation : 1,
+        courseId: typeof item.courseId === 'string' ? item.courseId : '',
+        toolCallId: typeof item.toolCallId === 'string' ? item.toolCallId : '',
+        ...(typeof item.pieceCallId === 'string' && item.pieceCallId ? {pieceCallId: item.pieceCallId} : {}),
+        scopeRef: '',
+        createdAt: Number.isFinite(item.createdAt) ? item.createdAt : 0,
+        spec,
+      });
+      if (store.items.length >= MAX_ITENS_ATIVIDADE) break;
+    }
+    for (const [chave, entrada] of Object.entries(legadasEmCache.states)) {
+      if (!(chave in store.states)) store.states[chave] = entrada;
+    }
+    return store;
   }
 
   async function gravarAtividades(store) {
@@ -15571,7 +15618,8 @@ function refsLimpasLateral(raw, t) {
  *   xoppPermitido: (xopp: string) => boolean, idioma: () => string,
  *   modeloPrincipal: () => string | null, tradutorPrincipalOcupado: () => boolean,
  *   cartao: () => any, definirSessaoCartaoForcada: (sessao: string | null) => void,
- *   recusaRodada?: () => string | null | Promise<string | null>, agora?: () => number, uuid?: () => string}} deps a fiação do shim
+ *   recusaRodada?: () => string | null | Promise<string | null>, agora?: () => number, uuid?: () => string,
+ *   lerLateralLegado?: () => Promise<{mapping: Record<string, string>, descriptors: Record<string, any>}>}} deps a fiação do shim
  * @returns {Record<string, any>} o host do lateral para o shim montar
  */
 function criarLateral(deps) {
@@ -15586,6 +15634,27 @@ function criarLateral(deps) {
   };
   /** @type {{mapping: Record<string, string>, descriptors: Record<string, any>, counter: number} | null} */
   let loja = null;
+  /* Laterais históricos da 1.5.3 (`sidechats/` legado), lidos uma vez pelo
+     leitor e mantidos FORA da loja do porte: exibem em leitura (payload da
+     leitura fiel) e nunca são gravados em `sidechats.json` — salvar um
+     descritor legado recusaria aqui em vez de virar cópia silenciosa. */
+  /** @type {{mapping: Record<string, string>, descriptors: Record<string, any>} | null} */
+  let legados = null;
+
+  async function carregarLegados() {
+    if (legados) return legados;
+    legados = {mapping: {}, descriptors: {}};
+    if (typeof deps.lerLateralLegado !== 'function') return legados;
+    try {
+      const lido = await deps.lerLateralLegado();
+      if (ehObjetoLateral(lido?.descriptors)) legados.descriptors = lido.descriptors;
+      if (ehObjetoLateral(lido?.mapping)) legados.mapping = lido.mapping;
+    } catch (erro) {
+      deps.registrarChamada('sidechatLegado', `laterais legados não lidos: ${erro}`);
+    }
+    return legados;
+  }
+
   /** @type {Map<string, any>} entradas vivas por id do lateral */
   const entradas = new Map();
   const sessoesProntas = new Set();
@@ -15618,6 +15687,9 @@ function criarLateral(deps) {
 
   /** @param {any} descritor */
   async function salvarDescritor(descritor) {
+    /* Descritor legado é somente-leitura: gravar a loja do porte com ele
+       viraria cópia própria silenciosa (e o arquivo legado intocado). */
+    if (descritor.legado === true) return;
     descritor.updatedAt = agora();
     if (loja) loja.descriptors[descritor.id] = descritor;
     await gravarLoja();
@@ -15765,13 +15837,19 @@ function criarLateral(deps) {
     const id = typeof input === 'string' ? input : input?.id;
     if (typeof id !== 'string' || !ID_LATERAL_RE.test(id)) throw Error('Chat lateral inválido.');
     await carregarLoja();
-    const descritor = loja?.descriptors[id];
+    let descritor = loja?.descriptors[id];
+    if (!descritor) {
+      /* Histórico da 1.5.3: o mesmo payload de leitura, sem canal — motor
+         antigo (pi/claude) abre só para leitura também aqui. */
+      const historicos = await carregarLegados();
+      descritor = historicos.descriptors[id];
+    }
     if (!descritor) throw Error(t('err.sidechat.notFound'));
     const ctx = deps.sessaoPrincipal();
     if (!escopoConfere(descritor.mainSession, ctx.path, descritor.courseId, ctx.courseId)) {
       throw Error(t('err.sidechat.wrongSession'));
     }
-    if (descritor.engine !== 'opencode') throw Error(t('err.sidechat.engineChanged'));
+    if (descritor.legado !== true && descritor.engine !== 'opencode') throw Error(t('err.sidechat.engineChanged'));
     const viva = entradas.get(id);
     if (viva && viva.descriptor.mainSession === descritor.mainSession) {
       if (!viva.channelReady) await recuperarDescritor(viva.descriptor);
@@ -15918,7 +15996,7 @@ function criarLateral(deps) {
     const descritor = entrada.descriptor;
     return {
       id: descritor.id,
-      engine: 'opencode',
+      engine: typeof descritor.engine === 'string' && descritor.engine ? descritor.engine : 'opencode',
       model: typeof descritor.model === 'string' && descritor.model ? descritor.model : null,
       messages: mensagensVisiveis(descritor),
       draft: typeof descritor.draft === 'string' ? descritor.draft : '',
@@ -16114,16 +16192,27 @@ function criarLateral(deps) {
 
   const metodos = {
     sidechatOpen: async (input = {}) => {
-      /* Desligado (S1, DECISÃO D21): o painel abre vazio e logado; o payload
-         local fiel (descritor do store) fica para a fatia do lateral desligado. */
-      if (!deps.tutorLigado()) {
-        deps.registrarChamada('sidechatOpen', 'tutor desligado: painel vazio');
-        return {};
-      }
       if (!ehObjetoLateral(input)) throw Error('Pedido inválido.');
       if (input.fresh !== undefined && typeof input.fresh !== 'boolean') throw Error('Pedido inválido.');
       refsLimpasLateral(input.refs, t);
       const ctx = deps.sessaoPrincipal();
+      /* Lateral histórico da conversa legada aberta: o painel mostra o
+         descritor da 1.5.3 em leitura mesmo desligado (a leitura fiel do
+         store é local); conversa nova continua atrás do portão do tutor. */
+      if (input.fresh !== true) {
+        const historicos = await carregarLegados();
+        const legadoId = historicos.mapping[ctx.path] || '';
+        const legado = legadoId ? historicos.descriptors[legadoId] : undefined;
+        if (legado && escopoConfere(legado.mainSession, ctx.path, legado.courseId, ctx.courseId)) {
+          deps.registrarReal('sidechatOpen', `lateral legado ${legado.id} em leitura`);
+          return payloadPara(await resolverEntrada({id: legado.id}));
+        }
+      }
+      /* Desligado (S1, DECISÃO D21): o painel abre vazio e logado. */
+      if (!deps.tutorLigado()) {
+        deps.registrarChamada('sidechatOpen', 'tutor desligado: painel vazio');
+        return {};
+      }
       await carregarLoja();
       if (input.fresh !== true && loja) {
         const existente = loja.descriptors[loja.mapping[ctx.path] || ''];
@@ -16152,7 +16241,18 @@ function criarLateral(deps) {
       return payloadPara(entrada);
     },
     sidechatRead: async (input = {}) => {
-      if (!deps.tutorLigado()) return deps.stubNomeado('sidechatRead')(input);
+      if (!deps.tutorLigado()) {
+        /* Leitura histórica é local (store da fiel): descritor legado abre
+           em leitura desligado; o resto segue o stub nomeado de sempre. */
+        const historicos = await carregarLegados();
+        const idLido = typeof input === 'string' ? input : input?.id;
+        const idsDoIndice = new Set(Object.values(historicos.mapping));
+        if (typeof idLido === 'string' && (historicos.descriptors[idLido] || idsDoIndice.has(idLido))) {
+          /* No índice mas sem descritor válido: o resolver diz não-encontrado. */
+          return payloadPara(await resolverEntrada(input));
+        }
+        return deps.stubNomeado('sidechatRead')(input);
+      }
       deps.registrarReal('sidechatRead', 'leitura do lateral sem tocar o motor');
       return payloadPara(await resolverEntrada(input));
     },
@@ -16162,6 +16262,9 @@ function criarLateral(deps) {
         return {sent: false, retryable: true, error: TEXTO_OPENCODE_AUSENTE};
       }
       const entrada = await resolverEntrada(input);
+      if (entrada.descriptor.legado === true) {
+        return {sent: false, retryable: false, error: 'Chat lateral legado somente leitura: abra uma conversa nova para continuar.'};
+      }
       const recusa = typeof deps.recusaRodada === 'function' ? await deps.recusaRodada() : null;
       if (recusa) return {sent: false, retryable: false, error: recusa};
       return enviarInterno(entrada, input);
@@ -16199,6 +16302,7 @@ function criarLateral(deps) {
     sidechatSave: async (input = {}) => {
       if (!deps.tutorLigado()) return deps.stubNomeado('sidechatSave')(input);
       const entrada = await resolverEntrada(input);
+      if (entrada.descriptor.legado === true) throw Error('Chat lateral legado somente leitura.');
       if (typeof input.draft !== 'string') throw Error('Rascunho inválido.');
       entrada.descriptor.draft = input.draft.slice(0, MAX_RASCUNHO);
       await salvarDescritor(entrada.descriptor);
@@ -16207,6 +16311,7 @@ function criarLateral(deps) {
     sidechatSetModel: async (input = {}) => {
       if (!deps.tutorLigado()) return deps.stubNomeado('sidechatSetModel')(input);
       const entrada = await resolverEntrada(input);
+      if (entrada.descriptor.legado === true) throw Error('Chat lateral legado somente leitura.');
       /** @type {string} */
       let modelo = '';
       if (typeof input.model === 'string') modelo = umaLinhaLateral(input.model).slice(0, 128);
@@ -16227,6 +16332,7 @@ function criarLateral(deps) {
     sidechatContext: async (input = {}) => {
       if (!deps.tutorLigado()) return deps.stubNomeado('sidechatContext')(input);
       const entrada = await resolverEntrada(input);
+      if (entrada.descriptor.legado === true) throw Error('Chat lateral legado somente leitura.');
       entrada.descriptor.context = await snapshotOuFalha(input.refs);
       await salvarDescritor(entrada.descriptor);
       deps.registrarReal('sidechatContext', 'contexto do lateral renovado pela ação explícita');
@@ -19105,6 +19211,927 @@ function criarBiblioteca(deps) {
 
 {ARQUIVO_ROTULOS, MAX_BYTES_ROTULOS, MAX_ITENS_ROTULOS, analisarLojaRotulos, criarBiblioteca, identidadeBiblioteca, montarLinhasBiblioteca, rotulosDe, validarPatchBiblioteca};
 
+/* Normalização de mensagens legadas para a forma do renderer (espelho de
+   `src/agents/history.cjs` da 1.5.3): bruto do SDK/descritor/Pi → lista
+   {role, content[], timestamp?, uuid?, serverId?, model?} na ordem de
+   origem, com toolResult virando mensagem própria no ponto em que apareceu
+   e imagem por referência `{attachment}` preservada para o leitor resolver
+   os bytes. Lixo é pulado; nada lança. Módulo irmão de `leitor-legado.mjs`
+   (que importa daqui), como `history.cjs` para `conversations.cjs`. */
+
+const MAX_TEXTO = 400000;
+const MAX_FERRAMENTA = 200;
+const MAX_ARGUMENTOS = 262144;
+const MAX_IMAGEM_BYTES = 8 * 1024 * 1024;
+const MAX_IMAGEM_CHARS = Math.ceil(MAX_IMAGEM_BYTES / 3) * 4;
+const MAX_FONTE = 2000;
+const MAX_PARTES = 200;
+const MAX_DETALHES = 20000;
+const MAX_MODELO = 400;
+const PAPEIS = {user: 'user', assistant: 'assistant', toolResult: 'toolResult', tool_result: 'toolResult', 'tool-result': 'toolResult', tool: 'toolResult'};
+
+/** @param {unknown} valor @returns {boolean} objeto simples */
+function ehObjetoLegado(valor) {
+  return !!valor && typeof valor === 'object' && !Array.isArray(valor);
+}
+
+/** @param {unknown} valor @returns {string} texto ou vazio (número finito vira texto, como o fiel) */
+function textoLegado(valor) {
+  return typeof valor === 'string' ? valor : (typeof valor === 'number' && Number.isFinite(valor) ? String(valor) : '');
+}
+
+/** @param {string} texto @param {number} teto @returns {string} */
+function cortar(texto, teto) {
+  return texto.length > teto ? texto.slice(0, teto) : texto;
+}
+
+/** @param {unknown} valor @returns {{model: string, modelName: string} | null} campos do modelo (espelho `modelFields`) */
+function camposModeloLegado(valor) {
+  let completo = '';
+  if (typeof valor === 'string') completo = valor.trim();
+  else if (ehObjetoLegado(valor)) {
+    const provedor = textoLegado(valor.providerID || valor.provider).trim();
+    const id = textoLegado(valor.id || valor.modelID).trim();
+    completo = provedor && id ? `${provedor}/${id}` : id;
+  }
+  if (!completo) return null;
+  completo = cortar(completo, MAX_MODELO);
+  const corte = completo.indexOf('/');
+  const modelName = corte > 0 && corte < completo.length - 1 ? completo.slice(corte + 1) : completo;
+  return {model: completo, modelName};
+}
+
+/** @param {unknown} valor @returns {unknown} detalhe JSON dentro do teto, ou undefined */
+function detalheLimitado(valor) {
+  if (valor === undefined) return undefined;
+  try {
+    const json = JSON.stringify(valor);
+    if (typeof json !== 'string') return undefined;
+    if (json.length > MAX_DETALHES) return {truncated: true, length: json.length};
+    const lido = JSON.parse(json);
+    return lido === null ? undefined : lido;
+  } catch { return undefined; }
+}
+
+/** @param {Record<string, any>} bloco @returns {Record<string, any> | null} */
+function parteImagemLegada(bloco) {
+  const aninhada = ehObjetoLegado(bloco.source) ? bloco.source : null;
+  let dados = textoLegado(aninhada ? aninhada.data : bloco.data);
+  let mime = textoLegado(aninhada ? (aninhada.media_type || aninhada.mimeType) : (bloco.mimeType || bloco.mime));
+  const anexo = textoLegado(bloco.attachment);
+  const ref = typeof bloco.source === 'string' ? bloco.source : (typeof bloco.ref === 'string' ? bloco.ref : '');
+  if (!dados && anexo && anexo.length <= 100) {
+    const parte = {type: 'image', attachment: anexo, mimeType: cortar(mime || 'image/png', 100)};
+    if (ref) parte.source = cortar(ref, MAX_FONTE);
+    const tamanho = Number(bloco.bytes);
+    if (Number.isInteger(tamanho) && tamanho > 0 && tamanho <= MAX_IMAGEM_BYTES) parte.bytes = tamanho;
+    return parte;
+  }
+  if (!dados) return null;
+  if (dados.startsWith('data:')) {
+    const casa = /^data:([^;,]*);base64,([A-Za-z0-9+/=]*)$/.exec(dados);
+    if (!casa) return null;
+    mime = mime || casa[1];
+    dados = casa[2];
+    if (!dados) return null;
+  }
+  if (dados.length > MAX_IMAGEM_CHARS) return null;
+  const parte = {type: 'image', data: dados, mimeType: cortar(mime || 'image/png', 100)};
+  if (ref) parte.source = cortar(ref, MAX_FONTE);
+  return parte;
+}
+
+/** @param {unknown} valor @returns {any} */
+function argumentosLegados(valor) {
+  if (valor == null) return {};
+  if (typeof valor === 'string') {
+    try { const lido = JSON.parse(valor); return lido == null ? {} : lido; } catch { return {}; }
+  }
+  return valor;
+}
+
+/** @param {Record<string, any>} bloco @returns {Record<string, any>} */
+function parteChamadaLegada(bloco) {
+  const parte = {type: 'toolCall'};
+  const id = cortar(textoLegado(bloco.id), MAX_FERRAMENTA);
+  const nome = cortar(textoLegado(bloco.name), MAX_FERRAMENTA);
+  if (id) parte.id = id;
+  if (nome) parte.name = nome;
+  if (bloco.result !== undefined) parte.result = cortar(textoLegado(bloco.result), MAX_TEXTO);
+  if (bloco.isError === true) parte.isError = true;
+  const fim = Number(bloco.endedAt);
+  if (Number.isFinite(fim) && fim > 0) parte.endedAt = fim;
+  if (bloco.argumentsTruncated === true) {
+    parte.arguments = {};
+    parte.argumentsTruncated = true;
+    return parte;
+  }
+  const args = argumentosLegados(bloco.arguments !== undefined ? bloco.arguments : bloco.input);
+  let json = null;
+  try { json = JSON.stringify(args); } catch { /* cai no truncado abaixo */ }
+  if (json == null || json.length > MAX_ARGUMENTOS) {
+    parte.arguments = {};
+    parte.argumentsTruncated = true;
+  } else {
+    parte.arguments = args;
+  }
+  return parte;
+}
+
+/** @param {Record<string, any>} bloco @returns {Record<string, any>} */
+function parteResultadoLegada(bloco) {
+  const toolCallId = cortar(textoLegado(bloco.tool_use_id || bloco.toolCallId || bloco.id), MAX_FERRAMENTA);
+  let texto = '';
+  if (typeof bloco.content === 'string') texto = bloco.content;
+  else if (Array.isArray(bloco.content)) {
+    texto = bloco.content.map((item) => typeof item === 'string' ? item : textoLegado(item && item.text)).filter(Boolean).join('\n');
+  } else if (typeof bloco.text === 'string') texto = bloco.text;
+  return {
+    type: 'toolResult', toolCallId,
+    text: cortar(texto, MAX_TEXTO),
+    isError: bloco.is_error === true || bloco.isError === true,
+  };
+}
+
+/** @param {unknown} bloco @returns {Record<string, any> | null} */
+function parteLegada(bloco) {
+  if (typeof bloco === 'string') return {type: 'text', text: cortar(bloco, MAX_TEXTO)};
+  if (!ehObjetoLegado(bloco)) return null;
+  const tipo = textoLegado(bloco.type);
+  if (tipo === 'text') return {type: 'text', text: cortar(textoLegado(bloco.text), MAX_TEXTO)};
+  if (tipo === 'thinking') {
+    const pensando = cortar(textoLegado(bloco.thinking !== undefined ? bloco.thinking : bloco.text), MAX_TEXTO);
+    return pensando ? {type: 'thinking', thinking: pensando} : null;
+  }
+  if (tipo === 'image') return parteImagemLegada(bloco);
+  if (tipo === 'tool_use' || tipo === 'toolCall') return parteChamadaLegada(bloco);
+  if (tipo === 'tool_result' || tipo === 'toolResult') return parteResultadoLegada(bloco);
+  return null;
+}
+
+/** @param {Record<string, any>} entrada @param {Record<string, any>} fonte @returns {number} */
+function carimboLegado(entrada, fonte) {
+  for (const valor of [fonte.timestamp, entrada.timestamp, fonte.createdAt, fonte.created_at, entrada.createdAt]) {
+    const numero = Number(valor);
+    if (Number.isFinite(numero) && numero > 0) return numero;
+  }
+  return 0;
+}
+
+/** @param {string} papel @param {Record<string, any>[]} partes @param {number} carimbo
+ * @param {{model: string, modelName: string} | null} modelo @param {string} uuid @param {string} serverId
+ * @returns {Record<string, any>} */
+function mensagemLegada(papel, partes, carimbo, modelo, uuid, serverId) {
+  const mensagem = {role: papel, content: partes.slice(0, MAX_PARTES)};
+  if (carimbo) mensagem.timestamp = carimbo;
+  if (uuid) mensagem.uuid = uuid;
+  if (serverId) mensagem.serverId = serverId;
+  if (modelo) Object.assign(mensagem, modelo);
+  return mensagem;
+}
+
+/** @param {Record<string, any>} resultado @param {number} carimbo @param {unknown} detalhes
+ * @returns {Record<string, any>} */
+function mensagemResultadoLegada(resultado, carimbo, detalhes) {
+  const mensagem = {role: 'toolResult', content: [{type: 'text', text: cortar(textoLegado(resultado.text), MAX_TEXTO)}]};
+  if (carimbo) mensagem.timestamp = carimbo;
+  if (textoLegado(resultado.toolCallId)) mensagem.toolCallId = cortar(textoLegado(resultado.toolCallId), MAX_FERRAMENTA);
+  if (resultado.isError === true) mensagem.isError = true;
+  const cap = detalhes !== undefined ? detalheLimitado(detalhes) : detalheLimitado(resultado.details);
+  if (cap !== undefined) mensagem.details = cap;
+  return mensagem;
+}
+
+/** @param {any} entrada @returns {Record<string, any>[]} */
+function normalizarUmaLegada(entrada) {
+  const fonte = ehObjetoLegado(entrada.message) ? entrada.message : entrada;
+  const papel = PAPEIS[textoLegado(fonte.role || entrada.role)];
+  if (!papel) return [];
+  const carimbo = carimboLegado(entrada, fonte);
+  const uuid = cortar(textoLegado(fonte.uuid || entrada.uuid), MAX_FERRAMENTA);
+  const serverId = cortar(textoLegado(fonte.serverId || entrada.serverId), MAX_FERRAMENTA);
+  const modelo = papel === 'assistant'
+    ? camposModeloLegado(fonte.model !== undefined ? fonte.model : entrada.model) : null;
+  const detalhesMensagem = detalheLimitado(fonte.details !== undefined ? fonte.details : entrada.details);
+  const detalhes = detalhesMensagem !== undefined ? detalhesMensagem : detalheLimitado(entrada.tool_use_result);
+  const blocos = typeof fonte.content === 'string'
+    ? [{type: 'text', text: fonte.content}]
+    : (Array.isArray(fonte.content) ? fonte.content : []);
+  if (papel === 'toolResult') {
+    const partes = [];
+    const resultados = [];
+    for (const bloco of blocos) {
+      const parte = parteLegada(bloco);
+      if (!parte) continue;
+      if (parte.type === 'toolResult') resultados.push(parte);
+      else partes.push(parte);
+    }
+    const id = cortar(textoLegado(fonte.toolCallId || entrada.toolCallId), MAX_FERRAMENTA);
+    const texto = cortar(partes.filter((p) => p.type === 'text').map((p) => p.text).join('\n'), MAX_TEXTO);
+    const erro = fonte.isError === true || entrada.isError === true || resultados.some((r) => r.isError === true);
+    const saida = [];
+    if (texto || id || erro || detalhes !== undefined) {
+      saida.push(mensagemResultadoLegada({toolCallId: id, text: texto, isError: erro}, carimbo, detalhes));
+    }
+    const unico = resultados.length === 1;
+    for (const resultado of resultados) saida.push(mensagemResultadoLegada(resultado, carimbo, unico ? detalhes : undefined));
+    return saida;
+  }
+  const totalResultados = blocos.filter((b) => ehObjetoLegado(b) && parteLegada(b)?.type === 'toolResult').length;
+  const saida = [];
+  let pendentes = [];
+  const despejar = () => {
+    if (!pendentes.length) return;
+    saida.push(mensagemLegada(papel, pendentes, carimbo, modelo, uuid, serverId));
+    pendentes = [];
+  };
+  for (const bloco of blocos) {
+    const parte = parteLegada(bloco);
+    if (!parte) continue;
+    if (parte.type === 'toolResult') {
+      despejar();
+      saida.push(mensagemResultadoLegada(parte, carimbo, totalResultados === 1 ? detalhes : undefined));
+    } else {
+      pendentes.push(parte);
+    }
+  }
+  despejar();
+  return saida;
+}
+
+/**
+ * Mensagens cruas/normalizadas → forma do renderer (espelho de
+ * `normalizeClaudeMessages`): ordem preservada, lixo pulado, nunca lança.
+ * @param {unknown} bruto @returns {Record<string, any>[]}
+ */
+function normalizarMensagensLegadas(bruto) {
+  /** @type {unknown[]} */
+  let entradas = [];
+  if (typeof bruto === 'string') {
+    const texto = bruto.trim();
+    if (!texto) return [];
+    try {
+      const lido = JSON.parse(texto);
+      entradas = Array.isArray(lido) ? lido : (ehObjetoLegado(lido) ? (Array.isArray(lido.messages) && !lido.role ? lido.messages : [lido]) : []);
+    } catch {
+      entradas = [];
+      for (const linha of texto.split('\n')) {
+        if (!linha.trim()) continue;
+        try { const lido = JSON.parse(linha); if (ehObjetoLegado(lido)) entradas.push(lido); } catch { /* linha fora */ }
+      }
+    }
+  } else if (Array.isArray(bruto)) {
+    entradas = bruto;
+  } else if (ehObjetoLegado(bruto)) {
+    entradas = Array.isArray(bruto.messages) && !bruto.role ? bruto.messages : [bruto];
+  }
+  const saida = [];
+  for (const entrada of entradas) {
+    if (!ehObjetoLegado(entrada)) continue;
+    saida.push(...normalizarUmaLegada(entrada));
+  }
+  return saida;
+}
+
+{MAX_ARGUMENTOS, MAX_DETALHES, MAX_FERRAMENTA, MAX_FONTE, MAX_IMAGEM_BYTES, MAX_IMAGEM_CHARS, MAX_MODELO, MAX_PARTES, MAX_TEXTO, camposModeloLegado, cortar, ehObjetoLegado, normalizarMensagensLegadas, textoLegado};
+
+/* Leitor dos dados legados da Summa 1.5.3 copiados para a raiz de
+   `Summa Nativo/` (`conversations/`, `sidechats/`, `activities/`): espelho
+   somente-leitura dos stores fiéis — descritores nativos
+   (`src/agents/conversations.cjs` + `conversation-part-validation.mts` +
+   `conversation-attachments.cjs`), normalização de histórico
+   (`src/agents/history.cjs`), Pi JSONL (`legacyHistory` +
+   `sessionPreviewFromJsonl` degradado de `tutor-engine-host.cjs`/`lib.cjs`),
+   laterais (`sidechat-store.cjs`) e atividades (`activity-store.cjs`).
+   Nada aqui escreve arquivo: quem lê é o comando Rust `casca_legado_*`
+   (contenção + tetos); este módulo só valida texto, normaliza mensagens
+   para a forma que o renderer fiel já desenha e resolve anexos por
+   referência. Arquivo corrompido/ilegível é pulado (null) ou, quando o
+   registro migrado (`estado.json`) o conhecia, listado como indisponível —
+   nunca derruba a lista, como no host fiel (`sessionInfo`). */
+
+
+const PREFIXO_LEGADO = 'legado:';
+const PREVISAO_INDISPONIVEL = 'Sessão indisponível — arquivo preservado';
+const TEXTO_IMAGEM_AUSENTE = '[imagem indisponível]';
+const MAX_MENSAGENS_LEGADO = 5000;
+const MAX_DESCRITOR_BYTES = 13 * 1024 * 1024;
+const MAX_ID_CURSO = 400;
+const MAX_PREVISAO = 4000;
+const MAX_RASCUNHO_LATERAL = 100000;
+const MAX_DIGEST_LATERAL = 200000;
+const RE_ANEXO = /^[0-9a-f]{64}\.[a-z0-9]{1,8}$/;
+const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const RE_DESCRITOR_LEGADO = /^(claude|opencode)-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.json$/;
+const RE_PI_LEGADO = /^pi-\d+\.jsonl$/;
+const RE_SESSAO_WIRE = /^ses[A-Za-z0-9_-]{1,80}$/;
+const RE_ID_LATERAL_LEGADO = /^sc-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+
+/** @param {string} rel @returns {string} o último trecho do caminho relativo */
+function baseDeRelativo(rel) {
+  const partes = String(rel || '').split('/');
+  return partes[partes.length - 1] || '';
+}
+
+
+
+
+
+/** @param {unknown} parte @returns {boolean} espelho de `validImagePart` */
+function imagemValidaLegada(parte) {
+  if (!ehObjetoLegado(parte)) return false;
+  if (parte.attachment !== undefined) {
+    if (typeof parte.attachment !== 'string' || !RE_ANEXO.test(parte.attachment)) return false;
+    if (parte.data !== undefined) return false;
+    if (!Number.isInteger(parte.bytes) || parte.bytes <= 0 || parte.bytes > MAX_IMAGEM_BYTES) return false;
+  } else if (typeof parte.data !== 'string' || !parte.data || parte.data.length > MAX_IMAGEM_CHARS) return false;
+  if (typeof parte.mimeType !== 'string' || parte.mimeType.length > 100) return false;
+  if (parte.source !== undefined && (typeof parte.source !== 'string' || parte.source.length > MAX_FONTE)) return false;
+  return true;
+}
+
+/** @param {unknown} parte @returns {boolean} espelho de `validatePart` */
+function parteValidaLegada(parte) {
+  if (!ehObjetoLegado(parte)) return false;
+  if (parte.type === 'text') return typeof parte.text === 'string' && parte.text.length <= MAX_TEXTO;
+  if (parte.type === 'thinking') return typeof parte.thinking === 'string' && parte.thinking.length <= MAX_TEXTO;
+  if (parte.type === 'image') return imagemValidaLegada(parte);
+  if (parte.type === 'toolCall') {
+    if (parte.id !== undefined && (typeof parte.id !== 'string' || parte.id.length > MAX_FERRAMENTA)) return false;
+    if (parte.name !== undefined && (typeof parte.name !== 'string' || parte.name.length > MAX_FERRAMENTA)) return false;
+    if (parte.arguments !== undefined) {
+      try { if (JSON.stringify(parte.arguments).length > MAX_ARGUMENTOS) return false; } catch { return false; }
+    }
+    return parte.argumentsTruncated === undefined || parte.argumentsTruncated === true;
+  }
+  if (parte.type === 'toolResult') {
+    if (parte.toolCallId !== undefined && (typeof parte.toolCallId !== 'string' || parte.toolCallId.length > MAX_FERRAMENTA)) return false;
+    if (parte.text !== undefined && (typeof parte.text !== 'string' || parte.text.length > MAX_TEXTO)) return false;
+    return parte.isError === undefined || typeof parte.isError === 'boolean';
+  }
+  return false;
+}
+
+/** @param {unknown} mensagem @returns {boolean} espelho de `validateMessage` */
+function mensagemValidaLegada(mensagem) {
+  if (!ehObjetoLegado(mensagem)) return false;
+  if (mensagem.role !== 'user' && mensagem.role !== 'assistant' && mensagem.role !== 'toolResult') return false;
+  if (!Array.isArray(mensagem.content) || mensagem.content.length > MAX_PARTES) return false;
+  if (mensagem.timestamp !== undefined && !(Number.isFinite(mensagem.timestamp) && mensagem.timestamp > 0)) return false;
+  if (mensagem.model !== undefined && (typeof mensagem.model !== 'string' || mensagem.model.length > MAX_MODELO)) return false;
+  if (mensagem.modelName !== undefined && (typeof mensagem.modelName !== 'string' || mensagem.modelName.length > MAX_MODELO)) return false;
+  if (mensagem.toolCallId !== undefined && (typeof mensagem.toolCallId !== 'string' || mensagem.toolCallId.length > MAX_FERRAMENTA)) return false;
+  if (mensagem.isError !== undefined && typeof mensagem.isError !== 'boolean') return false;
+  return mensagem.content.every((parte) => parteValidaLegada(parte));
+}
+
+/**
+ * Valida o texto de um descritor nativo como o `readNativeConversation`
+ * fiel: nome gerenciado manda no motor, schema/tetos exatos; qualquer
+ * desvio é null (corrompido), nunca Pi silencioso.
+ * @param {unknown} texto @param {string} rel caminho relativo do arquivo
+ * @returns {Record<string, any> | null} o registro validado ou null
+ */
+function analisarDescritorNativo(texto, rel) {
+  const casa = RE_DESCRITOR_LEGADO.exec(baseDeRelativo(rel));
+  if (!casa || typeof texto !== 'string') return null;
+  if (new TextEncoder().encode(texto).length > MAX_DESCRITOR_BYTES) return null;
+  /** @type {any} */
+  let bruto;
+  try { bruto = JSON.parse(texto); } catch { return null; }
+  if (!ehObjetoLegado(bruto)) return null;
+  const [_, motor, uuid] = casa;
+  if (bruto.schemaVersion !== 1 || bruto.engine !== motor) return null;
+  if (typeof bruto.id !== 'string' || !RE_UUID.test(bruto.id) || bruto.id.toLowerCase() !== uuid.toLowerCase()) return null;
+  const nativoOk = motor === 'opencode'
+    ? bruto.nativeSessionId === null || (typeof bruto.nativeSessionId === 'string' && RE_SESSAO_WIRE.test(bruto.nativeSessionId))
+    : typeof bruto.nativeSessionId === 'string' && RE_UUID.test(bruto.nativeSessionId);
+  if (!nativoOk) return null;
+  if (typeof bruto.nativeEstablished !== 'boolean') return null;
+  if (typeof bruto.courseId !== 'string' || bruto.courseId.length > MAX_ID_CURSO) return null;
+  if (!Number.isFinite(bruto.started) || bruto.started < 0) return null;
+  if (typeof bruto.preview !== 'string' || bruto.preview.length > MAX_PREVISAO) return null;
+  if (bruto.model !== undefined && (typeof bruto.model !== 'string' || bruto.model.length > MAX_MODELO)) return null;
+  if (bruto.messages !== undefined) {
+    if (!Array.isArray(bruto.messages) || bruto.messages.length > MAX_MENSAGENS_LEGADO) return null;
+    if (!bruto.messages.every((m) => mensagemValidaLegada(m))) return null;
+  }
+  return bruto;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+/* ---------- Pi JSONL (espelho de `legacyHistory` + prévia degradada) ---------- */
+
+/**
+ * @param {unknown} texto @returns {{messages: Record<string, any>[], preview: string, started: number}}
+ */
+function analisarConversaPi(texto) {
+  const parcial = typeof texto === 'string' ? texto.slice(0, 200000) : '';
+  /** @type {Record<string, any>[]} */
+  const messages = [];
+  let started = 0;
+  let preview = '';
+  for (const linha of parcial.split('\n')) {
+    if (!linha.trim()) continue;
+    /** @type {any} */
+    let entrada;
+    try { entrada = JSON.parse(linha); } catch { continue; }
+    if (!ehObjetoLegado(entrada)) continue;
+    if (!started && entrada.type === 'session') {
+      const carimbo = Date.parse(textoLegado(entrada.timestamp));
+      if (Number.isFinite(carimbo) && carimbo > 0) started = carimbo;
+    }
+    const msg = ehObjetoLegado(entrada.message) ? entrada.message : entrada;
+    const papel = textoLegado(msg.role || entrada.role);
+    if (papel !== 'user' && papel !== 'assistant') continue;
+    const partes = typeof msg.content === 'string' ? [msg.content]
+      : Array.isArray(msg.content)
+        ? msg.content.filter((p) => p && (p.type === 'text' || typeof p === 'string'))
+            .map((p) => typeof p === 'string' ? p : (p.text || ''))
+        : [];
+    const valor = partes.join('\n').trim();
+    if (!valor) continue;
+    const brutoModelo = msg.model ?? entrada.model;
+    const modelo = papel === 'assistant'
+      ? camposModeloLegado(brutoModelo && typeof brutoModelo === 'object'
+          ? brutoModelo : {id: brutoModelo, provider: msg.provider ?? entrada.provider})
+      : null;
+    messages.push({role: papel, content: [{type: 'text', text: valor}], ...(modelo || {})});
+    if (!preview && papel === 'user') preview = valor.replace(/\s+/g, ' ').trim().slice(0, 48);
+  }
+  return {messages, preview, started};
+}
+
+/* ---------- laterais (espelho de sidechat-store.cjs) ---------- */
+
+/** @param {unknown} bruto @returns {{path: string, page: number}[] | null} */
+function refsLateralLegado(bruto) {
+  if (!Array.isArray(bruto) || bruto.length > 2) return null;
+  const saida = [];
+  for (const item of bruto) {
+    if (!ehObjetoLegado(item) || typeof item.path !== 'string' || !item.path || item.path.length > 4096) return null;
+    const pagina = item.page === undefined || item.page === null ? 1 : Math.trunc(Number(item.page));
+    if (!Number.isFinite(pagina) || pagina < 1 || pagina > 100000) return null;
+    saida.push({path: item.path, page: pagina});
+  }
+  return saida;
+}
+
+/** @param {unknown} bruto @returns {{mainSession: string, refs: {path: string, page: number}[], study: {title: string, xopp: string}, at: number, digest: string, key: string} | null} */
+function contextoLateralLegado(bruto) {
+  if (!ehObjetoLegado(bruto) || typeof bruto.mainSession !== 'string') return null;
+  const refs = refsLateralLegado(bruto.refs);
+  if (!refs || !ehObjetoLegado(bruto.study)) return null;
+  if (typeof bruto.digest !== 'string' || bruto.digest.length > MAX_DIGEST_LATERAL) return null;
+  if (typeof bruto.key !== 'string' || bruto.key.length > 4000) return null;
+  return {
+    mainSession: bruto.mainSession, refs,
+    study: {title: textoLegado(bruto.study.title).slice(0, 240), xopp: textoLegado(bruto.study.xopp).slice(0, 4096)},
+    at: Number.isFinite(bruto.at) ? Math.trunc(bruto.at) : 0,
+    digest: bruto.digest, key: bruto.key,
+  };
+}
+
+/** @param {unknown} bruto @returns {{id: string, status: string, at: number} | null} */
+function entregaLateralLegada(bruto) {
+  if (bruto === null || bruto === undefined) return null;
+  if (!ehObjetoLegado(bruto) || typeof bruto.id !== 'string' || !bruto.id || bruto.id.length > 200) return null;
+  if (!['idle', 'transmitting', 'accepted', 'settled', 'refused', 'uncertain'].includes(textoLegado(bruto.status))) return null;
+  return {id: bruto.id, status: bruto.status, at: Number.isFinite(bruto.at) ? Math.trunc(bruto.at) : 0};
+}
+
+/**
+ * Descritor lateral em disco → forma em memória (`claude` vira
+ * `nativePath`), espelho de `validDescriptor`/`descriptorFromDisk`.
+ * @param {unknown} texto @param {string} id `sc-<uuid>`
+ * @returns {Record<string, any> | null}
+ */
+function analisarDescritorLateral(texto, id) {
+  if (typeof texto !== 'string' || !RE_ID_LATERAL_LEGADO.test(id)) return null;
+  /** @type {any} */
+  let bruto;
+  try { bruto = JSON.parse(texto); } catch { return null; }
+  if (!ehObjetoLegado(bruto)) return null;
+  const descritor = {...bruto, nativePath: bruto.claude ?? null};
+  delete descritor.claude;
+  if (descritor.schemaVersion !== 1 || descritor.id !== id) return null;
+  if (!['pi', 'claude', 'opencode'].includes(descritor.engine)) return null;
+  if (typeof descritor.mainSession !== 'string' || !descritor.mainSession) return null;
+  if (typeof descritor.courseId !== 'string') return null;
+  if (!Number.isFinite(descritor.createdAt) || descritor.createdAt < 0) return null;
+  if (!Number.isFinite(descritor.updatedAt) || descritor.updatedAt < 0) return null;
+  if (typeof descritor.draft !== 'string' || descritor.draft.length > MAX_RASCUNHO_LATERAL) return null;
+  if (!Array.isArray(descritor.messages)) return null;
+  const contexto = contextoLateralLegado(descritor.context);
+  if (!contexto) return null;
+  if (typeof descritor.contextDeliveredKey !== 'string') return null;
+  if (descritor.engine === 'pi') {
+    if (typeof descritor.session !== 'string' || !descritor.session || descritor.nativePath != null) return null;
+  } else if (typeof descritor.nativePath !== 'string' || !descritor.nativePath || descritor.session != null) {
+    return null;
+  }
+  const entrega = entregaLateralLegada(descritor.delivery);
+  if (descritor.delivery !== null && descritor.delivery !== undefined && !entrega) return null;
+  descritor.context = contexto;
+  descritor.delivery = entrega;
+  return descritor;
+}
+
+/* ---------- atividades (espelho de activity-store.cjs) ---------- */
+
+/**
+ * Arquivos `activities/` lidos → itens no formato da loja do porte
+ * (`activities.json`) com spec inline e estados por `id@version@hash`.
+ * Diretório sem `portableId` cai para o basename do `conversationId`
+ * absoluto; doc com hash divergente é pulado (corrupção preservada no
+ * lugar, nunca inventada aqui).
+ * @param {Map<string, string>} arquivos rel → texto
+ * @param {Map<string, string>} [tokenPorUuid] uuid do descritor → relativo da conversa
+ * @returns {{items: Record<string, any>[], states: Record<string, any>}}
+ */
+function montarAtividadesLegadas(arquivos, tokenPorUuid = new Map()) {
+  /** @type {Record<string, any>[]} */
+  const items = [];
+  /** @type {Record<string, any>} */
+  const states = {};
+  const rels = [...arquivos.keys()].filter((r) => /^activities\/[^/]+\/index\.json$/.test(r)).sort();
+  for (const relIndice of rels) {
+    const dir = relIndice.slice(0, relIndice.lastIndexOf('/'));
+    /** @type {any} */
+    let indice;
+    try { indice = JSON.parse(arquivos.get(relIndice) || ''); } catch { continue; }
+    if (!ehObjetoLegado(indice) || !Array.isArray(indice.items)) continue;
+    let conversationId = '';
+    if (typeof indice.portableId === 'string' && indice.portableId.startsWith('rel:')) {
+      conversationId = `${PREFIXO_LEGADO}${indice.portableId.slice(4).replace(/\\/g, '/')}`;
+    } else if (typeof indice.portableId === 'string' && indice.portableId.startsWith('id:')) {
+      const uuid = indice.portableId.slice(3);
+      const relConversa = tokenPorUuid.get(uuid);
+      conversationId = relConversa ? `${PREFIXO_LEGADO}${relConversa}` : `${PREFIXO_LEGADO}id:${uuid}`;
+    } else if (typeof indice.conversationId === 'string' && indice.conversationId) {
+      const base = indice.conversationId.replace(/\\/g, '/').split('/').pop() || '';
+      conversationId = RE_DESCRITOR_LEGADO.test(base) || RE_PI_LEGADO.test(base)
+        ? `${PREFIXO_LEGADO}conversations/${base}` : `${PREFIXO_LEGADO}${indice.conversationId}`;
+    }
+    if (!conversationId) continue;
+    /** @type {any} */
+    let estadosDoDir = {};
+    try {
+      const lido = JSON.parse(arquivos.get(`${dir}/state.json`) || '{}');
+      if (ehObjetoLegado(lido) && ehObjetoLegado(lido.items)) estadosDoDir = lido.items;
+    } catch { /* sem estado: itens seguem sem */ }
+    for (const itemBruto of indice.items.slice(0, 200)) {
+      if (!ehObjetoLegado(itemBruto) || typeof itemBruto.id !== 'string' || !/^act-[a-z0-9][a-z0-9-]{2,63}$/.test(itemBruto.id)) continue;
+      const versao = Number(itemBruto.version);
+      if (!Number.isInteger(versao) || versao < 1) continue;
+      /** @type {any} */
+      let doc;
+      try { doc = JSON.parse(arquivos.get(`${dir}/docs/${itemBruto.id}-v${versao}.json`) || ''); } catch { continue; }
+      if (!ehObjetoLegado(doc) || doc.hash !== itemBruto.hash || !ehObjetoLegado(doc.spec)) continue;
+      items.push({
+        id: itemBruto.id, version: versao,
+        hash: typeof itemBruto.hash === 'string' ? itemBruto.hash : '',
+        conversationId,
+        generation: Number.isInteger(itemBruto.generation) && itemBruto.generation >= 1 ? itemBruto.generation : 1,
+        courseId: '',
+        toolCallId: typeof itemBruto.toolCallId === 'string' ? itemBruto.toolCallId : '',
+        ...(typeof itemBruto.pieceCallId === 'string' && itemBruto.pieceCallId ? {pieceCallId: itemBruto.pieceCallId} : {}),
+        scopeRef: '',
+        createdAt: Number.isFinite(itemBruto.createdAt) ? itemBruto.createdAt : 0,
+        spec: doc.spec,
+      });
+      const chave = `${itemBruto.id}@${versao}@${itemBruto.hash}`;
+      const entradaEstado = estadosDoDir[chave];
+      if (ehObjetoLegado(entradaEstado) && ehObjetoLegado(entradaEstado.state)) {
+        states[chave] = {
+          values: ehObjetoLegado(entradaEstado.state.values) ? entradaEstado.state.values : {},
+          attempt: entradaEstado.state.attempt ?? null,
+          updatedAt: Number.isFinite(entradaEstado.updatedAt) ? entradaEstado.updatedAt : 0,
+        };
+      }
+    }
+  }
+  return {items, states};
+}
+
+/**
+ * Rótulo da sessão do seletor, espelho local de `formatSessionLabel`
+ * (`lib.cjs`): data `dd/mm, hh:mm` + nota da prévia em 40; sem data,
+ * "Sessão". O renderer separa data/assunto daqui (`sessionNameParts`).
+ * @param {{started?: unknown, preview?: unknown}} sessao @returns {string}
+ */
+function rotuloDeSessaoLegada(sessao) {
+  const carimbo = Number(sessao?.started) || 0;
+  const data = carimbo > 0 ? new Date(carimbo) : null;
+  const valida = !!data && !Number.isNaN(data.getTime());
+  const pad = (/** @type {number} */ n) => String(n).padStart(2, '0');
+  const quando = valida ? `${pad(data.getDate())}/${pad(data.getMonth() + 1)}, ${pad(data.getHours())}:${pad(data.getMinutes())}` : 'Sessão';
+  const nota = textoLegado(sessao?.preview).replace(/\s+/g, ' ').trim().slice(0, 40);
+  return nota ? `${quando} · ${nota}` : quando;
+}
+
+/** @param {string} rel @returns {string} token opaco da conversa legada */
+function tokenDeRelativo(rel) {
+  return `${PREFIXO_LEGADO}${rel}`;
+}
+
+/** @param {string} token @returns {string} relativo, ou '' fora do prefixo */
+function relativoDeToken(token) {
+  return typeof token === 'string' && token.startsWith(PREFIXO_LEGADO) ? token.slice(PREFIXO_LEGADO.length) : '';
+}
+
+/* ---------- fábrica sobre o transporte (comandos casca_legado_*) ---------- */
+
+{PREFIXO_LEGADO, PREVISAO_INDISPONIVEL, RE_DESCRITOR_LEGADO, RE_ID_LATERAL_LEGADO, RE_PI_LEGADO, analisarConversaPi, analisarDescritorLateral, baseDeRelativo, ehObjetoLegado, analisarDescritorNativo, montarAtividadesLegadas, normalizarMensagensLegadas, relativoDeToken, rotuloDeSessaoLegada, textoLegado, tokenDeRelativo};
+
+/* O leitor legado sobre o transporte: lista `conversations/`, `sidechats/`
+   e `activities/` pelos comandos somente-leitura `casca_legado_*` do Rust,
+   valida/normaliza com os parsers puros de `leitor-legado.mjs` e resolve
+   anexos por referência (ausente vira marcador, como o `resolveMessages`
+   fiel). Varreduras são memorizadas: o legado é somente-leitura e nada
+   muda embaixo durante a sessão. Falha de transporte vira lista vazia
+   logada — o porte sem pasta legada abre normal. */
+
+
+/**
+ * @typedef {{session: string, rel: string, courseId: string, engine: string, preview: string,
+ *   started: number, at: number, model: string, invalid: boolean}} LinhaLegada
+ */
+
+/**
+ * O leitor sobre `invoke`: lista arquivos legados, valida, resolve anexos.
+ * Varredura de conversas é memorizada (legado é somente-leitura; nada muda
+ * embaixo durante a sessão). Falha de transporte vira lista vazia logada —
+ * o porte sem pasta legada abre normal.
+ * @param {{invoke: (comando: string, args?: Record<string, unknown>) => Promise<any>,
+ *   registrar?: (nome: string, detalhe: unknown) => void}} deps
+ * @returns {{listarConversas: () => Promise<LinhaLegada[]>,
+ *   abrirConversa: (token: string) => Promise<{engine: string, courseId: string, messages: Record<string, any>[], invalid: boolean, uncertain: boolean}>,
+ *   listarLateral: () => Promise<{mapping: Record<string, string>, descriptors: Record<string, Record<string, any>>}>,
+ *   listarAtividades: () => Promise<{items: Record<string, any>[], states: Record<string, any>}>}}
+ */
+function criarLeitorLegado(deps) {
+  /** @type {Promise<LinhaLegada[]> | null} */
+  let varreduraConversas = null;
+  /** @type {Promise<{mapping: Record<string, string>, descriptors: Record<string, Record<string, any>>}> | null} */
+  let varreduraLateral = null;
+
+  /** @param {string} rel @returns {Promise<string | null>} */
+  async function lerTexto(rel) {
+    try {
+      const texto = await deps.invoke('casca_legado_ler', {relativo: rel});
+      return typeof texto === 'string' ? texto : null;
+    } catch (erro) {
+      deps.registrar?.('leitorLegadoLer', `${rel} ilegível: ${erro}`);
+      return null;
+    }
+  }
+
+  /** @param {string} pasta @returns {Promise<string[]>} */
+  async function listarPasta(pasta) {
+    try {
+      const lista = await deps.invoke('casca_legado_listar', {pasta});
+      return Array.isArray(lista) ? lista.filter((r) => typeof r === 'string') : [];
+    } catch (erro) {
+      deps.registrar?.('leitorLegadoListar', `${pasta} ilegível: ${erro}`);
+      return [];
+    }
+  }
+
+  /**
+   * Registro migrado (`estado.json` do porte): basename do arquivo →
+   * matéria/início. É a mesma fonte que o host fiel usa (`courseStates`)
+   * para associar sessões Pi (sem courseId no arquivo) e conhecer
+   * descritores corrompidos.
+   * @returns {Promise<Map<string, {courseId: string, started: number}>>}
+   */
+  async function registroDeCursos() {
+    const mapa = new Map();
+    const texto = await lerTexto('estado.json');
+    if (!texto) return mapa;
+    /** @type {any} */
+    let estado;
+    try { estado = JSON.parse(texto); } catch { return mapa; }
+    if (!ehObjetoLegado(estado) || !ehObjetoLegado(estado.courseStates)) return mapa;
+    for (const [courseId, curso] of Object.entries(estado.courseStates)) {
+      if (!ehObjetoLegado(curso) || !Array.isArray(curso.sessions)) continue;
+      for (const sessao of curso.sessions) {
+        if (!ehObjetoLegado(sessao) || typeof sessao.path !== 'string' || !sessao.path) continue;
+        const base = sessao.path.replace(/\\/g, '/').split('/').pop() || '';
+        if (base && !mapa.has(base)) {
+          mapa.set(base, {courseId, started: Number(sessao.started) || 0});
+        }
+      }
+    }
+    return mapa;
+  }
+
+  /** @returns {Promise<LinhaLegada[]>} */
+  async function varrerConversas() {
+    const [rels, registro] = await Promise.all([listarPasta('conversations'), registroDeCursos()]);
+    /** @type {LinhaLegada[]} */
+    const linhas = [];
+    for (const rel of rels) {
+      if (rel.split('/').length !== 2) continue;
+      const base = baseDeRelativo(rel);
+      const nativo = RE_DESCRITOR_LEGADO.exec(base);
+      if (nativo) {
+        const registroNativo = analisarDescritorNativo(await lerTexto(rel), rel);
+        if (registroNativo) {
+          linhas.push({
+            session: tokenDeRelativo(rel), rel, courseId: registroNativo.courseId,
+            engine: nativo[1], preview: textoLegado(registroNativo.preview),
+            started: Number(registroNativo.started) || 0, at: Number(registroNativo.started) || 0,
+            model: textoLegado(registroNativo.model), invalid: false,
+          });
+        } else {
+          const conhecido = registro.get(base);
+          if (conhecido) {
+            linhas.push({
+              session: tokenDeRelativo(rel), rel, courseId: conhecido.courseId,
+              engine: nativo[1], preview: PREVISAO_INDISPONIVEL,
+              started: conhecido.started, at: conhecido.started, model: '', invalid: true,
+            });
+          } else {
+            deps.registrar?.('leitorLegadoConv', `${rel} corrompido sem registro: pulado`);
+          }
+        }
+        continue;
+      }
+      if (RE_PI_LEGADO.test(base)) {
+        const conhecido = registro.get(base);
+        if (!conhecido) {
+          deps.registrar?.('leitorLegadoConv', `${rel} sem matéria no registro: pulado`);
+          continue;
+        }
+        const pi = analisarConversaPi(await lerTexto(rel));
+        const started = pi.started || conhecido.started;
+        linhas.push({
+          session: tokenDeRelativo(rel), rel, courseId: conhecido.courseId, engine: 'pi',
+          preview: pi.preview, started, at: started, model: '', invalid: false,
+        });
+      }
+    }
+    deps.registrar?.('leitorLegadoListar', `${linhas.length} conversa(s) legada(s)`);
+    return linhas;
+  }
+
+  /**
+   * Resolve anexos por referência (`resolveMessages` fiel): anexo lido vira
+   * `data` base64; ausente/ilegível vira o marcador de texto.
+   * @param {Record<string, any>[]} mensagens @param {string} rel do descritor
+   * @returns {Promise<Record<string, any>[]>}
+   */
+  async function resolverAnexos(mensagens, rel) {
+    const idConversa = baseDeRelativo(rel).replace(/\.json$/, '');
+    const saida = [];
+    for (const mensagem of mensagens) {
+      if (!Array.isArray(mensagem.content)) { saida.push(mensagem); continue; }
+      /** @type {Record<string, any>[]} */
+      const content = [];
+      for (const parte of mensagem.content) {
+        if (!ehObjetoLegado(parte) || parte.type !== 'image' || typeof parte.data === 'string' && parte.data
+          || typeof parte.attachment !== 'string' || !parte.attachment) {
+          content.push(parte);
+          continue;
+        }
+        const relAnexo = `conversations/attachments/${idConversa}/${parte.attachment}`;
+        /** @type {string | null} */
+        let base64 = null;
+        try {
+          const lido = await deps.invoke('casca_legado_ler_base64', {relativo: relAnexo});
+          base64 = typeof lido === 'string' && lido ? lido : null;
+        } catch { base64 = null; }
+        if (base64) {
+          content.push({
+            type: 'image', data: base64,
+            mimeType: textoLegado(parte.mimeType) || 'image/png',
+            ...(typeof parte.source === 'string' && parte.source ? {source: parte.source} : {}),
+          });
+        } else {
+          content.push({type: 'text', text: TEXTO_IMAGEM_AUSENTE});
+        }
+      }
+      saida.push({...mensagem, content});
+    }
+    return saida;
+  }
+
+  /** @returns {Promise<LinhaLegada[]>} */
+  const listarConversas = () => {
+    if (!varreduraConversas) varreduraConversas = varrerConversas();
+    return varreduraConversas;
+  };
+
+  return {
+    listarConversas,
+    abrirConversa: async (token) => {
+      const rel = relativoDeToken(token);
+      const base = baseDeRelativo(rel);
+      const nativo = RE_DESCRITOR_LEGADO.exec(base);
+      if (rel.split('/').length !== 2 || (!nativo && !RE_PI_LEGADO.test(base))) {
+        throw new Error(`Conversa legada inválida: recebido token ${JSON.stringify(token)}; esperado "${PREFIXO_LEGADO}conversations/<arquivo>".`);
+      }
+      if (RE_PI_LEGADO.test(base)) {
+        const rows = await listarConversas();
+        const linha = rows.find((r) => r.rel === rel);
+        const pi = analisarConversaPi(await lerTexto(rel));
+        return {engine: 'pi', courseId: linha?.courseId || '', messages: pi.messages, invalid: false, uncertain: false};
+      }
+      const registro = analisarDescritorNativo(await lerTexto(rel), rel);
+      if (!registro) {
+        const rows = await listarConversas();
+        const linha = rows.find((r) => r.rel === rel);
+        return {
+          engine: nativo[1], courseId: linha?.courseId || '', messages: [],
+          invalid: true, uncertain: false,
+        };
+      }
+      const mensagens = await resolverAnexos(normalizarMensagensLegadas(registro.messages || []), rel);
+      return {
+        engine: nativo[1], courseId: textoLegado(registro.courseId), messages: mensagens,
+        invalid: false, uncertain: ehObjetoLegado(registro.delivery) && registro.delivery.status === 'uncertain',
+      };
+    },
+    listarLateral: () => {
+      if (varreduraLateral) return varreduraLateral;
+      varreduraLateral = (async () => {
+        const rels = await listarPasta('sidechats');
+        /** @type {Record<string, string>} */
+        const mapping = {};
+        const textoIndice = rels.includes('sidechats/index.json') ? await lerTexto('sidechats/index.json') : null;
+        if (textoIndice) {
+          try {
+            const indice = JSON.parse(textoIndice);
+            if (ehObjetoLegado(indice) && ehObjetoLegado(indice.mapping)) {
+              for (const [sessao, id] of Object.entries(indice.mapping)) {
+                if (typeof id === 'string' && RE_ID_LATERAL_LEGADO.test(id)) {
+                  const base = sessao.replace(/\\/g, '/').split('/').pop() || '';
+                  const chave = RE_DESCRITOR_LEGADO.test(base) || RE_PI_LEGADO.test(base) ? tokenDeRelativo(`conversations/${base}`) : sessao;
+                  mapping[chave] = id;
+                }
+              }
+            }
+          } catch { deps.registrar?.('leitorLegadoLateral', 'sidechats/index.json ilegível: pulado'); }
+        }
+        /** @type {Record<string, Record<string, any>>} */
+        const descriptors = {};
+        for (const rel of rels) {
+          const base = baseDeRelativo(rel);
+          if (rel.split('/').length !== 2 || !/^sc-[0-9a-f-]{36}\.json$/.test(base)) continue;
+          const id = base.slice(0, -'.json'.length);
+          const descritor = analisarDescritorLateral(await lerTexto(rel), id);
+          if (!descritor) {
+            deps.registrar?.('leitorLegadoLateral', `${rel} corrompido: pulado`);
+            continue;
+          }
+          const reescrever = (/** @type {string} */ caminho) => {
+            const b = caminho.replace(/\\/g, '/').split('/').pop() || '';
+            return RE_DESCRITOR_LEGADO.test(b) || RE_PI_LEGADO.test(b) ? tokenDeRelativo(`conversations/${b}`) : caminho;
+          };
+          descritor.mainSession = reescrever(textoLegado(descritor.mainSession));
+          if (ehObjetoLegado(descritor.context)) descritor.context.mainSession = descritor.mainSession;
+          descriptors[id] = {...descritor, legado: true};
+        }
+        return {mapping, descriptors};
+      })();
+      return varreduraLateral;
+    },
+    listarAtividades: async () => {
+      const rels = await listarPasta('activities');
+      /** @type {Map<string, string>} */
+      const arquivos = new Map();
+      for (const rel of rels) {
+        if (!/^activities\/[^/]+\/(index\.json|state\.json)$/.test(rel)
+          && !/^activities\/[^/]+\/docs\/[^/]+\.json$/.test(rel)) continue;
+        const texto = await lerTexto(rel);
+        if (texto !== null) arquivos.set(rel, texto);
+      }
+      /** @type {Map<string, string>} */
+      const tokenPorUuid = new Map();
+      for (const linha of await listarConversas()) {
+        const casa = RE_DESCRITOR_LEGADO.exec(baseDeRelativo(linha.rel));
+        if (casa) tokenPorUuid.set(casa[2].toLowerCase(), linha.rel);
+      }
+      return montarAtividadesLegadas(arquivos, tokenPorUuid);
+    },
+  };
+}
+
+
+{criarLeitorLegado};
+
 /* Modo mini do porte Tauri (revisão geral B.11, R6): espelho do canal
    `mini-mode` da 1.5.3 — preload (`desk/preload.cjs:545`: `asPlain` +
    invoke) e host (`desk/mini-mode-host.cjs`: `parseRequest` →
@@ -20739,6 +21766,8 @@ const invoke = (comando, args) => window.__TAURI_INTERNALS__.invoke(comando, arg
    diálogo de revisão (nº 9) — três shims irmãos embutidos no bloco clássico. */
 /* R2 (revisão geral B.11): a biblioteca de conversas — três métodos sobre
    a loja de sessões do tutor e o índice livre (biblioteca-shim.mjs). */
+/* Leitor legado da 1.5.3 (`conversations/`, `sidechats/`, `activities/`
+   copiados para `Summa Nativo/`): host sobre `casca_legado_*` + parsers. */
 /* R7 (revisão geral B.11, #81): a confirmação do link externo do applet —
    o host do `link-confirm-host.cjs` fiel sobre os ouvintes deste boot. */
 /* R6 (revisão geral B.11): o modo mini real (mini-shim.mjs, espelho do
@@ -21629,12 +22658,23 @@ const passividadeLateral = criarPassividade({
   registrarReal, registrarChamada,
 });
 
+/* Escopo da conversa legada aberta (leitor da 1.5.3, fim deste boot): o
+   lateral e os cartões leem a sessão principal por aqui quando ela é
+   legada — token `legado:...` e matéria do descritor. Nasce null e toda
+   abertura/troca do porte limpa. */
+let leitorLegado = null;
+/** @type {{token: string, courseId: string, engine: string} | null} */
+let escopoLegadoVar = null;
+
 lateral = criarLateral({
   invoke, tutorHttp, garantirTutor, tutorLigado, registrarReal, registrarChamada, stubNomeado,
   dirCasca: () => String(configCasca?.dir || ''),
-  sessaoPrincipal: () => ({
-    id: sessaoAtualVar.id, path: String(sessaoAtualVar.path || DESCRITOR_TUTOR), courseId: 'curso-b1',
-  }),
+  sessaoPrincipal: () => (escopoLegadoVar
+    ? {id: escopoLegadoVar.token, path: escopoLegadoVar.token, courseId: escopoLegadoVar.courseId}
+    : {id: sessaoAtualVar.id, path: String(sessaoAtualVar.path || DESCRITOR_TUTOR), courseId: 'curso-b1'}),
+  lerLateralLegado: () => (leitorLegado
+    ? leitorLegado.listarLateral()
+    : Promise.resolve({mapping: {}, descriptors: {}})),
   historicoPrincipal: async (serverId) => {
     const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?limit=100`);
     return converterHistoricoTutor(resposta.payload);
@@ -23811,7 +24851,12 @@ function obterCartaoB7() {
   cartaoB7 = criarMetodosCartaoAtividades({
     invoke, nucleos, ajudantes,
     agora: () => Date.now(),
-    sessaoAtual: () => ({sessionId: sessaoB7(), conversationId: sessaoB7()}),
+    sessaoAtual: () => (escopoLegadoVar
+      ? {sessionId: escopoLegadoVar.token, conversationId: escopoLegadoVar.token}
+      : {sessionId: sessaoB7(), conversationId: sessaoB7()}),
+    lerAtividadesLegadas: () => (leitorLegado
+      ? leitorLegado.listarAtividades()
+      : Promise.resolve({items: [], states: {}})),
     cursoAtual: () => ({id: 'curso-b1', name: 'Estudo (B.1)'}),
     sessaoCartaoForcada: () => sessaoCartaoForcada,
     enviarTextoTutor: async (texto, sessao) => {
@@ -24122,6 +25167,34 @@ async function autorizadasBiblioteca() {
       current: cursoCorrente === ID_LIVRE && item.path === nativoAtivo,
     });
   }
+  /* Histórico da 1.5.3 (`conversations/` legado): as mesmas autorizadas do
+     host fiel, com a matéria do descritor (ou do registro migrado para
+     Pi/corrompido). Matéria fora da config viva não entra, como lá
+     (`live.courses` manda); a sintética `curso-b1` do porte e a matéria
+     corrente sempre entram. */
+  if (leitorLegado) {
+    const cfgBiblioteca = metodosConfig.configGuardadaAtual();
+    /** @type {Map<string, string>} */
+    const nomesCursos = new Map();
+    for (const curso of Array.isArray(cfgBiblioteca?.courses) ? cfgBiblioteca.courses : []) {
+      if (curso?.id) nomesCursos.set(String(curso.id), String(curso.name || curso.id));
+    }
+    for (const linha of await leitorLegado.listarConversas()) {
+      const conhecido = linha.courseId === ID_LIVRE || nomesCursos.has(linha.courseId)
+        || linha.courseId === cursoCorrente || linha.courseId === 'curso-b1';
+      if (!conhecido) {
+        registrarChamada('bibliotecaLegado', `${linha.rel}: matéria ${linha.courseId} fora da config — pulada`);
+        continue;
+      }
+      adicionar({
+        session: linha.session, courseId: linha.courseId,
+        courseName: linha.courseId === ID_LIVRE ? nomeAbaLivre : (nomesCursos.get(linha.courseId) || nomeCurso),
+        engine: linha.engine, preview: linha.preview, title: '',
+        at: linha.at, started: linha.started, current: false,
+        ...(linha.model ? {model: linha.model} : {}),
+      });
+    }
+  }
   return autorizadas;
 }
 
@@ -24135,6 +25208,9 @@ const biblioteca = criarBiblioteca({
     await invoke('casca_estudo_gravar', {nome: ARQUIVO_ROTULOS, texto});
   },
   abrirEntrada: async (alvo) => {
+    if (typeof alvo.session === 'string' && alvo.session.startsWith(PREFIXO_LEGADO)) {
+      return abrirLegado(alvo.session, alvo.courseId);
+    }
     const corrente = cursoAtualB7().id;
     const cfg = metodosConfig.configGuardadaAtual();
     let destino = alvo.courseId;
@@ -24965,6 +26041,110 @@ novoCaminhoTutorApoio = deskReal.newSession;
     const caminhosLivres = new Set(livreSessoes.listar().map((/** @type {any} */ registro) => registro.nativePath).filter(Boolean));
     return todas.filter((/** @type {any} */ item) => !caminhosLivres.has(item?.path));
   };
+}
+
+/* Leitor legado da 1.5.3: as conversas copiadas para `conversations/` entram
+   na biblioteca e no seletor de histórico e abrem em leitura (mensagens do
+   descritor/Pi, anexos resolvidos), como as sessões de motor antigo da
+   fiel. DECISÃO: o porte não retoma a sessão nativa do servidor da 1.5.3
+   (fake tutor não fala com `ses_`/`claude` legados) — abrir não troca a
+   sessão do tutor nem marca `current` na loja; enviar é recusado nomeado. */
+leitorLegado = criarLeitorLegado({invoke, registrar: registrarReal});
+
+/** @param {string} token @param {{engine: string, messages: Record<string, any>[], invalid: boolean, uncertain: boolean}} dados
+ * @param {Record<string, any>[]} sessions @returns {Record<string, any>} a carga do renderer */
+function montarCargaLegada(token, dados, sessions) {
+  return {
+    state: {draft: '', study: {title: '', xopp: ''}},
+    models: [], levels: [],
+    session: token, sessions, messages: dados.messages, cards: [],
+    captureAvailable: false, contextUsage: null, resume: null, pending: null,
+    engine: dados.engine, capabilities: null,
+    conversationStatus: {uncertain: dados.uncertain, invalid: dados.invalid},
+    detectedOpenCode: '', detectedOpenCodeOldVersion: '', visibleEngines: ['opencode'],
+  };
+}
+
+/** @param {string} token @param {string} [courseIdHint] @returns {Promise<Record<string, any>>} */
+async function abrirLegado(token, courseIdHint = '') {
+  if (!leitorLegado) throw new Error(`Conversa legada indisponível: ${token}`);
+  const dados = await leitorLegado.abrirConversa(token);
+  const destino = dados.courseId || courseIdHint;
+  if (destino && destino !== cursoAtualB7().id) {
+    try { await deskReal.switchCourse(destino); } catch (erro) {
+      registrarChamada('abrirLegado', `troca para ${destino} falhou: ${erro}`);
+    }
+  }
+  lateral.suspender();
+  escopoLegadoVar = {token, courseId: destino || cursoAtualB7().id, engine: dados.engine};
+  const sessions = await deskReal.conversations().catch(() => []);
+  registrarReal('abrirLegado', `${token} (${dados.engine}, ${dados.messages.length} mensagens, somente leitura)`);
+  return montarCargaLegada(token, dados, Array.isArray(sessions) ? sessions : []);
+}
+
+/* O seletor de histórico funde as linhas legadas do escopo vivo (matéria
+   corrente ou Livre), ordenadas por início como o `courseSessions` fiel. */
+{
+  const conversationsAntesLegado = deskReal.conversations;
+  deskReal.conversations = async () => {
+    const lista = await conversationsAntesLegado();
+    if (!leitorLegado || !Array.isArray(lista)) return lista;
+    const escopo = estadoEmMemoria.courseId === ID_LIVRE
+      ? ID_LIVRE : String(estadoEmMemoria.courseId || 'curso-b1');
+    const legadas = (await leitorLegado.listarConversas())
+      .filter((linha) => linha.courseId === escopo
+        || (escopo === 'curso-b1' && linha.courseId === 'curso-b1'))
+      .map((linha) => ({
+        id: linha.session, path: linha.session,
+        title: linha.preview, label: rotuloDeSessaoLegada(linha),
+        preview: linha.preview.slice(0, 200), at: linha.at, started: linha.started,
+        engine: linha.engine, ...(linha.model ? {model: linha.model} : {}),
+      }));
+    return [...lista, ...legadas].sort(
+      (/** @type {any} */ a, /** @type {any} */ b) => (Number(b.started) || 0) - (Number(a.started) || 0));
+  };
+}
+
+/* Abertura/troca do porte limpa o escopo legado; token legado abre direto,
+   sem passar pelo tutor. `connect` em escopo legado devolve a mesma carga
+   em leitura (o renderer chama connect após abrir e não pode religar a
+   sessão do porte por cima do histórico legado). */
+{
+  const openSessionAntesLegado = deskReal.openSession;
+  deskReal.openSession = async (/** @type {any} */ arquivo) => {
+    if (typeof arquivo === 'string' && arquivo.startsWith(PREFIXO_LEGADO)) return abrirLegado(arquivo);
+    escopoLegadoVar = null;
+    return openSessionAntesLegado(arquivo);
+  };
+  const newSessionAntesLegado = deskReal.newSession;
+  deskReal.newSession = async (/** @type {any} */ opcoes) => {
+    escopoLegadoVar = null;
+    return newSessionAntesLegado(opcoes);
+  };
+  const switchCourseAntesLegado = deskReal.switchCourse;
+  deskReal.switchCourse = async (/** @type {any} */ destino) => {
+    escopoLegadoVar = null;
+    return switchCourseAntesLegado(destino);
+  };
+  const connectAntesLegado = deskReal.connect;
+  deskReal.connect = async () => {
+    if (escopoLegadoVar && leitorLegado) {
+      const dados = await leitorLegado.abrirConversa(escopoLegadoVar.token);
+      const sessions = await deskReal.conversations().catch(() => []);
+      return montarCargaLegada(escopoLegadoVar.token, dados, Array.isArray(sessions) ? sessions : []);
+    }
+    return connectAntesLegado();
+  };
+  if (typeof deskReal.prompt === 'function') {
+    const promptAntesLegado = deskReal.prompt;
+    deskReal.prompt = async (/** @type {any} */ carga) => {
+      if (escopoLegadoVar) {
+        registrarChamada('promptLegado', `${escopoLegadoVar.token}: envio recusado em conversa legada`);
+        throw new Error('Conversa legada somente leitura: abra uma conversa nova para continuar.');
+      }
+      return promptAntesLegado(carga);
+    };
+  }
 }
 
 /* B.11 fatia 11 (#9): os canais do diálogo no `desk` do renderer fiel

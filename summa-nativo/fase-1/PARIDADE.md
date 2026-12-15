@@ -207,6 +207,7 @@ resto 58).
 ## Chat do tutor e OpenCode (parte chat)
 
 - [~] histórico de conversas/sidechats/activities da 1.5.3 não exibido no porte — lacuna de paridade (não é diferença aceita; fecha antes do 1:1). Decisão A do Duet (14/12 23:25 BRT): os dados são copiados e preservados na pasta própria `Summa Nativo`, mas o porte ainda não os lê; a fatia "leitor de conversas e histórico do tutor" entra na fila logo depois da fatia de altura de linha. Dono: orquestradora.
+- [~] retomar conversa legada da 1.5.3 — dono: porte. O leitor (`t3/leitor-conversas`, head `85a6267`) exibe o histórico legado em leitura (conversas claude/opencode/pi, sidechats, activities) sem perda de dados, mas conversa legada `opencode`/`claude` com sessão nativa estabelecida não é retomada no servidor; enviar nelas é recusado nomeado. O Duet não aceitou a leitura como diferença final: a retomada real fica em fatia própria na fila depois de Estatísticas restantes. **Entrega 15/12:** conversa principal `opencode` retomável implementada em `t3/retomada-legada` (`1417f77`, CI `49492679342` x3, Mac verde), aguardando OK do Duet; sidechat legado segue somente leitura (DECISÃO do Duet no MARCO).
 - [x] Fatia: streaming markdown + KaTeX inline/bloco nos dois temas.
 - [~] Tutor real sobre a casca: ligar/desligar, sessão, streaming (B.3:
   `connect`/`prompt` reais sobre o fake determinístico nos dois lados;
@@ -714,6 +715,12 @@ resto 58).
   congelado é obrigatório). Não marcar `[x]` até a recaptura nos dois temas
   com relógio congelado igual nos dois lados; fatia `harness-relogio` na
   fila antes do leitor de conversas.
+  **Pós-merge `harness-relogio` (`e67eee7`):** par refeito com relógio
+  congelado ficou válido, com 4 falhas no claro e 1 no escuro (tooltip do
+  gráfico, `title="Fechar"` do ×, caixa do × 14 px no escuro, marcador
+  "Contando agora" quadrado×redondo); fatia `estatisticas-restantes` na
+  fila para fechar essas e recapturar com o par fixo. Estatísticas segue
+  `[~]` (não marcar `[x]`).
 - **Nota editor P0 (revisão da área do editor/tinta, sem caixa
   própria):** PDF aberto por diálogo/drop no porte só era
   autorizável depois do save do painel entrar em `state.pdfs`
@@ -1878,4 +1885,15 @@ Novo `[~]` no Chat do tutor: "histórico de conversas/sidechats/activities da 1.
   marcar `[x]`; recaptura com relógio congelado na fila antes do leitor de
   conversas.
 - Contagem mecânica por checkboxes (qualquer indentação): **41 `[x]`, 16
+  `[~]`, 0 `[ ]`**.
+
+## Nota 2026-12-15 04:05 BRT — retomada legada e Estatísticas restantes
+
+- Novo `[~]` no Chat do tutor: **retomar conversa legada da 1.5.3**, dono
+  **porte** (leitura já entregue por `t3/leitor-conversas`; retomada real
+  em fatia própria, antes do 1:1).
+- Estatísticas segue `[~]` com as diferenças restantes listadas (tooltip,
+  `title="Fechar"`, caixa do ×, marcador redondo); fatia
+  `estatisticas-restantes` na fila.
+- Contagem mecânica por checkboxes (qualquer indentação): **41 `[x]`, 17
   `[~]`, 0 `[ ]`**.

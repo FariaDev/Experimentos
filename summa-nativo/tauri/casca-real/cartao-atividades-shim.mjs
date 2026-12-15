@@ -212,7 +212,8 @@ const SPEC_CONTADOR_B7 = {
  *   cursoAtual?: () => ({id?: string} | undefined),
  *   enviarTextoTutor?: (texto: string) => Promise<any>,
  *   gravarNotaCurso?: (titulo: string, conteudo: string) => Promise<{title: string, rel: string, path: string}>,
- *   temaAtual?: () => string}} deps
+ *   temaAtual?: () => string,
+ *   lerAtividadesLegadas?: () => Promise<{items: Record<string, any>[], states: Record<string, any>}>}} deps
  */
 function criarMetodosCartaoAtividades(deps) {
   /* Preguiçoso: a fábrica pode nascer na semente do boot, antes de o ESM
@@ -308,8 +309,54 @@ function criarMetodosCartaoAtividades(deps) {
     return store;
   }
 
+  /* Atividades históricas da 1.5.3 (`activities/` legado), fundidas em
+     memória na leitura: a loja própria manda (mesmo id+versão fica a do
+     porte) e o estado próprio manda por chave. A fusão não grava nada;
+     uma gravação posterior da loja copia as legadas para `activities.json`
+     (import idempotente pela mesma deduplicação), sem tocar nos arquivos
+     legados. Spec legado fora do contrato do porte é pulada, não inventada. */
+  /** @type {{items: Record<string, any>[], states: Record<string, any>} | null} */
+  let legadasEmCache = null;
+
   async function lerAtividades() {
-    return normalizarStoreAtividades(await lerStoreCartao('activities.json', null));
+    const store = normalizarStoreAtividades(await lerStoreCartao('activities.json', null));
+    if (typeof deps.lerAtividadesLegadas !== 'function') return store;
+    if (!legadasEmCache) {
+      try {
+        const lidas = await deps.lerAtividadesLegadas();
+        legadasEmCache = {
+          items: Array.isArray(lidas?.items) ? lidas.items : [],
+          states: ehObjetoCartao(lidas?.states) ? lidas.states : {},
+        };
+      } catch {
+        legadasEmCache = {items: [], states: {}};
+      }
+    }
+    for (const item of legadasEmCache.items) {
+      if (!ehObjetoCartao(item) || typeof item.id !== 'string' || !item.id) continue;
+      if (store.items.some((proprio) => proprio.id === item.id && proprio.version === item.version)) continue;
+      /** @type {any} */
+      let spec;
+      try { spec = normalizarSpecAtividade(item.spec); } catch { continue; }
+      store.items.push({
+        id: item.id,
+        version: Number.isInteger(item.version) && item.version >= 1 ? item.version : 1,
+        hash: typeof item.hash === 'string' ? item.hash : '',
+        conversationId: typeof item.conversationId === 'string' ? item.conversationId : '',
+        generation: Number.isInteger(item.generation) ? item.generation : 1,
+        courseId: typeof item.courseId === 'string' ? item.courseId : '',
+        toolCallId: typeof item.toolCallId === 'string' ? item.toolCallId : '',
+        ...(typeof item.pieceCallId === 'string' && item.pieceCallId ? {pieceCallId: item.pieceCallId} : {}),
+        scopeRef: '',
+        createdAt: Number.isFinite(item.createdAt) ? item.createdAt : 0,
+        spec,
+      });
+      if (store.items.length >= MAX_ITENS_ATIVIDADE) break;
+    }
+    for (const [chave, entrada] of Object.entries(legadasEmCache.states)) {
+      if (!(chave in store.states)) store.states[chave] = entrada;
+    }
+    return store;
   }
 
   async function gravarAtividades(store) {
