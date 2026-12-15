@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-C5DTeFPpQR5FES/FfrzxAmwyKleFycbAzNmyYezXZGs=' 'wasm-unsafe-eval' 'sha256-C5DTeFPpQR5FES/FfrzxAmwyKleFycbAzNmyYezXZGs=' 'sha256-C5DTeFPpQR5FES/FfrzxAmwyKleFycbAzNmyYezXZGs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-cmwOqxfLez2Yup/wWDzjjMsSFRzMPBS/mP8ZCunWtJk=' 'wasm-unsafe-eval' 'sha256-cmwOqxfLez2Yup/wWDzjjMsSFRzMPBS/mP8ZCunWtJk=' 'sha256-cmwOqxfLez2Yup/wWDzjjMsSFRzMPBS/mP8ZCunWtJk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -22140,17 +22140,27 @@ function aplicarEstiloLeitorLineHeight() {
  *  tabela (1ª coluna, 12px) e resumo do uso do tutor (12px:
  *  16×15) — somando 3px de altura no diálogo e dy=2 na seção e no
  *  chevron (7 CAIXA por tema). Fixados os valores medidos na
- *  fiel, só nas classes `study-stats-*` do diálogo; a forma do
- *  marcador "Contando agora" e o tooltip do × têm outra causa e
- *  ficam fora. */
+ *  fiel, só nas classes `study-stats-*` do diálogo. A forma do
+ *  marcador "Contando agora" entra junto (fatia
+ *  estatisticas-restantes): `border-radius:var(--r-round)` (999px)
+ *  renderiza círculo no WebKit e quadrado com cantos de 2px no
+ *  Chromium da fiel (medido nos PNGs do par congelado — fileiras
+ *  8,12,14,16×16 na fiel × 6,10,12,14… no porte, ponto de 8×8px;
+ *  sondado na fiel via CDP: o computado lá é 999px mesmo — quem
+ *  difere é o render do Chromium). O raio de 2px medido na fiel
+ *  fica fixado aqui, com especificidade de dois níveis
+ *  (`.study-stats-dialog .study-stats-dot`): a folha do módulo é
+ *  anexada depois desta e venceria uma regra de um nível só na
+ *  cascata. O tooltip do × era estado de hover/foco da captura,
+ *  resolvido no harness. */
 function aplicarEstiloEstatisticasLineHeight() {
   if (typeof document === 'undefined' || !document.head) return;
   if (document.getElementById('shim-estatisticas-line-height')) return;
   const estilo = document.createElement('style');
   estilo.id = 'shim-estatisticas-line-height';
-  estilo.textContent = '.study-stats-head h2{line-height:20px}.study-stats-support{line-height:16px}.study-stats-timer p{line-height:16px}.study-stats-courses th:first-child{line-height:16px}.study-stats-usage summary{line-height:16px}.study-stats-usage p{line-height:16px}';
+  estilo.textContent = '.study-stats-head h2{line-height:20px}.study-stats-support{line-height:16px}.study-stats-timer p{line-height:16px}.study-stats-courses th:first-child{line-height:16px}.study-stats-usage summary{line-height:16px}.study-stats-usage p{line-height:16px}.study-stats-dialog .study-stats-dot{border-radius:2px}';
   document.head.appendChild(estilo);
-  registrarReal('estatisticasLineHeight', 'override de line-height das Estatísticas aplicado (20px/16px)');
+  registrarReal('estatisticasLineHeight', 'override das Estatísticas aplicado (line-height 20px/16px, raio do marcador 2px)');
 }
 
 /* ---- Config/i18n, atalhos e provedores (B.6): fábricas em

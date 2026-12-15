@@ -3136,7 +3136,7 @@
       "tag": "button",
       "texto": "",
       "attrs": {
-        "aria-label": "Sessão: Sessão de 15/12, 02:37. Abrir a lista de sessões da matéria",
+        "aria-label": "Sessão: Sessão de 15/12, 04:24. Abrir a lista de sessões da matéria",
         "title": "Sessões da matéria"
       },
       "rect": [
@@ -3163,7 +3163,7 @@
     {
       "caminho": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>button:nth-of-type(1)>span:nth-of-type(1)",
       "tag": "span",
-      "texto": "Sessão de 15/12, 02:37",
+      "texto": "Sessão de 15/12, 04:24",
       "attrs": {},
       "rect": [
         728,
@@ -5037,7 +5037,8 @@
       "tag": "button",
       "texto": "×",
       "attrs": {
-        "aria-label": "Fechar as estatísticas"
+        "aria-label": "Fechar as estatísticas",
+        "title": "Fechar"
       },
       "rect": [
         845,
@@ -6940,32 +6941,6 @@
         "visibility": "visible",
         "opacity": "1",
         "appearance": "auto"
-      }
-    },
-    {
-      "caminho": "body>dialog:nth-of-type(16)>div:nth-of-type(1)",
-      "tag": "div",
-      "texto": "Fechar",
-      "attrs": {},
-      "rect": [
-        848,
-        80,
-        50,
-        24
-      ],
-      "estilo": {
-        "color": "rgb(22, 22, 22)",
-        "background-color": "rgb(255, 255, 255)",
-        "border-top-color": "rgb(22, 22, 22)",
-        "border-top-width": "0px",
-        "border-top-style": "none",
-        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
-        "font-size": "11px",
-        "font-weight": "400",
-        "display": "block",
-        "visibility": "visible",
-        "opacity": "1",
-        "appearance": "none"
       }
     }
   ]

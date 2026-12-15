@@ -1454,17 +1454,27 @@ function aplicarEstiloLeitorLineHeight() {
  *  tabela (1ª coluna, 12px) e resumo do uso do tutor (12px:
  *  16×15) — somando 3px de altura no diálogo e dy=2 na seção e no
  *  chevron (7 CAIXA por tema). Fixados os valores medidos na
- *  fiel, só nas classes `study-stats-*` do diálogo; a forma do
- *  marcador "Contando agora" e o tooltip do × têm outra causa e
- *  ficam fora. */
+ *  fiel, só nas classes `study-stats-*` do diálogo. A forma do
+ *  marcador "Contando agora" entra junto (fatia
+ *  estatisticas-restantes): `border-radius:var(--r-round)` (999px)
+ *  renderiza círculo no WebKit e quadrado com cantos de 2px no
+ *  Chromium da fiel (medido nos PNGs do par congelado — fileiras
+ *  8,12,14,16×16 na fiel × 6,10,12,14… no porte, ponto de 8×8px;
+ *  sondado na fiel via CDP: o computado lá é 999px mesmo — quem
+ *  difere é o render do Chromium). O raio de 2px medido na fiel
+ *  fica fixado aqui, com especificidade de dois níveis
+ *  (`.study-stats-dialog .study-stats-dot`): a folha do módulo é
+ *  anexada depois desta e venceria uma regra de um nível só na
+ *  cascata. O tooltip do × era estado de hover/foco da captura,
+ *  resolvido no harness. */
 function aplicarEstiloEstatisticasLineHeight() {
   if (typeof document === 'undefined' || !document.head) return;
   if (document.getElementById('shim-estatisticas-line-height')) return;
   const estilo = document.createElement('style');
   estilo.id = 'shim-estatisticas-line-height';
-  estilo.textContent = '.study-stats-head h2{line-height:20px}.study-stats-support{line-height:16px}.study-stats-timer p{line-height:16px}.study-stats-courses th:first-child{line-height:16px}.study-stats-usage summary{line-height:16px}.study-stats-usage p{line-height:16px}';
+  estilo.textContent = '.study-stats-head h2{line-height:20px}.study-stats-support{line-height:16px}.study-stats-timer p{line-height:16px}.study-stats-courses th:first-child{line-height:16px}.study-stats-usage summary{line-height:16px}.study-stats-usage p{line-height:16px}.study-stats-dialog .study-stats-dot{border-radius:2px}';
   document.head.appendChild(estilo);
-  registrarReal('estatisticasLineHeight', 'override de line-height das Estatísticas aplicado (20px/16px)');
+  registrarReal('estatisticasLineHeight', 'override das Estatísticas aplicado (line-height 20px/16px, raio do marcador 2px)');
 }
 
 /* ---- Config/i18n, atalhos e provedores (B.6): fábricas em

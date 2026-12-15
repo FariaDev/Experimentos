@@ -194,6 +194,32 @@ async function gestos(pid, ...operacoes) {
   await execFileP('swift', [path.join(RAIZ_SCRIPTS, 'gestos.swift'), String(pid), ...operacoes]);
 }
 
+/** Ponto do viewport sobre o título do diálogo (sem `title`): o elemento
+ *  sob o ponteiro perde o `title` no despejo e ganha o tooltip nativo do
+ *  motor (texto e caixa divergentes entre Chromium e WebKit), então os
+ *  dois lados estacionam o ponteiro aqui antes da foto e do despejo —
+ *  o par da altura-linha despejou com ponteiros diferentes (barra × ×). */
+const PONTO_SEM_TITULO = {x: 300, y: 58};
+
+/** Retângulo da maior janela do pid ("<wid> <x>,<y>,<largura>,<altura>"). */
+async function retanguloJanela(pid) {
+  const saida = await execFileP('swift', [path.join(RAIZ_SCRIPTS, 'janela.swift'), String(pid)]);
+  const achado = /(-?\d+),(-?\d+),(\d+),(\d+)/.exec(String(saida.stdout));
+  if (!achado) {
+    throw new Error(`janela.swift não deu o retângulo do pid ${pid} (recebido: ${JSON.stringify(String(saida.stdout).trim())}; esperado: "<wid> <x>,<y>,<largura>,<altura>")`);
+  }
+  return {x: Number(achado[1]), y: Number(achado[2]), largura: Number(achado[3]), altura: Number(achado[4])};
+}
+
+/** Estaciona o ponteiro real no ponto sem título e espera o tooltip fechar. */
+async function moverPonteiroSemTitulo(pid) {
+  const ret = await retanguloJanela(pid);
+  const telaX = ret.x + PONTO_SEM_TITULO.x;
+  const telaY = ret.y + PONTO_SEM_TITULO.y;
+  await gestos(pid, 'moveabs', String(telaX), String(telaY), 'wait', '1600');
+  console.log(`ponteiro estacionado em (${telaX},${telaY}) de tela, sobre o título do diálogo`);
+}
+
 /** Congela o `Date.now` do processo principal da fiel via inspector. */
 async function congelarMainFiel(portaInspector) {
   const baseHttp = `http://127.0.0.1:${portaInspector}`;
@@ -361,6 +387,36 @@ async function capturarFiel() {
       throw new Error(`${erro.message}; diagnóstico: ${JSON.stringify(diag)}`);
     }
     await aguardar(1600);
+    /* Mesmo estado dos dois lados: ponteiro sobre o título (sem
+       `title`) e foco fora do ×. O elemento sob o ponteiro perde o
+       `title` no despejo e a div do tooltip nasce com texto/caixa do
+       hover (barra × ×); com o ponteiro estacionado o tooltip do ×
+       continuou aberto nos dois lados — o `showModal` deixa o foco no
+       primeiro focável (o ×) e o tooltip nativo acompanha o foco
+       quando não há hover com título. Sonda antes/depois no log. */
+    const sondarTooltip = (rotulo) => cdp.avaliar(`(() => {
+      const dialogos = [...document.querySelectorAll('dialog')].filter((d) => d.open);
+      const alvo = dialogos.find((d) => d.textContent.includes('de estudo')) || dialogos[0];
+      const divTooltip = alvo ? [...alvo.children].find((el) => el.tagName === 'DIV' && !el.className) : null;
+      return {
+        ativo: document.activeElement ? (document.activeElement.className || document.activeElement.tagName) : null,
+        hover: [...document.querySelectorAll(':hover')].slice(-3).map((el) => el.className || el.tagName),
+        tooltip: divTooltip ? (divTooltip.textContent || '').trim() : null,
+      };
+    })()`).then((v) => console.log(`fiel: ${rotulo}: ${JSON.stringify(v)}`)).catch(() => null);
+    await sondarTooltip('antes de estacionar');
+    await moverPonteiroSemTitulo(filho.pid);
+    await cdp.enviar('Input.dispatchMouseEvent', {type: 'mouseMoved', x: PONTO_SEM_TITULO.x, y: PONTO_SEM_TITULO.y}).catch(() => null);
+    await cdp.avaliar(`document.activeElement && document.activeElement.blur ? document.activeElement.blur() : null`).catch(() => null);
+    await aguardar(1200);
+    await sondarTooltip('depois de estacionar e tirar o foco');
+    const marcador = await cdp.avaliar(`(() => {
+      const ponto = document.querySelector('.study-stats-dot');
+      if (!ponto) return null;
+      const estilo = getComputedStyle(ponto);
+      return {raio: estilo.borderTopLeftRadius, token: estilo.getPropertyValue('--r-round').trim()};
+    })()`).catch(() => null);
+    console.log(`fiel: marcador com borderTopLeftRadius=${marcador?.raio} e --r-round=${marcador?.token}`);
     const fonteShim = readFileSync(path.join(RAIZ_TAURI, 'casca-real', 'shim-boot.mjs'), 'utf8');
     const despejo = await cdp.avaliar(`(${extrairFonteDespejo(fonteShim)})()`);
     if (!String(despejo?.locale || '').startsWith('pt')) {
@@ -434,8 +490,19 @@ async function capturarPorte() {
     }
     ops.push('activate', 'click', '0.560', '0.075', 'wait', '1500');
     await gestos(filho.pid, ...ops);
+    /* Clique no título principal do diálogo após o Enter (300,153 do
+       viewport = fração 0,273×0,218 da janela 1100×700, sobre o h3
+       "3 h 30 min de estudo…", sem title e bem dentro do diálogo —
+       ponto na borda caía no backdrop e fechava): tira o foco do ×
+       (primeiro focável do showModal, dono do tooltip que persistia
+       sem hover) e estaciona o ponteiro sem título, antes que a
+       sonda despeje no DOM quieto. A espera de 1,5 s deixa o diálogo
+       abrir (clique imediato caía na paleta e o diálogo não abria);
+       o clique limpa o foco antes dos 2,5 s de quietude da sonda.
+       Substitui o moveabs fixo (800,500), que nem movia o foco nem
+       vencia a sonda. */
     await gestos(filho.pid, 'cmd', '40', 'wait', '1500', 'typekey', 'Estat', 'wait', '1200',
-      'key', 'return', 'wait', '3000', 'moveabs', '800', '500', 'wait', '400');
+      'key', 'return', 'wait', '1500', 'click', '0.273', '0.218', 'wait', '3000');
     mkdirSync(SAIDA, {recursive: true});
     await janelaPng(filho.pid, path.join(SAIDA, `estatisticas-${tema}-porte.png`));
     const fim = await esperarEstruturaFim(casca, finsAntes + 1);
