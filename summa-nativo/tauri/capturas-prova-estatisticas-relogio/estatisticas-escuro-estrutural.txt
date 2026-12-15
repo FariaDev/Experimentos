@@ -1,0 +1,4 @@
+fiel: /Volumes/Hd 1tb/summa-slices/estatisticas-restantes/summa-nativo/tauri/capturas-prova-estatisticas-relogio/estatisticas-escuro-fiel.json (locale pt-BR, 261 linhas)
+porte: /Volumes/Hd 1tb/summa-slices/estatisticas-restantes/summa-nativo/tauri/capturas-prova-estatisticas-relogio/estatisticas-escuro-porte-renorm.json (locale pt-BR, 261 linhas)
+falhas: 0
+avisos de métrica: 0
