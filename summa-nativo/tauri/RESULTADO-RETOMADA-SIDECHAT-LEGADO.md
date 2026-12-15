@@ -56,5 +56,5 @@ Fecha o `[~]` do lateral da retomada: lateral legado `opencode` com nativo estab
 
 ### Fechamento
 
-- Commits locais na branch `t3/retomada-sidechat-legado`, sem push, sem trailer (hashes no relatório final da sessão).
-- Disco no fim: ver relatório da sessão (`df -k /` = 45.070.876 KiB disponíveis antes do commit final).
+- Commits locais na branch `t3/retomada-sidechat-legado`, sem push, sem trailer: implementação `cb704807e89d9b9c4b87e60b5d607f10ee1f6ff2`; este registro de fechamento vai no commit/docs seguinte.
+- Disco no fim: `df -k /` = 45.044.136 KiB disponíveis (23% usado).
