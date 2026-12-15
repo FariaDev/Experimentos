@@ -42,7 +42,7 @@ if (!TEMAS.length || (GESTO !== 'pdf' && GESTO !== 'imagem')) {
   process.exit(2);
 }
 const BUNDLE_APP = process.env.SUMMA_ATTACH_BUNDLE_APP
-  || path.join(homedir(), 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa Nativo Tauri.app');
+  || path.join(homedir(), 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa.app');
 const CURSO_ID = 'curso-b1';
 const NOME_CURSO = 'Estudo (B.1)';
 const NOME_PDF = 'aula-sintetica.pdf';

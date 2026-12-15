@@ -17,7 +17,7 @@ const DIR_TAURI = resolve(DIR_TESTES, '..');
 const SAIDA = process.env.SUMMA_TESTE_SAIDA ?? join(DIR_TESTES, 'saida');
 const iso = criarBaseIsolada('testes-janela');
 const BIN = process.env.SUMMA_TESTE_BIN ??
-  join(homedir(), 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa Nativo Tauri.app/Contents/MacOS/summa-nativo-tauri');
+  join(homedir(), 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa.app/Contents/MacOS/summa-nativo-tauri');
 const PDF = process.env.SUMMA_TESTE_PDF ?? '/tmp/summa-nativo-1000.pdf';
 const JANELA_SWIFT = join(DIR_TAURI, 'scripts', 'janela.swift');
 const ATIVAR_SWIFT = join(DIR_TAURI, 'scripts', 'ativar-app.swift');
@@ -49,6 +49,10 @@ function semearCascaJanela(dir, temaEnv) {
   })}\n`);
   writeFileSync(join(dir, 'estado.json'), `${JSON.stringify({
     theme: temaEnv === 'escuro' ? 'dark' : 'light',
+    /* Locale travado (paridade com provar-tauri-b6.mjs): sem uiLanguage, o
+       resolvido vem do sistema (AppleLanguages en-BR + LANG C.UTF-8 aqui)
+       e a casca nasce em inglês via ?lang=en; o salvo manda na resolução. */
+    uiLanguage: 'pt-BR',
     chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3',
     bounds: {x: 69, y: 49, width: 1191, height: 763},
   })}\n`);
@@ -130,9 +134,15 @@ class SessaoApp {
       SUMMA_NATIVO_DEBUG: '1',
       SUMMA_NATIVO_CASCA: '0',
       SUMMA_NATIVO_CASCA_DIR: join(SAIDA, 'fatia-run'),
+      /* Locale travado nos três canais que o produto honra (precedente
+         provar-tauri-b6/b7 e varredura G2): o argv vira a 1ª língua
+         preferida do SO no Rust, o LANG move o navigator do WKWebView;
+         o parser do app ignora o -AppleLanguages e segue achando o --pdf. */
+      LANG: 'pt_BR.UTF-8',
+      LC_ALL: 'pt_BR.UTF-8',
       ...envExtra,
     });
-    this.filho = lancarAppIsolado(iso, BIN, args, {env, detached: true, stdio: ['ignore', 'pipe', 'pipe']});
+    this.filho = lancarAppIsolado(iso, BIN, ['-AppleLanguages', '(pt-BR)', ...args], {env, detached: true, stdio: ['ignore', 'pipe', 'pipe']});
     this.pid = this.filho.pid;
     this.filho.stdout.setEncoding('utf8');
     this.filho.stderr.setEncoding('utf8');
@@ -374,6 +384,7 @@ const CASOS = [
     args: [],
     correr: async (s) => {
       await s.aguardar((x) => x.temLinhaCasca('REAL desk.livre.boot') ? x.casacaLinhas : null, 60000, 'linha SUMMA_CASCA REAL desk.livre.boot no stderr (boot da aba Livre)');
+      afirmar(s.temLinhaCasca('lang=pt-BR'), s.casacaLinhas.slice(0, 3), 'boot em pt-BR (redirect ?lang=pt-BR na linha desk.endereco; sem a trava nascia ?lang=en e a foto saía em inglês)');
       const linha = s.casacaLinhas.find((l) => l.includes('REAL desk.livre.boot')) ?? '';
       await s.aguardarMesaPintada('casca-livre');
       const foto = await s.fotografar('casca-livre');
@@ -396,6 +407,7 @@ const CASOS = [
     args: [],
     correr: async (s) => {
       await s.aguardar((x) => x.casacaLinhas.some((l) => /REAL desk\./.test(l)) ? x.casacaLinhas : null, 60000, 'alguma linha SUMMA_CASCA REAL desk.* no stderr (boot da casca em curso)');
+      afirmar(s.temLinhaCasca('lang=pt-BR'), s.casacaLinhas.slice(0, 3), 'boot em pt-BR (redirect ?lang=pt-BR na linha desk.endereco; sem a trava nascia ?lang=en e a foto saía em inglês)');
       afirmar(!s.temLinhaCasca('livre.boot'), s.casacaLinhas.filter((l) => l.includes('livre')).length, 'sem boot livre no modo curso (0 linhas livre.boot)');
       await s.aguardarMesaPintada('casca-curso');
       const foto = await s.fotografar('casca-curso');

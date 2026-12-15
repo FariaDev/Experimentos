@@ -20,10 +20,10 @@ import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIs
 const RAIZ_TAURI = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const CACHE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo');
-const BUNDLE_COPIA = path.join(CACHE, 'casca-b11f11-prova/app/Summa Nativo Tauri.app');
+const BUNDLE_COPIA = path.join(CACHE, 'casca-b11f11-prova/app/Summa.app');
 const BUNDLE = existsSync(path.join(BUNDLE_COPIA, 'Contents/MacOS/summa-nativo-tauri'))
   ? BUNDLE_COPIA
-  : path.join(CACHE, 'target-tauri/release/bundle/macos/Summa Nativo Tauri.app');
+  : path.join(CACHE, 'target-tauri/release/bundle/macos/Summa.app');
 const BIN = path.join(BUNDLE, 'Contents/MacOS/summa-nativo-tauri');
 const BASE = process.env.SUMMA_B11_PROVA_BASE || path.join(CACHE, 'casca-b11f11-prova');
 const ROTULO = process.env.SUMMA_B11_PROVA_ROTULO || 'casca-b11f11';

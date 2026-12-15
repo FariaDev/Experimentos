@@ -31,7 +31,7 @@ const CAPTURAS = path.join(RAIZ_PORT, 'capturas');
 const APP_NOVO = path.join(BASE, 'SummaTauriB11F8.app');
 const BUNDLE = path.join(
   process.env.HOME || '', 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos',
-  'Summa Nativo Tauri.app',
+  'Summa.app',
 );
 const BIN = path.join(process.env.SUMMA_B11F8_APP || APP_NOVO, 'Contents/MacOS/summa-nativo-tauri');
 const PDF_SINTETICO = path.join(BASE, 'leitura-teste.pdf');
