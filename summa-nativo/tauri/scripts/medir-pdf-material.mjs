@@ -183,6 +183,15 @@ export function analisarMedicao(paginas, esperados) {
     const numeros = todos.filter((p) => p.pagina === pagina.pagina).map((p) => p.numero);
     return numeros.length ? Math.max(...numeros) : null;
   });
+  /* Quebras dos 60 parágrafos originais (a sonda acrescenta a calibração
+     101–112 depois do §60; o último número por folha do PDF inteiro passa
+     a ser 107/112, mas os 60 originais continuam 1–15/16–32/33–49/50–60). */
+  const quebrasDos60 = paginas
+    .map((pagina) => {
+      const numeros = todos.filter((p) => p.pagina === pagina.pagina && p.numero <= 60).map((p) => p.numero);
+      return numeros.length ? Math.max(...numeros) : null;
+    })
+    .filter((numero) => numero !== null);
   const titulosSozinhos = [];
   paginas.forEach((pagina, indice) => {
     const linhas = agruparLinhas(pagina.palavras);
@@ -207,6 +216,7 @@ export function analisarMedicao(paginas, esperados) {
     paginaLarguraPt: paginas[0]?.largura ?? null,
     paginaAlturaPt: paginas[0]?.altura ?? null,
     ultimoPorFolha,
+    quebrasDos60,
     titulosSozinhosNoPe: titulosSozinhos,
     faltando, duplicados,
     inicioXMedianoPt: inicioX === null ? null : arredondar2(inicioX),
@@ -264,7 +274,7 @@ function classificarPitches(todos) {
  * Confere uma medição contra a referência versionada. Devolve as
  * violações nomeadas (vazio = dentro da referência).
  * @param {ReturnType<typeof analisarMedicao>} medicao
- * @param {{ultimoPorFolha: number[], toleranciaPassoRelativa: number, toleranciaLarguraPt: number, toleranciaInicioXPt: number, passosPorLinhasPt: Record<string, number>, pitchInternoPorLinhasPt: Record<string, number>, larguraUtilPt: number, inicioXMedianoPt: number, duplicadosAceitos?: number[], titulosPt?: Record<string, {larguraPt: number, alturaPt: number}>, toleranciaTituloRelativa?: number}} referencia
+ * @param {{ultimoPorFolha: number[], toleranciaPassoRelativa: number, toleranciaLarguraPt: number, toleranciaInicioXPt: number, passosPorLinhasPt: Record<string, number>, pitchInternoPorLinhasPt: Record<string, number>, larguraUtilPt: number, inicioXMedianoPt: number, duplicadosAceitos?: number[], titulosPt?: Record<string, {larguraPt: number, alturaPt: number}>, toleranciaTituloRelativa?: number, quebrasDos60?: number[]}} referencia
  * @returns {string[]}
  */
 export function conferirContraReferencia(medicao, referencia) {
@@ -273,6 +283,12 @@ export function conferirContraReferencia(medicao, referencia) {
   for (let i = 0; i < esperado.length; i++) {
     if (medicao.ultimoPorFolha[i] !== esperado[i]) {
       violacoes.push(`quebra folha ${i + 1}: ultimo=${medicao.ultimoPorFolha[i]} esperado=${esperado[i]}`);
+    }
+  }
+  if (Array.isArray(referencia.quebrasDos60)) {
+    const medido = medicao.quebrasDos60 ?? [];
+    if (JSON.stringify(medido) !== JSON.stringify(referencia.quebrasDos60)) {
+      violacoes.push(`quebras dos 60 paragrafos: ${medido.join('/')} esperado=${referencia.quebrasDos60.join('/')}`);
     }
   }
   for (const titulo of medicao.titulosSozinhosNoPe) {

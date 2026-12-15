@@ -71,6 +71,20 @@
   23,23/40,04/56,86/174,20 pt; pitch 16,82 pt; "Óptica" 31,08 pt;
   início X 45,35 pt), sem faltando, duplicados ou título
   sozinho no pé, antes e depois.
+- **Quebras 15/32/49/60 confirmadas nos 60 parágrafos originais:** o
+  medidor ganhou o campo `quebrasDos60` (último parágrafo ≤60 por
+  folha), travado em `[15,32,49,60]` na referência do Linux/Windows e
+  `[17,34,52,60]` no macOS (duplicados de fragmentação pré-existentes
+  do WKWebView), e a extração direta `pdftotext -layout` do PDF Linux
+  do CI confirma folhas 1–4 com 1–15 / 16–32 / 33–49 / 50–60. A
+  calibração 101–112 acrescentada depois do §60 continua nas folhas
+  4–5, então o `ultimoPorFolha` do PDF inteiro é 15/32/49/107/112
+  (Linux/Windows) e 17/34/52/109/112 (macOS) — também travado agora
+  na referência, além dos três primeiros que já estavam.
+- **macOS e Windows idênticos antes × depois:** os JSONs de medição de
+  `titulos-antes` e `titulos-depois` de `macos` e `windows` são
+  byte-idênticos no conteúdo (diff de JSON ordenado vazio; títulos,
+  corpo, quebras, passos e pitch iguais campo a campo).
 - macOS/Windows: títulos e corpo depois **idênticos** ao antes
   no JSON do medidor (conferido campo a campo) — a correção
   está atrás do atributo que só o Rust Linux define. As

@@ -48,6 +48,7 @@ test('medidor: ultimo por folha, título sozinho no pé e faltando/duplicado', (
   const medicao = analisarMedicao(analisarBbox(xmlSintetico()), [1, 2, 3, 4]);
   assert.equal(medicao.folhas, 2);
   assert.deepEqual(medicao.ultimoPorFolha, [2, 3]);
+  assert.deepEqual(medicao.quebrasDos60, [2, 3]);
   assert.deepEqual(medicao.titulosSozinhosNoPe, [{folha: 1, titulo: 'Parte 2'}]);
   assert.deepEqual(medicao.faltando, [4]);
   assert.deepEqual(medicao.duplicados, []);
@@ -64,6 +65,7 @@ test('medidor: conferir reprova quebra diferente, título sozinho e escala fora'
   const medicao = analisarMedicao(analisarBbox(xmlSintetico()), [1, 2, 3, 4]);
   const referencia = {
     ultimoPorFolha: [2, 9],
+    quebrasDos60: [2, 9],
     toleranciaPassoRelativa: 0.01,
     toleranciaLarguraPt: 5,
     toleranciaInicioXPt: 5,
@@ -74,6 +76,7 @@ test('medidor: conferir reprova quebra diferente, título sozinho e escala fora'
   };
   const violacoes = conferirContraReferencia(medicao, referencia);
   assert.ok(violacoes.some((v) => v.includes('quebra folha 2')), violacoes.join(';'));
+  assert.ok(violacoes.some((v) => v.includes('quebras dos 60 paragrafos')), violacoes.join(';'));
   assert.ok(violacoes.some((v) => v.includes('titulo sozinho')), violacoes.join(';'));
   assert.ok(violacoes.some((v) => v.includes('passo 1 linhas')), violacoes.join(';'));
   assert.ok(violacoes.some((v) => v.includes('marcadores faltando')), violacoes.join(';'));
