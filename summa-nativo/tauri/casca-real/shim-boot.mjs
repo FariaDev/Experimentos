@@ -1383,6 +1383,81 @@ function aplicarEstiloSpinnerPagina() {
   registrarReal('spinnerPagina', 'spinner do campo p. suprimido no WebKit (override aplicado)');
 }
 
+/** Linhas da seção Matérias (varredura de paridade, 14/12): a fiel
+ *  não fixa altura de linha no título da seção (18px) nem nos
+ *  rótulos Nome/Pasta (12px), e o normal mede 24/16px no Chromium
+ *  contra 23/15px no WebKit — dois line-boxes 1px mais baixos
+ *  empurram as linhas 2px para cima no porte (7 CAIXA nos dois
+ *  temas, resto igual). O override fixa os dois valores medidos
+ *  na fiel, só na seção Matérias; sem tocar raio nem appearance
+ *  (iguais nas configurações). Absorvido de `3b0a7a6`
+ *  (`t3/fix-materias-2px`) sobre a base `5ce4d9a` na fatia
+ *  altura-linha. */
+function aplicarEstiloMateriasLineHeight() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-materias-line-height')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-materias-line-height';
+  estilo.textContent = '#settings-sec-materias .set-head h3{line-height:24px}#settings-sec-materias .cfg-course-head{line-height:16px}';
+  document.head.appendChild(estilo);
+  registrarReal('materiasLineHeight', 'override de line-height das Matérias aplicado (24px/16px)');
+}
+
+/** Linhas "Próximos" da Mesa/Caderno (varredura G1, 14/12): os
+ *  títulos de grupo (`.review-group-title`, 12px) e o vencimento
+ *  (`.review-row-meta`, 12px) não declaram altura de linha na
+ *  fiel, e o normal mede 16px no Chromium contra 15px no WebKit —
+ *  1px por título e por botão, 4px no grupo (12 CAIXA por tema).
+ *  O span do título da revisão (13px) mede 17px dos dois lados e
+ *  fica fora. Fixado o valor medido na fiel, só nas duas classes. */
+function aplicarEstiloProximosLineHeight() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-proximos-line-height')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-proximos-line-height';
+  estilo.textContent = '.review-group-title{line-height:16px}.review-row-meta{line-height:16px}';
+  document.head.appendChild(estilo);
+  registrarReal('proximosLineHeight', 'override de line-height dos Próximos aplicado (16px)');
+}
+
+/** Cartão da estante do Leitor (varredura G2, 14/12): sem
+ *  `line-height` declarado, o normal do WebKit mede ~1px menos por
+ *  linha que o Chromium — título do cartão (14px, 2 linhas:
+ *  37×36), meta e rodapé (12px: 16×15), linhas do `dl` (11px:
+ *  15×14) e rótulo do arXiv (12px: 16×15) — 4px de altura e dy de
+ *  2–3 no cartão (15 CAIXA por tema). Fixados os valores medidos
+ *  na fiel (18,5px vem do total de 37px em 2 linhas), só nas
+ *  classes do cartão; as cores do campo arXiv têm outra causa e
+ *  ficam fora. */
+function aplicarEstiloLeitorLineHeight() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-leitor-line-height')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-leitor-line-height';
+  estilo.textContent = '.livros-card h2{line-height:18.5px}.livros-meta{line-height:16px}.livros-achados{line-height:14.6px}.livros-card-rodape{line-height:16px}.livros-arxiv label{line-height:16px}';
+  document.head.appendChild(estilo);
+  registrarReal('leitorLineHeight', 'override de line-height do Leitor aplicado (18.5px/16px/14.6px)');
+}
+
+/** Diálogo de Estatísticas (varredura G1, 14/12): sem
+ *  `line-height` declarado, o normal do WebKit mede 1px menos por
+ *  linha — título (15px: 20×19), apoio, timer, cabeçalho da
+ *  tabela (1ª coluna, 12px) e resumo do uso do tutor (12px:
+ *  16×15) — somando 3px de altura no diálogo e dy=2 na seção e no
+ *  chevron (7 CAIXA por tema). Fixados os valores medidos na
+ *  fiel, só nas classes `study-stats-*` do diálogo; a forma do
+ *  marcador "Contando agora" e o tooltip do × têm outra causa e
+ *  ficam fora. */
+function aplicarEstiloEstatisticasLineHeight() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-estatisticas-line-height')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-estatisticas-line-height';
+  estilo.textContent = '.study-stats-head h2{line-height:20px}.study-stats-support{line-height:16px}.study-stats-timer p{line-height:16px}.study-stats-courses th:first-child{line-height:16px}.study-stats-usage summary{line-height:16px}.study-stats-usage p{line-height:16px}';
+  document.head.appendChild(estilo);
+  registrarReal('estatisticasLineHeight', 'override de line-height das Estatísticas aplicado (20px/16px)');
+}
+
 /* ---- Config/i18n, atalhos e provedores (B.6): fábricas em
    config-metodos.mjs, atalhos-shim.mjs e provedores-shim.mjs. O estado e o
    idioma moram aqui; `dadosIniciais` segue como o caminho legado B.1–B.5
@@ -3486,6 +3561,10 @@ const deskReal = {
       aplicarEstiloPlaceholderArxiv();
       aplicarEstiloPlaceholderPadrao();
       aplicarEstiloSpinnerPagina();
+      aplicarEstiloMateriasLineHeight();
+      aplicarEstiloProximosLineHeight();
+      aplicarEstiloLeitorLineHeight();
+      aplicarEstiloEstatisticasLineHeight();
       const dados = await enriquecerB7(await metodosConfig.construirDadosIniciais());
       if (dados.courseId !== ID_LIVRE && estadoEmMemoria.courseId !== ID_LIVRE) {
         const biblioteca = await bibliotecaDoCurso(cursoAtualB7(), dados);

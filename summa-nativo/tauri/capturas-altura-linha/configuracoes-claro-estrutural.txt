@@ -1,0 +1,7 @@
+fiel: capturas-altura-linha/configuracoes-claro-fiel.json (locale pt-BR, 1261 linhas)
+porte: capturas-altura-linha/configuracoes-claro-porte.json (locale pt-BR, 178 linhas)
+falhas: 3
+ATTR body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(2) aria-label: fiel="<BASE>/runtime153-b6-claro-pt/Estudo (B.1)" porte="/Users/would/Library/Caches/summa-nativo/iso-provar-tauri-b6-YFwbMp/runtime/virgem/curso-b6"
+ATTR body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(2) title: fiel="<BASE>/runtime153-b6-claro-pt/Estudo (B.1)" porte="/Users/would/Library/Caches/summa-nativo/iso-provar-tauri-b6-YFwbMp/runtime/virgem/curso-b6"
+ATTR body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(2) value: fiel="<BASE>/runtim…ro-pt/Estudo (B.1)" porte="/Users/would/Library/Caches/summa-na…me/virgem/curso-b6"
+avisos de métrica: 0

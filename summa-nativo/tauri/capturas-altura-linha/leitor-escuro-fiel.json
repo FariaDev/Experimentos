@@ -1,0 +1,1938 @@
+{
+  "locale": "pt-BR",
+  "linhas": [
+    {
+      "caminho": "body",
+      "tag": "body",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        0,
+        0,
+        1100,
+        668
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgb(22, 22, 22)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "13px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>a:nth-of-type(1)",
+      "tag": "a",
+      "texto": "Pular para o tutor",
+      "attrs": {},
+      "rect": [
+        8,
+        -64,
+        124,
+        31
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgb(57, 57, 57)",
+        "border-top-color": "rgb(138, 138, 138)",
+        "border-top-width": "1px",
+        "border-top-style": "solid",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "13px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)",
+      "tag": "header",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        0,
+        0,
+        1100,
+        44
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgb(22, 22, 22)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "13px",
+        "font-weight": "400",
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)",
+      "tag": "div",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        12,
+        0,
+        798,
+        43
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "13px",
+        "font-weight": "400",
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)",
+      "tag": "div",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        12,
+        8,
+        106,
+        28
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "13px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(1)",
+      "tag": "button",
+      "texto": "",
+      "attrs": {
+        "title": "Trocar de matéria"
+      },
+      "rect": [
+        12,
+        8,
+        106,
+        28
+      ],
+      "estilo": {
+        "color": "rgb(255, 255, 255)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgba(0, 0, 0, 0)",
+        "border-top-width": "1px",
+        "border-top-style": "solid",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "12px",
+        "font-weight": "600",
+        "display": "inline-flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "auto"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(1)>span:nth-of-type(1)",
+      "tag": "span",
+      "texto": "Estudo (B.1)",
+      "attrs": {},
+      "rect": [
+        21,
+        14,
+        68,
+        16
+      ],
+      "estilo": {
+        "color": "rgb(255, 255, 255)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(255, 255, 255)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "12px",
+        "font-weight": "600",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(1)>svg:nth-of-type(1)",
+      "tag": "svg",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        95,
+        15,
+        14,
+        14
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "12px",
+        "font-weight": "600",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(1)>svg:nth-of-type(1)>path:nth-of-type(1)",
+      "tag": "path",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        99,
+        20,
+        7,
+        4
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "12px",
+        "font-weight": "600",
+        "display": "inline",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)",
+      "tag": "div",
+      "texto": "",
+      "attrs": {
+        "role": "tablist",
+        "aria-label": "Matérias"
+      },
+      "rect": [
+        122,
+        0,
+        401,
+        43
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "13px",
+        "font-weight": "400",
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(1)",
+      "tag": "button",
+      "texto": "Livre",
+      "attrs": {
+        "role": "tab"
+      },
+      "rect": [
+        122,
+        0,
+        54,
+        43
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "14px",
+        "font-weight": "400",
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "auto"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(3)",
+      "tag": "button",
+      "texto": "+",
+      "attrs": {
+        "aria-label": "Nova matéria (abre as Configurações)",
+        "title": "Nova matéria (abre as Configurações)"
+      },
+      "rect": [
+        178,
+        0,
+        32,
+        43
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "14px",
+        "font-weight": "400",
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "auto"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>span:nth-of-type(1)",
+      "tag": "span",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        219,
+        14,
+        1,
+        16
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgb(57, 57, 57)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "13px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(4)",
+      "tag": "button",
+      "texto": "Caderno",
+      "attrs": {
+        "role": "tab",
+        "aria-label": "Abrir o Caderno de revisão — 1 item",
+        "title": "Abrir o Caderno de revisão — 1 item"
+      },
+      "rect": [
+        228,
+        0,
+        100,
+        43
+      ],
+      "estilo": {
+        "color": "rgb(255, 255, 255)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(255, 255, 255)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "14px",
+        "font-weight": "400",
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "auto"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(4)>span:nth-of-type(1)",
+      "tag": "span",
+      "texto": "1",
+      "attrs": {},
+      "rect": [
+        297,
+        14,
+        19,
+        14
+      ],
+      "estilo": {
+        "color": "rgb(255, 255, 255)",
+        "background-color": "rgb(57, 57, 57)",
+        "border-top-color": "rgb(255, 255, 255)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "11px",
+        "font-weight": "600",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(5)",
+      "tag": "button",
+      "texto": "",
+      "attrs": {
+        "role": "tab",
+        "title": "GeoGebra embutido (gráficos, geometria e CAS no applet da web)"
+      },
+      "rect": [
+        329,
+        0,
+        108,
+        43
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "14px",
+        "font-weight": "400",
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "auto"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(5)>svg:nth-of-type(1)",
+      "tag": "svg",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        341,
+        13,
+        16,
+        16
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "14px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(5)>svg:nth-of-type(1)>path:nth-of-type(1)",
+      "tag": "path",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        344,
+        15,
+        11,
+        11
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "14px",
+        "font-weight": "400",
+        "display": "inline",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(5)>svg:nth-of-type(1)>path:nth-of-type(2)",
+      "tag": "path",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        346,
+        19,
+        7,
+        5
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "14px",
+        "font-weight": "400",
+        "display": "inline",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(5)>span:nth-of-type(1)",
+      "tag": "span",
+      "texto": "GeoGebra",
+      "attrs": {},
+      "rect": [
+        362,
+        11,
+        63,
+        19
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "14px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(6)",
+      "tag": "button",
+      "texto": "",
+      "attrs": {
+        "role": "tab"
+      },
+      "rect": [
+        439,
+        0,
+        83,
+        43
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "14px",
+        "font-weight": "500",
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "auto"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(6)>svg:nth-of-type(1)",
+      "tag": "svg",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        451,
+        13,
+        16,
+        16
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "14px",
+        "font-weight": "500",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(6)>svg:nth-of-type(1)>path:nth-of-type(1)",
+      "tag": "path",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        453,
+        15,
+        12,
+        11
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "14px",
+        "font-weight": "500",
+        "display": "inline",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(6)>span:nth-of-type(1)",
+      "tag": "span",
+      "texto": "Livros",
+      "attrs": {},
+      "rect": [
+        472,
+        11,
+        38,
+        19
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "14px",
+        "font-weight": "500",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)",
+      "tag": "div",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        527,
+        0,
+        284,
+        43
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "13px",
+        "font-weight": "400",
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)",
+      "tag": "button",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        527,
+        0,
+        284,
+        43
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgba(0, 0, 0, 0)",
+        "border-top-width": "1px",
+        "border-top-style": "solid",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "14px",
+        "font-weight": "400",
+        "display": "grid",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "auto"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(1)",
+      "tag": "span",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        540,
+        14,
+        16,
+        16
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "14px",
+        "font-weight": "400",
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(1)>svg:nth-of-type(1)",
+      "tag": "svg",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        540,
+        14,
+        16,
+        16
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "14px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(1)>svg:nth-of-type(1)>path:nth-of-type(1)",
+      "tag": "path",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        542,
+        24,
+        4,
+        3
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "14px",
+        "font-weight": "400",
+        "display": "inline",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(1)>svg:nth-of-type(1)>path:nth-of-type(2)",
+      "tag": "path",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        542,
+        17,
+        4,
+        3
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "14px",
+        "font-weight": "400",
+        "display": "inline",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(2)",
+      "tag": "span",
+      "texto": "Plano",
+      "attrs": {},
+      "rect": [
+        561,
+        12,
+        36,
+        19
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "14px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(3)",
+      "tag": "span",
+      "texto": "· agora: Fazer o exercício 1.2 (f(3))",
+      "attrs": {},
+      "rect": [
+        596,
+        12,
+        201,
+        19
+      ],
+      "estilo": {
+        "color": "rgb(168, 168, 168)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(168, 168, 168)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "14px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(2)",
+      "tag": "div",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        820,
+        8,
+        268,
+        28
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "13px",
+        "font-weight": "400",
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)",
+      "tag": "div",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        820,
+        8,
+        64,
+        28
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "13px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>button:nth-of-type(1)",
+      "tag": "button",
+      "texto": "Estudar",
+      "attrs": {},
+      "rect": [
+        820,
+        8,
+        64,
+        28
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgba(0, 0, 0, 0)",
+        "border-top-width": "1px",
+        "border-top-style": "solid",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "12px",
+        "font-weight": "400",
+        "display": "inline-flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "auto"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(2)",
+      "tag": "button",
+      "texto": "",
+      "attrs": {
+        "aria-label": "Buscar ações",
+        "title": "Buscar uma ação pelo nome"
+      },
+      "rect": [
+        888,
+        8,
+        168,
+        28
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgb(22, 22, 22)",
+        "border-top-color": "rgb(57, 57, 57)",
+        "border-top-width": "1px",
+        "border-top-style": "solid",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "12px",
+        "font-weight": "400",
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "auto"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(2)>svg:nth-of-type(1)",
+      "tag": "svg",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        897,
+        15,
+        14,
+        14
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "12px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(2)>svg:nth-of-type(1)>circle:nth-of-type(1)",
+      "tag": "circle",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        899,
+        16,
+        9,
+        9
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "12px",
+        "font-weight": "400",
+        "display": "inline",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(2)>svg:nth-of-type(1)>path:nth-of-type(1)",
+      "tag": "path",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        907,
+        24,
+        3,
+        3
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "12px",
+        "font-weight": "400",
+        "display": "inline",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(2)>span:nth-of-type(1)",
+      "tag": "span",
+      "texto": "Buscar…",
+      "attrs": {},
+      "rect": [
+        919,
+        14,
+        87,
+        16
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "12px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(2)>kbd:nth-of-type(1)",
+      "tag": "kbd",
+      "texto": "⌘K",
+      "attrs": {},
+      "rect": [
+        1015,
+        12,
+        31,
+        20
+      ],
+      "estilo": {
+        "color": "rgb(168, 168, 168)",
+        "background-color": "rgb(22, 22, 22)",
+        "border-top-color": "rgb(57, 57, 57)",
+        "border-top-width": "1px",
+        "border-top-style": "solid",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "11px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)",
+      "tag": "div",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        1060,
+        8,
+        28,
+        28
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "13px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>button:nth-of-type(1)",
+      "tag": "button",
+      "texto": "",
+      "attrs": {
+        "aria-label": "Configurações",
+        "title": "Configurações"
+      },
+      "rect": [
+        1060,
+        8,
+        28,
+        28
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgba(0, 0, 0, 0)",
+        "border-top-width": "1px",
+        "border-top-style": "solid",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "12px",
+        "font-weight": "400",
+        "display": "inline-flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "auto"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>button:nth-of-type(1)>svg:nth-of-type(1)",
+      "tag": "svg",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        1066,
+        14,
+        16,
+        16
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "12px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>button:nth-of-type(1)>svg:nth-of-type(1)>path:nth-of-type(1)",
+      "tag": "path",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        1072,
+        20,
+        4,
+        4
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "12px",
+        "font-weight": "400",
+        "display": "inline",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>header:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>button:nth-of-type(1)>svg:nth-of-type(1)>path:nth-of-type(2)",
+      "tag": "path",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        1067,
+        14,
+        15,
+        15
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "12px",
+        "font-weight": "400",
+        "display": "inline",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)",
+      "tag": "main",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        0,
+        44,
+        1100,
+        624
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "13px",
+        "font-weight": "400",
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(1)",
+      "tag": "section",
+      "texto": "",
+      "attrs": {
+        "role": "tabpanel"
+      },
+      "rect": [
+        0,
+        44,
+        1100,
+        624
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgb(38, 38, 38)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "13px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)",
+      "tag": "div",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        32,
+        76,
+        1036,
+        559
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "13px",
+        "font-weight": "400",
+        "display": "grid",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>article:nth-of-type(1)",
+      "tag": "article",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        278,
+        76,
+        260,
+        559
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgb(22, 22, 22)",
+        "border-top-color": "rgb(57, 57, 57)",
+        "border-top-width": "1px",
+        "border-top-style": "solid",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "13px",
+        "font-weight": "400",
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>article:nth-of-type(1)>img:nth-of-type(1)",
+      "tag": "img",
+      "texto": "",
+      "attrs": {
+        "alt": ""
+      },
+      "rect": [
+        279,
+        77,
+        258,
+        348
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgb(38, 38, 38)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "13px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>article:nth-of-type(1)>div:nth-of-type(1)",
+      "tag": "div",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        279,
+        425,
+        258,
+        149
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "13px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>article:nth-of-type(1)>div:nth-of-type(1)>h2:nth-of-type(1)",
+      "tag": "h2",
+      "texto": "Cálculo sintético — funções e limites",
+      "attrs": {},
+      "rect": [
+        295,
+        439,
+        226,
+        37
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "14px",
+        "font-weight": "600",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>article:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)",
+      "tag": "div",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        295,
+        488,
+        226,
+        16
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "12px",
+        "font-weight": "400",
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>article:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>span:nth-of-type(1)",
+      "tag": "span",
+      "texto": "Cap. 1 · Capítulo 1 — Funções",
+      "attrs": {},
+      "rect": [
+        295,
+        488,
+        159,
+        16
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "12px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>article:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>span:nth-of-type(2)",
+      "tag": "span",
+      "texto": "0%",
+      "attrs": {},
+      "rect": [
+        503,
+        488,
+        18,
+        16
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "12px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>article:nth-of-type(1)>div:nth-of-type(1)>progress:nth-of-type(1)",
+      "tag": "progress",
+      "texto": "",
+      "attrs": {
+        "aria-label": "Progresso de leitura"
+      },
+      "rect": [
+        295,
+        510,
+        226,
+        4
+      ],
+      "estilo": {
+        "color": "rgb(230, 230, 230)",
+        "background-color": "rgb(57, 57, 57)",
+        "border-top-color": "rgb(230, 230, 230)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "13px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>article:nth-of-type(1)>div:nth-of-type(1)>dl:nth-of-type(1)",
+      "tag": "dl",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        295,
+        528,
+        226,
+        46
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(57, 57, 57)",
+        "border-top-width": "1px",
+        "border-top-style": "solid",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "11px",
+        "font-weight": "400",
+        "display": "grid",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>article:nth-of-type(1)>div:nth-of-type(1)>dl:nth-of-type(1)>dt:nth-of-type(1)",
+      "tag": "dt",
+      "texto": "Páginas",
+      "attrs": {},
+      "rect": [
+        295,
+        541,
+        203,
+        15
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "11px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>article:nth-of-type(1)>div:nth-of-type(1)>dl:nth-of-type(1)>dd:nth-of-type(1)",
+      "tag": "dd",
+      "texto": "12",
+      "attrs": {},
+      "rect": [
+        508,
+        541,
+        13,
+        15
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "11px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>article:nth-of-type(1)>div:nth-of-type(1)>dl:nth-of-type(1)>dt:nth-of-type(2)",
+      "tag": "dt",
+      "texto": "Capítulos",
+      "attrs": {},
+      "rect": [
+        295,
+        560,
+        203,
+        15
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "11px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>article:nth-of-type(1)>div:nth-of-type(1)>dl:nth-of-type(1)>dd:nth-of-type(2)",
+      "tag": "dd",
+      "texto": "3",
+      "attrs": {},
+      "rect": [
+        508,
+        560,
+        13,
+        15
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "11px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>article:nth-of-type(1)>div:nth-of-type(2)",
+      "tag": "div",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        279,
+        574,
+        258,
+        60
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "12px",
+        "font-weight": "400",
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>article:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(1)",
+      "tag": "button",
+      "texto": "Começar",
+      "attrs": {},
+      "rect": [
+        295,
+        588,
+        70,
+        30
+      ],
+      "estilo": {
+        "color": "rgb(22, 22, 22)",
+        "background-color": "rgb(230, 230, 230)",
+        "border-top-color": "rgb(230, 230, 230)",
+        "border-top-width": "1px",
+        "border-top-style": "solid",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "12px",
+        "font-weight": "400",
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "auto"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>article:nth-of-type(1)>div:nth-of-type(2)>span:nth-of-type(1)",
+      "tag": "span",
+      "texto": "0 no Caderno",
+      "attrs": {},
+      "rect": [
+        449,
+        595,
+        72,
+        16
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "12px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)",
+      "tag": "div",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        562,
+        76,
+        260,
+        351
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "13px",
+        "font-weight": "400",
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(1)",
+      "tag": "button",
+      "texto": "Adicionar livro",
+      "attrs": {},
+      "rect": [
+        562,
+        76,
+        260,
+        287
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(138, 138, 138)",
+        "border-top-width": "1px",
+        "border-top-style": "dashed",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "13px",
+        "font-weight": "500",
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "auto"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(1)>svg:nth-of-type(1)",
+      "tag": "svg",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        681,
+        194,
+        23,
+        23
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "13px",
+        "font-weight": "500",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>form:nth-of-type(1)",
+      "tag": "form",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        562,
+        375,
+        260,
+        52
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "12px",
+        "font-weight": "400",
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>form:nth-of-type(1)>label:nth-of-type(1)",
+      "tag": "label",
+      "texto": "Paper do arXiv",
+      "attrs": {},
+      "rect": [
+        562,
+        375,
+        260,
+        16
+      ],
+      "estilo": {
+        "color": "rgb(198, 198, 198)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(198, 198, 198)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "12px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>form:nth-of-type(1)>div:nth-of-type(1)",
+      "tag": "div",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        562,
+        397,
+        260,
+        30
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(244, 244, 244)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "12px",
+        "font-weight": "400",
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>form:nth-of-type(1)>div:nth-of-type(1)>input:nth-of-type(1)",
+      "tag": "input",
+      "texto": "",
+      "attrs": {
+        "placeholder": "Link ou número, como 1706.03762",
+        "value": ""
+      },
+      "rect": [
+        562,
+        397,
+        198,
+        30
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgb(59, 59, 59)",
+        "border-top-color": "rgb(133, 133, 133)",
+        "border-top-width": "2px",
+        "border-top-style": "inset",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "12px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "auto",
+        "::placeholder-color": "rgb(117, 117, 117)"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>form:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(1)",
+      "tag": "button",
+      "texto": "Baixar",
+      "attrs": {},
+      "rect": [
+        766,
+        397,
+        56,
+        30
+      ],
+      "estilo": {
+        "color": "rgb(244, 244, 244)",
+        "background-color": "rgb(22, 22, 22)",
+        "border-top-color": "rgb(57, 57, 57)",
+        "border-top-width": "1px",
+        "border-top-style": "solid",
+        "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+        "font-size": "12px",
+        "font-weight": "400",
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "auto"
+      }
+    }
+  ]
+}

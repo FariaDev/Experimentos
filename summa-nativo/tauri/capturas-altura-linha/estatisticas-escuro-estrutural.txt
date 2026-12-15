@@ -1,0 +1,22 @@
+fiel: capturas-altura-linha/estatisticas-escuro-fiel.json (locale pt-BR, 353 linhas)
+porte: capturas-altura-linha/estatisticas-escuro-porte-renorm.json (locale pt-BR, 340 linhas)
+falhas: 18
+TEXTO body>dialog:nth-of-type(17)>form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>h3:nth-of-type(1): fiel="2 min de estudo" porte="menos de 1 min de estudo"
+TEXTO body>dialog:nth-of-type(17)>form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>p:nth-of-type(1): fiel="nenhuma pergunta ao tutor · melhor dia: segunda, 2 min" porte="nenhuma pergunta ao tutor · melhor dia: segunda, 1 min"
+TEXTO body>dialog:nth-of-type(17)>form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(4)>p:nth-of-type(1): fiel="Contando agora · 2 min neste bloco" porte="Contando agora · menos de 1 min neste bloco"
+ATTR body>dialog:nth-of-type(17)>form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(5) aria-label: fiel="Tempo de estudo por dia, em minutos: 7 dias, total de 2 minutos, pico de 2 minutos." porte="Tempo de estudo por dia, em minutos: 7 dias, total de menos de 1 min, pico de menos de 1 min."
+TEXTO body>dialog:nth-of-type(17)>form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(5)>div:nth-of-type(7)>span:nth-of-type(1): fiel="2" porte="<1"
+CAIXA body>dialog:nth-of-type(17)>form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(5)>div:nth-of-type(7)>span:nth-of-type(1): fiel=[820,258,6,14] porte=[815,258,14,14]
+ATTR body>dialog:nth-of-type(17)>form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(5)>div:nth-of-type(7)>div:nth-of-type(1) title: fiel="seg (14/12) · 2 min" porte="seg (14/12) · menos de 1 min"
+CAIXA body>dialog:nth-of-type(17)>form:nth-of-type(1)>div:nth-of-type(2)>table:nth-of-type(1)>thead:nth-of-type(1)>tr:nth-of-type(1)>th:nth-of-type(1): fiel=[235,428,175,23] porte=[235,428,143,23]
+CAIXA body>dialog:nth-of-type(17)>form:nth-of-type(1)>div:nth-of-type(2)>table:nth-of-type(1)>thead:nth-of-type(1)>tr:nth-of-type(1)>th:nth-of-type(2): fiel=[410,428,90,23] porte=[378,428,188,23]
+CAIXA body>dialog:nth-of-type(17)>form:nth-of-type(1)>div:nth-of-type(2)>table:nth-of-type(1)>thead:nth-of-type(1)>tr:nth-of-type(1)>th:nth-of-type(3): fiel=[500,428,89,23] porte=[566,428,73,23]
+CAIXA body>dialog:nth-of-type(17)>form:nth-of-type(1)>div:nth-of-type(2)>table:nth-of-type(1)>thead:nth-of-type(1)>tr:nth-of-type(1)>th:nth-of-type(4): fiel=[590,428,136,23] porte=[640,428,111,23]
+CAIXA body>dialog:nth-of-type(17)>form:nth-of-type(1)>div:nth-of-type(2)>table:nth-of-type(1)>thead:nth-of-type(1)>tr:nth-of-type(1)>th:nth-of-type(5): fiel=[726,428,139,23] porte=[751,428,114,23]
+CAIXA body>dialog:nth-of-type(17)>form:nth-of-type(1)>div:nth-of-type(2)>table:nth-of-type(1)>tbody:nth-of-type(1)>tr:nth-of-type(1)>td:nth-of-type(1): fiel=[235,451,175,33] porte=[235,451,143,33]
+TEXTO body>dialog:nth-of-type(17)>form:nth-of-type(1)>div:nth-of-type(2)>table:nth-of-type(1)>tbody:nth-of-type(1)>tr:nth-of-type(1)>td:nth-of-type(2): fiel="2 min" porte="menos de 1 min"
+CAIXA body>dialog:nth-of-type(17)>form:nth-of-type(1)>div:nth-of-type(2)>table:nth-of-type(1)>tbody:nth-of-type(1)>tr:nth-of-type(1)>td:nth-of-type(2): fiel=[410,451,90,33] porte=[378,451,188,33]
+CAIXA body>dialog:nth-of-type(17)>form:nth-of-type(1)>div:nth-of-type(2)>table:nth-of-type(1)>tbody:nth-of-type(1)>tr:nth-of-type(1)>td:nth-of-type(3): fiel=[500,451,89,33] porte=[566,451,73,33]
+CAIXA body>dialog:nth-of-type(17)>form:nth-of-type(1)>div:nth-of-type(2)>table:nth-of-type(1)>tbody:nth-of-type(1)>tr:nth-of-type(1)>td:nth-of-type(4): fiel=[590,451,136,33] porte=[640,451,111,33]
+CAIXA body>dialog:nth-of-type(17)>form:nth-of-type(1)>div:nth-of-type(2)>table:nth-of-type(1)>tbody:nth-of-type(1)>tr:nth-of-type(1)>td:nth-of-type(5): fiel=[726,451,139,33] porte=[751,451,114,33]
+avisos de métrica: 0

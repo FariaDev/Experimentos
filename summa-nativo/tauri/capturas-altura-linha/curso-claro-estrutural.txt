@@ -1,0 +1,11 @@
+fiel: capturas-altura-linha/curso-claro-fiel.json (locale pt-BR, 182 linhas)
+porte: capturas-altura-linha/curso-claro-porte.json (locale pt-BR, 182 linhas)
+falhas: 7
+ATTR body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>button:nth-of-type(1) aria-label: fiel="Sessão: Sessão de 14/12, 21:56. Abrir a lista de sessões da matéria" porte="Sessão: Conversa 1. Abrir a lista de sessões da matéria"
+TEXTO body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>button:nth-of-type(1)>span:nth-of-type(1): fiel="Sessão de 14/12, <HORA>" porte="Conversa 1"
+CAIXA body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>button:nth-of-type(1)>span:nth-of-type(1): fiel=[728,55,154,19] porte=[728,55,72,18]
+CAIXA body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>button:nth-of-type(1)>svg:nth-of-type(1): fiel=[886,56,16,16] porte=[804,56,16,16]
+CAIXA body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>button:nth-of-type(1)>svg:nth-of-type(1)>path:nth-of-type(1): fiel=[890,62,8,4] porte=[808,62,8,4]
+ESTILO body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(4)>summa-composer:nth-of-type(1) ::placeholder-color: fiel=rgb(22, 22, 22) porte=rgb(169, 169, 169)
+ESTILO body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(4)>div:nth-of-type(4)>button:nth-of-type(3) background-color: fiel=oklab(0.309184 0.000014022 0.00000619888 / 0.11) porte=oklab(0.309186 0 0 / 0.11)
+avisos de métrica: 0
