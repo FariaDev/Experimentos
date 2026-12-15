@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-6H8eC7swOq1Y22rRxmtci9RDUAIa18nwVR4l/jqbbbk=' 'wasm-unsafe-eval' 'sha256-6H8eC7swOq1Y22rRxmtci9RDUAIa18nwVR4l/jqbbbk=' 'sha256-6H8eC7swOq1Y22rRxmtci9RDUAIa18nwVR4l/jqbbbk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ocuOJe8expq2oVN8rikxYBBvaHl5XAWmdHFTqAXzQjs=' 'wasm-unsafe-eval' 'sha256-ocuOJe8expq2oVN8rikxYBBvaHl5XAWmdHFTqAXzQjs=' 'sha256-ocuOJe8expq2oVN8rikxYBBvaHl5XAWmdHFTqAXzQjs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -23493,7 +23493,7 @@ function aplicarEstiloEstatisticasLineHeight() {
  *  fiel. Fixados os valores medidos na fiel, escopados por seção do
  *  diálogo (Matérias segue com a regra própria); a deriva de ~8px
  *  por linha dessa varredura era a densidade herdada pelo porte
- *  (ver o seed de `mesa.density` no boot), não esta regra. Segunda
+ *  (causa histórica: store compacto herdado antes do fix-isolamento), não esta regra. Segunda
  *  rodada medida na recaptura desta fatia: o rótulo do acento (14px
  *  com classe de grupo na Aparência) e as linhas de provedores de
  *  Pastas (nome 13px: 17×15 medido; sub/status/marca 11px: 15×14;
@@ -23515,6 +23515,27 @@ function aplicarEstiloConfigLineHeight() {
   estilo.textContent = '#settings-sec-abas .set-head h3,#settings-sec-mesa .set-head h3,#settings-sec-avisos .set-head h3,#settings-sec-pastas .set-head h3,#settings-sec-leitores .set-head h3{line-height:24px}#settings-sec-abas .set-text>span:first-child,#settings-sec-mesa .set-text>span:first-child,#settings-sec-avisos .set-text>span:first-child,#settings-sec-pastas .set-text>span:first-child{line-height:18.5px}#settings-sec-pastas .cfg-conferir-label{line-height:18.5px}#settings-sec-pastas .set-text{line-height:18.5px}#settings-sec-abas .set-group-label,#settings-sec-mesa .set-group-label,#settings-sec-avisos .set-group-label,#settings-sec-pastas .set-group-label{line-height:16px}#settings-sec-avisos #accent-mode>.set-group-label{line-height:18.5px}#settings-sec-mesa .fine:not(.set-desc),#settings-sec-pastas .fine:not(.set-desc){line-height:16px}#settings-sec-pastas .op-others summary{line-height:16px}#settings-sec-pastas .op-name{line-height:17px}#settings-sec-pastas .op-sub,#settings-sec-pastas .op-status,#settings-sec-pastas .provider-mono{line-height:14.6px}#cfg-layout .set-sec>legend{line-height:16px;width:fit-content}#cfg-layout .cfg-layout-panel>label,#cfg-layout .cfg-layout-prefer-title{line-height:16px}#cfg-layout .fine{line-height:16px}#cfg-layout .cfg-layout-preview-toggle{line-height:14.6px}#settings-dialog .settings-hint{line-height:16px}';
   document.head.appendChild(estilo);
   registrarReal('configLineHeight', 'override de line-height das Configurações aplicado (24px/18.5px/16px, legend fit-content)');
+}
+
+/** Selo do motor no cabeçalho do chat lateral (varredura G3, 14/12;
+ *  fatia tutor-bolhas-g3): o selo `OpenCode` mede 66px na fiel ×
+ *  68px no porte, nos dois temas — mesma IBM Plex Mono 12px e
+ *  mesmo padding do CSS vendorizado, mas o avanço por glifo do
+ *  WebKit sai ~0,25px mais largo que o do Chromium (8 glifos ×
+ *  0,25px = 2px; o mesmo desvio medido no placeholder do arXiv).
+ *  O `letter-spacing:-0.25px` repõe a largura da fiel só no selo
+ *  do `#sidechat`. As CAIXA verticais das bolhas da G3 eram o
+ *  aperto do modo compacto (`density.css`) do store da WKWebView
+ *  na captura — recapturadas em Padrão, coincidem sem regra;
+ *  mascará-las aqui apagaria o compacto fiel, então ficam fora. */
+function aplicarEstiloTutorBolhas() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-tutor-bolhas')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-tutor-bolhas';
+  estilo.textContent = '#sidechat .sidechat-engine{letter-spacing:-0.25px}';
+  document.head.appendChild(estilo);
+  registrarReal('tutorBolhas', 'override do selo do tutor lateral aplicado (letter-spacing -0.25px)');
 }
 
 /* ---- Config/i18n, atalhos e provedores (B.6): fábricas em
@@ -25678,6 +25699,7 @@ const deskReal = {
       aplicarEstiloLeitorLineHeight();
       aplicarEstiloEstatisticasLineHeight();
       aplicarEstiloConfigLineHeight();
+      aplicarEstiloTutorBolhas();
       const dados = await enriquecerB7(await metodosConfig.construirDadosIniciais());
       if (dados.courseId !== ID_LIVRE && estadoEmMemoria.courseId !== ID_LIVRE) {
         const biblioteca = await bibliotecaDoCurso(cursoAtualB7(), dados);

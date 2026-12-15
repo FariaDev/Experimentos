@@ -127,6 +127,51 @@ function montarParagrafo(numeroOriginal, pagina, linhasOriginal) {
   };
 }
 
+/**
+ * Caixas dos títulos impressos (h1/h2 da sonda): união bbox das
+ * palavras da linha do título, em pt. A largura mistura os
+ * avanços dos glifos e a altura é a tinta dos glifos (ascendente
+ * a descendente) — é o que a correção pós-merge da fatia
+ * pdf-escala mediu à mão (h1 217,54×22,80 pt e h2 "Parte"
+ * 39,54×19,65 pt na fiel) e o Linux imprimiu ~6,8% maior.
+ * @param {PaginaPdf[]} paginas
+ * @returns {{tipo: string, texto: string, folha: number, larguraPt: number, alturaPt: number}[]}
+ */
+export function titulosDasFolhas(paginas) {
+  /** @type {{tipo: string, texto: string, folha: number, larguraPt: number, alturaPt: number}[]} */
+  const titulos = [];
+  paginas.forEach((pagina) => {
+    for (const linha of agruparLinhas(pagina.palavras)) {
+      const texto = linha.map((p) => p.texto).join(' ');
+      const tipo = texto.startsWith('Aula de prova') ? 'h1'
+        : TITULO_PARTE.test(texto) ? 'h2Parte' : null;
+      if (!tipo) continue;
+      titulos.push({
+        tipo, texto, folha: pagina.pagina,
+        larguraPt: arredondar2(Math.max(...linha.map((p) => p.xMax)) - Math.min(...linha.map((p) => p.xMin))),
+        alturaPt: arredondar2(Math.max(...linha.map((p) => p.yMax)) - Math.min(...linha.map((p) => p.yMin))),
+      });
+    }
+  });
+  return titulos;
+}
+
+/** Mediana por tipo de título; tipo sem ocorrência fica ausente. @param {ReturnType<typeof titulosDasFolhas>} titulos @returns {Record<string, {ocorrencias: number, larguraPt: number, alturaPt: number}>} */
+function resumirTitulos(titulos) {
+  /** @type {Record<string, {ocorrencias: number, larguraPt: number, alturaPt: number}>} */
+  const resumo = {};
+  for (const tipo of ['h1', 'h2Parte']) {
+    const lista = titulos.filter((titulo) => titulo.tipo === tipo);
+    if (!lista.length) continue;
+    resumo[tipo] = {
+      ocorrencias: lista.length,
+      larguraPt: arredondar2(mediana(lista.map((t) => t.larguraPt)) ?? 0),
+      alturaPt: arredondar2(mediana(lista.map((t) => t.alturaPt)) ?? 0),
+    };
+  }
+  return resumo;
+}
+
 /** @param {PaginaPdf[]} paginas @param {number[]} esperados */
 export function analisarMedicao(paginas, esperados) {
   const todos = paginas.flatMap(paragrafosDaFolha);
@@ -138,6 +183,15 @@ export function analisarMedicao(paginas, esperados) {
     const numeros = todos.filter((p) => p.pagina === pagina.pagina).map((p) => p.numero);
     return numeros.length ? Math.max(...numeros) : null;
   });
+  /* Quebras dos 60 parágrafos originais (a sonda acrescenta a calibração
+     101–112 depois do §60; o último número por folha do PDF inteiro passa
+     a ser 107/112, mas os 60 originais continuam 1–15/16–32/33–49/50–60). */
+  const quebrasDos60 = paginas
+    .map((pagina) => {
+      const numeros = todos.filter((p) => p.pagina === pagina.pagina && p.numero <= 60).map((p) => p.numero);
+      return numeros.length ? Math.max(...numeros) : null;
+    })
+    .filter((numero) => numero !== null);
   const titulosSozinhos = [];
   paginas.forEach((pagina, indice) => {
     const linhas = agruparLinhas(pagina.palavras);
@@ -154,6 +208,7 @@ export function analisarMedicao(paginas, esperados) {
     paginas.flatMap((pagina) => pagina.palavras)
       .filter((palavra) => palavra.texto === 'Óptica')
       .map((palavra) => palavra.xMax - palavra.xMin));
+  const titulos = titulosDasFolhas(paginas);
   const inicioX = mediana(todos.map((p) => p.inicioX));
   const fimX = mediana(todos.map((p) => p.fimXSemUltimaLinha).filter((v) => v !== null));
   return {
@@ -161,6 +216,7 @@ export function analisarMedicao(paginas, esperados) {
     paginaLarguraPt: paginas[0]?.largura ?? null,
     paginaAlturaPt: paginas[0]?.altura ?? null,
     ultimoPorFolha,
+    quebrasDos60,
     titulosSozinhosNoPe: titulosSozinhos,
     faltando, duplicados,
     inicioXMedianoPt: inicioX === null ? null : arredondar2(inicioX),
@@ -169,6 +225,8 @@ export function analisarMedicao(paginas, esperados) {
     larguraPalavraReferenciaPt: palavraReferencia === null ? null : arredondar2(palavraReferencia),
     passosPorLinhasPt: passosPorLinhas,
     pitchInternoPorLinhasPt: pitchesPorLinhas,
+    titulosMedidos: resumirTitulos(titulos),
+    titulosOcorrencias: titulos,
   };
 }
 
@@ -216,7 +274,7 @@ function classificarPitches(todos) {
  * Confere uma medição contra a referência versionada. Devolve as
  * violações nomeadas (vazio = dentro da referência).
  * @param {ReturnType<typeof analisarMedicao>} medicao
- * @param {{ultimoPorFolha: number[], toleranciaPassoRelativa: number, toleranciaLarguraPt: number, toleranciaInicioXPt: number, passosPorLinhasPt: Record<string, number>, pitchInternoPorLinhasPt: Record<string, number>, larguraUtilPt: number, inicioXMedianoPt: number, duplicadosAceitos?: number[]}} referencia
+ * @param {{ultimoPorFolha: number[], toleranciaPassoRelativa: number, toleranciaLarguraPt: number, toleranciaInicioXPt: number, passosPorLinhasPt: Record<string, number>, pitchInternoPorLinhasPt: Record<string, number>, larguraUtilPt: number, inicioXMedianoPt: number, duplicadosAceitos?: number[], titulosPt?: Record<string, {larguraPt: number, alturaPt: number}>, toleranciaTituloRelativa?: number, quebrasDos60?: number[]}} referencia
  * @returns {string[]}
  */
 export function conferirContraReferencia(medicao, referencia) {
@@ -225,6 +283,12 @@ export function conferirContraReferencia(medicao, referencia) {
   for (let i = 0; i < esperado.length; i++) {
     if (medicao.ultimoPorFolha[i] !== esperado[i]) {
       violacoes.push(`quebra folha ${i + 1}: ultimo=${medicao.ultimoPorFolha[i]} esperado=${esperado[i]}`);
+    }
+  }
+  if (Array.isArray(referencia.quebrasDos60)) {
+    const medido = medicao.quebrasDos60 ?? [];
+    if (JSON.stringify(medido) !== JSON.stringify(referencia.quebrasDos60)) {
+      violacoes.push(`quebras dos 60 paragrafos: ${medido.join('/')} esperado=${referencia.quebrasDos60.join('/')}`);
     }
   }
   for (const titulo of medicao.titulosSozinhosNoPe) {
@@ -239,6 +303,20 @@ export function conferirContraReferencia(medicao, referencia) {
   compararTolRelativa(violacoes, 'passo', medicao.passosPorLinhasPt, referencia.passosPorLinhasPt, referencia.toleranciaPassoRelativa);
   compararTolRelativa(violacoes, 'pitch interno', medicao.pitchInternoPorLinhasPt, referencia.pitchInternoPorLinhasPt, referencia.toleranciaPitchRelativa ?? referencia.toleranciaPassoRelativa);
   compararTolAbsoluta(violacoes, 'inicio X', medicao.inicioXMedianoPt, referencia.inicioXMedianoPt, referencia.toleranciaInicioXPt);
+  for (const [tipo, esperado] of Object.entries(referencia.titulosPt ?? {})) {
+    const medido = medicao.titulosMedidos?.[tipo];
+    if (!medido) {
+      violacoes.push(`titulo ${tipo}: ausente (esperado ~${esperado.larguraPt}×${esperado.alturaPt} pt)`);
+      continue;
+    }
+    const tolerancia = referencia.toleranciaTituloRelativa ?? referencia.toleranciaPassoRelativa;
+    for (const dimensao of ['larguraPt', 'alturaPt']) {
+      const desvio = Math.abs(medido[dimensao] - esperado[dimensao]) / esperado[dimensao];
+      if (desvio > tolerancia) {
+        violacoes.push(`titulo ${tipo} ${dimensao === 'larguraPt' ? 'largura' : 'altura'}: ${medido[dimensao]} pt vs ~${esperado[dimensao]} pt (desvio ${(desvio * 100).toFixed(2)}% > ${(tolerancia * 100).toFixed(1)}%)`);
+      }
+    }
+  }
   if (referencia.larguraPalavraReferenciaPt !== undefined) {
     compararTolRelativa(violacoes, 'palavra de referencia', {ref: medicao.larguraPalavraReferenciaPt},
       {ref: referencia.larguraPalavraReferenciaPt}, referencia.toleranciaPassoRelativa);

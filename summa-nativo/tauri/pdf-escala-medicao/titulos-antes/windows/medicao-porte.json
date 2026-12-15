@@ -1,0 +1,79 @@
+{
+  "folhas": 5,
+  "paginaLarguraPt": 594.95996,
+  "paginaAlturaPt": 841.91998,
+  "ultimoPorFolha": [
+    15,
+    32,
+    49,
+    107,
+    112
+  ],
+  "titulosSozinhosNoPe": [],
+  "faltando": [],
+  "duplicados": [],
+  "inicioXMedianoPt": 45,
+  "fimXMedianoPt": 547.38,
+  "larguraUtilPt": 502.38,
+  "larguraPalavraReferenciaPt": 30.77,
+  "passosPorLinhasPt": {
+    "1": 23.24,
+    "2": 40.48,
+    "3": 57.72,
+    "10": 176.17
+  },
+  "pitchInternoPorLinhasPt": {
+    "2": 17.24,
+    "3": 17.05,
+    "10": 17.08
+  },
+  "titulosMedidos": {
+    "h1": {
+      "ocorrencias": 1,
+      "larguraPt": 217.46,
+      "alturaPt": 14.49
+    },
+    "h2Parte": {
+      "ocorrencias": 4,
+      "larguraPt": 39.52,
+      "alturaPt": 12.49
+    }
+  },
+  "titulosOcorrencias": [
+    {
+      "tipo": "h1",
+      "texto": "Aula de prova: óptica geométrica",
+      "folha": 1,
+      "larguraPt": 217.46,
+      "alturaPt": 14.49
+    },
+    {
+      "tipo": "h2Parte",
+      "texto": "Parte 1",
+      "folha": 1,
+      "larguraPt": 39.52,
+      "alturaPt": 12.49
+    },
+    {
+      "tipo": "h2Parte",
+      "texto": "Parte 2",
+      "folha": 2,
+      "larguraPt": 39.52,
+      "alturaPt": 12.49
+    },
+    {
+      "tipo": "h2Parte",
+      "texto": "Parte 3",
+      "folha": 2,
+      "larguraPt": 39.52,
+      "alturaPt": 12.49
+    },
+    {
+      "tipo": "h2Parte",
+      "texto": "Parte 4",
+      "folha": 3,
+      "larguraPt": 39.52,
+      "alturaPt": 12.49
+    }
+  ]
+}

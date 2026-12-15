@@ -1,0 +1,27 @@
+{
+  "fatia": "recaptura-isolada",
+  "data": "2026-12-15",
+  "base": "8548111",
+  "branch": "t3/recaptura-isolada",
+  "bundle": {
+    "origem": "$HOME/Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa Nativo Tauri.app",
+    "binario_md5": "426f210eb3e690b8f085d4dfa300e871",
+    "construido": "2026-12-15 11:03 -03 via scripts/build-macos-assinado.sh (comum/pesado.sh)",
+    "copia": "$HOME/Library/Caches/summa-nativo/casca-recaptura-prova/SummaTauriB6.app e SummaTauriB7.app (nunca /Applications)"
+  },
+  "metodo": "estado travado pt-BR (locale conferido nos despejos), semente sintetica Estudo (B.1), janelas 1191x763 nas Configuracoes (janela-limites.json na semente fiel do par b6); recorte por lado com prefixo removido (comparar-recaptura.mjs), dumps cheios guardados",
+  "pares": {
+    "config-pastas-claro": {"recorte": {"CAIXA": 66, "TEXTO": 0, "ATTR": 0, "ESTILO": 0, "FALTA-NO-PORTE": 0, "SOBRA-NO-PORTE": 0, "ERROVISIVEL": 0, "avisos": 0}, "cheio": {"CAIXA": 1134, "ESTILO": 2090, "ATTR": 1, "TEXTO": 1, "FALTA-NO-PORTE": 235, "SOBRA-NO-PORTE": 1}, "antes_galeria_G4": {"total": 87, "CAIXA": 46, "FALTA-NO-PORTE": 26, "SOBRA-NO-PORTE": 3, "TEXTO": 3, "ESTILO": 7, "ATTR": 2}},
+    "config-pastas-escuro": {"recorte": {"CAIXA": 66, "TEXTO": 0, "ATTR": 0, "ESTILO": 0, "FALTA-NO-PORTE": 0, "SOBRA-NO-PORTE": 0, "ERROVISIVEL": 0, "avisos": 0}, "cheio": {"CAIXA": 1132, "ESTILO": 2090, "ATTR": 1, "TEXTO": 1, "SOBRA-NO-PORTE": 1}, "antes_galeria_G4": {"total": 83, "CAIXA": 45, "FALTA-NO-PORTE": 29, "SOBRA-NO-PORTE": 4, "TEXTO": 2, "ESTILO": 2, "ATTR": 1}},
+    "paleta-claro": {"recorte": {"CAIXA": 109, "TEXTO": 0, "ATTR": 0, "ESTILO": 0, "FALTA-NO-PORTE": 0, "SOBRA-NO-PORTE": 0, "ERROVISIVEL": 0, "avisos": 0}, "cheio": {"CAIXA": 1177, "ESTILO": 2091, "ATTR": 1, "TEXTO": 1, "SOBRA-NO-PORTE": 1}, "antes_galeria_G4": {"total": 65, "TEXTO": 6, "ESTILO": 16, "ATTR": 3, "CAIXA": 15, "FALTA-NO-PORTE": 16, "SOBRA-NO-PORTE": 9}},
+    "paleta-escuro": {"recorte": {"CAIXA": 109, "TEXTO": 0, "ATTR": 0, "ESTILO": 0, "FALTA-NO-PORTE": 0, "SOBRA-NO-PORTE": 0, "ERROVISIVEL": 0, "avisos": 0}, "cheio": {"CAIXA": 1175, "ESTILO": 2090, "ATTR": 1, "TEXTO": 1, "SOBRA-NO-PORTE": 1}, "antes_galeria_G4": {"total": 87, "TEXTO": 6, "ESTILO": 30, "ATTR": 6, "CAIXA": 17, "FALTA-NO-PORTE": 19, "SOBRA-NO-PORTE": 9}},
+    "backup-claro": {"recorte": {"CAIXA": 21, "TEXTO": 0, "ATTR": 0, "ESTILO": 0, "FALTA-NO-PORTE": 0, "SOBRA-NO-PORTE": 0, "ERROVISIVEL": 0, "avisos": 0}, "cheio": {"CAIXA": 1087, "ESTILO": 2090, "ATTR": 1, "TEXTO": 1, "SOBRA-NO-PORTE": 1}},
+    "backup-escuro": {"recorte": {"CAIXA": 21, "TEXTO": 0, "ATTR": 0, "ESTILO": 0, "FALTA-NO-PORTE": 0, "SOBRA-NO-PORTE": 0, "ERROVISIVEL": 0, "avisos": 0}, "cheio": {"CAIXA": 1087, "ESTILO": 2090, "ATTR": 1, "TEXTO": 1, "SOBRA-NO-PORTE": 1}}
+  },
+  "comparador": {
+    "checkbox_plano": "marcada e desmarcadas nos dois temas (fiel-plano-*.png x porte-plano-*.png); arco da marcada: recuo 1a linha fiel=3 dev px, porte=4 dev px (v3); crops crop-checkbox-*",
+    "spinner_backup": "campos 24/30/10 sem setas fiel e porte nos dois temas (fiel-backup-*.png x porte-backup-*.png); campo p. sem setas no porte-editorpar-*.png",
+    "alca_textarea": "crops crop-alca-*: fiel 2 tracos curtos recuados (envelope 9-16 dev px = 4,5-8 CSS px do canto), porte traco continuo ate o canto com listras do gradiente (5-38 dev px); medicao em comparador-perfis.txt (v1) e v3 para checkbox",
+    "residual_appearance_auto": "arco ~1,5 px CSS maior no WebKit em controles appearance:auto (registrado na fatia comparador-erro-raio-2; sem override novo aqui)"
+  }
+}

@@ -42,6 +42,13 @@ test('D2 Linux: página de impressão mantém as linhas correntes sem o número 
      título+bloco seguinte; o comportamento (quebra, título sozinho,
      escala) é provado no PDF de verdade pelo medidor no CI. */
   assert.match(html, /\[data-margens-no-fluxo\] \.pdf-doc\s*\{\s*font-size: 10\.64pt\s*\}/);
+  /* Fatia pdf-linux-titulos: títulos h1-h3 com o inverso da escala
+     impressa medida no Linux (×1,068) sobre os tamanhos do
+     template; o comportamento (caixas em pt) é provado pelo
+     medidor no CI nos 3 SOs. */
+  assert.match(html, /\[data-margens-no-fluxo\] \.pdf-doc h1\s*\{\s*font-size: 18\.72pt\s*\}/);
+  assert.match(html, /\[data-margens-no-fluxo\] \.pdf-doc h2\s*\{\s*font-size: 13\.43pt\s*\}/);
+  assert.match(html, /\[data-margens-no-fluxo\] \.pdf-doc h3\s*\{\s*font-size: 11\.7pt\s*\}/);
   assert.match(html, /\[data-margens-no-fluxo\] \.pdf-keep\s*\{\s*break-inside: avoid/);
   const imprimir = ler('../casca-real/material-print.mjs');
   assert.match(imprimir, /'margensNoFluxo' in document\.documentElement\.dataset/);

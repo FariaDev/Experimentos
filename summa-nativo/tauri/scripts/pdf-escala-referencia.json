@@ -3,7 +3,9 @@
   "ultimoPorFolha": [
     15,
     32,
-    49
+    49,
+    107,
+    112
   ],
   "toleranciaPassoRelativa": 0.02,
   "toleranciaLarguraPt": 4,
@@ -21,13 +23,27 @@
   },
   "larguraUtilPt": 502.61,
   "inicioXMedianoPt": 45,
+  "titulosPt": {
+    "h1": {
+      "larguraPt": 217.54,
+      "alturaPt": 22.8
+    },
+    "h2Parte": {
+      "larguraPt": 39.54,
+      "alturaPt": 19.65
+    }
+  },
+  "toleranciaTituloRelativa": 0.02,
+  "notaTitulos": "Fatia pdf-linux-titulos: caixas h1/h2 da sonda medidas pelo medidor (união bbox da linha). No topo valem os números da fiel (poppler sobre o PDF do Chromium 1.5.3, medidos na correção pós-merge da fatia pdf-escala) e são a meta do Linux. As larguras são comparáveis entre produtores/extratores (macOS 217,58/39,55 e Windows 217,46/39,52 no CI antes, ±0,1% da fiel); as alturas não: dependem do produtor do PDF e do extrator (poppler no macOS/Linux, pdfminer no Windows) — por isso macOS e Windows têm seção própria com a baseline deles medida no CI antes (run 49557575217), que a correção não toca (antes = depois por construção).",
   "porSO": {
     "macos": {
       "origem": "Porte macOS release do CI principal (run 49428007019, build assinado) com a correção da fatia aplicada — o caminho macOS não recebe o atributo do Linux nem a fonte 10,64pt, então estes números valem antes e depois por construção. Os duplicados nas bordas são o fatiador WKWebView pré-existente (no build debug local saíam 16/34/51; o release fatia 17/34/52).",
       "ultimoPorFolha": [
         17,
         34,
-        52
+        52,
+        109,
+        112
       ],
       "toleranciaPassoRelativa": 0.02,
       "toleranciaPitchRelativa": 0.03,
@@ -56,11 +72,80 @@
         51,
         52,
         109
+      ],
+      "titulosPt": {
+        "h1": {
+          "larguraPt": 217.58,
+          "alturaPt": 14.5
+        },
+        "h2Parte": {
+          "larguraPt": 39.55,
+          "alturaPt": 12.5
+        }
+      },
+      "toleranciaTituloRelativa": 0.02,
+      "quebrasDos60": [
+        17,
+        34,
+        52,
+        60
+      ]
+    },
+    "windows": {
+      "origem": "Mesmos números do corpo da fiel no topo (o porte Windows casa com ela número a número, como já valia por fallback) com os títulos medidos no CI antes da correção da fatia pdf-linux-titulos (run 49557575217, extrator pdfminer): a altura de bbox do pdfminer difere da do poppler, então o Windows ganha seção própria só para os títulos. A correção é só Linux, então estes números valem antes e depois.",
+      "ultimoPorFolha": [
+        15,
+        32,
+        49,
+        107,
+        112
+      ],
+      "toleranciaPassoRelativa": 0.02,
+      "toleranciaPitchRelativa": 0.03,
+      "toleranciaLarguraPt": 4,
+      "toleranciaInicioXPt": 3,
+      "passosPorLinhasPt": {
+        "1": 23.25,
+        "2": 40.5,
+        "3": 57.75,
+        "10": 176.25
+      },
+      "pitchInternoPorLinhasPt": {
+        "2": 17.25,
+        "3": 17.06,
+        "10": 17.08
+      },
+      "larguraUtilPt": 502.61,
+      "inicioXMedianoPt": 45,
+      "larguraPalavraReferenciaPt": 30.79,
+      "titulosPt": {
+        "h1": {
+          "larguraPt": 217.46,
+          "alturaPt": 14.49
+        },
+        "h2Parte": {
+          "larguraPt": 39.52,
+          "alturaPt": 12.49
+        }
+      },
+      "toleranciaTituloRelativa": 0.02,
+      "quebrasDos60": [
+        15,
+        32,
+        49,
+        60
       ]
     }
   },
   "larguraPalavraReferenciaPt": 30.79,
   "notaLargura": "larguraUtilPt segue medida e reportada, mas a conferência horizontal usa a largura direta da palavra de referência (Óptica, 60 ocorrências): fimX de linha ragged varia com a quebra de palavras e não mede a caixa de conteúdo.",
   "toleranciaPitchRelativa": 0.03,
-  "notaPitch": "Pitch interno tolera 3%: na fiel ele varia por classe (17,25/17,06/17,08 pt, conforme os glifos da primeira linha) e o porte macOS pré-existente já desvia -2,1% na classe de 2 linhas (16,88). Passo (soma de pitch+margens) segue a 2%."
+  "notaPitch": "Pitch interno tolera 3%: na fiel ele varia por classe (17,25/17,06/17,08 pt, conforme os glifos da primeira linha) e o porte macOS pré-existente já desvia -2,1% na classe de 2 linhas (16,88). Passo (soma de pitch+margens) segue a 2%.",
+  "quebrasDos60": [
+    15,
+    32,
+    49,
+    60
+  ],
+  "notaQuebrasDos60": "Quebras dos 60 paragrafos originais da sonda (15/32/49/60), confirmadas por pdftotext -layout no PDF Linux (folhas 1-4 com 1-15/16-32/33-49/50-60). A calibracao 101-112 acrescentada depois do paragrafo 60 continua nas folhas 4-5, entao o ultimo numero por folha do PDF inteiro e 15/32/49/107/112 (Linux e Windows) e 17/34/52/109/112 no macOS (duplicados de fragmentacao pre-existentes do WKWebView)."
 }
