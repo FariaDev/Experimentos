@@ -4926,3 +4926,8 @@ Os itens `[~]` da PARIDADE e as decisões de produto, como o que fazer com as co
 - Novas fatias lançadas na sequência (worktrees próprias no HD):
   - **`nome-app`** (slot 2, já entregue) — child thread `thread:delegated-task:command%3Amcp%3Abd4a15b8-0651-475c-8cfc-0e46d632bf38%3Adelegate-task%3A5e7c44c4-0a6d-4bd3-84f1-d127157db7ee`; worktree `/Volumes/Hd 1tb/summa-slices/nome-app`, branch `t3/nome-app` base `83912ef`; pedido `orq3/pedido-nome-app.md`.
   - **`recaptura-isolada`** (slot 1, a lançar após o merge 3 `fix-paleta-2`, base fase-1 depois do merge 3): pares config-pastas, paleta e comparador (spinner Backup, checkbox Plano, alça textarea), estado travado, dois temas, estrutural primeiro.
+
+### MERGE fix-pastas-2 (OK do Duet 09:21 BRT; 2ª da fila)
+- Branch `t3/fix-pastas-2` sincronizada com a fase-1 (`208d43d`, merge com `0f58281` incluindo sidechat/docs; sem conflitos, `casca.html` igual à fase-1 e gerador inalterado `sha256-RHod1Clq...`; 37 testes verdes — fix-pastas-fixture + sidechat + guardas —, check 331, fidelidade 673). Push; CI da branch `49541781609` verde nos 3 SOs em `208d43d`.
+- Merge `--ff-only` em `summa-nativo/fase-1`: `0f58281` → `208d43d`; push; **CI da fase-1 `49544304243` verde nos 3 SOs** em `208d43d`, acompanhado em primeiro plano até o fim. Mac da branch `122d8e9` verde (`orq3/suite-fix-pastas-2-122d8e9.log`).
+- **CONDIÇÃO DO DUET (09:21 BRT): nenhum `[x]` do config-pastas até a recaptura isolada** (o par `config-pastas` claro/escuro com a fixture `SUMMA_NATIVO_CAPTURA_FIXTURE: '0'`). Contagem PARIDADE segue **44 `[x]` / 15 `[~]` / 0 `[ ]`**; recaptura entra na fatia `recaptura-isolada` (slot 1).
