@@ -1,10 +1,12 @@
 # Ajudante do prova-instalador-windows.mjs: um comando por linha (TAB),
 # responde "ok<TAB>resultado" ou "erro<TAB>mensagem <HRESULT>".
-# Comandos: aumid <atalho.lnk> | diag <atalho.lnk> | toast <aumid> <titulo> <corpo> | sessao
-# O interop do atalho espelha o da fiel (windows-install.cjs: IShellLinkW
-# completo + IPersistFile + IPropertyStore, casts a partir do IShellLinkW).
-# Sem o IShellLinkW o RCW não faz QueryInterface direito e o fmtid volta
-# truncado (medido na run 49619240864: Data1-3 zerados, vt sempre 0).
+# Comandos: aumid <atalho.lnk> | diag <atalho.lnk> | autoteste |
+#           toast <aumid> <titulo> <corpo> | sessao
+# O IPropertyStore é chamado com buffers crus (IntPtr): passar struct
+# PROPERTYKEY/PROPVARIANT por ref/out truncou o fmtid (Data1-3 zerados,
+# vt sempre 0) nas runs 49619240864/49622425191, mesmo espelhando o
+# interop da fiel. Buffer de 20 bytes (Guid+pid) e PROPVARIANT de 16
+# (vt em 0, ponteiro em 8) montados à mão não dependem disso.
 [Console]::InputEncoding = [Text.Encoding]::UTF8
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 Add-Type @'
@@ -46,75 +48,113 @@ public interface IPersistFile {
   void GetCurFile([MarshalAs(UnmanagedType.LPWStr)] out string ppszFileName);
 }
 
-[StructLayout(LayoutKind.Sequential, Pack = 4)]
-public struct PROPERTYKEY { public Guid fmtid; public uint pid; }
-
-[StructLayout(LayoutKind.Sequential)]
-public struct PropVariant {
-  public ushort vt;
-  public ushort wReserved1;
-  public ushort wReserved2;
-  public ushort wReserved3;
-  public IntPtr p;
-}
-
 [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 public interface IPropertyStore {
   void GetCount(out uint cProps);
-  void GetAt(uint iProp, out PROPERTYKEY pkey);
-  void GetValue(ref PROPERTYKEY key, out PropVariant pv);
-  void SetValue(ref PROPERTYKEY key, ref PropVariant pv);
+  void GetAt(uint iProp, IntPtr pkey);
+  void GetValue(IntPtr key, IntPtr pv);
+  void SetValue(IntPtr key, IntPtr pv);
   void Commit();
 }
 
-public static class LeitorAumid {
-  [DllImport("ole32.dll")] static extern int PropVariantClear(ref PropVariant pv);
+public static class LojaAtalho {
+  [DllImport("ole32.dll")] static extern int PropVariantClear(IntPtr pv);
 
-  // System.AppUserModel.ID (fmtid 9F4C2855-..., pid 5) do atalho; "" se o
-  // instalador não gravou a propriedade. O template NSIS do Tauri grava
-  // VT_BSTR (8, SysAllocString) e o MSI grava VT_LPWSTR (31): os dois valem.
-  public static string Ler(string caminho) {
+  static IntPtr BufferChave(Guid fmtid, uint pid) {
+    var bytes = new byte[20];
+    Array.Copy(fmtid.ToByteArray(), bytes, 16);
+    Array.Copy(BitConverter.GetBytes(pid), 0, bytes, 16, 4);
+    var buffer = Marshal.AllocHGlobal(20);
+    Marshal.Copy(bytes, 0, buffer, 20);
+    return buffer;
+  }
+
+  static IntPtr BufferPvVazio() {
+    var buffer = Marshal.AllocHGlobal(16);
+    Marshal.Copy(new byte[16], 0, buffer, 16);
+    return buffer;
+  }
+
+  static IPropertyStore Abrir(string caminho, uint modo, out IPersistFile file) {
     var link = (IShellLinkW)new ShellLink();
-    var file = (IPersistFile)link;
-    file.Load(caminho, 0);
-    var store = (IPropertyStore)link;
-    var key = new PROPERTYKEY();
-    key.fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");
-    key.pid = 5;
-    PropVariant valor;
-    store.GetValue(ref key, out valor);
+    file = (IPersistFile)link;
+    file.Load(caminho, modo);
+    return (IPropertyStore)link;
+  }
+
+  static string TextoDoPv(IntPtr pv, out short vt) {
+    vt = Marshal.ReadInt16(pv, 0);
+    if (vt != 31 && vt != 8) return "";
+    return Marshal.PtrToStringUni(Marshal.ReadIntPtr(pv, 8));
+  }
+
+  // System.AppUserModel.ID (9F4C2855-..., pid 5) do atalho; "" se ausente.
+  // O template NSIS do Tauri grava VT_BSTR (8) e o MSI grava VT_LPWSTR (31).
+  public static string Ler(string caminho) {
+    IPersistFile file;
+    var store = Abrir(caminho, 0, out file);
+    var chave = BufferChave(new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), 5);
+    var pv = BufferPvVazio();
     try {
-      return (valor.vt == 31 || valor.vt == 8) ? Marshal.PtrToStringUni(valor.p) : "";
+      store.GetValue(chave, pv);
+      short vt;
+      string texto = TextoDoPv(pv, out vt);
+      PropVariantClear(pv);
+      return texto;
     } finally {
-      PropVariantClear(ref valor);
+      Marshal.FreeHGlobal(chave);
+      Marshal.FreeHGlobal(pv);
     }
   }
 
-  // Diagnóstico do IPropertyStore inteiro (quantas propriedades e o vt/
-  // valor das primeiras), para o log separar "propriedade ausente" de
-  // "leitor não entendeu o tipo" sem precisar de outra ida ao runner.
+  // Grava o AUMID no atalho (mesma operação do script do instalador).
+  public static void Definir(string caminho, string appId) {
+    IPersistFile file;
+    var store = Abrir(caminho, 2, out file);
+    var chave = BufferChave(new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), 5);
+    var pv = BufferPvVazio();
+    try {
+      Marshal.WriteInt16(pv, 0, 31);
+      Marshal.WriteIntPtr(pv, 8, Marshal.StringToCoTaskMemUni(appId));
+      store.SetValue(chave, pv);
+      store.Commit();
+      PropVariantClear(pv);
+    } finally {
+      Marshal.FreeHGlobal(chave);
+      Marshal.FreeHGlobal(pv);
+    }
+    file.Save(caminho, true);
+  }
+
+  // Despejo do IPropertyStore: props=N e cada chave com vt/valor.
   public static string Diagnostico(string caminho) {
-    var link = (IShellLinkW)new ShellLink();
-    var file = (IPersistFile)link;
-    file.Load(caminho, 0);
-    var store = (IPropertyStore)link;
+    IPersistFile file;
+    var store = Abrir(caminho, 0, out file);
     uint total;
     store.GetCount(out total);
+    var chave = Marshal.AllocHGlobal(20);
+    var pv = BufferPvVazio();
     var partes = new System.Collections.Generic.List<string>();
     partes.Add("props=" + total);
-    uint limite = total < 16 ? total : 16;
-    for (uint i = 0; i < limite; i++) {
-      PROPERTYKEY key;
-      store.GetAt(i, out key);
-      PropVariant valor;
-      store.GetValue(ref key, out valor);
-      string texto = "";
-      try {
-        if (valor.vt == 31 || valor.vt == 8) texto = Marshal.PtrToStringUni(valor.p);
-      } finally {
-        PropVariantClear(ref valor);
+    try {
+      uint limite = total < 16 ? total : 16;
+      for (uint i = 0; i < limite; i++) {
+        store.GetAt(i, chave);
+        var bytes = new byte[20];
+        Marshal.Copy(chave, bytes, 0, 20);
+        var fmtid = new Guid(new byte[] {
+          bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+          bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15] });
+        uint pid = BitConverter.ToUInt32(bytes, 16);
+        store.GetValue(chave, pv);
+        short vt;
+        string texto = TextoDoPv(pv, out vt);
+        PropVariantClear(pv);
+        partes.Add(fmtid.ToString("B") + "/" + pid + " vt=" + vt + " '" + texto + "'");
       }
-      partes.Add(key.fmtid.ToString("B") + "/" + key.pid + " vt=" + valor.vt + " '" + texto + "'");
+    } finally {
+      Marshal.FreeHGlobal(chave);
+      Marshal.FreeHGlobal(pv);
     }
     return string.Join(" ", partes);
   }
@@ -131,12 +171,29 @@ function Comando-Toast([string]$aumid, [string]$titulo, [string]$corpo) {
   $notificador.Show($toast)
   return "aceito"
 }
+function Comando-Autoteste {
+  $lnk = Join-Path $env:TEMP 'prova-autoteste-summa.lnk'
+  try {
+    $shell = New-Object -ComObject WScript.Shell
+    $atalho = $shell.CreateShortcut($lnk)
+    $atalho.TargetPath = Join-Path $env:WINDIR 'System32\cmd.exe'
+    $atalho.Save()
+    $antes = [LojaAtalho]::Diagnostico($lnk)
+    [LojaAtalho]::Definir($lnk, 'teste.autoteste')
+    $depois = [LojaAtalho]::Ler($lnk)
+    $diag = [LojaAtalho]::Diagnostico($lnk)
+    return "antes=[$antes] lerDepois=[$depois] diagDepois=[$diag]"
+  } finally {
+    Remove-Item -LiteralPath $lnk -Force -ErrorAction SilentlyContinue
+  }
+}
 while ($null -ne ($linha = [Console]::In.ReadLine())) {
   $c = $linha -split "`t"
   try {
     $r = switch ($c[0]) {
-      'aumid' { [LeitorAumid]::Ler($c[1]) }
-      'diag' { [LeitorAumid]::Diagnostico($c[1]) }
+      'aumid' { [LojaAtalho]::Ler($c[1]) }
+      'diag' { [LojaAtalho]::Diagnostico($c[1]) }
+      'autoteste' { Comando-Autoteste }
       'toast' { Comando-Toast $c[1] $c[2] $c[3] }
       'sessao' {
         $sessaoId = (Get-Process -Id $PID).SessionId

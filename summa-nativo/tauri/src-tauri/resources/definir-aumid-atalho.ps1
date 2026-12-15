@@ -5,8 +5,8 @@
 # (dev.fariaexperiments.summa-nativo-tauri) no atalho; este script troca
 # pelo da fiel para o Iniciar, a barra de tarefas e as notificações
 # mostrarem a identidade Summa da 1.5.3. Sem atalho, não faz nada.
-# O interop espelha o da fiel (windows-install.cjs: IShellLinkW completo
-# + IPersistFile + IPropertyStore, casts a partir do IShellLinkW).
+# O IPropertyStore é chamado com buffers crus (IntPtr): passar a struct
+# PROPERTYKEY por ref truncou o fmtid em medições no runner do CI.
 $ErrorActionPreference = 'Continue'
 $aumidFiel = 'br.com.fariadev.mesa-de-estudos'
 
@@ -49,28 +49,18 @@ public interface IPersistFile {
   void GetCurFile([MarshalAs(UnmanagedType.LPWStr)] out string ppszFileName);
 }
 
-[StructLayout(LayoutKind.Sequential, Pack = 4)]
-public struct PROPERTYKEY { public Guid fmtid; public uint pid; }
-
-[StructLayout(LayoutKind.Sequential)]
-public struct PropVariant {
-  public ushort vt;
-  public ushort wReserved1;
-  public ushort wReserved2;
-  public ushort wReserved3;
-  public IntPtr p;
-}
-
 [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 public interface IPropertyStore {
   void GetCount(out uint cProps);
-  void GetAt(uint iProp, out PROPERTYKEY pkey);
-  void GetValue(ref PROPERTYKEY key, out PropVariant pv);
-  void SetValue(ref PROPERTYKEY key, ref PropVariant pv);
+  void GetAt(uint iProp, IntPtr pkey);
+  void GetValue(IntPtr key, IntPtr pv);
+  void SetValue(IntPtr key, IntPtr pv);
   void Commit();
 }
 
 public static class GravadorAumid {
+  [DllImport("ole32.dll")] static extern int PropVariantClear(IntPtr pv);
+
   public static void Definir(string caminhoAtalho, string appId) {
     var link = (IShellLinkW)new ShellLink();
     var file = (IPersistFile)link;
@@ -78,17 +68,22 @@ public static class GravadorAumid {
     // (o mesmo comentário da fiel em windows-install.cjs).
     file.Load(caminhoAtalho, 2);
     var store = (IPropertyStore)link;
-    var key = new PROPERTYKEY();
-    key.fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");
-    key.pid = 5;
-    var valor = new PropVariant();
-    valor.vt = 31;
-    valor.p = Marshal.StringToCoTaskMemUni(appId);
+    var chaveBytes = new byte[20];
+    Array.Copy(new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3").ToByteArray(), chaveBytes, 16);
+    Array.Copy(BitConverter.GetBytes(5u), 0, chaveBytes, 16, 4);
+    var chave = Marshal.AllocHGlobal(20);
+    var pv = Marshal.AllocHGlobal(16);
     try {
-      store.SetValue(ref key, ref valor);
+      Marshal.Copy(chaveBytes, 0, chave, 20);
+      Marshal.Copy(new byte[16], 0, pv, 16);
+      Marshal.WriteInt16(pv, 0, 31);
+      Marshal.WriteIntPtr(pv, 8, Marshal.StringToCoTaskMemUni(appId));
+      store.SetValue(chave, pv);
       store.Commit();
+      PropVariantClear(pv);
     } finally {
-      Marshal.FreeCoTaskMem(valor.p);
+      Marshal.FreeHGlobal(chave);
+      Marshal.FreeHGlobal(pv);
     }
     file.Save(caminhoAtalho, true);
   }

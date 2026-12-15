@@ -222,6 +222,23 @@ async function provarUmInstalador(rotulo, caminhoInstalador, win) {
       toastAceito = true;
     } catch (erro) { erroToast = erro.message; }
     registrar(`PROVA|instalador=${rotulo}|aumidAposLancar=${aumidDepois || '(vazio)'}|toastDiretoFiel=${toastAceito ? 'aceito' : `recusado: ${erroToast}`}`);
+    // Diagnóstico da invocação: roda o mesmo comando do hook/CustomAction
+    // fora do instalador. Se isto gravar e o instalador não, o problema é
+    // o contexto da invocação no instalador, não o script nem o atalho.
+    const dirInstalado = path.dirname(exeInstalado);
+    const logDireto = path.join(dirInstalado, 'definir-aumid.log');
+    const comandoDireto = `Set-Content -Path '${logDireto}' -Value 'iniciou-direto' -Encoding utf8 -Force; Get-ChildItem -Path '${dirInstalado}' -Recurse -Filter definir-aumid-atalho.ps1 | Select-Object -First 1 | ForEach-Object { $_.FullName; & $_.FullName | Add-Content -Path '${logDireto}' -Encoding utf8 }`;
+    const rDireto = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', comandoDireto],
+      {encoding: 'utf8', timeout: 120000, windowsHide: true});
+    const logDiretoTxt = existsSync(logDireto)
+      ? readFileSync(logDireto, 'utf8').replace(/\s+/g, ' ').slice(0, 400) : '(ausente)';
+    registrar(`PROVA|instalador=${rotulo}|invocacaoDireta=status=${rDireto.status} erro=${rDireto.error ? rDireto.error.message : ''} log=${logDiretoTxt} saida=${(rDireto.stdout || '').replace(/\s+/g, ' ').slice(0, 200)}`);
+    const atalhoDireto = acharAtalho();
+    let aumidDireto = '';
+    if (atalhoDireto) {
+      try { aumidDireto = await win('aumid', atalhoDireto); } catch (erro) { aumidDireto = `erro: ${erro.message}`; }
+    }
+    registrar(`PROVA|instalador=${rotulo}|aumidAposDireto=${aumidDireto || '(vazio)'}`);
     return {rotulo, aumidAntes, aumidDepois, entregou, toastAceito};
   } finally {
     try {
@@ -243,6 +260,12 @@ async function main() {
   const resultados = [];
   try {
     registrar(`PROVA|sessao=${await win('sessao')}`);
+    const autoteste = await win('autoteste');
+    registrar(`PROVA|autoteste=${autoteste}`);
+    assert.ok(autoteste.includes('lerDepois=[teste.autoteste]'),
+      `autoteste do interop COM falhou (lerDepois); ver PROVA|autoteste acima: ${autoteste}`);
+    assert.ok(autoteste.toLowerCase().includes('9f4c2855'),
+      `autoteste: fmtid truncado no diagnóstico; ver PROVA|autoteste acima: ${autoteste}`);
     resultados.push(await provarUmInstalador('nsis', instaladorMaisNovo('nsis', '.exe'), win));
     resultados.push(await provarUmInstalador('msi', instaladorMaisNovo('msi', '.msi'), win));
   } finally {
