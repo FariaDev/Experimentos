@@ -357,17 +357,22 @@ function tokenDeRelativo(rel) {
 /* ---------- retomada opencode (espelho de `admitSession`/`get_messages` fiéis) ---------- */
 
 /**
- * A conversa legada pode continuar de verdade? Na fiel só o OpenCode com
- * `nativeEstablished` retoma o `ses_` no servidor (`resume` do adaptador);
- * Pi e Claude antigos são somente leitura nas duas pontas, e opencode sem
- * sessão estabelecida/`ses_` válido não tem o que retomar.
+ * A conversa legada pode continuar de verdade? Na fiel todo descritor
+ * opencode válido retoma, estabelecido ou não: o adaptador nasce com
+ * `resume: record.nativeEstablished` (`opencode-tutor-host.cjs`) e, sem
+ * retomada, o `POST /api/session` adota o `ses_` do descritor ou deixa o
+ * servidor cunhar um novo (`admitSession`, `opencode-adapter.cjs`). Pi e
+ * Claude antigos são somente leitura nas duas pontas (`tutor-bridge-host`
+ * lança `legacyReadOnly` fora do opencode), e `ses_` fora do formato nem
+ * valida o descritor (`validNativeId` fiel) — aqui `invalid`. O `null` do
+ * descritor chega como `''` pela projeção do leitor (`leitor-host.mjs`).
  * @param {{engine?: unknown, nativeEstablished?: unknown, nativeSessionId?: unknown, invalid?: unknown} | null | undefined} dados
  * @returns {boolean}
  */
 function ehRetomavelLegada(dados) {
   return !!dados && dados.invalid !== true && dados.engine === 'opencode'
-    && dados.nativeEstablished === true
-    && typeof dados.nativeSessionId === 'string' && RE_SESSAO_WIRE.test(dados.nativeSessionId);
+    && (dados.nativeSessionId === null || dados.nativeSessionId === ''
+      || (typeof dados.nativeSessionId === 'string' && RE_SESSAO_WIRE.test(dados.nativeSessionId)));
 }
 
 /** @param {unknown} mensagem @returns {string} id do servidor da fala, ou '' */
@@ -425,10 +430,11 @@ function mesclarHistoricoRetomada(retrato, servidor) {
 
 /**
  * O lateral legado pode continuar de verdade? Na fiel o canal lateral
- * opencode nasce do registro nativo (`connectSide` com `resume`): só o
- * lateral `opencode` cujo descritor nativo está estabelecido com `ses_`
- * válido retoma — o mesmo critério da conversa principal. Pi/Claude e
- * opencode sem sessão estabelecida seguem somente leitura.
+ * opencode nasce do registro nativo (`connectSide` com
+ * `resume: record.nativeEstablished`): todo lateral `opencode` com registro
+ * nativo válido retoma, estabelecido ou não — o mesmo critério da conversa
+ * principal. Pi/Claude não têm motor no `createEngine` fiel e seguem
+ * somente leitura; sem registro nativo válido, `recordMissing` lá.
  * @param {{engine?: unknown} | null | undefined} descritorLateral o descritor lateral validado
  * @param {{engine?: unknown, nativeEstablished?: unknown, nativeSessionId?: unknown, invalid?: unknown} | null | undefined} registroNativo o `conversations/<motor>-<uuid>.json` do `nativePath`
  * @returns {boolean}

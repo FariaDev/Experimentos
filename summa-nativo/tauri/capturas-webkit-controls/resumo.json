@@ -1,0 +1,25 @@
+{
+  "fatia": "webkit-controls-css",
+  "data": "2026-12-15",
+  "branch": "t3/webkit-controls-css",
+  "base": "ceb6e1e",
+  "bundle_antes_md5": "06d78e6bb48d691feb5175fbfedd5737",
+  "bundle_depois_md5": "95a21c84ea726efdf7761624a81da5ad",
+  "bundle_origem": "$HOME/Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa.app (scripts/build-macos-assinado.sh via comum/pesado.sh; copias em casca-webkit-prova/SummaTauriB6.app e SummaTauriB7.app, nunca /Applications)",
+  "metodo": "estado travado pt-BR, semente sintetica Estudo (B.1), janelas 1190-1191x763; dumps via ESTRUTURA_SAIDA (fiel CDP) e sonda estrutura do porte (kept decodificado por estrutural-do-log.mjs); recortes comparados por comparar-webkit-controls.mjs (prefixos removidos)",
+  "pares": {
+    "backup-claro": {"antes_recorte": {"CAIXA": 21}, "depois_recorte": {"CAIXA": 6}, "antes_campo_pasta": [420, 212, 180, 30], "antes_campo_porte": [420, 212, 192, 30], "depois_campo_porte": [420, 212, 180, 30]},
+    "backup-escuro": {"antes_recorte": {"CAIXA": 21, "SOBRA-NO-PORTE": 1}, "depois_recorte": {"CAIXA": 6}, "antes_campo": [421, 212, 180, 30], "depois_campo_porte": [421, 212, 180, 30]}
+  },
+  "config_pastas_depois": {"claro_recorte": {"CAIXA": 66, "ESTILO": 0}, "escuro_recorte": {"CAIXA": 66, "ESTILO": 0}, "nota": "identico a recaptura-isolada; deriva de line-height da fatia irma config-g4-layout (nao mesclada nesta base)"},
+  "checkbox_backup": {
+    "antes_fiel": "13x13px, recuo topo 2dev, borda rgb(118,118,118)/rgb(133,133,133), interior branco/rgb(59,59,59) (previas r3par 12/12)",
+    "antes_porte": "squircle, recuo topo 5dev, borda rgb(62,62,62) no claro",
+    "depois_porte": "13x13px (26dev), recuo topo 2dev, mesma borda/interior (previas recapturadas 15/12)"
+  },
+  "residual_raio_appearance_auto": "Salvar (Config claro depois): computado 4px/auto igual dos dois lados; arco pintado recuo 1a linha fiel 4dev x porte 7dev, reta linha 4 x 6 (crop 2x) — rasterizador WebKit, sem override",
+  "tentativas_ab": [
+    "flex-basis:180px sozinha nao moveu o campo (192px) — contribuicao intrinseca ignora a base",
+    "sem min-width:0/padding:0 a caixa do Backup pintou 20x16px; com ambos, 13x13px"
+  ]
+}

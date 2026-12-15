@@ -1,0 +1,479 @@
+{
+  "fatia": "recaptura-config-final",
+  "geradoEm": "2026-12-15T17:37:40.799Z",
+  "baseCommit": "a598bad (ver RESULTADO para hash completo do commit desta fatia)",
+  "bundle": {
+    "origem": "/Volumes/Hd 1tb/summa-slices/orq3/suite-config-g4-layout-e284511.log.app/Summa.app",
+    "binario": "Contents/MacOS/summa-nativo-tauri",
+    "md5": "c26c95f4547ccf4f87183630c555aeda",
+    "md5ConferidoNaCopia": true,
+    "codesignEstritoOk": true,
+    "diffCodigoE284511xA598bad": "vazio (só summa-nativo/fase-1/ESTADO.md e PARIDADE.md)",
+    "copiaDeBase": "$HOME/Library/Caches/summa-nativo/recaptura-config-final-prova/SummaTauriB6.app (nunca /Applications)"
+  },
+  "semente": "sintética pt-BR \"Estudo (B.1)\", estado travado, tema por par; isolamento por scripts/isolamento-captura.mjs",
+  "janelaTravada": {
+    "x": 40,
+    "y": 50,
+    "width": 1191,
+    "height": 763,
+    "arquivo": "janela-limites.json na semente da fiel (mecanismo F1)"
+  },
+  "toleranciaComparadorPx": 1,
+  "notaCaixa": "O comparador (scripts/estrutural.mjs) só emite CAIXA quando algum delta de rect passa da tolerância (1 px); falhas=0 equivale a 0 CAIXA acima de 1 px.",
+  "metodo": {
+    "fiel": "node scripts/capturar-153-b6.mjs <tema> pt <png> <rotuloSecao> com ESTRUTURA_SAIDA=<json>, B6_BASE=base própria",
+    "porte": "B6_BASE=<base> B6_SEED_ORIGEM=<runtime da fiel do tema> SUMMA_NATIVO_LADO_PROVA=estrutura node scripts/provar-tauri-g4.mjs config <tema> <secao>",
+    "decodificacao": "node scripts/estrutural-do-log.mjs <DIR_PORTE>/ggb-kept/sonda-estrutura.kept.json <porte.json> (recusa locale != pt)",
+    "comparacao": "ESTRUTURA_ESCOPO=<escopo da seção> node scripts/estrutural-comparar.mjs <fiel.json> <porte.json> <relatorio.txt> <baseFiel> <basePorte>"
+  },
+  "observacoes": [
+    "recursos/claro: o porte foi repetido 1 vez porque o clique HID na seção se perdeu na 1a corrida (foto mostrava Matérias aberta, 70 FALTA-NO-PORTE); a 2a corrida fechou 0 sem mudar produto nem harness.",
+    "O gesto Cmd+, do harness abriu o diálogo do porte nas 10 corridas válidas desta recaptura; na fiel o fallback KeyboardEvent do próprio capturar-153-b6.mjs foi usado quando o Cmd+, real não abriu (leitores/claro).",
+    "Viewports internos oscilam 1190-1192 x 731 entre corridas nos dois lados; todos os pares finais casaram o viewport entre fiel e porte (ver viewportCasado)."
+  ],
+  "pares": [
+    {
+      "secao": "leitores",
+      "tema": "claro",
+      "escopo": "body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(2)",
+      "viewportFiel": [
+        1191,
+        731
+      ],
+      "viewportPorte": [
+        1191,
+        731
+      ],
+      "viewportCasado": true,
+      "linhasFiel": 1296,
+      "linhasPorte": 1297,
+      "localeFiel": "pt-BR",
+      "localePorte": "pt-BR",
+      "dialogoAbertoFiel": true,
+      "dialogoAbertoPorte": true,
+      "h3Esperado": "Leitores",
+      "porteBodyAttrs": {},
+      "porteBodySemDense": true,
+      "falhas": 0,
+      "porClasse": {
+        "CAIXA": 0,
+        "TEXTO": 0,
+        "ATTR": 0,
+        "ESTILO": 0,
+        "FALTA": 0,
+        "SOBRA": 0,
+        "ERROVISIVEL": 0
+      },
+      "caixaAcimaDe1px": 0,
+      "avisosMetrica": 2,
+      "avisosDetalhe": [
+        "METRICA body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>small:nth-of-type(1) font-size: fiel=10.8333px porte=10.833333px (texto e caixa do pai iguais)",
+        "METRICA body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>small:nth-of-type(1) font-size: fiel=10.8333px porte=10.833333px (texto e caixa do pai iguais)"
+      ],
+      "arquivos": {
+        "fielPng": "fiel-config-leitores-claro.png",
+        "portePng": "porte-config-leitores-claro.png",
+        "fielJson": "fiel-config-leitores-claro.json",
+        "porteJson": "porte-config-leitores-claro.json",
+        "relatorio": "config-leitores-claro-estrutural.txt"
+      }
+    },
+    {
+      "secao": "abas",
+      "tema": "claro",
+      "escopo": "body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(3)",
+      "viewportFiel": [
+        1190,
+        731
+      ],
+      "viewportPorte": [
+        1190,
+        731
+      ],
+      "viewportCasado": true,
+      "linhasFiel": 1290,
+      "linhasPorte": 1310,
+      "localeFiel": "pt-BR",
+      "localePorte": "pt-BR",
+      "dialogoAbertoFiel": true,
+      "dialogoAbertoPorte": true,
+      "h3Esperado": "Abas",
+      "porteBodyAttrs": {},
+      "porteBodySemDense": true,
+      "falhas": 0,
+      "porClasse": {
+        "CAIXA": 0,
+        "TEXTO": 0,
+        "ATTR": 0,
+        "ESTILO": 0,
+        "FALTA": 0,
+        "SOBRA": 0,
+        "ERROVISIVEL": 0
+      },
+      "caixaAcimaDe1px": 0,
+      "avisosMetrica": 0,
+      "avisosDetalhe": [],
+      "arquivos": {
+        "fielPng": "fiel-config-abas-claro.png",
+        "portePng": "porte-config-abas-claro.png",
+        "fielJson": "fiel-config-abas-claro.json",
+        "porteJson": "porte-config-abas-claro.json",
+        "relatorio": "config-abas-claro-estrutural.txt"
+      }
+    },
+    {
+      "secao": "recursos",
+      "tema": "claro",
+      "escopo": "body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(4)",
+      "viewportFiel": [
+        1191,
+        731
+      ],
+      "viewportPorte": [
+        1191,
+        731
+      ],
+      "viewportCasado": true,
+      "linhasFiel": 1318,
+      "linhasPorte": 1319,
+      "localeFiel": "pt-BR",
+      "localePorte": "pt-BR",
+      "dialogoAbertoFiel": true,
+      "dialogoAbertoPorte": true,
+      "h3Esperado": "Recursos da mesa",
+      "porteBodyAttrs": {},
+      "porteBodySemDense": true,
+      "falhas": 0,
+      "porClasse": {
+        "CAIXA": 0,
+        "TEXTO": 0,
+        "ATTR": 0,
+        "ESTILO": 0,
+        "FALTA": 0,
+        "SOBRA": 0,
+        "ERROVISIVEL": 0
+      },
+      "caixaAcimaDe1px": 0,
+      "avisosMetrica": 0,
+      "avisosDetalhe": [],
+      "arquivos": {
+        "fielPng": "fiel-config-recursos-claro.png",
+        "portePng": "porte-config-recursos-claro.png",
+        "fielJson": "fiel-config-recursos-claro.json",
+        "porteJson": "porte-config-recursos-claro.json",
+        "relatorio": "config-recursos-claro-estrutural.txt"
+      }
+    },
+    {
+      "secao": "aparencia",
+      "tema": "claro",
+      "escopo": "body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(5)",
+      "viewportFiel": [
+        1192,
+        731
+      ],
+      "viewportPorte": [
+        1192,
+        731
+      ],
+      "viewportCasado": true,
+      "linhasFiel": 1590,
+      "linhasPorte": 1356,
+      "localeFiel": "pt-BR",
+      "localePorte": "pt-BR",
+      "dialogoAbertoFiel": true,
+      "dialogoAbertoPorte": true,
+      "h3Esperado": "Aparência e avisos",
+      "porteBodyAttrs": {},
+      "porteBodySemDense": true,
+      "falhas": 0,
+      "porClasse": {
+        "CAIXA": 0,
+        "TEXTO": 0,
+        "ATTR": 0,
+        "ESTILO": 0,
+        "FALTA": 0,
+        "SOBRA": 0,
+        "ERROVISIVEL": 0
+      },
+      "caixaAcimaDe1px": 0,
+      "avisosMetrica": 0,
+      "avisosDetalhe": [],
+      "arquivos": {
+        "fielPng": "fiel-config-aparencia-claro.png",
+        "portePng": "porte-config-aparencia-claro.png",
+        "fielJson": "fiel-config-aparencia-claro.json",
+        "porteJson": "porte-config-aparencia-claro.json",
+        "relatorio": "config-aparencia-claro-estrutural.txt"
+      }
+    },
+    {
+      "secao": "pastas",
+      "tema": "claro",
+      "escopo": "body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(6)",
+      "viewportFiel": [
+        1191,
+        731
+      ],
+      "viewportPorte": [
+        1191,
+        731
+      ],
+      "viewportCasado": true,
+      "linhasFiel": 1326,
+      "linhasPorte": 1327,
+      "localeFiel": "pt-BR",
+      "localePorte": "pt-BR",
+      "dialogoAbertoFiel": true,
+      "dialogoAbertoPorte": true,
+      "h3Esperado": "Pastas e programas",
+      "porteBodyAttrs": {},
+      "porteBodySemDense": true,
+      "falhas": 0,
+      "porClasse": {
+        "CAIXA": 0,
+        "TEXTO": 0,
+        "ATTR": 0,
+        "ESTILO": 0,
+        "FALTA": 0,
+        "SOBRA": 0,
+        "ERROVISIVEL": 0
+      },
+      "caixaAcimaDe1px": 0,
+      "avisosMetrica": 0,
+      "avisosDetalhe": [],
+      "arquivos": {
+        "fielPng": "fiel-config-pastas-claro.png",
+        "portePng": "porte-config-pastas-claro.png",
+        "fielJson": "fiel-config-pastas-claro.json",
+        "porteJson": "porte-config-pastas-claro.json",
+        "relatorio": "config-pastas-claro-estrutural.txt"
+      }
+    },
+    {
+      "secao": "leitores",
+      "tema": "escuro",
+      "escopo": "body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(2)",
+      "viewportFiel": [
+        1190,
+        731
+      ],
+      "viewportPorte": [
+        1190,
+        731
+      ],
+      "viewportCasado": true,
+      "linhasFiel": 1296,
+      "linhasPorte": 1297,
+      "localeFiel": "pt-BR",
+      "localePorte": "pt-BR",
+      "dialogoAbertoFiel": true,
+      "dialogoAbertoPorte": true,
+      "h3Esperado": "Leitores",
+      "porteBodyAttrs": {},
+      "porteBodySemDense": true,
+      "falhas": 0,
+      "porClasse": {
+        "CAIXA": 0,
+        "TEXTO": 0,
+        "ATTR": 0,
+        "ESTILO": 0,
+        "FALTA": 0,
+        "SOBRA": 0,
+        "ERROVISIVEL": 0
+      },
+      "caixaAcimaDe1px": 0,
+      "avisosMetrica": 2,
+      "avisosDetalhe": [
+        "METRICA body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>small:nth-of-type(1) font-size: fiel=10.8333px porte=10.833333px (texto e caixa do pai iguais)",
+        "METRICA body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>small:nth-of-type(1) font-size: fiel=10.8333px porte=10.833333px (texto e caixa do pai iguais)"
+      ],
+      "arquivos": {
+        "fielPng": "fiel-config-leitores-escuro.png",
+        "portePng": "porte-config-leitores-escuro.png",
+        "fielJson": "fiel-config-leitores-escuro.json",
+        "porteJson": "porte-config-leitores-escuro.json",
+        "relatorio": "config-leitores-escuro-estrutural.txt"
+      }
+    },
+    {
+      "secao": "abas",
+      "tema": "escuro",
+      "escopo": "body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(3)",
+      "viewportFiel": [
+        1190,
+        731
+      ],
+      "viewportPorte": [
+        1190,
+        731
+      ],
+      "viewportCasado": true,
+      "linhasFiel": 1290,
+      "linhasPorte": 1291,
+      "localeFiel": "pt-BR",
+      "localePorte": "pt-BR",
+      "dialogoAbertoFiel": true,
+      "dialogoAbertoPorte": true,
+      "h3Esperado": "Abas",
+      "porteBodyAttrs": {},
+      "porteBodySemDense": true,
+      "falhas": 0,
+      "porClasse": {
+        "CAIXA": 0,
+        "TEXTO": 0,
+        "ATTR": 0,
+        "ESTILO": 0,
+        "FALTA": 0,
+        "SOBRA": 0,
+        "ERROVISIVEL": 0
+      },
+      "caixaAcimaDe1px": 0,
+      "avisosMetrica": 0,
+      "avisosDetalhe": [],
+      "arquivos": {
+        "fielPng": "fiel-config-abas-escuro.png",
+        "portePng": "porte-config-abas-escuro.png",
+        "fielJson": "fiel-config-abas-escuro.json",
+        "porteJson": "porte-config-abas-escuro.json",
+        "relatorio": "config-abas-escuro-estrutural.txt"
+      }
+    },
+    {
+      "secao": "recursos",
+      "tema": "escuro",
+      "escopo": "body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(4)",
+      "viewportFiel": [
+        1190,
+        731
+      ],
+      "viewportPorte": [
+        1190,
+        731
+      ],
+      "viewportCasado": true,
+      "linhasFiel": 1318,
+      "linhasPorte": 1319,
+      "localeFiel": "pt-BR",
+      "localePorte": "pt-BR",
+      "dialogoAbertoFiel": true,
+      "dialogoAbertoPorte": true,
+      "h3Esperado": "Recursos da mesa",
+      "porteBodyAttrs": {},
+      "porteBodySemDense": true,
+      "falhas": 0,
+      "porClasse": {
+        "CAIXA": 0,
+        "TEXTO": 0,
+        "ATTR": 0,
+        "ESTILO": 0,
+        "FALTA": 0,
+        "SOBRA": 0,
+        "ERROVISIVEL": 0
+      },
+      "caixaAcimaDe1px": 0,
+      "avisosMetrica": 0,
+      "avisosDetalhe": [],
+      "arquivos": {
+        "fielPng": "fiel-config-recursos-escuro.png",
+        "portePng": "porte-config-recursos-escuro.png",
+        "fielJson": "fiel-config-recursos-escuro.json",
+        "porteJson": "porte-config-recursos-escuro.json",
+        "relatorio": "config-recursos-escuro-estrutural.txt"
+      }
+    },
+    {
+      "secao": "aparencia",
+      "tema": "escuro",
+      "escopo": "body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(5)",
+      "viewportFiel": [
+        1190,
+        731
+      ],
+      "viewportPorte": [
+        1190,
+        731
+      ],
+      "viewportCasado": true,
+      "linhasFiel": 1355,
+      "linhasPorte": 1356,
+      "localeFiel": "pt-BR",
+      "localePorte": "pt-BR",
+      "dialogoAbertoFiel": true,
+      "dialogoAbertoPorte": true,
+      "h3Esperado": "Aparência e avisos",
+      "porteBodyAttrs": {},
+      "porteBodySemDense": true,
+      "falhas": 0,
+      "porClasse": {
+        "CAIXA": 0,
+        "TEXTO": 0,
+        "ATTR": 0,
+        "ESTILO": 0,
+        "FALTA": 0,
+        "SOBRA": 0,
+        "ERROVISIVEL": 0
+      },
+      "caixaAcimaDe1px": 0,
+      "avisosMetrica": 0,
+      "avisosDetalhe": [],
+      "arquivos": {
+        "fielPng": "fiel-config-aparencia-escuro.png",
+        "portePng": "porte-config-aparencia-escuro.png",
+        "fielJson": "fiel-config-aparencia-escuro.json",
+        "porteJson": "porte-config-aparencia-escuro.json",
+        "relatorio": "config-aparencia-escuro-estrutural.txt"
+      }
+    },
+    {
+      "secao": "pastas",
+      "tema": "escuro",
+      "escopo": "body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(6)",
+      "viewportFiel": [
+        1190,
+        731
+      ],
+      "viewportPorte": [
+        1190,
+        731
+      ],
+      "viewportCasado": true,
+      "linhasFiel": 1326,
+      "linhasPorte": 1327,
+      "localeFiel": "pt-BR",
+      "localePorte": "pt-BR",
+      "dialogoAbertoFiel": true,
+      "dialogoAbertoPorte": true,
+      "h3Esperado": "Pastas e programas",
+      "porteBodyAttrs": {},
+      "porteBodySemDense": true,
+      "falhas": 0,
+      "porClasse": {
+        "CAIXA": 0,
+        "TEXTO": 0,
+        "ATTR": 0,
+        "ESTILO": 0,
+        "FALTA": 0,
+        "SOBRA": 0,
+        "ERROVISIVEL": 0
+      },
+      "caixaAcimaDe1px": 0,
+      "avisosMetrica": 0,
+      "avisosDetalhe": [],
+      "arquivos": {
+        "fielPng": "fiel-config-pastas-escuro.png",
+        "portePng": "porte-config-pastas-escuro.png",
+        "fielJson": "fiel-config-pastas-escuro.json",
+        "porteJson": "porte-config-pastas-escuro.json",
+        "relatorio": "config-pastas-escuro-estrutural.txt"
+      }
+    }
+  ],
+  "totais": {
+    "pares": 10,
+    "falhas": 0,
+    "caixaAcimaDe1px": 0,
+    "avisosMetrica": 4
+  }
+}

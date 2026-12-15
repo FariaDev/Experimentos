@@ -1,0 +1,6 @@
+fiel: capturas-recaptura-config-final/fiel-config-leitores-escuro.json (locale pt-BR, 1296 linhas)
+porte: capturas-recaptura-config-final/porte-config-leitores-escuro.json (locale pt-BR, 1297 linhas)
+falhas: 0
+avisos de métrica: 2
+METRICA body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>small:nth-of-type(1) font-size: fiel=10.8333px porte=10.833333px (texto e caixa do pai iguais)
+METRICA body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>small:nth-of-type(1) font-size: fiel=10.8333px porte=10.833333px (texto e caixa do pai iguais)
