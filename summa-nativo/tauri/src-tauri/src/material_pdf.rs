@@ -1250,20 +1250,8 @@ mod nativo_impresso {
     fn disparar_render(janela: &tauri::WebviewWindow, carga: &Value) {
         let script = script_gerar(carga);
         #[cfg(target_os = "linux")]
-        let script = format!("document.documentElement.dataset.margensNoFluxo = '';{}{script}", prefixo_experimento_pdf_escala());
+        let script = format!("document.documentElement.dataset.margensNoFluxo = '';{script}");
         let _ = janela.eval(script);
-    }
-
-    /// TEMPORÁRIO (fatia pdf-escala, remover no commit final): prefixo JS
-    /// da variante de experimento `SUMMA_PDF_ESCALA_VARIANTE` (Linux).
-    #[cfg(target_os = "linux")]
-    fn prefixo_experimento_pdf_escala() -> String {
-        match std::env::var("SUMMA_PDF_ESCALA_VARIANTE").as_deref() {
-            Ok("fonte1064" | "fonte1064-hintnone") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-size:10.64pt}}';document.head.appendChild(st);".to_string(),
-            Ok("plex") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-family:\"IBM Plex Sans\",sans-serif}}';document.head.appendChild(st);".to_string(),
-            Ok("fonte825") => "var st=document.createElement('style');st.textContent='@media print{[data-margens-no-fluxo] .pdf-doc{font-size:8.25pt}}';document.head.appendChild(st);".to_string(),
-            _ => String::new(),
-        }
     }
 
     /// Busca o resultado do render até a página publicá-lo.
@@ -1416,28 +1404,7 @@ mod nativo_impresso {
         use std::{cell::RefCell, rc::Rc};
         use webkit2gtk::{glib, PrintOperation, PrintOperationExt};
 
-        /* TEMPORÁRIO (fatia pdf-escala, remover no commit final):
-           variantes de experimento via SUMMA_PDF_ESCALA_VARIANTE. */
-        match std::env::var("SUMMA_PDF_ESCALA_VARIANTE").as_deref() {
-            Ok(variante @ ("hintnone" | "hintslight" | "dpi96" | "f975-hintslight" | "f985-hintslight" | "fonte1064-hintslight" | "fonte1064-hintnone")) => {
-                use gtk::glib::object::ObjectExt;
-                if let Some(config) = gtk::Settings::default() {
-                    match variante {
-                        "hintnone" | "fonte1064-hintnone" => {
-                            config.set_property("gtk-xft-hintstyle", "hintnone");
-                            config.set_property("gtk-xft-hinting", 0);
-                        }
-                        "hintslight" | "f975-hintslight" | "f985-hintslight" | "fonte1064-hintslight" => config.set_property("gtk-xft-hintstyle", "hintslight"),
-                        _ => config.set_property("gtk-xft-dpi", 96 * 1024),
-                    }
-                }
-            }
-            _ => {}
-        }
         let ajustes = gtk::PrintSettings::new();
-        if std::env::var("SUMMA_PDF_ESCALA_VARIANTE").as_deref() == Ok("scale97") {
-            ajustes.set(gtk::PRINT_SETTINGS_SCALE, Some("97"));
-        }
         ajustes.set_printer(glib::dgettext(Some("gtk30"), "Print to File").as_str());
         ajustes.set(gtk::PRINT_SETTINGS_OUTPUT_URI, Some(uri));
         ajustes.set(gtk::PRINT_SETTINGS_OUTPUT_FILE_FORMAT, Some("pdf"));
@@ -1449,17 +1416,6 @@ mod nativo_impresso {
         folha.set_left_margin(16.0, gtk::Unit::Mm);
         folha.set_right_margin(16.0, gtk::Unit::Mm);
 
-        /* TEMPORÁRIO (fatia pdf-escala): estado das configs no CI. */
-        if let Some(config) = gtk::Settings::default() {
-            use gtk::glib::object::ObjectExt as _;
-            eprintln!("[pdf-escala] xft-dpi={:?} hintstyle={:?} hinting={:?} antialias={:?} rgba={:?} screen-dpi={:?}",
-                config.property_value("gtk-xft-dpi"),
-                config.property_value("gtk-xft-hintstyle"),
-                config.property_value("gtk-xft-hinting"),
-                config.property_value("gtk-xft-antialias"),
-                config.property_value("gtk-xft-rgba"),
-                gtk::gdk::Screen::default().map(|s| s.resolution()));
-        }
         let operacao = PrintOperation::new(webview);
         operacao.set_print_settings(&ajustes);
         operacao.set_page_setup(&folha);

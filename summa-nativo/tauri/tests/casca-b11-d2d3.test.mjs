@@ -37,6 +37,15 @@ test('D2 Linux: página de impressão mantém as linhas correntes sem o número 
   assert.match(rust, /#\[cfg\(target_os = "linux"\)\]\s+let script = .*dataset\.margensNoFluxo/);
   assert.match(html, /@media print\s*\{\s*\[data-margens-no-fluxo\] \.pdf-doc \.pdf-run-head,\s*\[data-margens-no-fluxo\] \.pdf-doc :is\(\[data-model="lista"\], \[data-model="formulario"\]\) \.pdf-run-foot\s*\{\s*display: flex/);
   assert.match(html, /\[data-margens-no-fluxo\] \.pdf-doc \.pdf-run-foot \.pdf-run-r\s*\{\s*display: none/);
+  /* Fatia pdf-escala: a escala da fonte impressa no Linux (degrau de
+     22 px da entrelinha, ver RESULTADO-PDF-ESCALA.md) e o grupo
+     título+bloco seguinte; o comportamento (quebra, título sozinho,
+     escala) é provado no PDF de verdade pelo medidor no CI. */
+  assert.match(html, /\[data-margens-no-fluxo\] \.pdf-doc\s*\{\s*font-size: 10\.64pt\s*\}/);
+  assert.match(html, /\[data-margens-no-fluxo\] \.pdf-keep\s*\{\s*break-inside: avoid/);
+  const imprimir = ler('../casca-real/material-print.mjs');
+  assert.match(imprimir, /'margensNoFluxo' in document\.documentElement\.dataset/);
+  assert.match(imprimir, /grupo\.className = 'pdf-keep'/);
 });
 
 /** O disco falso dos dois fluxos: config/desk isolados, diário, palco/pasta. */

@@ -132,3 +132,38 @@
   resolução da tela no CI. Também corrigida a forma do
   `let script` em `disparar_render` (helper), que tinha quebrado o
   teste `D2 Linux` do CI completo nos 3 sistemas.
+- 2026-12-14 — Rodada R8 (`49424948921`, matriz de causa; R8/R8b/R8c
+  morreram em compile/panic dos switches temporários — helper no
+  módulo errado, `gint`/`property_value` — corrigidos sem tocar no
+  comportamento): **pitch independente da fonte** (IBM Plex Sans na
+  mesma matéria: 17,62 pt, idêntico à STIX — não é métrica da fonte);
+  **fonte 8,25 pt: pitch 13,62 pt** (escala global de 3,34% preveria
+  13,22 pt; o degrau de pixel inteiro prevê 13,5 pt + topo de glifo
+  ≈ 13,62 ✓). Pontos de degrau em pixel (96 dpi): produto
+  fonte×1,55 de 22,73 px → 17,62 pt; 22,16 px → 17,62 pt; 22,0 px →
+  16,82 pt; 17,05 px → 13,62 pt. **Causa vertical provada: o layout
+  de impressão do WebKitGTK arredonda a altura da linha para cima em
+  pixel inteiro.** Horizontal: `hintnone` de verdade (gint 0) =
+  `hintslight` (32,87 pt nos dois) — os avanços continuam +6,8%:
+  arredondamento de avanço para inteiro no caminho de impressão,
+  sem knob GTK/CSS que o desligue (`geometricPrecision` ignorado,
+  R2). Derivação do tamanho: o maior tamanho cuja entrelinha não
+  passa do degrau de 22 px é 22/1,55 px = 14,19 px = **10,64 pt**;
+  nesse tamanho o pitch cai para o degrau de 22 px (16,82 pt,
+  −1,5% vs fiel) e os avanços medem +0,9% vs fiel. Não é o valor
+  ajustado à mão: é o teto do degrau, com os dois efeitos medidos.
+- 2026-12-14 — Rodada R7 relida: o wrap precoce por
+  MutationObserver (`fonte1064-wrap2`, run `49423894095`) já tinha
+  zerado o título sozinho com quebra 15/32/49 certa — o wrap por
+  intervalo da R6 não rodava a tempo do print. **Correção final**:
+  (1) `material-print.html`: `font-size: 10.64pt` sob
+  `[data-margens-no-fluxo]` (só Linux) e `.pdf-keep{break-inside:
+  avoid}`; removido o `geometricPrecision` morto da R2.
+  (2) `material-print.mjs`: após as medições, agrupa cada título com
+  o bloco seguinte em `div.pdf-keep`, só quando o atributo do Linux
+  está presente — macOS/Windows intactos por construção.
+  (3) `material_pdf.rs` de volta ao original (switches removidos;
+  diff zero vs `d4ce773`), o que restaura a forma de uma linha do
+  `let script` e o teste `D2 Linux` no CI completo.
+  (4) Teste D2 estendido (regra da fonte, `.pdf-keep`, wrap);
+  o comportamento segue provado pelo medidor no CI.

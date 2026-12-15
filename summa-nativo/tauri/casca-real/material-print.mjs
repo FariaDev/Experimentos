@@ -117,6 +117,23 @@ window.__summaGerarMaterialPdf = async (payload) => {
         message: uiMsg('free.diag.sheetOverflow', {percent: modelMeasure.fit.percent}),
       });
     }
+    /* Fatia pdf-escala (só Linux, caminho [data-margens-no-fluxo]):
+       a fragmentação de impressão do WebKitGTK não honra o
+       `break-after: avoid` dos títulos — o título ficava sozinho no
+       pé da folha. Agrupa cada título com o bloco seguinte num
+       `break-inside: avoid` (depois das medições, que seguem sobre
+       o DOM como na tela). Medido no CI (RESULTADO-PDF-ESCALA.md). */
+    if ('margensNoFluxo' in document.documentElement.dataset) {
+      for (const titulo of [...doc.querySelectorAll('.pdf-doc :is(h1,h2,h3,h4,h5,h6)')]) {
+        const seguinte = titulo.nextElementSibling;
+        if (!seguinte || titulo.parentNode.classList.contains('pdf-keep')) continue;
+        const grupo = document.createElement('div');
+        grupo.className = 'pdf-keep';
+        titulo.parentNode.insertBefore(grupo, titulo);
+        grupo.appendChild(titulo);
+        grupo.appendChild(seguinte);
+      }
+    }
     const modelInfo = modelMeasure
       ? {model: modelMeasure.model, options: rendered.options, columns: modelMeasure.columns, columnsAuto: modelMeasure.auto, columnsLabel: modelMeasure.label, fit: modelMeasure.fit}
       : {model: rendered.model || 'livre', options: rendered.options, columns: 1, columnsAuto: false, columnsLabel: '', fit: null};
