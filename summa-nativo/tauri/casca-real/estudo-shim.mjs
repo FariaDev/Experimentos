@@ -1230,7 +1230,9 @@ function criarMetodosEstudo(deps) {
     return Number.isSafeInteger(n) && n > 0 ? n : 0;
   };
   const chaveStats = (v) => textoStats(v, 200);
-  const MAX_PROMPTS_STATS = 5000;
+  /* Teto de prompts da fiel (`statistics.cjs:51`): a leitura guarda os
+     primeiros 20000 do array e a gravação mantém os últimos 20000. */
+  const MAX_PROMPTS_STATS = 20000;
   const MAX_SEEN_STABLE_STATS = 2000;
   let filaStats = Promise.resolve();
 
@@ -1249,10 +1251,18 @@ function criarMetodosEstudo(deps) {
     if (!ehObjetoB7(raw)) return bucketVazio();
     return {seconds: inteiroStats(raw.seconds), sessions: inteiroStats(raw.sessions)};
   }
+  /* Contagem de uso: número puro (forma do porte) ou o objeto
+     `{available, count}` da fiel (`normalizeCount`/`tokenInput` em
+     `statistics.cjs`) — arquivo migrado da 1.5.3 não pode zerar. */
+  function contagemUso(valor) {
+    if (Array.isArray(valor)) return 0;
+    if (ehObjetoB7(valor)) return inteiroStats(valor.count);
+    return inteiroStats(valor);
+  }
   function normalizarBucketUso(raw) {
     if (!ehObjetoB7(raw)) return bucketUsoVazio();
     return {
-      input: inteiroStats(raw.input), output: inteiroStats(raw.output), cache: inteiroStats(raw.cache),
+      input: contagemUso(raw.input), output: contagemUso(raw.output), cache: contagemUso(raw.cache),
       engine: textoStats(raw.engine), model: textoStats(raw.model),
       engines: Array.isArray(raw.engines) ? raw.engines.map((v) => textoStats(v)).filter(Boolean).slice(0, 20) : [],
       models: Array.isArray(raw.models) ? raw.models.map((v) => textoStats(v)).filter(Boolean).slice(0, 20) : [],
