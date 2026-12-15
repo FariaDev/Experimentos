@@ -198,7 +198,7 @@ fn caminho_loja(dir: &Path) -> std::path::PathBuf {
 /// arquivo torto vira loja vazia; por sessão, strings de até 4096,
 /// as últimas 64.
 fn ler_loja(dir: &Path) -> Map<String, Value> {
-    let Ok(texto) = std::fs::read_to_string(caminho_loja(dir)) else {
+    let Ok(texto) = crate::config::ler_texto_com_retry(&caminho_loja(dir)) else {
         return Map::new();
     };
     let Ok(bruto) = serde_json::from_str::<Value>(&texto) else {

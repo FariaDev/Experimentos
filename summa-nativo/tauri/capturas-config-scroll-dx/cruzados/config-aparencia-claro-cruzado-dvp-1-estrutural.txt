@@ -1,0 +1,4 @@
+fiel: capturas-config-scroll-dx/fiel-config-aparencia-claro.json (locale pt-BR, 1590 linhas)
+porte: capturas-config-scroll-dx/cruzados/porte-config-aparencia-claro.json (locale pt-BR, 1356 linhas)
+falhas: 0
+avisos de métrica: 0
