@@ -160,7 +160,7 @@ resto 58).
 
 ## Leitor de PDF (B.2 em diante)
 
-- [~] PDF Linux: títulos com caixa ~6,8% maiores que na 1.5.3 por arredondamento do WebKitGTK; quebras e escala do corpo iguais (medido com `pdftotext -bbox` em PDFs reais: h2 "Parte" fiel 39,54×19,65 pt × porte Linux 42,25×21,00 pt, +6,9% em largura e altura; h1 "Aula de prova: óptica geométrica" fiel 217,54×22,80 pt × porte 230,07×24,36 pt, +5,8% × +6,8%). A hipótese anterior de "~3,3% menores" (a fonte 10,64 pt do corpo reduziria os títulos) não confere: h1/h2 têm `font-size` fixo em pt no template (20 pt / 14,5 pt) e não herdam o corpo. **Decisão do Duet/Lucas (15/12 10:20 BRT): essa diferença NÃO fica mais aceita** — a fatia `pdf-linux-titulos` (ainda **não lançada**) corrige só no Linux: macOS/Windows imutáveis com medição nos 3 SOs no CI, causa raiz (tamanho/escala/line-height de h1-h3 no WebKitGTK) em vez de número fixo quando der, quebras 15/32/49/60 mantidas, capturas antes/depois no ESTADO; volta a `[x]` só com a correção mesclada. Dono: porte/thread.
+- [x] PDF Linux: títulos h1/h2/h3 batem com a 1.5.3 no Linux — **corrigido** em `pdf-linux-titulos` (mesclado em `467d4c6`, CI fase-1 `49591433083` x3, branch CI `49588755457`, Mac verde). Medição por glifo nos PDFs reais: antes Linux h1 230,07×24,36 pt e h2 "Parte" 42,25×21,00 pt vs fiel 217,54×22,80 e 39,54×19,65 (+5,8%/+6,8% e +6,9%/+6,9%); depois h1 215,10×22,56 (−1,1%/−1,0%) e h2 40,25×19,65 (+1,8%/0,0%), quebras dos 60 parágrafos **15/32/49/60** travadas (`quebrasDos60`; `pdftotext -layout` confirma 1–15/16–32/33–49/50–60; calibração 101–112 deixa `ultimoPorFolha` 15/32/49/107/112 no Linux/Windows e 17/34/52/109/112 no macOS) e corpo inalterado; macOS/Windows com JSONs antes×depois idênticos campo a campo no CI. Causa: os títulos têm `font-size` fixo em pt (20/14,5/12,5) e não herdam o corpo 10,64 pt; o WebKitGTK os imprime ×1,068 — regras só Linux sob `[data-margens-no-fluxo]` em `material-print.html` (h1 18,72 / h2 13,43 / h3 11,70 pt, inverso da escala medida); medidor ganhou caixas h1/h2 e baseline por SO. Limites declarados: h3 é extrapolação, títulos de modelos ficam como estavam, h2 em degrau com largura +1,8% (tolerância 2%), h1 jitter ~1%. Decisão anterior do Duet/Lucas (15/12 10:20, "não fica mais aceita") cumprida.
 - [x] Fatia fase 0/A.1: PDF sintético 1000 pp., numeração impressa,
   salto impressa 700 → física 710, busca com contador Bend, orçamento
   de memória 20 Mpx (leitor próprio da fatia, não o da casca real).
@@ -1940,3 +1940,11 @@ conteúdo, mesma semântica; não são diferença de paridade da página):
   Estatísticas (`26ed01e`) prova os dois lados no mesmo estado sem
   tooltip aberto; com hover real cada motor desenha o seu. Registrado
   pelo Duet (15/12) como cromo nativo, não diferença de paridade.
+
+## Nota 2026-12-15 14:10 BRT — PDF Linux títulos fechado
+
+- `pdf-linux-titulos` mesclado em `467d4c6` (CI fase-1 `49591433083` verde 3 SOs):
+  o item `[~]` "PDF Linux títulos ~6,8% maiores" vira `[x]` com as medições e
+  limites declarados acima.
+- Contagem mecânica por checkboxes (qualquer indentação): **45 `[x]`, 14 `[~]`,
+  0 `[ ]`** (PDF Linux `[~]→[x]` em 15/12 após `pdf-linux-titulos`).
