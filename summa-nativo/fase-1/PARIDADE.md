@@ -206,8 +206,9 @@ resto 58).
 
 ## Chat do tutor e OpenCode (parte chat)
 
-- [~] histórico de conversas/sidechats/activities da 1.5.3 não exibido no porte — lacuna de paridade (não é diferença aceita; fecha antes do 1:1). Decisão A do Duet (14/12 23:25 BRT): os dados são copiados e preservados na pasta própria `Summa Nativo`, mas o porte ainda não os lê; a fatia "leitor de conversas e histórico do tutor" entra na fila logo depois da fatia de altura de linha. Dono: orquestradora.
-- [~] retomar conversa legada da 1.5.3 — dono: porte. O leitor (`t3/leitor-conversas`, head `85a6267`) exibe o histórico legado em leitura (conversas claude/opencode/pi, sidechats, activities) sem perda de dados, mas conversa legada `opencode`/`claude` com sessão nativa estabelecida não é retomada no servidor; enviar nelas é recusado nomeado. O Duet não aceitou a leitura como diferença final: a retomada real fica em fatia própria na fila depois de Estatísticas restantes. **Entrega 15/12:** conversa principal `opencode` retomável implementada em `t3/retomada-legada` (`1417f77`, CI `49492679342` x3, Mac verde), aguardando OK do Duet; sidechat legado segue somente leitura (DECISÃO do Duet no MARCO).
+- [x] histórico de conversas/sidechats/activities da 1.5.3 exibido no porte — fechado por `leitor-conversas` (`8502332`, CI `49499163816` x3, Mac verde; fatia mesclada em `summa-nativo/fase-1` em 15/12): lê `conversations/`, `sidechats/` e `activities/` em memória e funde nas listas/lateral/atividades; dados preservados na pasta própria `Summa Nativo` (Decisão A do Duet). Dono: orquestradora (fechado).
+- [x] retomar conversa legada da 1.5.3 — **opencode estabelecido** — dono: porte (fechado). Só `opencode` com descritor nativo `nativeEstablished: true` e `ses_` válido retoma: conversa principal (`retomada-legada`, `3ef1ca2`, CI `49517909387` x3) e chat lateral (`retomada-sidechat-legado`, `83912ef`, CI `49538994632` x3, Mac verde) adotam o `ses_` nas lojas próprias (`tutor-sessoes.json`/`sidechats.json`), garantem a sessão no servidor (`GET` → `POST` mesmo id) e seguem o turno pelo tutor normal; **arquivos legados intocados byte a byte** (SHA-256 nos testes e sonda HTTP real isolada); a 1.5.3 reaberta vê o cache pré-adoção (migração unidirecional, Decisão A do Duet 15/12 05:21 BRT). Limites declarados no ESTADO (retrato > 8 MiB de `tutor-sessoes.json`, turno ponta a ponta no app compilado, retrato inicial = cache do lateral). Conforme decisão do Duet (15/12 09:21 BRT), este `[~]` fecha **só** para opencode estabelecido.
+- [~] retomar conversa legada da 1.5.3 — **pi / claude / opencode não estabelecido** — dono: Lucas/Duet. Decisão do Duet (15/12 09:21 BRT): esses laterais/conversas legadas **continuam `[~]` somente leitura** no porte (o envio é recusado nomeadamente; nenhuma escrita em arquivo legado); só `opencode` com `nativeEstablished: true` e `ses_` válido retoma, como escrito acima.
 - [x] Fatia: streaming markdown + KaTeX inline/bloco nos dois temas.
 - [~] Tutor real sobre a casca: ligar/desligar, sessão, streaming (B.3:
   `connect`/`prompt` reais sobre o fake determinístico nos dois lados;
@@ -1906,6 +1907,21 @@ Novo `[~]` no Chat do tutor: "histórico de conversas/sidechats/activities da 1.
   `estatisticas-restantes` na fila.
 - Contagem mecânica por checkboxes (qualquer indentação): **42 `[x]`, 16
   `[~]`, 0 `[ ]`** (Estatísticas `[~]→[x]` em 15/12 após `estatisticas-restantes`).
+
+## Nota 2026-12-15 09:45 BRT — retomada legada (opencode) e leitor
+
+- Fechado o `[~]` **retomar conversa legada da 1.5.3** somente para `opencode`
+  estabelecido: principal mesclada em `3ef1ca2` (CI `49517909387`) e sidechat em
+  `83912ef` (CI `49538994632`), com arquivos legados intocados byte a byte e
+  adoção nas lojas próprias (Decisão A do Duet).
+- O `[~]` **histórico de conversas/sidechats/activities da 1.5.3 não exibido no
+  porte** (aberto em 14/12 para a fatia `leitor-conversas`) foi fechado: a fatia
+  foi mesclada em `8502332` (CI `49499163816`) e já exibe os três acervos.
+- Novo `[~]` **pi / claude / opencode não estabelecido**: seguem somente leitura
+  no porte por decisão do Duet (15/12 09:21 BRT).
+- Contagem mecânica por checkboxes (qualquer indentação): **44 `[x]`, 15 `[~]`,
+  0 `[ ]`** (2 `[~]` das conversas legadas viraram 1 `[x]` opencode + 1 `[x]`
+  leitor + 1 `[~]` pi/claude/não-estabelecido).
 
 ## Cromo nativo (fora da paridade da página)
 

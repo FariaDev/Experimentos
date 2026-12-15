@@ -231,9 +231,9 @@ export function criarLateral(deps) {
   /** @type {{mapping: Record<string, string>, descriptors: Record<string, any>, counter: number} | null} */
   let loja = null;
   /* Laterais históricos da 1.5.3 (`sidechats/` legado), lidos uma vez pelo
-     leitor e mantidos FORA da loja do porte: exibem em leitura (payload da
-     leitura fiel) e nunca são gravados em `sidechats.json` — salvar um
-     descritor legado recusaria aqui em vez de virar cópia silenciosa. */
+     leitor: exibem em leitura (payload da leitura fiel) e só entram na
+     loja do porte pela adoção explícita do retomável (`adotarLateralLegado`,
+     decisão A) — o arquivo legado nunca é escrito. */
   /** @type {{mapping: Record<string, string>, descriptors: Record<string, any>} | null} */
   let legados = null;
 
@@ -283,12 +283,44 @@ export function criarLateral(deps) {
 
   /** @param {any} descritor */
   async function salvarDescritor(descritor) {
-    /* Descritor legado é somente-leitura: gravar a loja do porte com ele
-       viraria cópia própria silenciosa (e o arquivo legado intocado). */
+    /* Descritor legado não adotado é somente-leitura: gravar a loja do porte
+       com ele viraria cópia própria silenciosa. O adotado já nasceu sem a
+       marca `legado` e persiste só em `sidechats.json`. */
     if (descritor.legado === true) return;
     descritor.updatedAt = agora();
     if (loja) loja.descriptors[descritor.id] = descritor;
     await gravarLoja();
+  }
+
+  /**
+   * Adoção do lateral legado retomável (decisão A, espelho do `connectSide`
+   * fiel): cópia única na loja própria `sidechats.json` com o `ses_` do
+   * descritor nativo como `serverId`, o modelo do nativo e o token dele
+   * como `legadoRaiz`. Daqui em diante a loja própria é a fonte viva — o
+   * arquivo legado (lateral e nativo) fica byte a byte intacto. O índice
+   * só aponta para o adotado se ainda não apontar para outro lateral
+   * próprio (um `fresh` explícito não é sobrescrito pela adoção).
+   * @param {any} descritorLegado o descritor do leitor, com `retomadaLegada`
+   * @returns {Promise<any>} a cópia adotada, já gravada na loja
+   */
+  async function adotarLateralLegado(descritorLegado) {
+    await carregarLoja();
+    const ses = String(descritorLegado.retomadaLegada?.nativeSessionId || '');
+    /** @type {any} */
+    const adotado = {...descritorLegado, serverId: ses, legadoRaiz: String(descritorLegado.retomadaLegada?.token || '')};
+    delete adotado.legado;
+    delete adotado.retomadaLegada;
+    const modeloNativo = descritorLegado.retomadaLegada?.model;
+    adotado.model = typeof modeloNativo === 'string' && modeloNativo ? modeloNativo : null;
+    adotado.messages = Array.isArray(descritorLegado.messages) ? descritorLegado.messages.slice() : [];
+    if (loja) {
+      loja.descriptors[adotado.id] = adotado;
+      const ctx = deps.sessaoPrincipal();
+      if (!loja.mapping[ctx.path] || loja.mapping[ctx.path] === adotado.id) loja.mapping[ctx.path] = adotado.id;
+      await gravarLoja();
+    }
+    deps.registrarReal('sidechatLegadoRetomada', `lateral ${adotado.id} adotado da 1.5.3 (ses ${ses}) na loja própria`);
+    return adotado;
   }
 
   /** O teto do descritor (`boundMessages` fiel): as mais novas, cortando do começo. */
@@ -452,8 +484,14 @@ export function criarLateral(deps) {
       ativar(viva);
       return viva;
     }
-    await recuperarDescritor(descritor);
-    const entrada = novaEntrada(descritor);
+    /* Retomável (decisão A): a primeira resolução adota na loja própria e a
+       entrada nasce sobre a cópia — envio/modelo/rascunho persistem nela,
+       nunca no arquivo legado. */
+    const retomavel = descritor.legado === true && descritor.engine === 'opencode'
+      && typeof descritor.retomadaLegada?.nativeSessionId === 'string' && !!descritor.retomadaLegada.nativeSessionId;
+    const descritorResolvido = retomavel ? await adotarLateralLegado(descritor) : descritor;
+    await recuperarDescritor(descritorResolvido);
+    const entrada = novaEntrada(descritorResolvido);
     ativar(entrada);
     return entrada;
   }
@@ -463,12 +501,26 @@ export function criarLateral(deps) {
     if (entrada.channelReady) return entrada;
     await deps.garantirTutor();
     const descritor = entrada.descriptor;
+    /* Legado não adotado nunca ganha canal: sem esta guarda, aquecer
+       cunharia uma sessão efêmera no servidor para um chat somente leitura. */
+    if (descritor.legado === true) {
+      throw Error('Chat lateral legado somente leitura: abra uma conversa nova para continuar.');
+    }
     await carregarLoja();
     if (!descritor.serverId) {
       if (!loja) throw Error(t('err.sidechat.createFail'));
       loja.counter += 1;
       descritor.serverId = `ses_side_${loja.counter}`;
       await salvarDescritor(descritor);
+    }
+    if (!sessoesProntas.has(descritor.serverId)) {
+      /* Adotado (decisão A): o `ses_` é do servidor da 1.5.3 — readmitir
+         como o `admitSession` fiel: achou, reaproveita; não achou, o POST
+         com o mesmo id recria a sessão vazia. */
+      if (typeof descritor.legadoRaiz === 'string' && descritor.legadoRaiz) {
+        const achada = await deps.tutorHttp('GET', `/api/session/${encodeURIComponent(descritor.serverId)}`).catch(() => null);
+        if (achada && achada.status >= 200 && achada.status < 300) sessoesProntas.add(descritor.serverId);
+      }
     }
     if (!sessoesProntas.has(descritor.serverId)) {
       const criada = await deps.tutorHttp('POST', '/api/session', {
@@ -800,7 +852,11 @@ export function criarLateral(deps) {
         const legadoId = historicos.mapping[ctx.path] || '';
         const legado = legadoId ? historicos.descriptors[legadoId] : undefined;
         if (legado && escopoConfere(legado.mainSession, ctx.path, legado.courseId, ctx.courseId)) {
-          deps.registrarReal('sidechatOpen', `lateral legado ${legado.id} em leitura`);
+          const retomavel = legado.engine === 'opencode'
+            && typeof legado.retomadaLegada?.nativeSessionId === 'string' && !!legado.retomadaLegada.nativeSessionId;
+          deps.registrarReal('sidechatOpen', retomavel
+            ? `lateral legado ${legado.id} retomado (${legado.retomadaLegada.nativeSessionId})`
+            : `lateral legado ${legado.id} em leitura`);
           return payloadPara(await resolverEntrada({id: legado.id}));
         }
       }
@@ -874,6 +930,7 @@ export function criarLateral(deps) {
       } catch {
         return {warmed: false};
       }
+      if (entrada.descriptor.legado === true) return {warmed: false};
       if (entregaIncerta(entrada, entrada.descriptor)) return {warmed: false};
       if (!entrada.warming) {
         entrada.warming = garantirCanal(entrada)
@@ -1047,6 +1104,9 @@ export function criarLateral(deps) {
     /* O envio do resultado do cartão volta pela sessão do lateral. */
     enviarTextoCartao: async (/** @type {string} */ id, /** @type {string} */ texto) => {
       const entrada = await resolverEntrada({id});
+      if (entrada.descriptor.legado === true) {
+        return {sent: false, retryable: false, error: 'Chat lateral legado somente leitura: abra uma conversa nova para continuar.'};
+      }
       const recusa = typeof deps.recusaRodada === 'function' ? await deps.recusaRodada() : null;
       if (recusa) return {sent: false, retryable: false, error: recusa};
       return enviarInterno(entrada, {text: texto}, {cartao: true});
