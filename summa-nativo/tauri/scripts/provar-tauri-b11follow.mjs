@@ -28,7 +28,7 @@ const BASE = path.join(BASE_PROVA, `tauri-${modo}-${tema}`);
 const APP_NOVO = path.join(BASE, 'SummaTauriB11Follow.app');
 const BUNDLE = process.env.SUMMA_B11FOLLOW_BUNDLE || path.join(
   process.env.HOME || '', 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos',
-  'Summa Nativo Tauri.app',
+  'Summa.app',
 );
 const BIN = path.join(APP_NOVO, 'Contents/MacOS/summa-nativo-tauri');
 const runtime = path.join(BASE, 'casca');

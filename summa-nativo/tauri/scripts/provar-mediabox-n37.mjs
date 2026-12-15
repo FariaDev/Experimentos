@@ -34,7 +34,7 @@ const SCRIPT_FIEL = path.join(RAIZ_SCRIPTS, 'sondar-fiel-material-pdf.cjs');
 const PDF_FIEL = path.join(BASE_PROVA, 'fiel-aula-de-optica.pdf');
 const BUNDLE = process.env.SUMMA_N37_BUNDLE || path.join(
   process.env.HOME || '', 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos',
-  'Summa Nativo Tauri.app',
+  'Summa.app',
 );
 const BASE_PORTE = path.join(BASE_PROVA, 'porte');
 const APP_PORTE = path.join(BASE_PORTE, 'SummaTauriN37.app');
