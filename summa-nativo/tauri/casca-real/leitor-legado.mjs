@@ -423,6 +423,20 @@ function mesclarHistoricoRetomada(retrato, servidor) {
   return novas.length ? [...snap, ...novas] : snap;
 }
 
+/**
+ * O lateral legado pode continuar de verdade? Na fiel o canal lateral
+ * opencode nasce do registro nativo (`connectSide` com `resume`): só o
+ * lateral `opencode` cujo descritor nativo está estabelecido com `ses_`
+ * válido retoma — o mesmo critério da conversa principal. Pi/Claude e
+ * opencode sem sessão estabelecida seguem somente leitura.
+ * @param {{engine?: unknown} | null | undefined} descritorLateral o descritor lateral validado
+ * @param {{engine?: unknown, nativeEstablished?: unknown, nativeSessionId?: unknown, invalid?: unknown} | null | undefined} registroNativo o `conversations/<motor>-<uuid>.json` do `nativePath`
+ * @returns {boolean}
+ */
+function ehRetomavelLateralLegado(descritorLateral, registroNativo) {
+  return !!descritorLateral && descritorLateral.engine === 'opencode' && ehRetomavelLegada(registroNativo);
+}
+
 /** @param {string} token @returns {string} relativo, ou '' fora do prefixo */
 function relativoDeToken(token) {
   return typeof token === 'string' && token.startsWith(PREFIXO_LEGADO) ? token.slice(PREFIXO_LEGADO.length) : '';
@@ -430,4 +444,4 @@ function relativoDeToken(token) {
 
 /* ---------- fábrica sobre o transporte (comandos casca_legado_*) ---------- */
 
-export {PREFIXO_LEGADO, PREVISAO_INDISPONIVEL, RE_DESCRITOR_LEGADO, RE_ID_LATERAL_LEGADO, RE_PI_LEGADO, analisarConversaPi, analisarDescritorLateral, baseDeRelativo, ehObjetoLegado, ehRetomavelLegada, analisarDescritorNativo, mesclarHistoricoRetomada, montarAtividadesLegadas, normalizarMensagensLegadas, relativoDeToken, rotuloDeSessaoLegada, textoLegado, tokenDeRelativo};
+export {PREFIXO_LEGADO, PREVISAO_INDISPONIVEL, RE_DESCRITOR_LEGADO, RE_ID_LATERAL_LEGADO, RE_PI_LEGADO, analisarConversaPi, analisarDescritorLateral, baseDeRelativo, ehObjetoLegado, ehRetomavelLegada, ehRetomavelLateralLegado, analisarDescritorNativo, mesclarHistoricoRetomada, montarAtividadesLegadas, normalizarMensagensLegadas, relativoDeToken, rotuloDeSessaoLegada, textoLegado, tokenDeRelativo};
