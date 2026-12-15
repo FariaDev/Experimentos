@@ -878,7 +878,7 @@ test('sentinelas: só CI, só em pasta inexistente; config sintético aponta run
       (e) => e instanceof ErroRetratoDadosReais && e.codigo === 'ERRO_USO');
     assert.ok(!existsSync(path.join(casaRealFalsa, '.config', 'Mesa de Estudos')));
     const resumo = semearSentinelasSinteticas({...opcoesBase, ci: true});
-    assert.equal(resumo.semeados, 2);
+    assert.equal(resumo.semeados, 3);
     assert.equal(resumo.runtimeSemeado, true);
     const dirs = diretoriosDoRetrato({casaReal: casaRealFalsa, plataforma: 'linux'});
     assert.ok(dirs.includes(runtimeSinteticoFalso), 'runtime sintético entra no retrato via config');

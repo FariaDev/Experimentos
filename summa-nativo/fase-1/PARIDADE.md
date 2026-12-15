@@ -205,6 +205,7 @@ resto 58).
 
 ## Chat do tutor e OpenCode (parte chat)
 
+- [~] histórico de conversas/sidechats/activities da 1.5.3 não exibido no porte — lacuna de paridade (não é diferença aceita; fecha antes do 1:1). Decisão A do Duet (14/12 23:25 BRT): os dados são copiados e preservados na pasta própria `Summa Nativo`, mas o porte ainda não os lê; a fatia "leitor de conversas e histórico do tutor" entra na fila logo depois da fatia de altura de linha. Dono: orquestradora.
 - [x] Fatia: streaming markdown + KaTeX inline/bloco nos dois temas.
 - [~] Tutor real sobre a casca: ligar/desligar, sessão, streaming (B.3:
   `connect`/`prompt` reais sobre o fake determinístico nos dois lados;
@@ -1854,3 +1855,7 @@ resposta dele.
   antes × depois da prep, transplantado, está em
   `tauri/RESULTADO-B11-REVISOR-P2FIXES.md`); esta nota não muda
   contagem nem vira caixa — quem julga caixa é o orquestrador no merge.
+
+## Nota 2026-12-14 23:25 BRT (Duet) — histórico de conversas
+
+Novo `[~]` no Chat do tutor: "histórico de conversas/sidechats/activities da 1.5.3 não exibido no porte", dono **orquestradora**; é lacuna de paridade, não diferença aceita, e fecha antes do 1:1. Decisão A do Duet: a migração para `Summa Nativo` copia e preserva esses dados, e a fatia "leitor de conversas e histórico do tutor" fica na fila logo depois da fatia de altura de linha. Contagem mecânica por checkboxes (qualquer indentação): **41 `[x]`, 15 `[~]`, 0 `[ ]`**.

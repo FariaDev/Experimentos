@@ -141,12 +141,6 @@ jobs:
           node scripts/comparar-capturas.mjs fixtures-capturas/dif-a.png fixtures-capturas/dif-b.png --heatmap heatmap-fixture.png
           node --test tests/comparar-capturas.test.mjs
 
-      # Item A (DEVIN.md §7.6): prova automática de migração de userData 1.5.3
-      # nos três SOs com dados sintéticos e MD5 antes/depois da origem.
-      - name: Migração userData 1.5.3 (Node, sintético)
-        working-directory: summa-nativo/tauri
-        run: node --test tests/migracao-userdata-153.test.mjs
-
       # B.11 fatia 18: os testes de modelo do tear rodam no Bun (o `tear
       # test` precisa dele no PATH mesmo em projeto Node); as propriedades
       # PBT já correram dentro do `npm test` acima, sem Bun. O binário do
@@ -278,6 +272,17 @@ jobs:
           export XDG_DATA_HOME="$TEST_HOME/.local/share"
           cargo test --locked --release --features tauri/custom-protocol
 
+      # E2E da migração para pasta própria: app do build, HOME
+      # temporário e sem SUMMA_NATIVO_CASCA_DIR (a cópia só roda assim).
+      - name: Migração pasta própria E2E (sintético)
+        working-directory: summa-nativo/tauri
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ] && command -v xvfb-run >/dev/null; then
+            E2E_MIGRACAO_EXIGIR=1 xvfb-run -a node --test tests/migracao-pasta-e2e.test.mjs
+          else
+            E2E_MIGRACAO_EXIGIR=1 node --test tests/migracao-pasta-e2e.test.mjs
+          fi
       # Fatia pdf-escala: o PDF DE VERDADE do material (sonda pdfescala
       # isolada) medido contra a referência 1.5.3 versionada
       # (scripts/pdf-escala-referencia.json). Reprova quebra diferente,

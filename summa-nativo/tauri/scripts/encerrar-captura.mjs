@@ -33,16 +33,16 @@ export class ErroEncerramentoCaptura extends Error {
  * userData default da fiel — macOS
  * `Library/Application Support/<pasta>`, Windows `%APPDATA%/<pasta>`
  * (reserva `AppData/Roaming` sob a casa), demais
- * `<XDG_CONFIG_HOME|~/.config>/<pasta>`, com <pasta> sendo `Summa` e
- * `Mesa de Estudos`. É a lista que o validador de ambiente recusa e a
- * que o retrato fotografa por `lstat`.
+ * `<XDG_CONFIG_HOME|~/.config>/<pasta>`, com <pasta> sendo `Summa`,
+ * `Mesa de Estudos` (1.5.3) e `Summa Nativo` (porte). É a lista que o
+ * validador de ambiente recusa e a que o retrato fotografa por `lstat`.
  * @param {{casaReal?: string, plataforma?: string, appdata?: string,
  *          xdgConfig?: string, incluirRuntimeDoConfig?: boolean}} [opcoes]
  * @returns {string[]}
  */
 export function caminhosDeDadosReais(opcoes = {}) {
   const base = pastaBaseDeDados(opcoes);
-  const caminhos = ['Summa', 'Mesa de Estudos'].map((pasta) => path.join(base, pasta));
+  const caminhos = ['Summa', 'Mesa de Estudos', 'Summa Nativo'].map((pasta) => path.join(base, pasta));
   if (opcoes.incluirRuntimeDoConfig) {
     const runtime = pastaRuntimeDoConfigReal(opcoes);
     if (runtime !== null && !caminhos.includes(runtime)) caminhos.push(runtime);

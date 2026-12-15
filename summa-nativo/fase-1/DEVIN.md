@@ -465,23 +465,24 @@ que faltou.
      por folha dos dois lados e qual parágrafo mudou de folha;
      não tentar novo ajuste cego (volta como decisão).
 
-6. **Mesma pasta de dados da 1.5.3** (item A da migração) —
-   Windows e Linux da nuvem:
-   - O porte usa a mesma pasta da 1.5.3 por desenho
-     (`Mesa de Estudos` sob `%APPDATA%` no Windows e sob
-     `XDG_CONFIG_HOME`/`.config` no Linux; provado em teste
-     Rust dos 3 SOs). Confirmar em campo: instalar o porte,
-     abrir uma vez e conferir que `config.json` foi criado
-     em `%APPDATA%\Mesa de Estudos\config.json` (Windows) ou
-     `$XDG_CONFIG_HOME/Mesa de Estudos/config.json` (Linux);
-     semear uma matéria sintética, fechar, e reabrir
-     conferindo que ela continua lá (mesma pasta, sem
-     cópia). Nunca apontar para dados reais do Lucas nestas
-     máquinas.
-   - Aceite: os dois SOs criam/usam exatamente essas pastas
-     e a matéria persiste entre aberturas. Pasta diferente
-     → reportar o caminho observado dos dois lados (porte e
-     1.5.3) sem tentar corrigir por conta própria.
+6. **Pasta própria do porte com cópia da 1.5.3** (item A da
+   migração) — Windows e Linux da nuvem:
+   - O porte usa a pasta própria `Summa Nativo` ao lado da
+     `Mesa de Estudos` da 1.5.3 (Windows `%APPDATA%`, Linux
+     `XDG_CONFIG_HOME`/`.config`; provado em teste Rust dos
+     3 SOs). Na primeira abertura sem a pasta do porte, ele
+     copia a pasta efetiva da 1.5.3 (`config.json` + runtime,
+     via `runtimePath` ou `Mesa de Estudos/runtime`) para a
+     cópia, sem tocar na origem. Confirmar em campo: semear
+     a 1.5.3 sintética, abrir o porte uma vez e conferir
+     `Summa Nativo/config.json` criado e os dados legíveis;
+     a origem segue idêntica (MD5 antes/depois). Nunca
+     apontar para dados reais do Lucas nestas máquinas.
+   - Aceite: os dois SOs criam/usam exatamente essas pastas,
+     a matéria persiste entre aberturas e a 1.5.3 fica
+     intacta. Pasta diferente → reportar o caminho observado
+     dos dois lados (porte e 1.5.3) sem tentar corrigir por
+     conta própria.
 
 SÓ O LUCAS (não transferir; preparar o terreno e parar):
 
@@ -536,6 +537,18 @@ anote qualquer desvio com foto curta.
     janela.
 13. VoiceOver rápido (`⌘F5`): navegar título → abas → campo de
     busca ouvindo rótulos coerentes, sem zona muda.
+14. Primeira abertura com a 1.5.3 já usada: o porte cria a pasta
+    própria `Summa Nativo` ao lado de `Mesa de Estudos` (mesma
+    plataforma-base), copia tudo para lá e abre já com matérias,
+    livros, revisões e sessões livres da 1.5.3. Confira a pasta
+    nova no Finder/Explorer (config, estado, estudo/, livros/,
+    free/) e que `Mesa de Estudos` continua intacta: abra a
+    1.5.3 em seguida e veja os mesmos dados lá. Salve algo no
+    porte, feche e reabra a 1.5.3: a mudança fica só no porte.
+15. Falha de cópia (disco cheio/permissão ao abrir a primeira
+    vez): o porte encerra com erro claro e **não** cria a pasta
+    `Summa Nativo` — livre espaço ou permissão e abra de novo;
+    a cópia recomeça do zero.
 
 ## 9. Restrições (valem para qualquer agente/máquina)
 

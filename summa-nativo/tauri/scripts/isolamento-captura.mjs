@@ -225,7 +225,7 @@ export function argumentosElectronIsolados(iso) {
  * base. Função pura: não cria diretórios (criarBaseIsolada já criou).
  * @param {BaseIsolada} iso
  * @param {Record<string, string|undefined>} [extra]
- * @param {{plataforma?: string,
+ * @param {{plataforma?: string, semCascaDir?: boolean,
  *          ambienteBase?: Record<string, string|undefined>}} [opcoes]
  * @returns {Record<string, string>}
  */
@@ -255,6 +255,9 @@ export function ambienteIsolado(iso, extra = {}, opcoes = {}) {
      global do opencode que o porte lê): isolado como o HOME. */
   ambiente.XDG_CONFIG_HOME = path.join(iso.base, 'xdg-config');
   if (!ambiente.SUMMA_NATIVO_CASCA_DIR) ambiente.SUMMA_NATIVO_CASCA_DIR = iso.runtimeDir;
+  /* Sem casca de propósito (ex.: provar a migração da primeira
+     abertura, que só roda sem SUMMA_NATIVO_CASCA_DIR). */
+  if (opcoes.semCascaDir === true) delete ambiente.SUMMA_NATIVO_CASCA_DIR;
   /* Pacote GeoGebra compartilhado (só-leitura) no cache real: sem
      isto o HOME isolado esconde o pack que o porte descobre por
      `~/Library/Caches/.../ggb-pack-b4`. Quem já passa
