@@ -1597,8 +1597,8 @@ function aplicarEstiloProximosLineHeight() {
  *  15×14) e rótulo do arXiv (12px: 16×15) — 4px de altura e dy de
  *  2–3 no cartão (15 CAIXA por tema). Fixados os valores medidos
  *  na fiel (18,5px vem do total de 37px em 2 linhas), só nas
- *  classes do cartão; as cores do campo arXiv têm outra causa e
- *  ficam fora. */
+ *  classes do cartão; as cores do campo arXiv são do UA de cada
+ *  motor e ficam no override irmão abaixo. */
 function aplicarEstiloLeitorLineHeight() {
   if (typeof document === 'undefined' || !document.head) return;
   if (document.getElementById('shim-leitor-line-height')) return;
@@ -1607,6 +1607,25 @@ function aplicarEstiloLeitorLineHeight() {
   estilo.textContent = '.livros-card h2{line-height:18.5px}.livros-meta{line-height:16px}.livros-achados{line-height:14.6px}.livros-card-rodape{line-height:16px}.livros-arxiv label{line-height:16px}';
   document.head.appendChild(estilo);
   registrarReal('leitorLineHeight', 'override de line-height do Leitor aplicado (18.5px/16px/14.6px)');
+}
+
+/** Cores do campo arXiv (varredura G2, recaptura aba-livros): a fiel não
+ *  tem regra de autor para borda/fundo do campo (`livros-estante.css`
+ *  só fixa `flex`/`min-width`), então valem os UA de cada motor —
+ *  Chromium: borda rgb(118) claro / rgb(133) escuro com fundo
+ *  rgb(255)/rgb(59); WebKit: borda rgb(128) nos dois temas e fundo
+ *  rgb(32) no escuro (medido nos despejos travados dos dois temas).
+ *  Fixados os valores computados da fiel, por tema, só no campo. */
+function aplicarEstiloArxivCores() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-arxiv-cores')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-arxiv-cores';
+  estilo.textContent = '.livros-arxiv input{border-color:rgb(118,118,118);background-color:rgb(255,255,255)}'
+    + ':root[data-theme="dark"] .livros-arxiv input{border-color:rgb(133,133,133);background-color:rgb(59,59,59)}'
+    + '@media (prefers-color-scheme:dark){:root:not([data-theme]) .livros-arxiv input{border-color:rgb(133,133,133);background-color:rgb(59,59,59)}}';
+  document.head.appendChild(estilo);
+  registrarReal('arxivCores', 'override de cores do campo arXiv aplicado (valores da fiel por tema)');
 }
 
 /** Diálogo de Estatísticas (varredura G1, 14/12): sem
@@ -3921,6 +3940,7 @@ const deskReal = {
       aplicarEstiloMateriasLineHeight();
       aplicarEstiloProximosLineHeight();
       aplicarEstiloLeitorLineHeight();
+      aplicarEstiloArxivCores();
       aplicarEstiloEstatisticasLineHeight();
       aplicarEstiloPaletaLineHeight();
       aplicarAjusteLarguraPaleta();
