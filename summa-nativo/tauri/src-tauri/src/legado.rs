@@ -50,11 +50,11 @@ fn caminho_legado_em(raiz: &Path, relativo: &str) -> Result<Option<PathBuf>, Str
     for parte in &partes {
         alvo.push(parte);
     }
-    let raiz_real = match std::fs::canonicalize(raiz) {
+    let raiz_real = match crate::caminho::canonico(raiz) {
         Ok(c) => c,
         Err(_) => return Ok(None),
     };
-    let alvo_real = match std::fs::canonicalize(&alvo) {
+    let alvo_real = match crate::caminho::canonico(&alvo) {
         Ok(c) => c,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(e) => {

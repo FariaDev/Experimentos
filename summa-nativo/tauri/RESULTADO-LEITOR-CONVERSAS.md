@@ -46,3 +46,12 @@ Novos: `casca-real/leitor-mensagens.mjs` (normalização `history.cjs`, 286 l.),
 
 - Commit local na branch `t3/leitor-conversas`, sem push, sem trailer: (hash no relatório final da sessão — o arquivo não contém o próprio hash).
 - Disco no fim: `df -k /` = 47.508.972 KiB livres.
+
+## Revisão da orquestradora (15/12/2026)
+
+- `legado.rs`: trocado `std::fs::canonicalize` por `crate::caminho::canonico`
+  (guarda `guardas-ci` "caminho canônico só por caminho.rs" reprovava os 3
+  SOs no CI `49478529139`, único teste vermelho da suíte npm); resto dos
+  13 testes da fatia, 43 adjacentes, `check` (324) e `verify:fidelidade`
+  (673) verdes localmente. Correção aplicada pela orquestradora neste
+  mesmo commit (que também corrige o RESULTADO-PDF-ESCALA.md).
