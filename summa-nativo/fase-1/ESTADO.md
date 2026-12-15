@@ -5085,3 +5085,33 @@ Os itens `[~]` da PARIDADE e as decisões de produto, como o que fazer com as co
 - **`livros-corrigir-blocos`** — worktree `/Volumes/Hd 1tb/summa-slices/livros-corrigir-blocos`, branch `t3/livros-corrigir-blocos` base `e64ae05`; pedido `orq3/pedido-livros-corrigir-blocos.md`; child thread `thread:delegated-task:command%3Amcp%3A6fbdb690-08df-4fe2-929b-fb468813c3a6%3Adelegate-task%3Aee21f3a1-47cc-40c0-94f5-266765a7f976`. Investiga/corrige o contrato de `livrosCorrigirBlocos` contra a fiel (`leitura-host.cjs:147`), item 7 `[~]` (parte do código; layout da estante fica fora).
 - Observação: os `components` do Sobre já têm produtor portado em `atualizador-componentes-shim.mjs`/`sobre.rs` (nota 12/12); o texto do item 14 está defasado — item segue `[~]` pelo par visual/endpoint do atualizador (ver nota do ESTADO de 12/12).
 - 14 `[~]` da PARIDADE inalterados em número (**45 `[x]` / 14 `[~]` / 0 `[ ]`**); lista com dono/status na passagem 14:30 acima; fatias atacando agora: item 7 (`livros-corrigir-blocos`, parcial) e item 11 (recaptura final pronta, aguardando revisão do Duet).
+
+## PASSAGEM — 15/12/2026 15:15 BRT (fila nova do Duet + decisões Lucas 15:07)
+
+### Fila nova (Duet 14:58 + 15:07; ordem obrigatória, máximo 3 Ember, ≥27GB, limite 7)
+1. **components do Sobre (#14)** — `sobre-componentes` **rodando agora** (Ember; worktree `/Volumes/Hd 1tb/summa-slices/sobre-componentes`, branch `t3/sobre-componentes` base `227def5`; pedido `orq3/pedido-sobre-componentes.md`; verificar implementação real de 12/12 `atualizador-componentes-shim`/`sobre.rs`, ausência de stub, paridade/prova; item 14 pode estar defasado na PARIDADE).
+2. **A) `notificacoes-instalador-win`** — **rodando agora** (Ember; worktree `/Volumes/Hd 1tb/summa-slices/notificacoes-instalador-win`, branch `t3/notificacoes-instalador-win` base `227def5`; pedido `orq3/pedido-notificacoes-instalador-win.md`; pode empurrar só a própria branch para CI Windows; provar AUMID do atalho NSIS/MSI igual à 1.5.3 e notificação aceita no runner; fecha item 10 com log do CI).
+3. **B) `retomada-legado-restante`** — fila (próximo slot livre): se a fiel retoma pi/Claude/OpenCode não estabelecido, portar 1:1 com testes em cópias (nunca userData real); se NÃO retoma algum, fica somente leitura e vira `[x]` por paridade com linha da fiel citada.
+4. **C) `config-scroll-dx`** — fila: achar causa do dx 1–2 px em seções com scroll e zerar; se for barra nativa (overlay×fixa) sem igualar, trazer prova + DECISÃO PARA O DUET, não marcar `[x]`.
+5. **D) `janela-multimonitor-virtual`** — fila: teste automatizado da lógica de restaurar posição/tela (tela removida, coordenadas fora da área, escala diferente) com Xvfb multi-screen e/ou testes unitários de clamp; item 1 segue `[~]` até teste do Lucas com monitor real, lógica provada.
+6. **Aba Livros (#7)** — fila: contrato `livrosCorrigirBlocos` + par travado da estante (obs.: `livros-corrigir-blocos` já entregou a parte de contrato — abaixo — falta o par travado/layout da estante).
+7. **Tutor real tela inteira (#3)** — fila: par travado da tela.
+8. **Plano de estudo inteiro (#8)** — fila: par travado do Plano.
+9. **Caderno/anotações (#9)** — fila: par visual do gesto no composer.
+10. **Host do telefone phone* (#5)** — fila: D23 decidida pelo Lucas, portar HTTP/QR no Rust.
+11. **Xournal++ ponta a ponta (#6) e Acessibilidade no bundle de CI (#12)** — por último.
+- **Ficam com o Lucas (não lançar):** #1 Geometria de janela (prova física), #2 retomada legado (decisão), #4 OpenCode real/login (não lançar sem o Duet falar), #10 notify? (agora fatia A ataca prova CI; restante Lucas), #13 atualizador em produção (endpoint/chave/release), e o **dx 1–2px** (tratado por C; se não igualar, decisão).
+- **Não mexer:** atualizador em produção (endpoint/chave/release) e OpenCode real com login; pode preparar só documentação do passo do atualizador no `DEVIN.md §8`, sem chave/endpoint reais.
+- Regras: uma fatia por merge, nenhum merge sem OK do Duet, `[x]` só com par/captura nos dois temas e revisão do Duet.
+
+### Entregas/CI nesta janela
+- **`paleta-caixa`** — `7001b2e`; CI branch `49600312564` verde 3 SOs; Mac verde `0dc10a6c...`; recaptura 0 CAIXA nos 2 temas. **MARCO enviado; aguardando OK** (re-sync no tipo).
+- **`comparador-caixa`** — `c367bd5`; CI branch **`49605002529` verde 3 SOs**; Mac verde `5a52146b...`, 10/10 46,8 s, atualizador 3/3, reais iguais; Backup 0 falhas no recorte dos 2 temas (antes 21 CAIXA/tema) e alça 12–14/19–21 dev px (fiel 13–15/20–22 claro; escuro análogo). **MARCO pronto; aguardando OK do Duet.**
+- **`recaptura-config-final`** — `4c6f831`; CI branch **`49606090241` verde 3 SOs**; 10 pares (5 seções × 2 temas) **0 falhas / 0 CAIXA >1 px**, 4 avisos METRICA (2/tema Leitores); densidade Padrão sem seed; viewports casados; bundle `c26c95f4...`; **MARCO pronto; aguardando revisão do Duet** (itens de Configurações só viram `[x]` com essa revisão; aprovado o texto, atualizar PARIDADE).
+- **`livros-corrigir-blocos`** — branch `ff2f3a2` (commits `79b5d4a` + `23512b4` + sync docs `ff2f3a2`); divergência confirmada só no erro de livro não aberto (`livros: livro não aberto`, como `leitura-host.cjs:147`); formato/validação/persistência já batiam; teste novo vermelho→verde; 80/80 (estudo+livros+guardas), check 334, fidelidade 673. CI branch `49608429286` em andamento; falta Mac suite + MARCO (sem OK).
+- **Fase-1:** `227def5` (docs; código `a598bad` com CI `49600408336` verde 3 SOs). PARIDADE **45 `[x]` / 14 `[~]` / 0 `[ ]`**; itens 11 e 7 em revisão/parcial, 14 e 10 em fatias rodando agora, demais na fila/Lucas conforme acima.
+
+### Subagentes rodando agora (3 Ember 1.1 max via Muse; disco ~53,6 GB)
+1. **`webkit-controls-css`** — child thread `thread:delegated-task:command%3Amcp%3A16de13dc-e2fa-42fd-a80c-6c6b8a6bb970%3Adelegate-task%3A8e4ac91b-326a-4479-b718-41fba5040ff0`; branch `t3/webkit-controls-css` base `ceb6e1e`.
+2. **`sobre-componentes`** — child thread `thread:delegated-task:command%3Amcp%3A6fbdb690-08df-4fe2-929b-fb468813c3a6%3Adelegate-task%3A391d7b35-4583-4bf8-89ac-2b7555a136ee`; branch `t3/sobre-componentes` base `227def5`.
+3. **`notificacoes-instalador-win`** — child thread `thread:delegated-task:command%3Amcp%3A6fbdb690-08df-4fe2-929b-fb468813c3a6%3Adelegate-task%3A1bb20e58-8677-477e-a386-6d757c1e55a3`; branch `t3/notificacoes-instalador-win` base `227def5`.
