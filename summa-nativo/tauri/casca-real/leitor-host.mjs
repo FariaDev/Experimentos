@@ -15,7 +15,7 @@ import {
 
 /**
  * @typedef {{session: string, rel: string, courseId: string, engine: string, preview: string,
- *   started: number, at: number, model: string, invalid: boolean}} LinhaLegada
+ *   started: number, at: number, model: string, invalid: boolean, nativeSessionId: string}} LinhaLegada
  */
 
 /**
@@ -26,7 +26,7 @@ import {
  * @param {{invoke: (comando: string, args?: Record<string, unknown>) => Promise<any>,
  *   registrar?: (nome: string, detalhe: unknown) => void}} deps
  * @returns {{listarConversas: () => Promise<LinhaLegada[]>,
- *   abrirConversa: (token: string) => Promise<{engine: string, courseId: string, messages: Record<string, any>[], invalid: boolean, uncertain: boolean}>,
+ *   abrirConversa: (token: string) => Promise<{engine: string, courseId: string, messages: Record<string, any>[], invalid: boolean, uncertain: boolean, nativeSessionId: string, nativeEstablished: boolean, model: string, started: number, preview: string, mensagensBase: Record<string, any>[]}>,
  *   listarLateral: () => Promise<{mapping: Record<string, string>, descriptors: Record<string, Record<string, any>>}>,
  *   listarAtividades: () => Promise<{items: Record<string, any>[], states: Record<string, any>}>}}
  */
@@ -103,6 +103,7 @@ function criarLeitorLegado(deps) {
             engine: nativo[1], preview: textoLegado(registroNativo.preview),
             started: Number(registroNativo.started) || 0, at: Number(registroNativo.started) || 0,
             model: textoLegado(registroNativo.model), invalid: false,
+            nativeSessionId: typeof registroNativo.nativeSessionId === 'string' ? registroNativo.nativeSessionId : '',
           });
         } else {
           const conhecido = registro.get(base);
@@ -111,6 +112,7 @@ function criarLeitorLegado(deps) {
               session: tokenDeRelativo(rel), rel, courseId: conhecido.courseId,
               engine: nativo[1], preview: PREVISAO_INDISPONIVEL,
               started: conhecido.started, at: conhecido.started, model: '', invalid: true,
+              nativeSessionId: '',
             });
           } else {
             deps.registrar?.('leitorLegadoConv', `${rel} corrompido sem registro: pulado`);
@@ -129,6 +131,7 @@ function criarLeitorLegado(deps) {
         linhas.push({
           session: tokenDeRelativo(rel), rel, courseId: conhecido.courseId, engine: 'pi',
           preview: pi.preview, started, at: started, model: '', invalid: false,
+          nativeSessionId: '',
         });
       }
     }
@@ -196,7 +199,12 @@ function criarLeitorLegado(deps) {
         const rows = await listarConversas();
         const linha = rows.find((r) => r.rel === rel);
         const pi = analisarConversaPi(await lerTexto(rel));
-        return {engine: 'pi', courseId: linha?.courseId || '', messages: pi.messages, invalid: false, uncertain: false};
+        return {
+          engine: 'pi', courseId: linha?.courseId || '', messages: pi.messages,
+          invalid: false, uncertain: false, nativeSessionId: '', nativeEstablished: false,
+          model: '', started: linha?.started || pi.started || 0,
+          preview: linha?.preview || pi.preview || '', mensagensBase: pi.messages,
+        };
       }
       const registro = analisarDescritorNativo(await lerTexto(rel), rel);
       if (!registro) {
@@ -204,13 +212,22 @@ function criarLeitorLegado(deps) {
         const linha = rows.find((r) => r.rel === rel);
         return {
           engine: nativo[1], courseId: linha?.courseId || '', messages: [],
-          invalid: true, uncertain: false,
+          invalid: true, uncertain: false, nativeSessionId: '', nativeEstablished: false,
+          model: '', started: linha?.started || 0, preview: linha?.preview || '', mensagensBase: [],
         };
       }
-      const mensagens = await resolverAnexos(normalizarMensagensLegadas(registro.messages || []), rel);
+      /* `mensagensBase` é o retrato normalizado SEM resolver anexos (referência
+         `{attachment}` preservada): é ele que a retomada guarda na loja
+         própria como histórico inicial — compacto e sem duplicar bytes. */
+      const mensagensBase = normalizarMensagensLegadas(registro.messages || []);
+      const mensagens = await resolverAnexos(mensagensBase, rel);
       return {
         engine: nativo[1], courseId: textoLegado(registro.courseId), messages: mensagens,
         invalid: false, uncertain: ehObjetoLegado(registro.delivery) && registro.delivery.status === 'uncertain',
+        nativeSessionId: typeof registro.nativeSessionId === 'string' ? registro.nativeSessionId : '',
+        nativeEstablished: registro.nativeEstablished === true,
+        model: textoLegado(registro.model), started: Number(registro.started) || 0,
+        preview: textoLegado(registro.preview), mensagensBase,
       };
     },
     listarLateral: () => {

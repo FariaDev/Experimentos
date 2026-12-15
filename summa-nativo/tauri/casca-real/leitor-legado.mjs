@@ -354,6 +354,75 @@ function tokenDeRelativo(rel) {
   return `${PREFIXO_LEGADO}${rel}`;
 }
 
+/* ---------- retomada opencode (espelho de `admitSession`/`get_messages` fiéis) ---------- */
+
+/**
+ * A conversa legada pode continuar de verdade? Na fiel só o OpenCode com
+ * `nativeEstablished` retoma o `ses_` no servidor (`resume` do adaptador);
+ * Pi e Claude antigos são somente leitura nas duas pontas, e opencode sem
+ * sessão estabelecida/`ses_` válido não tem o que retomar.
+ * @param {{engine?: unknown, nativeEstablished?: unknown, nativeSessionId?: unknown, invalid?: unknown} | null | undefined} dados
+ * @returns {boolean}
+ */
+function ehRetomavelLegada(dados) {
+  return !!dados && dados.invalid !== true && dados.engine === 'opencode'
+    && dados.nativeEstablished === true
+    && typeof dados.nativeSessionId === 'string' && RE_SESSAO_WIRE.test(dados.nativeSessionId);
+}
+
+/** @param {unknown} mensagem @returns {string} id do servidor da fala, ou '' */
+function idDeFalaRetomada(mensagem) {
+  if (!ehObjetoLegado(mensagem)) return '';
+  if (typeof mensagem.id === 'string' && mensagem.id) return mensagem.id;
+  return typeof mensagem.uuid === 'string' ? mensagem.uuid : '';
+}
+
+/** @param {unknown} mensagem @returns {string} texto das partes de texto */
+function textoDeFalaRetomada(mensagem) {
+  if (!ehObjetoLegado(mensagem) || !Array.isArray(mensagem.content)) return '';
+  return mensagem.content
+    .filter((parte) => ehObjetoLegado(parte) && parte.type === 'text')
+    .map((parte) => (typeof parte.text === 'string' ? parte.text : '')).join('\n');
+}
+
+/**
+ * Duas falas são a mesma? Com id dos dois lados manda o id (`service.cjs`
+ * compara por uuid/id); o retrato legado não tem id do servidor, então o
+ * prefixo se confere por papel+texto.
+ * @param {unknown} a @param {unknown} b @returns {boolean}
+ */
+function mesmaFalaRetomada(a, b) {
+  if (!ehObjetoLegado(a) || !ehObjetoLegado(b) || a.role !== b.role) return false;
+  const idA = idDeFalaRetomada(a);
+  const idB = idDeFalaRetomada(b);
+  if (idA && idB) return idA === idB;
+  return textoDeFalaRetomada(a) === textoDeFalaRetomada(b);
+}
+
+/**
+ * Histórico do retrato legado × histórico do servidor, pela regra fiel
+ * (`get_messages` do `service.cjs` + `history()` do adaptador): servidor
+ * completo (contém o retrato no prefixo) manda; servidor recriado vazio só
+ * tem os turnos novos e eles entram DEPOIS do retrato, sem apagar o antigo;
+ * turno já mesclado e persistido no retrato nunca duplica (filtro por id).
+ * @param {unknown} retrato falas do descritor (forma do renderer)
+ * @param {unknown} servidor falas convertidas de `GET /message`
+ * @returns {Array<Record<string, any>>}
+ */
+function mesclarHistoricoRetomada(retrato, servidor) {
+  const snap = Array.isArray(retrato) ? retrato : [];
+  const serve = Array.isArray(servidor) ? servidor : [];
+  if (!serve.length) return snap;
+  if (!snap.length) return serve;
+  if (serve.length >= snap.length && snap.every((m, i) => mesmaFalaRetomada(m, serve[i]))) return serve;
+  const idsSnap = new Set(snap.map(idDeFalaRetomada).filter(Boolean));
+  const novas = serve.filter((m) => {
+    const id = idDeFalaRetomada(m);
+    return !id || !idsSnap.has(id);
+  });
+  return novas.length ? [...snap, ...novas] : snap;
+}
+
 /** @param {string} token @returns {string} relativo, ou '' fora do prefixo */
 function relativoDeToken(token) {
   return typeof token === 'string' && token.startsWith(PREFIXO_LEGADO) ? token.slice(PREFIXO_LEGADO.length) : '';
@@ -361,4 +430,4 @@ function relativoDeToken(token) {
 
 /* ---------- fábrica sobre o transporte (comandos casca_legado_*) ---------- */
 
-export {PREFIXO_LEGADO, PREVISAO_INDISPONIVEL, RE_DESCRITOR_LEGADO, RE_ID_LATERAL_LEGADO, RE_PI_LEGADO, analisarConversaPi, analisarDescritorLateral, baseDeRelativo, ehObjetoLegado, analisarDescritorNativo, montarAtividadesLegadas, normalizarMensagensLegadas, relativoDeToken, rotuloDeSessaoLegada, textoLegado, tokenDeRelativo};
+export {PREFIXO_LEGADO, PREVISAO_INDISPONIVEL, RE_DESCRITOR_LEGADO, RE_ID_LATERAL_LEGADO, RE_PI_LEGADO, analisarConversaPi, analisarDescritorLateral, baseDeRelativo, ehObjetoLegado, ehRetomavelLegada, analisarDescritorNativo, mesclarHistoricoRetomada, montarAtividadesLegadas, normalizarMensagensLegadas, relativoDeToken, rotuloDeSessaoLegada, textoLegado, tokenDeRelativo};
