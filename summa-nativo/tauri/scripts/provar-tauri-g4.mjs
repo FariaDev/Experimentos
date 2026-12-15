@@ -134,7 +134,10 @@ async function subir(extras) {
   }
   const argv = ARGV_LANGUAGES ? ['-AppleLanguages', `(${ARGV_LANGUAGES})`] : [];
   const filho = lancarAppIsolado(iso, BINARIO, argv, {
-    env: ambienteIsolado(iso, {SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: DIR, ...envExtras}),
+    /* A fiel anuncia captura indisponível nesta semente (sem helper
+       visual-check na árvore dela; boot-host.mts:239); o porte semeia
+       o mesmo estado pela costura SUMMA_NATIVO_CAPTURA_FIXTURE. */
+    env: ambienteIsolado(iso, {SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: DIR, ...envExtras, SUMMA_NATIVO_CAPTURA_FIXTURE: '0'}),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   filho.stderr.on('data', (pedaco) => process.stderr.write(`[casca] ${pedaco}`));
