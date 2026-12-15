@@ -21,8 +21,8 @@ const porte = lerDespejo(caminhoPorte);
 const bases = [baseFiel, basePorte].filter(Boolean);
 const escopo = process.env.ESTRUTURA_ESCOPO || '';
 const resultado = compararEstruturas(
-  filtrarEscopo(normalizarColecao(fiel.linhas, bases), escopo),
-  filtrarEscopo(normalizarColecao(porte.linhas, bases), escopo),
+  filtrarEscopo(normalizarColecao(fiel, bases), escopo),
+  filtrarEscopo(normalizarColecao(porte, bases), escopo),
 );
 const texto = [
   `fiel: ${caminhoFiel} (locale ${fiel.locale}, ${fiel.linhas.length} linhas)`,
