@@ -247,48 +247,65 @@ fn garantir_atalho_iniciar_windows() {
 
 #[cfg(target_os = "windows")]
 fn texto_de_buffer(buffer: &[u16]) -> String {
-    windows::core::PWSTR(buffer.as_ptr()).to_string().unwrap_or_default()
+    windows::core::PWSTR(buffer.as_ptr() as *mut u16).to_string().unwrap_or_default()
+}
+
+#[cfg(target_os = "windows")]
+fn wide_de(texto: &str) -> Vec<u16> {
+    let mut wide: Vec<u16> = texto.chars().flat_map(|c| c.encode_utf16()).collect();
+    wide.push(0);
+    wide
+}
+
+/// `System.AppUserModel.ID` montada à mão (a constante pronta vive em
+/// `Win32::Storage::EnhancedStorage`, fora das features do porte).
+#[cfg(target_os = "windows")]
+fn chave_aumid() -> windows::Win32::Foundation::PROPERTYKEY {
+    windows::Win32::Foundation::PROPERTYKEY {
+        fmtid: windows::core::GUID::from_u128(0x9f4c2855_9f79_4b39_a8d0_e1d42de1d5f3),
+        pid: 5,
+    }
 }
 
 #[cfg(target_os = "windows")]
 fn ler_detalhes_atalho(caminho: &std::path::Path) -> Option<DetalhesAtalho> {
-    use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
-    use windows::Win32::System::Com::{IPersistFile, PropVariantClear, CLSCTX_INPROC_SERVER};
-    use windows::Win32::UI::Shell::{IShellLinkW, PKEY_AppUserModel_ID};
-    let texto = caminho.to_string_lossy();
-    let mut caminho_wide: Vec<u16> = texto.encode_wide().collect();
-    caminho_wide.push(0);
+    use windows::core::Interface;
+    use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, IPersistFile, STGM_READWRITE};
+    use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
+    let caminho_wide = wide_de(&caminho.to_string_lossy());
     let link: IShellLinkW = windows::Win32::System::Com::CoCreateInstance(
-        &windows::Win32::UI::Shell::CLSID_ShellLink,
+        &ShellLink,
         None,
         CLSCTX_INPROC_SERVER,
     )
     .ok()?;
     let arquivo: IPersistFile = link.cast().ok()?;
-    arquivo
-        .Load(windows::core::PCWSTR(caminho_wide.as_ptr()),
-            windows::Win32::System::Com::STGM_READWRITE)
-        .ok()?;
+    unsafe { arquivo.Load(windows::core::PCWSTR(caminho_wide.as_ptr()), STGM_READWRITE) }.ok()?;
     let mut buffer_alvo = vec![0u16; 1024];
-    link.GetPath(windows::core::PWSTR(buffer_alvo.as_mut_ptr()), 1024, None, 0).ok()?;
+    unsafe { link.GetPath(&mut buffer_alvo, std::ptr::null_mut(), 0) }.ok()?;
     let mut buffer_pasta = vec![0u16; 1024];
-    link.GetWorkingDirectory(windows::core::PWSTR(buffer_pasta.as_mut_ptr()), 1024).ok()?;
+    unsafe { link.GetWorkingDirectory(&mut buffer_pasta) }.ok()?;
     let mut buffer_icone = vec![0u16; 1024];
     let mut indice_icone: i32 = 0;
-    link.GetIconLocation(windows::core::PWSTR(buffer_icone.as_mut_ptr()), 1024, &mut indice_icone).ok()?;
+    unsafe { link.GetIconLocation(&mut buffer_icone, &mut indice_icone) }.ok()?;
     let mut buffer_descricao = vec![0u16; 512];
-    link.GetDescription(windows::core::PWSTR(buffer_descricao.as_mut_ptr()), 512).ok()?;
-    let loja: windows::Win32::System::Com::StructuredStorage::IPropertyStore = link.cast().ok()?;
-    let mut valor = PROPVARIANT::default();
-    loja.GetValue(&PKEY_AppUserModel_ID, &mut valor).ok()?;
-    let aumid = if valor.vt == windows::Win32::System::Com::VT_LPWSTR {
-        valor.Anonymous.pwszVal.to_string().unwrap_or_default()
-    } else if valor.vt == windows::Win32::System::Com::VT_BSTR {
-        valor.Anonymous.bstrVal.to_string()
-    } else {
-        String::new()
+    unsafe { link.GetDescription(&mut buffer_descricao) }.ok()?;
+    let loja: windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore = link.cast().ok()?;
+    let chave = chave_aumid();
+    let mut valor = unsafe { loja.GetValue(&chave) }.ok()?;
+    let interno = &valor.Anonymous.Anonymous;
+    let aumid = unsafe {
+        if interno.vt == windows::Win32::System::Variant::VT_LPWSTR {
+            interno.Anonymous.pwszVal.to_string().unwrap_or_default()
+        } else if interno.vt == windows::Win32::System::Variant::VT_BSTR {
+            interno.Anonymous.bstrVal.to_string()
+        } else {
+            String::new()
+        }
     };
-    unsafe { PropVariantClear(&mut valor) };
+    let _ = unsafe {
+        windows::Win32::System::Com::StructuredStorage::PropVariantClear(&mut valor)
+    };
     Some(DetalhesAtalho {
         alvo: std::path::PathBuf::from(texto_de_buffer(&buffer_alvo)),
         pasta_trabalho: std::path::PathBuf::from(texto_de_buffer(&buffer_pasta)),
@@ -301,17 +318,12 @@ fn ler_detalhes_atalho(caminho: &std::path::Path) -> Option<DetalhesAtalho> {
 
 #[cfg(target_os = "windows")]
 fn gravar_atalho(caminho: &std::path::Path, detalhes: &DetalhesAtalho) -> Result<(), String> {
-    use windows::core::PCWSTR;
+    use windows::core::{Interface, PCWSTR};
     use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
-    use windows::Win32::System::Com::{CoTaskMemAlloc, CoTaskMemFree, IPersistFile, CLSCTX_INPROC_SERVER};
-    use windows::Win32::UI::Shell::{IShellLinkW, PKEY_AppUserModel_ID};
-    fn wide_de(texto: &str) -> Vec<u16> {
-        let mut wide: Vec<u16> = texto.encode_wide().collect();
-        wide.push(0);
-        wide
-    }
+    use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoTaskMemAlloc, CoTaskMemFree, IPersistFile};
+    use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
     let link: IShellLinkW = windows::Win32::System::Com::CoCreateInstance(
-        &windows::Win32::UI::Shell::CLSID_ShellLink,
+        &ShellLink,
         None,
         CLSCTX_INPROC_SERVER,
     )
@@ -320,14 +332,14 @@ fn gravar_atalho(caminho: &std::path::Path, detalhes: &DetalhesAtalho) -> Result
     let pasta_wide = wide_de(&detalhes.pasta_trabalho.to_string_lossy());
     let icone_wide = wide_de(&detalhes.icone.to_string_lossy());
     let descricao_wide = wide_de(&detalhes.descricao);
-    link.SetPath(PCWSTR(alvo_wide.as_ptr())).map_err(|e| format!("SetPath: {e}"))?;
-    link.SetWorkingDirectory(PCWSTR(pasta_wide.as_ptr()))
+    unsafe { link.SetPath(PCWSTR(alvo_wide.as_ptr())) }.map_err(|e| format!("SetPath: {e}"))?;
+    unsafe { link.SetWorkingDirectory(PCWSTR(pasta_wide.as_ptr())) }
         .map_err(|e| format!("SetWorkingDirectory: {e}"))?;
-    link.SetIconLocation(PCWSTR(icone_wide.as_ptr()), detalhes.indice_icone)
+    unsafe { link.SetIconLocation(PCWSTR(icone_wide.as_ptr()), detalhes.indice_icone) }
         .map_err(|e| format!("SetIconLocation: {e}"))?;
-    link.SetDescription(PCWSTR(descricao_wide.as_ptr()))
+    unsafe { link.SetDescription(PCWSTR(descricao_wide.as_ptr())) }
         .map_err(|e| format!("SetDescription: {e}"))?;
-    let loja: windows::Win32::System::Com::StructuredStorage::IPropertyStore =
+    let loja: windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore =
         link.cast().map_err(|e| format!("IPropertyStore: {e}"))?;
     let aumid_wide = wide_de(&detalhes.aumid);
     let copia = unsafe { CoTaskMemAlloc(aumid_wide.len() * 2) };
@@ -336,15 +348,16 @@ fn gravar_atalho(caminho: &std::path::Path, detalhes: &DetalhesAtalho) -> Result
     }
     unsafe { std::ptr::copy_nonoverlapping(aumid_wide.as_ptr(), copia as *mut u16, aumid_wide.len()) };
     let mut valor = PROPVARIANT::default();
-    valor.vt = windows::Win32::System::Com::VT_LPWSTR;
-    valor.Anonymous.pwszVal = windows::core::PWSTR(copia as *mut u16);
-    let resultado = loja.SetValue(&PKEY_AppUserModel_ID, &valor).and_then(|_| loja.Commit());
+    valor.Anonymous.Anonymous.vt = windows::Win32::System::Variant::VT_LPWSTR;
+    valor.Anonymous.Anonymous.Anonymous.pwszVal = windows::core::PWSTR(copia as *mut u16);
+    let chave = chave_aumid();
+    let resultado = unsafe { loja.SetValue(&chave, &valor) }
+        .and_then(|_| unsafe { loja.Commit() });
     unsafe { CoTaskMemFree(Some(copia)) };
     resultado.map_err(|e| format!("IPropertyStore.SetValue/Commit: {e}"))?;
     let arquivo: IPersistFile = link.cast().map_err(|e| format!("IPersistFile: {e}"))?;
     let caminho_wide = wide_de(&caminho.to_string_lossy());
-    arquivo
-        .Save(PCWSTR(caminho_wide.as_ptr()), true)
+    unsafe { arquivo.Save(PCWSTR(caminho_wide.as_ptr()), true) }
         .map_err(|e| format!("IPersistFile.Save: {e}"))?;
     Ok(())
 }
