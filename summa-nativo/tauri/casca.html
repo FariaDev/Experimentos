@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-OMsboUiLN4evw1uUyL0yFr0wZcfBtcuoWF6IW/2BWKM=' 'wasm-unsafe-eval' 'sha256-OMsboUiLN4evw1uUyL0yFr0wZcfBtcuoWF6IW/2BWKM=' 'sha256-OMsboUiLN4evw1uUyL0yFr0wZcfBtcuoWF6IW/2BWKM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-6H8eC7swOq1Y22rRxmtci9RDUAIa18nwVR4l/jqbbbk=' 'wasm-unsafe-eval' 'sha256-6H8eC7swOq1Y22rRxmtci9RDUAIa18nwVR4l/jqbbbk=' 'sha256-6H8eC7swOq1Y22rRxmtci9RDUAIa18nwVR4l/jqbbbk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -15383,17 +15383,6 @@ function criarConcessoesLeitor() {
 const TEMAS_DE_LAYOUT = ['auto', 'light', 'dark'];
 const TETO_RASCUNHO_ESTADO = 100000;
 
-/**
- * A densidade canonizada do valor cru do `localStorage` (o `densityValue`
- * fiel): só "compacta" explícita aperta o espaçamento; qualquer outro
- * valor — inclusive ausência — é o default "padrao" da fiel.
- * @param {unknown} valor o cru lido da chave `mesa.density`
- * @returns {'padrao' | 'compacta'}
- */
-function normalizarDensidadeSalva(valor) {
-  return valor === 'compacta' ? 'compacta' : 'padrao';
-}
-
 /** @param {number} valor @param {number} minimo @param {number} maximo @returns {number} */
 function limitarFaixaLayout(valor, minimo, maximo) {
   return Math.max(minimo, Math.min(maximo, valor));
@@ -22041,25 +22030,6 @@ const localeSistema = langParametro === 'en' || langParametro === 'pt-BR'
 let idioma = idiomaDoLocaleSistema(localeSistema);
 const temaParam = parametros.get('tema');
 const temaEstado = temaParam === 'escuro' ? 'dark' : temaParam === 'claro' ? 'light' : 'auto';
-
-/* Densidade no boot (config-g4-layout): sem preferência válida salva, o
-   porte nasce em "Padrão" como a fiel — o `density.mjs` do renderer lê
-   este `localStorage` e canoniza "compacta" só quando ela está salva.
-   O store da WKWebView é persistente por bundle id e escapa do HOME
-   temporário da captura isolada, então o default precisa estar
-   explícito aqui, antes do módulo do renderer ler a chave. A escolha
-   salva válida ("padrao"/"compacta") manda e fica intacta; ausente ou
-   inválida, grava o default. Sem `localStorage` (harness Node), nada
-   muda: o renderer cai no mesmo default fiel. */
-const CHAVE_DENSIDADE_BOOT = 'mesa.density';
-if (typeof localStorage !== 'undefined') {
-  try {
-    const densidadeSalvaBoot = localStorage.getItem(CHAVE_DENSIDADE_BOOT);
-    if (densidadeSalvaBoot !== 'padrao' && densidadeSalvaBoot !== 'compacta') {
-      localStorage.setItem(CHAVE_DENSIDADE_BOOT, normalizarDensidadeSalva(densidadeSalvaBoot));
-    }
-  } catch { /* `localStorage` indisponível: o renderer usa o default fiel. */ }
-}
 
 /** @type {string[]} */
 const chamadas = [];

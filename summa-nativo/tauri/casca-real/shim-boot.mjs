@@ -19,7 +19,7 @@ import {criarPassividade} from './passividade-shim.mjs';
 import {ID_LIVRE} from './livre-shim.mjs';
 import {criarSessoesLivres} from './livre-metodos.mjs';
 import {criarMateriaisLivres} from './livre-materiais.mjs';
-import {normalizarDensidadeSalva, normalizarLayoutAoGravar, normalizarLayoutCarregado} from './estado-shim.mjs';
+import {normalizarLayoutAoGravar, normalizarLayoutCarregado} from './estado-shim.mjs';
 import {criarConjuntoXopp} from './xopp-shim.mjs';
 import {criarConcessoesLeitor} from './pdf-grants-shim.mjs';
 import {criarMetodosGgbQuadro} from './ggb-quadro.mjs';
@@ -96,25 +96,6 @@ const localeSistema = langParametro === 'en' || langParametro === 'pt-BR'
 let idioma = idiomaDoLocaleSistema(localeSistema);
 const temaParam = parametros.get('tema');
 const temaEstado = temaParam === 'escuro' ? 'dark' : temaParam === 'claro' ? 'light' : 'auto';
-
-/* Densidade no boot (config-g4-layout): sem preferência válida salva, o
-   porte nasce em "Padrão" como a fiel — o `density.mjs` do renderer lê
-   este `localStorage` e canoniza "compacta" só quando ela está salva.
-   O store da WKWebView é persistente por bundle id e escapa do HOME
-   temporário da captura isolada, então o default precisa estar
-   explícito aqui, antes do módulo do renderer ler a chave. A escolha
-   salva válida ("padrao"/"compacta") manda e fica intacta; ausente ou
-   inválida, grava o default. Sem `localStorage` (harness Node), nada
-   muda: o renderer cai no mesmo default fiel. */
-const CHAVE_DENSIDADE_BOOT = 'mesa.density';
-if (typeof localStorage !== 'undefined') {
-  try {
-    const densidadeSalvaBoot = localStorage.getItem(CHAVE_DENSIDADE_BOOT);
-    if (densidadeSalvaBoot !== 'padrao' && densidadeSalvaBoot !== 'compacta') {
-      localStorage.setItem(CHAVE_DENSIDADE_BOOT, normalizarDensidadeSalva(densidadeSalvaBoot));
-    }
-  } catch { /* `localStorage` indisponível: o renderer usa o default fiel. */ }
-}
 
 /** @type {string[]} */
 const chamadas = [];

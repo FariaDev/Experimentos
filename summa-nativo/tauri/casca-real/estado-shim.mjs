@@ -16,17 +16,6 @@
 const TEMAS_DE_LAYOUT = ['auto', 'light', 'dark'];
 const TETO_RASCUNHO_ESTADO = 100000;
 
-/**
- * A densidade canonizada do valor cru do `localStorage` (o `densityValue`
- * fiel): só "compacta" explícita aperta o espaçamento; qualquer outro
- * valor — inclusive ausência — é o default "padrao" da fiel.
- * @param {unknown} valor o cru lido da chave `mesa.density`
- * @returns {'padrao' | 'compacta'}
- */
-export function normalizarDensidadeSalva(valor) {
-  return valor === 'compacta' ? 'compacta' : 'padrao';
-}
-
 /** @param {number} valor @param {number} minimo @param {number} maximo @returns {number} */
 function limitarFaixaLayout(valor, minimo, maximo) {
   return Math.max(minimo, Math.min(maximo, valor));

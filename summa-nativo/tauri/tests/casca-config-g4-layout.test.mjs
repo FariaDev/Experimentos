@@ -7,16 +7,18 @@
    15×14 no conteúdo) — e o `legend` display:block do WebKit ocupa a
    largura toda do fieldset (720px) contra o rect ao texto da fiel.
    A deriva de ~8px/linha de Abas/Recursos/Aparência era outra causa:
-   o porte nascia denso (`mesa.density` herdada do store persistente
-   da WKWebView, que escapa do HOME isolado da captura) e a regra
-   `body.dense ... label{margin-bottom:8px}` espaçava cada linha.
+   a varredura G4 (14/12) foi capturada ANTES do fix-isolamento; o
+   store persistente da WKWebView tinha `compacta` de sessão anterior
+   e a regra `body.dense ... label{margin-bottom:8px}` espaçava cada
+   linha. O harness atual isola o perfil por base (SUMMA_NATIVO_CASCA_DIR
+   -> profile_identifier + limpeza no fim) e o porte nasce em Padrão
+   com a chave ausente, como a fiel (densityValue('') = 'padrao'); o
+   shim NÃO grava `mesa.density` no boot (produto fiel não grava).
    Os overrides fixam só os valores medidos na fiel, escopados às
-   seções do diálogo; o boot semeia o default Padrão explícito quando
-   não há preferência válida salva (escolha salva fica intacta). */
+   seções do diálogo. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {normalizarDensidadeSalva} from '../casca-real/estado-shim.mjs';
 
 const shim = readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
 const casca = readFileSync(new URL('../casca.html', import.meta.url), 'utf8');
@@ -39,19 +41,13 @@ const REGRA_CONFIG_G4 =
   '#cfg-layout .cfg-layout-preview-toggle{line-height:14.6px}' +
   '#settings-dialog .settings-hint{line-height:16px}';
 
-test('densidade salva: só compacta explícita aperta; ausência/inválido nasce Padrão', () => {
-  assert.equal(normalizarDensidadeSalva('compacta'), 'compacta');
-  assert.equal(normalizarDensidadeSalva('padrao'), 'padrao');
-  assert.equal(normalizarDensidadeSalva(null), 'padrao');
-  assert.equal(normalizarDensidadeSalva(undefined), 'padrao');
-  assert.equal(normalizarDensidadeSalva(''), 'padrao');
-  assert.equal(normalizarDensidadeSalva('dense'), 'padrao');
-});
-
-test('boot do shim semeia o default de densidade sem tocar preferência válida salva', () => {
-  assert.ok(shim.includes("const CHAVE_DENSIDADE_BOOT = 'mesa.density';"), 'chave da densidade declarada no boot');
-  assert.ok(shim.includes('normalizarDensidadeSalva'), 'normalização importada de estado-shim');
-  assert.ok(shim.includes("densidadeSalvaBoot !== 'padrao' && densidadeSalvaBoot !== 'compacta'"), 'só semeia quando não há preferência válida');
+test('shim não grava mesa.density no boot (produto igual à fiel: default Padrão vem do density.mjs)', () => {
+  assert.ok(!shim.includes('CHAVE_DENSIDADE_BOOT'), 'shim não semeia chave de densidade no boot');
+  assert.ok(!/localStorage\.setItem\([^\n]*mesa\.density/.test(shim), 'shim não grava mesa.density no localStorage');
+  const density = readFileSync(new URL('../casca-real/src/settings/density.mjs', import.meta.url), 'utf8');
+  assert.ok(density.includes("localStorage.getItem(KEY)||''"), 'density.mjs fiel lê a chave crua (ausente vira default do núcleo)');
+  const densityCore = readFileSync(new URL('../casca-real/src/generated/auxview.core.js', import.meta.url), 'utf8');
+  assert.ok(densityCore.includes('"densityValue.if"'), 'núcleo fiel canoniza densidade (compacta explícita; resto Padrão)');
 });
 
 test('override de layout das Configurações existe no shim com escopo exato e é chamado no boot', () => {
@@ -61,10 +57,10 @@ test('override de layout das Configurações existe no shim com escopo exato e �
   assert.ok(shim.includes('aplicarEstiloConfigLineHeight();'), 'override chamado no boot');
 });
 
-test('casca.html regenerado carrega o override e o seed de densidade', () => {
+test('casca.html regenerado carrega o override e não tem seed de densidade', () => {
   assert.ok(casca.includes('shim-config-line-height'), 'bloco embutido da casca.html tem o override');
   assert.ok(casca.includes(REGRA_CONFIG_G4), 'a regra do override está no bloco gerado');
-  assert.ok(casca.includes("CHAVE_DENSIDADE_BOOT"), 'o seed de densidade está no bloco gerado');
+  assert.ok(!casca.includes('CHAVE_DENSIDADE_BOOT'), 'sem seed de densidade no bloco gerado');
 });
 
 test('CSS vendorizado da fiel segue sem as declarações medidas', () => {
