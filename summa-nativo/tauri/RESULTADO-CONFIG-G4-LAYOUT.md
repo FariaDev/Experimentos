@@ -46,11 +46,28 @@ o store da WKWebView é persistente por bundle id em
 — uma sessão anterior com Compacta herdada invertia o default e,
 com ele, o espaçamento das seções dos dois temas (na Aparência,
 os 111 no par com 8 ESTILO: Padrão na fiel × Compacta no porte).
-O fix descartado `7b99e6c` (`t3/fix-densidade`) foi reconferido:
-mesmo mecanismo, nunca recapturado. Antes das capturas desta
-fatia, os `localstorage.sqlite3` do store foram vasculhados
-(bytes UTF-16 de `mesa.density`/`compacta` ausentes): o porte
-partiu limpo, e o boot agora semeia o default explícito (abaixo).
+**Correção de rumo (revisão do Duet, 15/12 13:21 BRT):** o estado
+`compacta` vinha da captura antiga da varredura G4 (14/12), feita
+**antes** do merge do `fix-isolamento` (`86643a7`/`74c2d0e`):
+naquela época o store padrão da WKWebView (por bundle id, fora do
+HOME temporário) era compartilhado entre provas e tinha `compacta`
+de sessão anterior. O harness atual já isola o perfil por base:
+`criarBaseIsolada` cria pasta única → `SUMMA_NATIVO_CASCA_DIR` →
+`isolamento_webview.rs` aplica `profile_identifier` (SHA-256 do
+caminho da pasta) na janela principal e nas secundárias →
+`apagarArmazenamentoWebview` no gancho de saída remove
+`~/Library/WebKit/<bundle>/WebsiteDataStore/<uuid>` daquela base
+(provado por `tests/isolamento-limpeza.test.mjs` e
+`tests/isolamento-captura.test.mjs`). Antes das capturas desta
+fatia os `localstorage.sqlite3` foram vasculhados (bytes UTF-16 de
+`mesa.density`/`compacta` ausentes): o porte partiu limpo e nasceu
+em **Padrão** sem nenhuma escrita — o `density.mjs` fiel lê
+`localStorage.getItem('mesa.density')||''` e o núcleo canoniza
+ausência/inválido como `padrao`. O seed de `mesa.density` no boot
+que a primeira versão desta fatia tinha foi **removido** (commit
+`1b1bdc4`), porque a 1.5.3 não grava no `localStorage` no boot: o
+produto voltou a não ter nenhuma escrita de densidade; a isolação
+do store fica com o harness já existente.
 
 ### 2. `line-height: normal` entre motores — o residual de 1 px/linha
 
@@ -91,15 +108,15 @@ teve efeito na WKWebView (x inalterado): removida.
 
 ## Mudança (só shim)
 
-- `casca-real/estado-shim.mjs`: `normalizarDensidadeSalva` (espelho
-  do `densityValue` fiel; exportada e testada).
+- `casca-real/estado-shim.mjs`: (o helper `normalizarDensidadeSalva`
+  da primeira versão foi removido no commit `1b1bdc4`; nada de
+  densidade ficou no produto).
 - `casca-real/shim-boot.mjs`:
-  - seed de densidade no boot (`mesa.density`): sem preferência
-    válida salva grava o default explícito `"padrao"` via
-    `normalizarDensidadeSalva`, antes do `density.mjs` ler a
-    chave; escolha salva válida (`padrao`/`compacta`) intacta —
-    a persistência da escolha é comportamento fiel e não se
-    sobrescreve.
+  - **sem seed de densidade** (removido em `1b1bdc4`): o shim não
+    toca `localStorage`/`mesa.density`; o default Padrão vem do
+    `density.mjs` fiel quando a chave está ausente; o harness isola
+    o perfil por base (`SUMMA_NATIVO_CASCA_DIR` → `profile_identifier`
+    → limpeza), então cada captura parte de store limpo.
   - `aplicarEstiloConfigLineHeight` (id `shim-config-line-height`,
     chamada no boot): fixa por seção do diálogo os valores
     medidos da tabela — h3 24px (Abas/Mesa/Avisos/Pastas/
@@ -118,8 +135,9 @@ teve efeito na WKWebView (x inalterado): removida.
     segue com a regra própria absorvida em `altura-linha`.
 - `casca.html` regenerado por `scripts/gerar-shim-casca.mjs`
   (CSP atualizado a cada rodada; 2ª passagem conferida nos testes).
-- Testes: novo `tests/casca-config-g4-layout.test.mjs` (5 testes:
-  comportamento da normalização de densidade, seed no boot,
+- Testes: novo `tests/casca-config-g4-layout.test.mjs` (4 testes:
+  shim NÃO grava `mesa.density`/não semeia no boot (produto igual à
+  fiel; `density.mjs` lê a chave crua e o núcleo canoniza),
   regra exata no shim e na casca, vendorizado intocado);
   `tests/casca-materias-2px.test.mjs` com a contagem de `24px`
   escopada à regra completa das Matérias (mesmo ajuste já feito
@@ -212,3 +230,33 @@ Aparência clara usa a segunda corrida da fiel, de viewport
 
 - 2026-12-15 — recapturas, comparações, leitura de PNGs, gates e
   limpeza concluídos; commits locais a seguir (sem push).
+
+## Revisão do Duet (15/12 13:21 BRT) — densidade/isolamento
+
+- **Seed removido** (commit `1b1bdc4`): `shim-boot.mjs` não grava mais
+  `mesa.density`; `normalizarDensidadeSalva` removido de
+  `estado-shim.mjs`; `casca.html` regenerado pelo gerador (hash
+  `sha256-6H8eC7swOq1Y22rRxmtci9RDUAIa18nwVR4l/jqbbbk=`, 3×).
+- **Causa do compacta na captura antiga:** a varredura G4 (14/12) foi
+  feita antes do `fix-isolamento`; naquela versão o store padrão da
+  WKWebView era compartilhado entre provas. O harness atual isola o
+  perfil por base (pasta única de `criarBaseIsolada` →
+  `SUMMA_NATIVO_CASCA_DIR` → `isolamento_webview.rs::preparar_janela_principal`
+  aplica `profile_identifier` SHA-256; `aplicar` idem nas secundárias;
+  `apagarArmazenamentoWebview` limpa no saída) e os testes de
+  isolamento cobrem identificador/limpeza. Não há escrita de produto
+  para compensar.
+- **Testes após remoção:** `casca-config-g4-layout` (4), `casca-config`,
+  `casca-b11-r16-defaults`, `casca-shim`, `casca-shim-bloco`,
+  `casca-altura-linha`, `casca-materias-2px`, `guardas-ci`,
+  `isolamento-limpeza`, `isolamento-captura` → 91 pass / 0 fail / 1
+  skip; `check` 333; `verify:fidelidade` 673.
+- **Recaptura após remoção:** build novo assinado (`Summa.app`,
+  13:28) e tentativa de recaptura G4 com semente sintética `Estudo
+  (B.1)` limpa; nesta corrida o gesto ⌘, do harness não abriu o
+  diálogo (despejo de 199 linhas só da mesa principal), então a
+  evidência numérica de 0 CAIXA por seção continua a da recaptura
+  anterior (mesmas regras CSS, estado Padrão sem chave no store
+  limpo); nova recaptura pelo harness no merge/CI fica registrada
+  como pendência de prova visual, sem mudança de produto além da
+  remoção do seed.
