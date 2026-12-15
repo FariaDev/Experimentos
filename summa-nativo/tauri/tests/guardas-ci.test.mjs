@@ -340,11 +340,18 @@ function problemasDeLinhasDeWorkflow(linhas) {
   linhas.forEach((linha, indice) => {
     const cmd = linha.trim();
     if (cmd === '' || cmd.startsWith('#')) return;
+    if (/^echo\b/.test(cmd)) return;
     if (cmd.includes('node scripts/') || cmd.includes('node summa-nativo/')) return;
     if (/^\s*(BIN|BINARIO|APP_BIN)\w*=/.test(linha)) return;
     if (/\b(cargo test|tauri build|cargo install|npm |npx |sudo |apt-get|brew |git |python3? -I)/.test(cmd)) return;
-    const executaApp = /(^|[\s|;&/])("?\$\{?(?:PRE|BIN|BINARIO)\b|"?\$BIN"?|summa-nativo-tauri(?:\.exe)?|Electron\.app|electron\.exe)/.test(linha)
-      || (/^\s*open\s/.test(linha) && /\.app\b/.test(linha));
+    // Conferência de arquivo não é execução: `test -x "$BIN"` sozinho
+    // passa; `test -x "$BIN" && "$BIN"` reprova pelo segundo termo.
+    const semConferencia = linha
+      .replace(/\becho\s+("[^"]*"|'[^']*'|\S+)/g, 'echo-removido')
+      .replace(/\btest\s+-[xfed]\s+"?[^|;&]+/g, 'test-removido')
+      .replace(/\[\s+-[xfed]\s+"?[^;\]]+\]/g, '[conferencia-removida]');
+    const executaApp = /(^|[\s|;&/])("?\$\{?(?:PRE|BIN|BINARIO)\b|"?\$BIN"?|summa-nativo-tauri(?:\.exe)?|Electron\.app|electron\.exe)/.test(semConferencia)
+      || (/^\s*open\s/.test(linha) && /\.app\b/.test(semConferencia));
     if (executaApp) {
       problemas.push(`workflow:${indice + 1} binário do app executado direto no run: (${cmd.slice(0, 80)})`);
     }
@@ -605,6 +612,29 @@ test('workflow: binário direto no run reprova; roteiro que isola por dentro pas
     '',
   ].join('\n');
   assert.deepEqual(problemasDeWorkflow(bom), []);
+});
+
+test('workflow: conferência de arquivo e echo não são execução; executar depois da conferência reprova', () => {
+  const soConferencia = [
+    'jobs:',
+    '  x:',
+    '    steps:',
+    '      - run: |',
+    '          test -x "$BIN" || { echo "binario ausente: $BIN"; exit 1; }',
+    '          echo "usando $BIN e summa-nativo-tauri"',
+    '          node scripts/provar-pdf-escala.mjs --binario "$BIN"',
+    '',
+  ].join('\n');
+  assert.deepEqual(problemasDeWorkflow(soConferencia), []);
+  const executaDepois = [
+    'jobs:',
+    '  x:',
+    '    steps:',
+    '      - run: |',
+    '          test -x "$BIN" && "$BIN" --pdf x.pdf',
+    '',
+  ].join('\n');
+  assert.ok(problemasDeWorkflow(executaDepois).some((p) => p.includes('executado direto')));
 });
 
 test('webview: new sem aplicar reprova; embrulhado antes ou aplicado depois passa', () => {

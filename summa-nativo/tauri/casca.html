@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YhN8fHaWpGf0F10oYUexazJ07GicPQXfTlNrqcj0SYg=' 'wasm-unsafe-eval' 'sha256-YhN8fHaWpGf0F10oYUexazJ07GicPQXfTlNrqcj0SYg=' 'sha256-YhN8fHaWpGf0F10oYUexazJ07GicPQXfTlNrqcj0SYg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-yEOvcDzCy9YKhAqBu1Xf59UmUmiyhWojkEYgvNcbB1c=' 'wasm-unsafe-eval' 'sha256-yEOvcDzCy9YKhAqBu1Xf59UmUmiyhWojkEYgvNcbB1c=' 'sha256-yEOvcDzCy9YKhAqBu1Xf59UmUmiyhWojkEYgvNcbB1c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -26502,6 +26502,43 @@ async function sondarProvaD2D3() {
   registrarReal('sondaD2D3', 'fim');
 }
 
+/* Fatia pdf-escala: a MESMA matéria dos 60 parágrafos da sonda d2d3
+   (intacta, mesmas quebras em jogo) seguida de calibração de linhas:
+   3 parágrafos por classe alvo (1, 2, 3 e 10 linhas), numerados de
+   101 em diante. O medidor scripts/medir-pdf-material.mjs classifica
+   cada parágrafo pelo número de linhas REAL no PDF. Sem
+   SUMMA_NATIVO_LADO_PROVA=pdfescala nada disto roda. */
+async function sondarProvaPdfEscala() {
+  registrarReal('sondaPdfEscala', 'início');
+  const pronto = await esperarSonda(() => livreSessoes.ativo() !== null, 45000);
+  registrarReal('sondaPdfEscala', `sessão livre ativa: ${pronto ? 'sim' : 'NÃO'}`);
+  if (!pronto) return;
+  const desk = /** @type {any} */ (window).desk;
+  const paragrafo = 'Óptica geométrica estuda a propagação retilínea da luz, a reflexão em espelhos planos e esféricos e a refração em lentes, com diagramas de raios que mostram a formação de imagens reais e virtuais.';
+  /** @type {string[]} */
+  const partes = ['# Aula de prova: óptica geométrica', ''];
+  for (let i = 1; i <= 60; i++) {
+    if (i % 15 === 1) partes.push(`## Parte ${Math.ceil(i / 15)}`, '');
+    partes.push(`${paragrafo} (${i})`, '');
+  }
+  partes.push('## Calibração de linhas', '');
+  const alvos = [[1, 6], [2, 20], [3, 32], [10, 148]];
+  let numero = 100;
+  for (const [, palavras] of alvos) {
+    for (let repeticao = 0; repeticao < 3; repeticao++) {
+      numero++;
+      partes.push(`${Array(palavras).fill('óptica').join(' ')} (${numero})`, '');
+    }
+  }
+  try {
+    const salvo = await desk.freeSaveMaterial({markdown: partes.join('\n'), title: 'Aula de óptica'});
+    registrarReal('sondaPdfEscala', `ok material=${salvo.material?.name} bytes=${salvo.material?.bytes}`);
+  } catch (erro) {
+    registrarReal('sondaPdfEscala', `ERRO ${erro instanceof Error ? erro.message : String(erro)}`);
+  }
+  registrarReal('sondaPdfEscala', 'fim');
+}
+
 /* B.11 export-where: sonda do diálogo de exportar (par fiel×porte da
    DECISÃO nº 1 das capturas-porte). Clica o item real Exportar do menu
    ⋯; com o diálogo nativo de salvar aberto o toast só vem depois do
@@ -26930,6 +26967,7 @@ void (async () => {
     else if (modo === 'attachpar' || modo === 'attachparimg') await sondarProvaAttachPar(modo);
     else if (modo === 'backuppar') await sondarProvaBackupPar();
     else if (modo === 'd2d3') await sondarProvaD2D3();
+    else if (modo === 'pdfescala') await sondarProvaPdfEscala();
     else if (modo === 'estrutura') await sondarProvaEstrutura();
     else if (modo) await sondarProvaLateral(modo);
   } catch { /* sem a costura: nada */ }

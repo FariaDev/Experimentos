@@ -16,7 +16,7 @@ const ler = (/** @type {string} */ relativo) => readFileSync(path.join(RAIZ, rel
 
 test('sonda de prova leitor: o Rust aceita o modo e o shim despacha a sondaLeitor15', () => {
   const janelaRs = ler('src-tauri/src/janela.rs');
-  assert.match(janelaRs, /\| "leitor"( \| "leitor-sel")?( \| "acess16")?( \| "d2d3")?( \| "exportpend")?( \| "fimpar" \| "histpar" \| "notaguard" \| "notapar")?( \| "openimagepar")?( \| "attachpar")?( \| "attachparimg")?( \| "backuppar")?( \| "minipend")?( \| "quadropend")?( \| "phonepop")?( \| "estrutura")?\)/, 'lado_prova_de aceita o modo leitor');
+  assert.match(janelaRs, /\| "leitor"( \| "leitor-sel")?( \| "acess16")?( \| "d2d3")?( \| "exportpend")?( \| "fimpar" \| "histpar" \| "notaguard" \| "notapar")?( \| "openimagepar")?( \| "attachpar")?( \| "attachparimg")?( \| "backuppar")?( \| "minipend")?( \| "quadropend")?( \| "phonepop")?( \| "estrutura")?( \| "pdfescala")?\)/, 'lado_prova_de aceita o modo leitor');
   const shim = ler('casca-real/shim-boot.mjs');
   assert.match(shim, /if \(modo === 'leitor'\)/, 'a sonda despacha o modo leitor');
   assert.ok(shim.includes('sondaLeitor15'), 'a sonda se registra como sondaLeitor15');

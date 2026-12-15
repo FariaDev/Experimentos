@@ -19,6 +19,19 @@
     break-inside: avoid;
   }
   [data-margens-no-fluxo] .pdf-doc .pdf-run-foot .pdf-run-r { display: none }
+  /* Fatia pdf-escala (causa medida, RESULTADO-PDF-ESCALA.md): o
+     layout de impressão do WebKitGTK arredonda a altura de linha
+     para cima em pixel inteiro (96 dpi) e os avanços de glifo para
+     inteiros — pitch 17,62 pt e "Óptica" 33,67 pt contra 17,05 pt
+     e 30,79 pt da fiel, independente da família da fonte. O maior
+     tamanho cuja entrelinha (×1,55) não passa do degrau de 22 px é
+     22/1,55 px = 10,64 pt; nesse tamanho o pitch impresso (16,82 pt)
+     e os avanços (+0,9%) casam com a fiel dentro da tolerância.
+     O título vai junto do bloco seguinte (wrap em
+     material-print.mjs): o `break-after: avoid` do template não é
+     honrado pela fragmentação de impressão do WebKitGTK. */
+  [data-margens-no-fluxo] .pdf-doc { font-size: 10.64pt }
+  [data-margens-no-fluxo] .pdf-keep { break-inside: avoid; page-break-inside: avoid }
 }
 </style>
 </head>
