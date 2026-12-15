@@ -30,7 +30,7 @@ const arquivoClaude = `conversations/claude-${U_CLAUDE}.json`;
 
 const descritorRetomavel = {
   schemaVersion: 1, engine: 'opencode', id: U_OPENCODE, nativeSessionId: SES_LEGADO,
-  nativeEstablished: true, courseId: 'curso-b1', started: T(2), preview: 'Equações do 1º grau',
+  nativeEstablished: true, courseId: 'calculo-legado-real', started: T(2), preview: 'Equações do 1º grau',
   model: 'opencode/modelo-legado',
   messages: [
     {role: 'user', content: [{type: 'text', text: 'Monte a equação'}]},
@@ -164,6 +164,13 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_config') {
       return {dir: '/tmp/casca-teste-retomada', estadoJson: null, pdf: null, medir: false, tutorFake: true, tutorBinario: '/fake/opencode', capturarDisponivel: true};
     }
+    if (comando === 'casca_config_ler') {
+      return {existe: true, vault_existe: false, config: {
+        vaultPath: '', runtimePath: '', piPath: '', claudePath: '', xournalPath: '', opencodePath: '',
+        courses: [{id: 'calculo-legado-real', name: 'Calculo Legado', path: '/tmp/calculo-legado-real'}],
+        hiddenCourses: [], desk: {panels: {}},
+      }};
+    }
     if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
     if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
     if (comando === 'casca_tutor_http') return tutorHttpFake(String(args.metodo || ''), String(args.rota || ''), args.corpo ?? null);
@@ -253,6 +260,9 @@ test('persistência: adoção única na loja do porte, sessão própria intacta,
   const biblioteca = await desk.libraryChats();
   const bibLegado = biblioteca.filter((/** @type {any} */ l) => l.title === 'Equações do 1º grau' || String(l.session || '').includes(SES_LEGADO));
   assert.equal(bibLegado.length, 1, `biblioteca sem duplicar: ${JSON.stringify(biblioteca.map((l) => [l.title, l.session]))}`);
+  assert.equal(bibLegado[0].courseId, 'calculo-legado-real',
+    'a linha adotada na biblioteca usa o courseId do descritor legado, não o fixo curso-b1');
+  assert.equal(adotadas[0].courseId, 'calculo-legado-real', 'entrada adotada guarda o curso real do descritor');
 });
 
 test('opencode não estabelecida e claude legados seguem somente leitura', async () => {

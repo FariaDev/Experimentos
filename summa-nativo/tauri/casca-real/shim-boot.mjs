@@ -3401,10 +3401,25 @@ async function autorizadasBiblioteca() {
   const nomeCurso = cursoCorrente === 'curso-b1'
     ? (typeof estadoEmMemoria.courseName === 'string' && estadoEmMemoria.courseName ? estadoEmMemoria.courseName : 'Estudo (B.1)')
     : 'Estudo (B.1)';
+  const nomeAbaLivre = idioma === 'en' ? 'Free' : 'Livre';
+  const cfgBiblioteca = metodosConfig.configGuardadaAtual();
+  /** @type {Map<string, string>} */
+  const nomesCursos = new Map();
+  for (const curso of Array.isArray(cfgBiblioteca?.courses) ? cfgBiblioteca.courses : []) {
+    if (curso?.id) nomesCursos.set(String(curso.id), String(curso.name || curso.id));
+  }
   for (const descricao of Array.isArray(lojaTutor?.sessions) ? lojaTutor.sessions : []) {
+    /* Sessão adotada da retomada legada guarda o `courseId` do descritor
+       da 1.5.3 (curso real da conversa); sessões próprias seguem a matéria
+       sintética `curso-b1` da loja do tutor. */
+    const cursoId = typeof descricao?.courseId === 'string' && descricao.courseId
+      ? descricao.courseId : 'curso-b1';
+    const nomeMateria = cursoId === 'curso-b1' ? nomeCurso
+      : cursoId === ID_LIVRE ? nomeAbaLivre
+        : (nomesCursos.get(cursoId) || cursoId);
     adicionar({
       session: typeof descricao?.path === 'string' ? descricao.path : '',
-      courseId: 'curso-b1', courseName: nomeCurso,
+      courseId: cursoId, courseName: nomeMateria,
       engine: typeof descricao?.engine === 'string' && descricao.engine ? descricao.engine : 'opencode',
       preview: typeof descricao?.preview === 'string' ? descricao.preview : '',
       /* O host fiel monta a autorizada da matéria sem título
@@ -3413,10 +3428,9 @@ async function autorizadasBiblioteca() {
          rótulo da loja — o `Conversa N` fica no seletor de sessões. */
       title: '',
       at: Number(descricao?.started) || 0, started: Number(descricao?.started) || 0,
-      current: cursoCorrente === 'curso-b1' && descricao?.path === sessaoAtualVar.path,
+      current: cursoCorrente === cursoId && descricao?.path === sessaoAtualVar.path,
     });
   }
-  const nomeAbaLivre = idioma === 'en' ? 'Free' : 'Livre';
   const nativoAtivo = livreSessoes.ativo()?.nativePath || '';
   /* A prévia fiel da conversa livre nasce do arquivo da sessão
      (`previewFile`); aqui o equivalente é o descritor da loja do tutor,
@@ -3446,12 +3460,6 @@ async function autorizadasBiblioteca() {
      (`live.courses` manda); a sintética `curso-b1` do porte e a matéria
      corrente sempre entram. */
   if (leitorLegado) {
-    const cfgBiblioteca = metodosConfig.configGuardadaAtual();
-    /** @type {Map<string, string>} */
-    const nomesCursos = new Map();
-    for (const curso of Array.isArray(cfgBiblioteca?.courses) ? cfgBiblioteca.courses : []) {
-      if (curso?.id) nomesCursos.set(String(curso.id), String(curso.name || curso.id));
-    }
     for (const linha of await leitorLegado.listarConversas()) {
       /* Retomada: `ses_` já adotado vira linha da loja própria (acima) — a
          linha legada some para a conversa não duplicar na biblioteca. */
@@ -4393,12 +4401,14 @@ async function adotarConversaLegadaOpencode(token, dados) {
       label: String(dados.preview || 'Conversa legada'), preview: String(dados.preview || ''),
       started: Number(dados.started) || Date.now(),
       engine: 'opencode', origin: 'mesa', model: String(dados.model || ''),
+      courseId: String(dados.courseId || '') || 'curso-b1',
       instruida: false, legadoRaiz: token,
       mensagensLegadas: Array.isArray(dados.messages) ? dados.messages : [],
     };
     loja.sessions.push(entrada);
   } else {
     entrada.legadoRaiz = token;
+    if (typeof dados.courseId === 'string' && dados.courseId) entrada.courseId = dados.courseId;
     if (!Array.isArray(entrada.mensagensLegadas) || !entrada.mensagensLegadas.length) {
       entrada.mensagensLegadas = Array.isArray(dados.messages) ? dados.messages : [];
     }

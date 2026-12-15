@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ZVQkXctOl94zcy69WEhnsYY/FZRVIjCDwqXUzY2blCQ=' 'wasm-unsafe-eval' 'sha256-ZVQkXctOl94zcy69WEhnsYY/FZRVIjCDwqXUzY2blCQ=' 'sha256-ZVQkXctOl94zcy69WEhnsYY/FZRVIjCDwqXUzY2blCQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iptYkN3xeZR+uBZmLjgO8CQ2fDG8LFGkxac5vRBVjuI=' 'wasm-unsafe-eval' 'sha256-iptYkN3xeZR+uBZmLjgO8CQ2fDG8LFGkxac5vRBVjuI=' 'sha256-iptYkN3xeZR+uBZmLjgO8CQ2fDG8LFGkxac5vRBVjuI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -25198,10 +25198,25 @@ async function autorizadasBiblioteca() {
   const nomeCurso = cursoCorrente === 'curso-b1'
     ? (typeof estadoEmMemoria.courseName === 'string' && estadoEmMemoria.courseName ? estadoEmMemoria.courseName : 'Estudo (B.1)')
     : 'Estudo (B.1)';
+  const nomeAbaLivre = idioma === 'en' ? 'Free' : 'Livre';
+  const cfgBiblioteca = metodosConfig.configGuardadaAtual();
+  /** @type {Map<string, string>} */
+  const nomesCursos = new Map();
+  for (const curso of Array.isArray(cfgBiblioteca?.courses) ? cfgBiblioteca.courses : []) {
+    if (curso?.id) nomesCursos.set(String(curso.id), String(curso.name || curso.id));
+  }
   for (const descricao of Array.isArray(lojaTutor?.sessions) ? lojaTutor.sessions : []) {
+    /* Sessão adotada da retomada legada guarda o `courseId` do descritor
+       da 1.5.3 (curso real da conversa); sessões próprias seguem a matéria
+       sintética `curso-b1` da loja do tutor. */
+    const cursoId = typeof descricao?.courseId === 'string' && descricao.courseId
+      ? descricao.courseId : 'curso-b1';
+    const nomeMateria = cursoId === 'curso-b1' ? nomeCurso
+      : cursoId === ID_LIVRE ? nomeAbaLivre
+        : (nomesCursos.get(cursoId) || cursoId);
     adicionar({
       session: typeof descricao?.path === 'string' ? descricao.path : '',
-      courseId: 'curso-b1', courseName: nomeCurso,
+      courseId: cursoId, courseName: nomeMateria,
       engine: typeof descricao?.engine === 'string' && descricao.engine ? descricao.engine : 'opencode',
       preview: typeof descricao?.preview === 'string' ? descricao.preview : '',
       /* O host fiel monta a autorizada da matéria sem título
@@ -25210,10 +25225,9 @@ async function autorizadasBiblioteca() {
          rótulo da loja — o `Conversa N` fica no seletor de sessões. */
       title: '',
       at: Number(descricao?.started) || 0, started: Number(descricao?.started) || 0,
-      current: cursoCorrente === 'curso-b1' && descricao?.path === sessaoAtualVar.path,
+      current: cursoCorrente === cursoId && descricao?.path === sessaoAtualVar.path,
     });
   }
-  const nomeAbaLivre = idioma === 'en' ? 'Free' : 'Livre';
   const nativoAtivo = livreSessoes.ativo()?.nativePath || '';
   /* A prévia fiel da conversa livre nasce do arquivo da sessão
      (`previewFile`); aqui o equivalente é o descritor da loja do tutor,
@@ -25243,12 +25257,6 @@ async function autorizadasBiblioteca() {
      (`live.courses` manda); a sintética `curso-b1` do porte e a matéria
      corrente sempre entram. */
   if (leitorLegado) {
-    const cfgBiblioteca = metodosConfig.configGuardadaAtual();
-    /** @type {Map<string, string>} */
-    const nomesCursos = new Map();
-    for (const curso of Array.isArray(cfgBiblioteca?.courses) ? cfgBiblioteca.courses : []) {
-      if (curso?.id) nomesCursos.set(String(curso.id), String(curso.name || curso.id));
-    }
     for (const linha of await leitorLegado.listarConversas()) {
       /* Retomada: `ses_` já adotado vira linha da loja própria (acima) — a
          linha legada some para a conversa não duplicar na biblioteca. */
@@ -26190,12 +26198,14 @@ async function adotarConversaLegadaOpencode(token, dados) {
       label: String(dados.preview || 'Conversa legada'), preview: String(dados.preview || ''),
       started: Number(dados.started) || Date.now(),
       engine: 'opencode', origin: 'mesa', model: String(dados.model || ''),
+      courseId: String(dados.courseId || '') || 'curso-b1',
       instruida: false, legadoRaiz: token,
       mensagensLegadas: Array.isArray(dados.messages) ? dados.messages : [],
     };
     loja.sessions.push(entrada);
   } else {
     entrada.legadoRaiz = token;
+    if (typeof dados.courseId === 'string' && dados.courseId) entrada.courseId = dados.courseId;
     if (!Array.isArray(entrada.mensagensLegadas) || !entrada.mensagensLegadas.length) {
       entrada.mensagensLegadas = Array.isArray(dados.messages) ? dados.messages : [];
     }
