@@ -1,0 +1,4 @@
+fiel: /tmp/config-g4-layout-base/fiel2-config-aparencia-claro.json (locale pt-BR, 1590 linhas)
+porte: /tmp/config-g4-layout-base/porte-config-aparencia-claro.json (locale pt-BR, 1356 linhas)
+falhas: 0
+avisos de métrica: 0
