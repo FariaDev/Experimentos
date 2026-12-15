@@ -50,7 +50,8 @@ test('R16 boot virgem: sem config.json (com ou sem a env virgem), nasce em needs
     const fabrica = criarMetodosConfig(deps);
     const inicial = await fabrica.metodos.getConfig();
     assert.equal(inicial.needsSetup, true, `virgem=${virgem}: needsSetup`);
-    assert.deepEqual(inicial.courses, [], `virgem=${virgem}: nenhuma matéria na semente`);
+    assert.deepEqual(inicial.courses.map((curso) => curso.id), ['mesa-free'], `virgem=${virgem}: nenhuma matéria real na semente (allCourses fiel só tem a Livre)`);
+    assert.deepEqual(inicial.visibleCourses, [], `virgem=${virgem}: visibleCourses sem matéria real`);
   }
 });
 
@@ -66,7 +67,7 @@ test('R16 boot com config gravada: o salvo manda (virgem não apaga)', async () 
   const fabrica = criarMetodosConfig(deps);
   const inicial = await fabrica.metodos.getConfig();
   assert.equal(inicial.needsSetup, false);
-  assert.equal(inicial.courses[0].id, 'calculo');
+  assert.deepEqual(inicial.courses.map((curso) => curso.id), ['mesa-free', 'calculo']);
 });
 
 /** Lê um arquivo do porte como texto (falha nomeada se sumir). @param {string} relativo */

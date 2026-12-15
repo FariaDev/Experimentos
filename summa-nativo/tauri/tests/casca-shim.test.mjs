@@ -22,12 +22,31 @@ const desk = globalThis.window.desk;
 test('init devolve dados iniciais com curso sintético legível pelo renderer', async () => {
   const dados = await desk.init();
   assert.equal(dados.courseId, 'curso-b1');
-  assert.equal(dados.courses[0].kind, 'course');
+  assert.deepEqual(dados.courses.map((curso) => curso.id), ['mesa-free', 'curso-b1']);
+  assert.equal(dados.courses[0].kind, 'free');
+  assert.equal(dados.courses[1].kind, 'course');
+  /* A paleta (⌘K) monta a seção Matérias de `courses` pulando só a ativa:
+     com a matéria real ativa, sobra o item "Matéria: Livre" (allCourses). */
+  const foraDaAtiva = dados.courses.filter((curso) => curso.id !== dados.courseId);
+  assert.deepEqual(foraDaAtiva.map((curso) => curso.id), ['mesa-free']);
+  /* O nome segue o idioma de boot do ambiente (Livre em pt, Free em en —
+     a regra pelos dois idiomas é provada em casca-config). */
+  assert.match(foraDaAtiva[0].name, /^(Livre|Free)$/);
   assert.equal(dados.needsSetup, false);
   assert.equal(dados.state.theme, 'dark');
   assert.equal(dados.config.vaultPath, '/tmp/casca-teste');
   assert.equal(dados.engine, 'opencode');
   assert.equal(dados.detectedOpenCode, '');
+});
+
+test('getConfig legado: config.courses sem a Livre (só a matéria real)', async () => {
+  const cfg = await desk.getConfig();
+  assert.deepEqual(cfg.config.courses.map((curso) => curso.id), ['curso-b1']);
+  /* No legado o payload não traz `visibleCourses`; o renderer cai para
+     `config.courses` (openSettings/fillSettingsForm) — a linha de matéria
+     que ele pinta é só a real, nunca a Livre de `courses`. */
+  const linhasDasMaterias = Array.isArray(cfg.visibleCourses) ? cfg.visibleCourses : cfg.config.courses;
+  assert.deepEqual(linhasDasMaterias.map((curso) => curso.id), ['curso-b1']);
 });
 
 test('chamada não implementada vira stub nomeado logado, nunca silêncio', async () => {

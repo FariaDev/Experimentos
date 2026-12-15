@@ -220,7 +220,7 @@ test('fabrica virgem: needsSetup ate salvar cofre, e o save persiste no disco fa
   const fabrica = criarMetodosConfig(deps);
   const inicial = await fabrica.metodos.getConfig();
   assert.equal(inicial.needsSetup, true);
-  assert.deepEqual(inicial.courses, []);
+  assert.deepEqual(inicial.courses.map((curso) => curso.id), ['mesa-free']);
   assert.deepEqual(inicial.visibleCourses, []);
   const salvado = await fabrica.metodos.saveConfig({
     ...inicial.config,
@@ -245,6 +245,51 @@ test('B9#3: antes de criar a primeira matéria, o título vem da Livre no idioma
     assert.deepEqual(dados.workspace, {kind: 'free', id: 'mesa-free'});
     assert.equal(dados.session, '');
   }
+});
+
+test('paleta: materia ativa real mantem a Livre em courses (allCourses fiel)', async () => {
+  for (const [uiLanguage, nomeLivre] of [['pt-BR', 'Livre'], ['en', 'Free']]) {
+    const {deps} = depsFalsosMetodos({lerEstado: () => ({uiLanguage})});
+    const fabrica = criarMetodosConfig(deps);
+    await fabrica.metodos.saveConfig({
+      vaultPath: '/tmp/cofre',
+      courses: [{id: 'calculo', name: 'Cálculo I', path: '/tmp/mat/calc'}],
+    });
+    const dados = await fabrica.construirDadosIniciais();
+    assert.equal(dados.courseId, 'calculo', `ui=${uiLanguage}: matéria real ativa`);
+    assert.deepEqual(dados.courses.map((curso) => curso.id), ['mesa-free', 'calculo'], `ui=${uiLanguage}: Livre à frente de courses`);
+    assert.equal(dados.courses[0].kind, 'free', `ui=${uiLanguage}: kind da Livre`);
+    assert.equal(dados.courses[0].name, nomeLivre, `ui=${uiLanguage}: nome da Livre no idioma da UI`);
+    assert.equal(dados.courses[0].path, '', `ui=${uiLanguage}: path vazio da Livre`);
+    /* A paleta monta a seção Matérias de `courses` pulando só a ativa:
+       sem a Livre no payload ela some com matéria real ativa. */
+    assert.deepEqual(
+      dados.courses.filter((curso) => curso.id !== dados.courseId).map((curso) => curso.id),
+      ['mesa-free'],
+      `ui=${uiLanguage}: item da paleta para a matéria não ativa`,
+    );
+    assert.deepEqual(dados.visibleCourses.map((curso) => curso.id), ['calculo'], `ui=${uiLanguage}: visibleCourses só com reais`);
+    assert.deepEqual(dados.config.courses.map((curso) => curso.id), ['calculo'], `ui=${uiLanguage}: config.courses só com reais`);
+  }
+});
+
+test('paleta: Livre ativa nao duplica a entrada livre em courses', async () => {
+  const {deps} = depsFalsosMetodos({
+    lerEstado: () => ({activeCourseId: 'mesa-free'}),
+    livrePayload: () => ({
+      workspace: {kind: 'free', id: 'mesa-free'},
+      courses: (/** @type {any[]} */ base) => [{kind: 'free', id: 'mesa-free', name: 'Livre', path: ''}, ...base],
+      library: [], session: '', sessions: [], courseName: 'Livre',
+    }),
+  });
+  const fabrica = criarMetodosConfig(deps);
+  await fabrica.metodos.saveConfig({
+    vaultPath: '/tmp/cofre',
+    courses: [{id: 'calculo', name: 'Cálculo I', path: '/tmp/mat/calc'}],
+  });
+  const dados = await fabrica.construirDadosIniciais();
+  assert.equal(dados.courseId, 'mesa-free');
+  assert.deepEqual(dados.courses.map((curso) => curso.id), ['mesa-free', 'calculo']);
 });
 
 test('fabrica: executavel so muda pelo seletor (keepSaved fiel)', async () => {

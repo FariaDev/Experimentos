@@ -578,10 +578,12 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
     ];
   }
   const tutor = fatosTutor.ligado;
+  const nomeAbaLivre = idioma === 'en' ? 'Free' : 'Livre';
   const dadosIniciais19 = {
     library: pdfPartida ? [{name: nomeDoPdf(pdfPartida), path: pdfPartida, folder: ''}] : [],
     state: estado,
-    course: curso.name, courseId: curso.id, courses: [curso],
+    /* `allCourses` fiel: a Livre encabeça sempre (ver config-metodos). */
+    course: curso.name, courseId: curso.id, courses: [{kind: 'free', id: ID_LIVRE, name: nomeAbaLivre, path: ''}, curso],
     workspace: {kind: 'course', id: curso.id},
     pdfDraft: null, pdfModel: null,
     session: tutor ? DESCRITOR_TUTOR : '',
@@ -610,7 +612,6 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
      payload da sessão, a biblioteca é a dos materiais e as conversas são
      o índice livre. Preferido/resume/bookmarks/pfdDraft vazios, como lá. */
   if (emLivre19) {
-    const nomeAbaLivre = idioma === 'en' ? 'Free' : 'Livre';
     const payloadLivre = livreSessoes.payloadAtivo(quadroOpenDaSessaoAtiva());
     const registroLivre = livreSessoes.ativo();
     dadosIniciais19.courses = [{kind: 'free', id: ID_LIVRE, name: nomeAbaLivre, path: ''}, curso];
@@ -1566,7 +1567,8 @@ async function dadosLegadosB1(/** @type {Record<string, any>} */ estadoSalvo) {
   estadoSalvo.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoSalvo.study || {});
   const dados = dadosIniciais(estadoSalvo, typeof configCasca?.pdf === 'string' ? configCasca.pdf : null, fatosDoTutor());
   dados.config.vaultPath = configCasca?.dir || '';
-  if (dados.courses[0]) dados.courses[0].path = configCasca?.dir || '';
+  const cursoLegado = dados.courses.find((/** @type {any} */ curso) => curso?.id === 'curso-b1');
+  if (cursoLegado) cursoLegado.path = configCasca?.dir || '';
   return dados;
 }
 
@@ -3811,7 +3813,10 @@ const deskReal = {
   getConfig: async () => {
     const dados = await deskReal.init();
     const base = {
-      config: dados.config, visibleCourses: dados.courses,
+      /* `visibleCourses` fiel é só matéria real (boot-ipc-host.mts:107):
+         a Livre de `courses` (allCourses) não vira linha nas Matérias. */
+      config: dados.config,
+      visibleCourses: (Array.isArray(dados.courses) ? dados.courses : []).filter((/** @type {any} */ curso) => curso?.id !== ID_LIVRE),
       captureAvailable: configCasca?.capturarDisponivel === true || ponteAmbitus.linked(),
       windowCaptureAvailable: configCasca?.capturarDisponivel === true,
       ambitusLinked: ponteAmbitus.linked(), platform: plataformaAtual(),

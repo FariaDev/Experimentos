@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-8a8EaDdZpUVkck3deuE9/7T2AUBZ+q8+MrCYl4hR3/s=' 'wasm-unsafe-eval' 'sha256-8a8EaDdZpUVkck3deuE9/7T2AUBZ+q8+MrCYl4hR3/s=' 'sha256-8a8EaDdZpUVkck3deuE9/7T2AUBZ+q8+MrCYl4hR3/s='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-j50crAxE50Ly4/5Diuc8bx5aDnqjmzZAFkMByT3b4Sw=' 'wasm-unsafe-eval' 'sha256-j50crAxE50Ly4/5Diuc8bx5aDnqjmzZAFkMByT3b4Sw=' 'sha256-j50crAxE50Ly4/5Diuc8bx5aDnqjmzZAFkMByT3b4Sw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -5755,6 +5755,18 @@ function criarMetodosConfig(deps) {
         dados.sessions = livre.sessions;
         dados.course = livre.courseName;
       }
+    }
+    /* `allCourses` fiel (course-state-host.cjs:140): o payload encabeça
+       sempre com a Livre — é ela que a paleta (⌘K) lista quando a ativa é
+       uma matéria real (o catálogo pula só a ativa); sem isto, uma
+       matéria só esvaziava a seção Matérias nos dois temas. Com a Livre
+       ativa ela já entrou pelo `livrePayload` acima; aqui só repõe
+       quando faltou. `visibleCourses`/`config.courses` seguem só reais. */
+    if (!dados.courses.some((/** @type {any} */ curso) => curso?.id === ID_LIVRE_METODOS)) {
+      dados.courses = [
+        {kind: 'free', id: ID_LIVRE_METODOS, name: language.ui === 'en' ? 'Free' : 'Livre', path: ''},
+        ...dados.courses,
+      ];
     }
     return deps.comMetaTutor(await hidratarResume(dados));
   }
@@ -22375,10 +22387,12 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
     ];
   }
   const tutor = fatosTutor.ligado;
+  const nomeAbaLivre = idioma === 'en' ? 'Free' : 'Livre';
   const dadosIniciais19 = {
     library: pdfPartida ? [{name: nomeDoPdf(pdfPartida), path: pdfPartida, folder: ''}] : [],
     state: estado,
-    course: curso.name, courseId: curso.id, courses: [curso],
+    /* `allCourses` fiel: a Livre encabeça sempre (ver config-metodos). */
+    course: curso.name, courseId: curso.id, courses: [{kind: 'free', id: ID_LIVRE, name: nomeAbaLivre, path: ''}, curso],
     workspace: {kind: 'course', id: curso.id},
     pdfDraft: null, pdfModel: null,
     session: tutor ? DESCRITOR_TUTOR : '',
@@ -22407,7 +22421,6 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
      payload da sessão, a biblioteca é a dos materiais e as conversas são
      o índice livre. Preferido/resume/bookmarks/pfdDraft vazios, como lá. */
   if (emLivre19) {
-    const nomeAbaLivre = idioma === 'en' ? 'Free' : 'Livre';
     const payloadLivre = livreSessoes.payloadAtivo(quadroOpenDaSessaoAtiva());
     const registroLivre = livreSessoes.ativo();
     dadosIniciais19.courses = [{kind: 'free', id: ID_LIVRE, name: nomeAbaLivre, path: ''}, curso];
@@ -23363,7 +23376,8 @@ async function dadosLegadosB1(/** @type {Record<string, any>} */ estadoSalvo) {
   estadoSalvo.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoSalvo.study || {});
   const dados = dadosIniciais(estadoSalvo, typeof configCasca?.pdf === 'string' ? configCasca.pdf : null, fatosDoTutor());
   dados.config.vaultPath = configCasca?.dir || '';
-  if (dados.courses[0]) dados.courses[0].path = configCasca?.dir || '';
+  const cursoLegado = dados.courses.find((/** @type {any} */ curso) => curso?.id === 'curso-b1');
+  if (cursoLegado) cursoLegado.path = configCasca?.dir || '';
   return dados;
 }
 
@@ -25608,7 +25622,10 @@ const deskReal = {
   getConfig: async () => {
     const dados = await deskReal.init();
     const base = {
-      config: dados.config, visibleCourses: dados.courses,
+      /* `visibleCourses` fiel é só matéria real (boot-ipc-host.mts:107):
+         a Livre de `courses` (allCourses) não vira linha nas Matérias. */
+      config: dados.config,
+      visibleCourses: (Array.isArray(dados.courses) ? dados.courses : []).filter((/** @type {any} */ curso) => curso?.id !== ID_LIVRE),
       captureAvailable: configCasca?.capturarDisponivel === true || ponteAmbitus.linked(),
       windowCaptureAvailable: configCasca?.capturarDisponivel === true,
       ambitusLinked: ponteAmbitus.linked(), platform: plataformaAtual(),
