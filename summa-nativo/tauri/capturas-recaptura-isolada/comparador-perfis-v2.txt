@@ -1,0 +1,20 @@
+fiel-marcada-claro: nao achou
+porte-marcada-claro: caixa x=1062..1081 (larg=20) topo=186 alturaAte=15 recuoTopo=0 linhasAteCheio=2
+fiel-desmarcada-claro: caixa x=963..1002 (larg=40) topo=361 alturaAte=207 recuoTopo=0 linhasAteCheio=4
+porte-desmarcada-claro: caixa x=1042..1069 (larg=28) topo=401 alturaAte=171 recuoTopo=4 linhasAteCheio=1
+crop: crop-checkbox-fiel-marcada-claro.png
+crop: crop-checkbox-porte-marcada-claro.png
+crop: crop-checkbox-fiel-desmarcada-claro.png
+crop: crop-checkbox-porte-desmarcada-claro.png
+fiel-marcada-escuro: caixa x=997..1002 (larg=6) topo=184 alturaAte=11 recuoTopo=0 linhasAteCheio=0
+porte-marcada-escuro: caixa x=1055..1081 (larg=27) topo=186 alturaAte=15 recuoTopo=7 linhasAteCheio=-
+fiel-desmarcada-escuro: caixa x=963..1001 (larg=39) topo=360 alturaAte=151 recuoTopo=0 linhasAteCheio=-
+porte-desmarcada-escuro: caixa x=1042..1069 (larg=28) topo=401 alturaAte=171 recuoTopo=3 linhasAteCheio=1
+crop: crop-checkbox-fiel-marcada-escuro.png
+crop: crop-checkbox-porte-marcada-escuro.png
+crop: crop-checkbox-fiel-desmarcada-escuro.png
+crop: crop-checkbox-porte-desmarcada-escuro.png
+crop: crop-alca-porte-editorpar-claro.png
+crop: crop-alca-porte-editorpar-escuro.png
+crop: crop-alca-fiel-plano-claro.png
+crop: crop-alca-porte-plano-claro.png

@@ -1,0 +1,49 @@
+== fiel-plano-claro 2200x1400
+checkbox-marcada-claro banda1: topo=184 esq=963 linhas=45 recuoEsq(devpx) y+0:43 y+2:37 y+3:43 y+4:55 y+5:52
+checkbox-marcada-claro banda2: topo=410 esq=965 linhas=23 recuoEsq(devpx) y+0:106 y+4:106 y+5:65 y+6:46 y+7:3
+checkbox-marcada-claro banda3: topo=551 esq=965 linhas=17 recuoEsq(devpx) y+0:3 y+1:4 y+2:2 y+5:33 y+6:32
+checkbox-marcada-claro banda4: topo=654 esq=965 linhas=32 recuoEsq(devpx) y+0:4 y+4:30 y+5:24 y+6:0 y+7:0
+checkbox-marcada-claro banda5: topo=833 esq=1109 linhas=16 recuoEsq(devpx) y+0:13 y+1:13 y+2:7 y+4:13 y+5:13
+checkbox-borda-claro banda1: topo=181 esq=976 linhas=46 recuoEsq(devpx) y+0:114 y+1:203 y+2:68 y+3:31 y+4:68
+checkbox-borda-claro banda2: topo=361 esq=963 linhas=95 recuoEsq(devpx) y+0:0 y+1:0 y+2:1 y+3:1 y+4:1
+checkbox-borda-claro banda3: topo=657 esq=965 linhas=26 recuoEsq(devpx) y+0:1 y+2:11 y+3:40 y+4:40 y+7:11
+checkbox-borda-claro banda4: topo=772 esq=1089 linhas=30 recuoEsq(devpx) y+0:9 y+2:3 y+4:19 y+5:10 y+6:10
+== porte-plano-claro 2200x1400
+checkbox-marcada-claro banda1: topo=181 esq=996 linhas=48 recuoEsq(devpx) y+0:66 y+1:66 y+2:66 y+3:0 y+4:0
+checkbox-marcada-claro banda2: topo=406 esq=1026 linhas=16 recuoEsq(devpx) y+0:0 y+1:0 y+3:0 y+7:0 y+8:0
+checkbox-marcada-claro banda3: topo=550 esq=1096 linhas=15 recuoEsq(devpx) y+0:41 y+1:7 y+6:22 y+7:8 y+8:28
+checkbox-marcada-claro banda4: topo=683 esq=1044 linhas=18 recuoEsq(devpx) y+0:35 y+1:35 y+2:35 y+3:6 y+4:6
+checkbox-marcada-claro banda5: topo=831 esq=1064 linhas=17 recuoEsq(devpx) y+0:109 y+1:7 y+2:8 y+3:7 y+4:118
+checkbox-borda-claro banda1: topo=181 esq=999 linhas=37 recuoEsq(devpx) y+0:46 y+5:87 y+6:0 y+7:0 y+8:0
+checkbox-borda-claro banda2: topo=401 esq=1042 linhas=28 recuoEsq(devpx) y+0:4 y+1:1 y+2:1 y+3:0 y+4:0
+checkbox-borda-claro banda3: topo=544 esq=1042 linhas=28 recuoEsq(devpx) y+0:4 y+1:1 y+2:1 y+3:0 y+4:0
+checkbox-borda-claro banda4: topo=687 esq=1081 linhas=14 recuoEsq(devpx) y+0:0 y+1:40 y+2:1 y+3:29 y+4:5
+checkbox-borda-claro banda5: topo=769 esq=901 linhas=33 recuoEsq(devpx) y+0:158 y+1:158 y+2:144 y+4:152 y+5:158
+== fiel-plano-escuro 2200x1400
+checkbox-marcada-escuro banda1: topo=183 esq=963 linhas=47 recuoEsq(devpx) y+0:79 y+1:34 y+2:34 y+3:34 y+4:34
+checkbox-marcada-escuro banda2: topo=409 esq=964 linhas=30 recuoEsq(devpx) y+0:107 y+1:107 y+2:107 y+3:107 y+4:107
+checkbox-marcada-escuro banda3: topo=551 esq=964 linhas=19 recuoEsq(devpx) y+0:4 y+1:3 y+2:2 y+3:1 y+4:1
+checkbox-marcada-escuro banda4: topo=654 esq=964 linhas=35 recuoEsq(devpx) y+0:3 y+1:2 y+2:1 y+3:1 y+4:0
+checkbox-marcada-escuro banda5: topo=833 esq=1108 linhas=17 recuoEsq(devpx) y+0:14 y+1:0 y+2:0 y+3:0 y+4:0
+checkbox-borda-escuro banda1: topo=180 esq=996 linhas=22 recuoEsq(devpx) y+0:57 y+1:57 y+2:57 y+3:48 y+4:0
+checkbox-borda-escuro banda2: topo=264 esq=976 linhas=20 recuoEsq(devpx) y+0:77 y+1:77 y+2:77 y+3:4 y+4:10
+checkbox-borda-escuro banda3: topo=359 esq=963 linhas=97 recuoEsq(devpx) y+0:74 y+1:0 y+3:0 y+4:3 y+5:19
+checkbox-borda-escuro banda4: topo=653 esq=963 linhas=32 recuoEsq(devpx) y+0:4 y+1:8 y+4:3 y+5:15 y+6:15
+checkbox-borda-escuro banda5: topo=771 esq=1053 linhas=114 recuoEsq(devpx) y+0:0 y+1:0 y+2:0 y+4:0 y+5:0
+== porte-plano-escuro 2200x1400
+checkbox-marcada-escuro banda1: topo=181 esq=997 linhas=49 recuoEsq(devpx) y+0:65 y+1:58 y+2:65 y+3:0 y+4:0
+checkbox-marcada-escuro banda2: topo=406 esq=1026 linhas=20 recuoEsq(devpx) y+0:0 y+1:0 y+2:0 y+3:0 y+4:0
+checkbox-marcada-escuro banda3: topo=550 esq=1095 linhas=19 recuoEsq(devpx) y+0:42 y+1:0 y+2:0 y+3:0 y+4:0
+checkbox-marcada-escuro banda4: topo=683 esq=1044 linhas=18 recuoEsq(devpx) y+0:35 y+1:35 y+2:35 y+3:6 y+4:6
+checkbox-marcada-escuro banda5: topo=831 esq=1063 linhas=17 recuoEsq(devpx) y+0:14 y+1:0 y+2:0 y+3:0 y+4:0
+checkbox-borda-escuro banda1: topo=180 esq=999 linhas=48 recuoEsq(devpx) y+0:9 y+1:9 y+2:9 y+3:9 y+4:9
+checkbox-borda-escuro banda2: topo=391 esq=1008 linhas=29 recuoEsq(devpx) y+0:0 y+10:0 y+11:0 y+12:0 y+13:0
+checkbox-borda-escuro banda3: topo=544 esq=1008 linhas=28 recuoEsq(devpx) y+0:0 y+1:0 y+2:0 y+3:0 y+4:0
+checkbox-borda-escuro banda4: topo=683 esq=1008 linhas=18 recuoEsq(devpx) y+0:0 y+1:0 y+2:0 y+3:0 y+4:0
+checkbox-borda-escuro banda5: topo=769 esq=900 linhas=118 recuoEsq(devpx) y+0:108 y+1:108 y+2:108 y+3:108 y+4:108
+alca-fiel-plano-claro: cinza=17 min=9 max=16
+alca-porte-plano-claro: cinza=106 min=4 max=36
+alca-porte-editorpar-claro: cinza=110 min=5 max=38
+alca-fiel-plano-escuro: cinza=39 min=5 max=14
+alca-porte-plano-escuro: cinza=109 min=3 max=36
+alca-porte-editorpar-escuro: cinza=112 min=4 max=38

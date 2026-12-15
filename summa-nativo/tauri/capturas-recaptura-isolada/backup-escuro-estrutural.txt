@@ -1,0 +1,31 @@
+fiel: capturas-recaptura-isolada/fiel-backup-escuro-estrutura.json (locale pt-BR, 1264 linhas)
+porte: capturas-recaptura-isolada/porte-backup-escuro-estrutura.json (locale pt-BR, 1265 linhas)
+bases normalizadas: /Users/would/Library/Caches/summa-nativo/casca-recaptura-prova/runtime153-g4-escuro-backup | /Users/would/Library/Caches/summa-nativo/iso-provar-tauri-g4-ZQ5D75/runtime/virgem
+recorte: fiel=body>dialog:nth-of-type(16) porte=body>dialog:nth-of-type(16) (prefixo removido)
+CHEIO: falhas=3180 avisos=0 [CAIXA=1087 ESTILO=2090 ATTR=1 TEXTO=1 SOBRA-NO-PORTE=1]
+RECORTADO: falhas=21 avisos=0 [CAIXA=21]
+--- falhas do recorte ---
+CAIXA raiz: fiel=[235,91,720,550] porte=[235,92,720,548]
+CAIXA >form:nth-of-type(1): fiel=[236,92,718,548] porte=[236,93,718,546]
+CAIXA >form:nth-of-type(1)>div:nth-of-type(2): fiel=[236,145,718,443] porte=[236,146,718,441]
+CAIXA >form:nth-of-type(1)>div:nth-of-type(2)>nav:nth-of-type(1): fiel=[256,161,148,411] porte=[256,162,148,409]
+CAIXA >form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1): fiel=[420,161,303,411] porte=[420,162,315,409]
+CAIXA >form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(1): fiel=[420,161,303,411] porte=[420,162,315,409]
+CAIXA >form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(1)>h3:nth-of-type(1): fiel=[420,161,303,17] porte=[420,162,315,17]
+CAIXA >form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1): fiel=[420,190,303,52] porte=[420,191,315,51]
+CAIXA >form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>span:nth-of-type(1): fiel=[420,190,303,16] porte=[420,191,315,15]
+CAIXA >form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1): fiel=[420,212,303,30] porte=[420,212,315,30]
+CAIXA >form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>input:nth-of-type(1): fiel=[420,212,180,30] porte=[420,212,192,30]
+CAIXA >form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(1): fiel=[608,212,115,30] porte=[620,212,115,30]
+CAIXA >form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(1)>label:nth-of-type(1): fiel=[420,254,303,24] porte=[420,254,315,24]
+CAIXA >form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2): fiel=[468,290,255,150] porte=[468,290,267,150]
+CAIXA >form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>label:nth-of-type(1): fiel=[468,290,255,30] porte=[468,290,267,30]
+CAIXA >form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>label:nth-of-type(2): fiel=[468,342,255,30] porte=[468,342,267,30]
+CAIXA >form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>label:nth-of-type(3): fiel=[468,394,255,30] porte=[468,394,267,30]
+CAIXA >form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(1)>label:nth-of-type(2): fiel=[420,452,303,24] porte=[420,452,315,24]
+CAIXA >form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(4): fiel=[420,488,303,30] porte=[420,488,315,30]
+CAIXA >form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(5): fiel=[420,530,303,42] porte=[420,530,315,41]
+CAIXA >form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(5)>strong:nth-of-type(1): fiel=[433,543,277,16] porte=[433,543,289,15]
+avisos de métrica do recorte: 0
+--- falhas do cheio (resumo por classe; lista completa via estrutural-comparar.mjs) ---
+classes do cheio: CAIXA=1087 ESTILO=2090 ATTR=1 TEXTO=1 SOBRA-NO-PORTE=1
