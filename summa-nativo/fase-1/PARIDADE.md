@@ -904,6 +904,21 @@ resto 58).
   Desligado (followup R12, DECISÃO D21): `settings` recusa com o texto
   fiel "O OpenCode não está instalado." (antes: `{}` silencioso); os
   chamadores existentes tratam o erro (toast na troca, silêncio no refresh).
+  **Correção de perda de dados — leitura no Windows (estado-windows-leitura,
+  mesclada em `0f1f762`, OK Duet 19:10):** divergência deliberada do porte
+  registrada como correção de perda de dados: no Windows, a leitura de
+  arquivos gravados por `gravar_atomico` repete até 8× com espera
+  50 ms × tentativa só em `PermissionDenied`/`ERROR_ACCESS_DENIED` (5),
+  sharing/lock violation (32/33) e devolve o erro real ao esgotar (nunca
+  vazio) — `ler_com_retry_costura` em `config.rs:138`; a fiel não tem retry
+  de leitura (`json-file.cjs:19-25` `readJson` colapsa ausente/corrompido/
+  EACCES/EBUSY em `null`) e só repete o rename (`renameWithWindowsRetry`,
+  `json-file.cjs:100-111`). O retry evita que um transitório do rename atômico
+  vire vazio/default e regrave por cima; dois pontos reais de perda foram
+  corrigidos (`janela.rs gravar_mini` e `lib.rs casca_gravar_estado`, que só
+  tratam `NotFound` como vazio legítimo e recusam o save em outro erro).
+  Evidência `RESULTADO-ESTADO-WINDOWS-LEITURA.md`, CI `49660400846` verde 3
+  SOs, Mac verde.
 - [~] `notify`: entrega real pelo UNUserNotificationCenter só fora
   de foco (B.9) e clique-para-focar compilado (B.10, DECISÃO D5);
   no macOS, prova de campo fechada no bundle instalado do CI
