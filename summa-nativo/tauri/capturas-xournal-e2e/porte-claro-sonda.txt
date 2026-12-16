@@ -1,0 +1,16 @@
+{"ts":1797416947046,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.sondaXournalE2e \"início\""}
+{"ts":1797416950652,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.sondaXournalE2e \"guarda sintetica visivel=sim\""}
+{"ts":1797416955866,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.sondaXournalE2e \"connect modelo=opencode/nemotron-3.5-super-vl-free gratis=true custoZero=true imagem=true modelos=92\""}
+{"ts":1797416955866,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.sondaXournalE2e \"antes do clique: titulo=\\\"Anexar a captura do Xournal++ à mensagem (⌘⇧C)\\\"\""}
+{"ts":1797416955869,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.captureReady \"real: listar e capturar a janela do Conferir\""}
+{"ts":1797416956269,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.sondaXournalE2e \"chip visivel=sim texto=\\\"×\\\"\""}
+{"ts":1797416956276,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.sondaXournalE2e \"envio clicado\""}
+{"ts":1797416968900,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.sondaXournalE2e \"resposta-com-token=sim ocupado=não trecho=\\\"captura, na ordem em que aparece: Barra de título caderno-sintetico.xopp - Xournal++ Miniatura da página (lateral) "}
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaXournalE2e "início"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaXournalE2e "guarda sintetica visivel=sim"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaXournalE2e "connect modelo=opencode/nemotron-3.5-super-vl-free gratis=true custoZero=true imagem=true modelos=92"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaXournalE2e "antes do clique: titulo=\"Anexar a captura do Xournal++ à mensagem (⌘⇧C)\""
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.captureReady "real: listar e capturar a janela do Conferir"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaXournalE2e "chip visivel=sim texto=\"×\""
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaXournalE2e "envio clicado"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaXournalE2e "resposta-com-token=sim ocupado=não trecho=\"captura, na ordem em que aparece: Barra de título caderno-sintetico.xopp - Xournal++ Miniatura da página (lateral)
