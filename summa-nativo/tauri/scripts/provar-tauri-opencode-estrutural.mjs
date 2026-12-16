@@ -23,11 +23,10 @@ import {
   encerrarOpencodeServeDaBaseSincrono, exigirSemServeSobrevivente, registrarRaizDaProva,
 } from './isolamento-captura.mjs';
 import {expandirDespejo} from './estrutural.mjs';
+import {modeloGratisDaCopia} from './modelo-gratis-ao-vivo.mjs';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 const CURSO = 'Curso sintético — opencode real';
-const MODELO_GRATIS = 'opencode/muse-ember-1.1-free';
-const NOME_GRATIS = 'Muse Ember 1.1 Free';
 const BOUNDS = {x: 40, y: 50, width: 1100, height: 700};
 /* Frações medidas na janela do par (1100x700, porte-claro-chip.png):
    engrenagem no topo direito; item Configurações logo abaixo dela no
@@ -61,6 +60,16 @@ registrarRaizDaProva(iso, xdgDataCopia);
 registrarRaizDaProva(iso, xdgConfigCopia);
 const BINARIO_OPENCODE_REAL = path.join(process.env.HOME || '', '.opencode/bin/opencode');
 if (!existsSync(BINARIO_OPENCODE_REAL)) throw new Error(`OpenCode real não achado em ${BINARIO_OPENCODE_REAL}`);
+/* Modelo grátis escolhido AO VIVO na cópia (regra do projeto de 16/12:
+   nada do mundo externo fixo no script; o antigo grátis fixo saiu do
+   plano gratuito e travou capturas por horas). Mesma escolha da fiel
+   (capturar-153-opencode-estrutural): custo zero no /api/model, ordem
+   determinística — a semente abaixo usa esses ids. */
+const {modelo: GRATIS_AO_VIVO, candidatos: GRATIS_CANDIDATOS} = await modeloGratisDaCopia(copia);
+const MODELO_GRATIS = GRATIS_AO_VIVO.idCompleto;
+const NOME_GRATIS = GRATIS_AO_VIVO.name;
+console.log(`modelo grátis ao vivo: ${MODELO_GRATIS} (${JSON.stringify(NOME_GRATIS)}); `
+  + `${GRATIS_CANDIDATOS.length} custo-zero na cópia`);
 
 function semear() {
   const pastaCurso = path.join(iso.runtimeDir, 'curso');
@@ -82,12 +91,13 @@ function semear() {
     setupCompleted: true, courseId: 'curso-opencode-real', uiLanguage: 'pt-BR',
     /* O snapshot do seletor que a fiel grava depois de picar o grátis no
        popover (`desk.json` da base fiel): recentes, favoritos, padrão e
-       último. O estado MODELOS nasce travado com esse mesmo retrato, sem
-       depender do pick por AX (que falhava entre boots sob contenção). */
-    modelRecents: {opencode: [['opencode', 'muse-ember-1.1-free']]},
+       último, com os ids do modelo escolhido ao vivo na cópia. O estado
+       MODELOS nasce travado com esse mesmo retrato, sem depender do
+       pick por AX (que falhava entre boots sob contenção). */
+    modelRecents: {[GRATIS_AO_VIVO.provider]: [[GRATIS_AO_VIVO.provider, GRATIS_AO_VIVO.id]]},
     modelFavorites: {},
     modelDefault: null,
-    modelLast: {provider: 'opencode', id: 'muse-ember-1.1-free', effort: 'default'},
+    modelLast: {provider: GRATIS_AO_VIVO.provider, id: GRATIS_AO_VIVO.id, effort: 'default'},
   }));
   writeFileSync(path.join(iso.runtimeDir, 'janela-limites.json'), `${JSON.stringify(BOUNDS)}\n`);
   mkdirSync(path.join(iso.runtimeDir, 'estudo'), {recursive: true});
