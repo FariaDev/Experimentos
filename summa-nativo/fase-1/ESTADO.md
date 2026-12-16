@@ -5457,3 +5457,11 @@ Sobre entregue (aguardando OK) / OpenCode real (rodando) → A notificacoes (rod
 ### Aceleração aprovada pelo Lucas (16/12 ~15:10 BRT)
 - (1) **Perfil de build `prova`** para captura (o crate leva 4 min 27 s no `release`; captura mede WebView): fatia `perfil-prova`, pedido `orq5/pedido-perfil-prova.md`, na fila depois da `pre-linha-derivada`. Release do CI e da suíte do Mac não mudam.
 - (2) **Merge pré-autorizado** quando a fatia não pede aceite de diferença e tem CI verde nos 3 SOs + suíte do Mac verde (Duet revisa depois; revert se preciso). Lucas topa; **aguarda o Duet**. Até lá, todo merge segue com OK do Duet.
+
+### Regra de merge pré-autorizado (Duet 16/12 15:03 BRT, proposta do Lucas)
+- Merge sem esperar o OK do Duet só quando a fatia (a) não pede aceite de diferença de paridade; (b) tem CI verde nos 3 SOs no sha exato e a suíte do Mac verde; (c) entra por `--ff-only`, uma fatia por merge, sem commit de docs com CI em voo.
+- **Continua exigindo OK do Duet antes do merge:** fatia que mexe no atualizador, na guarda de isolamento, nos dados reais do usuário, na CSP ou em segurança, no próprio harness de paridade, nos testes e critérios, ou nas regras comuns; e qualquer fatia com dúvida da orquestradora.
+- Merge não é `[x]`: item só vira `[x]` depois da revisão visual do lote pelo Duet.
+- Depois de cada merge pré-autorizado: MARCO com sha, CI e o que mudou. Se o Duet achar problema, a orquestradora reverte e avisa.
+- Perfil `prova` (item 1): adotar só se o `tauri build` empacotar com o perfil, com a suíte do Mac e o CI seguindo no release.
+- Lançada `pre-linha-derivada` (OpenCode DeepSeek max, worktree `/Volumes/Hd 1tb/summa-slices/pre-linha-derivada`, base `b110597`). Vivas 4/4: opencode-catalogo, opencode-popover-rolagem-r2, plano-lacunas, pre-linha-derivada. `phone-sonda-fonte` entregue (`18a0e06`). Disco 47 GB livres.
