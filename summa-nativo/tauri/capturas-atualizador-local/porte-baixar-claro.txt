@@ -1,0 +1,80 @@
+cenario=baixar tema=claro
+pedidos-servidor:
+  GET /summa-nativo-teste/latest.json
+  GET /summa-nativo-teste/latest.json
+  GET /summa-nativo-teste/latest.json
+  GET /summa-nativo-teste/summa-nativo-tauri_0.1.1_aarch64.app.tar.gz
+  GET /summa-nativo-teste/latest.json
+stderr-atualizador:
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.updateCheckBoot "status=update versao=0.1.1"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.updateCheck "status=update versao=0.1.1"
+[atualizador] baixando http://127.0.0.1:18766/summa-nativo-teste/summa-nativo-tauri_0.1.1_aarch64.app.tar.gz …
+[atualizador] chunk de 8023 bytes (total Some(12602538))
+[atualizador] chunk de 16384 bytes (total Some(12602538))
+[atualizador] chunk de 32768 bytes (total Some(12602538))
+[atualizador] chunk de 65536 bytes (total Some(12602538))
+[atualizador] chunk de 131072 bytes (total Some(12602538))
+[atualizador] chunk de 262144 bytes (total Some(12602538))
+[atualizador] chunk de 8361 bytes (total Some(12602538))
+[atualizador] chunk de 195984 bytes (total Some(12602538))
+[atualizador] chunk de 328304 bytes (total Some(12602538))
+[atualizador] chunk de 130656 bytes (total Some(12602538))
+[atualizador] chunk de 393632 bytes (total Some(12602538))
+[atualizador] chunk de 114324 bytes (total Some(12602538))
+[atualizador] chunk de 409964 bytes (total Some(12602538))
+[atualizador] chunk de 114324 bytes (total Some(12602538))
+[atualizador] chunk de 409964 bytes (total Some(12602538))
+[atualizador] chunk de 130656 bytes (total Some(12602538))
+[atualizador] chunk de 393632 bytes (total Some(12602538))
+[atualizador] chunk de 65328 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 41168 bytes (total Some(12602538))
+[atualizador] chunk de 146988 bytes (total Some(12602538))
+[atualizador] chunk de 377300 bytes (total Some(12602538))
+[atualizador] chunk de 130656 bytes (total Some(12602538))
+[atualizador] chunk de 393632 bytes (total Some(12602538))
+[atualizador] chunk de 65328 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 41168 bytes (total Some(12602538))
+[atualizador] chunk de 65328 bytes (total Some(12602538))
+[atualizador] chunk de 352464 bytes (total Some(12602538))
+[atualizador] chunk de 106496 bytes (total Some(12602538))
+[atualizador] chunk de 65328 bytes (total Some(12602538))
+[atualizador] chunk de 245968 bytes (total Some(12602538))
+[atualizador] chunk de 212992 bytes (total Some(12602538))
+[atualizador] chunk de 114324 bytes (total Some(12602538))
+[atualizador] chunk de 262144 bytes (total Some(12602538))
+[atualizador] chunk de 147820 bytes (total Some(12602538))
+[atualizador] chunk de 65328 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 41168 bytes (total Some(12602538))
+[atualizador] chunk de 114324 bytes (total Some(12602538))
+[atualizador] chunk de 303468 bytes (total Some(12602538))
+[atualizador] chunk de 106496 bytes (total Some(12602538))
+[atualizador] chunk de 65328 bytes (total Some(12602538))
+[atualizador] chunk de 245968 bytes (total Some(12602538))
+[atualizador] chunk de 212992 bytes (total Some(12602538))
+[atualizador] chunk de 130656 bytes (total Some(12602538))
+[atualizador] chunk de 262144 bytes (total Some(12602538))
+[atualizador] chunk de 131488 bytes (total Some(12602538))
+[atualizador] chunk de 114324 bytes (total Some(12602538))
+[atualizador] chunk de 409964 bytes (total Some(12602538))
+[atualizador] chunk de 114324 bytes (total Some(12602538))
+[atualizador] chunk de 409964 bytes (total Some(12602538))
+[atualizador] chunk de 114324 bytes (total Some(12602538))
+[atualizador] chunk de 409964 bytes (total Some(12602538))
+[atualizador] chunk de 130656 bytes (total Some(12602538))
+[atualizador] chunk de 393632 bytes (total Some(12602538))
+[atualizador] chunk de 114324 bytes (total Some(12602538))
+[atualizador] chunk de 409964 bytes (total Some(12602538))
+[atualizador] chunk de 114324 bytes (total Some(12602538))
+[atualizador] chunk de 409964 bytes (total Some(12602538))
+[atualizador] chunk de 114324 bytes (total Some(12602538))
+[atualizador] chunk de 409964 bytes (total Some(12602538))
+[atualizador] chunk de 19626 bytes (total Some(12602538))
+[atualizador] download concluído; verificando assinatura…
+[atualizador] instalado 0.1.1; aguardando reinício…
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.updateApply "ok (versão pronta aguardando reinício)"
+[atualizador] reiniciando na 0.1.1 instalada…
+ax-sobre:
+                AXButton titulo=Conferir Xournal++ desc=Conferir Xournal++ ajuda=Conferir Xournal++ indisponível neste computador

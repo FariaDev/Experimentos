@@ -649,11 +649,13 @@ function fatosDoTutor() {
 }
 
 /** A sessão corrente do tutor (B.8: a loja `tutor-sessoes.json` manda; o
- *  valor inicial é o descritor único da B.3 até a primeira leitura). */
+ *  valor inicial é o descritor único da B.3 até a primeira leitura). O
+ *  rótulo é o título fiel `opencode.session.title` ("Summa" nos dois
+ *  catálogos da 1.5.3) — nunca o marcador "(fake B.3)" do desenvolvimento. */
 let sessaoAtualVar = {
-  id: SESSAO_TUTOR, path: DESCRITOR_TUTOR, label: 'Sessão do tutor (fake B.3)',
+  id: SESSAO_TUTOR, path: DESCRITOR_TUTOR, label: 'Summa',
   engine: 'opencode', preview: '', started: Date.now(),
-  file: DESCRITOR_TUTOR, title: 'Sessão do tutor (fake B.3)', at: Date.now(),
+  file: DESCRITOR_TUTOR, title: 'Summa', at: Date.now(),
   origin: 'mesa', model: '',
 };
 
@@ -1000,12 +1002,27 @@ lateral = criarLateral({
   recusaRodada: async () => obterEstudoB7().recusaRodada(),
 });
 
-/** @returns {Promise<Array<Record<string, any>>>} catálogo anotado do servidor */
-async function lerCatalogoTutor() {
+/**
+ * Catálogo anotado do servidor. O padrão é o completo (`keepFree:true`,
+ * o do seletor fiel); o connect pede `false` para o grátis do Zen sair
+ * da lista, como no `annotate` sem keepFree do `pi-connect` fiel.
+ * @param {boolean} [keepFree]
+ * @returns {Promise<Array<Record<string, any>>>}
+ */
+async function lerCatalogoTutor(keepFree = true) {
   if (configCasca?.tutorReal === true) await garantirTutor();
-  const resposta = await tutorHttp('GET', '/api/model');
+  let resposta = await tutorHttp('GET', '/api/model');
+  /* O serve recém-subido responde `data` vazio enquanto o catálogo
+     aquece (medido: 0 modelos na 1ª sonda, 92 ~3 s depois). Sem a
+     espera, o connect de boot resolve a seleção salva contra o
+     vazio, `state.model` nasce nulo e o chip fica "automático"
+     mesmo com modelo salvo e catálogo já quente depois. */
+  for (let tentativa = 0; tentativa < 8 && catalogoDoServe(resposta.payload).length === 0; tentativa++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    resposta = await tutorHttp('GET', '/api/model');
+  }
   catalogoCruTutor = resposta.payload;
-  return anotarModelos(catalogoDoServe(resposta.payload));
+  return anotarModelos(catalogoDoServe(resposta.payload), {keepFree});
 }
 
 /**
@@ -2413,9 +2430,9 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 const metodosProvedoresB6 = criarMetodosProvedores({
   invoke, registrarReal, registrarChamada,
   tutorLigado, tutorHttp,
-  garantirTutor: async () => {
-    if (configCasca?.tutorReal === true) await garantirTutor();
-  },
+  /* Listar provedores sobe o servidor, como o `acquireAuth` fiel:
+     abrir Configurações não depende de a ponte já estar ligada. */
+  garantirTutor: async () => { await garantirTutor(); },
   tutorBinario: () => String(configCasca?.tutorBinario || ''),
   tutorVersaoAntiga: () => configCasca?.tutorVersaoAntiga || '',
   plataforma: plataformaAtual,
@@ -4502,8 +4519,9 @@ const deskReal = {
     return snapshotPhoneDesligado();
   },
   /* Atualizador de produção (B.10): as pontes do painel fiel do Sobre.
-     Cancelar/reiniciar sem download perduram como recusa nomeada — o
-     plugin não cancela o download em curso (DECISÃO B.10-D9). */
+     Reiniciar chama o comando do Rust quando há versão pronta instalada
+     (atualizador-ponta-a-ponta-local); cancelar sem download segue
+     recusa nomeada — o plugin não cancela o download em curso (D9). */
   updateCheck: async () => {
     const resultado = await checarAtualizacao();
     registrarReal('updateCheck', `status=${resultado.status} versao=${resultado.version ?? ''}`);
@@ -4511,9 +4529,11 @@ const deskReal = {
   },
   updateApply: async () => {
     try {
-      await invoke('instalar_atualizacao');
-      registrarReal('updateApply', 'ok (o app reinicia em seguida)');
-      return {ok: true};
+      const versao = await invoke('instalar_atualizacao');
+      registrarReal('updateApply', 'ok (versão pronta aguardando reinício)');
+      /* Staged como o host fiel ({ok, ready, version}): o painel não
+         dispara o toast de "reinicia sozinha" com a versão vazia. */
+      return {ok: true, ready: true, version: typeof versao === 'string' ? versao : ''};
     } catch (erro) {
       registrarReal('updateApply', `falha=${erro}`);
       return {ok: false, reason: String(erro)};
@@ -4538,8 +4558,13 @@ const deskReal = {
     throw new Error('Não dá para cancelar o download agora: o atualizador reinicia a instalação do zero.');
   },
   updateRestart: async () => {
-    registrarChamada('updateRestart', 'recusado nesta etapa: sem download em cena para reiniciar (DECISÃO B.10-D9)');
-    throw new Error('Não há uma instalação interrompida para retomar.');
+    try {
+      await invoke('reiniciar_atualizacao');
+      registrarReal('updateRestart', 'reiniciando na versão instalada');
+    } catch {
+      registrarChamada('updateRestart', 'sem instalação concluída aguardando reinício no Rust');
+      throw new Error('Não há uma instalação interrompida para retomar.');
+    }
   },
   onUpdateAvailable: registrarOuvinteReal('onUpdateAvailable'),
   onUpdateProgress: registrarOuvinteReal('onUpdateProgress'),
@@ -5029,7 +5054,15 @@ async function abrirLegado(token, courseIdHint = '') {
       return montarCargaLegada(escopoLegadoVar.token, dados, Array.isArray(sessions) ? sessions : [],
         escopoLegadoVar.retomavel ? `tutor/${escopoLegadoVar.nativeSessionId || ''}` : undefined);
     }
-    return connectAntesLegado();
+    /* Connect fresco como o `pi-connect` fiel antes do motor opencode
+       estabelecido: o catálogo sai sem o grátis do Zen (`annotate` sem
+       keepFree). A retomada opencode acima e o seletor (`settings`)
+       mantêm o completo — a seleção já foi resolvida nele. */
+    const cargaFresca = await connectAntesLegado();
+    if (Array.isArray(cargaFresca?.models)) {
+      cargaFresca.models = anotarModelos(cargaFresca.models, {keepFree: false});
+    }
+    return cargaFresca;
   };
   if (typeof deskReal.prompt === 'function') {
     const promptAntesLegado = deskReal.prompt;

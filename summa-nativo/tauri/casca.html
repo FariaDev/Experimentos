@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Nkvx5DVtwTJqbM/jeWuoZguEE+HX9p4ivbmDSvbCYfE=' 'wasm-unsafe-eval' 'sha256-Nkvx5DVtwTJqbM/jeWuoZguEE+HX9p4ivbmDSvbCYfE=' 'sha256-Nkvx5DVtwTJqbM/jeWuoZguEE+HX9p4ivbmDSvbCYfE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-A18diG9Z0yYOMWu9PXrbp4EFGKnWrXmaPZXfci2OC4w=' 'wasm-unsafe-eval' 'sha256-A18diG9Z0yYOMWu9PXrbp4EFGKnWrXmaPZXfci2OC4w=' 'sha256-A18diG9Z0yYOMWu9PXrbp4EFGKnWrXmaPZXfci2OC4w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -2627,10 +2627,10 @@ function caudaGratis(gratis, politica, podeTerSaido) {
  * tem a frase dela. O OpenRouter vale pelo custo zero provado ou `:free`
  * (nunca o roteador automático), com política desconhecida.
  * @param {Array<Record<string, unknown>>} modelos catálogo limpo
- * @param {{idsAoVivo?: Set<string> | null}} [opcoes] lista ao vivo do Zen, quando conferida
+ * @param {{idsAoVivo?: Set<string> | null, keepFree?: boolean}} [opcoes] lista ao vivo do Zen, quando conferida; `keepFree` mantém o grátis do Zen (o `openCodeSettings` fiel)
  * @returns {Array<Record<string, unknown>>} catálogo com `free` onde cabe
  */
-function anotarModelos(modelos, {idsAoVivo = null} = {}) {
+function anotarModelos(modelos, {idsAoVivo = null, keepFree = false} = {}) {
   const saida = [];
   for (const modelo of modelos) {
     const id = String(modelo.id || '');
@@ -2643,6 +2643,9 @@ function anotarModelos(modelos, {idsAoVivo = null} = {}) {
     if (modelo.provider !== 'opencode') { saida.push(modelo); continue; }
     if (Object.prototype.hasOwnProperty.call(TABELA_GRATIS.excluded, id)) continue;
     const gratis = custoZeroProvado(modelo.cost) || id.endsWith('-free') || id === 'big-pickle';
+    /* `annotate` fiel (opencode-host.cjs:146): sem `keepFree`, o grátis do
+       Zen sai da lista do connect; o seletor os vê com `keepFree:true`. */
+    if (gratis && !keepFree) continue;
     const politica = politicaDe(id);
     const podeTerSaido = gratis && idsAoVivo !== null && !idsAoVivo.has(id);
     saida.push({...modelo, free: {is: gratis, policy: politica, tail: caudaGratis(gratis, politica, podeTerSaido)}});
@@ -6470,13 +6473,10 @@ function criarMetodosProvedores(deps) {
         registrarReal('opencodeProviders', 'missing: nenhum opencode achado');
         return {state: 'missing', binary: '', platform};
       }
-      if (!tutorLigado()) {
-        /* DECISÃO operacional B.6: com binário real e sem serve subido pela
-           casca, a lista honesta é unreachable (o host fiel subiria o
-           servidor; quem sobe é a etapa do tutor/servidor). */
-        registrarChamada('opencodeProviders', `unreachable: binário ${binario} sem serve da casca`);
-        return {state: 'unreachable', binary: binario, platform};
-      }
+      /* Sem ponte ligada, o host fiel sobe o servidor ao listar
+         (`acquireAuth` em `opencode-providers-host.cjs`): a lista não
+         depende de o tutor já ter conectado; falha de subida vira
+         `unreachable` no `catch` abaixo, como na fiel. */
       registrarReal('opencodeProviders', 'GET /api/integration do serve');
       try {
         await deps.garantirTutor?.();
@@ -22614,11 +22614,13 @@ function fatosDoTutor() {
 }
 
 /** A sessão corrente do tutor (B.8: a loja `tutor-sessoes.json` manda; o
- *  valor inicial é o descritor único da B.3 até a primeira leitura). */
+ *  valor inicial é o descritor único da B.3 até a primeira leitura). O
+ *  rótulo é o título fiel `opencode.session.title` ("Summa" nos dois
+ *  catálogos da 1.5.3) — nunca o marcador "(fake B.3)" do desenvolvimento. */
 let sessaoAtualVar = {
-  id: SESSAO_TUTOR, path: DESCRITOR_TUTOR, label: 'Sessão do tutor (fake B.3)',
+  id: SESSAO_TUTOR, path: DESCRITOR_TUTOR, label: 'Summa',
   engine: 'opencode', preview: '', started: Date.now(),
-  file: DESCRITOR_TUTOR, title: 'Sessão do tutor (fake B.3)', at: Date.now(),
+  file: DESCRITOR_TUTOR, title: 'Summa', at: Date.now(),
   origin: 'mesa', model: '',
 };
 
@@ -22965,12 +22967,27 @@ lateral = criarLateral({
   recusaRodada: async () => obterEstudoB7().recusaRodada(),
 });
 
-/** @returns {Promise<Array<Record<string, any>>>} catálogo anotado do servidor */
-async function lerCatalogoTutor() {
+/**
+ * Catálogo anotado do servidor. O padrão é o completo (`keepFree:true`,
+ * o do seletor fiel); o connect pede `false` para o grátis do Zen sair
+ * da lista, como no `annotate` sem keepFree do `pi-connect` fiel.
+ * @param {boolean} [keepFree]
+ * @returns {Promise<Array<Record<string, any>>>}
+ */
+async function lerCatalogoTutor(keepFree = true) {
   if (configCasca?.tutorReal === true) await garantirTutor();
-  const resposta = await tutorHttp('GET', '/api/model');
+  let resposta = await tutorHttp('GET', '/api/model');
+  /* O serve recém-subido responde `data` vazio enquanto o catálogo
+     aquece (medido: 0 modelos na 1ª sonda, 92 ~3 s depois). Sem a
+     espera, o connect de boot resolve a seleção salva contra o
+     vazio, `state.model` nasce nulo e o chip fica "automático"
+     mesmo com modelo salvo e catálogo já quente depois. */
+  for (let tentativa = 0; tentativa < 8 && catalogoDoServe(resposta.payload).length === 0; tentativa++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    resposta = await tutorHttp('GET', '/api/model');
+  }
   catalogoCruTutor = resposta.payload;
-  return anotarModelos(catalogoDoServe(resposta.payload));
+  return anotarModelos(catalogoDoServe(resposta.payload), {keepFree});
 }
 
 /**
@@ -24378,9 +24395,9 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 const metodosProvedoresB6 = criarMetodosProvedores({
   invoke, registrarReal, registrarChamada,
   tutorLigado, tutorHttp,
-  garantirTutor: async () => {
-    if (configCasca?.tutorReal === true) await garantirTutor();
-  },
+  /* Listar provedores sobe o servidor, como o `acquireAuth` fiel:
+     abrir Configurações não depende de a ponte já estar ligada. */
+  garantirTutor: async () => { await garantirTutor(); },
   tutorBinario: () => String(configCasca?.tutorBinario || ''),
   tutorVersaoAntiga: () => configCasca?.tutorVersaoAntiga || '',
   plataforma: plataformaAtual,
@@ -26467,8 +26484,9 @@ const deskReal = {
     return snapshotPhoneDesligado();
   },
   /* Atualizador de produção (B.10): as pontes do painel fiel do Sobre.
-     Cancelar/reiniciar sem download perduram como recusa nomeada — o
-     plugin não cancela o download em curso (DECISÃO B.10-D9). */
+     Reiniciar chama o comando do Rust quando há versão pronta instalada
+     (atualizador-ponta-a-ponta-local); cancelar sem download segue
+     recusa nomeada — o plugin não cancela o download em curso (D9). */
   updateCheck: async () => {
     const resultado = await checarAtualizacao();
     registrarReal('updateCheck', `status=${resultado.status} versao=${resultado.version ?? ''}`);
@@ -26476,9 +26494,11 @@ const deskReal = {
   },
   updateApply: async () => {
     try {
-      await invoke('instalar_atualizacao');
-      registrarReal('updateApply', 'ok (o app reinicia em seguida)');
-      return {ok: true};
+      const versao = await invoke('instalar_atualizacao');
+      registrarReal('updateApply', 'ok (versão pronta aguardando reinício)');
+      /* Staged como o host fiel ({ok, ready, version}): o painel não
+         dispara o toast de "reinicia sozinha" com a versão vazia. */
+      return {ok: true, ready: true, version: typeof versao === 'string' ? versao : ''};
     } catch (erro) {
       registrarReal('updateApply', `falha=${erro}`);
       return {ok: false, reason: String(erro)};
@@ -26503,8 +26523,13 @@ const deskReal = {
     throw new Error('Não dá para cancelar o download agora: o atualizador reinicia a instalação do zero.');
   },
   updateRestart: async () => {
-    registrarChamada('updateRestart', 'recusado nesta etapa: sem download em cena para reiniciar (DECISÃO B.10-D9)');
-    throw new Error('Não há uma instalação interrompida para retomar.');
+    try {
+      await invoke('reiniciar_atualizacao');
+      registrarReal('updateRestart', 'reiniciando na versão instalada');
+    } catch {
+      registrarChamada('updateRestart', 'sem instalação concluída aguardando reinício no Rust');
+      throw new Error('Não há uma instalação interrompida para retomar.');
+    }
   },
   onUpdateAvailable: registrarOuvinteReal('onUpdateAvailable'),
   onUpdateProgress: registrarOuvinteReal('onUpdateProgress'),
@@ -26994,7 +27019,15 @@ async function abrirLegado(token, courseIdHint = '') {
       return montarCargaLegada(escopoLegadoVar.token, dados, Array.isArray(sessions) ? sessions : [],
         escopoLegadoVar.retomavel ? `tutor/${escopoLegadoVar.nativeSessionId || ''}` : undefined);
     }
-    return connectAntesLegado();
+    /* Connect fresco como o `pi-connect` fiel antes do motor opencode
+       estabelecido: o catálogo sai sem o grátis do Zen (`annotate` sem
+       keepFree). A retomada opencode acima e o seletor (`settings`)
+       mantêm o completo — a seleção já foi resolvida nele. */
+    const cargaFresca = await connectAntesLegado();
+    if (Array.isArray(cargaFresca?.models)) {
+      cargaFresca.models = anotarModelos(cargaFresca.models, {keepFree: false});
+    }
+    return cargaFresca;
   };
   if (typeof deskReal.prompt === 'function') {
     const promptAntesLegado = deskReal.prompt;

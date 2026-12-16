@@ -38,6 +38,16 @@ let submenuAlvo = CommandLine.arguments[2]
 let itemAlvo = CommandLine.arguments[3]
 _ = NSRunningApplication(processIdentifier: pid)?.activate(options: [.activateAllWindows])
 Thread.sleep(forTimeInterval: 0.5)
+/* O menu do SO só rastreia com o app ativo de verdade: sem esperar a
+   ativação vencer (outro app em frente rouba o foco), o AXPress abre e
+   fecha o menu sem deixar AXMenu para sondar. */
+if let alvoApp = NSRunningApplication(processIdentifier: pid) {
+    for _ in 0..<20 {
+        if alvoApp.isActive { break }
+        Thread.sleep(forTimeInterval: 0.25)
+        _ = alvoApp.activate(options: [.activateAllWindows])
+    }
+}
 let app = AXUIElementCreateApplication(pid)
 guard let barraValor = atributo(app, kAXMenuBarAttribute) else {
     fputs("sem barra de menus (AX nao alcancou o app)\n", stderr)

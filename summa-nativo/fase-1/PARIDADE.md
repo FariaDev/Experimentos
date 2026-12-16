@@ -225,22 +225,43 @@ resto 58).
   `openSession`/`settings` lançam o texto fiel e `prompt` responde
   `{sent:false}` fiel; par visual do desligado segue da fatia de capturas.
   **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
+  **Fatia `tutor-real-tela-inteira` (15/12, `cf55a00` local; aguardando revisão do Duet; item segue `[~]`):** 24 pares (3 estados × 2 temas) recapturados; estado desligado caiu de 27 para 2 falhas/tema (placeholder + `oklab`, motor); com turno, lado 146/78 e mesa 95/87 dominados por internos KaTeX/código — **ficam `[~]` até prova de que são só bordas de glifo com as mesmas caixas de parágrafo (critério do Lucas), não são diferença aceita**. **Lacunas reais de paridade (não motor):** na mesa faltam **hora + botão copiar** no porte e **bolha do usuário +92 px** (hipótese: fecho do stream no tradutor) — fatia **`tutor-mesa-correcao`** na fila para corrigir e provar com par estrutural nos dois temas.
 
 - [~] Host OpenCode (processo, providers/modelos, cancelamento)
-  **Baixado para [~] em 14/12 (decisão do Duet, 13:49):** o porte só
-  sobe o fake (`casca_tutor_subir` exige `SUMMA_NATIVO_TUTOR_FAKE=1` e
-  roda `fake-opencode.mjs` com Node); no app instalado o chat e o login
-  dos provedores não funcionam. Falta iniciar o `opencode serve` real
-  como a 1.5.3, com o fake só nos testes. O comportamento real dos
-  provedores em Configurações › Pastas depende deste item. Dono: Devin.
-  Histórico (B.3:
-  transporte HTTP/SSE loopback no Rust + tradução no shim; B.8 pôs a
-  reconexão do SSE e a ponte MCP `mesa` no Rust e exercitou o
-  cancelamento/interrupção em GUI dos dois lados. Cofre de chave real
-  na B.6 — Keychain por FFI, provado por teste real. Rust A3
-  acrescenta Secret Service no Linux e Credential Manager no Windows
-  (prova de campo do Windows pendente, abaixo); o fluxo de gravação
-  pela tela de provedores segue via login do serve).
+  **Baixado para [~] em 14/12; provado com o OpenCode real em 15/12
+  (`opencode-real` `493ad01` + `opencode-paridade` `f7db347`, mesclados
+  na fase-1; CI branch `49696146356` verde 3 SOs, Mac
+  `e849837914ee9e57d35b942cc1b499c6` verde, atalho fase-1 `49701026565`
+  leve):** o porte sobe o `opencode serve` real como a 1.5.3 (login do
+  Lucas em cópia isolada, `opencode-go/muse-ember-1.1-free` grátis com
+  custo zero provado, dois lados × dois temas, dois turnos “ok” após
+  reabrir; cópia apagada e `auth.json` real intacto). Correções de
+  paridade da `opencode-paridade`: (a) catálogo do `connect` sem o grátis
+  do Zen como a fiel (`opencode-host.cjs:146`; `freemodels.core.js:124,254,270`;
+  `keepFree` em `tutor-fake.mjs:177`/`shim-boot.mjs:4940`; seletor/settings/
+  retomada completos, connect lista 126 modelos em 4 provedores sem Zen);
+  (b) provedores curados `openai`/`xai` + demais conectados via
+  `acquireAuth` (`opencode-providers-state.mjs:19,216`;
+  `opencode-serve-owner.cjs:371`; `provedores-shim.mjs:357`); (c) título
+  `Summa` sem "(fake B.3)" (`opencode-adapter.cjs:204`;
+  `shim-boot.mjs:651`) e chip resolve o nome real após aquecer o catálogo
+  (`lerCatalogoTutor` espera até 8×1 s; teste vermelho→verde).
+  **Por que segue `[~]` (Duet 23:25):** há fotos e prova de comportamento,
+  mas **falta par estrutural travado fiel×porte nos dois temas
+  (connect/lista de provedores/chip) com 0 CAIXA >1 px** — esse par
+  estrutural entra na fila (`opencode-paridade-estrutural`); o item 4 vira
+  `[x]` só quando ele fechar.
+  **Lacunas menores registradas (Duet 23:25):** (1) detecção de resposta
+  no DOM da fiel expira sob contenção (harness de prova); (2) catálogo
+  vivo do porte não é despejado em JSON (prova por comportamento/API, sem
+  dump comparável).
+  Histórico (B.3: transporte HTTP/SSE loopback no Rust + tradução no shim;
+  B.8 pôs a reconexão do SSE e a ponte MCP `mesa` no Rust e exercitou o
+  cancelamento/interrupção em GUI dos dois lados. Cofre de chave real na
+  B.6 — Keychain por FFI, provado por teste real. Rust A3 acrescenta
+  Secret Service no Linux e Credential Manager no Windows (prova de campo
+  do Windows pendente, abaixo); o fluxo de gravação pela tela de
+  provedores segue via login do serve).
 - [x] Streaming ao vivo, markdown, KaTeX inline/bloco, estado da
   conexão sem o erro `r.models` e coluna do tutor (sessão, chip,
   "pensando", Parar) iguais à 1.5.3 nos pares `par-b3-*` (B.3).
@@ -741,6 +762,7 @@ resto 58).
   recapturado na F3 em 2200×1400 nos dois temas, fundo Caderno
   igual dos dois lados).
   **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
+  **Fatia `plano-inteiro` (15/12, `282d6af`/`23adcfe` locais; aguardando revisão do Duet; item segue `[~]`):** tela inteira do Plano (268×268 linhas, bounds 1100×700, fotos 2200×1400, dois temas) recapturada com **0 CAIXA >1 px e 0 TEXTO** nos dois temas (antes 49 falhas/tema; depois 30/tema todas decompostas: 27 ESTILO checkbox customizada = DECISÃO pintura externa × UA com recortes 6×, 1 ATTR minuto de parede, 1 ESTILO placeholder do host do composer, 1 ESTILO `oklab`). Correções no shim: `line-height 15/16px` em Provas, rótulo data/hora da sessão nova no tutor fake, cursor fora da janela antes da sonda; harness CDP despeja o Plano. **Lacuna registrada com dono (`thread`/verificação):** estado vazio puro do Plano não capturado porque o porte repõe o plano sintético quando vazio (DECISÃO B.7 nº 8) — **lacuna, não diferença aceita**.
 
 - [x] Estatísticas de estudo: resumo portado do host fiel
   (tentativas `summarizeAttempts`, `control`/`followCourse` do
@@ -929,6 +951,7 @@ resto 58).
   **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
 
 ## Configuração, i18n, temas e atalhos (parte config)
+  **Fatia `caderno-anotacoes` (15/12, `00ea70b` local; aguardando revisão do Duet; item segue `[~]`):** recaptura fiel×porte nos dois temas (bounds 1100×700, semente sintética, três estados travados: cartão anexado pela ponte Ambitus real, reaberto do `pending`, tela do Caderno pela aba) — **0 CAIXA/TEXTO/ATTR/FALTA/SOBRA >1 px nos seis pares finais**; restam 2 ESTILO `oklab` de serialização dos motores por par. Correções no shim: `pendingInit` adota a sessão corrente da loja antes de ler a bandeja; `::placeholder` do composer `inherit`; aba Caderno repõe `title` do `aria-label`; `casca.html` pelo gerador. 186/186 adjacentes, check 343, fidelidade 673. **Lacuna registrada com dono (`thread`/verificação):** estado vazio puro do Caderno não capturado — **lacuna, não diferença aceita**.
 
 - [x] Boot pt-BR e tema claro/escuro (recorte B.1).
 - [x] `getConfig`/`saveConfig`/`settings` reais no shim sobre o
