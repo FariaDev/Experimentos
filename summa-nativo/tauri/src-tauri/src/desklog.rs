@@ -3,19 +3,11 @@
 //! log" do Sobre abre no editor (o `open-log` fiel do `update-host.cjs`).
 
 use serde::Serialize;
-use std::sync::mpsc::{self, Sender};
-use std::sync::{Mutex, OnceLock};
+use std::sync::Mutex;
 
 const ROTATE_BYTES: u64 = 262_144;
 
 static TAMANHO_LOG: Mutex<u64> = Mutex::new(u64::MAX);
-
-enum PedidoDesklog {
-    Anexar { dir: String, area: String, mensagem: String, agora_ms: u64 },
-    Sincronizar(Sender<()>),
-}
-
-static FILA_DESKLOG: OnceLock<Sender<PedidoDesklog>> = OnceLock::new();
 
 fn caminho_log(dir: &str) -> String {
     format!("{dir}/desk.log")
@@ -25,64 +17,13 @@ fn tamanho_inicial(dir: &str) -> u64 {
     std::fs::metadata(caminho_log(dir)).map(|m| m.len()).unwrap_or(0)
 }
 
-fn agora_ms() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
-}
-
-/// Gravador único em segundo plano: a escrita no disco sai do thread principal
-/// do Tauri e preserva a ordem de chegada das linhas. Um `desk.log` em volume
-/// lento (Hd externo sob contenção) não segura os invokes do boot.
-fn remetente_desklog() -> &'static Sender<PedidoDesklog> {
-    FILA_DESKLOG.get_or_init(|| {
-        let (remetente, destinatario) = mpsc::channel::<PedidoDesklog>();
-        let _ = std::thread::Builder::new()
-            .name("summa-desklog".to_string())
-            .spawn(move || {
-                for pedido in destinatario {
-                    match pedido {
-                        PedidoDesklog::Anexar { dir, area, mensagem, agora_ms } => {
-                            gravar_linha(&dir, &area, &mensagem, agora_ms)
-                        }
-                        PedidoDesklog::Sincronizar(aviso) => {
-                            let _ = aviso.send(());
-                        }
-                    }
-                }
-            });
-        remetente
-    })
-}
-
-/// Enfileira a linha no gravador em segundo plano e volta sem tocar o disco.
-pub fn enfileirar(dir: &str, area: &str, mensagem: &str) {
-    let pedido = PedidoDesklog::Anexar {
-        dir: dir.to_string(),
-        area: area.to_string(),
-        mensagem: mensagem.to_string(),
-        agora_ms: agora_ms(),
-    };
-    let _ = remetente_desklog().send(pedido);
-}
-
-/// Espera a fila ser gravada (usado antes de ler o `desk.log` no "Ver o log").
-pub fn sincronizar() {
-    let (aviso, espera) = mpsc::channel::<()>();
-    if remetente_desklog().send(PedidoDesklog::Sincronizar(aviso)).is_ok() {
-        let _ = espera.recv();
-    }
-}
-
 /// Grava uma linha JSON no `desk.log`; nunca lança (como o gravador fiel).
 /// O instante é epoch em milissegundos, próximo do `ts` do formato fiel.
 pub fn anexar(dir: &str, area: &str, mensagem: &str) {
-    gravar_linha(dir, area, mensagem, agora_ms());
-}
-
-fn gravar_linha(dir: &str, area: &str, mensagem: &str, agora_ms: u64) {
-    let _ = std::fs::create_dir_all(dir);
+    let agora_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
     let entrada = serde_json::json!({
         "ts": agora_ms,
         "level": "info",
@@ -152,7 +93,6 @@ pub struct ResultadoLog {
 /// `SUMMA_NATIVO_CASCA_LOG_SEM_ABRIR=1` só grava (costura das provas).
 #[tauri::command]
 pub fn casca_abrir_log(dir_casca: String) -> Result<ResultadoLog, String> {
-    sincronizar();
     let junta = format!(
         "{}{}",
         ler_se_existe(&format!("{dir_casca}/desk.log.1")),
@@ -218,27 +158,6 @@ mod testes_desklog {
         let lido = ler_se_existe(&caminho_log(&dir));
         assert!(lido.contains("\"msg\":\"mensagem de teste\""), "lido: {lido}");
         assert!(texto_legivel(&lido).contains("mensagem de teste"));
-    }
-
-    #[test]
-    fn fila_grava_em_ordem_e_sincroniza() {
-        let dir = std::env::temp_dir().join(format!("summa-desklog-fila-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let _ = std::fs::create_dir_all(&dir);
-        let dir = dir.to_string_lossy().into_owned();
-        for indice in 0..5 {
-            enfileirar(&dir, "casca", &format!("linha {indice}"));
-        }
-        sincronizar();
-        let lido = ler_se_existe(&caminho_log(&dir));
-        let posicoes: Vec<usize> = (0..5)
-            .map(|indice| {
-                lido.find(&format!("\"msg\":\"linha {indice}\""))
-                    .unwrap_or_else(|| panic!("faltou a linha {indice} em {lido}"))
-            })
-            .collect();
-        assert!(posicoes.windows(2).all(|par| par[0] < par[1]), "ordem preservada: {lido}");
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

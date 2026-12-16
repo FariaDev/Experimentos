@@ -1,0 +1,17 @@
+npm notice run summa-nativo-tauri@0.1.0 test:janela
+npm notice run node testes-janela/executar.mjs
+binário: /private/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/opencode/rodada3-app/Summa.app/Contents/MacOS/summa-nativo-tauri
+pdf:     /tmp/summa-nativo-1000.pdf
+saída:   /Volumes/Hd 1tb/summa-slices/opencode-catalogo/summa-nativo/tauri/testes-janela/saida
+✓ boot-eventos (4.0 s) pintura→página 73 ms; página media=233 desvio=66
+✓ primeira-pagina (0.8 s) pagina="física 1 de 1000 · impressa i"
+✓ salto-impressa-700 (3.1 s) pagina="física 710 de 1000 · impressa 700" pagina_px desvio=68
+✓ busca-contador (4.0 s) contador="1 de 3" pagina="física 13 de 1000 · impressa 3"
+✓ chat-formulas (4.2 s) fórmulas KaTeX=10 chat_px media=228 desvio=49
+✓ geogebra-carregado (4.0 s) ggbPronto=true geogebra_px media=254 desvio=11
+✓ tema-claro (3.3 s) tema=claro barra media=253
+✓ casca-livre (12.4 s) [summa-nativo-tauri] SUMMA_CASCA REAL desk.livre.boot "27b1f698-43fb-4459-8330-794467232404 tutor/ses_local_1" livre_px media=254 desvio=11 barra media=252
+✓ casca-curso (10.1 s) linhas casca=127 livre_px media=254 desvio=13 barra media=251
+✓ tema-escuro (3.2 s) tema=escuro barra media=32
+
+10/10 casos passaram em 55.1 s; fotos em /Volumes/Hd 1tb/summa-slices/opencode-catalogo/summa-nativo/tauri/testes-janela/saida

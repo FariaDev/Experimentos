@@ -361,3 +361,121 @@ faltavam. Artefatos em `capturas-opencode-catalogo/rodada2/`.
    o boot com catálogo real não é exercitado ali; a garantia de que o boot não
    espera catálogo/Zen vem do teste unitário com as promessas pendentes
    (`tests/casca-boot-catalogo.test.mjs`).
+
+## Rodada 3 (16/12/2026) — fila do desk.log removida; asserts conferidos na fiel 1.5.3
+
+Base `8972a425` (rodada 2 + fase-1). Artefatos em
+`capturas-opencode-catalogo/rodada3/`.
+
+### 1. Fila do `desk.log` removida desta fatia
+
+`src-tauri/src/desklog.rs` e `src-tauri/src/lib.rs` voltaram ao conteúdo da
+fase-1 (`git diff e717a94 -- src-tauri/src` = só `janela.rs`, +1 linha do modo
+`catalogo`). Diferença contra a rodada 2 em
+`capturas-opencode-catalogo/rodada3/fila-removida.diff`:
+
+- `desklog.rs`: saíram `PedidoDesklog`, `FILA_DESKLOG`, `remetente_desklog`,
+  `enfileirar`, `sincronizar`, `gravar_linha` e o teste
+  `fila_grava_em_ordem_e_sincroniza`; `anexar` voltou a calcular `agora_ms` e
+  gravar direto (síncrono), e `casca_abrir_log` não chama mais `sincronizar`.
+- `lib.rs` (`registrar_log`): voltou `desklog::anexar(&dir_casca(), "casca",
+  &mensagem)`; saiu o comentário da fila e o `desklog::sincronizar()` do
+  `RunEvent::Exit`.
+
+Ficaram a correção do boot (`alocarCaminho` em `apoio-shim.mjs`/`shim-boot.mjs`
+e `tests/casca-boot-catalogo.test.mjs`) e o resto da fatia.
+
+**`test:janela` 10/10 sem a fila** (`.app` buildado pela trava, `--bundles app`,
+identidade “Learning Canvas Code Signing”, cópia em pasta temporária própria,
+binário md5 `e503916efa84b4a8d9de7ae9c69135de`):
+`casca-livre (12.4 s) ... livre_px desvio=11` e `casca-curso (10.1 s) linhas
+casca=127 ... desvio=13`; `10/10 casos passaram em 55.1 s`
+(`rodada3/janela-10casos-final.log`).
+
+### 2. Asserts (a)/(b)/(c) conferidos na fiel 1.5.3 (Electron isolado)
+
+Script novo `scripts/capturar-fiel-153-opencode-rotulos.mjs`: lança o Electron
+do `ref153` por `lancarAppIsolado`/`criarBaseIsolada`/`ambienteIsolado` (base
+temporária apagada no fim) com o `fake-opencode.mjs` da própria fiel
+(`LEARNING_DESK_OPENCODE`), matéria sintética conferida por
+`exigirMateriaSintetica`, sem rede e sem tocar dados reais. Duas capturas:
+
+- `capturas-opencode-catalogo/rodada3/fiel-rotulos.json` (cenário parcial:
+  `FAKE_OPENCODE_PARTIAL_CATALOG_READS=1` + hide dos dois grátis do Zen na 1ª
+  leitura do `/api/model`): connect frio devolve **1** (`opencode/gpt-5.5`);
+  tentar selecionar `opencode/deepseek-v4.1-flash-free` antes do refresh dá
+  `opencode.controls.modelUnavailablemodel...effort`; `settings({})` relê e
+  devolve **3** (`deepseek-v4.1-flash-free` e `big-pickle` com `free.is=true`,
+  `gpt-5.5` `free.is=false`); connect seguinte e connect do chip devolvem os
+  **3** com o grátis anotado; `state.model = opencode/deepseek-v4.1-flash-free`
+  (`name: "DeepSeek V4.1 Flash Free"`).
+- `capturas-opencode-catalogo/rodada3/fiel-rotulos-completo.json` (catálogo do
+  fake completo desde a 1ª leitura): o connect frio já devolve **3** com os dois
+  grátis anotados; seleção antes do refresh aceita.
+- Fotos da janela (viewport CDP): `rodada3/fiel-sessao-inicial.png` e
+  `rodada3/fiel-sessao-inicial-completo.png` — cabeçalho mostra
+  `Sessão de 16/12, 19:35`.
+- Sessão inicial nas duas: `sessions[0].label = "16/12, 19:35"` (a fiel não
+  manda campo `title` em `sessions[0]`), DOM `#session-title` =
+  `Sessão de 16/12, 19:35`; o `POST /api/session` da fiel leva
+  `body.title = "Summa"` (`sessoesCriadas` no JSON), que é o
+  `opencode.session.title`, não o rótulo do cabeçalho.
+
+| Assert | Teste antigo (fase-1) | Fiel 1.5.3 (captura) | Decisão |
+|---|---|---|---|
+| (a) sessão inicial | `label === 'Summa'` e `title === 'Summa'` | `label = "16/12, 19:35"`, DOM `Sessão de 16/12, 19:35`; `Summa` só no título do servidor | **Mantido o teste novo** (rótulo `DD/MM, HH:MM`, `title === label`; o porte já bate) |
+| (b) connect do opencode | `models[0].id === 'gpt-5.5'`, `length === 1` | catálogo completo: **3** modelos, os 2 grátis do Zen com `free.is=true`; o `1` do cenário parcial é o warm-up do catálogo, não `keepFree:false` (`tutor-session-ipc.cjs:87` usa `keepFree: kind==='opencode'`) | **Mantido o teste novo** (fixture de 2 modelos: `deepseek-v4.1-flash-free` `free.is=true` + `gpt-5.5`; o porte já bate) |
+| (c) settings/seletor/chip e sonda | `settings mantem o gratis do Zen no seletor e o chip resolve a selecao salva fora do connect`, connect sem o grátis (`length === 1`); sonda com `lerCatalogoTutor(true)` | `settings({})` relê e mantém os grátis; depois de escolher o grátis, o connect do chip devolve os 3 com o grátis anotado e `state.model` com nome; seleção antes do refresh é recusada (`modelUnavailable`) e só o refresh do seletor traz o catálogo completo | **Mantido o teste novo** (`connect` com o grátis `free.is=true`, `length === 2`) e o assert novo da sonda **`lerCatalogoTutor(true, {forcar: true})`** (refresh forçado como abrir o popover) |
+
+Não foi preciso corrigir o porte para (a)/(b)/(c): as correções da rodada 1 já
+produzem o observável da fiel capturado.
+
+### 3. Gates da rodada 3
+
+- `node --test tests/casca-boot-catalogo.test.mjs`: `ℹ tests 2, pass 2, fail 0`
+  (`rodada3/casca-boot-catalogo.txt`).
+- `node --test tests/casca-tutor.test.mjs`: `ℹ tests 24, pass 24, fail 0`
+  (`rodada3/casca-tutor.txt`).
+- Fatia + adjacentes + `tests/guardas-ci.test.mjs` (inclui o script novo):
+  `ℹ tests 88, pass 88, fail 0` (`rodada3/fatia-adjacentes.txt`).
+- `npm test` inteiro em bash: `ℹ tests 990, pass 987, fail 0, skipped 3`
+  (`rodada3/npm-test-resumo.txt`).
+- `npm run check`: `check: sintaxe ok em 389 arquivos.`
+  (`rodada3/check.txt`).
+- `npm run verify:fidelidade`: `ok — 673 arquivos conferem com desk/src v1.5.3
+  (nenhum byte divergiu).` (`rodada3/fidelidade.txt`).
+- Rust pela trava (`../comum/pesado.sh cargo test --offline --release --lib`):
+  `testes_desklog`: `3 passed; 0 failed; 353 filtered out`
+  (`rodada3/rust-test-desklog.txt`); `test_costuras_inertes`:
+  `10 passed; 0 failed; 346 filtered out`
+  (`rodada3/rust-test-costuras.txt`).
+- Gerador 2×: `gerar-shim-casca: shim inalterado
+  (sha256-ff1nLHpsojei2zFXa4Yuuk9RfWE9Z3hTjB0ytYPHbhA=)` nas duas passagens;
+  `shasum -a 256 casca.html` = `e0025314b955dd70501bacb3d787794cfbf209daf48b2b3aa3a27bf6a034976e`
+  (`rodada3/gerador-1.txt`, `gerador-2.txt`, `gerador-sha256.txt`).
+- Build do `.app` pela trava (`--bundles app`, `--config` da identidade):
+  exit 0, `Summa.app` 25.73 MiB; md5 do binário em `rodada3/app-md5.txt`;
+  build em `rodada3/build-app.txt`. `test:janela` 10/10 com essa cópia.
+
+### 4. Isolamento, auth e lacunas da rodada 3
+
+- `~/.local/share/opencode/auth.json` conferido só por `stat` antes e depois:
+  **2316 bytes, mtime_ns 1789229617905086667** (idêntico). Nenhuma cópia nem
+  serve real foi usada nesta rodada (a fiel rodou com o fake da própria 1.5.3);
+  base isolada da captura removida (`iso-fiel-153-rotulos-*` ausente).
+- Processos da fatia: nenhum `summa-nativo-tauri`, `fake-opencode` ou Electron
+  da captura vivo (os `opencode serve`/agentes restantes no `ps` são de outras
+  fatias). Cópia temporária do `.app` removida depois do `test:janela`.
+- **Lacunas**: (1) a captura usou o `fake-opencode.mjs` da fiel (3 modelos:
+  `deepseek-v4.1-flash-free`, `big-pickle`, `gpt-5.5`), não uma cópia nova dos
+  dados reais do OpenCode; serve para isolar a regra `keepFree` do catálogo, e
+  a rodada 1 já tinha o par real-copy (connect 124 sem provedor Zen × settings
+  90 com 11 grátis). (2) No Electron o erro de `settings` chega ao CDP só pela
+  mensagem codificada (`reason/notSent` ficam `null`; a mensagem
+  `opencode.controls.modelUnavailable...` é a mesma). (3) `sessions[0]` da fiel
+  não tem `title` e o `studyPlan` inicial da fiel é objeto vazio
+  (`{tasks:[],notes:"",exams:[],examDismissedOn:""}`), enquanto o teste do porte
+  mantém `title === label` e `studyPlan === null` como forma interna do porte;
+  o observável do DOM (título data/hora e “Plano” seco da rodada 1) é o mesmo.
+  (4) O `test:janela` continua com serve fake (`SUMMA_NATIVO_SEM_REDE=1`), como
+  registrado na rodada 2.

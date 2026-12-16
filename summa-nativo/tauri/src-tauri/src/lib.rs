@@ -1065,11 +1065,9 @@ fn emitir_evento(evento: String, epoch_ms: u64) -> Result<(), String> {
 fn registrar_log(mensagem: String) {
     eprintln!("[summa-nativo-tauri] {}", mensagem.chars().take(500).collect::<String>());
     // B.9: a mesma linha também entra no desk.log da casca (o destino do
-    // "Ver o log" fiel); a fatia de teste não escreve nada em disco. A
-    // gravação vai para a fila em segundo plano: o thread principal não
-    // espera disco lento nem segura os invokes do boot atrás do log.
+    // "Ver o log" fiel); a fatia de teste não escreve nada em disco.
     if casca_real_ligada() {
-        desklog::enfileirar(&dir_casca_sem_criar(), "casca", &mensagem);
+        desklog::anexar(&dir_casca(), "casca", &mensagem);
     }
 }
 
@@ -2002,7 +2000,6 @@ pub fn run() {
             if matches!(evento, tauri::RunEvent::Exit) {
                 use tauri::Manager;
                 let _ = app_handle.state::<tutor::EstadoTutor>().parar();
-                desklog::sincronizar();
             }
             /* P2-10: o Sair/⌘Q do menu passa pelo `ExitRequested`, não pelo
                `CloseRequested` da janela — sem este braço, sair pelo menu
