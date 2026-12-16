@@ -5419,3 +5419,14 @@ Sobre entregue (aguardando OK) / OpenCode real (rodando) → A notificacoes (rod
 - Título da sessão ("Sessão de 16/12…" × "Conversa 1") e sufixo "Plano · agora…": diferenças de texto → fix na fila (junto da `opencode-catalogo`).
 - **Novo `[~]` Host OpenCode — catálogo de modelos:** na prova do Xournal o porte conectou com 92 modelos e aceitou `opencode/nemotron-3.5-super-vl-free`; a fiel conectou com 126 e recusou nemotron/deepseek-v4.1-flash-free/muse-ember-1.1-free (`modelUnavailable`), aceitando `opencode-go/subq-savant-1.4-free`. Fatia `opencode-catalogo` depois do merge da `opencode-paridade-estrutural` (mesmo serve, config nova). Dono: porte/orquestradora.
 - `acessibilidade-mac` entregue (`4692c64`, sync `1bc9f63`, CI `49806420012` verde 3 SOs, Mac `3859a615…` verde): MARCO a enviar.
+
+### MERGE opencode-paridade-estrutural (OK do Duet 10:22 + 11:24 BRT; orquestradora 5)
+- Decisão do Duet 11:24 (opção a): o boot do app faz o GET do Zen ao vivo (`shim-boot.mjs`, igual à fiel `main.cjs:371`). Para que nenhum teste de CI vá à rede, `scripts/isolamento-captura.mjs` força `SUMMA_NATIVO_SEM_REDE=1` em todo lançamento isolado (inclusive `semCascaDir`; extras não sobrescrevem), e `tutor.rs` `casca_zen_ao_vivo` devolve `None` só com esse marcador (`zen_ao_vivo_sem_rede`). O app normal segue fazendo o GET como a fiel. Testes: Rust `zen_ao_vivo_so_fica_sem_rede_com_o_marcador_do_isolamento`; 2 novos em `tests/isolamento-captura.test.mjs` (vermelho contra HEAD 8/1, verde 9/9). Commit `210a5c4`.
+- CI branch **`49819616709` verde 3 SOs**; Mac md5 `e5b354ef…`, janela 10/10 53,3 s, atualizador 4/4, reais iguais. Merge `--ff-only` → **`e79b427`**; atalho `49823076687` success. Cópia `N3SFGT` apagada com prova; `auth.json` 2316 B / mtime_ns 1789229617905086667 antes=depois (só stat).
+- Lançada `opencode-catalogo` (OpenCode DeepSeek, worktree `/Volumes/Hd 1tb/summa-slices/opencode-catalogo`, base `e79b427`, pedido `orq5/pedido-opencode-catalogo.md`).
+
+### MERGE acessibilidade-mac (OK do Duet 11:24 BRT; orquestradora 5)
+- Sync `1bc9f63` → **`1a10c1e`** (whitelist `lado_prova_de` com `xournale2e` + `acessmac`; guardas das sondas sem depender da ordem da lista). `npm test` em bash 974/971/0/3, check 376, fidelidade 673. CI branch **`49823782576` verde 3 SOs**; Mac md5 `20910a77…`, janela 10/10 48,1 s, atualizador 4/4, reais iguais. Merge `--ff-only` → **`1a10c1e`**; atalho `49827942868` success.
+- **Diferenças aceitas pelo Duet (11:24 BRT) como diferença do WKWebView:** (1) `AXExpanded` não exposto no `AXPopUpButton` (DOM/ARIA idênticos nos 10 gatilhos); (2) paradas extras `AXWebArea`/`AXGroup` no ciclo do Tab (sequência do DOM igual); (3) o foco do compositor 4/4 conta como correção.
+- Item #12 segue `[~]`: fala real do VoiceOver, Orca e NVDA. Dono: Lucas.
+- Nota para as próximas fatias: push só de docs não dispara o CI (filtro `paths`); usar `gh workflow run summa-nativo-tauri-builds.yml --ref <branch>`.
