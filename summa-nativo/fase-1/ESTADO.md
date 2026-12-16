@@ -5374,3 +5374,8 @@ Sobre entregue (aguardando OK) / OpenCode real (rodando) → A notificacoes (rod
   - `xournal-e2e` — child `thread:delegated-task:command%3Amcp%3Ab26d4c68-53b1-451e-8a58-e2e98d397dc0%3Adelegate-task%3A7db5ccd2-c967-4cdc-9006-52625a606d17`
   - `phone-par-estrutural` — child `thread:delegated-task:command%3Amcp%3Ab26d4c68-53b1-451e-8a58-e2e98d397dc0%3Adelegate-task%3Ac5c2a33f-d91a-4353-9d12-6c50cfa98176`
 - `tutor-mesa-correcao` `c716cb9` segue pronto sem merge, aguardando OK do Duet. Fila depois: `plano-checkbox`, Acessibilidade (#12).
+
+### MERGE tutor-mesa-correcao (OK condicional do Duet 05:25 BRT; orquestradora 5)
+- CI `49744499764` conferido no sha exato `c716cb94…` (success nos 3 SOs). Como a fase-1 andou (docs `0208cde`/`dfbd2d1`), a branch foi sincronizada (`e8ec087`, só docs) e ganhou o commit `ac9448b`, também só de docs: nota no `RESULTADO-TUTOR-MESA-CORRECAO.md` dizendo que os 79 ESTILO/CAIXA por tema (KaTeX/código) e o bloco `pre` **não são diferença aceita**. Código idêntico a `c716cb9`; gerador com "shim inalterado" `sha256-eZcT5I2v…` (3×). A fatia não muda a `PARIDADE.md`: contagem 48 `[x]` / 11 `[~]` / 0 `[ ]` antes e depois.
+- **CI da branch `49752679549` verde nos 3 SOs no sha `ac9448b`** → merge `--ff-only` na fase-1 `dfbd2d1` → **`ac9448b`**; push; atalho da fase-1 `49755613378` success. Mac: suíte de `c716cb9` (md5 `aa5f7d7f…`) vale, porque o código é o mesmo.
+- Item 3 segue `[~]`, dono porte/orquestradora. Próximo passo: comparar nos dois motores a fonte monoespaçada resolvida, o `line-height` e o padding do `pre`, mais a métrica dos glifos KaTeX. Entra na fila depois de `plano-checkbox` (fatia `tutor-pre-mono`).
