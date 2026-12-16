@@ -5,7 +5,7 @@
    para ele caber no teto de linhas. Funções de fiação: quem chama entra
    por parâmetro. */
 import {providerView} from './src/opencode-providers-state.mjs';
-import {converterHistoricoTutor, MSG_COMPACTACAO_FALHOU} from './tutor-fake.mjs';
+import {converterHistoricoTutor, idDoFioDeMensagem, MSG_COMPACTACAO_FALHOU} from './tutor-fake.mjs';
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
 
 /* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha os
@@ -347,18 +347,20 @@ function blocoDePeca(payload) {
 
 /**
  * As partes de arquivo do envio (`encodePromptImages` da 1.5.3): cada imagem
- * do renderer vira `{type:'file', mime, url}` com o data URL de verdade.
- * @param {any} payload @returns {Array<{type: string, mime: string, url: string}>}
+ * do renderer vira `{type:'file', mime, uri}` com o data URL de verdade.
+ * A chave do serve real é `uri` (HTTP 400 "Missing key at files[0][uri]"
+ * com `url`, medido na cópia isolada — xournal-e2e).
+ * @param {any} payload @returns {Array<{type: string, mime: string, uri: string}>}
  */
 function partesDeImagem(payload) {
   const imagens = Array.isArray(payload?.images) ? payload.images : [];
-  /** @type {Array<{type: string, mime: string, url: string}>} */
+  /** @type {Array<{type: string, mime: string, uri: string}>} */
   const partes = [];
   for (const imagem of imagens) {
     const url = typeof imagem?.dataUrl === 'string' ? imagem.dataUrl : '';
     const casamento = /^data:([^;,]+);base64,/.exec(url);
     if (!casamento) continue;
-    partes.push({type: 'file', mime: casamento[1], url});
+    partes.push({type: 'file', mime: casamento[1], uri: url});
   }
   return partes;
 }
@@ -396,6 +398,7 @@ function partesDeImagem(payload) {
  *   lerResume?: () => Promise<any>,
  *   idiomaUi?: () => string,
  *   fatosExportacao?: () => {cursoId: string, cursoNome: string},
+ *   capturarDisponivel?: () => boolean,
  *   markerizarHistorico?: (mensagens: any[], sessao: string) => Promise<any[]>}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
  */
@@ -582,6 +585,14 @@ export function criarMetodosTutor(deps) {
     }
   }
 
+  /** O `captureAvailable` dos payloads de connect/openSession/newSession:
+   *  o mesmo do host fiel (`captureAvailable()` = janela ou Ambitus), nunca
+   *  um false fixo — o connect-flight do renderer o lê e desligaria o
+   *  Conferir logo após o connect. */
+  function capturaDisponivelNaCarga() {
+    return typeof deps.capturarDisponivel === 'function' && deps.capturarDisponivel() === true;
+  }
+
   /** A carga completa de connect/openSession da sessão corrente. */
   async function cargaDaSessao() {
     const {loja, descricao} = await sessaoCorrenteCompleta();
@@ -592,21 +603,34 @@ export function criarMetodosTutor(deps) {
       state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
       session: descricao.path,
       sessions: loja.sessions.map(descritorPublico),
-      messages: mensagens, cards: deps.capasDeSessao(descritorPublico(descricao)), captureAvailable: false,
+      messages: mensagens, cards: deps.capasDeSessao(descritorPublico(descricao)),
+      captureAvailable: capturaDisponivelNaCarga(),
       contextUsage: await usoTutor(), resume: await resumeDaSessao(), pending: null, ...metaTutor(modelos),
     };
   }
 
+  /** @type {Promise<any> | null} */
+  let connectEmVoo = null;
   return {
-    connect: async () => {
+    /* Connect simultâneo (renderer + sonda/outro painel) compartilha o
+       MESMO voo: duas cargas concorrentes liam a loja vazia e criavam duas
+       sessões no serve, deixando S.currentSession (renderer) e
+       sessaoAtualVar (eventos) com ids diferentes — todos os eventos do
+       turno eram descartados por conversationId. */
+    connect: () => {
       if (!tutorLigado()) {
         registrarChamada('connect', 'tutor desligado');
-        throw new Error(TEXTO_OPENCODE_AUSENTE);
+        return Promise.reject(new Error(TEXTO_OPENCODE_AUSENTE));
       }
-      registrarReal('connect', 'sessão, modelos e medidor pelo OpenCode local');
-      await garantirTutor();
-      registrarReal('onEvent', 'ouvintes do turno sobre o SSE do OpenCode');
-      return cargaDaSessao();
+      if (!connectEmVoo) {
+        connectEmVoo = (async () => {
+          registrarReal('connect', 'sessão, modelos e medidor pelo OpenCode local');
+          await garantirTutor();
+          registrarReal('onEvent', 'ouvintes do turno sobre o SSE do OpenCode');
+          return await cargaDaSessao();
+        })().finally(() => { connectEmVoo = null; });
+      }
+      return connectEmVoo;
     },
     connectCancel: async () => {
       if (!tutorLigado()) {
@@ -690,9 +714,7 @@ export function criarMetodosTutor(deps) {
       tradutorTutor.aguardarAceite();
       /** @type {Record<string, unknown>} */
       const corpo = {
-        id: typeof payload?.attemptId === 'string' && payload.attemptId
-          ? payload.attemptId
-          : (globalThis.crypto?.randomUUID?.() || `msg-${Date.now()}`),
+        id: idDoFioDeMensagem(typeof payload?.attemptId === 'string' ? payload.attemptId : ''),
         text: texto, resume: true,
         ...(imagens.length ? {files: imagens} : {}),
         ...(modelo ? {model: modelo.includes('/') ? modelo : `opencode/${modelo}`} : {}),
@@ -718,14 +740,20 @@ export function criarMetodosTutor(deps) {
         descricao.label = descricao.label || 'Conversa';
         await gravarLojaSessoes(loja);
       }
-      tradutorTutor.abrirTurno(String(item.id || corpo.id));
+      /* O runId interno é o attemptId do renderer (a Mesa casa o turno
+         e as estatísticas deduplicam por ele); o id do fio (`corpo.id`)
+         é só o que o servidor ordena — medido: com ele no lugar do
+         attemptId, runId e a contagem divergiam (xournal-e2e). */
+      const idInterno = typeof payload?.attemptId === 'string' && payload.attemptId
+        ? payload.attemptId : String(item.id || corpo.id);
+      tradutorTutor.abrirTurno(idInterno);
       if (deps.registrarPromptAceito) {
         const capturas = (Array.isArray(payload?.images) ? payload.images : [])
           .filter((/** @type {any} */ imagem) => imagem && typeof imagem === 'object' && Number(imagem.capturedAt) > 0);
         const exercise = capturas.map((/** @type {any} */ imagem) => imagem.exercise)
           .find((/** @type {any} */ valor) => typeof valor === 'string' && valor.trim());
         await deps.registrarPromptAceito({
-          id: String(item.id || corpo.id), courseId, engine: 'opencode', model: String(corpo.model || ''),
+          id: idInterno, courseId, engine: 'opencode', model: String(corpo.model || ''),
           ...(capturas.length ? {attempt: 1, exercise} : {}),
         }).catch((erro) => registrarChamada('studyStatsPrompt', String(erro)));
       }
@@ -809,7 +837,8 @@ export function criarMetodosTutor(deps) {
       return {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
         session: descricao.path, sessions: loja.sessions.map(descritorPublico),
-        messages: [], cards: deps.capasDeSessao(descritorPublico(descricao)), captureAvailable: false,
+        messages: [], cards: deps.capasDeSessao(descritorPublico(descricao)),
+        captureAvailable: capturaDisponivelNaCarga(),
         contextUsage: await usoTutor(), resume: await resumeDaSessao(), pending: null, ...metaTutor(modelos),
       };
     },
@@ -834,7 +863,8 @@ export function criarMetodosTutor(deps) {
       return {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
         session: descricao.path, sessions: loja.sessions.map(descritorPublico),
-        messages: mensagens, cards: deps.capasDeSessao(descritorPublico(descricao)), captureAvailable: false,
+        messages: mensagens, cards: deps.capasDeSessao(descritorPublico(descricao)),
+        captureAvailable: capturaDisponivelNaCarga(),
         contextUsage: await usoTutor(), resume: await resumeDaSessao(), pending: null, ...metaTutor(modelos),
       };
     },
@@ -1008,7 +1038,7 @@ export function criarMetodosTutor(deps) {
       }
       tradutorTutor.aguardarAceite();
       const corpo = {
-        id: globalThis.crypto?.randomUUID?.() || `msg-r-${Date.now()}`,
+        id: idDoFioDeMensagem(''),
         text: anterior.text, resume: true,
         ...(anterior.files?.length ? {files: anterior.files} : {}),
         ...(anterior.modelo ? {model: anterior.modelo} : {}),

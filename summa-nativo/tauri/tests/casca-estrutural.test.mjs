@@ -128,6 +128,7 @@ test('trava de locale: fiel e porte recusam despejo com locale ≠ pt-BR', () =>
   assert.match(shim, /shim-placeholder-padrao/, 'o override da cor padrão do placeholder está no shim');
   assert.match(shim, /input::placeholder\{color:rgb\(117,117,117\);opacity:1\}/, 'a cor é a medida na fiel nos dois temas');
   assert.doesNotMatch(shim, /textarea::placeholder\{color:rgb\(117,117,117\)/, 'textarea fica fora: a regra fiel var(--faint) manda (G2/G3)');
+  assert.match(shim, /summa-composer::placeholder\{color:inherit\}/, 'o host do composer herda a tinta como na fiel (Chromium 22/244; WebKit pintava o padrão 169 — medido no par do chip, opencode-paridade-estrutural)');
   assert.match(shim, /systemLocale: \(\) => configCasca\?\.systemLocale \|\| localeSistema/, 'a casca expõe o systemLocale do Rust ao renderer');
   assert.match(ler('src-tauri/src/lib.rs'), /preferredLanguages\(\)/, 'o Rust lê as línguas preferidas do SO (caso B)');
 });
@@ -293,12 +294,14 @@ test('spinner do Backup: override só nos pseudo-elementos dos campos numéricos
   assert.doesNotMatch(shim, /\.mesa-bkp input\[type="number"\]\{[^}]*appearance/, 'o appearance do campo segue auto; só os pseudo somem');
 });
 
-test('checkbox do Plano: override escopado repõe caixa 14px de raio 2px da fiel', () => {
+test('checkbox do Plano: override escopado repõe caixa 14px e raios medidos da fiel (2,5px desmarcada / 2px marcada)', () => {
   const shim = ler('casca-real/shim-boot.mjs');
   assert.match(shim, /\.study-plan-row>input\[type=checkbox\]\{[^}]*appearance:none/, 'appearance none escopado na linha do Plano');
-  assert.match(shim, /\.study-plan-row>input\[type=checkbox\]\{[^}]*border-radius:2px/, 'raio 2px medido na fiel (porte pintava ~6px)');
+  assert.match(shim, /\.study-plan-row>input\[type=checkbox\]\{[^}]*border-radius:2\.5px/, 'raio 2,5px medido na fiel desmarcada (contorno externo de 5 dev px)');
+  assert.match(shim, /input\[type=checkbox\]:checked\{[^}]*border-radius:2px/, 'raio 2px medido na fiel marcada (≈4 dev px)');
   assert.match(shim, /input\[type=checkbox\]:checked\{[^}]*var\(--accent-fill\)/, 'marcada com o preenchimento do acento');
-  assert.match(shim, /input\[type=checkbox\]:checked::after\{/, 'a marca da fiel é redesenhada, não a do UA');
+  assert.match(shim, /input\[type=checkbox\]:checked::after\{[^}]*clip-path:/, 'a marca da fiel é redesenhada pelo polígono medido, não a do UA');
+  assert.match(shim, /const marca = 'polygon\(2\.03px 7\.83px/, 'polígono de 6 vértices medido na fiel presente no override');
   assert.match(shim, /aplicarEstiloCheckboxPlano\(\);/, 'o boot aplica o override da checkbox');
   assert.doesNotMatch(shim, /(^|\n)input\[type=checkbox\]\{[^}]*appearance:none/, 'sem regra genérica: o escopo é a linha do Plano');
 });

@@ -1,0 +1,4 @@
+{"ts":"2026-12-16T13:01:11.705Z","level":"info","area":"ambitus","msg":"ambitus: ponte no ar na porta 62586"}
+{"ts":"2026-12-16T13:01:13.002Z","level":"info","area":"opencode","msg":"servidor da Mesa em http://127.0.0.1:62593 (pid 38523)"}
+{"ts":"2026-12-16T13:01:13.379Z","level":"info","area":"opencode","msg":"MCP mesa conectado em 259 ms"}
+{"ts":"2026-12-16T13:02:27.576Z","level":"info","area":"opencode","msg":"saiu com código 0 antes da porta; saída: server listening on http://127.0.0.1:62593"}

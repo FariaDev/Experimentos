@@ -797,6 +797,16 @@ Cada item: o que ele precisa fazer e o que já está pronto.
    h1/h2 têm `font-size` fixo em pt (20 pt/14,5 pt). Quebras e escala do
    corpo iguais às da 1.5.3; a correção do pdf-escala não reduziu os
    títulos. Só o Lucas fecha.
+10. **Celular — popover do QR, 1 CAIXA por tema** (item 5 da PARIDADE,
+   `[~]`, Duet 16/12 08:3x BRT, opção b): `span "Ou digite no navegador
+   do celular:"` fiel `[831,440,168,15]` × porte `[831,442,168,14]`
+   (dy=2, dh=1, acima da tolerância de 1 px); pai `.phone-address` 302×52
+   igual; texto/largura/estilos computados iguais. Prova do subagente
+   (`scripts/provar-residual-phonepar.mjs` → `capturas-phone-par-estrutural/residual-popover-prova.txt`):
+   tinta dos glifos no mesmo retângulo relativo ao pai, mesmas quebras,
+   0 pixel forte fora de glifo nos dois temas. Não vale o critério de
+   motor (a caixa anda); não se imita a métrica no CSS do produto. Só o
+   Lucas fecha.
 
 NÃO são do Lucas (seguem com fatias nossas): GeoGebra (prova do
 critério de motor em curso; deslocamento vira correção), seleção/
@@ -5386,3 +5396,26 @@ Sobre entregue (aguardando OK) / OpenCode real (rodando) → A notificacoes (rod
 - Par: página claro/escuro 31×31 linhas, 0 falhas, PNG 0 px diferentes; popover 1 CAIXA/tema (`span "Ou digite…"` dy=2/dh=1). A prova de motor (`provar-residual-phonepar.mjs`) dá 0 pixel forte fora de glifo; a decisão de aceite é do Duet.
 - **CI da branch `49773009990` verde nos 3 SOs em `39ea47a`**; **Mac `orq3/suite-phone-par-estrutural-39ea47a.log` verde**: md5 `8dd913034adcae97cbe404fef57660c2` (`Summa.app`), janela 10/10 50,4 s, atualizador 4/4 PASS, reais 3283 md5 `fb01309e…` igual, df 36094584.
 - Slots: `plano-checkbox` lançada (child `thread:delegated-task:command%3Amcp%3A7dd45cad-5ad2-4a1b-a8b6-837ec8ddfb06%3Adelegate-task%3A4689f5d5-1567-466c-a6d2-398406e0dbf1`, worktree `/Volumes/Hd 1tb/summa-slices/plano-checkbox`, base `d66c3f5`, pedido `orq5/pedido-plano-checkbox.md`); vivas 3/3 (opencode-paridade-estrutural, xournal-e2e, plano-checkbox).
+
+### MERGE phone-par-estrutural (OK do Duet 16/12 ~08:30 BRT; orquestradora 5)
+- Branch sincronizada com a fase-1 `5791593` (merge só de docs) → **`b3c4980`**. Testes direcionados rodados de novo em **bash** (achado do Duet: no zsh `$T` não quebra em palavras; o "89/89" anterior tinha lista explícita, não variável): `ℹ tests 89 / pass 89 / fail 0`; gerador "shim inalterado" `sha256-vBIWq0Gf…`.
+- Push só de docs não dispara o workflow (filtro `paths: summa-nativo/tauri/**`): disparei `workflow_dispatch` na branch → **CI `49787440713` verde nos 3 SOs no sha exato `b3c4980`** (o `39ea47a` tinha o `49773009990` verde). Merge `--ff-only` na fase-1 `5791593` → **`b3c4980`**; push; atalho da fase-1 `49790254790` success. Mac de `39ea47a` (mesmo código): md5 `8dd91303…`, janela 10/10, atualizador 4/4, reais iguais.
+- Item 5 segue `[~]`; residual do popover na lista "Itens [~] que só o Lucas fecha" (nº 10).
+- Regra daqui em diante: listas de testes só em bash ou com array.
+
+### MERGE xournal-e2e (OK do Duet 10:22 BRT; orquestradora 5)
+- Retomada OpenCode (child `…7db5ccd2…`): `483949a` + `2d4ab28`; sync pela orquestradora `67824e1` → teste da fatia corrigido para não depender da ordem da whitelist `c5c288b` → sync com phone **`035bd0c`**. `npm test` em bash 962/959/0/3, check 366, fidelidade 673; CI branch **`49791060516` verde 3 SOs em `035bd0c`**; Mac `orq3/suite-xournal-e2e-035bd0c.log` md5 `7aa5ebd7…`, janela 10/10 61,9 s, atualizador 4/4, reais iguais. Merge `--ff-only` `1114911` → **`035bd0c`**; atalho `49808248099` success.
+- Correções: `files[].uri` (HTTP 400 com `url` no serve real), id `msg_` do fio, `captureAvailable` real nos payloads, `connect` concorrente num voo só. Provas ponta a ponta 4/4 (porte/fiel × claro/escuro) com Xournal++ 1.3.4 real e `.xopp` sintético; cópia `HX7pMY` inexistente e `BzISoj` apagada com prova; `auth.json` 2316 B / mtime_ns 1789229617905086667 antes=depois (só stat).
+- Item 6 segue `[~]`: na fiel a captura nativa não rodou (a árvore-fonte 1.5.3 não traz o helper `visual-check`); usou a fixture do produto com a foto real da janela isolada. Dono: porte/orquestradora (ou Lucas com o app 1.5.3 instalado).
+
+### MERGE plano-checkbox (OK do Duet 10:22 BRT)
+- Subagente OpenCode `35db5df`; syncs `00fe626` → `84563c2` → (sobre xournal) **`0e83d37`**. Testes direcionados em bash 58/58; CI branch `49794289026` (84563c2) e **`49808346003` (0e83d37) verdes 3 SOs**; Mac `orq3/suite-plano-checkbox-84563c2.log` md5 `832f76a1…`, janela 10/10 54,8 s, atualizador 4/4, reais iguais. Merge `--ff-only` `035bd0c` → **`0e83d37`**; atalho `49811275121` success.
+- Shim `aplicarEstiloCheckboxPlano`: raio 2,5 px desmarcada / 2 px marcada, interior escuro `#3B3B3B`, marca por `clip-path` com 6 vértices medidos. Depois × fiel (par travado, 2 temas): centróide 0,08 px dev, bbox da marca 0,1 px, raio 0,1 px, cores 0, área −2%.
+- **Diferenças aceitas pelo Duet (10:22 BRT):** (1) os **27 ESTILO** do computado da checkbox (appearance/fundo/borda/raios: pintura externa do override × UA), por serialização, já que a pintura medida bate (cores 0, centróide 0,08 px, bbox e raio 0,1 px); (2) o **1 ESTILO `oklab`** (claro `0.309184…` × `0.309186 0 0`; escuro `0.924934…` × `0.92494 0 0`) só como serialização da mesma cor, pixel igual — não fecha o item 9.
+- Item Plano segue `[~]`; lacunas com dono (porte/orquestradora): checkbox do Backup 13 px com o override antigo; `:focus-visible`/hover/desabilitado não medidos; estado vazio do Plano sem captura.
+
+### Decisões do Duet 10:22 (registradas)
+- `opencode-paridade-estrutural` `f19b19e`: OK em terceiro, com re-sync e CI no sha final. Os **636 CAIXA fora da vista NÃO são motor**: item segue `[~]`; fatia **`opencode-popover-rolagem`** lançada (OpenCode DeepSeek, child `thread:delegated-task:command%3Amcp%3Ac80ab2a9-abc6-450d-a643-5c2252d5f268%3Adelegate-task%3A3b88701a-e89b-4708-9ce8-c5fd057b7575`, worktree `/Volumes/Hd 1tb/summa-slices/opencode-popover-rolagem`, base `f19b19e`, pedido `orq5/pedido-opencode-popover-rolagem.md`), com recaptura da fiel sem o anel de foco.
+- Título da sessão ("Sessão de 16/12…" × "Conversa 1") e sufixo "Plano · agora…": diferenças de texto → fix na fila (junto da `opencode-catalogo`).
+- **Novo `[~]` Host OpenCode — catálogo de modelos:** na prova do Xournal o porte conectou com 92 modelos e aceitou `opencode/nemotron-3.5-super-vl-free`; a fiel conectou com 126 e recusou nemotron/deepseek-v4.1-flash-free/muse-ember-1.1-free (`modelUnavailable`), aceitando `opencode-go/subq-savant-1.4-free`. Fatia `opencode-catalogo` depois do merge da `opencode-paridade-estrutural` (mesmo serve, config nova). Dono: porte/orquestradora.
+- `acessibilidade-mac` entregue (`4692c64`, sync `1bc9f63`, CI `49806420012` verde 3 SOs, Mac `3859a615…` verde): MARCO a enviar.

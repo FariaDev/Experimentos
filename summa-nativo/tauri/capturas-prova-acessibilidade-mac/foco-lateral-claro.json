@@ -1,0 +1,113 @@
+{
+  "tema": "claro",
+  "data": "2026-12-16T13:09:17.452Z",
+  "bundle": "/tmp/summa-acessibilidade-mac/Summa-acessmac.app",
+  "solturas": [
+    {
+      "ciclo": 1,
+      "tema": "claro",
+      "titulosJanelas": [
+        "Chat lateral",
+        "Summa — Curso sintético B9"
+      ],
+      "amostras": [
+        {
+          "ms": 250,
+          "papel": "",
+          "domId": "",
+          "titulo": "",
+          "focado": "",
+          "frente": "",
+          "erro": "-25212",
+          "valor": ""
+        },
+        {
+          "ms": 900,
+          "papel": "AXTextArea",
+          "domId": "sidechat-prompt",
+          "titulo": "Mensagem no chat lateral",
+          "focado": "1",
+          "frente": "1",
+          "erro": "",
+          "valor": ""
+        },
+        {
+          "ms": 1800,
+          "papel": "AXTextArea",
+          "domId": "sidechat-prompt",
+          "titulo": "Mensagem no chat lateral",
+          "focado": "1",
+          "frente": "1",
+          "erro": "",
+          "valor": ""
+        }
+      ],
+      "focoEstavel": "AXTextArea titulo=Mensagem no chat lateral domId=sidechat-prompt focado=1 frente=1 valor=",
+      "compositorFocado": true
+    },
+    {
+      "ciclo": 2,
+      "tema": "claro",
+      "titulosJanelas": [
+        "Chat lateral",
+        "Summa — Curso sintético B9"
+      ],
+      "amostras": [
+        {
+          "ms": 250,
+          "papel": "",
+          "domId": "",
+          "titulo": "",
+          "focado": "",
+          "frente": "",
+          "erro": "-25212",
+          "valor": ""
+        },
+        {
+          "ms": 900,
+          "papel": "AXTextArea",
+          "domId": "sidechat-prompt",
+          "titulo": "Mensagem no chat lateral",
+          "focado": "1",
+          "frente": "1",
+          "erro": "",
+          "valor": ""
+        },
+        {
+          "ms": 1800,
+          "papel": "AXTextArea",
+          "domId": "sidechat-prompt",
+          "titulo": "Mensagem no chat lateral",
+          "focado": "1",
+          "frente": "1",
+          "erro": "",
+          "valor": ""
+        }
+      ],
+      "focoEstavel": "AXTextArea titulo=Mensagem no chat lateral domId=sidechat-prompt focado=1 frente=1 valor=",
+      "compositorFocado": true
+    }
+  ],
+  "reacoplamentos": [
+    {
+      "ciclo": 1,
+      "tema": "claro",
+      "titulosJanelas": [
+        "Summa — Curso sintético B9"
+      ],
+      "foco": "AXTextArea titulo=Mensagem no chat lateral domId=sidechat-prompt focado=1 frente=1 valor=",
+      "compositorFocado": true
+    },
+    {
+      "ciclo": 2,
+      "tema": "claro",
+      "titulosJanelas": [
+        "Summa — Curso sintético B9"
+      ],
+      "foco": "AXTextArea titulo=Mensagem no chat lateral domId=sidechat-prompt focado=1 frente=1 valor=",
+      "compositorFocado": true
+    }
+  ],
+  "totalSolturas": 2,
+  "totalCompositorFocado": 2
+}

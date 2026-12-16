@@ -1,0 +1,117 @@
+{
+  "viewportCss": {
+    "largura": 1191,
+    "altura": 763
+  },
+  "pares": [
+    {
+      "estado": "popover",
+      "tema": "claro",
+      "viewportCss": {
+        "largura": 1191,
+        "altura": 763
+      },
+      "pngFiel": {
+        "largura": 2382,
+        "altura": 1526
+      },
+      "pngPorte": {
+        "largura": 2382,
+        "altura": 1526
+      },
+      "localeFiel": "pt-BR",
+      "localePorte": "pt-BR",
+      "linhasFiel": 164,
+      "linhasPorte": 156,
+      "linhasEscopoFiel": 11,
+      "linhasEscopoPorte": 11,
+      "falhas": 1,
+      "caixaMaior1px": 1,
+      "avisos": 0,
+      "relatorio": "claro-popover-estrutural.txt"
+    },
+    {
+      "estado": "pagina",
+      "tema": "claro",
+      "viewportCss": {
+        "largura": 1191,
+        "altura": 763
+      },
+      "pngFiel": {
+        "largura": 2382,
+        "altura": 1526
+      },
+      "pngPorte": {
+        "largura": 2382,
+        "altura": 1526
+      },
+      "localeFiel": "en-US",
+      "localePorte": "en-US",
+      "linhasFiel": 31,
+      "linhasPorte": 31,
+      "linhasEscopoFiel": 31,
+      "linhasEscopoPorte": 31,
+      "falhas": 0,
+      "caixaMaior1px": 0,
+      "avisos": 0,
+      "relatorio": "claro-pagina-estrutural.txt"
+    },
+    {
+      "estado": "popover",
+      "tema": "escuro",
+      "viewportCss": {
+        "largura": 1191,
+        "altura": 763
+      },
+      "pngFiel": {
+        "largura": 2382,
+        "altura": 1526
+      },
+      "pngPorte": {
+        "largura": 2382,
+        "altura": 1526
+      },
+      "localeFiel": "pt-BR",
+      "localePorte": "pt-BR",
+      "linhasFiel": 164,
+      "linhasPorte": 156,
+      "linhasEscopoFiel": 11,
+      "linhasEscopoPorte": 11,
+      "falhas": 1,
+      "caixaMaior1px": 1,
+      "avisos": 0,
+      "relatorio": "escuro-popover-estrutural.txt"
+    },
+    {
+      "estado": "pagina",
+      "tema": "escuro",
+      "viewportCss": {
+        "largura": 1191,
+        "altura": 763
+      },
+      "pngFiel": {
+        "largura": 2382,
+        "altura": 1526
+      },
+      "pngPorte": {
+        "largura": 2382,
+        "altura": 1526
+      },
+      "localeFiel": "en-US",
+      "localePorte": "en-US",
+      "linhasFiel": 31,
+      "linhasPorte": 31,
+      "linhasEscopoFiel": 31,
+      "linhasEscopoPorte": 31,
+      "falhas": 0,
+      "caixaMaior1px": 0,
+      "avisos": 0,
+      "relatorio": "escuro-pagina-estrutural.txt"
+    }
+  ],
+  "totais": {
+    "pares": 4,
+    "falhas": 2,
+    "caixaMaior1px": 2
+  }
+}

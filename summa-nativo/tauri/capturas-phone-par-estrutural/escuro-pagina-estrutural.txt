@@ -1,0 +1,5 @@
+par: pagina × escuro (viewport CSS 1191×763; tolerância CAIXA 1 px)
+fiel: locale en-US, 31 linhas (escopo 31)
+porte: locale en-US, 31 linhas (escopo 31)
+falhas: 0 (CAIXA>1px: 0)
+avisos de métrica: 0

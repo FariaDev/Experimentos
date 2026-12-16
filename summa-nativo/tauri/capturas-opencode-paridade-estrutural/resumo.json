@@ -1,0 +1,435 @@
+{
+  "fatia": "opencode-paridade-estrutural",
+  "data": "2026-12-16",
+  "metodo": "estrutural-comparar (scripts/estrutural.mjs): texto/attrs/estilo exatos, caixa com tolerância de 1 px; escopo por tela/painel; estados travados",
+  "basesNormalizadas": [
+    "/Volumes/Hd 1tb/summa-slices/opencode-paridade-estrutural-copia-N3SFGT/meta/iso7-porte-escuro-provedores/runtime",
+    "/Volumes/Hd 1tb/summa-slices/opencode-paridade-estrutural-copia-N3SFGT/meta/iso7-porte-claro-provedores/runtime",
+    "/Volumes/Hd 1tb/summa-slices/opencode-paridade-estrutural-copia-N3SFGT/meta/iso8-porte-escuro-modelos/runtime",
+    "/Volumes/Hd 1tb/summa-slices/opencode-paridade-estrutural-copia-N3SFGT/meta/iso7-porte-claro-modelos/runtime",
+    "/Volumes/Hd 1tb/summa-slices/opencode-paridade-estrutural-copia-N3SFGT/meta/iso7-porte-escuro-chip/runtime",
+    "/Volumes/Hd 1tb/summa-slices/opencode-paridade-estrutural-copia-N3SFGT/meta/iso7-porte-claro-chip/runtime",
+    "/Volumes/Hd 1tb/summa-slices/opencode-paridade-estrutural-copia-N3SFGT/meta/iso7-porte-escuro-provedores",
+    "/Volumes/Hd 1tb/summa-slices/opencode-paridade-estrutural-copia-N3SFGT/meta/iso3-fiel-escuro/runtime153",
+    "/Volumes/Hd 1tb/summa-slices/opencode-paridade-estrutural-copia-N3SFGT/meta/iso7-porte-claro-provedores",
+    "/Volumes/Hd 1tb/summa-slices/opencode-paridade-estrutural-copia-N3SFGT/meta/iso5-fiel-claro/runtime153",
+    "/Volumes/Hd 1tb/summa-slices/opencode-paridade-estrutural-copia-N3SFGT/meta/iso8-porte-escuro-modelos",
+    "/Volumes/Hd 1tb/summa-slices/opencode-paridade-estrutural-copia-N3SFGT/meta/iso7-porte-claro-modelos",
+    "/Volumes/Hd 1tb/summa-slices/opencode-paridade-estrutural-copia-N3SFGT/meta/iso7-porte-escuro-chip",
+    "/Volumes/Hd 1tb/summa-slices/opencode-paridade-estrutural-copia-N3SFGT/meta/iso7-porte-claro-chip",
+    "/Volumes/Hd 1tb/summa-slices/opencode-paridade-estrutural-copia-N3SFGT/meta/iso3-fiel-escuro",
+    "/Volumes/Hd 1tb/summa-slices/opencode-paridade-estrutural-copia-N3SFGT/meta/iso5-fiel-claro",
+    "/Volumes/Hd 1tb/summa-slices/opencode-paridade-estrutural-copia-N3SFGT/master",
+    "/Volumes/Hd 1tb/summa-slices/opencode-paridade-estrutural-copia-N3SFGT/porte",
+    "/Volumes/Hd 1tb/summa-slices/opencode-paridade-estrutural-copia-N3SFGT/fiel"
+  ],
+  "pares": [
+    {
+      "estado": "chip",
+      "tema": "claro",
+      "escopo": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)",
+      "dumps": {
+        "fiel": "fiel-claro-chip.json",
+        "porte": "porte-claro-chip.json"
+      },
+      "pngs": {
+        "fiel": {
+          "arquivo": "fiel-claro-chip.png",
+          "dimensoes": {
+            "width": 2200,
+            "height": 1400
+          }
+        },
+        "porte": {
+          "arquivo": "porte-claro-chip.png",
+          "dimensoes": {
+            "width": 2200,
+            "height": 1400
+          }
+        }
+      },
+      "viewportConteudo": {
+        "fiel": [
+          0,
+          0,
+          1100,
+          668
+        ],
+        "porte": [
+          0,
+          0,
+          1100,
+          668
+        ]
+      },
+      "linhas": {
+        "fielTotal": 151,
+        "porteTotal": 152,
+        "fielEscopo": 40,
+        "porteEscopo": 40
+      },
+      "falhas": 1,
+      "falhasPorCategoria": {
+        "ESTILO": 1
+      },
+      "caixaMaior1Px": 0,
+      "visivel": null,
+      "avisosDeMetrica": 0,
+      "relatorio": "chip-claro-estrutural.txt"
+    },
+    {
+      "estado": "chip",
+      "tema": "escuro",
+      "escopo": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)",
+      "dumps": {
+        "fiel": "fiel-escuro-chip.json",
+        "porte": "porte-escuro-chip.json"
+      },
+      "pngs": {
+        "fiel": {
+          "arquivo": "fiel-escuro-chip.png",
+          "dimensoes": {
+            "width": 2200,
+            "height": 1400
+          }
+        },
+        "porte": {
+          "arquivo": "porte-escuro-chip.png",
+          "dimensoes": {
+            "width": 2200,
+            "height": 1400
+          }
+        }
+      },
+      "viewportConteudo": {
+        "fiel": [
+          0,
+          0,
+          1100,
+          668
+        ],
+        "porte": [
+          0,
+          0,
+          1100,
+          668
+        ]
+      },
+      "linhas": {
+        "fielTotal": 151,
+        "porteTotal": 152,
+        "fielEscopo": 40,
+        "porteEscopo": 40
+      },
+      "falhas": 1,
+      "falhasPorCategoria": {
+        "ESTILO": 1
+      },
+      "caixaMaior1Px": 0,
+      "visivel": null,
+      "avisosDeMetrica": 0,
+      "relatorio": "chip-escuro-estrutural.txt"
+    },
+    {
+      "estado": "provedores",
+      "tema": "claro",
+      "escopo": "body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(6)>div:nth-of-type(3)",
+      "dumps": {
+        "fiel": "fiel-claro-provedores.json",
+        "porte": "porte-claro-provedores.json"
+      },
+      "pngs": {
+        "fiel": {
+          "arquivo": "fiel-claro-provedores.png",
+          "dimensoes": {
+            "width": 2200,
+            "height": 1400
+          }
+        },
+        "porte": {
+          "arquivo": "porte-claro-provedores.png",
+          "dimensoes": {
+            "width": 2200,
+            "height": 1400
+          }
+        }
+      },
+      "viewportConteudo": {
+        "fiel": [
+          0,
+          0,
+          1100,
+          668
+        ],
+        "porte": [
+          0,
+          0,
+          1100,
+          668
+        ]
+      },
+      "linhas": {
+        "fielTotal": 250,
+        "porteTotal": 251,
+        "fielEscopo": 47,
+        "porteEscopo": 47
+      },
+      "falhas": 0,
+      "falhasPorCategoria": {},
+      "caixaMaior1Px": 0,
+      "visivel": null,
+      "avisosDeMetrica": 0,
+      "relatorio": "provedores-claro-estrutural.txt"
+    },
+    {
+      "estado": "provedores",
+      "tema": "escuro",
+      "escopo": "body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(6)>div:nth-of-type(3)",
+      "dumps": {
+        "fiel": "fiel-escuro-provedores.json",
+        "porte": "porte-escuro-provedores.json"
+      },
+      "pngs": {
+        "fiel": {
+          "arquivo": "fiel-escuro-provedores.png",
+          "dimensoes": {
+            "width": 2200,
+            "height": 1400
+          }
+        },
+        "porte": {
+          "arquivo": "porte-escuro-provedores.png",
+          "dimensoes": {
+            "width": 2200,
+            "height": 1400
+          }
+        }
+      },
+      "viewportConteudo": {
+        "fiel": [
+          0,
+          0,
+          1100,
+          668
+        ],
+        "porte": [
+          0,
+          0,
+          1100,
+          668
+        ]
+      },
+      "linhas": {
+        "fielTotal": 250,
+        "porteTotal": 251,
+        "fielEscopo": 47,
+        "porteEscopo": 47
+      },
+      "falhas": 0,
+      "falhasPorCategoria": {},
+      "caixaMaior1Px": 0,
+      "visivel": null,
+      "avisosDeMetrica": 0,
+      "relatorio": "provedores-escuro-estrutural.txt"
+    },
+    {
+      "estado": "modelos",
+      "tema": "claro",
+      "escopo": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(8)",
+      "dumps": {
+        "fiel": "fiel-claro-modelos-estrutural.json",
+        "porte": "porte-claro-modelos.json"
+      },
+      "pngs": {
+        "fiel": {
+          "arquivo": "fiel-claro-modelos.png",
+          "dimensoes": {
+            "width": 2200,
+            "height": 1400
+          }
+        },
+        "porte": {
+          "arquivo": "porte-claro-modelos.png",
+          "dimensoes": {
+            "width": 2200,
+            "height": 1400
+          }
+        }
+      },
+      "viewportConteudo": {
+        "fiel": [
+          0,
+          0,
+          1100,
+          668
+        ],
+        "porte": [
+          0,
+          0,
+          1100,
+          668
+        ]
+      },
+      "linhas": {
+        "fielTotal": 1160,
+        "porteTotal": 1161,
+        "fielEscopo": 1009,
+        "porteEscopo": 1009
+      },
+      "opcoesDeModelo": {
+        "fiel": 94,
+        "porte": 94
+      },
+      "falhas": 730,
+      "falhasPorCategoria": {
+        "ESTILO": 94,
+        "CAIXA": 636
+      },
+      "caixaMaior1Px": 636,
+      "visivel": {
+        "linhasFiel": 128,
+        "linhasPorte": 128,
+        "falhas": 7,
+        "falhasPorCategoria": {
+          "ESTILO": 7
+        },
+        "caixaMaior1Px": 0
+      },
+      "avisosDeMetrica": 0,
+      "relatorio": "modelos-claro-estrutural.txt"
+    },
+    {
+      "estado": "modelos",
+      "tema": "escuro",
+      "escopo": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(8)",
+      "dumps": {
+        "fiel": "fiel-escuro-modelos-estrutural.json",
+        "porte": "porte-escuro-modelos.json"
+      },
+      "pngs": {
+        "fiel": {
+          "arquivo": "fiel-escuro-modelos.png",
+          "dimensoes": {
+            "width": 2200,
+            "height": 1400
+          }
+        },
+        "porte": {
+          "arquivo": "porte-escuro-modelos.png",
+          "dimensoes": {
+            "width": 2200,
+            "height": 1400
+          }
+        }
+      },
+      "viewportConteudo": {
+        "fiel": [
+          0,
+          0,
+          1100,
+          668
+        ],
+        "porte": [
+          0,
+          0,
+          1100,
+          668
+        ]
+      },
+      "linhas": {
+        "fielTotal": 1160,
+        "porteTotal": 1161,
+        "fielEscopo": 1009,
+        "porteEscopo": 1009
+      },
+      "opcoesDeModelo": {
+        "fiel": 94,
+        "porte": 94
+      },
+      "falhas": 730,
+      "falhasPorCategoria": {
+        "ESTILO": 94,
+        "CAIXA": 636
+      },
+      "caixaMaior1Px": 636,
+      "visivel": {
+        "linhasFiel": 128,
+        "linhasPorte": 128,
+        "falhas": 7,
+        "falhasPorCategoria": {
+          "ESTILO": 7
+        },
+        "caixaMaior1Px": 0
+      },
+      "avisosDeMetrica": 0,
+      "relatorio": "modelos-escuro-estrutural.txt"
+    }
+  ],
+  "totais": {
+    "pares": 6,
+    "falhasEscopoTotal": 1462,
+    "caixaMaior1PxEscopoTotal": 1272,
+    "falhasVisiveis": 16,
+    "caixaMaior1PxVisiveis": 0
+  },
+  "catalogoFielConnect": {
+    "claro": {
+      "arquivo": "fiel-claro-modelos.json",
+      "count": 126,
+      "connect": {
+        "stateModel": null,
+        "sessions": [
+          {
+            "label": "16/12, 07:02",
+            "title": null
+          }
+        ],
+        "modelsCount": 126,
+        "provedores": {
+          "opencode-go": 32,
+          "openai": 81,
+          "meta": 6,
+          "xai": 7
+        },
+        "gratisNaLista": false
+      }
+    },
+    "escuro": {
+      "arquivo": "fiel-escuro-modelos.json",
+      "count": 126,
+      "connect": {
+        "stateModel": null,
+        "sessions": [
+          {
+            "label": "16/12, 07:22",
+            "title": null
+          }
+        ],
+        "modelsCount": 126,
+        "provedores": {
+          "opencode-go": 32,
+          "openai": 81,
+          "meta": 6,
+          "xai": 7
+        },
+        "gratisNaLista": false
+      }
+    }
+  },
+  "custoZero": {
+    "modelo": "opencode/muse-ember-1.1-free",
+    "provider": "opencode",
+    "id": "muse-ember-1.1-free",
+    "name": "Muse Ember 1.1 Free",
+    "cost": {
+      "input": 0,
+      "output": 0,
+      "cache": {
+        "read": 0,
+        "write": 0
+      }
+    },
+    "custoZero": true,
+    "via": "GET /api/model (opencode serve isolado na cópia)"
+  }
+}
