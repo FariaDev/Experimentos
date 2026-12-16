@@ -231,3 +231,226 @@ qualquer recaptura nesta base precisa do mesmo cuidado.
 - `df -k /` ao fim: 32.773.232 KiB livres (30% usado).
 - Processos próprios (fiel/porte/build) encerrados; bases próprias e
   espelhos de cache removidos após as capturas.
+
+## Rodada 2 (16/12/2026) — revisão da orquestradora
+
+Revisão `orq5/revisao-tutor-pre-mono.md` sobre o HEAD `f948ac3`. Branch
+`t3/tutor-pre-mono`; sem push; `casca-real/src` intocado
+(`verify:fidelidade` 673/673). Esta seção mede e entrega a prova pedida;
+não decido aceite de diferença.
+
+### 1. Gate por motor (achado 1)
+
+- Novo módulo `casca-real/pre-mono-shim.mjs` (embutido pelo gerador
+  depois de `apoio-shim.mjs`): `plataformaUsaCorrecoesWebKit(plataforma)`
+  devolve `true` em `darwin`/`linux` e `false` em `win32` (recusa
+  plataforma vazia nomeadamente);
+  `aplicarCorrecoesPreMonoWebKit(documento, plataforma, registrarReal)`
+  retorna antes de tocar no DOM em `win32` e só então aplica
+  `aplicarFonteMonoPeso600` + `aplicarEstiloPreMono`.
+- O shim chama
+  `aplicarCorrecoesPreMonoWebKit(..., plataformaAtual(), registrarReal)`
+  no boot (mesma fonte de `resolverPlataforma`: `casca_config().platform`
+  com fallback `navigator.platform`), depois de `lerConfigCasca()`.
+  Nenhum `<style>` dos dois overrides é inserido em `win32`; em
+  `darwin`/`linux` entram `shim-fonte-mono-600` e `shim-pre-mono`.
+- Teste comportamental em `tests/casca-tutor-pre-mono.test.mjs`: documento
+  falso com `CSSFontFaceRule` falsa e `styleSheets`; prova 0 `<style>` e 0
+  eventos em `win32` (inclusive via `resolverPlataforma('windows', ...)`),
+  2 `<style>` idempotentes em `darwin` e `linux`, conteúdo da face 600
+  (Medium absolutizada contra a folha) e regras emitidas. Saída vermelha
+  contra `f948ac3`: 3/6 vermelhos (módulo ausente, regras e
+  chamada no boot); verde: 6/6.
+
+### 2. Traço do `const` (achado 2)
+
+Método em `scripts/analisar-traco-pre-mono.mjs`: recorte de 104×51 px de
+dispositivo em volta de `constSpan.rect` (DPR 2; +32 px CSS da barra de
+título na foto da janela); área de tinta = soma da cobertura subpixel
+projetada da cor do fundo para a cor da tinta (cores lidas do recorte);
+largura média do traço = 2 × distância chamfer média no esqueleto
+Zhang-Suen da máscara de cobertura ≥ 0,5. Recortes ampliados 6× (nearest)
+em `capturas-tutor-pre-mono/rodada2/traco/`, com `traco-{claro,escuro}.png`
+na ordem **fiel | porte antes (`f948` base) | porte r1 (`depois`) | porte
+rodada 2**. Números idênticos nos dois temas (claro / escuro):
+
+| Fonte | Área de tinta px² | Máscara ≥0,5 px² | Esqueleto px | Largura média do traço px | Caixa da tinta | Avanço CSS |
+| --- | --- | --- | --- | --- | --- | --- |
+| Fiel 1.5.3 | 757,0 / 756,6 | 764 / 764 | 178 / 178 | **4,369 / 4,369** | [8,15,93,37] | 45,000 |
+| Porte antes (`f948`) | 701,7 / 701,5 | 701 / 699 | 167 / 168 | 4,161 / 4,160 | [8,16,97,37] | 47,0833 |
+| Porte r1 (face 600 sem síntese) | 545,5 / 545,2 | 539 / 539 | 184 / 184 | 3,250 / 3,250 | [8,15,93,35] | 45,000 |
+| **Porte rodada 2** (`-webkit-text-stroke:0.5px`) | **758,2 / 757,7** | 768 / 769 | 173 / 173 | **4,400 / 4,405** | [8,15,93,36] | **45,000** |
+
+O r1 confirmou o achado: a face 600 com a Medium tirou a síntese e devolveu
+o avanço 45 px, mas o traço caiu para 3,250 px de dispositivo (área 545,5
+contra 757 da fiel). A causa do número: `-webkit-text-stroke` é centrado no
+contorno e expande a espessura em ~a própria largura CSS; a primeira sonda
+com 0,3 px mediu 675,2 px² / 4,084 px (claro) e a inclinação medida em
+WKWebView (≈402 px² por px CSS) levou a 0,5 px. O valor final fica a
++1,2 px² (+0,16%, claro) / +1,1 px² (+0,15%, escuro) de área e
++0,031/+0,036 px de dispositivo (+0,7%/+0,8%) de largura média, com o
+mesmo avanço 45 px e a mesma caixa [8,15,93,36] (o último px de altura da
+caixa de tinta é o antialias do topo/limiar; a largura e o topo batem).
+Sem `letter-spacing` mágico; a regra é
+`.message [data-hl="kw"]{-webkit-text-stroke:0.5px currentColor}` e só
+entra no WebKit pelo gate do item 1. O porte final foi capturado
+com o `.app` próprio copiado de
+`target-tauri/release/bundle/macos/Summa.app`
+(`casca-tutor-pre-mono-prova/SummaTauriPreMonoR2.app`), par travado da
+mesma semente (`scripts/provar-tauri-tutormesa.mjs`, ISOs deletadas ao
+sair; fiel de `capturas-tutor-pre-mono/rodada2/` conferida byte a byte
+igual à do par travado de `depois/`); o estado r1 é o das capturas já
+versionadas em `capturas-tutor-pre-mono/depois/` (HEAD `f948ac3`).
+
+### 3. Paddings fracionários do KaTeX (achado 3)
+
+Os dois paddings (`0.296875px` em `.katex-base` inline e
+`calc(var(--space-1) - 0.1015625px)` em `.katex-display`) foram
+**removidos** da rodada 2. A causa dos números: `0.296875 = 19/64 px` era
+um chute empírico de unidade de layout para forçar o `.katex-base` misto
+do WebKit (22,9453 px de altura, sem crescer a linha) a produzir o
+excedente de linha da fiel (23,2734 px; o valor final com o padding dava
+base 23,25 e p 72,2813 contra 72,2734); `0.1015625 = 13/128 px` é
+exatamente a diferença medida `37,609375 − 37,5078125 px` da caixa do
+`p` display do `lim`. Ambos são quanta de layout do motor, não regra de
+produto; removidos, o residual medido no par final (idêntico nos dois
+temas) é:
+
+| Medida CSS | Fiel | Porte rodada 2 | Δ |
+| --- | --- | --- | --- |
+| `p` inline (1º) altura | 72,2734 | 72,0000 | −0,2734 |
+| `li` 1º altura | 24,2734 | 24,0000 | −0,2734 |
+| `ul` altura | 72,2734 | 72,0000 | −0,2734 |
+| `p` display do `lim` altura | 37,5078 | 37,6094 | +0,1016 |
+| `codeblock` / `pre` y | 326,6484 / 356,6484 | 326,2031 / 356,2031 | −0,4453 |
+| `pre` altura / passo de linha | 71,5 / 23,75 | 71,5 / 23,75 | 0 |
+| `codePre` / `const` y | 370,1484 | 370,3282 | +0,1798 |
+| raízes KaTeX, máximo \|Δ(x,y,w,h)\| | — | — | 0,030 / 0,2734 / 0,0156 / 0,1737 |
+| blocos DOM, máximo \|Δ(x,y,w,h)\| | — | — | 0,0115 / 0,4453 / 0 / 0,2734 |
+
+Residual do KaTeX máximo **0,2734 px ≤ 1 px** e cascata máxima até o
+código **0,4453 px ≤ 1 px** (o pedido dizia ≤ 2 px; fica abaixo de 1).
+Prova do critério do Duet (16/12 09:13):
+
+- **Mesma fonte resolvida**: `document.fonts` carrega nos dois motores as
+  mesmas `KaTeX_Main|400|normal` e `KaTeX_Math|400|italic` (mais as faces
+  Plex Mono; a face 600 do porte usa o mesmo woff2 Medium e o traço do
+  item 2); larguras em canvas `katexMainLim` 25,210342 × 25,210350 CSS px e
+  `katexMathX` 10,381790 × 10,381800 CSS px; largura máxima de folha KaTeX
+  difere 0,0069 CSS px; `pre`/`code` usam a Plex Mono carregada (avanço 45
+  px nos dois).
+- **Mesmo texto e quebras**: `scripts/analisar-tutormesa-katex-codigo.mjs
+  --dir capturas-tutor-pre-mono/rodada2` (saída em
+  `rodada2/analise-katex-codigo.txt`): KaTeX 7/7 blocos, linhas
+  `[1,1,1,1,1,1,1]` iguais, `textoIgual=true`, `maxDeltaCaixa=[0,1,0,1]`,
+  `maxDeltaToken=[1,1,0,1]`; código inline 2/2, texto igual,
+  `maxDeltaCaixa=[0,1,0,1]`, `maxDeltaToken=[0,1,0,1]`; `pre` 1/1,
+  2 linhas iguais, texto igual, `maxDeltaCaixa=[0,0,0,1]`,
+  `maxDeltaToken=[0,0,0,1]`.
+- **Tinta no mesmo lugar / pixel diff** (`analise.txt` de `rodada2`,
+  região do markdown visível x 812..1178, y 84..432 CSS, DPR 2, threshold
+  0.1, AA fora): claro **3073** pixels diferentes (1623 perto de glifo /
+  **1450 fora**), escuro **2974** (1524 / **1450 fora**); em ambos
+  `forcaMaximaFora=31` (claro) / `35` (escuro), ou seja, **0 pixel forte
+  (contraste >80) fora de glifo**. Os 1450 pixels fora são as linhas de
+  borda do `.codeblock`: 716 px em `yDevice=716` (topo), 724 px em
+  `yDevice=921` (base) e 10 px nos cantos/base (y917–920); a cascata de
+  −0,4453 px arredonda a borda para o pixel de dispositivo vizinho
+  (contraste máximo 31/35, abaixo do limiar de tinta forte). Comparado
+  ao r1 (3760/3571 totais, 6/9 fora), o total caiu pelo traço do código e
+  as linhas de borda de 716/724 px voltaram por causa da remoção dos
+  paddings; **registro o trade-off honestamente para o Duet decidir**, sem
+  esconder os 1450 px fracos de borda. Não acrescentei offset mágico para
+  cancelar a cascata.
+
+### 4. Strut do `pre` e correção pela família (achado 4)
+
+O `pre` da fiel não declara família: o `monospace` padrão do Chromium no
+macOS resolve para **Menlo** (canvas 45,1538; `monospace` 45,1538); o
+`<code>` filho usa IBM Plex Mono (canvas 45,000), ambos com line-height
+1,55 = 23,25 px computado, mas a linha **usada** mede **23,75 px** (caixa do
+`pre` 71,5) porque o line box misto do Blink soma as métricas do strut
+Menlo e da caixa Plex Mono. No WebKit o `monospace` padrão é **Courier
+New** (canvas 45,0073, subida 8,859 contra Menlo 10,531): o `pre` media
+71,359 e passo 23,682 (antes). Teste intermediário com
+`font-family:Menlo,monospace` e sem line-height explícito deu o mesmo
+71,359 / passo 23,682 (Menlo não mudou o usado no WebKit) — portanto a
+**família sozinha não é a causa raiz**: a causa é a resolução diferente do
+genérico `monospace` por motor e a forma como o WebKit mede o line box
+misto. A correção que reproduz a caixa da fiel é a do r1, mantida e agora
+**só no WebKit**:
+`.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:23.75px}`:
+igualar o strut à família do `code` faz o WebKit obedecer ao line-height
+23,75 px medido (caixa 71,5 e passo 23,75 exatos); sem os paddings do
+KaTeX a cascata desloca o topo do `pre` −0,4453 px e o texto do código
++0,1798 px (≤1 px). No `win32` essa regra não é inserida.
+
+### 5. Estrutural: contagens e o que saiu/ficou
+
+Contagens de `analise.txt` (escopo `aside>section` da mesa):
+
+| Estado | Claro | Escuro |
+| --- | --- | --- |
+| Antes do r1 (`capturas-tutor-pre-mono/antes`) | 78 (CAIXA 30, ESTILO 48; KaTeX 71, código/pre 6, oklab 1) | 79 (+1 ATTR transitório de hover; mesma decomposição) |
+| r1 (`capturas-tutor-pre-mono/depois`) | 71 (CAIXA 23, ESTILO 48; MathML 70 + oklab 1) | 71 (idem) |
+| **Rodada 2 (final)** | **72** (CAIXA 24, ESTILO 48; MathML 71 + oklab 1) | **72** (idem) |
+
+No final, janela cheia = **96** nos dois temas. O que saiu: os 6 CAIXA de
+código/pre já saíram no r1; na rodada 2 saíram os paddings fracionários e o
+traço do `const` passou a bater (0,15% de área). O que ficou: **71 falhas
+de MathML oculto** (23 CAIXA iguais às do r1 + 1 CAIXA nova no `munder >
+mrow > mn` oculto, cuja caixa oculta andou 2 px com a cascata −0,445 e
+passou de Δ1 para Δ2 px; invisível no `clip-path` 1×1) + 41 `display` +
+6 `font-size` em `.katex-mathml` oculto, e 1 `oklab` de serialização de
+fundo do botão. **0 FALTA/SOBRA/TEXTO/ATTR** no escopo nos dois temas.
+
+### 6. Saídas e gates da rodada 2
+
+- Testes novos (`tests/casca-tutor-pre-mono.test.mjs`): vermelho contra
+  `f948ac3` em `capturas-tutor-pre-mono/rodada2/saida-vermelha-testes.txt`
+  (**3 pass / 3 fail**: gate, overrides e chamada no boot/módulo ausente);
+  verde em `saida-verde-testes.txt` (**6/6**).
+- Fatia + adjacentes (23 arquivos em bash, incluindo `casca-tutor*`,
+  `casca-estrutural`, `casca-altura-linha`, `casca-materias-2px`,
+  `casca-mesa-b11`, `casca-platform`, `casca-shim*`, `tear-tutor` e as 7
+  guardas de whitelist): **146/146** (`saida-verde-fatia-adjacentes.txt`).
+- Extras (9 arquivos: `casca-r12-followup*`, `casca-conferir`, `casca-b10`,
+  `guardas-ci`, `verificar-fidelidade`, `migracao-pasta-shims`,
+  `relogio-estatisticas`, `apoio-node-modules`): **78/78**
+  (`saida-verde-extras.txt`).
+- `npm run check`: `check: sintaxe ok em 360 arquivos.`
+- `npm run verify:fidelidade`: `verify:fidelidade: ok — 673 arquivos
+  conferem com desk/src v1.5.3 (nenhum byte divergiu).`
+- Análises da rodada 2: `scripts/analisar-tutor-pre-mono.mjs --dir
+  capturas-tutor-pre-mono/rodada2` (`analise.txt/json`),
+  `scripts/analisar-traco-pre-mono.mjs` (`traco.txt/json` e recortes),
+  `scripts/analisar-tutormesa-katex-codigo.mjs --dir
+  capturas-tutor-pre-mono/rodada2` (`analise-katex-codigo.txt/json`).
+- `casca.html` sha256 (3×):
+  `a8d85ab44058ff5dd176774507c61ce9c978f45a9e939b82dee85865de840924`.
+- Builds pela `../comum/pesado.sh` (um por vez; log de build em cache):
+  `SummaTauriPreMonoExp1` (sonda intermediária 0,3 px/Menlo) e
+  `SummaTauriPreMonoR2` (final) copiados para a pasta própria
+  `casca-tutor-pre-mono-prova`; nenhum `.app` em `/Applications`.
+
+### 7. Commit, disco e lacunas da rodada 2
+
+- Commit de implementação desta rodada:
+  `45d67d6030d5c1d918c557101791f86127242921` (código, testes, scripts e
+  capturas/provas em `rodada2/`; esta seção entra no commit de documentação
+  seguinte).
+- `df -k /` ao fim: **31.962.248 KiB** livres (30% usado).
+- Processos próprios (app/porte/fiel/build) encerrados; `.tmp-*`,
+  `rodada2-exp1`, bases próprias (`casca-tutor-pre-mono-prova`,
+  `casca-tutormesa-prova`) e ISO temporárias recentes removidos; nenhum
+  processo `SummaTauriPreMono*` vivo (`ps` conferido).
+- Lacunas honestas: não rodei Windows (WebView2) nem Linux (WebKitGTK)
+  reais — o gate é provado pelo teste comportamental com plataforma
+  `win32`/`darwin`/`linux` e pelo wiring em `plataformaAtual()`; o par
+  fiel de `rodada2/` é cópia byte a byte do par travado de `depois/`
+  (mesma semente/relógio/rota; conferido com `cmp`); a linha de borda
+  fraca de 1450 px e o CAIXA oculto extra de MathML são consequência da
+  remoção dos paddings exigida pelo critério e ficam para decisão do
+  Duet; o residual estrutural de MathML oculto (71) e o `oklab` (1)
+  seguem como decisão de motor/serialização registrada no r1.
+
