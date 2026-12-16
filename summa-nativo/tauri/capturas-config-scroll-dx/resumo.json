@@ -1,0 +1,464 @@
+{
+ "pares": [
+  {
+   "secao": "leitores",
+   "tema": "claro",
+   "tentativa": 1,
+   "vpFiel": [
+    1191,
+    731
+   ],
+   "vpPorte": [
+    1191,
+    731
+   ],
+   "geoF": {
+    "corpoX": 288,
+    "corpoW": 903,
+    "secX": 380,
+    "secW": 720,
+    "secRight": 1100,
+    "gapL": 92,
+    "gapR": 91,
+    "respiroGap": -1
+   },
+   "geoP": {
+    "corpoX": 288,
+    "corpoW": 903,
+    "secX": 380,
+    "secW": 720,
+    "secRight": 1100,
+    "gapL": 92,
+    "gapR": 91,
+    "respiroGap": -1
+   },
+   "falhas": 0,
+   "caixa": 0,
+   "rel": "/Volumes/Hd 1tb/summa-slices/config-scroll-dx/summa-nativo/tauri/capturas-config-scroll-dx/config-leitores-claro-casado-estrutural.txt",
+   "dirPorte": "/Users/would/Library/Caches/summa-nativo/iso-provar-tauri-g4-tLu722/runtime/virgem"
+  },
+  {
+   "secao": "leitores",
+   "tema": "escuro",
+   "tentativa": 1,
+   "vpFiel": [
+    1191,
+    731
+   ],
+   "vpPorte": [
+    1191,
+    731
+   ],
+   "geoF": {
+    "corpoX": 288,
+    "corpoW": 903,
+    "secX": 380,
+    "secW": 720,
+    "secRight": 1100,
+    "gapL": 92,
+    "gapR": 91,
+    "respiroGap": -1
+   },
+   "geoP": {
+    "corpoX": 288,
+    "corpoW": 903,
+    "secX": 380,
+    "secW": 720,
+    "secRight": 1100,
+    "gapL": 92,
+    "gapR": 91,
+    "respiroGap": -1
+   },
+   "falhas": 0,
+   "caixa": 0,
+   "rel": "/Volumes/Hd 1tb/summa-slices/config-scroll-dx/summa-nativo/tauri/capturas-config-scroll-dx/config-leitores-escuro-casado-estrutural.txt",
+   "dirPorte": "/Users/would/Library/Caches/summa-nativo/iso-provar-tauri-g4-BNXt5n/runtime/virgem"
+  },
+  {
+   "secao": "abas",
+   "tema": "claro",
+   "tentativa": 1,
+   "vpFiel": [
+    1191,
+    731
+   ],
+   "vpPorte": [
+    1191,
+    731
+   ],
+   "geoF": {
+    "corpoX": 288,
+    "corpoW": 903,
+    "secX": 380,
+    "secW": 720,
+    "secRight": 1100,
+    "gapL": 92,
+    "gapR": 91,
+    "respiroGap": -1
+   },
+   "geoP": {
+    "corpoX": 288,
+    "corpoW": 903,
+    "secX": 380,
+    "secW": 720,
+    "secRight": 1100,
+    "gapL": 92,
+    "gapR": 91,
+    "respiroGap": -1
+   },
+   "falhas": 0,
+   "caixa": 0,
+   "rel": "/Volumes/Hd 1tb/summa-slices/config-scroll-dx/summa-nativo/tauri/capturas-config-scroll-dx/config-abas-claro-casado-estrutural.txt",
+   "dirPorte": "/Users/would/Library/Caches/summa-nativo/iso-provar-tauri-g4-vN3R0H/runtime/virgem"
+  },
+  {
+   "secao": "abas",
+   "tema": "escuro",
+   "tentativa": 1,
+   "vpFiel": [
+    1190,
+    731
+   ],
+   "vpPorte": [
+    1190,
+    731
+   ],
+   "geoF": {
+    "corpoX": 288,
+    "corpoW": 902,
+    "secX": 379,
+    "secW": 720,
+    "secRight": 1099,
+    "gapL": 91,
+    "gapR": 91,
+    "respiroGap": 0
+   },
+   "geoP": {
+    "corpoX": 288,
+    "corpoW": 902,
+    "secX": 379,
+    "secW": 720,
+    "secRight": 1099,
+    "gapL": 91,
+    "gapR": 91,
+    "respiroGap": 0
+   },
+   "falhas": 0,
+   "caixa": 0,
+   "rel": "/Volumes/Hd 1tb/summa-slices/config-scroll-dx/summa-nativo/tauri/capturas-config-scroll-dx/config-abas-escuro-casado-estrutural.txt",
+   "dirPorte": "/Users/would/Library/Caches/summa-nativo/iso-provar-tauri-g4-wwBTjE/runtime/virgem"
+  },
+  {
+   "secao": "recursos",
+   "tema": "claro",
+   "tentativa": 1,
+   "vpFiel": [
+    1191,
+    731
+   ],
+   "vpPorte": [
+    1191,
+    731
+   ],
+   "geoF": {
+    "corpoX": 288,
+    "corpoW": 903,
+    "secX": 380,
+    "secW": 720,
+    "secRight": 1100,
+    "gapL": 92,
+    "gapR": 91,
+    "respiroGap": -1
+   },
+   "geoP": {
+    "corpoX": 288,
+    "corpoW": 903,
+    "secX": 380,
+    "secW": 720,
+    "secRight": 1100,
+    "gapL": 92,
+    "gapR": 91,
+    "respiroGap": -1
+   },
+   "falhas": 0,
+   "caixa": 0,
+   "rel": "/Volumes/Hd 1tb/summa-slices/config-scroll-dx/summa-nativo/tauri/capturas-config-scroll-dx/config-recursos-claro-casado-estrutural.txt",
+   "dirPorte": "/Users/would/Library/Caches/summa-nativo/iso-provar-tauri-g4-s6aMLj/runtime/virgem"
+  },
+  {
+   "secao": "recursos",
+   "tema": "escuro",
+   "tentativa": 1,
+   "vpFiel": [
+    1191,
+    731
+   ],
+   "vpPorte": [
+    1191,
+    731
+   ],
+   "geoF": {
+    "corpoX": 288,
+    "corpoW": 903,
+    "secX": 380,
+    "secW": 720,
+    "secRight": 1100,
+    "gapL": 92,
+    "gapR": 91,
+    "respiroGap": -1
+   },
+   "geoP": {
+    "corpoX": 288,
+    "corpoW": 903,
+    "secX": 380,
+    "secW": 720,
+    "secRight": 1100,
+    "gapL": 92,
+    "gapR": 91,
+    "respiroGap": -1
+   },
+   "falhas": 0,
+   "caixa": 0,
+   "rel": "/Volumes/Hd 1tb/summa-slices/config-scroll-dx/summa-nativo/tauri/capturas-config-scroll-dx/config-recursos-escuro-casado-estrutural.txt",
+   "dirPorte": "/Users/would/Library/Caches/summa-nativo/iso-provar-tauri-g4-jJAX5W/runtime/virgem"
+  },
+  {
+   "secao": "aparencia",
+   "tema": "claro",
+   "tentativa": 1,
+   "vpFiel": [
+    1192,
+    731
+   ],
+   "vpPorte": [
+    1192,
+    731
+   ],
+   "geoF": {
+    "corpoX": 288,
+    "corpoW": 904,
+    "secX": 380,
+    "secW": 720,
+    "secRight": 1100,
+    "gapL": 92,
+    "gapR": 92,
+    "respiroGap": 0
+   },
+   "geoP": {
+    "corpoX": 288,
+    "corpoW": 904,
+    "secX": 380,
+    "secW": 720,
+    "secRight": 1100,
+    "gapL": 92,
+    "gapR": 92,
+    "respiroGap": 0
+   },
+   "falhas": 0,
+   "caixa": 0,
+   "rel": "/Volumes/Hd 1tb/summa-slices/config-scroll-dx/summa-nativo/tauri/capturas-config-scroll-dx/config-aparencia-claro-casado-estrutural.txt",
+   "dirPorte": "/Users/would/Library/Caches/summa-nativo/iso-provar-tauri-g4-MEuhyV/runtime/virgem"
+  },
+  {
+   "secao": "aparencia",
+   "tema": "escuro",
+   "tentativa": 1,
+   "vpFiel": [
+    1191,
+    731
+   ],
+   "vpPorte": [
+    1191,
+    731
+   ],
+   "geoF": {
+    "corpoX": 288,
+    "corpoW": 903,
+    "secX": 380,
+    "secW": 720,
+    "secRight": 1100,
+    "gapL": 92,
+    "gapR": 91,
+    "respiroGap": -1
+   },
+   "geoP": {
+    "corpoX": 288,
+    "corpoW": 903,
+    "secX": 380,
+    "secW": 720,
+    "secRight": 1100,
+    "gapL": 92,
+    "gapR": 91,
+    "respiroGap": -1
+   },
+   "falhas": 0,
+   "caixa": 0,
+   "rel": "/Volumes/Hd 1tb/summa-slices/config-scroll-dx/summa-nativo/tauri/capturas-config-scroll-dx/config-aparencia-escuro-casado-estrutural.txt",
+   "dirPorte": "/Users/would/Library/Caches/summa-nativo/iso-provar-tauri-g4-PaZk18/runtime/virgem"
+  },
+  {
+   "secao": "pastas",
+   "tema": "claro",
+   "tentativa": 1,
+   "vpFiel": [
+    1191,
+    731
+   ],
+   "vpPorte": [
+    1191,
+    731
+   ],
+   "geoF": {
+    "corpoX": 288,
+    "corpoW": 903,
+    "secX": 380,
+    "secW": 720,
+    "secRight": 1100,
+    "gapL": 92,
+    "gapR": 91,
+    "respiroGap": -1
+   },
+   "geoP": {
+    "corpoX": 288,
+    "corpoW": 903,
+    "secX": 380,
+    "secW": 720,
+    "secRight": 1100,
+    "gapL": 92,
+    "gapR": 91,
+    "respiroGap": -1
+   },
+   "falhas": 0,
+   "caixa": 0,
+   "rel": "/Volumes/Hd 1tb/summa-slices/config-scroll-dx/summa-nativo/tauri/capturas-config-scroll-dx/config-pastas-claro-casado-estrutural.txt",
+   "dirPorte": "/Users/would/Library/Caches/summa-nativo/iso-provar-tauri-g4-mWfLqH/runtime/virgem"
+  },
+  {
+   "secao": "pastas",
+   "tema": "escuro",
+   "tentativa": 1,
+   "vpFiel": [
+    1191,
+    731
+   ],
+   "vpPorte": [
+    1191,
+    731
+   ],
+   "geoF": {
+    "corpoX": 288,
+    "corpoW": 903,
+    "secX": 380,
+    "secW": 720,
+    "secRight": 1100,
+    "gapL": 92,
+    "gapR": 91,
+    "respiroGap": -1
+   },
+   "geoP": {
+    "corpoX": 288,
+    "corpoW": 903,
+    "secX": 380,
+    "secW": 720,
+    "secRight": 1100,
+    "gapL": 92,
+    "gapR": 91,
+    "respiroGap": -1
+   },
+   "falhas": 0,
+   "caixa": 0,
+   "rel": "/Volumes/Hd 1tb/summa-slices/config-scroll-dx/summa-nativo/tauri/capturas-config-scroll-dx/config-pastas-escuro-casado-estrutural.txt",
+   "dirPorte": "/Users/would/Library/Caches/summa-nativo/iso-provar-tauri-g4-p8LCPO/runtime/virgem"
+  }
+ ],
+ "cruzados": [
+  {
+   "secao": "aparencia",
+   "tema": "claro",
+   "vpFiel": [
+    1192,
+    731
+   ],
+   "vpPorte": [
+    1191,
+    731
+   ],
+   "deltaW": -1,
+   "falhas": 0,
+   "caixaAcimaDe1px": 0,
+   "relatorio": "cruzados/config-aparencia-claro-cruzado-dvp-1-estrutural.txt"
+  },
+  {
+   "secao": "abas",
+   "tema": "escuro",
+   "vpFiel": [
+    1190,
+    731
+   ],
+   "vpPorte": [
+    1191,
+    731
+   ],
+   "deltaW": 1,
+   "falhas": 0,
+   "caixaAcimaDe1px": 0,
+   "relatorio": "cruzados/config-abas-escuro-cruzado-dvp+1-estrutural.txt"
+  },
+  {
+   "secao": "pastas",
+   "tema": "claro",
+   "vpFiel": [
+    1191,
+    731
+   ],
+   "vpPorte": [
+    1191,
+    731
+   ],
+   "deltaW": 0,
+   "falhas": 0,
+   "nota": "tentativa cruzada (semente 1190) casou o viewport; sem comparação cruzada"
+  }
+ ],
+ "bundle": {
+  "binario": "Contents/MacOS/summa-nativo-tauri",
+  "md5": "bb1050b6f600f92ba0b13b0158419275",
+  "copia": "/tmp/dx-prova-base/SummaTauriB6.app (nunca /Applications)",
+  "codesignEstritoOk": true,
+  "build": "scripts/build-macos-assinado.sh via ../comum/pesado.sh, bundle novo da árvore 9358a8a + ajuste desta fatia"
+ },
+ "experimentos": [
+  {
+   "nome": "fiel-baseline-overlay",
+   "respiroFiel": 0,
+   "notas": "sonda CDP fiel 1.5.3: corpo offset==client (902-904) nas 6 seções; overflowY auto; scrollbarWidth thin (summa-qol.css:46); scrollbarGutter auto; paddingRight 48px"
+  },
+  {
+   "nome": "fiel-gutter-stable",
+   "respiro": 0,
+   "notas": "computado stable, respiro continua 0 (overlay reserva 0 mesmo com gutter)"
+  },
+  {
+   "nome": "fiel-webkit-scrollbar-11px",
+   "respiro": 0,
+   "notas": "inerte no Chromium overlay"
+  },
+  {
+   "nome": "porte-webkit-scrollbar-11px-escopado",
+   "respiroGap": 0,
+   "notas": "WKWebView: geometria idêntica ao baseline (gapL=gapR=92 vp1192) — inerte"
+  },
+  {
+   "nome": "porte-scrollbar-gutter-stable",
+   "respiroGap": 0,
+   "notas": "WKWebView: idem, inerte em overlay"
+  },
+  {
+   "nome": "classico-g4-layout",
+   "respiroFiel": 11,
+   "respiroPorte": 13,
+   "notas": "dumps capturas-config-g4-layout: seções roláveis fiel x=374 porte x=373 (corpo 902), Abas sem rolagem 379=379; dx=2 textual aparencia claro 1191x1190"
+  }
+ ],
+ "regimeRecaptura": "overlay (respiro 0 nos dois motores; gaps iguais fiel=pote por par)"
+}

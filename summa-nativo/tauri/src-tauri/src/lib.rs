@@ -312,7 +312,7 @@ pub(crate) fn idioma_salvo_do_estado() -> Option<String> {
     /* Leitura pura: este getter roda na construção do estado inicial, antes
        da migração; não pode criar a pasta do porte (nem no caminho de falha
        do diálogo). */
-    let texto = std::fs::read_to_string(format!("{}/estado.json", dir_casca_sem_criar())).ok()?;
+    let texto = config::ler_texto_com_retry(&std::path::Path::new(&format!("{}/estado.json", dir_casca_sem_criar()))).ok()?;
     let valor: serde_json::Value = serde_json::from_str(&texto).ok()?;
     let idioma = valor.get("uiLanguage").and_then(|v| v.as_str())?;
     matches!(idioma, "pt-BR" | "en").then(|| idioma.to_string())
@@ -454,7 +454,7 @@ async fn casca_config() -> Result<ConfigCasca, String> {
 
 fn ler_config_casca() -> ConfigCasca {
     let dir = dir_casca();
-    let estado_json = std::fs::read_to_string(format!("{dir}/estado.json")).ok();
+    let estado_json = config::ler_texto_com_retry(std::path::Path::new(&format!("{dir}/estado.json"))).ok();
     let pack_dir = ggb::diretorio_do_pack();
     let tutor_fake = tutor::tutor_fake_ligado();
     let tutor_binario = tutor::binario_detectado(&dir);
@@ -607,7 +607,7 @@ fn caminho_rotulos_em(dir: &std::path::Path) -> std::path::PathBuf {
 /// limpo; ilegível ou não-objeto é vazio MARCADO para o salvar
 /// quarentenar o arquivo antes de escrever por cima.
 fn mapa_rotulos_de(dir: &std::path::Path) -> (serde_json::Map<String, serde_json::Value>, bool) {
-    let texto = match std::fs::read_to_string(caminho_rotulos_em(dir)) {
+    let texto = match config::ler_texto_com_retry(&caminho_rotulos_em(dir)) {
         Ok(texto) => texto,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return (serde_json::Map::new(), false),
         Err(_) => return (serde_json::Map::new(), true),
@@ -714,17 +714,23 @@ fn limites_atuais_da_janela(app: &tauri::AppHandle) -> Option<geometria::Limites
         return None;
     }
     let janela = app.get_webview_window("principal")?.as_ref().window();
-    if janela_em_estado_transitorio(&janela) {
-        return geometria::ler_guardados(&dir_casca());
-    }
+    let transiente = janela_em_estado_transitorio(&janela);
     /* Com o mini ligado, os bounds do save são os normais fotografados
        (o `windowBounds()` fiel), nunca os do mini encolhido. */
-    if let Some(estado_mini) = app.try_state::<std::sync::Arc<janela::EstadoMini>>() {
-        if let Some(normais) = estado_mini.limites_normais("principal") {
-            return Some(normais);
-        }
-    }
-    limites_logicos_da_janela(&janela)
+    let mini_normais = app
+        .try_state::<std::sync::Arc<janela::EstadoMini>>()
+        .and_then(|estado_mini| estado_mini.limites_normais("principal"));
+    let atuais = if transiente {
+        None
+    } else {
+        limites_logicos_da_janela(&janela)
+    };
+    let espelho = if transiente {
+        geometria::ler_guardados(&dir_casca())
+    } else {
+        None
+    };
+    geometria::bounds_para_salvar(transiente, mini_normais, atuais, espelho)
 }
 
 /// A altura física que a moldura soma ao conteúdo nesta janela:
@@ -784,7 +790,20 @@ fn casca_gravar_estado(app: tauri::AppHandle, estado_json: String) -> Result<(),
         ));
     }
     let dir = dir_casca();
-    let anterior = std::fs::read_to_string(format!("{dir}/estado.json")).unwrap_or_default();
+    let caminho_estado = format!("{dir}/estado.json");
+    /* O estado anterior alimenta bounds/mini fundidos no save: erro de
+       leitura que não seja "ainda não existe" (NotFound) recusa o save
+       em vez de fingir estado vazio — senão o transitório do Windows
+       apagava mini/bounds ao regravar. */
+    let anterior = match config::ler_texto_com_retry(std::path::Path::new(&caminho_estado)) {
+        Ok(texto) => texto,
+        Err(erro) if erro.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(erro) => {
+            return Err(format!(
+                "casca_gravar_estado: recebido dir {dir:?}; esperado ler o estado anterior em {caminho_estado:?} antes de gravar: {erro}"
+            ));
+        }
+    };
     let texto = match limites_atuais_da_janela(&app).or_else(|| geometria::bounds_do_estado(&anterior)) {
         Some(limites) => geometria::mesclar_bounds_no_estado(&estado_json, limites)
             .unwrap_or_else(|_| estado_json.clone()),
@@ -799,7 +818,7 @@ fn casca_gravar_estado(app: tauri::AppHandle, estado_json: String) -> Result<(),
         _ => geometria::mesclar_mini_no_estado(&texto, mini_bounds, mini_topo)
             .unwrap_or(texto),
     };
-    crate::config::gravar_atomico(std::path::Path::new(&format!("{dir}/estado.json")), texto.as_bytes())
+    crate::config::gravar_atomico(std::path::Path::new(&caminho_estado), texto.as_bytes())
         .map_err(|e| format!("casca_gravar_estado: escrita falhou: {e}"))
 }
 
@@ -1200,12 +1219,25 @@ fn colocar_janela(app: &tauri::AppHandle, dir_casca: &str) {
             None => (None, "nenhum"),
         },
     };
+    let indice = geometria::indice_alvo(&fichas);
     let posto = geometria::colocar_com_fichas(&fichas, guardados);
-    let escala = janela.scale_factor().unwrap_or(1.0);
-    let _ = janela.set_position(tauri::PhysicalPosition::new(
-        (posto.x * escala) as i32,
-        (posto.y * escala) as i32,
-    ));
+    /* O físico sai pela escala do monitor alvo, não pela da janela
+       (que nasce na primária): com escalas diferentes entre telas, a
+       da janela dobraria posição e tamanho no alvo. */
+    let escalas_monitores: Vec<f64> = monitores.iter().map(|m| m.scale_factor()).collect();
+    let escala = geometria::escala_fisica_do_alvo(
+        &escalas_monitores,
+        indice,
+        janela.scale_factor().unwrap_or(1.0),
+    );
+    /* Sem monitor alvo a fiel devolve só {width, height} (o Electron
+       centraliza): aqui só o tamanho muda, a posição fica a da config. */
+    if indice.is_some() {
+        let _ = janela.set_position(tauri::PhysicalPosition::new(
+            (posto.x * escala) as i32,
+            (posto.y * escala) as i32,
+        ));
+    }
     /* Os bounds são de moldura (o `getBounds` fiel); com a faixa
        opaca do macOS o `set_size` (conteúdo) desconta a faixa para
        a moldura cair nos bounds pedidos. Na abertura, a primeira

@@ -376,7 +376,7 @@ impl RepoGitBackup {
 
     fn ensure_gitignore(&self) -> Result<(), String> {
         let wanted = format!("{}\n", self.ignore_lines.join("\n"));
-        let atual = fs::read_to_string(self.dest.join(".gitignore")).unwrap_or_default();
+        let atual = crate::config::ler_texto_com_retry(&self.dest.join(".gitignore")).unwrap_or_default();
         if atual == wanted {
             return Ok(());
         }

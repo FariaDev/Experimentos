@@ -1,0 +1,4 @@
+fiel: /Volumes/Hd 1tb/summa-slices/aba-livros/summa-nativo/tauri/capturas-aba-livros/fiel-escuro.json (locale pt-BR, 73 linhas)
+porte: /Volumes/Hd 1tb/summa-slices/aba-livros/summa-nativo/tauri/capturas-aba-livros/porte-escuro.json (locale pt-BR, 73 linhas)
+falhas: 0
+avisos de métrica: 0

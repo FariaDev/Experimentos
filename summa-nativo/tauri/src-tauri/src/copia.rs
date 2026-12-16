@@ -148,17 +148,29 @@ pub fn dir_versao(raiz: &Path, id: &str) -> Result<PathBuf, String> {
 // --- I/O tolerante/atômico confinado ---
 
 pub fn ler_bytes_limitado(caminho: &Path, maximo: u64) -> Option<Vec<u8>> {
-    let meta = fs::metadata(caminho).ok()?;
-    if !meta.is_file() || meta.len() > maximo {
-        return None;
-    }
-    let mut arquivo = fs::File::open(caminho).ok()?;
-    let mut dados = Vec::with_capacity(meta.len() as usize);
-    arquivo.read_to_end(&mut dados).ok()?;
-    if dados.len() as u64 > maximo {
-        return None;
-    }
-    Some(dados)
+    /* Metadata, abertura e leitura dentro da costura de retry: o
+       transitório do Windows na troca atômica (arquivo recém-renomeado
+       pelo `gravar_atomico`) repete aqui em vez de virar `None` — que
+       quem chama (ledger, manifesto) fundiria num default regravado. */
+    let leitura = || -> Result<Option<Vec<u8>>, std::io::Error> {
+        let meta = fs::metadata(caminho)?;
+        if !meta.is_file() || meta.len() > maximo {
+            return Ok(None);
+        }
+        let mut arquivo = fs::File::open(caminho)?;
+        let mut dados = Vec::with_capacity(meta.len() as usize);
+        arquivo.read_to_end(&mut dados)?;
+        if dados.len() as u64 > maximo {
+            return Ok(None);
+        }
+        Ok(Some(dados))
+    };
+    crate::config::ler_com_retry_costura(
+        cfg!(target_os = "windows"),
+        &leitura,
+        &|d| std::thread::sleep(d),
+    )
+    .ok()?
 }
 
 pub fn ler_json_tolerante(caminho: &Path, maximo: u64) -> Option<Value> {

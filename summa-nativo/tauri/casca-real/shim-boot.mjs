@@ -649,11 +649,13 @@ function fatosDoTutor() {
 }
 
 /** A sessão corrente do tutor (B.8: a loja `tutor-sessoes.json` manda; o
- *  valor inicial é o descritor único da B.3 até a primeira leitura). */
+ *  valor inicial é o descritor único da B.3 até a primeira leitura). O
+ *  rótulo é o título fiel `opencode.session.title` ("Summa" nos dois
+ *  catálogos da 1.5.3) — nunca o marcador "(fake B.3)" do desenvolvimento. */
 let sessaoAtualVar = {
-  id: SESSAO_TUTOR, path: DESCRITOR_TUTOR, label: 'Sessão do tutor (fake B.3)',
+  id: SESSAO_TUTOR, path: DESCRITOR_TUTOR, label: 'Summa',
   engine: 'opencode', preview: '', started: Date.now(),
-  file: DESCRITOR_TUTOR, title: 'Sessão do tutor (fake B.3)', at: Date.now(),
+  file: DESCRITOR_TUTOR, title: 'Summa', at: Date.now(),
   origin: 'mesa', model: '',
 };
 
@@ -1000,12 +1002,27 @@ lateral = criarLateral({
   recusaRodada: async () => obterEstudoB7().recusaRodada(),
 });
 
-/** @returns {Promise<Array<Record<string, any>>>} catálogo anotado do servidor */
-async function lerCatalogoTutor() {
+/**
+ * Catálogo anotado do servidor. O padrão é o completo (`keepFree:true`,
+ * o do seletor fiel); o connect pede `false` para o grátis do Zen sair
+ * da lista, como no `annotate` sem keepFree do `pi-connect` fiel.
+ * @param {boolean} [keepFree]
+ * @returns {Promise<Array<Record<string, any>>>}
+ */
+async function lerCatalogoTutor(keepFree = true) {
   if (configCasca?.tutorReal === true) await garantirTutor();
-  const resposta = await tutorHttp('GET', '/api/model');
+  let resposta = await tutorHttp('GET', '/api/model');
+  /* O serve recém-subido responde `data` vazio enquanto o catálogo
+     aquece (medido: 0 modelos na 1ª sonda, 92 ~3 s depois). Sem a
+     espera, o connect de boot resolve a seleção salva contra o
+     vazio, `state.model` nasce nulo e o chip fica "automático"
+     mesmo com modelo salvo e catálogo já quente depois. */
+  for (let tentativa = 0; tentativa < 8 && catalogoDoServe(resposta.payload).length === 0; tentativa++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    resposta = await tutorHttp('GET', '/api/model');
+  }
   catalogoCruTutor = resposta.payload;
-  return anotarModelos(catalogoDoServe(resposta.payload));
+  return anotarModelos(catalogoDoServe(resposta.payload), {keepFree});
 }
 
 /**
@@ -1597,8 +1614,8 @@ function aplicarEstiloProximosLineHeight() {
  *  15×14) e rótulo do arXiv (12px: 16×15) — 4px de altura e dy de
  *  2–3 no cartão (15 CAIXA por tema). Fixados os valores medidos
  *  na fiel (18,5px vem do total de 37px em 2 linhas), só nas
- *  classes do cartão; as cores do campo arXiv têm outra causa e
- *  ficam fora. */
+ *  classes do cartão; as cores do campo arXiv são do UA de cada
+ *  motor e ficam no override irmão abaixo. */
 function aplicarEstiloLeitorLineHeight() {
   if (typeof document === 'undefined' || !document.head) return;
   if (document.getElementById('shim-leitor-line-height')) return;
@@ -1607,6 +1624,25 @@ function aplicarEstiloLeitorLineHeight() {
   estilo.textContent = '.livros-card h2{line-height:18.5px}.livros-meta{line-height:16px}.livros-achados{line-height:14.6px}.livros-card-rodape{line-height:16px}.livros-arxiv label{line-height:16px}';
   document.head.appendChild(estilo);
   registrarReal('leitorLineHeight', 'override de line-height do Leitor aplicado (18.5px/16px/14.6px)');
+}
+
+/** Cores do campo arXiv (varredura G2, recaptura aba-livros): a fiel não
+ *  tem regra de autor para borda/fundo do campo (`livros-estante.css`
+ *  só fixa `flex`/`min-width`), então valem os UA de cada motor —
+ *  Chromium: borda rgb(118) claro / rgb(133) escuro com fundo
+ *  rgb(255)/rgb(59); WebKit: borda rgb(128) nos dois temas e fundo
+ *  rgb(32) no escuro (medido nos despejos travados dos dois temas).
+ *  Fixados os valores computados da fiel, por tema, só no campo. */
+function aplicarEstiloArxivCores() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-arxiv-cores')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-arxiv-cores';
+  estilo.textContent = '.livros-arxiv input{border-color:rgb(118,118,118);background-color:rgb(255,255,255)}'
+    + ':root[data-theme="dark"] .livros-arxiv input{border-color:rgb(133,133,133);background-color:rgb(59,59,59)}'
+    + '@media (prefers-color-scheme:dark){:root:not([data-theme]) .livros-arxiv input{border-color:rgb(133,133,133);background-color:rgb(59,59,59)}}';
+  document.head.appendChild(estilo);
+  registrarReal('arxivCores', 'override de cores do campo arXiv aplicado (valores da fiel por tema)');
 }
 
 /** Diálogo de Estatísticas (varredura G1, 14/12): sem
@@ -1723,9 +1759,9 @@ function aplicarAjusteLarguraPaleta() {
  *  WebKit (medido: seção em x=374×373 no corpo de 902px) — 1px de
  *  deriva, dentro da tolerância de 1px do comparador; quando a
  *  janela da fiel abre 1px mais larga (1191×1190), os controles
- *  ancorados à direita somam os dois e fecham em dx=2 (lacuna do
- *  RESULTADO desta fatia; `::-webkit-scrollbar{width}` foi testado
- *  e não teve efeito na WKWebView). */
+ *  ancorados à direita somam os dois e fecham em dx=2. A causa e a
+ *  compensação condicional moram em `ajustarLarguraCorpoConfig`
+ *  (fatia config-scroll-dx). */
 function aplicarEstiloConfigLineHeight() {
   if (typeof document === 'undefined' || !document.head) return;
   if (document.getElementById('shim-config-line-height')) return;
@@ -1734,6 +1770,59 @@ function aplicarEstiloConfigLineHeight() {
   estilo.textContent = '#settings-sec-abas .set-head h3,#settings-sec-mesa .set-head h3,#settings-sec-avisos .set-head h3,#settings-sec-pastas .set-head h3,#settings-sec-leitores .set-head h3{line-height:24px}#settings-sec-abas .set-text>span:first-child,#settings-sec-mesa .set-text>span:first-child,#settings-sec-avisos .set-text>span:first-child,#settings-sec-pastas .set-text>span:first-child{line-height:18.5px}#settings-sec-pastas .cfg-conferir-label{line-height:18.5px}#settings-sec-pastas .set-text{line-height:18.5px}#settings-sec-abas .set-group-label,#settings-sec-mesa .set-group-label,#settings-sec-avisos .set-group-label,#settings-sec-pastas .set-group-label{line-height:16px}#settings-sec-avisos #accent-mode>.set-group-label{line-height:18.5px}#settings-sec-mesa .fine:not(.set-desc),#settings-sec-pastas .fine:not(.set-desc){line-height:16px}#settings-sec-pastas .op-others summary{line-height:16px}#settings-sec-pastas .op-name{line-height:17px}#settings-sec-pastas .op-sub,#settings-sec-pastas .op-status,#settings-sec-pastas .provider-mono{line-height:14.6px}#cfg-layout .set-sec>legend{line-height:16px;width:fit-content}#cfg-layout .cfg-layout-panel>label,#cfg-layout .cfg-layout-prefer-title{line-height:16px}#cfg-layout .fine{line-height:16px}#cfg-layout .cfg-layout-preview-toggle{line-height:14.6px}#settings-dialog .settings-hint{line-height:16px}';
   document.head.appendChild(estilo);
   registrarReal('configLineHeight', 'override de line-height das Configurações aplicado (24px/18.5px/16px, legend fit-content)');
+}
+
+/** Largura do corpo rolável das Configurações (fatia
+ *  config-scroll-dx, 15/12): com a seção rolando, o respiro da
+ *  barra clássica difere por motor — medido na config-g4-layout,
+ *  11px no Chromium da fiel × 13px na WKWebView — e a seção de
+ *  720px, centrada por margem automática, desloca metade do delta;
+ *  somado ao jitter de 1px do viewport interno entre corridas, os
+ *  controles ancorados à direita fechavam em dx=2. No regime
+ *  overlay os dois motores reservam 0 (recaptura-config-final e
+ *  sonda CDP desta fatia, nas 6 seções). Nenhum CSS iguala a
+ *  largura nativa: `::-webkit-scrollbar{width}` escopado ao corpo
+ *  e `scrollbar-gutter:stable` foram inertes na WKWebView no A/B
+ *  desta fatia (respiro 0 com e sem a regra, despejos medidos).
+ *  Resta a compensação condicional ao transbordo, como a paleta:
+ *  padding direito 48px − (respiro medido no elemento − 11px da
+ *  fiel), só enquanto `scrollHeight` passa de `clientHeight` e o
+ *  respiro é o clássico (>0) — em overlay nada muda. */
+function ajustarLarguraCorpoConfig(corpo) {
+  if (!corpo) return;
+  const transborda = corpo.scrollHeight > corpo.clientHeight;
+  const respiro = corpo.offsetWidth - corpo.clientWidth;
+  const desejado = transborda && respiro > 0 ? `${48 - (respiro - 11)}px` : '';
+  if (corpo.style.paddingRight !== desejado) corpo.style.paddingRight = desejado;
+}
+
+/** Liga o ajuste de largura quando o corpo das Configurações surge
+ *  no DOM e o mantém a cada mudança de conteúdo ou de tamanho dele
+ *  (abrir o diálogo, trocar de seção, redimensionar); a guarda de
+ *  valor igual em `ajustarLarguraCorpoConfig` impede laço com os
+ *  próprios observadores. */
+function aplicarAjusteLarguraCorpoConfig() {
+  if (typeof document === 'undefined' || !document.body) return;
+  if (document.body.dataset.shimConfigLargura) return;
+  document.body.dataset.shimConfigLargura = '1';
+  const ligarCorpoConfig = (/** @type {HTMLElement} */ corpo) => {
+    if (!corpo || corpo.dataset.shimConfigCorpo) return;
+    corpo.dataset.shimConfigCorpo = '1';
+    ajustarLarguraCorpoConfig(corpo);
+    new MutationObserver(() => ajustarLarguraCorpoConfig(corpo)).observe(corpo, {
+      childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'],
+    });
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => ajustarLarguraCorpoConfig(corpo)).observe(corpo);
+    }
+  };
+  const procurarCorpoConfig = () => {
+    const corpo = document.querySelector('#settings-dialog .settings-body');
+    if (corpo) ligarCorpoConfig(corpo);
+  };
+  procurarCorpoConfig();
+  new MutationObserver(procurarCorpoConfig).observe(document.body, {childList: true, subtree: true});
+  registrarReal('configLargura', 'ajuste de largura do corpo de Configurações ligado (respiro clássico 11px da fiel)');
 }
 
 /** Selo do motor no cabeçalho do chat lateral (varredura G3, 14/12;
@@ -2322,9 +2411,9 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 const metodosProvedoresB6 = criarMetodosProvedores({
   invoke, registrarReal, registrarChamada,
   tutorLigado, tutorHttp,
-  garantirTutor: async () => {
-    if (configCasca?.tutorReal === true) await garantirTutor();
-  },
+  /* Listar provedores sobe o servidor, como o `acquireAuth` fiel:
+     abrir Configurações não depende de a ponte já estar ligada. */
+  garantirTutor: async () => { await garantirTutor(); },
   tutorBinario: () => String(configCasca?.tutorBinario || ''),
   tutorVersaoAntiga: () => configCasca?.tutorVersaoAntiga || '',
   plataforma: plataformaAtual,
@@ -3921,10 +4010,12 @@ const deskReal = {
       aplicarEstiloMateriasLineHeight();
       aplicarEstiloProximosLineHeight();
       aplicarEstiloLeitorLineHeight();
+      aplicarEstiloArxivCores();
       aplicarEstiloEstatisticasLineHeight();
       aplicarEstiloPaletaLineHeight();
       aplicarAjusteLarguraPaleta();
       aplicarEstiloConfigLineHeight();
+      aplicarAjusteLarguraCorpoConfig();
       aplicarEstiloTutorBolhas();
       const dados = await enriquecerB7(await metodosConfig.construirDadosIniciais());
       if (dados.courseId !== ID_LIVRE && estadoEmMemoria.courseId !== ID_LIVRE) {
@@ -4935,7 +5026,15 @@ async function abrirLegado(token, courseIdHint = '') {
       return montarCargaLegada(escopoLegadoVar.token, dados, Array.isArray(sessions) ? sessions : [],
         escopoLegadoVar.retomavel ? `tutor/${escopoLegadoVar.nativeSessionId || ''}` : undefined);
     }
-    return connectAntesLegado();
+    /* Connect fresco como o `pi-connect` fiel antes do motor opencode
+       estabelecido: o catálogo sai sem o grátis do Zen (`annotate` sem
+       keepFree). A retomada opencode acima e o seletor (`settings`)
+       mantêm o completo — a seleção já foi resolvida nele. */
+    const cargaFresca = await connectAntesLegado();
+    if (Array.isArray(cargaFresca?.models)) {
+      cargaFresca.models = anotarModelos(cargaFresca.models, {keepFree: false});
+    }
+    return cargaFresca;
   };
   if (typeof deskReal.prompt === 'function') {
     const promptAntesLegado = deskReal.prompt;
