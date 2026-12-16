@@ -1,0 +1,10 @@
+=== claro ===
+KaTeX: 7/7 blocos; linhas [1,1,1,1,1,1,1]; textoIgual=true; maxDeltaCaixa=[0,1,0,1] maxDeltaToken=[1,1,0,1]
+Código inline: 2/2 blocos; textoIgual=true; maxDeltaCaixa=[0,1,0,1] maxDeltaToken=[0,1,0,1]
+Código pre: 1/1 blocos; linhas [2]; textoIgual=true; maxDeltaCaixa=[0,0,0,1] maxDeltaToken=[0,0,0,1]
+Pixels (markdown visível): total=2344 pertoDeGlifo=1628 foraDeGlifo=716 linhasFora=[{"yDevice":716,"yCss":358,"pixels":716}]
+=== escuro ===
+KaTeX: 7/7 blocos; linhas [1,1,1,1,1,1,1]; textoIgual=true; maxDeltaCaixa=[0,1,0,1] maxDeltaToken=[1,1,0,1]
+Código inline: 2/2 blocos; textoIgual=true; maxDeltaCaixa=[0,1,0,1] maxDeltaToken=[0,1,0,1]
+Código pre: 1/1 blocos; linhas [2]; textoIgual=true; maxDeltaCaixa=[0,0,0,1] maxDeltaToken=[0,0,0,1]
+Pixels (markdown visível): total=2245 pertoDeGlifo=1529 foraDeGlifo=716 linhasFora=[{"yDevice":716,"yCss":358,"pixels":716}]

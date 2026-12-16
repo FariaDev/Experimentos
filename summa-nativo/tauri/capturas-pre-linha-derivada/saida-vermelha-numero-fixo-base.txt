@@ -1,0 +1,58 @@
+✔ gate de motor: win32 não insere nenhum <style>; darwin e linux inserem face 600 e overrides (1.282583ms)
+✔ overrides WebKit: pre Plex Mono/23.75px e kw com text-stroke 0.5px, sem paddings fracionários do KaTeX (0.105917ms)
+✖ derivação da linha do pre: métricas do motor dão 23,75px a 15px e acompanham o degrau de leitura (0.530041ms)
+✔ absolutizarUrlsFonte resolve url relativa contra a folha e preserva data/absolutas (0.111375ms)
+✖ shim chama o módulo com plataformaAtual() no boot e casca.html gerado contém os overrides sem paddings mágicos (0.167708ms)
+✔ medição pré-mono é extraível do shim e fiada nos dois harnesses (0.193333ms)
+✔ CSS vendorizado da fiel segue intocado (sem line-height 23,75px e Plex Mono só 400/500) (0.141041ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 5
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 122.483541
+
+✖ failing tests:
+
+test at tests/casca-tutor-pre-mono.test.mjs:190:1
+✖ derivação da linha do pre: métricas do motor dão 23,75px a 15px e acompanham o degrau de leitura (0.530041ms)
+  AssertionError [ERR_ASSERTION]: função de derivação exportada
+  + actual - expected
+  
+  + 'undefined'
+  - 'function'
+  
+      at TestContext.<anonymous> (file:///Users/would/Library/Caches/summa-nativo/pre-linha-derivada-prova/vermelho/tests/casca-tutor-pre-mono.test.mjs:195:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'undefined',
+    expected: 'function',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/casca-tutor-pre-mono.test.mjs:240:1
+✖ shim chama o módulo com plataformaAtual() no boot e casca.html gerado contém os overrides sem paddings mágicos (0.167708ms)
+  AssertionError [ERR_ASSERTION]: gate fiado em plataformaAtual() no boot (aguardando a derivação)
+      at TestContext.<anonymous> (file:///Users/would/Library/Caches/summa-nativo/pre-linha-derivada-prova/vermelho/tests/casca-tutor-pre-mono.test.mjs:241:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

@@ -1,0 +1,20 @@
+=== claro ===
+pre: fiel=[813, 356.6484, 364, 71.5] porte=[813, 356.2031, 364, 71.5] delta=[0, -0.4453, 0, 0.0]
+codePre: fiel=[825, 370.1484, 270, 43.25] porte=[825, 370.3282, 270, 43.2498] delta=[0, 0.1798, 0, -0.0002]
+constSpan: fiel=[825, 370.1484, 45, 19.5] porte=[825, 370.3282, 45, 19.4998] delta=[0, 0.1798, 0, -0.0002]
+pre lineHeight computado: fiel=23.25px porte=23.75px
+pre tops: fiel=[370.1484, 393.8984] porte=[370.3282, 394.0782] passo fiel=23.75 passo porte=23.75
+blocos DOM max |dx,dy,dw,dh|: [0.0115, 0.4453, 0, 0.2734]
+raizes KaTeX max |dx,dy,dw,dh|: [0.03, 0.2734, 0.0156, 0.1737]
+katex#0 inline: h fiel=21.5 porte=21.3263
+katex#4 block: h fiel=29.5078 porte=29.6094
+=== escuro ===
+pre: fiel=[813, 356.6484, 364, 71.5] porte=[813, 356.2031, 364, 71.5] delta=[0, -0.4453, 0, 0.0]
+codePre: fiel=[825, 370.1484, 270, 43.25] porte=[825, 370.3282, 270, 43.2498] delta=[0, 0.1798, 0, -0.0002]
+constSpan: fiel=[825, 370.1484, 45, 19.5] porte=[825, 370.3282, 45, 19.4998] delta=[0, 0.1798, 0, -0.0002]
+pre lineHeight computado: fiel=23.25px porte=23.75px
+pre tops: fiel=[370.1484, 393.8984] porte=[370.3282, 394.0782] passo fiel=23.75 passo porte=23.75
+blocos DOM max |dx,dy,dw,dh|: [0.0115, 0.4453, 0, 0.2734]
+raizes KaTeX max |dx,dy,dw,dh|: [0.03, 0.2734, 0.0156, 0.1737]
+katex#0 inline: h fiel=21.5 porte=21.3263
+katex#4 block: h fiel=29.5078 porte=29.6094
