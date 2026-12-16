@@ -1,0 +1,16 @@
+alvo principal: Summa
+modal de novidades fechado pelo botão real: false
+mandar-pagina: {"ok":true}
+estrutura salva: /Volumes/Hd 1tb/summa-slices/caderno-anotacoes/summa-nativo/tauri/capturas-caderno-anotacoes/fiel-escuro-composer.json (155 linhas, locale pt-BR)
+captura salva: fiel-escuro-composer.png
+pending com caderno: sim
+alvo principal: Summa — Estudo (B.1)
+modal de novidades fechado pelo botão real: false
+estrutura salva: /Volumes/Hd 1tb/summa-slices/caderno-anotacoes/summa-nativo/tauri/capturas-caderno-anotacoes/fiel-escuro-reaberto.json (155 linhas, locale pt-BR)
+captura salva: fiel-escuro-reaberto.png
+alvo principal: Summa
+modal de novidades fechado pelo botão real: false
+clique "Caderno": true
+estrutura salva: /Volumes/Hd 1tb/summa-slices/caderno-anotacoes/summa-nativo/tauri/capturas-caderno-anotacoes/fiel-escuro-caderno.json (190 linhas, locale pt-BR)
+captura salva: fiel-escuro-caderno.png
+resultado fiel escuro: {"composer":true,"reaberto":true,"caderno":true}

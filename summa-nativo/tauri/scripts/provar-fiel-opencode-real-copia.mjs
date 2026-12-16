@@ -25,7 +25,7 @@ const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const REF_DESK = process.env.SUMMA153_REF_DESK || '/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153';
 const BINARIO_ELECTRON = path.join(REF_DESK, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
 const CURSO = 'Curso sintético — opencode real';
-const PERGUNTA = 'Responda apenas ok';
+const PERGUNTA = 'Responda apenas: ok';
 
 const argv = process.argv.slice(2);
 /** @param {string} nome @returns {string} */
@@ -306,13 +306,23 @@ try {
   writeFileSync(path.join(saida, `fiel-${tema}-modelos.json`), JSON.stringify(modelos.map(
     (/** @type {{id: string, provider: string, name?: string}} */ m) => ({provider: m.provider, id: m.id, name: m.name ?? null})), null, 2));
   console.log(`connect: ${modelos.length} modelos; grátis ${modeloGratis} presente: ${gratisNaLista}`);
-  /* O connect do renderer filtra provedores (deixa Zen opencode de fora),
-     mas o catálogo do host pode ainda aceitar o modelo no settings:
-     presença no connect não é exigência, só registro. */
+  /* Despejo do connect para conferir seleção/chip e rótulos de sessão
+     lado a lado com o porte (só ids, nomes e rótulos — sem segredo). */
+  writeFileSync(path.join(saida, `fiel-${tema}-connect.json`), JSON.stringify({
+    stateModel: chat?.state?.model ?? null,
+    sessions: (Array.isArray(chat?.sessions) ? chat.sessions : []).map(
+      (/** @type {{label?: string, title?: string, path?: string}} */ s) => ({label: s.label ?? null, title: s.title ?? null, path: s.path ?? null})),
+    modelsCount: modelos.length,
+    gratisNaLista,
+  }, null, 2));
+  /* Presença no connect é registro: o catálogo do host pode aceitar o
+     modelo no settings mesmo sem ele na lista do connect. */
   const provedores = await atual.cdp.avaliar(`window.desk.opencodeProviders()`);
   const listaProv = (Array.isArray(provedores?.providers) ? provedores.providers : []).map(
     (/** @type {{id: string, status: string}} */ p) => ({id: p.id, status: p.status}));
-  writeFileSync(path.join(saida, `fiel-${tema}-provedores.json`), JSON.stringify({state: provedores?.state ?? null, providers: listaProv}, null, 2));
+  const outrosProv = (Array.isArray(provedores?.others) ? provedores.others : []).map(
+    (/** @type {{id: string, name?: string, status: string}} */ p) => ({id: p.id, name: p.name ?? null, status: p.status}));
+  writeFileSync(path.join(saida, `fiel-${tema}-provedores.json`), JSON.stringify({state: provedores?.state ?? null, providers: listaProv, others: outrosProv}, null, 2));
   console.log(`provedores: ${listaProv.map((/** @type {{id: string, status: string}} */ p) => `${p.id}=${p.status}`).join(' ')}`);
   /* A fiel espera model como objeto {provider, id} (selectionFromChange
      em opencode-controls.cjs); string "provider/id" é o formato do porte.
@@ -332,6 +342,9 @@ try {
     }
   }
   if (!modeloUsado) throw new Error(`settings recusou todos os modelos grátis da cadeia: ${cadeiaValida.join(', ')}`);
+  /* Texto do chip do modelo no DOM após a escolha (conferência do (c)). */
+  const chipAposSettings = await atual.cdp.avaliar(`document.querySelector('.mi-model')?.textContent || ''`).catch(() => '(erro)');
+  console.log(`chip apos settings: ${JSON.stringify(chipAposSettings)}`);
   await atual.cdp.avaliar(`dispatchEvent(new CustomEvent('desk-open-settings', {detail: {section: 'pastas', focus: '#cfg-opencode-providers'}}))`);
   await new Promise((r) => setTimeout(r, 2500));
   await capturarJanela(atual.filho.pid, path.join(saida, `fiel-${tema}-provedores.png`));

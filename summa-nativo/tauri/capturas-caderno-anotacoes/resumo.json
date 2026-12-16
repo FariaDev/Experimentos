@@ -1,0 +1,127 @@
+{
+  "fatia": "caderno-anotacoes",
+  "itemParidade": 9,
+  "viewport": {
+    "bounds": [
+      1100,
+      700
+    ],
+    "fotoPx": [
+      2200,
+      1400
+    ],
+    "locale": "pt-BR"
+  },
+  "semente": "Estudo (B.1) sintética (template B.7) + sessão 15/12 14:32 fixa",
+  "gesto": "ponte Ambitus real (POST /mandar-pagina, cliente fake nomeado) -> bandeja do composer",
+  "pares": [
+    {
+      "tema": "claro",
+      "estado": "composer",
+      "antes": {
+        "falhas": 3,
+        "classes": {
+          "ESTILO": 3
+        }
+      },
+      "depois": {
+        "falhas": 2,
+        "classes": {
+          "ESTILO": 2
+        }
+      }
+    },
+    {
+      "tema": "claro",
+      "estado": "reaberto",
+      "antes": {
+        "falhas": 24,
+        "classes": {
+          "CAIXA": 6,
+          "FALTA": 6,
+          "ESTILO": 12
+        }
+      },
+      "depois": {
+        "falhas": 2,
+        "classes": {
+          "ESTILO": 2
+        }
+      }
+    },
+    {
+      "tema": "claro",
+      "estado": "caderno",
+      "antes": {
+        "falhas": 25,
+        "classes": {
+          "ATTR": 1,
+          "CAIXA": 6,
+          "FALTA": 6,
+          "ESTILO": 12
+        }
+      },
+      "depois": {
+        "falhas": 2,
+        "classes": {
+          "ESTILO": 2
+        }
+      }
+    },
+    {
+      "tema": "escuro",
+      "estado": "composer",
+      "antes": {
+        "falhas": 3,
+        "classes": {
+          "ESTILO": 3
+        }
+      },
+      "depois": {
+        "falhas": 2,
+        "classes": {
+          "ESTILO": 2
+        }
+      }
+    },
+    {
+      "tema": "escuro",
+      "estado": "reaberto",
+      "antes": {
+        "falhas": 24,
+        "classes": {
+          "CAIXA": 6,
+          "FALTA": 6,
+          "ESTILO": 12
+        }
+      },
+      "depois": {
+        "falhas": 2,
+        "classes": {
+          "ESTILO": 2
+        }
+      }
+    },
+    {
+      "tema": "escuro",
+      "estado": "caderno",
+      "antes": {
+        "falhas": 25,
+        "classes": {
+          "ATTR": 1,
+          "CAIXA": 6,
+          "FALTA": 6,
+          "ESTILO": 12
+        }
+      },
+      "depois": {
+        "falhas": 2,
+        "classes": {
+          "ESTILO": 2
+        }
+      }
+    }
+  ],
+  "cascaHtmlSha256Gerador": "54ae17f5500305b6f1785988c14e817eb9304ac87d5a0ef9ffa0feb9575e402f",
+  "cspShim": "sha256-7+vp0cEC+oXGBu89jOU2VG9VOjcjvOjH5QP6eqe4YZw="
+}

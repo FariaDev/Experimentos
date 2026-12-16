@@ -652,11 +652,13 @@ function fatosDoTutor() {
 }
 
 /** A sessão corrente do tutor (B.8: a loja `tutor-sessoes.json` manda; o
- *  valor inicial é o descritor único da B.3 até a primeira leitura). */
+ *  valor inicial é o descritor único da B.3 até a primeira leitura). O
+ *  rótulo é o título fiel `opencode.session.title` ("Summa" nos dois
+ *  catálogos da 1.5.3) — nunca o marcador "(fake B.3)" do desenvolvimento. */
 let sessaoAtualVar = {
-  id: SESSAO_TUTOR, path: DESCRITOR_TUTOR, label: 'Sessão do tutor (fake B.3)',
+  id: SESSAO_TUTOR, path: DESCRITOR_TUTOR, label: 'Summa',
   engine: 'opencode', preview: '', started: Date.now(),
-  file: DESCRITOR_TUTOR, title: 'Sessão do tutor (fake B.3)', at: Date.now(),
+  file: DESCRITOR_TUTOR, title: 'Summa', at: Date.now(),
   origin: 'mesa', model: '',
 };
 
@@ -1003,12 +1005,27 @@ lateral = criarLateral({
   recusaRodada: async () => obterEstudoB7().recusaRodada(),
 });
 
-/** @returns {Promise<Array<Record<string, any>>>} catálogo anotado do servidor */
-async function lerCatalogoTutor() {
+/**
+ * Catálogo anotado do servidor. O padrão é o completo (`keepFree:true`,
+ * o do seletor fiel); o connect pede `false` para o grátis do Zen sair
+ * da lista, como no `annotate` sem keepFree do `pi-connect` fiel.
+ * @param {boolean} [keepFree]
+ * @returns {Promise<Array<Record<string, any>>>}
+ */
+async function lerCatalogoTutor(keepFree = true) {
   if (configCasca?.tutorReal === true) await garantirTutor();
-  const resposta = await tutorHttp('GET', '/api/model');
+  let resposta = await tutorHttp('GET', '/api/model');
+  /* O serve recém-subido responde `data` vazio enquanto o catálogo
+     aquece (medido: 0 modelos na 1ª sonda, 92 ~3 s depois). Sem a
+     espera, o connect de boot resolve a seleção salva contra o
+     vazio, `state.model` nasce nulo e o chip fica "automático"
+     mesmo com modelo salvo e catálogo já quente depois. */
+  for (let tentativa = 0; tentativa < 8 && catalogoDoServe(resposta.payload).length === 0; tentativa++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    resposta = await tutorHttp('GET', '/api/model');
+  }
   catalogoCruTutor = resposta.payload;
-  return anotarModelos(catalogoDoServe(resposta.payload));
+  return anotarModelos(catalogoDoServe(resposta.payload), {keepFree});
 }
 
 /**
@@ -1397,6 +1414,45 @@ function aplicarEstiloPlaceholderPadrao() {
   registrarReal('placeholderPadrao', 'override da cor padrão do placeholder aplicado');
 }
 
+/** `::placeholder` do `<summa-composer>` (par Caderno/composer): sem regra
+ *  de autor, o Chromium computa a cor do próprio elemento (rgb(22) claro /
+ *  rgb(244) escuro, medidos na fiel) e o WebKit, o cinza padrão dele
+ *  (rgb(169)); o placeholder visível é o `.cm-placeholder` do CodeMirror
+ *  (`var(--faint)` nos dois lados, fora desta regra). `inherit` repõe o
+ *  computado da fiel sem número novo. */
+function aplicarEstiloPlaceholderComposer() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-placeholder-composer')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-placeholder-composer';
+  estilo.textContent = 'summa-composer::placeholder{color:inherit}';
+  document.head.appendChild(estilo);
+  registrarReal('placeholderComposer', 'override ::placeholder do composer aplicado (inherit)');
+}
+
+/** Título da aba Caderno (par travado): o núcleo escreve o mesmo texto no
+ *  `title` e no `aria-label` da aba, mas no render com o Caderno ativo o
+ *  porte entrega o botão só com o aria-label (medido nos despejos dos
+ *  dois temas; renderer e núcleo idênticos à fiel). Sincronia mínima:
+ *  sem `title`, repõe do aria-label que o núcleo escreveu. */
+let sincroniaTituloCadernoInstalada = false;
+function sincronizarTituloAbaCaderno() {
+  const botao = document.querySelector('#review-tab');
+  if (!botao || botao.hasAttribute('title')) return;
+  const rotulo = botao.getAttribute('aria-label');
+  if (rotulo) botao.setAttribute('title', rotulo);
+}
+function instalarSincroniaTituloAbaCaderno() {
+  if (typeof document === 'undefined' || !document.body || typeof MutationObserver === 'undefined') return;
+  if (sincroniaTituloCadernoInstalada) return;
+  sincroniaTituloCadernoInstalada = true;
+  sincronizarTituloAbaCaderno();
+  new MutationObserver(sincronizarTituloAbaCaderno).observe(document.body, {
+    childList: true, subtree: true, attributes: true, attributeFilter: ['aria-label'],
+  });
+  registrarReal('tituloAbaCaderno', 'sincronia title←aria-label da aba Caderno instalada');
+}
+
 /** Setas do spinner do campo "p." da anotação (varredura G2, 14/12):
  *  a fiel não tem regra para este campo — o diálogo é apendado ao
  *  `body` (`pdf-notes.mjs`), fora de `.pdf-printed`, onde mora a
@@ -1444,6 +1500,25 @@ function aplicarEstiloCheckboxPlano() {
     + '.study-plan-row>input[type=checkbox]:focus-visible{outline:2px solid var(--accent-fill);outline-offset:1px}';
   document.head.appendChild(estilo);
   registrarReal('checkboxPlano', 'override da checkbox do Plano aplicado (caixa 14px, raio 2px)');
+}
+
+/** Seção Provas do Plano inteiro (plano-inteiro, 15/12): sem
+ *  `line-height` declarado na fiel, o normal de 11px mede 15px no
+ *  Chromium contra 14px no WebKit e o de 12px mede 16px contra 15px
+ *  (mesma família da altura-linha) — título, nome e data encurtam e
+ *  os ícones das ferramentas da prova sobem 2px no porte (5 CAIXA
+ *  por tema nos despejos travados). Fixados só os três valores
+ *  medidos na fiel, só nas classes da seção. */
+function aplicarEstiloPlanoLineHeight() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-plano-line-height')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-plano-line-height';
+  estilo.textContent = '.study-plan-exams h3{line-height:15px}'
+    + '.study-plan-exam-name{line-height:16px}'
+    + '.study-plan-exam time{line-height:16px}';
+  document.head.appendChild(estilo);
+  registrarReal('planoLineHeight', 'override de line-height da seção Provas aplicado (15px/16px)');
 }
 
 /** Geometria do diálogo de Backup (comparador-caixa, 15/12; despejos
@@ -2192,9 +2267,26 @@ function entregarBibliotecaDoCurso(dados) {
   return dados;
 }
 
+/* Caderno/composer (par travado): o pending chaveia pela sessão da
+   conversa, mas o `traySave` só grava depois que o connect adota a sessão
+   corrente da loja; ler no init com o descritor inicial perdia a bandeja
+   (cartão de caderno incluso) na reabertura. Adotar aqui, antes da leitura. */
+async function adotarSessaoCorrenteDaLoja() {
+  if (!tutorLigado() || sessaoAtualVar.path !== DESCRITOR_TUTOR) return;
+  const loja = await lerLojaTutorRetomada();
+  const entrada = (loja.sessions || []).find((/** @type {any} */ s) => s?.id === loja.current);
+  if (!entrada?.id || typeof entrada.path !== 'string' || !entrada.path) return;
+  trocarSessaoAtual({
+    id: entrada.id, path: entrada.path, label: entrada.label, title: entrada.label,
+    preview: entrada.preview, at: entrada.started, started: entrada.started,
+    engine: 'opencode', origin: 'mesa', model: entrada.model || '',
+  });
+}
+
 /** @param {any} dados */
 async function restaurarPendentesDaMesa(dados) {
   try {
+    await adotarSessaoCorrenteDaLoja();
     dados.pending = await invoke('casca_pending_ler', {dirCasca: configCasca?.dir || '', sessao: sessaoB7()});
     registrarReal('pendingInit', `itens=${dados.pending?.items?.length || 0} anexos=${dados.pending?.attachments?.length || 0}`);
   } catch (erro) {
@@ -2397,9 +2489,9 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 const metodosProvedoresB6 = criarMetodosProvedores({
   invoke, registrarReal, registrarChamada,
   tutorLigado, tutorHttp,
-  garantirTutor: async () => {
-    if (configCasca?.tutorReal === true) await garantirTutor();
-  },
+  /* Listar provedores sobe o servidor, como o `acquireAuth` fiel:
+     abrir Configurações não depende de a ponte já estar ligada. */
+  garantirTutor: async () => { await garantirTutor(); },
   tutorBinario: () => String(configCasca?.tutorBinario || ''),
   tutorVersaoAntiga: () => configCasca?.tutorVersaoAntiga || '',
   plataforma: plataformaAtual,
@@ -3987,9 +4079,11 @@ const deskReal = {
       aplicarGlobalConferirSalvo();
       aplicarEstiloPlaceholderArxiv();
       aplicarEstiloPlaceholderPadrao();
+      aplicarEstiloPlaceholderComposer();
       aplicarEstiloSpinnerPagina();
       aplicarEstiloBackupGeometria();
       aplicarEstiloCheckboxPlano();
+      aplicarEstiloPlanoLineHeight();
       aplicarEstiloAlcaTextarea();
       aplicarEstiloCheckboxBackup();
       aplicarEstiloCampoPastaBackup();
@@ -4003,6 +4097,7 @@ const deskReal = {
       aplicarEstiloConfigLineHeight();
       aplicarAjusteLarguraCorpoConfig();
       aplicarEstiloTutorBolhas();
+      instalarSincroniaTituloAbaCaderno();
       const dados = await popularSessoesDesligado(await enriquecerB7(await metodosConfig.construirDadosIniciais()));
       if (dados.courseId !== ID_LIVRE && estadoEmMemoria.courseId !== ID_LIVRE) {
         const biblioteca = await bibliotecaDoCurso(cursoAtualB7(), dados);
@@ -4485,8 +4580,9 @@ const deskReal = {
     return snapshotPhoneDesligado();
   },
   /* Atualizador de produção (B.10): as pontes do painel fiel do Sobre.
-     Cancelar/reiniciar sem download perduram como recusa nomeada — o
-     plugin não cancela o download em curso (DECISÃO B.10-D9). */
+     Reiniciar chama o comando do Rust quando há versão pronta instalada
+     (atualizador-ponta-a-ponta-local); cancelar sem download segue
+     recusa nomeada — o plugin não cancela o download em curso (D9). */
   updateCheck: async () => {
     const resultado = await checarAtualizacao();
     registrarReal('updateCheck', `status=${resultado.status} versao=${resultado.version ?? ''}`);
@@ -4494,9 +4590,11 @@ const deskReal = {
   },
   updateApply: async () => {
     try {
-      await invoke('instalar_atualizacao');
-      registrarReal('updateApply', 'ok (o app reinicia em seguida)');
-      return {ok: true};
+      const versao = await invoke('instalar_atualizacao');
+      registrarReal('updateApply', 'ok (versão pronta aguardando reinício)');
+      /* Staged como o host fiel ({ok, ready, version}): o painel não
+         dispara o toast de "reinicia sozinha" com a versão vazia. */
+      return {ok: true, ready: true, version: typeof versao === 'string' ? versao : ''};
     } catch (erro) {
       registrarReal('updateApply', `falha=${erro}`);
       return {ok: false, reason: String(erro)};
@@ -4521,8 +4619,13 @@ const deskReal = {
     throw new Error('Não dá para cancelar o download agora: o atualizador reinicia a instalação do zero.');
   },
   updateRestart: async () => {
-    registrarChamada('updateRestart', 'recusado nesta etapa: sem download em cena para reiniciar (DECISÃO B.10-D9)');
-    throw new Error('Não há uma instalação interrompida para retomar.');
+    try {
+      await invoke('reiniciar_atualizacao');
+      registrarReal('updateRestart', 'reiniciando na versão instalada');
+    } catch {
+      registrarChamada('updateRestart', 'sem instalação concluída aguardando reinício no Rust');
+      throw new Error('Não há uma instalação interrompida para retomar.');
+    }
   },
   onUpdateAvailable: registrarOuvinteReal('onUpdateAvailable'),
   onUpdateProgress: registrarOuvinteReal('onUpdateProgress'),
@@ -5029,7 +5132,15 @@ async function abrirLegado(token, courseIdHint = '') {
       return montarCargaLegada(escopoLegadoVar.token, dados, Array.isArray(sessions) ? sessions : [],
         escopoLegadoVar.retomavel ? `tutor/${escopoLegadoVar.nativeSessionId || ''}` : undefined);
     }
-    return connectAntesLegado();
+    /* Connect fresco como o `pi-connect` fiel antes do motor opencode
+       estabelecido: o catálogo sai sem o grátis do Zen (`annotate` sem
+       keepFree). A retomada opencode acima e o seletor (`settings`)
+       mantêm o completo — a seleção já foi resolvida nele. */
+    const cargaFresca = await connectAntesLegado();
+    if (Array.isArray(cargaFresca?.models)) {
+      cargaFresca.models = anotarModelos(cargaFresca.models, {keepFree: false});
+    }
+    return cargaFresca;
   };
   if (typeof deskReal.prompt === 'function') {
     const promptAntesLegado = deskReal.prompt;

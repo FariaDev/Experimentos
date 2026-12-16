@@ -1,0 +1,4 @@
+tema=claro abriu=openAbout-modulo
+lead: Versão 1.5.3 · licença GPL-3.0
+about-update: Atualizada. Conferido hoje às 21:42. | ↻
+update-notice: 

@@ -14,6 +14,7 @@ import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {
   anotarModelos, capacidadesTutor, catalogoDoServe, criarTradutorTutor, usoDeContexto,
 } from '../casca-real/tutor-fake.mjs';
+import {criarMetodosProvedores} from '../casca-real/provedores-shim.mjs';
 
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
@@ -64,21 +65,30 @@ test('tradutor: falha do passo antes de execution.interrupted não vira erro no 
   assert.equal(eventos.at(-1).isError, false);
 });
 
-test('catálogo do serve: sanitiza como o host real e anota o grátis do Zen', () => {
-  const modelos = anotarModelos(catalogoDoServe({data: [
+test('catálogo do serve: sanitiza como o host real; grátis do Zen sai sem keepFree (annotate da 1.5.3)', () => {
+  const bruto = {data: [
     {id: 'deepseek-v4.1-flash-free', providerID: 'opencode', name: 'DeepSeek V4.1 Flash Free', capabilities: {input: ['text', 'image']}, variants: [{id: 'low'}, {id: 'high'}], cost: [{input: 0, output: 0}], limit: {context: 200000}},
     {id: 'gpt-5.5', providerID: 'opencode', name: 'GPT 5.5', capabilities: {input: ['text']}, variants: [{id: 'high'}], cost: [{input: 1.25, output: 10}], limit: {context: 400000}},
     {id: 'deepseek-v4.1-flash-free', providerID: 'opencode', name: 'Duplicado'},
     {providerID: 'sem-id'},
-  ]}));
-  assert.equal(modelos.length, 2);
-  assert.deepEqual(modelos[0].variants, ['low', 'high']);
-  assert.equal(modelos[0].reasoning, true);
-  assert.equal(modelos[0].contextWindow, 200000);
-  assert.deepEqual(modelos[0].input, ['text', 'image']);
-  assert.equal(modelos[0].free.is, true);
-  assert.equal(modelos[1].free.is, false);
-  assert.deepEqual(modelos[1].input, ['text']);
+  ]};
+  /* `annotate` fiel (opencode-host.cjs:146): sem `keepFree`, o grátis do
+     Zen (`isFree`: custo zero provado, `-free` ou `big-pickle`) sai da
+     lista; o pago do Zen fica anotado `free.is=false`. */
+  const semGratis = anotarModelos(catalogoDoServe(bruto));
+  assert.equal(semGratis.length, 1);
+  assert.equal(semGratis[0].id, 'gpt-5.5');
+  assert.equal(semGratis[0].free.is, false);
+  assert.deepEqual(semGratis[0].input, ['text']);
+  /* Com `keepFree` (o `openCodeSettings` fiel), o grátis fica com selo. */
+  const comGratis = anotarModelos(catalogoDoServe(bruto), {keepFree: true});
+  assert.equal(comGratis.length, 2);
+  assert.deepEqual(comGratis[0].variants, ['low', 'high']);
+  assert.equal(comGratis[0].reasoning, true);
+  assert.equal(comGratis[0].contextWindow, 200000);
+  assert.deepEqual(comGratis[0].input, ['text', 'image']);
+  assert.equal(comGratis[0].free.is, true);
+  assert.equal(comGratis[1].free.is, false);
 });
 
 test('uso de contexto: soma os cinco tokens contra o teto do modelo; compactação corta', () => {
@@ -175,6 +185,8 @@ test('turno de verdade contra o fake servindo: prompt aceito, deltas KaTeX e set
 const comandosTutor = [];
 const estudo = new Map();
 let recusarPrompt = false;
+/* Primeiras respostas de GET /api/model vazias (serve aquecendo). */
+let catalogoVazioRestante = 0;
 const MODELOS_HTTP = {data: [
   {id: 'deepseek-v4.1-flash-free', providerID: 'opencode', name: 'DeepSeek V4.1 Flash Free', capabilities: {input: ['text', 'image']}, variants: [{id: 'low'}, {id: 'high'}], cost: [{input: 0, output: 0}], limit: {context: 200000}},
   {id: 'gpt-5.5', providerID: 'opencode', name: 'GPT 5.5', capabilities: {input: ['text', 'image']}, variants: [{id: 'high'}], cost: [{input: 1.25, output: 10}], limit: {context: 400000}},
@@ -197,7 +209,10 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_tutor_http') {
       const {metodo, rota} = args;
       if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: 'ses_sumnativo-b3'}}};
-      if (metodo === 'GET' && rota === '/api/model') return {status: 200, payload: MODELOS_HTTP};
+      if (metodo === 'GET' && rota === '/api/model') {
+        if (catalogoVazioRestante > 0) { catalogoVazioRestante -= 1; return {status: 200, payload: {data: []}}; }
+        return {status: 200, payload: MODELOS_HTTP};
+      }
       if (metodo === 'GET' && rota === '/api/model/default') return {status: 200, payload: {data: {id: 'deepseek-v4.1-flash-free', providerID: 'opencode'}}};
       if (metodo === 'GET' && rota === '/api/integration') {
         return {status: 200, payload: {data: [
@@ -228,13 +243,22 @@ test('init com tutor ligado anuncia o binário do fake e a sessão local', async
   assert.equal(dados.session, 'summa-nativo-b3');
   assert.equal(dados.capabilities.modelSelection, true);
   assert.equal(dados.visibleEngines[0], 'opencode');
+  /* Sessão inicial com o título fiel (`opencode.session.title` =
+     "Summa" nos dois catálogos da 1.5.3), sem marcador "(fake B.3)". */
+  assert.equal(dados.sessions[0].label, 'Summa');
+  assert.equal(dados.sessions[0].title, 'Summa');
 });
 
 test('connect devolve estado, modelos, níveis e sessão nos formatos do host real', async () => {
   const resultado = await desk.connect('identidade-x');
   assert.equal(resultado.state.model, null); // B.8: sem seleção salva, chip nasce desligado
-  assert.equal(resultado.models[0].id, 'deepseek-v4.1-flash-free');
-  assert.equal(resultado.models.length, 2);
+  /* Connect como o `pi-connect` fiel: o grátis do Zen sai do catálogo
+     (`annotate` sem keepFree); só o pago do Zen fica. */
+  assert.equal(resultado.models[0].id, 'gpt-5.5');
+  assert.equal(resultado.models.length, 1);
+  /* Nenhum rótulo de sessão carrega o marcador "(fake B.3)" — nem com
+     o tutor fake dos testes, quanto mais com o real. */
+  assert.ok(resultado.sessions.every((/** @type {{label?: string, title?: string}} */ s) => !String(s.label || s.title || '').includes('fake')));
   assert.deepEqual(resultado.levels, []); // B.8: sem seleção, sem níveis (chip desligado)
   assert.equal(resultado.session, 'tutor/ses_local_1'); // B.8: path da sessão, como o host real
   assert.equal(resultado.sessions[0].path, 'tutor/ses_local_1');
@@ -242,6 +266,12 @@ test('connect devolve estado, modelos, níveis e sessão nos formatos do host re
   assert.equal(resultado.capabilities.contextUsage, true);
   assert.equal(resultado.capabilities.retryLastTurn, true); // B.8 nº 8
   assert.ok(comandosTutor.some(([c]) => c === 'casca_tutor_subir'));
+});
+
+test('sessão nova do tutor fake nasce com o rótulo data/hora do host fiel', async () => {
+  const resultado = await desk.connect('identidade-x');
+  assert.match(resultado.sessions[0].label, /^\d{2}\/\d{2}, \d{2}:\d{2}$/, 'prefixo DD/MM, HH:MM que o renderer fiel lê como data da sessão');
+  assert.ok(resultado.sessions[0].started > 0, 'started presente para o cabeçalho formatar a data');
 });
 
 test('prompt aceito abre o turno no ouvinte onEvent e devolve streaming', async () => {
@@ -359,7 +389,8 @@ test('tutor real sem o fake sobe para listar provedores, envia id e modelo nativ
     assert.ok(comandosTutor.slice(comecoPrompt).some(([, a]) => a?.metodo === 'POST' && a.rota.endsWith('/interrupt')));
     const nova = await real.newSession();
     assert.equal(nova.session, 'tutor/ses_abc0123456SegundaSessao');
-    assert.deepEqual(criacoes.map((pedido) => pedido.title), ['Conversa 1', 'Conversa 2']);
+    assert.equal(criacoes.length, 2);
+    assert.ok(criacoes.every((pedido) => /^\d{2}\/\d{2}, \d{2}:\d{2}$/.test(pedido.title)), 'título da sessão no servidor = prefixo data/hora do host fiel (sem assunto na sessão nova)');
   } finally {
     globalThis.__TAURI_INTERNALS__.invoke = invokeFake;
   }
@@ -492,5 +523,96 @@ test('OpenCode 1.x aparece como antigo no setup e nos provedores, sem iniciar o 
     assert.ok(!comandosTutor.slice(inicio).some(([c]) => c === 'casca_tutor_subir'));
   } finally {
     globalThis.__TAURI_INTERNALS__.invoke = anterior;
+  }
+});
+
+/* Fatia opencode-paridade (DECISAO Duet 19:10, seguir a 1.5.3): os testes
+   abaixo espelham o observavel da fiel — catalogo do connect sem o gratis
+   do Zen, lista de provedores curada e rotulo da sessao "Summa". */
+
+test('settings mantem o gratis do Zen no seletor e o chip resolve a selecao salva fora do connect', async () => {
+  /* Refresh do settings (`openCodeSettings` fiel, keepFree:true): os dois
+     modelos do serve aparecem, com o gratis selado. */
+  const atualizado = await desk.settings({});
+  assert.equal(atualizado.models.length, 2);
+  assert.equal(atualizado.models[0].id, 'deepseek-v4.1-flash-free');
+  assert.equal(atualizado.models[0].free.is, true);
+  /* Escolher o gratis do Zen grava a selecao; o connect seguinte a mantem
+     no estado (chip com o nome do modelo) ainda que o catalogo do connect
+     nao liste o gratis — a selecao se resolve no catalogo completo. */
+  const escolhido = await desk.settings({model: {provider: 'opencode', id: 'deepseek-v4.1-flash-free'}});
+  assert.equal(escolhido.state.model.id, 'deepseek-v4.1-flash-free');
+  const conectado = await desk.connect('identidade-chip');
+  assert.equal(conectado.state.model.id, 'deepseek-v4.1-flash-free');
+  assert.equal(conectado.state.model.name, 'DeepSeek V4.1 Flash Free');
+  assert.ok(!conectado.models.some((m) => m.id === 'deepseek-v4.1-flash-free'));
+  assert.equal(conectado.models.length, 1);
+});
+
+test('provedores: com o serve respondendo, a lista e a curada da fiel mesmo sem ponte ligada', async () => {
+  let subiu = false;
+  const metodos = criarMetodosProvedores({
+    invoke: async (comando) => {
+      if (comando === 'casca_opencode_detectado') return '/fake/opencode';
+      if (comando === 'casca_cofre_status') return {saved: false, readable: false, masked: ''};
+      return undefined;
+    },
+    registrarReal: () => {},
+    registrarChamada: () => {},
+    /* Sem ponte ligada: o host fiel sobe o servidor ao listar
+       (`acquireAuth`); o porte deve fazer o mesmo e devolver a vista. */
+    tutorLigado: () => false,
+    garantirTutor: async () => { subiu = true; },
+    tutorHttp: async (metodo, rota) => {
+      assert.equal(metodo, 'GET');
+      assert.equal(rota, '/api/integration');
+      /* Estado do Lucas na prova: cinco integracoes conectadas. */
+      return {status: 200, payload: {data: [
+        {id: 'openai', name: 'OpenAI', methods: [{id: 'chatgpt-token-sharing', type: 'oauth', label: 'Entrar'}], connections: [{type: 'credential', status: {}}]},
+        {id: 'xai', name: 'xAI', methods: [{id: 'device', type: 'oauth', label: 'Grok'}], connections: [{type: 'credential', status: {}}]},
+        {id: 'opencode', name: 'OpenCode', methods: [{type: 'key'}], connections: [{type: 'credential', status: {}}]},
+        {id: 'anthropic', name: 'Anthropic', methods: [{type: 'key'}], connections: [{type: 'credential', status: {}}]},
+        {id: 'meta', name: 'Meta', methods: [{type: 'key'}], connections: [{type: 'credential', status: {}}]},
+      ]}};
+    },
+    tutorBinario: () => '/fake/opencode',
+    lerEstado: () => ({}),
+    aplicarEstado: async () => {},
+    relinkTutor: async () => ({relinked: false}),
+    confirmar: async () => false,
+    binarioConfigurado: () => '',
+  });
+  const lista = await metodos.opencodeProviders();
+  assert.equal(subiu, true);
+  assert.equal(lista.state, 'ready');
+  /* Curados por nome, na ordem da fiel, com o estado conectado. */
+  assert.deepEqual(lista.providers.map((/** @type {{id: string}} */ p) => p.id), ['openai', 'xai']);
+  assert.deepEqual(lista.providers.map((/** @type {{status: string}} */ p) => p.status), ['connected', 'connected']);
+  /* Os outros: conectados primeiro, ordem por nome — o subconjunto fiel. */
+  assert.deepEqual(lista.others.map((/** @type {{id: string}} */ p) => p.id), ['anthropic', 'meta', 'opencode']);
+  assert.equal(lista.binary, '/fake/opencode');
+});
+
+/* Por último e com módulo fresco: os testes acima deixam a seleção
+   em cache no módulo já importado, o que mascararia a resolução
+   contra o catálogo. Regressão do chip "automático" ao vivo: no
+   boot, o serve responde `data` vazio por alguns segundos;
+   resolver contra o vazio fazia `state.model` nascer nulo. */
+test('connect com o catálogo ainda aquecendo espera a lista antes de resolver a seleção salva (chip com o nome do modelo)', async () => {
+  estudo.set('tutor-sessoes.json', JSON.stringify({
+    counter: 0, current: '', sessions: [], selecao: 'opencode/gpt-5.5', resumos: {},
+  }));
+  catalogoVazioRestante = 2;
+  try {
+    await import('../casca-real/shim-boot.mjs?chip-aquecendo=1');
+    const deskFresco = globalThis.window.desk;
+    const antes = comandosTutor.filter(([c, a]) => c === 'casca_tutor_http' && a.rota === '/api/model').length;
+    const resultado = await deskFresco.connect('identidade-chip-aquecendo');
+    const depois = comandosTutor.filter(([c, a]) => c === 'casca_tutor_http' && a.rota === '/api/model').length;
+    assert.equal(resultado.state.model?.id, 'gpt-5.5');
+    assert.equal(resultado.state.model?.name, 'GPT 5.5');
+    assert.ok(depois - antes >= 3, `esperado ao menos 3 leituras do catálogo (2 vazias + a quente), vieram ${depois - antes}`);
+  } finally {
+    catalogoVazioRestante = 0;
   }
 });
