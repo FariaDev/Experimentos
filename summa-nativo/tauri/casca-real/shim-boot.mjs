@@ -5642,7 +5642,7 @@ function despejarEstrutura() {
     if (caixa.width <= 0 || caixa.height <= 0) continue;
     /** @type {Record<string, string>} */
     const atributos = {};
-    for (const nome of ['role', 'aria-label', 'title', 'placeholder', 'alt']) {
+    for (const nome of ['id', 'role', 'aria-label', 'title', 'placeholder', 'alt']) {
       const valor = el.getAttribute(nome);
       if (valor !== null) atributos[nome] = valor;
     }
@@ -7363,7 +7363,7 @@ async function sondarProvaBackupPar() {
    script fotografar a janela; a URL lida do `#phone-address` é a que o
    script abre no navegador (a página do telefone). Só roda com
    SUMMA_NATIVO_LADO_PROVA=phonepop; em produção, nada. */
-async function sondarProvaPhonePop() {
+async function sondarProvaPhonePop(despejarPar = false) {
   registrarReal('sondaPhonePop', 'início');
   try {
     await esperarSonda(() => (document.body?.innerText || '').includes('Estudo (B.1)'), 30000);
@@ -7394,6 +7394,29 @@ async function sondarProvaPhonePop() {
     const estado = (document.querySelector('#phone-state')?.textContent || '').trim();
     const endereco = (document.querySelector('#phone-address')?.textContent || '').trim();
     registrarReal('sondaPhonePop', `popover qr=${qrOk ? 'sim' : 'NÃO'} estado=${JSON.stringify(estado)} url=${endereco}`);
+    /* Par estrutural do Phone (phone-par-estrutural): com o QR no ar,
+       despeja a página inteira nas guardadas (chave sonda-phonepar) —
+       o comparador recorta a subárvore #phone-pop pelo id despejado.
+       Só no modo phonepare; phonepop (capturas) segue como estava. */
+    if (despejarPar && qrOk) {
+      /* Assentar antes do despejo: a transição de entrada do popover
+         (@starting-style opacity 0 + --from-rise) faz o despejo colapsar
+         o caminho (wrapper pulado, filhos com transform) só de um lado. */
+      const assentou = await esperarSonda(() => {
+        const pop = document.querySelector('#phone-pop');
+        const estilo = pop ? getComputedStyle(pop) : null;
+        return estilo && estilo.opacity === '1' && estilo.transform === 'none';
+      }, 15000);
+      registrarReal('sondaPhonePar', `phone-pop-assentado=${assentou ? 'sim' : 'NÃO'} opacidade=${getComputedStyle(document.querySelector('#phone-pop')).opacity}`);
+      const despejo = despejarEstrutura();
+      const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(despejo))));
+      await invoke('casca_ggb_guardados_gravar', {
+        chave: 'sonda-phonepar',
+        itens: [{origin: 'student', b64, at: Date.now()}],
+      });
+      registrarReal('sondaPhonePar', `gravado b64=${b64.length} linhas=${despejo.linhas.length}`);
+      registrarReal('sondaPhonePar', 'fim');
+    }
   } catch (erroPop) {
     registrarReal('sondaPhonePop', `erro: ${erroPop instanceof Error ? erroPop.message : String(erroPop)}`);
   }
@@ -7484,6 +7507,7 @@ void (async () => {
     registrarReal('sondaDispatch', `modo=${JSON.stringify(modo)} respondeu=${respondeu}`);
     if (modo === 'exportpend') await sondarProvaExportPend();
     else if (modo === 'phonepop') await sondarProvaPhonePop();
+    else if (modo === 'phonepare') await sondarProvaPhonePop(true);
     else if (modo === 'fimpar') await sondarProvaFimPar();
     else if (modo === 'histpar') await sondarProvaHistPar();
     else if (modo === 'notaguard') await sondarProvaNotaPar(true);

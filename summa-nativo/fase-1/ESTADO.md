@@ -797,6 +797,16 @@ Cada item: o que ele precisa fazer e o que já está pronto.
    h1/h2 têm `font-size` fixo em pt (20 pt/14,5 pt). Quebras e escala do
    corpo iguais às da 1.5.3; a correção do pdf-escala não reduziu os
    títulos. Só o Lucas fecha.
+10. **Celular — popover do QR, 1 CAIXA por tema** (item 5 da PARIDADE,
+   `[~]`, Duet 16/12 08:3x BRT, opção b): `span "Ou digite no navegador
+   do celular:"` fiel `[831,440,168,15]` × porte `[831,442,168,14]`
+   (dy=2, dh=1, acima da tolerância de 1 px); pai `.phone-address` 302×52
+   igual; texto/largura/estilos computados iguais. Prova do subagente
+   (`scripts/provar-residual-phonepar.mjs` → `capturas-phone-par-estrutural/residual-popover-prova.txt`):
+   tinta dos glifos no mesmo retângulo relativo ao pai, mesmas quebras,
+   0 pixel forte fora de glifo nos dois temas. Não vale o critério de
+   motor (a caixa anda); não se imita a métrica no CSS do produto. Só o
+   Lucas fecha.
 
 NÃO são do Lucas (seguem com fatias nossas): GeoGebra (prova do
 critério de motor em curso; deslocamento vira correção), seleção/
@@ -5386,3 +5396,9 @@ Sobre entregue (aguardando OK) / OpenCode real (rodando) → A notificacoes (rod
 - Par: página claro/escuro 31×31 linhas, 0 falhas, PNG 0 px diferentes; popover 1 CAIXA/tema (`span "Ou digite…"` dy=2/dh=1). A prova de motor (`provar-residual-phonepar.mjs`) dá 0 pixel forte fora de glifo; a decisão de aceite é do Duet.
 - **CI da branch `49773009990` verde nos 3 SOs em `39ea47a`**; **Mac `orq3/suite-phone-par-estrutural-39ea47a.log` verde**: md5 `8dd913034adcae97cbe404fef57660c2` (`Summa.app`), janela 10/10 50,4 s, atualizador 4/4 PASS, reais 3283 md5 `fb01309e…` igual, df 36094584.
 - Slots: `plano-checkbox` lançada (child `thread:delegated-task:command%3Amcp%3A7dd45cad-5ad2-4a1b-a8b6-837ec8ddfb06%3Adelegate-task%3A4689f5d5-1567-466c-a6d2-398406e0dbf1`, worktree `/Volumes/Hd 1tb/summa-slices/plano-checkbox`, base `d66c3f5`, pedido `orq5/pedido-plano-checkbox.md`); vivas 3/3 (opencode-paridade-estrutural, xournal-e2e, plano-checkbox).
+
+### MERGE phone-par-estrutural (OK do Duet 16/12 ~08:30 BRT; orquestradora 5)
+- Branch sincronizada com a fase-1 `5791593` (merge só de docs) → **`b3c4980`**. Testes direcionados rodados de novo em **bash** (achado do Duet: no zsh `$T` não quebra em palavras; o "89/89" anterior tinha lista explícita, não variável): `ℹ tests 89 / pass 89 / fail 0`; gerador "shim inalterado" `sha256-vBIWq0Gf…`.
+- Push só de docs não dispara o workflow (filtro `paths: summa-nativo/tauri/**`): disparei `workflow_dispatch` na branch → **CI `49787440713` verde nos 3 SOs no sha exato `b3c4980`** (o `39ea47a` tinha o `49773009990` verde). Merge `--ff-only` na fase-1 `5791593` → **`b3c4980`**; push; atalho da fase-1 `49790254790` success. Mac de `39ea47a` (mesmo código): md5 `8dd91303…`, janela 10/10, atualizador 4/4, reais iguais.
+- Item 5 segue `[~]`; residual do popover na lista "Itens [~] que só o Lucas fecha" (nº 10).
+- Regra daqui em diante: listas de testes só em bash ou com array.

@@ -45,7 +45,7 @@ pub fn casca_lado_prova() -> String {
 /// de costura inerte.
 pub fn lado_prova_de(valor: Option<String>) -> String {
     match valor.unwrap_or_default().trim() {
-        valor @ ("lado" | "detach" | "passividade" | "prova" | "passividade2" | "rodada" | "ggb" | "peca12" | "figura11" | "revisao11" | "leitor" | "leitor-sel" | "acess16" | "d2d3" | "exportpend" | "fimpar" | "histpar" | "notaguard" | "notapar" | "openimagepar" | "attachpar" | "attachparimg" | "backuppar" | "minipend" | "quadropend" | "phonepop" | "estrutura" | "pdfescala" | "ladoestrutura" | "mesaestrutura" | "mesacorrecao" | "acessmac") => {
+        valor @ ("lado" | "detach" | "passividade" | "prova" | "passividade2" | "rodada" | "ggb" | "peca12" | "figura11" | "revisao11" | "leitor" | "leitor-sel" | "acess16" | "d2d3" | "exportpend" | "fimpar" | "histpar" | "notaguard" | "notapar" | "openimagepar" | "attachpar" | "attachparimg" | "backuppar" | "minipend" | "quadropend" | "phonepop" | "phonepare" | "estrutura" | "pdfescala" | "ladoestrutura" | "mesaestrutura" | "mesacorrecao" | "acessmac") => {
             valor.to_string()
         }
         _ => String::new(),
