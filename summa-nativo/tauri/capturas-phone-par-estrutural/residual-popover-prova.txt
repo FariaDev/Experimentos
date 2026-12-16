@@ -1,0 +1,25 @@
+2026-12-16T10:09:49.867Z
+
+== claro (viewport CSS 1191×731; tinta/fundo 255,255,255) ==
+pop #phone-pop: fiel=[822,208,320,406] porte=[822,209,320,405]
+pai .phone-address: fiel=[831,440,302,52] porte=[831,441,302,52]
+span residual: fiel=[831,440,168,15] porte=[831,442,168,14] texto/estilo-iguais=true
+tinta do span relativa ao pai (px de dispositivo): fiel={"x":[1,333],"y":[7,28]} porte={"x":[1,333],"y":[7,28]}
+bloco p "Aponte a câmera do celular": linhas=2/2 fortesDentro=6070 fortesFora=0 caixaOk=true
+bloco span "Ou digite no navegador do ": linhas=1/1 fortesDentro=2163 fortesFora=0 caixaOk=false
+bloco p "Esperando o celular…": linhas=1/1 fortesDentro=634 fortesFora=0 caixaOk=true
+bloco p "Na primeira vez, o macOS o": linhas=3/3 fortesDentro=4777 fortesFora=0 caixaOk=true
+bloco button "Parar": linhas=1/1 fortesDentro=326 fortesFora=0 caixaOk=true
+
+== escuro (viewport CSS 1191×731; tinta/fundo 57,57,57) ==
+pop #phone-pop: fiel=[822,208,320,406] porte=[822,209,320,405]
+pai .phone-address: fiel=[831,440,302,52] porte=[831,441,302,52]
+span residual: fiel=[831,440,168,15] porte=[831,442,168,14] texto/estilo-iguais=true
+tinta do span relativa ao pai (px de dispositivo): fiel={"x":[1,333],"y":[7,28]} porte={"x":[1,333],"y":[7,28]}
+bloco p "Aponte a câmera do celular": linhas=2/2 fortesDentro=5717 fortesFora=0 caixaOk=true
+bloco span "Ou digite no navegador do ": linhas=1/1 fortesDentro=2042 fortesFora=0 caixaOk=false
+bloco p "Esperando o celular…": linhas=1/1 fortesDentro=525 fortesFora=0 caixaOk=true
+bloco p "Na primeira vez, o macOS o": linhas=3/3 fortesDentro=4255 fortesFora=0 caixaOk=true
+bloco button "Parar": linhas=1/1 fortesDentro=515 fortesFora=0 caixaOk=true
+
+RESULTADO: residual do popover = só métrica inline do motor (glifos alinhados, mesmas caixas/quebras, 0 pixel forte fora de glifo nos dois temas).

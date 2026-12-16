@@ -1,0 +1,880 @@
+{
+  "locale": "en-US",
+  "propriedades": [
+    "color",
+    "background-color",
+    "border-top-color",
+    "border-top-width",
+    "border-top-style",
+    "font-family",
+    "font-size",
+    "font-weight",
+    "display",
+    "visibility",
+    "opacity",
+    "appearance",
+    "border-top-left-radius",
+    "border-top-right-radius",
+    "border-bottom-left-radius",
+    "border-bottom-right-radius",
+    "::placeholder-color"
+  ],
+  "estilos": [
+    [
+      "rgb(22, 22, 22)",
+      "rgb(255, 255, 255)",
+      "rgb(22, 22, 22)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, sans-serif",
+      "16px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(22, 22, 22)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(22, 22, 22)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, sans-serif",
+      "16px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(48, 48, 48)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(48, 48, 48)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, sans-serif",
+      "16px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(48, 48, 48)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(48, 48, 48)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, sans-serif",
+      "16px",
+      "400",
+      "inline",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(22, 22, 22)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(22, 22, 22)",
+      "0px",
+      "none",
+      "\"STIX Two Text\", Georgia, serif",
+      "21px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(22, 22, 22)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(22, 22, 22)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, sans-serif",
+      "30px",
+      "600",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(82, 82, 82)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(82, 82, 82)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, sans-serif",
+      "16px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(22, 22, 22)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(22, 22, 22)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, sans-serif",
+      "16px",
+      "400",
+      "grid",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(255, 255, 255)",
+      "rgb(48, 48, 48)",
+      "rgb(48, 48, 48)",
+      "1px",
+      "solid",
+      "\"IBM Plex Sans\", system-ui, sans-serif",
+      "18px",
+      "600",
+      "flex",
+      "visible",
+      "1",
+      "none",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      ""
+    ],
+    [
+      "rgb(255, 255, 255)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(255, 255, 255)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, sans-serif",
+      "18px",
+      "600",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(255, 255, 255)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(255, 255, 255)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, sans-serif",
+      "18px",
+      "600",
+      "inline",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(22, 22, 22)",
+      "rgb(255, 255, 255)",
+      "rgb(224, 224, 224)",
+      "1px",
+      "solid",
+      "\"IBM Plex Sans\", system-ui, sans-serif",
+      "17px",
+      "600",
+      "flex",
+      "visible",
+      "1",
+      "none",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      ""
+    ],
+    [
+      "rgb(22, 22, 22)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(22, 22, 22)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, sans-serif",
+      "17px",
+      "600",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(22, 22, 22)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(22, 22, 22)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, sans-serif",
+      "17px",
+      "600",
+      "inline",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(22, 22, 22)",
+      "color(srgb 0.951373 0.951373 0.951373)",
+      "rgb(22, 22, 22)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, sans-serif",
+      "16px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "none",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      ""
+    ],
+    [
+      "rgb(22, 22, 22)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(22, 22, 22)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, sans-serif",
+      "16px",
+      "600",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(82, 82, 82)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(82, 82, 82)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, sans-serif",
+      "15px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(82, 82, 82)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(82, 82, 82)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, sans-serif",
+      "15px",
+      "400",
+      "list-item",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(82, 82, 82)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(82, 82, 82)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, sans-serif",
+      "14px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(82, 82, 82)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(82, 82, 82)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, sans-serif",
+      "14px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(82, 82, 82)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(82, 82, 82)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, sans-serif",
+      "14px",
+      "400",
+      "inline",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ]
+  ],
+  "tags": [
+    "body",
+    "main",
+    "div",
+    "svg",
+    "path",
+    "span",
+    "h1",
+    "p",
+    "label",
+    "circle",
+    "rect",
+    "section",
+    "h2",
+    "ol",
+    "li"
+  ],
+  "linhas": [
+    [
+      -1,
+      0,
+      1,
+      "",
+      {},
+      [
+        0,
+        0,
+        1191,
+        731
+      ],
+      0
+    ],
+    [
+      0,
+      1,
+      1,
+      "",
+      {},
+      [
+        356,
+        0,
+        480,
+        731
+      ],
+      1
+    ],
+    [
+      1,
+      2,
+      1,
+      "",
+      {},
+      [
+        376,
+        28,
+        440,
+        24
+      ],
+      1
+    ],
+    [
+      2,
+      3,
+      1,
+      "",
+      {},
+      [
+        376,
+        29,
+        14,
+        22
+      ],
+      2
+    ],
+    [
+      3,
+      4,
+      1,
+      "",
+      {},
+      [
+        376,
+        30,
+        13,
+        21
+      ],
+      3
+    ],
+    [
+      2,
+      5,
+      1,
+      "Summa",
+      {},
+      [
+        398,
+        30,
+        69,
+        21
+      ],
+      4
+    ],
+    [
+      1,
+      6,
+      1,
+      "Foto para a Summa",
+      {},
+      [
+        376,
+        70,
+        440,
+        34
+      ],
+      5
+    ],
+    [
+      1,
+      7,
+      1,
+      "Uma foto por página do caderno. Elas aparecem na mensagem da Summa.",
+      {},
+      [
+        376,
+        122,
+        440,
+        46
+      ],
+      6
+    ],
+    [
+      1,
+      2,
+      3,
+      "",
+      {},
+      [
+        376,
+        186,
+        440,
+        130
+      ],
+      7
+    ],
+    [
+      8,
+      8,
+      1,
+      "",
+      {},
+      [
+        376,
+        186,
+        440,
+        64
+      ],
+      8
+    ],
+    [
+      9,
+      3,
+      1,
+      "",
+      {},
+      [
+        540,
+        206,
+        24,
+        24
+      ],
+      9
+    ],
+    [
+      10,
+      4,
+      1,
+      "",
+      {},
+      [
+        542,
+        210,
+        20,
+        16
+      ],
+      10
+    ],
+    [
+      10,
+      9,
+      1,
+      "",
+      {},
+      [
+        549,
+        215,
+        7,
+        7
+      ],
+      10
+    ],
+    [
+      9,
+      5,
+      1,
+      "Tirar foto",
+      {
+        "id": "camera-text"
+      },
+      [
+        574,
+        209,
+        77,
+        18
+      ],
+      9
+    ],
+    [
+      8,
+      8,
+      2,
+      "",
+      {},
+      [
+        376,
+        260,
+        440,
+        56
+      ],
+      11
+    ],
+    [
+      14,
+      3,
+      1,
+      "",
+      {},
+      [
+        504,
+        276,
+        24,
+        24
+      ],
+      12
+    ],
+    [
+      15,
+      10,
+      1,
+      "",
+      {},
+      [
+        507,
+        279,
+        18,
+        18
+      ],
+      13
+    ],
+    [
+      15,
+      9,
+      1,
+      "",
+      {},
+      [
+        511,
+        283,
+        4,
+        4
+      ],
+      13
+    ],
+    [
+      15,
+      4,
+      1,
+      "",
+      {},
+      [
+        510,
+        287,
+        15,
+        10
+      ],
+      13
+    ],
+    [
+      14,
+      5,
+      1,
+      "Escolher da galeria",
+      {
+        "id": "gallery-text"
+      },
+      [
+        538,
+        279,
+        150,
+        17
+      ],
+      12
+    ],
+    [
+      1,
+      11,
+      2,
+      "",
+      {},
+      [
+        376,
+        334,
+        440,
+        132
+      ],
+      14
+    ],
+    [
+      20,
+      12,
+      1,
+      "Dica para a foto sair boa",
+      {},
+      [
+        392,
+        350,
+        408,
+        21
+      ],
+      15
+    ],
+    [
+      20,
+      13,
+      1,
+      "",
+      {},
+      [
+        392,
+        379,
+        408,
+        71
+      ],
+      16
+    ],
+    [
+      22,
+      14,
+      1,
+      "Folha inteira no quadro, de cima.",
+      {},
+      [
+        412,
+        379,
+        388,
+        21
+      ],
+      17
+    ],
+    [
+      22,
+      14,
+      2,
+      "Luz de frente, sem a sombra do celular.",
+      {},
+      [
+        412,
+        404,
+        388,
+        21
+      ],
+      17
+    ],
+    [
+      22,
+      14,
+      3,
+      "Uma página por foto.",
+      {},
+      [
+        412,
+        429,
+        388,
+        21
+      ],
+      17
+    ],
+    [
+      1,
+      7,
+      2,
+      "",
+      {},
+      [
+        376,
+        666,
+        440,
+        39
+      ],
+      18
+    ],
+    [
+      26,
+      3,
+      1,
+      "",
+      {},
+      [
+        376,
+        667,
+        16,
+        16
+      ],
+      19
+    ],
+    [
+      27,
+      10,
+      1,
+      "",
+      {},
+      [
+        378,
+        674,
+        11,
+        7
+      ],
+      20
+    ],
+    [
+      27,
+      4,
+      1,
+      "",
+      {},
+      [
+        381,
+        669,
+        5,
+        5
+      ],
+      20
+    ],
+    [
+      26,
+      5,
+      1,
+      "A foto vai direto para a Summa por esta rede, sem nuvem. Nada chega ao tutor até você enviar a mensagem na Summa.",
+      {},
+      [
+        402,
+        666,
+        414,
+        39
+      ],
+      19
+    ]
+  ]
+}

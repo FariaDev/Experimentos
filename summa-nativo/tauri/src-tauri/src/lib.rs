@@ -2349,6 +2349,7 @@ mod test_costuras_inertes {
             "minipend",
             "quadropend",
             "phonepop",
+            "phonepare",
             "estrutura",
             "ladoestrutura",
             "mesaestrutura",
