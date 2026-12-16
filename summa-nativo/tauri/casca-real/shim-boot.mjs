@@ -4188,7 +4188,7 @@ const deskReal = {
       aplicarEstiloConfigLineHeight();
       aplicarAjusteLarguraCorpoConfig();
       aplicarEstiloTutorBolhas();
-      aplicarCorrecoesPreMonoWebKit(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
+      await aplicarCorrecoesPreMonoWebKit(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       instalarSincroniaTituloAbaCaderno();
       const dados = await popularSessoesDesligado(await enriquecerB7(await metodosConfig.construirDadosIniciais()));
       if (dados.courseId !== ID_LIVRE && estadoEmMemoria.courseId !== ID_LIVRE) {
