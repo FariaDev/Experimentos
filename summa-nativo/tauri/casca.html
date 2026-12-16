@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-WVyOvz6/cG7qIqZkOeQPOgjEwnRx0k4OMGsE+8Y+mXI=' 'wasm-unsafe-eval' 'sha256-WVyOvz6/cG7qIqZkOeQPOgjEwnRx0k4OMGsE+8Y+mXI=' 'sha256-WVyOvz6/cG7qIqZkOeQPOgjEwnRx0k4OMGsE+8Y+mXI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ZjK3GPLhm42KLkdl3YvrV5lGSm52TWqxnFKpWsO/VpU=' 'wasm-unsafe-eval' 'sha256-ZjK3GPLhm42KLkdl3YvrV5lGSm52TWqxnFKpWsO/VpU=' 'sha256-ZjK3GPLhm42KLkdl3YvrV5lGSm52TWqxnFKpWsO/VpU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -28221,6 +28221,163 @@ async function medirPreMono() {
 }
 /* FIM-MEDICAO-PRE-MONO */
 
+/* INICIO-SONDA-FONTE-POPOVER */
+/**
+ * Sonda de fonte do popover do QR (fatia phone-sonda-fonte): no estado
+ * travado do popover mede `document.fonts.check('400 11px "IBM Plex Sans"')`,
+ * o FontFace carregado da fonte efetiva (família, peso, status e src da
+ * regra @font-face), os computados do span do rótulo e do pai
+ * `.phone-address` e os retângulos (`getClientRects` do span e caixa do
+ * pai). Autônoma de propósito: a mesma fonte roda no porte pela sonda
+ * `phonesonda` e na fiel via CDP (scripts das sondas do par).
+ * @returns {Promise<Record<string, any>>}
+ */
+async function medirFontePopover() {
+  if (document.fonts && document.fonts.ready) {
+    try { await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 4000))]); } catch { /* segue */ }
+  }
+  const pop = document.querySelector('#phone-pop');
+  const pai = document.querySelector('#phone-address-row')
+    || (pop ? pop.querySelector('.phone-address') : null);
+  if (!pai) {
+    throw new Error('sonda de fonte: pai .phone-address ausente; esperado #phone-address-row visível no popover');
+  }
+  const spans = Array.from(pai.querySelectorAll('span'));
+  const span = spans.find((el) => (el.textContent || '').trim() === 'Ou digite no navegador do celular:')
+    || spans[0] || null;
+  if (!span) {
+    throw new Error('sonda de fonte: span do rótulo ausente em .phone-address; esperado span com "Ou digite no navegador do celular:"');
+  }
+  const propriedades = [
+    'font-family', 'font-size', 'font-weight', 'line-height',
+    'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+    'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
+    'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width',
+    'vertical-align', 'display',
+  ];
+  const computadosDe = (el) => {
+    const cs = getComputedStyle(el);
+    /** @type {Record<string, string>} */
+    const saida = {};
+    for (const propriedade of propriedades) saida[propriedade] = cs.getPropertyValue(propriedade);
+    return saida;
+  };
+  const numero = (n) => Math.round(n * 10000) / 10000;
+  const retangulo = (r) => [numero(r.x), numero(r.y), numero(r.width), numero(r.height)];
+  const inteiro = (r) => [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)];
+  const caixaSpan = span.getBoundingClientRect();
+  const rectsSpan = Array.from(span.getClientRects());
+  const caixaPai = pai.getBoundingClientRect();
+  const limparFamilia = (valor) => String(valor || '').replace(/["']/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const normalizarPeso = (valor) => {
+    const peso = String(valor || '400').trim().toLowerCase();
+    if (peso === 'normal') return '400';
+    if (peso === 'bold') return '700';
+    return peso;
+  };
+  const campoRegra = (regra, nome) => {
+    const viaCssom = regra.style && typeof regra.style.getPropertyValue === 'function'
+      ? String(regra.style.getPropertyValue(nome) || '').trim() : '';
+    if (viaCssom) return viaCssom;
+    const trecho = String(regra.cssText || '');
+    const achado = new RegExp(`(?:^|[{;\\s])${nome}\\s*:\\s*([^;]+)`, 'i').exec(trecho);
+    return achado ? achado[1].trim() : '';
+  };
+  /** @type {Array<{family: string, weight: string, style: string, src: string}>} */
+  const regrasFonte = [];
+  /** @type {Set<any>} */
+  const folhasVisitadas = new Set();
+  const visitarRegras = (regras) => {
+    for (const regra of Array.from(regras || [])) {
+      const src = campoRegra(regra, 'src');
+      const familia = campoRegra(regra, 'font-family');
+      if (src && familia) {
+        regrasFonte.push({
+          family: familia,
+          weight: campoRegra(regra, 'font-weight') || '400',
+          style: campoRegra(regra, 'font-style') || 'normal',
+          src,
+        });
+      }
+      if (regra.cssRules) visitarRegras(regra.cssRules);
+      const folhaImportada = regra.styleSheet;
+      if (folhaImportada && !folhasVisitadas.has(folhaImportada)) {
+        folhasVisitadas.add(folhaImportada);
+        try { visitarRegras(folhaImportada.cssRules); } catch { /* folha inacessível */ }
+      }
+    }
+  };
+  for (const folha of Array.from(document.styleSheets || [])) {
+    if (folhasVisitadas.has(folha)) continue;
+    folhasVisitadas.add(folha);
+    try { visitarRegras(folha.cssRules); } catch { /* folha inacessível */ }
+  }
+  /** @type {any[]} */
+  const fontesDeclaradas = [];
+  if (document.fonts) {
+    if (typeof document.fonts.forEach === 'function') {
+      document.fonts.forEach((fonte) => fontesDeclaradas.push(fonte));
+    } else if (typeof document.fonts[Symbol.iterator] === 'function') {
+      for (const fonte of document.fonts) fontesDeclaradas.push(fonte);
+    }
+  }
+  const srcDaFace = (family, weight, style) => {
+    const familia = limparFamilia(family);
+    const peso = normalizarPeso(weight);
+    const estilo = String(style || 'normal').trim().toLowerCase();
+    const regra = regrasFonte.find((r) => limparFamilia(r.family) === familia
+      && normalizarPeso(r.weight) === peso && String(r.style).trim().toLowerCase() === estilo)
+      || regrasFonte.find((r) => limparFamilia(r.family) === familia);
+    return regra ? regra.src : null;
+  };
+  const facesPlexSans = fontesDeclaradas
+    .filter((fonte) => limparFamilia(fonte.family).includes('ibm plex sans'))
+    .map((fonte) => ({
+      family: fonte.family,
+      weight: fonte.weight,
+      style: fonte.style,
+      status: fonte.status,
+      src: srcDaFace(fonte.family, fonte.weight, fonte.style),
+    }));
+  const csSpan = getComputedStyle(span);
+  const familiaEfetiva = limparFamilia(String(csSpan.getPropertyValue('font-family') || '').split(',')[0]);
+  const pesoEfetivo = normalizarPeso(csSpan.getPropertyValue('font-weight'));
+  const estiloEfetivo = String(csSpan.getPropertyValue('font-style') || 'normal').trim().toLowerCase();
+  const faceEfetiva = facesPlexSans.find((face) => limparFamilia(face.family) === familiaEfetiva
+    && normalizarPeso(face.weight) === pesoEfetivo && String(face.style).trim().toLowerCase() === estiloEfetivo)
+    || facesPlexSans.find((face) => limparFamilia(face.family) === familiaEfetiva)
+    || null;
+  const consulta = '400 11px "IBM Plex Sans"';
+  let check = null;
+  try { check = document.fonts ? document.fonts.check(consulta) : null; } catch { check = null; }
+  return {
+    locale: typeof navigator !== 'undefined' ? navigator.language || '' : '',
+    texto: (span.textContent || '').trim(),
+    fontes: {
+      status: document.fonts ? document.fonts.status : '',
+      consulta,
+      check,
+      efetiva: faceEfetiva,
+      facesPlexSans,
+      regrasFonte,
+      totalDeclaradas: fontesDeclaradas.length,
+    },
+    span: {
+      caixa: retangulo(caixaSpan),
+      caixaArredondada: inteiro(caixaSpan),
+      rects: rectsSpan.map(retangulo),
+      rectsArredondados: rectsSpan.map(inteiro),
+      computados: computadosDe(span),
+    },
+    pai: {
+      caixa: retangulo(caixaPai),
+      caixaArredondada: inteiro(caixaPai),
+      computados: computadosDe(pai),
+    },
+  };
+}
+/* FIM-SONDA-FONTE-POPOVER */
+
 /**
  * Sonda da varredura: espera a tela dos gestos do harness montar por
  * inteira (DOM quieto por 2,5 s, mínimo de 10 s de boot — menos que
@@ -30094,7 +30251,7 @@ async function sondarProvaBackupPar() {
    script fotografar a janela; a URL lida do `#phone-address` é a que o
    script abre no navegador (a página do telefone). Só roda com
    SUMMA_NATIVO_LADO_PROVA=phonepop; em produção, nada. */
-async function sondarProvaPhonePop(despejarPar = false) {
+async function sondarProvaPhonePop(despejarPar = false, medirFonte = false) {
   registrarReal('sondaPhonePop', 'início');
   try {
     await esperarSonda(() => (document.body?.innerText || '').includes('Estudo (B.1)'), 30000);
@@ -30147,6 +30304,35 @@ async function sondarProvaPhonePop(despejarPar = false) {
       });
       registrarReal('sondaPhonePar', `gravado b64=${b64.length} linhas=${despejo.linhas.length}`);
       registrarReal('sondaPhonePar', 'fim');
+    }
+    /* Sonda de fonte do popover (phone-sonda-fonte): no mesmo estado
+       travado do par phonepar (QR no ar, popover assentado) mede a fonte
+       efetiva, os computados do span e do pai e os retângulos. Só no modo
+       phonesonda; phonepop/phonepare não mudam. */
+    if (medirFonte && qrOk) {
+      const assentou = await esperarSonda(() => {
+        const pop = document.querySelector('#phone-pop');
+        const estilo = pop ? getComputedStyle(pop) : null;
+        return estilo && estilo.opacity === '1' && estilo.transform === 'none';
+      }, 15000);
+      const opacidade = getComputedStyle(document.querySelector('#phone-pop')).opacity;
+      registrarReal('sondaPhoneFonte', `phone-pop-assentado=${assentou ? 'sim' : 'NÃO'} opacidade=${opacidade}`);
+      if (!assentou) {
+        registrarReal('sondaPhoneFonte', 'erro: popover não assentou em 15s');
+        return;
+      }
+      try {
+        const medicao = await medirFontePopover();
+        const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(medicao))));
+        await invoke('casca_ggb_guardados_gravar', {
+          chave: 'sonda-phone-fonte',
+          itens: [{origin: 'student', b64, at: Date.now()}],
+        });
+        registrarReal('sondaPhoneFonte', `medicao gravada b64=${b64.length} check=${JSON.stringify(medicao.fontes?.check)}`);
+      } catch (erroMedicao) {
+        registrarReal('sondaPhoneFonte', `erro: ${erroMedicao instanceof Error ? erroMedicao.message : String(erroMedicao)}`);
+      }
+      registrarReal('sondaPhoneFonte', 'fim');
     }
   } catch (erroPop) {
     registrarReal('sondaPhonePop', `erro: ${erroPop instanceof Error ? erroPop.message : String(erroPop)}`);
@@ -30239,6 +30425,7 @@ void (async () => {
     if (modo === 'exportpend') await sondarProvaExportPend();
     else if (modo === 'phonepop') await sondarProvaPhonePop();
     else if (modo === 'phonepare') await sondarProvaPhonePop(true);
+    else if (modo === 'phonesonda') await sondarProvaPhonePop(false, true);
     else if (modo === 'fimpar') await sondarProvaFimPar();
     else if (modo === 'histpar') await sondarProvaHistPar();
     else if (modo === 'notaguard') await sondarProvaNotaPar(true);
