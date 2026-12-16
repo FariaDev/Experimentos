@@ -649,11 +649,13 @@ function fatosDoTutor() {
 }
 
 /** A sessão corrente do tutor (B.8: a loja `tutor-sessoes.json` manda; o
- *  valor inicial é o descritor único da B.3 até a primeira leitura). */
+ *  valor inicial é o descritor único da B.3 até a primeira leitura). O
+ *  rótulo é o título fiel `opencode.session.title` ("Summa" nos dois
+ *  catálogos da 1.5.3) — nunca o marcador "(fake B.3)" do desenvolvimento. */
 let sessaoAtualVar = {
-  id: SESSAO_TUTOR, path: DESCRITOR_TUTOR, label: 'Sessão do tutor (fake B.3)',
+  id: SESSAO_TUTOR, path: DESCRITOR_TUTOR, label: 'Summa',
   engine: 'opencode', preview: '', started: Date.now(),
-  file: DESCRITOR_TUTOR, title: 'Sessão do tutor (fake B.3)', at: Date.now(),
+  file: DESCRITOR_TUTOR, title: 'Summa', at: Date.now(),
   origin: 'mesa', model: '',
 };
 
@@ -1000,12 +1002,18 @@ lateral = criarLateral({
   recusaRodada: async () => obterEstudoB7().recusaRodada(),
 });
 
-/** @returns {Promise<Array<Record<string, any>>>} catálogo anotado do servidor */
-async function lerCatalogoTutor() {
+/**
+ * Catálogo anotado do servidor. O padrão é o completo (`keepFree:true`,
+ * o do seletor fiel); o connect pede `false` para o grátis do Zen sair
+ * da lista, como no `annotate` sem keepFree do `pi-connect` fiel.
+ * @param {boolean} [keepFree]
+ * @returns {Promise<Array<Record<string, any>>>}
+ */
+async function lerCatalogoTutor(keepFree = true) {
   if (configCasca?.tutorReal === true) await garantirTutor();
   const resposta = await tutorHttp('GET', '/api/model');
   catalogoCruTutor = resposta.payload;
-  return anotarModelos(catalogoDoServe(resposta.payload));
+  return anotarModelos(catalogoDoServe(resposta.payload), {keepFree});
 }
 
 /**
@@ -2322,9 +2330,9 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 const metodosProvedoresB6 = criarMetodosProvedores({
   invoke, registrarReal, registrarChamada,
   tutorLigado, tutorHttp,
-  garantirTutor: async () => {
-    if (configCasca?.tutorReal === true) await garantirTutor();
-  },
+  /* Listar provedores sobe o servidor, como o `acquireAuth` fiel:
+     abrir Configurações não depende de a ponte já estar ligada. */
+  garantirTutor: async () => { await garantirTutor(); },
   tutorBinario: () => String(configCasca?.tutorBinario || ''),
   tutorVersaoAntiga: () => configCasca?.tutorVersaoAntiga || '',
   plataforma: plataformaAtual,
@@ -4935,7 +4943,15 @@ async function abrirLegado(token, courseIdHint = '') {
       return montarCargaLegada(escopoLegadoVar.token, dados, Array.isArray(sessions) ? sessions : [],
         escopoLegadoVar.retomavel ? `tutor/${escopoLegadoVar.nativeSessionId || ''}` : undefined);
     }
-    return connectAntesLegado();
+    /* Connect fresco como o `pi-connect` fiel antes do motor opencode
+       estabelecido: o catálogo sai sem o grátis do Zen (`annotate` sem
+       keepFree). A retomada opencode acima e o seletor (`settings`)
+       mantêm o completo — a seleção já foi resolvida nele. */
+    const cargaFresca = await connectAntesLegado();
+    if (Array.isArray(cargaFresca?.models)) {
+      cargaFresca.models = anotarModelos(cargaFresca.models, {keepFree: false});
+    }
+    return cargaFresca;
   };
   if (typeof deskReal.prompt === 'function') {
     const promptAntesLegado = deskReal.prompt;

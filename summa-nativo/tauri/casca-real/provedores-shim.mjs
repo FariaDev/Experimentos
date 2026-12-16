@@ -354,13 +354,10 @@ export function criarMetodosProvedores(deps) {
         registrarReal('opencodeProviders', 'missing: nenhum opencode achado');
         return {state: 'missing', binary: '', platform};
       }
-      if (!tutorLigado()) {
-        /* DECISÃO operacional B.6: com binário real e sem serve subido pela
-           casca, a lista honesta é unreachable (o host fiel subiria o
-           servidor; quem sobe é a etapa do tutor/servidor). */
-        registrarChamada('opencodeProviders', `unreachable: binário ${binario} sem serve da casca`);
-        return {state: 'unreachable', binary: binario, platform};
-      }
+      /* Sem ponte ligada, o host fiel sobe o servidor ao listar
+         (`acquireAuth` em `opencode-providers-host.cjs`): a lista não
+         depende de o tutor já ter conectado; falha de subida vira
+         `unreachable` no `catch` abaixo, como na fiel. */
       registrarReal('opencodeProviders', 'GET /api/integration do serve');
       try {
         await deps.garantirTutor?.();
