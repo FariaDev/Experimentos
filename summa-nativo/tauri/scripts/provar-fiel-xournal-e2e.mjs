@@ -22,8 +22,9 @@ import {
 } from './isolamento-captura.mjs';
 import {
   encerrarXournalDaProva, esperarJanela, fotografarJanela, gerarXoppSintetico,
-  lancarXournalIsolado, modelosGratisComImagemDaCopia, sanitizarTextoProva,
+  lancarXournalIsolado, sanitizarTextoProva,
 } from './xournal-sintetico.mjs';
+import {modeloGratisDaCopia} from './modelo-gratis-ao-vivo.mjs';
 
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const REF_DESK = process.env.SUMMA153_REF_DESK || '/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153';
@@ -37,7 +38,7 @@ const valor = (nome) => (argv.includes(nome) ? argv[argv.indexOf(nome) + 1] : ''
 const copia = valor('--copia');
 const saida = valor('--saida');
 const tema = valor('--tema') === 'escuro' ? 'escuro' : 'claro';
-const modeloPedido = valor('--modelo') || 'opencode/nemotron-3.5-super-vl-free';
+const modeloPedido = valor('--modelo');
 if (!copia || !saida) throw new Error('uso: --copia <pasta xdg> --saida <dir> [--tema claro|escuro] [--base <dir>] [--modelo <provider/id>]');
 if (!existsSync(BINARIO_ELECTRON)) throw new Error(`Electron da fiel não achado em ${BINARIO_ELECTRON}`);
 mkdirSync(saida, {recursive: true});
@@ -281,13 +282,12 @@ async function derrubar(filho, cdp) {
  * do Zen da lista (paridade com o porte), então a presença no
  * connect não é o portão — o portão é a prova direta na cópia.
  * @param {ClienteCdp} cdp
- * @param {Array<{idCompleto: string, custo: {input: number, output: number}}>} provados
+ * @param {Array<{idCompleto: string}>} provados
  * @returns {Promise<string>} id usado
  */
 async function escolherModeloGratis(cdp, provados) {
-  if (!provados.length) throw new Error('nenhum modelo grátis custo-zero com imagem provado na cópia; envio abortado antes do prompt');
   const idsProvados = new Set(provados.map((p) => p.idCompleto));
-  for (const provado of provados) registrarResumo(`provado custoZero+imagem ${provado.idCompleto} custo=${JSON.stringify(provado.custo)}`);
+  for (const provado of provados) registrarResumo(`provado custoZero+imagem ${provado.idCompleto}`);
   const cadeia = [...new Set([modeloPedido, ...provados.map((p) => p.idCompleto)])]
     .filter((candidato) => idsProvados.has(candidato));
   const chat = await cdp.avaliar(`window.desk.connect()`, 240000).catch(() => null);
@@ -329,8 +329,13 @@ try {
   }));
   registrarResumo(`fixture de captura escrita da foto real da janela (dataUrlChars=${dataUrlReal.length})`);
 
-  /* Portão de custo antes de qualquer prompt: prova direta na cópia. */
-  const provados = await modelosGratisComImagemDaCopia(copia);
+  /* Portão de custo zero + imagem antes de qualquer prompt: escolha
+     ao vivo na cópia pelo módulo único, que aborta nomeado sem grátis
+     com imagem (o filtro vivia duplicado aqui). */
+  const {candidatos: provados} = await modeloGratisDaCopia(copia, {imagem: true});
+  if (modeloPedido && !provados.some((p) => p.idCompleto === modeloPedido)) {
+    throw new Error(`modelo ${modeloPedido} não é grátis custo-zero com imagem em /api/model da cópia; provados: ${provados.map((p) => p.idCompleto).join(', ')}`);
+  }
   atual = await subir();
   await atual.cdp.fotografarViewport(path.join(saida, `fiel-${tema}-inicial.png`));
   const modeloUsado = await escolherModeloGratis(atual.cdp, provados);

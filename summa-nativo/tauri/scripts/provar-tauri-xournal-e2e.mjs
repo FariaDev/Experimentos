@@ -21,8 +21,9 @@ import {
 } from './isolamento-captura.mjs';
 import {
   encerrarXournalDaProva, esperarJanela, fotografarJanela, gerarXoppSintetico,
-  lancarXournalIsolado, modelosGratisComImagemDaCopia, sanitizarTextoProva,
+  lancarXournalIsolado, sanitizarTextoProva,
 } from './xournal-sintetico.mjs';
+import {modeloGratisDaCopia} from './modelo-gratis-ao-vivo.mjs';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 const CURSO = 'Estudo (B.1)';
@@ -33,7 +34,7 @@ const binario = valor('--binario');
 const copia = valor('--copia');
 const saida = valor('--saida');
 const tema = valor('--tema') === 'escuro' ? 'escuro' : 'claro';
-const modeloGratis = valor('--modelo') || 'opencode/nemotron-3.5-super-vl-free';
+const modeloPedido = valor('--modelo');
 if (!binario || !copia || !saida) {
   throw new Error('uso: --binario <app> --copia <pasta xdg> --saida <dir> [--tema claro|escuro] [--base <dir>] [--modelo <provider/id>]');
 }
@@ -51,6 +52,21 @@ function gravarSanitizado(nome, texto) {
   writeFileSync(path.join(saida, nome), sanitizarTextoProva(texto));
   console.log(`texto: ${nome}`);
 }
+/* Portão de custo zero + imagem antes de abrir o app ou qualquer
+   prompt: escolha ao vivo na cópia pelo módulo único (o filtro vivia
+   duplicado aqui); também aquece o catálogo da cópia para o connect do
+   app (a 1ª leitura fria no HD externo passou dos 30 s do timeout HTTP
+   numa tentativa da retomada). `--modelo` segue como escolha explícita
+   de quem chama; sem ele, o primeiro custo-zero com imagem em ordem
+   determinística. */
+const {modelo: GRATIS_AO_VIVO, candidatos: provadosCopia} = await modeloGratisDaCopia(copia, {imagem: true});
+const modeloGratis = modeloPedido || GRATIS_AO_VIVO.idCompleto;
+for (const provado of provadosCopia) {
+  console.log(`provado custoZero+imagem ${provado.idCompleto}`);
+}
+if (!provadosCopia.some((p) => p.idCompleto === modeloGratis)) {
+  throw new Error(`modelo ${modeloGratis} não é grátis custo-zero com imagem em /api/model da cópia; provados: ${provadosCopia.map((p) => p.idCompleto).join(', ') || '(nenhum)'}`);
+}
 const pastaCurso = path.join(iso.runtimeDir, 'curso');
 mkdirSync(pastaCurso, {recursive: true});
 writeFileSync(path.join(iso.runtimeDir, 'config.json'), JSON.stringify({
@@ -66,17 +82,6 @@ writeFileSync(path.join(iso.runtimeDir, 'estudo', 'tutor-sessoes.json'), JSON.st
   counter: 0, current: '', sessions: [], selecao: modeloGratis, resumos: {},
 }));
 conferirSementeSintetica(iso.runtimeDir, CURSO);
-/* Portão de custo antes de abrir o app/enviar: prova direta na cópia
-   via `/api/model` (o mesmo portão da fiel); também aquece o catálogo da
-   cópia para o connect do app (a 1ª leitura fria no HD externo passou
-   dos 30 s do timeout HTTP numa tentativa da retomada). */
-const provadosCopia = await modelosGratisComImagemDaCopia(copia);
-for (const provado of provadosCopia) {
-  console.log(`provado custoZero+imagem ${provado.idCompleto} custo=${JSON.stringify(provado.custo)}`);
-}
-if (!provadosCopia.some((p) => p.idCompleto === modeloGratis)) {
-  throw new Error(`modelo ${modeloGratis} não é grátis custo-zero com imagem em /api/model da cópia; provados: ${provadosCopia.map((p) => p.idCompleto).join(', ') || '(nenhum)'}`);
-}
 /** @type {Record<string, string>} */
 const env = ambienteIsolado(iso, {
   SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_TEMA: tema, SUMMA_NATIVO_TUTOR_FAKE: '0',

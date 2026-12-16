@@ -36,6 +36,25 @@ const CATALOGO_FAKE = {data: [
     cost: {input: 0, output: 0, cache: {read: 0, write: 0.25}}},
 ]};
 
+/* Catálogo fake para o filtro de imagem do xournal-e2e (o fluxo envia
+   a captura como imagem): um pago com imagem, um grátis sem imagem que
+   vem ANTES na ordem determinística, um grátis com imagem e um grátis
+   com imagem só que com custo de cache de escrita. */
+const CATALOGO_IMAGEM_FAKE = {data: [
+  {providerID: 'openai', id: 'gpt-visual', name: 'GPT Visual',
+    cost: {input: 1.25, output: 5, cache: {read: 0.1, write: 1.25}},
+    capabilities: {input: ['text', 'image']}},
+  {providerID: 'opencode', id: 'aaa-texto-free', name: 'Texto Grátis',
+    cost: {input: 0, output: 0, cache: {read: 0, write: 0}},
+    capabilities: {input: ['text']}},
+  {providerID: 'opencode', id: 'zzz-visao-free', name: 'Visão Grátis',
+    cost: {input: 0, output: 0, cache: {read: 0, write: 0}},
+    capabilities: {input: ['text', 'image']}},
+  {providerID: 'opencode', id: 'zzz-visao-cache-free', name: 'Visão Cache',
+    cost: {input: 0, output: 0, cache: {read: 0, write: 0.5}},
+    capabilities: {input: ['text', 'image']}},
+]};
+
 test('escolhe o modelo custo-zero (input/output/cache = 0) entre pagos, em ordem determinística', () => {
   const escolhido = escolherModeloGratis(CATALOGO_FAKE);
   assert.equal(escolhido.idCompleto, 'opencode-go/subq-savant-1.4-free');
@@ -78,6 +97,31 @@ test('catálogo fora do formato falha com o valor recebido e o formato esperado'
     (erro) => /ERRO_CATALOGO_MODELO/.test(erro.message)
       && erro.message.includes('"models":[]')
       && erro.message.includes('esperado JSON {data:'));
+});
+
+test('filtro de imagem: escolhe grátis com imagem e ignora grátis sem imagem e pago com imagem', () => {
+  const escolhido = escolherModeloGratis(CATALOGO_IMAGEM_FAKE, {imagem: true});
+  assert.equal(escolhido.idCompleto, 'opencode/zzz-visao-free');
+  assert.deepEqual(
+    modelosCustoZeroDoCatalogo(CATALOGO_IMAGEM_FAKE, {imagem: true}).map((m) => m.idCompleto),
+    ['opencode/zzz-visao-free']);
+  /* Sem o filtro o grátis sem imagem (primeiro na ordem) de fato seria escolhido. */
+  assert.equal(escolherModeloGratis(CATALOGO_IMAGEM_FAKE).idCompleto, 'opencode/aaa-texto-free');
+});
+
+test('filtro de imagem sem nenhum grátis com imagem: falha nomeada com o valor recebido e o formato esperado', () => {
+  const soTexto = {data: CATALOGO_IMAGEM_FAKE.data.filter((m) => m.id !== 'zzz-visao-free')};
+  assert.equal(escolherModeloGratis(soTexto).idCompleto, 'opencode/aaa-texto-free');
+  assert.deepEqual(modelosCustoZeroDoCatalogo(soTexto, {imagem: true}), []);
+  assert.throws(() => escolherModeloGratis(soTexto, {imagem: true}),
+    (erro) => erro instanceof ErroSemModeloGratis
+      && erro.codigo === 'ERRO_SEM_MODELO_GRATIS'
+      && erro.message.includes('entrada de imagem')
+      && erro.message.includes('recebido: 3 modelos')
+      && erro.message.includes('openai/gpt-visual(input=1.25')
+      && erro.message.includes('opencode/aaa-texto-free(input=0,output=0,cacheLeitura=0,cacheEscrita=0,imagem=false)')
+      && erro.message.includes('opencode/zzz-visao-cache-free(input=0,output=0,cacheLeitura=0,cacheEscrita=0.5,imagem=true)')
+      && erro.message.includes("capabilities.input incluindo 'image'"));
 });
 
 /* O serve fake é um script com shebang, que o Windows não executa
@@ -128,6 +172,31 @@ test('caminho ao vivo com serve fake: escolhe o grátis do /api/model da cópia 
   }
 });
 
+test('caminho ao vivo com serve fake e filtro de imagem: escolhe o grátis com imagem e devolve só os candidatos com imagem', {skip: SEM_SHEBANG}, async () => {
+  const {pasta, binario} = montarServeFake(CATALOGO_IMAGEM_FAKE);
+  try {
+    const {modelo, candidatos} = await modeloGratisDaCopia(pasta, {binario, imagem: true});
+    assert.equal(modelo.idCompleto, 'opencode/zzz-visao-free');
+    assert.deepEqual(candidatos.map((c) => c.idCompleto), ['opencode/zzz-visao-free']);
+  } finally {
+    rmSync(pasta, {recursive: true, force: true});
+  }
+});
+
+test('caminho ao vivo com serve fake sem grátis com imagem: falha nomeada com o valor recebido', {skip: SEM_SHEBANG}, async () => {
+  const {pasta, binario} = montarServeFake({data: CATALOGO_IMAGEM_FAKE.data.filter((m) => m.id !== 'zzz-visao-free')});
+  try {
+    await assert.rejects(() => modeloGratisDaCopia(pasta, {binario, imagem: true}),
+      (erro) => erro instanceof ErroSemModeloGratis
+        && erro.message.includes('entrada de imagem')
+        && erro.message.includes('openai/gpt-visual(input=1.25')
+        && erro.message.includes('opencode/aaa-texto-free(input=0,output=0,cacheLeitura=0,cacheEscrita=0,imagem=false)')
+        && erro.message.includes("capabilities.input incluindo 'image'"));
+  } finally {
+    rmSync(pasta, {recursive: true, force: true});
+  }
+});
+
 test('caminho ao vivo com serve fake sem grátis: falha nomeada com o valor recebido', {skip: SEM_SHEBANG}, async () => {
   const {pasta, binario} = montarServeFake({data: [
     {providerID: 'openai', id: 'gpt-falso', name: 'GPT Falso',
@@ -160,4 +229,26 @@ test('varredura real: os scripts de captura do opencode escolhem o modelo ao viv
     assert.ok(!/['"][a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9._-]*-free['"]/.test(texto),
       `${relativo}: id de modelo grátis fixo no script`);
   }
+});
+
+test('varredura real: xournal-e2e escolhe pelo módulo com filtro de imagem, sem id fixo e sem filtro duplicado', () => {
+  const fiel = readFileSync(path.join(DAQUI, '..', 'scripts/provar-fiel-xournal-e2e.mjs'), 'utf8');
+  const porte = readFileSync(path.join(DAQUI, '..', 'scripts/provar-tauri-xournal-e2e.mjs'), 'utf8');
+  const sintetico = readFileSync(path.join(DAQUI, '..', 'scripts/xournal-sintetico.mjs'), 'utf8');
+  for (const [nome, texto] of [['provar-fiel-xournal-e2e.mjs', fiel], ['provar-tauri-xournal-e2e.mjs', porte]]) {
+    assert.ok(texto.includes("from './modelo-gratis-ao-vivo.mjs'"), `${nome}: escolhe pelo módulo ao vivo`);
+    assert.ok(texto.includes('modeloGratisDaCopia(copia, {imagem: true})'), `${nome}: passa o filtro de imagem do módulo`);
+    assert.ok(!/nemotron/.test(texto), `${nome}: ainda cita o id fixo do xournal`);
+    assert.ok(!/['"][a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9._-]*-free['"]/.test(texto),
+      `${nome}: id de modelo grátis fixo no script`);
+    assert.ok(!texto.includes('modelosGratisComImagemDaCopia'), `${nome}: não usa o filtro duplicado antigo`);
+  }
+  assert.ok(!sintetico.includes('modelosGratisComImagemDaCopia'), 'xournal-sintetico: filtro duplicado apagado');
+  assert.ok(!sintetico.includes('/api/model'), 'xournal-sintetico: não sobe serve próprio para o catálogo');
+  const portaFiel = fiel.indexOf('modeloGratisDaCopia(copia, {imagem: true})');
+  const sobeFiel = fiel.indexOf('atual = await subir()');
+  assert.ok(portaFiel > 0 && portaFiel < sobeFiel, 'fiel: portão de custo zero + imagem antes de abrir o app');
+  const portaPorte = porte.indexOf('modeloGratisDaCopia(copia, {imagem: true})');
+  const sobePorte = porte.indexOf('filhoPorte =');
+  assert.ok(portaPorte > 0 && portaPorte < sobePorte, 'porte: portão de custo zero + imagem antes de abrir o app');
 });
