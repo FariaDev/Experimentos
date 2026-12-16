@@ -1,0 +1,14 @@
+{
+  "lado": "porte",
+  "tema": "claro",
+  "linhas": [
+    "{\"ts\":1797397136606,\"level\":\"info\",\"area\":\"casca\",\"msg\":\"SUMMA_CASCA REAL desk.sondaMesaCorrecaoFatos \\\"rotulo=aposTurno horaExiste=1 horaTexto=01:58 copiarExiste=1 copiarAria=Copiar\\\"\"}",
+    "{\"ts\":1797397136606,\"level\":\"info\",\"area\":\"casca\",\"msg\":\"SUMMA_CASCA REAL desk.sondaMesaCorrecaoFatos \\\"rotulo=aposTurno guardarExiste=1 latest=1 tempo=1797397132058\\\"\"}",
+    "{\"ts\":1797397136606,\"level\":\"info\",\"area\":\"casca\",\"msg\":\"SUMMA_CASCA REAL desk.sondaMesaCorrecaoFatos \\\"rotulo=aposTurno horaOp=0 copiarOp=0 bolhaH=68\\\"\"}",
+    "{\"ts\":1797397136606,\"level\":\"info\",\"area\":\"casca\",\"msg\":\"SUMMA_CASCA REAL desk.sondaMesaCorrecaoFatos \\\"rotulo=aposTurno scrollTop=161 scrollHeight=564 clientH=403\\\"\"}",
+    "{\"ts\":1797397147215,\"level\":\"info\",\"area\":\"casca\",\"msg\":\"SUMMA_CASCA REAL desk.sondaMesaCorrecaoCopia \\\"copiarClicado=1 botaoClasse=msg-copy ok botaoTexto=copiado\\\"\"}"
+  ],
+  "pbpasteEhSentinela": false,
+  "pbpastePrefixo": "## Limite de uma função\n\nO limite de $f(",
+  "pbpasteLen": 400
+}

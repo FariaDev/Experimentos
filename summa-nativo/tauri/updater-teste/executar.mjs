@@ -3,10 +3,11 @@
    em 127.0.0.1, sobe cópias do .app 0.1.0 de teste dirigidas por env
    (SUMMA_NATIVO_ATUALIZADOR / ATUALIZAR_INSTALAR / DEBUG), lê o espelho de
    estado do stderr e prova: update disponível → download → instalação →
-   relaunch em 0.1.1, sem atualização quando a versão não é nova, e recusa
-   com assinatura corrompida. Pressupõe os artefatos preservados dos builds
-   de teste em SUMMA_ATUALIZADOR_WORK (ver RESULTADO-ATUALIZADOR.md).
-   Sai 0 só se os três casos passarem; mata app e servidor ao fim. */
+   relaunch em 0.1.1, sem atualização quando a versão não é nova, recusa
+   com assinatura corrompida e falha limpa sem rede (servidor desligado).
+   Pressupõe os artefatos preservados dos builds de teste em
+   SUMMA_ATUALIZADOR_WORK (ver RESULTADO-ATUALIZADOR.md).
+   Sai 0 só se os quatro casos passarem; mata app e servidor ao fim. */
 
 import {spawn, execFile} from 'node:child_process';
 import {
@@ -230,7 +231,9 @@ async function esperarCondicao(sessao, tetoMs, predicado, esperado) {
 /**
  * Roda um caso: escreve o latest.json da vez, copia o .app 0.1.0, sobe,
  * afirma com o predicado do caso e limpa processo e cópia ao fim.
- * @param {{nome: string, versaoLatest: string, assinatura: string, instalar: boolean, tetoMs: number, verificar: (s: SessaoAtualizador, binario: string, copiaApp: string, pedidosAntes: number, tetoMs: number) => Promise<string>}} caso
+ * `semServidor` desliga o HTTP local antes da subida (o caso sem rede:
+ * o endpoint configurado no binário não responde nada).
+ * @param {{nome: string, versaoLatest: string, assinatura: string, instalar: boolean, tetoMs: number, semServidor?: boolean, verificar: (s: SessaoAtualizador, binario: string, copiaApp: string, pedidosAntes: number, tetoMs: number) => Promise<string>}} caso
  */
 async function executarCaso(caso) {
   const servido = join(WORK, 'servido');
@@ -360,12 +363,39 @@ async function main() {
         return `recusado: ${s.retrato?.atualizador}`;
       },
     },
+    {
+      /* Sem rede (atualizador-ponta-a-ponta-local): o servidor local está
+         desligado, o endpoint do binário recusa a conexão. O check falha
+         limpo — erro tratado no espelho, app utilizável na 0.1.0, nenhum
+         download, nenhum relaunch. Vai por último: desliga o servidor. */
+      nome: 'sem-rede',
+      versaoLatest: '0.1.1',
+      assinatura: assinaturaReal,
+      instalar: true,
+      tetoMs: 45000,
+      semServidor: true,
+      verificar: async (/** @type {SessaoAtualizador} */ s, /** @type {string} */ _b, /** @type {string} */ copiaApp, /** @type {number} */ _pedidos, /** @type {number} */ tetoMs) => {
+        await esperarCondicao(s, 45000, (x) =>
+          (x.retrato?.atualizador ?? '').startsWith('erro verificar_atualizacao'),
+          'erro de check sem rede no espelho');
+        afirmar(s.retrato?.versaoApp === '0.1.0', s.retrato, 'segue na 0.1.0');
+        afirmar(!s.linhasAtualizador.some((l) => l.includes('[atualizador] baixando')), s.linhasAtualizador, 'nenhum download');
+        await esperarCondicao(s, tetoMs, (x) => x.contarEventos('primeira_pintura') >= 1,
+          'primeira_pintura');
+        afirmar(s.contarEventos('primeira_pintura') >= 1, s.eventos, 'primeira_pintura (app utilizável)');
+        afirmar((await versaoDaCopia(copiaApp)) === '0.1.0', s.retrato, 'plist segue 0.1.0');
+        return `sem rede falhou limpo: ${s.retrato?.atualizador}`;
+      },
+    },
   ];
 
   let falhas = 0;
   for (const caso of casos) {
     const inicio = Date.now();
     try {
+      if (caso.semServidor && servidor.listening) {
+        await new Promise((resolver) => servidor.close(() => resolver(undefined)));
+      }
       const detalhe = await executarCaso(caso);
       console.log(`PASS ${caso.nome} (${((Date.now() - inicio) / 1000).toFixed(1)}s) — ${detalhe}`);
     } catch (erro) {
@@ -374,13 +404,17 @@ async function main() {
     }
   }
   console.log(`pedidos ao servidor local:\n${pedidosServidor.map((p) => `  ${p}`).join('\n')}`);
-  servidor.close();
-  console.log(falhas === 0 ? 'RESULTADO: 3/3 PASS' : `RESULTADO: ${falhas} caso(s) falharam`);
+  if (servidor.listening) servidor.close();
+  console.log(falhas === 0 ? `RESULTADO: ${casos.length}/${casos.length} PASS` : `RESULTADO: ${falhas} caso(s) falharam`);
   process.exitCode = falhas === 0 ? 0 : 1;
 }
 
-main().catch((erro) => {
+export {corromperAssinatura};
+
+const caminhoDesteArquivo = fileURLToPath(import.meta.url);
+const ehPrincipal = process.argv[1] && resolve(process.argv[1]) === caminhoDesteArquivo;
+if (ehPrincipal) main().catch((erro) => {
   console.error(`harness falhou: ${erro?.stack ?? erro}`);
-  servidor.close();
+  if (servidor.listening) servidor.close();
   process.exitCode = 1;
 });

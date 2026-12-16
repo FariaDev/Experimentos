@@ -452,7 +452,13 @@ export function criarMetodosTutor(deps) {
   }
 
   async function novaDescricao(loja) {
-    const label = `Conversa ${loja.counter + 1}`;
+    /* Rótulo no formato do host fiel (`"DD/MM, HH:MM · assunto"`, sem
+       assunto na sessão nova): o renderer idêntico lê o prefixo como
+       data e mostra "Sessão de <data, hora>" no cabeçalho, como na
+       1.5.3 — "Conversa N" era nome inventado do porte. */
+    const criadaEm = new Date();
+    const pad2 = (/** @type {number} */ n) => String(n).padStart(2, '0');
+    const label = `${pad2(criadaEm.getDate())}/${pad2(criadaEm.getMonth() + 1)}, ${pad2(criadaEm.getHours())}:${pad2(criadaEm.getMinutes())}`;
     let id = `ses_local_${loja.counter + 1}`;
     if (deps.tutorReal?.()) {
       const criada = await tutorHttp('POST', '/api/session', {title: label, location: {directory: deps.dirCasca()}});
@@ -462,7 +468,7 @@ export function criarMetodosTutor(deps) {
       }
     }
     loja.counter += 1;
-    return {id, path: `tutor/${id}`, label, preview: '', started: Date.now(),
+    return {id, path: `tutor/${id}`, label, preview: '', started: criadaEm.getTime(),
       engine: 'opencode', origin: 'mesa', model: '', instruida: false};
   }
 

@@ -571,8 +571,15 @@ anote qualquer desvio com foto curta.
     (`--features atualizador`), gera o `latest.json` e copia
     manifesto + `.app.tar.gz` + `.sig` para o destino; subir ao HOST
     é o `rsync`/`rclone` do Lucas sobre essa pasta. Opcional:
-    `SUMMA_ATUALIZADOR_NOTAS`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`,
-    `-- --simular`. Nunca commitar a chave privada.
+    `SUMMA_ATUALIZADOR_NOTAS`, `-- --simular`. **Senha da chave:** se a
+    chave privada tiver senha, exporte também
+    `TAURI_SIGNING_PRIVATE_KEY_PASSWORD=...` no mesmo comando (sem
+    senha, a CLI Tauri assume senha vazia). **Caminho ou conteúdo:**
+    o script `publicar-atualizador.mjs` resolve
+    `TAURI_SIGNING_PRIVATE_KEY` como **caminho de arquivo** (confere
+    que existe e passa o caminho ao `tauri build`, que aceita
+    caminho nesse env — provado na A.4). Nunca commitar a chave
+    privada.
 
 ## 9. Restrições (valem para qualquer agente/máquina)
 

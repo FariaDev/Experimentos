@@ -1,0 +1,50 @@
+cenario=invalida tema=escuro
+pedidos-servidor:
+  GET /summa-nativo-teste/latest.json
+  GET /summa-nativo-teste/latest.json
+  GET /summa-nativo-teste/latest.json
+  GET /summa-nativo-teste/summa-nativo-tauri_0.1.1_aarch64.app.tar.gz
+stderr-atualizador:
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.updateCheckBoot "status=update versao=0.1.1"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.updateCheck "status=update versao=0.1.1"
+[atualizador] baixando http://127.0.0.1:18766/summa-nativo-teste/summa-nativo-tauri_0.1.1_aarch64.app.tar.gz …
+[atualizador] chunk de 8023 bytes (total Some(12602538))
+[atualizador] chunk de 16384 bytes (total Some(12602538))
+[atualizador] chunk de 32768 bytes (total Some(12602538))
+[atualizador] chunk de 65536 bytes (total Some(12602538))
+[atualizador] chunk de 131072 bytes (total Some(12602538))
+[atualizador] chunk de 261156 bytes (total Some(12602538))
+[atualizador] chunk de 262144 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 417792 bytes (total Some(12602538))
+[atualizador] chunk de 127279 bytes (total Some(12602538))
+[atualizador] download concluído; verificando assinatura…
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.updateApply "falha=instalar_atualizacao: download/instalação recusados: The signature verification failed"
+ax-sobre:
+                AXButton titulo=Procurar atualização desc=Procurar atualização ajuda=Procurar atualização

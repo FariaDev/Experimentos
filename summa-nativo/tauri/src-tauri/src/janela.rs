@@ -23,15 +23,16 @@ pub const ESCALAS: [f64; 5] = [0.9, 1.0, 1.1, 1.25, 1.5];
 /// (B.11 fatia 11), dos gestos do leitor (B.11 fatia 15) e da auditoria
 /// de acessibilidade (B.11 fatia 16), da captura do diálogo de exportar
 /// (B.11 export-where), do par visual do openImage (B.11 capturas), das
-/// capturas porte do modo mini e do quadro (B.11 capturas porte) e do
-/// popover do celular (B.11 D23 capturas): o valor de
+/// capturas porte do modo mini e do quadro (B.11 capturas porte), do
+/// popover do celular (B.11 D23 capturas) e da mesa do tutor
+/// (tutor-mesa-correcao): o valor de
 /// `SUMMA_NATIVO_LADO_PROVA` (`lado`, `detach`, `passividade`, `prova`,
 /// `passividade2`, `rodada`, `ggb`, `peca12`, `figura11`, `revisao11`,
 /// `leitor`, `leitor-sel`, `acess16`, `exportpend`, `fimpar`,
 /// `histpar`, `notaguard`, `notapar`, `openimagepar`,
-/// `attachpar`, `attachparimg`, `minipend`, `quadropend`, `backuppar` ou
-/// `phonepop`), ou vazio fora de prova. O shim clica os botões reais da
-/// casca nesse modo.
+/// `attachpar`, `attachparimg`, `minipend`, `quadropend`, `backuppar`,
+/// `phonepop`, `ladoestrutura` ou `mesaestrutura`), ou vazio fora de
+/// prova. O shim clica os botões reais da casca nesse modo.
 #[tauri::command]
 pub fn casca_lado_prova() -> String {
     lado_prova_de(std::env::var("SUMMA_NATIVO_LADO_PROVA").ok())
@@ -44,7 +45,7 @@ pub fn casca_lado_prova() -> String {
 /// de costura inerte.
 pub fn lado_prova_de(valor: Option<String>) -> String {
     match valor.unwrap_or_default().trim() {
-        valor @ ("lado" | "detach" | "passividade" | "prova" | "passividade2" | "rodada" | "ggb" | "peca12" | "figura11" | "revisao11" | "leitor" | "leitor-sel" | "acess16" | "d2d3" | "exportpend" | "fimpar" | "histpar" | "notaguard" | "notapar" | "openimagepar" | "attachpar" | "attachparimg" | "backuppar" | "minipend" | "quadropend" | "phonepop" | "estrutura" | "pdfescala" | "xournale2e") => {
+        valor @ ("lado" | "detach" | "passividade" | "prova" | "passividade2" | "rodada" | "ggb" | "peca12" | "figura11" | "revisao11" | "leitor" | "leitor-sel" | "acess16" | "d2d3" | "exportpend" | "fimpar" | "histpar" | "notaguard" | "notapar" | "openimagepar" | "attachpar" | "attachparimg" | "backuppar" | "minipend" | "quadropend" | "phonepop" | "estrutura" | "pdfescala" | "ladoestrutura" | "mesaestrutura" | "mesacorrecao" | "xournale2e") => {
             valor.to_string()
         }
         _ => String::new(),

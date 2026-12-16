@@ -1,0 +1,53 @@
+fiel: capturas-plano-inteiro/fiel-antes-escuro.json (locale pt-BR, 268 linhas)
+porte: capturas-plano-inteiro/porte-antes-escuro.json (locale pt-BR, 268 linhas)
+falhas: 49
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1) color: fiel=rgb(198, 198, 198) porte=rgb(244, 244, 244)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1) background-color: fiel=rgba(0, 0, 0, 0) porte=rgb(51, 51, 51)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(1) color: fiel=rgb(198, 198, 198) porte=rgb(244, 244, 244)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(1) border-top-color: fiel=rgb(198, 198, 198) porte=rgb(244, 244, 244)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(1)>svg:nth-of-type(1) color: fiel=rgb(198, 198, 198) porte=rgb(244, 244, 244)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(1)>svg:nth-of-type(1) border-top-color: fiel=rgb(198, 198, 198) porte=rgb(244, 244, 244)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(1)>svg:nth-of-type(1)>path:nth-of-type(1) color: fiel=rgb(198, 198, 198) porte=rgb(244, 244, 244)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(1)>svg:nth-of-type(1)>path:nth-of-type(1) border-top-color: fiel=rgb(198, 198, 198) porte=rgb(244, 244, 244)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(1)>svg:nth-of-type(1)>path:nth-of-type(2) color: fiel=rgb(198, 198, 198) porte=rgb(244, 244, 244)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(1)>svg:nth-of-type(1)>path:nth-of-type(2) border-top-color: fiel=rgb(198, 198, 198) porte=rgb(244, 244, 244)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(2) color: fiel=rgb(198, 198, 198) porte=rgb(244, 244, 244)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(2) border-top-color: fiel=rgb(198, 198, 198) porte=rgb(244, 244, 244)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) background-color: fiel=rgba(0, 0, 0, 0) porte=rgb(230, 230, 230)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) border-top-color: fiel=rgb(244, 244, 244) porte=rgb(230, 230, 230)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) border-top-width: fiel=0px porte=1px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) border-top-style: fiel=none porte=solid
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) appearance: fiel=auto porte=none
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) border-top-left-radius: fiel=0px porte=2px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) border-top-right-radius: fiel=0px porte=2px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) border-bottom-left-radius: fiel=0px porte=2px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) border-bottom-right-radius: fiel=0px porte=2px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) background-color: fiel=rgba(0, 0, 0, 0) porte=rgb(57, 57, 57)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) border-top-color: fiel=rgb(244, 244, 244) porte=rgb(133, 133, 133)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) border-top-width: fiel=0px porte=1px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) border-top-style: fiel=none porte=solid
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) appearance: fiel=auto porte=none
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) border-top-left-radius: fiel=0px porte=2px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) border-top-right-radius: fiel=0px porte=2px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) border-bottom-left-radius: fiel=0px porte=2px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) border-bottom-right-radius: fiel=0px porte=2px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) background-color: fiel=rgba(0, 0, 0, 0) porte=rgb(57, 57, 57)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) border-top-color: fiel=rgb(244, 244, 244) porte=rgb(133, 133, 133)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) border-top-width: fiel=0px porte=1px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) border-top-style: fiel=none porte=solid
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) appearance: fiel=auto porte=none
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) border-top-left-radius: fiel=0px porte=2px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) border-top-right-radius: fiel=0px porte=2px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) border-bottom-left-radius: fiel=0px porte=2px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) border-bottom-right-radius: fiel=0px porte=2px
+CAIXA body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>section:nth-of-type(1)>ul:nth-of-type(1)>li:nth-of-type(1)>button:nth-of-type(1)>span:nth-of-type(1)>svg:nth-of-type(1)>path:nth-of-type(2): fiel=[910,493,2,2] porte=[910,491,2,2]
+CAIXA body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>section:nth-of-type(1)>ul:nth-of-type(1)>li:nth-of-type(1)>button:nth-of-type(2)>span:nth-of-type(1)>svg:nth-of-type(1)>path:nth-of-type(1): fiel=[933,494,7,7] porte=[933,492,7,7]
+CAIXA body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>section:nth-of-type(1)>ul:nth-of-type(1)>li:nth-of-type(1)>button:nth-of-type(2)>span:nth-of-type(1)>svg:nth-of-type(1)>path:nth-of-type(2): fiel=[933,494,7,7] porte=[933,492,7,7]
+ATTR body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>button:nth-of-type(1) aria-label: fiel="Sessão: Sessão de 15/12, 23:07. Abrir a lista de sessões da matéria" porte="Sessão: Conversa 1. Abrir a lista de sessões da matéria"
+TEXTO body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>button:nth-of-type(1)>span:nth-of-type(1): fiel="Sessão de 15/12, <HORA>" porte="Conversa 1"
+CAIXA body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>button:nth-of-type(1)>span:nth-of-type(1): fiel=[728,55,154,19] porte=[728,55,72,18]
+CAIXA body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>button:nth-of-type(1)>svg:nth-of-type(1): fiel=[886,56,16,16] porte=[804,56,16,16]
+CAIXA body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>button:nth-of-type(1)>svg:nth-of-type(1)>path:nth-of-type(1): fiel=[890,62,8,4] porte=[808,62,8,4]
+ESTILO body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(4)>summa-composer:nth-of-type(1) ::placeholder-color: fiel=rgb(244, 244, 244) porte=rgb(169, 169, 169)
+ESTILO body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(4)>div:nth-of-type(4)>button:nth-of-type(3) background-color: fiel=oklab(0.924934 0.0000422001 0.000018537 / 0.11) porte=oklab(0.92494 0 0 / 0.11)
+avisos de métrica: 0
