@@ -247,12 +247,12 @@ fn garantir_atalho_iniciar_windows() {
 
 #[cfg(target_os = "windows")]
 fn texto_de_buffer(buffer: &[u16]) -> String {
-    windows::core::PWSTR(buffer.as_ptr() as *mut u16).to_string().unwrap_or_default()
+    unsafe { windows::core::PWSTR(buffer.as_ptr() as *mut u16).to_string() }.unwrap_or_default()
 }
 
 #[cfg(target_os = "windows")]
 fn wide_de(texto: &str) -> Vec<u16> {
-    let mut wide: Vec<u16> = texto.chars().flat_map(|c| c.encode_utf16()).collect();
+    let mut wide: Vec<u16> = texto.encode_utf16().collect();
     wide.push(0);
     wide
 }
@@ -348,8 +348,10 @@ fn gravar_atalho(caminho: &std::path::Path, detalhes: &DetalhesAtalho) -> Result
     }
     unsafe { std::ptr::copy_nonoverlapping(aumid_wide.as_ptr(), copia as *mut u16, aumid_wide.len()) };
     let mut valor = PROPVARIANT::default();
-    valor.Anonymous.Anonymous.vt = windows::Win32::System::Variant::VT_LPWSTR;
-    valor.Anonymous.Anonymous.Anonymous.pwszVal = windows::core::PWSTR(copia as *mut u16);
+    unsafe {
+        (*valor.Anonymous).Anonymous.vt = windows::Win32::System::Variant::VT_LPWSTR;
+        (*valor.Anonymous).Anonymous.Anonymous.pwszVal = windows::core::PWSTR(copia as *mut u16);
+    }
     let chave = chave_aumid();
     let resultado = unsafe { loja.SetValue(&chave, &valor) }
         .and_then(|_| unsafe { loja.Commit() });
