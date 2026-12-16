@@ -5586,8 +5586,10 @@ function despejarEstrutura() {
  * isso o fundo ainda monta atrás de diálogos) e despeja a estrutura.
  * @returns {Promise<void>}
  */
-async function sondarProvaEstrutura() {
-  registrarReal('estrutura', `inicio locale=${navigator.language}`);
+/** Espera a página assentar (10 s mínimos + 2,5 s sem mutação, teto
+ *  de 90 s) — o mesmo repouso da sonda `estrutura`, partilhado com os
+ *  modos combinados que despejam na mesma execução do gesto. */
+async function esperarQuiescenciaSonda() {
   const inicio = Date.now();
   let ultimaMutacao = Date.now();
   const observador = new MutationObserver(() => { ultimaMutacao = Date.now(); });
@@ -5597,6 +5599,22 @@ async function sondarProvaEstrutura() {
     await new Promise((resolver) => setTimeout(resolver, 250));
   }
   observador.disconnect();
+}
+
+/** Travamento de prova: rola os contêineres de conversa ao fundo
+ *  antes do despejo. O pouso automático difere por motor em fração
+ *  de px e desloca a subárvore rolada sem mudar tamanho nenhum.
+ *  @param {string[]} seletores */
+function rolarConversasAoFundo(seletores) {
+  for (const seletor of seletores) {
+    const el = document.querySelector(seletor);
+    if (el) el.scrollTop = el.scrollHeight;
+  }
+}
+
+/** Despeja a estrutura e grava no runtime isolado (helper único da
+ *  sonda `estrutura` e dos modos combinados). */
+async function despejarEGravarEstrutura() {
   const despejo = despejarEstrutura();
   registrarReal('estrutura', `locale=${despejo.locale} linhas=${despejo.linhas.length}`);
   /* Canal principal: uma gravação só via construções guardadas
@@ -5621,6 +5639,138 @@ async function sondarProvaEstrutura() {
     }
   }
   registrarReal('estrutura', 'fim');
+}
+
+async function sondarProvaEstrutura() {
+  registrarReal('estrutura', `inicio locale=${navigator.language}`);
+  await esperarQuiescenciaSonda();
+  await despejarEGravarEstrutura();
+}
+
+/** Fatos do rodapé da última resposta da mesa, lidos do DOM vivo: o
+ *  despejo estrutural filtra opacity:0, e hora/copiar nascem
+ *  invisíveis até hover/foco — sem esta sonda, "ausente no despejo"
+ *  não distingue nó escondido de nó inexistente. Linhas curtas de
+ *  chave=valor (o registrarReal trunca em 160 chars).
+ *  @param {string} rotulo */
+function registrarFatosRodapeMesa(rotulo) {
+  const respostas = [...document.querySelectorAll('#messages .message:not(.user)')];
+  const ultima = respostas.at(-1) || null;
+  const hora = ultima?.querySelector('.message-time') || null;
+  const copiar = ultima?.querySelector('.msg-copy') || null;
+  const bolha = document.querySelector('#messages .message.user');
+  const caixa = bolha?.getBoundingClientRect();
+  const lista = document.querySelector('#messages');
+  const tempo = Number(ultima?._time) || 0;
+  registrarReal('sondaMesaCorrecaoFatos',
+    `rotulo=${rotulo} horaExiste=${hora ? 1 : 0} horaTexto=${hora?.textContent || '-'} copiarExiste=${copiar ? 1 : 0} copiarAria=${copiar?.getAttribute('aria-label') || '-'}`);
+  registrarReal('sondaMesaCorrecaoFatos',
+    `rotulo=${rotulo} guardarExiste=${ultima?.querySelector('.msg-review') ? 1 : 0} latest=${ultima?.hasAttribute('data-latest-answer') ? 1 : 0} tempo=${tempo}`);
+  registrarReal('sondaMesaCorrecaoFatos',
+    `rotulo=${rotulo} horaOp=${hora ? getComputedStyle(hora).opacity : '-'} copiarOp=${copiar ? getComputedStyle(copiar).opacity : '-'} bolhaH=${caixa ? Math.round(caixa.height) : -1}`);
+  registrarReal('sondaMesaCorrecaoFatos',
+    `rotulo=${rotulo} scrollTop=${lista ? Math.round(lista.scrollTop) : -1} scrollHeight=${lista?.scrollHeight ?? -1} clientH=${lista?.clientHeight ?? -1}`);
+}
+
+/** Um turno da conversa principal pelo campo e pelo botão reais,
+ *  como a pessoa digitaria (`#composer-field` é o campo principal;
+ *  `.composer-field` pegaria também o do lateral). */
+async function sondarTurnoMesaCorrecao() {
+  registrarReal('sondaMesaCorrecao', 'inicio turno');
+  await esperarSonda(() => sessaoAtualVar.path !== DESCRITOR_TUTOR, 20000);
+  const campo = await esperarSonda(() => document.querySelector('#composer-field'))
+    ? document.querySelector('#composer-field') : null;
+  if (!campo) { registrarChamada('sondaMesaCorrecao', 'composer principal não apareceu'); return false; }
+  for (let tentativa = 0; tentativa < 3 && !tradutorTutor.ocupado(); tentativa += 1) {
+    preencherCampoSonda(campo, 'o que é limite?');
+    await new Promise((resolver) => setTimeout(resolver, 300));
+    const enviar = botaoEnviarSonda(campo, ['#send', '.composer-send', 'button.primary']);
+    if (enviar) enviar.click();
+    else campo.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+    const ocupou = await esperarSonda(() => tradutorTutor.ocupado(), 4000);
+    /* Turno rápido pode liquidar sem a sonda ver o ocupado; o campo
+       esvaziado pelo envio prova que a vez saiu. */
+    const textoCampo = 'value' in campo
+      ? String(/** @type {HTMLTextAreaElement} */ (campo).value || '')
+      : String(campo.textContent || '');
+    if (!ocupou && textoCampo.includes('o que é limite?')) {
+      registrarReal('sondaMesaCorrecao', `tentativa ${tentativa + 1} sem ocupar`);
+      continue;
+    }
+    break;
+  }
+  await esperarTurnoSonda(() => tradutorTutor.ocupado());
+  await new Promise((resolver) => setTimeout(resolver, 600));
+  registrarReal('sondaMesaCorrecao', 'turno liquidado');
+  return true;
+}
+
+/** Clique de prova no botão copiar da última resposta: o estado
+ *  pós-clique (classe/texto do botão) sai no log; o texto no
+ *  clipboard é lido pelo harness com `pbpaste` enquanto o app vive. */
+async function sondarCliqueCopiarMesa() {
+  const respostas = [...document.querySelectorAll('#messages .message:not(.user)')];
+  const copiar = respostas.at(-1)?.querySelector('.msg-copy') || null;
+  if (!copiar) {
+    registrarReal('sondaMesaCorrecaoCopia', 'copiarClicado=0 motivo=sem-botao');
+    return;
+  }
+  copiar.click();
+  await new Promise((resolver) => setTimeout(resolver, 500));
+  registrarReal('sondaMesaCorrecaoCopia',
+    `copiarClicado=1 botaoClasse=${copiar.className} botaoTexto=${copiar.textContent.trim() || '-'}`);
+}
+
+/** Travamento determinístico da mesa (fatia tutor-mesa-correcao), o
+ *  mesmo gesto nos dois motores:
+ *  1. a bolha do usuário volta à vista e renderiza como não-última —
+ *     o WebKit mediu 160 px (fallback do `contain-intrinsic-size:auto
+ *     160px`, tutor-chat.css:155) quando ela saiu da vista antes de
+ *     renderizar nesse papel; 160−68=92 era o desvio medido;
+ *  2. as conversas voltam ao fundo (rolagem travada, como antes);
+ *  3. o mouse real estaciona sobre a resposta (hover) — `:hover`
+ *     revela hora e copiar (opacity:0 sem hover/foco nos dois
+ *     motores) e o despejo os enxerga dos dois lados. O harness
+ *     posta o `moveabs` do gestos.swift ao ler o marco
+ *     `hover-pronto` e grava a sentinela `sonda-mesa-hover` no
+ *     runtime; o `focus()` programático NÃO revela no WKWebView
+ *     (medido: opacity seguiu 0 com foco=1), por isso o gesto é o
+ *     mouse, como o da pessoa. Sem sentinela em 60 s, segue sem
+ *     hover e os fatos `travado` mostram opacity:0 — falha visível,
+ *     nunca mascara. */
+async function travarBolhaEHoverMesa() {
+  const bolha = document.querySelector('#messages .message.user');
+  bolha?.scrollIntoView({block: 'start'});
+  await new Promise((resolver) => setTimeout(resolver, 800));
+  registrarFatosRodapeMesa('bolhaNaVista');
+  rolarConversasAoFundo(['#messages']);
+  await new Promise((resolver) => setTimeout(resolver, 300));
+  registrarReal('sondaMesaCorrecao', 'hover-pronto');
+  let sinal = false;
+  for (let tentativa = 0; tentativa < 120 && !sinal; tentativa += 1) {
+    try {
+      const lidos = await invoke('casca_ggb_guardados_ler', {chave: 'sonda-mesa-hover'});
+      sinal = Array.isArray(lidos) && lidos.length > 0;
+    } catch { /* runtime ainda montando */ }
+    if (!sinal) await new Promise((resolver) => setTimeout(resolver, 500));
+  }
+  await new Promise((resolver) => setTimeout(resolver, 450));
+  registrarReal('sondaMesaCorrecao', `travado hover=${sinal ? 1 : 0}`);
+}
+
+/** Mesa do tutor (fatia tutor-mesa-correcao): turno real + fatos do
+ *  rodapé + despejo na mesma execução, e o clique de copiar depois
+ *  do despejo (o estado "Copiado" não contamina o par estrutural). */
+async function sondarProvaMesaCorrecao() {
+  registrarReal('sondaMesaCorrecao', 'inicio');
+  if (!await sondarTurnoMesaCorrecao()) return;
+  registrarFatosRodapeMesa('aposTurno');
+  await esperarQuiescenciaSonda();
+  await travarBolhaEHoverMesa();
+  registrarFatosRodapeMesa('travado');
+  await despejarEGravarEstrutura();
+  await sondarCliqueCopiarMesa();
+  registrarReal('sondaMesaCorrecao', 'fimCopia');
 }
 
 async function sondarProvaLateral(modo) {
@@ -7134,6 +7284,7 @@ void (async () => {
     else if (modo === 'd2d3') await sondarProvaD2D3();
     else if (modo === 'pdfescala') await sondarProvaPdfEscala();
     else if (modo === 'estrutura') await sondarProvaEstrutura();
+    else if (modo === 'mesacorrecao') await sondarProvaMesaCorrecao();
     else if (modo) await sondarProvaLateral(modo);
   } catch { /* sem a costura: nada */ }
 })();
