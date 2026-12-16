@@ -1,0 +1,30 @@
+fiel: capturas-tutor-real-tela-inteira/depois/fiel-desligado-escuro.json (locale pt-BR, 147 linhas)
+porte: capturas-tutor-real-tela-inteira/depois/porte-desligado-escuro.json (locale pt-BR, 149 linhas)
+falhas: 26
+CAIXA body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2): fiel=[12,0,482,43] porte=[12,0,504,43]
+ATTR body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(4) aria-label: fiel="Abrir o Caderno de revisão" porte="Abrir o Caderno de revisão — 1 item"
+ATTR body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(4) title: fiel="Abrir o Caderno de revisão" porte="Abrir o Caderno de revisão — 1 item"
+CAIXA body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(4): fiel=[222,0,77,43] porte=[222,0,100,43]
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(4) color: fiel=rgb(198, 198, 198) porte=rgb(255, 255, 255)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(4) border-top-color: fiel=rgb(198, 198, 198) porte=rgb(255, 255, 255)
+CAIXA body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(5): fiel=[301,0,108,43] porte=[324,0,108,43]
+CAIXA body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(5)>svg:nth-of-type(1): fiel=[313,13,16,16] porte=[336,13,16,16]
+CAIXA body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(5)>svg:nth-of-type(1)>path:nth-of-type(1): fiel=[316,15,11,11] porte=[338,15,11,11]
+CAIXA body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(5)>svg:nth-of-type(1)>path:nth-of-type(2): fiel=[318,19,7,5] porte=[340,19,7,5]
+CAIXA body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(5)>span:nth-of-type(1): fiel=[334,11,63,19] porte=[357,12,63,18]
+CAIXA body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(6): fiel=[412,0,82,43] porte=[434,0,82,43]
+CAIXA body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(6)>svg:nth-of-type(1): fiel=[424,13,16,16] porte=[446,13,16,16]
+CAIXA body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(6)>svg:nth-of-type(1)>path:nth-of-type(1): fiel=[426,15,12,11] porte=[448,15,12,11]
+CAIXA body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(6)>span:nth-of-type(1): fiel=[445,11,37,19] porte=[467,12,37,18]
+CAIXA body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3): fiel=[498,0,320,43] porte=[520,0,320,43]
+CAIXA body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1): fiel=[498,0,83,43] porte=[520,0,301,43]
+CAIXA body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(1): fiel=[511,14,16,16] porte=[533,14,16,16]
+CAIXA body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(1)>svg:nth-of-type(1): fiel=[511,14,16,16] porte=[533,14,16,16]
+CAIXA body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(1)>svg:nth-of-type(1)>path:nth-of-type(1): fiel=[513,24,4,3] porte=[535,24,4,3]
+CAIXA body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(1)>svg:nth-of-type(1)>path:nth-of-type(2): fiel=[513,17,4,3] porte=[535,17,4,3]
+CAIXA body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(2): fiel=[532,12,36,19] porte=[554,13,36,18]
+ESTILO body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(4)>summa-composer:nth-of-type(1) ::placeholder-color: fiel=rgb(244, 244, 244) porte=rgb(169, 169, 169)
+ESTILO body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(4)>div:nth-of-type(4)>button:nth-of-type(3) background-color: fiel=oklab(0.924934 0.0000422001 0.000018537 / 0.11) porte=oklab(0.92494 0 0 / 0.11)
+SOBRA-NO-PORTE body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(4)>span:nth-of-type(1) <span> "1"
+SOBRA-NO-PORTE body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(3) <span> "· agora: Fazer o exercício 1.2 (f(3))"
+avisos de métrica: 0

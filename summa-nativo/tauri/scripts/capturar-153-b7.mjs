@@ -417,6 +417,9 @@ try {
   await clicarTexto(cdp, 'Plano');
   await esperarTela(cdp, 'plano de estudo aberto', `document.body.innerText.includes('Plano de estudo')`, 20000);
   await fotografa(cdp, filho.pid, 'plano');
+  /* Plano-inteiro: despejo do popover aberto sobre o Caderno (par da tela
+     inteira; o harness antigo só fotografava o Plano). */
+  await despejarEstruturaSePedido(cdp, 'ESTRUTURA_SAIDA_PLANO', 'Plano de estudo');
 
   // 5) Estatísticas de estudo (painel flutuante via paleta ⌘K) — a tela que
   // a B.7 não fotografou; a F3 fecha o par nos dois temas.

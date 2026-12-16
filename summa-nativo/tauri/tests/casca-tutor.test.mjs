@@ -268,6 +268,11 @@ test('connect devolve estado, modelos, níveis e sessão nos formatos do host re
   assert.ok(comandosTutor.some(([c]) => c === 'casca_tutor_subir'));
 });
 
+test('sessão nova do tutor fake nasce com o rótulo data/hora do host fiel', async () => {
+  const resultado = await desk.connect('identidade-x');
+  assert.match(resultado.sessions[0].label, /^\d{2}\/\d{2}, \d{2}:\d{2}$/, 'prefixo DD/MM, HH:MM que o renderer fiel lê como data da sessão');
+  assert.ok(resultado.sessions[0].started > 0, 'started presente para o cabeçalho formatar a data');
+});
 
 test('prompt aceito abre o turno no ouvinte onEvent e devolve streaming', async () => {
   /** @type {Array<Record<string, any>>} */
@@ -384,7 +389,8 @@ test('tutor real sem o fake sobe para listar provedores, envia id e modelo nativ
     assert.ok(comandosTutor.slice(comecoPrompt).some(([, a]) => a?.metodo === 'POST' && a.rota.endsWith('/interrupt')));
     const nova = await real.newSession();
     assert.equal(nova.session, 'tutor/ses_abc0123456SegundaSessao');
-    assert.deepEqual(criacoes.map((pedido) => pedido.title), ['Conversa 1', 'Conversa 2']);
+    assert.equal(criacoes.length, 2);
+    assert.ok(criacoes.every((pedido) => /^\d{2}\/\d{2}, \d{2}:\d{2}$/.test(pedido.title)), 'título da sessão no servidor = prefixo data/hora do host fiel (sem assunto na sessão nova)');
   } finally {
     globalThis.__TAURI_INTERNALS__.invoke = invokeFake;
   }

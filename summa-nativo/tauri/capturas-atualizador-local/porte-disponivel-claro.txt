@@ -1,0 +1,9 @@
+cenario=disponivel tema=claro
+pedidos-servidor:
+  GET /summa-nativo-teste/latest.json
+  GET /summa-nativo-teste/latest.json
+stderr-atualizador:
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.updateCheckBoot "status=update versao=0.1.1"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.updateCheck "status=update versao=0.1.1"
+ax-sobre:
+                AXButton titulo=Atualizar e reiniciar desc= ajuda=

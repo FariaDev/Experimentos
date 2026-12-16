@@ -286,7 +286,9 @@ export function criarMetodosConfig(deps) {
       detectedOpenCodeOldVersion: fatos.versaoAntiga || '', visibleEngines: null,
       session: '', sessions: [], capabilities: null, conversationStatus: null,
       pdfDraft: null, pdfModel: null, messages: [], cards: [], pending: null, resume: null, review: [],
-      captureAvailable: deps.capturarAtiva() || deps.ambitusLigado?.() === true,
+      /* Tela inteira do tutor: sem tutor ligado o Conferir nasce
+         indisponível na fiel, mesmo com a captura do SO disponível. */
+      captureAvailable: fatos.ligado && (deps.capturarAtiva() || deps.ambitusLigado?.() === true),
       windowCaptureAvailable: deps.capturarAtiva(), ambitusLinked: deps.ambitusLigado?.() === true,
       platform: plataforma,
       language,
