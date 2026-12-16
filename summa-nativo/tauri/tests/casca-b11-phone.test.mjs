@@ -131,7 +131,7 @@ test('onPhoneEvent recebe status e foto do evento phone-event do Rust', async ()
 
 test('sonda phonepop: o Rust aceita o modo e o shim clica o botão real do celular com guarda', () => {
   const janelaRs = fs.readFileSync(new URL('../src-tauri/src/janela.rs', import.meta.url), 'utf8');
-  assert.match(janelaRs, /\| "phonepop"( \| "estrutura")?( \| "pdfescala")?( \| "mesacorrecao")?\)/, 'lado_prova_de aceita phonepop');
+  assert.match(janelaRs, /\| "phonepop"( \| "estrutura")?( \| "pdfescala")?( \| "ladoestrutura")?( \| "mesaestrutura")?( \| "mesacorrecao")?/, 'lado_prova_de aceita phonepop');
   const shim = fs.readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
   assert.match(shim, /modo === 'phonepop'/, 'o despacho chama a sonda do popover');
   assert.ok(shim.includes('sondaPhonePop'), 'a sonda se registra como sondaPhonePop');

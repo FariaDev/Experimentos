@@ -1,0 +1,47 @@
+{
+  "fatia": "tutor-real-tela-inteira",
+  "base": "a91b4f4 (branch t3/tutor-real-tela-inteira)",
+  "viewport": "1190x763 nos dois lados e temas (bounds travados)",
+  "localeDespejo": "pt-BR nos 24 despejos (recusa se != pt*)",
+  "fontes": {
+    "fiel": "1.5.3 somente-leitura em /Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153 (symlink temporário para casca-b11f5-prova/ref153 removido na limpeza)",
+    "porte": "bundle próprio build-macos-assinado.sh pela trava (cópia SummaTutorRealMinha.app; o bundle do alvo compartilhado foi sobrescrito por build vizinho às 22:58 e reconstruído)",
+    "fake": "testes-fakes/fake-opencode.mjs determinístico nos dois lados; FAKE_OPENCODE_REPLY lido de capturas-tutor-real-tela-inteira/resposta-markdown.md (markdown, KaTeX inline+bloco, lista, código)"
+  },
+  "escopos": {
+    "lado": "body>main:nth-of-type(1)>section:nth-of-type(2)",
+    "mesa_desligado": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)"
+  },
+  "linhas": {
+    "antes": {"fiel-lado": 346, "porte-lado": 352, "fiel-mesa": 316, "porte-mesa": 318, "fiel-desligado": 147, "porte-desligado": 153},
+    "depois": {"fiel-lado": 345, "porte-lado": 352, "fiel-mesa": 318, "porte-mesa": 318, "fiel-desligado": 147, "porte-desligado": 149}
+  },
+  "escopo_falhas": {
+    "antes": {"lado-claro": 138, "lado-escuro": 79, "mesa-claro": 84, "mesa-escuro": 84, "desligado-claro": 27, "desligado-escuro": 27},
+    "depois": {"lado-claro": 146, "lado-escuro": 78, "mesa-claro": 95, "mesa-escuro": 87, "desligado-claro": 2, "desligado-escuro": 2}
+  },
+  "cheio_depois": {"lado-claro": 289, "lado-escuro": 108, "mesa-claro": 119, "mesa-escuro": 111, "desligado-claro": 26, "desligado-escuro": 26},
+  "depois_decomposicao_residual": {
+    "katex_interno_motor": {"lado-claro": 74, "lado-escuro": 72, "mesa-claro": 71, "mesa-escuro": 71},
+    "bloco_codigo_motor": "7 CAIXA por par com turno (const 45->47, linha 270->272)",
+    "placeholder_pseudo_motor": "1 ESTILO nos pares mesa/desligado",
+    "oklab_motor": "1 ESTILO nos pares mesa/desligado",
+    "mesa_rodape_hora_copiar_lacuna_real": "FALTA 5 + SOBRA 3 por tema (hora e botão copiar ausentes no porte) + article1 +92px",
+    "lado_claro_rolagem_dy2": "subárvore rolada com dy uniforme +2 mesmo após travamento (fração de scroll por motor)"
+  },
+  "correcoes": [
+    "provider/seed: sessão datada travada nos dois lados (started 1797346800000; rótulo '15/12, 12:00') — rótulo da mesa/desligado",
+    "produto shim-boot popularSessoesDesligado: boot desligado lê tutor-sessoes.json (cabeçalho datado como na fiel)",
+    "produto captureAvailable com tutorLigado: Conferir indisponível desligado (5 pontos: dadosIniciais, config-metodos, evento init, aoMudarLink, getConfig)",
+    "seed porte desligado sem título de estudo (linha Vai junto some como na fiel)",
+    "sondas ladoestrutura/mesaestrutura + helper único de despejo + rolagem travada + laço envio por turnoPintado/consumiu"
+  ],
+  "gates": {
+    "testes_adjacentes": "184/184 (tutor, bolhas, b8, b11, tela-inteira, r12, tear, retomada, altura-linha, materias, shim, estudo, estrutural, guardas) + 34/34 guardas whitelist + 29/29 b10/conferir",
+    "check": "sintaxe ok em 343 arquivos",
+    "fidelidade": "673 arquivos conferem com desk/src v1.5.3",
+    "rust": "cargo test lado_prova pela trava: 1 passed",
+    "hash_casca_3x": "8b9dbc376c9f488685dd2c65bcebcd438617b795d8c4f167a0a54d13b4081e40 (3 regenerações iguais)"
+  },
+  "item3_paridade": "segue [~] (aguarda Duet; residual motor + lacuna mesa registrados no RESULTADO)"
+}

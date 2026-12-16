@@ -256,7 +256,17 @@ if (cenario === 'virgem') {
     if (cenario === 'plano') {
       await gestos(filho.pid, 'click', '0.243', '0.075', 'wait', '3000');
     }
-    await gestos(filho.pid, 'click', cliqueAba[0], cliqueAba[1], 'wait', '3000');
+    /* Plano inteiro: o clique HID larga o cursor sobre o gatilho e o
+       hover pinta o fundo dele (ESTILO no par travado); a fiel clica
+       por CDP sem hover. O cursor sai da janela ANTES dos 2,5 s de
+       DOM quieto que armam a sonda (mouseExited limpa o :hover do
+       WebKit): sem isto o despejo saía com hover e a foto sem. */
+    if (cenario === 'plano') {
+      await gestos(filho.pid, 'click', cliqueAba[0], cliqueAba[1], 'wait', '800');
+      await gestos(filho.pid, 'moveabs', '1145', '400', 'wait', '2500');
+    } else {
+      await gestos(filho.pid, 'click', cliqueAba[0], cliqueAba[1], 'wait', '3000');
+    }
     await fotografar(filho.pid, path.join(SAIDA, `tauri-b7-${cenario}-${tema}.png`));
     if (process.env.SUMMA_NATIVO_LADO_PROVA === 'estrutura') {
       console.log(`sonda estrutura no desk.log: ${await esperarEstruturaFim(dir, finsAntes + 1) ? 'fim' : 'NAO concluída em 120 s'}`);

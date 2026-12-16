@@ -1,0 +1,6 @@
+fiel: capturas-tutor-real-tela-inteira/depois/fiel-desligado-escuro.json (locale pt-BR, 147 linhas)
+porte: capturas-tutor-real-tela-inteira/depois/porte-desligado-escuro.json (locale pt-BR, 149 linhas)
+falhas: 2
+ESTILO body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(4)>summa-composer:nth-of-type(1) ::placeholder-color: fiel=rgb(244, 244, 244) porte=rgb(169, 169, 169)
+ESTILO body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(4)>div:nth-of-type(4)>button:nth-of-type(3) background-color: fiel=oklab(0.924934 0.0000422001 0.000018537 / 0.11) porte=oklab(0.92494 0 0 / 0.11)
+avisos de métrica: 0

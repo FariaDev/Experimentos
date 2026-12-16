@@ -1,0 +1,330 @@
+// Prova do instalador Windows no runner do CI (fatia notificacoes-instalador-win):
+// instala o NSIS e o MSI recém-gerados (silenciosos, runner descartável), lê o
+// AppUserModelID do atalho do menu Iniciar que o instalador registrou e lança
+// o app instalado com a sonda SUMMA_NATIVO_NOTIFICAR_PROVA para o plugin
+// entregar uma notificação de teste de verdade. Uso (só Windows):
+//   node scripts/prova-instalador-windows.mjs
+// AUMID_FIEL é o WINDOWS_APP_ID da 1.5.3 (windows-shortcut.cjs:9), o mesmo do
+// processo (main.cjs:73) e do atalho que o instalador fiel cria
+// (windows-install.cjs).
+import {spawn, spawnSync} from 'node:child_process';
+import {appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync} from 'node:fs';
+import path from 'node:path';
+import {createInterface} from 'node:readline';
+import {fileURLToPath, pathToFileURL} from 'node:url';
+import {setTimeout as delay} from 'node:timers/promises';
+import assert from 'node:assert/strict';
+import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, lancarAppIsolado} from './isolamento-captura.mjs';
+
+export const AUMID_FIEL = 'br.com.fariadev.mesa-de-estudos';
+const RAIZ_TAURI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const BUNDLE = path.join(RAIZ_TAURI, 'src-tauri', 'target', 'release', 'bundle');
+const LOG_ARQUIVO = path.join(RAIZ_TAURI, 'prova-instalador-windows.log');
+const MSG_PROVA = 'Prova do instalador Windows: notificação de teste.';
+
+const linhasResumo = [];
+export function registrar(linha) {
+  console.log(linha);
+  appendFileSync(LOG_ARQUIVO, `${linha}\n`);
+  linhasResumo.push(linha);
+}
+
+function instaladorMaisNovo(pasta, sufixo) {
+  const dir = path.join(BUNDLE, pasta);
+  if (!existsSync(dir)) throw new Error(`Pasta de instaladores ausente: ${dir}; esperado o build Windows antes desta prova.`);
+  const achados = readdirSync(dir).filter((nome) => nome.toLowerCase().endsWith(sufixo))
+    .map((nome) => path.join(dir, nome))
+    .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+  if (!achados[0]) throw new Error(`Nenhum *${sufixo} em ${dir}; esperado o instalador do build Windows.`);
+  return achados[0];
+}
+
+function pastasInstalacao() {
+  const candidates = [];
+  if (process.env.LOCALAPPDATA) {
+    candidates.push(path.join(process.env.LOCALAPPDATA, 'Programs', 'Summa'));
+    candidates.push(path.join(process.env.LOCALAPPDATA, 'Summa'));
+  }
+  if (process.env.ProgramFiles) candidates.push(path.join(process.env.ProgramFiles, 'Summa'));
+  const x86 = process.env['ProgramFiles(x86)'];
+  if (x86) candidates.push(path.join(x86, 'Summa'));
+  return candidates;
+}
+
+export function acharExeInstalado(rotulo = 'nsis') {
+  // MSI do Tauri instala em ProgramFiles\Summa (per-machine) e o atalho
+  // dele é advertised (alvo vazio no WScript); sem isto a sobra do NSIS
+  // em Local\Summa venceria a varredura na fase MSI.
+  const pastas = rotulo === 'msi'
+    ? [...pastasInstalacao()].sort((a, b) => Number(b.includes('Program Files')) - Number(a.includes('Program Files')))
+    : pastasInstalacao();
+  for (const pasta of pastas) {
+    if (!existsSync(pasta)) continue;
+    const exes = readdirSync(pasta).filter((nome) => nome.toLowerCase().endsWith('.exe')
+      && !nome.toLowerCase().startsWith('uninstall'));
+    const principal = exes.find((nome) => nome.includes('summa-nativo-tauri')) || exes[0];
+    if (principal) return path.join(pasta, principal);
+  }
+  return null;
+}
+
+function acharLnkEm(dir, achados, profundidade) {
+  if (profundidade < 0 || !existsSync(dir)) return;
+  for (const nome of readdirSync(dir)) {
+    const caminho = path.join(dir, nome);
+    if (nome.toLowerCase() === 'summa.lnk') achados.push(caminho);
+    else if (statSync(caminho).isDirectory()) acharLnkEm(caminho, achados, profundidade - 1);
+  }
+}
+
+export function acharAtalho() {
+  const raizes = [];
+  if (process.env.APPDATA) raizes.push(path.join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs'));
+  if (process.env.ProgramData) raizes.push(path.join(process.env.ProgramData, 'Microsoft', 'Windows', 'Start Menu', 'Programs'));
+  const achados = [];
+  for (const raiz of raizes) acharLnkEm(raiz, achados, 2);
+  return achados[0] || null;
+}
+
+async function esperarAte(consultar, ms, rotulo) {
+  const fim = Date.now() + ms;
+  do {
+    const valor = consultar();
+    if (valor) return valor;
+    await delay(400);
+  } while (Date.now() < fim);
+  throw new Error(`${rotulo}; pastas=${pastasInstalacao().join('; ')}`);
+}
+
+function rodarSilencioso(comando, args, ms) {
+  const r = spawnSync(comando, args, {timeout: ms, encoding: 'utf8', windowsHide: true});
+  if (r.error) throw r.error;
+  const codigosOk = [0, 3010, 1641];
+  if (!codigosOk.includes(r.status)) {
+    throw new Error(`${comando} ${args.join(' ')} saiu ${r.status}; esperado 0 (3010/1641 = reinício pendente). stdout=${(r.stdout || '').slice(-600)} stderr=${(r.stderr || '').slice(-600)}`);
+  }
+  return r.status;
+}
+
+function instalarNsis(setupExe) {
+  rodarSilencioso(setupExe, ['/S'], 300000);
+}
+
+function desinstalarNsis(exeInstalado) {
+  const desinstalador = path.join(path.dirname(exeInstalado), 'uninstall.exe');
+  if (!existsSync(desinstalador)) return;
+  rodarSilencioso(desinstalador, ['/S'], 180000);
+}
+
+function instalarMsi(msi, logVerbosO) {
+  rodarSilencioso('msiexec.exe', ['/i', msi, '/qn', '/norestart', 'REBOOT=ReallySuppress', '/l*vx', logVerbosO], 300000);
+}
+
+function desinstalarMsi(msi) {
+  rodarSilencioso('msiexec.exe', ['/x', msi, '/qn', '/norestart'], 300000);
+}
+
+function semearRuntimeIsolado(runtime, marcador) {
+  const cursoId = 'curso-instalador';
+  const curso = path.join(runtime, cursoId);
+  mkdirSync(curso, {recursive: true});
+  const fake = path.join(RAIZ_TAURI, 'testes-fakes', 'fake-opencode.mjs');
+  const estado = {courseId: cursoId, activeCourseId: cursoId,
+    bounds: {x: 80, y: 80, width: 1100, height: 700},
+    theme: 'light', uiLanguage: 'pt-BR', releaseNotesSeen: '1.5.3', passivityNotice: true};
+  const gravar = (nome, valor) => writeFileSync(path.join(runtime, `${nome}.json`), JSON.stringify(valor));
+  gravar('config', {vaultPath: runtime, runtimePath: runtime, opencodePath: fake,
+    courses: [{id: cursoId, name: marcador, path: curso, color: '#4a4a4a'}]});
+  gravar('desk', estado);
+  gravar('estado', estado);
+  gravar('janela-limites', estado.bounds);
+  return runtime;
+}
+
+async function lancarEProvarNotificacao(exeInstalado, rotulo) {
+  const iso = criarBaseIsolada(`instalador-win-${rotulo}`);
+  const runtime = iso.runtimeDir;
+  const marcador = 'Curso sintético instalador';
+  semearRuntimeIsolado(runtime, marcador);
+  conferirSementeSintetica(runtime, marcador);
+  const ambienteBase = Object.fromEntries(Object.entries(process.env)
+    .filter(([nome]) => !/^(LEARNING_DESK_|SUMMA_|WEBVIEW2_)/i.test(nome)));
+  const env = ambienteIsolado(iso, {
+    LEARNING_DESK_RUNTIME: runtime,
+    LEARNING_DESK_OPENCODE: path.join(RAIZ_TAURI, 'testes-fakes', 'fake-opencode.mjs'),
+    LEARNING_DESK_LOCALE: 'pt-BR',
+    SUMMA_NO_REDIRECT: '1',
+    SUMMA_NATIVO_CASCA: '1',
+    SUMMA_NATIVO_CASCA_DIR: runtime,
+    SUMMA_NATIVO_TEMA: 'claro',
+    WEBVIEW2_USER_DATA_FOLDER: iso.userDataDir,
+    SUMMA_NATIVO_NOTIFICAR_PROVA: MSG_PROVA,
+    SUMMA_NATIVO_NOTIFICAR_FORCAR: '1',
+  }, {ambienteBase});
+  const filho = lancarAppIsolado(iso, exeInstalado, [], {cwd: path.dirname(exeInstalado), env, stdio: ['ignore', 'pipe', 'pipe']});
+  let logs = '';
+  let falhaSpawn;
+  filho.on('error', (erro) => { falhaSpawn = erro; });
+  for (const stream of [filho.stdout, filho.stderr]) stream.on('data', (chunk) => { logs += chunk; });
+  const fimPoll = Date.now() + 35000;
+  let entregou = null;
+  while (Date.now() < fimPoll) {
+    if (falhaSpawn) break;
+    const achado = logs.match(/prova entregou=(true|false)/);
+    if (achado) { entregou = achado[1] === 'true'; break; }
+    if (filho.exitCode !== null) break;
+    await delay(250);
+  }
+  const trecho = logs.split(/\r?\n/).filter((l) => l.includes('[casca-notify]')).join(' | ').slice(-500);
+  spawnSync('taskkill', ['/F', '/T', '/PID', String(filho.pid)], {stdio: 'ignore'});
+  await delay(600);
+  // A base isolada é registrada por criarBaseIsolada para limpeza ao sair.
+  registrar(`PROVA|instalador=${rotulo}|lancamento=app instalado pid=${filho.pid} entregou=${entregou} erroSpawn=${falhaSpawn ? falhaSpawn.message : ''} exit=${filho.exitCode} logNotify=${trecho || '(sem linha casca-notify)'}`);
+  return entregou;
+}
+
+function criarAjudante() {
+  const ajudante = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
+    path.join(RAIZ_TAURI, 'scripts', 'prova-instalador-windows.ps1')],
+  {stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true});
+  const respostas = createInterface({input: ajudante.stdout})[Symbol.asyncIterator]();
+  async function win(...campos) {
+    ajudante.stdin.write(`${campos.join('\t')}\n`);
+    const {value, done} = await respostas.next();
+    if (done) throw new Error('Ajudante PowerShell encerrou');
+    const [status, ...resto] = value.split('\t');
+    if (status !== 'ok') throw new Error(`${campos[0]}: ${resto.join(' ')}`);
+    return resto.join('\t');
+  }
+  return {ajudante, win};
+}
+
+async function provarUmInstalador(rotulo, caminhoInstalador, win) {
+  let exeInstalado = null;
+  const logMsiVerbosO = path.join(RAIZ_TAURI, 'prova-msi-install.log');
+  try {
+    if (rotulo === 'nsis') instalarNsis(caminhoInstalador); else instalarMsi(caminhoInstalador, logMsiVerbosO);
+    exeInstalado = await esperarAte(() => acharExeInstalado(rotulo), 60000, `exe instalado (${rotulo}) não apareceu`);
+    const atalho = acharAtalho();
+    if (atalho) {
+      // O alvo do atalho é a verdade do instalador em teste (sobra de um
+      // instalador anterior na mesma pasta não vale como prova do outro).
+      // O atalho MSI é advertised: o alvo volta vazio e valem a preferência
+      // por Program Files em acharExeInstalado(rotulo) e o log verboso.
+      try {
+        const alvo = await win('alvo', atalho);
+        registrar(`PROVA|instalador=${rotulo}|alvoAtalho=${alvo || '(vazio)'}`);
+        if (alvo && existsSync(alvo)) exeInstalado = alvo;
+      } catch { /* cai para o exe descoberto por varredura */ }
+    }
+    if (rotulo === 'msi') {
+      try {
+        registrar(`PROVA|instalador=msi|tabelasMsi=${await win('msi-ca', caminhoInstalador)}`);
+      } catch (erro) {
+        registrar(`PROVA|instalador=msi|tabelasMsi=erro: ${erro.message}`);
+      }
+    }
+    if (rotulo === 'msi' && existsSync(logMsiVerbosO)) {
+      const linhasCa = readFileSync(logMsiVerbosO, 'utf8').split(/\r?\n/)
+        .filter((l) => l.includes('DefinirAumidAtalhoSumma'))
+        .map((l) => l.trim().slice(0, 240)).slice(0, 6).join(' | ');
+      registrar(`PROVA|instalador=msi|logVerbosOca=${linhasCa || '(sem linha da CustomAction)'}`);
+    }
+    const aumidAntes = atalho ? await win('aumid', atalho) : '';
+    registrar(`PROVA|instalador=${rotulo}|arquivo=${caminhoInstalador}|exe=${exeInstalado}|atalho=${atalho || '(nenhum)'}|aumidInstalador=${aumidAntes || '(vazio)'}|aumidFiel=${AUMID_FIEL}`);
+    let diag = '(sem atalho)';
+    if (atalho) {
+      try { diag = await win('diag', atalho); } catch (erro) { diag = `erro: ${erro.message}`; }
+    }
+    registrar(`PROVA|instalador=${rotulo}|diagAtalho=${diag}`);
+    const candidatosLog = [path.dirname(exeInstalado)];
+    for (const pasta of pastasInstalacao()) if (!candidatosLog.includes(pasta)) candidatosLog.push(pasta);
+    const achadosLog = candidatosLog
+      .map((pasta) => path.join(pasta, 'definir-aumid.log'))
+      .filter((caminho) => existsSync(caminho))
+      .map((caminho) => `${caminho}=[${readFileSync(caminho, 'utf8').replace(/\s+/g, ' ').slice(0, 300)}]`);
+    registrar(`PROVA|instalador=${rotulo}|logDefinirAumid=${achadosLog.join(' ') || `(ausente; procurado em ${candidatosLog.join('; ')})`}`);
+    const entregou = await lancarEProvarNotificacao(exeInstalado, rotulo);
+    const atalhoDepois = acharAtalho();
+    const aumidDepois = atalhoDepois ? await win('aumid', atalhoDepois) : '';
+    let toastAceito = false;
+    let erroToast = '';
+    try {
+      await win('toast', AUMID_FIEL, 'Summa', 'Prova do instalador Windows: notificação de teste.');
+      toastAceito = true;
+    } catch (erro) { erroToast = erro.message; }
+    registrar(`PROVA|instalador=${rotulo}|aumidAposLancar=${aumidDepois || '(vazio)'}|toastDiretoFiel=${toastAceito ? 'aceito' : `recusado: ${erroToast}`}`);
+    // Diagnóstico da invocação: roda o mesmo comando do hook/CustomAction
+    // fora do instalador. Se isto gravar e o instalador não, o problema é
+    // o contexto da invocação no instalador, não o script nem o atalho.
+    const dirInstalado = path.dirname(exeInstalado);
+    const logDireto = path.join(dirInstalado, 'definir-aumid.log');
+    const comandoDireto = `Set-Content -Path '${logDireto}' -Value 'iniciou-direto' -Encoding utf8 -Force; Get-ChildItem -Path '${dirInstalado}' -Recurse -Filter definir-aumid-atalho.ps1 | Select-Object -First 1 | ForEach-Object { $_.FullName; & $_.FullName | Add-Content -Path '${logDireto}' -Encoding utf8 }`;
+    const rDireto = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', comandoDireto],
+      {encoding: 'utf8', timeout: 120000, windowsHide: true});
+    const logDiretoTxt = existsSync(logDireto)
+      ? readFileSync(logDireto, 'utf8').replace(/\s+/g, ' ').slice(0, 400) : '(ausente)';
+    registrar(`PROVA|instalador=${rotulo}|invocacaoDireta=status=${rDireto.status} erro=${rDireto.error ? rDireto.error.message : ''} log=${logDiretoTxt} saida=${(rDireto.stdout || '').replace(/\s+/g, ' ').slice(0, 200)}`);
+    const atalhoDireto = acharAtalho();
+    let aumidDireto = '';
+    if (atalhoDireto) {
+      try { aumidDireto = await win('aumid', atalhoDireto); } catch (erro) { aumidDireto = `erro: ${erro.message}`; }
+    }
+    registrar(`PROVA|instalador=${rotulo}|aumidAposDireto=${aumidDireto || '(vazio)'}`);
+    return {rotulo, aumidAntes, aumidDepois, entregou, toastAceito};
+  } finally {
+    try {
+      if (rotulo === 'nsis') { if (exeInstalado) desinstalarNsis(exeInstalado); }
+      else desinstalarMsi(caminhoInstalador);
+    } catch (erro) {
+      registrar(`AVISO|instalador=${rotulo}|desinstalar falhou: ${erro.message}`);
+    }
+    await delay(1000);
+  }
+}
+
+async function main() {
+  if (process.platform !== 'win32') {
+    throw new Error('Uso (runner Windows do CI): node scripts/prova-instalador-windows.mjs; esperado Windows, recebido ' + process.platform);
+  }
+  writeFileSync(LOG_ARQUIVO, '', {encoding: 'utf8'});
+  const {ajudante, win} = criarAjudante();
+  const resultados = [];
+  try {
+    registrar(`PROVA|sessao=${await win('sessao')}`);
+    const autoteste = await win('autoteste');
+    registrar(`PROVA|autoteste=${autoteste}`);
+    assert.ok(autoteste.includes('lerDepois=[teste.autoteste]'),
+      `autoteste do interop COM falhou (lerDepois); ver PROVA|autoteste acima: ${autoteste}`);
+    assert.ok(autoteste.toLowerCase().includes('9f4c2855'),
+      `autoteste: fmtid truncado no diagnóstico; ver PROVA|autoteste acima: ${autoteste}`);
+    resultados.push(await provarUmInstalador('nsis', instaladorMaisNovo('nsis', '.exe'), win));
+    resultados.push(await provarUmInstalador('msi', instaladorMaisNovo('msi', '.msi'), win));
+  } finally {
+    ajudante.kill();
+  }
+  // Decisão C do Duet (2026-12-15): a fiel só publica instalador NSIS
+  // por usuário — o MSI não é entregável dela. O assert permanente é
+  // só o NSIS (AUMID da fiel antes de lançar + notificação aceita); o
+  // MSI segue medido no log (pré/pós, app, toast) sem assert.
+  const porRotulo = Object.fromEntries(resultados.map((r) => [r.rotulo, r]));
+  const aumidOk = porRotulo.nsis.aumidAntes === AUMID_FIEL;
+  const notifOk = porRotulo.nsis.entregou === true || porRotulo.nsis.toastAceito;
+  registrar(`PROVA-RESUMO|aumidFiel=${AUMID_FIEL}|aumidOk=${aumidOk}|aumidMsiPre=${porRotulo.msi.aumidAntes || '(vazio)'}|notificacaoAceitaOk=${notifOk}|detalhe=${resultados.map((r) => `${r.rotulo}:aumidPre=${r.aumidAntes || '(vazio)'}/aumidPos=${r.aumidDepois || '(vazio)'}/app=${r.entregou}/toastDireto=${r.toastAceito}`).join(' ')}`);
+  const resumo = process.env.GITHUB_STEP_SUMMARY;
+  if (resumo) {
+    appendFileSync(resumo, `\nProva instalador Windows: AUMID fiel=${AUMID_FIEL} ok=${aumidOk}; notificação aceita ok=${notifOk} (detalhes no log do passo e no artefato prova-instalador-windows).\n`);
+  }
+  assert.ok(aumidOk, `AUMID do NSIS difere da fiel ${AUMID_FIEL}; ver linhas PROVA acima.`);
+  assert.ok(notifOk, 'Nenhuma notificação do app NSIS foi aceita pelo sistema (plugin nem WinRT direto); ver linhas PROVA acima.');
+}
+
+const ehPrincipal = !!process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+if (ehPrincipal) {
+  main().catch((erro) => {
+    console.error(`ERRO|${erro.stack || erro.message}`);
+    process.exitCode = 1;
+  });
+}
+
+

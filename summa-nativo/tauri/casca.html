@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-/zC2U1WQvw28gges9067RnAW6hpD1cPpSZf5pZL6Ack=' 'wasm-unsafe-eval' 'sha256-/zC2U1WQvw28gges9067RnAW6hpD1cPpSZf5pZL6Ack=' 'sha256-/zC2U1WQvw28gges9067RnAW6hpD1cPpSZf5pZL6Ack='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-eZcT5I2vm7+awFzmzE6n9qDgnBXBU+U9m/nw9edW9Fw=' 'wasm-unsafe-eval' 'sha256-eZcT5I2vm7+awFzmzE6n9qDgnBXBU+U9m/nw9edW9Fw=' 'sha256-eZcT5I2vm7+awFzmzE6n9qDgnBXBU+U9m/nw9edW9Fw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -5735,7 +5735,9 @@ function criarMetodosConfig(deps) {
       detectedOpenCodeOldVersion: fatos.versaoAntiga || '', visibleEngines: null,
       session: '', sessions: [], capabilities: null, conversationStatus: null,
       pdfDraft: null, pdfModel: null, messages: [], cards: [], pending: null, resume: null, review: [],
-      captureAvailable: deps.capturarAtiva() || deps.ambitusLigado?.() === true,
+      /* Tela inteira do tutor: sem tutor ligado o Conferir nasce
+         indisponível na fiel, mesmo com a captura do SO disponível. */
+      captureAvailable: fatos.ligado && (deps.capturarAtiva() || deps.ambitusLigado?.() === true),
       windowCaptureAvailable: deps.capturarAtiva(), ambitusLinked: deps.ambitusLigado?.() === true,
       platform: plataforma,
       language,
@@ -18374,7 +18376,13 @@ function criarMetodosTutor(deps) {
   }
 
   async function novaDescricao(loja) {
-    const label = `Conversa ${loja.counter + 1}`;
+    /* Rótulo no formato do host fiel (`"DD/MM, HH:MM · assunto"`, sem
+       assunto na sessão nova): o renderer idêntico lê o prefixo como
+       data e mostra "Sessão de <data, hora>" no cabeçalho, como na
+       1.5.3 — "Conversa N" era nome inventado do porte. */
+    const criadaEm = new Date();
+    const pad2 = (/** @type {number} */ n) => String(n).padStart(2, '0');
+    const label = `${pad2(criadaEm.getDate())}/${pad2(criadaEm.getMonth() + 1)}, ${pad2(criadaEm.getHours())}:${pad2(criadaEm.getMinutes())}`;
     let id = `ses_local_${loja.counter + 1}`;
     if (deps.tutorReal?.()) {
       const criada = await tutorHttp('POST', '/api/session', {title: label, location: {directory: deps.dirCasca()}});
@@ -18384,7 +18392,7 @@ function criarMetodosTutor(deps) {
       }
     }
     loja.counter += 1;
-    return {id, path: `tutor/${id}`, label, preview: '', started: Date.now(),
+    return {id, path: `tutor/${id}`, label, preview: '', started: criadaEm.getTime(),
       engine: 'opencode', origin: 'mesa', model: '', instruida: false};
   }
 
@@ -22558,7 +22566,10 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
     // B.11 Ambitus (D27): a captura de janela existe no macOS pelo mundo
     // Rust (o helper visual-check da 1.5.3) e a ponte Ambitus entra pelo
     // `linked()` do broker — a mesma soma da fiel (`windowCap || linked`).
-    captureAvailable: configCasca?.capturarDisponivel === true || ponteAmbitus.linked(),
+    // Tela inteira do tutor: sem tutor ligado o Conferir nasce
+    // indisponível na fiel (não há quem receba a captura), mesmo com a
+    // captura do SO disponível.
+    captureAvailable: tutor && (configCasca?.capturarDisponivel === true || ponteAmbitus.linked()),
     windowCaptureAvailable: configCasca?.capturarDisponivel === true,
     ambitusLinked: ponteAmbitus.linked(),
     /* O payload `language` fiel também no ramo legado do boot: a UI de
@@ -23209,7 +23220,7 @@ const ponteAmbitus = criarPonteAmbitus({
   aoMudarLink: (conectado) => {
     const janela = configCasca?.capturarDisponivel === true;
     dispararOuvintes('onCaptureAvailability', {
-      captureAvailable: janela || conectado, windowCaptureAvailable: janela, ambitusLinked: conectado,
+      captureAvailable: tutorLigado() && (janela || conectado), windowCaptureAvailable: janela, ambitusLinked: conectado,
     });
     void sincronizarMenuNativo();
   },
@@ -23370,6 +23381,45 @@ function aplicarEstiloPlaceholderPadrao() {
   registrarReal('placeholderPadrao', 'override da cor padrão do placeholder aplicado');
 }
 
+/** `::placeholder` do `<summa-composer>` (par Caderno/composer): sem regra
+ *  de autor, o Chromium computa a cor do próprio elemento (rgb(22) claro /
+ *  rgb(244) escuro, medidos na fiel) e o WebKit, o cinza padrão dele
+ *  (rgb(169)); o placeholder visível é o `.cm-placeholder` do CodeMirror
+ *  (`var(--faint)` nos dois lados, fora desta regra). `inherit` repõe o
+ *  computado da fiel sem número novo. */
+function aplicarEstiloPlaceholderComposer() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-placeholder-composer')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-placeholder-composer';
+  estilo.textContent = 'summa-composer::placeholder{color:inherit}';
+  document.head.appendChild(estilo);
+  registrarReal('placeholderComposer', 'override ::placeholder do composer aplicado (inherit)');
+}
+
+/** Título da aba Caderno (par travado): o núcleo escreve o mesmo texto no
+ *  `title` e no `aria-label` da aba, mas no render com o Caderno ativo o
+ *  porte entrega o botão só com o aria-label (medido nos despejos dos
+ *  dois temas; renderer e núcleo idênticos à fiel). Sincronia mínima:
+ *  sem `title`, repõe do aria-label que o núcleo escreveu. */
+let sincroniaTituloCadernoInstalada = false;
+function sincronizarTituloAbaCaderno() {
+  const botao = document.querySelector('#review-tab');
+  if (!botao || botao.hasAttribute('title')) return;
+  const rotulo = botao.getAttribute('aria-label');
+  if (rotulo) botao.setAttribute('title', rotulo);
+}
+function instalarSincroniaTituloAbaCaderno() {
+  if (typeof document === 'undefined' || !document.body || typeof MutationObserver === 'undefined') return;
+  if (sincroniaTituloCadernoInstalada) return;
+  sincroniaTituloCadernoInstalada = true;
+  sincronizarTituloAbaCaderno();
+  new MutationObserver(sincronizarTituloAbaCaderno).observe(document.body, {
+    childList: true, subtree: true, attributes: true, attributeFilter: ['aria-label'],
+  });
+  registrarReal('tituloAbaCaderno', 'sincronia title←aria-label da aba Caderno instalada');
+}
+
 /** Setas do spinner do campo "p." da anotação (varredura G2, 14/12):
  *  a fiel não tem regra para este campo — o diálogo é apendado ao
  *  `body` (`pdf-notes.mjs`), fora de `.pdf-printed`, onde mora a
@@ -23417,6 +23467,25 @@ function aplicarEstiloCheckboxPlano() {
     + '.study-plan-row>input[type=checkbox]:focus-visible{outline:2px solid var(--accent-fill);outline-offset:1px}';
   document.head.appendChild(estilo);
   registrarReal('checkboxPlano', 'override da checkbox do Plano aplicado (caixa 14px, raio 2px)');
+}
+
+/** Seção Provas do Plano inteiro (plano-inteiro, 15/12): sem
+ *  `line-height` declarado na fiel, o normal de 11px mede 15px no
+ *  Chromium contra 14px no WebKit e o de 12px mede 16px contra 15px
+ *  (mesma família da altura-linha) — título, nome e data encurtam e
+ *  os ícones das ferramentas da prova sobem 2px no porte (5 CAIXA
+ *  por tema nos despejos travados). Fixados só os três valores
+ *  medidos na fiel, só nas classes da seção. */
+function aplicarEstiloPlanoLineHeight() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-plano-line-height')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-plano-line-height';
+  estilo.textContent = '.study-plan-exams h3{line-height:15px}'
+    + '.study-plan-exam-name{line-height:16px}'
+    + '.study-plan-exam time{line-height:16px}';
+  document.head.appendChild(estilo);
+  registrarReal('planoLineHeight', 'override de line-height da seção Provas aplicado (15px/16px)');
 }
 
 /** Geometria do diálogo de Backup (comparador-caixa, 15/12; despejos
@@ -24154,7 +24223,7 @@ async function aplicarHidratacaoLivre(registro) {
 
 /** Os dados iniciais da mesa corrente, enriquecidos como no init. */
 async function dadosMesaCorrente() {
-  return enriquecerB7(await metodosConfig.construirDadosIniciais());
+  return popularSessoesDesligado(await enriquecerB7(await metodosConfig.construirDadosIniciais()));
 }
 
 /** @param {any} dados */
@@ -24165,9 +24234,26 @@ function entregarBibliotecaDoCurso(dados) {
   return dados;
 }
 
+/* Caderno/composer (par travado): o pending chaveia pela sessão da
+   conversa, mas o `traySave` só grava depois que o connect adota a sessão
+   corrente da loja; ler no init com o descritor inicial perdia a bandeja
+   (cartão de caderno incluso) na reabertura. Adotar aqui, antes da leitura. */
+async function adotarSessaoCorrenteDaLoja() {
+  if (!tutorLigado() || sessaoAtualVar.path !== DESCRITOR_TUTOR) return;
+  const loja = await lerLojaTutorRetomada();
+  const entrada = (loja.sessions || []).find((/** @type {any} */ s) => s?.id === loja.current);
+  if (!entrada?.id || typeof entrada.path !== 'string' || !entrada.path) return;
+  trocarSessaoAtual({
+    id: entrada.id, path: entrada.path, label: entrada.label, title: entrada.label,
+    preview: entrada.preview, at: entrada.started, started: entrada.started,
+    engine: 'opencode', origin: 'mesa', model: entrada.model || '',
+  });
+}
+
 /** @param {any} dados */
 async function restaurarPendentesDaMesa(dados) {
   try {
+    await adotarSessaoCorrenteDaLoja();
     dados.pending = await invoke('casca_pending_ler', {dirCasca: configCasca?.dir || '', sessao: sessaoB7()});
     registrarReal('pendingInit', `itens=${dados.pending?.items?.length || 0} anexos=${dados.pending?.attachments?.length || 0}`);
   } catch (erro) {
@@ -25960,9 +26046,11 @@ const deskReal = {
       aplicarGlobalConferirSalvo();
       aplicarEstiloPlaceholderArxiv();
       aplicarEstiloPlaceholderPadrao();
+      aplicarEstiloPlaceholderComposer();
       aplicarEstiloSpinnerPagina();
       aplicarEstiloBackupGeometria();
       aplicarEstiloCheckboxPlano();
+      aplicarEstiloPlanoLineHeight();
       aplicarEstiloAlcaTextarea();
       aplicarEstiloCheckboxBackup();
       aplicarEstiloCampoPastaBackup();
@@ -25976,7 +26064,8 @@ const deskReal = {
       aplicarEstiloConfigLineHeight();
       aplicarAjusteLarguraCorpoConfig();
       aplicarEstiloTutorBolhas();
-      const dados = await enriquecerB7(await metodosConfig.construirDadosIniciais());
+      instalarSincroniaTituloAbaCaderno();
+      const dados = await popularSessoesDesligado(await enriquecerB7(await metodosConfig.construirDadosIniciais()));
       if (dados.courseId !== ID_LIVRE && estadoEmMemoria.courseId !== ID_LIVRE) {
         const biblioteca = await bibliotecaDoCurso(cursoAtualB7(), dados);
         if (biblioteca.library.length) Object.assign(dados, biblioteca);
@@ -25990,11 +26079,11 @@ const deskReal = {
          aqui com o valor real da config e o link corrente da ponte; cada
          virada do link republica o mesmo payload (a `aoMudarLink` da ponte). */
       dispararOuvintes('onCaptureAvailability', {
-        captureAvailable: !!configCasca?.capturarDisponivel || ponteAmbitus.linked(),
+        captureAvailable: tutorLigado() && (!!configCasca?.capturarDisponivel || ponteAmbitus.linked()),
         windowCaptureAvailable: !!configCasca?.capturarDisponivel,
         ambitusLinked: ponteAmbitus.linked(),
       });
-      registrarReal('onCaptureAvailability', `captureAvailable=${!!configCasca?.capturarDisponivel || ponteAmbitus.linked()} ambitusLinked=${ponteAmbitus.linked()}`);
+      registrarReal('onCaptureAvailability', `captureAvailable=${tutorLigado() && (!!configCasca?.capturarDisponivel || ponteAmbitus.linked())} ambitusLinked=${ponteAmbitus.linked()}`);
       /* O `scheduleUpdateCheck` fiel: com o env do harness ligado, o boot
          verifica o updater e avisa o painel quando há versão nova. */
       if (configCasca?.atualizadorCheck) void verificarAtualizacaoCasca();
@@ -26002,7 +26091,7 @@ const deskReal = {
     } catch (erro) {
       registrarChamada('init', `falha casca_config: ${erro}`);
       reiniciarConcessoesLeitor();
-      return dadosIniciais(estadoEmMemoria);
+      return popularSessoesDesligado(dadosIniciais(estadoEmMemoria));
     }
   },
   /* Leitor real (B.2): bytes do PDF via ler_pdf (base64 do Rust) decodificados
@@ -26086,7 +26175,7 @@ const deskReal = {
          a Livre de `courses` (allCourses) não vira linha nas Matérias. */
       config: dados.config,
       visibleCourses: (Array.isArray(dados.courses) ? dados.courses : []).filter((/** @type {any} */ curso) => curso?.id !== ID_LIVRE),
-      captureAvailable: configCasca?.capturarDisponivel === true || ponteAmbitus.linked(),
+      captureAvailable: tutorLigado() && (configCasca?.capturarDisponivel === true || ponteAmbitus.linked()),
       windowCaptureAvailable: configCasca?.capturarDisponivel === true,
       ambitusLinked: ponteAmbitus.linked(), platform: plataformaAtual(),
       needsSetup: false, deskVersion: dados.deskVersion, usesSystemNode: false, /* D29/#148: bundle sem Node do sistema */
@@ -26713,6 +26802,23 @@ leitorLegado = criarLeitorLegado({invoke, registrar: registrarReal});
 /** Teto do `casca_estudo_gravar` (cupado no Rust): retrato maior que ele
  *  não persiste — a adoção segue sem retrato e o log nomeia a perda. */
 const MAX_LOJA_TUTOR_BYTES = 8 * 1024 * 1024;
+
+/** Tela inteira do tutor: com o tutor desligado o cabeçalho fiel mostra
+ *  a sessão guardada (a loja de conversas nasce com o host, não com o
+ *  motor); o porte nascia com `Sessão` vazio. Sem lista montada e fora
+ *  da Livre, a loja `tutor-sessoes.json` preenche sessão/lista do boot.
+ *  @param {any} dados @returns {Promise<any>} */
+async function popularSessoesDesligado(dados) {
+  if (!dados || tutorLigado() || dados.courseId === ID_LIVRE) return dados;
+  if (Array.isArray(dados.sessions) && dados.sessions.length) return dados;
+  const loja = await lerLojaTutorRetomada();
+  if (!loja.sessions.length) return dados;
+  dados.sessions = loja.sessions;
+  dados.session = loja.sessions.some((/** @type {any} */ sessao) => sessao?.path === loja.current)
+    ? loja.current : (loja.sessions[0]?.path || '');
+  registrarReal('sessaoDesligado', `sessões da loja no boot desligado: ${dados.sessions.length} atual=${dados.session}`);
+  return dados;
+}
 
 /** @returns {Promise<{counter: number, current: string, sessions: any[], selecao: any, resumos: Record<string, any>}>} a loja de sessões do tutor */
 async function lerLojaTutorRetomada() {
@@ -27545,9 +27651,28 @@ function despejarEstrutura() {
  * isso o fundo ainda monta atrás de diálogos) e despeja a estrutura.
  * @returns {Promise<void>}
  */
+/** Travamento de prova (tutor-real-tela-inteira): rola os contêineres
+ *  de conversa ao fundo antes do despejo das sondas combinadas. O
+ *  rolamento automático pousa em frações diferentes por motor
+ *  (Chromium fracionário, WebKit inteiro) e desloca a subárvore rolada
+ *  inteira por ~2 px sem mudar tamanho nenhum (medido na lateral).
+ *  @param {string[]} seletores */
+function rolarConversasAoFundo(seletores) {
+  for (const seletor of seletores) {
+    const el = document.querySelector(seletor);
+    if (el) el.scrollTop = el.scrollHeight;
+  }
+}
+
+async function sondarProvaEstrutura() {
+  registrarReal('estrutura', `inicio locale=${navigator.language}`);
+  await esperarQuiescenciaSonda();
+  await despejarEGravarEstrutura();
+}
+
 /** Espera a página assentar (10 s mínimos + 2,5 s sem mutação, teto
- *  de 90 s) — o mesmo repouso da sonda `estrutura`, partilhado com os
- *  modos combinados que despejam na mesma execução do gesto. */
+ *  de 90 s) antes do despejo — o mesmo repouso da sonda `estrutura`
+ *  original, agora compartilhado com os modos combinados. */
 async function esperarQuiescenciaSonda() {
   const inicio = Date.now();
   let ultimaMutacao = Date.now();
@@ -27560,19 +27685,9 @@ async function esperarQuiescenciaSonda() {
   observador.disconnect();
 }
 
-/** Travamento de prova: rola os contêineres de conversa ao fundo
- *  antes do despejo. O pouso automático difere por motor em fração
- *  de px e desloca a subárvore rolada sem mudar tamanho nenhum.
- *  @param {string[]} seletores */
-function rolarConversasAoFundo(seletores) {
-  for (const seletor of seletores) {
-    const el = document.querySelector(seletor);
-    if (el) el.scrollTop = el.scrollHeight;
-  }
-}
-
 /** Despeja a estrutura e grava no runtime isolado (helper único da
- *  sonda `estrutura` e dos modos combinados). */
+ *  sonda `estrutura` e dos modos combinados `ladoestrutura` /
+ *  `mesaestrutura` da fatia tutor-real-tela-inteira). */
 async function despejarEGravarEstrutura() {
   const despejo = despejarEstrutura();
   registrarReal('estrutura', `locale=${despejo.locale} linhas=${despejo.linhas.length}`);
@@ -27598,12 +27713,6 @@ async function despejarEGravarEstrutura() {
     }
   }
   registrarReal('estrutura', 'fim');
-}
-
-async function sondarProvaEstrutura() {
-  registrarReal('estrutura', `inicio locale=${navigator.language}`);
-  await esperarQuiescenciaSonda();
-  await despejarEGravarEstrutura();
 }
 
 /** Fatos do rodapé da última resposta da mesa, lidos do DOM vivo: o
@@ -27730,6 +27839,41 @@ async function sondarProvaMesaCorrecao() {
   await despejarEGravarEstrutura();
   await sondarCliqueCopiarMesa();
   registrarReal('sondaMesaCorrecao', 'fimCopia');
+}
+
+/* Tela inteira do tutor (tutor-real-tela-inteira): um turno da conversa
+   principal pelo campo e pelo botão reais, como a pessoa digitaria.
+   O campo principal tem id próprio (`#composer-field`); a classe
+   `.composer-field` pegaria o do lateral (medido na passividade).
+   Usada pelo modo `mesaestrutura`, que despeja na mesma execução. */
+async function sondarProvaMesaUma() {
+  registrarReal('sondaMesa', 'inicio');
+  await esperarSonda(() => sessaoAtualVar.path !== DESCRITOR_TUTOR, 20000);
+  const campo = await esperarSonda(() => document.querySelector('#composer-field'))
+    ? document.querySelector('#composer-field') : null;
+  if (!campo) { registrarChamada('sondaMesa', 'composer principal não apareceu'); return; }
+  for (let tentativa = 0; tentativa < 3 && !tradutorTutor.ocupado(); tentativa += 1) {
+    preencherCampoSonda(campo, 'o que é limite?');
+    await new Promise((resolver) => setTimeout(resolver, 300));
+    const enviar = botaoEnviarSonda(campo, ['#send', '.composer-send', 'button.primary']);
+    if (enviar) enviar.click();
+    else campo.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+    const ocupou = await esperarSonda(() => tradutorTutor.ocupado(), 4000);
+    /* Turno rápido pode liquidar sem a sonda ver o ocupado; o campo
+       esvaziado pelo envio prova que a vez saiu (mesmo caso do lateral). */
+    const textoMesa = 'value' in campo
+      ? String(/** @type {HTMLTextAreaElement} */ (campo).value || '')
+      : String(campo.textContent || '');
+    const consumiu = !textoMesa.includes('o que é limite?');
+    if (!ocupou && !consumiu) {
+      registrarReal('sondaMesa', `tentativa ${tentativa + 1} sem ocupar`);
+      continue;
+    }
+    break;
+  }
+  await esperarTurnoSonda(() => tradutorTutor.ocupado());
+  await new Promise((resolver) => setTimeout(resolver, 600));
+  registrarReal('sondaMesa', 'turno liquidado');
 }
 
 async function sondarProvaLateral(modo) {
@@ -28687,15 +28831,20 @@ async function sondarProvaLateral(modo) {
   const textoCaixa = (campo) => ('value' in campo
     ? String(/** @type {HTMLTextAreaElement} */ (campo).value || '')
     : String(campo.textContent || ''));
+  /* O turno do fake pode liquidar entre duas sondagens de ocupado
+     (200 ms): o laço então reenvia e empilha turnos (medido em 15/12:
+     12 turnos). Parar também quando as mensagens novas pintaram. */
+  const mensagensAntes = document.querySelectorAll('#sidechat-messages .sidechat-msg').length;
+  const turnoPintado = () => document.querySelectorAll('#sidechat-messages .sidechat-msg').length >= mensagensAntes + 2;
   let enviosLateral = 0;
-  while (enviosLateral < 12 && !lateral.tradutorOcupado()) {
+  while (enviosLateral < 12 && !lateral.tradutorOcupado() && !turnoPintado()) {
     enviosLateral += 1;
     caixa = document.querySelector('#sidechat-prompt') || caixa;
     if (!textoCaixa(caixa).includes('o que é limite?')) {
       preencherCampoSonda(caixa, 'o que é limite?');
     }
     document.querySelector('#sidechat-send')?.click();
-    await esperarSonda(() => lateral.tradutorOcupado(), 3000);
+    await esperarSonda(() => lateral.tradutorOcupado() || turnoPintado(), 3000);
   }
   registrarReal('sondaLado', `envio tentativas=${enviosLateral} ocupado=${lateral.tradutorOcupado()}`);
   /* Sonda de DOM da B.11 fatia 8 ANTES da espera do turno: o chip nasce
@@ -29244,6 +29393,24 @@ void (async () => {
     else if (modo === 'pdfescala') await sondarProvaPdfEscala();
     else if (modo === 'estrutura') await sondarProvaEstrutura();
     else if (modo === 'mesacorrecao') await sondarProvaMesaCorrecao();
+    else if (modo === 'ladoestrutura') {
+      /* Turno + despejo na mesma execução (tutor-real-tela-inteira):
+         sem o relançamento que restaurava rascunho e foco do composer
+         no despejo do porte. O blur alinha o foco com o lado fiel,
+         cujo clique programático via CDP não move o foco. */
+      await sondarProvaLateral('lado');
+      document.activeElement?.blur?.();
+      await esperarQuiescenciaSonda();
+      rolarConversasAoFundo(['#sidechat-messages']);
+      await despejarEGravarEstrutura();
+    }
+    else if (modo === 'mesaestrutura') {
+      await sondarProvaMesaUma();
+      document.activeElement?.blur?.();
+      await esperarQuiescenciaSonda();
+      rolarConversasAoFundo(['#messages']);
+      await despejarEGravarEstrutura();
+    }
     else if (modo) await sondarProvaLateral(modo);
   } catch { /* sem a costura: nada */ }
 })();
