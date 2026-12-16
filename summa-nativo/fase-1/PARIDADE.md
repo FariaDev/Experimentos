@@ -225,6 +225,8 @@ resto 58).
   `openSession`/`settings` lançam o texto fiel e `prompt` responde
   `{sent:false}` fiel; par visual do desligado segue da fatia de capturas.
   **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
+  **Fatia `tutor-real-tela-inteira` (15/12, `cf55a00`; mesclada em `e8cbd94` com OK Duet 03:21; item segue `[~]`):** 24 pares (3 estados × 2 temas) recapturados; estado desligado caiu de 27 para 2 falhas/tema (placeholder + `oklab`, motor); com turno, lado 146/78 e mesa 95/87 dominados por internos KaTeX/código — **ficam `[~]` até prova de que são só bordas de glifo com as mesmas caixas de parágrafo (critério do Lucas), não são diferença aceita**. **Lacunas reais de paridade (não motor):** na mesa faltam **hora + botão copiar** no porte e **bolha do usuário +92 px** (hipótese: fecho do stream no tradutor) — fatia **`tutor-mesa-correcao`** entregue local (`ad1d875`/`69d9e64`, aguardando sync/CI/Mac/MARCO): alega que hora/copiar existiam no DOM e os +92 px eram `contain-intrinsic-size:auto 160px` do WebKit; 79 ESTILO/tema de KaTeX/código com 89/89 caixas de bloco iguais. **NÃO aceito ainda (Duet 03:21):** os 79 ESTILO/tema **não viram diferença aceita** só com 89/89 caixas de bloco; para o critério do Lucas faltam **as mesmas caixas de linha/texto e as mesmas quebras de linha dentro de cada bloco KaTeX/código + prova de que o pixel diff fica só em bordas de glifo nos dois temas**. E hora/copiar/bolha precisam ser provados no produto com o **mesmo gesto travado nos dois motores** (comando + dumps no MARCO), não só num estado de captura ajustado. Até isso, item 3 segue `[~]`.
+  **Duet 04:21:** a prova complementar local (`daffa13`: caixas de linha/texto e quebras de KaTeX/código + pixel diff) foi aceita como honesta, e o par antes×depois/gesto (mouseMoved CDP × CGEvent moveabs no centro da resposta, bolha na vista e volta ao fundo) foi aceito para hora/copiar/bolha; mas os **79 ESTILO/tema e o bloco de código seguem `[~]`**, NÃO viram diferença aceita: há deslocamento de layout (borda do `pre` 1 px acima, caixa `[813,357,364,72]` × `[813,356,364,71]`) e caixa de texto diferente (`const` 45 × 47 px, empurrando tokens +2 px). Próximo passo provável: comparar a fonte monoespaçada resolvida nos dois motores (`computed font-family`, fonte efetiva, `line-height`, padding do `pre`) para ver se é fallback diferente e corrigível. Branch `t3/tutor-mesa-correcao` em `c716cb9` (sync com fase-1 `6c03ba2`, conflitos unidos: shim-boot com as duas sondas `sondaMesa`/`sondarProvaMesaCorrecao` e helpers únicos, casca regenerada `sha256-eZcT5I2vm7+awFzmzE6n9qDgnBXBU+U9m/nw9edW9Fw=` 3×, whitelist Rust com os 3 modos, 8 guardas combinadas); CI branch `49744499764` verde 3 SOs; Mac `orq3/suite-tutor-mesa-correcao-c716cb9.log` verde md5 `aa5f7d7fb16c459aa28fadbff79e0f30`, janela 10/10 55,7 s, atualizador 4/4, reais 3283 iguais; gates locais `npm test` 952/0/3, check 356, fidelidade 673. Aguarda OK do Duet (orquestradora 5).
 
 - [~] Host OpenCode (processo, providers/modelos, cancelamento)
   **Baixado para [~] em 14/12; provado com o OpenCode real em 15/12
@@ -761,6 +763,7 @@ resto 58).
   recapturado na F3 em 2200×1400 nos dois temas, fundo Caderno
   igual dos dois lados).
   **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
+  **Fatia `plano-inteiro` (15/12, `282d6af`/`23adcfe`; mesclada em `d5d937b` com OK Duet 01:25; item segue `[~]`):** tela inteira do Plano (268×268 linhas, bounds 1100×700, fotos 2200×1400, dois temas) recapturada com **0 CAIXA >1 px e 0 TEXTO** nos dois temas (antes 49 falhas/tema; depois 30/tema todas decompostas: **27 ESTILO checkbox customizada = lacuna aberta com dono (thread), NÃO diferença aceita** — recortes 6× em `capturas-plano-inteiro/crop-checkbox-{fiel,porte}-antes-{claro,escuro}.png`: mesma caixa 168×168 e mesmo fill claro rgb(48)/escuro rgb(230), mas a **marca (check) difere visualmente** (fiel 120×114 centróide 84,84 × porte 124×100 centróide 91,106 ≈3,6 px device mais baixa e ≈2,3 px mais curta; canto superior inset 18×24) → correção no shim pendente (fatia `plano-checkbox` na fila), não motor; 1 ATTR minuto de parede, 1 ESTILO placeholder do host do composer, 1 ESTILO `oklab`). Correções no shim: `line-height 15/16px` em Provas, rótulo data/hora da sessão nova no tutor fake, cursor fora da janela antes da sonda; harness CDP despeja o Plano. **Lacuna registrada com dono (`thread`/verificação):** estado vazio puro do Plano não capturado porque o porte repõe o plano sintético quando vazio (DECISÃO B.7 nº 8) — **lacuna, não diferença aceita**.
 
 - [x] Estatísticas de estudo: resumo portado do host fiel
   (tentativas `summarizeAttempts`, `control`/`followCourse` do
@@ -949,6 +952,7 @@ resto 58).
   **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
 
 ## Configuração, i18n, temas e atalhos (parte config)
+  **Fatia `caderno-anotacoes` (15/12, `00ea70b`; mesclada em `1e656ce` com OK Duet 02:21; item segue `[~]`):** recaptura fiel×porte nos dois temas (bounds 1100×700, semente sintética, três estados travados: cartão anexado pela ponte Ambitus real, reaberto do `pending`, tela do Caderno pela aba) — **0 CAIXA/TEXTO/ATTR/FALTA/SOBRA >1 px nos seis pares finais**; restam 2 ESTILO `oklab` de serialização dos motores por par — **lacuna aberta com dono (thread), NÃO diferença aceita**, até prova pelo critério de motor (mesmas caixas/retângulos e só borda de glifo/serialização). Correções no shim: `pendingInit` adota a sessão corrente da loja antes de ler a bandeja; `::placeholder` do composer `inherit`; aba Caderno repõe `title` do `aria-label`; `casca.html` pelo gerador. 186/186 adjacentes, check 343, fidelidade 673. **Lacuna registrada com dono (`thread`/verificação):** estado vazio puro do Caderno não capturado — **lacuna, não diferença aceita**.
 
 - [x] Boot pt-BR e tema claro/escuro (recorte B.1).
 - [x] `getConfig`/`saveConfig`/`settings` reais no shim sobre o
@@ -986,6 +990,16 @@ resto 58).
   (`--no-bundle`), claro e escuro
   ([prova Win/Linux](../tauri/RESULTADO-B11-NOTIFY-WIN-LINUX.md)).
   Falta só a prova com o instalador Windows (NSIS/MSI) (dono: Lucas).
+  **Fatia `notificacoes-instalador-win` (decisão C NSIS-only) mesclada em
+  `d2f93a5` (OK Duet 04:21; atalho `49743375046` verde; CI branch
+  `49735271699` verde 3 SOs; Mac `d30f4039f8487fb369dc6ef6787b8c42`, janela
+  10/10 63,9 s, atualizador 4/4, reais iguais):** fiel 1.5.3 só publica
+  NSIS; NSIS prova AUMID fiel `br.com.fariadev.mesa-de-estudos` antes de
+  lançar + notificação aceita; MSI medido no log sem assert e sem crash;
+  runtime garante só atalho do usuário (comuns removidos). Item segue
+  `[~]` com lacunas registradas (banner do toast sem foto no runner;
+  clique-para-focar do toast instalado não exercitado; dono: verificação
+  no Windows físico/Lucas).
 - [x] Tela de configurações inteira (aparência, leitura, layout,
   acessibilidade, atalhos, provedores) funcional sobre dados reais
   isolados (B.6; `tauri/capturas/config-par-*`).

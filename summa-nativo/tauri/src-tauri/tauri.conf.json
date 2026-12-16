@@ -35,10 +35,21 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "resources": [
+      "resources/definir-aumid-atalho.ps1"
+    ],
     "windows": {
       "webviewInstallMode": {
         "type": "downloadBootstrapper",
         "silent": true
+      },
+      "nsis": {
+        "installerHooks": "windows/instalador-hooks.nsh"
+      },
+      "wix": {
+        "fragmentPaths": [
+          "windows/atalho-aumid.wxs"
+        ]
       }
     }
   }

@@ -1,0 +1,34 @@
+fiel: capturas-plano-inteiro/fiel-depois-claro.json (locale pt-BR, 268 linhas)
+porte: capturas-plano-inteiro/porte-depois-claro.json (locale pt-BR, 268 linhas)
+falhas: 30
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) background-color: fiel=rgba(0, 0, 0, 0) porte=rgb(48, 48, 48)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) border-top-color: fiel=rgb(22, 22, 22) porte=rgb(48, 48, 48)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) border-top-width: fiel=0px porte=1px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) border-top-style: fiel=none porte=solid
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) appearance: fiel=auto porte=none
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) border-top-left-radius: fiel=0px porte=2px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) border-top-right-radius: fiel=0px porte=2px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) border-bottom-left-radius: fiel=0px porte=2px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) border-bottom-right-radius: fiel=0px porte=2px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) background-color: fiel=rgba(0, 0, 0, 0) porte=rgb(255, 255, 255)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) border-top-color: fiel=rgb(22, 22, 22) porte=rgb(118, 118, 118)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) border-top-width: fiel=0px porte=1px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) border-top-style: fiel=none porte=solid
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) appearance: fiel=auto porte=none
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) border-top-left-radius: fiel=0px porte=2px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) border-top-right-radius: fiel=0px porte=2px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) border-bottom-left-radius: fiel=0px porte=2px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) border-bottom-right-radius: fiel=0px porte=2px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) background-color: fiel=rgba(0, 0, 0, 0) porte=rgb(255, 255, 255)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) border-top-color: fiel=rgb(22, 22, 22) porte=rgb(118, 118, 118)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) border-top-width: fiel=0px porte=1px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) border-top-style: fiel=none porte=solid
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) appearance: fiel=auto porte=none
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) border-top-left-radius: fiel=0px porte=2px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) border-top-right-radius: fiel=0px porte=2px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) border-bottom-left-radius: fiel=0px porte=2px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) border-bottom-right-radius: fiel=0px porte=2px
+ATTR body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>button:nth-of-type(1) aria-label: fiel="Sessão: Sessão de 15/12, 23:24. Abrir a lista de sessões da matéria" porte="Sessão: Sessão de 15/12, 23:43. Abrir a lista de sessões da matéria"
+ESTILO body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(4)>summa-composer:nth-of-type(1) ::placeholder-color: fiel=rgb(22, 22, 22) porte=rgb(169, 169, 169)
+ESTILO body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(4)>div:nth-of-type(4)>button:nth-of-type(3) background-color: fiel=oklab(0.309184 0.000014022 0.00000619888 / 0.11) porte=oklab(0.309186 0 0 / 0.11)
+avisos de métrica: 0

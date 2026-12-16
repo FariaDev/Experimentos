@@ -1321,6 +1321,10 @@ pub struct EstadoAtualizador(pub std::sync::Arc<Mutex<InternoAtualizador>>);
 pub struct InternoAtualizador {
     pub resultado: Option<serde_json::Value>,
     pub progresso: Option<serde_json::Value>,
+    /// Versão já instalada pelo plugin e aguardando o clique de
+    /// reiniciar do painel fiel (`ready` → `reiniciar_atualizacao`); o
+    /// harness por env reinicia na hora e nem chega a guardar.
+    pub instalado_pendente: Option<String>,
 }
 
 /// Epoch em milissegundos (o `checkedAt` que o painel fiel formata).
@@ -1329,6 +1333,42 @@ fn agora_ms() -> u64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0)
+}
+
+/// Chave do catálogo fiel do motivo de uma falha do updater (o
+/// `publishFailure` do `update-host.cjs` da 1.5.3): assinatura →
+/// `update.failureSignature`, queda de rede → `update.failureConnection`,
+/// resto → `update.failurePrepare`. O renderer traduz a chave no idioma
+/// da interface (`text()`), como a fiel traduz o `uiMsg(key)` do host.
+#[cfg_attr(not(feature = "atualizador"), allow(dead_code))]
+fn chave_motivo_falha_atualizacao(erro: &str) -> &'static str {
+    let minusculo = erro.to_lowercase();
+    if minusculo.contains("signature") {
+        "update.failureSignature"
+    } else if [
+        "connection",
+        "connect",
+        "network",
+        "timed out",
+        "timeout",
+        "dns",
+        "error sending request",
+        "broken pipe",
+    ]
+    .iter()
+    .any(|trecho| minusculo.contains(trecho))
+    {
+        "update.failureConnection"
+    } else {
+        "update.failurePrepare"
+    }
+}
+
+/// A chave no formato do fio de mensagens (`i18n.mjs`: `message(key)`
+/// sem argumentos é `MARK + chave`, U+E000).
+#[cfg_attr(not(feature = "atualizador"), allow(dead_code))]
+fn mensagem_motivo_atualizacao(chave: &str) -> String {
+    format!("\u{E000}{chave}")
 }
 
 /// O `update-result` fiel: o último resultado conhecido, ou null no boot.
@@ -1376,10 +1416,21 @@ async fn verificar_atualizacao(
         let updater = app
             .updater()
             .map_err(|e| format!("verificar_atualizacao: updater indisponível: {e}"))?;
-        let update = updater
-            .check()
-            .await
-            .map_err(|e| format!("verificar_atualizacao: check falhou: {e}"))?;
+        let update = match updater.check().await {
+            Ok(update) => update,
+            Err(erro) => {
+                if let Ok(mut interno) = estado.0.lock() {
+                    interno.resultado = Some(serde_json::json!({
+                        "status": "error",
+                        "reason": mensagem_motivo_atualizacao(&chave_motivo_falha_atualizacao(
+                            &erro.to_string()
+                        )),
+                        "checkedAt": agora_ms(),
+                    }));
+                }
+                return Err(format!("verificar_atualizacao: check falhou: {erro}"));
+            }
+        };
         let (resultado, fiel) = match &update {
             Some(u) => (
                 ResultadoVerificacao {
@@ -1451,6 +1502,10 @@ async fn instalar_atualizacao(
         let app_progresso = app.clone();
         let estado_progresso = estado.0.clone();
         let versao_progresso = versao.clone();
+        let recebidos_verificando = recebidos.clone();
+        let app_verificando = app.clone();
+        let estado_verificando = estado.0.clone();
+        let versao_verificando = versao.clone();
         let instalou = update
             .download_and_install(
                 move |tamanho_chunk, total| {
@@ -1470,30 +1525,54 @@ async fn instalar_atualizacao(
                         progresso,
                     );
                 },
-                || eprintln!("[atualizador] download concluído; verificando e instalando…"),
+                move || {
+                    /* O `onVerify` fiel: o download acabou, a conferência da
+                       assinatura vem a seguir — o painel pinta Conferindo
+                       em vez de pular do Baixando para o fim. */
+                    eprintln!("[atualizador] download concluído; verificando assinatura…");
+                    let progresso = serde_json::json!({
+                        "status": "verifying", "version": versao_verificando,
+                        "received": recebidos_verificando.load(Ordering::SeqCst),
+                    });
+                    if let Ok(mut interno) = estado_verificando.lock() {
+                        interno.progresso = Some(progresso.clone());
+                    }
+                    let _ = app_verificando.emit_to(
+                        "principal",
+                        "casca-update-progress",
+                        progresso,
+                    );
+                },
             )
             .await;
         match instalou {
             Ok(()) => {
+                /* O `ready` fiel: instalado, aguardando o Reiniciar agora
+                   do painel. Só o harness por env (`SUMMA_NATIVO_
+                   ATUALIZAR_INSTALAR=1`, o calço da A.4) reinicia aqui;
+                   na casca quem reinicia é `reiniciar_atualizacao`. */
                 let fiel = serde_json::json!({
                     "status": "applied", "version": versao, "at": agora_ms(),
                 });
+                let pronto = serde_json::json!({
+                    "status": "ready", "version": versao,
+                });
                 if let Ok(mut interno) = estado.0.lock() {
-                    interno.resultado = Some(fiel.clone());
-                    interno.progresso = Some(serde_json::json!({
-                        "status": "done", "version": versao,
-                    }));
+                    interno.resultado = Some(fiel);
+                    interno.progresso = Some(pronto.clone());
+                    interno.instalado_pendente = Some(versao.clone());
                 }
-                let _ = app.emit_to(
-                    "principal",
-                    "casca-update-progress",
-                    serde_json::json!({"status": "done", "version": versao}),
-                );
-                eprintln!("[atualizador] instalado {versao}; reiniciando…");
-                app.restart();
+                let _ = app.emit_to("principal", "casca-update-progress", pronto);
+                eprintln!("[atualizador] instalado {versao}; aguardando reinício…");
+                if std::env::var("SUMMA_NATIVO_ATUALIZAR_INSTALAR").as_deref() == Ok("1") {
+                    app.restart();
+                }
+                Ok(versao)
             }
             Err(erro) => {
-                let motivo = erro.to_string();
+                let motivo = mensagem_motivo_atualizacao(&chave_motivo_falha_atualizacao(
+                    &erro.to_string(),
+                ));
                 if let Ok(mut interno) = estado.0.lock() {
                     interno.resultado = Some(serde_json::json!({
                         "status": "failed", "version": versao, "reason": motivo,
@@ -1515,6 +1594,33 @@ async fn instalar_atualizacao(
                 ))
             }
         }
+    }
+}
+
+/// Reinicia na versão já instalada (o `ready` → Reiniciar agora fiel).
+/// Sem pendente, recusa nomeado — o shim traduz para a frase do painel.
+#[tauri::command]
+fn reiniciar_atualizacao(
+    app: tauri::AppHandle,
+    estado: State<'_, EstadoAtualizador>,
+) -> Result<String, String> {
+    let pendente = {
+        let mut interno = estado
+            .0
+            .lock()
+            .map_err(|_| "reiniciar_atualizacao: trava envenenada; esperado estado íntegro.")?;
+        interno.instalado_pendente.take()
+    };
+    match pendente {
+        Some(versao) => {
+            eprintln!("[atualizador] reiniciando na {versao} instalada…");
+            app.restart();
+        }
+        None => Err(
+            "reiniciar_atualizacao: recebido pedido; esperado instalação concluída \
+             aguardando reinício (instale pelo Atualizar e reiniciar do Sobre)."
+                .to_string(),
+        ),
     }
 }
 
@@ -1729,6 +1835,7 @@ pub fn run() {
             registrar_log,
             verificar_atualizacao,
             instalar_atualizacao,
+            reiniciar_atualizacao,
             atualizador_resultado,
             atualizador_progresso,
             casca_fechar_janela,
@@ -2243,7 +2350,11 @@ mod test_costuras_inertes {
             "minipend",
             "quadropend",
             "phonepop",
+            "phonepare",
             "estrutura",
+            "ladoestrutura",
+            "mesaestrutura",
+            "mesacorrecao",
         ] {
             assert_eq!(lado_prova_de(Some(modo.to_string())), modo);
         }
@@ -2339,6 +2450,40 @@ mod test_plataforma {
         assert_eq!(
             ler_config_casca().platform,
             plataforma_node(std::env::consts::OS)
+        );
+    }
+}
+
+#[cfg(test)]
+mod test_motivo_atualizador {
+    use super::{chave_motivo_falha_atualizacao, mensagem_motivo_atualizacao};
+
+    #[test]
+    fn motivo_mapeia_para_a_chave_fiel_do_painel() {
+        /* Espelho do `publishFailure` fiel: a recusa de assinatura e a
+           queda de rede ganham a frase do catálogo; o resto cai no
+           preparar. O erro cru do plugin (inglês) nunca vai ao painel. */
+        assert_eq!(
+            chave_motivo_falha_atualizacao("The signature verification failed"),
+            "update.failureSignature"
+        );
+        assert_eq!(
+            chave_motivo_falha_atualizacao("error sending request: connection closed"),
+            "update.failureConnection"
+        );
+        assert_eq!(
+            chave_motivo_falha_atualizacao("outro erro qualquer"),
+            "update.failurePrepare"
+        );
+    }
+
+    #[test]
+    fn motivo_vai_no_fio_de_mensagens_que_o_text_traduz() {
+        /* `text()` só traduz o fio `MARK + chave` (U+E000); a chave pura
+           apareceria crua na tela. */
+        assert_eq!(
+            mensagem_motivo_atualizacao("update.failureSignature"),
+            "\u{E000}update.failureSignature"
         );
     }
 }

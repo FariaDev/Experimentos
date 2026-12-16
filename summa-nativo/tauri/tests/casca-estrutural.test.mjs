@@ -42,7 +42,7 @@ test('a fonte do despejo está entre marcadores e não chama a costura', () => {
 
 test('sonda estrutura: allowlist, despacho antes do lateral', () => {
   const janelaRs = ler('src-tauri/src/janela.rs');
-  assert.match(janelaRs, /\| "estrutura"( \| "pdfescala")?\)/, 'lado_prova_de aceita estrutura');
+  assert.match(janelaRs, /\| "estrutura"( \| "pdfescala")?( \| "ladoestrutura")?( \| "mesaestrutura")?( \| "mesacorrecao")?/, 'lado_prova_de aceita estrutura');
   const shim = ler('casca-real/shim-boot.mjs');
   const idxEstrutura = shim.indexOf("modo === 'estrutura'");
   const idxLateral = shim.indexOf('else if (modo) await sondarProvaLateral(modo);');
@@ -302,6 +302,15 @@ test('checkbox do Plano: override escopado repõe caixa 14px de raio 2px da fiel
   assert.match(shim, /input\[type=checkbox\]:checked::after\{/, 'a marca da fiel é redesenhada, não a do UA');
   assert.match(shim, /aplicarEstiloCheckboxPlano\(\);/, 'o boot aplica o override da checkbox');
   assert.doesNotMatch(shim, /(^|\n)input\[type=checkbox\]\{[^}]*appearance:none/, 'sem regra genérica: o escopo é a linha do Plano');
+});
+
+test('plano inteiro: line-height da seção Provas repõe os 15px/16px medidos na fiel (ícones dy=2)', () => {
+  const shim = ler('casca-real/shim-boot.mjs');
+  assert.match(shim, /document\.getElementById\('shim-plano-line-height'\)/, 'guarda de idempotência presente');
+  assert.match(shim, /\.study-plan-exams h3\{line-height:15px\}/, 'título Provas (11px) com os 15px medidos na fiel (porte pintava 14px)');
+  assert.match(shim, /\.study-plan-exam-name\{line-height:16px\}/, 'nome da prova (12px) com os 16px medidos na fiel (porte pintava 15px)');
+  assert.match(shim, /\.study-plan-exam time\{line-height:16px\}/, 'data da prova (12px) com os mesmos 16px medidos');
+  assert.match(shim, /aplicarEstiloPlanoLineHeight\(\);/, 'o boot aplica o override de line-height do Plano');
 });
 
 test('alça de redimensionar: dois traços curtos recuados do canto, como na fiel', () => {

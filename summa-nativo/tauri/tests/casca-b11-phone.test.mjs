@@ -131,7 +131,7 @@ test('onPhoneEvent recebe status e foto do evento phone-event do Rust', async ()
 
 test('sonda phonepop: o Rust aceita o modo e o shim clica o botão real do celular com guarda', () => {
   const janelaRs = fs.readFileSync(new URL('../src-tauri/src/janela.rs', import.meta.url), 'utf8');
-  assert.match(janelaRs, /\| "phonepop"( \| "estrutura")?( \| "pdfescala")?\)/, 'lado_prova_de aceita phonepop');
+  assert.match(janelaRs, /\| "phonepop"( \| "phonepare")?( \| "estrutura")?( \| "pdfescala")?( \| "ladoestrutura")?( \| "mesaestrutura")?( \| "mesacorrecao")?/, 'lado_prova_de aceita phonepop');
   const shim = fs.readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
   assert.match(shim, /modo === 'phonepop'/, 'o despacho chama a sonda do popover');
   assert.ok(shim.includes('sondaPhonePop'), 'a sonda se registra como sondaPhonePop');
@@ -157,6 +157,16 @@ test('captura phonepop: extrairUrlSonda não gruda o JSON do desk.log no token',
     extrairUrlSonda(linha('http://127.0.0.1:51234/AbC123tokenFim')),
     'http://127.0.0.1:51234/AbC123tokenFim');
   assert.equal(extrairUrlSonda('popover qr=não estado="Parado"'), '');
+});
+
+test('sonda phonepare: allowlist, despacho e despejo do popover nas guardadas', () => {
+  const janelaRs = fs.readFileSync(new URL('../src-tauri/src/janela.rs', import.meta.url), 'utf8');
+  assert.match(janelaRs, /\| "phonepare"/, 'lado_prova_de aceita phonepare');
+  const shim = fs.readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
+  assert.match(shim, /modo === 'phonepare'/, 'o despacho chama a sonda do par');
+  assert.match(shim, /sondaPhonePar/, 'a sonda do par se registra como sondaPhonePar');
+  assert.ok(shim.includes("chave: 'sonda-phonepar'"), 'o despejo do par vai para a chave sonda-phonepar das guardadas');
+  assert.match(shim, /phone-pop-assentado/, 'a sonda espera o popover assentar (opacity 1, sem transform) antes de despejar');
 });
 
 test('phoneStop desliga e é idempotente (segunda chamada segue parada, sem erro)', async () => {

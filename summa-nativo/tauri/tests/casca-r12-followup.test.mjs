@@ -20,6 +20,9 @@ const GZ_CADERNO = zlib.gzipSync(Buffer.from(XML_CADERNO, 'utf8'));
 /** @type {string[][]} */
 const comandos = [];
 let abrirCaminhoFalha = false;
+/* Loja de sessões servida pelo fake (null = sem loja, como nos demais
+   testes); o teste do boot desligado liga e desliga. */
+let lojaTutorSrv = null;
 let configLer = {xournalPath: '/Applications/Xournal++.app'};
 
 globalThis.window = globalThis;
@@ -28,7 +31,7 @@ globalThis.__TAURI_INTERNALS__ = {
   invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
     comandos.push([comando, args]);
     switch (comando) {
-      case 'casca_config': return {dir: '/tmp/casca-r12f', estadoJson: null, platform: 'darwin'};
+      case 'casca_config': return {dir: '/tmp/casca-r12f', estadoJson: null, platform: 'darwin', capturarDisponivel: true};
       case 'casca_config_ler': return configLer;
       case 'casca_abrir_caminho':
         if (abrirCaminhoFalha) throw new Error('open: caminho recusado pelo sistema');
@@ -40,6 +43,10 @@ globalThis.__TAURI_INTERNALS__ = {
       case 'ler_xopp': return GZ_CADERNO.toString('base64');
       case 'casca_caderno_exportar': return 'UE5HLUZPEFRVUkE=';
       case 'casca_pdf_resolver': return null;
+      /* Loja de sessões do tutor (tela inteira do tutor): o boot desligado
+         lê daqui a lista/corrrente, como o host fiel lê as conversas. */
+      case 'casca_estudo_ler':
+        return args?.nome === 'tutor-sessoes.json' ? lojaTutorSrv : null;
       /* D23 real: o fake devolve os snapshots fiéis desligado/erro do host. */
       case 'casca_phone_start': return {state: 'error', count: 0, seen: false, url: '', address: '', candidates: [], qr: null};
       case 'casca_phone_stop':
@@ -192,6 +199,30 @@ test('quadroOpenFromCourse (R9 real): id inválido rejeita no texto fiel; peça 
     () => desk.quadroOpenFromCourse('act-1a2b3c'),
     (/** @type {Error} */ e) => /não está nesta sessão|Abrir no quadro só vale/.test(e.message),
   );
+});
+
+test('boot desligado: sessões vêm da loja e Conferir nasce indisponível (tela inteira do tutor)', async () => {
+  /* Sem o fake o tutor está desligado: o cabeçalho fiel mostra a sessão
+     guardada com data (loja de conversas), não o "Sessão" vazio; e o
+     Conferir só existe com tutor ligado — mesmo com a captura do SO
+     disponível (capturarDisponivel=true neste fake). */
+  lojaTutorSrv = JSON.stringify({
+    counter: 1, current: 'tutor/ses_local_1',
+    sessions: [{
+      id: 'ses_local_1', path: 'tutor/ses_local_1', label: '15/12, 12:00', preview: '',
+      started: 1797346800000, engine: 'opencode', origin: 'mesa', model: '',
+    }],
+    selecao: null, resumos: {},
+  });
+  try {
+    const dados = await desk.init();
+    assert.equal(dados.session, 'tutor/ses_local_1');
+    assert.equal(dados.sessions.length, 1);
+    assert.equal(dados.sessions[0].started, 1797346800000);
+    assert.equal(dados.captureAvailable, false);
+  } finally {
+    lojaTutorSrv = null;
+  }
 });
 
 test('ouvintes sem produtor: registrar loga STUB nomeado em cada canal (nunca silêncio)', () => {

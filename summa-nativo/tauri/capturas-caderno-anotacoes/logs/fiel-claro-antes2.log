@@ -1,0 +1,16 @@
+alvo principal: Summa
+modal de novidades fechado pelo botão real: false
+mandar-pagina: {"ok":true}
+estrutura salva: /Volumes/Hd 1tb/summa-slices/caderno-anotacoes/summa-nativo/tauri/capturas-caderno-anotacoes/fiel-claro-composer.json (155 linhas, locale pt-BR)
+captura salva: fiel-claro-composer.png
+pending com caderno: sim
+alvo principal: Summa — Estudo (B.1)
+modal de novidades fechado pelo botão real: false
+estrutura salva: /Volumes/Hd 1tb/summa-slices/caderno-anotacoes/summa-nativo/tauri/capturas-caderno-anotacoes/fiel-claro-reaberto.json (155 linhas, locale pt-BR)
+captura salva: fiel-claro-reaberto.png
+alvo principal: Summa
+modal de novidades fechado pelo botão real: false
+clique "Caderno": true
+estrutura salva: /Volumes/Hd 1tb/summa-slices/caderno-anotacoes/summa-nativo/tauri/capturas-caderno-anotacoes/fiel-claro-caderno.json (190 linhas, locale pt-BR)
+captura salva: fiel-claro-caderno.png
+resultado fiel claro: {"composer":true,"reaberto":true,"caderno":true}

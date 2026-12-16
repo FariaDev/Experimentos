@@ -1,0 +1,98 @@
+{
+  "fatia": "tutor-mesa-correcao",
+  "base": "4a78d51 (branch t3/tutor-mesa-correcao; decorre de tutor-real-tela-inteira cf55a00, nao mesclada)",
+  "viewport": "1190x763 nos dois lados e temas (bounds travados)",
+  "localeDespejo": "pt-BR nos 16 despejos (recusa se != pt*)",
+  "fontes": {
+    "fiel": "1.5.3 somente-leitura em /Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153 (symlink temporario em ~/Library/Caches/summa-nativo/casca-b11f5-prova/ref153 removido na limpeza; Electron via SUMMA_TUTORMESA_FONTE direto nos runs depois)",
+    "porte": "bundle proprio build-macos-assinado.sh pela trava (copia SummaTauriTutorMesa.app em casca-tutormesa-prova; nunca /Applications)",
+    "fake": "testes-fakes/fake-opencode.mjs deterministico nos dois lados; FAKE_OPENCODE_REPLY lido de capturas-tutor-mesa-correcao/resposta-markdown.md (mesma resposta da fatia anterior: titulo, negrito, KaTeX inline+bloco, lista, codigo)",
+    "semente": "sintetica pt-BR 'Estudo (B.1)' nos dois lados (conferirSementeSintetica/exigirMateriaSintetica); started travado 1797346800000 (rotulo Sessao de 15/12, 12:00)"
+  },
+  "escopo": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1) (secao da mesa; resto da janela e fundo de semente)",
+  "diagnostico": {
+    "hora_copiar": "nos existem no DOM do porte (sonda aposTurno: horaExiste=1, copiarExiste=1, latest=1, tempo>0 nos dois temas, antes e depois); opacity:0 sem hover/foco (tutor-chat.css:174-180, identico na fiel) faz o despejo filtrar e a foto esconder nos dois lados. Lacuna era de estado de captura, nao de produto.",
+    "bolha_92px": "contain-intrinsic-size:auto 160px (tutor-chat.css:155): WebKit mediu 160px (fallback) na corrida cf55a00 depois-claro; 160-68=92 exato. Nas 4 corridas antes/depois desta fatia a bolha mediu 68 nos dois lados (aprendizado nao-deterministico do WebKit); travamento scrollIntoView a torna deterministica.",
+    "tradutor": "message_end do porte (tutor-fake.mjs:412-417, timestamp=startedAt + camposModelo 1:1 do modelFields fiel history.cjs:85) confere com o host fiel (opencode-events.cjs:344); testes de comportamento verdes antes da sonda.",
+    "clipboard": "clique real (fiel CDP) e sintetico (porte el.click) copiam 400 chars nos dois temas nos dois estados (classe 'msg-copy ok', texto 'copiado', pbpaste != sentinela); nenhum fix de clipboard necessario."
+  },
+  "linhas": {
+    "antes_fiel": 316,
+    "antes_porte": 318,
+    "depois_fiel": 318,
+    "depois_porte": 320,
+    "nota": "antes: hora+copiar escondidos dos dois lados (opacity:0 filtrado); depois: visiveis nos dois (hover travado) — fiel +2 (span+button), porte 320 com os mesmos nos visiveis"
+  },
+  "escopo_falhas": {
+    "antes": {
+      "claro": {
+        "falhas": 79,
+        "CAIXA": 30,
+        "ESTILO": 49,
+        "FALTA": 0,
+        "SOBRA": 0,
+        "TEXTO": 0,
+        "ATTR": 0
+      },
+      "escuro": {
+        "falhas": 79,
+        "CAIXA": 30,
+        "ESTILO": 49,
+        "FALTA": 0,
+        "SOBRA": 0,
+        "TEXTO": 0,
+        "ATTR": 0
+      }
+    },
+    "depois": {
+      "claro": {
+        "falhas": 79,
+        "CAIXA": 30,
+        "ESTILO": 49,
+        "FALTA": 0,
+        "SOBRA": 0,
+        "TEXTO": 0,
+        "ATTR": 0
+      },
+      "escuro": {
+        "falhas": 79,
+        "CAIXA": 30,
+        "ESTILO": 49,
+        "FALTA": 0,
+        "SOBRA": 0,
+        "TEXTO": 0,
+        "ATTR": 0
+      }
+    }
+  },
+  "itens_corrigidos_depois": {
+    "falhas_bolha_hora_copiar": "0 nos dois temas (grep article:nth-of-type(1)/message-time/Copiar vazio nos relatorios depois)",
+    "bolha_usuario_rect": "fiel [812,-67,366,68] x porte [812,-67,366,68] (scrollTop 161, scrollHeight 564, clientH 403 identicos nos dois lados e temas)",
+    "hora_texto": "normalizada pelo comparador (<HORA>); textos reais conferem por minuto nas sondas (fiel 02:30/02:31 x porte 02:36/02:37 — relogio real de cada corrida)",
+    "copiar": "botao .msg-copy presente e clicavel nos dois lados (classe ok + 'copiado' + pbpaste 400 chars)"
+  },
+  "depois_decomposicao_residual": "CAIXA 30 = KaTeX 24 + codigo 6 (outras 0); ESTILO 49 = display MathML 41 + font-size 6 + ::placeholder-color 1 + oklab 1 — identico nos dois temas (depois/decomposicao.txt)",
+  "katex_codigo_prova": "89/89 caixas de bloco (p/pre/ul/li/h2 do corpo da resposta, tol 1px) iguais nos dois temas; diferenca confinada a spans de glifo MathML (24 CAIXA) e avancos de token de codigo dentro do mesmo pre ([825,370,270,43]->272; const 45->47) + serializacoes display/font-size de motor. Criterio do Lucas (mesmas caixas de paragrafo) atendido: so bordas de glifo — detalhe em RESULTADO-TUTOR-MESA-CORRECAO.md",
+  "cheio_depois": {
+    "claro": 103,
+    "escuro": 103,
+    "nota": "79 do escopo + 24 do fundo de semente fora da mesa (plano/livros), como nas fatias anteriores"
+  },
+  "pixels_depois": "janela cheia limiar 0.1 AA-excluido: claro 0,73% diferentes, escuro 0,79%; recorte do painel da mesa (x>=1624): claro 1,45%, escuro 1,50% (inclui digitos do relogio real, diferentes por minuto de corrida)",
+  "correcoes": [
+    "sonda mesacorrecao (shim): turno real + fatos do rodape aposTurno/bolhaNaVista/travado + clip de copiar na mesma execucao; helpers esperarQuiescenciaSonda/despejarEGravarEstrutura/rolarConversasAoFundo partilhados com a sonda estrutura",
+    "travamento deterministico: scrollIntoView da bolha (aprende 68px como nao-ultima) + rolagem ao fundo + hover real estacionado (porte: moveabs CGEvent via sentinela sonda-mesa-hover; fiel: CDP mouseMoved) — foco() programatico medido ineficaz no WKWebView",
+    "whitelist Rust lado_prova_de + lista do teste lib.rs + 8 guardas JS atualizadas",
+    "harnesses capturar-153-tutormesa.mjs / provar-tauri-tutormesa.mjs (mesa, dois temas, probes, pbpaste com sentinela)",
+    "nenhuma mudanca de produto no renderer/tradutor: hora, copiar e clipboard ja eram 1:1 no DOM (provado por sonda); casca-real/src intocado"
+  ],
+  "gates": {
+    "testes_novos": "8/8 (3 comportamento do tradutor + 5 fiacao/travamento)",
+    "adjacentes": "72/72 (tutor*+estrutural) + 170/170 (guardas whitelist nos 8 arquivos, r12, retomada, altura-linha, materias, shim, estudo, b10, conferir)",
+    "check": "sintaxe ok em 347 arquivos",
+    "fidelidade": "673 arquivos conferem com desk/src v1.5.3",
+    "rust": "cargo test lado_prova pela trava (ver RESULTADO)",
+    "hash_casca_3x": "9a54c95732a900afe321f3b75082a953265bf5d7d4bafb611f409d4d5bbc339d"
+  },
+  "item3_paridade": "segue [~] (aguarda Duet; itens 1-2-3 corrigidos/travados, residual KaTeX/codigo so glifo provado por caixas de bloco)"
+}
