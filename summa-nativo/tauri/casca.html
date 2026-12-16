@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ff1nLHpsojei2zFXa4Yuuk9RfWE9Z3hTjB0ytYPHbhA=' 'wasm-unsafe-eval' 'sha256-ff1nLHpsojei2zFXa4Yuuk9RfWE9Z3hTjB0ytYPHbhA=' 'sha256-ff1nLHpsojei2zFXa4Yuuk9RfWE9Z3hTjB0ytYPHbhA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iv7VqzhL2yXkqbduirv0AamUbTcppMdz1DyRlAuTQxo=' 'wasm-unsafe-eval' 'sha256-iv7VqzhL2yXkqbduirv0AamUbTcppMdz1DyRlAuTQxo=' 'sha256-iv7VqzhL2yXkqbduirv0AamUbTcppMdz1DyRlAuTQxo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -2468,6 +2468,351 @@ function normalizeAttemptStatus(payload) {
   return {status, message: status === 'failed' ? safeReason(isObject(data) ? data.message : '') : ''};
 }
 
+/* Plano de estudo da matéria (#110): tarefas com caixa de marcar, um PDF e uma
+   página opcionais, e um bloco de Anotações livre. Fica em JS com teste, sem
+   núcleo Bend (ADR 0003): nenhuma regra aqui custa algo ao aluno que o código
+   não diga. Este arquivo é a fonte única: o renderer usa as funções e o main
+   (CJS) carrega `sanitizeStudyPlan` por `require`, como faz com `model-picker`.
+
+   Regras: o "agora" é a primeira tarefa não marcada, na ordem da lista; marcar
+   avança o "agora"; Enter cria a tarefa seguinte; Backspace em tarefa vazia a
+   remove; subir e descer reordenam. Cada operação devolve um plano novo. */
+
+/** Teto de cada campo. O `sanitizeStudyPlan` do main usa o mesmo objeto: mudar aqui muda o saneador. */
+const PLAN_LIMITS = Object.freeze({tasks: 200, text: 500, notes: 20000, pdf: 4096, page: 99999, id: 64, exams: 100, examName: 120});
+
+/** @typedef {{id: string, text: string, done: boolean, pdf: string, page: number}} PlanTask */
+/** @typedef {{id:string, date:string, name:string}} PlanExam */
+/** @typedef {{tasks: PlanTask[], notes: string, exams: PlanExam[], examDismissedOn: string}} StudyPlan */
+
+/**
+ * Plano vazio: nenhuma tarefa e Anotações em branco.
+ * @returns {StudyPlan}
+ * @example emptyStudyPlan().exams // []
+ */
+function emptyStudyPlan() {
+  return {tasks: [], notes: '', exams: [], examDismissedOn: ''};
+}
+
+/**
+ * Id novo de tarefa, curto e único o bastante para uma matéria.
+ * @returns {string}
+ * @example newTaskId() // 'lq3k9x2ab12c'
+ */
+function newTaskId() {
+  return `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+}
+
+/* Texto que não é string vira vazio: um número no `desk.json` não pode virar
+   anotação nem nome de tarefa. */
+/** @param {unknown} value @param {number} max */
+function clip(value, max) {
+  return typeof value === 'string' ? value.slice(0, max) : '';
+}
+
+/** @param {number} page @returns {number} página inteira entre 1 e o teto */
+function clampPage(page) {
+  return Math.min(PLAN_LIMITS.page, Math.max(1, Math.trunc(Number(page) || 1)));
+}
+
+/** @param {StudyPlan} plan @param {string} id */
+function indexOfTask(plan, id) {
+  return plan.tasks.findIndex((task) => task.id === id);
+}
+
+/** @param {StudyPlan} plan @param {string} id @param {Partial<PlanTask>} patch */
+function patchTask(plan, id, patch) {
+  const index = indexOfTask(plan, id);
+  if (index < 0) return plan;
+  const tasks = plan.tasks.slice();
+  tasks[index] = {...tasks[index], ...patch};
+  return {...plan, tasks};
+}
+
+/**
+ * O "agora": a primeira tarefa não marcada, na ordem da lista.
+ * @param {StudyPlan} plan
+ * @returns {string} id da tarefa, ou '' quando tudo está marcado (ou não há tarefa)
+ * @example currentTaskId({tasks: [{id: 'a', text: 'Q1', done: true, pdf: '', page: 0}, {id: 'b', text: 'Q2', done: false, pdf: '', page: 0}], notes: ''}) // 'b'
+ */
+function currentTaskId(plan) {
+  return plan.tasks.find((task) => !task.done)?.id ?? '';
+}
+
+/**
+ * Tarefa nova no fim da lista, ou logo depois de `afterId` (Enter no texto).
+ * @param {StudyPlan} plan
+ * @param {{afterId?: string, id?: string, text?: string}} [options]
+ * @returns {StudyPlan} o mesmo plano se já estiver no teto de tarefas
+ * @example addTask(emptyStudyPlan(), {id: 'a', text: 'Q1'}).tasks[0].text // 'Q1'
+ */
+function addTask(plan, {afterId = '', id = newTaskId(), text = ''} = {}) {
+  if (plan.tasks.length >= PLAN_LIMITS.tasks) return plan;
+  const index = indexOfTask(plan, afterId);
+  const task = {id: clip(id, PLAN_LIMITS.id), text: clip(text, PLAN_LIMITS.text), done: false, pdf: '', page: 0};
+  const tasks = plan.tasks.slice();
+  tasks.splice(index < 0 ? tasks.length : index + 1, 0, task);
+  return {...plan, tasks};
+}
+
+/**
+ * Troca o texto de uma tarefa (edição no lugar; sem diálogo) e reduz quebras
+ * de linha a espaços.
+ * @param {StudyPlan} plan
+ * @param {string} id
+ * @param {string} text
+ * @returns {StudyPlan}
+ * @example editTask(plan, 'a', 'Q1 corrigida').tasks[0].text
+ */
+function editTask(plan, id, text) {
+  return patchTask(plan, id, {text: clip(text.replace(/\s*[\r\n]+\s*/g, ' '), PLAN_LIMITS.text)});
+}
+
+/**
+ * Marca ou desmarca uma tarefa pela caixa.
+ * @param {StudyPlan} plan
+ * @param {string} id
+ * @param {boolean} done
+ * @returns {StudyPlan}
+ * @example setTaskDone(plan, 'a', true) // o "agora" passa para a próxima
+ */
+function setTaskDone(plan, id, done) {
+  return patchTask(plan, id, {done: done === true});
+}
+
+/**
+ * Tira a tarefa e diz para onde o foco vai: a anterior, ou a seguinte.
+ * @param {StudyPlan} plan
+ * @param {string} id
+ * @returns {{plan: StudyPlan, focusId: string}} `focusId` é '' quando não sobrou tarefa
+ * @example removeTaskAt(plan, 'b') // {plan: ..., focusId: 'a'}
+ */
+function removeTaskAt(plan, id) {
+  const index = indexOfTask(plan, id);
+  if (index < 0) return {plan, focusId: ''};
+  const neighbour = plan.tasks[index - 1] ?? plan.tasks[index + 1];
+  return {plan: {...plan, tasks: plan.tasks.filter((task) => task.id !== id)}, focusId: neighbour?.id ?? ''};
+}
+
+/**
+ * Backspace em tarefa sem texto: remove e devolve o foco. Com texto (mesmo
+ * que só de espaços não conte) a tarefa fica como está.
+ * @param {StudyPlan} plan
+ * @param {string} id
+ * @returns {{plan: StudyPlan, focusId: string, removed: boolean}}
+ * @example removeEmptyTask(plan, 'b').removed // true se 'b' estava vazia
+ */
+function removeEmptyTask(plan, id) {
+  const task = plan.tasks.find((entry) => entry.id === id);
+  if (!task || task.text.trim() !== '') return {plan, focusId: id, removed: false};
+  return {...removeTaskAt(plan, id), removed: true};
+}
+
+/**
+ * Sobe (-1) ou desce (+1) uma tarefa. Nas pontas da lista, não faz nada.
+ * @param {StudyPlan} plan
+ * @param {string} id
+ * @param {-1 | 1} step
+ * @returns {StudyPlan}
+ * @example moveTask(plan, 'b', -1) // 'b' vai para antes de 'a'
+ */
+function moveTask(plan, id, step) {
+  const from = indexOfTask(plan, id);
+  const to = from + step;
+  if (from < 0 || to < 0 || to >= plan.tasks.length) return plan;
+  const tasks = plan.tasks.slice();
+  [tasks[from], tasks[to]] = [tasks[to], tasks[from]];
+  return {...plan, tasks};
+}
+
+/**
+ * Liga a tarefa a um PDF e uma página (o "ligar ao PDF aberto"). Sem PDF, desliga.
+ * @param {StudyPlan} plan
+ * @param {string} id
+ * @param {{pdf?: string, page?: number}} [target]
+ * @returns {StudyPlan}
+ * @example linkTask(plan, 'a', {pdf: '/m/Lista.pdf', page: 2})
+ */
+function linkTask(plan, id, {pdf = '', page = 1} = {}) {
+  return patchTask(plan, id, pdf ? {pdf: clip(pdf, PLAN_LIMITS.pdf), page: clampPage(page)} : {pdf: '', page: 0});
+}
+
+/**
+ * Desliga a tarefa do PDF ("desligar do PDF"): tira o caminho e a página. A
+ * tarefa volta a oferecer "ligar ao PDF aberto"; as outras não mudam.
+ * @param {StudyPlan} plan
+ * @param {string} id
+ * @returns {StudyPlan}
+ * @example unlinkTask(plan, 'a').tasks[0].pdf // ''
+ */
+function unlinkTask(plan, id) {
+  return patchTask(plan, id, {pdf: '', page: 0});
+}
+
+/**
+ * Troca o bloco de Anotações.
+ * @param {StudyPlan} plan
+ * @param {string} notes
+ * @returns {StudyPlan}
+ * @example setNotes(plan, 'Prova sexta').notes
+ */
+function setNotes(plan, notes) {
+  return {...plan, notes: clip(notes, PLAN_LIMITS.notes)};
+}
+
+/** @param {unknown} value @returns {number|null} */
+function examDay(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000-')) return null;
+  const date = new Date(value);
+  return Number.isFinite(+date) && date.toISOString().slice(0, 10) === value ? +date / 86400000 : null;
+}
+
+/** @param {StudyPlan} plan @param {PlanExam} exam
+ * @example putExam(emptyStudyPlan(), {id: 'p1', date: '2027-05-10', name: 'P1'})
+ */
+function putExam(plan, exam) {
+  if (examDay(exam.date) === null) throw new RangeError(`Data recebida: ${JSON.stringify(exam.date)}; esperado YYYY-MM-DD.`);
+  const clean = sanitizeExam(exam);
+  if (!clean) return plan;
+  const index = plan.exams.findIndex(row => row.id === clean.id);
+  if (index < 0 && plan.exams.length >= PLAN_LIMITS.exams) return plan;
+  const exams = plan.exams.slice();
+  exams.splice(index < 0 ? exams.length : index, index < 0 ? 0 : 1, clean);
+  return {...plan, exams};
+}
+
+/** @param {StudyPlan} plan @param {string} id
+ * @example removeExam(plan, 'p1')
+ */
+function removeExam(plan, id) {
+  return {...plan, exams: plan.exams.filter(exam => exam.id !== id)};
+}
+
+/** @param {StudyPlan} plan @param {string} today civil date
+ * @example dismissExamNotice(plan, '2027-05-01')
+ */
+function dismissExamNotice(plan, today) {
+  return examDay(today) === null ? plan : {...plan, examDismissedOn: today};
+}
+
+/** @param {StudyPlan} plan @param {string} today civil date
+ * @example nextExam(plan, '2027-05-01')
+ */
+function nextExam(plan, today) {
+  if (examDay(today) === null) return null;
+  return plan.exams.reduce((/** @type {PlanExam|null} */ next, exam) =>
+    exam.date >= today && (!next || exam.date < next.date) ? exam : next, null);
+}
+
+/** @param {PlanExam} exam @param {string} today civil date @returns {number|null}
+ * @example examOfferDays({id: 'p1', name: 'P1', date: '2027-05-10'}, '2027-05-01')
+ */
+function examOfferDays(exam, today) {
+  const start = examDay(today), end = examDay(exam.date);
+  if (start === null || end === null) return null;
+  const days = end - start;
+  return days >= 0 && days <= 14 ? days : null;
+}
+
+/** @param {StudyPlan} plan @param {string} today civil date @param {number} dueCount
+ * @example examNotice(plan, '2027-05-01', 5)
+ */
+function examNotice(plan, today, dueCount) {
+  const exam = nextExam(plan, today);
+  if (!exam || plan.examDismissedOn === today) return null;
+  const days = examOfferDays(exam, today);
+  return days === null ? null : {exam, days, dueCount};
+}
+
+/**
+ * Saneia o plano que vem do `desk.json` ou do `save-state`. Forma inválida cai
+ * em vazio; tarefa sem id some; id repetido fica só o primeiro; um PDF só
+ * sobrevive se `allowed` o conhece (o que a Mesa já autorizou), como o `pdfs`.
+ * @param {unknown} value
+ * @param {{allowed?: Set<string>}} [options] sem `allowed` (leitura do disco) o PDF fica
+ * @returns {StudyPlan}
+ * @example sanitizeStudyPlan({tasks: [{id: 'a', text: 'Q1', pdf: '/x.pdf', page: 3}]}, {allowed: new Set()}).tasks[0].pdf // ''
+ */
+function sanitizeStudyPlan(value, {allowed} = {}) {
+  const source = value && typeof value === 'object' ? /** @type {Record<string, unknown>} */ (value) : {};
+  const entries = Array.isArray(source.tasks) ? source.tasks : [];
+  const seen = new Set();
+  const tasks = [];
+  for (const entry of entries) {
+    if (tasks.length >= PLAN_LIMITS.tasks) break;
+    const task = sanitizeTask(entry, allowed);
+    if (!task || seen.has(task.id)) continue;
+    seen.add(task.id);
+    tasks.push(task);
+  }
+  const exams = new Map();
+  for (const raw of Array.isArray(source.exams) ? source.exams : []) {
+    if (exams.size >= PLAN_LIMITS.exams) break;
+    const exam = sanitizeExam(raw);
+    if (exam && !exams.has(exam.id)) exams.set(exam.id, exam);
+  }
+  const examDismissedOn = typeof source.examDismissedOn === 'string' && examDay(source.examDismissedOn) !== null ? source.examDismissedOn : '';
+  return {tasks, notes: clip(source.notes, PLAN_LIMITS.notes), exams: [...exams.values()], examDismissedOn};
+}
+
+/** @param {unknown} entry @returns {PlanExam|null} */
+function sanitizeExam(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  const {id, date, name} = /** @type {Record<string,unknown>} */ (entry);
+  const cleanId = clip(id, PLAN_LIMITS.id).trim(), cleanName = clip(name, PLAN_LIMITS.examName).trim();
+  return cleanId && cleanName && typeof date === 'string' && examDay(date) !== null ? {id: cleanId, date, name: cleanName} : null;
+}
+
+/** @param {unknown} entry @param {Set<string> | undefined} allowed @returns {PlanTask | null} */
+function sanitizeTask(entry, allowed) {
+  if (!entry || typeof entry !== 'object') return null;
+  const raw = /** @type {Record<string, unknown>} */ (entry);
+  if (typeof raw.id !== 'string' || !raw.id) return null;
+  const pdf = clip(raw.pdf, PLAN_LIMITS.pdf);
+  const linked = pdf !== '' && (!allowed || allowed.has(pdf));
+  const page = Number.isInteger(raw.page) ? clampPage(/** @type {number} */ (raw.page)) : 1;
+  return {
+    id: clip(raw.id, PLAN_LIMITS.id),
+    text: clip(raw.text, PLAN_LIMITS.text),
+    done: raw.done === true,
+    pdf: linked ? pdf : '',
+    page: linked ? page : 0,
+  };
+}
+
+/** Plano da matéria aberta. Não se muda por dentro: as operações devolvem um plano novo. */
+let current = emptyStudyPlan();
+
+/**
+ * O plano em uso (o que o `save-state` leva ao main).
+ * @returns {StudyPlan}
+ * @example studyPlanSnapshot().tasks.length
+ */
+function studyPlanSnapshot() {
+  return current;
+}
+
+/**
+ * Troca o plano em uso sem validar (quem chama já tem um plano).
+ * @param {StudyPlan} next
+ * @returns {void}
+ * @example setStudyPlan(addTask(studyPlanSnapshot()))
+ */
+function setStudyPlan(next) {
+  current = next;
+}
+
+/**
+ * Carrega o plano da matéria aberta (troca de matéria ou boot). Forma que não
+ * é plano cai no vazio.
+ * @param {unknown} value
+ * @returns {void}
+ * @example loadStudyPlan(data.state.studyPlan)
+ */
+function loadStudyPlan(value) {
+  current = sanitizeStudyPlan(value);
+}
+
 /* Tutor da casca (Etapas B.3/B.8): tradução pura dos quadros SSE do
    `opencode serve` para o vocabulário Pi que o renderer real consome —
    `opencode-events.cjs` (leitor) + `agent-service-events` (tradução) +
@@ -2698,6 +3043,18 @@ function anotarModelos(modelos, {idsAoVivo = null, keepFree = false} = {}) {
 function rotuloDataHoraTutor(data = new Date()) {
   const pad2 = (/** @type {number} */ n) => String(n).padStart(2, '0');
   return `${pad2(data.getDate())}/${pad2(data.getMonth() + 1)}, ${pad2(data.getHours())}:${pad2(data.getMinutes())}`;
+}
+
+/**
+ * O título que a fiel põe no corpo do `POST /api/session`:
+ * `sessionTitle()` em `opencode-tutor-host.cjs:113` traduz
+ * `opencode.session.title` (`pt-BR.json:1967` e `en.json:1967` = "Summa"),
+ * o mesmo fallback de `opencode-adapter.cjs:204`; não é o rótulo
+ * `label` data/hora do cabeçalho.
+ * @returns {string}
+ */
+function tituloSessaoServidorTutor() {
+  return 'Summa';
 }
 
 /**
@@ -18482,15 +18839,23 @@ function criarMetodosTutor(deps) {
     }
   }
 
-  /** O descritor público da sessão (os dois formatos que o renderer lê). */
+  /** O descritor público da sessão (os dois formatos que o renderer lê):
+   *  nos payloads `sessions` ele espelha `courseSessions()` fiel, que não
+   *  tem `title` — o rótulo do cabeçalho é só `label`. */
   function descritorPublico(descricao) {
     return {
       id: descricao.id, file: descricao.path, path: descricao.path,
-      label: descricao.label, title: descricao.label,
+      label: descricao.label,
       preview: descricao.preview || '', at: descricao.started || 0, started: descricao.started || 0,
       engine: descricao.engine || 'opencode', origin: descricao.origin || 'mesa',
       model: descricao.model || '',
     };
+  }
+
+  /** A linha do seletor de histórico: o `conversationList` fiel
+   *  (`sidechat-store.cjs:243`) tem `title` = rótulo da sessão. */
+  function descritorConversa(descricao) {
+    return {...descritorPublico(descricao), title: descricao.label};
   }
 
   function descricaoPecaPublica(p) {
@@ -18506,7 +18871,7 @@ function criarMetodosTutor(deps) {
     const label = rotuloDataHoraTutor(criadaEm);
     let id = `ses_local_${loja.counter + 1}`;
     if (deps.tutorReal?.()) {
-      const criada = await tutorHttp('POST', '/api/session', {title: label, location: {directory: deps.dirCasca()}});
+      const criada = await tutorHttp('POST', '/api/session', {title: tituloSessaoServidorTutor(), location: {directory: deps.dirCasca()}});
       id = criada.payload?.data?.id ?? criada.payload?.id ?? '';
       if (criada.status < 200 || criada.status >= 300 || typeof id !== 'string' || !/^ses[A-Za-z0-9_-]{1,80}$/.test(id)) {
         throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
@@ -18807,7 +19172,7 @@ function criarMetodosTutor(deps) {
       if (!tutorLigado()) registrarReal('conversations', 'tutor desligado: lista local fiel');
       else registrarReal('conversations', 'biblioteca da loja de sessões da casca');
       const loja = await lerLojaSessoes();
-      return loja.sessions.map(descritorPublico);
+      return loja.sessions.map(descritorConversa);
     },
     newSession: async (/** @type {any} */ opcoes) => {
       /* O portão fiel (session-library-host.cjs:103): motor fora de
@@ -22408,6 +22773,10 @@ function instalarMenuAlt(deps) {
 const invoke = (comando, args) => window.__TAURI_INTERNALS__.invoke(comando, args || {});
 /* B.11 fatia 19: sessões e materiais da aba Livre (espelho dos hosts
    free-* fiéis sobre o `free` do estado isolado). */
+/* Plano de estudo da 1.5.3 (arquivo fiel copiado, intocado): o padrão
+   `{tasks:[],notes:'',exams:[],examDismissedOn:''}` nasce do
+   `sanitizeStudyPlan` deste módulo (`study-plan.mjs:267`), chamado pelo
+   `sanitizeState`/`sanitizeCourseState` fiel (`desk-state-sanitize.cjs:86`). */
 /* B.11 fatia 11: impressão PNG do executor (nº 6), figura do plot (nº 8) e
    diálogo de revisão (nº 9) — três shims irmãos embutidos no bloco clássico. */
 /* R2 (revisão geral B.11): a biblioteca de conversas — três métodos sobre
@@ -22840,7 +23209,7 @@ function estadoSintetico() {
     miniAlwaysOnTop: true, inkReading: false, opencodeModel: '', opencodePaidOk: false,
     pdfModels: {}, quadro: null, free: {}, viewLayout: null, layoutPresets: null,
     ggbBase64: '', a11y: null, readingSize: 'normal', readingWidth: 'normal', codeSize: 'normal',
-    pdfDark: 'invert', studyPlan: null, releaseNotesSeen: '', bookmarksVisible: true,
+    pdfDark: 'invert', studyPlan: sanitizeStudyPlan(undefined), releaseNotesSeen: '', bookmarksVisible: true,
     /* B.11 fatia 19: a matéria corrente (o `courseId` do desk.json fiel e o
        `activeCourseId` que o ramo de config lê); `mesa-free` é a Livre. */
     courseId: 'curso-b1', activeCourseId: 'curso-b1',
@@ -22895,6 +23264,10 @@ function sanitizarRotacoesPdf(valor) {
 function sanitizarLeitorRestaurado(estado) {
   if (!PDF_DARK_VALIDOS.has(estado.pdfDark)) estado.pdfDark = 'invert';
   estado.pdfRotations = sanitizarRotacoesPdf(estado.pdfRotations);
+  /* O `sanitizeState` fiel (`desk-state-sanitize.cjs:86`) passa o
+     `studyPlan` salvo pelo `sanitizeStudyPlan`: ausente/inválido vira o
+     plano vazio objeto, nunca `null`. */
+  estado.studyPlan = sanitizeStudyPlan(estado.studyPlan);
 }
 
 function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: false, binario: '', versaoAntiga: ''}) {
@@ -22909,6 +23282,7 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
     platform: plataformaAtual(),
   };
   const estado = estadoSalvo ?? estadoSintetico();
+  estado.studyPlan = sanitizeStudyPlan(estado.studyPlan);
   /* B.11 fatia 13 (ESTADO-CRU): o layout sai normalizado como no
      `deskLayout` fiel, mesmo com o salvo fora de faixa/tipo. */
   Object.assign(estado, normalizarLayoutCarregado(estado));
@@ -23005,7 +23379,7 @@ const inicioDaSessaoTutor = Date.now();
 let sessaoAtualVar = {
   id: SESSAO_TUTOR, path: DESCRITOR_TUTOR, label: rotuloDataHoraTutor(new Date(inicioDaSessaoTutor)),
   engine: 'opencode', preview: '', started: inicioDaSessaoTutor,
-  file: DESCRITOR_TUTOR, title: rotuloDataHoraTutor(new Date(inicioDaSessaoTutor)), at: inicioDaSessaoTutor,
+  file: DESCRITOR_TUTOR, at: inicioDaSessaoTutor,
   origin: 'mesa', model: '',
 };
 
@@ -24460,7 +24834,7 @@ const livreSessoes = criarSessoesLivres({
     if (!tutorLigado() || typeof registro.nativePath !== 'string' || !registro.nativePath.startsWith('tutor/')) return;
     trocarSessaoAtual({
       id: registro.nativePath.slice('tutor/'.length), path: registro.nativePath, file: registro.nativePath,
-      label: registro.title || registro.id, title: registro.title || registro.id, engine: 'opencode',
+      label: registro.title || registro.id, engine: 'opencode',
       origin: 'mesa', started: Date.parse(registro.createdAt) || 0, at: Date.parse(registro.updatedAt) || 0,
       preview: '', model: '',
     });
@@ -24724,7 +25098,7 @@ async function adotarSessaoCorrenteDaLoja() {
   const entrada = (loja.sessions || []).find((/** @type {any} */ s) => s?.id === loja.current);
   if (!entrada?.id || typeof entrada.path !== 'string' || !entrada.path) return;
   trocarSessaoAtual({
-    id: entrada.id, path: entrada.path, label: entrada.label, title: entrada.label,
+    id: entrada.id, path: entrada.path, label: entrada.label,
     preview: entrada.preview, at: entrada.started, started: entrada.started,
     engine: 'opencode', origin: 'mesa', model: entrada.model || '',
   });
@@ -24745,7 +25119,7 @@ async function restaurarPendentesDaMesa(dados) {
 
 /** O retrato da matéria guardado ao entrar na Livre (o porte tem uma). @type {any} */
 let cursoAntesDoLivre = null;
-const CAMPOS_SNAPSHOT_CURSO19 = ['pdfs', 'pdfRotations', 'study', 'draft', 'referenceVisible', 'chatWidth', 'calcHeight', 'pdfSplit', 'ggbBase64', 'session'];
+const CAMPOS_SNAPSHOT_CURSO19 = ['pdfs', 'pdfRotations', 'study', 'studyPlan', 'draft', 'referenceVisible', 'chatWidth', 'calcHeight', 'pdfSplit', 'ggbBase64', 'session'];
 
 /** @returns {Record<string, any>} os campos da matéria corrente */
 function snapshotCursoAtual19() {
@@ -24796,6 +25170,7 @@ async function trocarCursoLivre(idBruto) {
     const base = estadoSintetico();
     estadoEmMemoria = {
       ...estadoEmMemoria, pdfs: base.pdfs, pdfRotations: base.pdfRotations, study: base.study,
+      studyPlan: base.studyPlan,
       draft: base.draft, referenceVisible: base.referenceVisible, chatWidth: base.chatWidth,
       calcHeight: base.calcHeight, pdfSplit: base.pdfSplit, ggbBase64: base.ggbBase64,
       session: '', courseId: id, activeCourseId: id,
@@ -26766,6 +27141,11 @@ const deskReal = {
        layout no núcleo e o host cerca o estudo ao conjunto autorizado
        antes de persistir. */
     Object.assign(estadoEmMemoria, normalizarLayoutAoGravar(antesDoSave, estado));
+    /* O `saveState` fiel (`desk-state-host.cjs:42`): `studyPlan` ausente
+       mantém o atual; presente passa pelo `sanitizeStudyPlan`. */
+    estadoEmMemoria.studyPlan = estado?.studyPlan === undefined
+      ? sanitizeStudyPlan(estadoEmMemoria.studyPlan)
+      : sanitizeStudyPlan(estado.studyPlan);
     estadoEmMemoria.study = await conjuntoXopp.cercearNaoAutorizado(estadoEmMemoria.study || {});
     if (estadoEmMemoria.courseId === ID_LIVRE && livreSessoes.atualizarSessao(snapshotEstadoLivre())) {
       estadoEmMemoria.free = livreSessoes.brutoEstado();
@@ -27522,7 +27902,7 @@ async function abrirLegado(token, courseIdHint = '') {
     const entrada = await adotarConversaLegadaOpencode(token, dados);
     sesLegado = String(entrada.id || '');
     trocarSessaoAtual({
-      id: entrada.id, path: entrada.path, label: entrada.label, title: entrada.label,
+      id: entrada.id, path: entrada.path, label: entrada.label,
       preview: entrada.preview, at: entrada.started, started: entrada.started,
       engine: 'opencode', origin: 'mesa', model: entrada.model || '',
     });
@@ -27867,6 +28247,7 @@ function backupPreguicoso() {
             const salvo = JSON.parse(lido.estadoJson);
             if (salvo && typeof salvo === 'object') {
               estadoEmMemoria = {...estadoSintetico(), ...salvo};
+              estadoEmMemoria.studyPlan = sanitizeStudyPlan(estadoEmMemoria.studyPlan);
               const cursoSalvo = salvo.courseId || salvo.activeCourseId;
               if (cursoSalvo) estadoEmMemoria.courseId = estadoEmMemoria.activeCourseId = cursoSalvo;
               livreSessoes.restaurar(estadoEmMemoria.free);

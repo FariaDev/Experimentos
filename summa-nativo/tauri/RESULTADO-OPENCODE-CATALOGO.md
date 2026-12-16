@@ -479,3 +479,149 @@ produzem o observável da fiel capturado.
   o observável do DOM (título data/hora e “Plano” seco da rodada 1) é o mesmo.
   (4) O `test:janela` continua com serve fake (`SUMMA_NATIVO_SEM_REDE=1`), como
   registrado na rodada 2.
+
+## Rodada 4 (16/12/2026) — porte 1:1 nos dados: `studyPlan` objeto, `sessions` sem `title`, POST com `title: "Summa"`
+
+Base `12f8a61e` (merge `origin/summa-nativo/fase-1` = `693ae566`, sem conflito).
+Artefatos em `capturas-opencode-catalogo/rodada4/`. Fidelidade da fiel 1.5.3 por
+código (`~/Developer/summa/desk`, só leitura) e pela captura da rodada 3
+(`capturas-opencode-catalogo/rodada3/fiel-rotulos-completo.json`). Nenhuma cópia
+real nem `opencode serve` real foi usada; `auth.json` conferido só por `stat`.
+
+### 1. `studyPlan` inicial — antes `null`, depois o objeto vazio da fiel
+
+Origem na fiel: `desk/src/study/study-plan.mjs:267` `sanitizeStudyPlan(value)`
+chamado por `sanitizeState`/`sanitizeCourseState` (`desk/desk-state-sanitize.cjs:86`)
+em todo carregamento de estado; forma ausente/inválida cai em
+`{tasks: [], notes: "", exams: [], examDismissedOn: ""}` (o mesmo do `emptyStudyPlan`
+e do `loadStudyPlan`). O porte importa o arquivo fiel já copiado e intocado
+`casca-real/src/study/study-plan.mjs` (adicionado ao gerador como módulo embutido;
+`verify:fidelidade` continua 673/673) e aplica a MESMA regra em todas as origens:
+
+- `casca-real/shim-boot.mjs:493` `estadoSintetico().studyPlan = sanitizeStudyPlan(undefined)` (estado virgem);
+- `:551` `sanitizarLeitorRestaurado` (restauração do `estado.json` no boot);
+- `:566` `dadosIniciais` (caminho legado B.1);
+- `:4426-4429` `save` (o `saveState` fiel: ausente mantém o atual, presente saneia);
+- `:5531` recarga após restauração de backup;
+- `:2403`/`:2454` troca de matéria/Livre: `studyPlan` entra no retrato da matéria e
+  volta ao plano vazio saneado quando não há retrato salvo (como o `applyCourse` fiel).
+
+| Lado / momento | Valor de `state.studyPlan` no `init` |
+|---|---|
+| Fiel 1.5.3 (captura rodada 3) | `{"tasks":[],"notes":"","exams":[],"examDismissedOn":""}` |
+| Porte antes | `null` |
+| Porte depois | `{"tasks":[],"notes":"","exams":[],"examDismissedOn":""}` |
+
+### 2. `sessions[0]` dos dados iniciais — antes `title = label`, depois sem `title`
+
+A fiel (`desk/course-state-host.cjs:65-74` `courseSessions()`) devolve o descritor
+`{path, started, preview, engine, label}` sem `title`; o mesmo vale para as `sessions`
+do `connect` (`desk/tutor-session-ipc.cjs:87`). O porte removeu `title` dos
+descritores de sessão em `casca-real/shim-boot.mjs:660-664` (`sessaoAtualVar`),
+`:2115-2118`, `:2379-2385`, `:5183-5190` e em `casca-real/apoio-shim.mjs:462-470`
+(`descritorPublico`, usado em `sessions` de connect/newSession/openSession).
+O seletor de histórico (`desk.conversations()`) continua com `title = label` porque
+o `conversationList` fiel (`desk/sidechat-store.cjs:243-258`) tem esse campo; por
+isso `apoio-shim.mjs:474` tem `descritorConversa` só para `conversations()`.
+
+| Lado / momento | `sessions[0]` inicial |
+|---|---|
+| Fiel 1.5.3 (captura rodada 3) | `{"path":"<BASE>/runtime153/conversations/opencode-e7972879-….json","started":1797460530893,"preview":"","engine":"opencode","label":"16/12, 19:35"}` |
+| Porte antes | mesmo descritor com `"title":"16/12, 19:35"` (igual ao `label`) |
+| Porte depois | mesmo descritor sem o campo `title` |
+
+### 3. Corpo do `POST /api/session` — título igual ao da fiel (`"Summa"`)
+
+Fiel (captura rodada 3, `sessoesCriadas` e `fakeLog`): `POST /api/session` com
+`{"title":"Summa","location":{"directory":"<BASE>/runtime153/opencode-workspaces/e7972879-610a-4ddf-b122-45dc3520cd4d"}}`
+(`opencode-adapter.cjs:204` usa `sessionTitle()` = `opencode.session.title` das
+locales `pt-BR.json:1967`/`en.json:1967` = `"Summa"`, não o rótulo data/hora).
+O porte antes mandava `title` = `"DD/MM, HH:MM"` (`apoio-shim.mjs:483`, e o teste
+antigo da linha 404 exigia esse prefixo). Corrigido para
+`tituloSessaoServidorTutor()` (`casca-real/tutor-fake.mjs:242`, `"Summa"`), com o
+teste ajustado para exigir `"Summa"`:
+
+| Lado | Corpo do POST `/api/session` (chaves e valores; caminho normalizado) |
+|---|---|
+| Fiel | `{"title":"Summa","location":{"directory":"<BASE>/runtime153/opencode-workspaces/<id-do-registro>"}}` |
+| Porte depois | `{"title":"Summa","location":{"directory":"<dirCasca>"}}` (`/tmp/casca-teste-tutor-real` no harness) |
+
+Artefatos: `rodada4/post-session-fiel.json`, `post-session-porte.json`,
+`post-session-comparacao.json` (`titleIgual: true`). A diferença de estrutura do
+`location.directory` (a fiel usa uma pasta `opencode-workspaces/<id>` por conversa;
+o porte usa a pasta da casca porque a sessão real do tutor ainda não tem registro
+por conversa) fica registrada como lacuna abaixo.
+
+### 4. Vermelho → verde e gates
+
+- **Vermelho (testes novos antes do produto)**:
+  - `node --test tests/casca-tutor.test.mjs` → `ℹ tests 24, pass 21, fail 3`
+    (`rodada4/vermelho-casca-tutor.txt`): `init` falha com `sessions[0].title`
+    presente (`actual: true, expected: false`; a asserção de `studyPlan` fica depois
+    dele); `connect` falha com `sessions` carregando `title`; `tutor real sem o fake`
+    falha porque o `POST /api/session` não tem `title === "Summa"`.
+  - `node --test tests/casca-boot-catalogo.test.mjs` → `ℹ tests 2, pass 0, fail 2`
+    (`rodada4/vermelho-casca-boot-catalogo.txt`): nos dois casos
+    `actual: null, expected: { tasks: [], notes: '', exams: [], examDismissedOn: '' }`.
+- **Verde**:
+  - `tests/casca-tutor.test.mjs`: `ℹ tests 24, pass 24, fail 0`
+    (`rodada4/verde-casca-tutor.txt`).
+  - `tests/casca-boot-catalogo.test.mjs`: `ℹ tests 2, pass 2, fail 0`
+    (`rodada4/verde-casca-boot-catalogo.txt`).
+  - Fatia + adjacentes (`casca-tutor`, `casca-boot-catalogo`, `casca-estrutural`,
+    `casca-xournal-e2e-sonda`, `casca-b11-exportwhere`, `isolamento-captura`,
+    `casca-leitor-conversas`, `casca-b11-biblioteca-restante`,
+    `casca-retomada-legada`, `casca-r12-followup`, `casca-shim-bloco`,
+    `casca-shim`): `ℹ tests 113, pass 113, fail 0` (`rodada4/fatia-adjacentes.txt`).
+  - `npm test` inteiro em bash: `ℹ tests 998, pass 995, fail 0, skipped 3`
+    (`rodada4/npm-test-resumo.txt`).
+  - `npm run check`: `check: sintaxe ok em 391 arquivos.` (`rodada4/check.txt`).
+  - `npm run verify:fidelidade`: `verify:fidelidade: ok — 673 arquivos conferem com
+    desk/src v1.5.3 (nenhum byte divergiu).` (`rodada4/fidelidade.txt`).
+  - Gerador 2×: `gerar-shim-casca: shim inalterado
+    (sha256-iv7VqzhL2yXkqbduirv0AamUbTcppMdz1DyRlAuTQxo=)` nas duas passagens
+    (`rodada4/gerador-1.txt`, `gerador-2.txt`); `shasum -a 256 casca.html` =
+    `342bb8a7dda0a13b1246391d684d1712f5cfcaf1cdbdafadc2c3ce7970bf6f1b`
+    (`rodada4/gerador-sha256.txt`). O gerador ganhou `src/study/study-plan.mjs` em
+    `MODULOS_EMBUTIDOS` e no regex de remoção do import
+    (`scripts/gerar-shim-casca.mjs:29` e `:107`); `casca.html` só foi escrito pelo
+    gerador.
+  - Build `.app` pela trava (`../comum/pesado.sh ./node_modules/.bin/tauri build
+    --config '{"bundle":{"macOS":{"signingIdentity":"Learning Canvas Code Signing"}}}'
+    --bundles app`, `CARGO_HOME=/Volumes/Hd 1tb/summa-slices/cargo-home`,
+    `CARGO_TARGET_DIR=~/Library/Caches/summa-nativo/target-tauri`): exit 0,
+    `Summa.app` 25.73 MiB, md5 do binário na cópia temporária própria
+    `efadbb55ba28c06a3ecd2943652cfbb3` (`rodada4/build-app.txt`, `app-md5.txt`);
+    prebuild do build registrou `shim inalterado (sha256-iv7Vqz…=)`.
+  - `test:janela` 10/10 com essa cópia: `10/10 casos passaram em 58.3 s`
+    (`rodada4/janela-10casos-final.log`), incluindo `casca-livre (13.7 s) …
+    livre_px desvio=11` e `casca-curso (10.9 s) linhas casca=127 … desvio=13`.
+- **Grep de consumidores**: `studyPlan === null`/`studyPlan: null` em
+  `casca-real`/`tests`/`scripts` só restou nos testes ajustados (fora `casca-real/src`,
+  intocado); `sessions[0].title` não sobrou em shim nem testes. O fallback
+  `estadoEmMemoria.studyPlan || {...}` de `planoAtual` continua válido (objeto sempre
+  presente).
+- **Isolamento/limpeza**: `~/.local/share/opencode/auth.json` por `stat` antes e
+  depois: **2316 bytes, mtime_ns 1789229617905086667** (idêntico). Nenhum processo
+  da fatia vivo (`ps` final); cópia temporária do `.app` removida; disco final
+  `/` com **47.466.860 KiB livres** (≥ 15 GB); árvore limpa após o commit.
+
+### Lacunas da rodada 4 (não decido aceite)
+
+1. **`location.directory` do `POST /api/session` difere em estrutura**: a fiel abre
+   a sessão na pasta por conversa `runtime/opencode-workspaces/<id-do-registro>`
+   (`tutor-engine-host.cjs:224-236` `prepareNative`/`prepareOpenCode`), o porte
+   manda `deps.dirCasca()` (a pasta da casca; o `opencode serve` do Rust roda com
+   `current_dir` em `runtime/opencode-workspaces`, `opencode_processo.rs:252`).
+   O `title` ficou igual (`"Summa"`) e as chaves do corpo são as mesmas (`title`,
+   `location`), mas não há no porte deste round um registro/workspace por conversa
+   para o tutor real; alinhar o diretório exigiria criar essa pasta no Rust/host.
+2. **Sem nova captura da fiel ou do serve real nesta rodada curta**: a comparação
+   usou a captura fiel da rodada 3 (Electron isolado com o `fake-opencode.mjs` da
+   própria 1.5.3) e o shim do porte em harness sem rede com `tutorReal: true`; o
+   `test:janela` segue com serve fake (`SUMMA_NATIVO_SEM_REDE=1`), como nas rodadas
+   2 e 3.
+3. **`studyPlan` salvando PDF**: o `sanitizeStudyPlan` do porte é chamado sem
+   `{allowed}` no `save` (o fiel passa o conjunto de PDFs autorizados e limpa link
+   não autorizado); fora do escopo desta rodada, que pedia o objeto padrão em toda
+   origem.

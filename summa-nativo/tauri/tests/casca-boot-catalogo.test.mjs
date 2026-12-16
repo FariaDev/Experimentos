@@ -69,7 +69,7 @@ test('boot Livre com tutor não espera GET /api/model nem Zen: init entrega os d
   const dados = await comPrazo(desk.init(), 1000, 'desk.init() livre com catálogo/Zen pendentes');
   assert.equal(dados.courseId, 'mesa-free');
   assert.equal(dados.state.courseId, 'mesa-free');
-  assert.equal(dados.state.studyPlan, null);
+  assert.deepEqual(dados.state.studyPlan, {tasks: [], notes: '', exams: [], examDismissedOn: ''});
   assert.equal(dados.session, 'tutor/ses_local_1');
   const leiturasCatalogo = chamadas.filter(([c, a]) => c === 'casca_tutor_http' && a?.metodo === 'GET' && a?.rota === '/api/model');
   assert.equal(leiturasCatalogo.length, 0, 'boot livre não deve chamar GET /api/model antes de entregar a mesa');
@@ -79,7 +79,7 @@ test('boot Livre sem tutor entrega a mesa com caminho free-session e não chama 
   const {desk, chamadas} = await carregarBootLivre({sufixo: 'sem-tutor', tutorLigado: false});
   const dados = await comPrazo(desk.init(), 1000, 'desk.init() livre sem tutor');
   assert.equal(dados.courseId, 'mesa-free');
-  assert.equal(dados.state.studyPlan, null);
+  assert.deepEqual(dados.state.studyPlan, {tasks: [], notes: '', exams: [], examDismissedOn: ''});
   assert.match(String(dados.session), /^free-session:/);
   assert.ok(!chamadas.some(([c]) => c === 'casca_tutor_http' || c === 'casca_tutor_subir'), 'sem tutor o boot não chama HTTP nem sobe a ponte');
 });

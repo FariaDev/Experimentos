@@ -232,6 +232,18 @@ export function rotuloDataHoraTutor(data = new Date()) {
 }
 
 /**
+ * O título que a fiel põe no corpo do `POST /api/session`:
+ * `sessionTitle()` em `opencode-tutor-host.cjs:113` traduz
+ * `opencode.session.title` (`pt-BR.json:1967` e `en.json:1967` = "Summa"),
+ * o mesmo fallback de `opencode-adapter.cjs:204`; não é o rótulo
+ * `label` data/hora do cabeçalho.
+ * @returns {string}
+ */
+export function tituloSessaoServidorTutor() {
+  return 'Summa';
+}
+
+/**
  * Mensagem codificada no fio do i18n fiel (`message(key,args)` de
  * `src/i18n.mjs`): o renderer traduz pelo catálogo da UI e o teste compara a
  * chave e os argumentos sem depender do idioma.

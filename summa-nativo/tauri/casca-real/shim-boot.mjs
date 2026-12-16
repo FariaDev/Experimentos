@@ -22,6 +22,11 @@ import {criarSessoesLivres} from './livre-metodos.mjs';
 import {criarMateriaisLivres} from './livre-materiais.mjs';
 import {normalizarLayoutAoGravar, normalizarLayoutCarregado} from './estado-shim.mjs';
 import {criarConjuntoXopp} from './xopp-shim.mjs';
+/* Plano de estudo da 1.5.3 (arquivo fiel copiado, intocado): o padrão
+   `{tasks:[],notes:'',exams:[],examDismissedOn:''}` nasce do
+   `sanitizeStudyPlan` deste módulo (`study-plan.mjs:267`), chamado pelo
+   `sanitizeState`/`sanitizeCourseState` fiel (`desk-state-sanitize.cjs:86`). */
+import {sanitizeStudyPlan} from './src/study/study-plan.mjs';
 import {criarConcessoesLeitor} from './pdf-grants-shim.mjs';
 import {criarMetodosGgbQuadro} from './ggb-quadro.mjs';
 import {appDoRotuloConferir, assinarMenuCheckConferir, criarMetodosConferir} from './conferir-shim.mjs';
@@ -485,7 +490,7 @@ function estadoSintetico() {
     miniAlwaysOnTop: true, inkReading: false, opencodeModel: '', opencodePaidOk: false,
     pdfModels: {}, quadro: null, free: {}, viewLayout: null, layoutPresets: null,
     ggbBase64: '', a11y: null, readingSize: 'normal', readingWidth: 'normal', codeSize: 'normal',
-    pdfDark: 'invert', studyPlan: null, releaseNotesSeen: '', bookmarksVisible: true,
+    pdfDark: 'invert', studyPlan: sanitizeStudyPlan(undefined), releaseNotesSeen: '', bookmarksVisible: true,
     /* B.11 fatia 19: a matéria corrente (o `courseId` do desk.json fiel e o
        `activeCourseId` que o ramo de config lê); `mesa-free` é a Livre. */
     courseId: 'curso-b1', activeCourseId: 'curso-b1',
@@ -540,6 +545,10 @@ function sanitizarRotacoesPdf(valor) {
 function sanitizarLeitorRestaurado(estado) {
   if (!PDF_DARK_VALIDOS.has(estado.pdfDark)) estado.pdfDark = 'invert';
   estado.pdfRotations = sanitizarRotacoesPdf(estado.pdfRotations);
+  /* O `sanitizeState` fiel (`desk-state-sanitize.cjs:86`) passa o
+     `studyPlan` salvo pelo `sanitizeStudyPlan`: ausente/inválido vira o
+     plano vazio objeto, nunca `null`. */
+  estado.studyPlan = sanitizeStudyPlan(estado.studyPlan);
 }
 
 function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: false, binario: '', versaoAntiga: ''}) {
@@ -554,6 +563,7 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
     platform: plataformaAtual(),
   };
   const estado = estadoSalvo ?? estadoSintetico();
+  estado.studyPlan = sanitizeStudyPlan(estado.studyPlan);
   /* B.11 fatia 13 (ESTADO-CRU): o layout sai normalizado como no
      `deskLayout` fiel, mesmo com o salvo fora de faixa/tipo. */
   Object.assign(estado, normalizarLayoutCarregado(estado));
@@ -650,7 +660,7 @@ const inicioDaSessaoTutor = Date.now();
 let sessaoAtualVar = {
   id: SESSAO_TUTOR, path: DESCRITOR_TUTOR, label: rotuloDataHoraTutor(new Date(inicioDaSessaoTutor)),
   engine: 'opencode', preview: '', started: inicioDaSessaoTutor,
-  file: DESCRITOR_TUTOR, title: rotuloDataHoraTutor(new Date(inicioDaSessaoTutor)), at: inicioDaSessaoTutor,
+  file: DESCRITOR_TUTOR, at: inicioDaSessaoTutor,
   origin: 'mesa', model: '',
 };
 
@@ -2105,7 +2115,7 @@ const livreSessoes = criarSessoesLivres({
     if (!tutorLigado() || typeof registro.nativePath !== 'string' || !registro.nativePath.startsWith('tutor/')) return;
     trocarSessaoAtual({
       id: registro.nativePath.slice('tutor/'.length), path: registro.nativePath, file: registro.nativePath,
-      label: registro.title || registro.id, title: registro.title || registro.id, engine: 'opencode',
+      label: registro.title || registro.id, engine: 'opencode',
       origin: 'mesa', started: Date.parse(registro.createdAt) || 0, at: Date.parse(registro.updatedAt) || 0,
       preview: '', model: '',
     });
@@ -2369,7 +2379,7 @@ async function adotarSessaoCorrenteDaLoja() {
   const entrada = (loja.sessions || []).find((/** @type {any} */ s) => s?.id === loja.current);
   if (!entrada?.id || typeof entrada.path !== 'string' || !entrada.path) return;
   trocarSessaoAtual({
-    id: entrada.id, path: entrada.path, label: entrada.label, title: entrada.label,
+    id: entrada.id, path: entrada.path, label: entrada.label,
     preview: entrada.preview, at: entrada.started, started: entrada.started,
     engine: 'opencode', origin: 'mesa', model: entrada.model || '',
   });
@@ -2390,7 +2400,7 @@ async function restaurarPendentesDaMesa(dados) {
 
 /** O retrato da matéria guardado ao entrar na Livre (o porte tem uma). @type {any} */
 let cursoAntesDoLivre = null;
-const CAMPOS_SNAPSHOT_CURSO19 = ['pdfs', 'pdfRotations', 'study', 'draft', 'referenceVisible', 'chatWidth', 'calcHeight', 'pdfSplit', 'ggbBase64', 'session'];
+const CAMPOS_SNAPSHOT_CURSO19 = ['pdfs', 'pdfRotations', 'study', 'studyPlan', 'draft', 'referenceVisible', 'chatWidth', 'calcHeight', 'pdfSplit', 'ggbBase64', 'session'];
 
 /** @returns {Record<string, any>} os campos da matéria corrente */
 function snapshotCursoAtual19() {
@@ -2441,6 +2451,7 @@ async function trocarCursoLivre(idBruto) {
     const base = estadoSintetico();
     estadoEmMemoria = {
       ...estadoEmMemoria, pdfs: base.pdfs, pdfRotations: base.pdfRotations, study: base.study,
+      studyPlan: base.studyPlan,
       draft: base.draft, referenceVisible: base.referenceVisible, chatWidth: base.chatWidth,
       calcHeight: base.calcHeight, pdfSplit: base.pdfSplit, ggbBase64: base.ggbBase64,
       session: '', courseId: id, activeCourseId: id,
@@ -4411,6 +4422,11 @@ const deskReal = {
        layout no núcleo e o host cerca o estudo ao conjunto autorizado
        antes de persistir. */
     Object.assign(estadoEmMemoria, normalizarLayoutAoGravar(antesDoSave, estado));
+    /* O `saveState` fiel (`desk-state-host.cjs:42`): `studyPlan` ausente
+       mantém o atual; presente passa pelo `sanitizeStudyPlan`. */
+    estadoEmMemoria.studyPlan = estado?.studyPlan === undefined
+      ? sanitizeStudyPlan(estadoEmMemoria.studyPlan)
+      : sanitizeStudyPlan(estado.studyPlan);
     estadoEmMemoria.study = await conjuntoXopp.cercearNaoAutorizado(estadoEmMemoria.study || {});
     if (estadoEmMemoria.courseId === ID_LIVRE && livreSessoes.atualizarSessao(snapshotEstadoLivre())) {
       estadoEmMemoria.free = livreSessoes.brutoEstado();
@@ -5167,7 +5183,7 @@ async function abrirLegado(token, courseIdHint = '') {
     const entrada = await adotarConversaLegadaOpencode(token, dados);
     sesLegado = String(entrada.id || '');
     trocarSessaoAtual({
-      id: entrada.id, path: entrada.path, label: entrada.label, title: entrada.label,
+      id: entrada.id, path: entrada.path, label: entrada.label,
       preview: entrada.preview, at: entrada.started, started: entrada.started,
       engine: 'opencode', origin: 'mesa', model: entrada.model || '',
     });
@@ -5512,6 +5528,7 @@ function backupPreguicoso() {
             const salvo = JSON.parse(lido.estadoJson);
             if (salvo && typeof salvo === 'object') {
               estadoEmMemoria = {...estadoSintetico(), ...salvo};
+              estadoEmMemoria.studyPlan = sanitizeStudyPlan(estadoEmMemoria.studyPlan);
               const cursoSalvo = salvo.courseId || salvo.activeCourseId;
               if (cursoSalvo) estadoEmMemoria.courseId = estadoEmMemoria.activeCourseId = cursoSalvo;
               livreSessoes.restaurar(estadoEmMemoria.free);

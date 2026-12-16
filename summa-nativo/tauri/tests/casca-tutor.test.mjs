@@ -250,11 +250,14 @@ test('init com tutor ligado anuncia o binário do fake e a sessão local', async
   assert.equal(dados.visibleEngines[0], 'opencode');
   /* O rótulo inicial é a data/hora do host fiel ("DD/MM, HH:MM"), que o
      renderer mostra como "Sessão de <data, hora>" — sem "(fake B.3)" e sem
-     trocar por "Conversa N" nem pelo título de servidor "Summa". */
+     trocar por "Conversa N" nem pelo título de servidor "Summa". A fiel
+     não manda `title` no descritor da sessão (só `label`). */
   assert.match(dados.sessions[0].label, /^\d{2}\/\d{2}, \d{2}:\d{2}$/);
-  assert.equal(dados.sessions[0].title, dados.sessions[0].label);
-  /* A fiel nasce sem plano sintético: o gatilho fica em "Plano" seco. */
-  assert.equal(dados.state.studyPlan, null);
+  assert.equal(Object.hasOwn(dados.sessions[0], 'title'), false);
+  /* A fiel nasce sem plano sintético, mas com o plano vazio saneado
+     (`sanitizeStudyPlan(undefined)` de study-plan.mjs:267): objeto, não
+     `null` — o gatilho fica em "Plano" seco. */
+  assert.deepEqual(dados.state.studyPlan, {tasks: [], notes: '', exams: [], examDismissedOn: ''});
 });
 
 test('connect devolve estado, modelos, níveis e sessão nos formatos do host real', async () => {
@@ -268,8 +271,10 @@ test('connect devolve estado, modelos, níveis e sessão nos formatos do host re
   assert.equal(resultado.models[1].free.is, false);
   assert.equal(resultado.models.length, 2);
   /* Nenhum rótulo de sessão carrega o marcador "(fake B.3)" — nem com
-     o tutor fake dos testes, quanto mais com o real. */
-  assert.ok(resultado.sessions.every((/** @type {{label?: string, title?: string}} */ s) => !String(s.label || s.title || '').includes('fake')));
+     o tutor fake dos testes, quanto mais com o real. O descritor da
+     sessão em `sessions` segue a fiel (`courseSessions`), sem `title`. */
+  assert.ok(resultado.sessions.every((/** @type {{label?: string}} */ s) => !String(s.label || '').includes('fake')));
+  assert.ok(resultado.sessions.every((/** @type {Record<string, unknown>} */ s) => !Object.hasOwn(s, 'title')));
   assert.deepEqual(resultado.levels, []); // B.8: sem seleção, sem níveis (chip desligado)
   assert.equal(resultado.session, 'tutor/ses_local_1'); // B.8: path da sessão, como o host real
   assert.equal(resultado.sessions[0].path, 'tutor/ses_local_1');
@@ -401,7 +406,7 @@ test('tutor real sem o fake sobe para listar provedores, envia id e modelo nativ
     const nova = await real.newSession();
     assert.equal(nova.session, 'tutor/ses_abc0123456SegundaSessao');
     assert.equal(criacoes.length, 2);
-    assert.ok(criacoes.every((pedido) => /^\d{2}\/\d{2}, \d{2}:\d{2}$/.test(pedido.title)), 'título da sessão no servidor = prefixo data/hora do host fiel (sem assunto na sessão nova)');
+    assert.ok(criacoes.every((pedido) => pedido.title === 'Summa'), 'título da sessão no servidor = opencode.session.title da fiel ("Summa")');
   } finally {
     globalThis.__TAURI_INTERNALS__.invoke = invokeFake;
   }
