@@ -149,3 +149,68 @@ C. **NSIS-only:** tirar o MSI do assert permanente (mantendo a
 Recomendo A, com C como rede se A esbarrar no mesmo custo de CI.
 Em qualquer opção, o `[x]` do item 10 sai só com a revisão do Duet.
 
+## Adendo 2026-12-15 22:22 — opção A tentada, parada por regra (DECISÃO de novo)
+
+O Duet ratificou a opção A (`pedido-notificacoes-runtime-windows.md`).
+Branch sincronizada com `origin/summa-nativo/fase-1` (merge `01318ad`,
+sem conflito; passo de prova preservado) antes de editar.
+
+Implementado: `garantir_atalho_iniciar()` em `notificacao.rs` (chamada
+por `instalar_foco` na abertura, como `main.cjs:172` chama a fiel):
+relê o atalho, reescreve só se divergir de alvo/pasta/ícone/AUMID/
+descrição, falha vira log; pula exe de `target/debug|release`.
+Vermelho→verde real: testes novos da lógica pura falharam sem as
+funções (6 erros de compilação), depois módulo verde (7, depois 8
+testes com `achar_summa_lnk`); check/fidelidade/guardas-ci locais
+verdes. O código `cfg(windows)` não compila no Mac, então antes do
+push final da rodada montei sonda em `/tmp` só com `windows 0.62.2`
+e as funções exatas: `cargo check --target x86_64-pc-windows-msvc`
+via `pesado.sh` exit 0 (o check do crate inteiro para no build C do
+`aws-lc-sys`, alheio a esta fatia).
+
+Runs da opção A (todas com log lido inteiro antes do push seguinte;
+Linux/macOS verdes em todas):
+
+1. [49668864083](https://github.com/FariaDev/Experimentos/actions/runs/49668864083) — Build Windows: 27 erros de API da windows 0.62.2 (caminhos/assinaturas palpited) — corrigidos conferindo a fonte da crate em cache.
+2. [49672256056](https://github.com/FariaDev/Experimentos/actions/runs/49672256056) — Build: 6 erros (utf16, `GetPath` gated por `Win32_Storage_FileSystem`, union `ManuallyDrop`, `PWSTR::to_string` unsafe).
+3. [49681014710](https://github.com/FariaDev/Experimentos/actions/runs/49681014710) — Build: 4 erros (deref no `Anonymous` errado, `CoCreateInstance`/união fora de `unsafe`).
+4. [49685935359](https://github.com/FariaDev/Experimentos/actions/runs/49685935359) — **compila e roda**; passo de prova vermelho: o runtime grava só o atalho do `%APPDATA%` (na prova, o roaming temporário do isolamento) e o `Summa.lnk` real do MSI em `%ProgramData%\...\Programs\Summa\` segue com o identifier (`aumidAposLancar=dev.fariaexperiments...`). NSIS verde; notificação aceita nos dois.
+5. [49690424096](https://github.com/FariaDev/Experimentos/actions/runs/49690424096) — passo de prova vermelho de novo: ao atualizar o atalho comum do MSI, o app **crashou com `0xC0000005` (ACCESS VIOLATION)** logo depois de garantir o do usuário (`entregou=null`, `aumidPos=(vazio)` — a propriedade sumiu do atalho comum). NSIS verde; toast direto aceito.
+
+Parei aqui pela regra (2 vermelhos seguidos no passo de prova, com
+3 de build antes): commit deste adendo é **local, sem push**.
+
+### Hipótese do crash (run 49690424096) e opções para o Duet
+
+O crash acontece na primeira atualização do atalho comum do MSI
+(`ler_detalhes_atalho`/`gravar_atalho` sobre o `Summa.lnk`
+advertised em `%ProgramData%`), que não acontece na fase NSIS (sem
+atalho comum). Candidatos não separados: `Load(STGM_READWRITE)`/
+`GetPath` sobre shortcut advertised; escrita do `PROPVARIANT`
+VT_LPWSTR com cópia `CoTaskMemAlloc` liberada após `Commit`;
+`PropVariantClear` sobre valor devolvido pelo `GetValue`. A run 4
+prova que garantir só o atalho do usuário funciona sem crash nos
+dois instaladores (o log traz `atalho Iniciar garantido` com o
+AUMID da fiel nas duas fases).
+
+Opções:
+
+A2. **Runtime só no atalho do usuário** (recomendado): remover a
+    atualização dos comuns; o MSI mantém o identifier no atalho
+    comum, mas o primeiro lançamento cria/atualiza o
+    `%APPDATA%\...\Programs\Summa.lnk` com a fiel (o que o usuário
+    fixa e busca). A prova do CI passa a conferir esse atalho
+    pós-lançamento para o MSI (registrando pré/pós), sem tocar o
+    `ProgramData`. Mudança pequena, evidência da run 4 a favor.
+A1. **Depurar o crash no Windows real** (máquina do Lucas/Duet com
+    o app instalado via MSI + debugger): separar ler de gravar e o
+    ponto exato; depois retomar a atualização dos comuns. Mais
+    ciclos de CI cegos sem isso tendem a repetir o vermelho.
+C. **NSIS-only** (da decisão anterior): tirar o MSI do assert,
+    mantendo a medição no log; runtime segue só com o atalho do
+    usuário se o Duet quiser a paridade da fiel sem o assert.
+
+Commits da opção A (com merge): `06d2f50`, `1a9c408`, `700f251`,
+`4c3a771`, `3f5830c`. Item 10 segue `[~]` até revisão/merge do
+Duet. Disco final: ver `df -k /` no relatório da entrega.
+
