@@ -16,6 +16,14 @@ corrigidos (hora, copiar, bolha) nos dois temas**; o residual do escopo
 (79/tema, idêntico antes/depois) é só KaTeX/código/serializações de motor,
 com as 89 caixas de bloco iguais (prova abaixo).
 
+> **Decisão do Duet (16/12 04:21 e 05:25 BRT), vale sobre o texto desta fatia:**
+> os 79 ESTILO/CAIXA por tema de KaTeX/código e o bloco `pre` (borda
+> superior 1 px acima, `const` 45→47 px) **não são diferença aceita** nem
+> veredito de motor. O item 3 segue `[~]`, dono porte/orquestradora;
+> próximo passo: comparar nos dois motores a fonte monoespaçada resolvida,
+> o `line-height` e o padding do `pre` (e a métrica dos glifos KaTeX), e
+> corrigir no shim o que for de produto.
+
 ## Método
 
 - Fiel 1.5.3 **somente leitura** (`f1-ref153-base/ref153`; symlink temporário
@@ -279,7 +287,7 @@ Resultado idêntico nos dois temas (`claro` e `escuro`):
   temas. O restante do escopo (79/tema) é o residual de motor acima
   (KaTeX/código só-glifo provado por caixas de bloco + serializações),
   o mesmo da fatia `tutor-real-tela-inteira` — segue `[~]`, não vira
-  `[x]`; a decisão de aceite é do Duet.
+  `[x]`; o Duet decidiu (04:21) que não é aceite: ver a nota no topo.
 - O aprendizado do `content-visibility` no WebKit é não determinístico
   por corrida (medido 160 uma vez em `cf55a00`, 68 nas nossas 8
   corridas com e sem o gesto de aprender). Se uma pessoa rolar rápido
