@@ -1011,7 +1011,16 @@ lateral = criarLateral({
  */
 async function lerCatalogoTutor(keepFree = true) {
   if (configCasca?.tutorReal === true) await garantirTutor();
-  const resposta = await tutorHttp('GET', '/api/model');
+  let resposta = await tutorHttp('GET', '/api/model');
+  /* O serve recém-subido responde `data` vazio enquanto o catálogo
+     aquece (medido: 0 modelos na 1ª sonda, 92 ~3 s depois). Sem a
+     espera, o connect de boot resolve a seleção salva contra o
+     vazio, `state.model` nasce nulo e o chip fica "automático"
+     mesmo com modelo salvo e catálogo já quente depois. */
+  for (let tentativa = 0; tentativa < 8 && catalogoDoServe(resposta.payload).length === 0; tentativa++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    resposta = await tutorHttp('GET', '/api/model');
+  }
   catalogoCruTutor = resposta.payload;
   return anotarModelos(catalogoDoServe(resposta.payload), {keepFree});
 }

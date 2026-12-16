@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-yMd9SbQQKqx7Gr+ff5xox7DYmoNiGLq8frajpoU97gQ=' 'wasm-unsafe-eval' 'sha256-yMd9SbQQKqx7Gr+ff5xox7DYmoNiGLq8frajpoU97gQ=' 'sha256-yMd9SbQQKqx7Gr+ff5xox7DYmoNiGLq8frajpoU97gQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-B31vzy8sMbOAhtN1ybw4FaNY+Nd64iODwsyKZtvTP2c=' 'wasm-unsafe-eval' 'sha256-B31vzy8sMbOAhtN1ybw4FaNY+Nd64iODwsyKZtvTP2c=' 'sha256-B31vzy8sMbOAhtN1ybw4FaNY+Nd64iODwsyKZtvTP2c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -22962,7 +22962,16 @@ lateral = criarLateral({
  */
 async function lerCatalogoTutor(keepFree = true) {
   if (configCasca?.tutorReal === true) await garantirTutor();
-  const resposta = await tutorHttp('GET', '/api/model');
+  let resposta = await tutorHttp('GET', '/api/model');
+  /* O serve recém-subido responde `data` vazio enquanto o catálogo
+     aquece (medido: 0 modelos na 1ª sonda, 92 ~3 s depois). Sem a
+     espera, o connect de boot resolve a seleção salva contra o
+     vazio, `state.model` nasce nulo e o chip fica "automático"
+     mesmo com modelo salvo e catálogo já quente depois. */
+  for (let tentativa = 0; tentativa < 8 && catalogoDoServe(resposta.payload).length === 0; tentativa++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    resposta = await tutorHttp('GET', '/api/model');
+  }
   catalogoCruTutor = resposta.payload;
   return anotarModelos(catalogoDoServe(resposta.payload), {keepFree});
 }

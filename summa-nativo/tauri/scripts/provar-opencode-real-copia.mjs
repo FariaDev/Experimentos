@@ -237,7 +237,10 @@ try {
     'click', String(FRACOES.configuracoes[0]), String(FRACOES.configuracoes[1]), 'wait', '4000');
   await fotografar(filho1.pid, path.join(saida, `porte-${tema}-provedores.png`));
   await despejarArvore(filho1.pid, path.join(saida, `porte-${tema}-ax-provedores.txt`));
-  await gestos(filho1.pid, 'key', 'esc', 'wait', '1000', 'key', 'esc', 'wait', '1000');
+  /* Cancelar fecha o diálogo mesmo com o foco no campo de busca
+     (ESC sozinho não fecha nesse estado); dois ESCs limpam menus. */
+  await gestos(filho1.pid, 'click', '0.857', '0.957', 'wait', '2000',
+    'key', 'esc', 'wait', '1000', 'key', 'esc', 'wait', '1000');
   await fotografar(filho1.pid, path.join(saida, `porte-${tema}-pos-esc.png`));
   await escreverPrompt(filho1, PERGUNTA);
   await fotografar(filho1.pid, path.join(saida, `porte-${tema}-pre-envio.png`));

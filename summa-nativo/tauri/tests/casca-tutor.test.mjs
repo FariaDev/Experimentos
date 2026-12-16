@@ -185,6 +185,8 @@ test('turno de verdade contra o fake servindo: prompt aceito, deltas KaTeX e set
 const comandosTutor = [];
 const estudo = new Map();
 let recusarPrompt = false;
+/* Primeiras respostas de GET /api/model vazias (serve aquecendo). */
+let catalogoVazioRestante = 0;
 const MODELOS_HTTP = {data: [
   {id: 'deepseek-v4.1-flash-free', providerID: 'opencode', name: 'DeepSeek V4.1 Flash Free', capabilities: {input: ['text', 'image']}, variants: [{id: 'low'}, {id: 'high'}], cost: [{input: 0, output: 0}], limit: {context: 200000}},
   {id: 'gpt-5.5', providerID: 'opencode', name: 'GPT 5.5', capabilities: {input: ['text', 'image']}, variants: [{id: 'high'}], cost: [{input: 1.25, output: 10}], limit: {context: 400000}},
@@ -207,7 +209,10 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_tutor_http') {
       const {metodo, rota} = args;
       if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: 'ses_sumnativo-b3'}}};
-      if (metodo === 'GET' && rota === '/api/model') return {status: 200, payload: MODELOS_HTTP};
+      if (metodo === 'GET' && rota === '/api/model') {
+        if (catalogoVazioRestante > 0) { catalogoVazioRestante -= 1; return {status: 200, payload: {data: []}}; }
+        return {status: 200, payload: MODELOS_HTTP};
+      }
       if (metodo === 'GET' && rota === '/api/model/default') return {status: 200, payload: {data: {id: 'deepseek-v4.1-flash-free', providerID: 'opencode'}}};
       if (metodo === 'GET' && rota === '/api/integration') {
         return {status: 200, payload: {data: [
@@ -262,6 +267,7 @@ test('connect devolve estado, modelos, níveis e sessão nos formatos do host re
   assert.equal(resultado.capabilities.retryLastTurn, true); // B.8 nº 8
   assert.ok(comandosTutor.some(([c]) => c === 'casca_tutor_subir'));
 });
+
 
 test('prompt aceito abre o turno no ouvinte onEvent e devolve streaming', async () => {
   /** @type {Array<Record<string, any>>} */
@@ -579,4 +585,28 @@ test('provedores: com o serve respondendo, a lista e a curada da fiel mesmo sem 
   /* Os outros: conectados primeiro, ordem por nome — o subconjunto fiel. */
   assert.deepEqual(lista.others.map((/** @type {{id: string}} */ p) => p.id), ['anthropic', 'meta', 'opencode']);
   assert.equal(lista.binary, '/fake/opencode');
+});
+
+/* Por último e com módulo fresco: os testes acima deixam a seleção
+   em cache no módulo já importado, o que mascararia a resolução
+   contra o catálogo. Regressão do chip "automático" ao vivo: no
+   boot, o serve responde `data` vazio por alguns segundos;
+   resolver contra o vazio fazia `state.model` nascer nulo. */
+test('connect com o catálogo ainda aquecendo espera a lista antes de resolver a seleção salva (chip com o nome do modelo)', async () => {
+  estudo.set('tutor-sessoes.json', JSON.stringify({
+    counter: 0, current: '', sessions: [], selecao: 'opencode/gpt-5.5', resumos: {},
+  }));
+  catalogoVazioRestante = 2;
+  try {
+    await import('../casca-real/shim-boot.mjs?chip-aquecendo=1');
+    const deskFresco = globalThis.window.desk;
+    const antes = comandosTutor.filter(([c, a]) => c === 'casca_tutor_http' && a.rota === '/api/model').length;
+    const resultado = await deskFresco.connect('identidade-chip-aquecendo');
+    const depois = comandosTutor.filter(([c, a]) => c === 'casca_tutor_http' && a.rota === '/api/model').length;
+    assert.equal(resultado.state.model?.id, 'gpt-5.5');
+    assert.equal(resultado.state.model?.name, 'GPT 5.5');
+    assert.ok(depois - antes >= 3, `esperado ao menos 3 leituras do catálogo (2 vazias + a quente), vieram ${depois - antes}`);
+  } finally {
+    catalogoVazioRestante = 0;
+  }
 });

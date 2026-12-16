@@ -45,6 +45,11 @@ provedor/modelo, caminhos de captura e metadados.
   passa a subir o servidor sem a guarda `tutorReal` (como o
   `acquireAuth` fiel). Rótulo inicial da sessão do tutor:
   `'Summa'` em `label` e `title` (nunca "(fake B.3)").
+  Correção posterior do chip: `lerCatalogoTutor` espera o
+  catálogo aquecer quando o serve responde `data` vazio
+  (até 8 tentativas de 1 s) antes de devolver a lista — sem
+  isso o connect de boot resolvia a seleção salva contra o
+  vazio e o chip nascia "automático" (ver Lacunas).
 - `casca-real/provedores-shim.mjs` — sem ponte ligada, nada de
   `unreachable` prematuro: sobe o servidor e lê `GET /api/integration`;
   falha de subida vira `unreachable` no `catch`, como a fiel.
@@ -65,16 +70,20 @@ provedor/modelo, caminhos de captura e metadados.
 Verde re-executado nesta sessão (o vermelho foi do agente anterior,
 antes das mudanças (a)(b)(c); as asserções novas são as dos casos):
 
-- `node --test tests/casca-tutor.test.mjs` — **19/19**:
+- `node --test tests/casca-tutor.test.mjs` — **20/20**:
   catálogo do connect sem o grátis do Zen e com `keepFree` no
   seletor; `settings` mantém o grátis do Zen e o chip resolve a
   seleção salva fora do connect; provedores sobem o serve e
   devolvem a lista curada da fiel (`openai`, `xai` conectados;
   demais conectados primeiro por nome); nenhum rótulo de sessão
-  com o marcador fake.
+  com o marcador fake. Caso novo do chip: com as duas primeiras
+  respostas de `/api/model` vazias (serve aquecendo), o connect
+  espera a lista e `state.model` resolve a seleção salva com o
+  nome do modelo — vermelho com a espera desligada e verde com
+  ela ligada, re-executado nas duas condições.
 - Adjacentes: `casca-retomada-legada` +
   `casca-retomada-sidechat-legado` — **14/14** (tutor+retomadas
-  33/33); `casca-tutor-b8` + `casca-tutor-bolhas` +
+  34/34); `casca-tutor-b8` + `casca-tutor-bolhas` +
   `casca-tutor-b11` — **20/20**.
 
 ## Modelo grátis (custo zero)
@@ -98,9 +107,12 @@ para as cópias):
 
 - Porte claro (`porte-claro-chat2.png`): dois turnos "ok" na mesma
   conversa após reabrir; cabeçalho "Conversa 1" (sem "(fake B.3)");
-  chip "automático".
-- Porte escuro (`porte-escuro-chat2.png`): idem no tema escuro;
-  turno do tema claro persistido na cópia somado ao novo.
+  chip "Muse Ember 1.1 Free" (após a correção do aquecimento —
+  as corridas do porte desta entrega já nasceram com o build
+  corrigido).
+- Porte escuro (`porte-escuro-chat2.png`): idem no tema escuro,
+  com o mesmo chip; turno do tema claro persistido na cópia
+  somado ao novo.
 - Fiel clara (`fiel-claro-chat2.png`): dois turnos "ok" após
   reabrir; chip "Muse Ember 1.1 Free"; connect com 126 modelos
   sem Zen (`fiel-claro-modelos.json`, `fiel-claro-connect.json`).
@@ -176,26 +188,31 @@ rebuild assinado — as corridas boas acima são desse build.
   `opencode.db-wal`, `log/opencode.log` — serves vivos do
   Lucas); `config` com 0 alterados. Varredura de segredos
   refeita nos artefatos novos da sonda: 0 hits.
+- Terceira cópia (só para as corridas do fix do chip): mesmo
+  método, em `/tmp`, já apagada. Reais conferidos: `auth.json`
+  idêntico; `data` com 2 alterados (`opencode.db-wal`,
+  `log/opencode.log`); `config` com 0 alterados.
 
 ## Gates
 
 - `node --check` nos dois scripts de prova: OK.
-- Testes: 19/19 + 14/14 + 20/20 (acima).
+- Testes: 20/20 + 14/14 + 20/20 (acima).
 - `npm run check`: sintaxe ok em 339 arquivos.
 - `npm run verify:fidelidade`: ok — 673 arquivos conferem com
   desk/src v1.5.3.
 - `cargo test --manifest-path src-tauri/Cargo.toml opencode`
-  pela trava: 6 passed, 0 failed (328 filtrados).
+  pela trava: 6 passed, 0 failed (328 filtrados) — gate da
+  implementação; o fix do chip não toca Rust.
 - `casca.html` pelo gerador, 3× idêntica:
-  `83fe783ab7b44569a3af23e9c163991567caf014201d70ff34d63ecd886cf80d`.
-- Disco no fim: `/` com 44.092.076 KiB livres; `/Volumes/Hd 1tb`
-  com 257.559.164 KiB livres.
+  `c5c9a1ebfb3086b659a1dbf92608d2e5607f1ec07cfb10b8ae5c834a105362b1`.
+- Disco no fim: `/` com 43.459.572 KiB livres; `/Volumes/Hd 1tb`
+  com 257.261.020 KiB livres.
 
 ## Evidências commitadas (sanitizadas)
 
 `capturas-opencode-paridade/`: `porte-claro-chat2.png`,
 `porte-escuro-chat2.png`, `porte-claro-provedores.png`,
-`porte-chip.png`, `fiel-claro-chat2.png`,
+`fiel-claro-chat2.png`,
 `fiel-escuro-chat2.png`, `fiel-claro-provedores.png`,
 `fiel-escuro-provedores.png`, `fiel-claro-modelos.json`,
 `fiel-escuro-modelos.json`, `fiel-claro-provedores.json`,
@@ -208,23 +225,16 @@ rebuild assinado — as corridas boas acima são desse build.
 - Tela de provedores do porte: **fechada** pela sonda acima —
   `porte-claro-provedores.png` mostra ChatGPT/Grok conectados no
   porte, igual à fiel, além do teste (b).
-- `[~]` Chip do modelo no porte: mostra "automático" mesmo com o
-  modelo grátis selecionado na loja e em uso; a fiel mostra
-  "Muse Ember 1.1 Free" (`porte-chip.png` + árvore AX da sonda:
-  "Tutor ligado: automático" após 60 s de connect assentado).
-  Diagnóstico medido: a loja preserva
-  `selecao: opencode-go/muse-ember-1.1-free`, o catálogo bruto do
-  serve contém o modelo (índice 5 de 92, custo zero) e o teto de
-  200 é o mesmo da fiel — a resolução da seleção está coberta
-  por teste (`settings`/`connect` com o catálogo fake). O que
-  resta é a pintura do chip pelo renderer a partir do connect
-  de boot, feito antes de o catálogo do serve terminar de
-  aquecer (0 modelos nas primeiras sondas, 92 em ~3 s): o chip
-  nasce "automático" e não repinta quando a seleção resolve.
-  Cosmético, sem impacto no envio (respostas nos dois lados);
-  pré-existente desde a fatia `opencode-real`. O item (c) desta
-  fatia era o rótulo "(fake B.3)", corrigido — o cabeçalho do
-  porte agora é o título da sessão, sem marcador.
+- Chip do modelo no porte: **fechado**. A causa era o catálogo
+  ainda vazio no connect de boot (0 modelos nas primeiras
+  sondas, 92 em ~3 s): a seleção salva resolvia contra o vazio
+  e o chip nascia "automático" sem repintar. Com a espera do
+  aquecimento em `lerCatalogoTutor`, as corridas novas do porte
+  mostram o chip "Muse Ember 1.1 Free" nos dois temas
+  (`porte-claro-chat2.png`, `porte-escuro-chat2.png`), igual à
+  fiel. A resolução da seleção já tinha cobertura de teste; o
+  caso novo cobre o aquecimento (vermelho sem a espera, verde
+  com ela).
 - `[~]` Na fiel, a detecção de resposta no DOM expirou os 60 s
   sob contenção (`resposta detectada no DOM: false` nos dois
   temas), mas as capturas de retomada mostram os dois turnos
@@ -246,4 +256,7 @@ a árvore fica limpa na branch `t3/opencode-paridade`.
 A prova complementar de provedores/chip acima entra num terceiro
 commit só de evidência sanitizada + este arquivo (sem mudança de
 código); hash no `git log` da branch.
+A correção do chip (espera do catálogo + teste + casca.html novo)
+entra num quarto commit com este arquivo e as capturas novas do
+porte; hashes no `git log` da branch.
 
