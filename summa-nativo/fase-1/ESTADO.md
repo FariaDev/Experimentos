@@ -797,16 +797,6 @@ Cada item: o que ele precisa fazer e o que já está pronto.
    h1/h2 têm `font-size` fixo em pt (20 pt/14,5 pt). Quebras e escala do
    corpo iguais às da 1.5.3; a correção do pdf-escala não reduziu os
    títulos. Só o Lucas fecha.
-10. **Celular — popover do QR, 1 CAIXA por tema** (item 5 da PARIDADE,
-   `[~]`, Duet 16/12 08:3x BRT, opção b): `span "Ou digite no navegador
-   do celular:"` fiel `[831,440,168,15]` × porte `[831,442,168,14]`
-   (dy=2, dh=1, acima da tolerância de 1 px); pai `.phone-address` 302×52
-   igual; texto/largura/estilos computados iguais. Prova do subagente
-   (`scripts/provar-residual-phonepar.mjs` → `capturas-phone-par-estrutural/residual-popover-prova.txt`):
-   tinta dos glifos no mesmo retângulo relativo ao pai, mesmas quebras,
-   0 pixel forte fora de glifo nos dois temas. Não vale o critério de
-   motor (a caixa anda); não se imita a métrica no CSS do produto. Só o
-   Lucas fecha.
 
 NÃO são do Lucas (seguem com fatias nossas): GeoGebra (prova do
 critério de motor em curso; deslocamento vira correção), seleção/
@@ -5465,3 +5455,9 @@ Sobre entregue (aguardando OK) / OpenCode real (rodando) → A notificacoes (rod
 - Depois de cada merge pré-autorizado: MARCO com sha, CI e o que mudou. Se o Duet achar problema, a orquestradora reverte e avisa.
 - Perfil `prova` (item 1): adotar só se o `tauri build` empacotar com o perfil, com a suíte do Mac e o CI seguindo no release.
 - Lançada `pre-linha-derivada` (OpenCode DeepSeek max, worktree `/Volumes/Hd 1tb/summa-slices/pre-linha-derivada`, base `b110597`). Vivas 4/4: opencode-catalogo, opencode-popover-rolagem-r2, plano-lacunas, pre-linha-derivada. `phone-sonda-fonte` entregue (`18a0e06`). Disco 47 GB livres.
+
+
+### MERGE phone-sonda-fonte e aceite do resíduo 1 (Duet 15:49 BRT; orquestradora 5)
+- Subagente OpenCode `18a0e06`; sync `60a2460`; correção do teste pela orquestradora `7b238da` (import do shim por `file://` URL; o Windows falhou com `ERR_UNSUPPORTED_ESM_URL_SCHEME` no CI `49867213195`). Sonda `phonesonda` só em modo de prova (teste fora de prova). `npm test` em bash 986/983/0/3, check 385, fidelidade 673. CI branch **`49871992836` verde 3 SOs**; Mac `orq5/suite-phone-sonda-fonte.log` janela 10/10 58,1 s, atualizador 4/4, reais 3283/md5 `fb01309e…` iguais. Merge `--ff-only` `7e1a521` → **`7b238da`**; atalho `49876495945` success.
+- **Diferença aceita pelo Duet (critério 16/12 09:13), só no macOS:** popover do QR, `span "Ou digite no navegador do celular:"` fiel `[831,440.43,167.99,14.5]` × porte `[831,441.80,167.99,14.30]` (arredondado dy=2/dh=1); pai `.phone-address` `[831,439.93,302,51.84]` × `[831,440.98,302,51.81]` (cascata 1,05 px ≤ 2 px). Mesma fonte resolvida (`fonts.check('400 11px "IBM Plex Sans"')` true nos dois; IBM Plex Sans 400 normal `loaded`; WOFF2 com o mesmo SHA-256 `ba711a30…`), line-height `15.95px`, padding/margin/borda `0px`, vertical-align `baseline` iguais; largura do span idêntica (mesmas linhas); tinta dos glifos no mesmo lugar no pai e 0 pixel forte fora de glifo nos dois temas (`capturas-phone-par-estrutural/residual-popover-prova.txt`). Lacunas: só macOS, só o estado `waiting`, uma medição por lado (`RESULTADO-PHONE-SONDA-FONTE.md`). O item 10 saiu da lista "Itens [~] que só o Lucas fecha".
+- Item Foto por celular segue `[~]` até a revisão visual do lote pelo Duet; texto da PARIDADE reescrito sem a descrição dos stubs.

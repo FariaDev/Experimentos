@@ -292,10 +292,21 @@ resto 58).
     ainda negava a virada sob o `[x]` foi removido; nenhuma caixa
     mudou nesta nota.
   - [~] Foto por celular (`phoneStart`/`phoneStop`/`phoneStatus` +
-    `onPhoneEvent`): stubs nomeados com o snapshot fiel desligado/erro,
-    logados (followup R12, DECISÃO D23) — dono: fatia do host do telefone
-    (HTTP/QR/Bend no Rust) ou arquivar por DECISÃO; visível sim (sem QR).
-    `phoneStatus` é morto na 1.5.3 (sem chamador): não portar além do stub.
+    `onPhoneEvent`): real no porte (DECISÃO D23, `tauri/RESULTADO-B11-PHONE.md`):
+    os métodos chamam `casca_phone_start/stop/status` do Rust, cujo servidor
+    HTTP na rede local (`src-tauri/src/phone.rs`) serve a página do QR e recebe
+    as fotos (`POST /<token>/photo`); o `phone-event` chega ao `onPhoneEvent`
+    do renderer byte-fiel. `phoneStatus` é morto na 1.5.3 (sem chamador) e
+    devolve o snapshot desligado fiel. Par estrutural travado
+    (`tauri/RESULTADO-PHONE-PAR-ESTRUTURAL.md`, mesclado em `b3c4980`): página
+    do celular 31/31, 0 falhas, 0 pixel diferente nos dois temas (CSP da
+    página = `deCsp` da fiel); popover do QR 11/11 com 1 CAIXA/tema, aceita pelo
+    Duet em 16/12 15:49 como diferença de motor só no macOS (critério 09:13;
+    mesma fonte resolvida, line-height 15,95 px e padding iguais, cascata
+    1,05 px; `tauri/RESULTADO-PHONE-SONDA-FONTE.md`). Segue `[~]` até a revisão
+    visual do lote pelo Duet; lacunas: só macOS, só o estado `waiting`
+    (`received`/`stopped`/`expired`/`error` sem par), uma medição por lado.
+    Dono: porte/orquestradora.
 - [x] Biblioteca de conversas, retomar, exportar conversa (B.8;
   exportar já real na B.3). Fechado pela fatia R2 da revisão
   geral B.11 (`RESULTADO-B11-R2.md`): os três métodos reais sobre
