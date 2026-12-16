@@ -235,8 +235,9 @@ de corrida — o comparador estrutural normaliza a hora).
 ## Hash, disco e limpeza
 
 - `casca.html` sha256 (3×): `9a54c95732a900afe321f3b75082a953265bf5d7d4bafb611f409d4d5bbc339d`
-- Commit local: **HASH_COMMIT** (preencher).
-- `df -k /` ao fim: 39672540 KiB livres (26% usado).
+- Commit local da implementação: `ad1d875aee5806c7dcd194d5f88c793d21d9a08c`
+  (este registro de hash entra no commit seguinte, de documentação).
+- `df -k /` ao fim: 39664764 KiB livres (26% usado).
 - Limpeza: bases próprias `casca-tutormesa-prova` e o symlink
   `casca-b11f5-prova/ref153` removidos; nenhum processo com essas
   bases vivo (conferência final no turno).
