@@ -1,0 +1,15 @@
+{
+  "lado": "porte",
+  "data": "2026-12-16",
+  "metodo": "shim boot com invoke fakeado tutorReal=true (mesmo caminho de apoio-shim.mjs novaDescricao -> POST /api/session); sem rede",
+  "dirCasca": "/tmp/casca-teste-tutor-real",
+  "newSession": "tutor/ses_postmedido1",
+  "criacoes": [
+    {
+      "title": "Summa",
+      "location": {
+        "directory": "/tmp/casca-teste-tutor-real"
+      }
+    }
+  ]
+}

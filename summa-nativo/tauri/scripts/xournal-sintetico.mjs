@@ -5,16 +5,12 @@
    temporários próprios (perfil vazio, nunca os dados reais do Lucas).
    Só as provas locais (fora do CI) usam este ajudante. */
 import {execFile, spawn} from 'node:child_process';
-import {randomBytes} from 'node:crypto';
-import {existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
-import {homedir} from 'node:os';
+import {existsSync, mkdirSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {gzipSync} from 'node:zlib';
 
-import {
-  ambienteIsolado, criarBaseIsolada, lancarAppIsolado, registrarRaizDaProva,
-} from './isolamento-captura.mjs';
+import {ambienteIsolado, criarBaseIsolada} from './isolamento-captura.mjs';
 
 /** Binário do Xournal++ instalado nesta máquina (prova local). */
 export const BINARIO_XOURNAL = '/Applications/Xournal++.app/Contents/MacOS/xournalpp';
@@ -149,78 +145,6 @@ export async function esperarJanela(pid, limiteMs = 120_000) {
     try { return await geometriaJanela(pid); } catch { /* ainda abrindo */ }
     if (Date.now() > limite) throw new Error(`janela do pid ${pid} não apareceu em ${limiteMs} ms`);
     await new Promise((r) => setTimeout(r, 500));
-  }
-}
-
-/**
- * Prova de custo zero + imagem NA CÓPIA: sobe um `opencode serve`
- * efêmero com XDG_* da cópia (senha aleatória só no ambiente do
- * filho, nunca impressa), lê `GET /api/model` com retentativa e
- * devolve os modelos com custo {0,0} e `image` nas capacidades.
- * Nenhum prompt é enviado aqui — é o portão antes de qualquer envio.
- * @param {string} copia pasta com xdg-data/xdg-config da cópia
- * @returns {Promise<Array<{idCompleto: string, custo: {input: number, output: number}}>>}
- */
-export async function modelosGratisComImagemDaCopia(copia) {
-  const binario = path.join(homedir(), '.opencode/bin/opencode');
-  if (!existsSync(binario)) throw new Error(`opencode real não achado em ${binario}`);
-  /* Base isolada própria (sob a cópia temporária) e lançamento pela
-     função única que valida o ambiente: HOME/TMPDIR da base, XDG_* na
-     cópia do login (raiz registrada na limpeza de saída). Nada dos
-     dados reais é aberto pelo serve. */
-  const baseModelos = mkdtempSync(path.join(copia, 'iso-modelos-'));
-  const iso = criarBaseIsolada('xournal-e2e-modelos-serve', baseModelos);
-  registrarRaizDaProva(iso, copia);
-  const workspace = path.join(iso.base, 'workspace');
-  mkdirSync(workspace, {recursive: true});
-  const senha = randomBytes(32).toString('base64url');
-  const env = ambienteIsolado(iso, {OPENCODE_DISABLE_AUTOUPDATE: '1'});
-  env.XDG_DATA_HOME = path.join(copia, 'xdg-data');
-  env.XDG_CONFIG_HOME = path.join(copia, 'xdg-config');
-  for (const k of Object.keys(env)) {
-    if (/^(OPENAI_API_KEY|OPENCODE_(API_KEY|CONFIG|CONFIG_DIR|CONFIG_CONTENT|MODELS_PATH|MODELS_URL|SERVER_PASSWORD)|SUMMA_NATIVO_FAKE_OPENCODE|LEARNING_DESK_(OPENCODE|RUNTIME))$/i.test(k)) delete env[k];
-  }
-  env.OPENCODE_PASSWORD = senha;
-  const filho = lancarAppIsolado(iso, binario, ['serve', '--hostname', '127.0.0.1', '--port', '0'],
-    {cwd: workspace, env, stdio: ['ignore', 'pipe', 'pipe']});
-  let saida = '';
-  const basePromessa = new Promise((resolve, rejeitar) => {
-    const limite = setTimeout(() => rejeitar(new Error(`serve da cópia não anunciou a porta; saída=${saida.slice(-300)}`)), 45000);
-    filho.stdout?.on('data', (pedaco) => {
-      saida += String(pedaco);
-      const achado = /listening on (http:\/\/127\.0\.0\.1:\d+)/.exec(saida);
-      if (achado) { clearTimeout(limite); resolve(achado[1]); }
-    });
-  });
-  try {
-    const base = /** @type {string} */ (await basePromessa);
-    const cred = Buffer.from(`opencode:${senha}`).toString('base64');
-    /** @type {any[]} */
-    let dados = [];
-    for (let tentativa = 0; tentativa < 30 && dados.length === 0; tentativa++) {
-      const resp = await fetch(`${base}/api/model`, {headers: {Authorization: `Basic ${cred}`}});
-      const corpo = await resp.json().catch(() => null);
-      dados = Array.isArray(corpo?.data) ? corpo.data : [];
-      if (dados.length === 0) await new Promise((r) => setTimeout(r, 2000));
-    }
-    /** @type {Array<{idCompleto: string, custo: {input: number, output: number}}>} */
-    const provados = [];
-    for (const bruto of dados) {
-      const provedor = String(bruto?.providerID || '');
-      const id = String(bruto?.id || bruto?.modelID || '');
-      const faixa = Array.isArray(bruto?.cost) ? bruto.cost[0] : bruto?.cost;
-      const caps = Array.isArray(bruto?.capabilities?.input) ? bruto.capabilities.input : [];
-      if (provedor && id && faixa?.input === 0 && faixa?.output === 0 && caps.includes('image')) {
-        provados.push({idCompleto: `${provedor}/${id}`, custo: {input: 0, output: 0}});
-      }
-    }
-    return provados;
-  } finally {
-    try { filho.kill('SIGTERM'); } catch { /* já saiu */ }
-    await new Promise((r) => setTimeout(r, 1500));
-    if (filho.exitCode === null) { try { filho.kill('SIGKILL'); } catch { /* já saiu */ } }
-    await new Promise((r) => setTimeout(r, 500));
-    rmSync(iso.base, {recursive: true, force: true});
   }
 }
 

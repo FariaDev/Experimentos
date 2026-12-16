@@ -1,0 +1,78 @@
+{"ts":1797459241946,"level":"info","area":"casca","msg":"SUMMA_CASCA STUB desk.endereco \"tauri://localhost/casca.html?tema=claro&lang=pt-BR tema=claro temaEstado=light\""}
+{"ts":1797459241947,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.phoneBootStop \"casca_phone_stop no boot\""}
+{"ts":1797459241947,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.studyHeartbeat \"batimento de estudo a cada 15 s com a janela visível\""}
+{"ts":1797459241950,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.configModo \"config\""}
+{"ts":1797459241950,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.relogioProva \"congelado=inativo\""}
+{"ts":1797459241950,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.sondaDispatch \"modo=\\\"\\\" respondeu=true\""}
+{"ts":1797459241950,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.titleBarMode \"system\""}
+{"ts":1797459241950,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.ambitusTransporte \"identidade retirada porta=57324\""}
+{"ts":1797459241974,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onCaptureKey \"ouvindo (dispara na gravação)\""}
+{"ts":1797459241974,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.setKeymap \"12 entradas, 6 de menu\""}
+{"ts":1797459241974,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onGgbReady \"ouvindo (dispara no B.4)\""}
+{"ts":1797459241974,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onGgbLoading \"ouvindo (dispara no B.4)\""}
+{"ts":1797459241974,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onGgbBoard \"ouvindo (dispara no B.4)\""}
+{"ts":1797459241976,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onSaveFlush \"ouvindo para o fechamento da janela (B.10)\""}
+{"ts":1797459241977,"level":"info","area":"casca","msg":"SUMMA_CASCA STUB desk.onEvent \"ouvindo o turno do tutor (B.3)\""}
+{"ts":1797459241977,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onCard \"ouvindo (B.7)\""}
+{"ts":1797459241977,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.activityList \"B.7\""}
+{"ts":1797459241977,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.activityRead \"B.7\""}
+{"ts":1797459241977,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.activityStateGet \"B.7\""}
+{"ts":1797459241977,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.activityStateSave \"B.7\""}
+{"ts":1797459241978,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.activityScope \"B.7\""}
+{"ts":1797459241978,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.activityColumn \"B.7\""}
+{"ts":1797459241978,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.activityPublishPreview \"B.7\""}
+{"ts":1797459241978,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.cardAnswer \"B.7\""}
+{"ts":1797459241978,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.cardDraft \"B.7\""}
+{"ts":1797459241978,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.cardDismiss \"B.7\""}
+{"ts":1797459241978,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.cardConclude \"B.7\""}
+{"ts":1797459241978,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.cardSaveNote \"B.7\""}
+{"ts":1797459241978,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.noteCardSave \"B.7\""}
+{"ts":1797459241978,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.cardList \"B.7\""}
+{"ts":1797459241986,"level":"info","area":"casca","msg":"SUMMA_CASCA STUB desk.onEvent \"ouvindo o turno do tutor (B.3)\""}
+{"ts":1797459241993,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.menuNativo \"sincronizado accelerators=7 conferir=true\""}
+{"ts":1797459241994,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.ggbBoard \"guardadas=0 voltar=false\""}
+{"ts":1797459241995,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.menuNativo \"sincronizado accelerators=7 conferir=true\""}
+{"ts":1797459241999,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onAmbitusPage \"ouvindo (dispara no B.4)\""}
+{"ts":1797459241999,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onAmbitusPageThumb \"ouvindo (dispara no B.4)\""}
+{"ts":1797459241999,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onCaptureAvailability \"ouvindo (dispara no B.4)\""}
+{"ts":1797459242006,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onMenuCheck \"ouvindo (dispara no B.4)\""}
+{"ts":1797459242006,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onMenuGeogebra \"ouvindo (dispara no B.4)\""}
+{"ts":1797459242006,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onMenuStop \"ouvindo (dispara no B.4)\""}
+{"ts":1797459242006,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onMenuChatToggle \"ouvindo (dispara no B.4)\""}
+{"ts":1797459242012,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onDeskSaveStuck \"ouvindo (dispara no B.4)\""}
+{"ts":1797459242016,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.conferirGlobalGet \"real: estado do atalho global ⌘⇧C\""}
+{"ts":1797459242016,"level":"info","area":"casca","msg":"SUMMA_CASCA STUB desk.onEvent \"ouvindo o turno do tutor (B.3)\""}
+{"ts":1797459242016,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onReviewProposal \"ouvindo (dispara no B.4)\""}
+{"ts":1797459242016,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onReviewProposalCancel \"ouvindo (dispara no B.4)\""}
+{"ts":1797459242017,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onPhoneEvent \"ouvindo (dispara no B.4)\""}
+{"ts":1797459242017,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onMenuHelp \"ouvindo (dispara no B.4)\""}
+{"ts":1797459242017,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onMenuAbout \"ouvindo (dispara no B.4)\""}
+{"ts":1797459242017,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onUpdateProgress \"ouvindo (dispara no B.4)\""}
+{"ts":1797459242017,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onUpdateAvailable \"ouvindo (dispara no B.4)\""}
+{"ts":1797459242018,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.setUiScale \"1\""}
+{"ts":1797459242018,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onMenuSettings \"ouvindo (dispara no B.4)\""}
+{"ts":1797459242020,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onGgbOpen \"ouvindo (dispara no B.4)\""}
+{"ts":1797459242020,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onLinkConfirm \"ouvindo (dispara no B.4)\""}
+{"ts":1797459242023,"level":"info","area":"casca","msg":"SUMMA_CASCA STUB desk.onTutorMaterial \"ouvindo (sem produtor no porte)\""}
+{"ts":1797459242025,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.activityColumn 366"}
+{"ts":1797459242026,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onMenuPalette \"ouvindo (dispara no B.4)\""}
+{"ts":1797459242027,"level":"info","area":"casca","msg":"SUMMA_CASCA STUB desk.init \"real: dados iniciais sintéticos\""}
+{"ts":1797459242028,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.ggbBoard \"guardadas=0 voltar=false\""}
+{"ts":1797459242030,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.updateProgressState \"null\""}
+{"ts":1797459242031,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.newSession \"sessão nova na loja + POST /api/session\""}
+{"ts":1797459243230,"level":"info","area":"casca","msg":"SUMMA_CASCA STUB desk.sseIgnorado \"quadro server.connected fora do subconjunto B.3\""}
+{"ts":1797459244055,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.livre.criarSessao \"013d5be1-f72b-41ce-a2ba-b0904962b4c1 engine=opencode\""}
+{"ts":1797459244055,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.livre.boot \"013d5be1-f72b-41ce-a2ba-b0904962b4c1 tutor/ses_local_1\""}
+{"ts":1797459244055,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.bootPdfSplit \"0.5\""}
+{"ts":1797459244055,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.livrosPlaceholderArxiv \"override padding/letter-spacing do campo arXiv aplicado\""}
+{"ts":1797459244055,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.placeholderPadrao \"override da cor padrão do placeholder aplicado\""}
+{"ts":1797459244056,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.placeholderComposer \"override ::placeholder do composer aplicado (inherit)\""}
+{"ts":1797459244056,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.spinnerPagina \"spinner do campo p. suprimido no WebKit (override aplicado)\""}
+{"ts":1797459244056,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.backupGeometria \"override de geometria do Backup aplicado (line-height 16px; coluna 303px da fiel)\""}
+{"ts":1797459244056,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.checkboxPlano \"override da checkbox do Plano aplicado (caixa 14px, raio 2.5/2px, marca de 6 vertices medida)\""}
+{"ts":1797459244056,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.planoLineHeight \"override de line-height da seção Provas aplicado (15px/16px)\""}
+{"ts":1797459244056,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.alcaTextarea \"override da alça de redimensionar aplicado (dois traços recuados do canto)\""}
+{"ts":1797459244056,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.checkboxBackup \"override da checkbox do Backup aplicado (caixa 13px, raio 2px)\""}
+{"ts":1797459244056,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.campoPastaBackup \"override do teto do campo de pasta do Backup aplicado (180px)\""}
+{"ts":1797459244056,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.materiasLineHeight \"override de line-height das Matérias aplicado (24px/16px)\""}
+{"ts":1797459244056,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.proximosLineHeight \"override de line-height dos Próximos aplicado (16px)\""}

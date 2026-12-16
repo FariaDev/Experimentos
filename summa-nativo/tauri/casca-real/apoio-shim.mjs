@@ -5,7 +5,7 @@
    para ele caber no teto de linhas. Funções de fiação: quem chama entra
    por parâmetro. */
 import {providerView} from './src/opencode-providers-state.mjs';
-import {converterHistoricoTutor, idDoFioDeMensagem, MSG_COMPACTACAO_FALHOU} from './tutor-fake.mjs';
+import {converterHistoricoTutor, idDoFioDeMensagem, MSG_COMPACTACAO_FALHOU, rotuloDataHoraTutor, tituloSessaoServidorTutor} from './tutor-fake.mjs';
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
 
 /* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha os
@@ -456,15 +456,23 @@ export function criarMetodosTutor(deps) {
     }
   }
 
-  /** O descritor público da sessão (os dois formatos que o renderer lê). */
+  /** O descritor público da sessão (os dois formatos que o renderer lê):
+   *  nos payloads `sessions` ele espelha `courseSessions()` fiel, que não
+   *  tem `title` — o rótulo do cabeçalho é só `label`. */
   function descritorPublico(descricao) {
     return {
       id: descricao.id, file: descricao.path, path: descricao.path,
-      label: descricao.label, title: descricao.label,
+      label: descricao.label,
       preview: descricao.preview || '', at: descricao.started || 0, started: descricao.started || 0,
       engine: descricao.engine || 'opencode', origin: descricao.origin || 'mesa',
       model: descricao.model || '',
     };
+  }
+
+  /** A linha do seletor de histórico: o `conversationList` fiel
+   *  (`sidechat-store.cjs:243`) tem `title` = rótulo da sessão. */
+  function descritorConversa(descricao) {
+    return {...descritorPublico(descricao), title: descricao.label};
   }
 
   function descricaoPecaPublica(p) {
@@ -477,11 +485,10 @@ export function criarMetodosTutor(deps) {
        data e mostra "Sessão de <data, hora>" no cabeçalho, como na
        1.5.3 — "Conversa N" era nome inventado do porte. */
     const criadaEm = new Date();
-    const pad2 = (/** @type {number} */ n) => String(n).padStart(2, '0');
-    const label = `${pad2(criadaEm.getDate())}/${pad2(criadaEm.getMonth() + 1)}, ${pad2(criadaEm.getHours())}:${pad2(criadaEm.getMinutes())}`;
+    const label = rotuloDataHoraTutor(criadaEm);
     let id = `ses_local_${loja.counter + 1}`;
     if (deps.tutorReal?.()) {
-      const criada = await tutorHttp('POST', '/api/session', {title: label, location: {directory: deps.dirCasca()}});
+      const criada = await tutorHttp('POST', '/api/session', {title: tituloSessaoServidorTutor(), location: {directory: deps.dirCasca()}});
       id = criada.payload?.data?.id ?? criada.payload?.id ?? '';
       if (criada.status < 200 || criada.status >= 300 || typeof id !== 'string' || !/^ses[A-Za-z0-9_-]{1,80}$/.test(id)) {
         throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
@@ -782,7 +789,7 @@ export function criarMetodosTutor(deps) {
       if (!tutorLigado()) registrarReal('conversations', 'tutor desligado: lista local fiel');
       else registrarReal('conversations', 'biblioteca da loja de sessões da casca');
       const loja = await lerLojaSessoes();
-      return loja.sessions.map(descritorPublico);
+      return loja.sessions.map(descritorConversa);
     },
     newSession: async (/** @type {any} */ opcoes) => {
       /* O portão fiel (session-library-host.cjs:103): motor fora de
@@ -832,6 +839,12 @@ export function criarMetodosTutor(deps) {
         await tutorHttp('PUT', `/api/experimental/session/${encodeURIComponent(descricao.id)}/instructions/entries/a-carry`, {value: descricao.digest}).catch(() => null);
         descricao.instruida = true;
         await gravarLojaSessoes(loja);
+      }
+      /* Alocação do caminho nativo da sessão livre no boot: quem chamou só
+         precisa de `session`; esperar catálogo/Zen (com o serve ainda
+         aquecendo, até 8 s) atrasava o pintar da mesa. */
+      if (opcoes && typeof opcoes === 'object' && opcoes.alocarCaminho === true) {
+        return {session: descricao.path};
       }
       const modelos = await lerCatalogoTutor().catch(() => []);
       return {

@@ -248,22 +248,33 @@ test('init com tutor ligado anuncia o binário do fake e a sessão local', async
   assert.equal(dados.session, 'summa-nativo-b3');
   assert.equal(dados.capabilities.modelSelection, true);
   assert.equal(dados.visibleEngines[0], 'opencode');
-  /* Sessão inicial com o título fiel (`opencode.session.title` =
-     "Summa" nos dois catálogos da 1.5.3), sem marcador "(fake B.3)". */
-  assert.equal(dados.sessions[0].label, 'Summa');
-  assert.equal(dados.sessions[0].title, 'Summa');
+  /* O rótulo inicial é a data/hora do host fiel ("DD/MM, HH:MM"), que o
+     renderer mostra como "Sessão de <data, hora>" — sem "(fake B.3)" e sem
+     trocar por "Conversa N" nem pelo título de servidor "Summa". A fiel
+     não manda `title` no descritor da sessão (só `label`). */
+  assert.match(dados.sessions[0].label, /^\d{2}\/\d{2}, \d{2}:\d{2}$/);
+  assert.equal(Object.hasOwn(dados.sessions[0], 'title'), false);
+  /* A fiel nasce sem plano sintético, mas com o plano vazio saneado
+     (`sanitizeStudyPlan(undefined)` de study-plan.mjs:267): objeto, não
+     `null` — o gatilho fica em "Plano" seco. */
+  assert.deepEqual(dados.state.studyPlan, {tasks: [], notes: '', exams: [], examDismissedOn: ''});
 });
 
 test('connect devolve estado, modelos, níveis e sessão nos formatos do host real', async () => {
   const resultado = await desk.connect('identidade-x');
   assert.equal(resultado.state.model, null); // B.8: sem seleção salva, chip nasce desligado
-  /* Connect como o `pi-connect` fiel: o grátis do Zen sai do catálogo
-     (`annotate` sem keepFree); só o pago do Zen fica. */
-  assert.equal(resultado.models[0].id, 'gpt-5.5');
-  assert.equal(resultado.models.length, 1);
+  /* Connect como o `pi-connect` fiel (`keepFree: kind === 'opencode'`): o
+     catálogo anotado mantém os dois modelos do Zen, o grátis selado. */
+  assert.equal(resultado.models[0].id, 'deepseek-v4.1-flash-free');
+  assert.equal(resultado.models[0].free.is, true);
+  assert.equal(resultado.models[1].id, 'gpt-5.5');
+  assert.equal(resultado.models[1].free.is, false);
+  assert.equal(resultado.models.length, 2);
   /* Nenhum rótulo de sessão carrega o marcador "(fake B.3)" — nem com
-     o tutor fake dos testes, quanto mais com o real. */
-  assert.ok(resultado.sessions.every((/** @type {{label?: string, title?: string}} */ s) => !String(s.label || s.title || '').includes('fake')));
+     o tutor fake dos testes, quanto mais com o real. O descritor da
+     sessão em `sessions` segue a fiel (`courseSessions`), sem `title`. */
+  assert.ok(resultado.sessions.every((/** @type {{label?: string}} */ s) => !String(s.label || '').includes('fake')));
+  assert.ok(resultado.sessions.every((/** @type {Record<string, unknown>} */ s) => !Object.hasOwn(s, 'title')));
   assert.deepEqual(resultado.levels, []); // B.8: sem seleção, sem níveis (chip desligado)
   assert.equal(resultado.session, 'tutor/ses_local_1'); // B.8: path da sessão, como o host real
   assert.equal(resultado.sessions[0].path, 'tutor/ses_local_1');
@@ -395,7 +406,7 @@ test('tutor real sem o fake sobe para listar provedores, envia id e modelo nativ
     const nova = await real.newSession();
     assert.equal(nova.session, 'tutor/ses_abc0123456SegundaSessao');
     assert.equal(criacoes.length, 2);
-    assert.ok(criacoes.every((pedido) => /^\d{2}\/\d{2}, \d{2}:\d{2}$/.test(pedido.title)), 'título da sessão no servidor = prefixo data/hora do host fiel (sem assunto na sessão nova)');
+    assert.ok(criacoes.every((pedido) => pedido.title === 'Summa'), 'título da sessão no servidor = opencode.session.title da fiel ("Summa")');
   } finally {
     globalThis.__TAURI_INTERNALS__.invoke = invokeFake;
   }
@@ -531,27 +542,30 @@ test('OpenCode 1.x aparece como antigo no setup e nos provedores, sem iniciar o 
   }
 });
 
-/* Fatia opencode-paridade (DECISAO Duet 19:10, seguir a 1.5.3): os testes
-   abaixo espelham o observavel da fiel — catalogo do connect sem o gratis
-   do Zen, lista de provedores curada e rotulo da sessao "Summa". */
+/* Fatia opencode-catalogo (Duet 16/12 10:22, seguir a 1.5.3): o catálogo
+   do connect mantém os grátis do Zen anotados, o refresh (`settings({})`)
+   relê `/api/model`, e uma troca de modelo confere contra o catálogo em
+   cache como o `compileSelection`/`set_controls` fiel — recusando modelo
+   fora dele com `opencode.controls.modelUnavailable` sem escrever no
+   servidor. */
 
-test('settings mantem o gratis do Zen no seletor e o chip resolve a selecao salva fora do connect', async () => {
+test('settings mantém o grátis do Zen no seletor e o connect seguinte resolve a seleção no catálogo em cache', async () => {
   /* Refresh do settings (`openCodeSettings` fiel, keepFree:true): os dois
-     modelos do serve aparecem, com o gratis selado. */
+     modelos do serve aparecem, com o grátis selado. */
   const atualizado = await desk.settings({});
   assert.equal(atualizado.models.length, 2);
   assert.equal(atualizado.models[0].id, 'deepseek-v4.1-flash-free');
   assert.equal(atualizado.models[0].free.is, true);
-  /* Escolher o gratis do Zen grava a selecao; o connect seguinte a mantem
-     no estado (chip com o nome do modelo) ainda que o catalogo do connect
-     nao liste o gratis — a selecao se resolve no catalogo completo. */
+  /* Escolher o grátis do Zen grava a seleção; o connect seguinte usa o
+     mesmo catálogo em cache e mantém o grátis anotado (fiel mantém o grátis
+     do Zen no connect de OpenCode). */
   const escolhido = await desk.settings({model: {provider: 'opencode', id: 'deepseek-v4.1-flash-free'}});
   assert.equal(escolhido.state.model.id, 'deepseek-v4.1-flash-free');
   const conectado = await desk.connect('identidade-chip');
   assert.equal(conectado.state.model.id, 'deepseek-v4.1-flash-free');
   assert.equal(conectado.state.model.name, 'DeepSeek V4.1 Flash Free');
-  assert.ok(!conectado.models.some((m) => m.id === 'deepseek-v4.1-flash-free'));
-  assert.equal(conectado.models.length, 1);
+  assert.ok(conectado.models.some((m) => m.id === 'deepseek-v4.1-flash-free' && m.free?.is === true));
+  assert.equal(conectado.models.length, 2);
 });
 
 test('recentes e favoritos do seletor voltam no estado do connect/settings seguintes', async () => {
@@ -639,6 +653,94 @@ test('connect com o catálogo ainda aquecendo espera a lista antes de resolver a
     assert.ok(depois - antes >= 3, `esperado ao menos 3 leituras do catálogo (2 vazias + a quente), vieram ${depois - antes}`);
   } finally {
     catalogoVazioRestante = 0;
+  }
+});
+
+test('catálogo estagiado: connect/refresh guardam o cache e a troca recusa modelo fora dele com modelUnavailable', async () => {
+  const anterior = globalThis.__TAURI_INTERNALS__.invoke;
+  const antesEstudo = new Map(estudo);
+  let catalogo = 'inicial';
+  /** @type {Array<[string, any]>} */
+  const chamadas = [];
+  const CATALOGO_INICIAL = {data: [
+    {id: 'subq-savant-1.4-free', providerID: 'opencode-go', name: 'SubQ Savant 1.4 Free', capabilities: {input: ['text', 'image']}, variants: [], cost: [{input: 0, output: 0}], limit: {context: 200000}},
+    {id: 'gpt-5.5', providerID: 'opencode', name: 'GPT 5.5', capabilities: {input: ['text', 'image']}, variants: [{id: 'high'}], cost: [{input: 1.25, output: 10}], limit: {context: 400000}},
+  ]};
+  const CATALOGO_COMPLETO = {data: [...CATALOGO_INICIAL.data,
+    {id: 'nemotron-3.5-super-vl-free', providerID: 'opencode', name: 'Nemotron 3.5 Super VL Free', capabilities: {input: ['text', 'image']}, variants: [], cost: [{input: 0, output: 0}], limit: {context: 200000}},
+    {id: 'deepseek-v4.1-flash-free', providerID: 'opencode', name: 'DeepSeek V4.1 Flash Free', capabilities: {input: ['text', 'image']}, variants: [{id: 'low'}, {id: 'high'}], cost: [{input: 0, output: 0}], limit: {context: 200000}},
+  ]};
+  estudo.set('tutor-sessoes.json', JSON.stringify({counter: 0, current: '', sessions: [], selecao: null, resumos: {}}));
+  globalThis.__TAURI_INTERNALS__.invoke = async (comando, args) => {
+    chamadas.push([comando, args]);
+    if (comando === 'casca_tutor_http' && args.metodo === 'GET' && args.rota === '/api/model') {
+      if (catalogo === 'vazio') return {status: 200, payload: {data: []}};
+      return {status: 200, payload: catalogo === 'completo' ? CATALOGO_COMPLETO : CATALOGO_INICIAL};
+    }
+    return anterior(comando, args);
+  };
+  const lidas = () => chamadas.filter(([c, a]) => c === 'casca_tutor_http' && a.metodo === 'GET' && a.rota === '/api/model').length;
+  const postsModelo = () => chamadas.filter(([c, a]) => c === 'casca_tutor_http' && a.metodo === 'POST'
+    && typeof a.rota === 'string' && a.rota.endsWith('/model')).length;
+  try {
+    await import('../casca-real/shim-boot.mjs?catalogo-estagiado=1');
+    const app = globalThis.window.desk;
+    await app.init();
+    const conectado = await app.connect('id-catalogo');
+    assert.deepEqual(conectado.models.map((m) => `${m.provider}/${m.id}`),
+      ['opencode-go/subq-savant-1.4-free', 'opencode/gpt-5.5']);
+    assert.equal(conectado.models[0].free, undefined, 'só o Zen (opencode) é anotado pelo annotate fiel');
+    assert.equal(conectado.models[1].free.is, false);
+    const leiturasAntes = lidas();
+    /* Xournal: troca direta sem refresh usa o catálogo do connect (sem o
+       grátis do Zen) e recusa com modelUnavailable, sem POST /model. */
+    const recusa = await app.settings({model: {provider: 'opencode', id: 'nemotron-3.5-super-vl-free'}})
+      .then(() => null, (/** @type {any} */ e) => e);
+    assert.ok(recusa, 'modelo fora do catálogo corrente é recusado');
+    assert.equal(recusa.reason, 'model_unknown');
+    assert.equal(recusa.notSent, true);
+    assert.equal(recusa.message,
+      '\uE000opencode.controls.modelUnavailable\uE001model\uE001opencode/nemotron-3.5-super-vl-free\uE001effort\uE001');
+    assert.equal(postsModelo(), 0);
+    assert.equal(lidas(), leiturasAntes, 'troca de modelo não relê o catálogo (set_controls usa o corrente)');
+    const conectadoDeNovo = await app.connect('id-catalogo');
+    assert.equal(lidas(), leiturasAntes, 'connect reusa o catálogo em cache como o controls.catalog fiel');
+    assert.equal(conectadoDeNovo.models.length, 2);
+    const aceito = await app.settings({model: {provider: 'opencode-go', id: 'subq-savant-1.4-free'}});
+    assert.equal(aceito.state.model.name, 'SubQ Savant 1.4 Free');
+    assert.equal(postsModelo(), 1);
+    /* Abrir o seletor (`settings({})`) relê e recebe o catálogo completo. */
+    catalogo = 'completo';
+    const atualizado = await app.settings({});
+    assert.deepEqual(atualizado.models.map((m) => `${m.provider}/${m.id}`),
+      ['opencode-go/subq-savant-1.4-free', 'opencode/gpt-5.5', 'opencode/nemotron-3.5-super-vl-free', 'opencode/deepseek-v4.1-flash-free']);
+    assert.equal(atualizado.models.find((m) => m.id === 'nemotron-3.5-super-vl-free').free.is, true);
+    assert.equal(atualizado.models.find((m) => m.id === 'deepseek-v4.1-flash-free').free.policy, 'zero');
+    const escolhido = await app.settings({model: {provider: 'opencode', id: 'nemotron-3.5-super-vl-free'}});
+    assert.equal(escolhido.state.model.id, 'nemotron-3.5-super-vl-free');
+    const comEsforco = await app.settings({model: {provider: 'opencode', id: 'deepseek-v4.1-flash-free'}});
+    assert.deepEqual(comEsforco.levels, ['default', 'low', 'high']);
+    const nivel = await app.settings({level: 'high'});
+    assert.equal(nivel.state.thinkingLevel, 'high');
+    const ultimoPost = chamadas.filter(([c, a]) => c === 'casca_tutor_http' && a.metodo === 'POST'
+      && typeof a.rota === 'string' && a.rota.endsWith('/model')).at(-1)[1];
+    assert.deepEqual(JSON.parse(ultimoPost.corpo).model,
+      {id: 'deepseek-v4.1-flash-free', providerID: 'opencode', variant: 'high'});
+    const recusaNivel = await app.settings({level: 'turbo'}).then(() => null, (/** @type {any} */ e) => e);
+    assert.equal(recusaNivel?.reason, 'effort_unknown');
+    assert.equal(recusaNivel?.message,
+      '\uE000opencode.controls.effortUnsupported\uE001model\uE001opencode/deepseek-v4.1-flash-free\uE001effort\uE001turbo');
+    /* Refresh com resposta vazia preserva o catálogo anterior (fiel load). */
+    catalogo = 'vazio';
+    const preservado = await app.settings({});
+    assert.equal(preservado.models.length, 4);
+    const final = await app.connect('id-catalogo');
+    assert.equal(final.models.length, 4);
+    assert.equal(final.models.find((m) => m.id === 'deepseek-v4.1-flash-free').free.is, true);
+  } finally {
+    globalThis.__TAURI_INTERNALS__.invoke = anterior;
+    estudo.clear();
+    for (const [chave, valor] of antesEstudo) estudo.set(chave, valor);
   }
 });
 

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ZjK3GPLhm42KLkdl3YvrV5lGSm52TWqxnFKpWsO/VpU=' 'wasm-unsafe-eval' 'sha256-ZjK3GPLhm42KLkdl3YvrV5lGSm52TWqxnFKpWsO/VpU=' 'sha256-ZjK3GPLhm42KLkdl3YvrV5lGSm52TWqxnFKpWsO/VpU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iv7VqzhL2yXkqbduirv0AamUbTcppMdz1DyRlAuTQxo=' 'wasm-unsafe-eval' 'sha256-iv7VqzhL2yXkqbduirv0AamUbTcppMdz1DyRlAuTQxo=' 'sha256-iv7VqzhL2yXkqbduirv0AamUbTcppMdz1DyRlAuTQxo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -2468,6 +2468,351 @@ function normalizeAttemptStatus(payload) {
   return {status, message: status === 'failed' ? safeReason(isObject(data) ? data.message : '') : ''};
 }
 
+/* Plano de estudo da matéria (#110): tarefas com caixa de marcar, um PDF e uma
+   página opcionais, e um bloco de Anotações livre. Fica em JS com teste, sem
+   núcleo Bend (ADR 0003): nenhuma regra aqui custa algo ao aluno que o código
+   não diga. Este arquivo é a fonte única: o renderer usa as funções e o main
+   (CJS) carrega `sanitizeStudyPlan` por `require`, como faz com `model-picker`.
+
+   Regras: o "agora" é a primeira tarefa não marcada, na ordem da lista; marcar
+   avança o "agora"; Enter cria a tarefa seguinte; Backspace em tarefa vazia a
+   remove; subir e descer reordenam. Cada operação devolve um plano novo. */
+
+/** Teto de cada campo. O `sanitizeStudyPlan` do main usa o mesmo objeto: mudar aqui muda o saneador. */
+const PLAN_LIMITS = Object.freeze({tasks: 200, text: 500, notes: 20000, pdf: 4096, page: 99999, id: 64, exams: 100, examName: 120});
+
+/** @typedef {{id: string, text: string, done: boolean, pdf: string, page: number}} PlanTask */
+/** @typedef {{id:string, date:string, name:string}} PlanExam */
+/** @typedef {{tasks: PlanTask[], notes: string, exams: PlanExam[], examDismissedOn: string}} StudyPlan */
+
+/**
+ * Plano vazio: nenhuma tarefa e Anotações em branco.
+ * @returns {StudyPlan}
+ * @example emptyStudyPlan().exams // []
+ */
+function emptyStudyPlan() {
+  return {tasks: [], notes: '', exams: [], examDismissedOn: ''};
+}
+
+/**
+ * Id novo de tarefa, curto e único o bastante para uma matéria.
+ * @returns {string}
+ * @example newTaskId() // 'lq3k9x2ab12c'
+ */
+function newTaskId() {
+  return `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+}
+
+/* Texto que não é string vira vazio: um número no `desk.json` não pode virar
+   anotação nem nome de tarefa. */
+/** @param {unknown} value @param {number} max */
+function clip(value, max) {
+  return typeof value === 'string' ? value.slice(0, max) : '';
+}
+
+/** @param {number} page @returns {number} página inteira entre 1 e o teto */
+function clampPage(page) {
+  return Math.min(PLAN_LIMITS.page, Math.max(1, Math.trunc(Number(page) || 1)));
+}
+
+/** @param {StudyPlan} plan @param {string} id */
+function indexOfTask(plan, id) {
+  return plan.tasks.findIndex((task) => task.id === id);
+}
+
+/** @param {StudyPlan} plan @param {string} id @param {Partial<PlanTask>} patch */
+function patchTask(plan, id, patch) {
+  const index = indexOfTask(plan, id);
+  if (index < 0) return plan;
+  const tasks = plan.tasks.slice();
+  tasks[index] = {...tasks[index], ...patch};
+  return {...plan, tasks};
+}
+
+/**
+ * O "agora": a primeira tarefa não marcada, na ordem da lista.
+ * @param {StudyPlan} plan
+ * @returns {string} id da tarefa, ou '' quando tudo está marcado (ou não há tarefa)
+ * @example currentTaskId({tasks: [{id: 'a', text: 'Q1', done: true, pdf: '', page: 0}, {id: 'b', text: 'Q2', done: false, pdf: '', page: 0}], notes: ''}) // 'b'
+ */
+function currentTaskId(plan) {
+  return plan.tasks.find((task) => !task.done)?.id ?? '';
+}
+
+/**
+ * Tarefa nova no fim da lista, ou logo depois de `afterId` (Enter no texto).
+ * @param {StudyPlan} plan
+ * @param {{afterId?: string, id?: string, text?: string}} [options]
+ * @returns {StudyPlan} o mesmo plano se já estiver no teto de tarefas
+ * @example addTask(emptyStudyPlan(), {id: 'a', text: 'Q1'}).tasks[0].text // 'Q1'
+ */
+function addTask(plan, {afterId = '', id = newTaskId(), text = ''} = {}) {
+  if (plan.tasks.length >= PLAN_LIMITS.tasks) return plan;
+  const index = indexOfTask(plan, afterId);
+  const task = {id: clip(id, PLAN_LIMITS.id), text: clip(text, PLAN_LIMITS.text), done: false, pdf: '', page: 0};
+  const tasks = plan.tasks.slice();
+  tasks.splice(index < 0 ? tasks.length : index + 1, 0, task);
+  return {...plan, tasks};
+}
+
+/**
+ * Troca o texto de uma tarefa (edição no lugar; sem diálogo) e reduz quebras
+ * de linha a espaços.
+ * @param {StudyPlan} plan
+ * @param {string} id
+ * @param {string} text
+ * @returns {StudyPlan}
+ * @example editTask(plan, 'a', 'Q1 corrigida').tasks[0].text
+ */
+function editTask(plan, id, text) {
+  return patchTask(plan, id, {text: clip(text.replace(/\s*[\r\n]+\s*/g, ' '), PLAN_LIMITS.text)});
+}
+
+/**
+ * Marca ou desmarca uma tarefa pela caixa.
+ * @param {StudyPlan} plan
+ * @param {string} id
+ * @param {boolean} done
+ * @returns {StudyPlan}
+ * @example setTaskDone(plan, 'a', true) // o "agora" passa para a próxima
+ */
+function setTaskDone(plan, id, done) {
+  return patchTask(plan, id, {done: done === true});
+}
+
+/**
+ * Tira a tarefa e diz para onde o foco vai: a anterior, ou a seguinte.
+ * @param {StudyPlan} plan
+ * @param {string} id
+ * @returns {{plan: StudyPlan, focusId: string}} `focusId` é '' quando não sobrou tarefa
+ * @example removeTaskAt(plan, 'b') // {plan: ..., focusId: 'a'}
+ */
+function removeTaskAt(plan, id) {
+  const index = indexOfTask(plan, id);
+  if (index < 0) return {plan, focusId: ''};
+  const neighbour = plan.tasks[index - 1] ?? plan.tasks[index + 1];
+  return {plan: {...plan, tasks: plan.tasks.filter((task) => task.id !== id)}, focusId: neighbour?.id ?? ''};
+}
+
+/**
+ * Backspace em tarefa sem texto: remove e devolve o foco. Com texto (mesmo
+ * que só de espaços não conte) a tarefa fica como está.
+ * @param {StudyPlan} plan
+ * @param {string} id
+ * @returns {{plan: StudyPlan, focusId: string, removed: boolean}}
+ * @example removeEmptyTask(plan, 'b').removed // true se 'b' estava vazia
+ */
+function removeEmptyTask(plan, id) {
+  const task = plan.tasks.find((entry) => entry.id === id);
+  if (!task || task.text.trim() !== '') return {plan, focusId: id, removed: false};
+  return {...removeTaskAt(plan, id), removed: true};
+}
+
+/**
+ * Sobe (-1) ou desce (+1) uma tarefa. Nas pontas da lista, não faz nada.
+ * @param {StudyPlan} plan
+ * @param {string} id
+ * @param {-1 | 1} step
+ * @returns {StudyPlan}
+ * @example moveTask(plan, 'b', -1) // 'b' vai para antes de 'a'
+ */
+function moveTask(plan, id, step) {
+  const from = indexOfTask(plan, id);
+  const to = from + step;
+  if (from < 0 || to < 0 || to >= plan.tasks.length) return plan;
+  const tasks = plan.tasks.slice();
+  [tasks[from], tasks[to]] = [tasks[to], tasks[from]];
+  return {...plan, tasks};
+}
+
+/**
+ * Liga a tarefa a um PDF e uma página (o "ligar ao PDF aberto"). Sem PDF, desliga.
+ * @param {StudyPlan} plan
+ * @param {string} id
+ * @param {{pdf?: string, page?: number}} [target]
+ * @returns {StudyPlan}
+ * @example linkTask(plan, 'a', {pdf: '/m/Lista.pdf', page: 2})
+ */
+function linkTask(plan, id, {pdf = '', page = 1} = {}) {
+  return patchTask(plan, id, pdf ? {pdf: clip(pdf, PLAN_LIMITS.pdf), page: clampPage(page)} : {pdf: '', page: 0});
+}
+
+/**
+ * Desliga a tarefa do PDF ("desligar do PDF"): tira o caminho e a página. A
+ * tarefa volta a oferecer "ligar ao PDF aberto"; as outras não mudam.
+ * @param {StudyPlan} plan
+ * @param {string} id
+ * @returns {StudyPlan}
+ * @example unlinkTask(plan, 'a').tasks[0].pdf // ''
+ */
+function unlinkTask(plan, id) {
+  return patchTask(plan, id, {pdf: '', page: 0});
+}
+
+/**
+ * Troca o bloco de Anotações.
+ * @param {StudyPlan} plan
+ * @param {string} notes
+ * @returns {StudyPlan}
+ * @example setNotes(plan, 'Prova sexta').notes
+ */
+function setNotes(plan, notes) {
+  return {...plan, notes: clip(notes, PLAN_LIMITS.notes)};
+}
+
+/** @param {unknown} value @returns {number|null} */
+function examDay(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000-')) return null;
+  const date = new Date(value);
+  return Number.isFinite(+date) && date.toISOString().slice(0, 10) === value ? +date / 86400000 : null;
+}
+
+/** @param {StudyPlan} plan @param {PlanExam} exam
+ * @example putExam(emptyStudyPlan(), {id: 'p1', date: '2027-05-10', name: 'P1'})
+ */
+function putExam(plan, exam) {
+  if (examDay(exam.date) === null) throw new RangeError(`Data recebida: ${JSON.stringify(exam.date)}; esperado YYYY-MM-DD.`);
+  const clean = sanitizeExam(exam);
+  if (!clean) return plan;
+  const index = plan.exams.findIndex(row => row.id === clean.id);
+  if (index < 0 && plan.exams.length >= PLAN_LIMITS.exams) return plan;
+  const exams = plan.exams.slice();
+  exams.splice(index < 0 ? exams.length : index, index < 0 ? 0 : 1, clean);
+  return {...plan, exams};
+}
+
+/** @param {StudyPlan} plan @param {string} id
+ * @example removeExam(plan, 'p1')
+ */
+function removeExam(plan, id) {
+  return {...plan, exams: plan.exams.filter(exam => exam.id !== id)};
+}
+
+/** @param {StudyPlan} plan @param {string} today civil date
+ * @example dismissExamNotice(plan, '2027-05-01')
+ */
+function dismissExamNotice(plan, today) {
+  return examDay(today) === null ? plan : {...plan, examDismissedOn: today};
+}
+
+/** @param {StudyPlan} plan @param {string} today civil date
+ * @example nextExam(plan, '2027-05-01')
+ */
+function nextExam(plan, today) {
+  if (examDay(today) === null) return null;
+  return plan.exams.reduce((/** @type {PlanExam|null} */ next, exam) =>
+    exam.date >= today && (!next || exam.date < next.date) ? exam : next, null);
+}
+
+/** @param {PlanExam} exam @param {string} today civil date @returns {number|null}
+ * @example examOfferDays({id: 'p1', name: 'P1', date: '2027-05-10'}, '2027-05-01')
+ */
+function examOfferDays(exam, today) {
+  const start = examDay(today), end = examDay(exam.date);
+  if (start === null || end === null) return null;
+  const days = end - start;
+  return days >= 0 && days <= 14 ? days : null;
+}
+
+/** @param {StudyPlan} plan @param {string} today civil date @param {number} dueCount
+ * @example examNotice(plan, '2027-05-01', 5)
+ */
+function examNotice(plan, today, dueCount) {
+  const exam = nextExam(plan, today);
+  if (!exam || plan.examDismissedOn === today) return null;
+  const days = examOfferDays(exam, today);
+  return days === null ? null : {exam, days, dueCount};
+}
+
+/**
+ * Saneia o plano que vem do `desk.json` ou do `save-state`. Forma inválida cai
+ * em vazio; tarefa sem id some; id repetido fica só o primeiro; um PDF só
+ * sobrevive se `allowed` o conhece (o que a Mesa já autorizou), como o `pdfs`.
+ * @param {unknown} value
+ * @param {{allowed?: Set<string>}} [options] sem `allowed` (leitura do disco) o PDF fica
+ * @returns {StudyPlan}
+ * @example sanitizeStudyPlan({tasks: [{id: 'a', text: 'Q1', pdf: '/x.pdf', page: 3}]}, {allowed: new Set()}).tasks[0].pdf // ''
+ */
+function sanitizeStudyPlan(value, {allowed} = {}) {
+  const source = value && typeof value === 'object' ? /** @type {Record<string, unknown>} */ (value) : {};
+  const entries = Array.isArray(source.tasks) ? source.tasks : [];
+  const seen = new Set();
+  const tasks = [];
+  for (const entry of entries) {
+    if (tasks.length >= PLAN_LIMITS.tasks) break;
+    const task = sanitizeTask(entry, allowed);
+    if (!task || seen.has(task.id)) continue;
+    seen.add(task.id);
+    tasks.push(task);
+  }
+  const exams = new Map();
+  for (const raw of Array.isArray(source.exams) ? source.exams : []) {
+    if (exams.size >= PLAN_LIMITS.exams) break;
+    const exam = sanitizeExam(raw);
+    if (exam && !exams.has(exam.id)) exams.set(exam.id, exam);
+  }
+  const examDismissedOn = typeof source.examDismissedOn === 'string' && examDay(source.examDismissedOn) !== null ? source.examDismissedOn : '';
+  return {tasks, notes: clip(source.notes, PLAN_LIMITS.notes), exams: [...exams.values()], examDismissedOn};
+}
+
+/** @param {unknown} entry @returns {PlanExam|null} */
+function sanitizeExam(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  const {id, date, name} = /** @type {Record<string,unknown>} */ (entry);
+  const cleanId = clip(id, PLAN_LIMITS.id).trim(), cleanName = clip(name, PLAN_LIMITS.examName).trim();
+  return cleanId && cleanName && typeof date === 'string' && examDay(date) !== null ? {id: cleanId, date, name: cleanName} : null;
+}
+
+/** @param {unknown} entry @param {Set<string> | undefined} allowed @returns {PlanTask | null} */
+function sanitizeTask(entry, allowed) {
+  if (!entry || typeof entry !== 'object') return null;
+  const raw = /** @type {Record<string, unknown>} */ (entry);
+  if (typeof raw.id !== 'string' || !raw.id) return null;
+  const pdf = clip(raw.pdf, PLAN_LIMITS.pdf);
+  const linked = pdf !== '' && (!allowed || allowed.has(pdf));
+  const page = Number.isInteger(raw.page) ? clampPage(/** @type {number} */ (raw.page)) : 1;
+  return {
+    id: clip(raw.id, PLAN_LIMITS.id),
+    text: clip(raw.text, PLAN_LIMITS.text),
+    done: raw.done === true,
+    pdf: linked ? pdf : '',
+    page: linked ? page : 0,
+  };
+}
+
+/** Plano da matéria aberta. Não se muda por dentro: as operações devolvem um plano novo. */
+let current = emptyStudyPlan();
+
+/**
+ * O plano em uso (o que o `save-state` leva ao main).
+ * @returns {StudyPlan}
+ * @example studyPlanSnapshot().tasks.length
+ */
+function studyPlanSnapshot() {
+  return current;
+}
+
+/**
+ * Troca o plano em uso sem validar (quem chama já tem um plano).
+ * @param {StudyPlan} next
+ * @returns {void}
+ * @example setStudyPlan(addTask(studyPlanSnapshot()))
+ */
+function setStudyPlan(next) {
+  current = next;
+}
+
+/**
+ * Carrega o plano da matéria aberta (troca de matéria ou boot). Forma que não
+ * é plano cai no vazio.
+ * @param {unknown} value
+ * @returns {void}
+ * @example loadStudyPlan(data.state.studyPlan)
+ */
+function loadStudyPlan(value) {
+  current = sanitizeStudyPlan(value);
+}
+
 /* Tutor da casca (Etapas B.3/B.8): tradução pura dos quadros SSE do
    `opencode serve` para o vocabulário Pi que o renderer real consome —
    `opencode-events.cjs` (leitor) + `agent-service-events` (tradução) +
@@ -2687,6 +3032,100 @@ function anotarModelos(modelos, {idsAoVivo = null, keepFree = false} = {}) {
     saida.push({...modelo, free: {is: gratis, policy: politica, tail: caudaGratis(gratis, politica, podeTerSaido)}});
   }
   return saida;
+}
+
+/**
+ * O prefixo de data/hora do rótulo de sessão do host fiel
+ * (`formatSessionLabel` de `desk/lib.cjs`): `"DD/MM, HH:MM"`.
+ * @param {Date} [data]
+ * @returns {string}
+ */
+function rotuloDataHoraTutor(data = new Date()) {
+  const pad2 = (/** @type {number} */ n) => String(n).padStart(2, '0');
+  return `${pad2(data.getDate())}/${pad2(data.getMonth() + 1)}, ${pad2(data.getHours())}:${pad2(data.getMinutes())}`;
+}
+
+/**
+ * O título que a fiel põe no corpo do `POST /api/session`:
+ * `sessionTitle()` em `opencode-tutor-host.cjs:113` traduz
+ * `opencode.session.title` (`pt-BR.json:1967` e `en.json:1967` = "Summa"),
+ * o mesmo fallback de `opencode-adapter.cjs:204`; não é o rótulo
+ * `label` data/hora do cabeçalho.
+ * @returns {string}
+ */
+function tituloSessaoServidorTutor() {
+  return 'Summa';
+}
+
+/**
+ * Mensagem codificada no fio do i18n fiel (`message(key,args)` de
+ * `src/i18n.mjs`): o renderer traduz pelo catálogo da UI e o teste compara a
+ * chave e os argumentos sem depender do idioma.
+ * @param {string} chave @param {Record<string, string | number>} [args]
+ * @returns {string}
+ */
+function mensagemTutor(chave, args = {}) {
+  const escapar = (/** @type {string} */ texto) => texto
+    .replaceAll('\uE002', '\uE002\uE002')
+    .replaceAll('\uE000', '\uE002\uE000')
+    .replaceAll('\uE001', '\uE002\uE001');
+  const pares = Object.entries(args).flatMap(([nome, valor]) => [nome, escapar(String(valor))]);
+  return [`\uE000${chave}`, ...pares].join('\uE001');
+}
+
+/**
+ * O `parseModelKey`/`findModel`/`compileSelection` de `opencode-catalog.cjs`
+ * (1.5.3): a escolha é conferida contra o catálogo que a Mesa tem em mãos;
+ * modelo fora do catálogo é recusa antes de qualquer escrita no servidor.
+ * @param {unknown} selecao @param {Array<Record<string, any>>} catalogo
+ * @returns {{ok: boolean, reason: string|null, model: string|null, effort: string|null, ref: {id: string, providerID: string, variant?: string}|null, levels: string[]}}
+ */
+function compilarSelecao(selecao, catalogo) {
+  const bruto = selecao && typeof selecao === 'object' && !Array.isArray(selecao) ? /** @type {Record<string, unknown>} */ (selecao) : {};
+  const model = typeof bruto.model === 'string' ? bruto.model.trim().slice(0, 400) : '';
+  const effort = typeof bruto.effort === 'string' ? bruto.effort.trim().slice(0, 24) : '';
+  if (!model && !effort) return {ok: true, reason: null, model: null, effort: null, ref: null, levels: []};
+  if (!model) return {ok: false, reason: 'effort_requires_model', model: null, effort: null, ref: null, levels: []};
+  const corte = model.indexOf('/');
+  const provider = corte > 0 ? model.slice(0, corte) : '';
+  const id = corte > 0 ? model.slice(corte + 1) : '';
+  if (!provider || !id || provider.length > 100 || id.length > 200) {
+    return {ok: false, reason: 'model_invalid', model: null, effort: null, ref: null, levels: []};
+  }
+  const achado = (Array.isArray(catalogo) ? catalogo : []).find((m) => m?.provider === provider && m?.id === id);
+  if (!achado) return {ok: false, reason: 'model_unknown', model, effort: null, ref: null, levels: []};
+  const levels = Array.isArray(achado.variants) ? [...achado.variants] : [];
+  if (effort && !levels.includes(effort)) return {ok: false, reason: 'effort_unknown', model, effort: null, ref: null, levels};
+  return {
+    ok: true, reason: null, model, effort: effort || null,
+    ref: {id, providerID: provider, ...(effort && levels.includes(effort) ? {variant: effort} : {})},
+    levels,
+  };
+}
+
+/**
+ * O `selectionFromChange` de `opencode-controls.cjs` (1.5.3): `{model:
+ * {provider, id}}` vira a chave `provider/id` e zera o esforço; `level`
+ * define o esforço (`default` = sem esforço).
+ * @param {{model?: string|null, effort?: string|null}} atual
+ * @param {Record<string, unknown>} mudanca
+ * @returns {{ok: true, selection: {model: string|null, effort: string|null}} | {ok: false, reason: string}}
+ */
+function selecaoDeMudanca(atual, mudanca) {
+  const proxima = {model: atual?.model || null, effort: atual?.effort || null};
+  if (Object.hasOwn(mudanca, 'model')) {
+    const pedido = mudanca.model && typeof mudanca.model === 'object' ? /** @type {Record<string, unknown>} */ (mudanca.model) : {};
+    if (typeof pedido.provider !== 'string' || !pedido.provider || typeof pedido.id !== 'string' || !pedido.id) {
+      return {ok: false, reason: 'model_not_in_tutor'};
+    }
+    proxima.model = `${pedido.provider}/${pedido.id}`;
+    proxima.effort = null;
+  }
+  if (Object.hasOwn(mudanca, 'level')) {
+    if (typeof mudanca.level !== 'string' || !mudanca.level) return {ok: false, reason: 'effort'};
+    proxima.effort = mudanca.level === 'default' ? null : mudanca.level;
+  }
+  return {ok: true, selection: proxima};
 }
 
 /**
@@ -10657,26 +11096,6 @@ function criarMetodosEstudo(deps) {
     return undefined;
   }
 
-  function planoSemeado(pdfPartida = '') {
-    const hoje = new Date(agora());
-    const iso = (dias) => {
-      const d = new Date(hoje.getTime() + dias * 24 * 60 * 60 * 1000);
-      const mm = String(d.getMonth() + 1).padStart(2, '0');
-      const dd = String(d.getDate()).padStart(2, '0');
-      return `${d.getFullYear()}-${mm}-${dd}`;
-    };
-    return {
-      tasks: [
-        {id: 'tarefa-b7-1', text: 'Ler o capítulo 1 do livro sintético', done: true, pdf: pdfPartida || '', page: 1},
-        {id: 'tarefa-b7-2', text: 'Fazer o exercício 1.2 (f(3))', done: false, pdf: pdfPartida || '', page: 3},
-        {id: 'tarefa-b7-3', text: 'Revisar limites e continuidade', done: false, pdf: pdfPartida || '', page: 2},
-      ],
-      notes: 'Plano sintético da prova B.7.',
-      exams: [{id: 'prova-b7-1', date: iso(3), name: 'Simulado sintético B.7'}],
-      examDismissedOn: '',
-    };
-  }
-
   const metodos = {
     studyNotesRead,
     studyNotesSave,
@@ -10744,7 +11163,6 @@ function criarMetodosEstudo(deps) {
       ]) registrarReal(nome, 'B.7');
       void stubNomeado;
     },
-    planoSemeado,
     registrarPromptAceito,
     salvarItemReview: (courseId, item) => reviewSaveOp({courseId, mode: 'add', item}),
     /* B.11 fatia 11: o host de revisão (`revisao-shim.mjs`) normaliza a
@@ -18421,15 +18839,23 @@ function criarMetodosTutor(deps) {
     }
   }
 
-  /** O descritor público da sessão (os dois formatos que o renderer lê). */
+  /** O descritor público da sessão (os dois formatos que o renderer lê):
+   *  nos payloads `sessions` ele espelha `courseSessions()` fiel, que não
+   *  tem `title` — o rótulo do cabeçalho é só `label`. */
   function descritorPublico(descricao) {
     return {
       id: descricao.id, file: descricao.path, path: descricao.path,
-      label: descricao.label, title: descricao.label,
+      label: descricao.label,
       preview: descricao.preview || '', at: descricao.started || 0, started: descricao.started || 0,
       engine: descricao.engine || 'opencode', origin: descricao.origin || 'mesa',
       model: descricao.model || '',
     };
+  }
+
+  /** A linha do seletor de histórico: o `conversationList` fiel
+   *  (`sidechat-store.cjs:243`) tem `title` = rótulo da sessão. */
+  function descritorConversa(descricao) {
+    return {...descritorPublico(descricao), title: descricao.label};
   }
 
   function descricaoPecaPublica(p) {
@@ -18442,11 +18868,10 @@ function criarMetodosTutor(deps) {
        data e mostra "Sessão de <data, hora>" no cabeçalho, como na
        1.5.3 — "Conversa N" era nome inventado do porte. */
     const criadaEm = new Date();
-    const pad2 = (/** @type {number} */ n) => String(n).padStart(2, '0');
-    const label = `${pad2(criadaEm.getDate())}/${pad2(criadaEm.getMonth() + 1)}, ${pad2(criadaEm.getHours())}:${pad2(criadaEm.getMinutes())}`;
+    const label = rotuloDataHoraTutor(criadaEm);
     let id = `ses_local_${loja.counter + 1}`;
     if (deps.tutorReal?.()) {
-      const criada = await tutorHttp('POST', '/api/session', {title: label, location: {directory: deps.dirCasca()}});
+      const criada = await tutorHttp('POST', '/api/session', {title: tituloSessaoServidorTutor(), location: {directory: deps.dirCasca()}});
       id = criada.payload?.data?.id ?? criada.payload?.id ?? '';
       if (criada.status < 200 || criada.status >= 300 || typeof id !== 'string' || !/^ses[A-Za-z0-9_-]{1,80}$/.test(id)) {
         throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
@@ -18747,7 +19172,7 @@ function criarMetodosTutor(deps) {
       if (!tutorLigado()) registrarReal('conversations', 'tutor desligado: lista local fiel');
       else registrarReal('conversations', 'biblioteca da loja de sessões da casca');
       const loja = await lerLojaSessoes();
-      return loja.sessions.map(descritorPublico);
+      return loja.sessions.map(descritorConversa);
     },
     newSession: async (/** @type {any} */ opcoes) => {
       /* O portão fiel (session-library-host.cjs:103): motor fora de
@@ -18797,6 +19222,12 @@ function criarMetodosTutor(deps) {
         await tutorHttp('PUT', `/api/experimental/session/${encodeURIComponent(descricao.id)}/instructions/entries/a-carry`, {value: descricao.digest}).catch(() => null);
         descricao.instruida = true;
         await gravarLojaSessoes(loja);
+      }
+      /* Alocação do caminho nativo da sessão livre no boot: quem chamou só
+         precisa de `session`; esperar catálogo/Zen (com o serve ainda
+         aquecendo, até 8 s) atrasava o pintar da mesa. */
+      if (opcoes && typeof opcoes === 'object' && opcoes.alocarCaminho === true) {
+        return {session: descricao.path};
       }
       const modelos = await lerCatalogoTutor().catch(() => []);
       return {
@@ -22342,6 +22773,10 @@ function instalarMenuAlt(deps) {
 const invoke = (comando, args) => window.__TAURI_INTERNALS__.invoke(comando, args || {});
 /* B.11 fatia 19: sessões e materiais da aba Livre (espelho dos hosts
    free-* fiéis sobre o `free` do estado isolado). */
+/* Plano de estudo da 1.5.3 (arquivo fiel copiado, intocado): o padrão
+   `{tasks:[],notes:'',exams:[],examDismissedOn:''}` nasce do
+   `sanitizeStudyPlan` deste módulo (`study-plan.mjs:267`), chamado pelo
+   `sanitizeState`/`sanitizeCourseState` fiel (`desk-state-sanitize.cjs:86`). */
 /* B.11 fatia 11: impressão PNG do executor (nº 6), figura do plot (nº 8) e
    diálogo de revisão (nº 9) — três shims irmãos embutidos no bloco clássico. */
 /* R2 (revisão geral B.11): a biblioteca de conversas — três métodos sobre
@@ -22774,7 +23209,7 @@ function estadoSintetico() {
     miniAlwaysOnTop: true, inkReading: false, opencodeModel: '', opencodePaidOk: false,
     pdfModels: {}, quadro: null, free: {}, viewLayout: null, layoutPresets: null,
     ggbBase64: '', a11y: null, readingSize: 'normal', readingWidth: 'normal', codeSize: 'normal',
-    pdfDark: 'invert', studyPlan: null, releaseNotesSeen: '', bookmarksVisible: true,
+    pdfDark: 'invert', studyPlan: sanitizeStudyPlan(undefined), releaseNotesSeen: '', bookmarksVisible: true,
     /* B.11 fatia 19: a matéria corrente (o `courseId` do desk.json fiel e o
        `activeCourseId` que o ramo de config lê); `mesa-free` é a Livre. */
     courseId: 'curso-b1', activeCourseId: 'curso-b1',
@@ -22793,20 +23228,9 @@ function estadoSintetico() {
  * @param {string | null} pdfPartida
  * @param {{ligado: boolean, binario: string}} [fatosTutor] tutor fake da config do Rust
  */
-/* B.7 (DECISÃO B.7 nº 8): plano sintético semeado quando o estado não tem
-   plano ou tem o plano vazio que o renderer persiste no primeiro boot;
-   plano com conteúdo nunca é substituído. Vale para o legado (dadosIniciais)
-   e para a config real (enriquecerB7), que não passa por dadosIniciais. */
-function semearPlanoSeVazio(estado, pdfPartida = '') {
-  const planoSalvo = estado.studyPlan;
-  const planoVazio = !planoSalvo
-    || (!Array.isArray(planoSalvo.tasks) || planoSalvo.tasks.length === 0)
-      && !String(planoSalvo.notes || '').trim()
-      && (!Array.isArray(planoSalvo.exams) || planoSalvo.exams.length === 0);
-  if (planoVazio) {
-    estado.studyPlan = obterEstudoB7().planoSemeado(pdfPartida);
-  }
-}
+/* O plano semeado da prova B.7 saiu (opencode-catalogo): a fiel nasce com o
+   plano vazio e o gatilho mostra só "Plano", sem "· agora: …". Plano salvo
+   com tarefas continua vindo do estado. */
 
 /* Sanitização mínima do estado restaurado (achado 13/P2), espelhando o
    sanitizador fiel (desk-state-sanitize.cjs): `pdfDark` fora de
@@ -22840,6 +23264,10 @@ function sanitizarRotacoesPdf(valor) {
 function sanitizarLeitorRestaurado(estado) {
   if (!PDF_DARK_VALIDOS.has(estado.pdfDark)) estado.pdfDark = 'invert';
   estado.pdfRotations = sanitizarRotacoesPdf(estado.pdfRotations);
+  /* O `sanitizeState` fiel (`desk-state-sanitize.cjs:86`) passa o
+     `studyPlan` salvo pelo `sanitizeStudyPlan`: ausente/inválido vira o
+     plano vazio objeto, nunca `null`. */
+  estado.studyPlan = sanitizeStudyPlan(estado.studyPlan);
 }
 
 function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: false, binario: '', versaoAntiga: ''}) {
@@ -22854,10 +23282,10 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
     platform: plataformaAtual(),
   };
   const estado = estadoSalvo ?? estadoSintetico();
+  estado.studyPlan = sanitizeStudyPlan(estado.studyPlan);
   /* B.11 fatia 13 (ESTADO-CRU): o layout sai normalizado como no
      `deskLayout` fiel, mesmo com o salvo fora de faixa/tipo. */
   Object.assign(estado, normalizarLayoutCarregado(estado));
-  semearPlanoSeVazio(estado, pdfPartida || '');
   /* B.11 fatia 19: na Livre o estado já vem hidratado da sessão livre —
      o PDF de partida da matéria não semeia leitor nenhum aqui. */
   const emLivre19 = estado.courseId === ID_LIVRE;
@@ -22943,12 +23371,15 @@ function fatosDoTutor() {
 
 /** A sessão corrente do tutor (B.8: a loja `tutor-sessoes.json` manda; o
  *  valor inicial é o descritor único da B.3 até a primeira leitura). O
- *  rótulo é o título fiel `opencode.session.title` ("Summa" nos dois
- *  catálogos da 1.5.3) — nunca o marcador "(fake B.3)" do desenvolvimento. */
+ *  rótulo inicial é a data/hora do host fiel ("DD/MM, HH:MM"), que o
+ *  renderer mostra como "Sessão de <data, hora>" — o título de servidor
+ *  `opencode.session.title` ("Summa") não é o rótulo do cabeçalho, e o
+ *  marcador "(fake B.3)" do desenvolvimento não aparece. */
+const inicioDaSessaoTutor = Date.now();
 let sessaoAtualVar = {
-  id: SESSAO_TUTOR, path: DESCRITOR_TUTOR, label: 'Summa',
-  engine: 'opencode', preview: '', started: Date.now(),
-  file: DESCRITOR_TUTOR, title: 'Summa', at: Date.now(),
+  id: SESSAO_TUTOR, path: DESCRITOR_TUTOR, label: rotuloDataHoraTutor(new Date(inicioDaSessaoTutor)),
+  engine: 'opencode', preview: '', started: inicioDaSessaoTutor,
+  file: DESCRITOR_TUTOR, at: inicioDaSessaoTutor,
   origin: 'mesa', model: '',
 };
 
@@ -22978,11 +23409,14 @@ function sessaoDoTutor() {
   return {...sessaoAtualVar};
 }
 
-const inicioDaSessaoTutor = Date.now();
 /** @type {{provider: string, id: string, name: string, effort: string | null} | null} */
 let selecaoTutor = null;
 /** Catálogo cru da última leitura (o medidor compara nele, como o host real). @type {unknown} */
 let catalogoCruTutor = null;
+/** Catálogo sanitizado do serve, como o `controls.catalog` da fiel: carregado
+ *  uma vez no connect e trocado pelo refresh do seletor; leitura vazia não
+ *  apaga o anterior (`opencode-controls.cjs`). @type {Array<Record<string, any>> | null} */
+let catalogoServeTutor = null;
 /** Lista ao vivo do Zen (`opencode.ai/inference/v1/models`, o `refreshLive`
  *  fiel de opencode-host.cjs): ids conferidos uma vez por boot; `null` sem
  *  conferência faz o aviso "pode ter saído do plano gratuito" não existir.
@@ -23324,27 +23758,71 @@ lateral = criarLateral({
 });
 
 /**
- * Catálogo anotado do servidor. O padrão é o completo (`keepFree:true`,
- * o do seletor fiel); o connect pede `false` para o grátis do Zen sair
- * da lista, como no `annotate` sem keepFree do `pi-connect` fiel.
- * @param {boolean} [keepFree]
+ * Uma leitura de `GET /api/model` para o cache do catálogo (o `load` do
+ * `OpenCodeControls` fiel): resposta vazia, erro de rede ou status ≠ 200 não
+ * apaga a lista anterior. Devolve a lista sanitizada desta leitura.
  * @returns {Promise<Array<Record<string, any>>>}
  */
-async function lerCatalogoTutor(keepFree = true) {
+async function buscarCatalogoTutor() {
   if (configCasca?.tutorReal === true) await garantirTutor();
-  await esperarZenAoVivoTutor(1500);
-  let resposta = await tutorHttp('GET', '/api/model');
-  /* O serve recém-subido responde `data` vazio enquanto o catálogo
-     aquece (medido: 0 modelos na 1ª sonda, 92 ~3 s depois). Sem a
-     espera, o connect de boot resolve a seleção salva contra o
-     vazio, `state.model` nasce nulo e o chip fica "automático"
-     mesmo com modelo salvo e catálogo já quente depois. */
-  for (let tentativa = 0; tentativa < 8 && catalogoDoServe(resposta.payload).length === 0; tentativa++) {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    resposta = await tutorHttp('GET', '/api/model');
+  try {
+    const resposta = await tutorHttp('GET', '/api/model');
+    if (resposta?.status !== 200) return [];
+    const modelos = catalogoDoServe(resposta.payload);
+    if (modelos.length) {
+      catalogoServeTutor = modelos;
+      catalogoCruTutor = resposta.payload;
+    }
+    return modelos;
+  } catch {
+    return [];
   }
-  catalogoCruTutor = resposta.payload;
-  return anotarModelos(catalogoDoServe(resposta.payload), {keepFree, idsAoVivo: idsZenAoVivoTutor});
+}
+
+/**
+ * Carrega o catálogo para o cache como o `initializeControls` fiel: sem
+ * `forcar`, só lê quando o cache está vazio; com `forcar` (refresh do
+ * seletor) relê e só troca se vier lista não vazia. A espera curta cobre o
+ * serve recém-subido que responde `data` vazio enquanto o catálogo aquece
+ * (medido: 0 modelos na 1ª sonda; sem a espera o connect de boot resolvia a
+ * seleção salva contra o vazio).
+ * @param {{forcar?: boolean}} [opcoes]
+ * @returns {Promise<Array<Record<string, any>>>}
+ */
+async function carregarCatalogoTutor({forcar = false} = {}) {
+  if (!forcar && Array.isArray(catalogoServeTutor) && catalogoServeTutor.length) return catalogoServeTutor;
+  let modelos = await buscarCatalogoTutor();
+  /* Segunda leitura imediata como o `initializeControls` fiel: a 1ª costuma
+     voltar vazia enquanto os serviços de localização sobem e a 2ª pega o
+     catálogo inicial do serve antes do refresh de provedores — é o mesmo
+     ponto em que a fiel para (`controls.load` duas vezes sem espera). */
+  if (modelos.length === 0 && !(Array.isArray(catalogoServeTutor) && catalogoServeTutor.length)) {
+    modelos = await buscarCatalogoTutor();
+  }
+  for (let tentativa = 0; tentativa < 8 && modelos.length === 0
+    && !(Array.isArray(catalogoServeTutor) && catalogoServeTutor.length); tentativa++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    modelos = await buscarCatalogoTutor();
+  }
+  if (!Array.isArray(catalogoServeTutor)) catalogoServeTutor = [];
+  return catalogoServeTutor;
+}
+
+/**
+ * Catálogo anotado do servidor, como o host fiel: o connect e o seletor
+ * (`openCodeSettings` com `keepFree:true`) mantêm o grátis do Zen anotado.
+ * @param {boolean} [keepFree]
+ * @param {{forcar?: boolean}} [opcoes]
+ * @returns {Promise<Array<Record<string, any>>>}
+ */
+async function lerCatalogoTutor(keepFree = true, {forcar = false} = {}) {
+  /* A fiel lê `/api/model` antes de esperar `liveReady()` (o `pi-connect`
+     chama `initialize_controls` antes do Promise.all da lista ao vivo): a
+     espera do Zen vem só para anotar, nunca na frente da leitura do
+     catálogo — na frente dela, 1,5 s perdia o primeiro catálogo do serve. */
+  const modelos = await carregarCatalogoTutor({forcar});
+  await esperarZenAoVivoTutor(1500);
+  return anotarModelos(modelos, {keepFree, idsAoVivo: idsZenAoVivoTutor});
 }
 
 /**
@@ -23404,7 +23882,9 @@ async function selecaoCorrenteTutor(modelos) {
   const provider = corte >= 0 ? salva.slice(0, corte) : '';
   const id = corte >= 0 ? salva.slice(corte + 1) : salva;
   const achado = modelos.find((m) => m.provider === provider && m.id === id);
-  selecaoTutor = achado ? {provider: achado.provider, id: achado.id, name: achado.name, effort: null} : null;
+  /* Como o `view()` fiel: escolha salva fora do catálogo corrente continua
+     selecionada (o nome vira o id até o refresh do seletor trazer o nome). */
+  selecaoTutor = provider && id ? {provider, id, name: achado?.name || id, effort: null} : null;
   return selecaoTutor;
 }
 
@@ -24339,7 +24819,9 @@ const livreSessoes = criarSessoesLivres({
   novoId: () => crypto.randomUUID(),
   novoCaminhoNativo: async (/** @type {string} */ engine, /** @type {string} */ sessionId) => {
     if (tutorLigado() && novoCaminhoTutorApoio) {
-      const dados = await novoCaminhoTutorApoio({engine});
+      /* Só o caminho nativo interessa aqui: `alocarCaminho` evita esperar
+         catálogo e Zen no boot da aba Livre. */
+      const dados = await novoCaminhoTutorApoio({engine, alocarCaminho: true});
       if (dados && typeof dados.session === 'string' && dados.session) return dados.session;
     }
     return `free-session:${sessionId}`;
@@ -24352,7 +24834,7 @@ const livreSessoes = criarSessoesLivres({
     if (!tutorLigado() || typeof registro.nativePath !== 'string' || !registro.nativePath.startsWith('tutor/')) return;
     trocarSessaoAtual({
       id: registro.nativePath.slice('tutor/'.length), path: registro.nativePath, file: registro.nativePath,
-      label: registro.title || registro.id, title: registro.title || registro.id, engine: 'opencode',
+      label: registro.title || registro.id, engine: 'opencode',
       origin: 'mesa', started: Date.parse(registro.createdAt) || 0, at: Date.parse(registro.updatedAt) || 0,
       preview: '', model: '',
     });
@@ -24616,7 +25098,7 @@ async function adotarSessaoCorrenteDaLoja() {
   const entrada = (loja.sessions || []).find((/** @type {any} */ s) => s?.id === loja.current);
   if (!entrada?.id || typeof entrada.path !== 'string' || !entrada.path) return;
   trocarSessaoAtual({
-    id: entrada.id, path: entrada.path, label: entrada.label, title: entrada.label,
+    id: entrada.id, path: entrada.path, label: entrada.label,
     preview: entrada.preview, at: entrada.started, started: entrada.started,
     engine: 'opencode', origin: 'mesa', model: entrada.model || '',
   });
@@ -24637,7 +25119,7 @@ async function restaurarPendentesDaMesa(dados) {
 
 /** O retrato da matéria guardado ao entrar na Livre (o porte tem uma). @type {any} */
 let cursoAntesDoLivre = null;
-const CAMPOS_SNAPSHOT_CURSO19 = ['pdfs', 'pdfRotations', 'study', 'draft', 'referenceVisible', 'chatWidth', 'calcHeight', 'pdfSplit', 'ggbBase64', 'session'];
+const CAMPOS_SNAPSHOT_CURSO19 = ['pdfs', 'pdfRotations', 'study', 'studyPlan', 'draft', 'referenceVisible', 'chatWidth', 'calcHeight', 'pdfSplit', 'ggbBase64', 'session'];
 
 /** @returns {Record<string, any>} os campos da matéria corrente */
 function snapshotCursoAtual19() {
@@ -24688,6 +25170,7 @@ async function trocarCursoLivre(idBruto) {
     const base = estadoSintetico();
     estadoEmMemoria = {
       ...estadoEmMemoria, pdfs: base.pdfs, pdfRotations: base.pdfRotations, study: base.study,
+      studyPlan: base.studyPlan,
       draft: base.draft, referenceVisible: base.referenceVisible, chatWidth: base.chatWidth,
       calcHeight: base.calcHeight, pdfSplit: base.pdfSplit, ggbBase64: base.ggbBase64,
       session: '', courseId: id, activeCourseId: id,
@@ -26022,7 +26505,6 @@ const delegadosCartaoB7 = delegarB7(obterCartaoB7, NOMES_CARTAO_B7);
 /** Enriquece os dados iniciais com Caderno/cartões isolados (B.7); falha por
     item não derruba o boot (o log nomeia). */
 async function enriquecerB7(dados) {
-  if (dados.state) semearPlanoSeVazio(dados.state, dados.state.pdfs?.[0]?.path || '');
   try {
     /* Nº3: na Livre o Caderno de curso é vazio (o `reviewPayload` fiel
        devolve só livros nela); sem a guarda, um balde semeado antigo
@@ -26577,26 +27059,62 @@ const deskReal = {
     } else {
       await tutorHttp('POST', '/api/session', {id: sessaoAtualVar.id}).catch(() => null);
     }
-    const modelos0 = await lerCatalogoTutor();
-    const atual = await selecaoCorrenteTutor(modelos0);
     const mudanca = change && typeof change === 'object' ? change : {};
     const temModelo = Object.prototype.hasOwnProperty.call(mudanca, 'model');
     const temNivel = Object.prototype.hasOwnProperty.call(mudanca, 'level');
+    /* `openCodeSettings` fiel: abrir/atualizar o seletor (mudança vazia) pede
+       `initialize_controls({refresh:true})`; uma troca de modelo/esforço usa
+       o catálogo corrente sem reler (`set_controls` confere contra ele). */
+    if (!temModelo && !temNivel) await carregarCatalogoTutor({forcar: true});
+    const modelos0 = await lerCatalogoTutor();
+    const atual = await selecaoCorrenteTutor(modelos0);
     if (temModelo || temNivel) {
-      let provider = atual?.provider || '', id = atual?.id || '', nivel = atual?.effort || null;
-      if (temModelo) {
-        const pedido = typeof mudanca.model === 'string'
-          ? {provider: mudanca.model.split('/')[0], id: mudanca.model.slice(mudanca.model.indexOf('/') + 1)}
-          : mudanca.model;
-        if (pedido?.provider && pedido?.id) { provider = pedido.provider; id = pedido.id; }
+      const selecaoAtual = atual?.provider
+        ? {model: `${atual.provider}/${atual.id}`, effort: atual.effort || null}
+        : {model: null, effort: null};
+      const pedido = {...mudanca};
+      if (temModelo && typeof pedido.model === 'string') {
+        const texto = pedido.model.trim();
+        const corte = texto.indexOf('/');
+        pedido.model = corte > 0 ? {provider: texto.slice(0, corte), id: texto.slice(corte + 1)} : pedido.model;
       }
-      if (temNivel) nivel = mudanca.level === 'default' ? null : String(mudanca.level);
-      const variante = nivel && nivel !== 'default' ? nivel : undefined;
-      await tutorHttp('POST', `/api/session/${encodeURIComponent(sessaoAtualVar.id)}/model`, {
-        model: {id, providerID: provider, ...(variante ? {variant: variante} : {})},
-      });
-      const achado = modelos0.find((m) => m.provider === provider && m.id === id);
-      await definirSelecaoTutor({provider, id, name: achado?.name || id, effort: nivel || null});
+      const proxima = selecaoDeMudanca(selecaoAtual, pedido);
+      if (!proxima.ok) {
+        const chave = proxima.reason === 'effort' ? 'err.model.effort' : 'err.model.notInTutor';
+        throw Object.assign(Error(mensagemTutor(chave)), {notSent: true, reason: proxima.reason});
+      }
+      const catalogo = await carregarCatalogoTutor();
+      const vista = anotarModelos(catalogo, {keepFree: true, idsAoVivo: idsZenAoVivoTutor});
+      const compilada = compilarSelecao(proxima.selection, catalogo);
+      let resultado = compilada;
+      const mudouModelo = Boolean(proxima.selection.model) && proxima.selection.model !== selecaoAtual.model;
+      if (!resultado.ok && resultado.reason === 'effort_unknown' && mudouModelo) {
+        resultado = compilarSelecao({model: proxima.selection.model, effort: null}, catalogo);
+      }
+      if (!resultado.ok) {
+        const chave = resultado.reason === 'model_unknown' || resultado.reason === 'model_invalid'
+          ? 'opencode.controls.modelUnavailable' : 'opencode.controls.effortUnsupported';
+        throw Object.assign(Error(mensagemTutor(chave, {
+          model: String(proxima.selection.model || ''), effort: String(proxima.selection.effort || ''),
+        })), {notSent: true, reason: resultado.reason});
+      }
+      if (resultado.ref) {
+        const resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(sessaoAtualVar.id)}/model`, {model: resultado.ref});
+        if (!resposta || resposta.status < 200 || resposta.status >= 300) {
+          throw Object.assign(Error(mensagemTutor('err.opencode.modelRefused', {
+            model: `${resultado.ref.providerID}/${resultado.ref.id}`,
+          })), {notSent: true, status: resposta?.status});
+        }
+      }
+      if (resultado.model) {
+        const corte = resultado.model.indexOf('/');
+        const provider = resultado.model.slice(0, corte);
+        const id = resultado.model.slice(corte + 1);
+        const achado = vista.find((m) => m.provider === provider && m.id === id);
+        await definirSelecaoTutor({provider, id, name: achado?.name || id, effort: resultado.effort || null});
+      } else {
+        await definirSelecaoTutor(null);
+      }
     }
     const modelos = temModelo || temNivel ? await lerCatalogoTutor() : modelos0;
     return {
@@ -26623,6 +27141,11 @@ const deskReal = {
        layout no núcleo e o host cerca o estudo ao conjunto autorizado
        antes de persistir. */
     Object.assign(estadoEmMemoria, normalizarLayoutAoGravar(antesDoSave, estado));
+    /* O `saveState` fiel (`desk-state-host.cjs:42`): `studyPlan` ausente
+       mantém o atual; presente passa pelo `sanitizeStudyPlan`. */
+    estadoEmMemoria.studyPlan = estado?.studyPlan === undefined
+      ? sanitizeStudyPlan(estadoEmMemoria.studyPlan)
+      : sanitizeStudyPlan(estado.studyPlan);
     estadoEmMemoria.study = await conjuntoXopp.cercearNaoAutorizado(estadoEmMemoria.study || {});
     if (estadoEmMemoria.courseId === ID_LIVRE && livreSessoes.atualizarSessao(snapshotEstadoLivre())) {
       estadoEmMemoria.free = livreSessoes.brutoEstado();
@@ -27379,7 +27902,7 @@ async function abrirLegado(token, courseIdHint = '') {
     const entrada = await adotarConversaLegadaOpencode(token, dados);
     sesLegado = String(entrada.id || '');
     trocarSessaoAtual({
-      id: entrada.id, path: entrada.path, label: entrada.label, title: entrada.label,
+      id: entrada.id, path: entrada.path, label: entrada.label,
       preview: entrada.preview, at: entrada.started, started: entrada.started,
       engine: 'opencode', origin: 'mesa', model: entrada.model || '',
     });
@@ -27475,15 +27998,10 @@ async function abrirLegado(token, courseIdHint = '') {
       return montarCargaLegada(escopoLegadoVar.token, dados, Array.isArray(sessions) ? sessions : [],
         escopoLegadoVar.retomavel ? `tutor/${escopoLegadoVar.nativeSessionId || ''}` : undefined);
     }
-    /* Connect fresco como o `pi-connect` fiel antes do motor opencode
-       estabelecido: o catálogo sai sem o grátis do Zen (`annotate` sem
-       keepFree). A retomada opencode acima e o seletor (`settings`)
-       mantêm o completo — a seleção já foi resolvida nele. */
-    const cargaFresca = await connectAntesLegado();
-    if (Array.isArray(cargaFresca?.models)) {
-      cargaFresca.models = anotarModelos(cargaFresca.models, {keepFree: false, idsAoVivo: idsZenAoVivoTutor});
-    }
-    return cargaFresca;
+    /* Connect como o `pi-connect` fiel (`keepFree: kind === 'opencode'`):
+       os grátis do Zen ficam no catálogo anotado, e o connect reusa o cache
+       do `controls.catalog` até o seletor (`settings({})`) reler. */
+    return connectAntesLegado();
   };
   if (typeof deskReal.prompt === 'function') {
     const promptAntesLegado = deskReal.prompt;
@@ -27729,6 +28247,7 @@ function backupPreguicoso() {
             const salvo = JSON.parse(lido.estadoJson);
             if (salvo && typeof salvo === 'object') {
               estadoEmMemoria = {...estadoSintetico(), ...salvo};
+              estadoEmMemoria.studyPlan = sanitizeStudyPlan(estadoEmMemoria.studyPlan);
               const cursoSalvo = salvo.courseId || salvo.activeCourseId;
               if (cursoSalvo) estadoEmMemoria.courseId = estadoEmMemoria.activeCourseId = cursoSalvo;
               livreSessoes.restaurar(estadoEmMemoria.free);
@@ -29958,7 +30477,7 @@ async function sondarProvaXournalE2e() {
        pi-connect fiel); o catálogo completo é o do seletor
        (`lerCatalogoTutor` com keepFree) — é nele que custo zero e
        imagem se provam (medido: connect com 81, completo com 92). */
-    const completo = await lerCatalogoTutor(true).catch(() => []);
+    const completo = await lerCatalogoTutor(true, {forcar: true}).catch(() => []);
     const achado = completo
       .find((/** @type {any} */ m) => m.provider === selecao?.provider && m.id === selecao?.id);
     const custoZero = achado?.cost?.input === 0 && achado?.cost?.output === 0;
@@ -30052,6 +30571,128 @@ async function sondarProvaXournalE2e() {
       `resposta-com-token=${respondeu ? 'sim' : 'NÃO'} ocupado=${turnoOcupado() ? 'sim' : 'não'} trecho=${JSON.stringify(trecho)}`);
   } catch (erroXournal) {
     registrarReal('sondaXournalE2e', `erro: ${erroXournal instanceof Error ? erroXournal.message : String(erroXournal)}`);
+  }
+}
+
+/* Medição do catálogo OpenCode e do aceite de modelo (opencode-catalogo):
+   roda com SUMMA_NATIVO_LADO_PROVA=catalogo. Espelha a sonda CDP da fiel:
+   quatro connects, seleções ANTES do refresh do seletor, settings({})
+   (refresh), seleções DEPOIS, e o texto do título/sufixo do plano no DOM.
+   Grava o JSON compacto em `sonda-catalogo` nas guardadas. */
+async function sondarProvaCatalogo() {
+  registrarReal('sondaCatalogo', 'início');
+  try {
+    await esperarSonda(() => typeof (/** @type {any} */ (globalThis)).desk?.connect === 'function', 120000);
+    const desk = /** @type {any} */ ((/** @type {any} */ (globalThis)).desk);
+    const visivel = await esperarSonda(() => (document.body?.innerText || '').includes('Curso sintético'), 180000);
+    registrarReal('sondaCatalogo', `guarda sintetica visivel=${visivel ? 'sim' : 'NÃO'}`);
+    if (!visivel) return;
+    await esperarSonda(() => document.querySelector('#model-indicator'), 120000).catch(() => false);
+    /* Espera o connect do boot do renderer assentar (o título fica
+       "Sessão de DD/MM, HH:MM" quando fillSessions roda): sem isso a sonda
+       corre com o voo do boot e mede tela pela metade. */
+    const tituloPronto = await esperarSonda(() => {
+      const texto = document.querySelector('#session-title .session-title-text')?.textContent || '';
+      return texto === 'Sessão' || texto.startsWith('Sessão de ') || /^(?:Sessão de|Sessão)(?: |$)/.test(texto);
+    }, 240000).catch(() => false);
+    registrarReal('sondaCatalogo', `bootTituloPronto=${tituloPronto ? 'sim' : 'NÃO'}`);
+    await new Promise((resolver) => setTimeout(resolver, 1000));
+    const compacto = (/** @type {any[]} */ lista) => (Array.isArray(lista) ? lista : []).map((m) => ({
+      provider: m?.provider ?? null, id: m?.id ?? null, name: m?.name ?? null,
+      variants: Array.isArray(m?.variants) ? m.variants : [], cost: m?.cost ?? null,
+      contextWindow: m?.contextWindow ?? null, input: Array.isArray(m?.input) ? m.input : [],
+      ...(m?.reasoning === true ? {reasoning: true} : {}), free: m?.free ?? null,
+    }));
+    const porProvedor = (/** @type {any[]} */ lista) => {
+      /** @type {Record<string, number>} */
+      const by = {};
+      for (const m of Array.isArray(lista) ? lista : []) by[m.provider] = (by[m.provider] || 0) + 1;
+      return by;
+    };
+    const livres = (/** @type {any[]} */ lista) => (Array.isArray(lista) ? lista : [])
+      .filter((m) => m?.free?.is === true).map((m) => `${m.provider}/${m.id}`);
+    /** @type {Array<Record<string, unknown>>} */
+    const connects = [];
+    let ultimoConnect = null;
+    const chamada = async (/** @type {() => Promise<any>} */ fn, /** @type {number} */ tentativas = 4) => {
+      let erro = null;
+      for (let t = 0; t < tentativas; t++) {
+        try { return {ok: true, valor: await fn()}; } catch (e) {
+          erro = String(/** @type {any} */ (e)?.message || e);
+          if (!/Resource temporarily unavailable|timed out|timeout/i.test(erro)) break;
+          await new Promise((resolver) => setTimeout(resolver, 4000));
+        }
+      }
+      return {ok: false, erro};
+    };
+    for (let i = 0; i < 4; i++) {
+      const r = await chamada(() => desk.connect());
+      const c = r.ok ? r.valor : null;
+      const lista = Array.isArray(c?.models) ? c.models : [];
+      if (Array.isArray(c?.models)) ultimoConnect = c;
+      connects.push({i, count: lista.length, by: porProvedor(lista), free: livres(lista), erro: r.ok ? null : r.erro});
+      registrarReal('sondaCatalogo', `connect ${i} modelos=${lista.length}${r.ok ? '' : ' erro'}`);
+      await new Promise((resolver) => setTimeout(resolver, 4000));
+    }
+    const candidatos = [
+      'opencode/nemotron-3.5-super-vl-free',
+      'opencode/deepseek-v4.1-flash-free',
+      'opencode/muse-ember-1.1-free',
+      'opencode/hy4-flash-free',
+      'opencode/mimo-v2.6-flash-free',
+      'opencode-go/subq-savant-1.4-free',
+      'opencode/subq-savant-1.4-free',
+    ];
+    const selecionar = async (/** @type {string} */ candidato) => {
+      const corte = candidato.indexOf('/');
+      const provider = candidato.slice(0, corte);
+      const id = candidato.slice(corte + 1);
+      const r = await chamada(() => desk.settings({model: {provider, id}}));
+      if (r.ok) return {modelo: candidato, ok: true, stateModel: r.valor?.state?.model ?? null};
+      return {modelo: candidato, ok: false, erro: r.erro};
+    };
+    /** @type {Array<Record<string, unknown>>} */
+    const antesDoRefresh = [];
+    for (const candidato of candidatos) antesDoRefresh.push(await selecionar(candidato));
+    const refresh = await chamada(() => desk.settings({}));
+    const s = refresh.ok ? refresh.valor : {erro: refresh.erro};
+    const depoisDoRefresh = [];
+    for (const candidato of candidatos) depoisDoRefresh.push(await selecionar(candidato));
+    const dom = {
+      sessionTitle: document.querySelector('#session-title')?.textContent?.trim() || '',
+      planTrigger: document.querySelector('.study-plan-trigger')?.textContent?.trim() || '',
+      planNow: document.querySelector('.study-plan-now')?.textContent?.trim() || '',
+      planHidden: document.querySelector('#study-plan-menu')?.hidden ?? null,
+      planTip: document.querySelector('.study-plan-trigger')?.getAttribute('data-tip') || '',
+    };
+    const dados = {
+      locale: navigator.language || '',
+      connects,
+      connectModels: compacto(ultimoConnect?.models || []),
+      connectState: ultimoConnect?.state ?? null,
+      connectSession: ultimoConnect?.session ?? null,
+      connectSessions: ultimoConnect?.sessions ?? null,
+      antesDoRefresh,
+      settingsRefresh: {
+        count: Array.isArray(s?.models) ? s.models.length : 0,
+        by: porProvedor(Array.isArray(s?.models) ? s.models : []),
+        free: livres(Array.isArray(s?.models) ? s.models : []),
+        models: compacto(Array.isArray(s?.models) ? s.models : []),
+        state: s?.state ?? null, levels: s?.levels ?? null,
+        session: s?.session ?? null, sessions: s?.sessions ?? null, erro: s?.erro || null,
+      },
+      depoisDoRefresh,
+      dom,
+    };
+    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(dados))));
+    await invoke('casca_ggb_guardados_gravar', {
+      chave: 'sonda-catalogo',
+      itens: [{origin: 'student', b64, at: Date.now()}],
+    });
+    registrarReal('sondaCatalogo', `gravado b64=${b64.length} connect=${dados.connects.map((c) => c.count).join(',')} refresh=${dados.settingsRefresh.count}`);
+    registrarReal('sondaCatalogo', 'fim');
+  } catch (erroCatalogo) {
+    registrarReal('sondaCatalogo', `erro: ${erroCatalogo instanceof Error ? erroCatalogo.message : String(erroCatalogo)}`);
   }
 }
 
@@ -30435,6 +31076,7 @@ void (async () => {
     else if (modo === 'backuppar') await sondarProvaBackupPar();
     else if (modo === 'd2d3') await sondarProvaD2D3();
     else if (modo === 'pdfescala') await sondarProvaPdfEscala();
+    else if (modo === 'catalogo') await sondarProvaCatalogo();
     else if (modo === 'xournale2e') await sondarProvaXournalE2e();
     else if (modo === 'estrutura') await sondarProvaEstrutura();
     else if (modo === 'mesacorrecao') await sondarProvaMesaCorrecao();

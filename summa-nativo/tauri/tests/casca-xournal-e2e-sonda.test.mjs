@@ -20,7 +20,7 @@ test('sonda xournale2e: Rust aceita o modo, shim despacha e o artefato carrega a
   assert.match(shim, /querySelector\('#check'\)/, 'a sonda clica o botão real do Conferir');
   assert.match(shim, /guarda sintetica visivel=/, 'a sonda guarda a matéria sintética antes de entregar');
   assert.match(shim, /custoZero/, 'a sonda exige custo zero provado antes de enviar');
-  assert.match(shim, /lerCatalogoTutor\(true\)/, 'a sonda lê o catálogo completo do seletor (o connect fresco tira o grátis do Zen)');
+  assert.match(shim, /lerCatalogoTutor\(true, \{forcar: true\}\)/, 'a sonda lê o catálogo completo do seletor (refresh forçado como abrir o popover)');
   assert.match(shim, /xournal\.png/, 'a sonda confere o chip da captura do Xournal++');
   assert.match(shim, /capturarDisponivel: \(\) => configCasca\?\.capturarDisponivel === true \|\| ponteAmbitus\.linked\(\)/, 'o shim passa a disponibilidade real de captura ao tutor');
   assert.match(shim, /article\.message\.assistant \.body/, 'a sonda exige o token na bolha final do assistente (não no raciocínio)');

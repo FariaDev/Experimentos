@@ -1,0 +1,11 @@
+running 9 tests
+test test_costuras_inertes::pdf_com_env_ou_argumento_abre_o_dito ... ok
+test test_costuras_inertes::pdf_sem_env_nem_argumento_nao_abre_material ... ok
+test test_costuras_inertes::arxiv_sem_env_usa_as_bases_publicas ... ok
+test test_costuras_inertes::arxiv_com_env_usa_a_base_dita_nos_dois_endpoints ... ok
+test test_costuras_inertes::casca_ligada_por_default_e_so_o_zero_desliga ... ok
+test test_costuras_inertes::pdf_dos_argumentos_le_as_duas_formas ... ok
+test test_costuras_inertes::lado_prova_sem_env_e_vazio_e_so_os_modos_conhecidos_passam ... ok
+test test_costuras_inertes::virgem_por_default_e_so_o_zero_desliga ... ok
+test test_costuras_inertes::pasta_sem_env_e_a_propria_ao_lado_da_153 ... ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 346 filtered out; finished in 0.00s

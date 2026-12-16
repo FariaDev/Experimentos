@@ -5461,3 +5461,74 @@ Sobre entregue (aguardando OK) / OpenCode real (rodando) → A notificacoes (rod
 - Subagente OpenCode `18a0e06`; sync `60a2460`; correção do teste pela orquestradora `7b238da` (import do shim por `file://` URL; o Windows falhou com `ERR_UNSUPPORTED_ESM_URL_SCHEME` no CI `49867213195`). Sonda `phonesonda` só em modo de prova (teste fora de prova). `npm test` em bash 986/983/0/3, check 385, fidelidade 673. CI branch **`49871992836` verde 3 SOs**; Mac `orq5/suite-phone-sonda-fonte.log` janela 10/10 58,1 s, atualizador 4/4, reais 3283/md5 `fb01309e…` iguais. Merge `--ff-only` `7e1a521` → **`7b238da`**; atalho `49876495945` success.
 - **Diferença aceita pelo Duet (critério 16/12 09:13), só no macOS:** popover do QR, `span "Ou digite no navegador do celular:"` fiel `[831,440.43,167.99,14.5]` × porte `[831,441.80,167.99,14.30]` (arredondado dy=2/dh=1); pai `.phone-address` `[831,439.93,302,51.84]` × `[831,440.98,302,51.81]` (cascata 1,05 px ≤ 2 px). Mesma fonte resolvida (`fonts.check('400 11px "IBM Plex Sans"')` true nos dois; IBM Plex Sans 400 normal `loaded`; WOFF2 com o mesmo SHA-256 `ba711a30…`), line-height `15.95px`, padding/margin/borda `0px`, vertical-align `baseline` iguais; largura do span idêntica (mesmas linhas); tinta dos glifos no mesmo lugar no pai e 0 pixel forte fora de glifo nos dois temas (`capturas-phone-par-estrutural/residual-popover-prova.txt`). Lacunas: só macOS, só o estado `waiting`, uma medição por lado (`RESULTADO-PHONE-SONDA-FONTE.md`). O item 10 saiu da lista "Itens [~] que só o Lucas fecha".
 - Item Foto por celular segue `[~]` até a revisão visual do lote pelo Duet; texto da PARIDADE reescrito sem a descrição dos stubs.
+
+### MERGE pre-linha-derivada (merge pré-autorizado, regra Duet 15:03; orquestradora 5, 16/12 ~19:10 BRT)
+- `e717a94` ff-only. CI da branch `49893898632` verde x3; atalho fase-1 `49917653733` verde; suíte Mac verde (build 1m 23s no SSD, janela
+  10/10 58,7 s, atualizador 4/4, reais iguais). O line-height 23,75 px do Tutor agora é derivado das métricas (condição do Duet 13:25).
+
+### Modelos, disco, target e OpenCode (Lucas 16/12 ~17:50–19:20 BRT)
+- Subagentes só por `delegate_task` com OpenCode Go DeepSeek V4.1 Flash `max` ou Nexus `nexus-fireworks/auto` `medium`/`high`
+  (nunca Claude/Ember/outros). Piso de disco agora **15 GB** (14.648.438 KiB) no lugar de 27; briefs e `orq3/regras-comuns.md` atualizados.
+  Observação: `scripts/build-macos-assinado.sh` tem piso interno de 25 GB (fatia curta futura, se atrapalhar).
+- `CARGO_TARGET_DIR` (`~/Library/Caches/summa-nativo/target-tauri`) deixou de ser link para o Hd: agora é pasta no SSD interno (troca feita
+  dentro da trava às 19:00). O target antigo `/Volumes/Hd 1tb/summa-nativo-target-tauri` (21,3 GB) foi mantido; não apagar. Build release
+  caiu de ~4,5–12 min no Hd para ~1m20s no SSD.
+- `opencode/muse-ember-1.1-free` não é mais grátis (recusado com `modelUnavailable`); estava fixo nos scripts do popover e do
+  opencode-estrutural. Regra comum nova: nada do mundo externo fixo no script; modelo grátis escolhido ao vivo com custo zero provado.
+- Queda do OpenCode ~17:56; depois do novo login do Lucas os filhos DeepSeek falhavam com "OpenCode Go requires an API key". Causa: o
+  `opencode serve` do próprio T3 (pid 86105, de 05:02) com a credencial antiga. Reiniciado às 19:16 com aval do Lucas ("Vc mesmo reinicia")
+  e do Duet 19:11 (conferida antes a lista de threads de todos os projetos: só esta e o catalogo-r2); o T3 subiu outro sozinho e o DeepSeek voltou.
+  `auth.json` intacto por stat (2316 B).
+- perfil-prova cancelado (benchmarks seguravam a trava); medições do Hd guardadas. Com o target no SSD o ganho esperado é pequeno; fica parado.
+
+### MERGE modelo-gratis-vivo (OK Duet 20:02 BRT) e xournal-modelo-vivo (OK condicionado Duet 20:02)
+- `693ae566` ff-only: escolha ao vivo do modelo grátis custo-zero no `/api/model` da cópia, módulo único; sai Muse Ember/DeepSeek fixos e a
+  cadeia só-grátis. CI `49918411611` verde x3; suíte Mac verde (janela 10/10 56,8 s). Testes do serve fake pulados no Windows (shebang).
+- `5d96fc90` ff-only (já descendia da `693ae566`; sha inalterado): xournal-e2e escolhe grátis **com imagem** pelo módulo; filtro duplicado
+  apagado. CI verde x3; suíte Mac verde (janela 10/10 64,9 s, atualizador 4/4, reais iguais).
+  **Lacuna (Duet 20:02):** provado só com catálogo fake; a captura real (fiel + porte) ainda precisa confirmar o id grátis-com-imagem.
+
+### Decisões do Duet 19:20 e 20:02 (registradas)
+- popover-r2: observer só com o popover aberto; `padding-right:4px` só darwin (Linux `[~]` até medir); 92 ESTILO display só se o corte de
+  texto for igual; aviso do Zen com estado travado; clientHeight 348×347 aceito. → popover-r3 (Nexus high) entregue `6a0e5e56`, sincronizado.
+- catalogo: testes seguem a 1.5.3 (r3 provou com captura da fiel que os testes novos batem); fila do desk.log fora desta fatia (fatia
+  separada se quisermos, com prova de não perder linhas); `studyPlan` inicial e `sessions[0]` sem `title` iguais à fiel → catalogo-r4.
+- plano-lacunas fatiado em 3 DeepSeek curtos em sequência na mesma worktree, Duet confere cada uma (Lucas: "vamos testar").
+
+### Fila do fim de TUDO (Lucas 16/12 ~19:45)
+- Review de todas as sessões com DeepSeek V4.1 Flash (variantes 1215 e 1017) para talvez virar skill/guia. Dados: `orq5/comparacao-modelos.md`,
+  `orq5/fila-final.md`.
+
+### Vivas (16/12 ~20:20 BRT)
+- catalogo-r4 (DeepSeek max), plano-lacunas parte 2 (DeepSeek max, só leitura), prova-oklab (Nexus medium, só análise das capturas:
+  resíduo `oklab` é serialização ou cor diferente?). popover-r3 aguarda resync + CI + suíte Mac e MARCO ao Duet.
+
+### MERGE opencode-catalogo (OK Duet 20:37 BRT; orquestradora 5, 16/12 ~20:55)
+- `d9f23e9f` ff-only. CI `49931402325` verde x3 (o job Linux falhou 1× no `linuxdeploy` do AppImage, infra; rerun do job falho verde no mesmo
+  sha); suíte Mac verde (janela 10/10 47,4 s, atualizador 4/4, reais iguais). Rodadas: r1 DeepSeek (regressão no boot), r2 Nexus high
+  (`alocarCaminho`: boot da Livre não espera catálogo/Zen), r3 DeepSeek (fila do desk.log fora; testes decididos por captura da fiel 1.5.3:
+  rótulo da sessão = data, connect do opencode mantém os grátis do Zen), r4 DeepSeek (`studyPlan` inicial pelo `sanitizeStudyPlan` fiel;
+  `sessions[0]` sem `title`; `POST /api/session` agora com `title: "Summa"` como a fiel — antes mandava o rótulo data/hora). Sai a semente do
+  **plano** (`planoSemeado`/`semearPlanoSeVazio`).
+- **Novos `[~]` (Duet 20:37), não bloquearam o merge porque já existiam antes:**
+  - [~] Pasta de trabalho por conversa: a fiel usa `opencode-workspaces/<id>` no `location.directory` do `POST /api/session`; o porte usa a
+    pasta da casca. Comportamento → 1:1. Dono: orquestradora, fatia própria.
+  - [~] `sanitizeStudyPlan` ao gravar sem a lista de PDFs autorizados (`{allowed}`): a fiel tira PDF não autorizado do plano no save. Limpeza
+    de dado → 1:1. Dono: orquestradora, fatia própria, com teste de que PDF não autorizado sai do plano como na fiel.
+
+### prova-oklab aceita (Duet 20:25 BRT)
+- `oklab` dos 6 pares (Referências, etiqueta do caderno, monograma do popover; dois temas) = serialização do motor: mesma cor efetiva sRGB 8
+  bits + alfa, delta 0 por canal (`scripts/comparar-cor-efetiva.mjs`, 98/98 classe (a)). Vale só com delta 0; `oklab` futuro com delta ≠ 0 é
+  correção. PARIDADE: o `oklab` saiu da lista de motivos de Tutor real, Host OpenCode, Plano e Caderno; seguem `[~]` pelos outros motivos.
+  Merge da fatia: aguarda resync + CI + suíte (base ficou para trás).
+
+### Pares com semente B.7 (Duet 20:37 BRT; `plano-lacunas` parte 2, `a65a61aa`, `RESULTADO-PLANO-SEMENTE.md`)
+- Voltam de `[x]` para `[~]` ("evidência com semente, recapturar sem semente", dono plano-lacunas parte 1): Menu nativo/R5MENU, Seleção de
+  texto e tinta, Sidechat e passividade (b11f5/f8/f10), Aba Livros, B7#2, B7a, B9#8 fullscreen. Ficam `[x]`: Estatísticas, Atividades/cards,
+  Anexos, Biblioteca/exportar, Configurações, espaços livres.
+- Ordem: fatia curta `sem-semente-revisao` (DeepSeek; tira `semearRevisao` e review/cards do `enriquecerB7` se a fiel não semeia) → fatia
+  curta do harness "prova sem semente" (regra abaixo) → plano-lacunas parte 1 recaptura uma vez só, incluindo os 7.
+- **Regra comum nova (Duet 20:38, em `orq3/regras-comuns.md`):** hash do estado de dados de cada lado no metadado da captura; par inválido e
+  falha se os hashes não forem o do estado travado declarado; check na CI contra função de semente fora do módulo de estado travado (lista
+  explícita); `[x]` novo cita o hash do estado.
+- Contagem mecânica por checkboxes (qualquer indentação) após esta mudança: **44 `[x]`, 15 `[~]`, 0 `[ ]`** (antes 48/11).
