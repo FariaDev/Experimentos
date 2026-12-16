@@ -15,7 +15,7 @@ use std::time::UNIX_EPOCH;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::config::{gravar_atomico, gravar_atomico_privado};
+use crate::config::{gravar_atomico, gravar_atomico_privado, ler_bytes_com_retry};
 
 /// Arquivos JSON do estudo (pasta `estudo/` da pasta isolada). Lista fechada:
 /// nome fora daqui é recusado com o valor recebido e o esperado.
@@ -115,7 +115,7 @@ pub fn ler_estudo(dir: &Path, nome: &str) -> Result<Option<String>, String> {
                 .to_string(),
         );
     }
-    match std::fs::read(&caminho) {
+    match ler_bytes_com_retry(&caminho) {
         Ok(bytes) => {
             if bytes.len() > MAX_ESTUDO_BYTES {
                 return Err(format!(
@@ -310,7 +310,7 @@ pub fn casca_curso_pdfs_listar(pasta: String) -> Result<Vec<PdfBiblioteca>, Stri
 /// Bytes em base64 de um arquivo do livro; ausente vira `None`.
 pub fn ler_livro(dir: &Path, id: &str, nome: &str) -> Result<Option<String>, String> {
     let caminho = caminho_livro(dir, id, nome)?;
-    match std::fs::read(&caminho) {
+    match ler_bytes_com_retry(&caminho) {
         Ok(bytes) => {
             if bytes.len() > MAX_LIVRO_BYTES {
                 return Err(format!(
@@ -773,7 +773,7 @@ pub fn listar_notas(dir: &Path) -> Vec<NotaCurso> {
 
 pub fn ler_nota(dir: &Path, rel: &str) -> Result<NotaCurso, String> {
     let caminho = caminho_nota(dir, rel)?;
-    let bytes = std::fs::read(&caminho)
+    let bytes = ler_bytes_com_retry(&caminho)
         .map_err(|e| format!("NOTA_CAMINHO: leitura de {rel:?} falhou: {e}"))?;
     let content = String::from_utf8(bytes.clone())
         .map_err(|_| format!("NOTA_CAMINHO: {rel:?} não é UTF-8; esperado Markdown em texto."))?;
@@ -1198,7 +1198,7 @@ pub fn responder_atividade(
     match resolvido {
         Some((id, versao)) if caminho.ends_with("index.html") || caminho == "/" => {
             match caminho_doc_atividade(dir, &id, versao) {
-                Ok(arquivo) => match std::fs::read(&arquivo) {
+                Ok(arquivo) => match ler_bytes_com_retry(&arquivo) {
                     Ok(bytes) => {
                         corpo = bytes;
                         tipo = "text/html; charset=utf-8";

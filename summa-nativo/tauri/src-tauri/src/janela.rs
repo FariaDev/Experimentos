@@ -497,7 +497,7 @@ fn areas_e_primaria(app: &AppHandle) -> (Vec<geometria::AreaUtil>, Option<geomet
 /// `miniBounds`/`miniAlwaysOnTop` do `saveState` fiel): o topo vale
 /// ligado por padrão — só o `false` explícito desliga (`!== false`).
 fn mini_salvo(dir: &str) -> (Option<geometria::Limites>, bool) {
-    let Ok(texto) = std::fs::read_to_string(format!("{dir}/estado.json")) else {
+    let Ok(texto) = crate::config::ler_texto_com_retry(Path::new(&format!("{dir}/estado.json"))) else {
         return (None, true);
     };
     let (bounds, topo) = geometria::mini_do_estado(&texto);
@@ -513,7 +513,18 @@ fn gravar_mini(
     topo: Option<bool>,
 ) -> Result<(), String> {
     let caminho = format!("{dir}/estado.json");
-    let texto = std::fs::read_to_string(&caminho).unwrap_or_else(|_| "{}".to_string());
+    /* Erro de leitura que não seja NotFound recusa o save: fingir "{}"
+       aqui regravava o estado só com o mini, apagando o resto — o
+       transitório do Windows na troca atômica virava perda de dados. */
+    let texto = match crate::config::ler_texto_com_retry(Path::new(&caminho)) {
+        Ok(texto) => texto,
+        Err(erro) if erro.kind() == std::io::ErrorKind::NotFound => "{}".to_string(),
+        Err(erro) => {
+            return Err(format!(
+                "casca_mini_modo: recebido miniBounds={bounds:?} miniAlwaysOnTop={topo:?}; esperado ler o estado em {caminho:?} antes de gravar: {erro}"
+            ));
+        }
+    };
     let fundido = geometria::mesclar_mini_no_estado(&texto, bounds, topo)?;
     crate::config::gravar_atomico(Path::new(&caminho), fundido.as_bytes()).map_err(|e| {
         format!(

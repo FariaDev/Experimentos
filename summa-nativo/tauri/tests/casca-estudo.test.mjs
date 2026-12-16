@@ -215,6 +215,7 @@ test('livros: leitura salva persiste entre fábricas (reabertura)', async () => 
   const mundo = criarMundo();
   const antes = criarMetodosLivros(depsLivros(mundo));
   const {livros: [resumo]} = await antes.metodos.livrosListar();
+  await antes.metodos.livrosAbrir(resumo.id);
   await antes.metodos.livrosSalvarLeitura(resumo.id, {pagina: 3, passo: 1});
   const depois = criarMetodosLivros(depsLivros(mundo));
   const livro = await depois.metodos.livrosAbrir(resumo.id);
@@ -227,6 +228,7 @@ test('livros: salvar na página 5 conserva leuAte 8/3, grava a página atual e d
   const livros = criarMetodosLivros(depsLivros(mundo));
   const {livros: [resumo]} = await livros.metodos.livrosListar();
   await semearPaginaOitoPassoTres(mundo, livros, resumo.id);
+  await livros.metodos.livrosAbrir(resumo.id);
   await livros.metodos.livrosSalvarLeitura(resumo.id, {pagina: 8, passo: 3});
   assert.deepEqual(lerLeituraJsonBruta(mundo, resumo.id).leuAte, {pagina: 8, passo: 3});
   const retorno = await livros.metodos.livrosSalvarLeitura(resumo.id, {pagina: 5, passo: 1});
@@ -249,6 +251,7 @@ test('livros: dois salvamentos ao mesmo tempo não perdem o ponto mais avançado
   const livros = criarMetodosLivros(depsLivros(mundo));
   const {livros: [resumo]} = await livros.metodos.livrosListar();
   await semearPaginaOitoPassoTres(mundo, livros, resumo.id);
+  await livros.metodos.livrosAbrir(resumo.id);
   await Promise.all([
     livros.metodos.livrosSalvarLeitura(resumo.id, {pagina: 8, passo: 3}),
     livros.metodos.livrosSalvarLeitura(resumo.id, {pagina: 5, passo: 1}),
@@ -263,6 +266,7 @@ test('livros: salvar além do ponto avança; só zoom, inverter, largura ou text
   const livros = criarMetodosLivros(depsLivros(mundo));
   const {livros: [resumo]} = await livros.metodos.livrosListar();
   await semearPaginaOitoPassoTres(mundo, livros, resumo.id);
+  await livros.metodos.livrosAbrir(resumo.id);
   await livros.metodos.livrosSalvarLeitura(resumo.id, {pagina: 8, passo: 3});
   await livros.metodos.livrosSalvarLeitura(resumo.id, {
     pagina: 5, passo: 0, zoom: 2, inverter: true, largura: true, texto: true,
@@ -308,6 +312,7 @@ test('livros: marca em trecho lido na página 8 continua aceita depois de salvar
   const livros = criarMetodosLivros(depsLivros(mundo));
   const {livros: [resumo]} = await livros.metodos.livrosListar();
   await semearPaginaOitoPassoTres(mundo, livros, resumo.id);
+  await livros.metodos.livrosAbrir(resumo.id);
   await livros.metodos.livrosSalvarLeitura(resumo.id, {pagina: 8, passo: 3});
   await livros.metodos.livrosSalvarLeitura(resumo.id, {pagina: 5, passo: 1});
   const comTrecho = await livros.metodos.livrosMarcar(resumo.id, {
@@ -326,6 +331,7 @@ test('livros: o ponto continua depois de corrigir blocos e da regeneração do �
   const livros = criarMetodosLivros(depsLivros(mundo));
   const {livros: [resumo]} = await livros.metodos.livrosListar();
   const indiceBase = await semearPaginaOitoPassoTres(mundo, livros, resumo.id);
+  await livros.metodos.livrosAbrir(resumo.id);
   await livros.metodos.livrosSalvarLeitura(resumo.id, {pagina: 8, passo: 3});
   await livros.metodos.livrosAbrir(resumo.id);
   await livros.metodos.livrosCorrigirBlocos(resumo.id, [{
@@ -359,6 +365,7 @@ test('livros: corrigir blocos devolve o índice corrigido e a leitura, como a 1.
   const livros = criarMetodosLivros(depsLivros(mundo));
   const {livros: [resumo]} = await livros.metodos.livrosListar();
   await semearPaginaOitoPassoTres(mundo, livros, resumo.id);
+  await livros.metodos.livrosAbrir(resumo.id);
   await livros.metodos.livrosSalvarLeitura(resumo.id, {pagina: 8, passo: 3});
   const {indice: antes} = await livros.metodos.livrosAbrir(resumo.id);
   const figura = antes.blocos.find((b) => b.pagina === 5 && b.tipo === 'figura');
@@ -396,6 +403,44 @@ test('livros: corrigir blocos sem abrir o livro recusa como a 1.5.3 e não grava
   await livros.metodos.livrosAbrir(resumo.id);
   const salvo = await livros.metodos.livrosCorrigirBlocos(resumo.id, operacao);
   assert.equal(salvo.indice.blocos.some((b) => b.pagina === 5 && b.tipo === 'figura'), false);
+});
+
+/* Contrato fiel (leitura-host.cjs salvar/estado; marcas-host.mts ler →
+   estado): salvar a leitura e listar/marcar marcas exigem livro aberto
+   via `abrir` — sem isso lançam 'livros: livro não aberto' e não gravam,
+   também para id inexistente. Depois de abrir, os três caminhos valem. */
+test('livros: salvar leitura e marcas sem abrir o livro recusam como a 1.5.3 e não gravam', async () => {
+  const mundo = criarMundo();
+  const livros = criarMetodosLivros(depsLivros(mundo));
+  const {livros: [resumo]} = await livros.metodos.livrosListar();
+  await semearPaginaOitoPassoTres(mundo, livros, resumo.id);
+  const naoAberto = /livros: livro não aberto/;
+  await assert.rejects(
+    livros.metodos.livrosSalvarLeitura(resumo.id, {pagina: 8, passo: 3}),
+    naoAberto,
+  );
+  assert.equal(mundo.livros.get(`${resumo.id}/leitura.json`), undefined);
+  await assert.rejects(livros.metodos.livrosMarcas(resumo.id), naoAberto);
+  await assert.rejects(
+    livros.metodos.livrosMarcar(resumo.id, {tipo: 'pagina', pagina: 2, marcar: true}),
+    naoAberto,
+  );
+  await assert.rejects(
+    livros.metodos.livrosMarcar(resumo.id, {tipo: 'trecho', pagina: 8, passo: 3}),
+    naoAberto,
+  );
+  assert.equal(mundo.livros.get(`${resumo.id}/marcas.json`), undefined);
+  const inexistente = 'f'.repeat(64);
+  await assert.rejects(
+    livros.metodos.livrosSalvarLeitura(inexistente, {pagina: 8, passo: 3}),
+    naoAberto,
+  );
+  await assert.rejects(livros.metodos.livrosMarcas(inexistente), naoAberto);
+  await livros.metodos.livrosAbrir(resumo.id);
+  const salvo = await livros.metodos.livrosSalvarLeitura(resumo.id, {pagina: 8, passo: 3});
+  assert.deepEqual(salvo.leuAte, {pagina: 8, passo: 3});
+  const comPagina = await livros.metodos.livrosMarcar(resumo.id, {tipo: 'pagina', pagina: 2, marcar: true});
+  assert.deepEqual(comPagina.paginas, [{pagina: 2}]);
 });
 
 test('livros: correção inválida ou sem efeito é recusada por inteiro e não grava nada', async () => {
@@ -442,6 +487,7 @@ test('livros: marcas do leitor {paginas, trechos} — pagina, trecho lido, remov
   const livros = criarMetodosLivros(depsLivros(mundo));
   const {livros: [resumo]} = await livros.metodos.livrosListar();
   const {id} = resumo;
+  await livros.metodos.livrosAbrir(id);
   await livros.metodos.livrosSalvarLeitura(id, {pagina: 2, passo: 2});
   const vazias = await livros.metodos.livrosMarcas(id);
   assert.deepEqual(vazias, {paginas: [], trechos: []});

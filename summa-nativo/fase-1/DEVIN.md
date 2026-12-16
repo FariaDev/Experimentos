@@ -549,6 +549,12 @@ anote qualquer desvio com foto curta.
     vez): o porte encerra com erro claro e **não** cria a pasta
     `Summa Nativo` — livre espaço ou permissão e abra de novo;
     a cópia recomeça do zero.
+16. **Multimonitor (TV)**: abra o Summa nativo, arraste a janela
+    para a TV (HDMI ou AirPlay como tela estendida), feche o app,
+    desligue/desconecte a TV, abra de novo e confira que a janela
+    volta inteira na tela do Mac; repita com a TV ligada para ver
+    se reabre nela. (Fecha o item 1 da PARIDADE — geometria de
+    janela do SO.)
 
 ## 9. Restrições (valem para qualquer agente/máquina)
 
