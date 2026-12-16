@@ -1,0 +1,39 @@
+{
+  "lado": "fiel",
+  "tema": "escuro",
+  "travado": false,
+  "fatos": [
+    {
+      "rotulo": "aposTurno",
+      "horaExiste": true,
+      "horaTexto": "02:10",
+      "copiarExiste": true,
+      "copiarAria": "Copiar",
+      "guardarExiste": true,
+      "latest": true,
+      "tempo": 1797397829285,
+      "horaOpacidade": "0",
+      "copiarOpacidade": "0",
+      "bolhaH": 68,
+      "bolhaOffsetH": 68,
+      "scrollTop": 161,
+      "scrollHeight": 564,
+      "clientH": 403,
+      "copiarCentro": [
+        1110,
+        449
+      ],
+      "copiarClasse": "msg-copy",
+      "copiarTexto": ""
+    },
+    {
+      "rotulo": "copia",
+      "copiarClicado": true,
+      "botaoClasse": "msg-copy ok",
+      "botaoTexto": "copiado",
+      "pbpasteEhSentinela": false,
+      "pbpastePrefixo": "## Limite de uma função\n\nO limite de $f(",
+      "pbpasteLen": 400
+    }
+  ]
+}

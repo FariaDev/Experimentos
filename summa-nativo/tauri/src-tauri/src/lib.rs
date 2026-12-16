@@ -2351,6 +2351,9 @@ mod test_costuras_inertes {
             "phonepop",
             "phonepare",
             "estrutura",
+            "ladoestrutura",
+            "mesaestrutura",
+            "mesacorrecao",
         ] {
             assert_eq!(lado_prova_de(Some(modo.to_string())), modo);
         }

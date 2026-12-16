@@ -1,0 +1,18 @@
+claro: falhas=79 CAIXA=30 (katex=24 codigo=6 outras=0) ESTILO=49 (display=41 font-size=6 outros=2)
+  ESTILO-OUTRO: ESTILO body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(4)>summa-composer:nth-of-type(1) ::placeholder-color: fiel=rgb(22, 22, 22) porte=rgb(169, 169, 169)
+  ESTILO-OUTRO: ESTILO body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(4)>div:nth-of-type(4)>button:nth-of-type(3) background-color: fiel=oklab(0.309184 0.000014022 0.00000619888 /
+  CODIGO: [825,370,270,43] porte=[825,370,272,43]
+  CODIGO: [825,370,45,20] porte=[825,370,47,19]
+  CODIGO: [879,370,72,20] porte=[881,370,72,19]
+  CODIGO: [987,370,9,20] porte=[989,370,9,19]
+  CODIGO: [1041,370,9,20] porte=[1043,370,9,19]
+  CODIGO: [1077,370,9,20] porte=[1079,370,9,19]
+escuro: falhas=79 CAIXA=30 (katex=24 codigo=6 outras=0) ESTILO=49 (display=41 font-size=6 outros=2)
+  ESTILO-OUTRO: ESTILO body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(4)>summa-composer:nth-of-type(1) ::placeholder-color: fiel=rgb(244, 244, 244) porte=rgb(169, 169, 169)
+  ESTILO-OUTRO: ESTILO body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(4)>div:nth-of-type(4)>button:nth-of-type(3) background-color: fiel=oklab(0.924934 0.0000422001 0.000018537 / 
+  CODIGO: [825,370,270,43] porte=[825,370,272,43]
+  CODIGO: [825,370,45,20] porte=[825,370,47,19]
+  CODIGO: [879,370,72,20] porte=[881,370,72,19]
+  CODIGO: [987,370,9,20] porte=[989,370,9,19]
+  CODIGO: [1041,370,9,20] porte=[1043,370,9,19]
+  CODIGO: [1077,370,9,20] porte=[1079,370,9,19]
