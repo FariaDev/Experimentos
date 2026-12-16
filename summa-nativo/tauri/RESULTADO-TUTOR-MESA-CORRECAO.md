@@ -189,6 +189,72 @@ de corrida — o comparador estrutural normaliza a hora).
   glifo** — DECISÃO motor, sem máscara de CSS (nenhum ajuste de layout
   muda a medição de glifo/MathML do WebKit, como na fatia anterior).
 
+## Prova complementar (Duet 03:21): caixas de linha/texto, quebras e pixel diff
+
+Script novo `scripts/analisar-tutormesa-katex-codigo.mjs` (roda só sobre
+os despejos e PNGs já capturados em `capturas-tutor-mesa-correcao/depois/`,
+sem abrir app; saída completa em
+`capturas-tutor-mesa-correcao/analise-katex-codigo.json`):
+
+`node scripts/analisar-tutormesa-katex-codigo.mjs` (ou `--json`)
+
+Resultado idêntico nos dois temas (`claro` e `escuro`):
+
+| Bloco | fiel × porte | Quebras de linha | Texto | Δ máx. caixa (x,y,w,h) | Δ máx. token (x,y,w,h) |
+| --- | --- | --- | --- | --- | --- |
+| KaTeX (6 inline + 1 bloco) | 7 × 7 | 1 linha por bloco nos dois (mesmas quebras) | igual nos 7 | `[0,1,0,1]` (largura idêntica) | `[1,1,0,1]` |
+| Código inline (`quadrado(2)`, `4`) | 2 × 2 | 1 token cada | igual | `[0,1,0,1]` | `[0,1,0,1]` |
+| Bloco de código (`pre`) | 1 × 1 | 2 linhas nos dois (`const quadrado…` / `quadrado(2); // 4`) | igual | `[0,0,2,1]` | `[2,0,2,1]` |
+
+- KaTeX e código inline: todas as caixas de texto têm a **mesma largura**
+  (Δw=0); x/y e altura variam no máximo 1 px.
+- Bloco de código: linha 2 tem caixas idênticas (Δw=0, mesmo x); na
+  linha 1 o token `const` mede 45 px na fiel × 47 px no porte (avanço de
+  glifo do monoespaçado no WebKit), o que desloca os tokens seguintes em
+  +2 px; as quebras (topos 370 e 394 nos dois) são as mesmas e nenhum
+  token muda de linha.
+- **Pixel diff** (pixelmatch threshold 0.1, AA excluído, DPR 2; região do
+  markdown visível x 812..1178, y 84..429 CSS, abaixo do cabeçalho fixo):
+  - claro: **4099** pixels diferentes — **3383 perto de tinta de glifo**
+    (vizinhança de 2 px device = 1 px CSS) e **716 fora**;
+  - escuro: **3993** pixels diferentes — **3277 perto de glifo** e
+    **716 fora**;
+  - os 716 pixels fora de glifo são **uma única linha horizontal de
+    1 px CSS em y=358** (x 816..1173), a borda superior do `pre`: o bloco
+    de código mede `[813,357,364,72]` na fiel × `[813,356,364,71]` no
+    porte (deslocamento de 1 px já dentro da tolerância de CAIXA).
+  - Ou seja: **fora essa borda de 1 px do `pre` (deslocamento de caixa,
+    não de glifo), 100% do pixel diff do corpo da resposta é borda de
+    glifo**; o diff NÃO é literalmente só-glifo se a borda de 1 px do
+    `pre` contar — registrado honestamente para o Duet decidir.
+
+### Par antes×depois no produto (mesmo gesto travado nos dois motores)
+
+- Fiel (Electron 1.5.3 somente leitura, CDP):
+  `TUTORMESA_TRAVADO=0 ESTRUTURA_SAIDA=... PROBE_SAIDA=... TUTORMESA_PNG=... node scripts/capturar-153-tutormesa.mjs claro` (idem `escuro`; antes)
+  e a mesma linha com `TUTORMESA_TRAVADO=1` (depois).
+  Em `travarMesa(cdp)`: `scrollIntoView` da bolha do usuário → pausa →
+  `#messages.scrollTo(0,1e9)` → pausa → centro da última resposta
+  (`r.x+r.width/2, r.y+r.height/2`) → `Input.dispatchMouseEvent
+  {type:'mouseMoved'}` → pausa. Clique copiar real: `mouseMoved` +
+  `mousePressed` + `mouseReleased` no `copiarCentro`; clipboard via
+  `pbpaste` com sentinela prévia.
+- Porte (Tauri, bundle próprio em `casca-tutormesa-prova`):
+  `SUMMA_TUTORMESA_APP=... PROBE_SAIDA=... TUTORMESA_PNG=... node scripts/provar-tauri-tutormesa.mjs claro`
+  (idem `escuro`).
+  A sonda `mesacorrecao` anuncia `hover-pronto`; o harness espera a mesa
+  assentar, calcula o centro do artigo (`viewport [812,1,366,460]` →
+  `[995,231]`) e chama `swift scripts/gestos.swift <pid> moveabs
+  <gx+995> <gy+28+231>` (CGEvent real) e grava a sentinela
+  `sonda-mesa-hover.kept.json` que libera o despejo. Os 16 dumps/PNGs do
+  par estão em `capturas-tutor-mesa-correcao/{antes,depois}/`
+  (`{fiel,porte}-mesa-{claro,escuro}.{json,png}`,
+  `probe-*.json`, `mesa-*-{escopo,cheio}.txt`); antes: fiel 316 × porte
+  318 linhas, `horaOp=0 copiarOp=0 bolhaH=68`; depois: fiel 318 × porte
+  320, `horaOp=1 copiarOp=1 bolhaH=68`, `pbpasteLen=400` nos dois lados.
+  A bolha `[812,-67,366,68]` e a rolagem `scrollTop=161,
+  scrollHeight=564, clientH=403` são iguais nos dois motores.
+
 ## Gates reais (rodada final)
 
 - Adjacentes: **72/72** (tutor, tutor-bolhas, tutor-b8, tutor-b11,
@@ -201,6 +267,7 @@ de corrida — o comparador estrutural normaliza a hora).
   v1.5.3 (src intocado).
 - Rust pela trava: `cargo test lado_prova` (em `src-tauri`) — 1 passed
   (`lado_prova_sem_env_e_vazio_e_so_os_modos_conhecidos_passam`, exit 0).
+- `node scripts/analisar-tutormesa-katex-codigo.mjs`: 7/7 KaTeX, 2/2 código inline, 1/1 `pre` (2 linhas), textos iguais e quebras iguais nos dois temas; pixel diff 3383/4099 (claro) e 3277/3993 (escuro) perto de glifo, 716 fora = borda superior de 1 px do `pre` (y=358).
 - `casca.html` regenerado 3×: `9a54c95732a900afe321f3b75082a953265bf5d7d4bafb611f409d4d5bbc339d`.
 - Builds antes/depois pela trava concluídos (exit 0); nenhum `.app` em
   `/Applications`; nenhum processo das bases próprias vivo ao fim
