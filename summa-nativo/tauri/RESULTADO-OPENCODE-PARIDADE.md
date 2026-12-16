@@ -106,6 +106,23 @@ para as cópias):
   sem Zen (`fiel-claro-modelos.json`, `fiel-claro-connect.json`).
 - Fiel escura (`fiel-escuro-chat2.png`): idem no tema escuro.
 
+Prova complementar dos provedores do porte (sonda posterior, tema
+claro, cópia recriada só para isto e já apagada — seção seguinte):
+`porte-claro-provedores.png` mostra Configurações → Pastas e
+programas com "ChatGPT OpenAI — Conectado" e "Grok xAI —
+Conectado", igual à fiel (`fiel-claro-provedores.png`), e o log do
+app registra `desk.opencodeProviders "GET /api/integration do serve"`
+no caminho real (sem ponte prévia, como no `acquireAuth`).
+Comparação lado a lado: curados `openai=connected, xai=connected`
+nos dois lados; connect da fiel com 126 modelos e 0 do Zen;
+no porte, o catálogo bruto do serve da cópia medido na sonda tem
+92 modelos em 6 provedores no aquecimento (contagem instável por
+momento, como já registrado na fatia anterior), com o modelo
+grátis no índice 5 e custo `input=0, output=0` — custo zero
+re-medido, não só herdado. O teto de 200 modelos é o mesmo dos
+dois lados: `catalogoDoServe` no porte e `MAX_MODELS = 200` em
+`opencode-catalog.cjs:27` (aplicado na linha 146) na fiel.
+
 Build do porte: `scripts/build-macos-assinado.sh` pela trava
 (`comum/pesado.sh`), identidade "Learning Canvas Code Signing"
 (sem notarização: faltam APPLE_ID/APPLE_PASSWORD/APPLE_TEAM_ID).
@@ -148,6 +165,17 @@ rebuild assinado — as corridas boas acima são desse build.
   pré-existentes: o exemplo `@example` com chave fake de 12
   caracteres no doc do sanitizador (em `casca.html`) e a senha
   fake do serve de teste em `casca-tutor.test.mjs:112`.
+- Segunda cópia (só para a sonda de provedores acima): recriada
+  em `/tmp` a partir dos reais com snapshot novo, `master`
+  derivada para `porte` por clone APFS (`cp -cR`) com `cmp`
+  igual em `opencode.db`/`auth.json`, usada só pelo porte
+  isolado e **apagada ao fim** (diretório e bases em `/tmp`
+  confirmados inexistentes; nenhum serve da sonda ficou vivo).
+  Reais conferidos de novo: `auth.json` idêntico (2.316 bytes,
+  mesmo `mtime_ns`); `data` com 3 alterados (`opencode.db`,
+  `opencode.db-wal`, `log/opencode.log` — serves vivos do
+  Lucas); `config` com 0 alterados. Varredura de segredos
+  refeita nos artefatos novos da sonda: 0 hits.
 
 ## Gates
 
@@ -160,13 +188,14 @@ rebuild assinado — as corridas boas acima são desse build.
   pela trava: 6 passed, 0 failed (328 filtrados).
 - `casca.html` pelo gerador, 3× idêntica:
   `83fe783ab7b44569a3af23e9c163991567caf014201d70ff34d63ecd886cf80d`.
-- Disco no fim: `/` com 44.363.084 KiB livres; `/Volumes/Hd 1tb`
-  com 258.298.052 KiB livres.
+- Disco no fim: `/` com 44.092.076 KiB livres; `/Volumes/Hd 1tb`
+  com 257.559.164 KiB livres.
 
 ## Evidências commitadas (sanitizadas)
 
 `capturas-opencode-paridade/`: `porte-claro-chat2.png`,
-`porte-escuro-chat2.png`, `fiel-claro-chat2.png`,
+`porte-escuro-chat2.png`, `porte-claro-provedores.png`,
+`porte-chip.png`, `fiel-claro-chat2.png`,
 `fiel-escuro-chat2.png`, `fiel-claro-provedores.png`,
 `fiel-escuro-provedores.png`, `fiel-claro-modelos.json`,
 `fiel-escuro-modelos.json`, `fiel-claro-provedores.json`,
@@ -176,18 +205,26 @@ rebuild assinado — as corridas boas acima são desse build.
 
 ## Lacunas e decisões
 
-- `[~]` Tela de provedores do porte não capturada: o clique abre
-  Configurações, mas a seção "Pastas e programas" (onde a fiel
-  lista ChatGPT/Grok) fica fora do alcance confiável
-  dos gestos; o despejo AX da tentativa mostra só as seções. A
-  lista do porte está provada pelo teste (b) sobre o mesmo
-  `GET /api/integration` e pela igualdade do observável da fiel
-  (png/json acima). Mesma lacuna menor da fatia anterior.
+- Tela de provedores do porte: **fechada** pela sonda acima —
+  `porte-claro-provedores.png` mostra ChatGPT/Grok conectados no
+  porte, igual à fiel, além do teste (b).
 - `[~]` Chip do modelo no porte: mostra "automático" mesmo com o
-  modelo grátis selecionado e em uso; a fiel mostra "Muse Ember
-  1.1 Free". Cosmético, sem impacto no envio (pré-existente;
-  o item (c) desta fatia era o rótulo "(fake B.3)", corrigido —
-  cabeçalho do porte agora é o título da sessão, sem marcador).
+  modelo grátis selecionado na loja e em uso; a fiel mostra
+  "Muse Ember 1.1 Free" (`porte-chip.png` + árvore AX da sonda:
+  "Tutor ligado: automático" após 60 s de connect assentado).
+  Diagnóstico medido: a loja preserva
+  `selecao: opencode-go/muse-ember-1.1-free`, o catálogo bruto do
+  serve contém o modelo (índice 5 de 92, custo zero) e o teto de
+  200 é o mesmo da fiel — a resolução da seleção está coberta
+  por teste (`settings`/`connect` com o catálogo fake). O que
+  resta é a pintura do chip pelo renderer a partir do connect
+  de boot, feito antes de o catálogo do serve terminar de
+  aquecer (0 modelos nas primeiras sondas, 92 em ~3 s): o chip
+  nasce "automático" e não repinta quando a seleção resolve.
+  Cosmético, sem impacto no envio (respostas nos dois lados);
+  pré-existente desde a fatia `opencode-real`. O item (c) desta
+  fatia era o rótulo "(fake B.3)", corrigido — o cabeçalho do
+  porte agora é o título da sessão, sem marcador.
 - `[~]` Na fiel, a detecção de resposta no DOM expirou os 60 s
   sob contenção (`resposta detectada no DOM: false` nos dois
   temas), mas as capturas de retomada mostram os dois turnos
@@ -206,4 +243,7 @@ Commit local da implementação:
 `3a6dd2727341c15f083eb0039303be3705f8ff3b` (sem push, sem trailer).
 Este registro de hash entra num segundo commit só de documento;
 a árvore fica limpa na branch `t3/opencode-paridade`.
+A prova complementar de provedores/chip acima entra num terceiro
+commit só de evidência sanitizada + este arquivo (sem mudança de
+código); hash no `git log` da branch.
 
