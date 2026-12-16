@@ -11,7 +11,7 @@
    de partida vem de SUMMA_NATIVO_CASCA_PDF ou --pdf na config do Rust. */
 import {invoke} from '@tauri-apps/api/core';
 import {TEXTO_OPENCODE_AUSENTE, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, proximoPassoRolagem} from './apoio-shim.mjs';
-import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, converterHistoricoTutor, criarTradutorTutor, textosDoAssistente, usoDeContexto} from './tutor-fake.mjs';
+import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, textosDoAssistente, usoDeContexto} from './tutor-fake.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
 /* B.11 fatia 19: sessões e materiais da aba Livre (espelho dos hosts
@@ -1186,9 +1186,9 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
   await tutorHttp('POST', '/api/session', {id: idSessaoInk, location: {directory: diretorio}});
   try {
     await tutorHttp('POST', `/api/session/${encodeURIComponent(idSessaoInk)}/prompt`, {
-      id: idNovaSessao(),
+      id: idDoFioDeMensagem(idNovaSessao()),
       text: promptInk,
-      files: [{type: 'file', mime: 'image/png', url: `data:image/png;base64,${pngBase64}`}],
+      files: [{type: 'file', mime: 'image/png', uri: `data:image/png;base64,${pngBase64}`}],
       ...(opcoes.selection?.model ? {model: opcoes.selection.model} : {}),
       ...(opcoes.selection?.effort ? {variant: opcoes.selection.effort} : {}),
     });
@@ -4394,6 +4394,9 @@ const deskReal = {
     tutorBinario: () => String(configCasca?.tutorBinario || ''),
     plataforma: plataformaAtual,
     dirCasca: () => configCasca?.dir || '',
+    /* O `captureAvailable` dos payloads de sessão espelha a fiel
+       (`captureAvailable()` = janela capturável ou Ambitus ligado). */
+    capturarDisponivel: () => configCasca?.capturarDisponivel === true || ponteAmbitus.linked(),
     /* B.11 fatia 5: os fatos de passividade que fecham o prompt principal. */
     fatosPassividade: (redo) => passividadeLateral.fatosPassividade(redo),
     /* DECISÃO B.11 nº 28: a recusa `exam.round.noHints` do `pi-prompt`
@@ -6799,6 +6802,147 @@ async function sondarProvaAttachPar(modo) {
   }
 }
 
+/* xournal-e2e: sonda do fluxo Conferir ponta a ponta com provedor real.
+   Clica o botão REAL #check (`conferir()` → `captureReady` do Rust →
+   `addAttachments` na bandeja), confere o chip da captura, exige que o
+   modelo selecionado seja grátis de custo zero com imagem no catálogo
+   do connect — sem isso NÃO envia —, escreve a pergunta no composer e
+   clica Enviar; a resposta precisa ecoar o token sintético que só
+   existe dentro da janela do Xournal++. Só roda com
+   SUMMA_NATIVO_LADO_PROVA=xournale2e; em produção, nada. */
+async function sondarProvaXournalE2e() {
+  registrarReal('sondaXournalE2e', 'início');
+  try {
+    if (!await guardaSinteticaSonda('sondaXournalE2e')) return;
+    const desk = (/** @type {any} */ (globalThis)).desk;
+    /* Espera o connect do renderer assentar (o #check só habilita com a
+       captura disponível): chamar o connect da sonda na largada corria
+       com o serve aquecendo o catálogo e o HTTP loopback estourava o
+       timeout de leitura (EAGAIN medido na 1ª corrida). */
+    const checkPronto = await esperarSonda(() => {
+      const botao = document.querySelector('#check');
+      return botao instanceof HTMLButtonElement && !botao.disabled ? botao : false;
+    }, 180000);
+    if (!checkPronto) { registrarReal('sondaXournalE2e', 'erro: #check não habilitou (connect do renderer não assentou)'); return; }
+    /* Connect antes de qualquer envio: o modelo da sessão precisa ser
+       grátis de custo zero provado e aceitar imagem no catálogo anotado
+       (o mesmo filtro da fiel); senão aborta sem gastar nada. Com
+       retentativa curta: o primeiro fetch do catálogo pode falhar
+       transitório mesmo com o serve de pé. */
+    let carga = null;
+    let erroConnect = null;
+    for (let tentativa = 0; tentativa < 4 && !carga; tentativa++) {
+      try { carga = await desk.connect(); } catch (erroTentativa) { erroConnect = erroTentativa; }
+      if (!carga) await new Promise((r) => setTimeout(r, 15000));
+    }
+    if (!carga) {
+      const detalhe = erroConnect instanceof Error ? erroConnect.message
+        : erroConnect ? String(erroConnect) : 'connect resolveu sem carga';
+      throw new Error(`connect da sonda falhou: ${detalhe}`);
+    }
+    const selecao = carga?.state?.model;
+    const rotuloModelo = selecao?.provider ? `${selecao.provider}/${selecao.id}` : '(nenhum)';
+    /* O connect fresco sai SEM o grátis do Zen (paridade com o
+       pi-connect fiel); o catálogo completo é o do seletor
+       (`lerCatalogoTutor` com keepFree) — é nele que custo zero e
+       imagem se provam (medido: connect com 81, completo com 92). */
+    const completo = await lerCatalogoTutor(true).catch(() => []);
+    const achado = completo
+      .find((/** @type {any} */ m) => m.provider === selecao?.provider && m.id === selecao?.id);
+    const custoZero = achado?.cost?.input === 0 && achado?.cost?.output === 0;
+    const aceitaImagem = Array.isArray(achado?.input) && achado.input.includes('image');
+    registrarReal('sondaXournalE2e',
+      `connect modelo=${rotuloModelo} gratis=${achado?.free?.is === true} custoZero=${custoZero} imagem=${aceitaImagem} modelos=${completo.length}`);
+    if (!selecao?.provider || !custoZero || !aceitaImagem) {
+      registrarReal('sondaXournalE2e', 'erro: modelo não é grátis custo-zero com imagem; envio abortado antes do prompt');
+      return;
+    }
+    /* O #check habilita com `captureOk && !busy`; o connect da sonda
+       pode terminar com o renderer ocupado de novo (a 1ª corrida da
+       retomada clicou nesse meio-tempo e o `conferir()` saiu pela
+       guarda silenciosa de busy, sem chamar o captureReady). Por isso
+       a espera se repete logo antes do clique, e o motivo do botão
+       (title) vai para o log. */
+    const checkDeNovo = await esperarSonda(() => {
+      const botao = document.querySelector('#check');
+      return botao instanceof HTMLButtonElement && !botao.disabled ? botao : false;
+    }, 180000);
+    const botaoCheck = checkDeNovo ? document.querySelector('#check') : null;
+    if (!botaoCheck) {
+      const botaoParado = document.querySelector('#check');
+      registrarReal('sondaXournalE2e',
+        `erro: #check não reabilitou antes do clique titulo=${JSON.stringify(botaoParado?.title || '')} classe=${JSON.stringify(botaoParado?.className || '')} mensagens=${(document.querySelector('#messages')?.textContent || '').trim().length}`);
+      return;
+    }
+    registrarReal('sondaXournalE2e', `antes do clique: titulo=${JSON.stringify(botaoCheck.title || '')}`);
+    /* Até 3 cliques reais: a listagem de janelas pode não ver a janela
+       do Xournal++ num instante sob contenção (a decisão sai
+       `ausente` e nada anexa — medido na corrida escura da retomada,
+       com o captureReady direto achando a janela em seguida). Uma
+       pessoa clicaria de novo; o chip do sucesso é o mesmo. */
+    let achouChip = false;
+    for (let tentativaCliq = 1; tentativaCliq <= 3 && !achouChip; tentativaCliq++) {
+      if (tentativaCliq > 1) {
+        const botaoRe = document.querySelector('#check');
+        registrarReal('sondaXournalE2e',
+          `sem chip na tentativa ${tentativaCliq - 1}: titulo=${JSON.stringify(botaoRe?.title || '')} desabilitado=${botaoRe instanceof HTMLButtonElement ? botaoRe.disabled : '?'}`);
+        await esperarSonda(() => {
+          const botao = document.querySelector('#check');
+          return botao instanceof HTMLButtonElement && !botao.disabled ? botao : false;
+        }, 120000);
+      }
+      document.querySelector('#check')?.click();
+      achouChip = await esperarSonda(() => {
+        const caixa = document.querySelector('#attachments');
+        if (!caixa || caixa.hidden) return false;
+        return (caixa.textContent || '').includes('xournal.png')
+          || [...caixa.querySelectorAll('img')].some((img) => (img.alt || '').includes('xournal.png'));
+      }, 60000);
+    }
+    const textoChip = (document.querySelector('#attachments')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    registrarReal('sondaXournalE2e', `chip visivel=${achouChip ? 'sim' : 'NÃO'} texto=${JSON.stringify(textoChip)}`);
+    if (!achouChip) {
+      /* Diagnóstico do caminho real: se o captureReady direto lista e
+         captura, a recusa foi do clique (guarda do renderer); se ele
+         falha, o defeito é da captura (permissão/janela). */
+      try {
+        const direto = await desk.captureReady();
+        registrarReal('sondaXournalE2e',
+          `diagnostico apos clique sem chip: app=${String(direto?.app || '')} absent=${direto?.absent === true} dataUrlChars=${typeof direto?.dataUrl === 'string' ? direto.dataUrl.length : 0} tituloBotao=${JSON.stringify(document.querySelector('#check')?.title || '')}`);
+      } catch (erroDireto) {
+        registrarReal('sondaXournalE2e', `diagnostico apos clique sem chip: erro=${erroDireto instanceof Error ? erroDireto.message : String(erroDireto)}`);
+      }
+      return;
+    }
+    const campo = await esperarSonda(() => document.querySelector('#composer-field'), 30000)
+      ? document.querySelector('#composer-field') : null;
+    if (!campo) { registrarReal('sondaXournalE2e', 'erro: #composer-field ausente'); return; }
+    preencherCampoSonda(campo, 'O que está escrito na imagem anexada? Transcreva exatamente o texto visível, sem inventar nada.');
+    const enviar = await esperarSonda(() => botaoEnviarSonda(campo, ['#send', '.composer-send', 'button.primary']), 120000)
+      ? botaoEnviarSonda(campo, ['#send', '.composer-send', 'button.primary']) : null;
+    if (!enviar) { registrarReal('sondaXournalE2e', 'erro: botão Enviar não habilitou'); return; }
+    enviar.click();
+    registrarReal('sondaXournalE2e', 'envio clicado');
+    /* Resposta FINAL: o token pode aparecer antes no diário de raciocínio
+       (fora da bolha, medido na corrida escura); por isso exige o token no
+       corpo da bolha do assistente E o turno liquidado (`#stop` oculto). */
+    const textoRespostaFinal = () => [...document.querySelectorAll('#messages article.message.assistant .body')]
+      .map((el) => (el.textContent || '').replace(/\s+/g, ' ').trim())
+      .filter(Boolean).join(' | ');
+    const turnoOcupado = () => {
+      const parar = document.querySelector('#stop');
+      return parar instanceof HTMLElement && !parar.hidden;
+    };
+    const respondeu = await esperarSonda(
+      () => !turnoOcupado() && /7429/.test(textoRespostaFinal()), 360000);
+    const trecho = textoRespostaFinal().slice(-300);
+    registrarReal('sondaXournalE2e',
+      `resposta-com-token=${respondeu ? 'sim' : 'NÃO'} ocupado=${turnoOcupado() ? 'sim' : 'não'} trecho=${JSON.stringify(trecho)}`);
+  } catch (erroXournal) {
+    registrarReal('sondaXournalE2e', `erro: ${erroXournal instanceof Error ? erroXournal.message : String(erroXournal)}`);
+  }
+}
+
 /* B.11 capturas-followup: sondas dos pares visuais pendentes de R1
    (diálogo "Fim do dia"), R11 (cartão de nota "Guardar") e R8 (imagem
    real do histórico). Cada sonda clica/espera só elementos reais do
@@ -7125,6 +7269,7 @@ void (async () => {
     else if (modo === 'backuppar') await sondarProvaBackupPar();
     else if (modo === 'd2d3') await sondarProvaD2D3();
     else if (modo === 'pdfescala') await sondarProvaPdfEscala();
+    else if (modo === 'xournale2e') await sondarProvaXournalE2e();
     else if (modo === 'estrutura') await sondarProvaEstrutura();
     else if (modo) await sondarProvaLateral(modo);
   } catch { /* sem a costura: nada */ }

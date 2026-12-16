@@ -27,6 +27,42 @@ export const MSG_COMPACTACAO_FALHOU = 'O OpenCode não conseguiu compactar o con
 /** O aviso da permissão recusada (catálogo `opencode.permission.refused`). */
 export const MSG_PERMISSAO_RECUSADA = 'O OpenCode pediu uma permissão inesperada; a chamada foi recusada.';
 
+/* Id do fio da mensagem (`wireMessageId` da fiel, `opencode-ids.mts`):
+   o `opencode serve` real recusa prompt cujo id não começa com `msg`
+   (HTTP 400 "Expected a string starting with msg_"), e o servidor
+   ordena as mensagens pelo id — daí a cunhagem crescente
+   (`ms * 0x1000 + contador` em 12 hex + 14 base62), como a do servidor.
+   O UUID do renderer identifica a entrega na Mesa; no fio vai este. */
+const RE_ID_FIO_MENSAGEM = /^msg[A-Za-z0-9_-]{1,80}$/;
+const BASE62_ID_FIO = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+let carimboUltimoIdFio = 0;
+let contadorIdFio = 0;
+/**
+ * Cunha um id de mensagem do fio (`msg_…` crescente).
+ * @param {number} [agora] relógio em ms (teste)
+ * @returns {string}
+ */
+export function cunharIdFioMensagem(agora = Date.now()) {
+  if (agora !== carimboUltimoIdFio) { carimboUltimoIdFio = agora; contadorIdFio = 0; }
+  contadorIdFio = Math.min(contadorIdFio + 1, 0xfff);
+  const carimbo = `${agora.toString(16)}${contadorIdFio.toString(16).padStart(3, '0')}`
+    .padStart(12, '0').slice(-12);
+  const aleatorios = new Uint8Array(14);
+  globalThis.crypto?.getRandomValues?.(aleatorios);
+  let cauda = '';
+  for (let i = 0; i < 14; i++) cauda += BASE62_ID_FIO[aleatorios[i] % 62];
+  return `msg_${carimbo}${cauda}`;
+}
+/**
+ * O id que vai no corpo do prompt: o recebido quando já é `msg_…`
+ * válido; senão um cunhado na hora (espelho do `wireMessageId` fiel).
+ * @param {unknown} id id interno da entrega (attemptId do renderer etc.)
+ * @returns {string}
+ */
+export function idDoFioDeMensagem(id) {
+  return typeof id === 'string' && RE_ID_FIO_MENSAGEM.test(id) ? id : cunharIdFioMensagem();
+}
+
 /**
  * Capacidades do OpenCode com catálogo lido (`agentcaps.core`:
  * `opencodeControlCaps(true, esforço)`) — na B.8 o `retryLastTurn` entra

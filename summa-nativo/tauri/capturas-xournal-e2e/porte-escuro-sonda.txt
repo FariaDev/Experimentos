@@ -1,0 +1,16 @@
+{"ts":1797417058774,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.sondaXournalE2e \"início\""}
+{"ts":1797417061293,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.sondaXournalE2e \"guarda sintetica visivel=sim\""}
+{"ts":1797417066113,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.sondaXournalE2e \"connect modelo=opencode/nemotron-3.5-super-vl-free gratis=true custoZero=true imagem=true modelos=92\""}
+{"ts":1797417066118,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.sondaXournalE2e \"antes do clique: titulo=\\\"Anexar a captura do Xournal++ à mensagem (⌘⇧C)\\\"\""}
+{"ts":1797417066129,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.captureReady \"real: listar e capturar a janela do Conferir\""}
+{"ts":1797417066517,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.sondaXournalE2e \"chip visivel=sim texto=\\\"×\\\"\""}
+{"ts":1797417066523,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.sondaXournalE2e \"envio clicado\""}
+{"ts":1797417091975,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.sondaXournalE2e \"resposta-com-token=sim ocupado=não trecho=\\\"O texto principal visível na página é: QUATERNIAO 7429 Está em maiúsculas e sem til: QUATERNIAO. Também aparecem os"}
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaXournalE2e "início"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaXournalE2e "guarda sintetica visivel=sim"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaXournalE2e "connect modelo=opencode/nemotron-3.5-super-vl-free gratis=true custoZero=true imagem=true modelos=92"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaXournalE2e "antes do clique: titulo=\"Anexar a captura do Xournal++ à mensagem (⌘⇧C)\""
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.captureReady "real: listar e capturar a janela do Conferir"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaXournalE2e "chip visivel=sim texto=\"×\""
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaXournalE2e "envio clicado"
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.sondaXournalE2e "resposta-com-token=sim ocupado=não trecho=\"O texto principal visível na página é: QUATERNIAO 7429 Está em maiúsculas e sem til: QUATERNIAO. Também aparecem os
