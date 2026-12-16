@@ -80,6 +80,11 @@ test('catálogo fora do formato falha com o valor recebido e o formato esperado'
       && erro.message.includes('esperado JSON {data:'));
 });
 
+/* O serve fake é um script com shebang, que o Windows não executa
+   (CI 49910092310: spawn ... opencode-falso ENOENT). O caminho ao vivo só
+   roda nas capturas, que são só macOS (WKWebView × Electron da fiel). */
+const SEM_SHEBANG = process.platform === 'win32' ? 'Windows não executa o serve fake com shebang; capturas são só macOS' : false;
+
 /**
  * Serve fake do /api/model: binário node que anuncia a porta no stdout
  * no mesmo formato do `opencode serve` e devolve o catálogo dado; a
@@ -111,7 +116,7 @@ server.listen(0, '127.0.0.1', () => {
   return {pasta, binario};
 }
 
-test('caminho ao vivo com serve fake: escolhe o grátis do /api/model da cópia e devolve os candidatos', async () => {
+test('caminho ao vivo com serve fake: escolhe o grátis do /api/model da cópia e devolve os candidatos', {skip: SEM_SHEBANG}, async () => {
   const {pasta, binario} = montarServeFake(CATALOGO_FAKE);
   try {
     const {modelo, candidatos} = await modeloGratisDaCopia(pasta, {binario});
@@ -123,7 +128,7 @@ test('caminho ao vivo com serve fake: escolhe o grátis do /api/model da cópia 
   }
 });
 
-test('caminho ao vivo com serve fake sem grátis: falha nomeada com o valor recebido', async () => {
+test('caminho ao vivo com serve fake sem grátis: falha nomeada com o valor recebido', {skip: SEM_SHEBANG}, async () => {
   const {pasta, binario} = montarServeFake({data: [
     {providerID: 'openai', id: 'gpt-falso', name: 'GPT Falso',
       cost: {input: 1.25, output: 5, cache: {read: 0.1, write: 1.25}}},
