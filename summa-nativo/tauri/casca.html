@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Bebrq4boCPn+LYcbbFKzQEAa5PGMrG42oVqvwrTHoUo=' 'wasm-unsafe-eval' 'sha256-Bebrq4boCPn+LYcbbFKzQEAa5PGMrG42oVqvwrTHoUo=' 'sha256-Bebrq4boCPn+LYcbbFKzQEAa5PGMrG42oVqvwrTHoUo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-zdSX4w+34Ria6g93Smc+1at3uK+RIjesFJC/Y87vAB8=' 'wasm-unsafe-eval' 'sha256-zdSX4w+34Ria6g93Smc+1at3uK+RIjesFJC/Y87vAB8=' 'sha256-zdSX4w+34Ria6g93Smc+1at3uK+RIjesFJC/Y87vAB8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -2495,6 +2495,42 @@ const SESSAO_TUTOR = 'ses_sumnativo-b3';
 const MSG_COMPACTACAO_FALHOU = 'O OpenCode não conseguiu compactar o contexto. Abra uma sessão nova para continuar.';
 /** O aviso da permissão recusada (catálogo `opencode.permission.refused`). */
 const MSG_PERMISSAO_RECUSADA = 'O OpenCode pediu uma permissão inesperada; a chamada foi recusada.';
+
+/* Id do fio da mensagem (`wireMessageId` da fiel, `opencode-ids.mts`):
+   o `opencode serve` real recusa prompt cujo id não começa com `msg`
+   (HTTP 400 "Expected a string starting with msg_"), e o servidor
+   ordena as mensagens pelo id — daí a cunhagem crescente
+   (`ms * 0x1000 + contador` em 12 hex + 14 base62), como a do servidor.
+   O UUID do renderer identifica a entrega na Mesa; no fio vai este. */
+const RE_ID_FIO_MENSAGEM = /^msg[A-Za-z0-9_-]{1,80}$/;
+const BASE62_ID_FIO = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+let carimboUltimoIdFio = 0;
+let contadorIdFio = 0;
+/**
+ * Cunha um id de mensagem do fio (`msg_…` crescente).
+ * @param {number} [agora] relógio em ms (teste)
+ * @returns {string}
+ */
+function cunharIdFioMensagem(agora = Date.now()) {
+  if (agora !== carimboUltimoIdFio) { carimboUltimoIdFio = agora; contadorIdFio = 0; }
+  contadorIdFio = Math.min(contadorIdFio + 1, 0xfff);
+  const carimbo = `${agora.toString(16)}${contadorIdFio.toString(16).padStart(3, '0')}`
+    .padStart(12, '0').slice(-12);
+  const aleatorios = new Uint8Array(14);
+  globalThis.crypto?.getRandomValues?.(aleatorios);
+  let cauda = '';
+  for (let i = 0; i < 14; i++) cauda += BASE62_ID_FIO[aleatorios[i] % 62];
+  return `msg_${carimbo}${cauda}`;
+}
+/**
+ * O id que vai no corpo do prompt: o recebido quando já é `msg_…`
+ * válido; senão um cunhado na hora (espelho do `wireMessageId` fiel).
+ * @param {unknown} id id interno da entrega (attemptId do renderer etc.)
+ * @returns {string}
+ */
+function idDoFioDeMensagem(id) {
+  return typeof id === 'string' && RE_ID_FIO_MENSAGEM.test(id) ? id : cunharIdFioMensagem();
+}
 
 /**
  * Capacidades do OpenCode com catálogo lido (`agentcaps.core`:
@@ -16143,13 +16179,13 @@ function criarLateral(deps) {
       throw Error(t('err.sidechat.attachInvalid', {received: JSON.stringify(raw)?.slice(0, 80) ?? 'undefined'}));
     };
     if (!Array.isArray(raw) || raw.length > 4) invalido();
-    /** @type {Array<{type: string, mime: string, url: string}>} */
+    /** @type {Array<{type: string, mime: string, uri: string}>} */
     const partes = [];
     for (const imagem of /** @type {any[]} */ (raw)) {
       const url = typeof imagem?.dataUrl === 'string' ? imagem.dataUrl : '';
       const casamento = /^data:([^;,]+);base64,/.exec(url);
       if (!casamento) invalido();
-      partes.push({type: 'file', mime: casamento[1], url});
+      partes.push({type: 'file', mime: casamento[1], uri: url});
     }
     return partes;
   }
@@ -16248,7 +16284,7 @@ function criarLateral(deps) {
     tradutorLateral.aguardarAceite();
     /** @type {Record<string, unknown>} */
     const corpo = {
-      id: promptId, text: mensagem, resume: true,
+      id: idDoFioDeMensagem(promptId), text: mensagem, resume: true,
       ...(imagens.length ? {files: imagens} : {}),
       ...(descritor.model ? {model: descritor.model.includes('/') ? descritor.model : `opencode/${descritor.model}`} : {}),
     };
@@ -16278,7 +16314,9 @@ function criarLateral(deps) {
       await salvarDescritor(descritor);
       return {sent: false, retryable: true, error: `O tutor recusou a mensagem (HTTP ${resposta.status}).`};
     }
-    tradutorLateral.abrirTurno(String(item.id || promptId));
+    /* runId interno = promptId da entrega (o fio usa o id cunhado
+       `msg_…`; o eco do servidor não pode virar a chave interna). */
+    tradutorLateral.abrirTurno(promptId);
     if (!aindaVivo()) return interrompido(true);
     entrada.pendingUser = null;
     const liquidada = entrada.settledTurn?.id === promptId ? entrada.settledTurn : null;
@@ -18254,18 +18292,20 @@ function blocoDePeca(payload) {
 
 /**
  * As partes de arquivo do envio (`encodePromptImages` da 1.5.3): cada imagem
- * do renderer vira `{type:'file', mime, url}` com o data URL de verdade.
- * @param {any} payload @returns {Array<{type: string, mime: string, url: string}>}
+ * do renderer vira `{type:'file', mime, uri}` com o data URL de verdade.
+ * A chave do serve real é `uri` (HTTP 400 "Missing key at files[0][uri]"
+ * com `url`, medido na cópia isolada — xournal-e2e).
+ * @param {any} payload @returns {Array<{type: string, mime: string, uri: string}>}
  */
 function partesDeImagem(payload) {
   const imagens = Array.isArray(payload?.images) ? payload.images : [];
-  /** @type {Array<{type: string, mime: string, url: string}>} */
+  /** @type {Array<{type: string, mime: string, uri: string}>} */
   const partes = [];
   for (const imagem of imagens) {
     const url = typeof imagem?.dataUrl === 'string' ? imagem.dataUrl : '';
     const casamento = /^data:([^;,]+);base64,/.exec(url);
     if (!casamento) continue;
-    partes.push({type: 'file', mime: casamento[1], url});
+    partes.push({type: 'file', mime: casamento[1], uri: url});
   }
   return partes;
 }
@@ -18303,6 +18343,7 @@ function partesDeImagem(payload) {
  *   lerResume?: () => Promise<any>,
  *   idiomaUi?: () => string,
  *   fatosExportacao?: () => {cursoId: string, cursoNome: string},
+ *   capturarDisponivel?: () => boolean,
  *   markerizarHistorico?: (mensagens: any[], sessao: string) => Promise<any[]>}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
  */
@@ -18489,6 +18530,14 @@ function criarMetodosTutor(deps) {
     }
   }
 
+  /** O `captureAvailable` dos payloads de connect/openSession/newSession:
+   *  o mesmo do host fiel (`captureAvailable()` = janela ou Ambitus), nunca
+   *  um false fixo — o connect-flight do renderer o lê e desligaria o
+   *  Conferir logo após o connect. */
+  function capturaDisponivelNaCarga() {
+    return typeof deps.capturarDisponivel === 'function' && deps.capturarDisponivel() === true;
+  }
+
   /** A carga completa de connect/openSession da sessão corrente. */
   async function cargaDaSessao() {
     const {loja, descricao} = await sessaoCorrenteCompleta();
@@ -18499,21 +18548,34 @@ function criarMetodosTutor(deps) {
       state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
       session: descricao.path,
       sessions: loja.sessions.map(descritorPublico),
-      messages: mensagens, cards: deps.capasDeSessao(descritorPublico(descricao)), captureAvailable: false,
+      messages: mensagens, cards: deps.capasDeSessao(descritorPublico(descricao)),
+      captureAvailable: capturaDisponivelNaCarga(),
       contextUsage: await usoTutor(), resume: await resumeDaSessao(), pending: null, ...metaTutor(modelos),
     };
   }
 
+  /** @type {Promise<any> | null} */
+  let connectEmVoo = null;
   return {
-    connect: async () => {
+    /* Connect simultâneo (renderer + sonda/outro painel) compartilha o
+       MESMO voo: duas cargas concorrentes liam a loja vazia e criavam duas
+       sessões no serve, deixando S.currentSession (renderer) e
+       sessaoAtualVar (eventos) com ids diferentes — todos os eventos do
+       turno eram descartados por conversationId. */
+    connect: () => {
       if (!tutorLigado()) {
         registrarChamada('connect', 'tutor desligado');
-        throw new Error(TEXTO_OPENCODE_AUSENTE);
+        return Promise.reject(new Error(TEXTO_OPENCODE_AUSENTE));
       }
-      registrarReal('connect', 'sessão, modelos e medidor pelo OpenCode local');
-      await garantirTutor();
-      registrarReal('onEvent', 'ouvintes do turno sobre o SSE do OpenCode');
-      return cargaDaSessao();
+      if (!connectEmVoo) {
+        connectEmVoo = (async () => {
+          registrarReal('connect', 'sessão, modelos e medidor pelo OpenCode local');
+          await garantirTutor();
+          registrarReal('onEvent', 'ouvintes do turno sobre o SSE do OpenCode');
+          return await cargaDaSessao();
+        })().finally(() => { connectEmVoo = null; });
+      }
+      return connectEmVoo;
     },
     connectCancel: async () => {
       if (!tutorLigado()) {
@@ -18597,9 +18659,7 @@ function criarMetodosTutor(deps) {
       tradutorTutor.aguardarAceite();
       /** @type {Record<string, unknown>} */
       const corpo = {
-        id: typeof payload?.attemptId === 'string' && payload.attemptId
-          ? payload.attemptId
-          : (globalThis.crypto?.randomUUID?.() || `msg-${Date.now()}`),
+        id: idDoFioDeMensagem(typeof payload?.attemptId === 'string' ? payload.attemptId : ''),
         text: texto, resume: true,
         ...(imagens.length ? {files: imagens} : {}),
         ...(modelo ? {model: modelo.includes('/') ? modelo : `opencode/${modelo}`} : {}),
@@ -18625,14 +18685,20 @@ function criarMetodosTutor(deps) {
         descricao.label = descricao.label || 'Conversa';
         await gravarLojaSessoes(loja);
       }
-      tradutorTutor.abrirTurno(String(item.id || corpo.id));
+      /* O runId interno é o attemptId do renderer (a Mesa casa o turno
+         e as estatísticas deduplicam por ele); o id do fio (`corpo.id`)
+         é só o que o servidor ordena — medido: com ele no lugar do
+         attemptId, runId e a contagem divergiam (xournal-e2e). */
+      const idInterno = typeof payload?.attemptId === 'string' && payload.attemptId
+        ? payload.attemptId : String(item.id || corpo.id);
+      tradutorTutor.abrirTurno(idInterno);
       if (deps.registrarPromptAceito) {
         const capturas = (Array.isArray(payload?.images) ? payload.images : [])
           .filter((/** @type {any} */ imagem) => imagem && typeof imagem === 'object' && Number(imagem.capturedAt) > 0);
         const exercise = capturas.map((/** @type {any} */ imagem) => imagem.exercise)
           .find((/** @type {any} */ valor) => typeof valor === 'string' && valor.trim());
         await deps.registrarPromptAceito({
-          id: String(item.id || corpo.id), courseId, engine: 'opencode', model: String(corpo.model || ''),
+          id: idInterno, courseId, engine: 'opencode', model: String(corpo.model || ''),
           ...(capturas.length ? {attempt: 1, exercise} : {}),
         }).catch((erro) => registrarChamada('studyStatsPrompt', String(erro)));
       }
@@ -18716,7 +18782,8 @@ function criarMetodosTutor(deps) {
       return {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
         session: descricao.path, sessions: loja.sessions.map(descritorPublico),
-        messages: [], cards: deps.capasDeSessao(descritorPublico(descricao)), captureAvailable: false,
+        messages: [], cards: deps.capasDeSessao(descritorPublico(descricao)),
+        captureAvailable: capturaDisponivelNaCarga(),
         contextUsage: await usoTutor(), resume: await resumeDaSessao(), pending: null, ...metaTutor(modelos),
       };
     },
@@ -18741,7 +18808,8 @@ function criarMetodosTutor(deps) {
       return {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
         session: descricao.path, sessions: loja.sessions.map(descritorPublico),
-        messages: mensagens, cards: deps.capasDeSessao(descritorPublico(descricao)), captureAvailable: false,
+        messages: mensagens, cards: deps.capasDeSessao(descritorPublico(descricao)),
+        captureAvailable: capturaDisponivelNaCarga(),
         contextUsage: await usoTutor(), resume: await resumeDaSessao(), pending: null, ...metaTutor(modelos),
       };
     },
@@ -18915,7 +18983,7 @@ function criarMetodosTutor(deps) {
       }
       tradutorTutor.aguardarAceite();
       const corpo = {
-        id: globalThis.crypto?.randomUUID?.() || `msg-r-${Date.now()}`,
+        id: idDoFioDeMensagem(''),
         text: anterior.text, resume: true,
         ...(anterior.files?.length ? {files: anterior.files} : {}),
         ...(anterior.modelo ? {model: anterior.modelo} : {}),
@@ -23194,9 +23262,9 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
   await tutorHttp('POST', '/api/session', {id: idSessaoInk, location: {directory: diretorio}});
   try {
     await tutorHttp('POST', `/api/session/${encodeURIComponent(idSessaoInk)}/prompt`, {
-      id: idNovaSessao(),
+      id: idDoFioDeMensagem(idNovaSessao()),
       text: promptInk,
-      files: [{type: 'file', mime: 'image/png', url: `data:image/png;base64,${pngBase64}`}],
+      files: [{type: 'file', mime: 'image/png', uri: `data:image/png;base64,${pngBase64}`}],
       ...(opcoes.selection?.model ? {model: opcoes.selection.model} : {}),
       ...(opcoes.selection?.effort ? {variant: opcoes.selection.effort} : {}),
     });
@@ -23486,29 +23554,36 @@ function aplicarEstiloSpinnerPagina() {
 }
 
 /** Checkbox das linhas do Plano (revisão de campo, 14/12; medido
- *  15/12): a caixa de 14px sai quadrada na fiel (raio pintado ≈2px,
- *  recuo de 1px na 1ª linha do arco) e squircle no WebKit (raio
- *  pintado ≈6px com `appearance:auto`). O override repõe a pintura
- *  da fiel sem inventar medida: caixa e margem ficam as do autor
- *  (`.study-plan-row>input[type=checkbox]`), o interior desmarcado é
- *  `--raised` (branco/#3B3B3B medidos), a borda é o cinza medido na
- *  fiel (#767676 claro / #858585 escuro, `light-dark`), a marcada é
- *  `--accent-fill` (rgb(48,48,48) / #E6E6E6 medidos) com a marca
- *  redesenhada em branco/preto conforme o tema. O `appearance`
- *  computado diverge da fiel (`none` × `auto`) — é o custo de
- *  desligar a pintura nativa do WebKit; o raio computado segue o da
- *  fiel pintada (2px), não um token novo. */
+ *  15/12 e refeito por pixels no par travado de 16/12): a caixa de
+ *  14px sai quadrada na fiel e squircle no WebKit (`appearance:auto`).
+ *  Medidas da fiel nos dois temas (2× device): desmarcada com borda
+ *  de 1px #767676/#858585, interior branco/#3B3B3B e contorno externo
+ *  de raio 2,5px CSS (5 dev; a borda de 1px centrada no arco deixa
+ *  raio interno 1,5px); marcada com preenchimento `--accent-fill`
+ *  (#303030/#E6E6E6) de raio 2px CSS (≈4 dev) e marca também
+ *  branca/#3B3B3B (não #262626: medido rgb(59,59,59) nos dois usos
+ *  escuros). A marca da fiel é um check de bbox 10×9,5px CSS
+ *  (polígono de 6 vértices medido, braço direito perpendicular
+ *  ≈2,25px, ângulos ≈45°/51,5°) — o L de bordas 2px rotacionado 45°
+ *  antigo ficava 3px deslocado e com outra espessura. O `appearance`
+ *  computado diverge da fiel (`none` × `auto`) por construção; o
+ *  `border-radius` computado (2,5/2px) também difere do `0px` nativo,
+ *  que é a pintura interna do UA. */
 function aplicarEstiloCheckboxPlano() {
   if (typeof document === 'undefined' || !document.head) return;
   if (document.getElementById('shim-checkbox-plano')) return;
   const estilo = document.createElement('style');
   estilo.id = 'shim-checkbox-plano';
-  estilo.textContent = '.study-plan-row>input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;border:1px solid light-dark(rgb(118,118,118),rgb(133,133,133));border-radius:2px;background:var(--raised)}'
-    + '.study-plan-row>input[type=checkbox]:checked{background:var(--accent-fill);border-color:var(--accent-fill)}'
-    + '.study-plan-row>input[type=checkbox]:checked::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border-right:2px solid light-dark(rgb(255,255,255),rgb(38,38,38));border-bottom:2px solid light-dark(rgb(255,255,255),rgb(38,38,38));transform:rotate(45deg)}'
+  /* Polígono da marca em px CSS relativo ao canto externo da caixa
+     (vértices medidos na fiel: ponta esquerda, base, ponta direita,
+     lado interno da ponta, entalhe e lado interno esquerdo). */
+  const marca = 'polygon(2.03px 7.83px,5.69px 11.5px,12px 3.55px,10.24px 2.15px,5.5px 8.11px,3.63px 6.23px)';
+  estilo.textContent = '.study-plan-row>input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;border:1px solid light-dark(rgb(118,118,118),rgb(133,133,133));border-radius:2.5px;background:light-dark(rgb(255,255,255),rgb(59,59,59))}'
+    + '.study-plan-row>input[type=checkbox]:checked{background:var(--accent-fill);border-color:transparent;border-radius:2px}'
+    + '.study-plan-row>input[type=checkbox]:checked::after{content:"";position:absolute;left:-1px;top:-1px;width:14px;height:14px;background:light-dark(rgb(255,255,255),rgb(59,59,59));-webkit-clip-path:' + marca + ';clip-path:' + marca + '}'
     + '.study-plan-row>input[type=checkbox]:focus-visible{outline:2px solid var(--accent-fill);outline-offset:1px}';
   document.head.appendChild(estilo);
-  registrarReal('checkboxPlano', 'override da checkbox do Plano aplicado (caixa 14px, raio 2px)');
+  registrarReal('checkboxPlano', 'override da checkbox do Plano aplicado (caixa 14px, raio 2.5/2px, marca de 6 vertices medida)');
 }
 
 /** Seção Provas do Plano inteiro (plano-inteiro, 15/12): sem
@@ -26484,6 +26559,9 @@ const deskReal = {
     tutorBinario: () => String(configCasca?.tutorBinario || ''),
     plataforma: plataformaAtual,
     dirCasca: () => configCasca?.dir || '',
+    /* O `captureAvailable` dos payloads de sessão espelha a fiel
+       (`captureAvailable()` = janela capturável ou Ambitus ligado). */
+    capturarDisponivel: () => configCasca?.capturarDisponivel === true || ponteAmbitus.linked(),
     /* B.11 fatia 5: os fatos de passividade que fecham o prompt principal. */
     fatosPassividade: (redo) => passividadeLateral.fatosPassividade(redo),
     /* DECISÃO B.11 nº 28: a recusa `exam.round.noHints` do `pi-prompt`
@@ -29138,6 +29216,147 @@ async function sondarProvaAttachPar(modo) {
   }
 }
 
+/* xournal-e2e: sonda do fluxo Conferir ponta a ponta com provedor real.
+   Clica o botão REAL #check (`conferir()` → `captureReady` do Rust →
+   `addAttachments` na bandeja), confere o chip da captura, exige que o
+   modelo selecionado seja grátis de custo zero com imagem no catálogo
+   do connect — sem isso NÃO envia —, escreve a pergunta no composer e
+   clica Enviar; a resposta precisa ecoar o token sintético que só
+   existe dentro da janela do Xournal++. Só roda com
+   SUMMA_NATIVO_LADO_PROVA=xournale2e; em produção, nada. */
+async function sondarProvaXournalE2e() {
+  registrarReal('sondaXournalE2e', 'início');
+  try {
+    if (!await guardaSinteticaSonda('sondaXournalE2e')) return;
+    const desk = (/** @type {any} */ (globalThis)).desk;
+    /* Espera o connect do renderer assentar (o #check só habilita com a
+       captura disponível): chamar o connect da sonda na largada corria
+       com o serve aquecendo o catálogo e o HTTP loopback estourava o
+       timeout de leitura (EAGAIN medido na 1ª corrida). */
+    const checkPronto = await esperarSonda(() => {
+      const botao = document.querySelector('#check');
+      return botao instanceof HTMLButtonElement && !botao.disabled ? botao : false;
+    }, 180000);
+    if (!checkPronto) { registrarReal('sondaXournalE2e', 'erro: #check não habilitou (connect do renderer não assentou)'); return; }
+    /* Connect antes de qualquer envio: o modelo da sessão precisa ser
+       grátis de custo zero provado e aceitar imagem no catálogo anotado
+       (o mesmo filtro da fiel); senão aborta sem gastar nada. Com
+       retentativa curta: o primeiro fetch do catálogo pode falhar
+       transitório mesmo com o serve de pé. */
+    let carga = null;
+    let erroConnect = null;
+    for (let tentativa = 0; tentativa < 4 && !carga; tentativa++) {
+      try { carga = await desk.connect(); } catch (erroTentativa) { erroConnect = erroTentativa; }
+      if (!carga) await new Promise((r) => setTimeout(r, 15000));
+    }
+    if (!carga) {
+      const detalhe = erroConnect instanceof Error ? erroConnect.message
+        : erroConnect ? String(erroConnect) : 'connect resolveu sem carga';
+      throw new Error(`connect da sonda falhou: ${detalhe}`);
+    }
+    const selecao = carga?.state?.model;
+    const rotuloModelo = selecao?.provider ? `${selecao.provider}/${selecao.id}` : '(nenhum)';
+    /* O connect fresco sai SEM o grátis do Zen (paridade com o
+       pi-connect fiel); o catálogo completo é o do seletor
+       (`lerCatalogoTutor` com keepFree) — é nele que custo zero e
+       imagem se provam (medido: connect com 81, completo com 92). */
+    const completo = await lerCatalogoTutor(true).catch(() => []);
+    const achado = completo
+      .find((/** @type {any} */ m) => m.provider === selecao?.provider && m.id === selecao?.id);
+    const custoZero = achado?.cost?.input === 0 && achado?.cost?.output === 0;
+    const aceitaImagem = Array.isArray(achado?.input) && achado.input.includes('image');
+    registrarReal('sondaXournalE2e',
+      `connect modelo=${rotuloModelo} gratis=${achado?.free?.is === true} custoZero=${custoZero} imagem=${aceitaImagem} modelos=${completo.length}`);
+    if (!selecao?.provider || !custoZero || !aceitaImagem) {
+      registrarReal('sondaXournalE2e', 'erro: modelo não é grátis custo-zero com imagem; envio abortado antes do prompt');
+      return;
+    }
+    /* O #check habilita com `captureOk && !busy`; o connect da sonda
+       pode terminar com o renderer ocupado de novo (a 1ª corrida da
+       retomada clicou nesse meio-tempo e o `conferir()` saiu pela
+       guarda silenciosa de busy, sem chamar o captureReady). Por isso
+       a espera se repete logo antes do clique, e o motivo do botão
+       (title) vai para o log. */
+    const checkDeNovo = await esperarSonda(() => {
+      const botao = document.querySelector('#check');
+      return botao instanceof HTMLButtonElement && !botao.disabled ? botao : false;
+    }, 180000);
+    const botaoCheck = checkDeNovo ? document.querySelector('#check') : null;
+    if (!botaoCheck) {
+      const botaoParado = document.querySelector('#check');
+      registrarReal('sondaXournalE2e',
+        `erro: #check não reabilitou antes do clique titulo=${JSON.stringify(botaoParado?.title || '')} classe=${JSON.stringify(botaoParado?.className || '')} mensagens=${(document.querySelector('#messages')?.textContent || '').trim().length}`);
+      return;
+    }
+    registrarReal('sondaXournalE2e', `antes do clique: titulo=${JSON.stringify(botaoCheck.title || '')}`);
+    /* Até 3 cliques reais: a listagem de janelas pode não ver a janela
+       do Xournal++ num instante sob contenção (a decisão sai
+       `ausente` e nada anexa — medido na corrida escura da retomada,
+       com o captureReady direto achando a janela em seguida). Uma
+       pessoa clicaria de novo; o chip do sucesso é o mesmo. */
+    let achouChip = false;
+    for (let tentativaCliq = 1; tentativaCliq <= 3 && !achouChip; tentativaCliq++) {
+      if (tentativaCliq > 1) {
+        const botaoRe = document.querySelector('#check');
+        registrarReal('sondaXournalE2e',
+          `sem chip na tentativa ${tentativaCliq - 1}: titulo=${JSON.stringify(botaoRe?.title || '')} desabilitado=${botaoRe instanceof HTMLButtonElement ? botaoRe.disabled : '?'}`);
+        await esperarSonda(() => {
+          const botao = document.querySelector('#check');
+          return botao instanceof HTMLButtonElement && !botao.disabled ? botao : false;
+        }, 120000);
+      }
+      document.querySelector('#check')?.click();
+      achouChip = await esperarSonda(() => {
+        const caixa = document.querySelector('#attachments');
+        if (!caixa || caixa.hidden) return false;
+        return (caixa.textContent || '').includes('xournal.png')
+          || [...caixa.querySelectorAll('img')].some((img) => (img.alt || '').includes('xournal.png'));
+      }, 60000);
+    }
+    const textoChip = (document.querySelector('#attachments')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    registrarReal('sondaXournalE2e', `chip visivel=${achouChip ? 'sim' : 'NÃO'} texto=${JSON.stringify(textoChip)}`);
+    if (!achouChip) {
+      /* Diagnóstico do caminho real: se o captureReady direto lista e
+         captura, a recusa foi do clique (guarda do renderer); se ele
+         falha, o defeito é da captura (permissão/janela). */
+      try {
+        const direto = await desk.captureReady();
+        registrarReal('sondaXournalE2e',
+          `diagnostico apos clique sem chip: app=${String(direto?.app || '')} absent=${direto?.absent === true} dataUrlChars=${typeof direto?.dataUrl === 'string' ? direto.dataUrl.length : 0} tituloBotao=${JSON.stringify(document.querySelector('#check')?.title || '')}`);
+      } catch (erroDireto) {
+        registrarReal('sondaXournalE2e', `diagnostico apos clique sem chip: erro=${erroDireto instanceof Error ? erroDireto.message : String(erroDireto)}`);
+      }
+      return;
+    }
+    const campo = await esperarSonda(() => document.querySelector('#composer-field'), 30000)
+      ? document.querySelector('#composer-field') : null;
+    if (!campo) { registrarReal('sondaXournalE2e', 'erro: #composer-field ausente'); return; }
+    preencherCampoSonda(campo, 'O que está escrito na imagem anexada? Transcreva exatamente o texto visível, sem inventar nada.');
+    const enviar = await esperarSonda(() => botaoEnviarSonda(campo, ['#send', '.composer-send', 'button.primary']), 120000)
+      ? botaoEnviarSonda(campo, ['#send', '.composer-send', 'button.primary']) : null;
+    if (!enviar) { registrarReal('sondaXournalE2e', 'erro: botão Enviar não habilitou'); return; }
+    enviar.click();
+    registrarReal('sondaXournalE2e', 'envio clicado');
+    /* Resposta FINAL: o token pode aparecer antes no diário de raciocínio
+       (fora da bolha, medido na corrida escura); por isso exige o token no
+       corpo da bolha do assistente E o turno liquidado (`#stop` oculto). */
+    const textoRespostaFinal = () => [...document.querySelectorAll('#messages article.message.assistant .body')]
+      .map((el) => (el.textContent || '').replace(/\s+/g, ' ').trim())
+      .filter(Boolean).join(' | ');
+    const turnoOcupado = () => {
+      const parar = document.querySelector('#stop');
+      return parar instanceof HTMLElement && !parar.hidden;
+    };
+    const respondeu = await esperarSonda(
+      () => !turnoOcupado() && /7429/.test(textoRespostaFinal()), 360000);
+    const trecho = textoRespostaFinal().slice(-300);
+    registrarReal('sondaXournalE2e',
+      `resposta-com-token=${respondeu ? 'sim' : 'NÃO'} ocupado=${turnoOcupado() ? 'sim' : 'não'} trecho=${JSON.stringify(trecho)}`);
+  } catch (erroXournal) {
+    registrarReal('sondaXournalE2e', `erro: ${erroXournal instanceof Error ? erroXournal.message : String(erroXournal)}`);
+  }
+}
+
 /* B.11 capturas-followup: sondas dos pares visuais pendentes de R1
    (diálogo "Fim do dia"), R11 (cartão de nota "Guardar") e R8 (imagem
    real do histórico). Cada sonda clica/espera só elementos reais do
@@ -29488,6 +29707,7 @@ void (async () => {
     else if (modo === 'backuppar') await sondarProvaBackupPar();
     else if (modo === 'd2d3') await sondarProvaD2D3();
     else if (modo === 'pdfescala') await sondarProvaPdfEscala();
+    else if (modo === 'xournale2e') await sondarProvaXournalE2e();
     else if (modo === 'estrutura') await sondarProvaEstrutura();
     else if (modo === 'mesacorrecao') await sondarProvaMesaCorrecao();
     else if (modo === 'ladoestrutura') {
