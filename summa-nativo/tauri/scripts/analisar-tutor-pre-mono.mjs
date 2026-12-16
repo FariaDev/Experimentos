@@ -220,6 +220,7 @@ function analisarPixels(tema) {
   let pertoDeGlifo = 0;
   let foraDeGlifo = 0;
   let totalJanela = 0;
+  let forcaMaximaFora = 0;
   /** @type {Map<number, number>} */
   const linhasFora = new Map();
   for (let y = 0; y < H; y++) {
@@ -241,12 +242,18 @@ function analisarPixels(tema) {
       else {
         foraDeGlifo++;
         linhasFora.set(y, (linhasFora.get(y) || 0) + 1);
+        const forca = Math.max(
+          Math.abs(A.data[(y * W + x) * 4] - B.data[(y * W + x) * 4]),
+          Math.abs(A.data[(y * W + x) * 4 + 1] - B.data[(y * W + x) * 4 + 1]),
+          Math.abs(A.data[(y * W + x) * 4 + 2] - B.data[(y * W + x) * 4 + 2]),
+        );
+        if (forca > forcaMaximaFora) forcaMaximaFora = forca;
       }
     }
   }
   return {
     largura: W, altura: H,
-    totalJanela, totalRegiao, pertoDeGlifo, foraDeGlifo,
+    totalJanela, totalRegiao, pertoDeGlifo, foraDeGlifo, forcaMaximaFora,
     linhasForaDeGlifo: [...linhasFora.entries()].map(([y, n]) => ({yDevice: y, yCss: y / ESCALA, pixels: n})),
   };
 }
@@ -288,7 +295,7 @@ if (JSON_SAIDA) {
       for (const k of m.katex.slice(0, 3)) console.log(`  [${lado}] katex#${k.rect ? '' : ''} root=${JSON.stringify(k.rect)} lh=${k.lineHeight} mathml=${JSON.stringify(k.mathml?.rect)} math=${JSON.stringify(k.math)} html=${JSON.stringify(k.html?.rect)} folhas=${k.folhas.slice(0, 4).join(' | ')}`);
     }
     if (r.pixels) {
-      console.log(`  pixels: região markdown total=${r.pixels.totalRegiao} pertoDeGlifo=${r.pixels.pertoDeGlifo} foraDeGlifo=${r.pixels.foraDeGlifo} linhasFora=${JSON.stringify(r.pixels.linhasForaDeGlifo)}; janela=${r.pixels.totalJanela}`);
+      console.log(`  pixels: região markdown total=${r.pixels.totalRegiao} pertoDeGlifo=${r.pixels.pertoDeGlifo} foraDeGlifo=${r.pixels.foraDeGlifo} forcaMaximaFora=${r.pixels.forcaMaximaFora} linhasFora=${JSON.stringify(r.pixels.linhasForaDeGlifo)}; janela=${r.pixels.totalJanela}`);
     }
   }
 }

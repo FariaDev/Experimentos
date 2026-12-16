@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YoCSTumD9TVmJbQeFjjxqjTRhVMjwywra811umgLfoE=' 'wasm-unsafe-eval' 'sha256-YoCSTumD9TVmJbQeFjjxqjTRhVMjwywra811umgLfoE=' 'sha256-YoCSTumD9TVmJbQeFjjxqjTRhVMjwywra811umgLfoE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-U5WjDQAeFMglWfkRI20SseqBd42L5Fj3a0uSqe12QD8=' 'wasm-unsafe-eval' 'sha256-U5WjDQAeFMglWfkRI20SseqBd42L5Fj3a0uSqe12QD8=' 'sha256-U5WjDQAeFMglWfkRI20SseqBd42L5Fj3a0uSqe12QD8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -19063,6 +19063,116 @@ function palpiteModoBarra(plataforma) {
   return 'system';
 }
 
+/* Correções do bloco pre/código/KaTeX da mesa do tutor (fatia
+   tutor-pre-mono) que só valem no WebKit (WKWebView no macOS, WebKitGTK no
+   Linux): no Windows o porte roda em WebView2 (Chromium, o mesmo motor da
+   fiel) e os overrides não podem entrar. O gate é pela plataforma resolvida
+   (`plataformaAtual()` de shim-boot.mjs → `resolverPlataforma`). */
+
+/**
+ * Diz se a plataforma usa o motor WebKit que precisa dos overrides de
+ * pré/código/KaTeX: `win32` fica fora (WebView2/Chromium).
+ * @param {string} plataforma resultado de `plataformaAtual()` (`darwin`, `linux` ou `win32`)
+ * @returns {boolean} `true` em darwin/linux; `false` em win32
+ */
+function plataformaUsaCorrecoesWebKit(plataforma) {
+  if (typeof plataforma !== 'string' || plataforma.trim() === '') {
+    throw new Error(`plataforma=${JSON.stringify(plataforma)}; esperado 'darwin', 'linux' ou 'win32'`);
+  }
+  return plataforma !== 'win32';
+}
+
+/**
+ * Face 600 do IBM Plex Mono: o fonts.css da fiel declara 400 Regular e 500
+ * Medium; `[data-hl=kw]` pede 600. No Chromium da fiel o 600 usa a Medium
+ * com negrito sintético sem mudar o avanço (45px em `const`); no WebKit o
+ * negrito sintético alarga o avanço para 47,083px. Declarar a face 600 com
+ * a mesma Medium remove a síntese e o avanço volta aos 45px medidos na
+ * fiel; a espessura do traço é ajustada em `aplicarEstiloPreMono`.
+ * @param {Document} documento
+ * @param {(metodo: string, detalhe?: unknown) => void} registrarReal
+ */
+function aplicarFonteMonoPeso600(documento, registrarReal = () => {}) {
+  if (!documento || !documento.head) return;
+  if (documento.getElementById('shim-fonte-mono-600')) return;
+  let regra = '';
+  for (const folha of Array.from(documento.styleSheets || [])) {
+    let regras = [];
+    try { regras = Array.from(folha.cssRules || []); } catch { continue; }
+    for (const item of regras) {
+      if (typeof CSSFontFaceRule === 'undefined' || !(item instanceof CSSFontFaceRule)) continue;
+      const familia = String(item.style.getPropertyValue('font-family')).replace(/["']/g, '').trim();
+      if (familia.toLowerCase() !== 'ibm plex mono') continue;
+      if (String(item.style.getPropertyValue('font-weight')).trim() !== '500') continue;
+      const src = absolutizarUrlsFonte(item.style.getPropertyValue('src'), String(folha.href || ''));
+      regra = `@font-face{font-family:"IBM Plex Mono";src:${src};font-weight:600;font-style:normal;font-display:swap}`;
+      break;
+    }
+    if (regra) break;
+  }
+  if (!regra) {
+    registrarReal('fonteMono600', 'face 500 do IBM Plex Mono não achada nas folhas; nada aplicado');
+    return;
+  }
+  const estilo = documento.createElement('style');
+  estilo.id = 'shim-fonte-mono-600';
+  estilo.textContent = regra;
+  documento.head.appendChild(estilo);
+  registrarReal('fonteMono600', 'face 600 do IBM Plex Mono declarada com a fonte Medium');
+}
+
+/**
+ * Overrides do bloco pre/código/KaTeX medidos no par travado (fiel 1.5.3 ×
+ * porte, claro e escuro):
+ *  - `pre`: a fiel deixa o `pre` com o `monospace` padrão do Chromium
+ *    (Menlo no macOS) como strut e o `code` filho com a IBM Plex Mono,
+ *    ambos com line-height 1.55 (23,25px computado); a linha usada mede
+ *    23,75px porque as métricas do strut Menlo e da caixa Plex Mono se
+ *    somam no line box do Blink. No WebKit o `monospace` padrão é Courier
+ *    New e a linha usada é 23,682px (medido; fixar `Menlo, monospace`
+ *    sozinho não muda o usado — 23,682px). Fixar a família Plex Mono no
+ *    `pre` iguala strut e `code` e o line-height 23,75px medido reproduz
+ *    a caixa de 71,5px da fiel (a família não é a causa raiz sozinha; o
+ *    usado 23,75px é o valor medido que o WebKit precisa declarar).
+ *  - token `[data-hl=kw]`: a face 600 com a Medium (sem negrito sintético)
+ *    devolve o avanço de 45px, mas fica mais fina que a fiel (o Chromium
+ *    sintetiza negrito sobre a Medium). `-webkit-text-stroke:0.5px`
+ *    (medido em área de tinta e largura média do traço: 758,7px²/4,43px
+ *    contra 757px²/4,37px da fiel em WKWebView) devolve a espessura sem
+ *    mudar o avanço.
+ *  - KaTeX: os paddings fracionários de 0,296875px/0,1015625px foram
+ *    removidos na rodada 2; sem eles o resíduo máximo do KaTeX é 0,2734px
+ *    e a cascata até o bloco de código é 0,4453px (≤ 1px), dentro do
+ *    critério de 2px do Duet.
+ * @param {Document} documento
+ * @param {(metodo: string, detalhe?: unknown) => void} registrarReal
+ */
+function aplicarEstiloPreMono(documento, registrarReal = () => {}) {
+  if (!documento || !documento.head) return;
+  if (documento.getElementById('shim-pre-mono')) return;
+  const estilo = documento.createElement('style');
+  estilo.id = 'shim-pre-mono';
+  estilo.textContent = '.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:23.75px}'
+    + '.message [data-hl="kw"]{-webkit-text-stroke:0.5px currentColor}';
+  documento.head.appendChild(estilo);
+  registrarReal('preMono', 'override de pre/código aplicado (pre Plex Mono/23,75px; kw text-stroke 0,5px; sem paddings KaTeX)');
+}
+
+/**
+ * Aplica as correções de pré/código/KaTeX só quando a plataforma pede WebKit:
+ * em `win32` (WebView2/Chromium) nenhum `<style>` é inserido.
+ * @param {Document} documento
+ * @param {string} plataforma resultado de `plataformaAtual()`
+ * @param {(metodo: string, detalhe?: unknown) => void} registrarReal
+ * @returns {boolean} `true` se aplicou; `false` quando pulado pela plataforma
+ */
+function aplicarCorrecoesPreMonoWebKit(documento, plataforma, registrarReal = () => {}) {
+  if (!plataformaUsaCorrecoesWebKit(plataforma)) return false;
+  aplicarFonteMonoPeso600(documento, registrarReal);
+  aplicarEstiloPreMono(documento, registrarReal);
+  return true;
+}
+
 /* Biblioteca de conversas do porte Tauri (revisão geral B.11, R2): espelho
    dos três métodos `desk.libraryChats/libraryChatOpen/libraryChatUpdate` da
    1.5.3 — preload (`desk/preload.cjs:587-593`), host
@@ -23894,72 +24004,6 @@ function aplicarEstiloTutorBolhas() {
   registrarReal('tutorBolhas', 'override do selo do tutor lateral aplicado (letter-spacing -0.25px)');
 }
 
-/** Face 600 do IBM Plex Mono (fatia tutor-pre-mono): o fonts.css da fiel
- *  declara 400 Regular e 500 Medium; `[data-hl=kw]` pede 600. No Chromium
- *  da fiel o 600 usa a Medium com negrito sintético sem mudar o avanço
- *  (45px em `const`); no WebKit o negrito sintético alarga o avanço para
- *  47,083px. Declarar a face 600 com a mesma Medium remove a síntese e o
- *  avanço volta aos 45px medidos na fiel. */
-function aplicarFonteMonoPeso600() {
-  if (typeof document === 'undefined' || !document.head) return;
-  if (document.getElementById('shim-fonte-mono-600')) return;
-  let regra = '';
-  for (const folha of Array.from(document.styleSheets)) {
-    let regras = [];
-    try { regras = Array.from(folha.cssRules || []); } catch { continue; }
-    for (const item of regras) {
-      if (typeof CSSFontFaceRule === 'undefined' || !(item instanceof CSSFontFaceRule)) continue;
-      const familia = String(item.style.getPropertyValue('font-family')).replace(/["']/g, '').trim();
-      if (familia.toLowerCase() !== 'ibm plex mono') continue;
-      if (String(item.style.getPropertyValue('font-weight')).trim() !== '500') continue;
-      const src = absolutizarUrlsFonte(item.style.getPropertyValue('src'), String(folha.href || ''));
-      regra = `@font-face{font-family:"IBM Plex Mono";src:${src};font-weight:600;font-style:normal;font-display:swap}`;
-      break;
-    }
-    if (regra) break;
-  }
-  if (!regra) {
-    registrarReal('fonteMono600', 'face 500 do IBM Plex Mono não achada nas folhas; nada aplicado');
-    return;
-  }
-  const estilo = document.createElement('style');
-  estilo.id = 'shim-fonte-mono-600';
-  estilo.textContent = regra;
-  document.head.appendChild(estilo);
-  registrarReal('fonteMono600', 'face 600 do IBM Plex Mono declarada com a fonte Medium');
-}
-
-/** Bloco pre/código/KaTeX da mesa (fatia tutor-pre-mono): overrides com os
- *  valores medidos na fiel (par travado, claro/escuro):
- *  - pre/code: a fiel usa a linha de 23,75px (line-height 1.55 com a Plex
- *    Mono do código dentro do `pre`; o strut monospace padrão do Chromium
- *    mede 23,75px usados na linha, 2 linhas = 47,5px, pre 71,5px de caixa).
- *    No WebKit o `monospace` padrão (Courier New) dá 23,682px usados e a
- *    caixa do `pre` fica 0,14px menor; fixar a família da Plex Mono no
- *    `pre` e o line-height usado 23,75px reproduz a caixa 71,5px.
- *  - KaTeX inline: o base inline-block que mistura KaTeX_Main e KaTeX_Math
- *    mede 23,2734px na fiel (excede a linha de 24px em 0,2734px e empurra
- *    o fluxo seguinte); no WebKit ele mede 22,9453px e não excede. O
- *    padding-bottom de 0,296875px devolve o excedente só nos bases
- *    mistos (bases de uma fonte ficam 1,2px abaixo do strut e não crescem);
- *    medido no porte: padding 0,296875 dá caixa de linha 72,2734/24,2734
- *    iguais às da fiel.
- *  - KaTeX display: o bloco do `lim` mede 37,5078px na fiel contra
- *    37,6094px no WebKit (Δ 0,1015625px) pela métrica de fonte do WebKit;
- *    o padding-bottom do `.katex-display` desconta o medido (37,5px). */
-function aplicarEstiloPreMono() {
-  if (typeof document === 'undefined' || !document.head) return;
-  if (document.getElementById('shim-pre-mono')) return;
-  const estilo = document.createElement('style');
-  estilo.id = 'shim-pre-mono';
-  estilo.textContent = '.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:23.75px}'
-    + '.message .katex-html .katex-base{padding-bottom:0.296875px}'
-    + '.message .katex-display .katex-base{padding-bottom:0}'
-    + '.message .katex-display{padding-bottom:calc(var(--space-1) - 0.1015625px)}';
-  document.head.appendChild(estilo);
-  registrarReal('preMono', 'override de pre/código/KaTeX aplicado (line-height 23,75px; base 0,2734375px; display −0,1015625px)');
-}
-
 /* ---- Config/i18n, atalhos e provedores (B.6): fábricas em
    config-metodos.mjs, atalhos-shim.mjs e provedores-shim.mjs. O estado e o
    idioma moram aqui; `dadosIniciais` segue como o caminho legado B.1–B.5
@@ -26150,8 +26194,7 @@ const deskReal = {
       aplicarEstiloConfigLineHeight();
       aplicarAjusteLarguraCorpoConfig();
       aplicarEstiloTutorBolhas();
-      aplicarFonteMonoPeso600();
-      aplicarEstiloPreMono();
+      aplicarCorrecoesPreMonoWebKit(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       instalarSincroniaTituloAbaCaderno();
       const dados = await popularSessoesDesligado(await enriquecerB7(await metodosConfig.construirDadosIniciais()));
       if (dados.courseId !== ID_LIVRE && estadoEmMemoria.courseId !== ID_LIVRE) {

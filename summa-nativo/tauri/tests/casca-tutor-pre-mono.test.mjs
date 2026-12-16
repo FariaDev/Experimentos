@@ -1,26 +1,66 @@
 // @ts-check
-/* Bloco pre/código/KaTeX da mesa do tutor (fatia tutor-pre-mono): overrides
-   no shim com os valores medidos no par travado (fiel 1.5.3 × porte, claro
-   e escuro) e a medição autônoma que sustenta a prova:
-   - avanço do token `const` (IBM Plex Mono 15px/600): 45px na fiel ×
-     47,083px no WebKit por negrito sintético; declarar a face 600 com a
-     Medium já carregada devolve os 45px (sem letter-spacing mágico);
-   - `pre`/código: line-height usado 23,75px na fiel (caixa do `pre` 71,5px)
-     contra 23,682px no WebKit com o `monospace` padrão;
-   - KaTeX: base inline-block misto mede 23,2734px na fiel (excede a linha
-     de 24px em 0,2734px) e 22,99px no WebKit; display do `lim` 37,5078px
-     contra 37,6094px.
-   Sem a correção este teste falha (funções/regras ausentes no shim e na
-   casca); o CSS vendorizado da fiel segue intocado. */
+/* Bloco pre/código/KaTeX da mesa do tutor (fatia tutor-pre-mono, rodada 2):
+   - gate de motor: em win32 (WebView2/Chromium) nenhum <style> dos overrides
+     é inserido; em darwin/linux (WebKit) entram a face 600 do IBM Plex Mono
+     e os overrides de pre/kw;
+   - overrides medidos: pre com Plex Mono e line-height 23,75px; token kw com
+     -webkit-text-stroke de 0,5px (mesmo avanço e traço da fiel); paddings
+     fracionários do KaTeX removidos (resíduo máximo 0,2734px, cascata
+     0,4453px ≤ 1px);
+   - medição autônoma extraível e fiada nos dois harnesses; CSS vendorizado
+     da fiel intocado. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
 import * as apoioShim from '../casca-real/apoio-shim.mjs';
+import {resolverPlataforma} from '../casca-real/config-shim.mjs';
 import * as estrutural from '../scripts/estrutural.mjs';
 
 const {absolutizarUrlsFonte} = apoioShim;
 const {extrairFonteMedicaoPreMono} = estrutural;
+
+const importacaoPreMono = await import('../casca-real/pre-mono-shim.mjs')
+  .then((modulo) => ({modulo, erro: null}))
+  .catch((erro) => ({modulo: null, erro}));
+
+/** @returns {any} o módulo real de pre-mono-shim.mjs, ou falha nomeada no vermelho */
+function exigirModuloPreMono() {
+  assert.ok(importacaoPreMono.modulo, `módulo casca-real/pre-mono-shim.mjs ausente ou inválido: ${importacaoPreMono.erro?.message}`);
+  return importacaoPreMono.modulo;
+}
+
+class RegraFonteFalsa {
+  /** @param {string} familia @param {string} peso @param {string} src */
+  constructor(familia, peso, src) {
+    this.style = {
+      getPropertyValue: (/** @type {string} */ propriedade) => ({
+        'font-family': familia,
+        'font-weight': peso,
+        'src': src,
+      }[propriedade] || ''),
+    };
+  }
+}
+
+/** Documento mínimo que registra os <style> inseridos no head. */
+function criarDocumentoFalso() {
+  /** @type {any[]} */
+  const estilos = [];
+  const regras = [new RegraFonteFalsa('"IBM Plex Mono"', '500', 'url(fonts/IBMPlexMono-Medium.woff2) format("woff2")')];
+  const doc = {
+    head: {
+      appendChild: (/** @type {any} */ el) => { estilos.push(el); },
+    },
+    styleSheets: [{href: 'tauri://localhost/assets/casca.css', cssRules: regras}],
+    createElement: (/** @type {string} */ tag) => {
+      if (tag !== 'style') throw new Error(`tag=${JSON.stringify(tag)}; esperado 'style'`);
+      return {tagName: 'STYLE', id: '', textContent: ''};
+    },
+    getElementById: (/** @type {string} */ id) => estilos.find((el) => el.id === id) || null,
+  };
+  return {doc, estilos};
+}
 
 const shim = readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
 const casca = readFileSync(new URL('../casca.html', import.meta.url), 'utf8');
@@ -30,10 +70,75 @@ const capturaFiel = readFileSync(new URL('../scripts/capturar-153-tutormesa.mjs'
 const capturaPorte = readFileSync(new URL('../scripts/provar-tauri-tutormesa.mjs', import.meta.url), 'utf8');
 
 const REGRA_PRE = '.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:23.75px}';
-const REGRA_BASE = '.message .katex-html .katex-base{padding-bottom:0.296875px}';
-const REGRA_BASE_DISPLAY = '.message .katex-display .katex-base{padding-bottom:0}';
-const REGRA_DISPLAY = '.message .katex-display{padding-bottom:calc(var(--space-1) - 0.1015625px)}';
-const REGRAS_PRE_MONO = [REGRA_PRE, REGRA_BASE, REGRA_BASE_DISPLAY, REGRA_DISPLAY];
+const REGRA_KW = '.message [data-hl="kw"]{-webkit-text-stroke:0.5px currentColor}';
+const REGRAS_PRE_MONO = [REGRA_PRE, REGRA_KW];
+
+test('gate de motor: win32 não insere nenhum <style>; darwin e linux inserem face 600 e overrides', () => {
+  const modulo = exigirModuloPreMono();
+  const original = globalThis.CSSFontFaceRule;
+  globalThis.CSSFontFaceRule = /** @type {any} */ (RegraFonteFalsa);
+  try {
+    assert.equal(modulo.plataformaUsaCorrecoesWebKit('win32'), false, 'win32 fica fora (WebView2/Chromium)');
+    assert.equal(modulo.plataformaUsaCorrecoesWebKit('darwin'), true, 'darwin (WKWebView) recebe overrides');
+    assert.equal(modulo.plataformaUsaCorrecoesWebKit('linux'), true, 'linux (WebKitGTK) recebe overrides');
+    assert.equal(modulo.plataformaUsaCorrecoesWebKit(resolverPlataforma('windows', 'MacIntel')), false, 'Rust→windows resolve win32 e fica fora');
+    assert.equal(modulo.plataformaUsaCorrecoesWebKit(resolverPlataforma(undefined, 'Linux x86_64')), true, 'fallback Linux recebe overrides');
+
+    const win = criarDocumentoFalso();
+    const eventosWin = [];
+    const aplicouWin = modulo.aplicarCorrecoesPreMonoWebKit(win.doc, 'win32', (/** @type {string} */ m, /** @type {unknown} */ d) => eventosWin.push([m, d]));
+    assert.equal(aplicouWin, false, 'win32 não aplica');
+    assert.equal(win.estilos.length, 0, 'win32: nenhum dos dois <style> inserido');
+    assert.equal(win.doc.getElementById('shim-fonte-mono-600'), null, 'win32: sem style da face 600');
+    assert.equal(win.doc.getElementById('shim-pre-mono'), null, 'win32: sem style de pre/kw');
+    assert.deepEqual(eventosWin, [], 'win32: não registra aplicação');
+
+    for (const plataforma of ['darwin', 'linux']) {
+      const alvo = criarDocumentoFalso();
+      const eventos = [];
+      const aplicou = modulo.aplicarCorrecoesPreMonoWebKit(alvo.doc, plataforma, (/** @type {string} */ m, /** @type {unknown} */ d) => eventos.push([m, d]));
+      assert.equal(aplicou, true, `${plataforma}: aplica`);
+      assert.equal(alvo.estilos.length, 2, `${plataforma}: dois <style> inseridos`);
+      const fonte = alvo.doc.getElementById('shim-fonte-mono-600');
+      const pre = alvo.doc.getElementById('shim-pre-mono');
+      assert.ok(fonte, `${plataforma}: style da face 600 presente`);
+      assert.ok(pre, `${plataforma}: style de pre/kw presente`);
+      assert.equal(
+        fonte.textContent,
+        '@font-face{font-family:"IBM Plex Mono";src:url("tauri://localhost/assets/fonts/IBMPlexMono-Medium.woff2") format("woff2");font-weight:600;font-style:normal;font-display:swap}',
+        `${plataforma}: face 600 usa a Medium resolvida contra a folha`,
+      );
+      assert.ok(eventos.some(([m]) => m === 'fonteMono600'), `${plataforma}: registra fonteMono600`);
+      assert.ok(eventos.some(([m]) => m === 'preMono'), `${plataforma}: registra preMono`);
+      modulo.aplicarCorrecoesPreMonoWebKit(alvo.doc, plataforma);
+      assert.equal(alvo.estilos.length, 2, `${plataforma}: idempotente (não duplica style)`);
+    }
+    assert.throws(() => modulo.plataformaUsaCorrecoesWebKit(''), /plataforma=.*esperado 'darwin', 'linux' ou 'win32'/, 'plataforma vazia recusa nomeado');
+  } finally {
+    if (original === undefined) delete globalThis.CSSFontFaceRule;
+    else globalThis.CSSFontFaceRule = original;
+  }
+});
+
+test('overrides WebKit: pre Plex Mono/23.75px e kw com text-stroke 0.5px, sem paddings fracionários do KaTeX', () => {
+  const modulo = exigirModuloPreMono();
+  const original = globalThis.CSSFontFaceRule;
+  globalThis.CSSFontFaceRule = /** @type {any} */ (RegraFonteFalsa);
+  try {
+    const alvo = criarDocumentoFalso();
+    modulo.aplicarCorrecoesPreMonoWebKit(alvo.doc, 'darwin');
+    const pre = alvo.doc.getElementById('shim-pre-mono');
+    assert.ok(pre, 'style de pre/kw presente');
+    assert.equal(pre.textContent, `${REGRA_PRE}${REGRA_KW}`, 'regras emitidas com os valores medidos');
+    assert.ok(!pre.textContent.includes('0.296875px'), 'sem padding fracionário de 0,296875px no KaTeX');
+    assert.ok(!pre.textContent.includes('0.1015625px'), 'sem padding fracionário de 0,1015625px no KaTeX display');
+    assert.ok(!pre.textContent.includes('padding-bottom'), 'nenhum override de padding do KaTeX');
+    assert.ok(!pre.textContent.includes('letter-spacing'), 'sem letter-spacing mágico no token');
+  } finally {
+    if (original === undefined) delete globalThis.CSSFontFaceRule;
+    else globalThis.CSSFontFaceRule = original;
+  }
+});
 
 test('absolutizarUrlsFonte resolve url relativa contra a folha e preserva data/absolutas', () => {
   const href = 'tauri://localhost/assets/casca-abc.css';
@@ -55,27 +160,14 @@ test('absolutizarUrlsFonte resolve url relativa contra a folha e preserva data/a
   assert.throws(() => absolutizarUrlsFonte('  ', href), /src=.*esperado o descritor src de @font-face não vazio/, 'src vazio recusa nomeado');
 });
 
-test('shim declara a face 600 do IBM Plex Mono a partir da Medium e é chamado no boot', () => {
-  assert.ok(shim.includes('function aplicarFonteMonoPeso600()'), 'função da face 600 definida');
-  assert.ok(shim.includes("document.getElementById('shim-fonte-mono-600')"), 'guarda de idempotência presente');
-  assert.ok(shim.includes("String(item.style.getPropertyValue('font-weight')).trim() !== '500'"), 'usa a face 500 (Medium) da fiel como fonte');
-  assert.ok(shim.includes('absolutizarUrlsFonte(item.style.getPropertyValue(\'src\'), String(folha.href || \'\'))'), 'resolve o src contra a folha de estilo');
-  assert.ok(shim.includes('aplicarFonteMonoPeso600();'), 'face 600 chamada no boot');
-  assert.ok(!shim.includes('letter-spacing:-0.4px'), 'sem letter-spacing mágico no token');
-});
-
-test('shim aplica os overrides de pre/código/KaTeX com os valores medidos e é chamado no boot', () => {
-  assert.ok(shim.includes('function aplicarEstiloPreMono()'), 'função do override definida');
-  assert.ok(shim.includes("document.getElementById('shim-pre-mono')"), 'guarda de idempotência presente');
-  for (const regra of REGRAS_PRE_MONO) assert.ok(shim.includes(regra), `regra com o valor medido presente: ${regra}`);
-  assert.ok(shim.includes('aplicarEstiloPreMono();'), 'override chamado no boot');
-  assert.ok(!shim.includes('.message .katex-base{padding-bottom:0.296875px}.message .katex-display'), 'display não herda o padding do base inline');
-});
-
-test('casca.html regenerado carrega os overrides e a medição pré-mono', () => {
-  assert.ok(casca.includes('shim-fonte-mono-600'), 'bloco embutido tem a face 600');
-  assert.ok(casca.includes('shim-pre-mono'), 'bloco embutido tem o override de pre/código/KaTeX');
-  for (const regra of REGRAS_PRE_MONO) assert.ok(casca.includes(regra), `regra de pre/código/KaTeX presente no bloco gerado: ${regra}`);
+test('shim chama o módulo com plataformaAtual() no boot e casca.html gerado contém os overrides sem paddings mágicos', () => {
+  assert.ok(shim.includes('aplicarCorrecoesPreMonoWebKit(typeof document === \'undefined\' ? null : document, plataformaAtual(), registrarReal)'), 'gate fiado em plataformaAtual() no boot');
+  assert.ok(!shim.includes('function aplicarFonteMonoPeso600()'), 'face 600 mora no módulo, não duplicada no shim');
+  assert.ok(casca.includes('function aplicarCorrecoesPreMonoWebKit('), 'bloco gerado embute o módulo de gate');
+  assert.ok(casca.includes('shim-fonte-mono-600'), 'bloco gerado tem a face 600');
+  assert.ok(casca.includes('shim-pre-mono'), 'bloco gerado tem o override de pre/kw');
+  for (const regra of REGRAS_PRE_MONO) assert.ok(casca.includes(regra), `regra presente no bloco gerado: ${regra}`);
+  assert.ok(!casca.includes('padding-bottom:0.296875px') && !casca.includes('0.1015625px'), 'casca gerada sem os paddings fracionários do KaTeX');
   assert.ok(casca.includes('function medirPreMono()'), 'função de medição presente no bloco gerado');
   assert.ok(casca.includes('gravarMetricasPreMono'), 'sonda mesacorrecao grava a medição');
 });

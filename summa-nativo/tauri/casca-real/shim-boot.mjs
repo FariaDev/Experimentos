@@ -10,7 +10,8 @@
    isola nas provas — comandos casca_* no Rust); o PDF
    de partida vem de SUMMA_NATIVO_CASCA_PDF ou --pdf na config do Rust. */
 import {invoke} from '@tauri-apps/api/core';
-import {absolutizarUrlsFonte, TEXTO_OPENCODE_AUSENTE, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, proximoPassoRolagem} from './apoio-shim.mjs';
+import {TEXTO_OPENCODE_AUSENTE, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, proximoPassoRolagem} from './apoio-shim.mjs';
+import {aplicarCorrecoesPreMonoWebKit} from './pre-mono-shim.mjs';
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, converterHistoricoTutor, criarTradutorTutor, textosDoAssistente, usoDeContexto} from './tutor-fake.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
@@ -1905,72 +1906,6 @@ function aplicarEstiloTutorBolhas() {
   estilo.textContent = '#sidechat .sidechat-engine{letter-spacing:-0.25px}';
   document.head.appendChild(estilo);
   registrarReal('tutorBolhas', 'override do selo do tutor lateral aplicado (letter-spacing -0.25px)');
-}
-
-/** Face 600 do IBM Plex Mono (fatia tutor-pre-mono): o fonts.css da fiel
- *  declara 400 Regular e 500 Medium; `[data-hl=kw]` pede 600. No Chromium
- *  da fiel o 600 usa a Medium com negrito sintético sem mudar o avanço
- *  (45px em `const`); no WebKit o negrito sintético alarga o avanço para
- *  47,083px. Declarar a face 600 com a mesma Medium remove a síntese e o
- *  avanço volta aos 45px medidos na fiel. */
-function aplicarFonteMonoPeso600() {
-  if (typeof document === 'undefined' || !document.head) return;
-  if (document.getElementById('shim-fonte-mono-600')) return;
-  let regra = '';
-  for (const folha of Array.from(document.styleSheets)) {
-    let regras = [];
-    try { regras = Array.from(folha.cssRules || []); } catch { continue; }
-    for (const item of regras) {
-      if (typeof CSSFontFaceRule === 'undefined' || !(item instanceof CSSFontFaceRule)) continue;
-      const familia = String(item.style.getPropertyValue('font-family')).replace(/["']/g, '').trim();
-      if (familia.toLowerCase() !== 'ibm plex mono') continue;
-      if (String(item.style.getPropertyValue('font-weight')).trim() !== '500') continue;
-      const src = absolutizarUrlsFonte(item.style.getPropertyValue('src'), String(folha.href || ''));
-      regra = `@font-face{font-family:"IBM Plex Mono";src:${src};font-weight:600;font-style:normal;font-display:swap}`;
-      break;
-    }
-    if (regra) break;
-  }
-  if (!regra) {
-    registrarReal('fonteMono600', 'face 500 do IBM Plex Mono não achada nas folhas; nada aplicado');
-    return;
-  }
-  const estilo = document.createElement('style');
-  estilo.id = 'shim-fonte-mono-600';
-  estilo.textContent = regra;
-  document.head.appendChild(estilo);
-  registrarReal('fonteMono600', 'face 600 do IBM Plex Mono declarada com a fonte Medium');
-}
-
-/** Bloco pre/código/KaTeX da mesa (fatia tutor-pre-mono): overrides com os
- *  valores medidos na fiel (par travado, claro/escuro):
- *  - pre/code: a fiel usa a linha de 23,75px (line-height 1.55 com a Plex
- *    Mono do código dentro do `pre`; o strut monospace padrão do Chromium
- *    mede 23,75px usados na linha, 2 linhas = 47,5px, pre 71,5px de caixa).
- *    No WebKit o `monospace` padrão (Courier New) dá 23,682px usados e a
- *    caixa do `pre` fica 0,14px menor; fixar a família da Plex Mono no
- *    `pre` e o line-height usado 23,75px reproduz a caixa 71,5px.
- *  - KaTeX inline: o base inline-block que mistura KaTeX_Main e KaTeX_Math
- *    mede 23,2734px na fiel (excede a linha de 24px em 0,2734px e empurra
- *    o fluxo seguinte); no WebKit ele mede 22,9453px e não excede. O
- *    padding-bottom de 0,296875px devolve o excedente só nos bases
- *    mistos (bases de uma fonte ficam 1,2px abaixo do strut e não crescem);
- *    medido no porte: padding 0,296875 dá caixa de linha 72,2734/24,2734
- *    iguais às da fiel.
- *  - KaTeX display: o bloco do `lim` mede 37,5078px na fiel contra
- *    37,6094px no WebKit (Δ 0,1015625px) pela métrica de fonte do WebKit;
- *    o padding-bottom do `.katex-display` desconta o medido (37,5px). */
-function aplicarEstiloPreMono() {
-  if (typeof document === 'undefined' || !document.head) return;
-  if (document.getElementById('shim-pre-mono')) return;
-  const estilo = document.createElement('style');
-  estilo.id = 'shim-pre-mono';
-  estilo.textContent = '.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:23.75px}'
-    + '.message .katex-html .katex-base{padding-bottom:0.296875px}'
-    + '.message .katex-display .katex-base{padding-bottom:0}'
-    + '.message .katex-display{padding-bottom:calc(var(--space-1) - 0.1015625px)}';
-  document.head.appendChild(estilo);
-  registrarReal('preMono', 'override de pre/código/KaTeX aplicado (line-height 23,75px; base 0,2734375px; display −0,1015625px)');
 }
 
 /* ---- Config/i18n, atalhos e provedores (B.6): fábricas em
@@ -4163,8 +4098,7 @@ const deskReal = {
       aplicarEstiloConfigLineHeight();
       aplicarAjusteLarguraCorpoConfig();
       aplicarEstiloTutorBolhas();
-      aplicarFonteMonoPeso600();
-      aplicarEstiloPreMono();
+      aplicarCorrecoesPreMonoWebKit(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       instalarSincroniaTituloAbaCaderno();
       const dados = await popularSessoesDesligado(await enriquecerB7(await metodosConfig.construirDadosIniciais()));
       if (dados.courseId !== ID_LIVRE && estadoEmMemoria.courseId !== ID_LIVRE) {

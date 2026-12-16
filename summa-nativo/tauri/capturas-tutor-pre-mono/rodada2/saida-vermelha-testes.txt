@@ -1,0 +1,70 @@
+✖ gate de motor: win32 não insere nenhum <style>; darwin e linux inserem face 600 e overrides (0.661209ms)
+✖ overrides WebKit: pre Plex Mono/23.75px e kw com text-stroke 0.5px, sem paddings fracionários do KaTeX (0.088708ms)
+✔ absolutizarUrlsFonte resolve url relativa contra a folha e preserva data/absolutas (0.373833ms)
+✖ shim chama o módulo com plataformaAtual() no boot e casca.html gerado contém os overrides sem paddings mágicos (0.132208ms)
+✔ medição pré-mono é extraível do shim e fiada nos dois harnesses (0.1905ms)
+✔ CSS vendorizado da fiel segue intocado (sem line-height 23,75px e Plex Mono só 400/500) (0.125958ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 3
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 337.812625
+
+✖ failing tests:
+
+test at tests/casca-tutor-pre-mono.test.mjs:76:1
+✖ gate de motor: win32 não insere nenhum <style>; darwin e linux inserem face 600 e overrides (0.661209ms)
+  AssertionError [ERR_ASSERTION]: módulo casca-real/pre-mono-shim.mjs ausente ou inválido: Cannot find module '/Volumes/Hd 1tb/summa-slices/tutor-pre-mono/summa-nativo/tauri/.tmp-red/summa-nativo/tauri/casca-real/pre-mono-shim.mjs' imported from /Volumes/Hd 1tb/summa-slices/tutor-pre-mono/summa-nativo/tauri/.tmp-red/summa-nativo/tauri/tests/casca-tutor-pre-mono.test.mjs
+      at exigirModuloPreMono (file:///Volumes/Hd%201tb/summa-slices/tutor-pre-mono/summa-nativo/tauri/.tmp-red/summa-nativo/tauri/tests/casca-tutor-pre-mono.test.mjs:29:10)
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/tutor-pre-mono/summa-nativo/tauri/.tmp-red/summa-nativo/tauri/tests/casca-tutor-pre-mono.test.mjs:77:18)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests/casca-tutor-pre-mono.test.mjs:123:1
+✖ overrides WebKit: pre Plex Mono/23.75px e kw com text-stroke 0.5px, sem paddings fracionários do KaTeX (0.088708ms)
+  AssertionError [ERR_ASSERTION]: módulo casca-real/pre-mono-shim.mjs ausente ou inválido: Cannot find module '/Volumes/Hd 1tb/summa-slices/tutor-pre-mono/summa-nativo/tauri/.tmp-red/summa-nativo/tauri/casca-real/pre-mono-shim.mjs' imported from /Volumes/Hd 1tb/summa-slices/tutor-pre-mono/summa-nativo/tauri/.tmp-red/summa-nativo/tauri/tests/casca-tutor-pre-mono.test.mjs
+      at exigirModuloPreMono (file:///Volumes/Hd%201tb/summa-slices/tutor-pre-mono/summa-nativo/tauri/.tmp-red/summa-nativo/tauri/tests/casca-tutor-pre-mono.test.mjs:29:10)
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/tutor-pre-mono/summa-nativo/tauri/.tmp-red/summa-nativo/tauri/tests/casca-tutor-pre-mono.test.mjs:124:18)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests/casca-tutor-pre-mono.test.mjs:163:1
+✖ shim chama o módulo com plataformaAtual() no boot e casca.html gerado contém os overrides sem paddings mágicos (0.132208ms)
+  AssertionError [ERR_ASSERTION]: gate fiado em plataformaAtual() no boot
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/tutor-pre-mono/summa-nativo/tauri/.tmp-red/summa-nativo/tauri/tests/casca-tutor-pre-mono.test.mjs:164:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
