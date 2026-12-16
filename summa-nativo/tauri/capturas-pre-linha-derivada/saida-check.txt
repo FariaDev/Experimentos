@@ -1,0 +1,1 @@
+check: sintaxe ok em 381 arquivos.

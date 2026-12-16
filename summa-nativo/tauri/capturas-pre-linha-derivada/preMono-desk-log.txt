@@ -1,0 +1,2 @@
+{"ts":1797449375644,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.preMono \"override de pre/código aplicado (pre Plex Mono/23.75px derivado; kw text-stroke 0,5px; sem paddings KaTeX)\""}
+{"ts":1797449421180,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.preMono \"override de pre/código aplicado (pre Plex Mono/23.75px derivado; kw text-stroke 0,5px; sem paddings KaTeX)\""}
