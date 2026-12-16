@@ -1,0 +1,710 @@
+{
+  "temas": {
+    "claro": {
+      "katex": {
+        "quantidadeFiel": 7,
+        "quantidadePorte": 7,
+        "linhasFiel": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "linhasPorte": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "textoIgual": true,
+        "maxDeltaCaixa": [
+          0,
+          1,
+          0,
+          1
+        ],
+        "maxDeltaToken": [
+          1,
+          1,
+          0,
+          1
+        ],
+        "tokensQuantidadeIgual": true,
+        "tokensTextoIgual": true,
+        "detalhe": [
+          {
+            "bloco": 0,
+            "linha": 0,
+            "caixaFiel": [
+              888,
+              28,
+              76,
+              24
+            ],
+            "caixaPorte": [
+              888,
+              28,
+              76,
+              23
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "bloco": 1,
+            "linha": 0,
+            "caixaFiel": [
+              1023,
+              33,
+              10,
+              17
+            ],
+            "caixaPorte": [
+              1023,
+              33,
+              10,
+              17
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "bloco": 2,
+            "linha": 0,
+            "caixaFiel": [
+              1143,
+              30,
+              9,
+              22
+            ],
+            "caixaPorte": [
+              1143,
+              30,
+              9,
+              21
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "bloco": 3,
+            "linha": 0,
+            "caixaFiel": [
+              874,
+              78,
+              9,
+              22
+            ],
+            "caixaPorte": [
+              874,
+              78,
+              9,
+              21
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "bloco": 4,
+            "linha": 0,
+            "caixaFiel": [
+              955,
+              117,
+              80,
+              34
+            ],
+            "caixaPorte": [
+              955,
+              117,
+              80,
+              34
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "bloco": 5,
+            "linha": 0,
+            "caixaFiel": [
+              900,
+              208,
+              44,
+              22
+            ],
+            "caixaPorte": [
+              900,
+              208,
+              44,
+              21
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "bloco": 6,
+            "linha": 0,
+            "caixaFiel": [
+              1018,
+              257,
+              32,
+              22
+            ],
+            "caixaPorte": [
+              1018,
+              256,
+              32,
+              21
+            ],
+            "delta": [
+              0,
+              1,
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      "pre": {
+        "quantidadeFiel": 1,
+        "quantidadePorte": 1,
+        "linhasFiel": [
+          2
+        ],
+        "linhasPorte": [
+          2
+        ],
+        "textoIgual": true,
+        "maxDeltaCaixa": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "maxDeltaToken": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "tokensQuantidadeIgual": true,
+        "tokensTextoIgual": true,
+        "detalhe": [
+          {
+            "bloco": 0,
+            "linha": 0,
+            "caixaFiel": [
+              825,
+              370,
+              270,
+              43
+            ],
+            "caixaPorte": [
+              825,
+              370,
+              270,
+              43
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "bloco": 0,
+            "linha": 1,
+            "caixaFiel": [
+              825,
+              394,
+              153,
+              20
+            ],
+            "caixaPorte": [
+              825,
+              394,
+              153,
+              19
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      "codeInline": {
+        "quantidadeFiel": 2,
+        "quantidadePorte": 2,
+        "linhasFiel": [
+          1,
+          1
+        ],
+        "linhasPorte": [
+          1,
+          1
+        ],
+        "textoIgual": true,
+        "maxDeltaCaixa": [
+          0,
+          1,
+          0,
+          1
+        ],
+        "maxDeltaToken": [
+          0,
+          1,
+          0,
+          1
+        ],
+        "tokensQuantidadeIgual": true,
+        "tokensTextoIgual": true,
+        "detalhe": [
+          {
+            "bloco": 0,
+            "linha": 0,
+            "caixaFiel": [
+              889,
+              297,
+              99,
+              20
+            ],
+            "caixaPorte": [
+              889,
+              296,
+              99,
+              19
+            ],
+            "delta": [
+              0,
+              1,
+              0,
+              1
+            ]
+          },
+          {
+            "bloco": 1,
+            "linha": 0,
+            "caixaFiel": [
+              1047,
+              297,
+              9,
+              20
+            ],
+            "caixaPorte": [
+              1047,
+              296,
+              9,
+              19
+            ],
+            "delta": [
+              0,
+              1,
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      "pixels": {
+        "largura": 2380,
+        "altura": 1526,
+        "total": 2344,
+        "pertoDeGlifo": 1628,
+        "foraDeGlifo": 716,
+        "linhasForaDeGlifo": [
+          {
+            "yDevice": 716,
+            "yCss": 358,
+            "pixels": 716
+          }
+        ]
+      }
+    },
+    "escuro": {
+      "katex": {
+        "quantidadeFiel": 7,
+        "quantidadePorte": 7,
+        "linhasFiel": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "linhasPorte": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "textoIgual": true,
+        "maxDeltaCaixa": [
+          0,
+          1,
+          0,
+          1
+        ],
+        "maxDeltaToken": [
+          1,
+          1,
+          0,
+          1
+        ],
+        "tokensQuantidadeIgual": true,
+        "tokensTextoIgual": true,
+        "detalhe": [
+          {
+            "bloco": 0,
+            "linha": 0,
+            "caixaFiel": [
+              888,
+              28,
+              76,
+              24
+            ],
+            "caixaPorte": [
+              888,
+              28,
+              76,
+              23
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "bloco": 1,
+            "linha": 0,
+            "caixaFiel": [
+              1023,
+              33,
+              10,
+              17
+            ],
+            "caixaPorte": [
+              1023,
+              33,
+              10,
+              17
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "bloco": 2,
+            "linha": 0,
+            "caixaFiel": [
+              1143,
+              30,
+              9,
+              22
+            ],
+            "caixaPorte": [
+              1143,
+              30,
+              9,
+              21
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "bloco": 3,
+            "linha": 0,
+            "caixaFiel": [
+              874,
+              78,
+              9,
+              22
+            ],
+            "caixaPorte": [
+              874,
+              78,
+              9,
+              21
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "bloco": 4,
+            "linha": 0,
+            "caixaFiel": [
+              955,
+              117,
+              80,
+              34
+            ],
+            "caixaPorte": [
+              955,
+              117,
+              80,
+              34
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "bloco": 5,
+            "linha": 0,
+            "caixaFiel": [
+              900,
+              208,
+              44,
+              22
+            ],
+            "caixaPorte": [
+              900,
+              208,
+              44,
+              21
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "bloco": 6,
+            "linha": 0,
+            "caixaFiel": [
+              1018,
+              257,
+              32,
+              22
+            ],
+            "caixaPorte": [
+              1018,
+              256,
+              32,
+              21
+            ],
+            "delta": [
+              0,
+              1,
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      "pre": {
+        "quantidadeFiel": 1,
+        "quantidadePorte": 1,
+        "linhasFiel": [
+          2
+        ],
+        "linhasPorte": [
+          2
+        ],
+        "textoIgual": true,
+        "maxDeltaCaixa": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "maxDeltaToken": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "tokensQuantidadeIgual": true,
+        "tokensTextoIgual": true,
+        "detalhe": [
+          {
+            "bloco": 0,
+            "linha": 0,
+            "caixaFiel": [
+              825,
+              370,
+              270,
+              43
+            ],
+            "caixaPorte": [
+              825,
+              370,
+              270,
+              43
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "bloco": 0,
+            "linha": 1,
+            "caixaFiel": [
+              825,
+              394,
+              153,
+              20
+            ],
+            "caixaPorte": [
+              825,
+              394,
+              153,
+              19
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      "codeInline": {
+        "quantidadeFiel": 2,
+        "quantidadePorte": 2,
+        "linhasFiel": [
+          1,
+          1
+        ],
+        "linhasPorte": [
+          1,
+          1
+        ],
+        "textoIgual": true,
+        "maxDeltaCaixa": [
+          0,
+          1,
+          0,
+          1
+        ],
+        "maxDeltaToken": [
+          0,
+          1,
+          0,
+          1
+        ],
+        "tokensQuantidadeIgual": true,
+        "tokensTextoIgual": true,
+        "detalhe": [
+          {
+            "bloco": 0,
+            "linha": 0,
+            "caixaFiel": [
+              889,
+              297,
+              99,
+              20
+            ],
+            "caixaPorte": [
+              889,
+              296,
+              99,
+              19
+            ],
+            "delta": [
+              0,
+              1,
+              0,
+              1
+            ]
+          },
+          {
+            "bloco": 1,
+            "linha": 0,
+            "caixaFiel": [
+              1047,
+              297,
+              9,
+              20
+            ],
+            "caixaPorte": [
+              1047,
+              296,
+              9,
+              19
+            ],
+            "delta": [
+              0,
+              1,
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      "pixels": {
+        "largura": 2380,
+        "altura": 1526,
+        "total": 2245,
+        "pertoDeGlifo": 1529,
+        "foraDeGlifo": 716,
+        "linhasForaDeGlifo": [
+          {
+            "yDevice": 716,
+            "yCss": 358,
+            "pixels": 716
+          }
+        ]
+      }
+    }
+  }
+}

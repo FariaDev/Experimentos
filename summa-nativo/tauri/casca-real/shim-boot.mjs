@@ -11,6 +11,7 @@
    de partida vem de SUMMA_NATIVO_CASCA_PDF ou --pdf na config do Rust. */
 import {invoke} from '@tauri-apps/api/core';
 import {TEXTO_OPENCODE_AUSENTE, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, proximoPassoRolagem} from './apoio-shim.mjs';
+import {aplicarCorrecoesPreMonoWebKit} from './pre-mono-shim.mjs';
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, textosDoAssistente, usoDeContexto} from './tutor-fake.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
@@ -4146,6 +4147,7 @@ const deskReal = {
       aplicarEstiloConfigLineHeight();
       aplicarAjusteLarguraCorpoConfig();
       aplicarEstiloTutorBolhas();
+      aplicarCorrecoesPreMonoWebKit(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       instalarSincroniaTituloAbaCaderno();
       const dados = await popularSessoesDesligado(await enriquecerB7(await metodosConfig.construirDadosIniciais()));
       if (dados.courseId !== ID_LIVRE && estadoEmMemoria.courseId !== ID_LIVRE) {
@@ -5731,6 +5733,205 @@ function despejarEstrutura() {
 }
 /* FIM-ESTRUTURAL */
 
+/* INICIO-MEDICAO-PRE-MONO */
+/**
+ * Medição do bloco `pre`/código/KaTeX da última resposta da mesa (fatia
+ * tutor-pre-mono): fontes carregadas e efetivamente resolvidas
+ * (`document.fonts` + métricas em canvas/DOM), `font-size`, `line-height`
+ * computado e usado (retângulos fracionários de linha), caixas
+ * fracionárias de `pre`/`code` com padding/borda/margem e a métrica dos
+ * glifos KaTeX. Autônoma de propósito: o mesmo fonte roda no porte pela
+ * sonda e na fiel via CDP (scripts/capturar-153-tutormesa.mjs).
+ * @returns {Promise<Record<string, any>>}
+ */
+async function medirPreMono() {
+  const resumo = {};
+  if (document.fonts && document.fonts.ready) {
+    try { await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 4000))]); } catch { /* segue */ }
+  }
+  /** @type {Array<{family: string, weight: string, style: string, status: string}>} */
+  const listaFontes = [];
+  if (document.fonts && document.fonts.forEach) {
+    document.fonts.forEach((fonte) => {
+      listaFontes.push({family: fonte.family, weight: fonte.weight, style: fonte.style, status: fonte.status});
+    });
+  }
+  const faces = (/** @type {RegExp} */ padrao) => listaFontes.filter((f) => padrao.test(f.family))
+    .map((f) => `${f.family}|${f.weight}|${f.style}|${f.status}`);
+  const checar = (/** @type {string} */ texto) => {
+    try { return document.fonts.check(texto); } catch { return null; }
+  };
+  resumo.fontes = {
+    status: document.fonts ? document.fonts.status : '',
+    total: listaFontes.length,
+    carregadas: listaFontes.filter((f) => f.status === 'loaded').map((f) => `${f.family}|${f.weight}|${f.style}`),
+    plexMono: faces(/plex mono/i),
+    plexSans: faces(/plex sans/i),
+    katex: faces(/katex/i),
+    check: {
+      plexMono400: checar('400 15px "IBM Plex Mono"'),
+      plexMono500: checar('500 15px "IBM Plex Mono"'),
+      plexMono600: checar('600 15px "IBM Plex Mono"'),
+      plexSans400: checar('400 15px "IBM Plex Sans"'),
+      katexMain: checar('18.15px "KaTeX_Main"'),
+      katexMath: checar('italic 18.15px "KaTeX_Math"'),
+    },
+  };
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  const medirCanvas = (/** @type {string} */ fonteCss, /** @type {string} */ texto) => {
+    if (!ctx) return null;
+    ctx.font = fonteCss;
+    const m = ctx.measureText(texto);
+    return {largura: m.width, subida: m.actualBoundingBoxAscent, descida: m.actualBoundingBoxDescent};
+  };
+  /** @type {Record<string, string>} */
+  const candidatas = {
+    pilhaMono: '400 15px "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, "Cascadia Mono", Consolas, "Liberation Mono", monospace',
+    plexMono400: '400 15px "IBM Plex Mono"',
+    plexMono500: '500 15px "IBM Plex Mono"',
+    plexMono600: '600 15px "IBM Plex Mono"',
+    uiMonospace: '400 15px ui-monospace',
+    menlo: '400 15px Menlo',
+    monoPadrao: '400 15px monospace',
+    katexMain: '400 18.15px "KaTeX_Main"',
+    katexMath: 'italic 400 18.15px "KaTeX_Math"',
+    serif: '400 18.15px serif',
+    times: '400 18.15px "Times New Roman"',
+  };
+  resumo.canvas = {};
+  for (const [rotulo, fonteCss] of Object.entries(candidatas)) {
+    resumo.canvas[rotulo] = {
+      const: medirCanvas(fonteCss, 'const'),
+      quadrado: medirCanvas(fonteCss, 'quadrado'),
+      quadrado2: medirCanvas(fonteCss, 'quadrado(2)'),
+      x: medirCanvas(fonteCss, 'x'),
+      lim: medirCanvas(fonteCss, 'lim'),
+      f: medirCanvas(fonteCss, 'f'),
+      dois: medirCanvas(fonteCss, '2'),
+    };
+  }
+  const caixa = (/** @type {Element|null} */ el) => {
+    if (!el) return null;
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return {
+      rect: [r.x, r.y, r.width, r.height],
+      display: cs.display, fontFamily: cs.fontFamily, fontSize: cs.fontSize, fontWeight: cs.fontWeight,
+      fontStyle: cs.fontStyle, fontSynthesis: cs.fontSynthesis, lineHeight: cs.lineHeight,
+      letterSpacing: cs.letterSpacing, whiteSpace: cs.whiteSpace,
+      padding: [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft],
+      border: [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth],
+      margin: [cs.marginTop, cs.marginRight, cs.marginBottom, cs.marginLeft],
+      rects: Array.from(el.getClientRects()).map((q) => [q.x, q.y, q.width, q.height]),
+    };
+  };
+  const textoRects = (/** @type {Element|null} */ el) => {
+    if (!el) return [];
+    /** @type {number[][]} */
+    const out = [];
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let no = walker.nextNode(); no; no = walker.nextNode()) {
+      if (!no.nodeValue || !no.nodeValue.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(no);
+      for (const r of Array.from(range.getClientRects())) out.push([r.x, r.y, r.width, r.height]);
+    }
+    return out;
+  };
+  const amostra = document.createElement('div');
+  amostra.style.cssText = 'position:fixed;left:-9999px;top:0;visibility:hidden;pointer-events:none;white-space:nowrap;';
+  const probes = {
+    mono400: 'font-family:var(--font-mono);font-size:15px;font-weight:400;line-height:normal',
+    mono500: 'font-family:var(--font-mono);font-size:15px;font-weight:500;line-height:normal',
+    mono600: 'font-family:var(--font-mono);font-size:15px;font-weight:600;line-height:normal',
+    mono600SemSintese: 'font-family:var(--font-mono);font-size:15px;font-weight:600;font-synthesis:none;line-height:normal',
+    mono400lh155: 'font-family:var(--font-mono);font-size:15px;font-weight:400;line-height:1.55',
+    katexMain: 'font-family:KaTeX_Main,math,"Times New Roman",serif;font-size:18.15px;line-height:1.2',
+  };
+  /** @type {Record<string, any>} */
+  const medidas = {};
+  for (const [rotulo, estilo] of Object.entries(probes)) {
+    const span = document.createElement('span');
+    span.style.cssText = estilo;
+    span.textContent = rotulo.startsWith('katex') ? 'lim' : 'const';
+    amostra.appendChild(span);
+    (document.body || document.documentElement).appendChild(amostra);
+    const r = span.getBoundingClientRect();
+    const cs = getComputedStyle(span);
+    medidas[rotulo] = {
+      rect: [r.x, r.y, r.width, r.height],
+      lineHeight: cs.lineHeight, fontSize: cs.fontSize, fontFamily: cs.fontFamily,
+      rects: Array.from(span.getClientRects()).map((q) => [q.x, q.y, q.width, q.height]),
+    };
+    amostra.removeChild(span);
+  }
+  amostra.remove();
+  resumo.sondas = medidas;
+  const respostas = Array.from(document.querySelectorAll('#messages .message:not(.user)'));
+  const msg = respostas[respostas.length - 1] || null;
+  if (!msg) { resumo.erro = 'sem-resposta'; return resumo; }
+  const pre = msg.querySelector('pre');
+  const codePre = pre ? pre.querySelector('code') : null;
+  const codesInline = Array.from(msg.querySelectorAll('code')).filter((c) => !c.closest('pre'));
+  const kw = Array.from(msg.querySelectorAll('[data-hl="kw"]'));
+  const constSpan = kw.find((s) => s.textContent === 'const') || kw[0] || null;
+  const blocos = Array.from(msg.querySelectorAll('h2, p, ul, li, .codeblock, pre, code')).map((no) => ({
+    tag: no.tagName.toLowerCase(),
+    classe: typeof no.className === 'string' ? no.className : '',
+    texto: (no.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 32),
+    ...caixa(no),
+  }));
+  resumo.dom = {
+    pre: caixa(pre),
+    preTexto: textoRects(codePre || pre),
+    codePre: caixa(codePre),
+    constSpan: caixa(constSpan),
+    constTexto: textoRects(constSpan),
+    codeInline: codesInline.map((c) => ({texto: (c.textContent || '').slice(0, 32), ...caixa(c), textoRects: textoRects(c)})),
+    blocos,
+  };
+  const raizes = Array.from(msg.querySelectorAll('.katex'));
+  resumo.katex = raizes.map((raiz, indice) => {
+    const mathml = raiz.querySelector('.katex-mathml');
+    const math = mathml ? mathml.querySelector('math') : null;
+    const html = raiz.querySelector('.katex-html');
+    const folhas = html ? Array.from(html.querySelectorAll('span')).filter((s) => s.children.length === 0 && (s.textContent || '').trim()) : [];
+    const csMath = math ? getComputedStyle(math) : null;
+    const csMathml = mathml ? getComputedStyle(mathml) : null;
+    return {
+      indice,
+      texto: (raiz.textContent || '').slice(0, 32),
+      ...caixa(raiz),
+      fontSizeRaiz: getComputedStyle(raiz).fontSize,
+      lineHeightRaiz: getComputedStyle(raiz).lineHeight,
+      mathml: mathml ? {...caixa(mathml), clip: csMathml ? csMathml.clip : '', clipPath: csMathml ? csMathml.clipPath : '', position: csMathml ? csMathml.position : '', overflow: csMathml ? csMathml.overflow : ''} : null,
+      math: math ? {...caixa(math), display: csMath ? csMath.display : ''} : null,
+      html: html ? caixa(html) : null,
+      htmlEstrutura: html ? Array.from(html.querySelectorAll('span')).slice(0, 40).map((s) => {
+        const r = s.getBoundingClientRect();
+        const cs = getComputedStyle(s);
+        return {
+          classe: String(s.className || ''), rect: [r.x, r.y, r.width, r.height],
+          display: cs.display, lineHeight: cs.lineHeight, verticalAlign: cs.verticalAlign,
+          fontSize: cs.fontSize, height: cs.height, style: s.getAttribute('style') || '',
+        };
+      }) : [],
+      folhas: folhas.map((s) => {
+        const cs = getComputedStyle(s);
+        const r = s.getBoundingClientRect();
+        return {
+          texto: (s.textContent || '').slice(0, 16), classe: String(s.className || ''),
+          rect: [r.x, r.y, r.width, r.height],
+          fontFamily: cs.fontFamily, fontSize: cs.fontSize, fontWeight: cs.fontWeight, fontStyle: cs.fontStyle, lineHeight: cs.lineHeight,
+        };
+      }),
+    };
+  });
+  return resumo;
+}
+/* FIM-MEDICAO-PRE-MONO */
+
 /**
  * Sonda da varredura: espera a tela dos gestos do harness montar por
  * inteira (DOM quieto por 2,5 s, mínimo de 10 s de boot — menos que
@@ -5953,8 +6154,25 @@ async function sondarProvaMesaCorrecao() {
   await travarBolhaEHoverMesa();
   registrarFatosRodapeMesa('travado');
   await despejarEGravarEstrutura();
+  await gravarMetricasPreMono();
   await sondarCliqueCopiarMesa();
   registrarReal('sondaMesaCorrecao', 'fimCopia');
+}
+
+/** Mede o bloco pre/código/KaTeX da última resposta (fatia tutor-pre-mono)
+ *  no mesmo estado do despejo e grava em ggb-kept para o harness decodificar. */
+async function gravarMetricasPreMono() {
+  try {
+    const metricas = await medirPreMono();
+    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(metricas))));
+    await invoke('casca_ggb_guardados_gravar', {
+      chave: 'sonda-pre-mono',
+      itens: [{origin: 'student', b64, at: Date.now()}],
+    });
+    registrarReal('medicaoPreMono', `gravado b64=${b64.length}`);
+  } catch (erro) {
+    registrarReal('medicaoPreMono', `falhou ${String(erro).slice(0, 120)}`);
+  }
 }
 
 /* Tela inteira do tutor (tutor-real-tela-inteira): um turno da conversa

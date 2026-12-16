@@ -1,0 +1,85 @@
+{
+  "lado": "fiel",
+  "tema": "claro",
+  "travado": true,
+  "fatos": [
+    {
+      "rotulo": "aposTurno",
+      "horaExiste": true,
+      "horaTexto": "10:17",
+      "copiarExiste": true,
+      "copiarAria": "Copiar",
+      "guardarExiste": true,
+      "latest": true,
+      "tempo": 1797427030201,
+      "horaOpacidade": "0",
+      "copiarOpacidade": "0",
+      "bolhaH": 68,
+      "bolhaOffsetH": 68,
+      "scrollTop": 161,
+      "scrollHeight": 564,
+      "clientH": 403,
+      "copiarCentro": [
+        1110,
+        449
+      ],
+      "copiarClasse": "msg-copy",
+      "copiarTexto": ""
+    },
+    {
+      "rotulo": "bolhaNaVista",
+      "horaExiste": true,
+      "horaTexto": "10:17",
+      "copiarExiste": true,
+      "copiarAria": "Copiar",
+      "guardarExiste": true,
+      "latest": true,
+      "tempo": 1797427030201,
+      "horaOpacidade": "0",
+      "copiarOpacidade": "0",
+      "bolhaH": 68,
+      "bolhaOffsetH": 68,
+      "scrollTop": 10,
+      "scrollHeight": 564,
+      "clientH": 403,
+      "copiarCentro": [
+        1110,
+        600
+      ],
+      "copiarClasse": "msg-copy",
+      "copiarTexto": ""
+    },
+    {
+      "rotulo": "travado",
+      "horaExiste": true,
+      "horaTexto": "10:17",
+      "copiarExiste": true,
+      "copiarAria": "Copiar",
+      "guardarExiste": true,
+      "latest": true,
+      "tempo": 1797427030201,
+      "horaOpacidade": "1",
+      "copiarOpacidade": "1",
+      "bolhaH": 68,
+      "bolhaOffsetH": 68,
+      "scrollTop": 161,
+      "scrollHeight": 564,
+      "clientH": 403,
+      "copiarCentro": [
+        1110,
+        449
+      ],
+      "copiarClasse": "msg-copy",
+      "copiarTexto": ""
+    },
+    {
+      "rotulo": "copia",
+      "copiarClicado": true,
+      "botaoClasse": "msg-copy ok",
+      "botaoTexto": "copiado",
+      "pbpasteEhSentinela": false,
+      "pbpastePrefixo": "## Limite de uma função\n\nO limite de $f(",
+      "pbpasteLen": 400
+    }
+  ]
+}

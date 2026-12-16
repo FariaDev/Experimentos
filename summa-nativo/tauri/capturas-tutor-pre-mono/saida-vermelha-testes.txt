@@ -1,0 +1,90 @@
+✖ absolutizarUrlsFonte resolve url relativa contra a folha e preserva data/absolutas (0.392917ms)
+✖ shim declara a face 600 do IBM Plex Mono a partir da Medium e é chamado no boot (0.374ms)
+✖ shim aplica os overrides de pre/código/KaTeX com os valores medidos e é chamado no boot (0.146417ms)
+✖ casca.html regenerado carrega os overrides e a medição pré-mono (0.398334ms)
+✖ medição pré-mono é extraível do shim e fiada nos dois harnesses (0.0615ms)
+✔ CSS vendorizado da fiel segue intocado (sem line-height 23,75px e Plex Mono só 400/500) (0.169709ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 1
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 118.5865
+
+✖ failing tests:
+
+test at summa-nativo/tauri/tests/casca-tutor-pre-mono.test.mjs:38:1
+✖ absolutizarUrlsFonte resolve url relativa contra a folha e preserva data/absolutas (0.392917ms)
+  TypeError [Error]: absolutizarUrlsFonte is not a function
+      at TestContext.<anonymous> (file:///private/tmp/premono-red/summa-nativo/tauri/tests/casca-tutor-pre-mono.test.mjs:41:5)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17)
+
+test at summa-nativo/tauri/tests/casca-tutor-pre-mono.test.mjs:58:1
+✖ shim declara a face 600 do IBM Plex Mono a partir da Medium e é chamado no boot (0.374ms)
+  AssertionError [ERR_ASSERTION]: função da face 600 definida
+      at TestContext.<anonymous> (file:///private/tmp/premono-red/summa-nativo/tauri/tests/casca-tutor-pre-mono.test.mjs:59:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at summa-nativo/tauri/tests/casca-tutor-pre-mono.test.mjs:67:1
+✖ shim aplica os overrides de pre/código/KaTeX com os valores medidos e é chamado no boot (0.146417ms)
+  AssertionError [ERR_ASSERTION]: função do override definida
+      at TestContext.<anonymous> (file:///private/tmp/premono-red/summa-nativo/tauri/tests/casca-tutor-pre-mono.test.mjs:68:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at summa-nativo/tauri/tests/casca-tutor-pre-mono.test.mjs:75:1
+✖ casca.html regenerado carrega os overrides e a medição pré-mono (0.398334ms)
+  AssertionError [ERR_ASSERTION]: bloco embutido tem a face 600
+      at TestContext.<anonymous> (file:///private/tmp/premono-red/summa-nativo/tauri/tests/casca-tutor-pre-mono.test.mjs:76:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at summa-nativo/tauri/tests/casca-tutor-pre-mono.test.mjs:83:1
+✖ medição pré-mono é extraível do shim e fiada nos dois harnesses (0.0615ms)
+  TypeError [Error]: extrairFonteMedicaoPreMono is not a function
+      at TestContext.<anonymous> (file:///private/tmp/premono-red/summa-nativo/tauri/tests/casca-tutor-pre-mono.test.mjs:84:17)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)

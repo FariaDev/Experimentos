@@ -234,6 +234,16 @@ try {
     writeFileSync(dumpSaida, despejo.endsWith('\n') ? despejo : `${despejo}\n`);
     console.log(`despejo porte salvo: ${dumpSaida} (${despejo.length} chars)`);
   }
+  /* Medição pré/código/KaTeX (fatia tutor-pre-mono): a sonda grava em
+     ggb-kept/sonda-pre-mono.kept.json no mesmo estado do despejo. */
+  const metricasSaida = process.env.MEDICAO_SAIDA;
+  if (metricasSaida) {
+    const kept = JSON.parse(readFileSync(path.join(runtime, 'ggb-kept', 'sonda-pre-mono.kept.json'), 'utf8'));
+    const metricas = Buffer.from(String(kept.at(-1)?.b64 || ''), 'base64').toString('utf8');
+    mkdirSync(path.dirname(metricasSaida), {recursive: true});
+    writeFileSync(metricasSaida, metricas.endsWith('\n') ? metricas : `${metricas}\n`);
+    console.log(`medicao porte salva: ${metricasSaida} (${metricas.length} chars)`);
+  }
   console.log(`runtime porte: ${runtime}`);
 } finally {
   await derrubar();

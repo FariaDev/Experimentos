@@ -5430,3 +5430,8 @@ Sobre entregue (aguardando OK) / OpenCode real (rodando) → A notificacoes (rod
 - **Diferenças aceitas pelo Duet (11:24 BRT) como diferença do WKWebView:** (1) `AXExpanded` não exposto no `AXPopUpButton` (DOM/ARIA idênticos nos 10 gatilhos); (2) paradas extras `AXWebArea`/`AXGroup` no ciclo do Tab (sequência do DOM igual); (3) o foco do compositor 4/4 conta como correção.
 - Item #12 segue `[~]`: fala real do VoiceOver, Orca e NVDA. Dono: Lucas.
 - Nota para as próximas fatias: push só de docs não dispara o CI (filtro `paths`); usar `gh workflow run summa-nativo-tauri-builds.yml --ref <branch>`.
+
+### MERGE tutor-pre-mono (OK do Duet 12:25 BRT; orquestradora 5)
+- Rodada 2 do subagente (`6b306ab`) com as 3 correções pedidas (gate WebKit `plataformaUsaCorrecoesWebKit`: nada em win32; face 600 pelo arquivo Medium + `-webkit-text-stroke:0.5px` nos `kw`; sem paddings mágicos no KaTeX). Sync `7e725eb` (CI `49829096214` verde 3 SOs; Mac `orq5/suite-tutor-pre-mono.log`: janela 10/10 51,1 s, atualizador 4/4, reais 3283/md5 `fb01309e…` iguais) → re-sync só de docs **`6364fb7`** (CI `49832403555` verde 3 SOs, por `workflow_dispatch`). `npm test` em bash 980/977/0/3, check 380, fidelidade 673. Merge `--ff-only` `c1b3a6e` → **`6364fb7`**; atalho `49837355936` success.
+- Item Tutor segue `[~]`. **Novo `[~]`** (dono porte/orquestradora): negrito sintético no WebKitGTK e WebView2 não medidos de verdade (só teste do gate). Resíduo KaTeX ≤0,45 px e o stroke aguardam o Duet pela regra 1.
+- Lição: não fazer commit de docs na fase-1 enquanto o CI de uma fatia pronta está em voo (quebra o ff-only e custa um CI a mais).
