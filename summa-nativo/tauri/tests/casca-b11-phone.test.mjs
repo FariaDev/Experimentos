@@ -13,6 +13,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {extrairUrlSonda} from '../scripts/provar-tauri-b11d23phone.mjs';
+import {modoDeProvaAceito} from './apoio-modos-prova.mjs';
 
 /**
  * Fake nomeado do invoke para os comandos do host de celular: implementa o
@@ -130,8 +131,7 @@ test('onPhoneEvent recebe status e foto do evento phone-event do Rust', async ()
 });
 
 test('sonda phonepop: o Rust aceita o modo e o shim clica o botão real do celular com guarda', () => {
-  const janelaRs = fs.readFileSync(new URL('../src-tauri/src/janela.rs', import.meta.url), 'utf8');
-  assert.match(janelaRs, /\| "phonepop"( \| "phonepare")?( \| "estrutura")?( \| "pdfescala")?( \| "ladoestrutura")?( \| "mesaestrutura")?( \| "mesacorrecao")?/, 'lado_prova_de aceita phonepop');
+  assert.ok(modoDeProvaAceito('phonepop'), 'lado_prova_de aceita phonepop');
   const shim = fs.readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
   assert.match(shim, /modo === 'phonepop'/, 'o despacho chama a sonda do popover');
   assert.ok(shim.includes('sondaPhonePop'), 'a sonda se registra como sondaPhonePop');
@@ -160,8 +160,7 @@ test('captura phonepop: extrairUrlSonda não gruda o JSON do desk.log no token',
 });
 
 test('sonda phonepare: allowlist, despacho e despejo do popover nas guardadas', () => {
-  const janelaRs = fs.readFileSync(new URL('../src-tauri/src/janela.rs', import.meta.url), 'utf8');
-  assert.match(janelaRs, /\| "phonepare"/, 'lado_prova_de aceita phonepare');
+  assert.ok(modoDeProvaAceito('phonepare'), 'lado_prova_de aceita phonepare');
   const shim = fs.readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
   assert.match(shim, /modo === 'phonepare'/, 'o despacho chama a sonda do par');
   assert.match(shim, /sondaPhonePar/, 'a sonda do par se registra como sondaPhonePar');

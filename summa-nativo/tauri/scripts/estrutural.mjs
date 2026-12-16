@@ -48,6 +48,26 @@ export function extrairFonteMedicaoPreMono(fonteShim) {
   return fonteShim.slice(inicio + INICIO_MEDICAO_PRE_MONO.length, fim).trim();
 }
 
+const INICIO_SONDA_FONTE_POPOVER = '/* INICIO-SONDA-FONTE-POPOVER */';
+const FIM_SONDA_FONTE_POPOVER = '/* FIM-SONDA-FONTE-POPOVER */';
+
+/**
+ * Extrai a fonte autônoma da sonda de fonte do popover do QR (fatia
+ * phone-sonda-fonte) de entre os marcadores do shim.
+ * @param {string} fonteShim texto integral de casca-real/shim-boot.mjs
+ * @returns {string} código de `medirFontePopover`, pronto para avaliar na fiel via CDP
+ */
+export function extrairFonteSondaFontePopover(fonteShim) {
+  const inicio = fonteShim.indexOf(INICIO_SONDA_FONTE_POPOVER);
+  const fim = fonteShim.indexOf(FIM_SONDA_FONTE_POPOVER);
+  if (inicio < 0 || fim <= inicio) {
+    throw new Error(
+      `marcadores da sonda de fonte ausentes ou fora de ordem no shim (recebido: inicio=${inicio}, fim=${fim}; esperado: ${INICIO_SONDA_FONTE_POPOVER} antes de ${FIM_SONDA_FONTE_POPOVER})`,
+    );
+  }
+  return fonteShim.slice(inicio + INICIO_SONDA_FONTE_POPOVER.length, fim).trim();
+}
+
 /**
  * Relógio e durações ao vivo não são paridade: viram um token só.
  * @param {string} texto @returns {string}

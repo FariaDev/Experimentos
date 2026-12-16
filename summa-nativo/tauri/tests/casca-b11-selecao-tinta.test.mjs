@@ -21,6 +21,7 @@ import {readerSelectionSnapshot} from '../casca-real/src/pdf/reader-selection.mj
 import {cropRect, formulaLike} from '../casca-real/src/pdf/pdf-quote.mjs';
 import {criarMetodosEstudo} from '../casca-real/estudo-shim.mjs';
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
+import {modoDeProvaAceito} from './apoio-modos-prova.mjs';
 
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const ler = (/** @type {string} */ relativo) => readFileSync(path.join(RAIZ, relativo), 'utf8');
@@ -210,8 +211,7 @@ test('fiação: a factory do estudo recebe pdfs abertos + B.7, não só a lista 
 });
 
 test('sonda leitor-sel: o Rust aceita o modo e o shim publica os marcos da seleção e da tinta', () => {
-  const janelaRs = ler('src-tauri/src/janela.rs');
-  assert.ok(janelaRs.includes('"leitor-sel"'), 'lado_prova_de aceita leitor-sel');
+  assert.ok(modoDeProvaAceito('leitor-sel'), 'lado_prova_de aceita leitor-sel');
   const shim = ler('casca-real/shim-boot.mjs');
   assert.ok(shim.includes("modo === 'leitor-sel'"), 'a sonda despacha o modo leitor-sel');
   assert.ok(shim.includes('sondaLeitorSel'), 'a sonda se registra como sondaLeitorSel');

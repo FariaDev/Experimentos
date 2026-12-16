@@ -1,0 +1,113 @@
+2026-12-16T17:43:02.473Z
+
+== claro ==
+locale: fiel=pt-BR porte=pt-BR -> IGUAIS
+texto do span: fiel=Ou digite no navegador do celular: porte=Ou digite no navegador do celular: -> IGUAIS
+fontes.status: fiel=loaded porte=loaded -> IGUAIS
+fontes.consulta: fiel=400 11px "IBM Plex Sans" porte=400 11px "IBM Plex Sans" -> IGUAIS
+fontes.check: fiel=true porte=true -> IGUAIS
+fontes.efetiva.family: fiel=IBM Plex Sans porte=IBM Plex Sans -> IGUAIS
+fontes.efetiva.weight: fiel=400 porte=400 -> IGUAIS
+fontes.efetiva.style: fiel=normal porte=normal -> IGUAIS
+fontes.efetiva.status: fiel=loaded porte=loaded -> IGUAIS
+fontes.efetiva.src: fiel=url("fonts/IBMPlexSans-Regular.woff2") format("woff2") porte=url("./IBMPlexSans-Regular-BiEB_oxT.woff2") format("woff2") -> DIFERENTES
+fontes.facesPlexSans: fiel=["IBM Plex Sans|400|normal|loaded|url(\"fonts/IBMPlexSans-Regular.woff2\") format(\"woff2\")","IBM Plex Sans|500|normal|loaded|url(\"fonts/IBMPlexSans-Medium.woff2\") format(\"woff2\")","IBM Plex Sans|600|normal|loaded|url(\"fonts/IBMPlexSans-SemiBold.woff2\") format(\"woff2\")"] porte=["IBM Plex Sans|400|normal|loaded|url(\"./IBMPlexSans-Regular-BiEB_oxT.woff2\") format(\"woff2\")","IBM Plex Sans|500|normal|loaded|url(\"./IBMPlexSans-Medium-BQLKo0ot.woff2\") format(\"woff2\")","IBM Plex Sans|600|normal|loaded|url(\"./IBMPlexSans-SemiBold-KfaJl9PC.woff2\") format(\"woff2\")"] -> DIFERENTES
+span.font-family: fiel="IBM Plex Sans", system-ui, -apple-system, sans-serif porte=IBM Plex Sans, system-ui, -apple-system, sans-serif -> DIFERENTES
+span.font-size: fiel=11px porte=11px -> IGUAIS
+span.font-weight: fiel=400 porte=400 -> IGUAIS
+span.line-height: fiel=15.95px porte=15.95px -> IGUAIS
+span.padding-top: fiel=0px porte=0px -> IGUAIS
+span.padding-right: fiel=0px porte=0px -> IGUAIS
+span.padding-bottom: fiel=0px porte=0px -> IGUAIS
+span.padding-left: fiel=0px porte=0px -> IGUAIS
+span.margin-top: fiel=0px porte=0px -> IGUAIS
+span.margin-right: fiel=0px porte=0px -> IGUAIS
+span.margin-bottom: fiel=0px porte=0px -> IGUAIS
+span.margin-left: fiel=0px porte=0px -> IGUAIS
+span.border-top-width: fiel=0px porte=0px -> IGUAIS
+span.border-right-width: fiel=0px porte=0px -> IGUAIS
+span.border-bottom-width: fiel=0px porte=0px -> IGUAIS
+span.border-left-width: fiel=0px porte=0px -> IGUAIS
+span.vertical-align: fiel=baseline porte=baseline -> IGUAIS
+span.display: fiel=inline porte=inline -> IGUAIS
+pai.font-family: fiel="IBM Plex Sans", system-ui, -apple-system, sans-serif porte=IBM Plex Sans, system-ui, -apple-system, sans-serif -> DIFERENTES
+pai.font-size: fiel=11px porte=11px -> IGUAIS
+pai.font-weight: fiel=400 porte=400 -> IGUAIS
+pai.line-height: fiel=15.95px porte=15.95px -> IGUAIS
+pai.padding-top: fiel=0px porte=0px -> IGUAIS
+pai.padding-right: fiel=0px porte=0px -> IGUAIS
+pai.padding-bottom: fiel=0px porte=0px -> IGUAIS
+pai.padding-left: fiel=0px porte=0px -> IGUAIS
+pai.margin-top: fiel=0px porte=0px -> IGUAIS
+pai.margin-right: fiel=0px porte=0px -> IGUAIS
+pai.margin-bottom: fiel=0px porte=0px -> IGUAIS
+pai.margin-left: fiel=0px porte=0px -> IGUAIS
+pai.border-top-width: fiel=0px porte=0px -> IGUAIS
+pai.border-right-width: fiel=0px porte=0px -> IGUAIS
+pai.border-bottom-width: fiel=0px porte=0px -> IGUAIS
+pai.border-left-width: fiel=0px porte=0px -> IGUAIS
+pai.vertical-align: fiel=baseline porte=baseline -> IGUAIS
+pai.display: fiel=block porte=block -> IGUAIS
+span.caixa: fiel=[831,440.4297,167.9922,14.5] porte=[831,441.8032,167.992,14.2999] -> DIFERENTES
+span.caixaArredondada: fiel=[831,440,168,15] porte=[831,442,168,14] -> DIFERENTES
+span.rects: fiel=[[831,440.4297,167.9922,14.5]] porte=[[831,441.8032,167.992,14.2999]] -> DIFERENTES
+span.rectsArredondados: fiel=[[831,440,168,15]] porte=[[831,442,168,14]] -> DIFERENTES
+pai.caixa: fiel=[831,439.9297,302,51.8359] porte=[831,440.9844,302,51.8125] -> DIFERENTES
+pai.caixaArredondada: fiel=[831,440,302,52] porte=[831,441,302,52] -> DIFERENTES
+delta span.caixaArredondada (porte - fiel): dx=0 dy=2 dw=0 dh=-1
+
+== escuro ==
+locale: fiel=pt-BR porte=pt-BR -> IGUAIS
+texto do span: fiel=Ou digite no navegador do celular: porte=Ou digite no navegador do celular: -> IGUAIS
+fontes.status: fiel=loaded porte=loaded -> IGUAIS
+fontes.consulta: fiel=400 11px "IBM Plex Sans" porte=400 11px "IBM Plex Sans" -> IGUAIS
+fontes.check: fiel=true porte=true -> IGUAIS
+fontes.efetiva.family: fiel=IBM Plex Sans porte=IBM Plex Sans -> IGUAIS
+fontes.efetiva.weight: fiel=400 porte=400 -> IGUAIS
+fontes.efetiva.style: fiel=normal porte=normal -> IGUAIS
+fontes.efetiva.status: fiel=loaded porte=loaded -> IGUAIS
+fontes.efetiva.src: fiel=url("fonts/IBMPlexSans-Regular.woff2") format("woff2") porte=url("./IBMPlexSans-Regular-BiEB_oxT.woff2") format("woff2") -> DIFERENTES
+fontes.facesPlexSans: fiel=["IBM Plex Sans|400|normal|loaded|url(\"fonts/IBMPlexSans-Regular.woff2\") format(\"woff2\")","IBM Plex Sans|500|normal|loaded|url(\"fonts/IBMPlexSans-Medium.woff2\") format(\"woff2\")","IBM Plex Sans|600|normal|loaded|url(\"fonts/IBMPlexSans-SemiBold.woff2\") format(\"woff2\")"] porte=["IBM Plex Sans|400|normal|loaded|url(\"./IBMPlexSans-Regular-BiEB_oxT.woff2\") format(\"woff2\")","IBM Plex Sans|500|normal|loaded|url(\"./IBMPlexSans-Medium-BQLKo0ot.woff2\") format(\"woff2\")","IBM Plex Sans|600|normal|loaded|url(\"./IBMPlexSans-SemiBold-KfaJl9PC.woff2\") format(\"woff2\")"] -> DIFERENTES
+span.font-family: fiel="IBM Plex Sans", system-ui, -apple-system, sans-serif porte=IBM Plex Sans, system-ui, -apple-system, sans-serif -> DIFERENTES
+span.font-size: fiel=11px porte=11px -> IGUAIS
+span.font-weight: fiel=400 porte=400 -> IGUAIS
+span.line-height: fiel=15.95px porte=15.95px -> IGUAIS
+span.padding-top: fiel=0px porte=0px -> IGUAIS
+span.padding-right: fiel=0px porte=0px -> IGUAIS
+span.padding-bottom: fiel=0px porte=0px -> IGUAIS
+span.padding-left: fiel=0px porte=0px -> IGUAIS
+span.margin-top: fiel=0px porte=0px -> IGUAIS
+span.margin-right: fiel=0px porte=0px -> IGUAIS
+span.margin-bottom: fiel=0px porte=0px -> IGUAIS
+span.margin-left: fiel=0px porte=0px -> IGUAIS
+span.border-top-width: fiel=0px porte=0px -> IGUAIS
+span.border-right-width: fiel=0px porte=0px -> IGUAIS
+span.border-bottom-width: fiel=0px porte=0px -> IGUAIS
+span.border-left-width: fiel=0px porte=0px -> IGUAIS
+span.vertical-align: fiel=baseline porte=baseline -> IGUAIS
+span.display: fiel=inline porte=inline -> IGUAIS
+pai.font-family: fiel="IBM Plex Sans", system-ui, -apple-system, sans-serif porte=IBM Plex Sans, system-ui, -apple-system, sans-serif -> DIFERENTES
+pai.font-size: fiel=11px porte=11px -> IGUAIS
+pai.font-weight: fiel=400 porte=400 -> IGUAIS
+pai.line-height: fiel=15.95px porte=15.95px -> IGUAIS
+pai.padding-top: fiel=0px porte=0px -> IGUAIS
+pai.padding-right: fiel=0px porte=0px -> IGUAIS
+pai.padding-bottom: fiel=0px porte=0px -> IGUAIS
+pai.padding-left: fiel=0px porte=0px -> IGUAIS
+pai.margin-top: fiel=0px porte=0px -> IGUAIS
+pai.margin-right: fiel=0px porte=0px -> IGUAIS
+pai.margin-bottom: fiel=0px porte=0px -> IGUAIS
+pai.margin-left: fiel=0px porte=0px -> IGUAIS
+pai.border-top-width: fiel=0px porte=0px -> IGUAIS
+pai.border-right-width: fiel=0px porte=0px -> IGUAIS
+pai.border-bottom-width: fiel=0px porte=0px -> IGUAIS
+pai.border-left-width: fiel=0px porte=0px -> IGUAIS
+pai.vertical-align: fiel=baseline porte=baseline -> IGUAIS
+pai.display: fiel=block porte=block -> IGUAIS
+span.caixa: fiel=[831,440.4297,167.9922,14.5] porte=[831,441.8032,167.992,14.2999] -> DIFERENTES
+span.caixaArredondada: fiel=[831,440,168,15] porte=[831,442,168,14] -> DIFERENTES
+span.rects: fiel=[[831,440.4297,167.9922,14.5]] porte=[[831,441.8032,167.992,14.2999]] -> DIFERENTES
+span.rectsArredondados: fiel=[[831,440,168,15]] porte=[[831,442,168,14]] -> DIFERENTES
+pai.caixa: fiel=[831,439.9297,302,51.8359] porte=[831,440.9844,302,51.8125] -> DIFERENTES
+pai.caixaArredondada: fiel=[831,440,302,52] porte=[831,441,302,52] -> DIFERENTES
+delta span.caixaArredondada (porte - fiel): dx=0 dy=2 dw=0 dh=-1

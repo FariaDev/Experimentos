@@ -9,12 +9,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {modoDeProvaAceito} from './apoio-modos-prova.mjs';
 
 test('sonda attachpar: Rust aceita os modos, shim despacha e o artefato carrega a sonda', () => {
-  const janelaRs = fs.readFileSync(new URL('../src-tauri/src/janela.rs', import.meta.url), 'utf8');
-  assert.match(janelaRs, /\| "attachpar" \| "attachparimg"( \| "backuppar")?( \| "minipend")?( \| "quadropend")?( \| "phonepop")?( \| "estrutura")?( \| "pdfescala")?( \| "ladoestrutura")?( \| "mesaestrutura")?( \| "mesacorrecao")?/, 'lado_prova_de aceita attachpar e attachparimg');
-  const libRs = fs.readFileSync(new URL('../src-tauri/src/lib.rs', import.meta.url), 'utf8');
-  assert.match(libRs, /"attachpar",\s*"attachparimg",/, 'o teste cargo lado_prova lista os modos novos');
+  assert.ok(modoDeProvaAceito('attachpar'), 'lado_prova_de aceita attachpar');
+  assert.ok(modoDeProvaAceito('attachparimg'), 'lado_prova_de aceita attachparimg');
   const shim = fs.readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
   assert.match(shim, /modo === 'attachpar' \| \| modo === 'attachparimg'|modo === 'attachpar' \|\| modo === 'attachparimg'/, 'o dispatch chama a sonda attachpar');
   assert.match(shim, /sondarProvaAttachPar/, 'a sonda existe no shim');

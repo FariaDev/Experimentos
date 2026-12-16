@@ -10,12 +10,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 import {criarMetodosTutor} from '../casca-real/apoio-shim.mjs';
+import {modoDeProvaAceito} from './apoio-modos-prova.mjs';
 
 test('sonda xournale2e: Rust aceita o modo, shim despacha e o artefato carrega a sonda', () => {
-  const janelaRs = fs.readFileSync(new URL('../src-tauri/src/janela.rs', import.meta.url), 'utf8');
-  assert.match(janelaRs, /\| "xournale2e"( \| "[a-z0-9]+")*\) =>/, 'lado_prova_de aceita xournale2e');
-  const libRs = fs.readFileSync(new URL('../src-tauri/src/lib.rs', import.meta.url), 'utf8');
-  assert.match(libRs, /"phonepop",[^\]]*"xournale2e",[^\]]*\] \{\s*assert_eq!\(lado_prova_de/, 'o teste cargo lado_prova lista o modo novo');
+  assert.ok(modoDeProvaAceito('xournale2e'), 'lado_prova_de aceita xournale2e');
   const shim = fs.readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
   assert.match(shim, /modo === 'xournale2e'/, 'o dispatch chama a sonda xournale2e');
   assert.match(shim, /sondarProvaXournalE2e/, 'a sonda existe no shim');

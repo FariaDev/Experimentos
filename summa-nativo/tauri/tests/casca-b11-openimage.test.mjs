@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {ligarNodeModulesDaCasca} from './apoio-node-modules.mjs';
 import {criarMetodosMidia} from '../casca-real/midia-shim.mjs';
+import {modoDeProvaAceito} from './apoio-modos-prova.mjs';
 
 /* O renderer importa `../node_modules/...` (alias do Vite no build). */
 ligarNodeModulesDaCasca();
@@ -220,8 +221,7 @@ test('openImage fiado no shim-boot: SVG e ausente recusam com texto localizado (
 });
 
 test('sonda openimagepar: Rust aceita o modo, shim despacha e o artefato carrega a sonda (par visual B.11)', () => {
-  const janelaRs = fs.readFileSync(new URL('../src-tauri/src/janela.rs', import.meta.url), 'utf8');
-  assert.match(janelaRs, /\| "openimagepar"( \| "attachpar")?( \| "attachparimg")?( \| "backuppar")?( \| "minipend")?( \| "quadropend")?( \| "phonepop")?( \| "estrutura")?( \| "pdfescala")?( \| "ladoestrutura")?( \| "mesaestrutura")?( \| "mesacorrecao")?/, 'lado_prova_de aceita openimagepar');
+  assert.ok(modoDeProvaAceito('openimagepar'), 'lado_prova_de aceita openimagepar');
   const shim = fs.readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
   assert.match(shim, /modo === 'openimagepar'/, 'o dispatch chama a sonda');
   assert.match(shim, /sondarProvaOpenImagePar/, 'a sonda chama desk.openImage sob guarda');

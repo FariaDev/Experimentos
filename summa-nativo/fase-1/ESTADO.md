@@ -797,16 +797,6 @@ Cada item: o que ele precisa fazer e o que já está pronto.
    h1/h2 têm `font-size` fixo em pt (20 pt/14,5 pt). Quebras e escala do
    corpo iguais às da 1.5.3; a correção do pdf-escala não reduziu os
    títulos. Só o Lucas fecha.
-10. **Celular — popover do QR, 1 CAIXA por tema** (item 5 da PARIDADE,
-   `[~]`, Duet 16/12 08:3x BRT, opção b): `span "Ou digite no navegador
-   do celular:"` fiel `[831,440,168,15]` × porte `[831,442,168,14]`
-   (dy=2, dh=1, acima da tolerância de 1 px); pai `.phone-address` 302×52
-   igual; texto/largura/estilos computados iguais. Prova do subagente
-   (`scripts/provar-residual-phonepar.mjs` → `capturas-phone-par-estrutural/residual-popover-prova.txt`):
-   tinta dos glifos no mesmo retângulo relativo ao pai, mesmas quebras,
-   0 pixel forte fora de glifo nos dois temas. Não vale o critério de
-   motor (a caixa anda); não se imita a métrica no CSS do produto. Só o
-   Lucas fecha.
 
 NÃO são do Lucas (seguem com fatias nossas): GeoGebra (prova do
 critério de motor em curso; deslocamento vira correção), seleção/
@@ -5435,3 +5425,39 @@ Sobre entregue (aguardando OK) / OpenCode real (rodando) → A notificacoes (rod
 - Rodada 2 do subagente (`6b306ab`) com as 3 correções pedidas (gate WebKit `plataformaUsaCorrecoesWebKit`: nada em win32; face 600 pelo arquivo Medium + `-webkit-text-stroke:0.5px` nos `kw`; sem paddings mágicos no KaTeX). Sync `7e725eb` (CI `49829096214` verde 3 SOs; Mac `orq5/suite-tutor-pre-mono.log`: janela 10/10 51,1 s, atualizador 4/4, reais 3283/md5 `fb01309e…` iguais) → re-sync só de docs **`6364fb7`** (CI `49832403555` verde 3 SOs, por `workflow_dispatch`). `npm test` em bash 980/977/0/3, check 380, fidelidade 673. Merge `--ff-only` `c1b3a6e` → **`6364fb7`**; atalho `49837355936` success.
 - Item Tutor segue `[~]`. **Novo `[~]`** (dono porte/orquestradora): negrito sintético no WebKitGTK e WebView2 não medidos de verdade (só teste do gate). Resíduo KaTeX ≤0,45 px e o stroke aguardam o Duet pela regra 1.
 - Lição: não fazer commit de docs na fase-1 enquanto o CI de uma fatia pronta está em voo (quebra o ff-only e custa um CI a mais).
+
+### MERGE whitelist-prova (OK do Duet 13:25 BRT; orquestradora 5)
+- Subagente OpenCode `4cc015e`; sync `40ccb0e`. `MODOS_PROVA: &[&str]` em `janela.rs` (34 modos antes/depois, diff vazio), `lado_prova_de` por pertença; teste Rust itera a lista + `modos_prova_nao_tem_repetidos`; helper único `tests/apoio-modos-prova.mjs` (`modoDeProvaAceito`) nos 14 testes JS que dependiam da ordem do `match`. Vermelho (`openimagepar` removido) 10/1 → verde 11/0. **Modo de prova novo entra só em `MODOS_PROVA`.**
+- `npm test` em bash 980/977/0/3, check 381, fidelidade 673. CI branch **`49839029226` verde 3 SOs**; Mac `orq5/suite-whitelist-prova.log` md5 `e2eef02e…`, janela 10/10 52,0 s, atualizador 4/4, reais iguais. Merge `--ff-only` `7efcf68` → **`40ccb0e`**; atalho `49845124983` success.
+
+### Decisões do Duet 13:25 (registradas)
+- **Resíduo 2 (Tutor KaTeX/código) aceito no macOS pela regra 09:13** (KaTeX ≤0,45 px, mesmas quebras, avanço 45 px igual, 0 pixel forte fora de glifo), com 2 condições: (a) `-webkit-text-stroke:0.5px` e o line-height do `pre` dentro do gate `plataformaUsaCorrecoesWebKit` com teste win32 idêntico à fiel — **já atende** (`casca-real/pre-mono-shim.mjs` `aplicarCorrecoesPreMonoWebKit`; teste `tests/casca-tutor-pre-mono.test.mjs:76` "gate de motor: win32 não insere nenhum <style>"); (b) o `23.75px` não pode ser número fixo — **não atende** (`pre-mono-shim.mjs:92` declara `line-height:23.75px` medido): fatia pequena `pre-linha-derivada` na fila. WebKitGTK/WebView2 seguem `[~]`; item Tutor segue `[~]`.
+- **Resíduo 1 (popover do QR, dy=2/dh=1):** sonda curta autorizada (`document.fonts.check` + line-height/padding computados do span e do `.phone-address`, com guarda de isolamento). Os despejos existentes do par phone usam lista reduzida de propriedades (sem line-height/padding), então a sonda exige captura ao vivo e mudança na sonda do porte: fatia `phone-sonda-fonte` na fila. Aceite só se fonte resolvida, line-height e padding forem iguais; senão é correção.
+- Fila para as próximas vagas: `phone-sonda-fonte`, `pre-linha-derivada`.
+
+### 4ª vaga e disco (Duet 13:27 e 13:28 BRT; orquestradora 5)
+- Lucas liberou a 4ª vaga de subagente (limite de 7 agentes no Mac mantido). Depois do `tmutil thinlocalsnapshots` do Lucas, `df -h /` em 16/12 ~13:30 BRT: **228Gi total, 13Gi usados, 48Gi livres (21%)**.
+- Lançada `phone-sonda-fonte` na 4ª vaga (OpenCode DeepSeek max, worktree `/Volumes/Hd 1tb/summa-slices/phone-sonda-fonte`, base `a7ba692`, pedido `orq5/pedido-phone-sonda-fonte.md`). Vivas 4/4: opencode-catalogo, opencode-popover-rolagem-r2, plano-lacunas, phone-sonda-fonte. Próxima vaga: `pre-linha-derivada`.
+- Regra nova do disco (13:28): abaixo de 27 GB livres, PRIMEIRO liberar espaço só com o que é nosso e regenerável (target/ e caches de build de fatias mescladas, node_modules e worktrees de fatias terminadas — nunca a de agente vivo —, capturas antigas já no CI ou no HD 1 TB), registrando o df antes/depois aqui. Se ainda ficar abaixo de 27 GB, não lançar subagente novo e avisar o Duet. Nunca tocar em ~/Documents, ~/Downloads, ~/Movies, CloudStorage, ~/.local/share, ~/Developer/summa, Lixeira nem Time Machine; tmutil só pelo Lucas.
+
+### Build de captura só com o .app (Lucas 16/12 ~15:00 BRT)
+- Os 4 subagentes estavam serializados na trava `comum/pesado.sh` (um `tauri build` esperando 53 min). Duas builds simultâneas foram descartadas: o `CARGO_TARGET_DIR` (`~/Library/Caches/summa-nativo/target-tauri`) é compartilhado, então o cargo serializaria de todo jeito e o `.app` de uma fatia poderia ser copiado por outra; targets separados recompilariam as dependências do zero (8 núcleos, 16 GB).
+- Regra nova em `orq3/regras-comuns.md`: build para captura/prova sai só com `--bundles app` (sem dmg), mesma identidade de assinatura. A suíte do Mac da orquestradora segue com `build-macos-assinado.sh` (app + dmg). Vale para as fatias lançadas daqui em diante; as 4 vivas não foram interrompidas.
+
+### Aceleração aprovada pelo Lucas (16/12 ~15:10 BRT)
+- (1) **Perfil de build `prova`** para captura (o crate leva 4 min 27 s no `release`; captura mede WebView): fatia `perfil-prova`, pedido `orq5/pedido-perfil-prova.md`, na fila depois da `pre-linha-derivada`. Release do CI e da suíte do Mac não mudam.
+- (2) **Merge pré-autorizado** quando a fatia não pede aceite de diferença e tem CI verde nos 3 SOs + suíte do Mac verde (Duet revisa depois; revert se preciso). Lucas topa; **aguarda o Duet**. Até lá, todo merge segue com OK do Duet.
+
+### Regra de merge pré-autorizado (Duet 16/12 15:03 BRT, proposta do Lucas)
+- Merge sem esperar o OK do Duet só quando a fatia (a) não pede aceite de diferença de paridade; (b) tem CI verde nos 3 SOs no sha exato e a suíte do Mac verde; (c) entra por `--ff-only`, uma fatia por merge, sem commit de docs com CI em voo.
+- **Continua exigindo OK do Duet antes do merge:** fatia que mexe no atualizador, na guarda de isolamento, nos dados reais do usuário, na CSP ou em segurança, no próprio harness de paridade, nos testes e critérios, ou nas regras comuns; e qualquer fatia com dúvida da orquestradora.
+- Merge não é `[x]`: item só vira `[x]` depois da revisão visual do lote pelo Duet.
+- Depois de cada merge pré-autorizado: MARCO com sha, CI e o que mudou. Se o Duet achar problema, a orquestradora reverte e avisa.
+- Perfil `prova` (item 1): adotar só se o `tauri build` empacotar com o perfil, com a suíte do Mac e o CI seguindo no release.
+- Lançada `pre-linha-derivada` (OpenCode DeepSeek max, worktree `/Volumes/Hd 1tb/summa-slices/pre-linha-derivada`, base `b110597`). Vivas 4/4: opencode-catalogo, opencode-popover-rolagem-r2, plano-lacunas, pre-linha-derivada. `phone-sonda-fonte` entregue (`18a0e06`). Disco 47 GB livres.
+
+
+### MERGE phone-sonda-fonte e aceite do resíduo 1 (Duet 15:49 BRT; orquestradora 5)
+- Subagente OpenCode `18a0e06`; sync `60a2460`; correção do teste pela orquestradora `7b238da` (import do shim por `file://` URL; o Windows falhou com `ERR_UNSUPPORTED_ESM_URL_SCHEME` no CI `49867213195`). Sonda `phonesonda` só em modo de prova (teste fora de prova). `npm test` em bash 986/983/0/3, check 385, fidelidade 673. CI branch **`49871992836` verde 3 SOs**; Mac `orq5/suite-phone-sonda-fonte.log` janela 10/10 58,1 s, atualizador 4/4, reais 3283/md5 `fb01309e…` iguais. Merge `--ff-only` `7e1a521` → **`7b238da`**; atalho `49876495945` success.
+- **Diferença aceita pelo Duet (critério 16/12 09:13), só no macOS:** popover do QR, `span "Ou digite no navegador do celular:"` fiel `[831,440.43,167.99,14.5]` × porte `[831,441.80,167.99,14.30]` (arredondado dy=2/dh=1); pai `.phone-address` `[831,439.93,302,51.84]` × `[831,440.98,302,51.81]` (cascata 1,05 px ≤ 2 px). Mesma fonte resolvida (`fonts.check('400 11px "IBM Plex Sans"')` true nos dois; IBM Plex Sans 400 normal `loaded`; WOFF2 com o mesmo SHA-256 `ba711a30…`), line-height `15.95px`, padding/margin/borda `0px`, vertical-align `baseline` iguais; largura do span idêntica (mesmas linhas); tinta dos glifos no mesmo lugar no pai e 0 pixel forte fora de glifo nos dois temas (`capturas-phone-par-estrutural/residual-popover-prova.txt`). Lacunas: só macOS, só o estado `waiting`, uma medição por lado (`RESULTADO-PHONE-SONDA-FONTE.md`). O item 10 saiu da lista "Itens [~] que só o Lucas fecha".
+- Item Foto por celular segue `[~]` até a revisão visual do lote pelo Duet; texto da PARIDADE reescrito sem a descrição dos stubs.
