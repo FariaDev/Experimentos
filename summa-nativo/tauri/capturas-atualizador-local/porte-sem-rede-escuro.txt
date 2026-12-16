@@ -1,0 +1,7 @@
+cenario=semrede tema=escuro
+pedidos-servidor:
+
+stderr-atualizador:
+[summa-nativo-tauri] SUMMA_CASCA REAL desk.updateCheckBoot "status=error versao="
+ax-sobre:
+                AXButton titulo=Conferir Xournal++ desc=Conferir Xournal++ ajuda=Conferir Xournal++ indisponível neste computador

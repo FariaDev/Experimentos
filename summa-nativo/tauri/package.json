@@ -14,6 +14,7 @@
     "test": "node --test tests/*.test.mjs",
     "test:janela": "node testes-janela/executar.mjs",
     "test:atualizador": "node updater-teste/executar.mjs",
+    "publicar-atualizador": "node scripts/publicar-atualizador.mjs",
     "verify:fidelidade": "node scripts/verificar-fidelidade-renderer.mjs",
     "test:proof": "node scripts/verificar-provas-bend.mjs",
     "test:parity": "node tests/parity.mjs",

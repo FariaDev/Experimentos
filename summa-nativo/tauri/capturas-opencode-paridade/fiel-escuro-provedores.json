@@ -1,0 +1,1515 @@
+{
+  "state": "ready",
+  "providers": [
+    {
+      "id": "openai",
+      "status": "connected"
+    },
+    {
+      "id": "xai",
+      "status": "connected"
+    }
+  ],
+  "others": [
+    {
+      "id": "claude-agent",
+      "name": "Claude Agent",
+      "status": "connected"
+    },
+    {
+      "id": "meta",
+      "name": "Meta",
+      "status": "connected"
+    },
+    {
+      "id": "opencode-go",
+      "name": "OpenCode Go",
+      "status": "connected"
+    },
+    {
+      "id": "302ai",
+      "name": "302.AI",
+      "status": "off"
+    },
+    {
+      "id": "fiftyx",
+      "name": "50X",
+      "status": "off"
+    },
+    {
+      "id": "abacus",
+      "name": "Abacus",
+      "status": "off"
+    },
+    {
+      "id": "abliteratedllm",
+      "name": "AbliteratedLLM",
+      "status": "off"
+    },
+    {
+      "id": "abliteration-ai",
+      "name": "abliteration.ai",
+      "status": "off"
+    },
+    {
+      "id": "above",
+      "name": "above.dev",
+      "status": "off"
+    },
+    {
+      "id": "adaption",
+      "name": "Adaption",
+      "status": "off"
+    },
+    {
+      "id": "adzuki",
+      "name": "Adzuki AI",
+      "status": "off"
+    },
+    {
+      "id": "agentrouter",
+      "name": "AgentRouter",
+      "status": "off"
+    },
+    {
+      "id": "agnes",
+      "name": "Agnes AI",
+      "status": "off"
+    },
+    {
+      "id": "aipg",
+      "name": "AI Power Grid",
+      "status": "off"
+    },
+    {
+      "id": "aistupidlevel",
+      "name": "AI Stupid Level",
+      "status": "off"
+    },
+    {
+      "id": "ai-router",
+      "name": "AI-ROUTER",
+      "status": "off"
+    },
+    {
+      "id": "aimlapi",
+      "name": "AI/ML API",
+      "status": "off"
+    },
+    {
+      "id": "aiand",
+      "name": "ai&",
+      "status": "off"
+    },
+    {
+      "id": "aigrow",
+      "name": "AIGROW",
+      "status": "off"
+    },
+    {
+      "id": "aihubmix",
+      "name": "AIHubMix",
+      "status": "off"
+    },
+    {
+      "id": "ainetcafe",
+      "name": "ainetcafe",
+      "status": "off"
+    },
+    {
+      "id": "aixy",
+      "name": "Aixy",
+      "status": "off"
+    },
+    {
+      "id": "aki-io",
+      "name": "AKI.IO",
+      "status": "off"
+    },
+    {
+      "id": "alibaba",
+      "name": "Alibaba",
+      "status": "off"
+    },
+    {
+      "id": "alibaba-cn",
+      "name": "Alibaba (China)",
+      "status": "off"
+    },
+    {
+      "id": "alibaba-coding-plan",
+      "name": "Alibaba Coding Plan",
+      "status": "off"
+    },
+    {
+      "id": "alibaba-coding-plan-cn",
+      "name": "Alibaba Coding Plan (China)",
+      "status": "off"
+    },
+    {
+      "id": "alibaba-token-plan",
+      "name": "Alibaba Token Plan",
+      "status": "off"
+    },
+    {
+      "id": "alibaba-token-plan-cn",
+      "name": "Alibaba Token Plan (China)",
+      "status": "off"
+    },
+    {
+      "id": "amazon-bedrock",
+      "name": "Amazon Bedrock",
+      "status": "off"
+    },
+    {
+      "id": "ambient",
+      "name": "Ambient",
+      "status": "off"
+    },
+    {
+      "id": "amd",
+      "name": "AMD Token Factory (China)",
+      "status": "off"
+    },
+    {
+      "id": "amd-tokenlab",
+      "name": "AMD Token Lab (Global)",
+      "status": "off"
+    },
+    {
+      "id": "anonrouter",
+      "name": "AnonRouter",
+      "status": "off"
+    },
+    {
+      "id": "anthropic",
+      "name": "Anthropic",
+      "status": "off"
+    },
+    {
+      "id": "anyapi",
+      "name": "AnyAPI",
+      "status": "off"
+    },
+    {
+      "id": "apiko",
+      "name": "APIKO",
+      "status": "off"
+    },
+    {
+      "id": "arcee",
+      "name": "Arcee",
+      "status": "off"
+    },
+    {
+      "id": "liquid",
+      "name": "Architect Inference",
+      "status": "off"
+    },
+    {
+      "id": "atomic-chat",
+      "name": "Atomic Chat",
+      "status": "off"
+    },
+    {
+      "id": "augure",
+      "name": "Augure",
+      "status": "off"
+    },
+    {
+      "id": "auriko",
+      "name": "Auriko",
+      "status": "off"
+    },
+    {
+      "id": "autarcho",
+      "name": "Autarcho",
+      "status": "off"
+    },
+    {
+      "id": "azure",
+      "name": "Azure",
+      "status": "off"
+    },
+    {
+      "id": "bailing",
+      "name": "Bailing",
+      "status": "off"
+    },
+    {
+      "id": "baseten",
+      "name": "Baseten",
+      "status": "off"
+    },
+    {
+      "id": "bee",
+      "name": "Bee by HEOSSI",
+      "status": "off"
+    },
+    {
+      "id": "berget",
+      "name": "Berget.AI",
+      "status": "off"
+    },
+    {
+      "id": "blueclaw",
+      "name": "Blue Claw",
+      "status": "off"
+    },
+    {
+      "id": "bothub",
+      "name": "Bothub",
+      "status": "off"
+    },
+    {
+      "id": "boundless",
+      "name": "Boundless",
+      "status": "off"
+    },
+    {
+      "id": "bumo",
+      "name": "Bumo Router",
+      "status": "off"
+    },
+    {
+      "id": "butler",
+      "name": "Butler",
+      "status": "off"
+    },
+    {
+      "id": "byteplus",
+      "name": "BytePlus ModelArk",
+      "status": "off"
+    },
+    {
+      "id": "cedarllm",
+      "name": "CedarLLM",
+      "status": "off"
+    },
+    {
+      "id": "cerebras",
+      "name": "Cerebras",
+      "status": "off"
+    },
+    {
+      "id": "hyper",
+      "name": "Charm Hyper",
+      "status": "off"
+    },
+    {
+      "id": "cheapaimodel",
+      "name": "cheapaimodel",
+      "status": "off"
+    },
+    {
+      "id": "cheapest-token",
+      "name": "CheapestToken",
+      "status": "off"
+    },
+    {
+      "id": "cheapllm",
+      "name": "cheapllm.shop",
+      "status": "off"
+    },
+    {
+      "id": "chutes",
+      "name": "Chutes",
+      "status": "off"
+    },
+    {
+      "id": "claudinio",
+      "name": "Claudinio",
+      "status": "off"
+    },
+    {
+      "id": "cline-pass",
+      "name": "ClinePass",
+      "status": "off"
+    },
+    {
+      "id": "cloudcode",
+      "name": "CloudCode.ONE",
+      "status": "off"
+    },
+    {
+      "id": "cloudferro-sherlock",
+      "name": "CloudFerro Sherlock",
+      "status": "off"
+    },
+    {
+      "id": "cloudflare-ai-gateway",
+      "name": "Cloudflare AI Gateway",
+      "status": "off"
+    },
+    {
+      "id": "cloudflare-workers-ai",
+      "name": "Cloudflare Workers AI",
+      "status": "off"
+    },
+    {
+      "id": "cohere",
+      "name": "Cohere",
+      "status": "off"
+    },
+    {
+      "id": "commandcode",
+      "name": "CommandCode",
+      "status": "off"
+    },
+    {
+      "id": "concentrate",
+      "name": "Concentrate",
+      "status": "off"
+    },
+    {
+      "id": "confidential-ai",
+      "name": "Confidential AI",
+      "status": "off"
+    },
+    {
+      "id": "coralbricks",
+      "name": "CoralBricks",
+      "status": "off"
+    },
+    {
+      "id": "wandb",
+      "name": "CoreWeave",
+      "status": "off"
+    },
+    {
+      "id": "cortecs",
+      "name": "Cortecs",
+      "status": "off"
+    },
+    {
+      "id": "crossmodel",
+      "name": "CrossModel",
+      "status": "off"
+    },
+    {
+      "id": "crusoe",
+      "name": "Crusoe",
+      "status": "off"
+    },
+    {
+      "id": "drun",
+      "name": "D.Run (China)",
+      "status": "off"
+    },
+    {
+      "id": "daoxe",
+      "name": "DaoXE",
+      "status": "off"
+    },
+    {
+      "id": "databricks",
+      "name": "Databricks",
+      "status": "off"
+    },
+    {
+      "id": "decisionmodels",
+      "name": "Decision Models",
+      "status": "off"
+    },
+    {
+      "id": "deepinfra",
+      "name": "Deep Infra",
+      "status": "off"
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek",
+      "status": "off"
+    },
+    {
+      "id": "llmgateway",
+      "name": "DevPass (LLM Gateway)",
+      "status": "off"
+    },
+    {
+      "id": "digitalocean",
+      "name": "DigitalOcean",
+      "status": "off"
+    },
+    {
+      "id": "dinference",
+      "name": "DInference",
+      "status": "off"
+    },
+    {
+      "id": "dothoosh",
+      "name": "DotHoosh",
+      "status": "off"
+    },
+    {
+      "id": "doubleword",
+      "name": "Doubleword",
+      "status": "off"
+    },
+    {
+      "id": "ebcloud",
+      "name": "EBCloud",
+      "status": "off"
+    },
+    {
+      "id": "echo",
+      "name": "Echo",
+      "status": "off"
+    },
+    {
+      "id": "edenai",
+      "name": "Eden AI",
+      "status": "off"
+    },
+    {
+      "id": "elevenlabs",
+      "name": "ElevenLabs",
+      "status": "off"
+    },
+    {
+      "id": "empiriolabs",
+      "name": "EmpirioLabs AI",
+      "status": "off"
+    },
+    {
+      "id": "engy",
+      "name": "engy",
+      "status": "off"
+    },
+    {
+      "id": "entrim",
+      "name": "Entrim",
+      "status": "off"
+    },
+    {
+      "id": "evroc",
+      "name": "evroc",
+      "status": "off"
+    },
+    {
+      "id": "exa",
+      "name": "Exa",
+      "status": "off"
+    },
+    {
+      "id": "ezkielyna",
+      "name": "Ezkielyna",
+      "status": "off"
+    },
+    {
+      "id": "fastrouter",
+      "name": "FastRouter",
+      "status": "off"
+    },
+    {
+      "id": "firecrawl",
+      "name": "Firecrawl",
+      "status": "off"
+    },
+    {
+      "id": "fireworks-ai",
+      "name": "Fireworks AI",
+      "status": "off"
+    },
+    {
+      "id": "fortytwo",
+      "name": "Fortytwo",
+      "status": "off"
+    },
+    {
+      "id": "freemodel",
+      "name": "FreeModel",
+      "status": "off"
+    },
+    {
+      "id": "frequency",
+      "name": "Frequency",
+      "status": "off"
+    },
+    {
+      "id": "friendli",
+      "name": "Friendli",
+      "status": "off"
+    },
+    {
+      "id": "frogbot",
+      "name": "FrogBot",
+      "status": "off"
+    },
+    {
+      "id": "google",
+      "name": "Gemini API key",
+      "status": "off"
+    },
+    {
+      "id": "gisoo",
+      "name": "Gisoo",
+      "status": "off"
+    },
+    {
+      "id": "github-copilot",
+      "name": "GitHub Copilot",
+      "status": "off"
+    },
+    {
+      "id": "gitlab",
+      "name": "GitLab Duo",
+      "status": "off"
+    },
+    {
+      "id": "gmicloud",
+      "name": "GMI Cloud",
+      "status": "off"
+    },
+    {
+      "id": "gnani",
+      "name": "Gnani AI",
+      "status": "off"
+    },
+    {
+      "id": "google-ai-plan",
+      "name": "Google AI Ultra plan",
+      "status": "off"
+    },
+    {
+      "id": "graphn",
+      "name": "GraphN",
+      "status": "off"
+    },
+    {
+      "id": "greenpt",
+      "name": "GreenPT",
+      "status": "off"
+    },
+    {
+      "id": "groq",
+      "name": "Groq",
+      "status": "off"
+    },
+    {
+      "id": "helicone",
+      "name": "Helicone",
+      "status": "off"
+    },
+    {
+      "id": "hetzner",
+      "name": "Hetzner",
+      "status": "off"
+    },
+    {
+      "id": "hopper",
+      "name": "Hopper",
+      "status": "off"
+    },
+    {
+      "id": "hostinger-router",
+      "name": "Hostinger Router",
+      "status": "off"
+    },
+    {
+      "id": "hpc-ai",
+      "name": "HPC-AI",
+      "status": "off"
+    },
+    {
+      "id": "huawei-maas",
+      "name": "Huawei Cloud MAAS",
+      "status": "off"
+    },
+    {
+      "id": "hubris",
+      "name": "Hubris",
+      "status": "off"
+    },
+    {
+      "id": "huggingface",
+      "name": "Hugging Face",
+      "status": "off"
+    },
+    {
+      "id": "humain",
+      "name": "HUMAIN",
+      "status": "off"
+    },
+    {
+      "id": "impossibl",
+      "name": "Impossibl",
+      "status": "off"
+    },
+    {
+      "id": "inception",
+      "name": "Inception",
+      "status": "off"
+    },
+    {
+      "id": "inceptron",
+      "name": "Inceptron",
+      "status": "off"
+    },
+    {
+      "id": "inco",
+      "name": "Inco",
+      "status": "off"
+    },
+    {
+      "id": "infer",
+      "name": "Infer by Flow7",
+      "status": "off"
+    },
+    {
+      "id": "inferall",
+      "name": "InferAll",
+      "status": "off"
+    },
+    {
+      "id": "inference",
+      "name": "Inference",
+      "status": "off"
+    },
+    {
+      "id": "inferenceapis",
+      "name": "Inference APIs",
+      "status": "off"
+    },
+    {
+      "id": "inference-coop",
+      "name": "Inference Cooperative",
+      "status": "off"
+    },
+    {
+      "id": "inferris",
+      "name": "Inferris",
+      "status": "off"
+    },
+    {
+      "id": "infersia",
+      "name": "Infersia",
+      "status": "off"
+    },
+    {
+      "id": "inferx",
+      "name": "InferX",
+      "status": "off"
+    },
+    {
+      "id": "infomaniak",
+      "name": "Infomaniak",
+      "status": "off"
+    },
+    {
+      "id": "io-net",
+      "name": "IO.NET",
+      "status": "off"
+    },
+    {
+      "id": "isoquant",
+      "name": "Isoquant",
+      "status": "off"
+    },
+    {
+      "id": "iteracompute",
+      "name": "IteraCompute",
+      "status": "off"
+    },
+    {
+      "id": "jalapeno",
+      "name": "Jalapeno Cloud",
+      "status": "off"
+    },
+    {
+      "id": "jiekou",
+      "name": "Jiekou.AI",
+      "status": "off"
+    },
+    {
+      "id": "joingonka",
+      "name": "JoinGonka",
+      "status": "off"
+    },
+    {
+      "id": "jzstoken",
+      "name": "JZSTOKEN",
+      "status": "off"
+    },
+    {
+      "id": "keln",
+      "name": "Keln",
+      "status": "off"
+    },
+    {
+      "id": "kenari",
+      "name": "Kenari",
+      "status": "off"
+    },
+    {
+      "id": "kilo",
+      "name": "Kilo Gateway",
+      "status": "off"
+    },
+    {
+      "id": "kimchi",
+      "name": "Kimchi Inference",
+      "status": "off"
+    },
+    {
+      "id": "kimi-code-plan-global",
+      "name": "Kimi For Coding (kimi.ai)",
+      "status": "off"
+    },
+    {
+      "id": "kimi-code-plan-cn",
+      "name": "Kimi For Coding (kimi.com)",
+      "status": "off"
+    },
+    {
+      "id": "kitani",
+      "name": "Kitani",
+      "status": "off"
+    },
+    {
+      "id": "klavo",
+      "name": "Klavo AI",
+      "status": "off"
+    },
+    {
+      "id": "klokintegration",
+      "name": "klokintegration.se",
+      "status": "off"
+    },
+    {
+      "id": "korouter",
+      "name": "KoRouter",
+      "status": "off"
+    },
+    {
+      "id": "kosmik",
+      "name": "Kosmik Compute",
+      "status": "off"
+    },
+    {
+      "id": "kuae-cloud-coding-plan",
+      "name": "KUAE Cloud Coding Plan",
+      "status": "off"
+    },
+    {
+      "id": "kunavo",
+      "name": "Kunavo",
+      "status": "off"
+    },
+    {
+      "id": "lithosai",
+      "name": "LithosAI",
+      "status": "off"
+    },
+    {
+      "id": "llmgateway-providers",
+      "name": "LLM Gateway",
+      "status": "off"
+    },
+    {
+      "id": "llmtr",
+      "name": "LLMTR",
+      "status": "off"
+    },
+    {
+      "id": "lmstudio",
+      "name": "LMStudio",
+      "status": "off"
+    },
+    {
+      "id": "logits",
+      "name": "Logits",
+      "status": "off"
+    },
+    {
+      "id": "longcat",
+      "name": "LongCat",
+      "status": "off"
+    },
+    {
+      "id": "lowrouter",
+      "name": "LowRouter",
+      "status": "off"
+    },
+    {
+      "id": "lucidquery",
+      "name": "LucidQuery",
+      "status": "off"
+    },
+    {
+      "id": "lyceum",
+      "name": "Lyceum",
+      "status": "off"
+    },
+    {
+      "id": "lynkr",
+      "name": "Lynkr",
+      "status": "off"
+    },
+    {
+      "id": "mallard",
+      "name": "Mallard AI",
+      "status": "off"
+    },
+    {
+      "id": "meganova",
+      "name": "Meganova",
+      "status": "off"
+    },
+    {
+      "id": "melious",
+      "name": "Melious",
+      "status": "off"
+    },
+    {
+      "id": "meragpt",
+      "name": "meraGPT",
+      "status": "off"
+    },
+    {
+      "id": "merge-gateway",
+      "name": "Merge Gateway",
+      "status": "off"
+    },
+    {
+      "id": "minimax-cn",
+      "name": "MiniMax (minimax.cn)",
+      "status": "off"
+    },
+    {
+      "id": "minimax",
+      "name": "MiniMax (minimax.io)",
+      "status": "off"
+    },
+    {
+      "id": "minimax-cn-coding-plan",
+      "name": "MiniMax Token Plan (minimax.cn)",
+      "status": "off"
+    },
+    {
+      "id": "minimax-coding-plan",
+      "name": "MiniMax Token Plan (minimax.io)",
+      "status": "off"
+    },
+    {
+      "id": "mistral",
+      "name": "Mistral",
+      "status": "off"
+    },
+    {
+      "id": "mixlayer",
+      "name": "Mixlayer",
+      "status": "off"
+    },
+    {
+      "id": "moark",
+      "name": "Moark",
+      "status": "off"
+    },
+    {
+      "id": "modal",
+      "name": "Modal",
+      "status": "off"
+    },
+    {
+      "id": "model-oracle-ai",
+      "name": "Model Oracle AI",
+      "status": "off"
+    },
+    {
+      "id": "modelis",
+      "name": "Modelis",
+      "status": "off"
+    },
+    {
+      "id": "modelscope",
+      "name": "ModelScope",
+      "status": "off"
+    },
+    {
+      "id": "modular",
+      "name": "Modular",
+      "status": "off"
+    },
+    {
+      "id": "moneo",
+      "name": "Moneo",
+      "status": "off"
+    },
+    {
+      "id": "moonshotai",
+      "name": "Moonshot AI",
+      "status": "off"
+    },
+    {
+      "id": "moonshotai-cn",
+      "name": "Moonshot AI (China)",
+      "status": "off"
+    },
+    {
+      "id": "morph",
+      "name": "Morph",
+      "status": "off"
+    },
+    {
+      "id": "munito",
+      "name": "Munito AI",
+      "status": "off"
+    },
+    {
+      "id": "munito-eu",
+      "name": "Munito AI (EU)",
+      "status": "off"
+    },
+    {
+      "id": "nan",
+      "name": "NaN",
+      "status": "off"
+    },
+    {
+      "id": "nano-gpt",
+      "name": "NanoGPT",
+      "status": "off"
+    },
+    {
+      "id": "nearai",
+      "name": "NEAR AI Cloud",
+      "status": "off"
+    },
+    {
+      "id": "nebius",
+      "name": "Nebius Token Factory",
+      "status": "off"
+    },
+    {
+      "id": "neon",
+      "name": "Neon",
+      "status": "off"
+    },
+    {
+      "id": "neosmith",
+      "name": "NeoSmith",
+      "status": "off"
+    },
+    {
+      "id": "neuralwatt",
+      "name": "Neuralwatt",
+      "status": "off"
+    },
+    {
+      "id": "nodecode",
+      "name": "Nodecode",
+      "status": "off"
+    },
+    {
+      "id": "nokeep",
+      "name": "nokeep",
+      "status": "off"
+    },
+    {
+      "id": "nova",
+      "name": "Nova",
+      "status": "off"
+    },
+    {
+      "id": "novita-ai",
+      "name": "Novita AI",
+      "status": "off"
+    },
+    {
+      "id": "nvidia",
+      "name": "Nvidia",
+      "status": "off"
+    },
+    {
+      "id": "oathbreaker",
+      "name": "Oathbreaker AI",
+      "status": "off"
+    },
+    {
+      "id": "obscurify",
+      "name": "Obscurify.ai",
+      "status": "off"
+    },
+    {
+      "id": "oci",
+      "name": "OCI Generative AI",
+      "status": "off"
+    },
+    {
+      "id": "ofox",
+      "name": "Ofox",
+      "status": "off"
+    },
+    {
+      "id": "ollama-cloud",
+      "name": "Ollama Cloud",
+      "status": "off"
+    },
+    {
+      "id": "opencode",
+      "name": "OpenCode",
+      "status": "off"
+    },
+    {
+      "id": "openreason",
+      "name": "OpenReason",
+      "status": "off"
+    },
+    {
+      "id": "openrouter",
+      "name": "OpenRouter",
+      "status": "off"
+    },
+    {
+      "id": "opper",
+      "name": "Opper",
+      "status": "off"
+    },
+    {
+      "id": "orcarouter",
+      "name": "OrcaRouter",
+      "status": "off"
+    },
+    {
+      "id": "outerlabs",
+      "name": "Outer Labs",
+      "status": "off"
+    },
+    {
+      "id": "ovhcloud",
+      "name": "OVHcloud AI Endpoints",
+      "status": "off"
+    },
+    {
+      "id": "parallel",
+      "name": "Parallel",
+      "status": "off"
+    },
+    {
+      "id": "paraloncloud",
+      "name": "ParalonCloud",
+      "status": "off"
+    },
+    {
+      "id": "unbiased",
+      "name": "Pareto by Unbiased",
+      "status": "off"
+    },
+    {
+      "id": "pareto",
+      "name": "Pareto Inference",
+      "status": "off"
+    },
+    {
+      "id": "pendra",
+      "name": "Pendra",
+      "status": "off"
+    },
+    {
+      "id": "perplexity",
+      "name": "Perplexity",
+      "status": "off"
+    },
+    {
+      "id": "perplexity-agent",
+      "name": "Perplexity Agent",
+      "status": "off"
+    },
+    {
+      "id": "phala",
+      "name": "Phala",
+      "status": "off"
+    },
+    {
+      "id": "phase",
+      "name": "Phase Router",
+      "status": "off"
+    },
+    {
+      "id": "pioneer",
+      "name": "Pioneer",
+      "status": "off"
+    },
+    {
+      "id": "poe",
+      "name": "Poe",
+      "status": "off"
+    },
+    {
+      "id": "poolside",
+      "name": "Poolside",
+      "status": "off"
+    },
+    {
+      "id": "powerspring",
+      "name": "Powerspring",
+      "status": "off"
+    },
+    {
+      "id": "primalabs",
+      "name": "PrimaLabs",
+      "status": "off"
+    },
+    {
+      "id": "prime",
+      "name": "Prime Inference",
+      "status": "off"
+    },
+    {
+      "id": "privatemode-ai",
+      "name": "Privatemode",
+      "status": "off"
+    },
+    {
+      "id": "proxystacks",
+      "name": "ProxyStacks Relay",
+      "status": "off"
+    },
+    {
+      "id": "qihang-ai",
+      "name": "QiHang",
+      "status": "off"
+    },
+    {
+      "id": "qiniu-ai",
+      "name": "Qiniu",
+      "status": "off"
+    },
+    {
+      "id": "qvac",
+      "name": "QVAC",
+      "status": "off"
+    },
+    {
+      "id": "rayline",
+      "name": "Rayline",
+      "status": "off"
+    },
+    {
+      "id": "reflection",
+      "name": "Reflection",
+      "status": "off"
+    },
+    {
+      "id": "refuseless",
+      "name": "Refuseless",
+      "status": "off"
+    },
+    {
+      "id": "regolo-ai",
+      "name": "Regolo AI",
+      "status": "off"
+    },
+    {
+      "id": "requesty",
+      "name": "Requesty",
+      "status": "off"
+    },
+    {
+      "id": "respan",
+      "name": "Respan",
+      "status": "off"
+    },
+    {
+      "id": "routing-run",
+      "name": "routing.run",
+      "status": "off"
+    },
+    {
+      "id": "ruapi",
+      "name": "RuAPI",
+      "status": "off"
+    },
+    {
+      "id": "runcrate",
+      "name": "Runcrate",
+      "status": "off"
+    },
+    {
+      "id": "runinfra",
+      "name": "RunInfra",
+      "status": "off"
+    },
+    {
+      "id": "sagg",
+      "name": "SAGG",
+      "status": "off"
+    },
+    {
+      "id": "sakana",
+      "name": "Sakana AI",
+      "status": "off"
+    },
+    {
+      "id": "salad-cloud",
+      "name": "SaladCloud AI Gateway",
+      "status": "off"
+    },
+    {
+      "id": "sambanova",
+      "name": "SambaNova",
+      "status": "off"
+    },
+    {
+      "id": "sandbase",
+      "name": "SandBase",
+      "status": "off"
+    },
+    {
+      "id": "sap-ai-core",
+      "name": "SAP AI Core",
+      "status": "off"
+    },
+    {
+      "id": "sarvam",
+      "name": "Sarvam AI",
+      "status": "off"
+    },
+    {
+      "id": "saygm",
+      "name": "SayGM",
+      "status": "off"
+    },
+    {
+      "id": "scaleway",
+      "name": "Scaleway",
+      "status": "off"
+    },
+    {
+      "id": "scnet-token-plan",
+      "name": "SCNet Token Plan",
+      "status": "off"
+    },
+    {
+      "id": "scx-ai",
+      "name": "SCX.ai",
+      "status": "off"
+    },
+    {
+      "id": "sensenova",
+      "name": "SenseNova (China)",
+      "status": "off"
+    },
+    {
+      "id": "siliconflow",
+      "name": "SiliconFlow",
+      "status": "off"
+    },
+    {
+      "id": "siliconflow-cn",
+      "name": "SiliconFlow (China)",
+      "status": "off"
+    },
+    {
+      "id": "snowflake-cortex",
+      "name": "Snowflake Cortex",
+      "status": "off"
+    },
+    {
+      "id": "sokkan",
+      "name": "SOKKAN Router",
+      "status": "off"
+    },
+    {
+      "id": "sparrowcodes",
+      "name": "SparrowCodes",
+      "status": "off"
+    },
+    {
+      "id": "stackit",
+      "name": "STACKIT",
+      "status": "off"
+    },
+    {
+      "id": "standardcompute",
+      "name": "Standard Compute",
+      "status": "off"
+    },
+    {
+      "id": "steadyrouter",
+      "name": "SteadyRouter",
+      "status": "off"
+    },
+    {
+      "id": "stepfun",
+      "name": "StepFun (China)",
+      "status": "off"
+    },
+    {
+      "id": "stepfun-ai",
+      "name": "StepFun (Global)",
+      "status": "off"
+    },
+    {
+      "id": "stepfun-step-plan",
+      "name": "StepFun Step Plan (China)",
+      "status": "off"
+    },
+    {
+      "id": "stepfun-ai-step-plan",
+      "name": "StepFun Step Plan (Global)",
+      "status": "off"
+    },
+    {
+      "id": "stepping-stone",
+      "name": "stepping stone AG",
+      "status": "off"
+    },
+    {
+      "id": "subconscious",
+      "name": "Subconscious",
+      "status": "off"
+    },
+    {
+      "id": "submodel",
+      "name": "submodel",
+      "status": "off"
+    },
+    {
+      "id": "subq",
+      "name": "SubQ",
+      "status": "off"
+    },
+    {
+      "id": "superbot-gg",
+      "name": "superbot",
+      "status": "off"
+    },
+    {
+      "id": "synthetic",
+      "name": "Synthetic",
+      "status": "off"
+    },
+    {
+      "id": "synthorai",
+      "name": "Synthorai",
+      "status": "off"
+    },
+    {
+      "id": "tavily",
+      "name": "Tavily",
+      "status": "off"
+    },
+    {
+      "id": "teamorouter",
+      "name": "TeamoRouter",
+      "status": "off"
+    },
+    {
+      "id": "teapot-router",
+      "name": "Teapot Router",
+      "status": "off"
+    },
+    {
+      "id": "tencent-coding-plan",
+      "name": "Tencent Coding Plan (China)",
+      "status": "off"
+    },
+    {
+      "id": "tencent-token-plan",
+      "name": "Tencent Token Plan",
+      "status": "off"
+    },
+    {
+      "id": "tencent-token-plan-intl",
+      "name": "Tencent Token Plan (International)",
+      "status": "off"
+    },
+    {
+      "id": "tencent-tokenhub",
+      "name": "Tencent TokenHub",
+      "status": "off"
+    },
+    {
+      "id": "tensorx",
+      "name": "TensorX",
+      "status": "off"
+    },
+    {
+      "id": "tenstorrent",
+      "name": "Tenstorrent",
+      "status": "off"
+    },
+    {
+      "id": "the-grid-ai",
+      "name": "The Grid AI",
+      "status": "off"
+    },
+    {
+      "id": "therouter",
+      "name": "TheRouter",
+      "status": "off"
+    },
+    {
+      "id": "thinkingmachines",
+      "name": "Thinking Machines",
+      "status": "off"
+    },
+    {
+      "id": "tinfoil",
+      "name": "Tinfoil",
+      "status": "off"
+    },
+    {
+      "id": "tinyfish",
+      "name": "TinyFish",
+      "status": "off"
+    },
+    {
+      "id": "toapis",
+      "name": "ToAPIs",
+      "status": "off"
+    },
+    {
+      "id": "togetherai",
+      "name": "Together AI",
+      "status": "off"
+    },
+    {
+      "id": "tokenharbor",
+      "name": "Token Harbor",
+      "status": "off"
+    },
+    {
+      "id": "tokengo",
+      "name": "TokenGo",
+      "status": "off"
+    },
+    {
+      "id": "tokenify",
+      "name": "Tokenify",
+      "status": "off"
+    },
+    {
+      "id": "tokenlab",
+      "name": "TokenLab",
+      "status": "off"
+    },
+    {
+      "id": "tokenrouter",
+      "name": "TokenRouter",
+      "status": "off"
+    },
+    {
+      "id": "tokenwatt",
+      "name": "TokenWatt",
+      "status": "off"
+    },
+    {
+      "id": "trustedrouter",
+      "name": "TrustedRouter",
+      "status": "off"
+    },
+    {
+      "id": "trustedtokens",
+      "name": "TrustedTokens",
+      "status": "off"
+    },
+    {
+      "id": "turion",
+      "name": "Turion",
+      "status": "off"
+    }
+  ]
+}

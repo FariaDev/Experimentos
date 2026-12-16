@@ -22,7 +22,7 @@ import {
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 const CURSO = 'Curso sintético — opencode real';
-const PERGUNTA = 'Responda apenas ok';
+const PERGUNTA = 'Responda apenas: ok';
 
 const argv = process.argv.slice(2);
 /** @param {string} nome @returns {string} */
@@ -91,6 +91,24 @@ function geometriaJanela(pid) {
   });
 }
 /**
+ * Despejo AX sanitizável da janela (rótulos do chip/provedores para a
+ * conferência lado a lado). Melhor esforço: falha vira log, não erro —
+ * a prova visual decide.
+ * @param {number} pid @param {string} destino @returns {Promise<void>}
+ */
+async function despejarArvore(pid, destino) {
+  try {
+    const texto = await new Promise((resolve, reject) => {
+      execFile('swift', [path.join(RAIZ, 'ax-arvore.swift'), String(pid), '500'],
+        {timeout: 90000}, (erro, saida) => (erro ? reject(erro) : resolve(String(saida))));
+    });
+    writeFileSync(destino, texto);
+    console.log(`ax: ${destino}`);
+  } catch (erro) {
+    console.log(`ax indisponível para ${destino}: ${erro instanceof Error ? erro.message.slice(0, 200) : String(erro)}`);
+  }
+}
+/**
  * @param {number} pid @param {string} destino @returns {Promise<void>}
  */
 async function fotografar(pid, destino) {
@@ -113,7 +131,7 @@ function gestos(pid, ...operacoes) {
 const esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /* Frações medidas da janela 1190x763 (captura da 1ª corrida): composer
    do painel do tutor à direita, engrenagem de Configurações no topo. */
-const FRACOES = {composer: [0.72, 0.70], engrenagem: [0.979, 0.071], configuracoes: [0.79, 0.095], pedirTutor: [0.30, 0.634]};
+const FRACOES = {composer: [0.72, 0.70], engrenagem: [0.979, 0.071], configuracoes: [0.89, 0.105], pedirTutor: [0.30, 0.634]};
 /** @type {import('node:child_process').ChildProcess | undefined} */
 let filhoAtual;
 
@@ -218,7 +236,11 @@ try {
   await gestos(filho1.pid, 'activate', 'click', String(FRACOES.engrenagem[0]), String(FRACOES.engrenagem[1]), 'wait', '2500',
     'click', String(FRACOES.configuracoes[0]), String(FRACOES.configuracoes[1]), 'wait', '4000');
   await fotografar(filho1.pid, path.join(saida, `porte-${tema}-provedores.png`));
-  await gestos(filho1.pid, 'key', 'esc', 'wait', '1000', 'key', 'esc', 'wait', '1000');
+  await despejarArvore(filho1.pid, path.join(saida, `porte-${tema}-ax-provedores.txt`));
+  /* Cancelar fecha o diálogo mesmo com o foco no campo de busca
+     (ESC sozinho não fecha nesse estado); dois ESCs limpam menus. */
+  await gestos(filho1.pid, 'click', '0.857', '0.957', 'wait', '2000',
+    'key', 'esc', 'wait', '1000', 'key', 'esc', 'wait', '1000');
   await fotografar(filho1.pid, path.join(saida, `porte-${tema}-pos-esc.png`));
   await escreverPrompt(filho1, PERGUNTA);
   await fotografar(filho1.pid, path.join(saida, `porte-${tema}-pre-envio.png`));
@@ -226,6 +248,7 @@ try {
   console.log(`prompt enviado ao modelo grátis ${modeloGratis}: "${PERGUNTA}"`);
   await esperar(35_000);
   await fotografar(filho1.pid, path.join(saida, `porte-${tema}-chat1.png`));
+  await despejarArvore(filho1.pid, path.join(saida, `porte-${tema}-ax-chat1.txt`));
   await fechar(filho1);
   /* Retomada: mesma base (mesma cópia XDG e mesma loja de sessões). */
   filho2 = await subir();
@@ -236,6 +259,7 @@ try {
   await tocarEnviar(filho2, PERGUNTA);
   await esperar(35_000);
   await fotografar(filho2.pid, path.join(saida, `porte-${tema}-chat2.png`));
+  await despejarArvore(filho2.pid, path.join(saida, `porte-${tema}-ax-chat2.txt`));
   await fechar(filho2);
   console.log('[provar-opencode-real-copia] fim sem erro');
 } finally {
