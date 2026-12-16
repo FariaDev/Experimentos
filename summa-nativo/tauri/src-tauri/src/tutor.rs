@@ -283,9 +283,11 @@ fn zen_ao_vivo_sem_rede(valor: Option<&str>) -> bool {
     valor == Some("1")
 }
 
-/// Resposta gravada da lista do Zen para o par isolado: só em prova/sem rede
-/// (`SUMMA_NATIVO_ZEN_PROVA` aponta o arquivo com o corpo `{data:[{id}]}`), o
-/// mesmo corpo servido à fiel; sem caminho ou ilegível vira `None`.
+/// Resposta gravada da lista do Zen para o par isolado (só com a feature
+/// `prova-zen`): em prova/sem rede (`SUMMA_NATIVO_ZEN_PROVA` aponta o arquivo
+/// com o corpo `{data:[{id}]}`), o mesmo corpo servido à fiel; sem caminho ou
+/// ilegível vira `None`. Sem a feature esta leitura nem é compilada.
+#[cfg(feature = "prova-zen")]
 pub fn zen_ao_vivo_do_arquivo_prova(caminho: Option<&str>) -> Option<Vec<String>> {
     let caminho = caminho?.trim();
     if caminho.is_empty() { return None; }
@@ -293,12 +295,24 @@ pub fn zen_ao_vivo_do_arquivo_prova(caminho: Option<&str>) -> Option<Vec<String>
     ids_zen_do_corpo(&corpo)
 }
 
+/// No ramo sem rede, com `prova-zen` lê a resposta gravada da prova; sem a
+/// feature devolve `None` como na fase-1 e não lê arquivo nem variável.
+#[cfg(feature = "prova-zen")]
+fn zen_ao_vivo_sem_rede_da_prova() -> Option<Vec<String>> {
+    zen_ao_vivo_do_arquivo_prova(std::env::var("SUMMA_NATIVO_ZEN_PROVA").ok().as_deref())
+}
+
+#[cfg(not(feature = "prova-zen"))]
+fn zen_ao_vivo_sem_rede_da_prova() -> Option<Vec<String>> {
+    None
+}
+
 /// O `refreshLive` fiel: confere a lista ao vivo uma vez por boot; falha de
 /// rede, status ≠ 200 ou corpo sem ids vira `None` (o seletor segue sem aviso).
 #[tauri::command]
 pub async fn casca_zen_ao_vivo() -> Option<Vec<String>> {
     if zen_ao_vivo_sem_rede(std::env::var("SUMMA_NATIVO_SEM_REDE").ok().as_deref()) {
-        return zen_ao_vivo_do_arquivo_prova(std::env::var("SUMMA_NATIVO_ZEN_PROVA").ok().as_deref());
+        return zen_ao_vivo_sem_rede_da_prova();
     }
     crate::garantir_provedor_rustls();
     let cliente = reqwest::Client::builder()
@@ -587,6 +601,7 @@ mod test_tutor {
         assert_eq!(ids_zen_do_corpo(r#"{"outro":[]}"#), None);
     }
 
+    #[cfg(feature = "prova-zen")]
     #[test]
     fn zen_da_prova_le_a_resposta_gravada_sem_rede() {
         let caminho = std::env::temp_dir().join(format!("summa-zen-prova-{}.json", std::process::id()));
@@ -600,6 +615,34 @@ mod test_tutor {
         assert_eq!(zen_ao_vivo_do_arquivo_prova(None), None);
         assert_eq!(zen_ao_vivo_do_arquivo_prova(Some("")), None);
         assert_eq!(zen_ao_vivo_do_arquivo_prova(Some("/nao/existe/zen.json")), None);
+    }
+
+    #[cfg(feature = "prova-zen")]
+    #[test]
+    fn zen_da_prova_pelo_comando_le_arquivo_com_sem_rede() {
+        let caminho = std::env::temp_dir().join(format!("summa-zen-comando-{}.json", std::process::id()));
+        std::fs::write(&caminho, r#"{"data":[{"id":"subq-savant-1.4-free"}]}"#).unwrap();
+        std::env::set_var("SUMMA_NATIVO_SEM_REDE", "1");
+        std::env::set_var("SUMMA_NATIVO_ZEN_PROVA", caminho.to_str().unwrap());
+        let resultado = tauri::async_runtime::block_on(casca_zen_ao_vivo());
+        std::env::remove_var("SUMMA_NATIVO_ZEN_PROVA");
+        std::env::remove_var("SUMMA_NATIVO_SEM_REDE");
+        let _ = std::fs::remove_file(&caminho);
+        assert_eq!(resultado, Some(vec!["subq-savant-1.4-free".to_string()]));
+    }
+
+    #[cfg(not(feature = "prova-zen"))]
+    #[test]
+    fn zen_sem_a_feature_devolve_none_mesmo_com_arquivo_de_prova_valido() {
+        let caminho = std::env::temp_dir().join(format!("summa-zen-sem-feature-{}.json", std::process::id()));
+        std::fs::write(&caminho, r#"{"data":[{"id":"subq-savant-1.4-free"}]}"#).unwrap();
+        std::env::set_var("SUMMA_NATIVO_SEM_REDE", "1");
+        std::env::set_var("SUMMA_NATIVO_ZEN_PROVA", caminho.to_str().unwrap());
+        let resultado = tauri::async_runtime::block_on(casca_zen_ao_vivo());
+        std::env::remove_var("SUMMA_NATIVO_ZEN_PROVA");
+        std::env::remove_var("SUMMA_NATIVO_SEM_REDE");
+        let _ = std::fs::remove_file(&caminho);
+        assert_eq!(resultado, None, "sem a feature prova-zen, SEM_REDE=1 devolve None como na fase-1");
     }
 
     #[test]

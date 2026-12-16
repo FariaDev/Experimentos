@@ -7,9 +7,18 @@
    chip. Libera a sonda (`sondaSinal=pronto`); para cada posição
    (topo, y1200, y2400, y3600, fim) a sonda grava o despejo + métricas em
    ggb-kept e espera o ack do harness, que fotografa a janela antes de
-   liberar a próxima posição. Uso:
+   liberar a próxima posição.
+   Build da prova (feature `prova-zen`, pela trava, só `.app`; o release
+   normal do CI/suíte segue sem a feature):
+     sh scripts/construir-prova-opencode-popover-rolagem.sh
+   (equivale a, em summa-nativo/tauri:
+     ../comum/pesado.sh ./node_modules/.bin/tauri build --features prova-zen \
+       --config '{"bundle":{"macOS":{"signingIdentity":"Learning Canvas Code Signing"}}}' \
+       --bundles app)
+   Uso:
    node scripts/provar-tauri-opencode-popover-rolagem.mjs --binario <app> \
-     --copia <pasta xdg do porte> --saida <dir> [--tema claro|escuro] [--base <dir>]
+     --copia <pasta xdg do porte> --saida <dir> [--tema claro|escuro] \
+     [--prova <custo-zero.json>] [--zen <zen-models.json>] [--base <dir>]
    Fora do CI (rede + login copiado); nunca imprime segredo. */
 import {execFile} from 'node:child_process';
 import {copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
