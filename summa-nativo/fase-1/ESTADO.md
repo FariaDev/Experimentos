@@ -5453,3 +5453,7 @@ Sobre entregue (aguardando OK) / OpenCode real (rodando) → A notificacoes (rod
 ### Build de captura só com o .app (Lucas 16/12 ~15:00 BRT)
 - Os 4 subagentes estavam serializados na trava `comum/pesado.sh` (um `tauri build` esperando 53 min). Duas builds simultâneas foram descartadas: o `CARGO_TARGET_DIR` (`~/Library/Caches/summa-nativo/target-tauri`) é compartilhado, então o cargo serializaria de todo jeito e o `.app` de uma fatia poderia ser copiado por outra; targets separados recompilariam as dependências do zero (8 núcleos, 16 GB).
 - Regra nova em `orq3/regras-comuns.md`: build para captura/prova sai só com `--bundles app` (sem dmg), mesma identidade de assinatura. A suíte do Mac da orquestradora segue com `build-macos-assinado.sh` (app + dmg). Vale para as fatias lançadas daqui em diante; as 4 vivas não foram interrompidas.
+
+### Aceleração aprovada pelo Lucas (16/12 ~15:10 BRT)
+- (1) **Perfil de build `prova`** para captura (o crate leva 4 min 27 s no `release`; captura mede WebView): fatia `perfil-prova`, pedido `orq5/pedido-perfil-prova.md`, na fila depois da `pre-linha-derivada`. Release do CI e da suíte do Mac não mudam.
+- (2) **Merge pré-autorizado** quando a fatia não pede aceite de diferença e tem CI verde nos 3 SOs + suíte do Mac verde (Duet revisa depois; revert se preciso). Lucas topa; **aguarda o Duet**. Até lá, todo merge segue com OK do Duet.
