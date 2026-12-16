@@ -251,3 +251,113 @@ rótulo com `formatSessionLabel` (`desk/lib.cjs:141-161`, `DD/MM, HH:MM`) e o re
 5. **Escopo**: `casca-real/src` intocável e `LISTA` de fidelidade 673/673; nenhuma alteração em
    `ESTADO.md`/`PARIDADE.md`/`DEVIN.md`; `casca.html` só pelo gerador. O item “Host OpenCode” da
    PARIDADE continua aguardando revisão/aceite do Duet.
+
+## Rodada 2 (16/12/2026) — regressão no boot achada pela suíte do Mac
+
+Base `49a2a703` (rodada 1 + sync fase-1). Suíte da orquestradora
+(`orq5/suite-opencode-catalogo.log`, 17:03): `npm run test:janela` **8/10** —
+`casca-livre` “recebido livre desvio=0 após 30 s” (44,9 s) e `casca-curso`
+“desvio=3” (37,5 s); a mesa nunca pintou. Um agente desta rodada caiu no meio
+(queda do provedor) com as mudanças já escritas; o diff dele foi lido, medido de
+novo e mantido por inteiro (as duas correções abaixo), completando os gates que
+faltavam. Artefatos em `capturas-opencode-catalogo/rodada2/`.
+
+### Causa raiz (duas, medidas no `desk.log` com timestamps)
+
+1. **O boot da aba Livre esperava o catálogo (`GET /api/model`) e a lista do
+   Zen.** No `desk.log` da suíte (`rodada2/antes-casca-livre-desk.log`,
+   17:03:54): `desk.init` em +0,00 s → `desk.newSession` +0,38 s →
+   `desk.livre.criarSessao` **+8,77 s** → `desk.livre.boot` **+10,72 s**. A
+   origem é da rodada 1: o `newSession` do apoio chama
+   `lerCatalogoTutor` (agora com o ciclo de aquecimento de até 8×1 s de
+   `carregarCatalogoTutor` + `esperarZenAoVivoTutor(1500)`) e o
+   `novoCaminhoNativo` do boot da sessão livre passava por esse caminho
+   inteiro para alocar o caminho nativo — contra o serve fake do teste de
+   janela (sem `/api/model`) isso queimava o ciclo todo antes de devolver o
+   caminho. Na fase-1 sem a fatia, `init → livre.boot` era 1,8 s: quem chama
+   o `novoCaminhoNativo` só precisa da `session` (loja + `POST /api/session`),
+   o catálogo/Zen é espera de `connect`/seletor.
+2. **`registrar_log` gravava o `desk.log` de forma síncrona no thread
+   principal.** Depois do `livre.boot`, as ~30 linhas do boot do renderer
+   (overrides, cada uma com um `registrar_log`) levaram **18,89 s** — 0,5 a
+   2,5 s por linha (ex.: ts 1797451449740 → 1797451453415, 2 553 ms) no mesmo
+   log da suíte. Comando síncrono do Tauri 2 roda no thread principal; a
+   escrita no Hd externo sob a contenção da suíte segurava o thread (e a
+   pintura da mesa) atrás do log. Com as duas causas somadas, `init → mesa
+   pintada` passou de 30 s e o caso morreu no timeout.
+
+### Correção
+
+- `casca-real/shim-boot.mjs:2090-2098`: `novoCaminhoNativo` chama o apoio com
+  `{engine, alocarCaminho: true}`; `casca-real/apoio-shim.mjs:836-841`: com
+  `alocarCaminho` o `newSession` devolve `{session: descricao.path}` logo
+  depois da loja + `POST /api/session`, **sem** ler catálogo/Zen (o
+  `newSession` normal da UI devolve o estado completo como antes). `casca.html`
+  espelha as duas pelo gerador (2ª passagem “shim inalterado”).
+- `src-tauri/src/desklog.rs:38-76`: gravador único em segundo plano
+  (`enfileirar`/`sincronizar` por `mpsc`, ordem de chegada preservada);
+  `registrar_log` (`src-tauri/src/lib.rs:1072`) enfileira sem tocar disco no
+  thread principal; `casca_abrir_log` sincroniza antes de ler
+  (`desklog.rs:155`) e o `RunEvent::Exit` drena a fila antes de sair
+  (`lib.rs:2005`). Teste novo `fila_grava_em_ordem_e_sincroniza`
+  (`desklog.rs:224-242`).
+- Teste comportamental novo `tests/casca-boot-catalogo.test.mjs`: boot Livre
+  com tutor e `GET /api/model`/Zen pendentes (promessas que nunca resolvem) —
+  `desk.init()` tem que entregar os dados da mesa (`mesa-free`, `studyPlan`
+  null, `tutor/ses_local_1`) **sem nenhuma** leitura de `/api/model`; segundo
+  caso: sem tutor o init resolve com caminho `free-session:` sem chamar o
+  tutor.
+
+### Saídas reais — vermelho → verde e gates
+
+- **Vermelho** (reproduzido revertendo só o `alocarCaminho` no
+  `novoCaminhoNativo`, sem stash): `✖ boot Livre com tutor não espera GET
+  /api/model nem Zen: init entrega os dados da mesa — Error: tempo esgotado
+  após 1000 ms esperando desk.init() livre com catálogo/Zen pendentes`;
+  `ℹ tests 2, pass 1, fail 1` (`rodada2/vermelho-boot-catalogo.txt`).
+  **Verde** (restaurado): `ℹ tests 2, pass 2, fail 0` em 0,35 s
+  (`rodada2/verde-boot-catalogo.txt`).
+- **Timestamps depois** (mesma saída em Hd da suíte, `rodada2/depois-casca-livre-desk.log`,
+  build corrigido): `desk.init` +0,00 s → `newSession` +0,00 s →
+  `desk.livre.criarSessao`/`desk.livre.boot` **+2,03 s** (só loja +
+  `POST /api/session` do serve fake no Hd lento; fase-1: 1,8 s); os overrides
+  do renderer a ~10–60 ms por linha (o mesmo trecho que levava 18,89 s).
+- **`npm run test:janela` 10/10** com o `.app` meu, buildado pela trava
+  (`--bundles app`, identidade “Learning Canvas Code Signing”, cópia em pasta
+  temporária própria, binário md5 `d8440bb34ffaf4925d6fa2e774612cf0`):
+  `casca-livre (10,4 s) desvio=10` e `casca-curso (11,6 s) desvio=13`;
+  `10/10 casos passaram em 55,9 s` (`rodada2/janela-10casos-final.log`; fotos
+  em `testes-janela/saida/`). Rodadas intermediárias do agente que caiu:
+  `rodada2/janela-2casos-antes-fix-hd.log` (2/2, 43,3 s no Hd) e
+  `janela-2casos-ssd-interno.log` (2/2, 16,8 s no SSD interno).
+- **`npm test` inteiro em bash**: `ℹ tests 989, pass 986, fail 0, skipped 3`
+  (`rodada2/npm-test-resumo.txt`).
+- **Rust** (`../comum/pesado.sh cargo test --offline --release --lib
+  testes_desklog`, pela trava, `CARGO_HOME`/`CARGO_TARGET_DIR` compartilhados):
+  `test result: ok. 4 passed; 0 failed` — inclui `fila_grava_em_ordem_e_sincroniza`
+  (`rodada2/cargo-desklog.txt`).
+- **`npm run check`**: `check: sintaxe ok em 388 arquivos.`
+- **`npm run verify:fidelidade`**: `ok — 673 arquivos conferem com desk/src
+  v1.5.3 (nenhum byte divergiu).`
+- **Gerador 2×**: `gerar-shim-casca: shim inalterado
+  (sha256-NalQJ4i38AUvPEVVxn5RgcodsI0Q/BS4gQQsRVXnYyo=)` nas duas passagens;
+  `shasum -a 256 casca.html` = `ed42d57f8ffb96c84bd2776745fccfb7b3343eb7f4ed6f72686889642daaf444`
+  estável.
+
+### Lacunas da rodada 2 (não decido aceite)
+
+1. **Morte abrupta pode perder o fim do `desk.log`**: com o gravador em
+   segundo plano, SIGKILL/panic perde as linhas ainda na fila (o gravador
+   síncrono antigo não perdia). As saídas normais drenam (`Exit` e
+   `casca_abrir_log`); o formato/rotação de cada linha é o mesmo.
+2. **`TAMANHO_LOG` global por processo** (compartilhado entre diretórios de
+   casca distintos no mesmo processo) é comportamento pré-existente, não
+   mudado nesta rodada.
+3. **`init → livre.boot` 2,03 s no Hd externo × 1,8 s da fase-1**: a
+   diferença é o `POST /api/session` do serve fake + gravação da loja no disco
+   lento; no SSD interno a rodada 2 mediu o caso inteiro em 10,1 s. Ruído de
+   volume, não de código.
+4. **O teste de janela roda com serve fake (`SUMMA_NATIVO_SEM_REDE=1`)**, então
+   o boot com catálogo real não é exercitado ali; a garantia de que o boot não
+   espera catálogo/Zen vem do teste unitário com as promessas pendentes
+   (`tests/casca-boot-catalogo.test.mjs`).

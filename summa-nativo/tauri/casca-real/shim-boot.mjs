@@ -2090,7 +2090,9 @@ const livreSessoes = criarSessoesLivres({
   novoId: () => crypto.randomUUID(),
   novoCaminhoNativo: async (/** @type {string} */ engine, /** @type {string} */ sessionId) => {
     if (tutorLigado() && novoCaminhoTutorApoio) {
-      const dados = await novoCaminhoTutorApoio({engine});
+      /* Só o caminho nativo interessa aqui: `alocarCaminho` evita esperar
+         catálogo e Zen no boot da aba Livre. */
+      const dados = await novoCaminhoTutorApoio({engine, alocarCaminho: true});
       if (dados && typeof dados.session === 'string' && dados.session) return dados.session;
     }
     return `free-session:${sessionId}`;

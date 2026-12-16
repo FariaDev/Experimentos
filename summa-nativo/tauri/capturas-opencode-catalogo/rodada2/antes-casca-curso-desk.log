@@ -1,0 +1,55 @@
+{"ts":1797451481433,"level":"info","area":"casca","msg":"SUMMA_CASCA STUB desk.endereco \"tauri://localhost/casca.html?tema=claro&lang=pt-BR tema=claro temaEstado=light\""}
+{"ts":1797451481788,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.phoneBootStop \"casca_phone_stop no boot\""}
+{"ts":1797451482553,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.studyHeartbeat \"batimento de estudo a cada 15 s com a janela visível\""}
+{"ts":1797451483245,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.configModo \"config\""}
+{"ts":1797451483514,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onCaptureKey \"ouvindo (dispara na gravação)\""}
+{"ts":1797451484008,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.setKeymap \"12 entradas, 6 de menu\""}
+{"ts":1797451484485,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onGgbReady \"ouvindo (dispara no B.4)\""}
+{"ts":1797451484894,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onGgbLoading \"ouvindo (dispara no B.4)\""}
+{"ts":1797451485442,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onGgbBoard \"ouvindo (dispara no B.4)\""}
+{"ts":1797451486153,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onSaveFlush \"ouvindo para o fechamento da janela (B.10)\""}
+{"ts":1797451486652,"level":"info","area":"casca","msg":"SUMMA_CASCA STUB desk.onEvent \"ouvindo o turno do tutor (B.3)\""}
+{"ts":1797451487303,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onCard \"ouvindo (B.7)\""}
+{"ts":1797451488623,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.activityList \"B.7\""}
+{"ts":1797451489248,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.activityRead \"B.7\""}
+{"ts":1797451489581,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.activityStateGet \"B.7\""}
+{"ts":1797451490303,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.activityStateSave \"B.7\""}
+{"ts":1797451491035,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.activityScope \"B.7\""}
+{"ts":1797451491481,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.activityColumn \"B.7\""}
+{"ts":1797451492070,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.activityPublishPreview \"B.7\""}
+{"ts":1797451492737,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.cardAnswer \"B.7\""}
+{"ts":1797451493262,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.cardDraft \"B.7\""}
+{"ts":1797451493601,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.cardDismiss \"B.7\""}
+{"ts":1797451494395,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.cardConclude \"B.7\""}
+{"ts":1797451494781,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.cardSaveNote \"B.7\""}
+{"ts":1797451495212,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.noteCardSave \"B.7\""}
+{"ts":1797451495751,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.cardList \"B.7\""}
+{"ts":1797451496419,"level":"info","area":"casca","msg":"SUMMA_CASCA STUB desk.onEvent \"ouvindo o turno do tutor (B.3)\""}
+{"ts":1797451496914,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.relogioProva \"congelado=inativo\""}
+{"ts":1797451497589,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.sondaDispatch \"modo=\\\"\\\" respondeu=true\""}
+{"ts":1797451498061,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.titleBarMode \"system\""}
+{"ts":1797451498840,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.ambitusTransporte \"identidade retirada porta=50391\""}
+{"ts":1797451499565,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.ggbBoard \"guardadas=0 voltar=false\""}
+{"ts":1797451500137,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.badge \"0\""}
+{"ts":1797451500385,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onAmbitusPage \"ouvindo (dispara no B.4)\""}
+{"ts":1797451501001,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onAmbitusPageThumb \"ouvindo (dispara no B.4)\""}
+{"ts":1797451501890,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onCaptureAvailability \"ouvindo (dispara no B.4)\""}
+{"ts":1797451502774,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onMenuCheck \"ouvindo (dispara no B.4)\""}
+{"ts":1797451503101,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onMenuGeogebra \"ouvindo (dispara no B.4)\""}
+{"ts":1797451503772,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onMenuStop \"ouvindo (dispara no B.4)\""}
+{"ts":1797451504257,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onMenuChatToggle \"ouvindo (dispara no B.4)\""}
+{"ts":1797451505410,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onDeskSaveStuck \"ouvindo (dispara no B.4)\""}
+{"ts":1797451505872,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.conferirGlobalGet \"real: estado do atalho global ⌘⇧C\""}
+{"ts":1797451506508,"level":"info","area":"casca","msg":"SUMMA_CASCA STUB desk.onEvent \"ouvindo o turno do tutor (B.3)\""}
+{"ts":1797451507113,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onReviewProposal \"ouvindo (dispara no B.4)\""}
+{"ts":1797451507623,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onReviewProposalCancel \"ouvindo (dispara no B.4)\""}
+{"ts":1797451507728,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onPhoneEvent \"ouvindo (dispara no B.4)\""}
+{"ts":1797451508297,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onMenuHelp \"ouvindo (dispara no B.4)\""}
+{"ts":1797451509265,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onMenuAbout \"ouvindo (dispara no B.4)\""}
+{"ts":1797451509772,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onUpdateProgress \"ouvindo (dispara no B.4)\""}
+{"ts":1797451510347,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onUpdateAvailable \"ouvindo (dispara no B.4)\""}
+{"ts":1797451511385,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.setUiScale \"1\""}
+{"ts":1797451512712,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onMenuSettings \"ouvindo (dispara no B.4)\""}
+{"ts":1797451513467,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onGgbOpen \"ouvindo (dispara no B.4)\""}
+{"ts":1797451514713,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.onLinkConfirm \"ouvindo (dispara no B.4)\""}
+{"ts":1797451517027,"level":"info","area":"casca","msg":"SUMMA_CASCA STUB desk.onTutorMaterial \"ouvindo (sem produtor no porte)\""}

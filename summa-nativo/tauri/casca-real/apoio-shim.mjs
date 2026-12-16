@@ -832,6 +832,12 @@ export function criarMetodosTutor(deps) {
         descricao.instruida = true;
         await gravarLojaSessoes(loja);
       }
+      /* Alocação do caminho nativo da sessão livre no boot: quem chamou só
+         precisa de `session`; esperar catálogo/Zen (com o serve ainda
+         aquecendo, até 8 s) atrasava o pintar da mesa. */
+      if (opcoes && typeof opcoes === 'object' && opcoes.alocarCaminho === true) {
+        return {session: descricao.path};
+      }
       const modelos = await lerCatalogoTutor().catch(() => []);
       return {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
