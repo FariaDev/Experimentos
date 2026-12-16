@@ -12,6 +12,7 @@
 import {invoke} from '@tauri-apps/api/core';
 import {TEXTO_OPENCODE_AUSENTE, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, proximoPassoRolagem} from './apoio-shim.mjs';
 import {aplicarCorrecoesPreMonoWebKit} from './pre-mono-shim.mjs';
+import {aplicarCorrecoesModelosRolagem} from './modelos-rolagem-shim.mjs';
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, textosDoAssistente, usoDeContexto} from './tutor-fake.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
@@ -1955,28 +1956,6 @@ function aplicarEstiloTutorBolhas() {
   estilo.textContent = '#sidechat .sidechat-engine{letter-spacing:-0.25px}';
   document.head.appendChild(estilo);
   registrarReal('tutorBolhas', 'override do selo do tutor lateral aplicado (letter-spacing -0.25px)');
-}
-
-/** Linhas do seletor de modelos (fatia opencode-popover-rolagem): a fiel
- *  usa `content-visibility:auto;contain-intrinsic-size:auto 36px` em
- *  `.model-row[data-row]`, reserva de 36px de conteúdo (48px com padding).
- *  No WebKit as linhas de duas linhas fora da vista ficam nessa reserva
- *  (48px) em vez da altura real (64px) que o Chromium já materializa na
- *  faixa de proximidade dele; ao rolar, isso desloca as linhas visíveis e
- *  encolhe o `scrollHeight`. Desligar a virtualização só nestas linhas
- *  deixa o WebKit medir a altura real (48/64) desde o layout. O título do
- *  grupo (11px, normal no Chromium = 14.6px de linha; o WebKit media 14px)
- *  ganha o mesmo line-height medido: sem isso cada grupo encolhe 1px e os
- *  títulos acumulam desvio nas linhas abaixo. Sem tocar em casca-real/src. */
-function aplicarEstiloModelosRolagem() {
-  if (typeof document === 'undefined' || !document.head) return;
-  if (document.getElementById('shim-modelos-rolagem')) return;
-  const estilo = document.createElement('style');
-  estilo.id = 'shim-modelos-rolagem';
-  estilo.textContent = '.model-row[data-row]{content-visibility:visible;contain-intrinsic-size:none}'
-    + '.model-pop .model-group-title{line-height:14.6px}';
-  document.head.appendChild(estilo);
-  registrarReal('modelosRolagemEstilo', 'altura real das linhas (48/64) e line-height 14.6px do título de grupo do seletor aplicados');
 }
 
 /* ---- Config/i18n, atalhos e provedores (B.6): fábricas em
@@ -4169,7 +4148,7 @@ const deskReal = {
       aplicarEstiloConfigLineHeight();
       aplicarAjusteLarguraCorpoConfig();
       aplicarEstiloTutorBolhas();
-      aplicarEstiloModelosRolagem();
+      aplicarCorrecoesModelosRolagem(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       aplicarCorrecoesPreMonoWebKit(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       instalarSincroniaTituloAbaCaderno();
       const dados = await popularSessoesDesligado(await enriquecerB7(await metodosConfig.construirDadosIniciais()));

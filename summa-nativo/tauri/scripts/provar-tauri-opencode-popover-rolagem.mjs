@@ -20,14 +20,14 @@ import {
   lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada,
   encerrarOpencodeServeDaBaseSincrono, exigirSemServeSobrevivente, registrarRaizDaProva,
 } from './isolamento-captura.mjs';
-import {POSICOES_ROLAGEM} from './modelos-rolagem.mjs';
+import {POSICOES_ROLAGEM, lerModeloGratisDaProva} from './modelos-rolagem.mjs';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 const CURSO = 'Curso sintético — opencode real';
-const MODELO_GRATIS = 'opencode/muse-ember-1.1-free';
-const NOME_GRATIS = 'Muse Ember 1.1 Free';
 const BOUNDS = {x: 40, y: 50, width: 1100, height: 700};
-const FRACOES = {chip: [0.94, 0.905]};
+/* Fração estável do chip na janela 1100×700 (medida pelo retângulo AX;
+   o clique real de mouse evita o anel de foco que o AXPress pinta na busca). */
+const FRACOES = {chip: [0.9131818181818182, 0.9142857142857143]};
 
 const argv = process.argv.slice(2);
 /** @param {string} nome @returns {string} */
@@ -37,9 +37,15 @@ const copia = valor('--copia');
 const saida = valor('--saida');
 const tema = valor('--tema') === 'escuro' ? 'escuro' : 'claro';
 if (!binario || !copia || !saida) {
-  throw new Error('uso: --binario <app> --copia <pasta xdg> --saida <dir> [--tema claro|escuro] [--base <dir>]');
+  throw new Error('uso: --binario <app> --copia <pasta xdg> --saida <dir> --prova <custo-zero.json> [--tema claro|escuro] [--base <dir>]');
 }
 mkdirSync(saida, {recursive: true});
+const modeloProva = lerModeloGratisDaProva(valor('--prova') || path.join(saida, 'custo-zero.json'));
+const MODELO_GRATIS = modeloProva.modelo;
+const NOME_GRATIS = modeloProva.nome;
+const PROVIDER_GRATIS = modeloProva.provider;
+const ID_GRATIS = modeloProva.id;
+console.log(`modelo grátis da prova de custo zero: ${MODELO_GRATIS} (${NOME_GRATIS})`);
 mkdirSync(path.join(saida, 'logs'), {recursive: true});
 const base = valor('--base') || path.join(saida, `iso-porte-rolagem-${tema}`);
 const iso = criarBaseIsolada('opencode-rolagem-porte', base);
@@ -70,10 +76,13 @@ function semear() {
   writeFileSync(path.join(iso.runtimeDir, 'estado.json'), JSON.stringify({
     theme: tema === 'escuro' ? 'dark' : 'light', releaseNotesSeen: '1.5.3', bounds: BOUNDS,
     setupCompleted: true, courseId: 'curso-opencode-real', uiLanguage: 'pt-BR',
-    modelRecents: {opencode: [['opencode', 'muse-ember-1.1-free']]},
+    /* Recentes do estado são indexados pelo MOTOR (`opencode`), não pelo
+       provedor; com a chave do provedor o grupo Recentes sumia e o popover
+       rolava até o modelo no fundo da lista, materializando linhas no caminho. */
+    modelRecents: {opencode: [[PROVIDER_GRATIS, ID_GRATIS]]},
     modelFavorites: {},
     modelDefault: null,
-    modelLast: {provider: 'opencode', id: 'muse-ember-1.1-free', effort: 'default'},
+    modelLast: {provider: PROVIDER_GRATIS, id: ID_GRATIS, effort: 'default'},
   }));
   writeFileSync(path.join(iso.runtimeDir, 'janela-limites.json'), `${JSON.stringify(BOUNDS)}\n`);
   mkdirSync(path.join(iso.runtimeDir, 'estudo'), {recursive: true});
@@ -134,20 +143,6 @@ async function pressionarAx(pid, trecho, tentativas = 4, indice = 0) {
   console.log(`ax pressionar ${trecho}: NAO achado apos ${tentativas} tentativas`);
   return false;
 }
-/** @param {number} pid @param {string} trecho @param {number} indice @returns {Promise<{fx: number, fy: number}|null>} */
-async function fracaoDoBotaoAx(pid, trecho, indice) {
-  const retTexto = await new Promise((resolve) => {
-    execFile('swift', [path.join(RAIZ, 'ax-pressionar.swift'), String(pid), trecho, 'retangulo', String(indice)],
-      {timeout: 90000}, (erro, saidaAx) => resolve(erro ? '' : String(saidaAx)));
-  });
-  const partes = retTexto.trim().split(/\s+/).map(Number);
-  if (partes.length !== 4 || partes.some((n) => Number.isNaN(n))) return null;
-  const [rx, ry, rw, rh] = partes;
-  const geo = (await geometriaJanela(pid)).split(/\s+/).slice(1).join(' ');
-  const [wx, wy, ww, wh] = geo.split(',').map(Number);
-  if (!ww || !wh || Number.isNaN(wx)) return null;
-  return {fx: (rx + rw / 2 - wx) / ww, fy: (ry + rh / 2 - wy) / wh};
-}
 /** @param {number} pid @param {...string} operacoes @returns {Promise<void>} */
 function gestos(pid, ...operacoes) {
   return new Promise((resolve, reject) => {
@@ -186,38 +181,61 @@ async function fechar(filho) {
   console.log(`fechado: app=${filho.exitCode} e nenhum serve da base vivo`);
 }
 /**
- * Trava o estado MODELOS: espera o chip resolver e abre o popover pelo
- * centro do botão na AX (gesto real), como o harness do par estrutural.
+ * Recupera o connect frio pelo botão real "Chamar o tutor" (o mesmo do
+ * harness da fiel quando o serve da cópia demora a subir no disco externo):
+ * abre o popover pelo chip e pressiona o botão na AX; nenhum prompt é enviado.
+ * @param {number} pid @returns {Promise<boolean>}
+ */
+async function tentarConectarPeloBotao(pid) {
+  const fx = FRACOES.chip[0].toFixed(4);
+  const fy = FRACOES.chip[1].toFixed(4);
+  await gestos(pid, 'activate', 'click', fx, fy, 'wait', '1200').catch(() => null);
+  await esperar(1200);
+  return pressionarAx(pid, 'Chamar o tutor', 2, 0);
+}
+
+/**
+ * Trava o estado MODELOS: dá tempo ao serve frio, espera o chip resolver
+ * (recuperando o connect pelo botão real) e abre/reabre o popover com clique
+ * real de mouse no chip (mesma fração estável da janela 1100×700), sem o
+ * AXPress que pintava anel de foco na busca.
  * @param {number} pid @returns {Promise<boolean>}
  */
 async function travarEstado(pid) {
-  await esperar(12000);
-  const limiteChipAx = Date.now() + 180000;
+  await esperar(70000);
+  const limiteChipAx = Date.now() + 120000;
+  let recuperacoes = 0;
   for (;;) {
     const textoAx = await arvoreAx(pid);
     if (textoAx.includes('Tutor sem resposta') || textoAx.includes('O tutor não atendeu')) {
-      console.log('modelos: tutor sem resposta no boot; recolhe para nova tentativa');
-      return false;
+      if (recuperacoes >= 4) {
+        console.log('modelos: tutor sem resposta no boot após 4 tentativas; segue para abrir o popover');
+        break;
+      }
+      recuperacoes += 1;
+      console.log(`modelos: tutor sem resposta no boot; tenta Chamar o tutor (rodada ${recuperacoes}/4)`);
+      await tentarConectarPeloBotao(pid);
+      await esperar(10000);
+      if (Date.now() > limiteChipAx) { console.log('modelos: chip não resolveu na AX em 120 s; segue mesmo assim'); break; }
+      continue;
     }
     if (textoAx.includes(NOME_GRATIS) && !textoAx.includes('Chamando o tutor')) break;
-    if (Date.now() > limiteChipAx) { console.log('modelos: chip não resolveu na AX em 180 s; segue mesmo assim'); break; }
-    await esperar(4000);
+    if (Date.now() > limiteChipAx) { console.log('modelos: chip não resolveu na AX em 120 s; segue mesmo assim'); break; }
+    await esperar(3000);
   }
+  const fx = FRACOES.chip[0].toFixed(4);
+  const fy = FRACOES.chip[1].toFixed(4);
   let popoverAberto = false;
   for (let tentativa = 1; tentativa <= 4 && !popoverAberto; tentativa++) {
-    const chipFracao = await fracaoDoBotaoAx(pid, 'Trocar modelo e esforço', 0);
-    console.log(`modelos rodada ${tentativa}: fração do chip=${JSON.stringify(chipFracao)}`);
-    if (chipFracao) {
-      await gestos(pid, 'activate', 'click', String(chipFracao.fx.toFixed(4)), String(chipFracao.fy.toFixed(4)), 'wait', '1200').catch(() => null);
-    } else if (!await pressionarAx(pid, 'Trocar modelo e esforço', 2, 0)) {
-      await gestos(pid, 'activate', 'click', String(FRACOES.chip[0]), String(FRACOES.chip[1]), 'wait', '1200').catch(() => null);
-    }
-    const limiteAbre = Date.now() + 15000;
+    console.log(`modelos rodada ${tentativa}: clique real no chip (${fx}, ${fy})`);
+    await gestos(pid, 'activate', 'click', fx, fy, 'wait', '1200').catch(() => null);
+    const limiteAbre = Date.now() + 8000;
     while (Date.now() < limiteAbre) {
       const textoPop = await arvoreAx(pid);
       if (textoPop.includes('Automático (o OpenCode escolhe)')) { popoverAberto = true; break; }
-      await esperar(1200);
+      await esperar(1000);
     }
+    if (!popoverAberto) await esperar(1500);
   }
   console.log(`modelos: popover aberto=${popoverAberto}`);
   await esperar(1500);
@@ -226,7 +244,23 @@ async function travarEstado(pid) {
      poll de saúde assentarem o fitPop antes de liberar a sonda: a altura do
      popover já foi vista assentar ~8-15 s depois da abertura (medido). */
   await esperar(18000);
-  return popoverAberto;
+  /* O refreshModelCatalog() ao abrir atualiza o chip alguns segundos depois;
+     o popover ficou ancorado no retângulo antigo do chip (10px à esquerda).
+     Fecha e reabre pelo mesmo gesto real de mouse no chip já assentado para
+     o anchorPop usar a geometria final, igual à da fiel. */
+  await gestos(pid, 'activate', 'click', fx, fy, 'wait', '1200').catch(() => null);
+  await esperar(1000);
+  await gestos(pid, 'activate', 'click', fx, fy, 'wait', '1200').catch(() => null);
+  let reabriu = false;
+  for (let tentativa = 0; tentativa < 6 && !reabriu; tentativa++) {
+    const texto = await arvoreAx(pid);
+    reabriu = texto.includes('Automático (o OpenCode escolhe)');
+    if (!reabriu) await esperar(1000);
+  }
+  console.log(`modelos: popover reaberto no chip assentado=${reabriu}`);
+  await gestos(pid, 'moveabs', '5', '5').catch(() => null);
+  await esperar(800);
+  return popoverAberto && reabriu;
 }
 /**
  * Lê o kept de uma posição (itens[0] = despejo, itens[1] = métricas) quando

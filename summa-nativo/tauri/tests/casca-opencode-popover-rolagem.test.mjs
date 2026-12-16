@@ -1,29 +1,172 @@
 // @ts-check
-/* Rolagem do popover de modelos (fatia opencode-popover-rolagem): o shim
-   desliga a virtualização `content-visibility:auto` das linhas do seletor
-   no WebKit (sem tocar em casca-real/src) para todas as linhas terem a
-   altura real 48/64 em vez da reserva de 48px que deixava linhas de duas
-   linhas fora da vista diferentes da fiel; a sonda `modelosrolagem` mede as
-   mesmas posições da fiel e o recorte visível usa a caixa do listbox. */
+/* Rolagem do popover de modelos (fatia opencode-popover-rolagem, rodada 2):
+   - gate de motor reaproveitado de pre-mono-shim: em win32 (WebView2 =
+     Chromium) nenhum <style> entra e `.model-row[data-row]` segue com
+     content-visibility:auto como na fiel; em darwin/linux o estilo entra
+     uma vez (idempotente);
+   - sem 14.6px mágico: o line-height do título de grupo deriva das
+     métricas hhea da IBM Plex Sans (1025/-275/0, upm 1000) com o
+     arredondamento de meio px do Chromium (11px → 14.5px);
+   - materialização por proximidade (150% do viewport, como o Chromium)
+     em lote sobre o layout pré-lote, com correção se o WebKit já tiver
+     desbloqueado linha visível sozinho;
+   - a sonda `modelosrolagem` mede as mesmas posições da fiel e o recorte
+     visível usa a caixa do listbox. */
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 
+import * as modelos from '../casca-real/modelos-rolagem-shim.mjs';
+import {resolverPlataforma} from '../casca-real/config-shim.mjs';
 import {POSICOES_ROLAGEM, caixaDoListbox, linhasNaCaixa, rectCruza} from '../scripts/modelos-rolagem.mjs';
 
 const ler = (/** @type {string} */ rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
-test('linhas do seletor de modelos: sem content-visibility no shim (altura real de todas as linhas no WebKit)', () => {
+/** Documento mínimo com head e computed style do token --fs-xs. */
+function criarDocumentoFalso(/** @type {string} */ fsXs = '11px') {
+  /** @type {any[]} */
+  const estilos = [];
+  const doc = {
+    head: {appendChild: (/** @type {any} */ el) => { estilos.push(el); }},
+    body: null,
+    documentElement: {tagName: 'HTML'},
+    defaultView: {
+      innerWidth: 1100,
+      innerHeight: 668,
+      addEventListener: () => {},
+      getComputedStyle: () => ({getPropertyValue: (/** @type {string} */ p) => (p === '--fs-xs' ? fsXs : '')}),
+    },
+    createElement: (/** @type {string} */ tag) => {
+      if (tag !== 'style') throw new Error(`tag=${JSON.stringify(tag)}; esperado 'style'`);
+      return {tagName: 'STYLE', id: '', textContent: ''};
+    },
+    getElementById: (/** @type {string} */ id) => estilos.find((el) => el.id === id) || null,
+  };
+  return {doc, estilos};
+}
+
+test('gate de motor: win32 não insere nada e mantém content-visibility:auto; darwin/linux inserem uma vez', () => {
+  const cssVendor = ler('../casca-real/src/model-picker.css');
+  assert.ok(cssVendor.includes('.model-row[data-row]{content-visibility:auto;contain-intrinsic-size:auto 36px}'),
+    'CSS vendorizado da fiel mantém a virtualização auto (intacto)');
+  assert.equal(modelos.aplicarCorrecoesModelosRolagem(criarDocumentoFalso().doc, 'win32'), false, 'win32 fica fora pelo gate');
+  assert.equal(modelos.aplicarCorrecoesModelosRolagem(criarDocumentoFalso().doc, resolverPlataforma('windows', 'MacIntel')), false,
+    'Rust windows resolve win32 e fica fora');
+  const win = criarDocumentoFalso();
+  const eventosWin = [];
+  modelos.aplicarCorrecoesModelosRolagem(win.doc, 'win32', (/** @type {string} */ m) => eventosWin.push(m));
+  assert.equal(win.estilos.length, 0, 'win32: nenhum <style> inserido');
+  assert.deepEqual(eventosWin, [], 'win32: não registra aplicação');
+  for (const plataforma of ['darwin', 'linux']) {
+    const alvo = criarDocumentoFalso();
+    const eventos = [];
+    const aplicou = modelos.aplicarCorrecoesModelosRolagem(alvo.doc, plataforma, (/** @type {string} */ m) => eventos.push(m));
+    assert.equal(aplicou, true, `${plataforma}: aplica`);
+    assert.equal(alvo.estilos.length, 1, `${plataforma}: um <style> inserido`);
+    const estilo = alvo.doc.getElementById('shim-modelos-rolagem');
+    assert.ok(estilo, `${plataforma}: style com id próprio`);
+    assert.ok(estilo.textContent.includes('.model-row[data-row].shim-modelo-materializado{content-visibility:visible;contain-intrinsic-size:none}'),
+      'só a linha materializada vira visible; a regra base auto da fiel fica intacta');
+    assert.ok(estilo.textContent.includes('.model-pop .model-list{padding-right:4px}'),
+      'compensa os 2px a mais da barra thin do WebKit (13px × 11px do Chromium) para a linha medir 293px como na fiel');
+    assert.ok(!estilo.textContent.includes('.model-row[data-row]{content-visibility:visible'),
+      'não sobrescreve a regra base .model-row[data-row] do CSS vendorizado');
+    assert.deepEqual(eventos, ['modelosRolagemEstilo'], `${plataforma}: registra uma vez`);
+    modelos.aplicarCorrecoesModelosRolagem(alvo.doc, plataforma);
+    assert.equal(alvo.estilos.length, 1, `${plataforma}: idempotente (não duplica style)`);
+  }
+  assert.throws(() => modelos.aplicarCorrecoesModelosRolagem(criarDocumentoFalso().doc, ''), /plataforma=.*esperado/,
+    'gate recusa plataforma vazia nomeado');
+});
+
+test('altura do título deriva das métricas da IBM Plex Sans (11px → 14.5px, sem 14.6 mágico)', () => {
+  const m = modelos.METRICAS_FONTE_IBM_PLEX_SANS;
+  assert.deepEqual([m.unidadesPorEm, m.ascendente, m.descendente, m.lineGap], [1000, 1025, 275, 0],
+    'métricas hhea/OS2 lidas dos woff2 da fiel');
+  const esperado = {11: 14.5, 11.5: 15, 12: 16, 14: 18.5, 16: 21, 100: 130};
+  for (const [tamanho, linha] of Object.entries(esperado)) {
+    assert.equal(modelos.alturaLinhaTituloGrupoModelos(Number(tamanho)), linha,
+      `line-height normal do Chromium a ${tamanho}px confere com a conta das métricas`);
+  }
+  assert.throws(() => modelos.alturaLinhaTituloGrupoModelos(0), /tamanhoFontePx=0; esperado número > 0 em px/,
+    'tamanho inválido recusa nomeado');
+  const alvo = criarDocumentoFalso('11px');
+  modelos.aplicarCorrecoesModelosRolagem(alvo.doc, 'darwin');
+  const estilo = alvo.doc.getElementById('shim-modelos-rolagem');
+  assert.ok(estilo.textContent.includes('.model-pop .model-group-title{line-height:14.5px}'),
+    'style usa o line-height derivado em px (14.5px)');
+  assert.ok(!estilo.textContent.includes('14.6px'), 'sem o 14.6px fixo da rodada 1');
   const shim = ler('../casca-real/shim-boot.mjs');
-  assert.ok(shim.includes('function aplicarEstiloModelosRolagem()'), 'o shim tem o override da rolagem de modelos');
-  assert.ok(shim.includes("document.getElementById('shim-modelos-rolagem')"), 'o override é idempotente por id');
-  assert.ok(shim.includes('.model-row[data-row]{content-visibility:visible;contain-intrinsic-size:none}'),
-    'as linhas de modelo deixam de reservar 48px (36+12) e usam a altura real (48/64) como a fiel materializada');
-  assert.ok(shim.includes('.model-pop .model-group-title{line-height:14.6px}'),
-    'o título do grupo usa o line-height 14.6px medido na fiel (WebKit media 26px de altura em vez de 27px)');
-  assert.ok(shim.includes('aplicarEstiloModelosRolagem();'), 'o boot aplica o override antes do despejo');
+  const modulo = ler('../casca-real/modelos-rolagem-shim.mjs');
   const casca = ler('../casca.html');
-  assert.ok(casca.includes('shim-modelos-rolagem'), 'o casca.html gerado embute o override');
+  assert.ok(!modulo.includes('14.6') && !shim.includes('.model-group-title{line-height:14.6px}')
+    && !casca.includes('.model-group-title{line-height:14.6px}'),
+    'nenhum 14.6px do título de grupo em shim, módulo ou casca gerada');
+  assert.ok(shim.includes('aplicarCorrecoesModelosRolagem(typeof document === \'undefined\' ? null : document, plataformaAtual(), registrarReal)'),
+    'gate fiado em plataformaAtual() no boot');
+  assert.ok(shim.includes("import {aplicarCorrecoesModelosRolagem} from './modelos-rolagem-shim.mjs';"),
+    'shim usa o módulo novo');
+  assert.ok(!shim.includes('function aplicarEstiloModelosRolagem()'), 'função antiga sem gate removida do shim');
+  assert.ok(casca.includes('function aplicarCorrecoesModelosRolagem(') && casca.includes('shim-modelos-rolagem'),
+    'casca.html gerado embute o módulo e o style');
+});
+
+test('materialização replica a proximidade do Chromium em lote e corrige desbloqueio prévio do WebKit', () => {
+  const caixaLista = {esq: 773, topo: 133, largura: 314, altura: 321};
+  const viewport = {largura: 1100, altura: 668};
+  const linha = (/** @type {number} */ topo, /** @type {object} */ extra = {}) => ({
+    esq: 777, topo, largura: 304, altura: 48, materializada: false, ...extra,
+  });
+  // 150% do viewport (668) = 1002 px: a linha entra se topo - 1002 < base da
+  // lista (454), ou seja topo < 1456; a de topo 1456+ não entra.
+  const pendentes = modelos.calcularMaterializacaoModelos(
+    [linha(1455, {materializada: true}), linha(1400), linha(1456), linha(2000)],
+    caixaLista, viewport,
+  );
+  assert.deepEqual(pendentes, [1], 'só a linha dentro da margem de 150% do viewport (e ainda não materializada)');
+  const ambas = modelos.calcularMaterializacaoModelos(
+    [linha(1400), linha(1420), linha(1500)],
+    caixaLista, viewport,
+  );
+  assert.deepEqual(ambas, [0, 1], 'lote usa o layout anterior: as duas elegíveis entram juntas');
+  // WebKit desbloqueou sozinho uma linha visível fora da nossa classe (64px):
+  // na conta pré-lote da fiel ela teria 48px; a linha seguinte sobe 16px.
+  const comAuto = modelos.calcularMaterializacaoModelos(
+    [linha(-2000, {altura: 64}), linha(1460)],
+    caixaLista, viewport,
+  );
+  assert.deepEqual(comAuto, [1], 'correção de 16px pelo desbloqueio prévio do WebKit');
+  assert.deepEqual(modelos.calcularMaterializacaoModelos([], caixaLista, viewport), [], 'sem linhas não materializa');
+  assert.deepEqual(modelos.calcularMaterializacaoModelos([linha(200)], {esq: 0, topo: 0, largura: 0, altura: 0}, viewport), [],
+    'lista sem caixa não materializa');
+});
+
+test('materializarLinhasProximasModelos marca classes no DOM uma vez e é idempotente', () => {
+  const criarNo = (/** @type {any} */ rect) => {
+    const classes = new Set();
+    return {
+      rect,
+      classList: {
+        contains: (/** @type {string} */ c) => classes.has(c),
+        add: (/** @type {string} */ c) => { classes.add(c); },
+      },
+      getBoundingClientRect: () => rect,
+      classes,
+    };
+  };
+  const linha1 = criarNo({left: 777, top: 1400, width: 304, height: 48, right: 1081, bottom: 1448});
+  const linha2 = criarNo({left: 777, top: 1500, width: 304, height: 48, right: 1081, bottom: 1548});
+  const lista = {
+    getBoundingClientRect: () => ({left: 773, top: 133, width: 314, height: 321, right: 1087, bottom: 454}),
+    querySelectorAll: () => [linha1, linha2],
+  };
+  const doc = {querySelector: () => lista, documentElement: {clientWidth: 1100, clientHeight: 668}};
+  assert.equal(modelos.materializarLinhasProximasModelos(doc, {innerWidth: 1100, innerHeight: 668}), 1,
+    'materializa a linha na faixa de proximidade');
+  assert.equal(linha1.classes.has(modelos.CLASSE_LINHA_MATERIALIZADA), true, 'linha dentro ganha a classe');
+  assert.equal(linha2.classes.has(modelos.CLASSE_LINHA_MATERIALIZADA), false, 'linha fora continua auto (48px)');
+  assert.equal(modelos.materializarLinhasProximasModelos(doc, {innerWidth: 1100, innerHeight: 668}), 0,
+    'segunda chamada não rematerializa nada');
 });
 
 test('sonda modelosrolagem: allowlist do Rust, despacho no shim e mesma lista de posições', () => {

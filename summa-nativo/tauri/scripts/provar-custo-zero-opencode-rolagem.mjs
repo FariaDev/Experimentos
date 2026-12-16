@@ -21,7 +21,7 @@ const argv = process.argv.slice(2);
 const valor = (nome) => (argv.includes(nome) ? argv[argv.indexOf(nome) + 1] : '');
 const copia = valor('--copia');
 const saida = valor('--saida');
-const preferido = valor('--modelo') || 'opencode/muse-ember-1.1-free';
+const preferido = valor('--modelo');
 if (!copia || !saida) {
   throw new Error('uso: --copia <pasta xdg da cópia> --saida <json> [--modelo provider/id] (recebido: --copia ' + JSON.stringify(copia) + ' --saida ' + JSON.stringify(saida) + ')');
 }
@@ -94,10 +94,16 @@ try {
     porProvedor[prov] = (porProvedor[prov] || 0) + 1;
   }
   const achar = (/** @type {any} */ modelo) => `${modelo?.providerID || modelo?.provider || ''}/${modelo?.id || modelo?.modelID || ''}`;
-  const escolhido = modelos.find((/** @type {any} */ m) => achar(m) === preferido)
-    || modelos.find((/** @type {any} */ m) => achar(m).endsWith('-free') && custoZeroDe(m));
+  const gratuitosZero = modelos.filter((/** @type {any} */ m) => achar(m).endsWith('-free') && custoZeroDe(m));
+  /* Critério único: modelo `*-free` do /api/model da cópia com custo zero
+     provado; prefere o aceito nos dois lados (`opencode-go/subq-savant-1.4-free`)
+     e, se não estiver no catálogo, pega o primeiro grátis de custo zero. */
+  const aceito = 'opencode-go/subq-savant-1.4-free';
+  const escolhido = (preferido ? modelos.find((/** @type {any} */ m) => achar(m) === preferido) : null)
+    || gratuitosZero.find((/** @type {any} */ m) => achar(m) === aceito)
+    || gratuitosZero[0];
   if (!escolhido) {
-    throw new Error(`nenhum modelo grátis de custo zero no catálogo (preferido ${preferido}; ${modelos.length} modelos em ${Object.keys(porProvedor).length} provedores ${JSON.stringify(porProvedor)})`);
+    throw new Error(`nenhum modelo grátis de custo zero no catálogo (preferido ${JSON.stringify(preferido)}; ${modelos.length} modelos em ${Object.keys(porProvedor).length} provedores ${JSON.stringify(porProvedor)})`);
   }
   const faixa = Array.isArray(escolhido.cost) ? escolhido.cost[0] : escolhido.cost;
   const cache = faixa?.cache && typeof faixa.cache === 'object' ? faixa.cache : {};

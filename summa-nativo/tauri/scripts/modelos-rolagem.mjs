@@ -3,6 +3,33 @@
    opencode-popover-rolagem). As mesmas posições rodam na fiel (CDP) e no
    porte (sonda `modelosrolagem` no shim): topo, 1200, 2400, 3600 px e o
    fim (scrollTop = scrollHeight, o navegador limita ao máximo). */
+import {readFileSync} from 'node:fs';
+
+/**
+ * Modelo grátis único para os dois lados, lido da prova de custo zero da
+ * própria cópia (`/api/model`, `provar-custo-zero-opencode-rolagem.mjs`):
+ * sem fixo no script; recusa prova sem custo zero provado.
+ * @param {string} arquivo caminho do custo-zero.json
+ * @returns {{modelo: string, chave: string, nome: string, provider: string, id: string}}
+ */
+export function lerModeloGratisDaProva(arquivo) {
+  let prova;
+  try {
+    prova = JSON.parse(readFileSync(arquivo, 'utf8'));
+  } catch (erro) {
+    throw new Error(`prova de custo zero ilegível em ${arquivo}: ${erro instanceof Error ? erro.message : String(erro)}`);
+  }
+  if (prova?.custoZero !== true) {
+    throw new Error(`custo-zero.json sem custoZero=true em ${arquivo}: recebido ${JSON.stringify(prova?.custoZero)}; esperado true`);
+  }
+  const provider = String(prova.provider || '').trim();
+  const id = String(prova.id || '').trim();
+  const nome = String(prova.name || '').trim();
+  if (!provider || !id || !nome || `${provider}/${id}` !== String(prova.modelo || '')) {
+    throw new Error(`custo-zero.json inválido em ${arquivo}: recebido provider=${JSON.stringify(provider)}, id=${JSON.stringify(id)}, name=${JSON.stringify(nome)}, modelo=${JSON.stringify(prova.modelo)}; esperado provider/id, name e modelo coerentes`);
+  }
+  return {modelo: `${provider}/${id}`, chave: JSON.stringify([provider, id]), nome, provider, id};
+}
 
 export const POSICOES_ROLAGEM = Object.freeze([
   Object.freeze({nome: 'topo', alvo: 0}),

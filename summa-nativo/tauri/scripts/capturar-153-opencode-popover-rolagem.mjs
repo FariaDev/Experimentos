@@ -22,15 +22,12 @@ import {
   registrarRaizDaProva,
 } from './isolamento-captura.mjs';
 import {extrairFonteDespejo} from './estrutural.mjs';
-import {POSICOES_ROLAGEM} from './modelos-rolagem.mjs';
+import {POSICOES_ROLAGEM, lerModeloGratisDaProva} from './modelos-rolagem.mjs';
 
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const REF_DESK = process.env.SUMMA153_REF_DESK || '/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153';
 const BINARIO_ELECTRON = path.join(REF_DESK, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
 const CURSO = 'Curso sintético — opencode real';
-const MODELO_GRATIS = 'opencode/muse-ember-1.1-free';
-const CHAVE_GRATIS = JSON.stringify(['opencode', 'muse-ember-1.1-free']);
-const NOME_GRATIS = 'Muse Ember 1.1 Free';
 const BOUNDS = {x: 40, y: 50, width: 1100, height: 700};
 
 const argv = process.argv.slice(2);
@@ -39,9 +36,14 @@ const valor = (nome) => (argv.includes(nome) ? argv[argv.indexOf(nome) + 1] : ''
 const copia = valor('--copia');
 const saida = valor('--saida');
 const tema = valor('--tema') === 'escuro' ? 'escuro' : 'claro';
-if (!copia || !saida) throw new Error('uso: --copia <pasta xdg> --saida <dir> [--tema claro|escuro] [--base <dir>]');
+if (!copia || !saida) throw new Error('uso: --copia <pasta xdg> --saida <dir> --prova <custo-zero.json> [--tema claro|escuro] [--base <dir>]');
 if (!existsSync(BINARIO_ELECTRON)) throw new Error(`Electron da fiel não achado em ${BINARIO_ELECTRON}`);
 mkdirSync(saida, {recursive: true});
+const modeloProva = lerModeloGratisDaProva(valor('--prova') || path.join(saida, 'custo-zero.json'));
+const MODELO_GRATIS = modeloProva.modelo;
+const CHAVE_GRATIS = modeloProva.chave;
+const NOME_GRATIS = modeloProva.nome;
+console.log(`modelo grátis da prova de custo zero: ${MODELO_GRATIS} (${NOME_GRATIS})`);
 const base = valor('--base') || path.join(saida, `iso-fiel-rolagem-${tema}`);
 const iso = criarBaseIsolada('opencode-rolagem-fiel', base);
 const xdgDataCopia = path.join(copia, 'xdg-data');
