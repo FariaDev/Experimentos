@@ -9,13 +9,13 @@
    do serve varia entre processos, medido na fatia opencode-catalogo);
    sem custo zero, erro nomeado com o valor recebido e o formato
    esperado, sem contorno de recuperação (lista vazia se reporta, não
-   se contorna). `modeloGratisDaCopia` sobe um `opencode serve`
-   efêmero com XDG_* apontando só para a cópia (mesmo padrão de
-   xournal-sintetico.mjs, lá com filtro de imagem; não é reusado de lá
-   para não mexer em código de captura real já provado que esta fatia
-   não pode re-rodar), lê o /api/model e aplica a mesma escolha.
-   Nenhum prompt é enviado; a senha do serve só existe no ambiente do
-   filho, nunca impressa. */
+   se contorna). Filtro opcional de imagem (`{imagem: true}`): exige
+   `capabilities.input` incluindo 'image' (o xournal-e2e envia a
+   captura) — o filtro que vivia duplicado em xournal-sintetico.mjs
+   foi unificado aqui. `modeloGratisDaCopia` sobe um `opencode serve`
+   efêmero com XDG_* apontando só para a cópia, lê o /api/model e
+   aplica a mesma escolha. Nenhum prompt é enviado; a senha do serve
+   só existe no ambiente do filho, nunca impressa. */
 import {randomBytes} from 'node:crypto';
 import {existsSync, mkdirSync, mkdtempSync, rmSync} from 'node:fs';
 import {homedir} from 'node:os';
@@ -63,6 +63,16 @@ const custoZero = (faixa) => [faixa.input, faixa.output, faixa.cacheLeitura ?? 0
   .every((numero) => numero === 0);
 
 /**
+ * O modelo declara entrada de imagem nas capacidades
+ * (`capabilities.input` inclui 'image')?
+ * @param {{capabilities?: unknown}} bruto @returns {boolean}
+ */
+function temEntradaImagem(bruto) {
+  const capacidades = /** @type {{input?: unknown}} */ (bruto?.capabilities);
+  return Array.isArray(capacidades?.input) && capacidades.input.includes('image');
+}
+
+/**
  * A lista `data` do /api/model (aceita o corpo completo ou a lista
  * direto). Fora do formato, erro com o valor recebido e o esperado.
  * @param {unknown} catalogo @returns {unknown[]}
@@ -80,18 +90,20 @@ function listaDoCatalogo(catalogo) {
 /**
  * Os modelos custo-zero do /api/model em ordem determinística
  * (provider/id por código de caractere): a ordem crua do serve varia
- * entre processos, a escolha não pode variar com ela.
- * @param {unknown[]} dados
+ * entre processos, a escolha não pode variar com ela. Com
+ * `exigirImagem`, só entram os que declaram entrada de imagem.
+ * @param {unknown[]} dados @param {boolean} exigirImagem
  * @returns {{provider: string, id: string, name: string, idCompleto: string}[]}
  */
-function listarCandidatos(dados) {
+function listarCandidatos(dados, exigirImagem) {
   /** @type {{provider: string, id: string, name: string, idCompleto: string}[]} */
   const candidatos = [];
   for (const bruto of dados) {
-    const modelo = /** @type {{providerID?: unknown, id?: unknown, modelID?: unknown, name?: unknown}} */ (bruto);
+    const modelo = /** @type {{providerID?: unknown, id?: unknown, modelID?: unknown, name?: unknown, capabilities?: unknown}} */ (bruto);
     const provider = typeof modelo?.providerID === 'string' ? modelo.providerID : '';
     const id = typeof modelo?.id === 'string' ? modelo.id : (typeof modelo?.modelID === 'string' ? modelo.modelID : '');
     if (!provider || !id || !custoZero(faixaDeCusto(modelo))) continue;
+    if (exigirImagem && !temEntradaImagem(modelo)) continue;
     const nome = typeof modelo?.name === 'string' && modelo.name !== '' ? modelo.name : id;
     candidatos.push({provider, id, name: nome, idCompleto: `${provider}/${id}`});
   }
@@ -101,46 +113,62 @@ function listarCandidatos(dados) {
 
 /**
  * Resumo compacto do catálogo recebido para a mensagem de erro: cada
- * modelo com os custos que o reprovaram como grátis.
- * @param {unknown[]} dados @returns {string}
+ * modelo com os custos que o reprovaram como grátis (e, com filtro de
+ * imagem, se declara entrada de imagem).
+ * @param {unknown[]} dados @param {boolean} exigirImagem @returns {string}
  */
-function resumoDeCustos(dados) {
+function resumoDeCustos(dados, exigirImagem) {
   if (dados.length === 0) return 'lista vazia (data: [])';
   const porModelo = dados.map((bruto) => {
-    const modelo = /** @type {{providerID?: unknown, id?: unknown, modelID?: unknown}} */ (bruto);
+    const modelo = /** @type {{providerID?: unknown, id?: unknown, modelID?: unknown, capabilities?: unknown}} */ (bruto);
     const provider = typeof modelo?.providerID === 'string' ? modelo.providerID : '(?)';
     const id = typeof modelo?.id === 'string' ? modelo.id : (typeof modelo?.modelID === 'string' ? modelo.modelID : '(?)');
     const faixa = faixaDeCusto(modelo);
+    const imagem = exigirImagem ? `,imagem=${temEntradaImagem(modelo)}` : '';
     return `${provider}/${id}(input=${faixa.input ?? '?'},output=${faixa.output ?? '?'}`
-      + `,cacheLeitura=${faixa.cacheLeitura ?? '?'},cacheEscrita=${faixa.cacheEscrita ?? '?'})`;
+      + `,cacheLeitura=${faixa.cacheLeitura ?? '?'},cacheEscrita=${faixa.cacheEscrita ?? '?'}${imagem})`;
   });
   return `${dados.length} modelos: ${porModelo.join(', ')}`;
 }
 
 /**
+ * Exige ao menos um candidato; sem nenhum, erro nomeado com o valor
+ * recebido e o formato esperado — a regra é parar e reportar, não recorrer.
+ * @param {{provider: string, id: string, name: string, idCompleto: string}[]} candidatos
+ * @param {unknown[]} dados @param {boolean} exigirImagem
+ */
+function exigirCandidato(candidatos, dados, exigirImagem) {
+  if (candidatos.length > 0) return;
+  const filtro = exigirImagem ? " e entrada de imagem (capabilities.input inclui 'image')" : '';
+  throw new ErroSemModeloGratis(`nenhum modelo com custo zero (input/output/cache = 0)${filtro} no /api/model;`
+    + ` recebido: ${resumoDeCustos(dados, exigirImagem)}`
+    + '; esperado: ao menos um modelo com cost {input: 0, output: 0, cache: {read: 0, write: 0}}'
+    + (exigirImagem ? " e capabilities.input incluindo 'image'" : ''));
+}
+
+/**
  * Os modelos custo-zero do /api/model em ordem determinística.
  * @param {unknown} catalogo JSON do /api/model (corpo completo ou lista data)
+ * @param {{imagem?: boolean}} [opcoes] `imagem: true` exige entrada de imagem
  * @returns {{provider: string, id: string, name: string, idCompleto: string}[]}
  */
-export function modelosCustoZeroDoCatalogo(catalogo) {
-  return listarCandidatos(listaDoCatalogo(catalogo));
+export function modelosCustoZeroDoCatalogo(catalogo, opcoes = {}) {
+  return listarCandidatos(listaDoCatalogo(catalogo), opcoes.imagem === true);
 }
 
 /**
  * O modelo grátis a usar: o primeiro custo-zero do /api/model em ordem
- * determinística. Sem nenhum, erro nomeado com o valor recebido e o
- * formato esperado — a regra é parar e reportar, não recorrer.
+ * determinística (com `imagem: true`, só os que aceitam imagem). Sem
+ * nenhum, erro nomeado com o valor recebido e o formato esperado.
  * @param {unknown} catalogo JSON do /api/model (corpo completo ou lista data)
+ * @param {{imagem?: boolean}} [opcoes] `imagem: true` exige entrada de imagem
  * @returns {{provider: string, id: string, name: string, idCompleto: string}}
  */
-export function escolherModeloGratis(catalogo) {
+export function escolherModeloGratis(catalogo, opcoes = {}) {
+  const exigirImagem = opcoes.imagem === true;
   const dados = listaDoCatalogo(catalogo);
-  const candidatos = listarCandidatos(dados);
-  if (candidatos.length === 0) {
-    throw new ErroSemModeloGratis('nenhum modelo com custo zero (input/output/cache = 0) no /api/model;'
-      + ` recebido: ${resumoDeCustos(dados)}`
-      + '; esperado: ao menos um modelo com cost {input: 0, output: 0, cache: {read: 0, write: 0}}');
-  }
+  const candidatos = listarCandidatos(dados, exigirImagem);
+  exigirCandidato(candidatos, dados, exigirImagem);
   return candidatos[0];
 }
 
@@ -153,10 +181,11 @@ export function escolherModeloGratis(catalogo) {
  * determinística (para a cadeia de fallback dos scripts). Nenhum
  * prompt é enviado — é o portão antes de qualquer envio.
  * @param {string} copia pasta com xdg-data/xdg-config da cópia do login
- * @param {{binario?: string}} [opcoes] binário do opencode (padrão ~/.opencode/bin/opencode; testes passam um fake)
+ * @param {{binario?: string, imagem?: boolean}} [opcoes] binário do opencode (padrão ~/.opencode/bin/opencode; testes passam um fake); `imagem: true` exige entrada de imagem
  * @returns {Promise<{modelo: {provider: string, id: string, name: string, idCompleto: string}, candidatos: {provider: string, id: string, name: string, idCompleto: string}[]}>}
  */
 export async function modeloGratisDaCopia(copia, opcoes = {}) {
+  const exigirImagem = opcoes.imagem === true;
   const binario = typeof opcoes.binario === 'string' && opcoes.binario !== ''
     ? opcoes.binario : path.join(homedir(), '.opencode/bin/opencode');
   if (typeof copia !== 'string' || copia.trim() === '') {
@@ -199,14 +228,12 @@ export async function modeloGratisDaCopia(copia, opcoes = {}) {
     }
     if (corpo === null) {
       throw new ErroSemModeloGratis(`/api/model da cópia não devolveu modelos em 30 leituras (base=${base});`
-        + ' recebido: lista vazia (aquecimento); esperado: {data: [...]} com ao menos um custo zero');
+        + ' recebido: lista vazia (aquecimento); esperado: {data: [...]} com ao menos um custo zero'
+        + (exigirImagem ? " e capabilities.input incluindo 'image'" : ''));
     }
-    const candidatos = listarCandidatos(/** @type {unknown[]} */ (corpo.data));
-    if (candidatos.length === 0) {
-      throw new ErroSemModeloGratis('nenhum modelo com custo zero (input/output/cache = 0) no /api/model da cópia;'
-        + ` recebido: ${resumoDeCustos(/** @type {unknown[]} */ (corpo.data))}`
-        + '; esperado: ao menos um modelo com cost {input: 0, output: 0, cache: {read: 0, write: 0}}');
-    }
+    const dados = /** @type {unknown[]} */ (corpo.data);
+    const candidatos = listarCandidatos(dados, exigirImagem);
+    exigirCandidato(candidatos, dados, exigirImagem);
     return {modelo: candidatos[0], candidatos};
   } finally {
     try { filho.kill('SIGTERM'); } catch { /* já saiu */ }
