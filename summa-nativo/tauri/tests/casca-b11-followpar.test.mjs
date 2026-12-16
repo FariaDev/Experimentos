@@ -2,9 +2,8 @@
 /* B.11 capturas-followup: os pares visuais pendentes de R1 (diálogo
    "Fim do dia"), R11 (cartão "Guardar") e R8 (imagem do histórico)
    ganham sondas do porte sob a env SUMMA_NATIVO_LADO_PROVA. Este teste
-   prova a fiação fechada: o Rust aceita os quatro modos (antes do
-   openimagepar, sem quebrar as âncoras das fatias 15/openimage), o
-   shim despacha cada um para a sua sonda sob a guarda sintética e o
+   prova a fiação fechada: o Rust aceita os quatro modos, o shim
+   despacha cada um para a sua sonda sob a guarda sintética e o
    artefato gerado carrega as sondas. Em produção (sem a env) nada
    roda — o despacho só existe dentro do bloco da sonda inerte. */
 import test from 'node:test';
@@ -12,16 +11,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {criarMetodosCartaoAtividades} from '../casca-real/cartao-atividades-shim.mjs';
+import {modoDeProvaAceito} from './apoio-modos-prova.mjs';
 
-const janelaRs = fs.readFileSync(new URL('../src-tauri/src/janela.rs', import.meta.url), 'utf8');
 const shim = fs.readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
 
-test('followpar: lado_prova_de aceita fimpar/histpar/notaguard/notapar antes do openimagepar', () => {
-  assert.match(
-    janelaRs,
-    /\| "fimpar" \| "histpar" \| "notaguard" \| "notapar" \| "openimagepar"( \| "attachpar")?( \| "attachparimg")?( \| "backuppar")?( \| "minipend")?( \| "quadropend")?( \| "phonepop")?( \| "estrutura")?( \| "pdfescala")?( \| "ladoestrutura")?( \| "mesaestrutura")?( \| "mesacorrecao")?/,
-    'os quatro modos entram na allowlist fechada do Rust',
-  );
+test('followpar: lado_prova_de aceita fimpar/histpar/notaguard/notapar', () => {
+  for (const modo of ['fimpar', 'histpar', 'notaguard', 'notapar']) {
+    assert.ok(modoDeProvaAceito(modo), `os quatro modos entram na allowlist fechada do Rust: falta ${modo}`);
+  }
 });
 
 test('followpar: o dispatch do shim chama as três sondas sob a guarda sintética', () => {

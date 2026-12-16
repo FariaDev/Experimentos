@@ -227,6 +227,7 @@ resto 58).
   **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
   **Fatia `tutor-real-tela-inteira` (15/12, `cf55a00`; mesclada em `e8cbd94` com OK Duet 03:21; item segue `[~]`):** 24 pares (3 estados × 2 temas) recapturados; estado desligado caiu de 27 para 2 falhas/tema (placeholder + `oklab`, motor); com turno, lado 146/78 e mesa 95/87 dominados por internos KaTeX/código — **ficam `[~]` até prova de que são só bordas de glifo com as mesmas caixas de parágrafo (critério do Lucas), não são diferença aceita**. **Lacunas reais de paridade (não motor):** na mesa faltam **hora + botão copiar** no porte e **bolha do usuário +92 px** (hipótese: fecho do stream no tradutor) — fatia **`tutor-mesa-correcao`** entregue local (`ad1d875`/`69d9e64`, aguardando sync/CI/Mac/MARCO): alega que hora/copiar existiam no DOM e os +92 px eram `contain-intrinsic-size:auto 160px` do WebKit; 79 ESTILO/tema de KaTeX/código com 89/89 caixas de bloco iguais. **NÃO aceito ainda (Duet 03:21):** os 79 ESTILO/tema **não viram diferença aceita** só com 89/89 caixas de bloco; para o critério do Lucas faltam **as mesmas caixas de linha/texto e as mesmas quebras de linha dentro de cada bloco KaTeX/código + prova de que o pixel diff fica só em bordas de glifo nos dois temas**. E hora/copiar/bolha precisam ser provados no produto com o **mesmo gesto travado nos dois motores** (comando + dumps no MARCO), não só num estado de captura ajustado. Até isso, item 3 segue `[~]`.
   **Duet 04:21:** a prova complementar local (`daffa13`: caixas de linha/texto e quebras de KaTeX/código + pixel diff) foi aceita como honesta, e o par antes×depois/gesto (mouseMoved CDP × CGEvent moveabs no centro da resposta, bolha na vista e volta ao fundo) foi aceito para hora/copiar/bolha; mas os **79 ESTILO/tema e o bloco de código seguem `[~]`**, NÃO viram diferença aceita: há deslocamento de layout (borda do `pre` 1 px acima, caixa `[813,357,364,72]` × `[813,356,364,71]`) e caixa de texto diferente (`const` 45 × 47 px, empurrando tokens +2 px). Próximo passo provável: comparar a fonte monoespaçada resolvida nos dois motores (`computed font-family`, fonte efetiva, `line-height`, padding do `pre`) para ver se é fallback diferente e corrigível. Branch `t3/tutor-mesa-correcao` em `c716cb9` (sync com fase-1 `6c03ba2`, conflitos unidos: shim-boot com as duas sondas `sondaMesa`/`sondarProvaMesaCorrecao` e helpers únicos, casca regenerada `sha256-eZcT5I2vm7+awFzmzE6n9qDgnBXBU+U9m/nw9edW9Fw=` 3×, whitelist Rust com os 3 modos, 8 guardas combinadas); CI branch `49744499764` verde 3 SOs; Mac `orq3/suite-tutor-mesa-correcao-c716cb9.log` verde md5 `aa5f7d7fb16c459aa28fadbff79e0f30`, janela 10/10 55,7 s, atualizador 4/4, reais 3283 iguais; gates locais `npm test` 952/0/3, check 356, fidelidade 673. Aguarda OK do Duet (orquestradora 5).
+  **Fatia `tutor-pre-mono` (16/12, mesclada em `6364fb7` com OK Duet 12:25; item segue `[~]`):** no WebKit (darwin/linux, gate `plataformaUsaCorrecoesWebKit`; nada inserido em win32) a face IBM Plex Mono 600 usa o arquivo Medium e `.message [data-hl="kw"]` ganha `-webkit-text-stroke:0.5px currentColor`; `pre` com `font-family:var(--font-mono);line-height:23.75px`. Medido no macOS: tinta do `const` fiel 757,0 px² / traço 4,369 px × porte 758,2 / 4,400, avanço 45 px igual; estrutural 72/72 por tema (71 MathML oculto + 1 `oklab`); pixel 0 forte fora de glifo. **Novo `[~]` com dono porte/orquestradora:** o negrito sintético no WebKitGTK (Linux) e o WebView2 (Windows) não foram medidos de verdade, só pelo teste do gate; o resíduo KaTeX ≤0,45 px e a regra de stroke aguardam decisão do Duet pela regra 1 (09:13).
 
 - [~] Host OpenCode (processo, providers/modelos, cancelamento)
   **Catálogo de modelos diverge (Duet 16/12 10:22, `[~]`, dono porte/orquestradora, fatia `opencode-catalogo`):** na prova do Xournal o porte conectou com 92 modelos e aceitou `opencode/nemotron-3.5-super-vl-free`; a fiel conectou com 126 e recusou esse, `opencode/deepseek-v4.1-flash-free` e `opencode/muse-ember-1.1-free` (`modelUnavailable`), aceitando `opencode-go/subq-savant-1.4-free`. Medir os dois lados com o mesmo serve e a config nova da `opencode-paridade-estrutural`. Também na fila: título da sessão ("Sessão de 16/12…" × "Conversa 1") e sufixo "Plano · agora…" (diferenças de texto) e os 636 CAIXA fora da vista do popover de modelos (não aceitos como motor; fatia `opencode-popover-rolagem`).
@@ -291,10 +292,21 @@ resto 58).
     ainda negava a virada sob o `[x]` foi removido; nenhuma caixa
     mudou nesta nota.
   - [~] Foto por celular (`phoneStart`/`phoneStop`/`phoneStatus` +
-    `onPhoneEvent`): stubs nomeados com o snapshot fiel desligado/erro,
-    logados (followup R12, DECISÃO D23) — dono: fatia do host do telefone
-    (HTTP/QR/Bend no Rust) ou arquivar por DECISÃO; visível sim (sem QR).
-    `phoneStatus` é morto na 1.5.3 (sem chamador): não portar além do stub.
+    `onPhoneEvent`): real no porte (DECISÃO D23, `tauri/RESULTADO-B11-PHONE.md`):
+    os métodos chamam `casca_phone_start/stop/status` do Rust, cujo servidor
+    HTTP na rede local (`src-tauri/src/phone.rs`) serve a página do QR e recebe
+    as fotos (`POST /<token>/photo`); o `phone-event` chega ao `onPhoneEvent`
+    do renderer byte-fiel. `phoneStatus` é morto na 1.5.3 (sem chamador) e
+    devolve o snapshot desligado fiel. Par estrutural travado
+    (`tauri/RESULTADO-PHONE-PAR-ESTRUTURAL.md`, mesclado em `b3c4980`): página
+    do celular 31/31, 0 falhas, 0 pixel diferente nos dois temas (CSP da
+    página = `deCsp` da fiel); popover do QR 11/11 com 1 CAIXA/tema, aceita pelo
+    Duet em 16/12 15:49 como diferença de motor só no macOS (critério 09:13;
+    mesma fonte resolvida, line-height 15,95 px e padding iguais, cascata
+    1,05 px; `tauri/RESULTADO-PHONE-SONDA-FONTE.md`). Segue `[~]` até a revisão
+    visual do lote pelo Duet; lacunas: só macOS, só o estado `waiting`
+    (`received`/`stopped`/`expired`/`error` sem par), uma medição por lado.
+    Dono: porte/orquestradora.
 - [x] Biblioteca de conversas, retomar, exportar conversa (B.8;
   exportar já real na B.3). Fechado pela fatia R2 da revisão
   geral B.11 (`RESULTADO-B11-R2.md`): os três métodos reais sobre

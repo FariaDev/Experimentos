@@ -18,6 +18,7 @@ import path from 'node:path';
 import reviewschedule from '../casca-real/src/generated/reviewschedule.core.js';
 import {currentTaskId, sanitizeStudyPlan} from '../casca-real/src/study/study-plan.mjs';
 import {planoLimpo, escreverSementeMesaLimpa} from '../scripts/semente-mesa-limpa.mjs';
+import {modoDeProvaAceito} from './apoio-modos-prova.mjs';
 
 const dirLimpo = fs.mkdtempSync(path.join(os.tmpdir(), 'summa-exportwhere-'));
 after(() => fs.rmSync(dirLimpo, {recursive: true, force: true}));
@@ -61,8 +62,7 @@ test('revisão limpa: item único vencendo no futuro, id do núcleo gerado', () 
 });
 
 test('a sonda exportpend está na allowlist Rust e no artefato da casca', () => {
-  const janelaRs = fs.readFileSync(new URL('../src-tauri/src/janela.rs', import.meta.url), 'utf8');
-  assert.match(janelaRs, /\| "exportpend"( \| "fimpar" \| "histpar" \| "notaguard" \| "notapar")?( \| "openimagepar")?( \| "attachpar")?( \| "attachparimg")?( \| "backuppar")?( \| "minipend")?( \| "quadropend")?( \| "phonepop")?( \| "estrutura")?( \| "pdfescala")?( \| "ladoestrutura")?( \| "mesaestrutura")?( \| "mesacorrecao")?/, 'lado_prova_de aceita exportpend');
+  assert.ok(modoDeProvaAceito('exportpend'), 'lado_prova_de aceita exportpend');
   const cascaHtml = fs.readFileSync(new URL('../casca.html', import.meta.url), 'utf8');
   assert.match(cascaHtml, /sondaExportPend/, 'bloco embutido carrega a sonda de exportar');
   assert.match(cascaHtml, /guarda sintetica visivel=/, 'sonda guarda a matéria sintética antes de clicar');

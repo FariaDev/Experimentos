@@ -8,10 +8,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
+import {modoDeProvaAceito} from './apoio-modos-prova.mjs';
 
 test('sonda backuppar: Rust aceita o modo, shim despacha e o artefato carrega a sonda', () => {
-  const janelaRs = fs.readFileSync(new URL('../src-tauri/src/janela.rs', import.meta.url), 'utf8');
-  assert.match(janelaRs, /\| "backuppar"( \| "minipend")?( \| "quadropend")?( \| "phonepop")?( \| "estrutura")?( \| "pdfescala")?( \| "ladoestrutura")?( \| "mesaestrutura")?( \| "mesacorrecao")?/, 'lado_prova_de aceita backuppar');
+  assert.ok(modoDeProvaAceito('backuppar'), 'lado_prova_de aceita backuppar');
   const shim = fs.readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
   assert.match(shim, /modo === 'backuppar'/, 'o dispatch chama a sonda');
   assert.match(shim, /sondarProvaBackupPar/, 'a sonda existe no shim');

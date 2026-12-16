@@ -11,6 +11,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {modoDeProvaAceito} from './apoio-modos-prova.mjs';
 
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const ler = (/** @type {string} */ relativo) => readFileSync(path.join(RAIZ, relativo), 'utf8');
@@ -103,8 +104,7 @@ test('produtor do gesto: item de menu, evento oficial e assinatura no shim apont
 });
 
 test('sonda de prova ggb: o Rust aceita o modo e o shim despacha com os marcos do gesto', () => {
-  const janelaRs = ler('src-tauri/src/janela.rs');
-  assert.match(janelaRs, /\| "ggb" \| "peca12"/, 'lado_prova_de aceita o modo ggb (união com os modos das fatias 12/15)');
+  assert.ok(modoDeProvaAceito('ggb'), 'lado_prova_de aceita o modo ggb');
   const shim = ler('casca-real/shim-boot.mjs');
   assert.match(shim, /if \(modo === 'ggb'\)/, 'a sonda despacha o modo ggb');
   for (const marco of ['pronta-atalho', 'atalho-ok', 'pronta-menu', 'menu-ok']) {

@@ -1,0 +1,254 @@
+{
+  "fontes": [
+    "fiel: /Volumes/Hd 1tb/summa-slices/tutor-pre-mono/summa-nativo/tauri/capturas-tutor-pre-mono/rodada2",
+    "porte-antes: /Volumes/Hd 1tb/summa-slices/tutor-pre-mono/summa-nativo/tauri/capturas-tutor-pre-mono/antes",
+    "porte-r1: /Volumes/Hd 1tb/summa-slices/tutor-pre-mono/summa-nativo/tauri/capturas-tutor-pre-mono/depois",
+    "porte-depois: /Volumes/Hd 1tb/summa-slices/tutor-pre-mono/summa-nativo/tauri/capturas-tutor-pre-mono/rodada2"
+  ],
+  "temas": {
+    "claro": {
+      "fiel": {
+        "recorte": {
+          "x": 1644,
+          "y": 798,
+          "w": 104,
+          "h": 51
+        },
+        "cores": {
+          "fundo": [
+            244,
+            244,
+            244
+          ],
+          "tinta": [
+            153,
+            50,
+            159
+          ]
+        },
+        "areaTinta": 757,
+        "areaMascara50": 764,
+        "esqueletoPx": 178,
+        "larguraMediaTraco": 4.369,
+        "caixaTinta": [
+          8,
+          15,
+          93,
+          37
+        ]
+      },
+      "porte-antes": {
+        "recorte": {
+          "x": 1644,
+          "y": 798,
+          "w": 104,
+          "h": 51
+        },
+        "cores": {
+          "fundo": [
+            244,
+            244,
+            244
+          ],
+          "tinta": [
+            153,
+            50,
+            159
+          ]
+        },
+        "areaTinta": 701.7,
+        "areaMascara50": 701,
+        "esqueletoPx": 167,
+        "larguraMediaTraco": 4.161,
+        "caixaTinta": [
+          8,
+          16,
+          97,
+          37
+        ]
+      },
+      "porte-r1": {
+        "recorte": {
+          "x": 1644,
+          "y": 800,
+          "w": 104,
+          "h": 51
+        },
+        "cores": {
+          "fundo": [
+            244,
+            244,
+            244
+          ],
+          "tinta": [
+            153,
+            50,
+            159
+          ]
+        },
+        "areaTinta": 545.5,
+        "areaMascara50": 539,
+        "esqueletoPx": 184,
+        "larguraMediaTraco": 3.25,
+        "caixaTinta": [
+          8,
+          15,
+          93,
+          35
+        ]
+      },
+      "porte-depois": {
+        "recorte": {
+          "x": 1644,
+          "y": 799,
+          "w": 104,
+          "h": 51
+        },
+        "cores": {
+          "fundo": [
+            244,
+            244,
+            244
+          ],
+          "tinta": [
+            153,
+            50,
+            159
+          ]
+        },
+        "areaTinta": 758.2,
+        "areaMascara50": 768,
+        "esqueletoPx": 173,
+        "larguraMediaTraco": 4.4,
+        "caixaTinta": [
+          8,
+          15,
+          93,
+          36
+        ]
+      }
+    },
+    "escuro": {
+      "fiel": {
+        "recorte": {
+          "x": 1644,
+          "y": 798,
+          "w": 104,
+          "h": 51
+        },
+        "cores": {
+          "fundo": [
+            38,
+            38,
+            38
+          ],
+          "tinta": [
+            187,
+            124,
+            215
+          ]
+        },
+        "areaTinta": 756.6,
+        "areaMascara50": 764,
+        "esqueletoPx": 178,
+        "larguraMediaTraco": 4.369,
+        "caixaTinta": [
+          8,
+          15,
+          93,
+          37
+        ]
+      },
+      "porte-antes": {
+        "recorte": {
+          "x": 1644,
+          "y": 798,
+          "w": 104,
+          "h": 51
+        },
+        "cores": {
+          "fundo": [
+            38,
+            38,
+            38
+          ],
+          "tinta": [
+            187,
+            124,
+            215
+          ]
+        },
+        "areaTinta": 701.5,
+        "areaMascara50": 699,
+        "esqueletoPx": 168,
+        "larguraMediaTraco": 4.16,
+        "caixaTinta": [
+          8,
+          16,
+          97,
+          37
+        ]
+      },
+      "porte-r1": {
+        "recorte": {
+          "x": 1644,
+          "y": 800,
+          "w": 104,
+          "h": 51
+        },
+        "cores": {
+          "fundo": [
+            38,
+            38,
+            38
+          ],
+          "tinta": [
+            187,
+            124,
+            215
+          ]
+        },
+        "areaTinta": 545.2,
+        "areaMascara50": 539,
+        "esqueletoPx": 184,
+        "larguraMediaTraco": 3.25,
+        "caixaTinta": [
+          8,
+          15,
+          93,
+          35
+        ]
+      },
+      "porte-depois": {
+        "recorte": {
+          "x": 1644,
+          "y": 799,
+          "w": 104,
+          "h": 51
+        },
+        "cores": {
+          "fundo": [
+            38,
+            38,
+            38
+          ],
+          "tinta": [
+            187,
+            124,
+            215
+          ]
+        },
+        "areaTinta": 757.7,
+        "areaMascara50": 769,
+        "esqueletoPx": 173,
+        "larguraMediaTraco": 4.405,
+        "caixaTinta": [
+          8,
+          15,
+          93,
+          36
+        ]
+      }
+    }
+  }
+}

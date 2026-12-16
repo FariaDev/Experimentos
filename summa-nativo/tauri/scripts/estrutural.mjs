@@ -28,6 +28,46 @@ export function extrairFonteDespejo(fonteShim) {
   return fonteShim.slice(inicio + INICIO.length, fim).trim();
 }
 
+const INICIO_MEDICAO_PRE_MONO = '/* INICIO-MEDICAO-PRE-MONO */';
+const FIM_MEDICAO_PRE_MONO = '/* FIM-MEDICAO-PRE-MONO */';
+
+/**
+ * Extrai a fonte autônoma da medição pré/código/KaTeX (fatia
+ * tutor-pre-mono) de entre os marcadores do shim.
+ * @param {string} fonteShim texto integral de casca-real/shim-boot.mjs
+ * @returns {string} código de `medirPreMono`, pronto para avaliar na fiel via CDP
+ */
+export function extrairFonteMedicaoPreMono(fonteShim) {
+  const inicio = fonteShim.indexOf(INICIO_MEDICAO_PRE_MONO);
+  const fim = fonteShim.indexOf(FIM_MEDICAO_PRE_MONO);
+  if (inicio < 0 || fim <= inicio) {
+    throw new Error(
+      `marcadores da medição pré-mono ausentes ou fora de ordem no shim (recebido: inicio=${inicio}, fim=${fim}; esperado: ${INICIO_MEDICAO_PRE_MONO} antes de ${FIM_MEDICAO_PRE_MONO})`,
+    );
+  }
+  return fonteShim.slice(inicio + INICIO_MEDICAO_PRE_MONO.length, fim).trim();
+}
+
+const INICIO_SONDA_FONTE_POPOVER = '/* INICIO-SONDA-FONTE-POPOVER */';
+const FIM_SONDA_FONTE_POPOVER = '/* FIM-SONDA-FONTE-POPOVER */';
+
+/**
+ * Extrai a fonte autônoma da sonda de fonte do popover do QR (fatia
+ * phone-sonda-fonte) de entre os marcadores do shim.
+ * @param {string} fonteShim texto integral de casca-real/shim-boot.mjs
+ * @returns {string} código de `medirFontePopover`, pronto para avaliar na fiel via CDP
+ */
+export function extrairFonteSondaFontePopover(fonteShim) {
+  const inicio = fonteShim.indexOf(INICIO_SONDA_FONTE_POPOVER);
+  const fim = fonteShim.indexOf(FIM_SONDA_FONTE_POPOVER);
+  if (inicio < 0 || fim <= inicio) {
+    throw new Error(
+      `marcadores da sonda de fonte ausentes ou fora de ordem no shim (recebido: inicio=${inicio}, fim=${fim}; esperado: ${INICIO_SONDA_FONTE_POPOVER} antes de ${FIM_SONDA_FONTE_POPOVER})`,
+    );
+  }
+  return fonteShim.slice(inicio + INICIO_SONDA_FONTE_POPOVER.length, fim).trim();
+}
+
 /**
  * Relógio e durações ao vivo não são paridade: viram um token só.
  * @param {string} texto @returns {string}

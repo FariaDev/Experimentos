@@ -17,6 +17,26 @@ export const TEXTO_OPENCODE_AUSENTE = 'O OpenCode não está instalado.';
 export const TEXTO_SEM_REGISTRO_SESSAO = 'O registro desta sessão está indisponível. O arquivo foi preservado; comece outra sessão.';
 
 /**
+ * Absolutiza cada `url(...)` relativa de um `src` de @font-face contra a URL
+ * da folha de estilo: o shim declara a face 600 do IBM Plex Mono com a mesma
+ * fonte Medium da fiel (`document.styleSheets` traz URLs relativas; sem a
+ * folha como base o FontFace resolveria contra o documento).
+ * @param {string} src valor de `src` da CSSFontFaceRule
+ * @param {string} href URL da folha de estilo (`sheet.href`)
+ * @returns {string} o `src` com `url(...)` relativas viradas absolutas
+ */
+export function absolutizarUrlsFonte(src, href) {
+  if (typeof src !== 'string' || src.trim() === '') {
+    throw new Error(`src=${JSON.stringify(src)}; esperado o descritor src de @font-face não vazio`);
+  }
+  if (typeof href !== 'string' || href === '') return src;
+  return src.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (todo, _aspas, url) => {
+    if (/^(?:data:|https?:|blob:|file:|tauri:)/i.test(url)) return todo;
+    return `url("${new URL(url, href).href}")`;
+  });
+}
+
+/**
  * Ponte do contrato de medição: as marcas `summa:*` do renderer real
  * (`startup-marks.mjs`) viram `primeira_pintura` / `primeira_pagina_pdf`
  * via `emitir_evento` quando `SUMMA_NATIVO_MEDIR=1`. O observador acumula

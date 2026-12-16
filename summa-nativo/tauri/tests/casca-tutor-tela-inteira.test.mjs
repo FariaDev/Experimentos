@@ -13,11 +13,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {modoDeProvaAceito} from './apoio-modos-prova.mjs';
 
 const shim = readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
 const casca = readFileSync(new URL('../casca.html', import.meta.url), 'utf8');
-const janelaRs = readFileSync(new URL('../src-tauri/src/janela.rs', import.meta.url), 'utf8');
-const libRs = readFileSync(new URL('../src-tauri/src/lib.rs', import.meta.url), 'utf8');
 
 test('dispatch roteia ladoestrutura e mesaestrutura para turno + despejo na mesma execução', () => {
   assert.ok(shim.includes("modo === 'ladoestrutura'"), 'dispatch conhece ladoestrutura');
@@ -33,11 +32,9 @@ test('despejo e gravação moram num helper único usado pela sonda estrutura', 
     'helper chamado pela estrutura e pelos dois modos combinados');
 });
 
-test('whitelist do Rust aceita os dois modos e o teste do Rust os lista', () => {
-  assert.ok(janelaRs.includes('"ladoestrutura"'), 'janela.rs aceita ladoestrutura');
-  assert.ok(janelaRs.includes('"mesaestrutura"'), 'janela.rs aceita mesaestrutura');
-  assert.ok(libRs.includes('"ladoestrutura"'), 'teste do Rust lista ladoestrutura');
-  assert.ok(libRs.includes('"mesaestrutura"'), 'teste do Rust lista mesaestrutura');
+test('whitelist do Rust aceita os dois modos', () => {
+  assert.ok(modoDeProvaAceito('ladoestrutura'), 'janela.rs aceita ladoestrutura');
+  assert.ok(modoDeProvaAceito('mesaestrutura'), 'janela.rs aceita mesaestrutura');
 });
 
 test('laços de envio param quando o turno pintou, sem depender só do ocupado', () => {

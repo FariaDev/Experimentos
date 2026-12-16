@@ -21,13 +21,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {modoDeProvaAceito} from './apoio-modos-prova.mjs';
 
 import {criarTradutorTutor} from '../casca-real/tutor-fake.mjs';
 
 const shim = readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
 const casca = readFileSync(new URL('../casca.html', import.meta.url), 'utf8');
-const janelaRs = readFileSync(new URL('../src-tauri/src/janela.rs', import.meta.url), 'utf8');
-const libRs = readFileSync(new URL('../src-tauri/src/lib.rs', import.meta.url), 'utf8');
 
 test('tradutor: message_end carrega o timestamp do primeiro delta (a hora da mesa nasce dele)', () => {
   /** @type {Array<Record<string, any>>} */
@@ -100,9 +99,8 @@ test('sonda trava a bolha do usuário na vista e espera o hover real antes do de
   assert.ok(shim.includes("invoke('casca_ggb_guardados_ler'"), 'sentinela lida do runtime isolado');
 });
 
-test('whitelist do Rust aceita mesacorrecao e o teste do Rust o lista', () => {
-  assert.ok(janelaRs.includes('"mesacorrecao"'), 'janela.rs aceita mesacorrecao');
-  assert.ok(libRs.includes('"mesacorrecao"'), 'teste do Rust lista mesacorrecao');
+test('whitelist do Rust aceita mesacorrecao', () => {
+  assert.ok(modoDeProvaAceito('mesacorrecao'), 'janela.rs aceita mesacorrecao');
 });
 
 test('casca.html regenerado carrega a fiação da sonda mesacorrecao', () => {

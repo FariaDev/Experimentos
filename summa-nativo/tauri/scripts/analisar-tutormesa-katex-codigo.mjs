@@ -15,7 +15,10 @@ import pixelmatch from 'pixelmatch';
 import {PNG} from 'pngjs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
-const DIR = join(RAIZ, 'capturas-tutor-mesa-correcao', 'depois');
+const pastaArg = process.argv.indexOf('--dir');
+const DIR = pastaArg >= 0 && process.argv[pastaArg + 1]
+  ? join(process.cwd(), process.argv[pastaArg + 1])
+  : join(RAIZ, 'capturas-tutor-mesa-correcao', 'depois');
 const TEMAS = ['claro', 'escuro'];
 const LADOS = ['fiel', 'porte'];
 const ESCALA = 2; // PNG 2380×1526 para viewport 1190×763 (DPR 2)
