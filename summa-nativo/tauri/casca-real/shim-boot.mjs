@@ -1443,6 +1443,25 @@ function aplicarEstiloCheckboxPlano() {
   registrarReal('checkboxPlano', 'override da checkbox do Plano aplicado (caixa 14px, raio 2px)');
 }
 
+/** Seção Provas do Plano inteiro (plano-inteiro, 15/12): sem
+ *  `line-height` declarado na fiel, o normal de 11px mede 15px no
+ *  Chromium contra 14px no WebKit e o de 12px mede 16px contra 15px
+ *  (mesma família da altura-linha) — título, nome e data encurtam e
+ *  os ícones das ferramentas da prova sobem 2px no porte (5 CAIXA
+ *  por tema nos despejos travados). Fixados só os três valores
+ *  medidos na fiel, só nas classes da seção. */
+function aplicarEstiloPlanoLineHeight() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-plano-line-height')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-plano-line-height';
+  estilo.textContent = '.study-plan-exams h3{line-height:15px}'
+    + '.study-plan-exam-name{line-height:16px}'
+    + '.study-plan-exam time{line-height:16px}';
+  document.head.appendChild(estilo);
+  registrarReal('planoLineHeight', 'override de line-height da seção Provas aplicado (15px/16px)');
+}
+
 /** Geometria do diálogo de Backup (comparador-caixa, 15/12; despejos
  *  fiel×porte de `capturas-recaptura-isolada/backup-*-estrutura.json`):
  *  21 CAIXA por tema, duas causas medidas nos rects. (1) Altura −2:
@@ -3987,6 +4006,7 @@ const deskReal = {
       aplicarEstiloSpinnerPagina();
       aplicarEstiloBackupGeometria();
       aplicarEstiloCheckboxPlano();
+      aplicarEstiloPlanoLineHeight();
       aplicarEstiloAlcaTextarea();
       aplicarEstiloCheckboxBackup();
       aplicarEstiloCampoPastaBackup();

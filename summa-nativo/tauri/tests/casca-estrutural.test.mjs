@@ -303,6 +303,15 @@ test('checkbox do Plano: override escopado repõe caixa 14px de raio 2px da fiel
   assert.doesNotMatch(shim, /(^|\n)input\[type=checkbox\]\{[^}]*appearance:none/, 'sem regra genérica: o escopo é a linha do Plano');
 });
 
+test('plano inteiro: line-height da seção Provas repõe os 15px/16px medidos na fiel (ícones dy=2)', () => {
+  const shim = ler('casca-real/shim-boot.mjs');
+  assert.match(shim, /document\.getElementById\('shim-plano-line-height'\)/, 'guarda de idempotência presente');
+  assert.match(shim, /\.study-plan-exams h3\{line-height:15px\}/, 'título Provas (11px) com os 15px medidos na fiel (porte pintava 14px)');
+  assert.match(shim, /\.study-plan-exam-name\{line-height:16px\}/, 'nome da prova (12px) com os 16px medidos na fiel (porte pintava 15px)');
+  assert.match(shim, /\.study-plan-exam time\{line-height:16px\}/, 'data da prova (12px) com os mesmos 16px medidos');
+  assert.match(shim, /aplicarEstiloPlanoLineHeight\(\);/, 'o boot aplica o override de line-height do Plano');
+});
+
 test('alça de redimensionar: dois traços curtos recuados do canto, como na fiel', () => {
   const shim = ler('casca-real/shim-boot.mjs');
   assert.match(shim, /textarea::-webkit-resizer\{background-color:transparent;'\s*\+ 'background-image:linear-gradient\(135deg/, 'cada traço é uma faixa diagonal própria, sem listra repetida');

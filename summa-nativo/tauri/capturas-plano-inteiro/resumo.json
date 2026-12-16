@@ -1,0 +1,30 @@
+{
+  "fatia": "plano-inteiro",
+  "itemParidade": "8 (segue [~]; nao marcado [x])",
+  "metodo": "fiel 1.5.3 ref153 via scripts/capturar-153-b7.mjs (CDP, despejo ESTRUTURA_SAIDA_PLANO) x porte scripts/provar-tauri-b7.mjs plano (sonda SUMMA_NATIVO_LADO_PROVA=estrutura, estrutural-do-log.mjs); comparador scripts/estrutural-comparar.mjs pagina inteira sem escopo, tolerancia 1px",
+  "viewport": {"boundsCss": [1100, 700], "fotoDevicePx": [2200, 1400], "linhasPorDespejo": 268, "locale": "pt-BR nos 4 despejos de cada etapa"},
+  "semente": "sintetica propia (base plano-inteiro-prova): livro a506f3df923b... (12pp), review.json/review-schedule.json semeados pelo porte (due 20802/20803/20805), plano B.7 (3 tarefas, 1 prova hoje+3); snapshots por tema; tutor-sessoes.json removido dos snapshots depois para a sessao nascer no boot",
+  "estados": "popover Plano aberto sobre Caderno (Para hoje 1 de 1, card Qual e a derivada de x^2?, Proximos, tutor lateral): tarefa marcada riscada + tarefa agora desmarcada destacada + tarefa desmarcada, contador 1 de 3, Observacoes preenchidas, Provas com 1 item (18/12/2026) + ofertas; estado vazio puro NAO capturado (porte reposa plano sintetico quando vazio, DECISAO B.7 n.8)",
+  "antes": {
+    "claro": {"linhas": [268, 268], "falhas": 49, "ESTILO": 41, "CAIXA": 6, "ATTR": 1, "TEXTO": 1},
+    "escuro": {"linhas": [268, 268], "falhas": 49, "ESTILO": 41, "CAIXA": 6, "ATTR": 1, "TEXTO": 1}
+  },
+  "depois": {
+    "claro": {"linhas": [268, 268], "falhas": 30, "ESTILO": 29, "ATTR": 1, "CAIXA": 0, "TEXTO": 0},
+    "escuro": {"linhas": [268, 268], "falhas": 30, "ESTILO": 29, "ATTR": 1, "CAIXA": 0, "TEXTO": 0}
+  },
+  "residalDepoisPorTema": {
+    "checkboxPlanoEstilo": 27,
+    "sessaoAttrMinuto": 1,
+    "composerPlaceholderHostEstilo": 1,
+    "oklabSerializacao": 1,
+    "caixaMaior1px": 0,
+    "texto": 0,
+    "faltaSobraErroVisivel": 0
+  },
+  "correcoes": [
+    "shim aplicarEstiloPlanoLineHeight (shim-boot.mjs): line-height 15px/16px medidos na secao Provas — mata os 3 CAIXA dy=2 dos icones da prova por tema",
+    "apoio-shim novaDescricao: rotulo da sessao nova no formato data/hora do host fiel — mata TEXTO+ATTR(rotulo)+3 CAIXA da sessao por tema; resta 1 ATTR de minuto de parede",
+    "harness provar-tauri-b7 (cenario plano): cursor sai da janela antes da sonda armar — mata 12 ESTILO de hover do gatilho por tema"
+  ]
+}
