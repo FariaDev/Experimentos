@@ -46,7 +46,10 @@ test('sonda do lateral: clique de envio repetido até o turno ocupar', () => {
   const idxLiquidado = fonte.indexOf("'turno do lateral liquidado'");
   assert.ok(idxPreenche >= 0 && idxEnvio > idxPreenche, 'o envio é sondado depois de preencher');
   assert.ok(idxLiquidado > idxEnvio, 'a liquidação só vem depois do envio confirmado');
-  assert.match(fonte, /while \(enviosLateral < 12 && !lateral\.tradutorOcupado\(\)\)/, 'máximo de 12 cliques, sem laço infinito');
+  /* 16/12 (tutor-real-tela-inteira): o laço também para quando o turno já
+     pintou (`!turnoPintado()`), evitando reenvios empilhados quando o fake
+     liquida entre sondagens; o teto de 12 cliques continua obrigatório. */
+  assert.match(fonte, /while \(enviosLateral < 12 && !lateral\.tradutorOcupado\(\)/, 'máximo de 12 cliques, sem laço infinito');
   /* Varredura G3 (14/12): sair quando a caixa esvazia absolvía o turno
      perdido na troca de sessão do connect (mensagens=0) — o laço só
      sai ocupado, re-preenchendo a caixa que um clique tiver esvaziado. */
