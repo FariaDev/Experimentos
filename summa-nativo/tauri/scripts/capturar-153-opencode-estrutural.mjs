@@ -23,13 +23,12 @@ import {
   registrarRaizDaProva,
 } from './isolamento-captura.mjs';
 import {expandirDespejo, extrairFonteDespejo} from './estrutural.mjs';
+import {modeloGratisDaCopia} from './modelo-gratis-ao-vivo.mjs';
 
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const REF_DESK = process.env.SUMMA153_REF_DESK || '/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153';
 const BINARIO_ELECTRON = path.join(REF_DESK, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
 const CURSO = 'Curso sintético — opencode real';
-const MODELO_GRATIS = 'opencode/muse-ember-1.1-free';
-const NOME_GRATIS = 'Muse Ember 1.1 Free';
 const BOUNDS = {x: 40, y: 50, width: 1100, height: 700};
 
 const argv = process.argv.slice(2);
@@ -51,6 +50,16 @@ registrarRaizDaProva(iso, xdgConfigCopia);
 const RUNTIME = path.join(iso.base, 'runtime153');
 const BINARIO_OPENCODE_REAL = path.join(process.env.HOME || '', '.opencode/bin/opencode');
 if (!existsSync(BINARIO_OPENCODE_REAL)) throw new Error(`OpenCode real não achado em ${BINARIO_OPENCODE_REAL}`);
+/* Modelo grátis escolhido AO VIVO na cópia (regra do projeto de 16/12:
+   nada do mundo externo fixo no script; o antigo grátis fixo saiu do
+   plano gratuito e travou capturas por horas). Mesma escolha do porte
+   (provar-tauri-opencode-estrutural): custo zero no /api/model, ordem
+   determinística. */
+const {modelo: GRATIS_AO_VIVO, candidatos: GRATIS_CANDIDATOS} = await modeloGratisDaCopia(copia);
+const MODELO_GRATIS = GRATIS_AO_VIVO.idCompleto;
+const NOME_GRATIS = GRATIS_AO_VIVO.name;
+console.log(`modelo grátis ao vivo: ${MODELO_GRATIS} (${JSON.stringify(NOME_GRATIS)}); `
+  + `${GRATIS_CANDIDATOS.length} custo-zero na cópia`);
 
 function semearRuntime() {
   const pastaCurso = path.join(RUNTIME, 'Estudo (B.1)');
