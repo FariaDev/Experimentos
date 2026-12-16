@@ -214,3 +214,61 @@ Commits da opção A (com merge): `06d2f50`, `1a9c408`, `700f251`,
 `4c3a771`, `3f5830c`. Item 10 segue `[~]` até revisão/merge do
 Duet. Disco final: ver `df -k /` no relatório da entrega.
 
+## Adendo 2026-12-16 — DECISÃO FINAL C (NSIS-only): verde
+
+O Duet confirmou na fiel que o instalador Windows publicado é
+NSIS: `scripts/build-windows-installer.mjs:2` monta o
+`Summa-Setup-X.Y.Z.exe` com `makensis` sobre `scripts/summa.nsi`
+(`build-windows-installer.mjs:63,91`), instalador por usuário sem
+administrador (`scripts/summa.nsi:1`: `%LOCALAPPDATA%\Programs\Summa`,
+menu Iniciar do usuário, HKCU). `windows-install.cjs` é o fluxo
+alternativo por usuário (ADR 0005). A fiel não publica MSI — MSI
+não é entregável da fiel, então a opção C fecha esta fatia:
+
+- Prova do CI: assert permanente só no NSIS (AUMID da fiel no
+  atalho antes de lançar + notificação aceita pelo plugin e pelo
+  WinRT direto). O MSI segue instalado e medido no log
+  (pré/pós/app/toast) **sem assert**.
+- Runtime: garante somente o atalho do usuário
+  (`%APPDATA%\...\Programs\Summa.lnk`), paridade com
+  `ensureStartMenuShortcut` da fiel. A atualização de atalhos
+  comuns foi removida (código e teste), com guarda nova
+  (sem `achar_summa_lnk`, sem leitura de `%ProgramData%`).
+
+Run verde completa:
+[49706300602](https://github.com/FariaDev/Experimentos/actions/runs/49706300602)
+(`success` nos três SOs; log da prova no artefato
+`prova-instalador-windows`):
+
+```
+PROVA-RESUMO|aumidFiel=br.com.fariadev.mesa-de-estudos|aumidOk=true|aumidMsiPre=dev.fariaexperiments.summa-nativo-tauri|notificacaoAceitaOk=true|detalhe=nsis:aumidPre=br.com.fariadev.mesa-de-estudos/aumidPos=br.com.fariadev.mesa-de-estudos/app=true/toastDireto=true msi:aumidPre=dev.fariaexperiments.summa-nativo-tauri/aumidPos=dev.fariaexperiments.summa-nativo-tauri/app=true/toastDireto=true
+```
+
+Ou seja: NSIS com a fiel antes do lançamento; MSI medido com o
+identifier pré/pós (esperado, sem assert) e **sem crash** — o app
+lançado pelo MSI entregou a notificação (`app=true`) com o runtime
+só no usuário.
+
+Crash `0xC0000005` (run 49690424096, causa provável): a leitura/
+escrita COM (`IShellLinkW`/`IPropertyStore`) sobre o atalho
+advertised comum do MSI em `%ProgramData%` — nunca separada em
+ler×gravar porque a decisão C removeu o caminho; o runtime não
+toca mais atalhos comuns.
+
+Commits desta rodada (sem trailer): merge `6c011b8` (fase-1 com
+ci-rapido: concurrency/cache/fast-path/permissions, sem conflito
+no workflow — passo de prova preservado) e `f4321c2` (decisão C).
+Gates: node 35 testes da fatia+guardas, `npm run check` (342
+arquivos), `verify:fidelidade` (673 arquivos), cargo Mac do
+módulo 7 testes, sonda `cargo check --target
+x86_64-pc-windows-msvc` exit 0. Disco: 41858968 KiB disponíveis
+(`df -k /`). Item 10 segue `[~]` até a prova verde/revisão do
+Duet (esta run é a prova; o `[x]` é do marcador).
+
+Lacunas que ficam: banner do toast não fotografado no runner
+(aceitação pelas APIs oficiais, como antes); clique-para-focar do
+toast instalado não exercitado no runner; AUMID do toast do
+plugin = identifier (limitação conhecida do plugin); quem
+instalar o MSI não oficial mantém o atalho comum com o
+identifier — o runtime garante o atalho do usuário com a fiel.
+
