@@ -221,6 +221,88 @@ export function anotarModelos(modelos, {idsAoVivo = null, keepFree = false} = {}
 }
 
 /**
+ * O prefixo de data/hora do rótulo de sessão do host fiel
+ * (`formatSessionLabel` de `desk/lib.cjs`): `"DD/MM, HH:MM"`.
+ * @param {Date} [data]
+ * @returns {string}
+ */
+export function rotuloDataHoraTutor(data = new Date()) {
+  const pad2 = (/** @type {number} */ n) => String(n).padStart(2, '0');
+  return `${pad2(data.getDate())}/${pad2(data.getMonth() + 1)}, ${pad2(data.getHours())}:${pad2(data.getMinutes())}`;
+}
+
+/**
+ * Mensagem codificada no fio do i18n fiel (`message(key,args)` de
+ * `src/i18n.mjs`): o renderer traduz pelo catálogo da UI e o teste compara a
+ * chave e os argumentos sem depender do idioma.
+ * @param {string} chave @param {Record<string, string | number>} [args]
+ * @returns {string}
+ */
+export function mensagemTutor(chave, args = {}) {
+  const escapar = (/** @type {string} */ texto) => texto
+    .replaceAll('\uE002', '\uE002\uE002')
+    .replaceAll('\uE000', '\uE002\uE000')
+    .replaceAll('\uE001', '\uE002\uE001');
+  const pares = Object.entries(args).flatMap(([nome, valor]) => [nome, escapar(String(valor))]);
+  return [`\uE000${chave}`, ...pares].join('\uE001');
+}
+
+/**
+ * O `parseModelKey`/`findModel`/`compileSelection` de `opencode-catalog.cjs`
+ * (1.5.3): a escolha é conferida contra o catálogo que a Mesa tem em mãos;
+ * modelo fora do catálogo é recusa antes de qualquer escrita no servidor.
+ * @param {unknown} selecao @param {Array<Record<string, any>>} catalogo
+ * @returns {{ok: boolean, reason: string|null, model: string|null, effort: string|null, ref: {id: string, providerID: string, variant?: string}|null, levels: string[]}}
+ */
+export function compilarSelecao(selecao, catalogo) {
+  const bruto = selecao && typeof selecao === 'object' && !Array.isArray(selecao) ? /** @type {Record<string, unknown>} */ (selecao) : {};
+  const model = typeof bruto.model === 'string' ? bruto.model.trim().slice(0, 400) : '';
+  const effort = typeof bruto.effort === 'string' ? bruto.effort.trim().slice(0, 24) : '';
+  if (!model && !effort) return {ok: true, reason: null, model: null, effort: null, ref: null, levels: []};
+  if (!model) return {ok: false, reason: 'effort_requires_model', model: null, effort: null, ref: null, levels: []};
+  const corte = model.indexOf('/');
+  const provider = corte > 0 ? model.slice(0, corte) : '';
+  const id = corte > 0 ? model.slice(corte + 1) : '';
+  if (!provider || !id || provider.length > 100 || id.length > 200) {
+    return {ok: false, reason: 'model_invalid', model: null, effort: null, ref: null, levels: []};
+  }
+  const achado = (Array.isArray(catalogo) ? catalogo : []).find((m) => m?.provider === provider && m?.id === id);
+  if (!achado) return {ok: false, reason: 'model_unknown', model, effort: null, ref: null, levels: []};
+  const levels = Array.isArray(achado.variants) ? [...achado.variants] : [];
+  if (effort && !levels.includes(effort)) return {ok: false, reason: 'effort_unknown', model, effort: null, ref: null, levels};
+  return {
+    ok: true, reason: null, model, effort: effort || null,
+    ref: {id, providerID: provider, ...(effort && levels.includes(effort) ? {variant: effort} : {})},
+    levels,
+  };
+}
+
+/**
+ * O `selectionFromChange` de `opencode-controls.cjs` (1.5.3): `{model:
+ * {provider, id}}` vira a chave `provider/id` e zera o esforço; `level`
+ * define o esforço (`default` = sem esforço).
+ * @param {{model?: string|null, effort?: string|null}} atual
+ * @param {Record<string, unknown>} mudanca
+ * @returns {{ok: true, selection: {model: string|null, effort: string|null}} | {ok: false, reason: string}}
+ */
+export function selecaoDeMudanca(atual, mudanca) {
+  const proxima = {model: atual?.model || null, effort: atual?.effort || null};
+  if (Object.hasOwn(mudanca, 'model')) {
+    const pedido = mudanca.model && typeof mudanca.model === 'object' ? /** @type {Record<string, unknown>} */ (mudanca.model) : {};
+    if (typeof pedido.provider !== 'string' || !pedido.provider || typeof pedido.id !== 'string' || !pedido.id) {
+      return {ok: false, reason: 'model_not_in_tutor'};
+    }
+    proxima.model = `${pedido.provider}/${pedido.id}`;
+    proxima.effort = null;
+  }
+  if (Object.hasOwn(mudanca, 'level')) {
+    if (typeof mudanca.level !== 'string' || !mudanca.level) return {ok: false, reason: 'effort'};
+    proxima.effort = mudanca.level === 'default' ? null : mudanca.level;
+  }
+  return {ok: true, selection: proxima};
+}
+
+/**
  * O modelo do fio (`{providerID, id}` ou `"provider/id"`) nos campos que o
  * `message_end` carrega — o `modelFields` do histórico do host real.
  * @param {unknown} bruto modelo como o servidor o manda

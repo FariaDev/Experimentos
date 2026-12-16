@@ -5,7 +5,7 @@
    para ele caber no teto de linhas. Funções de fiação: quem chama entra
    por parâmetro. */
 import {providerView} from './src/opencode-providers-state.mjs';
-import {converterHistoricoTutor, idDoFioDeMensagem, MSG_COMPACTACAO_FALHOU} from './tutor-fake.mjs';
+import {converterHistoricoTutor, idDoFioDeMensagem, MSG_COMPACTACAO_FALHOU, rotuloDataHoraTutor} from './tutor-fake.mjs';
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
 
 /* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha os
@@ -457,8 +457,7 @@ export function criarMetodosTutor(deps) {
        data e mostra "Sessão de <data, hora>" no cabeçalho, como na
        1.5.3 — "Conversa N" era nome inventado do porte. */
     const criadaEm = new Date();
-    const pad2 = (/** @type {number} */ n) => String(n).padStart(2, '0');
-    const label = `${pad2(criadaEm.getDate())}/${pad2(criadaEm.getMonth() + 1)}, ${pad2(criadaEm.getHours())}:${pad2(criadaEm.getMinutes())}`;
+    const label = rotuloDataHoraTutor(criadaEm);
     let id = `ses_local_${loja.counter + 1}`;
     if (deps.tutorReal?.()) {
       const criada = await tutorHttp('POST', '/api/session', {title: label, location: {directory: deps.dirCasca()}});

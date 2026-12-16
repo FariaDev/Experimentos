@@ -2014,26 +2014,6 @@ function criarMetodosEstudo(deps) {
     return undefined;
   }
 
-  function planoSemeado(pdfPartida = '') {
-    const hoje = new Date(agora());
-    const iso = (dias) => {
-      const d = new Date(hoje.getTime() + dias * 24 * 60 * 60 * 1000);
-      const mm = String(d.getMonth() + 1).padStart(2, '0');
-      const dd = String(d.getDate()).padStart(2, '0');
-      return `${d.getFullYear()}-${mm}-${dd}`;
-    };
-    return {
-      tasks: [
-        {id: 'tarefa-b7-1', text: 'Ler o capítulo 1 do livro sintético', done: true, pdf: pdfPartida || '', page: 1},
-        {id: 'tarefa-b7-2', text: 'Fazer o exercício 1.2 (f(3))', done: false, pdf: pdfPartida || '', page: 3},
-        {id: 'tarefa-b7-3', text: 'Revisar limites e continuidade', done: false, pdf: pdfPartida || '', page: 2},
-      ],
-      notes: 'Plano sintético da prova B.7.',
-      exams: [{id: 'prova-b7-1', date: iso(3), name: 'Simulado sintético B.7'}],
-      examDismissedOn: '',
-    };
-  }
-
   const metodos = {
     studyNotesRead,
     studyNotesSave,
@@ -2101,7 +2081,6 @@ function criarMetodosEstudo(deps) {
       ]) registrarReal(nome, 'B.7');
       void stubNomeado;
     },
-    planoSemeado,
     registrarPromptAceito,
     salvarItemReview: (courseId, item) => reviewSaveOp({courseId, mode: 'add', item}),
     /* B.11 fatia 11: o host de revisão (`revisao-shim.mjs`) normaliza a

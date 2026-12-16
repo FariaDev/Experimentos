@@ -1,0 +1,1071 @@
+{
+  "data": "2026-12-16",
+  "metodo": "scripts/provar-fiel-opencode-catalogo.mjs e provar-tauri-opencode-catalogo.mjs na mesma cópia XDG; 4 connects, 7 seleções grátis antes/depois de settings({}), DOM de título/Plano",
+  "antes": {
+    "connect": {
+      "fiel": 126,
+      "porte": 81,
+      "soFiel": 59,
+      "soPorte": 14,
+      "mesmoConjunto": false,
+      "mesmaOrdemCrua": false,
+      "camposDivergentes": {
+        "name": 0,
+        "variants": 0,
+        "cost": 22,
+        "contextWindow": 22,
+        "input": 0,
+        "reasoning": 6,
+        "free": 0
+      },
+      "gruposFiel": [
+        {
+          "título": "meta",
+          "provedor": "meta",
+          "qtde": 6
+        },
+        {
+          "título": "OpenAI",
+          "provedor": "openai",
+          "qtde": 81
+        },
+        {
+          "título": "OpenCode Go",
+          "provedor": "opencode-go",
+          "qtde": 32
+        },
+        {
+          "título": "xAI",
+          "provedor": "xai",
+          "qtde": 7
+        }
+      ],
+      "gruposPorte": [
+        {
+          "título": "Claude",
+          "provedor": "claude-agent",
+          "qtde": 14
+        },
+        {
+          "título": "meta",
+          "provedor": "meta",
+          "qtde": 6
+        },
+        {
+          "título": "OpenAI",
+          "provedor": "openai",
+          "qtde": 22
+        },
+        {
+          "título": "OpenCode Go",
+          "provedor": "opencode-go",
+          "qtde": 32
+        },
+        {
+          "título": "xAI",
+          "provedor": "xai",
+          "qtde": 7
+        }
+      ],
+      "mesmaOrdemVisivel": false,
+      "ordemVisivelFiel": [
+        "meta/muse-ember-1.0",
+        "meta/muse-ember-1.1",
+        "meta/muse-spark-1.1",
+        "meta/muse-spark-1.2",
+        "meta/muse-spark-1.3",
+        "meta/muse-wonder-1.0",
+        "openai/chat-latest",
+        "openai/gpt-5-search-api",
+        "openai/gpt-5.2",
+        "openai/gpt-5.2-fast",
+        "openai/gpt-5.2-flex",
+        "openai/gpt-5.2-pro",
+        "openai/gpt-5.4",
+        "openai/gpt-5.4-fast",
+        "openai/gpt-5.4-flex",
+        "openai/gpt-5.4-mini",
+        "openai/gpt-5.4-mini-fast",
+        "openai/gpt-5.4-mini-flex",
+        "openai/gpt-5.4-pro",
+        "openai/gpt-5.5",
+        "openai/gpt-5.5-fast",
+        "openai/gpt-5.5-flex",
+        "openai/gpt-5.5-pro",
+        "openai/gpt-5.6",
+        "openai/gpt-5.6-cyber",
+        "openai/gpt-5.6-fast",
+        "openai/gpt-5.6-luna",
+        "openai/gpt-5.6-luna-fast",
+        "openai/gpt-5.6-luna-flex",
+        "openai/gpt-5.6-luna-pro",
+        "openai/gpt-5.6-pro",
+        "openai/gpt-5.6-sol",
+        "openai/gpt-5.6-sol-fast",
+        "openai/gpt-5.6-sol-flex",
+        "openai/gpt-5.6-sol-pro",
+        "openai/gpt-5.6-terra",
+        "openai/gpt-5.6-terra-fast",
+        "openai/gpt-5.6-terra-flex",
+        "openai/gpt-5.6-terra-pro",
+        "openai/gpt-6-astra",
+        "openai/gpt-6-astra-fast",
+        "openai/gpt-6-astra-flex",
+        "openai/gpt-6-astra-healthcare",
+        "openai/gpt-6-astra-healthcare-fast",
+        "openai/gpt-6-astra-pro",
+        "openai/gpt-6-astra-ultrafast",
+        "openai/gpt-6-cyber",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna-fast",
+        "openai/gpt-6-luna-flex",
+        "openai/gpt-6-luna-healthcare",
+        "openai/gpt-6-luna-healthcare-fast",
+        "openai/gpt-6-luna-pro",
+        "openai/gpt-6-sol",
+        "openai/gpt-6-sol-fast",
+        "openai/gpt-6-sol-flex",
+        "openai/gpt-6-sol-pro",
+        "openai/gpt-6.1-sol",
+        "openai/gpt-6.1-sol-fast",
+        "openai/gpt-6.1-sol-flex",
+        "openai/gpt-6.1-sol-healthcare",
+        "openai/gpt-6.1-sol-healthcare-fast",
+        "openai/gpt-6.1-sol-pro",
+        "openai/gpt-6.1-sol-ultrafast",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra-fast",
+        "openai/gpt-6.1-terra-flex",
+        "openai/gpt-6.1-terra-healthcare",
+        "openai/gpt-6.1-terra-healthcare-fast",
+        "openai/gpt-6.1-terra-pro",
+        "openai/gpt-6.2-astra",
+        "openai/gpt-6.2-astra-fast",
+        "openai/gpt-6.2-astra-healthcare",
+        "openai/gpt-6.2-astra-healthcare-fast",
+        "openai/gpt-6.2-astra-pro",
+        "openai/gpt-6.2-astra-ultrafast",
+        "openai/gpt-6.2-sol",
+        "openai/gpt-6.2-sol-fast",
+        "openai/gpt-6.2-sol-healthcare",
+        "openai/gpt-6.2-sol-healthcare-fast",
+        "openai/gpt-6.2-sol-pro",
+        "openai/gpt-6.2-sol-ultrafast",
+        "openai/gpt-6.3-astra",
+        "openai/gpt-6.3-astra-fast",
+        "openai/gpt-6.3-astra-healthcare",
+        "openai/gpt-6.3-astra-healthcare-fast",
+        "openai/gpt-audio-1.5",
+        "opencode-go/beam-contributor",
+        "opencode-go/claude-haiku-5-5",
+        "opencode-go/deepseek-v4-pro",
+        "opencode-go/deepseek-v4.1-flash",
+        "opencode-go/deepseek-v4.1-flash-fast",
+        "opencode-go/gemini-4-argon",
+        "opencode-go/glm-5.3",
+        "opencode-go/glm-5.3-flash",
+        "opencode-go/glm-5.4",
+        "opencode-go/gpt-5.6-luna",
+        "opencode-go/gpt-6-luna",
+        "opencode-go/grok-4.7",
+        "opencode-go/hy4",
+        "opencode-go/hy4-flash",
+        "opencode-go/iceman-contributor-free",
+        "opencode-go/kimi-k3",
+        "opencode-go/kimi-k3.1-pro",
+        "opencode-go/longcat-2.5",
+        "opencode-go/mimo-v2.6-flash",
+        "opencode-go/mimo-v2.6-pro",
+        "opencode-go/minimax-m3.1-flash",
+        "opencode-go/minimax-m4",
+        "opencode-go/minimax-m3",
+        "opencode-go/muse-ember-1.1",
+        "opencode-go/muse-spark-1.2-contributor",
+        "opencode-go/muse-spark-1.3-contributor",
+        "opencode-go/qwen3.7-plus",
+        "opencode-go/qwen3.8-flash",
+        "opencode-go/qwen3.8-max",
+        "opencode-go/qwen4-max",
+        "opencode-go/step-5",
+        "opencode-go/subq-savant-1.4-free",
+        "xai/grok-4.3",
+        "xai/grok-4.5",
+        "xai/grok-4.6",
+        "xai/grok-4.7",
+        "xai/grok-4.20-0309-non-reasoning",
+        "xai/grok-4.20-0309-reasoning",
+        "xai/grok-4.20-multi-agent-0309"
+      ]
+    },
+    "settings": {
+      "fiel": 92,
+      "porte": 92,
+      "soFiel": 0,
+      "soPorte": 0,
+      "mesmoConjunto": true,
+      "mesmaOrdemCrua": true,
+      "camposDivergentes": {
+        "name": 0,
+        "variants": 0,
+        "cost": 0,
+        "contextWindow": 0,
+        "input": 0,
+        "reasoning": 12,
+        "free": 1
+      },
+      "gruposFiel": [
+        {
+          "título": "Claude",
+          "provedor": "claude-agent",
+          "qtde": 14
+        },
+        {
+          "título": "meta",
+          "provedor": "meta",
+          "qtde": 6
+        },
+        {
+          "título": "OpenAI",
+          "provedor": "openai",
+          "qtde": 22
+        },
+        {
+          "título": "OpenCode Go",
+          "provedor": "opencode-go",
+          "qtde": 32
+        },
+        {
+          "título": "OpenCode Zen",
+          "provedor": "opencode",
+          "qtde": 11
+        },
+        {
+          "título": "xAI",
+          "provedor": "xai",
+          "qtde": 7
+        }
+      ],
+      "gruposPorte": [
+        {
+          "título": "Claude",
+          "provedor": "claude-agent",
+          "qtde": 14
+        },
+        {
+          "título": "meta",
+          "provedor": "meta",
+          "qtde": 6
+        },
+        {
+          "título": "OpenAI",
+          "provedor": "openai",
+          "qtde": 22
+        },
+        {
+          "título": "OpenCode Go",
+          "provedor": "opencode-go",
+          "qtde": 32
+        },
+        {
+          "título": "OpenCode Zen",
+          "provedor": "opencode",
+          "qtde": 11
+        },
+        {
+          "título": "xAI",
+          "provedor": "xai",
+          "qtde": 7
+        }
+      ],
+      "mesmaOrdemVisivel": true,
+      "ordemVisivelFiel": [
+        "claude-agent/claude-fable-5-2[1m]",
+        "claude-agent/claude-fable-5",
+        "claude-agent/claude-fable-5-1",
+        "claude-agent/fable",
+        "claude-agent/claude-haiku-4-5-20251001",
+        "claude-agent/haiku",
+        "claude-agent/claude-opus-4-6",
+        "claude-agent/claude-opus-4-7",
+        "claude-agent/claude-opus-4-8",
+        "claude-agent/claude-opus-5",
+        "claude-agent/opus",
+        "claude-agent/claude-sonnet-4-6",
+        "claude-agent/claude-sonnet-5",
+        "claude-agent/sonnet",
+        "meta/muse-ember-1.0",
+        "meta/muse-ember-1.1",
+        "meta/muse-spark-1.1",
+        "meta/muse-spark-1.2",
+        "meta/muse-spark-1.3",
+        "meta/muse-wonder-1.0",
+        "openai/gpt-5.6-luna",
+        "openai/gpt-5.6-luna-fast",
+        "openai/gpt-6-astra",
+        "openai/gpt-6-astra-fast",
+        "openai/gpt-6-astra-ultrafast",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna-fast",
+        "openai/gpt-6-sol",
+        "openai/gpt-6-sol-fast",
+        "openai/gpt-6.1-sol",
+        "openai/gpt-6.1-sol-fast",
+        "openai/gpt-6.1-sol-ultrafast",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra-fast",
+        "openai/gpt-6.2-astra",
+        "openai/gpt-6.2-astra-fast",
+        "openai/gpt-6.2-astra-ultrafast",
+        "openai/gpt-6.2-sol",
+        "openai/gpt-6.2-sol-fast",
+        "openai/gpt-6.2-sol-ultrafast",
+        "openai/gpt-6.3-astra",
+        "openai/gpt-6.3-astra-fast",
+        "opencode-go/beam-contributor",
+        "opencode-go/claude-haiku-5-5",
+        "opencode-go/deepseek-v4-pro",
+        "opencode-go/deepseek-v4.1-flash",
+        "opencode-go/deepseek-v4.1-flash-fast",
+        "opencode-go/gemini-4-argon",
+        "opencode-go/glm-5.3",
+        "opencode-go/glm-5.3-flash",
+        "opencode-go/glm-5.4",
+        "opencode-go/gpt-5.6-luna",
+        "opencode-go/gpt-6-luna",
+        "opencode-go/grok-4.7",
+        "opencode-go/hy4",
+        "opencode-go/hy4-flash",
+        "opencode-go/iceman-contributor-free",
+        "opencode-go/kimi-k3",
+        "opencode-go/kimi-k3.1-pro",
+        "opencode-go/longcat-2.5",
+        "opencode-go/mimo-v2.6-flash",
+        "opencode-go/mimo-v2.6-pro",
+        "opencode-go/minimax-m3.1-flash",
+        "opencode-go/minimax-m4",
+        "opencode-go/minimax-m3",
+        "opencode-go/muse-ember-1.1",
+        "opencode-go/muse-spark-1.2-contributor",
+        "opencode-go/muse-spark-1.3-contributor",
+        "opencode-go/qwen3.7-plus",
+        "opencode-go/qwen3.8-flash",
+        "opencode-go/qwen3.8-max",
+        "opencode-go/qwen4-max",
+        "opencode-go/step-5",
+        "opencode-go/subq-savant-1.4-free",
+        "opencode/big-pickle",
+        "opencode/deepseek-v4.1-flash-free",
+        "opencode/flint-v1.1-free",
+        "opencode/hy4-flash-free",
+        "opencode/iceman-free",
+        "opencode/mimo-v2.6-flash-free",
+        "opencode/muse-ember-1.1-free",
+        "opencode/nemotron-3.5-lightning-free",
+        "opencode/nemotron-3.5-super-vl-free",
+        "opencode/subq-savant-1.4-free",
+        "opencode/tidepool-alpha-free",
+        "xai/grok-4.3",
+        "xai/grok-4.5",
+        "xai/grok-4.6",
+        "xai/grok-4.7",
+        "xai/grok-4.20-0309-non-reasoning",
+        "xai/grok-4.20-0309-reasoning",
+        "xai/grok-4.20-multi-agent-0309"
+      ]
+    },
+    "contagemFreeSettings": {
+      "fiel": 11,
+      "porte": 11
+    },
+    "maybeLeft": {
+      "fiel": [],
+      "porte": [
+        "tidepool-alpha-free"
+      ]
+    },
+    "selecoesAntesDoRefresh": {
+      "fiel": [
+        {
+          "modelo": "opencode/nemotron-3.5-super-vl-free",
+          "ok": false,
+          "reason": "modelUnavailable"
+        },
+        {
+          "modelo": "opencode/deepseek-v4.1-flash-free",
+          "ok": false,
+          "reason": "modelUnavailable"
+        },
+        {
+          "modelo": "opencode/muse-ember-1.1-free",
+          "ok": false,
+          "reason": "modelUnavailable"
+        },
+        {
+          "modelo": "opencode/hy4-flash-free",
+          "ok": false,
+          "reason": "modelUnavailable"
+        },
+        {
+          "modelo": "opencode/mimo-v2.6-flash-free",
+          "ok": false,
+          "reason": "modelUnavailable"
+        },
+        {
+          "modelo": "opencode-go/subq-savant-1.4-free",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "modelo": "opencode/subq-savant-1.4-free",
+          "ok": false,
+          "reason": "modelUnavailable"
+        }
+      ],
+      "porte": [
+        {
+          "modelo": "opencode/nemotron-3.5-super-vl-free",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "modelo": "opencode/deepseek-v4.1-flash-free",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "modelo": "opencode/muse-ember-1.1-free",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "modelo": "opencode/hy4-flash-free",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "modelo": "opencode/mimo-v2.6-flash-free",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "modelo": "opencode-go/subq-savant-1.4-free",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "modelo": "opencode/subq-savant-1.4-free",
+          "ok": true,
+          "reason": null
+        }
+      ]
+    },
+    "selecoesDepoisDoRefresh": {
+      "fiel": [
+        {
+          "modelo": "opencode/nemotron-3.5-super-vl-free",
+          "ok": true
+        },
+        {
+          "modelo": "opencode/deepseek-v4.1-flash-free",
+          "ok": true
+        },
+        {
+          "modelo": "opencode/muse-ember-1.1-free",
+          "ok": true
+        },
+        {
+          "modelo": "opencode/hy4-flash-free",
+          "ok": true
+        },
+        {
+          "modelo": "opencode/mimo-v2.6-flash-free",
+          "ok": true
+        },
+        {
+          "modelo": "opencode-go/subq-savant-1.4-free",
+          "ok": true
+        },
+        {
+          "modelo": "opencode/subq-savant-1.4-free",
+          "ok": true
+        }
+      ],
+      "porte": [
+        {
+          "modelo": "opencode/nemotron-3.5-super-vl-free",
+          "ok": true
+        },
+        {
+          "modelo": "opencode/deepseek-v4.1-flash-free",
+          "ok": true
+        },
+        {
+          "modelo": "opencode/muse-ember-1.1-free",
+          "ok": true
+        },
+        {
+          "modelo": "opencode/hy4-flash-free",
+          "ok": true
+        },
+        {
+          "modelo": "opencode/mimo-v2.6-flash-free",
+          "ok": true
+        },
+        {
+          "modelo": "opencode-go/subq-savant-1.4-free",
+          "ok": true
+        },
+        {
+          "modelo": "opencode/subq-savant-1.4-free",
+          "ok": true
+        }
+      ]
+    },
+    "dom": {
+      "fiel": {
+        "sessionTitle": "Sessão de 16/12, 13:15",
+        "planTrigger": "Plano",
+        "planNow": "",
+        "planHidden": false,
+        "planTip": "Plano de estudo"
+      },
+      "porte": {
+        "sessionTitle": "Sessão de 16/12, 13:01",
+        "planTrigger": "Plano · agora: Fazer o exercício 1.2 (f(3))",
+        "planNow": "· agora: Fazer o exercício 1.2 (f(3))",
+        "planHidden": false,
+        "planTip": "· agora: Fazer o exercício 1.2 (f(3))"
+      }
+    }
+  },
+  "depois": {
+    "connect": {
+      "fiel": 124,
+      "porte": 124,
+      "soFiel": 0,
+      "soPorte": 0,
+      "mesmoConjunto": true,
+      "mesmaOrdemCrua": true,
+      "camposDivergentes": {
+        "name": 0,
+        "variants": 0,
+        "cost": 0,
+        "contextWindow": 0,
+        "input": 0,
+        "reasoning": 0,
+        "free": 0
+      },
+      "gruposFiel": [
+        {
+          "título": "meta",
+          "provedor": "meta",
+          "qtde": 6
+        },
+        {
+          "título": "OpenAI",
+          "provedor": "openai",
+          "qtde": 81
+        },
+        {
+          "título": "OpenCode Go",
+          "provedor": "opencode-go",
+          "qtde": 30
+        },
+        {
+          "título": "xAI",
+          "provedor": "xai",
+          "qtde": 7
+        }
+      ],
+      "gruposPorte": [
+        {
+          "título": "meta",
+          "provedor": "meta",
+          "qtde": 6
+        },
+        {
+          "título": "OpenAI",
+          "provedor": "openai",
+          "qtde": 81
+        },
+        {
+          "título": "OpenCode Go",
+          "provedor": "opencode-go",
+          "qtde": 30
+        },
+        {
+          "título": "xAI",
+          "provedor": "xai",
+          "qtde": 7
+        }
+      ],
+      "mesmaOrdemVisivel": true,
+      "ordemVisivelFiel": [
+        "meta/muse-ember-1.0",
+        "meta/muse-ember-1.1",
+        "meta/muse-spark-1.1",
+        "meta/muse-spark-1.2",
+        "meta/muse-spark-1.3",
+        "meta/muse-wonder-1.0",
+        "openai/chat-latest",
+        "openai/gpt-5-search-api",
+        "openai/gpt-5.2",
+        "openai/gpt-5.2-fast",
+        "openai/gpt-5.2-flex",
+        "openai/gpt-5.2-pro",
+        "openai/gpt-5.4",
+        "openai/gpt-5.4-fast",
+        "openai/gpt-5.4-flex",
+        "openai/gpt-5.4-mini",
+        "openai/gpt-5.4-mini-fast",
+        "openai/gpt-5.4-mini-flex",
+        "openai/gpt-5.4-pro",
+        "openai/gpt-5.5",
+        "openai/gpt-5.5-fast",
+        "openai/gpt-5.5-flex",
+        "openai/gpt-5.5-pro",
+        "openai/gpt-5.6",
+        "openai/gpt-5.6-cyber",
+        "openai/gpt-5.6-fast",
+        "openai/gpt-5.6-luna",
+        "openai/gpt-5.6-luna-fast",
+        "openai/gpt-5.6-luna-flex",
+        "openai/gpt-5.6-luna-pro",
+        "openai/gpt-5.6-pro",
+        "openai/gpt-5.6-sol",
+        "openai/gpt-5.6-sol-fast",
+        "openai/gpt-5.6-sol-flex",
+        "openai/gpt-5.6-sol-pro",
+        "openai/gpt-5.6-terra",
+        "openai/gpt-5.6-terra-fast",
+        "openai/gpt-5.6-terra-flex",
+        "openai/gpt-5.6-terra-pro",
+        "openai/gpt-6-astra",
+        "openai/gpt-6-astra-fast",
+        "openai/gpt-6-astra-flex",
+        "openai/gpt-6-astra-healthcare",
+        "openai/gpt-6-astra-healthcare-fast",
+        "openai/gpt-6-astra-pro",
+        "openai/gpt-6-astra-ultrafast",
+        "openai/gpt-6-cyber",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna-fast",
+        "openai/gpt-6-luna-flex",
+        "openai/gpt-6-luna-healthcare",
+        "openai/gpt-6-luna-healthcare-fast",
+        "openai/gpt-6-luna-pro",
+        "openai/gpt-6-sol",
+        "openai/gpt-6-sol-fast",
+        "openai/gpt-6-sol-flex",
+        "openai/gpt-6-sol-pro",
+        "openai/gpt-6.1-sol",
+        "openai/gpt-6.1-sol-fast",
+        "openai/gpt-6.1-sol-flex",
+        "openai/gpt-6.1-sol-healthcare",
+        "openai/gpt-6.1-sol-healthcare-fast",
+        "openai/gpt-6.1-sol-pro",
+        "openai/gpt-6.1-sol-ultrafast",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra-fast",
+        "openai/gpt-6.1-terra-flex",
+        "openai/gpt-6.1-terra-healthcare",
+        "openai/gpt-6.1-terra-healthcare-fast",
+        "openai/gpt-6.1-terra-pro",
+        "openai/gpt-6.2-astra",
+        "openai/gpt-6.2-astra-fast",
+        "openai/gpt-6.2-astra-healthcare",
+        "openai/gpt-6.2-astra-healthcare-fast",
+        "openai/gpt-6.2-astra-pro",
+        "openai/gpt-6.2-astra-ultrafast",
+        "openai/gpt-6.2-sol",
+        "openai/gpt-6.2-sol-fast",
+        "openai/gpt-6.2-sol-healthcare",
+        "openai/gpt-6.2-sol-healthcare-fast",
+        "openai/gpt-6.2-sol-pro",
+        "openai/gpt-6.2-sol-ultrafast",
+        "openai/gpt-6.3-astra",
+        "openai/gpt-6.3-astra-fast",
+        "openai/gpt-6.3-astra-healthcare",
+        "openai/gpt-6.3-astra-healthcare-fast",
+        "openai/gpt-audio-1.5",
+        "opencode-go/beam-contributor",
+        "opencode-go/claude-haiku-5-5",
+        "opencode-go/deepseek-v4-pro",
+        "opencode-go/deepseek-v4.1-flash",
+        "opencode-go/deepseek-v4.1-flash-fast",
+        "opencode-go/gemini-4-argon",
+        "opencode-go/glm-5.3",
+        "opencode-go/glm-5.3-flash",
+        "opencode-go/glm-5.4",
+        "opencode-go/gpt-5.6-luna",
+        "opencode-go/gpt-6-luna",
+        "opencode-go/grok-4.7",
+        "opencode-go/hy4",
+        "opencode-go/hy4-flash",
+        "opencode-go/iceman-contributor-free",
+        "opencode-go/kimi-k3",
+        "opencode-go/kimi-k3.1-pro",
+        "opencode-go/longcat-2.5",
+        "opencode-go/mimo-v2.6-flash",
+        "opencode-go/mimo-v2.6-pro",
+        "opencode-go/minimax-m3.1-flash",
+        "opencode-go/minimax-m4",
+        "opencode-go/minimax-m3",
+        "opencode-go/muse-ember-1.1",
+        "opencode-go/qwen3.7-plus",
+        "opencode-go/qwen3.8-flash",
+        "opencode-go/qwen3.8-max",
+        "opencode-go/qwen4-max",
+        "opencode-go/step-5",
+        "opencode-go/subq-savant-1.4-free",
+        "xai/grok-4.3",
+        "xai/grok-4.5",
+        "xai/grok-4.6",
+        "xai/grok-4.7",
+        "xai/grok-4.20-0309-non-reasoning",
+        "xai/grok-4.20-0309-reasoning",
+        "xai/grok-4.20-multi-agent-0309"
+      ]
+    },
+    "settings": {
+      "fiel": 90,
+      "porte": 90,
+      "soFiel": 0,
+      "soPorte": 0,
+      "mesmoConjunto": true,
+      "mesmaOrdemCrua": true,
+      "camposDivergentes": {
+        "name": 0,
+        "variants": 0,
+        "cost": 0,
+        "contextWindow": 0,
+        "input": 0,
+        "reasoning": 0,
+        "free": 0
+      },
+      "gruposFiel": [
+        {
+          "título": "Claude",
+          "provedor": "claude-agent",
+          "qtde": 14
+        },
+        {
+          "título": "meta",
+          "provedor": "meta",
+          "qtde": 6
+        },
+        {
+          "título": "OpenAI",
+          "provedor": "openai",
+          "qtde": 22
+        },
+        {
+          "título": "OpenCode Go",
+          "provedor": "opencode-go",
+          "qtde": 30
+        },
+        {
+          "título": "OpenCode Zen",
+          "provedor": "opencode",
+          "qtde": 11
+        },
+        {
+          "título": "xAI",
+          "provedor": "xai",
+          "qtde": 7
+        }
+      ],
+      "gruposPorte": [
+        {
+          "título": "Claude",
+          "provedor": "claude-agent",
+          "qtde": 14
+        },
+        {
+          "título": "meta",
+          "provedor": "meta",
+          "qtde": 6
+        },
+        {
+          "título": "OpenAI",
+          "provedor": "openai",
+          "qtde": 22
+        },
+        {
+          "título": "OpenCode Go",
+          "provedor": "opencode-go",
+          "qtde": 30
+        },
+        {
+          "título": "OpenCode Zen",
+          "provedor": "opencode",
+          "qtde": 11
+        },
+        {
+          "título": "xAI",
+          "provedor": "xai",
+          "qtde": 7
+        }
+      ],
+      "mesmaOrdemVisivel": true,
+      "ordemVisivelFiel": [
+        "claude-agent/claude-fable-5-2[1m]",
+        "claude-agent/claude-fable-5",
+        "claude-agent/claude-fable-5-1",
+        "claude-agent/fable",
+        "claude-agent/claude-haiku-4-5-20251001",
+        "claude-agent/haiku",
+        "claude-agent/claude-opus-4-6",
+        "claude-agent/claude-opus-4-7",
+        "claude-agent/claude-opus-4-8",
+        "claude-agent/claude-opus-5",
+        "claude-agent/opus",
+        "claude-agent/claude-sonnet-4-6",
+        "claude-agent/claude-sonnet-5",
+        "claude-agent/sonnet",
+        "meta/muse-ember-1.0",
+        "meta/muse-ember-1.1",
+        "meta/muse-spark-1.1",
+        "meta/muse-spark-1.2",
+        "meta/muse-spark-1.3",
+        "meta/muse-wonder-1.0",
+        "openai/gpt-5.6-luna",
+        "openai/gpt-5.6-luna-fast",
+        "openai/gpt-6-astra",
+        "openai/gpt-6-astra-fast",
+        "openai/gpt-6-astra-ultrafast",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna-fast",
+        "openai/gpt-6-sol",
+        "openai/gpt-6-sol-fast",
+        "openai/gpt-6.1-sol",
+        "openai/gpt-6.1-sol-fast",
+        "openai/gpt-6.1-sol-ultrafast",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra-fast",
+        "openai/gpt-6.2-astra",
+        "openai/gpt-6.2-astra-fast",
+        "openai/gpt-6.2-astra-ultrafast",
+        "openai/gpt-6.2-sol",
+        "openai/gpt-6.2-sol-fast",
+        "openai/gpt-6.2-sol-ultrafast",
+        "openai/gpt-6.3-astra",
+        "openai/gpt-6.3-astra-fast",
+        "opencode-go/beam-contributor",
+        "opencode-go/claude-haiku-5-5",
+        "opencode-go/deepseek-v4-pro",
+        "opencode-go/deepseek-v4.1-flash",
+        "opencode-go/deepseek-v4.1-flash-fast",
+        "opencode-go/gemini-4-argon",
+        "opencode-go/glm-5.3",
+        "opencode-go/glm-5.3-flash",
+        "opencode-go/glm-5.4",
+        "opencode-go/gpt-5.6-luna",
+        "opencode-go/gpt-6-luna",
+        "opencode-go/grok-4.7",
+        "opencode-go/hy4",
+        "opencode-go/hy4-flash",
+        "opencode-go/iceman-contributor-free",
+        "opencode-go/kimi-k3",
+        "opencode-go/kimi-k3.1-pro",
+        "opencode-go/longcat-2.5",
+        "opencode-go/mimo-v2.6-flash",
+        "opencode-go/mimo-v2.6-pro",
+        "opencode-go/minimax-m3.1-flash",
+        "opencode-go/minimax-m4",
+        "opencode-go/minimax-m3",
+        "opencode-go/muse-ember-1.1",
+        "opencode-go/qwen3.7-plus",
+        "opencode-go/qwen3.8-flash",
+        "opencode-go/qwen3.8-max",
+        "opencode-go/qwen4-max",
+        "opencode-go/step-5",
+        "opencode-go/subq-savant-1.4-free",
+        "opencode/big-pickle",
+        "opencode/deepseek-v4.1-flash-free",
+        "opencode/flint-v1.1-free",
+        "opencode/hy4-flash-free",
+        "opencode/iceman-free",
+        "opencode/mimo-v2.6-flash-free",
+        "opencode/muse-ember-1.1-free",
+        "opencode/nemotron-3.5-lightning-free",
+        "opencode/nemotron-3.5-super-vl-free",
+        "opencode/subq-savant-1.4-free",
+        "opencode/tidepool-alpha-free",
+        "xai/grok-4.3",
+        "xai/grok-4.5",
+        "xai/grok-4.6",
+        "xai/grok-4.7",
+        "xai/grok-4.20-0309-non-reasoning",
+        "xai/grok-4.20-0309-reasoning",
+        "xai/grok-4.20-multi-agent-0309"
+      ]
+    },
+    "contagemFreeSettings": {
+      "fiel": 11,
+      "porte": 11
+    },
+    "maybeLeft": {
+      "fiel": [
+        "tidepool-alpha-free"
+      ],
+      "porte": [
+        "tidepool-alpha-free"
+      ]
+    },
+    "selecoesAntesDoRefresh": {
+      "fiel": [
+        {
+          "modelo": "opencode/nemotron-3.5-super-vl-free",
+          "ok": false,
+          "reason": "modelUnavailable"
+        },
+        {
+          "modelo": "opencode/deepseek-v4.1-flash-free",
+          "ok": false,
+          "reason": "modelUnavailable"
+        },
+        {
+          "modelo": "opencode/muse-ember-1.1-free",
+          "ok": false,
+          "reason": "modelUnavailable"
+        },
+        {
+          "modelo": "opencode/hy4-flash-free",
+          "ok": false,
+          "reason": "modelUnavailable"
+        },
+        {
+          "modelo": "opencode/mimo-v2.6-flash-free",
+          "ok": false,
+          "reason": "modelUnavailable"
+        },
+        {
+          "modelo": "opencode-go/subq-savant-1.4-free",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "modelo": "opencode/subq-savant-1.4-free",
+          "ok": false,
+          "reason": "modelUnavailable"
+        }
+      ],
+      "porte": [
+        {
+          "modelo": "opencode/nemotron-3.5-super-vl-free",
+          "ok": false,
+          "reason": "modelUnavailable"
+        },
+        {
+          "modelo": "opencode/deepseek-v4.1-flash-free",
+          "ok": false,
+          "reason": "modelUnavailable"
+        },
+        {
+          "modelo": "opencode/muse-ember-1.1-free",
+          "ok": false,
+          "reason": "modelUnavailable"
+        },
+        {
+          "modelo": "opencode/hy4-flash-free",
+          "ok": false,
+          "reason": "modelUnavailable"
+        },
+        {
+          "modelo": "opencode/mimo-v2.6-flash-free",
+          "ok": false,
+          "reason": "modelUnavailable"
+        },
+        {
+          "modelo": "opencode-go/subq-savant-1.4-free",
+          "ok": true,
+          "reason": null
+        },
+        {
+          "modelo": "opencode/subq-savant-1.4-free",
+          "ok": false,
+          "reason": "modelUnavailable"
+        }
+      ]
+    },
+    "selecoesDepoisDoRefresh": {
+      "fiel": [
+        {
+          "modelo": "opencode/nemotron-3.5-super-vl-free",
+          "ok": true
+        },
+        {
+          "modelo": "opencode/deepseek-v4.1-flash-free",
+          "ok": true
+        },
+        {
+          "modelo": "opencode/muse-ember-1.1-free",
+          "ok": true
+        },
+        {
+          "modelo": "opencode/hy4-flash-free",
+          "ok": true
+        },
+        {
+          "modelo": "opencode/mimo-v2.6-flash-free",
+          "ok": true
+        },
+        {
+          "modelo": "opencode-go/subq-savant-1.4-free",
+          "ok": true
+        },
+        {
+          "modelo": "opencode/subq-savant-1.4-free",
+          "ok": true
+        }
+      ],
+      "porte": [
+        {
+          "modelo": "opencode/nemotron-3.5-super-vl-free",
+          "ok": true
+        },
+        {
+          "modelo": "opencode/deepseek-v4.1-flash-free",
+          "ok": true
+        },
+        {
+          "modelo": "opencode/muse-ember-1.1-free",
+          "ok": true
+        },
+        {
+          "modelo": "opencode/hy4-flash-free",
+          "ok": true
+        },
+        {
+          "modelo": "opencode/mimo-v2.6-flash-free",
+          "ok": true
+        },
+        {
+          "modelo": "opencode-go/subq-savant-1.4-free",
+          "ok": true
+        },
+        {
+          "modelo": "opencode/subq-savant-1.4-free",
+          "ok": true
+        }
+      ]
+    },
+    "dom": {
+      "fiel": {
+        "sessionTitle": "Sessão de 16/12, 15:39",
+        "planTrigger": "Plano",
+        "planNow": "",
+        "planHidden": false,
+        "planTip": "Plano de estudo"
+      },
+      "porte": {
+        "sessionTitle": "Sessão de 16/12, 15:14",
+        "planTrigger": "Plano",
+        "planNow": "",
+        "planHidden": false,
+        "planTip": "Plano de estudo"
+      }
+    }
+  }
+}
