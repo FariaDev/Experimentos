@@ -11,7 +11,7 @@
    120 ms de transition — o foco programático não revela no WKWebView). Depois do despejo, clique real de mouse no copiar e
    leitura do clipboard com pbpaste (sentinela prévia prova a troca).
    Uso: TUTORMESA_TRAVADO=0|1 ESTRUTURA_SAIDA=... PROBE_SAIDA=...
-   TUTORMESA_PNG=... node scripts/capturar-153-tutormesa.mjs <claro|escuro> */
+   TUTORMESA_PNG=... MEDICAO_SAIDA=... node scripts/capturar-153-tutormesa.mjs <claro|escuro> */
 import {execFile, spawn} from 'node:child_process';
 import {existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
@@ -19,7 +19,7 @@ import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
-import {extrairFonteDespejo} from './estrutural.mjs';
+import {extrairFonteDespejo, extrairFonteMedicaoPreMono} from './estrutural.mjs';
 
 const execFileP = promisify(execFile);
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
@@ -233,6 +233,18 @@ async function despejarEstruturaSePedido(cdp) {
   console.log(`estrutura salva: ${saida} (${despejo?.linhas?.length} linhas, locale ${despejo?.locale})`);
 }
 
+/** @param {ClienteCdp} cdp medição do bloco pre/código/KaTeX no mesmo estado do despejo */
+async function medirPreMonoSePedido(cdp) {
+  const saida = process.env.MEDICAO_SAIDA;
+  if (!saida) return;
+  const fonteShim = readFileSync(path.join(RAIZ_PORT, 'casca-real', 'shim-boot.mjs'), 'utf8');
+  const fonteMedicao = extrairFonteMedicaoPreMono(fonteShim);
+  const metricas = await cdp.avaliar(`(${fonteMedicao})()`);
+  mkdirSync(path.dirname(saida), {recursive: true});
+  writeFileSync(saida, `${JSON.stringify(metricas, null, 2)}\n`);
+  console.log(`medicao pré-mono salva: ${saida}`);
+}
+
 /** @param {ClienteCdp} cdp gestos do travamento completo (TUTORMESA_TRAVADO=1) */
 async function travarMesa(cdp) {
   await cdp.avaliar(`document.querySelector('#messages .message.user')?.scrollIntoView({block: 'start'})`);
@@ -379,6 +391,7 @@ try {
   await registrarFatos(cdp, 'aposTurno');
   if (travado) await travarMesa(cdp);
   await despejarEstruturaSePedido(cdp);
+  await medirPreMonoSePedido(cdp);
   await sondarCopia(cdp);
   const destinoPng = process.env.TUTORMESA_PNG || path.join(BASE, `153-tutormesa-${tema}.png`);
   mkdirSync(path.dirname(destinoPng), {recursive: true});

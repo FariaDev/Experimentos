@@ -1,0 +1,14 @@
+✔ absolutizarUrlsFonte resolve url relativa contra a folha e preserva data/absolutas (0.670875ms)
+✔ shim declara a face 600 do IBM Plex Mono a partir da Medium e é chamado no boot (0.277208ms)
+✔ shim aplica os overrides de pre/código/KaTeX com os valores medidos e é chamado no boot (0.237666ms)
+✔ casca.html regenerado carrega os overrides e a medição pré-mono (1.851542ms)
+✔ medição pré-mono é extraível do shim e fiada nos dois harnesses (0.201625ms)
+✔ CSS vendorizado da fiel segue intocado (sem line-height 23,75px e Plex Mono só 400/500) (0.121ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 118.935542
