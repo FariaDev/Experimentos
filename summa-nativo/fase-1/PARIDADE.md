@@ -227,20 +227,40 @@ resto 58).
   **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
 
 - [~] Host OpenCode (processo, providers/modelos, cancelamento)
-  **Baixado para [~] em 14/12 (decisão do Duet, 13:49):** o porte só
-  sobe o fake (`casca_tutor_subir` exige `SUMMA_NATIVO_TUTOR_FAKE=1` e
-  roda `fake-opencode.mjs` com Node); no app instalado o chat e o login
-  dos provedores não funcionam. Falta iniciar o `opencode serve` real
-  como a 1.5.3, com o fake só nos testes. O comportamento real dos
-  provedores em Configurações › Pastas depende deste item. Dono: Devin.
-  Histórico (B.3:
-  transporte HTTP/SSE loopback no Rust + tradução no shim; B.8 pôs a
-  reconexão do SSE e a ponte MCP `mesa` no Rust e exercitou o
-  cancelamento/interrupção em GUI dos dois lados. Cofre de chave real
-  na B.6 — Keychain por FFI, provado por teste real. Rust A3
-  acrescenta Secret Service no Linux e Credential Manager no Windows
-  (prova de campo do Windows pendente, abaixo); o fluxo de gravação
-  pela tela de provedores segue via login do serve).
+  **Baixado para [~] em 14/12; provado com o OpenCode real em 15/12
+  (`opencode-real` `493ad01` + `opencode-paridade` `f7db347`, mesclados
+  na fase-1; CI branch `49696146356` verde 3 SOs, Mac
+  `e849837914ee9e57d35b942cc1b499c6` verde, atalho fase-1 `49701026565`
+  leve):** o porte sobe o `opencode serve` real como a 1.5.3 (login do
+  Lucas em cópia isolada, `opencode-go/muse-ember-1.1-free` grátis com
+  custo zero provado, dois lados × dois temas, dois turnos “ok” após
+  reabrir; cópia apagada e `auth.json` real intacto). Correções de
+  paridade da `opencode-paridade`: (a) catálogo do `connect` sem o grátis
+  do Zen como a fiel (`opencode-host.cjs:146`; `freemodels.core.js:124,254,270`;
+  `keepFree` em `tutor-fake.mjs:177`/`shim-boot.mjs:4940`; seletor/settings/
+  retomada completos, connect lista 126 modelos em 4 provedores sem Zen);
+  (b) provedores curados `openai`/`xai` + demais conectados via
+  `acquireAuth` (`opencode-providers-state.mjs:19,216`;
+  `opencode-serve-owner.cjs:371`; `provedores-shim.mjs:357`); (c) título
+  `Summa` sem "(fake B.3)" (`opencode-adapter.cjs:204`;
+  `shim-boot.mjs:651`) e chip resolve o nome real após aquecer o catálogo
+  (`lerCatalogoTutor` espera até 8×1 s; teste vermelho→verde).
+  **Por que segue `[~]` (Duet 23:25):** há fotos e prova de comportamento,
+  mas **falta par estrutural travado fiel×porte nos dois temas
+  (connect/lista de provedores/chip) com 0 CAIXA >1 px** — esse par
+  estrutural entra na fila (`opencode-paridade-estrutural`); o item 4 vira
+  `[x]` só quando ele fechar.
+  **Lacunas menores registradas (Duet 23:25):** (1) detecção de resposta
+  no DOM da fiel expira sob contenção (harness de prova); (2) catálogo
+  vivo do porte não é despejado em JSON (prova por comportamento/API, sem
+  dump comparável).
+  Histórico (B.3: transporte HTTP/SSE loopback no Rust + tradução no shim;
+  B.8 pôs a reconexão do SSE e a ponte MCP `mesa` no Rust e exercitou o
+  cancelamento/interrupção em GUI dos dois lados. Cofre de chave real na
+  B.6 — Keychain por FFI, provado por teste real. Rust A3 acrescenta
+  Secret Service no Linux e Credential Manager no Windows (prova de campo
+  do Windows pendente, abaixo); o fluxo de gravação pela tela de
+  provedores segue via login do serve).
 - [x] Streaming ao vivo, markdown, KaTeX inline/bloco, estado da
   conexão sem o erro `r.models` e coluna do tutor (sessão, chip,
   "pensando", Parar) iguais à 1.5.3 nos pares `par-b3-*` (B.3).
@@ -672,7 +692,7 @@ resto 58).
 
 ## Livros, estudo e revisão (parte resto/estudo)
 
-- [~] Aba Livros: estante, leitura, índice de exercícios/figuras
+- [x] Aba Livros: estante, leitura, índice de exercícios/figuras
   (B.7; livro sintético no isolado, pares
   `tauri/capturas/*-b7-livros-*` recapturados na F3 em 2200×1400 —
   bounds 1100×700 dos dois lados — nos dois temas). **Baixado de
@@ -703,6 +723,39 @@ resto 58).
   trecho já lido. **Corrigido em `0956690`** (fila por livro, prova no app
   real e caso do #29). Resta aqui: `livrosCorrigirBlocos` devolve formato
   diferente da 1.5.3 e o layout acima. Dono: thread.
+  **Fatia `aba-livros` (15/12; OK do Duet 22:22; mesclada em `a91b4f4`;
+  item `[x]`):** `livrosCorrigirBlocos` já mesclado (`4a23ddf`); `aba-livros`
+  (`6f394cb`/`c60b396`, sync `a91b4f4`) portou os guardas de livro aberto em `salvar` e
+  marcas (`leitura-host.cjs:136-138,168-170`; `marcas-host.mts:67-72,82`
+  chama `estado`), com helper único `exigirLivroAberto`
+  (`livros-shim.mjs`), teste vermelho→verde (82+34 adjacentes), mesmo erro
+  `livros: livro não aberto` antes de ler/validar; fila/`leuAte`
+  preservados. Estante recapturada nos dois temas (bounds 1100×700,
+  estado travado, semente sintética, 73×73 linhas): baseline 0 CAIXA e só
+  ESTILO do campo arXiv (claro 1, escuro 2); override de cores no shim
+  (`aplicarEstiloArxivCores`, `shim-boot.mjs:1612`, valores computados da
+  fiel: claro borda rgb(118) fundo rgb(255); escuro borda rgb(133) fundo
+  rgb(59)) → depois **0 falhas / 0 avisos** nos dois temas; artefatos
+  `capturas-aba-livros/`. CI branch `49680041930` verde 3 SOs em `a91b4f4`;
+  Mac `orq3/suite-aba-livros-a91b4f4.log` (bundle `624a992157c3db988f02f8d941a1f7b9`,
+  atualizador 3/3, reais iguais; `janela` 9/10 com flake `casca-curso`
+  rerodada no mesmo bundle `10/10 exit 0` em `orq3/suite-aba-livros-a91b4f4.janela-rerun.log`,
+  aceito pelo Duet 22:22; atalho leve fase-1 `49692169353` verde).
+  **Resíduo honesto registrado no PARIDADE (dentro da tolerância de
+  1 px, aceito pelo Duet):** input arXiv fica **dy=1 px / dh=1 px** mais
+  baixo no porte (fiel [562,397,198,30] × porte [562,398,198,29]) —
+  métrica de UA, sem forçar 30px. **DECISÃO aceita pelo Duet 22:22 (cache
+  `abertos` de conteúdo, não portar):**
+  a fiel cacheia o livro preparado (`leitura-host.cjs:122,133`;
+  `salvar`/`estado` usam `total`/`passos`/`leituraBase.revisao` do cache
+  `:139,144,171`; `corrigir` opera nos `blocos` e atualiza o cache
+  `:153,164`); o porte é stateless com fila e persiste em `guardarIndice`
+  antes de devolver, guardando só o conjunto de ids abertos — divergência
+  observável só com mutação externa do disco (editor externo, corrupção,
+  segundo processo) entre `abrir` e as chamadas; blast grande
+  (abrir/salvar/corrigir/marcas/exercício/quiz/prova/tutor/resumo +
+  invalidação na regeneração) para ganho nulo no fluxo do app. Evidência
+  `RESULTADO-ABA-LIVROS.md`.
 
 - [~] Plano de estudo, revisões agendadas (B.7; par do Plano
   recapturado na F3 em 2200×1400 nos dois temas, fundo Caderno
@@ -947,9 +1000,18 @@ resto 58).
   acima de 1 px**; 4 avisos METRICA (2/tema em Leitores, grafia de
   `font-size`); artefatos em `orq3/recaptura-config-head-9358a8a/`
   (`resumo.json`, dumps, PNGs) e números na passagem do ESTADO 15/12
-  17:20. O residual de dx 1–2 px com barra de rolagem (overlay do
-  WKWebView × barra fixa do Chromium) segue como `[~]` à parte para
-  decisão (fatia `config-scroll-dx`). Dono: thread.
+  17:20. **dx de scroll — DECISÃO do Duet 19:10 (opção 1 ratificada),
+  `config-scroll-dx` mesclada em `6102e84`:** o dx sai da lista do
+  Lucas no **regime overlay** (recaptura 0 CAIXA >1 px nos 10 pares);
+  no **regime clássico** (barra fixa, 11 px fiel × 13 px WKWebView)
+  fica como `[~]` de captura, provado só por fakes/aritmética
+  (`ajustarLarguraCorpoConfig`, `shim-boot.mjs:1706`, compensação
+  condicional `padding-right=48−(respiro−11)`; A/B mostram CSS inerte
+  nos dois motores; lacuna: macOS overlay Automatic não recapturável
+  hoje; `RESULTADO-CONFIG-SCROLL-DX.md`, CI `49670890596` verde 3 SOs
+  no SHA final via workflow_dispatch após sync docs, atalho da fase-1
+  leve `49672805606`; Mac `e0e66057ad22a7ccde23a850d19f9b31` verde).
+  Dono: thread/Lucas (captura clássica futura).
 
 - [x] Inglês completo (en.json) com troca de idioma em tela provada
   pt→en→pt, sem chave crua (B.6).

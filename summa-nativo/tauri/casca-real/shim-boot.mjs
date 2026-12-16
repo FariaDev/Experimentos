@@ -649,11 +649,13 @@ function fatosDoTutor() {
 }
 
 /** A sessão corrente do tutor (B.8: a loja `tutor-sessoes.json` manda; o
- *  valor inicial é o descritor único da B.3 até a primeira leitura). */
+ *  valor inicial é o descritor único da B.3 até a primeira leitura). O
+ *  rótulo é o título fiel `opencode.session.title` ("Summa" nos dois
+ *  catálogos da 1.5.3) — nunca o marcador "(fake B.3)" do desenvolvimento. */
 let sessaoAtualVar = {
-  id: SESSAO_TUTOR, path: DESCRITOR_TUTOR, label: 'Sessão do tutor (fake B.3)',
+  id: SESSAO_TUTOR, path: DESCRITOR_TUTOR, label: 'Summa',
   engine: 'opencode', preview: '', started: Date.now(),
-  file: DESCRITOR_TUTOR, title: 'Sessão do tutor (fake B.3)', at: Date.now(),
+  file: DESCRITOR_TUTOR, title: 'Summa', at: Date.now(),
   origin: 'mesa', model: '',
 };
 
@@ -1000,12 +1002,27 @@ lateral = criarLateral({
   recusaRodada: async () => obterEstudoB7().recusaRodada(),
 });
 
-/** @returns {Promise<Array<Record<string, any>>>} catálogo anotado do servidor */
-async function lerCatalogoTutor() {
+/**
+ * Catálogo anotado do servidor. O padrão é o completo (`keepFree:true`,
+ * o do seletor fiel); o connect pede `false` para o grátis do Zen sair
+ * da lista, como no `annotate` sem keepFree do `pi-connect` fiel.
+ * @param {boolean} [keepFree]
+ * @returns {Promise<Array<Record<string, any>>>}
+ */
+async function lerCatalogoTutor(keepFree = true) {
   if (configCasca?.tutorReal === true) await garantirTutor();
-  const resposta = await tutorHttp('GET', '/api/model');
+  let resposta = await tutorHttp('GET', '/api/model');
+  /* O serve recém-subido responde `data` vazio enquanto o catálogo
+     aquece (medido: 0 modelos na 1ª sonda, 92 ~3 s depois). Sem a
+     espera, o connect de boot resolve a seleção salva contra o
+     vazio, `state.model` nasce nulo e o chip fica "automático"
+     mesmo com modelo salvo e catálogo já quente depois. */
+  for (let tentativa = 0; tentativa < 8 && catalogoDoServe(resposta.payload).length === 0; tentativa++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    resposta = await tutorHttp('GET', '/api/model');
+  }
   catalogoCruTutor = resposta.payload;
-  return anotarModelos(catalogoDoServe(resposta.payload));
+  return anotarModelos(catalogoDoServe(resposta.payload), {keepFree});
 }
 
 /**
@@ -1597,8 +1614,8 @@ function aplicarEstiloProximosLineHeight() {
  *  15×14) e rótulo do arXiv (12px: 16×15) — 4px de altura e dy de
  *  2–3 no cartão (15 CAIXA por tema). Fixados os valores medidos
  *  na fiel (18,5px vem do total de 37px em 2 linhas), só nas
- *  classes do cartão; as cores do campo arXiv têm outra causa e
- *  ficam fora. */
+ *  classes do cartão; as cores do campo arXiv são do UA de cada
+ *  motor e ficam no override irmão abaixo. */
 function aplicarEstiloLeitorLineHeight() {
   if (typeof document === 'undefined' || !document.head) return;
   if (document.getElementById('shim-leitor-line-height')) return;
@@ -1607,6 +1624,25 @@ function aplicarEstiloLeitorLineHeight() {
   estilo.textContent = '.livros-card h2{line-height:18.5px}.livros-meta{line-height:16px}.livros-achados{line-height:14.6px}.livros-card-rodape{line-height:16px}.livros-arxiv label{line-height:16px}';
   document.head.appendChild(estilo);
   registrarReal('leitorLineHeight', 'override de line-height do Leitor aplicado (18.5px/16px/14.6px)');
+}
+
+/** Cores do campo arXiv (varredura G2, recaptura aba-livros): a fiel não
+ *  tem regra de autor para borda/fundo do campo (`livros-estante.css`
+ *  só fixa `flex`/`min-width`), então valem os UA de cada motor —
+ *  Chromium: borda rgb(118) claro / rgb(133) escuro com fundo
+ *  rgb(255)/rgb(59); WebKit: borda rgb(128) nos dois temas e fundo
+ *  rgb(32) no escuro (medido nos despejos travados dos dois temas).
+ *  Fixados os valores computados da fiel, por tema, só no campo. */
+function aplicarEstiloArxivCores() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-arxiv-cores')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-arxiv-cores';
+  estilo.textContent = '.livros-arxiv input{border-color:rgb(118,118,118);background-color:rgb(255,255,255)}'
+    + ':root[data-theme="dark"] .livros-arxiv input{border-color:rgb(133,133,133);background-color:rgb(59,59,59)}'
+    + '@media (prefers-color-scheme:dark){:root:not([data-theme]) .livros-arxiv input{border-color:rgb(133,133,133);background-color:rgb(59,59,59)}}';
+  document.head.appendChild(estilo);
+  registrarReal('arxivCores', 'override de cores do campo arXiv aplicado (valores da fiel por tema)');
 }
 
 /** Diálogo de Estatísticas (varredura G1, 14/12): sem
@@ -2375,9 +2411,9 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 const metodosProvedoresB6 = criarMetodosProvedores({
   invoke, registrarReal, registrarChamada,
   tutorLigado, tutorHttp,
-  garantirTutor: async () => {
-    if (configCasca?.tutorReal === true) await garantirTutor();
-  },
+  /* Listar provedores sobe o servidor, como o `acquireAuth` fiel:
+     abrir Configurações não depende de a ponte já estar ligada. */
+  garantirTutor: async () => { await garantirTutor(); },
   tutorBinario: () => String(configCasca?.tutorBinario || ''),
   tutorVersaoAntiga: () => configCasca?.tutorVersaoAntiga || '',
   plataforma: plataformaAtual,
@@ -3974,6 +4010,7 @@ const deskReal = {
       aplicarEstiloMateriasLineHeight();
       aplicarEstiloProximosLineHeight();
       aplicarEstiloLeitorLineHeight();
+      aplicarEstiloArxivCores();
       aplicarEstiloEstatisticasLineHeight();
       aplicarEstiloPaletaLineHeight();
       aplicarAjusteLarguraPaleta();
@@ -4997,7 +5034,15 @@ async function abrirLegado(token, courseIdHint = '') {
       return montarCargaLegada(escopoLegadoVar.token, dados, Array.isArray(sessions) ? sessions : [],
         escopoLegadoVar.retomavel ? `tutor/${escopoLegadoVar.nativeSessionId || ''}` : undefined);
     }
-    return connectAntesLegado();
+    /* Connect fresco como o `pi-connect` fiel antes do motor opencode
+       estabelecido: o catálogo sai sem o grátis do Zen (`annotate` sem
+       keepFree). A retomada opencode acima e o seletor (`settings`)
+       mantêm o completo — a seleção já foi resolvida nele. */
+    const cargaFresca = await connectAntesLegado();
+    if (Array.isArray(cargaFresca?.models)) {
+      cargaFresca.models = anotarModelos(cargaFresca.models, {keepFree: false});
+    }
+    return cargaFresca;
   };
   if (typeof deskReal.prompt === 'function') {
     const promptAntesLegado = deskReal.prompt;

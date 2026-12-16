@@ -1,0 +1,13 @@
+{
+  "state": "ready",
+  "providers": [
+    {
+      "id": "openai",
+      "status": "connected"
+    },
+    {
+      "id": "xai",
+      "status": "connected"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+fiel: /Volumes/Hd 1tb/summa-slices/aba-livros/summa-nativo/tauri/capturas-aba-livros/fiel-escuro.json (locale pt-BR, 73 linhas)
+porte: /Volumes/Hd 1tb/summa-slices/aba-livros/summa-nativo/tauri/capturas-aba-livros/porte-escuro.json (locale pt-BR, 73 linhas)
+falhas: 2
+ESTILO body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>form:nth-of-type(1)>div:nth-of-type(1)>input:nth-of-type(1) background-color: fiel=rgb(59, 59, 59) porte=rgb(32, 32, 32)
+ESTILO body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>form:nth-of-type(1)>div:nth-of-type(1)>input:nth-of-type(1) border-top-color: fiel=rgb(133, 133, 133) porte=rgb(128, 128, 128)
+avisos de métrica: 0

@@ -372,11 +372,16 @@ function criarMetodosLivros(deps) {
   /** @type {{id:string,bytes:Uint8Array,indice:any,capa:string|null}|null} */
   let pendente = null;
   /* Livros abertos nesta sessão (porta do `abertos` de leitura-host.cjs):
-     `corrigir` fiel só age sobre livro aberto via `abrir`; sem isso lança
-     'livros: livro não aberto'. O porte relê o índice do disco a cada
-     chamada, então o conjunto guarda só quem abriu, não o conteúdo. */
+     `salvar`, `corrigir` e o `estado` das marcas só agem sobre livro aberto
+     via `abrir`; sem isso lançam 'livros: livro não aberto'. O porte relê o
+     índice do disco a cada chamada, então o conjunto guarda só quem abriu,
+     não o conteúdo. */
   /** @type {Set<string>} */
   const livrosAbertos = new Set();
+  /** @param {string} id */
+  function exigirLivroAberto(id) {
+    if (!livrosAbertos.has(id)) throw new Error('livros: livro não aberto');
+  }
   async function garantirLivroSemeado() {
     const ids = await invoke('casca_livros_listar');
     if (ids.length || deps.sementeDeProva?.() !== true) return ids;
@@ -473,6 +478,7 @@ function criarMetodosLivros(deps) {
      o leitor manda só {pagina, passo, ...}, nunca `leuAte` — gravar a
      leitura recebida direto fazia voltar de 8/3 para 1/0 ao salvar na página 5. */
   async function salvarLeituraDoLivro(id, leitura) {
+    exigirLivroAberto(id);
     const livro = await prepararLivro(id);
     const anterior = normalizarLeitura(await lerLeituraDoLivro(livro), livro.total, livro.passos);
     const novo = normalizarLeitura(leitura, livro.total, livro.passos);
@@ -503,7 +509,7 @@ function criarMetodosLivros(deps) {
   /* Porta de `corrigir` (leitura-host.cjs da 1.5.3): exige livro aberto;
      uma operação inválida ou sem bloco recusa o pedido inteiro, antes de gravar. */
   async function corrigirBlocosDoLivro(id, operacoes) {
-    if (!livrosAbertos.has(id)) throw new Error('livros: livro não aberto');
+    exigirLivroAberto(id);
     const livro = await prepararLivro(id);
     const pagina = operacoes?.[0]?.pagina;
     if (!Array.isArray(operacoes) || !Number.isSafeInteger(pagina) || pagina < 1 || pagina > livro.total) {
@@ -574,11 +580,13 @@ function criarMetodosLivros(deps) {
   }
 
   async function livrosMarcasListar(id) {
+    exigirLivroAberto(id);
     if (!ehIdLivro(id)) throw new Error('livros: id inválido');
     return lerMarcas(id, await prepararLivro(id));
   }
 
   async function livrosMarcar(id, op) {
+    exigirLivroAberto(id);
     if (!ehIdLivro(id)) throw new Error('livros: id inválido');
     const livro = await prepararLivro(id);
     const total = livro.indice.paginas;

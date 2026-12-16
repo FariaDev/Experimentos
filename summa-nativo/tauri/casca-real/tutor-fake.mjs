@@ -158,10 +158,10 @@ function caudaGratis(gratis, politica, podeTerSaido) {
  * tem a frase dela. O OpenRouter vale pelo custo zero provado ou `:free`
  * (nunca o roteador automático), com política desconhecida.
  * @param {Array<Record<string, unknown>>} modelos catálogo limpo
- * @param {{idsAoVivo?: Set<string> | null}} [opcoes] lista ao vivo do Zen, quando conferida
+ * @param {{idsAoVivo?: Set<string> | null, keepFree?: boolean}} [opcoes] lista ao vivo do Zen, quando conferida; `keepFree` mantém o grátis do Zen (o `openCodeSettings` fiel)
  * @returns {Array<Record<string, unknown>>} catálogo com `free` onde cabe
  */
-export function anotarModelos(modelos, {idsAoVivo = null} = {}) {
+export function anotarModelos(modelos, {idsAoVivo = null, keepFree = false} = {}) {
   const saida = [];
   for (const modelo of modelos) {
     const id = String(modelo.id || '');
@@ -174,6 +174,9 @@ export function anotarModelos(modelos, {idsAoVivo = null} = {}) {
     if (modelo.provider !== 'opencode') { saida.push(modelo); continue; }
     if (Object.prototype.hasOwnProperty.call(TABELA_GRATIS.excluded, id)) continue;
     const gratis = custoZeroProvado(modelo.cost) || id.endsWith('-free') || id === 'big-pickle';
+    /* `annotate` fiel (opencode-host.cjs:146): sem `keepFree`, o grátis do
+       Zen sai da lista do connect; o seletor os vê com `keepFree:true`. */
+    if (gratis && !keepFree) continue;
     const politica = politicaDe(id);
     const podeTerSaido = gratis && idsAoVivo !== null && !idsAoVivo.has(id);
     saida.push({...modelo, free: {is: gratis, policy: politica, tail: caudaGratis(gratis, politica, podeTerSaido)}});

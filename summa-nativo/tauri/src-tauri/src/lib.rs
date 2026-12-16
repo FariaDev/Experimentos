@@ -714,17 +714,23 @@ fn limites_atuais_da_janela(app: &tauri::AppHandle) -> Option<geometria::Limites
         return None;
     }
     let janela = app.get_webview_window("principal")?.as_ref().window();
-    if janela_em_estado_transitorio(&janela) {
-        return geometria::ler_guardados(&dir_casca());
-    }
+    let transiente = janela_em_estado_transitorio(&janela);
     /* Com o mini ligado, os bounds do save são os normais fotografados
        (o `windowBounds()` fiel), nunca os do mini encolhido. */
-    if let Some(estado_mini) = app.try_state::<std::sync::Arc<janela::EstadoMini>>() {
-        if let Some(normais) = estado_mini.limites_normais("principal") {
-            return Some(normais);
-        }
-    }
-    limites_logicos_da_janela(&janela)
+    let mini_normais = app
+        .try_state::<std::sync::Arc<janela::EstadoMini>>()
+        .and_then(|estado_mini| estado_mini.limites_normais("principal"));
+    let atuais = if transiente {
+        None
+    } else {
+        limites_logicos_da_janela(&janela)
+    };
+    let espelho = if transiente {
+        geometria::ler_guardados(&dir_casca())
+    } else {
+        None
+    };
+    geometria::bounds_para_salvar(transiente, mini_normais, atuais, espelho)
 }
 
 /// A altura física que a moldura soma ao conteúdo nesta janela:
@@ -1213,12 +1219,25 @@ fn colocar_janela(app: &tauri::AppHandle, dir_casca: &str) {
             None => (None, "nenhum"),
         },
     };
+    let indice = geometria::indice_alvo(&fichas);
     let posto = geometria::colocar_com_fichas(&fichas, guardados);
-    let escala = janela.scale_factor().unwrap_or(1.0);
-    let _ = janela.set_position(tauri::PhysicalPosition::new(
-        (posto.x * escala) as i32,
-        (posto.y * escala) as i32,
-    ));
+    /* O físico sai pela escala do monitor alvo, não pela da janela
+       (que nasce na primária): com escalas diferentes entre telas, a
+       da janela dobraria posição e tamanho no alvo. */
+    let escalas_monitores: Vec<f64> = monitores.iter().map(|m| m.scale_factor()).collect();
+    let escala = geometria::escala_fisica_do_alvo(
+        &escalas_monitores,
+        indice,
+        janela.scale_factor().unwrap_or(1.0),
+    );
+    /* Sem monitor alvo a fiel devolve só {width, height} (o Electron
+       centraliza): aqui só o tamanho muda, a posição fica a da config. */
+    if indice.is_some() {
+        let _ = janela.set_position(tauri::PhysicalPosition::new(
+            (posto.x * escala) as i32,
+            (posto.y * escala) as i32,
+        ));
+    }
     /* Os bounds são de moldura (o `getBounds` fiel); com a faixa
        opaca do macOS o `set_size` (conteúdo) desconta a faixa para
        a moldura cair nos bounds pedidos. Na abertura, a primeira

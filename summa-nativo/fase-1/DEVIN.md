@@ -555,6 +555,24 @@ anote qualquer desvio com foto curta.
     volta inteira na tela do Mac; repita com a TV ligada para ver
     se reabre nela. (Fecha o item 1 da PARIDADE — geometria de
     janela do SO.)
+17. **Publicar o atualizador (comando único; item 15)**: com o
+    endpoint HTTPS real, a chave pública (`.pub`) e a chave privada
+    de produção FORA do repo (pasta ex. `~/.config/summa-nativo/`),
+    rode:
+    ```
+    SUMMA_ATUALIZADOR_ENDPOINT=https://HOST/summa-nativo/latest.json \
+    SUMMA_ATUALIZADOR_PUBKEY_FILE=$HOME/.config/summa-nativo/atualizador.pub \
+    TAURI_SIGNING_PRIVATE_KEY=$HOME/.config/summa-nativo/atualizador.key \
+    SUMMA_ATUALIZADOR_DESTINO_DIR=/caminho/de/transferencia \
+    npm run publicar-atualizador
+    ```
+    O comando monta o overlay de produção na hora (endpoint + pubkey
+    do ambiente, sem nada embutido), builda assinado pela trava
+    (`--features atualizador`), gera o `latest.json` e copia
+    manifesto + `.app.tar.gz` + `.sig` para o destino; subir ao HOST
+    é o `rsync`/`rclone` do Lucas sobre essa pasta. Opcional:
+    `SUMMA_ATUALIZADOR_NOTAS`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`,
+    `-- --simular`. Nunca commitar a chave privada.
 
 ## 9. Restrições (valem para qualquer agente/máquina)
 

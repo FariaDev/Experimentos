@@ -44,6 +44,17 @@ pub fn titulo_visivel(limites: Limites, area: AreaUtil) -> bool {
     visivel_largura * visivel_altura * 2.0 >= largura * altura
 }
 
+/// O tamanho guardado ou o padrão dele, com o falsy do JS fiel
+/// (`savedBounds?.width || 1600`): zero e NaN valem o padrão; o
+/// negativo passa e morre no piso do clamp, como lá.
+fn tamanho_ou_padrao(valor: f64, padrao: f64) -> f64 {
+    if valor == 0.0 || valor.is_nan() {
+        padrao
+    } else {
+        valor
+    }
+}
+
 /// O lugar da janela (o `placeWindow` fiel): `areas[0]` é o monitor
 /// preferido já escolhido pela borda (externo primeiro, interno depois).
 /// Sem bounds guardados visíveis, nasce 20 px dentro da área, com o tamanho
@@ -53,8 +64,12 @@ pub fn colocar(areas_preferidas: &[AreaUtil], guardados: Option<Limites>) -> Lim
         return Limites {
             x: 0.0,
             y: 0.0,
-            width: guardados.map(|g| g.width.min(1600.0)).unwrap_or(1200.0),
-            height: guardados.map(|g| g.height.min(1020.0)).unwrap_or(800.0),
+            width: guardados
+                .map(|g| tamanho_ou_padrao(g.width, 1200.0).min(1600.0))
+                .unwrap_or(1200.0),
+            height: guardados
+                .map(|g| tamanho_ou_padrao(g.height, 800.0).min(1020.0))
+                .unwrap_or(800.0),
         };
     };
     if let Some(g) = guardados {
@@ -62,8 +77,8 @@ pub fn colocar(areas_preferidas: &[AreaUtil], guardados: Option<Limites>) -> Lim
             return g;
         }
     }
-    let largura_guardada = guardados.map(|g| g.width).unwrap_or(1600.0);
-    let altura_guardada = guardados.map(|g| g.height).unwrap_or(1020.0);
+    let largura_guardada = guardados.map(|g| tamanho_ou_padrao(g.width, 1600.0)).unwrap_or(1600.0);
+    let altura_guardada = guardados.map(|g| tamanho_ou_padrao(g.height, 1020.0)).unwrap_or(1020.0);
     Limites {
         x: area.x + 20.0,
         y: area.y + 20.0,
@@ -111,6 +126,37 @@ pub fn colocar_com_fichas(fichas: &[FichaMonitor], guardados: Option<Limites>) -
         Some(i) => colocar(&[fichas[i].area], guardados),
         None => colocar(&[], guardados),
     }
+}
+
+/// A escala que converte os limites lógicos colocados para físicos na
+/// abertura: a do monitor alvo (a moldura lógica é a dele). Escala
+/// torta do alvo (zero/não-finita/índice fora) cai para a da janela —
+/// que nasce na primária — e as duas tortas valem 1.0.
+pub fn escala_fisica_do_alvo(escales: &[f64], indice: Option<usize>, escala_da_janela: f64) -> f64 {
+    let alvo = indice.and_then(|i| escales.get(i).copied());
+    for candidata in [alvo, Some(escala_da_janela)] {
+        if let Some(escala) = candidata.filter(|e| e.is_finite() && *e > 0.0) {
+            return escala;
+        }
+    }
+    1.0
+}
+
+/// Os bounds que o save grava, decididos dos sinais da janela: em
+/// estado transitório (maximizada/minimizada/tela cheia) valem os
+/// normais do espelho — nunca o frame transitório; com o mini ligado
+/// vale a foto de antes (o `windowBounds()` fiel); na janela normal,
+/// os limites atuais. Pura para a matriz em teste.
+pub fn bounds_para_salvar(
+    transiente: bool,
+    mini_normais: Option<Limites>,
+    atuais: Option<Limites>,
+    espelho: Option<Limites>,
+) -> Option<Limites> {
+    if transiente {
+        return espelho;
+    }
+    mini_normais.or(atuais)
 }
 
 /// A ordem legada da B.9/B.10 ("externo = não-primário, primário por
@@ -231,7 +277,13 @@ pub fn gravar_bounds_no_estado(dir: &str, limites: Limites) -> Result<(), String
 pub fn ler_guardados(dir: &str) -> Option<Limites> {
     let texto = crate::config::ler_texto_com_retry(std::path::Path::new(&format!("{dir}/janela-limites.json"))).ok()?;
     let g: LimitesGuardados = serde_json::from_str(&texto).ok()?;
-    if g.width > 0.0 && g.height > 0.0 && g.x.is_finite() && g.y.is_finite() {
+    if g.width > 0.0
+        && g.height > 0.0
+        && g.width.is_finite()
+        && g.height.is_finite()
+        && g.x.is_finite()
+        && g.y.is_finite()
+    {
         Some(g.para_limites())
     } else {
         None
@@ -903,3 +955,10 @@ mod testes_mini {
         assert!(mesclar_mini_no_estado("[1,2]", None, Some(true)).is_err());
     }
 }
+
+/// Cenários multimonitor virtuais (fatia janela-multimonitor-virtual):
+/// tela removida, fora da área, DPI diferente, primário trocado,
+/// maximizada/minimizada e bounds inválidos.
+#[cfg(test)]
+#[path = "geometria_multimonitor_testes.rs"]
+mod testes_multimonitor_virtual;
