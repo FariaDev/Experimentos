@@ -1,0 +1,288 @@
+{
+  "locale": "pt-BR",
+  "texto": "Ou digite no navegador do celular:",
+  "fontes": {
+    "status": "loaded",
+    "consulta": "400 11px \"IBM Plex Sans\"",
+    "check": true,
+    "efetiva": {
+      "family": "IBM Plex Sans",
+      "weight": "400",
+      "style": "normal",
+      "status": "loaded",
+      "src": "url(\"fonts/IBMPlexSans-Regular.woff2\") format(\"woff2\")"
+    },
+    "facesPlexSans": [
+      {
+        "family": "IBM Plex Sans",
+        "weight": "400",
+        "style": "normal",
+        "status": "loaded",
+        "src": "url(\"fonts/IBMPlexSans-Regular.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "weight": "500",
+        "style": "normal",
+        "status": "loaded",
+        "src": "url(\"fonts/IBMPlexSans-Medium.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "weight": "600",
+        "style": "normal",
+        "status": "loaded",
+        "src": "url(\"fonts/IBMPlexSans-SemiBold.woff2\") format(\"woff2\")"
+      }
+    ],
+    "regrasFonte": [
+      {
+        "family": "KaTeX_AMS",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"fonts/KaTeX_AMS-Regular.woff2\") format(\"woff2\"), url(\"fonts/KaTeX_AMS-Regular.woff\") format(\"woff\"), url(\"fonts/KaTeX_AMS-Regular.ttf\") format(\"truetype\")"
+      },
+      {
+        "family": "KaTeX_Caligraphic",
+        "weight": "700",
+        "style": "normal",
+        "src": "url(\"fonts/KaTeX_Caligraphic-Bold.woff2\") format(\"woff2\"), url(\"fonts/KaTeX_Caligraphic-Bold.woff\") format(\"woff\"), url(\"fonts/KaTeX_Caligraphic-Bold.ttf\") format(\"truetype\")"
+      },
+      {
+        "family": "KaTeX_Caligraphic",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"fonts/KaTeX_Caligraphic-Regular.woff2\") format(\"woff2\"), url(\"fonts/KaTeX_Caligraphic-Regular.woff\") format(\"woff\"), url(\"fonts/KaTeX_Caligraphic-Regular.ttf\") format(\"truetype\")"
+      },
+      {
+        "family": "KaTeX_Fraktur",
+        "weight": "700",
+        "style": "normal",
+        "src": "url(\"fonts/KaTeX_Fraktur-Bold.woff2\") format(\"woff2\"), url(\"fonts/KaTeX_Fraktur-Bold.woff\") format(\"woff\"), url(\"fonts/KaTeX_Fraktur-Bold.ttf\") format(\"truetype\")"
+      },
+      {
+        "family": "KaTeX_Fraktur",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"fonts/KaTeX_Fraktur-Regular.woff2\") format(\"woff2\"), url(\"fonts/KaTeX_Fraktur-Regular.woff\") format(\"woff\"), url(\"fonts/KaTeX_Fraktur-Regular.ttf\") format(\"truetype\")"
+      },
+      {
+        "family": "KaTeX_Main",
+        "weight": "700",
+        "style": "normal",
+        "src": "url(\"fonts/KaTeX_Main-Bold.woff2\") format(\"woff2\"), url(\"fonts/KaTeX_Main-Bold.woff\") format(\"woff\"), url(\"fonts/KaTeX_Main-Bold.ttf\") format(\"truetype\")"
+      },
+      {
+        "family": "KaTeX_Main",
+        "weight": "700",
+        "style": "italic",
+        "src": "url(\"fonts/KaTeX_Main-BoldItalic.woff2\") format(\"woff2\"), url(\"fonts/KaTeX_Main-BoldItalic.woff\") format(\"woff\"), url(\"fonts/KaTeX_Main-BoldItalic.ttf\") format(\"truetype\")"
+      },
+      {
+        "family": "KaTeX_Main",
+        "weight": "400",
+        "style": "italic",
+        "src": "url(\"fonts/KaTeX_Main-Italic.woff2\") format(\"woff2\"), url(\"fonts/KaTeX_Main-Italic.woff\") format(\"woff\"), url(\"fonts/KaTeX_Main-Italic.ttf\") format(\"truetype\")"
+      },
+      {
+        "family": "KaTeX_Main",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"fonts/KaTeX_Main-Regular.woff2\") format(\"woff2\"), url(\"fonts/KaTeX_Main-Regular.woff\") format(\"woff\"), url(\"fonts/KaTeX_Main-Regular.ttf\") format(\"truetype\")"
+      },
+      {
+        "family": "KaTeX_Math",
+        "weight": "700",
+        "style": "italic",
+        "src": "url(\"fonts/KaTeX_Math-BoldItalic.woff2\") format(\"woff2\"), url(\"fonts/KaTeX_Math-BoldItalic.woff\") format(\"woff\"), url(\"fonts/KaTeX_Math-BoldItalic.ttf\") format(\"truetype\")"
+      },
+      {
+        "family": "KaTeX_Math",
+        "weight": "400",
+        "style": "italic",
+        "src": "url(\"fonts/KaTeX_Math-Italic.woff2\") format(\"woff2\"), url(\"fonts/KaTeX_Math-Italic.woff\") format(\"woff\"), url(\"fonts/KaTeX_Math-Italic.ttf\") format(\"truetype\")"
+      },
+      {
+        "family": "KaTeX_SansSerif",
+        "weight": "700",
+        "style": "normal",
+        "src": "url(\"fonts/KaTeX_SansSerif-Bold.woff2\") format(\"woff2\"), url(\"fonts/KaTeX_SansSerif-Bold.woff\") format(\"woff\"), url(\"fonts/KaTeX_SansSerif-Bold.ttf\") format(\"truetype\")"
+      },
+      {
+        "family": "KaTeX_SansSerif",
+        "weight": "400",
+        "style": "italic",
+        "src": "url(\"fonts/KaTeX_SansSerif-Italic.woff2\") format(\"woff2\"), url(\"fonts/KaTeX_SansSerif-Italic.woff\") format(\"woff\"), url(\"fonts/KaTeX_SansSerif-Italic.ttf\") format(\"truetype\")"
+      },
+      {
+        "family": "KaTeX_SansSerif",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"fonts/KaTeX_SansSerif-Regular.woff2\") format(\"woff2\"), url(\"fonts/KaTeX_SansSerif-Regular.woff\") format(\"woff\"), url(\"fonts/KaTeX_SansSerif-Regular.ttf\") format(\"truetype\")"
+      },
+      {
+        "family": "KaTeX_Script",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"fonts/KaTeX_Script-Regular.woff2\") format(\"woff2\"), url(\"fonts/KaTeX_Script-Regular.woff\") format(\"woff\"), url(\"fonts/KaTeX_Script-Regular.ttf\") format(\"truetype\")"
+      },
+      {
+        "family": "KaTeX_Size1",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"fonts/KaTeX_Size1-Regular.woff2\") format(\"woff2\"), url(\"fonts/KaTeX_Size1-Regular.woff\") format(\"woff\"), url(\"fonts/KaTeX_Size1-Regular.ttf\") format(\"truetype\")"
+      },
+      {
+        "family": "KaTeX_Size2",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"fonts/KaTeX_Size2-Regular.woff2\") format(\"woff2\"), url(\"fonts/KaTeX_Size2-Regular.woff\") format(\"woff\"), url(\"fonts/KaTeX_Size2-Regular.ttf\") format(\"truetype\")"
+      },
+      {
+        "family": "KaTeX_Size3",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"fonts/KaTeX_Size3-Regular.woff2\") format(\"woff2\"), url(\"fonts/KaTeX_Size3-Regular.woff\") format(\"woff\"), url(\"fonts/KaTeX_Size3-Regular.ttf\") format(\"truetype\")"
+      },
+      {
+        "family": "KaTeX_Size4",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"fonts/KaTeX_Size4-Regular.woff2\") format(\"woff2\"), url(\"fonts/KaTeX_Size4-Regular.woff\") format(\"woff\"), url(\"fonts/KaTeX_Size4-Regular.ttf\") format(\"truetype\")"
+      },
+      {
+        "family": "KaTeX_Typewriter",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"fonts/KaTeX_Typewriter-Regular.woff2\") format(\"woff2\"), url(\"fonts/KaTeX_Typewriter-Regular.woff\") format(\"woff\"), url(\"fonts/KaTeX_Typewriter-Regular.ttf\") format(\"truetype\")"
+      },
+      {
+        "family": "\"IBM Plex Sans\"",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"fonts/IBMPlexSans-Regular.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "\"IBM Plex Sans\"",
+        "weight": "500",
+        "style": "normal",
+        "src": "url(\"fonts/IBMPlexSans-Medium.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "\"IBM Plex Sans\"",
+        "weight": "600",
+        "style": "normal",
+        "src": "url(\"fonts/IBMPlexSans-SemiBold.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "\"IBM Plex Mono\"",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"fonts/IBMPlexMono-Regular.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "\"IBM Plex Mono\"",
+        "weight": "500",
+        "style": "normal",
+        "src": "url(\"fonts/IBMPlexMono-Medium.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "\"STIX Two Text\"",
+        "weight": "400 700",
+        "style": "normal",
+        "src": "url(\"fonts/STIXTwoText.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "\"STIX Two Text\"",
+        "weight": "400 700",
+        "style": "italic",
+        "src": "url(\"fonts/STIXTwoText-Italic.woff2\") format(\"woff2\")"
+      }
+    ],
+    "totalDeclaradas": 27
+  },
+  "span": {
+    "caixa": [
+      831,
+      440.4297,
+      167.9922,
+      14.5
+    ],
+    "caixaArredondada": [
+      831,
+      440,
+      168,
+      15
+    ],
+    "rects": [
+      [
+        831,
+        440.4297,
+        167.9922,
+        14.5
+      ]
+    ],
+    "rectsArredondados": [
+      [
+        831,
+        440,
+        168,
+        15
+      ]
+    ],
+    "computados": {
+      "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "font-size": "11px",
+      "font-weight": "400",
+      "line-height": "15.95px",
+      "padding-top": "0px",
+      "padding-right": "0px",
+      "padding-bottom": "0px",
+      "padding-left": "0px",
+      "margin-top": "0px",
+      "margin-right": "0px",
+      "margin-bottom": "0px",
+      "margin-left": "0px",
+      "border-top-width": "0px",
+      "border-right-width": "0px",
+      "border-bottom-width": "0px",
+      "border-left-width": "0px",
+      "vertical-align": "baseline",
+      "display": "inline"
+    }
+  },
+  "pai": {
+    "caixa": [
+      831,
+      439.9297,
+      302,
+      51.8359
+    ],
+    "caixaArredondada": [
+      831,
+      440,
+      302,
+      52
+    ],
+    "computados": {
+      "font-family": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "font-size": "11px",
+      "font-weight": "400",
+      "line-height": "15.95px",
+      "padding-top": "0px",
+      "padding-right": "0px",
+      "padding-bottom": "0px",
+      "padding-left": "0px",
+      "margin-top": "0px",
+      "margin-right": "0px",
+      "margin-bottom": "0px",
+      "margin-left": "0px",
+      "border-top-width": "0px",
+      "border-right-width": "0px",
+      "border-bottom-width": "0px",
+      "border-left-width": "0px",
+      "vertical-align": "baseline",
+      "display": "block"
+    }
+  }
+}
