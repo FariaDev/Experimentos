@@ -78,7 +78,10 @@ test('init dispara onCaptureAvailability real e o check do boot avisa a atualiza
   desk.onUpdateAvailable((/** @type {any} */ dado) => updates.push(dado));
   await desk.init();
   await new Promise((resolver) => setTimeout(resolver, 30));
-  assert.ok(capturas.some((d) => d.captureAvailable === true && d.windowCaptureAvailable === true));
+  /* Tutor desligado neste fake (sem fake nem binário): a fiel nasce com
+     o Conferir indisponível mesmo com a captura do SO disponível —
+     medido na tela inteira do tutor; a janela segue disponível. */
+  assert.ok(capturas.some((d) => d.captureAvailable === false && d.windowCaptureAvailable === true));
   assert.ok(updates.some((d) => d.version === '0.1.1' && d.status === 'update'));
 });
 

@@ -42,7 +42,7 @@ test('a fonte do despejo está entre marcadores e não chama a costura', () => {
 
 test('sonda estrutura: allowlist, despacho antes do lateral', () => {
   const janelaRs = ler('src-tauri/src/janela.rs');
-  assert.match(janelaRs, /\| "estrutura"( \| "pdfescala")?\)/, 'lado_prova_de aceita estrutura');
+  assert.match(janelaRs, /\| "estrutura"( \| "pdfescala")?( \| "ladoestrutura")?( \| "mesaestrutura")?\)/, 'lado_prova_de aceita estrutura');
   const shim = ler('casca-real/shim-boot.mjs');
   const idxEstrutura = shim.indexOf("modo === 'estrutura'");
   const idxLateral = shim.indexOf('else if (modo) await sondarProvaLateral(modo);');

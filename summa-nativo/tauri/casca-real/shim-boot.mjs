@@ -599,7 +599,10 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
     // B.11 Ambitus (D27): a captura de janela existe no macOS pelo mundo
     // Rust (o helper visual-check da 1.5.3) e a ponte Ambitus entra pelo
     // `linked()` do broker — a mesma soma da fiel (`windowCap || linked`).
-    captureAvailable: configCasca?.capturarDisponivel === true || ponteAmbitus.linked(),
+    // Tela inteira do tutor: sem tutor ligado o Conferir nasce
+    // indisponível na fiel (não há quem receba a captura), mesmo com a
+    // captura do SO disponível.
+    captureAvailable: tutor && (configCasca?.capturarDisponivel === true || ponteAmbitus.linked()),
     windowCaptureAvailable: configCasca?.capturarDisponivel === true,
     ambitusLinked: ponteAmbitus.linked(),
     /* O payload `language` fiel também no ramo legado do boot: a UI de
@@ -1233,7 +1236,7 @@ const ponteAmbitus = criarPonteAmbitus({
   aoMudarLink: (conectado) => {
     const janela = configCasca?.capturarDisponivel === true;
     dispararOuvintes('onCaptureAvailability', {
-      captureAvailable: janela || conectado, windowCaptureAvailable: janela, ambitusLinked: conectado,
+      captureAvailable: tutorLigado() && (janela || conectado), windowCaptureAvailable: janela, ambitusLinked: conectado,
     });
     void sincronizarMenuNativo();
   },
@@ -2178,7 +2181,7 @@ async function aplicarHidratacaoLivre(registro) {
 
 /** Os dados iniciais da mesa corrente, enriquecidos como no init. */
 async function dadosMesaCorrente() {
-  return enriquecerB7(await metodosConfig.construirDadosIniciais());
+  return popularSessoesDesligado(await enriquecerB7(await metodosConfig.construirDadosIniciais()));
 }
 
 /** @param {any} dados */
@@ -4000,7 +4003,7 @@ const deskReal = {
       aplicarEstiloConfigLineHeight();
       aplicarAjusteLarguraCorpoConfig();
       aplicarEstiloTutorBolhas();
-      const dados = await enriquecerB7(await metodosConfig.construirDadosIniciais());
+      const dados = await popularSessoesDesligado(await enriquecerB7(await metodosConfig.construirDadosIniciais()));
       if (dados.courseId !== ID_LIVRE && estadoEmMemoria.courseId !== ID_LIVRE) {
         const biblioteca = await bibliotecaDoCurso(cursoAtualB7(), dados);
         if (biblioteca.library.length) Object.assign(dados, biblioteca);
@@ -4014,11 +4017,11 @@ const deskReal = {
          aqui com o valor real da config e o link corrente da ponte; cada
          virada do link republica o mesmo payload (a `aoMudarLink` da ponte). */
       dispararOuvintes('onCaptureAvailability', {
-        captureAvailable: !!configCasca?.capturarDisponivel || ponteAmbitus.linked(),
+        captureAvailable: tutorLigado() && (!!configCasca?.capturarDisponivel || ponteAmbitus.linked()),
         windowCaptureAvailable: !!configCasca?.capturarDisponivel,
         ambitusLinked: ponteAmbitus.linked(),
       });
-      registrarReal('onCaptureAvailability', `captureAvailable=${!!configCasca?.capturarDisponivel || ponteAmbitus.linked()} ambitusLinked=${ponteAmbitus.linked()}`);
+      registrarReal('onCaptureAvailability', `captureAvailable=${tutorLigado() && (!!configCasca?.capturarDisponivel || ponteAmbitus.linked())} ambitusLinked=${ponteAmbitus.linked()}`);
       /* O `scheduleUpdateCheck` fiel: com o env do harness ligado, o boot
          verifica o updater e avisa o painel quando há versão nova. */
       if (configCasca?.atualizadorCheck) void verificarAtualizacaoCasca();
@@ -4026,7 +4029,7 @@ const deskReal = {
     } catch (erro) {
       registrarChamada('init', `falha casca_config: ${erro}`);
       reiniciarConcessoesLeitor();
-      return dadosIniciais(estadoEmMemoria);
+      return popularSessoesDesligado(dadosIniciais(estadoEmMemoria));
     }
   },
   /* Leitor real (B.2): bytes do PDF via ler_pdf (base64 do Rust) decodificados
@@ -4110,7 +4113,7 @@ const deskReal = {
          a Livre de `courses` (allCourses) não vira linha nas Matérias. */
       config: dados.config,
       visibleCourses: (Array.isArray(dados.courses) ? dados.courses : []).filter((/** @type {any} */ curso) => curso?.id !== ID_LIVRE),
-      captureAvailable: configCasca?.capturarDisponivel === true || ponteAmbitus.linked(),
+      captureAvailable: tutorLigado() && (configCasca?.capturarDisponivel === true || ponteAmbitus.linked()),
       windowCaptureAvailable: configCasca?.capturarDisponivel === true,
       ambitusLinked: ponteAmbitus.linked(), platform: plataformaAtual(),
       needsSetup: false, deskVersion: dados.deskVersion, usesSystemNode: false, /* D29/#148: bundle sem Node do sistema */
@@ -4729,6 +4732,23 @@ leitorLegado = criarLeitorLegado({invoke, registrar: registrarReal});
 /** Teto do `casca_estudo_gravar` (cupado no Rust): retrato maior que ele
  *  não persiste — a adoção segue sem retrato e o log nomeia a perda. */
 const MAX_LOJA_TUTOR_BYTES = 8 * 1024 * 1024;
+
+/** Tela inteira do tutor: com o tutor desligado o cabeçalho fiel mostra
+ *  a sessão guardada (a loja de conversas nasce com o host, não com o
+ *  motor); o porte nascia com `Sessão` vazio. Sem lista montada e fora
+ *  da Livre, a loja `tutor-sessoes.json` preenche sessão/lista do boot.
+ *  @param {any} dados @returns {Promise<any>} */
+async function popularSessoesDesligado(dados) {
+  if (!dados || tutorLigado() || dados.courseId === ID_LIVRE) return dados;
+  if (Array.isArray(dados.sessions) && dados.sessions.length) return dados;
+  const loja = await lerLojaTutorRetomada();
+  if (!loja.sessions.length) return dados;
+  dados.sessions = loja.sessions;
+  dados.session = loja.sessions.some((/** @type {any} */ sessao) => sessao?.path === loja.current)
+    ? loja.current : (loja.sessions[0]?.path || '');
+  registrarReal('sessaoDesligado', `sessões da loja no boot desligado: ${dados.sessions.length} atual=${dados.session}`);
+  return dados;
+}
 
 /** @returns {Promise<{counter: number, current: string, sessions: any[], selecao: any, resumos: Record<string, any>}>} a loja de sessões do tutor */
 async function lerLojaTutorRetomada() {
@@ -5553,8 +5573,29 @@ function despejarEstrutura() {
  * isso o fundo ainda monta atrás de diálogos) e despeja a estrutura.
  * @returns {Promise<void>}
  */
+/** Travamento de prova (tutor-real-tela-inteira): rola os contêineres
+ *  de conversa ao fundo antes do despejo das sondas combinadas. O
+ *  rolamento automático pousa em frações diferentes por motor
+ *  (Chromium fracionário, WebKit inteiro) e desloca a subárvore rolada
+ *  inteira por ~2 px sem mudar tamanho nenhum (medido na lateral).
+ *  @param {string[]} seletores */
+function rolarConversasAoFundo(seletores) {
+  for (const seletor of seletores) {
+    const el = document.querySelector(seletor);
+    if (el) el.scrollTop = el.scrollHeight;
+  }
+}
+
 async function sondarProvaEstrutura() {
   registrarReal('estrutura', `inicio locale=${navigator.language}`);
+  await esperarQuiescenciaSonda();
+  await despejarEGravarEstrutura();
+}
+
+/** Espera a página assentar (10 s mínimos + 2,5 s sem mutação, teto
+ *  de 90 s) antes do despejo — o mesmo repouso da sonda `estrutura`
+ *  original, agora compartilhado com os modos combinados. */
+async function esperarQuiescenciaSonda() {
   const inicio = Date.now();
   let ultimaMutacao = Date.now();
   const observador = new MutationObserver(() => { ultimaMutacao = Date.now(); });
@@ -5564,6 +5605,12 @@ async function sondarProvaEstrutura() {
     await new Promise((resolver) => setTimeout(resolver, 250));
   }
   observador.disconnect();
+}
+
+/** Despeja a estrutura e grava no runtime isolado (helper único da
+ *  sonda `estrutura` e dos modos combinados `ladoestrutura` /
+ *  `mesaestrutura` da fatia tutor-real-tela-inteira). */
+async function despejarEGravarEstrutura() {
   const despejo = despejarEstrutura();
   registrarReal('estrutura', `locale=${despejo.locale} linhas=${despejo.linhas.length}`);
   /* Canal principal: uma gravação só via construções guardadas
@@ -5588,6 +5635,41 @@ async function sondarProvaEstrutura() {
     }
   }
   registrarReal('estrutura', 'fim');
+}
+
+/* Tela inteira do tutor (tutor-real-tela-inteira): um turno da conversa
+   principal pelo campo e pelo botão reais, como a pessoa digitaria.
+   O campo principal tem id próprio (`#composer-field`); a classe
+   `.composer-field` pegaria o do lateral (medido na passividade).
+   Usada pelo modo `mesaestrutura`, que despeja na mesma execução. */
+async function sondarProvaMesaUma() {
+  registrarReal('sondaMesa', 'inicio');
+  await esperarSonda(() => sessaoAtualVar.path !== DESCRITOR_TUTOR, 20000);
+  const campo = await esperarSonda(() => document.querySelector('#composer-field'))
+    ? document.querySelector('#composer-field') : null;
+  if (!campo) { registrarChamada('sondaMesa', 'composer principal não apareceu'); return; }
+  for (let tentativa = 0; tentativa < 3 && !tradutorTutor.ocupado(); tentativa += 1) {
+    preencherCampoSonda(campo, 'o que é limite?');
+    await new Promise((resolver) => setTimeout(resolver, 300));
+    const enviar = botaoEnviarSonda(campo, ['#send', '.composer-send', 'button.primary']);
+    if (enviar) enviar.click();
+    else campo.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+    const ocupou = await esperarSonda(() => tradutorTutor.ocupado(), 4000);
+    /* Turno rápido pode liquidar sem a sonda ver o ocupado; o campo
+       esvaziado pelo envio prova que a vez saiu (mesmo caso do lateral). */
+    const textoMesa = 'value' in campo
+      ? String(/** @type {HTMLTextAreaElement} */ (campo).value || '')
+      : String(campo.textContent || '');
+    const consumiu = !textoMesa.includes('o que é limite?');
+    if (!ocupou && !consumiu) {
+      registrarReal('sondaMesa', `tentativa ${tentativa + 1} sem ocupar`);
+      continue;
+    }
+    break;
+  }
+  await esperarTurnoSonda(() => tradutorTutor.ocupado());
+  await new Promise((resolver) => setTimeout(resolver, 600));
+  registrarReal('sondaMesa', 'turno liquidado');
 }
 
 async function sondarProvaLateral(modo) {
@@ -6545,15 +6627,20 @@ async function sondarProvaLateral(modo) {
   const textoCaixa = (campo) => ('value' in campo
     ? String(/** @type {HTMLTextAreaElement} */ (campo).value || '')
     : String(campo.textContent || ''));
+  /* O turno do fake pode liquidar entre duas sondagens de ocupado
+     (200 ms): o laço então reenvia e empilha turnos (medido em 15/12:
+     12 turnos). Parar também quando as mensagens novas pintaram. */
+  const mensagensAntes = document.querySelectorAll('#sidechat-messages .sidechat-msg').length;
+  const turnoPintado = () => document.querySelectorAll('#sidechat-messages .sidechat-msg').length >= mensagensAntes + 2;
   let enviosLateral = 0;
-  while (enviosLateral < 12 && !lateral.tradutorOcupado()) {
+  while (enviosLateral < 12 && !lateral.tradutorOcupado() && !turnoPintado()) {
     enviosLateral += 1;
     caixa = document.querySelector('#sidechat-prompt') || caixa;
     if (!textoCaixa(caixa).includes('o que é limite?')) {
       preencherCampoSonda(caixa, 'o que é limite?');
     }
     document.querySelector('#sidechat-send')?.click();
-    await esperarSonda(() => lateral.tradutorOcupado(), 3000);
+    await esperarSonda(() => lateral.tradutorOcupado() || turnoPintado(), 3000);
   }
   registrarReal('sondaLado', `envio tentativas=${enviosLateral} ocupado=${lateral.tradutorOcupado()}`);
   /* Sonda de DOM da B.11 fatia 8 ANTES da espera do turno: o chip nasce
@@ -7101,6 +7188,24 @@ void (async () => {
     else if (modo === 'd2d3') await sondarProvaD2D3();
     else if (modo === 'pdfescala') await sondarProvaPdfEscala();
     else if (modo === 'estrutura') await sondarProvaEstrutura();
+    else if (modo === 'ladoestrutura') {
+      /* Turno + despejo na mesma execução (tutor-real-tela-inteira):
+         sem o relançamento que restaurava rascunho e foco do composer
+         no despejo do porte. O blur alinha o foco com o lado fiel,
+         cujo clique programático via CDP não move o foco. */
+      await sondarProvaLateral('lado');
+      document.activeElement?.blur?.();
+      await esperarQuiescenciaSonda();
+      rolarConversasAoFundo(['#sidechat-messages']);
+      await despejarEGravarEstrutura();
+    }
+    else if (modo === 'mesaestrutura') {
+      await sondarProvaMesaUma();
+      document.activeElement?.blur?.();
+      await esperarQuiescenciaSonda();
+      rolarConversasAoFundo(['#messages']);
+      await despejarEGravarEstrutura();
+    }
     else if (modo) await sondarProvaLateral(modo);
   } catch { /* sem a costura: nada */ }
 })();
