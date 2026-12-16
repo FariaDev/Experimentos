@@ -2355,6 +2355,7 @@ mod test_costuras_inertes {
             "ladoestrutura",
             "mesaestrutura",
             "mesacorrecao",
+            "modelosrolagem",
         ] {
             assert_eq!(lado_prova_de(Some(modo.to_string())), modo);
         }
