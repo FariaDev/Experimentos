@@ -690,6 +690,34 @@ const inicioDaSessaoTutor = Date.now();
 let selecaoTutor = null;
 /** Catálogo cru da última leitura (o medidor compara nele, como o host real). @type {unknown} */
 let catalogoCruTutor = null;
+/** Lista ao vivo do Zen (`opencode.ai/inference/v1/models`, o `refreshLive`
+ *  fiel de opencode-host.cjs): ids conferidos uma vez por boot; `null` sem
+ *  conferência faz o aviso "pode ter saído do plano gratuito" não existir.
+ *  @type {Set<string> | null} */
+let idsZenAoVivoTutor = null;
+/** @type {Promise<Set<string> | null> | null} */
+let promessaZenAoVivoTutor = null;
+
+/** Confere a lista pública do Zen uma vez; falha vira `null` sem lançar. */
+function atualizarZenAoVivoTutor() {
+  if (!promessaZenAoVivoTutor) {
+    promessaZenAoVivoTutor = invoke('casca_zen_ao_vivo')
+      .then((ids) => {
+        const lista = Array.isArray(ids) ? ids.filter((/** @type {unknown} */ id) => typeof id === 'string' && id !== '') : [];
+        idsZenAoVivoTutor = lista.length ? new Set(lista) : null;
+        return idsZenAoVivoTutor;
+      })
+      .catch(() => null)
+      .finally(() => { promessaZenAoVivoTutor = null; });
+  }
+  return promessaZenAoVivoTutor;
+}
+
+/** Espera a conferência em andamento por no máximo `ms` (o `liveReady` fiel). @param {number} [ms] */
+async function esperarZenAoVivoTutor(ms = 1500) {
+  if (!promessaZenAoVivoTutor) return;
+  await Promise.race([promessaZenAoVivoTutor, new Promise((resolve) => setTimeout(resolve, ms))]);
+}
 /** @type {Set<string>} tipos SSE ignorados pelo tradutor (log nomeado uma vez) */
 const tiposSseIgnorados = new Set();
 
@@ -1011,6 +1039,7 @@ lateral = criarLateral({
  */
 async function lerCatalogoTutor(keepFree = true) {
   if (configCasca?.tutorReal === true) await garantirTutor();
+  await esperarZenAoVivoTutor(1500);
   let resposta = await tutorHttp('GET', '/api/model');
   /* O serve recém-subido responde `data` vazio enquanto o catálogo
      aquece (medido: 0 modelos na 1ª sonda, 92 ~3 s depois). Sem a
@@ -1022,7 +1051,7 @@ async function lerCatalogoTutor(keepFree = true) {
     resposta = await tutorHttp('GET', '/api/model');
   }
   catalogoCruTutor = resposta.payload;
-  return anotarModelos(catalogoDoServe(resposta.payload), {keepFree});
+  return anotarModelos(catalogoDoServe(resposta.payload), {keepFree, idsAoVivo: idsZenAoVivoTutor});
 }
 
 /**
@@ -1101,6 +1130,15 @@ function estadoTutor() {
       ? {provider: selecaoTutor.provider, id: selecaoTutor.id, name: selecaoTutor.name}
       : null,
     thinkingLevel: selecaoTutor?.effort || 'default',
+    /* Recentes/favoritos/padrão/último do seletor: o snapshot do
+       renderer os guarda no save e o host fiel os devolve aqui; sem
+       devolvê-los, o `loadModelRecents(undefined)` do renderer zera a
+       lista a cada connect/settings e a seção Recentes do popover
+       nunca renderiza (medido no par de modelos). */
+    modelRecents: estadoEmMemoria.modelRecents || {},
+    modelFavorites: estadoEmMemoria.modelFavorites || {},
+    modelDefault: estadoEmMemoria.modelDefault || null,
+    modelLast: estadoEmMemoria.modelLast || null,
   };
 }
 
@@ -1406,7 +1444,11 @@ function aplicarEstiloPlaceholderPadrao() {
   if (document.getElementById('shim-placeholder-padrao')) return;
   const estilo = document.createElement('style');
   estilo.id = 'shim-placeholder-padrao';
-  estilo.textContent = 'input::placeholder{color:rgb(117,117,117);opacity:1}';
+  /* O host `summa-composer` segue o mesmo desenho: sem regra fiel
+     para o pseudo do host, o Chromium herda a tinta (22/244) e o
+     WebKit pinta o padrão 169 (medido no par do chip,
+     opencode-paridade-estrutural). */
+  estilo.textContent = 'input::placeholder{color:rgb(117,117,117);opacity:1}summa-composer::placeholder{color:inherit}';
   document.head.appendChild(estilo);
   registrarReal('placeholderPadrao', 'override da cor padrão do placeholder aplicado');
 }
@@ -5032,7 +5074,7 @@ async function abrirLegado(token, courseIdHint = '') {
        mantêm o completo — a seleção já foi resolvida nele. */
     const cargaFresca = await connectAntesLegado();
     if (Array.isArray(cargaFresca?.models)) {
-      cargaFresca.models = anotarModelos(cargaFresca.models, {keepFree: false});
+      cargaFresca.models = anotarModelos(cargaFresca.models, {keepFree: false, idsAoVivo: idsZenAoVivoTutor});
     }
     return cargaFresca;
   };
@@ -5358,6 +5400,7 @@ const deskComStub = new Proxy(deskReal, {
 
 registrarChamada('endereco', `${location.href} tema=${temaParam} temaEstado=${temaEstado}`);
 window.desk = deskComStub;
+void atualizarZenAoVivoTutor();
 
 /* Título da janela (B.6, fecha a DECISÃO B.2 nº 6): o renderer já monta
    `document.title` como "Summa — <matéria>"; o WKWebView não sincroniza
@@ -5576,6 +5619,14 @@ function despejarEstrutura() {
  * Sonda da varredura: espera a tela dos gestos do harness montar por
  * inteira (DOM quieto por 2,5 s, mínimo de 10 s de boot — menos que
  * isso o fundo ainda monta atrás de diálogos) e despeja a estrutura.
+ * Com o tutor real, o connect demora (serve + catálogo de rede) e o
+ * DOM fica quieto no estado "Chamando o tutor" por mais de 2,5 s: sem
+ * esperar esse texto sair, o despejo sai no estado conectando
+ * (opencode-paridade-estrutural, medido no porte-claro-chip). O mesmo
+ * vale para gestos tardios do harness (diálogo/popover abertos depois
+ * do quieto): quem semeia `sondaSinal: "aguardando"` na loja de
+ * sessões ganha a espera até o harness gravar "pronto" com o estado
+ * travado confirmado; sem o campo, o comportamento antigo vale.
  * @returns {Promise<void>}
  */
 async function sondarProvaEstrutura() {
@@ -5584,8 +5635,30 @@ async function sondarProvaEstrutura() {
   let ultimaMutacao = Date.now();
   const observador = new MutationObserver(() => { ultimaMutacao = Date.now(); });
   observador.observe(document.body, {childList: true, subtree: true, attributes: true, characterData: true});
-  while (Date.now() - inicio < 90000) {
-    if (Date.now() - inicio >= 10000 && Date.now() - ultimaMutacao >= 2500) break;
+  /* O sinal mora na loja de sessões (arquivo da lista fechada do
+     Rust; um nome novo de arquivo é recusado e o sinal morria). */
+  /**
+   * Lê o campo de sinal da loja; ausente/ilegível vale o antigo.
+   * @returns {Promise<boolean>} true quando o harness liberou
+   */
+  const lerSinalPronto = async () => {
+    try {
+      const textoLoja = await invoke('casca_estudo_ler', {nome: 'tutor-sessoes.json'});
+      if (typeof textoLoja !== 'string') return true;
+      const loja = JSON.parse(textoLoja);
+      return loja?.sondaSinal !== 'aguardando';
+    } catch { return true; }
+  };
+  let sinalPronto = await lerSinalPronto();
+  registrarReal('estrutura', `sinalPronto=${sinalPronto}`);
+  let ultimoPollSinal = 0;
+  while (Date.now() - inicio < 240000) {
+    if (!sinalPronto && Date.now() - ultimoPollSinal >= 1000) {
+      ultimoPollSinal = Date.now();
+      sinalPronto = await lerSinalPronto();
+    }
+    const chamando = document.body?.innerText?.includes('Chamando o tutor') ?? false;
+    if (Date.now() - inicio >= 10000 && Date.now() - ultimaMutacao >= 2500 && !chamando && sinalPronto) break;
     await new Promise((resolver) => setTimeout(resolver, 250));
   }
   observador.disconnect();

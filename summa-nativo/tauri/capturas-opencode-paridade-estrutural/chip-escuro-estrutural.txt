@@ -1,0 +1,7 @@
+fiel: fiel-escuro-chip.json (locale pt-BR, 151 linhas)
+porte: porte-escuro-chip.json (locale pt-BR, 152 linhas)
+escopo: body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)
+linhas no escopo: fiel=40 porte=40
+falhas: 1 (escopo total)
+ESTILO body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(4)>div:nth-of-type(4)>button:nth-of-type(3) background-color: fiel=oklab(0.924934 0.0000422001 0.000018537 / 0.11) porte=oklab(0.92494 0 0 / 0.11)
+avisos de métrica: 0

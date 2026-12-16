@@ -248,10 +248,11 @@ pub(crate) fn iniciar(dir: &Path, fake: Option<&str>) -> Result<(FilhoServe, Str
                 return Err(format!("OpenCode {versao} não é compatível. Atualize para a 2: opencode upgrade --major"));
             }
             let mut comando = Command::new(caminho);
-            let workspace = raiz_runtime(dir, &arquivo_config(dir)).join("opencode-workspaces");
+            let runtime = raiz_runtime(dir, &arquivo_config(dir));
+            let workspace = runtime.join("opencode-workspaces");
             std::fs::create_dir_all(&workspace).map_err(|e| format!("Não foi possível preparar o workspace do OpenCode: {e}"))?;
             comando.current_dir(workspace);
-            super::opencode_config::configurar(&mut comando, dir)?;
+            super::opencode_config::configurar(&mut comando, dir, &runtime)?;
             comando
         }
     };

@@ -128,6 +128,7 @@ test('trava de locale: fiel e porte recusam despejo com locale ≠ pt-BR', () =>
   assert.match(shim, /shim-placeholder-padrao/, 'o override da cor padrão do placeholder está no shim');
   assert.match(shim, /input::placeholder\{color:rgb\(117,117,117\);opacity:1\}/, 'a cor é a medida na fiel nos dois temas');
   assert.doesNotMatch(shim, /textarea::placeholder\{color:rgb\(117,117,117\)/, 'textarea fica fora: a regra fiel var(--faint) manda (G2/G3)');
+  assert.match(shim, /summa-composer::placeholder\{color:inherit\}/, 'o host do composer herda a tinta como na fiel (Chromium 22/244; WebKit pintava o padrão 169 — medido no par do chip, opencode-paridade-estrutural)');
   assert.match(shim, /systemLocale: \(\) => configCasca\?\.systemLocale \|\| localeSistema/, 'a casca expõe o systemLocale do Rust ao renderer');
   assert.match(ler('src-tauri/src/lib.rs'), /preferredLanguages\(\)/, 'o Rust lê as línguas preferidas do SO (caso B)');
 });

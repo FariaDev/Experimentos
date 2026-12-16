@@ -1744,6 +1744,7 @@ pub fn run() {
             tutor::casca_tutor_subir,
             tutor::casca_tutor_parar,
             tutor::casca_tutor_http,
+            tutor::casca_zen_ao_vivo,
             tutor::casca_tutor_sse_abrir,
             tutor::casca_tutor_sse_fechar,
             tutor::casca_tutor_perfil,
