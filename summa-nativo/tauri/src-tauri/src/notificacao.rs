@@ -195,13 +195,15 @@ pub fn exe_em_desenvolvimento(exe: &std::path::Path) -> bool {
         && pasta.parent().and_then(|p| p.file_name()).and_then(|n| n.to_str()) == Some("target")
 }
 
-/// Garante o atalho do Iniciar com o AUMID da fiel na abertura —
-/// equivalente ao `ensureStartMenuShortcut` fiel (`windows-shortcut.cjs:59`,
-/// chamado em `main.cjs:172`): relê o atalho, reescreve só se algum
-/// campo divergir, e qualquer falha vira log sem derrubar a abertura.
-/// No-op fora do Windows. É o que faz o app instalado via MSI (cujo
-/// instalador grava o bundle identifier no atalho) mostrar a mesma
-/// identidade da fiel a partir do primeiro lançamento.
+/// Garante o atalho do Iniciar do usuário com o AUMID da fiel na
+/// abertura — equivalente ao `ensureStartMenuShortcut` fiel
+/// (`windows-shortcut.cjs:59`, chamado em `main.cjs:172`): relê o
+/// atalho, reescreve só se algum campo divergir, e qualquer falha
+/// vira log sem derrubar a abertura. No-op fora do Windows.
+/// Decisão C do Duet (2026-12-15): a fiel só publica instalador NSIS
+/// por usuário, então só o atalho do usuário é garantido — atalhos
+/// comuns (%ProgramData%) nunca são tocados (atualizá-los crashou o
+/// app com 0xC0000005 na run 49690424096 do CI Windows).
 pub fn garantir_atalho_iniciar() {
     #[cfg(not(target_os = "windows"))]
     {
@@ -226,43 +228,8 @@ fn garantir_atalho_iniciar_windows() {
         return;
     };
     let esperado = detalhes_esperados(&exe);
-    // O atalho do usuário (o da fiel) é garantido sempre; os comuns
-    // existentes (o MSI grava em %ProgramData%\...\Programs\Summa\Summa.lnk)
-    // são atualizados no lugar quando dá para gravar.
     let caminho_usuario = caminho_atalho_iniciar(std::path::Path::new(&appdata));
     garantir_um_atalho(&caminho_usuario, &esperado);
-    let Some(programdata) = std::env::var_os("ProgramData").filter(|v| !v.is_empty()) else {
-        return;
-    };
-    let raiz_comum = std::path::Path::new(&programdata)
-        .join("Microsoft")
-        .join("Windows")
-        .join("Start Menu")
-        .join("Programs");
-    for caminho in achar_summa_lnk(&raiz_comum, 3) {
-        if caminho != caminho_usuario {
-            garantir_um_atalho(&caminho, &esperado);
-        }
-    }
-}
-
-/// Acha `Summa.lnk` sob `raiz` até `profundidade` níveis (o NSIS põe em
-/// `Programs\Summa.lnk`; o MSI, em `Programs\Summa\Summa.lnk`).
-pub fn achar_summa_lnk(raiz: &std::path::Path, profundidade: u32) -> Vec<std::path::PathBuf> {
-    let mut achados = Vec::new();
-    let Ok(entradas) = std::fs::read_dir(raiz) else { return achados };
-    for entrada in entradas.flatten() {
-        let caminho = entrada.path();
-        if caminho.is_dir() {
-            if profundidade > 0 {
-                achados.extend(achar_summa_lnk(&caminho, profundidade - 1));
-            }
-        } else if caminho.file_name().is_some_and(|n| n == std::ffi::OsStr::new("Summa.lnk")) {
-            achados.push(caminho);
-        }
-    }
-    achados.sort();
-    achados
 }
 
 #[cfg(target_os = "windows")]
@@ -585,21 +552,6 @@ mod testes_notificacao {
             .join("Summa")
             .join("summa-nativo-tauri.exe");
         assert!(!exe_em_desenvolvimento(&instalado));
-    }
-
-    #[test]
-    fn achar_summa_lnk_encontra_na_raiz_e_na_subpasta() {
-        let base = std::env::temp_dir().join(format!("summa-teste-atalho-{}", std::process::id()));
-        let sub = base.join("Summa");
-        std::fs::create_dir_all(&sub).unwrap();
-        std::fs::write(base.join("Summa.lnk"), b"").unwrap();
-        std::fs::write(sub.join("Summa.lnk"), b"").unwrap();
-        std::fs::write(base.join("Outro.lnk"), b"").unwrap();
-        let achados = achar_summa_lnk(&base, 3);
-        let _ = std::fs::remove_dir_all(&base);
-        assert_eq!(achados.len(), 2, "achados: {achados:?}");
-        assert!(achados.contains(&base.join("Summa.lnk")));
-        assert!(achados.contains(&sub.join("Summa.lnk")));
     }
 
     #[test]

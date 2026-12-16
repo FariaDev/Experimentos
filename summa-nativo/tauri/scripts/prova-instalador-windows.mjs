@@ -303,20 +303,20 @@ async function main() {
   } finally {
     ajudante.kill();
   }
-  // NSIS registra a fiel na instalação (pré-lançamento). O MSI registra
-  // o identifier na instalação (decisão do Duet, opção A): o runtime
-  // garante o atalho da fiel na abertura, então o MSI vale pelo
-  // pós-lançamento — o valor pré fica registrado no detalhe, sem esconder.
+  // Decisão C do Duet (2026-12-15): a fiel só publica instalador NSIS
+  // por usuário — o MSI não é entregável dela. O assert permanente é
+  // só o NSIS (AUMID da fiel antes de lançar + notificação aceita); o
+  // MSI segue medido no log (pré/pós, app, toast) sem assert.
   const porRotulo = Object.fromEntries(resultados.map((r) => [r.rotulo, r]));
-  const aumidOk = porRotulo.nsis.aumidAntes === AUMID_FIEL && porRotulo.msi.aumidDepois === AUMID_FIEL;
-  const notifOk = resultados.every((r) => r.entregou === true || r.toastAceito);
+  const aumidOk = porRotulo.nsis.aumidAntes === AUMID_FIEL;
+  const notifOk = porRotulo.nsis.entregou === true || porRotulo.nsis.toastAceito;
   registrar(`PROVA-RESUMO|aumidFiel=${AUMID_FIEL}|aumidOk=${aumidOk}|aumidMsiPre=${porRotulo.msi.aumidAntes || '(vazio)'}|notificacaoAceitaOk=${notifOk}|detalhe=${resultados.map((r) => `${r.rotulo}:aumidPre=${r.aumidAntes || '(vazio)'}/aumidPos=${r.aumidDepois || '(vazio)'}/app=${r.entregou}/toastDireto=${r.toastAceito}`).join(' ')}`);
   const resumo = process.env.GITHUB_STEP_SUMMARY;
   if (resumo) {
     appendFileSync(resumo, `\nProva instalador Windows: AUMID fiel=${AUMID_FIEL} ok=${aumidOk}; notificação aceita ok=${notifOk} (detalhes no log do passo e no artefato prova-instalador-windows).\n`);
   }
-  assert.ok(aumidOk, `AUMID difere da fiel ${AUMID_FIEL} (NSIS pré-lançamento / MSI pós-lançamento); ver linhas PROVA acima.`);
-  assert.ok(notifOk, 'Nenhuma notificação foi aceita pelo sistema (app instalado nem WinRT direto); ver linhas PROVA acima.');
+  assert.ok(aumidOk, `AUMID do NSIS difere da fiel ${AUMID_FIEL}; ver linhas PROVA acima.`);
+  assert.ok(notifOk, 'Nenhuma notificação do app NSIS foi aceita pelo sistema (plugin nem WinRT direto); ver linhas PROVA acima.');
 }
 
 const ehPrincipal = !!process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;

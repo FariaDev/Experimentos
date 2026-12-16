@@ -62,6 +62,12 @@ test('runtime Windows garante o atalho do Iniciar com o AUMID fiel na abertura (
     'instalar_foco tem de chamar garantir_atalho_iniciar na abertura');
   assert.ok(fonte.includes('caminho_atalho_iniciar') && fonte.includes('Summa.lnk'),
     'notificacao.rs tem de montar o caminho %APPDATA%\\...\\Programs\\Summa.lnk da fiel');
+  // Decisão C: o runtime nunca toca atalho comum — atualizar o do MSI
+  // em %ProgramData% crashou o app (0xC0000005, run 49690424096).
+  assert.ok(!fonte.includes('achar_summa_lnk'),
+    'notificacao.rs não pode varrer atalhos comuns (decisão C: só o do usuário)');
+  assert.ok(!fonte.includes('var_os("ProgramData")'),
+    'notificacao.rs não pode ler %ProgramData% (decisão C: nunca tocar atalho comum)');
 });
 
 test('prova do CI compara com o mesmo AUMID fiel e o workflow roda o passo no Windows', async () => {
