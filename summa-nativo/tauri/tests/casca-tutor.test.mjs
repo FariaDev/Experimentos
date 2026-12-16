@@ -89,6 +89,11 @@ test('catálogo do serve: sanitiza como o host real; grátis do Zen sai sem keep
   assert.deepEqual(comGratis[0].input, ['text', 'image']);
   assert.equal(comGratis[0].free.is, true);
   assert.equal(comGratis[1].free.is, false);
+  /* Lista ao vivo conferida sem o grátis: a cauda ganha "pode ter saído";
+     sem lista (null), o aviso não aparece — o `mayHaveLeft` da fiel. */
+  assert.ok(!comGratis[0].free.tail.includes('\uE000freeModels.maybeLeft'));
+  const comLista = anotarModelos(catalogoDoServe(bruto), {keepFree: true, idsAoVivo: new Set(['outro-modelo'])});
+  assert.ok(comLista[0].free.tail.includes('\uE000freeModels.maybeLeft'));
 });
 
 test('uso de contexto: soma os cinco tokens contra o teto do modelo; compactação corta', () => {
@@ -549,6 +554,26 @@ test('settings mantem o gratis do Zen no seletor e o chip resolve a selecao salv
   assert.equal(conectado.models.length, 1);
 });
 
+test('recentes e favoritos do seletor voltam no estado do connect/settings seguintes', async () => {
+  /* Regressão do par estrutural do popover de modelos
+     (opencode-paridade-estrutural): o renderer guarda recentes/
+     favoritos no snapshot do save e o host fiel os devolve em
+     `state` a cada connect/settings; sem devolvê-los, o
+     `loadModelRecents(undefined)` zera a lista em memória e a seção
+     Recentes nunca renderiza no porte. */
+  await desk.save({
+    modelRecents: {opencode: ['opencode/gpt-5.5']},
+    modelFavorites: {opencode: ['opencode/deepseek-v4.1-flash-free']},
+    modelLast: {provider: 'opencode', id: 'gpt-5.5', effort: ''},
+  });
+  const conectado = await desk.connect('identidade-recentes');
+  assert.deepEqual(conectado.state.modelRecents, {opencode: ['opencode/gpt-5.5']});
+  assert.deepEqual(conectado.state.modelFavorites, {opencode: ['opencode/deepseek-v4.1-flash-free']});
+  assert.deepEqual(conectado.state.modelLast, {provider: 'opencode', id: 'gpt-5.5', effort: ''});
+  const atualizado = await desk.settings({});
+  assert.deepEqual(atualizado.state.modelRecents, {opencode: ['opencode/gpt-5.5']});
+});
+
 test('provedores: com o serve respondendo, a lista e a curada da fiel mesmo sem ponte ligada', async () => {
   let subiu = false;
   const metodos = criarMetodosProvedores({
@@ -614,5 +639,31 @@ test('connect com o catálogo ainda aquecendo espera a lista antes de resolver a
     assert.ok(depois - antes >= 3, `esperado ao menos 3 leituras do catálogo (2 vazias + a quente), vieram ${depois - antes}`);
   } finally {
     catalogoVazioRestante = 0;
+  }
+});
+
+test('o seletor anota "pode ter saído do plano gratuito" com a lista ao vivo do Zen conferida no boot', async () => {
+  /* Regressão do par estrutural do popover (opencode-paridade-estrutural):
+     a fiel chama `refreshLive` no main e usa os ids na hora de anotar o
+     catálogo do seletor; sem o equivalente no porte, o grátis fora da lista
+     ao vivo fica sem a frase que a fiel mostra no `optionTail`. */
+  const anterior = globalThis.__TAURI_INTERNALS__.invoke;
+  globalThis.__TAURI_INTERNALS__.invoke = async (comando, args) => {
+    if (comando === 'casca_zen_ao_vivo') return ['outro-modelo-qualquer'];
+    return anterior(comando, args);
+  };
+  try {
+    await import('../casca-real/shim-boot.mjs?zen-ao-vivo=1');
+    const app = globalThis.window.desk;
+    await app.init();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const atualizado = await app.settings({});
+    const gratis = atualizado.models.find((m) => m.id === 'deepseek-v4.1-flash-free');
+    assert.ok(
+      gratis?.free?.tail?.includes('\uE000freeModels.maybeLeft'),
+      `tail do grátis sem o aviso da lista ao vivo: ${JSON.stringify(gratis?.free?.tail)}`,
+    );
+  } finally {
+    globalThis.__TAURI_INTERNALS__.invoke = anterior;
   }
 });

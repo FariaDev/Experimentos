@@ -1,0 +1,19 @@
+xournal isolado pid=96786
+fixture de captura escrita da foto real da janela (dataUrlChars=264358)
+provado custoZero+imagem opencode/deepseek-v4.1-flash-free custo={"input":0,"output":0}
+provado custoZero+imagem opencode/muse-ember-1.1-free custo={"input":0,"output":0}
+provado custoZero+imagem opencode-go/subq-savant-1.4-free custo={"input":0,"output":0}
+provado custoZero+imagem opencode/subq-savant-1.4-free custo={"input":0,"output":0}
+provado custoZero+imagem opencode/hy4-flash-free custo={"input":0,"output":0}
+provado custoZero+imagem opencode/nemotron-3.5-super-vl-free custo={"input":0,"output":0}
+provado custoZero+imagem opencode/mimo-v2.6-flash-free custo={"input":0,"output":0}
+connect: 126 modelos (fresco, sem o grátis do Zen como no porte)
+settings recusou opencode/nemotron-3.5-super-vl-free: CDP avaliar: Uncaught (in promise) Error: opencode.controls.modelUnavailablemodelopencode/nemotron-3.5-super-vl-freeeffort
+settings recusou opencode/deepseek-v4.1-flash-free: CDP avaliar: Uncaught (in promise) Error: opencode.controls.modelUnavailablemodelopencode/deepseek-v4.1-flash-freeeffort
+settings recusou opencode/muse-ember-1.1-free: CDP avaliar: Uncaught (in promise) Error: opencode.controls.modelUnavailablemodelopencode/muse-ember-1.1-freeeffort
+settings aceitou: opencode-go/subq-savant-1.4-free
+#check antes do clique: Anexar a captura do Xournal++ à mensagem (⌘⇧C)
+chip visivel=sim texto="×"
+prompt enviado ao modelo grátis opencode-go/subq-savant-1.4-free
+resposta-com-token=sim trecho=" da miniatura) Página principal (fundo ciano) QUATERNIAO 7429 Barra inferior Página 1 de1 Camada Camada 1 100% O resto da janela são ícones da barra de ferramentas (o único com rótulo é o de exportação, que traz PDF) e o botão de fechar × do painel de miniaturas. Não há mais texto escrito na imagem."
+[provar-fiel-xournal-e2e] fim sem erro

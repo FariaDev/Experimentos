@@ -115,7 +115,7 @@ fn config_global(home: &Path) -> PathBuf {
         .unwrap_or_else(|| home.join(padrao))
 }
 
-fn config_isolado(home: &Path) -> Value {
+fn config_pessoal_isolado(home: &Path) -> Value {
     let global = std::env::var_os("OPENCODE_CONFIG_DIR").filter(|v| !v.is_empty()).map(PathBuf::from)
         .unwrap_or_else(|| config_global(home).join("opencode"));
     let mut arquivos = vec![global.join("opencode.json"), global.join("opencode.jsonc")];
@@ -126,7 +126,6 @@ fn config_isolado(home: &Path) -> Value {
     for pessoal in textos.filter_map(|texto| jsonc(&texto)) {
         mesclar(&mut config, config_pessoal(pessoal));
     }
-    aplicar_permissoes(&mut config);
     config
 }
 
@@ -137,7 +136,13 @@ fn aplicar_permissoes(config: &mut Value) {
     });
 }
 
-pub(crate) fn configurar(comando: &mut Command, dir: &Path) -> Result<(), String> {
+fn config_do_servidor() -> Value {
+    let mut config = json!({"$schema": "https://opencode.ai/config.json"});
+    aplicar_permissoes(&mut config);
+    config
+}
+
+pub(crate) fn configurar(comando: &mut Command, dir: &Path, runtime: &Path) -> Result<(), String> {
     let home = std::env::home_dir().unwrap_or_default();
     let mut path: Vec<_> = [".local/bin", ".bun/bin", ".cargo/bin", ".deno/bin"]
         .map(|sub| home.join(sub)).into_iter().filter(|p| p.is_dir()).collect();
@@ -146,10 +151,42 @@ pub(crate) fn configurar(comando: &mut Command, dir: &Path) -> Result<(), String
     if let Ok(path) = std::env::join_paths(path) {
         comando.env("PATH", path);
     }
-    comando.env_remove("OPENCODE_CONFIG").env_remove("OPENCODE_CONFIG_DIR")
-        .env_remove("OPENCODE_PERMISSION").env_remove("OPENCODE_CLI_CONFIG_CONTENT")
-        .env("OPENCODE_DISABLE_PROJECT_CONFIG", "1").env("OPENCODE_DISABLE_CLAUDE_CODE", "1")
-        .env("OPENCODE_CONFIG_CONTENT", config_isolado(&home).to_string());
+    let pessoal = config_pessoal_isolado(&home);
+    let tem_pessoal = pessoal.as_object().is_some_and(|objeto| !objeto.is_empty());
+    let servidor = config_do_servidor();
+    /* Igual ao `serveEnv` fiel (opencode-serve-config.cjs): o servidor lê o
+       `OPENCODE_CONFIG_DIR` da Mesa (só a trava de permissões) e deixa de ler
+       o config global da pessoa direto; o pessoal sanitizado (provider/model)
+       vai no `OPENCODE_CONFIG_CONTENT` junto com a trava. Sem isso o OpenCode
+       lia `~/.config/opencode/opencode.jsonc` inteiro e aplicava chaves que o
+       sanitizador fiel ignora (ex.: `providers.claude-agent...limit.context`
+       mudava o Haiku 5.5 de 1 mi para 100 mil no par estrutural). */
+    let dir_config = runtime.join("opencode-config");
+    let escrito = std::fs::create_dir_all(&dir_config).and_then(|_| {
+        let mut texto = serde_json::to_string_pretty(&servidor).map_err(std::io::Error::other)?;
+        texto.push('\n');
+        std::fs::write(dir_config.join("opencode.json"), texto)
+    });
+    comando.env_remove("OPENCODE_CONFIG").env_remove("OPENCODE_PERMISSION")
+        .env_remove("OPENCODE_CLI_CONFIG_CONTENT")
+        .env("OPENCODE_DISABLE_PROJECT_CONFIG", "1").env("OPENCODE_DISABLE_CLAUDE_CODE", "1");
+    if escrito.is_ok() {
+        let mut merged = if tem_pessoal { pessoal } else { json!({}) };
+        if tem_pessoal {
+            merged["$schema"] = servidor["$schema"].clone();
+            merged["permission"] = servidor["permission"].clone();
+        }
+        comando.env("OPENCODE_CONFIG_DIR", &dir_config);
+        if tem_pessoal {
+            comando.env("OPENCODE_CONFIG_CONTENT", merged.to_string());
+        } else {
+            comando.env_remove("OPENCODE_CONFIG_CONTENT");
+        }
+    } else {
+        let mut merged = if tem_pessoal { pessoal } else { json!({}) };
+        mesclar(&mut merged, servidor);
+        comando.env_remove("OPENCODE_CONFIG_DIR").env("OPENCODE_CONFIG_CONTENT", merged.to_string());
+    }
     if let Some(chave) = crate::cofre::chave_para_serve(&dir.to_string_lossy())? {
         comando.env("OPENCODE_API_KEY", chave);
     }
@@ -167,6 +204,17 @@ mod testes {
         }"#).unwrap();
         assert_eq!(config["provider"]["local"]["whitelist"], json!(["modelo"]));
         assert_eq!(config["model"], "local/modelo");
+    }
+
+    #[test]
+    fn config_pessoal_ignora_providers_em_plural_como_a_fiel() {
+        let bruto = jsonc(r#"{
+            "providers": {"claude-agent": {"models": {"haiku": {"limit": {"context": 100000}}}}},
+            "provider": {"opencode-go": {"models": {"glm-5.3-flash": {"options": {"reasoningEffort": "high"}}}}}
+        }"#).unwrap();
+        let config = config_pessoal(bruto);
+        assert!(config.get("providers").is_none(), "providers em plural não entra no config sanitizado");
+        assert!(config["provider"]["opencode-go"].is_object());
     }
 
     #[test]

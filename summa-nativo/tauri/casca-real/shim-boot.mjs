@@ -11,7 +11,7 @@
    de partida vem de SUMMA_NATIVO_CASCA_PDF ou --pdf na config do Rust. */
 import {invoke} from '@tauri-apps/api/core';
 import {TEXTO_OPENCODE_AUSENTE, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, proximoPassoRolagem} from './apoio-shim.mjs';
-import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, converterHistoricoTutor, criarTradutorTutor, textosDoAssistente, usoDeContexto} from './tutor-fake.mjs';
+import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, textosDoAssistente, usoDeContexto} from './tutor-fake.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
 /* B.11 fatia 19: sessões e materiais da aba Livre (espelho dos hosts
@@ -693,6 +693,34 @@ const inicioDaSessaoTutor = Date.now();
 let selecaoTutor = null;
 /** Catálogo cru da última leitura (o medidor compara nele, como o host real). @type {unknown} */
 let catalogoCruTutor = null;
+/** Lista ao vivo do Zen (`opencode.ai/inference/v1/models`, o `refreshLive`
+ *  fiel de opencode-host.cjs): ids conferidos uma vez por boot; `null` sem
+ *  conferência faz o aviso "pode ter saído do plano gratuito" não existir.
+ *  @type {Set<string> | null} */
+let idsZenAoVivoTutor = null;
+/** @type {Promise<Set<string> | null> | null} */
+let promessaZenAoVivoTutor = null;
+
+/** Confere a lista pública do Zen uma vez; falha vira `null` sem lançar. */
+function atualizarZenAoVivoTutor() {
+  if (!promessaZenAoVivoTutor) {
+    promessaZenAoVivoTutor = invoke('casca_zen_ao_vivo')
+      .then((ids) => {
+        const lista = Array.isArray(ids) ? ids.filter((/** @type {unknown} */ id) => typeof id === 'string' && id !== '') : [];
+        idsZenAoVivoTutor = lista.length ? new Set(lista) : null;
+        return idsZenAoVivoTutor;
+      })
+      .catch(() => null)
+      .finally(() => { promessaZenAoVivoTutor = null; });
+  }
+  return promessaZenAoVivoTutor;
+}
+
+/** Espera a conferência em andamento por no máximo `ms` (o `liveReady` fiel). @param {number} [ms] */
+async function esperarZenAoVivoTutor(ms = 1500) {
+  if (!promessaZenAoVivoTutor) return;
+  await Promise.race([promessaZenAoVivoTutor, new Promise((resolve) => setTimeout(resolve, ms))]);
+}
 /** @type {Set<string>} tipos SSE ignorados pelo tradutor (log nomeado uma vez) */
 const tiposSseIgnorados = new Set();
 
@@ -1014,6 +1042,7 @@ lateral = criarLateral({
  */
 async function lerCatalogoTutor(keepFree = true) {
   if (configCasca?.tutorReal === true) await garantirTutor();
+  await esperarZenAoVivoTutor(1500);
   let resposta = await tutorHttp('GET', '/api/model');
   /* O serve recém-subido responde `data` vazio enquanto o catálogo
      aquece (medido: 0 modelos na 1ª sonda, 92 ~3 s depois). Sem a
@@ -1025,7 +1054,7 @@ async function lerCatalogoTutor(keepFree = true) {
     resposta = await tutorHttp('GET', '/api/model');
   }
   catalogoCruTutor = resposta.payload;
-  return anotarModelos(catalogoDoServe(resposta.payload), {keepFree});
+  return anotarModelos(catalogoDoServe(resposta.payload), {keepFree, idsAoVivo: idsZenAoVivoTutor});
 }
 
 /**
@@ -1104,6 +1133,15 @@ function estadoTutor() {
       ? {provider: selecaoTutor.provider, id: selecaoTutor.id, name: selecaoTutor.name}
       : null,
     thinkingLevel: selecaoTutor?.effort || 'default',
+    /* Recentes/favoritos/padrão/último do seletor: o snapshot do
+       renderer os guarda no save e o host fiel os devolve aqui; sem
+       devolvê-los, o `loadModelRecents(undefined)` do renderer zera a
+       lista a cada connect/settings e a seção Recentes do popover
+       nunca renderiza (medido no par de modelos). */
+    modelRecents: estadoEmMemoria.modelRecents || {},
+    modelFavorites: estadoEmMemoria.modelFavorites || {},
+    modelDefault: estadoEmMemoria.modelDefault || null,
+    modelLast: estadoEmMemoria.modelLast || null,
   };
 }
 
@@ -1189,9 +1227,9 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
   await tutorHttp('POST', '/api/session', {id: idSessaoInk, location: {directory: diretorio}});
   try {
     await tutorHttp('POST', `/api/session/${encodeURIComponent(idSessaoInk)}/prompt`, {
-      id: idNovaSessao(),
+      id: idDoFioDeMensagem(idNovaSessao()),
       text: promptInk,
-      files: [{type: 'file', mime: 'image/png', url: `data:image/png;base64,${pngBase64}`}],
+      files: [{type: 'file', mime: 'image/png', uri: `data:image/png;base64,${pngBase64}`}],
       ...(opcoes.selection?.model ? {model: opcoes.selection.model} : {}),
       ...(opcoes.selection?.effort ? {variant: opcoes.selection.effort} : {}),
     });
@@ -1409,7 +1447,11 @@ function aplicarEstiloPlaceholderPadrao() {
   if (document.getElementById('shim-placeholder-padrao')) return;
   const estilo = document.createElement('style');
   estilo.id = 'shim-placeholder-padrao';
-  estilo.textContent = 'input::placeholder{color:rgb(117,117,117);opacity:1}';
+  /* O host `summa-composer` segue o mesmo desenho: sem regra fiel
+     para o pseudo do host, o Chromium herda a tinta (22/244) e o
+     WebKit pinta o padrão 169 (medido no par do chip,
+     opencode-paridade-estrutural). */
+  estilo.textContent = 'input::placeholder{color:rgb(117,117,117);opacity:1}summa-composer::placeholder{color:inherit}';
   document.head.appendChild(estilo);
   registrarReal('placeholderPadrao', 'override da cor padrão do placeholder aplicado');
 }
@@ -1477,29 +1519,36 @@ function aplicarEstiloSpinnerPagina() {
 }
 
 /** Checkbox das linhas do Plano (revisão de campo, 14/12; medido
- *  15/12): a caixa de 14px sai quadrada na fiel (raio pintado ≈2px,
- *  recuo de 1px na 1ª linha do arco) e squircle no WebKit (raio
- *  pintado ≈6px com `appearance:auto`). O override repõe a pintura
- *  da fiel sem inventar medida: caixa e margem ficam as do autor
- *  (`.study-plan-row>input[type=checkbox]`), o interior desmarcado é
- *  `--raised` (branco/#3B3B3B medidos), a borda é o cinza medido na
- *  fiel (#767676 claro / #858585 escuro, `light-dark`), a marcada é
- *  `--accent-fill` (rgb(48,48,48) / #E6E6E6 medidos) com a marca
- *  redesenhada em branco/preto conforme o tema. O `appearance`
- *  computado diverge da fiel (`none` × `auto`) — é o custo de
- *  desligar a pintura nativa do WebKit; o raio computado segue o da
- *  fiel pintada (2px), não um token novo. */
+ *  15/12 e refeito por pixels no par travado de 16/12): a caixa de
+ *  14px sai quadrada na fiel e squircle no WebKit (`appearance:auto`).
+ *  Medidas da fiel nos dois temas (2× device): desmarcada com borda
+ *  de 1px #767676/#858585, interior branco/#3B3B3B e contorno externo
+ *  de raio 2,5px CSS (5 dev; a borda de 1px centrada no arco deixa
+ *  raio interno 1,5px); marcada com preenchimento `--accent-fill`
+ *  (#303030/#E6E6E6) de raio 2px CSS (≈4 dev) e marca também
+ *  branca/#3B3B3B (não #262626: medido rgb(59,59,59) nos dois usos
+ *  escuros). A marca da fiel é um check de bbox 10×9,5px CSS
+ *  (polígono de 6 vértices medido, braço direito perpendicular
+ *  ≈2,25px, ângulos ≈45°/51,5°) — o L de bordas 2px rotacionado 45°
+ *  antigo ficava 3px deslocado e com outra espessura. O `appearance`
+ *  computado diverge da fiel (`none` × `auto`) por construção; o
+ *  `border-radius` computado (2,5/2px) também difere do `0px` nativo,
+ *  que é a pintura interna do UA. */
 function aplicarEstiloCheckboxPlano() {
   if (typeof document === 'undefined' || !document.head) return;
   if (document.getElementById('shim-checkbox-plano')) return;
   const estilo = document.createElement('style');
   estilo.id = 'shim-checkbox-plano';
-  estilo.textContent = '.study-plan-row>input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;border:1px solid light-dark(rgb(118,118,118),rgb(133,133,133));border-radius:2px;background:var(--raised)}'
-    + '.study-plan-row>input[type=checkbox]:checked{background:var(--accent-fill);border-color:var(--accent-fill)}'
-    + '.study-plan-row>input[type=checkbox]:checked::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border-right:2px solid light-dark(rgb(255,255,255),rgb(38,38,38));border-bottom:2px solid light-dark(rgb(255,255,255),rgb(38,38,38));transform:rotate(45deg)}'
+  /* Polígono da marca em px CSS relativo ao canto externo da caixa
+     (vértices medidos na fiel: ponta esquerda, base, ponta direita,
+     lado interno da ponta, entalhe e lado interno esquerdo). */
+  const marca = 'polygon(2.03px 7.83px,5.69px 11.5px,12px 3.55px,10.24px 2.15px,5.5px 8.11px,3.63px 6.23px)';
+  estilo.textContent = '.study-plan-row>input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;border:1px solid light-dark(rgb(118,118,118),rgb(133,133,133));border-radius:2.5px;background:light-dark(rgb(255,255,255),rgb(59,59,59))}'
+    + '.study-plan-row>input[type=checkbox]:checked{background:var(--accent-fill);border-color:transparent;border-radius:2px}'
+    + '.study-plan-row>input[type=checkbox]:checked::after{content:"";position:absolute;left:-1px;top:-1px;width:14px;height:14px;background:light-dark(rgb(255,255,255),rgb(59,59,59));-webkit-clip-path:' + marca + ';clip-path:' + marca + '}'
     + '.study-plan-row>input[type=checkbox]:focus-visible{outline:2px solid var(--accent-fill);outline-offset:1px}';
   document.head.appendChild(estilo);
-  registrarReal('checkboxPlano', 'override da checkbox do Plano aplicado (caixa 14px, raio 2px)');
+  registrarReal('checkboxPlano', 'override da checkbox do Plano aplicado (caixa 14px, raio 2.5/2px, marca de 6 vertices medida)');
 }
 
 /** Seção Provas do Plano inteiro (plano-inteiro, 15/12): sem
@@ -4475,6 +4524,9 @@ const deskReal = {
     tutorBinario: () => String(configCasca?.tutorBinario || ''),
     plataforma: plataformaAtual,
     dirCasca: () => configCasca?.dir || '',
+    /* O `captureAvailable` dos payloads de sessão espelha a fiel
+       (`captureAvailable()` = janela capturável ou Ambitus ligado). */
+    capturarDisponivel: () => configCasca?.capturarDisponivel === true || ponteAmbitus.linked(),
     /* B.11 fatia 5: os fatos de passividade que fecham o prompt principal. */
     fatosPassividade: (redo) => passividadeLateral.fatosPassividade(redo),
     /* DECISÃO B.11 nº 28: a recusa `exam.round.noHints` do `pi-prompt`
@@ -5138,7 +5190,7 @@ async function abrirLegado(token, courseIdHint = '') {
        mantêm o completo — a seleção já foi resolvida nele. */
     const cargaFresca = await connectAntesLegado();
     if (Array.isArray(cargaFresca?.models)) {
-      cargaFresca.models = anotarModelos(cargaFresca.models, {keepFree: false});
+      cargaFresca.models = anotarModelos(cargaFresca.models, {keepFree: false, idsAoVivo: idsZenAoVivoTutor});
     }
     return cargaFresca;
   };
@@ -5464,6 +5516,7 @@ const deskComStub = new Proxy(deskReal, {
 
 registrarChamada('endereco', `${location.href} tema=${temaParam} temaEstado=${temaEstado}`);
 window.desk = deskComStub;
+void atualizarZenAoVivoTutor();
 
 /* Título da janela (B.6, fecha a DECISÃO B.2 nº 6): o renderer já monta
    `document.title` como "Summa — <matéria>"; o WKWebView não sincroniza
@@ -5682,6 +5735,14 @@ function despejarEstrutura() {
  * Sonda da varredura: espera a tela dos gestos do harness montar por
  * inteira (DOM quieto por 2,5 s, mínimo de 10 s de boot — menos que
  * isso o fundo ainda monta atrás de diálogos) e despeja a estrutura.
+ * Com o tutor real, o connect demora (serve + catálogo de rede) e o
+ * DOM fica quieto no estado "Chamando o tutor" por mais de 2,5 s: sem
+ * esperar esse texto sair, o despejo sai no estado conectando
+ * (opencode-paridade-estrutural, medido no porte-claro-chip). O mesmo
+ * vale para gestos tardios do harness (diálogo/popover abertos depois
+ * do quieto): quem semeia `sondaSinal: "aguardando"` na loja de
+ * sessões ganha a espera até o harness gravar "pronto" com o estado
+ * travado confirmado; sem o campo, o comportamento antigo vale.
  * @returns {Promise<void>}
  */
 /** Travamento de prova (tutor-real-tela-inteira): rola os contêineres
@@ -5711,8 +5772,30 @@ async function esperarQuiescenciaSonda() {
   let ultimaMutacao = Date.now();
   const observador = new MutationObserver(() => { ultimaMutacao = Date.now(); });
   observador.observe(document.body, {childList: true, subtree: true, attributes: true, characterData: true});
-  while (Date.now() - inicio < 90000) {
-    if (Date.now() - inicio >= 10000 && Date.now() - ultimaMutacao >= 2500) break;
+  /* O sinal mora na loja de sessões (arquivo da lista fechada do
+     Rust; um nome novo de arquivo é recusado e o sinal morria). */
+  /**
+   * Lê o campo de sinal da loja; ausente/ilegível vale o antigo.
+   * @returns {Promise<boolean>} true quando o harness liberou
+   */
+  const lerSinalPronto = async () => {
+    try {
+      const textoLoja = await invoke('casca_estudo_ler', {nome: 'tutor-sessoes.json'});
+      if (typeof textoLoja !== 'string') return true;
+      const loja = JSON.parse(textoLoja);
+      return loja?.sondaSinal !== 'aguardando';
+    } catch { return true; }
+  };
+  let sinalPronto = await lerSinalPronto();
+  registrarReal('estrutura', `sinalPronto=${sinalPronto}`);
+  let ultimoPollSinal = 0;
+  while (Date.now() - inicio < 240000) {
+    if (!sinalPronto && Date.now() - ultimoPollSinal >= 1000) {
+      ultimoPollSinal = Date.now();
+      sinalPronto = await lerSinalPronto();
+    }
+    const chamando = document.body?.innerText?.includes('Chamando o tutor') ?? false;
+    if (Date.now() - inicio >= 10000 && Date.now() - ultimaMutacao >= 2500 && !chamando && sinalPronto) break;
     await new Promise((resolver) => setTimeout(resolver, 250));
   }
   observador.disconnect();
@@ -7167,6 +7250,147 @@ async function sondarProvaAttachPar(modo) {
   }
 }
 
+/* xournal-e2e: sonda do fluxo Conferir ponta a ponta com provedor real.
+   Clica o botão REAL #check (`conferir()` → `captureReady` do Rust →
+   `addAttachments` na bandeja), confere o chip da captura, exige que o
+   modelo selecionado seja grátis de custo zero com imagem no catálogo
+   do connect — sem isso NÃO envia —, escreve a pergunta no composer e
+   clica Enviar; a resposta precisa ecoar o token sintético que só
+   existe dentro da janela do Xournal++. Só roda com
+   SUMMA_NATIVO_LADO_PROVA=xournale2e; em produção, nada. */
+async function sondarProvaXournalE2e() {
+  registrarReal('sondaXournalE2e', 'início');
+  try {
+    if (!await guardaSinteticaSonda('sondaXournalE2e')) return;
+    const desk = (/** @type {any} */ (globalThis)).desk;
+    /* Espera o connect do renderer assentar (o #check só habilita com a
+       captura disponível): chamar o connect da sonda na largada corria
+       com o serve aquecendo o catálogo e o HTTP loopback estourava o
+       timeout de leitura (EAGAIN medido na 1ª corrida). */
+    const checkPronto = await esperarSonda(() => {
+      const botao = document.querySelector('#check');
+      return botao instanceof HTMLButtonElement && !botao.disabled ? botao : false;
+    }, 180000);
+    if (!checkPronto) { registrarReal('sondaXournalE2e', 'erro: #check não habilitou (connect do renderer não assentou)'); return; }
+    /* Connect antes de qualquer envio: o modelo da sessão precisa ser
+       grátis de custo zero provado e aceitar imagem no catálogo anotado
+       (o mesmo filtro da fiel); senão aborta sem gastar nada. Com
+       retentativa curta: o primeiro fetch do catálogo pode falhar
+       transitório mesmo com o serve de pé. */
+    let carga = null;
+    let erroConnect = null;
+    for (let tentativa = 0; tentativa < 4 && !carga; tentativa++) {
+      try { carga = await desk.connect(); } catch (erroTentativa) { erroConnect = erroTentativa; }
+      if (!carga) await new Promise((r) => setTimeout(r, 15000));
+    }
+    if (!carga) {
+      const detalhe = erroConnect instanceof Error ? erroConnect.message
+        : erroConnect ? String(erroConnect) : 'connect resolveu sem carga';
+      throw new Error(`connect da sonda falhou: ${detalhe}`);
+    }
+    const selecao = carga?.state?.model;
+    const rotuloModelo = selecao?.provider ? `${selecao.provider}/${selecao.id}` : '(nenhum)';
+    /* O connect fresco sai SEM o grátis do Zen (paridade com o
+       pi-connect fiel); o catálogo completo é o do seletor
+       (`lerCatalogoTutor` com keepFree) — é nele que custo zero e
+       imagem se provam (medido: connect com 81, completo com 92). */
+    const completo = await lerCatalogoTutor(true).catch(() => []);
+    const achado = completo
+      .find((/** @type {any} */ m) => m.provider === selecao?.provider && m.id === selecao?.id);
+    const custoZero = achado?.cost?.input === 0 && achado?.cost?.output === 0;
+    const aceitaImagem = Array.isArray(achado?.input) && achado.input.includes('image');
+    registrarReal('sondaXournalE2e',
+      `connect modelo=${rotuloModelo} gratis=${achado?.free?.is === true} custoZero=${custoZero} imagem=${aceitaImagem} modelos=${completo.length}`);
+    if (!selecao?.provider || !custoZero || !aceitaImagem) {
+      registrarReal('sondaXournalE2e', 'erro: modelo não é grátis custo-zero com imagem; envio abortado antes do prompt');
+      return;
+    }
+    /* O #check habilita com `captureOk && !busy`; o connect da sonda
+       pode terminar com o renderer ocupado de novo (a 1ª corrida da
+       retomada clicou nesse meio-tempo e o `conferir()` saiu pela
+       guarda silenciosa de busy, sem chamar o captureReady). Por isso
+       a espera se repete logo antes do clique, e o motivo do botão
+       (title) vai para o log. */
+    const checkDeNovo = await esperarSonda(() => {
+      const botao = document.querySelector('#check');
+      return botao instanceof HTMLButtonElement && !botao.disabled ? botao : false;
+    }, 180000);
+    const botaoCheck = checkDeNovo ? document.querySelector('#check') : null;
+    if (!botaoCheck) {
+      const botaoParado = document.querySelector('#check');
+      registrarReal('sondaXournalE2e',
+        `erro: #check não reabilitou antes do clique titulo=${JSON.stringify(botaoParado?.title || '')} classe=${JSON.stringify(botaoParado?.className || '')} mensagens=${(document.querySelector('#messages')?.textContent || '').trim().length}`);
+      return;
+    }
+    registrarReal('sondaXournalE2e', `antes do clique: titulo=${JSON.stringify(botaoCheck.title || '')}`);
+    /* Até 3 cliques reais: a listagem de janelas pode não ver a janela
+       do Xournal++ num instante sob contenção (a decisão sai
+       `ausente` e nada anexa — medido na corrida escura da retomada,
+       com o captureReady direto achando a janela em seguida). Uma
+       pessoa clicaria de novo; o chip do sucesso é o mesmo. */
+    let achouChip = false;
+    for (let tentativaCliq = 1; tentativaCliq <= 3 && !achouChip; tentativaCliq++) {
+      if (tentativaCliq > 1) {
+        const botaoRe = document.querySelector('#check');
+        registrarReal('sondaXournalE2e',
+          `sem chip na tentativa ${tentativaCliq - 1}: titulo=${JSON.stringify(botaoRe?.title || '')} desabilitado=${botaoRe instanceof HTMLButtonElement ? botaoRe.disabled : '?'}`);
+        await esperarSonda(() => {
+          const botao = document.querySelector('#check');
+          return botao instanceof HTMLButtonElement && !botao.disabled ? botao : false;
+        }, 120000);
+      }
+      document.querySelector('#check')?.click();
+      achouChip = await esperarSonda(() => {
+        const caixa = document.querySelector('#attachments');
+        if (!caixa || caixa.hidden) return false;
+        return (caixa.textContent || '').includes('xournal.png')
+          || [...caixa.querySelectorAll('img')].some((img) => (img.alt || '').includes('xournal.png'));
+      }, 60000);
+    }
+    const textoChip = (document.querySelector('#attachments')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    registrarReal('sondaXournalE2e', `chip visivel=${achouChip ? 'sim' : 'NÃO'} texto=${JSON.stringify(textoChip)}`);
+    if (!achouChip) {
+      /* Diagnóstico do caminho real: se o captureReady direto lista e
+         captura, a recusa foi do clique (guarda do renderer); se ele
+         falha, o defeito é da captura (permissão/janela). */
+      try {
+        const direto = await desk.captureReady();
+        registrarReal('sondaXournalE2e',
+          `diagnostico apos clique sem chip: app=${String(direto?.app || '')} absent=${direto?.absent === true} dataUrlChars=${typeof direto?.dataUrl === 'string' ? direto.dataUrl.length : 0} tituloBotao=${JSON.stringify(document.querySelector('#check')?.title || '')}`);
+      } catch (erroDireto) {
+        registrarReal('sondaXournalE2e', `diagnostico apos clique sem chip: erro=${erroDireto instanceof Error ? erroDireto.message : String(erroDireto)}`);
+      }
+      return;
+    }
+    const campo = await esperarSonda(() => document.querySelector('#composer-field'), 30000)
+      ? document.querySelector('#composer-field') : null;
+    if (!campo) { registrarReal('sondaXournalE2e', 'erro: #composer-field ausente'); return; }
+    preencherCampoSonda(campo, 'O que está escrito na imagem anexada? Transcreva exatamente o texto visível, sem inventar nada.');
+    const enviar = await esperarSonda(() => botaoEnviarSonda(campo, ['#send', '.composer-send', 'button.primary']), 120000)
+      ? botaoEnviarSonda(campo, ['#send', '.composer-send', 'button.primary']) : null;
+    if (!enviar) { registrarReal('sondaXournalE2e', 'erro: botão Enviar não habilitou'); return; }
+    enviar.click();
+    registrarReal('sondaXournalE2e', 'envio clicado');
+    /* Resposta FINAL: o token pode aparecer antes no diário de raciocínio
+       (fora da bolha, medido na corrida escura); por isso exige o token no
+       corpo da bolha do assistente E o turno liquidado (`#stop` oculto). */
+    const textoRespostaFinal = () => [...document.querySelectorAll('#messages article.message.assistant .body')]
+      .map((el) => (el.textContent || '').replace(/\s+/g, ' ').trim())
+      .filter(Boolean).join(' | ');
+    const turnoOcupado = () => {
+      const parar = document.querySelector('#stop');
+      return parar instanceof HTMLElement && !parar.hidden;
+    };
+    const respondeu = await esperarSonda(
+      () => !turnoOcupado() && /7429/.test(textoRespostaFinal()), 360000);
+    const trecho = textoRespostaFinal().slice(-300);
+    registrarReal('sondaXournalE2e',
+      `resposta-com-token=${respondeu ? 'sim' : 'NÃO'} ocupado=${turnoOcupado() ? 'sim' : 'não'} trecho=${JSON.stringify(trecho)}`);
+  } catch (erroXournal) {
+    registrarReal('sondaXournalE2e', `erro: ${erroXournal instanceof Error ? erroXournal.message : String(erroXournal)}`);
+  }
+}
+
 /* B.11 capturas-followup: sondas dos pares visuais pendentes de R1
    (diálogo "Fim do dia"), R11 (cartão de nota "Guardar") e R8 (imagem
    real do histórico). Cada sonda clica/espera só elementos reais do
@@ -7517,6 +7741,7 @@ void (async () => {
     else if (modo === 'backuppar') await sondarProvaBackupPar();
     else if (modo === 'd2d3') await sondarProvaD2D3();
     else if (modo === 'pdfescala') await sondarProvaPdfEscala();
+    else if (modo === 'xournale2e') await sondarProvaXournalE2e();
     else if (modo === 'estrutura') await sondarProvaEstrutura();
     else if (modo === 'mesacorrecao') await sondarProvaMesaCorrecao();
     else if (modo === 'ladoestrutura') {

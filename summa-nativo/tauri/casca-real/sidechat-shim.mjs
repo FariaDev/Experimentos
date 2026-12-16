@@ -1,5 +1,5 @@
 // @ts-check
-import {criarTradutorTutor} from './tutor-fake.mjs';
+import {criarTradutorTutor, idDoFioDeMensagem} from './tutor-fake.mjs';
 import {TEXTO_OPENCODE_AUSENTE} from './apoio-shim.mjs';
 
 /* Chat lateral do porte (B.11 fatia 5): o manager da 1.5.3
@@ -674,13 +674,13 @@ export function criarLateral(deps) {
       throw Error(t('err.sidechat.attachInvalid', {received: JSON.stringify(raw)?.slice(0, 80) ?? 'undefined'}));
     };
     if (!Array.isArray(raw) || raw.length > 4) invalido();
-    /** @type {Array<{type: string, mime: string, url: string}>} */
+    /** @type {Array<{type: string, mime: string, uri: string}>} */
     const partes = [];
     for (const imagem of /** @type {any[]} */ (raw)) {
       const url = typeof imagem?.dataUrl === 'string' ? imagem.dataUrl : '';
       const casamento = /^data:([^;,]+);base64,/.exec(url);
       if (!casamento) invalido();
-      partes.push({type: 'file', mime: casamento[1], url});
+      partes.push({type: 'file', mime: casamento[1], uri: url});
     }
     return partes;
   }
@@ -779,7 +779,7 @@ export function criarLateral(deps) {
     tradutorLateral.aguardarAceite();
     /** @type {Record<string, unknown>} */
     const corpo = {
-      id: promptId, text: mensagem, resume: true,
+      id: idDoFioDeMensagem(promptId), text: mensagem, resume: true,
       ...(imagens.length ? {files: imagens} : {}),
       ...(descritor.model ? {model: descritor.model.includes('/') ? descritor.model : `opencode/${descritor.model}`} : {}),
     };
@@ -809,7 +809,9 @@ export function criarLateral(deps) {
       await salvarDescritor(descritor);
       return {sent: false, retryable: true, error: `O tutor recusou a mensagem (HTTP ${resposta.status}).`};
     }
-    tradutorLateral.abrirTurno(String(item.id || promptId));
+    /* runId interno = promptId da entrega (o fio usa o id cunhado
+       `msg_…`; o eco do servidor não pode virar a chave interna). */
+    tradutorLateral.abrirTurno(promptId);
     if (!aindaVivo()) return interrompido(true);
     entrada.pendingUser = null;
     const liquidada = entrada.settledTurn?.id === promptId ? entrada.settledTurn : null;

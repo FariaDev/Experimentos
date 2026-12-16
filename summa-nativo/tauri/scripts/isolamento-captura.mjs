@@ -254,6 +254,10 @@ export function ambienteIsolado(iso, extra = {}, opcoes = {}) {
   /* XDG_CONFIG_HOME herdado apontaria para o ~/.config real (config
      global do opencode que o porte lê): isolado como o HOME. */
   ambiente.XDG_CONFIG_HOME = path.join(iso.base, 'xdg-config');
+  /* Teste/prova não sai para a rede: o porte pula a conferência ao vivo da
+     lista Zen (`casca_zen_ao_vivo`, o `refreshLive` fiel) com este marcador
+     (decisão do Duet 16/12 11:24). */
+  ambiente.SUMMA_NATIVO_SEM_REDE = '1';
   if (!ambiente.SUMMA_NATIVO_CASCA_DIR) ambiente.SUMMA_NATIVO_CASCA_DIR = iso.runtimeDir;
   /* Sem casca de propósito (ex.: provar a migração da primeira
      abertura, que só roda sem SUMMA_NATIVO_CASCA_DIR). */

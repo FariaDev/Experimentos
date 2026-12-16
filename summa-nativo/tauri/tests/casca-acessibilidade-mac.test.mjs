@@ -27,10 +27,10 @@ describe('sonda acessmac (inerte sem SUMMA_NATIVO_LADO_PROVA)', () => {
 
   test('o Rust aceita acessmac em casca_lado_prova e a lista de modos', () => {
     const janela = ler('src-tauri/src/janela.rs');
-    assert.ok(/\| "mesacorrecao" \| "acessmac"\) => \{/.test(janela),
-      'janela.rs: esperado "mesacorrecao" | "acessmac") => { em lado_prova_de');
+    assert.ok(/\| "mesacorrecao"( \| "[a-z0-9]+")* \| "acessmac"( \| "[a-z0-9]+")*\) => \{/.test(janela),
+      'janela.rs: esperado "acessmac" depois de "mesacorrecao" na lista de lado_prova_de');
     const lib = ler('src-tauri/src/lib.rs');
-    assert.ok(/"acess16",[\s\S]*?"mesacorrecao",\s*"acessmac",/.test(lib),
+    assert.ok(/"acess16",[\s\S]*?"mesacorrecao",[^\]]*"acessmac",[^\]]*\] \{/.test(lib),
       'lib.rs: esperado o modo "acessmac" na lista do teste de costura');
   });
 
