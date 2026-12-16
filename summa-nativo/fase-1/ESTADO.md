@@ -5365,3 +5365,12 @@ Sobre entregue (aguardando OK) / OpenCode real (rodando) → A notificacoes (rod
 3. **`plano-checkbox`**: corrigir marca/raio da checkbox do Plano no shim + par travado 2 temas, bbox/centróide ≤1 px device + raio (dados em `plano-inteiro/summa-nativo/tauri/capturas-plano-inteiro/`).
 4. **`Acessibilidade`** (#12).
 - Sem agentes novos após 04:59; nada meu em segundo plano (CI `49744499764` e suíte Mac concluídos; push só de docs).
+
+## Orquestradora 5 assume (16/12 05:05 BRT; Opus 5.5 medium)
+- Passagem `0208cde` lida (+ PARIDADE/DEVIN). Os 2 subagentes Ember pararam (fim da chave do Muse): child threads `Par estrutural OpenCode…` e `Xournal++ ponta a ponta…` com status `failed`, nenhum processo das fatias vivo (`ps` 05:00: só `opencode serve` do Lucas 27840/76726/90596 e os do T3 Code). Agentes da sessão de 15/12 10:53 desta orquestradora (pdf-linux-titulos/recaptura-isolada) estão interrompidos e obsoletos (fatias já tocadas pela orq4).
+- Cópias: `opencode-paridade-estrutural-copia-N3SFGT` ainda existe (3,9 GB); `xournal-e2e-copia-HX7pMY` não aparece em `/Volumes/Hd 1tb/summa-slices/` (agente novo tem de provar a inexistência). `auth.json` real por `stat`: 2316 bytes, mtime 1789229617 (s) — igual.
+- **Subagentes novos (OpenCode `opencode-go/deepseek-v4.1-flash` max, 3/3, disco 36 GB livres)**, cada um na MESMA worktree/branch, partindo do trabalho sujo, pedidos em `/Volumes/Hd 1tb/summa-slices/orq5/retomada-*.md`:
+  - `opencode-paridade-estrutural` — child `thread:delegated-task:command%3Amcp%3Ab26d4c68-53b1-451e-8a58-e2e98d397dc0%3Adelegate-task%3A90926ac0-c0a0-4f7b-82a5-2d426211b2a5`
+  - `xournal-e2e` — child `thread:delegated-task:command%3Amcp%3Ab26d4c68-53b1-451e-8a58-e2e98d397dc0%3Adelegate-task%3A7db5ccd2-c967-4cdc-9006-52625a606d17`
+  - `phone-par-estrutural` — child `thread:delegated-task:command%3Amcp%3Ab26d4c68-53b1-451e-8a58-e2e98d397dc0%3Adelegate-task%3Ac5c2a33f-d91a-4353-9d12-6c50cfa98176`
+- `tutor-mesa-correcao` `c716cb9` segue pronto sem merge, aguardando OK do Duet. Fila depois: `plano-checkbox`, Acessibilidade (#12).
