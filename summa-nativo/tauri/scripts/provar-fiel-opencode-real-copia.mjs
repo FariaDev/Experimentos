@@ -20,6 +20,7 @@ import {
   exigirMateriaSintetica, encerrarOpencodeServeDaBaseSincrono, exigirSemServeSobrevivente,
   registrarRaizDaProva,
 } from './isolamento-captura.mjs';
+import {modeloGratisDaCopia} from './modelo-gratis-ao-vivo.mjs';
 
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const REF_DESK = process.env.SUMMA153_REF_DESK || '/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153';
@@ -33,7 +34,7 @@ const valor = (nome) => (argv.includes(nome) ? argv[argv.indexOf(nome) + 1] : ''
 const copia = valor('--copia');
 const saida = valor('--saida');
 const tema = valor('--tema') === 'escuro' ? 'escuro' : 'claro';
-const modeloGratis = valor('--modelo') || 'opencode/deepseek-v4.1-flash-free';
+const modeloPedido = valor('--modelo');
 if (!copia || !saida) throw new Error('uso: --copia <pasta xdg> --saida <dir> [--tema claro|escuro] [--base <dir>] [--modelo <provider/id>]');
 if (!existsSync(BINARIO_ELECTRON)) throw new Error(`Electron da fiel não achado em ${BINARIO_ELECTRON}`);
 mkdirSync(saida, {recursive: true});
@@ -50,6 +51,15 @@ const RUNTIME = path.join(iso.base, 'runtime153');
 const PDF_ORIGEM = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b2-prova/sintetico-1000.pdf');
 const BINARIO_OPENCODE_REAL = path.join(process.env.HOME || '', '.opencode/bin/opencode');
 if (!existsSync(BINARIO_OPENCODE_REAL)) throw new Error(`OpenCode real não achado em ${BINARIO_OPENCODE_REAL}`);
+/* Modelo grátis escolhido AO VIVO na cópia (regra do projeto de 16/12:
+   nada do mundo externo fixo no script; o antigo padrão fixo saiu do
+   plano gratuito e travou capturas por horas). `--modelo` segue como
+   escolha explícita de quem chama; sem ele, o custo-zero do /api/model
+   da cópia em ordem determinística. */
+const {modelo: GRATIS_AO_VIVO, candidatos: GRATIS_CANDIDATOS} = await modeloGratisDaCopia(copia);
+const modeloGratis = modeloPedido || GRATIS_AO_VIVO.idCompleto;
+console.log(`modelos custo-zero ao vivo na cópia: ${GRATIS_CANDIDATOS.map((c) => c.idCompleto).join(', ')}; `
+  + `usando ${modeloGratis}`);
 
 function semearRuntime() {
   const pastaCurso = path.join(RUNTIME, 'Estudo (B.1)');
@@ -326,9 +336,10 @@ try {
   console.log(`provedores: ${listaProv.map((/** @type {{id: string, status: string}} */ p) => `${p.id}=${p.status}`).join(' ')}`);
   /* A fiel espera model como objeto {provider, id} (selectionFromChange
      em opencode-controls.cjs); string "provider/id" é o formato do porte.
-     Cadeia só-grátis: o pedido, depois o free do opencode-go quando o
-     host recusar o Zen fora do catálogo do connect. */
-  const cadeiaValida = [...new Set([modeloGratis, 'opencode-go/muse-ember-1.1-free'])];
+     Cadeia só-grátis ao vivo: o pedido primeiro, depois os custo-zero
+     provados na cópia em ordem determinística (o host pode recusar o
+     Zen fora do catálogo do connect; cada recusa segue para o próximo). */
+  const cadeiaValida = [...new Set([modeloGratis, ...GRATIS_CANDIDATOS.map((c) => c.idCompleto)])];
   let modeloUsado = '';
   for (const candidato of cadeiaValida) {
     const [provModelo, idModelo] = candidato.split('/', 2);

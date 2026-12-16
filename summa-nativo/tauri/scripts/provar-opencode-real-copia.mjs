@@ -19,6 +19,7 @@ import {
   lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada,
   encerrarOpencodeServeDaBaseSincrono, exigirSemServeSobrevivente, registrarRaizDaProva,
 } from './isolamento-captura.mjs';
+import {modeloGratisDaCopia} from './modelo-gratis-ao-vivo.mjs';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 const CURSO = 'Curso sintético — opencode real';
@@ -31,7 +32,7 @@ const binario = valor('--binario');
 const copia = valor('--copia');
 const saida = valor('--saida');
 const tema = valor('--tema') === 'escuro' ? 'escuro' : 'claro';
-const modeloGratis = valor('--modelo') || 'opencode/deepseek-v4.1-flash-free';
+const modeloPedido = valor('--modelo');
 if (!binario || !copia || !saida) {
   throw new Error('uso: --binario <app> --copia <pasta xdg> --saida <dir> [--tema claro|escuro] [--base <dir>] [--modelo <provider/id>]');
 }
@@ -51,6 +52,16 @@ registrarRaizDaProva(iso, xdgConfigCopia);
    binário instalado não escreve nele; os dados vão para a cópia via XDG. */
 const BINARIO_OPENCODE_REAL = path.join(process.env.HOME || '', '.opencode/bin/opencode');
 if (!existsSync(BINARIO_OPENCODE_REAL)) throw new Error(`OpenCode real não achado em ${BINARIO_OPENCODE_REAL}`);
+/* Modelo grátis escolhido AO VIVO na cópia (regra do projeto de 16/12:
+   nada do mundo externo fixo no script; o antigo padrão fixo saiu do
+   plano gratuito e travou capturas por horas). `--modelo` segue como
+   escolha explícita de quem chama; sem ele, o custo-zero do /api/model
+   da cópia em ordem determinística — a semente da loja abaixo usa esse
+   id. */
+const {modelo: GRATIS_AO_VIVO, candidatos: GRATIS_CANDIDATOS} = await modeloGratisDaCopia(copia);
+const modeloGratis = modeloPedido || GRATIS_AO_VIVO.idCompleto;
+console.log(`modelos custo-zero ao vivo na cópia: ${GRATIS_CANDIDATOS.map((c) => c.idCompleto).join(', ')}; `
+  + `usando ${modeloGratis}`);
 const pastaCurso = path.join(iso.runtimeDir, 'curso');
 mkdirSync(pastaCurso, {recursive: true});
 writeFileSync(path.join(iso.runtimeDir, 'config.json'), JSON.stringify({
