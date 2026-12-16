@@ -11,7 +11,8 @@
    de partida vem de SUMMA_NATIVO_CASCA_PDF ou --pdf na config do Rust. */
 import {invoke} from '@tauri-apps/api/core';
 import {TEXTO_OPENCODE_AUSENTE, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, proximoPassoRolagem} from './apoio-shim.mjs';
-import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, converterHistoricoTutor, criarTradutorTutor, textosDoAssistente, usoDeContexto} from './tutor-fake.mjs';
+import {aplicarCorrecoesPreMonoWebKit} from './pre-mono-shim.mjs';
+import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, textosDoAssistente, usoDeContexto} from './tutor-fake.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
 /* B.11 fatia 19: sessões e materiais da aba Livre (espelho dos hosts
@@ -1227,9 +1228,9 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
   await tutorHttp('POST', '/api/session', {id: idSessaoInk, location: {directory: diretorio}});
   try {
     await tutorHttp('POST', `/api/session/${encodeURIComponent(idSessaoInk)}/prompt`, {
-      id: idNovaSessao(),
+      id: idDoFioDeMensagem(idNovaSessao()),
       text: promptInk,
-      files: [{type: 'file', mime: 'image/png', url: `data:image/png;base64,${pngBase64}`}],
+      files: [{type: 'file', mime: 'image/png', uri: `data:image/png;base64,${pngBase64}`}],
       ...(opcoes.selection?.model ? {model: opcoes.selection.model} : {}),
       ...(opcoes.selection?.effort ? {variant: opcoes.selection.effort} : {}),
     });
@@ -1519,29 +1520,36 @@ function aplicarEstiloSpinnerPagina() {
 }
 
 /** Checkbox das linhas do Plano (revisão de campo, 14/12; medido
- *  15/12): a caixa de 14px sai quadrada na fiel (raio pintado ≈2px,
- *  recuo de 1px na 1ª linha do arco) e squircle no WebKit (raio
- *  pintado ≈6px com `appearance:auto`). O override repõe a pintura
- *  da fiel sem inventar medida: caixa e margem ficam as do autor
- *  (`.study-plan-row>input[type=checkbox]`), o interior desmarcado é
- *  `--raised` (branco/#3B3B3B medidos), a borda é o cinza medido na
- *  fiel (#767676 claro / #858585 escuro, `light-dark`), a marcada é
- *  `--accent-fill` (rgb(48,48,48) / #E6E6E6 medidos) com a marca
- *  redesenhada em branco/preto conforme o tema. O `appearance`
- *  computado diverge da fiel (`none` × `auto`) — é o custo de
- *  desligar a pintura nativa do WebKit; o raio computado segue o da
- *  fiel pintada (2px), não um token novo. */
+ *  15/12 e refeito por pixels no par travado de 16/12): a caixa de
+ *  14px sai quadrada na fiel e squircle no WebKit (`appearance:auto`).
+ *  Medidas da fiel nos dois temas (2× device): desmarcada com borda
+ *  de 1px #767676/#858585, interior branco/#3B3B3B e contorno externo
+ *  de raio 2,5px CSS (5 dev; a borda de 1px centrada no arco deixa
+ *  raio interno 1,5px); marcada com preenchimento `--accent-fill`
+ *  (#303030/#E6E6E6) de raio 2px CSS (≈4 dev) e marca também
+ *  branca/#3B3B3B (não #262626: medido rgb(59,59,59) nos dois usos
+ *  escuros). A marca da fiel é um check de bbox 10×9,5px CSS
+ *  (polígono de 6 vértices medido, braço direito perpendicular
+ *  ≈2,25px, ângulos ≈45°/51,5°) — o L de bordas 2px rotacionado 45°
+ *  antigo ficava 3px deslocado e com outra espessura. O `appearance`
+ *  computado diverge da fiel (`none` × `auto`) por construção; o
+ *  `border-radius` computado (2,5/2px) também difere do `0px` nativo,
+ *  que é a pintura interna do UA. */
 function aplicarEstiloCheckboxPlano() {
   if (typeof document === 'undefined' || !document.head) return;
   if (document.getElementById('shim-checkbox-plano')) return;
   const estilo = document.createElement('style');
   estilo.id = 'shim-checkbox-plano';
-  estilo.textContent = '.study-plan-row>input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;border:1px solid light-dark(rgb(118,118,118),rgb(133,133,133));border-radius:2px;background:var(--raised)}'
-    + '.study-plan-row>input[type=checkbox]:checked{background:var(--accent-fill);border-color:var(--accent-fill)}'
-    + '.study-plan-row>input[type=checkbox]:checked::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border-right:2px solid light-dark(rgb(255,255,255),rgb(38,38,38));border-bottom:2px solid light-dark(rgb(255,255,255),rgb(38,38,38));transform:rotate(45deg)}'
+  /* Polígono da marca em px CSS relativo ao canto externo da caixa
+     (vértices medidos na fiel: ponta esquerda, base, ponta direita,
+     lado interno da ponta, entalhe e lado interno esquerdo). */
+  const marca = 'polygon(2.03px 7.83px,5.69px 11.5px,12px 3.55px,10.24px 2.15px,5.5px 8.11px,3.63px 6.23px)';
+  estilo.textContent = '.study-plan-row>input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;border:1px solid light-dark(rgb(118,118,118),rgb(133,133,133));border-radius:2.5px;background:light-dark(rgb(255,255,255),rgb(59,59,59))}'
+    + '.study-plan-row>input[type=checkbox]:checked{background:var(--accent-fill);border-color:transparent;border-radius:2px}'
+    + '.study-plan-row>input[type=checkbox]:checked::after{content:"";position:absolute;left:-1px;top:-1px;width:14px;height:14px;background:light-dark(rgb(255,255,255),rgb(59,59,59));-webkit-clip-path:' + marca + ';clip-path:' + marca + '}'
     + '.study-plan-row>input[type=checkbox]:focus-visible{outline:2px solid var(--accent-fill);outline-offset:1px}';
   document.head.appendChild(estilo);
-  registrarReal('checkboxPlano', 'override da checkbox do Plano aplicado (caixa 14px, raio 2px)');
+  registrarReal('checkboxPlano', 'override da checkbox do Plano aplicado (caixa 14px, raio 2.5/2px, marca de 6 vertices medida)');
 }
 
 /** Seção Provas do Plano inteiro (plano-inteiro, 15/12): sem
@@ -4162,6 +4170,7 @@ const deskReal = {
       aplicarAjusteLarguraCorpoConfig();
       aplicarEstiloTutorBolhas();
       aplicarEstiloModelosRolagem();
+      aplicarCorrecoesPreMonoWebKit(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       instalarSincroniaTituloAbaCaderno();
       const dados = await popularSessoesDesligado(await enriquecerB7(await metodosConfig.construirDadosIniciais()));
       if (dados.courseId !== ID_LIVRE && estadoEmMemoria.courseId !== ID_LIVRE) {
@@ -4540,6 +4549,9 @@ const deskReal = {
     tutorBinario: () => String(configCasca?.tutorBinario || ''),
     plataforma: plataformaAtual,
     dirCasca: () => configCasca?.dir || '',
+    /* O `captureAvailable` dos payloads de sessão espelha a fiel
+       (`captureAvailable()` = janela capturável ou Ambitus ligado). */
+    capturarDisponivel: () => configCasca?.capturarDisponivel === true || ponteAmbitus.linked(),
     /* B.11 fatia 5: os fatos de passividade que fecham o prompt principal. */
     fatosPassividade: (redo) => passividadeLateral.fatosPassividade(redo),
     /* DECISÃO B.11 nº 28: a recusa `exam.round.noHints` do `pi-prompt`
@@ -5744,6 +5756,205 @@ function despejarEstrutura() {
 }
 /* FIM-ESTRUTURAL */
 
+/* INICIO-MEDICAO-PRE-MONO */
+/**
+ * Medição do bloco `pre`/código/KaTeX da última resposta da mesa (fatia
+ * tutor-pre-mono): fontes carregadas e efetivamente resolvidas
+ * (`document.fonts` + métricas em canvas/DOM), `font-size`, `line-height`
+ * computado e usado (retângulos fracionários de linha), caixas
+ * fracionárias de `pre`/`code` com padding/borda/margem e a métrica dos
+ * glifos KaTeX. Autônoma de propósito: o mesmo fonte roda no porte pela
+ * sonda e na fiel via CDP (scripts/capturar-153-tutormesa.mjs).
+ * @returns {Promise<Record<string, any>>}
+ */
+async function medirPreMono() {
+  const resumo = {};
+  if (document.fonts && document.fonts.ready) {
+    try { await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 4000))]); } catch { /* segue */ }
+  }
+  /** @type {Array<{family: string, weight: string, style: string, status: string}>} */
+  const listaFontes = [];
+  if (document.fonts && document.fonts.forEach) {
+    document.fonts.forEach((fonte) => {
+      listaFontes.push({family: fonte.family, weight: fonte.weight, style: fonte.style, status: fonte.status});
+    });
+  }
+  const faces = (/** @type {RegExp} */ padrao) => listaFontes.filter((f) => padrao.test(f.family))
+    .map((f) => `${f.family}|${f.weight}|${f.style}|${f.status}`);
+  const checar = (/** @type {string} */ texto) => {
+    try { return document.fonts.check(texto); } catch { return null; }
+  };
+  resumo.fontes = {
+    status: document.fonts ? document.fonts.status : '',
+    total: listaFontes.length,
+    carregadas: listaFontes.filter((f) => f.status === 'loaded').map((f) => `${f.family}|${f.weight}|${f.style}`),
+    plexMono: faces(/plex mono/i),
+    plexSans: faces(/plex sans/i),
+    katex: faces(/katex/i),
+    check: {
+      plexMono400: checar('400 15px "IBM Plex Mono"'),
+      plexMono500: checar('500 15px "IBM Plex Mono"'),
+      plexMono600: checar('600 15px "IBM Plex Mono"'),
+      plexSans400: checar('400 15px "IBM Plex Sans"'),
+      katexMain: checar('18.15px "KaTeX_Main"'),
+      katexMath: checar('italic 18.15px "KaTeX_Math"'),
+    },
+  };
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  const medirCanvas = (/** @type {string} */ fonteCss, /** @type {string} */ texto) => {
+    if (!ctx) return null;
+    ctx.font = fonteCss;
+    const m = ctx.measureText(texto);
+    return {largura: m.width, subida: m.actualBoundingBoxAscent, descida: m.actualBoundingBoxDescent};
+  };
+  /** @type {Record<string, string>} */
+  const candidatas = {
+    pilhaMono: '400 15px "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, "Cascadia Mono", Consolas, "Liberation Mono", monospace',
+    plexMono400: '400 15px "IBM Plex Mono"',
+    plexMono500: '500 15px "IBM Plex Mono"',
+    plexMono600: '600 15px "IBM Plex Mono"',
+    uiMonospace: '400 15px ui-monospace',
+    menlo: '400 15px Menlo',
+    monoPadrao: '400 15px monospace',
+    katexMain: '400 18.15px "KaTeX_Main"',
+    katexMath: 'italic 400 18.15px "KaTeX_Math"',
+    serif: '400 18.15px serif',
+    times: '400 18.15px "Times New Roman"',
+  };
+  resumo.canvas = {};
+  for (const [rotulo, fonteCss] of Object.entries(candidatas)) {
+    resumo.canvas[rotulo] = {
+      const: medirCanvas(fonteCss, 'const'),
+      quadrado: medirCanvas(fonteCss, 'quadrado'),
+      quadrado2: medirCanvas(fonteCss, 'quadrado(2)'),
+      x: medirCanvas(fonteCss, 'x'),
+      lim: medirCanvas(fonteCss, 'lim'),
+      f: medirCanvas(fonteCss, 'f'),
+      dois: medirCanvas(fonteCss, '2'),
+    };
+  }
+  const caixa = (/** @type {Element|null} */ el) => {
+    if (!el) return null;
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return {
+      rect: [r.x, r.y, r.width, r.height],
+      display: cs.display, fontFamily: cs.fontFamily, fontSize: cs.fontSize, fontWeight: cs.fontWeight,
+      fontStyle: cs.fontStyle, fontSynthesis: cs.fontSynthesis, lineHeight: cs.lineHeight,
+      letterSpacing: cs.letterSpacing, whiteSpace: cs.whiteSpace,
+      padding: [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft],
+      border: [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth],
+      margin: [cs.marginTop, cs.marginRight, cs.marginBottom, cs.marginLeft],
+      rects: Array.from(el.getClientRects()).map((q) => [q.x, q.y, q.width, q.height]),
+    };
+  };
+  const textoRects = (/** @type {Element|null} */ el) => {
+    if (!el) return [];
+    /** @type {number[][]} */
+    const out = [];
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let no = walker.nextNode(); no; no = walker.nextNode()) {
+      if (!no.nodeValue || !no.nodeValue.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(no);
+      for (const r of Array.from(range.getClientRects())) out.push([r.x, r.y, r.width, r.height]);
+    }
+    return out;
+  };
+  const amostra = document.createElement('div');
+  amostra.style.cssText = 'position:fixed;left:-9999px;top:0;visibility:hidden;pointer-events:none;white-space:nowrap;';
+  const probes = {
+    mono400: 'font-family:var(--font-mono);font-size:15px;font-weight:400;line-height:normal',
+    mono500: 'font-family:var(--font-mono);font-size:15px;font-weight:500;line-height:normal',
+    mono600: 'font-family:var(--font-mono);font-size:15px;font-weight:600;line-height:normal',
+    mono600SemSintese: 'font-family:var(--font-mono);font-size:15px;font-weight:600;font-synthesis:none;line-height:normal',
+    mono400lh155: 'font-family:var(--font-mono);font-size:15px;font-weight:400;line-height:1.55',
+    katexMain: 'font-family:KaTeX_Main,math,"Times New Roman",serif;font-size:18.15px;line-height:1.2',
+  };
+  /** @type {Record<string, any>} */
+  const medidas = {};
+  for (const [rotulo, estilo] of Object.entries(probes)) {
+    const span = document.createElement('span');
+    span.style.cssText = estilo;
+    span.textContent = rotulo.startsWith('katex') ? 'lim' : 'const';
+    amostra.appendChild(span);
+    (document.body || document.documentElement).appendChild(amostra);
+    const r = span.getBoundingClientRect();
+    const cs = getComputedStyle(span);
+    medidas[rotulo] = {
+      rect: [r.x, r.y, r.width, r.height],
+      lineHeight: cs.lineHeight, fontSize: cs.fontSize, fontFamily: cs.fontFamily,
+      rects: Array.from(span.getClientRects()).map((q) => [q.x, q.y, q.width, q.height]),
+    };
+    amostra.removeChild(span);
+  }
+  amostra.remove();
+  resumo.sondas = medidas;
+  const respostas = Array.from(document.querySelectorAll('#messages .message:not(.user)'));
+  const msg = respostas[respostas.length - 1] || null;
+  if (!msg) { resumo.erro = 'sem-resposta'; return resumo; }
+  const pre = msg.querySelector('pre');
+  const codePre = pre ? pre.querySelector('code') : null;
+  const codesInline = Array.from(msg.querySelectorAll('code')).filter((c) => !c.closest('pre'));
+  const kw = Array.from(msg.querySelectorAll('[data-hl="kw"]'));
+  const constSpan = kw.find((s) => s.textContent === 'const') || kw[0] || null;
+  const blocos = Array.from(msg.querySelectorAll('h2, p, ul, li, .codeblock, pre, code')).map((no) => ({
+    tag: no.tagName.toLowerCase(),
+    classe: typeof no.className === 'string' ? no.className : '',
+    texto: (no.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 32),
+    ...caixa(no),
+  }));
+  resumo.dom = {
+    pre: caixa(pre),
+    preTexto: textoRects(codePre || pre),
+    codePre: caixa(codePre),
+    constSpan: caixa(constSpan),
+    constTexto: textoRects(constSpan),
+    codeInline: codesInline.map((c) => ({texto: (c.textContent || '').slice(0, 32), ...caixa(c), textoRects: textoRects(c)})),
+    blocos,
+  };
+  const raizes = Array.from(msg.querySelectorAll('.katex'));
+  resumo.katex = raizes.map((raiz, indice) => {
+    const mathml = raiz.querySelector('.katex-mathml');
+    const math = mathml ? mathml.querySelector('math') : null;
+    const html = raiz.querySelector('.katex-html');
+    const folhas = html ? Array.from(html.querySelectorAll('span')).filter((s) => s.children.length === 0 && (s.textContent || '').trim()) : [];
+    const csMath = math ? getComputedStyle(math) : null;
+    const csMathml = mathml ? getComputedStyle(mathml) : null;
+    return {
+      indice,
+      texto: (raiz.textContent || '').slice(0, 32),
+      ...caixa(raiz),
+      fontSizeRaiz: getComputedStyle(raiz).fontSize,
+      lineHeightRaiz: getComputedStyle(raiz).lineHeight,
+      mathml: mathml ? {...caixa(mathml), clip: csMathml ? csMathml.clip : '', clipPath: csMathml ? csMathml.clipPath : '', position: csMathml ? csMathml.position : '', overflow: csMathml ? csMathml.overflow : ''} : null,
+      math: math ? {...caixa(math), display: csMath ? csMath.display : ''} : null,
+      html: html ? caixa(html) : null,
+      htmlEstrutura: html ? Array.from(html.querySelectorAll('span')).slice(0, 40).map((s) => {
+        const r = s.getBoundingClientRect();
+        const cs = getComputedStyle(s);
+        return {
+          classe: String(s.className || ''), rect: [r.x, r.y, r.width, r.height],
+          display: cs.display, lineHeight: cs.lineHeight, verticalAlign: cs.verticalAlign,
+          fontSize: cs.fontSize, height: cs.height, style: s.getAttribute('style') || '',
+        };
+      }) : [],
+      folhas: folhas.map((s) => {
+        const cs = getComputedStyle(s);
+        const r = s.getBoundingClientRect();
+        return {
+          texto: (s.textContent || '').slice(0, 16), classe: String(s.className || ''),
+          rect: [r.x, r.y, r.width, r.height],
+          fontFamily: cs.fontFamily, fontSize: cs.fontSize, fontWeight: cs.fontWeight, fontStyle: cs.fontStyle, lineHeight: cs.lineHeight,
+        };
+      }),
+    };
+  });
+  return resumo;
+}
+/* FIM-MEDICAO-PRE-MONO */
+
 /**
  * Sonda da varredura: espera a tela dos gestos do harness montar por
  * inteira (DOM quieto por 2,5 s, mínimo de 10 s de boot — menos que
@@ -6074,8 +6285,25 @@ async function sondarProvaMesaCorrecao() {
   await travarBolhaEHoverMesa();
   registrarFatosRodapeMesa('travado');
   await despejarEGravarEstrutura();
+  await gravarMetricasPreMono();
   await sondarCliqueCopiarMesa();
   registrarReal('sondaMesaCorrecao', 'fimCopia');
+}
+
+/** Mede o bloco pre/código/KaTeX da última resposta (fatia tutor-pre-mono)
+ *  no mesmo estado do despejo e grava em ggb-kept para o harness decodificar. */
+async function gravarMetricasPreMono() {
+  try {
+    const metricas = await medirPreMono();
+    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(metricas))));
+    await invoke('casca_ggb_guardados_gravar', {
+      chave: 'sonda-pre-mono',
+      itens: [{origin: 'student', b64, at: Date.now()}],
+    });
+    registrarReal('medicaoPreMono', `gravado b64=${b64.length}`);
+  } catch (erro) {
+    registrarReal('medicaoPreMono', `falhou ${String(erro).slice(0, 120)}`);
+  }
 }
 
 /* Tela inteira do tutor (tutor-real-tela-inteira): um turno da conversa
@@ -6507,6 +6735,75 @@ async function sondarProvaLateral(modo) {
       registrarReal('sondaLeitorSel', 'tinta-lista FALHOU (lista vazia)');
     }
     registrarReal('sondaLeitorSel', 'fim');
+    return;
+  }
+  if (modo === 'acessmac') {
+    /* acessibilidade-mac: instrumentação inerte fora da env de prova.
+       Publica no desk.log o DOM dos pop-ups (papel, aria-haspopup,
+       aria-expanded, aria-controls, rótulo, hidden/open), cada foco
+       (activeElement) e as mudanças desses atributos, para cruzar com
+       a árvore AX do macOS e com os Tab reais. Cada linha fica abaixo
+       do corte de 500 caracteres do registrar_log. */
+    let seqMac = 0;
+    const publicarMac = (/** @type {string} */ texto) => {
+      seqMac += 1;
+      const linha = `seq=${seqMac} ${texto}`.slice(0, 460);
+      void invoke('registrar_log', {mensagem: `SUMMA_CASCA REAL desk.sondaAcessMac ${linha}`}).catch(() => {});
+    };
+    const nomeMac = (/** @type {Element} */ el) =>
+      (el.getAttribute('aria-label') || el.getAttribute('title') || (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 60)).trim();
+    const descreverMac = (/** @type {unknown} */ el) => {
+      if (!(el instanceof Element)) return '(nenhum)';
+      return `${el.tagName.toLowerCase()}#${el.id || '-'}[role=${el.getAttribute('role') || '-'}] nome=${JSON.stringify(nomeMac(el))}`;
+    };
+    const attrsMac = (/** @type {Element} */ el) => {
+      const chaves = ['role', 'aria-haspopup', 'aria-expanded', 'aria-controls', 'aria-label', 'title', 'hidden', 'open', 'data-state'];
+      const visivel = el.getClientRects().length > 0 ? '1' : '0';
+      const desabilitado = el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true' ? '1' : '0';
+      return `visivel=${visivel} desabilitado=${desabilitado} ` + chaves.map((chave) => `${chave}=${JSON.stringify(el.getAttribute(chave) ?? '<ausente>')}`).join(' ');
+    };
+    const seletorMac = '[aria-haspopup], [aria-expanded], [role="menu"], [role="dialog"], [role="listbox"], [role="combobox"], dialog';
+    const ehAlvoMac = (/** @type {Element} */ el) => {
+      try { return el.matches(seletorMac); } catch { return false; }
+    };
+    const publicarDomMac = (/** @type {string} */ motivo, /** @type {Element[]} */ elementos) => {
+      for (const el of elementos) {
+        publicarMac(`dom=${motivo} ${el.tagName.toLowerCase()}#${el.id || '-'} ${attrsMac(el)}`);
+      }
+    };
+    const prontaMac = await esperarSonda(() => !!document.querySelector('#settings-trigger')
+      && !!document.querySelector('#palette-field') && !!document.querySelector('#attach')
+      && (document.querySelector('#settings-pop')?.childElementCount ?? 0) > 0
+      && (document.querySelector('#course-menu-label')?.textContent || '').trim() !== '', 40000);
+    publicarMac(`pronto=${prontaMac ? 1 : 0}`);
+    if (!prontaMac) return;
+    await new Promise((resolver) => setTimeout(resolver, 500));
+    const todosMac = () => [...document.querySelectorAll(seletorMac)].filter((el) => el instanceof Element);
+    publicarDomMac('inicial', todosMac());
+    document.addEventListener('focusin', () => {
+      const dialogo = document.activeElement?.closest?.('dialog[open]');
+      publicarMac(`foco ${descreverMac(document.activeElement)} dialogo=${dialogo?.id || '-'} dentro=${dialogo ? 1 : 0}`);
+    }, true);
+    new MutationObserver((mudancas) => {
+      const alterados = new Set();
+      for (const m of mudancas) {
+        if (m.type === 'attributes' && m.target instanceof Element && ehAlvoMac(m.target)) alterados.add(m.target);
+        if (m.type === 'childList') {
+          for (const no of m.addedNodes) {
+            if (!(no instanceof Element)) continue;
+            if (ehAlvoMac(no)) alterados.add(no);
+            no.querySelectorAll(seletorMac).forEach((filho) => alterados.add(filho));
+          }
+        }
+      }
+      if (!alterados.size) return;
+      setTimeout(() => {
+        for (const el of alterados) publicarMac(`mudou ${el.tagName.toLowerCase()}#${el.id || '-'} ${attrsMac(el)}`);
+      }, 60);
+    }).observe(document.body, {
+      subtree: true, attributes: true, childList: true,
+      attributeFilter: ['aria-expanded', 'hidden', 'open', 'aria-haspopup', 'aria-controls', 'role', 'aria-label', 'title', 'data-state'],
+    });
     return;
   }
   if (modo === 'acess16') {
@@ -7302,6 +7599,147 @@ async function sondarProvaAttachPar(modo) {
   }
 }
 
+/* xournal-e2e: sonda do fluxo Conferir ponta a ponta com provedor real.
+   Clica o botão REAL #check (`conferir()` → `captureReady` do Rust →
+   `addAttachments` na bandeja), confere o chip da captura, exige que o
+   modelo selecionado seja grátis de custo zero com imagem no catálogo
+   do connect — sem isso NÃO envia —, escreve a pergunta no composer e
+   clica Enviar; a resposta precisa ecoar o token sintético que só
+   existe dentro da janela do Xournal++. Só roda com
+   SUMMA_NATIVO_LADO_PROVA=xournale2e; em produção, nada. */
+async function sondarProvaXournalE2e() {
+  registrarReal('sondaXournalE2e', 'início');
+  try {
+    if (!await guardaSinteticaSonda('sondaXournalE2e')) return;
+    const desk = (/** @type {any} */ (globalThis)).desk;
+    /* Espera o connect do renderer assentar (o #check só habilita com a
+       captura disponível): chamar o connect da sonda na largada corria
+       com o serve aquecendo o catálogo e o HTTP loopback estourava o
+       timeout de leitura (EAGAIN medido na 1ª corrida). */
+    const checkPronto = await esperarSonda(() => {
+      const botao = document.querySelector('#check');
+      return botao instanceof HTMLButtonElement && !botao.disabled ? botao : false;
+    }, 180000);
+    if (!checkPronto) { registrarReal('sondaXournalE2e', 'erro: #check não habilitou (connect do renderer não assentou)'); return; }
+    /* Connect antes de qualquer envio: o modelo da sessão precisa ser
+       grátis de custo zero provado e aceitar imagem no catálogo anotado
+       (o mesmo filtro da fiel); senão aborta sem gastar nada. Com
+       retentativa curta: o primeiro fetch do catálogo pode falhar
+       transitório mesmo com o serve de pé. */
+    let carga = null;
+    let erroConnect = null;
+    for (let tentativa = 0; tentativa < 4 && !carga; tentativa++) {
+      try { carga = await desk.connect(); } catch (erroTentativa) { erroConnect = erroTentativa; }
+      if (!carga) await new Promise((r) => setTimeout(r, 15000));
+    }
+    if (!carga) {
+      const detalhe = erroConnect instanceof Error ? erroConnect.message
+        : erroConnect ? String(erroConnect) : 'connect resolveu sem carga';
+      throw new Error(`connect da sonda falhou: ${detalhe}`);
+    }
+    const selecao = carga?.state?.model;
+    const rotuloModelo = selecao?.provider ? `${selecao.provider}/${selecao.id}` : '(nenhum)';
+    /* O connect fresco sai SEM o grátis do Zen (paridade com o
+       pi-connect fiel); o catálogo completo é o do seletor
+       (`lerCatalogoTutor` com keepFree) — é nele que custo zero e
+       imagem se provam (medido: connect com 81, completo com 92). */
+    const completo = await lerCatalogoTutor(true).catch(() => []);
+    const achado = completo
+      .find((/** @type {any} */ m) => m.provider === selecao?.provider && m.id === selecao?.id);
+    const custoZero = achado?.cost?.input === 0 && achado?.cost?.output === 0;
+    const aceitaImagem = Array.isArray(achado?.input) && achado.input.includes('image');
+    registrarReal('sondaXournalE2e',
+      `connect modelo=${rotuloModelo} gratis=${achado?.free?.is === true} custoZero=${custoZero} imagem=${aceitaImagem} modelos=${completo.length}`);
+    if (!selecao?.provider || !custoZero || !aceitaImagem) {
+      registrarReal('sondaXournalE2e', 'erro: modelo não é grátis custo-zero com imagem; envio abortado antes do prompt');
+      return;
+    }
+    /* O #check habilita com `captureOk && !busy`; o connect da sonda
+       pode terminar com o renderer ocupado de novo (a 1ª corrida da
+       retomada clicou nesse meio-tempo e o `conferir()` saiu pela
+       guarda silenciosa de busy, sem chamar o captureReady). Por isso
+       a espera se repete logo antes do clique, e o motivo do botão
+       (title) vai para o log. */
+    const checkDeNovo = await esperarSonda(() => {
+      const botao = document.querySelector('#check');
+      return botao instanceof HTMLButtonElement && !botao.disabled ? botao : false;
+    }, 180000);
+    const botaoCheck = checkDeNovo ? document.querySelector('#check') : null;
+    if (!botaoCheck) {
+      const botaoParado = document.querySelector('#check');
+      registrarReal('sondaXournalE2e',
+        `erro: #check não reabilitou antes do clique titulo=${JSON.stringify(botaoParado?.title || '')} classe=${JSON.stringify(botaoParado?.className || '')} mensagens=${(document.querySelector('#messages')?.textContent || '').trim().length}`);
+      return;
+    }
+    registrarReal('sondaXournalE2e', `antes do clique: titulo=${JSON.stringify(botaoCheck.title || '')}`);
+    /* Até 3 cliques reais: a listagem de janelas pode não ver a janela
+       do Xournal++ num instante sob contenção (a decisão sai
+       `ausente` e nada anexa — medido na corrida escura da retomada,
+       com o captureReady direto achando a janela em seguida). Uma
+       pessoa clicaria de novo; o chip do sucesso é o mesmo. */
+    let achouChip = false;
+    for (let tentativaCliq = 1; tentativaCliq <= 3 && !achouChip; tentativaCliq++) {
+      if (tentativaCliq > 1) {
+        const botaoRe = document.querySelector('#check');
+        registrarReal('sondaXournalE2e',
+          `sem chip na tentativa ${tentativaCliq - 1}: titulo=${JSON.stringify(botaoRe?.title || '')} desabilitado=${botaoRe instanceof HTMLButtonElement ? botaoRe.disabled : '?'}`);
+        await esperarSonda(() => {
+          const botao = document.querySelector('#check');
+          return botao instanceof HTMLButtonElement && !botao.disabled ? botao : false;
+        }, 120000);
+      }
+      document.querySelector('#check')?.click();
+      achouChip = await esperarSonda(() => {
+        const caixa = document.querySelector('#attachments');
+        if (!caixa || caixa.hidden) return false;
+        return (caixa.textContent || '').includes('xournal.png')
+          || [...caixa.querySelectorAll('img')].some((img) => (img.alt || '').includes('xournal.png'));
+      }, 60000);
+    }
+    const textoChip = (document.querySelector('#attachments')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    registrarReal('sondaXournalE2e', `chip visivel=${achouChip ? 'sim' : 'NÃO'} texto=${JSON.stringify(textoChip)}`);
+    if (!achouChip) {
+      /* Diagnóstico do caminho real: se o captureReady direto lista e
+         captura, a recusa foi do clique (guarda do renderer); se ele
+         falha, o defeito é da captura (permissão/janela). */
+      try {
+        const direto = await desk.captureReady();
+        registrarReal('sondaXournalE2e',
+          `diagnostico apos clique sem chip: app=${String(direto?.app || '')} absent=${direto?.absent === true} dataUrlChars=${typeof direto?.dataUrl === 'string' ? direto.dataUrl.length : 0} tituloBotao=${JSON.stringify(document.querySelector('#check')?.title || '')}`);
+      } catch (erroDireto) {
+        registrarReal('sondaXournalE2e', `diagnostico apos clique sem chip: erro=${erroDireto instanceof Error ? erroDireto.message : String(erroDireto)}`);
+      }
+      return;
+    }
+    const campo = await esperarSonda(() => document.querySelector('#composer-field'), 30000)
+      ? document.querySelector('#composer-field') : null;
+    if (!campo) { registrarReal('sondaXournalE2e', 'erro: #composer-field ausente'); return; }
+    preencherCampoSonda(campo, 'O que está escrito na imagem anexada? Transcreva exatamente o texto visível, sem inventar nada.');
+    const enviar = await esperarSonda(() => botaoEnviarSonda(campo, ['#send', '.composer-send', 'button.primary']), 120000)
+      ? botaoEnviarSonda(campo, ['#send', '.composer-send', 'button.primary']) : null;
+    if (!enviar) { registrarReal('sondaXournalE2e', 'erro: botão Enviar não habilitou'); return; }
+    enviar.click();
+    registrarReal('sondaXournalE2e', 'envio clicado');
+    /* Resposta FINAL: o token pode aparecer antes no diário de raciocínio
+       (fora da bolha, medido na corrida escura); por isso exige o token no
+       corpo da bolha do assistente E o turno liquidado (`#stop` oculto). */
+    const textoRespostaFinal = () => [...document.querySelectorAll('#messages article.message.assistant .body')]
+      .map((el) => (el.textContent || '').replace(/\s+/g, ' ').trim())
+      .filter(Boolean).join(' | ');
+    const turnoOcupado = () => {
+      const parar = document.querySelector('#stop');
+      return parar instanceof HTMLElement && !parar.hidden;
+    };
+    const respondeu = await esperarSonda(
+      () => !turnoOcupado() && /7429/.test(textoRespostaFinal()), 360000);
+    const trecho = textoRespostaFinal().slice(-300);
+    registrarReal('sondaXournalE2e',
+      `resposta-com-token=${respondeu ? 'sim' : 'NÃO'} ocupado=${turnoOcupado() ? 'sim' : 'não'} trecho=${JSON.stringify(trecho)}`);
+  } catch (erroXournal) {
+    registrarReal('sondaXournalE2e', `erro: ${erroXournal instanceof Error ? erroXournal.message : String(erroXournal)}`);
+  }
+}
+
 /* B.11 capturas-followup: sondas dos pares visuais pendentes de R1
    (diálogo "Fim do dia"), R11 (cartão de nota "Guardar") e R8 (imagem
    real do histórico). Cada sonda clica/espera só elementos reais do
@@ -7652,6 +8090,7 @@ void (async () => {
     else if (modo === 'backuppar') await sondarProvaBackupPar();
     else if (modo === 'd2d3') await sondarProvaD2D3();
     else if (modo === 'pdfescala') await sondarProvaPdfEscala();
+    else if (modo === 'xournale2e') await sondarProvaXournalE2e();
     else if (modo === 'estrutura') await sondarProvaEstrutura();
     else if (modo === 'modelosrolagem') await sondarProvaRolagem();
     else if (modo === 'mesacorrecao') await sondarProvaMesaCorrecao();

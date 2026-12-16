@@ -275,10 +275,21 @@ pub fn ids_zen_do_corpo(corpo: &str) -> Option<Vec<String>> {
     (!ids.is_empty()).then_some(ids)
 }
 
+/// Execução isolada de teste/prova (`scripts/isolamento-captura.mjs` e o
+/// workflow do CI põem `SUMMA_NATIVO_SEM_REDE=1`): a conferência ao vivo não
+/// sai para a rede (decisão do Duet 16/12 11:24). Só o valor exato `"1"` vale;
+/// sem a variável o app segue o `refreshLive` fiel (`main.cjs:371`).
+fn zen_ao_vivo_sem_rede(valor: Option<&str>) -> bool {
+    valor == Some("1")
+}
+
 /// O `refreshLive` fiel: confere a lista ao vivo uma vez por boot; falha de
 /// rede, status ≠ 200 ou corpo sem ids vira `None` (o seletor segue sem aviso).
 #[tauri::command]
 pub async fn casca_zen_ao_vivo() -> Option<Vec<String>> {
+    if zen_ao_vivo_sem_rede(std::env::var("SUMMA_NATIVO_SEM_REDE").ok().as_deref()) {
+        return None;
+    }
     crate::garantir_provedor_rustls();
     let cliente = reqwest::Client::builder()
         .timeout(std::time::Duration::from_millis(4000))
@@ -543,6 +554,15 @@ mod test_tutor {
         assert_eq!(q["type"], "session.text.delta"); assert_eq!(q["data"]["delta"], "oi");
         assert!(parsear_bloque_sse(": heartbeat").is_none()); assert!(parsear_bloque_sse("data: não-json").is_none());
         assert!(parsear_bloque_sse("data: {\"data\":{}}").is_none());
+    }
+
+    #[test]
+    fn zen_ao_vivo_so_fica_sem_rede_com_o_marcador_do_isolamento() {
+        assert!(zen_ao_vivo_sem_rede(Some("1")), "isolamento de teste/prova não sai para a rede");
+        assert!(!zen_ao_vivo_sem_rede(None), "app normal confere a lista ao vivo como a fiel");
+        assert!(!zen_ao_vivo_sem_rede(Some("0")));
+        assert!(!zen_ao_vivo_sem_rede(Some("")));
+        assert!(!zen_ao_vivo_sem_rede(Some("true")));
     }
 
     #[test]

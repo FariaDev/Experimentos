@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YDgDLme+kj2ss4gxjG/R2YVKI9mcF6sVBbjC35sT3Wo=' 'wasm-unsafe-eval' 'sha256-YDgDLme+kj2ss4gxjG/R2YVKI9mcF6sVBbjC35sT3Wo=' 'sha256-YDgDLme+kj2ss4gxjG/R2YVKI9mcF6sVBbjC35sT3Wo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-s9gsH2uJGIa/mopNbUTEvQbIttvY+PGNzmKkkkSwW2g=' 'wasm-unsafe-eval' 'sha256-s9gsH2uJGIa/mopNbUTEvQbIttvY+PGNzmKkkkSwW2g=' 'sha256-s9gsH2uJGIa/mopNbUTEvQbIttvY+PGNzmKkkkSwW2g='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -2495,6 +2495,42 @@ const SESSAO_TUTOR = 'ses_sumnativo-b3';
 const MSG_COMPACTACAO_FALHOU = 'O OpenCode não conseguiu compactar o contexto. Abra uma sessão nova para continuar.';
 /** O aviso da permissão recusada (catálogo `opencode.permission.refused`). */
 const MSG_PERMISSAO_RECUSADA = 'O OpenCode pediu uma permissão inesperada; a chamada foi recusada.';
+
+/* Id do fio da mensagem (`wireMessageId` da fiel, `opencode-ids.mts`):
+   o `opencode serve` real recusa prompt cujo id não começa com `msg`
+   (HTTP 400 "Expected a string starting with msg_"), e o servidor
+   ordena as mensagens pelo id — daí a cunhagem crescente
+   (`ms * 0x1000 + contador` em 12 hex + 14 base62), como a do servidor.
+   O UUID do renderer identifica a entrega na Mesa; no fio vai este. */
+const RE_ID_FIO_MENSAGEM = /^msg[A-Za-z0-9_-]{1,80}$/;
+const BASE62_ID_FIO = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+let carimboUltimoIdFio = 0;
+let contadorIdFio = 0;
+/**
+ * Cunha um id de mensagem do fio (`msg_…` crescente).
+ * @param {number} [agora] relógio em ms (teste)
+ * @returns {string}
+ */
+function cunharIdFioMensagem(agora = Date.now()) {
+  if (agora !== carimboUltimoIdFio) { carimboUltimoIdFio = agora; contadorIdFio = 0; }
+  contadorIdFio = Math.min(contadorIdFio + 1, 0xfff);
+  const carimbo = `${agora.toString(16)}${contadorIdFio.toString(16).padStart(3, '0')}`
+    .padStart(12, '0').slice(-12);
+  const aleatorios = new Uint8Array(14);
+  globalThis.crypto?.getRandomValues?.(aleatorios);
+  let cauda = '';
+  for (let i = 0; i < 14; i++) cauda += BASE62_ID_FIO[aleatorios[i] % 62];
+  return `msg_${carimbo}${cauda}`;
+}
+/**
+ * O id que vai no corpo do prompt: o recebido quando já é `msg_…`
+ * válido; senão um cunhado na hora (espelho do `wireMessageId` fiel).
+ * @param {unknown} id id interno da entrega (attemptId do renderer etc.)
+ * @returns {string}
+ */
+function idDoFioDeMensagem(id) {
+  return typeof id === 'string' && RE_ID_FIO_MENSAGEM.test(id) ? id : cunharIdFioMensagem();
+}
 
 /**
  * Capacidades do OpenCode com catálogo lido (`agentcaps.core`:
@@ -16143,13 +16179,13 @@ function criarLateral(deps) {
       throw Error(t('err.sidechat.attachInvalid', {received: JSON.stringify(raw)?.slice(0, 80) ?? 'undefined'}));
     };
     if (!Array.isArray(raw) || raw.length > 4) invalido();
-    /** @type {Array<{type: string, mime: string, url: string}>} */
+    /** @type {Array<{type: string, mime: string, uri: string}>} */
     const partes = [];
     for (const imagem of /** @type {any[]} */ (raw)) {
       const url = typeof imagem?.dataUrl === 'string' ? imagem.dataUrl : '';
       const casamento = /^data:([^;,]+);base64,/.exec(url);
       if (!casamento) invalido();
-      partes.push({type: 'file', mime: casamento[1], url});
+      partes.push({type: 'file', mime: casamento[1], uri: url});
     }
     return partes;
   }
@@ -16248,7 +16284,7 @@ function criarLateral(deps) {
     tradutorLateral.aguardarAceite();
     /** @type {Record<string, unknown>} */
     const corpo = {
-      id: promptId, text: mensagem, resume: true,
+      id: idDoFioDeMensagem(promptId), text: mensagem, resume: true,
       ...(imagens.length ? {files: imagens} : {}),
       ...(descritor.model ? {model: descritor.model.includes('/') ? descritor.model : `opencode/${descritor.model}`} : {}),
     };
@@ -16278,7 +16314,9 @@ function criarLateral(deps) {
       await salvarDescritor(descritor);
       return {sent: false, retryable: true, error: `O tutor recusou a mensagem (HTTP ${resposta.status}).`};
     }
-    tradutorLateral.abrirTurno(String(item.id || promptId));
+    /* runId interno = promptId da entrega (o fio usa o id cunhado
+       `msg_…`; o eco do servidor não pode virar a chave interna). */
+    tradutorLateral.abrirTurno(promptId);
     if (!aindaVivo()) return interrompido(true);
     entrada.pendingUser = null;
     const liquidada = entrada.settledTurn?.id === promptId ? entrada.settledTurn : null;
@@ -17944,6 +17982,26 @@ const TEXTO_OPENCODE_AUSENTE = 'O OpenCode não está instalado.';
 const TEXTO_SEM_REGISTRO_SESSAO = 'O registro desta sessão está indisponível. O arquivo foi preservado; comece outra sessão.';
 
 /**
+ * Absolutiza cada `url(...)` relativa de um `src` de @font-face contra a URL
+ * da folha de estilo: o shim declara a face 600 do IBM Plex Mono com a mesma
+ * fonte Medium da fiel (`document.styleSheets` traz URLs relativas; sem a
+ * folha como base o FontFace resolveria contra o documento).
+ * @param {string} src valor de `src` da CSSFontFaceRule
+ * @param {string} href URL da folha de estilo (`sheet.href`)
+ * @returns {string} o `src` com `url(...)` relativas viradas absolutas
+ */
+function absolutizarUrlsFonte(src, href) {
+  if (typeof src !== 'string' || src.trim() === '') {
+    throw new Error(`src=${JSON.stringify(src)}; esperado o descritor src de @font-face não vazio`);
+  }
+  if (typeof href !== 'string' || href === '') return src;
+  return src.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (todo, _aspas, url) => {
+    if (/^(?:data:|https?:|blob:|file:|tauri:)/i.test(url)) return todo;
+    return `url("${new URL(url, href).href}")`;
+  });
+}
+
+/**
  * Ponte do contrato de medição: as marcas `summa:*` do renderer real
  * (`startup-marks.mjs`) viram `primeira_pintura` / `primeira_pagina_pdf`
  * via `emitir_evento` quando `SUMMA_NATIVO_MEDIR=1`. O observador acumula
@@ -18254,18 +18312,20 @@ function blocoDePeca(payload) {
 
 /**
  * As partes de arquivo do envio (`encodePromptImages` da 1.5.3): cada imagem
- * do renderer vira `{type:'file', mime, url}` com o data URL de verdade.
- * @param {any} payload @returns {Array<{type: string, mime: string, url: string}>}
+ * do renderer vira `{type:'file', mime, uri}` com o data URL de verdade.
+ * A chave do serve real é `uri` (HTTP 400 "Missing key at files[0][uri]"
+ * com `url`, medido na cópia isolada — xournal-e2e).
+ * @param {any} payload @returns {Array<{type: string, mime: string, uri: string}>}
  */
 function partesDeImagem(payload) {
   const imagens = Array.isArray(payload?.images) ? payload.images : [];
-  /** @type {Array<{type: string, mime: string, url: string}>} */
+  /** @type {Array<{type: string, mime: string, uri: string}>} */
   const partes = [];
   for (const imagem of imagens) {
     const url = typeof imagem?.dataUrl === 'string' ? imagem.dataUrl : '';
     const casamento = /^data:([^;,]+);base64,/.exec(url);
     if (!casamento) continue;
-    partes.push({type: 'file', mime: casamento[1], url});
+    partes.push({type: 'file', mime: casamento[1], uri: url});
   }
   return partes;
 }
@@ -18303,6 +18363,7 @@ function partesDeImagem(payload) {
  *   lerResume?: () => Promise<any>,
  *   idiomaUi?: () => string,
  *   fatosExportacao?: () => {cursoId: string, cursoNome: string},
+ *   capturarDisponivel?: () => boolean,
  *   markerizarHistorico?: (mensagens: any[], sessao: string) => Promise<any[]>}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
  */
@@ -18489,6 +18550,14 @@ function criarMetodosTutor(deps) {
     }
   }
 
+  /** O `captureAvailable` dos payloads de connect/openSession/newSession:
+   *  o mesmo do host fiel (`captureAvailable()` = janela ou Ambitus), nunca
+   *  um false fixo — o connect-flight do renderer o lê e desligaria o
+   *  Conferir logo após o connect. */
+  function capturaDisponivelNaCarga() {
+    return typeof deps.capturarDisponivel === 'function' && deps.capturarDisponivel() === true;
+  }
+
   /** A carga completa de connect/openSession da sessão corrente. */
   async function cargaDaSessao() {
     const {loja, descricao} = await sessaoCorrenteCompleta();
@@ -18499,21 +18568,34 @@ function criarMetodosTutor(deps) {
       state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
       session: descricao.path,
       sessions: loja.sessions.map(descritorPublico),
-      messages: mensagens, cards: deps.capasDeSessao(descritorPublico(descricao)), captureAvailable: false,
+      messages: mensagens, cards: deps.capasDeSessao(descritorPublico(descricao)),
+      captureAvailable: capturaDisponivelNaCarga(),
       contextUsage: await usoTutor(), resume: await resumeDaSessao(), pending: null, ...metaTutor(modelos),
     };
   }
 
+  /** @type {Promise<any> | null} */
+  let connectEmVoo = null;
   return {
-    connect: async () => {
+    /* Connect simultâneo (renderer + sonda/outro painel) compartilha o
+       MESMO voo: duas cargas concorrentes liam a loja vazia e criavam duas
+       sessões no serve, deixando S.currentSession (renderer) e
+       sessaoAtualVar (eventos) com ids diferentes — todos os eventos do
+       turno eram descartados por conversationId. */
+    connect: () => {
       if (!tutorLigado()) {
         registrarChamada('connect', 'tutor desligado');
-        throw new Error(TEXTO_OPENCODE_AUSENTE);
+        return Promise.reject(new Error(TEXTO_OPENCODE_AUSENTE));
       }
-      registrarReal('connect', 'sessão, modelos e medidor pelo OpenCode local');
-      await garantirTutor();
-      registrarReal('onEvent', 'ouvintes do turno sobre o SSE do OpenCode');
-      return cargaDaSessao();
+      if (!connectEmVoo) {
+        connectEmVoo = (async () => {
+          registrarReal('connect', 'sessão, modelos e medidor pelo OpenCode local');
+          await garantirTutor();
+          registrarReal('onEvent', 'ouvintes do turno sobre o SSE do OpenCode');
+          return await cargaDaSessao();
+        })().finally(() => { connectEmVoo = null; });
+      }
+      return connectEmVoo;
     },
     connectCancel: async () => {
       if (!tutorLigado()) {
@@ -18597,9 +18679,7 @@ function criarMetodosTutor(deps) {
       tradutorTutor.aguardarAceite();
       /** @type {Record<string, unknown>} */
       const corpo = {
-        id: typeof payload?.attemptId === 'string' && payload.attemptId
-          ? payload.attemptId
-          : (globalThis.crypto?.randomUUID?.() || `msg-${Date.now()}`),
+        id: idDoFioDeMensagem(typeof payload?.attemptId === 'string' ? payload.attemptId : ''),
         text: texto, resume: true,
         ...(imagens.length ? {files: imagens} : {}),
         ...(modelo ? {model: modelo.includes('/') ? modelo : `opencode/${modelo}`} : {}),
@@ -18625,14 +18705,20 @@ function criarMetodosTutor(deps) {
         descricao.label = descricao.label || 'Conversa';
         await gravarLojaSessoes(loja);
       }
-      tradutorTutor.abrirTurno(String(item.id || corpo.id));
+      /* O runId interno é o attemptId do renderer (a Mesa casa o turno
+         e as estatísticas deduplicam por ele); o id do fio (`corpo.id`)
+         é só o que o servidor ordena — medido: com ele no lugar do
+         attemptId, runId e a contagem divergiam (xournal-e2e). */
+      const idInterno = typeof payload?.attemptId === 'string' && payload.attemptId
+        ? payload.attemptId : String(item.id || corpo.id);
+      tradutorTutor.abrirTurno(idInterno);
       if (deps.registrarPromptAceito) {
         const capturas = (Array.isArray(payload?.images) ? payload.images : [])
           .filter((/** @type {any} */ imagem) => imagem && typeof imagem === 'object' && Number(imagem.capturedAt) > 0);
         const exercise = capturas.map((/** @type {any} */ imagem) => imagem.exercise)
           .find((/** @type {any} */ valor) => typeof valor === 'string' && valor.trim());
         await deps.registrarPromptAceito({
-          id: String(item.id || corpo.id), courseId, engine: 'opencode', model: String(corpo.model || ''),
+          id: idInterno, courseId, engine: 'opencode', model: String(corpo.model || ''),
           ...(capturas.length ? {attempt: 1, exercise} : {}),
         }).catch((erro) => registrarChamada('studyStatsPrompt', String(erro)));
       }
@@ -18716,7 +18802,8 @@ function criarMetodosTutor(deps) {
       return {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
         session: descricao.path, sessions: loja.sessions.map(descritorPublico),
-        messages: [], cards: deps.capasDeSessao(descritorPublico(descricao)), captureAvailable: false,
+        messages: [], cards: deps.capasDeSessao(descritorPublico(descricao)),
+        captureAvailable: capturaDisponivelNaCarga(),
         contextUsage: await usoTutor(), resume: await resumeDaSessao(), pending: null, ...metaTutor(modelos),
       };
     },
@@ -18741,7 +18828,8 @@ function criarMetodosTutor(deps) {
       return {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
         session: descricao.path, sessions: loja.sessions.map(descritorPublico),
-        messages: mensagens, cards: deps.capasDeSessao(descritorPublico(descricao)), captureAvailable: false,
+        messages: mensagens, cards: deps.capasDeSessao(descritorPublico(descricao)),
+        captureAvailable: capturaDisponivelNaCarga(),
         contextUsage: await usoTutor(), resume: await resumeDaSessao(), pending: null, ...metaTutor(modelos),
       };
     },
@@ -18915,7 +19003,7 @@ function criarMetodosTutor(deps) {
       }
       tradutorTutor.aguardarAceite();
       const corpo = {
-        id: globalThis.crypto?.randomUUID?.() || `msg-r-${Date.now()}`,
+        id: idDoFioDeMensagem(''),
         text: anterior.text, resume: true,
         ...(anterior.files?.length ? {files: anterior.files} : {}),
         ...(anterior.modelo ? {model: anterior.modelo} : {}),
@@ -19041,6 +19129,116 @@ function palpiteModoBarra(plataforma) {
   if (/^Mac/i.test(texto)) return 'system';
   if (/Win/i.test(texto) || /Linux/i.test(texto)) return 'overlay';
   return 'system';
+}
+
+/* Correções do bloco pre/código/KaTeX da mesa do tutor (fatia
+   tutor-pre-mono) que só valem no WebKit (WKWebView no macOS, WebKitGTK no
+   Linux): no Windows o porte roda em WebView2 (Chromium, o mesmo motor da
+   fiel) e os overrides não podem entrar. O gate é pela plataforma resolvida
+   (`plataformaAtual()` de shim-boot.mjs → `resolverPlataforma`). */
+
+/**
+ * Diz se a plataforma usa o motor WebKit que precisa dos overrides de
+ * pré/código/KaTeX: `win32` fica fora (WebView2/Chromium).
+ * @param {string} plataforma resultado de `plataformaAtual()` (`darwin`, `linux` ou `win32`)
+ * @returns {boolean} `true` em darwin/linux; `false` em win32
+ */
+function plataformaUsaCorrecoesWebKit(plataforma) {
+  if (typeof plataforma !== 'string' || plataforma.trim() === '') {
+    throw new Error(`plataforma=${JSON.stringify(plataforma)}; esperado 'darwin', 'linux' ou 'win32'`);
+  }
+  return plataforma !== 'win32';
+}
+
+/**
+ * Face 600 do IBM Plex Mono: o fonts.css da fiel declara 400 Regular e 500
+ * Medium; `[data-hl=kw]` pede 600. No Chromium da fiel o 600 usa a Medium
+ * com negrito sintético sem mudar o avanço (45px em `const`); no WebKit o
+ * negrito sintético alarga o avanço para 47,083px. Declarar a face 600 com
+ * a mesma Medium remove a síntese e o avanço volta aos 45px medidos na
+ * fiel; a espessura do traço é ajustada em `aplicarEstiloPreMono`.
+ * @param {Document} documento
+ * @param {(metodo: string, detalhe?: unknown) => void} registrarReal
+ */
+function aplicarFonteMonoPeso600(documento, registrarReal = () => {}) {
+  if (!documento || !documento.head) return;
+  if (documento.getElementById('shim-fonte-mono-600')) return;
+  let regra = '';
+  for (const folha of Array.from(documento.styleSheets || [])) {
+    let regras = [];
+    try { regras = Array.from(folha.cssRules || []); } catch { continue; }
+    for (const item of regras) {
+      if (typeof CSSFontFaceRule === 'undefined' || !(item instanceof CSSFontFaceRule)) continue;
+      const familia = String(item.style.getPropertyValue('font-family')).replace(/["']/g, '').trim();
+      if (familia.toLowerCase() !== 'ibm plex mono') continue;
+      if (String(item.style.getPropertyValue('font-weight')).trim() !== '500') continue;
+      const src = absolutizarUrlsFonte(item.style.getPropertyValue('src'), String(folha.href || ''));
+      regra = `@font-face{font-family:"IBM Plex Mono";src:${src};font-weight:600;font-style:normal;font-display:swap}`;
+      break;
+    }
+    if (regra) break;
+  }
+  if (!regra) {
+    registrarReal('fonteMono600', 'face 500 do IBM Plex Mono não achada nas folhas; nada aplicado');
+    return;
+  }
+  const estilo = documento.createElement('style');
+  estilo.id = 'shim-fonte-mono-600';
+  estilo.textContent = regra;
+  documento.head.appendChild(estilo);
+  registrarReal('fonteMono600', 'face 600 do IBM Plex Mono declarada com a fonte Medium');
+}
+
+/**
+ * Overrides do bloco pre/código/KaTeX medidos no par travado (fiel 1.5.3 ×
+ * porte, claro e escuro):
+ *  - `pre`: a fiel deixa o `pre` com o `monospace` padrão do Chromium
+ *    (Menlo no macOS) como strut e o `code` filho com a IBM Plex Mono,
+ *    ambos com line-height 1.55 (23,25px computado); a linha usada mede
+ *    23,75px porque as métricas do strut Menlo e da caixa Plex Mono se
+ *    somam no line box do Blink. No WebKit o `monospace` padrão é Courier
+ *    New e a linha usada é 23,682px (medido; fixar `Menlo, monospace`
+ *    sozinho não muda o usado — 23,682px). Fixar a família Plex Mono no
+ *    `pre` iguala strut e `code` e o line-height 23,75px medido reproduz
+ *    a caixa de 71,5px da fiel (a família não é a causa raiz sozinha; o
+ *    usado 23,75px é o valor medido que o WebKit precisa declarar).
+ *  - token `[data-hl=kw]`: a face 600 com a Medium (sem negrito sintético)
+ *    devolve o avanço de 45px, mas fica mais fina que a fiel (o Chromium
+ *    sintetiza negrito sobre a Medium). `-webkit-text-stroke:0.5px`
+ *    (medido em área de tinta e largura média do traço: 758,7px²/4,43px
+ *    contra 757px²/4,37px da fiel em WKWebView) devolve a espessura sem
+ *    mudar o avanço.
+ *  - KaTeX: os paddings fracionários de 0,296875px/0,1015625px foram
+ *    removidos na rodada 2; sem eles o resíduo máximo do KaTeX é 0,2734px
+ *    e a cascata até o bloco de código é 0,4453px (≤ 1px), dentro do
+ *    critério de 2px do Duet.
+ * @param {Document} documento
+ * @param {(metodo: string, detalhe?: unknown) => void} registrarReal
+ */
+function aplicarEstiloPreMono(documento, registrarReal = () => {}) {
+  if (!documento || !documento.head) return;
+  if (documento.getElementById('shim-pre-mono')) return;
+  const estilo = documento.createElement('style');
+  estilo.id = 'shim-pre-mono';
+  estilo.textContent = '.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:23.75px}'
+    + '.message [data-hl="kw"]{-webkit-text-stroke:0.5px currentColor}';
+  documento.head.appendChild(estilo);
+  registrarReal('preMono', 'override de pre/código aplicado (pre Plex Mono/23,75px; kw text-stroke 0,5px; sem paddings KaTeX)');
+}
+
+/**
+ * Aplica as correções de pré/código/KaTeX só quando a plataforma pede WebKit:
+ * em `win32` (WebView2/Chromium) nenhum `<style>` é inserido.
+ * @param {Document} documento
+ * @param {string} plataforma resultado de `plataformaAtual()`
+ * @param {(metodo: string, detalhe?: unknown) => void} registrarReal
+ * @returns {boolean} `true` se aplicou; `false` quando pulado pela plataforma
+ */
+function aplicarCorrecoesPreMonoWebKit(documento, plataforma, registrarReal = () => {}) {
+  if (!plataformaUsaCorrecoesWebKit(plataforma)) return false;
+  aplicarFonteMonoPeso600(documento, registrarReal);
+  aplicarEstiloPreMono(documento, registrarReal);
+  return true;
 }
 
 /* Biblioteca de conversas do porte Tauri (revisão geral B.11, R2): espelho
@@ -23194,9 +23392,9 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
   await tutorHttp('POST', '/api/session', {id: idSessaoInk, location: {directory: diretorio}});
   try {
     await tutorHttp('POST', `/api/session/${encodeURIComponent(idSessaoInk)}/prompt`, {
-      id: idNovaSessao(),
+      id: idDoFioDeMensagem(idNovaSessao()),
       text: promptInk,
-      files: [{type: 'file', mime: 'image/png', url: `data:image/png;base64,${pngBase64}`}],
+      files: [{type: 'file', mime: 'image/png', uri: `data:image/png;base64,${pngBase64}`}],
       ...(opcoes.selection?.model ? {model: opcoes.selection.model} : {}),
       ...(opcoes.selection?.effort ? {variant: opcoes.selection.effort} : {}),
     });
@@ -23486,29 +23684,36 @@ function aplicarEstiloSpinnerPagina() {
 }
 
 /** Checkbox das linhas do Plano (revisão de campo, 14/12; medido
- *  15/12): a caixa de 14px sai quadrada na fiel (raio pintado ≈2px,
- *  recuo de 1px na 1ª linha do arco) e squircle no WebKit (raio
- *  pintado ≈6px com `appearance:auto`). O override repõe a pintura
- *  da fiel sem inventar medida: caixa e margem ficam as do autor
- *  (`.study-plan-row>input[type=checkbox]`), o interior desmarcado é
- *  `--raised` (branco/#3B3B3B medidos), a borda é o cinza medido na
- *  fiel (#767676 claro / #858585 escuro, `light-dark`), a marcada é
- *  `--accent-fill` (rgb(48,48,48) / #E6E6E6 medidos) com a marca
- *  redesenhada em branco/preto conforme o tema. O `appearance`
- *  computado diverge da fiel (`none` × `auto`) — é o custo de
- *  desligar a pintura nativa do WebKit; o raio computado segue o da
- *  fiel pintada (2px), não um token novo. */
+ *  15/12 e refeito por pixels no par travado de 16/12): a caixa de
+ *  14px sai quadrada na fiel e squircle no WebKit (`appearance:auto`).
+ *  Medidas da fiel nos dois temas (2× device): desmarcada com borda
+ *  de 1px #767676/#858585, interior branco/#3B3B3B e contorno externo
+ *  de raio 2,5px CSS (5 dev; a borda de 1px centrada no arco deixa
+ *  raio interno 1,5px); marcada com preenchimento `--accent-fill`
+ *  (#303030/#E6E6E6) de raio 2px CSS (≈4 dev) e marca também
+ *  branca/#3B3B3B (não #262626: medido rgb(59,59,59) nos dois usos
+ *  escuros). A marca da fiel é um check de bbox 10×9,5px CSS
+ *  (polígono de 6 vértices medido, braço direito perpendicular
+ *  ≈2,25px, ângulos ≈45°/51,5°) — o L de bordas 2px rotacionado 45°
+ *  antigo ficava 3px deslocado e com outra espessura. O `appearance`
+ *  computado diverge da fiel (`none` × `auto`) por construção; o
+ *  `border-radius` computado (2,5/2px) também difere do `0px` nativo,
+ *  que é a pintura interna do UA. */
 function aplicarEstiloCheckboxPlano() {
   if (typeof document === 'undefined' || !document.head) return;
   if (document.getElementById('shim-checkbox-plano')) return;
   const estilo = document.createElement('style');
   estilo.id = 'shim-checkbox-plano';
-  estilo.textContent = '.study-plan-row>input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;border:1px solid light-dark(rgb(118,118,118),rgb(133,133,133));border-radius:2px;background:var(--raised)}'
-    + '.study-plan-row>input[type=checkbox]:checked{background:var(--accent-fill);border-color:var(--accent-fill)}'
-    + '.study-plan-row>input[type=checkbox]:checked::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border-right:2px solid light-dark(rgb(255,255,255),rgb(38,38,38));border-bottom:2px solid light-dark(rgb(255,255,255),rgb(38,38,38));transform:rotate(45deg)}'
+  /* Polígono da marca em px CSS relativo ao canto externo da caixa
+     (vértices medidos na fiel: ponta esquerda, base, ponta direita,
+     lado interno da ponta, entalhe e lado interno esquerdo). */
+  const marca = 'polygon(2.03px 7.83px,5.69px 11.5px,12px 3.55px,10.24px 2.15px,5.5px 8.11px,3.63px 6.23px)';
+  estilo.textContent = '.study-plan-row>input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;border:1px solid light-dark(rgb(118,118,118),rgb(133,133,133));border-radius:2.5px;background:light-dark(rgb(255,255,255),rgb(59,59,59))}'
+    + '.study-plan-row>input[type=checkbox]:checked{background:var(--accent-fill);border-color:transparent;border-radius:2px}'
+    + '.study-plan-row>input[type=checkbox]:checked::after{content:"";position:absolute;left:-1px;top:-1px;width:14px;height:14px;background:light-dark(rgb(255,255,255),rgb(59,59,59));-webkit-clip-path:' + marca + ';clip-path:' + marca + '}'
     + '.study-plan-row>input[type=checkbox]:focus-visible{outline:2px solid var(--accent-fill);outline-offset:1px}';
   document.head.appendChild(estilo);
-  registrarReal('checkboxPlano', 'override da checkbox do Plano aplicado (caixa 14px, raio 2px)');
+  registrarReal('checkboxPlano', 'override da checkbox do Plano aplicado (caixa 14px, raio 2.5/2px, marca de 6 vertices medida)');
 }
 
 /** Seção Provas do Plano inteiro (plano-inteiro, 15/12): sem
@@ -23914,28 +24119,6 @@ function aplicarEstiloTutorBolhas() {
   estilo.textContent = '#sidechat .sidechat-engine{letter-spacing:-0.25px}';
   document.head.appendChild(estilo);
   registrarReal('tutorBolhas', 'override do selo do tutor lateral aplicado (letter-spacing -0.25px)');
-}
-
-/** Linhas do seletor de modelos (fatia opencode-popover-rolagem): a fiel
- *  usa `content-visibility:auto;contain-intrinsic-size:auto 36px` em
- *  `.model-row[data-row]`, reserva de 36px de conteúdo (48px com padding).
- *  No WebKit as linhas de duas linhas fora da vista ficam nessa reserva
- *  (48px) em vez da altura real (64px) que o Chromium já materializa na
- *  faixa de proximidade dele; ao rolar, isso desloca as linhas visíveis e
- *  encolhe o `scrollHeight`. Desligar a virtualização só nestas linhas
- *  deixa o WebKit medir a altura real (48/64) desde o layout. O título do
- *  grupo (11px, normal no Chromium = 14.6px de linha; o WebKit media 14px)
- *  ganha o mesmo line-height medido: sem isso cada grupo encolhe 1px e os
- *  títulos acumulam desvio nas linhas abaixo. Sem tocar em casca-real/src. */
-function aplicarEstiloModelosRolagem() {
-  if (typeof document === 'undefined' || !document.head) return;
-  if (document.getElementById('shim-modelos-rolagem')) return;
-  const estilo = document.createElement('style');
-  estilo.id = 'shim-modelos-rolagem';
-  estilo.textContent = '.model-row[data-row]{content-visibility:visible;contain-intrinsic-size:none}'
-    + '.model-pop .model-group-title{line-height:14.6px}';
-  document.head.appendChild(estilo);
-  registrarReal('modelosRolagemEstilo', 'altura real das linhas (48/64) e line-height 14.6px do título de grupo do seletor aplicados');
 }
 
 /* ---- Config/i18n, atalhos e provedores (B.6): fábricas em
@@ -26128,7 +26311,7 @@ const deskReal = {
       aplicarEstiloConfigLineHeight();
       aplicarAjusteLarguraCorpoConfig();
       aplicarEstiloTutorBolhas();
-      aplicarEstiloModelosRolagem();
+      aplicarCorrecoesPreMonoWebKit(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       instalarSincroniaTituloAbaCaderno();
       const dados = await popularSessoesDesligado(await enriquecerB7(await metodosConfig.construirDadosIniciais()));
       if (dados.courseId !== ID_LIVRE && estadoEmMemoria.courseId !== ID_LIVRE) {
@@ -26507,6 +26690,9 @@ const deskReal = {
     tutorBinario: () => String(configCasca?.tutorBinario || ''),
     plataforma: plataformaAtual,
     dirCasca: () => configCasca?.dir || '',
+    /* O `captureAvailable` dos payloads de sessão espelha a fiel
+       (`captureAvailable()` = janela capturável ou Ambitus ligado). */
+    capturarDisponivel: () => configCasca?.capturarDisponivel === true || ponteAmbitus.linked(),
     /* B.11 fatia 5: os fatos de passividade que fecham o prompt principal. */
     fatosPassividade: (redo) => passividadeLateral.fatosPassividade(redo),
     /* DECISÃO B.11 nº 28: a recusa `exam.round.noHints` do `pi-prompt`
@@ -27711,6 +27897,205 @@ function despejarEstrutura() {
 }
 /* FIM-ESTRUTURAL */
 
+/* INICIO-MEDICAO-PRE-MONO */
+/**
+ * Medição do bloco `pre`/código/KaTeX da última resposta da mesa (fatia
+ * tutor-pre-mono): fontes carregadas e efetivamente resolvidas
+ * (`document.fonts` + métricas em canvas/DOM), `font-size`, `line-height`
+ * computado e usado (retângulos fracionários de linha), caixas
+ * fracionárias de `pre`/`code` com padding/borda/margem e a métrica dos
+ * glifos KaTeX. Autônoma de propósito: o mesmo fonte roda no porte pela
+ * sonda e na fiel via CDP (scripts/capturar-153-tutormesa.mjs).
+ * @returns {Promise<Record<string, any>>}
+ */
+async function medirPreMono() {
+  const resumo = {};
+  if (document.fonts && document.fonts.ready) {
+    try { await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 4000))]); } catch { /* segue */ }
+  }
+  /** @type {Array<{family: string, weight: string, style: string, status: string}>} */
+  const listaFontes = [];
+  if (document.fonts && document.fonts.forEach) {
+    document.fonts.forEach((fonte) => {
+      listaFontes.push({family: fonte.family, weight: fonte.weight, style: fonte.style, status: fonte.status});
+    });
+  }
+  const faces = (/** @type {RegExp} */ padrao) => listaFontes.filter((f) => padrao.test(f.family))
+    .map((f) => `${f.family}|${f.weight}|${f.style}|${f.status}`);
+  const checar = (/** @type {string} */ texto) => {
+    try { return document.fonts.check(texto); } catch { return null; }
+  };
+  resumo.fontes = {
+    status: document.fonts ? document.fonts.status : '',
+    total: listaFontes.length,
+    carregadas: listaFontes.filter((f) => f.status === 'loaded').map((f) => `${f.family}|${f.weight}|${f.style}`),
+    plexMono: faces(/plex mono/i),
+    plexSans: faces(/plex sans/i),
+    katex: faces(/katex/i),
+    check: {
+      plexMono400: checar('400 15px "IBM Plex Mono"'),
+      plexMono500: checar('500 15px "IBM Plex Mono"'),
+      plexMono600: checar('600 15px "IBM Plex Mono"'),
+      plexSans400: checar('400 15px "IBM Plex Sans"'),
+      katexMain: checar('18.15px "KaTeX_Main"'),
+      katexMath: checar('italic 18.15px "KaTeX_Math"'),
+    },
+  };
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  const medirCanvas = (/** @type {string} */ fonteCss, /** @type {string} */ texto) => {
+    if (!ctx) return null;
+    ctx.font = fonteCss;
+    const m = ctx.measureText(texto);
+    return {largura: m.width, subida: m.actualBoundingBoxAscent, descida: m.actualBoundingBoxDescent};
+  };
+  /** @type {Record<string, string>} */
+  const candidatas = {
+    pilhaMono: '400 15px "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, "Cascadia Mono", Consolas, "Liberation Mono", monospace',
+    plexMono400: '400 15px "IBM Plex Mono"',
+    plexMono500: '500 15px "IBM Plex Mono"',
+    plexMono600: '600 15px "IBM Plex Mono"',
+    uiMonospace: '400 15px ui-monospace',
+    menlo: '400 15px Menlo',
+    monoPadrao: '400 15px monospace',
+    katexMain: '400 18.15px "KaTeX_Main"',
+    katexMath: 'italic 400 18.15px "KaTeX_Math"',
+    serif: '400 18.15px serif',
+    times: '400 18.15px "Times New Roman"',
+  };
+  resumo.canvas = {};
+  for (const [rotulo, fonteCss] of Object.entries(candidatas)) {
+    resumo.canvas[rotulo] = {
+      const: medirCanvas(fonteCss, 'const'),
+      quadrado: medirCanvas(fonteCss, 'quadrado'),
+      quadrado2: medirCanvas(fonteCss, 'quadrado(2)'),
+      x: medirCanvas(fonteCss, 'x'),
+      lim: medirCanvas(fonteCss, 'lim'),
+      f: medirCanvas(fonteCss, 'f'),
+      dois: medirCanvas(fonteCss, '2'),
+    };
+  }
+  const caixa = (/** @type {Element|null} */ el) => {
+    if (!el) return null;
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return {
+      rect: [r.x, r.y, r.width, r.height],
+      display: cs.display, fontFamily: cs.fontFamily, fontSize: cs.fontSize, fontWeight: cs.fontWeight,
+      fontStyle: cs.fontStyle, fontSynthesis: cs.fontSynthesis, lineHeight: cs.lineHeight,
+      letterSpacing: cs.letterSpacing, whiteSpace: cs.whiteSpace,
+      padding: [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft],
+      border: [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth],
+      margin: [cs.marginTop, cs.marginRight, cs.marginBottom, cs.marginLeft],
+      rects: Array.from(el.getClientRects()).map((q) => [q.x, q.y, q.width, q.height]),
+    };
+  };
+  const textoRects = (/** @type {Element|null} */ el) => {
+    if (!el) return [];
+    /** @type {number[][]} */
+    const out = [];
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let no = walker.nextNode(); no; no = walker.nextNode()) {
+      if (!no.nodeValue || !no.nodeValue.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(no);
+      for (const r of Array.from(range.getClientRects())) out.push([r.x, r.y, r.width, r.height]);
+    }
+    return out;
+  };
+  const amostra = document.createElement('div');
+  amostra.style.cssText = 'position:fixed;left:-9999px;top:0;visibility:hidden;pointer-events:none;white-space:nowrap;';
+  const probes = {
+    mono400: 'font-family:var(--font-mono);font-size:15px;font-weight:400;line-height:normal',
+    mono500: 'font-family:var(--font-mono);font-size:15px;font-weight:500;line-height:normal',
+    mono600: 'font-family:var(--font-mono);font-size:15px;font-weight:600;line-height:normal',
+    mono600SemSintese: 'font-family:var(--font-mono);font-size:15px;font-weight:600;font-synthesis:none;line-height:normal',
+    mono400lh155: 'font-family:var(--font-mono);font-size:15px;font-weight:400;line-height:1.55',
+    katexMain: 'font-family:KaTeX_Main,math,"Times New Roman",serif;font-size:18.15px;line-height:1.2',
+  };
+  /** @type {Record<string, any>} */
+  const medidas = {};
+  for (const [rotulo, estilo] of Object.entries(probes)) {
+    const span = document.createElement('span');
+    span.style.cssText = estilo;
+    span.textContent = rotulo.startsWith('katex') ? 'lim' : 'const';
+    amostra.appendChild(span);
+    (document.body || document.documentElement).appendChild(amostra);
+    const r = span.getBoundingClientRect();
+    const cs = getComputedStyle(span);
+    medidas[rotulo] = {
+      rect: [r.x, r.y, r.width, r.height],
+      lineHeight: cs.lineHeight, fontSize: cs.fontSize, fontFamily: cs.fontFamily,
+      rects: Array.from(span.getClientRects()).map((q) => [q.x, q.y, q.width, q.height]),
+    };
+    amostra.removeChild(span);
+  }
+  amostra.remove();
+  resumo.sondas = medidas;
+  const respostas = Array.from(document.querySelectorAll('#messages .message:not(.user)'));
+  const msg = respostas[respostas.length - 1] || null;
+  if (!msg) { resumo.erro = 'sem-resposta'; return resumo; }
+  const pre = msg.querySelector('pre');
+  const codePre = pre ? pre.querySelector('code') : null;
+  const codesInline = Array.from(msg.querySelectorAll('code')).filter((c) => !c.closest('pre'));
+  const kw = Array.from(msg.querySelectorAll('[data-hl="kw"]'));
+  const constSpan = kw.find((s) => s.textContent === 'const') || kw[0] || null;
+  const blocos = Array.from(msg.querySelectorAll('h2, p, ul, li, .codeblock, pre, code')).map((no) => ({
+    tag: no.tagName.toLowerCase(),
+    classe: typeof no.className === 'string' ? no.className : '',
+    texto: (no.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 32),
+    ...caixa(no),
+  }));
+  resumo.dom = {
+    pre: caixa(pre),
+    preTexto: textoRects(codePre || pre),
+    codePre: caixa(codePre),
+    constSpan: caixa(constSpan),
+    constTexto: textoRects(constSpan),
+    codeInline: codesInline.map((c) => ({texto: (c.textContent || '').slice(0, 32), ...caixa(c), textoRects: textoRects(c)})),
+    blocos,
+  };
+  const raizes = Array.from(msg.querySelectorAll('.katex'));
+  resumo.katex = raizes.map((raiz, indice) => {
+    const mathml = raiz.querySelector('.katex-mathml');
+    const math = mathml ? mathml.querySelector('math') : null;
+    const html = raiz.querySelector('.katex-html');
+    const folhas = html ? Array.from(html.querySelectorAll('span')).filter((s) => s.children.length === 0 && (s.textContent || '').trim()) : [];
+    const csMath = math ? getComputedStyle(math) : null;
+    const csMathml = mathml ? getComputedStyle(mathml) : null;
+    return {
+      indice,
+      texto: (raiz.textContent || '').slice(0, 32),
+      ...caixa(raiz),
+      fontSizeRaiz: getComputedStyle(raiz).fontSize,
+      lineHeightRaiz: getComputedStyle(raiz).lineHeight,
+      mathml: mathml ? {...caixa(mathml), clip: csMathml ? csMathml.clip : '', clipPath: csMathml ? csMathml.clipPath : '', position: csMathml ? csMathml.position : '', overflow: csMathml ? csMathml.overflow : ''} : null,
+      math: math ? {...caixa(math), display: csMath ? csMath.display : ''} : null,
+      html: html ? caixa(html) : null,
+      htmlEstrutura: html ? Array.from(html.querySelectorAll('span')).slice(0, 40).map((s) => {
+        const r = s.getBoundingClientRect();
+        const cs = getComputedStyle(s);
+        return {
+          classe: String(s.className || ''), rect: [r.x, r.y, r.width, r.height],
+          display: cs.display, lineHeight: cs.lineHeight, verticalAlign: cs.verticalAlign,
+          fontSize: cs.fontSize, height: cs.height, style: s.getAttribute('style') || '',
+        };
+      }) : [],
+      folhas: folhas.map((s) => {
+        const cs = getComputedStyle(s);
+        const r = s.getBoundingClientRect();
+        return {
+          texto: (s.textContent || '').slice(0, 16), classe: String(s.className || ''),
+          rect: [r.x, r.y, r.width, r.height],
+          fontFamily: cs.fontFamily, fontSize: cs.fontSize, fontWeight: cs.fontWeight, fontStyle: cs.fontStyle, lineHeight: cs.lineHeight,
+        };
+      }),
+    };
+  });
+  return resumo;
+}
+/* FIM-MEDICAO-PRE-MONO */
+
 /**
  * Sonda da varredura: espera a tela dos gestos do harness montar por
  * inteira (DOM quieto por 2,5 s, mínimo de 10 s de boot — menos que
@@ -27809,114 +28194,6 @@ async function despejarEGravarEstrutura() {
     }
   }
   registrarReal('estrutura', 'fim');
-}
-
-/* Rolagem do popover de modelos (fatia opencode-popover-rolagem): o
- * harness trava o popover aberto e libera o sinal `sondaSinal=pronto`;
- * a lista é rolada para as mesmas posições da fiel (topo, 1200, 2400,
- * 3600 e fim), cada uma despejada no formato estrutural e liberada
- * para a foto pelo kept `sonda-rolagem-ok-<pos>` (mesmo canal das
- * guardadas). Métricas (scrollTop/scrollHeight/clientHeight/foco) vão
- * no item 1 do kept e em linha curta do desk.log. */
-const POSICOES_ROLAGEM = [
-  ['topo', 0],
-  ['y1200', 1200],
-  ['y2400', 2400],
-  ['y3600', 3600],
-  ['fim', -1],
-];
-
-/** @param {string} pos @param {number} timeoutMs */
-async function esperarAckRolagem(pos, timeoutMs = 90000) {
-  const limite = Date.now() + timeoutMs;
-  while (Date.now() < limite) {
-    try {
-      const lidos = await invoke('casca_ggb_guardados_ler', {chave: `sonda-rolagem-ok-${pos}`});
-      if (Array.isArray(lidos) && lidos.length > 0) return true;
-    } catch { /* costura ainda subindo */ }
-    await new Promise((resolver) => setTimeout(resolver, 250));
-  }
-  return false;
-}
-
-async function sondarProvaRolagem() {
-  registrarReal('modelosRolagem', 'inicio');
-  await esperarQuiescenciaSonda();
-  const temLista = await esperarSonda(() => {
-    const el = document.querySelector('#model-pop .model-list');
-    return !!el && el.querySelectorAll('.model-row[data-row]').length > 0;
-  }, 30000);
-  if (!temLista) {
-    registrarReal('modelosRolagem', 'erro=sem-lista');
-    return;
-  }
-  for (const [pos, alvo] of POSICOES_ROLAGEM) {
-    const el = document.querySelector('#model-pop .model-list');
-    if (!(el instanceof HTMLElement)) {
-      registrarReal('modelosRolagem', `pos=${pos} erro=sem-lista`);
-      return;
-    }
-    if (alvo < 0) {
-      let shAnterior = -1;
-      for (let passo = 0; passo < 8; passo++) {
-        el.scrollTop = el.scrollHeight;
-        await new Promise((resolver) => setTimeout(resolver, 700));
-        if (el.scrollHeight === shAnterior && el.scrollTop + el.clientHeight >= el.scrollHeight - 0.5) break;
-        shAnterior = el.scrollHeight;
-      }
-      await new Promise((resolver) => setTimeout(resolver, 300));
-    } else {
-      el.scrollTop = alvo;
-      await new Promise((resolver) => setTimeout(resolver, 800));
-    }
-    const busca = document.querySelector('#model-pop .model-search');
-    const ativo = document.activeElement;
-    const foco = ativo instanceof HTMLElement
-      ? `${ativo.tagName.toLowerCase()}${ativo.id ? `#${ativo.id}` : ''}`
-      : '-';
-    const focoVisivel = ativo instanceof Element && ativo.matches(':focus-visible') ? 1 : 0;
-    const caixa = el.getBoundingClientRect();
-    const linhas = [...el.querySelectorAll('.model-row')];
-    const visiveis = linhas.filter((linha) => {
-      const r = linha.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 && r.left < caixa.right && r.right > caixa.left
-        && r.top < caixa.bottom && r.bottom > caixa.top;
-    }).length;
-    const metricas = {
-      posicao: pos, alvo, scrollTop: Math.round(el.scrollTop * 100) / 100,
-      scrollHeight: el.scrollHeight, clientHeight: el.clientHeight,
-      maxScrollTop: el.scrollHeight - el.clientHeight,
-      listRect: [caixa.x, caixa.y, caixa.width, caixa.height].map((n) => Math.round(n)),
-      linhas: linhas.length, visiveis,
-      buscaFocada: busca instanceof Element && document.activeElement === busca,
-      foco, focoVisivel,
-    };
-    registrarReal('modelosRolagem',
-      `pos=${pos} st=${metricas.scrollTop} sh=${metricas.scrollHeight} ch=${metricas.clientHeight} max=${metricas.maxScrollTop} linhas=${metricas.linhas} vis=${metricas.visiveis} foco=${foco} fv=${focoVisivel}`);
-    const despejo = despejarEstrutura();
-    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(despejo))));
-    const metricasB64 = btoa(unescape(encodeURIComponent(JSON.stringify(metricas))));
-    try {
-      await invoke('casca_ggb_guardados_gravar', {
-        chave: `sonda-rolagem-${pos}`,
-        itens: [
-          {origin: 'student', b64, at: Date.now()},
-          {origin: 'student', b64: metricasB64, at: Date.now()},
-        ],
-      });
-    } catch (erro) {
-      registrarReal('modelosRolagem', `pos=${pos} gravar=FALHOU ${String(erro).slice(0, 60)}`);
-    }
-    const ack = await esperarAckRolagem(pos);
-    registrarReal('modelosRolagem', `pos=${pos} ack=${ack ? 1 : 0}`);
-  }
-  try {
-    await invoke('casca_ggb_guardados_gravar', {
-      chave: 'sonda-rolagem-fim',
-      itens: [{origin: 'student', b64: 'eA==', at: Date.now()}],
-    });
-  } catch { /* sem marcador de fim: o harness ainda lê os kepts das posições */ }
-  registrarReal('modelosRolagem', 'fim');
 }
 
 /** Fatos do rodapé da última resposta da mesa, lidos do DOM vivo: o
@@ -28041,8 +28318,25 @@ async function sondarProvaMesaCorrecao() {
   await travarBolhaEHoverMesa();
   registrarFatosRodapeMesa('travado');
   await despejarEGravarEstrutura();
+  await gravarMetricasPreMono();
   await sondarCliqueCopiarMesa();
   registrarReal('sondaMesaCorrecao', 'fimCopia');
+}
+
+/** Mede o bloco pre/código/KaTeX da última resposta (fatia tutor-pre-mono)
+ *  no mesmo estado do despejo e grava em ggb-kept para o harness decodificar. */
+async function gravarMetricasPreMono() {
+  try {
+    const metricas = await medirPreMono();
+    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(metricas))));
+    await invoke('casca_ggb_guardados_gravar', {
+      chave: 'sonda-pre-mono',
+      itens: [{origin: 'student', b64, at: Date.now()}],
+    });
+    registrarReal('medicaoPreMono', `gravado b64=${b64.length}`);
+  } catch (erro) {
+    registrarReal('medicaoPreMono', `falhou ${String(erro).slice(0, 120)}`);
+  }
 }
 
 /* Tela inteira do tutor (tutor-real-tela-inteira): um turno da conversa
@@ -28474,6 +28768,75 @@ async function sondarProvaLateral(modo) {
       registrarReal('sondaLeitorSel', 'tinta-lista FALHOU (lista vazia)');
     }
     registrarReal('sondaLeitorSel', 'fim');
+    return;
+  }
+  if (modo === 'acessmac') {
+    /* acessibilidade-mac: instrumentação inerte fora da env de prova.
+       Publica no desk.log o DOM dos pop-ups (papel, aria-haspopup,
+       aria-expanded, aria-controls, rótulo, hidden/open), cada foco
+       (activeElement) e as mudanças desses atributos, para cruzar com
+       a árvore AX do macOS e com os Tab reais. Cada linha fica abaixo
+       do corte de 500 caracteres do registrar_log. */
+    let seqMac = 0;
+    const publicarMac = (/** @type {string} */ texto) => {
+      seqMac += 1;
+      const linha = `seq=${seqMac} ${texto}`.slice(0, 460);
+      void invoke('registrar_log', {mensagem: `SUMMA_CASCA REAL desk.sondaAcessMac ${linha}`}).catch(() => {});
+    };
+    const nomeMac = (/** @type {Element} */ el) =>
+      (el.getAttribute('aria-label') || el.getAttribute('title') || (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 60)).trim();
+    const descreverMac = (/** @type {unknown} */ el) => {
+      if (!(el instanceof Element)) return '(nenhum)';
+      return `${el.tagName.toLowerCase()}#${el.id || '-'}[role=${el.getAttribute('role') || '-'}] nome=${JSON.stringify(nomeMac(el))}`;
+    };
+    const attrsMac = (/** @type {Element} */ el) => {
+      const chaves = ['role', 'aria-haspopup', 'aria-expanded', 'aria-controls', 'aria-label', 'title', 'hidden', 'open', 'data-state'];
+      const visivel = el.getClientRects().length > 0 ? '1' : '0';
+      const desabilitado = el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true' ? '1' : '0';
+      return `visivel=${visivel} desabilitado=${desabilitado} ` + chaves.map((chave) => `${chave}=${JSON.stringify(el.getAttribute(chave) ?? '<ausente>')}`).join(' ');
+    };
+    const seletorMac = '[aria-haspopup], [aria-expanded], [role="menu"], [role="dialog"], [role="listbox"], [role="combobox"], dialog';
+    const ehAlvoMac = (/** @type {Element} */ el) => {
+      try { return el.matches(seletorMac); } catch { return false; }
+    };
+    const publicarDomMac = (/** @type {string} */ motivo, /** @type {Element[]} */ elementos) => {
+      for (const el of elementos) {
+        publicarMac(`dom=${motivo} ${el.tagName.toLowerCase()}#${el.id || '-'} ${attrsMac(el)}`);
+      }
+    };
+    const prontaMac = await esperarSonda(() => !!document.querySelector('#settings-trigger')
+      && !!document.querySelector('#palette-field') && !!document.querySelector('#attach')
+      && (document.querySelector('#settings-pop')?.childElementCount ?? 0) > 0
+      && (document.querySelector('#course-menu-label')?.textContent || '').trim() !== '', 40000);
+    publicarMac(`pronto=${prontaMac ? 1 : 0}`);
+    if (!prontaMac) return;
+    await new Promise((resolver) => setTimeout(resolver, 500));
+    const todosMac = () => [...document.querySelectorAll(seletorMac)].filter((el) => el instanceof Element);
+    publicarDomMac('inicial', todosMac());
+    document.addEventListener('focusin', () => {
+      const dialogo = document.activeElement?.closest?.('dialog[open]');
+      publicarMac(`foco ${descreverMac(document.activeElement)} dialogo=${dialogo?.id || '-'} dentro=${dialogo ? 1 : 0}`);
+    }, true);
+    new MutationObserver((mudancas) => {
+      const alterados = new Set();
+      for (const m of mudancas) {
+        if (m.type === 'attributes' && m.target instanceof Element && ehAlvoMac(m.target)) alterados.add(m.target);
+        if (m.type === 'childList') {
+          for (const no of m.addedNodes) {
+            if (!(no instanceof Element)) continue;
+            if (ehAlvoMac(no)) alterados.add(no);
+            no.querySelectorAll(seletorMac).forEach((filho) => alterados.add(filho));
+          }
+        }
+      }
+      if (!alterados.size) return;
+      setTimeout(() => {
+        for (const el of alterados) publicarMac(`mudou ${el.tagName.toLowerCase()}#${el.id || '-'} ${attrsMac(el)}`);
+      }, 60);
+    }).observe(document.body, {
+      subtree: true, attributes: true, childList: true,
+      attributeFilter: ['aria-expanded', 'hidden', 'open', 'aria-haspopup', 'aria-controls', 'role', 'aria-label', 'title', 'data-state'],
+    });
     return;
   }
   if (modo === 'acess16') {
@@ -29269,6 +29632,147 @@ async function sondarProvaAttachPar(modo) {
   }
 }
 
+/* xournal-e2e: sonda do fluxo Conferir ponta a ponta com provedor real.
+   Clica o botão REAL #check (`conferir()` → `captureReady` do Rust →
+   `addAttachments` na bandeja), confere o chip da captura, exige que o
+   modelo selecionado seja grátis de custo zero com imagem no catálogo
+   do connect — sem isso NÃO envia —, escreve a pergunta no composer e
+   clica Enviar; a resposta precisa ecoar o token sintético que só
+   existe dentro da janela do Xournal++. Só roda com
+   SUMMA_NATIVO_LADO_PROVA=xournale2e; em produção, nada. */
+async function sondarProvaXournalE2e() {
+  registrarReal('sondaXournalE2e', 'início');
+  try {
+    if (!await guardaSinteticaSonda('sondaXournalE2e')) return;
+    const desk = (/** @type {any} */ (globalThis)).desk;
+    /* Espera o connect do renderer assentar (o #check só habilita com a
+       captura disponível): chamar o connect da sonda na largada corria
+       com o serve aquecendo o catálogo e o HTTP loopback estourava o
+       timeout de leitura (EAGAIN medido na 1ª corrida). */
+    const checkPronto = await esperarSonda(() => {
+      const botao = document.querySelector('#check');
+      return botao instanceof HTMLButtonElement && !botao.disabled ? botao : false;
+    }, 180000);
+    if (!checkPronto) { registrarReal('sondaXournalE2e', 'erro: #check não habilitou (connect do renderer não assentou)'); return; }
+    /* Connect antes de qualquer envio: o modelo da sessão precisa ser
+       grátis de custo zero provado e aceitar imagem no catálogo anotado
+       (o mesmo filtro da fiel); senão aborta sem gastar nada. Com
+       retentativa curta: o primeiro fetch do catálogo pode falhar
+       transitório mesmo com o serve de pé. */
+    let carga = null;
+    let erroConnect = null;
+    for (let tentativa = 0; tentativa < 4 && !carga; tentativa++) {
+      try { carga = await desk.connect(); } catch (erroTentativa) { erroConnect = erroTentativa; }
+      if (!carga) await new Promise((r) => setTimeout(r, 15000));
+    }
+    if (!carga) {
+      const detalhe = erroConnect instanceof Error ? erroConnect.message
+        : erroConnect ? String(erroConnect) : 'connect resolveu sem carga';
+      throw new Error(`connect da sonda falhou: ${detalhe}`);
+    }
+    const selecao = carga?.state?.model;
+    const rotuloModelo = selecao?.provider ? `${selecao.provider}/${selecao.id}` : '(nenhum)';
+    /* O connect fresco sai SEM o grátis do Zen (paridade com o
+       pi-connect fiel); o catálogo completo é o do seletor
+       (`lerCatalogoTutor` com keepFree) — é nele que custo zero e
+       imagem se provam (medido: connect com 81, completo com 92). */
+    const completo = await lerCatalogoTutor(true).catch(() => []);
+    const achado = completo
+      .find((/** @type {any} */ m) => m.provider === selecao?.provider && m.id === selecao?.id);
+    const custoZero = achado?.cost?.input === 0 && achado?.cost?.output === 0;
+    const aceitaImagem = Array.isArray(achado?.input) && achado.input.includes('image');
+    registrarReal('sondaXournalE2e',
+      `connect modelo=${rotuloModelo} gratis=${achado?.free?.is === true} custoZero=${custoZero} imagem=${aceitaImagem} modelos=${completo.length}`);
+    if (!selecao?.provider || !custoZero || !aceitaImagem) {
+      registrarReal('sondaXournalE2e', 'erro: modelo não é grátis custo-zero com imagem; envio abortado antes do prompt');
+      return;
+    }
+    /* O #check habilita com `captureOk && !busy`; o connect da sonda
+       pode terminar com o renderer ocupado de novo (a 1ª corrida da
+       retomada clicou nesse meio-tempo e o `conferir()` saiu pela
+       guarda silenciosa de busy, sem chamar o captureReady). Por isso
+       a espera se repete logo antes do clique, e o motivo do botão
+       (title) vai para o log. */
+    const checkDeNovo = await esperarSonda(() => {
+      const botao = document.querySelector('#check');
+      return botao instanceof HTMLButtonElement && !botao.disabled ? botao : false;
+    }, 180000);
+    const botaoCheck = checkDeNovo ? document.querySelector('#check') : null;
+    if (!botaoCheck) {
+      const botaoParado = document.querySelector('#check');
+      registrarReal('sondaXournalE2e',
+        `erro: #check não reabilitou antes do clique titulo=${JSON.stringify(botaoParado?.title || '')} classe=${JSON.stringify(botaoParado?.className || '')} mensagens=${(document.querySelector('#messages')?.textContent || '').trim().length}`);
+      return;
+    }
+    registrarReal('sondaXournalE2e', `antes do clique: titulo=${JSON.stringify(botaoCheck.title || '')}`);
+    /* Até 3 cliques reais: a listagem de janelas pode não ver a janela
+       do Xournal++ num instante sob contenção (a decisão sai
+       `ausente` e nada anexa — medido na corrida escura da retomada,
+       com o captureReady direto achando a janela em seguida). Uma
+       pessoa clicaria de novo; o chip do sucesso é o mesmo. */
+    let achouChip = false;
+    for (let tentativaCliq = 1; tentativaCliq <= 3 && !achouChip; tentativaCliq++) {
+      if (tentativaCliq > 1) {
+        const botaoRe = document.querySelector('#check');
+        registrarReal('sondaXournalE2e',
+          `sem chip na tentativa ${tentativaCliq - 1}: titulo=${JSON.stringify(botaoRe?.title || '')} desabilitado=${botaoRe instanceof HTMLButtonElement ? botaoRe.disabled : '?'}`);
+        await esperarSonda(() => {
+          const botao = document.querySelector('#check');
+          return botao instanceof HTMLButtonElement && !botao.disabled ? botao : false;
+        }, 120000);
+      }
+      document.querySelector('#check')?.click();
+      achouChip = await esperarSonda(() => {
+        const caixa = document.querySelector('#attachments');
+        if (!caixa || caixa.hidden) return false;
+        return (caixa.textContent || '').includes('xournal.png')
+          || [...caixa.querySelectorAll('img')].some((img) => (img.alt || '').includes('xournal.png'));
+      }, 60000);
+    }
+    const textoChip = (document.querySelector('#attachments')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    registrarReal('sondaXournalE2e', `chip visivel=${achouChip ? 'sim' : 'NÃO'} texto=${JSON.stringify(textoChip)}`);
+    if (!achouChip) {
+      /* Diagnóstico do caminho real: se o captureReady direto lista e
+         captura, a recusa foi do clique (guarda do renderer); se ele
+         falha, o defeito é da captura (permissão/janela). */
+      try {
+        const direto = await desk.captureReady();
+        registrarReal('sondaXournalE2e',
+          `diagnostico apos clique sem chip: app=${String(direto?.app || '')} absent=${direto?.absent === true} dataUrlChars=${typeof direto?.dataUrl === 'string' ? direto.dataUrl.length : 0} tituloBotao=${JSON.stringify(document.querySelector('#check')?.title || '')}`);
+      } catch (erroDireto) {
+        registrarReal('sondaXournalE2e', `diagnostico apos clique sem chip: erro=${erroDireto instanceof Error ? erroDireto.message : String(erroDireto)}`);
+      }
+      return;
+    }
+    const campo = await esperarSonda(() => document.querySelector('#composer-field'), 30000)
+      ? document.querySelector('#composer-field') : null;
+    if (!campo) { registrarReal('sondaXournalE2e', 'erro: #composer-field ausente'); return; }
+    preencherCampoSonda(campo, 'O que está escrito na imagem anexada? Transcreva exatamente o texto visível, sem inventar nada.');
+    const enviar = await esperarSonda(() => botaoEnviarSonda(campo, ['#send', '.composer-send', 'button.primary']), 120000)
+      ? botaoEnviarSonda(campo, ['#send', '.composer-send', 'button.primary']) : null;
+    if (!enviar) { registrarReal('sondaXournalE2e', 'erro: botão Enviar não habilitou'); return; }
+    enviar.click();
+    registrarReal('sondaXournalE2e', 'envio clicado');
+    /* Resposta FINAL: o token pode aparecer antes no diário de raciocínio
+       (fora da bolha, medido na corrida escura); por isso exige o token no
+       corpo da bolha do assistente E o turno liquidado (`#stop` oculto). */
+    const textoRespostaFinal = () => [...document.querySelectorAll('#messages article.message.assistant .body')]
+      .map((el) => (el.textContent || '').replace(/\s+/g, ' ').trim())
+      .filter(Boolean).join(' | ');
+    const turnoOcupado = () => {
+      const parar = document.querySelector('#stop');
+      return parar instanceof HTMLElement && !parar.hidden;
+    };
+    const respondeu = await esperarSonda(
+      () => !turnoOcupado() && /7429/.test(textoRespostaFinal()), 360000);
+    const trecho = textoRespostaFinal().slice(-300);
+    registrarReal('sondaXournalE2e',
+      `resposta-com-token=${respondeu ? 'sim' : 'NÃO'} ocupado=${turnoOcupado() ? 'sim' : 'não'} trecho=${JSON.stringify(trecho)}`);
+  } catch (erroXournal) {
+    registrarReal('sondaXournalE2e', `erro: ${erroXournal instanceof Error ? erroXournal.message : String(erroXournal)}`);
+  }
+}
+
 /* B.11 capturas-followup: sondas dos pares visuais pendentes de R1
    (diálogo "Fim do dia"), R11 (cartão de nota "Guardar") e R8 (imagem
    real do histórico). Cada sonda clica/espera só elementos reais do
@@ -29619,8 +30123,8 @@ void (async () => {
     else if (modo === 'backuppar') await sondarProvaBackupPar();
     else if (modo === 'd2d3') await sondarProvaD2D3();
     else if (modo === 'pdfescala') await sondarProvaPdfEscala();
+    else if (modo === 'xournale2e') await sondarProvaXournalE2e();
     else if (modo === 'estrutura') await sondarProvaEstrutura();
-    else if (modo === 'modelosrolagem') await sondarProvaRolagem();
     else if (modo === 'mesacorrecao') await sondarProvaMesaCorrecao();
     else if (modo === 'ladoestrutura') {
       /* Turno + despejo na mesma execução (tutor-real-tela-inteira):

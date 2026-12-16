@@ -1,0 +1,28 @@
+codigo=0 sinal=null
+
+DevTools listening on ws://127.0.0.1:55014/devtools/browser/2f709d67-c70e-4e20-9cf3-62a509039e78
+Error occurred in handler for 'pi-settings': Error: opencode.controls.modelUnavailablemodelopencode/nemotron-3.5-super-vl-freeeffort
+    at OpenCodeControls.compile (/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153/src/agents/opencode-controls.cjs:177:25)
+    at setControls (file:///Volumes/Hd%201tb/summa-slices/f1-ref153-base/ref153/src/agents/opencode-adapter-controls.mts:223:37)
+    at async NativeService._controls (/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153/src/agents/service.cjs:341:11)
+    at async openCodeSettings (/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153/tutor-session-ipc.cjs:157:67) {
+  notSent: true,
+  reason: 'model_unknown'
+}
+Error occurred in handler for 'pi-settings': Error: opencode.controls.modelUnavailablemodelopencode/deepseek-v4.1-flash-freeeffort
+    at OpenCodeControls.compile (/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153/src/agents/opencode-controls.cjs:177:25)
+    at setControls (file:///Volumes/Hd%201tb/summa-slices/f1-ref153-base/ref153/src/agents/opencode-adapter-controls.mts:223:37)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async NativeService._controls (/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153/src/agents/service.cjs:341:11)
+    at async openCodeSettings (/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153/tutor-session-ipc.cjs:157:67) {
+  notSent: true,
+  reason: 'model_unknown'
+}
+Error occurred in handler for 'pi-settings': Error: opencode.controls.modelUnavailablemodelopencode/muse-ember-1.1-freeeffort
+    at OpenCodeControls.compile (/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153/src/agents/opencode-controls.cjs:177:25)
+    at setControls (file:///Volumes/Hd%201tb/summa-slices/f1-ref153-base/ref153/src/agents/opencode-adapter-controls.mts:223:37)
+    at async NativeService._controls (/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153/src/agents/service.cjs:341:11)
+    at async openCodeSettings (/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153/tutor-session-ipc.cjs:157:67) {
+  notSent: true,
+  reason: 'model_unknown'
+}

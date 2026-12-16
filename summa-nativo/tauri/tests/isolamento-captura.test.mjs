@@ -3,7 +3,7 @@
    a base temporária, a flag do Electron, o ambiente do filho e a
    exigência da matéria sintética — sem tocar HOME/cache reais. */
 import assert from 'node:assert/strict';
-import {existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -81,6 +81,31 @@ test('ambienteIsolado força HOME/TMPDIR, tira RUN_AS_NODE e dá CASCA_DIR padr�
   assert.equal(win.APPDATA, path.join('/tmp/base', 'roaming'));
   assert.equal(win.LOCALAPPDATA, path.join('/tmp/base', 'local'));
   assert.equal(win.USERPROFILE, '/tmp/base/home');
+});
+
+test('ambienteIsolado marca SEM_REDE=1 em toda execução isolada (lista Zen não sai para a rede)', () => {
+  const iso = {
+    base: '/tmp/base', userDataDir: '/tmp/base/user-data',
+    homeIso: '/tmp/base/home', tmpDir: '/tmp/base/tmp', runtimeDir: '/tmp/base/runtime',
+  };
+  const normal = ambienteIsolado(iso, {}, {ambienteBase: {PATH: '/usr/bin'}});
+  assert.equal(normal.SUMMA_NATIVO_SEM_REDE, '1');
+  const semCasca = ambienteIsolado(iso, {}, {ambienteBase: {PATH: '/usr/bin'}, semCascaDir: true});
+  assert.equal(semCasca.SUMMA_NATIVO_SEM_REDE, '1', 'a migração E2E (sem CASCA_DIR) também fica sem rede');
+  const tentouLigar = ambienteIsolado(iso, {SUMMA_NATIVO_SEM_REDE: '0'}, {ambienteBase: {PATH: '/usr/bin'}});
+  assert.equal(tentouLigar.SUMMA_NATIVO_SEM_REDE, '1', 'roteiro não religa a rede no isolamento');
+});
+
+test('o app normal segue conferindo a lista Zen no boot (refreshLive fiel, main.cjs:371) e só o Rust lê o marcador', () => {
+  const shim = readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
+  assert.match(shim, /\nvoid atualizarZenAoVivoTutor\(\);\n/, 'o boot chama a conferência sem condição no shim');
+  assert.ok(!shim.includes('SUMMA_NATIVO_SEM_REDE'), 'o shim não decide rede; quem decide é o comando Rust');
+  const tutorRs = readFileSync(new URL('../src-tauri/src/tutor.rs', import.meta.url), 'utf8');
+  const corpo = tutorRs.slice(tutorRs.indexOf('pub async fn casca_zen_ao_vivo'));
+  const marcador = corpo.indexOf('zen_ao_vivo_sem_rede(std::env::var("SUMMA_NATIVO_SEM_REDE")');
+  assert.ok(marcador > 0, 'casca_zen_ao_vivo confere SUMMA_NATIVO_SEM_REDE');
+  assert.ok(marcador < corpo.indexOf('.get(ZEN_MODELS_URL)'),
+    'o marcador é conferido antes do GET');
 });
 
 test('ambienteIsolado preserva o pack GeoGebra compartilhado só-leitura', () => {
