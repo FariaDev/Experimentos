@@ -1,0 +1,359 @@
+// @ts-check
+/* Phone par estrutural — lado PORTE (Tauri): par travado do popover com
+   QR (estado waiting) e da página do telefone nos dois temas. Estende o
+   fluxo de provar-tauri-b11d23phone.mjs (mesma semente mesa-limpa,
+   mesmos boots LAN/loopback) com a sonda `phonepare`: clica o botão
+   real `#phone-photo`, espera o popover assentar, despeja a estrutura
+   nas guardadas (sonda-phonepar.kept.json) com o QR no ar; este
+   roteiro decodifica, fotografa a janela e despeja a página servida a
+   127.0.0.1 no viewer Electron isolado (janela 1191×763, CDP, fontes
+   carregadas), como no lado fiel.
+   Saída: capturas-phone-par-estrutural/porte-{tema}-{popover,pagina}.{json,png}
+   Bundle: SUMMA_D23_BUNDLE_APP ou o padrão do cache compartilhado.
+   Uso: node scripts/provar-tauri-phonepar.mjs [claro|escuro|ambos] */
+import {execFile} from 'node:child_process';
+import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
+import {networkInterfaces} from 'node:os';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {promisify} from 'node:util';
+import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {escreverSementeMesaLimpa} from './semente-mesa-limpa.mjs';
+import {extrairFonteDespejo} from './estrutural.mjs';
+import {extrairUrlSonda} from './provar-tauri-b11d23phone.mjs';
+
+const execFileP = promisify(execFile);
+const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
+const RAIZ = path.dirname(RAIZ_SCRIPTS);
+const SAIDA = path.join(RAIZ, 'capturas-phone-par-estrutural');
+const GESTOS = path.join(RAIZ_SCRIPTS, 'gestos.swift');
+const ELECTRON = path.join(process.env.SUMMA153_REF_DESK || '/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153', 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
+const VIEWER = path.join(RAIZ_SCRIPTS, 'phonepar-pagina-viewer.cjs');
+const argTema = process.argv[2] || 'ambos';
+const TEMAS = argTema === 'ambos' ? ['claro', 'escuro']
+  : (argTema === 'claro' || argTema === 'escuro') ? [argTema] : [];
+if (!TEMAS.length) { console.error(`tema=${JSON.stringify(argTema)}; esperado claro|escuro|ambos`); process.exit(2); }
+const BUNDLE_APP = process.env.SUMMA_D23_BUNDLE_APP
+  || path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa.app');
+const CURSO_ID = 'curso-b1';
+const NOME_CURSO = 'Estudo (B.1)';
+const FAKE = path.join(RAIZ, 'testes-fakes/fake-opencode.mjs');
+const inicioSessao = (() => { const d = new Date(); d.setHours(5, 57, 0, 0); return d.getTime(); })();
+/** @param {number} ms @returns {string} */
+function rotuloDe(ms) {
+  const d = new Date(ms);
+  const dois = (/** @type {number} */ n) => String(n).padStart(2, '0');
+  return `${dois(d.getDate())}/${dois(d.getMonth() + 1)}, ${dois(d.getHours())}:${dois(d.getMinutes())}`;
+}
+const ROTULO = rotuloDe(inicioSessao);
+const fonteDespejo = extrairFonteDespejo(readFileSync(path.join(RAIZ, 'casca-real/shim-boot.mjs'), 'utf8'));
+
+/** @returns {string} endereço IPv4 LAN da máquina (en0 preferido). */
+function enderecoLan() {
+  const ifaces = networkInterfaces();
+  for (const preferido of ['en0', 'en1']) {
+    for (const e of ifaces[preferido] || []) {
+      if ((e.family === 'IPv4' || e.family === 4) && !e.internal) return e.address;
+    }
+  }
+  throw new Error(`endereço LAN não achado em ${JSON.stringify(Object.keys(ifaces))}; esperado um IPv4 não-interno (en0)`);
+}
+/** @param {number} ms @returns {Promise<void>} */
+const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** @param {number} pid @returns {Promise<{id: number, x: number, y: number, w: number, h: number}>} */
+async function janelaDoPid(pid) {
+  let ultimoErro = null;
+  for (let tentativa = 0; tentativa < 20; tentativa++) {
+    try {
+      const {stdout} = await execFileP('/usr/bin/swift', [GESTOS, String(pid), 'janela'], {timeout: 30000});
+      const [id, x, y, w, h] = stdout.trim().split(/\s+/).map(Number);
+      if (id > 0) return {id, x, y, w, h};
+    } catch (erroJanela) { ultimoErro = erroJanela; }
+    await dormir(700);
+  }
+  throw new Error(`janela do pid ${pid} não apareceu em 14s: ${ultimoErro instanceof Error ? ultimoErro.message : String(ultimoErro)}`);
+}
+
+/** @param {number} pid @param {object} janela @param {string} destino */
+async function fotoArea(pid, janela, destino) {
+  await execFileP('/usr/bin/swift', [path.join(RAIZ_SCRIPTS, 'ativar-app.swift'), String(pid)], {timeout: 30000}).catch(() => null);
+  await dormir(800);
+  await execFileP('/usr/sbin/screencapture', ['-l', String(/** @type {{id: number}} */ (janela).id), '-o', '-x', destino], {timeout: 30000});
+  const {stdout} = await execFileP('/usr/bin/sips', ['-g', 'pixelWidth', '-g', 'pixelHeight', destino], {timeout: 15000});
+  console.log(`[foto] ${destino} :: ${stdout.trim().split('\n').slice(1).join(' ')}`);
+}
+
+/** Cliente CDP mínimo (Runtime.evaluate) sobre o WebSocket do alvo. */
+function clienteCdp(wsUrl) {
+  const ws = new WebSocket(wsUrl);
+  let seq = 0;
+  /** @type {Map<number, {res: (v: unknown) => void, rej: (e: Error) => void}>} */
+  const pendentes = new Map();
+  ws.addEventListener('message', (ev) => {
+    const msg = JSON.parse(String(ev.data));
+    const p = pendentes.get(msg.id);
+    if (p) {
+      pendentes.delete(msg.id);
+      if (msg.error) p.rej(new Error(JSON.stringify(msg.error))); else p.res(msg.result);
+    }
+  });
+  const aberto = new Promise((res, rej) => {
+    ws.addEventListener('open', () => res(undefined), {once: true});
+    ws.addEventListener('error', () => rej(new Error('WebSocket CDP falhou ao abrir')), {once: true});
+  });
+  /** @type {(p: Promise<unknown>, rotulo: string) => Promise<unknown>} */
+  const teto = (promessa, rotulo) => Promise.race([promessa, dormir(20000).then(() => { throw new Error(`CDP ${rotulo} estourou 20s`); })]);
+  return {
+    /** @param {string} expr @returns {Promise<unknown>} */
+    ev: async (expr) => {
+      await teto(aberto, 'não abriu o WebSocket');
+      const id = ++seq;
+      const promessa = teto(new Promise((res, rej) => pendentes.set(id, {res, rej})), `não respondeu a ${expr.slice(0, 60)}`);
+      ws.send(JSON.stringify({id, method: 'Runtime.evaluate', params: {expression: expr, returnByValue: true, awaitPromise: true}}));
+      const r = /** @type {{result?: {value?: unknown}, exceptionDetails?: unknown}} */ (await promessa);
+      if (r.exceptionDetails) throw new Error(`evaluate falhou: ${JSON.stringify(r.exceptionDetails).slice(0, 300)}`);
+      return r.result?.value;
+    },
+    fechar: () => { try { ws.close(); } catch { /* já fechado */ } },
+  };
+}
+
+/** @param {number} porta @returns {Promise<string>} URL ws do alvo page */
+async function alvoCdp(porta) {
+  const fim = Date.now() + 180000;
+  while (Date.now() < fim) {
+    try {
+      const lista = await (await fetch(`http://127.0.0.1:${porta}/json/list`, {signal: AbortSignal.timeout(5000)})).json();
+      const alvo = lista.find((/** @type {{type?: string, webSocketDebuggerUrl?: string}} */ a) => a.type === 'page' && a.webSocketDebuggerUrl);
+      if (alvo?.webSocketDebuggerUrl) return alvo.webSocketDebuggerUrl;
+    } catch { /* CDP ainda não de pé */ }
+    await dormir(400);
+  }
+  throw new Error(`CDP não apresentou a página em 180s (porta ${porta})`);
+}
+
+/**
+ * Abre a página servida no viewer Electron isolado (1191×763), espera
+ * fontes carregadas, despeja a estrutura via CDP e fotografa a janela
+ * — o equivalente ao par Helium headless do B.11 (ausente nesta
+ * máquina), mesmo método dos dois lados.
+ * @param {{base: string, runtimeDir: string, homeIso: string, tmpDir: string, userDataDir: string}} iso
+ * @param {string} url @param {string} perfilDir
+ * @param {string} destinoPng @returns {Promise<object>}
+ */
+async function despejarEFotografarPagina(iso, url, perfilDir, destinoPng) {
+  mkdirSync(perfilDir, {recursive: true});
+  const porta = 20000 + Math.floor(Math.random() * 20000);
+  /* O viewer roda também pelo lançamento isolado (HOME/TMPDIR e
+     --user-data-dir sob a base; nunca o ambiente real do shell). */
+  const envViewer = ambienteIsolado(iso, {PHONEPAR_URL: url, PATH: process.env.PATH || '/usr/bin:/bin:/usr/local/bin'});
+  const filho = lancarAppIsolado(iso, ELECTRON, [VIEWER, `--remote-debugging-port=${porta}`, `--user-data-dir=${perfilDir}`],
+    {env: envViewer, stdio: 'ignore', detached: true});
+  try {
+    const cliente = clienteCdp(await alvoCdp(porta));
+    let despejo;
+    try {
+      const fim = Date.now() + 120000;
+      let pronto = false;
+      while (Date.now() < fim && !pronto) {
+        try {
+          pronto = Boolean(await cliente.ev(
+            `document.readyState === 'complete' && !!document.querySelector('h1') && document.fonts.status === 'loaded' && document.fonts.check('600 18px "IBM Plex Sans"') && document.fonts.check('400 21px "STIX Two Text"')`));
+        } catch { /* subindo */ }
+        if (!pronto) await dormir(350);
+      }
+      if (!pronto) throw new Error('página do telefone não completou o carregamento no viewer em 120s');
+      /* Retry: o alvo page pode aparecer antes da navegação (body ainda
+         nulo) — o despejo lê document.body direto e lançaria. */
+      let erroDespejo = null;
+      for (let tentativa = 0; tentativa < 20 && !despejo; tentativa++) {
+        try {
+          /** @type {{locale?: string, linhas?: unknown[]}} */
+          despejo = /** @type {{locale?: string, linhas?: unknown[]}} */ (await cliente.ev(`(${fonteDespejo})()`));
+        } catch (erroAvaliar) { erroDespejo = erroAvaliar; await dormir(500); }
+      }
+      if (!despejo) throw new Error(`despejo da página falhou após 20 tentativas: ${erroDespejo instanceof Error ? erroDespejo.message : String(erroDespejo)}`);
+      if (!Array.isArray(despejo.linhas) || !despejo.linhas.length) throw new Error(`despejo da página vazio: recebido ${despejo.linhas?.length ?? 'sem linhas'}; esperado linhas não-vazio`);
+    } finally { cliente.fechar(); }
+    const pid = filho.pid;
+    if (!pid) throw new Error('viewer sem pid para a foto da página');
+    const janela = await janelaDoPid(pid);
+    await fotoArea(pid, janela, destinoPng);
+    return despejo;
+  } finally {
+    if (filho.pid) { try { process.kill(-filho.pid, 'SIGKILL'); } catch { /* já morto */ } }
+    await dormir(500);
+  }
+}
+
+/** @param {{base: string, runtimeDir: string}} iso @returns {{runtime: string}} */
+function semear(iso) {
+  const runtime = iso.runtimeDir;
+  const vault = path.join(iso.base, 'vault-sintetico');
+  const pastaCurso = path.join(iso.base, 'curso-sintetico');
+  mkdirSync(path.join(vault, 'Summa'), {recursive: true});
+  mkdirSync(path.join(pastaCurso, 'material'), {recursive: true});
+  mkdirSync(path.join(runtime, 'estudo'), {recursive: true});
+  writeFileSync(path.join(runtime, 'config.json'), JSON.stringify({
+    vaultPath: vault, runtimePath: runtime, opencodePath: FAKE, uiLanguage: 'pt-BR',
+    courses: [{id: CURSO_ID, name: NOME_CURSO, path: pastaCurso}],
+  }, null, 1));
+  const mesaLimpa = escreverSementeMesaLimpa(path.join(runtime, 'estudo'));
+  writeFileSync(path.join(runtime, 'estado.json'), JSON.stringify({
+    theme: 'light', uiLanguage: 'pt-BR', chatWidth: 390,
+    bounds: {x: 20, y: 40, width: 1191, height: 763},
+    studyPlan: mesaLimpa.plano, releaseNotesSeen: '1.5.3',
+  }));
+  writeFileSync(path.join(runtime, 'estudo/tutor-sessoes.json'), JSON.stringify({
+    counter: 2, current: 'ses_local_1',
+    sessions: [{
+      id: 'ses_local_1', path: 'tutor/ses_local_1',
+      started: inicioSessao, label: ROTULO, preview: '', engine: 'opencode', origin: 'mesa', model: '',
+    }],
+  }));
+  console.log(`[semente] mesa limpa: plano só marcado; revisão due=${mesaLimpa.due} (hoje=${mesaLimpa.hoje})`);
+  return {runtime};
+}
+
+/** @param {import('node:child_process').ChildProcessWithoutNullStreams | null} filho */
+async function derrubarFilho(filho) {
+  if (!filho?.pid) return;
+  try {
+    const {stdout} = await execFileP('/bin/ps', ['-o', 'pid=,ppid=', '-ax'], {timeout: 15000});
+    const filhos = new Map();
+    for (const linha of stdout.split('\n')) {
+      const m = linha.trim().match(/^(\d+)\s+(\d+)$/);
+      if (m) filhos.set(Number(m[2]), Number(m[1]));
+    }
+    const alvos = [filho.pid];
+    let achou = true;
+    while (achou) {
+      achou = false;
+      for (const [ppid, pid] of filhos) {
+        if (alvos.includes(ppid) && !alvos.includes(pid)) { alvos.push(pid); achou = true; }
+      }
+    }
+    for (const pid of alvos) { try { process.kill(pid, 'SIGKILL'); } catch { /* já morto */ } }
+  } catch { /* ps falhou: mata o filho direto abaixo */ }
+  try { filho.kill('SIGKILL'); } catch { /* já morto */ }
+  await dormir(800);
+}
+
+/**
+ * Uma fase de um tema: popover (dump da sonda + foto) ou página (dump
+ * Helium + foto Helium com o servidor ainda no ar).
+ * @param {string} bin @param {string} tema @param {'popover'|'pagina'} fase
+ * @param {{base: string, runtimeDir: string}} iso
+ * @param {{runtime: string}} paths @param {string} lan
+ * @returns {Promise<{url: string}>}
+ */
+async function fotografarTema(bin, tema, fase, iso, paths, lan) {
+  const env = ambienteIsolado(iso, {
+    SUMMA_NATIVO_CASCA: '1',
+    SUMMA_NATIVO_CASCA_DIR: paths.runtime,
+    SUMMA_NATIVO_LADO_PROVA: 'phonepare',
+    SUMMA_NATIVO_PHONE_HOST: fase === 'pagina' ? '127.0.0.1' : lan,
+    SUMMA_NATIVO_TEMA: tema,
+    SUMMA_NATIVO_TUTOR_FAKE: '1',
+    SUMMA_NATIVO_FAKE_OPENCODE: FAKE,
+    LANG: 'pt_BR.UTF-8', LC_ALL: 'pt_BR.UTF-8',
+    PATH: process.env.PATH || '/usr/bin:/bin:/usr/local/bin',
+  });
+  const caminhoDeskLog = path.join(paths.runtime, 'desk.log');
+  const inicioDeskLog = existsSync(caminhoDeskLog) ? statSync(caminhoDeskLog).size : 0;
+  const lerDeskLogNovo = () => {
+    if (!existsSync(caminhoDeskLog)) return '';
+    const buf = readFileSync(caminhoDeskLog);
+    return buf.length > inicioDeskLog ? buf.subarray(inicioDeskLog).toString('utf8') : '';
+  };
+  /* -AppleLanguages (pt-BR): o WKWebView lê o locale do SO; sem isto o
+     despejo sai en-GB e o par recusa (padrão b6). */
+  const filho = lancarAppIsolado(iso, bin, ['-AppleLanguages', '(pt-BR)'], {env, stdio: ['ignore', 'pipe', 'pipe']});
+  let log = '';
+  filho.stdout.on('data', (/** @type {Buffer} */ c) => { log += String(c); });
+  filho.stderr.on('data', (/** @type {Buffer} */ c) => { log += String(c); });
+  const saidaPopPng = path.join(SAIDA, `porte-${tema}-popover.png`);
+  const saidaPagPng = path.join(SAIDA, `porte-${tema}-pagina.png`);
+  try {
+    const esperarNoLog = async (/** @type {string} */ trecho, /** @type {string} */ rotulo) => {
+      const fim = Date.now() + 90000;
+      while (Date.now() < fim) {
+        const texto = lerDeskLogNovo() + log;
+        if (texto.includes(trecho)) return texto;
+        if (filho.exitCode !== null) break;
+        await dormir(400);
+      }
+      const tail = lerDeskLogNovo().slice(-1500) || '(sem linhas novas no desk.log)';
+      throw new Error(`timeout esperando ${rotulo} (${JSON.stringify(trecho)}); desk.log=${tail}; stdout=${log.slice(-800)}`);
+    };
+    const textoGuarda = await esperarNoLog('guarda sintetica visivel=', 'guarda de matéria da sonda');
+    try {
+      exigirMateriaSintetica(textoGuarda, 'guarda sintetica visivel=sim');
+    } catch (erroGuarda) {
+      const linhasSonda = textoGuarda.split('\n').filter((l) => l.includes('sondaPhonePop') || l.includes('sondaPhonePar')).join('\n').slice(-2000);
+      throw new Error(`${erroGuarda instanceof Error ? erroGuarda.message : String(erroGuarda)}; linhas da sonda:\n${linhasSonda}`);
+    }
+    const textoPop = await esperarNoLog('popover qr=', 'popover com QR da sonda');
+    const linhaPop = textoPop.split('\n').filter((l) => l.includes('popover qr=')).pop() || '';
+    console.log(`[tauri-${tema}] ${linhaPop.trim()}`);
+    const url = extrairUrlSonda(linhaPop);
+    if (!/^http:\/\//.test(url)) throw new Error(`URL do QR inválida na sonda: recebido ${JSON.stringify(url)} (linha ${JSON.stringify(linhaPop)}); esperado url=http://<endereço>:<porta>/<token>`);
+    /* Só a fase popover precisa do despejo da sonda; a fase página usa
+       a URL e despeja no Helium — esperar o fim ali só gastaria tempo. */
+    if (fase === 'popover') {
+      await esperarNoLog('gravado b64=', 'despejo da sonda phonepare');
+      const kept = path.join(paths.runtime, 'ggb-kept/sonda-phonepar.kept.json');
+      if (!existsSync(kept)) throw new Error(`despejo da sonda ausente: recebido sem ${kept}; esperado o arquivo das guardadas após sondaPhonePar gravado`);
+      const itens = JSON.parse(readFileSync(kept, 'utf8'));
+      const despejo = JSON.parse(Buffer.from(String(itens?.[0]?.b64 || ''), 'base64').toString('utf8'));
+      if (!String(despejo.locale || '').startsWith('pt')) throw new Error(`locale do porte ≠ pt-BR em ${tema}/popover (recebido: ${JSON.stringify(despejo.locale)}; despejo recusado)`);
+      writeFileSync(path.join(SAIDA, `porte-${tema}-popover.json`), `${JSON.stringify(despejo, null, 2)}\n`);
+      console.log(`[tauri-${tema}] estrutura popover: ${despejo.linhas?.length} linhas`);
+      await dormir(1200);
+      const pid = filho.pid;
+      if (!pid) throw new Error('processo do porte sem pid para os gestos');
+      const janela = await janelaDoPid(pid);
+      await fotoArea(pid, janela, saidaPopPng);
+      console.log(`[tauri-${tema}] janela principal: ${JSON.stringify(janela)}`);
+    } else {
+      if (!url.startsWith('http://127.0.0.1:')) throw new Error(`URL da fase página fora do loopback: recebido ${JSON.stringify(url)}; esperado http://127.0.0.1:<porta>/<token>`);
+      const despejoPag = await despejarEFotografarPagina(iso, url, path.join(iso.base, `viewer-${tema}`), saidaPagPng);
+      writeFileSync(path.join(SAIDA, `porte-${tema}-pagina.json`), `${JSON.stringify(despejoPag, null, 2)}\n`);
+      console.log(`[tauri-${tema}] estrutura pagina (viewer): ${despejoPag.linhas?.length} linhas`);
+    }
+    return {url};
+  } finally {
+    await derrubarFilho(/** @type {import('node:child_process').ChildProcessWithoutNullStreams} */ (filho));
+  }
+}
+
+async function principal() {
+  const binOrigem = path.join(BUNDLE_APP, 'Contents/MacOS/summa-nativo-tauri');
+  if (!existsSync(binOrigem)) throw new Error(`bundle do porte ausente: ${binOrigem} esperado; recebido: sem o binário — build via scripts/build-macos-assinado.sh direto antes da captura`);
+  if (!existsSync(ELECTRON)) throw new Error(`Electron do viewer ausente: ${ELECTRON} esperado; recebido: sem o binário`);
+  const lan = enderecoLan();
+  const iso = criarBaseIsolada('provar-tauri-phonepar');
+  const paths = semear(iso);
+  conferirSementeSintetica(paths.runtime, NOME_CURSO);
+  const app = path.join(iso.base, 'bundle-meu.app');
+  cpSync(BUNDLE_APP, app, {recursive: true});
+  const bin = path.join(app, 'Contents/MacOS/summa-nativo-tauri');
+  console.log(`[isolamento] base=${iso.base} casca=${paths.runtime} lan=${lan} (temporários, apagados no fim)`);
+  mkdirSync(SAIDA, {recursive: true});
+  try {
+    for (const tema of TEMAS) {
+      await fotografarTema(bin, tema, 'popover', iso, paths, lan);
+      const {url} = await fotografarTema(bin, tema, 'pagina', iso, paths, lan);
+      console.log(`[tauri-${tema}] página aberta de ${url}`);
+    }
+  } finally {
+    rmSync(iso.base, {recursive: true, force: true});
+    console.log('[isolamento] bases e cópia do bundle apagadas');
+  }
+}
+
+principal().catch((erro) => {
+  console.error(`ERRO provar-tauri-phonepar: ${erro instanceof Error ? erro.message : String(erro)}`);
+  process.exit(1);
+});
