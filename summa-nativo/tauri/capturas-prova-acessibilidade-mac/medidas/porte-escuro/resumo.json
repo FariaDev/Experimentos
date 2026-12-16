@@ -1,0 +1,1446 @@
+{
+  "lado": "porte",
+  "tema": "escuro",
+  "data": "2026-12-16T13:06:23.829Z",
+  "semente": "/Users/would/Library/Caches/summa-nativo/iso-acessmac-porte-escuro-7eVyAV/Summa Nativo",
+  "pid": 44010,
+  "geometria": "106185 80,80,1100,700",
+  "popups": [
+    {
+      "chave": "materia",
+      "rotulo": "Seletor de matéria",
+      "domFechado": {
+        "tag": "button",
+        "id": "-",
+        "role": "<ausente>",
+        "aria-haspopup": "true",
+        "aria-expanded": "false",
+        "aria-controls": "course-pop",
+        "aria-label": "<ausente>",
+        "title": "Trocar de matéria",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "<ausente>"
+      },
+      "axFechado": {
+        "tipo": "no",
+        "papel": "AXPopUpButton",
+        "subpapel": "",
+        "titulo": "Curso sintético B9",
+        "descricao": "",
+        "ajuda": "Trocar de matéria",
+        "domId": "",
+        "expandido": "0",
+        "expandidoEmNomes": "0",
+        "hasPopup": "1",
+        "popupValue": "menu",
+        "focado": "0",
+        "frente": "0",
+        "valor": "",
+        "moldura": "92,119,139,29"
+      },
+      "aberto": true,
+      "domAberto": {
+        "tag": "button",
+        "id": "-",
+        "role": "<ausente>",
+        "aria-haspopup": "true",
+        "aria-expanded": "true",
+        "aria-controls": "course-pop",
+        "aria-label": "<ausente>",
+        "title": "<ausente>",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "<ausente>"
+      },
+      "axAberto": {
+        "tipo": "no",
+        "papel": "AXPopUpButton",
+        "subpapel": "",
+        "titulo": "Curso sintético B9",
+        "descricao": "",
+        "ajuda": "",
+        "domId": "",
+        "expandido": "0",
+        "expandidoEmNomes": "0",
+        "hasPopup": "1",
+        "popupValue": "menu",
+        "focado": "0",
+        "frente": "1",
+        "valor": "",
+        "moldura": "92,119,139,29"
+      },
+      "domFechadoDepois": {
+        "tag": "button",
+        "id": "-",
+        "role": "<ausente>",
+        "aria-haspopup": "true",
+        "aria-expanded": "false",
+        "aria-controls": "course-pop",
+        "aria-label": "<ausente>",
+        "title": "<ausente>",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "<ausente>"
+      },
+      "axFechadoDepois": {
+        "tipo": "no",
+        "papel": "AXPopUpButton",
+        "subpapel": "",
+        "titulo": "Curso sintético B9",
+        "descricao": "",
+        "ajuda": "",
+        "domId": "",
+        "expandido": "0",
+        "expandidoEmNomes": "0",
+        "hasPopup": "1",
+        "popupValue": "menu",
+        "focado": "0",
+        "frente": "1",
+        "valor": "",
+        "moldura": "92,119,139,29"
+      },
+      "sondaAberta": [
+        "seq=79 mudou button#session-title visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"dialog\" aria-expanded=\"false\" aria-controls=\"conversations-pop\" aria-label=\"Sessão: Sessão de 16/12, 10:05. Abrir a lista de sessões da matéria\" title=\"Sessões da matéria\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=80 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"course-pop\" aria-label=\"<ausente>\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=81 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"dialog\" aria-expanded=\"false\" aria-controls=\"study-plan-pop\" aria-label=\"<ausente>\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=82 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"study-pop\" aria-label=\"<ausente>\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=83 mudou button#settings-trigger visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"settings-pop\" aria-label=\"Configurações\" title=\"Configurações\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=84 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"true\" aria-controls=\"course-pop\" aria-label=\"<ausente>\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\""
+      ],
+      "menusAxAbertos": [
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "course-pop",
+          "moldura": "92,145,188,39"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "790,556,390,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        }
+      ]
+    },
+    {
+      "chave": "plano",
+      "rotulo": "Plano",
+      "domFechado": {
+        "tag": "button",
+        "id": "-",
+        "role": "<ausente>",
+        "aria-haspopup": "dialog",
+        "aria-expanded": "false",
+        "aria-controls": "study-plan-pop",
+        "aria-label": "<ausente>",
+        "title": "<ausente>",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "<ausente>"
+      },
+      "axFechado": {
+        "tipo": "no",
+        "papel": "AXPopUpButton",
+        "subpapel": "",
+        "titulo": "Plano",
+        "descricao": "",
+        "ajuda": "",
+        "domId": "",
+        "expandido": "0",
+        "expandidoEmNomes": "0",
+        "hasPopup": "1",
+        "popupValue": "dialog",
+        "focado": "0",
+        "frente": "0",
+        "valor": "",
+        "moldura": "638,112,84,43"
+      },
+      "aberto": true,
+      "domAberto": {
+        "tag": "button",
+        "id": "-",
+        "role": "<ausente>",
+        "aria-haspopup": "dialog",
+        "aria-expanded": "true",
+        "aria-controls": "study-plan-pop",
+        "aria-label": "<ausente>",
+        "title": "<ausente>",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "<ausente>"
+      },
+      "axAberto": {
+        "tipo": "no",
+        "papel": "AXPopUpButton",
+        "subpapel": "",
+        "titulo": "Plano",
+        "descricao": "",
+        "ajuda": "",
+        "domId": "",
+        "expandido": "0",
+        "expandidoEmNomes": "0",
+        "hasPopup": "1",
+        "popupValue": "dialog",
+        "focado": "0",
+        "frente": "1",
+        "valor": "",
+        "moldura": "638,112,84,43"
+      },
+      "domFechadoDepois": {
+        "tag": "button",
+        "id": "-",
+        "role": "<ausente>",
+        "aria-haspopup": "dialog",
+        "aria-expanded": "false",
+        "aria-controls": "study-plan-pop",
+        "aria-label": "<ausente>",
+        "title": "<ausente>",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "<ausente>"
+      },
+      "axFechadoDepois": {
+        "tipo": "no",
+        "papel": "AXPopUpButton",
+        "subpapel": "",
+        "titulo": "Plano",
+        "descricao": "",
+        "ajuda": "",
+        "domId": "",
+        "expandido": "0",
+        "expandidoEmNomes": "0",
+        "hasPopup": "1",
+        "popupValue": "dialog",
+        "focado": "0",
+        "frente": "1",
+        "valor": "",
+        "moldura": "638,112,84,43"
+      },
+      "sondaAberta": [
+        "seq=89 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"course-pop\" aria-label=\"<ausente>\" title=\"Trocar de matéria\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=90 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"course-pop\" aria-label=\"<ausente>\" title=\"Trocar de matéria\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=91 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"study-pop\" aria-label=\"<ausente>\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=92 mudou button#settings-trigger visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"settings-pop\" aria-label=\"Configurações\" title=\"Configurações\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=93 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"dialog\" aria-expanded=\"true\" aria-controls=\"study-plan-pop\" aria-label=\"<ausente>\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\""
+      ],
+      "menusAxAbertos": [
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "790,556,390,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        }
+      ]
+    },
+    {
+      "chave": "estudar",
+      "rotulo": "Estudar",
+      "domFechado": {
+        "tag": "button",
+        "id": "-",
+        "role": "<ausente>",
+        "aria-haspopup": "true",
+        "aria-expanded": "false",
+        "aria-controls": "study-pop",
+        "aria-label": "<ausente>",
+        "title": "<ausente>",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "<ausente>"
+      },
+      "axFechado": {
+        "tipo": "no",
+        "papel": "AXPopUpButton",
+        "subpapel": "",
+        "titulo": "Estudar",
+        "descricao": "",
+        "ajuda": "",
+        "domId": "",
+        "expandido": "0",
+        "expandidoEmNomes": "0",
+        "hasPopup": "1",
+        "popupValue": "menu",
+        "focado": "0",
+        "frente": "0",
+        "valor": "",
+        "moldura": "900,119,64,29"
+      },
+      "aberto": true,
+      "domAberto": {
+        "tag": "button",
+        "id": "-",
+        "role": "<ausente>",
+        "aria-haspopup": "true",
+        "aria-expanded": "true",
+        "aria-controls": "study-pop",
+        "aria-label": "<ausente>",
+        "title": "<ausente>",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "<ausente>"
+      },
+      "axAberto": {
+        "tipo": "no",
+        "papel": "AXPopUpButton",
+        "subpapel": "",
+        "titulo": "Estudar",
+        "descricao": "",
+        "ajuda": "",
+        "domId": "",
+        "expandido": "0",
+        "expandidoEmNomes": "0",
+        "hasPopup": "1",
+        "popupValue": "menu",
+        "focado": "0",
+        "frente": "1",
+        "valor": "",
+        "moldura": "900,119,64,29"
+      },
+      "domFechadoDepois": {
+        "tag": "button",
+        "id": "-",
+        "role": "<ausente>",
+        "aria-haspopup": "true",
+        "aria-expanded": "false",
+        "aria-controls": "study-pop",
+        "aria-label": "<ausente>",
+        "title": "<ausente>",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "<ausente>"
+      },
+      "axFechadoDepois": {
+        "tipo": "no",
+        "papel": "AXPopUpButton",
+        "subpapel": "",
+        "titulo": "Estudar",
+        "descricao": "",
+        "ajuda": "",
+        "domId": "",
+        "expandido": "0",
+        "expandidoEmNomes": "0",
+        "hasPopup": "1",
+        "popupValue": "menu",
+        "focado": "0",
+        "frente": "1",
+        "valor": "",
+        "moldura": "900,119,64,29"
+      },
+      "sondaAberta": [
+        "seq=98 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"course-pop\" aria-label=\"<ausente>\" title=\"Trocar de matéria\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=99 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"dialog\" aria-expanded=\"false\" aria-controls=\"study-plan-pop\" aria-label=\"<ausente>\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=100 mudou button#settings-trigger visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"settings-pop\" aria-label=\"Configurações\" title=\"Configurações\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=101 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"true\" aria-controls=\"study-pop\" aria-label=\"<ausente>\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\""
+      ],
+      "menusAxAbertos": [
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "study-pop",
+          "moldura": "708,145,256,271"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "790,556,390,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        }
+      ]
+    },
+    {
+      "chave": "palette",
+      "rotulo": "Buscar ações",
+      "domFechado": {
+        "tag": "button",
+        "id": "palette-field",
+        "role": "<ausente>",
+        "aria-haspopup": "dialog",
+        "aria-expanded": "<ausente>",
+        "aria-controls": "<ausente>",
+        "aria-label": "Buscar ações",
+        "title": "Buscar uma ação pelo nome",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "<ausente>"
+      },
+      "axFechado": {
+        "tipo": "no",
+        "papel": "AXPopUpButton",
+        "subpapel": "",
+        "titulo": "Buscar ações",
+        "descricao": "Buscar ações",
+        "ajuda": "Buscar uma ação pelo nome",
+        "domId": "palette-field",
+        "expandido": "0",
+        "expandidoEmNomes": "0",
+        "hasPopup": "1",
+        "popupValue": "dialog",
+        "focado": "0",
+        "frente": "0",
+        "valor": "",
+        "moldura": "968,119,168,29"
+      },
+      "aberto": true,
+      "domAberto": {
+        "tag": "button",
+        "id": "palette-field",
+        "role": "<ausente>",
+        "aria-haspopup": "dialog",
+        "aria-expanded": "<ausente>",
+        "aria-controls": "<ausente>",
+        "aria-label": "Buscar ações",
+        "title": "Buscar uma ação pelo nome",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "<ausente>"
+      },
+      "axAberto": null,
+      "domFechadoDepois": {
+        "tag": "button",
+        "id": "palette-field",
+        "role": "<ausente>",
+        "aria-haspopup": "dialog",
+        "aria-expanded": "<ausente>",
+        "aria-controls": "<ausente>",
+        "aria-label": "Buscar ações",
+        "title": "<ausente>",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "<ausente>"
+      },
+      "axFechadoDepois": {
+        "tipo": "no",
+        "papel": "AXPopUpButton",
+        "subpapel": "",
+        "titulo": "Buscar ações",
+        "descricao": "Buscar ações",
+        "ajuda": "",
+        "domId": "palette-field",
+        "expandido": "0",
+        "expandidoEmNomes": "0",
+        "hasPopup": "1",
+        "popupValue": "dialog",
+        "focado": "0",
+        "frente": "1",
+        "valor": "",
+        "moldura": "968,119,168,29"
+      },
+      "menusAxAbertos": [
+        {
+          "papel": "AXList",
+          "titulo": "Ações da Summa",
+          "descricao": "Ações da Summa",
+          "domId": "command-palette-list",
+          "moldura": "351,252,558,413"
+        },
+        {
+          "papel": "AXStaticText",
+          "titulo": "Abrir PDF no leitor em foco",
+          "descricao": "",
+          "domId": "command-palette-item-1",
+          "moldura": "357,279,548,35"
+        },
+        {
+          "papel": "AXStaticText",
+          "titulo": "Conferir Xournal++ A captura de janela não está disponível neste computador.",
+          "descricao": "",
+          "domId": "command-palette-item-2",
+          "moldura": "357,313,548,35"
+        },
+        {
+          "papel": "AXStaticText",
+          "titulo": "Escolher outra janela… A captura de janela não está disponível neste computador.",
+          "descricao": "",
+          "domId": "command-palette-item-3",
+          "moldura": "357,347,548,35"
+        },
+        {
+          "papel": "AXStaticText",
+          "titulo": "Buscar estudos…",
+          "descricao": "",
+          "domId": "command-palette-item-4",
+          "moldura": "357,381,548,35"
+        },
+        {
+          "papel": "AXStaticText",
+          "titulo": "Revisar hoje",
+          "descricao": "",
+          "domId": "command-palette-item-5",
+          "moldura": "357,415,548,35"
+        },
+        {
+          "papel": "AXStaticText",
+          "titulo": "Anotações",
+          "descricao": "",
+          "domId": "command-palette-item-6",
+          "moldura": "357,449,548,35"
+        },
+        {
+          "papel": "AXStaticText",
+          "titulo": "Estatísticas",
+          "descricao": "",
+          "domId": "command-palette-item-7",
+          "moldura": "357,483,548,35"
+        },
+        {
+          "papel": "AXStaticText",
+          "titulo": "Backup",
+          "descricao": "",
+          "domId": "command-palette-item-8",
+          "moldura": "357,517,548,35"
+        },
+        {
+          "papel": "AXStaticText",
+          "titulo": "Compartilhar",
+          "descricao": "",
+          "domId": "command-palette-item-9",
+          "moldura": "357,551,548,35"
+        },
+        {
+          "papel": "AXStaticText",
+          "titulo": "PDF pelo tutor",
+          "descricao": "",
+          "domId": "command-palette-item-10",
+          "moldura": "357,585,548,35"
+        },
+        {
+          "papel": "AXStaticText",
+          "titulo": "Abrir Xournal++",
+          "descricao": "",
+          "domId": "command-palette-item-11",
+          "moldura": "357,619,548,35"
+        }
+      ],
+      "sondaAberta": [
+        "seq=285 mudou button#palette-field visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"dialog\" aria-expanded=\"<ausente>\" aria-controls=\"<ausente>\" aria-label=\"Buscar ações\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=286 foco input#-[role=combobox] nome=\"Buscar ou executar uma ação da Summa\" dialogo=- dentro=0",
+        "seq=287 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"course-pop\" aria-label=\"<ausente>\" title=\"Trocar de matéria\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=288 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"dialog\" aria-expanded=\"false\" aria-controls=\"study-plan-pop\" aria-label=\"<ausente>\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=289 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"study-pop\" aria-label=\"<ausente>\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=290 mudou button#settings-trigger visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"settings-pop\" aria-label=\"Configurações\" title=\"Configurações\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=291 mudou div#- visivel=1 desabilitado=0 role=\"dialog\" aria-haspopup=\"<ausente>\" aria-expanded=\"<ausente>\" aria-controls=\"<ausente>\" aria-label=\"Buscar ações da Summa\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=292 mudou input#- visivel=1 desabilitado=0 role=\"combobox\" aria-haspopup=\"<ausente>\" aria-expanded=\"true\" aria-controls=\"command-palette-list\" aria-label=\"Buscar ou executar uma ação da Summa\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=293 mudou div#command-palette-list visivel=1 desabilitado=0 role=\"listbox\" aria-haspopup=\"<ausente>\" aria-expanded=\"<ausente>\" aria-controls=\"<ausente>\" aria-label=\"Ações da Summa\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=294 mudou button#palette-field visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"dialog\" aria-expanded=\"<ausente>\" aria-controls=\"<ausente>\" aria-label=\"Buscar ações\" title=\"Buscar uma ação pelo nome\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\""
+      ]
+    },
+    {
+      "chave": "config",
+      "rotulo": "Configurações",
+      "domFechado": {
+        "tag": "button",
+        "id": "settings-trigger",
+        "role": "<ausente>",
+        "aria-haspopup": "true",
+        "aria-expanded": "false",
+        "aria-controls": "settings-pop",
+        "aria-label": "Configurações",
+        "title": "Configurações",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "<ausente>"
+      },
+      "axFechado": {
+        "tipo": "no",
+        "papel": "AXPopUpButton",
+        "subpapel": "",
+        "titulo": "Configurações",
+        "descricao": "Configurações",
+        "ajuda": "Configurações",
+        "domId": "settings-trigger",
+        "expandido": "0",
+        "expandidoEmNomes": "0",
+        "hasPopup": "1",
+        "popupValue": "menu",
+        "focado": "0",
+        "frente": "0",
+        "valor": "",
+        "moldura": "1140,119,28,29"
+      },
+      "aberto": true,
+      "domAberto": {
+        "tag": "button",
+        "id": "settings-trigger",
+        "role": "<ausente>",
+        "aria-haspopup": "true",
+        "aria-expanded": "true",
+        "aria-controls": "settings-pop",
+        "aria-label": "Configurações",
+        "title": "<ausente>",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "<ausente>"
+      },
+      "axAberto": {
+        "tipo": "no",
+        "papel": "AXPopUpButton",
+        "subpapel": "",
+        "titulo": "Configurações",
+        "descricao": "Configurações",
+        "ajuda": "",
+        "domId": "settings-trigger",
+        "expandido": "0",
+        "expandidoEmNomes": "0",
+        "hasPopup": "1",
+        "popupValue": "menu",
+        "focado": "0",
+        "frente": "1",
+        "valor": "",
+        "moldura": "1140,119,28,29"
+      },
+      "domFechadoDepois": {
+        "tag": "button",
+        "id": "settings-trigger",
+        "role": "<ausente>",
+        "aria-haspopup": "true",
+        "aria-expanded": "false",
+        "aria-controls": "settings-pop",
+        "aria-label": "Configurações",
+        "title": "<ausente>",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "<ausente>"
+      },
+      "axFechadoDepois": {
+        "tipo": "no",
+        "papel": "AXPopUpButton",
+        "subpapel": "",
+        "titulo": "Configurações",
+        "descricao": "Configurações",
+        "ajuda": "",
+        "domId": "settings-trigger",
+        "expandido": "0",
+        "expandidoEmNomes": "0",
+        "hasPopup": "1",
+        "popupValue": "menu",
+        "focado": "0",
+        "frente": "1",
+        "valor": "",
+        "moldura": "1140,119,28,29"
+      },
+      "sondaAberta": [
+        "seq=108 mudou button#settings-trigger visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"settings-pop\" aria-label=\"Configurações\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=109 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"course-pop\" aria-label=\"<ausente>\" title=\"Trocar de matéria\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=110 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"dialog\" aria-expanded=\"false\" aria-controls=\"study-plan-pop\" aria-label=\"<ausente>\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=111 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"study-pop\" aria-label=\"<ausente>\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=112 mudou button#settings-trigger visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"true\" aria-controls=\"settings-pop\" aria-label=\"Configurações\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\""
+      ],
+      "menusAxAbertos": [
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "settings-pop",
+          "moldura": "980,145,188,184"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "790,556,390,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        }
+      ]
+    },
+    {
+      "chave": "sessao",
+      "rotulo": "Sessão",
+      "domFechado": {
+        "tag": "button",
+        "id": "session-title",
+        "role": "<ausente>",
+        "aria-haspopup": "dialog",
+        "aria-expanded": "false",
+        "aria-controls": "conversations-pop",
+        "aria-label": "Sessão: Sessão de 16/12, 10:05. Abrir a lista de sessões da matéria",
+        "title": "Sessões da matéria",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "<ausente>"
+      },
+      "axFechado": {
+        "tipo": "no",
+        "papel": "AXPopUpButton",
+        "subpapel": "",
+        "titulo": "Sessão: Sessão de 16/12, 10:05. Abrir a lista de sessões da matéria",
+        "descricao": "Sessão: Sessão de 16/12, 10:05. Abrir a lista de sessões da matéria",
+        "ajuda": "",
+        "domId": "session-title",
+        "expandido": "0",
+        "expandidoEmNomes": "0",
+        "hasPopup": "1",
+        "popupValue": "dialog",
+        "focado": "0",
+        "frente": "0",
+        "valor": "",
+        "moldura": "802,164,274,24"
+      },
+      "aberto": true,
+      "domAberto": {
+        "tag": "button",
+        "id": "session-title",
+        "role": "<ausente>",
+        "aria-haspopup": "dialog",
+        "aria-expanded": "true",
+        "aria-controls": "conversations-pop",
+        "aria-label": "Sessão: Sessão de 16/12, 10:05. Abrir a lista de sessões da matéria",
+        "title": "Sessões da matéria",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "<ausente>"
+      },
+      "axAberto": {
+        "tipo": "no",
+        "papel": "AXPopUpButton",
+        "subpapel": "",
+        "titulo": "Sessão: Sessão de 16/12, 10:05. Abrir a lista de sessões da matéria",
+        "descricao": "Sessão: Sessão de 16/12, 10:05. Abrir a lista de sessões da matéria",
+        "ajuda": "Sessões da matéria",
+        "domId": "session-title",
+        "expandido": "0",
+        "expandidoEmNomes": "0",
+        "hasPopup": "1",
+        "popupValue": "dialog",
+        "focado": "0",
+        "frente": "1",
+        "valor": "",
+        "moldura": "802,164,274,24"
+      },
+      "domFechadoDepois": {
+        "tag": "button",
+        "id": "session-title",
+        "role": "<ausente>",
+        "aria-haspopup": "dialog",
+        "aria-expanded": "false",
+        "aria-controls": "conversations-pop",
+        "aria-label": "Sessão: Sessão de 16/12, 10:05. Abrir a lista de sessões da matéria",
+        "title": "<ausente>",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "<ausente>"
+      },
+      "axFechadoDepois": {
+        "tipo": "no",
+        "papel": "AXPopUpButton",
+        "subpapel": "",
+        "titulo": "Sessão: Sessão de 16/12, 10:05. Abrir a lista de sessões da matéria",
+        "descricao": "Sessão: Sessão de 16/12, 10:05. Abrir a lista de sessões da matéria",
+        "ajuda": "",
+        "domId": "session-title",
+        "expandido": "0",
+        "expandidoEmNomes": "0",
+        "hasPopup": "1",
+        "popupValue": "dialog",
+        "focado": "1",
+        "frente": "1",
+        "valor": "",
+        "moldura": "802,164,274,24"
+      },
+      "sondaAberta": [
+        "seq=117 foco section#chat[role=-] nome=\"Sessão de 16/12, 10:05Curso sintético B9 Sessão de 16/12, 10\" dialogo=- dentro=0",
+        "seq=118 mudou button#settings-trigger visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"settings-pop\" aria-label=\"Configurações\" title=\"Configurações\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=119 mudou button#session-title visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"dialog\" aria-expanded=\"false\" aria-controls=\"conversations-pop\" aria-label=\"Sessão: Sessão de 16/12, 10:05. Abrir a lista de sessões da matéria\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=120 foco input#conv-search[role=combobox] nome=\"Buscar sessões\" dialogo=- dentro=0",
+        "seq=121 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"course-pop\" aria-label=\"<ausente>\" title=\"Trocar de matéria\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=122 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"dialog\" aria-expanded=\"false\" aria-controls=\"study-plan-pop\" aria-label=\"<ausente>\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=123 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"study-pop\" aria-label=\"<ausente>\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=124 mudou button#settings-trigger visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"settings-pop\" aria-label=\"Configurações\" title=\"Configurações\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=125 mudou button#chat-collapse visivel=0 desabilitado=0 role=\"menuitem\" aria-haspopup=\"<ausente>\" aria-expanded=\"true\" aria-controls=\"<ausente>\" aria-label=\"<ausente>\" title=\"Recolher o tutor (⌘\\\\)\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=126 mudou div#conversations-pop visivel=1 desabilitado=0 role=\"dialog\" aria-haspopup=\"<ausente>\" aria-expanded=\"<ausente>\" aria-controls=\"<ausente>\" aria-label=\"Sessões da matéria\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=127 mudou button#session-title visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"dialog\" aria-expanded=\"true\" aria-controls=\"conversations-pop\" aria-label=\"Sessão: Sessão de 16/12, 10:05. Abrir a lista de sessões da matéria\" title=\"Sessões da matéria\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\""
+      ],
+      "menusAxAbertos": [
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "790,556,390,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        }
+      ]
+    },
+    {
+      "chave": "nova-sessao",
+      "rotulo": "Sessão nova",
+      "domFechado": {
+        "tag": "button",
+        "id": "new-session",
+        "role": "<ausente>",
+        "aria-haspopup": "<ausente>",
+        "aria-expanded": "false",
+        "aria-controls": "new-session-pop",
+        "aria-label": "Nova sessão",
+        "title": "Nova sessão",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "<ausente>"
+      },
+      "axFechado": {
+        "tipo": "no",
+        "papel": "AXButton",
+        "subpapel": "",
+        "titulo": "Nova sessão",
+        "descricao": "Nova sessão",
+        "ajuda": "Nova sessão",
+        "domId": "new-session",
+        "expandido": "0",
+        "expandidoEmNomes": "1",
+        "hasPopup": "0",
+        "popupValue": "false",
+        "focado": "0",
+        "frente": "0",
+        "valor": "",
+        "moldura": "1114,162,28,28"
+      },
+      "aberto": null,
+      "domAberto": null,
+      "axAberto": null,
+      "domFechadoDepois": null,
+      "axFechadoDepois": null
+    },
+    {
+      "chave": "chat-more",
+      "rotulo": "Mais opções do tutor",
+      "domFechado": {
+        "tag": "button",
+        "id": "chat-more",
+        "role": "<ausente>",
+        "aria-haspopup": "menu",
+        "aria-expanded": "false",
+        "aria-controls": "chat-more-pop",
+        "aria-label": "Mais opções do tutor",
+        "title": "Mais opções",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "<ausente>"
+      },
+      "axFechado": {
+        "tipo": "no",
+        "papel": "AXPopUpButton",
+        "subpapel": "",
+        "titulo": "Mais opções do tutor",
+        "descricao": "Mais opções do tutor",
+        "ajuda": "Mais opções",
+        "domId": "chat-more",
+        "expandido": "0",
+        "expandidoEmNomes": "0",
+        "hasPopup": "1",
+        "popupValue": "menu",
+        "focado": "0",
+        "frente": "0",
+        "valor": "",
+        "moldura": "1146,162,28,28"
+      },
+      "aberto": true,
+      "domAberto": {
+        "tag": "button",
+        "id": "chat-more",
+        "role": "<ausente>",
+        "aria-haspopup": "menu",
+        "aria-expanded": "true",
+        "aria-controls": "chat-more-pop",
+        "aria-label": "Mais opções do tutor",
+        "title": "<ausente>",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "<ausente>"
+      },
+      "axAberto": {
+        "tipo": "no",
+        "papel": "AXPopUpButton",
+        "subpapel": "",
+        "titulo": "Mais opções do tutor",
+        "descricao": "Mais opções do tutor",
+        "ajuda": "",
+        "domId": "chat-more",
+        "expandido": "0",
+        "expandidoEmNomes": "0",
+        "hasPopup": "1",
+        "popupValue": "menu",
+        "focado": "0",
+        "frente": "1",
+        "valor": "",
+        "moldura": "1146,162,28,28"
+      },
+      "domFechadoDepois": {
+        "tag": "button",
+        "id": "chat-more",
+        "role": "<ausente>",
+        "aria-haspopup": "menu",
+        "aria-expanded": "false",
+        "aria-controls": "chat-more-pop",
+        "aria-label": "Mais opções do tutor",
+        "title": "<ausente>",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "<ausente>"
+      },
+      "axFechadoDepois": {
+        "tipo": "no",
+        "papel": "AXPopUpButton",
+        "subpapel": "",
+        "titulo": "Mais opções do tutor",
+        "descricao": "Mais opções do tutor",
+        "ajuda": "",
+        "domId": "chat-more",
+        "expandido": "0",
+        "expandidoEmNomes": "0",
+        "hasPopup": "1",
+        "popupValue": "menu",
+        "focado": "0",
+        "frente": "1",
+        "valor": "",
+        "moldura": "1146,162,28,28"
+      },
+      "sondaAberta": [
+        "seq=131 foco section#chat[role=-] nome=\"Sessão de 16/12, 10:05Curso sintético B9 Sessão de 16/12, 10\" dialogo=- dentro=0",
+        "seq=132 mudou button#session-title visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"dialog\" aria-expanded=\"false\" aria-controls=\"conversations-pop\" aria-label=\"Sessão: Sessão de 16/12, 10:05. Abrir a lista de sessões da matéria\" title=\"Sessões da matéria\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=133 mudou button#chat-more visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"menu\" aria-expanded=\"false\" aria-controls=\"chat-more-pop\" aria-label=\"Mais opções do tutor\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=134 mudou button#chat-collapse visivel=1 desabilitado=0 role=\"menuitem\" aria-haspopup=\"<ausente>\" aria-expanded=\"true\" aria-controls=\"<ausente>\" aria-label=\"<ausente>\" title=\"Recolher o tutor (⌘\\\\)\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=135 mudou div#chat-more-pop visivel=1 desabilitado=0 role=\"menu\" aria-haspopup=\"<ausente>\" aria-expanded=\"<ausente>\" aria-controls=\"<ausente>\" aria-label=\"Mais opções do tutor\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=136 mudou button#chat-more visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"menu\" aria-expanded=\"true\" aria-controls=\"chat-more-pop\" aria-label=\"Mais opções do tutor\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=137 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"course-pop\" aria-label=\"<ausente>\" title=\"Trocar de matéria\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=138 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"dialog\" aria-expanded=\"false\" aria-controls=\"study-plan-pop\" aria-label=\"<ausente>\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=139 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"study-pop\" aria-label=\"<ausente>\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=140 mudou button#settings-trigger visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"settings-pop\" aria-label=\"Configurações\" title=\"Configurações\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\""
+      ],
+      "menusAxAbertos": [
+        {
+          "papel": "AXMenu",
+          "titulo": "Mais opções do tutor",
+          "descricao": "Mais opções do tutor",
+          "domId": "chat-more-pop",
+          "moldura": "934,200,240,193"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "790,556,390,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        }
+      ]
+    },
+    {
+      "chave": "attach",
+      "rotulo": "Anexar",
+      "domFechado": {
+        "tag": "button",
+        "id": "attach",
+        "role": "<ausente>",
+        "aria-haspopup": "menu",
+        "aria-expanded": "false",
+        "aria-controls": "attach-pop attach-pin-pop",
+        "aria-label": "Anexar",
+        "title": "Anexar (⌘V)",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "<ausente>"
+      },
+      "axFechado": {
+        "tipo": "no",
+        "papel": "AXPopUpButton",
+        "subpapel": "",
+        "titulo": "Anexar",
+        "descricao": "Anexar",
+        "ajuda": "Anexar (⌘V)",
+        "domId": "attach",
+        "expandido": "0",
+        "expandidoEmNomes": "0",
+        "hasPopup": "1",
+        "popupValue": "menu",
+        "focado": "0",
+        "frente": "0",
+        "valor": "",
+        "moldura": "811,667,32,32"
+      },
+      "aberto": true,
+      "domAberto": {
+        "tag": "button",
+        "id": "attach",
+        "role": "<ausente>",
+        "aria-haspopup": "menu",
+        "aria-expanded": "true",
+        "aria-controls": "attach-pop attach-pin-pop",
+        "aria-label": "Anexar",
+        "title": "Anexar (⌘V)",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "<ausente>"
+      },
+      "axAberto": {
+        "tipo": "no",
+        "papel": "AXPopUpButton",
+        "subpapel": "",
+        "titulo": "Anexar",
+        "descricao": "Anexar",
+        "ajuda": "Anexar (⌘V)",
+        "domId": "attach",
+        "expandido": "0",
+        "expandidoEmNomes": "0",
+        "hasPopup": "1",
+        "popupValue": "menu",
+        "focado": "0",
+        "frente": "1",
+        "valor": "",
+        "moldura": "811,667,32,32"
+      },
+      "domFechadoDepois": {
+        "tag": "button",
+        "id": "attach",
+        "role": "<ausente>",
+        "aria-haspopup": "menu",
+        "aria-expanded": "false",
+        "aria-controls": "attach-pop attach-pin-pop",
+        "aria-label": "Anexar",
+        "title": "<ausente>",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "<ausente>"
+      },
+      "axFechadoDepois": {
+        "tipo": "no",
+        "papel": "AXPopUpButton",
+        "subpapel": "",
+        "titulo": "Anexar",
+        "descricao": "Anexar",
+        "ajuda": "",
+        "domId": "attach",
+        "expandido": "0",
+        "expandidoEmNomes": "0",
+        "hasPopup": "1",
+        "popupValue": "menu",
+        "focado": "1",
+        "frente": "1",
+        "valor": "",
+        "moldura": "811,667,32,32"
+      },
+      "sondaAberta": [
+        "seq=143 mudou button#chat-more visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"menu\" aria-expanded=\"false\" aria-controls=\"chat-more-pop\" aria-label=\"Mais opções do tutor\" title=\"Mais opções\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=144 mudou button#attach visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"menu\" aria-expanded=\"false\" aria-controls=\"attach-pop attach-pin-pop\" aria-label=\"Anexar\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=145 foco button#attach-file[role=menuitem] nome=\"Imagem ou PDF\" dialogo=- dentro=0",
+        "seq=146 mudou div#attach-pop visivel=1 desabilitado=0 role=\"menu\" aria-haspopup=\"<ausente>\" aria-expanded=\"<ausente>\" aria-controls=\"<ausente>\" aria-label=\"Anexar\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=147 mudou button#attach visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"menu\" aria-expanded=\"true\" aria-controls=\"attach-pop attach-pin-pop\" aria-label=\"Anexar\" title=\"Anexar (⌘V)\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=148 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"course-pop\" aria-label=\"<ausente>\" title=\"Trocar de matéria\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=149 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"dialog\" aria-expanded=\"false\" aria-controls=\"study-plan-pop\" aria-label=\"<ausente>\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=150 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"study-pop\" aria-label=\"<ausente>\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=151 mudou button#settings-trigger visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"settings-pop\" aria-label=\"Configurações\" title=\"Configurações\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\""
+      ],
+      "menusAxAbertos": [
+        {
+          "papel": "AXMenu",
+          "titulo": "Anexar",
+          "descricao": "Anexar",
+          "domId": "attach-pop",
+          "moldura": "811,597,196,66"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "790,556,390,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        }
+      ]
+    },
+    {
+      "chave": "modelo",
+      "rotulo": "Indicador de modelo",
+      "domFechado": {
+        "tag": "button",
+        "id": "model-indicator",
+        "role": "<ausente>",
+        "aria-haspopup": "dialog",
+        "aria-expanded": "false",
+        "aria-controls": "model-pop",
+        "aria-label": "Tutor ligado: automático. Trocar modelo e esforço.",
+        "title": "<ausente>",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "on"
+      },
+      "axFechado": {
+        "tipo": "no",
+        "papel": "AXPopUpButton",
+        "subpapel": "",
+        "titulo": "Tutor ligado: automático. Trocar modelo e esforço.",
+        "descricao": "Tutor ligado: automático. Trocar modelo e esforço.",
+        "ajuda": "",
+        "domId": "model-indicator",
+        "expandido": "0",
+        "expandidoEmNomes": "0",
+        "hasPopup": "1",
+        "popupValue": "dialog",
+        "focado": "0",
+        "frente": "0",
+        "valor": "",
+        "moldura": "1061,708,108,24"
+      },
+      "aberto": true,
+      "domAberto": {
+        "tag": "button",
+        "id": "model-indicator",
+        "role": "<ausente>",
+        "aria-haspopup": "dialog",
+        "aria-expanded": "true",
+        "aria-controls": "model-pop",
+        "aria-label": "Tutor ligado: automático. Trocar modelo e esforço.",
+        "title": "<ausente>",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "on"
+      },
+      "axAberto": {
+        "tipo": "no",
+        "papel": "AXPopUpButton",
+        "subpapel": "",
+        "titulo": "Tutor ligado: automático. Trocar modelo e esforço.",
+        "descricao": "Tutor ligado: automático. Trocar modelo e esforço.",
+        "ajuda": "",
+        "domId": "model-indicator",
+        "expandido": "0",
+        "expandidoEmNomes": "0",
+        "hasPopup": "1",
+        "popupValue": "dialog",
+        "focado": "0",
+        "frente": "1",
+        "valor": "",
+        "moldura": "1061,708,108,24"
+      },
+      "domFechadoDepois": {
+        "tag": "button",
+        "id": "model-indicator",
+        "role": "<ausente>",
+        "aria-haspopup": "dialog",
+        "aria-expanded": "false",
+        "aria-controls": "model-pop",
+        "aria-label": "Tutor ligado: automático. Trocar modelo e esforço.",
+        "title": "<ausente>",
+        "hidden": "<ausente>",
+        "open": "<ausente>",
+        "data-state": "on"
+      },
+      "axFechadoDepois": {
+        "tipo": "no",
+        "papel": "AXPopUpButton",
+        "subpapel": "",
+        "titulo": "Tutor ligado: automático. Trocar modelo e esforço.",
+        "descricao": "Tutor ligado: automático. Trocar modelo e esforço.",
+        "ajuda": "",
+        "domId": "model-indicator",
+        "expandido": "0",
+        "expandidoEmNomes": "0",
+        "hasPopup": "1",
+        "popupValue": "dialog",
+        "focado": "0",
+        "frente": "1",
+        "valor": "",
+        "moldura": "1061,708,108,24"
+      },
+      "sondaAberta": [
+        "seq=157 mudou button#attach visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"menu\" aria-expanded=\"false\" aria-controls=\"attach-pop attach-pin-pop\" aria-label=\"Anexar\" title=\"Anexar (⌘V)\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=158 foco section#chat[role=-] nome=\"Sessão de 16/12, 10:05Curso sintético B9 Sessão de 16/12, 10\" dialogo=- dentro=0",
+        "seq=159 mudou button#chat-collapse visivel=0 desabilitado=0 role=\"menuitem\" aria-haspopup=\"<ausente>\" aria-expanded=\"true\" aria-controls=\"<ausente>\" aria-label=\"<ausente>\" title=\"Recolher o tutor (⌘\\\\)\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=160 mudou div#model-pop visivel=1 desabilitado=0 role=\"dialog\" aria-haspopup=\"<ausente>\" aria-expanded=\"<ausente>\" aria-controls=\"<ausente>\" aria-label=\"Modelo e esforço\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=161 mudou button#model-indicator visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"dialog\" aria-expanded=\"true\" aria-controls=\"model-pop\" aria-label=\"Tutor ligado: automático. Trocar modelo e esforço.\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"on\"",
+        "seq=162 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"course-pop\" aria-label=\"<ausente>\" title=\"Trocar de matéria\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=163 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"dialog\" aria-expanded=\"false\" aria-controls=\"study-plan-pop\" aria-label=\"<ausente>\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=164 mudou button#- visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"study-pop\" aria-label=\"<ausente>\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=165 mudou button#settings-trigger visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"settings-pop\" aria-label=\"Configurações\" title=\"Configurações\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=166 mudou summa-composer#composer-field visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"listbox\" aria-expanded=\"false\" aria-controls=\"slash-list\" aria-label=\"Mensagem para o tutor\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=167 mudou button#model-indicator visivel=1 desabilitado=0 role=\"<ausente>\" aria-haspopup=\"dialog\" aria-expanded=\"true\" aria-controls=\"model-pop\" aria-label=\"Tutor ligado: automático. Trocar modelo e esforço.\" title=\"<ausente>\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"on\"",
+        "seq=168 mudou button#chat-collapse visivel=0 desabilitado=0 role=\"menuitem\" aria-haspopup=\"<ausente>\" aria-expanded=\"true\" aria-controls=\"<ausente>\" aria-label=\"<ausente>\" title=\"Recolher o tutor (⌘\\\\)\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\"",
+        "seq=169 mudou button#chat-collapse visivel=0 desabilitado=0 role=\"menuitem\" aria-haspopup=\"<ausente>\" aria-expanded=\"true\" aria-controls=\"<ausente>\" aria-label=\"<ausente>\" title=\"Recolher o tutor (⌘\\\\)\" hidden=\"<ausente>\" open=\"<ausente>\" data-state=\"<ausente>\""
+      ],
+      "menusAxAbertos": [
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "790,556,390,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        },
+        {
+          "papel": "AXMenu",
+          "titulo": "",
+          "descricao": "",
+          "domId": "",
+          "moldura": "80,112,1100,10"
+        }
+      ]
+    }
+  ],
+  "principal": {
+    "focoInicial": {
+      "tipo": "foco",
+      "papel": "AXTextArea",
+      "subpapel": "",
+      "titulo": "Mensagem para o tutor",
+      "descricao": "Mensagem para o tutor",
+      "ajuda": "",
+      "domId": "prompt",
+      "expandido": "0",
+      "expandidoEmNomes": "0",
+      "hasPopup": "1",
+      "popupValue": "listbox",
+      "focado": "1",
+      "frente": "1",
+      "valor": "Pergunte… ",
+      "moldura": "811,587,346,72"
+    },
+    "domInicial": {
+      "descritor": "div#prompt[role=textbox] nome=\"Mensagem para o tutor\"",
+      "dialogo": "-",
+      "dentro": "0"
+    },
+    "tentativas": 1,
+    "tabs": 34,
+    "focosDom": 33
+  },
+  "modal": {
+    "focoInicial": {
+      "tipo": "foco",
+      "papel": "AXTextField",
+      "subpapel": "AXSearchField",
+      "titulo": "Buscar",
+      "descricao": "Buscar",
+      "ajuda": "",
+      "domId": "settings-search",
+      "expandido": "0",
+      "expandidoEmNomes": "0",
+      "hasPopup": "0",
+      "popupValue": "false",
+      "focado": "1",
+      "frente": "1",
+      "valor": "",
+      "moldura": "96,178,255,41"
+    },
+    "domInicial": null,
+    "tentativas": 1,
+    "tabs": 34,
+    "focosDom": 32
+  }
+}

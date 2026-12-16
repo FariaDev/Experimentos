@@ -6305,6 +6305,75 @@ async function sondarProvaLateral(modo) {
     registrarReal('sondaLeitorSel', 'fim');
     return;
   }
+  if (modo === 'acessmac') {
+    /* acessibilidade-mac: instrumentação inerte fora da env de prova.
+       Publica no desk.log o DOM dos pop-ups (papel, aria-haspopup,
+       aria-expanded, aria-controls, rótulo, hidden/open), cada foco
+       (activeElement) e as mudanças desses atributos, para cruzar com
+       a árvore AX do macOS e com os Tab reais. Cada linha fica abaixo
+       do corte de 500 caracteres do registrar_log. */
+    let seqMac = 0;
+    const publicarMac = (/** @type {string} */ texto) => {
+      seqMac += 1;
+      const linha = `seq=${seqMac} ${texto}`.slice(0, 460);
+      void invoke('registrar_log', {mensagem: `SUMMA_CASCA REAL desk.sondaAcessMac ${linha}`}).catch(() => {});
+    };
+    const nomeMac = (/** @type {Element} */ el) =>
+      (el.getAttribute('aria-label') || el.getAttribute('title') || (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 60)).trim();
+    const descreverMac = (/** @type {unknown} */ el) => {
+      if (!(el instanceof Element)) return '(nenhum)';
+      return `${el.tagName.toLowerCase()}#${el.id || '-'}[role=${el.getAttribute('role') || '-'}] nome=${JSON.stringify(nomeMac(el))}`;
+    };
+    const attrsMac = (/** @type {Element} */ el) => {
+      const chaves = ['role', 'aria-haspopup', 'aria-expanded', 'aria-controls', 'aria-label', 'title', 'hidden', 'open', 'data-state'];
+      const visivel = el.getClientRects().length > 0 ? '1' : '0';
+      const desabilitado = el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true' ? '1' : '0';
+      return `visivel=${visivel} desabilitado=${desabilitado} ` + chaves.map((chave) => `${chave}=${JSON.stringify(el.getAttribute(chave) ?? '<ausente>')}`).join(' ');
+    };
+    const seletorMac = '[aria-haspopup], [aria-expanded], [role="menu"], [role="dialog"], [role="listbox"], [role="combobox"], dialog';
+    const ehAlvoMac = (/** @type {Element} */ el) => {
+      try { return el.matches(seletorMac); } catch { return false; }
+    };
+    const publicarDomMac = (/** @type {string} */ motivo, /** @type {Element[]} */ elementos) => {
+      for (const el of elementos) {
+        publicarMac(`dom=${motivo} ${el.tagName.toLowerCase()}#${el.id || '-'} ${attrsMac(el)}`);
+      }
+    };
+    const prontaMac = await esperarSonda(() => !!document.querySelector('#settings-trigger')
+      && !!document.querySelector('#palette-field') && !!document.querySelector('#attach')
+      && (document.querySelector('#settings-pop')?.childElementCount ?? 0) > 0
+      && (document.querySelector('#course-menu-label')?.textContent || '').trim() !== '', 40000);
+    publicarMac(`pronto=${prontaMac ? 1 : 0}`);
+    if (!prontaMac) return;
+    await new Promise((resolver) => setTimeout(resolver, 500));
+    const todosMac = () => [...document.querySelectorAll(seletorMac)].filter((el) => el instanceof Element);
+    publicarDomMac('inicial', todosMac());
+    document.addEventListener('focusin', () => {
+      const dialogo = document.activeElement?.closest?.('dialog[open]');
+      publicarMac(`foco ${descreverMac(document.activeElement)} dialogo=${dialogo?.id || '-'} dentro=${dialogo ? 1 : 0}`);
+    }, true);
+    new MutationObserver((mudancas) => {
+      const alterados = new Set();
+      for (const m of mudancas) {
+        if (m.type === 'attributes' && m.target instanceof Element && ehAlvoMac(m.target)) alterados.add(m.target);
+        if (m.type === 'childList') {
+          for (const no of m.addedNodes) {
+            if (!(no instanceof Element)) continue;
+            if (ehAlvoMac(no)) alterados.add(no);
+            no.querySelectorAll(seletorMac).forEach((filho) => alterados.add(filho));
+          }
+        }
+      }
+      if (!alterados.size) return;
+      setTimeout(() => {
+        for (const el of alterados) publicarMac(`mudou ${el.tagName.toLowerCase()}#${el.id || '-'} ${attrsMac(el)}`);
+      }, 60);
+    }).observe(document.body, {
+      subtree: true, attributes: true, childList: true,
+      attributeFilter: ['aria-expanded', 'hidden', 'open', 'aria-haspopup', 'aria-controls', 'role', 'aria-label', 'title', 'data-state'],
+    });
+    return;
+  }
   if (modo === 'acess16') {
     /* B.11 fatia 16: auditoria de acessibilidade. Inventário dos
        tabbables da mesa (o nome que cada um anuncia), vigia de foco
