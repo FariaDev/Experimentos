@@ -225,23 +225,63 @@ fn garantir_atalho_iniciar_windows() {
         eprintln!("[casca-notify] atalho Iniciar: APPDATA ausente (esperado o caminho de %APPDATA%); pulando");
         return;
     };
-    let caminho = caminho_atalho_iniciar(std::path::Path::new(&appdata));
     let esperado = detalhes_esperados(&exe);
+    // O atalho do usuário (o da fiel) é garantido sempre; os comuns
+    // existentes (o MSI grava em %ProgramData%\...\Programs\Summa\Summa.lnk)
+    // são atualizados no lugar quando dá para gravar.
+    let caminho_usuario = caminho_atalho_iniciar(std::path::Path::new(&appdata));
+    garantir_um_atalho(&caminho_usuario, &esperado);
+    let Some(programdata) = std::env::var_os("ProgramData").filter(|v| !v.is_empty()) else {
+        return;
+    };
+    let raiz_comum = std::path::Path::new(&programdata)
+        .join("Microsoft")
+        .join("Windows")
+        .join("Start Menu")
+        .join("Programs");
+    for caminho in achar_summa_lnk(&raiz_comum, 3) {
+        if caminho != caminho_usuario {
+            garantir_um_atalho(&caminho, &esperado);
+        }
+    }
+}
+
+/// Acha `Summa.lnk` sob `raiz` até `profundidade` níveis (o NSIS põe em
+/// `Programs\Summa.lnk`; o MSI, em `Programs\Summa\Summa.lnk`).
+pub fn achar_summa_lnk(raiz: &std::path::Path, profundidade: u32) -> Vec<std::path::PathBuf> {
+    let mut achados = Vec::new();
+    let Ok(entradas) = std::fs::read_dir(raiz) else { return achados };
+    for entrada in entradas.flatten() {
+        let caminho = entrada.path();
+        if caminho.is_dir() {
+            if profundidade > 0 {
+                achados.extend(achar_summa_lnk(&caminho, profundidade - 1));
+            }
+        } else if caminho.file_name().is_some_and(|n| n == std::ffi::OsStr::new("Summa.lnk")) {
+            achados.push(caminho);
+        }
+    }
+    achados.sort();
+    achados
+}
+
+#[cfg(target_os = "windows")]
+fn garantir_um_atalho(caminho: &std::path::Path, esperado: &DetalhesAtalho) {
     if let Some(pai) = caminho.parent() {
         if let Err(erro) = std::fs::create_dir_all(pai) {
             eprintln!("[casca-notify] atalho Iniciar: pasta {} não criada: {erro}", pai.display());
             return;
         }
     }
-    if let Some(atual) = ler_detalhes_atalho(&caminho) {
-        if mesmo_atalho(&atual, &esperado) {
+    if let Some(atual) = ler_detalhes_atalho(caminho) {
+        if mesmo_atalho(&atual, esperado) {
             eprintln!("[casca-notify] atalho Iniciar já confere: {}", caminho.display());
             return;
         }
     }
-    match gravar_atalho(&caminho, &esperado) {
+    match gravar_atalho(caminho, esperado) {
         Ok(()) => eprintln!("[casca-notify] atalho Iniciar garantido: {} AUMID={AUMID_FIEL}", caminho.display()),
-        Err(erro) => eprintln!("[casca-notify] atalho Iniciar não atualizado: {erro}"),
+        Err(erro) => eprintln!("[casca-notify] atalho Iniciar não atualizado: {}: {erro}", caminho.display()),
     }
 }
 
@@ -545,6 +585,21 @@ mod testes_notificacao {
             .join("Summa")
             .join("summa-nativo-tauri.exe");
         assert!(!exe_em_desenvolvimento(&instalado));
+    }
+
+    #[test]
+    fn achar_summa_lnk_encontra_na_raiz_e_na_subpasta() {
+        let base = std::env::temp_dir().join(format!("summa-teste-atalho-{}", std::process::id()));
+        let sub = base.join("Summa");
+        std::fs::create_dir_all(&sub).unwrap();
+        std::fs::write(base.join("Summa.lnk"), b"").unwrap();
+        std::fs::write(sub.join("Summa.lnk"), b"").unwrap();
+        std::fs::write(base.join("Outro.lnk"), b"").unwrap();
+        let achados = achar_summa_lnk(&base, 3);
+        let _ = std::fs::remove_dir_all(&base);
+        assert_eq!(achados.len(), 2, "achados: {achados:?}");
+        assert!(achados.contains(&base.join("Summa.lnk")));
+        assert!(achados.contains(&sub.join("Summa.lnk")));
     }
 
     #[test]
