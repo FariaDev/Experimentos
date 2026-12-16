@@ -642,3 +642,148 @@ PNGs e relatórios em `capturas-opencode-popover-rolagem/r3/`.
 - Código, módulo, casca gerada, Rust, scripts, testes, capturas e provas da
   rodada 3: ``2b3debf71191e3a33a623d4967a01ca054235020`` (local, sem push, sem trailer). Este documento entra
   em commit de fechamento próprio na mesma branch.
+
+## Rodada 4 (16/12/2026)
+
+Trabalho só nesta worktree (`t3/opencode-popover-rolagem`, base `264db558`);
+`casca-real/src`, `ESTADO.md`, `PARIDADE.md`, `scripts/build-macos-assinado.sh`
+e `.github/workflows/summa-nativo-tauri-builds.yml` intocados. Sem subagentes,
+stash, push ou trailer. Nenhuma captura nova: o pedido é a feature e as provas
+(a)/(b).
+
+### Feature `prova-zen` (desligada por padrão)
+
+- **Sem feature parecida para reutilizar**: `src-tauri/Cargo.toml` só tinha
+  `atualizador` e `atualizador-teste` (outra fatia); criei `prova-zen = []`,
+  sem `default`.
+- **`src-tauri/src/tutor.rs`**: `zen_ao_vivo_do_arquivo_prova` e a leitura de
+  `SUMMA_NATIVO_ZEN_PROVA` (`zen_ao_vivo_sem_rede_da_prova`) ficam atrás de
+  `#[cfg(feature = "prova-zen")]`. Sem a feature, o ramo sem rede devolve
+  `None` como na fase-1 e o texto da variável não é compilado.
+- **Comando do build da prova** documentado no cabeçalho de
+  `scripts/provar-tauri-opencode-popover-rolagem.mjs` e no novo
+  `scripts/construir-prova-opencode-popover-rolagem.sh` (pela trava, só
+  `.app`, piso 15 GB):
+
+  ```sh
+  CARGO_HOME="/Volumes/Hd 1tb/summa-slices/cargo-home" \
+  CARGO_TARGET_DIR="$HOME/Library/Caches/summa-nativo/target-tauri" \
+  sh scripts/construir-prova-opencode-popover-rolagem.sh
+  # equivale a, em summa-nativo/tauri:
+  # ../comum/pesado.sh ./node_modules/.bin/tauri build --features prova-zen \
+  #   --config '{"bundle":{"macOS":{"signingIdentity":"Learning Canvas Code Signing"}}}' \
+  #   --bundles app
+  ```
+- `build-macos-assinado.sh` e o workflow seguem sem citar `prova-zen`
+  (guarda no teste JS da fatia).
+
+### (a) testes Rust pela trava (com e sem a feature)
+
+- **Sem a feature** (`CARGO_HOME=... CARGO_TARGET_DIR=... ../comum/pesado.sh
+  cargo test --manifest-path src-tauri/Cargo.toml --offline --release --lib
+  test_tutor::zen`):
+
+  ```
+  running 2 tests
+  test tutor::test_tutor::zen_ao_vivo_so_fica_sem_rede_com_o_marcador_do_isolamento ... ok
+  test tutor::test_tutor::zen_sem_a_feature_devolve_none_mesmo_com_arquivo_de_prova_valido ... ok
+  test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 355 filtered out
+  ```
+
+  O teste sem a feature grava um arquivo Zen válido, põe
+  `SUMMA_NATIVO_SEM_REDE=1` e `SUMMA_NATIVO_ZEN_PROVA=<arquivo>` e chama
+  `casca_zen_ao_vivo()` → `None`. Log:
+  `capturas-opencode-popover-rolagem/r4/logs/cargo-test-sem-feature.log`.
+
+- **Com a feature** (`... cargo test ... --features prova-zen`):
+
+  ```
+  running 3 tests
+  test tutor::test_tutor::zen_ao_vivo_so_fica_sem_rede_com_o_marcador_do_isolamento ... ok
+  test tutor::test_tutor::zen_da_prova_le_a_resposta_gravada_sem_rede ... ok
+  test tutor::test_tutor::zen_da_prova_pelo_comando_le_arquivo_com_sem_rede ... ok
+  test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 355 filtered out
+  ```
+
+  Log: `capturas-opencode-popover-rolagem/r4/logs/cargo-test-com-feature.log`.
+
+### (b) release real sem a feature × binário da prova com a feature
+
+- **Release normal (sem feature) pela trava**, como a suíte:
+
+  ```sh
+  ../comum/pesado.sh ./node_modules/.bin/tauri build \
+    --config '{"bundle":{"macOS":{"signingIdentity":"Learning Canvas Code Signing"}}}' \
+    --bundles app
+  ```
+
+  Log `capturas-opencode-popover-rolagem/r4/logs/build-release-normal.log`;
+  `.app` copiado para pasta temporária própria logo após o build. Binário
+  `Summa-normal.app/Contents/MacOS/summa-nativo-tauri` (26.909.600 B, sha256
+  `e1816f5ffb0fc19a17e352f6a6b316a0427232689de71d91a53e45bb212a439d`):
+
+  ```
+  strings -a | grep -c SUMMA_NATIVO_ZEN_PROVA: 0
+  grep -a -c SUMMA_NATIVO_ZEN_PROVA: 0
+  controle strings -a | grep -c SUMMA_NATIVO_SEM_REDE: 1
+  ```
+
+- **Binário da prova com a feature**, pelo
+  `scripts/construir-prova-opencode-popover-rolagem.sh` (log
+  `capturas-opencode-popover-rolagem/r4/logs/build-com-feature.log`; o cargo
+  compilou `--features prova-zen,tauri/custom-protocol`): binário
+  `Summa-prova-zen.app/Contents/MacOS/summa-nativo-tauri` (26.915.216 B, sha256
+  `c3934d1474c641619cb433bbacfd5456c26d0c91184aab97fb3cdb7d5ce2320e`):
+
+  ```
+  strings -a | grep -c SUMMA_NATIVO_ZEN_PROVA: 1
+  strings -a | grep SUMMA_NATIVO_ZEN_PROVA (linhas):
+  base http://127.0.0.1:<porta> (loopback)SUMMA_NATIVO_ZEN_PROVAtentativacasca-tutor-sse-quedaoverflow when adding durationscasca-tutor-sse-fimcasca_legado_ler_base64
+  controle strings -a | grep -c SUMMA_NATIVO_SEM_REDE: 1
+  ```
+
+- Saídas completas em
+  `capturas-opencode-popover-rolagem/r4/logs/prova-b-normal.txt` e
+  `capturas-opencode-popover-rolagem/r4/logs/prova-b-feature.txt`; as duas
+  cópias `.app` temporárias foram apagadas (`temp_restante=nao`).
+
+### Gates (saídas reais)
+
+- `node --test tests/casca-opencode-popover-rolagem.test.mjs`: **8/8 pass,
+  0 fail** (o 8º é `prova do Zen: feature prova-zen é opt-in e só o build da
+  prova a liga pela trava`).
+- `npm test` inteiro em bash (`/bin/bash -c 'npm test'`): **tests 1008,
+  suites 9, pass 1005, fail 0, cancelled 0, skipped 3, todo 0** (log
+  `capturas-opencode-popover-rolagem/r4/logs/npm-test-bash.log`).
+- `npm run check`: `check: sintaxe ok em 393 arquivos.`
+- `npm run verify:fidelidade`: `verify:fidelidade: ok — 673 arquivos conferem
+  com desk/src v1.5.3 (nenhum byte divergiu).`
+- Gerador 2× (`node scripts/gerar-shim-casca.mjs`):
+  `gerar-shim-casca: shim inalterado
+  (sha256-gU9bu/SFvhu7v7WqviVOOMd4TfM9xdS2yUdb7gdDNZk=)` nas duas passagens
+  (`capturas-opencode-popover-rolagem/r4/logs/gerador-r4.log`).
+
+### Limpeza e estado
+
+- Pasta temporária da prova (com os dois `.app`) removida;
+  `summa-nativo/tauri/dist` local removido; nenhum processo nosso vivo
+  (`pesado.sh`, `tauri`, `cargo`, `npm test`, scripts) ao fim; o build de outra
+  fatia (`xournal-captura-real`) segue intocado.
+- `~/.local/share/opencode/auth.json` só por `stat` (nunca lido/imprimido):
+  **2316 bytes, mtime_ns 1789229617905086667** (idêntico ao início).
+- Disco final: `/` com **46.119.580 KiB livres** (piso 15 GB / 14.648.438 KiB
+  atendido).
+
+### Lacunas / nota
+
+- A prova (b) usou o release normal `--bundles app` pela trava (regra de build
+  de prova do Mac, sem `.dmg`), não o `build-macos-assinado.sh` completo; este
+  e o workflow do CI não foram editados e seguem sem a feature.
+- O lado fiel (`capturar-153-opencode-popover-rolagem.mjs`) é Electron e não usa
+  cargo feature; segue com o patch de `fetch` por `SUMMA_NATIVO_ZEN_PROVA`.
+
+### Commit
+
+- Código, script, teste, logs e provas da rodada 4:
+  `c9fc7dd4e1cab598062792a96a424cedb7422a1f` (local, sem push, sem trailer).
+  Este documento entra em commit de fechamento próprio na mesma branch.
