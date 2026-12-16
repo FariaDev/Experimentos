@@ -672,7 +672,7 @@ resto 58).
 
 ## Livros, estudo e revisão (parte resto/estudo)
 
-- [~] Aba Livros: estante, leitura, índice de exercícios/figuras
+- [x] Aba Livros: estante, leitura, índice de exercícios/figuras
   (B.7; livro sintético no isolado, pares
   `tauri/capturas/*-b7-livros-*` recapturados na F3 em 2200×1400 —
   bounds 1100×700 dos dois lados — nos dois temas). **Baixado de
@@ -703,9 +703,9 @@ resto 58).
   trecho já lido. **Corrigido em `0956690`** (fila por livro, prova no app
   real e caso do #29). Resta aqui: `livrosCorrigirBlocos` devolve formato
   diferente da 1.5.3 e o layout acima. Dono: thread.
-  **Fatia `aba-livros` (15/12, aguardando OK do Duet no MARCO; item segue
-  `[~]`):** `livrosCorrigirBlocos` já mesclado (`4a23ddf`); `aba-livros`
-  (`6f394cb`/`c60b396`) portou os guardas de livro aberto em `salvar` e
+  **Fatia `aba-livros` (15/12; OK do Duet 22:22; mesclada em `a91b4f4`;
+  item `[x]`):** `livrosCorrigirBlocos` já mesclado (`4a23ddf`); `aba-livros`
+  (`6f394cb`/`c60b396`, sync `a91b4f4`) portou os guardas de livro aberto em `salvar` e
   marcas (`leitura-host.cjs:136-138,168-170`; `marcas-host.mts:67-72,82`
   chama `estado`), com helper único `exigirLivroAberto`
   (`livros-shim.mjs`), teste vermelho→verde (82+34 adjacentes), mesmo erro
@@ -716,10 +716,16 @@ resto 58).
   (`aplicarEstiloArxivCores`, `shim-boot.mjs:1612`, valores computados da
   fiel: claro borda rgb(118) fundo rgb(255); escuro borda rgb(133) fundo
   rgb(59)) → depois **0 falhas / 0 avisos** nos dois temas; artefatos
-  `capturas-aba-livros/`. **Resíduo honesto registrado (dentro do
-  critério de >1 px):** input arXiv fica dy=1 px / dh=1 px mais baixo no
-  porte (fiel [562,397,198,30] × porte [562,398,198,29]) — métrica de UA,
-  sem forçar 30px. **DECISÃO (cache `abertos` de conteúdo, não portar):**
+  `capturas-aba-livros/`. CI branch `49680041930` verde 3 SOs em `a91b4f4`;
+  Mac `orq3/suite-aba-livros-a91b4f4.log` (bundle `624a992157c3db988f02f8d941a1f7b9`,
+  atualizador 3/3, reais iguais; `janela` 9/10 com flake `casca-curso`
+  rerodada no mesmo bundle `10/10 exit 0` em `orq3/suite-aba-livros-a91b4f4.janela-rerun.log`,
+  aceito pelo Duet 22:22; atalho leve fase-1 `49692169353` verde).
+  **Resíduo honesto registrado no PARIDADE (dentro da tolerância de
+  1 px, aceito pelo Duet):** input arXiv fica **dy=1 px / dh=1 px** mais
+  baixo no porte (fiel [562,397,198,30] × porte [562,398,198,29]) —
+  métrica de UA, sem forçar 30px. **DECISÃO aceita pelo Duet 22:22 (cache
+  `abertos` de conteúdo, não portar):**
   a fiel cacheia o livro preparado (`leitura-host.cjs:122,133`;
   `salvar`/`estado` usam `total`/`passos`/`leituraBase.revisao` do cache
   `:139,144,171`; `corrigir` opera nos `blocos` e atualiza o cache
