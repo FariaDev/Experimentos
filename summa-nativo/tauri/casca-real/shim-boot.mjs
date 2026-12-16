@@ -1394,6 +1394,45 @@ function aplicarEstiloPlaceholderPadrao() {
   registrarReal('placeholderPadrao', 'override da cor padrão do placeholder aplicado');
 }
 
+/** `::placeholder` do `<summa-composer>` (par Caderno/composer): sem regra
+ *  de autor, o Chromium computa a cor do próprio elemento (rgb(22) claro /
+ *  rgb(244) escuro, medidos na fiel) e o WebKit, o cinza padrão dele
+ *  (rgb(169)); o placeholder visível é o `.cm-placeholder` do CodeMirror
+ *  (`var(--faint)` nos dois lados, fora desta regra). `inherit` repõe o
+ *  computado da fiel sem número novo. */
+function aplicarEstiloPlaceholderComposer() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-placeholder-composer')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-placeholder-composer';
+  estilo.textContent = 'summa-composer::placeholder{color:inherit}';
+  document.head.appendChild(estilo);
+  registrarReal('placeholderComposer', 'override ::placeholder do composer aplicado (inherit)');
+}
+
+/** Título da aba Caderno (par travado): o núcleo escreve o mesmo texto no
+ *  `title` e no `aria-label` da aba, mas no render com o Caderno ativo o
+ *  porte entrega o botão só com o aria-label (medido nos despejos dos
+ *  dois temas; renderer e núcleo idênticos à fiel). Sincronia mínima:
+ *  sem `title`, repõe do aria-label que o núcleo escreveu. */
+let sincroniaTituloCadernoInstalada = false;
+function sincronizarTituloAbaCaderno() {
+  const botao = document.querySelector('#review-tab');
+  if (!botao || botao.hasAttribute('title')) return;
+  const rotulo = botao.getAttribute('aria-label');
+  if (rotulo) botao.setAttribute('title', rotulo);
+}
+function instalarSincroniaTituloAbaCaderno() {
+  if (typeof document === 'undefined' || !document.body || typeof MutationObserver === 'undefined') return;
+  if (sincroniaTituloCadernoInstalada) return;
+  sincroniaTituloCadernoInstalada = true;
+  sincronizarTituloAbaCaderno();
+  new MutationObserver(sincronizarTituloAbaCaderno).observe(document.body, {
+    childList: true, subtree: true, attributes: true, attributeFilter: ['aria-label'],
+  });
+  registrarReal('tituloAbaCaderno', 'sincronia title←aria-label da aba Caderno instalada');
+}
+
 /** Setas do spinner do campo "p." da anotação (varredura G2, 14/12):
  *  a fiel não tem regra para este campo — o diálogo é apendado ao
  *  `body` (`pdf-notes.mjs`), fora de `.pdf-printed`, onde mora a
@@ -2189,9 +2228,26 @@ function entregarBibliotecaDoCurso(dados) {
   return dados;
 }
 
+/* Caderno/composer (par travado): o pending chaveia pela sessão da
+   conversa, mas o `traySave` só grava depois que o connect adota a sessão
+   corrente da loja; ler no init com o descritor inicial perdia a bandeja
+   (cartão de caderno incluso) na reabertura. Adotar aqui, antes da leitura. */
+async function adotarSessaoCorrenteDaLoja() {
+  if (!tutorLigado() || sessaoAtualVar.path !== DESCRITOR_TUTOR) return;
+  const loja = await lerLojaTutorRetomada();
+  const entrada = (loja.sessions || []).find((/** @type {any} */ s) => s?.id === loja.current);
+  if (!entrada?.id || typeof entrada.path !== 'string' || !entrada.path) return;
+  trocarSessaoAtual({
+    id: entrada.id, path: entrada.path, label: entrada.label, title: entrada.label,
+    preview: entrada.preview, at: entrada.started, started: entrada.started,
+    engine: 'opencode', origin: 'mesa', model: entrada.model || '',
+  });
+}
+
 /** @param {any} dados */
 async function restaurarPendentesDaMesa(dados) {
   try {
+    await adotarSessaoCorrenteDaLoja();
     dados.pending = await invoke('casca_pending_ler', {dirCasca: configCasca?.dir || '', sessao: sessaoB7()});
     registrarReal('pendingInit', `itens=${dados.pending?.items?.length || 0} anexos=${dados.pending?.attachments?.length || 0}`);
   } catch (erro) {
@@ -3984,6 +4040,7 @@ const deskReal = {
       aplicarGlobalConferirSalvo();
       aplicarEstiloPlaceholderArxiv();
       aplicarEstiloPlaceholderPadrao();
+      aplicarEstiloPlaceholderComposer();
       aplicarEstiloSpinnerPagina();
       aplicarEstiloBackupGeometria();
       aplicarEstiloCheckboxPlano();
@@ -4000,6 +4057,7 @@ const deskReal = {
       aplicarEstiloConfigLineHeight();
       aplicarAjusteLarguraCorpoConfig();
       aplicarEstiloTutorBolhas();
+      instalarSincroniaTituloAbaCaderno();
       const dados = await enriquecerB7(await metodosConfig.construirDadosIniciais());
       if (dados.courseId !== ID_LIVRE && estadoEmMemoria.courseId !== ID_LIVRE) {
         const biblioteca = await bibliotecaDoCurso(cursoAtualB7(), dados);
