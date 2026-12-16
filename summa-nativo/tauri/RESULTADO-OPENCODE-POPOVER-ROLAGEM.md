@@ -242,3 +242,198 @@ As duas hipóteses do pedido foram testadas e a causa é mais específica:
 - Código, teste, scripts, capturas e provas: `71a1bd2b3bd2484fd90c5595e6afb6f68009b4f8`
   (local, sem push, sem trailer). Este documento entra em commit de fechamento
   próprio na mesma branch.
+
+## Rodada 2 (16/12/2026)
+
+Merge obrigatório de `origin/summa-nativo/fase-1` (`7efcf683`) feito em
+`f33b3ad7` (union das allowlists em `janela.rs`/`lib.rs`; `casca.html`
+regenerado pelo gerador). Trabalho só nesta worktree; `casca-real/src`,
+`ESTADO.md` e `PARIDADE.md` intocados. **Estado travado**: popover de modelos
+com busca vazia, ponteiro fora da janela, tema claro e escuro. **Modelo grátis
+sem fixo**: `opencode-go/subq-savant-1.4-free` (“SubQ Savant 1.4 Free”),
+escolhido do `GET /api/model` da própria cópia em
+`capturas-opencode-popover-rolagem/r2/custo-zero.json` (`cost.input=0`,
+`output=0`, `cache.read=0`, `write=0`, `custoZero=true`; catálogo de 90
+modelos em 6 provedores). Os dois lados usam a mesma prova (`--prova`), e
+nenhum prompt foi enviado.
+
+### 1. Gate de motor (win32 × darwin/linux)
+
+- Módulo novo `casca-real/modelos-rolagem-shim.mjs` importa e reutiliza
+  `plataformaUsaCorrecoesWebKit` de `pre-mono-shim.mjs` (não duplica o gate).
+  `shim-boot.mjs` chama `aplicarCorrecoesModelosRolagem(documento,
+  plataformaAtual(), registrarReal)` no boot; o gerador embute o módulo.
+  Em `win32` (WebView2/Chromium) retorna `false` antes de qualquer `<style>`
+  ou observador: nada é inserido e `.model-row[data-row]` mantém
+  `content-visibility:auto;contain-intrinsic-size:auto 36px` da folha
+  vendorizada. Em `darwin`/`linux` o `<style id="shim-modelos-rolagem">` entra
+  uma vez (idempotente) e o observador de materialização é instalado.
+- **Vermelho real** (gate desligado temporariamente com `if (false)` em
+  `aplicarCorrecoesModelosRolagem`): `node --test
+  tests/casca-opencode-popover-rolagem.test.mjs` → `pass 5 / fail 1`:
+  `AssertionError [ERR_ASSERTION]: win32 fica fora pelo gate`
+  (o verde anterior já acusava `nenhum 14.6px...` antes de regenerar
+  `casca.html`: `pass 5 / fail 1`). Módulo restaurado com sha256
+  `4a5c16181e9e30fe71edf7ed4fcf1098bd59d674b99e9531ead834e9badcc644`.
+- **Verde** (saída real):
+  `✔ gate de motor: win32 não insere nada e mantém content-visibility:auto; darwin/linux inserem uma vez`
+  `ℹ tests 6 / pass 6 / fail 0`; a suíte inteira (`npm test` em bash) fechou
+  `tests 986 / pass 983 / fail 0 / skipped 3`, e `casca-estrutural` 20/20,
+  `casca-tutor` 23/23, `casca-tutor-pre-mono` 6/6.
+
+### 2. Altura do título de grupo derivada (sem `14.6px` fixo)
+
+- Métricas lidas dos próprios woff2 da fiel (hhea/OS/2 de
+  `IBMPlexSans-{Regular,Medium,SemiBold}.woff2`, iguais nos três):
+  `unitsPerEm=1000`, `hhea.ascent=1025`, `hhea.descent=-275`,
+  `lineGap=0`. O Chromium/Skia arredonda ascendente e descendente ao meio px
+  mais próximo antes de somar o `line-height:normal`:
+  `asc = round(1025/1000 × fs × 2)/2`; `desc = round(275/1000 × fs × 2)/2`;
+  `+ lineGap`.
+- **Conta para `--fs-xs = 11px`**: `1025/1000×11 = 11,275 → 11,5`;
+  `275/1000×11 = 3,025 → 3,0`; `lineGap 0`; **14,5px**. Altura do título =
+  `14,5 + padding 8 + 4 = 26,5px` (o despejo arredonda para 27px, igual à
+  fiel). A fórmula foi conferida contra o Chromium 45.6.1 medido em
+  11/11,5/12/14/16/100px → **14,5 / 15 / 16 / 18,5 / 21 / 130** e está no
+  teste `altura do título deriva das métricas da IBM Plex Sans`.
+- O módulo lê o `font-size` resolvido (`--fs-xs`) no motor e emite
+  `.model-pop .model-group-title{line-height:14.5px}`; não resta `14.6px` no
+  shim, no módulo nem no `casca.html` gerado (os `14.6px` de outras telas,
+  como Livros, ficam fora do escopo).
+
+### 3. Virtualização: proximidade do Chromium replicada em lote
+
+- **Premissa atacada e medida**: a fiel mantém `content-visibility:auto` nas
+  linhas; o Chromium usa `DisplayLockDocumentState::kViewportMarginPercentage
+  = 150` (margem de **150% do viewport raiz** aplicada ao retângulo da linha
+  antes do recorte do scrollport do `.model-list` e do viewport). Com viewport
+  1100×668, a margem vertical real é **1,5 × 668 = 1002 px** acima e abaixo;
+  no topo, com a lista em y133..480, o corte é `480 + 1002 = 1482px`: as
+  linhas de duas linhas 16..21 (última em y1313, 64px) materializam e a
+  próxima de duas linhas fora da vista fica em 48px. Ao rolar, o lote é
+  avaliado sobre o layout **pré-lote** e o tamanho real (64px) fica
+  lembrado; por isso o `scrollHeight` da fiel cresce 4732 → 4780 → 5148 →
+  5324 → 5388. O porte agora calcula o mesmo lote (observador de scroll/
+  mutação + viewport) e marca a classe `shim-modelo-materializado`
+  (`content-visibility:visible;contain-intrinsic-size:none`) só nas linhas
+  elegíveis; o CSS base `auto` continua o da fiel. A conta corrige
+  desbloqueios que o WebKit já tenha feito sozinho antes do lote (desconta
+  `altura − 48` das linhas seguintes), e não roda em `win32`.
+- **Linhas largas**: a barra `scrollbar-width:thin` ocupa **13px no WebKit ×
+  11px no Chromium** (medido em WKWebView e no `scrollHeight` real), o que
+  deixava a linha com 291px em vez dos 293px da fiel (`314 − padding 10 −
+  barra 11`). No WebKit, o shim escopa `.model-pop .model-list{padding-right:4px}`
+  para repor os 293px sem tocar em `casca-real/src`; a fiel e o porte agora
+  medem linha `[777,…,293,…]`.
+
+### Medidas finais por posição e tema (fiel × porte, rodada 2)
+
+`scrollTop/scrollHeight/clientHeight/maxScrollTop`, visíveis, e **CAIXA > 1 px**
+no recorte visível (caixa do listbox) e no escopo total do popover. O recorte
+visível usa a caixa do listbox e exclui o contêiner `role=group`. Dumps, PNGs
+e relatórios em `capturas-opencode-popover-rolagem/r2/` (fiel e porte, mesmas
+92 linhas `role=option` = 1 “Automático” + 90 modelos + a selecionada em
+Recentes; PNGs 2200×1400).
+
+| Tema | Posição | Fiel (st/sh/ch/max, vis) | Porte (st/sh/ch/max, vis) | CAIXA visível | CAIXA total (fiel→porte) |
+|---|---|---|---|---|---|
+| claro | topo | 0/4732/347/4385, vis 6 | 0/4732/348/4384, vis 6 | 0 | 0 → **0** |
+| claro | y1200 | 1200/4780/347/4433, vis 7 | 1200/4780/348/4432, vis 7 | 0 | 0 → **0** |
+| claro | y2400 | 2400/5148/347/4801, vis 7 | 2400/5148/348/4800, vis 7 | 0 | 0 → **0** |
+| claro | y3600 | 3600/5324/347/4977, vis 7 | 3600/5324/347/4977, vis 7 | 0 | 0 → **0** |
+| claro | fim | 5041/5388/347/5041, vis 6 | 5041/5388/347/5041, vis 6 | 0 | 0 → **0** |
+| escuro | topo | 0/4732/347/4385, vis 6 | 0/4732/348/4384, vis 6 | 0 | 0 → **0** |
+| escuro | y1200 | 1200/4780/347/4433, vis 7 | 1200/4780/348/4432, vis 7 | 0 | 0 → **0** |
+| escuro | y2400 | 2400/5148/347/4801, vis 7 | 2400/5148/348/4800, vis 7 | 0 | 0 → **0** |
+| escuro | y3600 | 3600/5324/347/4977, vis 7 | 3600/5324/347/4977, vis 7 | 0 | 0 → **0** |
+| escuro | fim | 5041/5388/347/5041, vis 6 | 5041/5388/347/5041, vis 6 | 0 | 0 → **0** |
+
+- **Comparador (`r2/resumo.json`)**: 10 posições; **0 CAIXA** no escopo total
+  (0 nas 10) e **0 CAIXA** no recorte visível; `posicoesComAlturaRolavelDiferente=0`
+  e `posicoesComFimDiferente=0` (`fimOk=true` nos dois temas; última linha
+  `[777,…,293,64]` idêntica). As 935 falhas restantes não são CAIXA: 92
+  `ESTILO` por posição (o mesmo `display` de motor em `.model-row-note`:
+  `flow-root` no Chromium × `-webkit-box` no WebKit; 5/7/6/6/6 visíveis) e,
+  só no claro desta captura, 2 `ATTR` + 1 `TEXTO` do aviso “Pode ter saído do
+  plano gratuito” (lista ao vivo do Zen: a fiel buscou, o porte em prova
+  isolada não consulta rede por decisão da fase-1 `SUMMA_NATIVO_SEM_REDE=1`).
+  No escuro o total é 92 `ESTILO` por posição.
+- **Antes × depois**: na rodada 1 o porte tinha 636/400/376/184/49 CAIXA no
+  escopo total por posição e até 40/30/4 no visível; nesta rodada todos os
+  10 pontos ficam em **0 CAIXA** no total e no visível, com o mesmo
+  `scrollHeight`/`scrollTop`/fim. A diferença de `clientHeight` (348 × 347 nos
+  três primeiros pontos) é arredondamento inteiro do WebKit; as caixas
+  ficam dentro da tolerância de 1px e o `scrollHeight`/fim são exatos.
+- **Recaptura sem anel de foco**: conferido nas métricas da fiel desta rodada
+  (5 posições × 2 temas): `buscaFocada=false`, `foco=body`, `focoVisivel=0`;
+  no porte `foco=section#chat`, `fv=0` em todas. O harness do porte usa
+  clique real de mouse na fração estável do chip (0,9132; 0,9143; nunca
+  AXPress na busca), reabre o popover após o assentamento do chip (âncora
+  final igual à fiel) e recupera connect frio pelo botão real “Chamar o
+  tutor” sem enviar prompt. Seed do porte usa `modelRecents` indexado pelo
+  motor (`opencode`) com o modelo da prova; sem isso o grupo Recentes sumia
+  e o popover rolava até o modelo no fundo, materializando linhas no caminho.
+
+### Gates da rodada 2 (saídas reais)
+
+- `node --test tests/casca-opencode-popover-rolagem.test.mjs`: **6/6 pass,
+  0 fail** (gate win32, derivação 11px→14.5px e 6 tamanhos, materialização em
+  lote/correção WebKit, DOM idempotente, allowlist/despacho da sonda, recorte
+  visível).
+- `npm test` (bash, inteiro): **tests 986, suites 9, pass 983, fail 0,
+  cancelled 0, skipped 3**.
+- `npm run check`: `check: sintaxe ok em 386 arquivos.`
+- `npm run verify:fidelidade`: `verify:fidelidade: ok — 673 arquivos conferem
+  com desk/src v1.5.3 (nenhum byte divergiu).`
+- Rust do alvo pela trava (`cargo test --offline --release --lib
+  test_costuras_inertes`): **9 passed; 0 failed; 346 filtered out**.
+- Gerador 2×: `gerar-shim-casca: shim inalterado
+  (sha256-ypxGJBmvssOoqMvNE21D/1gR4Qtbkm1sMHpgilMNYPM=)`;
+  `casca.html` sha256 `095875d0a37a659837df8a086f5372141d3d0bb2cf36632b344257145d588fac`;
+  `shim-boot.mjs` `e6eca703025dd437016d1078ce6b4d1b484f580ffbcacf66e01488d184323ff3`;
+  `modelos-rolagem-shim.mjs` `4a5c16181e9e30fe71edf7ed4fcf1098bd59d674b99e9531ead834e9badcc644`.
+
+### Cópia apagada, auth e limpeza
+
+- Cópia `/Volumes/Hd 1tb/summa-slices/opencode-popover-rolagem-copia-16kGVR`
+  (continha os `.app` da rodada 2, runtimes e o `opencode.db` copiado)
+  apagada com `rm -rf` (`rm_exit=0`, 17:32–17:36); `ls -ld` depois:
+  `No such file or directory` (`copia_inexistente=sim`). Prova completa em
+  `capturas-opencode-popover-rolagem/r2/limpeza-prova.txt`; bases
+  `iso-custo-zero-rolagem-8MLmO7`/`BIelj4` e `src-tauri/target`/`dist`
+  removidos; nenhum processo nosso vivo (só os quatro serves do OpenCode do
+  Lucas, PIDs 27840/76726/90596/86105, intocados).
+- `~/.local/share/opencode/auth.json` só por `stat`, nunca lido/imprimido:
+  antes e depois da limpeza **2316 bytes, mtime_ns 1789229617905086667**
+  (idênticos).
+- Disco final: `/` com **47.087.228 KiB livres** (piso 28.311.896 KiB
+  atendido).
+
+### Lacunas / DECISÃO para o Duet
+
+1. Permanecem 92 falhas `ESTILO` de motor por posição (`.model-row-note`
+   `display: flow-root` × `-webkit-box`; 5–7 visíveis por posição), já
+   registradas nas rodadas anteriores; **0 CAIXA** em todo o escopo e no
+   recorte visível. Proposta: aceitar como meta desta fatia “0 CAIXA > 1px nas
+   linhas visíveis e fora da vista, mesma altura rolável e mesmo fim” — foi
+   atingido 10/10 posições.
+2. O aviso “Pode ter saído do plano gratuito” é intermitente na fiel (lista
+   pública do Zen, rede/timeout de 4 s) e o porte em prova isolada não
+   consulta a rede por decisão da fase-1 (`SUMMA_NATIVO_SEM_REDE=1`): na
+   captura final a fiel clara tinha o aviso (2 ATTR + 1 TEXTO) e a escura
+   não; o porte não tem em nenhum dos temas. Não é CAIXA e não é decidido
+   aqui.
+3. No topo/y1200/y2400 o `clientHeight` inteiro do WebKit dá 348 contra 347
+   da fiel (caixa 1px dentro da tolerância; `scrollHeight`, `scrollTop` e
+   `fim` exatos); o `maxScrollTop` acompanha essa diferença de 1px.
+4. O catálogo vivo variou entre 90 modelos/6 provedores no `/api/model` da
+   cópia e 124/4 no connect da fiel; o popover renderizou as mesmas 92 linhas
+   `role=option` (1 “Automático” + 90 modelos + a selecionada em Recentes)
+   nos dois lados e temas na captura final. O preço/estado grátis do `opencode-go/subq-savant-1.4-free` deve
+   ser re-conferido em nova prova `custo-zero.json` a cada rodada.
+
+### Commit
+
+- Código, módulo, casca gerada, scripts, testes e capturas/provas da rodada 2:
+  `ce2bb711` (local, sem push, sem trailer). Este documento entra no commit
+  de fechamento seguinte da mesma branch.
