@@ -442,6 +442,16 @@ fn photo_id_ok(id: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
+/// CSP da página como o `deCsp` fiel (`phone-host.cjs:108`): nonce no
+/// estilo/script, fontes embutidas em `data:`, envio/retorno na própria
+/// origem e miniaturas `blob:`; sem isto o WebKit bloqueia as fontes da
+/// página, o POST da foto e as miniaturas.
+fn csp_da_pagina(nonce: &str) -> String {
+    format!(
+        "default-src 'none'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'; font-src data:; connect-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    )
+}
+
 fn responder(
     stream: &mut TcpStream,
     status: u16,
@@ -575,9 +585,7 @@ fn atender_conexao(estado: Arc<PhoneEstado>, mut stream: TcpStream, _geracao: u6
             let (look, cast) = estado.css_da_pagina();
             let nonce = crate::base64_codificar(&segredo_bytes(12));
             let corpo = pagina::pagina_vencida_html(&lang, &nonce, &look, &cast);
-            let csp = format!(
-                "default-src 'none'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'"
-            );
+            let csp = csp_da_pagina(&nonce);
             responder(&mut stream, 404, "text/html; charset=utf-8", corpo.as_bytes(), Some(&csp));
         } else {
             responder(&mut stream, 404, "application/json", json_negado().to_string().as_bytes(), None);
@@ -609,9 +617,7 @@ fn atender_conexao(estado: Arc<PhoneEstado>, mut stream: TcpStream, _geracao: u6
                 &look,
                 &cast,
             );
-            let csp = format!(
-                "default-src 'none'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'"
-            );
+            let csp = csp_da_pagina(&nonce);
             responder(&mut stream, 200, "text/html; charset=utf-8", corpo.as_bytes(), Some(&csp));
         }
         Rota::Foto => atender_upload(&estado, &mut stream, pedido),
@@ -947,6 +953,10 @@ mod test_integracao_http {
         assert!(cabecas.contains("Cache-Control: no-store"));
         assert!(cabecas.contains("Content-Security-Policy:"));
         assert!(cabecas.contains("nonce-"), "CSP com nonce: {cabecas}");
+        assert!(
+            cabecas.contains("font-src data:; connect-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"),
+            "CSP da página permite fontes data, upload na origem e miniaturas blob como a fiel: {cabecas}"
+        );
         let html = String::from_utf8_lossy(&corpo).into_owned();
         assert!(html.contains("Foto para a Summa"), "página pt-BR");
         // Primeira visita marca `seen` e publica o status.
@@ -954,8 +964,12 @@ mod test_integracao_http {
         assert_eq!(depois["seen"], true);
         assert!(eventos.lock().unwrap().iter().any(|e| e["status"]["seen"] == true));
 
-        let (status, _, corpo) = get(porta, "/token-errado");
+        let (status, cabecas_vencida, corpo) = get(porta, "/token-errado");
         assert_eq!(status, 404);
+        assert!(
+            cabecas_vencida.contains("font-src data:; connect-src 'self'; img-src 'self' blob:"),
+            "CSP da página vencida permite fontes data e miniaturas como a fiel: {cabecas_vencida}"
+        );
         assert!(
             String::from_utf8_lossy(&corpo).contains("parou de receber fotos"),
             "página vencida"

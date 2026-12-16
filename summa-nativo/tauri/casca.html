@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-77I/DhRv6IiP4jI47zdkGcUTE5dDPIeO42hh4/WTkvU=' 'wasm-unsafe-eval' 'sha256-77I/DhRv6IiP4jI47zdkGcUTE5dDPIeO42hh4/WTkvU=' 'sha256-77I/DhRv6IiP4jI47zdkGcUTE5dDPIeO42hh4/WTkvU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-jXEsB+hAIoytcrdo02ff7op5v+aMhnE1mIhJMhDOEu4=' 'wasm-unsafe-eval' 'sha256-jXEsB+hAIoytcrdo02ff7op5v+aMhnE1mIhJMhDOEu4=' 'sha256-jXEsB+hAIoytcrdo02ff7op5v+aMhnE1mIhJMhDOEu4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -27587,7 +27587,7 @@ function despejarEstrutura() {
     if (caixa.width <= 0 || caixa.height <= 0) continue;
     /** @type {Record<string, string>} */
     const atributos = {};
-    for (const nome of ['role', 'aria-label', 'title', 'placeholder', 'alt']) {
+    for (const nome of ['id', 'role', 'aria-label', 'title', 'placeholder', 'alt']) {
       const valor = el.getAttribute(nome);
       if (valor !== null) atributos[nome] = valor;
     }
@@ -29046,7 +29046,7 @@ async function sondarProvaBackupPar() {
    script fotografar a janela; a URL lida do `#phone-address` é a que o
    script abre no navegador (a página do telefone). Só roda com
    SUMMA_NATIVO_LADO_PROVA=phonepop; em produção, nada. */
-async function sondarProvaPhonePop() {
+async function sondarProvaPhonePop(despejarPar = false) {
   registrarReal('sondaPhonePop', 'início');
   try {
     await esperarSonda(() => (document.body?.innerText || '').includes('Estudo (B.1)'), 30000);
@@ -29077,6 +29077,29 @@ async function sondarProvaPhonePop() {
     const estado = (document.querySelector('#phone-state')?.textContent || '').trim();
     const endereco = (document.querySelector('#phone-address')?.textContent || '').trim();
     registrarReal('sondaPhonePop', `popover qr=${qrOk ? 'sim' : 'NÃO'} estado=${JSON.stringify(estado)} url=${endereco}`);
+    /* Par estrutural do Phone (phone-par-estrutural): com o QR no ar,
+       despeja a página inteira nas guardadas (chave sonda-phonepar) —
+       o comparador recorta a subárvore #phone-pop pelo id despejado.
+       Só no modo phonepare; phonepop (capturas) segue como estava. */
+    if (despejarPar && qrOk) {
+      /* Assentar antes do despejo: a transição de entrada do popover
+         (@starting-style opacity 0 + --from-rise) faz o despejo colapsar
+         o caminho (wrapper pulado, filhos com transform) só de um lado. */
+      const assentou = await esperarSonda(() => {
+        const pop = document.querySelector('#phone-pop');
+        const estilo = pop ? getComputedStyle(pop) : null;
+        return estilo && estilo.opacity === '1' && estilo.transform === 'none';
+      }, 15000);
+      registrarReal('sondaPhonePar', `phone-pop-assentado=${assentou ? 'sim' : 'NÃO'} opacidade=${getComputedStyle(document.querySelector('#phone-pop')).opacity}`);
+      const despejo = despejarEstrutura();
+      const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(despejo))));
+      await invoke('casca_ggb_guardados_gravar', {
+        chave: 'sonda-phonepar',
+        itens: [{origin: 'student', b64, at: Date.now()}],
+      });
+      registrarReal('sondaPhonePar', `gravado b64=${b64.length} linhas=${despejo.linhas.length}`);
+      registrarReal('sondaPhonePar', 'fim');
+    }
   } catch (erroPop) {
     registrarReal('sondaPhonePop', `erro: ${erroPop instanceof Error ? erroPop.message : String(erroPop)}`);
   }
@@ -29167,6 +29190,7 @@ void (async () => {
     registrarReal('sondaDispatch', `modo=${JSON.stringify(modo)} respondeu=${respondeu}`);
     if (modo === 'exportpend') await sondarProvaExportPend();
     else if (modo === 'phonepop') await sondarProvaPhonePop();
+    else if (modo === 'phonepare') await sondarProvaPhonePop(true);
     else if (modo === 'fimpar') await sondarProvaFimPar();
     else if (modo === 'histpar') await sondarProvaHistPar();
     else if (modo === 'notaguard') await sondarProvaNotaPar(true);
