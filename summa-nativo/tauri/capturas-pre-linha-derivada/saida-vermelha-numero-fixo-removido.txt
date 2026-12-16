@@ -1,0 +1,77 @@
+✔ gate de motor: win32 não insere nenhum <style>; darwin e linux inserem face 600 e overrides (1.328083ms)
+✖ overrides WebKit: pre Plex Mono/23.75px e kw com text-stroke 0.5px, sem paddings fracionários do KaTeX (0.5495ms)
+✖ derivação da linha do pre: métricas do motor dão 23,75px a 15px e acompanham o degrau de leitura (0.160958ms)
+✔ absolutizarUrlsFonte resolve url relativa contra a folha e preserva data/absolutas (0.1155ms)
+✖ shim chama o módulo com plataformaAtual() no boot e casca.html gerado contém os overrides sem paddings mágicos (0.136375ms)
+✔ medição pré-mono é extraível do shim e fiada nos dois harnesses (0.1985ms)
+✔ CSS vendorizado da fiel segue intocado (sem line-height 23,75px e Plex Mono só 400/500) (0.122125ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 4
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 124.290708
+
+✖ failing tests:
+
+test at tests/casca-tutor-pre-mono.test.mjs:170:1
+✖ overrides WebKit: pre Plex Mono/23.75px e kw com text-stroke 0.5px, sem paddings fracionários do KaTeX (0.5495ms)
+  AssertionError [ERR_ASSERTION]: regras emitidas com os valores derivados
+  + actual - expected
+  
+  + '.message pre,.message .codeblock pre{font-family:var(--font-mono);}.message [data-hl="kw"]{-webkit-text-stroke:0.5px currentColor}'
+  - '.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:23.75px}.message [data-hl="kw"]{-webkit-text-stroke:0.5px currentColor}'
+  
+      at TestContext.<anonymous> (file:///Users/would/Library/Caches/summa-nativo/pre-linha-derivada-prova/vermelho/tests/casca-tutor-pre-mono.test.mjs:179:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '.message pre,.message .codeblock pre{font-family:var(--font-mono);}.message [data-hl="kw"]{-webkit-text-stroke:0.5px currentColor}',
+    expected: '.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:23.75px}.message [data-hl="kw"]{-webkit-text-stroke:0.5px currentColor}',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/casca-tutor-pre-mono.test.mjs:190:1
+✖ derivação da linha do pre: métricas do motor dão 23,75px a 15px e acompanham o degrau de leitura (0.160958ms)
+  AssertionError [ERR_ASSERTION]: função de derivação exportada
+  + actual - expected
+  
+  + 'undefined'
+  - 'function'
+  
+      at TestContext.<anonymous> (file:///Users/would/Library/Caches/summa-nativo/pre-linha-derivada-prova/vermelho/tests/casca-tutor-pre-mono.test.mjs:195:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'undefined',
+    expected: 'function',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/casca-tutor-pre-mono.test.mjs:240:1
+✖ shim chama o módulo com plataformaAtual() no boot e casca.html gerado contém os overrides sem paddings mágicos (0.136375ms)
+  AssertionError [ERR_ASSERTION]: gate fiado em plataformaAtual() no boot (aguardando a derivação)
+      at TestContext.<anonymous> (file:///Users/would/Library/Caches/summa-nativo/pre-linha-derivada-prova/vermelho/tests/casca-tutor-pre-mono.test.mjs:241:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

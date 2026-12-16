@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-s9gsH2uJGIa/mopNbUTEvQbIttvY+PGNzmKkkkSwW2g=' 'wasm-unsafe-eval' 'sha256-s9gsH2uJGIa/mopNbUTEvQbIttvY+PGNzmKkkkSwW2g=' 'sha256-s9gsH2uJGIa/mopNbUTEvQbIttvY+PGNzmKkkkSwW2g='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-WVyOvz6/cG7qIqZkOeQPOgjEwnRx0k4OMGsE+8Y+mXI=' 'wasm-unsafe-eval' 'sha256-WVyOvz6/cG7qIqZkOeQPOgjEwnRx0k4OMGsE+8Y+mXI=' 'sha256-WVyOvz6/cG7qIqZkOeQPOgjEwnRx0k4OMGsE+8Y+mXI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -19190,18 +19190,129 @@ function aplicarFonteMonoPeso600(documento, registrarReal = () => {}) {
 }
 
 /**
+ * Deriva a altura de linha usada pela fiel (Blink) para o bloco `pre` a
+ * partir das métricas das duas fontes do line box e do line-height
+ * computado da fiel (`.message pre`/`.codeblock pre`: 1.55, 23,25px a
+ * 15px). O strut do `pre` é Menlo (monospace padrão do Chromium no macOS)
+ * e o `code` filho é IBM Plex Mono; cada caixa recebe o mesmo
+ * meio-leading `(L - (A + D)) / 2` e as duas dividem a linha de base.
+ * A união vertical mede `L + |Δ_plex - Δ_menlo| / 2`, com `Δ = A - D`
+ * das métricas que o motor reporta em `fontBoundingBoxAscent/Descent`
+ * (inteiros em px, iguais em Blink e WebKit): Menlo 14/4 (Δ 10), Plex
+ * Mono 15/4 (Δ 11) a 15px → 23,25 + |11 - 10| / 2 = 23,75px.
+ * @param {number} linhaComputadaPx line-height computado da fiel em px
+ * @param {{ascent: number, descent: number}} metricasMenlo métricas do strut
+ * @param {{ascent: number, descent: number}} metricasPlex métricas do código
+ * @returns {number} altura de linha usada pela fiel, em px
+ */
+function derivarLinhaPre(linhaComputadaPx, metricasMenlo, metricasPlex) {
+  if (!Number.isFinite(linhaComputadaPx) || linhaComputadaPx <= 0) {
+    throw new Error(`linhaComputadaPx=${JSON.stringify(linhaComputadaPx)}; esperado número > 0 em px`);
+  }
+  const validarMetrica = (/** @type {string} */ nome, /** @type {any} */ metrica) => {
+    const ascent = metrica && metrica.ascent;
+    const descent = metrica && metrica.descent;
+    if (!Number.isFinite(ascent) || !Number.isFinite(descent) || ascent <= 0 || descent < 0) {
+      throw new Error(`${nome}=${JSON.stringify(metrica)}; esperado {ascent > 0, descent >= 0} finitos em px`);
+    }
+    return ascent - descent;
+  };
+  const deltaMenlo = validarMetrica('metricasMenlo', metricasMenlo);
+  const deltaPlex = validarMetrica('metricasPlex', metricasPlex);
+  const usada = linhaComputadaPx + Math.abs(deltaPlex - deltaMenlo) / 2;
+  return Math.round(usada * 10000) / 10000;
+}
+
+/**
+ * Lê na própria folha da fiel (sem override ainda) o font-size e o
+ * line-height computados de um `pre` dentro de `.message`: assim a
+ * derivação acompanha os degraus de leitura (`--reading-code-size`).
+ * @param {Document} documento
+ * @returns {{tamanhoFontePx: number, linhaComputadaPx: number}}
+ */
+function lerLinhaComputadaFielPre(documento) {
+  const corpo = documento.body || documento.documentElement;
+  if (!corpo || typeof corpo.appendChild !== 'function') {
+    throw new Error('documento sem body/documentElement; esperado corpo para a sonda de line-height do pre');
+  }
+  const caixa = documento.createElement('div');
+  caixa.className = 'message';
+  caixa.style.cssText = 'position:fixed;left:-9999px;top:0;visibility:hidden;pointer-events:none;';
+  const probe = documento.createElement('pre');
+  caixa.appendChild(probe);
+  corpo.appendChild(caixa);
+  try {
+    const vista = documento.defaultView || (typeof window !== 'undefined' ? window : null);
+    if (!vista || typeof vista.getComputedStyle !== 'function') {
+      throw new Error('documento sem getComputedStyle; esperado janela para ler font-size/line-height do pre');
+    }
+    const estilo = vista.getComputedStyle(probe);
+    const tamanhoFontePx = Number.parseFloat(estilo.fontSize);
+    const linhaComputadaPx = Number.parseFloat(estilo.lineHeight);
+    if (!Number.isFinite(tamanhoFontePx) || tamanhoFontePx <= 0) {
+      throw new Error(`font-size=${JSON.stringify(estilo.fontSize)}; esperado px positivo no pre da fiel`);
+    }
+    if (!Number.isFinite(linhaComputadaPx) || linhaComputadaPx <= 0) {
+      throw new Error(`line-height=${JSON.stringify(estilo.lineHeight)}; esperado px positivo no pre da fiel`);
+    }
+    return {tamanhoFontePx, linhaComputadaPx};
+  } finally {
+    if (typeof caixa.remove === 'function') caixa.remove();
+    else corpo.removeChild(caixa);
+  }
+}
+
+/**
+ * Mede no motor as métricas de linha das duas fontes do `pre` da fiel no
+ * tamanho corrente: espera a IBM Plex Mono carregar (`document.fonts`)
+ * para não medir a fonte de fallback e usa o canvas do próprio WebKit,
+ * cujo `fontBoundingBoxAscent/Descent` arredondado (14/4 e 15/4 a 15px)
+ * é o mesmo que o Blink usa no line box.
+ * @param {Document} documento
+ * @param {number} tamanhoFontePx
+ * @returns {Promise<{menlo: {ascent: number, descent: number}, plex: {ascent: number, descent: number}}>}
+ */
+async function medirMetricasFontesPre(documento, tamanhoFontePx) {
+  const fontes = documento.fonts;
+  if (!fontes || typeof fontes.load !== 'function') {
+    throw new Error('document.fonts ausente; esperado FontFaceSet para carregar a IBM Plex Mono antes de medir');
+  }
+  const carregadas = await fontes.load(`400 ${tamanhoFontePx}px "IBM Plex Mono"`);
+  if (!Array.isArray(carregadas) || carregadas.length === 0) {
+    throw new Error(`document.fonts.load("400 ${tamanhoFontePx}px \\"IBM Plex Mono\\"") devolveu ${JSON.stringify(carregadas)}; esperado ao menos uma face da IBM Plex Mono`);
+  }
+  const canvas = documento.createElement('canvas');
+  const contexto = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+  if (!contexto) {
+    throw new Error('canvas 2d indisponível no documento; esperado getContext("2d") para medir as métricas das fontes');
+  }
+  const medir = (/** @type {string} */ familia, /** @type {string} */ rotulo) => {
+    contexto.font = `400 ${tamanhoFontePx}px ${familia}`;
+    const medida = contexto.measureText('const');
+    const ascent = medida && medida.fontBoundingBoxAscent;
+    const descent = medida && medida.fontBoundingBoxDescent;
+    if (!Number.isFinite(ascent) || !Number.isFinite(descent)) {
+      throw new Error(`métricas de ${rotulo} em ${tamanhoFontePx}px=${JSON.stringify({ascent, descent})}; esperado fontBoundingBoxAscent/Descent finitos`);
+    }
+    return {ascent, descent};
+  };
+  return {
+    menlo: medir('Menlo', 'Menlo'),
+    plex: medir('"IBM Plex Mono"', 'IBM Plex Mono'),
+  };
+}
+
+/**
  * Overrides do bloco pre/código/KaTeX medidos no par travado (fiel 1.5.3 ×
  * porte, claro e escuro):
  *  - `pre`: a fiel deixa o `pre` com o `monospace` padrão do Chromium
  *    (Menlo no macOS) como strut e o `code` filho com a IBM Plex Mono,
- *    ambos com line-height 1.55 (23,25px computado); a linha usada mede
- *    23,75px porque as métricas do strut Menlo e da caixa Plex Mono se
- *    somam no line box do Blink. No WebKit o `monospace` padrão é Courier
- *    New e a linha usada é 23,682px (medido; fixar `Menlo, monospace`
- *    sozinho não muda o usado — 23,682px). Fixar a família Plex Mono no
- *    `pre` iguala strut e `code` e o line-height 23,75px medido reproduz
- *    a caixa de 71,5px da fiel (a família não é a causa raiz sozinha; o
- *    usado 23,75px é o valor medido que o WebKit precisa declarar).
+ *    ambos com line-height 1.55; a linha usada nasce da união das duas
+ *    caixas no line box do Blink e é derivada em `derivarLinhaPre` a
+ *    partir do line-height computado da fiel e das métricas medidas no
+ *    motor (sem número fixo). Fixar a família Plex Mono no `pre` iguala
+ *    strut e `code` e declarar o line-height derivado reproduz a caixa
+ *    de 71,5px e o passo de 23,75px da fiel a 15px.
  *  - token `[data-hl=kw]`: a face 600 com a Medium (sem negrito sintético)
  *    devolve o avanço de 45px, mas fica mais fina que a fiel (o Chromium
  *    sintetiza negrito sobre a Medium). `-webkit-text-stroke:0.5px`
@@ -19215,15 +19326,29 @@ function aplicarFonteMonoPeso600(documento, registrarReal = () => {}) {
  * @param {Document} documento
  * @param {(metodo: string, detalhe?: unknown) => void} registrarReal
  */
-function aplicarEstiloPreMono(documento, registrarReal = () => {}) {
+async function aplicarEstiloPreMono(documento, registrarReal = () => {}) {
   if (!documento || !documento.head) return;
   if (documento.getElementById('shim-pre-mono')) return;
+  let linhaDerivada = null;
+  try {
+    const {tamanhoFontePx, linhaComputadaPx} = lerLinhaComputadaFielPre(documento);
+    const metricas = await medirMetricasFontesPre(documento, tamanhoFontePx);
+    linhaDerivada = derivarLinhaPre(linhaComputadaPx, metricas.menlo, metricas.plex);
+  } catch (erro) {
+    registrarReal('preMono', `derivação da linha do pre falhou: ${String(erro && erro.message || erro)}`);
+  }
+  if (documento.getElementById('shim-pre-mono')) return;
+  const regraPre = linhaDerivada === null
+    ? '.message pre,.message .codeblock pre{font-family:var(--font-mono)}'
+    : `.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:${linhaDerivada}px}`;
   const estilo = documento.createElement('style');
   estilo.id = 'shim-pre-mono';
-  estilo.textContent = '.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:23.75px}'
+  estilo.textContent = regraPre
     + '.message [data-hl="kw"]{-webkit-text-stroke:0.5px currentColor}';
   documento.head.appendChild(estilo);
-  registrarReal('preMono', 'override de pre/código aplicado (pre Plex Mono/23,75px; kw text-stroke 0,5px; sem paddings KaTeX)');
+  registrarReal('preMono', linhaDerivada === null
+    ? 'override de pre/código aplicado sem derivação de linha (pre Plex Mono; kw text-stroke 0,5px; sem paddings KaTeX)'
+    : `override de pre/código aplicado (pre Plex Mono/${linhaDerivada}px derivado; kw text-stroke 0,5px; sem paddings KaTeX)`);
 }
 
 /**
@@ -19232,12 +19357,12 @@ function aplicarEstiloPreMono(documento, registrarReal = () => {}) {
  * @param {Document} documento
  * @param {string} plataforma resultado de `plataformaAtual()`
  * @param {(metodo: string, detalhe?: unknown) => void} registrarReal
- * @returns {boolean} `true` se aplicou; `false` quando pulado pela plataforma
+ * @returns {Promise<boolean>} `true` se aplicou; `false` quando pulado pela plataforma
  */
-function aplicarCorrecoesPreMonoWebKit(documento, plataforma, registrarReal = () => {}) {
+async function aplicarCorrecoesPreMonoWebKit(documento, plataforma, registrarReal = () => {}) {
   if (!plataformaUsaCorrecoesWebKit(plataforma)) return false;
   aplicarFonteMonoPeso600(documento, registrarReal);
-  aplicarEstiloPreMono(documento, registrarReal);
+  await aplicarEstiloPreMono(documento, registrarReal);
   return true;
 }
 
@@ -26311,7 +26436,7 @@ const deskReal = {
       aplicarEstiloConfigLineHeight();
       aplicarAjusteLarguraCorpoConfig();
       aplicarEstiloTutorBolhas();
-      aplicarCorrecoesPreMonoWebKit(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
+      await aplicarCorrecoesPreMonoWebKit(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       instalarSincroniaTituloAbaCaderno();
       const dados = await popularSessoesDesligado(await enriquecerB7(await metodosConfig.construirDadosIniciais()));
       if (dados.courseId !== ID_LIVRE && estadoEmMemoria.courseId !== ID_LIVRE) {
