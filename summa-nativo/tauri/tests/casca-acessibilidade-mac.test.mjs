@@ -11,6 +11,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {extrairSondaMac, semearRuntime} from '../scripts/medir-acessibilidade-mac.mjs';
+import {modoDeProvaAceito} from './apoio-modos-prova.mjs';
 
 const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ler = (/** @type {string} */ rel) => readFileSync(path.join(RAIZ, rel), 'utf8');
@@ -25,13 +26,8 @@ describe('sonda acessmac (inerte sem SUMMA_NATIVO_LADO_PROVA)', () => {
     assert.ok(shim.includes("attributeFilter: ['aria-expanded', 'hidden', 'open'"), 'shim sem o filtro de mutações aria-expanded/hidden/open');
   });
 
-  test('o Rust aceita acessmac em casca_lado_prova e a lista de modos', () => {
-    const janela = ler('src-tauri/src/janela.rs');
-    assert.ok(/\| "mesacorrecao"( \| "[a-z0-9]+")* \| "acessmac"( \| "[a-z0-9]+")*\) => \{/.test(janela),
-      'janela.rs: esperado "acessmac" depois de "mesacorrecao" na lista de lado_prova_de');
-    const lib = ler('src-tauri/src/lib.rs');
-    assert.ok(/"acess16",[\s\S]*?"mesacorrecao",[^\]]*"acessmac",[^\]]*\] \{/.test(lib),
-      'lib.rs: esperado o modo "acessmac" na lista do teste de costura');
+  test('o Rust aceita acessmac na lista MODOS_PROVA de lado_prova_de', () => {
+    assert.ok(modoDeProvaAceito('acessmac'), 'janela.rs: esperado "acessmac" na lista MODOS_PROVA de lado_prova_de');
   });
 
   test('casca.html gerado embute a sonda acessmac', () => {

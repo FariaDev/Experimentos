@@ -38,17 +38,55 @@ pub fn casca_lado_prova() -> String {
     lado_prova_de(std::env::var("SUMMA_NATIVO_LADO_PROVA").ok())
 }
 
-/// O modo de prova de um valor já lido da env: só os modos conhecidos
-/// passam (lateral, passividade, rodada, GeoGebra, peças, o executor
-/// da fatia 11 e os gestos do leitor da fatia 15); ausente ou qualquer
-/// outro valor vale vazio (fora de prova, produção). Pura para o teste
-/// de costura inerte.
+/// Os modos de prova aceitos por `casca_lado_prova`. Modo novo entra só
+/// aqui: o teste de `lib.rs` itera esta lista.
+pub const MODOS_PROVA: &[&str] = &[
+    "lado",
+    "detach",
+    "passividade",
+    "prova",
+    "passividade2",
+    "rodada",
+    "ggb",
+    "peca12",
+    "figura11",
+    "revisao11",
+    "leitor",
+    "leitor-sel",
+    "acess16",
+    "d2d3",
+    "exportpend",
+    "fimpar",
+    "histpar",
+    "notaguard",
+    "notapar",
+    "openimagepar",
+    "attachpar",
+    "attachparimg",
+    "backuppar",
+    "minipend",
+    "quadropend",
+    "phonepop",
+    "phonepare",
+    "estrutura",
+    "pdfescala",
+    "ladoestrutura",
+    "mesaestrutura",
+    "mesacorrecao",
+    "xournale2e",
+    "acessmac",
+];
+
+/// O modo de prova de um valor já lido da env: só os modos de
+/// `MODOS_PROVA` passam; ausente ou qualquer outro valor vale vazio
+/// (fora de prova, produção). Pura para o teste de costura inerte.
 pub fn lado_prova_de(valor: Option<String>) -> String {
-    match valor.unwrap_or_default().trim() {
-        valor @ ("lado" | "detach" | "passividade" | "prova" | "passividade2" | "rodada" | "ggb" | "peca12" | "figura11" | "revisao11" | "leitor" | "leitor-sel" | "acess16" | "d2d3" | "exportpend" | "fimpar" | "histpar" | "notaguard" | "notapar" | "openimagepar" | "attachpar" | "attachparimg" | "backuppar" | "minipend" | "quadropend" | "phonepop" | "phonepare" | "estrutura" | "pdfescala" | "ladoestrutura" | "mesaestrutura" | "mesacorrecao" | "xournale2e" | "acessmac") => {
-            valor.to_string()
-        }
-        _ => String::new(),
+    let valor = valor.unwrap_or_default();
+    let valor = valor.trim();
+    if MODOS_PROVA.contains(&valor) {
+        valor.to_string()
+    } else {
+        String::new()
     }
 }
 

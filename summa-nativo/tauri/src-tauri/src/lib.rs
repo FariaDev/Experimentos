@@ -2252,7 +2252,7 @@ mod test_costuras_inertes {
         bases_arxiv_de, casca_real_ligada_de, dir_casca_de, dir_legado_de, pdf_dos_argumentos_de,
         resolver_pdf_casca, virgem_de,
     };
-    use crate::janela::lado_prova_de;
+    use crate::janela::{lado_prova_de, MODOS_PROVA};
 
     /// Ordem do Duet (14:25 UTC, item 4): sem as variáveis de prova, o
     /// comportamento é o default de produção; com elas, o override vale.
@@ -2324,43 +2324,18 @@ mod test_costuras_inertes {
         assert_eq!(lado_prova_de(None), "");
         assert_eq!(lado_prova_de(Some(String::new())), "");
         assert_eq!(lado_prova_de(Some("desconhecido".to_string())), "");
-        for modo in [
-            "lado",
-            "detach",
-            "passividade",
-            "prova",
-            "passividade2",
-            "rodada",
-            "ggb",
-            "peca12",
-            "figura11",
-            "revisao11",
-            "leitor",
-            "leitor-sel",
-            "acess16",
-            "exportpend",
-            "fimpar",
-            "histpar",
-            "notaguard",
-            "notapar",
-            "openimagepar",
-            "attachpar",
-            "attachparimg",
-            "backuppar",
-            "minipend",
-            "quadropend",
-            "phonepop",
-            "phonepare",
-            "estrutura",
-            "ladoestrutura",
-            "mesaestrutura",
-            "mesacorrecao",
-            "xournale2e",
-            "acessmac",
-        ] {
-            assert_eq!(lado_prova_de(Some(modo.to_string())), modo);
+        for modo in MODOS_PROVA {
+            assert_eq!(lado_prova_de(Some((*modo).to_string())), *modo);
         }
         assert_eq!(lado_prova_de(Some(" prova ".to_string())), "prova");
+    }
+
+    #[test]
+    fn modos_prova_nao_tem_repetidos() {
+        let mut vistos = std::collections::HashSet::new();
+        for modo in MODOS_PROVA {
+            assert!(vistos.insert(*modo), "modo de prova repetido em MODOS_PROVA: {modo}");
+        }
     }
 
     /// R16: sem a env (e com `1`), a casca real está ligada por default;
