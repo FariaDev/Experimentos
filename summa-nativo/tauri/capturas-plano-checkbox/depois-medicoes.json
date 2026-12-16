@@ -1,0 +1,637 @@
+{
+  "etapa": "depois",
+  "temas": {
+    "claro": {
+      "fiel": {
+        "marcada": {
+          "bbox": [
+            1087,
+            259,
+            1115,
+            287
+          ],
+          "tamanho": [
+            28,
+            28
+          ],
+          "raioDev": 3.9,
+          "raioCss": 1.95,
+          "raioOffset": [
+            0,
+            0
+          ],
+          "raioErroRms": 3.2877,
+          "cores": {
+            "fundoLinha": [
+              255,
+              255,
+              255
+            ],
+            "interior": [
+              48,
+              48,
+              48
+            ],
+            "marca": [
+              255,
+              255,
+              255
+            ]
+          },
+          "marca": {
+            "bboxLocalDev": [
+              4,
+              4,
+              24,
+              23
+            ],
+            "centroideLocalDev": [
+              14.158916635912577,
+              14.085803911920284
+            ],
+            "areaDev2": 117.81159420289856,
+            "espessuraDev": 4.620625964565639,
+            "anguloBracoDireitoDeg": 53.490280515683715,
+            "fatiasBraco": 10
+          }
+        },
+        "now": {
+          "bbox": [
+            1087,
+            402,
+            1115,
+            430
+          ],
+          "tamanho": [
+            28,
+            28
+          ],
+          "raioDev": 5.02,
+          "raioCss": 2.51,
+          "raioOffset": [
+            0,
+            0
+          ],
+          "raioErroRms": 1.0026,
+          "cores": {
+            "fundoLinha": [
+              244,
+              244,
+              244
+            ],
+            "interior": [
+              255,
+              255,
+              255
+            ],
+            "borda": [
+              118,
+              118,
+              118
+            ]
+          }
+        },
+        "normal": {
+          "bbox": [
+            1087,
+            545,
+            1115,
+            573
+          ],
+          "tamanho": [
+            28,
+            28
+          ],
+          "raioDev": 5.02,
+          "raioCss": 2.51,
+          "raioOffset": [
+            0,
+            0
+          ],
+          "raioErroRms": 1.3186,
+          "cores": {
+            "fundoLinha": [
+              255,
+              255,
+              255
+            ],
+            "interior": [
+              255,
+              255,
+              255
+            ],
+            "borda": [
+              118,
+              118,
+              118
+            ]
+          }
+        }
+      },
+      "porte": {
+        "marcada": {
+          "bbox": [
+            1089,
+            258,
+            1117,
+            286
+          ],
+          "tamanho": [
+            28,
+            28
+          ],
+          "raioDev": 3.78,
+          "raioCss": 1.89,
+          "raioOffset": [
+            0.1,
+            0
+          ],
+          "raioErroRms": 10.7081,
+          "cores": {
+            "fundoLinha": [
+              255,
+              255,
+              255
+            ],
+            "interior": [
+              48,
+              48,
+              48
+            ],
+            "marca": [
+              255,
+              255,
+              255
+            ]
+          },
+          "marca": {
+            "bboxLocalDev": [
+              3.9,
+              4,
+              23.9,
+              23
+            ],
+            "centroideLocalDev": [
+              14.078356210244392,
+              14.100393371275533
+            ],
+            "areaDev2": 115.43961352657003,
+            "espessuraDev": 4.574587142423384,
+            "anguloBracoDireitoDeg": 52.725917085119114,
+            "fatiasBraco": 11
+          }
+        },
+        "now": {
+          "bbox": [
+            1089,
+            401,
+            1117,
+            429
+          ],
+          "tamanho": [
+            28,
+            28
+          ],
+          "raioDev": 5.06,
+          "raioCss": 2.53,
+          "raioOffset": [
+            -0.05,
+            0.1
+          ],
+          "raioErroRms": 4.7494,
+          "cores": {
+            "fundoLinha": [
+              244,
+              244,
+              244
+            ],
+            "interior": [
+              255,
+              255,
+              255
+            ],
+            "borda": [
+              118,
+              118,
+              118
+            ]
+          }
+        },
+        "normal": {
+          "bbox": [
+            1089,
+            544,
+            1117,
+            572
+          ],
+          "tamanho": [
+            28,
+            28
+          ],
+          "raioDev": 5.02,
+          "raioCss": 2.51,
+          "raioOffset": [
+            0,
+            0.05
+          ],
+          "raioErroRms": 4.8308,
+          "cores": {
+            "fundoLinha": [
+              255,
+              255,
+              255
+            ],
+            "interior": [
+              255,
+              255,
+              255
+            ],
+            "borda": [
+              118,
+              118,
+              118
+            ]
+          }
+        }
+      },
+      "offsetJanela": [
+        -2,
+        1
+      ],
+      "diferenca": {
+        "offsetPorteParaFielDev": [
+          -2,
+          1
+        ],
+        "marcada": {
+          "bboxCaixaAlinhadoFiel": [
+            1087,
+            259,
+            1115,
+            287
+          ],
+          "bboxCaixaAlinhadoPorte": [
+            1087,
+            259,
+            1115,
+            287
+          ],
+          "deltaBboxCaixaDev": 0,
+          "deltaRaioDev": 0.12,
+          "deltaCentroideMarkDev": [
+            0.081,
+            -0.015
+          ],
+          "deltaCentroideMarkLocalDev": [
+            0.081,
+            -0.015
+          ],
+          "deltaBboxMarcaLocalDev": [
+            0.1,
+            0,
+            0.1,
+            0
+          ],
+          "deltaAreaDev2": 2.37,
+          "deltaEspessuraDev": 0.05,
+          "deltaCorMarca": 0,
+          "deltaCorInterior": 0
+        },
+        "desmarcada": {
+          "bboxCaixaAlinhadoFiel": [
+            1087,
+            545,
+            1115,
+            573
+          ],
+          "bboxCaixaAlinhadoPorte": [
+            1087,
+            545,
+            1115,
+            573
+          ],
+          "deltaBboxCaixaDev": 0,
+          "deltaRaioDev": 0,
+          "deltaCorBorda": 0,
+          "deltaCorInterior": 0
+        }
+      }
+    },
+    "escuro": {
+      "fiel": {
+        "marcada": {
+          "bbox": [
+            1087,
+            259,
+            1115,
+            287
+          ],
+          "tamanho": [
+            28,
+            28
+          ],
+          "raioDev": 3.88,
+          "raioCss": 1.94,
+          "raioOffset": [
+            0,
+            0
+          ],
+          "raioErroRms": 2.5672,
+          "cores": {
+            "fundoLinha": [
+              57,
+              57,
+              57
+            ],
+            "interior": [
+              230,
+              230,
+              230
+            ],
+            "marca": [
+              59,
+              59,
+              59
+            ]
+          },
+          "marca": {
+            "bboxLocalDev": [
+              4,
+              4,
+              24,
+              23
+            ],
+            "centroideLocalDev": [
+              14.157475033537052,
+              14.086575247180415
+            ],
+            "areaDev2": 117.70175438596485,
+            "espessuraDev": 4.62041302540196,
+            "anguloBracoDireitoDeg": 53.4901368283514,
+            "fatiasBraco": 10
+          }
+        },
+        "now": {
+          "bbox": [
+            1087,
+            402,
+            1115,
+            430
+          ],
+          "tamanho": [
+            28,
+            28
+          ],
+          "raioDev": 4.94,
+          "raioCss": 2.47,
+          "raioOffset": [
+            0,
+            0
+          ],
+          "raioErroRms": 1.1036,
+          "cores": {
+            "fundoLinha": [
+              38,
+              38,
+              38
+            ],
+            "interior": [
+              59,
+              59,
+              59
+            ],
+            "borda": [
+              133,
+              133,
+              133
+            ]
+          }
+        },
+        "normal": {
+          "bbox": [
+            1087,
+            545,
+            1115,
+            573
+          ],
+          "tamanho": [
+            28,
+            28
+          ],
+          "raioDev": 5,
+          "raioCss": 2.5,
+          "raioOffset": [
+            0,
+            0
+          ],
+          "raioErroRms": 0.6329,
+          "cores": {
+            "fundoLinha": [
+              57,
+              57,
+              57
+            ],
+            "interior": [
+              59,
+              59,
+              59
+            ],
+            "borda": [
+              133,
+              133,
+              133
+            ]
+          }
+        }
+      },
+      "porte": {
+        "marcada": {
+          "bbox": [
+            1089,
+            258,
+            1117,
+            286
+          ],
+          "tamanho": [
+            28,
+            28
+          ],
+          "raioDev": 3.78,
+          "raioCss": 1.89,
+          "raioOffset": [
+            0.1,
+            0
+          ],
+          "raioErroRms": 9.0408,
+          "cores": {
+            "fundoLinha": [
+              57,
+              57,
+              57
+            ],
+            "interior": [
+              230,
+              230,
+              230
+            ],
+            "marca": [
+              59,
+              59,
+              59
+            ]
+          },
+          "marca": {
+            "bboxLocalDev": [
+              3.9,
+              4,
+              23.9,
+              23
+            ],
+            "centroideLocalDev": [
+              14.077185695471583,
+              14.100293789889573
+            ],
+            "areaDev2": 115.45029239766085,
+            "espessuraDev": 4.574616038089077,
+            "anguloBracoDireitoDeg": 52.729722535619615,
+            "fatiasBraco": 11
+          }
+        },
+        "now": {
+          "bbox": [
+            1089,
+            401,
+            1117,
+            429
+          ],
+          "tamanho": [
+            28,
+            28
+          ],
+          "raioDev": 5.02,
+          "raioCss": 2.51,
+          "raioOffset": [
+            0,
+            0.05
+          ],
+          "raioErroRms": 2.7544,
+          "cores": {
+            "fundoLinha": [
+              38,
+              38,
+              38
+            ],
+            "interior": [
+              59,
+              59,
+              59
+            ],
+            "borda": [
+              133,
+              133,
+              133
+            ]
+          }
+        },
+        "normal": {
+          "bbox": [
+            1089,
+            544,
+            1117,
+            572
+          ],
+          "tamanho": [
+            28,
+            28
+          ],
+          "raioDev": 5.02,
+          "raioCss": 2.51,
+          "raioOffset": [
+            0,
+            0.05
+          ],
+          "raioErroRms": 2.7109,
+          "cores": {
+            "fundoLinha": [
+              57,
+              57,
+              57
+            ],
+            "interior": [
+              59,
+              59,
+              59
+            ],
+            "borda": [
+              133,
+              133,
+              133
+            ]
+          }
+        }
+      },
+      "offsetJanela": [
+        -2,
+        1
+      ],
+      "diferenca": {
+        "offsetPorteParaFielDev": [
+          -2,
+          1
+        ],
+        "marcada": {
+          "bboxCaixaAlinhadoFiel": [
+            1087,
+            259,
+            1115,
+            287
+          ],
+          "bboxCaixaAlinhadoPorte": [
+            1087,
+            259,
+            1115,
+            287
+          ],
+          "deltaBboxCaixaDev": 0,
+          "deltaRaioDev": 0.1,
+          "deltaCentroideMarkDev": [
+            0.08,
+            -0.014
+          ],
+          "deltaCentroideMarkLocalDev": [
+            0.08,
+            -0.014
+          ],
+          "deltaBboxMarcaLocalDev": [
+            0.1,
+            0,
+            0.1,
+            0
+          ],
+          "deltaAreaDev2": 2.25,
+          "deltaEspessuraDev": 0.05,
+          "deltaCorMarca": 0,
+          "deltaCorInterior": 0
+        },
+        "desmarcada": {
+          "bboxCaixaAlinhadoFiel": [
+            1087,
+            545,
+            1115,
+            573
+          ],
+          "bboxCaixaAlinhadoPorte": [
+            1087,
+            545,
+            1115,
+            573
+          ],
+          "deltaBboxCaixaDev": 0,
+          "deltaRaioDev": -0.02,
+          "deltaCorBorda": 0,
+          "deltaCorInterior": 0
+        }
+      }
+    }
+  }
+}

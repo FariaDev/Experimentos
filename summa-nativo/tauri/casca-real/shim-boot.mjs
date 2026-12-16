@@ -1477,29 +1477,36 @@ function aplicarEstiloSpinnerPagina() {
 }
 
 /** Checkbox das linhas do Plano (revisão de campo, 14/12; medido
- *  15/12): a caixa de 14px sai quadrada na fiel (raio pintado ≈2px,
- *  recuo de 1px na 1ª linha do arco) e squircle no WebKit (raio
- *  pintado ≈6px com `appearance:auto`). O override repõe a pintura
- *  da fiel sem inventar medida: caixa e margem ficam as do autor
- *  (`.study-plan-row>input[type=checkbox]`), o interior desmarcado é
- *  `--raised` (branco/#3B3B3B medidos), a borda é o cinza medido na
- *  fiel (#767676 claro / #858585 escuro, `light-dark`), a marcada é
- *  `--accent-fill` (rgb(48,48,48) / #E6E6E6 medidos) com a marca
- *  redesenhada em branco/preto conforme o tema. O `appearance`
- *  computado diverge da fiel (`none` × `auto`) — é o custo de
- *  desligar a pintura nativa do WebKit; o raio computado segue o da
- *  fiel pintada (2px), não um token novo. */
+ *  15/12 e refeito por pixels no par travado de 16/12): a caixa de
+ *  14px sai quadrada na fiel e squircle no WebKit (`appearance:auto`).
+ *  Medidas da fiel nos dois temas (2× device): desmarcada com borda
+ *  de 1px #767676/#858585, interior branco/#3B3B3B e contorno externo
+ *  de raio 2,5px CSS (5 dev; a borda de 1px centrada no arco deixa
+ *  raio interno 1,5px); marcada com preenchimento `--accent-fill`
+ *  (#303030/#E6E6E6) de raio 2px CSS (≈4 dev) e marca também
+ *  branca/#3B3B3B (não #262626: medido rgb(59,59,59) nos dois usos
+ *  escuros). A marca da fiel é um check de bbox 10×9,5px CSS
+ *  (polígono de 6 vértices medido, braço direito perpendicular
+ *  ≈2,25px, ângulos ≈45°/51,5°) — o L de bordas 2px rotacionado 45°
+ *  antigo ficava 3px deslocado e com outra espessura. O `appearance`
+ *  computado diverge da fiel (`none` × `auto`) por construção; o
+ *  `border-radius` computado (2,5/2px) também difere do `0px` nativo,
+ *  que é a pintura interna do UA. */
 function aplicarEstiloCheckboxPlano() {
   if (typeof document === 'undefined' || !document.head) return;
   if (document.getElementById('shim-checkbox-plano')) return;
   const estilo = document.createElement('style');
   estilo.id = 'shim-checkbox-plano';
-  estilo.textContent = '.study-plan-row>input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;border:1px solid light-dark(rgb(118,118,118),rgb(133,133,133));border-radius:2px;background:var(--raised)}'
-    + '.study-plan-row>input[type=checkbox]:checked{background:var(--accent-fill);border-color:var(--accent-fill)}'
-    + '.study-plan-row>input[type=checkbox]:checked::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border-right:2px solid light-dark(rgb(255,255,255),rgb(38,38,38));border-bottom:2px solid light-dark(rgb(255,255,255),rgb(38,38,38));transform:rotate(45deg)}'
+  /* Polígono da marca em px CSS relativo ao canto externo da caixa
+     (vértices medidos na fiel: ponta esquerda, base, ponta direita,
+     lado interno da ponta, entalhe e lado interno esquerdo). */
+  const marca = 'polygon(2.03px 7.83px,5.69px 11.5px,12px 3.55px,10.24px 2.15px,5.5px 8.11px,3.63px 6.23px)';
+  estilo.textContent = '.study-plan-row>input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;border:1px solid light-dark(rgb(118,118,118),rgb(133,133,133));border-radius:2.5px;background:light-dark(rgb(255,255,255),rgb(59,59,59))}'
+    + '.study-plan-row>input[type=checkbox]:checked{background:var(--accent-fill);border-color:transparent;border-radius:2px}'
+    + '.study-plan-row>input[type=checkbox]:checked::after{content:"";position:absolute;left:-1px;top:-1px;width:14px;height:14px;background:light-dark(rgb(255,255,255),rgb(59,59,59));-webkit-clip-path:' + marca + ';clip-path:' + marca + '}'
     + '.study-plan-row>input[type=checkbox]:focus-visible{outline:2px solid var(--accent-fill);outline-offset:1px}';
   document.head.appendChild(estilo);
-  registrarReal('checkboxPlano', 'override da checkbox do Plano aplicado (caixa 14px, raio 2px)');
+  registrarReal('checkboxPlano', 'override da checkbox do Plano aplicado (caixa 14px, raio 2.5/2px, marca de 6 vertices medida)');
 }
 
 /** Seção Provas do Plano inteiro (plano-inteiro, 15/12): sem
