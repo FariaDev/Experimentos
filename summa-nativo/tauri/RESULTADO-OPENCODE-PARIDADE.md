@@ -202,7 +202,8 @@ rebuild assinado — as corridas boas acima são desse build.
 
 ## Commit
 
-Commit local da implementação: ver o hash registrado na entrega
-ao Duet (sem push, sem trailer). Árvore limpa na branch
-`t3/opencode-paridade`.
+Commit local da implementação:
+`3a6dd2727341c15f083eb0039303be3705f8ff3b` (sem push, sem trailer).
+Este registro de hash entra num segundo commit só de documento;
+a árvore fica limpa na branch `t3/opencode-paridade`.
 
