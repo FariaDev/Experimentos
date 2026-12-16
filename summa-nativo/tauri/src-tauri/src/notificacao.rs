@@ -273,11 +273,9 @@ fn ler_detalhes_atalho(caminho: &std::path::Path) -> Option<DetalhesAtalho> {
     use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, IPersistFile, STGM_READWRITE};
     use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
     let caminho_wide = wide_de(&caminho.to_string_lossy());
-    let link: IShellLinkW = windows::Win32::System::Com::CoCreateInstance(
-        &ShellLink,
-        None,
-        CLSCTX_INPROC_SERVER,
-    )
+    let link: IShellLinkW = unsafe {
+        windows::Win32::System::Com::CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)
+    }
     .ok()?;
     let arquivo: IPersistFile = link.cast().ok()?;
     unsafe { arquivo.Load(windows::core::PCWSTR(caminho_wide.as_ptr()), STGM_READWRITE) }.ok()?;
@@ -293,8 +291,8 @@ fn ler_detalhes_atalho(caminho: &std::path::Path) -> Option<DetalhesAtalho> {
     let loja: windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore = link.cast().ok()?;
     let chave = chave_aumid();
     let mut valor = unsafe { loja.GetValue(&chave) }.ok()?;
-    let interno = &valor.Anonymous.Anonymous;
     let aumid = unsafe {
+        let interno = &valor.Anonymous.Anonymous;
         if interno.vt == windows::Win32::System::Variant::VT_LPWSTR {
             interno.Anonymous.pwszVal.to_string().unwrap_or_default()
         } else if interno.vt == windows::Win32::System::Variant::VT_BSTR {
@@ -322,11 +320,9 @@ fn gravar_atalho(caminho: &std::path::Path, detalhes: &DetalhesAtalho) -> Result
     use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
     use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoTaskMemAlloc, CoTaskMemFree, IPersistFile};
     use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
-    let link: IShellLinkW = windows::Win32::System::Com::CoCreateInstance(
-        &ShellLink,
-        None,
-        CLSCTX_INPROC_SERVER,
-    )
+    let link: IShellLinkW = unsafe {
+        windows::Win32::System::Com::CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)
+    }
     .map_err(|e| format!("criar IShellLinkW: {e}"))?;
     let alvo_wide = wide_de(&detalhes.alvo.to_string_lossy());
     let pasta_wide = wide_de(&detalhes.pasta_trabalho.to_string_lossy());
@@ -349,8 +345,8 @@ fn gravar_atalho(caminho: &std::path::Path, detalhes: &DetalhesAtalho) -> Result
     unsafe { std::ptr::copy_nonoverlapping(aumid_wide.as_ptr(), copia as *mut u16, aumid_wide.len()) };
     let mut valor = PROPVARIANT::default();
     unsafe {
-        (*valor.Anonymous).Anonymous.vt = windows::Win32::System::Variant::VT_LPWSTR;
-        (*valor.Anonymous).Anonymous.Anonymous.pwszVal = windows::core::PWSTR(copia as *mut u16);
+        (*valor.Anonymous.Anonymous).vt = windows::Win32::System::Variant::VT_LPWSTR;
+        (*valor.Anonymous.Anonymous).Anonymous.pwszVal = windows::core::PWSTR(copia as *mut u16);
     }
     let chave = chave_aumid();
     let resultado = unsafe { loja.SetValue(&chave, &valor) }
