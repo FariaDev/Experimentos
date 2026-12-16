@@ -703,6 +703,33 @@ resto 58).
   trecho já lido. **Corrigido em `0956690`** (fila por livro, prova no app
   real e caso do #29). Resta aqui: `livrosCorrigirBlocos` devolve formato
   diferente da 1.5.3 e o layout acima. Dono: thread.
+  **Fatia `aba-livros` (15/12, aguardando OK do Duet no MARCO; item segue
+  `[~]`):** `livrosCorrigirBlocos` já mesclado (`4a23ddf`); `aba-livros`
+  (`6f394cb`/`c60b396`) portou os guardas de livro aberto em `salvar` e
+  marcas (`leitura-host.cjs:136-138,168-170`; `marcas-host.mts:67-72,82`
+  chama `estado`), com helper único `exigirLivroAberto`
+  (`livros-shim.mjs`), teste vermelho→verde (82+34 adjacentes), mesmo erro
+  `livros: livro não aberto` antes de ler/validar; fila/`leuAte`
+  preservados. Estante recapturada nos dois temas (bounds 1100×700,
+  estado travado, semente sintética, 73×73 linhas): baseline 0 CAIXA e só
+  ESTILO do campo arXiv (claro 1, escuro 2); override de cores no shim
+  (`aplicarEstiloArxivCores`, `shim-boot.mjs:1612`, valores computados da
+  fiel: claro borda rgb(118) fundo rgb(255); escuro borda rgb(133) fundo
+  rgb(59)) → depois **0 falhas / 0 avisos** nos dois temas; artefatos
+  `capturas-aba-livros/`. **Resíduo honesto registrado (dentro do
+  critério de >1 px):** input arXiv fica dy=1 px / dh=1 px mais baixo no
+  porte (fiel [562,397,198,30] × porte [562,398,198,29]) — métrica de UA,
+  sem forçar 30px. **DECISÃO (cache `abertos` de conteúdo, não portar):**
+  a fiel cacheia o livro preparado (`leitura-host.cjs:122,133`;
+  `salvar`/`estado` usam `total`/`passos`/`leituraBase.revisao` do cache
+  `:139,144,171`; `corrigir` opera nos `blocos` e atualiza o cache
+  `:153,164`); o porte é stateless com fila e persiste em `guardarIndice`
+  antes de devolver, guardando só o conjunto de ids abertos — divergência
+  observável só com mutação externa do disco (editor externo, corrupção,
+  segundo processo) entre `abrir` e as chamadas; blast grande
+  (abrir/salvar/corrigir/marcas/exercício/quiz/prova/tutor/resumo +
+  invalidação na regeneração) para ganho nulo no fluxo do app. Evidência
+  `RESULTADO-ABA-LIVROS.md`.
 
 - [~] Plano de estudo, revisões agendadas (B.7; par do Plano
   recapturado na F3 em 2200×1400 nos dois temas, fundo Caderno
@@ -904,6 +931,21 @@ resto 58).
   Desligado (followup R12, DECISÃO D21): `settings` recusa com o texto
   fiel "O OpenCode não está instalado." (antes: `{}` silencioso); os
   chamadores existentes tratam o erro (toast na troca, silêncio no refresh).
+  **Correção de perda de dados — leitura no Windows (estado-windows-leitura,
+  mesclada em `0f1f762`, OK Duet 19:10):** divergência deliberada do porte
+  registrada como correção de perda de dados: no Windows, a leitura de
+  arquivos gravados por `gravar_atomico` repete até 8× com espera
+  50 ms × tentativa só em `PermissionDenied`/`ERROR_ACCESS_DENIED` (5),
+  sharing/lock violation (32/33) e devolve o erro real ao esgotar (nunca
+  vazio) — `ler_com_retry_costura` em `config.rs:138`; a fiel não tem retry
+  de leitura (`json-file.cjs:19-25` `readJson` colapsa ausente/corrompido/
+  EACCES/EBUSY em `null`) e só repete o rename (`renameWithWindowsRetry`,
+  `json-file.cjs:100-111`). O retry evita que um transitório do rename atômico
+  vire vazio/default e regrave por cima; dois pontos reais de perda foram
+  corrigidos (`janela.rs gravar_mini` e `lib.rs casca_gravar_estado`, que só
+  tratam `NotFound` como vazio legítimo e recusam o save em outro erro).
+  Evidência `RESULTADO-ESTADO-WINDOWS-LEITURA.md`, CI `49660400846` verde 3
+  SOs, Mac verde.
 - [~] `notify`: entrega real pelo UNUserNotificationCenter só fora
   de foco (B.9) e clique-para-focar compilado (B.10, DECISÃO D5);
   no macOS, prova de campo fechada no bundle instalado do CI
@@ -932,9 +974,18 @@ resto 58).
   acima de 1 px**; 4 avisos METRICA (2/tema em Leitores, grafia de
   `font-size`); artefatos em `orq3/recaptura-config-head-9358a8a/`
   (`resumo.json`, dumps, PNGs) e números na passagem do ESTADO 15/12
-  17:20. O residual de dx 1–2 px com barra de rolagem (overlay do
-  WKWebView × barra fixa do Chromium) segue como `[~]` à parte para
-  decisão (fatia `config-scroll-dx`). Dono: thread.
+  17:20. **dx de scroll — DECISÃO do Duet 19:10 (opção 1 ratificada),
+  `config-scroll-dx` mesclada em `6102e84`:** o dx sai da lista do
+  Lucas no **regime overlay** (recaptura 0 CAIXA >1 px nos 10 pares);
+  no **regime clássico** (barra fixa, 11 px fiel × 13 px WKWebView)
+  fica como `[~]` de captura, provado só por fakes/aritmética
+  (`ajustarLarguraCorpoConfig`, `shim-boot.mjs:1706`, compensação
+  condicional `padding-right=48−(respiro−11)`; A/B mostram CSS inerte
+  nos dois motores; lacuna: macOS overlay Automatic não recapturável
+  hoje; `RESULTADO-CONFIG-SCROLL-DX.md`, CI `49670890596` verde 3 SOs
+  no SHA final via workflow_dispatch após sync docs, atalho da fase-1
+  leve `49672805606`; Mac `e0e66057ad22a7ccde23a850d19f9b31` verde).
+  Dono: thread/Lucas (captura clássica futura).
 
 - [x] Inglês completo (en.json) com troca de idioma em tela provada
   pt→en→pt, sem chave crua (B.6).

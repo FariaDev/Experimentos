@@ -867,7 +867,7 @@ fn restaurar_config_externa(
     };
     let antes_existe = fs::symlink_metadata(&alvo).is_ok() && alvo.exists();
     let antes_bytes: Option<Vec<u8>> = if antes_existe {
-        match fs::read(&alvo) {
+        match crate::config::ler_bytes_com_retry(&alvo) {
             Ok(bytes) => Some(bytes),
             Err(_) => {
                 return Err(
