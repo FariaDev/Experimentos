@@ -225,6 +225,7 @@ resto 58).
   `openSession`/`settings` lançam o texto fiel e `prompt` responde
   `{sent:false}` fiel; par visual do desligado segue da fatia de capturas.
   **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
+  **Fatia `tutor-real-tela-inteira` (15/12, `cf55a00` local; aguardando revisão do Duet; item segue `[~]`):** 24 pares (3 estados × 2 temas) recapturados; estado desligado caiu de 27 para 2 falhas/tema (placeholder + `oklab`, motor); com turno, lado 146/78 e mesa 95/87 dominados por internos KaTeX/código — **ficam `[~]` até prova de que são só bordas de glifo com as mesmas caixas de parágrafo (critério do Lucas), não são diferença aceita**. **Lacunas reais de paridade (não motor):** na mesa faltam **hora + botão copiar** no porte e **bolha do usuário +92 px** (hipótese: fecho do stream no tradutor) — fatia **`tutor-mesa-correcao`** na fila para corrigir e provar com par estrutural nos dois temas.
 
 - [~] Host OpenCode (processo, providers/modelos, cancelamento)
   **Baixado para [~] em 14/12; provado com o OpenCode real em 15/12
@@ -761,6 +762,7 @@ resto 58).
   recapturado na F3 em 2200×1400 nos dois temas, fundo Caderno
   igual dos dois lados).
   **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
+  **Fatia `plano-inteiro` (15/12, `282d6af`/`23adcfe` locais; aguardando revisão do Duet; item segue `[~]`):** tela inteira do Plano (268×268 linhas, bounds 1100×700, fotos 2200×1400, dois temas) recapturada com **0 CAIXA >1 px e 0 TEXTO** nos dois temas (antes 49 falhas/tema; depois 30/tema todas decompostas: 27 ESTILO checkbox customizada = DECISÃO pintura externa × UA com recortes 6×, 1 ATTR minuto de parede, 1 ESTILO placeholder do host do composer, 1 ESTILO `oklab`). Correções no shim: `line-height 15/16px` em Provas, rótulo data/hora da sessão nova no tutor fake, cursor fora da janela antes da sonda; harness CDP despeja o Plano. **Lacuna registrada com dono (`thread`/verificação):** estado vazio puro do Plano não capturado porque o porte repõe o plano sintético quando vazio (DECISÃO B.7 nº 8) — **lacuna, não diferença aceita**.
 
 - [x] Estatísticas de estudo: resumo portado do host fiel
   (tentativas `summarizeAttempts`, `control`/`followCourse` do
@@ -949,6 +951,7 @@ resto 58).
   **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
 
 ## Configuração, i18n, temas e atalhos (parte config)
+  **Fatia `caderno-anotacoes` (15/12, `00ea70b` local; aguardando revisão do Duet; item segue `[~]`):** recaptura fiel×porte nos dois temas (bounds 1100×700, semente sintética, três estados travados: cartão anexado pela ponte Ambitus real, reaberto do `pending`, tela do Caderno pela aba) — **0 CAIXA/TEXTO/ATTR/FALTA/SOBRA >1 px nos seis pares finais**; restam 2 ESTILO `oklab` de serialização dos motores por par. Correções no shim: `pendingInit` adota a sessão corrente da loja antes de ler a bandeja; `::placeholder` do composer `inherit`; aba Caderno repõe `title` do `aria-label`; `casca.html` pelo gerador. 186/186 adjacentes, check 343, fidelidade 673. **Lacuna registrada com dono (`thread`/verificação):** estado vazio puro do Caderno não capturado — **lacuna, não diferença aceita**.
 
 - [x] Boot pt-BR e tema claro/escuro (recorte B.1).
 - [x] `getConfig`/`saveConfig`/`settings` reais no shim sobre o
