@@ -11,7 +11,7 @@ import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import vm from 'node:vm';
 import {extrairFonteSondaFontePopover} from '../scripts/estrutural.mjs';
 import {modoDeProvaAceito} from './apoio-modos-prova.mjs';
@@ -146,7 +146,7 @@ function executarShimForaDeProva(modoLidoDoRust) {
     globalThis.__TAURI__ = {event: {listen: async () => () => {}}};
     console.info = () => {};
     console.warn = () => {};
-    await import(${JSON.stringify(path.join(RAIZ, 'casca-real/shim-boot.mjs'))});
+    await import(${JSON.stringify(pathToFileURL(path.join(RAIZ, 'casca-real/shim-boot.mjs')).href)});
     await new Promise((resolver) => setTimeout(resolver, 400));
     const mensagens = chamadas.filter(([comando]) => comando === 'registrar_log').map(([, args]) => args?.mensagem || '');
     process.stdout.write(JSON.stringify({
