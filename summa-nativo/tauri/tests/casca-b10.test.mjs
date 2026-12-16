@@ -15,6 +15,7 @@ const comandos = [];
 const escutas = {};
 let verificarResposta = {disponivel: false, versao: null, notas: null, versaoAtual: '0.1.0'};
 let instalarFalha = null;
+let reiniciarFalha = 'reiniciar_atualizacao: recebido pedido; esperado instalação concluída aguardando reinício.';
 let gravarFalha = false;
 let resultadoGuardado = null;
 let progressoGuardado = null;
@@ -48,6 +49,10 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'verificar_atualizacao') return verificarResposta;
     if (comando === 'instalar_atualizacao') {
       if (instalarFalha) throw new Error(instalarFalha);
+      return '0.1.1';
+    }
+    if (comando === 'reiniciar_atualizacao') {
+      if (reiniciarFalha) throw new Error(reiniciarFalha);
       return undefined;
     }
     if (comando === 'atualizador_resultado') return resultadoGuardado;
@@ -96,7 +101,9 @@ test('updateCheck mapeia o resultado do Rust para o formato do painel fiel', asy
 
 test('updateApply devolve {ok} fiel nos dois caminhos', async () => {
   instalarFalha = null;
-  assert.deepEqual(await desk.updateApply(), {ok: true});
+  /* Sucesso volta staged ({ready, version}) como o host fiel: sem isso
+     o painel dispara o toast "Atualizando para v" com a versão vazia. */
+  assert.deepEqual(await desk.updateApply(), {ok: true, ready: true, version: '0.1.1'});
   instalarFalha = 'instalação recusados: assinatura inválida';
   const falhou = await desk.updateApply();
   assert.equal(falhou.ok, false);
@@ -113,6 +120,19 @@ test('updateResult e updateProgressState repassam o guardado no Rust', async () 
 
 test('updateCancel recusa nomeado em vez de fingir cancelamento', async () => {
   await assert.rejects(desk.updateCancel(), /Não dá para cancelar/);
+});
+
+test('updateRestart sem instalação pronta recusa pelo nome fiel', async () => {
+  reiniciarFalha = 'reiniciar_atualizacao: recebido pedido; esperado instalação concluída aguardando reinício.';
+  await assert.rejects(desk.updateRestart(), /Não há uma instalação interrompida para retomar\./);
+});
+
+test('updateRestart com versão pronta chama o comando que reinicia', async () => {
+  reiniciarFalha = null;
+  const antes = comandos.length;
+  await desk.updateRestart();
+  assert.ok(comandos.slice(antes).some(([c]) => c === 'reiniciar_atualizacao'));
+  reiniciarFalha = 'reiniciar_atualizacao: recebido pedido; esperado instalação concluída aguardando reinício.';
 });
 
 test('onUpdateProgress recebe o evento casca-update-progress do Rust', () => {

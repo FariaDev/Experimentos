@@ -4462,8 +4462,9 @@ const deskReal = {
     return snapshotPhoneDesligado();
   },
   /* Atualizador de produção (B.10): as pontes do painel fiel do Sobre.
-     Cancelar/reiniciar sem download perduram como recusa nomeada — o
-     plugin não cancela o download em curso (DECISÃO B.10-D9). */
+     Reiniciar chama o comando do Rust quando há versão pronta instalada
+     (atualizador-ponta-a-ponta-local); cancelar sem download segue
+     recusa nomeada — o plugin não cancela o download em curso (D9). */
   updateCheck: async () => {
     const resultado = await checarAtualizacao();
     registrarReal('updateCheck', `status=${resultado.status} versao=${resultado.version ?? ''}`);
@@ -4471,9 +4472,11 @@ const deskReal = {
   },
   updateApply: async () => {
     try {
-      await invoke('instalar_atualizacao');
-      registrarReal('updateApply', 'ok (o app reinicia em seguida)');
-      return {ok: true};
+      const versao = await invoke('instalar_atualizacao');
+      registrarReal('updateApply', 'ok (versão pronta aguardando reinício)');
+      /* Staged como o host fiel ({ok, ready, version}): o painel não
+         dispara o toast de "reinicia sozinha" com a versão vazia. */
+      return {ok: true, ready: true, version: typeof versao === 'string' ? versao : ''};
     } catch (erro) {
       registrarReal('updateApply', `falha=${erro}`);
       return {ok: false, reason: String(erro)};
@@ -4498,8 +4501,13 @@ const deskReal = {
     throw new Error('Não dá para cancelar o download agora: o atualizador reinicia a instalação do zero.');
   },
   updateRestart: async () => {
-    registrarChamada('updateRestart', 'recusado nesta etapa: sem download em cena para reiniciar (DECISÃO B.10-D9)');
-    throw new Error('Não há uma instalação interrompida para retomar.');
+    try {
+      await invoke('reiniciar_atualizacao');
+      registrarReal('updateRestart', 'reiniciando na versão instalada');
+    } catch {
+      registrarChamada('updateRestart', 'sem instalação concluída aguardando reinício no Rust');
+      throw new Error('Não há uma instalação interrompida para retomar.');
+    }
   },
   onUpdateAvailable: registrarOuvinteReal('onUpdateAvailable'),
   onUpdateProgress: registrarOuvinteReal('onUpdateProgress'),
