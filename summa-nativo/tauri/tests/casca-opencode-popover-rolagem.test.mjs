@@ -66,9 +66,16 @@ test('gate de motor: win32 não insere nada e mantém content-visibility:auto; d
     const estilo = alvo.doc.getElementById('shim-modelos-rolagem');
     assert.ok(estilo, `${plataforma}: style com id próprio`);
     assert.ok(estilo.textContent.includes('.model-row[data-row].shim-modelo-materializado{content-visibility:visible;contain-intrinsic-size:none}'),
-      'só a linha materializada vira visible; a regra base auto da fiel fica intacta');
-    assert.ok(estilo.textContent.includes('.model-pop .model-list{padding-right:4px}'),
-      'compensa os 2px a mais da barra thin do WebKit (13px × 11px do Chromium) para a linha medir 293px como na fiel');
+      `${plataforma}: só a linha materializada vira visible; a regra base auto da fiel fica intacta`);
+    assert.ok(estilo.textContent.includes('.model-pop .model-group-title{line-height:14.5px}'),
+      `${plataforma}: o line-height derivado continua nos dois WebKit`);
+    if (plataforma === 'darwin') {
+      assert.ok(estilo.textContent.includes('.model-pop .model-list{padding-right:4px}'),
+        'darwin: compensa os 2px a mais da barra thin do WebKit (13px × 11px do Chromium) para a linha medir 293px como na fiel');
+    } else {
+      assert.ok(!estilo.textContent.includes('.model-pop .model-list{padding-right:4px}'),
+        'linux: padding-right:4px não aplica (barra do WebKitGTK ainda não medida)');
+    }
     assert.ok(!estilo.textContent.includes('.model-row[data-row]{content-visibility:visible'),
       'não sobrescreve a regra base .model-row[data-row] do CSS vendorizado');
     assert.deepEqual(eventos, ['modelosRolagemEstilo'], `${plataforma}: registra uma vez`);
@@ -104,8 +111,8 @@ test('altura do título deriva das métricas da IBM Plex Sans (11px → 14.5px, 
     'nenhum 14.6px do título de grupo em shim, módulo ou casca gerada');
   assert.ok(shim.includes('aplicarCorrecoesModelosRolagem(typeof document === \'undefined\' ? null : document, plataformaAtual(), registrarReal)'),
     'gate fiado em plataformaAtual() no boot');
-  assert.ok(shim.includes("import {aplicarCorrecoesModelosRolagem} from './modelos-rolagem-shim.mjs';"),
-    'shim usa o módulo novo');
+  assert.ok(shim.includes("from './modelos-rolagem-shim.mjs'") && shim.includes('aplicarCorrecoesModelosRolagem') && shim.includes('medirTextoLinhasModelos'),
+    'shim usa o módulo novo (correções e medição de texto)');
   assert.ok(!shim.includes('function aplicarEstiloModelosRolagem()'), 'função antiga sem gate removida do shim');
   assert.ok(casca.includes('function aplicarCorrecoesModelosRolagem(') && casca.includes('shim-modelos-rolagem'),
     'casca.html gerado embute o módulo e o style');
@@ -167,6 +174,72 @@ test('materializarLinhasProximasModelos marca classes no DOM uma vez e é idempo
   assert.equal(linha2.classes.has(modelos.CLASSE_LINHA_MATERIALIZADA), false, 'linha fora continua auto (48px)');
   assert.equal(modelos.materializarLinhasProximasModelos(doc, {innerWidth: 1100, innerHeight: 668}), 0,
     'segunda chamada não rematerializa nada');
+});
+
+test('ciclo do popover: fechado não tem observer nem listener de rolagem/resize; abrir liga, fechar desliga sem vazar', () => {
+  /** @type {Array<{alvo: any, desconectado: boolean}>} */
+  const observadores = [];
+  const ouvintes = {scroll: 0, resize: 0};
+  class ObservadorFalso {
+    /** @param {Function} cb */
+    constructor(cb) {
+      this.cb = cb;
+      this.alvo = null;
+      this.desconectado = false;
+      observadores.push(this);
+    }
+    /** @param {any} alvo */
+    observe(alvo) { this.alvo = alvo; }
+    disconnect() { this.desconectado = true; }
+  }
+  const janela = {
+    innerWidth: 1100,
+    innerHeight: 668,
+    MutationObserver: ObservadorFalso,
+    getComputedStyle: () => ({getPropertyValue: (/** @type {string} */ p) => (p === '--fs-xs' ? '11px' : '')}),
+    addEventListener: (/** @type {string} */ tipo) => { if (tipo === 'resize') ouvintes.resize += 1; },
+    removeEventListener: (/** @type {string} */ tipo) => { if (tipo === 'resize') ouvintes.resize -= 1; },
+    requestAnimationFrame: (/** @type {Function} */ cb) => { cb(); return 1; },
+    cancelAnimationFrame: () => {},
+  };
+  const estilos = [];
+  const lista = {
+    getBoundingClientRect: () => ({left: 773, top: 133, width: 314, height: 321, right: 1087, bottom: 454}),
+    querySelectorAll: () => [],
+    addEventListener: (/** @type {string} */ tipo) => { if (tipo === 'scroll') ouvintes.scroll += 1; },
+    removeEventListener: (/** @type {string} */ tipo) => { if (tipo === 'scroll') ouvintes.scroll -= 1; },
+  };
+  const pop = {id: 'model-pop', hidden: true};
+  const doc = {
+    head: {appendChild: (/** @type {any} */ el) => { estilos.push(el); }},
+    documentElement: {tagName: 'HTML'},
+    defaultView: janela,
+    createElement: () => ({tagName: 'STYLE', id: '', textContent: ''}),
+    getElementById: (/** @type {string} */ id) => (id === 'shim-modelos-rolagem' ? estilos.find((el) => el.id === id) || null : id === 'model-pop' ? pop : null),
+    querySelector: (/** @type {string} */ sel) => {
+      if (sel === '#model-pop') return pop;
+      if (sel === '#model-pop .model-list') return pop.hidden ? null : lista;
+      return null;
+    },
+  };
+  modelos.aplicarCorrecoesModelosRolagem(doc, 'darwin');
+  assert.equal(observadores.length, 0, 'fechado: nenhum MutationObserver ativo');
+  assert.deepEqual(ouvintes, {scroll: 0, resize: 0}, 'fechado: nenhum listener de scroll/resize');
+  for (let ciclo = 1; ciclo <= 3; ciclo++) {
+    pop.hidden = false;
+    const ativos = observadores.filter((o) => !o.desconectado);
+    assert.equal(ativos.length, 1, `abertura ${ciclo}: exatamente um observer ativo`);
+    assert.equal(ativos[0].alvo, lista, 'observer observa o nó da lista, não o body');
+    assert.deepEqual(ouvintes, {scroll: 1, resize: 1}, `abertura ${ciclo}: listeners ligados uma vez`);
+    pop.hidden = true;
+    assert.equal(observadores.filter((o) => !o.desconectado).length, 0, `fechamento ${ciclo}: observer desconectado`);
+    assert.deepEqual(ouvintes, {scroll: 0, resize: 0}, `fechamento ${ciclo}: listeners desligados`);
+  }
+  assert.equal(observadores.length, 3, 'cada abertura cria um observer novo, sem reaproveitar o desconectado');
+  pop.hidden = false;
+  pop.hidden = false;
+  assert.equal(observadores.filter((o) => !o.desconectado).length, 1, 'abrir de novo já aberto não duplica observer');
+  assert.deepEqual(ouvintes, {scroll: 1, resize: 1}, 'abrir de novo já aberto não duplica listeners');
 });
 
 test('sonda modelosrolagem: allowlist do Rust, despacho no shim e mesma lista de posições', () => {

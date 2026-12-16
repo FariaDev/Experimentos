@@ -98,6 +98,13 @@ const env = ambienteIsolado(iso, {
 });
 env.XDG_DATA_HOME = xdgDataCopia;
 env.XDG_CONFIG_HOME = xdgConfigCopia;
+const zenProva = valor('--zen');
+if (zenProva) {
+  const zenAbs = path.resolve(zenProva);
+  if (!existsSync(zenAbs)) throw new Error(`--zen: arquivo ${zenAbs} ausente; esperado resposta gravada {data:[{id}]}`);
+  env.SUMMA_NATIVO_ZEN_PROVA = zenAbs;
+  console.log(`zen prova: ${zenAbs} (mesma resposta gravada para fiel e porte)`);
+}
 for (const k of Object.keys(env)) {
   if (/^(LEARNING_DESK_(OPENCODE|RUNTIME)|OPENAI_API_KEY|OPENCODE_(API_KEY|CONFIG|CONFIG_DIR|CONFIG_CONTENT|MODELS_PATH|MODELS_URL|SERVER_PASSWORD|PASSWORD)|SUMMA_NATIVO_FAKE_OPENCODE)$/i.test(k)) delete env[k];
 }
@@ -337,8 +344,11 @@ try {
           throw new Error(`locale do porte ≠ pt-BR (recebido: ${JSON.stringify(despejo?.locale)}; esperado: pt*; despejo recusado)`);
         }
         writeFileSync(path.join(saida, `porte-${tema}-rolagem-${posicao.nome}.json`), `${JSON.stringify(despejo, null, 2)}\n`);
-        metricas.push(lido.metricas);
-        console.log(`rolagem ${tema}/${posicao.nome}: st=${lido.metricas.scrollTop} sh=${lido.metricas.scrollHeight} ch=${lido.metricas.clientHeight} max=${lido.metricas.maxScrollTop} linhas=${lido.metricas.linhas} vis=${lido.metricas.visiveis} foco=${lido.metricas.foco} fv=${lido.metricas.focoVisivel}`);
+        const {textoLinhas, ...metricasBase} = lido.metricas || {};
+        if (!textoLinhas) throw new Error(`posição ${posicao.nome}: sonda sem textoLinhas; esperado medição do corte de texto`);
+        writeFileSync(path.join(saida, `texto-porte-${tema}-${posicao.nome}.json`), `${JSON.stringify(textoLinhas, null, 2)}\n`);
+        metricas.push(metricasBase);
+        console.log(`rolagem ${tema}/${posicao.nome}: st=${metricasBase.scrollTop} sh=${metricasBase.scrollHeight} ch=${metricasBase.clientHeight} max=${metricasBase.maxScrollTop} linhas=${metricasBase.linhas} vis=${metricasBase.visiveis} foco=${metricasBase.foco} fv=${metricasBase.focoVisivel} texto=${textoLinhas.linhas.length}`);
         const ack = path.join(iso.runtimeDir, 'ggb-kept', `sonda-rolagem-ok-${posicao.nome}.kept.json`);
         writeFileSync(ack, `${JSON.stringify([{origin: 'student', b64: 'eA==', at: Date.now()}])}\n`);
       }

@@ -13,6 +13,7 @@
 import {copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {execFile} from 'node:child_process';
 import {createRequire} from 'node:module';
+import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -23,6 +24,7 @@ import {
 } from './isolamento-captura.mjs';
 import {extrairFonteDespejo} from './estrutural.mjs';
 import {POSICOES_ROLAGEM, lerModeloGratisDaProva} from './modelos-rolagem.mjs';
+import {medirTextoLinhasModelos} from '../casca-real/modelos-rolagem-shim.mjs';
 
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const REF_DESK = process.env.SUMMA153_REF_DESK || '/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153';
@@ -99,6 +101,30 @@ for (const k of Object.keys(ambiente)) {
   if (/^(OPENAI_API_KEY|OPENCODE_(API_KEY|CONFIG|CONFIG_DIR|CONFIG_CONTENT|MODELS_PATH|MODELS_URL|SERVER_PASSWORD|PASSWORD)|SUMMA_NATIVO_FAKE_OPENCODE)$/i.test(k)) delete ambiente[k];
 }
 delete ambiente.ELECTRON_RUN_AS_NODE;
+const zenProva = valor('--zen');
+if (zenProva) {
+  const zenAbs = path.resolve(zenProva);
+  if (!existsSync(zenAbs)) throw new Error(`--zen: arquivo ${zenAbs} ausente; esperado resposta gravada {data:[{id}]}`);
+  const patchFonte = [
+    "const fs = require('node:fs');",
+    "const original = globalThis.fetch;",
+    "globalThis.fetch = function(input, init) {",
+    "  const url = typeof input === 'string' ? input : (input && input.url) || '';",
+    "  if (/^https:\\/\\/opencode\\.ai\\/inference\\/v1\\/models(?:[?#]|$)/.test(url)) {",
+    "    const arquivo = process.env.SUMMA_NATIVO_ZEN_PROVA || '';",
+    "    const corpo = fs.readFileSync(arquivo, 'utf8');",
+    "    return Promise.resolve(new Response(corpo, {status: 200, headers: {'content-type': 'application/json'}}));",
+    "  }",
+    "  return original.call(this, input, init);",
+    "};",
+    "",
+  ].join('\n');
+  const patch = path.join(tmpdir(), `opencode-zen-fetch-prova-${process.pid}.cjs`);
+  writeFileSync(patch, patchFonte);
+  ambiente.NODE_OPTIONS = `${ambiente.NODE_OPTIONS || ''} --require ${patch}`.trim();
+  ambiente.SUMMA_NATIVO_ZEN_PROVA = zenAbs;
+  console.log(`zen prova: ${zenAbs} (mesma resposta gravada para fiel e porte)`);
+}
 
 /** Cliente CDP mínimo (padrão capturar-153-opencode-estrutural). */
 class ClienteCdp {
@@ -538,6 +564,9 @@ try {
     })()`);
     metricas.push(metrica);
     console.log(`rolagem ${tema}/${posicao.nome}: st=${metrica.scrollTop} sh=${metrica.scrollHeight} ch=${metrica.clientHeight} max=${metrica.maxScrollTop} linhas=${metrica.linhas} vis=${metrica.visiveis} foco=${metrica.foco} fv=${metrica.focoVisivel}`);
+    const textoLinhas = await atual.cdp.avaliar(`(${medirTextoLinhasModelos.toString()})(document)`, 180000);
+    writeFileSync(path.join(saida, `texto-fiel-${tema}-${posicao.nome}.json`), `${JSON.stringify(textoLinhas, null, 2)}\n`);
+    console.log(`texto fiel ${tema}/${posicao.nome}: ${textoLinhas?.linhas?.length ?? 0} linhas visíveis`);
     const despejo = await atual.cdp.avaliar(`(${extrairFonteDespejo(fonteShim)})()`, 180000);
     if (!String(despejo?.locale || '').startsWith('pt')) {
       throw new Error(`locale da fiel ≠ pt-BR (recebido: ${JSON.stringify(despejo?.locale)}; esperado: pt*; despejo recusado)`);

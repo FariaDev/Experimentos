@@ -12,7 +12,7 @@
 import {invoke} from '@tauri-apps/api/core';
 import {TEXTO_OPENCODE_AUSENTE, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, proximoPassoRolagem} from './apoio-shim.mjs';
 import {aplicarCorrecoesPreMonoWebKit} from './pre-mono-shim.mjs';
-import {aplicarCorrecoesModelosRolagem} from './modelos-rolagem-shim.mjs';
+import {aplicarCorrecoesModelosRolagem, medirTextoLinhasModelos} from './modelos-rolagem-shim.mjs';
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, textosDoAssistente, usoDeContexto} from './tutor-fake.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
@@ -6271,8 +6271,9 @@ async function sondarProvaRolagem() {
       buscaFocada: busca instanceof Element && document.activeElement === busca,
       foco, focoVisivel,
     };
+    metricas.textoLinhas = medirTextoLinhasModelos(document);
     registrarReal('modelosRolagem',
-      `pos=${pos} st=${metricas.scrollTop} sh=${metricas.scrollHeight} ch=${metricas.clientHeight} max=${metricas.maxScrollTop} linhas=${metricas.linhas} vis=${metricas.visiveis} foco=${foco} fv=${focoVisivel}`);
+      `pos=${pos} st=${metricas.scrollTop} sh=${metricas.scrollHeight} ch=${metricas.clientHeight} max=${metricas.maxScrollTop} linhas=${metricas.linhas} vis=${metricas.visiveis} foco=${foco} fv=${focoVisivel} texto=${metricas.textoLinhas.linhas.length}`);
     const despejo = despejarEstrutura();
     const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(despejo))));
     const metricasB64 = btoa(unescape(encodeURIComponent(JSON.stringify(metricas))));

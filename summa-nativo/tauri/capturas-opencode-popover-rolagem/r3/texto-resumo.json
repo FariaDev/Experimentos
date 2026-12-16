@@ -1,0 +1,1857 @@
+{
+  "fatia": "opencode-popover-rolagem",
+  "rodada": "r3",
+  "metodo": "medirTextoLinhasModelos (Range.getClientRects + overflow/elipse) nas linhas visíveis do listbox em cada posição/tema",
+  "pares": [
+    {
+      "tema": "claro",
+      "posicao": "topo",
+      "linhasVisiveisFiel": 5,
+      "linhasVisiveisPorte": 5,
+      "nomeComElipseFiel": 0,
+      "nomeComElipsePorte": 0,
+      "nomeForaDeUmaLinhaFiel": 0,
+      "nomeForaDeUmaLinhaPorte": 0,
+      "notaUmaLinhaFiel": 5,
+      "notaDuasLinhasFiel": 0,
+      "notaComElipseFiel": 0,
+      "notaComElipsePorte": 0,
+      "notasPorLinhasFiel": {
+        "1": 5
+      },
+      "notasPorLinhasPorte": {
+        "1": 5
+      },
+      "titulosIguais": true,
+      "divergenciasCorte": 0,
+      "linhas": [
+        {
+          "indice": 0,
+          "id": "model-opt-0",
+          "key": "[\"opencode-go\",\"subq-savant-1.4-free\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "SubQ Savant 1.4 Free",
+            "nota": "assinatura"
+          },
+          "textoPorte": {
+            "nome": "SubQ Savant 1.4 Free",
+            "nota": "assinatura"
+          }
+        },
+        {
+          "indice": 1,
+          "id": "model-opt-1",
+          "key": "[\"claude-agent\",\"claude-fable-5-2[1m]\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Fable",
+            "nota": "1 mi · visão · raciocínio"
+          },
+          "textoPorte": {
+            "nome": "Fable",
+            "nota": "1 mi · visão · raciocínio"
+          }
+        },
+        {
+          "indice": 2,
+          "id": "model-opt-2",
+          "key": "[\"claude-agent\",\"claude-fable-5\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Fable 5",
+            "nota": "200 mil · visão · raciocínio"
+          },
+          "textoPorte": {
+            "nome": "Fable 5",
+            "nota": "200 mil · visão · raciocínio"
+          }
+        },
+        {
+          "indice": 3,
+          "id": "model-opt-3",
+          "key": "[\"claude-agent\",\"claude-fable-5-1\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Fable 5.1",
+            "nota": "200 mil · visão · raciocínio"
+          },
+          "textoPorte": {
+            "nome": "Fable 5.1",
+            "nota": "200 mil · visão · raciocínio"
+          }
+        },
+        {
+          "indice": 4,
+          "id": "model-opt-4",
+          "key": "[\"claude-agent\",\"fable\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Fable 5.2",
+            "nota": "1 mi · visão · raciocínio"
+          },
+          "textoPorte": {
+            "nome": "Fable 5.2",
+            "nota": "1 mi · visão · raciocínio"
+          }
+        }
+      ]
+    },
+    {
+      "tema": "claro",
+      "posicao": "y1200",
+      "linhasVisiveisFiel": 6,
+      "linhasVisiveisPorte": 6,
+      "nomeComElipseFiel": 0,
+      "nomeComElipsePorte": 0,
+      "nomeForaDeUmaLinhaFiel": 0,
+      "nomeForaDeUmaLinhaPorte": 0,
+      "notaUmaLinhaFiel": 0,
+      "notaDuasLinhasFiel": 6,
+      "notaComElipseFiel": 0,
+      "notaComElipsePorte": 0,
+      "notasPorLinhasFiel": {
+        "2": 6
+      },
+      "notasPorLinhasPorte": {
+        "2": 6
+      },
+      "titulosIguais": true,
+      "divergenciasCorte": 0,
+      "linhas": [
+        {
+          "indice": 0,
+          "id": "model-opt-20",
+          "key": "[\"nexus-fireworks\",\"accounts/fireworks/routers/glm-fast-latest\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "GLM 5.3 Fast (Latest)",
+            "nota": "1 mi · visão · raciocínio · US$ 2,1/6,6 por milhão de tokens"
+          },
+          "textoPorte": {
+            "nome": "GLM 5.3 Fast (Latest)",
+            "nota": "1 mi · visão · raciocínio · US$ 2,1/6,6 por milhão de tokens"
+          }
+        },
+        {
+          "indice": 1,
+          "id": "model-opt-21",
+          "key": "[\"nexus-fireworks\",\"accounts/fireworks/routers/glm-flash-latest\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "GLM 5.3 Flash (Latest)",
+            "nota": "1 mi · visão · raciocínio · US$ 0,15/0,5 por milhão de tokens"
+          },
+          "textoPorte": {
+            "nome": "GLM 5.3 Flash (Latest)",
+            "nota": "1 mi · visão · raciocínio · US$ 0,15/0,5 por milhão de tokens"
+          }
+        },
+        {
+          "indice": 2,
+          "id": "model-opt-22",
+          "key": "[\"nexus-fireworks\",\"accounts/fireworks/routers/kimi-fast-latest\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Kimi K3 Fast (Latest)",
+            "nota": "1 mi · visão · raciocínio · US$ 4,5/22,5 por milhão de tokens"
+          },
+          "textoPorte": {
+            "nome": "Kimi K3 Fast (Latest)",
+            "nota": "1 mi · visão · raciocínio · US$ 4,5/22,5 por milhão de tokens"
+          }
+        },
+        {
+          "indice": 3,
+          "id": "model-opt-23",
+          "key": "[\"nexus-fireworks\",\"accounts/fireworks/routers/kimi-latest\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Kimi K3.1 Pro (Latest)",
+            "nota": "1 mi · visão · raciocínio · US$ 2/10 por milhão de tokens"
+          },
+          "textoPorte": {
+            "nome": "Kimi K3.1 Pro (Latest)",
+            "nota": "1 mi · visão · raciocínio · US$ 2/10 por milhão de tokens"
+          }
+        },
+        {
+          "indice": 4,
+          "id": "model-opt-24",
+          "key": "[\"nexus-fireworks\",\"accounts/fireworks/routers/kimi-k3p1-pro-ultrafast\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Kimi K3.1 Pro Ultra-fast",
+            "nota": "1 mi · visão · raciocínio · US$ 5/25 por milhão de tokens"
+          },
+          "textoPorte": {
+            "nome": "Kimi K3.1 Pro Ultra-fast",
+            "nota": "1 mi · visão · raciocínio · US$ 5/25 por milhão de tokens"
+          }
+        },
+        {
+          "indice": 5,
+          "id": "model-opt-25",
+          "key": "[\"nexus-fireworks\",\"accounts/fireworks/routers/minimax-latest\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "MiniMax M3 (Latest)",
+            "nota": "512 mil · visão · raciocínio · US$ 0,3/1,2 por milhão de tokens"
+          },
+          "textoPorte": {
+            "nome": "MiniMax M3 (Latest)",
+            "nota": "512 mil · visão · raciocínio · US$ 0,3/1,2 por milhão de tokens"
+          }
+        }
+      ]
+    },
+    {
+      "tema": "claro",
+      "posicao": "y2400",
+      "linhasVisiveisFiel": 8,
+      "linhasVisiveisPorte": 8,
+      "nomeComElipseFiel": 0,
+      "nomeComElipsePorte": 0,
+      "nomeForaDeUmaLinhaFiel": 0,
+      "nomeForaDeUmaLinhaPorte": 0,
+      "notaUmaLinhaFiel": 8,
+      "notaDuasLinhasFiel": 0,
+      "notaComElipseFiel": 0,
+      "notaComElipsePorte": 0,
+      "notasPorLinhasFiel": {
+        "1": 8
+      },
+      "notasPorLinhasPorte": {
+        "1": 8
+      },
+      "titulosIguais": true,
+      "divergenciasCorte": 0,
+      "linhas": [
+        {
+          "indice": 0,
+          "id": "model-opt-42",
+          "key": "[\"openai\",\"gpt-6.1-terra-fast\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "GPT-6.1 Terra Fast",
+            "nota": "628 mil · visão · raciocínio"
+          },
+          "textoPorte": {
+            "nome": "GPT-6.1 Terra Fast",
+            "nota": "628 mil · visão · raciocínio"
+          }
+        },
+        {
+          "indice": 1,
+          "id": "model-opt-43",
+          "key": "[\"openai\",\"gpt-6.2-astra\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "GPT-6.2 Astra",
+            "nota": "400 mil · visão · raciocínio"
+          },
+          "textoPorte": {
+            "nome": "GPT-6.2 Astra",
+            "nota": "400 mil · visão · raciocínio"
+          }
+        },
+        {
+          "indice": 2,
+          "id": "model-opt-44",
+          "key": "[\"openai\",\"gpt-6.2-astra-fast\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "GPT-6.2 Astra Fast",
+            "nota": "400 mil · visão · raciocínio"
+          },
+          "textoPorte": {
+            "nome": "GPT-6.2 Astra Fast",
+            "nota": "400 mil · visão · raciocínio"
+          }
+        },
+        {
+          "indice": 3,
+          "id": "model-opt-45",
+          "key": "[\"openai\",\"gpt-6.2-astra-ultrafast\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "GPT-6.2 Astra Ultrafast",
+            "nota": "400 mil · visão · raciocínio"
+          },
+          "textoPorte": {
+            "nome": "GPT-6.2 Astra Ultrafast",
+            "nota": "400 mil · visão · raciocínio"
+          }
+        },
+        {
+          "indice": 4,
+          "id": "model-opt-46",
+          "key": "[\"openai\",\"gpt-6.2-sol\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "GPT-6.2 Sol",
+            "nota": "628 mil · visão · raciocínio"
+          },
+          "textoPorte": {
+            "nome": "GPT-6.2 Sol",
+            "nota": "628 mil · visão · raciocínio"
+          }
+        },
+        {
+          "indice": 5,
+          "id": "model-opt-47",
+          "key": "[\"openai\",\"gpt-6.2-sol-fast\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "GPT-6.2 Sol Fast",
+            "nota": "628 mil · visão · raciocínio"
+          },
+          "textoPorte": {
+            "nome": "GPT-6.2 Sol Fast",
+            "nota": "628 mil · visão · raciocínio"
+          }
+        },
+        {
+          "indice": 6,
+          "id": "model-opt-48",
+          "key": "[\"openai\",\"gpt-6.2-sol-ultrafast\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "GPT-6.2 Sol Ultrafast",
+            "nota": "628 mil · visão · raciocínio"
+          },
+          "textoPorte": {
+            "nome": "GPT-6.2 Sol Ultrafast",
+            "nota": "628 mil · visão · raciocínio"
+          }
+        },
+        {
+          "indice": 7,
+          "id": "model-opt-49",
+          "key": "[\"openai\",\"gpt-6.3-astra\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "GPT-6.3 Astra",
+            "nota": "400 mil · visão · raciocínio"
+          },
+          "textoPorte": {
+            "nome": "GPT-6.3 Astra",
+            "nota": "400 mil · visão · raciocínio"
+          }
+        }
+      ]
+    },
+    {
+      "tema": "claro",
+      "posicao": "y3600",
+      "linhasVisiveisFiel": 7,
+      "linhasVisiveisPorte": 7,
+      "nomeComElipseFiel": 0,
+      "nomeComElipsePorte": 0,
+      "nomeForaDeUmaLinhaFiel": 0,
+      "nomeForaDeUmaLinhaPorte": 0,
+      "notaUmaLinhaFiel": 1,
+      "notaDuasLinhasFiel": 6,
+      "notaComElipseFiel": 0,
+      "notaComElipsePorte": 0,
+      "notasPorLinhasFiel": {
+        "1": 1,
+        "2": 6
+      },
+      "notasPorLinhasPorte": {
+        "1": 1,
+        "2": 6
+      },
+      "titulosIguais": true,
+      "divergenciasCorte": 0,
+      "linhas": [
+        {
+          "indice": 0,
+          "id": "model-opt-62",
+          "key": "[\"opencode-go\",\"grok-4.7\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Grok 4.7",
+            "nota": "500 mil · visão · raciocínio · US$ 2/6 por milhão de tokens · assinatura"
+          },
+          "textoPorte": {
+            "nome": "Grok 4.7",
+            "nota": "500 mil · visão · raciocínio · US$ 2/6 por milhão de tokens · assinatura"
+          }
+        },
+        {
+          "indice": 1,
+          "id": "model-opt-63",
+          "key": "[\"opencode-go\",\"hy4\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Hy4",
+            "nota": "1 mi · visão · raciocínio · US$ 0,83/2,5 por milhão de tokens · assinatura"
+          },
+          "textoPorte": {
+            "nome": "Hy4",
+            "nota": "1 mi · visão · raciocínio · US$ 0,83/2,5 por milhão de tokens · assinatura"
+          }
+        },
+        {
+          "indice": 2,
+          "id": "model-opt-64",
+          "key": "[\"opencode-go\",\"hy4-flash\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Hy4 flash",
+            "nota": "1 mi · visão · raciocínio · US$ 0,07/0,28 por milhão de tokens · assinatura"
+          },
+          "textoPorte": {
+            "nome": "Hy4 flash",
+            "nota": "1 mi · visão · raciocínio · US$ 0,07/0,28 por milhão de tokens · assinatura"
+          }
+        },
+        {
+          "indice": 3,
+          "id": "model-opt-65",
+          "key": "[\"opencode-go\",\"iceman-contributor-free\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Iceman Contributor Free",
+            "nota": "262 mil · assinatura"
+          },
+          "textoPorte": {
+            "nome": "Iceman Contributor Free",
+            "nota": "262 mil · assinatura"
+          }
+        },
+        {
+          "indice": 4,
+          "id": "model-opt-66",
+          "key": "[\"opencode-go\",\"kimi-k3\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Kimi K3",
+            "nota": "1 mi · visão · raciocínio · US$ 3/15 por milhão de tokens · assinatura"
+          },
+          "textoPorte": {
+            "nome": "Kimi K3",
+            "nota": "1 mi · visão · raciocínio · US$ 3/15 por milhão de tokens · assinatura"
+          }
+        },
+        {
+          "indice": 5,
+          "id": "model-opt-67",
+          "key": "[\"opencode-go\",\"kimi-k3.1-pro\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Kimi K3.1 Pro",
+            "nota": "1 mi · visão · raciocínio · US$ 2/10 por milhão de tokens · assinatura"
+          },
+          "textoPorte": {
+            "nome": "Kimi K3.1 Pro",
+            "nota": "1 mi · visão · raciocínio · US$ 2/10 por milhão de tokens · assinatura"
+          }
+        },
+        {
+          "indice": 6,
+          "id": "model-opt-68",
+          "key": "[\"opencode-go\",\"longcat-2.5\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "LongCat-2.5",
+            "nota": "1 mi · visão · US$ 0,3/1,2 por milhão de tokens · assinatura"
+          },
+          "textoPorte": {
+            "nome": "LongCat-2.5",
+            "nota": "1 mi · visão · US$ 0,3/1,2 por milhão de tokens · assinatura"
+          }
+        }
+      ]
+    },
+    {
+      "tema": "claro",
+      "posicao": "fim",
+      "linhasVisiveisFiel": 6,
+      "linhasVisiveisPorte": 6,
+      "nomeComElipseFiel": 0,
+      "nomeComElipsePorte": 0,
+      "nomeForaDeUmaLinhaFiel": 0,
+      "nomeForaDeUmaLinhaPorte": 0,
+      "notaUmaLinhaFiel": 0,
+      "notaDuasLinhasFiel": 6,
+      "notaComElipseFiel": 0,
+      "notaComElipsePorte": 0,
+      "notasPorLinhasFiel": {
+        "2": 6
+      },
+      "notasPorLinhasPorte": {
+        "2": 6
+      },
+      "titulosIguais": true,
+      "divergenciasCorte": 0,
+      "linhas": [
+        {
+          "indice": 0,
+          "id": "model-opt-91",
+          "key": "[\"xai\",\"grok-4.5\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Grok 4.5",
+            "nota": "500 mil · visão · raciocínio · US$ 2/6 por milhão de tokens"
+          },
+          "textoPorte": {
+            "nome": "Grok 4.5",
+            "nota": "500 mil · visão · raciocínio · US$ 2/6 por milhão de tokens"
+          }
+        },
+        {
+          "indice": 1,
+          "id": "model-opt-92",
+          "key": "[\"xai\",\"grok-4.6\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Grok 4.6",
+            "nota": "500 mil · visão · raciocínio · US$ 2/6 por milhão de tokens"
+          },
+          "textoPorte": {
+            "nome": "Grok 4.6",
+            "nota": "500 mil · visão · raciocínio · US$ 2/6 por milhão de tokens"
+          }
+        },
+        {
+          "indice": 2,
+          "id": "model-opt-93",
+          "key": "[\"xai\",\"grok-4.7\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Grok 4.7",
+            "nota": "500 mil · visão · raciocínio · US$ 2/6 por milhão de tokens"
+          },
+          "textoPorte": {
+            "nome": "Grok 4.7",
+            "nota": "500 mil · visão · raciocínio · US$ 2/6 por milhão de tokens"
+          }
+        },
+        {
+          "indice": 3,
+          "id": "model-opt-94",
+          "key": "[\"xai\",\"grok-4.20-0309-non-reasoning\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Grok 4.20 (Non-Reasoning)",
+            "nota": "1 mi · visão · US$ 1,25/2,5 por milhão de tokens"
+          },
+          "textoPorte": {
+            "nome": "Grok 4.20 (Non-Reasoning)",
+            "nota": "1 mi · visão · US$ 1,25/2,5 por milhão de tokens"
+          }
+        },
+        {
+          "indice": 4,
+          "id": "model-opt-95",
+          "key": "[\"xai\",\"grok-4.20-0309-reasoning\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Grok 4.20 (Reasoning)",
+            "nota": "1 mi · visão · US$ 1,25/2,5 por milhão de tokens"
+          },
+          "textoPorte": {
+            "nome": "Grok 4.20 (Reasoning)",
+            "nota": "1 mi · visão · US$ 1,25/2,5 por milhão de tokens"
+          }
+        },
+        {
+          "indice": 5,
+          "id": "model-opt-96",
+          "key": "[\"xai\",\"grok-4.20-multi-agent-0309\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Grok 4.20 Multi-Agent",
+            "nota": "1 mi · visão · raciocínio · US$ 1,25/2,5 por milhão de tokens"
+          },
+          "textoPorte": {
+            "nome": "Grok 4.20 Multi-Agent",
+            "nota": "1 mi · visão · raciocínio · US$ 1,25/2,5 por milhão de tokens"
+          }
+        }
+      ]
+    },
+    {
+      "tema": "escuro",
+      "posicao": "topo",
+      "linhasVisiveisFiel": 5,
+      "linhasVisiveisPorte": 5,
+      "nomeComElipseFiel": 0,
+      "nomeComElipsePorte": 0,
+      "nomeForaDeUmaLinhaFiel": 0,
+      "nomeForaDeUmaLinhaPorte": 0,
+      "notaUmaLinhaFiel": 5,
+      "notaDuasLinhasFiel": 0,
+      "notaComElipseFiel": 0,
+      "notaComElipsePorte": 0,
+      "notasPorLinhasFiel": {
+        "1": 5
+      },
+      "notasPorLinhasPorte": {
+        "1": 5
+      },
+      "titulosIguais": true,
+      "divergenciasCorte": 0,
+      "linhas": [
+        {
+          "indice": 0,
+          "id": "model-opt-0",
+          "key": "[\"opencode-go\",\"subq-savant-1.4-free\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "SubQ Savant 1.4 Free",
+            "nota": "assinatura"
+          },
+          "textoPorte": {
+            "nome": "SubQ Savant 1.4 Free",
+            "nota": "assinatura"
+          }
+        },
+        {
+          "indice": 1,
+          "id": "model-opt-1",
+          "key": "[\"claude-agent\",\"claude-fable-5-2[1m]\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Fable",
+            "nota": "1 mi · visão · raciocínio"
+          },
+          "textoPorte": {
+            "nome": "Fable",
+            "nota": "1 mi · visão · raciocínio"
+          }
+        },
+        {
+          "indice": 2,
+          "id": "model-opt-2",
+          "key": "[\"claude-agent\",\"claude-fable-5\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Fable 5",
+            "nota": "200 mil · visão · raciocínio"
+          },
+          "textoPorte": {
+            "nome": "Fable 5",
+            "nota": "200 mil · visão · raciocínio"
+          }
+        },
+        {
+          "indice": 3,
+          "id": "model-opt-3",
+          "key": "[\"claude-agent\",\"claude-fable-5-1\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Fable 5.1",
+            "nota": "200 mil · visão · raciocínio"
+          },
+          "textoPorte": {
+            "nome": "Fable 5.1",
+            "nota": "200 mil · visão · raciocínio"
+          }
+        },
+        {
+          "indice": 4,
+          "id": "model-opt-4",
+          "key": "[\"claude-agent\",\"fable\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Fable 5.2",
+            "nota": "1 mi · visão · raciocínio"
+          },
+          "textoPorte": {
+            "nome": "Fable 5.2",
+            "nota": "1 mi · visão · raciocínio"
+          }
+        }
+      ]
+    },
+    {
+      "tema": "escuro",
+      "posicao": "y1200",
+      "linhasVisiveisFiel": 6,
+      "linhasVisiveisPorte": 6,
+      "nomeComElipseFiel": 0,
+      "nomeComElipsePorte": 0,
+      "nomeForaDeUmaLinhaFiel": 0,
+      "nomeForaDeUmaLinhaPorte": 0,
+      "notaUmaLinhaFiel": 0,
+      "notaDuasLinhasFiel": 6,
+      "notaComElipseFiel": 0,
+      "notaComElipsePorte": 0,
+      "notasPorLinhasFiel": {
+        "2": 6
+      },
+      "notasPorLinhasPorte": {
+        "2": 6
+      },
+      "titulosIguais": true,
+      "divergenciasCorte": 0,
+      "linhas": [
+        {
+          "indice": 0,
+          "id": "model-opt-20",
+          "key": "[\"nexus-fireworks\",\"accounts/fireworks/routers/glm-fast-latest\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "GLM 5.3 Fast (Latest)",
+            "nota": "1 mi · visão · raciocínio · US$ 2,1/6,6 por milhão de tokens"
+          },
+          "textoPorte": {
+            "nome": "GLM 5.3 Fast (Latest)",
+            "nota": "1 mi · visão · raciocínio · US$ 2,1/6,6 por milhão de tokens"
+          }
+        },
+        {
+          "indice": 1,
+          "id": "model-opt-21",
+          "key": "[\"nexus-fireworks\",\"accounts/fireworks/routers/glm-flash-latest\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "GLM 5.3 Flash (Latest)",
+            "nota": "1 mi · visão · raciocínio · US$ 0,15/0,5 por milhão de tokens"
+          },
+          "textoPorte": {
+            "nome": "GLM 5.3 Flash (Latest)",
+            "nota": "1 mi · visão · raciocínio · US$ 0,15/0,5 por milhão de tokens"
+          }
+        },
+        {
+          "indice": 2,
+          "id": "model-opt-22",
+          "key": "[\"nexus-fireworks\",\"accounts/fireworks/routers/kimi-fast-latest\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Kimi K3 Fast (Latest)",
+            "nota": "1 mi · visão · raciocínio · US$ 4,5/22,5 por milhão de tokens"
+          },
+          "textoPorte": {
+            "nome": "Kimi K3 Fast (Latest)",
+            "nota": "1 mi · visão · raciocínio · US$ 4,5/22,5 por milhão de tokens"
+          }
+        },
+        {
+          "indice": 3,
+          "id": "model-opt-23",
+          "key": "[\"nexus-fireworks\",\"accounts/fireworks/routers/kimi-latest\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Kimi K3.1 Pro (Latest)",
+            "nota": "1 mi · visão · raciocínio · US$ 2/10 por milhão de tokens"
+          },
+          "textoPorte": {
+            "nome": "Kimi K3.1 Pro (Latest)",
+            "nota": "1 mi · visão · raciocínio · US$ 2/10 por milhão de tokens"
+          }
+        },
+        {
+          "indice": 4,
+          "id": "model-opt-24",
+          "key": "[\"nexus-fireworks\",\"accounts/fireworks/routers/kimi-k3p1-pro-ultrafast\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Kimi K3.1 Pro Ultra-fast",
+            "nota": "1 mi · visão · raciocínio · US$ 5/25 por milhão de tokens"
+          },
+          "textoPorte": {
+            "nome": "Kimi K3.1 Pro Ultra-fast",
+            "nota": "1 mi · visão · raciocínio · US$ 5/25 por milhão de tokens"
+          }
+        },
+        {
+          "indice": 5,
+          "id": "model-opt-25",
+          "key": "[\"nexus-fireworks\",\"accounts/fireworks/routers/minimax-latest\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "MiniMax M3 (Latest)",
+            "nota": "512 mil · visão · raciocínio · US$ 0,3/1,2 por milhão de tokens"
+          },
+          "textoPorte": {
+            "nome": "MiniMax M3 (Latest)",
+            "nota": "512 mil · visão · raciocínio · US$ 0,3/1,2 por milhão de tokens"
+          }
+        }
+      ]
+    },
+    {
+      "tema": "escuro",
+      "posicao": "y2400",
+      "linhasVisiveisFiel": 8,
+      "linhasVisiveisPorte": 8,
+      "nomeComElipseFiel": 0,
+      "nomeComElipsePorte": 0,
+      "nomeForaDeUmaLinhaFiel": 0,
+      "nomeForaDeUmaLinhaPorte": 0,
+      "notaUmaLinhaFiel": 8,
+      "notaDuasLinhasFiel": 0,
+      "notaComElipseFiel": 0,
+      "notaComElipsePorte": 0,
+      "notasPorLinhasFiel": {
+        "1": 8
+      },
+      "notasPorLinhasPorte": {
+        "1": 8
+      },
+      "titulosIguais": true,
+      "divergenciasCorte": 0,
+      "linhas": [
+        {
+          "indice": 0,
+          "id": "model-opt-42",
+          "key": "[\"openai\",\"gpt-6.1-terra-fast\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "GPT-6.1 Terra Fast",
+            "nota": "628 mil · visão · raciocínio"
+          },
+          "textoPorte": {
+            "nome": "GPT-6.1 Terra Fast",
+            "nota": "628 mil · visão · raciocínio"
+          }
+        },
+        {
+          "indice": 1,
+          "id": "model-opt-43",
+          "key": "[\"openai\",\"gpt-6.2-astra\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "GPT-6.2 Astra",
+            "nota": "400 mil · visão · raciocínio"
+          },
+          "textoPorte": {
+            "nome": "GPT-6.2 Astra",
+            "nota": "400 mil · visão · raciocínio"
+          }
+        },
+        {
+          "indice": 2,
+          "id": "model-opt-44",
+          "key": "[\"openai\",\"gpt-6.2-astra-fast\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "GPT-6.2 Astra Fast",
+            "nota": "400 mil · visão · raciocínio"
+          },
+          "textoPorte": {
+            "nome": "GPT-6.2 Astra Fast",
+            "nota": "400 mil · visão · raciocínio"
+          }
+        },
+        {
+          "indice": 3,
+          "id": "model-opt-45",
+          "key": "[\"openai\",\"gpt-6.2-astra-ultrafast\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "GPT-6.2 Astra Ultrafast",
+            "nota": "400 mil · visão · raciocínio"
+          },
+          "textoPorte": {
+            "nome": "GPT-6.2 Astra Ultrafast",
+            "nota": "400 mil · visão · raciocínio"
+          }
+        },
+        {
+          "indice": 4,
+          "id": "model-opt-46",
+          "key": "[\"openai\",\"gpt-6.2-sol\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "GPT-6.2 Sol",
+            "nota": "628 mil · visão · raciocínio"
+          },
+          "textoPorte": {
+            "nome": "GPT-6.2 Sol",
+            "nota": "628 mil · visão · raciocínio"
+          }
+        },
+        {
+          "indice": 5,
+          "id": "model-opt-47",
+          "key": "[\"openai\",\"gpt-6.2-sol-fast\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "GPT-6.2 Sol Fast",
+            "nota": "628 mil · visão · raciocínio"
+          },
+          "textoPorte": {
+            "nome": "GPT-6.2 Sol Fast",
+            "nota": "628 mil · visão · raciocínio"
+          }
+        },
+        {
+          "indice": 6,
+          "id": "model-opt-48",
+          "key": "[\"openai\",\"gpt-6.2-sol-ultrafast\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "GPT-6.2 Sol Ultrafast",
+            "nota": "628 mil · visão · raciocínio"
+          },
+          "textoPorte": {
+            "nome": "GPT-6.2 Sol Ultrafast",
+            "nota": "628 mil · visão · raciocínio"
+          }
+        },
+        {
+          "indice": 7,
+          "id": "model-opt-49",
+          "key": "[\"openai\",\"gpt-6.3-astra\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "GPT-6.3 Astra",
+            "nota": "400 mil · visão · raciocínio"
+          },
+          "textoPorte": {
+            "nome": "GPT-6.3 Astra",
+            "nota": "400 mil · visão · raciocínio"
+          }
+        }
+      ]
+    },
+    {
+      "tema": "escuro",
+      "posicao": "y3600",
+      "linhasVisiveisFiel": 7,
+      "linhasVisiveisPorte": 7,
+      "nomeComElipseFiel": 0,
+      "nomeComElipsePorte": 0,
+      "nomeForaDeUmaLinhaFiel": 0,
+      "nomeForaDeUmaLinhaPorte": 0,
+      "notaUmaLinhaFiel": 1,
+      "notaDuasLinhasFiel": 6,
+      "notaComElipseFiel": 0,
+      "notaComElipsePorte": 0,
+      "notasPorLinhasFiel": {
+        "1": 1,
+        "2": 6
+      },
+      "notasPorLinhasPorte": {
+        "1": 1,
+        "2": 6
+      },
+      "titulosIguais": true,
+      "divergenciasCorte": 0,
+      "linhas": [
+        {
+          "indice": 0,
+          "id": "model-opt-62",
+          "key": "[\"opencode-go\",\"grok-4.7\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Grok 4.7",
+            "nota": "500 mil · visão · raciocínio · US$ 2/6 por milhão de tokens · assinatura"
+          },
+          "textoPorte": {
+            "nome": "Grok 4.7",
+            "nota": "500 mil · visão · raciocínio · US$ 2/6 por milhão de tokens · assinatura"
+          }
+        },
+        {
+          "indice": 1,
+          "id": "model-opt-63",
+          "key": "[\"opencode-go\",\"hy4\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Hy4",
+            "nota": "1 mi · visão · raciocínio · US$ 0,83/2,5 por milhão de tokens · assinatura"
+          },
+          "textoPorte": {
+            "nome": "Hy4",
+            "nota": "1 mi · visão · raciocínio · US$ 0,83/2,5 por milhão de tokens · assinatura"
+          }
+        },
+        {
+          "indice": 2,
+          "id": "model-opt-64",
+          "key": "[\"opencode-go\",\"hy4-flash\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Hy4 flash",
+            "nota": "1 mi · visão · raciocínio · US$ 0,07/0,28 por milhão de tokens · assinatura"
+          },
+          "textoPorte": {
+            "nome": "Hy4 flash",
+            "nota": "1 mi · visão · raciocínio · US$ 0,07/0,28 por milhão de tokens · assinatura"
+          }
+        },
+        {
+          "indice": 3,
+          "id": "model-opt-65",
+          "key": "[\"opencode-go\",\"iceman-contributor-free\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Iceman Contributor Free",
+            "nota": "262 mil · assinatura"
+          },
+          "textoPorte": {
+            "nome": "Iceman Contributor Free",
+            "nota": "262 mil · assinatura"
+          }
+        },
+        {
+          "indice": 4,
+          "id": "model-opt-66",
+          "key": "[\"opencode-go\",\"kimi-k3\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Kimi K3",
+            "nota": "1 mi · visão · raciocínio · US$ 3/15 por milhão de tokens · assinatura"
+          },
+          "textoPorte": {
+            "nome": "Kimi K3",
+            "nota": "1 mi · visão · raciocínio · US$ 3/15 por milhão de tokens · assinatura"
+          }
+        },
+        {
+          "indice": 5,
+          "id": "model-opt-67",
+          "key": "[\"opencode-go\",\"kimi-k3.1-pro\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Kimi K3.1 Pro",
+            "nota": "1 mi · visão · raciocínio · US$ 2/10 por milhão de tokens · assinatura"
+          },
+          "textoPorte": {
+            "nome": "Kimi K3.1 Pro",
+            "nota": "1 mi · visão · raciocínio · US$ 2/10 por milhão de tokens · assinatura"
+          }
+        },
+        {
+          "indice": 6,
+          "id": "model-opt-68",
+          "key": "[\"opencode-go\",\"longcat-2.5\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "LongCat-2.5",
+            "nota": "1 mi · visão · US$ 0,3/1,2 por milhão de tokens · assinatura"
+          },
+          "textoPorte": {
+            "nome": "LongCat-2.5",
+            "nota": "1 mi · visão · US$ 0,3/1,2 por milhão de tokens · assinatura"
+          }
+        }
+      ]
+    },
+    {
+      "tema": "escuro",
+      "posicao": "fim",
+      "linhasVisiveisFiel": 6,
+      "linhasVisiveisPorte": 6,
+      "nomeComElipseFiel": 0,
+      "nomeComElipsePorte": 0,
+      "nomeForaDeUmaLinhaFiel": 0,
+      "nomeForaDeUmaLinhaPorte": 0,
+      "notaUmaLinhaFiel": 0,
+      "notaDuasLinhasFiel": 6,
+      "notaComElipseFiel": 0,
+      "notaComElipsePorte": 0,
+      "notasPorLinhasFiel": {
+        "2": 6
+      },
+      "notasPorLinhasPorte": {
+        "2": 6
+      },
+      "titulosIguais": true,
+      "divergenciasCorte": 0,
+      "linhas": [
+        {
+          "indice": 0,
+          "id": "model-opt-91",
+          "key": "[\"xai\",\"grok-4.5\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Grok 4.5",
+            "nota": "500 mil · visão · raciocínio · US$ 2/6 por milhão de tokens"
+          },
+          "textoPorte": {
+            "nome": "Grok 4.5",
+            "nota": "500 mil · visão · raciocínio · US$ 2/6 por milhão de tokens"
+          }
+        },
+        {
+          "indice": 1,
+          "id": "model-opt-92",
+          "key": "[\"xai\",\"grok-4.6\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Grok 4.6",
+            "nota": "500 mil · visão · raciocínio · US$ 2/6 por milhão de tokens"
+          },
+          "textoPorte": {
+            "nome": "Grok 4.6",
+            "nota": "500 mil · visão · raciocínio · US$ 2/6 por milhão de tokens"
+          }
+        },
+        {
+          "indice": 2,
+          "id": "model-opt-93",
+          "key": "[\"xai\",\"grok-4.7\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Grok 4.7",
+            "nota": "500 mil · visão · raciocínio · US$ 2/6 por milhão de tokens"
+          },
+          "textoPorte": {
+            "nome": "Grok 4.7",
+            "nota": "500 mil · visão · raciocínio · US$ 2/6 por milhão de tokens"
+          }
+        },
+        {
+          "indice": 3,
+          "id": "model-opt-94",
+          "key": "[\"xai\",\"grok-4.20-0309-non-reasoning\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Grok 4.20 (Non-Reasoning)",
+            "nota": "1 mi · visão · US$ 1,25/2,5 por milhão de tokens"
+          },
+          "textoPorte": {
+            "nome": "Grok 4.20 (Non-Reasoning)",
+            "nota": "1 mi · visão · US$ 1,25/2,5 por milhão de tokens"
+          }
+        },
+        {
+          "indice": 4,
+          "id": "model-opt-95",
+          "key": "[\"xai\",\"grok-4.20-0309-reasoning\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Grok 4.20 (Reasoning)",
+            "nota": "1 mi · visão · US$ 1,25/2,5 por milhão de tokens"
+          },
+          "textoPorte": {
+            "nome": "Grok 4.20 (Reasoning)",
+            "nota": "1 mi · visão · US$ 1,25/2,5 por milhão de tokens"
+          }
+        },
+        {
+          "indice": 5,
+          "id": "model-opt-96",
+          "key": "[\"xai\",\"grok-4.20-multi-agent-0309\"]",
+          "tituloIgual": true,
+          "corteIgual": true,
+          "nome": {
+            "fiel": "1l/sem-elipse",
+            "porte": "1l/sem-elipse",
+            "igual": true
+          },
+          "nota": {
+            "fiel": "2l/sem-elipse",
+            "porte": "2l/sem-elipse",
+            "igual": true
+          },
+          "textoFiel": {
+            "nome": "Grok 4.20 Multi-Agent",
+            "nota": "1 mi · visão · raciocínio · US$ 1,25/2,5 por milhão de tokens"
+          },
+          "textoPorte": {
+            "nome": "Grok 4.20 Multi-Agent",
+            "nota": "1 mi · visão · raciocínio · US$ 1,25/2,5 por milhão de tokens"
+          }
+        }
+      ]
+    }
+  ],
+  "totais": {
+    "posicoes": 10,
+    "divergenciasCorte": 0,
+    "posicoesComDivergencia": 0,
+    "posicoesComTituloDiferente": 0
+  }
+}

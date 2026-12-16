@@ -283,12 +283,22 @@ fn zen_ao_vivo_sem_rede(valor: Option<&str>) -> bool {
     valor == Some("1")
 }
 
+/// Resposta gravada da lista do Zen para o par isolado: só em prova/sem rede
+/// (`SUMMA_NATIVO_ZEN_PROVA` aponta o arquivo com o corpo `{data:[{id}]}`), o
+/// mesmo corpo servido à fiel; sem caminho ou ilegível vira `None`.
+pub fn zen_ao_vivo_do_arquivo_prova(caminho: Option<&str>) -> Option<Vec<String>> {
+    let caminho = caminho?.trim();
+    if caminho.is_empty() { return None; }
+    let corpo = std::fs::read_to_string(caminho).ok()?;
+    ids_zen_do_corpo(&corpo)
+}
+
 /// O `refreshLive` fiel: confere a lista ao vivo uma vez por boot; falha de
 /// rede, status ≠ 200 ou corpo sem ids vira `None` (o seletor segue sem aviso).
 #[tauri::command]
 pub async fn casca_zen_ao_vivo() -> Option<Vec<String>> {
     if zen_ao_vivo_sem_rede(std::env::var("SUMMA_NATIVO_SEM_REDE").ok().as_deref()) {
-        return None;
+        return zen_ao_vivo_do_arquivo_prova(std::env::var("SUMMA_NATIVO_ZEN_PROVA").ok().as_deref());
     }
     crate::garantir_provedor_rustls();
     let cliente = reqwest::Client::builder()
@@ -575,6 +585,21 @@ mod test_tutor {
         assert_eq!(ids_zen_do_corpo(r#"{"data":[{"id":""}]}"#), None);
         assert_eq!(ids_zen_do_corpo("não-json"), None);
         assert_eq!(ids_zen_do_corpo(r#"{"outro":[]}"#), None);
+    }
+
+    #[test]
+    fn zen_da_prova_le_a_resposta_gravada_sem_rede() {
+        let caminho = std::env::temp_dir().join(format!("summa-zen-prova-{}.json", std::process::id()));
+        std::fs::write(&caminho, r#"{"data":[{"id":"subq-savant-1.4-free"},{"id":"muse-ember-1.1-free"}]}"#).unwrap();
+        let texto = caminho.to_str().unwrap();
+        assert_eq!(
+            zen_ao_vivo_do_arquivo_prova(Some(texto)),
+            Some(vec!["subq-savant-1.4-free".to_string(), "muse-ember-1.1-free".to_string()]),
+        );
+        let _ = std::fs::remove_file(&caminho);
+        assert_eq!(zen_ao_vivo_do_arquivo_prova(None), None);
+        assert_eq!(zen_ao_vivo_do_arquivo_prova(Some("")), None);
+        assert_eq!(zen_ao_vivo_do_arquivo_prova(Some("/nao/existe/zen.json")), None);
     }
 
     #[test]

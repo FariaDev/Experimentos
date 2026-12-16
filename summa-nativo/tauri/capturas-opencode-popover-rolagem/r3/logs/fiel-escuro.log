@@ -1,0 +1,41 @@
+modelo grátis da prova de custo zero: opencode-go/subq-savant-1.4-free (SubQ Savant 1.4 Free)
+zen prova: /Volumes/Hd 1tb/summa-slices/opencode-popover-rolagem-copia-L8IA/zen-models.json (mesma resposta gravada para fiel e porte)
+novidades: dispensado
+novidades: ausente
+tutor estado 1: chip="automático" popFechado=true notaVisivel=false
+connect: 175 modelos (leitura igual 0/4)
+connect: 175 modelos (leitura igual 1/4)
+connect: 175 modelos (leitura igual 2/4)
+connect: 175 modelos (leitura igual 3/4)
+connect: 175 modelos em 3 provedores {"opencode":87,"openai":81,"xai":7}; grátis presente: false
+tutor estado 1: chip="automático" popFechado=true notaVisivel=false
+rodada 1: popover cheio para o pick: 96 itens
+pick do modelo: clicado: ["opencode-go","subq-savant-1.4-free"] SubQ Savant 1.4 Free4,2 mi · visão · raciocínio · assinatura
+chip corrente: "automático"
+chip corrente: "SubQ Savant 1.4 Free"
+novidades: ausente
+popover de modelos (clique real): 97 opções
+foco antes do blur: button#model-indicator
+geometria do popover estável: 728,92,360,451|773,133,314,346.5|98
+rolagem escuro/topo: st=0 sh=5100 ch=347 max=4753 linhas=98 vis=6 foco=body fv=0
+texto fiel escuro/topo: 5 linhas visíveis
+estrutura salva: capturas-opencode-popover-rolagem/r3/fiel-escuro-rolagem-topo.json (1197 linhas)
+foto: capturas-opencode-popover-rolagem/r3/fiel-escuro-modelos-topo.png
+rolagem escuro/y1200: st=1200 sh=5132 ch=347 max=4785 linhas=98 vis=6 foco=body fv=0
+texto fiel escuro/y1200: 6 linhas visíveis
+estrutura salva: capturas-opencode-popover-rolagem/r3/fiel-escuro-rolagem-y1200.json (1197 linhas)
+foto: capturas-opencode-popover-rolagem/r3/fiel-escuro-modelos-y1200.png
+rolagem escuro/y2400: st=2400 sh=5404 ch=347 max=5057 linhas=98 vis=8 foco=body fv=0
+texto fiel escuro/y2400: 8 linhas visíveis
+estrutura salva: capturas-opencode-popover-rolagem/r3/fiel-escuro-rolagem-y2400.json (1197 linhas)
+foto: capturas-opencode-popover-rolagem/r3/fiel-escuro-modelos-y2400.png
+rolagem escuro/y3600: st=3600 sh=5628 ch=347 max=5281 linhas=98 vis=7 foco=body fv=0
+texto fiel escuro/y3600: 7 linhas visíveis
+estrutura salva: capturas-opencode-popover-rolagem/r3/fiel-escuro-rolagem-y3600.json (1197 linhas)
+foto: capturas-opencode-popover-rolagem/r3/fiel-escuro-modelos-y3600.png
+rolagem escuro/fim: st=5409 sh=5756 ch=347 max=5409 linhas=98 vis=6 foco=body fv=0
+texto fiel escuro/fim: 6 linhas visíveis
+estrutura salva: capturas-opencode-popover-rolagem/r3/fiel-escuro-rolagem-fim.json (1197 linhas)
+foto: capturas-opencode-popover-rolagem/r3/fiel-escuro-modelos-fim.png
+fechado: Electron encerrado e nenhum serve da base vivo
+[capturar-153-opencode-popover-rolagem] fim sem erro
