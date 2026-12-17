@@ -41,7 +41,7 @@ import {criarMetodosProvedores} from './provedores-shim.mjs';
 import {criarMetodosLivros} from './livros-shim.mjs';
 import {criarMetodosEstudo} from './estudo-shim.mjs';
 import {criarMetodosCartaoAtividades, montarDocumentoAtividade, normalizarSpecAtividade} from './cartao-atividades-shim.mjs';
-import {criarMetodosPeca, idAtividadeSeguro} from './peca-shim.mjs';
+import {criarMetodosPeca, idAtividadeSeguro, mensagemErroPeca} from './peca-shim.mjs';
 import {criarLeitorPaginasPdf, renderizarPaginaPdf} from './pdfpagina-shim.mjs';
 import {lerPaginaCaderno, descomprimirGzipCaderno} from './caderno-shim.mjs';
 import {criarMedidorDePrevia} from './previsao-shim.mjs';
@@ -3248,6 +3248,20 @@ function obterMedidorPrevia() {
   return medidorPrevia;
 }
 
+/** O `measure` do host fiel (`desk/activity-preview.cjs:283-306`,
+    `desk/activity-host.cjs:25,93-99`): mede a publicação nas larguras do
+    núcleo (ou no medidor falso de teste, que só tem `medir`). */
+async function medirPublicacaoAtividade(spec) {
+  const medidor = obterMedidorPrevia();
+  if (typeof medidor.medirAlturas === 'function') return medidor.medirAlturas(spec);
+  const medido = await medidor.medir(spec);
+  const altura = Number(medido?.height);
+  return {
+    heights: Number.isFinite(altura) && altura > 0 ? [[360, Math.round(altura)]] : undefined,
+    consoleMessages: Array.isArray(medido?.consoleMessages) ? medido.consoleMessages : [],
+  };
+}
+
 /* Impressora PNG do executor (DECISÃO nº 6): iframe próprio, fora do
    medidor. A costura `__summaImpressora` é o falso nomeado dos testes. */
 /** @type {any} */
@@ -3423,16 +3437,17 @@ async function executarPedidoMesa(pedido) {
     return {
       published: true, id: publicado.id, version: publicado.version,
       title: publicado.title || spec.title || '', view: spec.kind || 'atividade',
+      ...(publicado.measureFailed ? {measureFailed: true} : {}),
       previaId: typeof pedido.previaId === 'string' && pedido.previaId ? pedido.previaId : undefined,
     };
   }
   if (pedido.kind === 'piece-publish') {
-    /* DECISÃO B.11 nº 7 (fatia 12): pick fiel, gravação dupla do roteiro com
-       recusa nos avisos bloqueantes (o mesmo texto da 1.5.3) e publicação na
-       loja com o documento do kit. */
+    /* DECISÃO B.11 nº 7 (fatia 12): pick fiel e publicação na loja com o
+       documento do kit. A validação (`checkPiece`) e a inspeção (`inspect`)
+       moram no `publish` da ponte (`publicarAtividade`, sob o escopo de
+       atividade), como no `activity-host.cjs:105-137` da 1.5.3. */
     const peca = obterPeca12();
     const payload = peca.montarPayloadPeca(plano);
-    await verificarPecaExecutor12(payload.spec.peca);
     const escopo = await cartao.capturarEscopoAtividade();
     const publicado = await cartao.publicarAtividadeDaPonte({
       scopeRef: escopo.scopeRef, spec: payload.spec, toolCallId: payload.toolCallId,
@@ -3440,6 +3455,7 @@ async function executarPedidoMesa(pedido) {
     return {
       published: true, id: publicado.id, version: publicado.version,
       title: publicado.title || payload.spec.title || '', view: 'atividade',
+      ...(publicado.measureFailed ? {measureFailed: true} : {}),
       activity: {id: publicado.id, version: publicado.version, title: publicado.title || payload.spec.title || ''},
     };
   }
@@ -3987,7 +4003,7 @@ async function inspecionarPecaExecutor12(definicao, entradas) {
     (document.body || document.documentElement).appendChild(quadro);
   }).finally(() => quadro.remove());
   if (resultado?.erro) {
-    throw new Error(`A peça retornou ${resultado.erro}; esperadas duas gravações idênticas de 1 a 400 passos.`);
+    throw new Error(mensagemErroPeca(idiomaPeca12(), 'pieceRecording', {received: resultado.erro}));
   }
   const avisos = resultado?.avisos || [];
   return {
@@ -4001,18 +4017,21 @@ async function verificarPecaExecutor12(definicao) {
   const resultado = await inspecionarPecaExecutor12(definicao, {});
   if (resultado.bloqueante) {
     const motivos = resultado.avisos.filter((aviso) => aviso.bloqueante).map((aviso) => aviso.texto).join('; ');
-    throw new Error(`A peça não foi publicada por aviso bloqueante: ${motivos}`);
+    throw new Error(mensagemErroPeca(idiomaPeca12(), 'pieceBlocked', {reasons: motivos}));
   }
   return resultado.passos;
+}
+
+/** Idioma da casca para as mensagens de peça/atividade (`estadoEmMemoria` ou URL). */
+function idiomaPeca12() {
+  return String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR';
 }
 
 /** Runtime de peças (peca-shim) preguiçoso, no idioma da UI. */
 let peca12 = null;
 function obterPeca12() {
   if (!peca12) {
-    peca12 = criarMetodosPeca({
-      idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
-    });
+    peca12 = criarMetodosPeca({idioma: () => idiomaPeca12()});
   }
   return peca12;
 }
@@ -4126,7 +4145,11 @@ function obterCartaoB7() {
        peças (peca-shim) — corpo do roteiro + folha do kit. */
     montarCorpoPeca: (peca) => obterPeca12().montarCorpoPeca(peca),
     cssRoteiroPeca: () => obterPeca12().cssRoteiro(),
-    idiomaAtividade: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
+    idiomaAtividade: () => idiomaPeca12(),
+    /* Os passos do `publish` fiel (`desk/activity-host.cjs:107-111,369`):
+       validação da peça e medição do quadro sob o escopo de atividade. */
+    checkPiece: (spec) => verificarPecaExecutor12(spec.peca),
+    measure: (spec) => medirPublicacaoAtividade(spec),
   });
   cartaoB7.registrar(registrarReal, () => {});
   return cartaoB7;

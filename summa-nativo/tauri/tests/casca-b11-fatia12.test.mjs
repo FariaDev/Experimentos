@@ -132,6 +132,9 @@ function criarMundoCartao() {
     montarCorpoPeca: (p) => peca.montarCorpoPeca(p),
     cssRoteiroPeca: () => peca.cssRoteiro(),
     idiomaAtividade: () => 'pt-BR',
+    /* `checkPiece` do host fiel (`desk/activity-host.cjs:107-110`,
+       `desk/activity-preview.cjs:229-236`): a peça é validada no publish. */
+    checkPiece: (spec) => peca.verificarRoteiro(spec.peca, {}),
   });
   return {cartao, arquivos};
 }

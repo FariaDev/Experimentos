@@ -84,6 +84,12 @@ const MedidorFalsoParaExecutor = {
       consoleMessages: this.consoleMessages,
     };
   },
+  /** Medição da publicação (`desk/activity-preview.cjs:283-306`): não mexe
+   *  na largura da prévia do último pedido (o passo novo `inspect` do host
+   *  fiel, `desk/activity-host.cjs:111`). */
+  async medirAlturas(_spec) {
+    return {heights: [[360, 321]], consoleMessages: this.consoleMessages};
+  },
   /** @param {any} spec @param {string} [tema] */
   montarDocumento(spec, tema) {
     return `<!doctype html><html><body>previa:${spec?.title || ''}|tema:${tema || 'system'}</body></html>`;
