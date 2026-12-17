@@ -18,7 +18,7 @@
    contado para o shim logar nomeado. */
 
 import {
-  MSG_COMPACTACAO_FALHOU, MSG_COMPACTACAO_PERDIDA, MSG_COMPACTADA, MSG_MODELO_INDISPONIVEL,
+  MSG_COMPACTACAO_FALHOU, MSG_COMPACTACAO_OCUPADA, MSG_COMPACTACAO_PERDIDA, MSG_COMPACTADA, MSG_MODELO_INDISPONIVEL,
   cargaDeErroDoTurno, detalheDoErro, ehRecusaDeConta, ehRecusaDeModelo, mensagemRecusaConta,
   redigirDetalheDoErro,
 } from './tutor-falhas.mjs';
@@ -488,6 +488,7 @@ export function imagemMarcadaParaInjetar(nome, argumentos, imagens) {
  * @returns {{aguardarAceite: () => void, abrirTurno: (runId: string, modelo?: string) => void,
  *   recusar: () => void, receberSse: (tipo: string, dados: Record<string, unknown>) => void,
  *   fecharSse: () => void, ocupado: () => boolean, compactando: () => boolean,
+ *   compactacaoEmEspera: () => boolean,
  *   aguardarCompactacao: () => Promise<string>, abandonarCompactacao: () => string,
  *   permissoesPendentes: () => string[]}}
  */
@@ -869,9 +870,11 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
     },
     ocupado() { return aberto; },
     compactando() { return compactandoAtivo || esperaCompactacao !== null; },
+    /** Há espera manual armada (`compactions.current` fiel)? */
+    compactacaoEmEspera() { return esperaCompactacao !== null; },
     /** Arma a espera do resumo da compactação manual (o `tracker.begin()`). */
     aguardarCompactacao() {
-      if (esperaCompactacao) return Promise.reject(new Error(MSG_COMPACTACAO_FALHOU));
+      if (esperaCompactacao) return Promise.reject(Object.assign(new Error(MSG_COMPACTACAO_OCUPADA), {notSent: true}));
       return new Promise((resolver, rejeitar) => {
         esperaCompactacao = {reason: 'manual', texto: '', resolver, rejeitar};
       });
