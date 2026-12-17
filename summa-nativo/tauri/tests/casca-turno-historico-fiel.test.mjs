@@ -116,6 +116,17 @@ async function invokePrincipal(/** @type {string} */ comando, /** @type {any} */
     fs.unlinkSync(arquivo);
     return true;
   }
+  if (comando === 'casca_conversa_anexo_gravar') {
+    const nome = String(args.nome || '');
+    if (!NOME_LADO_RE.test(nome) || nome.endsWith('.turn')) throw Error(`casca_conversa_anexo_gravar: nome inválido ${nome}`);
+    const anexo = String(args.anexo || '');
+    if (!/^[0-9a-f]{64}\.[a-z0-9]{1,8}$/.test(anexo)) throw Error(`casca_conversa_anexo_gravar: anexo inválido ${anexo}`);
+    const bytes = Buffer.from(String(args.base64 || ''), 'base64');
+    const pasta = path.join(CONVERSAS, 'attachments', nome.slice(0, -'.json'.length));
+    const alvo = path.join(pasta, anexo);
+    if (!fs.existsSync(alvo)) { fs.mkdirSync(pasta, {recursive: true}); fs.writeFileSync(alvo, bytes); }
+    return alvo;
+  }
   if (comando === 'casca_legado_ler_base64') {
     return anexosLegado.get(String(args.relativo || '')) ?? null;
   }

@@ -1,0 +1,4 @@
+npm notice run summa-nativo-tauri@0.1.0 check
+npm notice run node scripts/verificar-sintaxe.mjs
+check: sintaxe ok em 413 arquivos.
+exit=0
