@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-GNDV/ApvTAmYMA2zN2oqVokzsDmqla1pAuMujxJxJnQ=' 'wasm-unsafe-eval' 'sha256-GNDV/ApvTAmYMA2zN2oqVokzsDmqla1pAuMujxJxJnQ=' 'sha256-GNDV/ApvTAmYMA2zN2oqVokzsDmqla1pAuMujxJxJnQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-FUknEDIfPD85dNDJQzD5c5rXF2apGhKY8lHc93BaGw0=' 'wasm-unsafe-eval' 'sha256-FUknEDIfPD85dNDJQzD5c5rXF2apGhKY8lHc93BaGw0=' 'sha256-FUknEDIfPD85dNDJQzD5c5rXF2apGhKY8lHc93BaGw0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -6525,6 +6525,15 @@ function criarMetodosConfig(deps) {
     return {ui, tutor: normalizarIdiomaTutor(estado.tutorLanguage), chosen: salvo !== ''};
   }
 
+  /** O `lastPdfModel` fiel (`course-state-host.cjs:203-204,254`): o último
+   *  modelo de PDF salvo por matéria/sessão Livre. */
+  function modeloPdfSalvo(estado) {
+    const idCurso = estado.courseId || estado.activeCourseId || '';
+    const chave = idCurso === ID_LIVRE_METODOS ? `free:${estado.free?.activeId || ''}` : `course:${idCurso}`;
+    const salvo = estado.pdfModels && typeof estado.pdfModels === 'object' ? estado.pdfModels[chave] : null;
+    return salvo && typeof salvo === 'object' ? salvo : null;
+  }
+
   /** Título do seletor de executável no idioma resolvido da UI (o
    *  `t('settings.pickExecutable.*')` fiel, executable-host.cjs:50). */
   const tituloDoExecutavel = (/** @type {'xournal' | 'opencode'} */ tipo) =>
@@ -6595,7 +6604,7 @@ function criarMetodosConfig(deps) {
       detectedOpenCode: fatos.versaoAntiga ? '' : (fatos.ligado ? fatos.binario : (cfg.opencodePath || '')),
       detectedOpenCodeOldVersion: fatos.versaoAntiga || '', visibleEngines: null,
       session: '', sessions: [], capabilities: null, conversationStatus: null,
-      pdfDraft: null, pdfModel: null, messages: [], cards: [], pending: null, resume: null, review: [],
+      pdfDraft: null, pdfModel: modeloPdfSalvo(estado), messages: [], cards: [], pending: null, resume: null, review: [],
       /* Tela inteira do tutor: sem tutor ligado o Conferir nasce
          indisponível na fiel, mesmo com a captura do SO disponível. */
       captureAvailable: fatos.ligado && (deps.capturarAtiva() || deps.ambitusLigado?.() === true),
@@ -14542,6 +14551,7 @@ function ligarConversaQuadro(ligadas, fonte) {
  *   hidratarSessao: (registro: any) => Promise<any>,
  *   esperarMutacao: () => Promise<void>,
  *   comMutacao: <T>(rotulo: string, fn: () => Promise<T>) => Promise<T>,
+ *   comNavegacao?: <T>(fn: () => Promise<T>) => Promise<T>,
  * }} SessoesQuadroAbrir
  * @typedef {{
  *   loja: LojaQuadroAbrir, livre: SessoesQuadroAbrir,
@@ -14636,7 +14646,7 @@ function criarAbridorQuadro(deps) {
     const pieceId = idPecaQuadroAbrir(idBruto);
     const pendente = estadoPendenteQuadro(estadoBruto);
     await deps.livre.esperarMutacao();
-    return deps.livre.comMutacao('quadro-open', async () => {
+    const abrir = async () => {
       const lida = await lerPecaDaMateria(pieceId);
       const fonte = pendente ? {...lida, state: pendente, updatedAt: deps.agora()} : lida;
       const encontrada = await acharCopia(fonte);
@@ -14649,7 +14659,9 @@ function criarAbridorQuadro(deps) {
       await selecionarCopia(fonte, copia, destino.id);
       await deps.persistir();
       return deps.dadosIniciais();
-    });
+    };
+    if (typeof deps.livre.comNavegacao === 'function') return deps.livre.comNavegacao(abrir);
+    return deps.livre.comMutacao('quadro-open', abrir);
   }
 
   return {quadroOpenFromCourse};
@@ -14675,6 +14687,7 @@ function criarSessoesLivres(deps) {
   let layouts = {};
   let ativoId = '';
   let rotuloMutacao = '';
+  let navEmCurso = false;
   /** @type {Array<() => void>} */
   let esperasMutacao = [];
 
@@ -14814,8 +14827,14 @@ function criarSessoesLivres(deps) {
    * @returns {Promise<void>}
    */
   function esperarMutacao() {
-    if (!rotuloMutacao) return Promise.resolve();
+    if (!rotuloMutacao && !navEmCurso) return Promise.resolve();
     return new Promise((resolver) => esperasMutacao.push(resolver));
+  }
+
+  function acordarEsperasMutacao() {
+    const esperas = esperasMutacao;
+    esperasMutacao = [];
+    for (const acordar of esperas) acordar();
   }
 
   /**
@@ -14825,15 +14844,33 @@ function criarSessoesLivres(deps) {
    * @returns {Promise<T>}
    */
   async function comMutacao(rotulo, operacao) {
-    if (rotuloMutacao) throw new ErroLivre('BUSY', 'Aguarde a operação em andamento terminar.');
+    if (rotuloMutacao || navEmCurso) throw new ErroLivre('BUSY', 'Aguarde a operação em andamento terminar.');
     rotuloMutacao = rotulo;
     try {
       return await operacao();
     } finally {
       rotuloMutacao = '';
-      const esperas = esperasMutacao;
-      esperasMutacao = [];
-      for (const acordar of esperas) acordar();
+      try {
+        if (typeof deps.aoEncerrarMutacao === 'function') await deps.aoEncerrarMutacao();
+      } finally {
+        acordarEsperasMutacao();
+      }
+    }
+  }
+
+  /**
+   * O `withHostNav` fiel (desk-guards-host.cjs:46-52): navegação que não é
+   * mutação Livre; recusa mutação/navegação concorrente e não adia persist.
+   * @template T @param {() => Promise<T>} operacao @returns {Promise<T>}
+   */
+  async function comNavegacao(operacao) {
+    if (rotuloMutacao || navEmCurso) throw new ErroLivre('BUSY', 'Aguarde a operação em andamento terminar.');
+    navEmCurso = true;
+    try {
+      return await operacao();
+    } finally {
+      navEmCurso = false;
+      acordarEsperasMutacao();
     }
   }
 
@@ -15065,13 +15102,14 @@ function criarSessoesLivres(deps) {
    * Liga a conversa da matéria à sessão livre (`selectCopy` fiel): a fonte
    * entra no `linked` do layout uma vez e o layout persiste no `free`.
    * @param {string} sessionId @param {{courseId: string, session: string}} fonte
+   * @param {boolean} [persistirAgora] false deixa a gravação para o persist seguinte
    */
-  async function vincularSessao(sessionId, fonte) {
+  async function vincularSessao(sessionId, fonte, persistirAgora = true) {
     const registro = buscar(sessionId);
     if (!registro) throw new ErroLivre('NOT_FOUND', 'workspace livre não encontrado');
     const anterior = layouts[sessionId] && typeof layouts[sessionId] === 'object' ? layouts[sessionId] : {};
     layouts = {...layouts, [sessionId]: {...anterior, linked: ligarConversaQuadro(anterior.linked, fonte)}};
-    await persistir();
+    if (persistirAgora) await persistir();
     return ligadasDe(sessionId);
   }
 
@@ -15116,6 +15154,7 @@ function criarSessoesLivres(deps) {
       assertAberto(registro);
       const renomeado = gravarRegistro(registro, {title: titulo});
       await persistir();
+      if (typeof deps.aoRenomearSessao === 'function') await deps.aoRenomearSessao(renomeado);
       deps.registrarReal('livre.renomear', `${renomeado.id} rev=${renomeado.rev}`);
       return renomeado;
     });
@@ -15124,7 +15163,7 @@ function criarSessoesLivres(deps) {
   return {
     restaurar, brutoEstado, persistir, listar, buscar, ativo, gravarRegistro,
     capturarEscopo, escopoAtual, assertEscopo, assertAberto, mutacaoAtiva,
-    esperarMutacao, comMutacao, garantirCaminho, criarRegistro, garantirAtivo,
+    esperarMutacao, comMutacao, comNavegacao, garantirCaminho, criarRegistro, garantirAtivo,
     registrarPorToken, hidratar, definirGgbDaSessao, atualizarSessao, persistirSessao, indice, payloadAtivo,
     ligadasDe, vincularSessao, registroAtivoOuErro, renomear,
   };
@@ -15402,7 +15441,7 @@ function criarMateriaisLivres(sessoes, deps) {
    * @param {any} payload @returns {Promise<Record<string, any>>}
    */
   async function salvarMaterial(payload) {
-    return sessoes.comMutacao('save-pdf', async () => {
+    const material = await sessoes.comMutacao('save-pdf', async () => {
       const registro = sessoes.registroAtivoOuErro();
       sessoes.assertAberto(registro);
       if (registro.materials.length >= tetoMateriaisLivre()) {
@@ -15442,8 +15481,11 @@ function criarMateriaisLivres(sessoes, deps) {
       await deps.aoMaterialLivreGerado?.(entrada);
       await deps.lembrarModeloPdf?.({model: gerado.modelo, options: gerado.opcoes}).catch(() => {});
       deps.registrarReal('livre.salvarMaterial', `${entrada.name} bytes=${entrada.bytes}`);
-      return {saved: true, material: entrada, data: await deps.dadosCorrentes()};
+      return entrada;
     });
+    /* O `free-save-material` fiel devolve o `initialData` depois do
+       `freeMutate` (`free-host.cjs:77-80`), quando o persist adiado já rodou. */
+    return {saved: true, material, data: await deps.dadosCorrentes()};
   }
 
   /**
@@ -15511,14 +15553,78 @@ function criarMateriaisLivres(sessoes, deps) {
     const configAtualizada = {...config, courses: [...atuais, {id: alvo.cursoId, name: alvo.nome, path: alvo.path}]};
     await deps.gravarConfigJson(configAtualizada);
     const desk = await deps.lerDesk();
+    const saved = sanitizarEstadoCurso(alvo.courseState || {});
+    const layout = normalizarLayoutCarregado({...saved, theme: desk.theme});
     await deps.gravarDesk({
       ...desk,
+      session: saved.session || '',
       courseId: alvo.cursoId,
       activeCourseId: alvo.cursoId,
       activeSession: alvo.sessaoToken || desk.activeSession || '',
-      courseStates: {...(desk.courseStates || {}), [alvo.cursoId]: alvo.courseState || {}},
+      draft: layout.draft,
+      study: saved.study,
+      pdfs: saved.pdfs || [],
+      pdfRotations: saved.pdfRotations || {},
+      referenceVisible: layout.referenceVisible,
+      chatWidth: layout.chatWidth,
+      calcHeight: layout.calcHeight,
+      pdfSplit: layout.pdfSplit,
+      theme: layout.theme,
+      courseStates: {...(desk.courseStates || {}), [alvo.cursoId]: saved},
     });
     return configAtualizada;
+  }
+
+  /**
+   * O `courseState` da promoção fiel (`free-promotion-host.cjs:87-119`):
+   * layout da sessão Livre + estado vivo, com os caminhos dos materiais
+   * mapeados para a pasta nova. Sem a costura nova (testes de unidade),
+   * mantém o `courseStates` do desk.
+   * @param {Record<string, any>} registro
+   * @param {Map<string, string>} materialMap
+   * @param {any} desk0
+   * @returns {Promise<Record<string, any>>}
+   */
+  async function construirEstadoCursoPromocao(registro, materialMap, desk0) {
+    if (typeof deps.lerEstadoLivrePromocao !== 'function') {
+      return (desk0.courseStates && (desk0.courseStates[desk0.courseId] || desk0.courseStates[desk0.activeCourseId])) || {};
+    }
+    const origem = deps.lerEstadoLivrePromocao() || {};
+    const saved = sanitizarEstadoCurso(origem.entrada || {});
+    const vivo = origem.estadoVivo && typeof origem.estadoVivo === 'object' ? origem.estadoVivo : {};
+    const pdfs = [];
+    const seen = new Set();
+    for (const item of saved.pdfs || []) {
+      const target = item?.path ? materialMap.get(item.path) : '';
+      if (!target || seen.has(target)) continue;
+      seen.add(target);
+      pdfs.push({...item, path: target});
+    }
+    const pdfRotations = {};
+    for (const [from, rotation] of Object.entries(saved.pdfRotations || {})) {
+      const target = materialMap.get(from);
+      if (target) pdfRotations[target] = rotation;
+    }
+    const nativePath = registro.nativePath || vivo.session || '';
+    const started = Date.parse(registro.createdAt) || Date.now();
+    const preview = typeof deps.previaSessaoPromocao === 'function'
+      ? String((await deps.previaSessaoPromocao(nativePath)) || '') : '';
+    const study = typeof deps.limparEstudoPromocao === 'function'
+      ? await deps.limparEstudoPromocao(vivo.study)
+      : (vivo.study && typeof vivo.study === 'object' ? vivo.study : {});
+    return {
+      pdfs, pdfRotations,
+      session: nativePath,
+      sessions: [{path: nativePath, started, preview}],
+      sessionStudies: {[nativePath]: study},
+      draft: typeof vivo.draft === 'string' ? vivo.draft : '',
+      study,
+      referenceVisible: vivo.referenceVisible,
+      chatWidth: vivo.chatWidth,
+      calcHeight: vivo.calcHeight,
+      pdfSplit: vivo.pdfSplit,
+      ggbBase64: typeof vivo.ggbBase64 === 'string' ? vivo.ggbBase64 : '',
+    };
   }
 
   /**
@@ -15582,6 +15688,11 @@ function criarMateriaisLivres(sessoes, deps) {
           name: material.name, path: material.path, bytes: material.bytes, sha256: material.sha256,
         })),
       });
+      const materialMap = new Map();
+      registro.materials.forEach((/** @type {any} */ material, /** @type {number} */ index) => {
+        const staged = plano.materials[index];
+        if (staged) materialMap.set(material.path, `${plano.folderPath}/materials/${staged.name}`);
+      });
       /** @type {Record<string, any>} */
       const fresco = sessoes.buscar(registro.id) || tituloAtual;
       /* O `at` do palco Rust nasce vazio; o carimbo ISO é do relógio do shim. */
@@ -15590,7 +15701,7 @@ function criarMateriaisLivres(sessoes, deps) {
       await sessoes.persistir();
       const caminhos = deps.caminhosDiario();
       const desk0 = await deps.lerDesk();
-      const courseState = (desk0.courseStates && (desk0.courseStates[desk0.courseId] || desk0.courseStates[desk0.activeCourseId])) || {};
+      const courseState = await construirEstadoCursoPromocao(registro, materialMap, desk0);
       const registroDiario = {
         courseEntry: {id: cursoId, name: nome, path: plano.folderPath},
         courseId: cursoId, courseName: nome, courseState, plano,
@@ -25171,7 +25282,7 @@ function addPassivityDismissal(value, today, redo) {
 return {cleanDismissals};
 })();
 
-const {sanitizeMemory} = (() => {
+const {isKnownModel, modelId, normalizeOptions, sanitizeMemory} = (() => {
 const core = (() => {
 // GERADO de core/materialmodel.bend por `bun core/build.mjs` — não editar à mão.
 // core/materialmodel.bend
@@ -26582,7 +26693,7 @@ function modelSignature(raw, optionsInput) {
   return `${id}|${Object.keys(options).sort().map((key) => `${key}=${JSON.stringify(options[key])}`).join(',')}`;
 }
 
-return {sanitizeMemory};
+return {isKnownModel, modelId, normalizeOptions, sanitizeMemory};
 })();
 
 /* Shim de boot (B.1) + leitor real (B.2) + tutor fake (B.3) + Conferir (B.5): cobre o boot
@@ -27179,7 +27290,7 @@ async function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligad
     /* `allCourses` fiel: a Livre encabeça sempre (ver config-metodos). */
     course: curso.name, courseId: curso.id, courses: [{kind: 'free', id: ID_LIVRE, name: nomeAbaLivre, path: ''}, curso],
     workspace: {kind: 'course', id: curso.id},
-    pdfDraft: null, pdfModel: null,
+    pdfDraft: null, pdfModel: ultimoModeloPdf(estado),
     session: tutor ? DESCRITOR_TUTOR : '',
     sessions: tutor ? [sessaoDoTutor()] : [],
     engine: 'opencode',
@@ -28731,11 +28842,17 @@ async function gravarEstadoImediato19() {
   }
 }
 
+/* O `live.deferredPersist` fiel (`desk-guards-host.cjs:31`): persist pedido
+   durante uma mutação Livre só roda quando ela termina. */
+let persistirAdiadoLivre = false;
+
 const livreSessoes = criarSessoesLivres({
   gravarEstado: async (/** @type {any} */ bruto) => {
     estadoEmMemoria = {...estadoEmMemoria, free: bruto};
     await gravarEstadoDaMesa();
   },
+  aoEncerrarMutacao: () => encerrarMutacaoLivre(),
+  aoRenomearSessao: () => persistirMesa(),
   agoraIso: () => new Date().toISOString(),
   novoId: () => crypto.randomUUID(),
   novoCaminhoNativo: async (/** @type {string} */ engine, /** @type {string} */ sessionId) => {
@@ -28851,8 +28968,19 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     }
   },
   lembrarModeloPdf: async (/** @type {any} */ escolha) => {
-    estadoEmMemoria = {...estadoEmMemoria, pdfModel: {model: escolha.model ?? null, options: escolha.options ?? null}};
-    await gravarEstadoImediato19();
+    /* O `rememberPdfModel` fiel (`course-state-host.cjs:203-213`): valida o
+       modelo, normaliza as opções, grava `pdfModels[<chave>]` e chama o
+       `persist()` da mesa (adiado se estiver dentro de mutação Livre). */
+    const modelo = escolha && typeof escolha === 'object' ? escolha.model : undefined;
+    const opcoes = escolha && typeof escolha === 'object' ? escolha.options : undefined;
+    if (!isKnownModel(modelo)) return;
+    const id = modelId(modelo);
+    const chave = chaveModeloPdf();
+    const proximo = {...(estadoEmMemoria.pdfModels && typeof estadoEmMemoria.pdfModels === 'object' ? estadoEmMemoria.pdfModels : {})};
+    delete proximo[chave];
+    proximo[chave] = {model: id, options: normalizeOptions(id, opcoes)};
+    estadoEmMemoria = {...estadoEmMemoria, pdfModels: sanitizeMemory(proximo)};
+    await persistirMesa();
   },
   aoMaterialLivreGerado: async (/** @type {any} */ entrada) => {
     /* O `focusFreeMaterial(saved.material); persist();` fiel
@@ -28862,6 +28990,19 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     await focarEPersistirMaterialLivre(entrada);
   },
   dadosCorrentes: () => dadosMesaCorrente(),
+  lerEstadoLivrePromocao: () => {
+    const registro = livreSessoes.ativo();
+    const entrada = registro && estadoEmMemoria.free?.sessions && typeof estadoEmMemoria.free.sessions === 'object'
+      ? estadoEmMemoria.free.sessions[registro.id] || {} : {};
+    return {entrada, estadoVivo: estadoEmMemoria};
+  },
+  limparEstudoPromocao: (/** @type {unknown} */ estudo) => conjuntoXopp.limparEstudo(estudo),
+  previaSessaoPromocao: (/** @type {string} */ nativePath) => {
+    const registro = livreSessoes.ativo();
+    if (registro && sessaoAtualVar.path === nativePath && typeof sessaoAtualVar.preview === 'string') return sessaoAtualVar.preview;
+    const layout = registro && estadoEmMemoria.free?.sessions?.[registro.id];
+    return layout && typeof layout.preview === 'string' ? layout.preview : '';
+  },
   atualizarTitulo: async (/** @type {string} */ nome) => { await livreSessoes.renomear(nome); },
   escolherPastaPromocao: async () => {
     const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'pasta', titulo: 'Onde criar a nova matéria?'}));
@@ -28900,19 +29041,26 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     return {config: `${dir}/config.json`, desk: `${dir}/estado.json`, descritor: ''};
   },
   adotarPromocao: async (/** @type {any} */ alvo) => {
+    /* A adoção pós-commit fiel (`free-promotion-host.cjs:155-168`):
+       `courseStates[novo]`, `applyCourse` (layout/estudo/ggb do courseState
+       novo), `ggbCache.persist` e `persist()` — adiado pelo freeMutate. */
     metodosConfig.adotarConfigPromovida(alvo.configAtualizada);
     cursoAntesDoLivre = null;
     const idPromovido = String(alvo.cursoId || '');
-    const ggbPromovido = (await ggbCache.read(idPromovido)) || sanitizarEstadoCurso(alvo.courseState).ggbBase64 || '';
+    const salvo = sanitizarEstadoCurso(alvo.courseState || {});
+    const ggbPromovido = (await ggbCache.read(idPromovido)) || salvo.ggbBase64 || '';
+    const courseStates = {...(estadoEmMemoria.courseStates || {}), [idPromovido]: salvo};
+    const base = aplicarCursoDoRestauroFiel({...estadoEmMemoria, courseStates}, idPromovido, salvo.session, ggbPromovido);
     estadoEmMemoria = {
-      ...estadoEmMemoria,
-      courseId: alvo.cursoId, activeCourseId: alvo.cursoId, ggbBase64: ggbPromovido,
+      ...base,
+      courseId: idPromovido, activeCourseId: idPromovido, ggbBase64: ggbPromovido,
       activeSession: alvo.sessaoToken || estadoEmMemoria.activeSession || '',
       activeFreePdf: null,
-      courseStates: {...(estadoEmMemoria.courseStates || {}), [alvo.cursoId]: alvo.cursoState || {}},
+      courseStates,
     };
+    await ggbCache.persist(idPromovido, salvo.ggbBase64);
     resetarGgbRestored();
-    await gravarEstadoImediato19();
+    await persistirMesa();
   },
 });
 
@@ -28959,7 +29107,7 @@ function obterAbridorQuadro9() {
     livre: {
       listar: () => livreSessoes.listar(),
       ligadasDe: (/** @type {string} */ id) => livreSessoes.ligadasDe(id),
-      vincularSessao: (/** @type {string} */ id, /** @type {any} */ fonte) => livreSessoes.vincularSessao(id, fonte),
+      vincularSessao: (/** @type {string} */ id, /** @type {any} */ fonte) => livreSessoes.vincularSessao(id, fonte, false),
       criarSessao: async () => {
         if (estadoEmMemoria.courseId !== ID_LIVRE) {
           await persistirGgbDaMateriaAtual();
@@ -28978,12 +29126,13 @@ function obterAbridorQuadro9() {
       },
       esperarMutacao: () => livreSessoes.esperarMutacao(),
       comMutacao: (/** @type {string} */ rotulo, /** @type {any} */ fn) => livreSessoes.comMutacao(rotulo, fn),
+      comNavegacao: (/** @type {any} */ fn) => livreSessoes.comNavegacao(fn),
     },
     cursoCorrente: () => ({
       courseId: String(estadoEmMemoria.courseId || estadoEmMemoria.activeCourseId || 'curso-b1'),
       session: sessaoB7(),
     }),
-    persistir: () => gravarEstadoImediato19(),
+    persistir: () => persistirMesa(),
     dadosIniciais: () => dadosMesaCorrente(),
     quadro: {
       ler: () => {
@@ -28992,7 +29141,6 @@ function obterAbridorQuadro9() {
       },
       gravar: async (/** @type {any} */ quadro) => {
         estadoEmMemoria = {...estadoEmMemoria, quadro};
-        await gravarEstadoImediato19();
       },
     },
     agora: () => Date.now(),
@@ -29086,12 +29234,105 @@ async function persistirSessaoLivre() {
   return atualizado;
 }
 
+/** A chave do `pdfModelKey` fiel (`course-state-host.cjs:203`). */
+function chaveModeloPdf(estado = estadoEmMemoria) {
+  const idCurso = estado.courseId || estado.activeCourseId || '';
+  if (idCurso === ID_LIVRE) return `free:${livreSessoes.ativo()?.id || estado.free?.activeId || ''}`;
+  return `course:${idCurso}`;
+}
+
+/** O `lastPdfModel` fiel (`course-state-host.cjs:204`). */
+function ultimoModeloPdf(estado = estadoEmMemoria) {
+  const salvo = estado.pdfModels && typeof estado.pdfModels === 'object' ? estado.pdfModels[chaveModeloPdf(estado)] : null;
+  return salvo && typeof salvo === 'object' ? salvo : null;
+}
+
+/** O `chatState.capture` fiel (`src/study-data/chat-state.cjs`) sobre o estado vivo. */
+function capturarLayoutSessaoCurso(estado, estudoLimpo) {
+  const layout = normalizarLayoutCarregado(estado);
+  return {
+    draft: layout.draft,
+    pdfs: Array.isArray(estado.pdfs) ? estado.pdfs.map((/** @type {any} */ item) => item && typeof item === 'object' && !Array.isArray(item) ? {...item} : item) : [],
+    pdfRotations: estado.pdfRotations && typeof estado.pdfRotations === 'object' && !Array.isArray(estado.pdfRotations) ? {...estado.pdfRotations} : {},
+    study: estudoLimpo && typeof estudoLimpo === 'object' ? {...estudoLimpo} : {},
+    referenceVisible: layout.referenceVisible,
+    chatWidth: layout.chatWidth,
+    calcHeight: layout.calcHeight,
+    pdfSplit: layout.pdfSplit,
+  };
+}
+
+/** O ramo de matéria do `persist()` fiel (`course-state-host.cjs:88-95`):
+ * atualiza `courseStates[<curso>]`, grava o cache do GeoGebra e o desk. */
+async function persistirCursoDaMesa() {
+  const id = estadoEmMemoria.courseId;
+  if (!id || id === ID_LIVRE) return;
+  const anterior = estadoEmMemoria.courseStates?.[id] && typeof estadoEmMemoria.courseStates[id] === 'object'
+    && !Array.isArray(estadoEmMemoria.courseStates[id]) ? estadoEmMemoria.courseStates[id] : {};
+  const estudoLimpo = await conjuntoXopp.limparEstudo(estadoEmMemoria.study || {});
+  const sessao = typeof estadoEmMemoria.session === 'string' ? estadoEmMemoria.session : '';
+  const sessions = Array.isArray(anterior.sessions) ? anterior.sessions.slice() : [];
+  if (sessao && !sessions.some((/** @type {any} */ item) => item?.path === sessao)) {
+    sessions.push({path: sessao, started: Date.now(), preview: ''});
+  }
+  const sessionStudies = {...(anterior.sessionStudies && typeof anterior.sessionStudies === 'object' ? anterior.sessionStudies : {})};
+  const sessionLayouts = {...(anterior.sessionLayouts && typeof anterior.sessionLayouts === 'object' ? anterior.sessionLayouts : {})};
+  if (sessao) {
+    sessionStudies[sessao] = estudoLimpo;
+    sessionLayouts[sessao] = capturarLayoutSessaoCurso(estadoEmMemoria, estudoLimpo);
+  }
+  const entrada = {
+    pdfs: estadoEmMemoria.pdfs,
+    materialFolders: estadoEmMemoria.materialFolders || {},
+    referenceVisible: estadoEmMemoria.referenceVisible,
+    chatWidth: estadoEmMemoria.chatWidth,
+    calcHeight: estadoEmMemoria.calcHeight,
+    pdfSplit: estadoEmMemoria.pdfSplit,
+    draft: estadoEmMemoria.draft,
+    study: estudoLimpo,
+    pdfRotations: estadoEmMemoria.pdfRotations || {},
+    studyPlan: estadoEmMemoria.studyPlan,
+    passivityDismissals: anterior.passivityDismissals,
+    sessionStudies,
+    sessionLayouts,
+    session: sessao,
+    sessions,
+  };
+  estadoEmMemoria = {...estadoEmMemoria, courseStates: {...(estadoEmMemoria.courseStates || {}), [id]: entrada}};
+  await gravarEstadoComAviso('persist', true);
+}
+
+/** O `persist()` fiel (`course-state-host.cjs:82-96`): na Livre pelo
+ * `persistFreeSession`; na matéria pelo ramo de curso; dentro de mutação
+ * Livre só marca o adiado (`desk-guards-host.cjs:30-31`). */
+async function persistirMesa(force = false) {
+  if (!force && livreSessoes.mutacaoAtiva()) {
+    persistirAdiadoLivre = true;
+    return null;
+  }
+  if (estadoEmMemoria.courseId === ID_LIVRE) return persistirSessaoLivre();
+  return persistirCursoDaMesa();
+}
+
+/** O `endFreeMutation` fiel (`desk-guards-host.cjs:29-33`): roda o persist
+ * adiado no fim da mutação; falha só loga e não derruba a operação. */
+async function encerrarMutacaoLivre() {
+  if (!persistirAdiadoLivre) return;
+  persistirAdiadoLivre = false;
+  try {
+    if (estadoEmMemoria.courseId === ID_LIVRE) await persistirSessaoLivre();
+    else await persistirCursoDaMesa();
+  } catch (erro) {
+    registrarChamada('free', `persist adiado falhou: ${erro instanceof Error ? erro.message : String(erro)}`);
+  }
+}
+
 /** O `focusFreeMaterial(...); persist();` fiel dos hosts da Livre
  * (`free-host.cjs:46-47,75-76`; `pdf-host.cjs:59`): foca o material e persiste
  * a sessão pelo caminho do `persistFreeSession`. */
 async function focarEPersistirMaterialLivre(material, indice = 0) {
   focarMaterialLivre(material, indice);
-  await persistirSessaoLivre();
+  await persistirMesa();
 }
 
 /** O `freeWorkspacePayload` fiel (`free-session-host.cjs:174-180`): o payload
@@ -31236,6 +31477,9 @@ const deskReal = {
        antigo de base; `allowed` é o conjunto do leitor (`pdfGrants`). */
     const camposSanados = normalizarEstadoAoGravar(antesDoSave, estado, {allowed});
     estadoEmMemoria = {...estadoEmMemoria, ...campos, ...camposSanados};
+    /* O `save-state` fiel não copia `pdfModels` do renderer: o mapa lembrado
+       pelo host fica no `{...live.state,...}` (`desk-state-host.cjs:41`). */
+    if (antesDoSave.pdfModels && typeof antesDoSave.pdfModels === 'object') estadoEmMemoria.pdfModels = antesDoSave.pdfModels;
     /* O save do renderer não conhece o snapshot do GeoGebra (no host quem
        guarda é o main): um `ggbBase64` vazio não apaga o guardado. */
     if (!estadoEmMemoria.ggbBase64 && ggbGuardado) estadoEmMemoria.ggbBase64 = ggbGuardado;

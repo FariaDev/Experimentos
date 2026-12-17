@@ -151,6 +151,7 @@ export function ligarConversaQuadro(ligadas, fonte) {
  *   hidratarSessao: (registro: any) => Promise<any>,
  *   esperarMutacao: () => Promise<void>,
  *   comMutacao: <T>(rotulo: string, fn: () => Promise<T>) => Promise<T>,
+ *   comNavegacao?: <T>(fn: () => Promise<T>) => Promise<T>,
  * }} SessoesQuadroAbrir
  * @typedef {{
  *   loja: LojaQuadroAbrir, livre: SessoesQuadroAbrir,
@@ -245,7 +246,7 @@ export function criarAbridorQuadro(deps) {
     const pieceId = idPecaQuadroAbrir(idBruto);
     const pendente = estadoPendenteQuadro(estadoBruto);
     await deps.livre.esperarMutacao();
-    return deps.livre.comMutacao('quadro-open', async () => {
+    const abrir = async () => {
       const lida = await lerPecaDaMateria(pieceId);
       const fonte = pendente ? {...lida, state: pendente, updatedAt: deps.agora()} : lida;
       const encontrada = await acharCopia(fonte);
@@ -258,7 +259,9 @@ export function criarAbridorQuadro(deps) {
       await selecionarCopia(fonte, copia, destino.id);
       await deps.persistir();
       return deps.dadosIniciais();
-    });
+    };
+    if (typeof deps.livre.comNavegacao === 'function') return deps.livre.comNavegacao(abrir);
+    return deps.livre.comMutacao('quadro-open', abrir);
   }
 
   return {quadroOpenFromCourse};
