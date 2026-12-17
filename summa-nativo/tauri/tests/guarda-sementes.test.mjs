@@ -13,11 +13,11 @@
    dado real. */
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {mkdirSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
+import {apagarDiretorioTemporario, criarDiretorioTemporario} from '../scripts/diretorio-temporario.mjs';
 
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const GUARDA = path.join(RAIZ, 'scripts', 'guarda-sementes.mjs');
@@ -25,7 +25,7 @@ const REFERENCIA = 'scripts/guarda-sementes-referencia.txt';
 
 /** @param {Record<string, string>} conteudos relativos à raiz temporária @returns {string} */
 function cenario(conteudos) {
-  const raiz = mkdtempSync(path.join(tmpdir(), 'guarda-sementes-'));
+  const raiz = criarDiretorioTemporario('guarda-sementes-');
   const arquivos = {[REFERENCIA]: '', ...conteudos};
   for (const [relativo, texto] of Object.entries(arquivos)) {
     const abs = path.join(raiz, ...relativo.split('/'));
@@ -45,7 +45,7 @@ function comCenario(raiz, conferir) {
   try {
     conferir(rodar(raiz));
   } finally {
-    rmSync(raiz, {recursive: true, force: true});
+    apagarDiretorioTemporario(raiz);
   }
 }
 
@@ -158,7 +158,7 @@ test('guarda-sementes: caminho com barra invertida e CRLF dá o mesmo resultado'
     [REFERENCIA]: '# referência\r\nscripts\\plantar.mjs::plantarEstado\r\n',
   });
   const rNormal = rodar(normal);
-  rmSync(normal, {recursive: true, force: true});
+  apagarDiretorioTemporario(normal);
   comCenario(variante, (rVariante) => {
     assert.equal(rNormal.status, 0, rNormal.stderr);
     assert.equal(rVariante.status, rNormal.status);
@@ -172,7 +172,7 @@ test('guarda-sementes: caminho com barra invertida e CRLF dá o mesmo resultado'
 });
 
 test('guarda-sementes: referência que ganha linha em relação a origin/summa-nativo/fase-1 falha; remover linha passa; sem o ref pula', () => {
-  const raiz = mkdtempSync(path.join(tmpdir(), 'guarda-sementes-git-'));
+  const raiz = criarDiretorioTemporario('guarda-sementes-git-');
   try {
     git(raiz, ['init', '-q']);
     git(raiz, ['config', 'user.email', 'guarda@teste.local']);
@@ -202,7 +202,7 @@ test('guarda-sementes: referência que ganha linha em relação a origin/summa-n
     const semRef = rodar(raiz);
     assert.equal(semRef.status, 0, semRef.stderr);
   } finally {
-    rmSync(raiz, {recursive: true, force: true});
+    apagarDiretorioTemporario(raiz);
   }
 });
 

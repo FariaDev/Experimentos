@@ -13,10 +13,10 @@
 import {copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {execFile} from 'node:child_process';
 import {createRequire} from 'node:module';
-import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+import {apagarDiretorioTemporario, criarDiretorioTemporario} from './diretorio-temporario.mjs';
 import {
   lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada,
   exigirMateriaSintetica, encerrarOpencodeServeDaBaseSincrono, exigirSemServeSobrevivente,
@@ -102,6 +102,8 @@ for (const k of Object.keys(ambiente)) {
 }
 delete ambiente.ELECTRON_RUN_AS_NODE;
 const zenProva = valor('--zen');
+/** @type {string} */
+let dirPatchTemporario = '';
 if (zenProva) {
   const zenAbs = path.resolve(zenProva);
   if (!existsSync(zenAbs)) throw new Error(`--zen: arquivo ${zenAbs} ausente; esperado resposta gravada {data:[{id}]}`);
@@ -119,7 +121,8 @@ if (zenProva) {
     "};",
     "",
   ].join('\n');
-  const patch = path.join(tmpdir(), `opencode-zen-fetch-prova-${process.pid}.cjs`);
+  dirPatchTemporario = criarDiretorioTemporario('opencode-zen-fetch-prova-');
+  const patch = path.join(dirPatchTemporario, 'opencode-zen-fetch-prova.cjs');
   writeFileSync(patch, patchFonte);
   ambiente.NODE_OPTIONS = `${ambiente.NODE_OPTIONS || ''} --require ${patch}`.trim();
   ambiente.SUMMA_NATIVO_ZEN_PROVA = zenAbs;
@@ -592,5 +595,6 @@ try {
   }
   const raizes = [iso.base, iso.homeIso, xdgDataCopia, xdgConfigCopia, RUNTIME];
   try { encerrarOpencodeServeDaBaseSincrono(raizes); } catch { /* limpeza final */ }
+  if (dirPatchTemporario) apagarDiretorioTemporario(dirPatchTemporario);
 }
 process.exit(process.exitCode || 0);

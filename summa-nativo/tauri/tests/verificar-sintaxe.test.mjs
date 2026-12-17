@@ -6,17 +6,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {mkdirSync, mkdtempSync, writeFileSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {mkdirSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {criarDiretorioTemporario} from '../scripts/diretorio-temporario.mjs';
 
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const VERIFICADOR = path.join(RAIZ, 'scripts', 'verificar-sintaxe.mjs');
 
-/** @param {Record<string, string>} conteudos relativos à raiz temporária @returns {string} a raiz */
-function cenario(conteudos) {
-  const raiz = mkdtempSync(path.join(tmpdir(), 'sintaxe-cenario-'));
+/** @param {import('node:test').TestContext} t @param {Record<string, string>} conteudos relativos à raiz temporária @returns {string} a raiz */
+function cenario(t, conteudos) {
+  const raiz = criarDiretorioTemporario('sintaxe-cenario-', {t});
   for (const [relativo, texto] of Object.entries(conteudos)) {
     const abs = path.join(raiz, ...relativo.split('/'));
     mkdirSync(path.dirname(abs), {recursive: true});
@@ -30,8 +30,8 @@ function rodar(raiz) {
   return spawnSync(process.execPath, [VERIFICADOR, raiz], {encoding: 'utf8'});
 }
 
-test('sintaxe: .mjs limpo e .cjs com return no topo saem 0', () => {
-  const r = rodar(cenario({
+test('sintaxe: .mjs limpo e .cjs com return no topo saem 0', (t) => {
+  const r = rodar(cenario(t, {
     'scripts/bom.mjs': 'export const x = 1;\n',
     'scripts/legado.cjs': 'return 1;\n',
   }));
@@ -39,8 +39,8 @@ test('sintaxe: .mjs limpo e .cjs com return no topo saem 0', () => {
   assert.match(r.stdout, /check: sintaxe ok em 2 arquivos\./);
 });
 
-test('sintaxe: erro de parse sai 1 e nomeia o arquivo', () => {
-  const r = rodar(cenario({
+test('sintaxe: erro de parse sai 1 e nomeia o arquivo', (t) => {
+  const r = rodar(cenario(t, {
     'scripts/bom.mjs': 'export const x = 1;\n',
     'tests/ruim.test.mjs': 'const = ;\n',
   }));

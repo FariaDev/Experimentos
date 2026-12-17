@@ -3,8 +3,7 @@
    a base temporária, a flag do Electron, o ambiente do filho e a
    exigência da matéria sintética — sem tocar HOME/cache reais. */
 import assert from 'node:assert/strict';
-import {existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 
@@ -12,22 +11,19 @@ import {
   ErroIsolamentoCaptura, ambienteIsolado, argumentosElectronIsolados,
   conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica,
 } from '../scripts/isolamento-captura.mjs';
+import {criarDiretorioTemporario} from '../scripts/diretorio-temporario.mjs';
 
-test('criarBaseIsolada cria user-data/home/tmp/runtime na base informada', () => {
-  const base = mkdtempSync(path.join(tmpdir(), 'summa-iso-teste-'));
-  try {
-    const iso = criarBaseIsolada('rotulo-teste', base);
-    assert.equal(iso.base, path.resolve(base));
-    for (const dir of [iso.userDataDir, iso.homeIso, iso.tmpDir, iso.runtimeDir]) {
-      assert.ok(existsSync(dir), `diretório isolado criado: ${dir}`);
-    }
-    assert.equal(path.basename(iso.userDataDir), 'user-data');
-    assert.equal(path.basename(iso.homeIso), 'home');
-    assert.equal(path.basename(iso.tmpDir), 'tmp');
-    assert.equal(path.basename(iso.runtimeDir), 'runtime');
-  } finally {
-    rmSync(base, {recursive: true, force: true});
+test('criarBaseIsolada cria user-data/home/tmp/runtime na base informada', (t) => {
+  const base = criarDiretorioTemporario('summa-iso-teste-', {t});
+  const iso = criarBaseIsolada('rotulo-teste', base);
+  assert.equal(iso.base, path.resolve(base));
+  for (const dir of [iso.userDataDir, iso.homeIso, iso.tmpDir, iso.runtimeDir]) {
+    assert.ok(existsSync(dir), `diretório isolado criado: ${dir}`);
   }
+  assert.equal(path.basename(iso.userDataDir), 'user-data');
+  assert.equal(path.basename(iso.homeIso), 'home');
+  assert.equal(path.basename(iso.tmpDir), 'tmp');
+  assert.equal(path.basename(iso.runtimeDir), 'runtime');
 });
 
 test('criarBaseIsolada rejeita rótulo vazio com valor e formato esperado', () => {
@@ -108,27 +104,23 @@ test('o app normal segue conferindo a lista Zen no boot (refreshLive fiel, main.
     'o marcador é conferido antes do GET');
 });
 
-test('ambienteIsolado preserva o pack GeoGebra compartilhado só-leitura', () => {
-  const casaPai = mkdtempSync(path.join(tmpdir(), 'summa-iso-pack-'));
-  try {
-    const pack = path.join(casaPai, 'Library/Caches/summa-nativo/ggb-pack-b4');
-    mkdirSync(pack, {recursive: true});
-    writeFileSync(path.join(pack, 'pack.json'), '{}\n');
-    const iso = {
-      base: '/tmp/base', userDataDir: '/tmp/base/user-data',
-      homeIso: '/tmp/base/home', tmpDir: '/tmp/base/tmp', runtimeDir: '/tmp/base/runtime',
-    };
-    const ambiente = ambienteIsolado(iso, {}, {
-      plataforma: 'darwin', ambienteBase: {PATH: '/usr/bin', HOME: casaPai},
-    });
-    assert.equal(ambiente.SUMMA_NATIVO_GGB_PACK, pack);
-    const explicito = ambienteIsolado(iso, {SUMMA_NATIVO_GGB_PACK: '/tmp/outro-pack'}, {
-      plataforma: 'darwin', ambienteBase: {PATH: '/usr/bin', HOME: casaPai},
-    });
-    assert.equal(explicito.SUMMA_NATIVO_GGB_PACK, '/tmp/outro-pack');
-  } finally {
-    rmSync(casaPai, {recursive: true, force: true});
-  }
+test('ambienteIsolado preserva o pack GeoGebra compartilhado só-leitura', (t) => {
+  const casaPai = criarDiretorioTemporario('summa-iso-pack-', {t});
+  const pack = path.join(casaPai, 'Library/Caches/summa-nativo/ggb-pack-b4');
+  mkdirSync(pack, {recursive: true});
+  writeFileSync(path.join(pack, 'pack.json'), '{}\n');
+  const iso = {
+    base: '/tmp/base', userDataDir: '/tmp/base/user-data',
+    homeIso: '/tmp/base/home', tmpDir: '/tmp/base/tmp', runtimeDir: '/tmp/base/runtime',
+  };
+  const ambiente = ambienteIsolado(iso, {}, {
+    plataforma: 'darwin', ambienteBase: {PATH: '/usr/bin', HOME: casaPai},
+  });
+  assert.equal(ambiente.SUMMA_NATIVO_GGB_PACK, pack);
+  const explicito = ambienteIsolado(iso, {SUMMA_NATIVO_GGB_PACK: '/tmp/outro-pack'}, {
+    plataforma: 'darwin', ambienteBase: {PATH: '/usr/bin', HOME: casaPai},
+  });
+  assert.equal(explicito.SUMMA_NATIVO_GGB_PACK, '/tmp/outro-pack');
 });
 
 test('exigirMateriaSintetica aceita o marcador e aborta sem ele (antes da captura)', () => {
@@ -144,15 +136,11 @@ test('exigirMateriaSintetica aceita o marcador e aborta sem ele (antes da captur
   assert.throws(() => exigirMateriaSintetica('texto', ''), /marcador=""/);
 });
 
-test('conferirSementeSintetica lê config/estado da pasta semeada', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'summa-iso-semente-'));
-  try {
-    writeFileSync(path.join(dir, 'config.json'), '{"courses":[{"name":"Cálculo ILucas"}]}\n');
-    assert.equal(conferirSementeSintetica(dir, 'Cálculo ILucas'), true);
-    assert.throws(() => conferirSementeSintetica(dir, 'Curso Real'), /ERRO_ISOLAMENTO_MATERIA_REAL/);
-    rmSync(dir, {recursive: true, force: true});
-    assert.throws(() => conferirSementeSintetica(dir, 'Cálculo ILucas'), /ERRO_ISOLAMENTO_MATERIA_REAL/);
-  } finally {
-    rmSync(dir, {recursive: true, force: true});
-  }
+test('conferirSementeSintetica lê config/estado da pasta semeada', (t) => {
+  const dir = criarDiretorioTemporario('summa-iso-semente-', {t});
+  writeFileSync(path.join(dir, 'config.json'), '{"courses":[{"name":"Cálculo ILucas"}]}\n');
+  assert.equal(conferirSementeSintetica(dir, 'Cálculo ILucas'), true);
+  assert.throws(() => conferirSementeSintetica(dir, 'Curso Real'), /ERRO_ISOLAMENTO_MATERIA_REAL/);
+  rmSync(dir, {recursive: true, force: true});
+  assert.throws(() => conferirSementeSintetica(dir, 'Cálculo ILucas'), /ERRO_ISOLAMENTO_MATERIA_REAL/);
 });

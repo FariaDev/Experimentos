@@ -8,12 +8,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {criarMetodosEstudo} from '../casca-real/estudo-shim.mjs';
 import {criarMetodosLivros} from '../casca-real/livros-shim.mjs';
+import {criarDiretorioTemporario} from '../scripts/diretorio-temporario.mjs';
 
 const ID_LIVRO = 'a'.repeat(64);
 const LOJAS = ['pdf-notes.json', 'review.json', 'review-schedule.json', 'study-stats.json', 'chat-library.json'];
@@ -95,8 +95,7 @@ function criarInvokeDisco(dir) {
 }
 
 test('shims reais leem estudo e livros da cópia migrada e preservam o progresso', async (t) => {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'summa-shims-copia-'));
-  t.after(() => fs.rmSync(base, {recursive: true, force: true}));
+  const base = criarDiretorioTemporario('summa-shims-copia-', {t});
   semearCopiaMigrada(base);
   const invoke = criarInvokeDisco(base);
 

@@ -9,11 +9,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {converterCorEfetiva, compararCorEfetiva, detalharConversaoCor, analisarFalhaEstilo, coletarFalhasEstiloCor} from '../scripts/comparar-cor-efetiva.mjs';
+import {criarDiretorioTemporario} from '../scripts/diretorio-temporario.mjs';
 
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
@@ -102,8 +102,8 @@ test('analisarFalhaEstilo extrai seletor, propriedade e os dois valores (inclusi
   assert.equal(analisarFalhaEstilo('CAIXA body>x [1,2,3,4]: fiel=[1,2,3,4] porte=[1,2,3,4]'), null);
 });
 
-test('a varredura de capturas classifica os pares, reporta truncadas e ignora falha de cor comum', () => {
-  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'prova-oklab-'));
+test('a varredura de capturas classifica os pares, reporta truncadas e ignora falha de cor comum', (t) => {
+  const pasta = criarDiretorioTemporario('prova-oklab-', {t});
   const capturas = path.join(pasta, 'capturas-prova');
   fs.mkdirSync(capturas);
   fs.writeFileSync(path.join(capturas, 'par-oklab.txt'), [
@@ -113,16 +113,12 @@ test('a varredura de capturas classifica os pares, reporta truncadas e ignora fa
     'ESTILO body>div>button:nth-of-type(5) background-color: fiel=rgb(255, 255, 255) porte=rgb(82, 82, 82)',
     '  ESTILO-OUTRO: ESTILO body>div>span:nth-of-type(1) color: fiel=oklab(0.5 0.1 0)',
   ].join('\n'));
-  try {
-    const inventario = coletarFalhasEstiloCor(pasta);
-    const classes = inventario.ocorrencias.map((o) => o.classe);
-    assert.deepEqual(classes, ['serializacao', 'correcao']);
-    assert.equal(inventario.truncadas.length, 1);
-    assert.match(inventario.truncadas[0].trecho, /span:nth-of-type\(1\) color: fiel=oklab\(0.5 0.1 0\)$/);
-    assert.equal(inventario.ocorrencias[0].arquivo, 'capturas-prova/par-oklab.txt');
-  } finally {
-    fs.rmSync(pasta, {recursive: true, force: true});
-  }
+  const inventario = coletarFalhasEstiloCor(pasta);
+  const classes = inventario.ocorrencias.map((o) => o.classe);
+  assert.deepEqual(classes, ['serializacao', 'correcao']);
+  assert.equal(inventario.truncadas.length, 1);
+  assert.match(inventario.truncadas[0].trecho, /span:nth-of-type\(1\) color: fiel=oklab\(0\.5 0\.1 0\)$/);
+  assert.equal(inventario.ocorrencias[0].arquivo, 'capturas-prova/par-oklab.txt');
 });
 
 test('CLI --conta mostra a conta e a classe de um par real', () => {

@@ -58,7 +58,7 @@ fi
 # Isolamento obrigatório (incidente de 12/12): HOME/TMPDIR/pasta de
 # dados temporários do módulo compartilhado, antes de lançar o porte
 # (depois do ALVO_DIR acima, que precisa do HOME real para achar o dmg).
-ISO_BASE=$(cd "$DIR_TAURI/scripts" && node --input-type=module -e "import {criarBaseIsolada} from './isolamento-captura.mjs'; process.stdout.write(criarBaseIsolada('provar-dmg-sh').base)")
+ISO_BASE=$(cd "$DIR_TAURI/scripts" && SUMMA_MANTER_ISO=1 node --input-type=module -e "import {criarBaseIsolada} from './isolamento-captura.mjs'; process.stdout.write(criarBaseIsolada('provar-dmg-sh').base)")
 export HOME="$ISO_BASE/home" TMPDIR="$ISO_BASE/tmp" SUMMA_NATIVO_CASCA_DIR="$ISO_BASE/runtime"
 case "$(basename "$PDF")" in
   *sintet*|*summa-nativo*) ;;

@@ -10,7 +10,7 @@
      --copia <pasta xdg da fiel> --saida <dir> [--tema claro|escuro] \
      [--base <dir>] [--modelo <provider/id>]
    Fora do CI (rede + login copiado). */
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';

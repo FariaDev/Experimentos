@@ -10,8 +10,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
-import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {writeFileSync} from 'node:fs';
 import path from 'node:path';
 
 import {criarPonteAmbitus, ehPngAmbitus} from '../casca-real/ambitus-shim.mjs';
@@ -20,6 +19,7 @@ import {
   ErroClienteAmbitusFake, criarClienteAmbitusFake, lerIdentidadePonteAmbitusFake,
   pngSinteticoAmbitus, roteiroClienteAmbitusFake,
 } from '../testes-fakes/fake-ambitus-cliente.mjs';
+import {criarDiretorioTemporario} from '../scripts/diretorio-temporario.mjs';
 
 const TEXTO_TINTA_FAKE = 'texto da tinta sintética';
 const XOPP_FAKE = '/tmp/caderno-sintetico-ambitus.xopp';
@@ -84,23 +84,19 @@ test('png sintético do cliente é PNG RGBA válido e achata sobre branco', asyn
   assert.notEqual(achatado, png, 'RGBA semitransparente compõe sobre branco (bytes novos)');
 });
 
-test('identidade da ponte: modo diferente de 0600 é recusado com erro nomeado', {skip: process.platform === 'win32' ? 'modo POSIX não vale no Windows (Node reporta 0666)' : false}, () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'fake-ambitus-'));
-  try {
-    const ponte = path.join(dir, 'ambitus-bridge.json');
-    writeFileSync(ponte, JSON.stringify({version: 1, port: 1234, token: TOKEN_FAKE, pid: 7}), {mode: 0o644});
-    assert.throws(
-      () => lerIdentidadePonteAmbitusFake(ponte),
-      (erro) => erro instanceof ErroClienteAmbitusFake && erro.codigo === 'ERRO_PONTE_MODO',
-    );
-  } finally {
-    rmSync(dir, {recursive: true, force: true});
-  }
+test('identidade da ponte: modo diferente de 0600 é recusado com erro nomeado', {skip: process.platform === 'win32' ? 'modo POSIX não vale no Windows (Node reporta 0666)' : false}, (t) => {
+  const dir = criarDiretorioTemporario('fake-ambitus-', {t});
+  const ponte = path.join(dir, 'ambitus-bridge.json');
+  writeFileSync(ponte, JSON.stringify({version: 1, port: 1234, token: TOKEN_FAKE, pid: 7}), {mode: 0o644});
+  assert.throws(
+    () => lerIdentidadePonteAmbitusFake(ponte),
+    (erro) => erro instanceof ErroClienteAmbitusFake && erro.codigo === 'ERRO_PONTE_MODO',
+  );
 });
 
-test('roteiro do cliente fake: tinta, mandar-pagina e o ciclo do Conferir', async () => {
+test('roteiro do cliente fake: tinta, mandar-pagina e o ciclo do Conferir', async (t) => {
   const {mundo, ponte, servidor, porta} = await subirServidorFakeFronteira();
-  const dir = mkdtempSync(path.join(tmpdir(), 'fake-ambitus-'));
+  const dir = criarDiretorioTemporario('fake-ambitus-', {t});
   const caminhoPonte = path.join(dir, 'ambitus-bridge.json');
   writeFileSync(caminhoPonte, JSON.stringify({version: 1, port: porta, token: TOKEN_FAKE, pid: 7}), {mode: 0o600});
   const controlador = new AbortController();
@@ -142,7 +138,6 @@ test('roteiro do cliente fake: tinta, mandar-pagina e o ciclo do Conferir', asyn
     servidor.closeAllConnections?.();
     await new Promise((resolver) => servidor.close(() => resolver(undefined)));
     ponte.close();
-    rmSync(dir, {recursive: true, force: true});
   }
 });
 

@@ -21,11 +21,12 @@
    Saída: capturas-prova-b11r3par/tauri-{tema}-r3-{etapa}.png
    Uso: node scripts/provar-tauri-r3par.mjs [claro|escuro|ambos] */
 import {execFile, spawn} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
-import {homedir, tmpdir} from 'node:os';
+import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {homedir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
+import {apagarDiretorioTemporario, criarDiretorioTemporario} from './diretorio-temporario.mjs';
 import {lancarAppIsolado, 
   ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica,
 } from './isolamento-captura.mjs';
@@ -376,7 +377,7 @@ async function principal() {
     throw new Error(`bundle do porte ausente: ${binOrigem} esperado; recebido: sem o binário — build via scripts/build-macos-assinado.sh direto antes da captura`);
   }
   const iso = criarBaseIsolada('r3par');
-  const areaDestino = mkdtempSync(path.join(tmpdir(), 'summa-r3par-destino-'));
+  const areaDestino = criarDiretorioTemporario('summa-r3par-destino-');
   const paths = {...semear(iso, areaDestino), importada: path.join(areaDestino, 'importada-sintetica')};
   /* Guarda de semente antes do spawn: o config isolado é o sintético. */
   conferirSementeSintetica(paths.runtime, NOME_CURSO);
@@ -392,7 +393,7 @@ async function principal() {
     }
   } finally {
     rmSync(iso.base, {recursive: true, force: true});
-    rmSync(areaDestino, {recursive: true, force: true});
+    apagarDiretorioTemporario(areaDestino);
     console.log('[isolamento] base, cópia do bundle e área de destino apagadas');
   }
 }

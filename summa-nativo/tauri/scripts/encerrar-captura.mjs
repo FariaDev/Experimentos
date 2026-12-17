@@ -18,6 +18,8 @@ import {homedir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+import {apagarDiretorioTemporario} from './diretorio-temporario.mjs';
+
 /** Erro nomeado da limpeza (mesmo formato do isolamento). */
 export class ErroEncerramentoCaptura extends Error {
   /** @param {string} codigo @param {string} detalhe */
@@ -128,7 +130,8 @@ export function caminhoRealResolvido(caminho) {
 
 /**
  * @typedef {{base: string, userDataDir: string, homeIso: string,
- *            tmpDir: string, runtimeDir: string}} BaseIsoladaLimpeza
+ *            tmpDir: string, runtimeDir: string,
+ *            apagarBaseNoFim?: boolean}} BaseIsoladaLimpeza
  * @typedef {{plataforma?: string, casa?: string, bundleId?: string,
  *            localAppData?: string}} OpcoesCaminhoWebview
  * @typedef {{pid: number, comando: string, arquivos: string[]}} ProcessoServe
@@ -508,59 +511,85 @@ function alvosDaLimpeza(iso, dirsCasca, opcoes) {
 }
 
 /**
+ * Apaga a base isolada criada pelo módulo (nunca a base informada pelo
+ * roteiro), depois de encerrar serve e webview. SUMMA_MANTER_ISO=1
+ * mantém a base `iso-*` para inspeção (opção explícita documentada).
+ * @param {BaseIsoladaLimpeza|null} iso
+ * @param {OpcoesEncerrarCaptura & {manterBase?: boolean}} opcoes
+ * @returns {boolean}
+ */
+function apagarBaseIsoladaSeDoModulo(iso, opcoes) {
+  if (opcoes.manterBase === true || process.env.SUMMA_MANTER_ISO === '1') return false;
+  if (!iso || typeof iso !== 'object' || iso.apagarBaseNoFim !== true) return false;
+  if (typeof iso.base !== 'string' || iso.base === '') return false;
+  apagarDiretorioTemporario(iso.base);
+  return true;
+}
+
+/**
  * O fim da prova, síncrono (gancho de saída): encerra os serves
- * da base e apaga o armazenamento webview de cada pasta da casca.
+ * da base, apaga o armazenamento webview de cada pasta da casca e
+ * apaga a base criada pelo módulo (salvo SUMMA_MANTER_ISO=1).
  * @param {BaseIsoladaLimpeza|null} iso
  * @param {string|string[]} [dirsCasca]
- * @param {OpcoesEncerrarCaptura} [opcoes]
+ * @param {OpcoesEncerrarCaptura & {manterBase?: boolean}} [opcoes]
  * @returns {{opencodeEncerrados: number[], armazenamentosApagados: string[], serveNaoVerificavel: string[]}}
  */
 export function encerrarCapturaIsoladaSincrono(iso, dirsCasca, opcoes = {}) {
   const alvos = alvosDaLimpeza(iso, dirsCasca, opcoes);
-  const opencodeEncerrados = alvos.raizes.length > 0
-    ? encerrarOpencodeServeDaBaseSincrono(alvos.raizes, opcoes) : [];
-  /** @type {string[]} */
-  const armazenamentosApagados = [];
-  for (const dir of alvos.dirsCasca) {
-    const resultado = apagarArmazenamentoWebview(dir, opcoes);
-    if (resultado?.apagado) armazenamentosApagados.push(resultado.caminho);
+  try {
+    const opencodeEncerrados = alvos.raizes.length > 0
+      ? encerrarOpencodeServeDaBaseSincrono(alvos.raizes, opcoes) : [];
+    /** @type {string[]} */
+    const armazenamentosApagados = [];
+    for (const dir of alvos.dirsCasca) {
+      const resultado = apagarArmazenamentoWebview(dir, opcoes);
+      if (resultado?.apagado) armazenamentosApagados.push(resultado.caminho);
+    }
+    /* Pós-limpeza: serve sobrevivente da base lança (gancho de saída
+       traduz em código ≠ 0 com PID e base); lacuna de plataforma avisa
+       no stderr em vez de passar em silêncio. */
+    const verificacao = exigirSemServeSobrevivente(alvos.raizes, opcoes);
+    const serveNaoVerificavel = verificacao.verificavel ? [] : [...alvos.raizes];
+    if (serveNaoVerificavel.length > 0) {
+      console.error(`AVISO_SERVE_NAO_VERIFICAVEL: sem lsof/ps para identificar o opencode serve pela base; sobrevivência não conferida em: ${serveNaoVerificavel.join(', ')}`);
+    }
+    return {opencodeEncerrados, armazenamentosApagados, serveNaoVerificavel};
+  } finally {
+    apagarBaseIsoladaSeDoModulo(iso, opcoes);
   }
-  /* Pós-limpeza: serve sobrevivente da base lança (gancho de saída
-     traduz em código ≠ 0 com PID e base); lacuna de plataforma avisa
-     no stderr em vez de passar em silêncio. */
-  const verificacao = exigirSemServeSobrevivente(alvos.raizes, opcoes);
-  const serveNaoVerificavel = verificacao.verificavel ? [] : [...alvos.raizes];
-  if (serveNaoVerificavel.length > 0) {
-    console.error(`AVISO_SERVE_NAO_VERIFICAVEL: sem lsof/ps para identificar o opencode serve pela base; sobrevivência não conferida em: ${serveNaoVerificavel.join(', ')}`);
-  }
-  return {opencodeEncerrados, armazenamentosApagados, serveNaoVerificavel};
 }
 
 /**
  * O fim da prova para o `finally` do roteiro (também em erro —
- * finally corre nos dois caminhos): encerra os serves da base e
- * apaga o armazenamento webview de cada pasta da casca da prova.
+ * finally corre nos dois caminhos): encerra os serves da base,
+ * apaga o armazenamento webview de cada pasta da casca da prova e
+ * apaga a base criada pelo módulo (salvo SUMMA_MANTER_ISO=1).
  * @param {BaseIsoladaLimpeza|null} iso
  * @param {string|string[]} [dirsCasca]
- * @param {OpcoesEncerrarCaptura} [opcoes]
+ * @param {OpcoesEncerrarCaptura & {manterBase?: boolean}} [opcoes]
  * @returns {Promise<{opencodeEncerrados: number[], armazenamentosApagados: string[], serveNaoVerificavel: string[]}>}
  */
 export async function encerrarCapturaIsolada(iso, dirsCasca, opcoes = {}) {
   const alvos = alvosDaLimpeza(iso, dirsCasca, opcoes);
-  const opencodeEncerrados = alvos.raizes.length > 0
-    ? await encerrarOpencodeServeDaBase(alvos.raizes, opcoes) : [];
-  /** @type {string[]} */
-  const armazenamentosApagados = [];
-  for (const dir of alvos.dirsCasca) {
-    const resultado = apagarArmazenamentoWebview(dir, opcoes);
-    if (resultado?.apagado) armazenamentosApagados.push(resultado.caminho);
+  try {
+    const opencodeEncerrados = alvos.raizes.length > 0
+      ? await encerrarOpencodeServeDaBase(alvos.raizes, opcoes) : [];
+    /** @type {string[]} */
+    const armazenamentosApagados = [];
+    for (const dir of alvos.dirsCasca) {
+      const resultado = apagarArmazenamentoWebview(dir, opcoes);
+      if (resultado?.apagado) armazenamentosApagados.push(resultado.caminho);
+    }
+    /* Mesma guarda pós-limpeza da versão síncrona: sobrevivente lança
+       (no `finally` do roteiro, isto sai com código ≠ 0). */
+    const verificacao = exigirSemServeSobrevivente(alvos.raizes, opcoes);
+    const serveNaoVerificavel = verificacao.verificavel ? [] : [...alvos.raizes];
+    if (serveNaoVerificavel.length > 0) {
+      console.error(`AVISO_SERVE_NAO_VERIFICAVEL: sem lsof/ps para identificar o opencode serve pela base; sobrevivência não conferida em: ${serveNaoVerificavel.join(', ')}`);
+    }
+    return {opencodeEncerrados, armazenamentosApagados, serveNaoVerificavel};
+  } finally {
+    apagarBaseIsoladaSeDoModulo(iso, opcoes);
   }
-  /* Mesma guarda pós-limpeza da versão síncrona: sobrevivente lança
-     (no `finally` do roteiro, isto sai com código ≠ 0). */
-  const verificacao = exigirSemServeSobrevivente(alvos.raizes, opcoes);
-  const serveNaoVerificavel = verificacao.verificavel ? [] : [...alvos.raizes];
-  if (serveNaoVerificavel.length > 0) {
-    console.error(`AVISO_SERVE_NAO_VERIFICAVEL: sem lsof/ps para identificar o opencode serve pela base; sobrevivência não conferida em: ${serveNaoVerificavel.join(', ')}`);
-  }
-  return {opencodeEncerrados, armazenamentosApagados, serveNaoVerificavel};
 }

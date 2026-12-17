@@ -15,7 +15,8 @@ mkdir -p "$DIR"
 
 # Isolamento obrigatório (incidente de 12/12): HOME/TMPDIR/pasta de
 # dados temporários do módulo compartilhado, antes de lançar o porte.
-ISO_BASE=$(cd "$SCRIPT_DIR" && node --input-type=module -e "import {criarBaseIsolada} from './isolamento-captura.mjs'; process.stdout.write(criarBaseIsolada('capturar-sh').base)")
+ISO_BASE=$(cd "$SCRIPT_DIR" && SUMMA_MANTER_ISO=1 node --input-type=module -e "import {criarBaseIsolada} from './isolamento-captura.mjs'; process.stdout.write(criarBaseIsolada('capturar-sh').base)")
+trap 'if [ -n "${ISO_BASE:-}" ]; then rm -rf "$ISO_BASE"; fi' EXIT INT TERM
 export HOME="$ISO_BASE/home" TMPDIR="$ISO_BASE/tmp" SUMMA_NATIVO_CASCA_DIR="$ISO_BASE/runtime"
 case "$(basename "$PDF")" in
   *sintet*|*summa-nativo*) ;;

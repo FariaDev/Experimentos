@@ -9,8 +9,7 @@
    inteiro (serve fake que anuncia a porta como o `opencode serve`) e a
    varredura dos scripts de captura sem nenhum id de modelo fixo. */
 import assert from 'node:assert/strict';
-import {chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {chmodSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
@@ -18,6 +17,7 @@ import {fileURLToPath} from 'node:url';
 import {
   ErroSemModeloGratis, escolherModeloGratis, modeloGratisDaCopia, modelosCustoZeroDoCatalogo,
 } from '../scripts/modelo-gratis-ao-vivo.mjs';
+import {criarDiretorioTemporario} from '../scripts/diretorio-temporario.mjs';
 
 const DAQUI = path.dirname(fileURLToPath(import.meta.url));
 
@@ -133,10 +133,10 @@ const SEM_SHEBANG = process.platform === 'win32' ? 'Windows não executa o serve
  * Serve fake do /api/model: binário node que anuncia a porta no stdout
  * no mesmo formato do `opencode serve` e devolve o catálogo dado; a
  * "cópia" é uma pasta com xdg-data/xdg-config vazios.
- * @param {unknown} catalogo @returns {{pasta: string, binario: string}}
+ * @param {import('node:test').TestContext} t @param {unknown} catalogo @returns {{pasta: string, binario: string}}
  */
-function montarServeFake(catalogo) {
-  const pasta = mkdtempSync(path.join(tmpdir(), 'modelo-gratis-serve-fake-'));
+function montarServeFake(t, catalogo) {
+  const pasta = criarDiretorioTemporario('modelo-gratis-serve-fake-', {t});
   mkdirSync(path.join(pasta, 'xdg-data'), {recursive: true});
   mkdirSync(path.join(pasta, 'xdg-config'), {recursive: true});
   const binario = path.join(pasta, 'opencode-falso');
@@ -160,55 +160,39 @@ server.listen(0, '127.0.0.1', () => {
   return {pasta, binario};
 }
 
-test('caminho ao vivo com serve fake: escolhe o grátis do /api/model da cópia e devolve os candidatos', {skip: SEM_SHEBANG}, async () => {
-  const {pasta, binario} = montarServeFake(CATALOGO_FAKE);
-  try {
-    const {modelo, candidatos} = await modeloGratisDaCopia(pasta, {binario});
-    assert.equal(modelo.idCompleto, 'opencode-go/subq-savant-1.4-free');
-    assert.deepEqual(candidatos.map((c) => c.idCompleto),
-      ['opencode-go/subq-savant-1.4-free', 'opencode/muse-ember-1.1-free']);
-  } finally {
-    rmSync(pasta, {recursive: true, force: true});
-  }
+test('caminho ao vivo com serve fake: escolhe o grátis do /api/model da cópia e devolve os candidatos', {skip: SEM_SHEBANG}, async (t) => {
+  const {pasta, binario} = montarServeFake(t, CATALOGO_FAKE);
+  const {modelo, candidatos} = await modeloGratisDaCopia(pasta, {binario});
+  assert.equal(modelo.idCompleto, 'opencode-go/subq-savant-1.4-free');
+  assert.deepEqual(candidatos.map((c) => c.idCompleto),
+    ['opencode-go/subq-savant-1.4-free', 'opencode/muse-ember-1.1-free']);
 });
 
-test('caminho ao vivo com serve fake e filtro de imagem: escolhe o grátis com imagem e devolve só os candidatos com imagem', {skip: SEM_SHEBANG}, async () => {
-  const {pasta, binario} = montarServeFake(CATALOGO_IMAGEM_FAKE);
-  try {
-    const {modelo, candidatos} = await modeloGratisDaCopia(pasta, {binario, imagem: true});
-    assert.equal(modelo.idCompleto, 'opencode/zzz-visao-free');
-    assert.deepEqual(candidatos.map((c) => c.idCompleto), ['opencode/zzz-visao-free']);
-  } finally {
-    rmSync(pasta, {recursive: true, force: true});
-  }
+test('caminho ao vivo com serve fake e filtro de imagem: escolhe o grátis com imagem e devolve só os candidatos com imagem', {skip: SEM_SHEBANG}, async (t) => {
+  const {pasta, binario} = montarServeFake(t, CATALOGO_IMAGEM_FAKE);
+  const {modelo, candidatos} = await modeloGratisDaCopia(pasta, {binario, imagem: true});
+  assert.equal(modelo.idCompleto, 'opencode/zzz-visao-free');
+  assert.deepEqual(candidatos.map((c) => c.idCompleto), ['opencode/zzz-visao-free']);
 });
 
-test('caminho ao vivo com serve fake sem grátis com imagem: falha nomeada com o valor recebido', {skip: SEM_SHEBANG}, async () => {
-  const {pasta, binario} = montarServeFake({data: CATALOGO_IMAGEM_FAKE.data.filter((m) => m.id !== 'zzz-visao-free')});
-  try {
-    await assert.rejects(() => modeloGratisDaCopia(pasta, {binario, imagem: true}),
-      (erro) => erro instanceof ErroSemModeloGratis
-        && erro.message.includes('entrada de imagem')
-        && erro.message.includes('openai/gpt-visual(input=1.25')
-        && erro.message.includes('opencode/aaa-texto-free(input=0,output=0,cacheLeitura=0,cacheEscrita=0,imagem=false)')
-        && erro.message.includes("capabilities.input incluindo 'image'"));
-  } finally {
-    rmSync(pasta, {recursive: true, force: true});
-  }
+test('caminho ao vivo com serve fake sem grátis com imagem: falha nomeada com o valor recebido', {skip: SEM_SHEBANG}, async (t) => {
+  const {pasta, binario} = montarServeFake(t, {data: CATALOGO_IMAGEM_FAKE.data.filter((m) => m.id !== 'zzz-visao-free')});
+  await assert.rejects(() => modeloGratisDaCopia(pasta, {binario, imagem: true}),
+    (erro) => erro instanceof ErroSemModeloGratis
+      && erro.message.includes('entrada de imagem')
+      && erro.message.includes('openai/gpt-visual(input=1.25')
+      && erro.message.includes('opencode/aaa-texto-free(input=0,output=0,cacheLeitura=0,cacheEscrita=0,imagem=false)')
+      && erro.message.includes("capabilities.input incluindo 'image'"));
 });
 
-test('caminho ao vivo com serve fake sem grátis: falha nomeada com o valor recebido', {skip: SEM_SHEBANG}, async () => {
-  const {pasta, binario} = montarServeFake({data: [
+test('caminho ao vivo com serve fake sem grátis: falha nomeada com o valor recebido', {skip: SEM_SHEBANG}, async (t) => {
+  const {pasta, binario} = montarServeFake(t, {data: [
     {providerID: 'openai', id: 'gpt-falso', name: 'GPT Falso',
       cost: {input: 1.25, output: 5, cache: {read: 0.1, write: 1.25}}},
   ]});
-  try {
-    await assert.rejects(() => modeloGratisDaCopia(pasta, {binario}),
-      (erro) => erro instanceof ErroSemModeloGratis
-        && erro.message.includes('openai/gpt-falso(input=1.25'));
-  } finally {
-    rmSync(pasta, {recursive: true, force: true});
-  }
+  await assert.rejects(() => modeloGratisDaCopia(pasta, {binario}),
+    (erro) => erro instanceof ErroSemModeloGratis
+      && erro.message.includes('openai/gpt-falso(input=1.25'));
 });
 
 /* ---------- varredura real dos scripts de captura ---------- */

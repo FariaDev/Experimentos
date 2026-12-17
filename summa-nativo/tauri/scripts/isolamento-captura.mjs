@@ -14,10 +14,11 @@
    matéria SINTÉTICA semeada; sem o marcador, aborta. */
 
 import {execFileSync, spawn} from 'node:child_process';
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, writeSync} from 'node:fs';
+import {existsSync, mkdirSync, readFileSync, writeSync} from 'node:fs';
 import {homedir, tmpdir} from 'node:os';
 import path from 'node:path';
 
+import {criarDiretorioTemporario} from './diretorio-temporario.mjs';
 import {
   ErroEncerramentoCaptura, caminhoRealResolvido, caminhosDeDadosReais,
   encerrarCapturaIsoladaSincrono,
@@ -36,7 +37,8 @@ export {
 
 /**
  * @typedef {{base: string, userDataDir: string, homeIso: string,
- *            tmpDir: string, runtimeDir: string}} BaseIsolada
+ *            tmpDir: string, runtimeDir: string,
+ *            apagarBaseNoFim?: boolean}} BaseIsolada
  */
 
 /** Erro nomeado do isolamento (stderr do chamador, saída 1). */
@@ -52,11 +54,13 @@ export class ErroIsolamentoCaptura extends Error {
    criarBaseIsolada fica registrada com as raízes e as pastas da
    casca que o ambiente efetivamente usou (ambienteIsolado e os
    registrar* abaixo atualizam o conjunto); um único gancho de
-   `exit` encerra os `opencode serve` da base e apaga o
-   armazenamento webview DELA — no fim normal, no erro e no
-   processo morto à força pelo próprio roteiro. Roteiro que
+   `exit` encerra os `opencode serve` da base, apaga o
+   armazenamento webview DELA e apaga a própria base criada pelo
+   módulo (não a base informada pelo roteiro) — no fim normal, no
+   erro e no processo morto à força pelo próprio roteiro. Roteiro que
    prefere o controle explícito chama encerrarCapturaIsolada no
-   finally (idem-potente com o gancho). */
+   finally (idem-potente com o gancho). Para inspecionar a base
+   `iso-*` depois da captura, SUMMA_MANTER_ISO=1 mantém a base. */
 /** @type {Map<object, {raizes: Set<string>, dirsCasca: Set<string>}>} */
 const registrosDasBases = new Map();
 let ganchoDeSaidaInstalado = false;
@@ -82,9 +86,9 @@ function registroDaBase(iso) {
   if (!ganchoDeSaidaInstalado) {
     ganchoDeSaidaInstalado = true;
     process.on('exit', () => {
-      for (const registroBase of registrosDasBases.values()) {
+      for (const [isoDaBase, registroBase] of registrosDasBases) {
         try {
-          encerrarCapturaIsoladaSincrono(null, [...registroBase.dirsCasca],
+          encerrarCapturaIsoladaSincrono(isoDaBase, [...registroBase.dirsCasca],
             {raizes: [...registroBase.raizes]});
         } catch (erro) {
           /* Sobrevivente do serve da base NÃO é engolido: stderr com
@@ -179,8 +183,7 @@ export function criarBaseIsolada(rotulo, baseInformada = null) {
     }
   } else {
     const raiz = raizCacheIsolamento();
-    mkdirSync(raiz, {recursive: true});
-    base = mkdtempSync(path.join(raiz, `iso-${rotuloSeguro}-`));
+    base = criarDiretorioTemporario(`iso-${rotuloSeguro}-`, {raiz, aoSair: false});
   }
   const isolada = {
     base,
@@ -189,6 +192,9 @@ export function criarBaseIsolada(rotulo, baseInformada = null) {
     tmpDir: path.join(base, 'tmp'),
     runtimeDir: path.join(base, 'runtime'),
   };
+  /* Só a base criada pelo módulo é apagada no fim; a base informada
+     pelo roteiro (--base) continua sendo do roteiro. */
+  Object.defineProperty(isolada, 'apagarBaseNoFim', {value: !baseInformada, enumerable: false});
   mkdirSync(isolada.userDataDir, {recursive: true});
   mkdirSync(isolada.homeIso, {recursive: true});
   mkdirSync(isolada.tmpDir, {recursive: true});

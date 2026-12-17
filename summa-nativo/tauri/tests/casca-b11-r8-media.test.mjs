@@ -9,20 +9,20 @@
    (`midia.rs`, provado no `cargo test`) e o `window.desk` é o shim-boot
    inteiro. O caminho do consumidor roda de verdade no loader do
    `history-media.mjs` (validação `responseError` + pintura do `img`). */
-import test from 'node:test';
+import test, {after} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import {deflateSync} from 'node:zlib';
 import {ligarNodeModulesDaCasca} from './apoio-node-modules.mjs';
+import {criarDiretorioTemporario} from '../scripts/diretorio-temporario.mjs';
 
 /* O renderer importa `../node_modules/...` (alias do Vite no build). */
 ligarNodeModulesDaCasca();
 
 /* ---- Fixture nomeada: raiz isolada + PNG sintético + registro ---- */
 
-const RAIZ = fs.mkdtempSync(path.join(os.tmpdir(), 'summa-r8-media-'));
+const RAIZ = criarDiretorioTemporario('summa-r8-media-', {aoFim: after});
 const ID_IMAGEM = 'hm-0123456789abcdef0123456789abcdef';
 const ID_SAIDA = 'hm-fedcba9876543210fedcba9876543210';
 
@@ -275,9 +275,4 @@ test('R8: o loader do histórico pinta o img com a dataUrl vinda do desk real (s
   assert.equal(pintado.tagName, 'IMG');
   assert.equal(pintado.src, PNG_DATA_URL);
   assert.equal(escopo.placeholder.dataset.historyMediaState, 'loading', 'passou pelo estado de leitura, nunca pelo de falha');
-});
-
-test('R8: fixture encerrada limpa a raiz isolada', () => {
-  fs.rmSync(RAIZ, {recursive: true, force: true});
-  assert.equal(fs.existsSync(RAIZ), false);
 });

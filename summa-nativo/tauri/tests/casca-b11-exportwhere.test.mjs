@@ -11,15 +11,14 @@ import test, {after} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import reviewschedule from '../casca-real/src/generated/reviewschedule.core.js';
 import {currentTaskId, sanitizeStudyPlan} from '../casca-real/src/study/study-plan.mjs';
 import {planoLimpo, escreverSementeMesaLimpa} from '../scripts/semente-estado-travado.mjs';
 import {modoDeProvaAceito} from './apoio-modos-prova.mjs';
+import {criarDiretorioTemporario} from '../scripts/diretorio-temporario.mjs';
 
-const dirLimpo = fs.mkdtempSync(path.join(os.tmpdir(), 'summa-exportwhere-'));
-after(() => fs.rmSync(dirLimpo, {recursive: true, force: true}));
+const dirLimpo = criarDiretorioTemporario('summa-exportwhere-', {aoFim: after});
 
 test('plano limpo: tem tarefas e nenhuma é o agora', () => {
   const plano = planoLimpo();

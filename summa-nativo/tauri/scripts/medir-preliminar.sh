@@ -11,11 +11,13 @@ set -eu
 BIN=${1:?uso: medir-preliminar.sh <binario> <pdf>}
 PDF=${2:?uso: medir-preliminar.sh <binario> <pdf>}
 TMP=$(mktemp -d)
+ISO_BASE=""
+trap 'rm -rf "$TMP"; if [ -n "${ISO_BASE:-}" ]; then rm -rf "$ISO_BASE"; fi' EXIT INT TERM
 
 # Isolamento obrigatório (incidente de 12/12): HOME/TMPDIR/pasta de
 # dados temporários do módulo compartilhado, antes de lançar o porte.
 SCRIPT_DIR=$(dirname "$0")
-ISO_BASE=$(cd "$SCRIPT_DIR" && node --input-type=module -e "import {criarBaseIsolada} from './isolamento-captura.mjs'; process.stdout.write(criarBaseIsolada('medir-preliminar-sh').base)")
+ISO_BASE=$(cd "$SCRIPT_DIR" && SUMMA_MANTER_ISO=1 node --input-type=module -e "import {criarBaseIsolada} from './isolamento-captura.mjs'; process.stdout.write(criarBaseIsolada('medir-preliminar-sh').base)")
 export HOME="$ISO_BASE/home" TMPDIR="$ISO_BASE/tmp" SUMMA_NATIVO_CASCA_DIR="$ISO_BASE/runtime"
 case "$(basename "$PDF")" in
   *sintet*|*summa-nativo*) ;;
@@ -87,4 +89,4 @@ rodar_partida() {
 
 for i in 1 2 3; do rodar_partida "partida$i" 0; done
 rodar_partida "rolagem" 1
-echo "artefatos em $TMP"
+echo "medicao concluida (temporarios em $TMP apagados ao sair)"

@@ -7,18 +7,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {chmodSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {criarDiretorioTemporario} from '../scripts/diretorio-temporario.mjs';
 
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const VERIFICADOR = path.join(RAIZ, 'scripts', 'verificar-provas-bend.mjs');
 
-/** Cenário mínimo: provasDir com PROOF.bend e generatedDir vazio. */
-function cenario() {
-  const provas = mkdtempSync(path.join(tmpdir(), 'provas-bend-'));
-  const generated = mkdtempSync(path.join(tmpdir(), 'provas-generated-'));
+/** Cenário mínimo: provasDir com PROOF.bend e generatedDir vazio. @param {import('node:test').TestContext} t */
+function cenario(t) {
+  const provas = criarDiretorioTemporario('provas-bend-', {t});
+  const generated = criarDiretorioTemporario('provas-generated-', {t});
   writeFileSync(path.join(provas, 'PROOF.bend'), 'import Base\n');
   return {provas, generated};
 }
@@ -34,18 +34,18 @@ function rodar(c, env = {}) {
 /**
  * Bend falso nomeado: imprime a linha de sucesso do bend real ou sai
  * com `codigo`, para o status atravessar o verificador.
- * @param {number} codigo
+ * @param {import('node:test').TestContext} t @param {number} codigo
  */
-function bendFake(codigo) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'bend-fake-'));
+function bendFake(t, codigo) {
+  const dir = criarDiretorioTemporario('bend-fake-', {t});
   const caminho = path.join(dir, 'bend-fake-fatia17.sh');
   writeFileSync(caminho, codigo === 0 ? '#!/bin/sh\necho "ALL PROOFS CHECK"\necho "ARGS:$@"\n' : `#!/bin/sh\nexit ${codigo}\n`);
   chmodSync(caminho, 0o755);
   return caminho;
 }
 
-test('provas: escape @unsafe reprova mesmo sem bend', () => {
-  const c = cenario();
+test('provas: escape @unsafe reprova mesmo sem bend', (t) => {
+  const c = cenario(t);
   writeFileSync(path.join(c.provas, 'modulo.bend'), 'def main = @unsafe (1)\n');
   const r = rodar(c);
   assert.equal(r.status, 1);
@@ -53,22 +53,22 @@ test('provas: escape @unsafe reprova mesmo sem bend', () => {
   assert.match(r.stderr, /modulo\.bend:1 \[@unsafe\]/);
 });
 
-test('provas: artefato carregado sem fonte vendored reprova', () => {
-  const c = cenario();
+test('provas: artefato carregado sem fonte vendored reprova', (t) => {
+  const c = cenario(t);
   writeFileSync(path.join(c.generated, 'orfao.core.js'), 'export const x = 1;\n');
   const r = rodar(c);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /sem fonte Bend vendored: orfao/);
 });
 
-test('provas: bend ausente pula com 0, como o proof.mjs fiel', () => {
-  const r = rodar(cenario());
+test('provas: bend ausente pula com 0, como o proof.mjs fiel', (t) => {
+  const r = rodar(cenario(t));
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /bend não encontrado; provas ignoradas/);
 });
 
-test('provas: REQUIRE_BEND=1 reprova quando o bend falta (exigência do CI)', () => {
-  const r = rodar(cenario(), {REQUIRE_BEND: '1'});
+test('provas: REQUIRE_BEND=1 reprova quando o bend falta (exigência do CI)', (t) => {
+  const r = rodar(cenario(t), {REQUIRE_BEND: '1'});
   assert.equal(r.status, 1, r.stdout);
   assert.match(r.stderr, /REQUIRE_BEND=1 mas o bend não foi achado/);
   assert.match(r.stderr, /bendlang\/bend@9e8d7b79/);
@@ -77,8 +77,8 @@ test('provas: REQUIRE_BEND=1 reprova quando o bend falta (exigência do CI)', ()
 // O bend falso é um script shell: no Windows ele não executa como binário.
 const soNaoWindows = process.platform === 'win32' ? {skip: 'bend falso em shell não roda no Windows'} : {};
 
-test('provas: bend verde sai 0 e bend vermelho atravessa o status', soNaoWindows, () => {
-  const verde = rodar(cenario(), {BEND_BIN: bendFake(0)});
+test('provas: bend verde sai 0 e bend vermelho atravessa o status', soNaoWindows, (t) => {
+  const verde = rodar(cenario(t), {BEND_BIN: bendFake(t, 0)});
   assert.equal(verde.status, 0, verde.stderr);
   assert.match(verde.stdout, /ALL PROOFS CHECK/);
   assert.match(verde.stdout, /test:proof: ok/);
@@ -87,22 +87,22 @@ test('provas: bend verde sai 0 e bend vermelho atravessa o status', soNaoWindows
   const args = /ARGS:(.*)/.exec(verde.stdout)?.[1] ?? '';
   assert.ok(args.includes('PROOF.bend') && !args.includes('\\'), `args sem barra invertida: ${args}`);
 
-  const vermelho = rodar(cenario(), {BEND_BIN: bendFake(3)});
+  const vermelho = rodar(cenario(t), {BEND_BIN: bendFake(t, 3)});
   assert.equal(vermelho.status, 3);
   assert.match(vermelho.stderr, /PROOF\.bend falhou/);
 });
 
 // A tolerância segue no verificador só para uso local/manual; o
 // workflow de CI não define a variável mais (teste abaixo).
-test('provas: PROVAS_TOLERAR_FALHA=1 tolera bend vermelho só com a variável (uso local; CI não usa mais)', soNaoWindows, () => {
-  const tolerado = rodar(cenario(), {BEND_BIN: bendFake(3), PROVAS_TOLERAR_FALHA: '1'});
+test('provas: PROVAS_TOLERAR_FALHA=1 tolera bend vermelho só com a variável (uso local; CI não usa mais)', soNaoWindows, (t) => {
+  const tolerado = rodar(cenario(t), {BEND_BIN: bendFake(t, 3), PROVAS_TOLERAR_FALHA: '1'});
   assert.equal(tolerado.status, 0, tolerado.stderr);
   assert.match(tolerado.stderr, /PROVAS FALHARAM sob PROVAS_TOLERAR_FALHA=1/);
 });
 
-test('provas: BEND_BIN em .ts roda via BUN_BIN (invólucro do CI)', soNaoWindows, () => {
-  const c = cenario();
-  const r = rodar(c, {BEND_BIN: path.join(c.provas, 'bend2', 'main.ts'), BUN_BIN: bendFake(0)});
+test('provas: BEND_BIN em .ts roda via BUN_BIN (invólucro do CI)', soNaoWindows, (t) => {
+  const c = cenario(t);
+  const r = rodar(c, {BEND_BIN: path.join(c.provas, 'bend2', 'main.ts'), BUN_BIN: bendFake(t, 0)});
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /ALL PROOFS CHECK/);
   assert.match(r.stdout, /test:proof: ok/);

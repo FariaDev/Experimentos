@@ -17,10 +17,11 @@
    aplica a mesma escolha. Nenhum prompt é enviado; a senha do serve
    só existe no ambiente do filho, nunca impressa. */
 import {randomBytes} from 'node:crypto';
-import {existsSync, mkdirSync, mkdtempSync, rmSync} from 'node:fs';
+import {existsSync, mkdirSync} from 'node:fs';
 import {homedir} from 'node:os';
 import path from 'node:path';
 
+import {apagarDiretorioTemporario, criarDiretorioTemporario} from './diretorio-temporario.mjs';
 import {ambienteIsolado, criarBaseIsolada, lancarAppIsolado, registrarRaizDaProva} from './isolamento-captura.mjs';
 
 /** Erro nomeado: o /api/model recebido não tem nenhum modelo custo-zero. */
@@ -192,7 +193,7 @@ export async function modeloGratisDaCopia(copia, opcoes = {}) {
     throw new Error(`ERRO_USO: copia=${JSON.stringify(copia)}; esperado caminho da pasta com xdg-data/xdg-config da cópia do login`);
   }
   if (!existsSync(binario)) throw new Error(`opencode não achado em ${binario} (binario=${JSON.stringify(opcoes.binario ?? null)})`);
-  const baseServe = mkdtempSync(path.join(copia, 'iso-modelo-gratis-'));
+  const baseServe = criarDiretorioTemporario('iso-modelo-gratis-', {raiz: copia});
   const iso = criarBaseIsolada('modelo-gratis-ao-vivo', baseServe);
   registrarRaizDaProva(iso, copia);
   const workspace = path.join(iso.base, 'workspace');
@@ -240,6 +241,6 @@ export async function modeloGratisDaCopia(copia, opcoes = {}) {
     await new Promise((resolve) => setTimeout(resolve, 1500));
     if (filho.exitCode === null) { try { filho.kill('SIGKILL'); } catch { /* já saiu */ } }
     await new Promise((resolve) => setTimeout(resolve, 500));
-    rmSync(iso.base, {recursive: true, force: true});
+    apagarDiretorioTemporario(iso.base);
   }
 }

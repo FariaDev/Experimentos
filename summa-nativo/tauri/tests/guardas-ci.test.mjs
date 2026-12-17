@@ -11,8 +11,7 @@
    nomeados e pastas temporárias: nada aqui toca dado real. */
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
@@ -30,6 +29,7 @@ import {
   ErroRetratoDadosReais, conferirRetrato, diretoriosDoRetrato,
   semearSentinelasSinteticas, tirarRetrato,
 } from '../scripts/retrato-dados-reais.mjs';
+import {criarDiretorioTemporario} from '../scripts/diretorio-temporario.mjs';
 
 const DAQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ_TAURI = path.resolve(DAQUI, '..');
@@ -675,12 +675,13 @@ test('dir_casca() em teste sem a variável reprova; com set_var para tmp passa; 
 /**
  * Monta o cenário falso completo: casa real falsa, base isolada
  * falsa sob ela, caminhos proibidos da plataforma linux falsa.
+ * @param {import('node:test').TestContext} t
  * @returns {{casaRealFalsa: string, isoFalsa: object, proibidosFalsos: string[],
  *            opcoes: object, ambienteBom: Record<string, string>}}
  */
-function cenarioValidadorFalso() {
-  const casaRealFalsa = mkdtempSync(path.join(tmpdir(), 'guardas-casa-real-'));
-  const baseFalsa = mkdtempSync(path.join(tmpdir(), 'guardas-base-'));
+function cenarioValidadorFalso(t) {
+  const casaRealFalsa = criarDiretorioTemporario('guardas-casa-real-', {t});
+  const baseFalsa = criarDiretorioTemporario('guardas-base-', {t});
   const isoFalsa = criarBaseIsolada('guardas-ci-falso', baseFalsa);
   const proibidosFalsos = caminhosDeDadosReais({casaReal: casaRealFalsa, plataforma: 'linux'});
   const opcoes = {casaReal: casaRealFalsa, plataforma: 'linux', caminhosProibidos: proibidosFalsos};
@@ -688,80 +689,60 @@ function cenarioValidadorFalso() {
   return {casaRealFalsa, isoFalsa, proibidosFalsos, opcoes, ambienteBom};
 }
 
-test('validador aceita ambiente de ambienteIsolado com userData da base', () => {
-  const {isoFalsa, opcoes, ambienteBom} = cenarioValidadorFalso();
-  try {
-    assert.equal(validarAmbienteDeLancamento(isoFalsa, ambienteBom,
-      [...argumentosElectronIsolados(isoFalsa)], {...opcoes, exigirUserDataDir: true}), true);
-  } finally {
-    rmSync(isoFalsa.base, {recursive: true, force: true});
-  }
+test('validador aceita ambiente de ambienteIsolado com userData da base', (t) => {
+  const {isoFalsa, opcoes, ambienteBom} = cenarioValidadorFalso(t);
+  assert.equal(validarAmbienteDeLancamento(isoFalsa, ambienteBom,
+    [...argumentosElectronIsolados(isoFalsa)], {...opcoes, exigirUserDataDir: true}), true);
 });
 
-test('env com HOME real, casca real e userData real reprovam', () => {
-  const {casaRealFalsa, isoFalsa, proibidosFalsos, opcoes, ambienteBom} = cenarioValidadorFalso();
-  try {
-    assert.throws(() => validarAmbienteDeLancamento(isoFalsa,
-      {...ambienteBom, HOME: casaRealFalsa}, [], opcoes),
-      (e) => e instanceof ErroIsolamentoCaptura && /HOME=/.test(e.message) && /esperado/.test(e.message));
-    assert.throws(() => validarAmbienteDeLancamento(isoFalsa,
-      {...ambienteBom, SUMMA_NATIVO_CASCA_DIR: proibidosFalsos[1]}, [], opcoes),
-      /SUMMA_NATIVO_CASCA_DIR=/);
-    assert.throws(() => validarAmbienteDeLancamento(isoFalsa, ambienteBom,
-      [`--user-data-dir=${proibidosFalsos[0]}`], {...opcoes, exigirUserDataDir: true}),
-      /--user-data-dir=/);
-    assert.throws(() => validarAmbienteDeLancamento(isoFalsa, ambienteBom, [],
-      {...opcoes, exigirUserDataDir: true}), /args=/);
-    assert.throws(() => validarAmbienteDeLancamento(isoFalsa,
-      {...ambienteBom, ELECTRON_RUN_AS_NODE: '1'}, [], opcoes), /ELECTRON_RUN_AS_NODE=/);
-  } finally {
-    rmSync(casaRealFalsa, {recursive: true, force: true});
-    rmSync(isoFalsa.base, {recursive: true, force: true});
-  }
+test('env com HOME real, casca real e userData real reprovam', (t) => {
+  const {casaRealFalsa, isoFalsa, proibidosFalsos, opcoes, ambienteBom} = cenarioValidadorFalso(t);
+  assert.throws(() => validarAmbienteDeLancamento(isoFalsa,
+    {...ambienteBom, HOME: casaRealFalsa}, [], opcoes),
+    (e) => e instanceof ErroIsolamentoCaptura && /HOME=/.test(e.message) && /esperado/.test(e.message));
+  assert.throws(() => validarAmbienteDeLancamento(isoFalsa,
+    {...ambienteBom, SUMMA_NATIVO_CASCA_DIR: proibidosFalsos[1]}, [], opcoes),
+    /SUMMA_NATIVO_CASCA_DIR=/);
+  assert.throws(() => validarAmbienteDeLancamento(isoFalsa, ambienteBom,
+    [`--user-data-dir=${proibidosFalsos[0]}`], {...opcoes, exigirUserDataDir: true}),
+    /--user-data-dir=/);
+  assert.throws(() => validarAmbienteDeLancamento(isoFalsa, ambienteBom, [],
+    {...opcoes, exigirUserDataDir: true}), /args=/);
+  assert.throws(() => validarAmbienteDeLancamento(isoFalsa,
+    {...ambienteBom, ELECTRON_RUN_AS_NODE: '1'}, [], opcoes), /ELECTRON_RUN_AS_NODE=/);
 });
 
-test('symlink para a pasta real reprova', {skip: process.platform === 'win32'}, () => {
-  const {casaRealFalsa, isoFalsa, proibidosFalsos, opcoes, ambienteBom} = cenarioValidadorFalso();
-  try {
-    mkdirSync(proibidosFalsos[1], {recursive: true});
-    const atalhoFalso = path.join(isoFalsa.base, 'atalho-para-a-mesa');
-    symlinkSync(proibidosFalsos[1], atalhoFalso, 'dir');
-    assert.throws(() => validarAmbienteDeLancamento(isoFalsa,
-      {...ambienteBom, SUMMA_NATIVO_CASCA_DIR: atalhoFalso}, [], opcoes),
-      /SUMMA_NATIVO_CASCA_DIR=/);
-    assert.equal(caminhoRealResolvido(atalhoFalso), caminhoRealResolvido(proibidosFalsos[1]));
-  } finally {
-    rmSync(casaRealFalsa, {recursive: true, force: true});
-    rmSync(isoFalsa.base, {recursive: true, force: true});
-  }
+test('symlink para a pasta real reprova', {skip: process.platform === 'win32'}, (t) => {
+  const {isoFalsa, proibidosFalsos, opcoes, ambienteBom} = cenarioValidadorFalso(t);
+  mkdirSync(proibidosFalsos[1], {recursive: true});
+  const atalhoFalso = path.join(isoFalsa.base, 'atalho-para-a-mesa');
+  symlinkSync(proibidosFalsos[1], atalhoFalso, 'dir');
+  assert.throws(() => validarAmbienteDeLancamento(isoFalsa,
+    {...ambienteBom, SUMMA_NATIVO_CASCA_DIR: atalhoFalso}, [], opcoes),
+    /SUMMA_NATIVO_CASCA_DIR=/);
+  assert.equal(caminhoRealResolvido(atalhoFalso), caminhoRealResolvido(proibidosFalsos[1]));
 });
 
-test('runtimePath do config real entra nos proibidos; sem a chave valem as fixas; inexistente falha claro sem vazar caminho', () => {
-  const {casaRealFalsa, isoFalsa, ambienteBom} = cenarioValidadorFalso();
+test('runtimePath do config real entra nos proibidos; sem a chave valem as fixas; inexistente falha claro sem vazar caminho', (t) => {
+  const {casaRealFalsa, isoFalsa, ambienteBom} = cenarioValidadorFalso(t);
   const pastaMesaFalsa = proibidosPelaCasa(casaRealFalsa);
-  const pastaRuntimeRealFalsa = mkdtempSync(path.join(tmpdir(), 'guardas-runtime-real-'));
-  try {
-    mkdirSync(pastaMesaFalsa, {recursive: true});
-    const baseLinux = {casaReal: casaRealFalsa, plataforma: 'linux'};
-    assert.equal(pastaRuntimeDoConfigReal(baseLinux), null);
-    writeFileSync(path.join(pastaMesaFalsa, 'config.json'),
-      JSON.stringify({runtimePath: pastaRuntimeRealFalsa, courses: [{name: 'nome-que-nao-vaza'}]}));
-    const comRuntime = caminhosDeDadosReais({...baseLinux, incluirRuntimeDoConfig: true});
-    assert.ok(comRuntime.includes(pastaRuntimeRealFalsa));
-    assert.throws(() => validarAmbienteDeLancamento(isoFalsa,
-      {...ambienteBom, SUMMA_NATIVO_CASCA_DIR: pastaRuntimeRealFalsa}, [],
-      {...baseLinux, caminhosProibidos: comRuntime}), /SUMMA_NATIVO_CASCA_DIR=/);
-    const inexistente = path.join(casaRealFalsa, 'runtime-que-nao-existe');
-    writeFileSync(path.join(pastaMesaFalsa, 'config.json'),
-      JSON.stringify({runtimePath: inexistente}));
-    assert.throws(() => pastaRuntimeDoConfigReal(baseLinux),
-      (e) => e instanceof ErroEncerramentoCaptura && e.codigo === 'ERRO_CONFIG_RUNTIME'
-        && !e.message.includes(inexistente) && !e.message.includes('runtime-que-nao-existe'));
-  } finally {
-    rmSync(casaRealFalsa, {recursive: true, force: true});
-    rmSync(isoFalsa.base, {recursive: true, force: true});
-    rmSync(pastaRuntimeRealFalsa, {recursive: true, force: true});
-  }
+  const pastaRuntimeRealFalsa = criarDiretorioTemporario('guardas-runtime-real-', {t});
+  mkdirSync(pastaMesaFalsa, {recursive: true});
+  const baseLinux = {casaReal: casaRealFalsa, plataforma: 'linux'};
+  assert.equal(pastaRuntimeDoConfigReal(baseLinux), null);
+  writeFileSync(path.join(pastaMesaFalsa, 'config.json'),
+    JSON.stringify({runtimePath: pastaRuntimeRealFalsa, courses: [{name: 'nome-que-nao-vaza'}]}));
+  const comRuntime = caminhosDeDadosReais({...baseLinux, incluirRuntimeDoConfig: true});
+  assert.ok(comRuntime.includes(pastaRuntimeRealFalsa));
+  assert.throws(() => validarAmbienteDeLancamento(isoFalsa,
+    {...ambienteBom, SUMMA_NATIVO_CASCA_DIR: pastaRuntimeRealFalsa}, [],
+    {...baseLinux, caminhosProibidos: comRuntime}), /SUMMA_NATIVO_CASCA_DIR=/);
+  const inexistente = path.join(casaRealFalsa, 'runtime-que-nao-existe');
+  writeFileSync(path.join(pastaMesaFalsa, 'config.json'),
+    JSON.stringify({runtimePath: inexistente}));
+  assert.throws(() => pastaRuntimeDoConfigReal(baseLinux),
+    (e) => e instanceof ErroEncerramentoCaptura && e.codigo === 'ERRO_CONFIG_RUNTIME'
+      && !e.message.includes(inexistente) && !e.message.includes('runtime-que-nao-existe'));
 });
 
 /**
@@ -780,126 +761,104 @@ test('criarBaseIsolada com base dentro dos dados reais reprova sem criar nada', 
   assert.ok(!existsSync(baseProibida), 'nada foi criado na pasta real');
 });
 
-test('lancarAppIsolado lança com env isolado (filho vê o HOME da base) e reprova env real sem lançar', async () => {
-  const {casaRealFalsa, isoFalsa} = cenarioValidadorFalso();
-  try {
-    const filho = lancarAppIsolado(isoFalsa, process.execPath,
-      ['-e', 'process.stdout.write(process.env.HOME ?? "")'],
-      {stdio: ['ignore', 'pipe', 'pipe']});
-    let saida = '';
-    filho.stdout.on('data', (pedaco) => { saida += String(pedaco); });
-    const codigo = await new Promise((resolve) => filho.on('close', resolve));
-    assert.equal(codigo, 0);
-    assert.equal(saida, isoFalsa.homeIso);
-    const ambienteRealFalso = {...ambienteIsolado(isoFalsa, {}, {ambienteBase: {PATH: '/usr/bin'}}),
-      HOME: casaRealFalsa};
-    assert.throws(() => lancarAppIsolado(isoFalsa, process.execPath, ['-e', '1'],
-      {env: ambienteRealFalso, stdio: 'ignore'}), /HOME=/);
-  } finally {
-    rmSync(casaRealFalsa, {recursive: true, force: true});
-    rmSync(isoFalsa.base, {recursive: true, force: true});
-  }
+test('lancarAppIsolado lança com env isolado (filho vê o HOME da base) e reprova env real sem lançar', async (t) => {
+  const {casaRealFalsa, isoFalsa} = cenarioValidadorFalso(t);
+  const filho = lancarAppIsolado(isoFalsa, process.execPath,
+    ['-e', 'process.stdout.write(process.env.HOME ?? "")'],
+    {stdio: ['ignore', 'pipe', 'pipe']});
+  let saida = '';
+  filho.stdout.on('data', (pedaco) => { saida += String(pedaco); });
+  const codigo = await new Promise((resolve) => filho.on('close', resolve));
+  assert.equal(codigo, 0);
+  assert.equal(saida, isoFalsa.homeIso);
+  const ambienteRealFalso = {...ambienteIsolado(isoFalsa, {}, {ambienteBase: {PATH: '/usr/bin'}}),
+    HOME: casaRealFalsa};
+  assert.throws(() => lancarAppIsolado(isoFalsa, process.execPath, ['-e', '1'],
+    {env: ambienteRealFalso, stdio: 'ignore'}), /HOME=/);
 });
 
 /* ---------- retrato dos dados reais (fakes nomeados) ---------- */
 
-test('retrato: íntegro confere; arquivo alterado, criado ou apagado reprova sem nomes na saída', () => {
-  const pastaFalsaDaMesa = mkdtempSync(path.join(tmpdir(), 'guardas-retrato-mesa-'));
+test('retrato: íntegro confere; arquivo alterado, criado ou apagado reprova sem nomes na saída', (t) => {
+  const pastaFalsaDaMesa = criarDiretorioTemporario('guardas-retrato-mesa-', {t});
   const arquivoFalso = path.join(pastaFalsaDaMesa, 'desk.json');
-  try {
-    writeFileSync(arquivoFalso, '{"curso":"sintetico"}\n');
-    mkdirSync(path.join(pastaFalsaDaMesa, 'livros'));
-    writeFileSync(path.join(pastaFalsaDaMesa, 'livros', 'indice.txt'), 'sintetico\n');
-    const retrato = tirarRetrato([pastaFalsaDaMesa]);
-    assert.ok(retrato.total >= 4);
-    assert.match(retrato.hash, /^[0-9a-f]{64}$/);
-    assert.deepEqual(conferirRetrato(retrato, [pastaFalsaDaMesa]).iguais, true);
+  writeFileSync(arquivoFalso, '{"curso":"sintetico"}\n');
+  mkdirSync(path.join(pastaFalsaDaMesa, 'livros'));
+  writeFileSync(path.join(pastaFalsaDaMesa, 'livros', 'indice.txt'), 'sintetico\n');
+  const retrato = tirarRetrato([pastaFalsaDaMesa]);
+  assert.ok(retrato.total >= 4);
+  assert.match(retrato.hash, /^[0-9a-f]{64}$/);
+  assert.deepEqual(conferirRetrato(retrato, [pastaFalsaDaMesa]).iguais, true);
 
-    writeFileSync(arquivoFalso, '{"curso":"sintetico alterado"}\n');
-    const futuro = new Date(Date.now() + 5000);
-    utimesSync(arquivoFalso, futuro, futuro);
-    const mudado = conferirRetrato(retrato, [pastaFalsaDaMesa]);
-    assert.equal(mudado.iguais, false);
-    assert.ok(mudado.diferencas >= 1);
-    assert.ok(!JSON.stringify(mudado).includes('desk.json'), 'a saída não lista nomes reais');
+  writeFileSync(arquivoFalso, '{"curso":"sintetico alterado"}\n');
+  const futuro = new Date(Date.now() + 5000);
+  utimesSync(arquivoFalso, futuro, futuro);
+  const mudado = conferirRetrato(retrato, [pastaFalsaDaMesa]);
+  assert.equal(mudado.iguais, false);
+  assert.ok(mudado.diferencas >= 1);
+  assert.ok(!JSON.stringify(mudado).includes('desk.json'), 'a saída não lista nomes reais');
 
-    const retrato2 = tirarRetrato([pastaFalsaDaMesa]);
-    writeFileSync(path.join(pastaFalsaDaMesa, 'arquivo-novo.txt'), 'novo\n');
-    assert.equal(conferirRetrato(retrato2, [pastaFalsaDaMesa]).iguais, false);
-    rmSync(path.join(pastaFalsaDaMesa, 'arquivo-novo.txt'));
-    rmSync(arquivoFalso);
-    assert.equal(conferirRetrato(retrato2, [pastaFalsaDaMesa]).iguais, false);
-  } finally {
-    rmSync(pastaFalsaDaMesa, {recursive: true, force: true});
-  }
+  const retrato2 = tirarRetrato([pastaFalsaDaMesa]);
+  writeFileSync(path.join(pastaFalsaDaMesa, 'arquivo-novo.txt'), 'novo\n');
+  assert.equal(conferirRetrato(retrato2, [pastaFalsaDaMesa]).iguais, false);
+  rmSync(path.join(pastaFalsaDaMesa, 'arquivo-novo.txt'));
+  rmSync(arquivoFalso);
+  assert.equal(conferirRetrato(retrato2, [pastaFalsaDaMesa]).iguais, false);
 });
 
-test('retrato vazio reprova ao tirar e ao conferir', () => {
-  const pastaVaziaFalsa = mkdtempSync(path.join(tmpdir(), 'guardas-retrato-vazia-'));
-  try {
-    assert.throws(() => tirarRetrato([pastaVaziaFalsa]),
-      (e) => e instanceof ErroRetratoDadosReais && e.codigo === 'ERRO_RETRATO_VAZIO');
-    assert.throws(() => tirarRetrato([path.join(pastaVaziaFalsa, 'nao-existe')]),
-      /ERRO_RETRATO_VAZIO/);
-    assert.throws(() => conferirRetrato(
-      /** @type {any} */ ({versao: 1, entradas: [], total: 0, hash: 'x'}), [pastaVaziaFalsa]),
-      /ERRO_RETRATO_VAZIO/);
-  } finally {
-    rmSync(pastaVaziaFalsa, {recursive: true, force: true});
-  }
+test('retrato vazio reprova ao tirar e ao conferir', (t) => {
+  const pastaVaziaFalsa = criarDiretorioTemporario('guardas-retrato-vazia-', {t});
+  assert.throws(() => tirarRetrato([pastaVaziaFalsa]),
+    (e) => e instanceof ErroRetratoDadosReais && e.codigo === 'ERRO_RETRATO_VAZIO');
+  assert.throws(() => tirarRetrato([path.join(pastaVaziaFalsa, 'nao-existe')]),
+    /ERRO_RETRATO_VAZIO/);
+  assert.throws(() => conferirRetrato(
+    /** @type {any} */ ({versao: 1, entradas: [], total: 0, hash: 'x'}), [pastaVaziaFalsa]),
+    /ERRO_RETRATO_VAZIO/);
 });
 
-test('retrato não segue symlink (conta o link, não abre o alvo)', {skip: process.platform === 'win32'}, () => {
-  const pastaFalsa = mkdtempSync(path.join(tmpdir(), 'guardas-retrato-link-'));
-  const alvoFalso = mkdtempSync(path.join(tmpdir(), 'guardas-retrato-alvo-'));
-  try {
-    writeFileSync(path.join(pastaFalsa, 'solto.txt'), 'x\n');
-    writeFileSync(path.join(alvoFalso, 'dentro.txt'), 'y\n');
-    symlinkSync(alvoFalso, path.join(pastaFalsa, 'atalho'), 'dir');
-    const retrato = tirarRetrato([pastaFalsa]);
-    const entradaLink = retrato.entradas.find((e) => e.caminho.endsWith('atalho'));
-    assert.equal(entradaLink?.tipo, 'link');
-    assert.ok(!retrato.entradas.some((e) => e.caminho.endsWith('dentro.txt')));
-    writeFileSync(path.join(alvoFalso, 'dentro.txt'), 'mudou no alvo\n');
-    assert.equal(conferirRetrato(retrato, [pastaFalsa]).iguais, true,
-      'mudança atrás do symlink não entra no retrato lstat-only (declarado)');
-  } finally {
-    rmSync(pastaFalsa, {recursive: true, force: true});
-    rmSync(alvoFalso, {recursive: true, force: true});
-  }
+test('retrato não segue symlink (conta o link, não abre o alvo)', {skip: process.platform === 'win32'}, (t) => {
+  const pastaFalsa = criarDiretorioTemporario('guardas-retrato-link-', {t});
+  const alvoFalso = criarDiretorioTemporario('guardas-retrato-alvo-', {t});
+  writeFileSync(path.join(pastaFalsa, 'solto.txt'), 'x\n');
+  writeFileSync(path.join(alvoFalso, 'dentro.txt'), 'y\n');
+  symlinkSync(alvoFalso, path.join(pastaFalsa, 'atalho'), 'dir');
+  const retrato = tirarRetrato([pastaFalsa]);
+  const entradaLink = retrato.entradas.find((e) => e.caminho.endsWith('atalho'));
+  assert.equal(entradaLink?.tipo, 'link');
+  assert.ok(!retrato.entradas.some((e) => e.caminho.endsWith('dentro.txt')));
+  writeFileSync(path.join(alvoFalso, 'dentro.txt'), 'mudou no alvo\n');
+  assert.equal(conferirRetrato(retrato, [pastaFalsa]).iguais, true,
+    'mudança atrás do symlink não entra no retrato lstat-only (declarado)');
 });
 
-test('sentinelas: só CI, só em pasta inexistente; config sintético aponta runtimePath também semeado', () => {
-  const casaRealFalsa = mkdtempSync(path.join(tmpdir(), 'guardas-sentinela-casa-'));
-  const runtimeSinteticoFalso = path.join(tmpdir(), `guardas-runtime-sintetico-${process.pid}`);
+test('sentinelas: só CI, só em pasta inexistente; config sintético aponta runtimePath também semeado', (t) => {
+  const casaRealFalsa = criarDiretorioTemporario('guardas-sentinela-casa-', {t});
+  const baseRuntimeSintetico = criarDiretorioTemporario('guardas-runtime-sintetico-', {t});
+  const runtimeSinteticoFalso = path.join(baseRuntimeSintetico, 'runtime-ainda-nao-criado');
   const opcoesBase = {casaReal: casaRealFalsa, plataforma: 'linux', diretorioRuntimeSintetico: runtimeSinteticoFalso};
-  try {
-    assert.throws(() => semearSentinelasSinteticas({...opcoesBase, ci: false}),
-      (e) => e instanceof ErroRetratoDadosReais && e.codigo === 'ERRO_USO');
-    assert.ok(!existsSync(path.join(casaRealFalsa, '.config', 'Mesa de Estudos')));
-    const resumo = semearSentinelasSinteticas({...opcoesBase, ci: true});
-    assert.equal(resumo.semeados, 3);
-    assert.equal(resumo.runtimeSemeado, true);
-    const dirs = diretoriosDoRetrato({casaReal: casaRealFalsa, plataforma: 'linux'});
-    assert.ok(dirs.includes(runtimeSinteticoFalso), 'runtime sintético entra no retrato via config');
-    const retrato = tirarRetrato(dirs);
-    assert.ok(retrato.total >= 4);
-    // segunda semeadura: pasta existente não é tocada
-    const sentinela = path.join(casaRealFalsa, '.config', 'Mesa de Estudos', 'sentinela-guardas-ci.txt');
-    writeFileSync(sentinela, 'conteudo do teste\n');
-    const resumo2 = semearSentinelasSinteticas({...opcoesBase, ci: true});
-    assert.equal(resumo2.semeados, 0);
-    assert.equal(readFileSync(sentinela, 'utf8'), 'conteudo do teste\n');
-  } finally {
-    rmSync(casaRealFalsa, {recursive: true, force: true});
-    rmSync(runtimeSinteticoFalso, {recursive: true, force: true});
-  }
+  assert.throws(() => semearSentinelasSinteticas({...opcoesBase, ci: false}),
+    (e) => e instanceof ErroRetratoDadosReais && e.codigo === 'ERRO_USO');
+  assert.ok(!existsSync(path.join(casaRealFalsa, '.config', 'Mesa de Estudos')));
+  const resumo = semearSentinelasSinteticas({...opcoesBase, ci: true});
+  assert.equal(resumo.semeados, 3);
+  assert.equal(resumo.runtimeSemeado, true);
+  const dirs = diretoriosDoRetrato({casaReal: casaRealFalsa, plataforma: 'linux'});
+  assert.ok(dirs.includes(runtimeSinteticoFalso), 'runtime sintético entra no retrato via config');
+  const retrato = tirarRetrato(dirs);
+  assert.ok(retrato.total >= 4);
+  // segunda semeadura: pasta existente não é tocada
+  const sentinela = path.join(casaRealFalsa, '.config', 'Mesa de Estudos', 'sentinela-guardas-ci.txt');
+  writeFileSync(sentinela, 'conteudo do teste\n');
+  const resumo2 = semearSentinelasSinteticas({...opcoesBase, ci: true});
+  assert.equal(resumo2.semeados, 0);
+  assert.equal(readFileSync(sentinela, 'utf8'), 'conteudo do teste\n');
 });
 
 /* ---------- serve sobrevivente (fakes nomeados) ---------- */
 
-test('serve sobrevivente da base reprova com pid e base; serve alheio não reprova', async () => {
-  const {casaRealFalsa, isoFalsa} = cenarioValidadorFalso();
+test('serve sobrevivente da base reprova com pid e base; serve alheio não reprova', async (t) => {
+  const {casaRealFalsa, isoFalsa} = cenarioValidadorFalso(t);
   const baseServe = isoFalsa.base;
   const sobreviventeFalso = {
     pid: 424242,
@@ -911,28 +870,23 @@ test('serve sobrevivente da base reprova com pid e base; serve alheio não repro
     {...sobreviventeFalso, pid: 424244, arquivos: [path.join(casaRealFalsa, '.local', 'share', 'opencode', 'opencode.db')]},
     {...sobreviventeFalso, pid: 424245, arquivos: ['/tmp/outra-prova/opencode/opencode.db']},
   ];
-  try {
-    await assert.rejects(
-      encerrarCapturaIsolada(isoFalsa, isoFalsa.runtimeDir, {
-        casaReal: casaRealFalsa, casa: casaRealFalsa, tetoMs: 10,
-        listarProcessos: () => [sobreviventeFalso], matar: () => {},
-      }),
-      (e) => e instanceof ErroEncerramentoCaptura && e.codigo === 'ERRO_SERVE_SOBREVIVENTE'
-        && e.message.includes('pid=424242') && e.message.includes(`base=${baseServe}`));
-    const verificacao = exigirSemServeSobrevivente([baseServe], {
-      casaReal: casaRealFalsa, listarProcessos: () => alheiosFalsos,
-    });
-    assert.equal(verificacao.verificavel, true);
-    assert.deepEqual(verificacao.sobreviventes, []);
-    const resumoLimpo = await encerrarCapturaIsolada(isoFalsa, isoFalsa.runtimeDir, {
+  await assert.rejects(
+    encerrarCapturaIsolada(isoFalsa, isoFalsa.runtimeDir, {
       casaReal: casaRealFalsa, casa: casaRealFalsa, tetoMs: 10,
-      listarProcessos: () => alheiosFalsos,
-    });
-    assert.deepEqual(resumoLimpo.serveNaoVerificavel, []);
-  } finally {
-    rmSync(casaRealFalsa, {recursive: true, force: true});
-    rmSync(isoFalsa.base, {recursive: true, force: true});
-  }
+      listarProcessos: () => [sobreviventeFalso], matar: () => {},
+    }),
+    (e) => e instanceof ErroEncerramentoCaptura && e.codigo === 'ERRO_SERVE_SOBREVIVENTE'
+      && e.message.includes('pid=424242') && e.message.includes(`base=${baseServe}`));
+  const verificacao = exigirSemServeSobrevivente([baseServe], {
+    casaReal: casaRealFalsa, listarProcessos: () => alheiosFalsos,
+  });
+  assert.equal(verificacao.verificavel, true);
+  assert.deepEqual(verificacao.sobreviventes, []);
+  const resumoLimpo = await encerrarCapturaIsolada(isoFalsa, isoFalsa.runtimeDir, {
+    casaReal: casaRealFalsa, casa: casaRealFalsa, tetoMs: 10,
+    listarProcessos: () => alheiosFalsos,
+  });
+  assert.deepEqual(resumoLimpo.serveNaoVerificavel, []);
 });
 
 test('no Windows a sobrevivência é lacuna declarada (verificavel=false), nunca passe silencioso', () => {

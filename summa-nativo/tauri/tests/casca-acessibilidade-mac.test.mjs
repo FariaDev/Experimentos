@@ -6,12 +6,12 @@
    capturas-prova-acessibilidade-mac/. */
 import {describe, test} from 'node:test';
 import assert from 'node:assert/strict';
-import {existsSync, mkdtempSync, readFileSync, rmSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {existsSync, readFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {extrairSondaMac, semearRuntime} from '../scripts/medir-acessibilidade-mac.mjs';
 import {modoDeProvaAceito} from './apoio-modos-prova.mjs';
+import {criarDiretorioTemporario} from '../scripts/diretorio-temporario.mjs';
 
 const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ler = (/** @type {string} */ rel) => readFileSync(path.join(RAIZ, rel), 'utf8');
@@ -49,28 +49,24 @@ describe('sonda acessmac (inerte sem SUMMA_NATIVO_LADO_PROVA)', () => {
     ]);
   });
 
-  test('semearRuntime põe a pasta Summa Nativo e os quatro JSONs dentro da base', () => {
-    const base = mkdtempSync(path.join(tmpdir(), 'summa-acessmac-teste-'));
-    try {
-      const semente = semearRuntime(/** @type {any} */ ({base}), 'claro');
-      assert.equal(semente.runtime, path.join(base, 'Summa Nativo'));
-      assert.ok(semente.runtime.startsWith(base + path.sep));
-      for (const nome of ['config.json', 'estado.json', 'desk.json', 'janela-limites.json']) {
-        assert.ok(existsSync(path.join(semente.runtime, nome)), `${nome} ausente na semente`);
-      }
-      assert.match(readFileSync(path.join(semente.runtime, 'config.json'), 'utf8'), /Curso sintético B9/);
-      assert.equal(semente.marcador, 'Curso sintético B9');
-      assert.ok(existsSync(semente.pastaCurso));
-      /* Mesa limpa dos dois lados: plano sem "agora" e revisão futura
-         (senão o shim semeia B.7 e o nome do Plano diverge da fiel). */
-      const estado = JSON.parse(readFileSync(path.join(semente.runtime, 'estado.json'), 'utf8'));
-      assert.equal(estado.studyPlan?.tasks?.length, 1, 'tarefa única do plano limpo');
-      assert.equal(estado.studyPlan.tasks[0].done, true);
-      assert.equal(estado.studyPlan.tasks[0].text, '');
-      assert.ok(existsSync(path.join(semente.runtime, 'estudo', 'review.json')));
-      assert.ok(existsSync(path.join(semente.runtime, 'estudo', 'review-schedule.json')));
-    } finally {
-      rmSync(base, {recursive: true, force: true});
+  test('semearRuntime põe a pasta Summa Nativo e os quatro JSONs dentro da base', (t) => {
+    const base = criarDiretorioTemporario('summa-acessmac-teste-', {t});
+    const semente = semearRuntime(/** @type {any} */ ({base}), 'claro');
+    assert.equal(semente.runtime, path.join(base, 'Summa Nativo'));
+    assert.ok(semente.runtime.startsWith(base + path.sep));
+    for (const nome of ['config.json', 'estado.json', 'desk.json', 'janela-limites.json']) {
+      assert.ok(existsSync(path.join(semente.runtime, nome)), `${nome} ausente na semente`);
     }
+    assert.match(readFileSync(path.join(semente.runtime, 'config.json'), 'utf8'), /Curso sintético B9/);
+    assert.equal(semente.marcador, 'Curso sintético B9');
+    assert.ok(existsSync(semente.pastaCurso));
+    /* Mesa limpa dos dois lados: plano sem "agora" e revisão futura
+       (senão o shim semeia B.7 e o nome do Plano diverge da fiel). */
+    const estado = JSON.parse(readFileSync(path.join(semente.runtime, 'estado.json'), 'utf8'));
+    assert.equal(estado.studyPlan?.tasks?.length, 1, 'tarefa única do plano limpo');
+    assert.equal(estado.studyPlan.tasks[0].done, true);
+    assert.equal(estado.studyPlan.tasks[0].text, '');
+    assert.ok(existsSync(path.join(semente.runtime, 'estudo', 'review.json')));
+    assert.ok(existsSync(path.join(semente.runtime, 'estudo', 'review-schedule.json')));
   });
 });

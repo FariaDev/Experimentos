@@ -17,10 +17,11 @@
    TAURI_SIGNING_PRIVATE_KEY_PASSWORD (só se a chave tiver senha). */
 
 import {spawnSync} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
-import {homedir, tmpdir} from 'node:os';
+import {cpSync, existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {homedir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {apagarDiretorioTemporario, criarDiretorioTemporario} from './diretorio-temporario.mjs';
 
 const RAIZ_TAURI = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -140,7 +141,7 @@ function executarPublicacao(ambiente, simular) {
     return;
   }
 
-  const dirTemp = mkdtempSync(join(tmpdir(), 'summa-publicar-atualizador-'));
+  const dirTemp = criarDiretorioTemporario('summa-publicar-atualizador-');
   try {
     const caminhoOverlay = join(dirTemp, 'tauri.publicar.conf.json');
     writeFileSync(caminhoOverlay, JSON.stringify(montarOverlayPublicacao({
@@ -174,7 +175,7 @@ function executarPublicacao(ambiente, simular) {
     cpSync(caminhoSig, join(destinoDir, `${nomeTar}.sig`));
     console.log(`publicado em ${destinoDir}: latest.json, ${nomeTar}, ${nomeTar}.sig (versão ${versao})`);
   } finally {
-    rmSync(dirTemp, {recursive: true, force: true});
+    apagarDiretorioTemporario(dirTemp);
   }
 }
 

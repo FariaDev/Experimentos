@@ -9,11 +9,12 @@
    Uso: SUMMA_TESTE_BIN=<binário do .app> node scripts/prova-isolamento-webview.mjs
    Sai 0 só se todos os passos passarem. */
 import {spawn} from 'node:child_process';
-import {existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync} from 'node:fs';
-import {homedir, tmpdir} from 'node:os';
+import {existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync} from 'node:fs';
+import {homedir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+import {apagarDiretorioTemporario, criarDiretorioTemporario} from './diretorio-temporario.mjs';
 import {lancarAppIsolado, 
   ambienteIsolado, caminhoArmazenamentoWebview, conferirSementeSintetica,
   criarBaseIsolada, encerrarCapturaIsolada,
@@ -25,7 +26,7 @@ const BIN = process.env.SUMMA_TESTE_BIN
 const CHAVE = 'summa-isolamento-prova-8f3c';
 const VALOR_A = 'valor-da-base-A-7f3c9a';
 const iso = criarBaseIsolada('prova-isolamento-webview');
-const PROVA = mkdtempSync(path.join(tmpdir(), 'summa-iso-webview-'));
+const PROVA = criarDiretorioTemporario('summa-iso-webview-');
 const CASCA_A = path.join(PROVA, 'base-a', 'casca');
 const CASCA_B = path.join(PROVA, 'base-b', 'casca');
 const BUNDLE_ID = 'dev.fariaexperiments.summa-nativo-tauri';
@@ -257,7 +258,7 @@ main()
     process.exitCode = 1;
   })
   .finally(async () => {
-    /* A base mkdtemp da prova é temporária de verdade. */
+    /* A base temporária da prova é temporária de verdade. */
     await encerrarCapturaIsolada(iso, [CASCA_A, CASCA_B]).catch(() => {});
-    rmSync(PROVA, {recursive: true, force: true});
+    apagarDiretorioTemporario(PROVA);
   });

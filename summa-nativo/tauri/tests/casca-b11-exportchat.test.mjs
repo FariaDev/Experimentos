@@ -15,9 +15,9 @@
 import test, {after} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import {criarMetodosTutor} from '../casca-real/apoio-shim.mjs';
+import {criarDiretorioTemporario} from '../scripts/diretorio-temporario.mjs';
 
 /* ---- Fakes nomeados (fábrica) ---- */
 
@@ -30,8 +30,7 @@ let cancelarExportacaoFalsa = false;
 /** @type {string[]} */
 const chamadasNomeadasFalsas = [];
 
-const dirExportacaoFalso = fs.mkdtempSync(path.join(os.tmpdir(), 'summa-exportchat-'));
-after(() => fs.rmSync(dirExportacaoFalso, {recursive: true, force: true}));
+const dirExportacaoFalso = criarDiretorioTemporario('summa-exportchat-', {aoFim: after});
 
 /** O histórico sintético no formato do servidor fake (o mesmo que
  * `converterHistoricoTutor` consome): pergunta, resposta com pensamento
@@ -182,8 +181,7 @@ test('exportChat com o tutor desligado rejeita com o recordMissing fiel (não fi
 
 /** @type {Map<string, string>} */
 const arquivosDesk = new Map(arquivosEstudoFalsos);
-const dirDesk = fs.mkdtempSync(path.join(os.tmpdir(), 'summa-exportchat-desk-'));
-after(() => fs.rmSync(dirDesk, {recursive: true, force: true}));
+const dirDesk = criarDiretorioTemporario('summa-exportchat-desk-', {aoFim: after});
 
 /* O idioma virgem do porte segue o locale (R5), como a 1.5.3: o Node
    desta máquina resolve en-US e os textos sairiam em inglês. O harness

@@ -11,16 +11,16 @@
    invoke fake que persiste o registro como o Rust (`midia.rs`, provado
    no `cargo test`) e o `historyMediaRead` real resolvendo os mesmos
    bytes do arquivo gravado na abertura. */
-import test from 'node:test';
+import test, {after} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {criarMetodosTutor} from '../casca-real/apoio-shim.mjs';
 import {criarMarkerizadorHistorico, criarMetodosMidia} from '../casca-real/midia-shim.mjs';
+import {criarDiretorioTemporario} from '../scripts/diretorio-temporario.mjs';
 
-const RAIZ = fs.mkdtempSync(path.join(os.tmpdir(), 'summa-r8-popular-'));
+const RAIZ = criarDiretorioTemporario('summa-r8-popular-', {aoFim: after});
 const SESSAO = 'tutor/ses_local_1';
 
 /** Base64 de um rótulo sintético (os bytes crus da "imagem" do teste). @param {string} rotulo @returns {string} */
@@ -306,9 +306,4 @@ test('R8-popular: sessão vazia devolve o corte sem marcadores e limpa o registr
   assert.equal(partesDeImagem(marcadas).length, 6, 'o corte das 6 últimas vale mesmo sem sessão');
   assert.ok(partesDeImagem(marcadas).every((p) => p.data), 'sem marcador quando não há sessão');
   assert.deepEqual(gravadas, [], 'o registro é substituído pelo vazio');
-});
-
-test('R8-popular: fixture encerrada limpa a raiz isolada', () => {
-  fs.rmSync(RAIZ, {recursive: true, force: true});
-  assert.equal(fs.existsSync(RAIZ), false);
 });

@@ -5,8 +5,7 @@
    gerar RESULTADO quando os hashes não batem com o declarado. */
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
@@ -15,17 +14,18 @@ import {
   CAMPOS_DE_BOOT, INSTANTE_CONGELADO_MS, NOMES_ESTADO_TRAVADO, TEXTO_PDF_NOTES_VAZIO,
   conferirEstadoTravado, hashEstadoDados, metadadoDoPar, montarEstadoTravado,
 } from '../scripts/semente-estado-travado.mjs';
+import {apagarDiretorioTemporario, criarDiretorioTemporario} from '../scripts/diretorio-temporario.mjs';
 
 const RAIZ_TAURI = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const COMPARADOR = path.join(RAIZ_TAURI, 'scripts', 'estrutural-comparar.mjs');
 const INSTANTE = INSTANTE_CONGELADO_MS;
 
 function comBase(usar) {
-  const base = mkdtempSync(path.join(tmpdir(), 'estado-travado-'));
+  const base = criarDiretorioTemporario('estado-travado-');
   try {
     return usar(base);
   } finally {
-    rmSync(base, {recursive: true, force: true});
+    apagarDiretorioTemporario(base);
   }
 }
 

@@ -20,11 +20,11 @@
    Saída: capturas-prova-b11r3par/153-{tema}-r3-{etapa}.png
    Uso: node scripts/capturar-153-r3par.mjs [claro|escuro|ambos] */
 import {execFile, spawn} from 'node:child_process';
-import {existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {existsSync, mkdirSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
+import {apagarDiretorioTemporario, criarDiretorioTemporario} from './diretorio-temporario.mjs';
 import {lancarAppIsolado, 
   ambienteIsolado, argumentosElectronIsolados, conferirSementeSintetica,
   criarBaseIsolada, exigirMateriaSintetica,
@@ -431,7 +431,7 @@ async function principal() {
   }
   const iso = criarBaseIsolada('r3par');
   const fonte = path.join(iso.base, 'ref153');
-  const areaDestino = mkdtempSync(path.join(tmpdir(), 'summa-r3par-destino-'));
+  const areaDestino = criarDiretorioTemporario('summa-r3par-destino-');
   const fake = path.join(RAIZ, 'testes-fakes/fake-opencode.mjs');
   const paths = {...semear(iso, fake, areaDestino), importada: path.join(areaDestino, 'importada-sintetica')}
   conferirSementeSintetica(iso.userDataDir, NOME_CURSO);
@@ -445,7 +445,7 @@ async function principal() {
     }
   } finally {
     rmSync(iso.base, {recursive: true, force: true});
-    rmSync(areaDestino, {recursive: true, force: true});
+    apagarDiretorioTemporario(areaDestino);
     console.log('[isolamento] base, cópia da fiel e área de destino apagadas');
   }
 }

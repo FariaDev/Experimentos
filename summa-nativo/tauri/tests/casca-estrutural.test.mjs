@@ -10,14 +10,14 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {readFileSync, writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 
 import {compararEstruturas, extrairFonteDespejo, filtrarEscopo, normalizarColecao} from '../scripts/estrutural.mjs';
 import {modoDeProvaAceito} from './apoio-modos-prova.mjs';
+import {criarDiretorioTemporario} from '../scripts/diretorio-temporario.mjs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ler = (/** @type {string} */ rel) => readFileSync(join(RAIZ, rel), 'utf8');
@@ -262,29 +262,25 @@ test('compacto: despejo do tamanho de Configurações cabe no teto KEPT_MAX_B64'
   assert.ok(b64.length <= 400000, `base64 ${b64.length} estourou o teto de 400000 do canal guardado`);
 });
 
-test('decodificador: kept-json e fallback em fluxo único expandem igual ao compacto', () => {
+test('decodificador: kept-json e fallback em fluxo único expandem igual ao compacto', (t) => {
   const compacto = despejoCompactoSintetico();
   const esperado = normalizarColecao(compacto, []);
-  const dir = mkdtempSync(join(tmpdir(), 'estrutural-teste-'));
-  try {
-    const b64 = Buffer.from(JSON.stringify(compacto), 'utf8').toString('base64');
-    const kept = join(dir, 'sonda-estrutura.kept.json');
-    writeFileSync(kept, JSON.stringify([{origin: 'student', b64, at: 1}]));
-    const saidaKept = join(dir, 'kept.json');
-    const rodaKept = spawnSync('node', [join(RAIZ, 'scripts/estrutural-do-log.mjs'), kept, saidaKept], {encoding: 'utf8'});
-    assert.equal(rodaKept.status, 0, `kept decodifica (stderr: ${rodaKept.stderr})`);
-    assert.deepEqual(normalizarColecao(JSON.parse(readFileSync(saidaKept, 'utf8')), []), esperado);
-    const log = join(dir, 'desk.log');
-    const pedacos = [];
-    for (let p = 0; p * 140 < b64.length; p += 1) pedacos.push(`estruturaB64 "0:${p}:${b64.slice(p * 140, p * 140 + 140)}"`);
-    writeFileSync(log, `desk.estrutura "locale=pt-BR linhas=${compacto.linhas.length}"\n${pedacos.join('\n')}\n`);
-    const saidaLog = join(dir, 'log.json');
-    const rodaLog = spawnSync('node', [join(RAIZ, 'scripts/estrutural-do-log.mjs'), log, saidaLog], {encoding: 'utf8'});
-    assert.equal(rodaLog.status, 0, `fallback decodifica (stderr: ${rodaLog.stderr})`);
-    assert.deepEqual(normalizarColecao(JSON.parse(readFileSync(saidaLog, 'utf8')), []), esperado);
-  } finally {
-    rmSync(dir, {recursive: true, force: true});
-  }
+  const dir = criarDiretorioTemporario('estrutural-teste-', {t});
+  const b64 = Buffer.from(JSON.stringify(compacto), 'utf8').toString('base64');
+  const kept = join(dir, 'sonda-estrutura.kept.json');
+  writeFileSync(kept, JSON.stringify([{origin: 'student', b64, at: 1}]));
+  const saidaKept = join(dir, 'kept.json');
+  const rodaKept = spawnSync('node', [join(RAIZ, 'scripts/estrutural-do-log.mjs'), kept, saidaKept], {encoding: 'utf8'});
+  assert.equal(rodaKept.status, 0, `kept decodifica (stderr: ${rodaKept.stderr})`);
+  assert.deepEqual(normalizarColecao(JSON.parse(readFileSync(saidaKept, 'utf8')), []), esperado);
+  const log = join(dir, 'desk.log');
+  const pedacos = [];
+  for (let p = 0; p * 140 < b64.length; p += 1) pedacos.push(`estruturaB64 "0:${p}:${b64.slice(p * 140, p * 140 + 140)}"`);
+  writeFileSync(log, `desk.estrutura "locale=pt-BR linhas=${compacto.linhas.length}"\n${pedacos.join('\n')}\n`);
+  const saidaLog = join(dir, 'log.json');
+  const rodaLog = spawnSync('node', [join(RAIZ, 'scripts/estrutural-do-log.mjs'), log, saidaLog], {encoding: 'utf8'});
+  assert.equal(rodaLog.status, 0, `fallback decodifica (stderr: ${rodaLog.stderr})`);
+  assert.deepEqual(normalizarColecao(JSON.parse(readFileSync(saidaLog, 'utf8')), []), esperado);
 });
 
 test('spinner do Backup: override só nos pseudo-elementos dos campos numéricos', () => {

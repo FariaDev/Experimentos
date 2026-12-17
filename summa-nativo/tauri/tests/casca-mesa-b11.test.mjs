@@ -7,11 +7,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {mkdtempSync, copyFileSync, writeFileSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {copyFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {createServer} from 'node:http';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {criarDiretorioTemporario} from '../scripts/diretorio-temporario.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ORDEM_FIEL = [
@@ -21,8 +21,9 @@ const ORDEM_FIEL = [
   'listar_materiais', 'ver_progresso', 'ler_caderno', 'criar_pdf', 'salvar_nota',
 ];
 
-function prepararCopia() {
-  const dir = mkdtempSync(path.join(tmpdir(), 'mesa-b11-'));
+/** @param {import('node:test').TestContext} t */
+function prepararCopia(t) {
+  const dir = criarDiretorioTemporario('mesa-b11-', {t});
   copyFileSync(path.join(RAIZ, 'src-tauri/src/mesa-mcp.mjs'), path.join(dir, 'mesa-mcp.mjs'));
   copyFileSync(path.join(RAIZ, 'src-tauri/src/mesa-guias.mjs'), path.join(dir, 'mesa-guias.mjs'));
   return dir;
@@ -85,8 +86,8 @@ const textoDe = (/** @type {any} */ resultado) =>
 const imagemDe = (/** @type {any} */ resultado) =>
   (resultado?.content || []).find((/** @type {any} */ parte) => parte.type === 'image');
 
-test('B8#9: catálogo registrado é o da 1.5.3 (17 nomes, mesma ordem) e cada ferramenta responde', async () => {
-  const dir = prepararCopia();
+test('B8#9: catálogo registrado é o da 1.5.3 (17 nomes, mesma ordem) e cada ferramenta responde', async (t) => {
+  const dir = prepararCopia(t);
   const {server, porta} = await subirFake();
   const ponteGg = path.join(dir, 'mesa-ponte.json');
   writeFileSync(ponteGg, JSON.stringify({port: porta, token: 'tok'}));
@@ -161,8 +162,8 @@ test('B8#9: catálogo registrado é o da 1.5.3 (17 nomes, mesma ordem) e cada fe
   }
 });
 
-test('B8#9: gating por concessão espelha mesaTools (livro, pdf-only, nada)', async () => {
-  const dir = prepararCopia();
+test('B8#9: gating por concessão espelha mesaTools (livro, pdf-only, nada)', async (t) => {
+  const dir = prepararCopia(t);
   const {mesaTools} = await import(pathToFileURL(path.join(dir, 'mesa-mcp.mjs')).href);
   const grant = (/** @type {string} */ sufixo) => JSON.stringify({url: `http://127.0.0.1:9${sufixo}`, token: 'tok'});
   const nomes = (/** @type {any} */ env) => mesaTools(env).map((/** @type {any} */ t) => t.name);

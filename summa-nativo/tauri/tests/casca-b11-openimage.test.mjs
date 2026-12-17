@@ -7,21 +7,21 @@
    abertura em vez de lançar o aplicativo padrão — nenhum app sobe. A
    fábrica do shim é provada nos dois idiomas e o `window.desk` inteiro
    (shim-boot) na fiação. */
-import test from 'node:test';
+import test, {after} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import {ligarNodeModulesDaCasca} from './apoio-node-modules.mjs';
 import {criarMetodosMidia} from '../casca-real/midia-shim.mjs';
 import {modoDeProvaAceito} from './apoio-modos-prova.mjs';
+import {criarDiretorioTemporario} from '../scripts/diretorio-temporario.mjs';
 
 /* O renderer importa `../node_modules/...` (alias do Vite no build). */
 ligarNodeModulesDaCasca();
 
 /* ---- Fixture nomeada: raiz isolada + PNG/SVG sintéticos ---- */
 
-const RAIZ = fs.mkdtempSync(path.join(os.tmpdir(), 'summa-openimage-'));
+const RAIZ = criarDiretorioTemporario('summa-openimage-', {aoFim: after});
 /** Assinatura PNG 1×1 sintética: para abrir, só extensão/teto/caminho importam. */
 const PNG_BYTES = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const CAMINHO_PNG = path.join(RAIZ, 'saida', 'figura-openimage.png');
@@ -227,9 +227,4 @@ test('sonda openimagepar: Rust aceita o modo, shim despacha e o artefato carrega
   assert.match(shim, /sondarProvaOpenImagePar/, 'a sonda chama desk.openImage sob guarda');
   const cascaHtml = fs.readFileSync(new URL('../casca.html', import.meta.url), 'utf8');
   assert.match(cascaHtml, /sondaOpenImagePar/, 'bloco embutido carrega a sonda');
-});
-
-test('openImage: fixture encerrada limpa a raiz isolada', () => {
-  fs.rmSync(RAIZ, {recursive: true, force: true});
-  assert.equal(fs.existsSync(RAIZ), false);
 });

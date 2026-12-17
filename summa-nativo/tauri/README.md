@@ -37,6 +37,16 @@ estados das fotos: `SUMMA_NATIVO_IR_IMPRESSA`, `SUMMA_NATIVO_BUSCAR`,
 `?aba=` no dev). Scripts: `scripts/medir-preliminar.sh` (a medição
 preliminar daqui) e `scripts/capturar.sh` (as fotos em `capturas/`).
 
+## Isolamento e limpeza temporária
+
+Todo diretório temporário criado por testes e scripts passa por
+`scripts/diretorio-temporario.mjs` (mkdtemp + limpeza registrada em
+`t.after`/`finally` e gancho de saída). A base `iso-*` criada por
+`scripts/isolamento-captura.mjs` é apagada no fim da captura, depois de
+encerrar serve/webview e de o roteiro copiar o que precisa guardar; para
+inspecionar a base depois da captura, rode com `SUMMA_MANTER_ISO=1`
+(a base informada por `--base` continua sendo do roteiro).
+
 ## O que a fatia faz
 
 - **Leitor de PDF** (`src/leitor.js`, novo e mínimo): abre o PDF sintético

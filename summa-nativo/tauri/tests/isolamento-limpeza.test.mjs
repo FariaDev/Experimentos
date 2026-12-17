@@ -7,8 +7,7 @@
    real: casa e raízes são temporários do teste. */
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
@@ -19,12 +18,13 @@ import {
   identificadorArmazenamentoWebview, problemasDeIsolamentoDeRoteiro,
   registrarDirCascaDaProva, registrarRaizDaProva, uuidDoIdentificador,
 } from '../scripts/isolamento-captura.mjs';
+import {apagarDiretorioTemporario, criarDiretorioTemporario} from '../scripts/diretorio-temporario.mjs';
 
 const DA_RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /** @param {string} rotulo @returns {string} */
 function dirTemporario(rotulo) {
-  return mkdtempSync(path.join(tmpdir(), `summa-limpeza-${rotulo}-`));
+  return criarDiretorioTemporario(`summa-limpeza-${rotulo}-`);
 }
 
 test('identificador bate com o vetor independente do sha256 (o mesmo do Rust)', {skip: process.platform !== 'darwin'}, () => {
@@ -62,7 +62,7 @@ test('apagarArmazenamentoWebview apaga só a pasta do identificador (macOS)', {s
     assert.ok(existsSync(path.join(vizinha, 'junk.txt')), 'a base vizinha ficou');
     assert.equal(apagarArmazenamentoWebview(dirCasca, {casa})?.apagado, false);
   } finally {
-    rmSync(casa, {recursive: true, force: true});
+    apagarDiretorioTemporario(casa);
   }
 });
 
@@ -80,7 +80,7 @@ test('apagarArmazenamentoWebview no Linux apaga só webview-<hex> sob a casca', 
     assert.ok(!existsSync(alvo));
     assert.ok(existsSync(dentro), 'o resto da casca ficou');
   } finally {
-    rmSync(base, {recursive: true, force: true});
+    apagarDiretorioTemporario(base);
   }
 });
 
@@ -147,7 +147,7 @@ test('encerrarOpencodeServeDaBaseSincrono mata o serve real da base e poupa o --
     try { process.kill(dorminhoco.pid, 'SIGKILL'); } catch { /* já morreu */ }
     try { process.kill(protegido.pid, 'SIGKILL'); } catch { /* já morreu */ }
     await new Promise((r) => setTimeout(r, 200));
-    rmSync(base, {recursive: true, force: true});
+    apagarDiretorioTemporario(base);
   }
 });
 
@@ -170,7 +170,7 @@ test('encerrarCapturaIsolada apaga o armazenamento e devolve o resumo', {skip: p
     assert.deepEqual(resumo.armazenamentosApagados, [alvo]);
     assert.ok(!existsSync(alvo));
   } finally {
-    rmSync(casa, {recursive: true, force: true});
+    apagarDiretorioTemporario(casa);
   }
 });
 

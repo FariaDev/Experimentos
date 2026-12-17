@@ -9,13 +9,13 @@
    sensibilidade abaixo prova que este teste pega essa divergência. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
-import {tmpdir} from 'node:os';
 import path from 'node:path';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {criarMetodosEstudo} from '../casca-real/estudo-shim.mjs';
+import {apagarDiretorioTemporario, criarDiretorioTemporario} from '../scripts/diretorio-temporario.mjs';
 import studystatsCore from '../casca-real/src/generated/studystats.core.js';
 import {
   INSTANTE_CONGELADO_MS, montarStoreStatsCongelado, textoStoreStatsCongelado,
@@ -60,12 +60,12 @@ function porteComRelogio(texto, agora) {
 
 /** Resumo da fiel sobre um runtime temporário com a semente gravada. */
 function resumoFiel(texto, agoraMs) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'relogio-fiel-'));
+  const dir = criarDiretorioTemporario('relogio-fiel-');
   try {
     writeFileSync(path.join(dir, 'study-stats.json'), texto);
     return estatisticasFiel.summary(dir, {now: agoraMs, period: '7', courseId: CURSO_ID});
   } finally {
-    rmSync(dir, {recursive: true, force: true});
+    apagarDiretorioTemporario(dir);
   }
 }
 
