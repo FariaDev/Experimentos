@@ -11,7 +11,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfSintetico} from './gerar-pdf-sintetico.mjs';
-import {montarEstadoTravado} from './semente-estado-travado.mjs';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
@@ -78,7 +78,7 @@ writeFileSync(PDF_IMPORTAR, gerarPdfSintetico());
 const runtime = path.join(BASE, `casca-${tema}`);
 const iso = criarBaseIsolada('provar-tauri-b11f3');
 rmSync(runtime, {recursive: true, force: true});
-const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || Date.now();
+const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
 const montado = montarEstadoTravado('revisao-b7a', {
   lado: 'porte', raiz: runtime, tema, instanteMs,
   cursoId: 'curso-b1', nomeCurso: 'Cálculo ILucas', pastaCurso: 'curso-b11f3',

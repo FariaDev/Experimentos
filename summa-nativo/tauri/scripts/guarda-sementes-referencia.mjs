@@ -82,21 +82,26 @@ function rodarGit(raiz, args) {
 
 /** @param {string} raiz @param {string[]} chavesAtuais @returns {string[]} */
 export function conferirEncolhimento(raiz, chavesAtuais) {
+  return conferirEncolhimentoDeLista(raiz, {
+    arquivo: ARQUIVO_REFERENCIA,
+    linhasAtuais: chavesAtuais,
+    lerBase: (texto) => lerReferenciaTexto(texto).chaves,
+    mensagem: (chave) => `${ARQUIVO_REFERENCIA}: referência ganhou linha "${chave}" em relação a ${REF_BASE}; `
+      + 'esperado somente remover linhas da referência (formato caminho::simbolo). Edição para acrescentar chave exige mudança explícita em '
+      + `${REF_BASE}; remova a linha nova.`,
+  });
+}
+
+/** @param {string} raiz @param {{arquivo: string, linhasAtuais: string[], lerBase: (texto: string) => string[], mensagem: (linha: string) => string}} opcoes @returns {string[]} */
+export function conferirEncolhimentoDeLista(raiz, {arquivo, linhasAtuais, lerBase, mensagem}) {
   const existe = rodarGit(raiz, ['rev-parse', '--verify', '--quiet', `${REF_BASE}^{commit}`]);
   if (!existe || existe.status !== 0) return [];
   const prefixo = rodarGit(raiz, ['rev-parse', '--show-prefix']);
   if (!prefixo || prefixo.status !== 0) return [];
   const rel = prefixo.stdout.trim().replace(/\/+$/, '');
-  const noRepo = rel ? `${rel}/${ARQUIVO_REFERENCIA}` : ARQUIVO_REFERENCIA;
+  const noRepo = rel ? `${rel}/${arquivo}` : arquivo;
   const base = rodarGit(raiz, ['show', `${REF_BASE}:${noRepo}`]);
   if (!base || base.status !== 0) return [];
-  const chavesBase = new Set(lerReferenciaTexto(base.stdout).chaves);
-  const erros = [];
-  for (const chave of chavesAtuais) {
-    if (chavesBase.has(chave)) continue;
-    erros.push(`${ARQUIVO_REFERENCIA}: referência ganhou linha "${chave}" em relação a ${REF_BASE}; `
-      + 'esperado somente remover linhas da referência (formato caminho::simbolo). Edição para acrescentar chave exige mudança explícita em '
-      + `${REF_BASE}; remova a linha nova.`);
-  }
-  return erros;
+  const linhasBase = new Set(lerBase(base.stdout));
+  return linhasAtuais.filter((linha) => !linhasBase.has(linha)).map(mensagem);
 }

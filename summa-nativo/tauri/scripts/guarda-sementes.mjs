@@ -10,7 +10,9 @@
    (`scripts/guarda-sementes-referencia.txt`, linhas `caminho::simbolo`),
    que por sua vez não pode ganhar linha em relação a
    `origin/summa-nativo/fase-1` quando o ref/arquivo existem nele (checkout
-   raso do CI pula a comparação). Caminhos normalizam `\` -> `/` e CRLF.
+   raso do CI pula a comparação); a lista `scripts/estado-travado/MODULO.txt`
+   segue o mesmo teto contra `origin/summa-nativo/fase-1`. Caminhos
+   normalizam `\` -> `/` e CRLF.
 
    Definição verificável de função de semente, no escopo `scripts/`,
    `casca-real/*.mjs` e `src-tauri/src/` (o módulo travado é o único lugar
@@ -34,7 +36,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {conferirEncolhimento, conferirTeto, lerReferencia, normalizarCaminho, chaveDe} from './guarda-sementes-referencia.mjs';
+import {REF_BASE, chaveDe, conferirEncolhimento, conferirEncolhimentoDeLista, conferirTeto, lerReferencia, normalizarCaminho} from './guarda-sementes-referencia.mjs';
 
 const DIRETORIO_MODULO = 'scripts/estado-travado';
 const ARQUIVO_LISTA_MODULO = 'scripts/estado-travado/MODULO.txt';
@@ -369,6 +371,18 @@ function lerAllowlist(raiz) {
   return {entradas, erros};
 }
 
+/** @param {string} bruta @returns {string} */
+function normalizarLinhaModulo(bruta) {
+  const linha = bruta.trim();
+  if (!linha || linha.startsWith('#')) return '';
+  return normalizarCaminho(linha);
+}
+
+/** @param {string} texto @returns {string[]} */
+function extrairLinhasModulo(texto) {
+  return texto.replace(/\r\n/g, '\n').split('\n').map(normalizarLinhaModulo).filter(Boolean);
+}
+
 /** @param {string} raiz @returns {{arquivos: Set<string>, erros: string[]}} */
 function lerModulo(raiz) {
   const dir = path.join(raiz, ...DIRETORIO_MODULO.split('/'));
@@ -384,10 +398,10 @@ function lerModulo(raiz) {
   const linhas = fs.readFileSync(arquivoLista, 'utf8').replace(/\r\n/g, '\n').split('\n');
   const vistos = new Set();
   for (const [indice, bruta] of linhas.entries()) {
+    const normal = normalizarLinhaModulo(bruta);
+    if (!normal) continue;
     const linha = bruta.trim();
-    if (!linha || linha.startsWith('#')) continue;
     const rotulo = `${ARQUIVO_LISTA_MODULO}:${indice + 1}`;
-    const normal = normalizarCaminho(linha);
     const valido = /^scripts\/estado-travado\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(normal)
       && normal !== ARQUIVO_LISTA_MODULO && !normal.endsWith('/MODULO.txt');
     if (!valido) {
@@ -439,7 +453,14 @@ function executar(raiz) {
   }
   const {entradas, erros: errosAllowlist} = lerAllowlist(raiz);
   const referencia = lerReferencia(raiz);
-  const erros = [...errosAllowlist, ...referencia.erros, ...modulo.erros, ...conferirTeto(entradas, referencia.chaves),
+  const errosModulo = [...modulo.erros, ...conferirEncolhimentoDeLista(raiz, {
+    arquivo: ARQUIVO_LISTA_MODULO,
+    linhasAtuais: [...modulo.arquivos],
+    lerBase: extrairLinhasModulo,
+    mensagem: (linha) => `${ARQUIVO_LISTA_MODULO}: lista do módulo ganhou linha "${linha}" em relação a ${REF_BASE}; `
+      + `recebido ${linha}; esperado somente remover linhas da lista ou edição explícita no ref (formato scripts/estado-travado/<arquivo>, uma por linha).`,
+  })];
+  const erros = [...errosAllowlist, ...referencia.erros, ...errosModulo, ...conferirTeto(entradas, referencia.chaves),
     ...conferirEncolhimento(raiz, [...referencia.chaves])];
   const permitidos = new Map(entradas.map((e) => [chaveDe(e.caminho, e.simbolo), e]));
   const usados = new Set();
