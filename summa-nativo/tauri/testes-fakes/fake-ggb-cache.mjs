@@ -22,15 +22,26 @@ export function normalizarIdFakeGgb(id) {
   /** @type {string[]} */
   const pilha = [];
   for (const segmento of `${id}.b64`.split(separadores)) {
-    const nome = windows ? segmento.replace(/[ .]+$/, '') : segmento;
-    if (!nome || nome === '.') continue;
-    if (nome === '..') {
+    if (!segmento) continue;
+    if (windows) {
+      if (segmento === '.') continue;
+      if (segmento === '..') {
+        if (!pilha.length) return null;
+        pilha.pop();
+        continue;
+      }
+      const nome = segmento.replace(/[ .]+$/, '');
+      if (!nome || nome === '.' || nome === '..' || nome.includes(':')) return null;
+      pilha.push(nome);
+      continue;
+    }
+    if (segmento === '.') continue;
+    if (segmento === '..') {
       if (!pilha.length) return null;
       pilha.pop();
       continue;
     }
-    if (windows && nome.includes(':')) return null;
-    pilha.push(nome);
+    pilha.push(segmento);
   }
   return pilha;
 }

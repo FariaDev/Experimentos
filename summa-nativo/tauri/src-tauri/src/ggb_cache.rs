@@ -35,22 +35,32 @@ fn normalizar_id(id: &str) -> Option<Vec<String>> {
     let nome = format!("{id}.b64");
     let mut pilha: Vec<String> = Vec::new();
     for segmento in nome.split(separador_cache) {
-        let segmento = if cfg!(windows) {
-            segmento.trim_end_matches([' ', '.'])
-        } else {
-            segmento
-        };
+        if segmento.is_empty() {
+            continue;
+        }
+        if cfg!(windows) {
+            if segmento == "." {
+                continue;
+            }
+            if segmento == ".." {
+                pilha.pop()?;
+                continue;
+            }
+            /* O Windows apara espaços/pontos finais do componente; nunca
+               deixar ".." virar vazio (fuga que o CI windows pegou). */
+            let nome = segmento.trim_end_matches([' ', '.']);
+            if nome.is_empty() || nome == "." || nome == ".." || nome.contains(':') {
+                return None;
+            }
+            pilha.push(nome.to_string());
+            continue;
+        }
         match segmento {
-            "" | "." => continue,
+            "." => continue,
             ".." => {
                 pilha.pop()?;
             }
-            outro => {
-                if cfg!(windows) && outro.contains(':') {
-                    return None;
-                }
-                pilha.push(outro.to_string());
-            }
+            outro => pilha.push(outro.to_string()),
         }
     }
     Some(pilha)
