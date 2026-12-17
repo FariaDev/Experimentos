@@ -125,6 +125,9 @@ const MSG = {
   sessionChangedUndo: 'A sessão mudou; reabra as anotações antes de desfazer.',
   questionRequired: 'Escreva a questão do item para guardar.',
   solutionRequired: 'Escreva a resposta certa do item para guardar.',
+  /* `review.error.bookMissing` dos locales fiéis; o texto em inglês entra
+     por `deps.textoLivroSumiu` quando a UI está em en. */
+  bookMissing: 'O livro deste cartão não está mais no Livros. Nada foi gravado.',
   storeTooBig: 'O Caderno ficou grande demais para salvar esta alteração. Os itens existentes foram mantidos.',
   pickAnswer: 'Escolha uma resposta do tutor para preparar a revisão.',
   draftTooBig: 'A sugestão do tutor veio grande demais.',
@@ -2042,6 +2045,14 @@ function criarMetodosEstudo(deps) {
       const bookRef = (p.key || p.item)?.ref?.path;
       const editingBook = ehLivroKey(bookRef) && (p.mode === 'remove' || (p.mode === 'edit' && p.key?.ref));
       const addingBook = ehLivroKey(bookRef) && p.mode === 'add' && p.courseId === bookRef;
+      /* `review-save` fiel (`study-records-host.cjs:117`): o `add` num livro
+         confere se o livro ainda está no Livros ANTES das guardas; sem ele o
+         erro é o de livro sumido (não `err.busy.*`). */
+      if (addingBook && typeof deps.livroReferenciaExiste === 'function'
+        && !(await deps.livroReferenciaExiste(bookRef))) {
+        const texto = typeof deps.textoLivroSumiu === 'function' ? deps.textoLivroSumiu() : MSG.bookMissing;
+        throw new Error(texto || MSG.bookMissing);
+      }
       const book = editingBook || addingBook;
       if (!book) afirmarSemMutacao();
       afirmarSemNavegacao();

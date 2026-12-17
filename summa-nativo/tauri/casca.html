@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-crrJKtkG+bU1Q+SfLHJVeZhHYjYw63j8ml2v9cXCLLQ=' 'wasm-unsafe-eval' 'sha256-crrJKtkG+bU1Q+SfLHJVeZhHYjYw63j8ml2v9cXCLLQ=' 'sha256-crrJKtkG+bU1Q+SfLHJVeZhHYjYw63j8ml2v9cXCLLQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wTVdgW/lLgHnOBVdnjAZjdF2gJHz+V3qKDSejpVYT3U=' 'wasm-unsafe-eval' 'sha256-wTVdgW/lLgHnOBVdnjAZjdF2gJHz+V3qKDSejpVYT3U=' 'sha256-wTVdgW/lLgHnOBVdnjAZjdF2gJHz+V3qKDSejpVYT3U='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -9487,6 +9487,9 @@ const MSG = {
   sessionChangedUndo: 'A sessão mudou; reabra as anotações antes de desfazer.',
   questionRequired: 'Escreva a questão do item para guardar.',
   solutionRequired: 'Escreva a resposta certa do item para guardar.',
+  /* `review.error.bookMissing` dos locales fiéis; o texto em inglês entra
+     por `deps.textoLivroSumiu` quando a UI está em en. */
+  bookMissing: 'O livro deste cartão não está mais no Livros. Nada foi gravado.',
   storeTooBig: 'O Caderno ficou grande demais para salvar esta alteração. Os itens existentes foram mantidos.',
   pickAnswer: 'Escolha uma resposta do tutor para preparar a revisão.',
   draftTooBig: 'A sugestão do tutor veio grande demais.',
@@ -11404,6 +11407,14 @@ function criarMetodosEstudo(deps) {
       const bookRef = (p.key || p.item)?.ref?.path;
       const editingBook = ehLivroKey(bookRef) && (p.mode === 'remove' || (p.mode === 'edit' && p.key?.ref));
       const addingBook = ehLivroKey(bookRef) && p.mode === 'add' && p.courseId === bookRef;
+      /* `review-save` fiel (`study-records-host.cjs:117`): o `add` num livro
+         confere se o livro ainda está no Livros ANTES das guardas; sem ele o
+         erro é o de livro sumido (não `err.busy.*`). */
+      if (addingBook && typeof deps.livroReferenciaExiste === 'function'
+        && !(await deps.livroReferenciaExiste(bookRef))) {
+        const texto = typeof deps.textoLivroSumiu === 'function' ? deps.textoLivroSumiu() : MSG.bookMissing;
+        throw new Error(texto || MSG.bookMissing);
+      }
       const book = editingBook || addingBook;
       if (!book) afirmarSemMutacao();
       afirmarSemNavegacao();
@@ -11700,6 +11711,26 @@ const SPEC_CONTADOR_B7 = {
  *   lerAtividadesLegadas?: () => Promise<{items: Record<string, any>[], states: Record<string, any>}>}} deps
  */
 function criarMetodosCartaoAtividades(deps) {
+  /* Guarda de navegação/mutação fiéis injetadas pelo shim-boot (a loja
+     `livre-metodos`): fakes antigos sem elas seguem como antes. */
+  const emNavegacao = typeof deps.emNavegacao === 'function' ? deps.emNavegacao : () => false;
+  const sessaoMudou = () => emNavegacao() === true;
+  const mutacaoAtivaPorta = typeof deps.mutacaoAtiva === 'function' ? deps.mutacaoAtiva : () => false;
+  const esperarMutacaoPorta = typeof deps.esperarMutacao === 'function' ? deps.esperarMutacao : null;
+  const comMutacaoPorta = typeof deps.comMutacao === 'function' ? deps.comMutacao : null;
+  /**
+   * O `activityMutate` fiel (`desk-guards-host.cjs:42-44`): espera a gravação
+   * Livre em curso e recusa a navegação com `err.busy.operation` (o
+   * `comMutacao` da loja faz as duas coisas). Navegação já em voo pula a
+   * espera — o fiel recusa no `beginFreeMutation`, não espera a troca.
+   * @template T @param {string} rotulo @param {() => Promise<T>} operacao
+   * @returns {Promise<T>}
+   */
+  async function mutacaoDeAtividade(rotulo, operacao) {
+    if (mutacaoAtivaPorta() && !sessaoMudou() && esperarMutacaoPorta) await esperarMutacaoPorta();
+    if (!comMutacaoPorta) return operacao();
+    return comMutacaoPorta(rotulo, operacao);
+  }
   /* Preguiçoso: a fábrica pode nascer na semente do boot, antes de o ESM
      do renderer publicar `__summaB7`; capturar então guardaria o
      fallback vazio do boot para sempre (medido na fatia 12 para os
@@ -11873,7 +11904,12 @@ function criarMetodosCartaoAtividades(deps) {
   }
 
   async function activityScope() {
-    return escopoAtividade();
+    /* `activeScope` fiel (`activity-host.cjs:47-48` via `current()`): com a
+       navegação em voo o `activityScopeIsCurrent` é falso e o canal recusa
+       com `err.session.changed`. */
+    const escopo = await escopoAtividade();
+    if (sessaoMudou()) throw new Error('A sessão mudou.');
+    return escopo;
   }
 
   function itemLeve(item) {
@@ -11888,6 +11924,9 @@ function criarMetodosCartaoAtividades(deps) {
 
   async function activityList() {
     const escopo = await escopoAtividade();
+    /* `list` fiel (`activity-host.cjs:174`): o `current()` recusa com
+       `err.session.changed` quando a navegação está em voo. */
+    if (sessaoMudou()) throw new Error('A sessão mudou.');
     const store = await semearPrevia(await lerAtividades());
     const items = store.items
       .filter((item) => item.conversationId === escopo.conversationId)
@@ -11914,6 +11953,9 @@ function criarMetodosCartaoAtividades(deps) {
   }
 
   async function activityRead(consulta = {}) {
+    /* `requireScope` fiel (`activity-host.cjs:50`): navegação em voo invalida
+       o escopo antes de qualquer leitura. */
+    if (sessaoMudou()) throw new Error('A sessão mudou; reabra a atividade.');
     const escopo = await escopoAtividade();
     const store = await lerAtividades();
     const item = exigirItem(store, {...consulta, _escopo: escopo});
@@ -11953,6 +11995,7 @@ function criarMetodosCartaoAtividades(deps) {
   }
 
   async function activityStateGet(consulta = {}) {
+    if (sessaoMudou()) throw new Error('A sessão mudou; reabra a atividade.');
     const escopo = await escopoAtividade();
     const store = await lerAtividades();
     const item = exigirItem(store, {...consulta, _escopo: escopo});
@@ -11960,13 +12003,20 @@ function criarMetodosCartaoAtividades(deps) {
   }
 
   async function activityStateSave(consulta = {}) {
-    const escopo = await escopoAtividade();
-    const store = await lerAtividades();
-    const item = exigirItem(store, {...consulta, _escopo: escopo});
-    const {values, attempt} = validarEstadoAtividade(consulta.state);
-    store.states[chaveEstado(item)] = {values, attempt, updatedAt: agora()};
-    await gravarAtividades(store);
-    return {ok: true};
+    if (sessaoMudou()) throw new Error('A sessão mudou; reabra a atividade.');
+    return mutacaoDeAtividade('activity-state', async () => {
+      /* `stateSave` fiel (`activity-host.cjs:168-173`): o escopo é revalidado
+         dentro da exclusão, depois da espera — a navegação que começou no
+         meio recusa com `err.activity.sessionChangedNotSaved`. */
+      if (sessaoMudou()) throw new Error('A sessão mudou; o estado não foi salvo.');
+      const escopo = await escopoAtividade();
+      const store = await lerAtividades();
+      const item = exigirItem(store, {...consulta, _escopo: escopo});
+      const {values, attempt} = validarEstadoAtividade(consulta.state);
+      store.states[chaveEstado(item)] = {values, attempt, updatedAt: agora()};
+      await gravarAtividades(store);
+      return {ok: true};
+    });
   }
 
   function emitirAtividade(carga) {
@@ -11976,15 +12026,12 @@ function criarMetodosCartaoAtividades(deps) {
   }
 
   /**
-   * Publica um spec (prévia medida no host Electron; aqui, a prévia semeada ou
-   * o spec completo) na loja isolada: grava o documento no protocolo e indexa.
+   * O `publish` fiel (`activity-host.cjs:91-137`): o `guard()` revalida o
+   * escopo dentro do `activityMutate` (espera a gravação Livre em curso,
+   * recusa a navegação com `err.busy.operation`) antes de indexar.
    * @param {Record<string, any>} entrada {scopeRef, previaId?, spec?, toolCallId?}
    */
-  async function activityPublishPreview(entrada = {}) {
-    const escopo = await escopoAtividade();
-    if (entrada.scopeRef !== escopo.scopeRef) {
-      throw new Error('A sessão mudou; a atividade não foi publicada.');
-    }
+  async function publicarAtividade(entrada = {}) {
     let store = await semearPrevia(await lerAtividades());
     let brutoSpec = entrada.spec;
     if (brutoSpec === undefined && entrada.previaId !== undefined) {
@@ -12000,34 +12047,56 @@ function criarMetodosCartaoAtividades(deps) {
     const spec = normalizarSpecAtividade(brutoSpec);
     const hash = sha256HexTexto(JSON.stringify(spec)).slice(0, 32);
     const toolCallId = typeof entrada.toolCallId === 'string' ? entrada.toolCallId : '';
-    const repetido = toolCallId
-      ? store.items.find((n) => n.toolCallId === toolCallId && n.hash === hash && n.conversationId === escopo.conversationId)
-      : null;
-    if (repetido) return itemLeve(repetido);
-    const daConversa = store.items.filter((n) => n.conversationId === escopo.conversationId);
-    if (daConversa.length >= MAX_ITENS_ATIVIDADE) {
-      throw new Error(`a sessão já tem ${MAX_ITENS_ATIVIDADE} atividades; não é possível publicar mais nesta sessão.`);
-    }
-    const id = `act-${sha256HexTexto(`${escopo.conversationId}\u0000${toolCallId || entrada.previaId || ''}\u0000${hash}`).slice(0, 16)}`;
-    const versao = Math.max(0, ...store.items.filter((n) => n.id === id).map((n) => n.version)) + 1;
-    const tema = deps.temaAtual?.() || 'system';
-    const documento = montarDocumentoAtividade(spec, {id, version: versao, hash, theme: tema}, ajudantes.documentThemeCss(tema, 'graphite'), {
-      corpoPeca: deps.montarCorpoPeca, cssPeca: deps.cssRoteiroPeca, idioma: deps.idiomaAtividade?.(),
+    return mutacaoDeAtividade('activity-publish', async () => {
+      const escopo = await escopoAtividade();
+      /* `guard()` fiel (`activity-host.cjs:113-115`): depois da espera a
+         sessão precisa continuar a mesma. */
+      if (sessaoMudou() || entrada.scopeRef !== escopo.scopeRef) {
+        throw new Error('A sessão mudou; a atividade não foi publicada.');
+      }
+      store = await lerAtividades();
+      const repetido = toolCallId
+        ? store.items.find((n) => n.toolCallId === toolCallId && n.hash === hash && n.conversationId === escopo.conversationId)
+        : null;
+      if (repetido) return itemLeve(repetido);
+      const daConversa = store.items.filter((n) => n.conversationId === escopo.conversationId);
+      if (daConversa.length >= MAX_ITENS_ATIVIDADE) {
+        throw new Error(`a sessão já tem ${MAX_ITENS_ATIVIDADE} atividades; não é possível publicar mais nesta sessão.`);
+      }
+      const id = `act-${sha256HexTexto(`${escopo.conversationId}\u0000${toolCallId || entrada.previaId || ''}\u0000${hash}`).slice(0, 16)}`;
+      const versao = Math.max(0, ...store.items.filter((n) => n.id === id).map((n) => n.version)) + 1;
+      const tema = deps.temaAtual?.() || 'system';
+      const documento = montarDocumentoAtividade(spec, {id, version: versao, hash, theme: tema}, ajudantes.documentThemeCss(tema, 'graphite'), {
+        corpoPeca: deps.montarCorpoPeca, cssPeca: deps.cssRoteiroPeca, idioma: deps.idiomaAtividade?.(),
+      });
+      await deps.invoke('casca_atividade_doc_gravar', {id, versao, html: documento});
+      const item = {
+        id, version: versao, hash,
+        conversationId: escopo.conversationId, generation: escopo.generation, courseId: escopo.courseId,
+        toolCallId, scopeRef: escopo.scopeRef, createdAt: agora(), spec,
+        /* R9: peça publicada pelo tutor carrega o `pieceCallId` do store
+           fiel, sem o qual o quadro nem reconheceria a peça da matéria. */
+        ...(spec.peca && toolCallId ? {pieceCallId: toolCallId} : {}),
+      };
+      store.items.push(item);
+      await gravarAtividades(store);
+      const leve = itemLeve(item);
+      emitirAtividade({status: 'published', activity: leve, scope: escopo});
+      return leve;
     });
-    await deps.invoke('casca_atividade_doc_gravar', {id, versao, html: documento});
-    const item = {
-      id, version: versao, hash,
-      conversationId: escopo.conversationId, generation: escopo.generation, courseId: escopo.courseId,
-      toolCallId, scopeRef: escopo.scopeRef, createdAt: agora(), spec,
-      /* R9: peça publicada pelo tutor carrega o `pieceCallId` do store
-         fiel, sem o qual o quadro nem reconheceria a peça da matéria. */
-      ...(spec.peca && toolCallId ? {pieceCallId: toolCallId} : {}),
-    };
-    store.items.push(item);
-    await gravarAtividades(store);
-    const leve = itemLeve(item);
-    emitirAtividade({status: 'published', activity: leve, scope: escopo});
-    return leve;
+  }
+
+  /**
+   * Publica um spec (prévia medida no host Electron; aqui, a prévia semeada ou
+   * o spec completo) na loja isolada: grava o documento no protocolo e indexa.
+   * Canal do renderer: o `publishPreview` fiel (`activity-host.cjs:154-160`)
+   * chama `requireScope` antes de resolver o rascunho — navegação em voo
+   * recusa com o texto de reabrir a atividade.
+   * @param {Record<string, any>} entrada {scopeRef, previaId?, spec?, toolCallId?}
+   */
+  async function activityPublishPreview(entrada = {}) {
+    if (sessaoMudou()) throw new Error('A sessão mudou; reabra a atividade.');
+    return publicarAtividade(entrada);
   }
 
   /* ---- Loja interna por conversa (R9) ----
@@ -12459,14 +12528,21 @@ function criarMetodosCartaoAtividades(deps) {
 
   return {
     metodos,
-    /* Uso interno do boot (R9): a loja por conversa que o quadro-open
-       consome; não é método do renderer. */
+    /* Uso interno do boot (R9 + ponte MCP): a loja por conversa que o
+       quadro-open consome; não é método do renderer. */
     lojaAtividades: {
       listar: listarAtividadesDaConversa,
       estadoDe: estadoDeItem,
       gravarEstado: gravarEstadoItem,
       publicarCopia: publicarCopiaAtividade,
     },
+    /* O `captureActivityScope` fiel (`boot-host.mts:259`) é cru — sem a
+       checagem de vigência do canal `activity-scope` — porque a ponte do
+       tutor captura antes de medir e o `guard()` do publish revalida. */
+    capturarEscopoAtividade: escopoAtividade,
+    /* O `publish` da ponte (`activityBridge.publish` fiel): sem o
+       `requireScope` do canal do renderer. */
+    publicarAtividadeDaPonte: publicarAtividade,
     registrar(registrarReal, registrarEvento) {
       for (const nome of Object.keys(metodos)) registrarReal(nome, 'B.7');
       registrarEvento('onActivity', (ouvinte) => {
@@ -15551,10 +15627,12 @@ function criarMateriaisLivres(sessoes, deps) {
   /**
    * Gera os bytes do PDF pela janela escondida do porte e aplica as
    * conferências de saída (assinatura e teto de bytes da loja Rust).
+   * O relatório cru (`modelo`/`opcoes`/`diagnosticos`/modelo de página) sobe
+   * junto para a prévia do material usar o mesmo caminho.
    * @param {{title: string, markdown: string, model: any, options: any, context: string}} pedido
-   * @returns {Promise<{bytes: Uint8Array, modelo: any, opcoes: any}>}
+   * @returns {Promise<{bytes: Uint8Array, relatorio: any}>}
    */
-  async function gerarBytesPdf(pedido) {
+  async function gerarRelatorioPdf(pedido) {
     if (typeof deps.gerarPdf !== 'function') {
       throw new ErroLivre('INDISPONIVEL', 'gerar o PDF do material não está ligado nesta casca');
     }
@@ -15567,6 +15645,16 @@ function criarMateriaisLivres(sessoes, deps) {
       throw new ErroLivre('TOO_BIG', `conteúdo do PDF acima do teto: recebido ${bytes.length} bytes; o teto é ${MAX_BYTES_MATERIAL_LIVRE} bytes.`);
     }
     if (!temAssinaturaPdf(bytes)) throw new ErroLivre('BAD_PDF', 'o PDF gerado não confere');
+    return {bytes, relatorio};
+  }
+
+  /**
+   * O `savePdf` do host fiel na forma que o `saveMaterial` consome.
+   * @param {{title: string, markdown: string, model: any, options: any, context: string}} pedido
+   * @returns {Promise<{bytes: Uint8Array, modelo: any, opcoes: any}>}
+   */
+  async function gerarBytesPdf(pedido) {
+    const {bytes, relatorio} = await gerarRelatorioPdf(pedido);
     return {bytes, modelo: relatorio.modelo ?? pedido.model, opcoes: relatorio.opcoes ?? pedido.options};
   }
 
@@ -16014,7 +16102,7 @@ function criarMateriaisLivres(sessoes, deps) {
     return recuperados;
   }
 
-  return {importarPdf, importarPdfSoltado, salvarMaterial, salvarMaterialCurso, promover, adicionarMaterialCurso, recuperarPromocoes};
+  return {importarPdf, importarPdfSoltado, salvarMaterial, salvarMaterialCurso, promover, adicionarMaterialCurso, recuperarPromocoes, gerarRelatorioPdf};
 }
 
 {criarMateriaisLivres};
@@ -19046,6 +19134,135 @@ function criarHostRevisao(deps) {
     /** @returns {number} propostas vivas (ainda sem liquidação) */
     pendentesCount: () => pendentes.size,
   };
+}
+
+/* Prévia do PDF do material (porta de `desk/material-preview-host.cjs` da
+   1.5.3): bytes transitórios (nada é gravado), um pedido por vez com
+   cancelamento, payload conferido campo a campo e o escopo do material
+   conferido antes de renderizar e depois do render — o `scopeIsCurrent`
+   fiel (`boot-host.mts:384`) é falso durante a navegação e quando o curso,
+   a sessão ou a sessão Livre mudam. */
+
+
+const TEXTOS_PREVIA = {
+  'pt-BR': {
+    invalid: 'Prévia inválida: {field} recebeu {received}; esperado {expected}.',
+    sessionChanged: 'A sessão mudou.',
+    cancelled: 'Prévia cancelada; gere novamente.',
+  },
+  en: {
+    invalid: 'Invalid preview: {field} received {received}; expected {expected}.',
+    sessionChanged: 'The session changed.',
+    cancelled: 'Preview cancelled; generate it again.',
+  },
+};
+
+/** @param {unknown} valor @param {number} max @param {number} [min] @returns {boolean} */
+const ehTexto = (valor, max, min = 1) => typeof valor === 'string' && valor.length >= min && valor.length <= max;
+
+/**
+ * Os campos do pedido de prévia (o `PREVIEW_FIELDS` fiel de
+ * material-preview-host.cjs:12-20); `modelosConhecidos` é o catálogo de
+ * modelos do PDF (`MODEL_IDS` de materials/model.mjs).
+ * @param {ReadonlyArray<string>} modelosConhecidos
+ * @returns {Array<[string, (valor: unknown) => boolean, string]>}
+ */
+function camposDaPrevia(modelosConhecidos) {
+  return [
+    ['title', (v) => v === undefined || ehTexto(v, 120, 0), 'string(0..120)'],
+    ['markdown', (v) => ehTexto(v, 262144) && String(v).trim() !== '', 'string(1..262144)'],
+    ['revision', (v) => ehTexto(v, 128), 'string(1..128)'],
+    ['requestId', (v) => ehTexto(v, 64), 'string(1..64)'],
+    ['model', (v) => v === undefined || (typeof v === 'string' && modelosConhecidos.includes(v)), modelosConhecidos.join('|')],
+    ['options', (v) => v === undefined || (!!v && typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length <= 2000), 'object(JSON ..2000)'],
+  ];
+}
+
+/**
+ * @param {{
+ *   renderPdf: (pedido: any) => Promise<any>,
+ *   capturarEscopo: () => any,
+ *   escopoVigente: (escopo: any) => boolean,
+ *   modelosConhecidos: ReadonlyArray<string>,
+ *   idioma?: () => string,
+ *   contextName?: () => string,
+ * }} deps
+ */
+function criarHostPreviaMaterial(deps) {
+  const {renderPdf, capturarEscopo, escopoVigente, modelosConhecidos} = deps;
+  const idioma = deps.idioma || (() => 'pt-BR');
+  const contextName = deps.contextName || (() => '');
+  const campos = camposDaPrevia(modelosConhecidos);
+  /** @type {{requestId: string, escopo: any, controller: AbortController} | null} */
+  let job = null;
+
+  /** @param {string} chave @param {Record<string, string>} [variaveis] @returns {string} */
+  function texto(chave, variaveis = {}) {
+    const tabela = TEXTOS_PREVIA[idioma() === 'en' ? 'en' : 'pt-BR'];
+    return tabela[chave].replace(/\{(\w+)\}/g, (_marca, nome) => String(variaveis[nome] ?? `{${nome}}`));
+  }
+
+  /** @param {string} field @param {unknown} value @param {string} expected @returns {Error} */
+  function erroDeCampo(field, value, expected) {
+    return new Error(texto('invalid', {field, received: descreverRecebido(value), expected}));
+  }
+
+  /** @param {unknown} payload */
+  function afirmarPayloadPrevia(payload) {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw erroDeCampo('payload', payload, 'object');
+    for (const [field, valido, expected] of campos) {
+      if (!valido(payload[field])) throw erroDeCampo(field, payload[field], expected);
+    }
+  }
+
+  /** @param {string} [requestId] @returns {boolean} */
+  function cancelar(requestId) {
+    if (job && (!requestId || job.requestId === requestId)) {
+      job.controller.abort();
+      job = null;
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * O `preview` fiel (material-preview-host.cjs:60-88): o escopo é conferido
+   * antes de renderizar (`err.session.changed`) e depois do render
+   * (`err.preview.cancelled`, junto com cancelamento e pedido superado).
+   * @param {any} payload
+   */
+  async function previa(payload) {
+    afirmarPayloadPrevia(payload);
+    const {title = '', markdown, revision, requestId, model, options} = payload;
+    const escopo = capturarEscopo();
+    if (!escopoVigente(escopo)) throw new Error(texto('sessionChanged'));
+    cancelar();
+    const corrente = {requestId, escopo, controller: new AbortController()};
+    job = corrente;
+    try {
+      const renderizado = await renderPdf({title, markdown, model, options, context: contextName(), signal: corrente.controller.signal, timeoutMs: 60000});
+      if (job !== corrente || corrente.controller.signal.aborted || !escopoVigente(escopo)) throw new Error(texto('cancelled'));
+      return {
+        requestId, revision, pdf: new Uint8Array(renderizado.buffer), sha256: renderizado.sha256,
+        diagnostics: renderizado.diagnostics || [], templateHash: renderizado.templateHash || null,
+        model: renderizado.model || 'livre', options: renderizado.options || {},
+        columns: renderizado.columns || 1, columnsAuto: renderizado.columnsAuto === true,
+        columnsLabel: renderizado.columnsLabel || '', fit: renderizado.fit || null,
+      };
+    } finally {
+      if (job === corrente) job = null;
+    }
+  }
+
+  /** O `material-preview-cancel` fiel (material-preview-host.cjs:89-95). @param {any} payload */
+  function cancelamento(payload) {
+    if (typeof payload?.requestId !== 'string' || payload.requestId.length > 64) {
+      throw erroDeCampo('requestId', payload?.requestId, 'string(0..64)');
+    }
+    return {cancelled: cancelar(payload.requestId)};
+  }
+
+  return {previa, cancelar, cancelamento};
 }
 
 /* Instruções completas do tutor no canal real de instruções da sessão
@@ -25031,7 +25248,7 @@ function addPassivityDismissal(value, today, redo) {
 return {cleanDismissals};
 })();
 
-const {isKnownModel, modelId, normalizeOptions, sanitizeMemory} = (() => {
+const {isKnownModel, MODEL_IDS, modelId, normalizeOptions, sanitizeMemory} = (() => {
 const core = (() => {
 // GERADO de core/materialmodel.bend por `bun core/build.mjs` — não editar à mão.
 // core/materialmodel.bend
@@ -26442,7 +26659,7 @@ function modelSignature(raw, optionsInput) {
   return `${id}|${Object.keys(options).sort().map((key) => `${key}=${JSON.stringify(options[key])}`).join(',')}`;
 }
 
-return {isKnownModel, modelId, normalizeOptions, sanitizeMemory};
+return {isKnownModel, MODEL_IDS, modelId, normalizeOptions, sanitizeMemory};
 })();
 
 /* Shim de boot (B.1) + leitor real (B.2) + tutor fake (B.3) + Conferir (B.5): cobre o boot
@@ -28530,6 +28747,12 @@ function bytesParaBase64(bytes) {
   return btoa(binario);
 }
 
+/** SHA-256 hex de bytes (materiais da Livre e prévia do material). @param {Uint8Array} bytes @returns {Promise<string>} */
+async function sha256HexBytes(bytes) {
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 /** Persiste o estado corrente no disco isolado, logando a falha sem lançar. */
 async function gravarEstadoImediato19() {
   try {
@@ -28595,10 +28818,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   apagarMaterial: (/** @type {string} */ caminho) => invoke('casca_free_material_apagar', {
     dirCasca: configCasca?.dir || '', caminho,
   }),
-  sha256Hex: async (/** @type {Uint8Array} */ bytes) => {
-    const digest = await crypto.subtle.digest('SHA-256', bytes);
-    return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-  },
+  sha256Hex: sha256HexBytes,
   novoId: () => crypto.randomUUID(),
   agoraIso: () => new Date().toISOString(),
   registrarReal, registrarChamada,
@@ -29518,6 +29738,23 @@ function obterEstudoB7() {
     textosSessaoMudou: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en'
       ? {salvar: 'The session changed; reopen the notes before saving.', desfazer: 'The session changed; reopen the notes before undoing.'}
       : {salvar: 'A sessão mudou; reabra as anotações antes de salvar.', desfazer: 'A sessão mudou; reabra as anotações antes de desfazer.'}),
+    /* `review.error.bookMissing` dos locales fiéis, no idioma da UI. */
+    textoLivroSumiu: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en'
+      ? "This card's book is no longer in Books. Nothing was saved."
+      : 'O livro deste cartão não está mais no Livros. Nada foi gravado.'),
+    /* O `bookReferenceExists` fiel (`review.cjs:150-158`): a pasta do livro
+       com `livro.pdf` e `indice.json` — a estante Rust (`casca_livros_listar`)
+       já exige o índice; o PDF é conferido pelo stat na mesma pasta. */
+    livroReferenciaExiste: async (/** @type {string} */ chave) => {
+      const id = typeof chave === 'string' && /^livro:[a-f0-9]{64}$/.test(chave) ? chave.slice(6) : '';
+      if (!id) return false;
+      const ids = await invoke('casca_livros_listar').catch(() => null);
+      if (!Array.isArray(ids) || !ids.includes(id)) return false;
+      const dir = typeof configCasca?.dir === 'string' ? configCasca.dir : '';
+      if (!dir) return false;
+      const info = await invoke('casca_stat_simples', {caminho: `${dir}/livros/${id}/livro.pdf`}).catch(() => null);
+      return Boolean(info && info.ehArquivo === true);
+    },
     cursoAtual: cursoAtualB7,
     chaveLegadaCurso,
     sementeDeProva: sementeDeProvaB7,
@@ -29805,8 +30042,10 @@ async function executarPedidoMesa(pedido) {
     };
     if (!mensagens.some((/** @type {any} */ m) => m.level === 'error') && !(medido.errors || []).length) {
       try {
-        const escopo = await cartao.metodos.activityScope();
-        const publicado = await cartao.activityPublishPreview({
+        /* `publishPreviewResult` fiel: a ponte publica pelo `publish` do host
+           (sem o requireScope do canal do renderer) com o escopo cru. */
+        const escopo = await cartao.capturarEscopoAtividade();
+        const publicado = await cartao.publicarAtividadeDaPonte({
           scopeRef: escopo.scopeRef, spec: specPlano(),
           toolCallId: typeof specPlano()?.toolCallId === 'string' ? specPlano().toolCallId : '',
         });
@@ -29820,8 +30059,8 @@ async function executarPedidoMesa(pedido) {
   if (pedido.kind === 'activity-publish') {
     const spec = specPlano();
     if (!spec || (!spec.html && !spec.js && !pedido.previaId)) throw new Error('A atividade precisa de html ou js: os dois vieram vazios.');
-    const escopo = await cartao.metodos.activityScope();
-    const publicado = await cartao.activityPublishPreview({
+    const escopo = await cartao.capturarEscopoAtividade();
+    const publicado = await cartao.publicarAtividadeDaPonte({
       scopeRef: escopo.scopeRef, spec,
       toolCallId: typeof spec?.toolCallId === 'string' ? spec.toolCallId : '',
     });
@@ -29838,8 +30077,8 @@ async function executarPedidoMesa(pedido) {
     const peca = obterPeca12();
     const payload = peca.montarPayloadPeca(plano);
     await verificarPecaExecutor12(payload.spec.peca);
-    const escopo = await cartao.metodos.activityScope();
-    const publicado = await cartao.activityPublishPreview({
+    const escopo = await cartao.capturarEscopoAtividade();
+    const publicado = await cartao.publicarAtividadeDaPonte({
       scopeRef: escopo.scopeRef, spec: payload.spec, toolCallId: payload.toolCallId,
     });
     return {
@@ -30447,6 +30686,12 @@ function obterCartaoB7() {
   cartaoB7 = criarMetodosCartaoAtividades({
     invoke, nucleos, ajudantes,
     agora: () => Date.now(),
+    /* Guardas da loja Livre (o `activityScopeIsCurrent`/`activityMutate`
+       fiéis: boot-host.mts:261 e desk-guards-host.cjs:42-44). */
+    emNavegacao: () => livreSessoes.navegacaoAtiva(),
+    mutacaoAtiva: () => livreSessoes.mutacaoAtiva(),
+    esperarMutacao: () => livreSessoes.esperarMutacao(),
+    comMutacao: (/** @type {string} */ rotulo, /** @type {any} */ fn) => livreSessoes.comMutacao(rotulo, fn),
     sessaoAtual: () => (escopoLegadoVar
       ? {sessionId: escopoLegadoVar.token, conversationId: escopoLegadoVar.token}
       : {sessionId: sessaoB7(), conversationId: sessaoB7()}),
@@ -32486,6 +32731,9 @@ function backupPreguicoso() {
       }
     }).catch(() => {});
     setInterval(() => {
+      /* `main.cjs:287` fiel: durante mutação Livre ou navegação o tique só
+         pula (nem erro, nem log, nem `auto()`). */
+      if (livreSessoes.mutacaoAtiva() || livreSessoes.navegacaoAtiva()) return;
       void backupCasca.auto().catch(() => {});
     }, 60000)?.unref?.();
   }
@@ -32503,6 +32751,49 @@ for (const nomeBackup of [
     return backupPreguicoso()[nomeBackup](...args);
   };
 }
+
+/* Prévia do PDF do material (`material-preview`/`material-preview-cancel`
+   fiéis, `boot-host.mts:381-388`): o `scopeIsCurrent` é falso durante a
+   navegação e quando curso, sessão ou sessão Livre mudam. */
+function escopoPreviaMaterial() {
+  return {
+    courseId: String(estadoEmMemoria.courseId || estadoEmMemoria.activeCourseId || ''),
+    session: sessaoB7(),
+    freeSessionId: String(estadoEmMemoria.free?.activeId || ''),
+  };
+}
+function escopoPreviaMaterialVigente(/** @type {any} */ escopo) {
+  if (livreSessoes.navegacaoAtiva()) return false;
+  const atual = escopoPreviaMaterial();
+  return escopo.courseId === atual.courseId && escopo.session === atual.session && escopo.freeSessionId === atual.freeSessionId;
+}
+const previaMaterial = criarHostPreviaMaterial({
+  renderPdf: async (/** @type {any} */ pedido) => {
+    const {bytes, relatorio} = await livreMateriais.gerarRelatorioPdf(pedido);
+    /* O relatório da página de impressão fala `model`/`options`
+       (material-print.mjs:138-139); os falsos dos testes usam
+       `modelo`/`opcoes` — os dois valem. */
+    return {
+      buffer: bytes,
+      sha256: await sha256HexBytes(bytes),
+      diagnostics: relatorio.diagnosticos ?? (Array.isArray(relatorio.diagnostics) ? relatorio.diagnostics : []),
+      templateHash: typeof relatorio.templateHash === 'string' ? relatorio.templateHash : null,
+      model: relatorio.modelo ?? relatorio.model ?? pedido.model,
+      options: relatorio.opcoes ?? relatorio.options ?? pedido.options,
+      columns: Number(relatorio.columns) || 1,
+      columnsAuto: relatorio.columnsAuto === true,
+      columnsLabel: typeof relatorio.columnsLabel === 'string' ? relatorio.columnsLabel : '',
+      fit: relatorio.fit && typeof relatorio.fit === 'object' ? relatorio.fit : null,
+    };
+  },
+  capturarEscopo: escopoPreviaMaterial,
+  escopoVigente: escopoPreviaMaterialVigente,
+  modelosConhecidos: MODEL_IDS,
+  idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
+  contextName: () => (estadoEmMemoria.courseId === ID_LIVRE ? '' : (cursoAtualB7().name || '')),
+});
+deskReal.materialPreview = previaMaterial.previa;
+deskReal.materialPreviewCancel = previaMaterial.cancelamento;
 
 /* Qualquer outra propriedade vira stub nomeado — inclusive chamadas feitas
    durante a avaliação dos módulos importados, antes do primeiro await. */

@@ -223,10 +223,12 @@ function criarMateriaisLivres(sessoes, deps) {
   /**
    * Gera os bytes do PDF pela janela escondida do porte e aplica as
    * conferências de saída (assinatura e teto de bytes da loja Rust).
+   * O relatório cru (`modelo`/`opcoes`/`diagnosticos`/modelo de página) sobe
+   * junto para a prévia do material usar o mesmo caminho.
    * @param {{title: string, markdown: string, model: any, options: any, context: string}} pedido
-   * @returns {Promise<{bytes: Uint8Array, modelo: any, opcoes: any}>}
+   * @returns {Promise<{bytes: Uint8Array, relatorio: any}>}
    */
-  async function gerarBytesPdf(pedido) {
+  async function gerarRelatorioPdf(pedido) {
     if (typeof deps.gerarPdf !== 'function') {
       throw new ErroLivre('INDISPONIVEL', 'gerar o PDF do material não está ligado nesta casca');
     }
@@ -239,6 +241,16 @@ function criarMateriaisLivres(sessoes, deps) {
       throw new ErroLivre('TOO_BIG', `conteúdo do PDF acima do teto: recebido ${bytes.length} bytes; o teto é ${MAX_BYTES_MATERIAL_LIVRE} bytes.`);
     }
     if (!temAssinaturaPdf(bytes)) throw new ErroLivre('BAD_PDF', 'o PDF gerado não confere');
+    return {bytes, relatorio};
+  }
+
+  /**
+   * O `savePdf` do host fiel na forma que o `saveMaterial` consome.
+   * @param {{title: string, markdown: string, model: any, options: any, context: string}} pedido
+   * @returns {Promise<{bytes: Uint8Array, modelo: any, opcoes: any}>}
+   */
+  async function gerarBytesPdf(pedido) {
+    const {bytes, relatorio} = await gerarRelatorioPdf(pedido);
     return {bytes, modelo: relatorio.modelo ?? pedido.model, opcoes: relatorio.opcoes ?? pedido.options};
   }
 
@@ -686,7 +698,7 @@ function criarMateriaisLivres(sessoes, deps) {
     return recuperados;
   }
 
-  return {importarPdf, importarPdfSoltado, salvarMaterial, salvarMaterialCurso, promover, adicionarMaterialCurso, recuperarPromocoes};
+  return {importarPdf, importarPdfSoltado, salvarMaterial, salvarMaterialCurso, promover, adicionarMaterialCurso, recuperarPromocoes, gerarRelatorioPdf};
 }
 
 export {criarMateriaisLivres};

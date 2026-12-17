@@ -216,6 +216,26 @@ const SPEC_CONTADOR_B7 = {
  *   lerAtividadesLegadas?: () => Promise<{items: Record<string, any>[], states: Record<string, any>}>}} deps
  */
 function criarMetodosCartaoAtividades(deps) {
+  /* Guarda de navegação/mutação fiéis injetadas pelo shim-boot (a loja
+     `livre-metodos`): fakes antigos sem elas seguem como antes. */
+  const emNavegacao = typeof deps.emNavegacao === 'function' ? deps.emNavegacao : () => false;
+  const sessaoMudou = () => emNavegacao() === true;
+  const mutacaoAtivaPorta = typeof deps.mutacaoAtiva === 'function' ? deps.mutacaoAtiva : () => false;
+  const esperarMutacaoPorta = typeof deps.esperarMutacao === 'function' ? deps.esperarMutacao : null;
+  const comMutacaoPorta = typeof deps.comMutacao === 'function' ? deps.comMutacao : null;
+  /**
+   * O `activityMutate` fiel (`desk-guards-host.cjs:42-44`): espera a gravação
+   * Livre em curso e recusa a navegação com `err.busy.operation` (o
+   * `comMutacao` da loja faz as duas coisas). Navegação já em voo pula a
+   * espera — o fiel recusa no `beginFreeMutation`, não espera a troca.
+   * @template T @param {string} rotulo @param {() => Promise<T>} operacao
+   * @returns {Promise<T>}
+   */
+  async function mutacaoDeAtividade(rotulo, operacao) {
+    if (mutacaoAtivaPorta() && !sessaoMudou() && esperarMutacaoPorta) await esperarMutacaoPorta();
+    if (!comMutacaoPorta) return operacao();
+    return comMutacaoPorta(rotulo, operacao);
+  }
   /* Preguiçoso: a fábrica pode nascer na semente do boot, antes de o ESM
      do renderer publicar `__summaB7`; capturar então guardaria o
      fallback vazio do boot para sempre (medido na fatia 12 para os
@@ -389,7 +409,12 @@ function criarMetodosCartaoAtividades(deps) {
   }
 
   async function activityScope() {
-    return escopoAtividade();
+    /* `activeScope` fiel (`activity-host.cjs:47-48` via `current()`): com a
+       navegação em voo o `activityScopeIsCurrent` é falso e o canal recusa
+       com `err.session.changed`. */
+    const escopo = await escopoAtividade();
+    if (sessaoMudou()) throw new Error('A sessão mudou.');
+    return escopo;
   }
 
   function itemLeve(item) {
@@ -404,6 +429,9 @@ function criarMetodosCartaoAtividades(deps) {
 
   async function activityList() {
     const escopo = await escopoAtividade();
+    /* `list` fiel (`activity-host.cjs:174`): o `current()` recusa com
+       `err.session.changed` quando a navegação está em voo. */
+    if (sessaoMudou()) throw new Error('A sessão mudou.');
     const store = await semearPrevia(await lerAtividades());
     const items = store.items
       .filter((item) => item.conversationId === escopo.conversationId)
@@ -430,6 +458,9 @@ function criarMetodosCartaoAtividades(deps) {
   }
 
   async function activityRead(consulta = {}) {
+    /* `requireScope` fiel (`activity-host.cjs:50`): navegação em voo invalida
+       o escopo antes de qualquer leitura. */
+    if (sessaoMudou()) throw new Error('A sessão mudou; reabra a atividade.');
     const escopo = await escopoAtividade();
     const store = await lerAtividades();
     const item = exigirItem(store, {...consulta, _escopo: escopo});
@@ -469,6 +500,7 @@ function criarMetodosCartaoAtividades(deps) {
   }
 
   async function activityStateGet(consulta = {}) {
+    if (sessaoMudou()) throw new Error('A sessão mudou; reabra a atividade.');
     const escopo = await escopoAtividade();
     const store = await lerAtividades();
     const item = exigirItem(store, {...consulta, _escopo: escopo});
@@ -476,13 +508,20 @@ function criarMetodosCartaoAtividades(deps) {
   }
 
   async function activityStateSave(consulta = {}) {
-    const escopo = await escopoAtividade();
-    const store = await lerAtividades();
-    const item = exigirItem(store, {...consulta, _escopo: escopo});
-    const {values, attempt} = validarEstadoAtividade(consulta.state);
-    store.states[chaveEstado(item)] = {values, attempt, updatedAt: agora()};
-    await gravarAtividades(store);
-    return {ok: true};
+    if (sessaoMudou()) throw new Error('A sessão mudou; reabra a atividade.');
+    return mutacaoDeAtividade('activity-state', async () => {
+      /* `stateSave` fiel (`activity-host.cjs:168-173`): o escopo é revalidado
+         dentro da exclusão, depois da espera — a navegação que começou no
+         meio recusa com `err.activity.sessionChangedNotSaved`. */
+      if (sessaoMudou()) throw new Error('A sessão mudou; o estado não foi salvo.');
+      const escopo = await escopoAtividade();
+      const store = await lerAtividades();
+      const item = exigirItem(store, {...consulta, _escopo: escopo});
+      const {values, attempt} = validarEstadoAtividade(consulta.state);
+      store.states[chaveEstado(item)] = {values, attempt, updatedAt: agora()};
+      await gravarAtividades(store);
+      return {ok: true};
+    });
   }
 
   function emitirAtividade(carga) {
@@ -492,15 +531,12 @@ function criarMetodosCartaoAtividades(deps) {
   }
 
   /**
-   * Publica um spec (prévia medida no host Electron; aqui, a prévia semeada ou
-   * o spec completo) na loja isolada: grava o documento no protocolo e indexa.
+   * O `publish` fiel (`activity-host.cjs:91-137`): o `guard()` revalida o
+   * escopo dentro do `activityMutate` (espera a gravação Livre em curso,
+   * recusa a navegação com `err.busy.operation`) antes de indexar.
    * @param {Record<string, any>} entrada {scopeRef, previaId?, spec?, toolCallId?}
    */
-  async function activityPublishPreview(entrada = {}) {
-    const escopo = await escopoAtividade();
-    if (entrada.scopeRef !== escopo.scopeRef) {
-      throw new Error('A sessão mudou; a atividade não foi publicada.');
-    }
+  async function publicarAtividade(entrada = {}) {
     let store = await semearPrevia(await lerAtividades());
     let brutoSpec = entrada.spec;
     if (brutoSpec === undefined && entrada.previaId !== undefined) {
@@ -516,34 +552,56 @@ function criarMetodosCartaoAtividades(deps) {
     const spec = normalizarSpecAtividade(brutoSpec);
     const hash = sha256HexTexto(JSON.stringify(spec)).slice(0, 32);
     const toolCallId = typeof entrada.toolCallId === 'string' ? entrada.toolCallId : '';
-    const repetido = toolCallId
-      ? store.items.find((n) => n.toolCallId === toolCallId && n.hash === hash && n.conversationId === escopo.conversationId)
-      : null;
-    if (repetido) return itemLeve(repetido);
-    const daConversa = store.items.filter((n) => n.conversationId === escopo.conversationId);
-    if (daConversa.length >= MAX_ITENS_ATIVIDADE) {
-      throw new Error(`a sessão já tem ${MAX_ITENS_ATIVIDADE} atividades; não é possível publicar mais nesta sessão.`);
-    }
-    const id = `act-${sha256HexTexto(`${escopo.conversationId}\u0000${toolCallId || entrada.previaId || ''}\u0000${hash}`).slice(0, 16)}`;
-    const versao = Math.max(0, ...store.items.filter((n) => n.id === id).map((n) => n.version)) + 1;
-    const tema = deps.temaAtual?.() || 'system';
-    const documento = montarDocumentoAtividade(spec, {id, version: versao, hash, theme: tema}, ajudantes.documentThemeCss(tema, 'graphite'), {
-      corpoPeca: deps.montarCorpoPeca, cssPeca: deps.cssRoteiroPeca, idioma: deps.idiomaAtividade?.(),
+    return mutacaoDeAtividade('activity-publish', async () => {
+      const escopo = await escopoAtividade();
+      /* `guard()` fiel (`activity-host.cjs:113-115`): depois da espera a
+         sessão precisa continuar a mesma. */
+      if (sessaoMudou() || entrada.scopeRef !== escopo.scopeRef) {
+        throw new Error('A sessão mudou; a atividade não foi publicada.');
+      }
+      store = await lerAtividades();
+      const repetido = toolCallId
+        ? store.items.find((n) => n.toolCallId === toolCallId && n.hash === hash && n.conversationId === escopo.conversationId)
+        : null;
+      if (repetido) return itemLeve(repetido);
+      const daConversa = store.items.filter((n) => n.conversationId === escopo.conversationId);
+      if (daConversa.length >= MAX_ITENS_ATIVIDADE) {
+        throw new Error(`a sessão já tem ${MAX_ITENS_ATIVIDADE} atividades; não é possível publicar mais nesta sessão.`);
+      }
+      const id = `act-${sha256HexTexto(`${escopo.conversationId}\u0000${toolCallId || entrada.previaId || ''}\u0000${hash}`).slice(0, 16)}`;
+      const versao = Math.max(0, ...store.items.filter((n) => n.id === id).map((n) => n.version)) + 1;
+      const tema = deps.temaAtual?.() || 'system';
+      const documento = montarDocumentoAtividade(spec, {id, version: versao, hash, theme: tema}, ajudantes.documentThemeCss(tema, 'graphite'), {
+        corpoPeca: deps.montarCorpoPeca, cssPeca: deps.cssRoteiroPeca, idioma: deps.idiomaAtividade?.(),
+      });
+      await deps.invoke('casca_atividade_doc_gravar', {id, versao, html: documento});
+      const item = {
+        id, version: versao, hash,
+        conversationId: escopo.conversationId, generation: escopo.generation, courseId: escopo.courseId,
+        toolCallId, scopeRef: escopo.scopeRef, createdAt: agora(), spec,
+        /* R9: peça publicada pelo tutor carrega o `pieceCallId` do store
+           fiel, sem o qual o quadro nem reconheceria a peça da matéria. */
+        ...(spec.peca && toolCallId ? {pieceCallId: toolCallId} : {}),
+      };
+      store.items.push(item);
+      await gravarAtividades(store);
+      const leve = itemLeve(item);
+      emitirAtividade({status: 'published', activity: leve, scope: escopo});
+      return leve;
     });
-    await deps.invoke('casca_atividade_doc_gravar', {id, versao, html: documento});
-    const item = {
-      id, version: versao, hash,
-      conversationId: escopo.conversationId, generation: escopo.generation, courseId: escopo.courseId,
-      toolCallId, scopeRef: escopo.scopeRef, createdAt: agora(), spec,
-      /* R9: peça publicada pelo tutor carrega o `pieceCallId` do store
-         fiel, sem o qual o quadro nem reconheceria a peça da matéria. */
-      ...(spec.peca && toolCallId ? {pieceCallId: toolCallId} : {}),
-    };
-    store.items.push(item);
-    await gravarAtividades(store);
-    const leve = itemLeve(item);
-    emitirAtividade({status: 'published', activity: leve, scope: escopo});
-    return leve;
+  }
+
+  /**
+   * Publica um spec (prévia medida no host Electron; aqui, a prévia semeada ou
+   * o spec completo) na loja isolada: grava o documento no protocolo e indexa.
+   * Canal do renderer: o `publishPreview` fiel (`activity-host.cjs:154-160`)
+   * chama `requireScope` antes de resolver o rascunho — navegação em voo
+   * recusa com o texto de reabrir a atividade.
+   * @param {Record<string, any>} entrada {scopeRef, previaId?, spec?, toolCallId?}
+   */
+  async function activityPublishPreview(entrada = {}) {
+    if (sessaoMudou()) throw new Error('A sessão mudou; reabra a atividade.');
+    return publicarAtividade(entrada);
   }
 
   /* ---- Loja interna por conversa (R9) ----
@@ -975,14 +1033,21 @@ function criarMetodosCartaoAtividades(deps) {
 
   return {
     metodos,
-    /* Uso interno do boot (R9): a loja por conversa que o quadro-open
-       consome; não é método do renderer. */
+    /* Uso interno do boot (R9 + ponte MCP): a loja por conversa que o
+       quadro-open consome; não é método do renderer. */
     lojaAtividades: {
       listar: listarAtividadesDaConversa,
       estadoDe: estadoDeItem,
       gravarEstado: gravarEstadoItem,
       publicarCopia: publicarCopiaAtividade,
     },
+    /* O `captureActivityScope` fiel (`boot-host.mts:259`) é cru — sem a
+       checagem de vigência do canal `activity-scope` — porque a ponte do
+       tutor captura antes de medir e o `guard()` do publish revalida. */
+    capturarEscopoAtividade: escopoAtividade,
+    /* O `publish` da ponte (`activityBridge.publish` fiel): sem o
+       `requireScope` do canal do renderer. */
+    publicarAtividadeDaPonte: publicarAtividade,
     registrar(registrarReal, registrarEvento) {
       for (const nome of Object.keys(metodos)) registrarReal(nome, 'B.7');
       registrarEvento('onActivity', (ouvinte) => {
