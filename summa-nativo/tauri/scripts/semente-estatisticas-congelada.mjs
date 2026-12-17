@@ -4,8 +4,9 @@
    lados, para os dois apps CALCULAREM o mesmo texto de tempo em vez
    de acumularem tempo vivo de relógio de parede durante a captura
    (recaptura da altura-linha inválida: "2 min" × "menos de 1 min").
-   Os valores espelham `semearStats` do porte (6 dias, prompts com
-   `attempt: 1`), ancorados no instante congelado em vez de hoje.
+   Os valores são a semente congelada do harness (6 dias, prompts com
+   `attempt: 1`), ancorados no instante congelado em vez de hoje; o mesmo
+   arquivo é escrito nos dois lados.
 
    O instante é meio-dia local de 14/12/2026 em UTC-03 (`15:00Z`):
    segunda-feira, a mesma data do par inválido da altura-linha. Os

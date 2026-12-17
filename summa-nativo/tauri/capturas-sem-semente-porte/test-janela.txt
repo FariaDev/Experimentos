@@ -1,0 +1,18 @@
+npm notice run summa-nativo-tauri@0.1.0 test:janela
+npm notice run node testes-janela/executar.mjs
+binário: /tmp/sem-semente-porte-app/Summa.app/Contents/MacOS/summa-nativo-tauri
+pdf:     /tmp/summa-nativo-1000.pdf
+saída:   /var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T//sem-semente-porte-janela-saida
+✓ boot-eventos (4.4 s) pintura→página 118 ms; página media=233 desvio=65
+✓ primeira-pagina (1.3 s) pagina="física 1 de 1000 · impressa i"
+✓ salto-impressa-700 (3.2 s) pagina="física 710 de 1000 · impressa 700" pagina_px desvio=68
+✓ busca-contador (3.7 s) contador="1 de 3" pagina="física 13 de 1000 · impressa 3"
+✓ chat-formulas (4.2 s) fórmulas KaTeX=10 chat_px media=228 desvio=49
+✓ geogebra-carregado (3.9 s) ggbPronto=true geogebra_px media=254 desvio=11
+✓ tema-claro (3.2 s) tema=claro barra media=254
+✓ casca-livre (6.0 s) [summa-nativo-tauri] SUMMA_CASCA REAL desk.livre.boot "041a7f46-2ec3-4c53-ac74-a93ce5b25c14 tutor/ses_local_1" livre_px media=255 desvio=8 barra media=252
+✓ casca-curso (5.3 s) linhas casca=131 livre_px media=254 desvio=12 barra media=251
+✓ tema-escuro (3.2 s) tema=escuro barra media=32
+
+10/10 casos passaram em 44.4 s; fotos em /var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T//sem-semente-porte-janela-saida
+exit=0

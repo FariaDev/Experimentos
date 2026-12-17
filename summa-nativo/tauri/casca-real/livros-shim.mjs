@@ -15,97 +15,7 @@
    O índice de um PDF arbitrário (o `indexar` da 1.5.3) é real: importar
    indexa os bytes via `deps.indexar` (no boot, o `ajudantes.indexarLivro`
    do renderer) e só devolve o erro nomeado quando o indexador não está
-   ligado. O livro sintético semeado na primeira listagem é o caminho
-   funcional da prova. */
-
-/** @type {any} */
-const FRASES = [
-  'Seja f uma funcao continua no intervalo fechado [a, b].',
-  'O teorema garante a existencia de um ponto c tal que f(c) = 0.',
-  'Considere a serie de potencias centrada na origem.',
-  'A matriz A e diagonalizavel se possui n autovetores independentes.',
-  'Pela regra da cadeia, a derivada da composta e o produto das derivadas.',
-  'O fluxo do campo atraves da superficie fechada e igual ao divergente integrado.',
-  'Uma sequencia limitada e monotona converge.',
-  'O determinante muda de sinal ao trocar duas linhas.',
-  'A integral definida acumula a area sob a curva.',
-  'O limite da sequencia eh o numero para o qual ela converge.',
-  'Uma tabela organiza os proximos elementos um a um.',
-  'A soma dos angulos internos do triangulo eh pi radianos.',
-];
-
-/* Capa 240x320 gerada na semente (PNG sólido em gradiente, base64). */
-/* Capa 240x320 do livro sintético, codificada na semente (PNG com blocos
-   zlib armazenados — sem dependência, determinística entre execuções). */
-function gerarCapaPngB64() {
-  const crc32 = (bytes) => {
-    let crc = 0xffffffff;
-    for (const b of bytes) {
-      crc ^= b;
-      for (let i = 0; i < 8; i++) crc = crc & 1 ? 0xedb88320 ^ (crc >>> 1) : crc >>> 1;
-    }
-    return (crc ^ 0xffffffff) >>> 0;
-  };
-  const chunk = (tipo, dados) => {
-    const tipoBytes = new TextEncoder().encode(tipo);
-    const total = new Uint8Array(12 + dados.length);
-    const vista = new DataView(total.buffer);
-    vista.setUint32(0, dados.length);
-    total.set(tipoBytes, 4);
-    total.set(dados, 8);
-    vista.setUint32(8 + dados.length, crc32(total.subarray(4, 8 + dados.length)));
-    return total;
-  };
-  const largura = 240;
-  const altura = 320;
-  const cru = new Uint8Array(altura * (1 + largura * 3));
-  for (let y = 0; y < altura; y++) {
-    const base = y * (1 + largura * 3);
-    cru[base] = 0;
-    for (let x = 0; x < largura; x++) {
-      cru[base + 1 + x * 3] = 30 + Math.floor(y / 3);
-      cru[base + 2 + x * 3] = 60 + Math.floor((y * 40) / altura);
-      cru[base + 3 + x * 3] = 110;
-    }
-  }
-  const zlibArmazenado = (dados) => {
-    let a = 1;
-    let bb = 0;
-    for (const b of dados) { a = (a + b) % 65521; bb = (bb + a) % 65521; }
-    const adler = bb * 65536 + a;
-    const blocos = [];
-    for (let i = 0; i < dados.length; i += 65535) {
-      const parte = dados.subarray(i, Math.min(i + 65535, dados.length));
-      const ultimo = i + parte.length >= dados.length;
-      const cab = new Uint8Array(5);
-      cab[0] = ultimo ? 1 : 0;
-      cab[1] = parte.length & 0xff;
-      cab[2] = (parte.length >> 8) & 0xff;
-      const nlen = 0xffff ^ parte.length;
-      cab[3] = nlen & 0xff;
-      cab[4] = (nlen >> 8) & 0xff;
-      blocos.push(cab, parte);
-    }
-    const corpo = new Uint8Array(2 + blocos.reduce((n, b) => n + b.length, 0) + 4);
-    corpo.set([0x78, 0x01], 0);
-    let pos = 2;
-    for (const b of blocos) { corpo.set(b, pos); pos += b.length; }
-    new DataView(corpo.buffer).setUint32(pos, adler >>> 0);
-    return corpo;
-  };
-  const ihdr = new Uint8Array(13);
-  const vista = new DataView(ihdr.buffer);
-  vista.setUint32(0, largura);
-  vista.setUint32(4, altura);
-  ihdr.set([8, 2, 0, 0, 0], 8);
-  const partes = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
-    chunk('IHDR', ihdr), chunk('IDAT', zlibArmazenado(cru)), chunk('IEND', new Uint8Array())];
-  const png = new Uint8Array(partes.reduce((n, b) => n + b.length, 0));
-  let pos = 0;
-  for (const b of partes) { png.set(b, pos); pos += b.length; }
-  return b64DeBytes(png);
-}
-
+   ligado. A estante nasce vazia, como a fiel. */
 
 /** Decodifica base64 em bytes (WKWebView e Node). */
 function bytesDeB64(b64) {
@@ -167,65 +77,6 @@ function semExtensao(nome) {
 const ehIdLivro = (id) => typeof id === 'string' && /^[a-f0-9]{64}$/.test(id);
 const semNumero = (texto) => String(texto || '').replace(/^\s*\d+\.\d+(?:[.):])?\s*/, '').trim();
 const normalizarFrase = (texto) => texto.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-
-/** O índice do livro sintético (mesmas frases do PDF gerado no Rust). */
-function indiceSementeLivro() {
-  const blocos = [];
-  for (let pagina = 1; pagina <= 12; pagina++) {
-    const linhas = [0, 1, 2, 3].map((i) => ({
-      texto: FRASES[(pagina * 3 + i * 5) % FRASES.length],
-      caixa: [56, 700 - i * 16, 480, 12],
-    }));
-    blocos.push({
-      pagina, passo: 1, tipo: 'texto',
-      texto: linhas.map((l) => l.texto).join(' '),
-      caixa: [56, 652, 480, 64], linhas,
-    });
-    blocos.push({pagina, passo: 2, tipo: 'figura', caixa: [120, 120 + (pagina % 5) * 30, 200, 90]});
-    if (pagina === 3) {
-      blocos.push({
-        pagina, passo: 3, tipo: 'texto',
-        texto: '1.2 Seja f(x) = x^2. Qual e o valor de f(3)?',
-        caixa: [56, 560, 480, 16],
-        linhas: [{texto: '1.2 Seja f(x) = x^2. Qual e o valor de f(3)?', caixa: [56, 560, 480, 12]}],
-        exercicio: '1.2', exercicioId: '3:3',
-      });
-    }
-    if (pagina === 7) {
-      blocos.push({
-        pagina, passo: 3, tipo: 'texto',
-        texto: '2.1 Uma tabela tem 3 linhas. Quantas celulas tem se cada linha tem 4 colunas?',
-        caixa: [56, 560, 480, 16],
-        linhas: [{texto: '2.1 Uma tabela tem 3 linhas. Quantas celulas tem se cada linha tem 4 colunas?', caixa: [56, 560, 480, 12]}],
-        exercicio: '2.1', exercicioId: '7:3',
-      });
-    }
-  }
-  return {
-    versao: 2,
-    titulo: 'Cálculo sintético — funções e limites',
-    paginas: 12,
-    secoes: [
-      {titulo: 'Capítulo 1 — Funções', pagina: 1, nivel: 1},
-      {titulo: 'Limites e continuidade', pagina: 2, nivel: 2},
-      {titulo: 'Derivadas', pagina: 3, nivel: 2},
-      {titulo: 'Capítulo 2 — Matrizes e séries', pagina: 5, nivel: 1},
-      {titulo: 'Séries de potências', pagina: 6, nivel: 2},
-      {titulo: 'Capítulo 3 — Integrais', pagina: 9, nivel: 1},
-      {titulo: 'Respostas dos exercícios', pagina: 12, nivel: 1},
-    ],
-    capitulos: 3,
-    blocos,
-    semTexto: [],
-    paginasRespostas: [12],
-    origemSumario: 'titulos',
-    operacoes: [],
-    respostas: {
-      '3:3': {texto: '2. 9', pagina: 12},
-      '7:3': {texto: '2. 12', pagina: 12},
-    },
-  };
-}
 
 /* ---- leitura (porta de leitura-host.cjs) ---- */
 
@@ -365,7 +216,6 @@ function criarMetodosLivros(deps) {
     };
   }
 
-  let semeando = null;
   /* Importação em curso e montagem aguardando confirmação (porta do
      `ocupando`/`pendente` de livros-host.cjs, em memória do processo). */
   let importando = false;
@@ -382,30 +232,10 @@ function criarMetodosLivros(deps) {
   function exigirLivroAberto(id) {
     if (!livrosAbertos.has(id)) throw new Error('livros: livro não aberto');
   }
-  async function garantirLivroSemeado() {
-    const ids = await invoke('casca_livros_listar');
-    if (ids.length || deps.sementeDeProva?.() !== true) return ids;
-    semeando = semeando || (async () => {
-      const pdfB64 = await invoke('casca_livro_pdf_sintetico');
-      const bytes = bytesDeB64(pdfB64);
-      const id = await sha256Hex(bytes);
-      await invoke('casca_livro_gravar', {id, nome: 'livro.pdf', base64: pdfB64});
-      await gravarJsonLivro(id, 'indice.json', indiceSementeLivro());
-      await invoke('casca_livro_gravar', {id, nome: 'capa.png', base64: gerarCapaPngB64()});
-      return id;
-    })();
-    try {
-      await semeando;
-    } finally {
-      semeando = null;
-    }
-    return invoke('casca_livros_listar');
-  }
-
   /* ---- estante / abertura / leitura / correção ---- */
 
   async function livrosListar() {
-    const ids = await garantirLivroSemeado();
+    const ids = await invoke('casca_livros_listar');
     const livros = [];
     for (const id of ids) {
       try {
@@ -1248,7 +1078,7 @@ function criarMetodosLivros(deps) {
     void registrarChamada;
   }
 
-  return {metodos, registrar, garantirLivroSemeado, indiceSementeLivro, lerIndiceBruto, prepararLivro, livroLeituraTutor};
+  return {metodos, registrar, lerIndiceBruto, prepararLivro, livroLeituraTutor};
 }
 
-export {criarMetodosLivros, indiceSementeLivro, FRASES, idDoArxiv};
+export {criarMetodosLivros, idDoArxiv};

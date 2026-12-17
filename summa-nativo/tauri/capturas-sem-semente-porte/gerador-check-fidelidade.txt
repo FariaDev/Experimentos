@@ -1,0 +1,6 @@
+=== 1a ===
+gerar-shim-casca: CSP sha256-0Ym3X1xVPfaz0+5vnfx0ftihXrrJok3RiurWRW6JGAA= -> sha256-cTsg7C9HlMqK2YarJRrbl9/afgTsKTEKVfbEwEVvAJI= (3 ocorrências)
+bf8326cbb3835320f03e38852d6253f6466117068ccbe44c4cec8c37abdd5653  casca.html
+=== 2a ===
+gerar-shim-casca: shim inalterado (sha256-cTsg7C9HlMqK2YarJRrbl9/afgTsKTEKVfbEwEVvAJI=)
+bf8326cbb3835320f03e38852d6253f6466117068ccbe44c4cec8c37abdd5653  casca.html
