@@ -82,12 +82,13 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
     if (comando === 'casca_tutor_sse_abrir') return null;
     if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-tutor-pasta/${args.id}`;
     if (comando === 'casca_estudo_ler') return cena.estudo.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') { cena.estudo.set(args.nome, args.texto); return null; }
     if (comando === 'casca_tutor_http') {
       const {metodo, rota} = args;
       cena.http.push(args);
-      if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: 'ses_falhas'}}};
+      if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: (args.corpo ? JSON.parse(args.corpo).id : '') || 'ses_falhas'}}};
       if (metodo === 'GET' && rota === '/api/model') return {status: 200, payload: MODELOS};
       if (metodo === 'GET' && rota === '/api/model/default') {
         const dado = cena.pendentePadrao ? await cena.pendentePadrao.promessa : {providerID: 'opencode', id: 'deepseek-v4.1-flash-free'};

@@ -1,0 +1,492 @@
+        Info Looking up installed tauri packages to check mismatched versions...
+     Running beforeBuildCommand `npm run build`
+npm notice run summa-nativo-tauri@0.1.0 prebuild
+npm notice run npm run copiar-pdfjs && node scripts/gerar-shim-casca.mjs
+npm notice run summa-nativo-tauri@0.1.0 copiar-pdfjs
+npm notice run node scripts/copiar-pdfjs.mjs
+copiar-pdfjs: cmaps, standard_fonts e wasm em public/pdfjs-dist/; worker em public/pdfjs-worker/; pdf.mjs em public/pdfjs-dist/build/; app-icon em public/assets/app-icon/
+gerar-shim-casca: shim inalterado (sha256-0KoC8HnUvxd5EY7SlB2q3zz2Ya6yWrnGQWic5IZWDHg=)
+npm notice run summa-nativo-tauri@0.1.0 build
+npm notice run vite build
+vite v8.4.2 building client environment for production...
+transforming...
+
+new URL('../../node_modules/pdfjs-dist/build/pdf.worker.mjs', import.meta.url) doesn't exist at build time, it will remain unchanged to be resolved at runtime. If this is intended, you can use the /* @vite-ignore */ comment to suppress this warning.
+
+new URL('../../node_modules/pdfjs-dist/build/pdf.worker.mjs',import.meta.url) doesn't exist at build time, it will remain unchanged to be resolved at runtime. If this is intended, you can use the /* @vite-ignore */ comment to suppress this warning.
+✓ 516 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/material-print.html                                  2.13 kB │ gzip:   0.87 kB
+dist/index.html                                           3.28 kB │ gzip:   1.33 kB
+dist/assets/KaTeX_Size3-Regular-CTq5MqoE.woff             4.42 kB
+dist/assets/KaTeX_Size4-Regular-Dl5lxZxV.woff2            4.92 kB
+dist/assets/KaTeX_Size2-Regular-Dy4dx90m.woff2            5.20 kB
+dist/assets/KaTeX_Size1-Regular-mCD8mA8B.woff2            5.46 kB
+dist/assets/KaTeX_Size4-Regular-BF-4gkZK.woff             5.98 kB
+dist/assets/KaTeX_Size2-Regular-oD1tc_U0.woff             6.18 kB
+dist/assets/KaTeX_Size1-Regular-C195tn64.woff             6.49 kB
+dist/assets/KaTeX_Caligraphic-Regular-Di6jR-x-.woff2      6.90 kB
+dist/assets/KaTeX_Caligraphic-Bold-Dq_IR9rO.woff2         6.91 kB
+dist/assets/KaTeX_Size3-Regular-DgpXs0kz.ttf              7.58 kB
+dist/assets/KaTeX_Caligraphic-Regular-CTRA-rTL.woff       7.65 kB
+dist/assets/KaTeX_Caligraphic-Bold-BEiXGLvX.woff          7.71 kB
+dist/assets/KaTeX_Script-Regular-D3wIWfF6.woff2           9.64 kB
+dist/assets/KaTeX_SansSerif-Regular-DDBCnlJ7.woff2       10.34 kB
+dist/assets/KaTeX_Size4-Regular-DWFBv043.ttf             10.36 kB
+dist/assets/KaTeX_Script-Regular-D5yQViql.woff           10.58 kB
+dist/assets/KaTeX_Fraktur-Regular-CTYiF6lA.woff2         11.31 kB
+dist/assets/KaTeX_Fraktur-Bold-CL6g_b3V.woff2            11.34 kB
+dist/assets/KaTeX_Size2-Regular-B7gKUWhC.ttf             11.50 kB
+dist/assets/KaTeX_SansSerif-Italic-C3H0VqGB.woff2        12.02 kB
+dist/assets/KaTeX_SansSerif-Bold-D1sUS0GD.woff2          12.21 kB
+dist/assets/KaTeX_Size1-Regular-Dbsnue_I.ttf             12.22 kB
+dist/assets/KaTeX_SansSerif-Regular-CS6fqUqJ.woff        12.31 kB
+dist/assets/KaTeX_Caligraphic-Regular-wX97UBjC.ttf       12.34 kB
+dist/assets/KaTeX_Caligraphic-Bold-ATXxdsX0.ttf          12.36 kB
+dist/assets/KaTeX_Fraktur-Regular-Dxdc4cR9.woff          13.20 kB
+dist/assets/KaTeX_Fraktur-Bold-BsDP51OF.woff             13.29 kB
+dist/assets/KaTeX_Typewriter-Regular-CO6r4hn1.woff2      13.56 kB
+dist/assets/KaTeX_SansSerif-Italic-DN2j7dab.woff         14.11 kB
+dist/assets/KaTeX_SansSerif-Bold-DbIhKOiC.woff           14.40 kB
+dist/assets/KaTeX_Typewriter-Regular-C0xS9mPB.woff       16.02 kB
+dist/assets/KaTeX_Math-BoldItalic-CZnvNsCZ.woff2         16.40 kB
+dist/assets/KaTeX_Math-Italic-t53AETM-.woff2             16.44 kB
+dist/assets/KaTeX_Script-Regular-C5JkGWo-.ttf            16.64 kB
+dist/assets/KaTeX_Main-BoldItalic-DxDJ3AOS.woff2         16.78 kB
+dist/assets/KaTeX_Main-Italic-NWA7e6Wa.woff2             16.98 kB
+dist/assets/KaTeX_Math-BoldItalic-iY-2wyZ7.woff          18.66 kB
+dist/assets/KaTeX_Math-Italic-DA0__PXp.woff              18.74 kB
+dist/assets/KaTeX_Main-BoldItalic-SpSLRI95.woff          19.41 kB
+dist/assets/KaTeX_SansSerif-Regular-BNo7hRIc.ttf         19.43 kB
+dist/assets/KaTeX_Fraktur-Regular-CB_wures.ttf           19.57 kB
+dist/assets/KaTeX_Fraktur-Bold-BdnERNNW.ttf              19.58 kB
+dist/assets/KaTeX_Main-Italic-BMLOBm91.woff              19.67 kB
+dist/assets/KaTeX_SansSerif-Italic-YYjJ1zSn.ttf          22.36 kB
+dist/assets/KaTeX_SansSerif-Bold-CFMepnvq.ttf            24.50 kB
+dist/assets/KaTeX_Main-Bold-Cx986IdX.woff2               25.32 kB
+dist/assets/KaTeX_Main-Regular-B22Nviop.woff2            26.27 kB
+dist/assets/KaTeX_Typewriter-Regular-D3Ib7_Hf.ttf        27.55 kB
+dist/assets/KaTeX_AMS-Regular-BQhdFMY1.woff2             28.07 kB
+dist/assets/KaTeX_Main-Bold-Jm3AIy58.woff                29.91 kB
+dist/assets/KaTeX_Main-Regular-Dr94JaBh.woff             30.77 kB
+dist/assets/KaTeX_Math-BoldItalic-B3XSjfu4.ttf           31.19 kB
+dist/assets/KaTeX_Math-Italic-flOr_0UB.ttf               31.30 kB
+dist/assets/KaTeX_Main-BoldItalic-DzxPMmG6.ttf           32.96 kB
+dist/assets/KaTeX_AMS-Regular-DMm9YOAa.woff              33.51 kB
+dist/assets/KaTeX_Main-Italic-3WenGoN9.ttf               33.58 kB
+dist/assets/IBMPlexMono-Regular-Du0PCiXT.woff2           49.24 kB
+dist/assets/IBMPlexMono-Medium-CiYsa3y2.woff2            50.40 kB
+dist/assets/KaTeX_Main-Bold-waoOVXN0.ttf                 51.33 kB
+dist/assets/KaTeX_Main-Regular-ypZvNtVU.ttf              53.58 kB
+dist/assets/IBMPlexSans-Regular-BiEB_oxT.woff2           63.02 kB
+dist/assets/KaTeX_AMS-Regular-DRggAlZN.ttf               63.63 kB
+dist/assets/IBMPlexSans-Medium-BQLKo0ot.woff2            66.74 kB
+dist/assets/IBMPlexSans-SemiBold-KfaJl9PC.woff2          67.06 kB
+dist/assets/STIXTwoText-ovHtiiWo.woff2                  158.60 kB
+dist/assets/STIXTwoText-Italic-CL0JhI5Y.woff2           174.25 kB
+dist/assets/en-DJrTDDVh.json                            220.40 kB │ gzip:  58.42 kB
+dist/assets/pt-BR-B9NuA-ub.json                         228.49 kB │ gzip:  61.10 kB
+dist/casca.html                                       1,680.12 kB │ gzip: 473.56 kB
+dist/assets/pdf.worker-CORpI1nH.mjs                   2,248.83 kB
+dist/assets/materialPrint-CuSEAduC.css                   19.22 kB │ gzip:   3.79 kB
+dist/assets/katex-DMZ4qLFT.css                           29.44 kB │ gzip:   7.96 kB
+dist/assets/principal-CptRV1cB.css                       33.25 kB │ gzip:   9.27 kB
+dist/assets/casca-DCJ1eDZ1.css                          298.12 kB │ gzip:  51.72 kB
+dist/assets/state-BXa5yj59.js                             0.04 kB │ gzip:   0.06 kB
+dist/assets/piece-ask-DIYIbJi8.js                         0.05 kB │ gzip:   0.07 kB
+dist/assets/undoview.core-wkGW4frF.js                     0.05 kB │ gzip:   0.07 kB
+dist/assets/chat-attachments-U2reTSxf.js                  0.07 kB │ gzip:   0.09 kB
+dist/assets/pdf.worker-DlLUMV_s.js                        0.08 kB │ gzip:   0.10 kB
+dist/assets/chat-c_ZbxNk6.js                              0.11 kB │ gzip:   0.12 kB
+dist/assets/setup-view-BaZIiMVc.js                        0.15 kB │ gzip:   0.14 kB
+dist/assets/layout-settings-BH58pgvf.js                   0.16 kB │ gzip:   0.13 kB
+dist/assets/quadro-open-CHuTFwwQ.js                       0.23 kB │ gzip:   0.19 kB
+dist/assets/katex-BJ-Lt2sz.js                             0.28 kB │ gzip:   0.19 kB
+dist/assets/free-names-CyB3Q8da.js                        0.31 kB │ gzip:   0.23 kB
+dist/assets/bend-nat-C6JYU3G_.js                          0.35 kB │ gzip:   0.25 kB
+dist/assets/error-detail-Dor7opJY.js                      0.75 kB │ gzip:   0.47 kB
+dist/assets/model-provider-hint-D-LSH93s.js               1.05 kB │ gzip:   0.61 kB
+dist/assets/accessibility-preferences-s7e0dwQD.js         1.59 kB │ gzip:   0.80 kB
+dist/assets/study-stats-range-DZJAMk4D.js                 1.75 kB │ gzip:   0.82 kB
+dist/assets/piece-ask-Cyk0Qo4w.js                         1.78 kB │ gzip:   0.77 kB
+dist/assets/preload-helper-Do0izRBh.js                    1.87 kB │ gzip:   0.93 kB
+dist/assets/effort-strip-y-wrQuH_.js                      2.67 kB │ gzip:   1.19 kB
+dist/assets/i18n-HtXDvjQ2.js                              2.83 kB │ gzip:   1.31 kB
+dist/assets/ui-text-O2gVSTuI.js                           2.84 kB │ gzip:   1.33 kB
+dist/assets/triage-Dh4txU_v.js                            3.15 kB │ gzip:   1.24 kB
+dist/assets/materialPrint-IkWNnt6D.js                     3.25 kB │ gzip:   1.54 kB
+dist/assets/view-host-DUAihTgZ.js                         3.85 kB │ gzip:   1.66 kB
+dist/assets/model-picker-Croy_1n6.js                      4.96 kB │ gzip:   2.19 kB
+dist/assets/undo-deletion-BTXDY2OM.js                     5.00 kB │ gzip:   1.99 kB
+dist/assets/free-models-CI4-ca2v.js                       5.39 kB │ gzip:   1.77 kB
+dist/assets/history-media-BqkuDV97.js                     6.09 kB │ gzip:   2.36 kB
+dist/assets/undoview.core-B431TtbW.js                     6.74 kB │ gzip:   2.29 kB
+dist/assets/icons-xKAlji5U.js                             8.05 kB │ gzip:   2.60 kB
+dist/assets/layout-settings-BY12v4sh.js                   8.41 kB │ gzip:   3.14 kB
+dist/assets/backup-panel-style-Dk_kGSGV.js                9.05 kB │ gzip:   2.22 kB
+dist/assets/studystats.core-Bc3PLzxb.js                   9.54 kB │ gzip:   3.17 kB
+dist/assets/reader-selection-BoKgk4ko.js                 10.50 kB │ gzip:   3.50 kB
+dist/assets/setup-view-N5TyElGF.js                       10.60 kB │ gzip:   3.81 kB
+dist/assets/setup-scene-BV2OijTH.js                      10.65 kB │ gzip:   4.61 kB
+dist/assets/studysearch.core-r9QdUiEt.js                 14.39 kB │ gzip:   4.29 kB
+dist/assets/opencode-providers-CosJvAnF.js               15.04 kB │ gzip:   4.54 kB
+dist/assets/study-search-BuV-qy5f.js                     15.09 kB │ gzip:   5.62 kB
+dist/assets/shortcutview.core-D-CsSKUH.js                15.12 kB │ gzip:   4.19 kB
+dist/assets/conversation-library-lj45rFyE.js             15.22 kB │ gzip:   4.73 kB
+dist/assets/pdf-notes-n9rSV3QB.js                        15.89 kB │ gzip:   5.33 kB
+dist/assets/accent-picker-Q78-m3XD.js                    17.66 kB │ gzip:   5.95 kB
+dist/assets/command-palette-0J-Unbtp.js                  19.82 kB │ gzip:   6.28 kB
+dist/assets/nav-XRmn4ASu.js                              21.68 kB │ gzip:   6.54 kB
+dist/assets/backup-panel-C_kdZ3Uw.js                     23.76 kB │ gzip:   7.11 kB
+dist/assets/study-stats-BmqSu4nS.js                      24.90 kB │ gzip:   7.86 kB
+dist/assets/guide-DJcfNA0y.js                            26.83 kB │ gzip:   9.09 kB
+dist/assets/activity-CfuiAd-3.js                         27.89 kB │ gzip:   9.78 kB
+dist/assets/review-CEsqvkQ9.js                           32.52 kB │ gzip:  11.67 kB
+dist/assets/free-study-C2qcD9La.js                       37.07 kB │ gzip:  12.09 kB
+dist/assets/svg-fence-DQddFQdk.js                        38.35 kB │ gzip:  15.16 kB
+dist/assets/template-BDnLJnuB.js                         38.50 kB │ gzip:  13.70 kB
+dist/assets/pdf-find-B1VOfPzR.js                         39.49 kB │ gzip:  11.46 kB
+dist/assets/activity-column-24tLvzAR.js                  44.20 kB │ gzip:  14.13 kB
+dist/assets/sidechat-tfm2lQEC.js                         47.75 kB │ gzip:  15.80 kB
+dist/assets/review.core-af6EuBzc.js                      61.41 kB │ gzip:  15.56 kB
+dist/assets/dialogs-Cm7f1x54.js                          61.94 kB │ gzip:  15.41 kB
+dist/assets/settings-O6dEPnaT.js                         71.98 kB │ gzip:  17.40 kB
+dist/assets/first-run-DbkHM_ix.js                        72.83 kB │ gzip:  18.10 kB
+dist/assets/purify.es-DsBCZmhU.js                        87.80 kB │ gzip:  29.13 kB
+dist/assets/principal-C607hnxM.js                       111.75 kB │ gzip:  40.94 kB
+dist/assets/en-DQuYnn69.js                              206.80 kB │ gzip:  57.65 kB
+dist/assets/en-EsOTVXTF.js                              206.80 kB │ gzip:  57.65 kB
+dist/assets/pt-BR-DI1AkFop.js                           214.88 kB │ gzip:  60.29 kB
+dist/assets/pt-BR-DumhrwZL.js                           214.88 kB │ gzip:  60.29 kB
+dist/assets/katex-fd2Rk8Rs.js                           259.15 kB │ gzip:  77.72 kB
+dist/assets/casca-BYX0KY6c.js                           437.96 kB │ gzip: 141.93 kB
+dist/assets/pdf-DipdKTYB.js                             444.21 kB │ gzip: 133.59 kB
+dist/assets/chat-Bq5fFYaz.js                            841.27 kB │ gzip: 267.79 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+[INEFFECTIVE_DYNAMIC_IMPORT] casca-real/src/state.mjs is dynamically imported by casca-real/src/nav-loader.mjs but also statically imported by casca-real/src/about-update.mjs, casca-real/src/calc-commands.mjs, casca-real/src/calc.mjs, casca-real/src/chat/chat-assets.mjs, casca-real/src/chat/chat-attachments.mjs, ..., dynamic import will not move module into another chunk.
+
+✓ built in 40.55s
+[PLUGIN_TIMINGS] JavaScript callbacks ran for 26.1s of the 40.5s build (64%).
+
+  total  %build  calls    avg    max  callback
+  13.3s     33%     25  533ms  13.3s  plugin vite:css-post · transform
+   1.5s      4%      1   1.5s   1.5s  plugin vite:prepare-out-dir · renderStart
+      -       -     25      -      -  plugin vite:css · transform
+      -       -      3      -      -  plugin vite:build-html · transform
+      -       -      5      -      -  plugin vite:asset · load
+
+A "-" means calls of that hook overlapped, so their times include other work.
+To see how much CPU time that hook uses, run the build with `node --cpu-prof`.
+
+Learn more at https://rolldown.rs/reference/InputOptions.checks#bundlertimings
+
+   Compiling summa-nativo-tauri v0.1.0 (/Volumes/Hd 1tb/summa-slices/descritor-conversa-fiel/summa-nativo/tauri/src-tauri)
+warning: use of deprecated function `rustls::crypto::ring::default_provider`: no support for post-quantum algorithms
+   --> src/lib.rs:980:43
+    |
+980 |             let _ = rustls::crypto::ring::default_provider().install_default();
+    |                                           ^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(deprecated)]` on by default
+
+warning: unused variable: `e`
+    --> src/estudo.rs:1358:23
+     |
+1358 | ...   .map_err(|e| erro_exportar_caderno(&idioma, "Não foi possível ler o caderno. Confira o caminho e tente de novo.", "Could not...
+     |                 ^ help: if this is intentional, prefix it with an underscore: `_e`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `profundidade` is never read
+   --> src/vista.rs:104:28
+    |
+104 |     let mut profundidade = 0u8;
+    |                            ^^^ this value is reassigned later and never used
+...
+118 |                 profundidade = dados[8];
+    |                 ----------------------- `profundidade` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: type `InternoGlobal` is more private than the item `EstadoConferirGlobal::0`
+   --> src/conferir.rs:765:33
+    |
+765 | pub struct EstadoConferirGlobal(pub Mutex<InternoGlobal>);
+    |                                 ^^^^^^^^^^^^^^^^^^^^^^^^ field `EstadoConferirGlobal::0` is reachable at visibility `pub(crate)`
+    |
+note: but type `InternoGlobal` is only usable at visibility `pub(self)`
+   --> src/conferir.rs:758:1
+    |
+758 | struct InternoGlobal {
+    | ^^^^^^^^^^^^^^^^^^^^
+    = note: `#[warn(private_interfaces)]` on by default
+
+warning: type `InternoGlobal` is more private than the item `registrar_atalho`
+   --> src/conferir/mundo.rs:545:1
+    |
+545 | / pub fn registrar_atalho(
+546 | |     app: &tauri::AppHandle,
+547 | |     interno: &mut InternoGlobal,
+548 | | ) -> bool {
+    | |_________^ function `registrar_atalho` is reachable at visibility `pub(crate)`
+    |
+note: but type `InternoGlobal` is only usable at visibility `pub(self)`
+   --> src/conferir.rs:758:1
+    |
+758 | struct InternoGlobal {
+    | ^^^^^^^^^^^^^^^^^^^^
+
+warning: type `InternoGlobal` is more private than the item `soltar_atalho`
+   --> src/conferir/mundo.rs:587:1
+    |
+587 | pub fn soltar_atalho(interno: &mut InternoGlobal) -> bool {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `soltar_atalho` is reachable at visibility `pub(crate)`
+    |
+note: but type `InternoGlobal` is only usable at visibility `pub(self)`
+   --> src/conferir.rs:758:1
+    |
+758 | struct InternoGlobal {
+    | ^^^^^^^^^^^^^^^^^^^^
+
+warning: type `InternoMesa` is more private than the item `EstadoMesa::0`
+  --> src/mesa.rs:70:23
+   |
+70 | pub struct EstadoMesa(pub Arc<Mutex<InternoMesa>>);
+   |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `EstadoMesa::0` is reachable at visibility `pub(crate)`
+   |
+note: but type `InternoMesa` is only usable at visibility `pub(self)`
+  --> src/mesa.rs:61:1
+   |
+61 | struct InternoMesa {
+   | ^^^^^^^^^^^^^^^^^^
+
+warning: function `agora_ms` is never used
+    --> src/lib.rs:1332:4
+     |
+1332 | fn agora_ms() -> u64 {
+     |    ^^^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `overlay_padrao` is never used
+  --> src/barra_titulo.rs:37:8
+   |
+37 | pub fn overlay_padrao() -> OverlayTitulo {
+   |        ^^^^^^^^^^^^^^
+
+warning: function `overlay_atual` is never used
+  --> src/barra_titulo.rs:50:8
+   |
+50 | pub fn overlay_atual() -> OverlayTitulo {
+   |        ^^^^^^^^^^^^^
+
+warning: field `bytes` is never read
+   --> src/pacote.rs:109:5
+    |
+106 | struct ArquivoCaminhada {
+    |        ---------------- field in this struct
+...
+109 |     bytes: u64,
+    |     ^^^^^
+
+warning: function `crc32_png` is never used
+   --> src/conferir.rs:161:4
+    |
+161 | fn crc32_png(dados: &[u8]) -> u32 {
+    |    ^^^^^^^^^
+
+warning: function `adler32` is never used
+   --> src/conferir.rs:176:4
+    |
+176 | fn adler32(dados: &[u8]) -> u32 {
+    |    ^^^^^^^
+
+warning: function `png_codificar` is never used
+   --> src/conferir.rs:188:8
+    |
+188 | pub fn png_codificar(rgba: &[u8], largura: u32, altura: u32) -> Vec<u8> {
+    |        ^^^^^^^^^^^^^
+
+warning: function `esquema_e_host` is never used
+   --> src/ggb.rs:172:4
+    |
+172 | fn esquema_e_host(bruta: &str) -> Option<(String, String)> {
+    |    ^^^^^^^^^^^^^^
+
+warning: function `caminho_de_file` is never used
+   --> src/ggb.rs:206:4
+    |
+206 | fn caminho_de_file(bruta: &str) -> Option<PathBuf> {
+    |    ^^^^^^^^^^^^^^^
+
+warning: function `ggb_online_permitido` is never used
+   --> src/ggb.rs:214:8
+    |
+214 | pub fn ggb_online_permitido(bruta: &str, pasta_app: &Path) -> bool {
+    |        ^^^^^^^^^^^^^^^^^^^^
+
+warning: function `rede_offline_bloqueada` is never used
+   --> src/ggb.rs:244:8
+    |
+244 | pub fn rede_offline_bloqueada(bruta: &str) -> bool {
+    |        ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `rede_permitida` is never used
+   --> src/ggb.rs:254:8
+    |
+254 | pub fn rede_permitida(offline: bool, bruta: &str, pasta_app: &Path) -> bool {
+    |        ^^^^^^^^^^^^^^
+
+warning: function `texto_rede_recusada` is never used
+   --> src/ggb.rs:264:8
+    |
+264 | pub fn texto_rede_recusada(offline: bool, bruta: &str) -> String {
+    |        ^^^^^^^^^^^^^^^^^^^
+
+warning: function `juntar_componentes` is never used
+   --> src/migracao_reescrita.rs:183:8
+    |
+183 | pub fn juntar_componentes(base: &Path, comps: &[String]) -> PathBuf {
+    |        ^^^^^^^^^^^^^^^^^^
+
+warning: constant `AUMID_FIEL` is never used
+   --> src/notificacao.rs:141:11
+    |
+141 | pub const AUMID_FIEL: &str = "br.com.fariadev.mesa-de-estudos";
+    |           ^^^^^^^^^^
+
+warning: struct `DetalhesAtalho` is never constructed
+   --> src/notificacao.rs:147:12
+    |
+147 | pub struct DetalhesAtalho {
+    |            ^^^^^^^^^^^^^^
+
+warning: function `caminho_atalho_iniciar` is never used
+   --> src/notificacao.rs:158:8
+    |
+158 | pub fn caminho_atalho_iniciar(appdata: &std::path::Path) -> std::path::PathBuf {
+    |        ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `detalhes_esperados` is never used
+   --> src/notificacao.rs:170:8
+    |
+170 | pub fn detalhes_esperados(exe: &std::path::Path) -> DetalhesAtalho {
+    |        ^^^^^^^^^^^^^^^^^^
+
+warning: function `mesmo_atalho` is never used
+   --> src/notificacao.rs:183:8
+    |
+183 | pub fn mesmo_atalho(atual: &DetalhesAtalho, esperado: &DetalhesAtalho) -> bool {
+    |        ^^^^^^^^^^^^
+
+warning: function `exe_em_desenvolvimento` is never used
+   --> src/notificacao.rs:191:8
+    |
+191 | pub fn exe_em_desenvolvimento(exe: &std::path::Path) -> bool {
+    |        ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `retangulo_em_pixels` is never used
+  --> src/vista.rs:46:8
+   |
+46 | pub fn retangulo_em_pixels(
+   |        ^^^^^^^^^^^^^^^^^^^
+
+warning: function `dimensoes_png` is never used
+  --> src/vista.rs:72:8
+   |
+72 | pub fn dimensoes_png(bytes: &[u8]) -> Result<(u32, u32), String> {
+   |        ^^^^^^^^^^^^^
+
+warning: struct `ImagemRgba` is never constructed
+  --> src/vista.rs:88:8
+   |
+88 | struct ImagemRgba {
+   |        ^^^^^^^^^^
+
+warning: function `decodificar_png` is never used
+  --> src/vista.rs:96:4
+   |
+96 | fn decodificar_png(bytes: &[u8]) -> Result<ImagemRgba, String> {
+   |    ^^^^^^^^^^^^^^^
+
+warning: function `canais_png` is never used
+   --> src/vista.rs:137:4
+    |
+137 | fn canais_png(tipo_de_cor: u8) -> Option<usize> {
+    |    ^^^^^^^^^^
+
+warning: function `descomprimir` is never used
+   --> src/vista.rs:148:4
+    |
+148 | fn descomprimir(comprimido: &[u8], recusa: &dyn Fn(&str) -> String) -> Result<Vec<u8>, String> {
+    |    ^^^^^^^^^^^^
+
+warning: function `expandir_rgba` is never used
+   --> src/vista.rs:157:4
+    |
+157 | fn expandir_rgba(
+    |    ^^^^^^^^^^^^^
+
+warning: function `expandir_linha` is never used
+   --> src/vista.rs:182:4
+    |
+182 | fn expandir_linha(
+    |    ^^^^^^^^^^^^^^
+
+warning: function `desfazer_filtro` is never used
+   --> src/vista.rs:222:4
+    |
+222 | fn desfazer_filtro(filtro: u8, atual: &mut [u8], anterior: &[u8], canais: usize) {
+    |    ^^^^^^^^^^^^^^^
+
+warning: function `paeth` is never used
+   --> src/vista.rs:240:4
+    |
+240 | fn paeth(esquerda: u8, cima: u8, canto: u8) -> u8 {
+    |    ^^^^^
+
+warning: function `recortar_png` is never used
+   --> src/vista.rs:255:8
+    |
+255 | pub fn recortar_png(
+    |        ^^^^^^^^^^^^
+
+warning: function `codificar_png` is never used
+   --> src/vista.rs:283:4
+    |
+283 | fn codificar_png(largura: u32, altura: u32, pixels: &[u8]) -> Vec<u8> {
+    |    ^^^^^^^^^^^^^
+
+warning: function `escrever_chunk` is never used
+   --> src/vista.rs:307:4
+    |
+307 | fn escrever_chunk(saida: &mut Vec<u8>, tipo: &[u8; 4], dados: &[u8]) {
+    |    ^^^^^^^^^^^^^^
+
+warning: function `crc32` is never used
+   --> src/vista.rs:316:4
+    |
+316 | fn crc32(dados: &[u8]) -> u32 {
+    |    ^^^^^
+
+warning: `summa-nativo-tauri` (lib) generated 41 warnings (run `cargo fix --lib -p summa-nativo-tauri` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 6m 43s
+       Built application at: /Users/would/Library/Caches/summa-nativo/target-tauri/release/summa-nativo-tauri
+    Bundling Summa.app (/Users/would/Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa.app)
+     Signing with identity "Learning Canvas Code Signing"
+Signing with identity "Learning Canvas Code Signing"
+Signing /Users/would/Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa.app/Contents/MacOS/summa-nativo-tauri
+/Users/would/Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa.app/Contents/MacOS/summa-nativo-tauri: replacing existing signature
+Signing with identity "Learning Canvas Code Signing"
+Signing /Users/would/Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa.app
+/Users/would/Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa.app: replacing existing signature
+        Warn skipping app notarization, no APPLE_ID & APPLE_PASSWORD & APPLE_TEAM_ID or APPLE_API_KEY & APPLE_API_ISSUER & APPLE_API_KEY_PATH environment variables found
+    Finished 1 bundle at:
+        /Users/would/Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa.app (25.72 MiB)
+
