@@ -10,6 +10,7 @@ import path from 'node:path';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {tratarComandoLateral} from './ajuda-loja-lateral.mjs';
+import {criarEstadoLojaFiel, lojaTutorDaFila} from './ajuda-estado-loja.mjs';
 
 const RAIZ = '/memoria-conversa-descritor-leitura';
 const CONVERSAS = path.join(RAIZ, 'conversations');
@@ -128,7 +129,8 @@ globalThis.window = globalThis;
 globalThis.__summaB7 = {ajudantes, nucleos};
 Object.defineProperty(globalThis, 'navigator', {value: {language: 'pt-BR', languages: ['pt-BR']}, configurable: true});
 globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
-globalThis.__TAURI_INTERNALS__ = {invoke: invokeFake};
+const __estadoLoja = criarEstadoLojaFiel();
+globalThis.__TAURI_INTERNALS__ = {invoke: __estadoLoja.embrulhar(invokeFake)};
 
 await import('../casca-real/shim-boot.mjs');
 const desk = globalThis.window.desk;
@@ -145,7 +147,7 @@ function emitirEvento(/** @type {string} */ canal, /** @type {any} */ payload) {
   for (const ouvinte of ouvintesEvento.get(canal) || []) ouvinte({payload});
 }
 
-const lojaTutor = () => JSON.parse(estudo.get('tutor-sessoes.json') || '{}');
+const lojaTutor = () => lojaTutorDaFila(__estadoLoja, lerDescritor);
 const sessaoCorrente = () => {
   const loja = lojaTutor();
   const atual = loja.sessions.find((/** @type {any} */ s) => s.id === loja.current);

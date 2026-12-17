@@ -44,6 +44,10 @@ class InvokeRegistroFake {
     this.comandos = [];
     /** @type {Error | null} */
     this.falharGravar = null;
+    /** @type {Map<string, string>} descritores nativos da conversa principal */
+    this.conversas = new Map();
+    /** @type {Record<string, any>} estado.json (desk.json fiel) */
+    this.estado = {courseId: 'curso-b1', activeCourseId: 'curso-b1', session: '', courseStates: {}};
   }
 
   /** @param {string} comando @param {any} args @returns {Promise<any>} */
@@ -51,6 +55,14 @@ class InvokeRegistroFake {
     this.comandos.push([comando, args]);
     if (comando === 'casca_estudo_ler') return this.loja.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') { this.loja.set(args.nome, args.texto); return undefined; }
+    if (comando === 'casca_gravar_estado') { this.estado = JSON.parse(args.estadoJson); return undefined; }
+    if (comando === 'casca_conversa_ler') return this.conversas.get(String(args.nome || '')) ?? null;
+    if (comando === 'casca_conversa_gravar') {
+      const nome = String(args.nome || '');
+      this.conversas.set(nome, String(args.texto || ''));
+      return path.join(RAIZ, 'conversations', nome);
+    }
+    if (comando === 'casca_conversa_turno_remover') return false;
     if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-r8/runtime/opencode-workspaces/${args.id}`;
     if (comando === 'casca_midia_historico_gravar') {
       if (this.falharGravar) throw this.falharGravar;
@@ -136,6 +148,9 @@ function tutorParaTeste(invokeFake, imagens) {
     tradutorTutor: {aguardarAceite: () => {}, recusar: () => {}, abrirTurno: () => {}, ocupado: () => false, compactando: () => false},
     emitirParaRenderer: () => {},
     invoke: (/** @type {string} */ c, /** @type {any} */ a) => invokeFake.invoke(c, a),
+    lerEstado: () => invokeFake.estado,
+    aplicarEstado: (/** @type {Record<string, any>} */ patch) => { invokeFake.estado = {...invokeFake.estado, ...patch}; },
+    gravarEstado: async () => {},
     tutorBinario: () => '', dirCasca: () => RAIZ,
     sessaoAtualTutor: async () => null, trocarSessaoAtual: () => {}, capasDeSessao: () => [],
     markerizarHistorico: criarMarkerizadorHistorico({
@@ -176,21 +191,31 @@ test('R8-popular: connect markeriza a imagem, popula o registro no formato fiel 
 
 test('R8-popular: trocar de conversa substitui o registro — o id anterior não resolve mais (reset fiel)', async () => {
   const invokeFake = new InvokeRegistroFake();
-  invokeFake.loja.set('tutor-sessoes.json', JSON.stringify({
-    counter: 2, current: 'ses_local_1', selecao: null, resumos: {},
-    sessions: [
-      {id: 'ses_local_1', path: 'tutor/ses_local_1', label: 'Uma', preview: '', started: 1, engine: 'opencode', origin: 'mesa', model: '', instruida: true},
-      {id: 'ses_local_2', path: 'tutor/ses_local_2', label: 'Duas', preview: '', started: 2, engine: 'opencode', origin: 'mesa', model: '', instruida: true},
-    ],
-  }));
+  const U1 = '11111111-1111-4111-8111-111111111111';
+  const U2 = '22222222-2222-4222-8222-222222222222';
+  const caminho1 = path.join(RAIZ, 'conversations', `opencode-${U1}.json`);
+  const caminho2 = path.join(RAIZ, 'conversations', `opencode-${U2}.json`);
+  const descritor = (/** @type {string} */ id, /** @type {string} */ ses) => JSON.stringify({
+    schemaVersion: 1, engine: 'opencode', id, nativeSessionId: ses, nativeEstablished: true,
+    courseId: 'curso-b1', started: 1, preview: '', messages: [],
+  });
+  invokeFake.conversas.set(`opencode-${U1}.json`, descritor(U1, 'ses_local_1'));
+  invokeFake.conversas.set(`opencode-${U2}.json`, descritor(U2, 'ses_local_2'));
+  invokeFake.estado = {
+    courseId: 'curso-b1', activeCourseId: 'curso-b1', session: caminho1,
+    courseStates: {'curso-b1': {session: caminho1, sessions: [
+      {path: caminho1, started: 1, preview: ''},
+      {path: caminho2, started: 2, preview: ''},
+    ]}},
+  };
   const {metodos} = tutorParaTeste(invokeFake, 1);
   const primeira = await metodos.connect();
   const idPrimeira = partesDeImagem(primeira.messages)[0].historyMedia.id;
-  assert.equal(idPrimeira, idEsperado('tutor/ses_local_1', dataUrlDe('imagem-0')));
+  assert.equal(idPrimeira, idEsperado(caminho1, dataUrlDe('imagem-0')));
 
-  const aberta = await metodos.openSession('tutor/ses_local_2');
+  const aberta = await metodos.openSession(caminho2);
   const idSegunda = partesDeImagem(aberta.messages)[0].historyMedia.id;
-  assert.equal(idSegunda, idEsperado('tutor/ses_local_2', dataUrlDe('imagem-0')), 'a mesma imagem em outra conversa é outro id opaco');
+  assert.equal(idSegunda, idEsperado(caminho2, dataUrlDe('imagem-0')), 'a mesma imagem em outra conversa é outro id opaco');
   await assert.rejects(
     () => invokeFake.deskMidia().historyMediaRead(idPrimeira),
     /registro do histórico/,
@@ -200,7 +225,7 @@ test('R8-popular: trocar de conversa substitui o registro — o id anterior não
   assert.equal(lida.dataUrl, dataUrlDe('imagem-0'));
 
   // Reabrir a primeira conversa devolve o mesmo id (estável entre aberturas).
-  const reaberta = await metodos.openSession(SESSAO);
+  const reaberta = await metodos.openSession(caminho1);
   assert.equal(partesDeImagem(reaberta.messages)[0].historyMedia.id, idPrimeira);
 });
 
@@ -221,6 +246,9 @@ test('R8-popular: sem a dependência markerizarHistorico, o payload segue inline
     tradutorTutor: {aguardarAceite: () => {}, recusar: () => {}, abrirTurno: () => {}, ocupado: () => false, compactando: () => false},
     emitirParaRenderer: () => {},
     invoke: (/** @type {string} */ c, /** @type {any} */ a) => invokeFake.invoke(c, a),
+    lerEstado: () => invokeFake.estado,
+    aplicarEstado: (/** @type {Record<string, any>} */ patch) => { invokeFake.estado = {...invokeFake.estado, ...patch}; },
+    gravarEstado: async () => {},
     tutorBinario: () => '', dirCasca: () => RAIZ,
     sessaoAtualTutor: async () => null, trocarSessaoAtual: () => {}, capasDeSessao: () => [],
   });

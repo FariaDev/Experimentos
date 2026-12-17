@@ -222,6 +222,7 @@ export function refsLimpasLateral(raw, t) {
  *   modeloPrincipal: () => string | null, tradutorPrincipalOcupado: () => boolean,
  *   cartao: () => any, definirSessaoCartaoForcada: (sessao: string | null) => void,
  *   recusaRodada?: () => string | null | Promise<string | null>, agora?: () => number, uuid?: () => string,
+ *   dirCasca?: () => string,
  *   lerLateralLegado?: () => Promise<{mapping: Record<string, string>, descriptors: Record<string, any>}>}} deps a fiação do shim
  * @returns {Record<string, any>} o host do lateral para o shim montar
  */
@@ -308,7 +309,7 @@ export function criarLateral(deps) {
 
   async function carregarLoja() {
     if (loja) return loja;
-    const nova = await lerLojaLateral(deps.invoke);
+    const nova = await lerLojaLateral(deps.invoke, {dirCasca: typeof deps.dirCasca === 'function' ? deps.dirCasca() : ''});
     /** @type {Record<string, any>} */
     let descriptors = nova.descriptors;
     /** @type {Record<string, string>} */

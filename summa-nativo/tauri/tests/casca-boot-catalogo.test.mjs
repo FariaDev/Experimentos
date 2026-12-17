@@ -71,7 +71,7 @@ test('boot Livre com tutor não espera GET /api/model nem Zen: init entrega os d
   assert.equal(dados.courseId, 'mesa-free');
   assert.equal(dados.state.courseId, 'mesa-free');
   assert.deepEqual(dados.state.studyPlan, {tasks: [], notes: '', exams: [], examDismissedOn: ''});
-  assert.match(String(dados.session), /^tutor\/[0-9a-f-]{36}$/, 'sessão = tutor/<UUID do descritor>');
+  assert.match(String(dados.session), /\/conversations\/opencode-[0-9a-f-]{36}\.json$/, 'sessão = caminho absoluto do descritor, como a fiel');
   const leiturasCatalogo = chamadas.filter(([c, a]) => c === 'casca_tutor_http' && a?.metodo === 'GET' && a?.rota === '/api/model');
   assert.equal(leiturasCatalogo.length, 0, 'boot livre não deve chamar GET /api/model antes de entregar a mesa');
 });

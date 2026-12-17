@@ -24,7 +24,8 @@ import {
  * embaixo durante a sessão). Falha de transporte vira lista vazia logada —
  * o porte sem pasta legada abre normal.
  * @param {{invoke: (comando: string, args?: Record<string, unknown>) => Promise<any>,
- *   registrar?: (nome: string, detalhe: unknown) => void}} deps
+ *   registrar?: (nome: string, detalhe: unknown) => void,
+ *   dirCasca?: () => string}} deps
  * @returns {{listarConversas: () => Promise<LinhaLegada[]>,
  *   abrirConversa: (token: string) => Promise<{engine: string, courseId: string, id: string, messages: Record<string, any>[], invalid: boolean, uncertain: boolean, nativeSessionId: string, nativeEstablished: boolean, model: string, started: number, preview: string, mensagensBase: Record<string, any>[]}>,
  *   listarLateral: () => Promise<{mapping: Record<string, string>, descriptors: Record<string, Record<string, any>>}>,
@@ -305,9 +306,16 @@ function criarLeitorLegado(deps) {
             continue;
           }
           /* Loja viva do porte em `sidechats/` (mesmo caminho da fiel):
-             `mainSession` é `tutor/<uuid>`/`legado:...`, não o caminho
-             absoluto antigo da 1.5.3 — fica para o store lateral, não aqui. */
-          if (!/^(\/|[A-Za-z]:[\\/]|\\\\)/.test(textoLegado(descritor.mainSession))) {
+             `mainSession` é o caminho absoluto da conversa principal viva
+             em `<dirCasca>/conversations/` (ou `tutor/...` em lojas antigas);
+             só o caminho absoluto de outra raiz (1.5.3 copiada) fica para o
+             leitor legado. */
+          const mainLido = textoLegado(descritor.mainSession);
+          const raiz = typeof deps.dirCasca === 'function'
+            ? String(deps.dirCasca() || '').replace(/\\/g, '/').replace(/\/+$/, '') : '';
+          const mainNorm = mainLido.replace(/\\/g, '/');
+          const daLojaViva = !!raiz && mainNorm.startsWith(`${raiz}/conversations/`);
+          if (daLojaViva || !/^(\/|[A-Za-z]:[\\/]|\\\\)/.test(mainLido)) {
             vivos.add(id);
             continue;
           }
