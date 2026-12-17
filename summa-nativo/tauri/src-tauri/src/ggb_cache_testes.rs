@@ -123,8 +123,14 @@ fn ids_da_prova_da_153_gravam_e_leem_igual_em_cada_so() {
         let base = dir_ads.join("ggb").join("a");
         assert!(base.is_file(), "ADS cria o arquivo base `a` dentro de ggb");
         assert_eq!(std::fs::metadata(&base).unwrap().len(), 0, "o arquivo base fica vazio");
+        // O próprio teste não pode usar `Path::join("a:b.b64")`: no Windows
+        // isso tem prefixo de unidade e descarta a pasta; concatena como o
+        // `caminho_cache` do porte.
+        let mut caminho_stream = dir_ads.join("ggb").into_os_string();
+        caminho_stream.push(std::path::MAIN_SEPARATOR.to_string());
+        caminho_stream.push("a:b.b64");
         assert_eq!(
-            std::fs::read_to_string(dir_ads.join("ggb").join("a:b.b64")).unwrap(),
+            std::fs::read_to_string(std::path::PathBuf::from(caminho_stream)).unwrap(),
             "QUJD",
             "o valor mora no stream b.b64 do arquivo a"
         );
@@ -134,7 +140,8 @@ fn ids_da_prova_da_153_gravam_e_leem_igual_em_cada_so() {
             .collect();
         assert_eq_set(&nomes, &["a"], "readdir mostra só o arquivo base `a` do ADS");
         // Componente com letra de unidade depois de `<casca>/ggb` também é
-        // ADS dentro da pasta (path.join/PathBuf.push não trocam a unidade).
+        // ADS dentro da pasta (`path.join` da 1.5.3 e o caminho concatenado
+        // do porte não trocam a unidade).
         gravar_cache(&dir_ads, "C:foo", "REVG").unwrap();
         assert_eq!(ler_cache(&dir_ads, "C:foo").unwrap(), "REVG");
         assert!(dir_ads.join("ggb").join("C").is_file(), "`C:foo` fica em ggb\\C (ADS), sem trocar de unidade");
