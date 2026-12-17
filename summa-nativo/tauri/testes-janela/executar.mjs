@@ -180,6 +180,8 @@ class SessaoApp {
     this.morto = false;
     this.cascaDir = '';
     this.lojasBootAntes = null;
+    /** @type {string[]} */
+    this.linhasStderr = [];
 
     if (envExtra.SUMMA_NATIVO_CASCA_DIR) {
       /* boot-sem-regravar: a pasta isolada nasce do estado travado
@@ -236,6 +238,7 @@ class SessaoApp {
       while ((i = this.bufferStderr.indexOf('\n')) >= 0) {
         const linha = this.bufferStderr.slice(0, i);
         this.bufferStderr = this.bufferStderr.slice(i + 1);
+        this.linhasStderr.push(linha);
         if (linha.includes('SUMMA_CASCA ')) this.casacaLinhas.push(linha.trim());
         const espelho = /SUMMA_CASCA REAL desk\.espelho(Ui|Turno|Mensagens) (\{.*\})/.exec(linha);
         if (espelho) {
@@ -796,6 +799,9 @@ async function principal() {
     } finally {
       await sessao.matar();
       await dormir(400);
+      if (ci && sessao.linhasStderr.length) {
+        writeFileSync(join(SAIDA, `${caso.nome}-stderr.log`), `${sessao.linhasStderr.join('\n')}\n`);
+      }
     }
   }
 

@@ -21,6 +21,9 @@ function elemento(seletor) {
 async function main() {
   instalarCalcoElectron((comando, args) => invoke(comando, args));
   const config = await invoke('config_inicial');
+  if (config.debug) {
+    void invoke('registrar_log', {mensagem: `SUMMA_DEBUG config testeCi=${config.testeCi} debug=${config.debug} cascaReal=${config.cascaReal} hidden=${document.hidden}/${document.visibilityState} dpr=${window.devicePixelRatio} fonts=${document.fonts?.status}`}).catch(() => {});
+  }
   /* R16: a casca real (casca.html) é o default do binário; só
      SUMMA_NATIVO_CASCA=0 explícito abre a fatia/calço desta página. */
   if (config.cascaReal) {
@@ -45,7 +48,12 @@ async function main() {
      sempre (canvas vazio, `primeira_pagina_pdf` nunca sai). A ponte usa o
      quadro nativo quando chega e cai para timer quando não chega; localmente
      (`testeCi=false`) nada muda. */
-  if (config.testeCi) instalarQuadroCi(window);
+  if (config.testeCi) {
+    const instalou = instalarQuadroCi(window);
+    if (config.debug) {
+      void invoke('registrar_log', {mensagem: `SUMMA_DEBUG quadro-ci instalado=${instalou} testeCi=${config.testeCi}`}).catch(() => {});
+    }
+  }
   if (config.debug) window.__SUMMA_DEBUG__ = true;
   const parametros = new URLSearchParams(location.search);
   const tema = parametros.get('tema') ?? config.tema ?? 'claro';

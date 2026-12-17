@@ -187,6 +187,9 @@ export function criarLeitor({viewportEl, documentoEl, callbacks = {}}) {
     const gen = (el._renderGen || 0) + 1;
     el._renderGen = gen;
     const vencida = () => host.pageEls[n - 1] !== el || el._renderGen !== gen;
+    if (window.__SUMMA_DEBUG__) {
+      window.desk?.logError?.(`pintarPagina inicio n=${n} hidden=${document.hidden}/${document.visibilityState} dpr=${window.devicePixelRatio} fonts=${document.fonts?.status}`);
+    }
     /** @type {HTMLCanvasElement | null} */
     let canvasLocal = null;
     /** @type {any} */
@@ -195,8 +198,12 @@ export function criarLeitor({viewportEl, documentoEl, callbacks = {}}) {
     try {
       const viewport = el._viewport ?? await measuredViewport(host, n);
       if (!viewport || vencida()) return;
+      if (window.__SUMMA_DEBUG__) {
+        window.desk?.logError?.(`pintarPagina viewport n=${n} w=${viewport.width} h=${viewport.height}`);
+      }
       const pagina = await doc.getPage(n);
       if (vencida()) return;
+      if (window.__SUMMA_DEBUG__) window.desk?.logError?.(`pintarPagina getPage n=${n} ok`);
       const escala = window.devicePixelRatio || 1;
       const {canvas, transform} = pageCanvas(viewport, escala);
       canvasLocal = canvas;
@@ -207,11 +214,21 @@ export function criarLeitor({viewportEl, documentoEl, callbacks = {}}) {
         transform: transform ?? undefined,
         intent: 'display',
       });
+      if (window.__SUMMA_DEBUG__) {
+        window.desk?.logError?.(`pintarPagina render chamado n=${n} canvas=${canvas.width}x${canvas.height}`);
+      }
+      void tarefa.promise.then(
+        () => { if (window.__SUMMA_DEBUG__) window.desk?.logError?.(`pintarPagina tarefa.promise resolveu n=${n}`); },
+        (erro) => { if (window.__SUMMA_DEBUG__) window.desk?.logError?.(`pintarPagina tarefa.promise rejeitou n=${n}: ${erro?.stack ?? erro}`); },
+      );
       tarefaLocal = tarefa;
       tarefas.set(n, tarefa);
       el.append(canvas);
+      if (window.__SUMMA_DEBUG__) window.desk?.logError?.(`pintarPagina textLayer inicio n=${n}`);
       const camada = await makeTextLayer(pagina, viewport).catch(() => null);
+      if (window.__SUMMA_DEBUG__) window.desk?.logError?.(`pintarPagina textLayer fim n=${n} camada=${!!camada}`);
       await tarefa.promise.catch(() => {});
+      if (window.__SUMMA_DEBUG__) window.desk?.logError?.(`pintarPagina render fim n=${n}`);
       if (vencida()) {
         canvas.width = 0;
         canvas.height = 0;
@@ -234,7 +251,8 @@ export function criarLeitor({viewportEl, documentoEl, callbacks = {}}) {
            `primeira_pintura` em main.js). */
         requestAnimationFrame(() => requestAnimationFrame(() => apresentarPrimeira()));
       }
-    } catch {
+    } catch (erro) {
+      if (window.__SUMMA_DEBUG__) window.desk?.logError?.(`pintarPagina erro n=${n}: ${erro?.stack ?? erro}`);
       /* Página que falha fica com a caixa; a rolagem tenta de novo. */
       if (!vencida()) el._pintada = false;
     } finally {
@@ -445,7 +463,8 @@ export function criarLeitor({viewportEl, documentoEl, callbacks = {}}) {
       viewportEl.scrollTop = 0;
       await montarCasca();
       renderizarVisiveis();
-      await esperarPaginaPintada(1);
+      const pintou = await esperarPaginaPintada(1);
+      if (window.__SUMMA_DEBUG__) window.desk?.logError?.(`leitor.abrir fim pintou=${pintou} pageEls=${host.pageEls.length}`);
     },
     caminho: () => caminhoAtual,
     paginaFisicaAtual,
