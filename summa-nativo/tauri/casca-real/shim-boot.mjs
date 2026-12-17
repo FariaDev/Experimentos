@@ -20,7 +20,8 @@ import {criarPassividade} from './passividade-shim.mjs';
 import {ID_LIVRE} from './livre-shim.mjs';
 import {criarSessoesLivres} from './livre-metodos.mjs';
 import {criarMateriaisLivres} from './livre-materiais.mjs';
-import {aplicarLayoutDoRestauroFiel, normalizarEstadoAoGravar, normalizarEstadoCarregado, normalizarLayoutCarregado, sanitizarEstadoFiel} from './estado-shim.mjs';
+import {aplicarCursoDoRestauroFiel, normalizarEstadoAoGravar, normalizarEstadoCarregado, normalizarLayoutCarregado, sanitizarEstadoFiel} from './estado-shim.mjs';
+import {restoreQuadro} from './src/study/quadro/quadro-state.mjs';
 import {criarConjuntoXopp} from './xopp-shim.mjs';
 /* Plano de estudo da 1.5.3 (arquivo fiel copiado, intocado): o padrão
    `{tasks:[],notes:'',exams:[],examDismissedOn:''}` nasce do
@@ -2311,11 +2312,48 @@ function obterAbridorQuadro9() {
   return abridorQuadro9;
 }
 
-/** Aplica a hidratação da sessão livre ao estado em memória (e limpa o estudo). @param {any} registro */
+/**
+ * O `hydrateFreeRecord` fiel (`desk/free-session-host.cjs:104-132`) sobre a
+ * loja livre do porte: o patch saneado de `livreSessoes.hidratar`
+ * (`sanitizeCourseState` + `deskLayout` com o tema do topo), o `free` vivo
+ * atualizado, o quadro restaurado por `restoreFreeQuadro` (`:95-103`:
+ * materiais disponíveis por `statExecutor12`, peças com `pieceCallId` da
+ * conversa em ordem reversa, `restoreQuadro`) e o primeiro leitor trocado ou
+ * limpo como `:115-116`. O `study` limpa e autoriza como no `initialData`.
+ * @param {any} registro
+ */
 async function aplicarHidratacaoLivre(registro) {
-  const patch = livreSessoes.hidratar(registro);
-  estadoEmMemoria = {...estadoEmMemoria, ...patch, courseId: ID_LIVRE, activeCourseId: ID_LIVRE};
+  const patch = livreSessoes.hidratar(registro, estadoEmMemoria.theme);
+  estadoEmMemoria = {...estadoEmMemoria, ...patch, free: livreSessoes.brutoEstado(), courseId: ID_LIVRE, activeCourseId: ID_LIVRE};
   estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
+  const materiais = [];
+  for (const material of Array.isArray(registro.materials) ? registro.materials : []) {
+    if (typeof material?.path === 'string' && material.path && (await statExecutor12(material.path)) !== null) materiais.push(material);
+  }
+  let atividades = [];
+  if (registro.nativePath) {
+    try {
+      atividades = await obterCartaoB7().lojaAtividades.listar(registro.nativePath);
+    } catch {
+      atividades = [];
+    }
+  }
+  const pecas = [...new Set((Array.isArray(atividades) ? atividades : []).slice().reverse()
+    .filter((item) => item?.pieceCallId).map((item) => item.id))].map((id) => ({id}));
+  const chave = `free:${registro.id}`;
+  const entradaQuadro = estadoEmMemoria.quadro && typeof estadoEmMemoria.quadro === 'object' ? estadoEmMemoria.quadro[chave] : undefined;
+  const lembrado = typeof entradaQuadro?.open === 'string' ? entradaQuadro.open : '';
+  const leitor = entradaQuadro ? undefined : estadoEmMemoria.pdfs?.[0]?.path;
+  const quadro = restoreQuadro([...materiais, ...pecas], lembrado, lembrado.startsWith('act-') ? undefined : leitor);
+  const pdfs = Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs.slice() : [];
+  const selecionado = materiais.find((material) => material.id === quadro.open);
+  if (selecionado && selecionado.path !== pdfs[0]?.path) pdfs[0] = {path: selecionado.path, page: 1, zoom: 1};
+  else if (!selecionado && pdfs[0]?.path && (await statExecutor12(pdfs[0].path)) === null) pdfs[0] = {path: '', page: 1, zoom: 1};
+  estadoEmMemoria = {
+    ...estadoEmMemoria,
+    pdfs,
+    quadro: {...(estadoEmMemoria.quadro && typeof estadoEmMemoria.quadro === 'object' ? estadoEmMemoria.quadro : {}), [chave]: quadro},
+  };
 }
 
 /** Os dados iniciais da mesa corrente, enriquecidos como no init. */
@@ -5506,7 +5544,6 @@ function backupPreguicoso() {
       recarregarAposRestaurar: async () => {
         /** @type {string | null} */
         let cursoSalvo = null;
-        let ggbAusenteLivre = false;
         try {
           const lido = await invoke('casca_config');
           if (lido?.estadoJson) {
@@ -5522,7 +5559,6 @@ function backupPreguicoso() {
               cursoSalvo = typeof salvo.courseId === 'string' && salvo.courseId
                 ? salvo.courseId
                 : (typeof salvo.activeCourseId === 'string' ? salvo.activeCourseId : '');
-              ggbAusenteLivre = salvo.ggbBase64 === undefined;
               livreSessoes.restaurar(estadoEmMemoria.free);
             }
           }
@@ -5538,13 +5574,15 @@ function backupPreguicoso() {
           const alvo = cursoSalvo === ID_LIVRE
             ? ID_LIVRE
             : (cursos.find((/** @type {any} */ curso) => curso?.id === cursoSalvo)?.id || cursos[0]?.id || ID_LIVRE);
-          estadoEmMemoria = aplicarLayoutDoRestauroFiel(estadoEmMemoria, alvo, ID_LIVRE);
           estadoEmMemoria.courseId = alvo;
           estadoEmMemoria.activeCourseId = alvo;
-          if (alvo === ID_LIVRE && ggbAusenteLivre) {
-            const ativo = livreSessoes.ativo();
-            const construcao = ativo && estadoEmMemoria.free?.sessions?.[ativo.id]?.ggbBase64;
-            if (typeof construcao === 'string') estadoEmMemoria.ggbBase64 = construcao;
+          if (alvo === ID_LIVRE) {
+            /* `applyFreeCourse` fiel: `ensureFreeRecord` + `hydrateFreeRecord`. */
+            const registro = await livreSessoes.garantirAtivo();
+            await aplicarHidratacaoLivre(registro);
+          } else {
+            /* `applyCourse(target)` fiel (`course-state-host.cjs:148-163`). */
+            estadoEmMemoria = aplicarCursoDoRestauroFiel(estadoEmMemoria, alvo);
           }
         }
         reiniciarConcessoesLeitor();

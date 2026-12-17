@@ -11,6 +11,7 @@ import {
   tetoTituloLivre, tituloPadraoLivre,
 } from './livre-shim.mjs';
 import {ligarConversaQuadro, sanitizarLigadasQuadro} from './quadro-abrir-shim.mjs';
+import {normalizarLayoutCarregado, sanitizarEstadoCurso} from './estado-shim.mjs';
 
 /**
  * Loja das sessões livres sobre o `free` do estado isolado. Deps injetados:
@@ -264,23 +265,31 @@ function criarSessoesLivres(deps) {
   }
 
   /**
-   * A hidratação do `hydrateFreeRecord` fiel (free-session-host.cjs:104)
-   * sem o quadro de atividades: devolve o patch de estado da sessão e
-   * marca a sessão como ativa nos layouts. O shim aplica o patch.
-   * @param {Record<string, any>} registro @returns {Record<string, any>}
+   * A hidratação do `hydrateFreeRecord` fiel
+   * (`desk/free-session-host.cjs:104-132`): saneia a entrada ativa
+   * (`sanitizeCourseState`, `:106`), calcula o layout por `deskLayout` com o
+   * tema do topo (`:107`), tira o rascunho cru da entrada ou do registro
+   * (`:122`) e devolve o patch de estado; o shim aplica o patch, o quadro e
+   * os materiais. Marca a sessão como ativa nos layouts.
+   * @param {Record<string, any>} registro
+   * @param {unknown} [theme] tema do estado vivo (`live.state.theme` fiel)
+   * @returns {Record<string, any>}
    */
-  function hidratar(registro) {
+  function hidratar(registro, theme = 'auto') {
     const entrada = layouts[registro.id] && typeof layouts[registro.id] === 'object' ? layouts[registro.id] : {};
+    const salvo = sanitizarEstadoCurso(entrada);
+    const layout = normalizarLayoutCarregado({...salvo, theme});
     const patch = {
-      pdfs: Array.isArray(entrada.pdfs) ? entrada.pdfs.slice() : [],
-      pdfRotations: entrada.pdfRotations && typeof entrada.pdfRotations === 'object' ? entrada.pdfRotations : {},
-      referenceVisible: entrada.referenceVisible !== false,
-      chatWidth: inteiroLivre(entrada.chatWidth) || 390,
-      calcHeight: inteiroLivre(entrada.calcHeight) || 220,
-      pdfSplit: typeof entrada.pdfSplit === 'number' && entrada.pdfSplit > 0 ? entrada.pdfSplit : 0.5,
+      pdfs: salvo.pdfs.slice(),
+      pdfRotations: salvo.pdfRotations,
+      referenceVisible: layout.referenceVisible,
+      chatWidth: layout.chatWidth,
+      calcHeight: layout.calcHeight,
+      pdfSplit: layout.pdfSplit,
       draft: typeof entrada.draft === 'string' ? entrada.draft : (registro.draft || ''),
-      study: entrada.study && typeof entrada.study === 'object' ? entrada.study : {},
-      ggbBase64: typeof entrada.ggbBase64 === 'string' ? entrada.ggbBase64 : '',
+      theme: layout.theme,
+      study: salvo.study,
+      ggbBase64: salvo.ggbBase64,
     };
     layouts = {
       ...layouts,

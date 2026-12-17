@@ -244,6 +244,7 @@ test('B9#3: boot sem matérias entrega uma sessão Livre que permite abrir PDF s
       if (comando === 'casca_escolher') return {caminho: origem};
       if (comando === 'ler_pdf' && args.caminho === origem) return pdf.toString('base64');
       if (comando === 'casca_free_material_gravar') return {path: importado, bytes: pdf.length};
+      if (comando === 'casca_stat_simples') return args.caminho === importado ? {tamanho: pdf.length, mtimeMs: 0, ehArquivo: true} : null;
       return undefined;
     },
   };
