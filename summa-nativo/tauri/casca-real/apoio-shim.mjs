@@ -6,8 +6,15 @@
    por parâmetro. */
 import {providerView} from './src/opencode-providers-state.mjs';
 import {converterHistoricoTutor, idDoFioDeMensagem, rotuloDataHoraTutor, tituloSessaoServidorTutor} from './tutor-fake.mjs';
-import {MSG_COMPACTACAO_FALHOU} from './tutor-falhas.mjs';
+import {MSG_COMPACTACAO_INCONFIRMADA, MSG_COMPACTACAO_OCUPADA, MSG_COMPACTACAO_RECUSADA} from './tutor-falhas.mjs';
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
+
+/* `opencode-compaction.cjs:20,140,142-144` da fiel: só 200 com item
+   `compaction` é aceite; 400/401/404/409 provam recusa (`isRefusal` de
+   `opencode-http.cjs:21,142`); o resto é incerteza; o timeout é 240 s. */
+const TEMPO_LIMITE_COMPACTACAO = 240000;
+const STATUS_RECUSA_COMPACTACAO = new Set([400, 401, 404, 409]);
+const COMPACTACAO_ESGOTOU = Symbol('compactacao-esgotou');
 
 /* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha os
    textos catalogados fiéis que o host da 1.5.3 lança quando o programa não
@@ -395,6 +402,7 @@ function partesDeImagem(payload) {
  *   cursoDoPrompt?: () => string,
  *   registrarPromptAceito?: (prompt: {id: string, courseId: string, engine: string, model: string, attempt?: number, exercise?: string}) => Promise<void>,
  *   recusaRodada?: () => string | Promise<string>,
+ *   iniciarEntrega?: () => void,
  *   autorizarPdfsChat?: (pdfs: any[]) => Promise<{pdfs: any[], ignorados: string[]}>,
  *   lerResume?: () => Promise<any>,
  *   idiomaUi?: () => string,
@@ -451,10 +459,12 @@ export function criarMetodosTutor(deps) {
   }
 
   async function gravarNovaSessao(/** @type {any} */ loja) {
-    const gravou = await gravarLojaSessoes(loja);
-    if (!gravou && deps.tutorReal?.()) {
-      throw Error('Não foi possível salvar a nova conversa do tutor. Tente novamente.');
-    }
+    /* Falha ao gravar o descritor só loga e segue, como o recordSessionId fiel
+       (`opencode-session-record.mts:8-10,42-58`; `opencode-adapter.cjs:385-400`;
+       `tutor-prompt-host.cjs:168-171`). A ordem do host fiel fica: grava o
+       descritor antes de trocar a conversa (`session-library-host.cjs:116-119`;
+       `conversations.cjs:230-276`). */
+    await gravarLojaSessoes(loja);
   }
 
   /** O descritor público da sessão (os dois formatos que o renderer lê):
@@ -487,9 +497,18 @@ export function criarMetodosTutor(deps) {
        1.5.3 — "Conversa N" era nome inventado do porte. */
     const criadaEm = new Date();
     const label = rotuloDataHoraTutor(criadaEm);
+    const modelo = typeof loja.selecao === 'string' && loja.selecao ? loja.selecao : '';
     let id = `ses_local_${loja.counter + 1}`;
     if (deps.tutorReal?.()) {
-      const criada = await tutorHttp('POST', '/api/session', {title: tituloSessaoServidorTutor(), location: {directory: deps.dirCasca()}});
+      /* A criação leva o modelo escolhido como ref `{providerID, id}`
+         (`opencode-adapter.cjs:204-205`), igual ao `controls.ref()` fiel. */
+      const corteModelo = modelo.indexOf('/');
+      const refModelo = corteModelo > 0 && corteModelo < modelo.length - 1
+        ? {providerID: modelo.slice(0, corteModelo), id: modelo.slice(corteModelo + 1)} : null;
+      const criada = await tutorHttp('POST', '/api/session', {
+        title: tituloSessaoServidorTutor(), location: {directory: deps.dirCasca()},
+        ...(refModelo ? {model: refModelo} : {}),
+      });
       id = criada.payload?.data?.id ?? criada.payload?.id ?? '';
       if (criada.status < 200 || criada.status >= 300 || typeof id !== 'string' || !/^ses[A-Za-z0-9_-]{1,80}$/.test(id)) {
         throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
@@ -497,7 +516,7 @@ export function criarMetodosTutor(deps) {
     }
     loja.counter += 1;
     return {id, path: `tutor/${id}`, label, preview: '', started: criadaEm.getTime(),
-      engine: 'opencode', origin: 'mesa', model: '', instruida: false};
+      engine: 'opencode', origin: 'mesa', model: modelo, instruida: false};
   }
 
   /** Garante a sessão corrente no servidor e a devolve com as mensagens. */
@@ -658,6 +677,8 @@ export function criarMetodosTutor(deps) {
          `exam.round.noHints` antes de qualquer contato com o tutor. */
       const recusaRodada = typeof deps.recusaRodada === 'function' ? await deps.recusaRodada() : '';
       if (recusaRodada) throw new Error(recusaRodada);
+      /* `deliverPrompt` fiel: `deliveryEpoch` cresce antes do POST, não no aceite. */
+      if (payload?.steer !== true && typeof deps.iniciarEntrega === 'function') deps.iniciarEntrega();
       await garantirTutor();
       /* Os fatos de passividade vão em todo resultado (aceito ou recusado),
          como o `attach` do `promptWithPassivity` fiel; sem fatos, sem campo. */
@@ -715,17 +736,19 @@ export function criarMetodosTutor(deps) {
       registrarReal('prompt', `${texto.slice(0, 60)} [imagens=${imagens.length} refs=${contexto.bloco ? 1 : 0} pdfs=${pdfs ? 1 : 0}]`);
       const modelos = await lerCatalogoTutor().catch(() => []);
       const selecao = await selecaoCorrenteTutor(modelos).catch(() => null);
-      const pedidoModelo = typeof payload?.model === 'string' ? payload.model : '';
-      const escolhido = (!pedidoModelo || pedidoModelo === selecao?.id)
-        ? selecao : modelos.find((m) => m.id === pedidoModelo);
-      const modelo = escolhido?.id && escolhido?.provider ? `${escolhido.provider}/${escolhido.id}` : pedidoModelo;
+      /* O corpo do /prompt não leva `model` na 1.5.3 (`opencode-adapter.cjs:396`):
+         o modelo vai por POST /api/session/<ses>/model
+         (`opencode-adapter-controls.mts:178-181`) ou na criação
+         (`opencode-adapter.cjs:204-205`); aqui ele é o do descritor da conversa
+         (`tutor-prompt-host.cjs:125`). */
+      const modelo = String(descricao.model || '')
+        || (selecao?.provider && selecao?.id ? `${selecao.provider}/${selecao.id}` : '');
       tradutorTutor.aguardarAceite();
       /** @type {Record<string, unknown>} */
       const corpo = {
         id: idDoFioDeMensagem(typeof payload?.attemptId === 'string' ? payload.attemptId : ''),
         text: texto, resume: true,
         ...(imagens.length ? {files: imagens} : {}),
-        ...(modelo ? {model: modelo.includes('/') ? modelo : `opencode/${modelo}`} : {}),
         ...(payload?.steer === true ? {delivery: 'steer'} : {}),
       };
       const resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/prompt`, corpo);
@@ -740,7 +763,7 @@ export function criarMetodosTutor(deps) {
          guarda `payload.text` cru, antes do contexto da Mesa; steer incluso,
          resultado de cartão fora — ele não passa por este prompt). */
       deps.lembrarTurnoAluno?.(conversaDoTurno, typeof payload?.text === 'string' ? payload.text : '', turnoRevisavel);
-      ultimoTurno = {serverId, text: texto, files: imagens, modelo: String(corpo.model || '')};
+      ultimoTurno = {serverId, text: texto, files: imagens, modelo: String(modelo || '')};
       /* O contexto só conta como enviado no aceite; a etiqueta da sessão
          ganha o começo da conversa para a biblioteca (o preview do host). */
       if (!descricao.preview && textoBase.trim()) {
@@ -748,10 +771,13 @@ export function criarMetodosTutor(deps) {
         descricao.label = descricao.label || 'Conversa';
         await gravarLojaSessoes(loja);
       }
-      /* O runId interno é o attemptId do renderer (a Mesa casa o turno
-         e as estatísticas deduplicam por ele); o id do fio (`corpo.id`)
-         é só o que o servidor ordena — medido: com ele no lugar do
-         attemptId, runId e a contagem divergiam (xournal-e2e). */
+      /* O runId interno é o attemptId do renderer (a Mesa casa o turno pelo
+         runId); o id do fio (`corpo.id`) é só o que o servidor ordena — medido:
+         com ele no lugar do attemptId, runId divergia (xournal-e2e). O
+         `attemptId` só serve ao Parar (`service.cjs:427-440`); as estatísticas
+         ganham `id: crypto.randomUUID()` novo a cada aceite
+         (`tutor-prompt-host.cjs:125`), e o dedupe delas é por esse `id`
+         (`statistics.cjs:277-279,407-408`). */
       const idInterno = typeof payload?.attemptId === 'string' && payload.attemptId
         ? payload.attemptId : String(item.id || corpo.id);
       tradutorTutor.abrirTurno(idInterno, modelo);
@@ -761,7 +787,7 @@ export function criarMetodosTutor(deps) {
         const exercise = capturas.map((/** @type {any} */ imagem) => imagem.exercise)
           .find((/** @type {any} */ valor) => typeof valor === 'string' && valor.trim());
         await deps.registrarPromptAceito({
-          id: idInterno, courseId, engine: 'opencode', model: String(corpo.model || ''),
+          id: globalThis.crypto.randomUUID(), courseId, engine: 'opencode', model: String(modelo || ''),
           ...(capturas.length ? {attempt: 1, exercise} : {}),
         }).catch((erro) => registrarChamada('studyStatsPrompt', String(erro)));
       }
@@ -981,24 +1007,49 @@ export function criarMetodosTutor(deps) {
       if (!tutorLigado()) return stubNomeado('compact')();
       registrarReal('compact', 'POST compact do fake; o resumo resolve pela espera do SSE (compaction.ended)');
       await garantirTutor();
-      const {loja, descricao} = await sessaoCorrenteCompleta();
-      const antes = await usoTutor().catch(() => null);
+      if (tradutorTutor.compactacaoEmEspera()) {
+        throw Object.assign(Error(MSG_COMPACTACAO_OCUPADA), {notSent: true});
+      }
       const espera = tradutorTutor.aguardarCompactacao();
-      const disparo = tutorHttp('POST', `/api/session/${encodeURIComponent(descricao.id)}/compact`, {
-        id: globalThis.crypto?.randomUUID?.() || `msg-c-${Date.now()}`,
+      void espera.catch(() => {});
+      let resposta;
+      try {
+        const {descricao} = await sessaoCorrenteCompleta();
+        resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(descricao.id)}/compact`, {
+          id: idDoFioDeMensagem(), delivery: 'steer',
+        });
+      } catch (erro) {
+        tradutorTutor.abandonarCompactacao();
+        throw erro;
+      }
+      const item = resposta?.payload?.data ?? resposta?.payload;
+      if (resposta?.status !== 200 || item?.type !== 'compaction') {
+        tradutorTutor.abandonarCompactacao();
+        if (STATUS_RECUSA_COMPACTACAO.has(resposta?.status)) {
+          throw Object.assign(Error(MSG_COMPACTACAO_RECUSADA), {notSent: true, status: resposta?.status});
+        }
+        throw Object.assign(Error(MSG_COMPACTACAO_INCONFIRMADA), {uncertain: true, notSent: false, status: resposta?.status});
+      }
+      let temporizador;
+      const tempoEsgotado = new Promise((resolver) => {
+        temporizador = setTimeout(() => resolver(COMPACTACAO_ESGOTOU), TEMPO_LIMITE_COMPACTACAO);
       });
-      const resumo = await Promise.race([
-        espera,
-        disparo.then(async (resposta) => {
-          if (resposta.status === 202 || resposta.status === 200) return espera;
-          throw Error(MSG_COMPACTACAO_FALHOU);
-        }),
-        new Promise((_, rejeitar) => setTimeout(() => rejeitar(Error(MSG_COMPACTACAO_FALHOU)), 120000)),
-      ]);
-      /* B.11 (B8#6): na 1.5.3 o resumo não vira bolha — o renderer só recebe
-         o fim pelo toast e o histórico pula o registro. Aqui fica só a
-         resolução devolvida ao chamador, como o `pi-compact` fiel. */
-      return {summary: resumo.slice(0, 300), tokensBefore: typeof antes?.tokens === 'number' ? antes.tokens : 0};
+      try {
+        const resumo = await Promise.race([espera, tempoEsgotado]);
+        if (resumo === COMPACTACAO_ESGOTOU) {
+          /* `settledResult` fiel (:113-119): timeout devolve o resumo parcial
+             como pendente; o `pi-compact` fiel entrega `{summary, tokensBefore}`
+             com `tokensBefore: 0` (:118, `tutor-session-ipc.cjs:138`). */
+          const parcial = tradutorTutor.abandonarCompactacao();
+          return {summary: String(parcial || '').slice(0, 300), tokensBefore: 0};
+        }
+        /* B.11 (B8#6): na 1.5.3 o resumo não vira bolha — o renderer só recebe
+           o fim pelo toast e o histórico pula o registro. Aqui fica só a
+           resolução devolvida ao chamador, como o `pi-compact` fiel. */
+        return {summary: String(resumo || '').slice(0, 300), tokensBefore: 0};
+      } finally {
+        clearTimeout(temporizador);
+      }
     },
     respond: async (/** @type {any} */ pedido) => {
       if (!tutorLigado()) return stubNomeado('respond')(pedido);
@@ -1050,12 +1101,13 @@ export function criarMetodosTutor(deps) {
       if (staged.status !== 200) {
         return {refused: true, code: staged.status >= 500 ? 'RETRY_STAGE_FAILED' : 'RETRY_NOTHING_TO_RETRY'};
       }
+      if (typeof deps.iniciarEntrega === 'function') deps.iniciarEntrega();
       tradutorTutor.aguardarAceite();
+      /* Reenvio também sem `model` no corpo do /prompt (opencode-adapter.cjs:396). */
       const corpo = {
         id: idDoFioDeMensagem(''),
         text: anterior.text, resume: true,
         ...(anterior.files?.length ? {files: anterior.files} : {}),
-        ...(anterior.modelo ? {model: anterior.modelo} : {}),
       };
       const resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(descricao.id)}/prompt`, corpo);
       const item = resposta.payload?.data ?? resposta.payload;

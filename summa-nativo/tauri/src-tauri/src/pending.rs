@@ -421,15 +421,12 @@ fn gravar_loja(dir: &str, loja: &HashMap<String, Entrada>) -> Result<(), String>
         }
     }
     let caminho = caminho_de(dir);
-    let temporario = format!("{caminho}.tmp");
-    let erro_escrita = |e: std::io::Error| {
+    crate::config::gravar_atomico(std::path::Path::new(&caminho), carga.as_bytes()).map_err(|e| {
         format!(
-            "pending_gravar: recebido dir {dir:?} com {} bytes; esperado escrita aceita em {temporario:?}: {e}",
+            "pending_gravar: recebido dir {dir:?} com {} bytes; esperado escrita atômica em {caminho:?}: {e}",
             carga.len()
         )
-    };
-    std::fs::write(&temporario, &carga).map_err(erro_escrita)?;
-    std::fs::rename(&temporario, &caminho).map_err(erro_escrita)?;
+    })?;
     /* Só depois de gravar de verdade a carga entra na dedupe: se a falha
        fosse marcada como gravada, a firma seguinte (idêntica) seria
        suprimida e a bandeja/fila sumiria no restart sem nenhum erro. */
@@ -782,5 +779,25 @@ mod testes_pending {
             ler(&dir1, "s").attachments.is_empty(),
             "a escrita da pasta 1 aconteceu apesar da carga igual na pasta 2"
         );
+    }
+
+    #[test]
+    fn falha_no_rename_preserva_destino_e_limpa_temporario() {
+        let dir = dir_teste("rename-falha");
+        let destino = std::path::Path::new(&dir).join("pending.json");
+        let _ = std::fs::remove_dir_all(&destino);
+        std::fs::create_dir_all(&destino).unwrap();
+        let imagem = json!([{"dataUrl": "data:image/png;base64,aGVsbG8="}]);
+        let erro = super::casca_tray_gravar(dir.clone(), "s".into(), imagem, None, None).unwrap_err();
+        assert!(destino.is_dir(), "destino preservado");
+        assert!(erro.contains("recebido") && erro.contains("esperado"), "{erro}");
+        let sobras: Vec<String> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|nome| nome.contains(".tmp"))
+            .collect();
+        assert!(sobras.is_empty(), "temporários sobrando: {sobras:?}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

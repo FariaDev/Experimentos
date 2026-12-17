@@ -1,0 +1,40 @@
+{
+  "lado": "fiel",
+  "tema": "claro",
+  "cenario": "tv",
+  "telas": [
+    {
+      "id": 1,
+      "x": 0,
+      "y": 0,
+      "w": 1470,
+      "h": 956,
+      "escala": 2,
+      "nome": "Built-in Retina Display"
+    },
+    {
+      "id": 2,
+      "x": -1920,
+      "y": -365,
+      "w": 1920,
+      "h": 1080,
+      "escala": 1,
+      "nome": "LG TV"
+    }
+  ],
+  "boundsSemeados": {
+    "x": -1800,
+    "y": -265,
+    "width": 1100,
+    "height": 700
+  },
+  "janela": {
+    "wid": "118170",
+    "x": -1800,
+    "y": -265,
+    "largura": 1100,
+    "altura": 700
+  },
+  "telaDaJanela": "LG TV",
+  "png": "tv-fiel-claro.png"
+}

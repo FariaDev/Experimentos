@@ -1,0 +1,9 @@
+estado: plano-congelado
+hashEstado: 1b5ce580b0847a718d6360abd57ba860eafba46aed591d6283274aea84057568
+hashFiel: 1b5ce580b0847a718d6360abd57ba860eafba46aed591d6283274aea84057568
+hashPorte: 1b5ce580b0847a718d6360abd57ba860eafba46aed591d6283274aea84057568
+fiel: /Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-par-sobre/gerador-claro-fiel.json (locale pt-BR, 199 linhas)
+porte: /Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-par-sobre/gerador-claro-porte.json (locale pt-BR, 194 linhas)
+falhas: 1
+ESTILO body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(2)>span:nth-of-type(1) background-color: fiel=oklab(0.665845 0.0827062 0.133972 / 0.22) porte=oklab(0.66584 0.082678 0.133963 / 0.22)
+avisos de métrica: 0
