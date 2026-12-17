@@ -5532,3 +5532,27 @@ Sobre entregue (aguardando OK) / OpenCode real (rodando) → A notificacoes (rod
   falha se os hashes não forem o do estado travado declarado; check na CI contra função de semente fora do módulo de estado travado (lista
   explícita); `[x]` novo cita o hash do estado.
 - Contagem mecânica por checkboxes (qualquer indentação) após esta mudança: **44 `[x]`, 15 `[~]`, 0 `[ ]`** (antes 48/11).
+
+### MERGE prova-oklab (Duet 23:25 BRT: aceito depois; não reverter) — 16/12 ~23:20
+- `41a9d71f` ff-only. CI `49936083287` verde x3. A suíte Mac deu janela 9/10 (`casca-livre` >30 s) com saída no Hd sob contenção; o mesmo
+  binário com `SUMMA_TESTE_SAIDA` no SSD deu 10/10 (`casca-livre` 6,4 s, load 4). A fatia não mexe no app. **Regra (Duet 23:25): merge que
+  sai da letra precisa do OK do Duet ANTES, não depois.**
+
+### Decisões do Duet 23:25 (registradas)
+- Suíte Mac no SSD aprovada: `.app` e `SUMMA_TESTE_SAIDA` numa pasta temporária do SSD apagada no fim (trap, também em falha), sem mudar
+  critério/tolerância; e a suíte passa a sair ≠0 se qualquer passo falhar (hoje sai 0 com ✗). Fatia pequena com teste de rc≠0.
+  Causa das falhas de janela em catalogo r1, prova-oklab e popover-r4: `desk.log`/saída no Hd disputado (~1 s por linha).
+- popover-r4 `b6df0efb`: OK final (condição ZEN_PROVA cumprida: 0× no release). 97 ESTILO de `display` com 0 CAIXA aceitos como
+  serialização do motor (como o checkbox do Plano); CAIXA/pintura diferente nesses pares no futuro = correção. Merge ≠ `[x]`.
+- `enriquecerB7` volta (lê o Caderno persistido; não é semente) — correção da orquestradora aceita.
+- Ordem das sementes: sem-semente-revisao → sem-semente-porte → trava do harness → recaptura parte 1. `semearPrevia` (sem guarda;
+  grava `previa-b7-1` no `activities.json` do usuário real) é prioridade alta.
+- Xournal com catálogo real parou em `Invalid credential` do `opencode-go` na cópia isolada; é do Lucas (Duet perguntou). Não trocar de
+  modelo nem copiar outro arquivo de credencial até ele responder.
+
+### `[x]` sob revisão de semente (Duet 23:25) — NÃO contam no total até a lista da sem-semente-porte
+O porte ainda tem `semearPrevia` (sem guarda), `semearNotas`, `semearStats` e `garantirLivroSemeado` (sob `tutorFake`/`medir`, ligados nas
+provas). Itens `[x]` cuja evidência pode ter passado por elas: **Estatísticas de estudo** (`semearStats`), **Atividades e peças / cards**
+(`semearPrevia`), **Leitor real da casca (B.2)** (`semearNotas`/`garantirLivroSemeado`). Quando a lista vier: os que dependem voltam a
+`[~]`; os limpos voltam a contar citando o hash do estado.
+- Contagem: **41 `[x]` contados + 3 `[x]` sob revisão de semente, 15 `[~]`, 0 `[ ]`** (mecânica por checkbox: 44/15).

@@ -1,0 +1,27 @@
+Limpeza e isolamento — fatia opencode-popover-rolagem, rodada 3 (16/12/2026)
+
+Cópia isolada apagada:
+  copia=/Volumes/Hd 1tb/summa-slices/opencode-popover-rolagem-copia-L8IA
+  comando: rm -rf $COPIAMAE (início 19:57:06, fim 19:57:37)
+  rm_exit=0
+  ls -ld $COPIAMAE -> ls: /Volumes/Hd 1tb/summa-slices/opencode-popover-rolagem-copia-L8IA: No such file or directory
+  copia_inexistente=sim
+  (o Summa-r3.app, os runtimes das bases fiel/porte, o opencode.db copiado, zen-models.json e o patch de fetch da fiel moravam na cópia e sumiram com ela)
+
+Auth real (só stat, nunca lido/imprimido):
+  antes: 2316 bytes, mtime_ns 1789229617905086667
+  depois: 2316 bytes, mtime_ns 1789229617905086667
+
+Alvo local temporário do build removido:
+  ls: dist: No such file or directory
+  ls: src-tauri/target: No such file or directory
+
+Processos nossos após a limpeza:
+
+Serves do OpenCode vivos (conferir os do Lucas intocados):
+27840     1 08-23:54:59 /Users/would/.opencode/bin/opencode serve --hostname 127.0.0.1 --port 0
+51579 18464       41:23 opencode serve --hostname=127.0.0.1 --port=57449
+57502     1    01:59:32 /Users/would/.opencode/bin/opencode serve --service
+90596     1 08-22:57:21 /Users/would/.opencode/bin/opencode serve --hostname 127.0.0.1 --port 0
+
+Disco final: /dev/disk3s3s1   239362496  13439500  45392876    23%  486811 453928760    0%   /

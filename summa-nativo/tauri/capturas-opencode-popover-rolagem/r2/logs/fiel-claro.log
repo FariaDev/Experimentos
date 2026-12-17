@@ -1,0 +1,35 @@
+modelo grátis da prova de custo zero: opencode-go/subq-savant-1.4-free (SubQ Savant 1.4 Free)
+novidades: ausente
+tutor estado 1: chip="automático" popFechado=true notaVisivel=false
+connect: 124 modelos (leitura igual 0/4)
+connect: 124 modelos (leitura igual 1/4)
+connect: 124 modelos (leitura igual 2/4)
+connect: 124 modelos (leitura igual 3/4)
+connect: 124 modelos em 4 provedores {"opencode-go":30,"openai":81,"meta":6,"xai":7}; grátis presente: true
+tutor estado 1: chip="automático" popFechado=true notaVisivel=false
+rodada 1: popover cheio para o pick: 90 itens
+pick do modelo: clicado: ["opencode-go","subq-savant-1.4-free"] SubQ Savant 1.4 Free4,2 mi · visão · raciocínio · assinatura
+chip corrente: "automático"
+chip corrente: "SubQ Savant 1.4 Free"
+novidades: dispensado
+novidades: ausente
+popover de modelos (clique real): 91 opções
+foco antes do blur: button#model-indicator
+geometria do popover estável: 728,92,360,451|773,133,314,346.5|92
+rolagem claro/topo: st=0 sh=4732 ch=347 max=4385 linhas=92 vis=6 foco=body fv=0
+estrutura salva: capturas-opencode-popover-rolagem/r2/fiel-claro-rolagem-topo.json (1137 linhas)
+foto: capturas-opencode-popover-rolagem/r2/fiel-claro-modelos-topo.png
+rolagem claro/y1200: st=1200 sh=4780 ch=347 max=4433 linhas=92 vis=7 foco=body fv=0
+estrutura salva: capturas-opencode-popover-rolagem/r2/fiel-claro-rolagem-y1200.json (1137 linhas)
+foto: capturas-opencode-popover-rolagem/r2/fiel-claro-modelos-y1200.png
+rolagem claro/y2400: st=2400 sh=5148 ch=347 max=4801 linhas=92 vis=7 foco=body fv=0
+estrutura salva: capturas-opencode-popover-rolagem/r2/fiel-claro-rolagem-y2400.json (1137 linhas)
+foto: capturas-opencode-popover-rolagem/r2/fiel-claro-modelos-y2400.png
+rolagem claro/y3600: st=3600 sh=5324 ch=347 max=4977 linhas=92 vis=7 foco=body fv=0
+estrutura salva: capturas-opencode-popover-rolagem/r2/fiel-claro-rolagem-y3600.json (1137 linhas)
+foto: capturas-opencode-popover-rolagem/r2/fiel-claro-modelos-y3600.png
+rolagem claro/fim: st=5041 sh=5388 ch=347 max=5041 linhas=92 vis=6 foco=body fv=0
+estrutura salva: capturas-opencode-popover-rolagem/r2/fiel-claro-rolagem-fim.json (1137 linhas)
+foto: capturas-opencode-popover-rolagem/r2/fiel-claro-modelos-fim.png
+fechado: Electron encerrado e nenhum serve da base vivo
+[capturar-153-opencode-popover-rolagem] fim sem erro

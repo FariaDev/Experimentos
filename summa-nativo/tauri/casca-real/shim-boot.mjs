@@ -12,6 +12,7 @@
 import {invoke} from '@tauri-apps/api/core';
 import {TEXTO_OPENCODE_AUSENTE, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, proximoPassoRolagem} from './apoio-shim.mjs';
 import {aplicarCorrecoesPreMonoWebKit} from './pre-mono-shim.mjs';
+import {aplicarCorrecoesModelosRolagem, medirTextoLinhasModelos} from './modelos-rolagem-shim.mjs';
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, compilarSelecao, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, mensagemTutor, rotuloDataHoraTutor, selecaoDeMudanca, textosDoAssistente, usoDeContexto} from './tutor-fake.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
@@ -4194,6 +4195,7 @@ const deskReal = {
       aplicarEstiloConfigLineHeight();
       aplicarAjusteLarguraCorpoConfig();
       aplicarEstiloTutorBolhas();
+      aplicarCorrecoesModelosRolagem(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       await aplicarCorrecoesPreMonoWebKit(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       instalarSincroniaTituloAbaCaderno();
       const dados = await popularSessoesDesligado(await enriquecerB7(await metodosConfig.construirDadosIniciais()));
@@ -6271,6 +6273,115 @@ async function despejarEGravarEstrutura() {
     }
   }
   registrarReal('estrutura', 'fim');
+}
+
+/* Rolagem do popover de modelos (fatia opencode-popover-rolagem): o
+ * harness trava o popover aberto e libera o sinal `sondaSinal=pronto`;
+ * a lista é rolada para as mesmas posições da fiel (topo, 1200, 2400,
+ * 3600 e fim), cada uma despejada no formato estrutural e liberada
+ * para a foto pelo kept `sonda-rolagem-ok-<pos>` (mesmo canal das
+ * guardadas). Métricas (scrollTop/scrollHeight/clientHeight/foco) vão
+ * no item 1 do kept e em linha curta do desk.log. */
+const POSICOES_ROLAGEM = [
+  ['topo', 0],
+  ['y1200', 1200],
+  ['y2400', 2400],
+  ['y3600', 3600],
+  ['fim', -1],
+];
+
+/** @param {string} pos @param {number} timeoutMs */
+async function esperarAckRolagem(pos, timeoutMs = 90000) {
+  const limite = Date.now() + timeoutMs;
+  while (Date.now() < limite) {
+    try {
+      const lidos = await invoke('casca_ggb_guardados_ler', {chave: `sonda-rolagem-ok-${pos}`});
+      if (Array.isArray(lidos) && lidos.length > 0) return true;
+    } catch { /* costura ainda subindo */ }
+    await new Promise((resolver) => setTimeout(resolver, 250));
+  }
+  return false;
+}
+
+async function sondarProvaRolagem() {
+  registrarReal('modelosRolagem', 'inicio');
+  await esperarQuiescenciaSonda();
+  const temLista = await esperarSonda(() => {
+    const el = document.querySelector('#model-pop .model-list');
+    return !!el && el.querySelectorAll('.model-row[data-row]').length > 0;
+  }, 30000);
+  if (!temLista) {
+    registrarReal('modelosRolagem', 'erro=sem-lista');
+    return;
+  }
+  for (const [pos, alvo] of POSICOES_ROLAGEM) {
+    const el = document.querySelector('#model-pop .model-list');
+    if (!(el instanceof HTMLElement)) {
+      registrarReal('modelosRolagem', `pos=${pos} erro=sem-lista`);
+      return;
+    }
+    if (alvo < 0) {
+      let shAnterior = -1;
+      for (let passo = 0; passo < 8; passo++) {
+        el.scrollTop = el.scrollHeight;
+        await new Promise((resolver) => setTimeout(resolver, 700));
+        if (el.scrollHeight === shAnterior && el.scrollTop + el.clientHeight >= el.scrollHeight - 0.5) break;
+        shAnterior = el.scrollHeight;
+      }
+      await new Promise((resolver) => setTimeout(resolver, 300));
+    } else {
+      el.scrollTop = alvo;
+      await new Promise((resolver) => setTimeout(resolver, 800));
+    }
+    const busca = document.querySelector('#model-pop .model-search');
+    const ativo = document.activeElement;
+    const foco = ativo instanceof HTMLElement
+      ? `${ativo.tagName.toLowerCase()}${ativo.id ? `#${ativo.id}` : ''}`
+      : '-';
+    const focoVisivel = ativo instanceof Element && ativo.matches(':focus-visible') ? 1 : 0;
+    const caixa = el.getBoundingClientRect();
+    const linhas = [...el.querySelectorAll('.model-row')];
+    const visiveis = linhas.filter((linha) => {
+      const r = linha.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.left < caixa.right && r.right > caixa.left
+        && r.top < caixa.bottom && r.bottom > caixa.top;
+    }).length;
+    const metricas = {
+      posicao: pos, alvo, scrollTop: Math.round(el.scrollTop * 100) / 100,
+      scrollHeight: el.scrollHeight, clientHeight: el.clientHeight,
+      maxScrollTop: el.scrollHeight - el.clientHeight,
+      listRect: [caixa.x, caixa.y, caixa.width, caixa.height].map((n) => Math.round(n)),
+      linhas: linhas.length, visiveis,
+      buscaFocada: busca instanceof Element && document.activeElement === busca,
+      foco, focoVisivel,
+    };
+    metricas.textoLinhas = medirTextoLinhasModelos(document);
+    registrarReal('modelosRolagem',
+      `pos=${pos} st=${metricas.scrollTop} sh=${metricas.scrollHeight} ch=${metricas.clientHeight} max=${metricas.maxScrollTop} linhas=${metricas.linhas} vis=${metricas.visiveis} foco=${foco} fv=${focoVisivel} texto=${metricas.textoLinhas.linhas.length}`);
+    const despejo = despejarEstrutura();
+    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(despejo))));
+    const metricasB64 = btoa(unescape(encodeURIComponent(JSON.stringify(metricas))));
+    try {
+      await invoke('casca_ggb_guardados_gravar', {
+        chave: `sonda-rolagem-${pos}`,
+        itens: [
+          {origin: 'student', b64, at: Date.now()},
+          {origin: 'student', b64: metricasB64, at: Date.now()},
+        ],
+      });
+    } catch (erro) {
+      registrarReal('modelosRolagem', `pos=${pos} gravar=FALHOU ${String(erro).slice(0, 60)}`);
+    }
+    const ack = await esperarAckRolagem(pos);
+    registrarReal('modelosRolagem', `pos=${pos} ack=${ack ? 1 : 0}`);
+  }
+  try {
+    await invoke('casca_ggb_guardados_gravar', {
+      chave: 'sonda-rolagem-fim',
+      itens: [{origin: 'student', b64: 'eA==', at: Date.now()}],
+    });
+  } catch { /* sem marcador de fim: o harness ainda lê os kepts das posições */ }
+  registrarReal('modelosRolagem', 'fim');
 }
 
 /** Fatos do rodapé da última resposta da mesa, lidos do DOM vivo: o
@@ -8355,6 +8466,7 @@ void (async () => {
     else if (modo === 'catalogo') await sondarProvaCatalogo();
     else if (modo === 'xournale2e') await sondarProvaXournalE2e();
     else if (modo === 'estrutura') await sondarProvaEstrutura();
+    else if (modo === 'modelosrolagem') await sondarProvaRolagem();
     else if (modo === 'mesacorrecao') await sondarProvaMesaCorrecao();
     else if (modo === 'ladoestrutura') {
       /* Turno + despejo na mesma execução (tutor-real-tela-inteira):
