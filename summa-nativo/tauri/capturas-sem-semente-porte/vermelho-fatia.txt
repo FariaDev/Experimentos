@@ -1,0 +1,165 @@
+▶ perfil virgem com costura de prova não injeta prévia, nota, estatística nem livro sintéticos
+  ✖ atividade: lista vazia sem gravar activities.json e prévia sintética não existe (1.48625ms)
+  ✖ notas: leitura virgem vazia sem gravar pdf-notes.json (4.026084ms)
+  ✖ estatísticas: resumo virgem zerado sem gravar study-stats.json (2.647084ms)
+  ✖ livros: estante vazia sem gravar livro sintético (23.630375ms)
+✖ perfil virgem com costura de prova não injeta prévia, nota, estatística nem livro sintéticos (32.774875ms)
+▶ dado salvo pelo usuário continua sendo lido nos quatro casos
+  ✔ atividade publicada pelo aluno aparece na lista e na leitura (3.459709ms)
+  ✖ nota salva pelo aluno continua na leitura (0.685542ms)
+  ✔ estatísticas registradas pelo aluno continuam no resumo (0.681666ms)
+  ✔ livro importado pelo aluno continua na estante e abre (1.342458ms)
+✖ dado salvo pelo usuário continua sendo lido nos quatro casos (6.624416ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 3
+ℹ fail 7
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 242.614625
+
+✖ failing tests:
+
+test at tests/casca-sem-semente-porte.test.mjs:90:11
+✖ atividade: lista vazia sem gravar activities.json e prévia sintética não existe (1.48625ms)
+  AssertionError [ERR_ASSERTION]: a leitura da lista não grava prévia sintética
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/prova-sem-semente/summa-nativo/tauri/tests/casca-sem-semente-porte.test.mjs:94:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/prova-sem-semente/summa-nativo/tauri/tests/casca-sem-semente-porte.test.mjs:90:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/casca-sem-semente-porte.test.mjs:104:11
+✖ notas: leitura virgem vazia sem gravar pdf-notes.json (4.026084ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   {
+  +     createdAt: 1797433200000,
+  +     id: 'nota-semeada-b7',
+  +     kind: 'nota',
+  +     note: 'Anotação sintética da prova B.7: rever o enunciado do teorema.',
+  +     quote: 'Seja f uma funcao continua no intervalo fechado [a, b].',
+  +     ref: {
+  +       name: 'prova.pdf',
+  +       page: 2,
+  +       path: '/iso/prova.pdf',
+  +       rel: ''
+  +     },
+  +     updatedAt: 1797433200000
+  +   }
+  + ]
+  - []
+  
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/prova-sem-semente/summa-nativo/tauri/tests/casca-sem-semente-porte.test.mjs:108:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/prova-sem-semente/summa-nativo/tauri/tests/casca-sem-semente-porte.test.mjs:104:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ { id: 'nota-semeada-b7', kind: 'nota', quote: 'Seja f uma funcao continua no intervalo fechado [a, b].', note: 'Anotação sintética da prova B.7: rever o enunciado do teorema.', ref: [Object], createdAt: 1797433200000, updatedAt: 1797433200000 } ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at tests/casca-sem-semente-porte.test.mjs:112:11
+✖ estatísticas: resumo virgem zerado sem gravar study-stats.json (2.647084ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   12600,
+  +   12,
+  +   4
+  -   0,
+  -   0,
+  -   0
+    ]
+  
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/prova-sem-semente/summa-nativo/tauri/tests/casca-sem-semente-porte.test.mjs:116:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/prova-sem-semente/summa-nativo/tauri/tests/casca-sem-semente-porte.test.mjs:112:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 12600, 12, 4 ],
+    expected: [ 0, 0, 0 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at tests/casca-sem-semente-porte.test.mjs:120:11
+✖ livros: estante vazia sem gravar livro sintético (23.630375ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+  +   livros: [
+  +     {
+  +       blocos: 26,
+  +       capa: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAAFACAIAAAANimYEAAOFWklEQVR4AQD//wAAAB48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bh48bgAePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4ePG4AHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuHjxuAB88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bh88bgAfPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4fPG4AHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuHzxuACA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8biA8bgAgPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4gPG4AID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uID1uACE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9biE9bgAhPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW4hPW'... 297762 more characters,
+  +       capitulo: 1,
+  +       capitulos: 3,
+  +       figuras: 12,
+  +       id: '4bb7d2aba01faac7067ef630f1c4b39e86562a04d4c3727f90bf41566bf687fb',
+  +       noCaderno: 0,
+  +       origemSumario: 'titulos',
+  +       paginas: 12,
+  +       paginasRespostas: 1,
+  +       progresso: 0,
+  +       secao: 'Capítulo 1 — Funções',
+  +       semTexto: 0,
+  +       titulo: 'Cálculo sintético — funções e limites'
+  +     }
+  +   ],
+  -   livros: [],
+      pendente: null
+    }
+  
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/prova-sem-semente/summa-nativo/tauri/tests/casca-sem-semente-porte.test.mjs:123:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/prova-sem-semente/summa-nativo/tauri/tests/casca-sem-semente-porte.test.mjs:120:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { livros: [ [Object] ], pendente: null },
+    expected: { livros: [], pendente: null },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at tests/casca-sem-semente-porte.test.mjs:149:11
+✖ nota salva pelo aluno continua na leitura (0.685542ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  2 !== 1
+  
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/prova-sem-semente/summa-nativo/tauri/tests/casca-sem-semente-porte.test.mjs:160:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/prova-sem-semente/summa-nativo/tauri/tests/casca-sem-semente-porte.test.mjs:149:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+exit=1

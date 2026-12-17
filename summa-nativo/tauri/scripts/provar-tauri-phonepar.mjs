@@ -18,7 +18,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
-import {escreverSementeMesaLimpa} from './semente-mesa-limpa.mjs';
+import {escreverSementeMesaLimpa} from './semente-estado-travado.mjs';
 import {extrairFonteDespejo} from './estrutural.mjs';
 import {extrairUrlSonda} from './provar-tauri-b11d23phone.mjs';
 

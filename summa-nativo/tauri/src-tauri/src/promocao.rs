@@ -382,7 +382,7 @@ pub fn casca_livre_promover_commit(
     }
     if palco_existe {
         verificar_conteudo(&palco, &plano.materiais, comando)?;
-        std::fs::rename(&palco, &pasta).map_err(|e| {
+        crate::config::renomear_com_retry(&palco, &pasta).map_err(|e| {
             format!("{comando}: renomear {} para {} falhou: {e}", palco.display(), pasta.display())
         })?;
     }

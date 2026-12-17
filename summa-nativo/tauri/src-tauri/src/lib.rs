@@ -42,6 +42,7 @@ mod migracao;
 mod migracao_coleta;
 mod migracao_reescrita;
 mod notificacao;
+mod notificacao_linux;
 mod processo;
 mod promocao;
 mod promocao_diario;
@@ -415,6 +416,8 @@ pub struct ConfigCasca {
     pub system_locale: String,
     pub pdf: Option<String>,
     pub medir: bool,
+    /// `SUMMA_NATIVO_DEBUG=1`: liga o espelho de teste da casca no stderr.
+    pub debug: bool,
     /// O fake é um modo explícito do harness, não um pré-requisito do tutor.
     pub tutor_fake: bool,
     pub tutor_binario: String,
@@ -468,6 +471,7 @@ fn ler_config_casca() -> ConfigCasca {
         system_locale: locale_sistema_do_processo(),
         pdf: pdf_da_casca(),
         medir: std::env::var("SUMMA_NATIVO_MEDIR").as_deref() == Ok("1"),
+        debug: std::env::var("SUMMA_NATIVO_DEBUG").as_deref() == Ok("1"),
         tutor_fake,
         tutor_real: !tutor_fake && !tutor_binario.is_empty() && tutor_versao_antiga.is_none(),
         tutor_binario,
@@ -628,7 +632,7 @@ fn quarentenar_rotulos_em(dir: &std::path::Path) -> Option<String> {
         .map(|d| d.as_millis())
         .unwrap_or(0);
     let bak = dir.join(format!("rotulos-pagina.corrupt-{carimbo}.json"));
-    std::fs::rename(caminho_rotulos_em(dir), &bak).ok()?;
+    config::renomear_com_retry(&caminho_rotulos_em(dir), &bak).ok()?;
     Some(bak.to_string_lossy().into_owned())
 }
 
@@ -1234,10 +1238,10 @@ fn colocar_janela(app: &tauri::AppHandle, dir_casca: &str) {
     /* Sem monitor alvo a fiel devolve só {width, height} (o Electron
        centraliza): aqui só o tamanho muda, a posição fica a da config. */
     if indice.is_some() {
-        let _ = janela.set_position(tauri::PhysicalPosition::new(
-            (posto.x * escala) as i32,
-            (posto.y * escala) as i32,
-        ));
+        let _ = match geometria::posicao_para_aplicar(std::env::consts::OS, posto.x, posto.y, escala) {
+            geometria::PosicaoJanela::Logica(x, y) => janela.set_position(tauri::LogicalPosition::new(x, y)),
+            geometria::PosicaoJanela::Fisica(x, y) => janela.set_position(tauri::PhysicalPosition::new(x, y)),
+        };
     }
     /* Os bounds são de moldura (o `getBounds` fiel); com a faixa
        opaca do macOS o `set_size` (conteúdo) desconta a faixa para
@@ -1282,7 +1286,7 @@ fn guardar_limites_atualizados(janela: &tauri::Window) {
             || (g.width - atuais.width).abs() > 0.5
             || (g.height - atuais.height).abs() > 0.5
     }) {
-        geometria::gravar_guardados(&dir, atuais);
+        let _ = geometria::gravar_guardados(&dir, atuais);
     }
 }
 
@@ -1926,7 +1930,6 @@ pub fn run() {
             estudo::casca_livro_gravar,
             estudo::casca_livro_bak,
             estudo::casca_livros_listar,
-            estudo::casca_livro_pdf_sintetico,
             estudo::casca_curso_notas_listar,
             estudo::casca_curso_notas_ler,
             estudo::casca_curso_notas_gravar,

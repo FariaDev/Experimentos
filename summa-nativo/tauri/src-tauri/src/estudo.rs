@@ -186,7 +186,7 @@ pub fn quarentenar_corrompido(dir: &Path, nome: &str, carimbo: &str) -> Result<O
     let radical = nome.strip_suffix(".json").unwrap_or(nome);
     let destino_nome = format!("{radical}.corrupt-{carimbo}.json");
     let destino = caminho.with_file_name(&destino_nome);
-    std::fs::rename(&caminho, &destino).map_err(|e| {
+    crate::config::renomear_com_retry(&caminho, &destino).map_err(|e| {
         format!(
             "casca_estudo_quarentenar: renomear {} para {} falhou: {e}; esperado preservar o conteúdo corrompido.",
             caminho.display(),
@@ -379,7 +379,7 @@ pub fn renomear_livro_bak(dir: &Path, id: &str, nome: &str) -> Result<bool, Stri
             ))
         }
     }
-    std::fs::rename(&caminho, &bak).map_err(|e| {
+    crate::config::renomear_com_retry(&caminho, &bak).map_err(|e| {
         format!(
             "casca_livro_bak: renomear {} para {} falhou: {e}; esperado preservar o conteúdo no .bak.",
             caminho.display(),
@@ -468,101 +468,6 @@ pub fn base64_decodificar(texto: &str) -> Result<Vec<u8>, String> {
         }
     }
     Ok(saida)
-}
-
-/* ---- PDF do livro sintético (12 páginas, determinístico) ---- */
-
-/// Linhas por página do livro sintético (ASCII, como no `gerar_pdf.py` da
-/// fase 0). O índice semeado pelo shim (`livros-shim.mjs`) usa as MESMAS
-/// frases nos blocos de texto, para a folha e o índice dizerem o mesmo.
-pub const FRASES_LIVRO_SINTETICO: &[&str] = &[
-    "Seja f uma funcao continua no intervalo fechado [a, b].",
-    "O teorema garante a existencia de um ponto c tal que f(c) = 0.",
-    "Considere a serie de potencias centrada na origem.",
-    "A matriz A e diagonalizavel se possui n autovetores independentes.",
-    "Pela regra da cadeia, a derivada da composta e o produto das derivadas.",
-    "O fluxo do campo atraves da superficie fechada e igual ao divergente integrado.",
-    "Uma sequencia limitada e monotona converge.",
-    "O determinante muda de sinal ao trocar duas linhas.",
-    "A integral definida acumula a area sob a curva.",
-    "O limite da sequencia eh o numero para o qual ela converge.",
-    "Uma tabela organiza os proximos elementos um a um.",
-    "A soma dos angulos internos do triangulo eh pi radianos.",
-];
-
-fn escapar_pdf(texto: &str) -> String {
-    texto.replace('\\', "\\\\").replace('(', "\\(").replace(')', "\\)")
-}
-
-/// Gera os bytes do PDF sintético de 12 páginas (sem compressão: o pdf.js do
-/// leitor aceita e o sha256 fica estável entre execuções).
-pub fn pdf_livro_sintetico() -> Vec<u8> {
-    let paginas = 12usize;
-    let mut objetos: Vec<Vec<u8>> = Vec::new();
-    let mut novo = |corpo: Vec<u8>| -> usize {
-        objetos.push(corpo);
-        objetos.len()
-    };
-    // Reservas: 1 catálogo, 2 árvore, 3 fonte; páginas e fluxos vêm depois.
-    let _catalogo = novo(Vec::new());
-    let _arvore = novo(Vec::new());
-    let _fonte = novo(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".to_vec());
-    let mut filhos: Vec<usize> = Vec::new();
-    for fisica in 1..=paginas {
-        let linhas: Vec<String> = (0..4)
-            .map(|i| FRASES_LIVRO_SINTETICO[(fisica * 3 + i * 5) % FRASES_LIVRO_SINTETICO.len()].to_string())
-            .collect();
-        let mut ops = String::from("BT\n/F1 16 Tf\n56 790 Td\n");
-        ops.push_str(&format!("({}) Tj\n", escapar_pdf(&format!("Livro sintetico B.7 - pagina {fisica}"))));
-        ops.push_str("/F1 11 Tf\n0 -28 Td\n");
-        for (i, linha) in linhas.iter().enumerate() {
-            ops.push_str(&format!("({}) Tj\n", escapar_pdf(linha)));
-            if i < 3 {
-                ops.push_str("0 -16 Td\n");
-            }
-        }
-        ops.push_str("ET\n");
-        ops.push_str(&format!(
-            "0.2 0.4 0.8 RG 1.5 w\n120 {} 200 90 re S\n56 50 m 540 50 l S\n",
-            120 + (fisica % 5) * 30
-        ));
-        let fluxo_num = novo(format!("<< /Length {} >>\nstream\n{ops}endstream", ops.len()).into_bytes());
-        let pagina_num = novo(format!(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents {fluxo_num} 0 R /Resources << /Font << /F1 3 0 R >> >> >>"
-        ).into_bytes());
-        filhos.push(pagina_num);
-    }
-    objetos[0] = b"<< /Type /Catalog /Pages 2 0 R >>".to_vec();
-    let kids = filhos.iter().map(|n| format!("{n} 0 R")).collect::<Vec<_>>().join(" ");
-    objetos[1] = format!("<< /Type /Pages /Kids [{kids}] /Count {paginas} >>").into_bytes();
-
-    let mut saida: Vec<u8> = b"%PDF-1.4\n".to_vec();
-    let mut deslocamentos: Vec<usize> = Vec::new();
-    for (i, corpo) in objetos.iter().enumerate() {
-        deslocamentos.push(saida.len());
-        saida.extend_from_slice(format!("{} 0 obj\n", i + 1).as_bytes());
-        saida.extend_from_slice(corpo);
-        saida.extend_from_slice(b"\nendobj\n");
-    }
-    let xref = saida.len();
-    saida.extend_from_slice(format!("xref\n0 {}\n", objetos.len() + 1).as_bytes());
-    saida.extend_from_slice(b"0000000000 65535 f \n");
-    for desloc in &deslocamentos {
-        saida.extend_from_slice(format!("{desloc:010} 00000 n \n").as_bytes());
-    }
-    saida.extend_from_slice(
-        format!(
-            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
-            objetos.len() + 1
-        )
-        .as_bytes(),
-    );
-    saida
-}
-
-#[tauri::command]
-pub fn casca_livro_pdf_sintetico() -> String {
-    crate::base64_codificar(&pdf_livro_sintetico())
 }
 
 /* ---- Notas do Caderno (Markdown em `Notas/` da matéria) ---- */
@@ -1637,18 +1542,6 @@ mod testes {
         let ruim = gravar_livro(&dir, "curto", "livro.pdf", "Zm9v").unwrap_err();
         assert!(ruim.contains("sha256"), "{ruim}");
         let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn pdf_sintetico_deterministico() {
-        let a = pdf_livro_sintetico();
-        let b = pdf_livro_sintetico();
-        assert_eq!(a, b);
-        let texto = String::from_utf8_lossy(&a);
-        assert!(texto.starts_with("%PDF-1.4"), "cabeçalho");
-        assert_eq!(texto.matches("/Type /Page ").count(), 12, "12 páginas");
-        assert!(texto.contains("Livro sintetico B.7 - pagina 12"));
-        assert!(texto.contains(FRASES_LIVRO_SINTETICO[0]));
     }
 
     #[test]

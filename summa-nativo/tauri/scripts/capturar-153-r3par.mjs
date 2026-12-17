@@ -20,7 +20,7 @@
    Saída: capturas-prova-b11r3par/153-{tema}-r3-{etapa}.png
    Uso: node scripts/capturar-153-r3par.mjs [claro|escuro|ambos] */
 import {execFile, spawn} from 'node:child_process';
-import {existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -29,6 +29,7 @@ import {lancarAppIsolado,
   ambienteIsolado, argumentosElectronIsolados, conferirSementeSintetica,
   criarBaseIsolada, exigirMateriaSintetica,
 } from './isolamento-captura.mjs';
+import {prepararTemaR3parFiel, presetR3parFiel} from './semente-estado-travado.mjs';
 
 const execFileP = promisify(execFile);
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -44,9 +45,7 @@ if (!TEMAS.length) {
   console.error(`tema=${JSON.stringify(argTema)}; esperado claro|escuro|ambos`);
   process.exit(2);
 }
-const CURSO_ID = 'curso-b1';
 const NOME_CURSO = 'Estudo (B.1)';
-const NOME_MATERIAL = 'Aula-sintetica.pdf';
 const PARAR_APOS = process.env.SUMMA_R3PAR_PARAR_APOS || '';
 /* Fração da JANELA PRINCIPAL do centro do botão de confirmação do
    diálogo nativo de restaurar — calibrada na foto de reconhecimento
@@ -126,51 +125,6 @@ async function fotoJanelaId(pid, idJanela, destino) {
  */
 async function gestosPid(pid, ...args) {
   await execFileP('/usr/bin/swift', [GESTOS, String(pid), ...args], {timeout: 30000});
-}
-
-/** Bytes de um PDF mínimo sintético (1 página) para a pasta da matéria. */
-function bytesPdfSintetico() {
-  const objeto = (/** @type {number} */ n, /** @type {string} */ corpo) => `${n} 0 obj\n${corpo}\nendobj\n`;
-  const paginas = objeto(3, '<< /Type /Pages /Kids [4 0 R] /Count 1 >>');
-  const pagina = objeto(4, '<< /Type /Page /Parent 3 0 R /MediaBox [0 0 200 200] /Contents 5 0 R /Resources << /Font << /F1 6 0 R >> >> >>');
-  const conteudo = 'BT /F1 12 Tf 20 180 Td (Sintetico B11 R3) Tj ET';
-  const fluxo = objeto(5, `<< /Length ${conteudo.length} >>\nstream\n${conteudo}\nendstream`);
-  const fonte = objeto(6, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
-  const catalogo = objeto(1, '<< /Type /Catalog /Pages 3 0 R >>');
-  const cabeca = '%PDF-1.4\n';
-  const corpos = `${objeto(2, '<< /Producer (sintetico-b11-r3par) >>')}${catalogo}${paginas}${pagina}${fluxo}${fonte}`;
-  return Buffer.from(`${cabeca}${corpos}trailer\n<< /Size 7 /Root 1 0 R >>\n%%EOF\n`, 'utf8');
-}
-
-/**
- * Semeia a base isolada da fiel: runtime com desk.json por tema (gravado
- * no boot de cada tema), cofre sintético, config do usuário com o curso
- * sintético, destino de backup sintético e a matéria mínima.
- * @param {{base: string, userDataDir: string, runtimeDir: string}} iso
- * @param {string} pastaCursoSeed
- * @param {string} areaDestino área temporária FORA da base (as guardas
- *   fiel/porte recusam destino dentro da raiz do app: dirname da fiel e
- *   ancestrais do exe no porte — base/ não serve)
- * @returns {{runtime: string, vault: string, pastaCurso: string, destino: string}}
- */
-function semear(iso, pastaCursoSeed, areaDestino) {
-  const runtime = iso.runtimeDir;
-  const vault = path.join(iso.base, 'vault-sintetico');
-  const pastaCurso = path.join(iso.base, 'curso-sintetico');
-  const destino = path.join(areaDestino, 'backup-destino');
-  mkdirSync(path.join(vault, 'Summa'), {recursive: true});
-  mkdirSync(path.join(pastaCurso, 'material'), {recursive: true});
-  mkdirSync(destino, {recursive: true});
-  mkdirSync(path.join(runtime, 'learning', 'Courses', CURSO_ID), {recursive: true});
-  writeFileSync(path.join(pastaCurso, NOME_MATERIAL), bytesPdfSintetico());
-  writeFileSync(path.join(runtime, `pi-${inicioSessao}.jsonl`), '');
-  writeFileSync(path.join(runtime, 'desk-ui.json'), JSON.stringify({sidebarWidth: 392}));
-  writeFileSync(path.join(iso.userDataDir, 'config.json'), JSON.stringify({
-    vaultPath: vault, runtimePath: runtime, opencodePath: pastaCursoSeed,
-    courses: [{id: CURSO_ID, name: NOME_CURSO, path: pastaCurso}],
-  }, null, 1));
-  writeFileSync(path.join(runtime, 'mesa-backup.json'), `${JSON.stringify({destination: destino}, null, 1)}\n`);
-  return {runtime, vault, pastaCurso, destino};
 }
 
 /**
@@ -301,19 +255,9 @@ async function dirigirPicker(pid, caminhoAbsolutoSintetico) {
  * @returns {Promise<string>} caminho do pacote exportado neste tema
  */
 async function fotografarTema(fonte, tema, iso, paths) {
-  rmSync(paths.destino, {recursive: true, force: true});
-  mkdirSync(paths.destino, {recursive: true});
-  writeFileSync(path.join(paths.runtime, 'mesa-backup.json'),
-    `${JSON.stringify({destination: paths.destino}, null, 1)}\n`);
-  const pastaImportada = paths.importada;
-  rmSync(pastaImportada, {recursive: true, force: true});
-  mkdirSync(pastaImportada, {recursive: true});
-  writeFileSync(path.join(paths.runtime, 'desk.json'), JSON.stringify({
-    courseStates: {[CURSO_ID]: {session: path.join(paths.runtime, `pi-${inicioSessao}.jsonl`), sessions: [{path: path.join(paths.runtime, `pi-${inicioSessao}.jsonl`), started: inicioSessao, preview: 'sessão'}]}},
-    theme: tema === 'escuro' ? 'dark' : 'light',
-    bounds: {x: 69, y: 49, width: 1191, height: 763},
-    uiLanguage: 'pt-BR', releaseNotesSeen: '1.5.3',
-  }));
+  prepararTemaR3parFiel({
+    runtimeDir: paths.runtime, destino: paths.destino, importada: paths.importada, inicioSessao, tema,
+  });
   const porta = 20000 + Math.floor(Math.random() * 20000);
   const titulo = `Summa — ${NOME_CURSO}`;
   const electron = path.join(fonte, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
@@ -433,7 +377,7 @@ async function principal() {
   const fonte = path.join(iso.base, 'ref153');
   const areaDestino = mkdtempSync(path.join(tmpdir(), 'summa-r3par-destino-'));
   const fake = path.join(RAIZ, 'testes-fakes/fake-opencode.mjs');
-  const paths = {...semear(iso, fake, areaDestino), importada: path.join(areaDestino, 'importada-sintetica')}
+  const paths = {...presetR3parFiel({...iso, opencodePath: fake, inicioSessao, areaDestino}), importada: path.join(areaDestino, 'importada-sintetica')};
   conferirSementeSintetica(iso.userDataDir, NOME_CURSO);
   console.log(`[isolamento] base=${iso.base} userData=${iso.userDataDir} destino=${paths.destino} (temporários, apagados no fim)`);
   mkdirSync(SAIDA, {recursive: true});

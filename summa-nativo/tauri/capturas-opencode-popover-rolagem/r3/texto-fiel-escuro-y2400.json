@@ -1,0 +1,394 @@
+{
+  "caixaLista": [
+    773,
+    133,
+    314,
+    346.5
+  ],
+  "linhas": [
+    {
+      "id": "model-opt-42",
+      "dataRow": "42",
+      "key": "[\"openai\",\"gpt-6.1-terra-fast\"]",
+      "titulo": "628 mil · visão · raciocínio",
+      "rect": [
+        777,
+        127,
+        293,
+        48
+      ],
+      "nome": {
+        "texto": "GPT-6.1 Terra Fast",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 0,
+        "whiteSpace": "nowrap",
+        "textOverflow": "ellipsis",
+        "display": "block",
+        "caixa": [
+          785,
+          133,
+          119.42,
+          18
+        ]
+      },
+      "nota": {
+        "texto": "628 mil · visão · raciocínio",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 2,
+        "whiteSpace": "normal",
+        "textOverflow": "clip",
+        "display": "flow-root",
+        "caixa": [
+          785,
+          153,
+          140.3,
+          16
+        ]
+      }
+    },
+    {
+      "id": "model-opt-43",
+      "dataRow": "43",
+      "key": "[\"openai\",\"gpt-6.2-astra\"]",
+      "titulo": "400 mil · visão · raciocínio",
+      "rect": [
+        777,
+        175,
+        293,
+        48
+      ],
+      "nome": {
+        "texto": "GPT-6.2 Astra",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 0,
+        "whiteSpace": "nowrap",
+        "textOverflow": "ellipsis",
+        "display": "block",
+        "caixa": [
+          785,
+          181,
+          89.97,
+          18
+        ]
+      },
+      "nota": {
+        "texto": "400 mil · visão · raciocínio",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 2,
+        "whiteSpace": "normal",
+        "textOverflow": "clip",
+        "display": "flow-root",
+        "caixa": [
+          785,
+          201,
+          140.3,
+          16
+        ]
+      }
+    },
+    {
+      "id": "model-opt-44",
+      "dataRow": "44",
+      "key": "[\"openai\",\"gpt-6.2-astra-fast\"]",
+      "titulo": "400 mil · visão · raciocínio",
+      "rect": [
+        777,
+        223,
+        293,
+        48
+      ],
+      "nome": {
+        "texto": "GPT-6.2 Astra Fast",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 0,
+        "whiteSpace": "nowrap",
+        "textOverflow": "ellipsis",
+        "display": "block",
+        "caixa": [
+          785,
+          229,
+          120.3,
+          18
+        ]
+      },
+      "nota": {
+        "texto": "400 mil · visão · raciocínio",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 2,
+        "whiteSpace": "normal",
+        "textOverflow": "clip",
+        "display": "flow-root",
+        "caixa": [
+          785,
+          249,
+          140.3,
+          16
+        ]
+      }
+    },
+    {
+      "id": "model-opt-45",
+      "dataRow": "45",
+      "key": "[\"openai\",\"gpt-6.2-astra-ultrafast\"]",
+      "titulo": "400 mil · visão · raciocínio",
+      "rect": [
+        777,
+        271,
+        293,
+        48
+      ],
+      "nome": {
+        "texto": "GPT-6.2 Astra Ultrafast",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 0,
+        "whiteSpace": "nowrap",
+        "textOverflow": "ellipsis",
+        "display": "block",
+        "caixa": [
+          785,
+          277,
+          149.22,
+          18
+        ]
+      },
+      "nota": {
+        "texto": "400 mil · visão · raciocínio",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 2,
+        "whiteSpace": "normal",
+        "textOverflow": "clip",
+        "display": "flow-root",
+        "caixa": [
+          785,
+          297,
+          140.3,
+          16
+        ]
+      }
+    },
+    {
+      "id": "model-opt-46",
+      "dataRow": "46",
+      "key": "[\"openai\",\"gpt-6.2-sol\"]",
+      "titulo": "628 mil · visão · raciocínio",
+      "rect": [
+        777,
+        319,
+        293,
+        48
+      ],
+      "nome": {
+        "texto": "GPT-6.2 Sol",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 0,
+        "whiteSpace": "nowrap",
+        "textOverflow": "ellipsis",
+        "display": "block",
+        "caixa": [
+          785,
+          325,
+          76.09,
+          18
+        ]
+      },
+      "nota": {
+        "texto": "628 mil · visão · raciocínio",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 2,
+        "whiteSpace": "normal",
+        "textOverflow": "clip",
+        "display": "flow-root",
+        "caixa": [
+          785,
+          345,
+          140.3,
+          16
+        ]
+      }
+    },
+    {
+      "id": "model-opt-47",
+      "dataRow": "47",
+      "key": "[\"openai\",\"gpt-6.2-sol-fast\"]",
+      "titulo": "628 mil · visão · raciocínio",
+      "rect": [
+        777,
+        367,
+        293,
+        48
+      ],
+      "nome": {
+        "texto": "GPT-6.2 Sol Fast",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 0,
+        "whiteSpace": "nowrap",
+        "textOverflow": "ellipsis",
+        "display": "block",
+        "caixa": [
+          785,
+          373,
+          106.43,
+          18
+        ]
+      },
+      "nota": {
+        "texto": "628 mil · visão · raciocínio",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 2,
+        "whiteSpace": "normal",
+        "textOverflow": "clip",
+        "display": "flow-root",
+        "caixa": [
+          785,
+          393,
+          140.3,
+          16
+        ]
+      }
+    },
+    {
+      "id": "model-opt-48",
+      "dataRow": "48",
+      "key": "[\"openai\",\"gpt-6.2-sol-ultrafast\"]",
+      "titulo": "628 mil · visão · raciocínio",
+      "rect": [
+        777,
+        415,
+        293,
+        48
+      ],
+      "nome": {
+        "texto": "GPT-6.2 Sol Ultrafast",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 0,
+        "whiteSpace": "nowrap",
+        "textOverflow": "ellipsis",
+        "display": "block",
+        "caixa": [
+          785,
+          421,
+          135.34,
+          18
+        ]
+      },
+      "nota": {
+        "texto": "628 mil · visão · raciocínio",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 2,
+        "whiteSpace": "normal",
+        "textOverflow": "clip",
+        "display": "flow-root",
+        "caixa": [
+          785,
+          441,
+          140.3,
+          16
+        ]
+      }
+    },
+    {
+      "id": "model-opt-49",
+      "dataRow": "49",
+      "key": "[\"openai\",\"gpt-6.3-astra\"]",
+      "titulo": "400 mil · visão · raciocínio",
+      "rect": [
+        777,
+        463,
+        293,
+        48
+      ],
+      "nome": {
+        "texto": "GPT-6.3 Astra",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 0,
+        "whiteSpace": "nowrap",
+        "textOverflow": "ellipsis",
+        "display": "block",
+        "caixa": [
+          785,
+          469,
+          89.97,
+          18
+        ]
+      },
+      "nota": {
+        "texto": "400 mil · visão · raciocínio",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 2,
+        "whiteSpace": "normal",
+        "textOverflow": "clip",
+        "display": "flow-root",
+        "caixa": [
+          785,
+          489,
+          140.3,
+          16
+        ]
+      }
+    }
+  ]
+}

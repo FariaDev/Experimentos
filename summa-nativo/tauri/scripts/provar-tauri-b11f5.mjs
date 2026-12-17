@@ -19,6 +19,8 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfSintetico} from './gerar-pdf-sintetico.mjs';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {executarModoSeco, gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
@@ -37,7 +39,6 @@ const BUNDLE = path.join(
   'Summa.app',
 );
 const BIN = path.join(process.env.SUMMA_B11F5_APP || APP_NOVO, 'Contents/MacOS/summa-nativo-tauri');
-const VIRGEM = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b7-prova/virgem');
 const PDF_SINTETICO = path.join(BASE, 'leitura-teste.pdf');
 
 /** @param {number} ms @returns {Promise<void>} */
@@ -70,6 +71,20 @@ async function fotografarTela(destino) {
   console.log(`foto-tela: ${destino}`);
 }
 
+function opcoesEstadoTravado(raiz, temaAtual) {
+  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
+  return {
+    instanteMs,
+    cursoId: 'curso-b1', nomeCurso: 'Cálculo ILucas', pastaCurso: 'curso-b11f5',
+    opencodePath: process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ_PORT, 'testes-fakes', 'fake-opencode.mjs'),
+    bounds: {x: 40, y: 50, width: 1190, height: 763},
+    extrasEstado: {study: {title: 'Lista de teste — limites', xopp: ''}, passivityNotice: true},
+  };
+}
+if (process.argv.includes('--seco')) {
+  executarModoSeco({roteiro: 'provar-tauri-b11f5', estado: 'mesa-limpa', lado: 'porte', tema, montarOpcoes: opcoesEstadoTravado});
+  process.exit(0);
+}
 if (!existsSync(BUNDLE)) throw new Error(`bundle ausente: ${BUNDLE} (tauri build --bundles app antes)`);
 // SUMMA_B11F5_APP: cópia já preparada com identidade TCC nova (banner da
 // fatia 4), em vez da cópia fresca — o macOS nega a foto sem ela.
@@ -86,6 +101,7 @@ mkdirSync(BASE, {recursive: true});
 writeFileSync(PDF_SINTETICO, gerarPdfSintetico());
 
 const runtime = path.join(BASE, `casca-${cenario}-${tema}`);
+const CAMINHO_ESTADO = path.join(BASE, `estado-${cenario}-${tema}.json`);
 const iso = criarBaseIsolada('provar-tauri-b11f5');
 /* Varredura G3: repasse análogo ao b6 — quem chama pode pedir a sonda
    `estrutura` (despejo do porte) em vez do cenário; e a fase do despejo
@@ -93,56 +109,36 @@ const iso = criarBaseIsolada('provar-tauri-b11f5');
    (SUMMA_B11F5_RUNTIME_ORIGEM), nunca sobre semente nova. */
 const ladoProva = process.env.SUMMA_NATIVO_LADO_PROVA || cenario;
 const runtimeOrigem = process.env.SUMMA_B11F5_RUNTIME_ORIGEM || '';
+let estadoMontado = null;
 if (runtimeOrigem && path.resolve(runtimeOrigem) === path.resolve(runtime)) {
   /* Reuso no lugar (a fase anterior liquidou neste mesmo runtime):
      só o log da sonda recomeça, sem apagar a conversa guardada. */
   writeFileSync(path.join(runtime, 'desk.log'), '');
-} else {
+} else if (runtimeOrigem && existsSync(runtimeOrigem)) {
   rmSync(runtime, {recursive: true, force: true});
-  if (runtimeOrigem && existsSync(runtimeOrigem)) cpSync(runtimeOrigem, runtime, {recursive: true});
-  else if (existsSync(VIRGEM)) cpSync(VIRGEM, runtime, {recursive: true});
-  else mkdirSync(runtime, {recursive: true});
-}
-/* A passividade só dispara com um estudo em curso: semente do título. */
-{
+  cpSync(runtimeOrigem, runtime, {recursive: true});
   const caminhoEstado = path.join(runtime, 'estado.json');
   const estado = JSON.parse(readFileSync(caminhoEstado, 'utf8'));
   estado.study = {title: 'Lista de teste — limites', xopp: ''};
-  /* Na fiel, `passivityNotice` é a chave LIGADO/DESLIGADO do aviso
-     (`!== false`): precisa estar ligada para o aviso poder aparecer. */
   estado.passivityNotice = true;
-  if (!runtimeOrigem) {
-    /* Varredura G3: só o travamento da semente — caminhos do virgem
-       apontam para a base da B.7 e a janela dele é 1100×700, menor que
-       a da fiel (1190×763 medido); o resto do virgem fica como está
-       (livro, plano e sessões são o fundo que o escopo estrutural
-       declara fora do par, como no par de configurações). */
-    estado.bounds = {x: 40, y: 50, width: 1190, height: 763};
-    writeFileSync(path.join(runtime, 'janela-limites.json'),
-      `${JSON.stringify({x: 40, y: 50, width: 1190, height: 763})}\n`);
-    const caminhoConfig = path.join(runtime, 'config.json');
-    const config = JSON.parse(readFileSync(caminhoConfig, 'utf8'));
-    config.runtimePath = runtime;
-    for (const curso of config.courses || []) {
-      curso.path = path.join(runtime, 'curso-b1');
-      curso.folder = curso.path;
-    }
-    writeFileSync(caminhoConfig, `${JSON.stringify(config, null, 2)}\n`);
-    /* Sessão do tutor já estável na semente: sem ela o connect cria a
-       sessão no meio do clique de envio da sonda, o lateral é
-       re-escopado e o turno se perde (medido na varredura, 14/12:
-       mensagens=0 com a caixa esvaziada). Formato = o que a própria
-       casca grava em estudo/tutor-sessoes.json ao conectar. */
-    writeFileSync(path.join(runtime, 'estudo', 'tutor-sessoes.json'), `${JSON.stringify({
-      counter: 1, current: 'ses_local_1',
-      sessions: [{
-        id: 'ses_local_1', path: 'tutor/ses_local_1', label: 'Conversa 1', preview: '',
-        started: 1797000000000, engine: 'opencode', origin: 'mesa', model: '', instruida: false,
-      }],
-      selecao: null, resumos: {},
-    })}\n`);
+  estado.bounds = {x: 40, y: 50, width: 1190, height: 763};
+  writeFileSync(path.join(runtime, 'janela-limites.json'),
+    `${JSON.stringify({x: 40, y: 50, width: 1190, height: 763})}\n`);
+  const caminhoConfig = path.join(runtime, 'config.json');
+  const config = JSON.parse(readFileSync(caminhoConfig, 'utf8'));
+  config.runtimePath = runtime;
+  for (const curso of config.courses || []) {
+    curso.path = path.join(runtime, 'curso-b1');
+    curso.folder = curso.path;
   }
+  writeFileSync(caminhoConfig, `${JSON.stringify(config, null, 2)}\n`);
   writeFileSync(caminhoEstado, `${JSON.stringify(estado)}\n`);
+} else {
+  rmSync(runtime, {recursive: true, force: true});
+  estadoMontado = montarEstadoTravado('mesa-limpa', {
+    ...opcoesEstadoTravado(runtime, tema), lado: 'porte', raiz: runtime, tema,
+  });
+  console.log(`estado travado B11f5: hash=${estadoMontado.hash}`);
 }
 
 const homeIso = path.join(BASE, `home-${cenario}-${tema}`);
@@ -247,6 +243,9 @@ try {
     await fotografarTela(path.join(SAIDA, `casca-b11f5-detach-tela-${tema}.png`));
   }
   await fotografarJanela(filho.pid, path.join(SAIDA, `casca-b11f5-${cenario}-${tema}.png`));
+  if (estadoMontado) {
+    gravarEstadoLado({estado: 'mesa-limpa', lado: 'porte', raiz: runtime, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
+  }
   /* A intendência do lateral fica no arquivo isolado para conferência. */
   try {
     const loja = JSON.parse(readFileSync(path.join(runtime, 'estudo', 'sidechats.json'), 'utf8'));

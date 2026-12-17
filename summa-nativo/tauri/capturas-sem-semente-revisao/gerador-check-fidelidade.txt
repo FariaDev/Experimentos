@@ -1,0 +1,15 @@
+== gerador 1 ==
+gerar-shim-casca: CSP sha256-iv7VqzhL2yXkqbduirv0AamUbTcppMdz1DyRlAuTQxo= -> sha256-S714IgbXvaa00OomgcoS9Ss7BW+TRaK80fBM5RObBdc= (3 ocorrências)
+exit=0
+a08708ec7a78e9112a7a9f2160e14e15a8816d6c4294799e00612a3e0e254b59  casca.html
+== gerador 2 ==
+gerar-shim-casca: shim inalterado (sha256-S714IgbXvaa00OomgcoS9Ss7BW+TRaK80fBM5RObBdc=)
+exit=0
+a08708ec7a78e9112a7a9f2160e14e15a8816d6c4294799e00612a3e0e254b59  casca.html
+== check ==
+check: sintaxe ok em 392 arquivos.
+exit=0
+== fidelidade ==
+verify:fidelidade: ok — 673 arquivos conferem com desk/src v1.5.3 (nenhum byte divergiu).
+exit=0
+FIM

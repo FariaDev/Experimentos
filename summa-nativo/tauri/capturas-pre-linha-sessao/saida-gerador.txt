@@ -1,0 +1,2 @@
+gerar-shim-casca: CSP sha256-U9IoMQ80mnMVOsQvUfABuvLYbepK33hxYrMMxFD40U8= -> sha256-CkogsDQX3A7ZemaSho4RZhCZZ8+4yHGmBTEUOt1dUMg= (3 ocorrências)
+gerar-shim-casca: shim inalterado (sha256-CkogsDQX3A7ZemaSho4RZhCZZ8+4yHGmBTEUOt1dUMg=)

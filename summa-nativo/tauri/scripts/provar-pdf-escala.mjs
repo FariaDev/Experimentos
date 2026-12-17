@@ -7,7 +7,6 @@
    Uso: node scripts/provar-pdf-escala.mjs --binario <binário>
           [--saida <dir>] [--ref <referencia.json>] [--png] */
 import {execFileSync} from 'node:child_process';
-import {createHash} from 'node:crypto';
 import {existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
@@ -15,6 +14,7 @@ import {fileURLToPath} from 'node:url';
 
 import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, lancarAppIsolado} from './isolamento-captura.mjs';
 import {analisarMedicao, conferirContraReferencia, paginasDoPdf} from './medir-pdf-material.mjs';
+import {INSTANTE_CONGELADO_MS, semearRuntimePdfEscala} from './semente-estado-travado.mjs';
 
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ_PORT = path.dirname(RAIZ_SCRIPTS);
@@ -40,43 +40,6 @@ function lerArgumentos(argv) {
 /** @param {number} ms @returns {Promise<void>} */
 const esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function semearRuntime(runtime) {
-  const pastaCurso = path.join(runtime, 'curso-b1');
-  const dirMateriais = path.join(runtime, 'free', 's1', 'materials');
-  mkdirSync(path.join(pastaCurso, 'material'), {recursive: true});
-  mkdirSync(dirMateriais, {recursive: true});
-  const bytesBase = Buffer.from('%PDF-1.7 aula-base sintética da prova pdf-escala\n');
-  writeFileSync(path.join(dirMateriais, 'Aula-base.pdf'), bytesBase);
-  const shaAulaBase = createHash('sha256').update(bytesBase).digest('hex');
-  writeFileSync(path.join(runtime, 'config.json'), `${JSON.stringify({
-    vaultPath: '', runtimePath: runtime, piPath: '', claudePath: '', xournalPath: '',
-    opencodePath: '', courses: [{id: 'curso-b1', name: 'Cálculo ILucas', path: pastaCurso, color: '#graphite'}],
-    hiddenCourses: [],
-  })}\n`);
-  const agora = new Date().toISOString();
-  writeFileSync(path.join(runtime, 'estado.json'), `${JSON.stringify({
-    theme: 'light', uiLanguage: 'pt-BR', chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3',
-    bounds: {x: 69, y: 49, width: 1191, height: 763},
-    courseId: 'mesa-free', activeCourseId: 'mesa-free', activeSession: 'tutor/ses_local_s1',
-    courseStates: {'mesa-free': {}}, pdfs: [],
-    free: {
-      activeId: 's1', sessions: {},
-      workspaces: {
-        s1: {
-          version: 2, id: 's1', title: 'Sessão livre', draft: '', nativePath: 'tutor/ses_local_s1',
-          materials: [{
-            id: 'materials/Aula-base.pdf', name: 'Aula-base.pdf',
-            path: path.join(dirMateriais, 'Aula-base.pdf'), kind: 'generated',
-            bytes: bytesBase.length, sha256: shaAulaBase, addedAt: agora,
-          }],
-          promotion: null, rev: 1, createdAt: agora, updatedAt: agora,
-        },
-      },
-    },
-  })}\n`);
-  return dirMateriais;
-}
-
 async function main() {
   const opcoes = lerArgumentos(process.argv.slice(2));
   if (!existsSync(opcoes.binario)) {
@@ -85,7 +48,8 @@ async function main() {
   const iso = criarBaseIsolada('provar-pdf-escala');
   const runtime = iso.runtimeDir;
   mkdirSync(opcoes.saida, {recursive: true});
-  const dirMateriais = semearRuntime(runtime);
+  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
+  const dirMateriais = semearRuntimePdfEscala(runtime, instanteMs);
   conferirSementeSintetica(runtime, 'Cálculo ILucas');
   console.log(`[pdf-escala] binario=${opcoes.binario} base=${iso.base}`);
   const filho = lancarAppIsolado(iso, opcoes.binario, [], {

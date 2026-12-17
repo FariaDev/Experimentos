@@ -1,0 +1,97 @@
+[
+  {
+    "posicao": "topo",
+    "alvo": 0,
+    "scrollTop": 0,
+    "scrollHeight": 4744,
+    "clientHeight": 321,
+    "maxScrollTop": 4423,
+    "listRect": [
+      773,
+      133,
+      314,
+      321
+    ],
+    "linhas": 94,
+    "visiveis": 6,
+    "buscaFocada": false,
+    "foco": "section#chat",
+    "focoVisivel": 0
+  },
+  {
+    "posicao": "y1200",
+    "alvo": 1200,
+    "scrollTop": 1200,
+    "scrollHeight": 4744,
+    "clientHeight": 321,
+    "maxScrollTop": 4423,
+    "listRect": [
+      773,
+      133,
+      314,
+      321
+    ],
+    "linhas": 94,
+    "visiveis": 7,
+    "buscaFocada": false,
+    "foco": "section#chat",
+    "focoVisivel": 0
+  },
+  {
+    "posicao": "y2400",
+    "alvo": 2400,
+    "scrollTop": 2400,
+    "scrollHeight": 4872,
+    "clientHeight": 321,
+    "maxScrollTop": 4551,
+    "listRect": [
+      773,
+      133,
+      314,
+      321
+    ],
+    "linhas": 94,
+    "visiveis": 6,
+    "buscaFocada": false,
+    "foco": "section#chat",
+    "focoVisivel": 0
+  },
+  {
+    "posicao": "y3600",
+    "alvo": 3600,
+    "scrollTop": 3600,
+    "scrollHeight": 4984,
+    "clientHeight": 321,
+    "maxScrollTop": 4663,
+    "listRect": [
+      773,
+      133,
+      314,
+      321
+    ],
+    "linhas": 94,
+    "visiveis": 6,
+    "buscaFocada": false,
+    "foco": "section#chat",
+    "focoVisivel": 0
+  },
+  {
+    "posicao": "fim",
+    "alvo": -1,
+    "scrollTop": 4775,
+    "scrollHeight": 5096,
+    "clientHeight": 321,
+    "maxScrollTop": 4775,
+    "listRect": [
+      773,
+      133,
+      314,
+      321
+    ],
+    "linhas": 94,
+    "visiveis": 5,
+    "buscaFocada": false,
+    "foco": "section#chat",
+    "focoVisivel": 0
+  }
+]

@@ -172,6 +172,113 @@ async function medirMetricasFontesPre(documento, tamanhoFontePx) {
 }
 
 /**
+ * Lê a sonda da fiel sem o override de line-height do próprio shim: no boot
+ * o `<style>` ainda não existe, mas numa troca de degrau em sessão ele já
+ * está no head e venceria a folha da fiel no seletor `.message pre`.
+ * @param {Document} documento
+ * @returns {{tamanhoFontePx: number, linhaComputadaPx: number}}
+ */
+function lerLinhaFielPreSemOverride(documento) {
+  const estiloShim = documento.getElementById('shim-pre-mono');
+  const regrasAtuais = estiloShim ? estiloShim.textContent : '';
+  if (estiloShim) estiloShim.textContent = '';
+  try {
+    return lerLinhaComputadaFielPre(documento);
+  } finally {
+    if (estiloShim) estiloShim.textContent = regrasAtuais;
+  }
+}
+
+/**
+ * Deriva a linha do pre no estado corrente do documento: a única dona da
+ * conta é `derivarLinhaPre`, alimentada pela sonda da fiel e pelas métricas
+ * do motor no font-size vigente (os degraus mudam o font-size em sessão).
+ * @param {Document} documento
+ * @returns {Promise<number>}
+ */
+async function derivarLinhaPreDoDocumento(documento) {
+  const {tamanhoFontePx, linhaComputadaPx} = lerLinhaFielPreSemOverride(documento);
+  const metricas = await medirMetricasFontesPre(documento, tamanhoFontePx);
+  return derivarLinhaPre(linhaComputadaPx, metricas.menlo, metricas.plex);
+}
+
+/**
+ * Monta o texto do `<style>` de pre/kw para a linha derivada (ou o resto do
+ * override sem linha, quando a derivação falha).
+ * @param {number|null} linhaDerivada
+ * @returns {string}
+ */
+function montarRegrasPreMono(linhaDerivada) {
+  const regraPre = linhaDerivada === null
+    ? '.message pre,.message .codeblock pre{font-family:var(--font-mono)}'
+    : `.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:${linhaDerivada}px}`;
+  return regraPre + '.message [data-hl="kw"]{-webkit-text-stroke:0.5px currentColor}';
+}
+
+/**
+ * @param {number|null} linhaDerivada
+ * @param {string} verbo 'aplicado' no boot, 'atualizado' na troca de degrau
+ * @returns {string}
+ */
+function textoLogPreMono(linhaDerivada, verbo) {
+  return linhaDerivada === null
+    ? `override de pre/código ${verbo} sem derivação de linha (pre Plex Mono; kw text-stroke 0,5px; sem paddings KaTeX)`
+    : `override de pre/código ${verbo} (pre Plex Mono/${linhaDerivada}px derivado; kw text-stroke 0,5px; sem paddings KaTeX)`;
+}
+
+/**
+ * @param {unknown} erro
+ * @param {(metodo: string, detalhe?: unknown) => void} registrarReal
+ */
+function registrarFalhaDerivacaoPreMono(erro, registrarReal) {
+  registrarReal('preMono', `derivação da linha do pre falhou: ${String(erro && erro.message || erro)}`);
+}
+
+/**
+ * @param {Document} documento
+ * @param {number|null} linhaDerivada
+ * @param {(metodo: string, detalhe?: unknown) => void} registrarReal
+ */
+function gravarRegrasAtualizadasPreMono(documento, linhaDerivada, registrarReal) {
+  const estilo = documento.getElementById('shim-pre-mono');
+  if (!estilo) return;
+  estilo.textContent = montarRegrasPreMono(linhaDerivada);
+  registrarReal('preMono', textoLogPreMono(linhaDerivada, 'atualizado'));
+}
+
+/**
+ * Acompanha `data-reading-size`/`data-code-size` em `<html>`: na fiel a
+ * linha muda por CSS puro (`font-size:var(--reading-code-size)` com
+ * `line-height:1.55` sem unidade), então cada troca re-deriva pelo mesmo
+ * dono. Só a última geração grava (corrida entre `document.fonts.load` de
+ * trocas seguidas).
+ * @param {Document} documento
+ * @param {(metodo: string, detalhe?: unknown) => void} registrarReal
+ */
+function instalarObservadorTamanhoPre(documento, registrarReal) {
+  const janela = documento.defaultView || (typeof window !== 'undefined' ? window : null);
+  const Observador = (janela && janela.MutationObserver) || (typeof MutationObserver === 'function' ? MutationObserver : null);
+  const raiz = documento.documentElement;
+  if (typeof Observador !== 'function' || !raiz || typeof raiz !== 'object') return;
+  let geracao = 0;
+  const recalcular = async () => {
+    const vigente = ++geracao;
+    let linhaDerivada = null;
+    try {
+      linhaDerivada = await derivarLinhaPreDoDocumento(documento);
+    } catch (erro) {
+      if (vigente !== geracao) return;
+      registrarFalhaDerivacaoPreMono(erro, registrarReal);
+      gravarRegrasAtualizadasPreMono(documento, null, registrarReal);
+      return;
+    }
+    if (vigente === geracao) gravarRegrasAtualizadasPreMono(documento, linhaDerivada, registrarReal);
+  };
+  const observador = new Observador(() => { void recalcular(); });
+  observador.observe(raiz, {attributes: true, attributeFilter: ['data-reading-size', 'data-code-size']});
+}
+
+/**
  * Overrides do bloco pre/código/KaTeX medidos no par travado (fiel 1.5.3 ×
  * porte, claro e escuro):
  *  - `pre`: a fiel deixa o `pre` com o `monospace` padrão do Chromium
@@ -200,24 +307,17 @@ export async function aplicarEstiloPreMono(documento, registrarReal = () => {}) 
   if (documento.getElementById('shim-pre-mono')) return;
   let linhaDerivada = null;
   try {
-    const {tamanhoFontePx, linhaComputadaPx} = lerLinhaComputadaFielPre(documento);
-    const metricas = await medirMetricasFontesPre(documento, tamanhoFontePx);
-    linhaDerivada = derivarLinhaPre(linhaComputadaPx, metricas.menlo, metricas.plex);
+    linhaDerivada = await derivarLinhaPreDoDocumento(documento);
   } catch (erro) {
-    registrarReal('preMono', `derivação da linha do pre falhou: ${String(erro && erro.message || erro)}`);
+    registrarFalhaDerivacaoPreMono(erro, registrarReal);
   }
   if (documento.getElementById('shim-pre-mono')) return;
-  const regraPre = linhaDerivada === null
-    ? '.message pre,.message .codeblock pre{font-family:var(--font-mono)}'
-    : `.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:${linhaDerivada}px}`;
   const estilo = documento.createElement('style');
   estilo.id = 'shim-pre-mono';
-  estilo.textContent = regraPre
-    + '.message [data-hl="kw"]{-webkit-text-stroke:0.5px currentColor}';
+  estilo.textContent = montarRegrasPreMono(linhaDerivada);
   documento.head.appendChild(estilo);
-  registrarReal('preMono', linhaDerivada === null
-    ? 'override de pre/código aplicado sem derivação de linha (pre Plex Mono; kw text-stroke 0,5px; sem paddings KaTeX)'
-    : `override de pre/código aplicado (pre Plex Mono/${linhaDerivada}px derivado; kw text-stroke 0,5px; sem paddings KaTeX)`);
+  registrarReal('preMono', textoLogPreMono(linhaDerivada, 'aplicado'));
+  instalarObservadorTamanhoPre(documento, registrarReal);
 }
 
 /**

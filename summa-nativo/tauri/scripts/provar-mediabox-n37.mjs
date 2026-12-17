@@ -15,7 +15,7 @@
    é trabalho do RESULTADO, não igualdade forçada aqui).
    Uso: node scripts/provar-mediabox-n37.mjs */
 import {spawn, execFile, execFileSync} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, readFileSync, rmSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
@@ -23,6 +23,7 @@ import {lancarAppIsolado,
   ambienteIsolado, argumentosElectronIsolados, conferirSementeSintetica,
   criarBaseIsolada, exigirMateriaSintetica,
 } from './isolamento-captura.mjs';
+import {INSTANTE_CONGELADO_MS, semearRuntimeMediaboxN37} from './semente-estado-travado.mjs';
 
 const execFileP = promisify(execFile);
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
@@ -90,53 +91,15 @@ async function rodarFiel() {
   return medirPdf(PDF_FIEL);
 }
 
-/** Semeia o runtime mínimo do porte (mesma semente da prova d2d3). */
-function semearPorte() {
-  rmSync(RUNTIME, {recursive: true, force: true});
-  const pastaCurso = path.join(RUNTIME, 'curso-b1');
-  const dirMateriais = path.join(RUNTIME, 'free/s1/materials');
-  mkdirSync(dirMateriais, {recursive: true});
-  mkdirSync(pastaCurso, {recursive: true});
-  const bytesBase = Buffer.from('%PDF-1.7 aula-base sintética da prova n37\n');
-  writeFileSync(path.join(dirMateriais, 'Aula-base.pdf'), bytesBase);
-  writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify({
-    vaultPath: '', runtimePath: RUNTIME, piPath: '', claudePath: '', xournalPath: '',
-    opencodePath: '', courses: [{id: 'curso-b1', name: 'Cálculo ILucas', path: pastaCurso, color: '#graphite'}],
-    hiddenCourses: [],
-  })}\n`);
-  const agora = new Date().toISOString();
-  writeFileSync(path.join(RUNTIME, 'estado.json'), `${JSON.stringify({
-    theme: 'light', chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3',
-    bounds: {x: 69, y: 49, width: 1191, height: 763},
-    courseId: 'mesa-free', activeCourseId: 'mesa-free', activeSession: 'tutor/ses_local_s1',
-    courseStates: {'mesa-free': {}},
-    pdfs: [],
-    free: {
-      activeId: 's1', sessions: {},
-      workspaces: {
-        s1: {
-          version: 2, id: 's1', title: 'Sessão livre', draft: '',
-          nativePath: 'tutor/ses_local_s1',
-          materials: [{
-            id: 'materials/Aula-base.pdf', name: 'Aula-base.pdf',
-            path: path.join(dirMateriais, 'Aula-base.pdf'), kind: 'generated',
-            bytes: bytesBase.length, sha256: '0'.repeat(64), addedAt: agora,
-          }],
-          promotion: null, rev: 1, createdAt: agora, updatedAt: agora,
-        },
-      },
-    },
-  })}\n`);
-  conferirSementeSintetica(RUNTIME, 'Cálculo ILucas');
-}
-
 /** Lado porte: app real isolado, sonda d2d3 gera o PDF do material. */
 async function rodarPorte() {
   if (!existsSync(BUNDLE)) throw new Error(`bundle ausente: ${BUNDLE} (build antes)`);
   mkdirSync(BASE_PORTE, {recursive: true});
   rmSync(APP_PORTE, {recursive: true, force: true});
   cpSync(BUNDLE, APP_PORTE, {recursive: true});
-  semearPorte();
+  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
+  semearRuntimeMediaboxN37(RUNTIME, instanteMs);
+  conferirSementeSintetica(RUNTIME, 'Cálculo ILucas');
   const iso = criarBaseIsolada('mediabox-n37-porte');
   const paiEscolhido = path.join(BASE_PORTE, 'pai-escolhido');
   mkdirSync(paiEscolhido, {recursive: true});

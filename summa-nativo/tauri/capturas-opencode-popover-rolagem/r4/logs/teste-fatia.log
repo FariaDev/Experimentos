@@ -1,0 +1,16 @@
+✔ gate de motor: win32 não insere nada e mantém content-visibility:auto; darwin/linux inserem uma vez (244.0315ms)
+✔ altura do título deriva das métricas da IBM Plex Sans (11px → 14.5px, sem 14.6 mágico) (1646.020292ms)
+✔ materialização replica a proximidade do Chromium em lote e corrige desbloqueio prévio do WebKit (0.363917ms)
+✔ materializarLinhasProximasModelos marca classes no DOM uma vez e é idempotente (0.228709ms)
+✔ ciclo do popover: fechado não tem observer nem listener de rolagem/resize; abrir liga, fechar desliga sem vazar (0.383542ms)
+✔ sonda modelosrolagem: allowlist do Rust, despacho no shim e mesma lista de posições (984.41475ms)
+✔ prova do Zen: feature prova-zen é opt-in e só o build da prova a liga pela trava (1659.63725ms)
+✔ recorte visível: só as linhas que cruzam a caixa do listbox entram em cada posição (0.25825ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13275.75775

@@ -186,8 +186,6 @@ const estudoVirtual = new Map([
       spec: {title: 'Atividade do porte', objective: '', alternativeMarkdown: 'x',
         html: '<p>porte</p>', css: '', js: '', katex: false}}],
     states: {},
-    previews: [{previaId: 'previa-b7-1', spec: {title: 'Prévia', objective: '', alternativeMarkdown: 'x',
-      html: '<p>prévia</p>', css: '', js: '', katex: false}}],
     generations: {},
   })],
 ]);

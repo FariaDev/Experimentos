@@ -69,6 +69,7 @@ pub const MODOS_PROVA: &[&str] = &[
     "phonepop",
     "phonepare",
     "phonesonda",
+    "modelosrolagem",
     "estrutura",
     "pdfescala",
     "ladoestrutura",

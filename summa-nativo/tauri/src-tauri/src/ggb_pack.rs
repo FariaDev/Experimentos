@@ -214,7 +214,7 @@ fn trocar_pasta_final(dir: &Path, unpacked: &Path) -> Result<(), String> {
         std::fs::create_dir_all(pai)
             .map_err(|erro| format!("pasta-mãe do pacote não criada: {erro}"))?;
     }
-    std::fs::rename(unpacked, dir)
+    crate::config::renomear_com_retry(unpacked, dir)
         .map_err(|erro| format!("pacote do GeoGebra não instalado em {}: {erro}", dir.display()))
 }
 

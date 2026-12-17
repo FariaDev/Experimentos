@@ -3,17 +3,17 @@
    porte): fonte 1.5.3 copiada para o cache de prova e rodada pelo Electron
    do próprio pacote (a Summa.app instalada é 1.5.2 e nunca é executada),
    HOME/TMPDIR/`LEARNING_DESK_RUNTIME` próprios, MESMA semente da fila do dia
-   (scripts/semente-b11f3.mjs) e a pasta livros/ que o porte montou na
+   (scripts/semente-estado-travado.mjs) e a pasta livros/ que o porte montou na
    importação real (mesmos bytes, mesmo índice, mesma capa).
    Uso: node scripts/capturar-153-b11f3.mjs <caderno|estante> <claro|escuro> */
 import {spawn, execFile} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
-import {createRequire} from 'node:module';
+import {existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-import {escreverSementeRevisao, sementeRevisao} from './semente-b11f3.mjs';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {executarModoSeco, gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 import {extrairFonteDespejo} from './estrutural.mjs';
 
@@ -31,10 +31,26 @@ const FONTE = process.env.SUMMA153_REF_DESK || path.join(BASE, 'ref153');
 const FAKE_OPENCODE = process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ_SCRIPTS, '..', 'testes-fakes', 'fake-opencode.mjs');
 const BINARIO = path.join(FONTE, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
 const RUNTIME = path.join(BASE, `runtime153-b11f3-${tema}`);
-const iso = criarBaseIsolada('capturar-153-b11f3');
 const LIVROS_PORTE = path.join(BASE, 'casca-claro/livros');
 const CURSO_ID = 'curso-b1';
 const CURSO_NOME = 'Cálculo ILucas';
+const PAPEL_PAR = cenario === 'estante' ? 'importar' : 'caderno';
+const CAMINHO_ESTADO = path.join(BASE, `estado-b7a-${PAPEL_PAR}-${tema}.json`);
+let estadoMontado = null;
+
+function opcoesEstadoTravado(raiz, temaAtual) {
+  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
+  return {
+    instanteMs,
+    nomeCurso: CURSO_NOME, pastaCurso: 'curso-b11f3', vaultPath: raiz,
+    fixture: {livros: LIVROS_PORTE},
+  };
+}
+if (process.argv.includes('--seco')) {
+  executarModoSeco({roteiro: 'capturar-153-b11f3', estado: 'revisao-b7a', lado: 'fiel', tema, montarOpcoes: opcoesEstadoTravado});
+  process.exit(0);
+}
+const iso = criarBaseIsolada('capturar-153-b11f3');
 
 if (!existsSync(BINARIO)) {
   throw new Error(`fonte 1.5.3 isolada ausente em ${FONTE} (cp -R de /tmp/summa-nativo-ref/desk + npm ci + electron install.js)`);
@@ -43,78 +59,14 @@ if (!existsSync(path.join(LIVROS_PORTE, 'a506f3df923b353771836190c32450cdde3b63f
   throw new Error(`livros do porte ausentes em ${LIVROS_PORTE}; rode provar-tauri-b11f3.mjs importar claro antes`);
 }
 
-/* Plano sintético idêntico ao semeado na casca Tauri (estudo-shim
-   planoSemeado): sem ele a fiel saía com "Plano" seco e o porte com
-   "Plano · agora: …" — estado diferente, par inválido (varredura G1). */
-function planoSemeado() {
-  const d = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return {
-    tasks: [
-      {id: 'tarefa-b7-1', text: 'Ler o capítulo 1 do livro sintético', done: true, pdf: '', page: 1},
-      {id: 'tarefa-b7-2', text: 'Fazer o exercício 1.2 (f(3))', done: false, pdf: '', page: 3},
-      {id: 'tarefa-b7-3', text: 'Revisar limites e continuidade', done: false, pdf: '', page: 2},
-    ],
-    notes: 'Plano sintético da prova B.7.',
-    exams: [{id: 'prova-b7-1', date: `${d.getFullYear()}-${mm}-${dd}`, name: 'Simulado sintético B.7'}],
-    examDismissedOn: '',
-  };
-}
-
 function semearRuntime() {
   rmSync(RUNTIME, {recursive: true, force: true});
-  const pastaCurso = path.join(RUNTIME, 'curso-b11f3');
-  mkdirSync(path.join(RUNTIME, 'config'), {recursive: true});
-  mkdirSync(pastaCurso, {recursive: true});
   mkdirSync(path.join(RUNTIME, 'home'), {recursive: true});
   mkdirSync(path.join(RUNTIME, 'tmp'), {recursive: true});
-  cpSync(LIVROS_PORTE, path.join(RUNTIME, 'livros'), {recursive: true});
-  const semente = sementeRevisao();
-  escreverSementeRevisao(RUNTIME, semente);
-  /* Mesma semente de notas dos dois lados: o que a corrida do porte
-     semeou sob o tutor fake (pdf-notes + Notas/*.md do curso) é copiado
-     para a fiel; sem corrida do porte antes, nasce vazio dos dois lados. */
-  const cascaPorte = path.join(BASE, `casca-${tema}`);
-  const pdfNotesPorte = path.join(cascaPorte, 'estudo', 'pdf-notes.json');
-  if (existsSync(pdfNotesPorte)) cpSync(pdfNotesPorte, path.join(RUNTIME, 'pdf-notes.json'));
-  else writeFileSync(path.join(RUNTIME, 'pdf-notes.json'), '{}\n');
-  /* A semente de Notas do porte mora na raiz da casca (`Notas/*.md`,
-     medida na G1) — e, se um dia morar na pasta do curso, vale também. */
-  for (const notasPorte of [path.join(cascaPorte, 'Notas'), path.join(cascaPorte, 'curso-b11f3', 'Notas')]) {
-    if (!existsSync(notasPorte)) continue;
-    mkdirSync(path.join(pastaCurso, 'Notas'), {recursive: true});
-    for (const nome of readdirSync(notasPorte)) {
-      if (nome.endsWith('.md')) cpSync(path.join(notasPorte, nome), path.join(pastaCurso, 'Notas', nome));
-    }
-  }
-  console.log(`semente B7a: hoje=${semente.hoje} vencendoHoje=${semente.vencendoHoje}`);
-  const config = {
-    vaultPath: RUNTIME,
-    courses: [{
-      id: CURSO_ID, name: CURSO_NOME, path: pastaCurso, folder: pastaCurso, workspaceId: CURSO_ID,
-      live: {structure: [{id: 'leitura-1', label: 'Enunciado', type: 'pdf'}]},
-    }],
-    desk: {panels: {[CURSO_ID]: [{label: 'Enunciado', toggle: 'Formulário'}]}},
-  };
-  writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify(config, null, 2)}\n`);
-  const conversations = createRequire(path.join(FONTE, 'package.json'))('./src/agents/conversations.cjs');
-  const sessao = conversations.createNativeConversation({runtime: RUNTIME, courseId: CURSO_ID, engine: 'opencode'});
-  const desk = {
-    courseId: CURSO_ID, session: sessao,
-    studyPlan: planoSemeado(),
-    courseStates: {[CURSO_ID]: {session: sessao, sessions: [{path: sessao}], studyPlan: planoSemeado(), state: {studyPlan: planoSemeado()}}},
-    theme: tema === 'escuro' ? 'dark' : 'light',
-    uiLanguage: 'pt-BR',
-    /* Bounds 1100x700 (mesmo mecanismo da F1/b7): o par exige o mesmo
-       tamanho de janela dos dois lados. */
-    bounds: {x: 40, y: 50, width: 1100, height: 700},
-    /* Sem isto o diálogo de Novidades montava por cima do par (medido
-       na G1 escura: despejo de 417 linhas com o diálogo aberto). */
-    releaseNotesSeen: '1.5.3',
-    pdfs: [],
-  };
-  writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify(desk, null, 2)}\n`);
+  estadoMontado = montarEstadoTravado('revisao-b7a', {
+    ...opcoesEstadoTravado(RUNTIME, tema), lado: 'fiel', raiz: RUNTIME, tema,
+  });
+  console.log(`estado travado B7a: hash=${estadoMontado.hash}`);
 }
 
 class ClienteCdp {
@@ -331,6 +283,7 @@ try {
     await new Promise((r) => setTimeout(r, 2000));
     await capturarJanela(filho.pid, path.join(BASE, `153-b11f3-estante-${tema}.png`));
   }
+  gravarEstadoLado({estado: 'revisao-b7a', lado: 'fiel', raiz: RUNTIME, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
 } finally {
   await derrubar();
 }

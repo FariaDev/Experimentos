@@ -1,0 +1,24 @@
+{
+  "marcador": {
+    "arquivo": "/Users/would/Library/Caches/summa-nativo/ref153/release-install.json",
+    "conteudo": {
+      "kind": "macos-dmg",
+      "version": "1.5.3"
+    },
+    "existiaAntes": false
+  },
+  "origem": {
+    "kind": "normal",
+    "path": "",
+    "worktree": false
+  },
+  "alvoSwitch": null,
+  "dom": {
+    "origemVisivel": true,
+    "origemTexto": "Versão oficial",
+    "origemHidden": false,
+    "botaoDmg": false,
+    "componentes": "OpenCode\n2.2.4\nem dia\nO motor do tutor.\nAbrir o site\nXournal++\n1.3.4\nnão dá para conferir daqui\nAtualiza pelo site oficial.\nAbrir o site",
+    "temNode": false
+  }
+}

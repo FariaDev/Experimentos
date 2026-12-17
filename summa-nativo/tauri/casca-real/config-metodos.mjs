@@ -252,7 +252,7 @@ export function criarMetodosConfig(deps) {
     if (estadoBase && typeof estadoBase === 'object') {
       Object.assign(estadoBase, normalizarLayoutCarregado(estadoBase));
     }
-    if (modo === 'legado') return hidratarResume(await deps.dadosLegados(estadoBase));
+    if (modo === 'legado') return deps.comMetaTutor(await hidratarResume(await deps.dadosLegados(estadoBase)));
     const cfg = /** @type {Record<string, any>} */ (configGuardada);
     const visiveis = cursosVisiveisConfig(cfg);
     const estado = {...estadoBase};
@@ -293,8 +293,8 @@ export function criarMetodosConfig(deps) {
       },
       engine: 'opencode',
       detectedOpenCode: fatos.versaoAntiga ? '' : (fatos.ligado ? fatos.binario : (cfg.opencodePath || '')),
-      detectedOpenCodeOldVersion: fatos.versaoAntiga || '', visibleEngines: null,
-      session: '', sessions: [], capabilities: null, conversationStatus: null,
+      detectedOpenCodeOldVersion: fatos.versaoAntiga || '', visibleEngines: ['opencode'],
+      session: '', sessions: [], caps: null, capabilities: null, conversationStatus: null,
       pdfDraft: null, pdfModel: modeloPdfSalvo(estado), messages: [], cards: [], pending: null, resume: null, review: [],
       /* Tela inteira do tutor: sem tutor ligado o Conferir nasce
          indisponível na fiel, mesmo com a captura do SO disponível. */

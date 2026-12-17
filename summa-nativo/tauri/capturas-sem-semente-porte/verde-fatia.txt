@@ -1,0 +1,21 @@
+▶ perfil virgem com costura de prova não injeta prévia, nota, estatística nem livro sintéticos
+  ✔ atividade: lista vazia sem gravar activities.json e prévia sintética não existe (1.361333ms)
+  ✔ notas: leitura virgem vazia sem gravar pdf-notes.json (1.841459ms)
+  ✔ estatísticas: resumo virgem zerado sem gravar study-stats.json (2.121417ms)
+  ✔ livros: estante vazia sem gravar livro sintético (0.22525ms)
+✔ perfil virgem com costura de prova não injeta prévia, nota, estatística nem livro sintéticos (6.141584ms)
+▶ dado salvo pelo usuário continua sendo lido nos quatro casos
+  ✔ atividade publicada pelo aluno aparece na lista e na leitura (2.715167ms)
+  ✔ nota salva pelo aluno continua na leitura (0.875875ms)
+  ✔ estatísticas registradas pelo aluno continuam no resumo (0.953958ms)
+  ✔ livro importado pelo aluno continua na estante e abre (4.864333ms)
+✔ dado salvo pelo usuário continua sendo lido nos quatro casos (9.857292ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 179.168667
+exit=0

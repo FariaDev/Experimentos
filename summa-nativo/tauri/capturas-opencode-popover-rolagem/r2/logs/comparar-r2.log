@@ -1,0 +1,11 @@
+claro/topo: escopo 95 falha(s) CAIXA 0; visivel 5 falha(s) CAIXA 0; scrollHeight fiel=4732 porte=4732 -> rolagem-topo-claro-estrutural.txt
+claro/y1200: escopo 95 falha(s) CAIXA 0; visivel 7 falha(s) CAIXA 0; scrollHeight fiel=4780 porte=4780 -> rolagem-y1200-claro-estrutural.txt
+claro/y2400: escopo 95 falha(s) CAIXA 0; visivel 6 falha(s) CAIXA 0; scrollHeight fiel=5148 porte=5148 -> rolagem-y2400-claro-estrutural.txt
+claro/y3600: escopo 95 falha(s) CAIXA 0; visivel 6 falha(s) CAIXA 0; scrollHeight fiel=5324 porte=5324 -> rolagem-y3600-claro-estrutural.txt
+claro/fim: escopo 95 falha(s) CAIXA 0; visivel 6 falha(s) CAIXA 0; scrollHeight fiel=5388 porte=5388; fimOk=true -> rolagem-fim-claro-estrutural.txt
+escuro/topo: escopo 92 falha(s) CAIXA 0; visivel 5 falha(s) CAIXA 0; scrollHeight fiel=4732 porte=4732 -> rolagem-topo-escuro-estrutural.txt
+escuro/y1200: escopo 92 falha(s) CAIXA 0; visivel 7 falha(s) CAIXA 0; scrollHeight fiel=4780 porte=4780 -> rolagem-y1200-escuro-estrutural.txt
+escuro/y2400: escopo 92 falha(s) CAIXA 0; visivel 6 falha(s) CAIXA 0; scrollHeight fiel=5148 porte=5148 -> rolagem-y2400-escuro-estrutural.txt
+escuro/y3600: escopo 92 falha(s) CAIXA 0; visivel 6 falha(s) CAIXA 0; scrollHeight fiel=5324 porte=5324 -> rolagem-y3600-escuro-estrutural.txt
+escuro/fim: escopo 92 falha(s) CAIXA 0; visivel 6 falha(s) CAIXA 0; scrollHeight fiel=5388 porte=5388; fimOk=true -> rolagem-fim-escuro-estrutural.txt
+resumo.json: 10 posições; escopo total 935 falha(s), 0 CAIXA; recorte visível 60 falha(s), 0 CAIXA; altura diferente em 0; fim diferente em 0

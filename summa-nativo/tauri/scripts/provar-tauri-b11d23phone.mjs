@@ -10,7 +10,7 @@
    porte (`SUMMA_NATIVO_PHONE_HOST=<en0>`, `phone.rs`) para os dois
    lados servirem na mesma interface; token e porta nascem aleatórios
    a cada start, como no produto. A mesa nasce limpa como a da fiel
-   (semente-mesa-limpa), igual ao par do export-where.
+   (semente-estado-travado), igual ao par do export-where.
    Isolamento obrigatório (scripts/isolamento-captura.mjs): base
    temporária própria (SUMMA_NATIVO_CASCA_DIR/HOME/TMPDIR temporários,
    cofre sintético) e guarda de matéria sintética antes do spawn e no
@@ -21,7 +21,7 @@
    Saída: capturas-prova-b11d23phone/tauri-{claro,escuro}-phone-popover.png
    (+ -phone-pagina.png). Uso: node scripts/provar-tauri-b11d23phone.mjs [claro|escuro|ambos] */
 import {execFile, spawn} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync} from 'node:fs';
 import {networkInterfaces} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -29,7 +29,7 @@ import {promisify} from 'node:util';
 import {lancarAppIsolado, 
   ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica,
 } from './isolamento-captura.mjs';
-import {escreverSementeMesaLimpa} from './semente-mesa-limpa.mjs';
+import {presetB11d23phonePorte} from './semente-estado-travado.mjs';
 
 const execFileP = promisify(execFile);
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -42,7 +42,6 @@ const argTema = process.argv[2] || 'ambos';
    depender da rede — o node --test entra com argv próprio. */
 const BUNDLE_APP = process.env.SUMMA_D23_BUNDLE_APP
   || path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa.app');
-const CURSO_ID = 'curso-b1';
 const NOME_CURSO = 'Estudo (B.1)';
 const FAKE = path.join(RAIZ, 'testes-fakes/fake-opencode.mjs');
 const inicioSessao = (() => {
@@ -50,13 +49,6 @@ const inicioSessao = (() => {
   d.setHours(5, 57, 0, 0);
   return d.getTime();
 })();
-/** @param {number} ms @returns {string} `dd/MM, HH:mm` local */
-function rotuloDe(ms) {
-  const d = new Date(ms);
-  const dois = (/** @type {number} */ n) => String(n).padStart(2, '0');
-  return `${dois(d.getDate())}/${dois(d.getMonth() + 1)}, ${dois(d.getHours())}:${dois(d.getMinutes())}`;
-}
-const ROTULO = rotuloDe(inicioSessao);
 
 /* Endereço IPv4 LAN real da máquina (o mesmo que a fiel forçou pela
    costura dela): os dois lados servem na mesma interface. */
@@ -144,42 +136,6 @@ async function fotoPagina(url, destino, perfilDir) {
   }
   const {stdout} = await execFileP('/usr/bin/sips', ['-g', 'pixelWidth', '-g', 'pixelHeight', destino], {timeout: 15000});
   conferirDimensoes(destino, stdout);
-}
-
-/**
- * Semeia a casca isolada do porte: config com o cofre sintético, estado
- * com o plano limpo, revisão futura nas lojas `estudo/` e a sessão
- * tutor alinhada à fiel (mesma semente do par export-where).
- * @param {{base: string, runtimeDir: string}} iso
- * @returns {{runtime: string, vault: string, pastaCurso: string}}
- */
-function semear(iso) {
-  const runtime = iso.runtimeDir;
-  const vault = path.join(iso.base, 'vault-sintetico');
-  const pastaCurso = path.join(iso.base, 'curso-sintetico');
-  mkdirSync(path.join(vault, 'Summa'), {recursive: true});
-  mkdirSync(path.join(pastaCurso, 'material'), {recursive: true});
-  mkdirSync(path.join(runtime, 'estudo'), {recursive: true});
-  writeFileSync(path.join(runtime, 'config.json'), JSON.stringify({
-    vaultPath: vault, runtimePath: runtime, opencodePath: FAKE, uiLanguage: 'pt-BR',
-    courses: [{id: CURSO_ID, name: NOME_CURSO, path: pastaCurso}],
-  }, null, 1));
-  const mesaLimpa = escreverSementeMesaLimpa(path.join(runtime, 'estudo'));
-  writeFileSync(path.join(runtime, 'estado.json'), JSON.stringify({
-    theme: 'light', uiLanguage: 'pt-BR', chatWidth: 390,
-    bounds: {x: 20, y: 40, width: 1191, height: 763},
-    studyPlan: mesaLimpa.plano,
-    releaseNotesSeen: '1.5.3',
-  }));
-  writeFileSync(path.join(runtime, 'estudo/tutor-sessoes.json'), JSON.stringify({
-    counter: 2, current: 'ses_local_1',
-    sessions: [{
-      id: 'ses_local_1', path: 'tutor/ses_local_1',
-      started: inicioSessao, label: ROTULO, preview: '', engine: 'opencode', origin: 'mesa', model: '',
-    }],
-  }));
-  console.log(`[semente] mesa limpa: plano só marcado; revisão due=${mesaLimpa.due} (hoje=${mesaLimpa.hoje})`);
-  return {runtime, vault, pastaCurso};
 }
 
 /**
@@ -329,7 +285,8 @@ async function principal() {
   const baseInformada = process.env.SUMMA_D23_ISO_BASE || null;
   if (baseInformada) mkdirSync(path.dirname(baseInformada), {recursive: true});
   const iso = criarBaseIsolada('provar-tauri-b11d23phone', baseInformada);
-  const paths = semear(iso);
+  const paths = presetB11d23phonePorte({...iso, opencodePath: FAKE, inicioSessao});
+  console.log(`[semente] mesa limpa: plano só marcado; revisão due=${paths.mesaLimpa.due} (hoje=${paths.mesaLimpa.hoje})`);
   conferirSementeSintetica(paths.runtime, NOME_CURSO);
   const app = path.join(iso.base, 'bundle-meu.app');
   cpSync(BUNDLE_APP, app, {recursive: true});

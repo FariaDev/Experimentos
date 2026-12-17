@@ -22,6 +22,12 @@ atualizador = ["dep:tauri-plugin-updater"]
 # Harness de teste local (Etapa A.4): mesmo caminho de código da produção,
 # com endpoint/chave de teste pelo overlay `tauri.updater-teste.conf.json`.
 atualizador-teste = ["atualizador"]
+# Prova do aviso do Zen (fatia opencode-popover-rolagem, rodada 4): só com
+# esta feature `casca_zen_ao_vivo` lê a resposta gravada apontada por
+# `SUMMA_NATIVO_ZEN_PROVA` no ramo `SUMMA_NATIVO_SEM_REDE=1`. Desligada por
+# padrão: o build de release normal (CI/suíte) devolve `None` como na fase-1
+# e não embute a leitura nem o nome da variável no binário.
+prova-zen = []
 
 [dependencies]
 flate2 = "1"
@@ -96,6 +102,12 @@ windows = { version = "0.62", features = [
 ] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+# Notificação direta só no Linux (fatia notificacao-linux-appname):
+# `notify-rust` já está no grafo via `tauri-plugin-notification`; declarado
+# direto para mandar `appname("Summa")` (a fiel: `desk/main.cjs:72`) sem
+# passar pelo plugin, que não expõe `appname`. Mesma versão do Cargo.lock
+# (4.19.0), sem bump.
+notify-rust = "4.19.0"
 dbus-secret-service = { version = "4.1", features = ["crypto-rust", "vendored"] }
 webkit2gtk = { version = "3", features = ["v2_38"] }
 gtk = "0.19"
