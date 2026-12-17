@@ -20,7 +20,7 @@ import {criarPassividade} from './passividade-shim.mjs';
 import {ID_LIVRE} from './livre-shim.mjs';
 import {criarSessoesLivres} from './livre-metodos.mjs';
 import {criarMateriaisLivres} from './livre-materiais.mjs';
-import {normalizarEstadoAoGravar, normalizarEstadoCarregado, normalizarLayoutCarregado, sanitizarEstadoFiel} from './estado-shim.mjs';
+import {aplicarLayoutDoRestauroFiel, normalizarEstadoAoGravar, normalizarEstadoCarregado, normalizarLayoutCarregado, sanitizarEstadoFiel} from './estado-shim.mjs';
 import {criarConjuntoXopp} from './xopp-shim.mjs';
 /* Plano de estudo da 1.5.3 (arquivo fiel copiado, intocado): o padrão
    `{tasks:[],notes:'',exams:[],examDismissedOn:''}` nasce do
@@ -5504,6 +5504,9 @@ function backupPreguicoso() {
       ocupado: () => tradutorTutor.ocupado() ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),
       idioma: () => idioma,
       recarregarAposRestaurar: async () => {
+        /** @type {string | null} */
+        let cursoSalvo = null;
+        let ggbAusenteLivre = false;
         try {
           const lido = await invoke('casca_config');
           if (lido?.estadoJson) {
@@ -5513,23 +5516,37 @@ function backupPreguicoso() {
                  `sanitizeState` no estado restaurado, não a limpeza completa
                  de `loadBootState` (`boot-host.mts:113-120`); aqui é o
                  espelho `sanitizarEstadoFiel`, sem `deskLayout`/offsets/
-                 `delete mascot,appIcon`. */
-              const carregado = sanitizarEstadoFiel(salvo);
-              estadoEmMemoria = {...estadoSintetico(), ...carregado};
-              const cursoSalvo = salvo.courseId || salvo.activeCourseId;
-              if (cursoSalvo) estadoEmMemoria.courseId = estadoEmMemoria.activeCourseId = cursoSalvo;
+                 `delete mascot,appIcon` e sem base do `estadoSintetico`
+                 (a fiel não tem equivalente). */
+              estadoEmMemoria = sanitizarEstadoFiel(salvo);
+              cursoSalvo = typeof salvo.courseId === 'string' && salvo.courseId
+                ? salvo.courseId
+                : (typeof salvo.activeCourseId === 'string' ? salvo.activeCourseId : '');
+              ggbAusenteLivre = salvo.ggbBase64 === undefined;
               livreSessoes.restaurar(estadoEmMemoria.free);
-              if (cursoSalvo === ID_LIVRE && salvo.ggbBase64 === undefined) {
-                const ativo = livreSessoes.ativo();
-                const construcao = ativo && carregado.free?.sessions?.[ativo.id]?.ggbBase64;
-                if (typeof construcao === 'string') estadoEmMemoria.ggbBase64 = construcao;
-              }
             }
           }
         } catch {
           /* estado em memória fica como estava */
         }
         await metodosConfig.carregarConfig(true);
+        if (cursoSalvo !== null) {
+          /* `target` do `afterRestore` fiel (`main.cjs:277-278`): a matéria
+             de `state.courseId` ou a primeira da config, senão a Livre. */
+          const configRestaurada = metodosConfig.configGuardadaAtual();
+          const cursos = Array.isArray(configRestaurada?.courses) ? configRestaurada.courses : [];
+          const alvo = cursoSalvo === ID_LIVRE
+            ? ID_LIVRE
+            : (cursos.find((/** @type {any} */ curso) => curso?.id === cursoSalvo)?.id || cursos[0]?.id || ID_LIVRE);
+          estadoEmMemoria = aplicarLayoutDoRestauroFiel(estadoEmMemoria, alvo, ID_LIVRE);
+          estadoEmMemoria.courseId = alvo;
+          estadoEmMemoria.activeCourseId = alvo;
+          if (alvo === ID_LIVRE && ggbAusenteLivre) {
+            const ativo = livreSessoes.ativo();
+            const construcao = ativo && estadoEmMemoria.free?.sessions?.[ativo.id]?.ggbBase64;
+            if (typeof construcao === 'string') estadoEmMemoria.ggbBase64 = construcao;
+          }
+        }
         reiniciarConcessoesLeitor();
         const dados = entregarBibliotecaDoCurso(await dadosMesaCorrente());
         return restaurarPendentesDaMesa(dados);

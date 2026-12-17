@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-dOrsSExbsZWxRNfDsnPeqsdnA6/eOxV5VVqfFcthL5Q=' 'wasm-unsafe-eval' 'sha256-dOrsSExbsZWxRNfDsnPeqsdnA6/eOxV5VVqfFcthL5Q=' 'sha256-dOrsSExbsZWxRNfDsnPeqsdnA6/eOxV5VVqfFcthL5Q='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-cFADOfb261ElNFMpz+v2+WZYXdQmI5Oz21GHw+Hiiws=' 'wasm-unsafe-eval' 'sha256-cFADOfb261ElNFMpz+v2+WZYXdQmI5Oz21GHw+Hiiws=' 'sha256-cFADOfb261ElNFMpz+v2+WZYXdQmI5Oz21GHw+Hiiws='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -16198,6 +16198,50 @@ function normalizarEstadoCarregado(salvoBruto, {plataforma = ''} = {}) {
   return saida;
 }
 
+/**
+ * O trecho de layout do `applyCourse(target)` fiel
+ * (`desk/course-state-host.cjs:148-162`): `deskLayout({...saved, theme:
+ * estado.theme})` sobre o `courseStates[target]` saneado (`:153`) — os seis
+ * campos de layout vêm da matéria e o tema normalizado é o do topo. Na Livre,
+ * o `hydrateFreeRecord` (`desk/free-session-host.cjs:105-123`) usa o mesmo
+ * `deskLayout` sobre a sessão ativa e o rascunho cru da entrada/registro.
+ * `accent` e leitura não entram aqui: ficam os do topo cru, como o
+ * `sanitizeState` (`main.cjs:274`) os deixou.
+ * @param {unknown} estadoBruto estado já passado pelo `sanitizarEstadoFiel`
+ * @param {string} idAlvo matéria resolvida ou o id da Livre
+ * @param {string} [idLivre]
+ * @returns {Record<string, any>}
+ */
+function aplicarLayoutDoRestauroFiel(estadoBruto, idAlvo, idLivre = 'mesa-free') {
+  const estado = registroDeEstado(estadoBruto);
+  /** @type {LayoutNormalizadoEstado} */
+  let layout;
+  /** @type {string} */
+  let rascunho;
+  if (idAlvo === idLivre) {
+    const livre = registroOuVazio(estado.free);
+    const idAtivo = typeof livre.activeId === 'string' ? livre.activeId : '';
+    const entradas = registroOuVazio(livre.sessions);
+    const entrada = objetoSimples(entradas[idAtivo]) ? /** @type {Record<string, any>} */ (entradas[idAtivo]) : {};
+    const registro = registroOuVazio(registroOuVazio(livre.workspaces)[idAtivo]);
+    layout = normalizarLayoutCarregado({...sanitizarEstadoCurso(entrada), theme: estado.theme});
+    rascunho = typeof entrada.draft === 'string' ? entrada.draft : (typeof registro.draft === 'string' ? registro.draft : '');
+  } else {
+    const salvo = sanitizarEstadoCurso(registroOuVazio(estado.courseStates)[idAlvo]);
+    layout = normalizarLayoutCarregado({...salvo, theme: estado.theme});
+    rascunho = layout.draft;
+  }
+  return {
+    ...estado,
+    referenceVisible: layout.referenceVisible,
+    chatWidth: layout.chatWidth,
+    calcHeight: layout.calcHeight,
+    pdfSplit: layout.pdfSplit,
+    draft: rascunho,
+    theme: layout.theme,
+  };
+}
+
 /** @param {unknown} pdfs @param {Set<string>} permitidos @returns {Record<string, unknown>[]} */
 function normalizarPdfsAoGravar(pdfs, permitidos) {
   return (/** @type {any[]} */ (pdfs) || []).slice(0, 2)
@@ -31421,6 +31465,9 @@ function backupPreguicoso() {
       ocupado: () => tradutorTutor.ocupado() ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),
       idioma: () => idioma,
       recarregarAposRestaurar: async () => {
+        /** @type {string | null} */
+        let cursoSalvo = null;
+        let ggbAusenteLivre = false;
         try {
           const lido = await invoke('casca_config');
           if (lido?.estadoJson) {
@@ -31430,23 +31477,37 @@ function backupPreguicoso() {
                  `sanitizeState` no estado restaurado, não a limpeza completa
                  de `loadBootState` (`boot-host.mts:113-120`); aqui é o
                  espelho `sanitizarEstadoFiel`, sem `deskLayout`/offsets/
-                 `delete mascot,appIcon`. */
-              const carregado = sanitizarEstadoFiel(salvo);
-              estadoEmMemoria = {...estadoSintetico(), ...carregado};
-              const cursoSalvo = salvo.courseId || salvo.activeCourseId;
-              if (cursoSalvo) estadoEmMemoria.courseId = estadoEmMemoria.activeCourseId = cursoSalvo;
+                 `delete mascot,appIcon` e sem base do `estadoSintetico`
+                 (a fiel não tem equivalente). */
+              estadoEmMemoria = sanitizarEstadoFiel(salvo);
+              cursoSalvo = typeof salvo.courseId === 'string' && salvo.courseId
+                ? salvo.courseId
+                : (typeof salvo.activeCourseId === 'string' ? salvo.activeCourseId : '');
+              ggbAusenteLivre = salvo.ggbBase64 === undefined;
               livreSessoes.restaurar(estadoEmMemoria.free);
-              if (cursoSalvo === ID_LIVRE && salvo.ggbBase64 === undefined) {
-                const ativo = livreSessoes.ativo();
-                const construcao = ativo && carregado.free?.sessions?.[ativo.id]?.ggbBase64;
-                if (typeof construcao === 'string') estadoEmMemoria.ggbBase64 = construcao;
-              }
             }
           }
         } catch {
           /* estado em memória fica como estava */
         }
         await metodosConfig.carregarConfig(true);
+        if (cursoSalvo !== null) {
+          /* `target` do `afterRestore` fiel (`main.cjs:277-278`): a matéria
+             de `state.courseId` ou a primeira da config, senão a Livre. */
+          const configRestaurada = metodosConfig.configGuardadaAtual();
+          const cursos = Array.isArray(configRestaurada?.courses) ? configRestaurada.courses : [];
+          const alvo = cursoSalvo === ID_LIVRE
+            ? ID_LIVRE
+            : (cursos.find((/** @type {any} */ curso) => curso?.id === cursoSalvo)?.id || cursos[0]?.id || ID_LIVRE);
+          estadoEmMemoria = aplicarLayoutDoRestauroFiel(estadoEmMemoria, alvo, ID_LIVRE);
+          estadoEmMemoria.courseId = alvo;
+          estadoEmMemoria.activeCourseId = alvo;
+          if (alvo === ID_LIVRE && ggbAusenteLivre) {
+            const ativo = livreSessoes.ativo();
+            const construcao = ativo && estadoEmMemoria.free?.sessions?.[ativo.id]?.ggbBase64;
+            if (typeof construcao === 'string') estadoEmMemoria.ggbBase64 = construcao;
+          }
+        }
         reiniciarConcessoesLeitor();
         const dados = entregarBibliotecaDoCurso(await dadosMesaCorrente());
         return restaurarPendentesDaMesa(dados);

@@ -7,9 +7,9 @@
    + deskLayout + preferências + `mascot`/`appIcon` fora. Os casos provam pelo
    `desk.backupRestoreApply()` real que o saneamento de `sanitizeState` vale
    no estado vivo, que `mascot`/layout fora do padrão ficam como na fiel
-   (layout normalizado pelo `applyCourse`/`construirDadosIniciais`,
-   `mascot`/`appIcon`/acento/leitura/offsets crus) e que estado válido fica
-   como está. */
+   (layout normalizado pelo `deskLayout` do `applyCourse` sobre
+   `courseStates[target]`, `mascot`/`appIcon`/acento/leitura/offsets crus) e
+   que estado válido fica como está. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -232,16 +232,16 @@ test('restauro: estado sujo do backup entra saneado como na carga da fiel', asyn
   assert.deepEqual(estado.mascot, {foo: 1});
   assert.equal(Object.hasOwn(estado, 'appIcon'), true, 'sanitizeState preserva appIcon');
   assert.equal(estado.appIcon, 'x');
-  assert.equal(estado.theme, 'auto');
-  assert.equal(estado.accent, 'roxo', 'sanitizeState não normaliza accent; deskLayout só no boot');
+  assert.equal(estado.theme, 'auto', 'tema do topo normalizado pelo deskLayout do applyCourse');
+  assert.equal(estado.accent, 'roxo', 'sanitizeState não normaliza accent; applyCourse não mexe nele');
   assert.equal(estado.readingSize, 'huge');
   assert.equal(estado.readingWidth, 7);
   assert.equal(estado.codeSize, '');
   assert.equal(estado.pdfDark, 'qualquer');
-  assert.equal(estado.draft, '');
-  assert.equal(estado.chatWidth, 700);
-  assert.equal(estado.calcHeight, 900);
-  assert.equal(estado.pdfSplit, .2);
+  assert.equal(estado.draft, '', 'courseStates[target] ausente: deskLayout da matéria vazia');
+  assert.equal(estado.chatWidth, 390);
+  assert.equal(estado.calcHeight, 220);
+  assert.equal(estado.pdfSplit, .5);
   assert.equal(estado.referenceVisible, true);
   assert.equal(estado.extra, 7, 'campo desconhecido do backup segue intacto');
 });
@@ -250,7 +250,7 @@ test('restauro: backup com mascot e layout fora do padrão fica igual ao estado 
   /* Fiel (`desk/main.cjs:273-279`): `afterRestore` faz `state=sanitizeState(...)`
      e `applyCourse(target)` + `initialData()`; não há `loadBootState` de novo.
      O layout vivo sai de `deskLayout` sobre o `courseStates[target]` restaurado
-     (`course-state-host.cjs:148-160`) e os campos fora do `sanitizeState`
+     (`course-state-host.cjs:161-162`) e os campos fora do `sanitizeState`
      (mascot, appIcon, accent, preferências de leitura, offsets) ficam crus. */
   const backup = estadoSujoDoBackup({
     mascot: {foo: 1},
@@ -348,11 +348,19 @@ test('restauro: estado válido do backup fica como está', async () => {
     a11y: {reduceMotion: true, uiScale: 1.1, moreContrast: true, underlineLinks: true},
     composerAlong: false,
     releaseNotesSeen: '1.5.3',
-    courseStates: {'curso-1': {
-      pdfs: [{path: '/iso/b.pdf'}], sessions: [{path: '/s'}], session: '/s', sessionStudies: {},
-      study: {title: 'B', xopp: ''}, pdfRotations: {'/iso/b.pdf': 270}, materialFolders: {B: false},
-      studyPlan: PLANO_VAZIO, passivityDismissals: {}, ggbBase64: '',
-    }},
+    courseStates: {
+      [CURSO.id]: {
+        pdfs: [], sessions: [], session: '', sessionStudies: {}, study: {},
+        pdfRotations: {}, materialFolders: {}, studyPlan: PLANO_VAZIO,
+        passivityDismissals: {}, ggbBase64: '',
+        draft: 'rascunho', theme: 'dark', chatWidth: 480, calcHeight: 320, pdfSplit: .6, referenceVisible: false,
+      },
+      'curso-1': {
+        pdfs: [{path: '/iso/b.pdf'}], sessions: [{path: '/s'}], session: '/s', sessionStudies: {},
+        study: {title: 'B', xopp: ''}, pdfRotations: {'/iso/b.pdf': 270}, materialFolders: {B: false},
+        studyPlan: PLANO_VAZIO, passivityDismissals: {}, ggbBase64: '',
+      },
+    },
     composerHeight: 144,
     bounds: {x: 10, y: 20, width: 1200, height: 800},
     miniBounds: {x: 200, y: 220, width: 360, height: 480},
