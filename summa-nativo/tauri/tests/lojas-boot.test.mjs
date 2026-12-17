@@ -23,12 +23,13 @@ function gravarStats(dir, store) {
   writeFileSync(path.join(dir, 'estudo', 'study-stats.json'), `${JSON.stringify(store, null, 1)}\n`);
 }
 
-/** O study-stats depois de um boot como o da fiel: só voláteis e CAMPOS_DE_BOOT. */
+/** O study-stats depois do boot e do primeiro batimento como na fiel:
+ *  `show` grava lifecycle, mas o batimento relê a loja sem ele e grava de
+ *  novo (statistics.cjs:151-237,345-396); só voláteis e CAMPOS_DE_BOOT. */
 function storeAposOBoot(antes) {
   const store = JSON.parse(antes['study-stats.json']);
   store.meta.frozen = false;
   store.meta.beats[CURSO] = INSTANTE_CONGELADO_MS;
-  store.meta.lifecycle = {kind: 'show', at: INSTANTE_CONGELADO_MS};
   store.meta.boot = {id: 'processo-do-app', at: INSTANTE_CONGELADO_MS};
   store.meta.seen.push('id-aleatorio-do-show', 'id-aleatorio-do-batimento');
   return store;
@@ -102,10 +103,11 @@ test('compararLojasBoot: regressões do boot falham nomeando o que faltou', () =
     assert.throws(() => compararLojasBoot(antes, dir), /campo meta\.frozen: recebido true; esperado false/,
       'sem o show do boot, meta.frozen fica true e a comparação nomeia');
 
-    const lifecycleErrado = storeAposOBoot(antes);
-    lifecycleErrado.meta.lifecycle = {kind: 'hide', at: INSTANTE_CONGELADO_MS};
-    gravarStats(dir, lifecycleErrado);
-    assert.throws(() => compararLojasBoot(antes, dir), /campo meta\.lifecycle\.kind: recebido "hide"; esperado "show"/);
+    const lifecycleSobrando = storeAposOBoot(antes);
+    lifecycleSobrando.meta.lifecycle = {kind: 'show', at: INSTANTE_CONGELADO_MS};
+    gravarStats(dir, lifecycleSobrando);
+    assert.throws(() => compararLojasBoot(antes, dir), /campo meta\.lifecycle: recebido .*esperado <ausente>/,
+      'lifecycle que a fiel não mantém depois do batimento é nomeado');
 
     const ordemTroca = storeAposOBoot(antes);
     const {version, activity, prompts, usage, meta} = ordemTroca;

@@ -894,7 +894,7 @@ test('estatísticas: leitura corta seen em 4000 e seenStable em 8000 (últimos)'
   bruto.meta.seen = Array.from({length: 4500}, (_, i) => `v${i}`);
   bruto.meta.seenStable = Array.from({length: 8500}, (_, i) => marca(i));
   mundo.estudo.set('study-stats.json', JSON.stringify(bruto));
-  await estudo.metodos.studyStatsEvent({kind: 'activity'}); // regrava a loja normalizada
+  await estudo.metodos.studyStatsControl({action: 'pause'}); // regrava a loja normalizada sem acrescentar seen (control fiel)
   const gravado = JSON.parse(mundo.estudo.get('study-stats.json'));
   assert.equal(gravado.meta.seen.length, 4000);
   assert.equal(gravado.meta.seen[0], 'v500');

@@ -28,8 +28,11 @@ export const LOJAS_DO_BOOT = Object.freeze(['review-schedule.json', 'study-stats
      (:496) e no batimento (:393).
    - meta.beats: a régua do batimento anda para o agora no `show` (:491) e
      quando a sessão roda no batimento (:390).
-   - meta.lifecycle: acrescentado no boot com {kind, at} (:494); `at` é
-     volátil e `kind` é conferido à parte como 'show'.
+   - meta.lifecycle: o `show` do boot grava {kind, at} (:494), mas o
+     primeiro batimento relê a loja em `readStore` (freshStore sem lifecycle,
+     :97-115 e :151-237) e `recordActivity` grava em :394 sem esse campo —
+     depois do batimento a fiel não tem `meta.lifecycle`; a comparação exige
+     ausente.
    `meta.frozen` NÃO é volátil: é `CAMPOS_DE_BOOT` do módulo (o `show` grava
    false, statistics.cjs:493; o batimento preserva, :391). */
 export const VOLATEIS_STUDY_STATS = Object.freeze([
@@ -173,8 +176,8 @@ export function compararLojasBoot(antes, dir) {
     apagarCaminho(antesStats, caminho);
     apagarCaminho(depoisStats, caminho);
   }
-  if (lerCaminho(depoisStats, 'meta.lifecycle.kind') !== 'show') {
-    throw new ErroLojasBoot(`study-stats.json: campo meta.lifecycle.kind: recebido ${JSON.stringify(lerCaminho(depoisStats, 'meta.lifecycle.kind'))}; esperado "show" (recordLifecycle do boot, statistics.cjs:494)`);
+  if ('lifecycle' in depoisStats.meta) {
+    throw new ErroLojasBoot(`study-stats.json: campo meta.lifecycle: recebido ${valorLegivel(depoisStats.meta.lifecycle)}; esperado <ausente> (depois do primeiro batimento a fiel regrava a loja sem meta.lifecycle: readStore não o restaura, statistics.cjs:151-237, e recordActivity grava em :394)`);
   }
   for (const caminho of VOLATEIS_STUDY_STATS) {
     apagarCaminho(antesStats, caminho);
