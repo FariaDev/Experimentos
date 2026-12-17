@@ -219,7 +219,9 @@ test('boot sem sessão válida cria descritor novo e grava session/courseStates 
   });
   const {desk} = await amb.carregar('boot-invalido');
   const dados = await desk.init();
-  assert.match(String(dados.session), /\/conversations\/opencode-[0-9a-f-]{36}\.json$/,
+  assert.equal(path.dirname(String(dados.session)), path.join(RAIZ_TESTE, 'boot-invalido', 'conversations'),
+    'sessão nova usa o caminho do descritor em conversations/, como a fiel');
+  assert.match(path.basename(String(dados.session)), /^opencode-[0-9a-f-]{36}\.json$/,
     'sessão nova usa o caminho do descritor em conversations/, como a fiel');
   assert.notEqual(dados.session, caminhoAntigo);
   const idNovo = /opencode-([0-9a-f-]{36})\.json$/.exec(String(dados.session))?.[1] || '';
@@ -250,7 +252,8 @@ test('nova conversa entra na loja fiel e mantém a anterior na lista; export e r
   await desk.init();
   await desk.connect();
   const nova = await desk.newSession();
-  assert.match(String(nova.session), /\/conversations\/opencode-[0-9a-f-]{36}\.json$/);
+  assert.equal(path.dirname(String(nova.session)), path.join(RAIZ_TESTE, 'fluxo', 'conversations'));
+  assert.match(path.basename(String(nova.session)), /^opencode-[0-9a-f-]{36}\.json$/);
   const idNovo = /opencode-([0-9a-f-]{36})\.json$/.exec(String(nova.session))?.[1] || '';
   assert.ok(fs.existsSync(amb.arquivoDescritor(idNovo)), 'descritor novo em conversations/opencode-<uuid>.json');
   const estado = amb.estado();

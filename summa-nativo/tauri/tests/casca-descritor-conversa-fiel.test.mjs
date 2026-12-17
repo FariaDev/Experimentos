@@ -216,7 +216,9 @@ test('tutor-sessoes.json antigo fica parado e é ignorado; lateral antigo migra 
   });
   estudo.set('tutor-sessoes.json', antigo);
   const carga = await desk.connect('identidade-migracao');
-  assert.match(String(carga.session), /\/conversations\/opencode-[0-9a-f-]{36}\.json$/,
+  assert.equal(path.dirname(String(carga.session)), CONVERSAS,
+    'a conversa principal usa a loja fiel (estado + descritor), não a loja antiga');
+  assert.match(path.basename(String(carga.session)), /^opencode-[0-9a-f-]{36}\.json$/,
     'a conversa principal usa a loja fiel (estado + descritor), não a loja antiga');
   assert.equal(Object.hasOwn(lojaTutor(), 'sessions'), true);
   assert.equal(lojaTutor().sessions.some((/** @type {any} */ s) => s.path === 'tutor/ses_antigo_1'), false,
