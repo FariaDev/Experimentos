@@ -92,6 +92,23 @@ export async function lerLojaLateral(invoke) {
 }
 
 /**
+ * Existe `sidechats/sc-<uuid>.json` na loja viva? No disco real migrado o
+ * lateral legado da 1.5.3 mora nesse mesmo caminho: a adoção lê sem regravar
+ * (como a fiel, que não reescreve ao abrir) até haver mudança real.
+ * @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
+ * @param {unknown} id
+ * @returns {Promise<boolean>}
+ */
+export async function existeDescritorLateral(invoke, id) {
+  let nome;
+  try { nome = nomeDescritorLateral(id); } catch { return false; }
+  try {
+    const texto = await invoke('casca_lateral_ler', {nome});
+    return typeof texto === 'string';
+  } catch { return false; }
+}
+
+/**
  * `saveDescriptor` fiel: um arquivo `sidechats/sc-<uuid>.json` com
  * `JSON.stringify` sem newline (`claude` no disco).
  * @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke

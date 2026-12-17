@@ -4,7 +4,7 @@ import {TEXTO_OPENCODE_AUSENTE, pastaDaConversa} from './apoio-shim.mjs';
 import {garantirMcpMesaNaPasta, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
 import {uuidDeterministicoDe} from './loja-tutor.mjs';
 import {analisarDescritorNativo, criarDescritorNativo, ehUuidConversa, lateralDoDisco, montarDescritorLateralFiel, nomeDeCaminhoNativo, nomeDescritorNativo, nativoDeLateralAntigo, previaDeMensagens} from './conversa-lateral.mjs';
-import {gravarDescritorLateral, gravarIndiceLateral, lerLojaAntiga, lerLojaLateral, maiorNumeroSessaoLateral, removerLojaAntiga, validarIndiceLateral} from './loja-lateral.mjs';
+import {existeDescritorLateral, gravarDescritorLateral, gravarIndiceLateral, lerLojaAntiga, lerLojaLateral, maiorNumeroSessaoLateral, removerLojaAntiga, validarIndiceLateral} from './loja-lateral.mjs';
 
 /* Chat lateral do porte (B.11 fatia 5): o manager da 1.5.3
    (`desk/sidechat-manager.cjs` + `desk/sidechat-store.cjs` +
@@ -233,6 +233,10 @@ export function criarLateral(deps) {
   };
   /** @type {{mapping: Record<string, string>, descriptors: Record<string, any>, counter: number} | null} */
   let loja = null;
+  /** Laterais adotados do mesmo arquivo legado que ainda não tiveram mudança
+   *  real: ficam em memória sem reescrever `sidechats/sc-<uuid>.json` até o
+   *  primeiro `salvarDescritor` (que também grava o índice). */
+  const lateraisAdiados = new Set();
   /** @type {Map<string, Record<string, any>>} descritor nativo por id do lateral */
   const nativos = new Map();
   /* Laterais históricos da 1.5.3 (`sidechats/` legado), lidos uma vez pelo
@@ -460,8 +464,18 @@ export function criarLateral(deps) {
     descritor.updatedAt = agora();
     if (loja) loja.descriptors[descritor.id] = descritor;
     await sincronizarNativo(descritor);
+    let gravado = true;
     try { await gravarDescritorLateral(deps.invoke, descritor); }
-    catch (erro) { deps.registrarChamada('sidechatGravar', `descritor lateral ${String(descritor?.id || '?')}: ${erro}`); }
+    catch (erro) {
+      gravado = false;
+      deps.registrarChamada('sidechatGravar', `descritor lateral ${String(descritor?.id || '?')}: ${erro}`);
+    }
+    /* A primeira mudança real de um lateral adotado no mesmo arquivo legado
+       persiste também o índice (a abertura não reescreve nenhum dos dois). */
+    if (gravado && lateraisAdiados.delete(descritor.id) && loja) {
+      try { await gravarIndiceLateral(deps.invoke, loja.mapping); }
+      catch (erro) { deps.registrarChamada('sidechatGravar', `índice lateral: ${erro}`); }
+    }
   }
 
   /**
@@ -518,16 +532,26 @@ export function criarLateral(deps) {
       nativePath: caminho,
     });
     nativos.set(adotado.id, nativo);
+    const mesmoArquivo = await existeDescritorLateral(deps.invoke, String(adotado.id || ''));
     if (loja) {
       loja.descriptors[adotado.id] = adotado;
       const ctx = deps.sessaoPrincipal();
       if (!loja.mapping[ctx.path] || loja.mapping[ctx.path] === adotado.id) loja.mapping[ctx.path] = adotado.id;
-      try { await gravarDescritorLateral(deps.invoke, adotado); }
-      catch (erro) { deps.registrarChamada('sidechatGravar', `descritor lateral ${adotado.id}: ${erro}`); }
-      try { await gravarIndiceLateral(deps.invoke, loja.mapping); }
-      catch (erro) { deps.registrarChamada('sidechatGravar', `índice lateral: ${erro}`); }
+      /* No disco real migrado o descritor legado da 1.5.3 é o mesmo
+         `sidechats/sc-<uuid>.json` da loja viva: como a fiel
+         (`sidechat-manager.cjs:465-496,499-503`), abrir/adotar só lê; o
+         arquivo (e o índice) só mudam na primeira mudança real que a fiel
+         também gravaria (`save`/`prompt`/`context`/recuperação). */
+      if (mesmoArquivo) {
+        lateraisAdiados.add(adotado.id);
+      } else {
+        try { await gravarDescritorLateral(deps.invoke, adotado); }
+        catch (erro) { deps.registrarChamada('sidechatGravar', `descritor lateral ${adotado.id}: ${erro}`); }
+        try { await gravarIndiceLateral(deps.invoke, loja.mapping); }
+        catch (erro) { deps.registrarChamada('sidechatGravar', `índice lateral: ${erro}`); }
+      }
     }
-    deps.registrarReal('sidechatLegadoRetomada', `lateral ${adotado.id} adotado da 1.5.3 (${ses ? `ses ${ses}` : 'sem ses_ no descritor; id cunhado no canal'}) na loja própria`);
+    deps.registrarReal('sidechatLegadoRetomada', `lateral ${adotado.id} adotado da 1.5.3 (${ses ? `ses ${ses}` : 'sem ses_ no descritor; id cunhado no canal'}) na loja própria${mesmoArquivo ? ' (lido sem regravar até mudança real)' : ''}`);
     return adotado;
   }
 

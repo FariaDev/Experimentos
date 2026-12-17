@@ -291,6 +291,88 @@ test('lateral legado da fiel segue abrindo e adota arquivo próprio em sidechats
   assert.equal(envio.sent, true, JSON.stringify(envio));
 });
 
+test('lateral legado no mesmo arquivo da loja viva: abrir lê sem regravar até mudança real', async () => {
+  const base = baseDe('legado-mesmo-arquivo');
+  const {PASTA_LATERAIS, PASTA_CONVERSAS} = base;
+  const U_MAIN = '20202020-2020-4020-8020-202020202020';
+  const U_SL = '21212121-2121-4121-8121-212121212121';
+  const SC = `sc-${U_SL}`;
+  const SES_LATERAL = 'ses_lateral_legado_mesmo1';
+  const tokenMain = `legado:conversations/opencode-${U_MAIN}.json`;
+  fs.mkdirSync(PASTA_LATERAIS, {recursive: true});
+  fs.mkdirSync(PASTA_CONVERSAS, {recursive: true});
+  const caminhoNativo = path.join(PASTA_CONVERSAS, `opencode-${U_SL}.json`);
+  const mainAbs = path.join(PASTA_CONVERSAS, `opencode-${U_MAIN}.json`);
+  const mensagens = [
+    {role: 'user', content: [{type: 'text', text: 'Me ajude com fração'}]},
+    {role: 'assistant', content: [{type: 'text', text: 'Claro, vamos por partes.'}]},
+  ];
+  const nativoLegado = {
+    schemaVersion: 1, engine: 'opencode', id: U_SL, nativeSessionId: SES_LATERAL,
+    nativeEstablished: true, courseId: 'curso-b1', started: T(2), preview: 'Me ajude com fração',
+    model: 'opencode/modelo-lateral', messages: mensagens,
+  };
+  const arquivoNativo = caminhoNativo;
+  fs.writeFileSync(arquivoNativo, JSON.stringify(nativoLegado));
+  const contexto = {
+    mainSession: mainAbs, refs: [], study: {title: '', xopp: ''}, at: T(2),
+    digest: '[Contexto do chat lateral]\ndigest congelado', key: 'chave-1',
+  };
+  const lateralDisco = {
+    schemaVersion: 1, id: SC, engine: 'opencode', courseId: 'curso-b1', mainSession: mainAbs,
+    createdAt: T(2), updatedAt: T(3), draft: '', messages: mensagens, delivery: null,
+    context: contexto, contextDeliveredKey: '', session: null, claude: caminhoNativo,
+  };
+  const arquivoLateral = path.join(PASTA_LATERAIS, `${SC}.json`);
+  const arquivoIndice = path.join(PASTA_LATERAIS, 'index.json');
+  fs.writeFileSync(arquivoLateral, JSON.stringify(lateralDisco));
+  fs.writeFileSync(arquivoIndice, JSON.stringify({version: 1, mapping: {[mainAbs]: SC}}));
+  const {claude: _claude, ...lateralSemClaude} = lateralDisco;
+  const legado = {
+    mapping: {[tokenMain]: SC},
+    descriptors: {[SC]: {
+      ...lateralSemClaude,
+      mainSession: tokenMain,
+      context: {...contexto, mainSession: tokenMain},
+      nativePath: caminhoNativo,
+      legado: true,
+      retomadaLegada: {
+        nativeSessionId: SES_LATERAL, model: 'opencode/modelo-lateral',
+        token: `legado:conversations/opencode-${U_SL}.json`, nativeId: U_SL,
+        nativeEstablished: true, started: T(2), preview: '',
+      },
+    }},
+  };
+  const textoLateralAntes = fs.readFileSync(arquivoLateral, 'utf8');
+  const textoIndiceAntes = fs.readFileSync(arquivoIndice, 'utf8');
+  const textoNativoAntes = fs.readFileSync(arquivoNativo, 'utf8');
+  const {lateral} = criarAmbiente(base, {legado, modelo: 'opencode/modelo-lateral', sessaoPath: tokenMain});
+  const aberta = await lateral.metodos.sidechatOpen({});
+  assert.equal(aberta.id, SC);
+  assert.equal(aberta.model, 'opencode/modelo-lateral');
+  assert.deepEqual(aberta.messages.map((m) => m.content[0].text), ['Me ajude com fração', 'Claro, vamos por partes.']);
+  assert.equal(fs.readFileSync(arquivoLateral, 'utf8'), textoLateralAntes, 'abrir o legado no mesmo arquivo não reescreve o descritor');
+  assert.equal(fs.readFileSync(arquivoIndice, 'utf8'), textoIndiceAntes, 'abrir o legado não reescreve o índice');
+  assert.equal(fs.readFileSync(arquivoNativo, 'utf8'), textoNativoAntes, 'abrir o legado não reescreve o nativo');
+
+  const salvo = await lateral.metodos.sidechatSave({id: SC, draft: 'rascunho real'});
+  assert.equal(salvo.ok, true);
+  const textoLateralDepois = fs.readFileSync(arquivoLateral, 'utf8');
+  assert.notEqual(textoLateralDepois, textoLateralAntes, 'mudança real grava o descritor adotado');
+  const adotado = JSON.parse(textoLateralDepois);
+  assert.deepEqual(Object.keys(adotado), CAMPOS_LATERAL);
+  assert.equal(adotado.draft, 'rascunho real');
+  assert.equal(adotado.mainSession, tokenMain);
+  assert.equal(adotado.claude, caminhoNativo);
+  assert.equal(JSON.parse(fs.readFileSync(arquivoIndice, 'utf8')).mapping[tokenMain], SC, 'a mudança real grava o índice com a sessão do porte');
+  assert.equal(fs.readFileSync(arquivoNativo, 'utf8'), textoNativoAntes, 'salvar rascunho não toca o descritor nativo');
+
+  const segunda = criarAmbiente(base, {legado, modelo: 'opencode/modelo-lateral', sessaoPath: tokenMain});
+  const relida = await segunda.lateral.metodos.sidechatRead({id: SC});
+  assert.equal(relida.draft, 'rascunho real', 'depois da gravação real o adotado vira a loja viva');
+  assert.deepEqual(relida.messages.map((m) => m.content[0].text), ['Me ajude com fração', 'Claro, vamos por partes.']);
+});
+
 test('arquivo lateral corrompido é pulado e índice tolera entradas inválidas', async () => {
   const base = baseDe('corrompido');
   const {PASTA_LATERAIS, PASTA_CONVERSAS} = base;
