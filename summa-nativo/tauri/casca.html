@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-KR3jegDjaDiHpq9FakjMrRAQ4zAnk1ql2Ob+2ykMyhw=' 'wasm-unsafe-eval' 'sha256-KR3jegDjaDiHpq9FakjMrRAQ4zAnk1ql2Ob+2ykMyhw=' 'sha256-KR3jegDjaDiHpq9FakjMrRAQ4zAnk1ql2Ob+2ykMyhw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-myE8yW8yviZ4UYZe5ghn6+HhsghENEPiouva6zvqtQs=' 'wasm-unsafe-eval' 'sha256-myE8yW8yviZ4UYZe5ghn6+HhsghENEPiouva6zvqtQs=' 'sha256-myE8yW8yviZ4UYZe5ghn6+HhsghENEPiouva6zvqtQs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -3618,7 +3618,6 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
   const fila = [];
   /** @type {{reason: string, texto: string, resolver: (texto: string) => void, rejeitar: (erro: Error) => void} | null} */
   let esperaCompactacao = null;
-  let compactandoAtivo = false;
   let bloqueado = false;
   let aberto = false;
   let runId = '';
@@ -3749,19 +3748,8 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
     emitirPi({type: 'desk_warn', code: 'OPENCODE_PERMISSION_REFUSED', message: MSG_PERMISSAO_RECUSADA});
   }
 
-  /** @param {Record<string, unknown>} dados o miolo de `compaction.started` */
-  function compactacaoComecou(dados) {
-    compactandoAtivo = true;
-    if (String(dados.reason || '') === 'manual' && !esperaCompactacao) {
-      /* Espera armada pelo `desk.compact` antes do POST; sem ela, o resumo
-         só entra pelo histórico (o caminho da compactação automática). */
-      return;
-    }
-  }
-
   /** @param {Record<string, unknown>} dados o miolo de `compaction.ended` */
   function compactacaoTerminou(dados) {
-    compactandoAtivo = false;
     const texto = typeof dados.text === 'string' && dados.text ? dados.text : (esperaCompactacao?.texto || '');
     if (esperaCompactacao) {
       const espera = esperaCompactacao;
@@ -3774,7 +3762,6 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
 
   /** @param {Record<string, unknown>} dados o miolo de `compaction.failed` */
   function compactacaoFalhou(dados) {
-    compactandoAtivo = false;
     const bruto = dados.error;
     const detalhe = typeof bruto === 'string' ? bruto : JSON.stringify(bruto ?? '');
     aoRegistrarLog(`compactação falhou: ${redigirDetalheDoErro(detalhe)}`);
@@ -3900,7 +3887,7 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
     if (tipo === 'session.tool.success' || tipo === 'session.tool.completed') return ferramentaTerminada(dados, false);
     if (tipo === 'session.tool.failed') return ferramentaTerminada(dados, true);
     if (tipo === 'permission.asked' || tipo === 'permission.updated' || tipo === 'permission.v2.asked') return permissaoPedida(dados);
-    if (tipo === 'session.compaction.started') return compactacaoComecou(dados);
+    if (tipo === 'session.compaction.started') return;
     if (tipo === 'session.compaction.delta') {
       if (esperaCompactacao && typeof dados.text === 'string') esperaCompactacao.texto += dados.text;
       return;
@@ -3970,7 +3957,8 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
       liquidar({uncertain: true});
     },
     ocupado() { return aberto; },
-    compactando() { return compactandoAtivo || esperaCompactacao !== null; },
+    /** `snapshot().compacting` fiel (`opencode-adapter.cjs:457`): só espera manual. */
+    compactando() { return esperaCompactacao !== null; },
     /** Há espera manual armada (`compactions.current` fiel)? */
     compactacaoEmEspera() { return esperaCompactacao !== null; },
     /** Arma a espera do resumo da compactação manual (o `tracker.begin()`). */
@@ -24252,7 +24240,7 @@ async function garantirTutor() {
 }
 
 /* O religamento real da ponte ociosa (criarReligadorPonteTutor em
-   apoio-shim.mjs): ocupado = turno ou compactação em curso no tradutor
+   apoio-shim.mjs): ocupado = turno ou compactação manual armada no tradutor
    principal; a parada é o comando Rust que mata o fake e o fluxo SSE,
    e o tradutor fecha o lado dele — a próxima conexão do renderer sobe
    tudo de novo pelo `garantirTutor` embrulhado. */
