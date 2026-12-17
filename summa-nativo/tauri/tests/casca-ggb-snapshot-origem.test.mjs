@@ -70,6 +70,8 @@ function montarQuadroFake(desenhoInicial) {
   let ouvinteLoad = () => {};
   const pagina = {
     desenho: desenhoInicial,
+    /** @type {number | undefined} `window.__ggbEpoch` da página do applet */
+    epoca: undefined,
     segurarBase64: false,
     /** @type {Array<() => void>} */
     pendentesBase64: [],
@@ -88,11 +90,17 @@ function montarQuadroFake(desenhoInicial) {
         case 'estado': entregar(responder({pronto: true})); return;
         case 'restaurar':
           this.restaurados.push(mensagem.argumentos.b64);
+          if (typeof mensagem.argumentos.epoca === 'number') this.epoca = mensagem.argumentos.epoca;
           this.desenho = mensagem.argumentos.b64;
           entregar(responder(true));
           return;
+        case 'epoca':
+          this.epoca = mensagem.argumentos.epoca;
+          entregar(responder(true));
+          return;
         case 'base64': {
-          const resposta = responder({data: this.desenho});
+          if (this.epoca === undefined) this.epoca = mensagem.argumentos?.epoca;
+          const resposta = responder({data: this.desenho, epoch: this.epoca});
           if (this.segurarBase64) { this.pendentesBase64.push(() => entregar(resposta)); return; }
           entregar(resposta);
           return;
