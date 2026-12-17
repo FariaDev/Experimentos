@@ -189,7 +189,10 @@ test('turno de verdade contra o fake servindo: prompt aceito, deltas KaTeX e set
 
 const comandosTutor = [];
 const estudo = new Map();
-let recusarPrompt = false;
+/** @type {number} 0 = aceita; status HTTP = recusa a resposta do prompt */
+let recusarPrompt = 0;
+/** @type {Map<string, (carga: any) => void>} */
+const eventosSseTutor = new Map();
 /* Primeiras respostas de GET /api/model vazias (serve aquecendo). */
 let catalogoVazioRestante = 0;
 const MODELOS_HTTP = {data: [
@@ -199,6 +202,7 @@ const MODELOS_HTTP = {data: [
 globalThis.window = globalThis;
 globalThis.__summaB7 = {ajudantes, nucleos};
 globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
+globalThis.__TAURI__ = {event: {listen: async (/** @type {string} */ canal, /** @type {(carga: any) => void} */ fn) => { eventosSseTutor.set(canal, fn); }}};
 globalThis.__TAURI_INTERNALS__ = {
   invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
     comandosTutor.push([comando, args]);
@@ -229,7 +233,7 @@ globalThis.__TAURI_INTERNALS__ = {
       if (metodo === 'GET' && rota === '/api/command') return {status: 200, payload: {data: [{name: 'init', description: 'guia'}]}};
       if (metodo === 'GET' && rota.includes('/message?')) return {status: 200, payload: {data: []}};
       if (metodo === 'POST' && rota.endsWith('/prompt')) {
-        if (recusarPrompt) return {status: 503, payload: null};
+        if (recusarPrompt) return {status: recusarPrompt, payload: null};
         return {status: 200, payload: {data: {type: 'user', id: args.corpo ? JSON.parse(args.corpo).id : 'msg_x'}}};
       }
       if (metodo === 'POST' && rota.endsWith('/model')) return {status: 204, payload: null};
@@ -242,11 +246,17 @@ globalThis.__TAURI_INTERNALS__ = {
 await import('../casca-real/shim-boot.mjs');
 const desk = globalThis.window.desk;
 
+/** @param {Record<string, unknown>} [dados] */
+function emitirSseTutorSettled(dados = {}) {
+  eventosSseTutor.get('casca-tutor-sse')?.({payload: {type: 'session.execution.succeeded', data: dados}});
+}
+
 test('init com tutor ligado anuncia o binário do fake e a sessão local', async () => {
   const dados = await desk.init();
   assert.equal(dados.detectedOpenCode, '/fake/opencode');
   assert.equal(dados.session, 'summa-nativo-b3');
-  assert.equal(dados.capabilities.modelSelection, true);
+  assert.equal(dados.capabilities.modelSelection, false);
+  assert.equal(dados.capabilities.effort, false);
   assert.equal(dados.visibleEngines[0], 'opencode');
   /* O rótulo inicial é a data/hora do host fiel ("DD/MM, HH:MM"), que o
      renderer mostra como "Sessão de <data, hora>" — sem "(fake B.3)" e sem
@@ -302,6 +312,7 @@ test('prompt aceito abre o turno no ouvinte onEvent e devolve streaming', async 
   const http = comandosTutor.find(([c, a]) => c === 'casca_tutor_http' && a.rota.endsWith('/prompt'));
   assert.ok(JSON.parse(http[1].corpo).text.includes('Explique.')); // B.8: texto vai dentro do prompt montado
   assert.ok(JSON.parse(http[1].corpo).text.includes('/tmp/x.pdf')); // B.8: refs do PDF entram de verdade no prompt
+  emitirSseTutorSettled();
 });
 
 test('estatísticas da matéria contam só o prompt aceito e não guardam seu texto', async () => {
@@ -312,12 +323,12 @@ test('estatísticas da matéria contam só o prompt aceito e não guardam seu te
     images: [{capturedAt: 1, exercise: '  Lista 2 · Q3  '}],
   };
 
-  recusarPrompt = true;
+  recusarPrompt = 409;
   try {
     assert.equal((await desk.prompt(prompt)).sent, false);
     assert.equal((await desk.studyStatsSummary(filtro)).totals.prompts, antes);
   } finally {
-    recusarPrompt = false;
+    recusarPrompt = 0;
   }
 
   assert.equal((await desk.prompt(prompt)).streaming, true);
@@ -331,8 +342,10 @@ test('estatísticas da matéria contam só o prompt aceito e não guardam seu te
   assert.equal(registro.exercise, 'Lista 2 · Q3');
   assert.ok(!persistido.includes(prompt.text));
 
+  emitirSseTutorSettled();
   assert.equal((await desk.prompt(prompt)).streaming, true);
   assert.equal((await desk.studyStatsSummary(filtro)).totals.prompts, antes + 1);
+  emitirSseTutorSettled();
 });
 
 test('status e provedores têm formato completo (nunca undefined para o renderer)', async () => {

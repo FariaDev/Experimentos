@@ -1,0 +1,233 @@
+// @ts-check
+/* Comportamento da fiel para tutor ocupado e incerteza de entrega:
+   - `settings` recusa com `err.model.busy` durante turno aberto, envio em
+     curso e compactação manual, como `pi-settings`/`isRunning`
+     (`tutor-session-ipc.cjs:141-155`, `service.cjs:280-286`);
+   - `prompt` não-steer durante turno aberto é recusado por `canBegin(_busy())`
+     (`service.cjs:433-434`, `agentdelivery.core.js:canBegin`);
+   - resposta HTTP não aceita fora das recusas provadas (400/401/404/409)
+     vira incerteza e marca `conversationStatus.uncertain`
+     (`opencode-delivery.cjs:96-116`, `opencode-http.cjs:21,142-144`);
+   - `capabilities` segue `opencodeCaps()` sem controlsSnapshot e
+     `opencodeControlCaps` com catálogo/níveis do snapshot
+     (`tutor-engine-host.cjs:209`, `service.cjs:25-34`,
+     `opencode-controls.cjs:155-159`). */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
+import {parseMessage} from '../casca-real/src/i18n.mjs';
+
+const MODELOS = [
+  {id: 'deepseek-v4.1-flash-free', providerID: 'opencode', name: 'DeepSeek', capabilities: {input: ['text']}, variants: [{id: 'low'}, {id: 'high'}], cost: [{input: 0, output: 0}], limit: {context: 200000}},
+  {id: 'gpt-5.5', providerID: 'opencode', name: 'GPT 5.5', capabilities: {input: ['text']}, variants: [], cost: [{input: 1, output: 1}], limit: {context: 400000}},
+];
+
+globalThis.window = globalThis;
+globalThis.__summaB7 = {ajudantes, nucleos};
+globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
+
+/** @type {{estudo: Map<string, string>, eventos: Map<string, (carga: any) => void>, http: any[], logs: string[], promptar: (args: any) => any, compactar: (args: any) => any, modelar: (args: any) => any}} */
+let cena;
+
+function aceitarPrompt(/** @type {any} */ args) {
+  const corpo = args?.corpo ? JSON.parse(args.corpo) : {};
+  return {status: 200, payload: {data: {type: 'user', id: corpo.id || 'msg_u'}}};
+}
+
+const ACEITA_COMPACTACAO = {status: 200, payload: {data: {type: 'compaction', id: 'msg_c', sessionID: 'ses_recusa'}}};
+
+globalThis.__TAURI_INTERNALS__ = {
+  invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
+    if (comando === 'casca_config') {
+      return {dir: '/tmp/casca-teste-ocupado-recusa', estadoJson: null, pdf: null, medir: false, tutorFake: true, tutorBinario: '/fake/opencode'};
+    }
+    if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
+    if (comando === 'casca_tutor_sse_abrir') return null;
+    if (comando === 'casca_tutor_parar') return null;
+    if (comando === 'casca_gravar_estado') return null;
+    if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
+    if (comando === 'casca_estudo_ler') return cena.estudo.get(args.nome) ?? null;
+    if (comando === 'casca_estudo_gravar') { cena.estudo.set(args.nome, args.texto); return null; }
+    if (comando === 'registrar_log') { cena.logs.push(String(args?.mensagem ?? '')); return null; }
+    if (comando === 'casca_zen_ao_vivo') return [];
+    if (comando === 'casca_tutor_http') {
+      const {metodo, rota} = args;
+      cena.http.push(args);
+      if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: 'ses_recusa'}}};
+      if (metodo === 'GET' && rota === '/api/model') return {status: 200, payload: {data: MODELOS}};
+      if (metodo === 'GET' && rota === '/api/model/default') return {status: 200, payload: {data: {providerID: 'opencode', id: 'deepseek-v4.1-flash-free'}}};
+      if (metodo === 'GET' && rota.includes('/message')) return {status: 200, payload: {data: []}};
+      if (metodo === 'POST' && rota.endsWith('/prompt')) return cena.promptar(args);
+      if (metodo === 'POST' && rota.endsWith('/model')) return cena.modelar(args);
+      if (metodo === 'POST' && rota.endsWith('/compact')) return cena.compactar(args);
+      if (metodo === 'POST' && String(rota).includes('/interrupt')) return {status: 200, payload: null};
+      if (metodo === 'GET' && rota.startsWith('/api/mcp')) return {status: 200, payload: {data: [{name: 'mesa', status: 'connected'}]}};
+      if (metodo === 'PUT' && rota.startsWith('/api/experimental/')) return {status: 204, payload: null};
+      return {status: 404, payload: null};
+    }
+    return undefined;
+  },
+};
+
+/** @param {string} sufixo */
+async function carregarApp(sufixo) {
+  cena = {
+    estudo: new Map(), eventos: new Map(), http: [], logs: [],
+    promptar: aceitarPrompt, compactar: () => ACEITA_COMPACTACAO, modelar: () => ({status: 204, payload: null}),
+  };
+  globalThis.__TAURI__ = {event: {listen: async (/** @type {string} */ canal, /** @type {(carga: any) => void} */ fn) => { cena.eventos.set(canal, fn); }}};
+  await import(`../casca-real/shim-boot.mjs?ocupado-recusa-${sufixo}`);
+  const desk = globalThis.window.desk;
+  const inicio = await desk.init();
+  return {desk, inicio};
+}
+
+/** @param {number} [voltas] */
+async function microtarefas(voltas = 1) {
+  for (let i = 0; i < voltas; i += 1) await new Promise((resolver) => setImmediate(resolver));
+}
+
+/** @param {() => boolean} condicao @param {string} descricao */
+async function esperarPor(condicao, descricao) {
+  for (let volta = 0; volta < 500; volta += 1) {
+    if (condicao()) return;
+    await microtarefas(1);
+  }
+  throw Error(`esperava ${descricao}; não aconteceu em 500 voltas de microtarefa.`);
+}
+
+function diferida() {
+  let resolver = (/** @type {any} */ _valor) => {};
+  const promessa = new Promise((resolve) => { resolver = resolve; });
+  return {promessa, resolver};
+}
+
+function emitirSse(/** @type {string} */ tipo, /** @type {Record<string, unknown>} */ dados) {
+  cena.eventos.get('casca-tutor-sse')?.({payload: {type: tipo, data: dados}});
+}
+
+const postsRota = (/** @type {string} */ sufixo) => cena.http.filter((a) => a.metodo === 'POST' && String(a.rota).endsWith(sufixo));
+
+/** @param {unknown} erro */
+function erroModelBusy(erro) {
+  assert.deepEqual(parseMessage(/** @type {Error} */ (erro)?.message), {key: 'err.model.busy', args: {}});
+  return true;
+}
+
+test('settings recusa com err.model.busy em turno aberto, envio em curso e compactação como pi-settings/isRunning', async () => {
+  const {desk} = await carregarApp('settings');
+  await desk.connect('id-settings');
+  cena.promptar = () => ({status: 503, payload: null});
+  const antesIdle = postsRota('/model').length;
+  assert.ok((await desk.settings({})).state, 'ocioso: refresh passa');
+  assert.equal(postsRota('/model').length, antesIdle, 'refresh ocioso não escreve modelo');
+
+  cena.promptar = aceitarPrompt;
+  assert.deepEqual(await desk.prompt({text: 'Abre o turno.', attemptId: 't-turno'}), {streaming: true});
+  await assert.rejects(() => desk.settings({}), erroModelBusy, 'turno aberto recusa refresh');
+  await assert.rejects(() => desk.settings({model: {provider: 'opencode', id: 'gpt-5.5'}}), erroModelBusy, 'turno aberto recusa troca');
+  assert.equal(postsRota('/model').length, antesIdle, 'nenhum POST /model durante turno aberto');
+  emitirSse('session.execution.succeeded', {sessionID: 'ses_recusa'});
+  assert.ok((await desk.settings({})).state, 'fim do turno libera settings');
+
+  const respostaPrompt = diferida();
+  cena.promptar = () => respostaPrompt.promessa;
+  const antesEnvio = postsRota('/prompt').length;
+  const envio = desk.prompt({text: 'Envio em curso.', attemptId: 't-envio'});
+  await esperarPor(() => postsRota('/prompt').length === antesEnvio + 1, 'o POST /prompt do envio em curso');
+  await assert.rejects(() => desk.settings({}), erroModelBusy, 'envio em curso recusa settings');
+  respostaPrompt.resolver(aceitarPrompt(cena.http.filter((a) => a.metodo === 'POST' && String(a.rota).endsWith('/prompt')).at(-1)));
+  assert.deepEqual(await envio, {streaming: true});
+  emitirSse('session.execution.succeeded', {sessionID: 'ses_recusa'});
+
+  const respostaCompact = diferida();
+  cena.compactar = () => respostaCompact.promessa;
+  const compactacao = desk.compact('');
+  await esperarPor(() => postsRota('/compact').length === 1, 'o POST /compact manual');
+  await assert.rejects(() => desk.settings({}), erroModelBusy, 'compactação manual recusa settings');
+  respostaCompact.resolver(ACEITA_COMPACTACAO);
+  await microtarefas(2);
+  emitirSse('session.compaction.ended', {sessionID: 'ses_recusa', reason: 'manual', text: 'Resumo.'});
+  assert.deepEqual(await compactacao, {summary: 'Resumo.', tokensBefore: 0});
+  assert.ok((await desk.settings({})).state, 'fim da compactação libera settings');
+});
+
+test('prompt não-steer durante turno aberto é recusado com opencode.svc.busy; steer segue aceito como canSteer', async () => {
+  const {desk} = await carregarApp('prompt');
+  await desk.connect('id-prompt');
+  assert.deepEqual(await desk.prompt({text: 'Abre o turno.', attemptId: 't-abre'}), {streaming: true});
+  const antesRecusa = postsRota('/prompt').length;
+  const recusa = await desk.prompt({text: 'Não é steer.', attemptId: 't-recusa'});
+  assert.equal(recusa.sent, false);
+  assert.equal(recusa.retryable, true);
+  assert.deepEqual(parseMessage(recusa.error), {key: 'opencode.svc.busy', args: {}});
+  assert.equal(postsRota('/prompt').length, antesRecusa, 'recusa por canBegin não faz POST /prompt');
+
+  const steer = await desk.prompt({text: 'Agora.', attemptId: 't-steer', steer: true});
+  assert.deepEqual(steer, {streaming: true});
+  const posts = postsRota('/prompt');
+  assert.equal(posts.length, antesRecusa + 1);
+  assert.equal(JSON.parse(posts.at(-1).corpo).delivery, 'steer');
+  assert.ok(cena.http.some((a) => a.metodo === 'POST' && String(a.rota).includes('/interrupt?resume=true')), 'steer interrompe o turno como a fiel');
+
+  emitirSse('session.execution.succeeded', {sessionID: 'ses_recusa'});
+  assert.deepEqual(await desk.prompt({text: 'Depois do fim.', attemptId: 't-depois'}), {streaming: true});
+});
+
+test('prompt: resposta HTTP não aceita segue o outcome da fiel e marca conversationStatus.uncertain fora das recusas provadas', async () => {
+  const {desk} = await carregarApp('http');
+  await desk.connect('id-http');
+
+  cena.promptar = () => ({status: 409, payload: null});
+  const recusado = await desk.prompt({text: 'Conflito.', attemptId: 't-409'});
+  assert.equal(recusado.sent, false);
+  assert.equal(recusado.retryable, true);
+  assert.equal(recusado.uncertain, false);
+  assert.deepEqual(parseMessage(recusado.error), {key: 'err.opencode.refused', args: {action: 'opencode.action.prompt'}});
+  assert.deepEqual((await desk.health()).conversationStatus, {uncertain: false, invalid: false}, 'recusa provada não marca incerteza');
+
+  cena.promptar = () => ({status: 503, payload: null});
+  const semAceite = await desk.prompt({text: 'Indisponível.', attemptId: 't-503'});
+  assert.equal(semAceite.sent, false);
+  assert.equal(semAceite.retryable, false);
+  assert.equal(semAceite.uncertain, true);
+  assert.deepEqual(parseMessage(semAceite.error), {key: 'err.opencode.unconfirmed', args: {action: 'opencode.action.prompt'}});
+  assert.deepEqual((await desk.health()).conversationStatus, {uncertain: true, invalid: false}, '503 marca uncertain no health');
+  assert.deepEqual((await desk.getConfig()).conversationStatus, {uncertain: true, invalid: false}, '503 marca uncertain no getConfig');
+  const loja = JSON.parse(String(cena.estudo.get('tutor-sessoes.json')));
+  const atual = loja.sessions.find((/** @type {any} */ s) => s.id === loja.current);
+  assert.equal(atual?.delivery?.status, 'uncertain', 'fase uncertain persiste no descritor da loja');
+
+  const antesRecusa = postsRota('/prompt').length;
+  const depois = await desk.prompt({text: 'Outra.', attemptId: 't-outra'});
+  assert.equal(depois.sent, false);
+  assert.equal(depois.retryable, false);
+  assert.equal(depois.uncertain, true);
+  assert.equal(postsRota('/prompt').length, antesRecusa, 'conversa incerta não reenvia sozinha');
+  const nova = await desk.newSession();
+  assert.deepEqual(nova.conversationStatus, {uncertain: false, invalid: false}, 'sessão nova nasce sem incerteza');
+});
+
+test('capabilities segue opencodeCaps sem catálogo e opencodeControlCaps com modelo/esforço do snapshot como a fiel', async () => {
+  const {desk, inicio} = await carregarApp('caps');
+  const semControles = {
+    images: true, permissions: true, steer: true, compact: true,
+    autoCompaction: false, modelSelection: false, effort: false,
+    reviewDraft: true, commands: true, geogebra: true, quiz: true,
+    contextUsage: true, retryLastTurn: true,
+  };
+  assert.deepEqual(inicio.capabilities, semControles, 'init sem controlsSnapshot: opencodeCaps()');
+  assert.deepEqual(inicio.caps, inicio.capabilities, 'caps é o alias de capabilities');
+
+  const conectado = await desk.connect('id-caps');
+  assert.equal(conectado.capabilities.modelSelection, true, 'catálogo com modelos liga modelSelection no controlsSnapshot');
+  assert.equal(conectado.capabilities.effort, false, 'sem níveis/seleção effort fica false');
+  const comEsforco = await desk.settings({model: {provider: 'opencode', id: 'deepseek-v4.1-flash-free'}});
+  assert.equal(comEsforco.capabilities.modelSelection, true);
+  assert.equal(comEsforco.capabilities.effort, true, 'modelo com variantes liga effort');
+  const semEsforco = await desk.settings({model: {provider: 'opencode', id: 'gpt-5.5'}});
+  assert.equal(semEsforco.capabilities.modelSelection, true);
+  assert.equal(semEsforco.capabilities.effort, false, 'modelo sem variantes desliga effort como o snapshot fiel');
+  assert.deepEqual((await desk.health()).capabilities, semEsforco.capabilities, 'health lê o mesmo controlsSnapshot');
+});

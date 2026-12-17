@@ -578,7 +578,9 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
     ];
   }
   const tutor = fatosTutor.ligado;
-  const capsTutor = tutor ? capacidadesTutor(true) : null;
+  /* Sem bridge/controlsSnapshot no init a fiel usa `opencodeCaps()`
+     (`service.cjs:28`, `agentcaps.core.js:14-21`): nada de modelSelection. */
+  const capsTutor = tutor ? capacidadesTutor(false, false) : null;
   const nomeAbaLivre = idioma === 'en' ? 'Free' : 'Livre';
   const dadosIniciais19 = {
     library: pdfPartida ? [{name: nomeDoPdf(pdfPartida), path: pdfPartida, folder: ''}] : [],
@@ -1379,7 +1381,12 @@ async function cartoesDaConversaTutor() {
  *  `cards` resolvidos e `conversationStatus` dinâmico. */
 async function metaTutor(modelos) {
   const versaoAntiga = String(configCasca?.tutorVersaoAntiga || '');
-  const caps = capacidadesTutor(niveisTutor(modelos).length > 0);
+  /* `agentMetadata(kind, controlsSnapshot)` fiel (`service.cjs:25-34`,
+     `tutor-engine-host.cjs:209`): com catálogo lido o snapshot liga
+     `modelSelection`; `effort` só quando há níveis do modelo escolhido
+     (`opencode-controls.cjs:155-159`, `agentcaps.core.js:14-30`). */
+  const temModelos = Array.isArray(modelos) && modelos.length > 0;
+  const caps = capacidadesTutor(temModelos && niveisTutor(modelos).length > 0, temModelos);
   const [conversationStatus, cards] = await Promise.all([estadoConversacaoTutor(), cartoesDaConversaTutor()]);
   return {
     engine: 'opencode',
@@ -4516,10 +4523,14 @@ const deskReal = {
     const temNivel = Object.prototype.hasOwnProperty.call(mudanca, 'level');
     registrarReal('settings', change && Object.keys(change).length ? Object.keys(change) : '(refresh)');
     await garantirTutor();
-    /* `pi-settings` fiel (`tutor-session-ipc.cjs:144`): durante `_configuring`
-       `isRunning` já é verdadeiro e o segundo `settings` recusa com
-       `err.model.busy` antes de tocar no controle. */
-    if (configuracoesTutorEmCurso > 0) throw Error(mensagemTutor('err.model.busy'));
+    /* `pi-settings` fiel (`tutor-session-ipc.cjs:141-155`): `isRunning` cobre
+       envio em voo, `_configuring`, turno aberto e compactação manual;
+       ocupado recusa com `err.model.busy` antes de tocar em qualquer controle. */
+    const ocupadoAgora = estadoEnviosTutor.emCurso > 0
+      || tradutorTutor.ocupado()
+      || (typeof tradutorTutor.compactando === 'function' && tradutorTutor.compactando() === true)
+      || configuracoesTutorEmCurso > 0;
+    if (ocupadoAgora) throw Error(mensagemTutor('err.model.busy'));
     if (configCasca?.tutorReal === true && sessaoAtualVar.id === SESSAO_TUTOR) {
       await deskReal.connect();
     } else {
