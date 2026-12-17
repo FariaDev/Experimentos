@@ -121,9 +121,9 @@ function tutorParaTeste(invokeFake, imagens) {
     registrarChamada: (/** @type {string} */ nome, /** @type {any} */ detalhe) => chamadas.push([nome, detalhe]),
     stubNomeado: () => async () => undefined,
     garantirTutor: async () => {},
-    tutorHttp: async (/** @type {string} */ metodo, /** @type {string} */ rota) => {
+    tutorHttp: async (/** @type {string} */ metodo, /** @type {string} */ rota, /** @type {any} */ corpo) => {
       if (metodo === 'GET' && rota.includes('/message')) return cargaComImagens(imagens);
-      if (metodo === 'POST' && rota.endsWith('/api/session')) return {status: 200, payload: {data: {id: 'ses_local_1'}}};
+      if (metodo === 'POST' && rota.endsWith('/api/session')) return {status: 200, payload: {data: {id: corpo?.id || 'ses_local_1'}}};
       return {status: 200, payload: {}};
     },
     lerCatalogoTutor: async () => [],
@@ -210,9 +210,9 @@ test('R8-popular: sem a dependência markerizarHistorico, o payload segue inline
   const metodos = criarMetodosTutor({
     tutorLigado: () => true, registrarReal: () => {}, registrarChamada: () => {},
     stubNomeado: () => async () => undefined, garantirTutor: async () => {},
-    tutorHttp: async (/** @type {string} */ metodo, /** @type {string} */ rota) => {
+    tutorHttp: async (/** @type {string} */ metodo, /** @type {string} */ rota, /** @type {any} */ corpo) => {
       if (metodo === 'GET' && rota.includes('/message')) return cargaComImagens(1);
-      if (metodo === 'POST' && rota.endsWith('/api/session')) return {status: 200, payload: {data: {id: 'ses_local_1'}}};
+      if (metodo === 'POST' && rota.endsWith('/api/session')) return {status: 200, payload: {data: {id: corpo?.id || 'ses_local_1'}}};
       return {status: 200, payload: {}};
     },
     lerCatalogoTutor: async () => [], selecaoCorrenteTutor: async () => null,

@@ -73,6 +73,7 @@ const STATUS_DELIVERY = ["transmitting", "accepted", "settled", "uncertain", "re
 function montarFake(sigla: ContagemHttp, titular: { lateral: LateralHost | null }) {
   const arquivos = new Map<string, string>();
   let contadorIds = 0;
+  let contadorSessoes = 0;
   const invoke = async (comando: string, args: Record<string, unknown> = {}) => {
     if (comando === "casca_estudo_ler") return arquivos.get(String(args.nome)) ?? null;
     if (comando === "casca_estudo_gravar") {
@@ -86,7 +87,10 @@ function montarFake(sigla: ContagemHttp, titular: { lateral: LateralHost | null 
     titular.lateral?.rotaSseQuadro({ type: tipoQuadro, data: { sessionID: sessionId } });
   };
   const tutorHttp = async (metodo: string, rota: string, corpo?: { id?: string }) => {
-    if (metodo === "POST" && rota === "/api/session") return { status: 200, payload: {} };
+    if (metodo === "POST" && rota === "/api/session") {
+      const id = typeof corpo?.id === "string" && corpo.id ? corpo.id : `ses_tear_${++contadorSessoes}`;
+      return { status: 200, payload: { data: { id } } };
+    }
     if (metodo === "GET" && rota.includes("/message")) return { status: 200, payload: { data: [] } };
     if (metodo === "POST" && rota.endsWith("/prompt")) {
       sigla.emVoo += 1;

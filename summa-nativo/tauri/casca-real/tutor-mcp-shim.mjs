@@ -28,6 +28,23 @@ export function notaMcpMesaIndisponivel(idioma) {
 }
 
 /**
+ * Mensagem marcada do motivo da falha do MCP `mesa` (`opencode-mcp.cjs:73-79`
+ * da fiel): código HTTP vira `opencode.mcp.failed.http`; `timeout`, `failed`/
+ * `error` e o resto viram `opencode.mcp.failed` com a chave do motivo. O
+ * toast do renderer traduz pelo catálogo fiel da UI (`chat-events.mjs:283-285`).
+ * @param {unknown} status
+ * @returns {string}
+ * @example mensagemFalhaMcp('timeout') // marcador de opencode.mcp.failed com reason.timeout
+ */
+export function mensagemFalhaMcp(status) {
+  const bruto = String(status ?? '').trim();
+  if (/^\d{3}$/.test(bruto)) return mensagemTutor('opencode.mcp.failed.http', {status: bruto});
+  if (bruto === 'timeout') return mensagemTutor('opencode.mcp.failed', {reason: mensagemTutor('opencode.mcp.reason.timeout')});
+  if (bruto === 'failed' || bruto === 'error') return mensagemTutor('opencode.mcp.failed', {reason: mensagemTutor('opencode.mcp.reason.refused')});
+  return mensagemTutor('opencode.mcp.failed', {reason: mensagemTutor('opencode.mcp.reason.noAnswer')});
+}
+
+/**
  * O prompt do tutor com a linha de indisponibilidade quando o MCP `mesa` não
  * conectou (`opencode-adapter.cjs:222-229`: base trimada + nota trimada,
  * separadas por linha em branco); conectado devolve só a base trimada.
@@ -50,22 +67,41 @@ function idDaSessaoCriada(payload) {
 }
 
 /**
- * Lê a resposta do `POST /api/session` da sessão descartável da tinta como o
- * `admitSession` fiel (`opencode-adapter.cjs:204-211`): HTTP 2xx com id `ses_`
- * devolve o id; senão lança a mensagem codificada (`err.opencode.sessionRefused`
- * fora de 2xx, `err.opencode.otherSession` em 2xx sem id válido), com `notSent`.
- * @param {unknown} criada
+ * O contrato do `admitSession` fiel (`opencode-adapter.cjs:204-211`) para o
+ * `POST /api/session` de qualquer conversa (principal, lateral, legado e
+ * tinta): 2xx com id `ses_` igual ao já aberto (`sessaoAtual`) ou, em
+ * conversa nova, `ses_` válido cunhado pelo servidor; senão loga a linha
+ * fiel na área `opencode` e lança a mensagem codificada
+ * (`err.opencode.sessionRefused` fora de 2xx, `err.opencode.otherSession` em
+ * 2xx sem id válido), com `notSent`.
+ * @param {unknown} criada resposta `{status, payload}` do POST
+ * @param {{sessaoAtual?: string, registrarChamada?: (nome: string, detalhe: unknown) => void}} [opcoes]
  * @returns {string}
- * @example sessaoDescartavelDaTinta({status: 200, payload: {data: {id: 'ses_x'}}}) // 'ses_x'
+ * @example admitirSessaoDaResposta({status: 200, payload: {data: {id: 'ses_x'}}}) // 'ses_x'
  */
-export function sessaoDescartavelDaTinta(criada) {
+export function admitirSessaoDaResposta(criada, {sessaoAtual = '', registrarChamada = () => {}} = {}) {
   const resposta = /** @type {{status?: unknown, payload?: unknown}} */ (criada && typeof criada === 'object' ? criada : {});
   const status = Number(resposta.status);
   const criadaOk = Number.isFinite(status) && status >= 200 && status < 300;
   const id = idDaSessaoCriada(resposta.payload);
-  if (criadaOk && SESSAO_OPENCODE_RE.test(id)) return id;
+  const atual = String(sessaoAtual || '');
+  if (criadaOk && id && id === atual) return id;
+  if (criadaOk && !atual && SESSAO_OPENCODE_RE.test(id)) return id;
+  registrarChamada('opencode', `sessão não criada: HTTP ${resposta.status}, id recebido ${JSON.stringify(id)}`);
   const chave = criadaOk ? 'err.opencode.otherSession' : 'err.opencode.sessionRefused';
   throw Object.assign(Error(mensagemTutor(chave)), {notSent: true});
+}
+
+/**
+ * Atalho da sessão descartável da tinta (`sessaoAtual` vazia): o servidor
+ * cunha o `ses_`, como `notebook-ink-bridge.cjs` com `sessionId: ''`.
+ * @param {unknown} criada
+ * @param {{registrarChamada?: (nome: string, detalhe: unknown) => void}} [opcoes]
+ * @returns {string}
+ * @example sessaoDescartavelDaTinta({status: 200, payload: {data: {id: 'ses_x'}}}) // 'ses_x'
+ */
+export function sessaoDescartavelDaTinta(criada, opcoes = {}) {
+  return admitirSessaoDaResposta(criada, {sessaoAtual: '', ...opcoes});
 }
 
 /** @param {unknown} payload @returns {string} */

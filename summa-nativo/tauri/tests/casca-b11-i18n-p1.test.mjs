@@ -332,7 +332,14 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_confirmar') return true;
     if (comando === 'casca_cofre_status') return {saved: true, readable: true, masked: 'sk-••••wxyz'};
     if (comando === 'casca_cofre_apagar') return true;
-    if (comando === 'casca_tutor_http') return {status: 200, payload: {data: []}};
+    if (comando === 'casca_tutor_http') {
+      if (args?.metodo === 'POST' && args?.rota === '/api/session') {
+        let pedido = {};
+        try { pedido = args.corpo ? JSON.parse(args.corpo) : {}; } catch { pedido = {}; }
+        return {status: 200, payload: {data: {id: pedido.id || 'ses_i18n_1'}}};
+      }
+      return {status: 200, payload: {data: []}};
+    }
     return undefined;
   },
 };

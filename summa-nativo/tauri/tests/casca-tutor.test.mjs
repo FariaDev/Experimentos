@@ -218,7 +218,11 @@ globalThis.__TAURI_INTERNALS__ = {
     }
     if (comando === 'casca_tutor_http') {
       const {metodo, rota} = args;
-      if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: 'ses_sumnativo-b3'}}};
+      if (metodo === 'POST' && rota === '/api/session') {
+        let pedido = {};
+        try { pedido = args.corpo ? JSON.parse(args.corpo) : {}; } catch { pedido = {}; }
+        return {status: 200, payload: {data: {id: pedido.id || 'ses_sumnativo-b3'}}};
+      }
       if (metodo === 'GET' && rota === '/api/model') {
         if (catalogoVazioRestante > 0) { catalogoVazioRestante -= 1; return {status: 200, payload: {data: []}}; }
         return {status: 200, payload: MODELOS_HTTP};

@@ -275,22 +275,27 @@ test('chat lateral novo tem pasta própria por descritor nativo (nativeId UUID) 
   assert.deepEqual(await desk.sidechatWarm({id: id1}), {warmed: true});
   const descritor1 = JSON.parse(estudo.get('sidechats.json') || '{}').descriptors?.[id1];
   assert.match(String(descritor1?.nativeId), UUID_RE, 'o descritor nativo do lateral tem UUID próprio');
-  assert.equal(descritor1?.nativeSessionId, 'ses_side_1');
+  assert.match(String(descritor1?.nativeSessionId), /^ses_servidor_\d+$/, 'o ses_ do lateral é o cunhado pelo servidor');
+  assert.equal(String(descritor1?.nativeSessionId).startsWith('ses_side_'), false, 'não cunha mais ses_side_N localmente');
+  assert.ok(servidorSessoes.has(descritor1.nativeSessionId), 'sessão do lateral existe no servidor fake');
   const pasta1 = pastaEsperada(descritor1.nativeId);
   assert.ok(ehPastaDaConversa(pasta1), `pasta do lateral em ${pasta1}`);
   assert.equal(fs.existsSync(pastaEsperada(id1)), false, 'não usa o id sc- como pasta');
-  const post1 = chamadasTutor.slice(antes).find((c) => c.metodo === 'POST' && c.rota === '/api/session' && c.corpo?.id === 'ses_side_1');
-  assert.deepEqual(post1?.corpo, {id: 'ses_side_1', title: 'Summa', location: {directory: pasta1}});
+  const post1 = chamadasTutor.slice(antes).find((c) => c.metodo === 'POST' && c.rota === '/api/session' && c.corpo?.location?.directory === pasta1);
+  assert.deepEqual(post1?.corpo, {title: 'Summa', location: {directory: pasta1}},
+    'POST do lateral novo sem id: o servidor cunha o ses_, como admitSession fiel');
 
   const lateral2 = await desk.sidechatOpen({fresh: true});
   const id2 = String(lateral2.id);
   assert.notEqual(id2, id1);
   assert.deepEqual(await desk.sidechatWarm({id: id2}), {warmed: true});
   const descritor2 = JSON.parse(estudo.get('sidechats.json') || '{}').descriptors?.[id2];
+  assert.match(String(descritor2?.nativeSessionId), /^ses_servidor_\d+$/, 'segundo lateral também adota o ses_ do servidor');
+  assert.notEqual(descritor2?.nativeSessionId, descritor1?.nativeSessionId);
   const pasta2 = pastaEsperada(descritor2.nativeId);
   assert.ok(ehPastaDaConversa(pasta2) && pasta2 !== pasta1, 'segundo lateral, segunda pasta');
-  const post2 = chamadasTutor.find((c) => c.metodo === 'POST' && c.rota === '/api/session' && c.corpo?.id === 'ses_side_2');
-  assert.deepEqual(post2?.corpo, {id: 'ses_side_2', title: 'Summa', location: {directory: pasta2}});
+  const post2 = chamadasTutor.find((c) => c.metodo === 'POST' && c.rota === '/api/session' && c.corpo?.location?.directory === pasta2);
+  assert.deepEqual(post2?.corpo, {title: 'Summa', location: {directory: pasta2}});
 
   /* Retomada do lateral (outra instância, canal ainda não pronto): usa a
      pasta do registro do próprio lateral, não a de outra conversa. */
@@ -308,7 +313,8 @@ test('chat lateral novo tem pasta própria por descritor nativo (nativeId UUID) 
   const antesRetomada = chamadasTutor.length;
   assert.deepEqual(await retomada.metodos.sidechatWarm({id: id1}), {warmed: true});
   const postRetomada = chamadasTutor.slice(antesRetomada).find((c) => c.metodo === 'POST' && c.rota === '/api/session');
-  assert.deepEqual(postRetomada?.corpo, {id: 'ses_side_1', title: 'Summa', location: {directory: pasta1}});
+  assert.deepEqual(postRetomada?.corpo, {id: descritor1.nativeSessionId, title: 'Summa', location: {directory: pasta1}},
+    'retomada manda o ses_ já gravado no descritor, como admitSession fiel');
 });
 
 test('lateral legado adotado usa o record.id nativo da fiel (UUID do descritor nativo), não o sc-', async () => {

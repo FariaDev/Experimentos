@@ -11,8 +11,8 @@
    de partida vem de SUMMA_NATIVO_CASCA_PDF ou --pdf na config do Rust. */
 import {invoke} from '@tauri-apps/api/core';
 import {CSS_LINE_HEIGHT_NORMAL} from './line-height-normal-gerado.mjs';
-import {TEXTO_OPENCODE_AUSENTE, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, pastaDaConversa, proximoPassoRolagem} from './apoio-shim.mjs';
-import {registrarMcpMesaNaPasta, sessaoDescartavelDaTinta} from './tutor-mcp-shim.mjs';
+import {TEXTO_OPENCODE_AUSENTE, abrirConversaNoServe, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, pastaDaConversa, proximoPassoRolagem} from './apoio-shim.mjs';
+import {admitirSessaoDaResposta, mensagemFalhaMcp, registrarMcpMesaNaPasta, sessaoDescartavelDaTinta} from './tutor-mcp-shim.mjs';
 import {ehUuidTutor, lerLojaTutor, normalizarLojaTutor, uuidDeterministicoDe} from './loja-tutor.mjs';
 import {aplicarCorrecoesPreMonoWebKit} from './pre-mono-shim.mjs';
 import {aplicarCorrecoesModelosRolagem, medirTextoLinhasModelos} from './modelos-rolagem-shim.mjs';
@@ -1489,7 +1489,7 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
      fiel lança `err.opencode.sessionRefused`/`otherSession` antes do envio e
      do DELETE (o `/ler-tinta` segue respondendo 500 `A leitura falhou.`). */
   const criada = await tutorHttp('POST', '/api/session', {location: {directory: diretorio}});
-  const idSessaoInk = sessaoDescartavelDaTinta(criada);
+  const idSessaoInk = admitirSessaoDaResposta(criada, {sessaoAtual: '', registrarChamada});
   try {
     await tutorHttp('POST', `/api/session/${encodeURIComponent(idSessaoInk)}/prompt`, {
       id: idDoFioDeMensagem(idNovaSessao()),
@@ -5426,18 +5426,30 @@ async function adotarConversaLegadaOpencode(token, dados) {
 async function garantirSessaoLegadaNoServidor(ses, entrada) {
   try {
     await garantirTutor();
-    const pasta = await pastaDaConversa(invoke, entrada.id);
-    await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada});
-    const achada = await tutorHttp('GET', `/api/session/${encodeURIComponent(ses)}`);
-    if (achada.status >= 200 && achada.status < 300) {
-      registrarReal('retomadaLegada', `${ses} já está no servidor do porte`);
-      return true;
-    }
-    registrarReal('retomadaLegada', `${ses} ausente no servidor (HTTP ${achada.status}); recriando com o mesmo id`);
-    const criada = await tutorHttp('POST', '/api/session', {id: ses, title: tituloSessaoServidorTutor(), location: {directory: pasta}});
-    if (criada.status >= 200 && criada.status < 300) return true;
-    registrarChamada('retomadaLegada', `${ses} não recriado no servidor (HTTP ${criada.status})`);
-    return false;
+    await abrirConversaNoServe({
+      invoke, tutorHttp, idConversa: entrada.id, sessaoAtual: ses,
+      registrarMcp: async (pasta) => {
+        const desfecho = await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada});
+        if (desfecho?.connected !== true) {
+          emitirParaOuvintes({
+            type: 'desk_warn', conversationId: String(entrada.path || ''),
+            message: mensagemFalhaMcp(desfecho?.status), code: 'OPENCODE_MCP_FAILED',
+          });
+        }
+        return desfecho;
+      },
+      registrarReal, registrarChamada,
+      antesDoPost: async () => {
+        const achada = await tutorHttp('GET', `/api/session/${encodeURIComponent(ses)}`);
+        if (achada.status >= 200 && achada.status < 300) {
+          registrarReal('retomadaLegada', `${ses} já está no servidor do porte`);
+          return true;
+        }
+        registrarReal('retomadaLegada', `${ses} ausente no servidor (HTTP ${achada.status}); recriando com o mesmo id`);
+        return false;
+      },
+    });
+    return true;
   } catch (erro) {
     registrarChamada('retomadaLegada', `${ses} não garantido no servidor: ${erro}`);
     return false;
