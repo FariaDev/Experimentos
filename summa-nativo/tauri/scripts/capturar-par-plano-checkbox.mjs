@@ -51,6 +51,12 @@ const FAKE_OPENCODE = process.env.SUMMA_NATIVO_FAKE_OPENCODE
 const BINARIO_PORTE = process.env.SUMMA_PORTE_BIN
   || path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/plano-checkbox-prova/Summa.app/Contents/MacOS/summa-nativo-tauri');
 const MARCADOR = 'Estudo (B.1)';
+/* Barra de rolagem overlay só no processo capturado (Duet 17/12 11:27): domínio de argumentos do NSUserDefaults,
+   sem `defaults write` nem domínio global. Com mouse ligado o macOS usa barra clássica e o popover perde 2 px
+   (r2 de xournal-plano-recaptura: 76 CAIXA de 2 px); o argumento entra no metadado do par. */
+const ROLAGEM_OVERLAY = Object.freeze(['-AppleShowScrollBars', 'WhenScrolling']);
+/** Largura da calha de uma caixa com overflow:scroll (0 = barra overlay). */
+const SONDA_CALHA = `(() => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;top:-9999px;width:100px;height:100px;overflow:scroll'; document.body.appendChild(d); const w = d.offsetWidth - d.clientWidth; d.remove(); return w; })()`;
 
 /** Espera `ms` de relógio real do harness (nunca o congelado). */
 function aguardar(ms) {
@@ -211,7 +217,7 @@ async function capturarFiel() {
   });
   const filho = lancarAppIsolado(iso, BIN_FIEL, [
     REF_DESK, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0', '--lang=pt-BR',
-    `--inspect=${portaInspector}`,
+    `--inspect=${portaInspector}`, ...ROLAGEM_OVERLAY,
   ], {cwd: REF_DESK, env: ambiente, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe']});
   let saidaDevtools = '';
   let conferencia = null;
@@ -274,6 +280,9 @@ async function capturarFiel() {
     await moverPonteiroFora(filho.pid, 1600);
     const sobHover = await cdp.avaliar(`document.querySelectorAll('.study-plan-row:hover, .study-plan-row :hover').length`);
     console.log(`fiel: linhas do Plano sob hover=${sobHover}`);
+    calhaFiel = Number(await cdp.avaliar(SONDA_CALHA));
+    console.log(`fiel: calha de rolagem=${calhaFiel}px (0 = overlay)`);
+    if (calhaFiel !== 0) throw new Error(`fiel ignorou ${ROLAGEM_OVERLAY.join(' ')}: calha=${calhaFiel}px; esperado 0 (overlay)`);
     const fonteShim = readFileSync(path.join(RAIZ_TAURI, 'casca-real', 'shim-boot.mjs'), 'utf8');
     const despejo = await cdp.avaliar(`(${extrairFonteDespejo(fonteShim)})()`);
     if (!String(despejo?.locale || '').startsWith('pt')) {
@@ -306,7 +315,7 @@ async function capturarPorte() {
   const casca = iso.runtimeDir;
   conferirSementeSintetica(casca, MARCADOR);
   const finsAntes = contarFinsEstrutura(casca);
-  const filho = lancarAppIsolado(iso, BINARIO_PORTE, ['-AppleLanguages', '(pt-BR)'], {
+  const filho = lancarAppIsolado(iso, BINARIO_PORTE, ['-AppleLanguages', '(pt-BR)', ...ROLAGEM_OVERLAY], {
     env: ambienteIsolado(iso, {
       SUMMA_NATIVO_CASCA: '1',
       SUMMA_NATIVO_CASCA_DIR: casca,
@@ -359,12 +368,15 @@ async function capturarPorte() {
 
 mkdirSync(SAIDA, {recursive: true});
 let ladoRotulo = 'fiel';
+/** @type {number | null} */
+let calhaFiel = null;
 const ladoFiel = await capturarFiel();
 ladoRotulo = 'porte';
 const ladoPorte = await capturarPorte();
 const relatorio = path.join(SAIDA, `${etapa}-${tema}-estrutural.txt`);
 const caminhoEstado = path.join(SAIDA, `${etapa}-${tema}-estado.json`);
-const metadadoEstado = metadadoDoPar('plano-congelado', ladoFiel, ladoPorte);
+const metadadoEstado = {...metadadoDoPar('plano-congelado', ladoFiel, ladoPorte),
+  rolagem: {argumento: ROLAGEM_OVERLAY.join(' '), calhaFielPx: calhaFiel, nosDoisLados: true}};
 /* Diagnóstico (captura real 17/12): grava a projeção lida do disco de cada lado para achar o campo que diverge do declarado. */
 for (const [rotulo, lado] of [['fiel', ladoFiel], ['porte', ladoPorte]]) {
   writeFileSync(path.join(SAIDA, `${etapa}-${tema}-projecao-${rotulo}.json`), `${JSON.stringify(lado.conferencia?.projecao ?? null, null, 2)}\n`);
