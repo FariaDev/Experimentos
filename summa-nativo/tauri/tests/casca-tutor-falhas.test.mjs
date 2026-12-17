@@ -6,8 +6,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {criarTradutorTutor} from '../casca-real/tutor-fake.mjs';
+import {parseMessage} from '../casca-real/src/i18n.mjs';
 import {
-  MSG_COMPACTACAO_FALHOU, MSG_MODELO_INDISPONIVEL, MSG_PROVEDOR_FALHOU,
+  MSG_COMPACTACAO_FALHOU, MSG_COMPACTADA, MSG_MODELO_INDISPONIVEL, MSG_PROVEDOR_FALHOU, MSG_TURNO_FALHOU,
   detalheDoErro, ehRecusaDeConta, ehRecusaDeModelo, mensagemFalhaProvedor,
   mensagemRecusaConta,
 } from '../casca-real/tutor-falhas.mjs';
@@ -27,11 +28,11 @@ test('falhas: classifica recusa de modelo, conta recusada e erro genérico', () 
   assert.equal(ehRecusaDeConta(INVALID_GRANT), true);
   assert.equal(ehRecusaDeConta({status: 401, message: 'unauthorized'}), true);
   assert.equal(ehRecusaDeConta({message: 'erro comum'}), false);
-  assert.equal(mensagemRecusaConta('xai/grok-4.7'), 'Reconecte o Grok em Configurações → Pastas e programas e envie de novo.');
-  assert.equal(mensagemRecusaConta('openai/gpt-6.2-astra'), 'Reconecte o ChatGPT em Configurações → Pastas e programas e envie de novo.');
-  assert.equal(mensagemRecusaConta(''), 'Reconecte a conta em Configurações → Pastas e programas e envie de novo.');
+  assert.equal(parseMessage(mensagemRecusaConta('xai/grok-4.7'))?.args.provider, '\uE000opencodeProviders.grok');
+  assert.equal(parseMessage(mensagemRecusaConta('openai/gpt-6.2-astra'))?.args.provider, '\uE000opencodeProviders.chatgpt');
+  assert.equal(parseMessage(mensagemRecusaConta(''))?.key, 'opencode.event.providerAuthNoProvider');
   assert.equal(mensagemFalhaProvedor({message: 'Erro de teste do provedor.'}), MSG_PROVEDOR_FALHOU);
-  assert.equal(mensagemFalhaProvedor({}), 'O OpenCode falhou neste turno.');
+  assert.equal(mensagemFalhaProvedor({}), MSG_TURNO_FALHOU);
   assert.ok(detalheDoErro(MODEL_NOT_FOUND).includes('model_not_found'));
 });
 
@@ -66,7 +67,7 @@ test('tradutor: conta recusada cita o provedor do turno (Grok)', () => {
   tradutor.receberSse('session.execution.failed', {sessionID: 'ses_1', error: INVALID_GRANT});
   const marca = eventos.find((e) => e.type === 'turn_mark');
   assert.ok(marca, 'turn_mark emitido');
-  assert.equal(marca.message, 'Reconecte o Grok em Configurações → Pastas e programas e envie de novo.');
+  assert.equal(marca.message, mensagemRecusaConta('xai/grok-4.7'));
   assert.equal(eventos.some((e) => e.type === 'desk_error'), false);
   assert.equal(eventos.at(-1)?.isError, true);
 });
@@ -103,4 +104,5 @@ test('tradutor: compactação automática falha com cartão no histórico; suces
   tradutor2.receberSse('session.compaction.ended', {sessionID: 'ses_1', reason: 'threshold', text: 'Resumo.'});
   const aviso = eventos2.find((e) => e.type === 'desk_warn' && e.code === 'OPENCODE_COMPACTED');
   assert.ok(aviso, 'aviso de compactação concluída');
+  assert.equal(aviso.message, MSG_COMPACTADA);
 });

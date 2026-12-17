@@ -1,0 +1,268 @@
+{
+  "versao": 1,
+  "cursoId": "curso-b1",
+  "studyPlan": {
+    "tasks": [
+      {
+        "id": "tarefa-b7-1",
+        "text": "Ler o capítulo 1 do livro sintético",
+        "done": true,
+        "pdf": "",
+        "page": 0
+      },
+      {
+        "id": "tarefa-b7-2",
+        "text": "Fazer o exercício 1.2 (f(3))",
+        "done": false,
+        "pdf": "",
+        "page": 0
+      },
+      {
+        "id": "tarefa-b7-3",
+        "text": "Revisar limites e continuidade",
+        "done": false,
+        "pdf": "",
+        "page": 0
+      }
+    ],
+    "notes": "Plano sintético da prova B.7.",
+    "exams": [
+      {
+        "id": "prova-b7-1",
+        "date": "2026-12-17",
+        "name": "Simulado sintético B.7"
+      }
+    ],
+    "examDismissedOn": ""
+  },
+  "review": {
+    "curso-b1": [
+      {
+        "question": "O que o teorema garante?",
+        "attempt": "",
+        "difficulty": "",
+        "ref": {
+          "name": "sintetico.pdf",
+          "page": 2,
+          "path": ""
+        }
+      },
+      {
+        "question": "Qual é a derivada de x^2?",
+        "attempt": "",
+        "difficulty": "",
+        "ref": {
+          "name": "sintetico.pdf",
+          "page": 2,
+          "path": ""
+        }
+      },
+      {
+        "question": "Quando uma matriz é diagonalizável?",
+        "attempt": "",
+        "difficulty": "",
+        "ref": {
+          "name": "sintetico.pdf",
+          "page": 2,
+          "path": ""
+        }
+      },
+      {
+        "question": "O que é uma série convergente?",
+        "attempt": "",
+        "difficulty": "",
+        "ref": {
+          "name": "sintetico.pdf",
+          "page": 2,
+          "path": ""
+        }
+      }
+    ]
+  },
+  "reviewSchedule": {
+    "version": 1,
+    "courses": {
+      "curso-b1": {
+        "items": [
+          {
+            "question": "O que o teorema garante?",
+            "attempt": "",
+            "difficulty": "",
+            "ref": {
+              "name": "sintetico.pdf",
+              "page": 2,
+              "path": ""
+            },
+            "id": "f4648ed7be354aee",
+            "active": true,
+            "createdAt": 0,
+            "due": 20800,
+            "interval": 1,
+            "reps": 1,
+            "lapses": 0,
+            "lastResult": null,
+            "history": []
+          },
+          {
+            "question": "Qual é a derivada de x^2?",
+            "attempt": "",
+            "difficulty": "",
+            "ref": {
+              "name": "sintetico.pdf",
+              "page": 2,
+              "path": ""
+            },
+            "id": "4f3459fd7d003e83",
+            "active": true,
+            "createdAt": 0,
+            "due": 20801,
+            "interval": 1,
+            "reps": 1,
+            "lapses": 0,
+            "lastResult": null,
+            "history": []
+          },
+          {
+            "question": "Quando uma matriz é diagonalizável?",
+            "attempt": "",
+            "difficulty": "",
+            "ref": {
+              "name": "sintetico.pdf",
+              "page": 2,
+              "path": ""
+            },
+            "id": "bb2df0ebac55d2a3",
+            "active": true,
+            "createdAt": 0,
+            "due": 20802,
+            "interval": 1,
+            "reps": 1,
+            "lapses": 0,
+            "lastResult": null,
+            "history": []
+          },
+          {
+            "question": "O que é uma série convergente?",
+            "attempt": "",
+            "difficulty": "",
+            "ref": {
+              "name": "sintetico.pdf",
+              "page": 2,
+              "path": ""
+            },
+            "id": "6111568cbf606471",
+            "active": true,
+            "createdAt": 0,
+            "due": 20804,
+            "interval": 1,
+            "reps": 1,
+            "lapses": 0,
+            "lastResult": null,
+            "history": []
+          }
+        ]
+      }
+    }
+  },
+  "pdfNotes": {},
+  "studyStats": {
+    "version": 1,
+    "activity": {
+      "20796": {
+        "curso-b1": {
+          "seconds": 2400,
+          "sessions": 3
+        }
+      },
+      "20797": {
+        "curso-b1": {
+          "seconds": 900,
+          "sessions": 2
+        }
+      },
+      "20798": {
+        "curso-b1": {
+          "seconds": 3600,
+          "sessions": 1
+        }
+      },
+      "20799": {
+        "curso-b1": {
+          "seconds": 1200,
+          "sessions": 3
+        }
+      },
+      "20800": {
+        "curso-b1": {
+          "seconds": 2700,
+          "sessions": 2
+        }
+      },
+      "20801": {
+        "curso-b1": {
+          "seconds": 1800,
+          "sessions": 1
+        }
+      }
+    },
+    "prompts": [
+      {
+        "id": "semente-b7-0",
+        "day": 20801,
+        "courseId": "curso-b1",
+        "engine": "opencode",
+        "model": "fake-opencode",
+        "attempt": 1
+      },
+      {
+        "id": "semente-b7-1",
+        "day": 20800,
+        "courseId": "curso-b1",
+        "engine": "opencode",
+        "model": "fake-opencode",
+        "attempt": 1
+      },
+      {
+        "id": "semente-b7-2",
+        "day": 20799,
+        "courseId": "curso-b1",
+        "engine": "opencode",
+        "model": "fake-opencode",
+        "attempt": 1
+      },
+      {
+        "id": "semente-b7-3",
+        "day": 20798,
+        "courseId": "curso-b1",
+        "engine": "opencode",
+        "model": "fake-opencode",
+        "attempt": 1
+      }
+    ],
+    "usage": {},
+    "meta": {
+      "createdAt": 1796742000,
+      "resetAt": 0,
+      "frozen": true,
+      "timer": {
+        "running": true,
+        "idle": false,
+        "held": false,
+        "courseId": "curso-b1",
+        "startedAt": 1797260280000,
+        "seconds": 120,
+        "lastSession": null
+      }
+    }
+  },
+  "cards": null,
+  "tutorSessoes": [
+    {
+      "engine": "opencode",
+      "started": 1797260400000,
+      "preview": ""
+    }
+  ],
+  "notas": [],
+  "livrosDigest": null
+}

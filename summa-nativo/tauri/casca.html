@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+hdoGmHvux/iW8AYWhJCPKwY4tXHUpGfcCUxNzrBjUo=' 'wasm-unsafe-eval' 'sha256-+hdoGmHvux/iW8AYWhJCPKwY4tXHUpGfcCUxNzrBjUo=' 'sha256-+hdoGmHvux/iW8AYWhJCPKwY4tXHUpGfcCUxNzrBjUo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-SKyTcVmrd9gqthrmSqG/nOBQA9R8QIVgp7IcSiTZYGA=' 'wasm-unsafe-eval' 'sha256-SKyTcVmrd9gqthrmSqG/nOBQA9R8QIVgp7IcSiTZYGA=' 'sha256-SKyTcVmrd9gqthrmSqG/nOBQA9R8QIVgp7IcSiTZYGA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -2815,17 +2815,38 @@ function loadStudyPlan(value) {
 
 /* Classificação das falhas do turno OpenCode no shim (#577): espelho do
    núcleo fiel `desk/src/agents/opencode-failure.mts` +
-   `opencode-provider-auth.mts`, só com as frases curtas que a janela
-   mostra. O texto cru do provedor nunca entra na frase da conversa. */
+   `opencode-provider-auth.mts`, com as frases curtas que a janela mostra.
+   O texto cru do provedor nunca entra na frase da conversa: ele vai só para
+   o desk.log, redigido como no `redactErrorDetail` fiel. */
 
-const MSG_MODELO_INDISPONIVEL = 'Modelo indisponível.';
-const MSG_MODELO_TROCADO = 'Modelo indisponível; troquei para o padrão. Envie de novo.';
-const MSG_MODELO_ESCOLHA = 'Modelo indisponível; escolha outro.';
-const MSG_PROVEDOR_FALHOU = 'O OpenCode não respondeu neste turno. Envie de novo; se falhar outra vez, escolha outro modelo.';
-const MSG_TURNO_FALHOU = 'O OpenCode falhou neste turno.';
-const MSG_CONTA_SEM_PROVEDOR = 'Reconecte a conta em Configurações → Pastas e programas e envie de novo.';
-const MSG_COMPACTACAO_FALHOU = 'O OpenCode não conseguiu compactar o contexto. Abra uma sessão nova para continuar.';
-const MSG_COMPACTADA = 'A sessão foi resumida para caber no contexto.';
+/** Mensagem marcada do catálogo (`message(key, args)` de `src/i18n.mjs:103`):
+ *  o renderer resolve o idioma e reconhece chaves como o limite do grátis. */
+function marcaCatalogo(/** @type {string} */ chave, /** @type {Record<string, string | number>} */ args = {}) {
+  const escapar = (/** @type {string} */ texto) => texto
+    .replaceAll('\uE002', '\uE002\uE002')
+    .replaceAll('\uE000', '\uE002\uE000')
+    .replaceAll('\uE001', '\uE002\uE001');
+  const pares = Object.entries(args).flatMap(([nome, valor]) => [nome, escapar(String(valor))]);
+  return [`\uE000${chave}`, ...pares].join('\uE001');
+}
+
+const MSG_MODELO_INDISPONIVEL = marcaCatalogo('opencode.controls.turnUnavailable');
+const MSG_MODELO_TROCADO = marcaCatalogo('opencode.controls.savedUnavailableRetry');
+const MSG_MODELO_ESCOLHA = marcaCatalogo('opencode.controls.savedUnavailablePick');
+const MSG_PROVEDOR_FALHOU = marcaCatalogo('opencode.event.providerFailed');
+const MSG_TURNO_FALHOU = marcaCatalogo('opencode.event.turnFailed');
+const MSG_CONTA_SEM_PROVEDOR = marcaCatalogo('opencode.event.providerAuthNoProvider');
+const MSG_COMPACTACAO_FALHOU = marcaCatalogo('opencode.compact.failed');
+const MSG_COMPACTACAO_OCUPADA = marcaCatalogo('opencode.compact.busy');
+const MSG_COMPACTACAO_RECUSADA = marcaCatalogo('err.opencode.refused', {action: 'opencode.action.compact'});
+const MSG_COMPACTACAO_INCONFIRMADA = marcaCatalogo('err.opencode.unconfirmed', {action: 'opencode.action.compact'});
+const MSG_COMPACTACAO_PERDIDA = marcaCatalogo('opencode.compact.lost');
+const MSG_OPENCODE_INALCANCAVEL = marcaCatalogo('err.opencode.unreachable');
+const MSG_COMPACTADA = marcaCatalogo('opencode.compacted');
+const MSG_GRATIS_RECUSADO = marcaCatalogo('opencode.event.freeTier');
+const MSG_GRATIS_LIMITE = marcaCatalogo('opencode.event.freeLimit');
+const MSG_REDE = marcaCatalogo('opencode.event.network');
+const MSG_SERVICO_INALCANCAVEL = marcaCatalogo('opencode.event.providerUnreachable');
 
 /** @param {unknown} v @returns {v is Record<string, any>} */
 const ehObjetoTutorFalha = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -2867,6 +2888,25 @@ function detalheDoErro(raw) {
   return textoDeBuscaTutorFalha(raw).trim().slice(0, 400);
 }
 
+/**
+ * O `unreachable` fiel do cliente HTTP (`opencode-http.cjs:60-69`): falha de
+ * transporte vira erro marcado do catálogo com incerteza — o servidor pode
+ * ter recebido.
+ * @param {unknown} causa valor bruto da rejeição do invoke
+ * @returns {Error & {uncertain: true, notSent: false, code: string, timeout: boolean}}
+ */
+function erroDeTransporteTutor(causa) {
+  const bruto = ehObjetoTutorFalha(causa) ? causa : {};
+  const detalhe = textoDoErro(causa) || String(causa ?? '');
+  const tempoEsgotado = String(bruto.name || '') === 'TimeoutError' || /\btimed out\b|\btimeout\b/i.test(detalhe);
+  return Object.assign(Error(MSG_OPENCODE_INALCANCAVEL), {
+    uncertain: true,
+    notSent: false,
+    code: tempoEsgotado ? 'timeout' : String(bruto.code || ''),
+    timeout: tempoEsgotado,
+  });
+}
+
 const RECUSA_MODELO_TUTOR = /provider[._ -]?no-route|model[._ -]?unavailable|model[._ -]?not[._ -]?found|model is not supported|models?\/[\w.-]+\s+(?:does not exist|is not found)|models?\b[\s:'"`]*[\w][\w.-]*['"`]?\s+(?:does not exist|is not found)|models?\s+(?:does not exist|is not found)/i;
 
 /** @param {unknown} raw @returns {boolean} */
@@ -2885,12 +2925,174 @@ function ehRecusaDeConta(raw) {
   return /\b401\b|invalid[._ -]?grant|invalid[._ -]?credential|invalid[._ -]?api[._ -]?key|refresh token is invalid|invalid refresh token/i.test(textoDeBuscaTutorFalha(raw));
 }
 
+/* Códigos que provam falta de rede (DNS, roteamento, tempo esgotado) e
+   recusa local/TLS (porta parada, certificado vencido ou autoassinado). */
+const CODIGOS_REDE = ['ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH', 'ETIMEDOUT'];
+const CODIGOS_INALCANCAVEL = ['ECONNREFUSED'];
+
+/** @param {unknown} raw @returns {string[]} */
+function codigosDoErro(raw) {
+  return cadeiaDoErroTutorFalha(raw).filter(ehObjetoTutorFalha).map((no) => (typeof no.code === 'string' ? no.code.toUpperCase() : ''));
+}
+
+/** @param {unknown} raw @returns {string} */
+function mensagensEmCadeia(raw) {
+  return cadeiaDoErroTutorFalha(raw).map((no) => textoDoErro(no)).filter(Boolean).join('\n');
+}
+
+/** @param {unknown} raw @returns {boolean} */
+function ehGratisRecusado(raw) {
+  if (!ehObjetoTutorFalha(raw) || raw.status !== 403) return false;
+  const resposta = ehObjetoTutorFalha(raw.response) ? raw.response : {};
+  return String(resposta.body ?? '').includes('FreeTierError');
+}
+
+/** @param {unknown} raw @returns {boolean} */
+function ehGratisLimite(raw) {
+  if (ehObjetoTutorFalha(raw) && String(raw.type) === 'provider.free-limit') return true;
+  if (ehObjetoTutorFalha(raw) && Number(raw.status) === 429) {
+    const resposta = ehObjetoTutorFalha(raw.response) ? raw.response : {};
+    if (String(resposta.body ?? '').includes('FreeUsageLimitError')) return true;
+  }
+  return /free usage limit reached|freeusagelimit/i.test(textoDoErro(raw));
+}
+
+/** @param {unknown} raw @returns {boolean} */
+function ehServicoInalcancavel(raw) {
+  const codigos = codigosDoErro(raw);
+  if (codigos.some((codigo) => CODIGOS_INALCANCAVEL.includes(codigo) || codigo.startsWith('CERT_') || codigo.startsWith('ERR_TLS') || codigo.startsWith('ERR_SSL'))) return true;
+  return /connection refused|ECONNREFUSED|certificad|certificate|self[ -]signed|unable to verify|fails to verify|SSL handshake|\bTLS\b|model is offline/i.test(mensagensEmCadeia(raw));
+}
+
+/** @param {unknown} raw @returns {boolean} */
+function ehErroDeRede(raw) {
+  const codigos = codigosDoErro(raw);
+  if (codigos.some((codigo) => CODIGOS_REDE.includes(codigo))) return true;
+  const texto = mensagensEmCadeia(raw);
+  if (/getaddrinfo|network error|ERR_INTERNET_DISCONNECTED|internet desconectada|sem (conex[aã]o|internet|rede)|appears to be offline|you're offline|está offline/i.test(texto)) return true;
+  return /fetch failed|failed to fetch/i.test(texto);
+}
+
 /** @param {unknown} raw @returns {string} */
 function mensagemFalhaProvedor(raw) {
+  if (ehGratisLimite(raw)) return MSG_GRATIS_LIMITE;
+  if (ehGratisRecusado(raw)) return MSG_GRATIS_RECUSADO;
+  if (ehServicoInalcancavel(raw)) return MSG_SERVICO_INALCANCAVEL;
+  if (ehErroDeRede(raw)) return MSG_REDE;
   return detalheDoErro(raw) ? MSG_PROVEDOR_FALHOU : MSG_TURNO_FALHOU;
 }
 
-const ROTULO_PROVEDOR_TUTOR = {openai: 'ChatGPT', xai: 'Grok'};
+/**
+ * O `turnErrorPayload` fiel: frase curta traduzida e, só na conta recusada e
+ * no fallback sem classe, o detalhe cru que vai ao desk.log (nunca à conversa).
+ * @param {unknown} falha @returns {{mensagem: string, auth: boolean, detalhe: string}}
+ */
+function cargaDeErroDoTurno(falha) {
+  const auth = ehRecusaDeConta(falha);
+  const mensagem = auth ? MSG_CONTA_SEM_PROVEDOR : mensagemFalhaProvedor(falha);
+  const fallback = mensagem === MSG_PROVEDOR_FALHOU;
+  return {mensagem, auth, detalhe: auth || fallback ? detalheDoErro(falha) : ''};
+}
+
+/**
+ * O `redactErrorDetail` fiel (`opencode-delivery.cjs:126`): o detalhe cru do
+ * desk.log não leva segredo nem caminho pessoal.
+ * @param {unknown} valor @returns {string}
+ */
+function redigirDetalheDoErro(valor) {
+  return String(valor || '')
+    .replace(/(?:[A-Za-z]:)?[\\/]Users[\\/][^\\/\\s"':]+/gi, '~')
+    .replace(/\/(?:Users|home)\/[^/\s"':]+/g, '~')
+    .replace(/((?:api[\s_-]?key|(?:access|refresh)[\s_-]?token|token|password|secret|authorization)["']?\s*[:=]\s*["']?(?:Bearer\s+)?)[^\s"',}]+/gi, '$1***')
+    .replace(/(\bkey["']?\s*[:=]\s*["']?)[^\s"',}]+/gi, '$1***')
+    .replace(/\bBearer\s+\S+/gi, 'Bearer ***')
+    .replace(/\b(sk-|xai-|gsk_|AIza)[A-Za-z0-9_-]{8,}/g, '$1***')
+    .slice(0, 400);
+}
+
+/**
+ * Estado de corrida da recuperação de modelo recusado no turno: o
+ * `selectionEpoch`/`deliveryEpoch`/`recoveryTurn`/`modelRecovery` de
+ * `opencode-adapter.cjs` com `sameRefusal`/`recoverSelection` de
+ * `opencode-adapter-controls.mts`. Cada espera é seguida pelo guarda: um
+ * aviso atrasado não pisa na escolha do aluno nem em outro turno.
+ * @param {{
+ *   lerSelecao: () => {model: string, effort?: string | null, name?: string} | null,
+ *   buscarPadrao: () => Promise<{model: string, effort?: string | null, name?: string} | null>,
+ *   aplicarNaSessao: (modelo: string) => Promise<boolean>,
+ *   definirSelecao: (selecao: {model: string, effort?: string | null, name?: string} | null) => Promise<void>,
+ *   avisar: (info: {turnKey: string, aplicado: boolean}) => void,
+ *   logar?: (linha: string) => void,
+ * }} deps
+ */
+function criarRecuperacaoModelo({lerSelecao, buscarPadrao, aplicarNaSessao, definirSelecao, avisar, logar = () => {}}) {
+  let epocaSelecao = 0;
+  let epocaEntrega = 0;
+  let turnoAtual = '';
+  let turnoRecuperado = '';
+  /** @type {Promise<void> | null} */
+  let recuperacao = null;
+
+  /** @param {string} modelo @param {string} turno @param {number} epoca @param {number} entrega */
+  const mesmoRecusado = (modelo, turno, epoca, entrega) => epocaSelecao === epoca
+    && epocaEntrega === entrega
+    && String(lerSelecao()?.model || '') === modelo
+    && turnoAtual === turno;
+
+  /** @param {{turnKey?: string, model?: string}} [info] */
+  async function recuperar(info = {}) {
+    const turno = String(info.turnKey || '');
+    const inicial = lerSelecao();
+    const salvo = String(info.model || inicial?.model || '');
+    if (!salvo || !turno || turnoRecuperado === turno) return;
+    turnoRecuperado = turno;
+    const epoca = epocaSelecao;
+    const entrega = epocaEntrega;
+    const rodando = (async () => {
+      const padrao = await buscarPadrao();
+      if (!mesmoRecusado(salvo, turno, epoca, entrega)) return;
+      let aplicado = false;
+      if (padrao?.model && padrao.model !== salvo) {
+        /* O padrão entra na seleção antes do POST (#657): mesmo com envio
+           novo ou escolha do aluno no meio, a seleção ativa é a aplicada. */
+        await definirSelecao({model: padrao.model, effort: padrao.effort ?? null, ...(padrao.name ? {name: padrao.name} : {})});
+        aplicado = await aplicarNaSessao(padrao.model);
+        if (!mesmoRecusado(padrao.model, turno, epoca, entrega)) {
+          if (aplicado) avisar({turnKey: turno, aplicado: true});
+          return;
+        }
+      }
+      if (!aplicado && String(lerSelecao()?.model || '') !== salvo) {
+        await definirSelecao({model: salvo, effort: inicial?.effort ?? null, ...(inicial?.name ? {name: inicial.name} : {})});
+      }
+      avisar({turnKey: turno, aplicado});
+    })();
+    recuperacao = rodando;
+    try { await rodando; }
+    catch (erro) { logar(`modelo padrão não aplicado: ${erro?.message || erro}`); }
+    finally { if (recuperacao === rodando) recuperacao = null; }
+  }
+
+  return {
+    recuperar,
+    /** `setControls` fiel: a escolha do aluno conta antes de qualquer espera. */
+    escolhaDoAluno() {
+      epocaSelecao += 1;
+      return recuperacao ? recuperacao.catch(() => {}) : Promise.resolve();
+    },
+    /** `deliverPrompt`/`deliverCommand` fiel: época nova antes do POST (a recusa antes do aceite invalida o atraso). */
+    novaEntrega() {
+      epocaEntrega += 1;
+    },
+    /** `openTurn` fiel: o turno aceito é o dono do próximo aviso. */
+    abrirTurno(turno) {
+      turnoAtual = String(turno || '');
+    },
+  };
+}
+
+/* `opencode-provider-auth.mts:15`: só os provedores que o app mostra pelo nome. */
+const ROTULO_PROVEDOR_TUTOR = {openai: 'opencodeProviders.chatgpt', xai: 'opencodeProviders.grok'};
 
 /** @param {string} modelo `provider/id` do turno @returns {string} */
 function mensagemRecusaConta(modelo) {
@@ -2898,8 +3100,8 @@ function mensagemRecusaConta(modelo) {
   const corte = bruto.indexOf('/');
   const provedor = corte > 0 ? bruto.slice(0, corte).trim() : '';
   if (!provedor) return MSG_CONTA_SEM_PROVEDOR;
-  const rotulo = ROTULO_PROVEDOR_TUTOR[/** @type {keyof typeof ROTULO_PROVEDOR_TUTOR} */ (provedor)] || provedor;
-  return `Reconecte o ${rotulo} em Configurações → Pastas e programas e envie de novo.`;
+  const rotulo = ROTULO_PROVEDOR_TUTOR[/** @type {keyof typeof ROTULO_PROVEDOR_TUTOR} */ (provedor)];
+  return marcaCatalogo('opencode.event.providerAuth', {provider: rotulo ? marcaCatalogo(rotulo) : provedor});
 }
 
 /* Tutor da casca (Etapas B.3/B.8): tradução pura dos quadros SSE do
@@ -3380,13 +3582,17 @@ function imagemMarcadaParaInjetar(nome, argumentos, imagens) {
  * @param {{emitir: (evento: Record<string, unknown>) => void, conversationId: string,
  *   agora?: () => number, aoIgnorar?: (tipo: string) => void,
  *   aoRecusarPermissao?: (id: string, dados: Record<string, unknown>) => void,
- *   aoRecusarModelo?: (info: {turnKey: string, model: string}) => void}} deps a saída de eventos
+ *   aoRecusarModelo?: (info: {turnKey: string, model: string}) => void,
+ *   aoAbrirTurno?: (runId: string, modelo: string) => void,
+ *   aoRegistrarLog?: (linha: string) => void}} deps a saída de eventos
  * @returns {{aguardarAceite: () => void, abrirTurno: (runId: string, modelo?: string) => void,
  *   recusar: () => void, receberSse: (tipo: string, dados: Record<string, unknown>) => void,
  *   fecharSse: () => void, ocupado: () => boolean, compactando: () => boolean,
- *   aguardarCompactacao: () => Promise<string>, permissoesPendentes: () => string[]}}
+ *   compactacaoEmEspera: () => boolean,
+ *   aguardarCompactacao: () => Promise<string>, abandonarCompactacao: () => string,
+ *   permissoesPendentes: () => string[]}}
  */
-function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), aoIgnorar = () => {}, aoRecusarPermissao = () => {}, aoRecusarModelo = () => {}}) {
+function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), aoIgnorar = () => {}, aoRecusarPermissao = () => {}, aoRecusarModelo = () => {}, aoAbrirTurno = () => {}, aoRegistrarLog = () => {}}) {
   /** @type {Map<string, {text: string, thinking: string, startedAt: number, tools: Array<Record<string, unknown>>}>} */
   const partes = new Map();
   /** @type {Set<string>} */
@@ -3565,16 +3771,53 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
     emitirPi({type: 'desk_warn', code: 'OPENCODE_COMPACTED', message: MSG_COMPACTADA});
   }
 
-  /** @param {Record<string, unknown>} _dados o miolo de `compaction.failed` */
-  function compactacaoFalhou(_dados) {
+  /** @param {Record<string, unknown>} dados o miolo de `compaction.failed` */
+  function compactacaoFalhou(dados) {
     compactandoAtivo = false;
+    const bruto = dados.error;
+    const detalhe = typeof bruto === 'string' ? bruto : JSON.stringify(bruto ?? '');
+    aoRegistrarLog(`compactação falhou: ${redigirDetalheDoErro(detalhe)}`);
     if (esperaCompactacao) {
       const espera = esperaCompactacao;
       esperaCompactacao = null;
-      espera.rejeitar(new Error(MSG_COMPACTACAO_FALHOU));
+      espera.rejeitar(Object.assign(new Error(MSG_COMPACTACAO_FALHOU), {notSent: false}));
       return;
     }
     emitirPi({type: 'desk_error', code: 'OPENCODE_COMPACT_FAILED', message: MSG_COMPACTACAO_FALHOU, fatal: false});
+  }
+
+  /**
+   * Falha do provedor no turno (o `fromReader` de `opencode-adapter.cjs` com
+   * `providerFailureMessage`/`turnErrorPayload` de `opencode-failure.mts`): a
+   * recusa de modelo troca a escolha e marca o turno; a conta recusada marca
+   * com o provedor do turno; o resto vira `desk_error` não fatal com a frase
+   * da classe. O detalhe cru do provedor vai só ao desk.log, redigido.
+   * @param {unknown} falha @param {'OPENCODE_TURN_FAILED' | 'OPENCODE_SESSION_ERROR'} codigo
+   */
+  function falhaDoTurno(falha, codigo) {
+    if (ehRecusaDeModelo(falha)) {
+      aoRegistrarLog(`erro do provedor: ${redigirDetalheDoErro(JSON.stringify(falha))}`);
+      emitirPi({type: 'turn_mark', turnKey: runId, message: MSG_MODELO_INDISPONIVEL, at: agora()});
+      aoRecusarModelo({turnKey: runId, model: modeloDoTurno});
+      return liquidar({isError: true});
+    }
+    if (ehRecusaDeConta(falha)) {
+      const detalhe = detalheDoErro(falha);
+      if (detalhe) aoRegistrarLog(`erro do provedor: ${redigirDetalheDoErro(detalhe)}`);
+      emitirPi({type: 'turn_mark', turnKey: runId, message: mensagemRecusaConta(modeloDoTurno), at: agora()});
+      return liquidar({isError: true});
+    }
+    const carga = cargaDeErroDoTurno(falha);
+    if (carga.detalhe) aoRegistrarLog(`erro do provedor: ${redigirDetalheDoErro(carga.detalhe)}`);
+    if (aberto) {
+      emitirPi({
+        type: 'desk_error',
+        code: codigo,
+        message: permissaoRecusadaNoTurno ? MSG_PERMISSAO_RECUSADA : carga.mensagem,
+        fatal: false,
+      });
+    }
+    return liquidar({isError: true});
   }
 
   /** @param {Record<string, unknown>} dados o miolo do quadro SSE */
@@ -3662,40 +3905,19 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
       return;
     }
     if (tipo === 'session.compaction.ended') return compactacaoTerminou(dados);
-    if (tipo === 'session.compaction.failed') return compactacaoFalhou();
+    if (tipo === 'session.compaction.failed') return compactacaoFalhou(dados);
     if (tipo === 'session.execution.succeeded') return liquidar({});
     if (tipo === 'session.execution.interrupted') return liquidar({cancelled: true});
     if (tipo === 'session.step.failed') { falhaDoPasso = dados.error ?? null; return; }
     if (tipo === 'session.execution.failed') {
       const falha = dados.error ?? falhaDoPasso;
       falhaDoPasso = null;
-      if (ehRecusaDeModelo(falha)) {
-        emitirPi({type: 'turn_mark', turnKey: runId, message: MSG_MODELO_INDISPONIVEL, at: agora()});
-        aoRecusarModelo({turnKey: runId, model: modeloDoTurno});
-        return liquidar({isError: true});
-      }
-      if (ehRecusaDeConta(falha)) {
-        emitirPi({type: 'turn_mark', turnKey: runId, message: mensagemRecusaConta(modeloDoTurno), at: agora()});
-        return liquidar({isError: true});
-      }
-      if (aberto) {
-        emitirPi({
-          type: 'desk_error',
-          message: permissaoRecusadaNoTurno ? MSG_PERMISSAO_RECUSADA : mensagemFalhaProvedor(falha),
-          fatal: false,
-        });
-      }
-      return liquidar({isError: true});
+      return falhaDoTurno(falha, 'OPENCODE_TURN_FAILED');
     }
     if (tipo === 'session.error') {
-      if (aberto) {
-        emitirPi({
-          type: 'desk_error',
-          message: permissaoRecusadaNoTurno ? MSG_PERMISSAO_RECUSADA : 'O tutor não conseguiu concluir a resposta.',
-          fatal: false,
-        });
-      }
-      return liquidar({isError: true});
+      /* O `sessionError` fiel: a recusa de modelo pelo `session.error` segue o
+         mesmo caminho do `execution.failed`; o resto vira o erro classificado. */
+      return falhaDoTurno(dados.error ?? {}, 'OPENCODE_SESSION_ERROR');
     }
     if (tipo === 'session.idle') return liquidar({});
     if (tipo === 'message.updated') {
@@ -3715,6 +3937,7 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
     abrirTurno(novoRunId, modelo = '') {
       runId = String(novoRunId || '');
       modeloDoTurno = String(modelo || '');
+      aoAbrirTurno(runId, modeloDoTurno);
       aberto = true;
       bloqueado = false;
       permissaoRecusadaNoTurno = false;
@@ -3741,18 +3964,30 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
       if (esperaCompactacao) {
         const espera = esperaCompactacao;
         esperaCompactacao = null;
-        espera.rejeitar(new Error(MSG_COMPACTACAO_FALHOU));
+        espera.rejeitar(Object.assign(new Error(MSG_COMPACTACAO_PERDIDA), {uncertain: true, notSent: false}));
       }
       liquidar({uncertain: true});
     },
     ocupado() { return aberto; },
     compactando() { return compactandoAtivo || esperaCompactacao !== null; },
+    /** Há espera manual armada (`compactions.current` fiel)? */
+    compactacaoEmEspera() { return esperaCompactacao !== null; },
     /** Arma a espera do resumo da compactação manual (o `tracker.begin()`). */
     aguardarCompactacao() {
-      if (esperaCompactacao) return Promise.reject(new Error(MSG_COMPACTACAO_FALHOU));
+      if (esperaCompactacao) return Promise.reject(Object.assign(new Error(MSG_COMPACTACAO_OCUPADA), {notSent: true}));
       return new Promise((resolver, rejeitar) => {
         esperaCompactacao = {reason: 'manual', texto: '', resolver, rejeitar};
       });
+    },
+    /** `abandon` fiel: recusa HTTP, falha do POST ou timeout do pedido soltam
+     *  a espera sem resolver pedido; devolve o resumo parcial acumulado.
+     *  @returns {string} */
+    abandonarCompactacao() {
+      if (!esperaCompactacao) return '';
+      const espera = esperaCompactacao;
+      esperaCompactacao = null;
+      espera.resolver(espera.texto);
+      return espera.texto;
     },
     permissoesPendentes() { return [...permissoes.keys()]; },
   };
@@ -7947,6 +8182,11 @@ const QUADRO_CORE_TEXTO = "// GERADO de core/quadroview.bend por `bun core/build
 const CSS_ROTEIRO = ".qr{\n --plot-1:var(--mesa-chart-1);--plot-2:var(--mesa-chart-2);--plot-3:var(--mesa-chart-3);--plot-5:var(--mesa-chart-5);\n --r-md:var(--mesa-radius);--r-round:999px;\n --qr-text-small:11px;--qr-text-medium:12px;--qr-text-large:13px;\n padding:12px\n}\n/* #327: ampliado, o roteiro usa a tela larga (antes parava em 960px) e o\n   desenho cresce até 1,6× a largura natural. */\nhtml[data-display=\"fullscreen\"] #mesa-activity-root:has(.qr){width:min(100%,1280px)}\nhtml[data-display=\"fullscreen\"] .qr{--qr-escala:1.6}\n/* O título começa no mesmo lugar em todo roteiro: centralizado na vertical ele\n   subia e descia conforme a altura do desenho (Busca binária x Árvore). */\nhtml[data-display=\"fullscreen\"]:has(.qr){align-content:start}\n.qr [hidden]{display:none}\n.qr-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin-bottom:10px}\n.qr-head h1{margin:0}\n.qr-transporte{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:12px}\n.qr-transporte button{flex:none;padding-inline:8px}\n.qr-transporte [data-r=\"play\"]{min-width:62px}\n/* Rodada 3 (achado 11): o trilho era uma barra cinza espessa de marcos com um\n   pino minúsculo na ponta — o aluno não percebia que ali se avança passo a\n   passo. Agora o progresso anda no acento sobre o trilho restante dos marcos\n   (cada marco segue com a sua dica) e o pino é um botão redondo de 18px, como\n   o botão do controle deslizante padrão. #629: 10px de margem dos dois lados\n   — o raio do pino (9px) nos extremos fica na margem e não passa por baixo do\n   botão → nem do \"1 / 12\" (respiro ≥ 4px coberto pelo quadro-roteiro-ui). */\n.qr-scrub{position:relative;display:flex;align-items:center;gap:2px;flex:1 1 140px;min-width:140px;height:30px;margin-inline:10px;cursor:ew-resize;touch-action:none}\n.qr-scrub::before{content:\"\";position:absolute;inset-inline-start:0;top:50%;width:var(--qr-progresso,0%);height:4px;border-radius:var(--r-round);background:var(--mesa-accent);transform:translateY(-50%)}\n.qr-scrub:focus-visible{outline:2px solid var(--mesa-accent);outline-offset:2px}\n.qr-marco{height:4px;flex-basis:0;border-radius:var(--r-round);background:var(--mesa-input)}\n.qr-pino{position:absolute;z-index:1;top:50%;inset-inline-start:var(--qr-progresso,0%);box-sizing:border-box;width:18px;height:18px;border-radius:var(--r-round);background:var(--mesa-accent);border:2px solid var(--mesa-card);box-shadow:0 0 0 2px var(--mesa-card);transform:translate(-50%,-50%);pointer-events:none}\n.qr-scrub:hover .qr-pino{transform:translate(-50%,-50%) scale(1.15)}\n.qr-ask{margin-left:auto}\n.qr-read{white-space:nowrap;color:var(--mesa-muted);font:var(--qr-text-small) var(--mesa-font-mono)}\n/* #327: o código fica na largura das linhas dele e o palco leva o resto; sem\n   espaço para os dois (palco abaixo de 320px), o código vai para cima e o palco\n   para baixo, em vez de o código ganhar rolagem lateral. */\n.qr-grid{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}\n.qr-code{flex:1 1 auto;max-width:100%;overflow:auto;padding:8px 0;border:1px solid var(--mesa-border);border-radius:var(--r-md);background:var(--mesa-code-bg);color:var(--mesa-code-fg);font:var(--qr-text-medium)/1.6 var(--mesa-font-mono)}\n.qr-linha{display:flex;gap:9px;min-width:max-content;padding:0 8px;border-inline-start:2px solid transparent;white-space:pre}\n.qr-linha[aria-current]{border-inline-start-color:var(--mesa-accent);background:var(--mesa-hover)}\n.qr-num{min-width:2ch;text-align:right;color:var(--mesa-muted);user-select:none}\n.qr-col{flex:999 1 320px;min-width:0}\n.qr-stage{display:block;width:100%;height:auto;margin:0 auto 10px;font-family:var(--mesa-font-mono);overflow:visible}\n.est-cel{fill:var(--mesa-card);stroke:var(--mesa-input);stroke-width:1}\n.est-cel.atual{stroke:var(--mesa-accent);stroke-width:2}\n.est-cel.achado{fill:var(--mesa-accent);stroke:var(--mesa-accent)}\n.est-val,.est-no-t{font-size:var(--qr-text-large);fill:var(--mesa-fg)}\n.est-val.achado{fill:var(--mesa-accent-fg)}\n.est-idx{font-size:var(--qr-text-small);fill:var(--mesa-muted)}\n.est-nome,.est-ptr-t{font-size:var(--qr-text-medium);fill:var(--mesa-muted)}\n.est-aresta,.est-no{stroke:var(--mesa-input);stroke-width:1.5}\n.est-aresta{fill:none}\n.est-no{fill:var(--mesa-card)}\n.est-no.caminho,.est-no.atual{fill:var(--mesa-hover);stroke:var(--mesa-muted)}\n.est-aresta.caminho{stroke:var(--mesa-accent);stroke-width:2}\n.est-cursor{fill:none;stroke:var(--mesa-accent);stroke-width:2}\n.est-no.novo{stroke:var(--plot-3);stroke-width:2}\n.est-no-t.novo{fill:var(--plot-3)}\n.qr-stage [data-k]{transition:transform 320ms ease,opacity 200ms linear,fill 200ms linear,stroke 200ms linear,stroke-width 200ms linear,d 320ms ease}\n@media (prefers-reduced-motion:reduce){.qr-stage [data-k]{transition:none}}\n.qr-row{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px}\n.qr-pilha{display:grid;align-content:start;gap:4px;flex:1;min-width:120px;color:var(--mesa-muted)}\n.qr-chamada,.qr-var{padding:3px 6px;border:1px solid var(--mesa-border);border-radius:var(--r-md);font:var(--qr-text-medium)/1.4 var(--mesa-font-mono);overflow-wrap:anywhere}\n.qr-chamada.topo,.qr-var.mudou{border-color:var(--mesa-accent);background:var(--mesa-hover);color:var(--mesa-fg)}\n.qr-vars{display:flex;flex:1 1 150px;flex-wrap:wrap;gap:4px}\n.qr-var{display:flex;gap:6px;color:var(--mesa-muted)}\n.qr-var b{color:var(--mesa-fg)}\n.qr-nota{margin:10px 0;min-height:1.5em;color:var(--mesa-fg);overflow-wrap:anywhere}\n.qr-entradas{display:flex;align-items:center;flex-wrap:wrap;gap:8px}\n.qr-entrada{flex:none;flex-direction:row;align-items:center;max-width:100%}\n.qr-entrada input{field-sizing:content;min-width:8ch;max-width:100%;font-family:var(--mesa-font-mono)}\n@media (max-width:590px){\n .qr-code{font-size:var(--qr-text-small)}\n}\n.qr-sheet .qr-stage [data-k]{transition:none}\n.qr-sheet-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}\n.qr-sheet-grid.uma{grid-template-columns:minmax(0,1fr)}\n.qr-quadro{margin:0;padding:8px;border:1px solid var(--mesa-border);border-radius:var(--r-md);background:var(--mesa-card);display:flex;flex-direction:column;gap:6px}\n.qr-quadro .qr-stage{margin:0}\n.qr-quadro-legenda{font:var(--qr-text-small)/1.4 var(--mesa-font-mono);color:var(--mesa-muted);overflow-wrap:anywhere}\n.qr-quadro-texto{padding:6px 8px;border-radius:var(--r-md);background:var(--mesa-code-bg);color:var(--mesa-code-fg);font:var(--qr-text-small)/1.5 var(--mesa-font-mono);overflow-wrap:anywhere}\n.qr-quadro-texto p{margin:4px 0 0;color:var(--mesa-fg);font-family:inherit}\n/* Revisão do Lucas (2026-12-04): na aba larga da Livre o roteiro ficava\n   \"largado\", o código num canto e o desenho solto no meio de uma área grande.\n   Com espaço (o iframe passa de 760px), o roteiro tem largura máxima e fica\n   centrado, e o palco com as chamadas, as variáveis e a nota vira um painel ao\n   lado do código. No chat (estreito) nada muda. */\n@media (min-width:760px){\n .qr{box-sizing:border-box;max-width:1120px;margin-inline:auto}\n .qr-grid{flex-wrap:nowrap}\n .qr-code{flex:0 1 auto}\n .qr-col{padding:12px 16px;border:1px solid var(--mesa-border);border-radius:var(--r-md);background:var(--mesa-card)}\n}\n";
 const TEXTOS_ROTEIRO_PT = {"rodar":"Rodar","pausar":"Pausar","anterior":"Passo anterior","proximo":"Próximo passo","scrub":"Linha do tempo","codigo":"Código","aplicar":"E se…","visual":"Palco: {titulo}","leitura":"{passo} / {total}","passo":"Passo {passo} de {total}","erroEntrada":"Entrada inválida: {erro}","tamanhoEstado":"O estado de reprodução tem {bytes} bytes; o máximo é {max}.","pilhaTitulo":"Pilha","vazia":"Vazia","campo":"{campo}: recebi {valor}; esperado {formato}","texto":"texto não vazio","objeto":"objeto","valor":"número finito, texto, booleano ou null","lista":"lista","inteiro":"inteiro","noId":"id de um nó existente","raiz":"árvore sem raiz","lado":"lado livre","pilha":"pilha com pelo menos um item","umaPilha":"somente uma pilha por roteiro","sincrono":"roteiro síncrono","naoDeterminista":"duas gravações com as mesmas entradas ficaram diferentes","avisoSemNota":"passo sem nota","avisoNotaLonga":"nota com {encontrado} caracteres; o limite é {limite}","avisoLinhaFora":"linha {encontrado} fora do código; o código vai de 1 a {limite}","avisoPassoIgual":"passo igual ao anterior; o aluno avança e nada muda","avisoVetor":"vetor com {encontrado} células; o quadro lê bem até {limite}","avisoArvoreNiveis":"árvore com {encontrado} níveis; o quadro lê bem até {limite}","avisoArvoreLargura":"árvore com {encontrado} nós lado a lado; o quadro lê bem até {limite}","avisoPilha":"pilha com {encontrado} chamadas; o quadro lê bem até {limite}","avisoItemPilha":"chamada na pilha com {encontrado} caracteres; o limite é {limite}","avisoPassos":"{encontrado} passos; acima de {limite} fica longo demais","folhaPassos":"{total} passos","folhaPasso":"passo {passo}","perguntar":"Perguntar aqui","perguntaRotulo":"Roteiro · linha {linha} · passo {passo} de {total}","perguntaRotuloRamo":"Ramo · linha {linha} · passo {passo} de {total}","perguntaLinha":"Linha","perguntaVariaveis":"Variáveis","perguntaPilha":"Pilha","perguntaTopo":"{itens} (topo primeiro)","perguntaVetor":"Vetor","perguntaArvore":"Árvore","perguntaEntrada":"Entrada","perguntaPasso":"Passo","perguntaPassoNota":"{passo} de {total}: {nota}","perguntaRamo":"Ramo","perguntaRamoNota":"outra execução com a entrada nova; a sua não muda","perguntaFaixa":"faixa {lo} a {hi}","perguntaMarca":"{estado} em {i}","perguntaAtual":"atual {valor}"};
 const TEXTOS_ROTEIRO_EN = {"rodar":"Play","pausar":"Pause","anterior":"Previous step","proximo":"Next step","scrub":"Timeline","codigo":"Code","aplicar":"What if…","visual":"Stage: {titulo}","leitura":"{passo} / {total}","passo":"Step {passo} of {total}","erroEntrada":"Invalid input: {erro}","tamanhoEstado":"Playback state is {bytes} bytes; the maximum is {max}.","pilhaTitulo":"Call stack","vazia":"Empty","campo":"{campo}: received {valor}; expected {formato}","texto":"non-empty text","objeto":"object","valor":"finite number, text, boolean, or null","lista":"array","inteiro":"integer","noId":"ID of an existing node","raiz":"tree without a root","lado":"unoccupied side","pilha":"stack with at least one item","umaPilha":"only one stack per script","sincrono":"synchronous script","naoDeterminista":"two recordings differed for the same inputs","avisoSemNota":"step without a note","avisoNotaLonga":"note has {encontrado} characters; limit is {limite}","avisoLinhaFora":"line {encontrado} outside the code; code spans lines 1 to {limite}","avisoPassoIgual":"step is identical to the previous one; advancing changes nothing","avisoVetor":"array has {encontrado} cells; the board reads well up to {limite}","avisoArvoreNiveis":"tree has {encontrado} levels; the board reads well up to {limite}","avisoArvoreLargura":"tree has {encontrado} nodes side by side; the board reads well up to {limite}","avisoPilha":"call stack has {encontrado} frames; the board reads well up to {limite}","avisoItemPilha":"stack frame has {encontrado} characters; limit is {limite}","avisoPassos":"{encontrado} steps; above {limite} is too long","folhaPassos":"{total} steps","folhaPasso":"step {passo}","perguntar":"Ask here","perguntaRotulo":"Script · line {linha} · step {passo} of {total}","perguntaRotuloRamo":"Branch · line {linha} · step {passo} of {total}","perguntaLinha":"Line","perguntaVariaveis":"Variables","perguntaPilha":"Stack","perguntaTopo":"{itens} (top first)","perguntaVetor":"Array","perguntaArvore":"Tree","perguntaEntrada":"Input","perguntaPasso":"Step","perguntaPassoNota":"{passo} of {total}: {nota}","perguntaRamo":"Branch","perguntaRamoNota":"another run with the new input; yours does not change","perguntaFaixa":"range {lo} to {hi}","perguntaMarca":"{estado} at {i}","perguntaAtual":"current {valor}"};
+
+/* GERADO por scripts/gerar-line-height-normal.mjs — não editar à mão.
+   CSS de line-height normal medido (fiel × WebKit) para as folhas fiéis de
+   casca-real/src; o shim aplica em #shim-line-height-normal. */
+const CSS_LINE_HEIGHT_NORMAL = ".activity-status{line-height:16px}.activity-action{line-height:16px}#expression{line-height:16px}.calc-unit{line-height:14.5px}.calc-angle{line-height:16px}.calc-seg button{line-height:14.5px}.pdf-seg button{line-height:14.5px}.calc-hist-head h3{line-height:14.5px}#calc-clear{line-height:14.5px}.calc-hist-empty{line-height:14.5px}#calc-history{line-height:14.5px}#calc-history button{line-height:14.5px}.calc-tips{line-height:14.5px}.goes-along{line-height:14.5px}.goes-along button{line-height:14.5px}.mention-chip{line-height:16px}.piece-ask-chip{line-height:16px}.piece-ask-payload{line-height:16px}.composer-actions button{line-height:16px}.attach-pop button{line-height:16px}.phone-pop{line-height:16px}.phone-address{line-height:14.5px}.phone-address code{line-height:14.5px}.phone-network{line-height:14.5px}.phone-network select{line-height:14.5px}#check-note .check-note-pick{line-height:14.5px}.free-limit-note .free-limit-action{line-height:14.5px}#settings-form .cfg-conferir-label{line-height:16px}#settings-form .cfg-conferir-app{line-height:16px}#settings-form .cfg-conferir-back{line-height:16px}#settings-form .check-row-app{line-height:16px}#settings-form .check-row-title{line-height:14.5px}#settings-form .cfg-conferir-foot button{line-height:14.5px}.queue-label{line-height:14.5px}.queue-item{line-height:16px}.queue-edit{line-height:16px}.queue-actions button{line-height:14.5px}#composer-foot>#context-line{line-height:16px}#composer-foot>.model-indicator{line-height:16px}.slash-head{line-height:14.5px}.slash-arg{line-height:14.5px}.slash-desc{line-height:16px}.slash-foot{line-height:14.5px}.conv-head strong{line-height:16px}#conversations-pop>.conv-head strong{line-height:16px}.conv-search{line-height:18.5px}.conv-meta{line-height:14.5px}.conv-preview{line-height:16px}.conv-empty{line-height:16px}.conv-foot .fine{line-height:14.5px}.conv-library{line-height:16px}#context-dock #pick-xopp{line-height:18.5px}#context-dock #ctx-meter{line-height:16px}#context-dock #context-summarize{line-height:18.5px}#link-dialog .link-confirm-host{line-height:18.5px}#image-dialog .image-copy-status:not(:empty){line-height:16px}#end-day-dialog label{line-height:16px}.help-head h2{line-height:19.5px}.help-head .icon-btn{line-height:19.5px}.dialog-close{line-height:19.5px}.help-version{line-height:14.5px}.settings-body label{line-height:16px}.settings-body input[type=\"text\"]{line-height:16px}.cfg-course-head{line-height:16px}#keys-dialog .keys-sub{line-height:16px}#keys-dialog .keys-group h3{line-height:16px}#keys-dialog .keys-label{line-height:16px}#keys-dialog .keys-kbd{line-height:14.5px}#keys-dialog .keys-rec{line-height:16px}#keys-dialog .keys-reset{line-height:14.5px}#keys-dialog .keys-note{line-height:14.5px}#keys-dialog .keys-status{line-height:16px}#image-dialog .image-crop-hint{line-height:16px}.header-actions > button{line-height:16px}.nav-trigger{line-height:16px}#course-tabs button{line-height:18.5px}#palette-field kbd{line-height:14.5px}#ggb-bar strong{line-height:16px}#ggb-bar button{line-height:14.5px}#ggb-bar small{line-height:14.5px}#study-pop .menu-kbd{line-height:14.5px}.nav-pop button{line-height:16px}.model-pop-lead{line-height:16px}#study-context input{line-height:16px}#study-context button{line-height:14.5px}.guide-nav-item{line-height:18.5px}.guide-nav-item::before{line-height:16px}.guide-topic code{line-height:16px}.guide-hit-section{line-height:14.5px}.guide-empty p{line-height:18.5px}.about-lead{line-height:16px}.about-update .update-text{line-height:16px}#update-panel{line-height:16px}#update-panel-actions button{line-height:16px}.about-installer-switch button{line-height:16px}.update-notes{line-height:14.5px}.about-notice .update-text{line-height:16px}.about-notice .notice-btn{line-height:16px}.about-section-head h3{line-height:16px}.component-head{line-height:16px}.component-link{line-height:16px}.component-update{line-height:16px}.component-ahead{line-height:14.5px}.component-wait{line-height:14.5px}.run-line{line-height:16px}.run-command{line-height:14.5px}.about-credits h3{line-height:16px}.about-repo{line-height:14.5px}.about-by{line-height:16px}.livros-zoom-valor{line-height:16px}.livros-numero{line-height:16px}.livros-contagem{line-height:16px}.livros-marcas-grupo{line-height:16px}.livros-marcas-nota{line-height:16px}.livros-marcas-erro{line-height:16px}.livros-blocos-selecao{line-height:16px}.livros-blocos-erro{line-height:16px}.livros-toc-marca{line-height:16px}.livros-tutor-local{line-height:16px}.livros-tutor-motor{line-height:16px}.livros-tutor-divisor{line-height:16px}.livros-tutor-escolha>.model-indicator{line-height:16px}.livros-tutor-chip{line-height:16px}.livros-tutor-erro{line-height:16px}.livros-tutor-aviso{line-height:16px}.livros-resolver{line-height:16px}.livros-quiz{line-height:18.5px}.livros-quiz-head span{line-height:16px}.livros-quiz-foot span{line-height:16px}.livros-card h2{line-height:18.5px}.livros-meta{line-height:16px}.livros-card-rodape{line-height:16px}.livros-achados{line-height:14.5px}.livros-montagem p{line-height:16px}.livros-secoes{line-height:16px}.livros-arxiv{line-height:16px}.mascote .tr-z1{line-height:33.5px}.mascote .tr-z2{line-height:23.5px}.material-empty{line-height:16px}.material-group-head{line-height:16px}.material-group-count{line-height:14.5px}.material-row-folder{line-height:14.5px}#mini-head .mini-course{line-height:16px}.model-empty{line-height:16px}.model-group-title{line-height:14.5px}.model-section-title{line-height:14.5px}.effort-field{line-height:14.5px}.model-default-field{line-height:14.5px}.chat-pop .effort-strip .effort-option{line-height:14.5px}.notebook-count{line-height:16px}.notebook-notes-group{line-height:16px}.notebook-note-date{line-height:16px}.notebook-note-path{line-height:16px}.notebook-note-edit-hint{line-height:16px}#quote-btn{line-height:14.5px}.op-title{line-height:16px}.op-providers .fine{line-height:16px}.op-providers .op-login-text{line-height:16px}.op-sub{line-height:14.5px}.op-status{line-height:14.5px}.op-provider>[data-action]{line-height:16px}.op-provider>.set-link{line-height:16px}.op-instructions{line-height:16px}.op-url code{line-height:14.5px}.op-code input{line-height:16px}.op-key input{line-height:16px}.op-key label{line-height:16px}.op-key-actions button{line-height:16px}.op-code button{line-height:16px}.op-login-body>button{line-height:16px}.op-command code{line-height:14.5px}.op-state-text{line-height:16px}.op-others summary{line-height:16px}.op-select{line-height:16px}.pdf-panel .pdf-printed{line-height:14.5px}.pdf-panel .pdf-printed input{line-height:14.5px}.pdf-panel .pdf-printed button{line-height:14.5px}.pdf-panel .pdf-drop-hint{line-height:19.5px}.nav-section h4{line-height:14.5px}.nav-empty{line-height:16px}.nav-bookmark{line-height:16px}.nav-page{line-height:14.5px}.nav-outline{line-height:16px}.pdf-restore-label{line-height:16px}.pdf-panel>.pdf-title .pdf-select{line-height:18.5px}@container reader-bar (max-width:330px){.pdf-panel>.pdf-title :is(strong,.pdf-select,.page-number){line-height:16px}}.pdf-select{line-height:18.5px}.page-number{line-height:16px}.zoom-label{line-height:14.5px}.more-item{line-height:16px}.more-item.invert::after{line-height:14.5px}.more-zoom{line-height:16px}.more-zoom-fit{line-height:14.5px}.pdf-page::before{line-height:14.5px}.pdf-find input{line-height:16px}.pdf-find button{line-height:16px}.find-count{line-height:14.5px}#chat-restore{line-height:14.5px}.release-badge{line-height:14.5px}.release-signup{line-height:16px}.release-login-body p{line-height:16px}.release-command code{line-height:16px}.release-login-foot{line-height:16px}.review-kicker{line-height:16px}.review-meta{line-height:16px}.review-note-label{line-height:16px}.review-reference-warning{line-height:16px}.review-ref{line-height:16px}.review-ref-label{line-height:16px}.review-ref-page{line-height:16px}.review-ref-page input{line-height:16px}.review-grade-when{line-height:16px}.review-group-title{line-height:16px}.review-row-meta{line-height:16px}#review-draft-status{line-height:14.5px}#settings-dialog .settings-search input{line-height:18.5px}.settings-empty{line-height:18.5px}.set-head h3{line-height:23.5px}.set-link{line-height:16px}.set-group-label{line-height:16px}#settings-form .set-row{line-height:18.5px}.set-text > span:first-child{line-height:18.5px}#settings-form .set-row input[type=\"text\"]{line-height:18.5px}#settings-form .set-row input[type=\"password\"]{line-height:18.5px}#settings-form .set-row input[type=\"search\"]{line-height:18.5px}#settings-form .set-select select{line-height:18.5px}#settings-dialog .settings-search input{line-height:18.5px}#settings-form .set-row.set-check{line-height:18.5px}.fine{line-height:16px}#accent-mode > .set-group-label{line-height:18.5px}.cfg-course-head{line-height:16px}#settings-dialog #cfg-layout .layout-presets-open{line-height:16px}#cfg-layout .set-sec>legend{line-height:16px}#settings-form #cfg-layout .cfg-layout-panel>label{line-height:16px}#settings-form #cfg-layout .cfg-layout-prefer-title{line-height:16px}#settings-form .set-sec[data-sec] .cfg-conferir-label{line-height:18.5px}.settings-hint{line-height:16px}.cfg-tabs-preview{line-height:18.5px}#free-bar>strong{line-height:16px}.free-field{line-height:14.5px}#free-bar input[type=\"text\"]{line-height:18.5px}#free-bar button{line-height:14.5px}#free-bar .free-more-pop button{line-height:16px}#tutor-material-status{line-height:16px}#quadro-tabs button{line-height:16px}#free-empty h2{line-height:19.5px}.pdf-model-caption{line-height:16px}#free-pdf-content{line-height:16px}.pdf-options>legend{line-height:16px}.pdf-view-head{line-height:16px}.pdf-status{line-height:16px}.free-promote-preview{line-height:16px}#study-plan-menu .study-plan-trigger{line-height:18.5px}.study-plan-head{line-height:18.5px}#study-plan-task-limit{line-height:16px}.study-plan-count{line-height:14.5px}#study-plan-pop .study-plan-actions>button{line-height:14.5px}#study-plan-pop .study-plan-add{line-height:16px}.study-plan-notes .study-plan-label{line-height:14.5px}.study-plan-exams h3{line-height:14.5px}.study-plan-exam{line-height:16px}.study-plan-exam-form label{line-height:14.5px}.study-plan-exam-form p{line-height:14.5px}.study-dialog h2{line-height:19.5px}.chat-library-resume strong{line-height:18.5px}.chat-library-topic{line-height:14.5px}.chat-library-row-actions button{line-height:16px}.palette-input{line-height:18.5px}.palette-section{line-height:14.5px}.palette-item kbd{line-height:14.5px}.palette-when{line-height:14.5px}.palette-hint{line-height:14.5px}.sidechat-head-title{line-height:18.5px}#sidechat-context-pop .dialog-actions button{line-height:14.5px}:is(.sidechat-empty,.chat-empty){line-height:16px}.sidechat-warn{line-height:14.5px}#sidechat-activity{line-height:14.5px}.sidechat-request-title{line-height:16px}.sidechat-request-text{line-height:16px}.sidechat-request-error{line-height:16px}.sidechat-option{line-height:14.5px}.sidechat-request-action{line-height:14.5px}.sidechat-request-submit{line-height:14.5px}.sidechat-request-input{line-height:16px}.chat-head .session-title{line-height:18.5px}#new-session-pop .conv-head strong{line-height:16px}.chat-pop button{line-height:18.5px}.chat-pop button[role=\"menuitemcheckbox\"]::after{line-height:14.5px}.chat-pop button .menu-kbd{line-height:14.5px}#ctx-meter{line-height:14.5px}.code-lang{line-height:14.5px}.img-wrap .img-copy{line-height:14.5px}.history-media-note{line-height:16px}.history-media-retry{line-height:16px}.step-output-retry{line-height:16px}.step-output-load{line-height:16px}.step-output-note{line-height:16px}.quiz-details{line-height:14.5px}.quiz-question-block .cq-header{line-height:16px}.quiz-pending{line-height:16px}.quiz-sent{line-height:16px}.quiz-dismissed{line-height:16px}.quiz-note{line-height:16px}.quiz-explain{line-height:16px}.note-heading{line-height:16px}.work-head{line-height:16px}.work-meta{line-height:14.5px}.work-step[data-row=tool] .step-label{line-height:16px}.work-step[data-row=tool] .step-preview{line-height:16px}.work-step[data-row=tool] .step-duration{line-height:14.5px}.step-label{line-height:16px}.step-preview{line-height:16px}.step-link{line-height:16px}.step-domain{line-height:14.5px}#activity{line-height:16px}.chat-find input{line-height:16px}.chat-find button{line-height:16px}.chat-find-count{line-height:14.5px}.work-error-actions{line-height:16px}#undo-notice .undo-notice-text{line-height:16px}#undo-notice .undo-notice-error{line-height:14.5px}#undo-notice .undo-notice-undo{line-height:14.5px}#undo-notice .undo-notice-timer{line-height:14.5px}";
 
 /* Livros da casca (Etapa B.7): estante, leitor, correções do índice, marcas,
    exercício do livro, quiz da seção, prova do capítulo e tutor do livro —
@@ -16341,8 +16581,15 @@ function criarLateral(deps) {
       }
     }
     if (!sessoesProntas.has(descritor.serverId)) {
+      /* Criação leva o modelo como ref `{providerID, id}` como o adaptador
+         fiel (`opencode-adapter.cjs:204-205`). */
+      const modeloLateral = typeof descritor.model === 'string' ? descritor.model : '';
+      const corteModelo = modeloLateral.indexOf('/');
+      const refModelo = corteModelo > 0 && corteModelo < modeloLateral.length - 1
+        ? {providerID: modeloLateral.slice(0, corteModelo), id: modeloLateral.slice(corteModelo + 1)} : null;
       const criada = await deps.tutorHttp('POST', '/api/session', {
         id: descritor.serverId, location: {directory: deps.dirCasca()},
+        ...(refModelo ? {model: refModelo} : {}),
       });
       if (criada.status !== 200 && criada.status !== 201) {
         throw Error(`A sessão lateral foi recusada (HTTP ${criada.status}).`);
@@ -16593,10 +16840,11 @@ function criarLateral(deps) {
     const aindaVivo = () => vivo() && descritor.delivery?.id === promptId;
     tradutorLateral.aguardarAceite();
     /** @type {Record<string, unknown>} */
+    /* O corpo do /prompt não leva `model` na 1.5.3 (opencode-adapter.cjs:396):
+       o modelo do lateral foi por POST /model ou na criação. */
     const corpo = {
       id: idDoFioDeMensagem(promptId), text: mensagem, resume: true,
       ...(imagens.length ? {files: imagens} : {}),
-      ...(descritor.model ? {model: descritor.model.includes('/') ? descritor.model : `opencode/${descritor.model}`} : {}),
     };
     deps.registrarReal('sidechatPrompt', `${mensagem.slice(0, 60)} [imagens=${imagens.length} contexto=${incluirContexto ? 1 : 0}]`);
     let resposta;
@@ -16796,6 +17044,21 @@ function criarLateral(deps) {
       if (entregaIncerta(entrada, entrada.descriptor)) throw Error(t('err.sidechat.uncertain'));
       await garantirCanal(entrada);
       if (tradutorLateral.ocupado()) throw Error(t('err.sidechat.waitTurn'));
+      /* A troca do lateral vai por POST /api/session/<ses>/model como o
+         `switchModel` fiel (`opencode-adapter-controls.mts:178-181`); o
+         descritor só grava depois do servidor aceitar (`onSelection`, :227). */
+      const corte = modelo.indexOf('/');
+      const ref = corte > 0 && corte < modelo.length - 1
+        ? {providerID: modelo.slice(0, corte), id: modelo.slice(corte + 1)} : null;
+      if (ref) {
+        const resposta = await deps.tutorHttp('POST', `/api/session/${encodeURIComponent(entrada.descriptor.serverId)}/model`, {model: ref});
+        if (!resposta || resposta.status < 200 || resposta.status >= 300) {
+          throw Object.assign(
+            Error(`O tutor recusou o modelo ${modelo} (HTTP ${resposta?.status ?? 'sem resposta'}); esperado 2xx.`),
+            {notSent: true, status: resposta?.status},
+          );
+        }
+      }
       entrada.descriptor.model = modelo || null;
       await salvarDescritor(entrada.descriptor);
       deps.registrarReal('sidechatSetModel', `modelo do lateral = ${modelo || '(padrão)'}`);
@@ -18283,6 +18546,13 @@ async function montarInstrucoesTutor(fatos) {
    para ele caber no teto de linhas. Funções de fiação: quem chama entra
    por parâmetro. */
 
+/* `opencode-compaction.cjs:20,140,142-144` da fiel: só 200 com item
+   `compaction` é aceite; 400/401/404/409 provam recusa (`isRefusal` de
+   `opencode-http.cjs:21,142`); o resto é incerteza; o timeout é 240 s. */
+const TEMPO_LIMITE_COMPACTACAO = 240000;
+const STATUS_RECUSA_COMPACTACAO = new Set([400, 401, 404, 409]);
+const COMPACTACAO_ESGOTOU = Symbol('compactacao-esgotou');
+
 /* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha os
    textos catalogados fiéis que o host da 1.5.3 lança quando o programa não
    sobe (`err.opencode.notFound` / `err.opencode.recordMissing` do pt-BR) —
@@ -18669,6 +18939,7 @@ function partesDeImagem(payload) {
  *   cursoDoPrompt?: () => string,
  *   registrarPromptAceito?: (prompt: {id: string, courseId: string, engine: string, model: string, attempt?: number, exercise?: string}) => Promise<void>,
  *   recusaRodada?: () => string | Promise<string>,
+ *   iniciarEntrega?: () => void,
  *   autorizarPdfsChat?: (pdfs: any[]) => Promise<{pdfs: any[], ignorados: string[]}>,
  *   lerResume?: () => Promise<any>,
  *   idiomaUi?: () => string,
@@ -18725,10 +18996,12 @@ function criarMetodosTutor(deps) {
   }
 
   async function gravarNovaSessao(/** @type {any} */ loja) {
-    const gravou = await gravarLojaSessoes(loja);
-    if (!gravou && deps.tutorReal?.()) {
-      throw Error('Não foi possível salvar a nova conversa do tutor. Tente novamente.');
-    }
+    /* Falha ao gravar o descritor só loga e segue, como o recordSessionId fiel
+       (`opencode-session-record.mts:8-10,42-58`; `opencode-adapter.cjs:385-400`;
+       `tutor-prompt-host.cjs:168-171`). A ordem do host fiel fica: grava o
+       descritor antes de trocar a conversa (`session-library-host.cjs:116-119`;
+       `conversations.cjs:230-276`). */
+    await gravarLojaSessoes(loja);
   }
 
   /** O descritor público da sessão (os dois formatos que o renderer lê):
@@ -18761,9 +19034,18 @@ function criarMetodosTutor(deps) {
        1.5.3 — "Conversa N" era nome inventado do porte. */
     const criadaEm = new Date();
     const label = rotuloDataHoraTutor(criadaEm);
+    const modelo = typeof loja.selecao === 'string' && loja.selecao ? loja.selecao : '';
     let id = `ses_local_${loja.counter + 1}`;
     if (deps.tutorReal?.()) {
-      const criada = await tutorHttp('POST', '/api/session', {title: tituloSessaoServidorTutor(), location: {directory: deps.dirCasca()}});
+      /* A criação leva o modelo escolhido como ref `{providerID, id}`
+         (`opencode-adapter.cjs:204-205`), igual ao `controls.ref()` fiel. */
+      const corteModelo = modelo.indexOf('/');
+      const refModelo = corteModelo > 0 && corteModelo < modelo.length - 1
+        ? {providerID: modelo.slice(0, corteModelo), id: modelo.slice(corteModelo + 1)} : null;
+      const criada = await tutorHttp('POST', '/api/session', {
+        title: tituloSessaoServidorTutor(), location: {directory: deps.dirCasca()},
+        ...(refModelo ? {model: refModelo} : {}),
+      });
       id = criada.payload?.data?.id ?? criada.payload?.id ?? '';
       if (criada.status < 200 || criada.status >= 300 || typeof id !== 'string' || !/^ses[A-Za-z0-9_-]{1,80}$/.test(id)) {
         throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
@@ -18771,7 +19053,7 @@ function criarMetodosTutor(deps) {
     }
     loja.counter += 1;
     return {id, path: `tutor/${id}`, label, preview: '', started: criadaEm.getTime(),
-      engine: 'opencode', origin: 'mesa', model: '', instruida: false};
+      engine: 'opencode', origin: 'mesa', model: modelo, instruida: false};
   }
 
   /** Garante a sessão corrente no servidor e a devolve com as mensagens. */
@@ -18932,6 +19214,8 @@ function criarMetodosTutor(deps) {
          `exam.round.noHints` antes de qualquer contato com o tutor. */
       const recusaRodada = typeof deps.recusaRodada === 'function' ? await deps.recusaRodada() : '';
       if (recusaRodada) throw new Error(recusaRodada);
+      /* `deliverPrompt` fiel: `deliveryEpoch` cresce antes do POST, não no aceite. */
+      if (payload?.steer !== true && typeof deps.iniciarEntrega === 'function') deps.iniciarEntrega();
       await garantirTutor();
       /* Os fatos de passividade vão em todo resultado (aceito ou recusado),
          como o `attach` do `promptWithPassivity` fiel; sem fatos, sem campo. */
@@ -18989,17 +19273,19 @@ function criarMetodosTutor(deps) {
       registrarReal('prompt', `${texto.slice(0, 60)} [imagens=${imagens.length} refs=${contexto.bloco ? 1 : 0} pdfs=${pdfs ? 1 : 0}]`);
       const modelos = await lerCatalogoTutor().catch(() => []);
       const selecao = await selecaoCorrenteTutor(modelos).catch(() => null);
-      const pedidoModelo = typeof payload?.model === 'string' ? payload.model : '';
-      const escolhido = (!pedidoModelo || pedidoModelo === selecao?.id)
-        ? selecao : modelos.find((m) => m.id === pedidoModelo);
-      const modelo = escolhido?.id && escolhido?.provider ? `${escolhido.provider}/${escolhido.id}` : pedidoModelo;
+      /* O corpo do /prompt não leva `model` na 1.5.3 (`opencode-adapter.cjs:396`):
+         o modelo vai por POST /api/session/<ses>/model
+         (`opencode-adapter-controls.mts:178-181`) ou na criação
+         (`opencode-adapter.cjs:204-205`); aqui ele é o do descritor da conversa
+         (`tutor-prompt-host.cjs:125`). */
+      const modelo = String(descricao.model || '')
+        || (selecao?.provider && selecao?.id ? `${selecao.provider}/${selecao.id}` : '');
       tradutorTutor.aguardarAceite();
       /** @type {Record<string, unknown>} */
       const corpo = {
         id: idDoFioDeMensagem(typeof payload?.attemptId === 'string' ? payload.attemptId : ''),
         text: texto, resume: true,
         ...(imagens.length ? {files: imagens} : {}),
-        ...(modelo ? {model: modelo.includes('/') ? modelo : `opencode/${modelo}`} : {}),
         ...(payload?.steer === true ? {delivery: 'steer'} : {}),
       };
       const resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/prompt`, corpo);
@@ -19014,7 +19300,7 @@ function criarMetodosTutor(deps) {
          guarda `payload.text` cru, antes do contexto da Mesa; steer incluso,
          resultado de cartão fora — ele não passa por este prompt). */
       deps.lembrarTurnoAluno?.(conversaDoTurno, typeof payload?.text === 'string' ? payload.text : '', turnoRevisavel);
-      ultimoTurno = {serverId, text: texto, files: imagens, modelo: String(corpo.model || '')};
+      ultimoTurno = {serverId, text: texto, files: imagens, modelo: String(modelo || '')};
       /* O contexto só conta como enviado no aceite; a etiqueta da sessão
          ganha o começo da conversa para a biblioteca (o preview do host). */
       if (!descricao.preview && textoBase.trim()) {
@@ -19022,10 +19308,13 @@ function criarMetodosTutor(deps) {
         descricao.label = descricao.label || 'Conversa';
         await gravarLojaSessoes(loja);
       }
-      /* O runId interno é o attemptId do renderer (a Mesa casa o turno
-         e as estatísticas deduplicam por ele); o id do fio (`corpo.id`)
-         é só o que o servidor ordena — medido: com ele no lugar do
-         attemptId, runId e a contagem divergiam (xournal-e2e). */
+      /* O runId interno é o attemptId do renderer (a Mesa casa o turno pelo
+         runId); o id do fio (`corpo.id`) é só o que o servidor ordena — medido:
+         com ele no lugar do attemptId, runId divergia (xournal-e2e). O
+         `attemptId` só serve ao Parar (`service.cjs:427-440`); as estatísticas
+         ganham `id: crypto.randomUUID()` novo a cada aceite
+         (`tutor-prompt-host.cjs:125`), e o dedupe delas é por esse `id`
+         (`statistics.cjs:277-279,407-408`). */
       const idInterno = typeof payload?.attemptId === 'string' && payload.attemptId
         ? payload.attemptId : String(item.id || corpo.id);
       tradutorTutor.abrirTurno(idInterno, modelo);
@@ -19035,7 +19324,7 @@ function criarMetodosTutor(deps) {
         const exercise = capturas.map((/** @type {any} */ imagem) => imagem.exercise)
           .find((/** @type {any} */ valor) => typeof valor === 'string' && valor.trim());
         await deps.registrarPromptAceito({
-          id: idInterno, courseId, engine: 'opencode', model: String(corpo.model || ''),
+          id: globalThis.crypto.randomUUID(), courseId, engine: 'opencode', model: String(modelo || ''),
           ...(capturas.length ? {attempt: 1, exercise} : {}),
         }).catch((erro) => registrarChamada('studyStatsPrompt', String(erro)));
       }
@@ -19255,24 +19544,49 @@ function criarMetodosTutor(deps) {
       if (!tutorLigado()) return stubNomeado('compact')();
       registrarReal('compact', 'POST compact do fake; o resumo resolve pela espera do SSE (compaction.ended)');
       await garantirTutor();
-      const {loja, descricao} = await sessaoCorrenteCompleta();
-      const antes = await usoTutor().catch(() => null);
+      if (tradutorTutor.compactacaoEmEspera()) {
+        throw Object.assign(Error(MSG_COMPACTACAO_OCUPADA), {notSent: true});
+      }
       const espera = tradutorTutor.aguardarCompactacao();
-      const disparo = tutorHttp('POST', `/api/session/${encodeURIComponent(descricao.id)}/compact`, {
-        id: globalThis.crypto?.randomUUID?.() || `msg-c-${Date.now()}`,
+      void espera.catch(() => {});
+      let resposta;
+      try {
+        const {descricao} = await sessaoCorrenteCompleta();
+        resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(descricao.id)}/compact`, {
+          id: idDoFioDeMensagem(), delivery: 'steer',
+        });
+      } catch (erro) {
+        tradutorTutor.abandonarCompactacao();
+        throw erro;
+      }
+      const item = resposta?.payload?.data ?? resposta?.payload;
+      if (resposta?.status !== 200 || item?.type !== 'compaction') {
+        tradutorTutor.abandonarCompactacao();
+        if (STATUS_RECUSA_COMPACTACAO.has(resposta?.status)) {
+          throw Object.assign(Error(MSG_COMPACTACAO_RECUSADA), {notSent: true, status: resposta?.status});
+        }
+        throw Object.assign(Error(MSG_COMPACTACAO_INCONFIRMADA), {uncertain: true, notSent: false, status: resposta?.status});
+      }
+      let temporizador;
+      const tempoEsgotado = new Promise((resolver) => {
+        temporizador = setTimeout(() => resolver(COMPACTACAO_ESGOTOU), TEMPO_LIMITE_COMPACTACAO);
       });
-      const resumo = await Promise.race([
-        espera,
-        disparo.then(async (resposta) => {
-          if (resposta.status === 202 || resposta.status === 200) return espera;
-          throw Error(MSG_COMPACTACAO_FALHOU);
-        }),
-        new Promise((_, rejeitar) => setTimeout(() => rejeitar(Error(MSG_COMPACTACAO_FALHOU)), 120000)),
-      ]);
-      /* B.11 (B8#6): na 1.5.3 o resumo não vira bolha — o renderer só recebe
-         o fim pelo toast e o histórico pula o registro. Aqui fica só a
-         resolução devolvida ao chamador, como o `pi-compact` fiel. */
-      return {summary: resumo.slice(0, 300), tokensBefore: typeof antes?.tokens === 'number' ? antes.tokens : 0};
+      try {
+        const resumo = await Promise.race([espera, tempoEsgotado]);
+        if (resumo === COMPACTACAO_ESGOTOU) {
+          /* `settledResult` fiel (:113-119): timeout devolve o resumo parcial
+             como pendente; o `pi-compact` fiel entrega `{summary, tokensBefore}`
+             com `tokensBefore: 0` (:118, `tutor-session-ipc.cjs:138`). */
+          const parcial = tradutorTutor.abandonarCompactacao();
+          return {summary: String(parcial || '').slice(0, 300), tokensBefore: 0};
+        }
+        /* B.11 (B8#6): na 1.5.3 o resumo não vira bolha — o renderer só recebe
+           o fim pelo toast e o histórico pula o registro. Aqui fica só a
+           resolução devolvida ao chamador, como o `pi-compact` fiel. */
+        return {summary: String(resumo || '').slice(0, 300), tokensBefore: 0};
+      } finally {
+        clearTimeout(temporizador);
+      }
     },
     respond: async (/** @type {any} */ pedido) => {
       if (!tutorLigado()) return stubNomeado('respond')(pedido);
@@ -19324,12 +19638,13 @@ function criarMetodosTutor(deps) {
       if (staged.status !== 200) {
         return {refused: true, code: staged.status >= 500 ? 'RETRY_STAGE_FAILED' : 'RETRY_NOTHING_TO_RETRY'};
       }
+      if (typeof deps.iniciarEntrega === 'function') deps.iniciarEntrega();
       tradutorTutor.aguardarAceite();
+      /* Reenvio também sem `model` no corpo do /prompt (opencode-adapter.cjs:396). */
       const corpo = {
         id: idDoFioDeMensagem(''),
         text: anterior.text, resume: true,
         ...(anterior.files?.length ? {files: anterior.files} : {}),
-        ...(anterior.modelo ? {model: anterior.modelo} : {}),
       };
       const resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(descricao.id)}/prompt`, corpo);
       const item = resposta.payload?.data ?? resposta.payload;
@@ -19626,6 +19941,113 @@ async function medirMetricasFontesPre(documento, tamanhoFontePx) {
 }
 
 /**
+ * Lê a sonda da fiel sem o override de line-height do próprio shim: no boot
+ * o `<style>` ainda não existe, mas numa troca de degrau em sessão ele já
+ * está no head e venceria a folha da fiel no seletor `.message pre`.
+ * @param {Document} documento
+ * @returns {{tamanhoFontePx: number, linhaComputadaPx: number}}
+ */
+function lerLinhaFielPreSemOverride(documento) {
+  const estiloShim = documento.getElementById('shim-pre-mono');
+  const regrasAtuais = estiloShim ? estiloShim.textContent : '';
+  if (estiloShim) estiloShim.textContent = '';
+  try {
+    return lerLinhaComputadaFielPre(documento);
+  } finally {
+    if (estiloShim) estiloShim.textContent = regrasAtuais;
+  }
+}
+
+/**
+ * Deriva a linha do pre no estado corrente do documento: a única dona da
+ * conta é `derivarLinhaPre`, alimentada pela sonda da fiel e pelas métricas
+ * do motor no font-size vigente (os degraus mudam o font-size em sessão).
+ * @param {Document} documento
+ * @returns {Promise<number>}
+ */
+async function derivarLinhaPreDoDocumento(documento) {
+  const {tamanhoFontePx, linhaComputadaPx} = lerLinhaFielPreSemOverride(documento);
+  const metricas = await medirMetricasFontesPre(documento, tamanhoFontePx);
+  return derivarLinhaPre(linhaComputadaPx, metricas.menlo, metricas.plex);
+}
+
+/**
+ * Monta o texto do `<style>` de pre/kw para a linha derivada (ou o resto do
+ * override sem linha, quando a derivação falha).
+ * @param {number|null} linhaDerivada
+ * @returns {string}
+ */
+function montarRegrasPreMono(linhaDerivada) {
+  const regraPre = linhaDerivada === null
+    ? '.message pre,.message .codeblock pre{font-family:var(--font-mono)}'
+    : `.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:${linhaDerivada}px}`;
+  return regraPre + '.message [data-hl="kw"]{-webkit-text-stroke:0.5px currentColor}';
+}
+
+/**
+ * @param {number|null} linhaDerivada
+ * @param {string} verbo 'aplicado' no boot, 'atualizado' na troca de degrau
+ * @returns {string}
+ */
+function textoLogPreMono(linhaDerivada, verbo) {
+  return linhaDerivada === null
+    ? `override de pre/código ${verbo} sem derivação de linha (pre Plex Mono; kw text-stroke 0,5px; sem paddings KaTeX)`
+    : `override de pre/código ${verbo} (pre Plex Mono/${linhaDerivada}px derivado; kw text-stroke 0,5px; sem paddings KaTeX)`;
+}
+
+/**
+ * @param {unknown} erro
+ * @param {(metodo: string, detalhe?: unknown) => void} registrarReal
+ */
+function registrarFalhaDerivacaoPreMono(erro, registrarReal) {
+  registrarReal('preMono', `derivação da linha do pre falhou: ${String(erro && erro.message || erro)}`);
+}
+
+/**
+ * @param {Document} documento
+ * @param {number|null} linhaDerivada
+ * @param {(metodo: string, detalhe?: unknown) => void} registrarReal
+ */
+function gravarRegrasAtualizadasPreMono(documento, linhaDerivada, registrarReal) {
+  const estilo = documento.getElementById('shim-pre-mono');
+  if (!estilo) return;
+  estilo.textContent = montarRegrasPreMono(linhaDerivada);
+  registrarReal('preMono', textoLogPreMono(linhaDerivada, 'atualizado'));
+}
+
+/**
+ * Acompanha `data-reading-size`/`data-code-size` em `<html>`: na fiel a
+ * linha muda por CSS puro (`font-size:var(--reading-code-size)` com
+ * `line-height:1.55` sem unidade), então cada troca re-deriva pelo mesmo
+ * dono. Só a última geração grava (corrida entre `document.fonts.load` de
+ * trocas seguidas).
+ * @param {Document} documento
+ * @param {(metodo: string, detalhe?: unknown) => void} registrarReal
+ */
+function instalarObservadorTamanhoPre(documento, registrarReal) {
+  const janela = documento.defaultView || (typeof window !== 'undefined' ? window : null);
+  const Observador = (janela && janela.MutationObserver) || (typeof MutationObserver === 'function' ? MutationObserver : null);
+  const raiz = documento.documentElement;
+  if (typeof Observador !== 'function' || !raiz || typeof raiz !== 'object') return;
+  let geracao = 0;
+  const recalcular = async () => {
+    const vigente = ++geracao;
+    let linhaDerivada = null;
+    try {
+      linhaDerivada = await derivarLinhaPreDoDocumento(documento);
+    } catch (erro) {
+      if (vigente !== geracao) return;
+      registrarFalhaDerivacaoPreMono(erro, registrarReal);
+      gravarRegrasAtualizadasPreMono(documento, null, registrarReal);
+      return;
+    }
+    if (vigente === geracao) gravarRegrasAtualizadasPreMono(documento, linhaDerivada, registrarReal);
+  };
+  const observador = new Observador(() => { void recalcular(); });
+  observador.observe(raiz, {attributes: true, attributeFilter: ['data-reading-size', 'data-code-size']});
+}
+
+/**
  * Overrides do bloco pre/código/KaTeX medidos no par travado (fiel 1.5.3 ×
  * porte, claro e escuro):
  *  - `pre`: a fiel deixa o `pre` com o `monospace` padrão do Chromium
@@ -19654,24 +20076,17 @@ async function aplicarEstiloPreMono(documento, registrarReal = () => {}) {
   if (documento.getElementById('shim-pre-mono')) return;
   let linhaDerivada = null;
   try {
-    const {tamanhoFontePx, linhaComputadaPx} = lerLinhaComputadaFielPre(documento);
-    const metricas = await medirMetricasFontesPre(documento, tamanhoFontePx);
-    linhaDerivada = derivarLinhaPre(linhaComputadaPx, metricas.menlo, metricas.plex);
+    linhaDerivada = await derivarLinhaPreDoDocumento(documento);
   } catch (erro) {
-    registrarReal('preMono', `derivação da linha do pre falhou: ${String(erro && erro.message || erro)}`);
+    registrarFalhaDerivacaoPreMono(erro, registrarReal);
   }
   if (documento.getElementById('shim-pre-mono')) return;
-  const regraPre = linhaDerivada === null
-    ? '.message pre,.message .codeblock pre{font-family:var(--font-mono)}'
-    : `.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:${linhaDerivada}px}`;
   const estilo = documento.createElement('style');
   estilo.id = 'shim-pre-mono';
-  estilo.textContent = regraPre
-    + '.message [data-hl="kw"]{-webkit-text-stroke:0.5px currentColor}';
+  estilo.textContent = montarRegrasPreMono(linhaDerivada);
   documento.head.appendChild(estilo);
-  registrarReal('preMono', linhaDerivada === null
-    ? 'override de pre/código aplicado sem derivação de linha (pre Plex Mono; kw text-stroke 0,5px; sem paddings KaTeX)'
-    : `override de pre/código aplicado (pre Plex Mono/${linhaDerivada}px derivado; kw text-stroke 0,5px; sem paddings KaTeX)`);
+  registrarReal('preMono', textoLogPreMono(linhaDerivada, 'aplicado'));
+  instalarObservadorTamanhoPre(documento, registrarReal);
 }
 
 /**
@@ -23057,9 +23472,9 @@ function registrarChamada(nome, detalhe) {
   void invoke('registrar_log', {mensagem: `SUMMA_CASCA ${linha}`}).catch(() => {});
 }
 
-/** Chamada real do B.2: mesmo destino do stub, prefixo REAL para o log separar. @param {string} nome @param {unknown} detalhe */
-function registrarReal(nome, detalhe) {
-  const linha = `REAL desk.${nome} ${detalhe === undefined ? '' : JSON.stringify(detalhe)?.slice(0, 160) ?? ''}`;
+/** Chamada real do B.2: mesmo destino do stub, prefixo REAL para o log separar. @param {string} nome @param {unknown} detalhe @param {number} [limite] */
+function registrarReal(nome, detalhe, limite = 160) {
+  const linha = `REAL desk.${nome} ${detalhe === undefined ? '' : JSON.stringify(detalhe)?.slice(0, limite) ?? ''}`;
   if (!chamadas.includes(linha)) chamadas.push(linha);
   console.info(`[casca-b2] ${linha}`);
   void invoke('registrar_log', {mensagem: `SUMMA_CASCA ${linha}`}).catch(() => {});
@@ -23097,8 +23512,6 @@ function caminhoLeitorAutorizado(caminho) {
   const alvo = chaveLeitorPdf(caminho);
   if (!alvo) return false;
   const autorizados = [
-    ...((Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [])
-      .map((/** @type {{path?: string}} */ p) => p?.path).filter(Boolean)),
     ...caminhosAutorizadosB7(),
     ...concessoesLeitor.autorizados(),
   ];
@@ -23673,6 +24086,56 @@ function emitirParaOuvintes(evento) {
   }
 }
 
+/* Recusa de modelo no turno (#528/#551): a escolha salva cai no padrão do
+   servidor e a conversa recebe a marca com a frase curta — o mesmo caminho
+   do `recoverModelChoice` fiel, com as épocas/guardas de corrida em
+   `criarRecuperacaoModelo` (`opencode-adapter-controls.mts`). */
+const recuperacaoModeloTutor = criarRecuperacaoModelo({
+  lerSelecao: () => (selecaoTutor?.provider
+    ? {model: `${selecaoTutor.provider}/${selecaoTutor.id}`, effort: selecaoTutor.effort || null, name: selecaoTutor.name}
+    : null),
+  buscarPadrao: async () => {
+    const resposta = await tutorHttp('GET', '/api/model/default').catch(() => null);
+    const dado = resposta?.status === 200 && resposta.payload?.data && typeof resposta.payload.data === 'object'
+      ? resposta.payload.data : null;
+    const providerID = dado && typeof dado.providerID === 'string' ? dado.providerID : '';
+    const id = dado && typeof dado.id === 'string' ? dado.id : '';
+    if (!providerID || !id) return null;
+    return {model: `${providerID}/${id}`, effort: null, name: typeof dado.name === 'string' && dado.name ? dado.name : id};
+  },
+  aplicarNaSessao: async (modelo) => {
+    const corte = modelo.indexOf('/');
+    const ref = {providerID: modelo.slice(0, corte), id: modelo.slice(corte + 1)};
+    const troca = await tutorHttp('POST', `/api/session/${encodeURIComponent(sessaoAtualVar.id)}/model`, {model: ref}).catch(() => null);
+    return !!troca && troca.status >= 200 && troca.status < 300;
+  },
+  definirSelecao: async (selecao) => {
+    if (!selecao?.model) { await definirSelecaoTutor(null); return; }
+    const corte = selecao.model.indexOf('/');
+    await definirSelecaoTutor({
+      provider: selecao.model.slice(0, corte), id: selecao.model.slice(corte + 1),
+      name: selecao.name || selecao.model.slice(corte + 1), effort: selecao.effort || null,
+    });
+  },
+  avisar: ({turnKey, aplicado}) => {
+    const atual = selecaoTutor;
+    emitirParaOuvintes({
+      type: 'desk_warn',
+      conversationId: String(sessaoAtualVar.path || DESCRITOR_TUTOR),
+      runId: String(turnKey || ''),
+      code: 'OPENCODE_MODEL_UNAVAILABLE',
+      message: aplicado ? MSG_MODELO_TROCADO : MSG_MODELO_ESCOLHA,
+      turnId: String(turnKey || ''),
+      turnKey: String(turnKey || ''),
+      applied: aplicado,
+      model: atual ? {provider: atual.provider, id: atual.id, name: atual.name} : null,
+      thinkingLevel: atual?.effort || 'default',
+      selection: atual ? {model: `${atual.provider}/${atual.id}`, effort: atual.effort || null} : null,
+    });
+  },
+  logar: (linha) => registrarReal('opencode', linha, 440),
+});
+
 const tradutorTutor = criarTradutorTutor({
   emitir: emitirParaOuvintes,
   conversationId: () => String(sessaoAtualVar.path || DESCRITOR_TUTOR),
@@ -23696,45 +24159,10 @@ const tradutorTutor = criarTradutorTutor({
   /* Recusa de modelo no turno (#528/#551): a escolha salva cai no padrão do
      servidor e a conversa recebe a marca com a frase curta — o mesmo caminho
      do `recoverModelChoice` fiel. */
-  aoRecusarModelo: (info) => { void recuperarModeloRecusado(info); },
+  aoRecusarModelo: (info) => { void recuperacaoModeloTutor.recuperar(info); },
+  aoAbrirTurno: (turno) => { recuperacaoModeloTutor.abrirTurno(turno); },
+  aoRegistrarLog: (linha) => { registrarReal('opencode', linha, 440); },
 });
-
-/** Recusa de modelo no turno: aplica o padrão do servidor e avisa a janela.
- *  @param {{turnKey?: string, model?: string}} info */
-async function recuperarModeloRecusado(info) {
-  const recusado = String(info?.model || (selecaoTutor?.provider ? `${selecaoTutor.provider}/${selecaoTutor.id}` : ''));
-  if (!recusado) return;
-  const resposta = await tutorHttp('GET', '/api/model/default').catch(() => null);
-  const dado = resposta?.status === 200 && resposta.payload?.data && typeof resposta.payload.data === 'object'
-    ? resposta.payload.data : null;
-  const fallback = dado && typeof dado.providerID === 'string' && dado.providerID && typeof dado.id === 'string' && dado.id
-    ? `${dado.providerID}/${dado.id}` : '';
-  let aplicado = false;
-  if (fallback && fallback !== recusado) {
-    const corte = fallback.indexOf('/');
-    const ref = {providerID: fallback.slice(0, corte), id: fallback.slice(corte + 1)};
-    const troca = await tutorHttp('POST', `/api/session/${encodeURIComponent(sessaoAtualVar.id)}/model`, {model: ref}).catch(() => null);
-    if (troca && troca.status >= 200 && troca.status < 300) {
-      aplicado = true;
-      const nome = typeof dado?.name === 'string' && dado.name ? dado.name : ref.id;
-      await definirSelecaoTutor({provider: ref.providerID, id: ref.id, name: nome, effort: null});
-    }
-  }
-  const atual = selecaoTutor;
-  emitirParaOuvintes({
-    type: 'desk_warn',
-    conversationId: String(sessaoAtualVar.path || DESCRITOR_TUTOR),
-    runId: String(info?.turnKey || ''),
-    code: 'OPENCODE_MODEL_UNAVAILABLE',
-    message: aplicado ? MSG_MODELO_TROCADO : MSG_MODELO_ESCOLHA,
-    turnId: String(info?.turnKey || ''),
-    turnKey: String(info?.turnKey || ''),
-    applied: aplicado,
-    model: atual ? {provider: atual.provider, id: atual.id, name: atual.name} : null,
-    thinkingLevel: atual?.effort || 'default',
-    selection: atual ? {model: `${atual.provider}/${atual.id}`, effort: atual.effort || null} : null,
-  });
-}
 
 /* B.11 fatia 5: o lateral e a passividade são montados depois do transporte
    (o roteador do SSE lê a referência tardia). */
@@ -23812,9 +24240,13 @@ async function tutorHttp(metodo, rota, corpo) {
     const dados = /** @type {Record<string, unknown>} */ (corpo);
     corpo = {...dados, id: idMensagemDoServe(dados.id)};
   }
-  return await invoke('casca_tutor_http', {
-    metodo, rota, corpo: corpo === undefined ? null : JSON.stringify(corpo),
-  });
+  try {
+    return await invoke('casca_tutor_http', {
+      metodo, rota, corpo: corpo === undefined ? null : JSON.stringify(corpo),
+    });
+  } catch (erro) {
+    throw erroDeTransporteTutor(erro);
+  }
 }
 
 /* ----- B.11 fatia 5: chat lateral + passividade ----- */
@@ -23849,18 +24281,35 @@ const conjuntoXopp = criarConjuntoXopp({
    receber o caminho — sem depender do save do painel. */
 const concessoesLeitor = criarConcessoesLeitor();
 
-/** O `reset(library, state.pdfs)` fiel sobre o estado corrente. */
-function reiniciarConcessoesLeitor() {
+/** `fs.existsSync` fiel para painel restaurado: `casca_stat_simples` usa
+ *  `std::fs::metadata` (segue link, Some quando existe). @param {string} caminho */
+async function painelPdfExiste(caminho) {
+  try {
+    return Boolean(await invoke('casca_stat_simples', {caminho}));
+  } catch {
+    return false;
+  }
+}
+
+/** O `reset(library, state.pdfs)` fiel sobre o estado corrente
+ *  (`course-state-host.cjs:233`): só painel restaurado que existe no disco
+ *  volta como avulso. */
+async function reiniciarConcessoesLeitor() {
   const biblioteca = [];
   if (typeof configCasca?.pdf === 'string' && configCasca.pdf) biblioteca.push(configCasca.pdf);
-  if (estadoEmMemoria.courseId === ID_LIVRE) {
+  if (estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE) {
     for (const material of livreSessoes.payloadAtivo()?.materials || []) {
       if (typeof material?.path === 'string' && material.path) biblioteca.push(material.path);
     }
   }
-  const restaurados = (Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [])
+  const candidatos = (Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [])
     .map((/** @type {any} */ painel) => (typeof painel === 'string' ? painel : painel?.path))
     .filter((/** @type {any} */ caminho) => typeof caminho === 'string' && caminho);
+  const restaurados = [];
+  for (const caminho of candidatos) {
+    if (biblioteca.includes(caminho)) continue;
+    if (await painelPdfExiste(caminho)) restaurados.push(caminho);
+  }
   concessoesLeitor.reiniciar({biblioteca, restaurados});
 }
 
@@ -23995,8 +24444,6 @@ lateral = criarLateral({
      P0 do editor, as concessões vivas do leitor (`allowed()` fiel):
      aberto/solto concede no ato, sem esperar o save do painel. */
   caminhosAutorizados: () => [
-    ...((Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [])
-      .map((/** @type {{path?: string}} */ p) => p?.path).filter(Boolean)),
     ...caminhosAutorizadosB7(),
     ...concessoesLeitor.autorizados(),
   ],
@@ -24110,8 +24557,16 @@ async function definirSelecaoTutor(selecao) {
       loja = typeof texto === 'string' && texto ? JSON.parse(texto) : null;
     } catch { loja = null; }
     if (!loja || typeof loja !== 'object') loja = {counter: 0, current: '', sessions: [], resumos: {}};
-    loja.selecao = selecao?.provider ? `${selecao.provider}/${selecao.id}` : null;
+    const chave = selecao?.provider ? `${selecao.provider}/${selecao.id}` : null;
+    loja.selecao = chave;
     if (selecao?.effort) loja.esforco = selecao.effort;
+    /* O `persistSelection` fiel grava a escolha no descritor da conversa
+       corrente (`opencode-adapter-controls.mts:227`; `native-persistence.cjs:55-57`). */
+    if (Array.isArray(loja.sessions)) {
+      const atual = loja.sessions.find((/** @type {any} */ s) => s && s.id === loja.current);
+      if (atual) atual.model = chave || '';
+    }
+    sessaoAtualVar = {...sessaoAtualVar, model: chave || ''};
     await invoke('casca_estudo_gravar', {nome: 'tutor-sessoes.json', texto: JSON.stringify(loja)});
   } catch { /* a seleção vale na sessão mesmo sem persistir */ }
 }
@@ -24908,6 +25363,31 @@ function aplicarEstiloConfigLineHeight() {
   registrarReal('configLineHeight', 'override de line-height das Configurações aplicado (24px/18.5px/16px, legend fit-content)');
 }
 
+/** `line-height: normal` por fonte × tamanho (fatia line-height-normal-fiel,
+ *  gerador 17/12): medido por fonte × tamanho nos dois motores (sonda da
+ *  fatia no branch `t3/sobre-par`, `capturas-line-height-normal/fiel.json` ×
+ *  `porte-webkit.json`): o Chromium arredonda asc e desc cada um para o meio
+ *  px mais próximo e soma, o WebKit para o inteiro — Plex Sans/Mono 12px
+ *  resolve `normal` em 16px na fiel × 15px no porte, 11px em 14,5px × 14px,
+ *  14px em 18,5px × 18px, 15px em 19,5px × 19px, e 13px em 17px nos dois
+ *  (sem regra). O CSS vem de `scripts/gerar-line-height-normal.mjs`:
+ *  lê `casca-real/src/**\/*.css` (cópia fiel 1.5.3), resolve font-size
+ *  literal/`--fs-*` e emite `line-height` só nas regras cuja cascata fiel
+ *  fica em `normal` (sem `line-height` próprio nem herdado de ancestral) e
+ *  só nos tamanhos em que fiel ≠ WebKit — o bloco do Sobre agora sai do
+ *  gerador junto com as demais telas; KaTeX e regras com `line-height`
+ *  explícito ficam fora. Heurística e lacunas na seção "Gerador 17/12" do
+ *  RESULTADO-LINE-HEIGHT-NORMAL-FIEL.md. */
+function aplicarEstiloLineHeightNormal() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-line-height-normal')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-line-height-normal';
+  estilo.textContent = CSS_LINE_HEIGHT_NORMAL;
+  document.head.appendChild(estilo);
+  registrarReal('lineHeightNormal', 'override de line-height normal por fonte × tamanho aplicado (CSS gerado das folhas fiéis e da tabela medida)');
+}
+
 /** Largura do corpo rolável das Configurações (fatia
  *  config-scroll-dx, 15/12): com a seção rolando, o respiro da
  *  barra clássica difere por motor — medido na config-g4-layout,
@@ -25402,7 +25882,7 @@ async function trocarCursoLivre(idBruto) {
     const registro = await livreSessoes.garantirAtivo();
     await aplicarHidratacaoLivre(registro);
     await gravarEstadoImediato19();
-    reiniciarConcessoesLeitor();
+    await reiniciarConcessoesLeitor();
     registrarReal('switchCourse', ID_LIVRE);
     return dadosMesaCorrente();
   }
@@ -25412,7 +25892,7 @@ async function trocarCursoLivre(idBruto) {
   if (!id || !idsConhecidos.has(id)) throw new Error('Matéria não encontrada.');
   if (!estaLivre) {
     const dados = await metodosConfig.metodos.switchCourse(id);
-    reiniciarConcessoesLeitor();
+    await reiniciarConcessoesLeitor();
     return entregarBibliotecaDoCurso(dados);
   }
   await livreSessoes.persistirSessao(snapshotEstadoLivre());
@@ -25434,7 +25914,7 @@ async function trocarCursoLivre(idBruto) {
     cursoAntesDoLivre = null;
   }
   await gravarEstadoImediato19();
-  reiniciarConcessoesLeitor();
+  await reiniciarConcessoesLeitor();
   registrarReal('switchCourse', id);
   return entregarBibliotecaDoCurso(await dadosMesaCorrente());
 }
@@ -25700,18 +26180,13 @@ function caminhosAutorizadosB7() {
   return lista;
 }
 
-/** O `allowed` fiel do save (`desk-state-host.cjs:42`): PDFs do estado e da
- *  biblioteca da matéria mais as concessões vivas do leitor (`pdfGrants`,
- *  `boot-host.mts:132-133`) — `Set` exato, sem normalizar caminho.
+/** O `allowed` fiel do save (`desk-state-host.cjs:34`; `boot-host.mts:132-133`
+ *  + `pdfGrants`): o conjunto vivo do leitor — biblioteca e avulsos, com o
+ *  reset já filtrado por existência (`course-state-host.cjs:233`) — `Set`
+ *  exato, sem normalizar caminho.
  *  @returns {Set<string>} */
 function pdfsAutorizadosLeitor() {
-  const pdfs = new Set(concessoesLeitor.autorizados());
-  for (const entrada of Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : []) {
-    const caminho = typeof entrada === 'string' ? entrada : entrada?.path;
-    if (typeof caminho === 'string' && caminho) pdfs.add(caminho);
-  }
-  if (typeof configCasca?.pdf === 'string' && configCasca.pdf) pdfs.add(configCasca.pdf);
-  return pdfs;
+  return new Set(concessoesLeitor.autorizados());
 }
 
 async function idsDosLivrosB7() {
@@ -25751,8 +26226,6 @@ function obterEstudoB7() {
        PDF de prova), não só a lista B.7; sem isso o Salvar de anotação de
        material aberto recusava com annotUnauthorized. */
     caminhosAutorizados: () => [
-      ...((Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [])
-        .map((/** @type {{path?: string}} */ p) => p?.path).filter(Boolean)),
       ...caminhosAutorizadosB7(),
       ...concessoesLeitor.autorizados(),
     ],
@@ -27160,7 +27633,7 @@ const deskReal = {
       }
       /* P0 do editor: o `reset` fiel do `initialData` — a biblioteca volta
          como biblioteca e o painel restaurado fora dela, como avulso. */
-      reiniciarConcessoesLeitor();
+      await reiniciarConcessoesLeitor();
       registrarReal('bootPdfSplit', String(estadoEmMemoria.pdfSplit));
       aplicarGlobalConferirSalvo();
       aplicarEstiloPlaceholderArxiv();
@@ -27181,6 +27654,7 @@ const deskReal = {
       aplicarEstiloPaletaLineHeight();
       aplicarAjusteLarguraPaleta();
       aplicarEstiloConfigLineHeight();
+      aplicarEstiloLineHeightNormal();
       aplicarAjusteLarguraCorpoConfig();
       aplicarEstiloTutorBolhas();
       aplicarCorrecoesModelosRolagem(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
@@ -27211,7 +27685,7 @@ const deskReal = {
       return dados;
     } catch (erro) {
       registrarChamada('init', `falha casca_config: ${erro}`);
-      reiniciarConcessoesLeitor();
+      await reiniciarConcessoesLeitor();
       return popularSessoesDesligado(dadosIniciais(estadoEmMemoria));
     }
   },
@@ -27318,6 +27792,12 @@ const deskReal = {
       registrarChamada('settings', 'tutor desligado');
       throw new Error(TEXTO_OPENCODE_AUSENTE);
     }
+    const mudanca = change && typeof change === 'object' ? change : {};
+    const temModelo = Object.prototype.hasOwnProperty.call(mudanca, 'model');
+    const temNivel = Object.prototype.hasOwnProperty.call(mudanca, 'level');
+    /* `setControls` fiel: a escolha do aluno conta antes de qualquer espera;
+       a troca atrasada da recuperação lê a época e desiste se ela mudou. */
+    const esperaRecuperacao = temModelo || temNivel ? recuperacaoModeloTutor.escolhaDoAluno() : null;
     registrarReal('settings', change && Object.keys(change).length ? Object.keys(change) : '(refresh)');
     await garantirTutor();
     if (configCasca?.tutorReal === true && sessaoAtualVar.id === SESSAO_TUTOR) {
@@ -27325,9 +27805,7 @@ const deskReal = {
     } else {
       await tutorHttp('POST', '/api/session', {id: sessaoAtualVar.id}).catch(() => null);
     }
-    const mudanca = change && typeof change === 'object' ? change : {};
-    const temModelo = Object.prototype.hasOwnProperty.call(mudanca, 'model');
-    const temNivel = Object.prototype.hasOwnProperty.call(mudanca, 'level');
+    if (esperaRecuperacao) await esperaRecuperacao;
     /* `openCodeSettings` fiel: abrir/atualizar o seletor (mudança vazia) pede
        `initialize_controls({refresh:true})`; uma troca de modelo/esforço usa
        o catálogo corrente sem reler (`set_controls` confere contra ele). */
@@ -27395,7 +27873,21 @@ const deskReal = {
     const freeGuardado19 = estadoEmMemoria.free;
     const antesDoSave = estadoEmMemoria;
     const allowed = pdfsAutorizadosLeitor();
-    estadoEmMemoria = {...estadoEmMemoria, ...estado};
+    /* O `save` fiel (`desk-state-host.cjs:34`): corta em 2 painéis, descarta
+       quem tem `path` fora do `allowed` do leitor e sanitiza os campos. */
+    const pdfs = (estado?.pdfs || []).slice(0, 2)
+      .filter((/** @type {any} */ p) => !p?.path || allowed.has(p.path))
+      .map((/** @type {any} */ p) => ({
+        path: p.path,
+        page: p.page,
+        zoom: p.zoom,
+        rotation: sanitizarRotacaoLeitor(p.rotation),
+        scrollX: Number(p.scrollX) || 0,
+        scrollY: Number(p.scrollY) || 0,
+        invert: !!p.invert,
+        minimized: !!p.minimized,
+      }));
+    estadoEmMemoria = {...estadoEmMemoria, ...estado, pdfs};
     /* O save do renderer não conhece o snapshot do GeoGebra (no host quem
        guarda é o main): um `ggbBase64` vazio não apaga o guardado. */
     if (!estadoEmMemoria.ggbBase64 && ggbGuardado) estadoEmMemoria.ggbBase64 = ggbGuardado;
@@ -27508,6 +28000,7 @@ const deskReal = {
         }
       }
       await livreSessoes.persistirSessao(snapshotEstadoLivre());
+      await reiniciarConcessoesLeitor();
       registrarReal('openDroppedPDF', `livre ${importado.path}`);
       return {name: importado.name, path: importado.path, data: await dadosMesaCorrente()};
     }
@@ -27614,6 +28107,7 @@ const deskReal = {
     /* DECISÃO B.11 nº 28: a recusa `exam.round.noHints` do `pi-prompt`
        fiel quando a rodada está travada (`roundsLocked`). */
     recusaRodada: async () => obterEstudoB7().recusaRodada(),
+    iniciarEntrega: () => { recuperacaoModeloTutor.novaEntrega(); },
     /* R1: o `resume` dos payloads de sessão é o registro da matéria corrente. */
     lerResume: () => lerResumeDoPayload(null),
     /* B11-exportchat: o idioma da UI e a matéria corrente para os rótulos
@@ -27785,13 +28279,18 @@ const deskReal = {
       ...abertos.slice(1),
     ];
     await livreSessoes.persistirSessao(snapshotEstadoLivre());
+    await reiniciarConcessoesLeitor();
     return restaurarPendentesDaMesa(await dadosMesaCorrente());
   },
   freeRename: async (/** @type {any} */ titulo) => {
     await livreSessoes.renomear(titulo);
     return dadosMesaCorrente();
   },
-  freeSaveMaterial: async (/** @type {any} */ payload) => livreMateriais.salvarMaterial(payload),
+  freeSaveMaterial: async (/** @type {any} */ payload) => {
+    const resultado = await livreMateriais.salvarMaterial(payload);
+    await reiniciarConcessoesLeitor();
+    return resultado;
+  },
   courseSaveMaterial: async (/** @type {any} */ payload) => livreMateriais.salvarMaterialCurso(payload),
   freePromote: async (/** @type {any} */ payload) => livreMateriais.promover(payload?.name),
   freeAddMaterial: async (/** @type {any} */ payload) => livreMateriais.adicionarMaterialCurso(payload),
@@ -28490,6 +28989,29 @@ deskReal.onEvent = (/** @type {(dado: any) => void} */ fn) => {
    interrompidas e o timer do automático (60 s, como o `main.cjs` fiel)
    nascem com a primeira chamada. */
 let backupCasca = null;
+
+/** A matéria ativa do Backup/Compartilhar no boot (`boot-host.mts:127` +
+ *  `main.cjs:88,270`): resolvida contra a lista de cursos da config, não o
+ *  `estadoEmMemoria.activeCourseId` cru quando ele aponta para o sintético. */
+function cursoAtivoIdBackup() {
+  if (estadoEmMemoria.activeCourseId === ID_LIVRE || estadoEmMemoria.courseId === ID_LIVRE
+    || metodosConfig.configSemMaterias()) return ID_LIVRE;
+  const ativo = metodosConfig.cursoAtivoConfig();
+  if (ativo?.id) return ativo.id;
+  return estadoEmMemoria.activeCourseId || estadoEmMemoria.courseId || null;
+}
+
+/** A lista de cursos do Backup/Compartilhar no boot (`boot-host.mts:124` +
+ *  `main.cjs:88,270`): a config guardada manda; cursos adotados na sessão
+ *  entram no fim, sem duplicar id. */
+function cursosBackup() {
+  const config = metodosConfig.configGuardadaAtual();
+  const daConfig = config && Array.isArray(config.courses) ? config.courses : [];
+  const extras = (Array.isArray(estadoEmMemoria.courses) ? estadoEmMemoria.courses : [])
+    .filter((/** @type {any} */ curso) => !daConfig.some((/** @type {any} */ item) => item?.id === curso?.id));
+  return [...daConfig, ...extras];
+}
+
 function backupPreguicoso() {
   if (!backupCasca) {
     backupCasca = criarBackupShim({
@@ -28504,8 +29026,8 @@ function backupPreguicoso() {
         return typeof resposta?.caminho === 'string' ? resposta.caminho : null;
       },
       confirmarRestauracao: ({title, detail, confirm, cancel}) => invoke('casca_confirmar', {titulo: title, mensagem: detail, confirmar: confirm, cancelar: cancel}),
-      cursoAtivoId: () => estadoEmMemoria.activeCourseId || estadoEmMemoria.courseId || null,
-      cursos: () => (Array.isArray(estadoEmMemoria.courses) ? estadoEmMemoria.courses : []),
+      cursoAtivoId: cursoAtivoIdBackup,
+      cursos: cursosBackup,
       ocupado: () => tradutorTutor.ocupado() ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),
       idioma: () => idioma,
       recarregarAposRestaurar: async () => {
@@ -28530,7 +29052,7 @@ function backupPreguicoso() {
           /* estado em memória fica como estava */
         }
         await metodosConfig.carregarConfig(true);
-        reiniciarConcessoesLeitor();
+        await reiniciarConcessoesLeitor();
         const dados = entregarBibliotecaDoCurso(await dadosMesaCorrente());
         return restaurarPendentesDaMesa(dados);
       },
@@ -31748,11 +32270,13 @@ if (typeof setInterval !== 'undefined') {
   varreduraTopo.unref?.();
 }
 
-/* Batimento do cronômetro de estudo (host fiel: `createStudyHeartbeat`
-   a cada 15 s com a janela à vista → `services.beat` →
-   `followCourse`/`recordActivity`). Sem ele a sessão nunca ligava
-   sozinha e as Estatísticas ficavam em "Pausado" para sempre. */
-if (typeof setInterval !== 'undefined') {
+/* Batimento do cronômetro de estudo: na 1.5.3 há um único batimento no
+   processo main, ativo conforme a janela principal (`main.cjs:301`;
+   `study-heartbeat.mts:32-46`), e a janela lateral filha não instala timer
+   (`sidechat-window-host.cjs:139-142,191-211`; `sidechat-detach.mjs:193-198`).
+   Sem ele a sessão nunca ligava sozinha e as Estatísticas ficavam em
+   "Pausado" para sempre. */
+if (!ehLateralSoltado && typeof setInterval !== 'undefined') {
   const batimentoEstudo = setInterval(() => {
     if (typeof document === 'undefined' || document.visibilityState !== 'visible' || document.hidden) return;
     void obterEstudoB7().metodos.studyStatsEvent({kind: 'activity', visible: true}).catch(() => {});

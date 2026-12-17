@@ -1,0 +1,4 @@
+npm notice run summa-nativo-tauri@0.1.0 check
+npm notice run node scripts/verificar-sintaxe.mjs && node scripts/guarda-sementes.mjs
+check: sintaxe ok em 419 arquivos.
+guarda-sementes: ok — nenhuma semente fora de scripts/semente-estado-travado.mjs nem de scripts/estado-travado/MODULO.txt; 70 entrada(s) na allowlist conferem; 144 declarações no módulo travado.

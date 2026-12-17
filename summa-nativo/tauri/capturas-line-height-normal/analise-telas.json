@@ -1,12 +1,12 @@
 {
-  "data": "2026-12-17T16:17:58.217Z",
+  "data": "2026-12-17T17:18:08.922Z",
   "totais": {
-    "telas": 150,
-    "totalPareadas": 108084,
-    "classificadasNormal": 2192,
-    "normalComDh": 1752,
-    "normalSemDh": 440,
-    "dhNaoZeroTotal": 22805
+    "telas": 151,
+    "totalPareadas": 108423,
+    "classificadasNormal": 2157,
+    "normalComDh": 1689,
+    "normalSemDh": 468,
+    "dhNaoZeroTotal": 22682
   },
   "telas": [
     {
@@ -6155,6 +6155,30 @@
           "previstoWebkit": 14
         }
       ]
+    },
+    {
+      "pasta": "capturas-line-height-normal-gerador",
+      "par": "estatisticas-claro-<lado>.json",
+      "totalPareadas": 258,
+      "classificadasNormal": 14,
+      "normalComDh": 0,
+      "normalSemDh": 14,
+      "dhNaoZeroTotal": 4,
+      "foraDaGrade": 0,
+      "porDh": {
+        "0": 14
+      },
+      "porFonte": {
+        "sans|600|13": {
+          "total": 6,
+          "comDh": 0
+        },
+        "sans|400|13": {
+          "total": 8,
+          "comDh": 0
+        }
+      },
+      "amostraComDh": []
     },
     {
       "pasta": "capturas-opencode-paridade-estrutural",
@@ -12718,414 +12742,28 @@
     },
     {
       "pasta": "capturas-par-sobre",
-      "par": "claro-<lado>.json",
-      "totalPareadas": 189,
-      "classificadasNormal": 18,
-      "normalComDh": 18,
-      "normalSemDh": 0,
-      "dhNaoZeroTotal": 36,
-      "foraDaGrade": 0,
-      "porDh": {
-        "-1": 18
-      },
-      "porFonte": {
-        "sans|600|12": {
-          "total": 4,
-          "comDh": 4
-        },
-        "sans|400|14": {
-          "total": 4,
-          "comDh": 4
-        },
-        "sans|400|12": {
-          "total": 8,
-          "comDh": 8
-        },
-        "sans|600|14": {
-          "total": 1,
-          "comDh": 1
-        },
-        "sans|600|11": {
-          "total": 1,
-          "comDh": 1
-        }
-      },
-      "amostraComDh": [
-        {
-          "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(1)>span:nth-of-type(1)",
-          "tag": "span",
-          "texto": "Estudo (B.1)",
-          "familia": "sans",
-          "peso": 600,
-          "tamanhoPx": 12,
-          "n": 1,
-          "hFiel": 16,
-          "hPorte": 15,
-          "previstoFiel": 16,
-          "previstoWebkit": 15
-        },
-        {
-          "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(5)>span:nth-of-type(1)",
-          "tag": "span",
-          "texto": "GeoGebra",
-          "familia": "sans",
-          "peso": 400,
-          "tamanhoPx": 14,
-          "n": 1,
-          "hFiel": 19,
-          "hPorte": 18,
-          "previstoFiel": 18.5,
-          "previstoWebkit": 18
-        },
-        {
-          "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(6)>span:nth-of-type(1)",
-          "tag": "span",
-          "texto": "Livros",
-          "familia": "sans",
-          "peso": 400,
-          "tamanhoPx": 14,
-          "n": 1,
-          "hFiel": 19,
-          "hPorte": 18,
-          "previstoFiel": 18.5,
-          "previstoWebkit": 18
-        },
-        {
-          "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(2)",
-          "tag": "span",
-          "texto": "Plano",
-          "familia": "sans",
-          "peso": 400,
-          "tamanhoPx": 14,
-          "n": 1,
-          "hFiel": 19,
-          "hPorte": 18,
-          "previstoFiel": 18.5,
-          "previstoWebkit": 18
-        },
-        {
-          "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(3)",
-          "tag": "span",
-          "texto": "· agora: Fazer o exercício 1.2 (f(3))",
-          "familia": "sans",
-          "peso": 400,
-          "tamanhoPx": 14,
-          "n": 1,
-          "hFiel": 19,
-          "hPorte": 18,
-          "previstoFiel": 18.5,
-          "previstoWebkit": 18
-        },
-        {
-          "caminho": "body>header:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(2)>span:nth-of-type(1)",
-          "tag": "span",
-          "texto": "Buscar…",
-          "familia": "sans",
-          "peso": 400,
-          "tamanhoPx": 12,
-          "n": 1,
-          "hFiel": 16,
-          "hPorte": 15,
-          "previstoFiel": 16,
-          "previstoWebkit": 15
-        },
-        {
-          "caminho": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>button:nth-of-type(1)>span:nth-of-type(1)",
-          "tag": "span",
-          "texto": "Sessão de 14/12, 12:00",
-          "familia": "sans",
-          "peso": 600,
-          "tamanhoPx": 14,
-          "n": 1,
-          "hFiel": 19,
-          "hPorte": 18,
-          "previstoFiel": 18.5,
-          "previstoWebkit": 18
-        },
-        {
-          "caminho": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(4)>div:nth-of-type(4)>button:nth-of-type(2)>span:nth-of-type(2)",
-          "tag": "span",
-          "texto": "Conferir",
-          "familia": "sans",
-          "peso": 400,
-          "tamanhoPx": 12,
-          "n": 1,
-          "hFiel": 16,
-          "hPorte": 15,
-          "previstoFiel": 16,
-          "previstoWebkit": 15
-        },
-        {
-          "caminho": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(1)>span:nth-of-type(2)",
-          "tag": "span",
-          "texto": "RAD",
-          "familia": "sans",
-          "peso": 600,
-          "tamanhoPx": 11,
-          "n": 1,
-          "hFiel": 15,
-          "hPorte": 14,
-          "previstoFiel": 14.5,
-          "previstoWebkit": 14
-        },
-        {
-          "caminho": "body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>p:nth-of-type(1)",
-          "tag": "p",
-          "texto": "Versão 1.5.3 · licença GPL-3.0",
-          "familia": "sans",
-          "peso": 400,
-          "tamanhoPx": 12,
-          "n": 1,
-          "hFiel": 16,
-          "hPorte": 15,
-          "previstoFiel": 16,
-          "previstoWebkit": 15
-        },
-        {
-          "caminho": "body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(5)>div:nth-of-type(1)>h3:nth-of-type(1)",
-          "tag": "h3",
-          "texto": "O que a Summa usa",
-          "familia": "sans",
-          "peso": 600,
-          "tamanhoPx": 12,
-          "n": 1,
-          "hFiel": 16,
-          "hPorte": 15,
-          "previstoFiel": 16,
-          "previstoWebkit": 15
-        },
-        {
-          "caminho": "body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(5)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>span:nth-of-type(1)",
-          "tag": "span",
-          "texto": "OpenCode",
-          "familia": "sans",
-          "peso": 600,
-          "tamanhoPx": 12,
-          "n": 1,
-          "hFiel": 16,
-          "hPorte": 15,
-          "previstoFiel": 16,
-          "previstoWebkit": 15
-        }
-      ]
-    },
-    {
-      "pasta": "capturas-par-sobre",
-      "par": "escuro-<lado>.json",
-      "totalPareadas": 189,
-      "classificadasNormal": 18,
-      "normalComDh": 18,
-      "normalSemDh": 0,
-      "dhNaoZeroTotal": 36,
-      "foraDaGrade": 0,
-      "porDh": {
-        "-1": 18
-      },
-      "porFonte": {
-        "sans|600|12": {
-          "total": 4,
-          "comDh": 4
-        },
-        "sans|400|14": {
-          "total": 4,
-          "comDh": 4
-        },
-        "sans|400|12": {
-          "total": 8,
-          "comDh": 8
-        },
-        "sans|600|14": {
-          "total": 1,
-          "comDh": 1
-        },
-        "sans|600|11": {
-          "total": 1,
-          "comDh": 1
-        }
-      },
-      "amostraComDh": [
-        {
-          "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(1)>span:nth-of-type(1)",
-          "tag": "span",
-          "texto": "Estudo (B.1)",
-          "familia": "sans",
-          "peso": 600,
-          "tamanhoPx": 12,
-          "n": 1,
-          "hFiel": 16,
-          "hPorte": 15,
-          "previstoFiel": 16,
-          "previstoWebkit": 15
-        },
-        {
-          "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(5)>span:nth-of-type(1)",
-          "tag": "span",
-          "texto": "GeoGebra",
-          "familia": "sans",
-          "peso": 400,
-          "tamanhoPx": 14,
-          "n": 1,
-          "hFiel": 19,
-          "hPorte": 18,
-          "previstoFiel": 18.5,
-          "previstoWebkit": 18
-        },
-        {
-          "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(6)>span:nth-of-type(1)",
-          "tag": "span",
-          "texto": "Livros",
-          "familia": "sans",
-          "peso": 400,
-          "tamanhoPx": 14,
-          "n": 1,
-          "hFiel": 19,
-          "hPorte": 18,
-          "previstoFiel": 18.5,
-          "previstoWebkit": 18
-        },
-        {
-          "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(2)",
-          "tag": "span",
-          "texto": "Plano",
-          "familia": "sans",
-          "peso": 400,
-          "tamanhoPx": 14,
-          "n": 1,
-          "hFiel": 19,
-          "hPorte": 18,
-          "previstoFiel": 18.5,
-          "previstoWebkit": 18
-        },
-        {
-          "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(3)",
-          "tag": "span",
-          "texto": "· agora: Fazer o exercício 1.2 (f(3))",
-          "familia": "sans",
-          "peso": 400,
-          "tamanhoPx": 14,
-          "n": 1,
-          "hFiel": 19,
-          "hPorte": 18,
-          "previstoFiel": 18.5,
-          "previstoWebkit": 18
-        },
-        {
-          "caminho": "body>header:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(2)>span:nth-of-type(1)",
-          "tag": "span",
-          "texto": "Buscar…",
-          "familia": "sans",
-          "peso": 400,
-          "tamanhoPx": 12,
-          "n": 1,
-          "hFiel": 16,
-          "hPorte": 15,
-          "previstoFiel": 16,
-          "previstoWebkit": 15
-        },
-        {
-          "caminho": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>button:nth-of-type(1)>span:nth-of-type(1)",
-          "tag": "span",
-          "texto": "Sessão de 14/12, 12:00",
-          "familia": "sans",
-          "peso": 600,
-          "tamanhoPx": 14,
-          "n": 1,
-          "hFiel": 19,
-          "hPorte": 18,
-          "previstoFiel": 18.5,
-          "previstoWebkit": 18
-        },
-        {
-          "caminho": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(4)>div:nth-of-type(4)>button:nth-of-type(2)>span:nth-of-type(2)",
-          "tag": "span",
-          "texto": "Conferir",
-          "familia": "sans",
-          "peso": 400,
-          "tamanhoPx": 12,
-          "n": 1,
-          "hFiel": 16,
-          "hPorte": 15,
-          "previstoFiel": 16,
-          "previstoWebkit": 15
-        },
-        {
-          "caminho": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(1)>span:nth-of-type(2)",
-          "tag": "span",
-          "texto": "RAD",
-          "familia": "sans",
-          "peso": 600,
-          "tamanhoPx": 11,
-          "n": 1,
-          "hFiel": 15,
-          "hPorte": 14,
-          "previstoFiel": 14.5,
-          "previstoWebkit": 14
-        },
-        {
-          "caminho": "body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>p:nth-of-type(1)",
-          "tag": "p",
-          "texto": "Versão 1.5.3 · licença GPL-3.0",
-          "familia": "sans",
-          "peso": 400,
-          "tamanhoPx": 12,
-          "n": 1,
-          "hFiel": 16,
-          "hPorte": 15,
-          "previstoFiel": 16,
-          "previstoWebkit": 15
-        },
-        {
-          "caminho": "body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(5)>div:nth-of-type(1)>h3:nth-of-type(1)",
-          "tag": "h3",
-          "texto": "O que a Summa usa",
-          "familia": "sans",
-          "peso": 600,
-          "tamanhoPx": 12,
-          "n": 1,
-          "hFiel": 16,
-          "hPorte": 15,
-          "previstoFiel": 16,
-          "previstoWebkit": 15
-        },
-        {
-          "caminho": "body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(5)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>span:nth-of-type(1)",
-          "tag": "span",
-          "texto": "OpenCode",
-          "familia": "sans",
-          "peso": 600,
-          "tamanhoPx": 12,
-          "n": 1,
-          "hFiel": 16,
-          "hPorte": 15,
-          "previstoFiel": 16,
-          "previstoWebkit": 15
-        }
-      ]
-    },
-    {
-      "pasta": "capturas-par-sobre",
-      "par": "r2-claro-<lado>.json",
+      "par": "depois-claro-<lado>.json",
       "totalPareadas": 193,
-      "classificadasNormal": 18,
-      "normalComDh": 18,
+      "classificadasNormal": 9,
+      "normalComDh": 9,
       "normalSemDh": 0,
-      "dhNaoZeroTotal": 36,
+      "dhNaoZeroTotal": 13,
       "foraDaGrade": 0,
       "porDh": {
-        "-1": 18
+        "-1": 9
       },
       "porFonte": {
         "sans|600|12": {
-          "total": 4,
-          "comDh": 4
+          "total": 1,
+          "comDh": 1
         },
         "sans|400|14": {
           "total": 4,
           "comDh": 4
         },
         "sans|400|12": {
-          "total": 8,
-          "comDh": 8
+          "total": 2,
+          "comDh": 2
         },
         "sans|600|14": {
           "total": 1,
@@ -13253,240 +12891,34 @@
           "hPorte": 14,
           "previstoFiel": 14.5,
           "previstoWebkit": 14
-        },
-        {
-          "caminho": "body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>p:nth-of-type(1)",
-          "tag": "p",
-          "texto": "Versão 1.5.3 · licença GPL-3.0",
-          "familia": "sans",
-          "peso": 400,
-          "tamanhoPx": 12,
-          "n": 1,
-          "hFiel": 16,
-          "hPorte": 15,
-          "previstoFiel": 16,
-          "previstoWebkit": 15
-        },
-        {
-          "caminho": "body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(5)>div:nth-of-type(1)>h3:nth-of-type(1)",
-          "tag": "h3",
-          "texto": "O que a Summa usa",
-          "familia": "sans",
-          "peso": 600,
-          "tamanhoPx": 12,
-          "n": 1,
-          "hFiel": 16,
-          "hPorte": 15,
-          "previstoFiel": 16,
-          "previstoWebkit": 15
-        },
-        {
-          "caminho": "body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(5)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>span:nth-of-type(1)",
-          "tag": "span",
-          "texto": "OpenCode",
-          "familia": "sans",
-          "peso": 600,
-          "tamanhoPx": 12,
-          "n": 1,
-          "hFiel": 16,
-          "hPorte": 15,
-          "previstoFiel": 16,
-          "previstoWebkit": 15
         }
       ]
     },
     {
       "pasta": "capturas-par-sobre",
-      "par": "r2-escuro-<lado>.json",
+      "par": "gerador-claro-<lado>.json",
       "totalPareadas": 193,
-      "classificadasNormal": 18,
-      "normalComDh": 18,
+      "classificadasNormal": 0,
+      "normalComDh": 0,
       "normalSemDh": 0,
-      "dhNaoZeroTotal": 36,
+      "dhNaoZeroTotal": 2,
       "foraDaGrade": 0,
-      "porDh": {
-        "-1": 18
-      },
-      "porFonte": {
-        "sans|600|12": {
-          "total": 4,
-          "comDh": 4
-        },
-        "sans|400|14": {
-          "total": 4,
-          "comDh": 4
-        },
-        "sans|400|12": {
-          "total": 8,
-          "comDh": 8
-        },
-        "sans|600|14": {
-          "total": 1,
-          "comDh": 1
-        },
-        "sans|600|11": {
-          "total": 1,
-          "comDh": 1
-        }
-      },
-      "amostraComDh": [
-        {
-          "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(1)>span:nth-of-type(1)",
-          "tag": "span",
-          "texto": "Estudo (B.1)",
-          "familia": "sans",
-          "peso": 600,
-          "tamanhoPx": 12,
-          "n": 1,
-          "hFiel": 16,
-          "hPorte": 15,
-          "previstoFiel": 16,
-          "previstoWebkit": 15
-        },
-        {
-          "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(5)>span:nth-of-type(1)",
-          "tag": "span",
-          "texto": "GeoGebra",
-          "familia": "sans",
-          "peso": 400,
-          "tamanhoPx": 14,
-          "n": 1,
-          "hFiel": 19,
-          "hPorte": 18,
-          "previstoFiel": 18.5,
-          "previstoWebkit": 18
-        },
-        {
-          "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(6)>span:nth-of-type(1)",
-          "tag": "span",
-          "texto": "Livros",
-          "familia": "sans",
-          "peso": 400,
-          "tamanhoPx": 14,
-          "n": 1,
-          "hFiel": 19,
-          "hPorte": 18,
-          "previstoFiel": 18.5,
-          "previstoWebkit": 18
-        },
-        {
-          "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(2)",
-          "tag": "span",
-          "texto": "Plano",
-          "familia": "sans",
-          "peso": 400,
-          "tamanhoPx": 14,
-          "n": 1,
-          "hFiel": 19,
-          "hPorte": 18,
-          "previstoFiel": 18.5,
-          "previstoWebkit": 18
-        },
-        {
-          "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>button:nth-of-type(1)>span:nth-of-type(3)",
-          "tag": "span",
-          "texto": "· agora: Fazer o exercício 1.2 (f(3))",
-          "familia": "sans",
-          "peso": 400,
-          "tamanhoPx": 14,
-          "n": 1,
-          "hFiel": 19,
-          "hPorte": 18,
-          "previstoFiel": 18.5,
-          "previstoWebkit": 18
-        },
-        {
-          "caminho": "body>header:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(2)>span:nth-of-type(1)",
-          "tag": "span",
-          "texto": "Buscar…",
-          "familia": "sans",
-          "peso": 400,
-          "tamanhoPx": 12,
-          "n": 1,
-          "hFiel": 16,
-          "hPorte": 15,
-          "previstoFiel": 16,
-          "previstoWebkit": 15
-        },
-        {
-          "caminho": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>button:nth-of-type(1)>span:nth-of-type(1)",
-          "tag": "span",
-          "texto": "Sessão de 14/12, 12:00",
-          "familia": "sans",
-          "peso": 600,
-          "tamanhoPx": 14,
-          "n": 1,
-          "hFiel": 19,
-          "hPorte": 18,
-          "previstoFiel": 18.5,
-          "previstoWebkit": 18
-        },
-        {
-          "caminho": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(4)>div:nth-of-type(4)>button:nth-of-type(2)>span:nth-of-type(2)",
-          "tag": "span",
-          "texto": "Conferir",
-          "familia": "sans",
-          "peso": 400,
-          "tamanhoPx": 12,
-          "n": 1,
-          "hFiel": 16,
-          "hPorte": 15,
-          "previstoFiel": 16,
-          "previstoWebkit": 15
-        },
-        {
-          "caminho": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(1)>span:nth-of-type(2)",
-          "tag": "span",
-          "texto": "RAD",
-          "familia": "sans",
-          "peso": 600,
-          "tamanhoPx": 11,
-          "n": 1,
-          "hFiel": 15,
-          "hPorte": 14,
-          "previstoFiel": 14.5,
-          "previstoWebkit": 14
-        },
-        {
-          "caminho": "body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>p:nth-of-type(1)",
-          "tag": "p",
-          "texto": "Versão 1.5.3 · licença GPL-3.0",
-          "familia": "sans",
-          "peso": 400,
-          "tamanhoPx": 12,
-          "n": 1,
-          "hFiel": 16,
-          "hPorte": 15,
-          "previstoFiel": 16,
-          "previstoWebkit": 15
-        },
-        {
-          "caminho": "body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(5)>div:nth-of-type(1)>h3:nth-of-type(1)",
-          "tag": "h3",
-          "texto": "O que a Summa usa",
-          "familia": "sans",
-          "peso": 600,
-          "tamanhoPx": 12,
-          "n": 1,
-          "hFiel": 16,
-          "hPorte": 15,
-          "previstoFiel": 16,
-          "previstoWebkit": 15
-        },
-        {
-          "caminho": "body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(5)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>span:nth-of-type(1)",
-          "tag": "span",
-          "texto": "OpenCode",
-          "familia": "sans",
-          "peso": 600,
-          "tamanhoPx": 12,
-          "n": 1,
-          "hFiel": 16,
-          "hPorte": 15,
-          "previstoFiel": 16,
-          "previstoWebkit": 15
-        }
-      ]
+      "porDh": {},
+      "porFonte": {},
+      "amostraComDh": []
+    },
+    {
+      "pasta": "capturas-par-sobre",
+      "par": "gerador-escuro-<lado>.json",
+      "totalPareadas": 193,
+      "classificadasNormal": 0,
+      "normalComDh": 0,
+      "normalSemDh": 0,
+      "dhNaoZeroTotal": 2,
+      "foraDaGrade": 0,
+      "porDh": {},
+      "porFonte": {},
+      "amostraComDh": []
     },
     {
       "pasta": "capturas-phone-par-estrutural",
@@ -14619,6 +14051,30 @@
           "previstoWebkit": 15
         }
       ]
+    },
+    {
+      "pasta": "capturas-plano-checkbox",
+      "par": "gerador-<lado>-claro.json",
+      "totalPareadas": 266,
+      "classificadasNormal": 14,
+      "normalComDh": 0,
+      "normalSemDh": 14,
+      "dhNaoZeroTotal": 0,
+      "foraDaGrade": 0,
+      "porDh": {
+        "0": 14
+      },
+      "porFonte": {
+        "sans|600|13": {
+          "total": 6,
+          "comDh": 0
+        },
+        "sans|400|13": {
+          "total": 8,
+          "comDh": 0
+        }
+      },
+      "amostraComDh": []
     },
     {
       "pasta": "capturas-plano-inteiro",
@@ -24110,272 +23566,272 @@
   "ignorados": [
     {
       "pasta": "capturas-opencode-catalogo",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-catalogo/antes/fiel-connect-models.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-catalogo/antes/porte-connect-models.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-catalogo/antes/fiel-connect-models.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-catalogo/antes/porte-connect-models.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-opencode-catalogo",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-catalogo/antes/fiel-resumo.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-catalogo/antes/porte-resumo.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-catalogo/antes/fiel-resumo.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-catalogo/antes/porte-resumo.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-opencode-catalogo",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-catalogo/antes/fiel-settings-models.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-catalogo/antes/porte-settings-models.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-catalogo/antes/fiel-settings-models.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-catalogo/antes/porte-settings-models.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-opencode-catalogo",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-catalogo/depois/fiel-connect-models.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-catalogo/depois/porte-connect-models.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-catalogo/depois/fiel-connect-models.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-catalogo/depois/porte-connect-models.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-opencode-catalogo",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-catalogo/depois/fiel-resumo.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-catalogo/depois/porte-resumo.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-catalogo/depois/fiel-resumo.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-catalogo/depois/porte-resumo.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-opencode-catalogo",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-catalogo/depois/fiel-settings-models.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-catalogo/depois/porte-settings-models.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-catalogo/depois/fiel-settings-models.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-catalogo/depois/porte-settings-models.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-opencode-catalogo",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-catalogo/rodada4/post-session-fiel.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-catalogo/rodada4/post-session-porte.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-catalogo/rodada4/post-session-fiel.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-catalogo/rodada4/post-session-porte.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-opencode-paridade-estrutural",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-paridade-estrutural/fiel-claro-modelos.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-paridade-estrutural/porte-claro-modelos.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-paridade-estrutural/fiel-claro-modelos.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-paridade-estrutural/porte-claro-modelos.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-opencode-paridade-estrutural",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-paridade-estrutural/fiel-escuro-modelos.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-paridade-estrutural/porte-escuro-modelos.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-paridade-estrutural/fiel-escuro-modelos.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-paridade-estrutural/porte-escuro-modelos.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-opencode-popover-rolagem",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-popover-rolagem/meta-fiel-claro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-popover-rolagem/meta-porte-claro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-popover-rolagem/meta-fiel-claro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-popover-rolagem/meta-porte-claro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-opencode-popover-rolagem",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-popover-rolagem/meta-fiel-escuro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-popover-rolagem/meta-porte-escuro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-popover-rolagem/meta-fiel-escuro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-popover-rolagem/meta-porte-escuro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-opencode-popover-rolagem",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-popover-rolagem/metricas-fiel-claro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-popover-rolagem/metricas-porte-claro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-popover-rolagem/metricas-fiel-claro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-popover-rolagem/metricas-porte-claro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-opencode-popover-rolagem",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-popover-rolagem/metricas-fiel-escuro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-popover-rolagem/metricas-porte-escuro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-popover-rolagem/metricas-fiel-escuro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-popover-rolagem/metricas-porte-escuro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-opencode-popover-rolagem",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-popover-rolagem/r2/meta-fiel-claro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-popover-rolagem/r2/meta-porte-claro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-popover-rolagem/r2/meta-fiel-claro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-popover-rolagem/r2/meta-porte-claro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-opencode-popover-rolagem",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-popover-rolagem/r2/meta-fiel-escuro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-popover-rolagem/r2/meta-porte-escuro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-popover-rolagem/r2/meta-fiel-escuro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-popover-rolagem/r2/meta-porte-escuro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-opencode-popover-rolagem",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-popover-rolagem/r2/metricas-fiel-claro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-popover-rolagem/r2/metricas-porte-claro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-popover-rolagem/r2/metricas-fiel-claro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-popover-rolagem/r2/metricas-porte-claro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-opencode-popover-rolagem",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-popover-rolagem/r2/metricas-fiel-escuro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-popover-rolagem/r2/metricas-porte-escuro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-popover-rolagem/r2/metricas-fiel-escuro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-popover-rolagem/r2/metricas-porte-escuro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-opencode-popover-rolagem",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-popover-rolagem/r3/meta-fiel-claro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-popover-rolagem/r3/meta-porte-claro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-popover-rolagem/r3/meta-fiel-claro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-popover-rolagem/r3/meta-porte-claro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-opencode-popover-rolagem",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-popover-rolagem/r3/meta-fiel-escuro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-popover-rolagem/r3/meta-porte-escuro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-popover-rolagem/r3/meta-fiel-escuro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-popover-rolagem/r3/meta-porte-escuro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-opencode-popover-rolagem",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-popover-rolagem/r3/metricas-fiel-claro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-popover-rolagem/r3/metricas-porte-claro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-popover-rolagem/r3/metricas-fiel-claro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-popover-rolagem/r3/metricas-porte-claro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-opencode-popover-rolagem",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-popover-rolagem/r3/metricas-fiel-escuro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-opencode-popover-rolagem/r3/metricas-porte-escuro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-popover-rolagem/r3/metricas-fiel-escuro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-opencode-popover-rolagem/r3/metricas-porte-escuro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-par-sobre",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-par-sobre/claro-projecao-fiel.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-par-sobre/claro-projecao-porte.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-par-sobre/depois-claro-projecao-fiel.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-par-sobre/depois-claro-projecao-porte.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-par-sobre",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-par-sobre/escuro-projecao-fiel.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-par-sobre/escuro-projecao-porte.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-par-sobre/gerador-claro-projecao-fiel.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-par-sobre/gerador-claro-projecao-porte.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-par-sobre",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-par-sobre/r2-claro-projecao-fiel.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-par-sobre/r2-claro-projecao-porte.json",
-      "motivo": "sem linhas de despejo estrutural"
-    },
-    {
-      "pasta": "capturas-par-sobre",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-par-sobre/r2-escuro-projecao-fiel.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-par-sobre/r2-escuro-projecao-porte.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-par-sobre/gerador-escuro-projecao-fiel.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-par-sobre/gerador-escuro-projecao-porte.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-phone-sonda-fonte",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-phone-sonda-fonte/fiel-claro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-phone-sonda-fonte/porte-claro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-phone-sonda-fonte/fiel-claro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-phone-sonda-fonte/porte-claro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-phone-sonda-fonte",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-phone-sonda-fonte/fiel-escuro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-phone-sonda-fonte/porte-escuro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-phone-sonda-fonte/fiel-escuro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-phone-sonda-fonte/porte-escuro.json",
+      "motivo": "sem linhas de despejo estrutural"
+    },
+    {
+      "pasta": "capturas-plano-checkbox",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-plano-checkbox/gerador-claro-projecao-fiel.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-plano-checkbox/gerador-claro-projecao-porte.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-pre-linha-derivada",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-pre-linha-derivada/medicao-fiel-claro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-pre-linha-derivada/medicao-porte-claro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-pre-linha-derivada/medicao-fiel-claro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-pre-linha-derivada/medicao-porte-claro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-pre-linha-derivada",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-pre-linha-derivada/medicao-fiel-escuro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-pre-linha-derivada/medicao-porte-escuro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-pre-linha-derivada/medicao-fiel-escuro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-pre-linha-derivada/medicao-porte-escuro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-pre-linha-derivada",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-pre-linha-derivada/probe-fiel-claro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-pre-linha-derivada/probe-porte-claro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-pre-linha-derivada/probe-fiel-claro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-pre-linha-derivada/probe-porte-claro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-pre-linha-derivada",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-pre-linha-derivada/probe-fiel-escuro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-pre-linha-derivada/probe-porte-escuro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-pre-linha-derivada/probe-fiel-escuro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-pre-linha-derivada/probe-porte-escuro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-tutor-mesa-correcao",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-mesa-correcao/antes/probe-fiel-mesa-claro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-mesa-correcao/antes/probe-porte-mesa-claro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-mesa-correcao/antes/probe-fiel-mesa-claro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-mesa-correcao/antes/probe-porte-mesa-claro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-tutor-mesa-correcao",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-mesa-correcao/antes/probe-fiel-mesa-escuro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-mesa-correcao/antes/probe-porte-mesa-escuro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-mesa-correcao/antes/probe-fiel-mesa-escuro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-mesa-correcao/antes/probe-porte-mesa-escuro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-tutor-mesa-correcao",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-mesa-correcao/depois/probe-fiel-mesa-claro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-mesa-correcao/depois/probe-porte-mesa-claro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-mesa-correcao/depois/probe-fiel-mesa-claro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-mesa-correcao/depois/probe-porte-mesa-claro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-tutor-mesa-correcao",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-mesa-correcao/depois/probe-fiel-mesa-escuro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-mesa-correcao/depois/probe-porte-mesa-escuro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-mesa-correcao/depois/probe-fiel-mesa-escuro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-mesa-correcao/depois/probe-porte-mesa-escuro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-tutor-pre-mono",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-pre-mono/antes/medicao-fiel-claro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-pre-mono/antes/medicao-porte-claro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-pre-mono/antes/medicao-fiel-claro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-pre-mono/antes/medicao-porte-claro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-tutor-pre-mono",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-pre-mono/antes/medicao-fiel-escuro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-pre-mono/antes/medicao-porte-escuro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-pre-mono/antes/medicao-fiel-escuro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-pre-mono/antes/medicao-porte-escuro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-tutor-pre-mono",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-pre-mono/antes/probe-fiel-mesa-claro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-pre-mono/antes/probe-porte-mesa-claro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-pre-mono/antes/probe-fiel-mesa-claro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-pre-mono/antes/probe-porte-mesa-claro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-tutor-pre-mono",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-pre-mono/antes/probe-fiel-mesa-escuro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-pre-mono/antes/probe-porte-mesa-escuro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-pre-mono/antes/probe-fiel-mesa-escuro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-pre-mono/antes/probe-porte-mesa-escuro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-tutor-pre-mono",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-pre-mono/depois/medicao-fiel-claro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-pre-mono/depois/medicao-porte-claro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-pre-mono/depois/medicao-fiel-claro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-pre-mono/depois/medicao-porte-claro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-tutor-pre-mono",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-pre-mono/depois/medicao-fiel-escuro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-pre-mono/depois/medicao-porte-escuro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-pre-mono/depois/medicao-fiel-escuro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-pre-mono/depois/medicao-porte-escuro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-tutor-pre-mono",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-pre-mono/depois/probe-fiel-mesa-claro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-pre-mono/depois/probe-porte-mesa-claro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-pre-mono/depois/probe-fiel-mesa-claro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-pre-mono/depois/probe-porte-mesa-claro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-tutor-pre-mono",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-pre-mono/depois/probe-fiel-mesa-escuro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-pre-mono/depois/probe-porte-mesa-escuro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-pre-mono/depois/probe-fiel-mesa-escuro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-pre-mono/depois/probe-porte-mesa-escuro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-tutor-pre-mono",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-pre-mono/rodada2/medicao-fiel-claro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-pre-mono/rodada2/medicao-porte-claro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-pre-mono/rodada2/medicao-fiel-claro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-pre-mono/rodada2/medicao-porte-claro.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {
       "pasta": "capturas-tutor-pre-mono",
-      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-pre-mono/rodada2/medicao-fiel-escuro.json",
-      "porte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-tutor-pre-mono/rodada2/medicao-porte-escuro.json",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-pre-mono/rodada2/medicao-fiel-escuro.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-tutor-pre-mono/rodada2/medicao-porte-escuro.json",
       "motivo": "sem linhas de despejo estrutural"
     }
   ]
