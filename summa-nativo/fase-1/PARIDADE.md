@@ -1789,13 +1789,16 @@ são trabalho da B.11:
   orquestradora — fatia futura corrige a sonda `prova` e
   recaptura só o porte; detalhe em
   `tauri/RESULTADO-B11-F2-PROVA-TAMANHO.md`.
-- B9#2 multimonitor interno/externo fino — **[x] no Linux/X11 virtual**:
+- B9#2 multimonitor interno/externo fino — **[x] no Linux/X11 virtual e no macOS
+  físico com escalas mistas** (Retina 2× + TV 1×, 17/12/2026: o porte nasce na
+  segunda tela na mesma posição da 1.5.3 nos dois temas;
+  [prova](../tauri/RESULTADO-DOIS-MONITORES-MAC.md), pares em
+  `tauri/provas-dois-monitores/antes|depois`). No Linux,
   a [prova nos dois temas](../tauri/RESULTADO-SEGUNDO-MONITOR.md)
   confirmou a restauração exata na segunda saída e o retorno
   visível à primária quando a segunda foi desligada. A 1.5.3 falha
   no mesmo cenário; a divergência é uma correção deliberada.
-  Monitores físicos, outros DPIs, Wayland e multimonitor no
-  Windows/macOS continuam sem prova (dono: **Lucas**).
+  Wayland e multimonitor no Windows continuam sem prova (dono: **Lucas**).
   `CGDisplayIsBuiltin` (DECISÃO B.11 nº 17) segue provado
   apenas em um monitor macOS e pela matriz Rust.
 - B9#3 overlay de barra Win/Linux — **[x]**: sem decorações +
