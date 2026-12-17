@@ -42,7 +42,7 @@ import {idiomaDoLocaleSistema, idiomaSalvoNormalizado, normalizarIdiomaTutor, re
 import {criarMetodosProvedores} from './provedores-shim.mjs';
 import {criarMetodosLivros} from './livros-shim.mjs';
 import {criarMetodosEstudo} from './estudo-shim.mjs';
-import {criarMetodosCartaoAtividades, montarDocumentoAtividade, normalizarSpecAtividade} from './cartao-atividades-shim.mjs';
+import {criarMetodosCartaoAtividades, montarDocumentoAtividade, normalizarSpecAtividade, sha256HexTexto} from './cartao-atividades-shim.mjs';
 import {criarMetodosPeca, idAtividadeSeguro, mensagemErroPeca} from './peca-shim.mjs';
 import {criarLeitorPaginasPdf, renderizarPaginaPdf} from './pdfpagina-shim.mjs';
 import {lerPaginaCaderno, descomprimirGzipCaderno} from './caderno-shim.mjs';
@@ -871,6 +871,7 @@ let sessaoCartaoForcada = null;
 const transporteTutor = criarTransporteTutor({
   invoke, tradutorTutor, registrarChamada, registrarReal,
   aoPedidoMesa: (pedido) => { void aoPedidoMesa(pedido); },
+  aoQuadroSse: (quadro) => observarChamadaAtividadeSse(quadro),
   escutaEvento: escutarEventoTauri,
   rotaSse: (quadro) => (lateral ? lateral.rotaSseQuadro(quadro) : false),
   aoSseFim: () => { lateral?.fecharSse(); },
@@ -3370,6 +3371,103 @@ function ehSessaoLivre() {
     || configCasca?.desk?.studyContext === false;
 }
 
+/* Identidade das chamadas de atividade do tutor (OpenCode): o MCP `mesa` manda
+   `toolCallId` vazio e um `callRef`; o quadro `session.tool.called` do SSE traz
+   o id real e os argumentos. Este livro casa os dois pelo hash dos argumentos
+   (`opencode-activity-calls.cjs:33-71`); sem evento no prazo, o id próprio
+   `opencode-mcp:…` mantém a publicação (o mesmo fallback fiel, :57-61). */
+function criarLivroChamadasAtividade() {
+  /** @type {Array<{hash: string, id: string}>} */
+  const chamadas = [];
+  /** @type {Map<string, Array<(id: string) => void>>} */
+  const esperando = new Map();
+  /** @param {string} hash @param {string} id */
+  function observar(hash, id) {
+    if (!hash || !id) return;
+    const fila = esperando.get(hash);
+    if (fila && fila.length) { fila.shift()(id); return; }
+    chamadas.push({hash, id});
+    if (chamadas.length > 64) chamadas.shift();
+  }
+  /** @param {string} hash @returns {Promise<string>} */
+  function reivindicar(hash) {
+    const indice = chamadas.findIndex((chamada) => chamada.hash === hash);
+    if (indice !== -1) return Promise.resolve(chamadas.splice(indice, 1)[0].id);
+    return new Promise((resolver) => {
+      const lista = esperando.get(hash) || [];
+      const prazo = setTimeout(() => {
+        const posicao = lista.indexOf(concluir);
+        if (posicao !== -1) lista.splice(posicao, 1);
+        if (!lista.length) esperando.delete(hash);
+        const proprio = `opencode-mcp:${globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`}`;
+        registrarChamada('atividadeSemToolCalled', `hash sem session.tool.called em 3000 ms; id próprio ${proprio}`);
+        resolver(proprio);
+      }, 3000);
+      /** @param {string} id */
+      function concluir(id) { clearTimeout(prazo); resolver(id); }
+      lista.push(concluir);
+      esperando.set(hash, lista);
+    });
+  }
+  return {observar, reivindicar};
+}
+const chamadasAtividadeTutor = criarLivroChamadasAtividade();
+
+/** Hash de `pickPayload` (`activity-bridge.cjs:116-122,155-183`). */
+function hashParamsAtividade(raw) {
+  try {
+    const activityId = typeof raw?.activityId === 'string' ? raw.activityId : '';
+    const previaId = typeof raw?.previaId === 'string' && raw.previaId ? raw.previaId : '';
+    const texto = (/** @type {unknown} */ valor) => (typeof valor === 'string' ? valor : '');
+    if (previaId) {
+      return `sha256:${sha256HexTexto(JSON.stringify({
+        previaId, activityId,
+        title: texto(raw?.title).trim(),
+        objective: texto(raw?.objective).trim(),
+        alternativeMarkdown: texto(raw?.alternativeMarkdown),
+      }))}`;
+    }
+    const spec = normalizarSpecAtividade({
+      title: raw?.title, objective: raw?.objective, alternativeMarkdown: raw?.alternativeMarkdown,
+      html: raw?.html, css: raw?.css, js: raw?.js, katex: raw?.katex === true,
+      kind: raw?.kind === 'visualizacao' ? 'visualizacao' : undefined, charts: raw?.charts === true,
+    });
+    return `sha256:${sha256HexTexto(JSON.stringify(spec) + '\n' + activityId)}`;
+  } catch {
+    return '';
+  }
+}
+
+/** Hash de `pickPiecePayload` (`activity-piece.cjs:16-26`) via `montarPayloadPeca`. */
+function hashParamsPeca(raw) {
+  try { return obterPeca12().montarPayloadPeca(raw).paramsHash; } catch { return ''; }
+}
+
+/** Observa `session.tool.called` do SSE para `criar_atividade`/`criar_peca`. */
+function observarChamadaAtividadeSse(quadro) {
+  if (!quadro || quadro.type !== 'session.tool.called') return;
+  const dados = quadro.data && typeof quadro.data === 'object' ? quadro.data : {};
+  const ferramenta = /(?:^|_)criar_(atividade|peca)$/.exec(String(dados.name || ''));
+  if (!ferramenta) return;
+  const id = String(dados.id || '');
+  if (!id) return;
+  const args = dados.input && typeof dados.input === 'object' ? dados.input : {};
+  const hash = ferramenta[1] === 'peca' ? hashParamsPeca(args) : hashParamsAtividade(args);
+  chamadasAtividadeTutor.observar(hash, id);
+}
+
+/** Resolve o `toolCallId` da chamada MCP: o do pedido ou o reivindicado do SSE. */
+async function identificarChamadaAtividade(/** @type {'atividade' | 'peca'} */ tipo, /** @type {any} */ pedido, /** @type {string} */ toolCallId, /** @type {string} */ hashPronto) {
+  if (typeof toolCallId === 'string' && toolCallId.trim() !== '') return toolCallId.slice(0, 160);
+  const corpo = pedido && pedido.spec && typeof pedido.spec === 'object'
+    ? {...pedido.spec, ...(pedido.activityId !== undefined ? {activityId: pedido.activityId} : {}), ...(pedido.previaId !== undefined ? {previaId: pedido.previaId} : {})}
+    : pedido;
+  const hash = typeof hashPronto === 'string' && hashPronto
+    ? hashPronto
+    : (tipo === 'peca' ? hashParamsPeca(corpo) : hashParamsAtividade(corpo));
+  return chamadasAtividadeTutor.reivindicar(hash);
+}
+
 /**
  * Executa um pedido do tutor via MCP `mesa` (B.8): GeoGebra pela ponte do
  * quadro, cartão pela fábrica B.7 (o `cardDraft` vindo do modelo) e
@@ -3453,17 +3551,22 @@ async function executarPedidoMesa(pedido) {
       screenshot: {data: impresso.data, mimeType: impresso.mimeType, width: impresso.width, height: impresso.height},
     };
     if (!mensagens.some((/** @type {any} */ m) => m.level === 'error') && !(medido.errors || []).length) {
-      try {
-        /* `publishPreviewResult` fiel: a ponte publica pelo `publish` do host
-           (sem o requireScope do canal do renderer) com o escopo cru. */
-        const escopo = await cartao.capturarEscopoAtividade();
-        const publicado = await cartao.publicarAtividadeDaPonte({
-          scopeRef: escopo.scopeRef, spec: specPlano(),
-          toolCallId: typeof specPlano()?.toolCallId === 'string' ? specPlano().toolCallId : '',
-        });
-        resultado.activity = {id: publicado.id, version: publicado.version};
-      } catch (erro) {
-        resultado.publishError = erro instanceof Error ? erro.message : String(erro);
+      const previaId = typeof medido.previaId === 'string' && medido.previaId ? medido.previaId : '';
+      if (previaId) {
+        try {
+          /* `publishPreviewResult` fiel (`activity-host.cjs:152-166`): publica o
+             rascunho no id sintético `previa:<previaId>` (`:161`). */
+          const escopo = await cartao.capturarEscopoAtividade();
+          const specPrevia = specPlano();
+          const publicado = await cartao.publicarAtividadeDaPonte({
+            scopeRef: escopo.scopeRef,
+            spec: {...specPrevia, previaId},
+            toolCallId: `previa:${previaId}`,
+          });
+          resultado.activity = {id: publicado.id, version: publicado.version};
+        } catch (erro) {
+          resultado.publishError = erro instanceof Error ? erro.message : String(erro);
+        }
       }
     }
     return resultado;
@@ -3472,27 +3575,38 @@ async function executarPedidoMesa(pedido) {
     const spec = specPlano();
     if (!spec || (!spec.html && !spec.js && !pedido.previaId)) throw new Error('A atividade precisa de html ou js: os dois vieram vazios.');
     const escopo = await cartao.capturarEscopoAtividade();
+    const toolCallIdPedido = typeof plano.toolCallId === 'string' && plano.toolCallId
+      ? plano.toolCallId
+      : (typeof spec?.toolCallId === 'string' ? spec.toolCallId : '');
+    const toolCallId = await identificarChamadaAtividade('atividade', pedido, toolCallIdPedido);
+    const specPublicacao = {
+      ...spec,
+      ...(typeof plano.activityId === 'string' && plano.activityId ? {activityId: plano.activityId} : {}),
+      ...(typeof plano.previaId === 'string' && plano.previaId ? {previaId: plano.previaId} : {}),
+    };
     const publicado = await cartao.publicarAtividadeDaPonte({
-      scopeRef: escopo.scopeRef, spec,
-      toolCallId: typeof spec?.toolCallId === 'string' ? spec.toolCallId : '',
+      scopeRef: escopo.scopeRef, spec: specPublicacao, toolCallId,
     });
     return {
       published: true, id: publicado.id, version: publicado.version,
       title: publicado.title || spec.title || '', view: spec.kind || 'atividade',
       ...(publicado.measureFailed ? {measureFailed: true} : {}),
-      previaId: typeof pedido.previaId === 'string' && pedido.previaId ? pedido.previaId : undefined,
+      ...(publicado.previaId ? {previaId: publicado.previaId} : {}),
     };
   }
   if (pedido.kind === 'piece-publish') {
     /* DECISÃO B.11 nº 7 (fatia 12): pick fiel e publicação na loja com o
        documento do kit. A validação (`checkPiece`) e a inspeção (`inspect`)
        moram no `publish` da ponte (`publicarAtividade`, sob o escopo de
-       atividade), como no `activity-host.cjs:105-137` da 1.5.3. */
+       atividade), como no `activity-host.cjs:105-137` da 1.5.3. A revisão
+       por `pecaId` vira `activityId` no spec (`activity-piece.cjs:16-26`). */
     const peca = obterPeca12();
     const payload = peca.montarPayloadPeca(plano);
     const escopo = await cartao.capturarEscopoAtividade();
+    const toolCallId = await identificarChamadaAtividade('peca', pedido, payload.toolCallId, payload.paramsHash);
+    const specPublicacao = payload.activityId ? {...payload.spec, activityId: payload.activityId} : payload.spec;
     const publicado = await cartao.publicarAtividadeDaPonte({
-      scopeRef: escopo.scopeRef, spec: payload.spec, toolCallId: payload.toolCallId,
+      scopeRef: escopo.scopeRef, spec: specPublicacao, toolCallId,
     });
     return {
       published: true, id: publicado.id, version: publicado.version,
@@ -4054,9 +4168,9 @@ async function inspecionarPecaExecutor12(definicao, entradas) {
   };
 }
 
-/** `checkPiece` no executor: inspeciona e recusa com os bloqueantes juntos. @param {any} definicao @returns {Promise<number>} */
-async function verificarPecaExecutor12(definicao) {
-  const resultado = await inspecionarPecaExecutor12(definicao, {});
+/** `checkPiece` no executor: inspeciona com as entradas da revisão e recusa com os bloqueantes juntos. @param {any} definicao @param {Record<string, string>} [entradas] */
+async function verificarPecaExecutor12(definicao, entradas = {}) {
+  const resultado = await inspecionarPecaExecutor12(definicao, entradas);
   if (resultado.bloqueante) {
     const motivos = resultado.avisos.filter((aviso) => aviso.bloqueante).map((aviso) => aviso.texto).join('; ');
     throw new Error(mensagemErroPeca(idiomaPeca12(), 'pieceBlocked', {reasons: motivos}));
@@ -4188,9 +4302,10 @@ function obterCartaoB7() {
     montarCorpoPeca: (peca) => obterPeca12().montarCorpoPeca(peca),
     cssRoteiroPeca: () => obterPeca12().cssRoteiro(),
     idiomaAtividade: () => idiomaPeca12(),
-    /* Os passos do `publish` fiel (`desk/activity-host.cjs:107-111,369`):
-       validação da peça e medição do quadro sob o escopo de atividade. */
-    checkPiece: (spec) => verificarPecaExecutor12(spec.peca),
+    /* Os passos do `publish` fiel (`desk/activity-host.cjs:107-111`):
+       validação da peça (com as entradas da revisão, `:125-127`) e medição
+       do quadro sob o escopo de atividade. */
+    checkPiece: (spec, entradas) => verificarPecaExecutor12(spec.peca, entradas || {}),
     measure: (spec) => medirPublicacaoAtividade(spec),
   });
   cartaoB7.registrar(registrarReal, () => {});
