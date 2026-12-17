@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-JDnBsabvvEgf5JpQ35Tsy1n6960ezdYdvlKKts8WBqc=' 'wasm-unsafe-eval' 'sha256-JDnBsabvvEgf5JpQ35Tsy1n6960ezdYdvlKKts8WBqc=' 'sha256-JDnBsabvvEgf5JpQ35Tsy1n6960ezdYdvlKKts8WBqc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-H4BHL6neSOzCVN5w6okXvB0Ijvtufx5lc0QD2QPW0/M=' 'wasm-unsafe-eval' 'sha256-H4BHL6neSOzCVN5w6okXvB0Ijvtufx5lc0QD2QPW0/M=' 'sha256-H4BHL6neSOzCVN5w6okXvB0Ijvtufx5lc0QD2QPW0/M='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -10760,7 +10760,7 @@ function criarMetodosEstudo(deps) {
   /* `eligible + start` fiel: prova na janela de oferta (até 7 dias) e
      captura de tela disponível abrem a rodada na sessão corrente. */
   async function abrirRodada(examId) {
-    const plano = deps.planoAtual?.() || {exams: []};
+    const plano = sanitizeStudyPlan(deps.planoAtual?.() || {exams: []});
     const prova = (plano.exams || []).find((e) => e.id === examId);
     const dias = prova ? diasAteProva(prova) : null;
     if (!prova || dias === null || dias > 7) throw new Error(MSG.examUnavailable);
@@ -25477,6 +25477,20 @@ function caminhosAutorizadosB7() {
   return lista;
 }
 
+/** O `allowed` fiel do save (`desk-state-host.cjs:42`): PDFs do estado e da
+ *  biblioteca da matéria mais as concessões vivas do leitor (`pdfGrants`,
+ *  `boot-host.mts:132-133`) — `Set` exato, sem normalizar caminho.
+ *  @returns {Set<string>} */
+function pdfsAutorizadosLeitor() {
+  const pdfs = new Set(concessoesLeitor.autorizados());
+  for (const entrada of Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : []) {
+    const caminho = typeof entrada === 'string' ? entrada : entrada?.path;
+    if (typeof caminho === 'string' && caminho) pdfs.add(caminho);
+  }
+  if (typeof configCasca?.pdf === 'string' && configCasca.pdf) pdfs.add(configCasca.pdf);
+  return pdfs;
+}
+
 async function idsDosLivrosB7() {
   const ids = await invoke('casca_livros_listar');
   caminhosLivroB7 = ids.map((id) => `livro:${id}`);
@@ -27157,6 +27171,7 @@ const deskReal = {
     const ggbGuardado = estadoEmMemoria.ggbBase64;
     const freeGuardado19 = estadoEmMemoria.free;
     const antesDoSave = estadoEmMemoria;
+    const allowed = pdfsAutorizadosLeitor();
     estadoEmMemoria = {...estadoEmMemoria, ...estado};
     /* O save do renderer não conhece o snapshot do GeoGebra (no host quem
        guarda é o main): um `ggbBase64` vazio não apaga o guardado. */
@@ -27171,10 +27186,11 @@ const deskReal = {
        antes de persistir. */
     Object.assign(estadoEmMemoria, normalizarLayoutAoGravar(antesDoSave, estado));
     /* O `saveState` fiel (`desk-state-host.cjs:42`): `studyPlan` ausente
-       mantém o atual; presente passa pelo `sanitizeStudyPlan`. */
+       mantém o atual; presente passa pelo `sanitizeStudyPlan` com o mesmo
+       `allowed` do leitor (`pdfGrants` fiel). */
     estadoEmMemoria.studyPlan = estado?.studyPlan === undefined
-      ? sanitizeStudyPlan(estadoEmMemoria.studyPlan)
-      : sanitizeStudyPlan(estado.studyPlan);
+      ? antesDoSave.studyPlan
+      : sanitizeStudyPlan(estado.studyPlan, {allowed});
     estadoEmMemoria.study = await conjuntoXopp.cercearNaoAutorizado(estadoEmMemoria.study || {});
     if (estadoEmMemoria.courseId === ID_LIVRE && livreSessoes.atualizarSessao(snapshotEstadoLivre())) {
       estadoEmMemoria.free = livreSessoes.brutoEstado();
