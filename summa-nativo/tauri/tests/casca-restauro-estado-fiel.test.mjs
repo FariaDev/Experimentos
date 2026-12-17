@@ -130,6 +130,14 @@ test('restauro: estado sujo do backup entra saneado como na carga da fiel', asyn
     composerAlong: 'não',
     releaseNotesSeen: 'v'.repeat(30),
     courseStates: {
+      [CURSO.id]: {
+        pdfs: 'não é lista',
+        session: 42,
+        study: {title: '  Cálculo  ', xopp: ' /fora.xopp '},
+        pdfRotations: {'/a.pdf': 90, '/b.pdf': 45, '': 180},
+        materialFolders: {'\\Listas\\2024\\': false, '': true, x: 'não', 'A/B': true},
+        ggbBase64: 9,
+      },
       curso1: {
         pdfs: 'x',
         sessions: [{path: '/s'}, {path: ''}, 3],
@@ -238,7 +246,7 @@ test('restauro: estado sujo do backup entra saneado como na carga da fiel', asyn
   assert.equal(estado.readingWidth, 7);
   assert.equal(estado.codeSize, '');
   assert.equal(estado.pdfDark, 'qualquer');
-  assert.equal(estado.draft, '', 'courseStates[target] ausente: deskLayout da matéria vazia');
+  assert.equal(estado.draft, '', 'courseStates[target] sem layout: deskLayout da matéria vazia');
   assert.equal(estado.chatWidth, 390);
   assert.equal(estado.calcHeight, 220);
   assert.equal(estado.pdfSplit, .5);
@@ -350,9 +358,11 @@ test('restauro: estado válido do backup fica como está', async () => {
     releaseNotesSeen: '1.5.3',
     courseStates: {
       [CURSO.id]: {
-        pdfs: [], sessions: [], session: '', sessionStudies: {}, study: {},
-        pdfRotations: {}, materialFolders: {}, studyPlan: PLANO_VAZIO,
-        passivityDismissals: {}, ggbBase64: '',
+        pdfs: [{path: '/iso/a.pdf', page: 2, zoom: 1.25, rotation: 90, scrollX: 1, scrollY: 2, invert: true, minimized: false}],
+        sessions: [], session: 'sessao-ok', sessionStudies: {},
+        study: {title: `  ${'T'.repeat(260)}  `, xopp: ` ${XOPP_AUTORIZADO} `},
+        pdfRotations: {'/iso/a.pdf': 180}, materialFolders: {Listas: false}, studyPlan: plano,
+        passivityDismissals: {}, ggbBase64: 'QUJD',
         draft: 'rascunho', theme: 'dark', chatWidth: 480, calcHeight: 320, pdfSplit: .6, referenceVisible: false,
       },
       'curso-1': {

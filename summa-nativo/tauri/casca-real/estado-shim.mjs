@@ -197,7 +197,7 @@ function acentoValido(valor) {
 }
 
 /** O `sanitizeCourseState` fiel (`desk/desk-state-sanitize.cjs:76-89`). @param {unknown} valor @returns {Record<string, any>} */
-function sanitizarEstadoCurso(valor) {
+export function sanitizarEstadoCurso(valor) {
   const fonte = registroOuVazio(valor);
   return {
     ...fonte,
@@ -357,46 +357,40 @@ export function normalizarEstadoCarregado(salvoBruto, {plataforma = ''} = {}) {
 }
 
 /**
- * O trecho de layout do `applyCourse(target)` fiel
- * (`desk/course-state-host.cjs:148-162`): `deskLayout({...saved, theme:
- * estado.theme})` sobre o `courseStates[target]` saneado (`:153`) — os seis
- * campos de layout vêm da matéria e o tema normalizado é o do topo. Na Livre,
- * o `hydrateFreeRecord` (`desk/free-session-host.cjs:105-123`) usa o mesmo
- * `deskLayout` sobre a sessão ativa e o rascunho cru da entrada/registro.
- * `accent` e leitura não entram aqui: ficam os do topo cru, como o
- * `sanitizeState` (`main.cjs:274`) os deixou.
+ * O ramo de matéria do `applyCourse(id)` fiel
+ * (`desk/course-state-host.cjs:148-163`) no restauro: `saved =
+ * sanitizeCourseState(courseStates[id])` (`:153`); `session` e o estudo
+ * restaurado (`saved.sessionStudies[session] || saved.study`, `:157-158`);
+ * `ggbBase64` (`:159`, sem o cache em disco do Electron); o layout de
+ * `deskLayout({...saved, theme: estado.theme})` (`:161`); e os campos de
+ * `live.state` (`:162`). `accent` e leitura ficam os do topo cru do
+ * `sanitizeState` (`main.cjs:274`).
  * @param {unknown} estadoBruto estado já passado pelo `sanitizarEstadoFiel`
- * @param {string} idAlvo matéria resolvida ou o id da Livre
- * @param {string} [idLivre]
+ * @param {string} idAlvo matéria resolvida
  * @returns {Record<string, any>}
  */
-export function aplicarLayoutDoRestauroFiel(estadoBruto, idAlvo, idLivre = 'mesa-free') {
+export function aplicarCursoDoRestauroFiel(estadoBruto, idAlvo) {
   const estado = registroDeEstado(estadoBruto);
-  /** @type {LayoutNormalizadoEstado} */
-  let layout;
-  /** @type {string} */
-  let rascunho;
-  if (idAlvo === idLivre) {
-    const livre = registroOuVazio(estado.free);
-    const idAtivo = typeof livre.activeId === 'string' ? livre.activeId : '';
-    const entradas = registroOuVazio(livre.sessions);
-    const entrada = objetoSimples(entradas[idAtivo]) ? /** @type {Record<string, any>} */ (entradas[idAtivo]) : {};
-    const registro = registroOuVazio(registroOuVazio(livre.workspaces)[idAtivo]);
-    layout = normalizarLayoutCarregado({...sanitizarEstadoCurso(entrada), theme: estado.theme});
-    rascunho = typeof entrada.draft === 'string' ? entrada.draft : (typeof registro.draft === 'string' ? registro.draft : '');
-  } else {
-    const salvo = sanitizarEstadoCurso(registroOuVazio(estado.courseStates)[idAlvo]);
-    layout = normalizarLayoutCarregado({...salvo, theme: estado.theme});
-    rascunho = layout.draft;
-  }
+  const salvo = sanitizarEstadoCurso(registroOuVazio(estado.courseStates)[idAlvo]);
+  const layout = normalizarLayoutCarregado({...salvo, theme: estado.theme});
+  const sessao = salvo.session;
+  const estudoDaSessao = sessao ? salvo.sessionStudies?.[sessao] : undefined;
+  const estudo = estudoDaSessao || salvo.study || {};
   return {
     ...estado,
+    pdfs: salvo.pdfs || [],
+    materialFolders: salvo.materialFolders || {},
+    pdfRotations: salvo.pdfRotations || {},
     referenceVisible: layout.referenceVisible,
     chatWidth: layout.chatWidth,
     calcHeight: layout.calcHeight,
     pdfSplit: layout.pdfSplit,
-    draft: rascunho,
+    draft: layout.draft,
     theme: layout.theme,
+    ggbBase64: salvo.ggbBase64 || '',
+    study: estudo,
+    studyPlan: salvo.studyPlan,
+    session: sessao,
   };
 }
 
