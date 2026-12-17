@@ -73,6 +73,11 @@ function listarArquivos(raiz, rel = '') {
 
 function normalizar(texto, tokens) {
   let out = normalizarCaminhoDeFixture(texto, tokens);
+  /* Chave do chat-library é caminho RELATIVO nativo (fiel
+     `chat-library.cjs:16`, `path.relative`): no Windows sai
+     `conversations\\opencode-…` (JSON dentro de JSON), sem raiz para o
+     auxiliar ancorar. CI 50035473478 (b11r2 no Windows). */
+  out = out.replace(/conversations\\+(?=opencode-)/g, 'conversations/');
   out = out.replaceAll(String(INICIO), '__INICIO__');
   out = out.replaceAll(String(T1), '__T1__');
   out = out.replaceAll(String(T2), '__T2__');

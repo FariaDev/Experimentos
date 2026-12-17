@@ -40,7 +40,7 @@ test('Windows e posix produzem o mesmo texto marcado para o mesmo conteúdo', ()
     aberto: 'texto \\ fora',
   });
   const win = normalizarCaminhoDeFixture(conteudo(RAIZ_WIN), [[RAIZ_WIN, '<RAIZ>']], OPCOES_WIN);
-  const posix = normalizarCaminhoDeFixture(conteudo(RAIZ_POSIX), [[RAIZ_POSIX, '<RAIZ>']]);
+  const posix = normalizarCaminhoDeFixture(conteudo(RAIZ_POSIX), [[RAIZ_POSIX, '<RAIZ>']], {pathImpl: path.posix});
   assert.equal(win, posix);
   assert.match(win, /"path":"<RAIZ>\/Estudo \(B\.1\)\/sintetico-1000\.pdf"/);
   assert.match(win, /"aberto":"texto \\\\ fora"/);
