@@ -21,6 +21,7 @@ import path from 'node:path';
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {lerLateralDoMapa, tratarComandoLateral} from './ajuda-loja-lateral.mjs';
 import {criarLateral} from '../casca-real/sidechat-shim.mjs';
+import {criarEstadoLojaFiel, lojaTutorDaFila} from './ajuda-estado-loja.mjs';
 
 const dirBase = fs.mkdtempSync(path.join(os.tmpdir(), 'casca-pasta-conversa-'));
 const RAIZ_WORKSPACES = path.join(dirBase, 'runtime', 'opencode-workspaces');
@@ -176,7 +177,8 @@ globalThis.window = globalThis;
 globalThis.__summaB7 = {ajudantes, nucleos};
 Object.defineProperty(globalThis, 'navigator', {value: {language: 'pt-BR', languages: ['pt-BR']}, configurable: true});
 globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
-globalThis.__TAURI_INTERNALS__ = {invoke: invokeFake};
+const __estadoLoja = criarEstadoLojaFiel();
+globalThis.__TAURI_INTERNALS__ = {invoke: __estadoLoja.embrulhar(invokeFake)};
 
 await import('../casca-real/shim-boot.mjs');
 const desk = globalThis.window.desk;
@@ -187,7 +189,8 @@ test.after(() => fs.rmSync(dirBase, {recursive: true, force: true}));
 /** @returns {Array<{metodo: string, rota: string, corpo: any}>} */
 const postsDeSessao = () => chamadasTutor.filter((c) => c.metodo === 'POST' && c.rota === '/api/session');
 /** @returns {{counter: number, current: string, sessions: Array<Record<string, any>>}} */
-const lojaTutor = () => JSON.parse(estudo.get('tutor-sessoes.json') || '{}');
+const lerDescritor = (/** @type {string} */ id) => JSON.parse(fs.readFileSync(path.join(CONVERSAS, `opencode-${id}.json`), 'utf8'));
+const lojaTutor = () => lojaTutorDaFila(__estadoLoja, lerDescritor);
 /** @param {string} id @returns {string} */
 const pastaEsperada = (id) => path.join(RAIZ_WORKSPACES, id);
 /** @param {string} pasta */
@@ -199,7 +202,7 @@ test('nova conversa cria a pasta com o id do registro e manda esse location.dire
   const loja = lojaTutor();
   assert.equal(loja.sessions.length, 1);
   const registro = loja.sessions[0];
-  assert.equal(carga.session, `tutor/${registro.id}`);
+  assert.equal(carga.session, registro.path);
   assert.match(registro.id, UUID_RE, 'o descritor tem id próprio (UUID), como o record.id da fiel');
   assert.match(registro.nativeSessionId, /^ses_/, 'o ses_ do servidor fica à parte em nativeSessionId');
   assert.equal(Object.hasOwn(registro, 'registroId'), false, 'registroId foi apagado');
@@ -219,7 +222,7 @@ test('duas conversas, duas pastas: cada registro manda a própria pasta', async 
   assert.equal(loja.sessions.length, 2);
   const primeira = loja.sessions[0];
   const segunda = loja.sessions[1];
-  assert.equal(nova.session, `tutor/${segunda.id}`);
+  assert.equal(nova.session, segunda.path);
   assert.match(segunda.id, UUID_RE);
   assert.notEqual(segunda.id, primeira.id);
   const pasta1 = pastaEsperada(primeira.id);
@@ -238,8 +241,8 @@ test('retomada usa a pasta da conversa retomada e a recria se tiver sumido', asy
   fs.rmSync(pasta1, {recursive: true, force: true});
   assert.equal(fs.existsSync(pasta1), false);
   const antes = chamadasTutor.length;
-  const carga = await desk.openSession(`tutor/${primeira.id}`);
-  assert.equal(carga.session, `tutor/${primeira.id}`);
+  const carga = await desk.openSession(primeira.path);
+  assert.equal(carga.session, primeira.path);
   assert.ok(ehPastaDaConversa(pasta1), 'retomada recria a pasta do registro retomado (mkdirSync recursive da fiel)');
   const retomada = chamadasTutor.slice(antes).find((c) => c.metodo === 'POST' && c.rota === '/api/session' && c.corpo?.id === primeira.nativeSessionId);
   assert.deepEqual(retomada?.corpo, {id: primeira.nativeSessionId, title: 'Summa', location: {directory: pasta1}},
@@ -256,7 +259,7 @@ test('retomada usa a pasta da conversa retomada e a recria se tiver sumido', asy
 test('retomada legada opencode usa o record.id da fiel (UUID do descritor); pi legado não cria pasta', async () => {
   const antes = chamadasTutor.length;
   const carga = await desk.openSession(`legado:${ARQ_LEGADO}`);
-  assert.equal(carga.session, `tutor/${U_LEGADO}`);
+  assert.equal(carga.session, path.join(CONVERSAS, `opencode-${U_LEGADO}.json`));
   const pastaFiel = pastaEsperada(U_LEGADO);
   assert.ok(ehPastaDaConversa(pastaFiel), `pasta da legada = opencode-workspaces/<UUID do descritor>: ${pastaFiel}`);
   assert.equal(fs.existsSync(pastaEsperada(SES_LEGADO)), false, 'a pasta não é nomeada pelo ses_ do servidor');

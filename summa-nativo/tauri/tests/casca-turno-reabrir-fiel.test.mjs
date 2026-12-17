@@ -17,6 +17,7 @@ import {createHash} from 'node:crypto';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {criarMetodosTutor} from '../casca-real/apoio-shim.mjs';
+import {criarEstadoLojaFiel, lojaTutorDaFila} from './ajuda-estado-loja.mjs';
 
 const RAIZ_TESTE = fs.mkdtempSync(path.join(os.tmpdir(), 'casca-turno-reabrir-fiel-'));
 const NOME_LADO_RE = /^(opencode|claude)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.json(?:\.turn)?$/;
@@ -157,7 +158,8 @@ globalThis.window = globalThis;
 globalThis.__summaB7 = {ajudantes, nucleos};
 Object.defineProperty(globalThis, 'navigator', {value: {language: 'pt-BR', languages: ['pt-BR']}, configurable: true});
 globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
-globalThis.__TAURI_INTERNALS__ = {invoke: invokePrincipal};
+const __estadoLoja = criarEstadoLojaFiel();
+globalThis.__TAURI_INTERNALS__ = {invoke: __estadoLoja.embrulhar(invokePrincipal)};
 
 await import('../casca-real/shim-boot.mjs');
 const desk = globalThis.window.desk;
@@ -174,7 +176,7 @@ function emitirEvento(/** @type {string} */ canal, /** @type {any} */ payload) {
   for (const ouvinte of ouvintesEvento.get(canal) || []) ouvinte({payload});
 }
 
-const lojaTutor = () => JSON.parse(estudo.get('tutor-sessoes.json') || '{}');
+const lojaTutor = () => lojaTutorDaFila(__estadoLoja, lerDescritor);
 const arquivoDescritor = (/** @type {string} */ id) => path.join(CONVERSAS, `opencode-${id}.json`);
 const arquivoLado = (/** @type {string} */ id) => `${arquivoDescritor(id)}.turn`;
 const lerDescritor = (/** @type {string} */ id) => JSON.parse(fs.readFileSync(arquivoDescritor(id), 'utf8'));
@@ -213,6 +215,9 @@ function tutorDireto(historicoCompleto) {
     invoke: invokePrincipal,
     tutorBinario: () => '',
     dirCasca: () => dirPrincipal,
+    lerEstado: () => __estadoLoja.estado() || {},
+    aplicarEstado: (patch) => { __estadoLoja.aplicar(patch); },
+    gravarEstado: async () => {},
     sessaoAtualTutor: async () => null,
     trocarSessaoAtual: () => {},
     capasDeSessao: () => [],

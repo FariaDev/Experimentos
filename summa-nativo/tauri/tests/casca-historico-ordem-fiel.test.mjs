@@ -16,6 +16,7 @@ import path from 'node:path';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {tratarComandoLateral} from './ajuda-loja-lateral.mjs';
+import {criarEstadoLojaFiel, lojaTutorDaFila} from './ajuda-estado-loja.mjs';
 
 const RAIZ_TESTE = fs.mkdtempSync(path.join(os.tmpdir(), 'casca-historico-ordem-fiel-'));
 const NOME_LADO_RE = /^(opencode|claude)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.json(?:\.turn)?$/;
@@ -148,13 +149,14 @@ globalThis.window = globalThis;
 globalThis.__summaB7 = {ajudantes, nucleos};
 Object.defineProperty(globalThis, 'navigator', {value: {language: 'pt-BR', languages: ['pt-BR']}, configurable: true});
 globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
-globalThis.__TAURI_INTERNALS__ = {invoke: invokePrincipal};
+const __estadoLoja = criarEstadoLojaFiel();
+globalThis.__TAURI_INTERNALS__ = {invoke: __estadoLoja.embrulhar(invokePrincipal)};
 
 await import('../casca-real/shim-boot.mjs');
 const desk = globalThis.window.desk;
 await desk.init();
 
-const lojaTutor = () => JSON.parse(estudo.get('tutor-sessoes.json') || '{}');
+const lojaTutor = () => lojaTutorDaFila(__estadoLoja, lerDescritor);
 const arquivoDescritor = (/** @type {string} */ id) => path.join(CONVERSAS, `opencode-${id}.json`);
 const lerDescritor = (/** @type {string} */ id) => JSON.parse(fs.readFileSync(arquivoDescritor(id), 'utf8'));
 const textos = (/** @type {any[] | undefined} */ lista) => (Array.isArray(lista) ? lista : [])

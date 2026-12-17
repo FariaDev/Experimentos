@@ -45,7 +45,13 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
     if (comando === 'casca_tutor_sse_abrir') return null;
     if (comando === 'casca_tutor_parar') return null;
-    if (comando === 'casca_gravar_estado') return null;
+    if (comando === 'casca_gravar_estado') { cena.estadoTexto = String(args?.estadoJson ?? '{}'); return null; }
+    if (comando === 'casca_conversa_ler') return cena.conversas.get(String(args.nome || '')) ?? null;
+    if (comando === 'casca_conversa_gravar') {
+      cena.conversas.set(String(args.nome || ''), String(args.texto || ''));
+      return `/tmp/casca-teste-ocupado-recusa/conversations/${String(args.nome || '')}`;
+    }
+    if (comando === 'casca_conversa_turno_remover') { cena.conversas.delete(`${String(args.nome || '')}.turn`); return true; }
     if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
     if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-tutor-pasta/${args.id}`;
     if (comando === 'casca_estudo_ler') return cena.estudo.get(args.nome) ?? null;
@@ -74,7 +80,7 @@ globalThis.__TAURI_INTERNALS__ = {
 /** @param {string} sufixo */
 async function carregarApp(sufixo) {
   cena = {
-    estudo: new Map(), eventos: new Map(), http: [], logs: [],
+    estudo: new Map(), conversas: new Map(), estadoTexto: null, eventos: new Map(), http: [], logs: [],
     promptar: aceitarPrompt, compactar: () => ACEITA_COMPACTACAO, modelar: () => ({status: 204, payload: null}),
   };
   globalThis.__TAURI__ = {event: {listen: async (/** @type {string} */ canal, /** @type {(carga: any) => void} */ fn) => { cena.eventos.set(canal, fn); }}};

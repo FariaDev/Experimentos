@@ -2,7 +2,7 @@
 /* R10 (revisão geral B.11): falha de escrita injetada (invoke que rejeita)
    nas quatro escritas que engoliam o erro — patch de preferência
    (`aplicarPatchEstado` via `languageSet`), loja de sessões
-   (`tutor-sessoes.json` via fábrica do apoio), `sidechatAlwaysOnTop` e
+   (`session`/`courseStates` do estado via shim-boot), `sidechatAlwaysOnTop` e
    limites/estado do sidechat solto (eventos `casca-sidechat-limites` /
    `casca-sidechat-fechou`) — prova o MESMO watchdog do save principal:
    silêncio nas 2 primeiras falhas, `onDeskSaveStuck(true)` na 3ª uma só
@@ -148,66 +148,72 @@ test('R10 fechou do sidechat solto: o estado devolvido grava pelo watchdog', asy
   }
 });
 
-test('R10 loja de sessões: newSession com a loja falhando conta no watchdog e não lança', async () => {
-  /** @type {string[]} */
-  const falhas = [];
-  let sucessos = 0;
-  let gravarLojaFalha = true;
+test('R10 loja de sessões: newSession com o estado falhando conta no watchdog e não lança', async () => {
+  const internosAnteriores = globalThis.__TAURI_INTERNALS__;
+  const deskAnterior = globalThis.window.desk;
+  let estadoFalha = true;
   /** @type {string | null} */
-  let lojaJson = null;
-  const metodos = criarMetodosTutor({
-    tutorLigado: () => true,
-    registrarReal: () => {},
-    registrarChamada: () => {},
-    stubNomeado: () => () => undefined,
-    garantirTutor: async () => {},
-    tutorHttp: async (/** @type {string} */ metodo, /** @type {string} */ rota, /** @type {any} */ corpo) => {
-      if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: corpo?.id || 'ses_local_1'}}};
-      return {};
-    },
-    lerCatalogoTutor: async () => [],
-    selecaoCorrenteTutor: async () => null,
-    definirSelecaoTutor: async () => {},
-    niveisTutor: () => [],
-    estadoTutor: () => ({}),
-    usoTutor: async () => null,
-    metaTutor: () => ({}),
-    tradutorTutor: {},
-    emitirParaRenderer: () => {},
-    invoke: async (comando, args) => {
-      if (comando === 'casca_estudo_ler') return lojaJson;
-      if (comando === 'casca_estudo_gravar') {
-        if (gravarLojaFalha) throw new Error('disco cheio de mentira');
-        lojaJson = args.texto;
+  let estadoJson = null;
+  /** @type {Map<string, string>} */
+  const conversas = new Map();
+  globalThis.__TAURI_INTERNALS__ = {
+    invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
+      if (comando === 'casca_config') {
+        return {dir: '/tmp/casca-teste-r10-ls', estadoJson: null, pdf: null, medir: false,
+          tutorFake: true, tutorReal: false, tutorBinario: '', capturarDisponivel: true};
+      }
+      if (comando === 'casca_conversa_ler') return conversas.get(String(args?.nome || '')) ?? null;
+      if (comando === 'casca_conversa_gravar') {
+        conversas.set(String(args?.nome || ''), String(args?.texto || ''));
+        return `/tmp/casca-teste-r10-ls/conversations/${String(args?.nome || '')}`;
+      }
+      if (comando === 'casca_conversa_turno_ler') return null;
+      if (comando === 'casca_conversa_turno_remover') return false;
+      if (comando === 'casca_gravar_estado') {
+        if (estadoFalha) throw new Error('disco cheio de mentira');
+        estadoJson = String(args?.estadoJson || '{}');
         return undefined;
       }
-      if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-r10/runtime/opencode-workspaces/${args.id}`;
+      if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-r10-ls/runtime/opencode-workspaces/${args.id}`;
+      if (comando === 'casca_tutor_http') {
+        if (args?.rota === '/api/model') return {status: 200, payload: {data: [{id: 'modelo', providerID: 'opencode', name: 'Modelo'}]}};
+        return {status: 200, payload: {data: {id: 'ses_local_1'}}};
+      }
+      if (comando === 'casca_estudo_ler') return null;
+      if (comando === 'casca_estudo_gravar') return null;
       return undefined;
     },
-    registrarFalhaGravacao: (origem) => { falhas.push(origem); },
-    registrarGravacaoOk: () => { sucessos += 1; },
-    tutorBinario: () => '',
-    dirCasca: () => '/tmp/casca-teste-r10',
-    sessaoAtualTutor: async () => null,
-    trocarSessaoAtual: () => {},
-    capasDeSessao: () => [],
-  });
-  const primeira = await metodos.newSession({});
-  assert.match(primeira.session, /^tutor\/[0-9a-f-]{36}$/, 'sessão = tutor/<UUID do descritor>');
-  await metodos.newSession({});
-  assert.deepEqual(falhas, ['tutorSessoes.gravar', 'tutorSessoes.gravar']);
-  assert.equal(sucessos, 0);
-  await metodos.newSession({});
-  assert.deepEqual(falhas, ['tutorSessoes.gravar', 'tutorSessoes.gravar', 'tutorSessoes.gravar']);
-  gravarLojaFalha = false;
-  const quarta = await metodos.newSession({});
-  assert.equal(sucessos, 1);
-  /* Sem gravação, a loja relida nasce vazia a cada vez; a primeira
-     gravação boa persiste a sessão nova de verdade. */
-  const idQuarta = quarta.session.slice('tutor/'.length);
-  assert.match(idQuarta, /^[0-9a-f-]{36}$/);
-  assert.deepEqual(quarta.sessions.map((/** @type {any} */ s) => s.id), [idQuarta]);
-  assert.equal(quarta.sessions[0].nativeSessionId, 'ses_local_1');
+  };
+  try {
+    await import('../casca-real/shim-boot.mjs?r10-loja-sessao');
+    const deskNovo = globalThis.window.desk;
+    /** @type {boolean[]} */
+    const avisos = [];
+    const cancelar = deskNovo.onDeskSaveStuck((/** @type {boolean} */ dado) => { avisos.push(dado); });
+    try {
+      const primeira = await deskNovo.newSession();
+      assert.match(primeira.session, /\/conversations\/opencode-[0-9a-f-]{36}\.json$/,
+        'sessão = caminho absoluto do descritor, como a fiel');
+      await deskNovo.newSession();
+      await deskNovo.newSession();
+      assert.deepEqual(avisos, [true], '3 falhas seguidas do estado disparam o aviso uma vez');
+      assert.equal(estadoJson, null, 'nada persistiu enquanto o disco falhava');
+      estadoFalha = false;
+      const quarta = await deskNovo.newSession();
+      assert.deepEqual(avisos, [true, false], 'o primeiro sucesso zera e limpa o aviso');
+      assert.match(quarta.session, /\/conversations\/opencode-[0-9a-f-]{36}\.json$/);
+      const salvo = JSON.parse(String(estadoJson || '{}'));
+      assert.equal(salvo.session, quarta.session, 'o estado gravado aponta para o descritor da quarta conversa');
+      const listaSalva = salvo.courseStates?.['curso-b1']?.sessions || [];
+      assert.equal(listaSalva.length, 4, 'a lista do curso persiste as quatro conversas da sessão viva');
+      assert.ok(quarta.sessions.some((/** @type {any} */ s) => s.id === quarta.session.match(/opencode-([0-9a-f-]{36})\.json$/)?.[1]));
+    } finally {
+      cancelar();
+    }
+  } finally {
+    globalThis.__TAURI_INTERNALS__ = internosAnteriores;
+    globalThis.window.desk = deskAnterior;
+  }
 });
 
 test('R17: firstRunDefaults é o real do config (dataFolder), não o literal morto', async () => {

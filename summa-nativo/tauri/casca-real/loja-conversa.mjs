@@ -157,6 +157,10 @@ function lcIdNativoValido(valor, motor) {
  */
 export function nomeDeConversaNativa(idOuNome) {
   if (typeof idOuNome === 'string' && LOJA_CONVERSA_NOME_RE.test(idOuNome)) return idOuNome;
+  if (typeof idOuNome === 'string' && /[\\/]/.test(idOuNome)) {
+    const base = idOuNome.replace(/\\/g, '/').split('/').pop() || '';
+    if (LOJA_CONVERSA_NOME_RE.test(base)) return base;
+  }
   if (ehUuidConversa(idOuNome)) return nomeDescritorNativo(/** @type {string} */ (idOuNome), 'opencode');
   throw Error(`conversa nativa: recebido ${JSON.stringify(idOuNome)}; esperado UUID ou (opencode|claude)-<uuid>.json.`);
 }

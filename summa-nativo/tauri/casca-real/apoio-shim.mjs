@@ -12,6 +12,8 @@ import {markTutorPrompt, visibleHistory} from './src/agents/tutor-prompt-text.mj
 import {admitirSessaoDaResposta, comporPromptTutor, garantirMcpMesaNaPasta, mensagemFalhaMcp, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
 import {lerLojaTutor} from './loja-tutor.mjs';
 import {LOJA_CONVERSA_MAX_TURNOS, acrescentarMarcaTurno, atualizarConversaNativa, criarConversaNativa, existeConversaNativa, gravarConversaNativa, lerConversaNativa, nomeDeConversaNativa, recuperarConversaNativa} from './loja-conversa.mjs';
+import {caminhoDoDescritorConversa, criarLojaDeSessoes, ehCaminhoDeConversaNativa, nomeDoCaminhoConversa, sessaoPublica, uuidDoCaminhoConversa} from './loja-sessoes.mjs';
+import {transcricaoImportada} from './backup-regras.mjs';
 import {injetarMarcasTurno} from './marcas-turno.mjs';
 import {previaDaConversaNativa, resolverMensagensDaConversa} from './anexos-conversa.mjs';
 import {criarTurnoPrincipal, entregaPorStatusHttp, reinserirPaginasMarcadas} from './turno-principal.mjs';
@@ -611,7 +613,10 @@ export async function publicarInstrucoesTutor({tutorHttp, serverId, texto, regis
  *   ponteTutorSubida?: () => boolean,
  *   historicoCompleto?: (() => boolean) | boolean,
  *   markerizarHistorico?: (mensagens: any[], sessao: string) => Promise<any[]>,
- *   sincronizarHistoricoLateral?: () => Promise<void>}} deps a fiação do shim
+ *   sincronizarHistoricoLateral?: () => Promise<void>,
+ *   sessoes?: ReturnType<typeof criarLojaDeSessoes>,
+ *   lerEstado?: () => Record<string, any>, aplicarEstado?: (patch: Record<string, any>) => void,
+ *   gravarEstado?: (origem?: string) => Promise<any>}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
  */
 export function criarMetodosTutor(deps) {
@@ -638,6 +643,19 @@ export function criarMetodosTutor(deps) {
       return Array.isArray(lista) ? lista : [];
     } catch { return []; }
   }
+  const estadoPadrao = {courseId: 'curso-b1', activeCourseId: 'curso-b1', session: '', courseStates: {}};
+  const dirCasca = typeof deps.dirCasca === 'function' ? deps.dirCasca : () => String(deps.dirCasca || '');
+  const sessoes = deps.sessoes || criarLojaDeSessoes({
+    invoke,
+    dirCasca,
+    lerEstado: typeof deps.lerEstado === 'function' ? deps.lerEstado : () => estadoPadrao,
+    aplicarEstado: typeof deps.aplicarEstado === 'function' ? deps.aplicarEstado : (patch) => { Object.assign(estadoPadrao, patch); },
+    gravarEstado: typeof deps.gravarEstado === 'function' ? deps.gravarEstado : async () => {},
+    cursoAtual: () => String(deps.cursoDoPrompt?.()
+      || (typeof deps.lerEstado === 'function' ? (deps.lerEstado()?.activeCourseId || deps.lerEstado()?.courseId) : '')
+      || estadoPadrao.activeCourseId || estadoPadrao.courseId || 'curso-b1'),
+    registrarChamada, registrarReal,
+  });
   /* R1 (revisão geral B.11): o `resume` dos payloads de sessão é o mesmo
      registro do boot (`setResumeRecord(data.resume)` no renderer); sem a
      dependência, null como antes. */
@@ -702,52 +720,11 @@ export function criarMetodosTutor(deps) {
     return desfecho;
   }
 
-  /** A loja das sessões do tutor na pasta da casca (`tutor-sessoes.json`),
-   *  já no formato do descritor da fiel (entrada antiga migra ao ser lida). */
-  async function lerLojaSessoes(persistir = false) {
-    return await lerLojaTutor(invoke, {persistir});
-  }
-
-  /** Grava a loja contando falha/sucesso no watchdog do shim (R10, o mesmo
-   *  do save principal); sem a dependência, loga nomeado em vez de engolir.
-   *  Nunca lança, como o `persist` fiel (`session-library-host.cjs:38`).
-   *  @param {any} loja */
-  async function gravarLojaSessoes(loja) {
-    try {
-      await invoke('casca_estudo_gravar', {nome: 'tutor-sessoes.json', texto: JSON.stringify(loja)});
-      if (typeof deps.registrarGravacaoOk === 'function') deps.registrarGravacaoOk();
-      return true;
-    } catch (erro) {
-      if (typeof deps.registrarFalhaGravacao === 'function') {
-        deps.registrarFalhaGravacao('tutorSessoes.gravar', erro);
-      } else {
-        registrarChamada('tutorSessoes.gravar', `falha ao gravar tutor-sessoes.json: ${erro}`);
-      }
-      return false;
-    }
-  }
-
-  async function gravarNovaSessao(/** @type {any} */ loja) {
-    /* Falha ao gravar o descritor só loga e segue, como o recordSessionId fiel
-       (`opencode-session-record.mts:8-10,42-58`; `opencode-adapter.cjs:385-400`;
-       `tutor-prompt-host.cjs:168-171`). A ordem do host fiel fica: grava o
-       descritor antes de trocar a conversa (`session-library-host.cjs:116-119`;
-       `conversations.cjs:230-276`). */
-    await gravarLojaSessoes(loja);
-  }
-
   /** O descritor público da sessão (os dois formatos que o renderer lê):
    *  nos payloads `sessions` ele espelha `courseSessions()` fiel, que não
    *  tem `title` — o rótulo do cabeçalho é só `label`. */
   function descritorPublico(descricao) {
-    return {
-      id: descricao.id, nativeSessionId: descricao.nativeSessionId ?? null,
-      file: descricao.path, path: descricao.path,
-      label: descricao.label,
-      preview: descricao.preview || '', at: descricao.started || 0, started: descricao.started || 0,
-      engine: descricao.engine || 'opencode', origin: descricao.origin || 'mesa',
-      model: descricao.model || '',
-    };
+    return sessaoPublica(descricao);
   }
 
   /** A linha do seletor de histórico: o `conversationList` fiel
@@ -771,92 +748,41 @@ export function criarMetodosTutor(deps) {
     catch (erro) { registrarErroDescritor(descricao.id, erro); }
   }
 
-  /** Cria o descritor nativo da conversa se ainda não existe (sessão antiga do
-   *  porte ganha o arquivo da fiel na primeira leitura; legado fica no leitor
-   *  legado). Devolve o registro válido ou null. */
-  async function garantirDescritorSessao(descricao) {
-    if (!descricao || typeof descricao.id !== 'string' || !descricao.id) return null;
-    const lido = await recuperarConversaNativa(invoke, descricao.id).catch(() => null);
-    if (lido) return lido;
-    if (descricao.legadoRaiz || await existeConversaNativa(invoke, descricao.id)) return null;
-    const descritor = criarConversaNativa({
-      id: descricao.id,
-      engine: descricao.engine === 'claude' ? 'claude' : 'opencode',
-      courseId: String(descricao.courseId || deps.cursoDoPrompt?.() || ''),
-      started: Number.isFinite(descricao.started) ? descricao.started : Date.now(),
-      preview: typeof descricao.preview === 'string' ? descricao.preview : '',
-      ...(typeof descricao.model === 'string' && descricao.model ? {model: descricao.model} : {}),
-    });
-    let gravado;
-    try { gravado = await gravarConversaNativa(invoke, descritor); }
-    catch (erro) { registrarErroDescritor(descricao.id, erro); return null; }
-    if (typeof gravado !== 'string' || !gravado) return null;
-    if (typeof descricao.nativeSessionId === 'string' && descricao.nativeSessionId) {
-      try { await atualizarConversaNativa(invoke, descricao.id, {nativeSessionId: descricao.nativeSessionId}); }
-      catch (erro) { registrarErroDescritor(descricao.id, erro); }
+  /** Grava o `onMessages` fiel só nos metadados que o descritor ainda não
+   *  tem (`prepareNative`, `tutor-engine-host.cjs:232-235`): conversa não
+   *  estabelecida com mensagens carimba `importedTranscript` e o prefixo. */
+  async function prepararDescritorSessao(caminho, registro) {
+    if (!registro) return registro;
+    if (registro.importedTranscript || registro.nativeEstablished !== false
+      || !Array.isArray(registro.messages) || !registro.messages.length) return registro;
+    const patch = {
+      importedTranscript: transcricaoImportada(registro.messages),
+      importedPrefixLength: registro.messages.length,
+    };
+    try {
+      const atualizado = await sessoes.atualizarDescritor(caminho, patch);
+      return atualizado || {...registro, ...patch};
+    } catch (erro) {
+      registrarErroDescritor(registro.id, erro);
+      return {...registro, ...patch};
     }
-    return (await lerConversaNativa(invoke, descricao.id).catch(() => null)) || descritor;
   }
 
-  /** Lê o descritor da sessão e o mantém coerente com o registro vivo, como
-   *  `prepareNative`/`onSessionId`/`onMessages` fiéis: o `ses_` que falta no
-   *  descritor é gravado uma vez; prévia/início/modelo do descritor mandam. */
-  async function sincronizarDescritorSessao(descricao) {
-    let registro = await garantirDescritorSessao(descricao);
-    if (!registro) return {registro: null, mudouDescricao: false};
-    let mudouDescricao = false;
-    if (registro.nativeSessionId === null && typeof descricao.nativeSessionId === 'string' && descricao.nativeSessionId) {
-      try {
-        const atualizado = await atualizarConversaNativa(invoke, descricao.id, {nativeSessionId: descricao.nativeSessionId});
-        if (atualizado) registro = atualizado;
-      } catch (erro) { registrarErroDescritor(descricao.id, erro); }
-    } else if (typeof registro.nativeSessionId === 'string' && registro.nativeSessionId
-      && descricao.nativeSessionId !== registro.nativeSessionId) {
-      descricao.nativeSessionId = registro.nativeSessionId;
-      mudouDescricao = true;
-    }
-    if (typeof registro.preview === 'string' && registro.preview !== descricao.preview) {
-      if (registro.preview) {
-        descricao.preview = registro.preview;
-        mudouDescricao = true;
-      } else if (typeof descricao.preview === 'string' && descricao.preview) {
-        try {
-          const atualizado = await atualizarConversaNativa(invoke, descricao.id, {preview: descricao.preview});
-          if (atualizado) registro = atualizado;
-        } catch (erro) { registrarErroDescritor(descricao.id, erro); }
-      }
-    }
-    if (Number.isFinite(registro.started) && registro.started >= 0 && descricao.started !== registro.started) {
-      descricao.started = registro.started;
-      mudouDescricao = true;
-    }
-    if (typeof registro.model === 'string' && registro.model && descricao.model !== registro.model) {
-      descricao.model = registro.model;
-      mudouDescricao = true;
-    }
-    return {registro, mudouDescricao};
+  /** @param {string} caminho @param {Record<string, any> | null} registro */
+  async function publicoDe(caminho, registro) {
+    const info = await sessoes.infoDaSessao(caminho);
+    return sessaoPublica({...info, ...(registro || {}), path: caminho});
   }
 
-  async function novaDescricao(loja) {
-    /* Rótulo no formato do host fiel (`"DD/MM, HH:MM · assunto"`, sem
-       assunto na sessão nova): o renderer idêntico lê o prefixo como
-       data e mostra "Sessão de <data, hora>" no cabeçalho, como na
-       1.5.3 — "Conversa N" era nome inventado do porte. */
-    const criadaEm = new Date();
-    const started = criadaEm.getTime();
-    const label = rotuloDataHoraTutor(criadaEm);
-    const modelo = typeof loja.selecao === 'string' && loja.selecao ? loja.selecao : '';
-    /* O descritor nasce como o da fiel (`createNativeConversation`): `id`
-       é o UUID local (a pasta `opencode-workspaces/<id>`) e o `ses_` do
-       servidor fica à parte em `nativeSessionId`, gravado uma vez. */
-    const id = globalThis.crypto.randomUUID();
-    const descritor = criarConversaNativa({
-      id, engine: 'opencode', courseId: String(deps.cursoDoPrompt?.() || ''), started, preview: '',
-      ...(modelo ? {model: modelo} : {}),
-    });
-    try { await gravarConversaNativa(invoke, descritor); }
-    catch (erro) { registrarErroDescritor(id, erro); }
-    let nativeSessionId = `ses_local_${loja.counter + 1}`;
+  /** Cria o descritor nativo novo (`createNativeConversation` +
+   *  `onSessionId`/`admitSession` fiéis) e devolve a sessão pública já com o
+   *  `nativeSessionId` gravado no descritor. */
+  async function novaDescricao(extra = {}) {
+    const curso = String(deps.cursoDoPrompt?.() || sessoes.cursoAtualId() || '');
+    const sessao = await sessoes.novaSessao({cursoId: curso, engine: 'opencode', extra});
+    const id = String(sessao.id || uuidDoCaminhoConversa(sessao.path));
+    const modelo = String(extra?.model || (typeof sessao.model === 'string' ? sessao.model : ''));
+    let nativeSessionId = `ses_local_${await sessoes.proximoNumeroLocal()}`;
     if (deps.tutorReal?.()) {
       /* A criação leva o modelo escolhido como ref `{providerID, id}`
          (`opencode-adapter.cjs:204-205`), igual ao `controls.ref()` fiel. */
@@ -866,50 +792,95 @@ export function criarMetodosTutor(deps) {
       const {idSessao} = await abrirConversaNoServe({
         invoke, tutorHttp, idConversa: id, sessaoAtual: '',
         ...(refModelo ? {model: refModelo} : {}),
-        registrarMcp: (pasta) => registrarMcpNaPasta(pasta, true, `tutor/${id}`), registrarReal, registrarChamada,
+        registrarMcp: (pasta) => registrarMcpNaPasta(pasta, true, String(sessao.path || `tutor/${id}`)), registrarReal, registrarChamada,
       });
       nativeSessionId = idSessao;
     }
-    loja.counter += 1;
-    try { await atualizarConversaNativa(invoke, id, {nativeSessionId}); }
+    try { await sessoes.atualizarDescritor(sessao.path, {nativeSessionId}); }
     catch (erro) { registrarErroDescritor(id, erro); }
-    return {id, nativeSessionId, path: `tutor/${id}`, label, preview: '', started,
-      engine: 'opencode', origin: 'mesa', model: modelo, instruida: false};
+    return sessaoPublica({...sessao, id, nativeSessionId});
   }
 
-  /** Garante a sessão corrente no servidor e a devolve com as mensagens. */
-  async function sessaoCorrenteCompleta(opcoes = {}) {
-    const loja = await lerLojaSessoes(true);
-    let descricao = loja.sessions.find((/** @type {any} */ s) => s.id === loja.current);
-    const criadaAgora = !descricao;
-    const criadaNoServe = criadaAgora && deps.tutorReal?.();
-    if (!descricao) {
-      descricao = await novaDescricao(loja);
-      loja.sessions.push(descricao);
-      loja.current = descricao.id;
-      await gravarNovaSessao(loja);
-    }
-    const sincronizado = await sincronizarDescritorSessao(descricao);
-    if (sincronizado.mudouDescricao) await gravarLojaSessoes(loja);
-    let pasta;
-    if (criadaNoServe) {
-      pasta = await pastaDaConversa(invoke, descricao.id);
-    } else {
-      const aberta = await abrirConversaNoServe({
-        invoke, tutorHttp, idConversa: descricao.id,
-        sessaoAtual: String(descricao.nativeSessionId || ''),
-        registrarMcp: (pasta) => {
-          const precisaRegistrar = opcoes?.registrarMcp === true || criadaAgora || !mcpRegistradoPorPasta.has(chaveMcpDaPasta(pasta));
-          if (!precisaRegistrar) return null;
-          const notificar = opcoes?.registrarMcp === true || criadaAgora || !mcpIndisponivelNaPasta(pasta);
-          return registrarMcpNaPasta(pasta, notificar, String(descricao.path || ''));
-        },
-        registrarReal, registrarChamada,
+  /** Garante o `ses_` da conversa no servidor com o mesmo contrato do
+   *  `admitSession` fiel: descritor sem `ses_` deixa o servidor cunhar e o
+   *  `onSessionId` grava no descritor uma vez. */
+  async function admitirSessaoNoServidor(caminho, registro, pasta, {registrarMcp, conversationId = '', notificarMcp = true}) {
+    const id = String(registro?.id || uuidDoCaminhoConversa(caminho));
+    if (registrarMcp) await registrarMcpNaPasta(pasta, notificarMcp, conversationId || caminho);
+    if (typeof registro?.nativeSessionId === 'string' && registro.nativeSessionId) {
+      const criada = await tutorHttp('POST', '/api/session', {
+        id: registro.nativeSessionId, title: tituloSessaoServidorTutor(), location: {directory: pasta},
       });
-      pasta = aberta.pasta;
+      if (criada.status !== 200) throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
+      return registro;
+    }
+    const criada = await tutorHttp('POST', '/api/session', {
+      title: tituloSessaoServidorTutor(), location: {directory: pasta},
+    });
+    const idNovo = criada.payload?.data?.id ?? criada.payload?.id ?? '';
+    if (criada.status < 200 || criada.status >= 300 || typeof idNovo !== 'string' || !/^ses[A-Za-z0-9_-]{1,80}$/.test(idNovo)) {
+      throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
+    }
+    try {
+      const atualizado = await sessoes.atualizarDescritor(caminho, {nativeSessionId: idNovo});
+      return atualizado || {...registro, id, nativeSessionId: idNovo};
+    } catch (erro) {
+      registrarErroDescritor(id, erro);
+      return {...registro, id, nativeSessionId: idNovo};
+    }
+  }
+
+  /** Garante a sessão corrente (estado -> descritor) no servidor e a devolve. */
+  async function sessaoCorrenteCompleta(opcoes = {}) {
+    const curso = String(deps.cursoDoPrompt?.() || sessoes.cursoAtualId() || '');
+    const anteriorCaminho = sessoes.caminhoAtualDoCurso(curso);
+    let caminho = anteriorCaminho;
+    let registro = caminho ? await sessoes.lerRegistro(caminho, {recuperar: true}) : null;
+    let criadaAgora = false;
+    if (!registro && caminho && ehCaminhoDeConversaNativa(caminho)) {
+      /* Estado já apontou para o descritor (boot/rotação de matéria); leitura
+         sem handler (harness mínimo) não inventa outra conversa. */
+      registro = {
+        schemaVersion: 1, engine: 'opencode', id: uuidDoCaminhoConversa(caminho),
+        nativeSessionId: null, nativeEstablished: false, courseId: curso,
+        started: Date.now(), preview: '',
+      };
+    }
+    if (!registro || registro.engine !== 'opencode') {
+      const nova = await novaDescricao();
+      caminho = nova.path;
+      criadaAgora = true;
+      registro = (await sessoes.lerRegistro(caminho))
+        || {id: nova.id, nativeSessionId: nova.nativeSessionId, engine: 'opencode', courseId: curso,
+          started: nova.started, preview: nova.preview};
+    }
+    const id = String(registro.id || uuidDoCaminhoConversa(caminho));
+    const pasta = await pastaDaConversa(invoke, id);
+    const criadaNoServe = criadaAgora && deps.tutorReal?.();
+    if (!criadaNoServe) {
+      const precisaRegistrar = opcoes?.registrarMcp === true || criadaAgora || !mcpRegistradoPorPasta.has(chaveMcpDaPasta(pasta));
+      const notificarMcp = opcoes?.registrarMcp === true || criadaAgora || !mcpIndisponivelNaPasta(pasta);
+      registro = await admitirSessaoNoServidor(caminho, registro, pasta, {registrarMcp: precisaRegistrar, conversationId: caminho, notificarMcp});
+    }
+    if (opcoes?.prepararNative === true) registro = await prepararDescritorSessao(caminho, registro);
+    const info = await sessoes.infoDaSessao(caminho);
+    const descricao = sessaoPublica({...info, ...registro, path: caminho});
+    const atualEstado = sessoes.estado();
+    const estadoCurso = sessoes.estadoDoCurso(curso);
+    const listaAtual = await sessoes.listaDoCurso(curso, {sessaoAtual: caminho});
+    const listaSalva = estadoCurso.sessions.map((s) => ({path: s.path, started: s.started, preview: s.preview}));
+    const precisaGravar = atualEstado.session !== caminho
+      || estadoCurso.session !== caminho
+      || JSON.stringify(listaSalva) !== JSON.stringify(listaAtual.map((s) => ({path: s.path, started: s.started, preview: s.preview})));
+    if (precisaGravar) {
+      await sessoes.definirCorrenteDoCurso(curso, caminho, {
+        gravar: true, origem: 'connect',
+        lembrarAnterior: Boolean(anteriorCaminho && anteriorCaminho !== caminho && await sessoes.existeNoDisco(anteriorCaminho)),
+      });
     }
     deps.trocarSessaoAtual(descritorPublico(descricao));
-    return {loja, descricao, pasta, registro: sincronizado.registro};
+    const lista = await sessoes.listaDoCurso(curso);
+    return {loja: {sessions: lista}, descricao, pasta, registro};
   }
 
   /** As mensagens da conversa vindas do servidor (o resumo da compactação
@@ -1013,11 +984,11 @@ export function criarMetodosTutor(deps) {
    * (`:393-400`, `markTutorPrompt` em `tutor-prompt-text.mjs:40-42`); o
    * `prefixArmed` fiel arma uma vez e desarma na recusa.
    */
-  async function sincronizarPromptTutor(descricao, pasta, serverId, loja) {
+  async function sincronizarPromptTutor(descricao, pasta, serverId) {
     const chave = chaveNotaDaSessao(serverId);
     const indisponivel = mcpIndisponivelNaPasta(pasta);
     const modo = modoInstrucoesPorSessao.get(chave) || '';
-    const sincronizado = descricao.instruida || modo === 'prefix';
+    const sincronizado = modo === 'prefix' || mcpNotaPublicadaPorSessao.get(chave) === indisponivel;
     if (sincronizado && mcpEstadoSincronizadoPorSessao.get(chave) === indisponivel) {
       if (modo === 'prefix' && !prefixoArmadoPorSessao.has(chave)) return promptPorSessao.get(chave) || '';
       return '';
@@ -1033,10 +1004,6 @@ export function criarMetodosTutor(deps) {
     }
     modoInstrucoesPorSessao.set(chave, 'channel');
     mcpNotaPublicadaPorSessao.set(chave, indisponivel);
-    if (!descricao.instruida) {
-      descricao.instruida = true;
-      await gravarLojaSessoes(loja);
-    }
     return '';
   }
 
@@ -1050,7 +1017,7 @@ export function criarMetodosTutor(deps) {
 
   /** A carga completa de connect/openSession da sessão corrente. */
   async function cargaDaSessao() {
-    const {loja, descricao, registro} = await sessaoCorrenteCompleta({registrarMcp: true});
+    const {loja, descricao, registro} = await sessaoCorrenteCompleta({registrarMcp: true, prepararNative: true});
     const modelos = await lerCatalogoTutor();
     await selecaoCorrenteTutor(modelos);
     const {historico, marcas} = await abrirHistoricoDaSessao(descricao, registro);
@@ -1151,7 +1118,7 @@ export function criarMetodosTutor(deps) {
          de instrução cai no prefixo: o texto base vai na própria mensagem
          (a reserva do adaptador). */
       await garantirMcpNaPasta(pasta, String(descricao.path || ''));
-      const prefixoInstrucoes = await sincronizarPromptTutor(descricao, pasta, serverId, loja);
+      const prefixoInstrucoes = await sincronizarPromptTutor(descricao, pasta, serverId);
       const contexto = blocoDeContexto(payload, contextosEnviados.get(serverId) || '');
       /* R4: os PDFs da bandeja passam pelo `authorizePdfs` fiel antes do
          bloco — caminho não concedido nesta sessão recusa o envio (o
@@ -1244,9 +1211,10 @@ export function criarMetodosTutor(deps) {
       /* O contexto só conta como enviado no aceite; a etiqueta da sessão
          ganha o começo da conversa para a biblioteca (o preview do host). */
       if (!descricao.preview && textoBase.trim()) {
-        descricao.preview = umaLinha(textoBase).slice(0, 120);
-        descricao.label = descricao.label || 'Conversa';
-        await gravarLojaSessoes(loja);
+        const previa = umaLinha(textoBase).slice(0, 120);
+        descricao.preview = previa;
+        try { await sessoes.atualizarDescritor(descricao.path, {preview: previa}); }
+        catch (erro) { registrarErroDescritor(descricao.id, erro); }
       }
       /* O runId interno é o attemptId do renderer (a Mesa casa o turno pelo
          runId); o id do fio (`corpo.id`) é só o que o servidor ordena — medido:
@@ -1257,7 +1225,7 @@ export function criarMetodosTutor(deps) {
          (`statistics.cjs:277-279,407-408`). */
       const idInterno = typeof payload?.attemptId === 'string' && payload.attemptId
         ? payload.attemptId : String(item.id || corpo.id);
-      const messageId = String(item.id || corpo.id);
+      const messageId = typeof item.id === 'string' ? item.id : '';
       const turnos = [...(Array.isArray(registro?.nativeTurns) ? registro.nativeTurns : []),
         {user: usuarioUuid, messageId}].slice(-LOJA_CONVERSA_MAX_TURNOS);
       const falaPendente = {role: 'user', content: [{type: 'text', text: textoPendente}, ...imagensDescritor], uuid: usuarioUuid, serverId: messageId};
@@ -1302,12 +1270,24 @@ export function criarMetodosTutor(deps) {
     },
     /** Sessões da conversa: biblioteca, nova conversa e retomada (B.3 nº 7). */
     conversations: async () => {
-      /* Desligado, a lista fiel (`conversation-list`) é a loja local da matéria:
-         sem servidor, lê o mesmo `tutor-sessoes.json` — vazio é lista vazia. */
       if (!tutorLigado()) registrarReal('conversations', 'tutor desligado: lista local fiel');
-      else registrarReal('conversations', 'biblioteca da loja de sessões da casca');
-      const loja = await lerLojaSessoes();
-      return loja.sessions.map(descritorConversa);
+      else registrarReal('conversations', 'lista da matéria na loja fiel');
+      const curso = String(deps.cursoDoPrompt?.() || sessoes.cursoAtualId() || '');
+      const lista = await sessoes.listaDoCurso(curso);
+      return lista.map((sessao) => {
+        const publica = descritorPublico(sessao);
+        return {
+          id: sessao.path,
+          title: sessao.label,
+          preview: String(sessao.preview || '').slice(0, 200),
+          at: Number(sessao.started) || 0,
+          engine: sessao.engine === 'claude' || sessao.engine === 'pi' ? sessao.engine : 'opencode',
+          ...(sessao.origin ? {origin: sessao.origin} : {}),
+          ...(typeof sessao.model === 'string' && sessao.model ? {model: sessao.model.slice(0, 120)} : {}),
+          path: publica.path, label: publica.label, started: publica.started,
+          nativeSessionId: publica.nativeSessionId,
+        };
+      });
     },
     newSession: async (/** @type {any} */ opcoes) => {
       /* O portão fiel (session-library-host.cjs:103): motor fora de
@@ -1322,59 +1302,65 @@ export function criarMetodosTutor(deps) {
         registrarChamada('newSession', 'tutor desligado');
         throw new Error(TEXTO_OPENCODE_AUSENTE);
       }
-      registrarReal('newSession', 'sessão nova na loja + POST /api/session');
+      registrarReal('newSession', 'sessão nova em conversations/ + estado');
       await turnoPrincipal.aguardar();
       turnoPrincipal.reiniciarServico?.();
       await garantirTutor();
-      const loja = await lerLojaSessoes(true);
-      const anterior = loja.sessions.find((/** @type {any} */ s) => s.id === loja.current);
-      const descricao = await novaDescricao(loja);
-      loja.sessions.push(descricao);
-      loja.current = descricao.id;
-      /* `carryFrom`: o resumo da conversa anterior entra como instrução da
-         sessão nova (o digest do host, no recorte do histórico convertido). */
+      const curso = String((opcoes && typeof opcoes === 'object' && typeof opcoes.cursoId === 'string' && opcoes.cursoId)
+        || deps.cursoDoPrompt?.() || sessoes.cursoAtualId() || '');
+      /* Alocar o caminho nativo de uma conversa Livre só cria o descritor
+         (`newFreeNativePath`/`createNativeConversation` fiel): não troca a
+         corrente nem a lista de nenhuma matéria. */
+      if (opcoes && typeof opcoes === 'object' && opcoes.alocarCaminho === true) {
+        const livre = await sessoes.novaSessao({cursoId: curso, engine: 'opencode'});
+        return {session: livre.path};
+      }
+      const caminhoAnterior = sessoes.caminhoAtualDoCurso(curso);
+      /** @type {Record<string, any>} */
+      let extra = {};
       const carregarDe = opcoes && typeof opcoes === 'object' ? opcoes.carryFrom : undefined;
-      if (carregarDe && anterior && anterior.id !== descricao.id) {
-        const mensagens = await historicoConvertido(String(anterior.nativeSessionId || '')).catch(() => []);
+      if (typeof carregarDe === 'string' && carregarDe) {
+        const anteriorReg = caminhoAnterior ? await sessoes.lerRegistro(caminhoAnterior) : null;
+        const mensagens = (Array.isArray(anteriorReg?.messages) && anteriorReg.messages.length)
+          ? anteriorReg.messages
+          : await historicoConvertido(String(anteriorReg?.nativeSessionId || '')).catch(() => []);
         const transcricao = mensagens
           .map((/** @type {any} */ m) => `[${m.role === 'user' ? 'aluno' : 'tutor'}] ${(m.content || []).filter((/** @type {any} */ p) => p.type === 'text').map((/** @type {any} */ p) => p.text).join(' ')}`)
           .filter((/** @type {any} */ linha) => !linha.endsWith('] '))
           .join('\n')
           .slice(-8000);
         if (transcricao) {
-          descricao.digest = `[Transcrição da conversa anterior]\n${transcricao}`;
+          const importedTranscript = `[Transcrição da conversa anterior]\n${transcricao}`;
+          extra = {
+            importedTranscript,
+            origin: {session: carregarDe, engine: 'opencode'},
+            handoff: {kind: 'digest', bytes: new TextEncoder().encode(importedTranscript).length, createdAt: Date.now()},
+          };
         }
       }
-      await gravarNovaSessao(loja);
+      const modeloAtual = typeof deps.modeloPrincipal === 'function' ? deps.modeloPrincipal() : null;
+      if (typeof modeloAtual === 'string' && modeloAtual) extra = {...extra, model: modeloAtual};
+      const descricao = await novaDescricao(extra);
+      await sessoes.definirCorrenteDoCurso(curso, descricao.path, {gravar: true, origem: 'newSession'});
       deps.trocarSessaoAtual(descritorPublico(descricao));
-      /* B8#10: sessão nova com `roundExamId` abre a rodada da prova na
-         sessão recém-criada (o `rounds.start` do host fiel); inelegível,
-         o erro sobe e o renderer mantém a sessão anterior na tela. */
       const rodadaId = opcoes && typeof opcoes === 'object' && typeof opcoes.roundExamId === 'string' ? opcoes.roundExamId : '';
       if (rodadaId && typeof deps.abrirRodadaProva === 'function') await deps.abrirRodadaProva(rodadaId);
       if (!deps.tutorReal?.()) {
-        await abrirConversaNoServe({
-          invoke, tutorHttp, idConversa: descricao.id,
-          sessaoAtual: String(descricao.nativeSessionId || ''),
-          registrarMcp: (pasta) => registrarMcpNaPasta(pasta, true, String(descricao.path || '')), registrarReal, registrarChamada,
+        const pasta = await pastaDaConversa(invoke, descricao.id);
+        await registrarMcpNaPasta(pasta, true, String(descricao.path || ''));
+        await tutorHttp('POST', '/api/session', {
+          id: descricao.nativeSessionId, title: tituloSessaoServidorTutor(), location: {directory: pasta},
         });
       }
-      if (descricao.digest) {
-        await tutorHttp('PUT', `/api/experimental/session/${encodeURIComponent(String(descricao.nativeSessionId || ''))}/instructions/entries/a-carry`, {value: descricao.digest}).catch(() => null);
-        descricao.instruida = true;
-        await gravarLojaSessoes(loja);
-      }
-      /* Alocação do caminho nativo da sessão livre no boot: quem chamou só
-         precisa de `session`; esperar catálogo/Zen (com o serve ainda
-         aquecendo, até 8 s) atrasava o pintar da mesa. */
       if (opcoes && typeof opcoes === 'object' && opcoes.alocarCaminho === true) {
         return {session: descricao.path};
       }
       const modelos = await lerCatalogoTutor().catch(() => []);
+      const lista = await sessoes.listaDoCurso(curso);
       return {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
-        session: descricao.path, sessions: loja.sessions.map(descritorPublico),
-        messages: [], cards: await cartoesDaSessao(descritorPublico(descricao)),
+        session: descricao.path, sessions: lista.map(descritorPublico),
+        messages: [], cards: deps.capasDeSessao(descritorPublico(descricao)),
         captureAvailable: capturaDisponivelNaCarga(),
         contextUsage: await usoTutor(), resume: await resumeDaSessao(), pending: null, ...(await metaDaConversa(modelos)),
       };
@@ -1388,27 +1374,35 @@ export function criarMetodosTutor(deps) {
       await turnoPrincipal.aguardar();
       turnoPrincipal.reiniciarServico?.();
       await garantirTutor();
-      const loja = await lerLojaSessoes();
-      const alvo = typeof arquivo === 'string' ? arquivo : '';
-      const descricao = loja.sessions.find((/** @type {any} */ s) => s.path === alvo || s.id === alvo || s.nativeSessionId === alvo);
-      if (!descricao) throw Error(`Conversa não encontrada: ${alvo}`);
-      const sincronizado = await sincronizarDescritorSessao(descricao);
-      loja.current = descricao.id;
-      await gravarLojaSessoes(loja);
+      const curso = String(deps.cursoDoPrompt?.() || sessoes.cursoAtualId() || '');
+      const alvoInformado = typeof arquivo === 'string' ? arquivo : '';
+      let alvo = alvoInformado;
+      if (/^tutor\/[0-9a-f-]{36}$/.test(alvo)) {
+        alvo = caminhoDoDescritorConversa(dirCasca(), alvo.slice('tutor/'.length), 'opencode');
+      }
+      const lista = await sessoes.listaDoCurso(curso);
+      const encontrada = lista.find((/** @type {any} */ s) => s.path === alvo || s.id === alvo || s.nativeSessionId === alvo);
+      if (!encontrada) throw Error(`Conversa não encontrada: ${alvoInformado}`);
+      const caminho = String(encontrada.path);
+      if (!(await sessoes.existeNoDisco(caminho))) throw Error('Arquivo da sessão não existe mais.');
+      let registro = await sessoes.lerRegistro(caminho, {recuperar: true});
+      if (!registro) throw Error(`Descritor de sessão inválido: ${nomeDoCaminhoConversa(caminho)}`);
+      const id = String(registro.id || uuidDoCaminhoConversa(caminho));
+      const pasta = await pastaDaConversa(invoke, id);
+      await registrarMcpNaPasta(pasta, true, caminho);
+      registro = await admitirSessaoNoServidor(caminho, registro, pasta, {registrarMcp: false});
+      await sessoes.definirCorrenteDoCurso(curso, caminho, {gravar: true, origem: 'openSession'});
+      const descricao = sessaoPublica({...encontrada, ...registro, path: caminho});
       deps.trocarSessaoAtual(descritorPublico(descricao));
-      const {pasta} = await abrirConversaNoServe({
-        invoke, tutorHttp, idConversa: descricao.id,
-        sessaoAtual: String(descricao.nativeSessionId || ''),
-        registrarMcp: (p) => registrarMcpNaPasta(p, true, String(descricao.path || '')), registrarReal, registrarChamada,
-      });
       const modelos = await lerCatalogoTutor().catch(() => []);
       await selecaoCorrenteTutor(modelos).catch(() => null);
-      const {historico, marcas} = await abrirHistoricoDaSessao(descricao, sincronizado.registro);
+      const {historico, marcas} = await abrirHistoricoDaSessao(descricao, registro);
       const mensagens = injetarMarcasTurno(historico, marcas);
+      const listaAtualizada = await sessoes.listaDoCurso(curso);
       return {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
-        session: descricao.path, sessions: loja.sessions.map(descritorPublico),
-        messages: mensagens, cards: await cartoesDaSessao(descritorPublico(descricao)),
+        session: descricao.path, sessions: listaAtualizada.map(descritorPublico),
+        messages: mensagens, cards: deps.capasDeSessao(descritorPublico(descricao)),
         captureAvailable: capturaDisponivelNaCarga(),
         contextUsage: await usoTutor(), resume: await resumeDaSessao(), pending: null, ...(await metaDaConversa(modelos)),
       };
@@ -1423,11 +1417,12 @@ export function criarMetodosTutor(deps) {
       /* Sem sessão corrente não há registro para exportar — o erro fiel
          dos motores nativos (`err.opencode.recordMissing`); exportar
          nunca cria sessão (o `sessaoCorrenteCompleta` criaria uma vazia
-         e fingiria sucesso com o cabeçalho). */
-      const loja = await lerLojaSessoes();
-      const descricao = loja.sessions.find((/** @type {any} */ s) => s.id === loja.current);
-      if (!descricao) {
-        registrarReal('exportChat', `loja sem a sessão corrente=${JSON.stringify(loja.current)}`);
+         e fingiria sucesso com o cabeçalho). A corrente é a do estado
+         (`estado.json` `session`), igual ao `live.session` fiel. */
+      const cursoExport = String(deps.cursoDoPrompt?.() || sessoes.cursoAtualId() || '');
+      const caminhoAtual = sessoes.caminhoAtualDoCurso(cursoExport);
+      if (!caminhoAtual) {
+        registrarReal('exportChat', 'estado sem sessão corrente');
         throw Error(rotulos.registroIndisponivel);
       }
       try { await turnoPrincipal.flush(); }
@@ -1439,19 +1434,22 @@ export function criarMetodosTutor(deps) {
          recordMissing; corrompido → erro do descritor inválido). */
       const ponteViva = typeof deps.ponteTutorSubida === 'function' ? deps.ponteTutorSubida() !== false : true;
       const lido = ponteViva
-        ? await lerConversaNativa(invoke, descricao.id)
-        : await recuperarConversaNativa(invoke, descricao.id);
+        ? await lerConversaNativa(invoke, caminhoAtual)
+        : await recuperarConversaNativa(invoke, caminhoAtual);
       if (!lido) {
-        registrarReal('exportChat', `descritor ausente ou ilegível: ${String(descricao.id || '')}`);
+        registrarReal('exportChat', `descritor ausente ou ilegível: ${String(caminhoAtual || '')}`);
         throw Error(rotulos.registroIndisponivel);
       }
+      const idConversa = String(lido.id || uuidDoCaminhoConversa(caminhoAtual));
+      const motorConversa = String(lido.engine || 'opencode');
+      const nomeConversa = nomeDeConversaNativa(`${motorConversa}-${idConversa}.json`);
       const mensagens = await resolverMensagensDaConversa(
-        invoke, nomeDeConversaNativa(descricao.id), Array.isArray(lido.messages) ? lido.messages : []);
+        invoke, nomeConversa, Array.isArray(lido.messages) ? lido.messages : []);
       const fatos = typeof deps.fatosExportacao === 'function' ? deps.fatosExportacao() : {cursoId: '', cursoNome: ''};
       const cursoNome = String(fatos.cursoNome || '') || String(fatos.cursoId || '') || rotulos.fallbackCourse;
       const agora = new Date();
       const corpo = corpoMarkdownExportacao({
-        cursoNome, motor: descricao.engine || 'opencode', mensagens,
+        cursoNome, motor: motorConversa, mensagens,
         marcasTurno: Array.isArray(lido.turnMarks) ? lido.turnMarks : [], rotulos, agora,
       });
       const nome = nomeArquivoExportacao(cursoNome, agora, rotulos);
@@ -1634,9 +1632,7 @@ export function criarMetodosTutor(deps) {
       }
       if (typeof deps.iniciarEntrega === 'function') deps.iniciarEntrega();
       await garantirMcpNaPasta(pasta, String(descricao.path || ''));
-      const prefixoInstrucoes = await sincronizarPromptTutor(descricao, pasta, serverId, loja);
-      const chaveDaSessao = chaveNotaDaSessao(serverId);
-      if (prefixoInstrucoes) prefixoArmadoPorSessao.add(chaveDaSessao);
+      const prefixoInstrucoes = await sincronizarPromptTutor(descricao, pasta, serverId);
       tradutorTutor.aguardarAceite();
       /* Reenvio também sem `model` no corpo do /prompt (opencode-adapter.cjs:396). */
       const corpo = {

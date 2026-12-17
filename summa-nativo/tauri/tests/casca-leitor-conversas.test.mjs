@@ -98,6 +98,19 @@ const docAtividade = {schema: 1, hash: 'sha256:fracao', spec: {
   html: '<p>1/2</p>', css: '', js: '', katex: false,
 }};
 const DIR_ATIVIDADE = 'b'.repeat(24);
+const U_PORTE = '99999999-9999-4999-8999-999999999999';
+const CAMINHO_PORTE = `/tmp/casca-teste-legado/conversations/opencode-${U_PORTE}.json`;
+const descritorPorte = {
+  schemaVersion: 1, engine: 'opencode', id: U_PORTE, nativeSessionId: 'ses_local_1',
+  nativeEstablished: true, courseId: 'curso-b1', started: T(10), preview: 'Porte atual',
+  messages: [],
+};
+const estadoPorte = {
+  courseId: 'curso-b1', activeCourseId: 'curso-b1', session: CAMINHO_PORTE,
+  courseStates: {'curso-b1': {session: CAMINHO_PORTE, sessions: [
+    {path: CAMINHO_PORTE, started: T(10), preview: 'Porte atual'},
+  ]}},
+};
 
 /** @type {Map<string, string>} FS virtual legado (relativo → texto) */
 const legadoVirtual = new Map([
@@ -164,6 +177,8 @@ test('leitor: atividades montam item do porte com spec e estado da conversa lega
 
 /** @type {Map<string, string>} lojas próprias do porte (`estudo/*.json`) */
 const estudoVirtual = new Map([
+  /* Arquivo antigo do porte: fica parado (sem escrita de leitura) e não é a
+     fonte da conversa principal (que vive em estado + descritor). */
   ['tutor-sessoes.json', JSON.stringify({
     counter: 1, current: 'ses_local_1',
     sessions: [{id: 'ses_local_1', path: 'tutor/ses_local_1', label: 'Conversa 1',
@@ -171,7 +186,7 @@ const estudoVirtual = new Map([
     selecao: null, resumos: {},
   })],
   ['activities.json', JSON.stringify({
-    items: [{id: 'act-porte1', version: 1, hash: 'sha256:porte', conversationId: 'tutor/ses_local_1',
+    items: [{id: 'act-porte1', version: 1, hash: 'sha256:porte', conversationId: CAMINHO_PORTE,
       generation: 1, courseId: 'curso-b1', toolCallId: '', createdAt: T(9),
       spec: {title: 'Atividade do porte', objective: '', alternativeMarkdown: 'x',
         html: '<p>porte</p>', css: '', js: '', katex: false}}],
@@ -182,12 +197,12 @@ const estudoVirtual = new Map([
 
 /** @type {Map<string, string>} loja lateral viva do porte (`sidechats/`) */
 const lateralVirtual = new Map([
-  ['sidechats/index.json', JSON.stringify({version: 1, mapping: {'tutor/ses_local_1': 'sc-77777777-7777-4777-8777-777777777777'}})],
+  ['sidechats/index.json', JSON.stringify({version: 1, mapping: {[CAMINHO_PORTE]: 'sc-77777777-7777-4777-8777-777777777777'}})],
   ['sidechats/sc-77777777-7777-4777-8777-777777777777.json', JSON.stringify({
     schemaVersion: 1, id: 'sc-77777777-7777-4777-8777-777777777777', engine: 'opencode', courseId: 'curso-b1',
-    mainSession: 'tutor/ses_local_1', createdAt: T(9), updatedAt: T(9), draft: '',
+    mainSession: CAMINHO_PORTE, createdAt: T(9), updatedAt: T(9), draft: '',
     messages: [{role: 'assistant', content: [{type: 'text', text: 'lateral do porte'}]}],
-    context: {mainSession: 'tutor/ses_local_1', refs: [], study: {title: '', xopp: ''}, at: T(9), digest: '', key: ''},
+    context: {mainSession: CAMINHO_PORTE, refs: [], study: {title: '', xopp: ''}, at: T(9), digest: '', key: ''},
     contextDeliveredKey: '', claude: '/tmp/casca-teste-legado/conversations/opencode-cccccccc-cccc-4ccc-8ccc-cccccccccccc.json', delivery: null,
   })],
 ]);
@@ -199,8 +214,15 @@ globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.htm
 globalThis.__TAURI_INTERNALS__ = {
   invoke: async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
     if (comando === 'casca_config') {
-      return {dir: '/tmp/casca-teste-legado', estadoJson: null, pdf: null, medir: false, tutorFake: false, tutorBinario: '', capturarDisponivel: true};
+      return {dir: '/tmp/casca-teste-legado', estadoJson: JSON.stringify(estadoPorte), pdf: null, medir: false, tutorFake: false, tutorBinario: '', capturarDisponivel: true};
     }
+    if (comando === 'casca_gravar_estado') return undefined;
+    if (comando === 'casca_conversa_ler') {
+      return String(args?.nome || '') === `opencode-${U_PORTE}.json` ? JSON.stringify(descritorPorte) : null;
+    }
+    if (comando === 'casca_conversa_gravar') return `/tmp/casca-teste-legado/conversations/${String(args?.nome || '')}`;
+    if (comando === 'casca_conversa_turno_ler') return null;
+    if (comando === 'casca_conversa_turno_remover') return false;
     if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
     if (comando === 'casca_estudo_ler') return estudoVirtual.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') { estudoVirtual.set(args.nome, args.texto); return undefined; }
@@ -221,6 +243,7 @@ await import('../casca-real/shim-boot.mjs');
 const desk = globalThis.window.desk;
 /** @type {Map<string, string>} retrato das lojas do porte logo após o boot */
 const estudoAposBoot = new Map(estudoVirtual);
+const pronto = desk.init();
 
 /** @param {Record<string, any>[]} linhas @param {string} titulo */
 function linhaPorTitulo(linhas, titulo) {
@@ -228,6 +251,7 @@ function linhaPorTitulo(linhas, titulo) {
 }
 
 test('biblioteca: lista legado (claude/opencode/pi/livre/corrompido) junto do porte, na ordem fiel', async () => {
+  await pronto;
   const linhas = await desk.libraryChats();
   assert.ok(linhas.some((l) => l.title === 'Porte atual'), 'sessão do porte continua');
   const claude = linhaPorTitulo(linhas, 'O que é fração?');
@@ -246,15 +270,18 @@ test('biblioteca: lista legado (claude/opencode/pi/livre/corrompido) junto do po
 });
 
 test('seletor de histórico: só as conversas da matéria corrente (porte + legado), Livre fora', async () => {
+  await pronto;
   const lista = await desk.conversations();
   const titulos = lista.map((l) => l.title || l.label);
   assert.ok(titulos.includes('O que é fração?'), `claude legado na matéria: ${JSON.stringify(titulos)}`);
   assert.ok(lista.some((l) => l.engine === 'pi'), 'pi legado na matéria');
   assert.ok(!titulos.some((t) => String(t).includes('Pergunta livre antiga')), 'livre não vaza para a matéria');
-  assert.ok(lista.some((l) => String(l.path || '').startsWith('tutor/')), 'sessão do porte continua no seletor');
+  assert.ok(lista.some((l) => l.path === CAMINHO_PORTE), 'sessão do porte (descritor) continua no seletor');
+  assert.ok(!lista.some((l) => String(l.path || '').startsWith('tutor/')), 'nada de caminho tutor/ na loja viva');
 });
 
 test('abrir legado: mensagens na ordem, imagem do anexo resolvida, toolCall/toolResult fiéis', async () => {
+  await pronto;
   const linhas = await desk.libraryChats();
   const alvo = linhaPorTitulo(linhas, 'O que é fração?');
   const carga = await desk.libraryChatOpen(alvo.id);
