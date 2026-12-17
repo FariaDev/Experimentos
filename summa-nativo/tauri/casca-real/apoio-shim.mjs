@@ -1204,11 +1204,18 @@ export function criarMetodosTutor(deps) {
       if (tradutorTutor.ocupado()) return {refused: true, code: 'RETRY_BUSY'};
       const {loja, descricao, pasta, registro} = await sessaoCorrenteCompleta();
       const serverId = String(descricao.nativeSessionId || '');
+      const mensagensDescritor = Array.isArray(registro?.messages) ? registro.messages : [];
+      /** @type {Array<Record<string, any>> | null} */
+      let historicoServidor = null;
+      const lerHistoricoServidor = async () => {
+        if (!historicoServidor) historicoServidor = await historicoConvertido(serverId).catch(() => []);
+        return historicoServidor;
+      };
       let anterior = ultimoTurno && ultimoTurno.serverId === serverId ? ultimoTurno : null;
       /* Sem o turno na memória (app reaberto): a última fala do aluno no
          histórico é a candidata, como o `latestUser` do host. */
       if (!anterior) {
-        const mensagens = await historicoConvertido(serverId).catch(() => []);
+        const mensagens = await lerHistoricoServidor();
         const ultima = [...mensagens].reverse().find((/** @type {any} */ m) => m.role === 'user');
         if (ultima) {
           const texto = (ultima.content || []).filter((/** @type {any} */ p) => p.type === 'text').map((/** @type {any} */ p) => p.text).join('\n');
@@ -1217,10 +1224,14 @@ export function criarMetodosTutor(deps) {
         }
       }
       if (!anterior) return {refused: true, code: 'RETRY_NO_TURN'};
+      /* Como o `get_messages` fiel (service.cjs:294-295): sem `messages` no
+         descritor, o histórico do servidor popula a base em memória antes do
+         retry; com os dois vazios, a base fica vazia como na fiel. */
+      const base = mensagensDescritor.length ? mensagensDescritor : await lerHistoricoServidor();
       const turnos = Array.isArray(registro?.nativeTurns) ? registro.nativeTurns.slice() : [];
       const messageID = (typeof turnos.at(-1)?.messageId === 'string' && turnos.at(-1)?.messageId ? turnos.at(-1)?.messageId : '')
         || (/** @type {any} */ anterior).messageId
-        || (await historicoConvertido(serverId).catch(() => []))
+        || (await lerHistoricoServidor())
           .filter((/** @type {any} */ m) => m.role === 'user').pop()?.id;
       if (!messageID) return {refused: true, code: 'RETRY_NO_TURN'};
       /* A máquina de revert do host (`opencode-revert.cjs`): o stage apaga a
@@ -1256,7 +1267,6 @@ export function criarMetodosTutor(deps) {
       ultimoTurno = {...anterior, messageId};
       if (turnos.length) turnos.pop();
       turnos.push({user: usuarioUuid, messageId});
-      const base = Array.isArray(registro?.messages) ? registro.messages : [];
       const ultimaPergunta = base.findLastIndex((/** @type {any} */ m) => m?.role === 'user');
       const falaPendente = {role: 'user', content: [{type: 'text', text: String(anterior.text || '')}], uuid: usuarioUuid, serverId: messageId};
       const persistencia = turnoPrincipal.aceitar({
