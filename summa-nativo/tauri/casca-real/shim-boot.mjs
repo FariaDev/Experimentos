@@ -1191,8 +1191,16 @@ async function definirSelecaoTutor(selecao) {
       loja = typeof texto === 'string' && texto ? JSON.parse(texto) : null;
     } catch { loja = null; }
     if (!loja || typeof loja !== 'object') loja = {counter: 0, current: '', sessions: [], resumos: {}};
-    loja.selecao = selecao?.provider ? `${selecao.provider}/${selecao.id}` : null;
+    const chave = selecao?.provider ? `${selecao.provider}/${selecao.id}` : null;
+    loja.selecao = chave;
     if (selecao?.effort) loja.esforco = selecao.effort;
+    /* O `persistSelection` fiel grava a escolha no descritor da conversa
+       corrente (`opencode-adapter-controls.mts:227`; `native-persistence.cjs:55-57`). */
+    if (Array.isArray(loja.sessions)) {
+      const atual = loja.sessions.find((/** @type {any} */ s) => s && s.id === loja.current);
+      if (atual) atual.model = chave || '';
+    }
+    sessaoAtualVar = {...sessaoAtualVar, model: chave || ''};
     await invoke('casca_estudo_gravar', {nome: 'tutor-sessoes.json', texto: JSON.stringify(loja)});
   } catch { /* a seleção vale na sessão mesmo sem persistir */ }
 }
@@ -8865,11 +8873,13 @@ if (typeof setInterval !== 'undefined') {
   varreduraTopo.unref?.();
 }
 
-/* Batimento do cronômetro de estudo (host fiel: `createStudyHeartbeat`
-   a cada 15 s com a janela à vista → `services.beat` →
-   `followCourse`/`recordActivity`). Sem ele a sessão nunca ligava
-   sozinha e as Estatísticas ficavam em "Pausado" para sempre. */
-if (typeof setInterval !== 'undefined') {
+/* Batimento do cronômetro de estudo: na 1.5.3 há um único batimento no
+   processo main, ativo conforme a janela principal (`main.cjs:301`;
+   `study-heartbeat.mts:32-46`), e a janela lateral filha não instala timer
+   (`sidechat-window-host.cjs:139-142,191-211`; `sidechat-detach.mjs:193-198`).
+   Sem ele a sessão nunca ligava sozinha e as Estatísticas ficavam em
+   "Pausado" para sempre. */
+if (!ehLateralSoltado && typeof setInterval !== 'undefined') {
   const batimentoEstudo = setInterval(() => {
     if (typeof document === 'undefined' || document.visibilityState !== 'visible' || document.hidden) return;
     void obterEstudoB7().metodos.studyStatsEvent({kind: 'activity', visible: true}).catch(() => {});
