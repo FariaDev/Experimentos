@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-na2x4Z6jb0wRZvk6EVE9hBzWNmoLo2azrS4l4qc8Mbw=' 'wasm-unsafe-eval' 'sha256-na2x4Z6jb0wRZvk6EVE9hBzWNmoLo2azrS4l4qc8Mbw=' 'sha256-na2x4Z6jb0wRZvk6EVE9hBzWNmoLo2azrS4l4qc8Mbw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-gdicwzGhizKB9DNBx7UP0kUJ8TdrZn0cGmYe0YXPc24=' 'wasm-unsafe-eval' 'sha256-gdicwzGhizKB9DNBx7UP0kUJ8TdrZn0cGmYe0YXPc24=' 'sha256-gdicwzGhizKB9DNBx7UP0kUJ8TdrZn0cGmYe0YXPc24='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -31500,6 +31500,15 @@ const deskReal = {
       /* O tema da URL (captura claro/escuro) vence o estado salvo. */
       if (temaParam === 'claro' || temaParam === 'escuro') carregado.theme = temaEstado;
       estadoEmMemoria = {...estadoSintetico(), ...carregado};
+      /* O boot fiel aplica o ícone do estado antes da janela e nasce com
+         `backgroundColor` pelo tema (`desk/main.cjs:175-181,196-203`); no
+         porte o mesmo comando do save (dono único da escolha em
+         `aparencia.rs`) aplica a cor e o ícone do estado já saneado. Falha de
+         aparência não impede o boot. */
+      await invoke('casca_aparencia_janela', {
+        theme: estadoEmMemoria.theme,
+        accent: estadoEmMemoria.accent,
+      }).catch(() => undefined);
       /* O estudo restaurado limpa e autoriza (o `authorizeRestoredStudy` do
          `initialData` fiel). A sonda `bootPdfSplit` prova a semente de
          produção (plano §6). */

@@ -1,5 +1,6 @@
-//! Cor de fundo da janela e ícone do app ao salvar o estado, como a fiel
-//! 1.5.3 (`desk/desk-state-host.cjs:49-50`).
+//! Cor de fundo da janela e ícone do app no boot e ao salvar o estado, como
+//! a fiel 1.5.3 (`desk/desk-state-host.cjs:49-50`; boot em
+//! `desk/main.cjs:175-181,196-203`).
 //!
 //! A cor vem só do tema: `#191919` quando `theme === 'dark'` e `#f7f7f7`
 //! nos demais (`light`, `auto`, ausente; `desk-state-host.cjs:41,49`). O
@@ -8,11 +9,19 @@
 //! do pacote `dark-graphite` e o modo tingido/transparente do sistema, que
 //! ficam/restauram o ícone do pacote (`:95-113`); no Windows a janela recebe
 //! `integral-<variante>-256.png` (`:114-115`); no Linux o `apply` fiel não tem
-//! efeito e aqui também não (`:108-117`).
+//! efeito e aqui também não (`:108-117`). No boot a fiel ainda cria a
+//! `BrowserWindow` com `icon: startupWindowIcon(...)` (`main.cjs:181`;
+//! `app-icon-host.cjs:23-30`) e reaplica o ícone no `nativeTheme.on('updated')`
+//! (`main.cjs:177`); `nativeTheme.themeSource` não é tocado na fiel.
 
 use std::io::Cursor;
 use std::sync::Mutex;
 use tauri::Manager;
+
+/// Ícones do pacote fiel usados por `startupWindowIcon`/`appIconPaths`
+/// (`desk/assets/mesa.ico` e `mesa-1024.png`, copiados da 1.5.3).
+const MESA_ICO: &[u8] = include_bytes!("../../casca-real/assets/mesa.ico");
+const MESA_1024_PNG: &[u8] = include_bytes!("../../casca-real/assets/mesa-1024.png");
 
 /// Fundo escuro (`#191919`) e claro (`#f7f7f7`) da fiel (`desk-state-host.cjs:49`).
 pub const COR_FUNDO_ESCURA: (u8, u8, u8) = (0x19, 0x19, 0x19);
@@ -22,6 +31,9 @@ pub const COR_FUNDO_CLARA: (u8, u8, u8) = (0xf7, 0xf7, 0xf7);
 const ICONE_VAZIO: &str = "";
 const ICONE_PACOTE: &str = "package";
 static ICONE_APLICADO: Mutex<String> = Mutex::new(String::new());
+/// O `state.accent`/`state.theme` que o `nativeTheme.on('updated')` fiel lê
+/// (`desk/main.cjs:177`): o último par aplicado no boot ou no save.
+static APARENCIA_ATUAL: Mutex<Option<(String, String)>> = Mutex::new(None);
 
 /// As quatro variantes do ícone integral (`app-icon-host.cjs:78-82`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,6 +63,52 @@ pub enum AcaoIcone {
     AplicarNoDock(VarianteIcone),
     RestaurarPacoteNoDock,
     AplicarNaJanela(VarianteIcone),
+}
+
+/// O ícone da janela na criação (`startupWindowIcon` fiel,
+/// `app-icon-host.cjs:23-30`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IconeInicial {
+    MesaIco,
+    IntegralDarkGraphite256,
+    Mesa1024,
+}
+
+/// O `startupWindowIcon` fiel (`app-icon-host.cjs:23-30`): Windows usa
+/// `mesa.ico`; Linux usa a variante compacta `integral-dark-graphite-256.png`
+/// quando existe; sem ela e nas demais plataformas, `mesa-1024.png`.
+pub fn startup_icone(plataforma: &str, compacto_existe: bool) -> IconeInicial {
+    if matches!(plataforma, "win32" | "windows") {
+        return IconeInicial::MesaIco;
+    }
+    if plataforma == "linux" && compacto_existe {
+        return IconeInicial::IntegralDarkGraphite256;
+    }
+    IconeInicial::Mesa1024
+}
+
+/// Tema e acento efetivos do estado salvo no boot (`desk/src/boot-host.mts:113-121`,
+/// `desk/state-adapter.cjs:92-96`), com o tema forçado do harness por cima.
+pub fn tema_e_acento_do_boot(estado_json: Option<&str>, tema_forcado: Option<&str>) -> (String, String) {
+    let valor: serde_json::Value = estado_json
+        .and_then(|texto| serde_json::from_str::<serde_json::Value>(texto).ok())
+        .unwrap_or(serde_json::Value::Null);
+    let tema_salvo = valor.get("theme").and_then(|v| v.as_str()).unwrap_or("");
+    let tema = match tema_salvo {
+        "light" | "dark" | "auto" => tema_salvo,
+        _ => "auto",
+    };
+    let acento = if valor.get("accent").and_then(|v| v.as_str()) == Some("violet") {
+        "violet"
+    } else {
+        "graphite"
+    };
+    let tema = match tema_forcado {
+        Some("claro") => "light",
+        Some("escuro") => "dark",
+        _ => tema,
+    };
+    (tema.to_string(), acento.to_string())
 }
 
 /// O `setBackgroundColor` fiel (`desk-state-host.cjs:49`): só `'dark'` é escuro.
@@ -140,6 +198,28 @@ fn decodificar_png(bytes: &[u8]) -> Result<ImagemRgba, String> {
     Ok(ImagemRgba { largura, altura, rgba: imagem.into_rgba_data() })
 }
 
+/// Decodifica a maior entrada do ICO fiel (`mesa.ico`, 16..256) para o
+/// `tauri::image::Image` RGBA que `Window::set_icon` recebe (`startupWindowIcon`,
+/// `app-icon-host.cjs:24`). A entrada de 256 é o mesmo PNG da variante
+/// `integral-dark-graphite-256.png` (`app-icon-host.cjs:26`).
+fn decodificar_ico(bytes: &[u8]) -> Result<ImagemRgba, String> {
+    let diretorio = ico::IconDir::read(Cursor::new(bytes))
+        .map_err(|erro| format!("startupWindowIcon: ICO inválido: {erro}"))?;
+    let entrada = diretorio
+        .entries()
+        .iter()
+        .max_by_key(|entrada| (entrada.width(), entrada.height()))
+        .ok_or_else(|| "startupWindowIcon: ICO sem imagens; esperado ao menos 16x16.".to_string())?;
+    let imagem = entrada.decode().map_err(|erro| {
+        format!(
+            "startupWindowIcon: ICO {}x{} ilegível: {erro}",
+            entrada.width(),
+            entrada.height()
+        )
+    })?;
+    Ok(ImagemRgba { largura: imagem.width(), altura: imagem.height(), rgba: imagem.into_rgba_data() })
+}
+
 #[cfg(any(target_os = "macos", test))]
 fn bytes_dock(variante: VarianteIcone) -> &'static [u8] {
     match variante {
@@ -157,6 +237,36 @@ fn bytes_janela(variante: VarianteIcone) -> &'static [u8] {
         VarianteIcone::LightViolet => include_bytes!("../../casca-real/assets/app-icon/integral-light-violet-256.png"),
         VarianteIcone::DarkViolet => include_bytes!("../../casca-real/assets/app-icon/integral-dark-violet-256.png"),
     }
+}
+
+fn imagem_do_icone_inicial(escolha: IconeInicial) -> Result<ImagemRgba, String> {
+    match escolha {
+        IconeInicial::MesaIco => decodificar_ico(MESA_ICO),
+        IconeInicial::IntegralDarkGraphite256 => decodificar_png(bytes_janela(VarianteIcone::DarkGraphite)),
+        IconeInicial::Mesa1024 => decodificar_png(MESA_1024_PNG),
+    }
+}
+
+/// O `icon: startupWindowIcon(...)` da `BrowserWindow` fiel (`main.cjs:181`;
+/// `app-icon-host.cjs:23-30`). No macOS o Electron ignora o `icon` da janela
+/// (o Dock é o `appIcon.apply`); no Windows/Linux o ícone inicial entra na
+/// janela principal antes da primeira pintura.
+fn aplicar_icone_inicial(
+    janela: &tauri::WebviewWindow,
+    plataforma: &str,
+    compacto_existe: bool,
+) -> Result<(), String> {
+    if matches!(plataforma, "macos" | "darwin") {
+        return Ok(());
+    }
+    let escolha = startup_icone(plataforma, compacto_existe);
+    let imagem = imagem_do_icone_inicial(escolha)?;
+    let icone = tauri::image::Image::new_owned(imagem.rgba, imagem.largura, imagem.altura);
+    janela.set_icon(icone).map_err(|erro| {
+        format!("startupWindowIcon: ícone inicial {escolha:?} recusado em {plataforma}: {erro}")
+    })?;
+    eprintln!("[casca-aparencia] startupWindowIcon={escolha:?} plataforma={plataforma}");
+    Ok(())
 }
 
 #[cfg(target_os = "macos")]
@@ -259,24 +369,18 @@ fn aplicar_icone(janela: &tauri::WebviewWindow, theme: &str, accent: &str) -> Re
     Ok(())
 }
 
-/// Aplicação do `save-state` fiel (`desk-state-host.cjs:49-50`): cor de fundo
-/// pelo tema e ícone pelo tema + acento (com o sistema no `auto`), antes do
-/// `persist()`; não altera o estado persistido.
-#[tauri::command]
-pub fn casca_aparencia_janela(
-    app: tauri::AppHandle,
-    theme: String,
-    accent: String,
-) -> Result<(), String> {
-    let Some(janela) = app.get_webview_window("principal") else {
-        eprintln!("[casca-aparencia] sem janela principal; tema={theme:?} acento={accent:?}");
-        return Ok(());
-    };
-    let (r, g, b) = cor_de_fundo(&theme);
-    if let Err(erro) = aplicar_cor_de_fundo(&janela, &theme) {
+fn guardar_aparencia_atual(theme: &str, accent: &str) {
+    if let Ok(mut atual) = APARENCIA_ATUAL.lock() {
+        *atual = Some((theme.to_string(), accent.to_string()));
+    }
+}
+
+fn aplicar_aparencia(janela: &tauri::WebviewWindow, theme: &str, accent: &str) -> Result<(), String> {
+    let (r, g, b) = cor_de_fundo(theme);
+    if let Err(erro) = aplicar_cor_de_fundo(janela, theme) {
         eprintln!("{erro}");
     }
-    aplicar_icone(&janela, &theme, &accent)?;
+    aplicar_icone(janela, theme, accent)?;
     eprintln!(
         "[casca-aparencia] fundo=#{} tema={theme:?} acento={accent:?}",
         hex_cor((r, g, b))
@@ -284,145 +388,83 @@ pub fn casca_aparencia_janela(
     Ok(())
 }
 
-#[cfg(test)]
-mod testes_aparencia {
-    use super::*;
-
-    fn hex((r, g, b): (u8, u8, u8)) -> String {
-        format!("#{:02x}{:02x}{:02x}", r, g, b)
-    }
-
-    #[test]
-    fn fundo_e_escuro_so_no_tema_dark_e_claro_nos_demais_como_a_fiel() {
-        /* `desk-state-host.cjs:49`: theme === 'dark' ? '#191919' : '#f7f7f7'. */
-        assert_eq!(hex(cor_de_fundo("dark")), "#191919");
-        assert_eq!(hex(cor_de_fundo("light")), "#f7f7f7");
-        assert_eq!(hex(cor_de_fundo("auto")), "#f7f7f7", "auto cai no claro como o literal fiel");
-        assert_eq!(hex(cor_de_fundo("system")), "#f7f7f7");
-        assert_eq!(hex(cor_de_fundo("roxo")), "#f7f7f7");
-        assert_eq!(hex(cor_de_fundo("")), "#f7f7f7");
-    }
-
-    #[test]
-    fn variante_segue_tema_acento_e_o_sistema_no_auto_como_icon_variant() {
-        /* `app-icon-host.cjs:67-70`. */
-        assert_eq!(variante_icone("light", "graphite", true), VarianteIcone::LightGraphite);
-        assert_eq!(variante_icone("light", "violet", true), VarianteIcone::LightViolet);
-        assert_eq!(variante_icone("dark", "graphite", false), VarianteIcone::DarkGraphite);
-        assert_eq!(variante_icone("dark", "violet", false), VarianteIcone::DarkViolet);
-        assert_eq!(variante_icone("auto", "violet", true), VarianteIcone::DarkViolet);
-        assert_eq!(variante_icone("auto", "violet", false), VarianteIcone::LightViolet);
-        assert_eq!(variante_icone("system", "graphite", true), VarianteIcone::DarkGraphite);
-        assert_eq!(variante_icone("system", "graphite", false), VarianteIcone::LightGraphite);
-        for accent in ["graphite", "roxo", "", "Violet", "../violet"] {
-            assert_eq!(
-                variante_icone("light", accent, false),
-                VarianteIcone::LightGraphite,
-                "qualquer acento que não seja violet usa grafite: {accent:?}"
-            );
-        }
-        assert_eq!(variante_icone("roxo", "violet", true), VarianteIcone::LightViolet);
-    }
-
-    #[test]
-    fn modo_tingido_ou_transparente_do_macos_e_os_dois_prefixos_da_fiel() {
-        /* `app-icon-host.cjs:54-57`. */
-        assert!(modo_tingido_icones("TintedLight"));
-        assert!(modo_tingido_icones("TintedDark"));
-        assert!(modo_tingido_icones("ClearLight"));
-        assert!(modo_tingido_icones("ClearDark"));
-        assert!(!modo_tingido_icones("Regular"));
-        assert!(!modo_tingido_icones(""));
-        assert!(!modo_tingido_icones("tintedLight"));
-    }
-
-    #[test]
-    fn no_macos_o_dock_troca_so_quando_a_variante_muda_e_o_pacote_restaura_o_bundle() {
-        /* `app-icon-host.cjs:95-113`; espelha `tests/app-icon-host.test.mjs:70-96`. */
-        let mac = "darwin";
-        let (acao, estado) = decisao_icone(mac, "light", "graphite", false, "Regular", "", true);
-        assert_eq!(acao, AcaoIcone::AplicarNoDock(VarianteIcone::LightGraphite));
-        assert_eq!(estado, "light-graphite");
-        let (acao, estado) = decisao_icone(mac, "light", "graphite", false, "Regular", &estado, true);
-        assert_eq!((acao, estado.as_str()), (AcaoIcone::Nenhuma, "light-graphite"), "mesma variante não repete");
-        let (acao, estado) = decisao_icone(mac, "light", "violet", false, "Regular", &estado, true);
-        assert_eq!((acao, estado.as_str()), (AcaoIcone::AplicarNoDock(VarianteIcone::LightViolet), "light-violet"));
-        let (acao, estado) = decisao_icone(mac, "dark", "graphite", false, "Regular", &estado, true);
-        assert_eq!((acao, estado.as_str()), (AcaoIcone::RestaurarPacoteNoDock, "package"),
-            "dark-graphite é a variante do pacote: o Dock volta ao ícone do bundle");
-        let (acao, estado) = decisao_icone(mac, "dark", "graphite", false, "Regular", &estado, true);
-        assert_eq!((acao, estado.as_str()), (AcaoIcone::Nenhuma, "package"));
-        let (acao, estado) = decisao_icone(mac, "dark", "violet", false, "Regular", &estado, true);
-        assert_eq!((acao, estado.as_str()), (AcaoIcone::AplicarNoDock(VarianteIcone::DarkViolet), "dark-violet"));
-        let (acao, estado) = decisao_icone(mac, "dark", "graphite", false, "Regular", &estado, true);
-        assert_eq!((acao, estado.as_str()), (AcaoIcone::RestaurarPacoteNoDock, "package"));
-    }
-
-    #[test]
-    fn no_macos_comecar_no_pacote_nao_chama_o_dock_e_tingido_restaura_depois_de_png() {
-        /* `app-icon-host.cjs:98-107`; espelha `tests/app-icon-host.test.mjs:84-121`. */
-        let mac = "macos";
-        let (acao, estado) = decisao_icone(mac, "dark", "graphite", false, "Regular", "", true);
-        assert_eq!((acao, estado.as_str()), (AcaoIcone::Nenhuma, "package"),
-            "começar no pacote não chama setIcon e marca package");
-        let (acao, estado) = decisao_icone(mac, "dark", "violet", false, "Regular", &estado, true);
-        assert_eq!((acao, estado.as_str()), (AcaoIcone::AplicarNoDock(VarianteIcone::DarkViolet), "dark-violet"));
-        let (acao, estado) = decisao_icone(mac, "light", "violet", false, "TintedLight", &estado, true);
-        assert_eq!((acao, estado.as_str()), (AcaoIcone::RestaurarPacoteNoDock, "package"),
-            "modo tingido depois de um PNG volta ao pacote");
-        let (acao, estado) = decisao_icone(mac, "light", "violet", false, "ClearDark", &estado, true);
-        assert_eq!((acao, estado.as_str()), (AcaoIcone::Nenhuma, "package"));
-        let (acao, estado) = decisao_icone(mac, "light", "violet", false, "Regular", &estado, true);
-        assert_eq!((acao, estado.as_str()), (AcaoIcone::AplicarNoDock(VarianteIcone::LightViolet), "light-violet"),
-            "Regular com um PNG volta a aplicar o PNG");
-        let (acao, estado) = decisao_icone(mac, "light", "violet", false, "TintedLight", "", true);
-        assert_eq!((acao, estado.as_str()), (AcaoIcone::Nenhuma, "package"),
-            "começar já tingido não chama o Dock");
-    }
-
-    #[test]
-    fn no_windows_a_janela_recebe_o_png_256_ate_a_variante_do_pacote_e_o_tema_do_macos_nao_conta() {
-        /* `app-icon-host.cjs:108-115`: o ramo do pacote/tingido é só darwin. */
-        let win = "win32";
-        let (acao, estado) = decisao_icone(win, "light", "violet", false, "TintedLight", "", true);
-        assert_eq!((acao, estado.as_str()), (AcaoIcone::AplicarNaJanela(VarianteIcone::LightViolet), "light-violet"));
-        let (acao, estado) = decisao_icone(win, "light", "violet", false, "TintedLight", &estado, true);
-        assert_eq!((acao, estado.as_str()), (AcaoIcone::Nenhuma, "light-violet"), "mesma variante não repete no Windows");
-        let (acao, estado) = decisao_icone(win, "dark", "graphite", false, "Regular", &estado, true);
-        assert_eq!((acao, estado.as_str()), (AcaoIcone::AplicarNaJanela(VarianteIcone::DarkGraphite), "dark-graphite"),
-            "no Windows dark-graphite aplica o PNG 256, não restaura pacote");
-        let (acao, estado) = decisao_icone(win, "auto", "violet", true, "Regular", &estado, true);
-        assert_eq!((acao, estado.as_str()), (AcaoIcone::AplicarNaJanela(VarianteIcone::DarkViolet), "dark-violet"));
-        let (acao, estado) = decisao_icone(win, "auto", "violet", true, "Regular", &estado, true);
-        assert_eq!((acao, estado.as_str()), (AcaoIcone::Nenhuma, "dark-violet"));
-        let (acao, estado) = decisao_icone(win, "light", "graphite", false, "Regular", "", false);
-        assert_eq!((acao, estado.as_str()), (AcaoIcone::Nenhuma, ""),
-            "sem janela viva não aplica nem marca como aplicado, como o win falso da fiel");
-    }
-
-    #[test]
-    fn no_linux_o_save_nao_tem_efeito_como_o_apply_da_fiel() {
-        for plataforma in ["linux", "freebsd", ""] {
-            let (acao, estado) = decisao_icone(plataforma, "dark", "violet", false, "Regular", "", true);
-            assert_eq!((acao, estado.as_str()), (AcaoIcone::Nenhuma, ""), "plataforma {plataforma:?}");
+/// O `backgroundColor` da `BrowserWindow` fiel na criação (`desk/main.cjs:181`):
+/// o tema salvo (com o override do harness) escolhe a cor antes de a janela
+/// nascer, sem tocar no `nativeTheme.themeSource` (a fiel não o define).
+pub fn configurar_fundo_inicial(contexto: &mut tauri::Context<tauri::Wry>) {
+    let dir = crate::dir_casca_sem_criar();
+    let estado = crate::config::ler_texto_com_retry(std::path::Path::new(&format!("{dir}/estado.json"))).ok();
+    let tema_forcado = std::env::var("SUMMA_NATIVO_TEMA").ok();
+    let (theme, _) = tema_e_acento_do_boot(estado.as_deref(), tema_forcado.as_deref());
+    let (r, g, b) = cor_de_fundo(&theme);
+    let cor = tauri::utils::config::Color(r, g, b, 255);
+    for janela in contexto.config_mut().app.windows.iter_mut() {
+        if janela.label == "principal" {
+            janela.background_color = Some(cor);
         }
     }
+    eprintln!(
+        "[casca-aparencia] boot fundo inicial=#{} tema={theme:?}",
+        hex_cor((r, g, b))
+    );
+}
 
-    #[test]
-    fn os_oito_pngs_embutidos_decodificam_nas_dimensoes_das_variantes() {
-        let todas = [
-            VarianteIcone::LightGraphite,
-            VarianteIcone::DarkGraphite,
-            VarianteIcone::LightViolet,
-            VarianteIcone::DarkViolet,
-        ];
-        for variante in todas {
-            let dock = decodificar_png(bytes_dock(variante)).expect("dock png");
-            assert_eq!((dock.largura, dock.altura), (512, 512), "dock {}", variante.id());
-            assert_eq!(dock.rgba.len(), 512 * 512 * 4);
-            let janela = decodificar_png(bytes_janela(variante)).expect("256 png");
-            assert_eq!((janela.largura, janela.altura), (256, 256), "janela {}", variante.id());
-            assert_eq!(janela.rgba.len(), 256 * 256 * 4);
-        }
+/// O boot fiel (`desk/main.cjs:175-181,196-203`): cor do estado salvo, icone
+/// inicial de `startupWindowIcon` na janela e `appIcon.apply` com o tema e o
+/// acento saneados. No macOS a cor vai so a camada da webview; a `NSWindow`
+/// continua com a faixa escura 45,45,45 de `barra_titulo.rs`.
+pub fn aplicar_no_boot(app: &tauri::AppHandle) {
+    let dir = crate::dir_casca_sem_criar();
+    let estado = crate::config::ler_texto_com_retry(std::path::Path::new(&format!("{dir}/estado.json"))).ok();
+    let tema_forcado = std::env::var("SUMMA_NATIVO_TEMA").ok();
+    let (theme, accent) = tema_e_acento_do_boot(estado.as_deref(), tema_forcado.as_deref());
+    guardar_aparencia_atual(&theme, &accent);
+    let Some(janela) = app.get_webview_window("principal") else {
+        eprintln!("[casca-aparencia] boot sem janela principal; tema={theme:?} acento={accent:?}");
+        return;
+    };
+    if let Err(erro) = aplicar_icone_inicial(&janela, std::env::consts::OS, true) {
+        eprintln!("[casca-aparencia] boot: {erro}");
+    }
+    if let Err(erro) = aplicar_aparencia(&janela, &theme, &accent) {
+        eprintln!("[casca-aparencia] boot: {erro}");
     }
 }
+
+/// O `nativeTheme.on('updated', () => appIcon?.apply(win, state.accent, state.theme))`
+/// fiel (`desk/main.cjs:177`): reaplica o ícone com o último tema e acento
+/// aplicados quando o tema do sistema muda (afeta `auto`/`system`); o fundo
+/// e o `themeSource` não mudam (a fiel não define `themeSource`).
+pub fn reaplicar_icone_no_tema_do_sistema(app: &tauri::AppHandle) {
+    let Some(janela) = app.get_webview_window("principal") else { return };
+    let par = APARENCIA_ATUAL.lock().ok().and_then(|guardado| guardado.clone());
+    let Some((theme, accent)) = par else { return };
+    match aplicar_icone(&janela, &theme, &accent) {
+        Ok(()) => eprintln!(
+            "[casca-aparencia] nativeTheme updated: ícone reaplicado tema={theme:?} acento={accent:?}"
+        ),
+        Err(erro) => eprintln!("[casca-aparencia] nativeTheme updated: {erro}"),
+    }
+}
+
+/// Aplicação do `save-state` fiel (`desk-state-host.cjs:49-50`): cor de fundo
+/// pelo tema e ícone pelo tema + acento (com o sistema no `auto`), antes do
+/// `persist()`; não altera o estado persistido. É também o comando único que
+/// o boot do shim chama com o estado saneado (`desk/main.cjs:175-181,196-203`).
+#[tauri::command]
+pub fn casca_aparencia_janela(
+    app: tauri::AppHandle,
+    theme: String,
+    accent: String,
+) -> Result<(), String> {
+    guardar_aparencia_atual(&theme, &accent);
+    let Some(janela) = app.get_webview_window("principal") else {
+        eprintln!("[casca-aparencia] sem janela principal; tema={theme:?} acento={accent:?}");
+        return Ok(());
+    };
+    aplicar_aparencia(&janela, &theme, &accent)
+}
+
+#[cfg(test)]
+#[path = "aparencia_testes.rs"]
+mod testes_aparencia;

@@ -1660,6 +1660,7 @@ pub fn run() {
        montado aqui e ajustado em memória, nunca o tauri.conf.json. */
     let mut contexto = tauri::generate_context!();
     isolamento_webview::preparar_janela_principal(&mut contexto);
+    aparencia::configurar_fundo_inicial(&mut contexto);
     construtor
         // Antes do plugin de diálogo: o init script dele trocaria o
         // `confirm` síncrono da página por uma Promise (dialogo_pagina.rs).
@@ -1783,6 +1784,12 @@ pub fn run() {
                         ambitus::encerrar(transporte.inner());
                     }
                 }
+                // `nativeTheme.on('updated')` fiel (`desk/main.cjs:177`):
+                // reaplica o ícone quando o tema do sistema muda.
+                WindowEvent::ThemeChanged(_) if janela.label() == "principal" => {
+                    use tauri::Manager;
+                    aparencia::reaplicar_icone_no_tema_do_sistema(janela.app_handle());
+                }
                 _ => {}
             }
         })
@@ -1831,6 +1838,7 @@ pub fn run() {
                     eprintln!("[casca-menu] menu inicial falhou: {erro}");
                 }
             }
+            aparencia::aplicar_no_boot(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
