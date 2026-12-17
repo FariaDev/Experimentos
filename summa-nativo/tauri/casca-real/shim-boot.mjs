@@ -8771,6 +8771,23 @@ if (typeof setInterval !== 'undefined') {
   registrarReal('studyHeartbeat', 'batimento de estudo a cada 15 s com a janela visível');
 }
 
+/* Ciclo de vida da janela no boot (host fiel: `main.cjs:195` escuta
+   `show`/`restore` e chama `studyServices.lifecycle('show')` →
+   `recordLifecycle`, que grava `meta.frozen:false`). No renderer, a janela
+   visível no boot e a visibilidade da página emitem o mesmo ciclo. */
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  let cicloEstudo = '';
+  const avisarCicloEstudo = (/** @type {string} */ kind) => {
+    if (kind === cicloEstudo) return;
+    cicloEstudo = kind;
+    void obterEstudoB7().metodos.studyStatsEvent({kind}).catch(() => {});
+  };
+  if (document.visibilityState === 'visible' && !document.hidden) avisarCicloEstudo('show');
+  document.addEventListener('visibilitychange', () => {
+    avisarCicloEstudo(document.hidden ? 'hide' : 'show');
+  });
+}
+
 /* Caminhos do pdf.js na casca (B.2), em apoio-shim.mjs. */
 instalarReescritaPdfjs(registrarReal);
 
