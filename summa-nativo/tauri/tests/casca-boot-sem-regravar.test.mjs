@@ -1,0 +1,209 @@
+// @ts-check
+/* Boot não regrava as lojas (Duet 17/12 04:25, item 4): com o estado
+   `plano-congelado` do harness, o boot da fiel normaliza em memória mas não
+   regrava `review-schedule.json` (nenhum campo do checklist mudou) e grava
+   `study-stats.json` no `show` da janela com `meta.frozen:false`, mantendo
+   `version:1`, os campos e a ordem do arquivo. O porte faz o mesmo: o
+   caminho de boot (`studyReviewToday` + ciclo `show` + batimento) é
+   comparado em bytes com a fiel (módulos vendorizados `casca-real/src/
+   study-data/{statistics,review-schedule}.cjs`, só leitura), sem app. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash, randomUUID} from 'node:crypto';
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+
+import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
+import {criarMetodosEstudo} from '../casca-real/estudo-shim.mjs';
+import reviewschedule from '../casca-real/src/generated/reviewschedule.core.js';
+import {
+  INSTANTE_CONGELADO_MS, diaCongelado, textoStoreStatsCongelado,
+} from '../scripts/semente-estado-travado.mjs';
+
+const require = createRequire(import.meta.url);
+const estatisticasFiel = require('../casca-real/src/study-data/statistics.cjs');
+const agendaFiel = require('../casca-real/src/study-data/review-schedule.cjs');
+
+const CURSO_ID = 'curso-b1';
+const AGORA = INSTANTE_CONGELADO_MS;
+const CURSO = {id: CURSO_ID, name: 'Estudo (B.1)', pastaCurso: ''};
+
+/** Mínimo do preset `plano-congelado` (semente-estado-travado.mjs): as três lojas do boot. */
+function textosPlanoCongelado() {
+  const hoje = diaCongelado();
+  const defs = [
+    {question: 'O que o teorema garante?', due: hoje - 1},
+    {question: 'Qual é a derivada de x^2?', due: hoje},
+    {question: 'Quando uma matriz é diagonalizável?', due: hoje + 1},
+    {question: 'O que é uma série convergente?', due: hoje + 3},
+  ];
+  const itensReview = defs.map((d) => ({
+    question: d.question, attempt: '', difficulty: '',
+    ref: {name: 'sintetico.pdf', page: 2, path: ''},
+  }));
+  const itensAgenda = defs.map((d, i) => ({
+    ...itensReview[i],
+    id: createHash('sha1')
+      .update(String(reviewschedule.keySource(d.question, 'sintetico.pdf', 2, '', '')))
+      .digest('hex').slice(0, 16),
+    active: true, createdAt: 0, due: d.due, interval: 1, reps: 1, lapses: 0,
+    lastResult: null, history: [],
+  }));
+  return {
+    'review.json': `${JSON.stringify({[CURSO_ID]: itensReview}, null, 1)}\n`,
+    'review-schedule.json': `${JSON.stringify({version: 1, courses: {[CURSO_ID]: {items: itensAgenda}}}, null, 1)}\n`,
+    'study-stats.json': textoStoreStatsCongelado(),
+  };
+}
+
+/** Lado fiel: módulos vendorizados, só leitura, sobre runtime temporário. */
+function ladoFiel(textos) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'boot-sem-regravar-fiel-'));
+  for (const [nome, texto] of Object.entries(textos)) writeFileSync(path.join(dir, nome), texto);
+  const ler = (nome) => readFileSync(path.join(dir, nome), 'utf8');
+  return {
+    dir,
+    ler,
+    limpar: () => rmSync(dir, {recursive: true, force: true}),
+    /* services.cjs:58 (`syncReview`) no boot do Caderno. */
+    sync() {
+      agendaFiel.sync(dir, {
+        courseId: CURSO_ID, today: agendaFiel.localDay(AGORA),
+        exists: () => false, allowed: () => true,
+        items: JSON.parse(ler('review.json'))[CURSO_ID] || [],
+      });
+    },
+    /* main.cjs:195 (`win.on('show')` → services.lifecycle('show')) → statistics.cjs:483. */
+    show() {
+      estatisticasFiel.recordLifecycle(dir, {id: randomUUID(), at: AGORA, kind: 'show'});
+    },
+    /* main.cjs:301 → services.beat(true) → statistics.cjs:345. */
+    beat() {
+      estatisticasFiel.recordActivity(dir, {
+        id: randomUUID(), at: AGORA, now: AGORA, courseId: CURSO_ID, running: true, visible: true,
+      });
+    },
+  };
+}
+
+/** Lado porte: shim do estudo sobre a loja em memória (invoke fake). */
+function ladoPorte(textos) {
+  const loja = new Map(Object.entries(textos));
+  const invoke = async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
+    if (comando === 'casca_estudo_ler') return loja.get(args.nome) ?? null;
+    if (comando === 'casca_estudo_gravar') { loja.set(args.nome, args.texto); return null; }
+    if (comando === 'casca_estudo_quarentenar') return null;
+    if (comando === 'casca_livros_listar') return [];
+    throw new Error(`invoke fake sem dono: ${comando} ${JSON.stringify(args)}`);
+  };
+  const estudo = criarMetodosEstudo({
+    invoke, nucleos, ajudantes,
+    agora: () => AGORA,
+    sementeDeProva: () => false,
+    cursoAtual: () => CURSO,
+    sessaoAtual: () => ({sessionId: 'sessao-boot', conversationId: 'sessao-boot'}),
+    planoAtual: () => ({tasks: [], notes: '', exams: [], examDismissedOn: ''}),
+    pdfPartida: () => '',
+    coletarTutor: async () => '{}',
+    caminhosAutorizados: () => [],
+    livrosIds: async () => [],
+    lerIndiceLivroTexto: async () => [],
+  });
+  return {
+    async boot() { await estudo.metodos.studyReviewToday(); },
+    async show() { await estudo.metodos.studyStatsEvent({kind: 'show'}); },
+    async beat(visible = true) { await estudo.metodos.studyStatsEvent({kind: 'activity', visible}); },
+    ler(nome) {
+      const texto = loja.get(nome);
+      if (texto === undefined) throw new Error(`loja ausente no porte: ${nome}`);
+      return texto;
+    },
+  };
+}
+
+/** Zera só os voláteis de cada boot (ids/timestamps aleatórios), preservando ordem e bytes do resto. */
+function mascararVolateis(texto) {
+  const store = JSON.parse(texto);
+  store.meta.boot = {id: '<boot>', at: 0};
+  store.meta.seen = Array.isArray(store.meta.seen) && store.meta.seen.length ? ['<seen>'] : [];
+  store.meta.beats = Object.fromEntries(Object.keys(store.meta.beats || {}).map((chave) => [chave, 0]));
+  if (store.meta.lifecycle) store.meta.lifecycle = {...store.meta.lifecycle, at: 0};
+  return `${JSON.stringify(store, null, 1)}\n`;
+}
+
+test('boot plano-congelado: porte não regrava review-schedule e grava study-stats como a fiel', async () => {
+  const textos = textosPlanoCongelado();
+  const antes = {...textos};
+  const fiel = ladoFiel(textos);
+  const porte = ladoPorte(textos);
+  try {
+    /* 1. Leitura do Caderno no boot (`studyReviewToday`): a fiel normaliza em
+       memória e não grava (nenhum campo do checklist mudou); o porte idem. */
+    fiel.sync();
+    await porte.boot();
+    assert.equal(fiel.ler('review-schedule.json'), antes['review-schedule.json'], 'fiel não regrava review-schedule no boot');
+    assert.equal(porte.ler('review-schedule.json'), antes['review-schedule.json'], 'porte não regrava review-schedule no boot');
+    assert.equal(fiel.ler('study-stats.json'), antes['study-stats.json'], 'leitura do Caderno não toca study-stats');
+    assert.equal(porte.ler('study-stats.json'), antes['study-stats.json'], 'leitura do Caderno não toca study-stats no porte');
+
+    /* 2. `show` da janela no boot: a fiel grava `meta.frozen:false` mantendo
+       version/campos/ordem; o porte tem de produzir os mesmos bytes (a menos
+       dos voláteis de boot). */
+    fiel.show();
+    await porte.show();
+    assert.equal(fiel.ler('review-schedule.json'), antes['review-schedule.json'], 'fiel não regrava review-schedule no show');
+    assert.equal(porte.ler('review-schedule.json'), antes['review-schedule.json'], 'porte não regrava review-schedule no show');
+    const statsFiel = fiel.ler('study-stats.json');
+    const statsPorte = porte.ler('study-stats.json');
+    assert.notEqual(statsFiel, antes['study-stats.json'], 'fiel grava study-stats no show');
+    assert.notEqual(statsPorte, antes['study-stats.json'], 'porte grava study-stats no show');
+    const porteDepoisShow = JSON.parse(statsPorte);
+    const fielDepoisShow = JSON.parse(statsFiel);
+    const base = JSON.parse(antes['study-stats.json']);
+    assert.equal(porteDepoisShow.version, 1, 'porte preserva version:1 (nunca version null)');
+    assert.equal(fielDepoisShow.version, 1);
+    assert.equal(porteDepoisShow.meta.frozen, false, 'porte grava meta.frozen:false no show como a fiel');
+    assert.equal(fielDepoisShow.meta.frozen, false);
+    assert.deepEqual(porteDepoisShow.prompts, base.prompts, 'porte preserva prompts sem campos padrão de revisão');
+    assert.deepEqual(fielDepoisShow.prompts, base.prompts);
+    assert.deepEqual(porteDepoisShow.meta.timer, base.meta.timer);
+    assert.deepEqual(porteDepoisShow.activity, base.activity);
+    assert.equal(
+      mascararVolateis(statsPorte), mascararVolateis(statsFiel),
+      'bytes do study-stats do porte iguais aos da fiel depois do show (menos voláteis de boot)',
+    );
+
+    /* 3. Primeiro batimento (15 s): com o cronômetro rodando, os dois gravam
+       de novo; version, prompts e frozen continuam os da fiel. */
+    fiel.beat();
+    await porte.beat();
+    assert.equal(fiel.ler('review-schedule.json'), antes['review-schedule.json'], 'fiel não regrava review-schedule no batimento');
+    assert.equal(porte.ler('review-schedule.json'), antes['review-schedule.json'], 'porte não regrava review-schedule no batimento');
+    const statsFielBatida = fiel.ler('study-stats.json');
+    const statsPorteBatida = porte.ler('study-stats.json');
+    const porteBatida = JSON.parse(statsPorteBatida);
+    assert.equal(porteBatida.version, 1);
+    assert.equal(porteBatida.meta.frozen, false);
+    assert.deepEqual(porteBatida.prompts, base.prompts);
+    assert.equal(
+      mascararVolateis(statsPorteBatida), mascararVolateis(statsFielBatida),
+      'bytes do study-stats do porte iguais aos da fiel depois do batimento (menos voláteis)',
+    );
+  } finally {
+    fiel.limpar();
+  }
+});
+
+test('batimento sem sessão rodando e janela escondida não regrava study-stats (como a fiel)', async () => {
+  const textos = textosPlanoCongelado();
+  const store = JSON.parse(textos['study-stats.json']);
+  store.meta.timer.running = false;
+  store.meta.timer.held = true;
+  const textosParado = {...textos, 'study-stats.json': `${JSON.stringify(store, null, 1)}\n`};
+  const porte = ladoPorte(textosParado);
+  await porte.boot();
+  await porte.beat(false);
+  assert.equal(porte.ler('study-stats.json'), textosParado['study-stats.json'], 'sem sessão rodando o batimento não regrava a loja');
+});

@@ -8829,6 +8829,34 @@ if (typeof setInterval !== 'undefined') {
   registrarReal('studyHeartbeat', 'batimento de estudo a cada 15 s com a janela visível');
 }
 
+/* Ciclo de vida da janela no boot (host fiel: `main.cjs:195` escuta
+   `show`/`restore` e chama `studyServices.lifecycle('show')` →
+   `recordLifecycle`, que grava `meta.frozen:false`). No renderer, a janela
+   visível no boot e a visibilidade da página emitem o mesmo ciclo. */
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  let cicloEstudo = '';
+  const avisarCicloEstudo = (/** @type {string} */ kind) => {
+    if (kind === cicloEstudo) return;
+    cicloEstudo = kind;
+    void obterEstudoB7().metodos.studyStatsEvent({kind}).catch(() => {});
+  };
+  const acompanharCicloEstudo = () => {
+    if (document.visibilityState === 'visible' && !document.hidden) avisarCicloEstudo('show');
+    document.addEventListener('visibilitychange', () => {
+      avisarCicloEstudo(document.hidden ? 'hide' : 'show');
+    });
+  };
+  /* O shim clássico roda antes do módulo do renderer que publica
+     `__summaB7` (`casca-real/renderer.mjs`): só depois de DOMContentLoaded
+     `obterEstudoB7` encontra os núcleos; criá-lo antes deixava `estudoB7`
+     com núcleos vazios e o Caderno lia 0 itens. */
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', acompanharCicloEstudo, {once: true});
+  } else {
+    acompanharCicloEstudo();
+  }
+}
+
 /* Caminhos do pdf.js na casca (B.2), em apoio-shim.mjs. */
 instalarReescritaPdfjs(registrarReal);
 

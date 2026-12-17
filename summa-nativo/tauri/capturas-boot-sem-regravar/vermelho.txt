@@ -1,0 +1,211 @@
+✖ boot plano-congelado: porte não regrava review-schedule e grava study-stats como a fiel (11.461708ms)
+✖ batimento sem sessão rodando e janela escondida não regrava study-stats (como a fiel) (1.548875ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 181.101166
+
+✖ failing tests:
+
+test at tests/casca-boot-sem-regravar.test.mjs:136:1
+✖ boot plano-congelado: porte não regrava review-schedule e grava study-stats como a fiel (11.461708ms)
+  AssertionError [ERR_ASSERTION]: porte não regrava review-schedule no boot
+  + actual - expected
+  ... Skipped lines
+  
+    '{\n' +
+      ' "version": 1,\n' +
+      ' "courses": {\n' +
+      '  "curso-b1": {\n' +
+      '   "items": [\n' +
+      '    {\n' +
+  +   '     "id": "f4648ed7be354aee",\n' +
+      '     "question": "O que o teorema garante?",\n' +
+      '     "attempt": "",\n' +
+      '     "difficulty": "",\n' +
+  +   '     "errorKind": "none",\n' +
+  +   '     "active": true,\n' +
+      '     "ref": {\n' +
+      '      "name": "sintetico.pdf",\n' +
+      '      "page": 2,\n' +
+  +   '      "path": "",\n' +
+  +   '      "refState": "ok"\n' +
+  -   '      "path": ""\n' +
+      '     },\n' +
+  -   '     "id": "f4648ed7be354aee",\n' +
+  -   '     "active": true,\n' +
+      '     "createdAt": 0,\n' +
+      '     "due": 20800,\n' +
+      '     "interval": 1,\n' +
+      '     "reps": 1,\n' +
+      '     "lapses": 0,\n' +
+  ...
+      '    {\n' +
+  +   '     "id": "4f3459fd7d003e83",\n' +
+      '     "question": "Qual é a derivada de x^2?",\n' +
+      '     "attempt": "",\n' +
+      '     "difficulty": "",\n' +
+  +   '     "errorKind": "none",\n' +
+  +   '     "active": true,\n' +
+      '     "ref": {\n' +
+      '      "name": "sintetico.pdf",\n' +
+      '      "page": 2,\n' +
+  +   '      "path": "",\n' +
+  +   '      "refState": "ok"\n' +
+  -   '      "path": ""\n' +
+      '     },\n' +
+  -   '     "id": "4f3459fd7d003e83",\n' +
+  -   '     "active": true,\n' +
+      '     "createdAt": 0,\n' +
+      '     "due": 20801,\n' +
+      '     "interval": 1,\n' +
+      '     "reps": 1,\n' +
+      '     "lapses": 0,\n' +
+  ...
+      '    {\n' +
+  +   '     "id": "bb2df0ebac55d2a3",\n' +
+      '     "question": "Quando uma matriz é diagonalizável?",\n' +
+      '     "attempt": "",\n' +
+      '     "difficulty": "",\n' +
+  +   '     "errorKind": "none",\n' +
+  +   '     "active": true,\n' +
+      '     "ref": {\n' +
+      '      "name": "sintetico.pdf",\n' +
+      '      "page": 2,\n' +
+  +   '      "path": "",\n' +
+  +   '      "refState": "ok"\n' +
+  -   '      "path": ""\n' +
+      '     },\n' +
+  -   '     "id": "bb2df0ebac55d2a3",\n' +
+  -   '     "active": true,\n' +
+      '     "createdAt": 0,\n' +
+      '     "due": 20802,\n' +
+      '     "interval": 1,\n' +
+      '     "reps": 1,\n' +
+      '     "lapses": 0,\n' +
+  ...
+      '    {\n' +
+  +   '     "id": "6111568cbf606471",\n' +
+      '     "question": "O que é uma série convergente?",\n' +
+      '     "attempt": "",\n' +
+      '     "difficulty": "",\n' +
+  +   '     "errorKind": "none",\n' +
+  +   '     "active": true,\n' +
+      '     "ref": {\n' +
+      '      "name": "sintetico.pdf",\n' +
+      '      "page": 2,\n' +
+  +   '      "path": "",\n' +
+  +   '      "refState": "ok"\n' +
+  -   '      "path": ""\n' +
+      '     },\n' +
+  -   '     "id": "6111568cbf606471",\n' +
+  -   '     "active": true,\n' +
+      '     "createdAt": 0,\n' +
+      '     "due": 20804,\n' +
+      '     "interval": 1,\n' +
+      '     "reps": 1,\n' +
+      '     "lapses": 0,\n' +
+  
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/boot-sem-regravar/summa-nativo/tauri/tests/casca-boot-sem-regravar.test.mjs:147:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '{\n "version": 1,\n "courses": {\n  "curso-b1": {\n   "items": [\n    {\n     "id": "f4648ed7be354aee",\n     "question": "O que o teorema garante?",\n     "attempt": "",\n     "difficulty": "",\n     "errorKind": "none",\n     "active": true,\n     "ref": {\n      "name": "sintetico.pdf",\n      "page": 2,\n      "path": "",\n      "refState": "ok"\n     },\n     "createdAt": 0,\n     "due": 20800,\n     "interval": 1,\n     "reps": 1,\n     "lapses": 0,\n     "lastResult": null,\n     "history": []\n    },\n    {\n     "id": "4f3459fd7d003e83",\n     "question": "Qual é a derivada de x^2?",\n     "attempt": "",\n     "difficulty": "",\n     "errorKind": "none",\n     "active": true,\n     "ref": {\n      "name": "sintetico.pdf",\n      "page": 2,\n      "path": "",\n      "refState": "ok"\n     },\n     "createdAt": 0,\n     "due": 20801,\n     "interval": 1,\n     "reps": 1,\n     "lapses": 0,\n     "lastResult": null,\n     "history": []\n    },\n    {\n     "id": "bb2df0ebac55d2a3",\n     "question": "Quando uma matriz é diagonalizável?",\n     "attempt": "",\n     "difficulty": "",\n     "errorKind": "none",\n     "active": true,\n     "ref": {\n      "name": "sintetico.pdf",\n      "page": 2,\n      "path": "",\n      "refState": "ok"\n     },\n     "createdAt": 0,\n     "due": 20802,\n     "interval": 1,\n     "reps": 1,\n     "lapses": 0,\n     "lastResult": null,\n     "history": []\n    },\n    {\n     "id": "6111568cbf606471",\n     "question": "O que é uma série convergente?",\n     "attempt": "",\n     "difficulty": "",\n     "errorKind": "none",\n     "active": true,\n     "ref": {\n      "name": "sintetico.pdf",\n      "page": 2,\n      "path": "",\n      "refState": "ok"\n     },\n     "createdAt": 0,\n     "due": 20804,\n     "interval": 1,\n     "reps": 1,\n     "lapses": 0,\n     "lastResult": null,\n     "history": []\n    }\n   ]\n  }\n }\n}\n',
+    expected: '{\n "version": 1,\n "courses": {\n  "curso-b1": {\n   "items": [\n    {\n     "question": "O que o teorema garante?",\n     "attempt": "",\n     "difficulty": "",\n     "ref": {\n      "name": "sintetico.pdf",\n      "page": 2,\n      "path": ""\n     },\n     "id": "f4648ed7be354aee",\n     "active": true,\n     "createdAt": 0,\n     "due": 20800,\n     "interval": 1,\n     "reps": 1,\n     "lapses": 0,\n     "lastResult": null,\n     "history": []\n    },\n    {\n     "question": "Qual é a derivada de x^2?",\n     "attempt": "",\n     "difficulty": "",\n     "ref": {\n      "name": "sintetico.pdf",\n      "page": 2,\n      "path": ""\n     },\n     "id": "4f3459fd7d003e83",\n     "active": true,\n     "createdAt": 0,\n     "due": 20801,\n     "interval": 1,\n     "reps": 1,\n     "lapses": 0,\n     "lastResult": null,\n     "history": []\n    },\n    {\n     "question": "Quando uma matriz é diagonalizável?",\n     "attempt": "",\n     "difficulty": "",\n     "ref": {\n      "name": "sintetico.pdf",\n      "page": 2,\n      "path": ""\n     },\n     "id": "bb2df0ebac55d2a3",\n     "active": true,\n     "createdAt": 0,\n     "due": 20802,\n     "interval": 1,\n     "reps": 1,\n     "lapses": 0,\n     "lastResult": null,\n     "history": []\n    },\n    {\n     "question": "O que é uma série convergente?",\n     "attempt": "",\n     "difficulty": "",\n     "ref": {\n      "name": "sintetico.pdf",\n      "page": 2,\n      "path": ""\n     },\n     "id": "6111568cbf606471",\n     "active": true,\n     "createdAt": 0,\n     "due": 20804,\n     "interval": 1,\n     "reps": 1,\n     "lapses": 0,\n     "lastResult": null,\n     "history": []\n    }\n   ]\n  }\n }\n}\n',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/casca-boot-sem-regravar.test.mjs:199:1
+✖ batimento sem sessão rodando e janela escondida não regrava study-stats (como a fiel) (1.548875ms)
+  AssertionError [ERR_ASSERTION]: sem sessão rodando o batimento não regrava a loja
+  + actual - expected
+  ... Skipped lines
+  
+    '{\n' +
+  -   ' "version": 1,\n' +
+      ' "activity": {\n' +
+      '  "20796": {\n' +
+      '   "curso-b1": {\n' +
+      '    "seconds": 2400,\n' +
+      '    "sessions": 3\n' +
+  ...
+      '   "model": "fake-opencode",\n' +
+  +   '   "question": "",\n' +
+  +   '   "correct": false,\n' +
+  +   '   "errorKind": "",\n' +
+      '   "attempt": 1\n' +
+      '  },\n' +
+      '  {\n' +
+      '   "id": "semente-b7-1",\n' +
+      '   "day": 20800,\n' +
+  ...
+      '   "model": "fake-opencode",\n' +
+  +   '   "question": "",\n' +
+  +   '   "correct": false,\n' +
+  +   '   "errorKind": "",\n' +
+      '   "attempt": 1\n' +
+      '  },\n' +
+      '  {\n' +
+      '   "id": "semente-b7-2",\n' +
+      '   "day": 20799,\n' +
+  ...
+      '   "model": "fake-opencode",\n' +
+  +   '   "question": "",\n' +
+  +   '   "correct": false,\n' +
+  +   '   "errorKind": "",\n' +
+      '   "attempt": 1\n' +
+      '  },\n' +
+      '  {\n' +
+      '   "id": "semente-b7-3",\n' +
+      '   "day": 20798,\n' +
+  ...
+      '   "model": "fake-opencode",\n' +
+  +   '   "question": "",\n' +
+  +   '   "correct": false,\n' +
+  +   '   "errorKind": "",\n' +
+      '   "attempt": 1\n' +
+      '  }\n' +
+      ' ],\n' +
+      ' "usage": {},\n' +
+      ' "meta": {\n' +
+  ...
+      '  "beats": {\n' +
+  +   '   "curso-b1": 1797260400000\n' +
+  -   '   "curso-b1": 0\n' +
+      '  },\n' +
+  +   '  "boot": {\n' +
+  +   '   "id": "c6eb654f-9f48-40cb-9edd-d6d0b06b58fc",\n' +
+  +   '   "at": 1797260400000\n' +
+  +   '  },\n' +
+      '  "timer": {\n' +
+      '   "running": false,\n' +
+      '   "idle": false,\n' +
+      '   "held": true,\n' +
+      '   "courseId": "curso-b1",\n' +
+  ...
+      '  },\n' +
+  -   '  "boot": {\n' +
+  -   '   "id": "",\n' +
+  -   '   "at": 0\n' +
+  -   '  },\n' +
+      '  "seen": [],\n' +
+      '  "seenStable": []\n' +
+      ' }\n' +
+      '}\n'
+  
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/boot-sem-regravar/summa-nativo/tauri/tests/casca-boot-sem-regravar.test.mjs:208:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '{\n "activity": {\n  "20796": {\n   "curso-b1": {\n    "seconds": 2400,\n    "sessions": 3\n   }\n  },\n  "20797": {\n   "curso-b1": {\n    "seconds": 900,\n    "sessions": 2\n   }\n  },\n  "20798": {\n   "curso-b1": {\n    "seconds": 3600,\n    "sessions": 1\n   }\n  },\n  "20799": {\n   "curso-b1": {\n    "seconds": 1200,\n    "sessions": 3\n   }\n  },\n  "20800": {\n   "curso-b1": {\n    "seconds": 2700,\n    "sessions": 2\n   }\n  },\n  "20801": {\n   "curso-b1": {\n    "seconds": 1800,\n    "sessions": 1\n   }\n  }\n },\n "prompts": [\n  {\n   "id": "semente-b7-0",\n   "day": 20801,\n   "courseId": "curso-b1",\n   "engine": "opencode",\n   "model": "fake-opencode",\n   "question": "",\n   "correct": false,\n   "errorKind": "",\n   "attempt": 1\n  },\n  {\n   "id": "semente-b7-1",\n   "day": 20800,\n   "courseId": "curso-b1",\n   "engine": "opencode",\n   "model": "fake-opencode",\n   "question": "",\n   "correct": false,\n   "errorKind": "",\n   "attempt": 1\n  },\n  {\n   "id": "semente-b7-2",\n   "day": 20799,\n   "courseId": "curso-b1",\n   "engine": "opencode",\n   "model": "fake-opencode",\n   "question": "",\n   "correct": false,\n   "errorKind": "",\n   "attempt": 1\n  },\n  {\n   "id": "semente-b7-3",\n   "day": 20798,\n   "courseId": "curso-b1",\n   "engine": "opencode",\n   "model": "fake-opencode",\n   "question": "",\n   "correct": false,\n   "errorKind": "",\n   "attempt": 1\n  }\n ],\n "usage": {},\n "meta": {\n  "createdAt": 1796742000,\n  "activeAt": 1797260400,\n  "resetAt": 0,\n  "frozen": true,\n  "beats": {\n   "curso-b1": 1797260400000\n  },\n  "boot": {\n   "id": "c6eb654f-9f48-40cb-9edd-d6d0b06b58fc",\n   "at": 1797260400000\n  },\n  "timer": {\n   "running": false,\n   "idle": false,\n   "held": true,\n   "courseId": "curso-b1",\n   "startedAt": 1797260280000,\n   "seconds": 120,\n   "lastSession": null\n  },\n  "seen": [],\n  "seenStable": []\n }\n}\n',
+    expected: '{\n "version": 1,\n "activity": {\n  "20796": {\n   "curso-b1": {\n    "seconds": 2400,\n    "sessions": 3\n   }\n  },\n  "20797": {\n   "curso-b1": {\n    "seconds": 900,\n    "sessions": 2\n   }\n  },\n  "20798": {\n   "curso-b1": {\n    "seconds": 3600,\n    "sessions": 1\n   }\n  },\n  "20799": {\n   "curso-b1": {\n    "seconds": 1200,\n    "sessions": 3\n   }\n  },\n  "20800": {\n   "curso-b1": {\n    "seconds": 2700,\n    "sessions": 2\n   }\n  },\n  "20801": {\n   "curso-b1": {\n    "seconds": 1800,\n    "sessions": 1\n   }\n  }\n },\n "prompts": [\n  {\n   "id": "semente-b7-0",\n   "day": 20801,\n   "courseId": "curso-b1",\n   "engine": "opencode",\n   "model": "fake-opencode",\n   "attempt": 1\n  },\n  {\n   "id": "semente-b7-1",\n   "day": 20800,\n   "courseId": "curso-b1",\n   "engine": "opencode",\n   "model": "fake-opencode",\n   "attempt": 1\n  },\n  {\n   "id": "semente-b7-2",\n   "day": 20799,\n   "courseId": "curso-b1",\n   "engine": "opencode",\n   "model": "fake-opencode",\n   "attempt": 1\n  },\n  {\n   "id": "semente-b7-3",\n   "day": 20798,\n   "courseId": "curso-b1",\n   "engine": "opencode",\n   "model": "fake-opencode",\n   "attempt": 1\n  }\n ],\n "usage": {},\n "meta": {\n  "createdAt": 1796742000,\n  "activeAt": 1797260400,\n  "resetAt": 0,\n  "frozen": true,\n  "beats": {\n   "curso-b1": 0\n  },\n  "timer": {\n   "running": false,\n   "idle": false,\n   "held": true,\n   "courseId": "curso-b1",\n   "startedAt": 1797260280000,\n   "seconds": 120,\n   "lastSession": null\n  },\n  "boot": {\n   "id": "",\n   "at": 0\n  },\n  "seen": [],\n  "seenStable": []\n }\n}\n',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
