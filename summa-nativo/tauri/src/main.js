@@ -9,6 +9,7 @@ import {invoke} from '@tauri-apps/api/core';
 import {instalarCalcoElectron} from './calco-electron.js';
 import {criarLeitor} from './leitor.js';
 import {iniciarStreamingChat} from './chat-fatia.js';
+import {instalarQuadroCi} from './quadro-ci.mjs';
 
 /** @param {string} seletor @returns {HTMLElement} */
 function elemento(seletor) {
@@ -38,6 +39,13 @@ async function main() {
     location.replace(destino.href);
     return;
   }
+  /* No CI (`SUMMA_TESTE_CI=1`, lido pelo Rust em config_inicial) o WKWebView
+     do runner não entrega requestAnimationFrame depois do boot: o render de
+     display do pdf.js 6 agenda cada passo por rAF e ficaria pendente para
+     sempre (canvas vazio, `primeira_pagina_pdf` nunca sai). A ponte usa o
+     quadro nativo quando chega e cai para timer quando não chega; localmente
+     (`testeCi=false`) nada muda. */
+  if (config.testeCi) instalarQuadroCi(window);
   if (config.debug) window.__SUMMA_DEBUG__ = true;
   const parametros = new URLSearchParams(location.search);
   const tema = parametros.get('tema') ?? config.tema ?? 'claro';

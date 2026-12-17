@@ -78,6 +78,12 @@ observáveis independentes**: evento do stdout (Rust), retrato do espelho
 processo). Os limiares de pixel foram calibrados nas capturas existentes
 em `../capturas/` (página pintada: média ~230, desvio ~66–73; barra clara
 254 × escura 32; applet desvio 11–22 contra ~0 do carregamento).
+No CI (`SUMMA_TESTE_CI=1`) o `.app` também liga a ponte de
+`requestAnimationFrame` com queda para timer (`src/quadro-ci.mjs`): o
+WKWebView do runner não entrega quadros depois do boot, e o `page.render`
+do pdf.js 6 (intent display) agenda cada passo por rAF — sem a ponte o
+canvas fica vazio e `primeira_pagina_pdf` nunca sai. O callback nativo
+segue preferido quando chega; fora do CI a ponte não é instalada.
 
 ## O que cada caso prova
 
