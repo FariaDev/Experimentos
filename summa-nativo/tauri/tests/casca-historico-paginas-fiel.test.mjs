@@ -1,10 +1,11 @@
 // @ts-check
 /* Histórico do servidor paginado como a fiel 1.5.3 (`allMessages`,
    `opencode-history.cjs:143-167`): a primeira página pede `order=asc`, as
-   seguintes seguem `cursor.next`, no máximo 200 páginas. Erro no meio devolve
-   o parcial já lido (resposta não-ok) ou lista vazia (erro de transporte) e
-   marca o histórico incompleto, que a guarda `historicoCompleto` usa para não
-   substituir a conversa local (`service.cjs:295`). */
+   seguintes seguem `cursor.next`, no máximo 200 páginas. Resposta não-ok para e
+   devolve o parcial já lido; exceção de transporte vira `[]` em `get_messages`
+   (`service.cjs:294-295`). A fiel não marca `historyComplete = false` para o
+   adaptador OpenCode: a guarda é só a regra de tamanho da fiel (local vazio ou
+   servidor maior/igual). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -30,7 +31,7 @@ fs.mkdirSync(dirPrincipal, {recursive: true});
 const estudo = new Map();
 /** @type {Array<{sessaoId: string, rota: string}>} */
 const chamadasMensagem = [];
-/** @type {Map<string, {id: string, messages: any[], paginacao: {paginas: any[][], falharPagina?: number, cursorLoop?: boolean} | null}>} */
+/** @type {Map<string, {id: string, messages: any[], paginacao: {paginas: any[][], falharPagina?: number, falharTransportePagina?: number, cursorLoop?: boolean} | null}>} */
 const servidorSessoes = new Map();
 const contador = {n: 0};
 
@@ -61,7 +62,7 @@ function tutorHttpFake(/** @type {string} */ metodo, /** @type {string} */ rota,
     if (metodo === 'GET' && cauda === '/message') {
       chamadasMensagem.push({sessaoId: id, rota});
       if (!sessao.paginacao) return {status: 200, payload: {data: sessao.messages}};
-      const {paginas, falharPagina, cursorLoop} = sessao.paginacao;
+      const {paginas, falharPagina, falharTransportePagina, cursorLoop} = sessao.paginacao;
       const cursor = url.searchParams.get('cursor');
       let indice = 0;
       if (cursor && !cursorLoop) {
@@ -69,6 +70,7 @@ function tutorHttpFake(/** @type {string} */ metodo, /** @type {string} */ rota,
         if (!achado) return {status: 404, payload: {_tag: 'InvalidCursor'}};
         indice = Number(achado[1]) - 1;
       }
+      if (falharTransportePagina === indice) throw Error('falha de transporte simulada');
       if (falharPagina === indice) return {status: 500, payload: {erro: 'falha simulada'}};
       const pagina = Array.isArray(paginas[indice]) ? paginas[indice] : [];
       const proximo = cursorLoop ? 'loop' : (indice < paginas.length - 1 ? `c${indice + 2}` : '');
@@ -201,38 +203,56 @@ test('connect lê 250 mensagens em 3 páginas seguindo cursor.next com order=asc
   ], 'a primeira página pede order=asc; as seguintes só cursor.next, como allMessages');
 });
 
-test('erro na 2ª página devolve o parcial com local vazio e o histórico incompleto preserva o local', async () => {
+test('erro na 2ª página devolve o parcial e a guarda de tamanho decide como na fiel', async () => {
   const {atual, sessao} = await sessaoNova();
   const mensagens = mensagensNumeradas(250);
-  sessao.paginacao = {
-    paginas: [mensagens.slice(0, 100), mensagens.slice(100, 200), mensagens.slice(200)],
-    falharPagina: 1,
-  };
+  const paginas = [mensagens.slice(0, 100), mensagens.slice(100, 200), mensagens.slice(200)];
+  sessao.paginacao = {paginas, falharPagina: 1};
   chamadasMensagem.length = 0;
 
   const parcial = await desk.connect();
   assert.deepEqual(textos(parcial.messages), mensagens.slice(0, 100).map((m) => m.text),
     'sem local, a resposta não-ok na 2ª página devolve o parcial da 1ª, como a fiel');
   assert.equal(rotasDaSessao(String(atual.nativeSessionId)).length, 2, 'para no erro da 2ª página, sem pedir a 3ª');
+  assert.equal(lerDescritor(atual.id).messages.length, 100, 'local vazio recebe o parcial lido');
 
   const locais = [
     {role: 'user', uuid: 'u-local-1', content: [{type: 'text', text: 'L1 local'}]},
     {role: 'assistant', uuid: 'a-local-2', content: [{type: 'text', text: 'L2 local'}]},
   ];
   fs.writeFileSync(arquivoDescritor(atual.id), JSON.stringify({...lerDescritor(atual.id), messages: locais}));
-  const preservada = await desk.connect();
-  assert.deepEqual(textos(preservada.messages), ['L1 local', 'L2 local'],
-    'com histórico incompleto, o parcial maior/igual não substitui o local (guarda historicoCompleto)');
-  assert.deepEqual(lerDescritor(atual.id).messages, locais, 'o descritor local não é sobrescrito pelo parcial');
+  chamadasMensagem.length = 0;
+  const substituido = await desk.connect();
+  assert.deepEqual(textos(substituido.messages), mensagens.slice(0, 100).map((m) => m.text),
+    'a fiel não marca historyComplete=false: o parcial maior/igual substitui o local pequeno (service.cjs:295)');
+  assert.equal(lerDescritor(atual.id).messages.length, 100,
+    'com o parcial maior/igual, o descritor recebe o histórico do servidor');
+  assert.equal(rotasDaSessao(String(atual.nativeSessionId)).length, 2, 'a 2ª leitura também para no erro da 2ª página');
 
-  delete sessao.paginacao.falharPagina;
+  const locaisMaior = Array.from({length: 150}, (_, indice) => ({
+    role: 'user', uuid: `u-local-${indice}`, content: [{type: 'text', text: `L${indice} local`}],
+  }));
+  fs.writeFileSync(arquivoDescritor(atual.id), JSON.stringify({...lerDescritor(atual.id), messages: locaisMaior}));
+  const preservado = await desk.connect();
+  assert.deepEqual(textos(preservado.messages), locaisMaior.map((m) => m.content[0].text),
+    'parcial menor que o local preserva o local pela regra de tamanho da fiel');
+  assert.deepEqual(lerDescritor(atual.id).messages, locaisMaior,
+    'o descritor local maior não é sobrescrito pelo parcial menor');
+
+  sessao.paginacao = {paginas, falharTransportePagina: 0};
+  const comExcecao = await desk.connect();
+  assert.deepEqual(textos(comExcecao.messages), locaisMaior.map((m) => m.content[0].text),
+    'exceção de transporte vira [] em get_messages e não substitui o local (service.cjs:294-295)');
+  assert.deepEqual(lerDescritor(atual.id).messages, locaisMaior, 'a exceção não toca o descritor');
+
+  sessao.paginacao = {paginas};
   const completa = await desk.connect();
   assert.deepEqual(textos(completa.messages), mensagens.map((m) => m.text),
-    'a leitura seguinte completa substitui o local e zera o sinal de incompleto');
+    'a leitura seguinte completa substitui o local');
   assert.equal(lerDescritor(atual.id).messages.length, 250);
 });
 
-test('teto de 200 páginas corta cursor.next repetido e marca histórico incompleto', async () => {
+test('teto de 200 páginas devolve o parcial sem marcar incompleto, como allMessages', async () => {
   const {atual, sessao} = await sessaoNova();
   const local = [{role: 'user', uuid: 'u-local-loop', content: [{type: 'text', text: 'L local'}]}];
   fs.writeFileSync(arquivoDescritor(atual.id), JSON.stringify({...lerDescritor(atual.id), messages: local}));
@@ -247,6 +267,17 @@ test('teto de 200 páginas corta cursor.next repetido e marca histórico incompl
   assert.equal(rotas.length, 200, 'para no teto de HISTORY_MAX_PAGES da fiel (200 páginas)');
   assert.equal(rotas[0], `/api/session/${encodeURIComponent(String(atual.nativeSessionId))}/message?order=asc`);
   assert.equal(rotas[199], `/api/session/${encodeURIComponent(String(atual.nativeSessionId))}/message?cursor=loop`);
-  assert.deepEqual(textos(carga.messages), ['L local'], 'o teto com cursor pendente marca incompleto e preserva o local');
-  assert.deepEqual(lerDescritor(atual.id).messages, local);
+  const parcialDoTeto = Array.from({length: 200}, () => 'S paginado');
+  assert.deepEqual(textos(carga.messages), parcialDoTeto,
+    'o teto devolve o parcial lido sem marcar incompleto; 200>=1 substitui o local, como a fiel');
+  assert.deepEqual(textos(lerDescritor(atual.id).messages), parcialDoTeto);
+
+  const localMaior = Array.from({length: 250}, (_, indice) => ({
+    role: 'user', uuid: `u-local-${indice}`, content: [{type: 'text', text: `L${indice} local`}],
+  }));
+  fs.writeFileSync(arquivoDescritor(atual.id), JSON.stringify({...lerDescritor(atual.id), messages: localMaior}));
+  const preserva = await desk.connect();
+  assert.deepEqual(textos(preserva.messages), localMaior.map((m) => m.content[0].text),
+    'parcial do teto menor que o local preserva o local pela regra de tamanho');
+  assert.deepEqual(lerDescritor(atual.id).messages, localMaior);
 });

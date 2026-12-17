@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-QNcVa14+La8V14F0u7lZhLN6I7nLxkjHsIHC7H4fe0Q=' 'wasm-unsafe-eval' 'sha256-QNcVa14+La8V14F0u7lZhLN6I7nLxkjHsIHC7H4fe0Q=' 'sha256-QNcVa14+La8V14F0u7lZhLN6I7nLxkjHsIHC7H4fe0Q='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-yOkT5J+AXwsg1HWIdtzRBZrYRGkoe225BEEfy4EAMxo=' 'wasm-unsafe-eval' 'sha256-yOkT5J+AXwsg1HWIdtzRBZrYRGkoe225BEEfy4EAMxo=' 'sha256-yOkT5J+AXwsg1HWIdtzRBZrYRGkoe225BEEfy4EAMxo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -3673,6 +3673,36 @@ function textosDoAssistente(carga) {
   return achados;
 }
 
+/** Carimbo de parede em ms (`positiveStamp` fiel, `opencode-history.cjs:58-62`): 0 não é instante. */
+function carimboPositivo(valor) {
+  const carimbo = Number(valor);
+  return Number.isFinite(carimbo) && carimbo > 0 ? carimbo : 0;
+}
+
+/** Carimbo da mensagem (`createdStamp` fiel, `opencode-history.cjs:64-68`): `time.created`, senão `timestamp`. */
+function carimboDaCriacao(item) {
+  const time = ehObjeto(item.time) ? item.time : {};
+  return carimboPositivo(time.created) || carimboPositivo(item.timestamp);
+}
+
+/**
+ * A sessão na ordem cronológica da fiel (`chronological`, `opencode-history.cjs:91-109`,
+ * chamada por `normalizeHistory` em `:120`): ordena por carimbo; empate mantém a ordem
+ * do servidor; item sem carimbo fica colado no anterior (antes do primeiro, carimbo 0).
+ * @param {unknown[]} lista
+ * @returns {unknown[]}
+ */
+function ordenarCronologicamente(lista) {
+  let anterior = 0;
+  const comCarimbo = lista.map((item, indice) => {
+    const carimbo = ehObjeto(item) ? carimboDaCriacao(item) : 0;
+    if (carimbo) anterior = carimbo;
+    return {item, indice, carimbo: anterior};
+  });
+  comCarimbo.sort((esquerda, direita) => esquerda.carimbo - direita.carimbo || esquerda.indice - direita.indice);
+  return comCarimbo.map((entrada) => entrada.item);
+}
+
 /**
  * O histórico do servidor nas mensagens do renderer (`historyTurns` do host
  * real, no formato que o fake grava): cada mensagem vira uma bolha; a peça
@@ -3689,9 +3719,9 @@ function converterHistoricoTutor(payload) {
     : ehObjeto(payload) && Array.isArray(payload.data) ? payload.data : [];
   /** @type {Array<Record<string, unknown>>} */
   const saida = [];
-  for (const bruto of lista) {
+  for (const bruto of ordenarCronologicamente(lista)) {
     if (!ehObjeto(bruto) || typeof bruto.id !== 'string' || !bruto.id) continue;
-    const criado = ehObjeto(bruto.time) && typeof bruto.time.created === 'number' ? bruto.time.created : 0;
+    const criado = carimboDaCriacao(bruto);
     if (bruto.type === 'user') {
       const texto = typeof bruto.text === 'string' ? bruto.text : '';
       if (!texto) continue;
@@ -20742,26 +20772,26 @@ function proximoCursorDaPagina(/** @type {any} */ payload) {
 
 /**
  * Todas as páginas de `GET /api/session/<id>/message` como `allMessages` fiel
- * (`opencode-history.cjs:143-167`): primeira página com `order=asc`, as
+ * (`opencode-history.cjs:154-167`): primeira página com `order=asc`, as
  * seguintes com `cursor.next`, até 200 páginas. Resposta não-ok para e devolve
- * o parcial já lido; o teto com cursor pendente também marca incompleto.
+ * o parcial já lido; exceção de transporte propaga; o teto devolve os itens
+ * lidos sem marca de incompleto (a fiel não marca `historyComplete = false`).
  * @param {(metodo: string, rota: string, corpo?: unknown) => Promise<{status: number, payload: unknown}>} tutorHttp
  * @param {string} serverId
- * @returns {Promise<{itens: unknown[], completo: boolean}>}
+ * @returns {Promise<unknown[]>}
  */
 async function lerHistoricoPaginadoTutor(tutorHttp, serverId) {
   const itens = [];
   let consulta = new URLSearchParams({order: 'asc'}).toString();
   for (let pagina = 0; pagina < LIMITE_PAGINAS_HISTORICO; pagina += 1) {
     const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?${consulta}`);
-    if (resposta?.status !== 200) return {itens, completo: false};
+    if (resposta?.status !== 200) break;
     itens.push(...listaDaPaginaDoHistorico(resposta.payload));
     const proximo = proximoCursorDaPagina(resposta.payload);
-    if (!proximo) return {itens, completo: true};
-    if (pagina === LIMITE_PAGINAS_HISTORICO - 1) return {itens, completo: false};
+    if (!proximo) break;
     consulta = new URLSearchParams({cursor: proximo}).toString();
   }
-  return {itens, completo: false};
+  return itens;
 }
 
 /**
@@ -21037,25 +21067,20 @@ function criarMetodosTutor(deps) {
     return {loja, descricao, pasta, registro: sincronizado.registro};
   }
 
-  /** A paginação do histórico do servidor, como o `adapter.historyComplete` fiel: rastrea a última leitura. */
-  let historicoServidorCompleto = true;
-
   /** As mensagens da conversa vindas do servidor (o resumo da compactação
-   *  não entra: o `normalizeHistory` fiel pula o registro — B.11/B8#6). */
+   *  não entra: o `normalizeHistory` fiel pula o registro — B.11/B8#6).
+   *  Resposta não-ok vira o parcial de `allMessages`; exceção vira `[]`, como
+   *  o `adapter.history().catch(() => [])` de `get_messages` (`service.cjs:294-295`). */
   async function historicoConvertido(serverId) {
     try {
-      const {itens, completo} = await lerHistoricoPaginadoTutor(tutorHttp, serverId);
-      historicoServidorCompleto = completo;
-      return converterHistoricoTutor({data: itens});
+      return converterHistoricoTutor({data: await lerHistoricoPaginadoTutor(tutorHttp, serverId)});
     } catch {
-      historicoServidorCompleto = false;
       return [];
     }
   }
 
-  /** `adapter.historyComplete !== false` fiel (`service.cjs:295`): só o histórico completo substitui o local. */
+  /** `adapter.historyComplete !== false` fiel (`service.cjs:295`): o adaptador OpenCode nunca marca `false`. */
   function historicoDaSessaoCompleto() {
-    if (!historicoServidorCompleto) return false;
     const completo = typeof deps.historicoCompleto === 'function' ? deps.historicoCompleto() : deps.historicoCompleto;
     return completo !== false;
   }
@@ -21238,8 +21263,6 @@ function criarMetodosTutor(deps) {
   /** @type {Promise<any> | null} */
   let connectEmVoo = null;
   return {
-    /** Sinal da última paginação do histórico do servidor para a fiação do `historicoCompleto`. */
-    historicoDoServidorCompleto: () => historicoServidorCompleto,
     /* Connect simultâneo (renderer + sonda/outro painel) compartilha o
        MESMO voo: duas cargas concorrentes liam a loja vazia e criavam duas
        sessões no serve, deixando S.currentSession (renderer) e
@@ -21558,14 +21581,13 @@ function criarMetodosTutor(deps) {
         await tutorHttp('POST', '/api/session', {
           id: descricao.nativeSessionId, title: tituloSessaoServidorTutor(), location: {directory: await pastaDaConversa(invoke, descricao.id)},
         }).catch(() => null);
-        let leitura;
-        try { leitura = await lerHistoricoPaginadoTutor(tutorHttp, String(descricao.nativeSessionId || '')); }
-        catch { leitura = null; }
-        if (!leitura || !leitura.completo) {
-          registrarReal('exportChat', 'mensagens da sessão: paginação incompleta ou erro de rede');
+        let itens;
+        try { itens = await lerHistoricoPaginadoTutor(tutorHttp, String(descricao.nativeSessionId || '')); }
+        catch {
+          registrarReal('exportChat', 'mensagens da sessão: erro de rede');
           throw Error(rotulos.registroIndisponivel);
         }
-        mensagens = converterHistoricoTutor({data: leitura.itens});
+        mensagens = converterHistoricoTutor({data: itens});
       }
       const fatos = typeof deps.fatosExportacao === 'function' ? deps.fatosExportacao() : {cursoId: '', cursoNome: ''};
       const cursoNome = String(fatos.cursoNome || '') || String(fatos.cursoId || '') || rotulos.fallbackCourse;
@@ -26146,8 +26168,7 @@ lateral = criarLateral({
     ? leitorLegado.listarLateral()
     : Promise.resolve({mapping: {}, descriptors: {}})),
   historicoPrincipal: async (serverId) => {
-    const leitura = await lerHistoricoPaginadoTutor(tutorHttp, serverId);
-    return converterHistoricoTutor({data: leitura.itens});
+    return converterHistoricoTutor({data: await lerHistoricoPaginadoTutor(tutorHttp, serverId)});
   },
   estudoAtual: estudoDoDom,
   estudoDesligado: () => configCasca?.desk?.studyContext === false,
@@ -29260,9 +29281,6 @@ const componentesAtualizador = criarComponentesAtualizador({
   }),
 });
 
-/** Sinal de histórico completo do tutor da tela, ligado depois de criar o `deskReal`. @type {() => boolean} */
-let historicoCompletoDoTutorTela = () => true;
-
 const deskReal = {
   initialLanguage: idioma,
   tempoEnabled: false,
@@ -29747,9 +29765,6 @@ const deskReal = {
     /* R8-followup: o payload de abertura markeriza as imagens e popula o
        `history-media.json` no Rust, como o `markerize` fiel do connect. */
     markerizarHistorico,
-    /* A guarda `historicoCompleto` da fatia anterior recebe o sinal da
-       paginação do histórico do servidor (`allMessages` fiel). */
-    historicoCompleto: () => historicoCompletoDoTutorTela(),
     /* R10: a loja de sessões (`tutor-sessoes.json`) conta falha/sucesso no
        mesmo watchdog do save principal. */
     registrarFalhaGravacao, registrarGravacaoOk,
@@ -29997,7 +30012,6 @@ const deskReal = {
      do host fiel; a geometria é do Rust. */
   miniMode: criarMiniMode(invoke),
 };
-historicoCompletoDoTutorTela = deskReal.historicoDoServidorCompleto;
 
 /* B.11 fatia 5: trocar/abrir conversa suspende o canal lateral antes, como o
    `suspendSidechat` do host fiel no `newSession`/`openSession`. */

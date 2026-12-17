@@ -859,6 +859,36 @@ export function textosDoAssistente(carga) {
   return achados;
 }
 
+/** Carimbo de parede em ms (`positiveStamp` fiel, `opencode-history.cjs:58-62`): 0 não é instante. */
+function carimboPositivo(valor) {
+  const carimbo = Number(valor);
+  return Number.isFinite(carimbo) && carimbo > 0 ? carimbo : 0;
+}
+
+/** Carimbo da mensagem (`createdStamp` fiel, `opencode-history.cjs:64-68`): `time.created`, senão `timestamp`. */
+function carimboDaCriacao(item) {
+  const time = ehObjeto(item.time) ? item.time : {};
+  return carimboPositivo(time.created) || carimboPositivo(item.timestamp);
+}
+
+/**
+ * A sessão na ordem cronológica da fiel (`chronological`, `opencode-history.cjs:91-109`,
+ * chamada por `normalizeHistory` em `:120`): ordena por carimbo; empate mantém a ordem
+ * do servidor; item sem carimbo fica colado no anterior (antes do primeiro, carimbo 0).
+ * @param {unknown[]} lista
+ * @returns {unknown[]}
+ */
+function ordenarCronologicamente(lista) {
+  let anterior = 0;
+  const comCarimbo = lista.map((item, indice) => {
+    const carimbo = ehObjeto(item) ? carimboDaCriacao(item) : 0;
+    if (carimbo) anterior = carimbo;
+    return {item, indice, carimbo: anterior};
+  });
+  comCarimbo.sort((esquerda, direita) => esquerda.carimbo - direita.carimbo || esquerda.indice - direita.indice);
+  return comCarimbo.map((entrada) => entrada.item);
+}
+
 /**
  * O histórico do servidor nas mensagens do renderer (`historyTurns` do host
  * real, no formato que o fake grava): cada mensagem vira uma bolha; a peça
@@ -875,9 +905,9 @@ export function converterHistoricoTutor(payload) {
     : ehObjeto(payload) && Array.isArray(payload.data) ? payload.data : [];
   /** @type {Array<Record<string, unknown>>} */
   const saida = [];
-  for (const bruto of lista) {
+  for (const bruto of ordenarCronologicamente(lista)) {
     if (!ehObjeto(bruto) || typeof bruto.id !== 'string' || !bruto.id) continue;
-    const criado = ehObjeto(bruto.time) && typeof bruto.time.created === 'number' ? bruto.time.created : 0;
+    const criado = carimboDaCriacao(bruto);
     if (bruto.type === 'user') {
       const texto = typeof bruto.text === 'string' ? bruto.text : '';
       if (!texto) continue;
