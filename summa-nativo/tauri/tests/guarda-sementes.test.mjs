@@ -4,7 +4,13 @@
    temporário com semente fora do módulo falha nomeando arquivo:linha,
    símbolo e a saída (mover ao módulo travado ou justificar na allowlist);
    a mesma função no módulo travado ou na allowlist passa; árvore atual
-   passa com a allowlist. Fixtures em pasta temporária: nada toca dado real. */
+   passa com a allowlist. Teto: allowlist com chave fora da referência
+   versionada falha nomeando a chave e o formato `caminho::simbolo`;
+   remover entrada da allowlist passa mesmo com a referência retendo a
+   linha; referência que ganha linha em relação a
+   `origin/summa-nativo/fase-1` falha quando o ref existe; caminho com `\`
+   e CRLF dá o mesmo resultado. Fixtures em pasta temporária: nada toca
+   dado real. */
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
@@ -15,11 +21,13 @@ import {fileURLToPath} from 'node:url';
 
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const GUARDA = path.join(RAIZ, 'scripts', 'guarda-sementes.mjs');
+const REFERENCIA = 'scripts/guarda-sementes-referencia.txt';
 
 /** @param {Record<string, string>} conteudos relativos à raiz temporária @returns {string} */
 function cenario(conteudos) {
   const raiz = mkdtempSync(path.join(tmpdir(), 'guarda-sementes-'));
-  for (const [relativo, texto] of Object.entries(conteudos)) {
+  const arquivos = {[REFERENCIA]: '', ...conteudos};
+  for (const [relativo, texto] of Object.entries(arquivos)) {
     const abs = path.join(raiz, ...relativo.split('/'));
     mkdirSync(path.dirname(abs), {recursive: true});
     writeFileSync(abs, texto);
@@ -41,6 +49,12 @@ function comCenario(raiz, conferir) {
   }
 }
 
+/** @param {string} cwd @param {string[]} args */
+function git(cwd, args) {
+  const r = spawnSync('git', args, {cwd, encoding: 'utf8'});
+  assert.equal(r.status, 0, `git ${args.join(' ')} falhou: ${r.stderr}`);
+}
+
 const PLANTAR = [
   "import {writeFileSync} from 'node:fs';",
   'export function plantarEstado(dir) {',
@@ -51,6 +65,10 @@ const PLANTAR = [
 
 const ALLOWLIST = JSON.stringify({versao: 1, entradas: [
   {caminho: 'scripts/plantar.mjs', simbolo: 'plantarEstado', motivo: 'teste de allowlist', dono: 'harness'},
+]});
+
+const ALLOWLIST_BARRA = JSON.stringify({versao: 1, entradas: [
+  {caminho: 'scripts\\plantar.mjs', simbolo: 'plantarEstado', motivo: 'teste de allowlist', dono: 'harness'},
 ]});
 
 test('guarda-sementes: escrita de review.json fora do módulo falha nomeando arquivo:linha, símbolo e a saída', () => {
@@ -89,15 +107,103 @@ test('guarda-sementes: mesma semente dentro de scripts/semente-estado-travado.mj
   });
 });
 
-test('guarda-sementes: mesma semente fora do módulo com entrada completa na allowlist passa', () => {
+test('guarda-sementes: mesma semente fora do módulo com entrada completa na allowlist e na referência passa', () => {
   const raiz = cenario({
     'scripts/plantar.mjs': PLANTAR,
     'scripts/guarda-sementes-allowlist.json': ALLOWLIST,
+    [REFERENCIA]: 'scripts/plantar.mjs::plantarEstado\n',
   });
   comCenario(raiz, (r) => {
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /1 entrada\(s\) na allowlist conferem/);
   });
+});
+
+test('guarda-sementes: entrada da allowlist com chave fora da referência falha nomeando a chave e o formato', () => {
+  const raiz = cenario({
+    'scripts/plantar.mjs': PLANTAR,
+    'scripts/guarda-sementes-allowlist.json': ALLOWLIST,
+    [REFERENCIA]: 'scripts/outra.mjs::outraSemente\n',
+  });
+  comCenario(raiz, (r) => {
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /allowlist entradas\[0\]: chave "scripts\/plantar\.mjs::plantarEstado" fora da referência scripts\/guarda-sementes-referencia\.txt/);
+    assert.match(r.stderr, /esperado chave no formato caminho::simbolo/);
+    assert.match(r.stderr, /Entrada nova exige editar explicitamente scripts\/guarda-sementes-referencia\.txt/);
+    assert.match(r.stderr, /1 erro\(s\) de allowlist/);
+  });
+});
+
+test('guarda-sementes: remover entrada da allowlist passa mesmo com a referência retendo a linha', () => {
+  const raiz = cenario({
+    'scripts/semente-estado-travado.mjs': PLANTAR,
+    'scripts/guarda-sementes-allowlist.json': JSON.stringify({versao: 1, entradas: []}),
+    [REFERENCIA]: 'scripts/plantar.mjs::plantarEstado\n',
+  });
+  comCenario(raiz, (r) => {
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /0 entrada\(s\) na allowlist conferem/);
+  });
+});
+
+test('guarda-sementes: caminho com barra invertida e CRLF dá o mesmo resultado', () => {
+  const normal = cenario({
+    'scripts/plantar.mjs': PLANTAR,
+    'scripts/guarda-sementes-allowlist.json': `${ALLOWLIST}\n`,
+    [REFERENCIA]: 'scripts/plantar.mjs::plantarEstado\n',
+  });
+  const variante = cenario({
+    'scripts/plantar.mjs': PLANTAR.replace(/\n/g, '\r\n'),
+    'scripts/guarda-sementes-allowlist.json': `${ALLOWLIST_BARRA}\r\n`,
+    [REFERENCIA]: '# referência\r\nscripts\\plantar.mjs::plantarEstado\r\n',
+  });
+  const rNormal = rodar(normal);
+  rmSync(normal, {recursive: true, force: true});
+  comCenario(variante, (rVariante) => {
+    assert.equal(rNormal.status, 0, rNormal.stderr);
+    assert.equal(rVariante.status, rNormal.status);
+    assert.equal(rVariante.stdout, rNormal.stdout);
+    assert.match(rVariante.stdout, /1 entrada\(s\) na allowlist conferem/);
+  });
+  comCenario(cenario({'scripts/plantar.mjs': PLANTAR.replace(/\n/g, '\r\n')}), (r) => {
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /scripts\/plantar\.mjs:2: plantarEstado é semente \(escrita de review\.json\)/);
+  });
+});
+
+test('guarda-sementes: referência que ganha linha em relação a origin/summa-nativo/fase-1 falha; remover linha passa; sem o ref pula', () => {
+  const raiz = mkdtempSync(path.join(tmpdir(), 'guarda-sementes-git-'));
+  try {
+    git(raiz, ['init', '-q']);
+    git(raiz, ['config', 'user.email', 'guarda@teste.local']);
+    git(raiz, ['config', 'user.name', 'Guarda Teste']);
+    git(raiz, ['config', 'commit.gpgsign', 'false']);
+    git(raiz, ['config', 'core.autocrlf', 'false']);
+    mkdirSync(path.join(raiz, 'scripts'), {recursive: true});
+    const arquivoRef = path.join(raiz, 'scripts', 'guarda-sementes-referencia.txt');
+    writeFileSync(arquivoRef, 'scripts/a.mjs::semearA\nscripts/b.mjs::semearB\n');
+    writeFileSync(path.join(raiz, 'scripts', 'guarda-sementes-allowlist.json'), JSON.stringify({versao: 1, entradas: []}));
+    git(raiz, ['add', '.']);
+    git(raiz, ['commit', '-q', '-m', 'base da referencia']);
+    git(raiz, ['update-ref', 'refs/remotes/origin/summa-nativo/fase-1', 'HEAD']);
+
+    writeFileSync(arquivoRef, 'scripts/a.mjs::semearA\nscripts/b.mjs::semearB\nscripts/c.mjs::semearC\n');
+    const cresceu = rodar(raiz);
+    assert.equal(cresceu.status, 1);
+    assert.match(cresceu.stderr, /referência ganhou linha "scripts\/c\.mjs::semearC" em relação a origin\/summa-nativo\/fase-1/);
+    assert.match(cresceu.stderr, /formato caminho::simbolo/);
+
+    writeFileSync(arquivoRef, 'scripts/a.mjs::semearA\n');
+    const encolheu = rodar(raiz);
+    assert.equal(encolheu.status, 0, encolheu.stderr);
+
+    git(raiz, ['update-ref', '-d', 'refs/remotes/origin/summa-nativo/fase-1']);
+    writeFileSync(arquivoRef, 'scripts/a.mjs::semearA\nscripts/c.mjs::semearC\n');
+    const semRef = rodar(raiz);
+    assert.equal(semRef.status, 0, semRef.stderr);
+  } finally {
+    rmSync(raiz, {recursive: true, force: true});
+  }
 });
 
 test('guarda-sementes: allowlist com campo vazio e entrada órfã falham nomeando o problema', () => {
@@ -108,7 +214,10 @@ test('guarda-sementes: allowlist com campo vazio e entrada órfã falham nomeand
     assert.equal(r.status, 1);
     assert.match(r.stderr, /entradas\[0\]: campo\(s\) vazio\(s\) ou ausente\(s\): dono/);
   });
-  comCenario(cenario({'scripts/guarda-sementes-allowlist.json': ALLOWLIST}), (r) => {
+  comCenario(cenario({
+    'scripts/guarda-sementes-allowlist.json': ALLOWLIST,
+    [REFERENCIA]: 'scripts/plantar.mjs::plantarEstado\n',
+  }), (r) => {
     assert.equal(r.status, 1);
     assert.match(r.stderr, /entrada órfã scripts\/plantar\.mjs plantarEstado/);
   });
@@ -130,7 +239,7 @@ test('guarda-sementes: bloco inline no nível do módulo e fn de semente no Rust
   });
 });
 
-test('guarda-sementes: árvore atual passa com a allowlist versionada', () => {
+test('guarda-sementes: árvore atual passa com a allowlist e a referência versionadas', () => {
   const r = spawnSync(process.execPath, [GUARDA], {encoding: 'utf8'});
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /guarda-sementes: ok — nenhuma semente fora de scripts\/semente-estado-travado\.mjs/);

@@ -149,3 +149,94 @@ Total: 112 entradas (98 em `scripts/`, 11 em `casca-real/`, 3 em
 - Sem build/app/captura (por pedido); o check não foi rodado num runner real
   Windows/Linux (normalização de caminho usa `path.relative` + `/`, testado só
   no macOS).
+
+## 8. Teto da allowlist (Duet 02:25)
+
+17/12/2026. Condição (a) "a allowlist só pode encolher" e (b) "verde no CI
+de Linux e Windows, não só macOS". Sem build/app/recaptura, sem push.
+
+### Mecanismo de referência
+
+- Arquivo versionado `scripts/guarda-sementes-referencia.txt`: uma chave
+  `caminho::simbolo` por linha (`#` é comentário), nasceu com as 112 chaves
+  da allowlist atual e só pode **perder** linhas.
+- Lógica em `scripts/guarda-sementes-referencia.mjs`, chamada por
+  `scripts/guarda-sementes.mjs` (logo vale em `npm run check` e `npm test`):
+  - toda entrada da allowlist precisa ter chave na referência; senão falha
+    nomeando `allowlist entradas[i]: chave "<caminho>::<simbolo>" fora da
+    referência ...; esperado chave no formato caminho::simbolo já listada na
+    referência. Entrada nova exige editar explicitamente
+    scripts/guarda-sementes-referencia.txt ...`;
+  - a referência não pode ganhar linha em relação a
+    `origin/summa-nativo/fase-1` quando o ref e o arquivo existem nele
+    (`git show`); linha nova falha nomeando a chave recebida e o formato
+    `caminho::simbolo`. Em checkout raso do CI, sem o ref, a comparação é
+    pulada sem quebrar; o mesmo vale localmente enquanto o arquivo ainda não
+    existir em `origin/summa-nativo/fase-1` (base atual `bd40613`);
+  - linha malformada ou duplicada na referência, ou arquivo ausente, também
+    falha com o valor recebido e o formato esperado.
+- Remoção de entradas da allowlist (fatias `divida-sementes-a..d`) passa sem
+  editar a referência: o check exige allowlist ⊆ referência (não igualdade) e
+  a linha antiga pode ficar na referência até ser podada.
+- Normalização multiplataforma: `\` → `/` nos caminhos da allowlist, da
+  referência e de `path.relative`; `\r\n` → `\n` ao varrer `.mjs`/`.rs`
+  (numeração de linha preservada), na referência e no `git show`. Saída usa
+  sempre `/`; nada fixo de macOS.
+- Testes em `tests/guarda-sementes.test.mjs` (11 no total): chave nova fora
+  da referência falha nomeada; remover entrada da allowlist passa mesmo com a
+  referência retendo a linha; fixture com `\` e CRLF dá o mesmo status/stdout
+  de `/` + LF (e erro com CRLF mantém `arquivo:2`); repo git temporário com
+  `origin/summa-nativo/fase-1`: referência ganhando linha falha nomeando
+  chave/formato, removendo linha passa, sem o ref pula.
+
+### Onde roda nos 3 SO
+
+Confirmado em `.github/workflows/summa-nativo-tauri-builds.yml`, job
+`instaladores (${{ matrix.label }})` (matriz `macos-15`, `windows-latest`,
+`ubuntu-22.04`), passos sem `if`:
+- "Testes npm (suíte Node nos três sistemas)" (linhas 216-218): `npm test`,
+  que inclui `tests/guarda-sementes.test.mjs`;
+- "Verificadores de paridade (fidelidade, sintaxe, paridade)" (linhas
+  249-253): `npm run check` → `node scripts/verificar-sintaxe.mjs && node
+  scripts/guarda-sementes.mjs`.
+Nenhuma mudança no workflow ou job novo foi necessária.
+
+### Vermelho / verde
+
+- **Vermelho — chave nova fora da referência** (fixture temporária):
+  exit 1;
+  `allowlist entradas[0]: chave "scripts/plantar.mjs::plantarEstado" fora da referência scripts/guarda-sementes-referencia.txt; esperado chave no formato caminho::simbolo já listada na referência. Entrada nova exige editar explicitamente scripts/guarda-sementes-referencia.txt (que só encolhe; não pode ganhar linha em relação a origin/summa-nativo/fase-1); remova a entrada ou justifique a edição.`
+  rodapé `guarda-sementes: 0 semente(s) fora do módulo travado, 0 entrada(s) órfã(s), 1 erro(s) de allowlist.`
+- **Vermelho — referência ganha linha vs `origin/summa-nativo/fase-1`**
+  (teste em repo git temporário): exit 1 nomeando
+  `scripts/c.mjs::semearC`, o ref base e `caminho::simbolo`; remover a linha
+  volta a exit 0; sem o ref, exit 0.
+- **Verde — testes da fatia:** `node --test tests/guarda-sementes.test.mjs`
+  → `tests 11 / pass 11 / fail 0`, exit 0.
+
+### Gates
+
+- **`npm test` inteiro em bash:** `tests 1056 / suites 9 / pass 1053 /
+  fail 0 / cancelled 0 / skipped 3 / todo 0`, `duration_ms 38641`, exit 0.
+- **`npm run check`:** `check: sintaxe ok em 403 arquivos.` e
+  `guarda-sementes: ok — nenhuma semente fora de scripts/semente-estado-travado.mjs; 112 entrada(s) na allowlist conferem; 53 declarações no módulo travado.`, exit 0.
+- **`npm run verify:fidelidade`:** `verify:fidelidade: ok — 673 arquivos
+  conferem com desk/src v1.5.3 (nenhum byte divergiu).`, exit 0.
+
+### Lacunas
+
+- No CI com checkout raso (`actions/checkout@v4` sem `fetch-depth`)
+  `origin/summa-nativo/fase-1` normalmente não existe, então a comparação
+  "referência só encolhe" contra a base é pulada; lá a proteção automática é
+  allowlist ⊆ referência. Acrescentar chave na referência exige mudança
+  explícita no arquivo versionado (visível no diff) e, localmente ou em
+  checkout com o ref/base atualizados, o teste reprova.
+- Antes do primeiro merge desta branch em `origin/summa-nativo/fase-1`, o
+  arquivo de referência não existe na base (`bd40613`); por isso a comparação
+  contra a base fica pulada também localmente hoje — o ramo ativo é coberto
+  pelo teste com repo git temporário.
+- Não houve push nem execução real em runners Linux/Windows nesta fatia (só
+  macOS local, fixtures CRLF/barra invertida e revisão do workflow); sem
+  build/app/captura por pedido. `tests/` e `casca-real/src` seguem fora do
+  escopo do check; se `git` não estiver disponível, a comparação vs base é
+  pulada.

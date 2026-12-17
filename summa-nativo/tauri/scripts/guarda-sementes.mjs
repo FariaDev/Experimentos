@@ -3,7 +3,12 @@
    "Prova sem semente"): função/const de semente fora do módulo travado
    compartilhado (`scripts/semente-estado-travado.mjs`) só passa se estiver
    na allowlist explícita versionada (`scripts/guarda-sementes-allowlist.json`,
-   cada entrada com caminho, símbolo, motivo e dono).
+   cada entrada com caminho, símbolo, motivo e dono) e essa allowlist só
+   pode encolher: toda chave precisa existir na referência versionada
+   (`scripts/guarda-sementes-referencia.txt`, linhas `caminho::simbolo`),
+   que por sua vez não pode ganhar linha em relação a
+   `origin/summa-nativo/fase-1` quando o ref/arquivo existem nele (checkout
+   raso do CI pula a comparação). Caminhos normalizam `\` -> `/` e CRLF.
 
    Definição verificável de função de semente, no escopo `scripts/`,
    `casca-real/*.mjs` e `src-tauri/src/` (o módulo travado é o único lugar
@@ -27,6 +32,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {conferirEncolhimento, conferirTeto, lerReferencia, normalizarCaminho, chaveDe} from './guarda-sementes-referencia.mjs';
 
 const MODULO_PERMITIDO = 'scripts/semente-estado-travado.mjs';
 const ARQUIVO_ALLOWLIST = 'scripts/guarda-sementes-allowlist.json';
@@ -270,7 +276,7 @@ function motivosDeEscrita(chamadas, corpoOrig) {
 
 /** @param {string} arquivo @param {string} rel @returns {{achados: Achado[], declaracoes: number}} */
 function varrerArquivo(arquivo, rel) {
-  const texto = fs.readFileSync(arquivo, 'utf8');
+  const texto = fs.readFileSync(arquivo, 'utf8').replace(/\r\n/g, '\n');
   const inicios = mapaDeLinhas(texto);
   const rs = arquivo.endsWith('.rs');
   const masc = rs ? mascararRs(texto) : mascararJs(texto);
@@ -350,10 +356,11 @@ function lerAllowlist(raiz) {
     if (!item || typeof item !== 'object') { erros.push(`${rotulo}: esperado objeto {caminho, simbolo, motivo, dono}`); continue; }
     const faltando = ['caminho', 'simbolo', 'motivo', 'dono'].filter((campo) => typeof item[campo] !== 'string' || item[campo].trim() === '');
     if (faltando.length) { erros.push(`${rotulo}: campo(s) vazio(s) ou ausente(s): ${faltando.join(', ')}`); continue; }
-    const chave = `${item.caminho}::${item.simbolo}`;
-    if (vistos.has(chave)) { erros.push(`${rotulo}: entrada duplicada para ${item.caminho} ${item.simbolo}`); continue; }
+    const caminho = normalizarCaminho(item.caminho);
+    const chave = chaveDe(caminho, item.simbolo);
+    if (vistos.has(chave)) { erros.push(`${rotulo}: entrada duplicada para ${caminho} ${item.simbolo}`); continue; }
     vistos.add(chave);
-    entradas.push({caminho: item.caminho, simbolo: item.simbolo, motivo: item.motivo, dono: item.dono});
+    entradas.push({caminho, simbolo: item.simbolo, motivo: item.motivo, dono: item.dono});
   }
   return {entradas, erros};
 }
@@ -364,21 +371,24 @@ function executar(raiz) {
   const achados = [];
   let declaracoesModulo = 0;
   for (const arquivo of arquivos) {
-    const rel = path.relative(raiz, arquivo).split(path.sep).join('/');
+    const rel = normalizarCaminho(path.relative(raiz, arquivo));
     const {achados: doArquivo, declaracoes} = varrerArquivo(arquivo, rel);
     if (rel === MODULO_PERMITIDO) declaracoesModulo = declaracoes;
     achados.push(...doArquivo);
   }
-  const {entradas, erros} = lerAllowlist(raiz);
-  const permitidos = new Map(entradas.map((e) => [`${e.caminho}::${e.simbolo}`, e]));
+  const {entradas, erros: errosAllowlist} = lerAllowlist(raiz);
+  const referencia = lerReferencia(raiz);
+  const erros = [...errosAllowlist, ...referencia.erros, ...conferirTeto(entradas, referencia.chaves),
+    ...conferirEncolhimento(raiz, [...referencia.chaves])];
+  const permitidos = new Map(entradas.map((e) => [chaveDe(e.caminho, e.simbolo), e]));
   const usados = new Set();
   const foraDaAllowlist = [];
   for (const a of achados) {
-    const chave = `${a.caminho}::${a.simbolo}`;
+    const chave = chaveDe(a.caminho, a.simbolo);
     if (permitidos.has(chave)) { usados.add(chave); continue; }
     foraDaAllowlist.push(a);
   }
-  const orfas = entradas.filter((e) => !usados.has(`${e.caminho}::${e.simbolo}`));
+  const orfas = entradas.filter((e) => !usados.has(chaveDe(e.caminho, e.simbolo)));
   for (const erro of erros) console.error(erro);
   for (const a of foraDaAllowlist) {
     console.error(`${a.caminho}:${a.linha}: ${a.simbolo} é semente (${a.motivos.join('; ')}) fora de ${MODULO_PERMITIDO}; `
