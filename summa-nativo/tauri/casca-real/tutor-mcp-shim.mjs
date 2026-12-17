@@ -1,0 +1,126 @@
+// @ts-check
+/* MCP `mesa` por pasta de conversa (fiel 1.5.3): o registro é da pasta
+   (`opencode-adapter.cjs:250-252`, `opencode-mcp.cjs:91-101`) e é feito no
+   connect/preparo de cada conversa, antes do `POST /api/session`
+   (`openSession`), e conferido antes de cada envio (`ensureMesaMcp`,
+   `opencode-mcp-recovery.cjs`). Aqui ficam o PUT + espera pelo `connected`,
+   a consulta GET e a religação com DELETE + PUT quando o MCP caiu. */
+
+const MCP_TIMEOUT_MS = 10000;
+const MCP_POLL_MS = 100;
+const MCP_GRACE_MS = 250;
+
+/** @param {unknown} payload @returns {string} */
+export function statusMcpMesaDoPayload(payload) {
+  const itens = Array.isArray(/** @type {any} */ (payload)?.data) ? /** @type {any} */ (payload).data : [];
+  const mesa = itens.find((/** @type {any} */ item) => String(item?.name || '') === 'mesa');
+  if (!mesa) return '';
+  const bruto = mesa.status;
+  if (typeof bruto === 'string') return bruto;
+  if (bruto && typeof bruto === 'object' && typeof bruto.status === 'string') return bruto.status;
+  return '';
+}
+
+/** @param {unknown} pasta @returns {string} */
+function consultaDaPasta(pasta) {
+  if (typeof pasta !== 'string' || !pasta) {
+    throw Error(`mcp mesa: recebido pasta ${JSON.stringify(pasta)}; esperado o caminho não vazio da pasta da conversa.`);
+  }
+  return `?location[directory]=${encodeURIComponent(pasta)}`;
+}
+
+/**
+ * Consulta o status do MCP `mesa` na pasta da conversa.
+ * @param {{tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>, pasta: string}} deps
+ * @returns {Promise<string>}
+ */
+export async function statusMcpMesaNaPasta({tutorHttp, pasta}) {
+  const resposta = await tutorHttp('GET', `/api/mcp${consultaDaPasta(pasta)}`).catch(() => null);
+  return statusMcpMesaDoPayload(resposta?.payload);
+}
+
+/**
+ * Espera o MCP `mesa` chegar a `connected`/`ready`; `failed`/`error` e o
+ * prazo devolvem o motivo. O quadro de folga depois de conectado é o mesmo
+ * do `waitMesaMcp` fiel (o catálogo de ferramentas aparece depois do status).
+ * @param {{tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>, pasta: string, timeoutMs?: number, pollMs?: number}} deps
+ * @returns {Promise<{connected: boolean, status?: string, reason?: string}>}
+ */
+export async function esperarMcpMesaNaPasta({tutorHttp, pasta, timeoutMs, pollMs}) {
+  const limite = Date.now() + (Number.isFinite(Number(timeoutMs)) && Number(timeoutMs) > 0 ? Number(timeoutMs) : MCP_TIMEOUT_MS);
+  const pausa = Number.isFinite(Number(pollMs)) && Number(pollMs) > 0 ? Number(pollMs) : MCP_POLL_MS;
+  while (Date.now() < limite) {
+    const status = await statusMcpMesaNaPasta({tutorHttp, pasta});
+    if (status === 'connected' || status === 'ready') {
+      await new Promise((resolve) => setTimeout(resolve, MCP_GRACE_MS));
+      return {connected: true};
+    }
+    if (status === 'failed' || status === 'error') return {connected: false, status, reason: `status ${status}`};
+    await new Promise((resolve) => setTimeout(resolve, pausa));
+  }
+  return {connected: false, status: 'timeout', reason: 'timeout'};
+}
+
+/**
+ * Registra o MCP `mesa` na pasta da conversa e espera o handshake; nunca
+ * lança (falha de MCP não derruba o estudo, como na fiel).
+ * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
+ *   tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>, pasta: string,
+ *   replace?: boolean, registrarReal?: (n: string, d: unknown) => void,
+ *   registrarChamada?: (n: string, d: unknown) => void, timeoutMs?: number, pollMs?: number}} deps
+ * @returns {Promise<{connected: boolean, status?: string, reason?: string}>}
+ */
+export async function registrarMcpMesaNaPasta({
+  invoke, tutorHttp, pasta, replace = false,
+  registrarReal = () => {}, registrarChamada = () => {}, timeoutMs, pollMs,
+}) {
+  try {
+    const local = consultaDaPasta(pasta);
+    const registro = await invoke('casca_mesa_registro', {pasta});
+    if (!registro || !Array.isArray(registro.command) || registro.cwd !== pasta || !registro.environment || typeof registro.environment !== 'object') {
+      const recebido = registro && typeof registro === 'object'
+        ? {command: Array.isArray(registro.command) ? 'lista' : typeof registro.command, cwd: registro.cwd, environment: typeof registro.environment}
+        : registro;
+      throw Error(`mcp mesa: recebido ${JSON.stringify(recebido)} de casca_mesa_registro; esperado {command: string[], cwd: a pasta da conversa, environment: objeto}.`);
+    }
+    if (replace) await tutorHttp('DELETE', `/api/experimental/mcp/mesa${local}`).catch(() => null);
+    const resposta = await tutorHttp('PUT', `/api/experimental/mcp/mesa${local}`, {
+      config: {type: 'local', command: registro.command, cwd: registro.cwd, environment: registro.environment, enabled: true, codemode: false},
+    }).catch(() => ({status: 0, payload: null}));
+    if (!resposta || resposta.status < 200 || resposta.status >= 300) {
+      const status = resposta?.status ? String(resposta.status) : 'sem resposta';
+      registrarChamada('mcpMesa', `MCP mesa não registrou na pasta da conversa: HTTP ${status}`);
+      return {connected: false, status};
+    }
+    const desfecho = await esperarMcpMesaNaPasta({tutorHttp, pasta, timeoutMs, pollMs});
+    if (desfecho.connected) registrarReal('mcpMesa', 'MCP mesa registrado na pasta da conversa e conectado');
+    else registrarChamada('mcpMesa', `MCP mesa não conectou na pasta da conversa: ${desfecho.reason}`);
+    return desfecho;
+  } catch (erro) {
+    registrarChamada('mcpMesa', `registro do MCP mesa falhou: ${erro}`);
+    return {connected: false, status: 'error'};
+  }
+}
+
+/**
+ * Confere o MCP `mesa` antes do envio e religa com DELETE + PUT quando caiu
+ * (o `ensureMesaMcp` fiel); nunca lança.
+ * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
+ *   tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>, pasta: string,
+ *   registrarReal?: (n: string, d: unknown) => void,
+ *   registrarChamada?: (n: string, d: unknown) => void, timeoutMs?: number, pollMs?: number}} deps
+ * @returns {Promise<{connected: boolean, status?: string, reason?: string}>}
+ */
+export async function garantirMcpMesaNaPasta(deps) {
+  const {tutorHttp, pasta, registrarReal = () => {}} = deps;
+  try {
+    const status = await statusMcpMesaNaPasta({tutorHttp, pasta});
+    if (status === 'connected' || status === 'ready') return {connected: true};
+    registrarReal('mcpMesa', `MCP mesa ${status || 'sem resposta'} antes do envio; religando`);
+    return await registrarMcpMesaNaPasta({...deps, replace: true});
+  } catch (erro) {
+    const registrarChamada = deps.registrarChamada || (() => {});
+    registrarChamada('mcpMesa', `conferência do MCP mesa falhou: ${erro}`);
+    return {connected: false, status: 'error'};
+  }
+}

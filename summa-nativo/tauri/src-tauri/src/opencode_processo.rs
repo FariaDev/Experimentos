@@ -259,6 +259,24 @@ pub(crate) fn pasta_conversa(runtime: &Path, id: &str) -> Result<PathBuf, String
     Ok(runtime.join("opencode-workspaces").join(id))
 }
 
+/// A pasta de conversa recebida por um comando de registro (ex.: o cwd do
+/// MCP `mesa`): precisa ser filha direta de `<runtime>/opencode-workspaces`
+/// com o mesmo id seguro de `pasta_conversa` (nunca a pasta da casca nem o
+/// workspace compartilhado da tinta).
+pub(crate) fn pasta_conversa_de_caminho(runtime: &Path, pasta: &str) -> Result<PathBuf, String> {
+    let workspaces = runtime.join("opencode-workspaces");
+    let caminho = Path::new(pasta);
+    let id = caminho.file_name().and_then(|nome| nome.to_str()).unwrap_or("");
+    if caminho.parent() != Some(workspaces.as_path()) {
+        return Err(format!(
+            "casca_mesa_registro: recebido pasta {pasta:?}; esperado pasta de conversa filha direta de {workspaces:?}."
+        ));
+    }
+    pasta_conversa(runtime, id).map_err(|_| format!(
+        "casca_mesa_registro: recebido pasta {pasta:?}; esperado um segmento de pasta com letras, dígitos, '-', '_' ou '.', até {MAX_ID_PASTA_CONVERSA} caracteres, sem '..' e diferente de {PASTA_TINTA:?}."
+    ))
+}
+
 pub(crate) fn iniciar(dir: &Path, fake: Option<&str>) -> Result<(FilhoServe, String, String), String> {
     let senha = senha_nova()?;
     let mut comando = match fake {

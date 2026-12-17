@@ -7,6 +7,7 @@
 import {providerView} from './src/opencode-providers-state.mjs';
 import {converterHistoricoTutor, idDoFioDeMensagem, MSG_COMPACTACAO_FALHOU, rotuloDataHoraTutor, tituloSessaoServidorTutor} from './tutor-fake.mjs';
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
+import {garantirMcpMesaNaPasta, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
 
 /* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha os
    textos catalogados fiéis que o host da 1.5.3 lança quando o programa não
@@ -436,7 +437,19 @@ export function criarMetodosTutor(deps) {
   let ultimoTurno = null;
   /** @type {Map<string, string>} chave do contexto já enviado, por sessão */
   const contextosEnviados = new Map();
-  let mcpRegistradoNaGeracao = -1;
+  /** Pastas com o MCP `mesa` já registrado nesta geração do servidor. */
+  const mcpRegistradoPorPasta = new Set();
+  const chaveMcpDaPasta = (/** @type {string} */ pasta) => `${deps.geracaoServe?.() ?? 0}\0${pasta}`;
+  async function registrarMcpNaPasta(/** @type {string} */ pasta) {
+    const desfecho = await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada});
+    if (desfecho.connected) mcpRegistradoPorPasta.add(chaveMcpDaPasta(pasta));
+    return desfecho;
+  }
+  async function garantirMcpNaPasta(/** @type {string} */ pasta) {
+    const desfecho = await garantirMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada});
+    if (desfecho.connected) mcpRegistradoPorPasta.add(chaveMcpDaPasta(pasta));
+    return desfecho;
+  }
 
   /** A loja das sessões do tutor na pasta da casca (`tutor-sessoes.json`). */
   async function lerLojaSessoes() {
@@ -514,6 +527,7 @@ export function criarMetodosTutor(deps) {
     let id = `ses_local_${loja.counter + 1}`;
     if (deps.tutorReal?.()) {
       const pasta = await pastaDaConversa(invoke, {registroId});
+      await registrarMcpNaPasta(pasta);
       const criada = await tutorHttp('POST', '/api/session', {title: tituloSessaoServidorTutor(), location: {directory: pasta}});
       id = criada.payload?.data?.id ?? criada.payload?.id ?? '';
       if (criada.status < 200 || criada.status >= 300 || typeof id !== 'string' || !/^ses[A-Za-z0-9_-]{1,80}$/.test(id)) {
@@ -526,24 +540,28 @@ export function criarMetodosTutor(deps) {
   }
 
   /** Garante a sessão corrente no servidor e a devolve com as mensagens. */
-  async function sessaoCorrenteCompleta() {
+  async function sessaoCorrenteCompleta(opcoes = {}) {
     const loja = await lerLojaSessoes();
     let descricao = loja.sessions.find((/** @type {any} */ s) => s.id === loja.current);
-    const criadaNoServe = !descricao && deps.tutorReal?.();
+    const criadaAgora = !descricao;
+    const criadaNoServe = criadaAgora && deps.tutorReal?.();
     if (!descricao) {
       descricao = await novaDescricao(loja);
       loja.sessions.push(descricao);
       loja.current = descricao.id;
       await gravarNovaSessao(loja);
     }
+    const pasta = await pastaDaConversa(invoke, descricao);
     if (!criadaNoServe) {
+      const precisaRegistrar = opcoes?.registrarMcp === true || criadaAgora || !mcpRegistradoPorPasta.has(chaveMcpDaPasta(pasta));
+      if (precisaRegistrar) await registrarMcpNaPasta(pasta);
       const criada = await tutorHttp('POST', '/api/session', {
-        id: descricao.id, title: tituloSessaoServidorTutor(), location: {directory: await pastaDaConversa(invoke, descricao)},
+        id: descricao.id, title: tituloSessaoServidorTutor(), location: {directory: pasta},
       });
       if (criada.status !== 200) throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
     }
     deps.trocarSessaoAtual(descritorPublico(descricao));
-    return {loja, descricao};
+    return {loja, descricao, pasta};
   }
 
   /** As mensagens da conversa vindas do servidor (o resumo da compactação
@@ -592,32 +610,6 @@ export function criarMetodosTutor(deps) {
     return true;
   }
 
-  /** Registra o MCP `mesa` na pasta da conversa e espera `connected`. */
-  async function registrarMcpMesa() {
-    const geracao = deps.geracaoServe?.() ?? 0;
-    if (mcpRegistradoNaGeracao === geracao) return;
-    try {
-      const registro = await invoke('casca_mesa_registro', {});
-      const local = `?location[directory]=${encodeURIComponent(registro.cwd)}`;
-      await tutorHttp('PUT', `/api/experimental/mcp/mesa${local}`, {
-        config: {type: 'local', command: registro.command, cwd: registro.cwd, environment: registro.environment, enabled: true},
-      });
-      for (let tentativa = 0; tentativa < 40; tentativa += 1) {
-        const estado = await tutorHttp('GET', `/api/mcp${local}`).catch(() => null);
-        const mesa = Array.isArray(estado?.payload?.data) ? estado.payload.data.find((/** @type {any} */ item) => item?.name === 'mesa') : null;
-        if (mesa?.status === 'connected' || mesa?.status === 'ready') {
-          mcpRegistradoNaGeracao = geracao;
-          registrarReal('mcpMesa', 'MCP mesa registrado no envio e conectado');
-          return;
-        }
-        if (mesa?.status === 'failed' || mesa?.status === 'error') break;
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      }
-    } catch (erro) {
-      registrarChamada('mcpMesa', `registro do MCP mesa falhou: ${erro}`);
-    }
-  }
-
   /** O `captureAvailable` dos payloads de connect/openSession/newSession:
    *  o mesmo do host fiel (`captureAvailable()` = janela ou Ambitus), nunca
    *  um false fixo — o connect-flight do renderer o lê e desligaria o
@@ -628,7 +620,7 @@ export function criarMetodosTutor(deps) {
 
   /** A carga completa de connect/openSession da sessão corrente. */
   async function cargaDaSessao() {
-    const {loja, descricao} = await sessaoCorrenteCompleta();
+    const {loja, descricao} = await sessaoCorrenteCompleta({registrarMcp: true});
     const modelos = await lerCatalogoTutor();
     await selecaoCorrenteTutor(modelos);
     const mensagens = await historicoParaTela(await historicoConvertido(descricao.id), descricao.path);
@@ -688,7 +680,7 @@ export function criarMetodosTutor(deps) {
          como o `attach` do `promptWithPassivity` fiel; sem fatos, sem campo. */
       const fatosPassividade = typeof deps.fatosPassividade === 'function'
         ? await deps.fatosPassividade(payload?.passivityRedo === true) : null;
-      const {loja, descricao} = await sessaoCorrenteCompleta();
+      const {loja, descricao, pasta} = await sessaoCorrenteCompleta();
       const serverId = descricao.id;
       /* B16: a conversa e o revisável do turno são capturados na entrega,
          como `studentSession`/`studentCourse` do `tutor-prompt-host.cjs:124`
@@ -697,11 +689,12 @@ export function criarMetodosTutor(deps) {
       const conversaDoTurno = String(descricao.path || '');
       const turnoRevisavel = typeof deps.turnoRevisavel === 'function' ? deps.turnoRevisavel() !== false : true;
       const courseId = deps.cursoDoPrompt?.() || '';
-      /* MCP `mesa` registrado no envio (antes do primeiro turno da pasta) e
-         prompt base no canal de instruções da sessão — os dois canais que a
-         1.5.3 abre antes de entregar. Falha de instrução cai no prefixo: o
-         texto base vai na própria mensagem (a reserva do adaptador). */
-      await registrarMcpMesa();
+      /* MCP `mesa` conferido antes do envio na pasta da conversa (o
+         `ensureMesaMcp` fiel) e prompt base no canal de instruções da
+         sessão — os dois canais que a 1.5.3 abre antes de entregar. Falha
+         de instrução cai no prefixo: o texto base vai na própria mensagem
+         (a reserva do adaptador). */
+      await garantirMcpNaPasta(pasta);
       let prefixoInstrucoes = '';
       if (!descricao.instruida) {
         const publicou = await publicarInstrucoes(serverId).catch(() => false);
@@ -859,8 +852,10 @@ export function criarMetodosTutor(deps) {
       const rodadaId = opcoes && typeof opcoes === 'object' && typeof opcoes.roundExamId === 'string' ? opcoes.roundExamId : '';
       if (rodadaId && typeof deps.abrirRodadaProva === 'function') await deps.abrirRodadaProva(rodadaId);
       if (!deps.tutorReal?.()) {
+        const pasta = await pastaDaConversa(invoke, descricao);
+        await registrarMcpNaPasta(pasta);
         await tutorHttp('POST', '/api/session', {
-          id: descricao.id, title: tituloSessaoServidorTutor(), location: {directory: await pastaDaConversa(invoke, descricao)},
+          id: descricao.id, title: tituloSessaoServidorTutor(), location: {directory: pasta},
         });
       }
       if (descricao.digest) {
@@ -897,8 +892,10 @@ export function criarMetodosTutor(deps) {
       loja.current = descricao.id;
       await gravarLojaSessoes(loja);
       deps.trocarSessaoAtual(descritorPublico(descricao));
+      const pasta = await pastaDaConversa(invoke, descricao);
+      await registrarMcpNaPasta(pasta);
       await tutorHttp('POST', '/api/session', {
-        id: descricao.id, title: tituloSessaoServidorTutor(), location: {directory: await pastaDaConversa(invoke, descricao)},
+        id: descricao.id, title: tituloSessaoServidorTutor(), location: {directory: pasta},
       });
       const modelos = await lerCatalogoTutor().catch(() => []);
       await selecaoCorrenteTutor(modelos).catch(() => null);
@@ -1054,7 +1051,7 @@ export function criarMetodosTutor(deps) {
       registrarReal('retryLastTurn', 'revert do host: stage no servidor e reenvio da mesma mensagem');
       await garantirTutor();
       if (tradutorTutor.ocupado()) return {refused: true, code: 'RETRY_BUSY'};
-      const {loja, descricao} = await sessaoCorrenteCompleta();
+      const {loja, descricao, pasta} = await sessaoCorrenteCompleta();
       void loja;
       let anterior = ultimoTurno && ultimoTurno.serverId === descricao.id ? ultimoTurno : null;
       /* Sem o turno na memória (app reaberto): a última fala do aluno no
@@ -1079,6 +1076,7 @@ export function criarMetodosTutor(deps) {
       if (staged.status !== 200) {
         return {refused: true, code: staged.status >= 500 ? 'RETRY_STAGE_FAILED' : 'RETRY_NOTHING_TO_RETRY'};
       }
+      await garantirMcpNaPasta(pasta);
       tradutorTutor.aguardarAceite();
       const corpo = {
         id: idDoFioDeMensagem(''),

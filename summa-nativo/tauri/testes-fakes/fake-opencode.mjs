@@ -1103,7 +1103,14 @@ export async function createFakeOpencodeServe(options = {}) {
       return;
     }
     if (req.method === 'GET' && bare === '/api/command') return json(res, 200, {location: {directory: process.cwd()}, data: commands});
-    if (req.method === 'GET' && url.startsWith('/api/mcp')) { const pending = state.mcpPendingFile && fs.existsSync(state.mcpPendingFile); return json(res, 200, {data: [...new Set([...mcp.keys()].map((key) => key.split('\0')[1]))].map((name) => ({name, status: {status: pending ? 'pending' : state.mcpStatus}}))}); }
+    if (req.method === 'GET' && bare === '/api/mcp') {
+      const pending = state.mcpPendingFile && fs.existsSync(state.mcpPendingFile);
+      const directory = new URLSearchParams(url.split('?')[1] || '').get('location[directory]') || '';
+      const names = directory
+        ? (mcp.has(mcpKey(directory, 'mesa')) ? ['mesa'] : [])
+        : [...new Set([...mcp.keys()].map((key) => key.split('\0')[1]))];
+      return json(res, 200, {data: names.map((name) => ({name, status: {status: pending ? 'pending' : state.mcpStatus}}))});
+    }
     const mcpPut = /^\/api\/experimental\/mcp\/([^/?]+)/.exec(url);
     if (req.method === 'DELETE' && mcpPut) {
       const directory = new URLSearchParams(url.split('?')[1] || '').get('location[directory]') || '';

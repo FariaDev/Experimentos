@@ -464,7 +464,7 @@ test('login com ponte ociosa registra o MCP Mesa de novo no próximo turno', asy
   globalThis.__TAURI_INTERNALS__.invoke = async (comando, args) => {
     if (comando === 'casca_tutor_subir') return `http://127.0.0.1:${porta}`;
     if (comando === 'casca_tutor_parar') { porta++; return; }
-    if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
+    if (comando === 'casca_mesa_registro') return {cwd: args.pasta, command: ['mesa'], environment: {}};
     if (comando === 'casca_tutor_http') {
       if (args.rota.startsWith('/api/experimental/mcp/mesa')) registros.push(porta);
       if (args.rota.startsWith('/api/mcp?')) return {status: 200, payload: {data: [{name: 'mesa', status: 'connected'}]}};

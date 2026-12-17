@@ -1,6 +1,7 @@
 // @ts-check
 import {criarTradutorTutor, idDoFioDeMensagem, tituloSessaoServidorTutor} from './tutor-fake.mjs';
 import {TEXTO_OPENCODE_AUSENTE, pastaDaConversa} from './apoio-shim.mjs';
+import {garantirMcpMesaNaPasta, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
 
 /* Chat lateral do porte (B.11 fatia 5): o manager da 1.5.3
    (`desk/sidechat-manager.cjs` + `desk/sidechat-store.cjs` +
@@ -519,6 +520,15 @@ export function criarLateral(deps) {
       await salvarDescritor(descritor);
     }
     if (!sessoesProntas.has(descritor.serverId)) {
+      /* Pasta própria do lateral (`prepareSide`, `tutor-engine-host.cjs:251`):
+         o id é o do registro do lateral (o `registroId` do nativo adotado da
+         1.5.3, ou o próprio `sc-<uuid>`). O MCP `mesa` é registrado nessa
+         mesma pasta antes do admit, como o `openSession` fiel. */
+      const pasta = await pastaDaConversa(deps.invoke, descritor);
+      await registrarMcpMesaNaPasta({
+        invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta,
+        registrarReal: deps.registrarReal || (() => {}), registrarChamada: deps.registrarChamada || (() => {}),
+      });
       /* Adotado (decisão A): o `ses_` é do servidor da 1.5.3 — readmitir
          como o `admitSession` fiel: achou, reaproveita; não achou, o POST
          com o mesmo id recria a sessão vazia. */
@@ -526,18 +536,15 @@ export function criarLateral(deps) {
         const achada = await deps.tutorHttp('GET', `/api/session/${encodeURIComponent(descritor.serverId)}`).catch(() => null);
         if (achada && achada.status >= 200 && achada.status < 300) sessoesProntas.add(descritor.serverId);
       }
-    }
-    if (!sessoesProntas.has(descritor.serverId)) {
-      /* Pasta própria do lateral (`prepareSide`, `tutor-engine-host.cjs:251`):
-         o id é o do registro do lateral (o `registroId` do nativo adotado da
-         1.5.3, ou o próprio `sc-<uuid>`). */
-      const criada = await deps.tutorHttp('POST', '/api/session', {
-        id: descritor.serverId, title: tituloSessaoServidorTutor(), location: {directory: await pastaDaConversa(deps.invoke, descritor)},
-      });
-      if (criada.status !== 200 && criada.status !== 201) {
-        throw Error(`A sessão lateral foi recusada (HTTP ${criada.status}).`);
+      if (!sessoesProntas.has(descritor.serverId)) {
+        const criada = await deps.tutorHttp('POST', '/api/session', {
+          id: descritor.serverId, title: tituloSessaoServidorTutor(), location: {directory: pasta},
+        });
+        if (criada.status !== 200 && criada.status !== 201) {
+          throw Error(`A sessão lateral foi recusada (HTTP ${criada.status}).`);
+        }
+        sessoesProntas.add(descritor.serverId);
       }
-      sessoesProntas.add(descritor.serverId);
     }
     entrada.channelReady = true;
     idCorrente = descritor.id;
@@ -754,6 +761,11 @@ export function criarLateral(deps) {
       return {sent: false, retryable: true, error: String(/** @type {any} */ (erro)?.message || erro)};
     }
     if (!vivo()) return interrompido(false);
+    const pasta = await pastaDaConversa(deps.invoke, descritor);
+    await garantirMcpMesaNaPasta({
+      invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta,
+      registrarReal: deps.registrarReal || (() => {}), registrarChamada: deps.registrarChamada || (() => {}),
+    });
     if (entregaIncerta(entrada, descritor)) {
       return {sent: false, retryable: false, uncertain: true, appended: false, error: t('err.sidechat.uncertain')};
     }

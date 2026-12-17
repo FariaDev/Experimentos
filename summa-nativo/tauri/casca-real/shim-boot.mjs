@@ -11,6 +11,7 @@
    de partida vem de SUMMA_NATIVO_CASCA_PDF ou --pdf na config do Rust. */
 import {invoke} from '@tauri-apps/api/core';
 import {TEXTO_OPENCODE_AUSENTE, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, pastaDaConversa, proximoPassoRolagem} from './apoio-shim.mjs';
+import {registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
 import {aplicarCorrecoesPreMonoWebKit} from './pre-mono-shim.mjs';
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, compilarSelecao, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, mensagemTutor, rotuloDataHoraTutor, selecaoDeMudanca, textosDoAssistente, tituloSessaoServidorTutor, usoDeContexto} from './tutor-fake.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
@@ -1269,7 +1270,10 @@ const {quadroGuardado: _quadroGuardadoB4, ...metodosGgbQuadro} = criarMetodosGgb
    um OpenCode real o caminho segue sem prova de campo — ver RESULTADO). */
 async function lerTintaAmbitus(pngBase64, opcoes) {
   await garantirTutor();
-  const diretorio = configCasca?.dir || '';
+  const diretorio = await invoke('casca_tutor_pasta_tinta');
+  if (typeof diretorio !== 'string' || !diretorio) {
+    throw Error(`ler-tinta: recebido ${JSON.stringify(diretorio)} do comando casca_tutor_pasta_tinta; esperado o caminho da pasta compartilhada runtime/opencode-workspaces/notebook-ink.`);
+  }
   const idNovaSessao = () => globalThis.crypto?.randomUUID?.() || `notebook-ink-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
   const idSessaoInk = `notebook-ink-${idNovaSessao()}`;
   const promptInk = idioma === 'en'
@@ -1297,7 +1301,7 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
     }
     return {text: null, reason: 'timeout'};
   } finally {
-    await tutorHttp('DELETE', `/api/session/${encodeURIComponent(idSessaoInk)}`).catch(() => null);
+    await tutorHttp('DELETE', `/api/session/${encodeURIComponent(idSessaoInk)}?location[directory]=${encodeURIComponent(diretorio)}`).catch(() => null);
   }
 }
 
@@ -4126,6 +4130,13 @@ const deskReal = {
   tempoEnabled: false,
   init: async () => {
     registrarChamada('init', 'real: dados iniciais sintéticos');
+    void invoke('casca_cadernos_limpar')
+      .then((resultado) => {
+        if (resultado?.ran === true) {
+          registrarReal('limpezaCadernos', `removidos=${(resultado.removed || []).join(',') || 'nenhum'} mantidos=${(resultado.kept || []).join(',') || 'nenhum'}`);
+        }
+      })
+      .catch((erro) => registrarChamada('limpezaCadernos', `limpeza falhou: ${erro}`));
     try {
       const lido = await lerConfigCasca();
       if (lido.estadoJson) {
@@ -5113,6 +5124,7 @@ async function garantirSessaoLegadaNoServidor(ses, entrada) {
   try {
     await garantirTutor();
     const pasta = await pastaDaConversa(invoke, entrada);
+    await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada});
     const achada = await tutorHttp('GET', `/api/session/${encodeURIComponent(ses)}`);
     if (achada.status >= 200 && achada.status < 300) {
       registrarReal('retomadaLegada', `${ses} já está no servidor do porte`);
