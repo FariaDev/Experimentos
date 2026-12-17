@@ -542,3 +542,114 @@ jobs:
           name: capturas-ci-${{ matrix.label }}
           path: summa-nativo/tauri/capturas-ci/*.png
           if-no-files-found: warn
+
+  # Fatia runner-linux-notificacao: prova de entrega da notificação no
+  # Linux em CI. Sobe um barramento de sessão (dbus-run-session), grava o
+  # tráfego de org.freedesktop.Notifications com dbus-monitor e um Xvfb,
+  # builda o porte em debug, dispara a sonda de boot existente
+  # SUMMA_NATIVO_NOTIFICAR_PROVA (mesmo caminho mostrar -> plugin) numa
+  # base isolada e confere app_name/summary/body com
+  # scripts/prova-notificacao-linux.mjs contra o que a 1.5.3 mandaria.
+  notificacao-linux:
+    name: notificacao Linux (dbus-monitor)
+    needs: confirmar-verificado-em-t3
+    if: ${{ needs.confirmar-verificado-em-t3.outputs.pular != 'true' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dependencias Linux (WebKitGTK/GTK + dbus/Xvfb)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libxdo-dev \
+            libssl-dev \
+            patchelf \
+            poppler-utils \
+            dbus \
+            xvfb
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Rust (toolchain estavel padrao do runner)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust (cargo + target)
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: summa-nativo/tauri/src-tauri -> target
+          key: ubuntu-22.04-tauri
+          cache-bin: "false"
+          save-if: ${{ github.ref == 'refs/heads/summa-nativo/fase-1' || github.ref == 'refs/heads/t3/ci-rapido' }}
+
+      - name: Restaurar cache de node_modules
+        id: node-modules-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: summa-nativo/tauri/node_modules
+          key: ubuntu-22.04-node-modules-${{ hashFiles('summa-nativo/tauri/package-lock.json') }}
+
+      - name: npm ci
+        working-directory: summa-nativo/tauri
+        shell: bash
+        env:
+          NODE_MODULES_CACHE_HIT: ${{ steps.node-modules-cache.outputs.cache-hit }}
+        run: |
+          if [ "$NODE_MODULES_CACHE_HIT" = "true" ] && [ -f node_modules/@tauri-apps/api/core.js ]; then
+            echo "node_modules restaurado do cache (npm ci pulado)"
+            exit 0
+          fi
+          npm ci
+          if [ ! -f node_modules/@tauri-apps/api/core.js ]; then
+            echo "npm ci incompleto: @tauri-apps/api/core.js ausente; reinstalando"
+            rm -rf node_modules
+            npm ci
+          fi
+          test -f node_modules/@tauri-apps/api/core.js
+
+      - name: Salvar cache de node_modules
+        if: steps.node-modules-cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/summa-nativo/fase-1' || github.ref == 'refs/heads/t3/ci-rapido')
+        uses: actions/cache/save@v4
+        with:
+          path: summa-nativo/tauri/node_modules
+          key: ${{ steps.node-modules-cache.outputs.cache-primary-key }}
+
+      - name: Build debug do porte (Linux)
+        working-directory: summa-nativo/tauri
+        shell: bash
+        run: npx tauri build --debug --no-bundle
+
+      - name: Prova de notificação Linux (dbus-monitor)
+        working-directory: summa-nativo/tauri
+        shell: bash
+        run: |
+          BIN="$GITHUB_WORKSPACE/summa-nativo/tauri/src-tauri/target/debug/summa-nativo-tauri"
+          test -x "$BIN" || { echo "BLOQUEIO: binário debug ausente em $BIN"; exit 1; }
+          mkdir -p prova-notificacao-linux
+          export BIN
+          export LOG="$GITHUB_WORKSPACE/summa-nativo/tauri/prova-notificacao-linux/dbus-monitor.log"
+          : > "$LOG"
+          dbus-run-session -- bash -c '
+            set -euo pipefail
+            stdbuf -oL -eL dbus-monitor "interface=org.freedesktop.Notifications" > "$LOG" 2>&1 &
+            MONITOR_PID=$!
+            trap "kill $MONITOR_PID 2>/dev/null || true; wait $MONITOR_PID 2>/dev/null || true" EXIT
+            sleep 1
+            xvfb-run -a -s "-screen 0 1600x1200x24" node scripts/prova-notificacao-linux.mjs --binario "$BIN" --log "$LOG"
+          '
+
+      - name: Artefato prova notificação Linux (logs)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prova-notificacao-linux
+          path: summa-nativo/tauri/prova-notificacao-linux/
+          if-no-files-found: warn
