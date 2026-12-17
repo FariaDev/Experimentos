@@ -526,8 +526,15 @@ export function criarLateral(deps) {
       }
     }
     if (!sessoesProntas.has(descritor.serverId)) {
+      /* Criação leva o modelo como ref `{providerID, id}` como o adaptador
+         fiel (`opencode-adapter.cjs:204-205`). */
+      const modeloLateral = typeof descritor.model === 'string' ? descritor.model : '';
+      const corteModelo = modeloLateral.indexOf('/');
+      const refModelo = corteModelo > 0 && corteModelo < modeloLateral.length - 1
+        ? {providerID: modeloLateral.slice(0, corteModelo), id: modeloLateral.slice(corteModelo + 1)} : null;
       const criada = await deps.tutorHttp('POST', '/api/session', {
         id: descritor.serverId, location: {directory: deps.dirCasca()},
+        ...(refModelo ? {model: refModelo} : {}),
       });
       if (criada.status !== 200 && criada.status !== 201) {
         throw Error(`A sessão lateral foi recusada (HTTP ${criada.status}).`);
@@ -778,10 +785,11 @@ export function criarLateral(deps) {
     const aindaVivo = () => vivo() && descritor.delivery?.id === promptId;
     tradutorLateral.aguardarAceite();
     /** @type {Record<string, unknown>} */
+    /* O corpo do /prompt não leva `model` na 1.5.3 (opencode-adapter.cjs:396):
+       o modelo do lateral foi por POST /model ou na criação. */
     const corpo = {
       id: idDoFioDeMensagem(promptId), text: mensagem, resume: true,
       ...(imagens.length ? {files: imagens} : {}),
-      ...(descritor.model ? {model: descritor.model.includes('/') ? descritor.model : `opencode/${descritor.model}`} : {}),
     };
     deps.registrarReal('sidechatPrompt', `${mensagem.slice(0, 60)} [imagens=${imagens.length} contexto=${incluirContexto ? 1 : 0}]`);
     let resposta;
@@ -981,6 +989,21 @@ export function criarLateral(deps) {
       if (entregaIncerta(entrada, entrada.descriptor)) throw Error(t('err.sidechat.uncertain'));
       await garantirCanal(entrada);
       if (tradutorLateral.ocupado()) throw Error(t('err.sidechat.waitTurn'));
+      /* A troca do lateral vai por POST /api/session/<ses>/model como o
+         `switchModel` fiel (`opencode-adapter-controls.mts:178-181`); o
+         descritor só grava depois do servidor aceitar (`onSelection`, :227). */
+      const corte = modelo.indexOf('/');
+      const ref = corte > 0 && corte < modelo.length - 1
+        ? {providerID: modelo.slice(0, corte), id: modelo.slice(corte + 1)} : null;
+      if (ref) {
+        const resposta = await deps.tutorHttp('POST', `/api/session/${encodeURIComponent(entrada.descriptor.serverId)}/model`, {model: ref});
+        if (!resposta || resposta.status < 200 || resposta.status >= 300) {
+          throw Object.assign(
+            Error(`O tutor recusou o modelo ${modelo} (HTTP ${resposta?.status ?? 'sem resposta'}); esperado 2xx.`),
+            {notSent: true, status: resposta?.status},
+          );
+        }
+      }
       entrada.descriptor.model = modelo || null;
       await salvarDescritor(entrada.descriptor);
       deps.registrarReal('sidechatSetModel', `modelo do lateral = ${modelo || '(padrão)'}`);
