@@ -6,10 +6,12 @@
    scripts/copiar-pdfjs.mjs para public/ (ver abaixo). */
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {defineConfig} from 'vite';
+import {defineConfig, transformWithOxc} from 'vite';
 
 const TAURI_DIR = path.dirname(fileURLToPath(import.meta.url));
 const JSON_ATTRIBUTE = /,\s*\{\s*with:\s*\{\s*type:\s*'json'\s*\}\s*\}/g;
+const PDFJS_DIST = /[\\/]pdfjs-dist[\\/]/;
+const ALVO_WEBKIT_PDFJS = 'safari16.0';
 
 /** @returns {import('vite').Plugin} */
 function semAtributoJson() {
@@ -41,6 +43,24 @@ function cascaNodeModules() {
   };
 }
 
+/* Só os módulos de pdfjs-dist (o pdf.mjs legacy que o Vite empacota no
+   chunk do pdf.js) são rebaixados para o WebKit do macOS 13 (Safari 16.0):
+   o restante do bundle segue no alvo da fase-1 (`es2022`). As cópias de
+   public/ já passam pelo mesmo rebaixamento em scripts/copiar-pdfjs.mjs. */
+/** @returns {import('vite').Plugin} */
+function pdfjsWebKit16() {
+  return {
+    name: 'summa-nativo-pdfjs-webkit16',
+    enforce: 'pre',
+    async transform(code, id) {
+      const arquivo = id.split('?')[0];
+      if (!PDFJS_DIST.test(arquivo)) return null;
+      const resultado = await transformWithOxc(code, arquivo, {lang: 'js', target: ALVO_WEBKIT_PDFJS});
+      return {code: resultado.code, map: resultado.map ?? null};
+    },
+  };
+}
+
 /* As pastas de dados do pdf.js (cmaps/fontes/wasm) são copiadas para
    public/pdfjs-dist/ por scripts/copiar-pdfjs.mjs (predev/prebuild): o
    publicDir as serve no dev e as leva ao build, e o Tauri recusa a pasta
@@ -57,10 +77,7 @@ export default defineConfig({
     strictPort: true,
   },
   build: {
-    /* Safari 16.0 = piso do WebKit do macOS 13 (Ventura): o pdf.js legacy
-       traz blocos estáticos de classe (Safari 16.4+); o alvo abaixo o
-       transforma para sintaxe que o WebKit 16.0–16.3 também parseia. */
-    target: 'safari16.0',
+    target: 'es2022',
     outDir: path.join(TAURI_DIR, 'dist'),
     emptyOutDir: true,
     modulePreload: {polyfill: false},
@@ -74,5 +91,5 @@ export default defineConfig({
       },
     },
   },
-  plugins: [semAtributoJson(), cascaNodeModules()],
+  plugins: [pdfjsWebKit16(), semAtributoJson(), cascaNodeModules()],
 });
