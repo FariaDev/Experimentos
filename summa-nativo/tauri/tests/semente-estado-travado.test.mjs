@@ -5,14 +5,14 @@
    gerar RESULTADO quando os hashes não batem com o declarado. */
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
 
 import {
-  INSTANTE_CONGELADO_MS, NOMES_ESTADO_TRAVADO, TEXTO_PDF_NOTES_VAZIO,
+  CAMPOS_DE_BOOT, INSTANTE_CONGELADO_MS, NOMES_ESTADO_TRAVADO, TEXTO_PDF_NOTES_VAZIO,
   conferirEstadoTravado, hashEstadoDados, metadadoDoPar, montarEstadoTravado,
 } from '../scripts/semente-estado-travado.mjs';
 
@@ -192,5 +192,66 @@ test('regressão (captura real 17/12): pasta livros/ no porte entra no hash sem 
     const c = conferirEstadoTravado({nome, lado: 'porte', raiz: porte.raiz, hashDeclarado: porte.hash});
     assert.match(c.hash, /^[0-9a-f]{64}$/);
     assert.notEqual(c.hash, porte.hash, 'livro novo no disco muda o hash');
+  });
+});
+
+/** Simula a gravação de boot do fiel (`statistics.cjs:359`): `meta.frozen` no `study-stats.json` do lado. */
+function gravarFrozenDeBoot(raiz, frozen) {
+  /* Busca em node, não `find`: no Windows `find` é outro programa (CI 50009766198). */
+  const achado = readdirSync(raiz, {recursive: true}).map(String).filter((rel) => path.basename(rel) === 'study-stats.json')
+    .map((rel) => path.join(raiz, rel))[0];
+  assert.ok(achado, `study-stats.json ausente sob ${raiz}`);
+  const stats = JSON.parse(readFileSync(achado, 'utf8'));
+  stats.meta.frozen = frozen;
+  writeFileSync(achado, JSON.stringify(stats));
+}
+
+function parDepoisDoBoot(base, frozenFiel, frozenPorte) {
+  const nome = 'plano-congelado';
+  const fiel = montarEstadoTravado(nome, {lado: 'fiel', raiz: path.join(base, 'fiel'), instanteMs: INSTANTE});
+  const porte = montarEstadoTravado(nome, {lado: 'porte', raiz: path.join(base, 'porte'), instanteMs: INSTANTE});
+  gravarFrozenDeBoot(fiel.raiz, frozenFiel);
+  gravarFrozenDeBoot(porte.raiz, frozenPorte);
+  const ladoFiel = {hashDeclarado: fiel.hash, conferencia: conferirEstadoTravado({nome, lado: 'fiel', raiz: fiel.raiz, hashDeclarado: fiel.hash})};
+  const ladoPorte = {conferencia: conferirEstadoTravado({nome, lado: 'porte', raiz: porte.raiz, hashDeclarado: porte.hash})};
+  return {fiel, meta: metadadoDoPar(nome, ladoFiel, ladoPorte)};
+}
+
+test('campo de boot (Duet 17/12 04:25): meta.frozen gravado igual nos dois lados não muda o hash declarado', () => {
+  assert.deepEqual([...CAMPOS_DE_BOOT], ['studyStats.meta.frozen']);
+  comBase((base) => {
+    const {fiel, meta} = parDepoisDoBoot(base, false, false);
+    assert.equal(meta.hashFiel, fiel.hash);
+    assert.equal(meta.hashPorte, fiel.hash);
+    assert.deepEqual(meta.divergenciaBoot, []);
+    assert.equal(meta.valido, true);
+  });
+});
+
+test('campo de boot: porte grava meta.frozen diferente do fiel, o par sai inválido e o comparador nomeia o campo', () => {
+  comBase((base) => {
+    const {fiel, meta} = parDepoisDoBoot(base, false, true);
+    assert.equal(meta.hashPorte, fiel.hash, 'o campo de boot fica fora do hash declarado');
+    assert.equal(meta.valido, false);
+    assert.deepEqual(meta.divergenciaBoot, ['studyStats.meta.frozen: fiel=false porte=true']);
+    const despejo = path.join(base, 'despejo.json');
+    writeFileSync(despejo, JSON.stringify({locale: 'pt-BR', linhas: []}));
+    const caminhoEstado = path.join(base, 'estado-par.json');
+    writeFileSync(caminhoEstado, JSON.stringify(meta));
+    const relatorio = path.join(base, 'resultado.txt');
+    const r = spawnSync(process.execPath, [COMPARADOR, despejo, despejo, relatorio, '', '', caminhoEstado], {encoding: 'utf8'});
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /ERRO_ESTADO_TRAVADO/);
+    assert.match(r.stderr, /camposDeBoot=.*studyStats\.meta\.frozen/);
+    assert.equal(existsSync(relatorio), false);
+  });
+});
+
+test('preset plano-congelado: tarefa sem pdf vai com page 0, como os dois apps gravam no boot', () => {
+  comBase((base) => {
+    const fiel = montarEstadoTravado('plano-congelado', {lado: 'fiel', raiz: path.join(base, 'fiel'), instanteMs: INSTANTE});
+    const tarefas = fiel.estado.studyPlan.tasks.filter((tarefa) => !tarefa.pdf);
+    assert.ok(tarefas.length > 0);
+    assert.deepEqual(tarefas.map((tarefa) => tarefa.page), tarefas.map(() => 0));
   });
 });

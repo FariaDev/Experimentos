@@ -70,13 +70,14 @@ function dataLocalDe(ms) {
   const d = new Date(ms);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
-/** Plano congelado normal ou vazio, com a prova em +3 dias do instante. */
+/** Plano congelado normal ou vazio, com a prova em +3 dias do instante. Tarefa sem `pdf` vai com `page: 0`,
+ *  a forma que os dois apps gravam no boot (captura real 17/12; OK Duet 04:25). */
 export function planoCongelado(cena = 'normal', instanteMs = INSTANTE_CONGELADO_MS) {
   if (cena === 'vazio') return {tasks: [], notes: 'Notas sintéticas do plano vazio.', exams: [], examDismissedOn: ''};
   return {tasks: [
-    {id: 'tarefa-b7-1', text: 'Ler o capítulo 1 do livro sintético', done: true, pdf: '', page: 1},
-    {id: 'tarefa-b7-2', text: 'Fazer o exercício 1.2 (f(3))', done: false, pdf: '', page: 3},
-    {id: 'tarefa-b7-3', text: 'Revisar limites e continuidade', done: false, pdf: '', page: 2},
+    {id: 'tarefa-b7-1', text: 'Ler o capítulo 1 do livro sintético', done: true, pdf: '', page: 0},
+    {id: 'tarefa-b7-2', text: 'Fazer o exercício 1.2 (f(3))', done: false, pdf: '', page: 0},
+    {id: 'tarefa-b7-3', text: 'Revisar limites e continuidade', done: false, pdf: '', page: 0},
   ], notes: 'Plano sintético da prova B.7.', exams: [{id: 'prova-b7-1', date: dataLocalDe(instanteMs + 3 * 24 * 60 * 60 * 1000), name: 'Simulado sintético B.7'}], examDismissedOn: ''};
 }
 function planoComProvaB11f6(instanteMs) {
@@ -111,6 +112,30 @@ function canonizar(valor) {
   const chaves = Object.keys(valor).filter((chave) => valor[chave] !== undefined).sort();
   return `{${chaves.map((chave) => `${JSON.stringify(chave)}:${canonizar(valor[chave])}`).join(',')}}`;
 }
+/**
+ * Campos que o FIEL grava no boot (lista explícita e versionada; Duet 17/12 04:25). Saem só da comparação
+ * declarado × disco; entre os lados, depois do boot, o porte tem de gravar o mesmo valor que o fiel
+ * (`metadadoDoPar` compara). `studyStats.meta.frozen`: `recordActivity` do boot fiel grava `false`
+ * (`desk/src/study-data/statistics.cjs:359`).
+ */
+export const CAMPOS_DE_BOOT = Object.freeze(['studyStats.meta.frozen']);
+
+/** Separa os campos de boot da projeção: `{semBoot, valoresDeBoot}` (cópia; a projeção recebida não muda). */
+export function separarCamposDeBoot(projecao) {
+  const semBoot = JSON.parse(JSON.stringify(projecao));
+  /** @type {Record<string, unknown>} */
+  const valoresDeBoot = {};
+  for (const campo of CAMPOS_DE_BOOT) {
+    const partes = campo.split('.');
+    let no = semBoot;
+    for (const parte of partes.slice(0, -1)) no = no && typeof no === 'object' ? no[parte] : undefined;
+    const folha = partes[partes.length - 1];
+    valoresDeBoot[campo] = no && typeof no === 'object' && folha in no ? no[folha] : null;
+    if (no && typeof no === 'object') delete no[folha];
+  }
+  return {semBoot, valoresDeBoot};
+}
+
 /** sha256 hex do JSON canônico (chaves ordenadas, sem espaços, UTF-8). */
 export function hashEstadoDados(projecao) {
   if (!projecao || typeof projecao !== 'object' || Array.isArray(projecao)) {
@@ -321,7 +346,7 @@ export function montarEstadoTravado(nome, opcoes = {}) {
   if (opcoes.lado === 'fiel') montarLadoFiel(raiz, ctx);
   else montarLadoPorte(raiz, ctx);
   const projecao = projetarEstado(opcoes.lado, raiz);
-  return {nome, lado: opcoes.lado, raiz, hash: hashEstadoDados(projecao), arquivos: arquivosSob(raiz), estado: projecao};
+  return {nome, lado: opcoes.lado, raiz, hash: hashEstadoDados(separarCamposDeBoot(projecao).semBoot), arquivos: arquivosSob(raiz), estado: projecao};
 }
 /** Lê o disco depois do boot e confere o hash contra o declarado. @param {{nome: string, lado: string, raiz: string, hashDeclarado: string}} opcoes */
 export function conferirEstadoTravado({nome, lado, raiz, hashDeclarado}) {
@@ -332,16 +357,23 @@ export function conferirEstadoTravado({nome, lado, raiz, hashDeclarado}) {
   const arquivosObrigatorios = lado === 'fiel' ? ['desk.json', 'config.json'] : ['estado.json', 'config.json'];
   for (const nomeArquivo of arquivosObrigatorios) if (!existsSync(path.join(raiz, nomeArquivo))) divergencias.push(`arquivo ausente: ${nomeArquivo}`);
   const projecao = projetarEstado(lado, raiz);
-  const hash = hashEstadoDados(projecao);
+  const {semBoot, valoresDeBoot} = separarCamposDeBoot(projecao);
+  const hash = hashEstadoDados(semBoot);
   if (typeof hashDeclarado !== 'string' || hashDeclarado === '') {
     divergencias.push(`hashDeclarado=${JSON.stringify(hashDeclarado)}; esperado sha256 hex de 64 caracteres`);
   } else if (hash !== hashDeclarado) {
     divergencias.push(`hash ${hash} != declarado ${hashDeclarado} (estado ${nome}, lado ${lado})`);
   }
-  return {hash, ok: divergencias.length === 0, hashDeclarado, divergencias};
+  return {hash, ok: divergencias.length === 0, hashDeclarado, divergencias, projecao, valoresDeBoot};
 }
-/** Metadado do par: hash declarado + hashes conferidos no disco dos dois lados; `valido` exige os dois conferindo. */
+/** Metadado do par: hash declarado + hashes conferidos no disco dos dois lados; `valido` exige os dois conferindo
+ *  e o mesmo valor de boot nos dois lados (Duet 04:25). */
 export function metadadoDoPar(estado, ladoFiel, ladoPorte) {
+  const bootFiel = ladoFiel.conferencia?.valoresDeBoot ?? null;
+  const bootPorte = ladoPorte.conferencia?.valoresDeBoot ?? null;
+  const divergenciaBoot = CAMPOS_DE_BOOT.filter((campo) => JSON.stringify(bootFiel?.[campo] ?? null) !== JSON.stringify(bootPorte?.[campo] ?? null))
+    .map((campo) => `${campo}: fiel=${JSON.stringify(bootFiel?.[campo] ?? null)} porte=${JSON.stringify(bootPorte?.[campo] ?? null)}`);
   return {estado, hashDeclarado: ladoFiel.hashDeclarado, hashFiel: ladoFiel.conferencia?.hash ?? null,
-    hashPorte: ladoPorte.conferencia?.hash ?? null, valido: !!(ladoFiel.conferencia?.ok && ladoPorte.conferencia?.ok)};
+    hashPorte: ladoPorte.conferencia?.hash ?? null, camposDeBoot: {fiel: bootFiel, porte: bootPorte}, divergenciaBoot,
+    valido: !!(ladoFiel.conferencia?.ok && ladoPorte.conferencia?.ok) && divergenciaBoot.length === 0};
 }

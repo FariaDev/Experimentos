@@ -9,7 +9,7 @@ export {
   sementeRevisaoFutura, escreverSementeRevisao, planoLimpo,
   escreverSementeMesaLimpa, planoCongelado, montarStoreStatsCongelado,
   textoStoreStatsCongelado, hashEstadoDados, montarEstadoTravado,
-  conferirEstadoTravado, metadadoDoPar,
+  conferirEstadoTravado, metadadoDoPar, CAMPOS_DE_BOOT, separarCamposDeBoot,
 } from './estado-travado/nucleo.mjs';
 export * from './estado-travado/presets-estudo.mjs';
 export * from './estado-travado/presets-pares-b11.mjs';

@@ -976,9 +976,10 @@ test('estatísticas: escrita >4MiB poda prompts para os últimos 10000', async (
   const bruto = JSON.parse(mundo.estudo.get('study-stats.json'));
   const dia = bruto.prompts[0].day;
   const marca = (i) => i.toString(16).padStart(16, '0');
+  /* `question` não é campo de prompt na fiel (`cleanAttempt` só guarda
+     attempt/exercise); o volume vem de campos preservados (engine). */
   bruto.prompts = Array.from({length: 20000}, (_, i) => ({
-    id: `p${i}`, day: dia, courseId: 'curso-b1', engine: 'opencode', model: 'fake-opencode',
-    question: 'q'.repeat(120),
+    id: `p${i}`, day: dia, courseId: 'curso-b1', engine: 'e'.repeat(200), model: 'fake-opencode',
   }));
   bruto.meta.seen = Array.from({length: 3000}, (_, i) => `v${i}`);
   bruto.meta.seenStable = Array.from({length: 5000}, (_, i) => marca(i));
@@ -1001,8 +1002,7 @@ test('estatísticas: escrita ainda >4MiB após prompts corta seen/seenStable ao 
   const dia = bruto.prompts[0].day;
   const marca = (i) => i.toString(16).padStart(16, '0');
   bruto.prompts = Array.from({length: 20000}, (_, i) => ({
-    id: `p${i}`, day: dia, courseId: 'curso-b1', engine: 'opencode', model: 'fake-opencode',
-    question: 'q'.repeat(400),
+    id: `p${i}`, day: dia, courseId: 'curso-b1', engine: 'e'.repeat(200), model: 'm'.repeat(200),
   }));
   bruto.meta.seen = Array.from({length: 4000}, (_, i) => `v${i}`);
   bruto.meta.seenStable = Array.from({length: 8000}, (_, i) => marca(i));
