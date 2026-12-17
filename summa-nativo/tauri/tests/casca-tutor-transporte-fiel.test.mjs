@@ -1,14 +1,15 @@
 // @ts-check
 /* Transporte fiel do tutor: rejeição estruturada do `casca_tutor_http`
-   (`opencode-http.cjs:60-69`), compactação automática ocupando o `/compact`
-   (`opencode-compaction.cjs:66-79,131`) e delta do resumo acumulando
-   (`opencode-compaction.cjs:74`). */
+   (`opencode-http.cjs:60-69`), pedido manual concorrente com a compactação
+   automática (`opencode-compaction.cjs:66-79,131`) e delta do resumo
+   acumulando (`opencode-compaction.cjs:74`). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {createI18n, message, parseMessage} from '../casca-real/src/i18n.mjs';
+import {MSG_COMPACTACAO_FALHOU, MSG_COMPACTADA} from '../casca-real/tutor-falhas.mjs';
 
 const catalogo = (/** @type {string} */ idioma) => JSON.parse(
   fs.readFileSync(new URL(`../casca-real/src/locales/${idioma}.json`, import.meta.url), 'utf8'),
@@ -19,7 +20,6 @@ const texto = (/** @type {'pt-BR' | 'en'} */ idioma, /** @type {string} */ mensa
   return i18n.text(mensagem);
 };
 
-const OCUPADA = message('opencode.compact.busy');
 const INALCANCAVEL = message('err.opencode.unreachable');
 const ACEITA = {status: 200, payload: {data: {type: 'compaction', id: 'msg_c', sessionID: 'ses_compact'}}};
 
@@ -140,47 +140,72 @@ test('transporte: campos decidem a classe, não o texto da mensagem recebida', a
   assert.equal(texto('en', INALCANCAVEL), 'Could not reach the tutor program right now. It may have arrived; nothing will be resent automatically.');
 });
 
-test('compact: compactação automática em curso recusa com opencode.compact.busy; fim e falha liberam', async (t) => {
+test('compact: pedido manual durante a compactação automática faz POST e a espera recebe o texto e o fim da automática como a fiel', async (t) => {
   const {desk} = await carregarApp('automatica');
   relogioFake(t);
+  /** @type {Array<Record<string, any>>} */
+  const eventos = [];
+  desk.onEvent((/** @type {any} */ evento) => eventos.push(evento));
   await aquecer(desk);
   const postsAntes = postsCompact().length;
 
   emitirSse('session.compaction.started', {sessionID: 'ses_compact', reason: 'threshold'});
-  /** @type {any} */
-  let erro = null;
-  void desk.compact('').catch((/** @type {any} */ e) => { erro = e; });
-  await microtarefas(4);
-  assert.equal(postsCompact().length, postsAntes, 'a compactação automática em curso não faz POST');
-  assert.ok(erro, 'deve recusar com opencode.compact.busy');
-  assert.equal(erro.message, OCUPADA);
-  assert.deepEqual(parseMessage(erro.message), {key: 'opencode.compact.busy', args: {}});
-  assert.equal(erro.notSent, true);
-  assert.equal(erro.uncertain, undefined);
-  assert.equal(erro.status, undefined);
-  assert.equal(texto('pt-BR', OCUPADA), 'O OpenCode já está compactando esta sessão.');
-  assert.equal(texto('en', OCUPADA), 'OpenCode is already compacting this session.');
-
-  emitirSse('session.compaction.ended', {sessionID: 'ses_compact', reason: 'threshold', text: 'Resumo automático.'});
-  const depoisDoFim = desk.compact('');
+  emitirSse('session.compaction.delta', {sessionID: 'ses_compact', text: 'Antes do pedido.'});
+  const manual = desk.compact('').then(
+    (/** @type {any} */ valor) => ({valor}),
+    (/** @type {any} */ erro) => ({erro}),
+  );
   await microtarefas(2);
-  assert.equal(postsCompact().length, postsAntes + 1, 'o fim da automática libera o compact');
-  emitirSse('session.compaction.ended', {sessionID: 'ses_compact', reason: 'manual', text: 'Resumo depois da automática.'});
-  assert.deepEqual(await depoisDoFim, {summary: 'Resumo depois da automática.', tokensBefore: 0});
+  assert.equal(postsCompact().length, postsAntes + 1, 'a automática em curso não ocupa o /compact manual: faz o POST');
+  emitirSse('session.compaction.delta', {sessionID: 'ses_compact', text: 'Resumo '});
+  emitirSse('session.compaction.delta', {sessionID: 'ses_compact', text: 'da automática.'});
+  emitirSse('session.compaction.ended', {sessionID: 'ses_compact', reason: 'threshold', text: ''});
+  const resultado = await manual;
+  assert.equal(resultado.erro, undefined, 'o pedido manual não recusa com opencode.compact.busy');
+  assert.deepEqual(resultado.valor, {summary: 'Resumo da automática.', tokensBefore: 0});
+  assert.equal(
+    eventos.some((e) => e.type === 'desk_warn' && e.code === 'OPENCODE_COMPACTED'),
+    false,
+    'o fim da automática resolve a espera manual e não vira aviso automático',
+  );
 
   emitirSse('session.compaction.started', {sessionID: 'ses_compact', reason: 'threshold'});
-  erro = null;
-  void desk.compact('').catch((/** @type {any} */ e) => { erro = e; });
-  await microtarefas(4);
-  assert.equal(postsCompact().length, postsAntes + 1, 'de novo ocupada não faz POST');
-  assert.equal(erro?.message, OCUPADA);
+  emitirSse('session.compaction.ended', {sessionID: 'ses_compact', reason: 'threshold', text: 'Resumo sozinho.'});
+  const aviso = eventos.find((e) => e.type === 'desk_warn' && e.code === 'OPENCODE_COMPACTED');
+  assert.ok(aviso, 'sem espera manual, o fim da automática vira aviso como a fiel');
+  assert.equal(aviso.message, MSG_COMPACTADA);
+});
 
-  emitirSse('session.compaction.failed', {sessionID: 'ses_compact', reason: 'threshold', error: {message: 'falhou'}});
-  const depoisDaFalha = desk.compact('');
+test('compact: falha da automática durante o pedido manual rejeita o manual e não emite o aviso automático', async (t) => {
+  const {desk} = await carregarApp('automatica-falha');
+  relogioFake(t);
+  /** @type {Array<Record<string, any>>} */
+  const eventos = [];
+  desk.onEvent((/** @type {any} */ evento) => eventos.push(evento));
+  await aquecer(desk);
+  const postsAntes = postsCompact().length;
+
+  emitirSse('session.compaction.started', {sessionID: 'ses_compact', reason: 'threshold'});
+  const rejeicao = assert.rejects(desk.compact(''), (/** @type {any} */ erro) => {
+    assert.equal(erro.message, MSG_COMPACTACAO_FALHOU);
+    assert.equal(erro.notSent, false);
+    return true;
+  });
   await microtarefas(2);
-  assert.equal(postsCompact().length, postsAntes + 2, 'a falha da automática libera o compact');
-  emitirSse('session.compaction.ended', {sessionID: 'ses_compact', reason: 'manual', text: 'Resumo depois da falha.'});
-  assert.deepEqual(await depoisDaFalha, {summary: 'Resumo depois da falha.', tokensBefore: 0});
+  assert.equal(postsCompact().length, postsAntes + 1, 'a falha da automática não impede o POST manual');
+  emitirSse('session.compaction.failed', {sessionID: 'ses_compact', reason: 'threshold', error: {message: 'sem cota'}});
+  await rejeicao;
+  assert.equal(
+    eventos.some((e) => e.type === 'desk_error' && e.code === 'OPENCODE_COMPACT_FAILED'),
+    false,
+    'a falha capturada pela espera manual não vira aviso automático',
+  );
+
+  emitirSse('session.compaction.started', {sessionID: 'ses_compact', reason: 'threshold'});
+  emitirSse('session.compaction.failed', {sessionID: 'ses_compact', reason: 'threshold', error: {message: 'sem cota'}});
+  const erro = eventos.find((e) => e.type === 'desk_error' && e.code === 'OPENCODE_COMPACT_FAILED');
+  assert.ok(erro, 'sem espera manual, a falha da automática vira cartão de erro');
+  assert.equal(erro.message, MSG_COMPACTACAO_FALHOU);
 });
 
 test('compact: session.compaction.delta acumula o resumo no tradutor como a fiel', async (t) => {
