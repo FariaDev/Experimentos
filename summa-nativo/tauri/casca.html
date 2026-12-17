@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+EMLPCiIHmhQQ6nAeOAlVWaky0CstU371/lMBp21iQA=' 'wasm-unsafe-eval' 'sha256-+EMLPCiIHmhQQ6nAeOAlVWaky0CstU371/lMBp21iQA=' 'sha256-+EMLPCiIHmhQQ6nAeOAlVWaky0CstU371/lMBp21iQA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-mpOjzn+EhD3wz1scpmsoNd3eWVKmwvRbBdYrq8cjZYw=' 'wasm-unsafe-eval' 'sha256-mpOjzn+EhD3wz1scpmsoNd3eWVKmwvRbBdYrq8cjZYw=' 'sha256-mpOjzn+EhD3wz1scpmsoNd3eWVKmwvRbBdYrq8cjZYw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -2819,18 +2819,25 @@ function loadStudyPlan(value) {
    O texto cru do provedor nunca entra na frase da conversa: ele vai só para
    o desk.log, redigido como no `redactErrorDetail` fiel. */
 
-const MSG_MODELO_INDISPONIVEL = 'Modelo indisponível.';
-const MSG_MODELO_TROCADO = 'Modelo indisponível; troquei para o padrão. Envie de novo.';
-const MSG_MODELO_ESCOLHA = 'Modelo indisponível; escolha outro.';
-const MSG_PROVEDOR_FALHOU = 'O OpenCode não respondeu neste turno. Envie de novo; se falhar outra vez, escolha outro modelo.';
-const MSG_TURNO_FALHOU = 'O OpenCode falhou neste turno.';
-const MSG_CONTA_SEM_PROVEDOR = 'Reconecte a conta em Configurações → Pastas e programas e envie de novo.';
+/** Mensagem marcada do catálogo (`message(key, args)` de `src/i18n.mjs:103`):
+ *  o renderer resolve o idioma e reconhece chaves como o limite do grátis. */
+function marcaCatalogo(/** @type {string} */ chave, /** @type {Record<string, string | number>} */ args = {}) {
+  const escapar = (/** @type {string} */ texto) => texto
+    .replaceAll('\uE002', '\uE002\uE002')
+    .replaceAll('\uE000', '\uE002\uE000')
+    .replaceAll('\uE001', '\uE002\uE001');
+  const pares = Object.entries(args).flatMap(([nome, valor]) => [nome, escapar(String(valor))]);
+  return [`\uE000${chave}`, ...pares].join('\uE001');
+}
+
+const MSG_MODELO_INDISPONIVEL = marcaCatalogo('opencode.controls.turnUnavailable');
+const MSG_MODELO_TROCADO = marcaCatalogo('opencode.controls.savedUnavailableRetry');
+const MSG_MODELO_ESCOLHA = marcaCatalogo('opencode.controls.savedUnavailablePick');
+const MSG_PROVEDOR_FALHOU = marcaCatalogo('opencode.event.providerFailed');
+const MSG_TURNO_FALHOU = marcaCatalogo('opencode.event.turnFailed');
+const MSG_CONTA_SEM_PROVEDOR = marcaCatalogo('opencode.event.providerAuthNoProvider');
 const MSG_COMPACTACAO_FALHOU = 'O OpenCode não conseguiu compactar o contexto. Abra uma sessão nova para continuar.';
 const MSG_COMPACTADA = 'A sessão foi resumida para caber no contexto.';
-
-/** Mensagem marcada do catálogo (`message(key)` fiel): o renderer resolve o
- *  idioma e reconhece o limite do grátis pela chave (`freeLimitKey`). */
-const marcaCatalogo = (/** @type {string} */ chave) => `\uE000${chave}`;
 const MSG_GRATIS_RECUSADO = marcaCatalogo('opencode.event.freeTier');
 const MSG_GRATIS_LIMITE = marcaCatalogo('opencode.event.freeLimit');
 const MSG_REDE = marcaCatalogo('opencode.event.network');
@@ -3049,15 +3056,19 @@ function criarRecuperacaoModelo({lerSelecao, buscarPadrao, aplicarNaSessao, defi
       epocaSelecao += 1;
       return recuperacao ? recuperacao.catch(() => {}) : Promise.resolve();
     },
-    /** `deliverPrompt`/`deliverCommand` fiel: todo envio novo invalida o atraso. */
-    novaEntrega(turno) {
+    /** `deliverPrompt`/`deliverCommand` fiel: época nova antes do POST (a recusa antes do aceite invalida o atraso). */
+    novaEntrega() {
       epocaEntrega += 1;
+    },
+    /** `openTurn` fiel: o turno aceito é o dono do próximo aviso. */
+    abrirTurno(turno) {
       turnoAtual = String(turno || '');
     },
   };
 }
 
-const ROTULO_PROVEDOR_TUTOR = {openai: 'ChatGPT', xai: 'Grok'};
+/* `opencode-provider-auth.mts:15`: só os provedores que o app mostra pelo nome. */
+const ROTULO_PROVEDOR_TUTOR = {openai: 'opencodeProviders.chatgpt', xai: 'opencodeProviders.grok'};
 
 /** @param {string} modelo `provider/id` do turno @returns {string} */
 function mensagemRecusaConta(modelo) {
@@ -3065,8 +3076,8 @@ function mensagemRecusaConta(modelo) {
   const corte = bruto.indexOf('/');
   const provedor = corte > 0 ? bruto.slice(0, corte).trim() : '';
   if (!provedor) return MSG_CONTA_SEM_PROVEDOR;
-  const rotulo = ROTULO_PROVEDOR_TUTOR[/** @type {keyof typeof ROTULO_PROVEDOR_TUTOR} */ (provedor)] || provedor;
-  return `Reconecte o ${rotulo} em Configurações → Pastas e programas e envie de novo.`;
+  const rotulo = ROTULO_PROVEDOR_TUTOR[/** @type {keyof typeof ROTULO_PROVEDOR_TUTOR} */ (provedor)];
+  return marcaCatalogo('opencode.event.providerAuth', {provider: rotulo ? marcaCatalogo(rotulo) : provedor});
 }
 
 /* Tutor da casca (Etapas B.3/B.8): tradução pura dos quadros SSE do
@@ -18855,6 +18866,7 @@ function partesDeImagem(payload) {
  *   cursoDoPrompt?: () => string,
  *   registrarPromptAceito?: (prompt: {id: string, courseId: string, engine: string, model: string, attempt?: number, exercise?: string}) => Promise<void>,
  *   recusaRodada?: () => string | Promise<string>,
+ *   iniciarEntrega?: () => void,
  *   autorizarPdfsChat?: (pdfs: any[]) => Promise<{pdfs: any[], ignorados: string[]}>,
  *   lerResume?: () => Promise<any>,
  *   idiomaUi?: () => string,
@@ -19118,6 +19130,8 @@ function criarMetodosTutor(deps) {
          `exam.round.noHints` antes de qualquer contato com o tutor. */
       const recusaRodada = typeof deps.recusaRodada === 'function' ? await deps.recusaRodada() : '';
       if (recusaRodada) throw new Error(recusaRodada);
+      /* `deliverPrompt` fiel: `deliveryEpoch` cresce antes do POST, não no aceite. */
+      if (payload?.steer !== true && typeof deps.iniciarEntrega === 'function') deps.iniciarEntrega();
       await garantirTutor();
       /* Os fatos de passividade vão em todo resultado (aceito ou recusado),
          como o `attach` do `promptWithPassivity` fiel; sem fatos, sem campo. */
@@ -19510,6 +19524,7 @@ function criarMetodosTutor(deps) {
       if (staged.status !== 200) {
         return {refused: true, code: staged.status >= 500 ? 'RETRY_STAGE_FAILED' : 'RETRY_NOTHING_TO_RETRY'};
       }
+      if (typeof deps.iniciarEntrega === 'function') deps.iniciarEntrega();
       tradutorTutor.aguardarAceite();
       const corpo = {
         id: idDoFioDeMensagem(''),
@@ -24031,7 +24046,7 @@ const tradutorTutor = criarTradutorTutor({
      servidor e a conversa recebe a marca com a frase curta — o mesmo caminho
      do `recoverModelChoice` fiel. */
   aoRecusarModelo: (info) => { void recuperacaoModeloTutor.recuperar(info); },
-  aoAbrirTurno: (turno) => { recuperacaoModeloTutor.novaEntrega(turno); },
+  aoAbrirTurno: (turno) => { recuperacaoModeloTutor.abrirTurno(turno); },
   aoRegistrarLog: (linha) => { registrarReal('opencode', linha, 440); },
 });
 
@@ -27940,6 +27955,7 @@ const deskReal = {
     /* DECISÃO B.11 nº 28: a recusa `exam.round.noHints` do `pi-prompt`
        fiel quando a rodada está travada (`roundsLocked`). */
     recusaRodada: async () => obterEstudoB7().recusaRodada(),
+    iniciarEntrega: () => { recuperacaoModeloTutor.novaEntrega(); },
     /* R1: o `resume` dos payloads de sessão é o registro da matéria corrente. */
     lerResume: () => lerResumeDoPayload(null),
     /* B11-exportchat: o idioma da UI e a matéria corrente para os rótulos

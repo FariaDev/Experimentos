@@ -813,7 +813,7 @@ const tradutorTutor = criarTradutorTutor({
      servidor e a conversa recebe a marca com a frase curta — o mesmo caminho
      do `recoverModelChoice` fiel. */
   aoRecusarModelo: (info) => { void recuperacaoModeloTutor.recuperar(info); },
-  aoAbrirTurno: (turno) => { recuperacaoModeloTutor.novaEntrega(turno); },
+  aoAbrirTurno: (turno) => { recuperacaoModeloTutor.abrirTurno(turno); },
   aoRegistrarLog: (linha) => { registrarReal('opencode', linha, 440); },
 });
 
@@ -4722,6 +4722,7 @@ const deskReal = {
     /* DECISÃO B.11 nº 28: a recusa `exam.round.noHints` do `pi-prompt`
        fiel quando a rodada está travada (`roundsLocked`). */
     recusaRodada: async () => obterEstudoB7().recusaRodada(),
+    iniciarEntrega: () => { recuperacaoModeloTutor.novaEntrega(); },
     /* R1: o `resume` dos payloads de sessão é o registro da matéria corrente. */
     lerResume: () => lerResumeDoPayload(null),
     /* B11-exportchat: o idioma da UI e a matéria corrente para os rótulos

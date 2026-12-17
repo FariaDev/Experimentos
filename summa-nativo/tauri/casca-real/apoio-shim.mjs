@@ -395,6 +395,7 @@ function partesDeImagem(payload) {
  *   cursoDoPrompt?: () => string,
  *   registrarPromptAceito?: (prompt: {id: string, courseId: string, engine: string, model: string, attempt?: number, exercise?: string}) => Promise<void>,
  *   recusaRodada?: () => string | Promise<string>,
+ *   iniciarEntrega?: () => void,
  *   autorizarPdfsChat?: (pdfs: any[]) => Promise<{pdfs: any[], ignorados: string[]}>,
  *   lerResume?: () => Promise<any>,
  *   idiomaUi?: () => string,
@@ -658,6 +659,8 @@ export function criarMetodosTutor(deps) {
          `exam.round.noHints` antes de qualquer contato com o tutor. */
       const recusaRodada = typeof deps.recusaRodada === 'function' ? await deps.recusaRodada() : '';
       if (recusaRodada) throw new Error(recusaRodada);
+      /* `deliverPrompt` fiel: `deliveryEpoch` cresce antes do POST, não no aceite. */
+      if (payload?.steer !== true && typeof deps.iniciarEntrega === 'function') deps.iniciarEntrega();
       await garantirTutor();
       /* Os fatos de passividade vão em todo resultado (aceito ou recusado),
          como o `attach` do `promptWithPassivity` fiel; sem fatos, sem campo. */
@@ -1050,6 +1053,7 @@ export function criarMetodosTutor(deps) {
       if (staged.status !== 200) {
         return {refused: true, code: staged.status >= 500 ? 'RETRY_STAGE_FAILED' : 'RETRY_NOTHING_TO_RETRY'};
       }
+      if (typeof deps.iniciarEntrega === 'function') deps.iniciarEntrega();
       tradutorTutor.aguardarAceite();
       const corpo = {
         id: idDoFioDeMensagem(''),

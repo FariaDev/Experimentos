@@ -8,6 +8,7 @@ import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
 import {criarTradutorTutor} from '../casca-real/tutor-fake.mjs';
+import {MSG_PROVEDOR_FALHOU} from '../casca-real/tutor-falhas.mjs';
 
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
@@ -195,5 +196,5 @@ test('tradutor (adendo B8c): sessão morta após recusa mostra o texto do catál
   tradutor2.abrirTurno('msg_u_b8c11');
   tradutor2.receberSse('session.error', {sessionID: 'ses_1', error: {message: 'algo interno'}});
   const erro2 = eventos2.find((e) => e.type === 'desk_error');
-  assert.equal(erro2.message, 'O OpenCode não respondeu neste turno. Envie de novo; se falhar outra vez, escolha outro modelo.');
+  assert.equal(erro2.message, MSG_PROVEDOR_FALHOU);
 });

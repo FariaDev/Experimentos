@@ -5,18 +5,25 @@
    O texto cru do provedor nunca entra na frase da conversa: ele vai só para
    o desk.log, redigido como no `redactErrorDetail` fiel. */
 
-export const MSG_MODELO_INDISPONIVEL = 'Modelo indisponível.';
-export const MSG_MODELO_TROCADO = 'Modelo indisponível; troquei para o padrão. Envie de novo.';
-export const MSG_MODELO_ESCOLHA = 'Modelo indisponível; escolha outro.';
-export const MSG_PROVEDOR_FALHOU = 'O OpenCode não respondeu neste turno. Envie de novo; se falhar outra vez, escolha outro modelo.';
-export const MSG_TURNO_FALHOU = 'O OpenCode falhou neste turno.';
-export const MSG_CONTA_SEM_PROVEDOR = 'Reconecte a conta em Configurações → Pastas e programas e envie de novo.';
+/** Mensagem marcada do catálogo (`message(key, args)` de `src/i18n.mjs:103`):
+ *  o renderer resolve o idioma e reconhece chaves como o limite do grátis. */
+function marcaCatalogo(/** @type {string} */ chave, /** @type {Record<string, string | number>} */ args = {}) {
+  const escapar = (/** @type {string} */ texto) => texto
+    .replaceAll('\uE002', '\uE002\uE002')
+    .replaceAll('\uE000', '\uE002\uE000')
+    .replaceAll('\uE001', '\uE002\uE001');
+  const pares = Object.entries(args).flatMap(([nome, valor]) => [nome, escapar(String(valor))]);
+  return [`\uE000${chave}`, ...pares].join('\uE001');
+}
+
+export const MSG_MODELO_INDISPONIVEL = marcaCatalogo('opencode.controls.turnUnavailable');
+export const MSG_MODELO_TROCADO = marcaCatalogo('opencode.controls.savedUnavailableRetry');
+export const MSG_MODELO_ESCOLHA = marcaCatalogo('opencode.controls.savedUnavailablePick');
+export const MSG_PROVEDOR_FALHOU = marcaCatalogo('opencode.event.providerFailed');
+export const MSG_TURNO_FALHOU = marcaCatalogo('opencode.event.turnFailed');
+export const MSG_CONTA_SEM_PROVEDOR = marcaCatalogo('opencode.event.providerAuthNoProvider');
 export const MSG_COMPACTACAO_FALHOU = 'O OpenCode não conseguiu compactar o contexto. Abra uma sessão nova para continuar.';
 export const MSG_COMPACTADA = 'A sessão foi resumida para caber no contexto.';
-
-/** Mensagem marcada do catálogo (`message(key)` fiel): o renderer resolve o
- *  idioma e reconhece o limite do grátis pela chave (`freeLimitKey`). */
-const marcaCatalogo = (/** @type {string} */ chave) => `\uE000${chave}`;
 export const MSG_GRATIS_RECUSADO = marcaCatalogo('opencode.event.freeTier');
 export const MSG_GRATIS_LIMITE = marcaCatalogo('opencode.event.freeLimit');
 export const MSG_REDE = marcaCatalogo('opencode.event.network');
@@ -235,15 +242,19 @@ export function criarRecuperacaoModelo({lerSelecao, buscarPadrao, aplicarNaSessa
       epocaSelecao += 1;
       return recuperacao ? recuperacao.catch(() => {}) : Promise.resolve();
     },
-    /** `deliverPrompt`/`deliverCommand` fiel: todo envio novo invalida o atraso. */
-    novaEntrega(turno) {
+    /** `deliverPrompt`/`deliverCommand` fiel: época nova antes do POST (a recusa antes do aceite invalida o atraso). */
+    novaEntrega() {
       epocaEntrega += 1;
+    },
+    /** `openTurn` fiel: o turno aceito é o dono do próximo aviso. */
+    abrirTurno(turno) {
       turnoAtual = String(turno || '');
     },
   };
 }
 
-const ROTULO_PROVEDOR_TUTOR = {openai: 'ChatGPT', xai: 'Grok'};
+/* `opencode-provider-auth.mts:15`: só os provedores que o app mostra pelo nome. */
+const ROTULO_PROVEDOR_TUTOR = {openai: 'opencodeProviders.chatgpt', xai: 'opencodeProviders.grok'};
 
 /** @param {string} modelo `provider/id` do turno @returns {string} */
 export function mensagemRecusaConta(modelo) {
@@ -251,6 +262,6 @@ export function mensagemRecusaConta(modelo) {
   const corte = bruto.indexOf('/');
   const provedor = corte > 0 ? bruto.slice(0, corte).trim() : '';
   if (!provedor) return MSG_CONTA_SEM_PROVEDOR;
-  const rotulo = ROTULO_PROVEDOR_TUTOR[/** @type {keyof typeof ROTULO_PROVEDOR_TUTOR} */ (provedor)] || provedor;
-  return `Reconecte o ${rotulo} em Configurações → Pastas e programas e envie de novo.`;
+  const rotulo = ROTULO_PROVEDOR_TUTOR[/** @type {keyof typeof ROTULO_PROVEDOR_TUTOR} */ (provedor)];
+  return marcaCatalogo('opencode.event.providerAuth', {provider: rotulo ? marcaCatalogo(rotulo) : provedor});
 }
