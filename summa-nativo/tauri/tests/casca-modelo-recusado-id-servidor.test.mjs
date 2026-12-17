@@ -32,6 +32,8 @@ const MODELOS = [
 const serve = await createFakeOpencodeServe({models: MODELOS, failTurn: 'model-not-found'});
 
 const estudo = new Map();
+/** Descritores de `conversations/` por nome de arquivo, a loja da sessão desde o grupo 4. @type {Map<string, string>} */
+const conversas = new Map();
 const ouvintes = new Map();
 let fluxoSseAberto = false;
 
@@ -105,6 +107,12 @@ async function invokeTauri(comando, args = {}) {
     return pasta;
   }
   if (comando === 'casca_tutor_http') return ponteTutorHttp(String(args.metodo || ''), String(args.rota || ''), args.corpo ?? null);
+  if (comando === 'casca_conversa_ler') return conversas.get(String(args.nome || '')) ?? null;
+  if (comando === 'casca_conversa_gravar') {
+    conversas.set(String(args.nome || ''), String(args.texto || ''));
+    return path.join(dirBase, 'conversations', String(args.nome || ''));
+  }
+  if (comando === 'casca_conversa_turno_remover') return conversas.delete(`${String(args.nome || '')}.turn`);
   if (comando === 'casca_estudo_ler') return estudo.get(args.nome) ?? null;
   if (comando === 'casca_estudo_gravar') { estudo.set(args.nome, args.texto); return undefined; }
   if (comando === 'registrar_log') return null;
@@ -130,7 +138,12 @@ test.after(async () => {
   fs.rmSync(dirBase, {recursive: true, force: true});
 });
 
-const lojaTutor = () => JSON.parse(estudo.get('tutor-sessoes.json') || '{}');
+/** O único descritor nativo gravado em `conversations/`. @returns {Record<string, any>} */
+function descritorDaConversa() {
+  const nomes = [...conversas.keys()].filter((nome) => /^opencode-[0-9a-f-]{36}\.json$/.test(nome));
+  assert.equal(nomes.length, 1, `recebido ${JSON.stringify(nomes)}; esperado um descritor opencode-<uuid>.json`);
+  return JSON.parse(String(conversas.get(nomes[0])));
+}
 
 /** @param {() => boolean} condicao @param {string} descricao */
 async function esperarPor(condicao, descricao) {
@@ -143,13 +156,13 @@ async function esperarPor(condicao, descricao) {
 
 test('modelo recusado: o POST /model da recuperação vai ao ses_ do descritor, não ao UUID local', async () => {
   await desk.connect('identidade-modelo-recusado');
-  const registro = lojaTutor().sessions[0];
+  const registro = descritorDaConversa();
   assert.match(registro.id, UUID_RE, 'id do descritor é o UUID local');
   assert.match(String(registro.nativeSessionId || ''), /^ses_/, 'nativeSessionId guarda o ses_ do servidor');
   assert.notEqual(registro.id, registro.nativeSessionId, 'UUID local e ses_ do servidor são distintos');
 
   await desk.settings({model: {provider: 'openai', id: 'gpt-6.2-astra'}});
-  assert.equal(lojaTutor().selecao, 'openai/gpt-6.2-astra', 'escolha do aluno salva antes do turno');
+  assert.equal(descritorDaConversa().model, 'openai/gpt-6.2-astra', 'escolha do aluno salva antes do turno');
 
   /** @type {Array<Record<string, any>>} */
   const eventos = [];
@@ -170,5 +183,5 @@ test('modelo recusado: o POST /model da recuperação vai ao ses_ do descritor, 
   assert.equal(serve.requests.some((r) => r.method === 'POST' && r.url === `/api/session/${registro.id}/model`), false,
     'nenhum POST /model no UUID local do descritor (regressão de 7907f561)');
 
-  assert.equal(lojaTutor().selecao, 'opencode/deepseek-v4.1-flash-free', 'seleção trocada para o padrão do servidor');
+  assert.equal(descritorDaConversa().model, 'opencode/deepseek-v4.1-flash-free', 'seleção trocada para o padrão do servidor');
 });
