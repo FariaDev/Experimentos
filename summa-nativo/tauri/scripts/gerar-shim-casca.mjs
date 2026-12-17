@@ -11,9 +11,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {gerarLibRoteiro} from './gerar-lib-roteiro.mjs';
+import {gerarLineHeightNormalDaArvore} from './gerar-line-height-normal.mjs';
 
 /* Textos vendorizados do kit de roteiro (núcleo, folha, rótulos). */
 gerarLibRoteiro();
+/* CSS de line-height normal medido (folhas fiéis × tabela da sonda). */
+gerarLineHeightNormalDaArvore();
 
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const fonte = path.join(RAIZ, 'casca-real', 'shim-boot.mjs');
@@ -47,6 +50,7 @@ const MODULOS_EMBUTIDOS = [
   'src/quadro/kit-roteiro/inspecionar.mjs',
   'src/quadro/kit-roteiro/transporte.mjs',
   'peca-lib-gerada.mjs',
+  'line-height-normal-gerado.mjs',
   'livros-shim.mjs',
   'estudo-shim.mjs',
   'cartao-atividades-shim.mjs',
@@ -105,7 +109,7 @@ const prefixos = MODULOS_EMBUTIDOS.map((relativo) => corpoEmbutivel(relativo));
 
 const corpo = lerNormalizado(fonte)
   .replace(/^\/\/ @ts-check\n/, '')
-  .replace(/^import \{[^}]*\} from '\.\/(backup-textos|backup-regras|backup-metodos-shim|backup-shim|apoio-shim|pre-mono-shim|modelos-rolagem-shim|tutor-fake|tutor-falhas|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|provedores-shim|livros-shim|estudo-shim|cartao-atividades-shim|peca-shim|pdfpagina-shim|caderno-shim|passividade-shim|livre-shim|livre-metodos|livre-materiais|xopp-shim|estado-shim|sidechat-shim|previsao-shim|impressao-shim|figura-shim|revisao-shim|biblioteca-shim|leitor-mensagens|leitor-legado|leitor-host|link-confirm-shim|config-shim|quadro-abrir-shim|pdf-grants-shim|mini-shim|midia-shim|ambitus-png|ambitus-shim|ambitus-rotas|atualizador-componentes-shim|menu-alt-shim|phone-shim)\.mjs';\n/gm, '')
+  .replace(/^import \{[^}]*\} from '\.\/(backup-textos|backup-regras|backup-metodos-shim|backup-shim|apoio-shim|pre-mono-shim|modelos-rolagem-shim|tutor-fake|tutor-falhas|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|provedores-shim|livros-shim|estudo-shim|cartao-atividades-shim|peca-shim|pdfpagina-shim|caderno-shim|passividade-shim|livre-shim|livre-metodos|livre-materiais|xopp-shim|estado-shim|sidechat-shim|previsao-shim|impressao-shim|figura-shim|revisao-shim|biblioteca-shim|leitor-mensagens|leitor-legado|leitor-host|link-confirm-shim|config-shim|quadro-abrir-shim|pdf-grants-shim|mini-shim|midia-shim|ambitus-png|ambitus-shim|ambitus-rotas|atualizador-componentes-shim|menu-alt-shim|phone-shim|line-height-normal-gerado)\.mjs';\n/gm, '')
   .replace(/^import \{[^}]*\} from '\.\/src\/(opencode-providers-state|study\/study-plan)\.mjs';\n/gm, '')
   .replace(
     "import {invoke} from '@tauri-apps/api/core';",

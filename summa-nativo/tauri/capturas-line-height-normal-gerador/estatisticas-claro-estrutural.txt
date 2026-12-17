@@ -1,0 +1,12 @@
+estado: plano-congelado
+hashEstado: 1b5ce580b0847a718d6360abd57ba860eafba46aed591d6283274aea84057568
+hashFiel: 1b5ce580b0847a718d6360abd57ba860eafba46aed591d6283274aea84057568
+hashPorte: 1b5ce580b0847a718d6360abd57ba860eafba46aed591d6283274aea84057568
+fiel: capturas-line-height-normal-gerador/estatisticas-claro-fiel.json (locale pt-BR, 258 linhas)
+porte: capturas-line-height-normal-gerador/estatisticas-claro-porte-renorm.json (locale pt-BR, 258 linhas)
+falhas: 4
+ESTILO body>dialog:nth-of-type(16)>form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(4)>span:nth-of-type(1) border-top-left-radius: fiel=999px porte=2px
+ESTILO body>dialog:nth-of-type(16)>form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(4)>span:nth-of-type(1) border-top-right-radius: fiel=999px porte=2px
+ESTILO body>dialog:nth-of-type(16)>form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(4)>span:nth-of-type(1) border-bottom-left-radius: fiel=999px porte=2px
+ESTILO body>dialog:nth-of-type(16)>form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(4)>span:nth-of-type(1) border-bottom-right-radius: fiel=999px porte=2px
+avisos de métrica: 0
