@@ -1,0 +1,15 @@
+modelos rodada 1: fração do chip={"fx":0.9131818181818182,"fy":0.9142857142857143}
+modelos: popover aberto=true
+sinal pronto gravado (tentativa 1/4)
+foto: capturas-opencode-popover-rolagem/antes/porte-claro-modelos-topo.png
+rolagem claro/topo: st=0 sh=4744 ch=321 max=4423 linhas=94 vis=6 foco=section#chat fv=0
+foto: capturas-opencode-popover-rolagem/antes/porte-claro-modelos-y1200.png
+rolagem claro/y1200: st=1200 sh=4744 ch=321 max=4423 linhas=94 vis=7 foco=section#chat fv=0
+foto: capturas-opencode-popover-rolagem/antes/porte-claro-modelos-y2400.png
+rolagem claro/y2400: st=2400 sh=4872 ch=321 max=4551 linhas=94 vis=6 foco=section#chat fv=0
+foto: capturas-opencode-popover-rolagem/antes/porte-claro-modelos-y3600.png
+rolagem claro/y3600: st=3600 sh=4984 ch=321 max=4663 linhas=94 vis=6 foco=section#chat fv=0
+foto: capturas-opencode-popover-rolagem/antes/porte-claro-modelos-fim.png
+rolagem claro/fim: st=4775 sh=5096 ch=321 max=4775 linhas=94 vis=5 foco=section#chat fv=0
+fechado: app=0 e nenhum serve da base vivo
+[provar-tauri-opencode-popover-rolagem] fim sem erro

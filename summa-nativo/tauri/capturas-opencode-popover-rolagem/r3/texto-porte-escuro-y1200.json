@@ -1,0 +1,298 @@
+{
+  "caixaLista": [
+    773,
+    133,
+    314,
+    347
+  ],
+  "linhas": [
+    {
+      "id": "model-opt-20",
+      "dataRow": "20",
+      "key": "[\"nexus-fireworks\",\"accounts/fireworks/routers/glm-fast-latest\"]",
+      "titulo": "1 mi · visão · raciocínio · US$ 2,1/6,6 por milhão de tokens",
+      "rect": [
+        777,
+        112.5,
+        293,
+        64
+      ],
+      "nome": {
+        "texto": "GLM 5.3 Fast (Latest)",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 0,
+        "whiteSpace": "nowrap",
+        "textOverflow": "ellipsis",
+        "display": "block",
+        "caixa": [
+          785,
+          118.5,
+          135.28,
+          18
+        ]
+      },
+      "nota": {
+        "texto": "1 mi · visão · raciocínio · US$ 2,1/6,6 por milhão de tokens",
+        "linhasRenderizadas": 2,
+        "linhasTexto": 2,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 2,
+        "whiteSpace": "normal",
+        "textOverflow": "clip",
+        "display": "-webkit-box",
+        "caixa": [
+          785,
+          138.5,
+          225,
+          32
+        ]
+      }
+    },
+    {
+      "id": "model-opt-21",
+      "dataRow": "21",
+      "key": "[\"nexus-fireworks\",\"accounts/fireworks/routers/glm-flash-latest\"]",
+      "titulo": "1 mi · visão · raciocínio · US$ 0,15/0,5 por milhão de tokens",
+      "rect": [
+        777,
+        176.5,
+        293,
+        64
+      ],
+      "nome": {
+        "texto": "GLM 5.3 Flash (Latest)",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 0,
+        "whiteSpace": "nowrap",
+        "textOverflow": "ellipsis",
+        "display": "block",
+        "caixa": [
+          785,
+          182.5,
+          142.94,
+          18
+        ]
+      },
+      "nota": {
+        "texto": "1 mi · visão · raciocínio · US$ 0,15/0,5 por milhão de tokens",
+        "linhasRenderizadas": 2,
+        "linhasTexto": 2,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 2,
+        "whiteSpace": "normal",
+        "textOverflow": "clip",
+        "display": "-webkit-box",
+        "caixa": [
+          785,
+          202.5,
+          225,
+          32
+        ]
+      }
+    },
+    {
+      "id": "model-opt-22",
+      "dataRow": "22",
+      "key": "[\"nexus-fireworks\",\"accounts/fireworks/routers/kimi-fast-latest\"]",
+      "titulo": "1 mi · visão · raciocínio · US$ 4,5/22,5 por milhão de tokens",
+      "rect": [
+        777,
+        240.5,
+        293,
+        64
+      ],
+      "nome": {
+        "texto": "Kimi K3 Fast (Latest)",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 0,
+        "whiteSpace": "nowrap",
+        "textOverflow": "ellipsis",
+        "display": "block",
+        "caixa": [
+          785,
+          246.5,
+          132.61,
+          18
+        ]
+      },
+      "nota": {
+        "texto": "1 mi · visão · raciocínio · US$ 4,5/22,5 por milhão de tokens",
+        "linhasRenderizadas": 2,
+        "linhasTexto": 2,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 2,
+        "whiteSpace": "normal",
+        "textOverflow": "clip",
+        "display": "-webkit-box",
+        "caixa": [
+          785,
+          266.5,
+          225,
+          32
+        ]
+      }
+    },
+    {
+      "id": "model-opt-23",
+      "dataRow": "23",
+      "key": "[\"nexus-fireworks\",\"accounts/fireworks/routers/kimi-latest\"]",
+      "titulo": "1 mi · visão · raciocínio · US$ 2/10 por milhão de tokens",
+      "rect": [
+        777,
+        304.5,
+        293,
+        64
+      ],
+      "nome": {
+        "texto": "Kimi K3.1 Pro (Latest)",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 0,
+        "whiteSpace": "nowrap",
+        "textOverflow": "ellipsis",
+        "display": "block",
+        "caixa": [
+          785,
+          310.5,
+          139.88,
+          18
+        ]
+      },
+      "nota": {
+        "texto": "1 mi · visão · raciocínio · US$ 2/10 por milhão de tokens",
+        "linhasRenderizadas": 2,
+        "linhasTexto": 2,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 2,
+        "whiteSpace": "normal",
+        "textOverflow": "clip",
+        "display": "-webkit-box",
+        "caixa": [
+          785,
+          330.5,
+          225,
+          32
+        ]
+      }
+    },
+    {
+      "id": "model-opt-24",
+      "dataRow": "24",
+      "key": "[\"nexus-fireworks\",\"accounts/fireworks/routers/kimi-k3p1-pro-ultrafast\"]",
+      "titulo": "1 mi · visão · raciocínio · US$ 5/25 por milhão de tokens",
+      "rect": [
+        777,
+        368.5,
+        293,
+        64
+      ],
+      "nome": {
+        "texto": "Kimi K3.1 Pro Ultra-fast",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 0,
+        "whiteSpace": "nowrap",
+        "textOverflow": "ellipsis",
+        "display": "block",
+        "caixa": [
+          785,
+          374.5,
+          152.34,
+          18
+        ]
+      },
+      "nota": {
+        "texto": "1 mi · visão · raciocínio · US$ 5/25 por milhão de tokens",
+        "linhasRenderizadas": 2,
+        "linhasTexto": 2,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 2,
+        "whiteSpace": "normal",
+        "textOverflow": "clip",
+        "display": "-webkit-box",
+        "caixa": [
+          785,
+          394.5,
+          225,
+          32
+        ]
+      }
+    },
+    {
+      "id": "model-opt-25",
+      "dataRow": "25",
+      "key": "[\"nexus-fireworks\",\"accounts/fireworks/routers/minimax-latest\"]",
+      "titulo": "512 mil · visão · raciocínio · US$ 0,3/1,2 por milhão de tokens",
+      "rect": [
+        777,
+        432.5,
+        293,
+        64
+      ],
+      "nome": {
+        "texto": "MiniMax M3 (Latest)",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 0,
+        "whiteSpace": "nowrap",
+        "textOverflow": "ellipsis",
+        "display": "block",
+        "caixa": [
+          785,
+          438.5,
+          128.86,
+          18
+        ]
+      },
+      "nota": {
+        "texto": "512 mil · visão · raciocínio · US$ 0,3/1,2 por milhão de tokens",
+        "linhasRenderizadas": 2,
+        "linhasTexto": 2,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 2,
+        "whiteSpace": "normal",
+        "textOverflow": "clip",
+        "display": "-webkit-box",
+        "caixa": [
+          785,
+          458.5,
+          225,
+          32
+        ]
+      }
+    }
+  ]
+}

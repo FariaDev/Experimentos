@@ -1,0 +1,31 @@
+✖ ciclo do popover: fechado não tem observer nem listener de rolagem/resize; abrir liga, fechar desliga sem vazar (1.197792ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4201.799042
+
+✖ failing tests:
+
+test at tests/casca-opencode-popover-rolagem.test.mjs:179:1
+✖ ciclo do popover: fechado não tem observer nem listener de rolagem/resize; abrir liga, fechar desliga sem vazar (1.197792ms)
+  AssertionError [ERR_ASSERTION]: abertura 1: exatamente um observer ativo
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/opencode-popover-rolagem/summa-nativo/tauri/tests/casca-opencode-popover-rolagem.test.mjs:231:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+exit=1

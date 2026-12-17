@@ -1,0 +1,346 @@
+{
+  "caixaLista": [
+    773,
+    133,
+    314,
+    346.5
+  ],
+  "linhas": [
+    {
+      "id": "model-opt-62",
+      "dataRow": "62",
+      "key": "[\"opencode-go\",\"grok-4.7\"]",
+      "titulo": "500 mil · visão · raciocínio · US$ 2/6 por milhão de tokens · assinatura",
+      "rect": [
+        777,
+        77.5,
+        293,
+        64
+      ],
+      "nome": {
+        "texto": "Grok 4.7",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 0,
+        "whiteSpace": "nowrap",
+        "textOverflow": "ellipsis",
+        "display": "block",
+        "caixa": [
+          785,
+          83.5,
+          54.88,
+          18
+        ]
+      },
+      "nota": {
+        "texto": "500 mil · visão · raciocínio · US$ 2/6 por milhão de tokens · assinatura",
+        "linhasRenderizadas": 2,
+        "linhasTexto": 2,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 2,
+        "whiteSpace": "normal",
+        "textOverflow": "clip",
+        "display": "flow-root",
+        "caixa": [
+          785,
+          103.5,
+          225,
+          32
+        ]
+      }
+    },
+    {
+      "id": "model-opt-63",
+      "dataRow": "63",
+      "key": "[\"opencode-go\",\"hy4\"]",
+      "titulo": "1 mi · visão · raciocínio · US$ 0,83/2,5 por milhão de tokens · assinatura",
+      "rect": [
+        777,
+        141.5,
+        293,
+        64
+      ],
+      "nome": {
+        "texto": "Hy4",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 0,
+        "whiteSpace": "nowrap",
+        "textOverflow": "ellipsis",
+        "display": "block",
+        "caixa": [
+          785,
+          147.5,
+          25.59,
+          18
+        ]
+      },
+      "nota": {
+        "texto": "1 mi · visão · raciocínio · US$ 0,83/2,5 por milhão de tokens · assinatura",
+        "linhasRenderizadas": 2,
+        "linhasTexto": 2,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 2,
+        "whiteSpace": "normal",
+        "textOverflow": "clip",
+        "display": "flow-root",
+        "caixa": [
+          785,
+          167.5,
+          225,
+          32
+        ]
+      }
+    },
+    {
+      "id": "model-opt-64",
+      "dataRow": "64",
+      "key": "[\"opencode-go\",\"hy4-flash\"]",
+      "titulo": "1 mi · visão · raciocínio · US$ 0,07/0,28 por milhão de tokens · assinatura",
+      "rect": [
+        777,
+        205.5,
+        293,
+        64
+      ],
+      "nome": {
+        "texto": "Hy4 flash",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 0,
+        "whiteSpace": "nowrap",
+        "textOverflow": "ellipsis",
+        "display": "block",
+        "caixa": [
+          785,
+          211.5,
+          60.38,
+          18
+        ]
+      },
+      "nota": {
+        "texto": "1 mi · visão · raciocínio · US$ 0,07/0,28 por milhão de tokens · assinatura",
+        "linhasRenderizadas": 2,
+        "linhasTexto": 2,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 2,
+        "whiteSpace": "normal",
+        "textOverflow": "clip",
+        "display": "flow-root",
+        "caixa": [
+          785,
+          231.5,
+          225,
+          32
+        ]
+      }
+    },
+    {
+      "id": "model-opt-65",
+      "dataRow": "65",
+      "key": "[\"opencode-go\",\"iceman-contributor-free\"]",
+      "titulo": "262 mil · assinatura",
+      "rect": [
+        777,
+        269.5,
+        293,
+        48
+      ],
+      "nome": {
+        "texto": "Iceman Contributor Free",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 0,
+        "whiteSpace": "nowrap",
+        "textOverflow": "ellipsis",
+        "display": "block",
+        "caixa": [
+          785,
+          275.5,
+          157.66,
+          18
+        ]
+      },
+      "nota": {
+        "texto": "262 mil · assinatura",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 2,
+        "whiteSpace": "normal",
+        "textOverflow": "clip",
+        "display": "flow-root",
+        "caixa": [
+          785,
+          295.5,
+          106.79,
+          16
+        ]
+      }
+    },
+    {
+      "id": "model-opt-66",
+      "dataRow": "66",
+      "key": "[\"opencode-go\",\"kimi-k3\"]",
+      "titulo": "1 mi · visão · raciocínio · US$ 3/15 por milhão de tokens · assinatura",
+      "rect": [
+        777,
+        317.5,
+        293,
+        64
+      ],
+      "nome": {
+        "texto": "Kimi K3",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 0,
+        "whiteSpace": "nowrap",
+        "textOverflow": "ellipsis",
+        "display": "block",
+        "caixa": [
+          785,
+          323.5,
+          49.95,
+          18
+        ]
+      },
+      "nota": {
+        "texto": "1 mi · visão · raciocínio · US$ 3/15 por milhão de tokens · assinatura",
+        "linhasRenderizadas": 2,
+        "linhasTexto": 2,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 2,
+        "whiteSpace": "normal",
+        "textOverflow": "clip",
+        "display": "flow-root",
+        "caixa": [
+          785,
+          343.5,
+          225,
+          32
+        ]
+      }
+    },
+    {
+      "id": "model-opt-67",
+      "dataRow": "67",
+      "key": "[\"opencode-go\",\"kimi-k3.1-pro\"]",
+      "titulo": "1 mi · visão · raciocínio · US$ 2/10 por milhão de tokens · assinatura",
+      "rect": [
+        777,
+        381.5,
+        293,
+        64
+      ],
+      "nome": {
+        "texto": "Kimi K3.1 Pro",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 0,
+        "whiteSpace": "nowrap",
+        "textOverflow": "ellipsis",
+        "display": "block",
+        "caixa": [
+          785,
+          387.5,
+          87.55,
+          18
+        ]
+      },
+      "nota": {
+        "texto": "1 mi · visão · raciocínio · US$ 2/10 por milhão de tokens · assinatura",
+        "linhasRenderizadas": 2,
+        "linhasTexto": 2,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 2,
+        "whiteSpace": "normal",
+        "textOverflow": "clip",
+        "display": "flow-root",
+        "caixa": [
+          785,
+          407.5,
+          225,
+          32
+        ]
+      }
+    },
+    {
+      "id": "model-opt-68",
+      "dataRow": "68",
+      "key": "[\"opencode-go\",\"longcat-2.5\"]",
+      "titulo": "1 mi · visão · US$ 0,3/1,2 por milhão de tokens · assinatura",
+      "rect": [
+        777,
+        445.5,
+        293,
+        64
+      ],
+      "nome": {
+        "texto": "LongCat-2.5",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 0,
+        "whiteSpace": "nowrap",
+        "textOverflow": "ellipsis",
+        "display": "block",
+        "caixa": [
+          785,
+          451.5,
+          78.5,
+          18
+        ]
+      },
+      "nota": {
+        "texto": "1 mi · visão · US$ 0,3/1,2 por milhão de tokens · assinatura",
+        "linhasRenderizadas": 2,
+        "linhasTexto": 2,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 2,
+        "whiteSpace": "normal",
+        "textOverflow": "clip",
+        "display": "flow-root",
+        "caixa": [
+          785,
+          471.5,
+          225,
+          32
+        ]
+      }
+    }
+  ]
+}

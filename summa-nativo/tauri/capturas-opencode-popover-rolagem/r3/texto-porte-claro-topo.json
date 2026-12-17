@@ -1,0 +1,250 @@
+{
+  "caixaLista": [
+    773,
+    133,
+    314,
+    347
+  ],
+  "linhas": [
+    {
+      "id": "model-opt-0",
+      "dataRow": "0",
+      "key": "[\"opencode-go\",\"subq-savant-1.4-free\"]",
+      "titulo": "assinatura",
+      "rect": [
+        777,
+        211.5,
+        293,
+        48
+      ],
+      "nome": {
+        "texto": "SubQ Savant 1.4 Free",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 0,
+        "whiteSpace": "nowrap",
+        "textOverflow": "ellipsis",
+        "display": "block",
+        "caixa": [
+          785,
+          217.5,
+          137.92,
+          18
+        ]
+      },
+      "nota": {
+        "texto": "assinatura",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 2,
+        "whiteSpace": "normal",
+        "textOverflow": "clip",
+        "display": "-webkit-box",
+        "caixa": [
+          881.48,
+          237.5,
+          64.95,
+          16
+        ]
+      }
+    },
+    {
+      "id": "model-opt-1",
+      "dataRow": "1",
+      "key": "[\"claude-agent\",\"claude-fable-5-2[1m]\"]",
+      "titulo": "1 mi · visão · raciocínio",
+      "rect": [
+        777,
+        290,
+        293,
+        48
+      ],
+      "nome": {
+        "texto": "Fable",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 0,
+        "whiteSpace": "nowrap",
+        "textOverflow": "ellipsis",
+        "display": "block",
+        "caixa": [
+          785,
+          296,
+          35.17,
+          18
+        ]
+      },
+      "nota": {
+        "texto": "1 mi · visão · raciocínio",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 2,
+        "whiteSpace": "normal",
+        "textOverflow": "clip",
+        "display": "-webkit-box",
+        "caixa": [
+          785,
+          316,
+          122.64,
+          16
+        ]
+      }
+    },
+    {
+      "id": "model-opt-2",
+      "dataRow": "2",
+      "key": "[\"claude-agent\",\"claude-fable-5\"]",
+      "titulo": "200 mil · visão · raciocínio",
+      "rect": [
+        777,
+        338,
+        293,
+        48
+      ],
+      "nome": {
+        "texto": "Fable 5",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 0,
+        "whiteSpace": "nowrap",
+        "textOverflow": "ellipsis",
+        "display": "block",
+        "caixa": [
+          785,
+          344,
+          46.88,
+          18
+        ]
+      },
+      "nota": {
+        "texto": "200 mil · visão · raciocínio",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 2,
+        "whiteSpace": "normal",
+        "textOverflow": "clip",
+        "display": "-webkit-box",
+        "caixa": [
+          785,
+          364,
+          140.3,
+          16
+        ]
+      }
+    },
+    {
+      "id": "model-opt-3",
+      "dataRow": "3",
+      "key": "[\"claude-agent\",\"claude-fable-5-1\"]",
+      "titulo": "200 mil · visão · raciocínio",
+      "rect": [
+        777,
+        386,
+        293,
+        48
+      ],
+      "nome": {
+        "texto": "Fable 5.1",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 0,
+        "whiteSpace": "nowrap",
+        "textOverflow": "ellipsis",
+        "display": "block",
+        "caixa": [
+          785,
+          392,
+          59.34,
+          18
+        ]
+      },
+      "nota": {
+        "texto": "200 mil · visão · raciocínio",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 2,
+        "whiteSpace": "normal",
+        "textOverflow": "clip",
+        "display": "-webkit-box",
+        "caixa": [
+          785,
+          412,
+          140.3,
+          16
+        ]
+      }
+    },
+    {
+      "id": "model-opt-4",
+      "dataRow": "4",
+      "key": "[\"claude-agent\",\"fable\"]",
+      "titulo": "1 mi · visão · raciocínio",
+      "rect": [
+        777,
+        434,
+        293,
+        48
+      ],
+      "nome": {
+        "texto": "Fable 5.2",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 0,
+        "whiteSpace": "nowrap",
+        "textOverflow": "ellipsis",
+        "display": "block",
+        "caixa": [
+          785,
+          440,
+          59.34,
+          18
+        ]
+      },
+      "nota": {
+        "texto": "1 mi · visão · raciocínio",
+        "linhasRenderizadas": 1,
+        "linhasTexto": 1,
+        "elipse": false,
+        "overflowX": false,
+        "overflowY": false,
+        "lineClamp": 2,
+        "whiteSpace": "normal",
+        "textOverflow": "clip",
+        "display": "-webkit-box",
+        "caixa": [
+          785,
+          460,
+          122.64,
+          16
+        ]
+      }
+    }
+  ]
+}
