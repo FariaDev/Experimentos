@@ -157,6 +157,7 @@ function itemPublico(item) {
 /**
  * @param {{
  *   escopoAtual: () => EscopoRevisao,
+ *   emNavegacao?: () => boolean,
  *   livre?: (escopo: EscopoRevisao) => boolean,
  *   lojaTurnos?: {turnos: (conversaId: string) => string[]},
  *   turnosDoAluno?: (escopo: EscopoRevisao) => Promise<unknown> | unknown,
@@ -202,6 +203,9 @@ export function criarHostRevisao(deps) {
 
   /** @param {EscopoRevisao} escopo @returns {boolean} */
   function escopoVigente(escopo) {
+    /* O `scopeIsCurrent` fiel (`boot-host.mts:261,384`) é falso durante a
+       navegação (`!live.navInFlight`). */
+    if (typeof deps.emNavegacao === 'function' && deps.emNavegacao() === true) return false;
     const atual = escopoAtual();
     return escopo.cursoId === atual.cursoId && escopo.conversaId === atual.conversaId && escopo.geracao === atual.geracao;
   }

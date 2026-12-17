@@ -251,13 +251,15 @@ function criarBiblioteca(deps) {
     throw new Error(tt.sessaoSumiu);
   }
 
+  const comNavegacao = typeof deps.comNavegacao === 'function' ? deps.comNavegacao : (/** @type {any} */ fn) => fn();
+
   return {
     libraryChats: async () => {
       const lista = await linhas();
       deps.registrarReal?.('libraryChats', `${lista.length} conversa(s) autorizada(s) com rótulos`);
       return lista;
     },
-    libraryChatOpen: async (/** @type {unknown} */ idBruto) => {
+    libraryChatOpen: async (/** @type {unknown} */ idBruto) => comNavegacao(async () => {
       const alvo = await resolver(idBruto);
       const carga = await deps.abrirEntrada(alvo);
       /* Sem carga da mesa aberta não há retomada: o `initialData` fiel
@@ -266,7 +268,7 @@ function criarBiblioteca(deps) {
       if (!carga || typeof carga !== 'object') throw new Error(textos().naoEncontrada);
       deps.registrarReal?.('libraryChatOpen', `${alvo.id} (${alvo.courseId})`);
       return carga;
-    },
+    }),
     libraryChatUpdate: async (/** @type {unknown} */ valor) => {
       const tt = textos();
       /* O guarda do preload fiel (`asPlain`/`asString`): forma e tetos

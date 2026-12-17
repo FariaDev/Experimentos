@@ -2203,6 +2203,9 @@ const livreSessoes = criarSessoesLivres({
   },
   aoEncerrarMutacao: () => encerrarMutacaoLivre(),
   aoRenomearSessao: () => persistirMesa(),
+  textosOcupado: () => (idioma === 'en'
+    ? {operacao: 'Wait for the operation in progress to finish.', troca: 'Wait for the session switch to finish.'}
+    : {operacao: 'Aguarde a operação em andamento terminar.', troca: 'Aguarde a troca de sessão terminar.'}),
   agoraIso: () => new Date().toISOString(),
   novoId: () => crypto.randomUUID(),
   novoCaminhoNativo: async (/** @type {string} */ engine, /** @type {string} */ sessionId) => {
@@ -2804,7 +2807,6 @@ async function aplicarGgbDoCursoNoEstado(id) {
  */
 async function trocarCursoLivre(idBruto) {
   const id = typeof idBruto === 'string' ? idBruto : '';
-  await livreSessoes.esperarMutacao();
   const estaLivre = estadoEmMemoria.courseId === ID_LIVRE;
   if (id === ID_LIVRE) {
     if (!estaLivre) {
@@ -2861,6 +2863,9 @@ async function trocarCursoLivre(idBruto) {
 const metodosConfig = criarMetodosConfig({
   abrirNotaCurso: (alvo) => obterEstudoB7().metodos.courseNotesOpenObsidian(alvo),
   invoke, registrarReal, registrarChamada,
+  comNavegacao: (/** @type {any} */ fn) => livreSessoes.comNavegacao(fn),
+  afirmarSemMutacao: () => livreSessoes.afirmarSemMutacao(),
+  afirmarSemNavegacao: () => livreSessoes.afirmarSemNavegacao(),
   dirCasca: () => configCasca?.dir || '',
   lerConfigCasca: () => lerConfigCasca(),
   lerEstado: () => estadoEmMemoria,
@@ -3150,6 +3155,9 @@ function obterEstudoB7() {
   const {nucleos, ajudantes} = nucleosB7();
   estudoB7 = criarMetodosEstudo({
     invoke, nucleos, ajudantes,
+    comNavegacao: (/** @type {any} */ fn) => livreSessoes.comNavegacao(fn),
+    afirmarSemMutacao: () => livreSessoes.afirmarSemMutacao(),
+    afirmarSemNavegacao: () => livreSessoes.afirmarSemNavegacao(),
     agora: () => relogioProvaMs ?? Date.now(),
     /* DECISÃO B.11 nº 28: o texto da recusa sai no idioma da UI
        (`exam.round.noHints` dos locales fiéis). */
@@ -3320,6 +3328,7 @@ function obterHostRevisao() {
     /* B14: o escopo vivo (curso × conversa × geração) — o 'curso-b1' solto
        de antes nunca mudava, então a troca de sessão não era detectada. */
     escopoAtual: escopoRevisaoAtual,
+    emNavegacao: () => livreSessoes.navegacaoAtiva(),
     livre: () => ehSessaoLivre(),
     /* B17: os textos do host no idioma da UI, como o `message()` fiel. */
     idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
@@ -4088,6 +4097,14 @@ function obterCartaoB7() {
     cursoAtual: () => ({id: 'curso-b1', name: 'Estudo (B.1)'}),
     sessaoCartaoForcada: () => sessaoCartaoForcada,
     enviarTextoTutor: async (texto, sessao) => {
+      /* O `sendText` fiel (`tutor-prompt-host.cjs:138-144`): durante mutação
+         Livre ou navegação o resultado do cartão espera na fila (retryable). */
+      try {
+        livreSessoes.afirmarSemMutacao();
+        livreSessoes.afirmarSemNavegacao();
+      } catch (erro) {
+        return {sent: false, retryable: true, error: erro instanceof Error ? erro.message : String(erro)};
+      }
       if (sessao && lateral?.temSessao(sessao)) return lateral.enviarTextoCartao(sessao, texto);
       await coletarTextoTutor(texto);
       return {sent: true, streaming: false};
@@ -4441,6 +4458,11 @@ async function autorizadasBiblioteca() {
   return autorizadas;
 }
 
+/** @type {((id: any) => Promise<any>) | null} */
+let abrirCursoDentroDeNavegacao = null;
+/** @type {((arquivo: any) => Promise<any>) | null} */
+let abrirSessaoDentroDeNavegacao = null;
+
 const biblioteca = criarBiblioteca({
   autorizadas: autorizadasBiblioteca,
   lerTextoRotulos: async () => {
@@ -4450,6 +4472,7 @@ const biblioteca = criarBiblioteca({
   gravarTextoRotulos: async (texto) => {
     await invoke('casca_estudo_gravar', {nome: ARQUIVO_ROTULOS, texto});
   },
+  comNavegacao: (/** @type {any} */ fn) => livreSessoes.comNavegacao(fn),
   abrirEntrada: async (alvo) => {
     if (typeof alvo.session === 'string' && alvo.session.startsWith(PREFIXO_LEGADO)) {
       return abrirLegado(alvo.session, alvo.courseId);
@@ -4463,8 +4486,8 @@ const biblioteca = criarBiblioteca({
         ? metodosConfig.cursoAtivoConfig({activeCourseId: cursoAntesDoLivre?.courseId})?.id || destino
         : corrente;
     }
-    if (destino !== corrente) await deskReal.switchCourse(destino);
-    return await deskReal.openSession(alvo.session);
+    if (destino !== corrente) await (abrirCursoDentroDeNavegacao || deskReal.switchCourse)(destino);
+    return await (abrirSessaoDentroDeNavegacao || deskReal.openSession)(alvo.session);
   },
   idioma: () => idioma,
   registrarReal,
@@ -4679,6 +4702,8 @@ const deskReal = {
     return await invoke('casca_rotulos_get', {caminho});
   },
   pdfPageLabelsSave: async (/** @type {{path: string, offset: number | null}} */ pedido) => {
+    /* `pdf-page-labels-save` fiel (`pdf-host.cjs:68-69`). */
+    livreSessoes.afirmarSemMutacao();livreSessoes.afirmarSemNavegacao();
     garantirPdfLeitor(pedido.path);
     registrarReal('pdfPageLabelsSave', pedido.path);
     return await invoke('casca_rotulos_save', {caminho: pedido.path, offset: pedido.offset ?? null});
@@ -4918,6 +4943,9 @@ const deskReal = {
     if (!Number.isInteger(indicePainel) || indicePainel < 0 || indicePainel >= totalPaineis) {
       throw new Error('Leitor inválido.');
     }
+    /* `open-dropped-pdf` fiel (`pdf-host.cjs:42-46`): guardas antes de
+       validar o caminho e antes do `freeMutate` do ramo Livre. */
+    livreSessoes.afirmarSemMutacao();livreSessoes.afirmarSemNavegacao();
     const caminho = arquivo?.caminhoTauri
       || (arquivo?.name ? tomarCaminhoPendente(arquivo.name) : null)
       || (pendenteSolto && pendenteSolto.name === arquivo?.name ? pendenteSolto.path : null);
@@ -4947,6 +4975,8 @@ const deskReal = {
      no Rust, contar com o pdf.js da casca e só então conceder nesta
      sessão, devolvendo `{name, path, pages}` sem copiar o arquivo. */
   attachChatPDF: async (/** @type {any} */ arquivo) => {
+    /* `chat-attach-pdf` fiel (`boot-ipc-host.mts:98-100`): só `assertNoNav`. */
+    livreSessoes.afirmarSemNavegacao();
     const caminho = await caminhoDoArquivoChatPdf(arquivo);
     const validado = await invoke('casca_chat_pdf_validar', {caminho});
     const nome = validado?.name || arquivo?.name || 'PDF';
@@ -5007,6 +5037,8 @@ const deskReal = {
   /* Tutor real sobre o fake (B.3): métodos em apoio-shim.mjs. */
   ...criarMetodosTutor({
     tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
+    afirmarSemMutacao: () => livreSessoes.afirmarSemMutacao(),
+    afirmarSemNavegacao: () => livreSessoes.afirmarSemNavegacao(),
     geracaoServe: () => geracaoDoServe,
     tutorReal: () => configCasca?.tutorReal === true,
     /* R8-followup: o payload de abertura markeriza as imagens e popula o
@@ -5288,7 +5320,6 @@ novoCaminhoTutorApoio = deskReal.newSession;
     if (pedido.engine != null && pedido.engine !== 'opencode') {
       throw new Error(`new-session: recebido engine ${JSON.stringify(pedido.engine)}; esperado "opencode" ou null.`);
     }
-    await livreSessoes.esperarMutacao();
     lateral.suspender();
     hostRevisao?.cancelarTudo('session');
     geracaoRevisao += 1;
@@ -5309,7 +5340,6 @@ novoCaminhoTutorApoio = deskReal.newSession;
       if (livreSessoes.registrarPorToken(arquivo)) throw new Error('Conversa não encontrada.');
       return openSessionAntes19(arquivo);
     }
-    await livreSessoes.esperarMutacao();
     const registroToken = livreSessoes.registrarPorToken(arquivo);
     if (!registroToken) throw new Error('Conversa não encontrada.');
     if (registroToken.promotion?.status === 'promoted') {
@@ -5642,7 +5672,7 @@ async function abrirLegado(token, courseIdHint = '') {
   const dados = await leitorLegado.abrirConversa(token);
   const destino = dados.courseId || courseIdHint;
   if (destino && destino !== cursoAtualB7().id) {
-    try { await deskReal.switchCourse(destino); } catch (erro) {
+    try { await (abrirCursoDentroDeNavegacao || deskReal.switchCourse)(destino); } catch (erro) {
       registrarChamada('abrirLegado', `troca para ${destino} falhou: ${erro}`);
     }
   }
@@ -5771,6 +5801,21 @@ async function abrirLegado(token, courseIdHint = '') {
       return promptAntesLegado(carga);
     };
   }
+}
+
+/* Guarda de navegação fiel (`withHostNav`, desk-guards-host.cjs:46-52): os
+   canais públicos `new-session`, `open-session` e `switch-course` seguram a
+   navegação do começo ao fim; quem já está dentro de uma navegação (biblioteca
+   e leitor legado) chama as versões internas sem reentrar na guarda. */
+abrirCursoDentroDeNavegacao = deskReal.switchCourse;
+abrirSessaoDentroDeNavegacao = deskReal.openSession;
+{
+  const newSessionBaseNavegacao = deskReal.newSession;
+  const openSessionBaseNavegacao = deskReal.openSession;
+  const switchCourseBaseNavegacao = deskReal.switchCourse;
+  deskReal.newSession = (/** @type {any} */ opcoes) => livreSessoes.comNavegacao(() => newSessionBaseNavegacao(opcoes));
+  deskReal.openSession = (/** @type {any} */ arquivo) => livreSessoes.comNavegacao(() => openSessionBaseNavegacao(arquivo));
+  deskReal.switchCourse = (/** @type {any} */ id) => livreSessoes.comNavegacao(() => switchCourseBaseNavegacao(id));
 }
 
 /* B.11 fatia 11 (#9): os canais do diálogo no `desk` do renderer fiel

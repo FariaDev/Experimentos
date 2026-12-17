@@ -649,6 +649,10 @@ export function criarMetodosTutor(deps) {
       return true;
     },
     prompt: async (/** @type {any} */ payload) => {
+      /* `pi-prompt` fiel (`tutor-prompt-host.cjs:64-65`): as guardas vêm
+         antes de qualquer validação ou contato com o tutor. */
+      if (typeof deps.afirmarSemMutacao === 'function') deps.afirmarSemMutacao();
+      if (typeof deps.afirmarSemNavegacao === 'function') deps.afirmarSemNavegacao();
       if (!tutorLigado()) {
         registrarChamada('prompt', 'tutor desligado');
         return {sent: false, retryable: true, error: TEXTO_OPENCODE_AUSENTE};
