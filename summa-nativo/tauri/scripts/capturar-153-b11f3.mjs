@@ -12,7 +12,7 @@ import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-import {montarEstadoTravado} from './semente-estado-travado.mjs';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 import {extrairFonteDespejo} from './estrutural.mjs';
 
@@ -46,7 +46,7 @@ function semearRuntime() {
   rmSync(RUNTIME, {recursive: true, force: true});
   mkdirSync(path.join(RUNTIME, 'home'), {recursive: true});
   mkdirSync(path.join(RUNTIME, 'tmp'), {recursive: true});
-  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || Date.now();
+  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
   const montado = montarEstadoTravado('revisao-b7a', {
     lado: 'fiel', raiz: RUNTIME, tema, instanteMs,
     nomeCurso: CURSO_NOME, pastaCurso: 'curso-b11f3', vaultPath: RUNTIME,

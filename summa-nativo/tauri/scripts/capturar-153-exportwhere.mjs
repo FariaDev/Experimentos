@@ -18,7 +18,7 @@
    Saída: capturas-prova-b11exportwhere/153-{claro,escuro}-export-dialogo.png
    (+ -toast.png). Uso: node scripts/capturar-153-exportwhere.mjs [claro|escuro|ambos] */
 import {execFile, spawn} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
@@ -26,6 +26,7 @@ import {lancarAppIsolado,
   ambienteIsolado, argumentosElectronIsolados, conferirSementeSintetica,
   criarBaseIsolada, exigirMateriaSintetica,
 } from './isolamento-captura.mjs';
+import {definirTemaExportwhereFiel, presetExportwhereFiel} from './semente-estado-travado.mjs';
 
 const execFileP = promisify(execFile);
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -39,7 +40,6 @@ if (!TEMAS.length) {
   console.error(`tema=${JSON.stringify(argTema)}; esperado claro|escuro|ambos`);
   process.exit(2);
 }
-const CURSO_ID = 'curso-b1';
 const NOME_CURSO = 'Estudo (B.1)';
 /* Sessão sintética às 05:57 de hoje: o cabeçalho do chat nos dois lados
    lê o mesmo instante (`Sessão de 12/12, 05:57`), sem depender do relógio
@@ -95,45 +95,6 @@ async function prepararFonte(fonte) {
   if (!existsSync(path.join(fonte, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron'))) {
     throw new Error('Electron não instalado na cópia da fiel (dist ausente)');
   }
-}
-
-/**
- * Semeia a base isolada da fiel: runtime com desk.json SEM studyPlan
- * (mesa limpa fiel), userData com o config do cofre sintético e o cofre
- * com a pasta Summa que o host fiel sugere.
- * @param {{base: string, userDataDir: string, runtimeDir: string}} iso
- * @returns {{runtime: string, vault: string, pastaCurso: string, fake: string, sessao: string}}
- */
-function semear(iso) {
-  const runtime = iso.runtimeDir;
-  const vault = path.join(iso.base, 'vault-sintetico');
-  const pastaCurso = path.join(iso.base, 'curso-sintetico');
-  const fake = path.join(RAIZ, 'testes-fakes/fake-opencode.mjs');
-  mkdirSync(vault, {recursive: true});
-  mkdirSync(path.join(vault, 'Summa'), {recursive: true});
-  mkdirSync(pastaCurso, {recursive: true});
-  /* Nome legado `pi-<epoch>.jsonl`: é dele que o host fiel tira o
-     `started` da sessão (`sessionStartedFromPath`), então o cabeçalho lê
-     o mesmo instante sintético dos dois lados do par. */
-  const sessao = path.join(runtime, `pi-${inicioSessao}.jsonl`);
-  writeFileSync(sessao, '');
-  const desk = {
-    courseStates: {[CURSO_ID]: {session: sessao, sessions: [{path: sessao, started: inicioSessao, preview: 'sessão'}]}},
-    theme: 'light', bounds: {x: 0, y: 0, width: 1191, height: 763},
-    /* Mesa em português e sem a janela de novidades da versão (o
-       `pendingReleaseNotes` fiel compara com `releaseNotesSeen`): a
-       semente nasce como uma instalação já vista, igual à do porte. */
-    uiLanguage: 'pt-BR', releaseNotesSeen: '1.5.3',
-  };
-  mkdirSync(runtime, {recursive: true});
-  writeFileSync(path.join(runtime, 'desk.json'), JSON.stringify(desk));
-  writeFileSync(path.join(runtime, 'desk-ui.json'), JSON.stringify({sidebarWidth: 392}));
-  const config = {
-    vaultPath: vault, runtimePath: runtime, opencodePath: fake,
-    courses: [{id: CURSO_ID, name: NOME_CURSO, path: pastaCurso}],
-  };
-  writeFileSync(path.join(iso.userDataDir, 'config.json'), JSON.stringify(config, null, 1));
-  return {runtime, vault, pastaCurso, fake, sessao};
 }
 
 /**
@@ -205,12 +166,7 @@ async function fotografarTema(fonte, tema, iso, paths) {
   }
   /* O tema mora no desk.json desta execução (padrão dos capturar-153 da
      casa): reescreve antes do spawn, sem tocar no resto da semente. */
-  writeFileSync(path.join(paths.runtime, 'desk.json'), JSON.stringify({
-    courseStates: {[CURSO_ID]: {session: paths.sessao, sessions: [{path: paths.sessao, started: inicioSessao, preview: 'sessão'}]}},
-    theme: tema === 'escuro' ? 'dark' : 'light',
-    bounds: {x: 0, y: 0, width: 1191, height: 763},
-    uiLanguage: 'pt-BR', releaseNotesSeen: '1.5.3',
-  }));
+  definirTemaExportwhereFiel({runtimeDir: paths.runtime, inicioSessao, tema});
   const porta = 20000 + Math.floor(Math.random() * 20000);
   const titulo = `Summa — ${NOME_CURSO}`;
   const electron = path.join(fonte, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
@@ -286,7 +242,8 @@ async function principal() {
   }
   const iso = criarBaseIsolada('capturar-153-exportwhere');
   const fonte = path.join(iso.base, 'ref153');
-  const paths = semear(iso);
+  const fake = path.join(RAIZ, 'testes-fakes/fake-opencode.mjs');
+  const paths = presetExportwhereFiel({...iso, opencodePath: fake, inicioSessao});
   /* Guarda de semente antes do spawn: o config isolado é o sintético. */
   conferirSementeSintetica(iso.userDataDir, NOME_CURSO);
   console.log(`[isolamento] base=${iso.base} userData=${iso.userDataDir} (temporários, apagados no fim)`);
