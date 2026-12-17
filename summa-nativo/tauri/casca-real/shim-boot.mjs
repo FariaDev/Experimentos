@@ -16,7 +16,7 @@ import {admitirSessaoDaResposta, mensagemFalhaMcp, registrarMcpMesaNaPasta, sess
 import {ehUuidTutor, lerLojaTutor, normalizarLojaTutor, uuidDeterministicoDe} from './loja-tutor.mjs';
 import {aplicarCorrecoesPreMonoWebKit} from './pre-mono-shim.mjs';
 import {aplicarCorrecoesModelosRolagem, medirTextoLinhasModelos} from './modelos-rolagem-shim.mjs';
-import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, compilarSelecao, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, mensagemTutor, rotuloDataHoraTutor, selecaoDeMudanca, textosDoAssistente, tituloSessaoServidorTutor, usoDeContexto} from './tutor-fake.mjs';
+import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, compilarSelecao, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, lerHistoricoVisivelTutor, mensagemTutor, rotuloDataHoraTutor, selecaoDeMudanca, textosDoAssistente, tituloSessaoServidorTutor, usoDeContexto} from './tutor-fake.mjs';
 import {MSG_MODELO_ESCOLHA, MSG_MODELO_TROCADO, criarRecuperacaoModelo, erroDeTransporteTutor} from './tutor-falhas.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
@@ -1121,6 +1121,28 @@ let escopoLegadoVar = null;
    bloco do fim do boot; `abrirLegado` só roda depois dele. */
 let connectNormalTutor = null;
 
+/** Fatos comuns do prompt do tutor (principal e lateral): idioma do tutor,
+ *  Conferir, busca e matéria; o perfil é resolvido no Rust por
+ *  `casca_tutor_perfil` (`desk-prompts.cjs:182-186`). */
+function fatosDasInstrucoesTutor() {
+  return {
+    tutorLanguage: String(estadoEmMemoria?.tutorLanguage || 'follow'),
+    writingApp: String(estadoEmMemoria?.conferirApp?.app || ''),
+    webSearch: estadoEmMemoria?.webSearch === true,
+    courseId: String(estadoEmMemoria?.courseId || 'curso-b1'),
+    courseDir: '',
+    vaultPath: '',
+  };
+}
+
+/** Idioma do tutor como o `languageHost.tutorLanguage()` fiel: escolha
+ *  explícita ou o da UI quando "acompanhar" (`follow`). */
+function idiomaTutorAtual() {
+  const escolhido = normalizarIdiomaTutor(estadoEmMemoria?.tutorLanguage);
+  if (escolhido === 'en' || escolhido === 'pt-BR') return escolhido;
+  return String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR';
+}
+
 lateral = criarLateral({
   invoke, tutorHttp, garantirTutor, tutorLigado, registrarReal, registrarChamada, stubNomeado,
   dirCasca: () => String(configCasca?.dir || ''),
@@ -1131,10 +1153,7 @@ lateral = criarLateral({
   lerLateralLegado: () => (leitorLegado
     ? leitorLegado.listarLateral()
     : Promise.resolve({mapping: {}, descriptors: {}})),
-  historicoPrincipal: async (serverId) => {
-    const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?limit=100`);
-    return converterHistoricoTutor(resposta.payload);
-  },
+  historicoPrincipal: async (serverId) => await lerHistoricoVisivelTutor(tutorHttp, serverId),
   estudoAtual: estudoDoDom,
   estudoDesligado: () => configCasca?.desk?.studyContext === false,
   nomeCurso: () => String(estadoEmMemoria.courseName || 'Estudo (B.1)'),
@@ -1151,6 +1170,8 @@ lateral = criarLateral({
      host fiel, só com caminhos admitidos no restore/diálogo/bandeja. */
   xoppPermitido: (xopp) => conjuntoXopp.tem(xopp),
   idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
+  idiomaTutor: () => idiomaTutorAtual(),
+  instrucoesFatos: async () => fatosDasInstrucoesTutor(),
   modeloPrincipal: () => (selecaoTutor ? `${selecaoTutor.provider}/${selecaoTutor.id}` : null),
   tradutorPrincipalOcupado: () => tradutorTutor.ocupado(),
   cartao: () => obterCartaoB7(),
@@ -4903,6 +4924,9 @@ const deskReal = {
     /* R8-followup: o payload de abertura markeriza as imagens e popula o
        `history-media.json` no Rust, como o `markerize` fiel do connect. */
     markerizarHistorico,
+    /* O `get_messages` do lateral no `pi-connect` fiel (`tutor-session-ipc.cjs:64`):
+       o connect do tutor sincroniza o histórico do lateral com o servidor. */
+    sincronizarHistoricoLateral: () => lateral.sincronizarHistoricoNoConnect(),
     /* R10: a loja de sessões (`tutor-sessoes.json`) conta falha/sucesso no
        mesmo watchdog do save principal. */
     registrarFalhaGravacao, registrarGravacaoOk,
@@ -4947,11 +4971,7 @@ const deskReal = {
     /* Idioma do tutor como o `languageHost.tutorLanguage()` fiel: escolha
        explícita ou o da UI quando "acompanhar" (`follow`); a nota do MCP
        indisponível usa `tutorT`, não o idioma da tela. */
-    idiomaTutor: () => {
-      const escolhido = normalizarIdiomaTutor(estadoEmMemoria?.tutorLanguage);
-      if (escolhido === 'en' || escolhido === 'pt-BR') return escolhido;
-      return String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR';
-    },
+    idiomaTutor: () => idiomaTutorAtual(),
     fatosExportacao: () => {
       const cursoId = String(estadoEmMemoria.courseId || 'curso-b1');
       const emIngles = String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en';
@@ -4981,15 +5001,7 @@ const deskReal = {
           : loja.sessions.find((/** @type {any} */ s) => s?.id === loja.current);
         if (alvo && typeof alvo.importedTranscript === 'string') transcript = alvo.importedTranscript;
       } catch { /* sem loja: instruções seguem sem transcript, como sessão própria */ }
-      return {
-        tutorLanguage: String(estadoEmMemoria?.tutorLanguage || 'follow'),
-        writingApp: String(estadoEmMemoria?.conferirApp?.app || ''),
-        webSearch: estadoEmMemoria?.webSearch === true,
-        courseId: String(estadoEmMemoria?.courseId || 'curso-b1'),
-        courseDir: '',
-        vaultPath: '',
-        transcript,
-      };
+      return {...fatosDasInstrucoesTutor(), transcript};
     },
   }),
   /* GeoGebra real (B.4): métodos em ggb-quadro.mjs. */

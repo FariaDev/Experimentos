@@ -1,9 +1,11 @@
 // @ts-check
-import {criarTradutorTutor, idDoFioDeMensagem, mensagemTutor, tituloSessaoServidorTutor} from './tutor-fake.mjs';
+import {criarTradutorTutor, idDoFioDeMensagem, lerHistoricoVisivelTutor, mensagemTutor, tituloSessaoServidorTutor} from './tutor-fake.mjs';
 import {classificarRespostaHttp} from './tutor-falhas.mjs';
-import {TEXTO_OPENCODE_AUSENTE, abrirConversaNoServe, pastaDaConversa} from './apoio-shim.mjs';
-import {garantirMcpMesaNaPasta, mensagemFalhaMcp, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
+import {TEXTO_OPENCODE_AUSENTE, abrirConversaNoServe, pastaDaConversa, publicarInstrucoesTutor} from './apoio-shim.mjs';
+import {comporPromptTutor, garantirMcpMesaNaPasta, mensagemFalhaMcp, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
+import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
 import {ehUuidTutor, uuidDeterministicoDe} from './loja-tutor.mjs';
+import {markTutorPrompt, visibleHistory} from './src/agents/tutor-prompt-text.mjs';
 
 /* Chat lateral do porte (B.11 fatia 5): o manager da 1.5.3
    (`desk/sidechat-manager.cjs` + `desk/sidechat-store.cjs` +
@@ -218,6 +220,8 @@ export function refsLimpasLateral(raw, t) {
  *   modeloPrincipal: () => string | null, tradutorPrincipalOcupado: () => boolean,
  *   cartao: () => any, definirSessaoCartaoForcada: (sessao: string | null) => void,
  *   recusaRodada?: () => string | null | Promise<string | null>, agora?: () => number, uuid?: () => string,
+ *   instrucoesFatos?: () => Record<string, unknown> | Promise<Record<string, unknown>>,
+ *   idiomaTutor?: () => string,
  *   lerLateralLegado?: () => Promise<{mapping: Record<string, string>, descriptors: Record<string, any>}>}} deps a fiação do shim
  * @returns {Record<string, any>} o host do lateral para o shim montar
  */
@@ -270,6 +274,38 @@ export function criarLateral(deps) {
     }});
   }
 
+  /** O prompt do lateral da fiel (`prepareOpenCodeSide`, `tutor-engine-host.cjs:257-260`):
+   *  o MESMO `openCodePrompt` da principal com `sidechat:true`
+   *  (`desk-prompts.cjs:182-186`) — base + motor + sessão lateral + perfil, sem
+   *  transcrição/ofertas/web — e a nota quando o MCP da pasta não conectou
+   *  (`opencode-tutor-host.cjs:199`, `opencode-adapter.cjs:222-229`). */
+  async function montarPromptDoLateral(/** @type {any} */ descritor) {
+    const fatos = typeof deps.instrucoesFatos === 'function' ? await deps.instrucoesFatos() : {};
+    const base = await montarInstrucoesTutor({
+      ...(fatos && typeof fatos === 'object' ? fatos : {}),
+      invoke: deps.invoke, sidechat: true, transcript: '',
+    });
+    const idiomaNota = typeof deps.idiomaTutor === 'function' ? deps.idiomaTutor() : idioma();
+    return comporPromptTutor(base, {mcpIndisponivel: mcpIndisponivelPorLateral.has(descritor.id), idioma: idiomaNota});
+  }
+
+  /** Publica o prompt do lateral no canal de instruções da sessão, depois do
+   *  MCP e do admit, como o `publishTutorPrompt` fiel (`opencode-adapter.cjs:186,233-239`);
+   *  falha do canal cai no prefixo do primeiro envio (`:393-400`). */
+  async function publicarPromptDoLateral(/** @type {any} */ entrada) {
+    const descritor = entrada.descriptor;
+    const serverId = String(descritor.nativeSessionId || '');
+    if (!serverId) return false;
+    const texto = await montarPromptDoLateral(descritor);
+    entrada.promptLateral = texto;
+    entrada.prefixoArmado = false;
+    const publicou = await publicarInstrucoesTutor({
+      tutorHttp: deps.tutorHttp, serverId, texto, registrarReal: deps.registrarReal || (() => {}),
+    }).catch(() => false);
+    entrada.instrucoesModo = publicou ? 'channel' : 'prefix';
+    return publicou;
+  }
+
   async function registrarMcpDoLateral(/** @type {any} */ descritor, /** @type {string} */ pasta) {
     const desfecho = await registrarMcpMesaNaPasta({
       invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta,
@@ -289,10 +325,17 @@ export function criarLateral(deps) {
       invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta,
       registrarReal: deps.registrarReal || (() => {}), registrarChamada: deps.registrarChamada || (() => {}),
     });
-    if (desfecho?.connected === true) mcpIndisponivelPorLateral.delete(descritor.id);
+    const disponivel = desfecho?.connected === true;
+    if (disponivel) mcpIndisponivelPorLateral.delete(descritor.id);
     else {
       mcpIndisponivelPorLateral.add(descritor.id);
       if (!eraIndisponivel) avisarMcpFalhoLateral(descritor, desfecho);
+    }
+    /* `ensureMesaMcp` fiel (`opencode-mcp-recovery.cjs:25-38`): só republica
+       quando a disponibilidade do MCP mudou desde o último registro. */
+    const entrada = entradas.get(descritor.id);
+    if (entrada && entrada.descriptor === descritor && eraIndisponivel !== !disponivel) {
+      await publicarPromptDoLateral(entrada);
     }
     return desfecho;
   }
@@ -411,10 +454,14 @@ export function criarLateral(deps) {
     return true;
   }
 
-  /** A projeção de exibição (`displayMessages` fiel): a fala do usuário sem o envelope. */
-  function mensagensVisiveis(descritor) {
+  /** A projeção de exibição (`displayMessages` fiel): primeiro
+   *  `visibleHistory` tira o prompt marcado ou antigo (`opencode-adapter.cjs:429-431`,
+   *  `service.cjs:295`, `tutor-prompt-text.mjs:118-129`) e depois
+   *  `displayUserText` corta o envelope (a fala do usuário sem o envelope). */
+  function mensagensVisiveis(descritor, prompt = '') {
     const idiomaAtual = idioma();
-    return (Array.isArray(descritor.messages) ? descritor.messages : []).map((mensagem) => {
+    const lista = Array.isArray(descritor.messages) ? descritor.messages : [];
+    return visibleHistory(lista, prompt).map((mensagem) => {
       if (!ehObjetoLateral(mensagem) || mensagem.role !== 'user' || !Array.isArray(mensagem.content)) return mensagem;
       return {
         ...mensagem,
@@ -423,6 +470,26 @@ export function criarLateral(deps) {
           : parte)),
       };
     });
+  }
+
+  /** Sincroniza o histórico do lateral com o servidor como o `get_messages`
+   *  fiel (`tutor-session-ipc.cjs:62-65`, `opencode-adapter.cjs:429-431`,
+   *  `service.cjs:294-295`, `sidechat-engine.cjs:87-93`,
+   *  `opencode-tutor-host.cjs:178-199`): lê `GET /api/session/<ses>/message`
+   *  com `visibleHistory`; falha de rede/HTTP vira lista vazia e lista vazia
+   *  ou menor que o descritor mantém o descritor, como
+   *  `const list=await this.adapter.history().catch(()=>[]); if(list.length&&(!this.messages.length||(this.adapter.historyComplete!==false&&list.length>=this.messages.length))){this.messages=list;this._saveMessages();}`
+   *  (`service.cjs:294-295`). */
+  async function sincronizarHistoricoDoLateral(entrada) {
+    const descritor = entrada.descriptor;
+    if (descritor.legado === true || descritor.engine !== 'opencode') return;
+    const serverId = String(descritor.nativeSessionId || '');
+    if (!serverId) return;
+    const lista = await lerHistoricoVisivelTutor(deps.tutorHttp, serverId, String(entrada.promptLateral || '')).catch(() => []);
+    const atuais = Array.isArray(descritor.messages) ? descritor.messages : [];
+    if (!lista.length || (atuais.length && lista.length < atuais.length)) return;
+    descritor.messages = lista;
+    await salvarDescritor(descritor);
   }
 
   /* O tradutor do canal lateral: segunda instância do tradutor do fake, com
@@ -521,6 +588,7 @@ export function criarLateral(deps) {
     return {
       descriptor: descritor, channelReady: false, warming: null,
       pending: new Set(), pendingUser: null, settledTurn: null, generation: 0,
+      instrucoesModo: '', prefixoArmado: false, promptLateral: '',
     };
   }
 
@@ -614,6 +682,10 @@ export function criarLateral(deps) {
       }
       sessoesProntas.add(idSessao);
     }
+    /* Publica o prompt do lateral no canal de instruções da sessão, depois do
+       MCP e do admit (`openSession`/`publishTutorPrompt` fiel,
+       `opencode-adapter.cjs:171-189,233-239`). */
+    await publicarPromptDoLateral(entrada);
     entrada.channelReady = true;
     idCorrente = descritor.id;
     deps.registrarReal('sidechatCanal', `sessão ${descritor.nativeSessionId} do lateral ${descritor.id} pronta no fake`);
@@ -729,7 +801,7 @@ export function criarLateral(deps) {
       id: descritor.id,
       engine: typeof descritor.engine === 'string' && descritor.engine ? descritor.engine : 'opencode',
       model: typeof descritor.model === 'string' && descritor.model ? descritor.model : null,
-      messages: mensagensVisiveis(descritor),
+      messages: mensagensVisiveis(descritor, String(entrada.promptLateral || '')),
       draft: typeof descritor.draft === 'string' ? descritor.draft : '',
       busy: (entrada.channelReady && descritor.id === idCorrente && tradutorLateral.ocupado())
         || descritor.delivery?.status === 'transmitting',
@@ -844,6 +916,14 @@ export function criarLateral(deps) {
     const texto = falada || (imagens.length ? t('send.imageOnly') : '');
     const envelope = [incluirContexto ? contexto.digest : (nota ? CONTEXT_START : ''), nota].filter(Boolean).join('\n');
     const mensagem = envelope ? `${envelope}${CONTEXT_END_MARKER}${texto}` : texto;
+    /* Sem canal de instruções, o adaptador fiel cola o prompt marcado no
+       primeiro envio (`instructionMode==='prefix' && !prefixArmed`,
+       `opencode-adapter.cjs:393-394`; formato `markTutorPrompt`,
+       `tutor-prompt-text.mjs:7-8,40-42`); a recusa desarma para a tentativa
+       seguinte (`onRefused`, `:400`). */
+    const prefixo = entrada.instrucoesModo === 'prefix' && !entrada.prefixoArmado ? String(entrada.promptLateral || '') : '';
+    if (prefixo) entrada.prefixoArmado = true;
+    const textoDoFio = prefixo ? markTutorPrompt(prefixo, mensagem) : mensagem;
     const promptId = uuid();
     const cadernosVisiveis = (Array.isArray(input.notebooks) ? input.notebooks : []).slice(0, 4)
       .map((item) => ({nome: String(item?.nome || '').slice(0, 200), pagina: Math.max(1, Math.trunc(Number(item?.pagina)) || 1)}))
@@ -863,10 +943,10 @@ export function criarLateral(deps) {
     /* O corpo do /prompt não leva `model` na 1.5.3 (opencode-adapter.cjs:396):
        o modelo do lateral foi por POST /model ou na criação. */
     const corpo = {
-      id: idDoFioDeMensagem(promptId), text: mensagem, resume: true,
+      id: idDoFioDeMensagem(promptId), text: textoDoFio, resume: true,
       ...(imagens.length ? {files: imagens} : {}),
     };
-    deps.registrarReal('sidechatPrompt', `${mensagem.slice(0, 60)} [imagens=${imagens.length} contexto=${incluirContexto ? 1 : 0}]`);
+    deps.registrarReal('sidechatPrompt', `${mensagem.slice(0, 60)} [imagens=${imagens.length} contexto=${incluirContexto ? 1 : 0} prefixo=${prefixo ? 1 : 0}]`);
     let resposta;
     try {
       resposta = await deps.tutorHttp('POST', `/api/session/${encodeURIComponent(descritor.nativeSessionId)}/prompt`, corpo);
@@ -886,6 +966,7 @@ export function criarLateral(deps) {
          `err.opencode.refused`; o resto mantém a bolha, marca uncertain e
          devolve `err.opencode.unconfirmed` (nunca reenvia sozinho). */
       tradutorLateral.recusar();
+      if (prefixo) entrada.prefixoArmado = false;
       if (!aindaVivo()) return interrompido(true);
       const recusada = desfecho === 'recusa';
       if (recusada && entrada.pendingUser === falaUsuario) {
@@ -1225,6 +1306,15 @@ export function criarLateral(deps) {
     temSessao: (/** @type {unknown} */ id) => typeof id === 'string' && entradas.has(id),
     tradutorOcupado: () => tradutorLateral.ocupado(),
     fecharSse: () => tradutorLateral.fecharSse(),
+    /* O `get_messages` fiel chamado no `pi-connect` (`tutor-session-ipc.cjs:62-65`):
+       o connect do tutor sincroniza o histórico dos laterais abertos com o
+       servidor, com a condição/erro de `service.cjs:294-295`. A leitura do
+       lateral (`sidechat-manager.cjs:499-503`) segue sem tocar no motor. */
+    sincronizarHistoricoNoConnect: async () => {
+      for (const entrada of [...entradas.values()]) {
+        await sincronizarHistoricoDoLateral(entrada);
+      }
+    },
   };
 }
 

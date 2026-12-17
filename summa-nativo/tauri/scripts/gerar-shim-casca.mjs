@@ -31,6 +31,7 @@ const MODULOS_EMBUTIDOS = [
   'src/opencode-providers-state.mjs',
   'src/study/study-plan.mjs',
   'tutor-falhas.mjs',
+  'src/agents/tutor-prompt-text.mjs',
   'tutor-fake.mjs',
   'tutor-mcp-shim.mjs',
   'loja-tutor.mjs',

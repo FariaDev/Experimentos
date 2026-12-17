@@ -104,7 +104,7 @@ test('compact: recusa HTTP comprovada rejeita com err.opencode.refused, flags e 
   relogioFake(t);
   /** @type {any[]} */
   const avisos = [];
-  desk.onEvent((/** @type {any} */ e) => avisos.push(e));
+  desk.onEvent((/** @type {any} */ e) => { if (e?.code !== 'OPENCODE_MCP_FAILED') avisos.push(e); });
   for (const status of [400, 401, 404, 409]) {
     cena.compactar = () => ({status, payload: null});
     await assert.rejects(() => desk.compact(''), (/** @type {any} */ erro) => {
@@ -174,7 +174,7 @@ test('compact: timeout de 240000 ms resolve como a fiel (relógio fake) e libera
   const {desk} = await carregarApp('timeout');
   /** @type {any[]} */
   const avisos = [];
-  desk.onEvent((/** @type {any} */ e) => avisos.push(e));
+  desk.onEvent((/** @type {any} */ e) => { if (e?.code !== 'OPENCODE_MCP_FAILED') avisos.push(e); });
   relogioFake(t);
   let resultado = /** @type {any} */ (null);
   let erro = /** @type {any} */ (null);

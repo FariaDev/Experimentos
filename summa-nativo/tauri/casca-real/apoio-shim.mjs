@@ -5,9 +5,10 @@
    para ele caber no teto de linhas. Funções de fiação: quem chama entra
    por parâmetro. */
 import {providerView} from './src/opencode-providers-state.mjs';
-import {converterHistoricoTutor, idDoFioDeMensagem, mensagemTutor, rotuloDataHoraTutor, tituloSessaoServidorTutor} from './tutor-fake.mjs';
+import {converterHistoricoTutor, historicoVisivelDoPayload, idDoFioDeMensagem, lerHistoricoVisivelTutor, mensagemTutor, rotuloDataHoraTutor, tituloSessaoServidorTutor} from './tutor-fake.mjs';
 import {MSG_COMPACTACAO_INCONFIRMADA, MSG_COMPACTACAO_OCUPADA, MSG_COMPACTACAO_RECUSADA, classificarRespostaHttp} from './tutor-falhas.mjs';
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
+import {markTutorPrompt} from './src/agents/tutor-prompt-text.mjs';
 import {admitirSessaoDaResposta, comporPromptTutor, garantirMcpMesaNaPasta, mensagemFalhaMcp, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
 import {lerLojaTutor} from './loja-tutor.mjs';
 
@@ -422,6 +423,106 @@ export async function abrirConversaNoServe(opcoes) {
   return {pasta, mcp, idSessao};
 }
 
+const LIMITE_PADRAO_INSTRUCOES_BYTES = 7000;
+const CHAVE_MESA_INSTRUCAO = /^mesa(?:\.\d+)?$/;
+
+/** @param {unknown} resposta @returns {boolean} */
+function instrucaoAceita(resposta) {
+  const status = Number(/** @type {any} */ (resposta)?.status);
+  return Number.isFinite(status) && status >= 200 && status < 300;
+}
+
+/**
+ * Pedaços do prompt em até `maxBytes` UTF-8 (`chunksOf` fiel,
+ * `opencode-instructions.cjs:21-34`); null se um caractere sozinho não cabe.
+ * @param {unknown} texto @param {number} maxBytes
+ * @returns {string[]|null}
+ */
+function fatiarInstrucaoEmBytes(texto, maxBytes) {
+  const origem = String(texto || '');
+  /** @type {string[]} */
+  const partes = [];
+  let resto = origem;
+  while (resto) {
+    let fim = resto.length;
+    while (fim > 0 && tamanhoUtf8(resto.slice(0, fim)) > maxBytes) fim -= 1;
+    if (!fim) return null;
+    partes.push(resto.slice(0, fim));
+    resto = resto.slice(fim);
+  }
+  return partes;
+}
+
+/**
+ * Apaga entradas `mesa`/`mesa.N` que sobraram de uma publicação anterior
+ * (`deleteStale` fiel, `opencode-instructions.cjs:60-73`).
+ * @param {(m: string, r: string, c?: unknown) => Promise<any>} tutorHttp
+ * @param {string} base rota `/instructions/entries` da sessão
+ * @param {Set<string>} manter chaves da publicação atual
+ */
+async function apagarInstrucoesObsoletas(tutorHttp, base, manter) {
+  const listada = await tutorHttp('GET', base).catch(() => null);
+  const payload = listada?.payload;
+  const data = instrucaoAceita(listada) && payload && typeof payload === 'object' && !Array.isArray(payload)
+    && Array.isArray(payload.data) ? payload.data : [];
+  for (const entrada of data) {
+    const chave = String(entrada?.key || '');
+    if (!CHAVE_MESA_INSTRUCAO.test(chave) || manter.has(chave)) continue;
+    await tutorHttp('DELETE', `${base}/${encodeURIComponent(chave)}`).catch(() => {});
+  }
+}
+
+/**
+ * Publica o prompt no canal em fatias de até `limiteBytes`; em 413 refaz com
+ * o `maxBytes` informado pelo servidor ou metade do teto atual
+ * (`publishSessionInstructions` fiel, `opencode-instructions.cjs:85-103`).
+ * @param {{tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>, base: string, texto: string, limiteBytes: number}} opcoes
+ * @returns {Promise<{publicou: boolean, entradas: number}>}
+ */
+async function publicarInstrucoesEmFatias({tutorHttp, base, texto, limiteBytes}) {
+  const partes = fatiarInstrucaoEmBytes(texto, limiteBytes);
+  if (!partes || !partes.length) return {publicou: false, entradas: 0};
+  /** @type {string[]} */
+  const chaves = [];
+  for (let indice = 0; indice < partes.length; indice += 1) {
+    const chave = indice === 0 ? 'mesa' : `mesa.${indice}`;
+    const rota = `${base}/${encodeURIComponent(chave)}`;
+    let resposta = await tutorHttp('PUT', rota, {value: partes[indice]}).catch(() => null);
+    if (resposta?.status === 400) {
+      resposta = await tutorHttp('PUT', rota, {value: {text: partes[indice]}}).catch(() => null);
+    }
+    if (resposta?.status === 413 && limiteBytes > 512) {
+      const payload = resposta.payload;
+      const informado = Number(payload && typeof payload === 'object' && !Array.isArray(payload) ? payload.maxBytes : 0);
+      const proximo = informado >= 512 && informado < limiteBytes ? informado : Math.floor(limiteBytes / 2);
+      return publicarInstrucoesEmFatias({tutorHttp, base, texto, limiteBytes: proximo});
+    }
+    if (!instrucaoAceita(resposta)) return {publicou: false, entradas: 0};
+    chaves.push(chave);
+  }
+  await apagarInstrucoesObsoletas(tutorHttp, base, new Set(chaves));
+  return {publicou: true, entradas: chaves.length};
+}
+
+/**
+ * Publica o prompt do tutor no canal de instruções da sessão (`mesa`, `mesa.1`…),
+ * espelho fiel de `publishSessionInstructions` (`opencode-instructions.cjs:85-103`):
+ * fatias de até 7000 bytes UTF-8 em `PUT …/instructions/entries/<chave>` com
+ * `{value: parte}` (e `{value:{text: parte}}` quando o servidor responde 400);
+ * em 413 reduz o teto para o `maxBytes` informado ou metade até caber (`:93-97`);
+ * ao final apaga entradas `mesa*` obsoletas (`deleteStale`, `:60-73,101`).
+ * Devolve false quando o canal não existe/recusa; quem chama usa o prefixo marcado.
+ * @param {{tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>, serverId: string, texto: string, registrarReal?: (n: string, d: unknown) => void}} opcoes
+ * @returns {Promise<boolean>}
+ */
+export async function publicarInstrucoesTutor({tutorHttp, serverId, texto, registrarReal = () => {}}) {
+  const base = `/api/experimental/session/${encodeURIComponent(serverId)}/instructions/entries`;
+  const publicou = await publicarInstrucoesEmFatias({tutorHttp, base, texto, limiteBytes: LIMITE_PADRAO_INSTRUCOES_BYTES});
+  if (!publicou.publicou) return false;
+  registrarReal('instrucoes', `prompt base publicado no canal de instruções (${publicou.entradas} entrada(s))`);
+  return true;
+}
+
 /**
  * Métodos `desk.*` do tutor fake (B.3) para espalhar no objeto do shim:
  * cada um só é real com o fake ligado; desligado, devolve o stub nomeado
@@ -459,7 +560,8 @@ export async function abrirConversaNoServe(opcoes) {
  *   idiomaUi?: () => string, idiomaTutor?: () => string,
  *   fatosExportacao?: () => {cursoId: string, cursoNome: string},
  *   capturarDisponivel?: () => boolean,
- *   markerizarHistorico?: (mensagens: any[], sessao: string) => Promise<any[]>}} deps a fiação do shim
+ *   markerizarHistorico?: (mensagens: any[], sessao: string) => Promise<any[]>,
+ *   sincronizarHistoricoLateral?: () => Promise<void>}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
  */
 export function criarMetodosTutor(deps) {
@@ -506,6 +608,14 @@ export function criarMetodosTutor(deps) {
   const mcpIndisponivelPorPasta = new Set();
   /** Estado da nota do MCP já publicado no prompt de cada sessão. */
   const mcpNotaPublicadaPorSessao = new Map();
+  /** Último estado do MCP sincronizado no prompt de cada sessão (canal ou prefixo). */
+  const mcpEstadoSincronizadoPorSessao = new Map();
+  /** Modo de instruções por sessão como o `instructionMode` fiel (`opencode-adapter.cjs:233-239`). */
+  const modoInstrucoesPorSessao = new Map();
+  /** Sessões cujo prefixo marcado já foi armado neste bind (`prefixArmed` fiel, `opencode-adapter.cjs:393-394`). */
+  const prefixoArmadoPorSessao = new Set();
+  /** Último prompt montado por sessão, para `visibleHistory` na leitura (`opencode-adapter.cjs:429-431`). */
+  const promptPorSessao = new Map();
   const chaveMcpDaPasta = (/** @type {string} */ pasta) => `${deps.geracaoServe?.() ?? 0}\0${pasta}`;
   const chaveNotaDaSessao = (/** @type {string} */ sessao) => `${deps.geracaoServe?.() ?? 0}\0${sessao}`;
   function anotarMcpDaPasta(/** @type {string} */ pasta, /** @type {any} */ desfecho) {
@@ -664,10 +774,11 @@ export function criarMetodosTutor(deps) {
   }
 
   /** As mensagens da conversa vindas do servidor (o resumo da compactação
-   *  não entra: o `normalizeHistory` fiel pula o registro — B.11/B8#6). */
+   *  não entra: o `normalizeHistory` fiel pula o registro — B.11/B8#6) na
+   *  projeção visível fiel (`visibleHistory`, `opencode-adapter.cjs:429-431`,
+   *  `service.cjs:294-295`). */
   async function historicoConvertido(serverId) {
-    const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?limit=100`).catch(() => null);
-    return resposta?.status === 200 ? converterHistoricoTutor(resposta.payload) : [];
+    return await lerHistoricoVisivelTutor(tutorHttp, serverId, promptPorSessao.get(chaveNotaDaSessao(serverId)) || '');
   }
 
   /* R8-followup: o payload de tela do connect/openSession leva as imagens
@@ -693,42 +804,36 @@ export function criarMetodosTutor(deps) {
 
   /** Publica o prompt do tutor no canal de instruções da sessão (`mesa`, `mesa.1`…). */
   async function publicarInstrucoes(serverId, texto) {
-    const base = `/api/experimental/session/${encodeURIComponent(serverId)}/instructions/entries`;
-    /** @type {string[]} */
-    const partes = [];
-    let resto = texto;
-    while (resto) {
-      let fim = resto.length;
-      while (fim > 0 && tamanhoUtf8(resto.slice(0, fim)) > 7000) fim -= 1;
-      if (!fim) return false;
-      partes.push(resto.slice(0, fim));
-      resto = resto.slice(fim);
-    }
-    for (let indice = 0; indice < partes.length; indice += 1) {
-      const chave = indice === 0 ? 'mesa' : `mesa.${indice}`;
-      let resposta = await tutorHttp('PUT', `${base}/${chave}`, {value: partes[indice]}).catch(() => null);
-      if (resposta?.status === 400) {
-        resposta = await tutorHttp('PUT', `${base}/${chave}`, {value: {text: partes[indice]}}).catch(() => null);
-      }
-      if (!resposta || (resposta.status !== 200 && resposta.status !== 204)) return false;
-    }
-    registrarReal('instrucoes', `prompt base publicado no canal de instruções (${partes.length} entrada(s))`);
-    return true;
+    return publicarInstrucoesTutor({tutorHttp, serverId, texto, registrarReal});
   }
 
   /**
    * Sincroniza o prompt do tutor antes do envio, como o `publishTutorPrompt`
-   * do adaptador fiel: publica quando a sessão ainda não foi instruída, quando
-   * a disponibilidade do MCP mudou ou quando este processo ainda não registrou
-   * a última publicação. Falha do canal devolve o prefixo para o envio.
+   * do adaptador fiel (`opencode-adapter.cjs:233-239`): publica quando a
+   * sessão ainda não foi instruída ou quando a disponibilidade do MCP mudou.
+   * Falha do canal devolve o prompt para o prefixo marcado do primeiro envio
+   * (`:393-400`, `markTutorPrompt` em `tutor-prompt-text.mjs:40-42`); o
+   * `prefixArmed` fiel arma uma vez e desarma na recusa.
    */
   async function sincronizarPromptTutor(descricao, pasta, serverId, loja) {
     const chave = chaveNotaDaSessao(serverId);
     const indisponivel = mcpIndisponivelNaPasta(pasta);
-    if (descricao.instruida && mcpNotaPublicadaPorSessao.get(chave) === indisponivel) return '';
+    const modo = modoInstrucoesPorSessao.get(chave) || '';
+    const sincronizado = descricao.instruida || modo === 'prefix';
+    if (sincronizado && mcpEstadoSincronizadoPorSessao.get(chave) === indisponivel) {
+      if (modo === 'prefix' && !prefixoArmadoPorSessao.has(chave)) return promptPorSessao.get(chave) || '';
+      return '';
+    }
     const texto = await montarPromptTutor(serverId, pasta);
+    promptPorSessao.set(chave, texto);
+    prefixoArmadoPorSessao.delete(chave);
     const publicou = await publicarInstrucoes(serverId, texto).catch(() => false);
-    if (!publicou) return `${texto}\n\n`;
+    mcpEstadoSincronizadoPorSessao.set(chave, indisponivel);
+    if (!publicou) {
+      modoInstrucoesPorSessao.set(chave, 'prefix');
+      return texto;
+    }
+    modoInstrucoesPorSessao.set(chave, 'channel');
     mcpNotaPublicadaPorSessao.set(chave, indisponivel);
     if (!descricao.instruida) {
       descricao.instruida = true;
@@ -779,7 +884,15 @@ export function criarMetodosTutor(deps) {
           registrarReal('connect', 'sessão, modelos e medidor pelo OpenCode local');
           await garantirTutor();
           registrarReal('onEvent', 'ouvintes do turno sobre o SSE do OpenCode');
-          return await cargaDaSessao();
+          const carga = await cargaDaSessao();
+          /* `pi-connect` fiel (`tutor-session-ipc.cjs:62-65`): o `get_messages`
+             do lateral é acionado no connect do tutor, com a condição/erro de
+             `service.cjs:294-295`; a leitura do lateral não toca o motor
+             (`sidechat-manager.cjs:499-503`). */
+          if (typeof deps.sincronizarHistoricoLateral === 'function') {
+            await deps.sincronizarHistoricoLateral();
+          }
+          return carga;
         })().finally(() => { connectEmVoo = null; });
       }
       return connectEmVoo;
@@ -860,9 +973,12 @@ export function criarMetodosTutor(deps) {
       const imagens = partesDeImagem(payload);
       const textoBase = typeof payload?.text === 'string' ? payload.text : '';
       const textoImagem = !textoBase.trim() && imagens.length ? 'Responda de acordo com a imagem que mandei.' : textoBase;
-      const texto = [prefixoInstrucoes + textoImagem,
+      const textoDaFala = [textoImagem,
         contexto.bloco ? `\n\n${contexto.bloco}` : '',
         pdfs ? `\n\n${pdfs}` : '', peca, blocoMencoes].join('');
+      const chaveDaSessao = chaveNotaDaSessao(serverId);
+      if (prefixoInstrucoes) prefixoArmadoPorSessao.add(chaveDaSessao);
+      const texto = prefixoInstrucoes ? markTutorPrompt(prefixoInstrucoes, textoDaFala) : textoDaFala;
       registrarReal('prompt', `${texto.slice(0, 60)} [imagens=${imagens.length} refs=${contexto.bloco ? 1 : 0} pdfs=${pdfs ? 1 : 0}]`);
       const modelos = await lerCatalogoTutor().catch(() => []);
       const selecao = await selecaoCorrenteTutor(modelos).catch(() => null);
@@ -894,6 +1010,7 @@ export function criarMetodosTutor(deps) {
       const desfecho = classificarRespostaHttp(aceito, resposta.status);
       if (desfecho !== 'aceita') {
         tradutorTutor.recusar();
+        if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
         if (desfecho === 'recusa') {
           return {
             sent: false, retryable: true, uncertain: false,
@@ -1102,7 +1219,7 @@ export function criarMetodosTutor(deps) {
         registrarReal('exportChat', `mensagens da sessão HTTP ${resposta?.status ?? 'erro de rede'}`);
         throw Error(rotulos.registroIndisponivel);
       }
-      const mensagens = converterHistoricoTutor(resposta.payload);
+      const mensagens = historicoVisivelDoPayload(resposta.payload, promptPorSessao.get(chaveNotaDaSessao(String(descricao.nativeSessionId || ''))) || '');
       const fatos = typeof deps.fatosExportacao === 'function' ? deps.fatosExportacao() : {cursoId: '', cursoNome: ''};
       const cursoNome = String(fatos.cursoNome || '') || String(fatos.cursoId || '') || rotulos.fallbackCourse;
       const agora = new Date();
@@ -1267,11 +1384,14 @@ export function criarMetodosTutor(deps) {
       if (typeof deps.iniciarEntrega === 'function') deps.iniciarEntrega();
       await garantirMcpNaPasta(pasta, String(descricao.path || ''));
       const prefixoInstrucoes = await sincronizarPromptTutor(descricao, pasta, serverId, loja);
+      const chaveDaSessao = chaveNotaDaSessao(serverId);
+      if (prefixoInstrucoes) prefixoArmadoPorSessao.add(chaveDaSessao);
       tradutorTutor.aguardarAceite();
       /* Reenvio também sem `model` no corpo do /prompt (opencode-adapter.cjs:396). */
+      const textoReenvio = anterior.text || '';
       const corpo = {
         id: idDoFioDeMensagem(''),
-        text: `${prefixoInstrucoes}${anterior.text || ''}`, resume: true,
+        text: prefixoInstrucoes ? markTutorPrompt(prefixoInstrucoes, textoReenvio) : textoReenvio, resume: true,
         ...(anterior.files?.length ? {files: anterior.files} : {}),
       };
       let resposta;
@@ -1279,6 +1399,7 @@ export function criarMetodosTutor(deps) {
         resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/prompt`, corpo);
       } catch (erro) {
         tradutorTutor.recusar();
+        if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
         if (typeof deps.marcarEntregaIncerta === 'function') await deps.marcarEntregaIncerta();
         throw erro;
       }
@@ -1287,6 +1408,7 @@ export function criarMetodosTutor(deps) {
       const desfecho = classificarRespostaHttp(aceito, resposta.status);
       if (desfecho !== 'aceita') {
         tradutorTutor.recusar();
+        if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
         if (desfecho === 'recusa') {
           /* `service.cjs:408-416` fiel: falha antes do aceite desfaz o revert
              e restaura o histórico; o erro `err.opencode.refused` não tem

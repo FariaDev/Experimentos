@@ -1,0 +1,9 @@
+npm test: exit=0
+ℹ tests 1039
+ℹ suites 9
+ℹ pass 1036
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 3
+ℹ todo 0
+ℹ duration_ms 56897.276834

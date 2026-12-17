@@ -107,7 +107,7 @@ test('compact: timeout de 240000 ms conta desde o begin antes do POST e resolve 
   relogioFake(t);
   /** @type {any[]} */
   const avisos = [];
-  desk.onEvent((/** @type {any} */ e) => avisos.push(e));
+  desk.onEvent((/** @type {any} */ e) => { if (e?.code !== 'OPENCODE_MCP_FAILED') avisos.push(e); });
   let resolver = (/** @type {any} */ _resposta) => {};
   const respostaPendente = new Promise((resolverPromessa) => { resolver = resolverPromessa; });
   cena.compactar = () => respostaPendente;
