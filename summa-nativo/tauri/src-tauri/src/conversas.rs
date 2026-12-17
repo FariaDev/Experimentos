@@ -11,6 +11,7 @@ use crate::config::{gravar_atomico, ler_bytes_com_retry};
 
 /// Teto do descritor nativo (o `MAX_DESCRIPTOR_BYTES` fiel: 13 MiB).
 pub const MAX_CONVERSA_BYTES: usize = 13 * 1024 * 1024;
+const MAX_TURNO_BYTES: usize = 3 * 1024 * 1024;
 const PASTA_CONVERSAS: &str = "conversations";
 
 pub(crate) fn uuid_valido(texto: &str) -> bool {
@@ -30,12 +31,16 @@ pub(crate) fn uuid_valido(texto: &str) -> bool {
     true
 }
 
-/// Nome gerenciado `(opencode|claude)-<uuid minúsculo>.json`; devolve o motor.
+/// Nome gerenciado `(opencode|claude)-<uuid minúsculo>.json` e o sidecar
+/// irmão `<nome>.json.turn`; devolve o motor.
 fn motor_do_nome(nome: &str) -> Option<&'static str> {
     for motor in ["opencode", "claude"] {
         let prefixo = format!("{motor}-");
         if let Some(resto) = nome.strip_prefix(&prefixo) {
-            if let Some(uuid) = resto.strip_suffix(".json") {
+            let uuid = resto
+                .strip_suffix(".json.turn")
+                .or_else(|| resto.strip_suffix(".json"));
+            if let Some(uuid) = uuid {
                 if uuid_valido(uuid) {
                     return Some(motor);
                 }
@@ -45,10 +50,14 @@ fn motor_do_nome(nome: &str) -> Option<&'static str> {
     None
 }
 
+fn eh_turno(nome: &str) -> bool {
+    nome.ends_with(".json.turn")
+}
+
 fn caminho_conversa(dir: &Path, nome: &str) -> Result<PathBuf, String> {
     if motor_do_nome(nome).is_none() {
         return Err(format!(
-            "casca_conversa: recebido nome {nome:?}; esperado (opencode|claude)-<uuid>.json."
+            "casca_conversa: recebido nome {nome:?}; esperado (opencode|claude)-<uuid>.json ou (opencode|claude)-<uuid>.json.turn."
         ));
     }
     Ok(dir.join(PASTA_CONVERSAS).join(nome))
@@ -92,9 +101,10 @@ pub fn ler_conversa(dir: &Path, nome: &str) -> Result<Option<String>, String> {
             "casca_conversa_ler: recebido {nome:?}; esperado arquivo regular em {PASTA_CONVERSAS}/."
         ));
     }
-    if meta.len() as usize > MAX_CONVERSA_BYTES {
+    let limite = if eh_turno(nome) { MAX_TURNO_BYTES } else { MAX_CONVERSA_BYTES };
+    if meta.len() as usize > limite {
         return Err(format!(
-            "casca_conversa_ler: recebido {nome:?} com {} bytes; esperado no máximo {MAX_CONVERSA_BYTES} bytes.",
+            "casca_conversa_ler: recebido {nome:?} com {} bytes; esperado no máximo {limite} bytes.",
             meta.len()
         ));
     }
@@ -112,9 +122,10 @@ pub fn ler_conversa(dir: &Path, nome: &str) -> Result<Option<String>, String> {
 /// Grava um descritor nativo (atômico, JSON válido) e devolve o caminho absoluto.
 pub fn gravar_conversa(dir: &Path, nome: &str, texto: &str) -> Result<PathBuf, String> {
     let caminho = caminho_conversa(dir, nome)?;
-    if texto.len() > MAX_CONVERSA_BYTES {
+    let limite = if eh_turno(nome) { MAX_TURNO_BYTES } else { MAX_CONVERSA_BYTES };
+    if texto.len() > limite {
         return Err(format!(
-            "casca_conversa_gravar: recebido {} bytes em {nome:?}; esperado no máximo {MAX_CONVERSA_BYTES} bytes.",
+            "casca_conversa_gravar: recebido {} bytes em {nome:?}; esperado no máximo {limite} bytes.",
             texto.len()
         ));
     }
@@ -141,6 +152,27 @@ pub fn casca_conversa_ler(nome: String) -> Result<Option<String>, String> {
 pub fn casca_conversa_gravar(nome: String, texto: String) -> Result<String, String> {
     let caminho = gravar_conversa(&dir_casca(), &nome, &texto)?;
     Ok(caminho.to_string_lossy().into_owned())
+}
+
+/// Remove o sidecar `<descritor>.turn` da pasta de conversas; ausente vira `false`.
+pub fn remover_turno(dir: &Path, nome: &str) -> Result<bool, String> {
+    if motor_do_nome(nome).is_none() || eh_turno(nome) {
+        return Err(format!(
+            "casca_conversa_turno_remover: recebido nome {nome:?}; esperado (opencode|claude)-<uuid>.json."
+        ));
+    }
+    let caminho = dir.join(PASTA_CONVERSAS).join(format!("{nome}.turn"));
+    match std::fs::remove_file(&caminho) {
+        Ok(()) => Ok(true),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(format!("casca_conversa_turno_remover: remoção de {nome:?}.turn falhou: {e}.")),
+    }
+}
+
+/// Remove `<casca>/conversations/<nome>.turn` (o `clearTurnMetadata` fiel).
+#[tauri::command]
+pub fn casca_conversa_turno_remover(nome: String) -> Result<bool, String> {
+    remover_turno(&dir_casca(), &nome)
 }
 
 #[cfg(test)]

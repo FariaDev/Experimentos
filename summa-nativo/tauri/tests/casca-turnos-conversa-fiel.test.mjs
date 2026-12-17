@@ -173,7 +173,7 @@ test('loja-conversa: recoverNativeConversation converte transmitting/accepted em
     assert.deepEqual(recuperado.nativeTurns, [{user: 'u1', messageId: 'msg_1'}], 'nativeTurns preservado');
     assert.deepEqual(recuperado.turnMarks, [{turnKey: 'msg_1', text: 'Modelo indisponível.', state: 'pending', at: 7}], 'turnMarks sanitizado e preservado');
     assert.deepEqual(JSON.parse(String(mapa.get(nome))).delivery, {id: 'd1', status: 'uncertain'}, 'grava a entrega incerta no descritor');
-    assert.ok(chamadas.every((c) => c === 'casca_conversa_ler' || c === 'casca_conversa_gravar'), 'sem sidecar .turn nesta unidade');
+    assert.ok(chamadas.every((c) => c === 'casca_conversa_ler' || c === 'casca_conversa_gravar' || c === 'casca_conversa_turno_remover'), 'comandos do descritor e do sidecar .turn');
   }
   for (const status of ['settled', 'refused', 'uncertain', null]) {
     const {mapa, chamadas, invoke} = lojaMemoria();
@@ -184,7 +184,7 @@ test('loja-conversa: recoverNativeConversation converte transmitting/accepted em
     chamadas.length = 0;
     const lido = await loja.recuperarConversaNativa(invoke, id);
     assert.deepEqual(lido, base);
-    assert.deepEqual(chamadas, ['casca_conversa_ler'], `status ${status} não regrava`);
+    assert.deepEqual(chamadas, ['casca_conversa_ler', 'casca_conversa_ler'], `status ${status} não regrava (lê descritor e sidecar .turn)`);
   }
   {
     const {invoke} = lojaMemoria();
@@ -280,11 +280,17 @@ async function invokePrincipal(/** @type {string} */ comando, /** @type {any} */
   }
   if (comando === 'casca_conversa_gravar') {
     const nome = String(args.nome || '');
-    if (!/^(opencode|claude)-[0-9a-f-]{36}\.json$/.test(nome)) throw Error(`casca_conversa_gravar: nome inválido ${nome}`);
+    if (!/^(opencode|claude)-[0-9a-f-]{36}\.json(?:\.turn)?$/.test(nome)) throw Error(`casca_conversa_gravar: nome inválido ${nome}`);
     fs.mkdirSync(CONVERSAS, {recursive: true});
     const arquivo = path.join(CONVERSAS, nome);
     fs.writeFileSync(arquivo, String(args.texto));
     return arquivo;
+  }
+  if (comando === 'casca_conversa_turno_remover') {
+    const arquivo = path.join(CONVERSAS, `${String(args.nome || '')}.turn`);
+    if (!fs.existsSync(arquivo)) return false;
+    fs.unlinkSync(arquivo);
+    return true;
   }
   if (comando === 'casca_exportar_chat') {
     fs.mkdirSync(EXPORTADOS, {recursive: true});
@@ -324,6 +330,7 @@ function emitirEvento(/** @type {string} */ canal, /** @type {any} */ payload) {
 const lojaTutor = () => JSON.parse(estudo.get('tutor-sessoes.json') || '{}');
 const arquivoDescritor = (/** @type {string} */ id) => path.join(CONVERSAS, `opencode-${id}.json`);
 const lerDescritor = (/** @type {string} */ id) => JSON.parse(fs.readFileSync(arquivoDescritor(id), 'utf8'));
+const lerLado = (/** @type {string} */ id) => JSON.parse(fs.readFileSync(`${arquivoDescritor(id)}.turn`, 'utf8'));
 const gravarDescritor = (/** @type {string} */ id, /** @type {any} */ d) => fs.writeFileSync(arquivoDescritor(id), JSON.stringify(d));
 
 test('shim principal: openSession recupera entrega em voo e injeta turnMarks nas mensagens do descritor', async () => {
@@ -384,14 +391,14 @@ test('shim principal: prompt e retry gravam nativeTurns (retry troca a última e
   await desk.prompt({text: 'primeira pergunta'});
   const id1 = String(prompts().at(-1)?.corpo?.id || '');
   assert.match(id1, /^msg/);
-  const d1 = lerDescritor(atual.id);
+  const d1 = lerLado(atual.id);
   assert.equal(d1.nativeTurns.length, 1);
   assert.deepEqual(Object.keys(d1.nativeTurns[0]), CAMPOS_TURNO);
   assert.equal(d1.nativeTurns[0].messageId, id1);
 
   await desk.prompt({text: 'segunda pergunta'});
   const id2 = String(prompts().at(-1)?.corpo?.id || '');
-  const d2 = lerDescritor(atual.id);
+  const d2 = lerLado(atual.id);
   assert.equal(d2.nativeTurns.length, 2);
   assert.deepEqual(d2.nativeTurns.map((/** @type {any} */ t) => t.messageId), [id1, id2]);
 
@@ -402,8 +409,9 @@ test('shim principal: prompt e retry gravam nativeTurns (retry troca a última e
   const stage = chamadasTutor.filter((c) => c.rota.endsWith('/revert/stage')).at(-1);
   assert.equal(stage?.corpo?.messageID, id2, 'retry usa o messageId do último nativeTurns');
   const d3 = lerDescritor(atual.id);
-  assert.equal(d3.nativeTurns.length, 2, 'retry substitui a última pergunta, não empilha');
-  assert.deepEqual(d3.nativeTurns.map((/** @type {any} */ t) => t.messageId), [id1, id3]);
+  const lado3 = lerLado(atual.id);
+  assert.equal(lado3.nativeTurns.length, 2, 'retry substitui a última pergunta, não empilha');
+  assert.deepEqual(lado3.nativeTurns.map((/** @type {any} */ t) => t.messageId), [id1, id3]);
 
   const paraExportar = {
     ...d3,

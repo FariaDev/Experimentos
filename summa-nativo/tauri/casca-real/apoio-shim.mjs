@@ -9,8 +9,9 @@ import {converterHistoricoTutor, idDoFioDeMensagem, MSG_COMPACTACAO_FALHOU, rotu
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
 import {comporPromptTutor, garantirMcpMesaNaPasta, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
 import {lerLojaTutor} from './loja-tutor.mjs';
-import {LOJA_CONVERSA_MAX_TURNOS, acrescentarMarcaTurno, atualizarConversaNativa, criarConversaNativa, existeConversaNativa, gravarConversaNativa, lerConversaNativa, recuperarConversaNativa} from './loja-conversa.mjs';
+import {LOJA_CONVERSA_MAX_TURNOS, acrescentarMarcaTurno, atualizarConversaNativa, criarConversaNativa, existeConversaNativa, gravarConversaNativa, lerConversaNativa, nomeDeConversaNativa, recuperarConversaNativa} from './loja-conversa.mjs';
 import {injetarMarcasTurno} from './marcas-turno.mjs';
+import {anexarMensagemPendenteTurno, escreverMetadadosTurno} from './turno-sidecar.mjs';
 
 /* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha os
    textos catalogados fiéis que o host da 1.5.3 lança quando o programa não
@@ -837,9 +838,10 @@ export function criarMetodosTutor(deps) {
       const imagens = partesDeImagem(payload);
       const textoBase = typeof payload?.text === 'string' ? payload.text : '';
       const textoImagem = !textoBase.trim() && imagens.length ? 'Responda de acordo com a imagem que mandei.' : textoBase;
-      const texto = [prefixoInstrucoes + textoImagem,
+      const textoPendente = [textoImagem,
         contexto.bloco ? `\n\n${contexto.bloco}` : '',
         pdfs ? `\n\n${pdfs}` : '', peca, blocoMencoes].join('');
+      const texto = prefixoInstrucoes + textoPendente;
       registrarReal('prompt', `${texto.slice(0, 60)} [imagens=${imagens.length} refs=${contexto.bloco ? 1 : 0} pdfs=${pdfs ? 1 : 0}]`);
       const modelos = await lerCatalogoTutor().catch(() => []);
       const selecao = await selecaoCorrenteTutor(modelos).catch(() => null);
@@ -884,9 +886,16 @@ export function criarMetodosTutor(deps) {
         ? payload.attemptId : String(item.id || corpo.id);
       tradutorTutor.abrirTurno(idInterno);
       const messageId = String(item.id || corpo.id);
+      const usuarioUuid = globalThis.crypto.randomUUID();
       const turnos = [...(Array.isArray(registro?.nativeTurns) ? registro.nativeTurns : []),
-        {user: idInterno, messageId}].slice(-LOJA_CONVERSA_MAX_TURNOS);
-      try { await atualizarConversaNativa(invoke, descricao.id, {nativeTurns: turnos}); }
+        {user: usuarioUuid, messageId}].slice(-LOJA_CONVERSA_MAX_TURNOS);
+      const nomeConversa = nomeDeConversaNativa(descricao.id);
+      try {
+        await anexarMensagemPendenteTurno(invoke, nomeConversa, {
+          role: 'user', content: [{type: 'text', text: textoPendente}], uuid: usuarioUuid, serverId: messageId,
+        });
+      } catch (erro) { registrarErroDescritor(descricao.id, erro); }
+      try { await escreverMetadadosTurno(invoke, nomeConversa, {nativeTurns: turnos}); }
       catch (erro) { registrarErroDescritor(descricao.id, erro); }
       if (deps.registrarPromptAceito) {
         const capturas = (Array.isArray(payload?.images) ? payload.images : [])
@@ -1220,10 +1229,17 @@ export function criarMetodosTutor(deps) {
         throw Error(`reenvio recusado pelo tutor (HTTP ${resposta.status})`);
       }
       const messageId = String(item.id || corpo.id);
+      const usuarioUuid = globalThis.crypto.randomUUID();
       ultimoTurno = {...anterior, messageId};
       if (turnos.length) turnos.pop();
-      turnos.push({user: typeof (/** @type {any} */ (anterior)).user === 'string' ? (/** @type {any} */ (anterior)).user : messageId, messageId});
-      try { await atualizarConversaNativa(invoke, descricao.id, {nativeTurns: turnos.slice(-LOJA_CONVERSA_MAX_TURNOS)}); }
+      turnos.push({user: usuarioUuid, messageId});
+      const nomeConversa = nomeDeConversaNativa(descricao.id);
+      try {
+        await anexarMensagemPendenteTurno(invoke, nomeConversa, {
+          role: 'user', content: [{type: 'text', text: String(anterior.text || '')}], uuid: usuarioUuid, serverId: messageId,
+        });
+      } catch (erro) { registrarErroDescritor(descricao.id, erro); }
+      try { await escreverMetadadosTurno(invoke, nomeConversa, {nativeTurns: turnos.slice(-LOJA_CONVERSA_MAX_TURNOS)}); }
       catch (erro) { registrarErroDescritor(descricao.id, erro); }
       tradutorTutor.abrirTurno(messageId);
       return {streaming: true, retried: true, messageId};

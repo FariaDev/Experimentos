@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-fAGG1mOqYGdaD9zg4Xik0IiUxDWUG8LtKDfVX4ZArwE=' 'wasm-unsafe-eval' 'sha256-fAGG1mOqYGdaD9zg4Xik0IiUxDWUG8LtKDfVX4ZArwE=' 'sha256-fAGG1mOqYGdaD9zg4Xik0IiUxDWUG8LtKDfVX4ZArwE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ePtTgtDrsds7UO1ibLGS7413MAsS/XIbtbcQUKmoPxw=' 'wasm-unsafe-eval' 'sha256-ePtTgtDrsds7UO1ibLGS7413MAsS/XIbtbcQUKmoPxw=' 'sha256-ePtTgtDrsds7UO1ibLGS7413MAsS/XIbtbcQUKmoPxw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -16463,6 +16463,195 @@ function injetarMarcasTurno(/** @type {unknown} */ mensagens, /** @type {unknown
   return saida;
 }
 
+/* Sidecar `<descritor>.turn` da fiel 1.5.3 (`conversation-turn.cjs`): metadados do turno em
+   arquivo próprio (3 MiB, pendingMessages só do aluno), fora do descritor; lê/grava por
+   `casca_conversa_ler`/`gravar` com `<descritor>.turn` e remove por comando próprio. */
+
+const TURNO_LADO_SUFIXO = '.turn';
+const TURNO_LADO_MAX_BYTES = 3 * 1024 * 1024;
+const TURNO_LADO_MAX_ENTREGA_ID = 200;
+const TURNO_LADO_STATUS_ENTREGA = ['transmitting', 'accepted', 'settled', 'uncertain', 'refused'];
+const TURNO_LADO_MAX_TURNOS = 200;
+const TURNO_LADO_MAX_TURNO_ID = 200;
+const TURNO_LADO_STATUS_TERMINAIS = ['settled', 'refused'];
+
+const ladoObjeto = (/** @type {unknown} */ valor) => !!valor && typeof valor === 'object' && !Array.isArray(valor);
+const ladoTextoAte = (/** @type {unknown} */ valor, /** @type {number} */ max) => typeof valor === 'string' && valor.length <= max;
+const ladoBytes = (/** @type {unknown} */ valor) => new TextEncoder().encode(typeof valor === 'string' ? valor : JSON.stringify(valor) ?? 'null').length;
+
+/** @param {unknown} entrega @returns {boolean} */
+function entregaLadoValida(entrega) {
+  if (!ladoObjeto(entrega)) return false;
+  const d = /** @type {Record<string, any>} */ (entrega);
+  return ladoTextoAte(d.id, TURNO_LADO_MAX_ENTREGA_ID) && d.id.length > 0 && TURNO_LADO_STATUS_ENTREGA.includes(d.status);
+}
+
+/** @param {unknown} turnos @returns {boolean} */
+function turnosLadoValidos(turnos) {
+  return Array.isArray(turnos) && turnos.length <= TURNO_LADO_MAX_TURNOS
+    && turnos.every((turno) => ladoObjeto(turno)
+      && ladoTextoAte(/** @type {any} */ (turno).user, TURNO_LADO_MAX_TURNO_ID)
+      && ladoTextoAte(/** @type {any} */ (turno).messageId, TURNO_LADO_MAX_TURNO_ID));
+}
+
+/** @param {unknown} campo @param {unknown} valor @param {string} esperado */
+function erroPatchLado(campo, valor, esperado) {
+  const recebido = campo === 'patch do turno' ? JSON.stringify(valor) : `${String(campo)}=${JSON.stringify(valor)}`;
+  return Error(`patch do turno inválido: recebido ${recebido}; esperado ${esperado}.`);
+}
+
+const pendentesNormalizadas = (/** @type {unknown} */ valor) => normalizarMensagensLegadas(valor).filter((mensagem) => mensagem.role === 'user');
+
+/** @param {Record<string, any>} mensagem @returns {Record<string, any>} */
+function semImagens(mensagem) {
+  if (!Array.isArray(mensagem.content) || !mensagem.content.some((parte) => parte?.type === 'image')) return mensagem;
+  return {...mensagem, content: mensagem.content.filter((parte) => parte?.type !== 'image')};
+}
+
+/** @param {Record<string, any>} next @returns {Record<string, any>} */
+function ajustarPendentes(next) {
+  if (!Array.isArray(next.pendingMessages) || !next.pendingMessages.length) {
+    delete next.pendingMessages;
+    return next;
+  }
+  if (ladoBytes(next) <= TURNO_LADO_MAX_BYTES) return next;
+  let lista = next.pendingMessages.map(semImagens);
+  while (lista.length > 1 && ladoBytes({...next, pendingMessages: lista}) > TURNO_LADO_MAX_BYTES) lista = lista.slice(1);
+  if (ladoBytes({...next, pendingMessages: lista}) > TURNO_LADO_MAX_BYTES) lista = [];
+  if (lista.length) next.pendingMessages = lista;
+  else delete next.pendingMessages;
+  return next;
+}
+
+/** `writeTurnMetadata` puro: delivery, nativeEstablished, nativeTurns, pendingMessages; `null` remove; inválido lança. @param {Record<string, any>} atual @param {unknown} patch @returns {Record<string, any>} */
+function aplicarPatchTurno(atual, patch) {
+  if (!ladoObjeto(patch)) throw erroPatchLado('patch do turno', patch, 'object');
+  const p = /** @type {Record<string, any>} */ (patch);
+  const next = {...atual};
+  if (Object.hasOwn(p, 'delivery')) {
+    if (p.delivery === null) delete next.delivery;
+    else if (!entregaLadoValida(p.delivery)) {
+      throw erroPatchLado('delivery', p.delivery, `{id: string(1..${TURNO_LADO_MAX_ENTREGA_ID}), status: ${TURNO_LADO_STATUS_ENTREGA.join('|')}}|null`);
+    } else next.delivery = {id: p.delivery.id, status: p.delivery.status};
+  }
+  if (Object.hasOwn(p, 'nativeEstablished')) {
+    if (typeof p.nativeEstablished !== 'boolean') throw erroPatchLado('nativeEstablished', p.nativeEstablished, 'boolean');
+    next.nativeEstablished = p.nativeEstablished;
+  }
+  if (Object.hasOwn(p, 'nativeTurns')) {
+    if (p.nativeTurns === null) delete next.nativeTurns;
+    else if (!turnosLadoValidos(p.nativeTurns)) {
+      throw erroPatchLado('nativeTurns', p.nativeTurns, `array(0..${TURNO_LADO_MAX_TURNOS}) de {user: string(0..${TURNO_LADO_MAX_TURNO_ID}), messageId: string(0..${TURNO_LADO_MAX_TURNO_ID})}|null`);
+    } else next.nativeTurns = p.nativeTurns.map((/** @type {any} */ turno) => ({user: turno.user, messageId: turno.messageId}));
+  }
+  if (Object.hasOwn(p, 'pendingMessages')) {
+    if (p.pendingMessages === null) delete next.pendingMessages;
+    else if (!Array.isArray(p.pendingMessages)) throw erroPatchLado('pendingMessages', p.pendingMessages, 'array|null');
+    else {
+      const mensagens = pendentesNormalizadas(p.pendingMessages);
+      if (mensagens.length) next.pendingMessages = mensagens;
+      else delete next.pendingMessages;
+    }
+    ajustarPendentes(next);
+  }
+  return next;
+}
+
+/** `turnMetadataPatch`: só delivery/nativeEstablished/nativeTurns válidos (sem pendingMessages). @param {unknown} bruto @returns {Record<string, any> | null} */
+function patchDoTurno(bruto) {
+  if (!ladoObjeto(bruto)) return null;
+  const raw = /** @type {Record<string, any>} */ (bruto);
+  const patch = {};
+  if (entregaLadoValida(raw.delivery)) patch.delivery = {id: raw.delivery.id, status: raw.delivery.status};
+  if (typeof raw.nativeEstablished === 'boolean') patch.nativeEstablished = raw.nativeEstablished;
+  if (turnosLadoValidos(raw.nativeTurns)) patch.nativeTurns = raw.nativeTurns.map((/** @type {any} */ t) => ({user: t.user, messageId: t.messageId}));
+  return Object.keys(patch).length ? patch : null;
+}
+
+/** `pendingMessagesOf` sobre o sidecar já lido. @param {unknown} lado @returns {Record<string, any>[] | null} */
+function mensagensPendentesDoLado(lado) {
+  if (!ladoObjeto(lado)) return null;
+  const bruto = /** @type {Record<string, any>} */ (lado).pendingMessages;
+  if (!Array.isArray(bruto) || !bruto.length) return null;
+  const pendentes = pendentesNormalizadas(bruto);
+  return pendentes.length ? pendentes : null;
+}
+
+/** @param {unknown} bruto @returns {{id: string, status: string} | null} */
+function entregaTerminalGravada(bruto) {
+  if (!ladoObjeto(bruto)) return null;
+  const entrega = /** @type {Record<string, any>} */ (bruto).delivery;
+  if (!entregaLadoValida(entrega) || !TURNO_LADO_STATUS_TERMINAIS.includes(entrega.status)) return null;
+  return {id: entrega.id, status: entrega.status};
+}
+
+const mensagemMostrada = (/** @type {unknown} */ m) => JSON.stringify({role: /** @type {any} */ (m)?.role, content: /** @type {any} */ (m)?.content});
+
+/** @param {Record<string, any>[]} pendentes @param {Record<string, any>[]} atuais @param {boolean} identidade @returns {boolean} */
+function conteudoPendenteConfere(pendentes, atuais, identidade) {
+  if (!identidade) {
+    if (pendentes.length > atuais.length) return false;
+    const cauda = atuais.slice(-pendentes.length).map(mensagemMostrada);
+    return pendentes.map(mensagemMostrada).every((valor, indice) => valor === cauda[indice]);
+  }
+  const usuarios = atuais.filter((mensagem) => mensagem?.role === 'user');
+  if (pendentes.length > usuarios.length) return false;
+  const ultimos = usuarios.slice(-pendentes.length);
+  return pendentes.every((mensagem, indice) => mensagemMostrada(mensagem) === mensagemMostrada(ultimos[indice]));
+}
+
+/** `pendingMessagesForRecovery` puro: `[...atuais, ...pendentes]` ou null se já gravada. @param {unknown} lado @param {unknown} mensagensAtuais @param {unknown} entregaDescritor @returns {Record<string, any>[] | null} */
+function mensagensPendentesParaRecuperacao(lado, mensagensAtuais, entregaDescritor) {
+  const pendentes = ladoObjeto(lado) && Array.isArray(/** @type {any} */ (lado).pendingMessages)
+    ? pendentesNormalizadas(/** @type {any} */ (lado).pendingMessages) : [];
+  if (!pendentes.length) return null;
+  const atuais = Array.isArray(mensagensAtuais) ? mensagensAtuais : [];
+  const entregaLado = ladoObjeto(lado) && entregaLadoValida(/** @type {any} */ (lado).delivery) ? /** @type {any} */ (lado).delivery : null;
+  const entregaDescritorValida = entregaLadoValida(entregaDescritor) ? /** @type {Record<string, any>} */ (entregaDescritor) : null;
+  const identidade = entregaLado !== null && entregaDescritorValida !== null;
+  const mesmaEntrega = identidade && entregaLado.id === entregaDescritorValida.id;
+  const terminal = entregaDescritorValida !== null && TURNO_LADO_STATUS_TERMINAIS.includes(entregaDescritorValida.status);
+  const confere = conteudoPendenteConfere(pendentes, atuais, identidade);
+  const gravada = !identidade ? confere : (!mesmaEntrega ? false : (terminal ? true : confere));
+  return gravada ? null : [...atuais, ...pendentes];
+}
+
+/** Lê `<nome>.turn`; ausente/corrompido/acima de 3 MiB → null. @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke @param {string} nome @returns {Promise<Record<string, any> | null>} */
+async function lerLadoTurno(invoke, nome) {
+  let texto;
+  try { texto = await invoke('casca_conversa_ler', {nome: `${nome}${TURNO_LADO_SUFIXO}`}); } catch { return null; }
+  if (typeof texto !== 'string' || ladoBytes(texto) > TURNO_LADO_MAX_BYTES) return null;
+  try {
+    const bruto = JSON.parse(texto);
+    return ladoObjeto(bruto) ? bruto : null;
+  } catch { return null; }
+}
+
+async function gravarLado(/** @type {(comando: string, args?: Record<string, unknown>) => Promise<any>} */ invoke, /** @type {string} */ nome, /** @type {Record<string, any>} */ next) {
+  await invoke('casca_conversa_gravar', {nome: `${nome}${TURNO_LADO_SUFIXO}`, texto: JSON.stringify(next)});
+  return next;
+}
+
+/** `writeTurnMetadata` no sidecar. @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke @param {string} nome @param {unknown} patch @returns {Promise<Record<string, any>>} */
+async function escreverMetadadosTurno(invoke, nome, patch) {
+  return await gravarLado(invoke, nome, aplicarPatchTurno((await lerLadoTurno(invoke, nome)) || {}, patch));
+}
+
+/** `clearTurnMetadata`: remove o sidecar (falha silenciosa como o unlink fiel). @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke @param {string} nome @returns {Promise<void>} */
+async function limparLadoTurno(invoke, nome) {
+  try { await invoke('casca_conversa_turno_remover', {nome}); } catch {}
+}
+
+/** `appendPendingMessage`: só com descritor existente, anexa a fala aceita ao `pendingMessages` do sidecar. @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke @param {string} nome @param {Record<string, any>} mensagem @returns {Promise<Record<string, any> | null>} */
+async function anexarMensagemPendenteTurno(invoke, nome, mensagem) {
+  let texto;
+  try { texto = await invoke('casca_conversa_ler', {nome}); } catch { return null; }
+  if (texto === null || texto === undefined) return null;
+  const lado = await lerLadoTurno(invoke, nome);
+  const atuais = lado && Array.isArray(lado.pendingMessages) ? lado.pendingMessages : [];
+  return await gravarLado(invoke, nome, aplicarPatchTurno(lado || {}, {pendingMessages: [...atuais, mensagem]}));
+}
+
 /* Loja da conversa principal em disco como a fiel 1.5.3
    (`src/agents/conversations.cjs`): espelho puro de `readNativeConversation`,
    `createNativeConversation` e `updateNativeConversation` para o descritor
@@ -16481,10 +16670,7 @@ const LOJA_CONVERSA_MAX_PREVIA = 4000;
 const LOJA_CONVERSA_MAX_MODELO = 400;
 const LOJA_CONVERSA_MAX_ESFORCO = 24;
 const LOJA_CONVERSA_MAX_CAMINHO = 4096;
-const LOJA_CONVERSA_MAX_ENTREGA_ID = 200;
-const LOJA_CONVERSA_STATUS_ENTREGA = ['transmitting', 'accepted', 'settled', 'uncertain', 'refused'];
 const LOJA_CONVERSA_MAX_TURNOS = 200;
-const LOJA_CONVERSA_MAX_TURNO_ID = 200;
 const LOJA_CONVERSA_MAX_IMPORTADO = 50000;
 const LOJA_CONVERSA_MAX_MENSAGENS = 5000;
 const LOJA_CONVERSA_MAX_BYTES_MENSAGENS = 12 * 1024 * 1024;
@@ -16577,22 +16763,6 @@ function lcMensagensValidas(mensagens, bytesDescritor = Infinity) {
   return mensagens.every(lcMensagemValida);
 }
 
-/** @param {unknown} entrega @returns {boolean} */
-function lcEntregaValida(entrega) {
-  return lcObjeto(entrega)
-    && lcTextoAte(/** @type {any} */ (entrega).id, LOJA_CONVERSA_MAX_ENTREGA_ID)
-    && /** @type {any} */ (entrega).id.length > 0
-    && LOJA_CONVERSA_STATUS_ENTREGA.includes(/** @type {any} */ (entrega).status);
-}
-
-/** @param {unknown} turnos @returns {boolean} */
-function lcTurnosValidos(turnos) {
-  return Array.isArray(turnos) && turnos.length <= LOJA_CONVERSA_MAX_TURNOS
-    && turnos.every((turno) => lcObjeto(turno)
-      && lcTextoAte(/** @type {any} */ (turno).user, LOJA_CONVERSA_MAX_TURNO_ID)
-      && lcTextoAte(/** @type {any} */ (turno).messageId, LOJA_CONVERSA_MAX_TURNO_ID));
-}
-
 /** @param {unknown} origem @returns {boolean} */
 function lcOrigemValida(origem) {
   return lcObjeto(origem)
@@ -16650,8 +16820,8 @@ function validarConversaNativa(raw, nome, bytesDescritor = Infinity) {
   if (d.model !== undefined && !lcTextoAte(d.model, LOJA_CONVERSA_MAX_MODELO)) return false;
   if (d.effort !== undefined && !lcTextoAte(d.effort, LOJA_CONVERSA_MAX_ESFORCO)) return false;
   if (d.pinnedExecutable !== undefined && !lcTextoAte(d.pinnedExecutable, LOJA_CONVERSA_MAX_CAMINHO)) return false;
-  if (d.delivery !== undefined && !lcEntregaValida(d.delivery)) return false;
-  if (d.nativeTurns !== undefined && !lcTurnosValidos(d.nativeTurns)) return false;
+  if (d.delivery !== undefined && !entregaLadoValida(d.delivery)) return false;
+  if (d.nativeTurns !== undefined && !turnosLadoValidos(d.nativeTurns)) return false;
   if (d.messages !== undefined && !lcMensagensValidas(d.messages, bytesDescritor)) return false;
   if (d.importedTranscript !== undefined && !lcTextoAte(d.importedTranscript, LOJA_CONVERSA_MAX_IMPORTADO)) return false;
   if (d.importedPrefixLength !== undefined
@@ -16801,12 +16971,12 @@ function aplicarPatchConversa(atual, patch) {
   }
   if (Object.hasOwn(p, 'delivery')) {
     if (p.delivery === null) delete next.delivery;
-    else if (!lcEntregaValida(p.delivery)) throw lcErroPatch(p.delivery, 'delivery', `{id: string(1..${LOJA_CONVERSA_MAX_ENTREGA_ID}), status}|null`);
+    else if (!entregaLadoValida(p.delivery)) throw lcErroPatch(p.delivery, 'delivery', `{id: string(1..${TURNO_LADO_MAX_ENTREGA_ID}), status}|null`);
     else next.delivery = {id: p.delivery.id, status: p.delivery.status};
   }
   if (Object.hasOwn(p, 'nativeTurns')) {
     if (p.nativeTurns === null) delete next.nativeTurns;
-    else if (!lcTurnosValidos(p.nativeTurns)) throw lcErroPatch(p.nativeTurns, 'nativeTurns', 'array de {user, messageId}|null');
+    else if (!turnosLadoValidos(p.nativeTurns)) throw lcErroPatch(p.nativeTurns, 'nativeTurns', 'array de {user, messageId}|null');
     else next.nativeTurns = p.nativeTurns.map((/** @type {any} */ turno) => ({user: turno.user, messageId: turno.messageId}));
   }
   if (Object.hasOwn(p, 'importedPrefixLength')) {
@@ -16873,7 +17043,10 @@ async function lerConversaNativa(invoke, idOuNome) {
   try { nome = nomeDeConversaNativa(idOuNome); } catch { return null; }
   let texto;
   try { texto = await invoke('casca_conversa_ler', {nome}); } catch { return null; }
-  return analisarConversaNativa(texto, nome);
+  const lido = analisarConversaNativa(texto, nome);
+  if (!lido) return null;
+  const patch = patchDoTurno(await lerLadoTurno(invoke, nome));
+  return patch ? {...lido, ...patch} : lido;
 }
 
 /**
@@ -16926,8 +17099,13 @@ async function atualizarConversaNativa(invoke, idOuNome, patch) {
   if (texto === null || texto === undefined) return null;
   const atual = analisarConversaNativa(texto, nome);
   if (!atual) throw Error(`Descritor de sessão inválido: ${nome}`);
-  const next = aplicarPatchConversa(atual, patch);
+  const lado = await lerLadoTurno(invoke, nome);
+  const patchTurno = patchDoTurno(lado);
+  const next = aplicarPatchConversa(patchTurno ? {...atual, ...patchTurno} : atual, patch);
   await gravarConversaNativa(invoke, next);
+  const pendentes = Object.hasOwn(patch, 'messages') ? null : mensagensPendentesDoLado(lado);
+  await limparLadoTurno(invoke, nome);
+  if (pendentes) await escreverMetadadosTurno(invoke, nome, {pendingMessages: pendentes});
   return next;
 }
 
@@ -16940,14 +17118,27 @@ async function acrescentarMarcaTurno(invoke, idOuNome, marca) {
 async function recuperarConversaNativa(invoke, idOuNome) {
   let nome;
   try { nome = nomeDeConversaNativa(idOuNome); } catch { return null; }
-  const atual = await lerConversaNativa(invoke, idOuNome);
-  if (!atual) {
-    if (await existeConversaNativa(invoke, idOuNome)) throw Error(`Descritor de sessão inválido: ${nome}`);
-    return null;
-  }
+  let texto;
+  try { texto = await invoke('casca_conversa_ler', {nome}); } catch { return null; }
+  if (texto === null || texto === undefined) return null;
+  const bruto = analisarConversaNativa(texto, nome);
+  if (!bruto) throw Error(`Descritor de sessão inválido: ${nome}`);
+  const lado = await lerLadoTurno(invoke, nome);
+  const patchTurno = patchDoTurno(lado);
+  const atual = patchTurno ? {...bruto, ...patchTurno} : bruto;
   const status = atual.delivery?.status;
-  if (status !== 'transmitting' && status !== 'accepted') return atual;
-  return await atualizarConversaNativa(invoke, idOuNome, {delivery: {id: atual.delivery.id, status: 'uncertain'}});
+  const incerta = status === 'transmitting' || status === 'accepted';
+  const pendencias = mensagensPendentesParaRecuperacao(lado, bruto.messages, bruto.delivery);
+  const gravadas = pendencias === null ? mensagensPendentesDoLado(lado) : null;
+  const terminal = gravadas ? entregaTerminalGravada(bruto) : null;
+  if (incerta || pendencias || gravadas) {
+    return await atualizarConversaNativa(invoke, nome, {
+      ...((incerta && !terminal) ? {delivery: {id: atual.delivery.id, status: 'uncertain'}} : (terminal ? {delivery: terminal} : {})),
+      ...((pendencias || (gravadas && bruto.messages)) ? {messages: pendencias || bruto.messages} : {}),
+    });
+  }
+  if (lado !== null) return await atualizarConversaNativa(invoke, nome, {});
+  return atual;
 }
 
 /* Loja do chat lateral em disco como a fiel 1.5.3 (`sidechat-store.cjs`):
@@ -18174,6 +18365,7 @@ function criarLateral(deps) {
     const falaUsuario = {
       role: 'user', content: [{type: 'text', text: mensagem}],
       ...(cadernosVisiveis.length ? {notebooks: cadernosVisiveis} : {}),
+      uuid: promptId,
     };
     anexarMensagem(descritor, falaUsuario);
     entrada.pendingUser = falaUsuario;
@@ -18218,9 +18410,11 @@ function criarLateral(deps) {
        `msg_…`; o eco do servidor não pode virar a chave interna). */
     tradutorLateral.abrirTurno(promptId);
     if (!aindaVivo()) return interrompido(true);
+    const messageIdMotor = String(item.id || corpo.id);
+    falaUsuario.serverId = messageIdMotor;
     if (nativo) {
       nativo.nativeTurns = [...(Array.isArray(nativo.nativeTurns) ? nativo.nativeTurns : []),
-        {user: promptId, messageId: String(item.id || corpo.id)}].slice(-LOJA_CONVERSA_MAX_TURNOS);
+        {user: promptId, messageId: messageIdMotor}].slice(-LOJA_CONVERSA_MAX_TURNOS);
     }
     entrada.pendingUser = null;
     const liquidada = entrada.settledTurn?.id === promptId ? entrada.settledTurn : null;
@@ -20733,9 +20927,10 @@ function criarMetodosTutor(deps) {
       const imagens = partesDeImagem(payload);
       const textoBase = typeof payload?.text === 'string' ? payload.text : '';
       const textoImagem = !textoBase.trim() && imagens.length ? 'Responda de acordo com a imagem que mandei.' : textoBase;
-      const texto = [prefixoInstrucoes + textoImagem,
+      const textoPendente = [textoImagem,
         contexto.bloco ? `\n\n${contexto.bloco}` : '',
         pdfs ? `\n\n${pdfs}` : '', peca, blocoMencoes].join('');
+      const texto = prefixoInstrucoes + textoPendente;
       registrarReal('prompt', `${texto.slice(0, 60)} [imagens=${imagens.length} refs=${contexto.bloco ? 1 : 0} pdfs=${pdfs ? 1 : 0}]`);
       const modelos = await lerCatalogoTutor().catch(() => []);
       const selecao = await selecaoCorrenteTutor(modelos).catch(() => null);
@@ -20780,9 +20975,16 @@ function criarMetodosTutor(deps) {
         ? payload.attemptId : String(item.id || corpo.id);
       tradutorTutor.abrirTurno(idInterno);
       const messageId = String(item.id || corpo.id);
+      const usuarioUuid = globalThis.crypto.randomUUID();
       const turnos = [...(Array.isArray(registro?.nativeTurns) ? registro.nativeTurns : []),
-        {user: idInterno, messageId}].slice(-LOJA_CONVERSA_MAX_TURNOS);
-      try { await atualizarConversaNativa(invoke, descricao.id, {nativeTurns: turnos}); }
+        {user: usuarioUuid, messageId}].slice(-LOJA_CONVERSA_MAX_TURNOS);
+      const nomeConversa = nomeDeConversaNativa(descricao.id);
+      try {
+        await anexarMensagemPendenteTurno(invoke, nomeConversa, {
+          role: 'user', content: [{type: 'text', text: textoPendente}], uuid: usuarioUuid, serverId: messageId,
+        });
+      } catch (erro) { registrarErroDescritor(descricao.id, erro); }
+      try { await escreverMetadadosTurno(invoke, nomeConversa, {nativeTurns: turnos}); }
       catch (erro) { registrarErroDescritor(descricao.id, erro); }
       if (deps.registrarPromptAceito) {
         const capturas = (Array.isArray(payload?.images) ? payload.images : [])
@@ -21116,10 +21318,17 @@ function criarMetodosTutor(deps) {
         throw Error(`reenvio recusado pelo tutor (HTTP ${resposta.status})`);
       }
       const messageId = String(item.id || corpo.id);
+      const usuarioUuid = globalThis.crypto.randomUUID();
       ultimoTurno = {...anterior, messageId};
       if (turnos.length) turnos.pop();
-      turnos.push({user: typeof (/** @type {any} */ (anterior)).user === 'string' ? (/** @type {any} */ (anterior)).user : messageId, messageId});
-      try { await atualizarConversaNativa(invoke, descricao.id, {nativeTurns: turnos.slice(-LOJA_CONVERSA_MAX_TURNOS)}); }
+      turnos.push({user: usuarioUuid, messageId});
+      const nomeConversa = nomeDeConversaNativa(descricao.id);
+      try {
+        await anexarMensagemPendenteTurno(invoke, nomeConversa, {
+          role: 'user', content: [{type: 'text', text: String(anterior.text || '')}], uuid: usuarioUuid, serverId: messageId,
+        });
+      } catch (erro) { registrarErroDescritor(descricao.id, erro); }
+      try { await escreverMetadadosTurno(invoke, nomeConversa, {nativeTurns: turnos.slice(-LOJA_CONVERSA_MAX_TURNOS)}); }
       catch (erro) { registrarErroDescritor(descricao.id, erro); }
       tradutorTutor.abrirTurno(messageId);
       return {streaming: true, retried: true, messageId};
