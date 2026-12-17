@@ -1,0 +1,530 @@
+{
+  "data": "2026-12-17T16:20:50.723Z",
+  "override": {
+    "ascent": "200%",
+    "descent": "100%"
+  },
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+  "sans": {
+    "total": 27,
+    "baseAcerta": 14,
+    "overrideAcerta": 14,
+    "tokensBaseAcerta": 3,
+    "tokensOverrideAcerta": 3,
+    "tokensFalhamOverride": [
+      11,
+      12,
+      14,
+      15,
+      16,
+      18,
+      20
+    ],
+    "tamanhos": [
+      {
+        "tamanhoPx": 6,
+        "fiel": 7.5,
+        "webkitBase": 8,
+        "webkitOverride": 8,
+        "alvoArredondado": 8,
+        "bateBase": true,
+        "bateOverride": true
+      },
+      {
+        "tamanhoPx": 7,
+        "fiel": 9,
+        "webkitBase": 9,
+        "webkitOverride": 9,
+        "alvoArredondado": 9,
+        "bateBase": true,
+        "bateOverride": true
+      },
+      {
+        "tamanhoPx": 8,
+        "fiel": 10,
+        "webkitBase": 10,
+        "webkitOverride": 10,
+        "alvoArredondado": 10,
+        "bateBase": true,
+        "bateOverride": true
+      },
+      {
+        "tamanhoPx": 9,
+        "fiel": 11.5,
+        "webkitBase": 11,
+        "webkitOverride": 11,
+        "alvoArredondado": 12,
+        "bateBase": false,
+        "bateOverride": false
+      },
+      {
+        "tamanhoPx": 10,
+        "fiel": 12.5,
+        "webkitBase": 13,
+        "webkitOverride": 13,
+        "alvoArredondado": 13,
+        "bateBase": true,
+        "bateOverride": true
+      },
+      {
+        "tamanhoPx": 11,
+        "fiel": 14.5,
+        "webkitBase": 14,
+        "webkitOverride": 14,
+        "alvoArredondado": 15,
+        "bateBase": false,
+        "bateOverride": false
+      },
+      {
+        "tamanhoPx": 11.5,
+        "fiel": 15,
+        "webkitBase": 15,
+        "webkitOverride": 15,
+        "alvoArredondado": 15,
+        "bateBase": true,
+        "bateOverride": true
+      },
+      {
+        "tamanhoPx": 12,
+        "fiel": 16,
+        "webkitBase": 15,
+        "webkitOverride": 15,
+        "alvoArredondado": 16,
+        "bateBase": false,
+        "bateOverride": false
+      },
+      {
+        "tamanhoPx": 12.5,
+        "fiel": 16.5,
+        "webkitBase": 16,
+        "webkitOverride": 16,
+        "alvoArredondado": 17,
+        "bateBase": false,
+        "bateOverride": false
+      },
+      {
+        "tamanhoPx": 13,
+        "fiel": 17,
+        "webkitBase": 17,
+        "webkitOverride": 17,
+        "alvoArredondado": 17,
+        "bateBase": true,
+        "bateOverride": true
+      },
+      {
+        "tamanhoPx": 13.5,
+        "fiel": 17.5,
+        "webkitBase": 18,
+        "webkitOverride": 18,
+        "alvoArredondado": 18,
+        "bateBase": true,
+        "bateOverride": true
+      },
+      {
+        "tamanhoPx": 14,
+        "fiel": 18.5,
+        "webkitBase": 18,
+        "webkitOverride": 18,
+        "alvoArredondado": 19,
+        "bateBase": false,
+        "bateOverride": false
+      },
+      {
+        "tamanhoPx": 14.5,
+        "fiel": 19,
+        "webkitBase": 19,
+        "webkitOverride": 19,
+        "alvoArredondado": 19,
+        "bateBase": true,
+        "bateOverride": true
+      },
+      {
+        "tamanhoPx": 15,
+        "fiel": 19.5,
+        "webkitBase": 19,
+        "webkitOverride": 19,
+        "alvoArredondado": 20,
+        "bateBase": false,
+        "bateOverride": false
+      },
+      {
+        "tamanhoPx": 15.5,
+        "fiel": 20.5,
+        "webkitBase": 20,
+        "webkitOverride": 20,
+        "alvoArredondado": 21,
+        "bateBase": false,
+        "bateOverride": false
+      },
+      {
+        "tamanhoPx": 16,
+        "fiel": 21,
+        "webkitBase": 20,
+        "webkitOverride": 20,
+        "alvoArredondado": 21,
+        "bateBase": false,
+        "bateOverride": false
+      },
+      {
+        "tamanhoPx": 17,
+        "fiel": 22,
+        "webkitBase": 22,
+        "webkitOverride": 22,
+        "alvoArredondado": 22,
+        "bateBase": true,
+        "bateOverride": true
+      },
+      {
+        "tamanhoPx": 18,
+        "fiel": 23.5,
+        "webkitBase": 23,
+        "webkitOverride": 23,
+        "alvoArredondado": 24,
+        "bateBase": false,
+        "bateOverride": false
+      },
+      {
+        "tamanhoPx": 19,
+        "fiel": 24.5,
+        "webkitBase": 24,
+        "webkitOverride": 24,
+        "alvoArredondado": 25,
+        "bateBase": false,
+        "bateOverride": false
+      },
+      {
+        "tamanhoPx": 20,
+        "fiel": 26,
+        "webkitBase": 25,
+        "webkitOverride": 25,
+        "alvoArredondado": 26,
+        "bateBase": false,
+        "bateOverride": false
+      },
+      {
+        "tamanhoPx": 21,
+        "fiel": 27.5,
+        "webkitBase": 28,
+        "webkitOverride": 28,
+        "alvoArredondado": 28,
+        "bateBase": true,
+        "bateOverride": true
+      },
+      {
+        "tamanhoPx": 22,
+        "fiel": 28.5,
+        "webkitBase": 29,
+        "webkitOverride": 29,
+        "alvoArredondado": 29,
+        "bateBase": true,
+        "bateOverride": true
+      },
+      {
+        "tamanhoPx": 24,
+        "fiel": 31,
+        "webkitBase": 32,
+        "webkitOverride": 32,
+        "alvoArredondado": 31,
+        "bateBase": false,
+        "bateOverride": false
+      },
+      {
+        "tamanhoPx": 26,
+        "fiel": 33.5,
+        "webkitBase": 34,
+        "webkitOverride": 34,
+        "alvoArredondado": 34,
+        "bateBase": true,
+        "bateOverride": true
+      },
+      {
+        "tamanhoPx": 28,
+        "fiel": 36,
+        "webkitBase": 37,
+        "webkitOverride": 37,
+        "alvoArredondado": 36,
+        "bateBase": false,
+        "bateOverride": false
+      },
+      {
+        "tamanhoPx": 30,
+        "fiel": 38.5,
+        "webkitBase": 39,
+        "webkitOverride": 39,
+        "alvoArredondado": 39,
+        "bateBase": true,
+        "bateOverride": true
+      },
+      {
+        "tamanhoPx": 32,
+        "fiel": 42,
+        "webkitBase": 42,
+        "webkitOverride": 42,
+        "alvoArredondado": 42,
+        "bateBase": true,
+        "bateOverride": true
+      }
+    ]
+  },
+  "mono": {
+    "total": 27,
+    "baseAcerta": 14,
+    "overrideAcerta": 14,
+    "tokensBaseAcerta": 3,
+    "tokensOverrideAcerta": 3,
+    "tokensFalhamOverride": [
+      11,
+      12,
+      14,
+      15,
+      16,
+      18,
+      20
+    ],
+    "tamanhos": [
+      {
+        "tamanhoPx": 6,
+        "fiel": 7.5,
+        "webkitBase": 8,
+        "webkitOverride": 8,
+        "alvoArredondado": 8,
+        "bateBase": true,
+        "bateOverride": true
+      },
+      {
+        "tamanhoPx": 7,
+        "fiel": 9,
+        "webkitBase": 9,
+        "webkitOverride": 9,
+        "alvoArredondado": 9,
+        "bateBase": true,
+        "bateOverride": true
+      },
+      {
+        "tamanhoPx": 8,
+        "fiel": 10,
+        "webkitBase": 10,
+        "webkitOverride": 10,
+        "alvoArredondado": 10,
+        "bateBase": true,
+        "bateOverride": true
+      },
+      {
+        "tamanhoPx": 9,
+        "fiel": 11.5,
+        "webkitBase": 11,
+        "webkitOverride": 11,
+        "alvoArredondado": 12,
+        "bateBase": false,
+        "bateOverride": false
+      },
+      {
+        "tamanhoPx": 10,
+        "fiel": 12.5,
+        "webkitBase": 13,
+        "webkitOverride": 13,
+        "alvoArredondado": 13,
+        "bateBase": true,
+        "bateOverride": true
+      },
+      {
+        "tamanhoPx": 11,
+        "fiel": 14.5,
+        "webkitBase": 14,
+        "webkitOverride": 14,
+        "alvoArredondado": 15,
+        "bateBase": false,
+        "bateOverride": false
+      },
+      {
+        "tamanhoPx": 11.5,
+        "fiel": 15,
+        "webkitBase": 15,
+        "webkitOverride": 15,
+        "alvoArredondado": 15,
+        "bateBase": true,
+        "bateOverride": true
+      },
+      {
+        "tamanhoPx": 12,
+        "fiel": 16,
+        "webkitBase": 15,
+        "webkitOverride": 15,
+        "alvoArredondado": 16,
+        "bateBase": false,
+        "bateOverride": false
+      },
+      {
+        "tamanhoPx": 12.5,
+        "fiel": 16.5,
+        "webkitBase": 16,
+        "webkitOverride": 16,
+        "alvoArredondado": 17,
+        "bateBase": false,
+        "bateOverride": false
+      },
+      {
+        "tamanhoPx": 13,
+        "fiel": 17,
+        "webkitBase": 17,
+        "webkitOverride": 17,
+        "alvoArredondado": 17,
+        "bateBase": true,
+        "bateOverride": true
+      },
+      {
+        "tamanhoPx": 13.5,
+        "fiel": 17.5,
+        "webkitBase": 18,
+        "webkitOverride": 18,
+        "alvoArredondado": 18,
+        "bateBase": true,
+        "bateOverride": true
+      },
+      {
+        "tamanhoPx": 14,
+        "fiel": 18.5,
+        "webkitBase": 18,
+        "webkitOverride": 18,
+        "alvoArredondado": 19,
+        "bateBase": false,
+        "bateOverride": false
+      },
+      {
+        "tamanhoPx": 14.5,
+        "fiel": 19,
+        "webkitBase": 19,
+        "webkitOverride": 19,
+        "alvoArredondado": 19,
+        "bateBase": true,
+        "bateOverride": true
+      },
+      {
+        "tamanhoPx": 15,
+        "fiel": 19.5,
+        "webkitBase": 19,
+        "webkitOverride": 19,
+        "alvoArredondado": 20,
+        "bateBase": false,
+        "bateOverride": false
+      },
+      {
+        "tamanhoPx": 15.5,
+        "fiel": 20.5,
+        "webkitBase": 20,
+        "webkitOverride": 20,
+        "alvoArredondado": 21,
+        "bateBase": false,
+        "bateOverride": false
+      },
+      {
+        "tamanhoPx": 16,
+        "fiel": 21,
+        "webkitBase": 20,
+        "webkitOverride": 20,
+        "alvoArredondado": 21,
+        "bateBase": false,
+        "bateOverride": false
+      },
+      {
+        "tamanhoPx": 17,
+        "fiel": 22,
+        "webkitBase": 22,
+        "webkitOverride": 22,
+        "alvoArredondado": 22,
+        "bateBase": true,
+        "bateOverride": true
+      },
+      {
+        "tamanhoPx": 18,
+        "fiel": 23.5,
+        "webkitBase": 23,
+        "webkitOverride": 23,
+        "alvoArredondado": 24,
+        "bateBase": false,
+        "bateOverride": false
+      },
+      {
+        "tamanhoPx": 19,
+        "fiel": 24.5,
+        "webkitBase": 24,
+        "webkitOverride": 24,
+        "alvoArredondado": 25,
+        "bateBase": false,
+        "bateOverride": false
+      },
+      {
+        "tamanhoPx": 20,
+        "fiel": 26,
+        "webkitBase": 25,
+        "webkitOverride": 25,
+        "alvoArredondado": 26,
+        "bateBase": false,
+        "bateOverride": false
+      },
+      {
+        "tamanhoPx": 21,
+        "fiel": 27.5,
+        "webkitBase": 28,
+        "webkitOverride": 28,
+        "alvoArredondado": 28,
+        "bateBase": true,
+        "bateOverride": true
+      },
+      {
+        "tamanhoPx": 22,
+        "fiel": 28.5,
+        "webkitBase": 29,
+        "webkitOverride": 29,
+        "alvoArredondado": 29,
+        "bateBase": true,
+        "bateOverride": true
+      },
+      {
+        "tamanhoPx": 24,
+        "fiel": 31,
+        "webkitBase": 32,
+        "webkitOverride": 32,
+        "alvoArredondado": 31,
+        "bateBase": false,
+        "bateOverride": false
+      },
+      {
+        "tamanhoPx": 26,
+        "fiel": 33.5,
+        "webkitBase": 34,
+        "webkitOverride": 34,
+        "alvoArredondado": 34,
+        "bateBase": true,
+        "bateOverride": true
+      },
+      {
+        "tamanhoPx": 28,
+        "fiel": 36,
+        "webkitBase": 37,
+        "webkitOverride": 37,
+        "alvoArredondado": 36,
+        "bateBase": false,
+        "bateOverride": false
+      },
+      {
+        "tamanhoPx": 30,
+        "fiel": 38.5,
+        "webkitBase": 39,
+        "webkitOverride": 39,
+        "alvoArredondado": 39,
+        "bateBase": true,
+        "bateOverride": true
+      },
+      {
+        "tamanhoPx": 32,
+        "fiel": 42,
+        "webkitBase": 42,
+        "webkitOverride": 42,
+        "alvoArredondado": 42,
+        "bateBase": true,
+        "bateOverride": true
+      }
+    ]
+  }
+}
