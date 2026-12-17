@@ -1,0 +1,21 @@
+{
+  "data": "2026-12-16",
+  "fiel": {
+    "title": "Summa",
+    "location.directory": "<BASE>/runtime153/opencode-workspaces/e7972879-610a-4ddf-b122-45dc3520cd4d",
+    "chaves": [
+      "location",
+      "title"
+    ]
+  },
+  "porte": {
+    "title": "Summa",
+    "location.directory": "/tmp/casca-teste-tutor-real",
+    "chaves": [
+      "location",
+      "title"
+    ]
+  },
+  "titleIgual": true,
+  "nota": "title igual (Summa, opencode.session.title da fiel); location.directory difere em estrutura: a fiel usa <runtime>/opencode-workspaces/<id-do-registro> por conversa (tutor-engine-host.cjs prepareNative/prepareOpenCode), o porte usa a pasta da casca (dirCasca) porque a sessão real do tutor do porte ainda não tem registro/workspace por conversa (fora do pedido desta rodada; registrado em lacunas)."
+}

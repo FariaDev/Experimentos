@@ -13,7 +13,7 @@ import {invoke} from '@tauri-apps/api/core';
 import {TEXTO_OPENCODE_AUSENTE, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, proximoPassoRolagem} from './apoio-shim.mjs';
 import {aplicarCorrecoesPreMonoWebKit} from './pre-mono-shim.mjs';
 import {aplicarCorrecoesModelosRolagem, medirTextoLinhasModelos} from './modelos-rolagem-shim.mjs';
-import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, textosDoAssistente, usoDeContexto} from './tutor-fake.mjs';
+import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, compilarSelecao, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, mensagemTutor, rotuloDataHoraTutor, selecaoDeMudanca, textosDoAssistente, usoDeContexto} from './tutor-fake.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
 /* B.11 fatia 19: sessões e materiais da aba Livre (espelho dos hosts
@@ -23,6 +23,11 @@ import {criarSessoesLivres} from './livre-metodos.mjs';
 import {criarMateriaisLivres} from './livre-materiais.mjs';
 import {normalizarLayoutAoGravar, normalizarLayoutCarregado} from './estado-shim.mjs';
 import {criarConjuntoXopp} from './xopp-shim.mjs';
+/* Plano de estudo da 1.5.3 (arquivo fiel copiado, intocado): o padrão
+   `{tasks:[],notes:'',exams:[],examDismissedOn:''}` nasce do
+   `sanitizeStudyPlan` deste módulo (`study-plan.mjs:267`), chamado pelo
+   `sanitizeState`/`sanitizeCourseState` fiel (`desk-state-sanitize.cjs:86`). */
+import {sanitizeStudyPlan} from './src/study/study-plan.mjs';
 import {criarConcessoesLeitor} from './pdf-grants-shim.mjs';
 import {criarMetodosGgbQuadro} from './ggb-quadro.mjs';
 import {appDoRotuloConferir, assinarMenuCheckConferir, criarMetodosConferir} from './conferir-shim.mjs';
@@ -486,7 +491,7 @@ function estadoSintetico() {
     miniAlwaysOnTop: true, inkReading: false, opencodeModel: '', opencodePaidOk: false,
     pdfModels: {}, quadro: null, free: {}, viewLayout: null, layoutPresets: null,
     ggbBase64: '', a11y: null, readingSize: 'normal', readingWidth: 'normal', codeSize: 'normal',
-    pdfDark: 'invert', studyPlan: null, releaseNotesSeen: '', bookmarksVisible: true,
+    pdfDark: 'invert', studyPlan: sanitizeStudyPlan(undefined), releaseNotesSeen: '', bookmarksVisible: true,
     /* B.11 fatia 19: a matéria corrente (o `courseId` do desk.json fiel e o
        `activeCourseId` que o ramo de config lê); `mesa-free` é a Livre. */
     courseId: 'curso-b1', activeCourseId: 'curso-b1',
@@ -505,20 +510,9 @@ function estadoSintetico() {
  * @param {string | null} pdfPartida
  * @param {{ligado: boolean, binario: string}} [fatosTutor] tutor fake da config do Rust
  */
-/* B.7 (DECISÃO B.7 nº 8): plano sintético semeado quando o estado não tem
-   plano ou tem o plano vazio que o renderer persiste no primeiro boot;
-   plano com conteúdo nunca é substituído. Vale para o legado (dadosIniciais)
-   e para a config real (enriquecerB7), que não passa por dadosIniciais. */
-function semearPlanoSeVazio(estado, pdfPartida = '') {
-  const planoSalvo = estado.studyPlan;
-  const planoVazio = !planoSalvo
-    || (!Array.isArray(planoSalvo.tasks) || planoSalvo.tasks.length === 0)
-      && !String(planoSalvo.notes || '').trim()
-      && (!Array.isArray(planoSalvo.exams) || planoSalvo.exams.length === 0);
-  if (planoVazio) {
-    estado.studyPlan = obterEstudoB7().planoSemeado(pdfPartida);
-  }
-}
+/* O plano semeado da prova B.7 saiu (opencode-catalogo): a fiel nasce com o
+   plano vazio e o gatilho mostra só "Plano", sem "· agora: …". Plano salvo
+   com tarefas continua vindo do estado. */
 
 /* Sanitização mínima do estado restaurado (achado 13/P2), espelhando o
    sanitizador fiel (desk-state-sanitize.cjs): `pdfDark` fora de
@@ -552,6 +546,10 @@ function sanitizarRotacoesPdf(valor) {
 function sanitizarLeitorRestaurado(estado) {
   if (!PDF_DARK_VALIDOS.has(estado.pdfDark)) estado.pdfDark = 'invert';
   estado.pdfRotations = sanitizarRotacoesPdf(estado.pdfRotations);
+  /* O `sanitizeState` fiel (`desk-state-sanitize.cjs:86`) passa o
+     `studyPlan` salvo pelo `sanitizeStudyPlan`: ausente/inválido vira o
+     plano vazio objeto, nunca `null`. */
+  estado.studyPlan = sanitizeStudyPlan(estado.studyPlan);
 }
 
 function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: false, binario: '', versaoAntiga: ''}) {
@@ -566,10 +564,10 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
     platform: plataformaAtual(),
   };
   const estado = estadoSalvo ?? estadoSintetico();
+  estado.studyPlan = sanitizeStudyPlan(estado.studyPlan);
   /* B.11 fatia 13 (ESTADO-CRU): o layout sai normalizado como no
      `deskLayout` fiel, mesmo com o salvo fora de faixa/tipo. */
   Object.assign(estado, normalizarLayoutCarregado(estado));
-  semearPlanoSeVazio(estado, pdfPartida || '');
   /* B.11 fatia 19: na Livre o estado já vem hidratado da sessão livre —
      o PDF de partida da matéria não semeia leitor nenhum aqui. */
   const emLivre19 = estado.courseId === ID_LIVRE;
@@ -655,12 +653,15 @@ function fatosDoTutor() {
 
 /** A sessão corrente do tutor (B.8: a loja `tutor-sessoes.json` manda; o
  *  valor inicial é o descritor único da B.3 até a primeira leitura). O
- *  rótulo é o título fiel `opencode.session.title` ("Summa" nos dois
- *  catálogos da 1.5.3) — nunca o marcador "(fake B.3)" do desenvolvimento. */
+ *  rótulo inicial é a data/hora do host fiel ("DD/MM, HH:MM"), que o
+ *  renderer mostra como "Sessão de <data, hora>" — o título de servidor
+ *  `opencode.session.title` ("Summa") não é o rótulo do cabeçalho, e o
+ *  marcador "(fake B.3)" do desenvolvimento não aparece. */
+const inicioDaSessaoTutor = Date.now();
 let sessaoAtualVar = {
-  id: SESSAO_TUTOR, path: DESCRITOR_TUTOR, label: 'Summa',
-  engine: 'opencode', preview: '', started: Date.now(),
-  file: DESCRITOR_TUTOR, title: 'Summa', at: Date.now(),
+  id: SESSAO_TUTOR, path: DESCRITOR_TUTOR, label: rotuloDataHoraTutor(new Date(inicioDaSessaoTutor)),
+  engine: 'opencode', preview: '', started: inicioDaSessaoTutor,
+  file: DESCRITOR_TUTOR, at: inicioDaSessaoTutor,
   origin: 'mesa', model: '',
 };
 
@@ -690,11 +691,14 @@ function sessaoDoTutor() {
   return {...sessaoAtualVar};
 }
 
-const inicioDaSessaoTutor = Date.now();
 /** @type {{provider: string, id: string, name: string, effort: string | null} | null} */
 let selecaoTutor = null;
 /** Catálogo cru da última leitura (o medidor compara nele, como o host real). @type {unknown} */
 let catalogoCruTutor = null;
+/** Catálogo sanitizado do serve, como o `controls.catalog` da fiel: carregado
+ *  uma vez no connect e trocado pelo refresh do seletor; leitura vazia não
+ *  apaga o anterior (`opencode-controls.cjs`). @type {Array<Record<string, any>> | null} */
+let catalogoServeTutor = null;
 /** Lista ao vivo do Zen (`opencode.ai/inference/v1/models`, o `refreshLive`
  *  fiel de opencode-host.cjs): ids conferidos uma vez por boot; `null` sem
  *  conferência faz o aviso "pode ter saído do plano gratuito" não existir.
@@ -1036,27 +1040,71 @@ lateral = criarLateral({
 });
 
 /**
- * Catálogo anotado do servidor. O padrão é o completo (`keepFree:true`,
- * o do seletor fiel); o connect pede `false` para o grátis do Zen sair
- * da lista, como no `annotate` sem keepFree do `pi-connect` fiel.
- * @param {boolean} [keepFree]
+ * Uma leitura de `GET /api/model` para o cache do catálogo (o `load` do
+ * `OpenCodeControls` fiel): resposta vazia, erro de rede ou status ≠ 200 não
+ * apaga a lista anterior. Devolve a lista sanitizada desta leitura.
  * @returns {Promise<Array<Record<string, any>>>}
  */
-async function lerCatalogoTutor(keepFree = true) {
+async function buscarCatalogoTutor() {
   if (configCasca?.tutorReal === true) await garantirTutor();
-  await esperarZenAoVivoTutor(1500);
-  let resposta = await tutorHttp('GET', '/api/model');
-  /* O serve recém-subido responde `data` vazio enquanto o catálogo
-     aquece (medido: 0 modelos na 1ª sonda, 92 ~3 s depois). Sem a
-     espera, o connect de boot resolve a seleção salva contra o
-     vazio, `state.model` nasce nulo e o chip fica "automático"
-     mesmo com modelo salvo e catálogo já quente depois. */
-  for (let tentativa = 0; tentativa < 8 && catalogoDoServe(resposta.payload).length === 0; tentativa++) {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    resposta = await tutorHttp('GET', '/api/model');
+  try {
+    const resposta = await tutorHttp('GET', '/api/model');
+    if (resposta?.status !== 200) return [];
+    const modelos = catalogoDoServe(resposta.payload);
+    if (modelos.length) {
+      catalogoServeTutor = modelos;
+      catalogoCruTutor = resposta.payload;
+    }
+    return modelos;
+  } catch {
+    return [];
   }
-  catalogoCruTutor = resposta.payload;
-  return anotarModelos(catalogoDoServe(resposta.payload), {keepFree, idsAoVivo: idsZenAoVivoTutor});
+}
+
+/**
+ * Carrega o catálogo para o cache como o `initializeControls` fiel: sem
+ * `forcar`, só lê quando o cache está vazio; com `forcar` (refresh do
+ * seletor) relê e só troca se vier lista não vazia. A espera curta cobre o
+ * serve recém-subido que responde `data` vazio enquanto o catálogo aquece
+ * (medido: 0 modelos na 1ª sonda; sem a espera o connect de boot resolvia a
+ * seleção salva contra o vazio).
+ * @param {{forcar?: boolean}} [opcoes]
+ * @returns {Promise<Array<Record<string, any>>>}
+ */
+async function carregarCatalogoTutor({forcar = false} = {}) {
+  if (!forcar && Array.isArray(catalogoServeTutor) && catalogoServeTutor.length) return catalogoServeTutor;
+  let modelos = await buscarCatalogoTutor();
+  /* Segunda leitura imediata como o `initializeControls` fiel: a 1ª costuma
+     voltar vazia enquanto os serviços de localização sobem e a 2ª pega o
+     catálogo inicial do serve antes do refresh de provedores — é o mesmo
+     ponto em que a fiel para (`controls.load` duas vezes sem espera). */
+  if (modelos.length === 0 && !(Array.isArray(catalogoServeTutor) && catalogoServeTutor.length)) {
+    modelos = await buscarCatalogoTutor();
+  }
+  for (let tentativa = 0; tentativa < 8 && modelos.length === 0
+    && !(Array.isArray(catalogoServeTutor) && catalogoServeTutor.length); tentativa++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    modelos = await buscarCatalogoTutor();
+  }
+  if (!Array.isArray(catalogoServeTutor)) catalogoServeTutor = [];
+  return catalogoServeTutor;
+}
+
+/**
+ * Catálogo anotado do servidor, como o host fiel: o connect e o seletor
+ * (`openCodeSettings` com `keepFree:true`) mantêm o grátis do Zen anotado.
+ * @param {boolean} [keepFree]
+ * @param {{forcar?: boolean}} [opcoes]
+ * @returns {Promise<Array<Record<string, any>>>}
+ */
+async function lerCatalogoTutor(keepFree = true, {forcar = false} = {}) {
+  /* A fiel lê `/api/model` antes de esperar `liveReady()` (o `pi-connect`
+     chama `initialize_controls` antes do Promise.all da lista ao vivo): a
+     espera do Zen vem só para anotar, nunca na frente da leitura do
+     catálogo — na frente dela, 1,5 s perdia o primeiro catálogo do serve. */
+  const modelos = await carregarCatalogoTutor({forcar});
+  await esperarZenAoVivoTutor(1500);
+  return anotarModelos(modelos, {keepFree, idsAoVivo: idsZenAoVivoTutor});
 }
 
 /**
@@ -1116,7 +1164,9 @@ async function selecaoCorrenteTutor(modelos) {
   const provider = corte >= 0 ? salva.slice(0, corte) : '';
   const id = corte >= 0 ? salva.slice(corte + 1) : salva;
   const achado = modelos.find((m) => m.provider === provider && m.id === id);
-  selecaoTutor = achado ? {provider: achado.provider, id: achado.id, name: achado.name, effort: null} : null;
+  /* Como o `view()` fiel: escolha salva fora do catálogo corrente continua
+     selecionada (o nome vira o id até o refresh do seletor trazer o nome). */
+  selecaoTutor = provider && id ? {provider, id, name: achado?.name || id, effort: null} : null;
   return selecaoTutor;
 }
 
@@ -2051,7 +2101,9 @@ const livreSessoes = criarSessoesLivres({
   novoId: () => crypto.randomUUID(),
   novoCaminhoNativo: async (/** @type {string} */ engine, /** @type {string} */ sessionId) => {
     if (tutorLigado() && novoCaminhoTutorApoio) {
-      const dados = await novoCaminhoTutorApoio({engine});
+      /* Só o caminho nativo interessa aqui: `alocarCaminho` evita esperar
+         catálogo e Zen no boot da aba Livre. */
+      const dados = await novoCaminhoTutorApoio({engine, alocarCaminho: true});
       if (dados && typeof dados.session === 'string' && dados.session) return dados.session;
     }
     return `free-session:${sessionId}`;
@@ -2064,7 +2116,7 @@ const livreSessoes = criarSessoesLivres({
     if (!tutorLigado() || typeof registro.nativePath !== 'string' || !registro.nativePath.startsWith('tutor/')) return;
     trocarSessaoAtual({
       id: registro.nativePath.slice('tutor/'.length), path: registro.nativePath, file: registro.nativePath,
-      label: registro.title || registro.id, title: registro.title || registro.id, engine: 'opencode',
+      label: registro.title || registro.id, engine: 'opencode',
       origin: 'mesa', started: Date.parse(registro.createdAt) || 0, at: Date.parse(registro.updatedAt) || 0,
       preview: '', model: '',
     });
@@ -2328,7 +2380,7 @@ async function adotarSessaoCorrenteDaLoja() {
   const entrada = (loja.sessions || []).find((/** @type {any} */ s) => s?.id === loja.current);
   if (!entrada?.id || typeof entrada.path !== 'string' || !entrada.path) return;
   trocarSessaoAtual({
-    id: entrada.id, path: entrada.path, label: entrada.label, title: entrada.label,
+    id: entrada.id, path: entrada.path, label: entrada.label,
     preview: entrada.preview, at: entrada.started, started: entrada.started,
     engine: 'opencode', origin: 'mesa', model: entrada.model || '',
   });
@@ -2349,7 +2401,7 @@ async function restaurarPendentesDaMesa(dados) {
 
 /** O retrato da matéria guardado ao entrar na Livre (o porte tem uma). @type {any} */
 let cursoAntesDoLivre = null;
-const CAMPOS_SNAPSHOT_CURSO19 = ['pdfs', 'pdfRotations', 'study', 'draft', 'referenceVisible', 'chatWidth', 'calcHeight', 'pdfSplit', 'ggbBase64', 'session'];
+const CAMPOS_SNAPSHOT_CURSO19 = ['pdfs', 'pdfRotations', 'study', 'studyPlan', 'draft', 'referenceVisible', 'chatWidth', 'calcHeight', 'pdfSplit', 'ggbBase64', 'session'];
 
 /** @returns {Record<string, any>} os campos da matéria corrente */
 function snapshotCursoAtual19() {
@@ -2400,6 +2452,7 @@ async function trocarCursoLivre(idBruto) {
     const base = estadoSintetico();
     estadoEmMemoria = {
       ...estadoEmMemoria, pdfs: base.pdfs, pdfRotations: base.pdfRotations, study: base.study,
+      studyPlan: base.studyPlan,
       draft: base.draft, referenceVisible: base.referenceVisible, chatWidth: base.chatWidth,
       calcHeight: base.calcHeight, pdfSplit: base.pdfSplit, ggbBase64: base.ggbBase64,
       session: '', courseId: id, activeCourseId: id,
@@ -3734,7 +3787,6 @@ const delegadosCartaoB7 = delegarB7(obterCartaoB7, NOMES_CARTAO_B7);
 /** Enriquece os dados iniciais com Caderno/cartões isolados (B.7); falha por
     item não derruba o boot (o log nomeia). */
 async function enriquecerB7(dados) {
-  if (dados.state) semearPlanoSeVazio(dados.state, dados.state.pdfs?.[0]?.path || '');
   try {
     /* Nº3: na Livre o Caderno de curso é vazio (o `reviewPayload` fiel
        devolve só livros nela); sem a guarda, um balde semeado antigo
@@ -4290,26 +4342,62 @@ const deskReal = {
     } else {
       await tutorHttp('POST', '/api/session', {id: sessaoAtualVar.id}).catch(() => null);
     }
-    const modelos0 = await lerCatalogoTutor();
-    const atual = await selecaoCorrenteTutor(modelos0);
     const mudanca = change && typeof change === 'object' ? change : {};
     const temModelo = Object.prototype.hasOwnProperty.call(mudanca, 'model');
     const temNivel = Object.prototype.hasOwnProperty.call(mudanca, 'level');
+    /* `openCodeSettings` fiel: abrir/atualizar o seletor (mudança vazia) pede
+       `initialize_controls({refresh:true})`; uma troca de modelo/esforço usa
+       o catálogo corrente sem reler (`set_controls` confere contra ele). */
+    if (!temModelo && !temNivel) await carregarCatalogoTutor({forcar: true});
+    const modelos0 = await lerCatalogoTutor();
+    const atual = await selecaoCorrenteTutor(modelos0);
     if (temModelo || temNivel) {
-      let provider = atual?.provider || '', id = atual?.id || '', nivel = atual?.effort || null;
-      if (temModelo) {
-        const pedido = typeof mudanca.model === 'string'
-          ? {provider: mudanca.model.split('/')[0], id: mudanca.model.slice(mudanca.model.indexOf('/') + 1)}
-          : mudanca.model;
-        if (pedido?.provider && pedido?.id) { provider = pedido.provider; id = pedido.id; }
+      const selecaoAtual = atual?.provider
+        ? {model: `${atual.provider}/${atual.id}`, effort: atual.effort || null}
+        : {model: null, effort: null};
+      const pedido = {...mudanca};
+      if (temModelo && typeof pedido.model === 'string') {
+        const texto = pedido.model.trim();
+        const corte = texto.indexOf('/');
+        pedido.model = corte > 0 ? {provider: texto.slice(0, corte), id: texto.slice(corte + 1)} : pedido.model;
       }
-      if (temNivel) nivel = mudanca.level === 'default' ? null : String(mudanca.level);
-      const variante = nivel && nivel !== 'default' ? nivel : undefined;
-      await tutorHttp('POST', `/api/session/${encodeURIComponent(sessaoAtualVar.id)}/model`, {
-        model: {id, providerID: provider, ...(variante ? {variant: variante} : {})},
-      });
-      const achado = modelos0.find((m) => m.provider === provider && m.id === id);
-      await definirSelecaoTutor({provider, id, name: achado?.name || id, effort: nivel || null});
+      const proxima = selecaoDeMudanca(selecaoAtual, pedido);
+      if (!proxima.ok) {
+        const chave = proxima.reason === 'effort' ? 'err.model.effort' : 'err.model.notInTutor';
+        throw Object.assign(Error(mensagemTutor(chave)), {notSent: true, reason: proxima.reason});
+      }
+      const catalogo = await carregarCatalogoTutor();
+      const vista = anotarModelos(catalogo, {keepFree: true, idsAoVivo: idsZenAoVivoTutor});
+      const compilada = compilarSelecao(proxima.selection, catalogo);
+      let resultado = compilada;
+      const mudouModelo = Boolean(proxima.selection.model) && proxima.selection.model !== selecaoAtual.model;
+      if (!resultado.ok && resultado.reason === 'effort_unknown' && mudouModelo) {
+        resultado = compilarSelecao({model: proxima.selection.model, effort: null}, catalogo);
+      }
+      if (!resultado.ok) {
+        const chave = resultado.reason === 'model_unknown' || resultado.reason === 'model_invalid'
+          ? 'opencode.controls.modelUnavailable' : 'opencode.controls.effortUnsupported';
+        throw Object.assign(Error(mensagemTutor(chave, {
+          model: String(proxima.selection.model || ''), effort: String(proxima.selection.effort || ''),
+        })), {notSent: true, reason: resultado.reason});
+      }
+      if (resultado.ref) {
+        const resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(sessaoAtualVar.id)}/model`, {model: resultado.ref});
+        if (!resposta || resposta.status < 200 || resposta.status >= 300) {
+          throw Object.assign(Error(mensagemTutor('err.opencode.modelRefused', {
+            model: `${resultado.ref.providerID}/${resultado.ref.id}`,
+          })), {notSent: true, status: resposta?.status});
+        }
+      }
+      if (resultado.model) {
+        const corte = resultado.model.indexOf('/');
+        const provider = resultado.model.slice(0, corte);
+        const id = resultado.model.slice(corte + 1);
+        const achado = vista.find((m) => m.provider === provider && m.id === id);
+        await definirSelecaoTutor({provider, id, name: achado?.name || id, effort: resultado.effort || null});
+      } else {
+        await definirSelecaoTutor(null);
+      }
     }
     const modelos = temModelo || temNivel ? await lerCatalogoTutor() : modelos0;
     return {
@@ -4336,6 +4424,11 @@ const deskReal = {
        layout no núcleo e o host cerca o estudo ao conjunto autorizado
        antes de persistir. */
     Object.assign(estadoEmMemoria, normalizarLayoutAoGravar(antesDoSave, estado));
+    /* O `saveState` fiel (`desk-state-host.cjs:42`): `studyPlan` ausente
+       mantém o atual; presente passa pelo `sanitizeStudyPlan`. */
+    estadoEmMemoria.studyPlan = estado?.studyPlan === undefined
+      ? sanitizeStudyPlan(estadoEmMemoria.studyPlan)
+      : sanitizeStudyPlan(estado.studyPlan);
     estadoEmMemoria.study = await conjuntoXopp.cercearNaoAutorizado(estadoEmMemoria.study || {});
     if (estadoEmMemoria.courseId === ID_LIVRE && livreSessoes.atualizarSessao(snapshotEstadoLivre())) {
       estadoEmMemoria.free = livreSessoes.brutoEstado();
@@ -5092,7 +5185,7 @@ async function abrirLegado(token, courseIdHint = '') {
     const entrada = await adotarConversaLegadaOpencode(token, dados);
     sesLegado = String(entrada.id || '');
     trocarSessaoAtual({
-      id: entrada.id, path: entrada.path, label: entrada.label, title: entrada.label,
+      id: entrada.id, path: entrada.path, label: entrada.label,
       preview: entrada.preview, at: entrada.started, started: entrada.started,
       engine: 'opencode', origin: 'mesa', model: entrada.model || '',
     });
@@ -5188,15 +5281,10 @@ async function abrirLegado(token, courseIdHint = '') {
       return montarCargaLegada(escopoLegadoVar.token, dados, Array.isArray(sessions) ? sessions : [],
         escopoLegadoVar.retomavel ? `tutor/${escopoLegadoVar.nativeSessionId || ''}` : undefined);
     }
-    /* Connect fresco como o `pi-connect` fiel antes do motor opencode
-       estabelecido: o catálogo sai sem o grátis do Zen (`annotate` sem
-       keepFree). A retomada opencode acima e o seletor (`settings`)
-       mantêm o completo — a seleção já foi resolvida nele. */
-    const cargaFresca = await connectAntesLegado();
-    if (Array.isArray(cargaFresca?.models)) {
-      cargaFresca.models = anotarModelos(cargaFresca.models, {keepFree: false, idsAoVivo: idsZenAoVivoTutor});
-    }
-    return cargaFresca;
+    /* Connect como o `pi-connect` fiel (`keepFree: kind === 'opencode'`):
+       os grátis do Zen ficam no catálogo anotado, e o connect reusa o cache
+       do `controls.catalog` até o seletor (`settings({})`) reler. */
+    return connectAntesLegado();
   };
   if (typeof deskReal.prompt === 'function') {
     const promptAntesLegado = deskReal.prompt;
@@ -5442,6 +5530,7 @@ function backupPreguicoso() {
             const salvo = JSON.parse(lido.estadoJson);
             if (salvo && typeof salvo === 'object') {
               estadoEmMemoria = {...estadoSintetico(), ...salvo};
+              estadoEmMemoria.studyPlan = sanitizeStudyPlan(estadoEmMemoria.studyPlan);
               const cursoSalvo = salvo.courseId || salvo.activeCourseId;
               if (cursoSalvo) estadoEmMemoria.courseId = estadoEmMemoria.activeCourseId = cursoSalvo;
               livreSessoes.restaurar(estadoEmMemoria.free);
@@ -7780,7 +7869,7 @@ async function sondarProvaXournalE2e() {
        pi-connect fiel); o catálogo completo é o do seletor
        (`lerCatalogoTutor` com keepFree) — é nele que custo zero e
        imagem se provam (medido: connect com 81, completo com 92). */
-    const completo = await lerCatalogoTutor(true).catch(() => []);
+    const completo = await lerCatalogoTutor(true, {forcar: true}).catch(() => []);
     const achado = completo
       .find((/** @type {any} */ m) => m.provider === selecao?.provider && m.id === selecao?.id);
     const custoZero = achado?.cost?.input === 0 && achado?.cost?.output === 0;
@@ -7874,6 +7963,128 @@ async function sondarProvaXournalE2e() {
       `resposta-com-token=${respondeu ? 'sim' : 'NÃO'} ocupado=${turnoOcupado() ? 'sim' : 'não'} trecho=${JSON.stringify(trecho)}`);
   } catch (erroXournal) {
     registrarReal('sondaXournalE2e', `erro: ${erroXournal instanceof Error ? erroXournal.message : String(erroXournal)}`);
+  }
+}
+
+/* Medição do catálogo OpenCode e do aceite de modelo (opencode-catalogo):
+   roda com SUMMA_NATIVO_LADO_PROVA=catalogo. Espelha a sonda CDP da fiel:
+   quatro connects, seleções ANTES do refresh do seletor, settings({})
+   (refresh), seleções DEPOIS, e o texto do título/sufixo do plano no DOM.
+   Grava o JSON compacto em `sonda-catalogo` nas guardadas. */
+async function sondarProvaCatalogo() {
+  registrarReal('sondaCatalogo', 'início');
+  try {
+    await esperarSonda(() => typeof (/** @type {any} */ (globalThis)).desk?.connect === 'function', 120000);
+    const desk = /** @type {any} */ ((/** @type {any} */ (globalThis)).desk);
+    const visivel = await esperarSonda(() => (document.body?.innerText || '').includes('Curso sintético'), 180000);
+    registrarReal('sondaCatalogo', `guarda sintetica visivel=${visivel ? 'sim' : 'NÃO'}`);
+    if (!visivel) return;
+    await esperarSonda(() => document.querySelector('#model-indicator'), 120000).catch(() => false);
+    /* Espera o connect do boot do renderer assentar (o título fica
+       "Sessão de DD/MM, HH:MM" quando fillSessions roda): sem isso a sonda
+       corre com o voo do boot e mede tela pela metade. */
+    const tituloPronto = await esperarSonda(() => {
+      const texto = document.querySelector('#session-title .session-title-text')?.textContent || '';
+      return texto === 'Sessão' || texto.startsWith('Sessão de ') || /^(?:Sessão de|Sessão)(?: |$)/.test(texto);
+    }, 240000).catch(() => false);
+    registrarReal('sondaCatalogo', `bootTituloPronto=${tituloPronto ? 'sim' : 'NÃO'}`);
+    await new Promise((resolver) => setTimeout(resolver, 1000));
+    const compacto = (/** @type {any[]} */ lista) => (Array.isArray(lista) ? lista : []).map((m) => ({
+      provider: m?.provider ?? null, id: m?.id ?? null, name: m?.name ?? null,
+      variants: Array.isArray(m?.variants) ? m.variants : [], cost: m?.cost ?? null,
+      contextWindow: m?.contextWindow ?? null, input: Array.isArray(m?.input) ? m.input : [],
+      ...(m?.reasoning === true ? {reasoning: true} : {}), free: m?.free ?? null,
+    }));
+    const porProvedor = (/** @type {any[]} */ lista) => {
+      /** @type {Record<string, number>} */
+      const by = {};
+      for (const m of Array.isArray(lista) ? lista : []) by[m.provider] = (by[m.provider] || 0) + 1;
+      return by;
+    };
+    const livres = (/** @type {any[]} */ lista) => (Array.isArray(lista) ? lista : [])
+      .filter((m) => m?.free?.is === true).map((m) => `${m.provider}/${m.id}`);
+    /** @type {Array<Record<string, unknown>>} */
+    const connects = [];
+    let ultimoConnect = null;
+    const chamada = async (/** @type {() => Promise<any>} */ fn, /** @type {number} */ tentativas = 4) => {
+      let erro = null;
+      for (let t = 0; t < tentativas; t++) {
+        try { return {ok: true, valor: await fn()}; } catch (e) {
+          erro = String(/** @type {any} */ (e)?.message || e);
+          if (!/Resource temporarily unavailable|timed out|timeout/i.test(erro)) break;
+          await new Promise((resolver) => setTimeout(resolver, 4000));
+        }
+      }
+      return {ok: false, erro};
+    };
+    for (let i = 0; i < 4; i++) {
+      const r = await chamada(() => desk.connect());
+      const c = r.ok ? r.valor : null;
+      const lista = Array.isArray(c?.models) ? c.models : [];
+      if (Array.isArray(c?.models)) ultimoConnect = c;
+      connects.push({i, count: lista.length, by: porProvedor(lista), free: livres(lista), erro: r.ok ? null : r.erro});
+      registrarReal('sondaCatalogo', `connect ${i} modelos=${lista.length}${r.ok ? '' : ' erro'}`);
+      await new Promise((resolver) => setTimeout(resolver, 4000));
+    }
+    const candidatos = [
+      'opencode/nemotron-3.5-super-vl-free',
+      'opencode/deepseek-v4.1-flash-free',
+      'opencode/muse-ember-1.1-free',
+      'opencode/hy4-flash-free',
+      'opencode/mimo-v2.6-flash-free',
+      'opencode-go/subq-savant-1.4-free',
+      'opencode/subq-savant-1.4-free',
+    ];
+    const selecionar = async (/** @type {string} */ candidato) => {
+      const corte = candidato.indexOf('/');
+      const provider = candidato.slice(0, corte);
+      const id = candidato.slice(corte + 1);
+      const r = await chamada(() => desk.settings({model: {provider, id}}));
+      if (r.ok) return {modelo: candidato, ok: true, stateModel: r.valor?.state?.model ?? null};
+      return {modelo: candidato, ok: false, erro: r.erro};
+    };
+    /** @type {Array<Record<string, unknown>>} */
+    const antesDoRefresh = [];
+    for (const candidato of candidatos) antesDoRefresh.push(await selecionar(candidato));
+    const refresh = await chamada(() => desk.settings({}));
+    const s = refresh.ok ? refresh.valor : {erro: refresh.erro};
+    const depoisDoRefresh = [];
+    for (const candidato of candidatos) depoisDoRefresh.push(await selecionar(candidato));
+    const dom = {
+      sessionTitle: document.querySelector('#session-title')?.textContent?.trim() || '',
+      planTrigger: document.querySelector('.study-plan-trigger')?.textContent?.trim() || '',
+      planNow: document.querySelector('.study-plan-now')?.textContent?.trim() || '',
+      planHidden: document.querySelector('#study-plan-menu')?.hidden ?? null,
+      planTip: document.querySelector('.study-plan-trigger')?.getAttribute('data-tip') || '',
+    };
+    const dados = {
+      locale: navigator.language || '',
+      connects,
+      connectModels: compacto(ultimoConnect?.models || []),
+      connectState: ultimoConnect?.state ?? null,
+      connectSession: ultimoConnect?.session ?? null,
+      connectSessions: ultimoConnect?.sessions ?? null,
+      antesDoRefresh,
+      settingsRefresh: {
+        count: Array.isArray(s?.models) ? s.models.length : 0,
+        by: porProvedor(Array.isArray(s?.models) ? s.models : []),
+        free: livres(Array.isArray(s?.models) ? s.models : []),
+        models: compacto(Array.isArray(s?.models) ? s.models : []),
+        state: s?.state ?? null, levels: s?.levels ?? null,
+        session: s?.session ?? null, sessions: s?.sessions ?? null, erro: s?.erro || null,
+      },
+      depoisDoRefresh,
+      dom,
+    };
+    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(dados))));
+    await invoke('casca_ggb_guardados_gravar', {
+      chave: 'sonda-catalogo',
+      itens: [{origin: 'student', b64, at: Date.now()}],
+    });
+    registrarReal('sondaCatalogo', `gravado b64=${b64.length} connect=${dados.connects.map((c) => c.count).join(',')} refresh=${dados.settingsRefresh.count}`);
+    registrarReal('sondaCatalogo', 'fim');
+  } catch (erroCatalogo) {
+    registrarReal('sondaCatalogo', `erro: ${erroCatalogo instanceof Error ? erroCatalogo.message : String(erroCatalogo)}`);
   }
 }
 
@@ -8257,6 +8468,7 @@ void (async () => {
     else if (modo === 'backuppar') await sondarProvaBackupPar();
     else if (modo === 'd2d3') await sondarProvaD2D3();
     else if (modo === 'pdfescala') await sondarProvaPdfEscala();
+    else if (modo === 'catalogo') await sondarProvaCatalogo();
     else if (modo === 'xournale2e') await sondarProvaXournalE2e();
     else if (modo === 'estrutura') await sondarProvaEstrutura();
     else if (modo === 'modelosrolagem') await sondarProvaRolagem();

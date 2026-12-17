@@ -26,6 +26,7 @@ const MODULOS_EMBUTIDOS = [
   'backup-metodos-shim.mjs',
   'backup-shim.mjs',
   'src/opencode-providers-state.mjs',
+  'src/study/study-plan.mjs',
   'tutor-fake.mjs',
   'ggb-shim.mjs',
   'ggb-quadro.mjs',
@@ -104,7 +105,7 @@ const prefixos = MODULOS_EMBUTIDOS.map((relativo) => corpoEmbutivel(relativo));
 const corpo = lerNormalizado(fonte)
   .replace(/^\/\/ @ts-check\n/, '')
   .replace(/^import \{[^}]*\} from '\.\/(backup-textos|backup-regras|backup-metodos-shim|backup-shim|apoio-shim|pre-mono-shim|modelos-rolagem-shim|tutor-fake|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|provedores-shim|livros-shim|estudo-shim|cartao-atividades-shim|peca-shim|pdfpagina-shim|caderno-shim|passividade-shim|livre-shim|livre-metodos|livre-materiais|xopp-shim|estado-shim|sidechat-shim|previsao-shim|impressao-shim|figura-shim|revisao-shim|biblioteca-shim|leitor-mensagens|leitor-legado|leitor-host|link-confirm-shim|config-shim|quadro-abrir-shim|pdf-grants-shim|mini-shim|midia-shim|ambitus-png|ambitus-shim|ambitus-rotas|atualizador-componentes-shim|menu-alt-shim|phone-shim)\.mjs';\n/gm, '')
-  .replace(/^import \{[^}]*\} from '\.\/src\/opencode-providers-state\.mjs';\n/gm, '')
+  .replace(/^import \{[^}]*\} from '\.\/src\/(opencode-providers-state|study\/study-plan)\.mjs';\n/gm, '')
   .replace(
     "import {invoke} from '@tauri-apps/api/core';",
     'const invoke = (comando, args) => window.__TAURI_INTERNALS__.invoke(comando, args || {});',

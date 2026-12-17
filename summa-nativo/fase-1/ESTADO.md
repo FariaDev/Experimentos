@@ -5502,3 +5502,33 @@ Sobre entregue (aguardando OK) / OpenCode real (rodando) → A notificacoes (rod
 ### Vivas (16/12 ~20:20 BRT)
 - catalogo-r4 (DeepSeek max), plano-lacunas parte 2 (DeepSeek max, só leitura), prova-oklab (Nexus medium, só análise das capturas:
   resíduo `oklab` é serialização ou cor diferente?). popover-r3 aguarda resync + CI + suíte Mac e MARCO ao Duet.
+
+### MERGE opencode-catalogo (OK Duet 20:37 BRT; orquestradora 5, 16/12 ~20:55)
+- `d9f23e9f` ff-only. CI `49931402325` verde x3 (o job Linux falhou 1× no `linuxdeploy` do AppImage, infra; rerun do job falho verde no mesmo
+  sha); suíte Mac verde (janela 10/10 47,4 s, atualizador 4/4, reais iguais). Rodadas: r1 DeepSeek (regressão no boot), r2 Nexus high
+  (`alocarCaminho`: boot da Livre não espera catálogo/Zen), r3 DeepSeek (fila do desk.log fora; testes decididos por captura da fiel 1.5.3:
+  rótulo da sessão = data, connect do opencode mantém os grátis do Zen), r4 DeepSeek (`studyPlan` inicial pelo `sanitizeStudyPlan` fiel;
+  `sessions[0]` sem `title`; `POST /api/session` agora com `title: "Summa"` como a fiel — antes mandava o rótulo data/hora). Sai a semente do
+  **plano** (`planoSemeado`/`semearPlanoSeVazio`).
+- **Novos `[~]` (Duet 20:37), não bloquearam o merge porque já existiam antes:**
+  - [~] Pasta de trabalho por conversa: a fiel usa `opencode-workspaces/<id>` no `location.directory` do `POST /api/session`; o porte usa a
+    pasta da casca. Comportamento → 1:1. Dono: orquestradora, fatia própria.
+  - [~] `sanitizeStudyPlan` ao gravar sem a lista de PDFs autorizados (`{allowed}`): a fiel tira PDF não autorizado do plano no save. Limpeza
+    de dado → 1:1. Dono: orquestradora, fatia própria, com teste de que PDF não autorizado sai do plano como na fiel.
+
+### prova-oklab aceita (Duet 20:25 BRT)
+- `oklab` dos 6 pares (Referências, etiqueta do caderno, monograma do popover; dois temas) = serialização do motor: mesma cor efetiva sRGB 8
+  bits + alfa, delta 0 por canal (`scripts/comparar-cor-efetiva.mjs`, 98/98 classe (a)). Vale só com delta 0; `oklab` futuro com delta ≠ 0 é
+  correção. PARIDADE: o `oklab` saiu da lista de motivos de Tutor real, Host OpenCode, Plano e Caderno; seguem `[~]` pelos outros motivos.
+  Merge da fatia: aguarda resync + CI + suíte (base ficou para trás).
+
+### Pares com semente B.7 (Duet 20:37 BRT; `plano-lacunas` parte 2, `a65a61aa`, `RESULTADO-PLANO-SEMENTE.md`)
+- Voltam de `[x]` para `[~]` ("evidência com semente, recapturar sem semente", dono plano-lacunas parte 1): Menu nativo/R5MENU, Seleção de
+  texto e tinta, Sidechat e passividade (b11f5/f8/f10), Aba Livros, B7#2, B7a, B9#8 fullscreen. Ficam `[x]`: Estatísticas, Atividades/cards,
+  Anexos, Biblioteca/exportar, Configurações, espaços livres.
+- Ordem: fatia curta `sem-semente-revisao` (DeepSeek; tira `semearRevisao` e review/cards do `enriquecerB7` se a fiel não semeia) → fatia
+  curta do harness "prova sem semente" (regra abaixo) → plano-lacunas parte 1 recaptura uma vez só, incluindo os 7.
+- **Regra comum nova (Duet 20:38, em `orq3/regras-comuns.md`):** hash do estado de dados de cada lado no metadado da captura; par inválido e
+  falha se os hashes não forem o do estado travado declarado; check na CI contra função de semente fora do módulo de estado travado (lista
+  explícita); `[x]` novo cita o hash do estado.
+- Contagem mecânica por checkboxes (qualquer indentação) após esta mudança: **44 `[x]`, 15 `[~]`, 0 `[ ]`** (antes 48/11).

@@ -1,0 +1,8 @@
+binário: /private/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/opencode/opencode-catalogo-app-r2/Summa.app/Contents/MacOS/summa-nativo-tauri
+pdf:     /tmp/summa-nativo-1000.pdf
+saída:   /Volumes/Hd 1tb/summa-slices/opencode-catalogo/summa-nativo/tauri/testes-janela/saida
+✓ casca-livre (20.3 s) [summa-nativo-tauri] SUMMA_CASCA REAL desk.livre.boot "c2884a39-08df-4437-a5dc-b9cfb0db93f8 tutor/ses_local_1" livre_px media=255 desvio=8 barra media=252
+✓ casca-curso (19.6 s) linhas casca=127 livre_px media=254 desvio=13 barra media=251
+
+2/2 casos passaram em 43.3 s; fotos em /Volumes/Hd 1tb/summa-slices/opencode-catalogo/summa-nativo/tauri/testes-janela/saida
+EXIT 0

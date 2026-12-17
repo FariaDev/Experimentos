@@ -1,0 +1,31 @@
+✔ tradutor: delta curto + ended inteiro entrega sufixo e fecha no índice 0 (7.536209ms)
+✔ tradutor: execução falhada vira desk_error não fatal + agent_settled isError (0.639958ms)
+✔ tradutor: falha do passo antes de execution.interrupted não vira erro no chat (0.097041ms)
+✔ catálogo do serve: sanitiza como o host real; grátis do Zen sai sem keepFree (annotate da 1.5.3) (0.311417ms)
+✔ uso de contexto: soma os cinco tokens contra o teto do modelo; compactação corta (0.163417ms)
+✔ turno de verdade contra o fake servindo: prompt aceito, deltas KaTeX e settled (1604.461458ms)
+✔ init com tutor ligado anuncia o binário do fake e a sessão local (3.458625ms)
+✔ connect devolve estado, modelos, níveis e sessão nos formatos do host real (0.92725ms)
+✔ sessão nova do tutor fake nasce com o rótulo data/hora do host fiel (0.198416ms)
+✔ prompt aceito abre o turno no ouvinte onEvent e devolve streaming (2.225667ms)
+✔ estatísticas da matéria contam só o prompt aceito e não guardam seu texto (6.15875ms)
+✔ status e provedores têm formato completo (nunca undefined para o renderer) (0.705375ms)
+✔ settings troca o modelo no servidor e relê catálogo e níveis (0.362125ms)
+✔ tutor real sem o fake sobe para listar provedores, envia id e modelo nativos e permite abortar (8.801208ms)
+✔ tutor real não envia turno nem troca de conversa antes de gravar a sessão nova (7.087916ms)
+✔ login com ponte ociosa registra o MCP Mesa de novo no próximo turno (7.630125ms)
+✔ salvar o OpenCode escolhido no setup habilita o tutor sem reiniciar (7.040125ms)
+✔ OpenCode 1.x aparece como antigo no setup e nos provedores, sem iniciar o tutor (5.864083ms)
+✔ settings mantém o grátis do Zen no seletor e o connect seguinte resolve a seleção no catálogo em cache (0.306917ms)
+✔ recentes e favoritos do seletor voltam no estado do connect/settings seguintes (0.303833ms)
+✔ provedores: com o serve respondendo, a lista e a curada da fiel mesmo sem ponte ligada (0.659333ms)
+✔ connect com o catálogo ainda aquecendo espera a lista antes de resolver a seleção salva (chip com o nome do modelo) (1006.650208ms)
+✔ catálogo estagiado: connect/refresh guardam o cache e a troca recusa modelo fora dele com modelUnavailable (8.796708ms)
+✔ o seletor anota "pode ter saído do plano gratuito" com a lista ao vivo do Zen conferida no boot (8.061958ms)
+ℹ tests 24
+ℹ suites 0
+ℹ pass 24
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0

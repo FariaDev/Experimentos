@@ -52,7 +52,8 @@ resto 58).
   [RESULTADO-barra-janela.md](../tauri/RESULTADO-barra-janela.md).
 - [x] Novidades por versão (B.9): modal real dos dois lados, claro e
   escuro (`releaseNotesSeen` sem semente forjada no shim).
-- [x] Menu nativo do SO e atalhos (B.9): menu completo com accelerators
+- [~] Menu nativo do SO e atalhos (B.9): menu completo com accelerators
+  **Volta a `[~]` (Duet 16/12 20:37 BRT): evidência com semente B.7, recapturar sem semente** — dono plano-lacunas parte 1 (`tauri/RESULTADO-PLANO-SEMENTE.md`, `a65a61aa`, classe B).
   remapeados, eventos oficiais do Tauri, clique real provado no log;
   par do menu Estudar em `tauri/capturas/b9-*-menu-estudar.png`.
   Followup R12 (DECISÃO D24): o item Xournal++ abre o alvo real
@@ -182,7 +183,8 @@ resto 58).
   janela lógica de 1100×700 (2200×1400 px, `@2x`), semente sintética
   idêntica dos dois lados (o porte concede o PDF pela semente, como a
   fiel). Detalhe em `tauri/RESULTADO-B11-F1-LEITOR-TAMANHO.md`.
-- [x] Seleção de texto e tinta: comportamento provado dos dois lados
+- [~] Seleção de texto e tinta: comportamento provado dos dois lados
+  **Volta a `[~]` (Duet 16/12 20:37 BRT): evidência com semente B.7, recapturar sem semente** — dono plano-lacunas parte 1 (`tauri/RESULTADO-PLANO-SEMENTE.md`, `a65a61aa`, classe B).
   (1.5.3 isolada × porte Tauri) nos dois temas — arrastar seleciona,
   "Citar" leva o trecho ao composer do tutor e o envio cria a bolha;
   ⌘⇧N abre o diálogo com o trecho, Salvar persiste a anotação e ela
@@ -224,12 +226,14 @@ resto 58).
   Desligado (followup R12, DECISÃO D21): `connect`/`newSession`/
   `openSession`/`settings` lançam o texto fiel e `prompt` responde
   `{sent:false}` fiel; par visual do desligado segue da fatia de capturas.
+  **`oklab` sai da lista de motivos (Duet 16/12 20:25 BRT, `prova-oklab`):** os pares `oklab` deste item dão a mesma cor efetiva em sRGB 8 bits e alfa (delta 0 por canal; `tauri/RESULTADO-PROVA-OKLAB.md`, `scripts/comparar-cor-efetiva.mjs`) = serialização do motor. Vale só com delta 0; `oklab` futuro com delta ≠ 0 é correção. O item segue `[~]` pelos outros motivos.
   **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
   **Fatia `tutor-real-tela-inteira` (15/12, `cf55a00`; mesclada em `e8cbd94` com OK Duet 03:21; item segue `[~]`):** 24 pares (3 estados × 2 temas) recapturados; estado desligado caiu de 27 para 2 falhas/tema (placeholder + `oklab`, motor); com turno, lado 146/78 e mesa 95/87 dominados por internos KaTeX/código — **ficam `[~]` até prova de que são só bordas de glifo com as mesmas caixas de parágrafo (critério do Lucas), não são diferença aceita**. **Lacunas reais de paridade (não motor):** na mesa faltam **hora + botão copiar** no porte e **bolha do usuário +92 px** (hipótese: fecho do stream no tradutor) — fatia **`tutor-mesa-correcao`** entregue local (`ad1d875`/`69d9e64`, aguardando sync/CI/Mac/MARCO): alega que hora/copiar existiam no DOM e os +92 px eram `contain-intrinsic-size:auto 160px` do WebKit; 79 ESTILO/tema de KaTeX/código com 89/89 caixas de bloco iguais. **NÃO aceito ainda (Duet 03:21):** os 79 ESTILO/tema **não viram diferença aceita** só com 89/89 caixas de bloco; para o critério do Lucas faltam **as mesmas caixas de linha/texto e as mesmas quebras de linha dentro de cada bloco KaTeX/código + prova de que o pixel diff fica só em bordas de glifo nos dois temas**. E hora/copiar/bolha precisam ser provados no produto com o **mesmo gesto travado nos dois motores** (comando + dumps no MARCO), não só num estado de captura ajustado. Até isso, item 3 segue `[~]`.
   **Duet 04:21:** a prova complementar local (`daffa13`: caixas de linha/texto e quebras de KaTeX/código + pixel diff) foi aceita como honesta, e o par antes×depois/gesto (mouseMoved CDP × CGEvent moveabs no centro da resposta, bolha na vista e volta ao fundo) foi aceito para hora/copiar/bolha; mas os **79 ESTILO/tema e o bloco de código seguem `[~]`**, NÃO viram diferença aceita: há deslocamento de layout (borda do `pre` 1 px acima, caixa `[813,357,364,72]` × `[813,356,364,71]`) e caixa de texto diferente (`const` 45 × 47 px, empurrando tokens +2 px). Próximo passo provável: comparar a fonte monoespaçada resolvida nos dois motores (`computed font-family`, fonte efetiva, `line-height`, padding do `pre`) para ver se é fallback diferente e corrigível. Branch `t3/tutor-mesa-correcao` em `c716cb9` (sync com fase-1 `6c03ba2`, conflitos unidos: shim-boot com as duas sondas `sondaMesa`/`sondarProvaMesaCorrecao` e helpers únicos, casca regenerada `sha256-eZcT5I2vm7+awFzmzE6n9qDgnBXBU+U9m/nw9edW9Fw=` 3×, whitelist Rust com os 3 modos, 8 guardas combinadas); CI branch `49744499764` verde 3 SOs; Mac `orq3/suite-tutor-mesa-correcao-c716cb9.log` verde md5 `aa5f7d7fb16c459aa28fadbff79e0f30`, janela 10/10 55,7 s, atualizador 4/4, reais 3283 iguais; gates locais `npm test` 952/0/3, check 356, fidelidade 673. Aguarda OK do Duet (orquestradora 5).
   **Fatia `tutor-pre-mono` (16/12, mesclada em `6364fb7` com OK Duet 12:25; item segue `[~]`):** no WebKit (darwin/linux, gate `plataformaUsaCorrecoesWebKit`; nada inserido em win32) a face IBM Plex Mono 600 usa o arquivo Medium e `.message [data-hl="kw"]` ganha `-webkit-text-stroke:0.5px currentColor`; `pre` com `font-family:var(--font-mono);line-height:23.75px`. Medido no macOS: tinta do `const` fiel 757,0 px² / traço 4,369 px × porte 758,2 / 4,400, avanço 45 px igual; estrutural 72/72 por tema (71 MathML oculto + 1 `oklab`); pixel 0 forte fora de glifo. **Novo `[~]` com dono porte/orquestradora:** o negrito sintético no WebKitGTK (Linux) e o WebView2 (Windows) não foram medidos de verdade, só pelo teste do gate; o resíduo KaTeX ≤0,45 px e a regra de stroke aguardam decisão do Duet pela regra 1 (09:13).
 
 - [~] Host OpenCode (processo, providers/modelos, cancelamento)
+  **`oklab` sai da lista de motivos (Duet 16/12 20:25 BRT, `prova-oklab`):** os pares `oklab` deste item dão a mesma cor efetiva em sRGB 8 bits e alfa (delta 0 por canal; `tauri/RESULTADO-PROVA-OKLAB.md`, `scripts/comparar-cor-efetiva.mjs`) = serialização do motor. Vale só com delta 0; `oklab` futuro com delta ≠ 0 é correção. O item segue `[~]` pelos outros motivos.
   **Catálogo de modelos diverge (Duet 16/12 10:22, `[~]`, dono porte/orquestradora, fatia `opencode-catalogo`):** na prova do Xournal o porte conectou com 92 modelos e aceitou `opencode/nemotron-3.5-super-vl-free`; a fiel conectou com 126 e recusou esse, `opencode/deepseek-v4.1-flash-free` e `opencode/muse-ember-1.1-free` (`modelUnavailable`), aceitando `opencode-go/subq-savant-1.4-free`. Medir os dois lados com o mesmo serve e a config nova da `opencode-paridade-estrutural`. Também na fila: título da sessão ("Sessão de 16/12…" × "Conversa 1") e sufixo "Plano · agora…" (diferenças de texto) e os 636 CAIXA fora da vista do popover de modelos (não aceitos como motor; fatia `opencode-popover-rolagem`).
   **Baixado para [~] em 14/12; provado com o OpenCode real em 15/12
   (`opencode-real` `493ad01` + `opencode-paridade` `f7db347`, mesclados
@@ -400,7 +404,8 @@ resto 58).
   Caixa inalterada; promoção e PDF de material seguem no sub-item
   `[~]` D2/D3 da fatia 19 (ver
   `tauri/RESULTADO-B11-BIBLIOTECA-REPREP2.md`).
-- [x] Sidechat e passividade (detecção de inatividade). Dono:
+- [~] Sidechat e passividade (detecção de inatividade). Dono:
+  **Volta a `[~]` (Duet 16/12 20:37 BRT): evidência com semente B.7, recapturar sem semente** — dono plano-lacunas parte 1 (`tauri/RESULTADO-PLANO-SEMENTE.md`, `a65a61aa`, classe B).
   **B.11** (porte normal, revisão do Duet 08:25 UTC) — fatia 5 da
   B.11: janela lateral no Tauri com conversa própria no fake
   determinístico, contexto anexado uma vez e escopo conferido a
@@ -707,7 +712,8 @@ resto 58).
 
 ## Livros, estudo e revisão (parte resto/estudo)
 
-- [x] Aba Livros: estante, leitura, índice de exercícios/figuras
+- [~] Aba Livros: estante, leitura, índice de exercícios/figuras
+  **Volta a `[~]` (Duet 16/12 20:37 BRT): evidência com semente B.7, recapturar sem semente** — dono plano-lacunas parte 1 (`tauri/RESULTADO-PLANO-SEMENTE.md`, `a65a61aa`, classe B).
   (B.7; livro sintético no isolado, pares
   `tauri/capturas/*-b7-livros-*` recapturados na F3 em 2200×1400 —
   bounds 1100×700 dos dois lados — nos dois temas). **Baixado de
@@ -775,6 +781,7 @@ resto 58).
 - [~] Plano de estudo, revisões agendadas (B.7; par do Plano
   recapturado na F3 em 2200×1400 nos dois temas, fundo Caderno
   igual dos dois lados).
+  **`oklab` sai da lista de motivos (Duet 16/12 20:25 BRT, `prova-oklab`):** os pares `oklab` deste item dão a mesma cor efetiva em sRGB 8 bits e alfa (delta 0 por canal; `tauri/RESULTADO-PROVA-OKLAB.md`, `scripts/comparar-cor-efetiva.mjs`) = serialização do motor. Vale só com delta 0; `oklab` futuro com delta ≠ 0 é correção. O item segue `[~]` pelos outros motivos.
   **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
   **Fatia `plano-inteiro` (15/12, `282d6af`/`23adcfe`; mesclada em `d5d937b` com OK Duet 01:25; item segue `[~]`):** tela inteira do Plano (268×268 linhas, bounds 1100×700, fotos 2200×1400, dois temas) recapturada com **0 CAIXA >1 px e 0 TEXTO** nos dois temas (antes 49 falhas/tema; depois 30/tema todas decompostas: **27 ESTILO checkbox customizada = lacuna aberta com dono (thread), NÃO diferença aceita** — recortes 6× em `capturas-plano-inteiro/crop-checkbox-{fiel,porte}-antes-{claro,escuro}.png`: mesma caixa 168×168 e mesmo fill claro rgb(48)/escuro rgb(230), mas a **marca (check) difere visualmente** (fiel 120×114 centróide 84,84 × porte 124×100 centróide 91,106 ≈3,6 px device mais baixa e ≈2,3 px mais curta; canto superior inset 18×24) → correção no shim pendente (fatia `plano-checkbox` na fila), não motor; 1 ATTR minuto de parede, 1 ESTILO placeholder do host do composer, 1 ESTILO `oklab`). Correções no shim: `line-height 15/16px` em Provas, rótulo data/hora da sessão nova no tutor fake, cursor fora da janela antes da sonda; harness CDP despeja o Plano. **Lacuna registrada com dono (`thread`/verificação):** estado vazio puro do Plano não capturado porque o porte repõe o plano sintético quando vazio (DECISÃO B.7 nº 8) — **lacuna, não diferença aceita**.
 
@@ -900,6 +907,7 @@ resto 58).
   `.xopp` já portado, no contrato `{image}` fiel (prova por
   `tests/casca-r12-followup.test.mjs` com fixture sintético; par visual
   do gesto no composer pendente da fatia de capturas — sem caixa nova).
+  **`oklab` sai da lista de motivos (Duet 16/12 20:25 BRT, `prova-oklab`):** os pares `oklab` deste item dão a mesma cor efetiva em sRGB 8 bits e alfa (delta 0 por canal; `tauri/RESULTADO-PROVA-OKLAB.md`, `scripts/comparar-cor-efetiva.mjs`) = serialização do motor. Vale só com delta 0; `oklab` futuro com delta ≠ 0 é correção. O item segue `[~]` pelos outros motivos.
 - **Nota R1 (revisão geral B.11, sem caixa própria):** "Fim do dia"
   (`endDaySave`/`resumeClear` + releitura no payload) persistia
   silenciosamente sem gravar no porte; corrigido com comandos Rust
@@ -1590,7 +1598,8 @@ verificação final (Lucas/máquina) — nenhum fecha só com teste
 ou CI. Visíveis NÃO aceitas como diferença —
 são trabalho da B.11:
 
-- B7#2 indexação de PDF arbitrário/arXiv — **[x]** (fatia 3 da
+- B7#2 indexação de PDF arbitrário/arXiv — **[~]** (fatia 3 da
+  **Volta a `[~]` (Duet 16/12 20:37 BRT): evidência com semente B.7, recapturar sem semente** — dono plano-lacunas parte 1 (`tauri/RESULTADO-PLANO-SEMENTE.md`, `a65a61aa`, classe B).
   B.11): o caminho fiel inteiro no porte — diálogo real → cópia →
   índice (`montarIndice` + pdf.js/canvas no próprio documento) →
   confirmação/publicação, com dedupe por sha256 e os estados
@@ -1622,7 +1631,8 @@ são trabalho da B.11:
   `[x]` pelo par fiel da confirmação nos dois temas. A recaptura limpa
   do diálogo nativo de arquivo (painel do sistema, na pasta sintética)
   fica `[~]` dono "verificação final", sem mostrar pastas reais.
-- B7a "vencendo hoje" — **[x]** (fatia 3 da B.11): mesma semente
+- B7a "vencendo hoje" — **[~]** (fatia 3 da B.11): mesma semente
+  **Volta a `[~]` (Duet 16/12 20:37 BRT): evidência com semente B.7, recapturar sem semente** — dono plano-lacunas parte 1 (`tauri/RESULTADO-PLANO-SEMENTE.md`, `a65a61aa`, classe B).
   sintética dos dois lados (vencimentos −1/0/+1/+3 dias contra
   hoje, `scripts/semente-b11f3.mjs`); 1.5.3 isolada e porte mostram
   o **mesmo número** nos dois temas — badge "Caderno 2", aba
@@ -1809,7 +1819,8 @@ são trabalho da B.11:
   ([prova Win/Linux](../tauri/RESULTADO-B11-NOTIFY-WIN-LINUX.md)).
   Falta só o teste com o instalador Windows (NSIS/MSI) (dono: Lucas)
   — não fecha só com teste ou CI.
-- B9#8 fullscreen fotografado — **[x]** (fatia 4): entrou pelo
+- B9#8 fullscreen fotografado — **[~]** (fatia 4): entrou pelo
+  **Volta a `[~]` (Duet 16/12 20:37 BRT): evidência com semente B.7, recapturar sem semente** — dono plano-lacunas parte 1 (`tauri/RESULTADO-PLANO-SEMENTE.md`, `a65a61aa`, classe B).
   item de menu nativo "Tela cheia" clicado por coordenada (o
   caminho que substitui ⌃⌘F e o clique no verde da B.10);
   geometria `68,49,1192,763` → `0,29,1280,803` e fotos nos dois

@@ -77,6 +77,7 @@ pub const MODOS_PROVA: &[&str] = &[
     "mesacorrecao",
     "xournale2e",
     "acessmac",
+    "catalogo",
 ];
 
 /// O modo de prova de um valor já lido da env: só os modos de

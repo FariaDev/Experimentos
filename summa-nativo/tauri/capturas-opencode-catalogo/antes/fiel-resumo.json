@@ -1,0 +1,236 @@
+{
+  "lado": "fiel",
+  "fase": "antes",
+  "copia": "<COPIA>",
+  "data": "2026-12-16",
+  "connects": [
+    {
+      "i": 0,
+      "count": 126,
+      "by": {
+        "opencode-go": 32,
+        "openai": 81,
+        "meta": 6,
+        "xai": 7
+      },
+      "free": [],
+      "stateModel": null,
+      "sessions": [
+        {
+          "label": "16/12, 13:15",
+          "path": "<COPIA>/base-probe-fiel/runtime153/conversations/opencode-b1db6a6e-db53-4631-b007-4343994ece20.json"
+        }
+      ]
+    },
+    {
+      "i": 1,
+      "count": 126,
+      "by": {
+        "opencode-go": 32,
+        "openai": 81,
+        "meta": 6,
+        "xai": 7
+      },
+      "free": [],
+      "stateModel": null,
+      "sessions": [
+        {
+          "label": "16/12, 13:15",
+          "path": "<COPIA>/base-probe-fiel/runtime153/conversations/opencode-b1db6a6e-db53-4631-b007-4343994ece20.json"
+        }
+      ]
+    },
+    {
+      "i": 2,
+      "count": 126,
+      "by": {
+        "opencode-go": 32,
+        "openai": 81,
+        "meta": 6,
+        "xai": 7
+      },
+      "free": [],
+      "stateModel": null,
+      "sessions": [
+        {
+          "label": "16/12, 13:15",
+          "path": "<COPIA>/base-probe-fiel/runtime153/conversations/opencode-b1db6a6e-db53-4631-b007-4343994ece20.json"
+        }
+      ]
+    },
+    {
+      "i": 3,
+      "count": 126,
+      "by": {
+        "opencode-go": 32,
+        "openai": 81,
+        "meta": 6,
+        "xai": 7
+      },
+      "free": [],
+      "stateModel": null,
+      "sessions": [
+        {
+          "label": "16/12, 13:15",
+          "path": "<COPIA>/base-probe-fiel/runtime153/conversations/opencode-b1db6a6e-db53-4631-b007-4343994ece20.json"
+        }
+      ]
+    }
+  ],
+  "connectSessions": [
+    {
+      "path": "<COPIA>/base-probe-fiel/runtime153/conversations/opencode-b1db6a6e-db53-4631-b007-4343994ece20.json",
+      "started": 1797437705020,
+      "preview": "",
+      "engine": "opencode",
+      "label": "16/12, 13:15"
+    }
+  ],
+  "settings": {
+    "count": 92,
+    "by": {
+      "opencode-go": 32,
+      "opencode": 11,
+      "openai": 22,
+      "meta": 6,
+      "xai": 7,
+      "claude-agent": 14
+    },
+    "state": {
+      "model": {
+        "provider": "opencode-go",
+        "id": "subq-savant-1.4-free",
+        "name": "SubQ Savant 1.4 Free"
+      },
+      "thinkingLevel": null,
+      "selection": {
+        "model": "opencode-go/subq-savant-1.4-free",
+        "effort": null
+      },
+      "isStreaming": false,
+      "isCompacting": false,
+      "pendingMessageCount": 0,
+      "canRetryLastTurn": false
+    },
+    "levels": [
+      "default",
+      "low",
+      "high",
+      "max"
+    ],
+    "erro": null
+  },
+  "selecoesAntesDoRefresh": [
+    {
+      "modelo": "opencode/nemotron-3.5-super-vl-free",
+      "ok": false,
+      "erro": "opencode.controls.modelUnavailablemodelopencode/nemotron-3.5-super-vl-freeeffort"
+    },
+    {
+      "modelo": "opencode/deepseek-v4.1-flash-free",
+      "ok": false,
+      "erro": "opencode.controls.modelUnavailablemodelopencode/deepseek-v4.1-flash-freeeffort"
+    },
+    {
+      "modelo": "opencode/muse-ember-1.1-free",
+      "ok": false,
+      "erro": "opencode.controls.modelUnavailablemodelopencode/muse-ember-1.1-freeeffort"
+    },
+    {
+      "modelo": "opencode/hy4-flash-free",
+      "ok": false,
+      "erro": "opencode.controls.modelUnavailablemodelopencode/hy4-flash-freeeffort"
+    },
+    {
+      "modelo": "opencode/mimo-v2.6-flash-free",
+      "ok": false,
+      "erro": "opencode.controls.modelUnavailablemodelopencode/mimo-v2.6-flash-freeeffort"
+    },
+    {
+      "modelo": "opencode-go/subq-savant-1.4-free",
+      "ok": true,
+      "stateModel": {
+        "provider": "opencode-go",
+        "id": "subq-savant-1.4-free",
+        "name": "SubQ Savant 1.4 Free"
+      }
+    },
+    {
+      "modelo": "opencode/subq-savant-1.4-free",
+      "ok": false,
+      "erro": "opencode.controls.modelUnavailablemodelopencode/subq-savant-1.4-freeeffort"
+    }
+  ],
+  "selecoesDepoisDoRefresh": [
+    {
+      "modelo": "opencode/nemotron-3.5-super-vl-free",
+      "ok": true,
+      "stateModel": {
+        "provider": "opencode",
+        "id": "nemotron-3.5-super-vl-free",
+        "name": "Nemotron 3.5 Super VL Free"
+      }
+    },
+    {
+      "modelo": "opencode/deepseek-v4.1-flash-free",
+      "ok": true,
+      "stateModel": {
+        "provider": "opencode",
+        "id": "deepseek-v4.1-flash-free",
+        "name": "DeepSeek V4.1 Flash 1214 Free"
+      }
+    },
+    {
+      "modelo": "opencode/muse-ember-1.1-free",
+      "ok": true,
+      "stateModel": {
+        "provider": "opencode",
+        "id": "muse-ember-1.1-free",
+        "name": "Muse Ember 1.1 Free"
+      }
+    },
+    {
+      "modelo": "opencode/hy4-flash-free",
+      "ok": true,
+      "stateModel": {
+        "provider": "opencode",
+        "id": "hy4-flash-free",
+        "name": "Hy4 flash Free"
+      }
+    },
+    {
+      "modelo": "opencode/mimo-v2.6-flash-free",
+      "ok": true,
+      "stateModel": {
+        "provider": "opencode",
+        "id": "mimo-v2.6-flash-free",
+        "name": "MiMo-V2.6-Flash Free"
+      }
+    },
+    {
+      "modelo": "opencode-go/subq-savant-1.4-free",
+      "ok": true,
+      "stateModel": {
+        "provider": "opencode-go",
+        "id": "subq-savant-1.4-free",
+        "name": "SubQ Savant 1.4 Free"
+      }
+    },
+    {
+      "modelo": "opencode/subq-savant-1.4-free",
+      "ok": true,
+      "stateModel": {
+        "provider": "opencode",
+        "id": "subq-savant-1.4-free",
+        "name": "SubQ Savant 1.4 Free"
+      }
+    }
+  ],
+  "dom": {
+    "sessionTitle": "Sessão de 16/12, 13:15",
+    "planTrigger": "Plano",
+    "planNow": "",
+    "planHidden": false,
+    "planTip": "Plano de estudo"
+  }
+}
