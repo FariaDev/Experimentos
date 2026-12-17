@@ -4524,6 +4524,15 @@ const deskReal = {
       /* O tema da URL (captura claro/escuro) vence o estado salvo. */
       if (temaParam === 'claro' || temaParam === 'escuro') carregado.theme = temaEstado;
       estadoEmMemoria = {...estadoSintetico(), ...carregado};
+      /* O boot fiel aplica o ícone do estado antes da janela e nasce com
+         `backgroundColor` pelo tema (`desk/main.cjs:175-181,196-203`); no
+         porte o mesmo comando do save (dono único da escolha em
+         `aparencia.rs`) aplica a cor e o ícone do estado já saneado. Falha de
+         aparência não impede o boot. */
+      await invoke('casca_aparencia_janela', {
+        theme: estadoEmMemoria.theme,
+        accent: estadoEmMemoria.accent,
+      }).catch(() => undefined);
       /* O estudo restaurado limpa e autoriza (o `authorizeRestoredStudy` do
          `initialData` fiel). A sonda `bootPdfSplit` prova a semente de
          produção (plano §6). */
