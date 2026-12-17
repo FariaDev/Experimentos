@@ -9,7 +9,7 @@ import {invoke} from '@tauri-apps/api/core';
 import {instalarCalcoElectron} from './calco-electron.js';
 import {criarLeitor} from './leitor.js';
 import {iniciarStreamingChat} from './chat-fatia.js';
-import {instalarQuadroCi} from './quadro-ci.mjs';
+import {configurarPdfjsLegado} from './pdf/pdfjs-loader.mjs';
 
 /** @param {string} seletor @returns {HTMLElement} */
 function elemento(seletor) {
@@ -21,9 +21,6 @@ function elemento(seletor) {
 async function main() {
   instalarCalcoElectron((comando, args) => invoke(comando, args));
   const config = await invoke('config_inicial');
-  if (config.debug) {
-    void invoke('registrar_log', {mensagem: `SUMMA_DEBUG config testeCi=${config.testeCi} debug=${config.debug} cascaReal=${config.cascaReal} hidden=${document.hidden}/${document.visibilityState} dpr=${window.devicePixelRatio} fonts=${document.fonts?.status}`}).catch(() => {});
-  }
   /* R16: a casca real (casca.html) é o default do binário; só
      SUMMA_NATIVO_CASCA=0 explícito abre a fatia/calço desta página. */
   if (config.cascaReal) {
@@ -43,17 +40,14 @@ async function main() {
     return;
   }
   /* No CI (`SUMMA_TESTE_CI=1`, lido pelo Rust em config_inicial) o WKWebView
-     do runner não entrega requestAnimationFrame depois do boot: o render de
-     display do pdf.js 6 agenda cada passo por rAF e ficaria pendente para
-     sempre (canvas vazio, `primeira_pagina_pdf` nunca sai). A ponte usa o
-     quadro nativo quando chega e cai para timer quando não chega; localmente
-     (`testeCi=false`) nada muda. */
-  if (config.testeCi) {
-    const instalou = instalarQuadroCi(window);
-    if (config.debug) {
-      void invoke('registrar_log', {mensagem: `SUMMA_DEBUG quadro-ci instalado=${instalou} testeCi=${config.testeCi}`}).catch(() => {});
-    }
-  }
+     do runner não tem os builtins novos que o pdf.js 6.5 usa no render
+     (`Map.prototype.getOrInsertComputed` em getOptionalContentConfig/render,
+     `Math.sumPrecise` no worker): `page.render` lançava TypeError síncrono e
+     o catch de pintarPagina deixava a página sem canvas e sem
+     `primeira_pagina_pdf`. O build `legacy/` do próprio pdf.js traz os
+     polyfills core-js e é o mesmo renderizador; localmente
+     (`testeCi=false`) o build moderno continua igual. */
+  if (config.testeCi) configurarPdfjsLegado(true);
   if (config.debug) window.__SUMMA_DEBUG__ = true;
   const parametros = new URLSearchParams(location.search);
   const tema = parametros.get('tema') ?? config.tema ?? 'claro';

@@ -103,9 +103,9 @@ pub struct ConfigInicial {
     /// pintava os fallbacks PT antes do catálogo (sem `i18n-pending`).
     pub idioma_resolvido: String,
     /// suite-mac-ci: no CI (`SUMMA_TESTE_CI=1`) o WKWebView do runner não
-    /// entrega requestAnimationFrame depois do boot; o renderer instala a
-    /// ponte de timer para o render do pdf.js (`src/quadro-ci.mjs`). Fora
-    /// do CI fica desligado.
+    /// tem os builtins novos que o pdf.js 6.5 usa no render; o renderer
+    /// troca para o build `legacy/` do pdf.js (polyfills core-js,
+    /// `src/pdf/pdfjs-loader.mjs`). Fora do CI fica desligado.
     pub teste_ci: bool,
 }
 
