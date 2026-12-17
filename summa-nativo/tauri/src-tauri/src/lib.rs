@@ -20,6 +20,7 @@ mod restauracao;
 mod cofre;
 mod conferir;
 mod config;
+mod conversas;
 mod estudo;
 mod legado;
 mod desklog;
@@ -1910,6 +1911,8 @@ pub fn run() {
             legado::casca_legado_listar,
             legado::casca_legado_ler,
             legado::casca_legado_ler_base64,
+            conversas::casca_conversa_ler,
+            conversas::casca_conversa_gravar,
             estudo::casca_curso_pdfs_listar,
             livre::casca_free_material_gravar,
             livre::casca_free_material_apagar,

@@ -144,6 +144,8 @@ test('lateral legado: opencode retoma estabelecido ou não; pi/claude não', () 
 
 /* ---- fiação no shim-boot (window.desk real, invoke fake com servidor) ---- */
 
+/** @type {Map<string, string>} descritores nativos próprios (`conversations/*.json`) */
+const conversasProprias = new Map();
 /** @type {Map<string, string>} lojas próprias do porte (`estudo/*.json`) */
 const estudoVirtual = new Map([
   ['tutor-sessoes.json', JSON.stringify({
@@ -225,6 +227,11 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_tutor_http') return tutorHttpFake(String(args.metodo || ''), String(args.rota || ''), args.corpo ?? null);
     if (comando === 'casca_estudo_ler') return estudoVirtual.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') { estudoVirtual.set(args.nome, args.texto); return undefined; }
+    if (comando === 'casca_conversa_ler') return conversasProprias.get(String(args.nome)) ?? null;
+    if (comando === 'casca_conversa_gravar') {
+      conversasProprias.set(String(args.nome), String(args.texto));
+      return `/tmp/casca-teste-retomada-lateral/conversations/${args.nome}`;
+    }
     if (comando === 'casca_legado_listar') {
       return [...legadoVirtual.keys()].filter((rel) => rel.startsWith(`${args.pasta}/`)).sort();
     }
@@ -262,11 +269,15 @@ test('abrir o lateral legado retomável adota na loja própria com o ses_ do nat
   const loja = JSON.parse(estudoVirtual.get('sidechats.json') || '{}');
   const adotado = loja.descriptors?.[SC1];
   assert.ok(adotado, 'descritor adotado mora em sidechats.json');
-  assert.equal(adotado.nativeId, U_SL, 'nativeId = record.id UUID do descritor nativo da fiel');
-  assert.equal(adotado.nativeSessionId, SES_LATERAL, 'o ses_ do nativo fica em nativeSessionId');
   assert.equal(Object.hasOwn(adotado, 'serverId'), false);
+  assert.equal(Object.hasOwn(adotado, 'nativeId'), false);
+  assert.equal(Object.hasOwn(adotado, 'nativeSessionId'), false);
   assert.equal(adotado.legado, undefined, 'adotado não é mais somente-leitura');
-  assert.equal(adotado.legadoRaiz, `legado:${arqNat1}`);
+  assert.equal(adotado.legadoRaiz, undefined, 'sem marcador que a fiel não guarda');
+  const nativoAdotado = JSON.parse(conversasProprias.get(`opencode-${U_SL}.json`) || '{}');
+  assert.equal(nativoAdotado.id, U_SL, 'descritor nativo próprio com o record.id UUID da fiel');
+  assert.equal(nativoAdotado.nativeSessionId, SES_LATERAL, 'o ses_ do nativo fica no descritor nativo');
+  assert.equal(adotado.claude, `/tmp/casca-teste-retomada-lateral/conversations/opencode-${U_SL}.json`);
   assert.equal(loja.mapping?.[`legado:${arqMain}`], SC1);
   assert.deepEqual(lojasMudadas(aposAbrirPrincipal), ['sidechats.json'], 'só a loja própria do lateral mudou');
   assert.deepEqual(hashLegado(), hashesAntes, 'arquivos legados byte a byte intactos na adoção');
@@ -316,10 +327,11 @@ test('lateral opencode não estabelecido adota e aquece com ses cunhado', async 
   const adotado2 = loja.descriptors?.[SC2];
   assert.ok(adotado2, 'lateral não estabelecido adotado na loja própria');
   assert.equal(adotado2.legado, undefined, 'adotado não é somente leitura');
-  assert.equal(adotado2.legadoRaiz, `legado:${arqNat2}`);
-  assert.equal(adotado2.nativeId, U_SL2, 'nativeId = record.id UUID do descritor nativo não estabelecido');
-  assert.match(String(adotado2.nativeSessionId), /^ses_fake_\d+$/, 'ses_ cunhado pelo servidor (admitSession fiel)');
-  assert.ok(servidorSessoes.has(adotado2.nativeSessionId), 'sessão cunhada criada no servidor do porte');
+  assert.equal(adotado2.legadoRaiz, undefined);
+  const nativoAdotado2 = JSON.parse(conversasProprias.get(`opencode-${U_SL2}.json`) || '{}');
+  assert.equal(nativoAdotado2.id, U_SL2, 'descritor nativo próprio com o record.id do não estabelecido');
+  assert.match(String(nativoAdotado2.nativeSessionId), /^ses_fake_\d+$/, 'ses_ cunhado pelo servidor (admitSession fiel)');
+  assert.ok(servidorSessoes.has(nativoAdotado2.nativeSessionId), 'sessão cunhada criada no servidor do porte');
   const postAdotado2 = chamadasTutor.findLast((c) => c.metodo === 'POST' && c.rota === '/api/session'
     && c.corpo?.location?.directory === `/tmp/casca-teste-retomada-lateral/runtime/opencode-workspaces/${U_SL2}`);
   assert.ok(postAdotado2, 'POST /api/session do lateral não estabelecido');
@@ -349,12 +361,12 @@ test('laterais pi e claude legados seguem somente leitura e nada criam', async (
 /* ---- canal direto: SSE do turno e métodos próprios sobre o adotado ---- */
 
 /**
- * @param {{scId?: string, disco?: any, tokenNativo?: string, nativeSessionId?: string, modelo?: string | null}} [opcoes]
+ * @param {{scId?: string, disco?: any, tokenNativo?: string, nativeSessionId?: string, modelo?: string | null, nativeId?: string}} [opcoes]
  * @returns {Promise<any>} o lateral direto com o legado retomável injetado
  */
 async function montarLateralDireto(opcoes = {}) {
   const {scId = SC1, disco = lateralRetomavelDisco, tokenNativo = `legado:${arqNat1}`,
-    nativeSessionId = SES_LATERAL, modelo = 'opencode/modelo-lateral'} = opcoes;
+    nativeSessionId = SES_LATERAL, modelo = 'opencode/modelo-lateral', nativeId = U_SL} = opcoes;
   /** @type {Map<string, string>} */
   const arquivos = new Map();
   /** @type {Array<{metodo: string, rota: string, corpo: any}>} */
@@ -365,7 +377,7 @@ async function montarLateralDireto(opcoes = {}) {
   const legadoDireto = {
     ...disco, legado: true, mainSession: tokenMain,
     context: {...contextoBase(abs(arqMain)), mainSession: tokenMain},
-    retomadaLegada: {nativeSessionId, model: modelo, token: tokenNativo},
+    retomadaLegada: {nativeSessionId, model: modelo, token: tokenNativo, nativeId},
   };
   let contador = 0;
   let contadorSessoes = 0;
@@ -373,11 +385,21 @@ async function montarLateralDireto(opcoes = {}) {
     invoke: async (comando, args = {}) => {
       if (comando === 'casca_estudo_ler') return arquivos.get(args.nome) ?? null;
       if (comando === 'casca_estudo_gravar') { arquivos.set(String(args.nome), String(args.texto)); return null; }
+      if (comando === 'casca_conversa_ler') return arquivos.get(`conversations/${args.nome}`) ?? null;
+      if (comando === 'casca_conversa_gravar') {
+        arquivos.set(`conversations/${args.nome}`, String(args.texto));
+        return `/tmp/casca/conversations/${args.nome}`;
+      }
       if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca/runtime/opencode-workspaces/${args.id}`;
+      if (comando === 'casca_mesa_registro') return {command: ['mesa'], environment: {}};
       return null;
     },
     tutorHttp: async (metodo, rota, corpo) => {
       http.push({metodo, rota, corpo});
+      if (metodo === 'PUT' && rota.startsWith('/api/experimental/mcp')) return {status: 200, payload: {data: {}}};
+      if (metodo === 'DELETE' && rota.startsWith('/api/experimental/mcp')) return {status: 204, payload: null};
+      if (metodo === 'GET' && rota.startsWith('/api/mcp')) return {status: 200, payload: {data: [{name: 'mesa', status: 'connected'}]}};
+      if (metodo === 'PUT' && rota.includes('/instructions/entries/')) return {status: 204, payload: null};
       if (metodo === 'GET' && rota.startsWith('/api/session/')) {
         const idSessao = decodeURIComponent(rota.slice('/api/session/'.length).split('/')[0]);
         return sessoes.has(idSessao) ? {status: 200, payload: {data: {id: idSessao}}} : {status: 404, payload: null};
@@ -445,24 +467,27 @@ test('adotado: turno SSE entra no histórico e persiste; salvar e modelo funcion
   assert.equal(trocado.model, 'opencode/m2');
   loja = JSON.parse(arquivos.get('sidechats.json') || '{}');
   assert.equal(loja.descriptors?.[SC1]?.draft, 'rascunho novo');
-  assert.equal(loja.descriptors?.[SC1]?.model, 'opencode/m2');
-  assert.equal(loja.descriptors?.[SC1]?.nativeSessionId, SES_LATERAL, 'vínculo com o ses_ legado mantido em nativeSessionId');
+  assert.equal(Object.hasOwn(loja.descriptors?.[SC1] || {}, 'model'), false);
+  assert.equal(Object.hasOwn(loja.descriptors?.[SC1] || {}, 'nativeSessionId'), false);
+  const nativo = JSON.parse(arquivos.get(`conversations/opencode-${U_SL}.json`) || '{}');
+  assert.equal(nativo.model, 'opencode/m2', 'modelo gravado no descritor nativo');
+  assert.equal(nativo.nativeSessionId, SES_LATERAL, 'vínculo com o ses_ legado mantido no descritor nativo');
   assert.equal(Object.hasOwn(loja.descriptors?.[SC1] || {}, 'serverId'), false);
 });
 
 test('adotado sem ses_: servidor cunha o id, prompt adota e persiste, turno assenta', async () => {
   const {lateral, http, arquivos} = await montarLateralDireto({
     scId: SC2, disco: lateralNaoEstabelecidoDisco, tokenNativo: `legado:${arqNat2}`,
-    nativeSessionId: '', modelo: null,
+    nativeSessionId: '', modelo: null, nativeId: U_SL2,
   });
   const aberta = await lateral.metodos.sidechatOpen({});
   assert.equal(aberta.id, SC2);
   assert.deepEqual(aberta.messages.map((/** @type {any} */ m) => m.content[0].text), ['pergunta sem resposta']);
   const envio = await lateral.metodos.sidechatPrompt({id: SC2, text: 'continua?'});
   assert.equal(envio.sent, true, `turno aceito no lateral não estabelecido: ${JSON.stringify(envio)}`);
-  const lojaAntesDoAssentamento = JSON.parse(arquivos.get('sidechats.json') || '{}');
-  const serverId = String(lojaAntesDoAssentamento.descriptors?.[SC2]?.nativeSessionId || '');
-  assert.match(serverId, /^ses_direto_\d+$/, 'id cunhado pelo servidor e adotado no descritor');
+  const nativoAntes = JSON.parse(arquivos.get(`conversations/opencode-${U_SL2}.json`) || '{}');
+  const serverId = String(nativoAntes.nativeSessionId || '');
+  assert.match(serverId, /^ses_direto_\d+$/, 'id cunhado pelo servidor e adotado no descritor nativo');
   const postCriacao = http.find((c) => c.metodo === 'POST' && c.rota === '/api/session');
   assert.ok(postCriacao, 'POST /api/session criou a sessão');
   assert.equal('id' in (postCriacao?.corpo || {}), false, 'POST do lateral novo nasce sem id: o servidor cunha o ses_');
@@ -477,6 +502,7 @@ test('adotado sem ses_: servidor cunha o id, prompt adota e persiste, turno asse
     ['pergunta sem resposta', 'continua?', 'Resposta do lateral não estabelecido.']);
   const loja = JSON.parse(arquivos.get('sidechats.json') || '{}');
   assert.equal(loja.descriptors?.[SC2]?.messages?.length, 3, 'antigo + turno assentado na loja própria');
-  assert.equal(loja.descriptors?.[SC2]?.nativeSessionId, serverId, 'vínculo cunhado mantido');
-  assert.equal(loja.descriptors?.[SC2]?.legadoRaiz, `legado:${arqNat2}`);
+  const nativoDepois = JSON.parse(arquivos.get(`conversations/opencode-${U_SL2}.json`) || '{}');
+  assert.equal(nativoDepois.nativeSessionId, serverId, 'vínculo cunhado mantido no descritor nativo');
+  assert.equal(Object.hasOwn(loja.descriptors?.[SC2] || {}, 'legadoRaiz'), false);
 });

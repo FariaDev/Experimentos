@@ -68,6 +68,7 @@ const MODULOS_EMBUTIDOS = [
   'xopp-shim.mjs',
   'pdf-grants-shim.mjs',
   'estado-shim.mjs',
+  'conversa-lateral.mjs',
   'sidechat-shim.mjs',
   'previsao-shim.mjs',
   'impressao-shim.mjs',

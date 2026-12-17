@@ -65,6 +65,8 @@ const instrucoesPublicadas = [];
 const instrucoesPorSessao = new Map();
 /** @type {Map<string, string>} */
 const estudo = new Map();
+/** @type {Map<string, string>} */
+const conversas = new Map();
 /** @type {Map<string, {config: any, status: string}>} */
 const mcpPorPasta = new Map();
 /** @type {Set<string>} pastas cujo MCP nunca conecta */
@@ -215,6 +217,11 @@ async function invokeFake(comando, args = {}) {
   if (comando === 'casca_tutor_http') return tutorHttpFake(String(args.metodo || ''), String(args.rota || ''), args.corpo ?? null);
   if (comando === 'casca_estudo_ler') return estudo.get(args.nome) ?? null;
   if (comando === 'casca_estudo_gravar') { estudo.set(args.nome, args.texto); return undefined; }
+  if (comando === 'casca_conversa_ler') return conversas.get(String(args.nome)) ?? null;
+  if (comando === 'casca_conversa_gravar') {
+    conversas.set(String(args.nome), String(args.texto));
+    return path.join(dirBase, 'runtime', 'conversations', String(args.nome));
+  }
   if (comando === 'casca_legado_listar') return [];
   if (comando === 'casca_ambitus_identidade') return {token: 'tok-teste', port: 43210};
   if (comando === 'casca_ambitus_pronto') return undefined;
@@ -274,7 +281,12 @@ async function liquidarLateral(/** @type {string} */ sessao) {
 }
 
 /** @param {string} id @returns {any} */
-const descritorLateral = (id) => JSON.parse(estudo.get('sidechats.json') || '{}').descriptors?.[id];
+const descritorLateral = (id) => {
+  const descritor = JSON.parse(estudo.get('sidechats.json') || '{}').descriptors?.[id];
+  if (!descritor) return descritor;
+  const nativo = JSON.parse(conversas.get(path.basename(String(descritor.claude || ''))) || '{}');
+  return {...descritor, ...nativo, nativeId: nativo.id, messages: descritor.messages};
+};
 /** @param {string} sessao @returns {string} texto atual das entradas `mesa`, `mesa.1`… em ordem */
 function promptPublicado(sessao) {
   const porChave = new Map();

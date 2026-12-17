@@ -160,6 +160,11 @@ function montarLateral(cenario = {}) {
       arquivos.set(String(args.nome), String(args.texto));
       return null;
     }
+    if (comando === 'casca_conversa_ler') return arquivos.get(`conversations/${args.nome}`) ?? null;
+    if (comando === 'casca_conversa_gravar') {
+      arquivos.set(`conversations/${args.nome}`, String(args.texto));
+      return `/tmp/casca/conversations/${args.nome}`;
+    }
     if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca/runtime/opencode-workspaces/${args.id}`;
     return null;
   };

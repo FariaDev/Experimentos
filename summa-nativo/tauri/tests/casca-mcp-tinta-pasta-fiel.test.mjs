@@ -17,6 +17,7 @@ import {createI18n, parseMessage} from '../casca-real/src/i18n.mjs';
 
 const dirBase = fs.mkdtempSync(path.join(os.tmpdir(), 'casca-mcp-tinta-'));
 const RAIZ_WORKSPACES = path.join(dirBase, 'runtime', 'opencode-workspaces');
+const CONVERSAS = path.join(dirBase, 'conversations');
 const PASTA_TINTA = path.join(RAIZ_WORKSPACES, 'notebook-ink');
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const PNG_1X1_RGB_B64_VALIDO = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
@@ -198,6 +199,16 @@ async function invokeFake(comando, args = {}) {
   if (comando === 'casca_tutor_http') return tutorHttpFake(String(args.metodo || ''), String(args.rota || ''), args.corpo ?? null);
   if (comando === 'casca_estudo_ler') return estudo.get(args.nome) ?? null;
   if (comando === 'casca_estudo_gravar') { estudo.set(args.nome, args.texto); return undefined; }
+  if (comando === 'casca_conversa_ler') {
+    const arquivo = path.join(CONVERSAS, String(args.nome || ''));
+    return fs.existsSync(arquivo) ? fs.readFileSync(arquivo, 'utf8') : null;
+  }
+  if (comando === 'casca_conversa_gravar') {
+    fs.mkdirSync(CONVERSAS, {recursive: true});
+    const arquivo = path.join(CONVERSAS, String(args.nome || ''));
+    fs.writeFileSync(arquivo, String(args.texto));
+    return arquivo;
+  }
   if (comando === 'casca_legado_listar') return [];
   if (comando === 'casca_ambitus_identidade') return {token: 'tok-tinta', port: 43210};
   if (comando === 'casca_ambitus_pronto') return undefined;
@@ -348,7 +359,9 @@ test('chat lateral registra e consulta o MCP na pasta própria do lateral', asyn
   const lateral = await desk.sidechatOpen({fresh: true});
   const id = String(lateral.id);
   assert.deepEqual(await desk.sidechatWarm({id}), {warmed: true});
-  const pasta = path.join(RAIZ_WORKSPACES, String(JSON.parse(estudo.get('sidechats.json') || '{}').descriptors?.[id]?.nativeId));
+  const descritorLateral = JSON.parse(estudo.get('sidechats.json') || '{}').descriptors?.[id];
+  const nativoLateral = JSON.parse(fs.readFileSync(String(descritorLateral?.claude), 'utf8'));
+  const pasta = path.join(RAIZ_WORKSPACES, String(nativoLateral.id));
   assert.ok(putsMcpDaPasta(pasta).length >= 1, `lateral registrou o MCP na própria pasta ${pasta}`);
   putsMcpDaPasta(pasta).forEach((c) => conferirConfigMcpFiel(c.corpo?.config));
   assert.equal(mcpPorPasta.has(pasta), true);

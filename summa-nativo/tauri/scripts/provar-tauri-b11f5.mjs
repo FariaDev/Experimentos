@@ -251,7 +251,10 @@ try {
     const loja = JSON.parse(readFileSync(path.join(runtime, 'estudo', 'sidechats.json'), 'utf8'));
     for (const descritor of Object.values(loja.descriptors || {})) {
       const d = /** @type {any} */ (descritor);
-      console.log(`lateral ${d.id}: mensagens=${d.messages?.length} entrega=${d.delivery?.status} modelo=${d.model}`);
+      /** @type {any} */
+      let nativo = {};
+      try { nativo = JSON.parse(readFileSync(String(d.claude || ''), 'utf8')); } catch { /* descritor nativo ausente */ }
+      console.log(`lateral ${d.id}: mensagens=${d.messages?.length} entrega=${d.delivery?.status} modelo=${nativo.model ?? null}`);
     }
   } catch { /* sem loja: a foto e o log contam */ }
   /* Sonda estrutura (b6): o despejo sai depois da foto; esperar o fim
