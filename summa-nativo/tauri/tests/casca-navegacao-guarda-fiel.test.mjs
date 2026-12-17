@@ -8,13 +8,21 @@
    (`desk-state-host.cjs:54`) e segue gravando durante a navegação; o
    `chat-attach-pdf` só tem `assertNoNav` (`boot-ipc-host.mts:98-100`). Os
    testes sobem o shim real em Node com invoke fake. */
-import test from 'node:test';
+import {after, test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {identidadeBiblioteca} from '../casca-real/biblioteca-shim.mjs';
 import {criarHostRevisao} from '../casca-real/revisao-shim.mjs';
+
+/* O timer do prazo do host de revisão é `unref` como no fiel
+   (desk/review-proposal-host.cjs:202-203; revisao-shim.mjs:351-352):
+   aguardar só ele drena o loop e o runner cancela os subtestes pendentes
+   (visto no CI nos 3 SOs, Node 22). Um intervalo referenciado mantém este
+   arquivo vivo até o fim, como em casca-impressao-b11.test.mjs. */
+const manterVivo = setInterval(() => {}, 1000);
+after(() => clearInterval(manterVivo));
 
 const ID_LIVRE = 'mesa-free';
 const PDF_BASE64 = Buffer.from('%PDF-1.4\n%%EOF\n').toString('base64');
