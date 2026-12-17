@@ -7,7 +7,7 @@
 import {providerView} from './src/opencode-providers-state.mjs';
 import {converterHistoricoTutor, idDoFioDeMensagem, MSG_COMPACTACAO_FALHOU, rotuloDataHoraTutor, tituloSessaoServidorTutor} from './tutor-fake.mjs';
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
-import {admitirSessaoDaResposta, comporPromptTutor, garantirMcpMesaNaPasta, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
+import {admitirSessaoDaResposta, comporPromptTutor, garantirMcpMesaNaPasta, mensagemFalhaMcp, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
 import {lerLojaTutor} from './loja-tutor.mjs';
 
 /* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha os
@@ -490,11 +490,26 @@ export function criarMetodosTutor(deps) {
     return desfecho;
   }
   const mcpIndisponivelNaPasta = (/** @type {string} */ pasta) => mcpIndisponivelPorPasta.has(chaveMcpDaPasta(pasta));
-  async function registrarMcpNaPasta(/** @type {string} */ pasta) {
-    return anotarMcpDaPasta(pasta, await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada}));
+  /** Aviso `OPENCODE_MCP_FAILED` do adaptador fiel (`opencode-adapter.cjs:261`):
+   *  `desk_warn` ao renderer com a mensagem marcada do catálogo fiel, que o
+   *  chat principal vira toast (`chat-events.mjs:283-285`). */
+  function avisarMcpFalho(/** @type {any} */ desfecho, /** @type {string} */ conversationId) {
+    if (desfecho?.connected === true || typeof emitirParaRenderer !== 'function') return;
+    emitirParaRenderer({
+      type: 'desk_warn', conversationId,
+      message: mensagemFalhaMcp(desfecho?.status), code: 'OPENCODE_MCP_FAILED',
+    });
   }
-  async function garantirMcpNaPasta(/** @type {string} */ pasta) {
-    return anotarMcpDaPasta(pasta, await garantirMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada}));
+  async function registrarMcpNaPasta(/** @type {string} */ pasta, /** @type {boolean} */ notificar = true, /** @type {string} */ conversationId = '') {
+    const desfecho = anotarMcpDaPasta(pasta, await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada}));
+    if (notificar) avisarMcpFalho(desfecho, conversationId);
+    return desfecho;
+  }
+  async function garantirMcpNaPasta(/** @type {string} */ pasta, /** @type {string} */ conversationId = '') {
+    const eraIndisponivel = mcpIndisponivelNaPasta(pasta);
+    const desfecho = anotarMcpDaPasta(pasta, await garantirMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada}));
+    if (!eraIndisponivel) avisarMcpFalho(desfecho, conversationId);
+    return desfecho;
   }
 
   /** A loja das sessões do tutor na pasta da casca (`tutor-sessoes.json`),
@@ -568,7 +583,7 @@ export function criarMetodosTutor(deps) {
     if (deps.tutorReal?.()) {
       const {idSessao} = await abrirConversaNoServe({
         invoke, tutorHttp, idConversa: id, sessaoAtual: '',
-        registrarMcp: registrarMcpNaPasta, registrarReal, registrarChamada,
+        registrarMcp: (pasta) => registrarMcpNaPasta(pasta, true, `tutor/${id}`), registrarReal, registrarChamada,
       });
       nativeSessionId = idSessao;
     }
@@ -598,7 +613,9 @@ export function criarMetodosTutor(deps) {
         sessaoAtual: String(descricao.nativeSessionId || ''),
         registrarMcp: (pasta) => {
           const precisaRegistrar = opcoes?.registrarMcp === true || criadaAgora || !mcpRegistradoPorPasta.has(chaveMcpDaPasta(pasta));
-          return precisaRegistrar ? registrarMcpNaPasta(pasta) : null;
+          if (!precisaRegistrar) return null;
+          const notificar = opcoes?.registrarMcp === true || criadaAgora || !mcpIndisponivelNaPasta(pasta);
+          return registrarMcpNaPasta(pasta, notificar, String(descricao.path || ''));
         },
         registrarReal, registrarChamada,
       });
@@ -766,7 +783,7 @@ export function criarMetodosTutor(deps) {
          sessão — os dois canais que a 1.5.3 abre antes de entregar. Falha
          de instrução cai no prefixo: o texto base vai na própria mensagem
          (a reserva do adaptador). */
-      await garantirMcpNaPasta(pasta);
+      await garantirMcpNaPasta(pasta, String(descricao.path || ''));
       const prefixoInstrucoes = await sincronizarPromptTutor(descricao, pasta, serverId, loja);
       const contexto = blocoDeContexto(payload, contextosEnviados.get(serverId) || '');
       /* R4: os PDFs da bandeja passam pelo `authorizePdfs` fiel antes do
@@ -918,7 +935,7 @@ export function criarMetodosTutor(deps) {
         await abrirConversaNoServe({
           invoke, tutorHttp, idConversa: descricao.id,
           sessaoAtual: String(descricao.nativeSessionId || ''),
-          registrarMcp: registrarMcpNaPasta, registrarReal, registrarChamada,
+          registrarMcp: (pasta) => registrarMcpNaPasta(pasta, true, String(descricao.path || '')), registrarReal, registrarChamada,
         });
       }
       if (descricao.digest) {
@@ -958,7 +975,7 @@ export function criarMetodosTutor(deps) {
       const {pasta} = await abrirConversaNoServe({
         invoke, tutorHttp, idConversa: descricao.id,
         sessaoAtual: String(descricao.nativeSessionId || ''),
-        registrarMcp: registrarMcpNaPasta, registrarReal, registrarChamada,
+        registrarMcp: (p) => registrarMcpNaPasta(p, true, String(descricao.path || '')), registrarReal, registrarChamada,
       });
       const modelos = await lerCatalogoTutor().catch(() => []);
       await selecaoCorrenteTutor(modelos).catch(() => null);
@@ -1139,7 +1156,7 @@ export function criarMetodosTutor(deps) {
       if (staged.status !== 200) {
         return {refused: true, code: staged.status >= 500 ? 'RETRY_STAGE_FAILED' : 'RETRY_NOTHING_TO_RETRY'};
       }
-      await garantirMcpNaPasta(pasta);
+      await garantirMcpNaPasta(pasta, String(descricao.path || ''));
       const prefixoInstrucoes = await sincronizarPromptTutor(descricao, pasta, serverId, loja);
       tradutorTutor.aguardarAceite();
       const corpo = {

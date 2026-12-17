@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-emW3lAF47IWe9uAGhl5VObReAldAhGLjX7w24FL+FnI=' 'wasm-unsafe-eval' 'sha256-emW3lAF47IWe9uAGhl5VObReAldAhGLjX7w24FL+FnI=' 'sha256-emW3lAF47IWe9uAGhl5VObReAldAhGLjX7w24FL+FnI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-k9m1EtFd4qdF7dvlW6+tIvDl/bRRGg39l+4jBg4VDz8=' 'wasm-unsafe-eval' 'sha256-k9m1EtFd4qdF7dvlW6+tIvDl/bRRGg39l+4jBg4VDz8=' 'sha256-k9m1EtFd4qdF7dvlW6+tIvDl/bRRGg39l+4jBg4VDz8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -3780,6 +3780,23 @@ const NOTA_MCP_INDISPONIVEL_POR_IDIOMA = {
 /** @param {unknown} idioma @returns {string} */
 function notaMcpMesaIndisponivel(idioma) {
   return NOTA_MCP_INDISPONIVEL_POR_IDIOMA[idioma === 'en' ? 'en' : 'pt-BR'];
+}
+
+/**
+ * Mensagem marcada do motivo da falha do MCP `mesa` (`opencode-mcp.cjs:73-79`
+ * da fiel): código HTTP vira `opencode.mcp.failed.http`; `timeout`, `failed`/
+ * `error` e o resto viram `opencode.mcp.failed` com a chave do motivo. O
+ * toast do renderer traduz pelo catálogo fiel da UI (`chat-events.mjs:283-285`).
+ * @param {unknown} status
+ * @returns {string}
+ * @example mensagemFalhaMcp('timeout') // marcador de opencode.mcp.failed com reason.timeout
+ */
+function mensagemFalhaMcp(status) {
+  const bruto = String(status ?? '').trim();
+  if (/^\d{3}$/.test(bruto)) return mensagemTutor('opencode.mcp.failed.http', {status: bruto});
+  if (bruto === 'timeout') return mensagemTutor('opencode.mcp.failed', {reason: mensagemTutor('opencode.mcp.reason.timeout')});
+  if (bruto === 'failed' || bruto === 'error') return mensagemTutor('opencode.mcp.failed', {reason: mensagemTutor('opencode.mcp.reason.refused')});
+  return mensagemTutor('opencode.mcp.failed', {reason: mensagemTutor('opencode.mcp.reason.noAnswer')});
 }
 
 /**
@@ -16493,7 +16510,45 @@ function criarLateral(deps) {
   /** @type {Map<string, any>} entradas vivas por id do lateral */
   const entradas = new Map();
   const sessoesProntas = new Set();
+  /** Laterais cujo último registro/conferência do MCP `mesa` não conectou. */
+  const mcpIndisponivelPorLateral = new Set();
   let idCorrente = '';
+
+  /** Emite o `desk_warn` de MCP falho ao renderer do lateral, como o
+   *  adaptador fiel (`opencode-adapter.cjs:261`); o renderer lateral só loga
+   *  (`sidechat.mjs:584-587`), o toast é do chat principal. */
+  function avisarMcpFalhoLateral(/** @type {any} */ descritor, /** @type {any} */ desfecho) {
+    dispararCargaLateral({id: descritor.id, engine: 'opencode', event: {
+      type: 'desk_warn', code: 'OPENCODE_MCP_FAILED', message: mensagemFalhaMcp(desfecho?.status),
+    }});
+  }
+
+  async function registrarMcpDoLateral(/** @type {any} */ descritor, /** @type {string} */ pasta) {
+    const desfecho = await registrarMcpMesaNaPasta({
+      invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta,
+      registrarReal: deps.registrarReal || (() => {}), registrarChamada: deps.registrarChamada || (() => {}),
+    });
+    if (desfecho?.connected === true) mcpIndisponivelPorLateral.delete(descritor.id);
+    else {
+      mcpIndisponivelPorLateral.add(descritor.id);
+      avisarMcpFalhoLateral(descritor, desfecho);
+    }
+    return desfecho;
+  }
+
+  async function garantirMcpDoLateral(/** @type {any} */ descritor, /** @type {string} */ pasta) {
+    const eraIndisponivel = mcpIndisponivelPorLateral.has(descritor.id);
+    const desfecho = await garantirMcpMesaNaPasta({
+      invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta,
+      registrarReal: deps.registrarReal || (() => {}), registrarChamada: deps.registrarChamada || (() => {}),
+    });
+    if (desfecho?.connected === true) mcpIndisponivelPorLateral.delete(descritor.id);
+    else {
+      mcpIndisponivelPorLateral.add(descritor.id);
+      if (!eraIndisponivel) avisarMcpFalhoLateral(descritor, desfecho);
+    }
+    return desfecho;
+  }
 
   async function carregarLoja() {
     if (loja) return loja;
@@ -16713,6 +16768,7 @@ function criarLateral(deps) {
         outra.generation += 1;
         outra.channelReady = false;
         outra.pending = new Set();
+        mcpIndisponivelPorLateral.delete(id);
         entradas.delete(id);
       }
     }
@@ -16778,22 +16834,21 @@ function criarLateral(deps) {
       throw Error('Chat lateral legado somente leitura: abra uma conversa nova para continuar.');
     }
     await carregarLoja();
-    if (!descritor.nativeSessionId) {
-      if (!loja) throw Error(t('err.sidechat.createFail'));
-      loja.counter += 1;
-      descritor.nativeSessionId = `ses_side_${loja.counter}`;
-      await salvarDescritor(descritor);
-    }
-    if (!sessoesProntas.has(descritor.nativeSessionId)) {
+    if (!descritor.nativeSessionId && !loja) throw Error(t('err.sidechat.createFail'));
+    if (!sessoesProntas.has(String(descritor.nativeSessionId || ''))) {
       /* Pasta própria do lateral (`prepareSide`, `tutor-engine-host.cjs:251`):
          o id é o UUID do descritor nativo do lateral (`nativeId`, o
          `record.id` da fiel), não o `sc-<uuid>` nem o `ses_`. O MCP `mesa` é
          registrado nessa mesma pasta antes do admit, como o `openSession` fiel;
          a pasta, o MCP e o contrato do POST são os de `abrirConversaNoServe`
-         (a mesma dona da principal, legado e tinta). */
+         (a mesma dona da principal, legado e tinta). O lateral novo nasce com
+         `nativeSessionId: null` (`conversations.cjs:246`) e o servidor cunha
+         o `ses_` no POST sem `id` (`opencode-adapter.cjs:204-210`); o id
+         devolvido é adotado e gravado no descritor como o `onSessionId` fiel. */
       const {idSessao} = await abrirConversaNoServe({
         invoke: deps.invoke, tutorHttp: deps.tutorHttp, idConversa: descritor.nativeId,
         sessaoAtual: String(descritor.nativeSessionId || ''),
+        registrarMcp: (pasta) => registrarMcpDoLateral(descritor, pasta),
         registrarReal: deps.registrarReal || (() => {}),
         registrarChamada: deps.registrarChamada || (() => {}),
         /* Adotado (decisão A): o `ses_` é do servidor da 1.5.3 — readmitir
@@ -16801,10 +16856,15 @@ function criarLateral(deps) {
            com o mesmo id recria a sessão vazia. */
         antesDoPost: async () => {
           if (typeof descritor.legadoRaiz !== 'string' || !descritor.legadoRaiz) return false;
+          if (!descritor.nativeSessionId) return false;
           const achada = await deps.tutorHttp('GET', `/api/session/${encodeURIComponent(descritor.nativeSessionId)}`).catch(() => null);
           return Boolean(achada && achada.status >= 200 && achada.status < 300);
         },
       });
+      if (descritor.nativeSessionId !== idSessao) {
+        descritor.nativeSessionId = idSessao;
+        await salvarDescritor(descritor);
+      }
       sessoesProntas.add(idSessao);
     }
     entrada.channelReady = true;
@@ -17023,10 +17083,7 @@ function criarLateral(deps) {
     }
     if (!vivo()) return interrompido(false);
     const pasta = await pastaDaConversa(deps.invoke, descritor.nativeId);
-    await garantirMcpMesaNaPasta({
-      invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta,
-      registrarReal: deps.registrarReal || (() => {}), registrarChamada: deps.registrarChamada || (() => {}),
-    });
+    await garantirMcpDoLateral(descritor, pasta);
     if (entregaIncerta(entrada, descritor)) {
       return {sent: false, retryable: false, uncertain: true, appended: false, error: t('err.sidechat.uncertain')};
     }
@@ -17363,6 +17420,7 @@ function criarLateral(deps) {
         });
         entrada.generation += 1;
         entrada.channelReady = false;
+        mcpIndisponivelPorLateral.delete(id);
         entradas.delete(id);
         fechados += 1;
       }
@@ -19226,11 +19284,26 @@ function criarMetodosTutor(deps) {
     return desfecho;
   }
   const mcpIndisponivelNaPasta = (/** @type {string} */ pasta) => mcpIndisponivelPorPasta.has(chaveMcpDaPasta(pasta));
-  async function registrarMcpNaPasta(/** @type {string} */ pasta) {
-    return anotarMcpDaPasta(pasta, await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada}));
+  /** Aviso `OPENCODE_MCP_FAILED` do adaptador fiel (`opencode-adapter.cjs:261`):
+   *  `desk_warn` ao renderer com a mensagem marcada do catálogo fiel, que o
+   *  chat principal vira toast (`chat-events.mjs:283-285`). */
+  function avisarMcpFalho(/** @type {any} */ desfecho, /** @type {string} */ conversationId) {
+    if (desfecho?.connected === true || typeof emitirParaRenderer !== 'function') return;
+    emitirParaRenderer({
+      type: 'desk_warn', conversationId,
+      message: mensagemFalhaMcp(desfecho?.status), code: 'OPENCODE_MCP_FAILED',
+    });
   }
-  async function garantirMcpNaPasta(/** @type {string} */ pasta) {
-    return anotarMcpDaPasta(pasta, await garantirMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada}));
+  async function registrarMcpNaPasta(/** @type {string} */ pasta, /** @type {boolean} */ notificar = true, /** @type {string} */ conversationId = '') {
+    const desfecho = anotarMcpDaPasta(pasta, await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada}));
+    if (notificar) avisarMcpFalho(desfecho, conversationId);
+    return desfecho;
+  }
+  async function garantirMcpNaPasta(/** @type {string} */ pasta, /** @type {string} */ conversationId = '') {
+    const eraIndisponivel = mcpIndisponivelNaPasta(pasta);
+    const desfecho = anotarMcpDaPasta(pasta, await garantirMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada}));
+    if (!eraIndisponivel) avisarMcpFalho(desfecho, conversationId);
+    return desfecho;
   }
 
   /** A loja das sessões do tutor na pasta da casca (`tutor-sessoes.json`),
@@ -19304,7 +19377,7 @@ function criarMetodosTutor(deps) {
     if (deps.tutorReal?.()) {
       const {idSessao} = await abrirConversaNoServe({
         invoke, tutorHttp, idConversa: id, sessaoAtual: '',
-        registrarMcp: registrarMcpNaPasta, registrarReal, registrarChamada,
+        registrarMcp: (pasta) => registrarMcpNaPasta(pasta, true, `tutor/${id}`), registrarReal, registrarChamada,
       });
       nativeSessionId = idSessao;
     }
@@ -19334,7 +19407,9 @@ function criarMetodosTutor(deps) {
         sessaoAtual: String(descricao.nativeSessionId || ''),
         registrarMcp: (pasta) => {
           const precisaRegistrar = opcoes?.registrarMcp === true || criadaAgora || !mcpRegistradoPorPasta.has(chaveMcpDaPasta(pasta));
-          return precisaRegistrar ? registrarMcpNaPasta(pasta) : null;
+          if (!precisaRegistrar) return null;
+          const notificar = opcoes?.registrarMcp === true || criadaAgora || !mcpIndisponivelNaPasta(pasta);
+          return registrarMcpNaPasta(pasta, notificar, String(descricao.path || ''));
         },
         registrarReal, registrarChamada,
       });
@@ -19502,7 +19577,7 @@ function criarMetodosTutor(deps) {
          sessão — os dois canais que a 1.5.3 abre antes de entregar. Falha
          de instrução cai no prefixo: o texto base vai na própria mensagem
          (a reserva do adaptador). */
-      await garantirMcpNaPasta(pasta);
+      await garantirMcpNaPasta(pasta, String(descricao.path || ''));
       const prefixoInstrucoes = await sincronizarPromptTutor(descricao, pasta, serverId, loja);
       const contexto = blocoDeContexto(payload, contextosEnviados.get(serverId) || '');
       /* R4: os PDFs da bandeja passam pelo `authorizePdfs` fiel antes do
@@ -19654,7 +19729,7 @@ function criarMetodosTutor(deps) {
         await abrirConversaNoServe({
           invoke, tutorHttp, idConversa: descricao.id,
           sessaoAtual: String(descricao.nativeSessionId || ''),
-          registrarMcp: registrarMcpNaPasta, registrarReal, registrarChamada,
+          registrarMcp: (pasta) => registrarMcpNaPasta(pasta, true, String(descricao.path || '')), registrarReal, registrarChamada,
         });
       }
       if (descricao.digest) {
@@ -19694,7 +19769,7 @@ function criarMetodosTutor(deps) {
       const {pasta} = await abrirConversaNoServe({
         invoke, tutorHttp, idConversa: descricao.id,
         sessaoAtual: String(descricao.nativeSessionId || ''),
-        registrarMcp: registrarMcpNaPasta, registrarReal, registrarChamada,
+        registrarMcp: (p) => registrarMcpNaPasta(p, true, String(descricao.path || '')), registrarReal, registrarChamada,
       });
       const modelos = await lerCatalogoTutor().catch(() => []);
       await selecaoCorrenteTutor(modelos).catch(() => null);
@@ -19875,7 +19950,7 @@ function criarMetodosTutor(deps) {
       if (staged.status !== 200) {
         return {refused: true, code: staged.status >= 500 ? 'RETRY_STAGE_FAILED' : 'RETRY_NOTHING_TO_RETRY'};
       }
-      await garantirMcpNaPasta(pasta);
+      await garantirMcpNaPasta(pasta, String(descricao.path || ''));
       const prefixoInstrucoes = await sincronizarPromptTutor(descricao, pasta, serverId, loja);
       tradutorTutor.aguardarAceite();
       const corpo = {
@@ -28314,6 +28389,16 @@ async function garantirSessaoLegadaNoServidor(ses, entrada) {
     await garantirTutor();
     await abrirConversaNoServe({
       invoke, tutorHttp, idConversa: entrada.id, sessaoAtual: ses,
+      registrarMcp: async (pasta) => {
+        const desfecho = await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada});
+        if (desfecho?.connected !== true) {
+          emitirParaOuvintes({
+            type: 'desk_warn', conversationId: String(entrada.path || ''),
+            message: mensagemFalhaMcp(desfecho?.status), code: 'OPENCODE_MCP_FAILED',
+          });
+        }
+        return desfecho;
+      },
       registrarReal, registrarChamada,
       antesDoPost: async () => {
         const achada = await tutorHttp('GET', `/api/session/${encodeURIComponent(ses)}`);

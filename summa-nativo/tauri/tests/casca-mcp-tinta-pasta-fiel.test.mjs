@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
-import {parseMessage} from '../casca-real/src/i18n.mjs';
+import {createI18n, parseMessage} from '../casca-real/src/i18n.mjs';
 
 const dirBase = fs.mkdtempSync(path.join(os.tmpdir(), 'casca-mcp-tinta-'));
 const RAIZ_WORKSPACES = path.join(dirBase, 'runtime', 'opencode-workspaces');
@@ -225,6 +225,9 @@ globalThis.__TAURI_INTERNALS__ = {invoke: invokeFake};
 await import('../casca-real/shim-boot.mjs');
 const desk = globalThis.window.desk;
 await desk.init();
+/** @type {any[]} eventos que o shim entrega ao renderer pelo `desk.onEvent` */
+const eventosRenderer = [];
+desk.onEvent((/** @type {any} */ evento) => eventosRenderer.push(evento));
 
 test.after(() => fs.rmSync(dirBase, {recursive: true, force: true}));
 
@@ -561,6 +564,75 @@ test('admitirSessaoDaResposta: retomada exige o mesmo id e loga a linha fiel qua
   assert.deepEqual(erroDe(() => admitirSessaoDaResposta({status: 500, payload: {}}, {sessaoAtual: 'ses_existente', registrarChamada})),
     {chave: 'err.opencode.sessionRefused', notSent: true});
   assert.deepEqual(registrados.at(-1), ['opencode', 'sessão não criada: HTTP 500, id recebido ""']);
+});
+
+test('mensagemFalhaMcp fiel: chaves e textos exatos pt-BR/en do catálogo', async () => {
+  const {mensagemFalhaMcp} = await import('../casca-real/tutor-mcp-shim.mjs');
+  const pt = JSON.parse(fs.readFileSync(new URL('../casca-real/src/locales/pt-BR.json', import.meta.url), 'utf8'));
+  const en = JSON.parse(fs.readFileSync(new URL('../casca-real/src/locales/en.json', import.meta.url), 'utf8'));
+  const catalogs = {'pt-BR': pt, en};
+  const i18nPt = createI18n({catalogs, language: 'pt-BR'});
+  const i18nEn = createI18n({catalogs, language: 'en'});
+  const casos = [
+    ['503', 'opencode.mcp.failed.http', null,
+      'As ferramentas da Summa não entraram nesta sessão (PDF, GeoGebra, atividades): o servidor recusou o registro (HTTP 503). Abra a sessão de novo para tentar.',
+      'The Summa tools did not load in this session (PDF, GeoGebra, activities): the server refused the setup (HTTP 503). Open the session again to retry.'],
+    ['timeout', 'opencode.mcp.failed', 'opencode.mcp.reason.timeout',
+      'As ferramentas da Summa não entraram nesta sessão (PDF, GeoGebra, atividades): o servidor não respondeu a tempo. Abra a sessão de novo para tentar.',
+      'The Summa tools did not load in this session (PDF, GeoGebra, activities): the server did not answer in time. Open the session again to retry.'],
+    ['failed', 'opencode.mcp.failed', 'opencode.mcp.reason.refused',
+      'As ferramentas da Summa não entraram nesta sessão (PDF, GeoGebra, atividades): o servidor recusou. Abra a sessão de novo para tentar.',
+      'The Summa tools did not load in this session (PDF, GeoGebra, activities): the server refused. Open the session again to retry.'],
+    ['error', 'opencode.mcp.failed', 'opencode.mcp.reason.refused',
+      'As ferramentas da Summa não entraram nesta sessão (PDF, GeoGebra, atividades): o servidor recusou. Abra a sessão de novo para tentar.',
+      'The Summa tools did not load in this session (PDF, GeoGebra, activities): the server refused. Open the session again to retry.'],
+    ['sem resposta', 'opencode.mcp.failed', 'opencode.mcp.reason.noAnswer',
+      'As ferramentas da Summa não entraram nesta sessão (PDF, GeoGebra, atividades): o servidor não respondeu. Abra a sessão de novo para tentar.',
+      'The Summa tools did not load in this session (PDF, GeoGebra, activities): the server did not answer. Open the session again to retry.'],
+    ['', 'opencode.mcp.failed', 'opencode.mcp.reason.noAnswer',
+      'As ferramentas da Summa não entraram nesta sessão (PDF, GeoGebra, atividades): o servidor não respondeu. Abra a sessão de novo para tentar.',
+      'The Summa tools did not load in this session (PDF, GeoGebra, activities): the server did not answer. Open the session again to retry.'],
+  ];
+  for (const [status, chave, motivo, textoPt, textoEn] of casos) {
+    const mensagem = mensagemFalhaMcp(status);
+    const parseada = parseMessage(mensagem);
+    assert.equal(parseada?.key, chave, `status=${JSON.stringify(status)} usa ${chave}`);
+    if (motivo) assert.equal(parseMessage(String(parseada?.args?.reason || ''))?.key, motivo, `status=${JSON.stringify(status)} usa ${motivo}`);
+    else assert.equal(parseada?.args?.status, status, 'HTTP vira {status}');
+    assert.equal(i18nPt.text(mensagem), textoPt, `texto pt-BR exato para ${JSON.stringify(status)}`);
+    assert.equal(i18nEn.text(mensagem), textoEn, `texto en exato para ${JSON.stringify(status)}`);
+  }
+});
+
+test('OPENCODE_MCP_FAILED: openSession com MCP falho emite desk_warn fiel; envio não repete indisponível e avisa de novo após recuperar e cair', async () => {
+  const nova = await desk.newSession();
+  const registro = lojaTutor().sessions.find((s) => s.path === nova.session);
+  const pasta = pastaDoRegistro(registro);
+  const avisos = () => eventosRenderer.filter((e) => e.type === 'desk_warn' && e.code === 'OPENCODE_MCP_FAILED');
+  const antes = avisos().length;
+  mcpSempreFalhoPorPasta.add(pasta);
+  try {
+    await desk.openSession(nova.session);
+    const aposAbrir = avisos();
+    assert.equal(aposAbrir.length, antes + 1, 'registerMcp falho no openSession avisa uma vez');
+    const aviso = aposAbrir.at(-1);
+    assert.equal(aviso.conversationId, nova.session, 'aviso é da conversa aberta (conversationId do adaptador fiel)');
+    const parseada = parseMessage(String(aviso.message || ''));
+    assert.equal(parseada?.key, 'opencode.mcp.failed');
+    assert.equal(parseMessage(String(parseada?.args?.reason || ''))?.key, 'opencode.mcp.reason.refused');
+    await desk.prompt({text: 'com mcp ainda caído'});
+    assert.equal(avisos().length, antes + 1, 'ensureMesaMcp com MCP já indisponível não repete o aviso');
+    mcpSempreFalhoPorPasta.delete(pasta);
+    await desk.prompt({text: 'com mcp de volta'});
+    assert.equal(avisos().length, antes + 1, 'MCP recuperado não avisa');
+    mcpSempreFalhoPorPasta.add(pasta);
+    await desk.prompt({text: 'mcp caiu de novo'});
+    assert.equal(avisos().length, antes + 2, 'MCP que cai depois de conectado avisa (wasUnavailable false → notify true)');
+    await desk.prompt({text: 'ainda caído'});
+    assert.equal(avisos().length, antes + 2, 'segunda falha seguida não repete o aviso');
+  } finally {
+    mcpSempreFalhoPorPasta.delete(pasta);
+  }
 });
 
 test('mcpUnavailableNote: textos exatos pt-BR/en dos catálogos e composição só quando indisponível', async () => {

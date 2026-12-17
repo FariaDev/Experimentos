@@ -312,10 +312,13 @@ test('lateral opencode não estabelecido adota e aquece com ses cunhado', async 
   assert.equal(adotado2.legado, undefined, 'adotado não é somente leitura');
   assert.equal(adotado2.legadoRaiz, `legado:${arqNat2}`);
   assert.equal(adotado2.nativeId, U_SL2, 'nativeId = record.id UUID do descritor nativo não estabelecido');
-  assert.match(String(adotado2.nativeSessionId), /^ses_side_\d+$/, 'ses cunhado no padrão do lateral próprio');
+  assert.match(String(adotado2.nativeSessionId), /^ses_fake_\d+$/, 'ses_ cunhado pelo servidor (admitSession fiel)');
   assert.ok(servidorSessoes.has(adotado2.nativeSessionId), 'sessão cunhada criada no servidor do porte');
-  assert.ok(chamadasTutor.some((c) => c.metodo === 'POST' && c.rota === '/api/session' && c.corpo?.id === adotado2.nativeSessionId),
-    'POST /api/session com o id cunhado');
+  const postAdotado2 = chamadasTutor.findLast((c) => c.metodo === 'POST' && c.rota === '/api/session'
+    && c.corpo?.location?.directory === `/tmp/casca-teste-retomada-lateral/runtime/opencode-workspaces/${U_SL2}`);
+  assert.ok(postAdotado2, 'POST /api/session do lateral não estabelecido');
+  assert.equal('id' in (postAdotado2?.corpo || {}), false, 'POST do lateral novo nasce sem id: o servidor cunha o ses_');
+  assert.equal(postAdotado2?.corpo?.title, 'Summa');
   assert.deepEqual(hashLegado(), hashesAntes, 'arquivos legados byte a byte intactos');
 });
 
@@ -359,6 +362,7 @@ async function montarLateralDireto(opcoes = {}) {
     retomadaLegada: {nativeSessionId, model: modelo, token: tokenNativo},
   };
   let contador = 0;
+  let contadorSessoes = 0;
   const lateral = criarLateral({
     invoke: async (comando, args = {}) => {
       if (comando === 'casca_estudo_ler') return arquivos.get(args.nome) ?? null;
@@ -372,7 +376,11 @@ async function montarLateralDireto(opcoes = {}) {
         const idSessao = decodeURIComponent(rota.slice('/api/session/'.length).split('/')[0]);
         return sessoes.has(idSessao) ? {status: 200, payload: {data: {id: idSessao}}} : {status: 404, payload: null};
       }
-      if (metodo === 'POST' && rota === '/api/session') { sessoes.add(String(corpo?.id)); return {status: 200, payload: {data: {id: corpo?.id}}}; }
+      if (metodo === 'POST' && rota === '/api/session') {
+        const id = typeof corpo?.id === 'string' && corpo.id ? corpo.id : `ses_direto_${++contadorSessoes}`;
+        sessoes.add(id);
+        return {status: 200, payload: {data: {id}}};
+      }
       if (metodo === 'POST' && rota.endsWith('/prompt')) return {status: 200, payload: {id: corpo.id, type: 'user'}};
       return {status: 200, payload: {}};
     },
@@ -436,7 +444,7 @@ test('adotado: turno SSE entra no histórico e persiste; salvar e modelo funcion
   assert.equal(Object.hasOwn(loja.descriptors?.[SC1] || {}, 'serverId'), false);
 });
 
-test('adotado sem ses_: prompt cunha o id na loja, turno persiste e assenta', async () => {
+test('adotado sem ses_: servidor cunha o id, prompt adota e persiste, turno assenta', async () => {
   const {lateral, http, arquivos} = await montarLateralDireto({
     scId: SC2, disco: lateralNaoEstabelecidoDisco, tokenNativo: `legado:${arqNat2}`,
     nativeSessionId: '', modelo: null,
@@ -448,9 +456,10 @@ test('adotado sem ses_: prompt cunha o id na loja, turno persiste e assenta', as
   assert.equal(envio.sent, true, `turno aceito no lateral não estabelecido: ${JSON.stringify(envio)}`);
   const lojaAntesDoAssentamento = JSON.parse(arquivos.get('sidechats.json') || '{}');
   const serverId = String(lojaAntesDoAssentamento.descriptors?.[SC2]?.nativeSessionId || '');
-  assert.match(serverId, /^ses_side_\d+$/, 'id cunhado na loja própria do lateral');
-  assert.ok(http.some((c) => c.metodo === 'POST' && c.rota === '/api/session' && c.corpo?.id === serverId),
-    'POST /api/session criou a sessão cunhada');
+  assert.match(serverId, /^ses_direto_\d+$/, 'id cunhado pelo servidor e adotado no descritor');
+  const postCriacao = http.find((c) => c.metodo === 'POST' && c.rota === '/api/session');
+  assert.ok(postCriacao, 'POST /api/session criou a sessão');
+  assert.equal('id' in (postCriacao?.corpo || {}), false, 'POST do lateral novo nasce sem id: o servidor cunha o ses_');
   assert.ok(http.some((c) => c.metodo === 'POST' && c.rota === `/api/session/${serverId}/prompt`),
     'prompt foi ao serviço da sessão cunhada');
 

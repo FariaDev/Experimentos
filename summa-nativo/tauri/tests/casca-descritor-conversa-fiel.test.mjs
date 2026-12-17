@@ -22,6 +22,8 @@ const U_LEGADO = '33333333-3333-4333-8333-333333333333';
 const SES_LEGADO = 'ses_legado_opencode1';
 const U_SIDE_NAT = '44444444-4444-4444-8444-444444444444';
 const SC_SIDE = 'sc-55555555-5555-4555-8555-555555555555';
+const SC_ANTIGO = 'sc-66666666-6666-4666-8666-666666666666';
+const U_ANTIGO = '77777777-7777-4777-8777-777777777777';
 const SES_SIDE_LEGADO = 'ses_lateral_legado1';
 const BASE_ANTIGA = '/pasta-antiga-da-1.5.3';
 const ARQ_LEGADO = `conversations/opencode-${U_LEGADO}.json`;
@@ -193,6 +195,12 @@ test('entrada antiga do porte (sem descritor) migra ao ser lida, idempotente, e 
       messages: [{role: 'user', content: [{type: 'text', text: 'fala antiga do lateral'}]}],
       context: {mainSession: 'tutor/ses_antigo_1', refs: [], study: {title: '', xopp: ''}, at: T(3), digest: 'd', key: 'k'},
       contextDeliveredKey: '', serverId: 'ses_side_antigo', model: null,
+    }, [SC_ANTIGO]: {
+      schemaVersion: 1, id: SC_ANTIGO, nativeId: U_ANTIGO, engine: 'opencode', courseId: 'curso-b1',
+      mainSession: 'tutor/ses_antigo_1', createdAt: T(3), updatedAt: T(3), draft: '', delivery: null,
+      messages: [{role: 'user', content: [{type: 'text', text: 'fala do lateral antigo'}]}],
+      context: {mainSession: 'tutor/ses_antigo_1', refs: [], study: {title: '', xopp: ''}, at: T(3), digest: 'd', key: 'k'},
+      contextDeliveredKey: '', nativeSessionId: 'ses_side_7', model: null,
     }},
     counter: 1,
   }));
@@ -241,7 +249,9 @@ test('lateral novo: descritor nativo com nativeId UUID, nativeSessionId à parte
   const loja = lojaLateral();
   const descritor = loja.descriptors[String(lateral.id)];
   assert.match(descritor.nativeId, UUID_RE, 'descritor nativo do lateral tem UUID próprio, como record.id da fiel');
-  assert.match(descritor.nativeSessionId, /^ses_side_\d+$/, 'o ses_ do lateral fica à parte em nativeSessionId');
+  assert.match(descritor.nativeSessionId, /^ses_servidor_\d+$/, 'o ses_ do lateral é o cunhado pelo servidor e guardado em nativeSessionId');
+  assert.equal(descritor.nativeSessionId.startsWith('ses_side_'), false, 'não cunha mais ses_side_N localmente');
+  assert.ok(servidorSessoes.has(descritor.nativeSessionId), 'a sessão adotada existe no servidor fake');
   assert.equal(Object.hasOwn(descritor, 'serverId'), false, 'serverId foi apagado');
   assert.equal(Object.hasOwn(descritor, 'registroId'), false, 'registroId foi apagado');
   const pasta = path.join(RAIZ_WORKSPACES, descritor.nativeId);
@@ -249,7 +259,18 @@ test('lateral novo: descritor nativo com nativeId UUID, nativeSessionId à parte
   assert.equal(fs.existsSync(path.join(RAIZ_WORKSPACES, String(lateral.id))), false, 'não usa o sc- como pasta');
   const post = chamadasTutor.slice(antes).find((c) => c.metodo === 'POST' && c.rota === '/api/session'
     && c.corpo?.location?.directory === pasta);
-  assert.deepEqual(post?.corpo, {id: descritor.nativeSessionId, title: 'Summa', location: {directory: pasta}});
+  assert.deepEqual(post?.corpo, {title: 'Summa', location: {directory: pasta}},
+    'POST do lateral novo nasce sem id: o servidor cunha o ses_, como admitSession fiel');
+});
+
+test('lateral antigo gravado com ses_side_N continua abrindo sem migração inventada', async () => {
+  const antes = chamadasTutor.length;
+  assert.deepEqual(await desk.sidechatWarm({id: SC_ANTIGO}), {warmed: true});
+  const pasta = path.join(RAIZ_WORKSPACES, U_ANTIGO);
+  const post = chamadasTutor.slice(antes).find((c) => c.metodo === 'POST' && c.rota === '/api/session');
+  assert.deepEqual(post?.corpo, {id: 'ses_side_7', title: 'Summa', location: {directory: pasta}},
+    'id antigo é retomado no POST com o mesmo id, como o admitSession fiel quando sessionId já existe');
+  assert.equal(lojaLateral().descriptors[SC_ANTIGO].nativeSessionId, 'ses_side_7', 'o id antigo fica como está: sem migração inventada');
 });
 
 test('retomada legada da fiel inalterada: mesmo ses_, pasta UUID do descritor, arquivo intacto', async () => {

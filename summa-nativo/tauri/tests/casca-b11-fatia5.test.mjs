@@ -13,6 +13,7 @@ import {
   criarLateral, escopoConfere, podeEnviarLateral, contextoMudou,
   statusRecuperadoLateral, textoVisivelLateral, refsLimpasLateral, CONTEXT_START, CONTEXT_END_MARKER,
 } from '../casca-real/sidechat-shim.mjs';
+import {parseMessage} from '../casca-real/src/i18n.mjs';
 import {
   criarPassividade, diaCivilLocal, limparDispensacoes, limitePassividade, registrarDispensacao,
 } from '../casca-real/passividade-shim.mjs';
@@ -250,6 +251,16 @@ test('fatias 5: abrir copia o contexto uma vez e o turno não toca a principal',
   assert.equal(liquidados.length, 1);
   assert.equal(liquidados[0].id, aberta.id);
   assert.equal(liquidados[0].engine, 'opencode');
+});
+
+test('fatias 5: MCP falho no lateral emite desk_warn OPENCODE_MCP_FAILED uma vez, como o adaptador fiel', async () => {
+  const ambiente = montarLateral();
+  const aberta = await ambiente.lateral.metodos.sidechatOpen({});
+  await ambiente.lateral.metodos.sidechatPrompt({id: aberta.id, text: 'oi com mcp falho'});
+  const avisos = ambiente.eventosLateral.filter((c) => c.event?.type === 'desk_warn' && c.event?.code === 'OPENCODE_MCP_FAILED');
+  assert.equal(avisos.length, 1, 'abrir o canal com MCP falho avisa uma vez; envio com MCP já indisponível não repete');
+  assert.equal(avisos[0].id, aberta.id);
+  assert.equal(parseMessage(String(avisos[0].event.message || ''))?.key, 'opencode.mcp.failed');
 });
 
 test('fatias 5: o segundo envio não repete o contexto; renovar repete uma vez', async () => {

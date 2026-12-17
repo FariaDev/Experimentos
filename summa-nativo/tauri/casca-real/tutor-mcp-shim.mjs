@@ -28,6 +28,23 @@ export function notaMcpMesaIndisponivel(idioma) {
 }
 
 /**
+ * Mensagem marcada do motivo da falha do MCP `mesa` (`opencode-mcp.cjs:73-79`
+ * da fiel): código HTTP vira `opencode.mcp.failed.http`; `timeout`, `failed`/
+ * `error` e o resto viram `opencode.mcp.failed` com a chave do motivo. O
+ * toast do renderer traduz pelo catálogo fiel da UI (`chat-events.mjs:283-285`).
+ * @param {unknown} status
+ * @returns {string}
+ * @example mensagemFalhaMcp('timeout') // marcador de opencode.mcp.failed com reason.timeout
+ */
+export function mensagemFalhaMcp(status) {
+  const bruto = String(status ?? '').trim();
+  if (/^\d{3}$/.test(bruto)) return mensagemTutor('opencode.mcp.failed.http', {status: bruto});
+  if (bruto === 'timeout') return mensagemTutor('opencode.mcp.failed', {reason: mensagemTutor('opencode.mcp.reason.timeout')});
+  if (bruto === 'failed' || bruto === 'error') return mensagemTutor('opencode.mcp.failed', {reason: mensagemTutor('opencode.mcp.reason.refused')});
+  return mensagemTutor('opencode.mcp.failed', {reason: mensagemTutor('opencode.mcp.reason.noAnswer')});
+}
+
+/**
  * O prompt do tutor com a linha de indisponibilidade quando o MCP `mesa` não
  * conectou (`opencode-adapter.cjs:222-229`: base trimada + nota trimada,
  * separadas por linha em branco); conectado devolve só a base trimada.
