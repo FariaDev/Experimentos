@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import {criarLateral} from '../casca-real/sidechat-shim.mjs';
+import {parseMessage} from '../casca-real/src/i18n.mjs';
 
 const RAIZ_TESTE = fs.mkdtempSync(path.join(os.tmpdir(), 'casca-loja-lateral-fiel-'));
 function baseDe(rotulo) {
@@ -416,5 +417,8 @@ test('arquivo lateral corrompido é pulado e índice tolera entradas inválidas'
   const {lateral} = criarAmbiente(base);
   const lida = await lateral.metodos.sidechatRead({id: SC_BOM});
   assert.deepEqual(lida.messages.map((m) => m.content[0].text), ['boa']);
-  await assert.rejects(lateral.metodos.sidechatRead({id: SC_RUIM}), /não encontrado|Chat lateral/i);
+  await assert.rejects(lateral.metodos.sidechatRead({id: SC_RUIM}), (/** @type {any} */ erro) => {
+    assert.deepEqual(parseMessage(erro.message), {key: 'err.sidechat.notFound', args: {}});
+    return true;
+  });
 });

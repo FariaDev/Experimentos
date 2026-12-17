@@ -1571,6 +1571,15 @@ export function criarMetodosTutor(deps) {
       if (!tutorLigado()) return stubNomeado('retryLastTurn')();
       registrarReal('retryLastTurn', 'revert do host: stage no servidor e reenvio da mesma mensagem');
       await turnoPrincipal.aguardar();
+      /* `service.cjs:30-33,384` fiel: `capabilities(engine).retryLastTurn`
+         só existe no OpenCode; motor legado recusa antes de qualquer escrita. */
+      const sessaoAtualMotor = typeof deps.sessaoAtualTutor === 'function'
+        ? await deps.sessaoAtualTutor().catch(() => null) : null;
+      const cursoMotor = String(deps.cursoDoPrompt?.() || sessoes.cursoAtualId() || '');
+      const caminhoMotor = sessoes.caminhoAtualDoCurso(cursoMotor);
+      const registroMotor = caminhoMotor ? await sessoes.lerRegistro(caminhoMotor).catch(() => null) : null;
+      const motorAtual = String(registroMotor?.engine || sessaoAtualMotor?.engine || 'opencode');
+      if (motorAtual !== 'opencode') return {refused: true, code: 'RETRY_UNSUPPORTED'};
       await garantirTutor();
       /* `service.cjs:382-394` fiel: ocupado (`_busy()` inclui envio/refazer
          em curso, turno aberto e `_configuring`) recusa antes de qualquer
@@ -1589,40 +1598,64 @@ export function criarMetodosTutor(deps) {
         if (!historicoServidor) historicoServidor = await historicoConvertido(serverId).catch(() => []);
         return historicoServidor;
       };
-      let anterior = ultimoTurno && ultimoTurno.serverId === serverId ? ultimoTurno : null;
-      /* Sem o turno na memória (app reaberto): a última fala do aluno no
-         histórico é a candidata, como o `latestUser` do host. */
-      if (!anterior) {
-        const mensagens = await lerHistoricoServidor();
-        const ultima = [...mensagens].reverse().find((/** @type {any} */ m) => m.role === 'user');
-        if (ultima) {
-          const texto = (ultima.content || []).filter((/** @type {any} */ p) => p.type === 'text').map((/** @type {any} */ p) => p.text).join('\n');
-          anterior = {serverId, text: texto, files: [], modelo: ''};
-          (/** @type {any} */ anterior).messageId = ultima.id;
+      /* `service.cjs:351-357,387-389` + `native-persistence.cjs:44-47,70-75`:
+         a memória do bridge vence; reaberta, o último turno é o último item
+         de `nativeTurns` do descritor. Descritor antigo sem o campo (ou sem
+         item) é RETRY_NO_TURN — nunca cai no último usuário do histórico. */
+      const doMemory = ultimoTurno && ultimoTurno.serverId === serverId ? ultimoTurno : null;
+      /** @type {{messageId: string, text?: string, files?: any[], modelo?: string} | null} */
+      let anterior = null;
+      let pacoteDeMemoria = false;
+      if (doMemory) {
+        anterior = {
+          messageId: typeof doMemory.messageId === 'string' ? doMemory.messageId : '',
+          text: String(doMemory.text || ''),
+          files: Array.isArray(doMemory.files) ? doMemory.files : [],
+          modelo: String(doMemory.modelo || ''),
+        };
+        pacoteDeMemoria = true;
+      } else if (Array.isArray(registro?.nativeTurns) && registro.nativeTurns.length) {
+        const ultimo = registro.nativeTurns[registro.nativeTurns.length - 1];
+        if (ultimo && typeof ultimo === 'object') {
+          anterior = {messageId: typeof ultimo.messageId === 'string' ? ultimo.messageId : ''};
         }
       }
       if (!anterior) return {refused: true, code: 'RETRY_NO_TURN'};
-      /* Como o `get_messages` fiel (service.cjs:294-295): sem `messages` no
-         descritor, o histórico do servidor popula a base em memória antes do
-         retry; com os dois vazios, a base fica vazia como na fiel. */
-      const base = mensagensDescritor.length ? mensagensDescritor : await lerHistoricoServidor();
+      if (!anterior.messageId) return {refused: true, code: 'RETRY_NO_ENGINE_ID'};
+      let base = mensagensDescritor;
+      if (!pacoteDeMemoria) {
+        /* `service.cjs:359,363-373` fiel: o pacote vem da última fala do
+           aluno no histórico (`_lastUserIndex`); sem ela (index<0) é
+           RETRY_NO_TURN antes de olhar o texto. */
+        const mensagens = await lerHistoricoServidor();
+        let indice = -1;
+        for (let i = mensagens.length - 1; i >= 0; i -= 1) {
+          if (mensagens[i]?.role === 'user') { indice = i; break; }
+        }
+        if (indice < 0) return {refused: true, code: 'RETRY_NO_TURN'};
+        const ultima = /** @type {any} */ (mensagens[indice]);
+        anterior.text = (Array.isArray(ultima.content) ? ultima.content : [])
+          .filter((/** @type {any} */ parte) => parte && parte.type === 'text')
+          .map((/** @type {any} */ parte) => String(parte.text || '')).join('\n');
+        anterior.files = [];
+        if (!anterior.modelo) {
+          const modelos = await lerCatalogoTutor().catch(() => []);
+          const selecao = await selecaoCorrenteTutor(modelos).catch(() => null);
+          if (selecao?.provider) anterior.modelo = `${selecao.provider}/${selecao.id}`;
+        }
+        if (!base.length) base = mensagens;
+      }
+      const textoReenvio = String(anterior.text || '');
+      if (!textoReenvio.trim()) return {refused: true, code: 'RETRY_EMPTY'};
+      const messageID = anterior.messageId;
       const ultimaPergunta = base.findLastIndex((/** @type {any} */ m) => m?.role === 'user');
       const conteudoPergunta = ultimaPergunta >= 0 && Array.isArray(base[ultimaPergunta]?.content) ? base[ultimaPergunta].content : [];
-      const textoPergunta = conteudoPergunta.filter((/** @type {any} */ p) => p?.type === 'text').map((/** @type {any} */ p) => String(p.text || '')).join('\n');
-      const textoReenvio = textoPergunta || String(anterior.text || '');
       /* `_retryPackage` fiel (service.cjs:363-373): pacote da última pergunta local; imagens/anexos resolvidos. */
       const imagensDescritor = await resolverImagensDaPergunta(conteudoPergunta, descricao);
-      const daMemoria = Boolean(ultimoTurno && ultimoTurno.serverId === serverId && ultimoTurno.text === textoReenvio);
-      const arquivosReenvio = daMemoria ? (Array.isArray(ultimoTurno?.files) ? ultimoTurno.files : [])
+      const daMemoria = pacoteDeMemoria;
+      const arquivosReenvio = daMemoria ? (Array.isArray(anterior.files) ? anterior.files : [])
         : imagensDescritor.map((imagem) => ({type: 'file', mime: imagem.mimeType, uri: `data:${imagem.mimeType};base64,${imagem.data}`}));
       const turnos = Array.isArray(registro?.nativeTurns) ? registro.nativeTurns.slice() : [];
-      const messageID = (typeof turnos.at(-1)?.messageId === 'string' && turnos.at(-1)?.messageId ? turnos.at(-1)?.messageId : '')
-        || (typeof anterior.messageId === 'string' && anterior.messageId)
-        || (await lerHistoricoServidor())
-          .filter((/** @type {any} */ m) => m.role === 'user').pop()?.id
-        || '';
-      if (!messageID) return {refused: true, code: 'RETRY_NO_ENGINE_ID'};
-      if (!String(textoReenvio || '').trim()) return {refused: true, code: 'RETRY_EMPTY'};
       /* A máquina de revert do host (`opencode-revert.cjs:24-43`): o stage
          marca a fala; o reenvio com o MESMO pacote comita o revert; falha
          antes do aceite desfaz o revert com DELETE /revert. */
@@ -1687,8 +1720,9 @@ export function criarMetodosTutor(deps) {
           {uncertain: true, notSent: false, status: resposta.status},
         );
       }
-      const messageId = String(item.id || corpo.id);
-      ultimoTurno = {...anterior, text: textoReenvio, files: arquivosReenvio, messageId};
+      const messageId = typeof item.id === 'string' ? item.id : '';
+      const novoId = messageId || String(corpo.id || '');
+      ultimoTurno = {...anterior, serverId, text: textoReenvio, files: arquivosReenvio, messageId};
       if (turnos.length) turnos.pop();
       turnos.push({user: usuarioUuid, messageId});
       const falaPendente = {role: 'user', content: [{type: 'text', text: textoReenvio}, ...(daMemoria ? imagensDosArquivosDaFala(arquivosReenvio) : imagensDescritor)], uuid: usuarioUuid, serverId: messageId};
@@ -1699,9 +1733,9 @@ export function criarMetodosTutor(deps) {
         importedPrefixLength: Number.isInteger(registro?.importedPrefixLength) ? registro.importedPrefixLength : 0,
         preview: typeof registro?.preview === 'string' ? registro.preview : '',
       });
-      tradutorTutor.abrirTurno(messageId, String(anterior.modelo || ''));
+      tradutorTutor.abrirTurno(novoId, String(anterior.modelo || ''));
       try { await persistencia; } catch (erro) { registrarErroDescritor(descricao.id, erro); }
-      return {streaming: tradutorTutor.ocupado(), retried: true, messageId};
+      return {streaming: tradutorTutor.ocupado(), retried: true, ...(messageId ? {messageId} : {})};
     }),
   };
 }

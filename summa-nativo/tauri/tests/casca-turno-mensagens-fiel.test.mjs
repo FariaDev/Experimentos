@@ -251,6 +251,9 @@ test('shim principal: retry sem messages no descritor usa a base do histórico d
     {id: 'msg_a2', type: 'assistant', content: [{type: 'text', text: 'A2 antiga'}], time: {created: 4000}},
   ];
   assert.equal(Object.hasOwn(lerDescritor(atual.id), 'messages'), false, 'descritor começa sem messages');
+  fs.writeFileSync(arquivoDescritor(atual.id), JSON.stringify({
+    ...lerDescritor(atual.id), nativeTurns: [{user: 'u_q2', messageId: 'msg_q2'}],
+  }));
   const stage = () => chamadasTutor.filter((c) => c.metodo === 'POST' && /\/revert\/stage$/.test(c.rota));
 
   const retorno = await desk.retryLastTurn();
