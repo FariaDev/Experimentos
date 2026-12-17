@@ -4,12 +4,12 @@
    scripts/estado-travado/MODULO.txt); este arquivo só reexporta a API para os
    chamadores existentes. */
 export {
-  NOMES_ESTADO_TRAVADO, INSTANTE_CONGELADO_MS, CURSO_ID, CURSO_ID_CONGELADO,
+  NOMES_ESTADO_TRAVADO, INSTANTE_CONGELADO_MS, CURSO_ID, CURSO_ID_CONGELADO, UUID_SESSAO_SINTETICA,
   TEXTO_PDF_NOTES_VAZIO, CAMPOS_DE_BOOT, separarCamposDeBoot, diaLocalDe, diaCongelado, sementeRevisao,
   sementeRevisaoFutura, escreverSementeRevisao, planoLimpo,
   escreverSementeMesaLimpa, planoCongelado, montarStoreStatsCongelado,
   textoStoreStatsCongelado, hashEstadoDados, montarEstadoTravado,
-  conferirEstadoTravado, metadadoDoPar,
+  conferirEstadoTravado, metadadoDoPar, hashEstadoAtual,
 } from './estado-travado/nucleo.mjs';
 export * from './estado-travado/presets-estudo.mjs';
 export * from './estado-travado/presets-pares-b11.mjs';
