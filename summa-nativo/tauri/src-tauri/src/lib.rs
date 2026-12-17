@@ -1914,6 +1914,7 @@ pub fn run() {
             legado::casca_legado_ler_base64,
             conversas::casca_conversa_ler,
             conversas::casca_conversa_gravar,
+            conversas::casca_conversa_turno_remover,
             lateral::casca_lateral_listar,
             lateral::casca_lateral_ler,
             lateral::casca_lateral_gravar,

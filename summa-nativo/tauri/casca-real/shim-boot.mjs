@@ -12,6 +12,8 @@
 import {invoke} from '@tauri-apps/api/core';
 import {CSS_LINE_HEIGHT_NORMAL} from './line-height-normal-gerado.mjs';
 import {TEXTO_OPENCODE_AUSENTE, abrirConversaNoServe, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, pastaDaConversa, proximoPassoRolagem, registrarMarcaDeTurno} from './apoio-shim.mjs';
+import {criarTurnoPrincipal} from './turno-principal.mjs';
+import {lerConversaNativa} from './loja-conversa.mjs';
 import {admitirSessaoDaResposta, mensagemFalhaMcp, registrarMcpMesaNaPasta, sessaoDescartavelDaTinta} from './tutor-mcp-shim.mjs';
 import {ehUuidTutor, lerLojaTutor, normalizarLojaTutor, uuidDeterministicoDe} from './loja-tutor.mjs';
 import {aplicarCorrecoesPreMonoWebKit} from './pre-mono-shim.mjs';
@@ -771,11 +773,15 @@ async function esperarZenAoVivoTutor(ms = 1500) {
 }
 /** @type {Set<string>} tipos SSE ignorados pelo tradutor (log nomeado uma vez) */
 const tiposSseIgnorados = new Set();
+/** Ciclo do turno principal no sidecar `.turn`/descritor (aceite, entrega, conclusão). */
+const turnoPrincipal = criarTurnoPrincipal({invoke});
 
 /** @param {Record<string, unknown>} evento o evento Pi já traduzido */
 function emitirParaOuvintes(evento) {
   const marcaTurno = registrarMarcaDeTurno(invoke, sessaoAtualVar.id, evento);
   if (marcaTurno) void marcaTurno.catch((erro) => registrarChamada('turnoMarca', `${sessaoAtualVar.id}: ${erro}`));
+  const turnoGravado = turnoPrincipal.aoEvento(evento);
+  if (turnoGravado) void turnoGravado.catch((erro) => registrarChamada('turnoPrincipal', `${sessaoAtualVar.id}: ${erro}`));
   for (const fn of ouvintes.onEvent || []) {
     try { fn(evento); } catch { /* ouvinte do renderer não derruba o turno */ }
   }
@@ -1145,6 +1151,27 @@ function idiomaTutorAtual() {
   return String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR';
 }
 
+/**
+ * Histórico da conversa principal lido do descritor nativo, como o
+ * `mainHistoryLines` fiel (`sidechat-host.cjs:22-51`): grava o turno em voo
+ * antes (`bridge()?.flush?.()` em `:33`) e lê `readNativeConversation` do
+ * descritor (`:34`; `descriptorCache` é só cache do mesmo leitor). Descritor
+ * ausente ou corrompido devolve lista vazia, sem erro. No escopo legado em
+ * leitura, cai no leitor legado já portado (descritor ou JSONL Pi).
+ * @returns {Promise<Array<Record<string, any>>>}
+ */
+async function historicoDoDescritorPrincipal() {
+  if (escopoLegadoVar && !escopoLegadoVar.retomavel) {
+    if (!leitorLegado) return [];
+    const dados = await leitorLegado.abrirConversa(escopoLegadoVar.token).catch(() => null);
+    return Array.isArray(dados?.messages) ? dados.messages : [];
+  }
+  try { await turnoPrincipal.flush(); }
+  catch (erro) { registrarChamada('turnoPrincipal', `flush antes do histórico do lateral: ${erro}`); }
+  const registro = await lerConversaNativa(invoke, String(sessaoAtualVar.id || ''));
+  return registro && Array.isArray(registro.messages) ? registro.messages : [];
+}
+
 lateral = criarLateral({
   invoke, tutorHttp, garantirTutor, tutorLigado, registrarReal, registrarChamada, stubNomeado,
   dirCasca: () => String(configCasca?.dir || ''),
@@ -1155,7 +1182,7 @@ lateral = criarLateral({
   lerLateralLegado: () => (leitorLegado
     ? leitorLegado.listarLateral()
     : Promise.resolve({mapping: {}, descriptors: {}})),
-  historicoPrincipal: async (serverId) => await lerHistoricoVisivelTutor(tutorHttp, serverId),
+  historicoPrincipal: historicoDoDescritorPrincipal,
   estudoAtual: estudoDoDom,
   estudoDesligado: () => configCasca?.desk?.studyContext === false,
   nomeCurso: () => String(estadoEmMemoria.courseName || 'Estudo (B.1)'),
@@ -4923,6 +4950,7 @@ const deskReal = {
     tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
     geracaoServe: () => geracaoDoServe,
     tutorReal: () => configCasca?.tutorReal === true,
+    ponteTutorSubida: () => ponteTutorSubida,
     /* R8-followup: o payload de abertura markeriza as imagens e popula o
        `history-media.json` no Rust, como o `markerize` fiel do connect. */
     markerizarHistorico,
@@ -4933,7 +4961,7 @@ const deskReal = {
        mesmo watchdog do save principal. */
     registrarFalhaGravacao, registrarGravacaoOk,
     lerCatalogoTutor, selecaoCorrenteTutor, definirSelecaoTutor, niveisTutor, estadoTutor, usoTutor, metaTutor,
-    tradutorTutor, emitirParaRenderer: emitirParaOuvintes, invoke,
+    tradutorTutor, emitirParaRenderer: emitirParaOuvintes, invoke, turnoPrincipal,
     estadoEnviosTutor,
     configurandoTutor: () => configuracoesTutorEmCurso > 0,
     estaEntregaIncerta: entregaIncertaNaConversaAtualTutor,

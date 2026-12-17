@@ -1181,6 +1181,7 @@ export function criarLateral(deps) {
     const falaUsuario = {
       role: 'user', content: [{type: 'text', text: mensagem}],
       ...(cadernosVisiveis.length ? {notebooks: cadernosVisiveis} : {}),
+      uuid: promptId,
     };
     anexarMensagem(descritor, falaUsuario);
     entrada.pendingUser = falaUsuario;
@@ -1236,9 +1237,11 @@ export function criarLateral(deps) {
        `msg_…`; o eco do servidor não pode virar a chave interna). */
     tradutorLateral.abrirTurno(promptId);
     if (!aindaVivo()) return interrompido(true);
+    const messageIdMotor = String(item.id || corpo.id);
+    falaUsuario.serverId = messageIdMotor;
     if (nativo) {
       nativo.nativeTurns = [...(Array.isArray(nativo.nativeTurns) ? nativo.nativeTurns : []),
-        {user: promptId, messageId: String(item.id || corpo.id)}].slice(-LOJA_CONVERSA_MAX_TURNOS);
+        {user: promptId, messageId: messageIdMotor}].slice(-LOJA_CONVERSA_MAX_TURNOS);
     }
     entrada.pendingUser = null;
     const liquidada = entrada.settledTurn?.id === promptId ? entrada.settledTurn : null;

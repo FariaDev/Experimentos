@@ -11,8 +11,9 @@ import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
 import {markTutorPrompt, visibleHistory} from './src/agents/tutor-prompt-text.mjs';
 import {admitirSessaoDaResposta, comporPromptTutor, garantirMcpMesaNaPasta, mensagemFalhaMcp, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
 import {lerLojaTutor} from './loja-tutor.mjs';
-import {LOJA_CONVERSA_MAX_TURNOS, acrescentarMarcaTurno, atualizarConversaNativa, criarConversaNativa, existeConversaNativa, gravarConversaNativa, lerConversaNativa, recuperarConversaNativa} from './loja-conversa.mjs';
+import {LOJA_CONVERSA_MAX_TURNOS, acrescentarMarcaTurno, atualizarConversaNativa, criarConversaNativa, existeConversaNativa, gravarConversaNativa, lerConversaNativa, nomeDeConversaNativa, recuperarConversaNativa} from './loja-conversa.mjs';
 import {injetarMarcasTurno} from './marcas-turno.mjs';
+import {criarTurnoPrincipal, entregaPorStatusHttp, reinserirPaginasMarcadas} from './turno-principal.mjs';
 
 /* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha os
    textos catalogados fiéis que o host da 1.5.3 lança quando o programa não
@@ -391,6 +392,46 @@ export async function pastaDaConversa(invoke, descricao) {
   return pasta;
 }
 
+const LIMITE_PAGINAS_HISTORICO = 200;
+
+/** Lista de mensagens de uma página (`messageList` fiel, `opencode-history.cjs:17-22`). */
+function listaDaPaginaDoHistorico(/** @type {any} */ payload) {
+  if (Array.isArray(payload)) return payload;
+  const dados = payload && typeof payload === 'object' ? payload.data : null;
+  return Array.isArray(dados) ? dados : [];
+}
+
+/** Próximo cursor da página (`nextCursor` fiel, `opencode-history.cjs:30-34`). */
+function proximoCursorDaPagina(/** @type {any} */ payload) {
+  const cursor = payload && typeof payload === 'object' ? payload.cursor : null;
+  const proximo = cursor && typeof cursor === 'object' ? cursor.next : null;
+  return typeof proximo === 'string' ? proximo : '';
+}
+
+/**
+ * Todas as páginas de `GET /api/session/<id>/message` como `allMessages` fiel
+ * (`opencode-history.cjs:154-167`): primeira página com `order=asc`, as
+ * seguintes com `cursor.next`, até 200 páginas. Resposta não-ok para e devolve
+ * o parcial já lido; exceção de transporte propaga; o teto devolve os itens
+ * lidos sem marca de incompleto (a fiel não marca `historyComplete = false`).
+ * @param {(metodo: string, rota: string, corpo?: unknown) => Promise<{status: number, payload: unknown}>} tutorHttp
+ * @param {string} serverId
+ * @returns {Promise<unknown[]>}
+ */
+export async function lerHistoricoPaginadoTutor(tutorHttp, serverId) {
+  const itens = [];
+  let consulta = new URLSearchParams({order: 'asc'}).toString();
+  for (let pagina = 0; pagina < LIMITE_PAGINAS_HISTORICO; pagina += 1) {
+    const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?${consulta}`);
+    if (resposta?.status !== 200) break;
+    itens.push(...listaDaPaginaDoHistorico(resposta.payload));
+    const proximo = proximoCursorDaPagina(resposta.payload);
+    if (!proximo) break;
+    consulta = new URLSearchParams({cursor: proximo}).toString();
+  }
+  return itens;
+}
+
 /**
  * Abre ou garante a conversa no `opencode serve`, como o `openSession` fiel
  * (`opencode-adapter.cjs:171-186`): cria a pasta própria (`pastaDaConversa`),
@@ -566,6 +607,8 @@ export async function publicarInstrucoesTutor({tutorHttp, serverId, texto, regis
  *   idiomaUi?: () => string, idiomaTutor?: () => string,
  *   fatosExportacao?: () => {cursoId: string, cursoNome: string},
  *   capturarDisponivel?: () => boolean,
+ *   ponteTutorSubida?: () => boolean,
+ *   historicoCompleto?: (() => boolean) | boolean,
  *   markerizarHistorico?: (mensagens: any[], sessao: string) => Promise<any[]>,
  *   sincronizarHistoricoLateral?: () => Promise<void>}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
@@ -579,6 +622,7 @@ export function criarMetodosTutor(deps) {
      envio/controles. O objeto pode vir do shim-boot para compartilhar o
      contador entre módulos; sem ele, o módulo usa o seu. */
   const estadoEnvios = deps.estadoEnviosTutor || {emCurso: 0};
+  const turnoPrincipal = deps.turnoPrincipal || criarTurnoPrincipal({invoke});
   /** @returns {Promise<Record<string, unknown>>} metadados da conversa (async: cards/descritor) */
   async function metaDaConversa(modelos) {
     if (typeof metaTutor !== 'function') return {};
@@ -718,6 +762,12 @@ export function criarMetodosTutor(deps) {
   /** Erro de descritor nomeado no log (mesmo watchdog de nome do shim). */
   function registrarErroDescritor(id, erro) {
     registrarChamada('conversaGravar', `descritor da conversa ${String(id || '?')}: ${erro}`);
+  }
+
+  /** Grava a fase de entrega no sidecar sem derrubar o envio (falha só loga). */
+  async function registrarEntregaDoTurno(descricao, nomeConversa, id, status) {
+    try { await turnoPrincipal.registrarEntrega({nomeConversa, id, status}); }
+    catch (erro) { registrarErroDescritor(descricao.id, erro); }
   }
 
   /** Cria o descritor nativo da conversa se ainda não existe (sessão antiga do
@@ -864,9 +914,104 @@ export function criarMetodosTutor(deps) {
   /** As mensagens da conversa vindas do servidor (o resumo da compactação
    *  não entra: o `normalizeHistory` fiel pula o registro — B.11/B8#6) na
    *  projeção visível fiel (`visibleHistory`, `opencode-adapter.cjs:429-431`,
-   *  `service.cjs:294-295`). */
+   *  `service.cjs:294-295`).
+   *  Resposta não-ok vira o parcial de `allMessages`; exceção vira `[]`, como
+   *  o `adapter.history().catch(() => [])` de `get_messages` (`service.cjs:294-295`). */
   async function historicoConvertido(serverId) {
-    return await lerHistoricoVisivelTutor(tutorHttp, serverId, promptPorSessao.get(chaveNotaDaSessao(serverId)) || '');
+    try {
+      const convertido = converterHistoricoTutor({data: await lerHistoricoPaginadoTutor(tutorHttp, serverId)});
+      return visibleHistory(convertido, promptPorSessao.get(chaveNotaDaSessao(serverId)) || '');
+    } catch {
+      return [];
+    }
+  }
+
+  /** `adapter.historyComplete !== false` fiel (`service.cjs:295`): o adaptador OpenCode nunca marca `false`. */
+  function historicoDaSessaoCompleto() {
+    const completo = typeof deps.historicoCompleto === 'function' ? deps.historicoCompleto() : deps.historicoCompleto;
+    return completo !== false;
+  }
+
+  const ANEXO_DA_CONVERSA_RE = /^[0-9a-f]{64}\.[a-z0-9]{1,8}$/;
+  const pastaDeAnexosDaConversa = (/** @type {any} */ descricao) =>
+    `conversations/attachments/${nomeDeConversaNativa(descricao.id).slice(0, -'.json'.length)}`;
+
+  /** `resolveMessages` fiel (`conversation-attachments.cjs:223-242`): anexo vira `data` inline; ausente/inválido vira `[imagem indisponível]`. */
+  async function resolverAnexosDaExibicao(mensagens, descricao) {
+    if (!Array.isArray(mensagens)) return mensagens;
+    let mudou = false;
+    const saida = [];
+    for (const mensagem of mensagens) {
+      if (!mensagem || typeof mensagem !== 'object' || !Array.isArray(mensagem.content)) { saida.push(mensagem); continue; }
+      let conteudoMudou = false;
+      const conteudo = [];
+      for (const parte of mensagem.content) {
+        if (!parte || typeof parte !== 'object' || parte.type !== 'image'
+          || (typeof parte.data === 'string' && parte.data)
+          || typeof parte.attachment !== 'string' || !parte.attachment) { conteudo.push(parte); continue; }
+        conteudoMudou = true;
+        let lido = null;
+        if (ANEXO_DA_CONVERSA_RE.test(parte.attachment)) {
+          lido = await invoke('casca_legado_ler_base64', {
+            relativo: `${pastaDeAnexosDaConversa(descricao)}/${parte.attachment}`,
+          }).catch(() => null);
+        }
+        if (typeof lido === 'string') {
+          conteudo.push({
+            type: 'image', data: lido,
+            mimeType: typeof parte.mimeType === 'string' && parte.mimeType ? parte.mimeType : 'image/png',
+            ...(typeof parte.source === 'string' && parte.source ? {source: parte.source} : {}),
+          });
+        } else {
+          conteudo.push({type: 'text', text: '[imagem indisponível]'});
+        }
+      }
+      if (!conteudoMudou) { saida.push(mensagem); continue; }
+      mudou = true;
+      saida.push({...mensagem, content: conteudo});
+    }
+    return mudou ? saida : mensagens;
+  }
+
+  /** `get_messages` fiel (service.cjs:294-295): servidor + marcadas; grava quando local vazio ou servidor completo maior/igual. */
+  async function abrirHistoricoDaSessao(descricao, registro) {
+    const brutas = await historicoConvertido(String(descricao.nativeSessionId || ''));
+    const locais = Array.isArray(registro?.messages) ? registro.messages : [];
+    const doServidor = reinserirPaginasMarcadas(brutas, locais);
+    const substitui = doServidor.length > 0
+      && (!locais.length || (historicoDaSessaoCompleto() && doServidor.length >= locais.length));
+    let marcas = Array.isArray(registro?.turnMarks) ? registro.turnMarks : [];
+    if (substitui) {
+      try {
+        const atualizado = await atualizarConversaNativa(invoke, descricao.id, {messages: doServidor});
+        if (atualizado) marcas = Array.isArray(atualizado.turnMarks) ? atualizado.turnMarks : [];
+      } catch (erro) { registrarErroDescritor(descricao.id, erro); }
+    }
+    return {historico: await historicoParaTela(substitui ? doServidor : locais, descricao), marcas};
+  }
+
+  /** Resolve imagens da pergunta antiga como `resolveImageParts` fiel (data inline ou anexo; ausente omite). */
+  async function resolverImagensDaPergunta(conteudo, descricao) {
+    const idConversa = nomeDeConversaNativa(descricao.id).slice(0, -'.json'.length);
+    const resolvidas = [];
+    for (const parte of Array.isArray(conteudo) ? conteudo : []) {
+      if (parte?.type !== 'image') continue;
+      let dados = typeof parte.data === 'string' ? parte.data : '';
+      const mimeType = typeof parte.mimeType === 'string' && parte.mimeType ? parte.mimeType : 'image/png';
+      if (!dados && typeof parte.attachment === 'string' && parte.attachment) {
+        const lido = await invoke('casca_legado_ler_base64', {relativo: `conversations/attachments/${idConversa}/${parte.attachment}`}).catch(() => null);
+        if (typeof lido === 'string') dados = lido;
+      }
+      if (dados) resolvidas.push({type: 'image', data: dados, mimeType, ...(typeof parte.source === 'string' && parte.source ? {source: parte.source} : {})});
+    }
+    return resolvidas;
+  }
+
+  function imagensDosArquivosDaFala(arquivos) {
+    return (Array.isArray(arquivos) ? arquivos : []).map((/** @type {any} */ arquivo) => {
+      const c = /^data:([^;,]+);base64,(.+)$/.exec(typeof arquivo?.uri === 'string' ? arquivo.uri : '');
+      return c ? {type: 'image', data: c[2], mimeType: c[1]} : null;
+    }).filter(Boolean);
   }
 
   /* R8-followup: o payload de tela do connect/openSession leva as imagens
@@ -874,10 +1019,11 @@ export function criarMetodosTutor(deps) {
      fonte convertida — carryFrom/export/retry seguem lendo a fonte cheia
      por `historicoConvertido`, como a fiel lê o descritor. Sem a
      dependência (harnesses antigos), o payload segue como antes. */
-  async function historicoParaTela(mensagens, sessao) {
+  async function historicoParaTela(mensagens, descricao) {
+    const resolvidas = await resolverAnexosDaExibicao(mensagens, descricao);
     return typeof deps.markerizarHistorico === 'function'
-      ? await deps.markerizarHistorico(mensagens, sessao)
-      : mensagens;
+      ? await deps.markerizarHistorico(resolvidas, descricao.path)
+      : resolvidas;
   }
 
   /** Monta o prompt do tutor com a nota do MCP quando ele não conectou (`tutorPrompt` fiel). */
@@ -943,8 +1089,8 @@ export function criarMetodosTutor(deps) {
     const {loja, descricao, registro} = await sessaoCorrenteCompleta({registrarMcp: true});
     const modelos = await lerCatalogoTutor();
     await selecaoCorrenteTutor(modelos);
-    const historico = await historicoParaTela(await historicoConvertido(String(descricao.nativeSessionId || '')), descricao.path);
-    const mensagens = injetarMarcasTurno(historico, Array.isArray(registro?.turnMarks) ? registro.turnMarks : []);
+    const {historico, marcas} = await abrirHistoricoDaSessao(descricao, registro);
+    const mensagens = injetarMarcasTurno(historico, marcas);
     return {
       state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
       session: descricao.path,
@@ -971,6 +1117,7 @@ export function criarMetodosTutor(deps) {
       if (!connectEmVoo) {
         connectEmVoo = (async () => {
           registrarReal('connect', 'sessão, modelos e medidor pelo OpenCode local');
+          await turnoPrincipal.aguardar();
           await garantirTutor();
           registrarReal('onEvent', 'ouvintes do turno sobre o SSE do OpenCode');
           const carga = await cargaDaSessao();
@@ -1024,6 +1171,7 @@ export function criarMetodosTutor(deps) {
          como o `attach` do `promptWithPassivity` fiel; sem fatos, sem campo. */
       const fatosPassividade = typeof deps.fatosPassividade === 'function'
         ? await deps.fatosPassividade(payload?.passivityRedo === true) : null;
+      await turnoPrincipal.aguardar();
       const {loja, descricao, pasta, registro} = await sessaoCorrenteCompleta();
       const serverId = String(descricao.nativeSessionId || '');
       /* B16: a conversa e o revisável do turno são capturados na entrega,
@@ -1062,12 +1210,12 @@ export function criarMetodosTutor(deps) {
       const imagens = partesDeImagem(payload);
       const textoBase = typeof payload?.text === 'string' ? payload.text : '';
       const textoImagem = !textoBase.trim() && imagens.length ? 'Responda de acordo com a imagem que mandei.' : textoBase;
-      const textoDaFala = [textoImagem,
+      const textoPendente = [textoImagem,
         contexto.bloco ? `\n\n${contexto.bloco}` : '',
         pdfs ? `\n\n${pdfs}` : '', peca, blocoMencoes].join('');
       const chaveDaSessao = chaveNotaDaSessao(serverId);
       if (prefixoInstrucoes) prefixoArmadoPorSessao.add(chaveDaSessao);
-      const texto = prefixoInstrucoes ? markTutorPrompt(prefixoInstrucoes, textoDaFala) : textoDaFala;
+      const texto = prefixoInstrucoes ? markTutorPrompt(prefixoInstrucoes, textoPendente) : textoPendente;
       registrarReal('prompt', `${texto.slice(0, 60)} [imagens=${imagens.length} refs=${contexto.bloco ? 1 : 0} pdfs=${pdfs ? 1 : 0}]`);
       const modelos = await lerCatalogoTutor().catch(() => []);
       const selecao = await selecaoCorrenteTutor(modelos).catch(() => null);
@@ -1078,6 +1226,7 @@ export function criarMetodosTutor(deps) {
          (`tutor-prompt-host.cjs:125`). */
       const modelo = String(descricao.model || '')
         || (selecao?.provider && selecao?.id ? `${selecao.provider}/${selecao.id}` : '');
+      const imagensDescritor = imagensDosArquivosDaFala(imagens);
       tradutorTutor.aguardarAceite();
       /** @type {Record<string, unknown>} */
       const corpo = {
@@ -1086,11 +1235,14 @@ export function criarMetodosTutor(deps) {
         ...(imagens.length ? {files: imagens} : {}),
         ...(steering ? {delivery: 'steer'} : {}),
       };
+      const usuarioUuid = globalThis.crypto.randomUUID();
+      const nomeConversa = nomeDeConversaNativa(descricao.id);
       let resposta;
       try {
         resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/prompt`, corpo);
       } catch (erro) {
         tradutorTutor.recusar();
+        await registrarEntregaDoTurno(descricao, nomeConversa, usuarioUuid, 'uncertain');
         if (/** @type {any} */ (erro)?.uncertain === true && typeof deps.marcarEntregaIncerta === 'function') await deps.marcarEntregaIncerta();
         throw erro;
       }
@@ -1100,6 +1252,7 @@ export function criarMetodosTutor(deps) {
       if (desfecho !== 'aceita') {
         tradutorTutor.recusar();
         if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
+        await registrarEntregaDoTurno(descricao, nomeConversa, usuarioUuid, entregaPorStatusHttp(resposta.status));
         if (desfecho === 'recusa') {
           return {
             sent: false, retryable: true, uncertain: false,
@@ -1140,12 +1293,16 @@ export function criarMetodosTutor(deps) {
          (`statistics.cjs:277-279,407-408`). */
       const idInterno = typeof payload?.attemptId === 'string' && payload.attemptId
         ? payload.attemptId : String(item.id || corpo.id);
-      tradutorTutor.abrirTurno(idInterno, modelo);
       const messageId = String(item.id || corpo.id);
       const turnos = [...(Array.isArray(registro?.nativeTurns) ? registro.nativeTurns : []),
-        {user: idInterno, messageId}].slice(-LOJA_CONVERSA_MAX_TURNOS);
-      try { await atualizarConversaNativa(invoke, descricao.id, {nativeTurns: turnos}); }
-      catch (erro) { registrarErroDescritor(descricao.id, erro); }
+        {user: usuarioUuid, messageId}].slice(-LOJA_CONVERSA_MAX_TURNOS);
+      const falaPendente = {role: 'user', content: [{type: 'text', text: textoPendente}, ...imagensDescritor], uuid: usuarioUuid, serverId: messageId};
+      const persistencia = turnoPrincipal.aceitar({
+        nomeConversa, id: usuarioUuid, fala: falaPendente, turnos,
+        base: Array.isArray(registro?.messages) ? registro.messages : [],
+      });
+      tradutorTutor.abrirTurno(idInterno, modelo);
+      try { await persistencia; } catch (erro) { registrarErroDescritor(descricao.id, erro); }
       if (deps.registrarPromptAceito) {
         const capturas = (Array.isArray(payload?.images) ? payload.images : [])
           .filter((/** @type {any} */ imagem) => imagem && typeof imagem === 'object' && Number(imagem.capturedAt) > 0);
@@ -1260,6 +1417,8 @@ export function criarMetodosTutor(deps) {
         throw new Error(TEXTO_OPENCODE_AUSENTE);
       }
       registrarReal('openSession', 'retomada: troca a sessão corrente e relê o histórico do servidor');
+      await turnoPrincipal.aguardar();
+      turnoPrincipal.reiniciarServico?.();
       await garantirTutor();
       const loja = await lerLojaSessoes();
       const alvo = typeof arquivo === 'string' ? arquivo : '';
@@ -1276,8 +1435,8 @@ export function criarMetodosTutor(deps) {
       });
       const modelos = await lerCatalogoTutor().catch(() => []);
       await selecaoCorrenteTutor(modelos).catch(() => null);
-      const historico = await historicoParaTela(await historicoConvertido(String(descricao.nativeSessionId || '')), descricao.path);
-      const mensagens = injetarMarcasTurno(historico, Array.isArray(sincronizado.registro?.turnMarks) ? sincronizado.registro.turnMarks : []);
+      const {historico, marcas} = await abrirHistoricoDaSessao(descricao, sincronizado.registro);
+      const mensagens = injetarMarcasTurno(historico, marcas);
       return {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
         session: descricao.path, sessions: loja.sessions.map(descritorPublico),
@@ -1303,34 +1462,29 @@ export function criarMetodosTutor(deps) {
         registrarReal('exportChat', `loja sem a sessão corrente=${JSON.stringify(loja.current)}`);
         throw Error(rotulos.registroIndisponivel);
       }
-      const {registro} = await sincronizarDescritorSessao(descricao);
-      /* O export fiel lê o descritor nativo (mensagens já gravadas nele);
-         enquanto os turnos ainda não são espelhados, sessão sem `messages`
-         no descritor cai no histórico do servidor como antes. */
-      const promptExport = promptPorSessao.get(chaveNotaDaSessao(String(descricao.nativeSessionId || ''))) || '';
-      let mensagens = registro && Array.isArray(registro.messages) && registro.messages.length
-        ? visibleHistory(registro.messages, promptExport) : null;
-      if (!mensagens) {
-        /* Garante a sessão no servidor antes de ler (POST idempotente pelo
-           id, o mesmo da `sessaoCorrenteCompleta`): sem isto, exportar logo
-           após o boot — sessão só retomada da loja local — lê 404 e o
-           diálogo de salvar nunca abre. */
-        await tutorHttp('POST', '/api/session', {
-          id: descricao.nativeSessionId, title: tituloSessaoServidorTutor(), location: {directory: await pastaDaConversa(invoke, descricao.id)},
-        }).catch(() => null);
-        const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(String(descricao.nativeSessionId || ''))}/message?limit=100`).catch(() => null);
-        if (!resposta || resposta.status !== 200) {
-          registrarReal('exportChat', `mensagens da sessão HTTP ${resposta?.status ?? 'erro de rede'}`);
-          throw Error(rotulos.registroIndisponivel);
-        }
-        mensagens = historicoVisivelDoPayload(resposta.payload, promptExport);
+      try { await turnoPrincipal.flush(); }
+      catch (erro) { registrarChamada('turnoPrincipal', `flush antes do export: ${erro}`); }
+      /* A fiel exporta do descritor nativo, nunca do servidor
+         (`chat-export-host.cjs:56-65`): com a ponte viva lê o descritor pelo
+         `readNativeConversation` (ausente/corrompido → null → recordMissing);
+         sem ponte, usa `recoverNativeConversation` (ausente → null →
+         recordMissing; corrompido → erro do descritor inválido). */
+      const ponteViva = typeof deps.ponteTutorSubida === 'function' ? deps.ponteTutorSubida() !== false : true;
+      const lido = ponteViva
+        ? await lerConversaNativa(invoke, descricao.id)
+        : await recuperarConversaNativa(invoke, descricao.id);
+      if (!lido) {
+        registrarReal('exportChat', `descritor ausente ou ilegível: ${String(descricao.id || '')}`);
+        throw Error(rotulos.registroIndisponivel);
       }
+      const mensagens = await resolverAnexosDaExibicao(
+        Array.isArray(lido.messages) ? lido.messages : [], descricao);
       const fatos = typeof deps.fatosExportacao === 'function' ? deps.fatosExportacao() : {cursoId: '', cursoNome: ''};
       const cursoNome = String(fatos.cursoNome || '') || String(fatos.cursoId || '') || rotulos.fallbackCourse;
       const agora = new Date();
       const corpo = corpoMarkdownExportacao({
         cursoNome, motor: descricao.engine || 'opencode', mensagens,
-        marcasTurno: Array.isArray(registro?.turnMarks) ? registro.turnMarks : [], rotulos, agora,
+        marcasTurno: Array.isArray(lido.turnMarks) ? lido.turnMarks : [], rotulos, agora,
       });
       const nome = nomeArquivoExportacao(cursoNome, agora, rotulos);
       const resultado = await invoke('casca_exportar_chat', {nome, texto: corpo});
@@ -1450,6 +1604,7 @@ export function criarMetodosTutor(deps) {
     retryLastTurn: () => contandoEnvio(async () => {
       if (!tutorLigado()) return stubNomeado('retryLastTurn')();
       registrarReal('retryLastTurn', 'revert do host: stage no servidor e reenvio da mesma mensagem');
+      await turnoPrincipal.aguardar();
       await garantirTutor();
       /* `service.cjs:382-394` fiel: ocupado (`_busy()` inclui envio/refazer
          em curso, turno aberto e `_configuring`) recusa antes de qualquer
@@ -1461,11 +1616,18 @@ export function criarMetodosTutor(deps) {
       if (typeof deps.estaEntregaIncerta === 'function' && await deps.estaEntregaIncerta() === true) return {refused: true, code: 'RETRY_UNCERTAIN'};
       const {loja, descricao, pasta, registro} = await sessaoCorrenteCompleta();
       const serverId = String(descricao.nativeSessionId || '');
+      const mensagensDescritor = Array.isArray(registro?.messages) ? registro.messages : [];
+      /** @type {Array<Record<string, any>> | null} */
+      let historicoServidor = null;
+      const lerHistoricoServidor = async () => {
+        if (!historicoServidor) historicoServidor = await historicoConvertido(serverId).catch(() => []);
+        return historicoServidor;
+      };
       let anterior = ultimoTurno && ultimoTurno.serverId === serverId ? ultimoTurno : null;
       /* Sem o turno na memória (app reaberto): a última fala do aluno no
          histórico é a candidata, como o `latestUser` do host. */
       if (!anterior) {
-        const mensagens = await historicoConvertido(serverId).catch(() => []);
+        const mensagens = await lerHistoricoServidor();
         const ultima = [...mensagens].reverse().find((/** @type {any} */ m) => m.role === 'user');
         if (ultima) {
           const texto = (ultima.content || []).filter((/** @type {any} */ p) => p.type === 'text').map((/** @type {any} */ p) => p.text).join('\n');
@@ -1474,14 +1636,27 @@ export function criarMetodosTutor(deps) {
         }
       }
       if (!anterior) return {refused: true, code: 'RETRY_NO_TURN'};
+      /* Como o `get_messages` fiel (service.cjs:294-295): sem `messages` no
+         descritor, o histórico do servidor popula a base em memória antes do
+         retry; com os dois vazios, a base fica vazia como na fiel. */
+      const base = mensagensDescritor.length ? mensagensDescritor : await lerHistoricoServidor();
+      const ultimaPergunta = base.findLastIndex((/** @type {any} */ m) => m?.role === 'user');
+      const conteudoPergunta = ultimaPergunta >= 0 && Array.isArray(base[ultimaPergunta]?.content) ? base[ultimaPergunta].content : [];
+      const textoPergunta = conteudoPergunta.filter((/** @type {any} */ p) => p?.type === 'text').map((/** @type {any} */ p) => String(p.text || '')).join('\n');
+      const textoReenvio = textoPergunta || String(anterior.text || '');
+      /* `_retryPackage` fiel (service.cjs:363-373): pacote da última pergunta local; imagens/anexos resolvidos. */
+      const imagensDescritor = await resolverImagensDaPergunta(conteudoPergunta, descricao);
+      const daMemoria = Boolean(ultimoTurno && ultimoTurno.serverId === serverId && ultimoTurno.text === textoReenvio);
+      const arquivosReenvio = daMemoria ? (Array.isArray(ultimoTurno?.files) ? ultimoTurno.files : [])
+        : imagensDescritor.map((imagem) => ({type: 'file', mime: imagem.mimeType, uri: `data:${imagem.mimeType};base64,${imagem.data}`}));
       const turnos = Array.isArray(registro?.nativeTurns) ? registro.nativeTurns.slice() : [];
       const messageID = (typeof turnos.at(-1)?.messageId === 'string' && turnos.at(-1)?.messageId ? turnos.at(-1)?.messageId : '')
         || (typeof anterior.messageId === 'string' && anterior.messageId)
-        || (await historicoConvertido(serverId).catch(() => []))
+        || (await lerHistoricoServidor())
           .filter((/** @type {any} */ m) => m.role === 'user').pop()?.id
         || '';
       if (!messageID) return {refused: true, code: 'RETRY_NO_ENGINE_ID'};
-      if (!String(anterior.text || '').trim()) return {refused: true, code: 'RETRY_EMPTY'};
+      if (!String(textoReenvio || '').trim()) return {refused: true, code: 'RETRY_EMPTY'};
       /* A máquina de revert do host (`opencode-revert.cjs:24-43`): o stage
          marca a fala; o reenvio com o MESMO pacote comita o revert; falha
          antes do aceite desfaz o revert com DELETE /revert. */
@@ -1496,18 +1671,20 @@ export function criarMetodosTutor(deps) {
       if (prefixoInstrucoes) prefixoArmadoPorSessao.add(chaveDaSessao);
       tradutorTutor.aguardarAceite();
       /* Reenvio também sem `model` no corpo do /prompt (opencode-adapter.cjs:396). */
-      const textoReenvio = anterior.text || '';
       const corpo = {
         id: idDoFioDeMensagem(''),
         text: prefixoInstrucoes ? markTutorPrompt(prefixoInstrucoes, textoReenvio) : textoReenvio, resume: true,
-        ...(anterior.files?.length ? {files: anterior.files} : {}),
+        ...(arquivosReenvio.length ? {files: arquivosReenvio} : {}),
       };
+      const usuarioUuid = globalThis.crypto.randomUUID();
+      const nomeConversa = nomeDeConversaNativa(descricao.id);
       let resposta;
       try {
         resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/prompt`, corpo);
       } catch (erro) {
         tradutorTutor.recusar();
         if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
+        await registrarEntregaDoTurno(descricao, nomeConversa, usuarioUuid, 'uncertain');
         if (typeof deps.marcarEntregaIncerta === 'function') await deps.marcarEntregaIncerta();
         throw erro;
       }
@@ -1517,6 +1694,7 @@ export function criarMetodosTutor(deps) {
       if (desfecho !== 'aceita') {
         tradutorTutor.recusar();
         if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
+        await registrarEntregaDoTurno(descricao, nomeConversa, usuarioUuid, entregaPorStatusHttp(resposta.status));
         if (desfecho === 'recusa') {
           /* `service.cjs:408-416` fiel: falha antes do aceite desfaz o revert
              e restaura o histórico; o erro `err.opencode.refused` não tem
@@ -1545,14 +1723,19 @@ export function criarMetodosTutor(deps) {
           {uncertain: true, notSent: false, status: resposta.status},
         );
       }
-      const novoId = String(item.id || corpo.id);
-      ultimoTurno = {...anterior, messageId: novoId};
+      const messageId = String(item.id || corpo.id);
+      ultimoTurno = {...anterior, text: textoReenvio, files: arquivosReenvio, messageId};
       if (turnos.length) turnos.pop();
-      turnos.push({user: typeof (/** @type {any} */ (anterior)).user === 'string' ? (/** @type {any} */ (anterior)).user : novoId, messageId: novoId});
-      try { await atualizarConversaNativa(invoke, descricao.id, {nativeTurns: turnos.slice(-LOJA_CONVERSA_MAX_TURNOS)}); }
-      catch (erro) { registrarErroDescritor(descricao.id, erro); }
-      tradutorTutor.abrirTurno(novoId, String(anterior.modelo || ''));
-      return {streaming: tradutorTutor.ocupado(), retried: true, messageId: novoId};
+      turnos.push({user: usuarioUuid, messageId});
+      const falaPendente = {role: 'user', content: [{type: 'text', text: textoReenvio}, ...(daMemoria ? imagensDosArquivosDaFala(arquivosReenvio) : imagensDescritor)], uuid: usuarioUuid, serverId: messageId};
+      const persistencia = turnoPrincipal.aceitar({
+        nomeConversa, id: usuarioUuid, fala: falaPendente,
+        turnos: turnos.slice(-LOJA_CONVERSA_MAX_TURNOS),
+        base: ultimaPergunta >= 0 ? base.slice(0, ultimaPergunta) : base,
+      });
+      tradutorTutor.abrirTurno(messageId, String(anterior.modelo || ''));
+      try { await persistencia; } catch (erro) { registrarErroDescritor(descricao.id, erro); }
+      return {streaming: tradutorTutor.ocupado(), retried: true, messageId};
     }),
   };
 }

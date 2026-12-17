@@ -3,21 +3,23 @@
    do porte gravava `exportacao-chat.md` via `casca_estudo_gravar`, sempre
    recusado pela lista fechada e pela exigência de JSON — nada era
    exportado. Aqui a fábrica (`apoio-shim.mjs`) prova o caminho fiel
-   completo sobre fakes nomeados: histórico sintético do servidor →
-   corpo Markdown fiel (cabeçalho datado, `## Você`/`## OpenCode`, imagem
-   marcada em data URL, envio só-imagem filtrado, ferramenta fora) →
-   comando dedicado `casca_exportar_chat` (fake nomeado que grava como o
-   Rust) → retorno `{saved,file}`/`{saved:false}` do contrato fiel, além
-   do erro fiel de registro ausente e do stub nomeado com o tutor
-   desligado. A segunda metade sobe o `window.desk` real do shim-boot e
-   o bloco embutido do `casca.html`. A escrita do Rust em si é provada em
-   cargo test (`estudo.rs`, `exportacao_grava_markdown_atomico_…`). */
+   completo sobre fakes nomeados: descritor nativo sintético
+   (`chat-export-host.cjs:56-65`) → corpo Markdown fiel (cabeçalho datado,
+   `## Você`/`## OpenCode`, imagem marcada em data URL, envio só-imagem
+   filtrado, ferramenta fora) → comando dedicado `casca_exportar_chat`
+   (fake nomeado que grava como o Rust) → retorno
+   `{saved,file}`/`{saved:false}` do contrato fiel, além do erro fiel de
+   registro ausente e do stub nomeado com o tutor desligado. A segunda
+   metade sobe o `window.desk` real do shim-boot e o bloco embutido do
+   `casca.html`. A escrita do Rust em si é provada em cargo test
+   (`estudo.rs`, `exportacao_grava_markdown_atomico_…`). */
 import test, {after} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {criarMetodosTutor} from '../casca-real/apoio-shim.mjs';
+import {uuidDeterministicoDe} from '../casca-real/loja-tutor.mjs';
 
 /* ---- Fakes nomeados (fábrica) ---- */
 
@@ -57,6 +59,31 @@ arquivosEstudoFalsos.set('tutor-sessoes.json', JSON.stringify({
   selecao: null, resumos: {},
 }));
 
+/* `exportChat` fiel lê o descritor nativo e resolve anexos externalizados
+   (`chat-export-host.cjs:56-65`); nada de fallback de servidor. */
+const ID_SESSAO_FALSA = uuidDeterministicoDe('ses_local_1');
+const NOME_DESCRITOR_FALSO = `opencode-${ID_SESSAO_FALSA}.json`;
+const ANEXO_MARCADO_FALSO = `${'a'.repeat(64)}.png`;
+const RELATIVO_ANEXO_FALSO = `conversations/attachments/opencode-${ID_SESSAO_FALSA}/${ANEXO_MARCADO_FALSO}`;
+/** @type {Map<string, string>} descritores nativos do invoke fake */
+const conversasFalsas = new Map([[NOME_DESCRITOR_FALSO, JSON.stringify({
+  schemaVersion: 1, engine: 'opencode', id: ID_SESSAO_FALSA, nativeSessionId: 'ses_local_1',
+  nativeEstablished: true, courseId: 'calc', started: 1, preview: '',
+  messages: [
+    {role: 'user', content: [{type: 'text', text: 'Quanto é o limite de x→0 de (sen x)/x?'}]},
+    {role: 'assistant', content: [
+      {type: 'text', text: 'Vale 1.'},
+      {type: 'thinking', thinking: 'pensamento que não entra'},
+      {type: 'toolCall', id: 't1', name: 'mesa_ler_pdf', arguments: {pagina: 2}},
+    ]},
+    {role: 'user', content: [{type: 'text', text: '[Só imagem]\nResponda de acordo com a imagem que mandei.'}]},
+    {role: 'assistant', content: [
+      {type: 'image', attachment: ANEXO_MARCADO_FALSO, mimeType: 'image/png', bytes: 3, source: 'mesa-pdf-mark:2:Aula 1.pdf'},
+    ]},
+    {role: 'assistant', content: [{type: 'text', text: 'Vejo uma reta.'}]},
+  ],
+})]]);
+
 /** O invoke fake: lê a loja do estudo e grava a exportação como o comando
  * Rust dedicado (diálogo de salvar resolvido para a pasta temporária);
  * a regressão do P0 é um tripwire — `casca_estudo_gravar` com o nome
@@ -72,6 +99,15 @@ const invokeFalsoExportacao = async (/** @type {string} */ comando, /** @type {a
     const alvo = path.join(dirExportacaoFalso, args.nome);
     fs.writeFileSync(alvo, args.texto);
     return {saved: true, file: alvo};
+  }
+  if (comando === 'casca_conversa_ler') return conversasFalsas.get(String(args.nome || '')) ?? null;
+  if (comando === 'casca_conversa_gravar') {
+    conversasFalsas.set(String(args.nome || ''), String(args.texto || ''));
+    return `/tmp/casca-teste-exportchat/conversations/${args.nome}`;
+  }
+  if (comando === 'casca_conversa_turno_remover') return false;
+  if (comando === 'casca_legado_ler_base64') {
+    return String(args.relativo || '') === RELATIVO_ANEXO_FALSO ? 'QUJD' : null;
   }
   if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-exportchat/runtime/opencode-workspaces/${args.id}`;
   return undefined;
@@ -179,10 +215,35 @@ test('exportChat com o tutor desligado rejeita com o recordMissing fiel (não fi
   assert.deepEqual(chamadasNomeadasFalsas, ['exportChat']);
 });
 
+test('exportChat sem ponte usa recoverNativeConversation: ausente vira recordMissing e corrompido lança o erro do descritor (chat-export-host.cjs:59-60)', async () => {
+  const guardado = conversasFalsas.get(NOME_DESCRITOR_FALSO);
+  const semPonte = () => metodosTutorFalsos({ponteTutorSubida: () => false});
+  try {
+    conversasFalsas.delete(NOME_DESCRITOR_FALSO);
+    await assert.rejects(
+      () => semPonte().exportChat(),
+      /O registro desta sessão está indisponível\. O arquivo foi preservado; comece outra sessão\./,
+    );
+    conversasFalsas.set(NOME_DESCRITOR_FALSO, '{corrompido');
+    await assert.rejects(
+      () => semPonte().exportChat(),
+      (/** @type {any} */ erro) => {
+        assert.match(String(erro?.message), /Descritor de sessão inválido: opencode-/);
+        assert.equal(erro?.code, 'CLAUDE_DESCRIPTOR_INVALID');
+        return true;
+      },
+    );
+  } finally {
+    if (guardado === undefined) conversasFalsas.delete(NOME_DESCRITOR_FALSO);
+    else conversasFalsas.set(NOME_DESCRITOR_FALSO, guardado);
+  }
+});
+
 /* ---- Fiação no shim-boot (window.desk real, invoke fake) ---- */
 
 /** @type {Map<string, string>} */
 const arquivosDesk = new Map(arquivosEstudoFalsos);
+const conversasDesk = new Map(conversasFalsas);
 const dirDesk = fs.mkdtempSync(path.join(os.tmpdir(), 'summa-exportchat-desk-'));
 after(() => fs.rmSync(dirDesk, {recursive: true, force: true}));
 
@@ -203,6 +264,15 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
     if (comando === 'casca_estudo_ler') return arquivosDesk.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') throw new Error(`tripwire do P0 no window.desk: ${args.nome}`);
+    if (comando === 'casca_conversa_ler') return conversasDesk.get(String(args.nome || '')) ?? null;
+    if (comando === 'casca_conversa_gravar') {
+      conversasDesk.set(String(args.nome || ''), String(args.texto || ''));
+      return path.join(dirDesk, 'conversations', String(args.nome || ''));
+    }
+    if (comando === 'casca_conversa_turno_remover') return false;
+    if (comando === 'casca_legado_ler_base64') {
+      return String(args.relativo || '') === RELATIVO_ANEXO_FALSO ? 'QUJD' : null;
+    }
     if (comando === 'casca_tutor_pasta_conversa') return path.join(dirDesk, 'runtime', 'opencode-workspaces', args.id);
     if (comando === 'casca_tutor_http') {
       const rota = String(args.rota || '');

@@ -10,6 +10,11 @@
 import {ehUuidConversa, nomeDescritorNativo} from './conversa-lateral.mjs';
 import {MAX_FERRAMENTA, MAX_IMAGEM_BYTES, MAX_IMAGEM_CHARS, MAX_MODELO, MAX_PARTES, MAX_TEXTO} from './leitor-mensagens.mjs';
 import {atualizarMarcaTurno, normalizarMarcasTurno, podarMarcasTurno} from './marcas-turno.mjs';
+import {
+  TURNO_LADO_MAX_ENTREGA_ID, entregaLadoValida, turnosLadoValidos, lerLadoTurno,
+  patchDoTurno, limparLadoTurno, mensagensPendentesDoLado, mensagensPendentesParaRecuperacao,
+  entregaTerminalGravada, escreverMetadadosTurno,
+} from './turno-sidecar.mjs';
 
 const LOJA_CONVERSA_SCHEMA = 1;
 const LOJA_CONVERSA_MAX_BYTES = 13 * 1024 * 1024;
@@ -20,10 +25,7 @@ const LOJA_CONVERSA_MAX_PREVIA = 4000;
 const LOJA_CONVERSA_MAX_MODELO = 400;
 const LOJA_CONVERSA_MAX_ESFORCO = 24;
 const LOJA_CONVERSA_MAX_CAMINHO = 4096;
-const LOJA_CONVERSA_MAX_ENTREGA_ID = 200;
-const LOJA_CONVERSA_STATUS_ENTREGA = ['transmitting', 'accepted', 'settled', 'uncertain', 'refused'];
 export const LOJA_CONVERSA_MAX_TURNOS = 200;
-const LOJA_CONVERSA_MAX_TURNO_ID = 200;
 const LOJA_CONVERSA_MAX_IMPORTADO = 50000;
 const LOJA_CONVERSA_MAX_MENSAGENS = 5000;
 const LOJA_CONVERSA_MAX_BYTES_MENSAGENS = 12 * 1024 * 1024;
@@ -31,10 +33,18 @@ const LOJA_CONVERSA_MAX_ARGUMENTOS = 262144;
 const LOJA_CONVERSA_MAX_ANEXO_FONTE = 2000;
 const LOJA_CONVERSA_MAX_ANEXO = /^[0-9a-f]{64}\.[a-z0-9]{1,8}$/;
 const LOJA_CONVERSA_MAX_HANDOFF = 10 * 1024 * 1024;
+const LOJA_CONVERSA_CORRUPTO = 'CLAUDE_DESCRIPTOR_INVALID';
 
 /** @param {unknown} valor @returns {boolean} */
 function lcObjeto(valor) {
   return !!valor && typeof valor === 'object' && !Array.isArray(valor);
+}
+
+/** `corruptError` fiel (`conversations.cjs:84-88`): mensagem e `code` do descritor inválido. */
+function erroDescritorInvalido(/** @type {string} */ nome) {
+  const erro = /** @type {Error & {code?: string}} */ (Error(`Descritor de sessão inválido: ${nome}`));
+  erro.code = LOJA_CONVERSA_CORRUPTO;
+  return erro;
 }
 
 /** @param {unknown} valor @param {number} max @returns {boolean} */
@@ -116,22 +126,6 @@ function lcMensagensValidas(mensagens, bytesDescritor = Infinity) {
   return mensagens.every(lcMensagemValida);
 }
 
-/** @param {unknown} entrega @returns {boolean} */
-function lcEntregaValida(entrega) {
-  return lcObjeto(entrega)
-    && lcTextoAte(/** @type {any} */ (entrega).id, LOJA_CONVERSA_MAX_ENTREGA_ID)
-    && /** @type {any} */ (entrega).id.length > 0
-    && LOJA_CONVERSA_STATUS_ENTREGA.includes(/** @type {any} */ (entrega).status);
-}
-
-/** @param {unknown} turnos @returns {boolean} */
-function lcTurnosValidos(turnos) {
-  return Array.isArray(turnos) && turnos.length <= LOJA_CONVERSA_MAX_TURNOS
-    && turnos.every((turno) => lcObjeto(turno)
-      && lcTextoAte(/** @type {any} */ (turno).user, LOJA_CONVERSA_MAX_TURNO_ID)
-      && lcTextoAte(/** @type {any} */ (turno).messageId, LOJA_CONVERSA_MAX_TURNO_ID));
-}
-
 /** @param {unknown} origem @returns {boolean} */
 function lcOrigemValida(origem) {
   return lcObjeto(origem)
@@ -189,8 +183,8 @@ export function validarConversaNativa(raw, nome, bytesDescritor = Infinity) {
   if (d.model !== undefined && !lcTextoAte(d.model, LOJA_CONVERSA_MAX_MODELO)) return false;
   if (d.effort !== undefined && !lcTextoAte(d.effort, LOJA_CONVERSA_MAX_ESFORCO)) return false;
   if (d.pinnedExecutable !== undefined && !lcTextoAte(d.pinnedExecutable, LOJA_CONVERSA_MAX_CAMINHO)) return false;
-  if (d.delivery !== undefined && !lcEntregaValida(d.delivery)) return false;
-  if (d.nativeTurns !== undefined && !lcTurnosValidos(d.nativeTurns)) return false;
+  if (d.delivery !== undefined && !entregaLadoValida(d.delivery)) return false;
+  if (d.nativeTurns !== undefined && !turnosLadoValidos(d.nativeTurns)) return false;
   if (d.messages !== undefined && !lcMensagensValidas(d.messages, bytesDescritor)) return false;
   if (d.importedTranscript !== undefined && !lcTextoAte(d.importedTranscript, LOJA_CONVERSA_MAX_IMPORTADO)) return false;
   if (d.importedPrefixLength !== undefined
@@ -340,12 +334,12 @@ export function aplicarPatchConversa(atual, patch) {
   }
   if (Object.hasOwn(p, 'delivery')) {
     if (p.delivery === null) delete next.delivery;
-    else if (!lcEntregaValida(p.delivery)) throw lcErroPatch(p.delivery, 'delivery', `{id: string(1..${LOJA_CONVERSA_MAX_ENTREGA_ID}), status}|null`);
+    else if (!entregaLadoValida(p.delivery)) throw lcErroPatch(p.delivery, 'delivery', `{id: string(1..${TURNO_LADO_MAX_ENTREGA_ID}), status}|null`);
     else next.delivery = {id: p.delivery.id, status: p.delivery.status};
   }
   if (Object.hasOwn(p, 'nativeTurns')) {
     if (p.nativeTurns === null) delete next.nativeTurns;
-    else if (!lcTurnosValidos(p.nativeTurns)) throw lcErroPatch(p.nativeTurns, 'nativeTurns', 'array de {user, messageId}|null');
+    else if (!turnosLadoValidos(p.nativeTurns)) throw lcErroPatch(p.nativeTurns, 'nativeTurns', 'array de {user, messageId}|null');
     else next.nativeTurns = p.nativeTurns.map((/** @type {any} */ turno) => ({user: turno.user, messageId: turno.messageId}));
   }
   if (Object.hasOwn(p, 'importedPrefixLength')) {
@@ -412,7 +406,10 @@ export async function lerConversaNativa(invoke, idOuNome) {
   try { nome = nomeDeConversaNativa(idOuNome); } catch { return null; }
   let texto;
   try { texto = await invoke('casca_conversa_ler', {nome}); } catch { return null; }
-  return analisarConversaNativa(texto, nome);
+  const lido = analisarConversaNativa(texto, nome);
+  if (!lido) return null;
+  const patch = patchDoTurno(await lerLadoTurno(invoke, nome));
+  return patch ? {...lido, ...patch} : lido;
 }
 
 /**
@@ -464,9 +461,14 @@ export async function atualizarConversaNativa(invoke, idOuNome, patch) {
   try { texto = await invoke('casca_conversa_ler', {nome}); } catch { return null; }
   if (texto === null || texto === undefined) return null;
   const atual = analisarConversaNativa(texto, nome);
-  if (!atual) throw Error(`Descritor de sessão inválido: ${nome}`);
-  const next = aplicarPatchConversa(atual, patch);
+  if (!atual) throw erroDescritorInvalido(nome);
+  const lado = await lerLadoTurno(invoke, nome);
+  const patchTurno = patchDoTurno(lado);
+  const next = aplicarPatchConversa(patchTurno ? {...atual, ...patchTurno} : atual, patch);
   await gravarConversaNativa(invoke, next);
+  const pendentes = Object.hasOwn(patch, 'messages') ? null : mensagensPendentesDoLado(lado);
+  await limparLadoTurno(invoke, nome);
+  if (pendentes) await escreverMetadadosTurno(invoke, nome, {pendingMessages: pendentes});
   return next;
 }
 
@@ -479,12 +481,25 @@ export async function acrescentarMarcaTurno(invoke, idOuNome, marca) {
 export async function recuperarConversaNativa(invoke, idOuNome) {
   let nome;
   try { nome = nomeDeConversaNativa(idOuNome); } catch { return null; }
-  const atual = await lerConversaNativa(invoke, idOuNome);
-  if (!atual) {
-    if (await existeConversaNativa(invoke, idOuNome)) throw Error(`Descritor de sessão inválido: ${nome}`);
-    return null;
-  }
+  let texto;
+  try { texto = await invoke('casca_conversa_ler', {nome}); } catch { return null; }
+  if (texto === null || texto === undefined) return null;
+  const bruto = analisarConversaNativa(texto, nome);
+  if (!bruto) throw erroDescritorInvalido(nome);
+  const lado = await lerLadoTurno(invoke, nome);
+  const patchTurno = patchDoTurno(lado);
+  const atual = patchTurno ? {...bruto, ...patchTurno} : bruto;
   const status = atual.delivery?.status;
-  if (status !== 'transmitting' && status !== 'accepted') return atual;
-  return await atualizarConversaNativa(invoke, idOuNome, {delivery: {id: atual.delivery.id, status: 'uncertain'}});
+  const incerta = status === 'transmitting' || status === 'accepted';
+  const pendencias = mensagensPendentesParaRecuperacao(lado, bruto.messages, bruto.delivery);
+  const gravadas = pendencias === null ? mensagensPendentesDoLado(lado) : null;
+  const terminal = gravadas ? entregaTerminalGravada(bruto) : null;
+  if (incerta || pendencias || gravadas) {
+    return await atualizarConversaNativa(invoke, nome, {
+      ...((incerta && !terminal) ? {delivery: {id: atual.delivery.id, status: 'uncertain'}} : (terminal ? {delivery: terminal} : {})),
+      ...((pendencias || (gravadas && bruto.messages)) ? {messages: pendencias || bruto.messages} : {}),
+    });
+  }
+  if (lado !== null) return await atualizarConversaNativa(invoke, nome, {});
+  return atual;
 }
