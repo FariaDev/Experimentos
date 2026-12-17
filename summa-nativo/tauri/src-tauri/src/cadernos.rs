@@ -307,7 +307,9 @@ pub fn xournal_plugin_dirs_de(
 ) -> Vec<PathBuf> {
     if let Some(xdg) = xdg_config_home {
         let caminho = Path::new(xdg);
-        if caminho.is_absolute() {
+        // `has_root` e nao `is_absolute`: o `path.isAbsolute` da fiel no win32 aceita "/xdg" sem letra de unidade
+        // (achado no CI Windows 17/12, teste pastas_de_plugins_do_xournal_por_so); no Unix os dois coincidem.
+        if caminho.has_root() {
             return vec![caminho.join("xournalpp").join("plugins")];
         }
     }
