@@ -14,7 +14,7 @@ import {TEXTO_OPENCODE_AUSENTE, criarMetodosTutor, criarPonteDeMedicao, criarRel
 import {aplicarCorrecoesPreMonoWebKit} from './pre-mono-shim.mjs';
 import {aplicarCorrecoesModelosRolagem, medirTextoLinhasModelos} from './modelos-rolagem-shim.mjs';
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, compilarSelecao, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, mensagemTutor, rotuloDataHoraTutor, selecaoDeMudanca, textosDoAssistente, usoDeContexto} from './tutor-fake.mjs';
-import {MSG_MODELO_ESCOLHA, MSG_MODELO_TROCADO} from './tutor-falhas.mjs';
+import {MSG_MODELO_ESCOLHA, MSG_MODELO_TROCADO, criarRecuperacaoModelo, erroDeTransporteTutor} from './tutor-falhas.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
 /* B.11 fatia 19: sessões e materiais da aba Livre (espelho dos hosts
@@ -125,9 +125,9 @@ function registrarChamada(nome, detalhe) {
   void invoke('registrar_log', {mensagem: `SUMMA_CASCA ${linha}`}).catch(() => {});
 }
 
-/** Chamada real do B.2: mesmo destino do stub, prefixo REAL para o log separar. @param {string} nome @param {unknown} detalhe */
-function registrarReal(nome, detalhe) {
-  const linha = `REAL desk.${nome} ${detalhe === undefined ? '' : JSON.stringify(detalhe)?.slice(0, 160) ?? ''}`;
+/** Chamada real do B.2: mesmo destino do stub, prefixo REAL para o log separar. @param {string} nome @param {unknown} detalhe @param {number} [limite] */
+function registrarReal(nome, detalhe, limite = 160) {
+  const linha = `REAL desk.${nome} ${detalhe === undefined ? '' : JSON.stringify(detalhe)?.slice(0, limite) ?? ''}`;
   if (!chamadas.includes(linha)) chamadas.push(linha);
   console.info(`[casca-b2] ${linha}`);
   void invoke('registrar_log', {mensagem: `SUMMA_CASCA ${linha}`}).catch(() => {});
@@ -739,6 +739,56 @@ function emitirParaOuvintes(evento) {
   }
 }
 
+/* Recusa de modelo no turno (#528/#551): a escolha salva cai no padrão do
+   servidor e a conversa recebe a marca com a frase curta — o mesmo caminho
+   do `recoverModelChoice` fiel, com as épocas/guardas de corrida em
+   `criarRecuperacaoModelo` (`opencode-adapter-controls.mts`). */
+const recuperacaoModeloTutor = criarRecuperacaoModelo({
+  lerSelecao: () => (selecaoTutor?.provider
+    ? {model: `${selecaoTutor.provider}/${selecaoTutor.id}`, effort: selecaoTutor.effort || null, name: selecaoTutor.name}
+    : null),
+  buscarPadrao: async () => {
+    const resposta = await tutorHttp('GET', '/api/model/default').catch(() => null);
+    const dado = resposta?.status === 200 && resposta.payload?.data && typeof resposta.payload.data === 'object'
+      ? resposta.payload.data : null;
+    const providerID = dado && typeof dado.providerID === 'string' ? dado.providerID : '';
+    const id = dado && typeof dado.id === 'string' ? dado.id : '';
+    if (!providerID || !id) return null;
+    return {model: `${providerID}/${id}`, effort: null, name: typeof dado.name === 'string' && dado.name ? dado.name : id};
+  },
+  aplicarNaSessao: async (modelo) => {
+    const corte = modelo.indexOf('/');
+    const ref = {providerID: modelo.slice(0, corte), id: modelo.slice(corte + 1)};
+    const troca = await tutorHttp('POST', `/api/session/${encodeURIComponent(sessaoAtualVar.id)}/model`, {model: ref}).catch(() => null);
+    return !!troca && troca.status >= 200 && troca.status < 300;
+  },
+  definirSelecao: async (selecao) => {
+    if (!selecao?.model) { await definirSelecaoTutor(null); return; }
+    const corte = selecao.model.indexOf('/');
+    await definirSelecaoTutor({
+      provider: selecao.model.slice(0, corte), id: selecao.model.slice(corte + 1),
+      name: selecao.name || selecao.model.slice(corte + 1), effort: selecao.effort || null,
+    });
+  },
+  avisar: ({turnKey, aplicado}) => {
+    const atual = selecaoTutor;
+    emitirParaOuvintes({
+      type: 'desk_warn',
+      conversationId: String(sessaoAtualVar.path || DESCRITOR_TUTOR),
+      runId: String(turnKey || ''),
+      code: 'OPENCODE_MODEL_UNAVAILABLE',
+      message: aplicado ? MSG_MODELO_TROCADO : MSG_MODELO_ESCOLHA,
+      turnId: String(turnKey || ''),
+      turnKey: String(turnKey || ''),
+      applied: aplicado,
+      model: atual ? {provider: atual.provider, id: atual.id, name: atual.name} : null,
+      thinkingLevel: atual?.effort || 'default',
+      selection: atual ? {model: `${atual.provider}/${atual.id}`, effort: atual.effort || null} : null,
+    });
+  },
+  logar: (linha) => registrarReal('opencode', linha, 440),
+});
+
 const tradutorTutor = criarTradutorTutor({
   emitir: emitirParaOuvintes,
   conversationId: () => String(sessaoAtualVar.path || DESCRITOR_TUTOR),
@@ -762,45 +812,10 @@ const tradutorTutor = criarTradutorTutor({
   /* Recusa de modelo no turno (#528/#551): a escolha salva cai no padrão do
      servidor e a conversa recebe a marca com a frase curta — o mesmo caminho
      do `recoverModelChoice` fiel. */
-  aoRecusarModelo: (info) => { void recuperarModeloRecusado(info); },
+  aoRecusarModelo: (info) => { void recuperacaoModeloTutor.recuperar(info); },
+  aoAbrirTurno: (turno) => { recuperacaoModeloTutor.abrirTurno(turno); },
+  aoRegistrarLog: (linha) => { registrarReal('opencode', linha, 440); },
 });
-
-/** Recusa de modelo no turno: aplica o padrão do servidor e avisa a janela.
- *  @param {{turnKey?: string, model?: string}} info */
-async function recuperarModeloRecusado(info) {
-  const recusado = String(info?.model || (selecaoTutor?.provider ? `${selecaoTutor.provider}/${selecaoTutor.id}` : ''));
-  if (!recusado) return;
-  const resposta = await tutorHttp('GET', '/api/model/default').catch(() => null);
-  const dado = resposta?.status === 200 && resposta.payload?.data && typeof resposta.payload.data === 'object'
-    ? resposta.payload.data : null;
-  const fallback = dado && typeof dado.providerID === 'string' && dado.providerID && typeof dado.id === 'string' && dado.id
-    ? `${dado.providerID}/${dado.id}` : '';
-  let aplicado = false;
-  if (fallback && fallback !== recusado) {
-    const corte = fallback.indexOf('/');
-    const ref = {providerID: fallback.slice(0, corte), id: fallback.slice(corte + 1)};
-    const troca = await tutorHttp('POST', `/api/session/${encodeURIComponent(sessaoAtualVar.id)}/model`, {model: ref}).catch(() => null);
-    if (troca && troca.status >= 200 && troca.status < 300) {
-      aplicado = true;
-      const nome = typeof dado?.name === 'string' && dado.name ? dado.name : ref.id;
-      await definirSelecaoTutor({provider: ref.providerID, id: ref.id, name: nome, effort: null});
-    }
-  }
-  const atual = selecaoTutor;
-  emitirParaOuvintes({
-    type: 'desk_warn',
-    conversationId: String(sessaoAtualVar.path || DESCRITOR_TUTOR),
-    runId: String(info?.turnKey || ''),
-    code: 'OPENCODE_MODEL_UNAVAILABLE',
-    message: aplicado ? MSG_MODELO_TROCADO : MSG_MODELO_ESCOLHA,
-    turnId: String(info?.turnKey || ''),
-    turnKey: String(info?.turnKey || ''),
-    applied: aplicado,
-    model: atual ? {provider: atual.provider, id: atual.id, name: atual.name} : null,
-    thinkingLevel: atual?.effort || 'default',
-    selection: atual ? {model: `${atual.provider}/${atual.id}`, effort: atual.effort || null} : null,
-  });
-}
 
 /* B.11 fatia 5: o lateral e a passividade são montados depois do transporte
    (o roteador do SSE lê a referência tardia). */
@@ -878,9 +893,13 @@ async function tutorHttp(metodo, rota, corpo) {
     const dados = /** @type {Record<string, unknown>} */ (corpo);
     corpo = {...dados, id: idMensagemDoServe(dados.id)};
   }
-  return await invoke('casca_tutor_http', {
-    metodo, rota, corpo: corpo === undefined ? null : JSON.stringify(corpo),
-  });
+  try {
+    return await invoke('casca_tutor_http', {
+      metodo, rota, corpo: corpo === undefined ? null : JSON.stringify(corpo),
+    });
+  } catch (erro) {
+    throw erroDeTransporteTutor(erro);
+  }
 }
 
 /* ----- B.11 fatia 5: chat lateral + passividade ----- */
@@ -4392,6 +4411,12 @@ const deskReal = {
       registrarChamada('settings', 'tutor desligado');
       throw new Error(TEXTO_OPENCODE_AUSENTE);
     }
+    const mudanca = change && typeof change === 'object' ? change : {};
+    const temModelo = Object.prototype.hasOwnProperty.call(mudanca, 'model');
+    const temNivel = Object.prototype.hasOwnProperty.call(mudanca, 'level');
+    /* `setControls` fiel: a escolha do aluno conta antes de qualquer espera;
+       a troca atrasada da recuperação lê a época e desiste se ela mudou. */
+    const esperaRecuperacao = temModelo || temNivel ? recuperacaoModeloTutor.escolhaDoAluno() : null;
     registrarReal('settings', change && Object.keys(change).length ? Object.keys(change) : '(refresh)');
     await garantirTutor();
     if (configCasca?.tutorReal === true && sessaoAtualVar.id === SESSAO_TUTOR) {
@@ -4399,9 +4424,7 @@ const deskReal = {
     } else {
       await tutorHttp('POST', '/api/session', {id: sessaoAtualVar.id}).catch(() => null);
     }
-    const mudanca = change && typeof change === 'object' ? change : {};
-    const temModelo = Object.prototype.hasOwnProperty.call(mudanca, 'model');
-    const temNivel = Object.prototype.hasOwnProperty.call(mudanca, 'level');
+    if (esperaRecuperacao) await esperaRecuperacao;
     /* `openCodeSettings` fiel: abrir/atualizar o seletor (mudança vazia) pede
        `initialize_controls({refresh:true})`; uma troca de modelo/esforço usa
        o catálogo corrente sem reler (`set_controls` confere contra ele). */
@@ -4703,6 +4726,7 @@ const deskReal = {
     /* DECISÃO B.11 nº 28: a recusa `exam.round.noHints` do `pi-prompt`
        fiel quando a rodada está travada (`roundsLocked`). */
     recusaRodada: async () => obterEstudoB7().recusaRodada(),
+    iniciarEntrega: () => { recuperacaoModeloTutor.novaEntrega(); },
     /* R1: o `resume` dos payloads de sessão é o registro da matéria corrente. */
     lerResume: () => lerResumeDoPayload(null),
     /* B11-exportchat: o idioma da UI e a matéria corrente para os rótulos

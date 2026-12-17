@@ -18,8 +18,9 @@
    contado para o shim logar nomeado. */
 
 import {
-  MSG_COMPACTACAO_FALHOU, MSG_COMPACTADA, MSG_MODELO_INDISPONIVEL,
-  ehRecusaDeConta, ehRecusaDeModelo, mensagemFalhaProvedor, mensagemRecusaConta,
+  MSG_COMPACTACAO_FALHOU, MSG_COMPACTACAO_OCUPADA, MSG_COMPACTACAO_PERDIDA, MSG_COMPACTADA, MSG_MODELO_INDISPONIVEL,
+  cargaDeErroDoTurno, detalheDoErro, ehRecusaDeConta, ehRecusaDeModelo, mensagemRecusaConta,
+  redigirDetalheDoErro,
 } from './tutor-falhas.mjs';
 
 /** Descritor local da conversa B.3 (o papel do arquivo da conversa). */
@@ -481,13 +482,17 @@ export function imagemMarcadaParaInjetar(nome, argumentos, imagens) {
  * @param {{emitir: (evento: Record<string, unknown>) => void, conversationId: string,
  *   agora?: () => number, aoIgnorar?: (tipo: string) => void,
  *   aoRecusarPermissao?: (id: string, dados: Record<string, unknown>) => void,
- *   aoRecusarModelo?: (info: {turnKey: string, model: string}) => void}} deps a saída de eventos
+ *   aoRecusarModelo?: (info: {turnKey: string, model: string}) => void,
+ *   aoAbrirTurno?: (runId: string, modelo: string) => void,
+ *   aoRegistrarLog?: (linha: string) => void}} deps a saída de eventos
  * @returns {{aguardarAceite: () => void, abrirTurno: (runId: string, modelo?: string) => void,
  *   recusar: () => void, receberSse: (tipo: string, dados: Record<string, unknown>) => void,
  *   fecharSse: () => void, ocupado: () => boolean, compactando: () => boolean,
- *   aguardarCompactacao: () => Promise<string>, permissoesPendentes: () => string[]}}
+ *   compactacaoEmEspera: () => boolean,
+ *   aguardarCompactacao: () => Promise<string>, abandonarCompactacao: () => string,
+ *   permissoesPendentes: () => string[]}}
  */
-export function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), aoIgnorar = () => {}, aoRecusarPermissao = () => {}, aoRecusarModelo = () => {}}) {
+export function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), aoIgnorar = () => {}, aoRecusarPermissao = () => {}, aoRecusarModelo = () => {}, aoAbrirTurno = () => {}, aoRegistrarLog = () => {}}) {
   /** @type {Map<string, {text: string, thinking: string, startedAt: number, tools: Array<Record<string, unknown>>}>} */
   const partes = new Map();
   /** @type {Set<string>} */
@@ -666,16 +671,53 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
     emitirPi({type: 'desk_warn', code: 'OPENCODE_COMPACTED', message: MSG_COMPACTADA});
   }
 
-  /** @param {Record<string, unknown>} _dados o miolo de `compaction.failed` */
-  function compactacaoFalhou(_dados) {
+  /** @param {Record<string, unknown>} dados o miolo de `compaction.failed` */
+  function compactacaoFalhou(dados) {
     compactandoAtivo = false;
+    const bruto = dados.error;
+    const detalhe = typeof bruto === 'string' ? bruto : JSON.stringify(bruto ?? '');
+    aoRegistrarLog(`compactação falhou: ${redigirDetalheDoErro(detalhe)}`);
     if (esperaCompactacao) {
       const espera = esperaCompactacao;
       esperaCompactacao = null;
-      espera.rejeitar(new Error(MSG_COMPACTACAO_FALHOU));
+      espera.rejeitar(Object.assign(new Error(MSG_COMPACTACAO_FALHOU), {notSent: false}));
       return;
     }
     emitirPi({type: 'desk_error', code: 'OPENCODE_COMPACT_FAILED', message: MSG_COMPACTACAO_FALHOU, fatal: false});
+  }
+
+  /**
+   * Falha do provedor no turno (o `fromReader` de `opencode-adapter.cjs` com
+   * `providerFailureMessage`/`turnErrorPayload` de `opencode-failure.mts`): a
+   * recusa de modelo troca a escolha e marca o turno; a conta recusada marca
+   * com o provedor do turno; o resto vira `desk_error` não fatal com a frase
+   * da classe. O detalhe cru do provedor vai só ao desk.log, redigido.
+   * @param {unknown} falha @param {'OPENCODE_TURN_FAILED' | 'OPENCODE_SESSION_ERROR'} codigo
+   */
+  function falhaDoTurno(falha, codigo) {
+    if (ehRecusaDeModelo(falha)) {
+      aoRegistrarLog(`erro do provedor: ${redigirDetalheDoErro(JSON.stringify(falha))}`);
+      emitirPi({type: 'turn_mark', turnKey: runId, message: MSG_MODELO_INDISPONIVEL, at: agora()});
+      aoRecusarModelo({turnKey: runId, model: modeloDoTurno});
+      return liquidar({isError: true});
+    }
+    if (ehRecusaDeConta(falha)) {
+      const detalhe = detalheDoErro(falha);
+      if (detalhe) aoRegistrarLog(`erro do provedor: ${redigirDetalheDoErro(detalhe)}`);
+      emitirPi({type: 'turn_mark', turnKey: runId, message: mensagemRecusaConta(modeloDoTurno), at: agora()});
+      return liquidar({isError: true});
+    }
+    const carga = cargaDeErroDoTurno(falha);
+    if (carga.detalhe) aoRegistrarLog(`erro do provedor: ${redigirDetalheDoErro(carga.detalhe)}`);
+    if (aberto) {
+      emitirPi({
+        type: 'desk_error',
+        code: codigo,
+        message: permissaoRecusadaNoTurno ? MSG_PERMISSAO_RECUSADA : carga.mensagem,
+        fatal: false,
+      });
+    }
+    return liquidar({isError: true});
   }
 
   /** @param {Record<string, unknown>} dados o miolo do quadro SSE */
@@ -763,40 +805,19 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
       return;
     }
     if (tipo === 'session.compaction.ended') return compactacaoTerminou(dados);
-    if (tipo === 'session.compaction.failed') return compactacaoFalhou();
+    if (tipo === 'session.compaction.failed') return compactacaoFalhou(dados);
     if (tipo === 'session.execution.succeeded') return liquidar({});
     if (tipo === 'session.execution.interrupted') return liquidar({cancelled: true});
     if (tipo === 'session.step.failed') { falhaDoPasso = dados.error ?? null; return; }
     if (tipo === 'session.execution.failed') {
       const falha = dados.error ?? falhaDoPasso;
       falhaDoPasso = null;
-      if (ehRecusaDeModelo(falha)) {
-        emitirPi({type: 'turn_mark', turnKey: runId, message: MSG_MODELO_INDISPONIVEL, at: agora()});
-        aoRecusarModelo({turnKey: runId, model: modeloDoTurno});
-        return liquidar({isError: true});
-      }
-      if (ehRecusaDeConta(falha)) {
-        emitirPi({type: 'turn_mark', turnKey: runId, message: mensagemRecusaConta(modeloDoTurno), at: agora()});
-        return liquidar({isError: true});
-      }
-      if (aberto) {
-        emitirPi({
-          type: 'desk_error',
-          message: permissaoRecusadaNoTurno ? MSG_PERMISSAO_RECUSADA : mensagemFalhaProvedor(falha),
-          fatal: false,
-        });
-      }
-      return liquidar({isError: true});
+      return falhaDoTurno(falha, 'OPENCODE_TURN_FAILED');
     }
     if (tipo === 'session.error') {
-      if (aberto) {
-        emitirPi({
-          type: 'desk_error',
-          message: permissaoRecusadaNoTurno ? MSG_PERMISSAO_RECUSADA : 'O tutor não conseguiu concluir a resposta.',
-          fatal: false,
-        });
-      }
-      return liquidar({isError: true});
+      /* O `sessionError` fiel: a recusa de modelo pelo `session.error` segue o
+         mesmo caminho do `execution.failed`; o resto vira o erro classificado. */
+      return falhaDoTurno(dados.error ?? {}, 'OPENCODE_SESSION_ERROR');
     }
     if (tipo === 'session.idle') return liquidar({});
     if (tipo === 'message.updated') {
@@ -816,6 +837,7 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
     abrirTurno(novoRunId, modelo = '') {
       runId = String(novoRunId || '');
       modeloDoTurno = String(modelo || '');
+      aoAbrirTurno(runId, modeloDoTurno);
       aberto = true;
       bloqueado = false;
       permissaoRecusadaNoTurno = false;
@@ -842,18 +864,30 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
       if (esperaCompactacao) {
         const espera = esperaCompactacao;
         esperaCompactacao = null;
-        espera.rejeitar(new Error(MSG_COMPACTACAO_FALHOU));
+        espera.rejeitar(Object.assign(new Error(MSG_COMPACTACAO_PERDIDA), {uncertain: true, notSent: false}));
       }
       liquidar({uncertain: true});
     },
     ocupado() { return aberto; },
     compactando() { return compactandoAtivo || esperaCompactacao !== null; },
+    /** Há espera manual armada (`compactions.current` fiel)? */
+    compactacaoEmEspera() { return esperaCompactacao !== null; },
     /** Arma a espera do resumo da compactação manual (o `tracker.begin()`). */
     aguardarCompactacao() {
-      if (esperaCompactacao) return Promise.reject(new Error(MSG_COMPACTACAO_FALHOU));
+      if (esperaCompactacao) return Promise.reject(Object.assign(new Error(MSG_COMPACTACAO_OCUPADA), {notSent: true}));
       return new Promise((resolver, rejeitar) => {
         esperaCompactacao = {reason: 'manual', texto: '', resolver, rejeitar};
       });
+    },
+    /** `abandon` fiel: recusa HTTP, falha do POST ou timeout do pedido soltam
+     *  a espera sem resolver pedido; devolve o resumo parcial acumulado.
+     *  @returns {string} */
+    abandonarCompactacao() {
+      if (!esperaCompactacao) return '';
+      const espera = esperaCompactacao;
+      esperaCompactacao = null;
+      espera.resolver(espera.texto);
+      return espera.texto;
     },
     permissoesPendentes() { return [...permissoes.keys()]; },
   };
