@@ -185,3 +185,15 @@ Nenhum desses 4 scripts foi alterado nesta fatia.
 - Este documento e os 16 artefatos novos de `capturas-plano-checkbox/` vão em commit local único (sem push,
   sem trailer); o hash do commit é o `git log -1` da branch nesta entrega (informado na resposta).
 - Árvore limpa conferida com `git status` após o commit.
+
+## Rodada 2 — 17/12/2026 ~11:00 BRT (orquestradora 5, base `a666b509` com boot-sem-regravar e boot-batimento-caso)
+
+- Build: `./scripts/build-macos-assinado.sh` na base `a666b509`; binário md5 `0bd1e1ec69918a16299844cead30a9a9`, `Info.plist` 17/12 10:56:13;
+  cópia em `~/Library/Caches/summa-nativo/xournal-plano-prova/` (apagada ao fim). Fiel: `SUMMA153_REF_DESK=~/Library/Caches/summa-nativo/ref153`
+  (helper `visual-check/windows` sha256 `76bd21d3…`). Isolamento: bases `iso-*` por `mkdtemp` sob `~/Library/Caches/summa-nativo/`.
+- `capturar-par-plano-checkbox.mjs <tema> depois-helper-r2`, claro e escuro:
+  - hash declarado = fiel = porte = `1b5ce580b0847a718d6360abd57ba860eafba46aed591d6283274aea84057568`, `valido=true` nos dois temas.
+  - `#check` nos dois lados e temas: título `Anexar a captura do Xournal++ à mensagem (⌘⇧C)`, sem `disabled`.
+  - Comparador: 104 falhas por tema = 76 CAIXA (maior desvio 2 px, ≤2 px = diferença de motor) + 28 ESTILO (as mesmas 28 da rodada `antes`:
+    checkbox/input por construção do motor). Nenhuma diferença de cor fora dessas 28.
+- Item segue `[~]` até a revisão visual do Duet (PNG em `capturas-plano-checkbox/depois-helper-r2-{fiel,porte}-{claro,escuro}.png`).
