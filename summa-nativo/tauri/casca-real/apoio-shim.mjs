@@ -11,7 +11,7 @@ import {comporPromptTutor, garantirMcpMesaNaPasta, registrarMcpMesaNaPasta} from
 import {lerLojaTutor} from './loja-tutor.mjs';
 import {LOJA_CONVERSA_MAX_TURNOS, acrescentarMarcaTurno, atualizarConversaNativa, criarConversaNativa, existeConversaNativa, gravarConversaNativa, lerConversaNativa, nomeDeConversaNativa, recuperarConversaNativa} from './loja-conversa.mjs';
 import {injetarMarcasTurno} from './marcas-turno.mjs';
-import {anexarMensagemPendenteTurno, escreverMetadadosTurno} from './turno-sidecar.mjs';
+import {criarTurnoPrincipal, entregaPorStatusHttp} from './turno-principal.mjs';
 
 /* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha os
    textos catalogados fiéis que o host da 1.5.3 lança quando o programa não
@@ -431,6 +431,7 @@ export function criarMetodosTutor(deps) {
   const {tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
     lerCatalogoTutor, selecaoCorrenteTutor, definirSelecaoTutor, niveisTutor, estadoTutor, usoTutor, metaTutor,
     tradutorTutor, emitirParaRenderer, invoke} = deps;
+  const turnoPrincipal = deps.turnoPrincipal || criarTurnoPrincipal({invoke});
   /* R1 (revisão geral B.11): o `resume` dos payloads de sessão é o mesmo
      registro do boot (`setResumeRecord(data.resume)` no renderer); sem a
      dependência, null como antes. */
@@ -526,6 +527,12 @@ export function criarMetodosTutor(deps) {
   /** Erro de descritor nomeado no log (mesmo watchdog de nome do shim). */
   function registrarErroDescritor(id, erro) {
     registrarChamada('conversaGravar', `descritor da conversa ${String(id || '?')}: ${erro}`);
+  }
+
+  /** Grava a fase de entrega no sidecar sem derrubar o envio (falha só loga). */
+  async function registrarEntregaDoTurno(descricao, nomeConversa, id, status) {
+    try { await turnoPrincipal.registrarEntrega({nomeConversa, id, status}); }
+    catch (erro) { registrarErroDescritor(descricao.id, erro); }
   }
 
   /** Cria o descritor nativo da conversa se ainda não existe (sessão antiga do
@@ -770,6 +777,7 @@ export function criarMetodosTutor(deps) {
       if (!connectEmVoo) {
         connectEmVoo = (async () => {
           registrarReal('connect', 'sessão, modelos e medidor pelo OpenCode local');
+          await turnoPrincipal.aguardar();
           await garantirTutor();
           registrarReal('onEvent', 'ouvintes do turno sobre o SSE do OpenCode');
           return await cargaDaSessao();
@@ -800,6 +808,7 @@ export function criarMetodosTutor(deps) {
          como o `attach` do `promptWithPassivity` fiel; sem fatos, sem campo. */
       const fatosPassividade = typeof deps.fatosPassividade === 'function'
         ? await deps.fatosPassividade(payload?.passivityRedo === true) : null;
+      await turnoPrincipal.aguardar();
       const {loja, descricao, pasta, registro} = await sessaoCorrenteCompleta();
       const serverId = String(descricao.nativeSessionId || '');
       /* B16: a conversa e o revisável do turno são capturados na entrega,
@@ -858,11 +867,19 @@ export function criarMetodosTutor(deps) {
         ...(modelo ? {model: modelo.includes('/') ? modelo : `opencode/${modelo}`} : {}),
         ...(payload?.steer === true ? {delivery: 'steer'} : {}),
       };
-      const resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/prompt`, corpo);
+      const usuarioUuid = globalThis.crypto.randomUUID();
+      const nomeConversa = nomeDeConversaNativa(descricao.id);
+      let resposta;
+      try { resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/prompt`, corpo); }
+      catch (erro) {
+        await registrarEntregaDoTurno(descricao, nomeConversa, usuarioUuid, 'uncertain');
+        throw erro;
+      }
       const item = resposta.payload?.data ?? resposta.payload;
       const aceito = resposta.status === 200 && item && (item.type === 'user' || item.role === 'user');
       if (!aceito) {
         tradutorTutor.recusar();
+        await registrarEntregaDoTurno(descricao, nomeConversa, usuarioUuid, entregaPorStatusHttp(resposta.status));
         return {sent: false, retryable: true, error: `O tutor recusou a mensagem (HTTP ${resposta.status}).`, ...(fatosPassividade ? {passivity: fatosPassividade} : {})};
       }
       contextosEnviados.set(serverId, contexto.chave);
@@ -884,19 +901,16 @@ export function criarMetodosTutor(deps) {
          attemptId, runId e a contagem divergiam (xournal-e2e). */
       const idInterno = typeof payload?.attemptId === 'string' && payload.attemptId
         ? payload.attemptId : String(item.id || corpo.id);
-      tradutorTutor.abrirTurno(idInterno);
       const messageId = String(item.id || corpo.id);
-      const usuarioUuid = globalThis.crypto.randomUUID();
       const turnos = [...(Array.isArray(registro?.nativeTurns) ? registro.nativeTurns : []),
         {user: usuarioUuid, messageId}].slice(-LOJA_CONVERSA_MAX_TURNOS);
-      const nomeConversa = nomeDeConversaNativa(descricao.id);
-      try {
-        await anexarMensagemPendenteTurno(invoke, nomeConversa, {
-          role: 'user', content: [{type: 'text', text: textoPendente}], uuid: usuarioUuid, serverId: messageId,
-        });
-      } catch (erro) { registrarErroDescritor(descricao.id, erro); }
-      try { await escreverMetadadosTurno(invoke, nomeConversa, {nativeTurns: turnos}); }
-      catch (erro) { registrarErroDescritor(descricao.id, erro); }
+      const falaPendente = {role: 'user', content: [{type: 'text', text: textoPendente}], uuid: usuarioUuid, serverId: messageId};
+      const persistencia = turnoPrincipal.aceitar({
+        nomeConversa, id: usuarioUuid, fala: falaPendente, turnos,
+        base: Array.isArray(registro?.messages) ? registro.messages : [],
+      });
+      tradutorTutor.abrirTurno(idInterno);
+      try { await persistencia; } catch (erro) { registrarErroDescritor(descricao.id, erro); }
       if (deps.registrarPromptAceito) {
         const capturas = (Array.isArray(payload?.images) ? payload.images : [])
           .filter((/** @type {any} */ imagem) => imagem && typeof imagem === 'object' && Number(imagem.capturedAt) > 0);
@@ -1008,6 +1022,7 @@ export function criarMetodosTutor(deps) {
         throw new Error(TEXTO_OPENCODE_AUSENTE);
       }
       registrarReal('openSession', 'retomada: troca a sessão corrente e relê o histórico do servidor');
+      await turnoPrincipal.aguardar();
       await garantirTutor();
       const loja = await lerLojaSessoes();
       const alvo = typeof arquivo === 'string' ? arquivo : '';
@@ -1184,6 +1199,7 @@ export function criarMetodosTutor(deps) {
     retryLastTurn: async () => {
       if (!tutorLigado()) return stubNomeado('retryLastTurn')();
       registrarReal('retryLastTurn', 'revert do host: stage no servidor e reenvio da mesma mensagem');
+      await turnoPrincipal.aguardar();
       await garantirTutor();
       if (tradutorTutor.ocupado()) return {refused: true, code: 'RETRY_BUSY'};
       const {loja, descricao, pasta, registro} = await sessaoCorrenteCompleta();
@@ -1222,26 +1238,34 @@ export function criarMetodosTutor(deps) {
         ...(anterior.files?.length ? {files: anterior.files} : {}),
         ...(anterior.modelo ? {model: anterior.modelo} : {}),
       };
-      const resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/prompt`, corpo);
+      const usuarioUuid = globalThis.crypto.randomUUID();
+      const nomeConversa = nomeDeConversaNativa(descricao.id);
+      let resposta;
+      try { resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/prompt`, corpo); }
+      catch (erro) {
+        await registrarEntregaDoTurno(descricao, nomeConversa, usuarioUuid, 'uncertain');
+        throw erro;
+      }
       const item = resposta.payload?.data ?? resposta.payload;
       if (resposta.status !== 200 || !item || (item.type !== 'user' && item.role !== 'user')) {
         tradutorTutor.recusar();
+        await registrarEntregaDoTurno(descricao, nomeConversa, usuarioUuid, entregaPorStatusHttp(resposta.status));
         throw Error(`reenvio recusado pelo tutor (HTTP ${resposta.status})`);
       }
       const messageId = String(item.id || corpo.id);
-      const usuarioUuid = globalThis.crypto.randomUUID();
       ultimoTurno = {...anterior, messageId};
       if (turnos.length) turnos.pop();
       turnos.push({user: usuarioUuid, messageId});
-      const nomeConversa = nomeDeConversaNativa(descricao.id);
-      try {
-        await anexarMensagemPendenteTurno(invoke, nomeConversa, {
-          role: 'user', content: [{type: 'text', text: String(anterior.text || '')}], uuid: usuarioUuid, serverId: messageId,
-        });
-      } catch (erro) { registrarErroDescritor(descricao.id, erro); }
-      try { await escreverMetadadosTurno(invoke, nomeConversa, {nativeTurns: turnos.slice(-LOJA_CONVERSA_MAX_TURNOS)}); }
-      catch (erro) { registrarErroDescritor(descricao.id, erro); }
+      const base = Array.isArray(registro?.messages) ? registro.messages : [];
+      const ultimaPergunta = base.findLastIndex((/** @type {any} */ m) => m?.role === 'user');
+      const falaPendente = {role: 'user', content: [{type: 'text', text: String(anterior.text || '')}], uuid: usuarioUuid, serverId: messageId};
+      const persistencia = turnoPrincipal.aceitar({
+        nomeConversa, id: usuarioUuid, fala: falaPendente,
+        turnos: turnos.slice(-LOJA_CONVERSA_MAX_TURNOS),
+        base: ultimaPergunta >= 0 ? base.slice(0, ultimaPergunta) : base,
+      });
       tradutorTutor.abrirTurno(messageId);
+      try { await persistencia; } catch (erro) { registrarErroDescritor(descricao.id, erro); }
       return {streaming: true, retried: true, messageId};
     },
   };

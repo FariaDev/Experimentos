@@ -225,6 +225,58 @@ mod testes {
     }
 
     #[test]
+    fn aceita_sidecar_turn_no_lugar_e_formato_da_fiel() {
+        let dir = raiz_temporaria("turno");
+        let nome_turno = format!("{NOME}.turn");
+        let payload = "{\"delivery\":{\"id\":\"d1\",\"status\":\"accepted\"}}";
+        let caminho = gravar_conversa(&dir, &nome_turno, payload).unwrap();
+        assert_eq!(caminho, dir.join("conversations").join(&nome_turno));
+        assert_eq!(fs::read_to_string(&caminho).unwrap(), payload, "sidecar JSON sem newline");
+        assert_eq!(ler_conversa(&dir, &nome_turno).unwrap().as_deref(), Some(payload));
+        assert_eq!(ler_conversa(&dir, "claude-ffffffff-ffff-4fff-8fff-ffffffffffff.json.turn").unwrap(), None);
+        let erro = ler_conversa(&dir, &format!("{nome_turno}.turn")).unwrap_err();
+        assert!(erro.contains("esperado (opencode|claude)-<uuid>.json ou (opencode|claude)-<uuid>.json.turn"), "{erro}");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn recusa_turno_acima_de_3_mib_com_o_tamanho_recebido() {
+        let dir = raiz_temporaria("teto");
+        let nome_turno = format!("{NOME}.turn");
+        let caminho = dir.join("conversations").join(&nome_turno);
+        let teto = 3 * 1024 * 1024;
+        fs::write(&caminho, vec![b'a'; teto + 1]).unwrap();
+        let erro = ler_conversa(&dir, &nome_turno).unwrap_err();
+        assert!(erro.contains(&format!("com {} bytes; esperado no máximo {teto} bytes", teto + 1)), "{erro}");
+        let texto = "a".repeat(teto + 1);
+        let erro = gravar_conversa(&dir, &nome_turno, &texto).unwrap_err();
+        assert!(erro.contains(&format!("recebido {} bytes em {nome_turno:?}", texto.len())), "{erro}");
+        assert!(erro.contains(&format!("esperado no máximo {teto} bytes")), "{erro}");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn remove_turno_so_dentro_da_pasta() {
+        let dir = raiz_temporaria("remover");
+        let nome_turno = format!("{NOME}.turn");
+        let lado = dir.join("conversations").join(&nome_turno);
+        let fora = dir.join(&nome_turno);
+        fs::write(&lado, "{}").unwrap();
+        fs::write(dir.join("conversations").join(NOME), "{}").unwrap();
+        fs::write(&fora, "{}").unwrap();
+        assert_eq!(remover_turno(&dir, NOME).unwrap(), true);
+        assert_eq!(lado.exists(), false, "sidecar dentro de conversations/ sai");
+        assert_eq!(dir.join("conversations").join(NOME).exists(), true, "descritor fica");
+        assert_eq!(fora.exists(), true, "arquivo fora de conversations/ não é tocado");
+        assert_eq!(remover_turno(&dir, NOME).unwrap(), false, "ausente vira false");
+        for nome in [nome_turno.as_str(), "../fora", "", "opencode-x.json", "claude-0123abcd-1234-4234-8234-1234567890ab.json.turn"] {
+            let erro = remover_turno(&dir, nome).unwrap_err();
+            assert!(erro.contains("esperado (opencode|claude)-<uuid>.json."), "{nome}: {erro}");
+        }
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn recusa_link_simbolico_para_fora() {
         let dir = raiz_temporaria("link");
         let fora = dir.join("fora.json");

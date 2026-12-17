@@ -388,7 +388,10 @@ test('shim principal: prompt/retry gravam nativeTurns e pendingMessages no sidec
   const descritor1 = lerDescritor(atual.id);
   assert.equal(Object.hasOwn(descritor1, 'nativeTurns'), false, 'nativeTurns não vai mais para o descritor no envio');
   const lado1 = lerLado(atual.id);
-  assert.deepEqual(Object.keys(lado1), ['pendingMessages', 'nativeTurns'], 'sidecar gravado no envio com ordem de escrita fiel');
+  assert.deepEqual(Object.keys(lado1), ['pendingMessages', 'delivery', 'nativeEstablished', 'nativeTurns'], 'sidecar gravado no envio com ordem de escrita fiel');
+  assert.equal(lado1.delivery.status, 'accepted');
+  assert.equal(lado1.delivery.id, lado1.pendingMessages[0].uuid, 'entrega e fala compartilham a identidade local');
+  assert.equal(lado1.nativeEstablished, true);
   assert.equal(lado1.pendingMessages.length, 1);
   const fala1 = lado1.pendingMessages[0];
   assert.match(fala1.uuid, UUID_RE, 'uuid local da fala');
