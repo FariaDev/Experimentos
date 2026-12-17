@@ -6,8 +6,9 @@
 //! instalação real de `ggb_pack.rs` — nunca o pacote real.
 
 use super::{
-    oferecer_instalacao_offline, oferta_dos_argumentos, resposta_afirmativa,
-    texto_consentimento, EscolhaOferta, OfertaDaLinhaDeComando, PERGUNTA_BAIXAR,
+    executar_oferta_terminal, oferecer_instalacao_offline, oferta_dos_argumentos,
+    remover_pack_terminal, resposta_afirmativa, texto_consentimento, EscolhaOferta,
+    OfertaDaLinhaDeComando, COMO_BAIXAR_DEPOIS, PERGUNTA_BAIXAR, REMOCAO_CONCLUIDA,
 };
 use crate::ggb_pack::testes_ggb_pack::{montar_zip, pasta_teste, EntradaZip};
 use crate::ggb_pack::{
@@ -15,10 +16,6 @@ use crate::ggb_pack::{
 };
 use std::sync::Mutex;
 use std::path::{Path, PathBuf};
-
-/// A dica do porte (DECISÃO nº 1): onde a fiel dizia
-/// `npm run geogebra:offline`, o espelho aponta para a própria flag.
-const COMO_BAIXAR_DEPOIS: &str = "summa-nativo-tauri --geogebra-offline";
 
 /// Espião da oferta: registra perguntas, instalações e linhas.
 struct EspiaoOferta {
@@ -323,21 +320,63 @@ fn ggbconsent_argumentos_da_linha_de_comando() {
     assert_eq!(
         oferta_dos_argumentos(["--geogebra-offline", "--remove"].into_iter()),
         Some(OfertaDaLinhaDeComando { escolha: EscolhaOferta::Perguntar, remover: true }),
-        "a remoção é reconhecida para avisar o limite, nunca para instalar"
+        "a remoção é reconhecida para apagar o pacote, nunca para instalar"
     );
 }
 
 #[test]
-fn ggbconsent_dica_do_erro_offline_aponta_para_o_espelho() {
-    // A dica da janela offline (lacuna 2 do GGB-04): o caminho morto
-    // do script fiel sai; entra a flag do espelho do porte.
+fn ggbconsent_remove_apaga_pacote_e_volta_ao_applet() {
+    let raiz = pasta_teste("consent-remove");
+    let dir = raiz.join("geogebra");
+    std::fs::create_dir_all(dir.join("GeoGebra")).unwrap();
+    std::fs::write(dir.join("GeoGebra/deployggb.js"), "// deploy").unwrap();
+    std::fs::write(dir.join("pack.json"), "{}").unwrap();
+    std::fs::write(raiz.join("vizinho.txt"), "fica").unwrap();
+    std::env::set_var("SUMMA_NATIVO_GGB_PACK", &dir);
+    let codigo = executar_oferta_terminal(&OfertaDaLinhaDeComando {
+        escolha: EscolhaOferta::Perguntar,
+        remover: true,
+    });
+    std::env::remove_var("SUMMA_NATIVO_GGB_PACK");
+    let pasta_someu = !dir.exists();
+    let vizinho = std::fs::read_to_string(raiz.join("vizinho.txt")).unwrap_or_default();
+    let _ = std::fs::remove_dir_all(&raiz);
+    assert_eq!(codigo, 0, "a remoção termina com sucesso, como o --remove fiel");
+    assert!(pasta_someu, "a pasta do pacote some inteira");
+    assert_eq!(vizinho, "fica", "só a pasta do pacote é apagada");
+}
+
+#[test]
+fn ggbconsent_remove_anuncia_volta_e_pasta_ausente_e_sucesso() {
+    let raiz = pasta_teste("consent-remove-aviso");
+    let dir = raiz.join("geogebra");
+    let linhas = Mutex::new(Vec::new());
+    let codigo = remover_pack_terminal(&dir, &|linha| {
+        linhas.lock().unwrap().push(linha.to_string())
+    });
+    assert_eq!(codigo, 0, "pasta ausente não é erro, como o rmSync force fiel");
+    assert_eq!(
+        linhas.lock().unwrap().as_slice(),
+        [REMOCAO_CONCLUIDA],
+        "o --remove fiel anuncia a volta ao applet mesmo sem pasta"
+    );
+    let _ = std::fs::remove_dir_all(&raiz);
+}
+
+#[test]
+fn ggbconsent_dica_do_erro_offline_igual_a_1_5_3() {
+    // A dica da janela offline é a mesma frase de desk/ggb.html:41,
+    // sem comando inventado do porte.
     let pagina = include_str!("../../public/ggb.html");
     assert!(
-        pagina.contains("summa-nativo-tauri --geogebra-offline"),
-        "a dica aponta para o espelho do porte"
+        pagina.contains(
+            "Recarregue a aba. Se continuar assim, rode npm run geogebra:offline \
+             para baixar o pacote de novo."
+        ),
+        "a dica é a frase literal da 1.5.3"
     );
     assert!(
-        !pagina.contains("npm run geogebra:offline"),
-        "o npm run do script fiel não existe no porte"
+        !pagina.contains("summa-nativo-tauri --geogebra-offline"),
+        "não inventa comando do porte na página"
     );
 }
