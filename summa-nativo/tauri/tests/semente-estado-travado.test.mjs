@@ -13,7 +13,7 @@ import {fileURLToPath} from 'node:url';
 
 import {
   INSTANTE_CONGELADO_MS, NOMES_ESTADO_TRAVADO, TEXTO_PDF_NOTES_VAZIO,
-  conferirEstadoTravado, hashEstadoDados, montarEstadoTravado,
+  conferirEstadoTravado, hashEstadoDados, metadadoDoPar, montarEstadoTravado,
 } from '../scripts/semente-estado-travado.mjs';
 
 const RAIZ_TAURI = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -152,5 +152,33 @@ test('preset plano-com-prova-b11f6 declara a tarefa e a prova em +3 dias do inst
     const d = new Date(INSTANTE + 3 * 24 * 60 * 60 * 1000);
     const esperado = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     assert.equal(plano.exams[0].date, esperado);
+  });
+});
+
+test('par com dado alterado no porte: metadado sai inválido, o comparador FALHA com os dois hashes e não grava RESULTADO', () => {
+  comBase((base) => {
+    const nome = 'plano-congelado';
+    const fiel = montarEstadoTravado(nome, {lado: 'fiel', raiz: path.join(base, 'fiel'), instanteMs: INSTANTE});
+    const porte = montarEstadoTravado(nome, {lado: 'porte', raiz: path.join(base, 'porte'), instanteMs: INSTANTE});
+    const caminhoPorte = path.join(porte.raiz, 'estado.json');
+    const estadoPorte = JSON.parse(readFileSync(caminhoPorte, 'utf8'));
+    estadoPorte.studyPlan.tasks[0].text = 'tarefa mexida depois do preset';
+    writeFileSync(caminhoPorte, JSON.stringify(estadoPorte));
+    const ladoFiel = {hashDeclarado: fiel.hash, conferencia: conferirEstadoTravado({nome, lado: 'fiel', raiz: fiel.raiz, hashDeclarado: fiel.hash})};
+    const ladoPorte = {conferencia: conferirEstadoTravado({nome, lado: 'porte', raiz: porte.raiz, hashDeclarado: porte.hash})};
+    const meta = metadadoDoPar(nome, ladoFiel, ladoPorte);
+    assert.equal(meta.valido, false);
+    assert.equal(meta.hashFiel, fiel.hash);
+    assert.notEqual(meta.hashPorte, fiel.hash);
+    const despejo = path.join(base, 'despejo.json');
+    writeFileSync(despejo, JSON.stringify({locale: 'pt-BR', linhas: []}));
+    const caminhoEstado = path.join(base, 'estado-par.json');
+    writeFileSync(caminhoEstado, JSON.stringify(meta));
+    const relatorio = path.join(base, 'resultado.txt');
+    const r = spawnSync(process.execPath, [COMPARADOR, despejo, despejo, relatorio, '', '', caminhoEstado], {encoding: 'utf8'});
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /ERRO_ESTADO_TRAVADO/);
+    assert.ok(r.stderr.includes(meta.hashFiel) && r.stderr.includes(meta.hashPorte), r.stderr);
+    assert.equal(existsSync(relatorio), false, 'sem RESULTADO quando um lado mudou de dado');
   });
 });

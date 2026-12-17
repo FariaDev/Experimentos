@@ -477,3 +477,21 @@ export function conferirEstadoTravado({nome, lado, raiz, hashDeclarado}) {
   }
   return {hash, ok: divergencias.length === 0, hashDeclarado, divergencias};
 }
+
+/**
+ * Metadado do par que o comparador exige: o hash declarado (o do estado
+ * montado) e o hash conferido no disco de cada lado no momento da foto.
+ * `valido` só é true se os dois lados conferiram com o declarado.
+ * @param {string} estado
+ * @param {{hashDeclarado: string, conferencia?: {hash: string, ok: boolean} | null}} ladoFiel
+ * @param {{conferencia?: {hash: string, ok: boolean} | null}} ladoPorte
+ */
+export function metadadoDoPar(estado, ladoFiel, ladoPorte) {
+  return {
+    estado,
+    hashDeclarado: ladoFiel.hashDeclarado,
+    hashFiel: ladoFiel.conferencia?.hash ?? null,
+    hashPorte: ladoPorte.conferencia?.hash ?? null,
+    valido: !!(ladoFiel.conferencia?.ok && ladoPorte.conferencia?.ok),
+  };
+}

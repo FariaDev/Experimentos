@@ -28,7 +28,7 @@ import {
   ambienteIsolado, argumentosElectronIsolados, conferirSementeSintetica,
   criarBaseIsolada, exigirMateriaSintetica, lancarAppIsolado,
 } from './isolamento-captura.mjs';
-import {INSTANTE_CONGELADO_MS, montarEstadoTravado, conferirEstadoTravado} from './semente-estado-travado.mjs';
+import {INSTANTE_CONGELADO_MS, conferirEstadoTravado, metadadoDoPar, montarEstadoTravado} from './semente-estado-travado.mjs';
 
 const execFileP = promisify(execFile);
 const temaBruto = process.argv[2];
@@ -364,13 +364,7 @@ ladoRotulo = 'porte';
 const ladoPorte = await capturarPorte();
 const relatorio = path.join(SAIDA, `${etapa}-${tema}-estrutural.txt`);
 const caminhoEstado = path.join(SAIDA, `${etapa}-${tema}-estado.json`);
-const metadadoEstado = {
-  estado: 'plano-congelado',
-  hashDeclarado: ladoFiel.hashDeclarado,
-  hashFiel: ladoFiel.conferencia?.hash ?? null,
-  hashPorte: ladoPorte.conferencia?.hash ?? null,
-  valido: !!(ladoFiel.conferencia?.ok && ladoPorte.conferencia?.ok),
-};
+const metadadoEstado = metadadoDoPar('plano-congelado', ladoFiel, ladoPorte);
 writeFileSync(caminhoEstado, `${JSON.stringify(metadadoEstado, null, 2)}\n`);
 console.log(`estado travado (${etapa} ${tema}): hash=${metadadoEstado.hashDeclarado} valido=${metadadoEstado.valido}`);
 let saidaComparador = '';
