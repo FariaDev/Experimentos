@@ -42,7 +42,7 @@ import {idiomaDoLocaleSistema, idiomaSalvoNormalizado, normalizarIdiomaTutor, re
 import {criarMetodosProvedores} from './provedores-shim.mjs';
 import {criarMetodosLivros} from './livros-shim.mjs';
 import {criarMetodosEstudo} from './estudo-shim.mjs';
-import {criarMetodosCartaoAtividades, montarDocumentoAtividade, normalizarSpecAtividade, sha256HexTexto} from './cartao-atividades-shim.mjs';
+import {criarMetodosCartaoAtividades, criarRascunhosPreviaAtividade, montarDocumentoAtividade, normalizarSpecAtividade, sha256HexTexto} from './cartao-atividades-shim.mjs';
 import {criarMetodosPeca, idAtividadeSeguro, mensagemErroPeca} from './peca-shim.mjs';
 import {criarLeitorPaginasPdf, renderizarPaginaPdf} from './pdfpagina-shim.mjs';
 import {lerPaginaCaderno, descomprimirGzipCaderno} from './caderno-shim.mjs';
@@ -3261,12 +3261,28 @@ function obterLivrosB7() {
 /** O medidor de prévia (B.8), criado na primeira chamada MCP de atividade. */
 let medidorPrevia = null;
 
+/** Rascunhos de prévia compartilhados entre o medidor e o cartão
+    (`desk/activity-preview-drafts.cjs`: TTL 30 min, teto 32, escopo da conversa). */
+let rascunhosPreviaB7 = null;
+function obterRascunhosPreviaB7() {
+  if (!rascunhosPreviaB7) rascunhosPreviaB7 = criarRascunhosPreviaAtividade();
+  return rascunhosPreviaB7;
+}
+
 function obterMedidorPrevia() {
   /* Costura de teste (B.11 fatia 11): o teste Node injeta um medidor falso
      com este nome antes de importar o shim — em produção nunca existe. */
   if (/** @type {any} */ (globalThis).__summaMedidorPrevia) return /** @type {any} */ (globalThis).__summaMedidorPrevia;
   if (medidorPrevia) return medidorPrevia;
   const {ajudantes} = nucleosB7();
+  /* `previewSpec` fiel (`desk/activity-preview.cjs:67-81`) preserva `peca` no
+     spec normalizado para a janela oculta montar o kit (`activity-document.cjs:
+     66-97`); as opções abaixo levam o spec.peca ao documento da medição. */
+  const opcoesPecaDocumento = () => ({
+    corpoPeca: (peca) => obterPeca12().montarCorpoPeca(peca),
+    cssPeca: () => obterPeca12().cssRoteiro(),
+    idioma: idiomaPeca12(),
+  });
   medidorPrevia = criarMedidorDePrevia({
     /* B.11 fatia 11: o tema do pedido (`dark`/`light`) monta medição e
        impressão com os mesmos bytes; sem tema, o `system` de antes. */
@@ -3274,6 +3290,7 @@ function obterMedidorPrevia() {
       normalizarSpecAtividade(spec),
       {id: 'previa-medicao', version: 1, hash: 'medicao', theme: tema || 'system'},
       ajudantes.documentThemeCss(tema || 'system', 'graphite'),
+      opcoesPecaDocumento(),
     ),
     /* Variante estática para a impressão da prévia (iframe srcdoc da
        impressora, onde script inline não roda no WebKit). */
@@ -3281,7 +3298,7 @@ function obterMedidorPrevia() {
       normalizarSpecAtividade(spec),
       {id: 'previa-impressao', version: 1, hash: 'impressao', theme: tema || 'system'},
       ajudantes.documentThemeCss(tema || 'system', 'graphite'),
-      {estatico: true},
+      {estatico: true, ...opcoesPecaDocumento()},
     ),
     /* Prévia viva pelo protocolo mesa-activity: (o srcdoc herda o CSP da
        casca e o filho não executa script nenhum no WebKit — medido). */
@@ -3494,12 +3511,7 @@ async function executarPedidoMesa(pedido) {
   }
   const cartao = obterCartaoB7();
   const {id: _idPedido, kind: _kindPedido, cardKind: _cardKindPedido, ...plano} = pedido;
-  const specPlano = () => {
-    const medidor = obterMedidorPrevia();
-    const idPrevia = typeof pedido.previaId === 'string' && pedido.previaId ? pedido.previaId : null;
-    const daPrevia = idPrevia ? medidor.specDaPrevia(idPrevia) : null;
-    return daPrevia || pedido.spec || plano;
-  };
+  const specPlano = () => pedido.spec || plano;
   if (pedido.kind === 'card') {
     if (pedido.cardKind === 'note') {
       const nota = await cartao.mostrarCartaoNota({titulo: pedido.titulo || pedido.args?.titulo, conteudo: pedido.conteudo || pedido.args?.conteudo});
@@ -3531,7 +3543,8 @@ async function executarPedidoMesa(pedido) {
       ? Math.min(1600, Math.max(240, larguraNumero)) : 360;
     const temaTexto = temaPrevia === 'dark' ? 'escuro' : 'claro';
     const medidor = obterMedidorPrevia();
-    const medido = await medidor.medir(specPlano(), temaPrevia, larguraPrevia);
+    const specMedido = specPlano();
+    const medido = await medidor.medir(specMedido, temaPrevia, larguraPrevia);
     /* B7: o console completo do runtime (o `consoleOf` fiel); o fallback
        mantém a costura dos falsos antigos, que só devolviam `errors`. */
     const mensagens = Array.isArray(medido.consoleMessages)
@@ -3540,40 +3553,43 @@ async function executarPedidoMesa(pedido) {
         level: 'error', text: typeof erro === 'string' ? erro : String(erro?.message || erro),
       }));
     const alturaPrevia = Math.min(4000, Math.max(48, Number(medido.height) || 48));
-    const impresso = await obterImpressora().imprimir(medidor.montarDocumentoEstatico(specPlano(), temaPrevia), {
+    const impresso = await obterImpressora().imprimir(medidor.montarDocumentoEstatico(specMedido, temaPrevia), {
       largura: larguraPrevia, altura: alturaPrevia, tema: temaTexto,
     });
+    const previaId = typeof medido.previaId === 'string' && medido.previaId ? medido.previaId : '';
+    /* `activity-preview.cjs:268`: a prévia guarda o rascunho no escopo da
+       conversa (TTL 30 min, teto 32; `activity-preview-drafts.cjs:22-23,103-105`). */
+    const escopoPrevia = previaId ? await cartao.capturarEscopoAtividade() : null;
+    if (previaId && escopoPrevia) cartao.registrarPreviaMedida(escopoPrevia, previaId, specMedido);
     const resultado = {
-      previewed: true, previaId: medido.previaId, width: larguraPrevia,
+      previewed: true, previaId, width: larguraPrevia,
       theme: temaTexto, capturedHeight: alturaPrevia,
       contentHeight: Number(medido.height) || 0, consoleMessages: mensagens,
       /* C3: o screenshot carrega o tamanho, como o do host fiel. */
       screenshot: {data: impresso.data, mimeType: impresso.mimeType, width: impresso.width, height: impresso.height},
     };
-    if (!mensagens.some((/** @type {any} */ m) => m.level === 'error') && !(medido.errors || []).length) {
-      const previaId = typeof medido.previaId === 'string' && medido.previaId ? medido.previaId : '';
-      if (previaId) {
-        try {
-          /* `publishPreviewResult` fiel (`activity-host.cjs:152-166`): publica o
-             rascunho no id sintético `previa:<previaId>` (`:161`). */
-          const escopo = await cartao.capturarEscopoAtividade();
-          const specPrevia = specPlano();
-          const publicado = await cartao.publicarAtividadeDaPonte({
-            scopeRef: escopo.scopeRef,
-            spec: {...specPrevia, previaId},
-            toolCallId: `previa:${previaId}`,
-          });
-          resultado.activity = {id: publicado.id, version: publicado.version};
-        } catch (erro) {
-          resultado.publishError = erro instanceof Error ? erro.message : String(erro);
-        }
+    if (previaId && escopoPrevia && !mensagens.some((/** @type {any} */ m) => m.level === 'error') && !(medido.errors || []).length) {
+      try {
+        /* `publishPreviewResult` fiel (`activity-host.cjs:152-166`): publica o
+           rascunho no id sintético `previa:<previaId>` (`:161`); sem rascunho
+           (vencido/outra conversa) devolve o resultado sem publicar. */
+        const publicado = await cartao.publicarResultadoPreviaAtividade({
+          scopeRef: escopoPrevia.scopeRef, previaId,
+        });
+        if (publicado) resultado.activity = {id: publicado.id, version: publicado.version};
+      } catch (erro) {
+        resultado.publishError = erro instanceof Error ? erro.message : String(erro);
       }
     }
     return resultado;
   }
   if (pedido.kind === 'activity-publish') {
-    const spec = specPlano();
-    if (!spec || (!spec.html && !spec.js && !pedido.previaId)) throw new Error('A atividade precisa de html ou js: os dois vieram vazios.');
+    const previaIdPedido = typeof plano.previaId === 'string' && plano.previaId ? plano.previaId : '';
+    /* Com previaId a ponte manda só textos + previaId (`activity-bridge.cjs:
+       144-173`): o conteúdo vem do rascunho; html/css/js junto com previaId
+       segue para o conflito fiel (`:146-150`). */
+    const spec = previaIdPedido ? (pedido.spec || plano) : specPlano();
+    if (!spec || (!spec.html && !spec.js && !previaIdPedido)) throw new Error('A atividade precisa de html ou js: os dois vieram vazios.');
     const escopo = await cartao.capturarEscopoAtividade();
     const toolCallIdPedido = typeof plano.toolCallId === 'string' && plano.toolCallId
       ? plano.toolCallId
@@ -3582,7 +3598,7 @@ async function executarPedidoMesa(pedido) {
     const specPublicacao = {
       ...spec,
       ...(typeof plano.activityId === 'string' && plano.activityId ? {activityId: plano.activityId} : {}),
-      ...(typeof plano.previaId === 'string' && plano.previaId ? {previaId: plano.previaId} : {}),
+      ...(previaIdPedido ? {previaId: previaIdPedido} : {}),
     };
     const publicado = await cartao.publicarAtividadeDaPonte({
       scopeRef: escopo.scopeRef, spec: specPublicacao, toolCallId,
@@ -4216,7 +4232,9 @@ function obterCartaoB7() {
   const {nucleos, ajudantes} = nucleosB7();
   cartaoB7 = criarMetodosCartaoAtividades({
     invoke, nucleos, ajudantes,
+    rascunhosPrevia: obterRascunhosPreviaB7(),
     agora: () => Date.now(),
+    diretorioCasca: () => String(configCasca?.dir || ''),
     /* Guardas da loja Livre (o `activityScopeIsCurrent`/`activityMutate`
        fiéis: boot-host.mts:261 e desk-guards-host.cjs:42-44). */
     emNavegacao: () => livreSessoes.navegacaoAtiva(),

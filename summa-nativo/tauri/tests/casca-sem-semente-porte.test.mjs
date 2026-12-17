@@ -10,6 +10,7 @@ import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {criarMetodosCartaoAtividades} from '../casca-real/cartao-atividades-shim.mjs';
 import {criarMetodosEstudo} from '../casca-real/estudo-shim.mjs';
 import {criarMetodosLivros} from '../casca-real/livros-shim.mjs';
+import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 
 const AGORA = Date.parse('2026-12-16T12:00:00-03:00');
 const b64 = (texto) => Buffer.from(texto, 'utf8').toString('base64');
@@ -19,7 +20,9 @@ function criarMundoPorte() {
   const estudo = new Map();
   const livros = new Map();
   const documentos = new Map();
+  const lojaAtividades = criarLojaAtividadesFake();
   const invoke = async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
+    if (comando && comando.startsWith('casca_atividade_loja_')) return lojaAtividades.invoke(comando, args);
     switch (comando) {
       case 'casca_estudo_ler': return estudo.get(args.nome) ?? null;
       case 'casca_estudo_gravar': estudo.set(args.nome, args.texto); return null;
@@ -93,9 +96,9 @@ test('perfil virgem com costura de prova não injeta prévia, nota, estatística
     assert.equal(mundo.estudo.has('activities.json'), false, 'a leitura da lista não grava prévia sintética');
     const escopo = await cartao.metodos.activityScope();
     await assert.rejects(
-      cartao.metodos.activityPublishPreview({scopeRef: escopo.scopeRef, previaId: 'previa-b7-1'}),
+      cartao.metodos.activityPublishPreview({scopeRef: escopo.scopeRef, previaId: 'prv-b7sint01'}),
       /não existe mais/,
-      'a prévia sintética previa-b7-1 não existe no perfil virgem',
+      'a prévia sintética não existe no perfil virgem',
     );
     assert.equal(mundo.estudo.has('activities.json'), false, 'publicar prévia desconhecida não grava a loja');
   });
@@ -133,8 +136,12 @@ test('dado salvo pelo usuário continua sendo lido nos quatro casos', async (t) 
       title: 'Resumo do aluno', objective: 'Conferir a atividade salva',
       alternativeMarkdown: 'Resumo em texto.', html: '<p>conteúdo do aluno</p>', css: '', js: '', katex: false,
     };
+    /* A prévia nasce da medição real e fica no mapa em memória da conversa
+       (`desk/activity-preview-drafts.cjs:24-45,70-120`); o canal publica só
+       `{scopeRef, previaId}` (`desk/preload.cjs:51-56`; `desk/activity-host.cjs:141-148`). */
+    cartao.registrarPreviaMedida(escopo, 'prv-aluno0001', spec);
     const publicado = await cartao.metodos.activityPublishPreview({
-      scopeRef: escopo.scopeRef, spec, toolCallId: 'chamada-do-aluno',
+      scopeRef: escopo.scopeRef, previaId: 'prv-aluno0001',
     });
     const reaberto = criarMetodosCartaoAtividades(depsCartao(mundo));
     const lista = await reaberto.metodos.activityList();

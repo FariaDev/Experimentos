@@ -16,6 +16,7 @@
    (`desk-state-sanitize.cjs`, `state-adapter.cjs`, `study.cjs`). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 
 const CURSO = {id: 'curso-restauro', name: 'Matéria sintética restaurada', path: '/sintetico/restaurada'};
 const PLANO_TOPO = {
@@ -32,6 +33,8 @@ const PLANO_TOPO = {
 async function subirCascaDeRestauro({sufixo, estadoDoBackup, cursos = [CURSO], existentes = [], atividades = {}, lojaTutor = null}) {
   let estadoJson = JSON.stringify({courseId: cursos[0]?.id || 'mesa-free', draft: 'Antes do restauro'});
   let tutorSessoes = lojaTutor ? JSON.stringify(lojaTutor) : null;
+  const lojaAtividades = criarLojaAtividadesFake();
+  if (atividades['activities.json']) lojaAtividades.semearPlano(JSON.parse(atividades['activities.json']));
   /** @type {Array<Record<string, any>>} */
   const gravacoes = [];
   const existentesSet = new Set(existentes);
@@ -68,6 +71,7 @@ async function subirCascaDeRestauro({sufixo, estadoDoBackup, cursos = [CURSO], e
         if (args.nome === 'tutor-sessoes.json') tutorSessoes = args.texto;
         return null;
       }
+      if (comando && comando.startsWith('casca_atividade_loja_')) return lojaAtividades.invoke(comando, args);
       if (comando === 'casca_caminho_real') return args.caminho;
       if (comando === 'casca_xopp_canonico') return null;
       if (comando === 'casca_stat_simples') {

@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {criarSessoesLivres} from '../casca-real/livre-metodos.mjs';
 import {criarMetodosCartaoAtividades} from '../casca-real/cartao-atividades-shim.mjs';
+import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 
 const ID_LIVRE = 'mesa-free';
 const PDF_BASE64 = Buffer.from('%PDF-1.4\n%%EOF\n').toString('base64');
@@ -83,16 +84,47 @@ async function rejeitaCom(/** @type {Promise<any>} */ promessa, /** @type {strin
   assert.equal(erro.message, texto, `${rotulo}: mensagem fiel`);
 }
 
-async function subirCasca({sufixo, estadoInicial, estudio = new Map(), livros = []}) {
+/** Medidor falso nomeado da prévia: a janela oculta do WebKit vira este objeto. */
+const medidorPreviaFalso = {
+  async medir() {
+    return {previaId: 'prv-medidoesc1', height: 400, errors: [], consoleMessages: []};
+  },
+  async medirAlturas() { return {heights: [[360, 400]], consoleMessages: []}; },
+  montarDocumento: () => '<html></html>',
+  montarDocumentoEstatico: () => '<html></html>',
+};
+
+async function subirCasca({sufixo, estadoInicial, estudio = new Map(), livros = [], comPrevia = false}) {
   let estadoJson = JSON.stringify(estadoInicial);
   let configAtual = {courses: [{id: 'curso-b1', name: 'Básico', path: '/sintetico/b1'}]};
   /** @type {Array<[string, any]>} */
   const comandos = [];
+  const loja = criarLojaAtividadesFake();
+  /** @type {Map<string, any>} */
+  const respostas = new Map();
+  /** @type {Map<string, (evento: any) => void>} */
+  const ouvintesTauri = new Map();
   /** @type {Map<string, {gate: Promise<void>, liberar: () => void, chegou: () => void}>} */
   const travas = new Map();
   globalThis.__summaB7 = {nucleos, ajudantes};
   globalThis.window = globalThis;
   globalThis.location = new URL('http://tauri.localhost/?lang=pt-BR');
+  if (comPrevia) {
+    globalThis.__summaMedidorPrevia = medidorPreviaFalso;
+    globalThis.__summaImpressora = {
+      async imprimir() {
+        return {data: 'QUJD', mimeType: 'image/png', width: 360, height: 400};
+      },
+    };
+  }
+  globalThis.__TAURI__ = {
+    event: {
+      listen: (/** @type {string} */ canal, /** @type {(evento: any) => void} */ cb) => {
+        ouvintesTauri.set(canal, cb);
+        return Promise.resolve(() => {});
+      },
+    },
+  };
   globalThis.__TAURI_INTERNALS__ = {
     invoke: async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
       comandos.push([comando, args]);
@@ -103,7 +135,8 @@ async function subirCasca({sufixo, estadoInicial, estudio = new Map(), livros = 
       }
       if (comando === 'casca_config') {
         return {dir: '/sintetico', platform: 'darwin', estadoJson, medir: false, pdf: null, livre: false,
-          tutorFake: false, tutorReal: false, tutorBinario: '', capturarDisponivel: false, systemLocale: 'pt-BR'};
+          tutorFake: comPrevia, tutorReal: false, tutorBinario: comPrevia ? 'fake-de-teste' : '',
+          capturarDisponivel: false, systemLocale: 'pt-BR'};
       }
       if (comando === 'casca_config_ler') return {existe: true, config: JSON.parse(JSON.stringify(configAtual)), vault_existe: false};
       if (comando === 'casca_config_gravar') { configAtual = JSON.parse(args.configJson); return {ok: true}; }
@@ -112,6 +145,10 @@ async function subirCasca({sufixo, estadoInicial, estudio = new Map(), livros = 
       if (comando === 'casca_estudo_ler') return estudio.get(args.nome) ?? null;
       if (comando === 'casca_estudo_gravar') { estudio.set(args.nome, args.texto); return null; }
       if (comando === 'casca_estudo_quarentenar') return null;
+      if (comando && comando.startsWith('casca_atividade_loja_')) return loja.invoke(comando, args);
+      if (comando === 'casca_mesa_responder') { respostas.set(args.id, args.resultado); return null; }
+      if (comando === 'casca_tutor_http') return {status: 200, payload: []};
+      if (comando === 'casca_tutor_subir' || comando === 'casca_tutor_sse_abrir' || comando === 'casca_lado_prova') return '';
       if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
       if (comando === 'casca_retomada_ler') return null;
       if (comando === 'casca_caminho_real') return args.caminho;
@@ -142,6 +179,16 @@ async function subirCasca({sufixo, estadoInicial, estudio = new Map(), livros = 
   return {
     desk,
     comandos,
+    async despachar(/** @type {any} */ pedido) {
+      const ouvinte = ouvintesTauri.get('casca-mesa-pedido');
+      assert.ok(ouvinte, 'o executor escutou casca-mesa-pedido no boot');
+      respostas.delete(pedido.id);
+      ouvinte({payload: pedido});
+      const inicio = Date.now();
+      while (!respostas.has(pedido.id) && Date.now() - inicio < 4000) await pausa(10);
+      assert.ok(respostas.has(pedido.id), `o executor respondeu ao pedido ${pedido.id}`);
+      return respostas.get(pedido.id);
+    },
     bloquear(/** @type {string} */ comando) {
       let liberarGate = () => {};
       let chegou = () => {};
@@ -167,10 +214,17 @@ function capturarIntervalos() {
 }
 
 test('atividade durante navegação: escopo fiel (activityScopeIsCurrent, boot-host.mts:261)', async () => {
-  const casca = await subirCasca({sufixo: 'escopo-atividade', estadoInicial: estadoCurso()});
+  const casca = await subirCasca({sufixo: 'escopo-atividade', estadoInicial: estadoCurso(), comPrevia: true});
   const config = (await casca.desk.init()).config;
+  await casca.desk.settings({}).catch(() => {});
   const escopo = await comPrazo(casca.desk.activityScope(), 1000, 'activityScope inicial');
   assert.equal(typeof escopo.scopeRef, 'string');
+  /* A prévia nasce do caminho real da fiel: o pedido MCP mede o quadro e
+     lembra o rascunho no mapa em memória da conversa, com TTL e teto
+     (`desk/activity-preview-drafts.cjs:24-45,70-120`; `desk/activity-preview.cjs:268`). */
+  const previa = await casca.despachar({id: 'previa-escopo', kind: 'activity-preview', spec: SPEC});
+  assert.equal(previa.previaId, 'prv-medidoesc1');
+  assert.equal(previa.previewed, true);
   const trava = casca.bloquear('casca_config_gravar');
   const navegando = casca.desk.saveConfig(config);
   await comPrazo(trava.chegada(), 1000, 'saveConfig bloqueado');
@@ -178,7 +232,7 @@ test('atividade durante navegação: escopo fiel (activityScopeIsCurrent, boot-h
     await rejeitaCom(casca.desk.activityScope(), SESSAO_MUDOU, 'activityScope durante navegação');
     await rejeitaCom(casca.desk.activityList(), SESSAO_MUDOU, 'activityList durante navegação');
     await rejeitaCom(
-      casca.desk.activityPublishPreview({scopeRef: escopo.scopeRef, spec: SPEC}),
+      casca.desk.activityPublishPreview({scopeRef: escopo.scopeRef, previaId: previa.previaId}),
       REABRIR, 'activityPublishPreview durante navegação',
     );
   } finally {
@@ -186,7 +240,7 @@ test('atividade durante navegação: escopo fiel (activityScopeIsCurrent, boot-h
     await comPrazo(navegando, 1500, 'fim da navegação');
   }
   const publicado = await comPrazo(
-    casca.desk.activityPublishPreview({scopeRef: escopo.scopeRef, spec: SPEC, toolCallId: 'tc-1'}),
+    casca.desk.activityPublishPreview({scopeRef: escopo.scopeRef, previaId: previa.previaId}),
     1000, 'publicação depois da navegação',
   );
   assert.ok(publicado && typeof publicado.id === 'string' && publicado.id, 'fora da navegação publica');
@@ -208,6 +262,7 @@ test('atividade da ponte: espera a mutação Livre e recusa a navegação com er
     registrarChamada: () => {},
   });
   const estudio = new Map();
+  const loja = criarLojaAtividadesFake();
   /** @type {string[]} */
   const comandos = [];
   const cartao = criarMetodosCartaoAtividades({
@@ -215,6 +270,7 @@ test('atividade da ponte: espera a mutação Livre e recusa a navegação com er
       comandos.push(comando);
       if (comando === 'casca_estudo_ler') return estudio.get(args.nome) ?? null;
       if (comando === 'casca_estudo_gravar') { estudio.set(args.nome, args.texto); return null; }
+      if (comando && comando.startsWith('casca_atividade_loja_')) return loja.invoke(comando, args);
       return null;
     },
     nucleos, ajudantes,

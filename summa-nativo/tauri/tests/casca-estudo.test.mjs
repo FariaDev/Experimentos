@@ -10,6 +10,7 @@ import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {criarMetodosLivros} from '../casca-real/livros-shim.mjs';
 import {criarMetodosEstudo, sha1Hex} from '../casca-real/estudo-shim.mjs';
 import {criarMetodosCartaoAtividades, sha256HexTexto} from '../casca-real/cartao-atividades-shim.mjs';
+import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 
 const AGORA = Date.parse('2026-12-11T12:00:00-03:00');
 const b64 = (texto) => Buffer.from(texto, 'utf8').toString('base64');
@@ -17,6 +18,7 @@ const tituloDeRel = (rel) => rel.split('/').pop().replace(/\.md$/i, '');
 
 function criarMundo() {
   const estudo = new Map();
+  const loja = criarLojaAtividadesFake();
   const livros = new Map();
   const notas = new Map();
   const documentos = new Map();
@@ -80,6 +82,7 @@ function criarMundo() {
         documentos.set(`${args.id}-v${args.versao}`, args.html);
         return null;
       default:
+        if (comando && comando.startsWith('casca_atividade_loja_')) return loja.invoke(comando, args);
         throw new Error(`invoke fake sem dono: ${comando} ${JSON.stringify(args)}`);
     }
   };
@@ -1165,20 +1168,27 @@ test('cartão de nota: guardar grava no Caderno isolado uma vez só', async () =
 
 /* ---- Atividades ---- */
 
-test('atividade: publicar spec, ler, salvar e reler o estado', async () => {
+const SPEC_PREVIA_ESTUDO = {
+  title: 'Contador sintético B.7',
+  objective: 'Contar cliques e guardar o total no estado da atividade.',
+  alternativeMarkdown: 'Botão "Contar" que soma 1 a cada clique. O total aparece no texto "Total: N" e fica guardado no estado da atividade.',
+  html: '<p><button id="contar" type="button">Contar</button></p><p>Total: <strong id="total">0</strong></p>',
+  css: 'button { font: inherit; padding: 6px 14px; }',
+  js: '(function(){var total=0;function pintar(){var el=document.getElementById("total");if(el)el.textContent=String(total);try{window.mesa.state({value:total});}catch(e){}}var botao=document.getElementById("contar");if(botao)botao.addEventListener("click",function(){total++;pintar();});pintar();try{window.mesa.ready();}catch(e){}})();',
+};
+
+test('atividade: publicar a prévia medida, ler, salvar e reler o estado', async () => {
   const mundo = criarMundo();
   const cartao = criarMetodosCartaoAtividades(depsCartao(mundo));
   const publicados = [];
   cartao.assinarAtividade((carga) => publicados.push(carga));
   const escopo = await cartao.metodos.activityScope();
-  const spec = {
-    title: 'Contador do aluno', objective: 'Contar cliques e guardar o total.',
-    alternativeMarkdown: 'Botão "Contar" que soma 1 a cada clique.',
-    html: '<p><button id="contar" type="button">Contar</button></p><p>Total: <strong id="total">0</strong></p>',
-    css: 'button { font: inherit; padding: 6px 14px; }', js: '', katex: false,
-  };
+  /* A prévia nasce do caminho real da fiel: a medição guarda o rascunho no
+     mapa em memória da conversa (`desk/activity-preview-drafts.cjs:24-45,70-120`;
+     `desk/activity-preview.cjs:268` → `registrarPreviaMedida`). */
+  assert.equal(cartao.registrarPreviaMedida(escopo, 'prv-contador01', SPEC_PREVIA_ESTUDO), true);
   const item = await cartao.metodos.activityPublishPreview({
-    scopeRef: escopo.scopeRef, spec, toolCallId: 'chamada-do-aluno',
+    scopeRef: escopo.scopeRef, previaId: 'prv-contador01',
   });
   assert.match(item.id, /^act-[0-9a-f]+$/);
   assert.equal(item.version, 1);
@@ -1187,14 +1197,14 @@ test('atividade: publicar spec, ler, salvar e reler o estado', async () => {
   /* Documento gravado no protocolo mesa-activity (lockdown + runtime + meta). */
   const documento = mundo.documentos.get(`${item.id}-v1`);
   assert.match(documento, /__MESA_ACTIVITY__/);
-  assert.match(documento, /Contador do aluno/);
+  assert.match(documento, /Contador sintético B\.7/);
   assert.match(documento, /Content-Security-Policy/);
   const lista = await cartao.metodos.activityList();
   assert.equal(lista.items.length, 1);
   const lida = await cartao.metodos.activityRead({
     id: item.id, version: item.version, scopeRef: item.scopeRef,
   });
-  assert.equal(lida.spec.title, 'Contador do aluno');
+  assert.equal(lida.spec.title, 'Contador sintético B.7');
   await cartao.metodos.activityStateSave({
     id: item.id, version: item.version, hash: item.hash, scopeRef: item.scopeRef,
     state: {values: {value: 3}, attempt: null},
@@ -1209,12 +1219,15 @@ test('atividade: prévia desconhecida e escopo velho são recusados pelo nome', 
   const mundo = criarMundo();
   const cartao = criarMetodosCartaoAtividades(depsCartao(mundo));
   const escopo = await cartao.metodos.activityScope();
+  /* Rascunho criado pela API real da medição (`desk/activity-preview-drafts.cjs:24-45,70-120`;
+     `desk/activity-preview.cjs:268`): só existe na conversa e tem TTL. */
+  assert.equal(cartao.registrarPreviaMedida(escopo, 'prv-conhecida1', SPEC_PREVIA_ESTUDO), true);
   await assert.rejects(
-    cartao.metodos.activityPublishPreview({scopeRef: escopo.scopeRef, previaId: 'previa-que-nao-existe'}),
+    cartao.metodos.activityPublishPreview({scopeRef: escopo.scopeRef, previaId: 'prv-naoexiste12'}),
     /não existe mais/,
   );
   await assert.rejects(
-    cartao.metodos.activityPublishPreview({scopeRef: 'escopo-velho', previaId: 'previa-que-nao-existe'}),
+    cartao.metodos.activityPublishPreview({scopeRef: 'escopo-velho', previaId: 'prv-conhecida1'}),
     /sessão mudou/,
   );
 });

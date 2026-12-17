@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
+import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 
 const PECA_OK = {
   kit: 'roteiro', titulo: 'Busca linear', arquivo: 'busca.js', linguagem: 'JavaScript',
@@ -36,7 +37,7 @@ const medidorFalso = {
   /** @param {any} _spec @param {string} [_tema] @param {number} [_largura] */
   async medir(_spec, _tema, _largura) {
     return {
-      previaId: 'prv-fake', height: this.altura,
+      previaId: 'prv-fake0123', height: this.altura,
       errors: this.consoleMessages.filter((m) => m.level === 'error').map((m) => m.text),
       consoleMessages: this.consoleMessages,
     };
@@ -50,6 +51,7 @@ test('shim-boot: piece-publish valida e inspeciona sob o escopo, antes de gravar
   let estadoJson = JSON.stringify(estadoCurso());
   let configAtual = {courses: [{id: 'curso-b1', name: 'Básico', path: '/sintetico/b1'}]};
   const estudo = new Map();
+  const lojaAtividades = criarLojaAtividadesFake();
   const documentos = [];
   const respostas = new Map();
   /** @type {Map<string, (evento: any) => void>} */
@@ -88,6 +90,7 @@ test('shim-boot: piece-publish valida e inspeciona sob o escopo, antes de gravar
       if (comando === 'casca_estudo_ler') return estudo.get(args.nome) ?? null;
       if (comando === 'casca_estudo_gravar') { estudo.set(args.nome, args.texto); return null; }
       if (comando === 'casca_atividade_doc_gravar') { documentos.push(`${args.id}-v${args.versao}`); return null; }
+      if (comando && comando.startsWith('casca_atividade_loja_')) return lojaAtividades.invoke(comando, args);
       if (comando === 'casca_mesa_responder') { respostas.set(args.id, args.resultado); return null; }
       if (comando === 'casca_tutor_http') return {status: 200, payload: []};
       if (comando === 'casca_lado_prova') return '';
@@ -145,9 +148,8 @@ test('shim-boot: piece-publish valida e inspeciona sob o escopo, antes de gravar
   assert.equal(publicado.published, true);
   assert.match(String(publicado.id), /^act-/);
   assert.ok(documentos.includes(`${publicado.id}-v1`), 'documento da peça gravado');
-  const gravado = JSON.parse(String(estudo.get('activities.json')));
-  const item = gravado.items.find((/** @type {any} */ entrada) => entrada.id === publicado.id);
-  assert.ok(item, 'peça indexada na loja');
+  const item = lojaAtividades.todosItens().find((/** @type {any} */ entrada) => entrada.id === publicado.id);
+  assert.ok(item, 'peça indexada na loja fiel');
   assert.deepEqual(item.heights, [[360, 400]], 'guardada no item a altura medida pelo inspetor');
 
   medidorFalso.consoleMessages = [];
