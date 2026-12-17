@@ -1,19 +1,20 @@
 // @ts-check
-/* Diálogo Sobre × `line-height: normal` (fatia line-height-normal,
-   17/12): sem `line-height` declarado, o `normal` do WebKit mede 1px
-   menos por linha que o Chromium da fiel nos textos Plex de 12px
-   (16px × 15px) e 0,5px em 11px (14,5px × 14px) — medido por fonte ×
-   tamanho na sonda da fatia (`capturas-line-height-normal/fiel.json` ×
-   `porte-webkit.json`). No r2 do par do Sobre, 18 caixas `normal` por
-   tema ficam 1px mais baixas no porte e o diálogo fecha em 358px
-   contra 362px da fiel. O override do shim fixa os valores medidos na
-   fiel, escopados em `#about-dialog`, só nos seletores do Sobre cujo
-   computado lá é `normal`; o CSS vendorizado fica intocado. Sem a
-   correção este teste falha: a regra some do shim/casca, um valor
-   diverge da tabela medida ou o escopo vaza para fora do Sobre. */
+/* Diálogo Sobre × `line-height: normal` (fatia line-height-normal-fiel,
+   17/12): sem `line-height` declarado, o `normal` do WebKit mede menos
+   que o Chromium da fiel nos textos Plex de 12px (16×15), 11px
+   (14,5×14), 14px (18,5×18) etc — medido por fonte × tamanho
+   (`capturas-line-height-normal/fiel.json` × `porte-webkit.json`). O
+   antigo bloco escrito à mão em `#about-dialog` foi substituído pelo CSS
+   gerado de `scripts/gerar-line-height-normal.mjs`, que lê as folhas fiéis
+   e cobre também as demais telas; o bloco do Sobre sai do mesmo gerador.
+   Sem a correção este teste falha: o shim não aplica o CSS gerado, a
+   casca.html fica sem o CSS atual ou uma regra do Sobre diverge da tabela
+   medida / da regra fiel. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+
+import {CSS_LINE_HEIGHT_NORMAL} from '../casca-real/line-height-normal-gerado.mjs';
 
 const shim = readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
 const casca = readFileSync(new URL('../casca.html', import.meta.url), 'utf8');
@@ -33,7 +34,7 @@ function fonteDaFuncao(nome) {
   return shim.slice(inicio, fim + 3);
 }
 
-/** Roda o override do Sobre contra um documento falso mínimo. */
+/** Roda o override de line-height normal contra um documento falso mínimo. */
 function rodarOverride() {
   const anexados = [];
   const documentoFalso = {
@@ -42,10 +43,10 @@ function rodarOverride() {
     createElement: (tag) => ({tagName: tag, id: '', textContent: ''}),
   };
   const registros = [];
-  const rodar = new Function('document', 'registrarReal',
-    `${fonteDaFuncao('aplicarEstiloSobreLineHeight')}\nreturn aplicarEstiloSobreLineHeight();`);
-  rodar(documentoFalso, (nome, mensagem) => registros.push([nome, mensagem]));
-  return {anexados, registros, rodar: () => rodar(documentoFalso, () => {})};
+  const rodar = new Function('document', 'registrarReal', 'CSS_LINE_HEIGHT_NORMAL',
+    `${fonteDaFuncao('aplicarEstiloLineHeightNormal')}\nreturn aplicarEstiloLineHeightNormal();`);
+  rodar(documentoFalso, (nome, mensagem) => registros.push([nome, mensagem]), CSS_LINE_HEIGHT_NORMAL);
+  return {anexados, registros, rodar: () => rodar(documentoFalso, () => {}, CSS_LINE_HEIGHT_NORMAL)};
 }
 
 /** Regras `seletor{line-height:Vpx}` do texto CSS aplicado. */
@@ -89,28 +90,29 @@ function caixaMedida(medicao, familia, tamanhoPx) {
 }
 
 const TOKENS = tokensDaEscala();
+const SELETORES_SOBRE = ['.about-lead', '.about-update .update-text', '.about-notice .update-text',
+  '.about-notice .notice-btn', '.about-installer-switch button', '.about-section-head h3', '.component-head',
+  '.component-link', '.component-update', '.run-line', '.about-credits h3', '.about-by', '.component-ahead',
+  '.component-wait', '.run-command', '.update-notes', '.about-repo'];
 
-test('override do Sobre aplica as regras medidas uma vez e registra no log REAL', () => {
+test('shim aplica o CSS gerado uma vez, com log REAL, e não guarda o bloco à mão do Sobre', () => {
   const {anexados, registros, rodar} = rodarOverride();
   assert.equal(anexados.length, 1, 'um <style> anexado ao <head> pelo override');
-  assert.equal(anexados[0].id, 'shim-sobre-line-height');
-  const regras = regrasDe(anexados[0].textContent);
-  assert.ok(regras.length >= 14, `esperado o conjunto de regras do Sobre; recebido ${regras.length} regra(s)`);
-  for (const {seletor} of regras) {
-    assert.ok(seletor.startsWith('#about-dialog '), `regra fora do escopo do Sobre: ${seletor} (esperado prefixo "#about-dialog ")`);
-  }
-  assert.ok(registros.some(([nome]) => nome === 'sobreLineHeight'), 'override registrado no log REAL');
+  assert.equal(anexados[0].id, 'shim-line-height-normal');
+  assert.equal(anexados[0].textContent, CSS_LINE_HEIGHT_NORMAL, 'estilo aplicado é o CSS gerado versionado');
+  assert.ok(anexados[0].textContent.includes('.about-lead{line-height:16px}'), 'regra do Sobre presente no CSS gerado');
+  assert.ok(!shim.includes('shim-sobre-line-height'), 'bloco à mão do Sobre removido do shim (sai do gerador)');
+  assert.ok(registros.some(([nome]) => nome === 'lineHeightNormal'), 'override registrado no log REAL');
   rodar();
   assert.equal(anexados.length, 1, 'segunda chamada não anexa outro <style> (guarda de idempotência)');
 });
 
-test('cada regra do Sobre confere com a tabela medida na fiel para o tamanho do seletor', () => {
-  const {anexados} = rodarOverride();
-  const regras = regrasDe(anexados[0].textContent);
-  const vistas = new Set();
-  for (const regra of regras) {
-    const seletor = regra.seletor.replace(/^#about-dialog /, '');
-    vistas.add(seletor);
+test('cada seletor do Sobre no CSS gerado confere com a tabela medida na fiel', () => {
+  const regras = regrasDe(CSS_LINE_HEIGHT_NORMAL);
+  const porSeletor = new Map(regras.map((r) => [r.seletor, r.valorPx]));
+  for (const seletor of SELETORES_SOBRE) {
+    const valor = porSeletor.get(seletor);
+    assert.notEqual(valor, undefined, `${seletor}: regra ausente no CSS gerado (esperado o seletor do Sobre do gerador)`);
     const corpoFiel = regraDaFiel(seletor);
     assert.ok(corpoFiel, `${seletor}: seletor sem regra com font-size em help-about.css (esperado o dono do font-size na fiel)`);
     assert.ok(!/line-height\s*:/.test(corpoFiel), `${seletor}: a regra da fiel já declara line-height; computado não é normal`);
@@ -120,24 +122,22 @@ test('cada regra do Sobre confere com a tabela medida na fiel para o tamanho do 
     const tamanhoPx = TOKENS[token[1]];
     const fiel = caixaMedida(medidoFiel, familia, tamanhoPx);
     const webkit = caixaMedida(medidoWebkit, familia, tamanhoPx);
-    assert.equal(regra.valorPx, fiel, `${seletor} (${familia} ${tamanhoPx}px): line-height ${regra.valorPx}px diverge da caixa normal medida na fiel (${fiel}px)`);
+    assert.equal(valor, fiel, `${seletor} (${familia} ${tamanhoPx}px): line-height ${valor}px diverge da caixa normal medida na fiel (${fiel}px)`);
     assert.notEqual(fiel, webkit, `${seletor}: ${familia} ${tamanhoPx}px já mede igual nos dois motores; regra desnecessária`);
   }
-  for (const exigido of ['.about-lead', '.about-update .update-text', '.about-section-head h3', '.component-head', '.about-by', '.component-ahead', '.component-wait', '.run-command', '.about-repo']) {
-    assert.ok(vistas.has(exigido), `regra ausente para ${exigido} (esperado o seletor listado no relatório da fatia)`);
+  for (const fora of ['.about-name', '.about-origin', '.component-hint', '.run-warn', '.about-license', '.about-credits ul']) {
+    assert.ok(!porSeletor.has(fora), `${fora}: regra com line-height explícito na fiel deveria ficar fora do gerador`);
   }
 });
 
-test('casca.html regenerado carrega o override do Sobre com as mesmas regras do shim', () => {
-  const {anexados} = rodarOverride();
-  assert.ok(casca.includes('shim-sobre-line-height'), 'o bloco embutido da casca.html tem o marcador do override');
-  for (const trecho of anexados[0].textContent.split(/(?<=\})/).filter(Boolean)) {
-    assert.ok(casca.includes(trecho), `regra ${trecho} ausente no bloco gerado da casca.html`);
-  }
+test('casca.html regenerado carrega o CSS gerado com as mesmas regras do shim', () => {
+  assert.ok(casca.includes('shim-line-height-normal'), 'o bloco embutido da casca.html tem o marcador do override');
+  assert.ok(casca.includes(`const CSS_LINE_HEIGHT_NORMAL = ${JSON.stringify(CSS_LINE_HEIGHT_NORMAL)};`),
+    'casca.html tem o módulo gerado atual (rode gerar-shim-casca se divergir)');
 });
 
 test('CSS vendorizado da fiel segue sem line-height nas regras medidas do Sobre', () => {
-  for (const seletor of ['.about-lead', '.about-update .update-text', '.about-section-head h3', '.component-head', '.about-by', '.component-ahead', '.component-wait', '.run-command', '.about-repo']) {
+  for (const seletor of SELETORES_SOBRE) {
     const corpo = regraDaFiel(seletor);
     assert.ok(corpo, `help-about.css: regra de ${seletor} ausente`);
     assert.ok(!/line-height\s*:/.test(corpo), `help-about.css: ${seletor} ganhou line-height (a fiel é intocável; a correção é só no shim)`);

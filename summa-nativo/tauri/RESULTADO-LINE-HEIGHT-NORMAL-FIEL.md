@@ -239,8 +239,222 @@ próprios das outras.
   symlink de `node_modules` do fase-1 (sem `npm install`); o build
   Vite/Tauri resolveu o symlink sem problema.
 
-## Fecho
+- 2026-12-17 13:50 — Gerador `scripts/gerar-line-height-normal.mjs` (`@ts-check`, funções puras
+  + casca CLI) lê `casca-real/src/**/*.css` (46 folhas; cópia fiel 1.5.3 intocada),
+  tokens `--fs-*` de `casca-real/style.css` e a tabela medida
+  (`capturas-line-height-normal/fiel.json` × `porte-webkit.json`); saída
+  versionada `casca-real/line-height-normal-gerado.mjs` (323 regras em 30
+  arquivos). Shim aplica em `#shim-line-height-normal` (`aplicarEstiloLineHeightNormal`,
+  log `lineHeightNormal`); o bloco à mão do Sobre foi removido (as 17 regras
+  do Sobre saem do gerador). Testes novos `tests/gerar-line-height-normal.test.mjs`
+  (8) e `tests/casca-sobre-line-height-normal.test.mjs` atualizado (4); vermelho
+  real intermediário de `casca.html desatualizado` ao regenerar o módulo antes
+  do shim, verde 13/13 depois; `gerar-shim-casca` 2× (`shim inalterado`,
+  CSP `sha256-+SlwqjjdFMZNe03Elr6lrOsTYATXtza4UE8Wo3EefGs=`).
+- 2026-12-17 13:53 — Build pela trava (`./node_modules/.bin/tauri build … --bundles app`
+  via `comum/pesado.sh`, 1m09s, log `line-height-gerador/build.log`): `.app`
+  25,72 MiB, binário md5 `e87723f08df6753556b3d67248ebea0e` (2ª build 14:09
+  após a correção de cascata abaixo, `build2.log`), copiado para
+  `~/Library/Caches/summa-nativo/line-height-gerador/Summa.app`; sem `.dmg`,
+  `release` preservado, `target-tauri/debug` não existia.
+- 2026-12-17 14:05 — Primeira prova de Plano mostrou regressão real do gerador
+  (global `h2{line-height:18.5px}` vazava para `.review-head h2` de 13px,
+  +2px de CAIXA em “Caderno de revisão”); parei, acrescentei ao gerador a
+  poda de vazamento por especificidade/refino de seletor (regra mais específica
+  que não emite protege/derruba a de baixo) e a heurística de tag por sufixo
+  (`-label` etc.), regenerei o módulo e rebuildei (`build2.log`, md5 final
+  `e87723f08df6753556b3d67248ebea0e`). Também backportei ao roteiro existente
+  `capturar-par-plano-checkbox.mjs` o argumento `-AppleShowScrollBars
+  WhenScrolling` (de `1b887720`), porque o mouse conectado dá calha clássica
+  11×13px e 77 CAIXA falsos de 2px; com overlay os dois lados medem igual.
+- 2026-12-17 14:16 — Recapturas finais isoladas (1 tela conferida, sem rede real,
+  `isolamento-captura.mjs`, estado travado hash `1b5ce580…57568` válido nos dois
+  lados): Plano checkbox claro (`capturar-par-plano-checkbox.mjs claro gerador`),
+  Estatísticas claro (`capturar-par-estatisticas-relogio.mjs claro`, pair novo em
+  `capturas-line-height-normal-gerador/`), Sobre claro e escuro
+  (`capturar-par-sobre.mjs claro|escuro gerador`). Sem CAIXA nova em nenhuma;
+  `analisar-line-height-normal.mjs` rodado depois (151 telas; pares novos
+  zeraram os dh −1 das três famílias e do Sobre). Gates finais verdes abaixo.
 
-- 2026-12-17 13:36 — Relatório, artefatos e gates prontos; commit
-  local a seguir (sem trailer). Disco livre em `/` no fim:
-  46.452.596 KiB (46 GB).
+## Gerador 17/12
+
+### Heurística (pura em `scripts/gerar-line-height-normal.mjs`)
+
+- Lê as 46 folhas de `casca-real/src/**/*.css` (idênticas à 1.5.3) em ordem
+  determinística de caminho, com recursão em `@media`, `@container`,
+  `@supports`, `@layer`, `@starting-style` e `@scope` (contexto preservado no
+  CSS gerado); `@font-face`, `@keyframes` e `@page` ficam fora.
+- Tamanho: última declaração `font-size` literal `Npx` ou `var(--fs-*)`
+  resolvida pelos tokens do `:root` de `casca-real/style.css` (também aceita
+  `font` shorthand sem `/` que traga `Npx`/`--fs-*`, ex. `kbd`; `!important`
+  no valor é aceito). Família pela declaração própria: `--font-mono`/IBM Plex
+  Mono/`monospace` → `mono`; `--serif`/STIX Two Text/Georgia → `serif`; padrão
+  `sans`. Tabela de `capturas-line-height-normal/fiel.json` ×
+  `porte-webkit.json`, peso 400 não itálico (os três pesos medidos têm a mesma
+  métrica). Emite `<seletor>{line-height:<fiel>px}` **só** quando
+  `fiel.caixaAltura !== webkit.caixaAltura` (12px→16, 11px→14,5, 14px→18,5,
+  15px→19,5, 18px→23,5, 16px→21, 22px→28,5, 30px→38,5…); tamanho fora da
+  tabela lança erro com `recebido <N>px (<família>)` e `esperados: <lista da
+  sonda> px`; token `--fs-*` desconhecido lança erro com recebido e tokens
+  esperados.
+- Ficam fora: regra com `line-height` próprio ou `font` com `/`; `.katex*`;
+  tamanhos relativos (`em`, `pt`, `calc`, `clamp`, `var(--reading-*)`,
+  `var(--qr-*)`, `var(--fs-speech,…)`, `font:inherit`, `0`); e regra que casa
+  (mesmo elemento ou ancestral, por sequência de compostos, prefixo de
+  classe/id da família `x`/`x-filho`, ou tag por sufixo de classe `-label` etc.)
+  um seletor com `line-height` explícito. Arquivo cuja regra top-level de
+  `body`/`html`/`:root` declara `line-height` fica inteiro fora
+  (`phone/phone-page.css` e `setup/first-run.css`, onde os descendentes herdam
+  `1.45`/`1.5`).
+- Poda de vazamento de cascata (iterativa): a regra emitida S é retirada se
+  uma regra T mais específica (ou posterior de mesma especificidade) que
+  refina o seletor de S muda o `font-size` e não emite line-height nem tem
+  `line-height` explícito de especificidade maior; evita o caso global `h2`
+  (14px) contaminar `.review-head h2` (13px empatado) — caso real que apareceu
+  na 1ª captura do Plano e foi corrigido.
+
+### Regras geradas por arquivo (323 regras, 30 arquivos)
+
+`activity.css` 2 · `calculator.css` 11 · `composer/composer.css` 26 ·
+`composer/slash-menu.css` 4 · `conversations-dividers.css` 11 ·
+`dialogs.css` 19 · `header.css` 12 · `help-about.css` 24 (Sobre + Guia +
+painel do atualizador) · `livros-estante.css` 7 · `livros/leitor.css` 20 ·
+`mascote/trio.css` 2 · `material-picker.css` 4 · `mini-mode.css` 1 ·
+`model-picker.css` 6 · `notebook-notes.css` 5 · `notices.css` 1 ·
+`opencode-providers.css` 19 · `pdf/pdf-reader-qol.css` 4 · `readers.css` 20 ·
+`release-notes.css` 5 · `review-notebook.css` 12 · `settings/settings.css` 23 ·
+`study/free-study.css` 14 · `study/study-plan.css` 11 · `study/study-tools.css` 4 ·
+`summa-qol.css` 5 · `support-sidechat.css` 12 · `tutor/tutor-chat.css` 34 ·
+`tutor/tutor-work.css` 1 · `undo-notice.css` 4. Sem regra (16 folhas):
+`desk-areas`, `fonts`, `icon-motion`, `motion`, `settings/density`,
+`setup/first-run`, `phone/phone-page`, `quadro/kit-roteiro/roteiro`,
+`materials/print` e os 7 `materials/pdf-model*` (em/pt/calc/line-height
+explícito). Sobre: as 17 regras do diálogo seguem presentes (12px→16px,
+11px→14,5px) mais `.guide-*`, `#update-panel` e `#update-panel-actions button`;
+`.about-name`/`.about-credits ul`/`.component-hint`/`.run-warn` ficam fora.
+
+### Prova (claro nas 3 famílias + Sobre escuro)
+
+- Método comum: capturas isoladas pelos roteiros existentes
+  (`capturar-par-plano-checkbox.mjs`, `capturar-par-estatisticas-relogio.mjs`,
+  `capturar-par-sobre.mjs`); fiel 1.5.3 de `ref153` e porte
+  `line-height-gerador/Summa.app` (md5 `e87723f08df6753556b3d67248ebea0e`);
+  `NSScreen.screens.count = 1` conferido antes de cada lançamento; sem dados
+  reais; sem rede real; `SUMMA_NATIVO_SEM_REDE=1`/fetch bloqueado do harness;
+  par travado com hash `1b5ce580b0847a718d6360abd57ba860eafba46aed591d6283274aea84057568`
+  `valido=true` nos dois lados em todas as provas.
+- **Plano (popover, claro)** — `capturar-par-plano-checkbox.mjs claro gerador`
+  (par em `capturas-plano-checkbox/gerador-{fiel,porte}-claro.json`; roteiro
+  com overlay `-AppleShowScrollBars WhenScrolling` nas duas pontas). Antes
+  versionado `antes-{fiel,porte}-claro.json`: 266 pareadas, **33 normais, 19
+  dh −1**, 14 sem dh; CAIXA 0 (`antes-claro-estrutural.txt`). Depois:
+  266 pareadas, **14 normais, 0 dh −1**, 14 sem dh; CAIXA **0** (44 falhas =
+  43 `ESTILO` + 1 `ATTR` pré-existentes do fundo/controles, sem CAIXA e sem
+  diferença de altura `dh` em nenhum elemento; `gerador-claro-estrutural.txt`).
+  As alturas de `.study-plan-head`, `.study-plan-count`, limite de tarefas,
+  `.study-plan-notes .study-plan-label` (15×14 → 15×15), `.study-plan-exams h3`
+  e formulário fecham iguais; “Caderno de revisão” não sofre mais o vazamento
+  do `h2`.
+- **Estatísticas (diálogo + fundo Caderno, claro)** —
+  `capturar-par-estatisticas-relogio.mjs claro` (relógio congelado nos dois
+  lados; textos de tempo iguais; pós-conferência `timer=120`, `hoje=1800`;
+  par novo em `capturas-line-height-normal-gerador/estatisticas-claro-*` com
+  estado `estado.json` válido e relatório escopado no diálogo). Antes
+  versionado `capturas-prova-estatisticas-relogio/estatisticas-claro-*`:
+  261 pareadas, **31 normais, 17 dh −1**, 14 sem dh; CAIXA 0. Depois:
+  258 pareadas, **14 normais, 0 dh −1**, 14 sem dh; CAIXA **0**; restam só
+  4 `ESTILO` de `border-radius` do marcador (`999px` fiel × `2px` no porte,
+  override pré-existente de `estatisticas-restantes`; o despejo antigo não
+  media radius — fora do line-height). A folha inline `.study-stats-*` em
+  `.mjs` não entra no gerador; a queda de 17→0 vem do fundo Caderno/header
+  gerados por CSS e o diálogo já estava sem CAIXA pelo override anterior.
+- **Sobre claro** — `capturar-par-sobre.mjs claro gerador` (par
+  `capturas-par-sobre/gerador-claro-{fiel,porte}.json`). Antes
+  (`depois-claro` da fatia anterior): 193 pareadas, **9 normais, 9 dh −1**,
+  0 sem dh; CAIXA 0 no diálogo (362px). Depois: 193 pareadas, **0 normais,
+  0 dh**, 0 sem dh; CAIXA **0**, 1 `ESTILO` oklab do ícone `warn`
+  (serialização já conhecida), diálogo **`[280,153,540,362]` nos dois lados**;
+  recorte do diálogo 1.013 px diferentes (0,130%) de 781.920, igual ao antes.
+- **Sobre escuro (pedido)** — `capturar-par-sobre.mjs escuro gerador` (par
+  `capturas-par-sobre/gerador-escuro-{fiel,porte}.json`; estado válido).
+  Resultado: 193 pareadas, **0 normais, 0 dh**; no escopo do diálogo
+  (`body>dialog:nth-of-type(9)`): **0 CAIXA**, 1 `ESTILO` oklab do fundo do
+  ícone `warn`; diálogo **`[280,153,540,362]`** nos dois lados (era 358px no
+  antes do r2 de referência). O roteiro atual só fotografa PNG no tema claro;
+  o escuro fica provado pelo par estrutural (sem PNG escuro nesta rodada).
+  PNGs do claro (`gerador-claro-{fiel,porte,recorte-*}.png`) gerados e
+  conferidos pelo pixel/recorte (1.013 px, 0,130%, igual ao `depois-claro`).
+- **Análise dh** (`node scripts/analisar-line-height-normal.mjs`, saída em
+  `capturas-line-height-normal/analise-telas.{json,txt}`):
+  - base (147 telas): 107.513 pareadas, 2.129 normais, 1.689 com dh≠0, 440 sem dh;
+  - após os 4 pares novos (151 telas; os pares antigos de “antes” permanecem
+    versionados como referência): 108.423 pareadas, 2.157 normais, 1.689 com
+    dh≠0, 468 sem dh. Linhas novas: `capturas-plano-checkbox gerador-<lado>-claro`
+    266/14/0/14/0 (antes 266/33/19/14/27); `capturas-line-height-normal-gerador
+    estatisticas-claro` 258/14/0/14/4 (antes 261/31/17/14/23);
+    `capturas-par-sobre gerador-claro` e `gerador-escuro` 193/0/0/0/2
+    (`depois-claro` anterior 193/9/9/0/13). Nenhuma CAIXA nova em nenhuma
+    prova depois da correção do vazamento do `h2`; a 1ª tentativa do Plano
+    com o gerador anterior tinha +2px em “Caderno de revisão” (relatado acima)
+    e foi corrigida antes das recapturas finais.
+
+### Gates (saídas reais, bash)
+
+- `node scripts/gerar-shim-casca.mjs` 2×:
+  `gerar-shim-casca: shim inalterado (sha256-+SlwqjjdFMZNe03Elr6lrOsTYATXtza4UE8Wo3EefGs=)`
+  (2ª; 1ª idem após a última regeneração; `gerar-line-height-normal` dentro
+  dele: `inalterado (323 regras em 30 arquivos)`).
+- `npm test`: `tests 1162 / pass 1159 / fail 0 / skipped 3` (inclui
+  `tests/gerar-line-height-normal.test.mjs` 8/8 e
+  `tests/casca-sobre-line-height-normal.test.mjs` 4/4); vermelho real
+  intermediário: `casca.html desatualizado: rode node scripts/gerar-shim-casca.mjs`
+  (módulo novo antes do shim), verde 13/13 depois.
+- `npm run check`: `check: sintaxe ok em 437 arquivos`; `guarda-sementes: ok
+  — … 62 entrada(s) na allowlist conferem; 148 declarações no módulo travado`.
+- `npm run verify:fidelidade`: `ok — 673 arquivos conferem com desk/src v1.5.3
+  (nenhum byte divergiu)` (`casca-real/src` intocado).
+
+### Lacunas do gerador
+
+- Heurística estática, não um motor de cascata/DOM: herança por ancestral cujo
+  seletor não compartilha nome (DOM montado em JS), `:is()`/atributos/estado,
+  ordem entre arquivos (uso caminho ordenado; só colisão cross-file observada
+  `.cfg-course-head` tem o mesmo valor), pseudo-elementos e `--reading-*`
+  alterado por atributo não são modelados. `font-family` herdada de ancestral
+  não é resolvida (padrão `sans`); o arquivo de primeira abertura
+  (`body[data-first-run] #setup`, tokens `--fs-*` trocados) fica inteiro fora
+  junto com `setup/first-run.css`; `phone-page.css` idem.
+- Regras inline em `.mjs` (`.study-stats.mjs`, `study-search.mjs`,
+  `layout-settings.mjs`, `backup-panel-style.mjs`, `pdf-notes.mjs` etc.) e
+  estilos inline por elemento não entram: Estatísticas fecha o diálogo pelo
+  override existente, não pelo gerador; tamanhos `em/pt/calc/clamp/var(...)`
+  não são gerados (45 declarações); tamanho fora da tabela é erro.
+- Sobre continua com os 17 seletores do bloco anterior, agora sem
+  `#about-dialog` (globais nos seletores das folhas) mais os do Guia e
+  `#update-panel`/avisos do painel do atualizador; esses dois últimos não foram
+  recapturados à parte.
+- **Telas que precisam de recaptura** (fora as 3 famílias + Sobre claro/escuro
+  fechadas aqui): as demais telas com dh −1 da seção 2 do
+  `RESULTADO-LINE-HEIGHT-NORMAL.md` — por pasta versionada no analisador:
+  `capturas-aba-livros` (12), `capturas-altura-linha` (144),
+  `capturas-caderno-anotacoes` (76), `capturas-comparador-caixa` (18),
+  `capturas-config-g4-layout` (82), `capturas-config-scroll-dx` (81),
+  `capturas-opencode-paridade-estrutural` (36),
+  `capturas-opencode-popover-rolagem` (330), `capturas-paleta-caixa` (16),
+  `capturas-phone-par-estrutural` (16), `capturas-plano-inteiro` (86),
+  `capturas-pre-linha-derivada` (36), `capturas-recaptura-config-final` (82),
+  `capturas-recaptura-isolada` (100), `capturas-tutor-bolhas` (20),
+  `capturas-tutor-mesa-correcao` (72), `capturas-tutor-pre-mono` (108),
+  `capturas-tutor-real-tela-inteira` (181), `capturas-webkit-controls` (74)
+  (contagens de caixas `dh≠0` por pasta, somando temas/lados; incluem as
+  variantes antigas de Plano/Estatísticas/Sobre mantidas como “antes”).
+- Disco livre em `/` no fecho: ver abaixo; `target-tauri/debug` não existia e
+  `release` não foi apagado; app/fiel encerrados, sem `iso-*` deste turno
+  deixado rodando.
+
+## Fecho (gerador 17/12)
+
+- 2026-12-17 14:22 — Gerador, shim, CSS gerado versionado, testes, artefatos
+  de prova e relatório prontos; commit local a seguir (sem trailer). Disco
+  livre em `/`: 44.057.304 KiB (43 GB); `target-tauri` só com `release`;
+  nenhum processo do app/fiel desta rodada vivo.

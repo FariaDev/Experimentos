@@ -1,12 +1,12 @@
 {
-  "data": "2026-12-17T16:33:29.670Z",
+  "data": "2026-12-17T17:18:08.922Z",
   "totais": {
-    "telas": 147,
-    "totalPareadas": 107513,
-    "classificadasNormal": 2129,
+    "telas": 151,
+    "totalPareadas": 108423,
+    "classificadasNormal": 2157,
     "normalComDh": 1689,
-    "normalSemDh": 440,
-    "dhNaoZeroTotal": 22674
+    "normalSemDh": 468,
+    "dhNaoZeroTotal": 22682
   },
   "telas": [
     {
@@ -6155,6 +6155,30 @@
           "previstoWebkit": 14
         }
       ]
+    },
+    {
+      "pasta": "capturas-line-height-normal-gerador",
+      "par": "estatisticas-claro-<lado>.json",
+      "totalPareadas": 258,
+      "classificadasNormal": 14,
+      "normalComDh": 0,
+      "normalSemDh": 14,
+      "dhNaoZeroTotal": 4,
+      "foraDaGrade": 0,
+      "porDh": {
+        "0": 14
+      },
+      "porFonte": {
+        "sans|600|13": {
+          "total": 6,
+          "comDh": 0
+        },
+        "sans|400|13": {
+          "total": 8,
+          "comDh": 0
+        }
+      },
+      "amostraComDh": []
     },
     {
       "pasta": "capturas-opencode-paridade-estrutural",
@@ -12871,6 +12895,32 @@
       ]
     },
     {
+      "pasta": "capturas-par-sobre",
+      "par": "gerador-claro-<lado>.json",
+      "totalPareadas": 193,
+      "classificadasNormal": 0,
+      "normalComDh": 0,
+      "normalSemDh": 0,
+      "dhNaoZeroTotal": 2,
+      "foraDaGrade": 0,
+      "porDh": {},
+      "porFonte": {},
+      "amostraComDh": []
+    },
+    {
+      "pasta": "capturas-par-sobre",
+      "par": "gerador-escuro-<lado>.json",
+      "totalPareadas": 193,
+      "classificadasNormal": 0,
+      "normalComDh": 0,
+      "normalSemDh": 0,
+      "dhNaoZeroTotal": 2,
+      "foraDaGrade": 0,
+      "porDh": {},
+      "porFonte": {},
+      "amostraComDh": []
+    },
+    {
       "pasta": "capturas-phone-par-estrutural",
       "par": "<lado>-claro-pagina.json",
       "totalPareadas": 31,
@@ -14001,6 +14051,30 @@
           "previstoWebkit": 15
         }
       ]
+    },
+    {
+      "pasta": "capturas-plano-checkbox",
+      "par": "gerador-<lado>-claro.json",
+      "totalPareadas": 266,
+      "classificadasNormal": 14,
+      "normalComDh": 0,
+      "normalSemDh": 14,
+      "dhNaoZeroTotal": 0,
+      "foraDaGrade": 0,
+      "porDh": {
+        "0": 14
+      },
+      "porFonte": {
+        "sans|600|13": {
+          "total": 6,
+          "comDh": 0
+        },
+        "sans|400|13": {
+          "total": 8,
+          "comDh": 0
+        }
+      },
+      "amostraComDh": []
     },
     {
       "pasta": "capturas-plano-inteiro",
@@ -23623,6 +23697,18 @@
       "motivo": "sem linhas de despejo estrutural"
     },
     {
+      "pasta": "capturas-par-sobre",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-par-sobre/gerador-claro-projecao-fiel.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-par-sobre/gerador-claro-projecao-porte.json",
+      "motivo": "sem linhas de despejo estrutural"
+    },
+    {
+      "pasta": "capturas-par-sobre",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-par-sobre/gerador-escuro-projecao-fiel.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-par-sobre/gerador-escuro-projecao-porte.json",
+      "motivo": "sem linhas de despejo estrutural"
+    },
+    {
       "pasta": "capturas-phone-sonda-fonte",
       "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-phone-sonda-fonte/fiel-claro.json",
       "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-phone-sonda-fonte/porte-claro.json",
@@ -23632,6 +23718,12 @@
       "pasta": "capturas-phone-sonda-fonte",
       "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-phone-sonda-fonte/fiel-escuro.json",
       "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-phone-sonda-fonte/porte-escuro.json",
+      "motivo": "sem linhas de despejo estrutural"
+    },
+    {
+      "pasta": "capturas-plano-checkbox",
+      "fiel": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-plano-checkbox/gerador-claro-projecao-fiel.json",
+      "porte": "/Volumes/Hd 1tb/summa-slices/fix-pastas-2/summa-nativo/tauri/capturas-plano-checkbox/gerador-claro-projecao-porte.json",
       "motivo": "sem linhas de despejo estrutural"
     },
     {

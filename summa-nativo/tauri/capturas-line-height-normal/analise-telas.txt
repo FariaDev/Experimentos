@@ -1,5 +1,5 @@
-telas com despejo estrutural: 147 (pares ignorados: 42)
-linhas pareadas: 107513; caixas de linha normal puras: 2129; com dh≠0: 1689; sem dh: 440; qualquer dh≠0: 22674
+telas com despejo estrutural: 151 (pares ignorados: 45)
+linhas pareadas: 108423; caixas de linha normal puras: 2157; com dh≠0: 1689; sem dh: 468; qualquer dh≠0: 22682
 
 pasta	par	pareadas	normal	normalDhNaoZero	normalDhZero	dhNaoZeroQualquer
 capturas-aba-livros	<lado>-claro.json	73	6	6	0	12
@@ -42,6 +42,7 @@ capturas-config-scroll-dx	<lado>-config-pastas-claro.json	1326	10	8	2	10
 capturas-config-scroll-dx	<lado>-config-pastas-escuro.json	1326	10	8	2	10
 capturas-config-scroll-dx	<lado>-config-recursos-claro.json	1318	8	8	0	10
 capturas-config-scroll-dx	<lado>-config-recursos-escuro.json	1317	7	7	0	11
+capturas-line-height-normal-gerador	estatisticas-claro-<lado>.json	258	14	0	14	4
 capturas-opencode-paridade-estrutural	<lado>-claro-chip.json	151	9	9	0	11
 capturas-opencode-paridade-estrutural	<lado>-claro-provedores.json	250	11	9	2	11
 capturas-opencode-paridade-estrutural	<lado>-escuro-chip.json	151	9	9	0	11
@@ -89,6 +90,8 @@ capturas-opencode-popover-rolagem	r3/texto-<lado>-escuro-y3600.json	0	0	0	0	0
 capturas-paleta-caixa	<lado>-paleta-claro-estrutura.json	1476	47	8	39	12
 capturas-paleta-caixa	<lado>-paleta-escuro-estrutura.json	1476	47	8	39	11
 capturas-par-sobre	depois-claro-<lado>.json	193	9	9	0	13
+capturas-par-sobre	gerador-claro-<lado>.json	193	0	0	0	2
+capturas-par-sobre	gerador-escuro-<lado>.json	193	0	0	0	2
 capturas-phone-par-estrutural	<lado>-claro-pagina.json	31	0	0	0	0
 capturas-phone-par-estrutural	<lado>-claro-popover.json	155	8	8	0	15
 capturas-phone-par-estrutural	<lado>-escuro-pagina.json	31	0	0	0	0
@@ -97,6 +100,7 @@ capturas-plano-checkbox	antes-<lado>-claro.json	266	33	19	14	27
 capturas-plano-checkbox	antes-<lado>-escuro.json	266	33	19	14	27
 capturas-plano-checkbox	depois-<lado>-claro.json	266	33	19	14	27
 capturas-plano-checkbox	depois-<lado>-escuro.json	266	33	19	14	27
+capturas-plano-checkbox	gerador-<lado>-claro.json	266	14	0	14	0
 capturas-plano-inteiro	<lado>-antes-claro.json	268	36	23	13	35
 capturas-plano-inteiro	<lado>-antes-escuro.json	268	36	23	13	35
 capturas-plano-inteiro	<lado>-depois-claro.json	268	33	20	13	31

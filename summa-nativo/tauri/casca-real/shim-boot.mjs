@@ -10,6 +10,7 @@
    isola nas provas — comandos casca_* no Rust); o PDF
    de partida vem de SUMMA_NATIVO_CASCA_PDF ou --pdf na config do Rust. */
 import {invoke} from '@tauri-apps/api/core';
+import {CSS_LINE_HEIGHT_NORMAL} from './line-height-normal-gerado.mjs';
 import {TEXTO_OPENCODE_AUSENTE, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, proximoPassoRolagem} from './apoio-shim.mjs';
 import {aplicarCorrecoesPreMonoWebKit} from './pre-mono-shim.mjs';
 import {aplicarCorrecoesModelosRolagem, medirTextoLinhasModelos} from './modelos-rolagem-shim.mjs';
@@ -1976,48 +1977,29 @@ function aplicarEstiloConfigLineHeight() {
   registrarReal('configLineHeight', 'override de line-height das Configurações aplicado (24px/18.5px/16px, legend fit-content)');
 }
 
-/** Diálogo Sobre (fatia line-height-normal, 17/12): medido por
- *  fonte × tamanho nos dois motores (sonda da fatia no branch
- *  `t3/sobre-par`, `capturas-line-height-normal/fiel.json` ×
- *  `porte-webkit.json`): o Chromium arredonda asc e desc cada um
- *  para o meio px mais próximo e soma, o WebKit para o inteiro —
- *  Plex Sans/Mono 12px resolve `normal` em 16px na fiel × 15px no
- *  porte, 11px em 14,5px × 14px, e 13px em 17px nos dois (sem
- *  regra). No r2 do par do Sobre, 18 caixas de linha `normal` por
- *  tema ficam 1px mais baixas no porte (`.about-lead`,
- *  `.about-section-head h3`, `.component-head` e seus 6 spans,
- *  `.about-by`, `.about-update .update-text`), encurtando o
- *  diálogo de 362 para 358px. Fixados os valores medidos na fiel
- *  nos seletores do Sobre cujo computado lá é `normal` (regras com
- *  `line-height` declarado na fiel — `.about-credits ul` 1.6,
- *  `.component-hint`/`.run-warn` 1.45, `.about-origin` 1.5,
- *  `.update-icon` 1 — ficam fora); escopados em `#about-dialog`
- *  porque `.component-*`/`.update-text`/`.update-notes` também
- *  existem nos avisos de atualização e no painel do atualizador,
- *  que têm donos próprios; o KaTeX (1.2) não entra. */
-function aplicarEstiloSobreLineHeight() {
+/** `line-height: normal` por fonte × tamanho (fatia line-height-normal-fiel,
+ *  gerador 17/12): medido por fonte × tamanho nos dois motores (sonda da
+ *  fatia no branch `t3/sobre-par`, `capturas-line-height-normal/fiel.json` ×
+ *  `porte-webkit.json`): o Chromium arredonda asc e desc cada um para o meio
+ *  px mais próximo e soma, o WebKit para o inteiro — Plex Sans/Mono 12px
+ *  resolve `normal` em 16px na fiel × 15px no porte, 11px em 14,5px × 14px,
+ *  14px em 18,5px × 18px, 15px em 19,5px × 19px, e 13px em 17px nos dois
+ *  (sem regra). O CSS vem de `scripts/gerar-line-height-normal.mjs`:
+ *  lê `casca-real/src/**\/*.css` (cópia fiel 1.5.3), resolve font-size
+ *  literal/`--fs-*` e emite `line-height` só nas regras cuja cascata fiel
+ *  fica em `normal` (sem `line-height` próprio nem herdado de ancestral) e
+ *  só nos tamanhos em que fiel ≠ WebKit — o bloco do Sobre agora sai do
+ *  gerador junto com as demais telas; KaTeX e regras com `line-height`
+ *  explícito ficam fora. Heurística e lacunas na seção "Gerador 17/12" do
+ *  RESULTADO-LINE-HEIGHT-NORMAL-FIEL.md. */
+function aplicarEstiloLineHeightNormal() {
   if (typeof document === 'undefined' || !document.head) return;
-  if (document.getElementById('shim-sobre-line-height')) return;
+  if (document.getElementById('shim-line-height-normal')) return;
   const estilo = document.createElement('style');
-  estilo.id = 'shim-sobre-line-height';
-  estilo.textContent = '#about-dialog .about-lead{line-height:16px}'
-    + '#about-dialog .about-update .update-text{line-height:16px}'
-    + '#about-dialog .about-notice .update-text{line-height:16px}'
-    + '#about-dialog .about-notice .notice-btn{line-height:16px}'
-    + '#about-dialog .about-installer-switch button{line-height:16px}'
-    + '#about-dialog .about-section-head h3{line-height:16px}'
-    + '#about-dialog .component-head{line-height:16px}'
-    + '#about-dialog .component-link,#about-dialog .component-update{line-height:16px}'
-    + '#about-dialog .run-line{line-height:16px}'
-    + '#about-dialog .about-credits h3{line-height:16px}'
-    + '#about-dialog .about-by{line-height:16px}'
-    + '#about-dialog .component-ahead{line-height:14.5px}'
-    + '#about-dialog .component-wait{line-height:14.5px}'
-    + '#about-dialog .run-command{line-height:14.5px}'
-    + '#about-dialog .update-notes{line-height:14.5px}'
-    + '#about-dialog .about-repo{line-height:14.5px}';
+  estilo.id = 'shim-line-height-normal';
+  estilo.textContent = CSS_LINE_HEIGHT_NORMAL;
   document.head.appendChild(estilo);
-  registrarReal('sobreLineHeight', 'override de line-height do Sobre aplicado (16px em 12px, 14.5px em 11px)');
+  registrarReal('lineHeightNormal', 'override de line-height normal por fonte × tamanho aplicado (CSS gerado das folhas fiéis e da tabela medida)');
 }
 
 /** Largura do corpo rolável das Configurações (fatia
@@ -4293,7 +4275,7 @@ const deskReal = {
       aplicarEstiloPaletaLineHeight();
       aplicarAjusteLarguraPaleta();
       aplicarEstiloConfigLineHeight();
-      aplicarEstiloSobreLineHeight();
+      aplicarEstiloLineHeightNormal();
       aplicarAjusteLarguraCorpoConfig();
       aplicarEstiloTutorBolhas();
       aplicarCorrecoesModelosRolagem(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
