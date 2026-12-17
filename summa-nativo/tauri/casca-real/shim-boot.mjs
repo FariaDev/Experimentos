@@ -8850,6 +8850,24 @@ function instalarEspelhoCasca() {
   let ultimoUi = '';
   let ultimoTurno = '';
   let ultimoMensagens = '';
+  let ultimoAlvos = '';
+  /* Alvos dos gestos reais do test:janela (os mesmos que já têm elemento no
+     DOM): o rect em CSS px é lido aqui e o harness converte para ponto de
+     tela com a origem e a escala reais da janela. */
+  const alvosGestos = {
+    setupNext: '#setup-next',
+    setupPick: '#first-run-pick',
+    settingsAvisos: '#settings-tabs [data-sec=avisos]',
+    composer: '#composer-field',
+  };
+  /** @param {string} seletor @returns {{x: number, y: number, w: number, h: number} | null} */
+  const rectDoSeletor = (seletor) => {
+    const el = document.querySelector(seletor);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    const arred = (/** @type {number} */ n) => Math.round(n * 10) / 10;
+    return {x: arred(r.x), y: arred(r.y), w: arred(r.width), h: arred(r.height)};
+  };
   const medir = () => {
     const body = document.body;
     if (!body) return;
@@ -8902,6 +8920,15 @@ function instalarEspelhoCasca() {
       toasts: toasts.slice(-2).map((texto) => texto.slice(0, 80)),
     };
     ultimoMensagens = publicar('espelhoMensagens', mensagens, ultimoMensagens);
+    /** @type {Record<string, {seletor: string, rect: {x: number, y: number, w: number, h: number} | null}>} */
+    const alvos = {};
+    for (const [nome, seletor] of Object.entries(alvosGestos)) {
+      alvos[nome] = {seletor, rect: rectDoSeletor(seletor)};
+    }
+    ultimoAlvos = publicar('espelhoAlvos', {
+      janela: {innerW: window.innerWidth, innerH: window.innerHeight, dpr: window.devicePixelRatio || 1},
+      alvos,
+    }, ultimoAlvos);
   };
   setInterval(medir, 300);
   medir();

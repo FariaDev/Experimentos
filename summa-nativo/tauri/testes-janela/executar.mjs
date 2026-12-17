@@ -11,6 +11,7 @@ import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from '../scripts/isolamento-captura.mjs';
+import {centroDoRectNaTela, quadroDaJanela} from './rect-tela.mjs';
 
 const DIR_TESTES = dirname(fileURLToPath(import.meta.url));
 const DIR_TAURI = resolve(DIR_TESTES, '..');
@@ -35,18 +36,10 @@ const REGIOES = {
   livre: 'livre:0.35,0.20,0.30,0.55',
 };
 
-/* Frações da janela (medidas em 1200x700/1191x763) para os gestos reais dos
-   seis fluxos do verify:flow. */
-const FRACOES_CASCA = {
-  setupNext: [0.877, 0.924],
-  setupPick: [0.667, 0.435],
-  settingsAvisos: [0.10, 0.425],
-  composer: [0.84, 0.78],
-};
-
 /** Envia uma mensagem pelo gesto real no campo do tutor. @param {SessaoApp} s @param {string} texto */
 async function enviarPrompt(s, texto) {
-  await s.gesto('activate', 'click', String(FRACOES_CASCA.composer[0]), String(FRACOES_CASCA.composer[1]), 'wait', '500',
+  const {ponto} = await s.pontoDoAlvo('composer');
+  await s.gesto('activate', 'clickabs', String(ponto.x), String(ponto.y), 'wait', '500',
     'typekey', texto, 'wait', '300', 'key', 'return');
 }
 
@@ -172,6 +165,8 @@ class SessaoApp {
     this.espelhoTurno = {};
     /** @type {Record<string, any>} */
     this.espelhoMensagens = {};
+    /** @type {Record<string, any>} */
+    this.espelhoAlvos = {};
     this.bufferStdout = '';
     this.bufferStderr = '';
     this.morto = false;
@@ -219,10 +214,12 @@ class SessaoApp {
         const linha = this.bufferStderr.slice(0, i);
         this.bufferStderr = this.bufferStderr.slice(i + 1);
         if (linha.includes('SUMMA_CASCA ')) this.casacaLinhas.push(linha.trim());
-        const espelho = /SUMMA_CASCA REAL desk\.espelho(Ui|Turno|Mensagens) (\{.*\})/.exec(linha);
+        const espelho = /SUMMA_CASCA REAL desk\.espelho(Ui|Turno|Mensagens|Alvos) (\{.*\})/.exec(linha);
         if (espelho) {
           try {
-            const destino = espelho[1] === 'Ui' ? this.espelhoUi : espelho[1] === 'Turno' ? this.espelhoTurno : this.espelhoMensagens;
+            const destino = espelho[1] === 'Ui' ? this.espelhoUi
+              : espelho[1] === 'Turno' ? this.espelhoTurno
+                : espelho[1] === 'Mensagens' ? this.espelhoMensagens : this.espelhoAlvos;
             Object.assign(destino, JSON.parse(espelho[2]));
           } catch { /* espelho truncado no meio: o próximo publicar vem */ }
         }
@@ -275,10 +272,7 @@ class SessaoApp {
            WKWebView não pinta e o screencapture sai preto. */
         await rodarComando('swift', [ATIVAR_SWIFT, String(this.pid)], 30000).catch(() => null);
         await dormir(500);
-        const {stdout} = await rodarComando('swift', [JANELA_SWIFT, String(this.pid)], 30000);
-        const linha = stdout.trim().split('\n')[0] ?? '';
-        const wid = linha.split(' ')[0];
-        afirmar(/^\d+$/.test(wid), linha, 'janela.swift devolve "<window id> x,y,w,h" para o pid');
+        const {wid} = await this.lerJanela();
         await rodarComando('screencapture', ['-x', '-o', '-l', wid, caminho], 30000);
         afirmar(existsSync(caminho), caminho, 'arquivo PNG da captura existe');
         return caminho;
@@ -322,7 +316,53 @@ class SessaoApp {
       await dormir(500);
     }
   }
-  /** Gesto real na janela (gestos.swift): cliques/teclas por fração da janela. @param {...string} ops */
+  /** Lê a janela real do pid (janela.swift): "<wid> x,y,w,h" em pontos de tela. */
+  async lerJanela() {
+    const {stdout} = await rodarComando('swift', [JANELA_SWIFT, String(this.pid)], 30000);
+    const linha = stdout.trim().split('\n')[0] ?? '';
+    const [wid, limites] = linha.split(' ');
+    afirmar(/^\d+$/.test(wid ?? ''), linha, 'janela.swift devolve "<window id> x,y,w,h" para o pid');
+    const partes = (limites ?? '').split(',').map(Number);
+    afirmar(partes.length === 4 && partes.every((n) => Number.isFinite(n)) && partes[2] > 0 && partes[3] > 0,
+      linha, 'janela.swift devolve x,y,w,h numéricos com w>0 e h>0');
+    const [x, y, w, h] = partes;
+    return {wid: wid ?? '', x, y, w, h};
+  }
+
+  /** Centro do rect do alvo no espelho convertido para ponto de tela com a
+      origem e a escala reais da janela. Sem elemento/rect válido falha com o
+      seletor e o rect recebido, nunca clica no vazio.
+      @param {string} nome @param {number} [timeoutMs]
+      @returns {Promise<{ponto: {x: number, y: number}, seletor: string, rect: {x: number, y: number, w: number, h: number}}>} */
+  async pontoDoAlvo(nome, timeoutMs = 5000) {
+    const fim = Date.now() + timeoutMs;
+    for (;;) {
+      const alvo = this.espelhoAlvos?.alvos?.[nome];
+      const seletor = typeof alvo?.seletor === 'string' ? alvo.seletor : nome;
+      const rect = alvo?.rect ?? null;
+      if (rect && rect.w > 0 && rect.h > 0) {
+        const janela = await this.lerJanela();
+        const quadro = quadroDaJanela(janela, this.espelhoAlvos?.janela);
+        return {ponto: centroDoRectNaTela(rect, quadro, seletor), seletor, rect};
+      }
+      if (Date.now() >= fim) {
+        /* A validação do módulo monta a falha clara com seletor e rect recebido. */
+        return {ponto: centroDoRectNaTela(rect, {origemX: 0, origemY: 0, escala: 1}, seletor), seletor, rect};
+      }
+      if (this.morto) {
+        throw new FalhaCaso(`processo morreu (pid ${this.pid}) antes do rect do alvo ${nome} (${seletor}); rect recebido ${JSON.stringify(rect)}`);
+      }
+      await dormir(100);
+    }
+  }
+
+  /** Clique real no centro do rect do alvo (clickabs de gestos.swift). @param {string} nome @param {...string} ops */
+  async clicarAlvo(nome, ...ops) {
+    const {ponto} = await this.pontoDoAlvo(nome);
+    await this.gesto('clickabs', String(ponto.x), String(ponto.y), ...ops);
+  }
+
+  /** Gesto real na janela (gestos.swift): cliques absolutos/teclas. @param {...string} ops */
   async gesto(...ops) {
     await rodarComando('swift', [GESTOS_SWIFT, String(this.pid), ...ops], 30000);
   }
@@ -514,17 +554,17 @@ const CASOS = [
       await s.aguardar((x) => x.espelhoUi.firstRun === true, 30000, 'primeira abertura (body[data-first-run])');
       for (let i = 0; i < 12; i++) {
         if (s.espelhoUi.step === 'name') break;
-        await s.gesto('click', String(FRACOES_CASCA.setupNext[0]), String(FRACOES_CASCA.setupNext[1]), 'wait', '700');
+        await s.clicarAlvo('setupNext', 'wait', '700');
         await dormir(250);
       }
       await s.aguardar((x) => x.espelhoUi.step === 'name', 10000, 'passo do nome');
       await s.gesto('typekey', 'Calculo I', 'wait', '500', 'key', 'return', 'wait', '700');
       await s.aguardar((x) => x.espelhoUi.step === 'folder', 10000, 'passo dos PDFs');
-      await s.gesto('click', String(FRACOES_CASCA.setupPick[0]), String(FRACOES_CASCA.setupPick[1]), 'wait', '900');
+      await s.clicarAlvo('setupPick', 'wait', '900');
       await s.aguardar((x) => x.espelhoUi.folder === true && x.espelhoUi.nextDis === false, 10000, 'pasta escolhida com Próximo habilitado');
       for (let i = 0; i < 4; i++) {
         if (s.espelhoUi.step === 'ready') break;
-        await s.gesto('click', String(FRACOES_CASCA.setupNext[0]), String(FRACOES_CASCA.setupNext[1]), 'wait', '700');
+        await s.clicarAlvo('setupNext', 'wait', '700');
         await dormir(250);
       }
       const ui = await s.aguardar((x) => x.espelhoUi.step === 'ready' ? x.espelhoUi : null, 10000, 'passo Pronto (setup-card[data-step=ready])');
@@ -547,7 +587,7 @@ const CASOS = [
       await s.aguardar((x) => x.espelhoUi.tutorOn === true, 30000, 'tutor online (statusOnline)');
       await s.gesto('activate', 'cmd', '43', 'wait', '1200');
       await s.aguardar((x) => x.espelhoUi.setOpen === true, 10000, 'diálogo de Configurações aberto');
-      await s.gesto('click', String(FRACOES_CASCA.settingsAvisos[0]), String(FRACOES_CASCA.settingsAvisos[1]), 'wait', '800');
+      await s.clicarAlvo('settingsAvisos', 'wait', '800');
       const ui = await s.aguardar((x) => x.espelhoUi.setSec === 'avisos' ? x.espelhoUi : null, 10000, 'seção Avisos visível');
       return `config aberto secao=${ui.setSec}`;
     },
