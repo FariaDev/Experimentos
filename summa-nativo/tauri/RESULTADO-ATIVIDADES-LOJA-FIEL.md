@@ -332,3 +332,153 @@ comportamental em `tests/casca-atividades-loja-fiel.test.mjs`).
   fake comum `tests/apoio-loja-atividades-fake.mjs`).
 - O `activities.json` pode conter dados antigos do porte; eles ficam
   preservados no disco, mas não são mais lidos nem migrados.
+
+## Correção 17/12 (Duet 12:22)
+
+Worktree `/Volumes/Hd 1tb/summa-slices/fix-paleta-2`, branch
+`t3/atividades-loja-fiel` (HEAD de partida `07fcd51a`). Sem subagentes, sem
+`git stash`, sem push, sem trailer, sem mudar config do T3, sem build, sem
+app/fiel rodando, sem dados reais. `casca-real/src` intocado; Rust intocado
+(não houve `cargo test`). Logs em
+`/private/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/opencode/`.
+
+### As 3 citações fiéis (1.5.3)
+
+1. **Documento ausente/sem spec** — `desk/activity-store.cjs:437-446`:
+   `read` lança `ActivityStoreError('CORRUPT', uiMsg('err.activity.docMissing',
+   {id, version}))` quando o arquivo `docs/<id>-v<versao>.json` não existe
+   (`:442`), `docMismatch` quando o hash do doc difere do índice (`:444`) e
+   devolve `spec: normalizeSpec(doc.spec)` (`:445`); `normalizeSpec` não-objeto
+   é `BAD_SPEC` `err.activity.field` (`:116-117`). Só depois o host
+   `desk/activity-host.cjs:169-174` chama `runtime.remember` e lança
+   `err.activity.documentInvalid` se o `specHash(spec)` não bater com
+   `item.hash` (`:171-172`; `desk/activity-runtime.cjs:49-66`).
+2. **Prévias/rascunhos** — `desk/activity-preview-drafts.cjs:22-30,70-120`:
+   `DRAFT_TTL_MS = 30 * 60 * 1000` (`:22`), `MAX_DRAFTS = 32` (`:23`), id
+   `prv-[a-z0-9]{8,24}` gerado como `prv-` + 12 hex (`:24,103-105`), poda de
+   vencidos e do mais antigo acima de 32 (`:77-80`), escopo pela conversa e
+   expiração na leitura (`:85-95`), conteúdo separado dos textos
+   (`:25,30,39-53`). Conflito da ponte:
+   `desk/activity-bridge.cjs:140-153` (`hasContent` `:140-142`,
+   `assertActivityArgsFit` `:146-153`, `err.activity.previewConflict` em
+   `:149`; texto em `desk/src/locales/pt-BR.json:651` e `en.json:651`). O host
+   resolve o rascunho e mescla só o conteúdo (`desk/activity-preview.cjs:315-322`;
+   `desk/activity-host.cjs:57-64`), e `publishPreview`/`publishPreviewResult`
+   usam `draftFor`/`draftSpec` e o id sintético `previa:<previaId>`
+   (`desk/activity-host.cjs:141-148,152-166`).
+3. **`activityStateGet`** — `desk/activity-store.cjs:533-542`: `stateGet`
+   devolve `{item: {...item}, state, updatedAt}` (overlay ou `state.json`;
+   `state: null, updatedAt: 0` sem entrada). O host devolve o resultado do
+   store direto (`desk/activity-host.cjs:175`). O renderer da 1.5.3 lê
+   `result.state` (`desk/src/activity.mjs:281-284`; contrato documentado em
+   `:11`), então o triplo fiel mantém o renderer funcionando.
+
+### O que mudou
+
+- **Documento ausente/sem spec** (`casca-real/cartao-atividades-shim.mjs`):
+  `lerAtividadeDaLoja` agora lança `CORRUPT` `err.activity.docMissing` quando
+  o doc não existe (`activity-store.cjs:442`) e `BAD_SPEC`
+  `err.activity.field` (`spec` recebeu …; esperado `object`) quando
+  `doc.spec` não é objeto (`:445,116-117`), nos dois idiomas; `docMismatch`
+  continua em `:444`; `activityRead` segue com `remember` →
+  `documentInvalid` só para spec com hash diferente do item
+  (`activity-host.cjs:171-172`). `normalizarSpecAtividade` passou a dizer
+  `object` como o `fieldError` fiel (`activity-store.cjs:117`).
+- **Prévias** (`cartao-atividades-shim.mjs`, `previsao-shim.mjs`,
+  `shim-boot.mjs`):
+  - Novo `criarRascunhosPreviaAtividade` (exportado) com TTL 30 min, teto 32,
+    escopo pela conversa, id `prv-`+12 hex, `remember`/`resolve`/`draftSpec`
+    (cópia; conteúdo separado dos textos) e `registrar` (costura do porte para
+    sementes/medidor). Substitui o `Map` sem TTL/teto do cartão.
+  - `previsao-shim` deixou de ter o `Map` próprio `previas`/`specDaPrevia`
+    (sem TTL/teto); `shim-boot` compartilha os rascunhos entre o medidor e o
+    cartão, registra a prévia medida no escopo da conversa
+    (`activity-preview.cjs:268`) e publica o resultado por
+    `publicarResultadoPreviaAtividade` (`activity-host.cjs:152-166`).
+  - `publicarAtividadeDaPonte` recusa `previaId` + html/css/js com
+    `err.activity.previewConflict` (`activity-bridge.cjs:140-153`) nos dois
+    idiomas; com `previaId` sem conteúdo, resolve o rascunho no escopo da
+    conversa e mescla o conteúdo guardado (`activity-preview.cjs:315-322`),
+    recusando vencido/outra conversa com `previewMissing`.
+  - `activityPublishPreview` com `previaId` usa `draftSpec` e o id
+    `previa:<previaId>` (`activity-host.cjs:141-148`); sem `previaId` mantém o
+    caminho de spec direto que o renderer/testes do porte já usavam.
+  - `shim-boot` em `activity-publish` com `previaId` manda os textos crus +
+    `previaId` (sem pescar o conteúdo do medidor), deixando o conflito e a
+    resolução do rascunho iguais à ponte fiel.
+  - Textos novos no catálogo local: `err.activity.previewConflict`
+    (`locales/pt-BR.json:651`, `en.json:651`).
+- **`activityStateGet`**: devolve `{item, state, updatedAt}` no caminho normal
+  e no legado (item leve), como `activity-store.cjs:533-542`; o renderer
+  (`casca-real/src/activity.mjs`, intocado) segue lendo `result.state`.
+- **`casca.html`**: regenerado 2× pelo gerador oficial; CSP/`casca.html`
+  atualizados. `activities.json` antigo continua intocado e não é lido,
+  migrado nem apagado.
+
+### Testes (vermelho → verde)
+
+- **Vermelho** (`atividades-loja-correcao-vermelho.log`, 17/12): `node --test
+  tests/casca-atividades-loja-fiel.test.mjs
+  tests/casca-peca-guarda-revisao-fiel.test.mjs` exit 1; `ℹ tests 18`, `ℹ pass
+  12`, `ℹ fail 6`: `activityStateGet` sem `item/updatedAt`, `docMissing` real
+  virando `documentInvalid`, prévia válida sem resolução do rascunho,
+  rascunhos fiéis ausentes, `previewConflict` não recusado e revisão por
+  `previaId` sem conteúdo no rascunho.
+- **Verde** (`atividades-loja-correcao-verde.log`, 17/12): exit 0; `ℹ tests
+  18`, `ℹ pass 18`, `ℹ fail 0`, `ℹ skipped 0`, `duration_ms 1703.685291`.
+- **Verde relacionados** (`atividades-loja-correcao-relacionados.log`): 154
+  testes (loja, estudo, peça/guarda/inspeção, impressão B11, fatia12, leitor,
+  R9) exit 0; `pass 153`, `fail 0`, `skipped 1`.
+- Testes existentes alterados com citação fiel:
+  `tests/casca-peca-guarda-revisao-fiel.test.mjs` (revisão por `previaId` via
+  ponte com textos da chamada + conteúdo do rascunho,
+  `activity-host.cjs:57-64,120-129`; `activity-preview.cjs:315-322`) e
+  `tests/casca-atividades-loja-fiel.test.mjs` (novos casos e ajustes citando
+  `activity-store.cjs:442,444,445,533-542`; `activity-bridge.cjs:140-153`;
+  `activity-preview-drafts.cjs:22-30,70-120`; `activity-host.cjs:57-64,141-148,
+  152-166,171-172,175`; `activity-preview.cjs:315-322`;
+  `desk/src/activity.mjs:281-284`).
+
+### Gates
+
+- **Gerador 2×** (`atividades-loja-correcao-gerador1.log`,
+  `...-gerador2.log`): 1ª `gerar-shim-casca: CSP
+  sha256-qmcxJVmr9OHnG+t6Luh2UFLe2J7f8vhkHPStVwmxf/M= ->
+  sha256-MdQQWUgwJsDPCKvtj9uHDKW9ckcSzit1Fgtv7rJ62Xo= (3 ocorrências)`;
+  2ª `gerar-shim-casca: shim inalterado
+  (sha256-MdQQWUgwJsDPCKvtj9uHDKW9ckcSzit1Fgtv7rJ62Xo=)`. `casca.html`
+  commitado.
+- **`npm test`** (`atividades-loja-correcao-npm-test.log`): exit 0; `ℹ tests
+  1130`, `ℹ suites 9`, `ℹ pass 1127`, `ℹ fail 0`, `ℹ cancelled 0`, `ℹ skipped
+  3`, `ℹ todo 0`, `duration_ms 47698.686125`.
+- **`npm run check`** (`atividades-loja-correcao-check.log`): exit 0;
+  `check: sintaxe ok em 423 arquivos.`
+- **`npm run verify:fidelidade`** (`atividades-loja-correcao-fidelidade.log`):
+  exit 0; `verify:fidelidade: ok — 673 arquivos conferem com desk/src v1.5.3
+  (nenhum byte divergiu).`
+- **`cargo test`**: não rodado; nenhum arquivo Rust foi alterado nesta
+  correção.
+- **`git diff --check`**: exit 0.
+
+### Lacunas / observações desta correção
+
+- `RASCUNHO_PREVIA_CAMPOS_CONTEUDO` inclui `peca` além da lista literal de
+  `activity-preview-drafts.cjs:25` porque o `previewSpec` fiel carrega
+  `peca: raw.peca` (`activity-preview.cjs:70`) e a prévia de peça do porte
+  (`casca-peca-inspecao-fiel.test.mjs:234-246`) precisa do kit para publicar;
+  o `contentOf` fiel, lido ao pé da letra, descartaria `peca`. Registrado como
+  diferença consciente para não quebrar a prévia de peça.
+- `activityPublishPreview` sem `previaId` continua aceitando `spec` direto
+  (compatibilidade com o caminho de peça/renderer do porte; o `preload` fiel
+  exige `previaId`, `preload.cjs:51-56`). Com `previaId`, segue o `draftSpec`
+  fiel.
+- `activityStateSave` continua devolvendo `{ok: true}` (o store fiel devolve
+  `{saved: true, updatedAt}` em `activity-store.cjs:559-566`); o pedido do Duet
+  era só `activityStateGet`/formato do renderer, então não foi alterado.
+- Sem app, build ou fiel rodando por regra; a prova é o shim real em Node com
+  invoke/Rust em memória nos testes e os testes unitários dos rascunhos. O
+  bloco embutido de `casca.html` foi verificado pelo gerador e pelo `check`,
+  não executado numa WebView real.
+- O item legado de `activityStateGet` devolve `item: itemLeve(legado)` (fusão
+  só em memória do porte; item pode carregar `scopeRef: ''` do leitor legado);
+  o renderer lê apenas `result.state`.

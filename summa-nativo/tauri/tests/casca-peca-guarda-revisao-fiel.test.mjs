@@ -182,14 +182,20 @@ test('publishPreview sintetiza toolCallId previa:… e revisa o mesmo quadro por
   assert.equal(primeiro.toolCallId, 'previa:prv-guardarev1', 'o rascunho publica no id sintético da prévia (activity-host.cjs:147)');
   assert.equal(mundo.itens().length, 1);
 
-  const porPrevia = await mundo.cartao.metodos.activityPublishPreview({
-    scopeRef: escopo.scopeRef, previaId: 'prv-guardarev1',
-    spec: {...SPEC_COMUM, html: '<p>v2</p>'},
+  const porPrevia = await mundo.cartao.publicarAtividadeDaPonte({
+    scopeRef: escopo.scopeRef,
+    spec: {
+      title: 'Contador v2', objective: SPEC_COMUM.objective, alternativeMarkdown: SPEC_COMUM.alternativeMarkdown,
+      previaId: 'prv-guardarev1',
+    },
+    toolCallId: 'call-revisao-previa',
   });
   assert.equal(porPrevia.id, primeiro.id, 'previaId revisa o mesmo quadro');
   assert.equal(porPrevia.version, 2);
   assert.equal(porPrevia.toolCallId, 'previa:prv-guardarev1');
   assert.equal(porPrevia.previaId, 'prv-guardarev1');
+  assert.equal(mundo.specDe(porPrevia).html, SPEC_COMUM.html,
+    'revisão por previaId mantém o conteúdo do rascunho e usa os textos da chamada (desk/activity-host.cjs:57-64,120-129; desk/activity-preview.cjs:315-322)');
 
   const porId = await mundo.cartao.publicarAtividadeDaPonte({
     scopeRef: escopo.scopeRef,

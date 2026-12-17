@@ -86,6 +86,123 @@ const MAX_TENTATIVA_ESTADO = 4096;
 const MAX_ENVELOPE_ESTADO = 21504;
 const MAX_CARTOES = 200;
 
+/* Rascunhos de prévia em memória (porta de `desk/activity-preview-drafts.cjs`):
+   TTL de 30 min (`:22`), teto de 32 (`:23`), id `prv-` + 12 hex (`:24,103-105`),
+   escopo pela conversa (`:85-95`) e conteúdo separado dos textos (`:25,30,
+   39-53`). O rascunho é somente leitura: `resolve`/`draftSpec` devolvem cópia. */
+const PATTERN_PREVIA_ATIVIDADE = /^prv-[a-z0-9]{8,24}$/;
+const RASCUNHO_PREVIA_TTL_MS = 30 * 60 * 1000;
+const RASCUNHO_PREVIA_MAX = 32;
+/* `peca` entra além dos campos do `contentOf` fiel (`activity-preview-drafts.cjs:25`)
+   porque o `previewSpec` fiel o carrega (`activity-preview.cjs:70`) e a prévia de
+   peça precisa do kit para publicar. */
+const RASCUNHO_PREVIA_CAMPOS_CONTEUDO = ['html', 'css', 'js', 'katex', 'kind', 'charts', 'peca'];
+const RASCUNHO_PREVIA_CAMPOS_TEXTO = ['title', 'objective', 'alternativeMarkdown'];
+const invalidoRascunho = (campo, valor, esperado) => new Error(
+  `${campo} inválido: recebido ${descreverRecebido(valor)}; esperado ${esperado}`,
+);
+
+/**
+ * @param {{ttlMs?: number, max?: number, now?: () => number}} [opcoes]
+ * @returns {{remember: (scope: {conversationId?: string} | undefined, spec: object) => string,
+ *   registrar: (scope: {conversationId?: string} | undefined, previaId: string, spec: object) => string,
+ *   resolve: (scope: {conversationId?: string} | undefined, previewId: string) => Record<string, any> | null,
+ *   draftSpec: (scope: {conversationId?: string} | undefined, previewId: string) => Record<string, any> | null,
+ *   clear: () => void, size: () => number}}
+ */
+function criarRascunhosPreviaAtividade({
+  ttlMs = RASCUNHO_PREVIA_TTL_MS, max = RASCUNHO_PREVIA_MAX, now = Date.now,
+} = {}) {
+  if (!Number.isFinite(ttlMs) || ttlMs <= 0) throw invalidoRascunho('ttlMs', ttlMs, 'número positivo');
+  if (!Number.isInteger(max) || max < 1) throw invalidoRascunho('max', max, 'inteiro positivo');
+  /** @type {Map<string, {conversationId: string, content: Record<string, any>, texts: Record<string, any>, at: number}>} */
+  const rascunhos = new Map();
+  const conversationOf = (scope) => (
+    scope && typeof scope.conversationId === 'string' && scope.conversationId.trim() ? scope.conversationId : ''
+  );
+  const prune = () => {
+    const at = now();
+    for (const [id, rascunho] of rascunhos) {
+      if (at - rascunho.at > ttlMs) rascunhos.delete(id);
+    }
+    while (rascunhos.size > max) rascunhos.delete(rascunhos.keys().next().value);
+  };
+  const entryOf = (scope, previewId) => {
+    if (typeof previewId !== 'string' || !PATTERN_PREVIA_ATIVIDADE.test(previewId)) return null;
+    const rascunho = rascunhos.get(previewId);
+    if (!rascunho) return null;
+    if (now() - rascunho.at > ttlMs) {
+      rascunhos.delete(previewId);
+      return null;
+    }
+    if (rascunho.conversationId !== conversationOf(scope)) return null;
+    return rascunho;
+  };
+  const conteudoDe = (spec) => {
+    const conteudo = {};
+    for (const campo of RASCUNHO_PREVIA_CAMPOS_CONTEUDO) {
+      if (spec && spec[campo] !== undefined) conteudo[campo] = spec[campo];
+    }
+    return conteudo;
+  };
+  const textosDe = (spec) => {
+    const textos = {};
+    for (const campo of RASCUNHO_PREVIA_CAMPOS_TEXTO) {
+      if (spec && spec[campo] !== undefined) textos[campo] = spec[campo];
+    }
+    return textos;
+  };
+  const novoId = () => {
+    const bytes = new Uint8Array(6);
+    if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(bytes);
+    else for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+    return `prv-${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
+  };
+  const guardar = (conversationId, previewId, spec) => {
+    rascunhos.set(previewId, {
+      conversationId,
+      content: conteudoDe(spec),
+      texts: textosDe(spec),
+      at: now(),
+    });
+  };
+  return {
+    remember(scope, spec) {
+      const conversationId = conversationOf(scope);
+      if (!conversationId) throw invalidoRascunho('scope.conversationId', scope?.conversationId, 'string não vazia');
+      prune();
+      let id;
+      do {
+        id = novoId();
+      } while (rascunhos.has(id));
+      guardar(conversationId, id, spec);
+      prune();
+      return id;
+    },
+    registrar(scope, previewId, spec) {
+      const conversationId = conversationOf(scope);
+      if (!conversationId) throw invalidoRascunho('scope.conversationId', scope?.conversationId, 'string não vazia');
+      if (typeof previewId !== 'string' || !PATTERN_PREVIA_ATIVIDADE.test(previewId)) {
+        throw invalidoRascunho('previaId', previewId, 'prv-[a-z0-9]{8,24}');
+      }
+      prune();
+      guardar(conversationId, previewId, spec);
+      prune();
+      return previewId;
+    },
+    resolve(scope, previewId) {
+      const rascunho = entryOf(scope, previewId);
+      return rascunho ? {...rascunho.content} : null;
+    },
+    draftSpec(scope, previewId) {
+      const rascunho = entryOf(scope, previewId);
+      return rascunho ? {...rascunho.content, ...rascunho.texts} : null;
+    },
+    clear() { rascunhos.clear(); },
+    size() { return rascunhos.size; },
+  };
+}
+
 function textoSpec(valor, campo, max, {allowEmpty = false} = {}) {
   if (typeof valor !== 'string' || (!allowEmpty && valor.trim() === '') || valor.length > max) {
     throw invalido(campo, typeof valor === 'string' ? `${valor.length} caracteres` : valor, `texto de 1 a ${max} caracteres`);
@@ -96,7 +213,7 @@ function textoSpec(valor, campo, max, {allowEmpty = false} = {}) {
 /** Porta de `normalizeSpec` (activity-store.cjs), com o campo `peca` do
     quadro (`normalizarPeca` de peca-shim.mjs, B.11 fatia 12 nº 7). */
 function normalizarSpecAtividade(bruto) {
-  if (!ehObjetoCartao(bruto)) throw invalido('spec', bruto, 'objeto');
+  if (!ehObjetoCartao(bruto)) throw invalido('spec', bruto, 'object');
   const spec = {
     title: textoSpec(bruto.title, 'title', MAX_TITULO_SPEC),
     objective: textoSpec(bruto.objective, 'objective', MAX_OBJETIVO_SPEC),
@@ -250,6 +367,7 @@ function criarMetodosCartaoAtividades(deps) {
       corruptState: 'O estado das atividades está ilegível.',
       docMissing: 'O documento da atividade {id} (versão {version}) não foi encontrado.',
       docMismatch: 'O documento da atividade {id} (versão {version}) não confere com o índice.',
+      previewConflict: 'Mande previaId sozinho ou html/css/js completos, não os dois: a prévia já carrega o conteúdo. Nada foi publicado.',
       previewIdInvalid: 'Prévia: previaId recebeu {received}; esperado um id de prévia desta conversa (prv-…).',
       previewMissing: 'A prévia {received} não existe mais ou é de outra conversa; envie html/css/js completos ou rode a prévia de novo.',
       field: 'Atividade: {field} recebeu {received}; esperado {expected}.',
@@ -272,6 +390,7 @@ function criarMetodosCartaoAtividades(deps) {
       corruptState: 'The activity state is unreadable.',
       docMissing: 'The document for activity {id} (version {version}) was not found.',
       docMismatch: 'The document for activity {id} (version {version}) does not match the index.',
+      previewConflict: 'Send previaId alone or the full html/css/js, not both: the preview already carries the content. Nothing was published.',
       previewIdInvalid: 'Preview: previaId received {received}; expected a preview id from this conversation (prv-…).',
       previewMissing: 'Preview {received} no longer exists or belongs to another conversation; send the full html/css/js or run the preview again.',
       field: 'Activity: {field} received {received}; expected {expected}.',
@@ -366,17 +485,37 @@ function criarMetodosCartaoAtividades(deps) {
        state.json                {schema, items:{"<id>@<v>@<hash>":{state,updatedAt}}}
      O Rust (`casca_atividade_loja_*`) faz só o I/O confinado e a escrita
      atômica; aqui mora a decisão (identidade portátil, revisão, estado). */
-  const PATTERN_PREVIA_ATIVIDADE = /^prv-[a-z0-9]{8,24}$/;
   const MAX_SCAN_DIRS_ATIVIDADE = 500;
   const MAX_CONVERSAO_ATIVIDADE = 512;
   const PREVIA_PADRAO_ATIVIDADE = 'prv-contadorb7';
-  /** @type {Map<string, any>} */
-  const previasAtividade = new Map();
-  previasAtividade.set(PREVIA_PADRAO_ATIVIDADE, normalizarSpecAtividade(SPEC_CONTADOR_B7));
+  /* Rascunhos fiéis (`desk/activity-preview-drafts.cjs`): TTL, teto 32 e
+     escopo por conversa. `deps.rascunhosPrevia` permite compartilhar o mesmo
+     mapa com o medidor de prévia do boot; sem ele, a fábrica cria o seu. */
+  const rascunhosPrevia = deps.rascunhosPrevia || criarRascunhosPreviaAtividade({now: agora});
+  const registrarPreviaSemente = (previaId, spec) => {
+    if (typeof previaId !== 'string' || !PATTERN_PREVIA_ATIVIDADE.test(previaId) || !ehObjetoCartao(spec)) return;
+    try {
+      rascunhosPrevia.registrar({conversationId: conversaAtual()}, previaId, normalizarSpecAtividade(spec));
+    } catch { /* fixture fora do contrato */ }
+  };
+  registrarPreviaSemente(PREVIA_PADRAO_ATIVIDADE, SPEC_CONTADOR_B7);
   if (Array.isArray(deps.previews)) {
     for (const previa of deps.previews) {
       if (!ehObjetoCartao(previa) || typeof previa.previaId !== 'string' || !ehObjetoCartao(previa.spec)) continue;
-      try { previasAtividade.set(previa.previaId, normalizarSpecAtividade(previa.spec)); } catch { /* fixture fora do contrato */ }
+      registrarPreviaSemente(previa.previaId, previa.spec);
+    }
+  }
+  function temConteudoAtividade(bruto) {
+    if (!ehObjetoCartao(bruto)) return false;
+    return ['html', 'css', 'js'].some((campo) => (typeof bruto[campo] === 'string' ? bruto[campo] : '').trim() !== '');
+  }
+  function registrarPreviaMedida(escopo, previaId, spec) {
+    if (typeof previaId !== 'string' || !PATTERN_PREVIA_ATIVIDADE.test(previaId)) return false;
+    try {
+      rascunhosPrevia.registrar(escopo, previaId, normalizarSpecAtividade(spec));
+      return true;
+    } catch {
+      return false;
     }
   }
   const hashCanonicoAtividade = (specLimpo) => `sha256:${sha256HexTexto(JSON.stringify(specLimpo))}`;
@@ -569,12 +708,20 @@ function criarMetodosCartaoAtividades(deps) {
     const {pasta, item} = await itemComIndiceAtividade(conversationId, id, version);
     const nome = `${item.id}-v${item.version}.json`;
     const texto = await lerDocAtividade(pasta, item.id, Number(item.version));
-    if (texto == null) return {item, spec: null};
+    if (texto == null) {
+      throw erroLojaAtividade('CORRUPT', textoAtividade('docMissing', {id: item.id, version: item.version}), {
+        file: `docs/${nome}`, id: item.id, version: item.version,
+      });
+    }
     const doc = lerJsonAtividade(texto, nome);
     if (!ehObjetoCartao(doc) || doc.hash !== item.hash) {
       throw erroLojaAtividade('CORRUPT', textoAtividade('docMismatch', {id: item.id, version: item.version}), {file: `docs/${nome}`});
     }
-    if (doc.spec === undefined || doc.spec === null) return {item, spec: null};
+    if (!ehObjetoCartao(doc.spec)) {
+      throw erroLojaAtividade('BAD_SPEC', textoAtividade('field', {
+        field: 'spec', received: descreverRecebido(doc.spec), expected: 'object',
+      }));
+    }
     return {item, spec: normalizarSpecAtividade(doc.spec)};
   }
   function estadoDeItemArquivo(arquivo, item) {
@@ -895,7 +1042,11 @@ function criarMetodosCartaoAtividades(deps) {
       if (typeof consulta.hash !== 'string' || consulta.hash !== item.hash) {
         throw erroLojaAtividade('STALE', textoAtividade('stale'));
       }
-      return {state: estadoDeItemArquivo(await carregarStateAtividade(pasta), item).state};
+      const estado = estadoDeItemArquivo(await carregarStateAtividade(pasta), item);
+      /* `store.stateGet` fiel devolve `{item, state, updatedAt}`
+         (`desk/activity-store.cjs:533-542`; `desk/activity-host.cjs:175`); o
+         renderer lê `result.state` (`desk/src/activity.mjs:281-284`). */
+      return {item: {...item}, state: estado.state, updatedAt: estado.updatedAt};
     } catch (erro) {
       if (!(erro && erro.code === 'MISSING')) throw erro;
       const normalizada = validarIdVersaoAtividade(consulta.id, consulta.version);
@@ -906,7 +1057,8 @@ function criarMetodosCartaoAtividades(deps) {
       if (consulta.hash !== undefined && consulta.hash !== legado.hash) {
         throw erroLojaAtividade('STALE', textoAtividade('stale'));
       }
-      return {state: estadoLegadoDeItem(legado).state};
+      const estado = estadoLegadoDeItem(legado);
+      return {item: itemLeve({...legado}), state: estado.state, updatedAt: estado.updatedAt};
     }
   }
 
@@ -1030,25 +1182,37 @@ function criarMetodosCartaoAtividades(deps) {
    * (`:131`).
    * @param {Record<string, any>} entrada {scopeRef, previaId?, spec?, toolCallId?, callRef?}
    */
-  async function publicarAtividade(entrada = {}) {
+  async function publicarAtividade(entrada = {}, opcoes = {}) {
     let brutoSpec = entrada.spec;
-    if (brutoSpec === undefined && entrada.previaId !== undefined) {
-      const previaId = validarPreviaIdAtividade(entrada.previaId);
-      const previa = previaId ? previasAtividade.get(previaId) : null;
-      if (!previa) {
-        throw new Error(textoAtividade('previewMissing', {received: descreverRecebido(entrada.previaId)}));
-      }
-      brutoSpec = previa;
-    }
-    if (brutoSpec === undefined) {
-      throw invalido('previaId/spec', entrada.previaId ?? null, 'prévia desta conversa ou spec completo');
-    }
     const previaEmbutida = ehObjetoCartao(brutoSpec)
       && brutoSpec.previaId !== undefined && brutoSpec.previaId !== null && brutoSpec.previaId !== '';
     const previaBruta = previaEmbutida
       ? brutoSpec.previaId
       : (entrada.previaId !== undefined && entrada.previaId !== null && entrada.previaId !== '' ? entrada.previaId : '');
     const previaId = validarPreviaIdAtividade(previaBruta);
+    /* `assertActivityArgsFit` fiel (`desk/activity-bridge.cjs:140-153`):
+       previaId e html/css/js são alternativas, não complementos. Só a ponte
+       recusa o conflito; o host do renderer/publicação de prévia resolve o
+       rascunho e usa o conteúdo guardado (`activity-preview.cjs:315-322`). */
+    if (opcoes.daPonte && previaId && temConteudoAtividade(brutoSpec)) {
+      throw erroLojaAtividade('BAD_INPUT', textoAtividade('previewConflict'));
+    }
+    const escopoRascunho = {conversationId: conversaAtual()};
+    if (brutoSpec === undefined && previaId) {
+      const rascunho = rascunhosPrevia.draftSpec(escopoRascunho, previaId);
+      if (!rascunho) {
+        throw new Error(textoAtividade('previewMissing', {received: descreverRecebido(entrada.previaId)}));
+      }
+      brutoSpec = rascunho;
+    } else if (brutoSpec === undefined) {
+      throw invalido('previaId/spec', entrada.previaId ?? null, 'prévia desta conversa ou spec completo');
+    } else if (previaId) {
+      const conteudo = rascunhosPrevia.resolve(escopoRascunho, previaId);
+      if (!conteudo) {
+        throw new Error(textoAtividade('previewMissing', {received: descreverRecebido(previaBruta)}));
+      }
+      brutoSpec = {...brutoSpec, ...conteudo};
+    }
     const spec = normalizarSpecAtividade(brutoSpec);
     const activityIdBruto = brutoSpec?.activityId;
     let activityId = '';
@@ -1140,9 +1304,29 @@ function criarMetodosCartaoAtividades(deps) {
       ? entrada.previaId
       : (entrada.spec?.previaId !== undefined && entrada.spec?.previaId !== null && entrada.spec?.previaId !== '' ? entrada.spec.previaId : '');
     const previaId = validarPreviaIdAtividade(previaBruta);
-    const temChamada = typeof entrada.toolCallId === 'string' && entrada.toolCallId.trim() !== '';
-    const chamada = temChamada ? entrada.toolCallId : (previaId ? `previa:${previaId}` : entrada.toolCallId);
-    return publicarAtividade({...entrada, ...(previaId ? {previaId} : {}), toolCallId: chamada});
+    if (previaId) {
+      /* `publishPreview` fiel (`desk/activity-host.cjs:141-148`): o rascunho
+         é a fonte (conteúdo + textos) e o id sintético é `previa:…`. */
+      const escopo = await escopoAtividade();
+      const rascunho = rascunhosPrevia.draftSpec(escopo, previaId);
+      if (!rascunho) {
+        throw new Error(textoAtividade('previewMissing', {received: descreverRecebido(previaBruta)}));
+      }
+      return publicarAtividade({...entrada, spec: rascunho, previaId, toolCallId: `previa:${previaId}`});
+    }
+    return publicarAtividade({...entrada, toolCallId: entrada.toolCallId});
+  }
+
+  /** `publishPreviewResult` fiel (`desk/activity-host.cjs:152-166`): publica
+      o rascunho da prévia limpa no id sintético `previa:…`; rascunho ausente
+      (vencido/outra conversa) devolve `null` sem publicar. */
+  async function publicarResultadoPreviaAtividade(entrada = {}) {
+    const previaId = validarPreviaIdAtividade(entrada.previaId);
+    if (!previaId) return null;
+    const escopo = await escopoAtividade();
+    const rascunho = rascunhosPrevia.draftSpec(escopo, previaId);
+    if (!rascunho) return null;
+    return publicarAtividade({...entrada, spec: rascunho, previaId, toolCallId: `previa:${previaId}`});
   }
 
   /* ---- Loja interna por conversa (R9) ----
@@ -1563,8 +1747,11 @@ function criarMetodosCartaoAtividades(deps) {
        tutor captura antes de medir e o `guard()` do publish revalida. */
     capturarEscopoAtividade: escopoAtividade,
     /* O `publish` da ponte (`activityBridge.publish` fiel): sem o
-       `requireScope` do canal do renderer. */
-    publicarAtividadeDaPonte: publicarAtividade,
+       `requireScope` do canal do renderer; a entrada passa pelo
+       `assertActivityArgsFit` fiel (`previewConflict`). */
+    publicarAtividadeDaPonte: (entrada = {}) => publicarAtividade(entrada, {daPonte: true}),
+    publicarResultadoPreviaAtividade,
+    registrarPreviaMedida,
     registrar(registrarReal, registrarEvento) {
       for (const nome of Object.keys(metodos)) registrarReal(nome, 'B.7');
       registrarEvento('onActivity', (ouvinte) => {
@@ -1591,5 +1778,5 @@ function criarMetodosCartaoAtividades(deps) {
   };
 }
 
-export {criarMetodosCartaoAtividades, normalizarSpecAtividade, montarDocumentoAtividade, sha256HexTexto};
+export {criarMetodosCartaoAtividades, criarRascunhosPreviaAtividade, normalizarSpecAtividade, montarDocumentoAtividade, sha256HexTexto};
 

@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
-import {criarMetodosCartaoAtividades, normalizarSpecAtividade, sha256HexTexto} from '../casca-real/cartao-atividades-shim.mjs';
+import {criarMetodosCartaoAtividades, criarRascunhosPreviaAtividade, normalizarSpecAtividade, sha256HexTexto} from '../casca-real/cartao-atividades-shim.mjs';
 import {criarMetodosPeca} from '../casca-real/peca-shim.mjs';
 import {criarLojaAtividadesFake, caminhoDoc, caminhoIndice, caminhoEstado, pastaDaConversa} from './apoio-loja-atividades-fake.mjs';
 
@@ -127,10 +127,18 @@ test('publicar grava a loja fiel em activities/<hash>/ e não toca em activities
   assert.equal(mundo.documentos.has(`${item.id}-v1`), true, 'documento HTML também é gravado no protocolo');
 });
 
-test('estado fica em state.json com {state, updatedAt} por id@versao@hash (activity-store.cjs:541-542,556)', async () => {
+test('estado fica em state.json com {state, updatedAt} por id@versao@hash e stateGet devolve {item, state, updatedAt} (activity-store.cjs:533-542,556)', async () => {
   const mundo = criarMundo();
   const escopo = await mundo.escopo();
   const item = await mundo.cartao.publicarAtividadeDaPonte({scopeRef: escopo.scopeRef, spec: SPEC, toolCallId: 'call-1'});
+  const vazio = await mundo.cartao.metodos.activityStateGet({
+    id: item.id, version: 1, hash: item.hash, scopeRef: escopo.scopeRef,
+  });
+  assert.deepEqual(Object.keys(vazio).sort(), ['item', 'state', 'updatedAt'],
+    'stateGet devolve {item, state, updatedAt} como o store fiel (desk/activity-store.cjs:533-542; desk/activity-host.cjs:175); o renderer lê result.state (desk/src/activity.mjs:281-284)');
+  assert.equal(vazio.item.id, item.id);
+  assert.equal(vazio.state, null);
+  assert.equal(vazio.updatedAt, 0);
   await mundo.cartao.metodos.activityStateSave({
     id: item.id, version: 1, hash: item.hash, scopeRef: escopo.scopeRef,
     state: {values: {value: 3}, attempt: null},
@@ -144,7 +152,13 @@ test('estado fica em state.json com {state, updatedAt} por id@versao@hash (activ
   const lido = await mundo.cartao.metodos.activityStateGet({
     id: item.id, version: 1, hash: item.hash, scopeRef: escopo.scopeRef,
   });
+  assert.deepEqual(Object.keys(lido).sort(), ['item', 'state', 'updatedAt'],
+    'stateGet do store fiel devolve {item, state, updatedAt} (desk/activity-store.cjs:533-542; desk/activity-host.cjs:175)');
   assert.deepEqual(lido.state, {values: {value: 3}, attempt: null});
+  assert.equal(lido.updatedAt, 1000);
+  assert.equal(lido.item.id, item.id);
+  assert.equal(lido.item.hash, item.hash);
+  assert.equal('scopeRef' in lido.item, false, 'item do store não leva scopeRef (desk/activity-store.cjs:538-542)');
 });
 
 test('revisão grava docs v2 separado, preserva v1 e leva o estado revisado ao state.json', async () => {
@@ -184,7 +198,7 @@ test('revisão grava docs v2 separado, preserva v1 e leva o estado revisado ao s
   }, 'estado da versão anterior intacto');
 });
 
-test('activityRead sem documento/spec válido recusa documentInvalid (pt/en)', async () => {
+test('activityRead: doc ausente vira docMissing do store, doc sem spec vira fieldError e hash do spec errado vira documentInvalid (pt/en)', async () => {
   for (const idioma of ['pt-BR', 'en']) {
     const mundo = criarMundo({idioma});
     const escopo = await mundo.escopo();
@@ -193,35 +207,55 @@ test('activityRead sem documento/spec válido recusa documentInvalid (pt/en)', a
       id, version: 1, hash: HASH_SPEC, title: SPEC.title, objective: SPEC.objective,
       conversationId: 'sess-1', generation: 1, kind: 'activity', toolCallId: 'call-1', createdAt: 1,
     }]);
-    const esperado = idioma === 'en'
-      ? `The document for activity ${id} (version 1) could not be opened.`
-      : `O documento da atividade ${id} (versão 1) não pôde ser aberto.`;
+    const docMissing = idioma === 'en'
+      ? `The document for activity ${id} (version 1) was not found.`
+      : `O documento da atividade ${id} (versão 1) não foi encontrado.`;
     await assert.rejects(
       () => mundo.cartao.metodos.activityRead({id, version: 1, scopeRef: escopo.scopeRef}),
-      (erro) => erro instanceof Error && erro.message === esperado,
-      `item sem spec deve virar documentInvalid (activity-host.cjs:171-172; activity-runtime.cjs:49-66) [${idioma}]`,
+      (erro) => erro instanceof Error && erro.message === docMissing && erro.code === 'CORRUPT',
+      `doc ausente é CORRUPT docMissing no store.read (desk/activity-store.cjs:442) [${idioma}]`,
     );
 
     const semSpec = 'act-semspec1';
     mundo.loja.semear('sess-1', {
-      items: [{id: semSpec, version: 1, hash: HASH_SPEC, title: SPEC.title, objective: SPEC.objective, spec: null}],
+      items: [{id: semSpec, version: 1, hash: HASH_SPEC, title: SPEC.title, objective: SPEC.objective}],
       docs: false,
     });
     mundo.loja.arquivos.set(caminhoDoc('sess-1', semSpec, 1), JSON.stringify({schema: 1, hash: HASH_SPEC, spec: null}));
+    const campoSpec = idioma === 'en'
+      ? 'Activity: spec received null; expected object.'
+      : 'Atividade: spec recebeu null; esperado object.';
     await assert.rejects(
       () => mundo.cartao.metodos.activityRead({id: semSpec, version: 1, scopeRef: escopo.scopeRef}),
-      (erro) => erro instanceof Error && erro.message === esperado.replace(id, semSpec),
-      `documento sem spec deve virar documentInvalid [${idioma}]`,
+      (erro) => erro instanceof Error && erro.message === campoSpec && erro.code === 'BAD_SPEC',
+      `doc sem spec é normalizeSpec(doc.spec) do store.read (desk/activity-store.cjs:445,116-117) [${idioma}]`,
+    );
+
+    const docMismatch = 'act-docmismatch1';
+    mundo.loja.semear('sess-1', {
+      items: [{id: docMismatch, version: 1, hash: HASH_SPEC, spec: SPEC}],
+    });
+    mundo.loja.arquivos.set(caminhoDoc('sess-1', docMismatch, 1), JSON.stringify({schema: 1, hash: 'sha256:' + '0'.repeat(64), spec: SPEC}));
+    const mismatchMsg = idioma === 'en'
+      ? `The document for activity ${docMismatch} (version 1) does not match the index.`
+      : `O documento da atividade ${docMismatch} (versão 1) não confere com o índice.`;
+    await assert.rejects(
+      () => mundo.cartao.metodos.activityRead({id: docMismatch, version: 1, scopeRef: escopo.scopeRef}),
+      (erro) => erro instanceof Error && erro.message === mismatchMsg && erro.code === 'CORRUPT',
+      `hash do doc diferente do índice é docMismatch (desk/activity-store.cjs:444) [${idioma}]`,
     );
 
     const hashRuim = 'act-hashruim1';
     mundo.loja.semear('sess-1', {
       items: [{id: hashRuim, version: 1, hash: 'sha256:' + '0'.repeat(64), spec: SPEC}],
     });
+    const documentInvalid = idioma === 'en'
+      ? `The document for activity ${hashRuim} (version 1) could not be opened.`
+      : `O documento da atividade ${hashRuim} (versão 1) não pôde ser aberto.`;
     await assert.rejects(
       () => mundo.cartao.metodos.activityRead({id: hashRuim, version: 1, scopeRef: escopo.scopeRef}),
-      (erro) => erro instanceof Error && erro.message === esperado.replace(id, hashRuim),
-      `hash guardado diferente do spec também é documentInvalid (activity-host.cjs:172) [${idioma}]`,
+      (erro) => erro instanceof Error && erro.message === documentInvalid,
+      `spec com hash diferente do índice passa pelo store e vira documentInvalid no remember (desk/activity-host.cjs:171-172) [${idioma}]`,
     );
   }
 });
@@ -254,9 +288,10 @@ test('publicarCopiaAtividade valida activityId como o store fiel (fieldError) e 
   assert.equal(mundo.loja.itens('free:1').length, 1);
 });
 
-test('previaId valida prv-[a-z0-9]{8,24} com o texto do catálogo fiel (pt/en) e o válido publica', async () => {
+test('previaId valida prv-[a-z0-9]{8,24} com o texto do catálogo fiel (pt/en) e a prévia válida publica e revisa', async () => {
+  const valido = 'prv-0123456789ab';
   for (const idioma of ['pt-BR', 'en']) {
-    const mundo = criarMundo({idioma});
+    const mundo = criarMundo({idioma, deps: {previews: [{previaId: valido, spec: SPEC}]}});
     const escopo = await mundo.escopo();
     const invalido = 'previa-ruim';
     const esperado = idioma === 'en'
@@ -267,7 +302,7 @@ test('previaId valida prv-[a-z0-9]{8,24} com o texto do catálogo fiel (pt/en) e
         scopeRef: escopo.scopeRef, spec: {...SPEC, previaId: invalido}, toolCallId: 'call-1',
       }),
       (erro) => erro instanceof Error && erro.message === esperado,
-      `previaId no publish (activity-bridge.cjs:29,104-106) [${idioma}]`,
+      `previaId no publish (activity-bridge.cjs:29,102-107) [${idioma}]`,
     );
     await assert.rejects(
       () => mundo.cartao.metodos.activityPublishPreview({scopeRef: escopo.scopeRef, previaId: invalido}),
@@ -275,21 +310,117 @@ test('previaId valida prv-[a-z0-9]{8,24} com o texto do catálogo fiel (pt/en) e
       `previaId no publishPreview (preload.cjs:52-56; activity-preview-drafts.cjs:24,33-34) [${idioma}]`,
     );
     assert.equal(mundo.loja.itens('sess-1').length, 0, 'inválido não grava nada');
-    const valido = 'prv-0123456789ab';
+    const textos = {title: SPEC.title, objective: SPEC.objective, alternativeMarkdown: SPEC.alternativeMarkdown};
     const publicado = await mundo.cartao.publicarAtividadeDaPonte({
-      scopeRef: escopo.scopeRef, spec: {...SPEC, previaId: valido}, toolCallId: `previa:${valido}`,
+      scopeRef: escopo.scopeRef, spec: {...textos, previaId: valido}, toolCallId: `previa:${valido}`,
     });
     assert.equal(publicado.toolCallId, `previa:${valido}`);
     assert.equal(publicado.version, 1);
-    const revisado = await mundo.cartao.metodos.activityPublishPreview({
-      scopeRef: escopo.scopeRef, previaId: valido,
-      spec: {...SPEC, title: 'Contador v2', previaId: valido}, toolCallId: 'call-revisao',
+    assert.equal(mundo.loja.doc('sess-1', publicado.id, 1).spec.html, SPEC.html,
+      'conteúdo vem do rascunho da prévia (desk/activity-preview.cjs:315-322; desk/activity-host.cjs:57-64)');
+    const revisado = await mundo.cartao.publicarAtividadeDaPonte({
+      scopeRef: escopo.scopeRef, spec: {...textos, title: 'Contador v2', previaId: valido}, toolCallId: 'call-revisao',
     });
     assert.equal(revisado.id, publicado.id);
     assert.equal(revisado.version, 2);
     assert.equal(revisado.previaId, valido, 'prévia publicada revisa o mesmo quadro e devolve previaId (activity-host.cjs:83-84,132)');
     assert.equal(revisado.toolCallId, `previa:${valido}`);
+    assert.equal(mundo.loja.doc('sess-1', revisado.id, 2).spec.title, 'Contador v2');
   }
+});
+
+test('rascunhos de prévia fiéis: TTL 30 min, teto 32, escopo por conversa e conteúdo separado dos textos (activity-preview-drafts.cjs:22-30,70-120)', () => {
+  let relogio = 1000;
+  const rascunhos = criarRascunhosPreviaAtividade({now: () => relogio});
+  const spec = {...SPEC, katex: true, kind: 'visualizacao', charts: true};
+  const id = rascunhos.remember({conversationId: 'conversa-a'}, spec);
+  assert.match(id, /^prv-[a-z0-9]{8,24}$/, 'id prv- + 12 hex (activity-preview-drafts.cjs:24,103-105)');
+  assert.deepEqual(rascunhos.resolve({conversationId: 'conversa-a'}, id), {
+    html: spec.html, css: spec.css, js: spec.js, katex: true, kind: 'visualizacao', charts: true,
+  }, 'resolve devolve só o conteúdo (activity-preview-drafts.cjs:25,39-45,114-116)');
+  assert.equal(rascunhos.resolve({conversationId: 'conversa-b'}, id), null, 'não cruza conversa (activity-preview-drafts.cjs:91)');
+  assert.deepEqual(rascunhos.draftSpec({conversationId: 'conversa-a'}, id), {
+    html: spec.html, css: spec.css, js: spec.js, katex: true, kind: 'visualizacao', charts: true,
+    title: SPEC.title, objective: SPEC.objective, alternativeMarkdown: SPEC.alternativeMarkdown,
+  }, 'draftSpec leva conteúdo e textos (activity-preview-drafts.cjs:30,47-53,117-119)');
+  const copia = rascunhos.resolve({conversationId: 'conversa-a'}, id);
+  copia.html = '<p>mudou</p>';
+  assert.equal(rascunhos.resolve({conversationId: 'conversa-a'}, id).html, spec.html, 'cópia não muda o guardado (activity-preview-drafts.cjs:115)');
+  relogio += 30 * 60 * 1000;
+  assert.notEqual(rascunhos.resolve({conversationId: 'conversa-a'}, id), null, 'vale até o limite de 30 min (activity-preview-drafts.cjs:22,90)');
+  relogio += 1;
+  assert.equal(rascunhos.resolve({conversationId: 'conversa-a'}, id), null, 'passou de 30 min vence (activity-preview-drafts.cjs:22,89-91)');
+
+  const pequeno = criarRascunhosPreviaAtividade({ttlMs: 100, max: 2, now: () => relogio});
+  const primeiro = pequeno.remember({conversationId: 'c'}, SPEC);
+  relogio += 50;
+  const segundo = pequeno.remember({conversationId: 'c'}, SPEC);
+  relogio += 50;
+  const terceiro = pequeno.remember({conversationId: 'c'}, SPEC);
+  assert.equal(pequeno.resolve({conversationId: 'c'}, primeiro), null, 'o mais antigo sai primeiro no teto (activity-preview-drafts.cjs:80)');
+  assert.notEqual(pequeno.resolve({conversationId: 'c'}, segundo), null);
+  assert.notEqual(pequeno.resolve({conversationId: 'c'}, terceiro), null);
+  assert.throws(() => rascunhos.remember({}, SPEC), /conversationId inválido/, 'sem conversa não há rascunho (activity-preview-drafts.cjs:101-102)');
+});
+
+test('prévias no porte seguem TTL 30 min, teto 32, escopo e conflito da ponte (activity-preview-drafts.cjs:22-23,70-120; activity-bridge.cjs:140-153)', async () => {
+  for (const idioma of ['pt-BR', 'en']) {
+    const mundo = criarMundo({idioma, deps: {previews: [{previaId: 'prv-conflito1', spec: SPEC}]}});
+    const escopo = await mundo.escopo();
+    const conflito = idioma === 'en'
+      ? 'Send previaId alone or the full html/css/js, not both: the preview already carries the content. Nothing was published.'
+      : 'Mande previaId sozinho ou html/css/js completos, não os dois: a prévia já carrega o conteúdo. Nada foi publicado.';
+    await assert.rejects(
+      () => mundo.cartao.publicarAtividadeDaPonte({
+        scopeRef: escopo.scopeRef, spec: {...SPEC, previaId: 'prv-conflito1'}, toolCallId: 'call-conflito',
+      }),
+      (erro) => erro instanceof Error && erro.message === conflito && erro.code === 'BAD_INPUT',
+      `previaId + html/css/js é previewConflict na ponte (desk/activity-bridge.cjs:140-150) [${idioma}]`,
+    );
+    assert.equal(mundo.loja.itens('sess-1').length, 0, 'conflito não publica nada');
+  }
+
+  let relogio = 5000;
+  const mundo = criarMundo({deps: {agora: () => relogio, previews: [{previaId: 'prv-ttl00001', spec: SPEC}]}});
+  const escopo = await mundo.escopo();
+  const publicado = await mundo.cartao.publicarAtividadeDaPonte({
+    scopeRef: escopo.scopeRef, previaId: 'prv-ttl00001', toolCallId: 'call-ttl-1',
+  });
+  assert.equal(publicado.version, 1);
+  relogio += 30 * 60 * 1000 + 1;
+  await assert.rejects(
+    () => mundo.cartao.metodos.activityPublishPreview({scopeRef: escopo.scopeRef, previaId: 'prv-ttl00001'}),
+    /não existe mais ou é de outra conversa/,
+    'rascunho vencido em 30 min não publica (desk/activity-preview-drafts.cjs:22,89-91; desk/activity-host.cjs:144-145)',
+  );
+
+  const previews = Array.from({length: 33}, (_, indice) => ({
+    previaId: `prv-${String(indice).padStart(8, '0')}`, spec: SPEC,
+  }));
+  const cheio = criarMundo({deps: {previews}});
+  const escopoCheio = await cheio.escopo();
+  await assert.rejects(
+    () => cheio.cartao.publicarAtividadeDaPonte({scopeRef: escopoCheio.scopeRef, previaId: 'prv-00000000', toolCallId: 'call-velho'}),
+    /não existe mais ou é de outra conversa/,
+    'teto 32 descarta o mais antigo (desk/activity-preview-drafts.cjs:23,78-80,106)',
+  );
+  const novo = await cheio.cartao.publicarAtividadeDaPonte({
+    scopeRef: escopoCheio.scopeRef, previaId: 'prv-00000032', toolCallId: 'call-novo',
+  });
+  assert.equal(novo.version, 1);
+
+  let conversa = 'sess-1';
+  const trocado = criarMundo({deps: {
+    sessaoAtual: () => ({sessionId: conversa, conversationId: conversa}),
+    previews: [{previaId: 'prv-escopo01', spec: SPEC}],
+  }});
+  conversa = 'sess-2';
+  const escopoOutro = await trocado.escopo();
+  await assert.rejects(
+    () => trocado.cartao.metodos.activityPublishPreview({scopeRef: escopoOutro.scopeRef, previaId: 'prv-escopo01'}),
+    /não existe mais ou é de outra conversa/,
+    'rascunho é da conversa que pediu a prévia (desk/activity-preview-drafts.cjs:8,91; desk/activity-host.cjs:144-145)',
+  );
 });
 
 test('activities.json é ignorado como loja: não alimenta list/read e fica preservado byte a byte', async () => {
